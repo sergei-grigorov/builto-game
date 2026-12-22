@@ -9,7 +9,7 @@
 
 [sub_resource type="FastNoiseLite" id="Noise_blotches"]
 noise_type = 3
-frequency = 0.03
+frequency = 0.035
 fractal_octaves = 2
 
 [sub_resource type="NoiseTexture2D" id="Texture_blotches"]
@@ -35,7 +35,7 @@ background_mode = 2
 sky = SubResource("Sky_day")
 ambient_light_source = 2
 ambient_light_color = Color(0.725, 0.827, 0.918, 1)
-ambient_light_energy = 0.35
+ambient_light_energy = 0.4
 fog_enabled = true
 fog_mode = 1
 fog_light_color = Color(0.965, 0.918, 0.784, 1)
@@ -53,7 +53,7 @@ environment = SubResource("Environment_day")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-40, -140, 0)
 light_color = Color(1, 0.925, 0.78, 1)
-light_energy = 1.15
+light_energy = 1.25
 
 [node name="Terrain" type="BuiltoWorld" parent="."]
 unique_name_in_owner = true

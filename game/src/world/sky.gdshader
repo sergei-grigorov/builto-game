@@ -14,7 +14,7 @@ void sky() {
 	colour = mix(colour, top, smoothstep(0.55, 1.0, height));
 	if (LIGHT0_ENABLED) {
 		float towards_sun = max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0);
-		colour += glow * 0.3 * pow(towards_sun, 6.0);
+		colour += glow * 0.18 * pow(towards_sun, 12.0);
 	}
 	COLOR = colour;
 }
