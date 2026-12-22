@@ -17,11 +17,13 @@ public:
     void place(const godot::Vector3& feet);
 
     /// move - направление в плоскости мира: x вдоль X, y вдоль Z.
-    void step(BuiltoWorld* world, const godot::Vector2& move, bool run, bool jump, double delta);
+    /// burden - насколько полон мешок, от 0 до 1.
+    void step(BuiltoWorld* world, const godot::Vector2& move, bool run, bool jump, double burden,
+              double delta);
 
     [[nodiscard]] godot::Vector3 get_feet() const;
     [[nodiscard]] bool is_grounded() const { return body_.grounded(); }
-    [[nodiscard]] static double get_eye_height() { return character::Character::kEyeHeight; }
+    [[nodiscard]] double get_eye_height() const { return body_.eye_height(); }
 
 protected:
     static void _bind_methods();

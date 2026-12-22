@@ -1,9 +1,8 @@
 #pragma once
 
-#include "builto/meshing/tile_mesher.hpp"
 #include "builto/terrain/solid_field.hpp"
 #include "builto/terrain/tile_streamer.hpp"
-#include "builto/worldgen/hills_generator.hpp"
+#include "builto/world/world.hpp"
 
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/node3d.hpp>
@@ -14,6 +13,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <vector>
 
 namespace builto::bridge {
@@ -43,10 +43,24 @@ public:
     [[nodiscard]] godot::String get_fingerprint() const;
     [[nodiscard]] godot::Dictionary get_stats() const;
 
+    /// Земля под взглядом: position, normal и loose. Пустой словарь, если до неё не достать.
+    [[nodiscard]] godot::Dictionary aim(const godot::Vector3& origin,
+                                        const godot::Vector3& direction, double reach) const;
+
+    // Команды. Количество земли - в долях ячейки, FILL_PER_CUBIC_METRE на кубометр.
+    int64_t dig(const godot::Vector3& position, const godot::Vector3& normal, double radius,
+                const godot::Vector3& feet);
+    int64_t collect(const godot::Vector3& position, double radius, int64_t limit);
+    int64_t pour(const godot::Vector3& position, const godot::Vector3& normal, int64_t amount);
+    int64_t tamp(const godot::Vector3& position, double radius);
+
     /// Земля для персонажа. Пусто, пока мир не открыт.
-    [[nodiscard]] const terrain::SolidField* field() const { return field_.get(); }
+    [[nodiscard]] const terrain::SolidField* field() const {
+        return world_ != nullptr ? &world_->field() : nullptr;
+    }
 
     void _process(double delta) override;
+    void _physics_process(double delta) override;
     void _exit_tree() override;
 
 protected:
@@ -59,20 +73,28 @@ private:
         godot::RID mesh;
         godot::RID instance;
         int64_t triangles = 0;
+        std::uint64_t serial = 0; ///< Номер задачи, которая построила этот кусок.
     };
 
+    int64_t run(const commands::Command& command);
     void collect_finished();
     void launch_jobs();
+    void launch(const terrain::TileKey& key, bool update);
     void apply_changes();
+    void mark_stale();
+    [[nodiscard]] bool in_work(const terrain::TileKey& key) const;
     void create_visual(const Job& job);
+    void update_visual(const Job& job);
     static void free_visual(const Visual& visual);
 
     godot::Ref<godot::Material> material_;
-    std::unique_ptr<worldgen::HillsGenerator> generator_;
-    std::unique_ptr<terrain::HillsField> field_;
+    std::unique_ptr<world::World> world_;
     terrain::TileStreamer streamer_;
     std::map<terrain::TileKey, Visual> visuals_;
     std::vector<std::unique_ptr<Job>> jobs_;
+    std::set<terrain::TileKey> stale_; ///< Земля изменилась, а кусок на экране ещё прежний.
+    std::uint64_t next_serial_ = 1;
+    double untold_time_ = 0; ///< Время, за которое мир ещё не сделал тик.
 };
 
 } // namespace builto::bridge

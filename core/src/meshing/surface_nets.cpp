@@ -42,6 +42,7 @@ void SurfaceNets::build(const DensityGrid& grid, float step, Mesh& mesh) {
                                static_cast<std::size_t>(cells_z_),
                            kNoVertex);
     cell_of_vertex_.clear();
+    rims_.clear();
     place_vertices(grid, mesh);
     connect(grid, mesh);
 }
@@ -157,36 +158,35 @@ void SurfaceNets::add_quad(const std::uint32_t (&corners)[4], bool flip, Mesh& m
                             {quad[1], quad[2], quad[3], quad[1], quad[3], quad[0]});
     }
     for (std::size_t i = 0; i < 4; ++i) {
-        add_skirt(quad[i], quad[(i + 1) % 4], mesh);
+        note_rim(quad[i], quad[(i + 1) % 4]);
     }
 }
 
-void SurfaceNets::add_skirt(std::uint32_t from, std::uint32_t to, Mesh& mesh) {
+void SurfaceNets::note_rim(std::uint32_t from, std::uint32_t to) {
     const Cell a = cell_of_vertex_[from];
     const Cell b = cell_of_vertex_[to];
-    Vec3f outward{};
     if (a.x == b.x && (a.x == 0 || a.x == cells_x_ - 1)) {
-        outward.x = a.x == 0 ? -1.0F : 1.0F;
+        rims_.push_back({from, to, {a.x == 0 ? -1.0F : 1.0F, 0, 0}});
     } else if (a.z == b.z && (a.z == 0 || a.z == cells_z_ - 1)) {
-        outward.z = a.z == 0 ? -1.0F : 1.0F;
-    } else {
-        return;
+        rims_.push_back({from, to, {0, 0, a.z == 0 ? -1.0F : 1.0F}});
     }
-    const std::uint32_t outer_from = skirt_vertex(from, outward, mesh);
-    const std::uint32_t outer_to = skirt_vertex(to, outward, mesh);
-    mesh.indices.insert(mesh.indices.end(), {to, from, outer_from, to, outer_from, outer_to});
 }
 
-std::uint32_t SurfaceNets::skirt_vertex(std::uint32_t source, Vec3f outward, Mesh& mesh) {
-    const Vec3f normal = mesh.normals[source];
-    // Продолжаем землю наружу вдоль склона и чуть утапливаем, чтобы юбка не спорила с соседом.
-    const Vec3f along = outward - normal * dot(outward, normal);
-    const Vec3f position =
-        mesh.positions[source] + along * (step_ * 1.25F) - normal * (step_ * 0.2F);
-    mesh.positions.push_back(position);
-    mesh.normals.push_back(normal);
-    cell_of_vertex_.push_back({-1, -1});
-    return static_cast<std::uint32_t>(mesh.positions.size() - 1);
+void SurfaceNets::add_skirt(const Rim& rim, Mesh& mesh) const {
+    const auto extend = [&](std::uint32_t source) {
+        const Vec3f normal = mesh.normals[source];
+        // Продолжаем землю наружу вдоль склона и чуть утапливаем, чтобы юбка не спорила с соседом.
+        const Vec3f along = rim.outward - normal * dot(rim.outward, normal);
+        const Vec3f position =
+            mesh.positions[source] + along * (step_ * 1.25F) - normal * (step_ * 0.2F);
+        mesh.positions.push_back(position);
+        mesh.normals.push_back(normal);
+        return static_cast<std::uint32_t>(mesh.positions.size() - 1);
+    };
+    const std::uint32_t outer_from = extend(rim.from);
+    const std::uint32_t outer_to = extend(rim.to);
+    mesh.indices.insert(mesh.indices.end(),
+                        {rim.to, rim.from, outer_from, rim.to, outer_from, outer_to});
 }
 
 } // namespace builto::meshing

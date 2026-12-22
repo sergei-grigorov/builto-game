@@ -3,6 +3,8 @@ extends Node3D
 ## Собирает мир: открывает его по сиду, ставит игрока и ждёт, пока вокруг появится земля.
 
 const FIRST_SEED := 1
+const DAB_TEXTURE_SIZE := 1024
+const DABS_PER_SIDE := 10
 
 var world_seed := FIRST_SEED
 
@@ -13,11 +15,15 @@ var _opening := false
 @onready var controls: TouchControls = %TouchControls
 @onready var _cover: ColorRect = %Cover
 @onready var _debug: DebugPanel = %DebugPanel
+@onready var _toolbar: Toolbar = %Toolbar
 
 
 func _ready() -> void:
+	_paint_grass()
 	player.setup(terrain, controls)
+	_toolbar.setup(player)
 	_debug.setup(self)
+	controls.buttons = [_debug.new_world_button, _toolbar.bag_slot, _toolbar.tamp_button]
 	_debug.new_world_requested.connect(func() -> void: open(randi()))
 	open(FIRST_SEED)
 
@@ -28,6 +34,7 @@ func _process(_delta: float) -> void:
 		_opening = false
 		_cover.hide()
 		player.active = true
+		_toolbar.say("Держи палец на земле, чтобы копать")
 
 
 ## Мир готов, игрок может ходить.
@@ -44,3 +51,15 @@ func open(new_seed: int) -> void:
 	terrain.start(new_seed)
 	player.place(Vector3(0.0, terrain.get_surface_height(0.0, 0.0), 0.0))
 	terrain.set_viewer(player.position)
+
+
+## Мазки травы считаются один раз при запуске, дальше шейдер только читает готовую текстуру.
+func _paint_grass() -> void:
+	var pixels := BuiltoLook.make_dabs(DAB_TEXTURE_SIZE, DABS_PER_SIDE)
+	var image := Image.create_from_data(
+		DAB_TEXTURE_SIZE, DAB_TEXTURE_SIZE, true, Image.FORMAT_RGBA8, pixels
+	)
+	var material := terrain.material as ShaderMaterial
+	var texture := ImageTexture.create_from_image(image)
+	material.set_shader_parameter("dabs", texture)
+	material.set_shader_parameter("sharp_dabs", texture)
