@@ -26,9 +26,9 @@ TEST_CASE("Один сид даёт один мир, разные - разные
 
 TEST_CASE("Высоты не меняются между сборками и устройствами") {
     // Проверка упала - изменился алгоритм. Старые миры сломаются: нужна новая GeneratorVersion.
-    CHECK(HillsGenerator(0).fingerprint() == 0xEEC82057U);
-    CHECK(HillsGenerator(1).fingerprint() == 0x5F14AAE6U);
-    CHECK(HillsGenerator(0xFFFFFFFFFFFFFFFFULL).fingerprint() == 0xCB5BC299U);
+    CHECK(HillsGenerator(0).fingerprint() == 0x5904DDDAU);
+    CHECK(HillsGenerator(1).fingerprint() == 0x35E1AF6EU);
+    CHECK(HillsGenerator(0xFFFFFFFFFFFFFFFFULL).fingerprint() == 0xE888C48FU);
 }
 
 TEST_CASE("Холмы лёгкие: высота в пределах, склоны проходимы пешком") {

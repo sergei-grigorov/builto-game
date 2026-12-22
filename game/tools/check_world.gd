@@ -4,7 +4,7 @@ extends SceneTree
 
 const WORLD_SCENE := "res://src/world/world.tscn"
 const BOOT := "res://src/boot/boot.gd"
-const FIRST_FINGERPRINT := "5F14AAE6"
+const FIRST_FINGERPRINT := "35E1AF6E"
 const OPEN_TIMEOUT := 60.0
 
 var _folder := ""

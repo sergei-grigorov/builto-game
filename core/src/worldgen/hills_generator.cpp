@@ -1,7 +1,5 @@
 #include "builto/worldgen/hills_generator.hpp"
 
-#include <algorithm>
-
 namespace builto::worldgen {
 namespace {
 
@@ -13,15 +11,28 @@ struct LayerShape {
     std::int64_t amplitude; ///< Размах слоя в единицах FineHeight.
 };
 
-// От широких холмов к мелким неровностям: 128, 64 и 32 метра. Шум не выходит за 0,71, поэтому
-// сумма слоёв всегда меньше 10 метров и холмы не срезаются на пределах высоты.
+// От широких холмов к мелким неровностям: 128, 64 и 32 метра.
 constexpr std::array<LayerShape, 3> kShapes{{
     {15, 10 * kFinePerMetre},
-    {14, 3 * kFinePerMetre},
-    {13, 1 * kFinePerMetre},
+    {14, 8 * kFinePerMetre},
+    {13, 3 * kFinePerMetre / 2},
 }};
 
 constexpr FineHeight kBaseHeight = 40 * kFinePerMetre;
+
+/// Холм растёт как есть до 7 метров, дальше всё медленнее и никогда не доходит до 10.
+/// Так вершины остаются округлыми, а не срезаются по пределу высоты.
+constexpr std::int64_t round_off(std::int64_t rise) noexcept {
+    constexpr std::int64_t kFree = 7 * kFinePerMetre;
+    constexpr std::int64_t kRest = 3 * kFinePerMetre;
+    const std::int64_t size = rise < 0 ? -rise : rise;
+    if (size <= kFree) {
+        return rise;
+    }
+    const std::int64_t excess = size - kFree;
+    const std::int64_t rounded = kFree + excess * kRest / (excess + kRest);
+    return rise < 0 ? -rounded : rounded;
+}
 
 struct Gradient {
     std::int32_t x;
@@ -107,20 +118,19 @@ HillsGenerator::HillsGenerator(std::uint64_t seed) noexcept : seed_(seed), layer
 }
 
 FineHeight HillsGenerator::height(Coord x, Coord z) const noexcept {
-    std::int64_t sum = kBaseHeight;
+    std::int64_t rise = 0;
     for (std::size_t i = 0; i < kLayerCount; ++i) {
         const std::int64_t noise =
             gradient_noise(layers_[i].seed, x + layers_[i].offset_x, z + layers_[i].offset_z,
                            kShapes[i].wavelength_bits);
-        sum += (noise * kShapes[i].amplitude) >> (kFractionBits + kGradientBits);
+        rise += (noise * kShapes[i].amplitude) >> (kFractionBits + kGradientBits);
         // Поворот на угол с рациональными косинусом и синусом (4/5 и 3/5), чтобы ячейки слоёв
         // не совпадали и в рельефе не проступала сетка.
         const Coord rotated_x = floor_div(4 * x - 3 * z, 5);
         z = floor_div(3 * x + 4 * z, 5);
         x = rotated_x;
     }
-    return static_cast<FineHeight>(
-        std::clamp<std::int64_t>(sum, HillsGenerator::kMinHeight, HillsGenerator::kMaxHeight));
+    return static_cast<FineHeight>(kBaseHeight + round_off(rise));
 }
 
 std::uint32_t HillsGenerator::fingerprint() const noexcept {
