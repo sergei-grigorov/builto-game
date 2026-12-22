@@ -37,18 +37,18 @@ struct Pour {
     std::int64_t amount = 0;
 };
 
-/// Утрамбовать рыхлую землю вокруг точки в плотную.
-struct Tamp {
-    terrain::Point centre;
-    Coord radius = 0;
+/// Приземлиться после прыжка. Несколько прыжков на одной насыпи утрамбовывают её целиком.
+struct Stomp {
+    terrain::Point feet;
 };
 
 /// Всё, чем можно изменить мир. Других способов нет.
-using Command = std::variant<Dig, Collect, Pour, Tamp>;
+using Command = std::variant<Dig, Collect, Pour, Stomp>;
 
 /// Чем закончилась команда, в долях ячейки (terrain::kFillPerCubicMetre на кубометр).
 struct Outcome {
     std::int64_t moved = 0; ///< Вынуто, собрано, высыпано или утрамбовано.
+    int stomps_left = -1; ///< Сколько ещё прыжков до плотной земли. -1: под ногами не насыпь.
 };
 
 } // namespace builto::commands

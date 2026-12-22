@@ -57,7 +57,7 @@ private:
     commands::Outcome run(const commands::Dig& dig);
     commands::Outcome run(const commands::Collect& collect);
     commands::Outcome run(const commands::Pour& pour);
-    commands::Outcome run(const commands::Tamp& tamp);
+    commands::Outcome run(const commands::Stomp& stomp);
 
     /// Есть ли на дне ямы под ударом бугры, которые стоит сначала срезать.
     [[nodiscard]] bool uneven(const Cavity& cavity, const terrain::NodeBox& box,
@@ -68,6 +68,7 @@ private:
     std::int64_t drop_islands(const terrain::NodeBox& box);
     void throw_soil(terrain::Point from, terrain::Node to, std::int64_t amount);
     void land_clods();
+    [[nodiscard]] std::vector<terrain::Node> heap_at(terrain::Point feet) const;
     [[nodiscard]] terrain::Node surface_below(terrain::Node node) const;
     [[nodiscard]] terrain::Node choose_drop(const commands::Dig& dig) const;
     [[nodiscard]] bool solid(terrain::Node node) const;
@@ -76,6 +77,8 @@ private:
     terrain::StoreField field_;
     soil::LooseSoil soil_;
     std::vector<Clod> clods_;
+    terrain::Node stomped_; ///< Где прыгали в прошлый раз.
+    int stomps_ = 0;
     std::vector<Throw> throws_;
 };
 

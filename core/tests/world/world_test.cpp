@@ -124,18 +124,28 @@ TEST_CASE("Собрать и высыпать: сколько взял, стол
     CHECK(total(world, ground) == before);
 }
 
-TEST_CASE("Утрамбованная земля держит стенку") {
+TEST_CASE("Три прыжка утрамбовывают насыпь целиком, и только её") {
     World world(1);
     const double ground = world.field().natural_surface(0, 0);
     const std::int64_t before = total(world, ground);
     world.apply(
         commands::Pour{at(1, ground + 1, 0), at(0, ground + 0.5, 0), 2 * kFillPerCubicMetre});
     settle(world);
-    const auto outcome = world.apply(commands::Tamp{at(0, ground, 0), metres(4)});
+    // Рядом вторая куча: её прыжки по первой не трогают.
+    world.apply(commands::Pour{at(6, ground + 1, 6), at(6, ground + 0.5, 6), kFillPerCubicMetre});
+    settle(world);
+    const Point top = at(0, ground + 0.6, 0);
+    CHECK(world.apply(commands::Stomp{at(-4, ground, 0)}).stomps_left == -1);
+    CHECK(world.apply(commands::Stomp{top}).stomps_left == 2);
+    CHECK(world.apply(commands::Stomp{top}).stomps_left == 1);
+    CHECK(world.loose_at(at(0, ground + 0.4, 0)));
+    const auto outcome = world.apply(commands::Stomp{top});
+    CHECK(outcome.stomps_left == 0);
     CHECK(outcome.moved == 2 * kFillPerCubicMetre);
     CHECK_FALSE(world.loose_at(at(0, ground + 0.4, 0)));
-    CHECK(total(world, ground) == before + 2 * kFillPerCubicMetre);
+    CHECK(total(world, ground) == before + 3 * kFillPerCubicMetre);
     CHECK(world.apply(commands::Collect{at(0, ground, 0), metres(4), 1'000'000}).moved == 0);
+    CHECK(world.apply(commands::Stomp{top}).stomps_left == -1);
 }
 
 TEST_CASE("Дно мира не копается") {

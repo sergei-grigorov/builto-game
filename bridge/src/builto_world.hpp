@@ -55,7 +55,9 @@ public:
     int64_t collect(const godot::Vector3& position, double radius, int64_t limit);
     int64_t pour(const godot::Vector3& from, const godot::Vector3& position,
                  const godot::Vector3& normal, int64_t amount);
-    int64_t tamp(const godot::Vector3& position, double radius);
+    /// Приземление после прыжка. Вернёт, сколько ещё прыжков утрамбуют насыпь под ногами,
+    /// или -1, если под ногами не насыпь.
+    int64_t stomp(const godot::Vector3& feet);
 
     /// Земля для персонажа. Пусто, пока мир не открыт.
     [[nodiscard]] const terrain::SolidField* field() const {

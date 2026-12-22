@@ -443,20 +443,54 @@ commands::Outcome World::run(const commands::Pour& pour) {
     return outcome;
 }
 
-commands::Outcome World::run(const commands::Tamp& tamp) {
-    commands::Outcome outcome;
-    const NodeBox box = box_around(tamp.centre, tamp.radius);
-    for_each_node(box, [&](Node node) {
-        const Fill loose = store_.loose(node);
-        if (loose <= 0 || separation(node, tamp.centre) > to_density(tamp.radius)) {
-            return;
+std::vector<Node> World::heap_at(Point feet) const {
+    // Насыпь - вся рыхлая земля, которая касается той, что под ногами.
+    constexpr std::size_t kLargest = 20'000; // Около 300 кубометров.
+    constexpr Fill kUnderfoot = 48;
+    std::vector<Node> heap;
+    std::unordered_set<Node> seen;
+    const Node middle = terrain::nearest_node(feet);
+    for_each_node({middle + Node{-1, -2, -1}, middle + Node{1, 0, 1}}, [&](Node node) {
+        if (store_.loose(node) >= kUnderfoot && seen.insert(node).second) {
+            heap.push_back(node);
         }
+    });
+    for (std::size_t i = 0; i < heap.size() && heap.size() < kLargest; ++i) {
+        for_each_node(NodeBox::around(heap[i], 1), [&](Node node) {
+            if (store_.loose(node) > 0 && seen.insert(node).second) {
+                heap.push_back(node);
+            }
+        });
+    }
+    return heap;
+}
+
+commands::Outcome World::run(const commands::Stomp& stomp) {
+    constexpr int kStomps = 3;
+    commands::Outcome outcome;
+    const std::vector<Node> heap = heap_at(stomp.feet);
+    if (heap.empty()) {
+        stomps_ = 0;
+        return outcome;
+    }
+    // Прошлый прыжок был на этой же насыпи - счёт идёт дальше, на другой - начинается заново.
+    const bool same = std::any_of(heap.begin(), heap.end(), [this](const Node& node) {
+        return node.x == stomped_.x && node.z == stomped_.z;
+    });
+    stomps_ = same ? stomps_ + 1 : 1;
+    stomped_ = heap.front();
+    outcome.stomps_left = std::max(kStomps - stomps_, 0);
+    if (outcome.stomps_left > 0) {
+        return outcome;
+    }
+    for (const Node& node : heap) {
         // Объём ячейки прежний, меняется только то, держит ли земля форму.
+        outcome.moved += store_.loose(node);
         store_.set_dense(node, terrain::density_of(store_.occupied(node)));
         store_.set_loose(node, 0);
         store_.set_made(node);
-        outcome.moved += loose;
-    });
+    }
+    stomps_ = 0;
     return outcome;
 }
 

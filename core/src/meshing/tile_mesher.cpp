@@ -83,6 +83,7 @@ void TileMesher::build(const terrain::TerrainSnapshot& snapshot, const terrain::
         }
     }
     if (edited) {
+        edited_columns_.assign(static_cast<std::size_t>(kNodes * kNodes), 0);
         apply_changes(snapshot, key, bottom);
     }
 
@@ -90,15 +91,22 @@ void TileMesher::build(const terrain::TerrainSnapshot& snapshot, const terrain::
     surface_.build(grid_, metres_per_step, result.mesh);
     paint_vertices(result, metres_per_step);
 
-    // У вырытого и насыпанного юбки нет: на стенке ямы она торчала бы из-за края. Соседний тайл
-    // того же уровня и так сходится точно, а граница уровней проходит вдали от игрока.
-    const auto untouched = [&result](std::uint32_t vertex) {
-        const Paint& paint = result.paint[vertex];
-        return std::abs(paint.depth) < 0.1F && paint.loose <= 0 && paint.made <= 0;
+    // Рядом с раскопом юбки нет: из-за края ямы она торчала бы клином. Соседний тайл того же уровня
+    // и так сходится точно, а граница уровней проходит вдали от игрока.
+    const auto untouched = [&](std::uint32_t vertex) {
+        const Vec3f place = result.mesh.positions[vertex];
+        return !edited || !edited_column(static_cast<int>(place.x / metres_per_step + 1.5F),
+                                         static_cast<int>(place.z / metres_per_step + 1.5F));
     };
     for (const std::uint32_t source : surface_.add_skirts(result.mesh, untouched)) {
         result.paint.push_back(Paint(result.paint[source]));
     }
+}
+
+bool TileMesher::edited_column(int x, int z) const {
+    const int column_x = std::clamp(x, 0, kNodes - 1);
+    const int column_z = std::clamp(z, 0, kNodes - 1);
+    return edited_columns_[static_cast<std::size_t>(column_x * kNodes + column_z)] != 0;
 }
 
 void TileMesher::apply_changes(const terrain::TerrainSnapshot& snapshot,
@@ -116,6 +124,7 @@ void TileMesher::apply_changes(const terrain::TerrainSnapshot& snapshot,
                 if (node_z >> Chunk::kBits != piece.key.z) {
                     continue;
                 }
+                edited_columns_[static_cast<std::size_t>(x * kNodes + z)] = 1;
                 // Первый узел тайла внутри куска: на грубых уровнях берём каждый 2-й, 4-й, 8-й.
                 const std::int64_t stride = std::int64_t{1} << key.level;
                 for (std::int64_t y = (base_y + stride - 1) >> key.level;

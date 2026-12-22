@@ -38,6 +38,8 @@ public:
 private:
     void apply_changes(const terrain::TerrainSnapshot& snapshot, const terrain::TileKey& key,
                        std::int64_t bottom);
+    /// Есть ли изменённая земля на этой вертикали сетки тайла.
+    [[nodiscard]] bool edited_column(int x, int z) const;
     void paint_vertices(TileMesh& result, float step) const;
 
     std::vector<FineHeight> heights_;
@@ -45,6 +47,7 @@ private:
     // Покрытие в тех же узлах. Пусты, если тайл не тронут.
     DensityGrid loose_;
     DensityGrid made_;
+    std::vector<std::uint8_t> edited_columns_;
     SurfaceNets surface_;
 };
 

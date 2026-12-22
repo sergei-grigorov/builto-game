@@ -257,8 +257,8 @@ int64_t BuiltoWorld::pour(const godot::Vector3& from, const godot::Vector3& posi
     return run(commands::Pour{to_point(from), to_point(place), amount});
 }
 
-int64_t BuiltoWorld::tamp(const godot::Vector3& position, double radius) {
-    return run(commands::Tamp{to_point(position), to_coord(radius)});
+int64_t BuiltoWorld::stomp(const godot::Vector3& feet) {
+    return world_ != nullptr ? world_->apply(commands::Stomp{to_point(feet)}).stomps_left : -1;
 }
 
 void BuiltoWorld::mark_stale() {
@@ -428,7 +428,7 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("collect", "position", "radius", "limit"), &BuiltoWorld::collect);
     ClassDB::bind_method(D_METHOD("pour", "from", "position", "normal", "amount"),
                          &BuiltoWorld::pour);
-    ClassDB::bind_method(D_METHOD("tamp", "position", "radius"), &BuiltoWorld::tamp);
+    ClassDB::bind_method(D_METHOD("stomp", "feet"), &BuiltoWorld::stomp);
     ADD_SIGNAL(godot::MethodInfo("clod_thrown",
                                  godot::PropertyInfo(godot::Variant::VECTOR3, "from"),
                                  godot::PropertyInfo(godot::Variant::VECTOR3, "to"),
