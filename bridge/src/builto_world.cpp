@@ -1,6 +1,7 @@
 #include "builto_world.hpp"
 
 #include "builto/meshing/tile_mesher.hpp"
+#include "builto/tools/spade.hpp"
 
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/worker_thread_pool.hpp>
@@ -28,6 +29,8 @@ constexpr std::size_t kMaxJobs = 6;
 constexpr std::size_t kMaxUpdates = 4;
 /// Время главного потока на передачу готовой земли движку за один кадр.
 constexpr std::chrono::microseconds kUploadBudget{2000};
+/// Пока куча оседает, кусок на экране меняется не чаще этого. Первый удар виден сразу.
+constexpr std::chrono::milliseconds kUpdateInterval{60};
 
 godot::RenderingServer* renderer() {
     return godot::RenderingServer::get_singleton();
@@ -54,14 +57,15 @@ godot::Vector3 to_godot(Vec3d v) {
     return {static_cast<real_t>(v.x), static_cast<real_t>(v.y), static_cast<real_t>(v.z)};
 }
 
-/// Глубина до 4 метров и доля рыхлой земли - в красном и зелёном: их читает шейдер земли.
+/// Глубина до 4 метров, рыхлая и утрамбованная земля - в красном, зелёном и синем: их читает
+/// шейдер земли.
 godot::PackedColorArray pack(const std::vector<meshing::Paint>& paint) {
     constexpr float kDeepest = 4.0F;
     godot::PackedColorArray packed;
     packed.resize(static_cast<int64_t>(paint.size()));
     godot::Color* target = packed.ptrw();
     for (const meshing::Paint& p : paint) {
-        *target++ = godot::Color(std::clamp(p.depth / kDeepest, 0.0F, 1.0F), p.loose, 0.0F);
+        *target++ = godot::Color(std::clamp(p.depth / kDeepest, 0.0F, 1.0F), p.loose, p.made);
     }
     return packed;
 }
@@ -232,27 +236,29 @@ int64_t BuiltoWorld::run(const commands::Command& command) {
     if (world_ == nullptr) {
         return 0;
     }
-    return world_->apply(command).moved;
+    const int64_t moved = world_->apply(command).moved;
+    announce_throws();
+    return moved;
 }
 
 int64_t BuiltoWorld::dig(const godot::Vector3& position, const godot::Vector3& normal,
-                         double radius, const godot::Vector3& feet) {
-    // Середина куска чуть в глубине: удар выбирает землю, а не воздух перед ней.
-    const godot::Vector3 centre = position - normal * static_cast<real_t>(radius * 0.35);
-    return run(commands::Dig{to_point(centre), to_coord(radius), to_point(feet)});
+                         const godot::Vector3& direction, const godot::Vector3& feet) {
+    const terrain::Hit hit{true, to_core(position), to_core(normal)};
+    return run(tools::plan_blow(hit, normalized(to_core(direction)), to_core(feet)));
 }
 
 int64_t BuiltoWorld::collect(const godot::Vector3& position, double radius, int64_t limit) {
     return run(commands::Collect{to_point(position), to_coord(radius), limit});
 }
 
-int64_t BuiltoWorld::pour(const godot::Vector3& position, const godot::Vector3& normal,
-                          int64_t amount) {
-    return run(commands::Pour{to_point(position + normal * static_cast<real_t>(0.3)), amount});
+int64_t BuiltoWorld::pour(const godot::Vector3& from, const godot::Vector3& position,
+                          const godot::Vector3& normal, int64_t amount) {
+    const godot::Vector3 place = position + normal * static_cast<real_t>(0.3);
+    return run(commands::Pour{to_point(from), to_point(place), amount});
 }
 
-int64_t BuiltoWorld::tamp(const godot::Vector3& position, double radius) {
-    return run(commands::Tamp{to_point(position), to_coord(radius)});
+int64_t BuiltoWorld::stomp(const godot::Vector3& feet) {
+    return world_ != nullptr ? world_->apply(commands::Stomp{to_point(feet)}).stomps_left : -1;
 }
 
 void BuiltoWorld::mark_stale() {
@@ -270,6 +276,18 @@ void BuiltoWorld::mark_stale() {
         for (const std::unique_ptr<Job>& job : jobs_) {
             check(job->key);
         }
+    }
+}
+
+void BuiltoWorld::announce_throws() {
+    const auto place = [](const terrain::Point& p) {
+        return godot::Vector3(to_metres(p.x), to_metres(p.y), to_metres(p.z));
+    };
+    for (const world::Throw& clod : world_->take_throws()) {
+        emit_signal("clod_thrown", place(clod.from), place(clod.to),
+                    static_cast<double>(clod.ticks) / world::World::kTicksPerSecond,
+                    static_cast<double>(clod.amount) /
+                        static_cast<double>(terrain::kFillPerCubicMetre));
     }
 }
 
@@ -304,10 +322,17 @@ void BuiltoWorld::launch_jobs() {
             ++it; // Тайл ещё строится по старому снимку. Обновим, когда закончит.
             continue;
         }
-        it = stale_.erase(it);
-        if (visuals_.count(key) != 0) {
+        const auto visual = visuals_.find(key);
+        if (visual != visuals_.end()) {
+            const Clock::time_point now = Clock::now();
+            if (now - visual->second.updated < kUpdateInterval) {
+                ++it;
+                continue;
+            }
+            visual->second.updated = now;
             launch(key, true);
         }
+        it = stale_.erase(it);
     }
     while (jobs_.size() < kMaxJobs) {
         const std::optional<terrain::TileKey> key = streamer_.take_next();
@@ -398,11 +423,17 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_fingerprint"), &BuiltoWorld::get_fingerprint);
     ClassDB::bind_method(D_METHOD("get_stats"), &BuiltoWorld::get_stats);
     ClassDB::bind_method(D_METHOD("aim", "origin", "direction", "reach"), &BuiltoWorld::aim);
-    ClassDB::bind_method(D_METHOD("dig", "position", "normal", "radius", "feet"),
+    ClassDB::bind_method(D_METHOD("dig", "position", "normal", "direction", "feet"),
                          &BuiltoWorld::dig);
     ClassDB::bind_method(D_METHOD("collect", "position", "radius", "limit"), &BuiltoWorld::collect);
-    ClassDB::bind_method(D_METHOD("pour", "position", "normal", "amount"), &BuiltoWorld::pour);
-    ClassDB::bind_method(D_METHOD("tamp", "position", "radius"), &BuiltoWorld::tamp);
+    ClassDB::bind_method(D_METHOD("pour", "from", "position", "normal", "amount"),
+                         &BuiltoWorld::pour);
+    ClassDB::bind_method(D_METHOD("stomp", "feet"), &BuiltoWorld::stomp);
+    ADD_SIGNAL(godot::MethodInfo("clod_thrown",
+                                 godot::PropertyInfo(godot::Variant::VECTOR3, "from"),
+                                 godot::PropertyInfo(godot::Variant::VECTOR3, "to"),
+                                 godot::PropertyInfo(godot::Variant::FLOAT, "seconds"),
+                                 godot::PropertyInfo(godot::Variant::FLOAT, "cubic_metres")));
     ClassDB::bind_integer_constant(get_class_static(), "", "FILL_PER_CUBIC_METRE",
                                    terrain::kFillPerCubicMetre);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "material",

@@ -12,7 +12,8 @@ namespace builto::meshing {
 /// Чем покрыта поверхность в вершине. Цвет по этим числам выбирает показ.
 struct Paint {
     float depth = 0; ///< Метров под нетронутой поверхностью: у травы ноль, в яме больше.
-    float loose = 0; ///< Доля рыхлой земли от 0 до 1.
+    float loose = 0; ///< Насколько покрыто рыхлой землёй, от 0 до 1.
+    float made = 0; ///< Насколько покрыто утрамбованной насыпью, от 0 до 1.
 };
 
 /// Поверхность одного тайла и её место в мире.
@@ -37,11 +38,16 @@ public:
 private:
     void apply_changes(const terrain::TerrainSnapshot& snapshot, const terrain::TileKey& key,
                        std::int64_t bottom);
+    /// Есть ли изменённая земля на этой вертикали сетки тайла.
+    [[nodiscard]] bool edited_column(int x, int z) const;
     void paint_vertices(TileMesh& result, float step) const;
 
     std::vector<FineHeight> heights_;
     DensityGrid grid_;
-    DensityGrid loose_; ///< Доли рыхлой земли в тех же узлах. Пуста, если тайл не тронут.
+    // Покрытие в тех же узлах. Пусты, если тайл не тронут.
+    DensityGrid loose_;
+    DensityGrid made_;
+    std::vector<std::uint8_t> edited_columns_;
     SurfaceNets surface_;
 };
 

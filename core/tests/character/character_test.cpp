@@ -231,7 +231,7 @@ TEST_CASE("Копает яму под собой, стоит на дне и вы
         const double angle = blow * 2.4;
         const double reach = blow % 3 == 0 ? 0.0 : 0.45;
         const Vec3d target{std::cos(angle) * reach, body.feet().y - 0.1, std::sin(angle) * reach};
-        world.apply(commands::Dig{point(target), 102, point(body.feet())});
+        world.apply(commands::Dig{point(target), point(body.feet()), commands::Cut::Pit});
         for (int i = 0; i < 24; ++i) {
             if (i % 2 == 0) {
                 world.tick();

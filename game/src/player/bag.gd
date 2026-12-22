@@ -5,7 +5,7 @@ extends RefCounted
 signal changed
 
 ## Примерно земля с двух метров тоннеля.
-const CAPACITY_CUBIC_METRES := 3.2
+const CAPACITY_CUBIC_METRES := 6.0
 const CAPACITY := int(CAPACITY_CUBIC_METRES * BuiltoWorld.FILL_PER_CUBIC_METRE)
 
 var amount := 0

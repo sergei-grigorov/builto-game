@@ -1,6 +1,35 @@
 #include "builto/terrain/terrain_store.hpp"
 
 namespace builto::terrain {
+namespace {
+
+/// На сколько узлов вокруг изменённой земли сглаживается поверхность.
+constexpr std::int64_t kSoftReach = 2;
+/// Веса размытия вдоль трёх осей в сумме.
+constexpr std::int64_t kSoftWeights = 16 * 16 * 16;
+
+// Вся земля, рыхлая и утрамбованная размываются вместе, тремя полями одного числа: в каждом не
+// больше полной ячейки, умноженной на веса, а это 20 бит.
+constexpr int kFieldBits = 21;
+static_assert((std::int64_t{kFullCell} * kSoftWeights) >> kFieldBits == 0);
+
+constexpr std::uint64_t pack(Fill all, Fill crumbs, Fill packed_down) noexcept {
+    return static_cast<std::uint64_t>(all) | static_cast<std::uint64_t>(crumbs) << kFieldBits |
+           static_cast<std::uint64_t>(packed_down) << (2 * kFieldBits);
+}
+
+constexpr std::int64_t unpack(std::uint64_t value, int index) noexcept {
+    return static_cast<std::int64_t>((value >> (index * kFieldBits)) &
+                                     ((std::uint64_t{1} << kFieldBits) - 1));
+}
+
+/// Доля покрытия в байте: полное, когда земли рядом набралось full_share процентов ячейки.
+constexpr std::uint8_t cover(std::int64_t blurred, std::int64_t full_share) noexcept {
+    const std::int64_t full = kFullCell * kSoftWeights * full_share / 100;
+    return static_cast<std::uint8_t>(std::min<std::int64_t>(blurred * 255 / full, 255));
+}
+
+} // namespace
 
 FineHeight TerrainStore::natural_height(std::int64_t x, std::int64_t z) const {
     constexpr std::int64_t kMask = Chunk::kSize - 1;
@@ -66,6 +95,11 @@ Fill TerrainStore::loose(Node node) const {
     return chunk != nullptr ? chunk->loose[Chunk::index(node)] : 0;
 }
 
+bool TerrainStore::made(Node node) const {
+    const Chunk* chunk = find(Chunk::key_of(node));
+    return chunk != nullptr && chunk->made[Chunk::index(node)] != 0;
+}
+
 Density TerrainStore::field(Node node) const {
     const Chunk* chunk = find(Chunk::key_of(node));
     return chunk != nullptr ? chunk->field[Chunk::index(node)]
@@ -82,10 +116,15 @@ void TerrainStore::set_loose(Node node, Fill value) {
     touch(node);
 }
 
+void TerrainStore::set_made(Node node) {
+    edit(Chunk::key_of(node)).made[Chunk::index(node)] = 1;
+    touch(node);
+}
+
 void TerrainStore::touch(Node node) {
     // Поверхность в узле зависит от соседей, поэтому изменение задевает их всех, даже за краем
     // куска.
-    const NodeBox reach = NodeBox::around(node, 1);
+    const NodeBox reach = NodeBox::around(node, kSoftReach);
     const Node first = Chunk::key_of(reach.min);
     const Node last = Chunk::key_of(reach.max);
     for (std::int64_t x = first.x; x <= last.x; ++x) {
@@ -117,52 +156,78 @@ void TerrainStore::refresh() {
 }
 
 void TerrainStore::recompute(Node key, const NodeBox& box) {
-    // Сначала собираем землю участка с запасом в один узел, потом считаем поверхность.
-    const std::int64_t size_x = box.max.x - box.min.x + 3;
-    const std::int64_t size_y = box.max.y - box.min.y + 3;
-    const std::int64_t size_z = box.max.z - box.min.z + 3;
-    std::vector<Fill> occupied_cells(static_cast<std::size_t>(size_x * size_y * size_z));
-    std::vector<std::uint8_t> has_loose(occupied_cells.size());
-    const auto at = [&](std::int64_t x, std::int64_t y, std::int64_t z) {
-        return static_cast<std::size_t>((x * size_z + z) * size_y + y);
-    };
-    for (std::int64_t x = 0; x < size_x; ++x) {
-        for (std::int64_t z = 0; z < size_z; ++z) {
-            for (std::int64_t y = 0; y < size_y; ++y) {
-                const Node node{box.min.x + x - 1, box.min.y + y - 1, box.min.z + z - 1};
-                const Fill crumbs = loose(node);
-                occupied_cells[at(x, y, z)] = fill_of(dense(node)) + crumbs;
-                has_loose[at(x, y, z)] = crumbs > 0 ? 1 : 0;
+    // Поверхность проводим по доле земли в ячейках, размытой по пяти соседям вдоль каждой оси.
+    // Углы и заусенцы скругляются, а ровные места и пологие склоны остаются где были.
+    const std::int64_t size_x = box.max.x - box.min.x + 1 + 2 * kSoftReach;
+    const std::int64_t size_y = box.max.y - box.min.y + 1 + 2 * kSoftReach;
+    const std::int64_t size_z = box.max.z - box.min.z + 1 + 2 * kSoftReach;
+    soft_.resize(static_cast<std::size_t>(size_x * size_y * size_z));
+    changed_cells_.assign(soft_.size(), 0);
+    const std::int64_t stride_x = size_y * size_z;
+    const std::int64_t stride_z = size_y;
+    std::size_t next = 0;
+    for (std::int64_t x = box.min.x - kSoftReach; x <= box.max.x + kSoftReach; ++x) {
+        for (std::int64_t z = box.min.z - kSoftReach; z <= box.max.z + kSoftReach; ++z) {
+            const FineHeight height = natural_height(x, z);
+            for (std::int64_t y = box.min.y - kSoftReach; y <= box.max.y + kSoftReach; ++y) {
+                const Node node{x, y, z};
+                const Density natural = natural_density(height, y);
+                const Chunk* chunk = find(Chunk::key_of(node));
+                const std::size_t index = Chunk::index(node);
+                const Density firm = chunk != nullptr ? chunk->dense[index] : natural;
+                const Fill crumbs = chunk != nullptr ? chunk->loose[index] : 0;
+                const bool packed_down = chunk != nullptr && chunk->made[index] != 0;
+                soft_[next] = pack(fill_of(firm) + crumbs, crumbs, packed_down ? fill_of(firm) : 0);
+                changed_cells_[next] = firm != natural || crumbs > 0 || packed_down ? 1 : 0;
+                ++next;
             }
         }
     }
 
-    Chunk& chunk = edit(key);
-    for (std::int64_t x = 1; x < size_x - 1; ++x) {
-        for (std::int64_t z = 1; z < size_z - 1; ++z) {
-            for (std::int64_t y = 1; y < size_y - 1; ++y) {
-                // Рядом с рыхлой землёй поверхность сглаживается по 27 соседним ячейкам: куча
-                // выходит округлой, а не ступеньками. Плоские места от этого не меняются.
-                Fill sum = 0;
-                unsigned near_loose = 0;
-                for (std::int64_t dx = -1; dx <= 1; ++dx) {
-                    for (std::int64_t dz = -1; dz <= 1; ++dz) {
-                        const std::size_t middle = at(x + dx, y, z + dz);
-                        const int weight = (dx == 0 ? 2 : 1) * (dz == 0 ? 2 : 1);
-                        sum += weight * (occupied_cells[middle - 1] + 2 * occupied_cells[middle] +
-                                         occupied_cells[middle + 1]);
-                        near_loose |= static_cast<unsigned>(
-                            has_loose[middle - 1] | has_loose[middle] | has_loose[middle + 1]);
-                    }
+    // Размываем вдоль каждой оси по очереди, края запаса не трогаем: они нужны только соседям.
+    const auto blur = [&](std::int64_t stride, const Node& low, const Node& high) {
+        blurred_ = soft_;
+        reached_ = changed_cells_;
+        for (std::int64_t x = low.x; x < high.x; ++x) {
+            for (std::int64_t z = low.z; z < high.z; ++z) {
+                std::int64_t at = x * stride_x + z * stride_z + low.y;
+                for (std::int64_t y = low.y; y < high.y; ++y, ++at) {
+                    const std::uint64_t* v = soft_.data() + at;
+                    blurred_[static_cast<std::size_t>(at)] =
+                        v[-2 * stride] + 4 * v[-stride] + 6 * v[0] + 4 * v[stride] + v[2 * stride];
+                    const std::uint8_t* c = changed_cells_.data() + at;
+                    reached_[static_cast<std::size_t>(at)] = static_cast<std::uint8_t>(
+                        c[-2 * stride] | c[-stride] | c[0] | c[stride] | c[2 * stride]);
                 }
-                const Node node{box.min.x + x - 1, box.min.y + y - 1, box.min.z + z - 1};
+            }
+        }
+        std::swap(soft_, blurred_);
+        std::swap(changed_cells_, reached_);
+    };
+    constexpr std::int64_t kR = kSoftReach;
+    blur(1, {0, kR, 0}, {size_x, size_y - kR, size_z});
+    blur(stride_z, {0, kR, kR}, {size_x, size_y - kR, size_z - kR});
+    blur(stride_x, {kR, kR, kR}, {size_x - kR, size_y - kR, size_z - kR});
+
+    Chunk& chunk = edit(key);
+    for (std::int64_t x = kR; x < size_x - kR; ++x) {
+        for (std::int64_t z = kR; z < size_z - kR; ++z) {
+            for (std::int64_t y = kR; y < size_y - kR; ++y) {
+                const auto at = static_cast<std::size_t>(x * stride_x + z * stride_z + y);
+                const Node node{box.min.x + x - kR, box.min.y + y - kR, box.min.z + z - kR};
                 const std::size_t index = Chunk::index(node);
-                constexpr int kWeights = 64;
-                constexpr int kScale = kDensityPerVoxel / kFullCell;
+                // Размытие делает переход в 183/64 раза положе. Возвращаем ему крутизну, чтобы
+                // число осталось расстоянием и сошлось с нетронутой землёй вокруг.
+                constexpr std::int64_t kScale = 183 * (kDensityPerVoxel / kFullCell);
+                const std::uint64_t soft = soft_[at];
+                const std::int64_t excess =
+                    unpack(soft, 0) - std::int64_t{kFullCell / 2} * kSoftWeights;
                 chunk.field[index] =
-                    near_loose != 0
-                        ? static_cast<Density>((sum - kWeights * kFullCell / 2) * kScale / kWeights)
+                    changed_cells_[at] != 0
+                        ? static_cast<Density>(floor_div(excess * kScale, 64 * kSoftWeights))
                         : chunk.dense[index];
+                chunk.loose_cover[index] = cover(unpack(soft, 1), 12);
+                chunk.made_cover[index] = cover(unpack(soft, 2), 40);
             }
         }
     }

@@ -30,7 +30,7 @@ private:
     [[nodiscard]] terrain::Fill room(terrain::Node node) const;
 
     terrain::TerrainStore& store_;
-    std::vector<terrain::Node> active_;
+    std::vector<std::uint64_t> active_; ///< Ячейки, которым есть куда двигаться.
     std::uint32_t tick_ = 0;
 };
 

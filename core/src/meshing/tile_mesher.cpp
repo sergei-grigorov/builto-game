@@ -70,14 +70,20 @@ void TileMesher::build(const terrain::TerrainSnapshot& snapshot, const terrain::
             }
         }
     }
-    loose_.reset(0, 0, 0);
-    if (!snapshot.pieces().empty()) {
-        loose_.reset(kNodes, levels, kNodes);
-        for (int x = 0; x < kNodes; ++x) {
-            for (int z = 0; z < kNodes; ++z) {
-                std::fill_n(loose_.column(x, z), levels, DensityGrid::Value{0});
+    const bool edited = !snapshot.pieces().empty();
+    for (DensityGrid* cover : {&loose_, &made_}) {
+        cover->reset(0, 0, 0);
+        if (edited) {
+            cover->reset(kNodes, levels, kNodes);
+            for (int x = 0; x < kNodes; ++x) {
+                for (int z = 0; z < kNodes; ++z) {
+                    std::fill_n(cover->column(x, z), levels, DensityGrid::Value{0});
+                }
             }
         }
+    }
+    if (edited) {
+        edited_columns_.assign(static_cast<std::size_t>(kNodes * kNodes), 0);
         apply_changes(snapshot, key, bottom);
     }
 
@@ -85,15 +91,22 @@ void TileMesher::build(const terrain::TerrainSnapshot& snapshot, const terrain::
     surface_.build(grid_, metres_per_step, result.mesh);
     paint_vertices(result, metres_per_step);
 
-    // У вырытого и насыпанного юбки нет: на стенке ямы она торчала бы из-за края. Соседний тайл
-    // того же уровня и так сходится точно, а граница уровней проходит вдали от игрока.
-    const auto untouched = [&result](std::uint32_t vertex) {
-        const Paint& paint = result.paint[vertex];
-        return std::abs(paint.depth) < 0.1F && paint.loose <= 0;
+    // Рядом с раскопом юбки нет: из-за края ямы она торчала бы клином. Соседний тайл того же уровня
+    // и так сходится точно, а граница уровней проходит вдали от игрока.
+    const auto untouched = [&](std::uint32_t vertex) {
+        const Vec3f place = result.mesh.positions[vertex];
+        return !edited || !edited_column(static_cast<int>(place.x / metres_per_step + 1.5F),
+                                         static_cast<int>(place.z / metres_per_step + 1.5F));
     };
     for (const std::uint32_t source : surface_.add_skirts(result.mesh, untouched)) {
         result.paint.push_back(Paint(result.paint[source]));
     }
+}
+
+bool TileMesher::edited_column(int x, int z) const {
+    const int column_x = std::clamp(x, 0, kNodes - 1);
+    const int column_z = std::clamp(z, 0, kNodes - 1);
+    return edited_columns_[static_cast<std::size_t>(column_x * kNodes + column_z)] != 0;
 }
 
 void TileMesher::apply_changes(const terrain::TerrainSnapshot& snapshot,
@@ -111,6 +124,7 @@ void TileMesher::apply_changes(const terrain::TerrainSnapshot& snapshot,
                 if (node_z >> Chunk::kBits != piece.key.z) {
                     continue;
                 }
+                edited_columns_[static_cast<std::size_t>(x * kNodes + z)] = 1;
                 // Первый узел тайла внутри куска: на грубых уровнях берём каждый 2-й, 4-й, 8-й.
                 const std::int64_t stride = std::int64_t{1} << key.level;
                 for (std::int64_t y = (base_y + stride - 1) >> key.level;
@@ -118,8 +132,8 @@ void TileMesher::apply_changes(const terrain::TerrainSnapshot& snapshot,
                     const std::size_t index = Chunk::index({node_x, y << key.level, node_z});
                     const int row = static_cast<int>(y - bottom);
                     grid_.at(x, row, z) = piece.chunk->field[index];
-                    loose_.at(x, row, z) =
-                        static_cast<DensityGrid::Value>(piece.chunk->loose[index]);
+                    loose_.at(x, row, z) = piece.chunk->loose_cover[index];
+                    made_.at(x, row, z) = piece.chunk->made_cover[index];
                 }
             }
         }
@@ -143,16 +157,28 @@ void TileMesher::paint_vertices(TileMesh& result, float step) const {
         const float v = grid_z - static_cast<float>(z);
         const float height = (height_at(x, z) * (1 - u) + height_at(x + 1, z) * u) * (1 - v) +
                              (height_at(x, z + 1) * (1 - u) + height_at(x + 1, z + 1) * u) * v;
-        Paint paint{height - (base + place.y), 0};
+        Paint paint{height - (base + place.y), 0, 0};
         if (loose_.size_x() != 0) {
-            const int y = std::clamp(static_cast<int>(place.y / step), 0, grid_.size_y() - 2);
-            float sum = 0;
+            const float grid_y =
+                std::clamp(place.y / step, 0.0F, static_cast<float>(grid_.size_y()) - 1.001F);
+            const int y = static_cast<int>(grid_y);
+            const float w = grid_y - static_cast<float>(y);
             for (int corner = 0; corner < 8; ++corner) {
-                sum += static_cast<float>(
-                    loose_.at(x + (corner & 1), y + ((corner >> 1) & 1), z + (corner >> 2)));
+                const int dx = corner & 1;
+                const int dy = (corner >> 1) & 1;
+                const int dz = corner >> 2;
+                const float weight =
+                    (dx != 0 ? u : 1 - u) * (dy != 0 ? w : 1 - w) * (dz != 0 ? v : 1 - v) / 255.0F;
+                paint.loose += weight * static_cast<float>(loose_.at(x + dx, y + dy, z + dz));
+                paint.made += weight * static_cast<float>(made_.at(x + dx, y + dy, z + dz));
             }
-            // Обычно земля занимает нижнюю половину ячейки: четыре полных угла из восьми.
-            paint.loose = std::min(sum / static_cast<float>(4 * terrain::kFullCell), 1.0F);
+            // Трава не растёт на принесённой земле: всё, что поднялось над
+            // нетронутой поверхностью, - насыпь, даже у тонкого края кучи.
+            const float raised = std::clamp(-paint.depth / 0.1F, 0.0F, 1.0F);
+            if (paint.loose > 0 || paint.made > 0) {
+                float& cover = paint.loose >= paint.made ? paint.loose : paint.made;
+                cover = std::max(cover, raised);
+            }
         }
         result.paint[i] = paint;
     }

@@ -92,8 +92,13 @@ func _check_digging() -> String:
 	var target := player.position + player.basis * Vector3(0.0, 0.0, -1.9)
 	var before := _surface_below(target)
 	_touch(0, middle, true)
-	await _pause(4.0)
+	await _pause(3.5)
+	for i in 30:
+		if _world.clods.get_node("ClodView").multimesh.visible_instance_count > 0:
+			break
+		await physics_frame
 	await _shoot("dig_pit")
+	await _pause(0.5)
 	_touch(0, middle, false)
 	await _pause(1.0)
 	var depth := before - _surface_below(target)
@@ -121,10 +126,35 @@ func _check_digging() -> String:
 	await _pause(1.0)
 	if player.bag.amount >= collected:
 		return "Касание не высыпало землю из мешка"
+
+	# Насыпаем горку на ровном месте и трамбуем: остаётся голая земля, а не трава.
+	player.yaw += deg_to_rad(150.0)
+	player.pitch = deg_to_rad(-34.0)
+	player.bag.add(2 * BuiltoWorld.FILL_PER_CUBIC_METRE)
+	for i in 6:
+		_touch(0, middle + Vector2(i * 70 - 180, 0), true)
+		await _pause(0.05)
+		_touch(0, middle + Vector2(i * 70 - 180, 0), false)
+		await _pause(0.25)
+	await _shoot("clods")
+	await _pause(1.0)
+	var hill := _find_loose(player.position)
+	player.place(hill["position"])
+	var jump := root.get_visible_rect().size - Vector2(132.0, 175.0)
+	for i in 3:
+		_touch(0, jump, true)
+		await _pause(0.1)
+		_touch(0, jump, false)
+		await _pause(0.7)
+		if i == 1:
+			await _shoot("stomp")
+	if _world.terrain.stomp(player.position) != -1:
+		return "Три прыжка не утрамбовали кучу"
+	await _shoot("tamped")
 	return ""
 
 
-## Пробиваем командами ход в холме и заходим в него: игрок должен пригнуться.
+## Пробиваем командами ход в холме и заходим в него: проход должен быть в рост.
 func _check_tunnel() -> String:
 	var player := _world.player
 	var terrain := _world.terrain
@@ -134,23 +164,26 @@ func _check_tunnel() -> String:
 	player.place(start)
 	_world.terrain.set_viewer(start)
 	await _pause(2.0)
-	# Яма с отвесной стенкой и ход высотой около метра на её дне.
-	for x in range(-3, 4):
-		for z in range(-3, 4):
-			for y in range(0, 6):
-				terrain.dig(start + Vector3(x * 0.4, -y * 0.35, z * 0.4), Vector3.ZERO, 0.42, start)
-		await process_frame
-	var floor_level := start.y - 2.0
-	for i in 16:
-		var spot := Vector3(start.x + 1.4 + i * 0.3, floor_level + 0.35, start.z)
-		terrain.dig(spot, Vector3.ZERO, 0.62, start)
-	await _pause(1.5)
-	for i in 60:
-		var angle := i * 0.7
-		var spot := start + Vector3(cos(angle), 0.0, sin(angle)) * (i % 6) * 0.5
-		terrain.collect(Vector3(spot.x, floor_level + 0.4, spot.z), 1.5, 1 << 40)
-		terrain.collect(Vector3(start.x + i * 0.1, floor_level + 0.4, start.z), 1.2, 1 << 40)
+	# Яма с ровным дном, от неё ход вбок.
+	for layer in 11:
+		for x: float in [-0.7, 0.0, 0.7]:
+			for z: float in [-0.7, 0.0, 0.7]:
+				var above := start + Vector3(x, 1.0, z)
+				var hit := terrain.aim(above, Vector3.DOWN, 6.0)
+				if hit["position"].y > start.y - 2.6:
+					terrain.dig(hit["position"], hit["normal"], Vector3.DOWN, start)
+		await _pause(0.5)
+		_carry_away(start)
+	var bottom := Vector3(start.x, _surface_below(start), start.z)
+	for i in 26:
+		var eyes := bottom + Vector3(i * 0.08, 1.2, 0.0)
+		var hit := terrain.aim(eyes, Vector3(1.0, -0.1, 0.0).normalized(), 12.0)
+		terrain.dig(hit["position"], hit["normal"], Vector3(1.0, -0.1, 0.0), bottom)
+		await _pause(0.5)
+		_carry_away(bottom + Vector3(i * 0.12, 0.5, 0.0))
 	await _pause(1.0)
+	_carry_away(bottom)
+	_carry_away(bottom + Vector3(6.0, 0.5, 0.0))
 	player.place(Vector3(start.x, _surface_below(start), start.z))
 	player.yaw = deg_to_rad(-90.0)
 	player.pitch = deg_to_rad(-6.0)
@@ -160,15 +193,18 @@ func _check_tunnel() -> String:
 	var stick := Vector2(175.0, root.get_visible_rect().size.y - 175.0)
 	_touch(0, stick, true)
 	_drag(0, stick + Vector2(0.0, -100.0), Vector2(0.0, -100.0))
-	await _pause(5.0)
+	await _pause(1.4)
 	await _shoot("tunnel_inside")
 	_touch(0, stick, false)
 	var inside := player.position.x - start.x
 	print("В тоннеле на %.1f м, рост глаз %.2f м" % [inside, player.eye_height()])
 	if inside < 2.5:
 		return "В тоннель не вошёл: пройдено %.1f м" % inside
-	if player.eye_height() > 1.4:
-		return "В низком тоннеле не пригнулся"
+	if player.eye_height() < 1.5:
+		return "В проходе пришлось пригнуться до %.2f м" % player.eye_height()
+	player.yaw = deg_to_rad(90.0)
+	await _pause(0.3)
+	await _shoot("tunnel_back")
 	return ""
 
 
@@ -179,6 +215,10 @@ func _check_new_world() -> String:
 	await _pause(0.6)
 	await _shoot("world_second")
 	return ""
+
+
+func _carry_away(place: Vector3) -> void:
+	_world.terrain.collect(place, 5.0, 1 << 40)
 
 
 ## Высота земли под точкой с учётом всего, что вырыто и насыпано.

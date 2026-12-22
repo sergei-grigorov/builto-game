@@ -19,6 +19,10 @@ struct Chunk {
 
     std::array<Density, kCount> dense{};       ///< Плотная земля.
     std::array<std::uint16_t, kCount> loose{}; ///< Рыхлая земля в долях ячейки.
+    std::array<std::uint8_t, kCount> made{}; ///< 1, если плотную землю сюда принесли и утрамбовали.
+    /// Насколько поверхность у узла покрыта рыхлой и утрамбованной землёй, 0-255. Для показа.
+    std::array<std::uint8_t, kCount> loose_cover{};
+    std::array<std::uint8_t, kCount> made_cover{};
     std::array<Density, kCount> field{}; ///< Общая поверхность: её видно и по ней ходят.
 
     /// Столбец по высоте лежит в памяти подряд.
@@ -61,6 +65,8 @@ public:
 
     [[nodiscard]] Density dense(Node node) const;
     [[nodiscard]] Fill loose(Node node) const;
+    /// Утрамбована ли здесь насыпанная земля: травы на ней нет.
+    [[nodiscard]] bool made(Node node) const;
     /// Общая поверхность. Верна после refresh().
     [[nodiscard]] Density field(Node node) const;
     /// Вся земля в ячейке, плотная и рыхлая.
@@ -68,6 +74,7 @@ public:
 
     void set_dense(Node node, Density value);
     void set_loose(Node node, Fill value);
+    void set_made(Node node);
 
     /// Пересчитать поверхность там, где менялась земля.
     void refresh();
@@ -96,6 +103,11 @@ private:
     std::unordered_map<Node, std::shared_ptr<Chunk>> chunks_;
     std::unordered_map<Node, NodeBox> dirty_;
     std::vector<NodeBox> changed_;
+    // Рабочая память recompute().
+    std::vector<std::uint64_t> soft_;
+    std::vector<std::uint64_t> blurred_;
+    std::vector<std::uint8_t> changed_cells_;
+    std::vector<std::uint8_t> reached_;
     mutable std::unordered_map<Node, std::unique_ptr<Heights>> heights_;
     mutable Node last_key_{};
     mutable const Chunk* last_chunk_ = nullptr;

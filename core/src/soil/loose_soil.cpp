@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <deque>
-#include <tuple>
 #include <unordered_set>
 #include <utility>
 
@@ -41,9 +40,24 @@ constexpr std::array<Side, 8> kSides{{
 
 constexpr Node kDown{0, -1, 0};
 
-/// Снизу вверх: нижние ячейки освобождают место верхним в том же тике.
-bool falls_first(const Node& a, const Node& b) noexcept {
-    return std::tie(a.y, a.x, a.z) < std::tie(b.y, b.x, b.z);
+// Ячейка одним числом: сначала высота, потом x и z. Так тысячи ячеек сортируются быстро, а нижние
+// идут первыми и освобождают место верхним в том же тике.
+constexpr int kSideBits = 24;
+constexpr std::int64_t kSideOffset = std::int64_t{1} << (kSideBits - 1);
+constexpr std::int64_t kSideMask = (std::int64_t{1} << kSideBits) - 1;
+
+constexpr std::uint64_t encode(const Node& node) noexcept {
+    return static_cast<std::uint64_t>(node.y + 256) << (2 * kSideBits) |
+           static_cast<std::uint64_t>((node.x + kSideOffset) & kSideMask) << kSideBits |
+           static_cast<std::uint64_t>((node.z + kSideOffset) & kSideMask);
+}
+
+constexpr Node decode(std::uint64_t code) noexcept {
+    const auto part = [code](int shift) {
+        return static_cast<std::int64_t>(code >> shift) & kSideMask;
+    };
+    return {part(kSideBits) - kSideOffset, static_cast<std::int64_t>(code >> (2 * kSideBits)) - 256,
+            part(0) - kSideOffset};
 }
 
 } // namespace
@@ -89,7 +103,7 @@ void LooseSoil::wake(const terrain::NodeBox& box) {
         for (std::int64_t y = box.min.y - 1; y <= box.max.y + 1; ++y) {
             for (std::int64_t z = box.min.z - 1; z <= box.max.z + 1; ++z) {
                 if (store_.loose({x, y, z}) > 0) {
-                    active_.push_back({x, y, z});
+                    active_.push_back(encode({x, y, z}));
                 }
             }
         }
@@ -97,14 +111,14 @@ void LooseSoil::wake(const terrain::NodeBox& box) {
 }
 
 void LooseSoil::wake_around(Node node) {
-    active_.push_back(node);
+    active_.push_back(encode(node));
     for (std::int64_t up = 0; up <= 1; ++up) {
         const Node level{node.x, node.y + up, node.z};
         if (up == 1) {
-            active_.push_back(level);
+            active_.push_back(encode(level));
         }
         for (const Side& side : kSides) {
-            active_.push_back(level + side.step);
+            active_.push_back(encode(level + side.step));
         }
     }
 }
@@ -118,11 +132,12 @@ void LooseSoil::move(Node from, Node to, Fill amount) {
 
 void LooseSoil::tick() {
     ++tick_;
-    std::vector<Node> current = std::exchange(active_, {});
-    std::sort(current.begin(), current.end(), falls_first);
+    std::vector<std::uint64_t> current = std::exchange(active_, {});
+    std::sort(current.begin(), current.end());
     current.erase(std::unique(current.begin(), current.end()), current.end());
 
-    for (const Node& node : current) {
+    for (const std::uint64_t code : current) {
+        const Node node = decode(code);
         Fill amount = store_.loose(node);
         if (amount <= 0) {
             continue;

@@ -103,7 +103,7 @@ jobs:
             --script res://tools/check_world.gd -- "$PWD/out" 2>&1 | tee check.log
           # Ошибка в скрипте не останавливает Godot, поэтому ищем её в выводе сами.
           if grep -E '^(SCRIPT |SHADER |USER )?ERROR' check.log; then exit 1; fi
-          test "$(ls out/*.png | wc -l)" -eq 8
+          test "$(ls out/*.png | wc -l)" -eq 12
 
       - name: APK
         run: |

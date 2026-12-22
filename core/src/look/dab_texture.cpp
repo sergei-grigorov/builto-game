@@ -30,6 +30,27 @@ std::uint8_t to_byte(float value) {
     return static_cast<std::uint8_t>(std::clamp(std::lround(value), 0L, 255L));
 }
 
+/// Высота круглого фестона в точке: 0 у края, до 1 в середине. Самый высокий из соседних.
+float scallop(float px, float py, int cells) {
+    const int cell_x = static_cast<int>(px);
+    const int cell_y = static_cast<int>(py);
+    float highest = 0;
+    for (int i = cell_x - 1; i <= cell_x + 1; ++i) {
+        for (int j = cell_y - 1; j <= cell_y + 1; ++j) {
+            const int x = (i + cells) % cells;
+            const int y = (j + cells) % cells;
+            const float dx = px - (static_cast<float>(i) + 0.3F + 0.4F * random_share(x, y, 6));
+            const float dy = py - (static_cast<float>(j) + 0.3F + 0.4F * random_share(x, y, 7));
+            const float inside = 1 - (dx * dx + dy * dy) / 0.6F;
+            if (inside > 0) {
+                highest =
+                    std::max(highest, std::sqrt(inside) * (0.6F + 0.4F * random_share(x, y, 8)));
+            }
+        }
+    }
+    return highest;
+}
+
 std::vector<Dab> lay_dabs(int cells) {
     std::vector<Dab> dabs(static_cast<std::size_t>(cells * cells));
     for (int x = 0; x < cells; ++x) {
@@ -92,7 +113,7 @@ void draw(const std::vector<Dab>& dabs, int cells, int size, std::vector<std::ui
             pixels.push_back(to_byte(128 + shift_x * to_bytes));
             pixels.push_back(to_byte(128 + shift_y * to_bytes));
             pixels.push_back(to_byte(tint * 255));
-            pixels.push_back(255);
+            pixels.push_back(to_byte(scallop(px, py, cells) * 255));
         }
     }
 }

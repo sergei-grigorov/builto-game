@@ -10,7 +10,7 @@ using world::World;
 
 namespace {
 
-constexpr Coord kBlow = 102; // 0,4 метра
+using commands::Cut;
 
 Point at(double x, double y, double z) {
     return {static_cast<Coord>(std::lround(x * 256)), static_cast<Coord>(std::lround(y * 256)),
@@ -27,7 +27,7 @@ std::int64_t total(const World& world, double height) {
             }
         }
     }
-    return sum;
+    return sum + world.airborne();
 }
 
 void settle(World& world) {
@@ -48,8 +48,8 @@ TEST_CASE("Удар вынимает кусок, и вся вынутая зем
     for (int blow = 0; blow < 12; ++blow) {
         const double x = (blow % 3) * 0.4;
         const double depth = (blow / 3) * 0.35 + 0.15;
-        const auto outcome = world.apply(commands::Dig{at(x, ground - depth, 0), kBlow, feet});
-        CHECK(outcome.leftover == 0);
+        const auto outcome =
+            world.apply(commands::Dig{at(x, ground - depth, 0), feet, Cut::Pocket});
         dug += outcome.moved;
         settle(world);
     }
@@ -64,7 +64,7 @@ TEST_CASE("Из неглубокой ямы земля ложится на кр�
     const double ground = world.field().natural_surface(0, 0);
     const Point feet = at(-1, ground, 0);
     for (int blow = 0; blow < 6; ++blow) {
-        world.apply(commands::Dig{at(0, ground - 0.15 - blow * 0.15, 0), kBlow, feet});
+        world.apply(commands::Dig{at(0, ground - 0.15 - blow * 0.15, 0), feet, Cut::Pocket});
         settle(world);
     }
     CHECK(world.field().distance({0, ground - 0.9, 0}) > 0);
@@ -79,18 +79,18 @@ TEST_CASE("В глубокой шахте земля остаётся внизу
     for (double x = -1; x <= 1; x += 0.35) {
         for (double z = -1; z <= 1; z += 0.35) {
             for (double y = ground; y > floor; y -= 0.35) {
-                world.apply(commands::Dig{at(x, y, z), kBlow, at(-3, ground, 0)});
+                world.apply(commands::Dig{at(x, y, z), at(-3, ground, 0), Cut::Pocket});
             }
         }
     }
     settle(world);
     for (double y = floor - 1; y < ground + 3; y += 1.5) {
-        world.apply(commands::Collect{at(0, y, 0), metres(5), 10'000'000});
+        world.apply(commands::Collect{at(0, y, 0), metres(10), 100'000'000});
     }
     settle(world);
     REQUIRE_FALSE(world.loose_at(at(0, floor, 0)));
 
-    world.apply(commands::Dig{at(0.9, floor + 0.2, 0), kBlow, at(0, floor, 0)});
+    world.apply(commands::Dig{at(0.9, floor + 0.2, 0), at(0, floor, 0), Cut::Pocket});
     settle(world);
     std::int64_t inside = 0;
     std::int64_t outside = 0;
@@ -111,7 +111,8 @@ TEST_CASE("Собрать и высыпать: сколько взял, стол
     const double ground = world.field().natural_surface(0, 0);
     const std::int64_t before = total(world, ground);
     const std::int64_t load = kFillPerCubicMetre;
-    CHECK(world.apply(commands::Pour{at(0, ground + 0.5, 0), load}).moved == load);
+    CHECK(world.apply(commands::Pour{at(1, ground + 1, 0), at(0, ground + 0.5, 0), load}).moved ==
+          load);
     settle(world);
     CHECK(total(world, ground) == before + load);
     CHECK(world.loose_at(at(0, ground + 0.3, 0)));
@@ -123,23 +124,34 @@ TEST_CASE("Собрать и высыпать: сколько взял, стол
     CHECK(total(world, ground) == before);
 }
 
-TEST_CASE("Утрамбованная земля держит стенку") {
+TEST_CASE("Три прыжка утрамбовывают насыпь целиком, и только её") {
     World world(1);
     const double ground = world.field().natural_surface(0, 0);
     const std::int64_t before = total(world, ground);
-    world.apply(commands::Pour{at(0, ground + 0.5, 0), 2 * kFillPerCubicMetre});
+    world.apply(
+        commands::Pour{at(1, ground + 1, 0), at(0, ground + 0.5, 0), 2 * kFillPerCubicMetre});
     settle(world);
-    const auto outcome = world.apply(commands::Tamp{at(0, ground, 0), metres(4)});
+    // Рядом вторая куча: её прыжки по первой не трогают.
+    world.apply(commands::Pour{at(6, ground + 1, 6), at(6, ground + 0.5, 6), kFillPerCubicMetre});
+    settle(world);
+    const Point top = at(0, ground + 0.6, 0);
+    CHECK(world.apply(commands::Stomp{at(-4, ground, 0)}).stomps_left == -1);
+    CHECK(world.apply(commands::Stomp{top}).stomps_left == 2);
+    CHECK(world.apply(commands::Stomp{top}).stomps_left == 1);
+    CHECK(world.loose_at(at(0, ground + 0.4, 0)));
+    const auto outcome = world.apply(commands::Stomp{top});
+    CHECK(outcome.stomps_left == 0);
     CHECK(outcome.moved == 2 * kFillPerCubicMetre);
     CHECK_FALSE(world.loose_at(at(0, ground + 0.4, 0)));
-    CHECK(total(world, ground) == before + 2 * kFillPerCubicMetre);
+    CHECK(total(world, ground) == before + 3 * kFillPerCubicMetre);
     CHECK(world.apply(commands::Collect{at(0, ground, 0), metres(4), 1'000'000}).moved == 0);
+    CHECK(world.apply(commands::Stomp{top}).stomps_left == -1);
 }
 
 TEST_CASE("Дно мира не копается") {
     World world(1);
     for (int i = 0; i < 5; ++i) {
-        world.apply(commands::Dig{at(0, 0.2, 0), metres(1), at(0, 1, 0)});
+        world.apply(commands::Dig{at(0, 0.2, 0), at(0, 1, 0), Cut::Pocket});
     }
     CHECK(world.terrain().occupied({0, 0, 0}) == kFullCell);
 }
@@ -155,7 +167,7 @@ TEST_CASE("Луч взгляда находит холм и дно ямы") {
     CHECK_FALSE(cast_ray(world.field(), eye, {0, 1, 0}, 3).found);
 
     for (int blow = 0; blow < 4; ++blow) {
-        world.apply(commands::Dig{at(0, ground - blow * 0.2, 0), kBlow, at(-2, ground, 0)});
+        world.apply(commands::Dig{at(0, ground - blow * 0.2, 0), at(-2, ground, 0), Cut::Pocket});
     }
     const Hit pit = cast_ray(world.field(), eye, {0, -1, 0}, 4);
     REQUIRE(pit.found);
