@@ -16,6 +16,9 @@ endif()
 
 if(BUILTO_BUILD_BRIDGE)
     set(GODOTCPP_SYSTEM_HEADERS ON CACHE INTERNAL "")
+    # Без списка собираются все классы Godot - это десятки минут. Нужен новый класс в bridge -
+    # добавь его в build_profile.json.
+    set(GODOTCPP_BUILD_PROFILE "${PROJECT_SOURCE_DIR}/bridge/build_profile.json" CACHE INTERNAL "")
     FetchContent_Declare(
         godot-cpp
         GIT_REPOSITORY https://github.com/godotengine/godot-cpp.git

@@ -67,7 +67,7 @@ jobs:
           path: |
             build/bridge-linux
             build/bridge-android-arm64
-          key: bridge-${{ hashFiles('cmake/**', 'CMakeLists.txt', 'CMakePresets.json') }}
+          key: bridge-${{ hashFiles('cmake/**', 'bridge/build_profile.json', 'CMakeLists.txt', 'CMakePresets.json') }}
 
       - name: Godot
         run: |
