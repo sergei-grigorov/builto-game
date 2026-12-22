@@ -13,11 +13,14 @@ var _opening := false
 @onready var controls: TouchControls = %TouchControls
 @onready var _cover: ColorRect = %Cover
 @onready var _debug: DebugPanel = %DebugPanel
+@onready var _toolbar: Toolbar = %Toolbar
 
 
 func _ready() -> void:
 	player.setup(terrain, controls)
+	_toolbar.setup(player)
 	_debug.setup(self)
+	controls.buttons = [_debug.new_world_button, _toolbar.bag_slot, _toolbar.tamp_button]
 	_debug.new_world_requested.connect(func() -> void: open(randi()))
 	open(FIRST_SEED)
 
@@ -28,6 +31,7 @@ func _process(_delta: float) -> void:
 		_opening = false
 		_cover.hide()
 		player.active = true
+		_toolbar.say("Держи палец на земле, чтобы копать")
 
 
 ## Мир готов, игрок может ходить.

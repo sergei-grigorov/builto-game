@@ -11,12 +11,12 @@ var _elapsed := 0.0
 var _frames := 0
 var _worst := 0.0
 
+@onready var new_world_button: Button = $NewWorld
 @onready var _numbers: Label = $Numbers
-@onready var _new_world: Button = $NewWorld
 
 
 func _ready() -> void:
-	_new_world.pressed.connect(new_world_requested.emit)
+	new_world_button.pressed.connect(new_world_requested.emit)
 
 
 func _process(delta: float) -> void:
@@ -41,7 +41,7 @@ func _describe() -> String:
 	return (
 		(
 			"Builto %s   %d к/с, худший кадр %d мс\n"
-			+ "земля: %d кусков, %d тыс. треугольников, строится %d\n"
+			+ "земля: %d кусков, %d тыс. треугольников, строится %d, изменено %d\n"
 			+ "сид %d, отпечаток %s\n"
 			+ "x %.1f  y %.1f  z %.1f"
 		)
@@ -52,6 +52,7 @@ func _describe() -> String:
 			stats["tiles"],
 			roundi(stats["triangles"] / 1000.0),
 			stats["jobs"],
+			stats["edited"],
 			_world.world_seed,
 			_world.terrain.get_fingerprint(),
 			place.x,
