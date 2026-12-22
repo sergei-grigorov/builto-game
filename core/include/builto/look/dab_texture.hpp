@@ -16,7 +16,8 @@ class DabTexture {
 public:
     static constexpr int kOffsetScale = 4;
 
-    /// size - сторона в точках, cells - мазков вдоль стороны.
+    /// size - сторона в точках, степень двойки, cells - мазков вдоль стороны. После самой текстуры
+    /// идут её уменьшенные копии до одной точки, как их ждёт видеочип.
     [[nodiscard]] static std::vector<std::uint8_t> make(int size, int cells);
 };
 

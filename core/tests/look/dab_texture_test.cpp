@@ -11,7 +11,8 @@ TEST_CASE("Мазки: соседние точки показывают на о�
     constexpr int kSize = 128;
     constexpr int kCells = 8;
     const auto pixels = DabTexture::make(kSize, kCells);
-    REQUIRE(pixels.size() == std::size_t{kSize} * kSize * 4);
+    // 128, 64, ... 1.
+    REQUIRE(pixels.size() == std::size_t{21845} * 4);
 
     // Середина мазка, на которую показывает точка, в долях 1/8 точки и с заворотом по краям.
     const auto centre = [&](int column, int row) {

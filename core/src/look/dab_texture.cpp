@@ -30,10 +30,7 @@ std::uint8_t to_byte(float value) {
     return static_cast<std::uint8_t>(std::clamp(std::lround(value), 0L, 255L));
 }
 
-} // namespace
-
-std::vector<std::uint8_t> DabTexture::make(int size, int cells) {
-    constexpr float kSquash = 1.45F; ///< Мазок вытянут вдоль.
+std::vector<Dab> lay_dabs(int cells) {
     std::vector<Dab> dabs(static_cast<std::size_t>(cells * cells));
     for (int x = 0; x < cells; ++x) {
         for (int y = 0; y < cells; ++y) {
@@ -51,9 +48,12 @@ std::vector<std::uint8_t> DabTexture::make(int size, int cells) {
         }
     }
 
-    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(size) *
-                                     static_cast<std::size_t>(size) * 4);
-    auto pixel = pixels.begin();
+    return dabs;
+}
+
+/// Нарисовать мазки на квадрате size x size и дописать его в конец pixels.
+void draw(const std::vector<Dab>& dabs, int cells, int size, std::vector<std::uint8_t>& pixels) {
+    constexpr float kSquash = 1.45F; ///< Мазок вытянут вдоль.
     const float cells_per_pixel = static_cast<float>(cells) / static_cast<float>(size);
     for (int row = 0; row < size; ++row) {
         for (int column = 0; column < size; ++column) {
@@ -87,11 +87,44 @@ std::vector<std::uint8_t> DabTexture::make(int size, int cells) {
                     }
                 }
             }
-            const float to_bytes = 256.0F * kOffsetScale / static_cast<float>(cells);
-            *pixel++ = to_byte(128 + shift_x * to_bytes);
-            *pixel++ = to_byte(128 + shift_y * to_bytes);
-            *pixel++ = to_byte(tint * 255);
-            *pixel++ = 255;
+            const float to_bytes =
+                256.0F * static_cast<float>(DabTexture::kOffsetScale) / static_cast<float>(cells);
+            pixels.push_back(to_byte(128 + shift_x * to_bytes));
+            pixels.push_back(to_byte(128 + shift_y * to_bytes));
+            pixels.push_back(to_byte(tint * 255));
+            pixels.push_back(255);
+        }
+    }
+}
+
+/// Дописать копию вдвое мельче, усреднив последнюю копию со стороной 2 * size.
+void halve(int size, std::vector<std::uint8_t>& pixels) {
+    const auto row = static_cast<std::size_t>(size) * 8;
+    const std::size_t source = pixels.size() - row * static_cast<std::size_t>(size) * 2;
+    for (std::size_t y = 0; y < static_cast<std::size_t>(size); ++y) {
+        for (std::size_t x = 0; x < static_cast<std::size_t>(size); ++x) {
+            const std::size_t at = source + y * 2 * row + x * 8;
+            for (std::size_t c = at; c < at + 4; ++c) {
+                const int sum = pixels[c] + pixels[c + 4] + pixels[c + row] + pixels[c + row + 4];
+                pixels.push_back(static_cast<std::uint8_t>((sum + 2) / 4));
+            }
+        }
+    }
+}
+
+} // namespace
+
+std::vector<std::uint8_t> DabTexture::make(int size, int cells) {
+    const std::vector<Dab> dabs = lay_dabs(cells);
+    std::vector<std::uint8_t> pixels;
+    pixels.reserve(static_cast<std::size_t>(size) * static_cast<std::size_t>(size) * 16 / 3 + 4);
+    for (int side = size; side > 0; side /= 2) {
+        // Пока мазок занимает хотя бы три точки, рисуем его заново: у усреднённого по краю шла бы
+        // кайма чужого оттенка.
+        if (side == size || side >= cells * 3) {
+            draw(dabs, cells, side, pixels);
+        } else {
+            halve(side, pixels);
         }
     }
     return pixels;
