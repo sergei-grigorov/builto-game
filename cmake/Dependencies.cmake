@@ -13,3 +13,14 @@ if(BUILTO_BUILD_TESTS)
     )
     FetchContent_MakeAvailable(doctest)
 endif()
+
+if(BUILTO_BUILD_BRIDGE)
+    set(GODOTCPP_SYSTEM_HEADERS ON CACHE INTERNAL "")
+    FetchContent_Declare(
+        godot-cpp
+        GIT_REPOSITORY https://github.com/godotengine/godot-cpp.git
+        GIT_TAG e83fd0904c13356ed1d4c3d09f8bb9132bdc6b77 # godot-4.5-stable
+        SYSTEM
+    )
+    FetchContent_MakeAvailable(godot-cpp)
+endif()
