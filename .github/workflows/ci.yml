@@ -89,14 +89,14 @@ jobs:
           echo 'res://native/builto.gdextension' > game/.godot/extension_list.cfg
           godot --headless --path game --import
 
-      - name: Первый экран
+      - name: Мир на экране
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q mesa-vulkan-drivers xvfb
           mkdir -p out
-          xvfb-run -a -s '-screen 0 1600x720x24' timeout 180 \
+          xvfb-run -a -s '-screen 0 1600x720x24' timeout 300 \
             godot --path game --audio-driver Dummy --resolution 1600x720 \
-            --script res://tools/check_boot.gd -- "$PWD/out/boot.png"
+            --script res://tools/check_world.gd -- "$PWD/out"
 
       - name: APK
         run: |

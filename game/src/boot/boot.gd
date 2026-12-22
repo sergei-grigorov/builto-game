@@ -1,7 +1,9 @@
 extends Control
-## Первый экран: показывает версию игры и то, что ядро на C++ загрузилось.
+## Первый экран: проверяет, что ядро на C++ загрузилось и подходит к игре, и открывает мир.
+## Если с ядром беда, остаётся на месте и показывает, какая.
 
 const CORE_CLASS := &"BuiltoCoreInfo"
+const WORLD_SCENE := "res://src/world/world.tscn"
 
 @onready var _version_label: Label = %VersionLabel
 @onready var _core_label: Label = %CoreLabel
@@ -12,6 +14,8 @@ func _ready() -> void:
 	_version_label.text = "Версия %s" % game_version()
 	_core_label.text = _describe_core()
 	_device_label.text = _describe_device()
+	if core_version() == game_version():
+		get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
 
 
 static func game_version() -> String:
