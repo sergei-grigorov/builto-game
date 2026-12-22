@@ -216,8 +216,10 @@ func _wait_open() -> bool:
 	return true
 
 
+## Время считаем шагами игры, а не часами: на медленной машине сборки результат тот же.
 func _pause(seconds: float) -> void:
-	await create_timer(seconds).timeout
+	for step in maxi(1, roundi(seconds * Engine.physics_ticks_per_second)):
+		await physics_frame
 
 
 func _touch(index: int, point: Vector2, pressed: bool) -> void:
