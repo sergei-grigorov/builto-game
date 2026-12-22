@@ -10,6 +10,7 @@
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -48,10 +49,12 @@ public:
                                         const godot::Vector3& direction, double reach) const;
 
     // Команды. Количество земли - в долях ячейки, FILL_PER_CUBIC_METRE на кубометр.
-    int64_t dig(const godot::Vector3& position, const godot::Vector3& normal, double radius,
-                const godot::Vector3& feet);
+    /// Удар лопатой в землю под взглядом. Форму выбирает ядро: яма, проход или выемка.
+    int64_t dig(const godot::Vector3& position, const godot::Vector3& normal,
+                const godot::Vector3& direction, const godot::Vector3& feet);
     int64_t collect(const godot::Vector3& position, double radius, int64_t limit);
-    int64_t pour(const godot::Vector3& position, const godot::Vector3& normal, int64_t amount);
+    int64_t pour(const godot::Vector3& from, const godot::Vector3& position,
+                 const godot::Vector3& normal, int64_t amount);
     int64_t tamp(const godot::Vector3& position, double radius);
 
     /// Земля для персонажа. Пусто, пока мир не открыт.
@@ -74,6 +77,7 @@ private:
         godot::RID instance;
         int64_t triangles = 0;
         std::uint64_t serial = 0; ///< Номер задачи, которая построила этот кусок.
+        std::chrono::steady_clock::time_point updated; ///< Когда менялась форма.
     };
 
     int64_t run(const commands::Command& command);
@@ -82,6 +86,7 @@ private:
     void launch(const terrain::TileKey& key, bool update);
     void apply_changes();
     void mark_stale();
+    void announce_throws();
     [[nodiscard]] bool in_work(const terrain::TileKey& key) const;
     void create_visual(const Job& job);
     void update_visual(const Job& job);
