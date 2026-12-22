@@ -4,7 +4,9 @@ add_library(
     src/foundation/version.cpp
     src/meshing/surface_nets.cpp
     src/meshing/tile_mesher.cpp
+    src/soil/loose_soil.cpp
     src/terrain/solid_field.cpp
+    src/terrain/terrain_store.cpp
     src/terrain/tile_streamer.cpp
     src/worldgen/hills_generator.cpp
 )
