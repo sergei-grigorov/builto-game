@@ -13,6 +13,8 @@ const float DEEPEST = 4.0;
 // Размер текстуры мазков на земле, метры: крупные мазки по 40 см, мелкие по 17 см.
 const float LARGE_DABS = 4.0;
 const float SMALL_DABS = 1.7;
+// Точек вдоль стороны текстуры мазков, как в world.gd.
+const float SHARP_SIDE = 1024.0;
 // Мелкие мазки видны только рядом.
 const float SMALL_FADE_START = 8.0;
 const float SMALL_FADE_END = 20.0;
@@ -67,9 +69,14 @@ vec3 grass_colour(vec3 position, vec2 across, vec2 down, float distance_to_eye) 
 
 	float near = 1.0 - smoothstep(SMALL_FADE_START, SMALL_FADE_END, distance_to_eye);
 	if (near > 0.0) {
-		vec4 small = textureGrad(
-				sharp_dabs, place.yx / SMALL_DABS, across.yx / SMALL_DABS, down.yx / SMALL_DABS);
-		centre = place + dab_shift(small).yx * SMALL_DABS;
+		// Копию текстуры выбираем сами и отсчитываем путь от середины её точки: иначе середина
+		// мазка дрожит в пределах точки, и по нему идёт штриховка.
+		float footprint = max(length(across), length(down)) * SHARP_SIDE / SMALL_DABS;
+		float copy = floor(clamp(log2(max(footprint, 0.0001)) + 0.5, 0.0, 5.0));
+		float side = SHARP_SIDE / exp2(copy);
+		vec2 dot_centre = (floor(place.yx / SMALL_DABS * side) + 0.5) / side;
+		vec4 small = textureLod(sharp_dabs, dot_centre, copy);
+		centre = (dot_centre + dab_shift(small)).yx * SMALL_DABS;
 		// Мелкие мазки лежат кучками, между ними видны крупные.
 		float bunch = textureGrad(
 				blotches, centre.yx * 0.075 + 0.31, across.yx * 0.075, down.yx * 0.075).r;
