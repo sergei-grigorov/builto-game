@@ -1,0 +1,20 @@
+# Сборка
+/build/
+/out/
+/game/native/bin/
+
+# Godot
+/game/.godot/
+/game/android/
+
+# Среды разработки
+.idea/
+.vscode/
+.cache/
+compile_commands.json
+.DS_Store
+
+# Ключи: в репозитории лежит только отладочный
+*.keystore
+*.jks
+!/platform/android/debug.keystore
