@@ -1,4 +1,10 @@
-add_library(builto_bridge SHARED src/builto_core_info.cpp src/register_types.cpp)
+add_library(
+    builto_bridge SHARED
+    src/builto_character.cpp
+    src/builto_core_info.cpp
+    src/builto_world.cpp
+    src/register_types.cpp
+)
 target_link_libraries(builto_bridge PRIVATE builto::core godot-cpp)
 builto_configure_target(builto_bridge)
 
