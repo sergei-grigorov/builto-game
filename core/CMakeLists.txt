@@ -1,6 +1,8 @@
 add_library(
     builto_core STATIC
     src/foundation/version.cpp
+    src/meshing/surface_nets.cpp
+    src/meshing/tile_mesher.cpp
     src/terrain/tile_streamer.cpp
     src/worldgen/hills_generator.cpp
 )

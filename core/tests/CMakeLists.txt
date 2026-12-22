@@ -2,6 +2,8 @@ add_executable(
     builto_core_tests
     main.cpp
     foundation/version_test.cpp
+    meshing/surface_nets_test.cpp
+    meshing/tile_mesher_test.cpp
     terrain/tile_streamer_test.cpp
     worldgen/hills_generator_test.cpp
 )
