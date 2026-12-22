@@ -1,4 +1,9 @@
-add_executable(builto_core_tests main.cpp foundation/version_test.cpp)
+add_executable(
+    builto_core_tests
+    main.cpp
+    foundation/version_test.cpp
+    worldgen/hills_generator_test.cpp
+)
 target_link_libraries(builto_core_tests PRIVATE builto::core doctest::doctest)
 builto_configure_target(builto_core_tests)
 

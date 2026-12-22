@@ -1,4 +1,8 @@
-add_library(builto_core STATIC src/foundation/version.cpp)
+add_library(
+    builto_core STATIC
+    src/foundation/version.cpp
+    src/worldgen/hills_generator.cpp
+)
 add_library(builto::core ALIAS builto_core)
 
 configure_file(
