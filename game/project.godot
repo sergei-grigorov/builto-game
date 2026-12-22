@@ -4,8 +4,9 @@ config_version=5
 [application]
 
 config/name="Builto"
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://src/boot/boot.tscn"
+run/max_fps=60
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.624, 0.878, 0.902, 1)
@@ -31,3 +32,5 @@ locale/fallback="ru"
 
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+scaling_3d/scale=0.75

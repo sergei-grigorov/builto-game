@@ -1,4 +1,13 @@
-add_executable(builto_core_tests main.cpp foundation/version_test.cpp)
+add_executable(
+    builto_core_tests
+    main.cpp
+    character/character_test.cpp
+    foundation/version_test.cpp
+    meshing/surface_nets_test.cpp
+    meshing/tile_mesher_test.cpp
+    terrain/tile_streamer_test.cpp
+    worldgen/hills_generator_test.cpp
+)
 target_link_libraries(builto_core_tests PRIVATE builto::core doctest::doctest)
 builto_configure_target(builto_core_tests)
 

@@ -1,0 +1,130 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://src/world/world.gd" id="1_world"]
+[ext_resource type="Shader" path="res://src/world/terrain.gdshader" id="2_terrain"]
+[ext_resource type="Shader" path="res://src/world/sky.gdshader" id="3_sky"]
+[ext_resource type="Script" path="res://src/player/player.gd" id="4_player"]
+[ext_resource type="Script" path="res://src/ui/touch_controls.gd" id="5_touch"]
+[ext_resource type="Script" path="res://src/ui/debug_panel.gd" id="6_debug"]
+
+[sub_resource type="FastNoiseLite" id="Noise_blotches"]
+noise_type = 3
+frequency = 0.035
+fractal_octaves = 2
+
+[sub_resource type="NoiseTexture2D" id="Texture_blotches"]
+width = 256
+height = 256
+generate_mipmaps = true
+seamless = true
+noise = SubResource("Noise_blotches")
+
+[sub_resource type="ShaderMaterial" id="Material_terrain"]
+shader = ExtResource("2_terrain")
+shader_parameter/blotches = SubResource("Texture_blotches")
+
+[sub_resource type="ShaderMaterial" id="Material_sky"]
+shader = ExtResource("3_sky")
+
+[sub_resource type="Sky" id="Sky_day"]
+sky_material = SubResource("Material_sky")
+radiance_size = 0
+
+[sub_resource type="Environment" id="Environment_day"]
+background_mode = 2
+sky = SubResource("Sky_day")
+ambient_light_source = 2
+ambient_light_color = Color(0.725, 0.827, 0.918, 1)
+ambient_light_energy = 0.4
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.965, 0.918, 0.784, 1)
+fog_sky_affect = 0.0
+fog_depth_curve = 1.4
+fog_depth_begin = 30.0
+fog_depth_end = 175.0
+
+[node name="World" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_day")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-40, -140, 0)
+light_color = Color(1, 0.925, 0.78, 1)
+light_energy = 1.25
+
+[node name="Terrain" type="BuiltoWorld" parent="."]
+unique_name_in_owner = true
+material = SubResource("Material_terrain")
+
+[node name="Player" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("4_player")
+
+[node name="Camera" type="Camera3D" parent="Player"]
+fov = 70.0
+near = 0.08
+far = 400.0
+
+[node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="TouchControls" type="Control" parent="Interface"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_touch")
+
+[node name="DebugPanel" type="VBoxContainer" parent="Interface"]
+unique_name_in_owner = true
+offset_left = 24.0
+offset_top = 16.0
+offset_right = 720.0
+offset_bottom = 180.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+script = ExtResource("6_debug")
+
+[node name="Numbers" type="Label" parent="Interface/DebugPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.29, 0.165, 0.102, 0.85)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+
+[node name="NewWorld" type="Button" parent="Interface/DebugPanel"]
+custom_minimum_size = Vector2(200, 56)
+layout_mode = 2
+size_flags_horizontal = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Новый мир"
+
+[node name="Cover" type="ColorRect" parent="Interface"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.624, 0.878, 0.902, 1)
+
+[node name="Message" type="Label" parent="Interface/Cover"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.29, 0.165, 0.102, 1)
+theme_override_font_sizes/font_size = 48
+text = "Строю мир..."
+horizontal_alignment = 1
+vertical_alignment = 1

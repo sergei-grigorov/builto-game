@@ -1,3 +1,11 @@
 {
-  "enabled_classes": ["OS", "RefCounted"]
+  "enabled_classes": [
+    "Material",
+    "Node3D",
+    "OS",
+    "RefCounted",
+    "RenderingServer",
+    "WorkerThreadPool",
+    "World3D"
+  ]
 }
