@@ -1,0 +1,70 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/boot/boot.gd" id="1_boot"]
+
+[sub_resource type="Gradient" id="Gradient_sky"]
+colors = PackedColorArray(0.31, 0.706, 0.878, 1, 0.624, 0.878, 0.902, 1, 1, 0.922, 0.769, 1)
+offsets = PackedFloat32Array(0, 0.55, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_sky"]
+gradient = SubResource("Gradient_sky")
+fill_to = Vector2(0, 1)
+
+[node name="Boot" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_boot")
+
+[node name="Sky" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("GradientTexture2D_sky")
+expand_mode = 1
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Lines" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Center/Lines"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.165, 0.102, 1)
+theme_override_font_sizes/font_size = 128
+text = "Builto"
+horizontal_alignment = 1
+
+[node name="VersionLabel" type="Label" parent="Center/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.165, 0.102, 1)
+theme_override_font_sizes/font_size = 40
+horizontal_alignment = 1
+
+[node name="CoreLabel" type="Label" parent="Center/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.165, 0.102, 1)
+theme_override_font_sizes/font_size = 40
+horizontal_alignment = 1
+
+[node name="DeviceLabel" type="Label" parent="Center/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.165, 0.102, 0.75)
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1

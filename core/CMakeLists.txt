@@ -1,0 +1,16 @@
+add_library(builto_core STATIC src/foundation/version.cpp)
+add_library(builto::core ALIAS builto_core)
+
+configure_file(
+    src/foundation/version_config.hpp.in
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/version_config.hpp"
+    @ONLY
+)
+
+target_include_directories(
+    builto_core
+    PUBLIC include
+    PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated"
+)
+target_compile_options(builto_core PRIVATE -fno-exceptions)
+builto_configure_target(builto_core)
