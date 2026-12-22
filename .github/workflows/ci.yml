@@ -82,7 +82,12 @@ jobs:
           done
 
       - name: Импорт проекта
-        run: godot --headless --path game --import
+        # Godot 4.7 падает на выходе, если впервые находит GDExtension во время импорта.
+        # Поэтому библиотека записана в список заранее.
+        run: |
+          mkdir -p game/.godot
+          echo 'res://native/builto.gdextension' > game/.godot/extension_list.cfg
+          godot --headless --path game --import
 
       - name: Первый экран
         run: |
