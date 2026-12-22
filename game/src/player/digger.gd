@@ -1,6 +1,6 @@
 class_name Digger
-extends Node3D
-## Руки игрока: копает плотную землю, собирает рыхлую в мешок, высыпает и трамбует.
+extends Node
+## Руки игрока: копает плотную землю, собирает рыхлую в мешок и высыпает.
 ## Всё происходит там, куда нажал палец.
 
 signal said(message: String)
@@ -11,11 +11,6 @@ const COLLECT_SECONDS := 0.1
 const COLLECT_RADIUS := 0.6
 const COLLECT_CUBIC_METRES := 0.17
 const POUR_CUBIC_METRES := 0.4
-const TAMP_SECONDS := 0.25
-const TAMP_RADIUS := 0.7
-const MARK_SIZE := 0.34
-
-var tamping := false
 
 var _terrain: BuiltoWorld
 var _controls: TouchControls
@@ -23,8 +18,6 @@ var _camera: Camera3D
 var _player: Player
 var _bag: Bag
 var _effort := 0.0
-
-@onready var _mark: MeshInstance3D = $Mark
 
 
 func setup(terrain: BuiltoWorld, controls: TouchControls, player: Player, camera: Camera3D) -> void:
@@ -40,19 +33,15 @@ func _physics_process(delta: float) -> void:
 	var target := {}
 	if _player.active and _controls.holding:
 		target = _aim(_controls.hold_point)
-	_mark.visible = not target.is_empty()
 	if target.is_empty():
 		_effort = 0.0
 		return
 
 	_effort += delta
-	if tamping:
-		_tamp(target)
-	elif target["loose"]:
+	if target["loose"]:
 		_collect(target)
 	else:
 		_dig(target)
-	_show_mark(target)
 
 
 func _dig(target: Dictionary) -> void:
@@ -71,13 +60,6 @@ func _collect(target: Dictionary) -> void:
 		return
 	var limit := mini(_bag.room(), _to_fill(COLLECT_CUBIC_METRES))
 	_bag.add(_terrain.collect(target["position"], COLLECT_RADIUS, limit))
-
-
-func _tamp(target: Dictionary) -> void:
-	if _effort < TAMP_SECONDS:
-		return
-	_effort = 0.0
-	_terrain.tamp(target["position"], TAMP_RADIUS)
 
 
 func _pour(point: Vector2) -> void:
@@ -102,20 +84,6 @@ func _aim(point: Vector2) -> Dictionary:
 	if not target.is_empty():
 		target["direction"] = direction
 	return target
-
-
-func _show_mark(target: Dictionary) -> void:
-	var normal: Vector3 = target["normal"]
-	var side := Vector3.RIGHT if absf(normal.x) < 0.8 else Vector3.FORWARD
-	var forward := side.cross(normal).normalized()
-	# Кольцо сжимается к удару: видно, когда он случится.
-	var pulse := 1.0
-	if not tamping and not target["loose"]:
-		pulse = lerpf(1.15, 0.75, _effort / BLOW_SECONDS)
-	_mark.global_transform = Transform3D(
-		Basis(normal.cross(forward), normal, forward).scaled(Vector3.ONE * MARK_SIZE * pulse),
-		target["position"] + normal * 0.03
-	)
 
 
 static func _to_fill(cubic_metres: float) -> int:

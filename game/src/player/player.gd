@@ -2,6 +2,9 @@ class_name Player
 extends Node3D
 ## Игрок от первого лица. Тело движет ядро постоянными тиками, камера идёт между ними плавно.
 
+## Приземлился после прыжка.
+signal landed(feet: Vector3)
+
 const PITCH_LIMIT := deg_to_rad(88.0)
 
 var active := false
@@ -16,6 +19,7 @@ var _previous_feet := Vector3.ZERO
 var _current_feet := Vector3.ZERO
 var _previous_eyes := 0.0
 var _current_eyes := 0.0
+var _leaping := false
 
 @onready var digger: Digger = $Digger
 @onready var _camera: Camera3D = $Camera
@@ -25,11 +29,18 @@ func _physics_process(delta: float) -> void:
 	if not active:
 		return
 	var move := _controls.move.rotated(-yaw)
+	var stood := _body.is_grounded()
 	_body.step(_terrain, move, _controls.running, _controls.jumping, bag.fullness(), delta)
 	_previous_feet = _current_feet
 	_previous_eyes = _current_eyes
 	_current_feet = _body.get_feet()
 	_current_eyes = _body.get_eye_height()
+	var stands := _body.is_grounded()
+	if stood and not stands:
+		_leaping = _controls.jumping
+	elif stands and not stood and _leaping:
+		_leaping = false
+		landed.emit(_current_feet)
 
 
 func _process(_delta: float) -> void:

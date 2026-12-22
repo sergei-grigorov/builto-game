@@ -4,8 +4,10 @@ extends Node3D
 ## показа, здесь только картинка.
 
 const CLOD_LIMIT := 64
-const PUFF_LIMIT := 48
-const PUFF_SECONDS := 0.55
+const PUFF_LIMIT := 72
+const PUFF_SECONDS := 0.7
+## Клубов на одно облачко.
+const PUFFS_TOGETHER := 4
 const GRAVITY := 14.0
 ## Из порции рисуем столько комков: один крупный и мелочь вокруг.
 const CLOD_SIZES: Array[float] = [1.0, 0.62, 0.45]
@@ -33,6 +35,7 @@ class Puff:
 	var position: Vector3
 	var drift: Vector3
 	var size: float
+	var look: float
 	var age := 0.0
 
 
@@ -72,7 +75,21 @@ func throw(from: Vector3, to: Vector3, seconds: float, cubic_metres: float) -> v
 		)
 		clod.look = Color(_random.randf(), _random.randf(), 0.0)
 		_clods.append(clod)
-	_puff(from, radius * 0.9)
+	puff(from, radius * 0.9, PUFFS_TOGETHER)
+
+
+## Клубы пыли вокруг точки.
+func puff(place: Vector3, size: float, count: int) -> void:
+	for i in count:
+		if _puffs.size() >= PUFF_LIMIT:
+			return
+		var aside := _scatter(1.0)
+		var cloud := Puff.new()
+		cloud.position = place + aside * size * 1.6
+		cloud.drift = aside * size * 5.0 + Vector3.UP * _random.randf_range(0.3, 0.8)
+		cloud.size = size * _random.randf_range(0.55, 1.05)
+		cloud.look = _random.randf()
+		_puffs.append(cloud)
 
 
 func clear() -> void:
@@ -97,7 +114,7 @@ func _move_clods(delta: float) -> void:
 			view.set_instance_custom_data(alive.size(), clod.look)
 			alive.append(clod)
 		elif clod.size.x > 0.08:
-			_puff(clod.position, clod.size.x)
+			puff(clod.position, clod.size.x, PUFFS_TOGETHER)
 	_clods = alive
 	view.visible_instance_count = alive.size()
 
@@ -105,31 +122,21 @@ func _move_clods(delta: float) -> void:
 func _move_puffs(delta: float) -> void:
 	var view := _puff_view.multimesh
 	var alive: Array[Puff] = []
-	for puff in _puffs:
-		puff.age += delta
-		var life := 1.0 - puff.age / PUFF_SECONDS
+	for cloud in _puffs:
+		cloud.age += delta
+		var life := 1.0 - cloud.age / PUFF_SECONDS
 		if life <= 0.0:
 			continue
-		puff.position += puff.drift * delta * life
-		var size := puff.size * (1.5 - life * 0.9)
+		cloud.position += cloud.drift * delta * life
+		# Быстро раздувается, потом съёживается до нуля.
+		var size := cloud.size * minf((1.0 - life) * 6.0 + 0.3, 1.0) * smoothstep(0.0, 0.65, life)
 		view.set_instance_transform(
-			alive.size(), Transform3D(Basis.from_scale(Vector3.ONE * size), puff.position)
+			alive.size(), Transform3D(Basis.from_scale(Vector3.ONE * size), cloud.position)
 		)
-		view.set_instance_custom_data(alive.size(), Color(life, 0.0, 0.0))
-		alive.append(puff)
+		view.set_instance_custom_data(alive.size(), Color(cloud.look, 0.0, 0.0))
+		alive.append(cloud)
 	_puffs = alive
 	view.visible_instance_count = alive.size()
-
-
-func _puff(place: Vector3, size: float) -> void:
-	for i in 2:
-		if _puffs.size() >= PUFF_LIMIT:
-			return
-		var puff := Puff.new()
-		puff.position = place + _scatter(size)
-		puff.drift = _scatter(0.5) + Vector3.UP * 0.5
-		puff.size = size * _random.randf_range(0.8, 1.3)
-		_puffs.append(puff)
 
 
 func _scatter(reach: float) -> Vector3:

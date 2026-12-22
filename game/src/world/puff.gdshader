@@ -1,20 +1,20 @@
 shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_never, shadows_disabled;
+render_mode unshaded, shadows_disabled;
 
-// Облачко пыли: мягкий шарик, который тает. Красный канал - сколько жизни осталось.
+// Клуб пыли: плотный шарик в два тона с мягкой границей. Тает не прозрачностью, а размером.
+// Красный канал - номер.
 
-const vec3 DUSTY = vec3(0.694, 0.468, 0.254);
-const vec3 BRIGHT = vec3(1.0, 0.871, 0.644);
-
-varying flat float life;
+const vec3 SHADED = vec3(0.590, 0.385, 0.215);
+const vec3 LIT = vec3(0.855, 0.650, 0.420);
 
 void vertex() {
-	life = INSTANCE_CUSTOM.r;
+	float seed = INSTANCE_CUSTOM.r * 40.0;
+	vec3 n = NORMAL;
+	VERTEX *= 1.0 + 0.07 * sin(n.x * 4.0 + seed) + 0.07 * sin(n.y * 4.3 + seed * 2.0)
+			+ 0.07 * sin(n.z * 3.7 + seed * 3.0);
 }
 
 void fragment() {
-	float facing = dot(NORMAL, VIEW);
-	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-	ALBEDO = mix(DUSTY, BRIGHT, smoothstep(-0.2, 0.6, dot(NORMAL, up)));
-	ALPHA = 0.7 * smoothstep(0.0, 0.8, facing) * smoothstep(0.0, 0.6, life);
+	vec3 light = normalize((VIEW_MATRIX * vec4(0.49, 0.64, 0.59, 0.0)).xyz);
+	ALBEDO = mix(SHADED, LIT, smoothstep(0.1, 0.32, dot(NORMAL, light)));
 }

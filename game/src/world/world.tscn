@@ -15,20 +15,6 @@
 [ext_resource type="Shader" path="res://src/world/puff.gdshader" id="12_puff"]
 [ext_resource type="Script" path="res://src/world/sharpness.gd" id="13_sharp"]
 
-[sub_resource type="StandardMaterial3D" id="Material_mark"]
-transparency = 1
-no_depth_test = true
-shading_mode = 0
-disable_fog = true
-albedo_color = Color(1, 0.98, 0.88, 0.85)
-
-[sub_resource type="TorusMesh" id="Mesh_mark"]
-material = SubResource("Material_mark")
-inner_radius = 0.88
-outer_radius = 1.0
-rings = 32
-ring_segments = 4
-
 [sub_resource type="ShaderMaterial" id="Material_clod"]
 shader = ExtResource("11_clod")
 
@@ -51,8 +37,8 @@ shader = ExtResource("12_puff")
 material = SubResource("Material_puff")
 radius = 1.0
 height = 2.0
-radial_segments = 14
-rings = 7
+radial_segments = 22
+rings = 11
 
 [sub_resource type="MultiMesh" id="Many_puffs"]
 transform_format = 1
@@ -125,14 +111,8 @@ fov = 70.0
 near = 0.08
 far = 400.0
 
-[node name="Digger" type="Node3D" parent="Player"]
-top_level = true
+[node name="Digger" type="Node" parent="Player"]
 script = ExtResource("7_digger")
-
-[node name="Mark" type="MeshInstance3D" parent="Player/Digger"]
-visible = false
-cast_shadow = 0
-mesh = SubResource("Mesh_mark")
 
 [node name="Clods" type="Node3D" parent="."]
 unique_name_in_owner = true
@@ -227,14 +207,6 @@ custom_minimum_size = Vector2(104, 88)
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("9_bag")
-
-[node name="TampButton" type="Button" parent="Interface/Toolbar/Slots"]
-custom_minimum_size = Vector2(190, 88)
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 26
-toggle_mode = true
-text = "Трамбовать"
 
 [node name="Cover" type="ColorRect" parent="Interface"]
 unique_name_in_owner = true

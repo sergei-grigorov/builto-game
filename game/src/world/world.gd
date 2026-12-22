@@ -25,8 +25,9 @@ func _ready() -> void:
 	player.setup(terrain, controls)
 	terrain.clod_thrown.connect(clods.throw)
 	_toolbar.setup(player)
+	player.landed.connect(_stomp)
 	_debug.setup(self)
-	controls.buttons = [_debug.new_world_button, _toolbar.bag_slot, _toolbar.tamp_button]
+	controls.buttons = [_debug.new_world_button, _toolbar.bag_slot]
 	_debug.new_world_requested.connect(func() -> void: open(randi()))
 	open(FIRST_SEED)
 
@@ -66,3 +67,19 @@ func _paint_grass() -> void:
 	var material := terrain.material as ShaderMaterial
 	var texture := ImageTexture.create_from_image(image)
 	material.set_shader_parameter("dabs", texture)
+
+
+## Игрок приземлился: насыпь под ним утаптывается, целиком и за несколько прыжков.
+func _stomp(feet: Vector3) -> void:
+	match terrain.stomp(feet):
+		-1:
+			return
+		0:
+			_toolbar.say("Утрамбовано")
+			clods.puff(feet, 0.2, 16)
+		1:
+			_toolbar.say("Ещё прыжок, и земля станет плотной")
+			clods.puff(feet, 0.13, 9)
+		_:
+			_toolbar.say("Прыгай дальше: насыпь утрамбуется")
+			clods.puff(feet, 0.13, 9)

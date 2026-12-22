@@ -138,16 +138,18 @@ func _check_digging() -> String:
 		await _pause(0.25)
 	await _shoot("clods")
 	await _pause(1.0)
-	player.digger.tamping = true
-	_touch(0, middle, true)
-	await _pause(0.4)
-	for i in 10:
-		var shift := Vector2(sin(i * 0.9) * 260.0, cos(i * 1.7) * 90.0)
-		_drag(0, middle + shift, Vector2(20, 0))
-		await _pause(0.3)
-	_touch(0, middle, false)
-	player.digger.tamping = false
-	await _pause(0.5)
+	var hill := _find_loose(player.position)
+	player.place(hill["position"])
+	var jump := root.get_visible_rect().size - Vector2(132.0, 175.0)
+	for i in 3:
+		_touch(0, jump, true)
+		await _pause(0.1)
+		_touch(0, jump, false)
+		await _pause(0.7)
+		if i == 1:
+			await _shoot("stomp")
+	if _world.terrain.stomp(player.position) != -1:
+		return "Три прыжка не утрамбовали кучу"
 	await _shoot("tamped")
 	return ""
 
