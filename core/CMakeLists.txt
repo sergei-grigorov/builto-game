@@ -1,6 +1,7 @@
 add_library(
     builto_core STATIC
     src/foundation/version.cpp
+    src/terrain/tile_streamer.cpp
     src/worldgen/hills_generator.cpp
 )
 add_library(builto::core ALIAS builto_core)
