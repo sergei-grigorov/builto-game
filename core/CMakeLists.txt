@@ -8,6 +8,7 @@ add_library(
     src/terrain/solid_field.cpp
     src/terrain/terrain_store.cpp
     src/terrain/tile_streamer.cpp
+    src/world/world.cpp
     src/worldgen/hills_generator.cpp
 )
 add_library(builto::core ALIAS builto_core)
