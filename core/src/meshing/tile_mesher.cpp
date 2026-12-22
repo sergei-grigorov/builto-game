@@ -84,6 +84,16 @@ void TileMesher::build(const terrain::TerrainSnapshot& snapshot, const terrain::
     const float metres_per_step = static_cast<float>(step) / static_cast<float>(kUnitsPerMetre);
     surface_.build(grid_, metres_per_step, result.mesh);
     paint_vertices(result, metres_per_step);
+
+    // У вырытого и насыпанного юбки нет: на стенке ямы она торчала бы из-за края. Соседний тайл
+    // того же уровня и так сходится точно, а граница уровней проходит вдали от игрока.
+    const auto untouched = [&result](std::uint32_t vertex) {
+        const Paint& paint = result.paint[vertex];
+        return std::abs(paint.depth) < 0.1F && paint.loose <= 0;
+    };
+    for (const std::uint32_t source : surface_.add_skirts(result.mesh, untouched)) {
+        result.paint.push_back(Paint(result.paint[source]));
+    }
 }
 
 void TileMesher::apply_changes(const terrain::TerrainSnapshot& snapshot,
@@ -136,13 +146,13 @@ void TileMesher::paint_vertices(TileMesh& result, float step) const {
         Paint paint{height - (base + place.y), 0};
         if (loose_.size_x() != 0) {
             const int y = std::clamp(static_cast<int>(place.y / step), 0, grid_.size_y() - 2);
-            float most = 0;
+            float sum = 0;
             for (int corner = 0; corner < 8; ++corner) {
-                most = std::max(
-                    most, static_cast<float>(loose_.at(x + (corner & 1), y + ((corner >> 1) & 1),
-                                                       z + (corner >> 2))));
+                sum += static_cast<float>(
+                    loose_.at(x + (corner & 1), y + ((corner >> 1) & 1), z + (corner >> 2)));
             }
-            paint.loose = std::min(most * 3 / static_cast<float>(terrain::kFullCell), 1.0F);
+            // Обычно земля занимает нижнюю половину ячейки: четыре полных угла из восьми.
+            paint.loose = std::min(sum / static_cast<float>(4 * terrain::kFullCell), 1.0F);
         }
         result.paint[i] = paint;
     }
