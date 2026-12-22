@@ -26,6 +26,8 @@ uniform vec3 loose_light : source_color = vec3(0.933, 0.737, 0.486);
 uniform vec3 shade : source_color = vec3(0.78, 0.72, 0.66);
 uniform sampler2D blotches : repeat_enable, filter_linear_mipmap;
 uniform sampler2D dabs : repeat_enable, filter_linear_mipmap, hint_default_black;
+// Та же текстура без сглаживания: мелкие мазки ложатся кучками, и сглаженный край давал бы кайму.
+uniform sampler2D sharp_dabs : repeat_enable, filter_nearest_mipmap, hint_default_black;
 
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -66,7 +68,7 @@ vec3 grass_colour(vec3 position, vec2 across, vec2 down, float distance_to_eye) 
 	float near = 1.0 - smoothstep(SMALL_FADE_START, SMALL_FADE_END, distance_to_eye);
 	if (near > 0.0) {
 		vec4 small = textureGrad(
-				dabs, place.yx / SMALL_DABS, across.yx / SMALL_DABS, down.yx / SMALL_DABS);
+				sharp_dabs, place.yx / SMALL_DABS, across.yx / SMALL_DABS, down.yx / SMALL_DABS);
 		centre = place + dab_shift(small).yx * SMALL_DABS;
 		// Мелкие мазки лежат кучками, между ними видны крупные.
 		float bunch = textureGrad(
@@ -83,8 +85,8 @@ void fragment() {
 	float depth = COLOR.r * DEEPEST;
 	float loose = COLOR.g;
 	vec2 place = world_position.xz;
-	vec2 across = dFdx(place);
-	vec2 down = dFdy(place);
+	vec3 across = dFdx(world_position);
+	vec3 down = dFdy(world_position);
 
 	// Дёрн свисает через край ямы волнами: его толщина меняется вдоль края.
 	float along = place.x * 0.92 + place.y * 0.8;
@@ -95,16 +97,29 @@ void fragment() {
 
 	vec3 colour = vec3(0.0);
 	if (grass_share > 0.0) {
-		vec3 grass = grass_colour(world_position, across, down, length(VERTEX));
+		vec3 grass = grass_colour(world_position, across.xz, down.xz, length(VERTEX));
 		colour = mix(grass, turf_edge, smoothstep(turf * 0.35, turf, depth) * 0.8);
 	}
 	if (grass_share < 1.0) {
 		// На стенах рисунок ложится по высоте, иначе он растянулся бы полосами.
 		vec3 facing = abs(world_normal);
-		vec2 wall = facing.x > facing.z ? world_position.zy : world_position.xy;
-		vec2 soil_place = facing.y > 0.65 ? place : wall;
-		float lumps = texture(blotches, soil_place * 0.11).r;
-		float grains = texture(blotches, soil_place.yx * 0.33 + 0.57).r;
+		vec2 soil_place = world_position.xy;
+		vec2 soil_across = across.xy;
+		vec2 soil_down = down.xy;
+		if (facing.y > 0.65) {
+			soil_place = place;
+			soil_across = across.xz;
+			soil_down = down.xz;
+		} else if (facing.x > facing.z) {
+			soil_place = world_position.zy;
+			soil_across = across.zy;
+			soil_down = down.zy;
+		}
+		// На стыке двух сторон место прыгает, поэтому производные передаём явно.
+		float lumps = textureGrad(
+				blotches, soil_place * 0.11, soil_across * 0.11, soil_down * 0.11).r;
+		float grains = textureGrad(
+				blotches, soil_place.yx * 0.33 + 0.57, soil_across.yx * 0.33, soil_down.yx * 0.33).r;
 		vec3 dense = mix(soil_dark, soil_light, smoothstep(0.42, 0.58, lumps * 0.6 + grains * 0.4));
 		dense = mix(dense, soil_fleck, smoothstep(0.66, 0.7, grains) * 0.8);
 		vec3 crumbly = mix(loose_dark, loose_light, smoothstep(0.4, 0.6, grains * 0.7 + lumps * 0.3));

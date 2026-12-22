@@ -57,8 +57,9 @@ func open(new_seed: int) -> void:
 func _paint_grass() -> void:
 	var pixels := BuiltoLook.make_dabs(DAB_TEXTURE_SIZE, DABS_PER_SIDE)
 	var image := Image.create_from_data(
-		DAB_TEXTURE_SIZE, DAB_TEXTURE_SIZE, false, Image.FORMAT_RGBA8, pixels
+		DAB_TEXTURE_SIZE, DAB_TEXTURE_SIZE, true, Image.FORMAT_RGBA8, pixels
 	)
-	image.generate_mipmaps()
 	var material := terrain.material as ShaderMaterial
-	material.set_shader_parameter("dabs", ImageTexture.create_from_image(image))
+	var texture := ImageTexture.create_from_image(image)
+	material.set_shader_parameter("dabs", texture)
+	material.set_shader_parameter("sharp_dabs", texture)

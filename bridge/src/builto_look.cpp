@@ -10,7 +10,7 @@
 namespace builto::bridge {
 
 godot::PackedByteArray BuiltoLook::make_dabs(int size, int cells) {
-    ERR_FAIL_COND_V(size < 1 || cells < 3, godot::PackedByteArray());
+    ERR_FAIL_COND_V(size < 1 || (size & (size - 1)) != 0 || cells < 3, godot::PackedByteArray());
     const auto pixels = look::DabTexture::make(size, cells);
     godot::PackedByteArray result;
     result.resize(static_cast<int64_t>(pixels.size()));
