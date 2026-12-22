@@ -21,6 +21,7 @@ func _run() -> void:
 		_finish("Нужен один аргумент: папка для снимков")
 		return
 	_folder = arguments[0]
+	await process_frame  # До первого кадра корень ещё не в дереве, и сцены не оживают.
 	var checks: Array[Callable] = [_check_core, _check_opening, _check_walking, _check_new_world]
 	for check in checks:
 		var problem: String = await check.call()
