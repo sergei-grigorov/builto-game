@@ -79,6 +79,8 @@ struct BuiltoWorld::Job {
     }
 };
 
+BuiltoWorld::BuiltoWorld() = default;
+
 BuiltoWorld::~BuiltoWorld() {
     stop();
 }

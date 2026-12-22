@@ -24,7 +24,7 @@ class BuiltoWorld final : public godot::Node3D {
     GDCLASS(BuiltoWorld, godot::Node3D)
 
 public:
-    BuiltoWorld() = default;
+    BuiltoWorld();
     ~BuiltoWorld() override;
 
     /// Открыть мир. Прежний, если был, закрывается.
