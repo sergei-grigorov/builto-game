@@ -10,11 +10,11 @@ void BuiltoCharacter::place(const godot::Vector3& feet) {
 }
 
 void BuiltoCharacter::step(BuiltoWorld* world, const godot::Vector2& move, bool run, bool jump,
-                           double delta) {
+                           double burden, double delta) {
     if (world == nullptr || world->field() == nullptr) {
         return;
     }
-    body_.step({static_cast<double>(move.x), static_cast<double>(move.y), run, jump},
+    body_.step({static_cast<double>(move.x), static_cast<double>(move.y), run, jump, burden},
                *world->field(), delta);
 }
 
@@ -27,12 +27,11 @@ void BuiltoCharacter::_bind_methods() {
     using godot::ClassDB;
     using godot::D_METHOD;
     ClassDB::bind_method(D_METHOD("place", "feet"), &BuiltoCharacter::place);
-    ClassDB::bind_method(D_METHOD("step", "world", "move", "run", "jump", "delta"),
+    ClassDB::bind_method(D_METHOD("step", "world", "move", "run", "jump", "burden", "delta"),
                          &BuiltoCharacter::step);
     ClassDB::bind_method(D_METHOD("get_feet"), &BuiltoCharacter::get_feet);
     ClassDB::bind_method(D_METHOD("is_grounded"), &BuiltoCharacter::is_grounded);
-    ClassDB::bind_static_method("BuiltoCharacter", D_METHOD("get_eye_height"),
-                                &BuiltoCharacter::get_eye_height);
+    ClassDB::bind_method(D_METHOD("get_eye_height"), &BuiltoCharacter::get_eye_height);
 }
 
 } // namespace builto::bridge

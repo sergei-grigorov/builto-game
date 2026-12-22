@@ -1,12 +1,16 @@
 #include "builto_world.hpp"
 
+#include "builto/meshing/tile_mesher.hpp"
+
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/worker_thread_pool.hpp>
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -20,6 +24,8 @@ using Clock = std::chrono::steady_clock;
 
 /// Сколько тайлов строится одновременно.
 constexpr std::size_t kMaxJobs = 6;
+/// Сверх этого - места для изменённой земли: удар лопатой не ждёт, пока достроится горизонт.
+constexpr std::size_t kMaxUpdates = 4;
 /// Время главного потока на передачу готовой земли движку за один кадр.
 constexpr std::chrono::microseconds kUploadBudget{2000};
 
@@ -35,6 +41,31 @@ Coord to_coord(double value) {
     return static_cast<Coord>(std::floor(value * static_cast<double>(kUnitsPerMetre)));
 }
 
+terrain::Point to_point(const godot::Vector3& position) {
+    return {to_coord(static_cast<double>(position.x)), to_coord(static_cast<double>(position.y)),
+            to_coord(static_cast<double>(position.z))};
+}
+
+Vec3d to_core(const godot::Vector3& v) {
+    return {static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)};
+}
+
+godot::Vector3 to_godot(Vec3d v) {
+    return {static_cast<real_t>(v.x), static_cast<real_t>(v.y), static_cast<real_t>(v.z)};
+}
+
+/// Глубина до 4 метров и доля рыхлой земли - в красном и зелёном: их читает шейдер земли.
+godot::PackedColorArray pack(const std::vector<meshing::Paint>& paint) {
+    constexpr float kDeepest = 4.0F;
+    godot::PackedColorArray packed;
+    packed.resize(static_cast<int64_t>(paint.size()));
+    godot::Color* target = packed.ptrw();
+    for (const meshing::Paint& p : paint) {
+        *target++ = godot::Color(std::clamp(p.depth / kDeepest, 0.0F, 1.0F), p.loose, 0.0F);
+    }
+    return packed;
+}
+
 godot::PackedVector3Array pack(const std::vector<Vec3f>& source) {
     static_assert(sizeof(godot::Vector3) == sizeof(Vec3f));
     godot::PackedVector3Array packed;
@@ -48,22 +79,24 @@ godot::PackedVector3Array pack(const std::vector<Vec3f>& source) {
 /// Задача на один тайл. Пока она в работе, поля трогает только фоновый поток.
 struct BuiltoWorld::Job {
     terrain::TileKey key;
-    worldgen::HillsGenerator generator;
+    terrain::TerrainSnapshot snapshot;
+    bool update = false; ///< Кусок уже на экране, меняется только его форма.
+    std::uint64_t serial = 0;
     int64_t task = 0;
 
     godot::Array surface;
     godot::Vector3 origin;
     int64_t triangles = 0;
 
-    Job(const terrain::TileKey& tile, const worldgen::HillsGenerator& source)
-        : key(tile), generator(source) {}
+    Job(const terrain::TileKey& tile, terrain::TerrainSnapshot source, bool is_update)
+        : key(tile), snapshot(std::move(source)), update(is_update) {}
 
     static void run(void* data) {
         // Рабочая память своя у каждого потока и живёт между задачами.
         thread_local meshing::TileMesher mesher;
         thread_local meshing::TileMesh tile;
         Job& job = *static_cast<Job*>(data);
-        mesher.build(job.generator, job.key, tile);
+        mesher.build(job.snapshot, job.key, tile);
 
         godot::PackedInt32Array indices;
         indices.resize(static_cast<int64_t>(tile.mesh.indices.size()));
@@ -73,6 +106,7 @@ struct BuiltoWorld::Job {
         job.surface.resize(godot::RenderingServer::ARRAY_MAX);
         job.surface[godot::RenderingServer::ARRAY_VERTEX] = pack(tile.mesh.positions);
         job.surface[godot::RenderingServer::ARRAY_NORMAL] = pack(tile.mesh.normals);
+        job.surface[godot::RenderingServer::ARRAY_COLOR] = pack(tile.paint);
         job.surface[godot::RenderingServer::ARRAY_INDEX] = indices;
         job.origin = {to_metres(tile.origin_x), to_metres(tile.origin_y), to_metres(tile.origin_z)};
         job.triangles = static_cast<int64_t>(tile.mesh.indices.size() / 3);
@@ -87,8 +121,8 @@ BuiltoWorld::~BuiltoWorld() {
 
 void BuiltoWorld::start(int64_t seed) {
     stop();
-    generator_ = std::make_unique<worldgen::HillsGenerator>(static_cast<std::uint64_t>(seed));
-    field_ = std::make_unique<terrain::HillsField>(*generator_);
+    world_ = std::make_unique<world::World>(static_cast<std::uint64_t>(seed));
+    untold_time_ = 0;
 }
 
 void BuiltoWorld::stop() {
@@ -101,8 +135,8 @@ void BuiltoWorld::stop() {
     }
     visuals_.clear();
     streamer_ = {};
-    field_.reset();
-    generator_.reset();
+    stale_.clear();
+    world_.reset();
 }
 
 void BuiltoWorld::_exit_tree() {
@@ -118,23 +152,24 @@ void BuiltoWorld::set_material(const godot::Ref<godot::Material>& material) {
 }
 
 void BuiltoWorld::set_viewer(const godot::Vector3& position) {
-    if (generator_ != nullptr) {
+    if (world_ != nullptr) {
         streamer_.set_viewer(to_coord(static_cast<double>(position.x)),
                              to_coord(static_cast<double>(position.z)));
     }
 }
 
 bool BuiltoWorld::is_settled() const {
-    return generator_ != nullptr && streamer_.settled();
+    return world_ != nullptr && streamer_.settled();
 }
 
 double BuiltoWorld::get_surface_height(double x, double z) const {
-    return field_ != nullptr ? field_->surface(x, z) : 0.0;
+    return world_ != nullptr ? world_->field().natural_surface(x, z) : 0.0;
 }
 
 godot::String BuiltoWorld::get_fingerprint() const {
-    return generator_ != nullptr
-               ? godot::String::num_uint64(generator_->fingerprint(), 16, true).pad_zeros(8)
+    return world_ != nullptr
+               ? godot::String::num_uint64(world_->terrain().generator().fingerprint(), 16, true)
+                     .pad_zeros(8)
                : godot::String();
 }
 
@@ -147,17 +182,100 @@ godot::Dictionary BuiltoWorld::get_stats() const {
     stats["tiles"] = static_cast<int64_t>(visuals_.size());
     stats["triangles"] = triangles;
     stats["jobs"] = static_cast<int64_t>(jobs_.size());
+    stats["edited"] = world_ != nullptr ? static_cast<int64_t>(world_->terrain().chunk_count()) : 0;
+    stats["resting"] = world_ == nullptr || world_->resting();
     return stats;
 }
 
 void BuiltoWorld::_process(double /*delta*/) {
-    if (generator_ == nullptr || !is_inside_tree()) {
+    if (world_ == nullptr || !is_inside_tree()) {
         return;
     }
     apply_changes();
     collect_finished();
     apply_changes();
+    mark_stale();
     launch_jobs();
+}
+
+void BuiltoWorld::_physics_process(double delta) {
+    if (world_ == nullptr) {
+        return;
+    }
+    constexpr double kTick = 1.0 / world::World::kTicksPerSecond;
+    // После долгой паузы мир не навёрстывает её рывком.
+    untold_time_ = std::min(untold_time_ + delta, kTick * 3);
+    while (untold_time_ >= kTick) {
+        world_->tick();
+        untold_time_ -= kTick;
+    }
+}
+
+godot::Dictionary BuiltoWorld::aim(const godot::Vector3& origin, const godot::Vector3& direction,
+                                   double reach) const {
+    godot::Dictionary result;
+    if (world_ == nullptr) {
+        return result;
+    }
+    const terrain::Hit hit =
+        terrain::cast_ray(world_->field(), to_core(origin), normalized(to_core(direction)), reach);
+    if (hit.found) {
+        const godot::Vector3 position = to_godot(hit.position);
+        result["position"] = position;
+        result["normal"] = to_godot(hit.normal);
+        result["loose"] = world_->loose_at(to_point(position));
+    }
+    return result;
+}
+
+int64_t BuiltoWorld::run(const commands::Command& command) {
+    if (world_ == nullptr) {
+        return 0;
+    }
+    return world_->apply(command).moved;
+}
+
+int64_t BuiltoWorld::dig(const godot::Vector3& position, const godot::Vector3& normal,
+                         double radius, const godot::Vector3& feet) {
+    // Середина куска чуть в глубине: удар выбирает землю, а не воздух перед ней.
+    const godot::Vector3 centre = position - normal * static_cast<real_t>(radius * 0.35);
+    return run(commands::Dig{to_point(centre), to_coord(radius), to_point(feet)});
+}
+
+int64_t BuiltoWorld::collect(const godot::Vector3& position, double radius, int64_t limit) {
+    return run(commands::Collect{to_point(position), to_coord(radius), limit});
+}
+
+int64_t BuiltoWorld::pour(const godot::Vector3& position, const godot::Vector3& normal,
+                          int64_t amount) {
+    return run(commands::Pour{to_point(position + normal * static_cast<real_t>(0.3)), amount});
+}
+
+int64_t BuiltoWorld::tamp(const godot::Vector3& position, double radius) {
+    return run(commands::Tamp{to_point(position), to_coord(radius)});
+}
+
+void BuiltoWorld::mark_stale() {
+    for (const terrain::NodeBox& box : world_->take_changed()) {
+        const auto check = [&](const terrain::TileKey& key) {
+            const terrain::NodeBox reach = meshing::TileMesher::reach(key);
+            if (box.min.x <= reach.max.x && box.max.x >= reach.min.x && box.min.z <= reach.max.z &&
+                box.max.z >= reach.min.z) {
+                stale_.insert(key);
+            }
+        };
+        for (const auto& [key, visual] : visuals_) {
+            check(key);
+        }
+        for (const std::unique_ptr<Job>& job : jobs_) {
+            check(job->key);
+        }
+    }
+}
+
+bool BuiltoWorld::in_work(const terrain::TileKey& key) const {
+    return std::any_of(jobs_.begin(), jobs_.end(),
+                       [&](const std::unique_ptr<Job>& job) { return job->key == key; });
 }
 
 void BuiltoWorld::collect_finished() {
@@ -171,23 +289,42 @@ void BuiltoWorld::collect_finished() {
         pool->wait_for_task_completion((*it)->task);
         const std::unique_ptr<Job> job = std::move(*it);
         it = jobs_.erase(it);
-        if (streamer_.finish(job->key)) {
+        if (job->update) {
+            update_visual(*job);
+        } else if (streamer_.finish(job->key)) {
             create_visual(*job);
         }
     }
 }
 
 void BuiltoWorld::launch_jobs() {
+    for (auto it = stale_.begin(); it != stale_.end() && jobs_.size() < kMaxJobs + kMaxUpdates;) {
+        const terrain::TileKey key = *it;
+        if (in_work(key)) {
+            ++it; // Тайл ещё строится по старому снимку. Обновим, когда закончит.
+            continue;
+        }
+        it = stale_.erase(it);
+        if (visuals_.count(key) != 0) {
+            launch(key, true);
+        }
+    }
     while (jobs_.size() < kMaxJobs) {
         const std::optional<terrain::TileKey> key = streamer_.take_next();
         if (!key.has_value()) {
             return;
         }
-        auto job = std::make_unique<Job>(*key, *generator_);
-        job->task = godot::WorkerThreadPool::get_singleton()->add_native_task(&Job::run, job.get(),
-                                                                              false, "builto tile");
-        jobs_.push_back(std::move(job));
+        launch(*key, false);
     }
+}
+
+void BuiltoWorld::launch(const terrain::TileKey& key, bool update) {
+    auto job = std::make_unique<Job>(
+        key, world_->terrain().snapshot(meshing::TileMesher::reach(key)), update);
+    job->serial = next_serial_++;
+    job->task = godot::WorkerThreadPool::get_singleton()->add_native_task(&Job::run, job.get(),
+                                                                          update, "builto tile");
+    jobs_.push_back(std::move(job));
 }
 
 void BuiltoWorld::apply_changes() {
@@ -207,6 +344,7 @@ void BuiltoWorld::apply_changes() {
 void BuiltoWorld::create_visual(const Job& job) {
     Visual visual;
     visual.triangles = job.triangles;
+    visual.serial = job.serial;
     visual.mesh = renderer()->mesh_create();
     renderer()->mesh_add_surface_from_arrays(
         visual.mesh, godot::RenderingServer::PRIMITIVE_TRIANGLES, job.surface);
@@ -215,11 +353,30 @@ void BuiltoWorld::create_visual(const Job& job) {
     renderer()->instance_set_transform(visual.instance,
                                        godot::Transform3D(godot::Basis(), job.origin));
     renderer()->instance_geometry_set_cast_shadows_setting(
-        visual.instance, godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
+        visual.instance, job.key.level == 0 ? godot::RenderingServer::SHADOW_CASTING_SETTING_ON
+                                            : godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
     if (material_.is_valid()) {
         renderer()->instance_geometry_set_material_override(visual.instance, material_->get_rid());
     }
     visuals_.emplace(job.key, visual);
+}
+
+void BuiltoWorld::update_visual(const Job& job) {
+    const auto it = visuals_.find(job.key);
+    if (it == visuals_.end() || it->second.serial > job.serial) {
+        return; // Пока строили, игрок ушёл или кусок уже новее.
+    }
+    Visual& visual = it->second;
+    const godot::RID previous = visual.mesh;
+    visual.mesh = renderer()->mesh_create();
+    renderer()->mesh_add_surface_from_arrays(
+        visual.mesh, godot::RenderingServer::PRIMITIVE_TRIANGLES, job.surface);
+    renderer()->instance_set_base(visual.instance, visual.mesh);
+    renderer()->instance_set_transform(visual.instance,
+                                       godot::Transform3D(godot::Basis(), job.origin));
+    renderer()->free_rid(previous);
+    visual.triangles = job.triangles;
+    visual.serial = job.serial;
 }
 
 void BuiltoWorld::free_visual(const Visual& visual) {
@@ -240,6 +397,14 @@ void BuiltoWorld::_bind_methods() {
                          &BuiltoWorld::get_surface_height);
     ClassDB::bind_method(D_METHOD("get_fingerprint"), &BuiltoWorld::get_fingerprint);
     ClassDB::bind_method(D_METHOD("get_stats"), &BuiltoWorld::get_stats);
+    ClassDB::bind_method(D_METHOD("aim", "origin", "direction", "reach"), &BuiltoWorld::aim);
+    ClassDB::bind_method(D_METHOD("dig", "position", "normal", "radius", "feet"),
+                         &BuiltoWorld::dig);
+    ClassDB::bind_method(D_METHOD("collect", "position", "radius", "limit"), &BuiltoWorld::collect);
+    ClassDB::bind_method(D_METHOD("pour", "position", "normal", "amount"), &BuiltoWorld::pour);
+    ClassDB::bind_method(D_METHOD("tamp", "position", "radius"), &BuiltoWorld::tamp);
+    ClassDB::bind_integer_constant(get_class_static(), "", "FILL_PER_CUBIC_METRE",
+                                   terrain::kFillPerCubicMetre);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "material",
                                      godot::PROPERTY_HINT_RESOURCE_TYPE, "Material"),
                  "set_material", "get_material");
