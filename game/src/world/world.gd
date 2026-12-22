@@ -12,6 +12,8 @@ var _opening := false
 
 @onready var terrain: BuiltoWorld = %Terrain
 @onready var player: Player = %Player
+@onready var clods: Clods = %Clods
+@onready var sharpness: Sharpness = %Sharpness
 @onready var controls: TouchControls = %TouchControls
 @onready var _cover: ColorRect = %Cover
 @onready var _debug: DebugPanel = %DebugPanel
@@ -21,6 +23,7 @@ var _opening := false
 func _ready() -> void:
 	_paint_grass()
 	player.setup(terrain, controls)
+	terrain.clod_thrown.connect(clods.throw)
 	_toolbar.setup(player)
 	_debug.setup(self)
 	controls.buttons = [_debug.new_world_button, _toolbar.bag_slot, _toolbar.tamp_button]
@@ -48,6 +51,7 @@ func open(new_seed: int) -> void:
 	_cover.show()
 	player.active = false
 	controls.release_all()
+	clods.clear()
 	terrain.start(new_seed)
 	player.place(Vector3(0.0, terrain.get_surface_height(0.0, 0.0), 0.0))
 	terrain.set_viewer(player.position)
@@ -62,4 +66,3 @@ func _paint_grass() -> void:
 	var material := terrain.material as ShaderMaterial
 	var texture := ImageTexture.create_from_image(image)
 	material.set_shader_parameter("dabs", texture)
-	material.set_shader_parameter("sharp_dabs", texture)

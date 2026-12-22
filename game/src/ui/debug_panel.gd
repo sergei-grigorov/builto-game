@@ -41,6 +41,7 @@ func _describe() -> String:
 	return (
 		(
 			"Builto %s   %d к/с, худший кадр %d мс\n"
+			+ "видеочип %.1f мс, чёткость %d%%\n"
 			+ "земля: %d кусков, %d тыс. треугольников, строится %d, изменено %d\n"
 			+ "сид %d, отпечаток %s\n"
 			+ "x %.1f  y %.1f  z %.1f"
@@ -49,6 +50,8 @@ func _describe() -> String:
 			ProjectSettings.get_setting("application/config/version"),
 			roundi(_frames / _elapsed),
 			roundi(_worst * 1000.0),
+			_world.sharpness.gpu_milliseconds(),
+			roundi(_world.sharpness.share() * 100.0),
 			stats["tiles"],
 			roundi(stats["triangles"] / 1000.0),
 			stats["jobs"],

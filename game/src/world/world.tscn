@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/world/world.gd" id="1_world"]
 [ext_resource type="Shader" path="res://src/world/terrain.gdshader" id="2_terrain"]
@@ -10,6 +10,10 @@
 [ext_resource type="Script" path="res://src/player/digger.gd" id="7_digger"]
 [ext_resource type="Script" path="res://src/ui/toolbar.gd" id="8_toolbar"]
 [ext_resource type="Script" path="res://src/ui/bag_slot.gd" id="9_bag"]
+[ext_resource type="Script" path="res://src/world/clods.gd" id="10_clods"]
+[ext_resource type="Shader" path="res://src/world/clod.gdshader" id="11_clod"]
+[ext_resource type="Shader" path="res://src/world/puff.gdshader" id="12_puff"]
+[ext_resource type="Script" path="res://src/world/sharpness.gd" id="13_sharp"]
 
 [sub_resource type="StandardMaterial3D" id="Material_mark"]
 transparency = 1
@@ -25,20 +29,35 @@ outer_radius = 1.0
 rings = 32
 ring_segments = 4
 
-[sub_resource type="StandardMaterial3D" id="Material_crumb"]
-shading_mode = 0
-albedo_color = Color(0.74, 0.49, 0.28, 1)
+[sub_resource type="ShaderMaterial" id="Material_clod"]
+shader = ExtResource("11_clod")
 
-[sub_resource type="SphereMesh" id="Mesh_crumb"]
-material = SubResource("Material_crumb")
-radius = 0.045
-height = 0.07
-radial_segments = 6
-rings = 3
+[sub_resource type="SphereMesh" id="Mesh_clod"]
+material = SubResource("Material_clod")
+radius = 1.0
+height = 2.0
+radial_segments = 14
+rings = 7
 
-[sub_resource type="Curve" id="Curve_crumb"]
-_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), -2.0, 0.0, 0, 0]
-point_count = 2
+[sub_resource type="MultiMesh" id="Many_clods"]
+transform_format = 1
+use_custom_data = true
+mesh = SubResource("Mesh_clod")
+
+[sub_resource type="ShaderMaterial" id="Material_puff"]
+shader = ExtResource("12_puff")
+
+[sub_resource type="SphereMesh" id="Mesh_puff"]
+material = SubResource("Material_puff")
+radius = 1.0
+height = 2.0
+radial_segments = 14
+rings = 7
+
+[sub_resource type="MultiMesh" id="Many_puffs"]
+transform_format = 1
+use_custom_data = true
+mesh = SubResource("Mesh_puff")
 
 [sub_resource type="FastNoiseLite" id="Noise_blotches"]
 noise_type = 3
@@ -86,12 +105,12 @@ environment = SubResource("Environment_day")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-40, -140, 0)
 light_color = Color(1, 0.925, 0.78, 1)
-light_energy = 1.25
+light_energy = 1.12
 shadow_enabled = true
 shadow_bias = 0.06
 shadow_normal_bias = 1.5
 directional_shadow_mode = 0
-directional_shadow_max_distance = 28.0
+directional_shadow_max_distance = 22.0
 
 [node name="Terrain" type="BuiltoWorld" parent="."]
 unique_name_in_owner = true
@@ -115,24 +134,22 @@ visible = false
 cast_shadow = 0
 mesh = SubResource("Mesh_mark")
 
-[node name="Crumbs" type="CPUParticles3D" parent="Player/Digger"]
+[node name="Clods" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("10_clods")
+
+[node name="ClodView" type="MultiMeshInstance3D" parent="Clods"]
+custom_aabb = AABB(-10000, -100, -10000, 20000, 400, 20000)
+multimesh = SubResource("Many_clods")
+
+[node name="PuffView" type="MultiMeshInstance3D" parent="Clods"]
 cast_shadow = 0
-emitting = false
-amount = 14
-lifetime = 0.5
-one_shot = true
-explosiveness = 1.0
-local_coords = false
-mesh = SubResource("Mesh_crumb")
-emission_shape = 1
-emission_sphere_radius = 0.18
-spread = 55.0
-gravity = Vector3(0, -12, 0)
-initial_velocity_min = 1.2
-initial_velocity_max = 3.0
-scale_amount_min = 0.6
-scale_amount_max = 1.5
-scale_amount_curve = SubResource("Curve_crumb")
+custom_aabb = AABB(-10000, -100, -10000, 20000, 400, 20000)
+multimesh = SubResource("Many_puffs")
+
+[node name="Sharpness" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("13_sharp")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 
