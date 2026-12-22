@@ -3,6 +3,7 @@ add_executable(
     main.cpp
     character/character_test.cpp
     foundation/version_test.cpp
+    look/dab_texture_test.cpp
     meshing/surface_nets_test.cpp
     meshing/tile_mesher_test.cpp
     soil/loose_soil_test.cpp
