@@ -227,8 +227,16 @@ func _field() -> Vector3:
 				var h := G.world.height(p.x + x, p.z + z * 7.0)
 				lo = minf(lo, h)
 				hi = maxf(hi, h)
-		if lo > 1.5 and hi - lo < bs:
+		if lo > 1.5 and hi - lo < bs and _empty(p):
 			bs = hi - lo
 			best = Vector3(p.x, G.world.height(p.x, p.z), p.z)
 	print("    поле ", best, " перепад ", snappedf(bs, 0.1))
 	return best
+
+
+## Рядом нет деревни: на крыше самолёт не разбежится.
+func _empty(p: Vector3) -> bool:
+	for v: Dictionary in G.folk.around(p, 1):
+		if Vector2(v.p.x - p.x, v.p.z - p.z + 60.0).length() < 150.0:
+			return false
+	return true

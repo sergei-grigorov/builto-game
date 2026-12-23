@@ -36,6 +36,8 @@ func begin(seed_v: int, dir := "") -> void:
 	add_child(game)
 	game.auto = true
 	Options._wait = 1e9  # на снимках картинка всегда полная
+	# На слабой машине кадров мало: физика должна догонять часы, иначе проверки не успевают.
+	Engine.max_physics_steps_per_frame = 120
 	game.start(dir, "Проверка", seed_v)
 	P = G.player
 	var t := Time.get_ticks_msec()
@@ -44,6 +46,9 @@ func begin(seed_v: int, dir := "") -> void:
 		if Time.get_ticks_msec() - t > 120000:
 			print("загрузка зависла ", G.terrain.progress(), " ", G.flora._queue.size())
 			break
+	if OS.has_environment("BUILTO_LIGHT"):
+		get_tree().root.scaling_3d_scale = 0.35
+		G.sky._shade.setup(false, 512)
 	print("загрузка, с: ", (Time.get_ticks_msec() - t) / 1000.0)
 	await sec(0.9)
 

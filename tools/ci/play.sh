@@ -4,6 +4,7 @@ set -uo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 godot="${GODOT:-godot}"
+export BUILTO_LIGHT=1 # картинку никто не смотрит: рисуем мельче и без теней, чтобы успевала физика
 bad=0
 for what in "$@"; do
     args=(--auto "$what" 7)
