@@ -1,0 +1,579 @@
+#include "builto/generator.hpp"
+
+#include "builto/noise.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace builto {
+namespace {
+
+constexpr Rgb hex(std::uint32_t v) {
+    return {static_cast<float>((v >> 16U) & 255U) / 255.0F,
+            static_cast<float>((v >> 8U) & 255U) / 255.0F, static_cast<float>(v & 255U) / 255.0F};
+}
+Rgb mix(Rgb a, Rgb b, float t) {
+    return {lerp(a.r, b.r, t), lerp(a.g, b.g, t), lerp(a.b, b.b, t)};
+}
+
+} // namespace
+
+Rgb material_color(Mat m) {
+    switch (m) {
+    case M_TURF:
+        return hex(0x6F8C3C);
+    case M_DIRT:
+        return hex(0x8A6440);
+    case M_SAND:
+        return hex(0xD6B981);
+    case M_CLAY:
+        return hex(0xB0714A);
+    case M_GRAVEL:
+        return hex(0x8E867B);
+    case M_STONE:
+        return hex(0x85807A);
+    case M_SNOW:
+        return hex(0xEEF3F8);
+    case M_COAL:
+        return hex(0x34322F);
+    case M_COPPER:
+        return hex(0x4F9A7E);
+    case M_TIN:
+        return hex(0xA9A7B4);
+    case M_IRON:
+        return hex(0xA65A35);
+    case M_GOLD:
+        return hex(0xE0B23C);
+    case M_SULFUR:
+        return hex(0xD9CF4A);
+    case M_SALTPETER:
+        return hex(0xD8D2C4);
+    case M_BASALT:
+        return hex(0x4A4748);
+    case M_LIMESTONE:
+        return hex(0xC9BFA6);
+    case M_ICE:
+        return hex(0xB9DCEB);
+    case M_TILLED:
+        return hex(0x6B4A2E);
+    case M_MUD:
+        return hex(0x6A5636);
+    case M_BEDROCK:
+        return hex(0x2E2B2C);
+    case M_PACKED:
+        return hex(0x9A7347);
+    case M_CRYSTAL:
+        return hex(0x9A7BD0);
+    default:
+        return hex(0x808080);
+    }
+}
+
+float material_hardness(Mat m) {
+    switch (m) {
+    case M_SAND:
+    case M_SNOW:
+    case M_TILLED:
+    case M_MUD:
+        return 0.05F;
+    case M_TURF:
+    case M_DIRT:
+        return 0.10F;
+    case M_CLAY:
+    case M_GRAVEL:
+    case M_PACKED:
+        return 0.18F;
+    case M_ICE:
+    case M_COAL:
+    case M_SULFUR:
+    case M_SALTPETER:
+        return 0.40F;
+    case M_LIMESTONE:
+        return 0.45F;
+    case M_STONE:
+    case M_COPPER:
+    case M_TIN:
+        return 0.50F;
+    case M_BASALT:
+    case M_IRON:
+    case M_CRYSTAL:
+        return 0.65F;
+    case M_GOLD:
+        return 0.60F;
+    case M_BEDROCK:
+        return 9.0F;
+    default:
+        return 0;
+    }
+}
+
+float material_span(Mat m) {
+    switch (m) {
+    case M_SAND:
+    case M_SNOW:
+    case M_TILLED:
+    case M_MUD:
+        return 1.2F;
+    case M_GRAVEL:
+        return 1.8F;
+    case M_TURF:
+    case M_DIRT:
+        return 2.6F;
+    case M_CLAY:
+    case M_PACKED:
+        return 3.4F;
+    case M_COAL:
+    case M_SULFUR:
+    case M_SALTPETER:
+    case M_ICE:
+        return 5.0F;
+    default:
+        return 7.5F;
+    }
+}
+
+Column Generator::column(float x, float z) const {
+    Column c;
+    const float wx = x + 60 * noise2(x / 310, z / 310, seed_ + 1),
+                wz = z + 60 * noise2(x / 310, z / 310, seed_ + 2);
+    // Материк: у начала мира всегда суша.
+    const float home = 0.30F * smooth(900, 150, std::sqrt(x * x + z * z));
+    const float cont = fbm2(wx / 1500, wz / 1500, 4, seed_ + 3) + 0.10F + home;
+    float h;
+    if (cont < -0.12F)
+        h = lerp(-38, -10, smooth(-0.60F, -0.12F, cont));
+    else if (cont < 0.0F)
+        h = lerp(-10, -1.6F, smooth(-0.12F, 0.0F, cont));
+    else if (cont < 0.05F)
+        h = lerp(-1.6F, 3.0F, smooth(0.0F, 0.05F, cont));
+    else
+        h = 3.0F + 9.0F * smooth(0.05F, 0.55F, cont);
+    const float land = smooth(0.0F, 0.08F, cont);
+    // Климат.
+    c.temp = std::clamp(1.5F * fbm2(x / 1300 + 40, z / 1300, 3, seed_ + 5) + 0.05F, -1.0F, 1.0F);
+    c.moist = std::clamp(1.5F * fbm2(x / 1100, z / 1100 + 70, 3, seed_ + 6), -1.0F, 1.0F);
+    const float calm = smooth(700, 120, std::sqrt(x * x + z * z)); // родные места - мягкий климат
+    c.temp = lerp(c.temp, 0.05F, calm * 0.85F);
+    c.moist = lerp(c.moist, 0.15F, calm * 0.85F);
+    // Равнины ровные, холмы большие и пологие.
+    const float hilly = smooth(0.0F, 0.38F, fbm2(x / 620, z / 620, 2, seed_ + 7));
+    const float roll = 0.5F + 0.5F * fbm2(wx / 170, wz / 170, 2, seed_ + 8);
+    h += land * (hilly * 26 * roll * roll + 0.5F * noise2(x / 34, z / 34, seed_ + 9));
+    // Горы.
+    const float mm =
+        smooth(0.12F, 0.42F, fbm2(x / 1700 - 20, z / 1700, 3, seed_ + 10) - 0.25F * calm) *
+        smooth(0.04F, 0.2F, cont);
+    if (mm > 0) {
+        const float r1 = 1 - std::fabs(fbm2(wx / 430, wz / 430, 3, seed_ + 11)) * 2.0F;
+        const float r2 = 1 - std::fabs(noise2(wx / 90, wz / 90, seed_ + 12));
+        const float ridge = std::max(0.0F, r1);
+        h += mm * (14 + 118 * ridge * ridge + 13 * r2 * ridge);
+        c.rock = mm * smooth(0.15F, 0.6F, ridge);
+    }
+    // Пустынные дюны и ровные болота.
+    const float dry =
+        smooth(0.18F, 0.42F, c.temp) * smooth(0.05F, -0.22F, c.moist) * land * (1 - c.rock);
+    if (dry > 0)
+        h += dry * 5.5F * std::pow(1 - std::fabs(noise2(wx / 58, wz / 130, seed_ + 13)), 2.2F);
+    const float bog = smooth(0.30F, 0.48F, c.moist) * smooth(0.5F, 0.2F, std::fabs(c.temp)) * land *
+                      (1 - hilly) * (1 - c.rock);
+    if (bog > 0)
+        h = lerp(h, 0.55F + 0.9F * noise2(x / 13, z / 13, seed_ + 14), bog * 0.9F);
+    // Реки прорезают сушу до уровня моря, поэтому по ним можно доплыть до океана.
+    const float rn = std::fabs(fbm2(wx / 760, wz / 760, 3, seed_ + 15));
+    if (cont > -0.02F) {
+        const float valley = smooth(0.17F, 0.035F, rn);
+        const float low = std::min(h, 1.2F + 0.06F * h);
+        h = lerp(h, low, valley * (1 - 0.55F * mm));
+        c.river = smooth(0.034F, 0.014F, rn);
+        h = lerp(h, std::min(h, -2.6F - 1.2F * noise2(x / 20, z / 20, seed_ + 16)), c.river);
+    }
+    // Озёра в низинах.
+    const float lk = fbm2(x / 260, z / 260, 2, seed_ + 17);
+    if (cont > 0.06F && lk < -0.46F)
+        h = lerp(h, -4.5F, smooth(-0.46F, -0.60F, lk) * (1 - mm) * (1 - dry));
+    // Вулканы: один шанс на большую клетку.
+    const float cell = 2600;
+    const auto gx = static_cast<std::int32_t>(std::floor(x / cell)),
+               gz = static_cast<std::int32_t>(std::floor(z / cell));
+    if (hash01(gx, gz, 1, seed_ + 18) < 0.45F) {
+        const float vx = (static_cast<float>(gx) + 0.25F + 0.5F * hash01(gx, gz, 2, seed_ + 18)) *
+                         cell,
+                    vz = (static_cast<float>(gz) + 0.25F + 0.5F * hash01(gx, gz, 3, seed_ + 18)) *
+                         cell;
+        const float d = std::sqrt((x - vx) * (x - vx) + (z - vz) * (z - vz));
+        if (vx * vx + vz * vz > 640000 && d < 230) {
+            const float n = 10 * noise2(x / 26, z / 26, seed_ + 19);
+            const float cone = 92 * std::pow(clamp01(1 - (d + n) / 230), 1.35F);
+            const float base = std::max(h, 1.0F);
+            h = d + n < 34
+                    ? base + 92 * std::pow(1 - 34.0F / 230, 1.35F) - 26 * smooth(34, 16, d + n)
+                    : base + cone;
+            c.rock = std::max(c.rock, smooth(230, 170, d));
+            if (d < 40)
+                c.lava = base + 92 * std::pow(1 - 34.0F / 230, 1.35F) - 13;
+            c.temp = lerp(c.temp, 0.6F, smooth(230, 90, d));
+        }
+    }
+    c.height = h;
+    const float t = c.temp - std::max(0.0F, h - 30) * 0.013F;
+    if (h < -0.4F)
+        c.biome = c.river > 0.3F || cont > 0.05F ? (t < -0.42F ? B_TUNDRA : B_OCEAN) : B_OCEAN;
+    else if (h < 1.7F && cont < 0.07F)
+        c.biome = B_BEACH;
+    else if (c.rock > 0.55F || h > 62)
+        c.biome = t < -0.42F ? B_TUNDRA : B_MOUNTAIN;
+    else if (t < -0.42F)
+        c.biome = B_TUNDRA;
+    else if (bog > 0.5F)
+        c.biome = B_SWAMP;
+    else if (dry > 0.5F)
+        c.biome = B_DESERT;
+    else if (t < -0.16F)
+        c.biome = B_TAIGA;
+    else if (t > 0.26F)
+        c.biome = c.moist > 0.10F ? B_JUNGLE : B_SAVANNA;
+    else
+        c.biome = c.moist > 0.06F ? B_FOREST : B_MEADOW;
+    c.temp = t;
+    c.table = std::max(0.0F, h * 0.55F - 3.0F - (c.biome == B_DESERT ? 7.0F : 0.0F));
+    if (h - c.table < 3.5F)
+        c.table = std::max(0.0F, h - 3.5F);
+    return c;
+}
+
+float Generator::cave(float x, float y, float z, const Column& c) const {
+    const float depth = c.height - y;
+    // Вход на поверхность только местами и никогда под водой.
+    const float mouth = smooth(0.18F, 0.42F, noise2(x / 75, z / 75, seed_ + 30));
+    const float roof = lerp(7.0F, -3.0F, mouth);
+    if (depth < roof || (c.height < 4.0F && depth < 12))
+        return 100;
+    const float n1 = noise3(x / 34, y / 24, z / 34, seed_ + 31);
+    if (std::fabs(n1) > 0.34F && depth < 18)
+        return 100;
+    const float n2 = noise3(x / 37 + 9, y / 27, z / 37, seed_ + 32);
+    float s = (std::sqrt(n1 * n1 + n2 * n2) - 0.105F) * 26;
+    if (depth > 16) {
+        const float hall = noise3(x / 58, y / 30, z / 58, seed_ + 33);
+        s = std::min(s, (0.50F - hall) * 26);
+    }
+    return s;
+}
+
+float Generator::density(float x, float y, float z, const Column& c) const {
+    float d = (c.height - y) * (c.rock > 0.3F ? 0.72F : 0.92F);
+    if (c.rock > 0.2F && std::fabs(d) < 9)
+        d += c.rock * 2.4F * noise3(x / 9, y / 7, z / 9, seed_ + 34);
+    if (d > -2)
+        d = std::min(d, cave(x, y, z, c));
+    const float floor_d = WORLD_BOTTOM + 3 + 2 * noise2(x / 15, z / 15, seed_ + 35) - y;
+    return std::max(d, floor_d);
+}
+
+Mat Generator::material(float x, float y, float z, const Column& c) const {
+    const float depth = c.height - y;
+    if (y < WORLD_BOTTOM + 2)
+        return M_BEDROCK;
+    const float soil = c.rock > 0.35F ? 0.0F : 2.6F + 1.4F * noise2(x / 27, z / 27, seed_ + 40);
+    if (depth < soil) {
+        if (c.biome == B_DESERT || c.biome == B_BEACH)
+            return M_SAND;
+        if (c.biome == B_OCEAN)
+            return noise2(x / 21, z / 21, seed_ + 41) > 0.25F ? M_CLAY
+                                                              : (c.height < -9 ? M_GRAVEL : M_SAND);
+        if (depth < 0.55F)
+            return c.biome == B_TUNDRA                     ? M_SNOW
+                   : c.biome == B_SWAMP && c.height < 0.7F ? M_MUD
+                                                           : M_TURF;
+        const float n = noise3(x / 13, y / 6, z / 13, seed_ + 42);
+        const bool wet = c.height < 6;
+        if (n > (wet ? 0.18F : 0.48F))
+            return M_CLAY;
+        if (n < -0.52F)
+            return M_GRAVEL;
+        return M_DIRT;
+    }
+    if (c.rock > 0.35F && depth < 1.2F && c.temp < -0.42F)
+        return M_SNOW;
+    if (y < LAVA_LEVEL + 7 || c.lava > -900) {
+        const float n = noise3(x / 11, y / 11, z / 11, seed_ + 43);
+        if (n > 0.52F)
+            return M_SULFUR;
+        if (n < -0.60F)
+            return M_CRYSTAL;
+        return M_BASALT;
+    }
+    // Жилы: каждая руда на своей глубине.
+    const float v = noise3(x / 7.5F, y / 5.5F, z / 7.5F, seed_ + 44);
+    if (v > 0.50F) {
+        const float w = noise3(x / 41, y / 23, z / 41, seed_ + 45);
+        if (w < -0.30F)
+            return M_COAL;
+        if (w < -0.05F)
+            return M_COPPER;
+        if (w < 0.10F)
+            return M_TIN;
+        if (w < 0.36F)
+            return depth > 7 || c.rock > 0.5F ? M_IRON : M_COAL;
+        return depth > 22 ? M_GOLD : M_COAL;
+    }
+    if (v < -0.62F)
+        return noise3(x / 33, y / 20, z / 33, seed_ + 46) > 0.05F ? M_SALTPETER : M_SULFUR;
+    return noise3(x / 47, y / 13, z / 47, seed_ + 47) > 0.30F ? M_LIMESTONE : M_STONE;
+}
+
+Rgb Generator::ground_color(float x, float z, const Column& c, float slope) const {
+    const float a = noise2(x / 7.5F, z / 7.5F, seed_ + 50), b = noise2(x / 31, z / 31, seed_ + 51);
+    Rgb g = mix(hex(0x6F9039), hex(0x96A548), 0.8F * smooth(0.0F, 0.55F, b + 0.3F * a));
+    g = mix(g, hex(0x4E7736), 0.8F * smooth(0.0F, 0.55F, -b + 0.3F * a));
+    const float hot = smooth(0.12F, 0.34F, c.temp), wet = smooth(-0.05F, 0.22F, c.moist),
+                cold = smooth(-0.08F, -0.30F, c.temp);
+    g = mix(g,
+            mix(mix(hex(0xB59A4C), hex(0xC9AE62), smooth(-0.3F, 0.4F, a)),
+                mix(hex(0x3F7A35), hex(0x5E9440), smooth(-0.3F, 0.4F, a)), wet),
+            hot);
+    g = mix(g, mix(hex(0x55703F), hex(0x7C8350), smooth(-0.3F, 0.4F, a)), cold);
+    if (c.biome == B_SWAMP)
+        g = mix(g, hex(0x5A6334), 0.7F);
+    const float dry = smooth(0.18F, 0.42F, c.temp) * smooth(0.05F, -0.22F, c.moist);
+    g = mix(g, mix(hex(0xD8B878), hex(0xE6CB92), smooth(-0.4F, 0.4F, a)), smooth(0.25F, 0.6F, dry));
+    g = mix(g, mix(hex(0xE6EDF4), hex(0xF6F8FB), smooth(-0.3F, 0.3F, a)),
+            smooth(-0.36F, -0.46F, c.temp));
+    const float beach =
+        smooth(1.35F, 0.65F, c.height + 0.4F * a) * (c.biome == B_SWAMP ? 0.0F : 1.0F);
+    g = mix(g, hex(0xD6BE88), beach);
+    g = mix(g, hex(0x8D9068), smooth(-1.0F, -7.0F, c.height) * 0.8F);
+    const Rgb rock =
+        mix(hex(0x8B8178), hex(0x6D665F), smooth(-0.3F, 0.3F, noise2(x / 23, z / 23, seed_ + 52)));
+    const float cliff = std::max(smooth(0.30F, 0.48F, slope), c.rock * smooth(0.12F, 0.26F, slope));
+    g = mix(g, c.lava > -900 || (c.rock > 0.5F && c.temp > 0.5F) ? hex(0x57504E) : rock, cliff);
+    return g;
+}
+
+/// Виды природы. Номера совпадают с таблицей FLORA в game/src/world/flora_defs.gd.
+enum Kind : std::int32_t {
+    K_OAK,
+    K_BIRCH,
+    K_FIR,
+    K_PINE,
+    K_PALM,
+    K_JUNGLE,
+    K_ACACIA,
+    K_CACTUS,
+    K_WILLOW,
+    K_DEAD,
+    K_APPLE,
+    K_BUSH,
+    K_BERRY,
+    K_FERN,
+    K_REED,
+    K_ROCK,
+    K_ROCK_BIG,
+    K_FLINT,
+    K_STICK,
+    K_MUSHROOM,
+    K_FLOWER,
+    K_FLAX,
+    K_WHEAT,
+    K_CARROT,
+    K_POTATO,
+    K_CORN,
+    K_PUMPKIN,
+    K_COTTON,
+    K_HERB,
+    K_PEBBLE,
+    K_AGAVE,
+    K_BANANA,
+    K_KELP,
+    K_CORAL,
+    K_SHELL,
+    K_BAMBOO
+};
+
+std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float size) const {
+    std::vector<Scatter> out;
+    const float step = 2.6F;
+    const int n = static_cast<int>(size / step);
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const std::int32_t gx = cx * n + i, gz = cz * n + j;
+            const std::uint32_t h = hash3(gx, gz, 7, seed_ + 60);
+            auto r = [&](int k) { return hash01(gx, gz, 100 + k, seed_ + 61); };
+            const float x =
+                (static_cast<float>(cx) +
+                 (static_cast<float>(i) + 0.12F + 0.76F * r(0)) / static_cast<float>(n)) *
+                size;
+            const float z =
+                (static_cast<float>(cz) +
+                 (static_cast<float>(j) + 0.12F + 0.76F * r(1)) / static_cast<float>(n)) *
+                size;
+            const Column c = column(x, z);
+            const float slope = std::max(std::fabs(height(x + 1, z) - c.height),
+                                         std::fabs(height(x, z + 1) - c.height));
+            if (cave(x, c.height - 0.5F, z, c) < 1.5F)
+                continue;
+            const float p = r(2), q = r(3), grove = noise2(x / 38, z / 38, seed_ + 62);
+            std::int32_t k = -1;
+            float s = 0.8F + 0.45F * r(4);
+            const bool steep = slope > 0.75F;
+            auto pick = [&](std::initializer_list<std::pair<float, std::int32_t>> list) {
+                float acc = 0;
+                for (auto [w, kind] : list) {
+                    acc += w;
+                    if (p < acc) {
+                        k = kind;
+                        return;
+                    }
+                }
+            };
+            if (c.height < -0.5F) {
+                if (c.height > -14 && c.height < -2.5F)
+                    pick({{0.05F, K_KELP},
+                          {c.temp > 0.2F ? 0.10F : 0.0F, K_CORAL},
+                          {0.03F, K_ROCK},
+                          {0.03F, K_SHELL}});
+            } else if (c.height < 0.5F) {
+                pick({{c.biome == B_BEACH ? 0.0F : 0.22F, K_REED},
+                      {0.05F, K_SHELL},
+                      {0.05F, K_FLINT},
+                      {0.05F, K_PEBBLE}});
+            } else
+                switch (c.biome) {
+                case B_BEACH:
+                    pick({{c.temp > 0.15F ? 0.05F : 0.0F, K_PALM},
+                          {0.04F, K_SHELL},
+                          {0.03F, K_PEBBLE},
+                          {0.02F, K_STICK},
+                          {0.02F, K_FLINT}});
+                    break;
+                case B_MEADOW: {
+                    const float t = grove > 0.30F ? 0.10F : 0.006F;
+                    pick({{t * 0.6F, K_OAK},
+                          {t * 0.3F, K_BIRCH},
+                          {t * 0.12F, K_APPLE},
+                          {0.05F, K_FLOWER},
+                          {0.012F, K_BUSH},
+                          {0.012F, K_BERRY},
+                          {0.016F, K_FLAX},
+                          {0.012F, K_WHEAT},
+                          {0.008F, K_CARROT},
+                          {0.007F, K_POTATO},
+                          {0.010F, K_ROCK},
+                          {0.022F, K_PEBBLE},
+                          {0.012F, K_FLINT},
+                          {0.020F, K_STICK},
+                          {0.010F, K_HERB}});
+                    break;
+                }
+                case B_FOREST: {
+                    const float t = grove > -0.15F ? 0.20F : 0.05F;
+                    pick({{t * 0.45F, K_OAK},
+                          {t * 0.25F, K_BIRCH},
+                          {t * 0.25F, K_FIR},
+                          {t * 0.05F, K_APPLE},
+                          {0.05F, K_FERN},
+                          {0.03F, K_BUSH},
+                          {0.015F, K_BERRY},
+                          {0.022F, K_MUSHROOM},
+                          {0.045F, K_STICK},
+                          {0.020F, K_PEBBLE},
+                          {0.010F, K_FLINT},
+                          {0.012F, K_ROCK},
+                          {0.010F, K_HERB},
+                          {0.010F, K_FLOWER},
+                          {0.006F, K_CARROT}});
+                    break;
+                }
+                case B_TAIGA: {
+                    const float t = grove > -0.25F ? 0.22F : 0.06F;
+                    pick({{t * 0.65F, K_FIR},
+                          {t * 0.30F, K_PINE},
+                          {t * 0.05F, K_BIRCH},
+                          {0.03F, K_FERN},
+                          {0.018F, K_BERRY},
+                          {0.020F, K_MUSHROOM},
+                          {0.040F, K_STICK},
+                          {0.020F, K_PEBBLE},
+                          {0.018F, K_ROCK},
+                          {0.010F, K_FLINT}});
+                    break;
+                }
+                case B_TUNDRA:
+                    pick({{grove > 0.25F ? 0.05F : 0.006F, K_FIR},
+                          {0.004F, K_DEAD},
+                          {0.016F, K_ROCK},
+                          {0.012F, K_PEBBLE},
+                          {0.008F, K_FLINT},
+                          {0.008F, K_STICK}});
+                    break;
+                case B_DESERT:
+                    pick({{0.022F, K_CACTUS},
+                          {0.010F, K_AGAVE},
+                          {0.006F, K_DEAD},
+                          {0.014F, K_ROCK},
+                          {0.012F, K_PEBBLE},
+                          {0.008F, K_FLINT},
+                          {0.006F, K_STICK},
+                          {c.height < 3 ? 0.08F : 0.0F, K_PALM}});
+                    break;
+                case B_SAVANNA:
+                    pick({{0.020F, K_ACACIA},
+                          {0.012F, K_BUSH},
+                          {0.010F, K_COTTON},
+                          {0.010F, K_CORN},
+                          {0.010F, K_ROCK},
+                          {0.016F, K_PEBBLE},
+                          {0.016F, K_STICK},
+                          {0.008F, K_FLINT},
+                          {0.006F, K_PUMPKIN},
+                          {0.006F, K_HERB}});
+                    break;
+                case B_JUNGLE:
+                    pick({{0.13F, K_JUNGLE},
+                          {0.05F, K_PALM},
+                          {0.05F, K_BAMBOO},
+                          {0.03F, K_BANANA},
+                          {0.10F, K_FERN},
+                          {0.03F, K_BUSH},
+                          {0.012F, K_COTTON},
+                          {0.012F, K_CORN},
+                          {0.03F, K_STICK},
+                          {0.014F, K_PEBBLE},
+                          {0.008F, K_FLINT},
+                          {0.008F, K_HERB}});
+                    break;
+                case B_MOUNTAIN:
+                    pick({{steep || c.height > 75 ? 0.0F : 0.05F, K_PINE},
+                          {0.03F, K_ROCK},
+                          {0.012F, K_ROCK_BIG},
+                          {0.03F, K_PEBBLE},
+                          {0.02F, K_FLINT},
+                          {0.008F, K_HERB}});
+                    break;
+                case B_SWAMP:
+                    pick({{0.05F, K_WILLOW},
+                          {0.008F, K_DEAD},
+                          {0.10F, K_REED},
+                          {0.03F, K_FERN},
+                          {0.025F, K_MUSHROOM},
+                          {0.03F, K_STICK},
+                          {0.01F, K_HERB}});
+                    break;
+                default:
+                    break;
+                }
+            if (k < 0)
+                continue;
+            if (steep && k <= K_APPLE && k != K_PINE)
+                continue;
+            if (slope > 1.4F)
+                continue;
+            if (k == K_ROCK || k == K_ROCK_BIG)
+                s *= 0.6F + 0.9F * q;
+            out.push_back({x, c.height, z, s, 6.28318F * r(5), r(6), k, h | 1U});
+        }
+    return out;
+}
+
+} // namespace builto

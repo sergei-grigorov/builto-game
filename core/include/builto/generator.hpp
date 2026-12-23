@@ -1,0 +1,98 @@
+#pragma once
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace builto {
+
+/// Из чего сложена земля. Порядок менять нельзя: номера лежат в сохранениях.
+enum Mat : std::uint8_t {
+    M_AIR,
+    M_TURF,
+    M_DIRT,
+    M_SAND,
+    M_CLAY,
+    M_GRAVEL,
+    M_STONE,
+    M_SNOW,
+    M_COAL,
+    M_COPPER,
+    M_TIN,
+    M_IRON,
+    M_GOLD,
+    M_SULFUR,
+    M_SALTPETER,
+    M_BASALT,
+    M_LIMESTONE,
+    M_ICE,
+    M_TILLED,
+    M_MUD,
+    M_BEDROCK,
+    M_PACKED,
+    M_CRYSTAL,
+    M_COUNT
+};
+enum Biome : std::uint8_t {
+    B_OCEAN,
+    B_BEACH,
+    B_MEADOW,
+    B_FOREST,
+    B_TAIGA,
+    B_TUNDRA,
+    B_DESERT,
+    B_SAVANNA,
+    B_JUNGLE,
+    B_MOUNTAIN,
+    B_SWAMP,
+    B_COUNT
+};
+
+constexpr float LAVA_LEVEL = -44.0F;
+constexpr float WORLD_BOTTOM = -62.0F;
+
+struct Column {
+    float height = 0;
+    float temp = 0;     // -1 холод .. 1 жара
+    float moist = 0;    // -1 сушь .. 1 сырость
+    float rock = 0;     // 0..1 - насколько это горы
+    float river = 0;    // 0..1
+    float table = 0;    // уровень грунтовых вод
+    float lava = -1000; // уровень лавы в кратере
+    Biome biome = B_MEADOW;
+};
+
+struct Rgb {
+    float r, g, b;
+};
+
+/// Предмет природы на поверхности: дерево, куст, камень, растение.
+struct Scatter {
+    float x, y, z, scale, angle, tint;
+    std::int32_t kind;
+    std::uint32_t id;
+};
+
+/// Всё, что известно о мире из одного сида. Состояния нет - можно звать из любых потоков.
+class Generator {
+public:
+    explicit Generator(std::uint32_t seed) : seed_(seed) {}
+    [[nodiscard]] std::uint32_t seed() const { return seed_; }
+    [[nodiscard]] Column column(float x, float z) const;
+    [[nodiscard]] float height(float x, float z) const { return column(x, z).height; }
+    /// Плотность: больше нуля - земля, меньше - воздух. Примерно расстояние до поверхности в
+    /// метрах.
+    [[nodiscard]] float density(float x, float y, float z, const Column& c) const;
+    [[nodiscard]] Mat material(float x, float y, float z, const Column& c) const;
+    [[nodiscard]] Rgb ground_color(float x, float z, const Column& c, float slope) const;
+    [[nodiscard]] std::vector<Scatter> scatter(std::int32_t cx, std::int32_t cz, float size) const;
+
+private:
+    [[nodiscard]] float cave(float x, float y, float z, const Column& c) const;
+    std::uint32_t seed_;
+};
+
+[[nodiscard]] Rgb material_color(Mat m);
+[[nodiscard]] float material_hardness(Mat m); // 0 - рыхлое .. 1 - железная руда
+[[nodiscard]] float material_span(Mat m); // какой пролёт держит свод без опор, м
+
+} // namespace builto
