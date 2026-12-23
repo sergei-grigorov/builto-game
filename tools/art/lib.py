@@ -1,6 +1,7 @@
 """Кирпичики для моделей: всё в вершинах - цвет, вид (kind) и качание на ветру.
 
-kind: 0 обычное, 1 листва (желтеет и опадает), 2 хвоя, 3 вечнозелёное, 4 трава и посевы, 5 светится.
+kind: 0 обычное, 1 листва (желтеет и опадает), 2 хвоя, 3 вечнозелёное, 4 трава и посевы, 5 огонь,
+6-9 одежда, кожа и волосы, 10 кора, 11 береста, 12 древесина, 13 камень.
 Оси как в Godot: x вправо, y вверх, z на зрителя.
 """
 
@@ -14,6 +15,8 @@ from scipy.spatial import ConvexHull
 
 
 def hx(h):
+    if not isinstance(h, (int, np.integer)):
+        return np.asarray(h, float)
     return np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255]) / 255.0
 
 
@@ -332,23 +335,22 @@ class Mesh:
         return self
 
 
-def leaf_ids(P, U, F):
-    """Каждому пучку листвы - своё случайное число: по нему он опадает осенью целиком."""
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-
-    a = np.ones(len(P))
-    leaf = np.round(U[:, 0]) == 1
-    if not leaf.any():
-        return a
+def outline_normals(P, N):
+    """Нормаль для контура: у граней с общей точкой она общая, иначе контур рвётся на рёбрах."""
     _, w = np.unique(np.round(P, 4), axis=0, return_inverse=True)
     w = w.ravel()
-    f = F[leaf[F[:, 0]]]
-    e = np.concatenate([w[f[:, [0, 1]]], w[f[:, [1, 2]]]])
-    n = w.max() + 1
-    _, c = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)
-    a[leaf] = (0.02 + 0.98 * ((c[w] * 0.61803) % 1.0))[leaf]
-    return a
+    S = np.zeros((w.max() + 1, 3)) if len(w) else np.zeros((0, 3))
+    np.add.at(S, w, N)
+    S = S[w]
+    n = np.linalg.norm(S, axis=1, keepdims=True)
+    return np.where(n > 0.15, S / np.maximum(n, 1e-9), N)
+
+
+def octa(N):
+    """Единичный вектор двумя числами 0..1."""
+    q = N / (np.abs(N).sum(1, keepdims=True) + 1e-9)
+    a = np.where(q[:, 1:2] >= 0, q[:, [0, 2]], (1 - np.abs(q[:, [2, 0]])) * np.where(q[:, [0, 2]] >= 0, 1, -1))
+    return a * 0.5 + 0.5
 
 
 def write(path, meshes):
@@ -362,6 +364,7 @@ def write(path, meshes):
             f.write(b)
             P.astype(np.float32).tofile(f)
             N.astype(np.float32).tofile(f)
-            np.concatenate([C, leaf_ids(P, U, F)[:, None]], 1).astype(np.float32).tofile(f)
+            np.concatenate([C, np.ones((len(C), 1))], 1).astype(np.float32).tofile(f)
             U.astype(np.float32).tofile(f)
+            octa(outline_normals(P, N)).astype(np.float32).tofile(f)
             F[:, ::-1].astype(np.int32).tofile(f)
