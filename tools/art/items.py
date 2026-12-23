@@ -4,15 +4,70 @@ import math
 
 import numpy as np
 
+from rig import turn
+from sdf import Shape
 from lib import Mesh, hx, n3, rot, ss
 
-WOOD = (0xB98A58, 0xD0A670, 0x9A6D42)
-BARK = (0x7A5A40, 0x9A7654, 0x553C2A)
-CUT = 0xE3B878
-ROPE = (0xC2A878, 0xA88D5F)
-STONE = 0x8F877D
-METAL = {"stone": 0x8D8981, "copper": 0xC77B4A, "bronze": 0xC29A4E, "iron": 0x9BA0A5, "steel": 0xC4CCD3}
-DARK = 0x3A2C20
+WOOD = (0xC98F52, 0xDDAE6E, 0xAE7840)
+BARK = (0x8F5C36, 0xA87142, 0x6A4329)
+CUT = 0xF2C884
+ROPE = (0xE4CD9A, 0xC9AF78)
+STONE = 0xA8ACB2
+def split(V, N, F, f):
+    """Разрезать треугольники по линии f = 0, чтобы граница двух заливок шла ровно, а не по сетке."""
+    V, N, f = list(V), list(N), list(f)
+    out, seen = [], {}
+
+    def cut(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in seen:
+            t = f[a] / (f[a] - f[b])
+            V.append(V[a] + (V[b] - V[a]) * t), N.append(N[a] + (N[b] - N[a]) * t), f.append(0.0)
+            seen[k] = len(V) - 1
+        return seen[k]
+
+    for tri in F:
+        s = [1 if f[q] > 1e-7 else -1 if f[q] < -1e-7 else 0 for q in tri]
+        if 1 not in s or -1 not in s:
+            out.append(tri)
+            continue
+        # Поворачиваем так, чтобы первой стояла вершина, одна на своей стороне.
+        k = next((q for q in range(3) if s[q] != 0 and s[(q + 1) % 3] != s[q] and s[(q + 2) % 3] != s[q]), 0)
+        a, b, c = tri[k], tri[(k + 1) % 3], tri[(k + 2) % 3]
+        sb, sc = s[(k + 1) % 3], s[(k + 2) % 3]
+        p = cut(a, b) if sb else b
+        q = cut(a, c) if sc else c
+        out.append([a, p, q])
+        if sb:
+            out.append([p, b, c])
+        if sc:
+            out.append([p, c, q] if sb else [b, c, q])
+    return np.array(V), np.array(N), np.array(out)
+
+
+def steel(q, m, tris, res, c, lines=()):
+    """Железо двумя ровными тонами: лицо и тень по нижним и правым граням. Светлых пятен и бликов нет.
+
+    lines - дополнительные заливки: (функция от точек, цвет там, где она больше нуля).
+    """
+    t = Mesh(1)
+    V, F, N = q.mesh(t, tris, res)
+    V, N = np.asarray(V, float), np.asarray(N, float)
+    tones = [(lambda P, M, f=f: f(P), col) for f, col in lines]
+    tones += [(lambda P, M: M @ [0.62, -0.66, 0.0] - 0.45, c * [0.74, 0.74, 0.82])]
+    for f, _ in tones:
+        V, N, F = split(V, N, F, f(V, N))
+    P, M = V[F].mean(1), N[F].mean(1)
+    C = np.tile(c, (len(F), 1))
+    for f, col in tones:
+        # Знак берём по вершинам: средняя точка у кривой границы может соврать.
+        v = f(V, N)[F]
+        C[v[np.arange(len(F)), np.abs(v).argmax(1)] > 0] = col
+    m.add(V, F, C, flat=True, kind=16)
+
+
+METAL = {"stone": 0xA6A8A8, "copper": 0xE08A52, "bronze": 0xD9A84A, "iron": 0xA6B0BD, "steel": 0xD0DCE8}
+DARK = 0x4A3526
 
 
 def wood(k, i):
@@ -35,72 +90,83 @@ def lash(m, c, ax, r, w=0.05, turns=5):
 
 
 def tool(kind, metal):
-    """Рукоять вдоль y, хват у нуля, рабочая часть сверху; лезвие смотрит в -z."""
+    """Рукоять вдоль y, хват у нуля, рабочая часть сверху; лезвие смотрит в -z. Железо пухлое, со светлой кромкой, закрашено ровно."""
     m = Mesh(3)
     c = hx(METAL[metal])
-    lt = np.clip(c * 1.28, 0, 1)
+    lt = np.clip(c * 1.10 + 0.02, 0, 1)  # заточка чуть светлее, не белая
+    dk = c * 0.82
     st = metal == "stone"
-    L = {"axe": 0.34, "pick": 0.38, "shovel": 0.62, "hoe": 0.60, "hammer": 0.28, "knife": 0.04, "saw": 0.05, "spear": 1.0, "sickle": 0.10}[kind]
+    L = {"axe": 0.34, "pick": 0.38, "shovel": 0.46, "hoe": 0.52, "hammer": 0.30, "knife": 0.04, "saw": 0.05, "spear": 0.9, "sickle": 0.10}[kind]
+    long = {"axe": 0.30, "shovel": 0.34, "pick": 0.30, "hoe": 0.34, "hammer": 0.13, "spear": 0.62}.get(kind, 0.14)
     if kind not in ("knife", "saw", "sickle"):
-        handle(m, [0, -0.14 if kind != "spear" else -0.7, 0], [0, L, 0], 0.017 if kind != "spear" else 0.014)
+        r = 0.0165 if kind != "spear" else 0.0145
+        m.tube([[0, -long, 0], [0, -long * 0.4, 0], [0, L * 0.5, 0], [0, L - 0.005, 0], [0, L, 0]], [r * 1.10, r * 1.04, r, r * 0.95, r * 0.7], 9, 0xC98A4B, caps=0xE9BE80)
+        m.tube([[0, -long - 0.004, 0], [0, -long + 0.018, 0]], r * 1.22, 9, 0xA86C36, caps=0xA86C36)
+
+    def rope(y, n=4, r=0.0205):
+        for i in range(n):
+            t = turn("z", 8 if i % 2 else -7)
+            a = np.linspace(0, 2 * np.pi, 13)
+            m.tube((np.stack([np.cos(a) * r, a * 0, np.sin(a) * r], 1) @ t.T) + [0, y + i * 0.0115, 0], 0.0072, 5, 0xE9D6A4 if i % 2 else 0xD2BC86)
+
+    q = Shape(0.018)
     if kind == "axe":
-        y = L - 0.05
-        V = [[s * 0.022, y + dy, 0.05] for s in (-1, 1) for dy in (-0.028, 0.028)] + [[s * 0.022, y + dy, -0.035] for s in (-1, 1) for dy in (-0.032, 0.032)] + [[0, y + dy, z] for dy, z in ((-0.068, -0.108), (-0.034, -0.126), (0, -0.131), (0.034, -0.126), (0.062, -0.108))]
-        m.hull(V, c, var=0.10 if st else 0.02)
-        m.hull([[s * 0.003, y + dy * 0.97, z + 0.004] for s in (-1, 1) for dy, z in ((-0.068, -0.108), (0, -0.124), (0.062, -0.108))] + [[0, y + dy, z - 0.003] for dy, z in ((-0.068, -0.108), (-0.034, -0.126), (0, -0.131), (0.034, -0.126), (0.062, -0.108))], lt, var=0.03)
-        if st:
-            lash(m, [0, y, 0.004], [0, 1, 0], 0.030, 0.055, 6)
+        y = L - 0.055
+        q.box([0, y, 0.004], [0.024, 0.032, 0.036], 0.012, c).box([0, y, -0.045], [0.0155, 0.034, 0.035], 0.012, c).ell([0, y - 0.006, -0.098], [0.0135, 0.082, 0.046], c)
+        steel(q, m, 700, 0.0070, c, [(lambda P: -0.114 - P[:, 2] + 1.2 * (P[:, 1] - y) ** 2, lt)])
+        rope(y - 0.085)
     elif kind == "pick":
-        y = L - 0.03
+        y = L - 0.035
+        q.box([0, y, 0], [0.028, 0.028, 0.040], 0.012, c)
         for s in (-1, 1):
-            m.tube([[0, y, s * 0.02], [0, y + 0.004, s * 0.09], [0, y - 0.022, s * 0.16], [0, y - 0.055, s * 0.205]], [0.026, 0.021, 0.014, 0.002], 6, [c, c, c * 1.1, lt], flat=True)
-        m.box([0, y, 0], [0.05, 0.05, 0.07], c * 0.85)
-        if st:
-            lash(m, [0, y - 0.005, 0], [0, 1, 0], 0.036, 0.05, 6)
+            P = [[0, y + 0.002, s * 0.03], [0, y + 0.004, s * 0.10], [0, y - 0.022, s * 0.165], [0, y - 0.062, s * 0.215]]
+            for a, b, r0, r1 in zip(P, P[1:], (0.026, 0.023, 0.017), (0.023, 0.017, 0.006)):
+                q.cap(a, b, r0, r1, c)
+        steel(q, m, 700, 0.0080, c, [(lambda P: np.abs(P[:, 2]) - 0.180, lt)])
+        rope(y - 0.080)
     elif kind == "shovel":
         y = L
-        m.hull([[-0.085, y - 0.02, 0.014], [0.085, y - 0.02, 0.014], [-0.10, y + 0.12, 0.012], [0.10, y + 0.12, 0.012], [0, y + 0.23, 0.0], [-0.05, y + 0.20, 0.002], [0.05, y + 0.20, 0.002], [0, y + 0.10, -0.02], [0, y - 0.03, -0.012]], c, var=0.03)
-        m.tube([[0, y - 0.09, 0], [0, y + 0.02, -0.004]], [0.022, 0.024], 7, c * 0.85, flat=True)
-        m.tube([[-0.05, -0.15, 0], [0.05, -0.15, 0]], 0.014, 7, wood, caps=CUT, flat=True)
-        if st:
-            lash(m, [0, y - 0.02, 0], [0, 1, 0], 0.026, 0.05, 5)
+        q.box([0, y + 0.075, 0.004], [0.082, 0.085, 0.0095], 0.009, c, 0.0).ell([0, y + 0.140, 0.0], [0.080, 0.092, 0.0105], c, 0.02)
+        q.cap([0, y - 0.07, 0], [0, y + 0.03, -0.004], 0.0225, 0.0165, dk, 0.012).cap([0, y + 0.02, -0.010], [0, y + 0.13, -0.004], 0.010, 0.005, dk, 0.012)
+        steel(q, m, 900, 0.0070, c, [(lambda P: np.minimum(P[:, 0], P[:, 1] - y + 0.012), c * [0.86, 0.87, 0.91])])
+        rope(y - 0.115)
     elif kind == "hoe":
         y = L - 0.02
-        m.hull([[s * 0.075, y - 0.055, -0.125] for s in (-1, 1)] + [[s * 0.06, y + 0.01, -0.02] for s in (-1, 1)] + [[s * 0.06, y - 0.01, -0.02] for s in (-1, 1)] + [[s * 0.075, y - 0.065, -0.122] for s in (-1, 1)], c)
-        m.tube([[0, y + 0.002, 0.03], [0, y, -0.03]], 0.024, 7, c * 0.85, caps=c * 0.8, flat=True)
-        if st:
-            lash(m, [0, y - 0.01, 0], [0, 1, 0], 0.030, 0.045, 5)
+        q.cap([0, y, 0.03], [0, y, -0.035], 0.025, 0.021, dk).box([0, y - 0.030, -0.085], [0.080, 0.012, 0.055], 0.010, c, 0.02, turn("x", -32))
+        steel(q, m, 560, 0.0080, c, [(lambda P: -0.114 - P[:, 2], lt)])
+        rope(y - 0.078)
     elif kind == "hammer":
         y = L - 0.03
-        m.box([0, y, 0], [0.062, 0.062, 0.135], c, bev=0.16)
-        m.box([0, y, -0.062], [0.068, 0.068, 0.018], lt, bev=0.2)
-        if st:
-            lash(m, [0, y, 0], [0, 1, 0], 0.040, 0.03, 4)
+        q.box([0, y, 0], [0.033, 0.033, 0.046], 0.012, c).box([0, y, -0.052], [0.040, 0.040, 0.020], 0.013, lt, 0.010).box([0, y, 0.054], [0.036, 0.036, 0.014], 0.012, dk, 0.010)
+        steel(q, m, 480, 0.0080, c)
+        rope(y - 0.080)
     elif kind == "knife":
-        handle(m, [0, -0.10, 0], [0, 0.02, 0], 0.015)
-        m.hull([[s * 0.004, 0.02, z] for s in (-1, 1) for z in (-0.017, 0.015)] + [[0, 0.13, -0.021], [0, 0.19, 0.002], [s * 0.004 for s in (1,)] + [0.13, 0.014], [-0.004, 0.13, 0.014]], lt if not st else c, var=0.08 if st else 0.02)
-        m.box([0, 0.02, 0], [0.026, 0.014, 0.045], c * 0.8)
+        m.tube([[0, -0.105, 0], [0, -0.09, 0], [0, 0.0, 0], [0, 0.018, 0]], [0.014, 0.0185, 0.0165, 0.017], 9, 0xC98A4B, caps=0xA86C36)
+        q.box([0, 0.024, 0], [0.013, 0.010, 0.027], 0.007, dk).ell([0, 0.115, 0.004], [0.0075, 0.100, 0.024], c, 0.006)
+        steel(q, m, 420, 0.0055, c, [(lambda P: np.minimum(-0.008 - P[:, 2], P[:, 1] - 0.038), lt)])
     elif kind == "saw":
-        m.box([0, -0.03, 0], [0.026, 0.13, 0.05], WOOD[0], bev=0.25)
+        q.box([0, -0.03, 0], [0.016, 0.066, 0.028], 0.012, 0xC98A4B)
+        q.mesh(m, 120, 0.008)
         P, F = [], []
-        n = 22
+        n = 18
         for i in range(n + 1):
             t = i / n
-            P += [[-0.0025, 0.03 + 0.48 * t, 0.045 - 0.02 * t], [-0.0025, 0.03 + 0.48 * t, -0.05 + 0.055 * t - (0.012 if i % 2 else 0)]]
+            P += [[-0.004, 0.03 + 0.46 * t, 0.048 - 0.02 * t], [-0.004, 0.03 + 0.46 * t, -0.054 + 0.055 * t - (0.015 if i % 2 else 0)]]
         P = np.array(P)
         for i in range(n):
-            q = i * 2
-            F += [[q, q + 1, q + 3], [q, q + 3, q + 2]]
+            a = i * 2
+            F += [[a, a + 1, a + 3], [a, a + 3, a + 2]]
         F = np.array(F)
-        m.add(P, F, c, flat=True)
-        m.add(P + [0.005, 0, 0], F[:, ::-1], lt, flat=True)
+        m.add(P, F, c, flat=True, kind=16)
+        m.add(P + [0.008, 0, 0], F[:, ::-1], lt, flat=True, kind=16)
     elif kind == "spear":
-        m.hull([[0, L + 0.19, 0], [0.028, L + 0.05, 0], [-0.028, L + 0.05, 0], [0, L + 0.06, 0.012], [0, L + 0.06, -0.012], [0.010, L - 0.03, 0.006], [-0.010, L - 0.03, -0.006]], lt, var=0.07)
-        lash(m, [0, L - 0.02, 0], [0, 1, 0], 0.019, 0.06, 6)
+        q.ell([0, L + 0.075, 0], [0.030, 0.105, 0.0125], c).cap([0, L - 0.03, 0], [0, L + 0.02, 0], 0.017, 0.015, dk)
+        steel(q, m, 460, 0.0065, c, [(lambda P: np.minimum(P[:, 0], P[:, 1] - L), c * [0.84, 0.85, 0.90])])
+        rope(L - 0.065)
     elif kind == "sickle":
-        handle(m, [0, -0.12, 0], [0, 0.03, 0], 0.016)
+        m.tube([[0, -0.12, 0], [0, 0.03, 0]], 0.018, 9, 0xC98A4B, caps=0xA86C36)
         P = [[0, 0.03 + 0.17 * math.sin(a), 0.11 * (math.cos(a) - 1) * 1.1 + 0.02] for a in np.linspace(0, 2.7, 9)]
-        m.tube(P, [0.012, 0.013, 0.014, 0.014, 0.013, 0.012, 0.010, 0.007, 0.001], 4, [c, c, lt, lt, lt, lt, lt, lt, lt], flat=True, sq=0.35)
+        m.tube(P, [0.014, 0.017, 0.018, 0.018, 0.017, 0.016, 0.013, 0.009, 0.002], 6, [c, c, lt, lt, lt, lt, lt, lt, lt], sq=0.45, kind=16)
     return m
 
 
@@ -237,14 +303,18 @@ def torch():
 
 
 def flame(seed=1, s=1.0):
+    """Пламя: несколько языков сливаются в одну каплю; цвет слоями даёт шейдер."""
+    g = np.random.default_rng(seed)
+    q = Shape(0.07)
+    for i in range(5):
+        a = i * 1.257 + g.uniform(-0.2, 0.2)
+        d, h = (0.0, 0.56) if i == 0 else (0.085, g.uniform(0.24, 0.40))
+        x, z, w = math.cos(a) * d, math.sin(a) * d, 0.115 if i == 0 else 0.075
+        b = g.uniform(-0.03, 0.03)
+        q.cap([x, w, z], [x + b, w + (h - w) * 0.45, z], w, w * 0.62, 0xFFFFFF).cap([x + b, w + (h - w) * 0.45, z], [x * 0.7 - b, h, z * 0.7], w * 0.62, 0.006, 0xFFFFFF)
     m = Mesh(seed)
-    g = m.rng
-    for k in range(7):
-        a, d = g.uniform(0, 6.28), g.uniform(0, 0.10)
-        h, w = g.uniform(0.30, 0.52) * (1 - d * 2.2), g.uniform(0.05, 0.085)
-        x, z = math.cos(a) * d, math.sin(a) * d
-        P = [[x + 0.06 * t * t * math.sin(a * 3), h * t, z] for t in (0, 0.2, 0.45, 0.72, 1)]
-        m.tube(P, [w, w * 1.25, w * 0.95, w * 0.5, 0.004], 6, [0xFFF0B0, 0xFFD257, 0xFFA22E, 0xFF7420, 0xF0501A], kind=5, sway=[0, 0.2, 0.5, 0.8, 1])
+    V, _, _ = q.mesh(m, 420, 0.018, kind=5)
+    m.U[-1][:, 1] = np.clip(V[:, 1] / 0.5, 0, 1.2)
     out = Mesh(1)
     out.put(m, s=s)
     return out
