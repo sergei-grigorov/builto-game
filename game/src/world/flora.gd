@@ -4,7 +4,6 @@ extends Node3D
 
 const CELL := 16.0
 const FAR := 48.0
-const FAR_SIMPLE: Array[String] = ["oak", "birch", "fir", "pine", "jungle", "apple", "willow"]
 
 var gone: Dictionary = {}  # id -> день, когда отрастёт (0 - никогда)
 var planted: Dictionary = {}  # id -> {k, p, day}
@@ -26,7 +25,7 @@ var _queue: Array[Vector2i] = []
 
 
 func set_hole(r: Vector4) -> void:
-	G.mat("multi:far").set_shader_parameter("hole", r)
+	Scape.mat("trees").set_shader_parameter("hole", r)
 
 
 static func cell(p: Vector3) -> Vector2i:
@@ -392,31 +391,28 @@ func _far_around(p: Vector3) -> void:
 	var c := Vector2i(floori(p.x / FAR), floori(p.z / FAR))
 	var r := far_rings()
 	for k: Vector2i in _far.keys():
-		var ring := maxi(absi(k.x - c.x), absi(k.y - c.y))
-		# Плитка подошла ближе или отошла - ей нужны другие модели; старая стоит, пока новая не готова.
-		if ring > r + 1:
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r:
 			_far[k].queue_free()
 			_far.erase(k)
 	for dx in range(-r, r + 1):
 		for dz in range(-r, r + 1):
 			var k := Vector2i(c.x + dx, c.y + dz)
-			var lod := 2 if maxi(absi(dx), absi(dz)) < 2 else 3
-			if _far_wait.has(k) or _far.has(k) and int(_far[k].get_meta("lod")) == lod:
-				continue
-			_far_wait[k] = true
-			var w := G.world
-			var g := gone.duplicate()
-			G.job(func() -> void: _far_done.call_deferred(k, lod, _far_make(w, k, lod, g)))
+			if not _far.has(k) and not _far_wait.has(k):
+				_far_wait[k] = true
+				var w := G.world
+				var g := gone.duplicate()
+				Scape._load()
+				G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g)))
 
 
-## На сколько плиток вокруг стоят отдельные деревья; дальше - рощи силуэтами (Horizon).
+## На сколько плиток вокруг стоят отдельные деревья; дальше - рощи (Horizon).
 static func far_rings() -> int:
 	return [2, 3, 3][clampi(G.opt.get("quality", 1), 0, 2)]
 
 
 ## Считается в стороннем потоке: ничего, кроме переданного, не трогает.
-static func _far_make(w: BuiltoWorld, k: Vector2i, lod: int, skip: Dictionary) -> Dictionary:
-	var out := {}
+static func _far_make(w: BuiltoWorld, k: Vector2i, skip: Dictionary) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
 	var n := int(FAR / CELL)
 	for i in n:
 		for j in n:
@@ -424,43 +420,21 @@ static func _far_make(w: BuiltoWorld, k: Vector2i, lod: int, skip: Dictionary) -
 			for q in raw.size() / 8:
 				var o := q * 8
 				var d: Dictionary = FloraDefs.LIST[int(raw[o + 6])]
-				if (d.t != "tree" and d.get("r", 0.0) < 1.0) or skip.has("%d" % int(raw[o + 7])):
+				if d.t != "tree" or skip.has("%d" % int(raw[o + 7])):
 					continue
-				var mn := "%s%d_l2" % [d.m, int(raw[o + 5] * 0.999 * int(d.get("v", 1)))]
-				if lod == 3 and d.m in FAR_SIMPLE:
-					mn = "%s_l3" % d.m
-				var s := raw[o + 3] * 1.05
-				var cs := cos(raw[o + 4]) * s
-				var sn := sin(raw[o + 4]) * s
-				# Массив чисел достаём и кладём обратно: приведение через as молча отдаёт копию, и лес вдали был пуст.
-				var b: PackedFloat32Array = out.get(mn, PackedFloat32Array())
-				b.append_array(PackedFloat32Array([cs, 0, sn, raw[o], 0, s, 0, raw[o + 1], -sn, 0, cs, raw[o + 2]]))
-				out[mn] = b
+				var mn := "%s%d" % [d.m, int(raw[o + 5] * 0.999 * int(d.get("v", 1)))]
+				if Scape.has(mn):
+					Scape.push(out, mn, Vector3(raw[o], raw[o + 1] - 0.1, raw[o + 2]), raw[o + 3], raw[o + 5], Scape.CONIFER if d.m in ["fir", "pine", "palm", "banana", "bamboo", "dead", "jungle"] else Scape.LEAF)
 	return out
 
 
-func _far_done(k: Vector2i, lod: int, groups: Dictionary) -> void:
+func _far_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	_far_wait.erase(k)
-	if G.world == null:
+	if G.world == null or _far.has(k):
 		return
-	if _far.has(k):
-		_far[k].queue_free()
-	var root := Node3D.new()
-	root.set_meta("lod", lod)
-	add_child(root)
-	for mn: String in groups:
-		var b: PackedFloat32Array = groups[mn]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = G.mesh(mn)
-		mm.instance_count = b.size() / 12
-		mm.buffer = b
-		var n := MultiMeshInstance3D.new()
-		n.multimesh = mm
-		n.material_override = G.mat("multi:far")
-		Shade.cast(n, false)
-		root.add_child(n)
-	_far[k] = root
+	var n := Scape.node(b, "trees") if not b.is_empty() else MultiMeshInstance3D.new()
+	add_child(n)
+	_far[k] = n
 
 
 # --- поиск и сбор

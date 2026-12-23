@@ -34,6 +34,29 @@ func run(t: Node, seed_v: int) -> void:
 			await t.shot("s_crop%d" % part)
 		G.flora.crops.clear()
 		G.flora._crop_dirty = true
+	if only.contains("m"):
+		# Самая высокая гора в округе: вид издали и с подножия.
+		var peak := Vector3.ZERO
+		for i in 900:
+			var q := home + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * sqrt(i) * 60.0
+			var h := G.world.height(q.x, q.z)
+			if h > peak.y:
+				peak = Vector3(q.x, h, q.z)
+		print("вершина ", peak)
+		for i in 3:
+			var far: float = [420.0, 240.0, 120.0][i]
+			var from := peak
+			for k in 16:
+				var q := peak + Vector3(cos(k * TAU / 16.0), 0, sin(k * TAU / 16.0)) * far
+				var h := maxf(G.world.height(q.x, q.z), 0.0)
+				if h < from.y:
+					from = Vector3(q.x, h, q.z)
+			await t.put(from + Vector3(0, 9.0, 0))
+			P.set_physics_process(false)
+			P.yaw = atan2(from.x - peak.x, from.z - peak.z)
+			P.pitch = 0.04
+			await t.sec(8.0)
+			await t.shot("s_mount%d" % i)
 	if only.contains("h"):
 		var best := home
 		for i in 40:
@@ -55,9 +78,9 @@ func run(t: Node, seed_v: int) -> void:
 			row += "%d " % int(G.world.column(P.global_position.x, P.global_position.z - 40.0 - i * 20.0).biome)
 		var cnt := 0
 		for k: Vector2i in G.flora._far:
-			for m in G.flora._far[k].get_children():
-				cnt += (m as MultiMeshInstance3D).multimesh.instance_count
-		print("биомы вперёд ", row, " дальних деревьев ", cnt, " плиток ", G.flora._far.size(), " роща ", G.mat("multi:far").get_shader_parameter("hole"), G.mat("multi:horizon").get_shader_parameter("hole"), P.global_position)
+			var mm: MultiMesh = (G.flora._far[k] as MultiMeshInstance3D).multimesh
+			cnt += mm.instance_count if mm != null else 0
+		print("биомы вперёд ", row, " дальних деревьев ", cnt, " плиток ", G.flora._far.size())
 		var v: Dictionary = {}
 		for q: Dictionary in G.folk.around(P.global_position, 2):
 			if G.flat(q.p).distance_to(G.flat(P.global_position)) > 130.0 and v.is_empty():

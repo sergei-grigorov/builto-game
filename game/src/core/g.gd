@@ -175,7 +175,7 @@ const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip":
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
-## solid и multi - с контуром, solid:plain, multi:plain, multi:grass и multi:far - без него.
+## solid и multi - с контуром, solid:plain, multi:plain и multi:grass - без него.
 static func mat(name: String) -> ShaderMaterial:
 	if not _mats.has(name):
 		var m := ShaderMaterial.new()
@@ -187,10 +187,6 @@ static func mat(name: String) -> ShaderMaterial:
 		match name:
 			"multi:built":
 				m.set_shader_parameter("roofed", 1.0)
-			"multi:horizon":
-				m.set_shader_parameter("haze", 0.84)
-			"multi:hamlet":
-				m.set_shader_parameter("haze", 0.84)
 			"solid:liq":
 				m.set_shader_parameter("plain", 1.0)
 			"ink:skin":

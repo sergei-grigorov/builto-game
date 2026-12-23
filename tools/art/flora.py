@@ -881,75 +881,6 @@ def stack(seed, lod):
     return m
 
 
-def grove(kind, seed):
-    """Роща на горизонте: одни силуэты крон, стволов издали не видно. Граней - чем меньше, тем лучше."""
-    m = Mesh(seed + 300)
-    g = m.rng
-    spots = [(0, 0)] if kind == 3 else [(math.cos(q * 2.4) * (4.4 if kind == 1 else 5.2) * math.sqrt(q), math.sin(q * 2.4) * (4.4 if kind == 1 else 5.2) * math.sqrt(q)) for q in range(9 if kind == 1 else 5)]
-    for q, (x, z) in enumerate(spots):
-        x, z, s, a0 = x + g.uniform(-1.2, 1.2), z + g.uniform(-1.2, 1.2), g.uniform(0.8, 1.2), g.uniform(0, 6.28)
-        rings = {0: ((1.0, 2.4), (3.9, 3.0)), 1: ((0.6, 2.2),), 2: ((3.0, 2.2), (6.8, 3.7)), 3: ((1.7, 1.5), (3.0, 2.6), (4.2, 1.6))}[kind]
-        top = {0: 5.9, 1: 8.6, 2: 9.0, 3: 4.7}[kind]
-        c = np.array(hx({0: (0x79A34C, 0x6F9A4A, 0x8AAC52)[q % 3], 1: 0x4A8661, 2: 0x57985C, 3: 0x86A44E}[kind]))
-        V, C = [], []
-        for y, r in rings:
-            for i in range(5):
-                a = a0 + i * 1.2566 + y
-                V.append([x + math.cos(a) * r * s, y * s, z + math.sin(a) * r * s])
-                C.append(c * (0.80 + 0.22 * y / top))
-        V.append([x, top * s, z])
-        C.append(c * 1.06)
-        F = []
-        for k in range(len(rings) - 1):
-            for i in range(5):
-                b, j = k * 5, (i + 1) % 5
-                F += [[b + i, b + 5 + i, b + 5 + j], [b + i, b + 5 + j, b + j]]
-        b, t = (len(rings) - 1) * 5, len(V) - 1
-        F += [[b + i, t, b + (i + 1) % 5] for i in range(5)]
-        m.add(V, F, np.array(C), kind=2 if kind == 1 else 1)
-    return m
-
-
-def tree_far(kind):
-    """Дерево за сто шагов: ствол-треугольник и крона в три десятка граней, размеры как у настоящего."""
-    m = Mesh(7)
-    rings, top, wood = {
-        "oak": (((2.3, 1.1), (3.1, 2.3), (4.3, 2.0)), 5.3, 0.27), "apple": (((1.4, 0.8), (1.9, 1.5), (2.7, 1.3)), 3.3, 0.17), "birch": (((2.6, 0.7), (3.9, 1.35), (5.4, 1.0)), 6.6, 0.16),
-        "willow": (((1.2, 1.7), (2.8, 2.4), (4.0, 1.7)), 4.8, 0.32), "jungle": (((5.4, 2.0), (6.6, 3.4), (7.8, 2.4)), 8.9, 0.34), "pine": (((4.4, 1.6), (5.9, 1.9), (7.3, 1.1)), 8.8, 0.22),
-        "fir": (((0.9, 1.75), (2.9, 1.0), (3.0, 1.35), (4.9, 0.62), (5.0, 0.85)), 7.2, 0.22)}[kind]
-    c = np.array(hx(LEAF["con" if kind == "fir" else kind]))
-    V, C, n = [], [], 6
-    for q, (y, r) in enumerate(rings):
-        for i in range(n):
-            a = i * 6.2832 / n + (q * 0.5 if kind != "fir" else 0)
-            V.append([math.cos(a) * r * (1 + 0.10 * math.sin(i * 2.6 + q)), y, math.sin(a) * r * (1 + 0.10 * math.cos(i * 1.9 + q))])
-            C.append(c * (0.84 + 0.18 * y / top))
-    V.append([0, top, 0])
-    C.append(c * 1.05)
-    F = []
-    for k in range(len(rings) - 1):
-        for i in range(n):
-            b, j = k * n, (i + 1) % n
-            F += [[b + i, b + n + i, b + n + j], [b + i, b + n + j, b + j]]
-    b = (len(rings) - 1) * n
-    F += [[b + i, len(V) - 1, b + (i + 1) % n] for i in range(n)]
-    m.add(V, F, np.array(C), kind=2 if kind in ("fir", "pine") else 1)
-    m.tube([[0, -0.3, 0], [0, rings[0][0] + 0.5, 0]], [wood * 1.35, wood], 4, BARK[kind if kind in BARK else "oak"])
-    return m
-
-
-def hamlet():
-    """Изба издали: коробка с двускатной крышей и трубой. Стены серые - цвет даёт деревня."""
-    m = Mesh(400)
-    m.box([0, 1.2, 0], [5.0, 2.5, 4.4], 0xA8784C)
-    V = [[-3.1, 2.3, -2.9], [3.1, 2.3, -2.9], [3.1, 2.3, 2.9], [-3.1, 2.3, 2.9], [0, 4.9, -2.9], [0, 4.9, 2.9]]
-    m.add(V, [[0, 5, 4], [0, 3, 5], [1, 4, 5], [1, 5, 2], [0, 4, 1], [3, 2, 5]], hx(0xC9A158), flat=True)
-    puff = Mesh(401)
-    for q in range(6):
-        puff.ball([0.5 * q * q * 0.16, 5.6 + q * 2.0, 0.2 * q], 0.42 + 0.20 * q, 0xD5DBD8, k=0, bump=0.1)
-    return m, puff
-
-
 def build():
     out = {}
     trees = {"oak": oak, "birch": birch, "fir": fir, "pine": lambda s, l, **k: fir(s, l, pine=True, **k), "palm": palm, "jungle": jungle, "acacia": acacia, "cactus": cactus, "willow": willow, "dead": dead,
@@ -1004,9 +935,4 @@ def build():
     for v in range(2):
         out[f"seagrass{v}"], out[f"starfish{v}"], out[f"lily{v}"] = seagrass(v), starfish(v), lily(v)
     out["pondweed"] = pondweed(1)
-    for k in ("oak", "birch", "fir", "pine", "jungle", "apple", "willow"):
-        out[f"{k}_l3"] = tree_far(k)
-    for v in range(4):
-        out[f"grove{v}"] = grove(v, v)
-    out["hamlet"], out["hamlet_smoke"] = hamlet()
     return out

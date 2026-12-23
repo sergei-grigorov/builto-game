@@ -66,7 +66,7 @@ func _ready() -> void:
 		["без воды", func() -> Callable: return _hide(_water())],
 		["без неба", func() -> Callable: return _hide([G.sky._dome])],
 		["земля одним цветом", func() -> Callable: return _flat(["turf", "terrain", "terrain_far:mid", "terrain_far:far"])],
-		["предметы одним цветом", func() -> Callable: return _flat(["multi", "multi:far", "multi:plain", "multi:grass", "multi:built", "solid", "solid:skin", "person"])],
+		["предметы одним цветом", func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "solid", "solid:skin", "person"])],
 		["совсем пусто", func() -> Callable: return _hide(G.flora._grass.values() + _plants() + G.flora._far.values() + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.hud.pad])],
 		["без расчётов игры", func() -> Callable:
 			var list: Array = [G.folk, G.fauna, G.build, G.flora, G.terrain, G.water, G.fires, G.player, G.loose, G.hud, G.snd]

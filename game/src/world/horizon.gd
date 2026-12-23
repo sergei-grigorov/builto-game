@@ -44,39 +44,28 @@ func _woods_around(p: Vector3) -> void:
 		for dz: int in [-n, n]:
 			if not G.flora._far.has(fc + Vector2i(dx, dz)):
 				return
-	G.mat("multi:horizon").set_shader_parameter("hole", Vector4(fc.x - n, fc.y - n, fc.x + n + 1, fc.y + n + 1) * Flora.FAR)
+	Scape.mat("groves").set_shader_parameter("hole", Vector4(fc.x - n, fc.y - n, fc.x + n + 1, fc.y + n + 1) * Flora.FAR)
 
 
 func _done(k: Vector2i, b: PackedFloat32Array) -> void:
 	_wait.erase(k)
 	if G.world == null or _woods.has(k):
 		return
-	var root := Node3D.new()
-	add_child(root)
-	_woods[k] = root
-	var groups := {}
+	var out := PackedFloat32Array()
+	Scape._load()
 	for i in b.size() / 6:
 		var o := i * 6
+		var p := Vector3(b[o], b[o + 1] - 0.4, b[o + 2])
 		var g := int(b[o + 5])
-		if not groups.has(g):
-			groups[g] = []
-		(groups[g] as Array).append(Transform3D(Basis(Vector3.UP, b[o + 4]).scaled(Vector3.ONE * b[o + 3]), Vector3(b[o], b[o + 1] - 0.4, b[o + 2])))
-	for g: int in groups:
-		root.add_child(_many("grove%d" % g, groups[g], G.mat("multi:horizon")))
-
-
-func _many(mesh: String, list: Array, m: Material) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = G.mesh(mesh)
-	mm.instance_count = list.size()
-	for i in list.size():
-		mm.set_instance_transform(i, list[i])
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	n.material_override = m
-	Shade.cast(n, false)
-	return n
+		var rnd := fmod(b[o + 4], 1.0)
+		if g == 3:
+			Scape.push(out, "oak0" if rnd < 0.6 else "birch0", p, b[o + 3], rnd, Scape.LEAF)
+		else:
+			# Сплошной лес - полоса из десятка деревьев, вперемешку с лиственными и хвойными.
+			Scape.push(out, ["grove0" if rnd < 0.7 else "grove3", "grove1", "grove2"][g], p, b[o + 3], rnd, Scape.CONIFER if g > 0 else Scape.LEAF)
+	var root := Scape.node(out, "groves") if not out.is_empty() else MultiMeshInstance3D.new()
+	add_child(root)
+	_woods[k] = root
 
 
 ## Одна деревня за раз: чья очередь - ту и сверяем.
@@ -96,16 +85,49 @@ func _villages(p: Vector3) -> void:
 				_homes[id].node.queue_free()
 			_homes[id] = _settle(v)
 		var h: Dictionary = _homes[id]
-		# Как только рядом поднялись настоящие стены, силуэт уступает им место.
-		var seen := false
+		# Как только рядом поднялись настоящие стены, картинка уступает им место.
+		var seen := PackedFloat32Array()
 		for i in (h.spots as Array).size():
-			var s: Transform3D = h.spots[i]
-			var on := not G.build.shown(s.origin + Vector3(0, 1.0, 0))
-			seen = seen or on
-			(h.mm as MultiMesh).set_instance_transform(i, s if on else Transform3D(Basis().scaled(Vector3.ZERO), s.origin))
-		h.node.visible = seen
-		h.smoke.visible = v.style != "tent" or G.sky.is_night()
-		h.lights.visible = G.sky.night > 0.45
+			var at: Vector3 = h.spots[i]
+			if not G.build.shown(at + Vector3(0, 1.0, 0)):
+				seen.append(i)
+		var key := hash([seen, G.sky.night > 0.45])
+		if key != h.key:
+			h.key = key
+			_draw(v, h, seen)
+
+
+func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array) -> void:
+	for n: Node in h.node.get_children():
+		n.queue_free()
+	if seen.is_empty():
+		return
+	var b := PackedFloat32Array()
+	var lamps: Array = []
+	var pic: String = {"wood": "home0", "stone": "home1", "adobe": "home2", "stilt": "home3", "tent": "home3"}[v.style]
+	for q in seen:
+		var i := int(q)
+		var at: Vector3 = h.spots[i]
+		Scape.push(b, pic, at - Vector3(0, 0.3, 0), 0.8 if v.style == "tent" else 1.0, fmod(i * 0.37, 1.0), Scape.HOME)
+		if i % 2 == 0 and v.style != "adobe":
+			Scape.push(b, "smoke", at + Vector3(0.5, 4.2, 0), 1.0, fmod(i * 0.37, 1.0), Scape.SMOKE)
+		for s: float in [-1.3, 1.5]:
+			lamps.append(Transform3D(Basis(), at + Vector3(s, 1.5, s)))
+	h.node.add_child(Scape.node(b, "homes"))
+	if G.sky.night > 0.45:
+		var lights := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var box := BoxMesh.new()
+		box.size = Vector3(0.7, 0.8, 0.7)
+		mm.mesh = box
+		mm.instance_count = lamps.size()
+		for i in lamps.size():
+			mm.set_instance_transform(i, lamps[i])
+		lights.multimesh = mm
+		lights.material_override = Fx._flat(Color("ffc86a"), 1.0)
+		Shade.cast(lights, false)
+		h.node.add_child(lights)
 
 
 func _settle(v: Dictionary) -> Dictionary:
@@ -120,27 +142,6 @@ func _settle(v: Dictionary) -> Dictionary:
 			var q: Vector3 = v.p + Vector3(cos(a), 0, sin(a)) * (13.0 + 2.5 * (i % 3))
 			q.y = G.world.height(q.x, q.z)
 			spots.append(q)
-	var list: Array = []
-	var lamps: Array = []
-	var puffs: Array = []
-	for i in spots.size():
-		var to: Vector3 = v.p - spots[i]
-		var b := Basis(Vector3.UP, atan2(-to.x, -to.z))
-		var k := 0.8 if v.style == "tent" else 1.0
-		list.append(Transform3D(b.scaled(Vector3(k, k, k)), spots[i]))
-		for s: float in [-1.0, 1.0]:
-			lamps.append(Transform3D(b, spots[i] + b * Vector3(1.2 * s, 1.6, -2.3 * s)))
-		if i % 2 == 0:
-			puffs.append(Transform3D(Basis(Vector3.UP, i * 1.0), spots[i]))
 	var root := Node3D.new()
 	add_child(root)
-	var walls := _many("hamlet", list, G.mat("multi:hamlet"))
-	root.add_child(walls)
-	var smoke := _many("hamlet_smoke", puffs, G.mat("multi:hamlet"))
-	root.add_child(smoke)
-	var lights := _many("hamlet", lamps, Fx._flat(Color("ffc86a"), 1.0))
-	var box := BoxMesh.new()
-	box.size = Vector3(0.9, 0.9, 0.2)
-	lights.multimesh.mesh = box
-	root.add_child(lights)
-	return {"node": root, "spots": list, "mm": walls.multimesh, "smoke": smoke, "lights": lights, "n": (v.plots as Array).size()}
+	return {"node": root, "spots": spots, "key": -1, "n": (v.plots as Array).size()}

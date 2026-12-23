@@ -42,6 +42,8 @@ audio() {
 
 pictures() {
     "$godot" --headless --path "$root/game" --import # Без него движок не знает классов игры.
+    screen --script res://tools/make_far.gd
+    python3 "$root/tools/tex_import.py" "$root/game"
     screen --script res://tools/make_icons.gd
     screen --script res://tools/make_app_icon.gd
     "$godot" --headless --path "$root/game" --import

@@ -8,7 +8,6 @@ uniform float roofed = 0.0; // 1 - постройка: под крышей и з
 uniform sampler2D shade_map : repeat_disable, filter_linear;
 global uniform vec4 shade_x;
 global uniform vec4 shade_y;
-uniform float haze = 1.0; // лес на горизонте не тонет в дымке целиком
 uniform vec4 hole = vec4(0.0); // дальние деревья прячутся там, где уже стоят ближние
 
 varying float sun;
@@ -28,7 +27,6 @@ void vertex() {
 	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	SETTLE
-	lit.w *= haze;
 	sun = 1.0;
 	if (roofed > 0.5) {
 		// У каждой доски и бревна свой кусок рисунка.
