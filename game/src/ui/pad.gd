@@ -99,7 +99,7 @@ func _pill_rect(i: int, w: float) -> Rect2:
 
 
 func _pill_w(a: Dictionary) -> float:
-	return Kit.font().get_string_size(a.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 64.0
+	return Kit.font().get_string_size(a.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 64.0
 
 
 func _what(p: Vector2) -> String:
@@ -453,7 +453,7 @@ func _talk() -> void:
 		_text(s, Vector2(W * 0.5 + 14, gy), 16, 0.5, Color(Kit.IV, al))
 		var t := G.icon(g.id)
 		if t:
-			var w := Kit.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			var w := Kit.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			_c.draw_texture_rect(t, Rect2(W * 0.5 + 14 - w * 0.5 - 32, gy - 20, 28, 28), false, Color(1, 1, 1, al))
 		gy -= 28.0
 	# Сообщения и подсказка.
@@ -491,9 +491,9 @@ func _panels() -> void:
 	var r := Rect2(c.x + 44.0, 24, w, 56)
 	_gap = Vector2(r.end.x + 14.0, _right_rect().position.x - (14.0 if _gauge.air[1] <= 0.0 else 78.0))
 	_c.draw_style_box(Kit.wood("plate", 0), r)
-	_c.draw_string(f, r.position + Vector2(12, 26), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Kit.BROWN)
+	_c.draw_string(f, r.position + Vector2(12, 26), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Kit.BROWN)
 	_c.draw_string(f, r.position + Vector2(12, 44), date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
-	var tw := f.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	var tw := f.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	Kit.glyph(_c, ["bud", "sun", "leaf", "cold"][G.sky.season()], r.position + Vector2(12 + tw + 18, 19), 0.72, [Color("5a9a2a"), Color("d98a14"), Color("c8581c"), Color("4a86b8")][G.sky.season()])
 	if p.bag.count("compass") > 0:
 		var a := p.yaw
@@ -515,8 +515,9 @@ func _panels() -> void:
 		var h := float(t.get_height())
 		var wide: float = (float(q[3]) - float(q[2])) * v
 		if v > 0.01:
-			wide = maxf(wide, 76.0)
-			var at: Vector2 = rr.position + Vector2(q[2], q[1]) * RK
+			wide = maxf(wide - 16.0, 76.0)
+			var at: Vector2 = rr.position + Vector2(q[2] + 8.0, q[1]) * RK
+			_c.draw_style_box(Kit.box(Kit.DARK, 16, 0), Rect2(at, Vector2(wide, h) * RK).grow(2.0))
 			var cut := 37.0
 			_c.draw_texture_rect_region(t, Rect2(at, Vector2(cut, h) * RK), Rect2(0, 0, cut, h))
 			_c.draw_texture_rect_region(t, Rect2(at + Vector2(cut * RK, 0), Vector2(wide - cut * 2.0, h) * RK), Rect2(cut, 0, 38, h))
@@ -541,12 +542,12 @@ func _panels() -> void:
 func _plate(s: String, y: float, free: Vector2, al: float, c: Color, prog: float) -> float:
 	var f := Kit.font()
 	var maxw := minf(560.0, free.y - free.x - 44.0)
-	var box := f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17)
+	var box := f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 18)
 	var w := minf(maxw, box.x) + 44.0
 	var x := clampf(size.x * 0.5, free.x + w * 0.5, free.y - w * 0.5)
 	var r := Rect2(x - w * 0.5, y - 22, w, box.y + 24)
 	_c.draw_style_box(Kit.wood("plate", 0, al), r)
-	_c.draw_multiline_string(f, Vector2(x - maxw * 0.5, y + 5), s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17, -1, Color(c, al))
+	_c.draw_multiline_string(f, Vector2(x - maxw * 0.5, y + 5), s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 18, -1, Color(c, al))
 	if prog > 0.0:
 		_c.draw_style_box(Kit.box(Color(Kit.AC, 0.9), 2, 0), Rect2(r.position.x + 18, r.end.y - 11, (w - 36) * prog, 3))
 	return r.end.y + 28.0
@@ -579,10 +580,10 @@ static func item(c: CanvasItem, st: Dictionary, r: Rect2) -> void:
 	if int(st.n) > 1:
 		var f := Kit.font()
 		var s := str(int(st.n))
-		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		var q := Vector2(r.end.x - 7 - w, r.end.y - 7)
-		c.draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 6, Color(0, 0, 0, 0.6))
-		c.draw_string(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Kit.IV)
+		c.draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 6, Color(0, 0, 0, 0.6))
+		c.draw_string(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Kit.IV)
 	var k := -1.0
 	var col := Kit.GREEN
 	if d.has("dur") and st.has("d"):
@@ -622,7 +623,7 @@ func _main() -> void:
 		var on := _hold.has("act%d" % i)
 		_c.draw_style_box(Kit.wood("plate_on" if on else "plate", 0), rc)
 		Kit.icon(_c, q.ic, rc.position + Vector2(26, 20), 28.0, Kit.BROWN)
-		_c.draw_string(Kit.font(), rc.position + Vector2(48, 27), q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Kit.BROWN)
+		_c.draw_string(Kit.font(), rc.position + Vector2(48, 27), q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Kit.BROWN)
 
 
 ## Один слой экрана.

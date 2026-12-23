@@ -41,7 +41,7 @@ func _row(name: String) -> HBoxContainer:
 	h.add_theme_constant_override("separation", 8)
 	add_child(h)
 	var l := Kit.label(name, 17)
-	l.custom_minimum_size = Vector2(170, 0)
+	l.custom_minimum_size = Vector2(206, 0)
 	h.add_child(l)
 	return h
 

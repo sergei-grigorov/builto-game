@@ -17,18 +17,26 @@ static var _boxes: Dictionary = {}
 static var _pics: Dictionary = {}
 
 
+## Пиксельный шрифт в духе Minecraft: переделан из Monocraft (OFL), буквы разной ширины. Чего в нём нет, берётся из Montserrat.
 static func font(bold := true) -> Font:
 	if _font == null:
-		var f: Font = load("res://assets/fonts/Montserrat.ttf")
-		var a := FontVariation.new()
-		a.base_font = f
-		a.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 520}
-		_font = a
-		var b := FontVariation.new()
-		b.base_font = f
-		b.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 720}
-		_bold = b
+		var rest: Font = load("res://assets/fonts/Montserrat.ttf")
+		var both: Array[FontFile] = []
+		for n: String in ["Regular", "Bold"]:
+			var f: FontFile = load("res://assets/fonts/BuiltoPixel-%s.ttf" % n)
+			f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+			f.hinting = TextServer.HINTING_NONE
+			f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+			f.fallbacks = [rest]
+			both.append(f)
+		_font = both[0]
+		_bold = both[1]
 	return _bold if bold else _font
+
+
+## Размер, при котором точки буквы ложатся на точки экрана: в букве их девять по высоте.
+static func fs(size: int) -> int:
+	return maxi(12, roundi(size / 6.0) * 6)
 
 
 static func box(c: Color, r := 16.0, pad := 12.0, border := 0.0, bc := Color.WHITE) -> StyleBoxFlat:
@@ -91,7 +99,7 @@ static func theme() -> Theme:
 		t.set_color("font_color", c, IV)
 		t.set_color("font_placeholder_color", c, Color(IV, 0.5))
 		t.set_color("caret_color", c, AC)
-		t.set_font_size("font_size", c, 20)
+		t.set_font_size("font_size", c, 18)
 	t.set_stylebox("panel", "PanelContainer", wood("panel", 24))
 	t.set_stylebox("grabber_area", "HSlider", box(AC, 5, 0))
 	t.set_stylebox("grabber_area_highlight", "HSlider", box(AC, 5, 0))
@@ -117,7 +125,7 @@ static func label(text: String, size := 18, c := IV, bold := false) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", font(bold))
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_color_override("font_color", c)
 	return l
 
@@ -157,6 +165,38 @@ static func gauge(c: CanvasItem, r: Rect2, v: float, col: Color) -> void:
 	if v > 0.0:
 		c.draw_style_box(box(col, q.size.y * 0.5, 0), Rect2(q.position, Vector2(maxf(q.size.y, q.size.x * clampf(v, 0.0, 1.0)), q.size.y)))
 		c.draw_style_box(box(Color(1, 1, 1, 0.30), 2, 0), Rect2(q.position + Vector2(q.size.y * 0.4, 1.5), Vector2(maxf(1.0, q.size.x * clampf(v, 0.0, 1.0) - q.size.y * 0.8), 2)))
+
+
+## Экран загрузки: название мира, забор из дощечек, который растёт по мере готовности, и совет.
+static func loading(title: String) -> ColorRect:
+	var back := ColorRect.new()
+	back.color = Color("5a3a20")
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.theme = theme()
+	var p := Panel.new()
+	p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	p.add_theme_stylebox_override("panel", wood("panel"))
+	back.add_child(p)
+	var c := CenterContainer.new()
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.add_child(c)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 20)
+	c.add_child(v)
+	var l := label(title, 36, IV, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	var bar := Fence.new()
+	bar.name = "bar"
+	bar.custom_minimum_size = Vector2(620, 92)
+	v.add_child(bar)
+	back.set_meta("bar", bar)
+	var q: Array = Tips.GUIDE[randi() % Tips.GUIDE.size()]
+	var t := Kit.wrap(q[1][randi() % (q[1] as Array).size()], 17, Color(IV, 0.75))
+	t.custom_minimum_size = Vector2(700, 90)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	return back
 
 
 static func clear(n: Node) -> void:

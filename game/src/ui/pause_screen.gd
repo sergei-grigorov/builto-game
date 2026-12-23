@@ -29,7 +29,7 @@ func _ready() -> void:
 	v.add_child(Kit.button("Замер скорости", Bench.run))
 	v.add_child(Kit.button("Сохранить и выйти", func() -> void: G.game.leave()))
 	v.add_child(Kit.spacer())
-	v.add_child(Kit.label("Builto " + str(ProjectSettings.get_setting("application/config/version")), 14, Color(Kit.IV, 0.45)))
+	v.add_child(Kit.label("Builto " + str(ProjectSettings.get_setting("application/config/version")), 18, Color(Kit.IV, 0.45)))
 	var s := PanelContainer.new()
 	s.custom_minimum_size = Vector2(620, 560)
 	h.add_child(s)

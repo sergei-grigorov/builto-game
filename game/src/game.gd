@@ -11,7 +11,7 @@ var marks: Array = []
 var spawn := Vector3.ZERO
 var auto := false  # автопрогон
 var _load: ColorRect
-var _bar: ProgressBar
+var _bar: Fence
 var _figures: Label
 var _figures_t := 0.0
 var _save_t := 90.0
@@ -120,35 +120,8 @@ func _nice_yaw(p: Vector3) -> float:
 
 
 func _loading() -> void:
-	_load = ColorRect.new()
-	_load.color = Color("5a3a20")
-	_load.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_load.theme = Kit.theme()
-	var back := Panel.new()
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	back.add_theme_stylebox_override("panel", Kit.wood("panel"))
-	_load.add_child(back)
-	var c := CenterContainer.new()
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_load.add_child(c)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 16)
-	c.add_child(v)
-	var l := Kit.label(G.world_name, 34, Kit.IV, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(l)
-	_bar = ProgressBar.new()
-	_bar.max_value = 1.0
-	_bar.show_percentage = false
-	_bar.custom_minimum_size = Vector2(420, 10)
-	_bar.add_theme_stylebox_override("background", Kit.box(Kit.DARK, 5, 0))
-	_bar.add_theme_stylebox_override("fill", Kit.box(Kit.AC, 5, 0))
-	v.add_child(_bar)
-	var q: Array = Tips.GUIDE[randi() % Tips.GUIDE.size()]
-	var t := Kit.wrap(q[1][randi() % (q[1] as Array).size()], 17, Color(Kit.IV, 0.7))
-	t.custom_minimum_size = Vector2(620, 80)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
+	_load = Kit.loading(G.world_name)
+	_bar = _load.get_meta("bar")
 	var cl := CanvasLayer.new()
 	cl.layer = 20
 	cl.add_child(_load)

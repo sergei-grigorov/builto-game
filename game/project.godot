@@ -7,7 +7,9 @@ config/name="Builto"
 config/version="1.2.0"
 run/main_scene="res://src/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
-boot_splash/show_image=false
+boot_splash/show_image=true
+boot_splash/image="res://assets/splash.png"
+boot_splash/stretch_mode=4
 boot_splash/bg_color=Color(0.13, 0.17, 0.14, 1)
 config/icon="res://icon.png"
 

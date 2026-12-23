@@ -4,21 +4,27 @@ extends Node
 var _ui: CanvasLayer
 var _root: Control
 var _game: Game
+var _ready_art := false
 
 
 func _ready() -> void:
 	G.tree = get_tree()
 	get_tree().quit_on_go_back = false
 	Options.load_all()
+	var a := OS.get_cmdline_user_args()
+	if not a.has("--auto"):
+		# Сперва показать меню, потом читать модели: иначе после запуска экран стоит пустым.
+		_menu()
+		await get_tree().process_frame
+		await get_tree().process_frame
 	Items.setup()
 	Recipes.setup()
 	G.load_art()
 	Options.apply()
-	var a := OS.get_cmdline_user_args()
+	_ready_art = true
 	if a.has("--auto"):
 		add_child((load("res://tests/auto.gd") as GDScript).new())
 		return
-	_menu()
 	if a.has("--menu"):
 		add_child((load("res://tests/menu.gd") as GDScript).new())
 
@@ -86,7 +92,7 @@ func _home() -> void:
 		_page()
 		_ui.queue_free()
 		G.bye()))
-	v.add_child(Kit.label(str(ProjectSettings.get_setting("application/config/version")), 14, Color(Kit.IV, 0.45)))
+	v.add_child(Kit.label(str(ProjectSettings.get_setting("application/config/version")), 18, Color(Kit.IV, 0.45)))
 
 
 func _worlds() -> void:
@@ -157,12 +163,23 @@ func _new() -> void:
 
 
 func _play(w: Dictionary) -> void:
+	# Экран загрузки - сразу под палец: мир начинает строиться только со следующего кадра.
+	var cover := CanvasLayer.new()
+	cover.layer = 25
+	cover.add_child(Kit.loading(w.name))
+	add_child(cover)
 	_ui.queue_free()
 	_ui = null
+	while not _ready_art:
+		await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_game = Game.new()
 	add_child(_game)
 	_game.left.connect(_back)
 	_game.start(w.dir, w.name, int(w.seed), int(w.get("v", 1)))
+	await get_tree().process_frame
+	cover.queue_free()
 
 
 func _back() -> void:
