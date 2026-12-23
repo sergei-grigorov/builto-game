@@ -1,6 +1,6 @@
 extends SceneTree
 ## Стенд для замера шейдеров на виртуальном Adreno: каждый материал игры по очереди, без света огня и с ним.
-## Запуск и чтение чисел - tools/gpu/README.md.
+## Нужен Mesa с драйвером turnip и drm-shim: IR3_SHADER_DEBUG=fs печатает команды каждого шейдера.
 
 
 func _initialize() -> void:

@@ -27,6 +27,11 @@ func run(t: Node, seed_v: int) -> void:
 	for c in F.list:
 		if c.kind == "deer":
 			deer = c
+	# Поляна без деревьев и воды: иначе итог зависит от того, что выросло рядом.
+	var glade := _glade(o)
+	await t.put(glade + Vector3(0, 0.3, 0))
+	deer.global_position = t.ground(glade.x + 4.0, glade.z) + Vector3(0, 0.3, 0)
+	await t.sec(0.3)
 	deer.tame = false
 	var d0 := deer.global_position
 	await t.sec(2.0)
@@ -106,6 +111,8 @@ func run(t: Node, seed_v: int) -> void:
 	P.stick = Vector2.ZERO
 	P.want_run = false
 	P.dismount()
+	await t.put(glade + Vector3(0, 0.3, 0))
+	await t.sec(1.0)
 	# Волк ночью: нападает, боится огня.
 	G.sky.time = floorf(G.sky.time) + 0.95
 	await t.sec(1.0)
@@ -217,3 +224,24 @@ func _water() -> Array:
 				if G.world.water_level(b.x, b.z) < -900.0:
 					return [Vector3(b.x, G.world.top(b.x, b.z), b.z), e]
 	return [G.player.global_position, G.player.global_position]
+
+
+func _glade(o: Vector3) -> Vector3:
+	var best := o
+	var most := -1.0
+	for r in range(0, 9):
+		for k in 12:
+			var q := o + Vector3(cos(k * TAU / 12.0), 0, sin(k * TAU / 12.0)) * r * 3.0
+			var h := G.world.height(q.x, q.z)
+			var flat := absf(G.world.height(q.x + 4.0, q.z) - h) + absf(G.world.height(q.x, q.z + 4.0) - h)
+			if h < 1.2 or flat > 1.2:
+				continue
+			var near := 9.0
+			for c: Vector2i in G.flora._near:
+				for it: Dictionary in G.flora._near[c].items:
+					if FloraDefs.LIST[it.k].has("r"):
+						near = minf(near, G.flat(it.p).distance_to(G.flat(q)))
+			if near > most:
+				most = near
+				best = Vector3(q.x, h, q.z)
+	return best

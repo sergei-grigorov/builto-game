@@ -116,7 +116,7 @@ jobs:
           godot --headless --path game --script res://tests/load_all.gd
 
       - name: Автопрогоны
-        run: tools/ci/play.sh start build mason dig sail misc life village save ui zoo menu
+        run: tools/ci/play.sh start build mason dig stone sail misc life village save ui zoo menu
 
       - name: APK
         run: |
