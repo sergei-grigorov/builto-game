@@ -1,3 +1,4 @@
+#include "builto/thin.hpp"
 #include "builto/world.hpp"
 
 #include <cmath>
@@ -208,4 +209,39 @@ TEST_CASE("Соседние части ямы сходятся край в кр�
     }
     CHECK(near > 20);
     CHECK(lost == 0);
+}
+
+TEST_CASE("Вдали земля рисуется реже, но край куска и форма остаются") {
+    const World w(7);
+    std::size_t full = 0, first = 0, second = 0;
+    for (int x = -2; x < 2; ++x)
+        for (int z = -2; z < 2; ++z)
+            for (int y = -1; y < 3; ++y) {
+                const MeshData m = w.build_chunk({x, y, z});
+                const auto t = thin(m, {0.03F, 0.07F});
+                if (t.empty())
+                    continue;
+                full += m.idx.size();
+                first += t[0].size();
+                second += t[1].size();
+                // Рёбра на краю (по одному треугольнику) те же самые.
+                auto rim = [](const std::vector<std::int32_t>& idx) {
+                    std::map<std::pair<int, int>, int> n;
+                    for (std::size_t i = 0; i < idx.size(); i += 3)
+                        for (std::size_t k = 0; k < 3; ++k) {
+                            const int a = idx[i + k], b = idx[i + (k + 1) % 3];
+                            ++n[{std::min(a, b), std::max(a, b)}];
+                        }
+                    std::set<std::pair<int, int>> out;
+                    for (const auto& [e, c] : n)
+                        if (c == 1)
+                            out.insert(e);
+                    return out;
+                };
+                CHECK(rim(m.idx) == rim(t[0]));
+                CHECK(rim(m.idx) == rim(t[1]));
+            }
+    MESSAGE("треугольников ", full / 3, " -> ", first / 3, " -> ", second / 3);
+    CHECK(second < first);
+    CHECK(first * 2 < full);
 }

@@ -1,6 +1,7 @@
 #include "builto_world.hpp"
 
 #include "builto/noise.hpp"
+#include "builto/thin.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -59,6 +60,22 @@ Array to_arrays(const MeshData& m) {
     return out;
 }
 
+/// То же и в конце две прореженные сетки: издали незачем рисовать клетки по полметра.
+Array with_far(const MeshData& m) {
+    Array out = to_arrays(m);
+    if (out.is_empty())
+        return out;
+    Array far;
+    for (const auto& t : thin(m, {0.03F, 0.07F})) {
+        PackedInt32Array idx;
+        idx.resize(static_cast<int64_t>(t.size()));
+        std::memcpy(idx.ptrw(), t.data(), t.size() * sizeof(std::int32_t));
+        far.push_back(idx);
+    }
+    out.push_back(far);
+    return out;
+}
+
 Dictionary to_dict(const EditResult& r) {
     Dictionary d;
     PackedFloat32Array vol;
@@ -91,10 +108,10 @@ void BuiltoWorld::setup(int64_t seed, int version) {
     world_ = std::make_unique<World>(static_cast<std::uint32_t>(seed), version);
 }
 Array BuiltoWorld::build_chunk(Vector3i k) const {
-    return to_arrays(world_->build_chunk({k.x, k.y, k.z}));
+    return with_far(world_->build_chunk({k.x, k.y, k.z}));
 }
 Array BuiltoWorld::build_part(Vector3i k) const {
-    return to_arrays(world_->build_part({k.x, k.y, k.z}));
+    return with_far(world_->build_part({k.x, k.y, k.z}));
 }
 bool BuiltoWorld::split(Vector3i k) const {
     return world_->split({k.x, k.y, k.z});
