@@ -277,6 +277,7 @@ func _restore() -> void:
 	G.folk.restore(d.folk)
 	G.build.restore(d.build)
 	G.fires.restore(d.fires)
+	Trek.clean()
 	G.loose.restore(d.loose)
 	G.fauna.restore(d.fauna)
 	for q: Dictionary in d.game.vehicles:

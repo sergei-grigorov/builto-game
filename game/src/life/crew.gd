@@ -109,6 +109,8 @@ func next(q: Person) -> Array:
 		return []
 	if stage == "clear":
 		return _clearing()
+	if q.role == "smith" and Folk.tier(v) < Folk.reach() and G.rng.randf() < 0.6:
+		return _forging(q)
 	var queue: Array = v.queue
 	if not queue.is_empty() and q.role in ["builder", "smith", "hunter"] and pile >= cost(queue[0]):
 		return _laying()
@@ -146,6 +148,29 @@ func _laying() -> Array:
 			if (v.queue as Array).is_empty() and i == got.size() - 1:
 				done()})
 	return steps
+
+
+## Кузнец: ломает руду у скалы, несёт в горн, куёт. Три ходки - и вся деревня переходит на новый металл.
+func _forging(q: Person) -> Array:
+	var rock := _wild(q)
+	for k: Vector2i in G.flora._near:
+		for it: Dictionary in G.flora._near[k].items:
+			if FloraDefs.LIST[it.k].t == "rock" and (it.p as Vector3).distance_to(v.p) < 60.0 and (it.p as Vector3).distance_to(q.global_position) < rock.distance_to(q.global_position):
+				rock = it.p
+	var fire: Vector3 = v.fire
+	for i in (v.done as Array).size():
+		if v.done[i] == "smith" and i < (v.plots as Array).size():
+			fire = G.vec(v.plots[i])
+	var metal: String = Items.METALS.keys()[Folk.tier(v) + 1]
+	return [{"go": rock, "r": 2.1, "do": "ore", "t": 9.0, "face": rock, "carry": "", "fn": func() -> void: G.snd.any("pick", 3, rock, -4.0)},
+		{"go": fire, "r": 2.0, "do": "forge", "t": 8.0, "face": fire, "carry": "block", "fn": func() -> void:
+			v.forge = int(v.get("forge", 0)) + 1
+			G.snd.at("anvil1", fire, -2.0)
+			if int(v.forge) >= 3:
+				v.forge = 0
+				v.tier = Folk.tier(v) + 1
+				v.stock_day = -1
+				G.say("%s: кузнец сделал инструмент, теперь у всех %s" % [v.name, {"copper": "медный", "bronze": "бронзовый", "iron": "железный", "steel": "стальной"}[metal]], "ok")}]
 
 
 func _fetching(q: Person) -> Array:
@@ -255,6 +280,9 @@ func begin(kind: String) -> void:
 
 
 func done() -> void:
+	if not v.has("site"):
+		v.stage = ""
+		return
 	if v.get("flaw", false):
 		# Последняя доска легла - и лишний вес некому держать.
 		v.stage = "crash"

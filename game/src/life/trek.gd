@@ -1,0 +1,247 @@
+class_name Trek
+extends RefCounted
+## Путники: из деревни в деревню ходят пешком. Застала ночь - ставят шалаш, жгут костёр, утром идут дальше.
+## Вдали от игрока это только место на дороге, рядом - живые люди.
+
+const PACE := 1.35  # м/с
+const SHOW := 70.0
+
+var list: Array = []  # {from, to, n, way, at, back, stay, camp}
+var _tick := 0.0
+var _men: Dictionary = {}  # номер похода -> люди
+var _camps: Dictionary = {}  # номер похода -> {parts, fire}
+
+
+func tick(dt: float) -> void:
+	_tick -= dt
+	for t: Dictionary in list.duplicate():
+		_step(t, dt)
+	if _tick > 0.0:
+		return
+	_tick = 9.0
+	if list.size() < 3 and G.sky.hour() > 6.5 and G.sky.hour() < 15.0 and G.rng.randf() < 0.05:
+		var near := G.folk.around(G.player.global_position, 2).filter(func(v: Dictionary) -> bool: return v.born)
+		if near.size() > 1:
+			var a: Dictionary = near[G.rng.randi() % mini(near.size(), 3)]
+			var b: Dictionary = near[G.rng.randi() % near.size()]
+			if a != b and not G.folk.war.at_war(a, b) and int(a.pop) > 3:
+				start(a, b)
+
+
+## Дорога по суше: если прямая уходит в воду, в поход не идут.
+func start(a: Dictionary, b: Dictionary) -> Dictionary:
+	var len := G.flat(a.p).distance_to(G.flat(b.p))
+	if len > 900.0 or len < 40.0:
+		return {}
+	var wet := 0
+	for i in 40:
+		var p: Vector3 = (a.p as Vector3).lerp(b.p, i / 39.0)
+		wet += 1 if G.world.water_level(p.x, p.z) > -900.0 else 0
+	if wet > 3:
+		return {}
+	var t := {"id": randi() & 0xffffff, "from": a.id, "to": b.id, "n": 1 + G.rng.randi() % 3, "way": len, "at": 14.0, "back": false, "stay": 0.0, "camp": false}
+	list.append(t)
+	if G.folk._live.has(a.id):
+		G.say("%s: %s в гости, в деревню %s" % [a.name, "пошёл человек" if t.n == 1 else "пошли люди", b.name])
+	return t
+
+
+func place(t: Dictionary) -> Vector3:
+	var a: Vector3 = G.folk.villages[t.from].p
+	var b: Vector3 = G.folk.villages[t.to].p
+	var k := clampf(float(t.at) / float(t.way), 0.0, 1.0)
+	var p := b.lerp(a, k) if t.back else a.lerp(b, k)
+	p.y = G.world.top(p.x, p.z)
+	return p
+
+
+func _step(t: Dictionary, dt: float) -> void:
+	var a: Dictionary = G.folk.villages.get(t.from, {})
+	var b: Dictionary = G.folk.villages.get(t.to, {})
+	if a.is_empty() or b.is_empty():
+		_drop(t)
+		return
+	var h := G.sky.hour()
+	var night := h > 19.0 or h < 6.0
+	var p := place(t)
+	var near := G.flat(p).distance_to(G.flat(G.player.global_position)) < SHOW
+	if float(t.stay) > 0.0:
+		t.stay -= dt / Sky3D.DAY
+		if t.stay <= 0.0 and not night:
+			t.back = true
+			t.at = 10.0
+		elif t.stay <= 0.0:
+			t.stay = 0.02
+	elif night:
+		if not t.camp and float(t.at) > 26.0 and float(t.way) - float(t.at) > 26.0:
+			t.camp = true
+		elif not t.camp:
+			t.at += PACE * dt
+	else:
+		t.camp = false
+		# Рядом с игроком шаг задают сами люди.
+		if not _men.has(t.id):
+			t.at += PACE * dt
+	if float(t.at) > float(t.way) - 12.0 and float(t.stay) <= 0.0:
+		if t.back:
+			_drop(t)
+			return
+		_visit(t, a, b)
+	if near and float(t.stay) <= 0.0:
+		_show(t, p, a)
+	elif not near:
+		_hide(t)
+	if t.camp and near and not _camps.has(t.id):
+		_pitch(t, p)
+	elif _camps.has(t.id) and (not t.camp or not near):
+		_strike(t)
+
+
+## Дошли: обычно в гостях рады, но бывает, что и повздорят.
+func _visit(t: Dictionary, a: Dictionary, b: Dictionary) -> void:
+	t.stay = 0.08
+	_hide(t)
+	if G.rng.randf() < 0.22:
+		G.folk.war.shift(a, b, -28)
+		if b.seen or a.seen:
+			G.say("%s: гостей из деревни %s обидели" % [b.name, a.name], "bad")
+		if G.folk.war.value(a, b) < -40:
+			G.folk.war.declare(a, b, "обидели гостей")
+	else:
+		G.folk.war.shift(a, b, 9)
+		for k: String in a.knows:
+			if G.rng.randf() < 0.3:
+				b.knows[k] = true
+
+
+func _show(t: Dictionary, p: Vector3, a: Dictionary) -> void:
+	if _men.has(t.id):
+		return
+	var men: Array[Person] = []
+	for i in int(t.n):
+		var w := Walker.new()
+		w.trek = t
+		w.host = self
+		w.i = i
+		men.append(Brain.spawn(a, 300 + i + int(t.id) % 40, ["hunter", "trader", "farmer"][i % 3], p + Vector3(i * 1.1, 0, (i % 2) * 1.2), w))
+	_men[t.id] = men
+
+
+func _hide(t: Dictionary) -> void:
+	for q: Variant in _men.get(t.id, []):
+		if is_instance_valid(q) and q.brain:
+			q.brain.done = true
+	_men.erase(t.id)
+
+
+func _drop(t: Dictionary) -> void:
+	_hide(t)
+	_strike(t)
+	list.erase(t)
+
+
+## Лагерь: шалаш из козелков и лапника, рядом костёр.
+func _pitch(t: Dictionary, p: Vector3) -> void:
+	var ids: Array[int] = []
+	var yaw := float(int(t.id) % 60) * 0.1
+	var b := Transform3D(Basis(Vector3.UP, yaw), p + Vector3(2.4, 0, 0).rotated(Vector3.UP, yaw))
+	b.origin.y = G.world.top(b.origin.x, b.origin.z)
+	var ridge := 1.45
+	for x: float in [-1.25, 1.25]:
+		for e: float in [-1.0, 1.0]:
+			var foot := Vector3(x, -0.1, e * 0.95)
+			var top := Vector3(x, ridge + 0.12, -e * 0.08)
+			var ax := (top - foot).normalized()
+			ids.append(G.build.add("stick", b * Transform3D(Basis(ax, Vector3.RIGHT.cross(ax), Vector3.RIGHT), (foot + top) * 0.5), Vector3(foot.distance_to(top), 0.08, 0.08), {"folk": 1, "nail": true, "trek": 1}, true))
+	ids.append(G.build.add("stick", b * Transform3D(Basis.IDENTITY, Vector3(0, ridge, 0)), Vector3(2.9, 0.09, 0.09), {"folk": 1, "nail": true, "trek": 1}, true))
+	for e: float in [-1.0, 1.0]:
+		for i in 3:
+			var c := Vector3((i - 1) * 0.82, ridge * 0.5 + 0.05, e * 0.55)
+			var z := Vector3(0, ridge, -e * 0.95).normalized()
+			ids.append(G.build.add("bough_fir", b * Transform3D(Basis(z, z.cross(Vector3.RIGHT) * 1.0, Vector3.RIGHT).orthonormalized(), c), Vector3(1.75, Camp.BOUGH.y, 0.95), {"folk": 1, "nail": true, "trek": 1}, true))
+	var f := G.fires.make(p + Vector3(0, 0.02, 0), "campfire")
+	f.folk = true
+	f.fuel = 900.0
+	f.rebuild()
+	f.ignite()
+	_camps[t.id] = {"ids": ids, "fire": f, "at": p, "hut": b.origin}
+
+
+func _strike(t: Dictionary) -> void:
+	if not _camps.has(t.id):
+		return
+	var c: Dictionary = _camps[t.id]
+	G.build.lifting = true
+	for id: int in c.ids:
+		if G.build.parts.has(id):
+			G.build.remove(id)
+	G.build.lifting = false
+	if is_instance_valid(c.fire):
+		G.fires.drop(c.fire)
+	_camps.erase(t.id)
+
+
+## После загрузки лагеря ставятся заново там, где застала ночь.
+static func clean() -> void:
+	G.build.lifting = true
+	for id: int in G.build.parts.keys():
+		if (G.build.parts[id] as Build.Piece).data.has("trek"):
+			G.build.remove(id)
+	G.build.lifting = false
+	for f in G.fires.list.duplicate():
+		if f.folk and f.kind == "campfire":
+			G.fires.drop(f)
+
+
+func save() -> Array:
+	return list.map(func(t: Dictionary) -> Dictionary: return t.duplicate())
+
+
+func restore(a: Array) -> void:
+	list = a
+
+
+## Путник: идёт по дороге, ночью у костра, потом спит в шалаше.
+class Walker extends Brain:
+	var trek: Dictionary
+	var host: Trek
+	var i := 0
+
+	func label(q: Person) -> String:
+		return "%s, %s в деревню %s" % [q.pname, "идёт" if not trek.back else "возвращается", G.folk.villages[trek.from if trek.back else trek.to].name]
+
+	func hurt(q: Person, who: Node3D) -> void:
+		if who == G.player:
+			Feud.add(q, 1)
+
+	func drive(q: Person, _dt: float) -> Array:
+		var camp: Dictionary = host._camps.get(trek.id, {})
+		if trek.camp and not camp.is_empty():
+			var h := G.sky.hour()
+			if h > 21.5 or h < 5.4:
+				var bed: Vector3 = camp.hut + Vector3(0, 0, (i - 1) * 0.6)
+				var v := Brain.to(q, bed)
+				if v.length() > 0.8:
+					return [v.normalized(), 1.3]
+				q.state = "sit"
+				return [Vector3.ZERO, 0.0]
+			var a := i * 1.5 + 2.2
+			var seat: Vector3 = camp.at + Vector3(cos(a), 0, sin(a)) * 1.7
+			var v := Brain.to(q, seat)
+			if v.length() > 0.5:
+				q.state = "walk"
+				return [v.normalized(), 1.2]
+			q.state = "sit"
+			var f := Brain.to(q, camp.at)
+			q._yaw = atan2(-f.x, -f.z)
+			return [Vector3.ZERO, 0.0]
+		q.state = "walk"
+		var end: Vector3 = G.folk.villages[trek.from if trek.back else trek.to].p
+		var v := Brain.to(q, end)
+		if i == 0:
+			trek.at = float(trek.way) - v.length()
+		elif host._men.has(trek.id) and is_instance_valid(host._men[trek.id][0]):
+			var lead: Person = host._men[trek.id][0]
+			v = Brain.to(q, lead.global_position + lead.global_basis.z * 1.3 * i + lead.global_basis.x * (0.8 if i % 2 else -0.8))
+			return [v.normalized(), 1.35 if v.length() < 3.0 else 2.6] if v.length() > 0.5 else [Vector3.ZERO, 0.0]
+		return [v.normalized(), Trek.PACE]

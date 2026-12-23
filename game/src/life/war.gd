@@ -1,0 +1,305 @@
+class_name War
+extends RefCounted
+## Отношения деревень. Делят лес и камень, ссорятся в гостях, завидуют богатым. Дошло до вражды - идут набегом с тем оружием,
+## какое уже умеют делать. Победитель берёт соседей под себя. Рядом с игроком всё это видно и ему можно вмешаться.
+
+const RAID := 0.45  # суток между набегами
+
+var rel: Dictionary = {}  # "a|b" -> отношения от -100 до 100
+var wars: Array = []  # {a, b, next, since}
+var _tick := 3.0
+var raid: Dictionary = {}  # идущий набег: {a, b, men, foes, t, hold}
+
+
+static func key(a: Dictionary, b: Dictionary) -> String:
+	return "%s|%s" % ([a.id, b.id] if str(a.id) < str(b.id) else [b.id, a.id])
+
+
+func value(a: Dictionary, b: Dictionary) -> int:
+	return int(rel.get(key(a, b), 10))
+
+
+func shift(a: Dictionary, b: Dictionary, k: int) -> void:
+	rel[key(a, b)] = clampi(value(a, b) + k, -100, 100)
+
+
+func at_war(a: Dictionary, b: Dictionary) -> bool:
+	return wars.any(func(w: Dictionary) -> bool: return w.a == a.id and w.b == b.id or w.a == b.id and w.b == a.id)
+
+
+func tick(dt: float) -> void:
+	if not raid.is_empty():
+		_raid(dt)
+	_tick -= dt
+	if _tick > 0.0:
+		return
+	_tick = 10.0
+	var near := G.folk.around(G.player.global_position, 2).filter(func(v: Dictionary) -> bool: return v.born)
+	for i in near.size():
+		for j in range(i + 1, near.size()):
+			_life(near[i], near[j], 10.0 / Sky3D.DAY)
+	for w: Dictionary in wars.duplicate():
+		if G.sky.time > float(w.next) and raid.is_empty():
+			w.next = G.sky.time + RAID * G.rng.randf_range(0.8, 1.6)
+			var a: Dictionary = G.folk.villages[w.a]
+			var b: Dictionary = G.folk.villages[w.b]
+			# Нападает тот, у кого людей больше и оружие лучше.
+			if might(b) * G.rng.randf_range(0.7, 1.3) > might(a):
+				var t := a
+				a = b
+				b = t
+			strike(a, b)
+
+
+## Обычная жизнь двух соседей: торговля сближает, общий лес и камень ссорят.
+func _life(a: Dictionary, b: Dictionary, dt: float) -> void:
+	if a.get("lord", "") == b.id or b.get("lord", "") == a.id or G.flat(a.p).distance_to(G.flat(b.p)) > 900.0:
+		return
+	if G.rng.randf() > dt * 6.0:
+		return
+	var k := G.rng.randi_range(-7, 7)
+	if a.style == b.style:
+		k -= 5  # рубят один лес, ломают один камень
+	else:
+		k += 3  # есть чем меняться
+	if absi((a.done as Array).size() - (b.done as Array).size()) > 5:
+		k -= 3
+	shift(a, b, k)
+	if value(a, b) < -55 and not at_war(a, b) and int(a.pop) > 3 and int(b.pop) > 3 and G.sky.time > 3.0:
+		declare(a, b, "делят лес" if a.style in ["wood", "tent"] else "делят камень и глину")
+
+
+func declare(a: Dictionary, b: Dictionary, why: String) -> void:
+	if at_war(a, b) or a == b:
+		return
+	wars.append({"a": a.id, "b": b.id, "next": G.sky.time + RAID * 0.5, "since": G.sky.time, "why": why})
+	rel[key(a, b)] = -80
+	if a.seen or b.seen:
+		G.say("%s и %s теперь враждуют: %s" % [a.name, b.name, why], "bad")
+
+
+func peace(a: Dictionary, b: Dictionary, k := 0) -> void:
+	wars = wars.filter(func(w: Dictionary) -> bool: return not (w.a == a.id and w.b == b.id or w.a == b.id and w.b == a.id))
+	rel[key(a, b)] = k
+
+
+static func might(v: Dictionary) -> float:
+	return float(v.pop) * (1.0 + 0.35 * Folk.tier(v)) * (1.15 if (v.done as Array).has("tower") else 1.0)
+
+
+## Набег. Игрок рядом с обороняющимися - бьются по-настоящему, иначе решают числа.
+func strike(a: Dictionary, b: Dictionary) -> void:
+	if not G.folk._live.has(b.id):
+		var win := might(a) * G.rng.randf_range(0.6, 1.4) > might(b)
+		_end(a, b, win, 1 + G.rng.randi() % 2, 1 + G.rng.randi() % 3)
+		return
+	var dir := ((a.p as Vector3) - (b.p as Vector3)) * Vector3(1, 0, 1)
+	dir = dir.normalized()
+	var men: Array[Person] = []
+	var n := clampi(int(a.pop) / 2 + 1, 3, 7)
+	for i in n:
+		var p: Vector3 = b.p + dir.rotated(Vector3.UP, (i - n * 0.5) * 0.09) * (52.0 + (i % 3) * 2.0)
+		if G.world.water_level(p.x, p.z) > -900.0:
+			p = b.p + dir * (44.0 + i)
+		var w := Warrior.new()
+		w.own = a
+		w.foe = b
+		w.attack = true
+		w.setup(a, i)
+		men.append(Brain.spawn(a, 200 + i, ["hunter", "builder", "smith"][i % 3], p, w))
+	var foes: Array[Person] = []
+	for q in G.folk.people:
+		if q.village == b and not q.guest:
+			if q.kid or q.woman and G.rng.randf() < 0.6:
+				q.flee(b.p + dir * 60.0)
+				continue
+			q._drop_steps()
+			q._get_up()
+			q.state = "idle"
+			var w := Warrior.new()
+			w.own = b
+			w.foe = a
+			w.setup(b, foes.size())
+			q.brain = w
+			foes.append(q)
+	raid = {"a": a, "b": b, "men": men, "foes": foes, "t": 0.0, "hold": 0.0, "n": men.size(), "m": foes.size()}
+	G.say("%s: набег! Идут из деревни %s" % [b.name, a.name], "bad")
+	G.snd.ui("ui_no")
+
+
+func _alive(list: Array) -> Array:
+	return list.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not q.dead and q.brain is Warrior)
+
+
+func _raid(dt: float) -> void:
+	raid.t += dt
+	var men := _alive(raid.men)
+	var foes := _alive(raid.foes)
+	var a: Dictionary = raid.a
+	var b: Dictionary = raid.b
+	var over := ""
+	if men.size() <= int(raid.n) / 3:
+		over = "lose"
+	elif foes.is_empty():
+		# Поле за ними: стоят у огня, пока деревня не сдастся.
+		var in_place := men.filter(func(q: Person) -> bool: return G.flat(q.global_position).distance_to(G.flat(b.fire)) < 8.0).size()
+		raid.hold += dt if in_place > 0 else 0.0
+		if raid.hold > 9.0:
+			over = "win"
+	if raid.t > 150.0 or not G.folk._live.has(b.id):
+		over = "win" if men.size() * might(a) / maxf(1.0, a.pop) > foes.size() * might(b) / maxf(1.0, b.pop) else "lose"
+	if over == "":
+		return
+	for q: Person in men:
+		(q.brain as Warrior).retreat = true
+	for q: Person in foes:
+		q.brain = null
+	var dead_a := int(raid.n) - men.size()
+	var dead_b := int(raid.m) - foes.size()
+	raid = {}
+	_end(a, b, over == "win", dead_a, 0 if dead_b > 0 else 0)
+
+
+func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> void:
+	a.pop = maxi(2, int(a.pop) - lost_a)
+	b.pop = maxi(2, int(b.pop) - lost_b)
+	var known: bool = a.seen or b.seen
+	if win:
+		b.lord = a.id
+		for k: String in a.knows:
+			b.knows[k] = true
+		var loot := mini(int(b.coins) / 2, 60)
+		b.coins = int(b.coins) - loot
+		a.coins = int(a.coins) + loot
+		# Вассалы победителя переходят вместе с ним, а бывшие соседи побеждённого свободны.
+		for k: String in G.folk.villages:
+			if G.folk.villages[k].get("lord", "") == b.id:
+				G.folk.villages[k].erase("lord")
+		b.erase("feuds")
+		peace(a, b, 5)
+		if known:
+			G.say("%s захватила %s" % [a.name, b.name], "bad")
+	else:
+		b.tired = G.sky.time
+		if G.rng.randf() < 0.45 or int(a.pop) < 4:
+			peace(a, b, -20)
+			if known:
+				G.say("%s отбилась. %s просит мира" % [b.name, a.name], "ok")
+		elif known:
+			G.say("%s отбила набег" % b.name, "ok")
+	G.folk._forget(b)
+
+
+## Игрок вмешался: ударил воина или вступился.
+func touched(q: Person) -> void:
+	if raid.is_empty():
+		return
+	var side: Dictionary = raid.b if q.village == raid.a else raid.a
+	side.rep = int(side.rep) + 6
+	q.village.rep = int(q.village.rep) - 8
+	for o: Person in _alive(raid.men if q.village == raid.a else raid.foes):
+		(o.brain as Warrior).mad = true
+
+
+func save() -> Dictionary:
+	return {"rel": rel, "wars": wars}
+
+
+func restore(d: Dictionary) -> void:
+	rel = d.get("rel", {})
+	wars = d.get("wars", [])
+
+
+## Воин: ищет ближнего врага, бьётся копьём, топором или стреляет.
+class Warrior extends Brain:
+	var own: Dictionary
+	var foe: Dictionary
+	var attack := false
+	var retreat := false
+	var mad := false  # игрок ударил - теперь и он враг
+	var bow := false
+	var gun := false
+	var dmg := 12.0
+	var _hit := 0.0
+	var _aim := 0.0
+	var _near: Person = null
+	var _look := 0.0
+
+	func setup(v: Dictionary, i: int) -> void:
+		var t := Folk.tier(v)
+		bow = i % 3 == 1
+		gun = bow and v.knows.has("gun")
+		dmg = [9.0, 12.0, 15.0, 18.0, 22.0][clampi(t, 0, 4)]
+		tool = "musket" if gun else "bow" if bow else Folk.arm(v, "spear" if i % 2 == 0 else "axe")
+
+	func label(q: Person) -> String:
+		return "%s, %s деревни %s" % [q.pname, "воин" if not q.woman else "воительница", own.name]
+
+	func hurt(q: Person, who: Node3D) -> void:
+		if who == G.player:
+			mad = true
+			G.folk.war.touched(q)
+
+	func _seek(q: Person) -> void:
+		_look = 0.6
+		_near = null
+		var bd := 70.0
+		for o in G.folk.people:
+			if o.dead or o.village != foe or not o.brain is Warrior or (o.brain as Warrior).retreat:
+				continue
+			var d := o.global_position.distance_to(q.global_position)
+			if d < bd:
+				bd = d
+				_near = o
+
+	func drive(q: Person, dt: float) -> Array:
+		_hit -= dt
+		_look -= dt
+		task = ""
+		if retreat:
+			var away := ((own.p as Vector3) - q.global_position) * Vector3(1, 0, 1)
+			if G.flat(q.global_position).distance_to(G.flat(foe.p)) > 70.0:
+				done = true
+			return [away.normalized(), 3.6]
+		if _look < 0.0 or not is_instance_valid(_near) or _near.dead:
+			_seek(q)
+		var goal: Node3D = _near
+		if mad and G.player.global_position.distance_to(q.global_position) < 16.0:
+			goal = G.player
+		if goal == null:
+			var c: Vector3 = foe.fire if attack else own.fire
+			var v := Brain.to(q, c + Vector3(sin(q.seed_v), 0, cos(q.seed_v)) * 3.0)
+			return [v.normalized(), 2.6 if v.length() > 1.2 else 0.0]
+		var v := Brain.to(q, goal.global_position)
+		var d := v.length()
+		q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), 1.0 - exp(-dt * 8.0)) if d < 24.0 else q._yaw
+		if bow:
+			if d < 22.0:
+				task = "aim"
+				_aim += dt
+				if _aim > (3.4 if gun else 1.9):
+					_aim = 0.0
+					var from := q.global_position + Vector3(0, 1.35, 0) + v.normalized() * 0.6
+					var to := goal.global_position + Vector3(0, 1.0, 0)
+					var sp := 120.0 if gun else 27.0
+					var fly := from.distance_to(to) / sp
+					var lead: Vector3 = to + (goal as CharacterBody3D).velocity * fly * 0.7 + Vector3(0, 4.9 * fly * fly * (0.2 if gun else 1.0), 0)
+					var miss := Vector3(G.rng.randf_range(-1, 1), G.rng.randf_range(-0.6, 0.6), G.rng.randf_range(-1, 1)) * 0.045 * d * 0.5
+					Shot.fire(from, (lead + miss - from).normalized() * sp, "bullet" if gun else "arrow", dmg * (2.4 if gun else 1.2), q)
+					G.snd.at("shot" if gun else "bow", from, 0.0)
+					if gun:
+						Fx.dust(from, 0.8, Color("dcd8d0"))
+				return [Vector3.ZERO, 0.0] if d > 5.0 else [-v.normalized(), 2.8]
+			return [v.normalized(), 3.2]
+		if d > 1.7:
+			return [v.normalized(), 3.4 if d < 26.0 else 2.6]
+		task = "stab" if tool.begins_with("spear") else "hew"
+		if _hit < 0.0:
+			_hit = G.rng.randf_range(0.9, 1.4)
+			q._work = 0.0
+			G.snd.any("chop", 3, q.global_position + Vector3(0, 1, 0), -2.0)
+			if goal == G.player:
+				G.player.hurt(dmg * 0.8, "убили в бою")
+			else:
+				(goal as Person).hurt(dmg * G.rng.randf_range(0.7, 1.3), q.global_position, q)
+		return [Vector3.ZERO, 0.0]

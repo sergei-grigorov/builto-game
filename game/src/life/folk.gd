@@ -23,7 +23,34 @@ var _none: Dictionary = {}
 var _t := 2.0
 var _bt := 0.0
 var _live: Dictionary = {}
+var feud := Feud.new()
+var war := War.new()
+var trek := Trek.new()
 var era: Dictionary = {}  # что уже умеет сам игрок: деревни не обгоняют его
+
+
+## Лучший металл, который освоил сам игрок: дальше него деревни не уходят.
+static func reach() -> int:
+	var best := 0
+	for i in range(1, 5):
+		if G.game.known.has("ingot_" + str(Items.METALS.keys()[i])):
+			best = i
+	return best
+
+
+## До какого металла деревня дошла: 0 камень, 1 медь, 2 бронза, 3 железо, 4 сталь. Растёт трудом кузнеца, но не дальше игрока.
+static func tier(v: Dictionary) -> int:
+	return int(v.get("tier", 0))
+
+
+## Инструмент этой деревни.
+static func arm(v: Dictionary, kind: String) -> String:
+	if kind == "":
+		return ""
+	var m: String = Items.METALS.keys()[clampi(tier(v), 0, 4)]
+	if kind == "saw" and m == "stone":
+		m = "copper"
+	return "%s_%s" % [kind, m]
 
 
 static func price(id: String) -> int:
@@ -112,6 +139,9 @@ func _process(dt: float) -> void:
 		return
 	_t -= dt
 	_bt -= dt
+	feud.tick(dt)
+	war.tick(dt)
+	trek.tick(dt)
 	if _bt < 0.0:
 		_bt = 0.9
 		_build_step()
@@ -194,7 +224,7 @@ func _leave(v: Dictionary) -> void:
 	_close(v)
 	v.last = G.sky.time
 	for i in range(people.size() - 1, -1, -1):
-		if not is_instance_valid(people[i]) or people[i].village == v:
+		if not is_instance_valid(people[i]) or people[i].village == v and people[i].brain == null:
 			if is_instance_valid(people[i]):
 				people[i].queue_free()
 			people.remove_at(i)
@@ -637,6 +667,8 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 
 ## Судно готово. Игрок рядом - выбивают подпорки, и оно съезжает само; далеко - просто стоит у причала.
 func launch(v: Dictionary, seen: bool) -> void:
+	if not v.has("site"):
+		return
 	var c: Vector3 = v.site
 	var hull: Array[int] = []
 	var props: Array[int] = []
@@ -756,7 +788,7 @@ func _people(v: Dictionary) -> void:
 	var have := 0
 	var small := 0
 	for q in people:
-		if is_instance_valid(q) and q.village == v:
+		if is_instance_valid(q) and q.village == v and not q.guest:
 			if q.kid:
 				small += 1
 			else:
@@ -820,14 +852,15 @@ func _restock(v: Dictionary) -> void:
 		if G.rng.randf() < 0.5:
 			s[id] = 1 + G.rng.randi() % 4
 	s["map"] = 1
-	if v.done.has("smith"):
-		for id: String in ["axe_iron", "pick_iron", "knife_iron", "nails", "ingot_iron", "shovel_iron", "saw_iron"]:
-			if G.rng.randf() < 0.6:
-				s[id] = 12 if id == "nails" else 1 + G.rng.randi() % 2
-	elif G.sky.day() > 0:
-		for id: String in ["axe_copper", "pick_copper", "knife_copper", "ingot_copper"]:
-			if G.rng.randf() < 0.45:
-				s[id] = 1
+	# Продают то, что сами делают: металл не лучше своего.
+	var metal: String = Items.METALS.keys()[clampi(tier(v), 0, 4)]
+	for k: String in ["axe", "pick", "knife", "shovel", "hoe", "saw"]:
+		if G.rng.randf() < (0.6 if v.done.has("smith") else 0.4) and Items.has("%s_%s" % [k, metal]):
+			s["%s_%s" % [k, metal]] = 1 + G.rng.randi() % 2
+	if tier(v) > 0:
+		s["ingot_" + metal] = 1 + G.rng.randi() % 3
+	if tier(v) > 2 and v.done.has("smith"):
+		s["nails"] = 12
 	if v.knows.has("lamp"):
 		s["lantern"] = 1
 	if v.knows.has("glass"):
@@ -908,7 +941,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_era": era}
+	var out := {"_era": era, "_war": war.save(), "_trek": trek.save()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -931,6 +964,10 @@ func save() -> Dictionary:
 func restore(d: Dictionary) -> void:
 	era = d.get("_era", {})
 	d.erase("_era")
+	war.restore(d.get("_war", {}))
+	trek.restore(d.get("_trek", []))
+	d.erase("_war")
+	d.erase("_trek")
 	for k: String in d:
 		var v: Dictionary = d[k]
 		v.p = G.vec(v.p)

@@ -2019,6 +2019,11 @@ func _o_creature(c: Creature) -> void:
 
 func _o_person(q: Person) -> void:
 	label = q.title()
+	if q.brain:
+		var own := q.brain.label(q)
+		label = own if own != "" else label
+		if q.brain.options(self, q):
+			return
 	list.append(act("Поговорить", "@talk", "", 0.0, func() -> void: G.hud.open("talk", q)))
 	if hand_tool().get("dmg", 0.0) > 8.0 and hand_kind() in ["axe", "spear", "knife"]:
 		list.append(act("Ударить", hand_id(), "chop", 0.7, func() -> void: q.hurt(float(hand_tool().dmg), G.player.global_position, G.player)))
