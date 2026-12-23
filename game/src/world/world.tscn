@@ -9,21 +9,38 @@
 
 [ext_resource type="Script" path="res://src/player/digger.gd" id="7_digger"]
 [ext_resource type="Script" path="res://src/ui/toolbar.gd" id="8_toolbar"]
-[ext_resource type="Script" path="res://src/ui/bag_slot.gd" id="9_bag"]
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="9_hud"]
 [ext_resource type="Script" path="res://src/world/clods.gd" id="10_clods"]
 [ext_resource type="Shader" path="res://src/world/clod.gdshader" id="11_clod"]
 [ext_resource type="Shader" path="res://src/world/puff.gdshader" id="12_puff"]
 [ext_resource type="Script" path="res://src/world/sharpness.gd" id="13_sharp"]
+[ext_resource type="Shader" path="res://src/world/turf.gdshader" id="14_turf"]
+[ext_resource type="Shader" path="res://src/world/mound.gdshader" id="15_mound"]
+[ext_resource type="Shader" path="res://src/world/clod_outline.gdshader" id="16_line"]
+[ext_resource type="Script" path="res://src/character/character_model.gd" id="17_model"]
+[ext_resource type="Texture2D" path="res://assets/textures/grass.png" id="20_grass"]
+[ext_resource type="Texture2D" path="res://assets/textures/wall.png" id="21_wall"]
+[ext_resource type="Texture2D" path="res://assets/textures/floor.png" id="22_floor"]
+[ext_resource type="Texture2D" path="res://assets/textures/heap.png" id="23_heap"]
+[ext_resource type="Shader" path="res://src/world/mound_outline.gdshader" id="18_mound_line"]
+[ext_resource type="Texture2D" path="res://assets/ui/plank_left.png" id="30_left"]
+[ext_resource type="Texture2D" path="res://assets/ui/plank_right.png" id="31_right"]
+[ext_resource type="Texture2D" path="res://assets/ui/clock.png" id="32_clock"]
+[ext_resource type="Texture2D" path="res://assets/ui/marker.png" id="33_marker"]
+
+[sub_resource type="ShaderMaterial" id="Material_clod_line"]
+shader = ExtResource("16_line")
 
 [sub_resource type="ShaderMaterial" id="Material_clod"]
+next_pass = SubResource("Material_clod_line")
 shader = ExtResource("11_clod")
 
 [sub_resource type="SphereMesh" id="Mesh_clod"]
 material = SubResource("Material_clod")
 radius = 1.0
 height = 2.0
-radial_segments = 14
-rings = 7
+radial_segments = 12
+rings = 6
 
 [sub_resource type="MultiMesh" id="Many_clods"]
 transform_format = 1
@@ -37,29 +54,32 @@ shader = ExtResource("12_puff")
 material = SubResource("Material_puff")
 radius = 1.0
 height = 2.0
-radial_segments = 22
-rings = 11
+radial_segments = 14
+rings = 7
 
 [sub_resource type="MultiMesh" id="Many_puffs"]
 transform_format = 1
 use_custom_data = true
 mesh = SubResource("Mesh_puff")
 
-[sub_resource type="FastNoiseLite" id="Noise_blotches"]
-noise_type = 3
-frequency = 0.035
-fractal_octaves = 2
-
-[sub_resource type="NoiseTexture2D" id="Texture_blotches"]
-width = 256
-height = 256
-generate_mipmaps = true
-seamless = true
-noise = SubResource("Noise_blotches")
-
 [sub_resource type="ShaderMaterial" id="Material_terrain"]
 shader = ExtResource("2_terrain")
-shader_parameter/blotches = SubResource("Texture_blotches")
+shader_parameter/grass_paint = ExtResource("20_grass")
+shader_parameter/wall_paint = ExtResource("21_wall")
+shader_parameter/floor_paint = ExtResource("22_floor")
+shader_parameter/heap_paint = ExtResource("23_heap")
+
+[sub_resource type="ShaderMaterial" id="Material_turf"]
+shader = ExtResource("14_turf")
+shader_parameter/grass_paint = ExtResource("20_grass")
+
+[sub_resource type="ShaderMaterial" id="Material_mound_line"]
+shader = ExtResource("18_mound_line")
+
+[sub_resource type="ShaderMaterial" id="Material_mound"]
+next_pass = SubResource("Material_mound_line")
+shader = ExtResource("15_mound")
+shader_parameter/heap_paint = ExtResource("23_heap")
 
 [sub_resource type="ShaderMaterial" id="Material_sky"]
 shader = ExtResource("3_sky")
@@ -71,16 +91,12 @@ radiance_size = 0
 [sub_resource type="Environment" id="Environment_day"]
 background_mode = 2
 sky = SubResource("Sky_day")
-ambient_light_source = 2
-ambient_light_color = Color(0.725, 0.827, 0.918, 1)
-ambient_light_energy = 0.4
 fog_enabled = true
 fog_mode = 1
-fog_light_color = Color(0.965, 0.918, 0.784, 1)
+fog_light_color = Color(0.72, 0.89, 0.62, 1)
 fog_sky_affect = 0.0
-fog_depth_curve = 1.4
-fog_depth_begin = 30.0
-fog_depth_end = 175.0
+fog_depth_begin = 50.0
+fog_depth_end = 260.0
 
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")
@@ -89,10 +105,11 @@ script = ExtResource("1_world")
 environment = SubResource("Environment_day")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-40, -140, 0)
-light_color = Color(1, 0.925, 0.78, 1)
-light_energy = 1.12
+rotation_degrees = Vector3(-46, -35, 0)
+light_color = Color(1, 0.985, 0.95, 1)
 shadow_enabled = true
+shadow_opacity = 0.75
+shadow_blur = 1.4
 shadow_bias = 0.06
 shadow_normal_bias = 1.5
 directional_shadow_mode = 0
@@ -101,15 +118,20 @@ directional_shadow_max_distance = 22.0
 [node name="Terrain" type="BuiltoWorld" parent="."]
 unique_name_in_owner = true
 material = SubResource("Material_terrain")
+turf_material = SubResource("Material_turf")
+mound_material = SubResource("Material_mound")
 
 [node name="Player" type="Node3D" parent="."]
 unique_name_in_owner = true
 script = ExtResource("4_player")
 
 [node name="Camera" type="Camera3D" parent="Player"]
-fov = 70.0
-near = 0.08
+fov = 62.0
+near = 0.06
 far = 400.0
+
+[node name="Model" type="Node" parent="Player"]
+script = ExtResource("17_model")
 
 [node name="Digger" type="Node" parent="Player"]
 script = ExtResource("7_digger")
@@ -144,12 +166,53 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("5_touch")
 
+[node name="Hud" type="Control" parent="Interface"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("9_hud")
+
+[node name="Left" type="TextureRect" parent="Interface/Hud"]
+texture_filter = 4
+mouse_filter = 2
+texture = ExtResource("30_left")
+expand_mode = 1
+
+[node name="Weight" type="TextureRect" parent="Interface/Hud/Left"]
+texture_filter = 4
+mouse_filter = 2
+texture = ExtResource("33_marker")
+expand_mode = 1
+
+[node name="Health" type="TextureRect" parent="Interface/Hud/Left"]
+texture_filter = 4
+mouse_filter = 2
+texture = ExtResource("33_marker")
+expand_mode = 1
+
+[node name="Clock" type="TextureRect" parent="Interface/Hud"]
+texture_filter = 4
+texture = ExtResource("32_clock")
+expand_mode = 1
+
+[node name="Right" type="TextureRect" parent="Interface/Hud"]
+texture_filter = 4
+mouse_filter = 2
+texture = ExtResource("31_right")
+expand_mode = 1
+
 [node name="DebugPanel" type="VBoxContainer" parent="Interface"]
 unique_name_in_owner = true
+visible = false
 offset_left = 24.0
-offset_top = 16.0
+offset_top = 160.0
 offset_right = 720.0
-offset_bottom = 180.0
+offset_bottom = 330.0
 mouse_filter = 2
 theme_override_constants/separation = 8
 script = ExtResource("6_debug")
@@ -162,51 +225,40 @@ theme_override_colors/font_outline_color = Color(0.29, 0.165, 0.102, 0.85)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 20
 
-[node name="NewWorld" type="Button" parent="Interface/DebugPanel"]
+[node name="Buttons" type="HBoxContainer" parent="Interface/DebugPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NewWorld" type="Button" parent="Interface/DebugPanel/Buttons"]
 custom_minimum_size = Vector2(200, 56)
 layout_mode = 2
-size_flags_horizontal = 0
 focus_mode = 0
 theme_override_font_sizes/font_size = 24
 text = "Новый мир"
 
-[node name="Toolbar" type="VBoxContainer" parent="Interface"]
-unique_name_in_owner = true
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -400.0
-offset_top = -190.0
-offset_right = 400.0
-offset_bottom = -22.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-theme_override_constants/separation = 10
-alignment = 2
-script = ExtResource("8_toolbar")
-
-[node name="Message" type="Label" parent="Interface/Toolbar"]
+[node name="Camera" type="Button" parent="Interface/DebugPanel/Buttons"]
+custom_minimum_size = Vector2(200, 56)
 layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Вид со стороны"
+
+[node name="Toolbar" type="Label" parent="Interface"]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -400.0
+offset_top = 84.0
+offset_right = 400.0
+offset_bottom = 124.0
+grow_horizontal = 2
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.29, 0.165, 0.102, 0.85)
 theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 26
 horizontal_alignment = 1
-
-[node name="Slots" type="HBoxContainer" parent="Interface/Toolbar"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 14
-alignment = 1
-
-[node name="BagSlot" type="Control" parent="Interface/Toolbar/Slots"]
-custom_minimum_size = Vector2(104, 88)
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("9_bag")
+script = ExtResource("8_toolbar")
 
 [node name="Cover" type="ColorRect" parent="Interface"]
 unique_name_in_owner = true

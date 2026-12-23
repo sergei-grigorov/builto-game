@@ -1,9 +1,12 @@
 class_name Clods
 extends Node3D
 ## Земля в полёте: мягкие комки летят дугой и поднимают облачка пыли. Мир узнаёт о них раньше
-## показа, здесь только картинка.
+## показа, здесь только картинка. Упавшие комья какое-то время лежат сверху.
 
 const CLOD_LIMIT := 64
+const REST_LIMIT := 40
+const REST_SECONDS := 45.0
+const REST_CHECK_SECONDS := 0.5
 const PUFF_LIMIT := 72
 const PUFF_SECONDS := 0.7
 ## Клубов на одно облачко.
@@ -14,6 +17,9 @@ const CLOD_SIZES: Array[float] = [1.0, 0.62, 0.45]
 
 var _clods: Array[Clod] = []
 var _puffs: Array[Puff] = []
+var _resting: Array[Clod] = []
+var _terrain: BuiltoWorld
+var _until_check := 0.0
 var _random := RandomNumberGenerator.new()
 
 @onready var _clod_view: MultiMeshInstance3D = $ClodView
@@ -40,15 +46,20 @@ class Puff:
 
 
 func _ready() -> void:
-	_clod_view.multimesh.instance_count = CLOD_LIMIT
+	_clod_view.multimesh.instance_count = CLOD_LIMIT + REST_LIMIT
 	_puff_view.multimesh.instance_count = PUFF_LIMIT
 	_clod_view.multimesh.visible_instance_count = 0
 	_puff_view.multimesh.visible_instance_count = 0
 
 
+func setup(terrain: BuiltoWorld) -> void:
+	_terrain = terrain
+
+
 func _process(delta: float) -> void:
-	if _clods.is_empty() and _puffs.is_empty():
+	if _clods.is_empty() and _puffs.is_empty() and _resting.is_empty():
 		return
+	_check_resting(delta)
 	_move_clods(delta)
 	_move_puffs(delta)
 
@@ -94,6 +105,7 @@ func puff(place: Vector3, size: float, count: int) -> void:
 
 func clear() -> void:
 	_clods.clear()
+	_resting.clear()
 	_puffs.clear()
 	_clod_view.multimesh.visible_instance_count = 0
 	_puff_view.multimesh.visible_instance_count = 0
@@ -113,10 +125,55 @@ func _move_clods(delta: float) -> void:
 			)
 			view.set_instance_custom_data(alive.size(), clod.look)
 			alive.append(clod)
-		elif clod.size.x > 0.08:
+			continue
+		if clod.size.x > 0.08:
 			puff(clod.position, clod.size.x, PUFFS_TOGETHER)
+		if _random.randf() < 0.45:
+			_lay_down(clod)
 	_clods = alive
-	view.visible_instance_count = alive.size()
+	var shown := alive.size()
+	for clod in _resting:
+		# Под конец ком уходит в землю.
+		var share := smoothstep(0.0, 1.0, clod.life - clod.age)
+		var turn := Basis(clod.spin_axis, clod.spin)
+		view.set_instance_transform(
+			shown, Transform3D(turn * Basis.from_scale(clod.size * share), clod.position)
+		)
+		view.set_instance_custom_data(shown, clod.look)
+		shown += 1
+	view.visible_instance_count = shown
+
+
+func _lay_down(clod: Clod) -> void:
+	var hit := _terrain.aim(clod.position + Vector3.UP * 0.8, Vector3.DOWN, 2.4)
+	if hit.is_empty():
+		return
+	if _resting.size() >= REST_LIMIT:
+		_resting.pop_front()
+	clod.position = hit["position"] + Vector3.UP * clod.size.y * 0.35
+	clod.age = 0.0
+	clod.life = REST_SECONDS * _random.randf_range(0.6, 1.0)
+	_resting.append(clod)
+
+
+## Землю под комом могли убрать: тогда и его нет.
+func _check_resting(delta: float) -> void:
+	for clod in _resting:
+		clod.age += delta
+	_until_check -= delta
+	if _until_check > 0.0:
+		return
+	_until_check = REST_CHECK_SECONDS
+	_resting = _resting.filter(
+		func(clod: Clod) -> bool:
+			if clod.age >= clod.life:
+				return false
+			var hit := _terrain.aim(clod.position + Vector3.UP * 0.5, Vector3.DOWN, 1.0)
+			return (
+				not hit.is_empty()
+				and absf(hit["position"].y - clod.position.y) < clod.size.y * 0.8 + 0.04
+			)
+	)
 
 
 func _move_puffs(delta: float) -> void:

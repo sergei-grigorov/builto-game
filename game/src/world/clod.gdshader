@@ -1,12 +1,11 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_disabled, ambient_light_disabled;
+#include "toon.gdshaderinc"
+// Ком земли: неровный шар с мягкими гранями и контуром. Красный канал - форма, зелёный - оттенок.
 
-// Летящий ком земли: шар, помятый у каждого по-своему. Красный канал - номер, зелёный - оттенок.
-
-const vec3 DARK = vec3(0.584, 0.258, 0.084);
-const vec3 LIGHT_TONE = vec3(0.716, 0.371, 0.136);
-
-uniform vec3 shade : source_color = vec3(0.78, 0.72, 0.66);
+const vec3 DARK = vec3(0.400, 0.160, 0.045);
+const vec3 PALE = vec3(0.560, 0.260, 0.075);
+const vec3 SOIL_DIM = vec3(0.60, 0.47, 0.40);
 
 varying flat float tint;
 
@@ -14,16 +13,17 @@ void vertex() {
 	float seed = INSTANCE_CUSTOM.r * 40.0;
 	tint = INSTANCE_CUSTOM.g;
 	vec3 n = NORMAL;
-	float bulge = 0.09 * sin(n.x * 2.4 + seed) + 0.08 * sin(n.y * 2.7 + seed * 2.0)
-			+ 0.07 * sin(n.z * 2.9 + seed * 3.0);
-	VERTEX *= 1.0 + bulge;
+	VERTEX *= 1.0 + 0.13 * sin(n.x * 2.4 + seed) + 0.11 * sin(n.y * 2.7 + seed * 2.0)
+			+ 0.10 * sin(n.z * 2.9 + seed * 3.0);
 }
 
 void fragment() {
-	ALBEDO = mix(DARK, LIGHT_TONE, tint);
+	ALBEDO = mix(DARK, PALE, tint);
 }
 
 void light() {
-	float facing = smoothstep(-0.05, 0.4, dot(NORMAL, LIGHT));
-	DIFFUSE_LIGHT += mix(shade * 0.3, vec3(1.0), facing) * LIGHT_COLOR * ATTENUATION / PI;
+	float raw = dot(NORMAL, LIGHT);
+	float lit = smoothstep(-0.05, 0.25, raw) * ATTENUATION;
+	vec3 tone = mix(SOIL_DIM * 0.85, vec3(1.0), lit) + 0.35 * smoothstep(0.62, 0.78, raw) * lit;
+	DIFFUSE_LIGHT += tone * LIGHT_COLOR / PI;
 }
