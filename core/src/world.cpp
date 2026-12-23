@@ -494,8 +494,9 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
         const float flat = smooth(0.48F, 0.20F, slope);
         grass = flat * std::min(share, 1 - b);
         // Обрывчик у пляжа - тоже песок, а не полоса голой земли.
-        sand = std::max(q.natural ? 0.0F : sand,
-                        share * std::min(1.0F, b + (1 - flat) * smooth(0.0F, 0.12F, b)));
+        sand = std::max(
+            q.natural ? 0.0F : sand,
+            share * std::min(1.0F, b + (q.natural ? (1 - flat) * smooth(0.0F, 0.12F, b) : 0.0F)));
         if (c.rock > 0.2F)
             hard = std::max(hard, Generator::cliff(c, slope));
     }
