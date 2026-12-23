@@ -23,6 +23,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.shot("q_brand")
 	# Бревно на земле, стена.
 	var b := G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis.IDENTITY, c + Vector3(4, 0.4, 0)), Vector3.ZERO)
+	b.angular_damp = 30.0
 	for i in 4:
 		G.build.add("log", Transform3D(Basis.IDENTITY, c + Vector3(-5, 0.16 + i * 0.3, 0)), Vector3(4, 0.32, 0.32), {"nail": true}, true)
 	await t.sec(1.0)

@@ -568,6 +568,94 @@ func trim(p: Piece, end: int) -> void:
 	add(p.item, xf, size, data)
 
 
+## Торчит ли деталь дальше соседок: {end - какой конец, x - где резать}. Смотрим на параллельные брёвна сверху, снизу и
+## рядом, а у угла - на грань поперечной стены.
+func flush(p: Piece, at: Vector3) -> Dictionary:
+	if p.v or p.fix != "" or p.data.has("poly") or Shaped.of(p.data) or p.size.x < 0.6:
+		return {}
+	var inv := p.xf.affine_inverse()
+	var x := (inv * at).x
+	var end := 1 if x > 0.0 else 0
+	var e := 1.0 if end == 1 else -1.0
+	var dir := p.xf.basis.x.normalized()
+	var best := INF
+	var votes := 0
+	for id in structure.near(p.xf * Vector3(e * p.size.x * 0.5, 0, 0), 1.3):
+		var q: Piece = parts.get(id)
+		if q == null or q == p or q.fix != "" or q.data.has("poly") or Shaped.of(q.data):
+			continue
+		var d := q.xf.basis.x.normalized().dot(dir)
+		var o := inv * q.xf.origin
+		if absf(d) > 0.985 and Vector2(o.y, o.z).length() < maxf(p.size.y, p.size.z) * 1.4 + 0.05:
+			var qe := e * o.x + q.size.x * 0.5
+			if qe > 0.3 and qe < p.size.x * 0.5 - 0.03 and qe < absf(x) + 0.06:
+				best = minf(best, qe) if votes == 0 else maxf(best, qe)
+				votes += 1
+	if votes == 0:
+		# Обшивка у угла: режем по дальней грани поперечной доски или бревна.
+		for id in structure.near(p.xf * Vector3(e * p.size.x * 0.5, 0, 0), 0.9):
+			var q: Piece = parts.get(id)
+			if q == null or q == p or q.fix != "" or Shaped.of(q.data) or absf(q.xf.basis.x.normalized().dot(dir)) > 0.25:
+				continue
+			var o := inv * q.xf.origin
+			var half := Mason.extent(q.xf.basis.orthonormalized(), q.size, dir)
+			var qe := e * o.x + half
+			if absf(o.y) < 0.5 and qe > 0.3 and qe < p.size.x * 0.5 - 0.03 and qe < absf(x) + 0.06:
+				best = minf(best, qe)
+				votes += 1
+	return {"end": end, "x": best * e} if votes > 0 else {}
+
+
+## Срезать деталь по этому месту, лишнее падает обрезком.
+func shorten(p: Piece, f: Dictionary) -> void:
+	var e := 1.0 if int(f.end) == 1 else -1.0
+	var from := -p.size.x * 0.5 * e
+	var to := float(f.x)
+	var len := absf(to - from)
+	var data := p.data.duplicate(true)
+	var tips: Array = (data.get("tips", [0.0, 0.0]) as Array).duplicate()
+	tips[int(f.end)] = 0.0
+	if float(tips[0]) + float(tips[1]) <= 0.0:
+		data.erase("tips")
+	else:
+		data.tips = tips
+	var mid := (from + to) * 0.5
+	var cuts := []
+	for c: Array in data.get("cuts", []):
+		if absf(float(c[0]) - mid) < len * 0.5:
+			c[0] = float(c[0]) - mid
+			cuts.append(c)
+	data.cuts = cuts
+	if cuts.is_empty():
+		data.erase("cuts")
+	data.nail = p.nailed
+	var rest := p.size.x - len
+	if rest > 0.12:
+		_chip(p.item, p.xf * Transform3D(Basis.IDENTITY, Vector3(to + e * rest * 0.5, 0, 0)), Vector3(rest, p.size.y, p.size.z), {})
+	var xf := p.xf * Transform3D(Basis.IDENTITY, Vector3(mid, 0, 0))
+	lifting = true
+	remove(p.id)
+	lifting = false
+	add(p.item, xf, Vector3(len, p.size.y, p.size.z), data, true)
+
+
+## Вынуть старое бревно и сразу вставить новое на его место: стена не успевает осесть.
+func swap(p: Piece, st: Dictionary) -> void:
+	var xf := p.xf
+	var size := p.size
+	var old := stack_of(p)
+	var data := {"nail": p.nailed} if p.nailed else {}
+	for k: String in ["pegs", "folk"]:
+		if p.data.has(k):
+			data[k] = p.data[k]
+	lifting = true
+	remove(p.id)
+	lifting = false
+	add(str(st.id), xf, size, data, true)
+	var out := (G.player.global_position - xf.origin) * Vector3(1, 0, 1)
+	G.loose.spawn(old, xf.translated(out.normalized() * 0.5), out.normalized() * 1.2)
+
+
 ## Обрубок летит наружу, к тому, кто рубит.
 func _chip(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> void:
 	var st := {"id": item, "n": 1, "l": snappedf(size.x, 0.05)}

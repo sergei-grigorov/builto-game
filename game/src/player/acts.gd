@@ -1433,6 +1433,26 @@ func _o_piece(q: Build.Piece) -> void:
 					q.data.erase("hack")
 					G.snd.at("crack", at)
 					Yard.trim(q, lv), true))
+	if k in ["axe", "saw"] and wood and plain and q.v == null:
+		var f := G.build.flush(q, at)
+		if not f.is_empty():
+			label += "\nТорчит за соседей на %s см" % G.fmt(snappedf((q.size.x * 0.5 - absf(float(f.x))) * 100.0, 1.0))
+			list.append(act("Подрезать вровень", id, "chop" if k == "axe" else "saw", 0.8, func() -> void:
+				_tire(1.4)
+				b.wear_hand()
+				G.snd.any("chop", 3, at)
+				Fx.burst(at, Color("e3b878"), 12, 2.2)
+				G.build.shorten(q, f)))
+	if plain and q.v == null and not q.data.has("poly") and not Shaped.of(q.data) and id != "" and q.folk == 0:
+		var hp: Dictionary = Items.get_def(id).get("part", {})
+		var mine: Dictionary = Items.get_def(q.item).get("part", {})
+		var hl := float(b.hand().get("l", (hp.get("size", Vector3.ZERO) as Vector3).x))
+		if not hp.is_empty() and hp.get("fix", "") == "" and hp.stuff == mine.get("stuff", "") and absf((hp.size as Vector3).y - q.size.y) < 0.09 and absf((hp.size as Vector3).z - q.size.z) < 0.12 and hl >= q.size.x - 0.06 and (q.item != id or q.data.has("cuts") or q.data.has("tips") or q.data.has("sev") or q.hp < 90.0):
+			list.append(act("Заменить", id, "put", 0.9, func() -> void:
+				b.use_hand()
+				_tire(2.0)
+				G.build.swap(q, {"id": id})
+				G.snd.at("place_wood", at)))
 	if k == "axe" and wood:
 		if plain and q.size.x > 0.3 and not q.data.has("poly"):
 			list.append(act("Прорубить", id, "chop", 0.78, func() -> void:
