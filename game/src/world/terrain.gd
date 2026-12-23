@@ -1,12 +1,19 @@
 class_name Terrain
 extends Node3D
 ## Земля вокруг игрока: рядом - подробные куски, вдали - простые плитки. Считается в рабочих потоках.
+## Кусок 16 м - одна сетка, пока в нём не копали. Потом он состоит из восьми частей по 8 м, и каждая
+## правка перестраивает только те, до которых достала. Части одной правки встают в одном кадре.
 
 const CHUNK := 16.0
 const TURF := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT  # оттенок травы
 
 var radius := 2
-var _chunks: Dictionary = {}  # Vector3i -> {mi, body, ver, empty}
+var _chunks: Dictionary = {}  # Vector3i -> {mi, body, parts}, части - {mi, body} по номеру 8-метровой клетки
+var _flying: Dictionary = {}  # Vector3i -> сколько сборок куска целиком в работе
+var _part_ver: Dictionary = {}
+var _bodies: Array = []  # тела столкновений ставим по одному за кадр: физика строит их в главном потоке
+var _grass_dirty: Dictionary = {}
+var _grass_wait := 0.0
 var _want: Dictionary = {}  # Vector3i -> версия, которую ждём
 var _ver: Dictionary = {}
 var _done: Array = []
@@ -27,10 +34,8 @@ var far_range := 1
 
 
 func _ready() -> void:
-	_mat_mid = G.mat("terrain:mid")
-	_mat_far = G.mat("terrain:far")
-	_mat_mid.set_shader_parameter("far_tile", 1.0)
-	_mat_far.set_shader_parameter("far_tile", 1.0)
+	_mat_mid = G.mat("terrain_far:mid")
+	_mat_far = G.mat("terrain_far:far")
 
 
 func key_at(p: Vector3) -> Vector3i:
@@ -91,11 +96,19 @@ func update_around(p: Vector3) -> void:
 
 func _drop(k: Vector3i) -> void:
 	var q: Dictionary = _chunks[k]
+	_free_piece(q)
+	for i: Vector3i in q.parts:
+		_free_piece(q.parts[i])
+	_chunks.erase(k)
+
+
+func _free_piece(q: Dictionary) -> void:
 	if q.mi:
 		q.mi.queue_free()
 	if q.body:
 		q.body.queue_free()
-	_chunks.erase(k)
+	q.mi = null
+	q.body = null
 
 
 func loaded(p: Vector3) -> bool:
@@ -114,41 +127,76 @@ func progress() -> float:
 	return float(n) / need.size()
 
 
-## Земля изменилась: перестроить куски вне очереди.
-func refresh(keys: Array) -> void:
-	for k: Vector3i in keys:
-		_ver[k] = int(_ver.get(k, 0)) + 1
-		if _chunks.has(k) or _want.has(k):
-			_start(k)
-	G.flora.refresh_grass(keys)
+## Земля изменилась: перестроить задетые части вне очереди. d - ответ ядра на правку.
+func refresh(d: Dictionary) -> void:
+	var items: Array = []
+	var whole := {}
+	for p: Vector3i in d.parts:
+		var c := Vector3i(p.x >> 1, p.y >> 1, p.z >> 1)
+		if _chunks.has(c):
+			_part_ver[p] = int(_part_ver.get(p, 0)) + 1
+			items.append([p, true, _part_ver[p]])
+		elif _flying.has(c):
+			whole[c] = true
+	if not items.is_empty():
+		_build(items)
+	for c: Vector3i in whole:
+		_start(c)
+	for k: Vector3i in d.chunks:
+		_grass_dirty[k] = true
+	_grass_wait = 0.4
 
 
 func _start(k: Vector3i) -> void:
 	_want.erase(k)
+	_flying[k] = int(_flying.get(k, 0)) + 1
+	_ver[k] = int(_ver.get(k, 0)) + 1
+	var items: Array = []
+	if G.world.split(k):
+		for i in 8:
+			var p := k * 2 + Vector3i(i & 1, i >> 2, (i >> 1) & 1)
+			_part_ver[p] = int(_part_ver.get(p, 0)) + 1
+			items.append([p, true, _part_ver[p]])
+	else:
+		items.append([k, false, _ver[k]])
+	_build(items, k)
+
+
+## Построить сетки в рабочих потоках; готовы все - отдать разом.
+func _build(items: Array, chunk: Variant = null) -> void:
 	_running += 1
-	var v := int(_ver.get(k, 0))
 	var w := G.world
-	G.job(func() -> void:
-		var a: Array = w.build_chunk(k)
-		var shape: ConcavePolygonShape3D = null
-		if not a.is_empty():
-			var pos: PackedVector3Array = a[0]
-			var idx: PackedInt32Array = a[4]
-			var f := PackedVector3Array()
-			f.resize(idx.size())
-			for i in idx.size():
-				f[i] = pos[idx[i]]
-			shape = ConcavePolygonShape3D.new()
-			shape.set_faces(f)
-			var heap := false
-			for t: Vector2 in (a[5] as PackedVector2Array):
-				if t.y > 0.5:
-					heap = true
-					break
-			a.append(heap)
-		_lock.lock()
-		_done.append([k, v, a, shape])
-		_lock.unlock())
+	var batch := {"left": items.size(), "got": [], "chunk": chunk, "ver": _ver.get(chunk, 0) if chunk != null else 0}
+	for q: Array in items:
+		G.job(func() -> void:
+			var a: Array = w.build_part(q[0]) if q[1] else w.build_chunk(q[0])
+			var mesh: ArrayMesh = null
+			var shape: ConcavePolygonShape3D = null
+			if not a.is_empty():
+				mesh = _mesh(a)
+				shape = ConcavePolygonShape3D.new()
+				shape.set_faces(a[7])
+			_lock.lock()
+			batch.got.append([q[0], q[1], q[2], mesh, shape])
+			batch.left -= 1
+			if batch.left == 0:
+				_done.append(batch)
+			_lock.unlock())
+
+
+static func _mesh(a: Array) -> ArrayMesh:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = a[0]
+	arr[Mesh.ARRAY_NORMAL] = a[1]
+	arr[Mesh.ARRAY_COLOR] = a[2]
+	arr[Mesh.ARRAY_TEX_UV] = a[3]
+	arr[Mesh.ARRAY_TEX_UV2] = a[5]
+	arr[Mesh.ARRAY_CUSTOM0] = a[6]
+	arr[Mesh.ARRAY_INDEX] = a[4]
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, TURF)
+	return m
 
 
 func _process(dt: float) -> void:
@@ -174,12 +222,15 @@ func _process(dt: float) -> void:
 			_done.append_array(got.slice(i))
 			_lock.unlock()
 			break
-		var q: Array = got[i]
 		_running -= 1
-		if int(_ver.get(q[0], 0)) != q[1]:
-			continue
-		_apply(q[0], q[2], q[3])
-		n += 0 if (q[2] as Array).is_empty() else 1
+		n += 1 if _apply(got[i]) else 0
+	if not _bodies.is_empty():
+		_body(_bodies.pop_front())
+	if not _grass_dirty.is_empty():
+		_grass_wait -= dt
+		if _grass_wait < 0.0:
+			G.flora.refresh_grass(_grass_dirty.keys())
+			_grass_dirty.clear()
 	_tick -= dt
 	if _tick < 0.0:
 		_tick = 0.25
@@ -187,45 +238,74 @@ func _process(dt: float) -> void:
 		_show_tiles()
 
 
-func _apply(k: Vector3i, a: Array, shape: ConcavePolygonShape3D) -> void:
-	if maxi(absi(k.x - _center.x), absi(k.z - _center.z)) > radius + 1:
+func _apply(batch: Dictionary) -> bool:
+	if batch.chunk != null:
+		var k: Vector3i = batch.chunk
+		_flying[k] -= 1
+		if _flying[k] <= 0:
+			_flying.erase(k)
+		if batch.ver != _ver[k] or maxi(absi(k.x - _center.x), absi(k.z - _center.z)) > radius + 1:
+			return false
+		if not _chunks.has(k):
+			_chunks[k] = {"mi": null, "body": null, "parts": {}}
+			_lava_at(k)
+	var any := false
+	for g: Array in batch.got:
+		var part: bool = g[1]
+		var k: Vector3i = g[0]
+		var c := Vector3i(k.x >> 1, k.y >> 1, k.z >> 1) if part else k
+		if not _chunks.has(c) or part and _part_ver.get(k, 0) != g[2]:
+			continue
+		var q: Dictionary = _chunks[c]
+		if part:
+			if not q.parts.has(k):
+				q.parts[k] = {"mi": null, "body": null}
+			q = q.parts[k]
+		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4])
+		any = any or g[3] != null
+	# Пока не готовы все восемь частей, видна прежняя целая сетка.
+	for g: Array in batch.got:
+		var k: Vector3i = g[0]
+		var q: Dictionary = _chunks.get(Vector3i(k.x >> 1, k.y >> 1, k.z >> 1) if g[1] else k, {})
+		if g[1] and not q.is_empty() and q.mi:
+			var full: bool = q.parts.size() == 8
+			for i: Vector3i in q.parts:
+				if q.parts[i].mi:
+					q.parts[i].mi.visible = full
+			if full:
+				_free_piece(q)
+	return any
+
+
+func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: ConcavePolygonShape3D) -> void:
+	if mesh == null:
+		_free_piece(q)
 		return
-	var q: Dictionary = _chunks.get(k, {"mi": null, "body": null})
-	if a.is_empty():
-		if q.mi:
-			q.mi.queue_free()
-		if q.body:
-			q.body.queue_free()
-		_chunks[k] = {"mi": null, "body": null}
-		return
-	var m := ArrayMesh.new()
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = a[0]
-	arr[Mesh.ARRAY_NORMAL] = a[1]
-	arr[Mesh.ARRAY_COLOR] = a[2]
-	arr[Mesh.ARRAY_TEX_UV] = a[3]
-	arr[Mesh.ARRAY_TEX_UV2] = a[5]
-	arr[Mesh.ARRAY_CUSTOM0] = a[6]
-	arr[Mesh.ARRAY_INDEX] = a[4]
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, TURF)
 	if q.mi == null:
 		q.mi = MeshInstance3D.new()
-		q.mi.position = Vector3(k) * CHUNK
+		q.mi.position = at
+		q.mi.material_override = G.mat("terrain")
+		Shade.cast(q.mi, false)
 		add_child(q.mi)
+	q.mi.mesh = mesh
+	if q.body == null and (G.player == null or not G.player.active or at.distance_squared_to(G.player.global_position) < 900.0):
+		_body([q, at, shape])  # рядом ждать нельзя: провалится под землю
+	else:
+		_bodies.append([q, at, shape])
+
+
+func _body(b: Array) -> void:
+	var q: Dictionary = b[0]
+	if q.mi == null:
+		return
+	if q.body == null:
 		q.body = StaticBody3D.new()
 		q.body.collision_layer = G.LAYER_TERRAIN
 		q.body.collision_mask = 0
-		q.body.position = q.mi.position
-		var cs := CollisionShape3D.new()
-		q.body.add_child(cs)
+		q.body.position = b[1]
+		q.body.add_child(CollisionShape3D.new())
 		add_child(q.body)
-	q.mi.mesh = m
-	q.mi.material_override = G.mat("terrain:heap" if a[7] else "terrain")
-	q.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if G.opt.get("quality", 1) > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	(q.body.get_child(0) as CollisionShape3D).shape = shape
-	_chunks[k] = q
-	_lava_at(k)
+	(q.body.get_child(0) as CollisionShape3D).shape = b[2]
 
 
 func _lava_at(k: Vector3i) -> void:
@@ -243,7 +323,7 @@ func _lava_at(k: Vector3i) -> void:
 	mi.mesh = pm
 	mi.material_override = G.mat("lava")
 	mi.position = Vector3((k.x + 0.5) * CHUNK, level, (k.z + 0.5) * CHUNK)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(mi, false)
 	add_child(mi)
 	_lava[k] = mi
 
@@ -278,22 +358,12 @@ func _tile_done(k: String, q: Array, a: Array) -> void:
 	_tile_wait.erase(k)
 	if G.world == null or _tiles.has(k):
 		return
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = a[0]
-	arr[Mesh.ARRAY_NORMAL] = a[1]
-	arr[Mesh.ARRAY_COLOR] = a[2]
-	arr[Mesh.ARRAY_TEX_UV] = a[3]
-	arr[Mesh.ARRAY_TEX_UV2] = a[5]
-	arr[Mesh.ARRAY_CUSTOM0] = a[6]
-	arr[Mesh.ARRAY_INDEX] = a[4]
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, TURF)
+	var m := _mesh(a)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.position = Vector3(q[1] * q[0], 0, q[2] * q[0])
 	mi.material_override = _mat_mid if q[0] < 100.0 else _mat_far
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(mi, false)
 	mi.custom_aabb = m.get_aabb().grow(2.0)
 	add_child(mi)
 	_tiles[k] = mi
@@ -376,7 +446,7 @@ func _col_ready(c: Vector2i) -> bool:
 func dig(p: Vector3, r: float, hard: float, squash := 1.0) -> Dictionary:
 	var d: Dictionary = G.world.dig(p, r, hard, squash)
 	if not (d.chunks as Array).is_empty():
-		refresh(d.chunks)
+		refresh(d)
 		G.build.ground_changed(p, r + 1.5)
 		G.water.flood(p, r + 1.0)
 		G.flora.ground_changed(p, r)
@@ -385,16 +455,16 @@ func dig(p: Vector3, r: float, hard: float, squash := 1.0) -> Dictionary:
 
 func pour(p: Vector3, volume: float, m: int) -> void:
 	var d: Dictionary = G.world.pour(p, volume, m)
-	refresh(d.chunks)
+	refresh(d)
 	G.build.ground_changed(p, 2.5)
 
 
 func pack(p: Vector3, r: float) -> void:
-	refresh(G.world.pack(p, r).chunks)
+	refresh(G.world.pack(p, r))
 
 
 func paint(p: Vector3, r: float, m: int) -> void:
-	refresh(G.world.paint(p, r, m).chunks)
+	refresh(G.world.paint(p, r, m))
 
 
 func normal(p: Vector3) -> Vector3:

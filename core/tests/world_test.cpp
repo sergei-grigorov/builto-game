@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <doctest/doctest.h>
+#include <map>
 #include <set>
 
 using namespace builto;
@@ -56,9 +57,11 @@ TEST_CASE("Яма, насыпь и сохранение") {
         copy.load_chunk(k, d.data(), d.size());
     }
     CHECK(copy.top(x, z) == doctest::Approx(w.top(x, z)));
-    const MeshData m = w.build_chunk({static_cast<int>(std::floor(x / CHUNK)),
-                                      static_cast<int>(std::floor(h / CHUNK)),
-                                      static_cast<int>(std::floor(z / CHUNK))});
+    CHECK(w.split({static_cast<int>(std::floor(x / CHUNK)), static_cast<int>(std::floor(h / CHUNK)),
+                   static_cast<int>(std::floor(z / CHUNK))}));
+    const MeshData m = w.build_part({static_cast<int>(std::floor(x / CHUNK * 2)),
+                                     static_cast<int>(std::floor((h - 1) / CHUNK * 2)),
+                                     static_cast<int>(std::floor(z / CHUNK * 2))});
     CHECK(m.idx.size() > 300);
     for (const int i : m.idx)
         CHECK(static_cast<std::size_t>(i) < m.pos.size() / 3);
@@ -162,4 +165,47 @@ TEST_CASE("Канал от воды затапливается, колодец �
         w.dig({cx, y, 300}, 0.9F, 1, 1);
     w.flood(cx, 300, 1.5F);
     CHECK(w.water_level(cx, 300) == doctest::Approx(c.table).epsilon(0.1));
+}
+
+TEST_CASE("Соседние части ямы сходятся край в край") {
+    World w(5);
+    float x = 0, z = 0;
+    while (w.gen().height(x, z) < 3)
+        x += 7;
+    // Яма ровно на стыке двух частей.
+    const float edge = std::round(x / 8) * 8, h = w.gen().height(edge, z);
+    for (int i = 0; i < 5; ++i)
+        w.dig({edge + 0.3F, h - 0.4F * static_cast<float>(i), z}, 1.1F, 0.6F, 1);
+    const auto cell8 = [](float v) { return static_cast<int>(std::floor(v / 8)); };
+    const int px = cell8(edge + 1);
+    int near = 0, lost = 0;
+    for (int y = cell8(h - 3); y <= cell8(h); ++y) {
+        const MeshData a = w.build_part({px - 1, y, cell8(z)}), b = w.build_part({px, y, cell8(z)});
+        // Открытый край правой части слева виден и левой: те же вершины с точностью до округления.
+        std::map<std::pair<int, int>, int> uses;
+        for (std::size_t i = 0; i < b.idx.size(); i += 3)
+            for (std::size_t k = 0; k < 3; ++k) {
+                const int p = b.idx[i + k], q = b.idx[i + (k + 1) % 3];
+                ++uses[{std::min(p, q), std::max(p, q)}];
+            }
+        std::set<int> rim;
+        for (const auto& [e, n] : uses)
+            if (n == 1)
+                rim.insert({e.first, e.second});
+        for (const int v : rim) {
+            const auto i = static_cast<std::size_t>(v) * 3;
+            if (b.pos[i] > 0.3F || b.pos[i + 1] < 0.6F || b.pos[i + 1] > 7.4F ||
+                b.pos[i + 2] < 0.6F || b.pos[i + 2] > 7.4F)
+                continue;
+            ++near;
+            float best = 9;
+            for (std::size_t j = 0; j < a.pos.size(); j += 3)
+                best =
+                    std::min(best, std::hypot(a.pos[j] - 8 - b.pos[i], a.pos[j + 1] - b.pos[i + 1],
+                                              a.pos[j + 2] - b.pos[i + 2]));
+            lost += best > 0.004F ? 1 : 0;
+        }
+    }
+    CHECK(near > 20);
+    CHECK(lost == 0);
 }
