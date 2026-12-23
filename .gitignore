@@ -1,0 +1,28 @@
+# Сборка
+/build/
+/out/
+/game/native/bin/
+__pycache__/
+
+# Godot
+/game/.godot/
+/game/android/
+*.uid
+*.import
+
+# Собирается скриптом tools/assets.sh из открытых исходников
+/game/assets/
+/game/icon.png
+/game/icons_app/
+
+# Среды разработки
+.idea/
+.vscode/
+.cache/
+compile_commands.json
+.DS_Store
+
+# Ключи: в репозитории лежит только отладочный
+*.keystore
+*.jks
+!/platform/android/debug.keystore
