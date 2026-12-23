@@ -67,7 +67,7 @@ static func launch(q: Build.Piece) -> void:
 	var down: Array[int] = []
 	for id in ids:
 		var p: Build.Piece = G.build.parts[id]
-		if G.build._grounded(p) and p.item != q.item and not Shaped.of(p.data):
+		if G.build._grounded(p) and p.item != q.item and (not Shaped.of(p.data) or p.data.form == "slipway"):
 			down.append(id)
 		else:
 			up.append(id)
@@ -835,6 +835,9 @@ func _pressure() -> void:
 	for p in parts:
 		if p.data.get("form", "") == "rib":
 			xs.append(float(p.data.x))
+	for st in s.stations:
+		if not st.has("p"):
+			xs.append(float(st.x))  # полный нос держит сам штевень
 	for p: Build.Piece in parts.duplicate():
 		if p.data.get("form", "") != "skin" or int(p.data.side) == 0:
 			continue

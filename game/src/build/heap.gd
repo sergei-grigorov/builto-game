@@ -43,6 +43,10 @@ static func options(b: LooseItem) -> Array[Dictionary]:
 				out.append(_opt("Сделать шпангоут", {"id": "rib", "n": 1, "k": int(k)}, "ширина %s, высота %s м" % [G.fmt(Yard.rib_half(k) * 2.0), G.fmt(Yard.rib_tall(k))], g, no))
 				var m := Yard.mast_len(n)
 				out.append(_opt("Сделать мачту", {"id": "mast", "n": 1, "l": m}, "%s м" % G.fmt(m), g, no))
+				if n >= 3.0:
+					var sl := _opt("Сделать секцию стапеля", {"id": "slipway", "n": 1}, "3 м полозьев, клади их торец к торцу до воды", g, no)
+					sl.count = 3
+					out.append(sl)
 				var pal := _opt("Связать палету", {"id": "pallet", "n": 1}, "до %d кг груза" % int(Cargo.KG.pallet), g, no)
 				pal.count = 1
 				out.append(pal)

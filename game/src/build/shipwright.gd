@@ -5,8 +5,8 @@ class_name Shipwright
 
 const PLANS: Dictionary = {
 	"sloop": {"l": 7.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
-	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.55, "stern": 0.9, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true},
-	"galleon": {"l": 24.0, "k": 9.0, "bow": 1.8, "stern": 3.4, "decks": [1.3, 3.4, 5.5], "masts": [[0.30, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
+	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.55, "stern": 0.9, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true, "sprit": 4.4},
+	"galleon": {"l": 24.0, "k": 9.0, "bow": 1.8, "stern": 3.4, "decks": [1.3, 3.4, 5.5], "round": 1, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.30, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
 }
 
 
@@ -22,10 +22,11 @@ static func parts(name: String, stage := 3) -> Array:
 	s.keel = _piece("keel", Transform3D.IDENTITY, Vector3(L, Shaped.KEEL.x, Shaped.KEEL.y), {"form": "keel", "rid": s.rid, "w": w, "h": h, "n": clampi(roundi(Shaped.arc(w, h, 2.7) / Yard.BELT), 3, 26)})
 	s.keel.data.rise = snappedf(float(Yard.design(s, L * 0.5, w, h).h), 0.01)
 	s.keel.data.prow = snappedf(float(s.keel.data.rise) + float(c.bow), 0.01)
+	s.keel.data.bow = int(c.get("round", 0))
 	out.append(s.keel)
 	var gap := 1.0 if L < 9.0 else 1.5
 	var a := -L * 0.5 + (0.25 if L >= Yard.BIG else 0.8)
-	var b := L * 0.5 - 0.7
+	var b := L * 0.5 - (1.5 if c.has("round") else 0.7)
 	var n := maxi(3, roundi((b - a) / gap))
 	for i in n + 1:
 		var x := snappedf(lerpf(a, b, float(i) / n), 0.05)
@@ -77,6 +78,24 @@ static func parts(name: String, stage := 3) -> Array:
 	s.xf = Transform3D.IDENTITY
 	for q: Array in c.masts:
 		_mast(out, s, float(q[0]) * L, float(q[1]), int(q[2]), top_deck)
+	if c.has("sprit"):
+		var sl := float(c.sprit)
+		var q := Fittings.plan_sprit(s, Vector3(sl, Yard.mast_thick(sl), Yard.mast_thick(sl)))
+		q.data.rid = Rig.fresh()
+		var bow := _piece("mast", q.xf, q.size, q.data)
+		out.append(bow)
+		var m0: Build.Piece = s.masts[0]
+		for i in 2:
+			var ea := Vector3(sl * (0.46 - 0.26 * i), 0.1, 0)
+			var eb := Vector3(m0.size.x * (0.46 - 0.10 * i), 0, 0)
+			var pa := bow.xf * ea
+			var pb := m0.xf * eb
+			out.append(_piece("line", Transform3D(Basis.IDENTITY, (pa + pb) * 0.5), Vector3(pa.distance_to(pb), 0.04, 0.04), {"a": [bow.data.rid, ea.x, ea.y, ea.z], "b": [m0.data.rid, eb.x, eb.y, eb.z], "ropes": 3, "sail": {"n": 10}, "up": 1.0}))
+			if L < 20.0:
+				break
+	if c.has("figure"):
+		var q := Fittings.plan_figure(s, c.figure)
+		out.append(_piece(c.figure, q.xf, q.size, q.data))
 	var hx := -L * 0.5 + (1.4 if L > 9.0 else 1.7)
 	var helm := _piece("helm", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(hx, (top_deck.call(hx) as float) + 0.7, 0)), Vector3(0.5, 1.4, 0.3), {"rid": Rig.fresh()})
 	out.append(helm)
@@ -96,6 +115,9 @@ static func parts(name: String, stage := 3) -> Array:
 					net.data.mast = p.data.rid
 					net.data.n = net.cost
 					out.append(_piece("rope", net.xf, net.size, net.data))
+	if L > 20.0:
+		var m1: Build.Piece = s.masts[1]
+		out.append(_piece("nest", Transform3D(Basis.IDENTITY, Vector3(m1.xf.origin.x, m1.xf.origin.y + m1.size.x * 0.5 - 1.2, 0)), Vector3(2.1, 1.0, 2.1), {"form": "nest", "keel": s.rid, "r": m1.size.y * 0.5}))
 	return out
 
 

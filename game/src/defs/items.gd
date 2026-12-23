@@ -310,6 +310,10 @@ static func _builds() -> void:
 	_part("line", "Канат", "cloth", Vector3(4.0, 0.04, 0.04), "p_peeled1", {"m": "rope", "hidden": true, "p": {"fix": "line"}})
 	_part("pulley", "Блок", "wood", Vector3(0.16, 0.30, 0.20), "p_beam", {"st": 10, "p": {"fix": "pulley", "real": true}})
 	_add("hook", "Гак", 1.2, "build", {"st": 5})
+	_add("slipway", "Секция стапеля", 34.0, "build", {"st": 1, "part": {"stuff": "wood", "size": Fittings.SLIP, "mesh": "p_beam"}})
+	_add("nest", "Воронье гнездо", 18.0, "build", {"st": 1, "part": {"stuff": "wood", "size": Vector3(2.1, 1.0, 2.1), "mesh": "p_beam"}})
+	for q: Array in [["dragon", "Носовая фигура: дракон"], ["horse", "Носовая фигура: конь"], ["eagle", "Носовая фигура: орёл"]]:
+		_add("figure_" + str(q[0]), q[1], 12.0, "build", {"st": 1, "part": {"stuff": "wood", "size": Vector3(0.9, 1.2, 0.4), "mesh": "p_beam", "ship": true}})
 	_add("pallet", "Палета", 16.0, "build", {"st": 2})
 	_add("bale", "Тюк", 2.0, "build", {"st": 3})
 	_add("hatchnet", "Сетка на люк", 24.0, "build", {"st": 1, "part": {"stuff": "cloth", "size": Vector3(1.4, 0.16, 1.2), "mesh": "p_beam", "ship": true}})

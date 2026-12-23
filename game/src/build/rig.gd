@@ -6,7 +6,7 @@ extends Node3D
 ## разворачивает её; конец гика - палуба: шкот, не даёт гику уйти далеко; мачта - борт: ванта, держит мачту.
 
 const SOFT: Array[String] = ["yard", "boom", "line", "pulley"]  # без столкновений и без счёта нагрузок
-const ROLE: Dictionary = {"halyard": "Фал", "brace": "Брас", "sheet": "Шкот", "shroud": "Ванта", "steer": "Привод руля", "rope": "Канат", "fall": "Подъёмный канат"}
+const ROLE: Dictionary = {"halyard": "Фал", "brace": "Брас", "sheet": "Шкот", "shroud": "Ванта", "steer": "Привод руля", "rope": "Канат", "fall": "Подъёмный канат", "stay": "Штаг"}
 const SWING := 0.96  # дальше реи мешают ванты
 const FREE := 1.45
 
@@ -94,7 +94,7 @@ func _drop(p: Build.Piece) -> void:
 	lines.erase(p)
 	var xf := (get_parent() as Node3D).global_transform * p.xf
 	var st := {"id": "rope", "n": maxi(1, int(p.data.get("ropes", 1)))} if p.fix == "line" else {"id": p.item, "n": 1}
-	if p.data.has("sail"):
+	if p.data.has("sail") and p.data.sail.has("n"):
 		G.loose.drop({"id": "sailcloth", "n": int(p.data.sail.n)}, xf.origin)
 	G.loose.drop(st, xf.origin)
 	_remove(p)
@@ -151,6 +151,9 @@ func _role(p: Build.Piece) -> String:
 			if s.fix == "boom":
 				return "sheet" if x > 0.0 else "halyard"
 			return "brace" if absf(x) > s.size.x * 0.25 else "halyard"
+	for i in 2:
+		if q[i].data.get("step", "") == "bow" and upright(q[1 - i]):
+			return "stay"
 	for i in 2:
 		var a := end(p, ["a", "b"][i])
 		var b := end(p, ["b", "a"][i])
@@ -216,6 +219,11 @@ func _top(p: Build.Piece) -> float:
 func measure(p: Build.Piece) -> Dictionary:
 	var c := pivot(p)
 	var h := 0.0
+	var m := mast_of(p)
+	if m and m.data.get("step", "") == "bow":
+		# Парус под бушпритом: невысокий, до воды.
+		h = minf(2.2, p.size.x * 0.45)
+		return {"h": h, "n": ceili(p.size.x * h * 0.46)}
 	if p.fix == "yard":
 		var deck := -1000.0
 		for q: Build.Piece in _pieces():
@@ -250,7 +258,7 @@ func _view_spar(p: Build.Piece) -> void:
 
 
 func _view_line(p: Build.Piece) -> void:
-	var need := 2 if p.data.role == "halyard" else 1
+	var need := 2 if p.data.role in ["halyard", "stay"] else 1
 	if _views.has(p) and _views[p].size() != need:
 		for n: Node in _views[p]:
 			n.queue_free()
@@ -259,8 +267,8 @@ func _view_line(p: Build.Piece) -> void:
 		_views[p] = []
 		for i in need:
 			var n := G.model("", self)
-			n.mesh = _mesh_of("tube")
-			n.set_instance_shader_parameter("tint", Color("b99a63"))
+			n.mesh = _mesh_of("slant" if i == 1 and p.data.role == "stay" else "tube")
+			n.set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", "f1e6cb"))) if i == 1 and p.data.role == "stay" else Color("b99a63"))
 			Shade.cast(n, true)
 			_views[p].append(n)
 	_pose_line(p)
@@ -270,6 +278,10 @@ func _pose_line(p: Build.Piece) -> void:
 	var a := end(p, "a")
 	var b := end(p, "b")
 	var v: Array = _views[p]
+	if p.data.role == "stay":
+		_stretch(v[0], a, b, 0.035)
+		_pose_jib(p, v[1])
+		return
 	if v.size() > 1:
 		# Фал идёт от палубы к верху мачты, через блок, и вниз к рее.
 		var s := spar_of(p)
@@ -280,6 +292,47 @@ func _pose_line(p: Build.Piece) -> void:
 		_stretch(v[1], block, now(s) * Vector3(-s.size.x * 0.5 if s.fix == "boom" else 0.0, 0.05, 0) + (Vector3(0, float(s.data.sail.h) * float(s.data.get("up", 0.0)), 0) if s.fix == "boom" and s.data.has("sail") else Vector3.ZERO), 0.03)
 		return
 	_stretch(v[0], a, b, 0.035)
+
+
+## Косой парус на штаге: галсовый угол у бушприта, верх под мачтой, шкотовый ходит под ветер.
+func jib(p: Build.Piece) -> Dictionary:
+	var a := end(p, "a")
+	var b := end(p, "b")
+	if a.y > b.y:
+		var t := a
+		a = b
+		b = t
+	var tack := a.lerp(b, 0.06)
+	var luff := (b - a) * 0.84
+	var aft := (luff * Vector3(1, 0, 1))
+	var foot := aft * 0.92
+	foot = foot.rotated(Vector3.UP, float(p.data.get("turn", 0.0))) + Vector3(0, luff.y * 0.10, 0)
+	return {"tack": tack, "luff": luff, "foot": foot, "area": luff.cross(foot).length() * 0.5}
+
+
+func _pose_jib(p: Build.Piece, n: MeshInstance3D) -> void:
+	var up := float(p.data.get("up", 0.0))
+	n.visible = p.data.has("sail")
+	if not n.visible:
+		return
+	var j := jib(p)
+	var luff: Vector3 = j.luff * maxf(up, 0.05)
+	var foot: Vector3 = j.foot * maxf(up, 0.10)
+	var out := foot.cross(luff).normalized()
+	var blow := float(p.data.get("blow", 0.0))
+	n.transform = Transform3D(Basis(foot, luff, out * (blow if absf(blow) > 0.02 else 0.02)), j.tack)
+
+
+func _swing_jib(p: Build.Piece, w: Vector3, dt: float) -> void:
+	var j := jib(p)
+	var rest := ((j.luff as Vector3) * Vector3(1, 0, 1)).normalized()
+	var lee := (w * Vector3(1, 0, 1)).normalized()
+	var a := rest.signed_angle_to(lee, Vector3.UP)
+	var lim := float(p.data.get("sheet", 0.45))
+	p.data.turn = move_toward(float(p.data.get("turn", 0.0)), clampf(a, -lim, lim), dt * 1.6)
+	var n := (j.foot as Vector3).cross(j.luff).normalized()
+	var push := w.dot(n)
+	p.data.blow = lerpf(float(p.data.get("blow", 0.0)), clampf(absf(push) * 0.16, 0.0, 1.0) * 0.8 * signf(push), 1.0 - exp(-dt * 4.0))
 
 
 static func _stretch(n: MeshInstance3D, a: Vector3, b: Vector3, w: float) -> void:
@@ -387,9 +440,9 @@ func _wind() -> Vector3:
 func _process(dt: float) -> void:
 	if dirty:
 		refresh()
-	if spars.is_empty() and crane.pulleys.is_empty() or G.player == null:
+	if spars.is_empty() and crane.pulleys.is_empty() and not lines.any(func(l: Build.Piece) -> bool: return l.data.role == "stay") or G.player == null:
 		return
-	var here := (get_parent() as Node3D).global_transform * (pivot(spars[0]) if not spars.is_empty() else crane.pulleys[0].xf.origin)
+	var here := (get_parent() as Node3D).global_transform * (pivot(spars[0]) if not spars.is_empty() else crane.pulleys[0].xf.origin if not crane.pulleys.is_empty() else lines[0].xf.origin)
 	var far := here.distance_squared_to(G.player.global_position)
 	if far > 40000.0:
 		return
@@ -406,6 +459,8 @@ func _process(dt: float) -> void:
 		_pose_spar(p, float(p.data.blow) if absf(float(p.data.blow)) > 0.02 else 0.02)
 	crane.pose(dt)
 	for p in lines:
+		if p.data.role == "stay" and p.data.has("sail"):
+			_swing_jib(p, w, dt)
 		_pose_line(p)
 
 
@@ -449,6 +504,17 @@ func force() -> Array:
 		f += q
 		heel += q.x
 		p.data.load = absf(c) * w.length() * a * 5.0
+	for p in lines:
+		if p.data.role != "stay" or not p.data.has("sail"):
+			continue
+		var j := jib(p)
+		var a: float = float(j.area) * float(p.data.get("up", 0.0))
+		if a < 0.05:
+			continue
+		var n := (j.foot as Vector3).cross(Vector3.UP).normalized()
+		var q := n * w.dot(n) * w.length() * a * 4.4
+		f += q
+		heel += q.x
 	return [h.global_basis * f, heel]
 
 
@@ -532,6 +598,8 @@ func title(p: Build.Piece) -> String:
 			"fall":
 				var m: Build.Piece = crane.master(p)
 				return crane.title(m) if m else name
+			"stay":
+				return name + (": натянут к мачте. Пришнуруй кливер, парусины %d" % ceili(float(jib(p).area) * 0.5) if not p.data.has("sail") else ". Кливер %s м², поднят на %d%%" % [G.fmt(jib(p).area), int(float(p.data.get("up", 0.0)) * 100.0)])
 			"steer":
 				return name + (" из железных тяг" if p.data.get("iron", false) else "")
 		return name
@@ -553,6 +621,8 @@ func line_acts(a: Acts, p: Build.Piece) -> void:
 			var m: Build.Piece = crane.master(p)
 			if m and m.data.has("len"):
 				crane.options(a, m)
+		"stay":
+			_stay_acts(a, p)
 		"halyard":
 			if s.data.has("sail"):
 				var up := float(s.data.get("up", 0.0))
@@ -572,6 +642,30 @@ func line_acts(a: Acts, p: Build.Piece) -> void:
 				pull(p, 0.12)
 				a._tire(0.7), true))
 			a.list.append(Acts.act("Потравить", "@turn", "take", 0.3, func() -> void: pull(p, -0.14), true))
+
+
+## Кливер: пришнуровать, поднять, подобрать.
+func _stay_acts(a: Acts, p: Build.Piece) -> void:
+	var b := G.player.bag
+	if not p.data.has("sail"):
+		if a.hand_id() == "sailcloth":
+			var n := ceili(float(jib(p).area) * 0.5)
+			a.list.append(Acts.act("Пришнуровать", "sailcloth", "put", 1.0, func() -> void:
+				if b.count("sailcloth") < n:
+					G.say("Нужно парусины: %d" % n, "bad")
+					return
+				b.take("sailcloth", n)
+				p.data.sail = {"n": n}
+				p.data.up = 0.0
+				dirty = true))
+		return
+	var up := float(p.data.get("up", 0.0))
+	if up < 0.99:
+		a.list.append(Acts.act("Поднять кливер", "rope", "take", 0.45, func() -> void: hoist(p, 0.2), true))
+	if up > 0.01:
+		a.list.append(Acts.act("Убрать кливер", "sailcloth", "take", 0.4, func() -> void: hoist(p, -0.25), true))
+		a.list.append(Acts.act("Подобрать", "rope", "take", 0.35, func() -> void: p.data.sheet = clampf(float(p.data.get("sheet", 0.45)) - 0.1, 0.12, 1.2), true))
+		a.list.append(Acts.act("Потравить", "@turn", "take", 0.3, func() -> void: p.data.sheet = clampf(float(p.data.get("sheet", 0.45)) + 0.1, 0.12, 1.2), true))
 
 
 ## За штурвалом под рукой только те канаты, что закреплены рядом.

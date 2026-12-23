@@ -7,11 +7,13 @@ static var _all: Dictionary = {}
 
 
 static func has(id: String) -> bool:
-	return id in ["pallet", "bale", "pulley", "hook", "hatchnet"]
+	return id in Fittings.FIGURES or id in ["slipway", "nest", "pallet", "bale", "pulley", "hook", "hatchnet"]
 
 
 static func size(id: String) -> Vector3:
-	return {"pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
+	if id in Fittings.FIGURES:
+		return Vector3(0.8, 1.3, 0.5)
+	return {"slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
 
 
 static func mesh(id: String) -> ArrayMesh:
@@ -20,6 +22,12 @@ static func mesh(id: String) -> ArrayMesh:
 		match id:
 			"pallet":
 				_pallet(s)
+			"slipway":
+				Fittings.slipway(s, Fittings.SLIP)
+			"nest":
+				Fittings.nest(s, {})
+			"figure_dragon", "figure_horse", "figure_eagle":
+				Fittings.figure(s, id, 0.8)
 			"bale":
 				_bale(s)
 			"pulley":

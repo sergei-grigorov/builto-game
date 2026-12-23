@@ -9,6 +9,8 @@ static var _look := {"id": -1, "t": 0, "d": {}}
 
 ## Полоз: длинное бревно или брус на земле, заметно наклонённое.
 static func rail(p: Build.Piece) -> bool:
+	if p.data.get("form", "") == "slipway":
+		return absf(p.xf.basis.x.y) > 0.03
 	return p.fix == "" and p.size.x > 1.4 and maxf(p.size.y, p.size.z) < 0.6 and absf(p.xf.basis.x.y) > 0.04 and absf(p.xf.basis.x.y) < 0.62 and G.build._grounded(p)
 
 
@@ -26,7 +28,7 @@ static func survey(id: int) -> Dictionary:
 		var p: Build.Piece = b.parts.get(i)
 		if p == null or p.folk > 0 or p.data.has("poly"):
 			continue
-		if Shaped.of(p.data):
+		if Shaped.of(p.data) and p.data.form != "slipway":
 			hull[i] = true
 		elif rail(p):
 			rails.append(i)

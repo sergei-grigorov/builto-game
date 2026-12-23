@@ -140,7 +140,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 					s.trims.append(p)
 				"bulk":
 					s.bulks.append(p)
-				"net", "hang", "rudder", "ballast", "bag", "grate":
+				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest":
 					s.other.append(p)
 				"deck":
 					s.decks.append(p)
@@ -163,6 +163,9 @@ static func _stations(s: Ship) -> void:
 		return
 	var rise := float(s.keel.data.get("rise", 1.0))
 	var far := [1e6, 1e6]
+	if s.keel.data.get("bow", 0) == 1:
+		# Округлый нос: перед штевнем обводы ещё полные.
+		s.stations.append({"x": L * 0.5 - clampf(L * 0.045, 0.35, 0.9), "w": float(s.keel.data.get("w", 1.0)) * 0.44, "h": rise * 0.985, "m": 1.9, "rake": RAKE * 0.75, "top": s.stations[-1].top})
 	s.stations.append({"x": L * 0.5, "w": 0.06, "h": rise, "m": 1.0, "rake": RAKE, "top": far})
 	if L < BIG:
 		s.stations.push_front({"x": -L * 0.5, "w": 0.06, "h": rise, "m": 1.0, "rake": -0.10, "top": far})
@@ -178,11 +181,12 @@ static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 	var k := clampf(x / (L * 0.5), -1.0, 1.0)
 	var big := L >= BIG
 	var a := absf(k)
-	var f := pow(1.0 - pow(a, 2.4), 0.8) if k > 0.0 else 1.0 - 0.34 * a * a if big else pow(1.0 - pow(a, 2.8), 0.75)
+	var round: bool = s.keel.data.get("bow", 0) == 1
+	var f := pow(1.0 - pow(a, 3.8), 0.55) if k > 0.0 and round else pow(1.0 - pow(a, 2.4), 0.8) if k > 0.0 else 1.0 - 0.34 * a * a if big else pow(1.0 - pow(a, 2.8), 0.75)
 	return {
 		"w": snappedf(maxf(w * f, 0.12), 0.01),
 		"h": snappedf(h * (1.0 + 0.10 * a * a + (0.10 * a * a * a if k > 0.0 else 0.06 * a * a)), 0.01),
-		"m": snappedf(lerpf(2.7, 1.25 if k > 0.0 or not big else 1.8, pow(a, 1.6)), 0.05),
+		"m": snappedf(lerpf(2.7, 2.1 if k > 0.0 and round else 1.25 if k > 0.0 or not big else 1.8, pow(a, 1.6)), 0.05),
 	}
 
 
@@ -190,17 +194,25 @@ static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 
 
 static func helps(id: String, t: Build.Piece) -> bool:
-	if id == "keel":
+	if id in ["keel", "slipway", "nest"]:
 		return true
 	if t == null or not (t.data.has("keel") or t.data.get("form", "") == "keel"):
 		return id in ["rib", "mast"]
-	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "sandbag", "ropeladder", "hatchnet"] or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
+	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "sandbag", "ropeladder", "hatchnet"] or id in Fittings.FIGURES or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
 
 
 static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:
 	if st.id == "keel":
 		return _plan_keel(st, hit, t, yaw + deg_to_rad(turn))
+	if st.id == "slipway":
+		return Fittings_dress(Fittings.plan_slip(hit, t, yaw + deg_to_rad(turn)), st.id)
 	var s := ship_of(t)
+	if st.id == "nest":
+		var o := Fittings.plan_nest(hit, t)
+		o.target = t
+		return Fittings_dress(o, st.id)
+	if s and st.id in Fittings.FIGURES:
+		return _finish(Fittings.plan_figure(s, st.id), t, st)
 	if st.id == "rib":
 		if s == null:
 			return _lone(st, hit, yaw, "Шпангоут ставят на киль")
@@ -254,6 +266,12 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 			out.bad = "Нужно досок: %d" % int(out.cost)
 		_dress(out, st.id)
 	return out
+
+
+static func Fittings_dress(o: Dictionary, id: String) -> Dictionary:
+	if o.has("data"):
+		_dress(o, id)
+	return o
 
 
 static func _finish(out: Dictionary, t: Build.Piece, st: Dictionary) -> Dictionary:
@@ -609,6 +627,17 @@ static func _plan_keel(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: flo
 	var y := top + 0.30
 	if t and t.v == null:
 		# На поперечные брёвна или полозья стапеля: киль ложится сверху.
+		if t.data.get("form", "") == "slipway":
+			# На стапеле киль ложится вдоль полозьев.
+			var d := (t.xf.basis.x * Vector3(1, 0, 1)).normalized()
+			b = Basis(d if d.dot(b.x) >= 0.0 else -d, Vector3.UP, (d if d.dot(b.x) >= 0.0 else -d).cross(Vector3.UP))
+			at = t.xf.origin + b.x * (at - t.xf.origin).dot(b.x)
+			for i in 9:
+				var p := at + b.x * size.x * (i / 8.0 - 0.5)
+				for id in G.build.structure.near(p, 1.2):
+					var g: Build.Piece = G.build.parts.get(id)
+					if g and g.data.get("form", "") == "slipway":
+						y = maxf(y, g.xf.origin.y + absf(g.xf.basis.x.y) * g.size.x * 0.5 + 0.24)
 		y = maxf(y, t.xf.origin.y + Mason.extent(t.xf.basis.orthonormalized(), t.size, Vector3.UP) + 0.01)
 	var data := default_data(st)
 	data.legs = snappedf(y - low, 0.05)
@@ -639,7 +668,7 @@ static func _plan_rib(st: Dictionary, hit: Dictionary, s: Ship) -> Dictionary:
 	for p in s.ribs:
 		if absf(float(p.data.x) - x) < GAP - 0.02:
 			bad = "Тесно: между шпангоутами нужно полметра"
-	if absf(x) > L * 0.5 - 0.2:
+	if absf(x) > L * 0.5 - (clampf(L * 0.045, 0.35, 0.9) + 0.4 if s.keel.data.get("bow", 0) == 1 and x > 0.0 else 0.2):
 		bad = "Здесь киль кончается"
 	var k := float(st.get("k", 2))
 	var w := float(s.keel.data.get("w", rib_half(k)))
@@ -712,6 +741,8 @@ static func _plan_mast(st: Dictionary, hit: Dictionary, t: Build.Piece, s: Ship,
 		return {"yard": true, "xf": Transform3D(up, (hit.position as Vector3) + Vector3(0, size.x * 0.5 - (0.5 if t == null else 0.0), 0)), "size": size, "target": t, "data": {}, "bad": "" if ok or t == null and (hit.normal as Vector3).y > 0.7 else "Мачту ставят торчком", "why": "Столб" if t == null else "Мачта на палубу: в сильный ветер может упасть"}
 	var q := s.xf.affine_inverse() * (hit.position as Vector3)
 	var L := s.len()
+	if q.x > L * 0.44 and not s.ribs.is_empty():
+		return Fittings.plan_sprit(s, size)
 	var x := clampf(q.x, -L * 0.42, L * 0.42)
 	for p in s.ribs:
 		if absf(float(p.data.x) - x) < 0.32:

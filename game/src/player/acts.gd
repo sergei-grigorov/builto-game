@@ -1466,6 +1466,15 @@ func _o_ship_part(q: Build.Piece) -> void:
 	var form: String = q.data.get("form", "")
 	if form != "":
 		label = {"skin": "Обшивка", "deck": "Палуба", "inner": "Внутренняя обшивка", "trim": "Накладная доска", "port": "Пушечный люк", "bulk": "Переборка", "net": "Ванты", "hang": "Трап", "ballast": "Балласт", "bag": "Мешок с песком"}.get(form, label)
+	if form == "keel" and hand_id() == "" :
+		var sh := Yard.ship_of(q)
+		if sh and sh.skins.is_empty():
+			var full: bool = q.data.get("bow", 0) == 1
+			label += ". Нос %s" % ("округлый" if full else "острый")
+			list.append(act("Нос острее" if full else "Нос полнее", "@turn", "", 0.0, func() -> void:
+				q.data.bow = 0 if full else 1
+				Yard.touch()
+				G.say("Нос будет " + ("острым: судно ходче" if full else "округлым: больше места и плавучести"), "ok")))
 	if form == "port" or q.data.get("door", false):
 		var open: bool = q.data.get("open", false)
 		list.append(act("Закрыть" if open else "Открыть", "@hand", "take", 0.3, func() -> void:

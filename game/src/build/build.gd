@@ -710,7 +710,7 @@ func _round(item: String) -> bool:
 ## turn - четверти и доли поворота в градусах, tilt - номер наклона.
 func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: int, free: bool, pose := 0, assist := false) -> Dictionary:
 	var near := piece_at(hit.collider, hit.shape) if Camp.aimed == null else Camp.aimed
-	if Yard.helps(st.id, near):
+	if Yard.helps(st.id, near) and not (st.id == "yard"):
 		var y := Yard.plan(st, hit, near, cam_yaw, turn)
 		if not y.is_empty():
 			return y
@@ -823,6 +823,11 @@ func _plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: i
 
 ## Рея ложится поперёк мачты с той стороны, где стоишь; гик торчит от мачты к тебе.
 func _plan_spar(id: String, size: Vector3, pos: Vector3, n: Vector3, target: Piece) -> Dictionary:
+	if id == "yard" and target and target.data.get("step", "") == "bow":
+		var ax := target.xf.basis.x.normalized()
+		var s2 := ax.cross(Vector3.UP).normalized()
+		var on := target.xf.origin + ax * clampf((pos - target.xf.origin).dot(ax), 0.0, target.size.x * 0.44)
+		return {"xf": Transform3D(Basis(s2, Vector3.UP, s2.cross(Vector3.UP)), on - Vector3(0, target.size.y * 0.5 + size.y * 0.5 + 0.05, 0)), "size": size, "target": target}
 	if target == null or not Rig.upright(target):
 		return {"xf": Transform3D(Basis.IDENTITY, pos + n * 0.2), "size": size, "target": target, "bad": "Наведись на мачту: бревно, поставленное торчком"}
 	var o := target.xf.origin

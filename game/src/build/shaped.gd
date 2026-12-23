@@ -278,6 +278,12 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			_bag(s, data)
 		"grate":
 			Props.lattice(s, size.x, size.z, 0.05)
+		"slipway":
+			Fittings.slipway(s, size)
+		"nest":
+			Fittings.nest(s, data)
+		"figure":
+			Fittings.figure(s, data.kind, float(data.get("k", 1.0)))
 	if data.has("paint"):
 		# Краска ложится поверх рисунка дерева.
 		var c := Color(str(data.paint))
@@ -570,9 +576,11 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 				var turn := Basis(Vector3.UP, 1.75 if p.data.get("open", false) else 0.0)
 				var c := o + turn * Vector3(0, 0, DOOR.x * 0.5)
 				out.append(_hull_of(c, c + Vector3(0, DOOR.y, 0), turn * Vector3(0.03, 0, 0), turn * Vector3(0, 0, DOOR.x * 0.5)))
+		"nest":
+			out = Fittings.nest_shapes()
 		"net", "hang":
 			pass  # по ним лезут, а не упираются
-		"rudder", "ballast", "bag", "grate":
+		"rudder", "ballast", "bag", "grate", "slipway", "figure":
 			var b := BoxShape3D.new()
 			b.size = p.size
 			if p.data.form == "rudder":
@@ -619,6 +627,8 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return 0.04 * float(data.get("k", 5))  # 60 кг на камень
 		"bag":
 			return 0.8
-		"grate":
+		"grate", "figure", "nest":
 			return 0.12
+		"slipway":
+			return 0.7
 	return size.x * size.z * THICK
