@@ -1,0 +1,92 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "core",
+      "displayName": "Ядро с проверками памяти",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/core",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILTO_SANITIZE": "ON"
+      }
+    },
+    {
+      "name": "bridge-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILTO_BUILD_TESTS": "OFF",
+        "BUILTO_BUILD_BRIDGE": "ON",
+        "GODOTCPP_TARGET": "template_debug"
+      }
+    },
+    {
+      "name": "bridge-linux",
+      "displayName": "Связка для Linux",
+      "inherits": "bridge-base"
+    },
+    {
+      "name": "bridge-android-arm64",
+      "displayName": "Связка для Android arm64",
+      "inherits": "bridge-base",
+      "toolchainFile": "$env{ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-24",
+        "ANDROID_STL": "c++_static",
+        "ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES": "ON"
+      }
+    },
+    {
+      "name": "bridge-android-release",
+      "displayName": "Связка для выпуска Android arm64",
+      "inherits": "bridge-base",
+      "toolchainFile": "$env{ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "GODOTCPP_TARGET": "template_release",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-24",
+        "ANDROID_STL": "c++_static",
+        "ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "bridge-android-release",
+      "configurePreset": "bridge-android-release"
+    },
+    {
+      "name": "core",
+      "configurePreset": "core"
+    },
+    {
+      "name": "bridge-linux",
+      "configurePreset": "bridge-linux"
+    },
+    {
+      "name": "bridge-android-arm64",
+      "configurePreset": "bridge-android-arm64"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "core",
+      "configurePreset": "core",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    }
+  ]
+}
