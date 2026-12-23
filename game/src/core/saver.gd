@@ -56,6 +56,7 @@ func save() -> void:
 	for k: Vector3i in G.world.edited():
 		chunks[k] = G.world.save_chunk(k)
 	st.chunks = chunks
+	st.ores = Ores.store()
 	st.water = G.world.save_water()
 	var f := FileAccess.open(path + "/world.tmp", FileAccess.WRITE)
 	if f == null:

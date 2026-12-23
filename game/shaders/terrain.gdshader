@@ -62,7 +62,8 @@ void fragment() {
 			float vein = clamp((UV.y - 1.0) * 2.5, 0.0, 1.0) * step(UV.y, 1.5);
 			float ore = vein + nz.x * 0.9 - 0.40;
 			vec3 pure = clamp(vec3(1.0) + (tint - 1.0) / max(vein, 0.40), 0.0, 2.6);
-			tint = vein > 0.04 ? mix(vec3(1.0), pure, clamp(ore / max(fwidth(ore), 0.0001) + 0.5, 0.0, 1.0)) : tint;
+			// Сама руда сидит кусками, а порода вокруг лишь чуть подкрашена ею.
+			tint = vein > 0.04 ? mix(vec3(1.0), pure, 0.16 * clamp(ore / max(fwidth(ore), 0.0001) + 0.5, 0.0, 1.0)) : tint;
 		} else if (sand && !rock) {
 			if (UV2.x > 1.3) q = mix(vec3(0.93, 0.96, 1.0), vec3(0.82, 0.88, 0.97), clamp((0.86 - q.g) * 4.0, 0.0, 1.0));
 		} else if (!rock) {

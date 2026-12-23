@@ -115,6 +115,12 @@ func crack(power: float, at: Vector3) -> bool:
 	G.snd.any("pick", 3, at)
 	Fx.burst(at, Color("a5a09c"), 9, 2.4, 0.05)
 	var k := big()
+	if st.has("ore"):
+		if notch.w < 2.6 or is_queued_for_deletion():
+			return false
+		G.flora.rubble(global_position, {st.ore: Ores.worth(0.5), "stone": 1})
+		queue_free()
+		return true
 	if notch.w < 4.0 * maxf(1.0, k * k * 0.7) or is_queued_for_deletion():
 		return false
 	if k > 1.3:

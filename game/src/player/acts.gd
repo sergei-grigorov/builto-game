@@ -6,8 +6,8 @@ extends Node3D
 const REACH := 3.4
 const EARTH: Dictionary = {
 	1: ["dirt", 0.12], 2: ["dirt", 0.12], 3: ["sand", 0.12], 4: ["clay", 0.10], 5: ["gravel", 0.11], 6: ["stone", 0.10], 7: ["snow", 0.12],
-	8: ["coal", 0.05], 9: ["ore_copper", 0.055], 10: ["ore_tin", 0.055], 11: ["ore_iron", 0.055], 12: ["ore_gold", 0.09], 13: ["sulfur", 0.06],
-	14: ["saltpeter", 0.06], 15: ["basalt", 0.11], 16: ["limestone", 0.10], 17: ["ice", 0.11], 18: ["dirt", 0.12], 19: ["mud", 0.12], 21: ["dirt", 0.12], 22: ["crystal", 0.08]}
+	8: ["stone", 0.16], 9: ["stone", 0.16], 10: ["stone", 0.16], 11: ["stone", 0.16], 12: ["stone", 0.16], 13: ["stone", 0.16],
+	14: ["stone", 0.16], 15: ["basalt", 0.11], 16: ["limestone", 0.10], 17: ["ice", 0.11], 18: ["dirt", 0.12], 19: ["mud", 0.12], 21: ["dirt", 0.12], 22: ["stone", 0.16]}
 const MAT_NAME: Array[String] = ["", "Дёрн", "Земля", "Песок", "Глина", "Гравий", "Камень", "Снег", "Угольный пласт", "Медная жила", "Оловянная жила", "Железная жила", "Золотая жила", "Сера", "Селитра", "Базальт", "Известняк", "Лёд", "Пашня", "Ил", "Коренная порода", "Плотная земля", "Кристаллы"]
 
 var list: Array[Dictionary] = []
@@ -95,10 +95,11 @@ func _process(dt: float) -> void:
 	# Валун живёт только в руках: взялся за другое - положил.
 	for i in Bag.SIZE:
 		if i != p.bag.sel and p.bag.slots[i].get("id", "") == "boulder":
+			var was := p.bag.slots[i]
 			p.bag.slots[i] = {}
 			p.bag.touch()
 			var f := p.look() * Vector3(1, 0, 1)
-			G.loose.drop({"id": "boulder", "n": 1}, p.eye() + f.normalized() * 0.9 + Vector3(0, -0.7, 0), Vector3.DOWN * 0.1)
+			G.loose.drop(_stone_of(was), p.eye() + f.normalized() * 0.9 + Vector3(0, -0.7, 0), Vector3.DOWN * 0.1)
 	if _tick < 0.0 or dirty:
 		_tick = 0.09
 		dirty = false
@@ -630,7 +631,7 @@ func _split_rock(it: Dictionary, power: float) -> void:
 
 
 ## Небольшой валун можно поднять обеими руками: унести, поставить, бросить, расколоть им другой.
-func _lift(what: Callable) -> void:
+func _lift(what: Callable, st := {}) -> void:
 	var b := G.player.bag
 	if b.weight() + Items.weight({"id": "boulder", "n": 1}) > Bag.LIMIT:
 		G.say("Слишком тяжело: выложи что-нибудь", "bad")
@@ -646,16 +647,25 @@ func _lift(what: Callable) -> void:
 			return
 		b.sel = empty
 	what.call()
-	b.slots[b.sel] = {"id": "boulder", "n": 1}
+	b.slots[b.sel] = _stone_of(st)
 	b.touch()
 	_tire(4.0)
 	G.snd.ui("take", -2.0)
 	G.game.learn_item("boulder")
 
 
+## Глыба без следов ударов, но со своей рудой и размером.
+static func _stone_of(st: Dictionary) -> Dictionary:
+	var out := {"id": "boulder", "n": 1}
+	for k: String in ["ore", "s"]:
+		if st.has(k):
+			out[k] = st[k]
+	return out
+
+
 func _o_boulder() -> void:
 	var p := G.player
-	label = "Валун в руках"
+	label = "Кусок в руках: " + Items.title(p.bag.hand().ore).to_lower() if p.bag.hand().has("ore") else "Валун в руках"
 	var goal := Callable()
 	var at: Vector3 = hit.get("position", p.eye())
 	if not hit.is_empty():
@@ -680,7 +690,7 @@ func _o_boulder() -> void:
 				h.k = float(h.get("k", 0.0)) + G.rng.randf_range(0.05, 0.14)
 				if h.k >= 1.0:
 					p.bag.use_hand()
-					G.flora.rubble(at, {"stone": 3})
+					G.flora.rubble(at, {h.ore: Ores.worth(0.5)} if h.has("ore") else {"stone": 3})
 					G.say("Твой валун тоже раскололся"), true))
 	list.append(act("Бросить", "boulder", "throw", 0.9, func() -> void: _hurl(7.5)))
 	list.append(act("Положить", "@down", "put", 0.6, func() -> void: _hurl(0.0)))
@@ -698,7 +708,7 @@ func _hurl(v: float) -> void:
 	var wall := G.ray(p.eye(), at + dir * 0.3, G.SOLID)
 	if not wall.is_empty():
 		at = (wall.position as Vector3) + (wall.normal as Vector3) * 0.4
-	var b := G.loose.spawn({"id": "boulder", "n": 1}, Transform3D(Basis(Vector3.UP, p.yaw), at), dir * v + Vector3(0, v * 0.22, 0) + p.velocity * 0.6)
+	var b := G.loose.spawn(_stone_of(h), Transform3D(Basis(Vector3.UP, p.yaw), at), dir * v + Vector3(0, v * 0.22, 0) + p.velocity * 0.6)
 	b.notch.w = float(h.get("k", 0.0)) * 4.0
 	if v > 0.0:
 		_tire(4.0)
@@ -719,6 +729,8 @@ func _o_loose(b: LooseItem) -> void:
 		label += ", " + Food.note(st)
 	var k := hand_kind()
 	if d.get("heavy", false):
+		if st.has("ore"):
+			label = "Крупный кусок: %s" % Items.title(st.ore).to_lower()
 		if k in ["pick", "hammer"]:
 			list.append(act("Колоть", hand_id(), "chop", 0.85, func() -> void:
 				_tire(1.8)
@@ -728,7 +740,7 @@ func _o_loose(b: LooseItem) -> void:
 		if b.big() > 1.3:
 			label = "Глыба: расколи киркой"
 			return
-		list.append(act("Поднять", "boulder", "take", 0.8, func() -> void: _lift(b.queue_free)))
+		list.append(act("Поднять", "boulder", "take", 0.8, func() -> void: _lift(b.queue_free, b.st)))
 		return
 	_o_heap(b)
 	var long: bool = not d.get("shape", false) and d.has("part") and d.part.stuff == "wood" and not d.part.get("real", false) and b.size().x > 0.7 and d.part.size.y > 0.15
@@ -955,6 +967,12 @@ func _spill(at: Vector3) -> void:
 func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
 	var k := hand_kind()
 	var hard := BuiltoWorld.material_hardness(m)
+	if Ores.is_ore(m):
+		var q := Ores.aimed(G.world, at)
+		if not q.is_empty():
+			label = "%s в породе%s" % [Ores.KIND[q.m][3], ", крупный кусок" if float(q.s) > 0.35 else ""]
+			if k == "pick" and hand_tool().hard >= hard:
+				list.append(act("Выбить", hand_id(), "chop", clampf(0.55 + hard * 0.9 / float(hand_tool().power), 0.5, 1.1), func() -> void: _pry(q, at, n), true))
 	var can: float = {"shovel": 0.30, "pick": 0.0, "hammer": 0.2}.get(k, 0.12)
 	if k == "pick":
 		can = hand_tool().hard
@@ -975,6 +993,25 @@ func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
 	elif k == "shovel":
 		t = 0.80 / pow(pw, 0.25)
 	list.append(act("Копать" if k != "pick" or hard < 0.3 else "Долбить", hand_id() if k != "" else "@hand", {"pick": "chop", "": "scoop"}.get(k, "dig"), t, func() -> void: _dig(at, n, can, pw), true))
+
+
+## Выбить кусок руды: мелкий выскакивает с удара, крупный - с третьего.
+var _pried: Dictionary = {}
+
+
+func _pry(q: Dictionary, at: Vector3, n: Vector3) -> void:
+	_tire(1.8)
+	G.player.bag.wear_hand()
+	G.snd.any("pick", 3, at)
+	Fx.burst(at, Ores.KIND[q.m][1], 7, 2.4, 0.04)
+	_pried[q.c] = int(_pried.get(q.c, 0)) + 1
+	var need := 3 if float(q.s) > 0.35 else 2 if float(q.s) > 0.2 else 1
+	bar = 1.0 - float(_pried[q.c]) / need
+	if _pried[q.c] < need:
+		return
+	_pried.erase(q.c)
+	Ores.drop(q, at + n)
+	G.terrain.dig(q.p, float(q.s) * 0.55, 1.0)
 
 
 func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:

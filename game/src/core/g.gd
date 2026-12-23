@@ -232,6 +232,12 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 	if d.get("shape", false):
 		mi.mesh = Shaped.mesh(st.id, Yard.size_of(st), Yard.default_data(st))
 		return mi
+	if st.has("ore"):
+		mi.mesh = Ores.lump(st.ore)
+		return mi
+	if Ores.IDS.has(st.id):
+		mi.mesh = Ores.piece(st.id)
+		return mi
 	var k: float = d.get("dark", 1.0)
 	if k < 1.0:
 		k = lerpf(k, 1.0, 0.45)

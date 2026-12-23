@@ -179,12 +179,14 @@ func _build(items: Array, chunk: Variant = null) -> void:
 			var a: Array = w.build_part(q[0]) if q[1] else w.build_chunk(q[0])
 			var mesh: ArrayMesh = null
 			var shape: ConcavePolygonShape3D = null
+			var ore: ArrayMesh = null
 			if not a.is_empty():
 				mesh = _mesh(a)
 				shape = ConcavePolygonShape3D.new()
 				shape.set_faces(a[2])
+				ore = Ores.build(w, Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0), a)
 			_lock.lock()
-			batch.got.append([q[0], q[1], q[2], mesh, shape])
+			batch.got.append([q[0], q[1], q[2], mesh, shape, ore])
 			batch.left -= 1
 			if batch.left == 0:
 				_done.append(batch)
@@ -285,7 +287,7 @@ func _apply(batch: Dictionary) -> bool:
 			if not q.parts.has(k):
 				q.parts[k] = {"mi": null, "body": null}
 			q = q.parts[k]
-		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4])
+		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4], g[5])
 		any = any or g[3] != null
 	# Пока не готовы все восемь частей, видна прежняя целая сетка.
 	for g: Array in batch.got:
@@ -301,7 +303,7 @@ func _apply(batch: Dictionary) -> bool:
 	return any
 
 
-func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: ConcavePolygonShape3D) -> void:
+func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: ConcavePolygonShape3D, ore: ArrayMesh = null) -> void:
 	if mesh == null:
 		_free_piece(q)
 		return
@@ -311,6 +313,15 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: ConcavePolygonSh
 		Shade.cast(q.mi, false)
 		add_child(q.mi)
 	q.mi.mesh = mesh
+	for n: Node in q.mi.get_children():
+		n.queue_free()
+	if ore:
+		var o := MeshInstance3D.new()
+		o.mesh = ore
+		o.material_override = G.mat("solid")
+		o.visibility_range_end = 46.0
+		Shade.cast(o, false)
+		q.mi.add_child(o)
 	var mats: Array = mesh.get_meta("mats")
 	for i in mats.size():
 		q.mi.set_surface_override_material(i, G.mat(mats[i]))
@@ -473,8 +484,13 @@ func _col_ready(c: Vector2i) -> bool:
 
 
 func dig(p: Vector3, r: float, hard: float, squash := 1.0) -> Dictionary:
+	var ores := Ores.around(G.world, p, r + 0.35)
 	var d: Dictionary = G.world.dig(p, r, hard, squash)
 	if not (d.chunks as Array).is_empty():
+		# Кусок, вокруг которого не осталось породы, вываливается.
+		for q in ores:
+			if G.world.density(q.p) < -float(q.s) * 0.3:
+				Ores.drop(q, G.player.eye() if G.player else p)
 		refresh(d)
 		G.build.ground_changed(p, r + 1.5)
 		G.water.flood(p, r + 1.0)
