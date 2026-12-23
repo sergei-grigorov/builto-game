@@ -52,14 +52,14 @@ func _run() -> void:
 		vp.add_child(root_n)
 		var d: Dictionary = Items.get_def(id)
 		var mn: String = d.get("m", id)
-		if G.mesh(mn) == null:
+		if not Props.has(id) and G.mesh(mn) == null:
 			print("нет модели ", id, " ", mn)
 			root_n.free()
 			continue
 		var mi: MeshInstance3D = G.item_model({"id": id, "n": 1}, root_n) if id != "flame" else G.model("flame", root_n)
 		var kind: String = d.get("tool", {}).get("kind", "")
 		var b := Basis.from_euler(Vector3(0, 0.62, 0))
-		if kind in ["axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "sickle", "spear", "paddle", "rod"] or id == "torch":
+		if kind in ["axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "sickle", "spear", "paddle", "rod"] or id in ["torch", "brush", "brand"]:
 			b = Basis(Vector3(0, 0, 1), -0.72) * Basis(Vector3.UP, 1.25)
 		elif kind in ["gun", "bow"]:
 			b = Basis(Vector3(0, 0, 1), 0.6) * Basis(Vector3.UP, 1.35)
