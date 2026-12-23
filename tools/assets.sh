@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Собирает всё, что не хранится в репозитории: модели, картинки, звуки, шрифт, значки, заставку.
 # Звуки и шрифт открытые (CC0 и OFL), их контрольные суммы закреплены. Остальное строит код из tools/art.
-#   tools/assets.sh models   модели, картинки мира и интерфейса (нужны python bpy, numpy, scipy, scikit-image, opencv)
+#   tools/assets.sh models   модели, картинки мира и интерфейса (нужны python bpy, numpy, scipy, scikit-image, opencv, cairocffi)
 #   tools/assets.sh audio    звуки (нужен ffmpeg)
 #   tools/assets.sh pictures значки и заставка (нужны собранная связка для Linux, xvfb и Vulkan)
 set -euo pipefail
@@ -25,6 +25,7 @@ models() {
     take 'https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf' "$root/game/assets/fonts/Montserrat.ttf" ef2306ad45ba56fcc5c30ea7d9f0ddab
     python3 "$root/tools/art/build.py" "$src/models"
     python3 "$root/tools/art/paint.py" "$root/game/assets/tex"
+    python3 "$root/tools/art/ground.py" "$root/art/pictures" "$root/game/assets/tex"
     python3 "$root/tools/art/ui.py" "$root/art/pictures" "$root/game/assets/ui"
     python3 "$root/tools/tex_import.py" "$root/game"
     "$godot" --headless --path "$root/game" --script res://tools/import_models.gd -- "$src/models"

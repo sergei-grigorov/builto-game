@@ -6,11 +6,12 @@ import numpy as np
 
 from rig import turn
 from sdf import Shape
-from lib import Mesh, hx, n3, rot, ss
+from lib import TIMBER, Mesh, hx, n3, rot, ss
 
 WOOD = (0xC98F52, 0xDDAE6E, 0xAE7840)
 BARK = (0x8F5C36, 0xA87142, 0x6A4329)
 CUT = 0xF2C884
+TIMBER.update([*WOOD, 0x7A5638])
 ROPE = (0xE4CD9A, 0xC9AF78)
 STONE = 0xA8ACB2
 def split(V, N, F, f):
@@ -603,7 +604,7 @@ def log_mesh(cols, r=0.5, peeled=False, lod=0):
         q = a + (b - a) * v
         return q if peeled else q + (c - q) * 0.5 * (k % 2)
 
-    m.tube([[-0.5 + i / seg, 0, 0] for i in range(seg + 1)], [r * (0.97 + 0.03 * (i % 2)) for i in range(seg + 1)], n, col, ridge=0.0 if peeled else 0.035)
+    m.tube([[-0.5 + i / seg, 0, 0] for i in range(seg + 1)], [r * (0.97 + 0.03 * (i % 2)) for i in range(seg + 1)], n, col, ridge=0.0 if peeled else 0.035, kind=0 if peeled else 17)
     m.rings([-0.5, 0, 0], [-1, 0, 0], r * 0.97, n)
     m.rings([0.5, 0, 0], [1, 0, 0], r * 0.97, n)
     return m
@@ -612,6 +613,12 @@ def log_mesh(cols, r=0.5, peeled=False, lod=0):
 def unit(col, seed=1, bev=0.05, stripes=False):
     """Кубик 1x1x1 с фаской - для брусьев и досок фаска задаётся по короткой стороне при вставке."""
     return Mesh(seed).box([0, 0, 0], [1, 1, 1], col, bev=bev)
+
+
+def grained(m, kind):
+    for U in m.U:
+        U[:, 0] = kind
+    return m
 
 
 def slab(size, col, seed=1, bev=0.10, var=0.03):
@@ -829,7 +836,8 @@ def furniture():
 def parts():
     """Детали построек, приведённые к кубу 1x1x1."""
     PE = (WOOD[0], WOOD[1], WOOD[2])
-    o = {"p_log": log_mesh(BARK), "p_log1": log_mesh(BARK, lod=1), "p_peeled": log_mesh(PE, peeled=True), "p_peeled1": log_mesh(PE, peeled=True, lod=1), "p_birch": log_mesh((0xE6DFD2, 0xF2EDE2, 0x8A8078))}
+    o = {"p_log": log_mesh(BARK), "p_log1": log_mesh(BARK, lod=1), "p_peeled": log_mesh(PE, peeled=True), "p_peeled1": log_mesh(PE, peeled=True, lod=1), "p_birch": log_mesh((0xE6DFD2, 0xF2EDE2, 0xD8D0C2))}
+    grained(o["p_birch"], 20)
     o["p_beam"] = slab([2.0, 0.2, 0.2], WOOD[1])
     o["p_plank"], o["p_plank2"] = slab([2.0, 0.05, 0.25], WOOD[1], 2), slab([2.0, 0.05, 0.25], WOOD[0], 5)
     o["p_plank_dark"] = slab([2.0, 0.05, 0.25], 0x7A5638, 5)
