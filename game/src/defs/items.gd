@@ -163,7 +163,6 @@ static func _raw() -> void:
 	_add("bullet", "Пули", 0.05, "raw", {"st": 60})
 	_add("coin", "Монеты", 0.01, "raw", {"st": 999})
 	_add("salt", "Соль", 0.3, "raw", {"st": 50})
-	_add("fuel", "Горючее", 0.8, "raw", {"fuel": 300, "hot": 900})
 	_add("rot", "Гниль", 0.2, "raw", {"m": "mud", "st": 50})
 	_add("seeds", "Семена", 0.05, "raw", {"st": 50})
 	for q: Array in [["wheat", "Семена пшеницы"], ["cabbage", "Семена капусты"], ["rice", "Семена риса"], ["tea", "Семена чая"], ["melon", "Семена арбуза"]]:
@@ -352,7 +351,6 @@ static func _machines() -> void:
 	_add("crank", "Коленвал", 5.0, "machine")
 	_add("boiler", "Паровой котёл", 16.0, "machine")
 	_fix("helm", "Штурвал", 7.0, Vector3(0.5, 1.4, 0.3))
-	_fix("seat", "Кабина", 10.0, Vector3(0.56, 1.0, 0.96), {"fix": "helm", "mesh": "f_seat"})
 	_fix("sail", "Парус на мачте", 9.0, Vector3(0.18, 4.5, 0.18))
 	_fix("anchor", "Якорь", 20.0, Vector3(0.5, 0.65, 0.12), {"stuff": "metal"})
 	_fix("cannon", "Пушка", 60.0, Vector3(0.56, 0.6, 1.0), {"stuff": "metal"})
@@ -360,5 +358,3 @@ static func _machines() -> void:
 	_fix("paddlewheel", "Гребное колесо", 18.0, Vector3(1.7, 1.7, 1.0))
 	_fix("propeller", "Винт", 6.0, Vector3(1.8, 0.24, 0.2))
 	_fix("frame_steam", "Рама паровой машины", 20.0, Vector3(1.4, 0.9, 0.56), {"fix": "engine", "mesh": "f_engine_steam", "stuff": "metal", "needs": {"boiler": 1, "cylinder": 1, "piston": 1, "crank": 1, "pipe": 2, "gear": 2}, "force": 9000.0})
-	_fix("frame_fuel", "Рама мотора", 14.0, Vector3(0.9, 0.72, 0.42), {"fix": "engine", "mesh": "f_engine_fuel", "stuff": "metal", "needs": {"cylinder": 3, "piston": 3, "crank": 1, "wire": 3, "gear": 2}, "force": 15000.0})
-	_part("wing", "Крыло", "cloth", Vector3(2.0, 0.16, 1.2), "p_wing", {"m": "p_wing", "st": 5, "p": {"carry": 0.5, "wing": true}})

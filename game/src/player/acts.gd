@@ -1566,17 +1566,15 @@ func _o_engine(q: Build.Piece) -> void:
 				G.snd.at("metal", q.xf.origin)))
 		return
 	var fuel: float = q.data.get("fuel", 0.0)
-	label += ": собран, топлива на " + _span(fuel)
-	var steam := q.item == "frame_steam"
+	label += ": собрана, топлива на " + _span(fuel)
 	var h := hand_id()
-	var ok: bool = h in ["coal", "charcoal", "firewood"] if steam else h == "fuel"
-	if ok:
+	if h in ["coal", "charcoal", "firewood"]:
 		list.append(act("Заправить", h, "put", 0.5, func() -> void:
-			q.data.fuel = float(q.data.get("fuel", 0.0)) + {"coal": 150.0, "charcoal": 100.0, "firewood": 60.0, "fuel": 160.0}[h]
+			q.data.fuel = float(q.data.get("fuel", 0.0)) + {"coal": 150.0, "charcoal": 100.0, "firewood": 60.0}[h]
 			b.use_hand()
 			G.snd.at("metal", q.xf.origin, -6.0), true))
 	elif fuel <= 0.0:
-		label += ". Нужен " + ("уголь или дрова" if steam else "бак горючего")
+		label += ". Нужен уголь или дрова"
 
 
 # --- примерка и установка

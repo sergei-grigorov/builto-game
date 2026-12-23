@@ -374,7 +374,7 @@ func _look_of(n: String) -> Array:
 		"belt":
 			return [p.bag.left, p.bag.slots.slice(0, 6), p.bag.sel, snappedf(minf(_sel_t, 0.6), 0.05), _got.is_empty()]
 		"main":
-			var q: Array = [snappedf(_main_scale, 0.004), _hold.keys(), p.in_water, p.vehicle != null and p.vehicle._wing > 0.0]
+			var q: Array = [snappedf(_main_scale, 0.004), _hold.keys(), p.in_water]
 			for x: Dictionary in a.list.slice(0, 5):
 				q.append([x.n, x.ic])
 			return q
@@ -644,7 +644,7 @@ func _main() -> void:
 		var on := _hold.has(q[1])
 		Kit.put(_c, "round_on" if on else "round", q[0], 0.37, Color(1, 1, 1, 0.94))
 		var g: String = q[1]
-		if G.player.in_water or G.player.vehicle and G.player.vehicle._wing > 0.0:
+		if G.player.in_water:
 			g = "up" if g == "jump" else "down"
 		Kit.glyph(_c, g, q[0] + Vector2(0, 1), 0.95, Kit.BROWN)
 	for i in range(1, mini(5, acts.list.size())):

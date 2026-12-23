@@ -5,6 +5,7 @@ render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled, depth_draw_
 #include "dry.gdshaderinc"
 
 global uniform vec4 sea;
+uniform vec2 part = vec2(-10000.0, 10000.0); // отсек: границы вдоль киля
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 
 varying vec3 w;
@@ -14,7 +15,8 @@ void vertex() {
 }
 
 void fragment() {
-	if (!hold(0, w)) discard;
+	float along = (hull_inv[0] * vec4(w, 1.0)).x;
+	if (along < part.x || along > part.y || !hold(0, w)) discard;
 	vec2 q = w.xz * 0.30;
 	float a = texture(noise_map, q + vec2(sea.y * 0.05, sea.y * 0.03)).g - texture(noise_map, q * 0.8 - vec2(sea.y * 0.04, 0.0)).g;
 	vec3 c = mix(vec3(0.110, 0.470, 0.500), vec3(0.06, 0.17, 0.34), sea.z);

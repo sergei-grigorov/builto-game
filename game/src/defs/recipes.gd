@@ -99,13 +99,9 @@ static func setup() -> void:
 	_r("yard", 1, {"log": 1, "rope": 1}, "workbench", 4.0, {"tool": "axe"})
 	_r("boom", 1, {"log": 1, "rope": 1}, "workbench", 4.0, {"tool": "axe"})
 	_r("paddlewheel", 1, {"plank": 8, "ingot_iron": 1, "nails": 10}, "workbench", 7.0)
-	_r("wing", 1, {"stick": 6, "cloth": 4, "wire": 1}, "workbench", 6.0)
 	_r("saddle", 1, {"leather": 4, "rope": 2}, "workbench", 5.0)
-	_r("seat", 1, {"plank": 4, "leather": 2, "wire": 1, "nails": 8}, "workbench", 6.0)
 	_r("gunpowder", 6, {"saltpeter": 2, "sulfur": 1, "charcoal": 1}, "workbench", 4.0)
 	_r("medicine", 1, {"herb": 4, "honey": 1, "flask": 1}, "workbench", 4.0)
-	_r("fuel", 2, {"resin": 3, "flask": 2}, "workbench", 4.0)
-	_r("fuel", 1, {"corn": 4, "flask": 1}, "workbench", 6.0)
 	# Станок и сушильня.
 	_r("thread", 4, {"flax": 2}, "loom", 2.0)
 	_r("thread", 4, {"cotton": 2}, "loom", 2.0)
@@ -187,4 +183,3 @@ static func setup() -> void:
 	_r("boiler", 1, {"ingot_copper": 6, "nails": 12}, "anvil", 8.0, {"tool": "hammer"})
 	_r("propeller", 1, {"plank": 3, "ingot_steel": 1}, "anvil", 6.0, {"tool": "hammer"})
 	_r("frame_steam", 1, {"ingot_iron": 5, "nails": 10}, "anvil", 8.0, {"tool": "hammer"})
-	_r("frame_fuel", 1, {"ingot_steel": 4, "nails": 10}, "anvil", 8.0, {"tool": "hammer"})

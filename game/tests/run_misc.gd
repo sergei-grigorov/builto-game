@@ -150,30 +150,30 @@ func run(t: Node, seed_v: int) -> void:
 	var v: Vehicle = G.game.vehicles.get_child(0)
 	t.ok(v.parts.size() == Blueprint.boat(5.0, 1.7, false).size(), "судно без стапелей: %d деталей" % v.parts.size())
 	t.ok(v._room > 0.8, "корпус цел: %.1f м3" % v._room)
-	# Достройка на судне и мотор.
-	t.hold("frame_fuel")
+	# Достройка на судне и паровая машина.
+	t.hold("frame_steam")
 	await t.put(v.global_position + Vector3(1.6, 0.6, 0.3))
 	await t.aim(v.global_transform * Vector3(0, -0.4, 0.6))
 	print("    ", t.names())
 	await t.do("Поставить")
 	var e: Build.Piece = null
 	for q in v.parts:
-		if q.item == "frame_fuel":
+		if q.item == "frame_steam":
 			e = q
-	t.ok(e != null, "рама мотора встала на судно")
+	t.ok(e != null, "рама машины встала на судно")
 	if e:
-		for k: String in Items.get_def("frame_fuel").needs:
-			t.give(k, Items.get_def("frame_fuel").needs[k])
+		for k: String in Items.get_def("frame_steam").needs:
+			t.give(k, Items.get_def("frame_steam").needs[k])
 		t.hold("")
-		for i in 14:
+		for i in 16:
 			await t.aim(v.global_transform * e.xf.origin)
 			if t.has_act("Установить") < 0:
 				break
 			await t.do("Установить")
 		await t.aim(v.global_transform * e.xf.origin)
 		print("    ", t.names())
-		t.hold("fuel", 3)
+		t.hold("coal", 3)
 		await t.aim(v.global_transform * e.xf.origin)
 		await t.do("Заправить", 2)
-		t.ok(v._power() > 1000.0, "мотор собран и заправлен")
+		t.ok(v._power() > 1000.0, "машина собрана и заправлен")
 		await t.shot("m_engine")

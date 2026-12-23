@@ -210,7 +210,7 @@ func _physics_process(dt: float) -> void:
 		else:
 			global_position = (vehicle.global_transform * _seat).origin
 			velocity = vehicle.linear_velocity
-			vehicle.drive(stick, want_jump, want_crouch, dt)
+			vehicle.drive(stick, dt)
 		return
 	if mount:
 		if not is_instance_valid(mount) or mount.dead:

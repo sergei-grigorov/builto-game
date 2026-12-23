@@ -312,7 +312,7 @@ func _next_kind(v: Dictionary) -> String:
 
 
 ## Флот растёт следом за игроком: он спустил судно - у соседей появляются лодки, поднял парус - парусники,
-## завёл мотор - пароходы. Раньше него не умеет никто.
+## завёл паровую машину - пароходы. Раньше него не умеет никто.
 const FLEET: Dictionary = {"boat": "ship", "sailboat": "sail", "steamer": "engine"}
 
 
@@ -875,7 +875,7 @@ static func lesson(id: String) -> String:
 		return "iron"
 	if id in ["helm", "sail", "paddle"]:
 		return "ship"
-	if id in ["frame_steam", "frame_fuel", "boiler", "gear"]:
+	if id in ["frame_steam", "boiler", "gear"]:
 		return "engine"
 	if id in ["tiles", "tile"]:
 		return "tiles"

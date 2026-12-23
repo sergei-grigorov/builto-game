@@ -339,4 +339,4 @@ func _process(dt: float) -> void:
 	_light.position = lp + Vector3(0.1, 0.4, -0.3)
 	if _light.visible:
 		_light.power *= 1.0 + sin(Time.get_ticks_msec() * 0.021) * 0.004
-	visible = p.active and not p.asleep and (p.vehicle == null or p.acts.hand_kind() == "paddle" and p.vehicle._wing <= 0.0)
+	visible = p.active and not p.asleep and (p.vehicle == null or p.acts.hand_kind() == "paddle")

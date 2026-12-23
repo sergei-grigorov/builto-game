@@ -10,13 +10,14 @@ var tex: ImageTexture
 var keel := false
 var base := Transform3D.IDENTITY  # оси картинки в осях судна
 var box := Vector4.ZERO
-var level := -1e6  # уровень воды в трюме, в осях судна
 var ship: Yard.Ship = null  # остов на киле
 var full := false  # трюм сравнялся с морем
 var holes: Array[Vector4] = []  # место в осях судна и площадь
 var solid := 1.0
-var _node: MeshInstance3D
-var _mat: ShaderMaterial
+## Отсеки между переборками: {a, b - границы по x киля, cols - номера столбиков, area, room, water, level}.
+var rooms: Array[Dictionary] = []
+var walls: Array[Dictionary] = []  # переборки: {x, top - докуда глухая, doors: [{y, w, h, open}]}
+var _nodes: Array[MeshInstance3D] = []
 var _sign := 0
 var _wait := 0.0
 
@@ -25,7 +26,9 @@ func measure(v: Vehicle) -> void:
 	keel = false
 	if v._room < 0.05:
 		tex = null
+		rooms.clear()
 		return
+	_divide(v)
 	for p in v.parts:
 		if p.data.get("form", "") == "keel":
 			keel = true
@@ -166,24 +169,187 @@ func _bake_plan(v: Vehicle) -> void:
 	box = Vector4(a.x, a.y, 1.0 / (n.x * Vehicle.CELL), 1.0 / (n.y * Vehicle.CELL))
 
 
-## Уровень, на котором столько воды помещается.
-func _level(v: Vehicle) -> float:
+## Разделить трюм по переборкам. Вода остаётся там, где была.
+func _divide(v: Vehicle) -> void:
+	var old := rooms
+	rooms = []
+	walls = []
+	var cuts := {}
+	for p in v.parts:
+		if p.data.get("form", "") == "bulk":
+			var k := snappedf(float(p.data.x), 0.05)
+			if not cuts.has(k):
+				cuts[k] = []
+			cuts[k].append(p)
+	var xs := cuts.keys()
+	xs.sort()
+	var edge: Array[float] = [-1e6]
+	for x: float in xs:
+		# Глухая ли от самого киля: щель внизу делает переборку бесполезной.
+		var list: Array = cuts[x]
+		list.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return a.data.y0 < b.data.y0)
+		var top := 0.0
+		var doors := []
+		for p: Build.Piece in list:
+			if float(p.data.y0) > top + 0.25:
+				break
+			top = maxf(top, float(p.data.y1))
+			if p.data.get("door", false):
+				doors.append({"y": float(p.data.y0), "piece": p})
+			if float(p.data.get("rot", 0.0)) > 0.0:
+				doors.append({"y": float(p.data.y0) + 0.3, "leak": float(p.data.rot)})
+		if top > 0.4:
+			walls.append({"x": x, "top": top, "doors": doors})
+			edge.append(x)
+	edge.append(1e6)
+	var inv := _keel_xf(v).affine_inverse()
+	for i in edge.size() - 1:
+		rooms.append({"a": edge[i], "b": edge[i + 1], "cols": PackedInt32Array(), "area": 0.0, "room": 0.0, "water": 0.0, "level": -1e6})
+	var c := v._cols
+	for i in c.size() / 5:
+		var x := (inv * Vector3(c[i * 5], c[i * 5 + 2], c[i * 5 + 1])).x if keel_piece else 0.0
+		var r := room_at(x)
+		r.cols.append(i)
+		r.area += c[i * 5 + 4]
+		r.room += maxf(0.0, c[i * 5 + 3] - c[i * 5 + 2]) * c[i * 5 + 4]
+	if old.is_empty():
+		for r in rooms:
+			r.water = v.water * float(r.room) / maxf(v._room, 0.01)
+	else:
+		for o in old:
+			# Середина прежнего отсека подскажет, куда теперь отнести его воду.
+			var a := maxf(o.a, -30.0)
+			var b := minf(o.b, 30.0)
+			var parts := rooms.filter(func(r: Dictionary) -> bool: return minf(r.b, b) - maxf(r.a, a) > 0.05)
+			var sum := 0.0
+			for r: Dictionary in parts:
+				sum += minf(r.b, b) - maxf(r.a, a)
+			for r: Dictionary in parts:
+				r.water += float(o.water) * (minf(r.b, b) - maxf(r.a, a)) / maxf(sum, 0.01)
+	total(v)
+
+
+var keel_piece: Build.Piece = null
+
+
+func _keel_xf(v: Vehicle) -> Transform3D:
+	keel_piece = null
+	for p in v.parts:
+		if p.data.get("form", "") == "keel":
+			keel_piece = p
+			return p.xf * Transform3D(Basis.IDENTITY, Vector3(0, Shaped.KEEL.x * 0.5, 0))
+	return Transform3D.IDENTITY
+
+
+func room_at(x: float) -> Dictionary:
+	for r in rooms:
+		if x >= float(r.a) and x < float(r.b):
+			return r
+	return rooms[-1] if not rooms.is_empty() else {}
+
+
+func total(v: Vehicle) -> void:
+	var s := 0.0
+	for r in rooms:
+		r.water = clampf(r.water, 0.0, r.room)
+		s += r.water
+	v.water = s
+
+
+## Отсек, в котором стоит эта точка мира.
+func room_of(v: Vehicle, p: Vector3) -> Dictionary:
+	if rooms.is_empty():
+		return {}
+	var q := (v.global_transform * _keel_xf(v)).affine_inverse() * p
+	return room_at(q.x) if keel_piece else rooms[0]
+
+
+## Уровень воды в отсеке: гладь всегда горизонтальна, поэтому при крене вода уходит к низкому борту.
+func _fill(v: Vehicle, r: Dictionary) -> void:
+	if float(r.water) < 0.005 or (r.cols as PackedInt32Array).is_empty():
+		r.level = -1e6
+		return
+	var t := v.global_transform
 	var c := v._cols
 	var lo := 1e9
 	var hi := -1e9
-	for i in c.size() / 5:
-		lo = minf(lo, c[i * 5 + 2])
-		hi = maxf(hi, c[i * 5 + 3])
-	for k in 14:
+	var f := PackedFloat32Array()
+	var cols: PackedInt32Array = r.cols
+	var step := maxi(1, cols.size() / 60)
+	for q in range(0, cols.size(), step):
+		var i := cols[q]
+		var y := (t * Vector3(c[i * 5], c[i * 5 + 2], c[i * 5 + 1])).y
+		var h := c[i * 5 + 3] - c[i * 5 + 2]
+		f.append_array([y, h, c[i * 5 + 4] * step])
+		lo = minf(lo, y)
+		hi = maxf(hi, y + h)
+	for k in 12:
 		var mid := (lo + hi) * 0.5
 		var s := 0.0
-		for i in c.size() / 5:
-			s += clampf(mid - c[i * 5 + 2], 0.0, c[i * 5 + 3] - c[i * 5 + 2]) * c[i * 5 + 4]
-		if s < v.water:
+		for q in f.size() / 3:
+			s += clampf(mid - f[q * 3], 0.0, f[q * 3 + 1]) * f[q * 3 + 2]
+		if s < float(r.water):
 			lo = mid
 		else:
 			hi = mid
-	return lo
+	r.level = lo
+
+
+## Течь, перелив через двери и щели, уровни. inflow - сколько пришло в каждый отсек, м3/с.
+func flow(v: Vehicle, dt: float) -> void:
+	if rooms.is_empty():
+		return
+	var t := v.global_transform * _keel_xf(v)
+	for q in holes:
+		var p := v.global_transform * Vector3(q.x, q.y, q.z)
+		var l := G.water.level(p)
+		if l < -900.0:
+			continue
+		var r := room_at((t.affine_inverse() * p).x)
+		var inner: float = r.level
+		if l > p.y and float(r.water) < float(r.room):
+			r.water += q.w * 0.12 * sqrt(19.6 * maxf(0.0, l - maxf(p.y, inner))) * dt
+			leaking = 1.0
+		elif inner > p.y and inner > l:
+			r.water -= q.w * 0.12 * sqrt(19.6 * (inner - maxf(p.y, l))) * dt  # пробоина над водой: вода сама уходит за борт
+	for i in walls.size():
+		if i + 1 >= rooms.size():
+			break
+		var w := walls[i]
+		var a := rooms[i]
+		var b := rooms[i + 1]
+		var base := (t * Vector3(w.x, 0, 0)).y
+		var hi: Dictionary = a if float(a.level) > float(b.level) else b
+		var low: Dictionary = b if hi == a else a
+		if float(hi.level) < -1e5:
+			continue
+		var move := 0.0
+		var gap := func(y: float, wide: float, tall: float, k: float) -> void:
+			var sill := base + y
+			var head := float(hi.level) - maxf(sill, float(low.level))
+			if head > 0.0:
+				var wet := minf(float(hi.level) - sill, tall) * wide
+				move += wet * k * sqrt(19.6 * head)
+		for d: Dictionary in w.doors:
+			if d.has("leak"):
+				gap.call(d.y, 0.25 * float(d.leak), 0.3, 0.4)
+			else:
+				# Закрытая дверь только сочится, открытая пускает поток.
+				gap.call(float(d.y) + 0.12, 0.84, 1.8, 0.42 if d.piece.data.get("open", false) else 0.004)
+		gap.call(float(w.top), 2.0, 2.0, 0.4)
+		move = minf(move * dt, float(hi.water) * 0.25)
+		# Не перегоняем через уровень: иначе вода будет скакать туда-сюда.
+		move = minf(move, maxf(0.0, float(hi.level) - float(low.level)) * minf(float(a.area), float(b.area)) * 0.4 if float(low.level) > -1e5 else move)
+		hi.water -= move
+		low.water += move
+		if move > dt * 0.4:
+			rush = maxf(rush, move / dt)
+	total(v)
+
+
+var leaking := 0.0
+var rush := 0.0
+var _tick := 0.0
 
 
 func inverse(v: Vehicle) -> Transform3D:
@@ -191,38 +357,46 @@ func inverse(v: Vehicle) -> Transform3D:
 
 
 func show(v: Vehicle, dt: float) -> void:
-	if tex == null or v._room < 0.05 or v.water < 0.03:
-		full = false
-		if _node:
-			_node.visible = false
-		return
+	leaking = maxf(0.0, leaking - dt)
 	_wait -= dt
-	if _wait < 0.0:
-		_wait = 0.2
-		var want := _level(v)
-		level = want if level < -1e5 else level
-		level = lerpf(level, want, 0.5)
-	var y := (v.global_transform * Vector3(0, level, 0)).y
-	var sea := G.water.level(v.global_position)
-	full = sea > -900.0 and y > sea - 0.03
-	if _node == null:
-		_node = MeshInstance3D.new()
-		var m := PlaneMesh.new()
-		_node.mesh = m
-		_mat = G.mat("bilge").duplicate()
-		_node.material_override = _mat
-		_node.top_level = true
-		Shade.cast(_node, false)
-		v.add_child(_node)
-	_node.visible = not full
-	if full:
+	if tex == null or v._room < 0.05 or v.water < 0.02:
+		full = false
+		for n in _nodes:
+			n.visible = false
 		return
-	(_node.mesh as PlaneMesh).size = Vector2.ONE * (v._len + v._wide + 3.0)
-	_node.global_position = Vector3(v.global_position.x, y, v.global_position.z)
-	_mat.set_shader_parameter("hull_inv", [Projection(inverse(v)), Projection(), Projection()])
-	_mat.set_shader_parameter("hull_box", [box, box, box])
-	_mat.set_shader_parameter("hull_kind", Vector4(1.0 if keel else 0.0, 0, 0, 0))
-	_mat.set_shader_parameter("hull0", tex)
+	if _wait < 0.0:
+		_wait = 0.1
+		for r in rooms:
+			_fill(v, r)
+	if rush > 0.3 and _tick < Time.get_ticks_msec():
+		_tick = Time.get_ticks_msec() + 900
+		G.snd.any("splash", 3, v.global_position, clampf(-6.0 + rush * 2.0, -6.0, 6.0))
+	rush = maxf(0.0, rush - dt * 2.0)
+	var sea := G.water.level(v.global_position)
+	full = sea > -900.0 and rooms.all(func(r: Dictionary) -> bool: return float(r.level) > sea - 0.03 or float(r.room) < 0.05)
+	while _nodes.size() < rooms.size():
+		var n := MeshInstance3D.new()
+		n.mesh = PlaneMesh.new()
+		n.material_override = G.mat("bilge").duplicate()
+		n.top_level = true
+		Shade.cast(n, false)
+		v.add_child(n)
+		_nodes.append(n)
+	var inv := Projection(inverse(v))
+	for i in _nodes.size():
+		var n := _nodes[i]
+		n.visible = not full and i < rooms.size() and float(rooms[i].level) > -1e5
+		if not n.visible:
+			continue
+		var r := rooms[i]
+		(n.mesh as PlaneMesh).size = Vector2.ONE * (v._len + v._wide + 3.0)
+		n.global_position = Vector3(v.global_position.x, float(r.level), v.global_position.z)
+		var m := n.material_override as ShaderMaterial
+		m.set_shader_parameter("hull_inv", [inv, Projection(), Projection()])
+		m.set_shader_parameter("hull_box", [box, box, box])
+		m.set_shader_parameter("hull_kind", Vector4(1.0 if keel else 0.0, 0, 0, 0))
+		m.set_shader_parameter("hull0", tex)
+		m.set_shader_parameter("part", Vector2(maxf(r.a, -1e4), minf(r.b, 1e4)) if keel else Vector2(-1e4, 1e4))
 
 
 ## Три ближайших корпуса вырезаны из моря.

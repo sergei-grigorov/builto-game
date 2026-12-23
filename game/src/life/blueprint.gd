@@ -136,7 +136,7 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 					var px := s * u * cos(ang)
 					var py := top + rise + 0.13 - u * sin(ang)
 					out.append(_p(roof, Vector3(px, py, -(d + 0.9) * 0.5 + (d + 0.9) * (j + 0.5) / n), Vector3(len / 2.0 + 0.06, 0.13, (d + 0.9) / n + 0.02), 0.0, -s * ang))
-	out.append_array(interior(w, d, rich))
+	out.append_array(interior(w, d, rich, float(q[1])))
 	if rich > 0:
 		out.append(_p("lantern_wall", Vector3(-0.95, 1.95, -d * 0.5 - float(q[1]) * 0.5 - 0.12), Vector3(0.14, 0.4, 0.26), 0.0, 0.0, {"on": true}))
 	return out
@@ -144,7 +144,8 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 
 ## Обстановка избы: кровать у дальней стены, стол под окном со свечой, полка с посудой, бочка с припасами, половик.
 ## Печь ставится отдельно (Folk): это огонь, а не деталь постройки. Пол - на высоте 0,06.
-static func interior(w: float, d: float, rich: int) -> Array:
+## th - толщина стены: полки висят на ней, а не в воздухе.
+static func interior(w: float, d: float, rich: int, th := 0.32) -> Array:
 	var out := []
 	var f := 0.06
 	var x := w * 0.5
@@ -152,7 +153,7 @@ static func interior(w: float, d: float, rich: int) -> Array:
 	out.append(_p("bed", Vector3(-x + 0.74, f + 0.26, z - 1.24), Vector3(0.98, 0.52, 2.0)))
 	out.append(_p("chest", Vector3(-x + 0.52, f + 0.33, z - 2.80), Vector3(0.92, 0.66, 0.54), -PI * 0.5))
 	out.append(_p("barrel", Vector3(-x + 0.58, f + 0.45, -z + 0.56), Vector3(0.66, 0.9, 0.66), 0.4))
-	out.append(_p("shelf", Vector3(0.12, 1.45, z - 0.33), Vector3(1.2, 0.8, 0.28), PI))
+	out.append(_p("shelf", Vector3(0.12, 1.45, z - th * 0.5 - 0.15), Vector3(1.2, 0.8, 0.28), PI))
 	out.append(_p("table", Vector3(x - 0.72, f + 0.38, -0.62), Vector3(1.3, 0.76, 0.8), PI * 0.5))
 	out.append(_p("candle", Vector3(x - 0.78, f + 0.76 + 0.065, -0.50), Vector3(0.08, 0.13, 0.08), 0.0, 0.0, {"on": true}))
 	out.append(_p("chair", Vector3(x - 1.42, f + 0.45, -0.62), Vector3(0.44, 0.9, 0.46), PI * 0.5))
@@ -160,7 +161,7 @@ static func interior(w: float, d: float, rich: int) -> Array:
 	if rich > 0:
 		out.append(_p("barrel", Vector3(-x + 0.58, f + 0.45, -z + 1.30), Vector3(0.66, 0.9, 0.66), 1.1))
 		out.append(_p("bedroll", Vector3(-x + 1.82, f + 0.07, z - 1.15), Vector3(0.8, 0.14, 1.8)))
-		out.append(_p("shelf", Vector3(x - 0.33, 1.45, 0.72), Vector3(1.2, 0.8, 0.28), PI * 1.5))
+		out.append(_p("shelf", Vector3(x - th * 0.5 - 0.15, 1.45, 0.72), Vector3(1.2, 0.8, 0.28), PI * 1.5))
 	return out
 
 

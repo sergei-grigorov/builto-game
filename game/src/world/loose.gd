@@ -100,4 +100,5 @@ func save() -> Array:
 
 func restore(a: Array) -> void:
 	for q: Array in a:
-		_far.append({"st": q[0], "xf": G.arr_xf(q[1])})
+		if Items.has(q[0].id):
+			_far.append({"st": q[0], "xf": G.arr_xf(q[1])})

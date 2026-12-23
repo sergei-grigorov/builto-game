@@ -211,7 +211,9 @@ func restore(d: Dictionary) -> void:
 	left = d.left
 	wear = d.wear
 	sel = d.sel
-	for s: Dictionary in slots + [left]:
+	for s: Dictionary in slots + [left] + wear.values():
 		if s.has("n"):
 			s.n = int(s.n)
+		if s.has("id") and not Items.has(s.id):
+			s.clear()  # вещь прежней версии
 	touch()

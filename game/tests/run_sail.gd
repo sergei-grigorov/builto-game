@@ -1,5 +1,5 @@
 extends RefCounted
-## Суда: плот, лодка держит воду, пробоина топит, парус тянет, повозка едет, самолёт взлетает.
+## Суда: плот, лодка держит воду, пробоина топит, парус тянет, повозка едет.
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -94,7 +94,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.water.amp = 0.2
 	G.sky.wind = 0.3
 	await t.sec(3.0)
-	boat.water = 0.0
+	boat.flood(0.0)
 	# Пробоина: вышибаем доску днища.
 	for q in boat.parts.duplicate():
 		if q.item == "plank" and absf(q.xf.origin.y - boat.parts[0].xf.origin.y) < 0.1 and q.size.x > 3.0:
@@ -149,44 +149,9 @@ func _land(t: Node) -> void:
 	t.ok(car.global_basis.y.y > 0.7, "повозка не опрокинулась")
 	P.stick = Vector2.ZERO
 	P.leave_vehicle()
-	# Самолёт.
-	var g := f + Vector3(-6, 1.6, 0)
-	await t.put(g + Vector3(0, 1, 3))
-	await t.sec(1.5)
-	parts = [["beam", Vector3(0, 0, 0.6), Vector3(5.6, 0.24, 0.24), PI * 0.5], ["seat", Vector3(0, 0.62, 0.0), Vector3(0.56, 1.0, 0.96), 0.0], ["frame_fuel", Vector3(0, 0.48, -1.5), Vector3(0.9, 0.72, 0.42), 0.0], ["propeller", Vector3(0, 0.45, -2.35), Vector3(1.8, 0.24, 0.2), 0.0],
-		["plank", Vector3(0, 0.05, -2.2), Vector3(0.3, 0.9, 0.05), 0.0], ["wing", Vector3(0, 0.35, 3.0), Vector3(2.4, 0.12, 0.8), 0.0]]
-	for s: float in [-1.0, 1.0]:
-		parts.append(["wing", Vector3(s * 1.35, 0.12, -0.45), Vector3(2.0, 0.16, 1.5), 0.0])
-		parts.append(["wing", Vector3(s * 3.2, 0.12, -0.45), Vector3(1.8, 0.16, 1.5), 0.0])
-		parts.append(["wheel", Vector3(s * 0.75, -0.35, -0.9), Vector3(0.94, 0.94, 0.14), PI * 0.5])
-	parts.append(["wheel", Vector3(0, -0.2, 2.6), Vector3(0.6, 0.6, 0.14), PI * 0.5])
-	var air := _make(parts, g)
-	_fuel(air, "frame_fuel")
-	await t.sec(2.0)
-	print("    самолёт масса ", int(air.mass), " крыло ", air._wing, " наклон ", snappedf(air.global_basis.y.y, 0.01))
-	_board(air, "seat")
-	_clear(air.global_position, Vector3(0, 0, -20))
-	P.want_jump = true
-	var top := 0.0
-	var v := 0.0
-	for i in 28:
-		await t.sec(0.5)
-		v = maxf(v, air.linear_velocity.length())
-		P.stick = Vector2(0, 0.7) if air.linear_velocity.length() > 14.0 else Vector2.ZERO
-		if air.lost:
-			break
-		_clear(air.global_position, air.linear_velocity)
-		var h := air.global_position.y - maxf(0.0, G.world.top(air.global_position.x, air.global_position.z))
-		if h > 14.0 and top <= 14.0:
-			await t.shot("v_fly")
-		top = maxf(top, h)
-	print("    ", t.names())
-	print("    скорость до ", snappedf(v, 0.1), " высота до ", snappedf(top, 0.1), " наклон ", snappedf(air.global_basis.y.y, 0.01))
-	t.ok(top > 8.0, "самолёт взлетел")
-	await t.shot("v_fly2")
 
 
-## Деревья на пути самолёта убираем: проверяем полёт, а не лес.
+## Деревья на пути повозки убираем: проверяем езду, а не лес.
 func _clear(p: Vector3, v: Vector3) -> void:
 	for i in 12:
 		var q := p + v.normalized() * i * 14.0
@@ -254,7 +219,7 @@ func _field() -> Vector3:
 	return best
 
 
-## Рядом нет деревни: на крыше самолёт не разбежится.
+## Рядом нет деревни: по крышам не разъездишься.
 func _empty(p: Vector3) -> bool:
 	for v: Dictionary in G.folk.around(p, 1):
 		if Vector2(v.p.x - p.x, v.p.z - p.z + 60.0).length() < 150.0:

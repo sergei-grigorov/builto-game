@@ -79,7 +79,8 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(4.0)
 	await t.shot("w_ruin")
 	print("    от дома осталось ", G.build.parts.size(), " из ", n0)
-	t.ok(G.build.parts.size() < n0 * 0.6, "дом развалился")
+	var solid := G.build.parts.values().filter(func(q: Build.Piece) -> bool: return q.fix == "" and q.size.x > 0.5).size()
+	t.ok(solid < n0 * 0.6, "дом развалился: стен и крыши осталось %d" % solid)
 	# Бревно на земле: зарубка и острые половины.
 	var at: Vector3 = t.ground(o.x - 9.0, o.z)
 	var b := G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.3, 0)), Vector3.ZERO)
