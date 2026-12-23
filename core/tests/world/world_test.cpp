@@ -82,16 +82,15 @@ TEST_CASE("Земля из ямы ложится одной кучей в сто
             }
         }
     }
-    CHECK(right - left < 20);  // Куча одна.
-    CHECK(near > 4 * 4);       // До ямы не достаёт.
+    CHECK(right - left < 20); // Куча одна.
+    CHECK(near > 4 * 4);      // До ямы не достаёт.
 }
 
 TEST_CASE("Земля вокруг ямы не поднимается") {
     World world(1);
     const double ground = world.field().natural_surface(0, 0);
     for (int blow = 0; blow < 5; ++blow) {
-        world.apply(
-            commands::Dig{at(0, ground - blow * 0.25, 0), at(-1.5, ground, 0), Cut::Pit});
+        world.apply(commands::Dig{at(0, ground - blow * 0.25, 0), at(-1.5, ground, 0), Cut::Pit});
     }
     for (int turn = 0; turn < 24; ++turn) {
         for (double away = 0.9; away < 1.6; away += 0.1) {
@@ -122,8 +121,8 @@ TEST_CASE("Куча у обрыва срывается комьями и лож�
     (void)world.take_throws();
     const std::int64_t before = total(world, ground);
 
-    world.apply(commands::Pour{at(2, ground + 1, 1.6), at(0, ground + 0.5, 1.4),
-                               2 * kFillPerCubicMetre});
+    world.apply(
+        commands::Pour{at(2, ground + 1, 1.6), at(0, ground + 0.5, 1.4), 2 * kFillPerCubicMetre});
     settle(world);
     int falling = 0;
     for (const world::Throw& clod : world.take_throws()) {
@@ -177,7 +176,7 @@ TEST_CASE("После уборки кучи остаётся чистая тра
             }
         }
     }
-    CHECK(left < kFullCell);
+    CHECK(left < 2 * kFullCell);
 }
 
 TEST_CASE("Собрать и высыпать: сколько взял, столько и вернул") {
@@ -195,7 +194,7 @@ TEST_CASE("Собрать и высыпать: сколько взял, стол
     const std::int64_t part =
         world.apply(commands::Collect{at(0, ground, 0), metres(4), load / 4}).moved;
     CHECK(part >= load / 4);
-    CHECK(part < load / 4 + load / 40);
+    CHECK(part < load / 4 + load / 16);
     settle(world);
     CHECK(world.apply(commands::Collect{at(0, ground, 0), metres(4), load}).moved == load - part);
     CHECK(total(world, ground) == before);

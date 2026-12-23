@@ -26,38 +26,46 @@ TEST_CASE("Один сид даёт один мир, разные - разные
 
 TEST_CASE("Высоты не меняются между сборками и устройствами") {
     // Проверка упала - изменился алгоритм. Старые миры сломаются: нужна новая GeneratorVersion.
-    CHECK(HillsGenerator(0).fingerprint() == 0x5904DDDAU);
-    CHECK(HillsGenerator(1).fingerprint() == 0x35E1AF6EU);
-    CHECK(HillsGenerator(0xFFFFFFFFFFFFFFFFULL).fingerprint() == 0xE888C48FU);
+    CHECK(HillsGenerator(0).fingerprint() == 0x29CC2FD9U);
+    CHECK(HillsGenerator(1).fingerprint() == 0x95AEC241U);
+    CHECK(HillsGenerator(0xFFFFFFFFFFFFFFFFULL).fingerprint() == 0xF09EF47BU);
 }
 
-TEST_CASE("Холмы лёгкие: высота в пределах, склоны проходимы пешком") {
+TEST_CASE("Равнина плоская, холмы пологие, ям и бугров нет") {
     for (const std::uint64_t seed : {0ULL, 1ULL, 7ULL, 123456789ULL}) {
         const HillsGenerator generator(seed);
         FineHeight lowest = HillsGenerator::kMaxHeight;
-        FineHeight highest = HillsGenerator::kMinHeight;
+        FineHeight highest = 0;
         double steepest = 0.0;
-        int clipped = 0;
-        for (int i = 0; i < 400; ++i) {
-            for (int j = 0; j < 400; ++j) {
-                const Coord x = metres(5 * (i - 200));
-                const Coord z = metres(5 * (j - 200));
+        double bent = 0.0;
+        int plain = 0;
+        constexpr int kSide = 400;
+        for (int i = 0; i < kSide; ++i) {
+            for (int j = 0; j < kSide; ++j) {
+                const Coord x = metres(5 * (i - kSide / 2));
+                const Coord z = metres(5 * (j - kSide / 2));
                 const FineHeight here = generator.height(x, z);
                 lowest = std::min(lowest, here);
                 highest = std::max(highest, here);
-                clipped +=
-                    (here == HillsGenerator::kMinHeight || here == HillsGenerator::kMaxHeight);
+                plain += here == HillsGenerator::kMinHeight ? 1 : 0;
                 const double dx = generator.height(x + metres(1), z) - here;
                 const double dz = generator.height(x, z + metres(1)) - here;
                 steepest = std::max(steepest, std::hypot(dx, dz) / kFinePerMetre);
+                // На сколько середина четырёхметрового отрезка отходит от прямой.
+                const double middle =
+                    (generator.height(x + metres(2), z) + generator.height(x - metres(2), z)) / 2.0;
+                bent = std::max(bent, std::abs(middle - here) / kFinePerMetre);
             }
         }
         CAPTURE(seed);
         MESSAGE("сид ", seed, ": высоты ", lowest / double{kFinePerMetre}, " - ",
-                highest / double{kFinePerMetre}, " м, уклон до ", steepest);
-        CHECK(highest - lowest > 9 * kFinePerMetre);
-        CHECK(clipped == 0);
-        CHECK(steepest < 0.6); // 31 градус
+                highest / double{kFinePerMetre}, " м, уклон до ", steepest, ", изгиб до ", bent,
+                " м, равнины ", 100 * plain / (kSide * kSide), "%");
+        CHECK(lowest == HillsGenerator::kMinHeight);
+        CHECK(highest > HillsGenerator::kMinHeight + 6 * kFinePerMetre);
+        CHECK(steepest < 0.25); // 14 градусов
+        CHECK(bent < 0.03);
+        CHECK(plain > kSide * kSide * 35 / 100);
     }
 }
 

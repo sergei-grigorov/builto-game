@@ -145,7 +145,7 @@ TEST_CASE("Кучи одинаковы на любом устройстве") {
             }
         }
     }
-    CHECK(hash == std::uint64_t{0xBF78FCFF9081AE24U});
+    CHECK(hash == std::uint64_t{0xFE19F2519FD05BEU});
 }
 
 TEST_CASE("Снимок земли не меняется, когда мир меняется дальше") {

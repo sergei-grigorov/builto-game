@@ -69,10 +69,10 @@ constexpr Coord kPitRadius = 205;
 constexpr Coord kPitLayer = kVoxelSize; ///< Толщина слоя, который снимает удар вниз.
 constexpr Coord kPitHeadroom = 154;
 constexpr Coord kPassageRadius = 226;
-constexpr Coord kPassageCentre = 226;  ///< Середина свода над полом.
-constexpr Coord kPassageAdvance = 90;  ///< На сколько проход продвигается за удар.
-constexpr Coord kPassageLift = 330;    ///< Выше этого над полом удар поднимает свод.
-constexpr Coord kShaveDepth = 90;      ///< На сколько удар сверху отодвигает стенку.
+constexpr Coord kPassageCentre = 226; ///< Середина свода над полом.
+constexpr Coord kPassageAdvance = 90; ///< На сколько проход продвигается за удар.
+constexpr Coord kPassageLift = 330; ///< Выше этого над полом удар поднимает свод.
+constexpr Coord kShaveDepth = 90; ///< На сколько удар сверху отодвигает стенку.
 constexpr Coord kOpenSky = metres(1000);
 
 /// Земля падает с таким ускорением, 256 единиц на метр. Быстрее настоящего: так живее.
@@ -90,8 +90,7 @@ class World::Cavity {
 public:
     Cavity(const commands::Dig& dig, const Ramp& ramp) noexcept
         : cut_(dig.cut), centre_(dig.target), ramp_(ramp),
-          tilt_(1024 * 1024 /
-                integer_root(1024 * 1024 + std::int64_t{ramp.slope} * ramp.slope)) {
+          tilt_(1024 * 1024 / integer_root(1024 * 1024 + std::int64_t{ramp.slope} * ramp.slope)) {
         const auto step_back = [&](Coord distance) {
             centre_.x -= floor_div(dig.heading_x * distance, 1024);
             centre_.z -= floor_div(dig.heading_z * distance, 1024);
@@ -109,9 +108,9 @@ public:
         case commands::Cut::Passage:
             step_back(kPassageRadius - kPassageAdvance);
             centre_.y = ramp_.height_at(centre_.x, centre_.z) + kPassageCentre;
-            lift_ = std::clamp<Coord>(
-                dig.target.y - ramp_.height_at(dig.target.x, dig.target.z) - kPassageLift, 0,
-                metres(4));
+            lift_ = std::clamp<Coord>(dig.target.y - ramp_.height_at(dig.target.x, dig.target.z) -
+                                          kPassageLift,
+                                      0, metres(4));
             break;
         }
     }
@@ -145,8 +144,8 @@ public:
         const Coord y = node.y * kVoxelSize;
         const Coord z = node.z * kVoxelSize;
         if (cut_ != commands::Cut::Passage) {
-            const std::int64_t aside = separation({node.x, 0, node.z}, {centre_.x, 0, centre_.z}) -
-                                       to_density(kPitRadius);
+            const std::int64_t aside =
+                separation({node.x, 0, node.z}, {centre_.x, 0, centre_.z}) - to_density(kPitRadius);
             return std::max({aside, to_density(floor_ - y), to_density(y - top_)});
         }
         // Сверху круглый свод, ниже середины стены почти отвесные. Наклонный проход - та же труба,
@@ -254,10 +253,8 @@ void World::throw_spills() {
 
 void World::launch(Point from, Node place, std::int64_t amount, int ticks) {
     clods_.push_back({place, amount, ticks});
-    throws_.push_back({from,
-                       {place.x * kVoxelSize, place.y * kVoxelSize, place.z * kVoxelSize},
-                       amount,
-                       ticks});
+    throws_.push_back(
+        {from, {place.x * kVoxelSize, place.y * kVoxelSize, place.z * kVoxelSize}, amount, ticks});
 }
 
 void World::land_clods() {
@@ -351,8 +348,8 @@ std::int64_t World::drop_thin_roofs(const commands::Dig& dig, NodeBox& box) {
     std::int64_t fallen = 0;
     // Обрушить своды одного столбца. Вернёт, открылось ли небо.
     const auto drop = [&](std::int64_t x, std::int64_t z, std::int64_t thin) {
-        const std::int64_t surface = store_.natural_height(x, z) /
-                                     (kFinePerMetre / kUnitsPerMetre * kVoxelSize);
+        const std::int64_t surface =
+            store_.natural_height(x, z) / (kFinePerMetre / kUnitsPerMetre * kVoxelSize);
         const std::int64_t top = std::max(surface + 12, box.max.y);
         bool opened = false;
         bool air = false; // Пустота под сводом уже встретилась.
@@ -484,7 +481,7 @@ std::int64_t World::drop_islands(const NodeBox& box) {
 
 bool World::heap_fits(Node heap, std::int64_t foot, Node hole, Node feet) const {
     constexpr std::int64_t kChest = 6; // Полтора метра над ступнями: выше не забросить.
-    constexpr std::int64_t kFoot = 6;  // Подножие кучи: полтора метра вокруг середины.
+    constexpr std::int64_t kFoot = 6; // Подножие кучи: полтора метра вокруг середины.
     const auto far = [](Node a, Node b) {
         return (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z);
     };
@@ -591,7 +588,7 @@ commands::Outcome World::run(const commands::Collect& collect) {
 
 std::int64_t World::sweep(const NodeBox& box) {
     // Тонкий слой, который остался от кучи, забираем до крошки: под ним чистая трава.
-    constexpr Fill kFilm = 48; // Меньше пяти сантиметров.
+    constexpr Fill kFilm = 64; // Около шести сантиметров.
     std::int64_t swept = 0;
     for (std::int64_t x = box.min.x - 2; x <= box.max.x + 2; ++x) {
         for (std::int64_t z = box.min.z - 2; z <= box.max.z + 2; ++z) {

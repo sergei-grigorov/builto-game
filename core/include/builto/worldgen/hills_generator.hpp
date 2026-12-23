@@ -2,22 +2,22 @@
 
 #include "builto/foundation/units.hpp"
 
-#include <array>
 #include <cstdint>
 
 namespace builto::worldgen {
 
 /// Номер алгоритма генерации. Хранится в мире: старые миры открываются своим алгоритмом.
 /// Любое изменение высот - это новый номер, а не правка старого.
-enum class GeneratorVersion : std::uint16_t { kHills = 1 };
+enum class GeneratorVersion : std::uint16_t { kHills = 1, kPlains = 2 };
 
-/// Лёгкие холмы: дно на высоте 0, поверхность 30-50 метров.
+/// Плоская равнина на высоте 40 метров, на ней широкие пологие холмы до 8 метров. Ям и мелких
+/// неровностей нет: дно мира на высоте 0, ниже равнины нетронутой поверхности не бывает.
 /// Считает только в целых числах, поэтому результат одинаков на любом устройстве.
 class HillsGenerator {
 public:
-    static constexpr GeneratorVersion kVersion = GeneratorVersion::kHills;
-    static constexpr FineHeight kMinHeight = 30 * kFinePerMetre;
-    static constexpr FineHeight kMaxHeight = 50 * kFinePerMetre;
+    static constexpr GeneratorVersion kVersion = GeneratorVersion::kPlains;
+    static constexpr FineHeight kMinHeight = 40 * kFinePerMetre;
+    static constexpr FineHeight kMaxHeight = 48 * kFinePerMetre;
 
     explicit HillsGenerator(std::uint64_t seed) noexcept;
 
@@ -30,16 +30,10 @@ public:
     [[nodiscard]] std::uint32_t fingerprint() const noexcept;
 
 private:
-    static constexpr std::size_t kLayerCount = 3;
-
-    struct Layer {
-        std::uint64_t seed;
-        Coord offset_x;
-        Coord offset_z;
-    };
-
     std::uint64_t seed_;
-    std::array<Layer, kLayerCount> layers_;
+    std::uint64_t noise_seed_;
+    Coord offset_x_;
+    Coord offset_z_;
 };
 
 } // namespace builto::worldgen

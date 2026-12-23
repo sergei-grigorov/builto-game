@@ -13,8 +13,8 @@ using terrain::Fill;
 using terrain::kFullCell;
 using terrain::Node;
 
-/// Перепад между соседними столбцами, с которого земля начинает ссыпаться: 37 градусов.
-constexpr Fill kRepose = kFullCell * 3 / 4;
+/// Перепад между соседними столбцами, с которого земля начинает ссыпаться: 30 градусов.
+constexpr Fill kRepose = kFullCell * 58 / 100;
 /// То же для соседа по диагонали: до него в 1,41 раза дальше.
 constexpr Fill kReposeDiagonal = kRepose * 141 / 100;
 /// Меньшие порции не сдвигаются, иначе куча никогда не успокоится.
