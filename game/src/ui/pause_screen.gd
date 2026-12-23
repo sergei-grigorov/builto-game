@@ -26,6 +26,7 @@ func _ready() -> void:
 		G.saver.save()
 		G.hud.close()
 		G.say("Мир сохранён", "ok")))
+	v.add_child(Kit.button("Замер скорости", Bench.run))
 	v.add_child(Kit.button("Сохранить и выйти", func() -> void: G.game.leave()))
 	v.add_child(Kit.spacer())
 	v.add_child(Kit.label("Builto " + str(ProjectSettings.get_setting("application/config/version")), 14, Color(Kit.IV, 0.45)))
