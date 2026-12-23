@@ -269,6 +269,11 @@ func visual_xf(p: Piece) -> Transform3D:
 	return Transform3D(p.xf.basis * Basis.from_scale(p.size), p.xf.origin)
 
 
+static func far_mesh(item: String, m: String) -> String:
+	var f: String = Items.get_def(item).part.get("far", m)
+	return f + "_far" if G.has_mesh(f + "_far") else f
+
+
 func _redraw(k: Vector3i) -> void:
 	var r: Dictionary = _regions[k]
 	r.dirty = false
@@ -291,8 +296,8 @@ func _redraw(k: Vector3i) -> void:
 			hewn[id] = p
 			continue
 		var m := p.mesh
-		if r.lod > 0:
-			m = Items.get_def(p.item).part.get("far", m)
+		if r.lod > 1 or r.lod == 1 and p.stuff != "wood" and p.stuff != "thatch":
+			m = far_mesh(p.item, m)
 		if p.data.get("full", false) and p.item == "trough":
 			m = "f_trough_full"
 		if not groups.has(m):
@@ -301,9 +306,9 @@ func _redraw(k: Vector3i) -> void:
 		groups[m].append(visual_xf(p))
 		painted = painted or p.data.has("paint")
 		tints[m].append(Paint.tint(p, m))
-		if r.lod < 2:
+		if r.lod < 3:
 			# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше.
-			var far := "~" + str(Items.get_def(p.item).part.get("far", m))
+			var far := "~" + far_mesh(p.item, p.mesh)
 			if not groups.has(far):
 				groups[far] = []
 			groups[far].append(visual_xf(p))
@@ -757,7 +762,7 @@ func _process(dt: float) -> void:
 				break
 			if r.live and d > 6.0 * REGION:
 				_sleep_region(k)
-			var lod := 0 if d < 1.3 * REGION else 1 if d < 3.2 * REGION else 2
+			var lod := 0 if d < 0.8 * REGION else 1 if d < 1.05 * REGION else 2 if d < 2.5 * REGION else 3
 			if r.live and r.lod != lod:
 				r.lod = lod
 				r.dirty = true

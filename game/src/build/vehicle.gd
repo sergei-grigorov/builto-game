@@ -8,6 +8,7 @@ const CELL := 0.4
 var parts: Array[Build.Piece] = []  # xf - местное положение
 var water := 0.0  # кубометры в трюме
 var moored := false
+var _aground := 0.0
 var berth := Vector3.INF  # деревенское: сойдёт на воду - его подтянут сюда, к причалу, и поставят на якорь
 var _ran := false
 var sunk := false
@@ -728,13 +729,19 @@ func _physics_process(dt: float) -> void:
 		_mast_strain()
 		_pressure()
 		_check_sunk()
-	if berth != Vector3.INF and _afloat:
+	if berth != Vector3.INF and (_afloat or _aground > 0.0):
 		var to := (berth - global_position) * Vector3(1, 0, 1)
 		if to.length() < 1.2 or driven:
 			berth = Vector3.INF
 			moored = not driven
 		else:
 			apply_central_force((to.normalized() * 1.5 - linear_velocity * Vector3(1, 0, 1)) * mass * 0.9)
+			# Село на мель у берега: артель сталкивает его на глубину.
+			_aground = _aground + dt if linear_velocity.length() < 0.25 else 0.0
+			if _aground > 2.5:
+				global_position += to.normalized() * dt * 1.1
+				global_position.y = maxf(global_position.y, berth.y - 0.1)
+				linear_velocity.y = 0.0
 	if up.y < 0.2 and _afloat and water < _room and _room > 0.05:
 		for r in bilge.rooms:
 			r.water += dt * 0.8 * float(r.room) / _room

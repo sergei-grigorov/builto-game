@@ -201,7 +201,7 @@ func _enter(v: Dictionary) -> void:
 		v.work += gone * 0.7
 		for i in int(gone * 4.0):
 			_kin(v, 0.25)
-		while v.work > 1.6 and v.done.size() < 22:
+		while v.work > 1.6 and v.done.size() < 34:
 			v.work -= 1.6
 			if not (v.queue as Array).is_empty():
 				_finish(v)
@@ -237,13 +237,16 @@ func _grow(v: Dictionary) -> void:
 	v.last = G.sky.time
 	v.work += dt * 1.6  # рядом с игроком живее: есть у кого учиться и кому показать
 	_kin(v, dt)
-	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and v.work > 1.2 and v.done.size() < 27:
+	if v.has("tear"):
+		_tear(v)
+		return
+	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and v.work > 1.2 and v.done.size() < 46:
 		v.work = 0.0
 		_start_next(v)
 		if v.get("crew") and not (v.queue as Array).is_empty():
 			(v.crew as Crew).begin(v.done[-1])
 		if not (v.queue as Array).is_empty() and _live.has(v.id):
-			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку", "sailboat": "парусник", "steamer": "пароход"}.get(v.done[-1], "что-то")])
+			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку", "sailboat": "парусник", "steamer": "пароход", "annex": "пристройку к дому", "rebuild": "новый дом на месте старого", "market": "рынок", "hall": "ратушу", "wall": "ограду вокруг города"}.get(v.done[-1], "что-то")])
 	if v.stock_day != G.sky.day():
 		_restock(v)
 	var fires := 0
@@ -276,7 +279,7 @@ func _close(v: Dictionary) -> void:
 func homes(v: Dictionary) -> int:
 	var n := 0
 	for k: String in v.done:
-		n += 1 if k in ["house", "rich"] else 0
+		n += 1 if k in ["house", "rich", "hall"] else 0
 	return n
 
 
@@ -334,7 +337,7 @@ func _next_kind(v: Dictionary) -> String:
 	for q: String in v.done:
 		i += 0 if FLEET.has(q) else 1
 	if i >= plan.size():
-		return ""
+		return _town(v, i - plan.size())
 	var k := plan[i]
 	if k == "pier" and (n.has("pier") or not _shore(v)):
 		k = "house"
@@ -358,6 +361,144 @@ func _fleet_next(v: Dictionary) -> String:
 		if era.has(FLEET[k]) and not done.has(k):
 			return k
 	return "boat" if done.count("boat") < 2 and done.size() > 13 else ""
+
+
+## Большая деревня становится городом: рынок, ратуша, пристройки, ограда, дома получше на месте старых. Но не раньше, чем сам
+## игрок освоит хотя бы три ремесла.
+const TOWN: Array[String] = ["market", "annex", "rebuild", "rich", "annex", "hall", "rebuild", "wall", "rich", "annex", "tower", "rebuild", "rich", "annex", "smith", "rich", "rebuild", "annex", "rich"]
+
+
+func _town(v: Dictionary, i: int) -> String:
+	if era.size() < 3 or int(v.pop) < 9 or i >= TOWN.size():
+		return ""
+	if not v.get("town", false):
+		v.town = true
+		G.say("%s разрослась: теперь это город" % v.name, "ok")
+	var k := TOWN[i]
+	if k in ["annex", "rebuild"] and (v.style in ["tent", "stilt"] or _old_house(v, k) < 0):
+		k = "house" if v.style in ["tent", "stilt"] else "rich"
+	return k
+
+
+## Какой дом перестраивать или расширять: самый старый из ещё не тронутых.
+func _old_house(v: Dictionary, k: String) -> int:
+	var did: Dictionary = v.get_or_add(k, {})
+	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
+		if did.has(str(i)) or v.get("rebuild", {}).has(str(i)):
+			continue
+		if v.done[i] == "house" or k == "annex" and v.done[i] == "rich":
+			return i
+	return -1
+
+
+## Работа на старом месте: пристройка сзади или новый большой дом вместо тесного.
+func _renew(v: Dictionary, k: String) -> void:
+	var i := _old_house(v, k)
+	v.plots.append(G.arr(G.vec(v.plots[i]) if i >= 0 else v.fire))
+	if i < 0:
+		return
+	(v[k] as Dictionary)[str(i)] = 1
+	var at := G.vec(v.plots[i])
+	var yaw := atan2(at.x - v.p.x, at.z - v.p.z)
+	var low := 1e9
+	var ids: Array[int] = []
+	for id in G.build.structure.near(at + Vector3(0, 1.4, 0), 5.2):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q == null or q.folk == 0 or G.flat(q.xf.origin).distance_to(G.flat(at)) > 4.3:
+			continue
+		if q.item == "plank" and Flora.low(q):
+			low = minf(low, q.xf.origin.y)
+		if not (q.item == "block" and q.size.x > 3.0):
+			ids.append(id)
+	if low > 1e8:
+		return
+	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, low - 0.03, at.z))
+	v.site = t.origin
+	var list := []
+	if k == "annex":
+		var rich: bool = v.done[i] == "rich"
+		var w := 6.2 if rich else 4.6 if i % 2 else 5.2
+		var d := 5.0 if rich else 4.2
+		list = Blueprint.annex(STYLE[v.style].wall, w, d)
+		var g := G.world.top(at.x + sin(yaw) * (d * 0.5 + 1.2), at.z + cos(yaw) * (d * 0.5 + 1.2))
+		list.push_front(Blueprint._p("block", Vector3(0, (g - low) * 0.5 - 0.35, d * 0.5 + 1.3), Vector3(w - 0.5, maxf(0.4, low - g + 0.7), 2.3)))
+	else:
+		# Старый сруб разбирают сверху вниз, потом кладут новый.
+		var wall := "brick" if v.knows.has("brick") else str(STYLE[v.style].wall)
+		list = Blueprint.house(wall, "tiles" if v.knows.has("tiles") or wall == "brick" else STYLE[v.style].roof, 5.6, 4.6, 2.64 if wall == "brick" else 3.0, 1)
+		ids.sort_custom(func(a: int, b: int) -> bool: return (G.build.parts[a] as Build.Piece).xf.origin.y > (G.build.parts[b] as Build.Piece).xf.origin.y)
+		if _live.has(v.id):
+			v.tear = ids
+		else:
+			for id in ids:
+				if G.build.parts.has(id):
+					G.build.remove(id)
+		(v.get_or_add("fit", {}) as Dictionary)[str(i)] = 1
+	for q: Array in list:
+		q[1] = t * (q[1] as Transform3D)
+	v.queue = list
+
+
+## Разбирают по нескольку деталей в секунду, пыль и стук.
+func _tear(v: Dictionary) -> void:
+	var ids: Array = v.tear
+	G.build.lifting = true
+	for i in 3:
+		while not ids.is_empty():
+			var id: int = ids.pop_front()
+			if G.build.parts.has(id):
+				var p: Build.Piece = G.build.parts[id]
+				Fx.dust(p.xf.origin, 0.8)
+				G.snd.at("place_wood2" if i else "chop1", p.xf.origin, -8.0)
+				G.build.remove(id)
+				break
+	G.build.lifting = false
+	if ids.is_empty():
+		v.erase("tear")
+
+
+## Ограда вокруг города: столбы и по три бревна между ними, с четырьмя воротами.
+func _palisade(v: Dictionary) -> Array:
+	var out := []
+	var r := 12.0
+	for p: Array in v.plots:
+		r = maxf(r, G.flat(G.vec(p)).distance_to(G.flat(v.p)) + 6.0)
+	r = minf(r, 44.0)
+	var n := int(TAU * r / 4.4)
+	for i in n:
+		if i % maxi(1, n / 4) == 0:
+			continue  # ворота
+		var a := TAU * i / n
+		var b := TAU * (i + 1) / n
+		var p := Vector3(v.p.x + cos(a) * r, 0, v.p.z + sin(a) * r)
+		var q := Vector3(v.p.x + cos(b) * r, 0, v.p.z + sin(b) * r)
+		if G.world.water_level(p.x, p.z) > -900.0 or G.world.water_level(q.x, q.z) > -900.0:
+			continue
+		p.y = G.world.top(p.x, p.z)
+		q.y = G.world.top(q.x, q.z)
+		if absf(p.y - q.y) > 2.2:
+			continue
+		out.append(["log", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), p + Vector3(0, 0.75, 0)), Vector3(2.5, 0.26, 0.26), {"tips": [0.0, 1.0]}])
+		var x := (q - p).normalized()
+		var z := x.cross(Vector3.UP).normalized()
+		for k in 3:
+			out.append(["log", Transform3D(Basis(x, z.cross(x), z), (p + q) * 0.5 + Vector3(0, 0.35 + k * 0.52, 0) + z * 0.2), Vector3(p.distance_to(q), 0.2, 0.2), {"nail": true}])
+	return out
+
+
+## Утоптанные дорожки от огня к домам.
+func _roads(v: Dictionary) -> void:
+	for p: Array in v.plots:
+		var at := G.vec(p)
+		var d := G.flat(at).distance_to(G.flat(v.fire))
+		if d < 5.0 or d > 40.0:
+			continue
+		var n := int(d / 1.3)
+		for i in range(2, n - 2):
+			var q: Vector3 = (v.fire as Vector3).lerp(at, float(i) / n)
+			q.y = G.world.top(q.x, q.z)
+			if G.world.material(q - Vector3(0, 0.1, 0)) == 1:
+				G.terrain.paint(q, 0.9, 21)
 
 
 func _shore(v: Dictionary) -> bool:
@@ -394,11 +535,20 @@ func _start_next(v: Dictionary) -> void:
 	if k == "pier" or FLEET.has(k):
 		_water_work(v, k)
 		return
-	var half := 3.4 if k in ["house", "rich"] else 2.4
+	if k in ["annex", "rebuild"]:
+		_renew(v, k)
+		return
+	if k == "wall":
+		v.plots.append(G.arr(v.fire))
+		v.queue = _palisade(v)
+		v.site = v.fire
+		_roads(v)
+		return
+	var half := 4.4 if k == "hall" else 3.4 if k in ["house", "rich", "market"] else 2.4
 	# Место: по кольцам вокруг огня, где ровнее.
 	var best := Vector3.INF
 	var bs := 1e9
-	for ring: float in [10.5, 17.5, 25.0, 32.0]:
+	for ring: float in ([10.5, 17.5, 25.0, 32.0] if k != "hall" else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []):
 		for q in 9:
 			var a: float = v.a0 + (q + (0.5 if ring > 15.0 and ring < 20.0 else 0.0)) * TAU / 9.0
 			var p := Vector3(v.p.x + cos(a) * ring, 0, v.p.z + sin(a) * ring)
@@ -439,6 +589,11 @@ func _start_next(v: Dictionary) -> void:
 		"rich":
 			var wall := "brick" if v.knows.has("brick") or v.style == "stone" or i > 11 and era.has("brick") else str(st.wall)
 			list = Blueprint.house(wall, "tiles" if wall == "brick" else st.roof, 6.2, 5.0, 2.64 if wall == "brick" else 2.72, 1)
+		"hall":
+			list = Blueprint.house("brick" if v.knows.has("brick") else st.wall, "tiles", 8.0, 6.2, 3.3 if v.knows.has("brick") else 3.32, 1)
+		"market":
+			list = Blueprint.market()
+			plinth = false
 		"well":
 			list = Blueprint.well()
 			plinth = false
@@ -462,7 +617,7 @@ func _start_next(v: Dictionary) -> void:
 	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(best.x, y, best.z))
 	if plinth:
 		var h := s.y - s.x + 0.7
-		var w := 6.9 if k == "rich" else 5.9
+		var w := 8.8 if k == "hall" else 6.9 if k == "rich" else 5.9
 		list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(w, h, w - 1.1)))
 		list.append(Blueprint._p("block", Vector3(-0.05, -h * 0.5 - 0.14, -w * 0.5 + 0.2), Vector3(1.4, h, 0.9)))
 	for q: Array in list:
@@ -800,7 +955,7 @@ func _people(v: Dictionary) -> void:
 		if v.done[i] in ["house", "rich"] and i < v.plots.size():
 			homes_at.append(G.vec(v.plots[i]))
 	var roles: Array[String] = ["trader", "farmer", "builder", "hunter", "farmer", "smith", "fisher", "weaver", "builder"]
-	var cap: int = [5, 8, 12][clampi(G.opt.get("quality", 1), 0, 2)]
+	var cap: int = [5, 8, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 	for i in range(have, mini(int(v.pop), cap)):
 		var q := Person.new()
 		q.setup(v, i)
@@ -948,6 +1103,8 @@ func save() -> Dictionary:
 		var v: Dictionary = villages[k]
 		if not v.born:
 			continue
+		while v.has("tear"):
+			_tear(v)
 		var left: Array = (v.crew as Crew).rest() if v.get("crew") else v.queue
 		var q := v.duplicate()
 		q.erase("crew")

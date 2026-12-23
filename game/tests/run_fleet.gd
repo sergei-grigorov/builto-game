@@ -82,6 +82,8 @@ func run(t: Node, seed_v: int) -> void:
 		await t.shot("f_slide%d" % i)
 		for q in 60:
 			await t.sec(0.5)
+			if q % 10 == 0:
+				print("      ", q, " на плаву ", ship._afloat, " до места ", snappedf(G.flat(ship.berth - ship.global_position).length(), 0.1) if ship.berth != Vector3.INF else -1.0, " скор ", snappedf(ship.linear_velocity.length(), 0.1), " y ", snappedf(ship.global_position.y, 0.1), " скольз ", ship._slip, " заморожен ", ship.freeze, " в воде ", G.water.level(ship.global_position))
 			if ship.moored:
 				break
 		await t.aim(ship.global_position + Vector3(0, 0.5, 0))

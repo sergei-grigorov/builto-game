@@ -104,6 +104,8 @@ func _draw_heap() -> void:
 
 ## Шаги для этого жителя: куда идти, что делать, сколько и чем кончить. Пусто - дела нет.
 func next(q: Person) -> Array:
+	if v.has("tear"):
+		return []
 	var stage: String = v.get("stage", "")
 	if stage in ["crash", "launch"]:
 		return []

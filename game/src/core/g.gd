@@ -47,6 +47,12 @@ static func load_art() -> void:
 	for i in lib.get_item_list():
 		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
 	_thin_tuft("tuft0")
+	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
+		if _models.has(n):
+			_models[n + "_far"] = _slab(_models[n], n in ["p_tiles", "p_thatch", "p_shingle"])
+	for n: String in ["p_log1", "p_peeled1", "p_bamboo", "p_stick"]:
+		if _models.has(n):
+			_models[n + "_far"] = _prism(_models[n], 7)
 	var pl: MeshLibrary = load("res://assets/models/people.res")
 	for i in pl.get_item_list():
 		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)
@@ -96,6 +102,114 @@ static func _thin_tuft(name: String) -> void:
 		var out := ArrayMesh.new()
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		_models["%s_%d" % [name, i + 1]] = out
+
+
+## Бревно семигранной призмой: издали и для тени этого достаточно.
+static func _prism(m: Mesh, sides: int) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var box := m.get_aabb()
+	var o := box.get_center()
+	var col := [Vector3.ZERO, Vector3.ZERO]
+	var cnt := [0, 0]
+	var kind := [uv[0].x, uv[0].x]
+	for i in n.size():
+		var k := 1 if absf(n[i].x) > 0.7 else 0
+		col[k] += Vector3(c[i].r, c[i].g, c[i].b)
+		kind[k] = uv[i].x
+		cnt[k] += 1
+	var tone: Array[Color] = []
+	for k in 2:
+		var q: Vector3 = col[k] / maxi(1, cnt[k])
+		tone.append(Color(q.x, q.y, q.z) if cnt[k] > 0 else tone[0])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var put := func(p: Vector3, nn: Vector3, k: int) -> void:
+		st.set_normal(nn)
+		st.set_color(tone[k])
+		st.set_uv(Vector2(kind[k], 0.0))
+		st.set_uv2(Flora.octa((p - o).normalized()))
+		st.add_vertex(p)
+	for i in sides:
+		var u := Vector3(0, cos(TAU * i / sides), sin(TAU * i / sides))
+		var w := Vector3(0, cos(TAU * (i + 1) / sides), sin(TAU * (i + 1) / sides))
+		var h := box.size * 0.5
+		var pu := o + Vector3(0, u.y * h.y, u.z * h.z)
+		var pw := o + Vector3(0, w.y * h.y, w.z * h.z)
+		var x := Vector3(h.x, 0, 0)
+		for q: Array in [[pu - x, u], [pw + x, w], [pu + x, u], [pu - x, u], [pw - x, w], [pw + x, w]]:
+			put.call(q[0], q[1], 0)
+		for q: Vector3 in [o + x, pu + x, pw + x]:
+			put.call(q, Vector3.RIGHT, 1)
+		for q: Vector3 in [o - x, pw - x, pu - x]:
+			put.call(q, Vector3.LEFT, 1)
+	return st.commit()
+
+
+## Та же деталь простым бруском: издали фаски и складки не видны, а треугольников в четыре раза меньше.
+static func _slab(m: Mesh, rows := false) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var box := m.get_aabb()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for axis in 3:
+		for e: float in [-1.0, 1.0]:
+			var nn := Vector3.ZERO
+			nn[axis] = e
+			var col := Vector3.ZERO
+			var k := 0
+			var kind := uv[0].x
+			for i in v.size():
+				if n[i].dot(nn) > 0.7:
+					col += Vector3(c[i].r, c[i].g, c[i].b)
+					kind = uv[i].x
+					k += 1
+			if k == 0:
+				col = Vector3(c[0].r, c[0].g, c[0].b)
+				k = 1
+			col /= k
+			var o := box.get_center() + nn * box.size * 0.5
+			var p := Vector3.ZERO
+			var q := Vector3.ZERO
+			p[(axis + 1) % 3] = box.size[(axis + 1) % 3] * 0.5
+			q[(axis + 2) % 3] = box.size[(axis + 2) % 3] * 0.5
+			if rows and axis == 1 and e > 0.0:
+				# Кровля: четыре ряда внахлёст, ячейки разного тона - черепица и солома узнаются и издали.
+				for r in 4:
+					var x0 := box.position.x + box.size.x * r / 4.0
+					var x1 := x0 + box.size.x / 4.0
+					for w in 5:
+						var z0 := box.position.z + box.size.z * (w + 0.5 * (r % 2)) / 5.0
+						var z1 := minf(z0 + box.size.z / 5.0, box.end.z)
+						if w == 0:
+							z0 = box.position.z
+						var y := box.end.y
+						var lift := box.size.y * 0.10
+						var tone := 0.86 + 0.26 * fmod((r * 5 + w) * 0.618, 1.0)
+						var cc := Color(col.x * tone, col.y * tone, col.z * tone)
+						for g: Vector3 in [Vector3(x0, y - lift, z0), Vector3(x1, y + lift * 0.5, z1), Vector3(x0, y - lift, z1), Vector3(x0, y - lift, z0), Vector3(x1, y + lift * 0.5, z0), Vector3(x1, y + lift * 0.5, z1)]:
+							st.set_normal(nn)
+							st.set_color(cc)
+							st.set_uv(Vector2(kind, 0.0))
+							st.set_uv2(Flora.octa((g - box.get_center()).normalized()))
+							st.add_vertex(g)
+				continue
+			var f := [o - p - q, o - p + q, o + p + q, o - p - q, o + p + q, o + p - q]
+			if e < 0.0:
+				f.reverse()
+			for w: Vector3 in f:
+				st.set_normal(nn)
+				st.set_color(Color(col.x, col.y, col.z))
+				st.set_uv(Vector2(kind, 0.0))
+				st.set_uv2(Flora.octa((w - box.get_center()).normalized()))
+				st.add_vertex(w)
+	return st.commit()
 
 
 ## Работа в фоновом потоке. Законченные задачи надо забирать, иначе движок хранит их вечно.

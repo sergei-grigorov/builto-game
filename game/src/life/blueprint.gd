@@ -170,6 +170,43 @@ static func stove_at(w: float, d: float) -> Vector3:
 	return Vector3(w * 0.5 - 0.72, 0.06, d * 0.5 - 0.72)
 
 
+## Пристройка сзади дома: сарай с односкатной крышей. w - ширина дома, d - глубина.
+static func annex(mat: String, w: float, d: float) -> Array:
+	var out := []
+	var q: Array = S[mat]
+	var ww := w - 0.7
+	var deep := 2.1
+	var h := 1.8 if float(q[2]) <= 0.0 else 1.84
+	var z0 := d * 0.5 + 0.18
+	out.append_array(_move(_wall(mat, ww, h, [[-0.5, 0.45, 0.0, 1.7]], 0.0), Transform3D(Basis.IDENTITY, Vector3(0, 0, z0 + deep))))
+	for s: float in [-1.0, 1.0]:
+		out.append_array(_move(_wall(mat, deep - 0.1, h, [], 0.0), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(s * (ww * 0.5 - 0.2), 0, z0 + deep * 0.5))))
+	out.append(_p("beam", Vector3(0, h + 0.08, z0 + deep), Vector3(ww + 0.3, 0.16, 0.16)))
+	out.append(_p("beam", Vector3(0, h + 0.52, z0 + 0.12), Vector3(ww + 0.3, 0.16, 0.16)))
+	var ang := atan2(0.44, deep - 0.12)
+	var n := 3
+	for i in n:
+		out.append(["plank", Transform3D(Basis(Vector3.UP, -PI * 0.5) * Basis(Vector3(0, 0, 1), -ang), Vector3((i - 1) * (ww + 0.2) / n, h + 0.41, z0 + deep * 0.5 + 0.06)), Vector3(deep + 0.6, 0.07, (ww + 0.2) / n), {}])
+	out.append(_p("barrel", Vector3(-ww * 0.5 + 0.7, 0.45, z0 + 0.6), Vector3(0.66, 0.9, 0.66), 0.7))
+	out.append(_p("chest", Vector3(ww * 0.5 - 0.8, 0.33, z0 + 0.6), Vector3(0.92, 0.66, 0.54)))
+	return out
+
+
+## Рынок: три прилавка под полотняными навесами.
+static func market() -> Array:
+	var out := []
+	for i in 3:
+		var x := (i - 1) * 2.5
+		for a: float in [-0.95, 0.95]:
+			for z: float in [-0.75, 0.75]:
+				var h := 2.3 if z > 0.0 else 1.95
+				out.append(["stick", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(x + a, h * 0.5 - 0.15, z)), Vector3(h + 0.3, 0.10, 0.10), {}])
+		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.23), Vector3(x, 2.16, 0)), Vector3(2.2, 0.05, 1.9), {"paint": ["b5463a", "e8dcc0", "3f6f8f"][i]}])
+		out.append(_p("table", Vector3(x, 0.38, -0.35), Vector3(1.3, 0.76, 0.8)))
+		out.append(_p("barrel" if i != 1 else "chest", Vector3(x + 0.5, 0.45 if i != 1 else 0.33, 0.55), Vector3(0.66, 0.9, 0.66) if i != 1 else Vector3(0.92, 0.66, 0.54)))
+	return out
+
+
 ## Хижина на сваях.
 static func stilt(w: float, d: float) -> Array:
 	var out := []
