@@ -150,6 +150,112 @@ std::vector<std::int32_t> Structure::cluster(std::int32_t id, std::size_t limit)
     return out;
 }
 
+namespace {
+struct Flat {
+    float x, z;
+};
+float turn(Flat a, Flat b, Flat c) {
+    return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+}
+/// Насколько точка вышла за выпуклую оболочку опор, метры; внутри - ноль.
+float outside(std::vector<Flat>& p, Flat c) {
+    std::sort(p.begin(), p.end(),
+              [](Flat a, Flat b) { return a.x != b.x ? a.x < b.x : a.z < b.z; });
+    std::vector<Flat> h;
+    for (int pass = 0; pass < 2; ++pass) {
+        const std::size_t base = h.size();
+        for (std::size_t i = 0; i < p.size(); ++i) {
+            const Flat q = pass == 0 ? p[i] : p[p.size() - 1 - i];
+            while (h.size() >= base + 2 && turn(h[h.size() - 2], h.back(), q) <= 0)
+                h.pop_back();
+            h.push_back(q);
+        }
+        h.pop_back();
+    }
+    if (h.empty())
+        h.push_back(p[0]);
+    bool in = h.size() > 2;
+    float best = 1e9F;
+    for (std::size_t i = 0; i < h.size(); ++i) {
+        const Flat a = h[i], b = h[(i + 1) % h.size()];
+        in = in && turn(a, b, c) >= 0;
+        const float dx = b.x - a.x, dz = b.z - a.z, l = dx * dx + dz * dz;
+        const float t =
+            l > 1e-9F ? std::clamp(((c.x - a.x) * dx + (c.z - a.z) * dz) / l, 0.0F, 1.0F) : 0;
+        best = std::min(best, std::hypot(c.x - a.x - dx * t, c.z - a.z - dz * t));
+    }
+    return in ? 0 : best;
+}
+} // namespace
+
+/// Опрокидывание целиком: на каждой высоте смотрим, над опорами ли середина веса всего, что выше.
+/// Крыша на одном бревне по отдельным связям держится, а вся вместе - нет.
+void Structure::topple(const std::vector<std::int32_t>& held,
+                       std::vector<std::int32_t>& fall) const {
+    if (held.size() < 3)
+        return;
+    std::vector<std::pair<float, std::int32_t>> tall;
+    for (const auto id : held)
+        tall.emplace_back(parts_.at(id).p.pos.y, id);
+    std::sort(tall.begin(), tall.end());
+    std::vector<float> levels;
+    for (const auto& [y, id] : tall)
+        if (levels.empty() || y - levels.back() > 0.12F)
+            levels.push_back(y);
+    if (levels.size() > 60)
+        return;
+    const std::unordered_set<std::int32_t> all(held.begin(), held.end());
+    std::unordered_set<std::int32_t> gone;
+    for (std::size_t k = 0; k + 1 < levels.size(); ++k) {
+        const float at = (levels[k] + levels[k + 1]) * 0.5F;
+        std::unordered_set<std::int32_t> seen;
+        for (auto i = tall.rbegin(); i != tall.rend() && i->first > at; ++i) {
+            if (gone.contains(i->second) || !seen.insert(i->second).second)
+                continue;
+            std::vector<std::int32_t> body{i->second};
+            std::vector<Flat> feet;
+            float m = 0, mx = 0, mz = 0, joint = 0;
+            for (std::size_t j = 0; j < body.size(); ++j) {
+                const Node& n = parts_.at(body[j]);
+                const float w = n.p.mass + n.p.extra;
+                m += w;
+                mx += w * n.p.pos.x;
+                mz += w * n.p.pos.z;
+                const Vec3 ax = n.p.ax[n.axis];
+                const float hl = n.axis == 0 ? n.p.half.x : n.axis == 1 ? n.p.half.y : n.p.half.z;
+                auto foot = [&](float s) {
+                    feet.push_back({n.p.pos.x + ax.x * s, n.p.pos.z + ax.z * s});
+                };
+                if (n.p.grounded) {
+                    foot(-hl);
+                    foot(hl);
+                    joint += w;
+                }
+                for (const Link& l : n.links) {
+                    if (!all.contains(l.to) || gone.contains(l.to))
+                        continue;
+                    const Node& o = parts_.at(l.to);
+                    if (o.p.pos.y > at) {
+                        if (seen.insert(l.to).second)
+                            body.push_back(l.to);
+                        continue;
+                    }
+                    foot(std::clamp(l.lo, -hl, hl));
+                    foot(std::clamp(l.hi, -hl, hl));
+                    joint += l.gain;
+                }
+            }
+            if (feet.empty() || m <= 0)
+                continue;
+            if (outside(feet, {mx / m, mz / m}) > 0.14F + joint / m) {
+                for (const auto id : body)
+                    gone.insert(id);
+            }
+        }
+    }
+    fall.assign(gone.begin(), gone.end());
+}
+
 Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
     Verdict v;
     std::unordered_set<std::int32_t> group;
@@ -200,6 +306,14 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
                 q.push_back(l.to);
             }
     }
+    {
+        std::vector<std::int32_t> up(held.begin(), held.end());
+        std::sort(up.begin(), up.end());
+        std::vector<std::int32_t> tip;
+        topple(up, tip);
+        for (const auto id : tip)
+            held.erase(id);
+    }
     std::vector<std::pair<float, std::int32_t>> order;
     for (const auto id : group) {
         if (held.contains(id))
@@ -223,6 +337,14 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
         const float hl = n.axis == 0 ? n.p.half.x : n.axis == 1 ? n.p.half.y : n.p.half.z;
         const bool flat = std::fabs(n.p.ax[n.axis].y) < 0.6F;
         if (!spans.empty()) {
+            // Опора короче - давит сильнее: подрубленная стена держится, пока под ней хватает
+            // брёвен.
+            float len = 0;
+            for (const Link& l : n.links)
+                if (l.under && held.contains(l.to))
+                    len += std::max(0.25F, l.hi - l.lo);
+            if (flat && !n.p.grounded)
+                worst = std::max(worst, all / (n.p.press * len));
             std::sort(spans.begin(), spans.end());
             float gap = std::max(0.0F, spans.front().first + hl) * 2, end = spans.front().second;
             for (const auto& s : spans) {

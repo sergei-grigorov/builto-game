@@ -12,15 +12,15 @@ const METALS: Dictionary = {
 }
 ## Материал детали: плотность кг/м3, изгиб (груз в кг на пролёт в м делим на b*h2), сжатие кг/м2, связь кг, горит ли.
 const STUFF: Dictionary = {
-	"wood": {"rho": 520.0, "bend": 260000.0, "crush": 260000.0, "joint": 130.0, "burn": true},
-	"stone": {"rho": 1500.0, "bend": 70000.0, "crush": 900000.0, "joint": 95.0, "burn": false},
-	"brick": {"rho": 1300.0, "bend": 50000.0, "crush": 700000.0, "joint": 110.0, "burn": false},
-	"adobe": {"rho": 1200.0, "bend": 24000.0, "crush": 260000.0, "joint": 70.0, "burn": false},
-	"thatch": {"rho": 90.0, "bend": 40000.0, "crush": 60000.0, "joint": 40.0, "burn": true},
-	"metal": {"rho": 1800.0, "bend": 900000.0, "crush": 900000.0, "joint": 260.0, "burn": false},
-	"glass": {"rho": 700.0, "bend": 20000.0, "crush": 30000.0, "joint": 60.0, "burn": false},
-	"cloth": {"rho": 60.0, "bend": 100000.0, "crush": 9000.0, "joint": 40.0, "burn": true},
-	"ice": {"rho": 900.0, "bend": 15000.0, "crush": 120000.0, "joint": 60.0, "burn": false},
+	"wood": {"rho": 520.0, "press": 3000.0, "bend": 260000.0, "crush": 260000.0, "joint": 130.0, "burn": true},
+	"stone": {"rho": 1500.0, "press": 16000.0, "bend": 70000.0, "crush": 900000.0, "joint": 95.0, "burn": false},
+	"brick": {"rho": 1300.0, "press": 12000.0, "bend": 50000.0, "crush": 700000.0, "joint": 110.0, "burn": false},
+	"adobe": {"rho": 1200.0, "press": 8000.0, "bend": 24000.0, "crush": 260000.0, "joint": 70.0, "burn": false},
+	"thatch": {"rho": 90.0, "press": 1200.0, "bend": 40000.0, "crush": 60000.0, "joint": 40.0, "burn": true},
+	"metal": {"rho": 1800.0, "press": 12000.0, "bend": 900000.0, "crush": 900000.0, "joint": 260.0, "burn": false},
+	"glass": {"rho": 700.0, "press": 1500.0, "bend": 20000.0, "crush": 30000.0, "joint": 60.0, "burn": false},
+	"cloth": {"rho": 60.0, "press": 300.0, "bend": 100000.0, "crush": 9000.0, "joint": 40.0, "burn": true},
+	"ice": {"rho": 900.0, "press": 3000.0, "bend": 15000.0, "crush": 120000.0, "joint": 60.0, "burn": false},
 }
 
 static var all: Dictionary = {}

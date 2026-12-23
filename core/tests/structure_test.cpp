@@ -75,3 +75,36 @@ TEST_CASE("Корыто сухое до борта, с дырой - нет") {
     CHECK(open.volume < 0.2F);
     CHECK(shut.volume > 3.5F);
 }
+
+TEST_CASE("Лестница из плит, нависшая вбок, опрокидывается целиком") {
+    // Каждая плита по отдельности лежит на нижней, но середина веса всех вместе - уже в воздухе.
+    auto stack = [](float shift) {
+        Structure s;
+        for (int i = 0; i < 9; ++i)
+            s.add(i + 1, box(static_cast<float>(i) * shift, 0.1F + static_cast<float>(i) * 0.2F, 0,
+                             0.5F, 0.1F, 0.3F, 60, i == 0));
+        return s.solve({1}).fall.size();
+    };
+    CHECK(stack(0.05F) == 0);
+    CHECK(stack(0.30F) >= 5);
+}
+
+TEST_CASE("Подрубленная стена держится до поры") {
+    Structure s;
+    int id = 1;
+    for (int row = 0; row < 8; ++row)
+        for (int i = 0; i < 8; ++i) {
+            Part p = box(static_cast<float>(i) * 0.5F, 0.16F + static_cast<float>(row) * 0.3F, 0,
+                         0.24F, 0.16F, 0.16F, 27, row == 0);
+            p.press = 700;
+            p.joint = 130;
+            s.add(id++, p);
+        }
+    CHECK(s.solve({1}).crack.empty());
+    s.remove(10);
+    CHECK(s.solve({20}).crack.empty());
+    for (const int i : {11, 12, 13, 14, 15})
+        s.remove(i);
+    const Verdict v = s.solve({20});
+    CHECK(v.crack.size() + v.fall.size() > 0);
+}

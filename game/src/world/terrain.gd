@@ -208,7 +208,8 @@ static func _mesh(parts: Array) -> ArrayMesh:
 		var far := {}
 		if a.size() > 7:
 			for k in (a[7] as Array).size():
-				far[THIN[k]] = a[7][k]
+				if (a[7][k] as PackedInt32Array).size() < (a[4] as PackedInt32Array).size():
+					far[THIN[k]] = a[7][k]
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF)
 		mats.append(["turf", "terrain"][i])
 	m.set_meta("mats", mats)

@@ -3,6 +3,7 @@ extends Node3D
 ## Постройки: каждая деталь отдельно - бревно, кирпич, окно. Держатся по весу и опорам, рушатся по-настоящему.
 
 const REGION := 16.0
+const SHORT := 0.55  # короче - обрубок, в стене не держится
 const MID: Array[String] = ["f_ladder", "f_wheel", "f_propeller", "f_paddlewheel", "f_lantern_wall"]
 const TILTS: Array[float] = [0.0, 30.0, 45.0, 60.0, -30.0, -45.0]
 
@@ -32,9 +33,9 @@ var _regions: Dictionary = {}  # Vector3i -> {body, ids, mm, dirty, map}
 var _shapes: Dictionary = {}
 var _dirty: Dictionary = {}
 var _doom: Dictionary = {}  # id -> секунды до падения
+var _push: Dictionary = {}
 var _tick := 0.0
 var _rtick := 0.0
-var _marks: Dictionary = {}
 var _creak := 0.0
 var _under := -1
 var rig := Rig.new()
@@ -61,6 +62,13 @@ func _props(p: Piece) -> Vector4:
 	var h := maxf(minf(p.size.y, p.size.z), 0.05)
 	var b := maxf(p.size.y, p.size.z)
 	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (4.0 if p.nailed else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
+
+
+## Сколько килограммов держит метр опоры под деталью: подрубленную стену сомнёт её же вес.
+func _press(p: Piece) -> float:
+	if p.data.has("poly") or p.fix != "":
+		return 1e6
+	return float(Items.STUFF[p.stuff].press) * (1.5 if p.nailed else 1.0)
 
 
 func _grounded(p: Piece) -> bool:
@@ -106,7 +114,7 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	if Rig.soft(p):
 		rig.dirty = true
 		return p.id
-	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p))
+	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p), _press(p))
 	if r.live:
 		_embody(p, r)
 	if not calm:
@@ -150,6 +158,7 @@ func _sleep_region(k: Vector3i) -> void:
 	for m: String in r.mm:
 		r.mm[m].queue_free()
 	r.mm.clear()
+	r.hewn = show_hewn(self, r.get("hewn", {}), {})
 	for id: int in r.ids:
 		var p: Piece = parts[id]
 		p.owner_id = -1
@@ -197,9 +206,13 @@ func _redraw(k: Vector3i) -> void:
 	var r: Dictionary = _regions[k]
 	r.dirty = false
 	var groups := {}
+	var hewn := {}
 	for id: int in r.ids:
 		var p: Piece = parts[id]
 		if p.data.has("poly") or Rig.soft(p):
+			continue
+		if Notch.of(p.data):
+			hewn[id] = p
 			continue
 		var m := p.mesh
 		if r.lod > 0:
@@ -215,6 +228,7 @@ func _redraw(k: Vector3i) -> void:
 			if not groups.has(far):
 				groups[far] = []
 			groups[far].append(visual_xf(p))
+	r.hewn = Build.show_hewn(self, r.get("hewn", {}), hewn)
 	for m: String in r.mm.keys():
 		if not groups.has(m):
 			r.mm[m].queue_free()
@@ -237,6 +251,30 @@ func _redraw(k: Vector3i) -> void:
 			n.multimesh.set_instance_transform(i, list[i])
 
 
+## Рубленые детали рисуются каждая своей сеткой. was - прежние узлы: номер -> [узел, метка состояния].
+static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dictionary:
+	var out := {}
+	for k: Variant in now:
+		var p: Piece = now[k]
+		var sign_ := hash([p.data.get("cuts"), p.data.get("tips"), p.size])
+		var q: Array = was.get(k, [])
+		if q.is_empty():
+			var n := MeshInstance3D.new()
+			n.material_override = G.mat("solid")
+			Shade.cast(n, true)
+			parent.add_child(n)
+			q = [n, 0]
+		if q[1] != sign_:
+			q[1] = sign_
+			q[0].mesh = Notch.make(p.item, p.size, p.data.get("cuts", []), p.data.get("tips", [0.0, 0.0]))
+			q[0].transform = p.xf
+		out[k] = q
+	for k: Variant in was:
+		if not out.has(k):
+			was[k][0].queue_free()
+	return out
+
+
 func piece_at(body: Object, shape: int) -> Piece:
 	if body is Vehicle:
 		return (body as Vehicle).piece_at(shape)
@@ -251,13 +289,15 @@ func piece_at(body: Object, shape: int) -> Piece:
 	return null
 
 
-func remove(id: int) -> void:
+func remove(id: int, burnt := false) -> void:
 	var p: Piece = parts.get(id)
 	if p == null:
 		return
 	var near := structure.neighbors(id)
 	for q in near:
 		_dirty[q] = true
+	if burnt and not lifting:
+		Wall.check.call_deferred(p)
 	if not lifting and not near.is_empty() and G.player and G.player.active and p.xf.origin.distance_squared_to(G.player.global_position) < 1600.0 and _grounded(p):
 		_loosed.append_array(near)
 	structure.remove(id)
@@ -274,7 +314,6 @@ func remove(id: int) -> void:
 	if p.data.has("rid") or Rig.soft(p):
 		rig.dirty = true
 	_doom.erase(id)
-	_unmark(id)
 	G.fires.part_gone(id)
 
 
@@ -290,7 +329,7 @@ func nail(p: Piece) -> void:
 	if p.v:
 		return
 	structure.remove(p.id)
-	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p))
+	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p), _press(p))
 	_dirty[p.id] = true
 
 
@@ -364,60 +403,63 @@ func blast(at: Vector3, r: float, dmg: float) -> void:
 			hit_piece(p, dmg * clampf(1.2 - v.length() / r, 0.0, 1.0), v.normalized() * 5.0)
 
 
-## Перерубить деталь в точке. Так делают окна и двери в срубе - любой кривизны.
+## Перерубить деталь в точке. Так делают окна и двери в срубе - любой кривизны. Короткий обрубок не висит в
+## стене, а выпадает; если в ряду осталось меньше половины, стену ведёт (Wall).
 func cut(p: Piece, at: Vector3) -> void:
 	if p.v:
 		p.v.cut(p, at)
 		return
-	var x := (p.xf.affine_inverse() * at).x
-	var L := p.size.x
-	x = clampf(x, -L * 0.5, L * 0.5)
-	var a := L * 0.5 + x
-	var b := L - a
-	var data := p.data.duplicate()
-	data.erase("rid")
+	var x := clampf((p.xf.affine_inverse() * at).x, -p.size.x * 0.5, p.size.x * 0.5)
 	var old := p.xf
-	var item := p.item
-	var size := p.size
-	var nailed := p.nailed
-	var folk := p.folk
+	var two := Notch.halves(p.data, x, p.size)
 	remove(p.id)
-	for q: Array in [[a, -L * 0.5 + a * 0.5], [b, L * 0.5 - b * 0.5]]:
-		if q[0] < 0.16:
+	for h: Dictionary in two:
+		if h.len < 0.10:
 			continue
-		data.nail = nailed
-		data.folk = folk
-		add(item, old * Transform3D(Basis.IDENTITY, Vector3(q[1], 0, 0)), Vector3(q[0] - 0.012, size.y, size.z), data.duplicate())
+		var xf := old * Transform3D(Basis.IDENTITY, Vector3(h.mid, 0, 0))
+		var size := Vector3(h.len - 0.012, p.size.y, p.size.z)
+		if h.len < SHORT and p.stuff == "wood" and not p.nailed:
+			_chip(p.item, xf, size, h.data)
+			continue
+		h.data.nail = p.nailed
+		h.data.folk = p.folk
+		add(p.item, xf, size, h.data)
 	G.snd.at("crack", at, -4.0)
+	Wall.check(p)
 
 
-## Ход рубки или пиления: отметка растёт, потом деталь делится.
-func chew(p: Piece, at: Vector3, amount: float) -> bool:
-	var x := (p.xf.affine_inverse() * at).x
-	var m: Dictionary = _marks.get(p.id, {})
-	if m.is_empty() or absf(m.x - x) > 0.22:
-		_unmark(p.id)
-		var n := MeshInstance3D.new()
-		n.mesh = G.mesh("p_beam")
-		n.material_override = G.mat("solid")
-		Shade.cast(n, true)
-		add_child(n)
-		m = {"x": x, "k": 0.0, "node": n}
-		_marks[p.id] = m
-	m.k += amount / clampf(p.size.y * p.size.z * 14.0, 0.12, 3.0)
-	var w: float = 0.02 + 0.07 * clampf(m.k, 0.0, 1.0)
-	m.node.transform = p.xf * Transform3D(Basis.from_scale(Vector3(w, p.size.y * 1.03, p.size.z * 1.03)), Vector3(m.x, 0, 0))
-	if m.k >= 1.0:
-		var pos: Vector3 = p.xf * Vector3(m.x, 0, 0)
-		cut(p, pos)
+## Обрубок летит наружу, к тому, кто рубит.
+func _chip(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> void:
+	var st := {"id": item, "n": 1, "l": snappedf(size.x, 0.05)}
+	if data.has("tips"):
+		st.tips = data.tips
+	var out := (G.player.global_position - xf.origin) * Vector3(1, 0, 1)
+	var e := G.loose.spawn(st, xf, out.normalized() * 1.6 + Vector3(0, 0.6, 0))
+	e.angular_velocity = Vector3(G.rng.randf_range(-3, 3), G.rng.randf_range(-3, 3), G.rng.randf_range(-3, 3))
+
+
+## Ход рубки или пиления: зарубка углубляется, потом деталь делится.
+func chew(p: Piece, at: Vector3, amount: float, saw := false) -> bool:
+	var real: Piece = p.v._real(p) if p.v else p
+	if real == null:
+		return false
+	var local := p.xf.affine_inverse() * at
+	var k := Notch.chop(real.data, p.size, local, amount / clampf(p.size.y * p.size.z * 14.0, 0.12, 3.0), saw)
+	if k >= 1.0:
+		cut(p, at)
 		return true
+	if p.v:
+		p.v._dirty = true
+	else:
+		touch_region(p)
 	return false
 
 
-func _unmark(id: int) -> void:
-	if _marks.has(id):
-		_marks[id].node.queue_free()
-		_marks.erase(id)
+## Скоро упадёт: t - через сколько секунд, push - куда поведёт.
+func doom(id: int, t: float, push := Vector3.ZERO) -> void:
+	if parts.has(id) and not _doom.has(id):
+		_doom[id] = t
+		_push[id] = push
 
 
 func ground_changed(p: Vector3, r: float) -> void:
@@ -459,7 +501,8 @@ func _process(dt: float) -> void:
 					G.snd.at("crack", p.xf.origin, -3.0)
 				if p.size.x * p.size.y * p.size.z > 0.05 or G.rng.randf() < 0.25:
 					Fx.dust(p.xf.origin, 0.9)
-				knock(id)
+				knock(id, _push.get(id, Vector3.ZERO))
+				_push.erase(id)
 	if _tick < 0.0 and not _dirty.is_empty():
 		_tick = 0.12
 		_solve()

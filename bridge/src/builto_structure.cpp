@@ -26,13 +26,14 @@ PackedInt32Array ints(const std::vector<std::int32_t>& v) {
 
 } // namespace
 
-void BuiltoStructure::add(int id, const Transform3D& xf, Vector3 size, Vector4 props,
-                          bool grounded) {
+void BuiltoStructure::add(int id, const Transform3D& xf, Vector3 size, Vector4 props, bool grounded,
+                          double press) {
     Part p = make(xf, size);
     p.mass = props.x;
     p.bend = props.y;
     p.crush = props.z;
     p.joint = props.w;
+    p.press = static_cast<float>(press);
     p.grounded = grounded;
     s_.add(id, p);
 }
@@ -73,7 +74,7 @@ PackedFloat32Array BuiltoStructure::scan_hull(const TypedArray<Transform3D>& xf,
 }
 
 void BuiltoStructure::_bind_methods() {
-    ClassDB::bind_method(D_METHOD("add", "id", "xf", "size", "props", "grounded"),
+    ClassDB::bind_method(D_METHOD("add", "id", "xf", "size", "props", "grounded", "press"),
                          &BuiltoStructure::add);
     ClassDB::bind_method(D_METHOD("remove", "id"), &BuiltoStructure::remove);
     ClassDB::bind_method(D_METHOD("set_grounded", "id", "v"), &BuiltoStructure::set_grounded);

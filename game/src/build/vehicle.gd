@@ -16,6 +16,7 @@ var _cols := PackedFloat32Array()
 var _solid: Array[Vector4] = []  # x, y, z, объём
 var _owner: Dictionary = {}  # владелец формы -> деталь
 var _mm: Dictionary = {}
+var _hewn: Dictionary = {}
 var _dirty := true
 var _hull_dirty := true
 var _area := 0.0
@@ -316,13 +317,13 @@ func cut(q: Build.Piece, at: Vector3) -> void:
 	if p == null:
 		return
 	var x := clampf((q.xf.affine_inverse() * at).x, -p.size.x * 0.5, p.size.x * 0.5)
-	var a := p.size.x * 0.5 + x
 	var old := q.xf
-	var size := p.size
+	var two := Notch.halves(p.data, x, p.size)
 	_free_part(p)
-	for w: Array in [[a, -size.x * 0.5 + a * 0.5], [size.x - a, size.x * 0.5 - (size.x - a) * 0.5]]:
-		if w[0] > 0.16:
-			attach(q.item, old * Transform3D(Basis.IDENTITY, Vector3(w[1], 0, 0)), Vector3(w[0] - 0.012, size.y, size.z), {"nail": p.nailed})
+	for h: Dictionary in two:
+		if h.len > 0.16:
+			h.data.nail = p.nailed
+			attach(q.item, old * Transform3D(Basis.IDENTITY, Vector3(h.mid, 0, 0)), Vector3(h.len - 0.012, p.size.y, p.size.z), h.data)
 
 
 func smash(shape: int, dmg: float, at: Vector3) -> void:
@@ -469,12 +470,17 @@ func _turn(m: String) -> void:
 
 func _redraw() -> void:
 	var g := {}
+	var hewn := {}
 	for p in parts:
 		if Rig.soft(p):
+			continue
+		if Notch.of(p.data):
+			hewn[p] = p
 			continue
 		if not g.has(p.mesh):
 			g[p.mesh] = []
 		g[p.mesh].append(G.build.visual_xf(p))
+	_hewn = Build.show_hewn(self, _hewn, hewn)
 	for m: String in _mm.keys():
 		_mm[m].queue_free()
 	_mm.clear()

@@ -9,6 +9,8 @@ var _density := 1.0
 var _wet := false
 var _probe := 0.0
 var notch: Dictionary = {}
+var _mi: MeshInstance3D
+var _cut: Dictionary = {}
 var _was := Vector3.ZERO  # скорость до удара
 
 
@@ -37,6 +39,10 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		cs.shape = b
 	add_child(cs)
 	var mi := G.item_model(s, self)
+	_mi = mi
+	if s.has("tips"):
+		mi.mesh = Notch.make(s.id, size, [], s.tips)
+		mi.scale = Vector3.ONE
 	if d.get("heavy", false):
 		# Валун катится и бьёт: форма по самой модели, задевает и живых.
 		var c := mi.mesh.get_aabb()
@@ -94,6 +100,15 @@ func crack(power: float, at: Vector3) -> bool:
 	G.flora.rubble(global_position, {"stone": 3, "flint": 1})
 	queue_free()
 	return true
+
+
+## Показать зарубку на лежащем бревне.
+func hew(at: Vector3, saw: bool, k: float) -> void:
+	Notch.chop(_cut, _size, global_transform.affine_inverse() * at, k, saw)
+	_cut.cuts = [_cut.cuts[-1]]
+	_cut.cuts[0][1] = minf(0.98, float(notch.k))
+	_mi.mesh = Notch.make(st.id, _size, _cut.cuts, st.get("tips", [0.0, 0.0]))
+	_mi.scale = Vector3.ONE
 
 
 func _bump(_b: Node) -> void:
@@ -167,8 +182,11 @@ func split(at: Vector3) -> void:
 	var x := clampf((global_transform.affine_inverse() * at).x, -_size.x * 0.5 + 0.3, _size.x * 0.5 - 0.3)
 	var a := _size.x * 0.5 + x
 	var b := _size.x - a
+	var tips: Array = st.get("tips", [0.0, 0.0])
+	var sharp := 0.0 if not _cut.is_empty() and _cut.cuts[0][4] > 0.5 else 1.0
 	for q: Array in [[a, -_size.x * 0.5 + a * 0.5, -1.0], [b, _size.x * 0.5 - b * 0.5, 1.0]]:
 		var s := st.duplicate()
+		s.tips = [tips[0], sharp] if q[2] < 0.0 else [sharp, tips[1]]
 		s.l = snappedf(q[0], 0.05)
 		G.loose.spawn(s, global_transform * Transform3D(Basis.IDENTITY, Vector3(q[1], 0.03, 0)), global_basis.x * float(q[2]) * 0.5 + Vector3(0, 0.6, 0))
 	queue_free()

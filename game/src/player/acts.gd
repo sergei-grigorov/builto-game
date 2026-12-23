@@ -675,6 +675,7 @@ func _take(b: LooseItem) -> void:
 		G.say("Рюкзак полон", "bad")
 		return
 	b.queue_free()
+	b.st.erase("tips")
 	p.bag.gain(b.st, b.global_position)
 	G.snd.ui("take", -4.0)
 
@@ -690,6 +691,7 @@ func _notch(b: LooseItem, k: float) -> void:
 	else:
 		G.snd.any("chop", 3, at)
 	Fx.burst(at, Color("e3b878"), 8, 2.0)
+	b.hew(at, hand_kind() == "saw", k)
 	if b.notch.k >= 1.0:
 		G.snd.at("crack", at, -4.0)
 		b.split(at)
@@ -1205,7 +1207,7 @@ func _o_piece(q: Build.Piece) -> void:
 			b.wear_hand()
 			G.snd.at("saw", at, -3.0)
 			Fx.burst(at, Color("e3b878"), 6, 0.8, 0.03, 0.0, Vector3.DOWN)
-			G.build.chew(q, at, float(t.power) * 0.3), true))
+			G.build.chew(q, at, float(t.power) * 0.3, true), true))
 	elif k == "pick" and not wood:
 		list.append(act("Выбить", id, "chop", 0.8, func() -> void:
 			_tire(1.4)
@@ -1250,6 +1252,8 @@ func _dismantle(q: Build.Piece) -> void:
 		for g: String in q.data.get("got", {}):
 			b.gain({"id": g, "n": int(q.data.got[g])})
 	G.build.remove_piece(q)
+	if q.v == null:
+		Wall.check(q)
 	b.gain(st, q.xf.origin)
 
 

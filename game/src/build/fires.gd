@@ -66,7 +66,7 @@ func _process(dt: float) -> void:
 					ignite_part(np)
 		if q.t <= 0.0:
 			G.build.spill(p)
-			G.build.remove(id)
+			G.build.remove(id, true)
 			Fx.dust(p.xf.origin, 0.9, Color("4a4644"))
 
 
