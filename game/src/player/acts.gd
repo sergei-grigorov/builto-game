@@ -172,6 +172,9 @@ func _scan() -> void:
 	if p.vehicle:
 		p.vehicle.options(self)
 		return
+	if p.rest != "":
+		_o_rest()
+		return
 	if p.mount:
 		list.append(act("Слезть", "@down", "", 0.0, p.dismount))
 		label = p.mount.title()
@@ -248,6 +251,58 @@ func _scan() -> void:
 	if (def.has("part") or def.has("fire") or def.has("onfire")) and not hit.is_empty() and not (target is LooseItem or target is Creature or target is Person):
 		_o_place(h, def)
 	_o_self(h, def)
+	_o_settle(id)
+
+
+## Пустой рукой на любую ровную поверхность рядом можно сесть или лечь.
+func _o_settle(id: String) -> void:
+	var p := G.player
+	if id != "" or hit.is_empty() or p.in_water or not target is CollisionObject3D or target is LooseItem and (target as LooseItem).size().x < 1.2 or target is Creature or target is Person or target is Fire:
+		return
+	var at: Vector3 = hit.position
+	var n: Vector3 = hit.normal
+	var q := G.build.piece_at(hit.collider, hit.shape)
+	if q and q.fix in ["sit", "bed"]:
+		at = q.xf * Vector3(0, (0.46 if q.item in ["chair", "bench"] else q.size.y) - q.size.y * 0.5, 0)
+	elif n.y < 0.6 and not (q and _round_top(q)) and not target is LooseItem:
+		return
+	elif q and _round_top(q) or target is LooseItem:
+		# На бревно садятся сверху, куда бы ни смотрел.
+		at -= Vector3(n.x, 0.0, n.z) * 0.15
+		var h := G.ray(at + Vector3(0, 0.6, 0), at - Vector3(0, 0.6, 0), G.SOLID | G.LAYER_LOOSE)
+		if h.is_empty() or (h.normal as Vector3).y < 0.6:
+			return
+		at = h.position
+	if G.flat(at - p.global_position).length() > 2.6 or at.y - p.global_position.y > 1.3:
+		return
+	var bed := q != null and q.fix == "bed"
+	if not bed:
+		list.append(act("Сесть", "chair", "", 0.0, func() -> void: p.settle("sit", at)))
+	list.append(act("Лечь", "bedroll", "", 0.0, func() -> void: p.settle("lie", at)))
+
+
+static func _round_top(q: Build.Piece) -> bool:
+	return q.fix == "" and absf(q.xf.basis.x.y) < 0.5 and maxf(q.size.y, q.size.z) < 0.6
+
+
+func _o_rest() -> void:
+	var p := G.player
+	list.append(act("Встать", "@up", "", 0.0, p.stand_up))
+	if p.rest == "sit":
+		label = "Отдыхаешь"
+		list.append(act("Лечь", "bedroll", "", 0.0, func() -> void: p.settle("lie", p.global_position)))
+	else:
+		label = "Лежишь"
+		list.append(act("Сесть", "chair", "", 0.0, func() -> void: p.settle("sit", p.global_position)))
+	list.append(act("Поспать", "bed", "", 0.0, func() -> void:
+		var bed: Build.Piece = null
+		for id in G.build.structure.near(p.global_position, 1.2):
+			var q: Build.Piece = G.build.parts.get(id)
+			if q and q.fix == "bed":
+				bed = q
+		G.game.sleep(bed)))
+	if p.bag.hand().get("id", "") != "" and Items.get_def(hand_id()).has("food"):
+		_o_self(p.bag.hand(), Items.get_def(hand_id()))
 
 
 ## Снасти: за канат тянем, на рею шнуруем парус. С верёвкой в руке - натягиваем новый канат.
@@ -1252,6 +1307,8 @@ func _dismantle(q: Build.Piece) -> void:
 		for g: String in q.data.get("got", {}):
 			b.gain({"id": g, "n": int(q.data.got[g])})
 	G.build.remove_piece(q)
+	if q.data.has("pegs"):
+		b.gain({"id": "wedge", "n": int(q.data.pegs)}, q.xf.origin)
 	if q.v == null:
 		Wall.check(q)
 	b.gain(st, q.xf.origin)
@@ -1273,8 +1330,7 @@ func _o_fixture(q: Build.Piece) -> void:
 		"bed":
 			list.append(act("Лечь спать", "bed", "", 0.0, func() -> void: G.game.sleep(q)))
 		"sit":
-			list.append(act("Отдохнуть", q.item, "", 0.0, func() -> void:
-				p.energy = minf(100.0, p.energy + 12.0)))
+			list.append(act("Сесть", q.item, "", 0.0, func() -> void: p.settle("sit", q.xf * Vector3(0, 0.46 - q.size.y * 0.5, 0))))
 		"lamp":
 			var left: float = q.data.get("left", 1.0)
 			if left <= 0.0:
@@ -1457,6 +1513,10 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		label = Items.title(h.id)
 		if _plan.has("why"):
 			label += "\n" + str(_plan.why)
+		var pegs := pegs_for(h.id)
+		if pegs > 0:
+			var have := p.bag.count("wedge")
+			label += "\n" + ("Клиньев: %d, уйдёт %d" % [have, pegs] if have >= pegs else "Клиньев нет, уйдёт гвоздей: %d" % pegs if p.bag.count("nails") >= pegs else "Нужны клинья: %d" % pegs)
 
 
 func _show_ghost(m: String, xf: Transform3D, s: Vector3, ok: bool) -> void:
@@ -1478,6 +1538,17 @@ func _place() -> void:
 	var xf: Transform3D = _plan.xf
 	var tg: Build.Piece = _plan.target
 	var data := {}
+	var pegs := pegs_for(h.id)
+	if pegs > 0:
+		# Железные гвозди берём, только если клиньев нет: держат крепче, но дороже.
+		if p.bag.take("wedge", pegs):
+			data.pegs = pegs
+		elif p.bag.take("nails", pegs):
+			data.nail = true
+		else:
+			G.say("Нужны клинья: %d. Нож режет их из палки, по шесть" % pegs, "bad")
+			return
+		G.snd.at("nail", xf.origin, -4.0)
 	if h.has("x") and d.part.get("fix", "") == "lamp":
 		data.left = clampf(float(h.x) / float(d.burn), 0.0, 1.0)
 	if d.part.get("fix", "") == "lamp":
@@ -1499,6 +1570,15 @@ func _place() -> void:
 	G.hud.tips.did("place")
 	_plan = {}
 	G.game.taught("build", h.id, xf.origin)
+
+
+## Чем крепить: бревно на бревно - два клина, доска к чему угодно - один. На землю и на камень кладут так.
+func pegs_for(id: String) -> int:
+	var d := Items.get_def(id)
+	var tg: Build.Piece = _plan.get("target")
+	if tg == null or tg.stuff != "wood" or not d.has("part") or d.part.stuff != "wood" or d.part.get("real", false) or id in Rig.SOFT:
+		return 0
+	return 2 if d.part.get("round", false) or id == "beam" else 1
 
 
 ## Окно, ставни, дверь: ощупать проём и вставить точно по нему.

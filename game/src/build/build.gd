@@ -61,7 +61,7 @@ func _props(p: Piece) -> Vector4:
 		mass = float(d.w) * 2.0
 	var h := maxf(minf(p.size.y, p.size.z), 0.05)
 	var b := maxf(p.size.y, p.size.z)
-	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (4.0 if p.nailed else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
+	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (4.0 if p.nailed else 1.6 if p.data.has("pegs") else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
 
 
 ## Сколько килограммов держит метр опоры под деталью: подрубленную стену сомнёт её же вес.
@@ -119,6 +119,8 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 		_embody(p, r)
 	if not calm:
 		_dirty[p.id] = true
+	if G.flora and G.player and G.player.active and Flora.low(p):
+		G.flora.floor_laid(p.xf.origin)
 	return p.id
 
 
@@ -575,6 +577,13 @@ func _round(item: String) -> bool:
 
 ## turn - четверти и доли поворота в градусах, tilt - номер наклона.
 func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: int, free: bool, pose := 0, assist := false) -> Dictionary:
+	var q := _plan(st, hit, cam_yaw, turn, tilt, free, pose, assist)
+	if free or tilt != 0 or st.id in Rig.SOFT or Items.get_def(st.id).part.get("real", false) or Items.get_def(st.id).part.stuff != "wood":
+		return q
+	return Mason.snug(q, hit.position)
+
+
+func _plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: int, free: bool, pose: int, assist: bool) -> Dictionary:
 	var d: Dictionary = Items.get_def(st.id)
 	var size: Vector3 = d.part.size
 	if st.has("l"):

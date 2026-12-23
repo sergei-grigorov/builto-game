@@ -61,6 +61,15 @@ func _process(dt: float) -> void:
 			_build_cell(k)
 			quota -= 1
 	_fall(dt)
+	if not _fresh.is_empty():
+		_fresh_t -= dt
+		if _fresh_t < 0.0:
+			var k: Vector2i = _fresh.keys()[0]
+			_fresh.erase(k)
+			if _near.has(k) and not k in _queue:
+				_queue.append(k)
+			if _grass.has(k):
+				_ask_grass(k)
 	_look -= dt
 	if _look < 0.0:
 		_look = 0.12
@@ -136,6 +145,7 @@ func _build_cell(k: Vector2i) -> void:
 	var ring := maxi(absi(k.x - _center.x), absi(k.y - _center.y))
 	var lod := _lod_of(ring)
 	var items := items_of(k)
+	var floors := _floors(k)
 	var groups := {}
 	var body: StaticBody3D = null
 	var keep := []
@@ -148,6 +158,8 @@ func _build_cell(k: Vector2i) -> void:
 			it.p.y = _ground(it.p)
 			if it.p.y < -900:
 				continue
+		if _covered(Vector2(it.p.x, it.p.z), floors):
+			continue  # на полу дома и на фундаменте ничего не растёт
 		keep.append(it)
 		if not chops.has(it.id):
 			var small: bool = d.t in ["pick", "deco"]
@@ -254,8 +266,15 @@ func _ask_grass(k: Vector2i) -> void:
 	_grass_wait[k] = 1
 	var w := G.world
 	var n: int = [0, 360, 560, 900][clampi(G.opt.get("grass", 1), 0, 3)]
+	var floors := _floors(k)
 	G.job(func() -> void:
 		var b := w.grass(k.x, k.y, n)
+		if not floors.is_empty():
+			var out := PackedFloat32Array()
+			for i in range(0, b.size(), 16):
+				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
+					out.append_array(b.slice(i, i + 16))
+			b = out
 		_grass_done.call_deferred(k, b))
 
 
@@ -284,6 +303,42 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	Shade.cast(n, false)
 	add_child(n)
 	_grass[k] = n
+
+
+## Полы и фундаменты у земли на этой плитке: [обратное место, половина длины, половина ширины].
+func _floors(k: Vector2i) -> Array:
+	var out: Array = []
+	if G.build == null:
+		return out
+	var c := Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL)
+	c.y = G.world.height(c.x, c.z)
+	for id in G.build.structure.near(c, CELL * 0.85):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and low(p):
+			out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
+	return out
+
+
+## Лежит ли деталь полом у самой земли.
+static func low(p: Build.Piece) -> bool:
+	return p.fix == "" and p.size.x * p.size.z > 0.2 and p.xf.basis.y.y > 0.9 and p.xf.origin.y - p.size.y * 0.5 < G.world.height(p.xf.origin.x, p.xf.origin.z) + 0.7
+
+
+static func _covered(p: Vector2, floors: Array) -> bool:
+	for f: Array in floors:
+		var q: Vector3 = (f[0] as Transform3D) * Vector3(p.x, f[3], p.y)
+		if absf(q.x) < float(f[1]) and absf(q.z) < float(f[2]):
+			return true
+	return false
+
+
+var _fresh: Dictionary = {}  # плитки, где только что постелили пол
+var _fresh_t := 0.0
+
+
+func floor_laid(p: Vector3) -> void:
+	_fresh[cell(p)] = true
+	_fresh_t = 0.6
 
 
 ## Какая сетка у пучков на этой плитке: чем дальше ближний её край, тем проще травинка.

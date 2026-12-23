@@ -42,6 +42,8 @@ var deck: Vehicle = null  # на чём стоим
 var mount: Creature = null
 var climbing := false
 var turn_rate := Vector2.ZERO
+var rest := ""  # sit - сидит, lie - лежит
+var _tip := 0.0
 var home := Vector3.INF
 
 var _shape: CollisionShape3D
@@ -113,6 +115,46 @@ func aim_by(d: Vector2) -> void:
 	turn_rate = turn_rate.lerp(d, 0.5)
 
 
+## Сесть или лечь: p - место на поверхности. Годится всё, что держит: земля, бревно, стул, кровать, палуба.
+func settle(how: String, p: Vector3) -> void:
+	rest = how
+	velocity = Vector3.ZERO
+	global_position = p
+	reset_physics_interpolation()
+	G.snd.ui("take", -10.0, 0.0, 0.7)
+	if how == "lie":
+		pitch = maxf(pitch, 0.25)  # лёжа смотрят вверх
+
+
+func stand_up() -> void:
+	if rest == "":
+		return
+	rest = ""
+	global_position.y += 0.12
+	reset_physics_interpolation()
+
+
+func _supported() -> bool:
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), global_position - Vector3(0, 0.35, 0), G.SOLID | G.LAYER_LOOSE, [get_rid()])
+	q.hit_from_inside = true  # спинка стула и край кровати
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Отдых: силы возвращаются быстрее, а у огня и под крышей ещё и подлечивает. Шагнул или прыгнул - встал.
+func _resting(dt: float) -> void:
+	velocity = Vector3.ZERO
+	if stick.length() > 0.35 or want_jump:
+		want_jump = false
+		stand_up()
+		return
+	if deck == null and not _supported():
+		stand_up()  # опору выбили
+		return
+	energy = minf(100.0, energy + dt * (4.0 if rest == "sit" else 7.0))
+	if food > 25.0 and thirst > 25.0:
+		health = minf(100.0, health + dt * (0.25 if rest == "sit" else 0.45))
+
+
 func shake(k: float) -> void:
 	_shake = maxf(_shake, k)
 
@@ -122,11 +164,14 @@ func _process(dt: float) -> void:
 	_shake = move_toward(_shake, 0.0, dt * 1.6)
 	var o := get_global_transform_interpolated().origin
 	var eye_want := 1.62 - _crouch * 0.72
+	if rest != "":
+		eye_want = 0.80 if rest == "sit" else 0.30
 	_eye = lerpf(_eye, eye_want, 1.0 - exp(-dt * 12.0))
 	var sp := ground_speed()
 	_bob += dt * sp * 2.1
 	var bob := sin(_bob * 2.0) * clampf(sp / 6.0, 0, 1) * 0.022
-	var roll := 0.0
+	_tip = lerpf(_tip, 0.10 if rest == "lie" else 0.0, 1.0 - exp(-dt * 5.0))
+	var roll := _tip
 	var base_yaw := 0.0
 	var base := Basis.IDENTITY
 	if vehicle and is_instance_valid(vehicle):
@@ -139,7 +184,7 @@ func _process(dt: float) -> void:
 	elif deck and is_instance_valid(deck):
 		# На палубе видно, как качает.
 		var up := deck.global_basis.y
-		roll = up.dot(camera.global_basis.x) * -0.35
+		roll += up.dot(camera.global_basis.x) * -0.35
 	var b := base * Basis.from_euler(Vector3(pitch, yaw + base_yaw, 0)) * Basis(Vector3.BACK, roll)
 	if _shake > 0.0:
 		var q := Time.get_ticks_msec() * 0.03
@@ -180,6 +225,9 @@ func _physics_process(dt: float) -> void:
 	if not G.terrain.loaded(global_position):
 		return
 	_ride_deck()
+	if rest != "":
+		_resting(dt)
+		return
 	_move(dt)
 	_unbury()
 	_roof_t -= dt
@@ -515,6 +563,8 @@ func hurt(dmg: float, why: String) -> void:
 		if _hurt_say < Time.get_ticks_msec():
 			_hurt_say = Time.get_ticks_msec() + 500
 			G.snd.ui("hurt%d" % (1 + randi() % 2), -3.0)
+	if dmg > 2.0:
+		stand_up()
 	if asleep and dmg > 1.0:
 		asleep = false
 	if health <= 0.0:
@@ -524,6 +574,7 @@ func hurt(dmg: float, why: String) -> void:
 func _die(why: String) -> void:
 	health = 0.0
 	dead = true
+	rest = ""
 	leave_vehicle()
 	mount = null
 	# Вещи остаются на месте гибели в мешке.
@@ -540,6 +591,7 @@ func _die(why: String) -> void:
 
 
 func respawn() -> void:
+	rest = ""
 	var p: Vector3 = home if home != Vector3.INF else G.game.spawn
 	global_position = p + Vector3(0, 0.6, 0)
 	reset_physics_interpolation()

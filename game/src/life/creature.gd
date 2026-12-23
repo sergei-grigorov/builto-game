@@ -203,7 +203,33 @@ var _way := Vector3.FORWARD
 var _way_off := 0.0
 
 
+## Морда длиннее тела столкновений: упёрлась в стену - зверь пятится, а не просовывает голову насквозь.
+func _nose() -> bool:
+	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
+	var c := global_position + Vector3(0, height() * 0.62, 0)
+	var L := length() * 0.55 + 0.15
+	var h := G.ray(c, c + f * L, G.LAYER_BUILD | G.LAYER_TREE)
+	if h.is_empty():
+		return false
+	var over := L - (h.position as Vector3).distance_to(c)
+	move_and_collide(-f * minf(over, 0.12))
+	return over > 0.03
+
+
+var _nose_t := 0.0
+
+
 func _step(dir: Vector3, sp: float, dt: float) -> void:
+	_nose_t -= dt
+	if _nose_t < 0.0:
+		_nose_t = 0.07 if _nose() else 0.3
+		if _nose_t < 0.1 and state in ["walk", "idle"]:
+			state = "idle"
+			_t = maxf(_t, 1.5)
+			_yaw += dt * 9.0 * (1.0 if get_instance_id() % 2 == 0 else -1.0)
+			_animate(dt, 0.0)
+			rotation.y = _yaw
+			return
 	if rests(self, sp):
 		_animate(dt, 0.0)
 		return

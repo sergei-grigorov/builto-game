@@ -112,6 +112,7 @@ func _want_tool() -> String:
 
 var _acc := 0.0
 var _dodge := 0.0
+var _hand := 1.0
 var _look_t := 0.0
 
 
@@ -161,6 +162,9 @@ func _physics_process(dt: float) -> void:
 	else:
 		_plan()
 		dir = (_goal - global_position) * Vector3(1, 0, 1)
+		if state == "walk" and dir.length() < 3.0 and _stuck > 0.8:
+			_stuck = 0.0
+			_arrive()  # к самому месту не подойти: обломки
 		if state == "walk" and dir.length() > 0.7:
 			sp = 1.45 if not kid else 3.2
 		elif state == "walk":
@@ -170,13 +174,14 @@ func _physics_process(dt: float) -> void:
 			_wave = 1.6
 			_yaw = atan2(-(p.global_position.x - global_position.x), -(p.global_position.z - global_position.z))
 	if state == "sleep":
-		if visible:
-			visible = false
-			collision_layer = 0
+		if not _lying:
+			_lie_down()
+		var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
+		if d < 40.0 and not Creature.unseen(self):
+			_pose("chest", Vector3(sin(tm * 1.3) * 0.02, 0, 0), 0.2)
 		return
-	if not visible:
-		visible = true
-		collision_layer = G.LAYER_BODY
+	if _lying:
+		_get_up()
 	if off:
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt)
 		_animate(dt, sp, d)
@@ -189,12 +194,15 @@ func _physics_process(dt: float) -> void:
 		var q := dir.normalized().rotated(Vector3.UP, _dodge)
 		_look_t -= dt
 		var c := global_position + Vector3(0, 0.6, 0)
-		for a: float in [] if _look_t > 0.0 else [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]:
+		for a: float in [] if _look_t > 0.0 else ([0.0, 0.6, 1.2, 1.9, -0.6, -1.2, -1.9] if _hand > 0.0 else [0.0, -0.6, -1.2, -1.9, 0.6, 1.2, 1.9]):
 			_look_t = 0.12
 			var w := dir.normalized().rotated(Vector3.UP, a)
 			if G.ray(c, c + w * 1.1, G.SOLID, [get_rid()]).is_empty():
 				q = w
 				_dodge = a
+				# Обходит с одной стороны, а не мечется: сторона держится, пока путь прямо закрыт.
+				if a != 0.0:
+					_hand = signf(a)
 				break
 		_yaw = lerp_angle(_yaw, atan2(-q.x, -q.z), 1.0 - exp(-dt * 7.0))
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp
@@ -214,7 +222,6 @@ func _physics_process(dt: float) -> void:
 			# Застрял: выбирает другое место, а если далеко от чужих глаз - просто оказывается у цели.
 			if _goal == home and global_position.distance_to(home) < 7.5:
 				state = "sleep"  # дошёл до двери и вошёл
-				global_position = home
 			elif d > 25.0:
 				global_position = _goal + Vector3(0, 0.5, 0)
 			else:
@@ -305,6 +312,8 @@ func _plan() -> void:
 	_t = G.rng.randf_range(6.0, 14.0)
 	var h := G.sky.hour() + float(seed_v % 10) * 0.08
 	if h > 22.0 or h < 5.8:
+		if state == "sleep":
+			return
 		if global_position.distance_to(home) < 2.5 or global_position.distance_to(G.player.global_position) > 30.0:
 			state = "sleep"
 		else:
@@ -312,8 +321,7 @@ func _plan() -> void:
 		return
 	if state == "sleep":
 		state = "idle"
-		global_position = home + Vector3(0, 0.3, 0)
-		reset_physics_interpolation()
+		_get_up()
 	if G.sky.rain > 0.45:
 		if global_position.distance_to(home) > 2.0:
 			_go(home)
@@ -345,6 +353,68 @@ func _plan() -> void:
 	var j := site if role == "builder" and site != Vector3.INF else job
 	var r := 1.8 if role != "farmer" else 3.0
 	_go(j + Vector3(G.rng.randf_range(-r, r), 0, G.rng.randf_range(-r, r)))
+
+
+var _lying := false
+
+
+## Где спать: своя кровать, пол рядом с ней, а если дома больше нет - у общего огня.
+func _bunk() -> Transform3D:
+	var beds: Array[Build.Piece] = []
+	var walls := 0
+	for id in G.build.structure.near(home, 4.5):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q == null:
+			continue
+		if q.fix == "bed":
+			beds.append(q)
+		elif q.xf.origin.y > home.y + 0.6:
+			walls += 1
+	var me := 0
+	for q in G.folk.people:
+		if q == self:
+			break
+		if q.village == village and q.home == home:
+			me += 1
+	if walls < 12 and str(village.style) != "tent":
+		var a := float(seed_v % 628) / 100.0
+		var p: Vector3 = village.fire + Vector3(cos(a), 0, sin(a)) * 2.7
+		p.y = G.world.top(p.x, p.z)
+		return Transform3D(Basis(Vector3.UP, a + PI * 0.5), p)
+	if not beds.is_empty():
+		var b := beds[0].xf
+		if me == 0:
+			return Transform3D(Basis(Vector3.UP, b.basis.get_euler().y), b.origin + Vector3(0, beds[0].size.y * 0.5, 0))
+		return Transform3D(Basis(Vector3.UP, b.basis.get_euler().y), Vector3(b.origin.x, home.y - 0.32, b.origin.z) + b.basis.x.normalized() * 1.0 * me)
+	return Transform3D(Basis(Vector3.UP, float(seed_v % 6)), home + Vector3(0.7 * me, -0.3, 0))
+
+
+func _lie_down() -> void:
+	_lying = true
+	collision_layer = 0
+	velocity = Vector3.ZERO
+	var t := _bunk()
+	global_position = t.origin
+	rotation.y = t.basis.get_euler().y
+	_yaw = rotation.y
+	_sk.rotation.x = -PI * 0.5
+	_sk.position = Vector3(0, 0.16, 0.86)
+	_tool.mesh = null
+	for q: String in ["hips", "chest", "head", "armL", "armR", "legL", "legR"]:
+		_pose(q, Vector3.ZERO, 1.0)
+	_sk.shift("hips", Vector3.ZERO, 1.0)
+	reset_physics_interpolation()
+
+
+func _get_up() -> void:
+	if not _lying:
+		return
+	_lying = false
+	collision_layer = G.LAYER_BODY
+	_sk.rotation.x = 0.0
+	_sk.position = Vector3.ZERO
+	global_position.y += 0.3
+	reset_physics_interpolation()
 
 
 func _go(p: Vector3) -> void:
@@ -381,6 +451,10 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 
 
 func listen() -> void:
+	if state == "sleep":
+		_get_up()
+		state = "idle"
+		_t = 12.0
 	_talk = 1.2
 
 

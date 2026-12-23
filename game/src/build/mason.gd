@@ -144,3 +144,56 @@ static func busy(xf: Transform3D, size: Vector3) -> Build.Piece:
 		if q:
 			return q
 	return null
+
+
+## Подогнать деталь по месту: вплотную к углу, полу или соседу - и вдоль, и поперёк. Не влезает - подрезать.
+static func snug(q: Dictionary, aim: Vector3) -> Dictionary:
+	if q.get("target") == null or (q.size as Vector3).x < 0.5:
+		return q
+	var out := _slide(q, aim, 0, 0.45)
+	var s: Vector3 = q.size
+	return _slide(out, aim, 1 if s.y > s.z else 2, minf(0.19, maxf(s.y, s.z) * 0.75)) if sheet(s) else out
+
+
+static func _slide(q: Dictionary, aim: Vector3, axis: int, near: float) -> Dictionary:
+	var size: Vector3 = q.size
+	var xf: Transform3D = q.xf
+	var b := xf.basis.orthonormalized()
+	var x: Vector3 = b[axis]
+	var half := size[axis] * 0.5
+	var other: Vector3 = b[0] * size.x if axis != 0 else b[1] * size.y if size.y > size.z else b[2] * size.z
+	var gap: Array[float] = []
+	for s: float in [1.0, -1.0]:
+		var d := 99.0
+		for k: float in [0.0, 0.35, -0.35]:
+			var o := xf.origin + other * k
+			var h := G.ray(o, o + x * s * (half + 0.5), G.LAYER_BUILD | G.LAYER_VEHICLE)
+			if not h.is_empty() and absf((h.normal as Vector3).dot(x)) > 0.6:
+				d = minf(d, (h.position as Vector3).distance_to(o))
+		gap.append(d)
+	var side := (aim - xf.origin).dot(x)
+	var move := 0.0
+	var len := size[axis]
+	if gap[0] + gap[1] < len + 0.004:
+		len = gap[0] + gap[1] - 0.008
+		move = (gap[0] - gap[1]) * 0.5
+	elif gap[0] < half:
+		move = gap[0] - half - 0.003
+	elif gap[1] < half:
+		move = half - gap[1] + 0.003
+	elif gap[0] < half + near and (side > 0.0 or gap[1] > half + near):
+		move = gap[0] - half - 0.003
+	elif gap[1] < half + near:
+		move = half - gap[1] + 0.003
+	else:
+		return q
+	if len < (0.2 if axis == 0 else 0.03):
+		return q
+	var out := q.duplicate()
+	var cut := size
+	cut[axis] = len
+	out.size = cut
+	out.xf = Transform3D(xf.basis, xf.origin + x * move)
+	if absf(move) > 0.01 or len < size[axis] - 0.02:
+		out.why = "Подрезано по месту" if len < size[axis] - 0.02 else "Вплотную"
+	return out

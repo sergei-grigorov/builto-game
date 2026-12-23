@@ -218,12 +218,14 @@ func drop_sack(p: Vector3, items: Array) -> void:
 	sacks.append(s)
 
 
+## Поспать. q - кровать или лежанка; без неё спят прямо на земле: мёрзнут сильнее и встают не такими бодрыми.
 func sleep(q: Build.Piece) -> void:
 	var p := G.player
-	p.home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
+	if q:
+		p.home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
 	var h := G.sky.hour()
 	if h > 5.5 and h < 18.5 and p.energy > 70.0:
-		G.say("Место для сна запомнено. Спать пока не хочется", "ok")
+		G.say("Место для сна запомнено. Спать пока не хочется" if q else "Спать пока не хочется", "ok")
 		return
 	for c in G.fauna.list:
 		if not c.dead and c.state == "hunt" and c.global_position.distance_to(p.global_position) < 25.0:
@@ -231,12 +233,15 @@ func sleep(q: Build.Piece) -> void:
 			return
 	p.asleep = true
 	var hours := fposmod(7.0 - h, 24.0) if h > 18.5 or h < 5.5 else 3.0
-	var warm := G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
+	if q == null:
+		p.settle("lie", p.global_position)
+	var warm := (0.0 if q else -4.0) + G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
 	G.hud.fade("Сон", func() -> void:
 		G.sky.skip(hours)
 		G.flora.skip(hours / 24.0)
 		p.bag.age(hours / 24.0 * Sky3D.DAY, p.global_position)
-		p.energy = 100.0
+		p.energy = 100.0 if q else 78.0
+		p.stand_up()
 		p.food = maxf(8.0, p.food - hours * 1.8)
 		p.thirst = maxf(8.0, p.thirst - hours * 2.2)
 		p.health = minf(100.0, p.health + hours * 5.0)

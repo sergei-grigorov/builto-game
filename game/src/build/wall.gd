@@ -13,11 +13,27 @@ static func check(p: Build.Piece) -> void:
 	var d := (p.xf.basis.x * Vector3(1, 0, 1)).normalized()
 	var n := d.cross(Vector3.UP)
 	var o := p.xf.origin
-	var wall: Array[Build.Piece] = []
+	var plane := {}
 	for id in b.structure.near(o, 7.0):
 		var q: Build.Piece = b.parts.get(id)
 		if q and q.fix == "" and not q.data.has("poly") and absf((q.xf.origin - o).dot(n)) < 0.24 and absf(q.xf.basis.x.dot(d)) > 0.9 and _tall(q) > 0.08:
-			wall.append(q)
+			plane[id] = q
+	# Соседний дом в той же линии - не наша стена: берём только то, что срослось с этим местом.
+	var wall: Array[Build.Piece] = []
+	var next: Array[int] = []
+	for id: int in plane:
+		var q: Build.Piece = plane[id]
+		if absf((q.xf.origin - o).dot(d)) < (q.size.x + p.size.x) * 0.5 + 0.1 and absf(q.xf.origin.y - o.y) < _tall(p) * 1.3:
+			next.append(id)
+	while not next.is_empty():
+		var id: int = next.pop_back()
+		if not plane.has(id):
+			continue
+		wall.append(plane[id])
+		plane.erase(id)
+		for nb in b.structure.neighbors(id):
+			if plane.has(nb):
+				next.append(nb)
 	if wall.size() < 5:
 		return
 	# Ряды по высоте; ряд, от которого не осталось ничего, тоже считается.

@@ -45,6 +45,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.hud.close()
 	# Примерка и укладка рукой.
 	t.hold("log", 3)
+	t.give("wedge", 10)
 	var g: Vector3 = t.ground(P.global_position.x + 2.6, P.global_position.z)
 	await t.aim(g)
 	print("    ", t.names())
