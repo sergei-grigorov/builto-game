@@ -156,7 +156,7 @@ void TerrainStore::refresh() {
 }
 
 void TerrainStore::recompute(Node key, const NodeBox& box) {
-    // Поверхность проводим по доле земли в ячейках, размытой по пяти соседям вдоль каждой оси.
+    // Поверхность проводим по доле земли в ячейках, размытой по трём соседям вдоль каждой оси.
     // Углы и заусенцы скругляются, а ровные места и пологие склоны остаются где были.
     const std::int64_t size_x = box.max.x - box.min.x + 1 + 2 * kSoftReach;
     const std::int64_t size_y = box.max.y - box.min.y + 1 + 2 * kSoftReach;
@@ -194,10 +194,10 @@ void TerrainStore::recompute(Node key, const NodeBox& box) {
                 for (std::int64_t y = low.y; y < high.y; ++y, ++at) {
                     const std::uint64_t* v = soft_.data() + at;
                     blurred_[static_cast<std::size_t>(at)] =
-                        v[-2 * stride] + 4 * v[-stride] + 6 * v[0] + 4 * v[stride] + v[2 * stride];
+                        4 * (v[-stride] + 2 * v[0] + v[stride]);
                     const std::uint8_t* c = changed_cells_.data() + at;
-                    reached_[static_cast<std::size_t>(at)] = static_cast<std::uint8_t>(
-                        c[-2 * stride] | c[-stride] | c[0] | c[stride] | c[2 * stride]);
+                    reached_[static_cast<std::size_t>(at)] =
+                        static_cast<std::uint8_t>(c[-stride] | c[0] | c[stride]);
                 }
             }
         }
@@ -216,9 +216,9 @@ void TerrainStore::recompute(Node key, const NodeBox& box) {
                 const auto at = static_cast<std::size_t>(x * stride_x + z * stride_z + y);
                 const Node node{box.min.x + x - kR, box.min.y + y - kR, box.min.z + z - kR};
                 const std::size_t index = Chunk::index(node);
-                // Размытие делает переход в 183/64 раза положе. Возвращаем ему крутизну, чтобы
+                // Размытие делает переход в 146/64 раза положе. Возвращаем ему крутизну, чтобы
                 // число осталось расстоянием и сошлось с нетронутой землёй вокруг.
-                constexpr std::int64_t kScale = 183 * (kDensityPerVoxel / kFullCell);
+                constexpr std::int64_t kScale = 146 * (kDensityPerVoxel / kFullCell);
                 const std::uint64_t soft = soft_[at];
                 const std::int64_t excess =
                     unpack(soft, 0) - std::int64_t{kFullCell / 2} * kSoftWeights;
@@ -230,8 +230,8 @@ void TerrainStore::recompute(Node key, const NodeBox& box) {
                     if (soft >> kFieldBits == 0) {
                         // Ничего не насыпали - значит, земля могла только убыть: у края ямы трава
                         // не поднимается.
-                        value = std::min(
-                            value, natural_density(natural_height(node.x, node.z), node.y));
+                        value = std::min(value,
+                                         natural_density(natural_height(node.x, node.z), node.y));
                     }
                     chunk.field[index] = value;
                 }

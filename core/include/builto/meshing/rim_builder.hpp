@@ -25,9 +25,10 @@ struct RimMap {
 
     int cells = 0;
     float step = 0;
-    std::vector<float> value;  ///< Больше нуля - внутри: под дёрном или под кучей.
+    std::vector<float> value; ///< Больше нуля - земля под дёрном цела.
     std::vector<float> height; ///< Высота нетронутой земли, в метрах от начала тайла.
-    std::vector<float> bare;   ///< Насколько трава засыпана, от 0 до 1.
+    std::vector<float> bare; ///< Насколько трава засыпана, от 0 до 1.
+    std::vector<float> dent; ///< На сколько земля здесь ниже нетронутой, в метрах, не больше нуля.
 
     void reset(int new_cells, float new_step);
     [[nodiscard]] std::size_t index(int x, int z) const noexcept {
@@ -37,13 +38,12 @@ struct RimMap {
     [[nodiscard]] int side() const noexcept { return cells + 1 + 2 * kMargin; }
 };
 
-/// Проводит край ямы и кучи и строит вдоль него ленту: свисающий дёрн или подошву кучи.
+/// Проводит край ямы и строит вдоль него валик дёрна, который свисает на стенку. UV.y идёт поперёк:
+/// до 0,3 верх с травой, дальше боковина, последняя десятая - тень на земле под дёрном.
 class RimBuilder {
 public:
     /// Дёрн, который переваливается через край и свисает со стенки.
     void build_turf(const RimMap& map, Vec2f origin, Ribbon& result);
-    /// Подвёрнутый волнистый низ кучи.
-    void build_foot(const RimMap& map, Vec2f origin, Ribbon& result);
 
 private:
     struct Spot {
@@ -53,6 +53,7 @@ private:
         float height = 0;
         float rise = 0; ///< Подъём нетронутой земли наружу от края, на метр.
         float bare = 0;
+        float dent = 0; ///< Вмятина там, где лента ложится на землю.
     };
     struct Line {
         std::vector<Spot> spots;

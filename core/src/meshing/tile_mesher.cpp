@@ -26,10 +26,14 @@ Node first_node(const terrain::TileKey& key) noexcept {
 } // namespace
 
 terrain::NodeBox TileMesher::reach(const terrain::TileKey& key) noexcept {
+    // Кучи вблизи лепятся с оглядкой на соседей, поэтому подробному тайлу нужно больше земли
+    // вокруг.
     const Node first = first_node(key);
     const std::int64_t span = std::int64_t{kNodes - 1} << key.level;
+    const std::int64_t more = key.level == 0 ? MoundBuilder::kMargin - kLead : 0;
     constexpr std::int64_t kSky = 1024;
-    return {{first.x, 0, first.z}, {first.x + span, kSky, first.z + span}};
+    return {{first.x - more, 0, first.z - more},
+            {first.x + span + more, kSky, first.z + span + more}};
 }
 
 void TileMesher::build(const terrain::TerrainSnapshot& snapshot, const terrain::TileKey& key,
@@ -39,7 +43,7 @@ void TileMesher::build(const terrain::TerrainSnapshot& snapshot, const terrain::
     result.origin_x = key.x * size;
     result.origin_z = key.z * size;
     result.turf.clear();
-    result.foot.clear();
+    result.mounds.clear();
     if (snapshot.pieces().empty()) {
         build_flat(snapshot.generator(), key, result);
         return;
@@ -103,7 +107,15 @@ void TileMesher::build(const terrain::TerrainSnapshot& snapshot, const terrain::
     surface_.build(fine_, metres_per_step / static_cast<float>(detail), result.mesh);
     paint_vertices(result, metres_per_step);
     if (key.level == 0) {
+        const bool heaps = mounds_.read(snapshot, key);
+        if (heaps) {
+            flatten_mounds(result);
+        }
         build_rims(result, metres_per_step);
+        if (heaps) {
+            mounds_.build(static_cast<float>(static_cast<double>(result.origin_y) / kUnitsPerMetre),
+                          result.mounds);
+        }
     }
 
     // Рядом с раскопом юбки нет: из-за края ямы она торчала бы клином. Соседний тайл того же уровня
@@ -119,8 +131,8 @@ void TileMesher::build(const terrain::TerrainSnapshot& snapshot, const terrain::
     }
 }
 
-void TileMesher::build_flat(const worldgen::HillsGenerator& generator,
-                            const terrain::TileKey& key, TileMesh& result) const {
+void TileMesher::build_flat(const worldgen::HillsGenerator& generator, const terrain::TileKey& key,
+                            TileMesh& result) const {
     // Холмы пологие: на метровой клетке ошибка высоты - миллиметры, а треугольников в десятки раз
     // меньше, чем у вокселей.
     const int cells = key.level == 0 ? terrain::kTileCells / 4 : terrain::kTileCells / 2;
@@ -131,8 +143,8 @@ void TileMesher::build_flat(const worldgen::HillsGenerator& generator,
     const auto metres_of = [](std::int64_t fine) {
         return static_cast<float>(static_cast<double>(fine) / kFinePerMetre);
     };
-    result.origin_y = generator.height(result.origin_x, result.origin_z) >>
-                      (kFineBits - kCoordBits);
+    result.origin_y =
+        generator.height(result.origin_x, result.origin_z) >> (kFineBits - kCoordBits);
     const std::int64_t base = result.origin_y << (kFineBits - kCoordBits);
     Mesh& mesh = result.mesh;
     mesh.clear();
@@ -211,9 +223,9 @@ float TileMesher::spline(float x, float y, float z) const {
             const int nx = std::clamp(bx + i, 0, kNodes - 1);
             const int nz = std::clamp(bz + j, 0, kNodes - 1);
             for (int k = 0; k < 4; ++k) {
-                sum += weight * wy[static_cast<std::size_t>(k)] *
-                       static_cast<float>(
-                           grid_.at(nx, std::clamp(by + k, 0, grid_.size_y() - 1), nz));
+                sum +=
+                    weight * wy[static_cast<std::size_t>(k)] *
+                    static_cast<float>(grid_.at(nx, std::clamp(by + k, 0, grid_.size_y() - 1), nz));
             }
         }
     }
@@ -223,7 +235,6 @@ float TileMesher::spline(float x, float y, float z) const {
 void TileMesher::build_rims(TileMesh& result, float step) {
     constexpr int kDetail = 2;
     constexpr float kTurfLevel = -0.16F; ///< Глубина, на которой ищем край дёрна.
-    constexpr float kFootLevel = 0.07F;  ///< Высота, на которой ищем край кучи.
     const int cells = terrain::kTileCells * kDetail;
     const float origin_y =
         static_cast<float>(static_cast<double>(result.origin_y) / kUnitsPerMetre);
@@ -253,13 +264,14 @@ void TileMesher::build_rims(TileMesh& result, float step) {
                     origin_y;
                 map_.height[index] = height;
                 map_.value[index] = spline(nx, (height + level) / step, nz);
+                map_.dent[index] = std::clamp(spline(nx, height / step, nz), -0.3F, 0.0F);
                 const int row =
                     std::clamp(static_cast<int>(height / step + 0.5F), 0, grid_.size_y() - 1);
                 const int cx = std::min(static_cast<int>(nx + 0.5F), kNodes - 1);
                 const int cz = std::min(static_cast<int>(nz + 0.5F), kNodes - 1);
-                map_.bare[index] = static_cast<float>(std::max(loose_.at(cx, row, cz),
-                                                               made_.at(cx, row, cz))) /
-                                   255.0F;
+                map_.bare[index] =
+                    static_cast<float>(std::max(loose_.at(cx, row, cz), made_.at(cx, row, cz))) /
+                    255.0F;
                 (map_.value[index] > 0 ? inside : outside) = true;
             }
         }
@@ -267,9 +279,6 @@ void TileMesher::build_rims(TileMesh& result, float step) {
     };
     if (fill(kTurfLevel)) {
         rims_.build_turf(map_, origin, result.turf);
-    }
-    if (fill(kFootLevel)) {
-        rims_.build_foot(map_, origin, result.foot);
     }
 }
 
@@ -321,8 +330,8 @@ void TileMesher::refine(int detail) {
             }
         }
     }
-    const auto mix = [tall](const std::vector<float>& source, const std::array<std::size_t, 4>& from,
-                            const Blend& b, auto&& store) {
+    const auto mix = [tall](const std::vector<float>& source,
+                            const std::array<std::size_t, 4>& from, const Blend& b, auto&& store) {
         const float* a0 = source.data() + from[0];
         const float* a1 = source.data() + from[1];
         const float* a2 = source.data() + from[2];
@@ -393,6 +402,28 @@ void TileMesher::apply_changes(const terrain::TerrainSnapshot& snapshot,
                 }
             }
         }
+    }
+}
+
+void TileMesher::flatten_mounds(TileMesh& result) const {
+    const float origin_y =
+        static_cast<float>(static_cast<double>(result.origin_y) / kUnitsPerMetre);
+    for (std::size_t i = 0; i < result.mesh.positions.size(); ++i) {
+        Vec3f& place = result.mesh.positions[i];
+        Vec3f& normal = result.mesh.normals[i];
+        const MoundBuilder::Layer layer = mounds_.layer_at(place.x, place.z);
+        const float height = origin_y + place.y - layer.base;
+        if (!layer.known || normal.y < 0.4F || height < -0.25F || height > layer.thickness + 0.3F) {
+            continue;
+        }
+        Paint& paint = result.paint[i];
+        const float target = layer.thickness > 0.02F ? -0.03F : 0.0F;
+        if (height > target) {
+            place.y -= height - target;
+            paint.depth += height - target;
+            normal = normalized(normal + Vec3f{0, 2, 0});
+        }
+        paint.loose = 0.18F * mounds_.shadow_at(place.x, place.z);
     }
 }
 

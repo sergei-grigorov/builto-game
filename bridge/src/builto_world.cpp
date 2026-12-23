@@ -66,7 +66,8 @@ godot::PackedColorArray pack(const std::vector<meshing::Paint>& paint) {
     packed.resize(static_cast<int64_t>(paint.size()));
     godot::Color* target = packed.ptrw();
     for (const meshing::Paint& p : paint) {
-        *target++ = godot::Color(std::clamp(p.depth / kDeepest, 0.0F, 1.0F), p.loose, p.made, p.sky);
+        *target++ =
+            godot::Color(std::clamp(p.depth / kDeepest, 0.0F, 1.0F), p.loose, p.made, p.sky);
     }
     return packed;
 }
@@ -136,12 +137,12 @@ struct BuiltoWorld::Job {
         job.surfaces[kGround] = pack(tile.mesh);
         job.surfaces[kGround][godot::RenderingServer::ARRAY_COLOR] = pack(tile.paint);
         job.surfaces[kTurf] = pack(tile.turf);
-        job.surfaces[kFoot] = pack(tile.foot);
+        job.surfaces[kMound] = pack(tile.mounds);
         job.origin = {to_metres(tile.origin_x), to_metres(tile.origin_y), to_metres(tile.origin_z)};
-        job.triangles = static_cast<int64_t>((tile.mesh.indices.size() +
-                                              tile.turf.mesh.indices.size() +
-                                              tile.foot.mesh.indices.size()) /
-                                             3);
+        job.triangles =
+            static_cast<int64_t>((tile.mesh.indices.size() + tile.turf.mesh.indices.size() +
+                                  tile.mounds.mesh.indices.size()) /
+                                 3);
     }
 };
 
@@ -194,7 +195,7 @@ void BuiltoWorld::paint_mesh(const Visual& visual) const {
 void BuiltoWorld::fill_mesh(const Job& job, Visual& visual) const {
     visual.mesh = renderer()->mesh_create();
     visual.skins.clear();
-    for (const Skin skin : {kGround, kTurf, kFoot}) {
+    for (const Skin skin : {kGround, kTurf, kMound}) {
         if (!job.surfaces[skin].is_empty()) {
             renderer()->mesh_add_surface_from_arrays(
                 visual.mesh, godot::RenderingServer::PRIMITIVE_TRIANGLES, job.surfaces[skin]);
@@ -461,9 +462,9 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_turf_material", "material"),
                          &BuiltoWorld::set_turf_material);
     ClassDB::bind_method(D_METHOD("get_turf_material"), &BuiltoWorld::get_turf_material);
-    ClassDB::bind_method(D_METHOD("set_foot_material", "material"),
-                         &BuiltoWorld::set_foot_material);
-    ClassDB::bind_method(D_METHOD("get_foot_material"), &BuiltoWorld::get_foot_material);
+    ClassDB::bind_method(D_METHOD("set_mound_material", "material"),
+                         &BuiltoWorld::set_mound_material);
+    ClassDB::bind_method(D_METHOD("get_mound_material"), &BuiltoWorld::get_mound_material);
     ClassDB::bind_method(D_METHOD("set_viewer", "position"), &BuiltoWorld::set_viewer);
     ClassDB::bind_method(D_METHOD("is_settled"), &BuiltoWorld::is_settled);
     ClassDB::bind_method(D_METHOD("get_surface_height", "x", "z"),
@@ -490,9 +491,9 @@ void BuiltoWorld::_bind_methods() {
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "turf_material",
                                      godot::PROPERTY_HINT_RESOURCE_TYPE, "Material"),
                  "set_turf_material", "get_turf_material");
-    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "foot_material",
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "mound_material",
                                      godot::PROPERTY_HINT_RESOURCE_TYPE, "Material"),
-                 "set_foot_material", "get_foot_material");
+                 "set_mound_material", "get_mound_material");
 }
 
 } // namespace builto::bridge

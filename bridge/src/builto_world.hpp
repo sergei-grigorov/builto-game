@@ -41,11 +41,11 @@ public:
     [[nodiscard]] godot::Ref<godot::Material> get_turf_material() const {
         return materials_[kTurf];
     }
-    void set_foot_material(const godot::Ref<godot::Material>& material) {
-        set_skin(kFoot, material);
+    void set_mound_material(const godot::Ref<godot::Material>& material) {
+        set_skin(kMound, material);
     }
-    [[nodiscard]] godot::Ref<godot::Material> get_foot_material() const {
-        return materials_[kFoot];
+    [[nodiscard]] godot::Ref<godot::Material> get_mound_material() const {
+        return materials_[kMound];
     }
 
     /// Где игрок: вокруг этой точки держится земля.
@@ -87,8 +87,8 @@ protected:
 private:
     struct Job;
 
-    /// Части тайла со своей краской: земля, свисающий дёрн и подошвы куч.
-    enum Skin : std::size_t { kGround, kTurf, kFoot, kSkinCount };
+    /// Части тайла со своей краской: земля, свисающий дёрн и кучи.
+    enum Skin : std::size_t { kGround, kTurf, kMound, kSkinCount };
 
     struct Visual {
         godot::RID mesh;

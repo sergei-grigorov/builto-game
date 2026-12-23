@@ -3,7 +3,6 @@ add_executable(
     main.cpp
     character/character_test.cpp
     foundation/version_test.cpp
-    look/dab_texture_test.cpp
     meshing/cover_test.cpp
     meshing/rim_builder_test.cpp
     meshing/surface_nets_test.cpp

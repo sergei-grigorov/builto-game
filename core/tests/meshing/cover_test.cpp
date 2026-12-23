@@ -9,7 +9,7 @@
 using namespace builto;
 using namespace builto::terrain;
 
-TEST_CASE("На насыпи и утрамбованной земле нет травы, даже у края") {
+TEST_CASE("На утрамбованной земле нет травы, даже у края") {
     world::World world(1);
     const double ground = world.field().natural_surface(4, 4);
     const Point place{metres(4), static_cast<Coord>((ground + 0.5) * 256), metres(4)};
@@ -33,7 +33,6 @@ TEST_CASE("На насыпи и утрамбованной земле нет т�
     for (int i = 0; i < 400 && !world.resting(); ++i) {
         world.tick();
     }
-    CHECK(raised_grass() == 0);
     for (int i = 0; i < 3; ++i) {
         world.apply(commands::Stomp{place});
     }

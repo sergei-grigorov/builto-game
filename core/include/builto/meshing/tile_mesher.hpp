@@ -1,6 +1,7 @@
 #pragma once
 
 #include "builto/meshing/density_grid.hpp"
+#include "builto/meshing/mound_builder.hpp"
 #include "builto/meshing/rim_builder.hpp"
 #include "builto/meshing/surface_nets.hpp"
 #include "builto/terrain/terrain_store.hpp"
@@ -26,7 +27,7 @@ struct TileMesh {
     Mesh mesh;                ///< Вершины в метрах от начала.
     std::vector<Paint> paint; ///< По одному на вершину.
     Ribbon turf;              ///< Дёрн, который свисает с краёв ям.
-    Ribbon foot;              ///< Подошвы куч.
+    Ribbon mounds;            ///< Кучи рыхлой земли.
 };
 
 /// Строит поверхность тайла по снимку земли. Держит рабочую память, поэтому на каждый поток нужен
@@ -52,6 +53,8 @@ private:
     void build_rims(TileMesh& result, float step);
     /// Сглаженная плотность в метрах. Координаты - в узлах сетки тайла.
     [[nodiscard]] float spline(float x, float y, float z) const;
+    /// Убрать с поверхности горки, которые показывает MoundBuilder, и положить тень у подошвы.
+    void flatten_mounds(TileMesh& result) const;
     [[nodiscard]] float open_sky(int x, int y, int z) const;
     void paint_vertices(TileMesh& result, float step) const;
 
@@ -66,6 +69,7 @@ private:
     std::vector<float> sheets_;
     SurfaceNets surface_;
     RimBuilder rims_;
+    MoundBuilder mounds_;
     RimMap map_;
 };
 

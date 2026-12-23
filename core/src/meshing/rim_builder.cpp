@@ -7,11 +7,10 @@
 namespace builto::meshing {
 namespace {
 
-/// Рисунок дёрна повторяется через столько метров.
-constexpr float kTurfPeriod = 1.9F;
-/// Складки между фестонами на рисунке, в долях повтора. Лента начинается и кончается в складке,
-/// поэтому на границе тайлов фестоны не режутся.
-constexpr std::array<float, 7> kFolds{0.0F, 0.078F, 0.160F, 0.276F, 0.405F, 0.674F, 0.788F};
+constexpr float kPi = 3.14159265F;
+constexpr std::size_t kTurfRibs = 9;
+constexpr float kFestoon = 0.80F; ///< Средняя ширина фестона в метрах.
+constexpr float kLap = 0.34F;     ///< Насколько дёрн заходит на траву.
 constexpr float kShortest = 0.7F; ///< Колечки короче не рисуем.
 
 float length(Vec2f v) noexcept {
@@ -32,17 +31,6 @@ float chance(float x, float z) noexcept {
     return static_cast<float>((hash ^ (hash >> 15U)) & 0xFFFFU) / 65536.0F;
 }
 
-float nearest_fold(float u) noexcept {
-    const float whole = std::floor(u);
-    float best = whole + 1;
-    for (const float fold : kFolds) {
-        if (std::abs(whole + fold - u) < std::abs(best - u)) {
-            best = whole + fold;
-        }
-    }
-    return best;
-}
-
 } // namespace
 
 void RimMap::reset(int new_cells, float new_step) {
@@ -52,6 +40,7 @@ void RimMap::reset(int new_cells, float new_step) {
     value.assign(count, 0);
     height.assign(count, 0);
     bare.assign(count, 0);
+    dent.assign(count, 0);
 }
 
 void RimBuilder::trace(const RimMap& map) {
@@ -120,7 +109,7 @@ void RimBuilder::trace(const RimMap& map) {
                 break;
             }
         }
-        if (line.spots.size() >= 3) {
+        if (line.spots.size() >= 2) {
             lines_.push_back(std::move(line));
         }
     };
@@ -165,10 +154,12 @@ void RimBuilder::smooth(Line& line) const {
 
 void RimBuilder::measure(const RimMap& map, Line& line) const {
     const auto sample = [&map](Vec2f place, auto&& at_node) {
-        const float x = std::clamp(place.x / map.step, 0.0F, static_cast<float>(map.cells));
-        const float z = std::clamp(place.y / map.step, 0.0F, static_cast<float>(map.cells));
-        const int ix = std::min(static_cast<int>(x), map.cells - 1);
-        const int iz = std::min(static_cast<int>(z), map.cells - 1);
+        // Производная берёт соседей с обеих сторон, поэтому на узел запаса дальше края не заходим.
+        const auto last = static_cast<float>(map.cells + 1);
+        const float x = std::clamp(place.x / map.step, -1.0F, last);
+        const float z = std::clamp(place.y / map.step, -1.0F, last);
+        const int ix = std::min(static_cast<int>(std::floor(x)), map.cells);
+        const int iz = std::min(static_cast<int>(std::floor(z)), map.cells);
         const float u = x - static_cast<float>(ix);
         const float v = z - static_cast<float>(iz);
         return (at_node(ix, iz) * (1 - u) + at_node(ix + 1, iz) * u) * (1 - v) +
@@ -178,20 +169,22 @@ void RimBuilder::measure(const RimMap& map, Line& line) const {
     float along = 0;
     for (std::size_t i = 0; i < line.spots.size(); ++i) {
         Spot& spot = line.spots[i];
-        const float dx = sample(
-            spot.place, [&](int x, int z) { return value(x + 1, z) - value(x - 1, z); });
-        const float dz = sample(
-            spot.place, [&](int x, int z) { return value(x, z + 1) - value(x, z - 1); });
+        const float dx =
+            sample(spot.place, [&](int x, int z) { return value(x + 1, z) - value(x - 1, z); });
+        const float dz =
+            sample(spot.place, [&](int x, int z) { return value(x, z + 1) - value(x, z - 1); });
         spot.outward = unit({-dx, -dz});
-        spot.height =
-            sample(spot.place, [&](int x, int z) { return map.height[map.index(x, z)]; });
+        spot.height = sample(spot.place, [&](int x, int z) { return map.height[map.index(x, z)]; });
         const auto height = [&map](int x, int z) { return map.height[map.index(x, z)]; };
-        const float hx = sample(
-            spot.place, [&](int x, int z) { return height(x + 1, z) - height(x - 1, z); });
-        const float hz = sample(
-            spot.place, [&](int x, int z) { return height(x, z + 1) - height(x, z - 1); });
+        const float hx =
+            sample(spot.place, [&](int x, int z) { return height(x + 1, z) - height(x - 1, z); });
+        const float hz =
+            sample(spot.place, [&](int x, int z) { return height(x, z + 1) - height(x, z - 1); });
         spot.rise = (hx * spot.outward.x + hz * spot.outward.y) / (2 * map.step);
         spot.bare = sample(spot.place, [&](int x, int z) { return map.bare[map.index(x, z)]; });
+        const Vec2f back{spot.place.x - spot.outward.x * kLap,
+                         spot.place.y - spot.outward.y * kLap};
+        spot.dent = sample(back, [&](int x, int z) { return map.dent[map.index(x, z)]; });
         if (i > 0) {
             const Vec2f last = line.spots[i - 1].place;
             along += length({spot.place.x - last.x, spot.place.y - last.y});
@@ -236,7 +229,7 @@ void place_ribs(const Ribs& ribs, Vec2f place, Vec2f outward, float height, floa
         const auto& after = ribs[std::min(i + 1, count - 1)];
         const float out = after.out - before.out;
         const Vec2f slope = unit({out, after.up - before.up + out * rise});
-        result.mesh.positions.push_back({place.x + outward.x * ribs[i].out, 
+        result.mesh.positions.push_back({place.x + outward.x * ribs[i].out,
                                          height + ribs[i].out * rise + ribs[i].up,
                                          place.y + outward.y * ribs[i].out});
         result.mesh.normals.push_back({outward.x * -slope.y, slope.x, outward.y * -slope.y});
@@ -263,67 +256,39 @@ void RimBuilder::build_turf(const RimMap& map, Vec2f origin, Ribbon& result) {
         if (spots.size() < 2 || (line.closed && total < kShortest)) {
             continue;
         }
-        const auto fold = static_cast<std::size_t>(
-            chance(origin.x + spots.front().place.x, origin.y + spots.front().place.y) *
-            static_cast<float>(kFolds.size()));
-        const float from = kFolds[std::min(fold, kFolds.size() - 1)];
-        float to = nearest_fold(from + total / kTurfPeriod);
-        if (to <= from) {
-            to = from + total / kTurfPeriod;
-        }
+        // Фестонов целое число: на границе тайлов лента кончается в складке, и стык не виден.
+        const float bumps = std::max(1.0F, std::round(total / kFestoon));
+        const Vec2f start = spots.front().place;
         const std::size_t first = result.mesh.positions.size();
         for (const Spot& spot : spots) {
+            // Складки между фестонами сдвинуты, чтобы волна не шла ровным забором.
+            const float even = spot.along / total * bumps;
+            const float at =
+                even + 0.13F * std::sin(even * 2 * kPi) * std::sin(even * 2.4F + start.x + start.y);
+            const float bump = std::clamp(std::floor(at), 0.0F, bumps - 1);
+            const float luck =
+                chance(origin.x + start.x + bump * 1.7F, origin.y + start.y - bump * 2.3F);
+            const float side = 2 * (at - bump) - 1;
+            const float round = std::pow(std::max(0.0F, 1 - side * side), 0.7F);
+            const float lobe = round * (0.35F + 0.65F * luck);
             // Там, где траву засыпали, дёрн прячется под землю.
             const float full = 1 - std::clamp(spot.bare * 2 - 0.4F, 0.0F, 1.0F);
-            const std::array<Rib, 7> ribs{{{-0.34F, 0.004F, 0.0F},
-                                           {-0.10F, 0.022F * full, 0.10F},
-                                           {0.02F * full, 0.012F * full, 0.18F},
-                                           {0.075F * full, -0.045F * full, 0.27F},
-                                           {0.10F * full, -0.14F * full, 0.45F},
-                                           {0.095F * full, -0.27F * full, 0.72F},
-                                           {0.075F * full, -0.40F * full, 1.0F}}};
-            place_ribs(ribs, spot.place, spot.outward, spot.height, spot.rise,
-                       from + (to - from) * spot.along / total, result);
-        }
-        add_quads(first, spots.size(), 7, false, result.mesh);
-    }
-}
-
-void RimBuilder::build_foot(const RimMap& map, Vec2f origin, Ribbon& result) {
-    result.clear();
-    trace(map);
-    for (Line& line : lines_) {
-        smooth(line);
-        measure(map, line);
-        std::vector<Spot>& spots = line.spots;
-        if (line.closed) {
-            Spot last = spots.front();
-            last.along = spots.back().along + length({last.place.x - spots.back().place.x,
-                                                      last.place.y - spots.back().place.y});
-            spots.push_back(last);
-        }
-        const float total = spots.back().along;
-        if (spots.size() < 2 || (line.closed && total < kShortest)) {
-            continue;
-        }
-        const float bumps = std::max(1.0F, std::round(total / 0.62F));
-        const std::size_t first = result.mesh.positions.size();
-        for (const Spot& spot : spots) {
-            const float at = spot.along / total * bumps;
-            const float bump = std::min(std::floor(at), bumps - 1);
-            const float luck = chance(origin.x + spots.front().place.x + bump * 1.7F,
-                                      origin.y + spots.front().place.y - bump * 2.3F);
-            const float round = std::sqrt(std::max(0.0F, 1 - std::pow(2 * (at - bump) - 1, 2.0F)));
-            const float lobe = round * (0.45F + 0.55F * luck);
-            const std::array<Rib, 6> ribs{{{-0.16F, 0.11F, 0.0F},
-                                           {-0.03F + 0.05F * lobe, 0.10F, 0.3F},
-                                           {0.05F + 0.11F * lobe, 0.065F, 0.55F},
-                                           {0.07F + 0.13F * lobe, 0.025F, 0.75F},
-                                           {0.045F + 0.12F * lobe, 0.0F, 0.9F},
-                                           {-0.02F + 0.10F * lobe, -0.02F, 1.0F}}};
+            const auto rib = [full](float out, float up, float across) {
+                return Rib{out * full, up * full - 0.03F * (1 - full), across};
+            };
+            const std::array<Rib, kTurfRibs> ribs{
+                {{-kLap, -0.015F + spot.dent, 0.0F},
+                 rib(-0.12F, 0.018F, 0.12F),
+                 rib(0.02F + 0.08F * lobe, 0.022F, 0.24F),
+                 rib(0.07F + 0.10F * lobe, -0.015F, 0.32F),
+                 rib(0.10F + 0.11F * lobe, -0.10F, 0.48F),
+                 rib(0.09F + 0.10F * lobe, -0.20F - 0.09F * lobe, 0.68F),
+                 rib(0.045F + 0.07F * lobe, -0.27F - 0.16F * lobe, 0.88F),
+                 rib(0.02F, -0.29F - 0.17F * lobe, 0.93F),
+                 rib(0.012F, -0.37F - 0.18F * lobe, 1.0F)}};
             place_ribs(ribs, spot.place, spot.outward, spot.height, spot.rise, at, result);
         }
-        add_quads(first, spots.size(), 6, false, result.mesh);
+        add_quads(first, spots.size(), kTurfRibs, false, result.mesh);
     }
 }
 
