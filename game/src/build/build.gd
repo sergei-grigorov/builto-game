@@ -37,6 +37,13 @@ var _rtick := 0.0
 var _marks: Dictionary = {}
 var _creak := 0.0
 var _under := -1
+var rig := Rig.new()
+var lifting := false  # корпус целиком переходит в судно
+var _loosed := PackedInt32Array()  # соседи выбитых подпорок
+
+
+func _ready() -> void:
+	add_child(rig)
 
 
 static func region_of(p: Vector3) -> Vector3i:
@@ -94,9 +101,12 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	p.hp = clampf(size.x * size.y * size.z * float(Items.STUFF[p.stuff].rho) * 0.9, 18.0, 260.0)
 	parts[p.id] = p
 	p.rk = region_of(p.xf.origin)
-	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p))
 	var r := _region(p.rk)
 	r.ids.append(p.id)
+	if Rig.soft(p):
+		rig.dirty = true
+		return p.id
+	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p))
 	if r.live:
 		_embody(p, r)
 	if not calm:
@@ -157,6 +167,8 @@ func _shape(s: Vector3) -> BoxShape3D:
 
 
 func _embody(p: Piece, r: Dictionary) -> void:
+	if Rig.soft(p):
+		return
 	if p.data.has("poly"):
 		p.node = Fitted.new()
 		add_child(p.node)
@@ -187,7 +199,7 @@ func _redraw(k: Vector3i) -> void:
 	var groups := {}
 	for id: int in r.ids:
 		var p: Piece = parts[id]
-		if p.data.has("poly"):
+		if p.data.has("poly") or Rig.soft(p):
 			continue
 		var m := p.mesh
 		if r.lod > 0:
@@ -247,8 +259,11 @@ func remove(id: int) -> void:
 	var p: Piece = parts.get(id)
 	if p == null:
 		return
-	for q in structure.neighbors(id):
+	var near := structure.neighbors(id)
+	for q in near:
 		_dirty[q] = true
+	if not lifting and not near.is_empty() and G.player and G.player.active and p.xf.origin.distance_squared_to(G.player.global_position) < 1600.0 and _grounded(p):
+		_loosed.append_array(near)
 	structure.remove(id)
 	var r: Dictionary = _regions[p.rk]
 	r.ids.erase(id)
@@ -260,6 +275,8 @@ func remove(id: int) -> void:
 		if p.node:
 			p.node.queue_free()
 	parts.erase(id)
+	if p.data.has("rid") or Rig.soft(p):
+		rig.dirty = true
 	_doom.erase(id)
 	_unmark(id)
 	G.fires.part_gone(id)
@@ -362,6 +379,7 @@ func cut(p: Piece, at: Vector3) -> void:
 	var a := L * 0.5 + x
 	var b := L - a
 	var data := p.data.duplicate()
+	data.erase("rid")
 	var old := p.xf
 	var item := p.item
 	var size := p.size
@@ -431,6 +449,10 @@ func _process(dt: float) -> void:
 		return
 	_tick -= dt
 	_creak -= dt
+	if not _loosed.is_empty():
+		var near := _loosed
+		_loosed = PackedInt32Array()
+		Slip.released(near)
 	for id: int in _doom.keys():
 		_doom[id] -= dt
 		if _doom[id] <= 0.0:
@@ -527,10 +549,22 @@ func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: in
 			return s
 	var pos: Vector3 = hit.position
 	var n: Vector3 = hit.normal
+	if st.id in Rig.SOFT:
+		return _plan_spar(st.id, size, pos, n, target)
 	if target == null or free or target.data.has("poly"):
 		var step := 15.0 if not free else 5.0
 		var yaw := deg_to_rad(snappedf(rad_to_deg(cam_yaw), step) + turn)
 		var b := Basis(Vector3.UP, yaw) * tilt_b
+		if pose == Mason.SLOPE and not real and target == null:
+			# По склону: оба конца лежат на земле.
+			var half := b.x * size.x * 0.46
+			var ya := G.world.surface(pos.x - half.x, pos.z - half.z, pos.y + 2.5)
+			var yb := G.world.surface(pos.x + half.x, pos.z + half.z, pos.y + 2.5)
+			if absf(yb - ya) < size.x * 0.7:
+				var x := (half * 2.0 + Vector3(0, yb - ya, 0)).normalized()
+				var z := x.cross(Vector3.UP).normalized()
+				b = Basis(x, z.cross(x), z)
+				return {"xf": Transform3D(b, Vector3(pos.x, (ya + yb) * 0.5, pos.z) + b.y * (size.y * 0.5 - 0.05)), "size": size, "target": null}
 		var up := absf(b.x.y) * size.x * 0.5 + absf(b.y.y) * size.y * 0.5 + absf(b.z.y) * size.z * 0.5
 		if n.y < 0.4 and st.id in ["lantern_wall", "ladder", "sign"]:
 			b = Basis.looking_at(-Vector3(n.x, 0, n.z).normalized())
@@ -598,8 +632,35 @@ func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: in
 	return {"xf": Transform3D(nb, c + th), "size": size, "target": target, "fwd": fwd}
 
 
+## Рея ложится поперёк мачты с той стороны, где стоишь; гик торчит от мачты к тебе.
+func _plan_spar(id: String, size: Vector3, pos: Vector3, n: Vector3, target: Piece) -> Dictionary:
+	if target == null or not Rig.upright(target):
+		return {"xf": Transform3D(Basis.IDENTITY, pos + n * 0.2), "size": size, "target": target, "bad": "Наведись на мачту: бревно, поставленное торчком"}
+	var o := target.xf.origin
+	var out := Vector3(n.x, 0, n.z)
+	if out.length() < 0.3:
+		out = (G.player.global_position - o) * Vector3(1, 0, 1)
+	out = out.normalized()
+	if target.v:
+		# На судне рея встаёт ровно поперёк, гик - ровно вдоль.
+		var b := target.v.global_basis
+		var best := -1.0
+		for a: Vector3 in [b.x, -b.x, b.z, -b.z]:
+			if a.dot(n) > best:
+				best = a.dot(n)
+				out = (a * Vector3(1, 0, 1)).normalized()
+	var r := maxf(target.size.y, target.size.z) * 0.5
+	var side := Vector3.UP.cross(out)
+	var at := Vector3(o.x, pos.y, o.z)
+	if id == "yard":
+		return {"xf": Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), at + out * (r + size.z * 0.5)), "size": size, "target": target}
+	return {"xf": Transform3D(Basis(out, Vector3.UP, out.cross(Vector3.UP)), at + out * (r + size.x * 0.5)), "size": size, "target": target}
+
+
 ## Можно ли поставить: не внутри другого и есть на что опереться.
 func check(st: Dictionary, q: Dictionary) -> String:
+	if st.id in Rig.SOFT:
+		return q.get("bad", "")
 	var xf: Transform3D = q.xf
 	var size: Vector3 = q.size
 	var sp := PhysicsShapeQueryParameters3D.new()

@@ -386,7 +386,8 @@ func _water_work(v: Dictionary, k: String) -> void:
 func spawn_boat(t: Transform3D, L: float, w: float, sail: bool) -> void:
 	var parts := []
 	for q: Array in Blueprint.boat(L, w, sail):
-		parts.append([q[0], G.xf_arr(q[1]), G.arr(q[2]), {"nail": true}, 120.0])
+		q[3].nail = true
+		parts.append([q[0], G.xf_arr(q[1]), G.arr(q[2]), q[3], 120.0])
 	Vehicle.restore({"xf": G.xf_arr(t), "water": 0.0, "moored": true, "sunk": false, "parts": parts})
 
 

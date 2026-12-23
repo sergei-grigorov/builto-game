@@ -29,6 +29,7 @@ var _wait := 0.0
 var _ghost: MeshInstance3D
 var _ghost_mat: StandardMaterial3D
 var _plan: Dictionary = {}
+var _knot: Dictionary = {}  # куда привязан первый конец каната
 var _plan_bad := ""
 var _hole: Dictionary = {}
 var _hole_t := 0.0
@@ -184,6 +185,8 @@ func _scan() -> void:
 		return
 	var h := p.bag.hand()
 	var id := hand_id()
+	if _o_rig(from, dir, id):
+		return
 	var def := Items.get_def(id)
 	var kind := hand_kind()
 	if id == "boulder":
@@ -245,6 +248,48 @@ func _scan() -> void:
 	if (def.has("part") or def.has("fire") or def.has("onfire")) and not hit.is_empty() and not (target is LooseItem or target is Creature or target is Person):
 		_o_place(h, def)
 	_o_self(h, def)
+
+
+## Снасти: за канат тянем, на рею шнуруем парус. С верёвкой в руке - натягиваем новый канат.
+func _o_rig(from: Vector3, dir: Vector3, id: String) -> bool:
+	var near: float = REACH if hit.is_empty() else (hit.position as Vector3).distance_to(from) + 0.12
+	var r := Rig.look_at_rig(from, dir, minf(near, REACH))
+	if id == "rope":
+		var spot := {}
+		if not r.is_empty() and (r.p as Build.Piece).fix != "line":
+			spot = Rig.grab(r.p, r.rig, r.at)
+		elif r.is_empty() and not hit.is_empty():
+			var q := G.build.piece_at(hit.collider, hit.shape)
+			if q and not q.data.has("poly"):
+				var v := q.v
+				var host: Node3D = v if v else G.build
+				# Держимся за саму деталь, а не за её копию в мировых координатах.
+				var real: Build.Piece = v._real(q) if v else q
+				spot = Rig.grab(real, v.rig if v else G.build.rig, host.global_transform.affine_inverse() * (hit.position as Vector3))
+		if not spot.is_empty():
+			if _knot.is_empty() or not is_instance_valid(_knot.rig):
+				list.append(act("Привязать канат", "rope", "put", 0.5, func() -> void:
+					_knot = spot
+					G.say("Теперь наведись на другой конец: борт, палубу или рею")))
+			else:
+				list.append(act("Натянуть сюда", "rope", "put", 0.6, func() -> void:
+					var bad := Rig.tie(_knot, spot)
+					_knot = {}
+					if bad != "":
+						G.say(bad, "bad")
+						return
+					G.snd.at("place_wood2", from)))
+				list.append(act("Отвязать", "@free", "", 0.0, func() -> void: _knot = {}))
+			label = Items.title((spot.p as Build.Piece).item)
+			if not r.is_empty():
+				return true
+			return not _knot.is_empty()
+	elif not _knot.is_empty():
+		_knot = {}
+	if r.is_empty():
+		return false
+	(r.rig as Rig).options(self, r)
+	return true
 
 
 func _water_hit(from: Vector3, dir: Vector3) -> Vector3:
@@ -1126,6 +1171,13 @@ func _o_piece(q: Build.Piece) -> void:
 	label = Items.title(q.item)
 	if q.nailed:
 		label += ", прибито"
+	var slip := Slip.hint(q)
+	if slip != "":
+		label = slip
+		if k == "hammer" and slip.begins_with("Подпорка"):
+			list.append(act("Выбить подпорку", id, "strike", 0.7, func() -> void:
+				G.snd.at("crack", at)
+				G.build.knock(q.id, p.look() * 1.5)))
 	if not q.data.has("poly") and q.fix != "":
 		_o_fixture(q)
 	if q.fix in ["door", "shutter"]:
@@ -1300,6 +1352,10 @@ func _o_fixture(q: Build.Piece) -> void:
 
 
 func _o_launch(q: Build.Piece) -> void:
+	var d := Slip.survey(q.id)
+	if not d.is_empty() and not (d.rails as Array).is_empty() and not (d.props as Array).is_empty():
+		label += "\nСтоит на стапеле: выбей подпорки, их %d" % (d.props as Array).size()
+		return
 	list.append(act("Спустить", "helm" if q.item == "helm" else hand_id(), "put", 0.8, func() -> void: Vehicle.launch(q)))
 
 
@@ -1422,7 +1478,12 @@ func _place() -> void:
 		data.left = clampf(float(h.x) / float(d.burn), 0.0, 1.0)
 	if d.part.get("fix", "") == "lamp":
 		data.on = true
-	if tg and tg.v:
+	if h.id in Rig.SOFT:
+		var host: Rig = tg.v.rig if tg.v else G.build.rig
+		data.mast = Rig.rid_of(tg.v._real(tg) if tg.v else tg)
+		data.rid = Rig.fresh()
+		host.put(h.id, (host.get_parent() as Node3D).global_transform.affine_inverse() * xf, _plan.size, data)
+	elif tg and tg.v:
 		tg.v.attach(h.id, xf, _plan.size, data)
 	else:
 		G.build.add(h.id, xf, _plan.size, data)

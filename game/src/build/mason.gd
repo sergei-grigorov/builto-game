@@ -2,8 +2,8 @@ class_name Mason
 ## Помощник стройки: решает, как повернуть деталь и куда она просится рядом с соседней.
 ## Доски ложатся в ряд с такими же, на стойки, стропила и шпангоуты - поперёк, вплотную друг к другу.
 
-enum { AUTO, FLAT, EDGE, UPRIGHT, SIDE }
-const POSE: Dictionary = {AUTO: "Положение: само", FLAT: "Плашмя", EDGE: "На ребре", UPRIGHT: "Стоймя", SIDE: "Стоймя боком"}
+enum { AUTO, FLAT, EDGE, UPRIGHT, SIDE, SLOPE }
+const POSE: Dictionary = {AUTO: "Положение: само", FLAT: "Плашмя", EDGE: "На ребре", UPRIGHT: "Стоймя", SIDE: "Стоймя боком", SLOPE: "По склону"}
 const FAR := 6.0
 const CHAIN := 24
 
@@ -16,7 +16,7 @@ static func sheet(size: Vector3) -> bool:
 
 
 static func next_pose(pose: int, size: Vector3) -> int:
-	var all: Array = [AUTO, FLAT, EDGE, UPRIGHT, SIDE] if sheet(size) else [AUTO, UPRIGHT]
+	var all: Array = [AUTO, FLAT, EDGE, UPRIGHT, SIDE] if sheet(size) else [AUTO, UPRIGHT, SLOPE]
 	return all[(all.find(pose) + 1) % all.size()]
 
 

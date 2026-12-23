@@ -1,0 +1,645 @@
+class_name Rig
+extends Node3D
+## Такелаж одного судна или постройки: реи и гики поворачиваются на мачте, паруса надуваются, канаты тянутся.
+## Мачта - обычное бревно торчком. Рея (прямой парус) держится серединой, гик (косой парус) - концом.
+## Что делает канат, решают его концы: середина реи - палуба: фал, поднимает парус; нок реи - палуба: брас,
+## разворачивает её; конец гика - палуба: шкот, не даёт гику уйти далеко; мачта - борт: ванта, держит мачту.
+
+const SOFT: Array[String] = ["yard", "boom", "line"]  # без столкновений и без счёта нагрузок
+const ROLE: Dictionary = {"halyard": "Фал", "brace": "Брас", "sheet": "Шкот", "shroud": "Ванта", "rope": "Канат"}
+const SWING := 0.96  # дальше реи мешают ванты
+const FREE := 1.45
+
+static var hosts: Array[Rig] = []
+static var _meshes: Dictionary = {}
+
+var spars: Array[Build.Piece] = []
+var lines: Array[Build.Piece] = []
+var dirty := true
+var _by: Dictionary = {}  # номер -> деталь
+var _views: Dictionary = {}  # деталь -> узлы
+var _flap := 0.0
+
+
+func _enter_tree() -> void:
+	hosts.append(self)
+
+
+func _exit_tree() -> void:
+	hosts.erase(self)
+
+
+static func soft(p: Build.Piece) -> bool:
+	return p.fix in SOFT
+
+
+static func fresh() -> int:
+	return randi() & 0x3fffffff
+
+
+## Номер детали, за который цепляются канаты; без нужды не заводим.
+static func rid_of(p: Build.Piece) -> int:
+	if not p.data.has("rid"):
+		p.data.rid = fresh()
+	return int(p.data.rid)
+
+
+func _pieces() -> Array:
+	var h := get_parent()
+	return (h as Vehicle).parts if h is Vehicle else (h as Build).parts.values()
+
+
+func refresh() -> void:
+	dirty = false
+	_by.clear()
+	spars.clear()
+	lines.clear()
+	for p: Build.Piece in _pieces():
+		if p.data.has("rid"):
+			_by[int(p.data.rid)] = p
+		if p.fix == "line":
+			lines.append(p)
+		elif soft(p):
+			spars.append(p)
+	# Пропала мачта - падает и рея, пропала опора - падает канат.
+	for p in spars.duplicate():
+		if not _by.has(int(p.data.get("mast", -1))):
+			_drop(p)
+	for p in spars:
+		if p.fix == "yard":
+			p.data.rise = snappedf(maxf(0.0, _top(p) - pivot(p).y - 0.25), 0.01)
+	for p in lines.duplicate():
+		if not _by.has(int(p.data.a[0])) or not _by.has(int(p.data.b[0])):
+			_drop(p)
+		else:
+			p.data.role = _role(p)
+	for p: Build.Piece in _views.keys():
+		if not p in spars and not p in lines:
+			for n: Node in _views[p]:
+				n.queue_free()
+			_views.erase(p)
+	for p in spars:
+		_view_spar(p)
+	for p in lines:
+		_view_line(p)
+
+
+func _drop(p: Build.Piece) -> void:
+	spars.erase(p)
+	lines.erase(p)
+	var xf := (get_parent() as Node3D).global_transform * p.xf
+	var st := {"id": "rope", "n": maxi(1, int(p.data.get("ropes", 1)))} if p.fix == "line" else {"id": p.item, "n": 1}
+	if p.data.has("sail"):
+		G.loose.drop({"id": "sailcloth", "n": int(p.data.sail.n)}, xf.origin)
+	G.loose.drop(st, xf.origin)
+	_remove(p)
+
+
+func _remove(p: Build.Piece) -> void:
+	var h := get_parent()
+	if h is Vehicle:
+		(h as Vehicle)._free_part(p)
+	else:
+		(h as Build).remove(p.id)
+
+
+# --- где что находится (в осях судна или мира)
+
+
+## Ось мачты у этой реи: вокруг неё она ходит.
+static func pivot(p: Build.Piece) -> Vector3:
+	return p.xf * Vector3(-p.size.x * 0.5 if p.fix == "boom" else 0.0, 0, 0)
+
+
+## Как рея стоит сейчас: с поворотом и на той высоте, куда её поднял фал.
+static func now(p: Build.Piece) -> Transform3D:
+	var c := pivot(p)
+	var y := float(p.data.get("rise", 0.0)) * float(p.data.get("up", 0.0))
+	return Transform3D(Basis(Vector3.UP, float(p.data.get("turn", 0.0))), c + Vector3(0, y, 0)) * Transform3D(Basis.IDENTITY, -c) * p.xf
+
+
+func end(p: Build.Piece, which: String) -> Vector3:
+	var e: Array = p.data[which]
+	var q: Build.Piece = _by.get(int(e[0]))
+	if q == null:
+		return p.xf.origin
+	return (now(q) if soft(q) else q.xf) * Vector3(e[1], e[2], e[3])
+
+
+static func upright(p: Build.Piece) -> bool:
+	return p.fix == "" and absf(p.xf.basis.x.y) > 0.9 and maxf(p.size.y, p.size.z) < 0.55 and p.size.x > 0.8
+
+
+func _role(p: Build.Piece) -> String:
+	var q: Array[Build.Piece] = [_by[int(p.data.a[0])], _by[int(p.data.b[0])]]
+	for i in 2:
+		var s := q[i]
+		if s.fix in ["yard", "boom"]:
+			var x := float(p.data[["a", "b"][i]][1])
+			if s.fix == "boom":
+				return "sheet" if x > 0.0 else "halyard"
+			return "brace" if absf(x) > s.size.x * 0.25 else "halyard"
+	for i in 2:
+		var a := end(p, ["a", "b"][i])
+		var b := end(p, ["b", "a"][i])
+		if upright(q[i]) and not upright(q[1 - i]) and a.y - b.y > 1.0 and G.flat(a - b).length() > 0.35:
+			return "shroud"
+	return "rope"
+
+
+func spar_of(p: Build.Piece) -> Build.Piece:
+	for k: String in ["a", "b"]:
+		var q: Build.Piece = _by.get(int(p.data[k][0]))
+		if q and q.fix in ["yard", "boom"]:
+			return q
+	return null
+
+
+## Нижний конец каната - тот, за который тянут.
+func foot(p: Build.Piece) -> Vector3:
+	var a := end(p, "a")
+	var b := end(p, "b")
+	return a if a.y < b.y else b
+
+
+func has_role(spar: Build.Piece, role: String) -> bool:
+	for p in lines:
+		if p.data.role == role and spar_of(p) == spar:
+			return true
+	return false
+
+
+func shrouds(mast: Build.Piece) -> int:
+	var n := 0
+	for p in lines:
+		if p.data.role == "shroud" and mast and (_by.get(int(p.data.a[0])) == mast or _by.get(int(p.data.b[0])) == mast):
+			n += 1
+	return n
+
+
+func mast_of(spar: Build.Piece) -> Build.Piece:
+	return _by.get(int(spar.data.get("mast", -1)))
+
+
+static func area(p: Build.Piece) -> float:
+	if not p.data.has("sail"):
+		return 0.0
+	return p.size.x * float(p.data.sail.h) * (0.92 if p.fix == "yard" else 0.5)
+
+
+## Верх мачты, на которой висит рея: брёвна могут стоять одно на другом.
+func _top(p: Build.Piece) -> float:
+	var c := pivot(p)
+	var top := c.y
+	for q: Build.Piece in _pieces():
+		if upright(q) and G.flat(q.xf.origin - c).length() < 0.45:
+			top = maxf(top, q.xf.origin.y + q.size.x * 0.5)
+	return top
+
+
+## Сколько парусины пойдёт и какой высоты выйдет парус.
+func measure(p: Build.Piece) -> Dictionary:
+	var c := pivot(p)
+	var h := 0.0
+	if p.fix == "yard":
+		var deck := -1000.0
+		for q: Build.Piece in _pieces():
+			if soft(q) or upright(q) or q.fix in ["helm", "lamp"]:
+				continue
+			var o := q.xf.origin
+			if o.y < c.y - 1.0 and G.flat(o - c).length() < q.size.length() * 0.5 + 0.5:
+				deck = maxf(deck, o.y)
+		h = clampf(_top(p) - 0.25 - deck - 0.95, 0.0, p.size.x * 1.05)
+	else:
+		h = clampf(_top(p) - c.y - 0.2, 0.0, p.size.x * 1.8)
+	return {"h": h, "n": ceili(p.size.x * h * (0.92 if p.fix == "yard" else 0.5) * 0.5)}
+
+
+# --- вид
+
+
+func _view_spar(p: Build.Piece) -> void:
+	if not _views.has(p):
+		var s := G.model("p_peeled1", self)
+		var c := G.model("", self)
+		var r := G.model("", self)
+		c.mesh = _mesh_of("square" if p.fix == "yard" else "slant")
+		r.mesh = _mesh_of("tube")
+		for n: MeshInstance3D in [s, c, r]:
+			Shade.cast(n, true)
+		_views[p] = [s, c, r]
+	var tint := Color(str(p.data.sail.get("c", "f1e6cb"))) if p.data.has("sail") else Color.WHITE
+	for n: MeshInstance3D in [_views[p][1], _views[p][2]]:
+		n.set_instance_shader_parameter("tint", tint)
+	_pose_spar(p, 0.0)
+
+
+func _view_line(p: Build.Piece) -> void:
+	var need := 2 if p.data.role == "halyard" else 1
+	if _views.has(p) and _views[p].size() != need:
+		for n: Node in _views[p]:
+			n.queue_free()
+		_views.erase(p)
+	if not _views.has(p):
+		_views[p] = []
+		for i in need:
+			var n := G.model("", self)
+			n.mesh = _mesh_of("tube")
+			n.set_instance_shader_parameter("tint", Color("b99a63"))
+			Shade.cast(n, true)
+			_views[p].append(n)
+	_pose_line(p)
+
+
+func _pose_line(p: Build.Piece) -> void:
+	var a := end(p, "a")
+	var b := end(p, "b")
+	var v: Array = _views[p]
+	if v.size() > 1:
+		# Фал идёт от палубы к верху мачты, через блок, и вниз к рее.
+		var s := spar_of(p)
+		var o := pivot(s)
+		var foot_at := a if a.y < b.y else b
+		var block := Vector3(o.x, _top(s) - 0.06, o.z)
+		_stretch(v[0], foot_at, block, 0.03)
+		_stretch(v[1], block, now(s) * Vector3(-s.size.x * 0.5 if s.fix == "boom" else 0.0, 0.05, 0) + (Vector3(0, float(s.data.sail.h) * float(s.data.get("up", 0.0)), 0) if s.fix == "boom" and s.data.has("sail") else Vector3.ZERO), 0.03)
+		return
+	_stretch(v[0], a, b, 0.035)
+
+
+static func _stretch(n: MeshInstance3D, a: Vector3, b: Vector3, w: float) -> void:
+	var x := b - a
+	var len := maxf(x.length(), 0.01)
+	x /= len
+	var z := x.cross(Vector3.UP if absf(x.y) < 0.95 else Vector3.RIGHT).normalized()
+	n.transform = Transform3D(Basis(x * len, z.cross(x) * w, z * w), (a + b) * 0.5)
+
+
+func _pose_spar(p: Build.Piece, blow: float) -> void:
+	var v: Array = _views[p]
+	var t := now(p)
+	(v[0] as MeshInstance3D).transform = Transform3D(t.basis * Basis.from_scale(p.size), t.origin)
+	var on := p.data.has("sail")
+	var up := float(p.data.get("up", 0.0))
+	v[1].visible = on and up > 0.03
+	v[2].visible = on and up < 0.97
+	if not on:
+		return
+	var h := float(p.data.sail.h)
+	var L := p.size.x
+	var d := t.basis.x
+	var out := d.cross(Vector3.UP).normalized()
+	var r := 0.10 + 0.20 * (1.0 - up)
+	if p.fix == "yard":
+		(v[1] as MeshInstance3D).transform = Transform3D(Basis(d * L * 0.92, Vector3.UP * h * up, out * blow), t.origin - Vector3(0, p.size.y * 0.5, 0))
+		_stretch(v[2], t * Vector3(-L * 0.44, -0.10, 0), t * Vector3(L * 0.44, -0.10, 0), r)
+	else:
+		(v[1] as MeshInstance3D).transform = Transform3D(Basis(d * L * 0.94, Vector3.UP * h * up, out * blow), pivot(p) + d * 0.10 + Vector3(0, p.size.y * 0.5, 0))
+		_stretch(v[2], t * Vector3(-L * 0.42, 0.12, 0), t * Vector3(L * 0.44, 0.12, 0), r)
+
+
+## Полотнища: ткань с изгибом, который растягивается по z - насколько надул ветер.
+static func _mesh_of(kind: String) -> ArrayMesh:
+	if _meshes.has(kind):
+		return _meshes[kind]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	if kind == "tube":
+		for e in 2:
+			for i in 7:
+				var a := i * TAU / 6.0
+				v.append(Vector3(e - 0.5, cos(a) * 0.5, sin(a) * 0.5))
+				n.append(Vector3(0, cos(a), sin(a)))
+				c.append(Color(0.96, 0.96, 0.96).lerp(Color(0.80, 0.78, 0.76), 0.5 - 0.5 * cos(a)))
+				uv.append(Vector2.ZERO)
+		for i in 6:
+			idx.append_array([i, i + 1, i + 7, i + 1, i + 8, i + 7])
+	else:
+		const N := 8
+		for side: float in [1.0, -1.0]:
+			var base := v.size()
+			for j in N + 1:
+				for i in N + 1:
+					var s := float(i) / N
+					var t := float(j) / N
+					var belly := sin(PI * s) * sin(PI * minf(0.12 + t * 0.88, 1.0))
+					var q := Vector3(s - 0.5, -t, belly)
+					if kind == "slant":
+						belly = sin(PI * s) * (1.0 - t) * (0.35 + 0.65 * minf(1.0, t * 3.0 + 0.3))
+						q = Vector3(s * (1.0 - t), t, belly)
+					elif j == N:
+						q.y += 0.07 * sin(PI * s)  # нижняя кромка дугой
+					v.append(q)
+					n.append(Vector3(0, 0, side))
+					var k := (1.0 if i % 2 == 0 else 0.94) * (1.0 - 0.10 * belly) * (1.0 if side > 0.0 else 0.92)
+					c.append(Color(k, k, k))
+					uv.append(Vector2(15.0, belly * 0.8))
+			for j in N:
+				for i in N:
+					var a := base + j * (N + 1) + i
+					var quad := [a, a + 1, a + N + 2, a, a + N + 2, a + N + 1]
+					if (side < 0.0) != (kind == "slant"):
+						quad.reverse()
+					idx.append_array(quad)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_meshes[kind] = m
+	return m
+
+
+# --- ход
+
+
+## Ветер в осях судна.
+func _wind() -> Vector3:
+	var h := get_parent() as Node3D
+	var w := Vehicle.wind_dir() * (2.0 + G.sky.wind * 5.5)
+	if h is Vehicle:
+		w -= (h as Vehicle).linear_velocity
+	return h.global_basis.inverse() * w
+
+
+func _process(dt: float) -> void:
+	if dirty:
+		refresh()
+	if spars.is_empty() or G.player == null:
+		return
+	var here := (get_parent() as Node3D).global_transform * pivot(spars[0])
+	var far := here.distance_squared_to(G.player.global_position)
+	if far > 40000.0:
+		return
+	var w := _wind()
+	_flap += dt
+	for p in spars:
+		if p.fix == "boom" and p.data.has("sail") and float(p.data.get("up", 0.0)) > 0.05:
+			_swing_boom(p, w, dt)
+		var d := now(p).basis.x
+		var push := w.dot(d.cross(Vector3.UP).normalized())
+		var full := clampf(absf(push) * 0.16, 0.0, 1.0) * minf(p.size.x, 3.5) * 0.26
+		var loose := 0.05 * sin(_flap * 9.0 + p.size.x) * clampf(2.5 - absf(push), 0.0, 1.0) * clampf(w.length() * 0.3, 0.0, 1.0)
+		p.data.blow = lerpf(float(p.data.get("blow", 0.0)), full * signf(push) + loose, 1.0 - exp(-dt * 4.0))
+		_pose_spar(p, float(p.data.blow) if absf(float(p.data.blow)) > 0.02 else 0.02)
+	for p in lines:
+		_pose_line(p)
+
+
+## Гик сам уходит под ветер, насколько пускает шкот.
+func _swing_boom(p: Build.Piece, w: Vector3, dt: float) -> void:
+	var rest := (p.xf.basis.x * Vector3(1, 0, 1)).normalized()
+	var lee := (w * Vector3(1, 0, 1)).normalized()
+	if lee.length() < 0.5:
+		return
+	var a := rest.signed_angle_to(lee, Vector3.UP)
+	var lim := float(p.data.get("sheet", FREE)) if has_role(p, "sheet") else FREE
+	var was := float(p.data.get("turn", 0.0))
+	# Против ветра гик стоит на той же стороне, пока его не перекинет.
+	var goal := clampf(a, -lim, lim) if absf(a) < 2.9 else lim * signf(was + 0.001)
+	p.data.turn = move_toward(was, goal, dt * 1.7)
+	if signf(was) != signf(float(p.data.turn)) and absf(goal) > 0.5:
+		G.snd.any("creak", 3, (get_parent() as Node3D).global_transform * pivot(p), -2.0)
+
+
+## Сила ветра на парусах: полотно работает как доска, толкает поперёк себя. Отсюда сами выходят и ход
+## боком к ветру, и лавировка косым парусом, и бесполезность прямого против ветра.
+func force() -> Array:
+	var h := get_parent() as Node3D
+	var w := _wind()
+	var f := Vector3.ZERO
+	var heel := 0.0
+	for p in spars:
+		var a := area(p) * float(p.data.get("up", 0.0))
+		if a < 0.05:
+			continue
+		var n := now(p).basis.x.cross(Vector3.UP).normalized()
+		var c := w.dot(n)
+		var q := n * c * w.length() * a * 3.1
+		if p.fix == "boom" and not has_role(p, "sheet"):
+			q *= 0.2  # без шкота полощется
+		f += q
+		heel += q.x
+		p.data.load = absf(c) * w.length() * a * 3.1
+	return [h.global_basis * f, heel]
+
+
+# --- руками
+
+
+## Ближайшая снасть под взглядом: {rig, p, at, d}.
+static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
+	var best := {}
+	var bd := reach
+	for r in hosts:
+		if r.dirty or r.spars.is_empty() and r.lines.is_empty():
+			continue
+		var inv := (r.get_parent() as Node3D).global_transform.affine_inverse()
+		var o := inv * from
+		var v := inv.basis * dir
+		for p: Build.Piece in r.lines + r.spars:
+			var a: Vector3
+			var b: Vector3
+			if p.fix == "line":
+				a = r.end(p, "a")
+				b = r.end(p, "b")
+				if p.data.role == "halyard":
+					# Браться за фал удобно у мачты, внизу.
+					a = r.foot(p)
+					var o2 := pivot(r.spar_of(p))
+					b = Vector3(o2.x, r._top(r.spar_of(p)), o2.z)
+			else:
+				var t := now(p)
+				a = t * Vector3(-p.size.x * 0.5, 0, 0)
+				b = t * Vector3(p.size.x * 0.5, 0, 0)
+			var q := Geometry3D.get_closest_points_between_segments(o, o + v * reach, a, b)
+			var d := q[0].distance_to(o)
+			var gap := q[0].distance_to(q[1])
+			if gap < (0.09 + d * 0.025 if p.fix == "line" else 0.14 + d * 0.02) and d < bd:
+				bd = d
+				best = {"rig": r, "p": p, "at": q[1], "d": d}
+	return best
+
+
+func hoist(p: Build.Piece, k: float) -> void:
+	p.data.up = clampf(float(p.data.get("up", 0.0)) + k, 0.0, 1.0)
+	G.snd.any("creak", 3, (get_parent() as Node3D).global_transform * pivot(p), -8.0)
+
+
+## Потянуть за канат: рея идёт туда, где он становится короче.
+func pull(line: Build.Piece, k: float) -> void:
+	var p := spar_of(line)
+	if p == null:
+		return
+	G.snd.any("creak", 3, (get_parent() as Node3D).global_transform * pivot(p), -8.0)
+	if p.fix == "boom":
+		p.data.sheet = clampf(float(p.data.get("sheet", 0.6)) - k, 0.08, FREE)
+		return
+	var was := float(p.data.get("turn", 0.0))
+	p.data.turn = was + 0.03
+	var a := end(line, "a").distance_to(end(line, "b"))
+	p.data.turn = was - 0.03
+	var b := end(line, "a").distance_to(end(line, "b"))
+	p.data.turn = clampf(was + k * (1.0 if a < b else -1.0), -SWING, SWING)
+
+
+func title(p: Build.Piece) -> String:
+	if p.fix == "line":
+		var s := spar_of(p)
+		var name: String = ROLE[p.data.role]
+		match str(p.data.role):
+			"halyard":
+				return name + (": паруса ещё нет" if not s.data.has("sail") else ": парус поднят на %d%%" % int(float(s.data.get("up", 0.0)) * 100.0))
+			"brace":
+				return name + ": рея повёрнута на %d°" % int(absf(rad_to_deg(float(s.data.get("turn", 0.0)))))
+			"sheet":
+				return name + ": гик пускает на %d°" % int(rad_to_deg(float(s.data.get("sheet", 0.6))))
+			"shroud":
+				return name + ": держит мачту"
+		return name
+	var t := Items.title(p.item)
+	if not p.data.has("sail"):
+		return t + ": пришнуруй парусину, %d шт." % int(measure(p).n)
+	if not has_role(p, "halyard"):
+		return t + ". Нужен фал: канат от %s до палубы" % ("середины реи" if p.fix == "yard" else "основания гика")
+	if not has_role(p, "brace" if p.fix == "yard" else "sheet"):
+		return t + ". Нужен %s: канат от конца до палубы" % ("брас" if p.fix == "yard" else "шкот")
+	return t + ", парус %s м²" % G.fmt(area(p))
+
+
+## Кнопки для каната, за который можно взяться. from_helm - коротко, с подписью, что именно делаем.
+func line_acts(a: Acts, p: Build.Piece) -> void:
+	var s := spar_of(p)
+	match str(p.data.role):
+		"halyard":
+			if s.data.has("sail"):
+				var up := float(s.data.get("up", 0.0))
+				if up < 0.99:
+					a.list.append(Acts.act("Поднять парус", "rope", "take", 0.45, func() -> void:
+						hoist(s, 0.17)
+						a._tire(1.0), true))
+				if up > 0.01:
+					a.list.append(Acts.act("Убрать парус", "sailcloth", "take", 0.4, func() -> void: hoist(s, -0.25), true))
+		"brace":
+			a.list.append(Acts.act("Тянуть", "rope", "take", 0.4, func() -> void:
+				pull(p, 0.14)
+				a._tire(0.7), true))
+			a.list.append(Acts.act("Потравить", "@turn", "take", 0.3, func() -> void: pull(p, -0.14), true))
+		"sheet":
+			a.list.append(Acts.act("Выбрать шкот", "rope", "take", 0.4, func() -> void:
+				pull(p, 0.12)
+				a._tire(0.7), true))
+			a.list.append(Acts.act("Потравить", "@turn", "take", 0.3, func() -> void: pull(p, -0.14), true))
+
+
+## За штурвалом под рукой только те канаты, что закреплены рядом.
+func helm_acts(a: Acts, at: Vector3) -> void:
+	var seen := {}
+	for p in lines:
+		var s := spar_of(p)
+		if s == null or not s.data.has("sail") or foot(p).distance_to(at) > 2.4:
+			continue
+		var key := "%s%d" % [p.data.role, int(s.data.rid)]
+		match str(p.data.role):
+			"halyard", "sheet":
+				if not seen.has(key):
+					line_acts(a, p)
+			"brace":
+				var side := "влево" if foot(p).x < at.x else "вправо"
+				a.list.append(Acts.act("Брас " + side, "rope", "", 0.0, func() -> void: pull(p, 0.10), true))
+		seen[key] = true
+
+
+func options(a: Acts, r: Dictionary) -> void:
+	var p: Build.Piece = r.p
+	var b := G.player.bag
+	var id := a.hand_id()
+	a.label = title(p)
+	if p.fix == "line":
+		line_acts(a, p)
+		if id == "" or a.hand_kind() in ["knife", "axe"]:
+			a.list.append(Acts.act("Отвязать", "rope", "take", 0.5, func() -> void:
+				b.gain({"id": "rope", "n": int(p.data.get("ropes", 1))}, G.player.eye())
+				_remove(p)
+				dirty = true))
+		return
+	if id == "sailcloth" and not p.data.has("sail"):
+		var m := measure(p)
+		if float(m.h) < 0.8:
+			a.label = "Парусу тесно: нужна мачта повыше"
+			return
+		a.list.append(Acts.act("Пришнуровать", "sailcloth", "put", 1.0, func() -> void:
+			if b.count("sailcloth") < int(m.n):
+				G.say("Нужно парусины: %d" % int(m.n), "bad")
+				return
+			b.take("sailcloth", int(m.n))
+			p.data.sail = {"h": snappedf(float(m.h), 0.01), "n": int(m.n)}
+			p.data.up = 0.0
+			G.snd.at("place_wood2", G.player.global_position)
+			G.game.taught("sail", p.item, G.player.global_position)
+			dirty = true))
+	elif id == "":
+		if p.data.has("sail") and float(p.data.get("up", 0.0)) < 0.05:
+			a.list.append(Acts.act("Снять парус", "sailcloth", "take", 0.8, func() -> void:
+				b.gain({"id": "sailcloth", "n": int(p.data.sail.n)}, G.player.eye())
+				p.data.erase("sail")
+				dirty = true))
+		elif not p.data.has("sail"):
+			a.list.append(Acts.act("Снять", "@hand", "take", 0.6, func() -> void:
+				b.gain({"id": p.item, "n": 1}, G.player.eye())
+				_remove(p)
+				dirty = true))
+	elif a.hand_kind() == "axe":
+		a.list.append(Acts.act("Сломать", id, "chop", 0.78, func() -> void:
+			b.wear_hand()
+			G.snd.any("chop", 3, G.player.global_position)
+			p.hp -= 30.0
+			if p.hp <= 0.0:
+				_drop(p), true))
+
+
+# --- натянуть канат: первый конец, потом второй
+
+
+## Деталь и место на ней в её осях.
+static func grab(p: Build.Piece, rig: Rig, at_local: Vector3) -> Dictionary:
+	var t := now(p) if soft(p) else p.xf
+	return {"p": p, "rig": rig, "e": t.affine_inverse() * at_local}
+
+
+static func tie(a: Dictionary, b: Dictionary) -> String:
+	var rig: Rig = a.rig
+	if rig != b.rig:
+		return "Оба конца должны быть на одной постройке"
+	if a.p == b.p:
+		return "Второй конец нужен на другой детали"
+	var pa: Vector3 = (now(a.p) if soft(a.p) else (a.p as Build.Piece).xf) * (a.e as Vector3)
+	var pb: Vector3 = (now(b.p) if soft(b.p) else (b.p as Build.Piece).xf) * (b.e as Vector3)
+	var len := pa.distance_to(pb)
+	var need := ceili(len / 5.0)
+	if len > 14.0:
+		return "Слишком далеко для каната"
+	if G.player.bag.count("rope") < need:
+		return "Нужно верёвок: %d" % need
+	G.player.bag.take("rope", need)
+	var data := {"a": [rid_of(a.p), a.e.x, a.e.y, a.e.z], "b": [rid_of(b.p), b.e.x, b.e.y, b.e.z], "ropes": need}
+	var xf := Transform3D(Basis.IDENTITY, (pa + pb) * 0.5)
+	rig.put("line", xf, Vector3(len, 0.04, 0.04), data)
+	return ""
+
+
+## Поставить деталь такелажа туда же, где всё остальное. xf - в осях хозяина.
+func put(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> void:
+	var h := get_parent()
+	if h is Vehicle:
+		(h as Vehicle).attach(item, h.global_transform * xf, size, data)
+	else:
+		(h as Build).add(item, xf, size, data, true)
+	dirty = true

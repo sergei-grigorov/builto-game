@@ -271,5 +271,30 @@ static func boat(L: float, w: float, sail: bool) -> Array:
 	out.append(_p("beam", Vector3(0, 0.07, 0), Vector3(L - 1.0, 0.08, 0.12), PI * 0.5))
 	out.append(_p("helm", Vector3(0, 0.73, L * 0.5 - 0.85), Vector3(0.5, 1.4, 0.3)))
 	if sail:
-		out.append(_p("sail", Vector3(0, 0.11 + 2.25, -L * 0.12), Vector3(0.18, 4.5, 0.18)))
+		_rigging(out, L, w, h)
 	return out
+
+
+## Мачта из бревна, рея с прямым парусом и канаты: фал к мачте, брасы к штурвалу, ванты к бортам.
+static func _rigging(out: Array, L: float, w: float, h: float) -> void:
+	var z := -L * 0.12
+	var top := 4.7
+	var mast := ["log_clean", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(0, 0.06 + top * 0.5, z)), Vector3(top, 0.17, 0.17), {}]
+	var yard := ["yard", Transform3D(Basis.IDENTITY, Vector3(0, 1.25, z - 0.15)), Vector3(w * 1.55, 0.11, 0.11), {}]
+	mast[3].rid = Rig.fresh()
+	yard[3] = {"rid": Rig.fresh(), "mast": mast[3].rid, "up": 0.0, "turn": 0.0, "rise": 3.26, "sail": {"h": snappedf(minf(w * 1.6, 2.9), 0.01), "n": 5}}
+	out.append(mast)
+	out.append(yard)
+	var side: Array = [out[2], out[4]]  # верхние доски бортов: левый, правый
+	var line := func(p: Array, a: Vector3, q: Array, b: Vector3) -> void:
+		for k: Array in [p, q]:
+			if not k[3].has("rid"):
+				k[3].rid = Rig.fresh()
+		var ea: Vector3 = (p[1] as Transform3D).affine_inverse() * a
+		var eb: Vector3 = (q[1] as Transform3D).affine_inverse() * b
+		out.append(["line", Transform3D(Basis.IDENTITY, (a + b) * 0.5), Vector3(a.distance_to(b), 0.04, 0.04), {"a": [p[3].rid, ea.x, ea.y, ea.z], "b": [q[3].rid, eb.x, eb.y, eb.z], "ropes": 1}])
+	line.call(yard, yard[1].origin, mast, Vector3(0, 0.75, z + 0.09))
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		line.call(yard, yard[1] * Vector3(s * w * 0.75, 0, 0), side[i], Vector3(s * w * 0.5, h, L * 0.5 - 0.75))
+		line.call(mast, Vector3(s * 0.05, top - 0.25, z), side[i], Vector3(s * w * 0.5, h, z + 0.55))

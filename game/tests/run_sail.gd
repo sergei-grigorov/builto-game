@@ -39,6 +39,16 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(boat._room > 1.0, "корпус вмещает воздух")
 	t.ok(boat.water < 0.05 and boat.global_basis.y.y > 0.9, "лодка сухая и ровная")
 	boat.moored = false
+	await t.shot("v_rig0")
+	t.ok(boat.rig.spars.size() == 1 and boat.rig.lines.size() == 5, "у лодки рея и пять канатов: %d, %d" % [boat.rig.spars.size(), boat.rig.lines.size()])
+	var yard: Build.Piece = boat.rig.spars[0]
+	var roles := {}
+	for q in boat.rig.lines:
+		roles[q.data.role] = int(roles.get(q.data.role, 0)) + 1
+	t.ok(roles.get("halyard", 0) == 1 and roles.get("brace", 0) == 2 and roles.get("shroud", 0) == 2, "фал, два браса, две ванты: %s" % roles)
+	for i in 6:
+		boat.rig.hoist(yard, 0.17)
+	t.ok(float(yard.data.up) > 0.99, "парус поднят")
 	var helm: Build.Piece = null
 	for q in boat.parts:
 		if q.item == "helm":
@@ -57,6 +67,16 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", t.names())
 	t.ok(boat.global_position.distance_to(a) > 6.0, "под парусом прошла %.1f м за 8 с" % boat.global_position.distance_to(a))
 	t.ok(boat.global_basis.y.y > 0.75, "не перевернулась: %.2f" % boat.global_basis.y.y)
+	var turn := float(yard.data.turn)
+	for q in boat.rig.lines:
+		if q.data.role == "brace":
+			for i in 4:
+				boat.rig.pull(q, 0.14)
+			break
+	t.ok(absf(float(yard.data.turn) - turn) > 0.4, "брас развернул рею на %.2f рад" % absf(float(yard.data.turn) - turn))
+	await t.sec(1.0)
+	await t.shot("v_brace")
+	yard.data.turn = 0.0
 	var yaw := boat.global_basis.get_euler().y
 	P.stick = Vector2(1, -1)
 	await t.sec(5.0)
