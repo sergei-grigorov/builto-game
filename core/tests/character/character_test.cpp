@@ -216,6 +216,21 @@ TEST_CASE("Быстрое падение не проходит сквозь зе
     CHECK(body.grounded());
 }
 
+TEST_CASE("По кнопке приседает и встаёт") {
+    const builto::world::World world(1);
+    Character body;
+    body.place({0, world.field().natural_surface(0, 0), 0});
+    for (int i = 0; i < 60; ++i) {
+        body.step({.crouch = true}, world.field(), 1.0 / 60);
+    }
+    CHECK(body.height() < 1.3);
+    CHECK(body.grounded());
+    for (int i = 0; i < 60; ++i) {
+        body.step({}, world.field(), 1.0 / 60);
+    }
+    CHECK(body.height() == doctest::Approx(Character::kStandHeight).epsilon(0.03));
+}
+
 TEST_CASE("Копает яму под собой, стоит на дне и выбирается прыжком") {
     using namespace builto;
     world::World world(1);

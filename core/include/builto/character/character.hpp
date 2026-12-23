@@ -13,6 +13,7 @@ struct Intent {
     double move_z = 0;
     bool run = false;
     bool jump = false;
+    bool crouch = false; ///< Присесть, даже если потолок позволяет стоять.
     double burden = 0; ///< Насколько полон мешок, от 0 до 1.
 };
 
@@ -21,7 +22,8 @@ struct Intent {
 /// Движется постоянными тиками, землю только читает.
 class Character {
 public:
-    static constexpr double kStandHeight = 1.8;
+    static constexpr double kStandHeight = 2.0;
+    static constexpr double kCrouchHeight = 1.25;
     static constexpr double kCrawlHeight = 0.5;
     static constexpr double kRadius = 0.3;
     static constexpr double kWalkSpeed = 4.3;
@@ -42,11 +44,11 @@ public:
     [[nodiscard]] Vec3d feet() const noexcept { return feet_; }
     [[nodiscard]] Vec3d velocity() const noexcept { return velocity_; }
     [[nodiscard]] bool grounded() const noexcept { return grounded_; }
-    /// Текущий рост: 1,8 стоя, 0,5 ползком.
+    /// Текущий рост: 2 метра стоя, 0,5 ползком.
     [[nodiscard]] double height() const noexcept { return height_; }
     /// Стоя глаза на 15 сантиметров ниже макушки, ползком - на 20: иначе они уходят в потолок.
     [[nodiscard]] double eye_height() const noexcept {
-        return 0.3 + (height_ - kCrawlHeight) * (1.35 / (kStandHeight - kCrawlHeight));
+        return 0.3 + (height_ - kCrawlHeight) * (1.55 / (kStandHeight - kCrawlHeight));
     }
 
 private:

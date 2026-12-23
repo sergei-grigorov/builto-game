@@ -18,11 +18,13 @@ public:
 
     /// move - направление в плоскости мира: x вдоль X, y вдоль Z.
     /// burden - насколько полон мешок, от 0 до 1.
-    void step(BuiltoWorld* world, const godot::Vector2& move, bool run, bool jump, double burden,
-              double delta);
+    void step(BuiltoWorld* world, const godot::Vector2& move, bool run, bool jump, bool crouch,
+              double burden, double delta);
 
     [[nodiscard]] godot::Vector3 get_feet() const;
     [[nodiscard]] bool is_grounded() const { return body_.grounded(); }
+    /// Текущий рост: от полного до ползком.
+    [[nodiscard]] double get_height() const { return body_.height(); }
     [[nodiscard]] double get_eye_height() const { return body_.eye_height(); }
 
 protected:

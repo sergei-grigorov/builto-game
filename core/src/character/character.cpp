@@ -184,7 +184,7 @@ void Character::steer(const Intent& intent, double seconds) noexcept {
 }
 
 void Character::adjust_height(const Intent& intent, const SolidField& field, double seconds) {
-    double wanted = kStandHeight;
+    double wanted = intent.crouch ? kCrouchHeight : kStandHeight;
     // Потолок над всем телом: щели, куда не пролезть, не считаем.
     constexpr double kReach = 0.2;
     for (const auto& [dx, dz] :
