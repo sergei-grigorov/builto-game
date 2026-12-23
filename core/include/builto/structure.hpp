@@ -1,0 +1,62 @@
+#pragma once
+#include "builto/world.hpp"
+
+#include <unordered_map>
+#include <vector>
+
+namespace builto {
+
+/// Деталь постройки глазами расчёта прочности: брусок с массой и запасом.
+struct Part {
+    Vec3 pos;
+    Vec3 ax[3]; // оси, единичные
+    Vec3 half;  // половины размеров по осям
+    float mass = 1;
+    float bend = 1;  // сколько кг выдержит на пролёте 1 м
+    float crush = 1; // сколько кг выдержит сверху
+    float joint = 0; // сколько кг держит связь с соседом сбоку: клин, гвоздь, раствор
+    float extra = 0; // груз сверху: снег, вещи
+    bool grounded = false;
+};
+
+struct Verdict {
+    std::vector<std::int32_t> fall;                     // не держатся ни за что
+    std::vector<std::int32_t> crack;                    // сломались от груза
+    std::vector<std::pair<std::int32_t, float>> stress; // напряжённые, 0.6..1
+};
+
+/// Прочность построек: вес идёт сверху вниз до земли. Считается только связный кусок вокруг
+/// изменения.
+class Structure {
+public:
+    void add(std::int32_t id, const Part& p);
+    void remove(std::int32_t id);
+    void set_grounded(std::int32_t id, bool v);
+    void set_extra(std::int32_t id, float v);
+    [[nodiscard]] bool has(std::int32_t id) const { return parts_.contains(id); }
+    [[nodiscard]] std::vector<std::int32_t> neighbors(std::int32_t id) const;
+    [[nodiscard]] std::vector<std::int32_t> cluster(std::int32_t id, std::size_t limit) const;
+    [[nodiscard]] Verdict solve(const std::vector<std::int32_t>& seeds) const;
+    [[nodiscard]] std::vector<std::int32_t> near(Vec3 p, float r) const;
+    void clear();
+
+private:
+    struct Link {
+        std::int32_t to;
+        bool under;
+        float lo, hi;
+        float gain;
+    }; // under: сосед снизу держит меня на отрезке lo..hi моей длинной оси
+    struct Node {
+        Part p;
+        int axis;
+        std::vector<Link> links;
+    };
+    static ChunkKey bucket(Vec3 p);
+    std::unordered_map<std::int32_t, Node> parts_;
+    std::unordered_map<ChunkKey, std::vector<std::int32_t>, KeyHash> grid_;
+};
+
+[[nodiscard]] bool touch_boxes(const Part& a, const Part& b, float gap);
+
+} // namespace builto
