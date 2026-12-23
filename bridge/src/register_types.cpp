@@ -1,6 +1,5 @@
 #include "builto_character.hpp"
 #include "builto_core_info.hpp"
-#include "builto_look.hpp"
 #include "builto_world.hpp"
 
 #include <gdextension_interface.h>
@@ -13,7 +12,6 @@ namespace {
 void initialize(godot::ModuleInitializationLevel level) {
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
         GDREGISTER_CLASS(builto::bridge::BuiltoCoreInfo);
-        GDREGISTER_CLASS(builto::bridge::BuiltoLook);
         GDREGISTER_RUNTIME_CLASS(builto::bridge::BuiltoWorld);
         GDREGISTER_CLASS(builto::bridge::BuiltoCharacter);
     }

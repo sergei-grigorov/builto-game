@@ -2,7 +2,6 @@ add_library(
     builto_bridge SHARED
     src/builto_character.cpp
     src/builto_core_info.cpp
-    src/builto_look.cpp
     src/builto_world.cpp
     src/register_types.cpp
 )
