@@ -152,7 +152,7 @@ class Fig:
         for o, h, r, col, bone, kind, near, R, fine in self.bars:
             if near and ratio < 0.9:
                 continue
-            P, F, N = rounded(h, r, ratio > 0.9, fine and ratio > 0.9)
+            P, F, N = rounded(h, r, ratio > 0.9 and r > 0, fine and ratio > 0.9)
             if R is not None:
                 P, N = P @ R.T, N @ R.T
             W = np.zeros((len(P), len(self.bones)))
