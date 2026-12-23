@@ -48,8 +48,11 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		var c := mi.mesh.get_aabb()
 		var hull := mi.mesh.create_convex_shape(true, true)
 		var pts := hull.points
+		var k := big()
+		mi.scale = Vector3.ONE * k
+		mass = clampf(w * k * k * k, 2.0, 320.0)
 		for i in pts.size():
-			pts[i] -= c.position + c.size * 0.5
+			pts[i] = (pts[i] - c.position - c.size * 0.5) * k
 		hull.points = pts
 		cs.shape = hull
 		collision_mask |= G.LAYER_BODY
@@ -59,7 +62,7 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	var real: bool = not str(d.m).begins_with("p_")
 	if real:
 		var a := mi.mesh.get_aabb()
-		mi.position = -(a.position + a.size * 0.5)
+		mi.position = -(a.position + a.size * 0.5) * mi.scale
 	continuous_cd = true
 	linear_damp = 0.15
 	angular_damp = 1.2
@@ -67,6 +70,11 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	max_contacts_reported = 2 if mass > 12.0 else 0
 	if mass > 12.0:
 		body_entered.connect(_bump)
+
+
+## Во сколько раз глыба больше обычного валуна.
+func big() -> float:
+	return float(st.get("s", 1.0))
 
 
 ## Валун налетел на что-то: камень колет, зверя сбивает, лёгкую стенку проламывает.
@@ -95,9 +103,14 @@ func crack(power: float, at: Vector3) -> bool:
 	notch.w = float(notch.get("w", 0.0)) + power
 	G.snd.any("pick", 3, at)
 	Fx.burst(at, Color("a5a09c"), 9, 2.4, 0.05)
-	if notch.w < 4.0 or is_queued_for_deletion():
+	var k := big()
+	if notch.w < 4.0 * maxf(1.0, k * k * 0.7) or is_queued_for_deletion():
 		return false
-	G.flora.rubble(global_position, {"stone": 3, "flint": 1})
+	if k > 1.3:
+		# Большая глыба раскалывается на те, что уже можно унести.
+		for i in 2:
+			G.loose.drop({"id": "boulder", "n": 1, "s": maxf(0.8, k * (0.62 - 0.08 * i))}, global_position + Vector3(0.3 - 0.6 * i, 0.1, 0) * k)
+	G.flora.rubble(global_position, {"stone": 3, "flint": 1} if k > 0.7 else {"stone": 1})
 	queue_free()
 	return true
 
@@ -147,7 +160,7 @@ func _physics_process(dt: float) -> void:
 	_wet = false
 	var v := linear_velocity.length()
 	if mass > 9.0 and v > 4.5 and G.player.global_position.distance_to(global_position) < maxf(0.9, _size.x * 0.4):
-		G.player.hurt(clampf(mass * v * 0.05, 4.0, 45.0), "придавило")
+		G.player.crushed(sqrt(mass) * v * 0.33)
 		linear_velocity *= 0.3
 	if v < 0.08:
 		_calm += dt

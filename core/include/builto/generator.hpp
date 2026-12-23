@@ -95,6 +95,9 @@ public:
     [[nodiscard]] Rgb grass_color(float x, float z, const Column& c) const;
     [[nodiscard]] Rgb ground_color(float x, float z, const Column& c, float slope) const;
     [[nodiscard]] std::vector<Scatter> scatter(std::int32_t cx, std::int32_t cz, float size) const;
+    /// Лес на горизонте: места, где издали видна роща. kind: 0 листва, 1 хвоя, 2 джунгли, 3
+    /// одиночное.
+    [[nodiscard]] std::vector<Scatter> groves(std::int32_t cx, std::int32_t cz, float size) const;
 
 private:
     [[nodiscard]] float cave(float x, float y, float z, const Column& c) const;

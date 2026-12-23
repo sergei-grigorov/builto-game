@@ -20,7 +20,7 @@ func size_of(st: Dictionary) -> Vector3:
 	if m == null:
 		return Vector3.ONE * 0.15
 	var a := m.get_aabb().size
-	return Vector3(maxf(a.x, 0.09), maxf(a.y, 0.07), maxf(a.z, 0.09))
+	return Vector3(maxf(a.x, 0.09), maxf(a.y, 0.07), maxf(a.z, 0.09)) * float(st.get("s", 1.0))
 
 
 func spawn(st: Dictionary, xf: Transform3D, vel: Vector3) -> LooseItem:

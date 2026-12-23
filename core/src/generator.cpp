@@ -426,8 +426,65 @@ enum Kind : std::int32_t {
     K_STACK,
     K_SEAGRASS,
     K_REEF,
-    K_STARFISH
+    K_STARFISH,
+    K_PONDWEED,
+    K_LILY
 };
+
+std::vector<Scatter> Generator::groves(std::int32_t cx, std::int32_t cz, float size) const {
+    std::vector<Scatter> out;
+    const int n = static_cast<int>(size / 25.6F);
+    const float step = size / static_cast<float>(n);
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const std::int32_t gx = cx * n + i, gz = cz * n + j;
+            auto r = [&](int k) { return hash01(gx, gz, 200 + k, seed_ + 65); };
+            const float x = (static_cast<float>(gx) + 0.15F + 0.7F * r(0)) * step;
+            const float z = (static_cast<float>(gz) + 0.15F + 0.7F * r(1)) * step;
+            const Column c = column(x, z);
+            if (c.height < 0.8F || c.river > 0.2F || c.lava > -900)
+                continue;
+            const float grove = noise2(x / 38, z / 38, seed_ + 62);
+            float p = 0;
+            std::int32_t k = 0;
+            switch (c.biome) {
+            case B_FOREST:
+                p = grove > -0.15F ? 0.95F : 0.40F;
+                k = r(2) < 0.22F ? 1 : 0;
+                break;
+            case B_TAIGA:
+                p = grove > -0.25F ? 0.95F : 0.40F;
+                k = 1;
+                break;
+            case B_JUNGLE:
+                p = 0.85F;
+                k = 2;
+                break;
+            case B_MEADOW:
+                p = grove > 0.30F ? 0.60F : 0.05F;
+                k = grove > 0.30F ? 0 : 3;
+                break;
+            case B_SAVANNA:
+            case B_SWAMP:
+                p = 0.22F;
+                k = 3;
+                break;
+            case B_TUNDRA:
+                p = grove > 0.25F ? 0.35F : 0.0F;
+                k = 1;
+                break;
+            case B_MOUNTAIN:
+                p = c.height < 75 && std::fabs(height(x + 4, z) - c.height) < 3.0F ? 0.30F : 0.0F;
+                k = 1;
+                break;
+            default:
+                break;
+            }
+            if (r(3) < p)
+                out.push_back({x, c.height, z, 0.85F + 0.4F * r(4), 6.28318F * r(5), r(6), k, 1U});
+        }
+    return out;
+}
 
 std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float size) const {
     std::vector<Scatter> out;
@@ -475,9 +532,16 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                 const bool fresh = c.river > 0.05F, warm = c.temp > 0.10F && !fresh;
                 const float weed = smooth(-0.05F, 0.30F, patch),
                             reef = warm ? smooth(0.0F, -0.30F, patch) : 0.0F;
+                // В реке дно заросшее почти сплошь, у поверхности в тихих местах - кувшинки.
+                const bool calm =
+                    fresh && deep < 3.2F && noise2(x / 19, z / 19, seed_ + 64) > 0.18F;
                 if (deep < 26)
-                    pick({{0.05F + 0.40F * weed * smooth(0.6F, 1.4F, deep), K_SEAGRASS},
-                          {deep > 2.0F && !fresh ? 0.03F + 0.26F * weed : 0.0F, K_KELP},
+                    pick({{calm ? 0.20F : 0.0F, K_LILY},
+                          {fresh ? 0.26F + 0.26F * weed
+                                 : 0.10F + 0.42F * weed * smooth(0.6F, 1.4F, deep),
+                           K_SEAGRASS},
+                          {fresh && deep > 1.3F ? 0.10F + 0.22F * weed : 0.0F, K_PONDWEED},
+                          {deep > 2.0F && !fresh ? 0.05F + 0.28F * weed : 0.0F, K_KELP},
                           {deep > 1.2F ? 0.24F * reef : 0.0F, K_REEF},
                           {deep > 1.2F ? 0.20F * reef : 0.0F, K_CORAL},
                           {0.045F, K_ROCK},
@@ -487,6 +551,8 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {fresh ? 0.0F : 0.030F, K_STARFISH}});
                 if (k == K_KELP)
                     s *= std::clamp(deep / 3.2F, 0.75F, 2.1F);
+                if (k == K_PONDWEED)
+                    s *= std::clamp((deep - 0.25F) / 1.9F, 0.55F, 1.7F);
             } else if (c.height < 0.5F ||
                        (version_ > 1 && c.biome != B_BEACH && beach(x, z, c) > 0.5F)) {
                 pick({{c.biome == B_BEACH ? 0.0F
@@ -630,6 +696,18 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
             if (k == K_ROCK || k == K_ROCK_BIG)
                 s *= 0.6F + 0.9F * q;
             out.push_back({x, c.height, z, s, 6.28318F * r(5), r(6), k, h | 1U});
+            if (k == K_SEAGRASS || k == K_PONDWEED) {
+                // Трава на дне растёт куртинами, а не по кустику.
+                const int extra = 1 + static_cast<int>(r(7) * (c.river > 0.05F ? 2.99F : 1.99F));
+                for (int e = 0; e < extra; ++e) {
+                    const float a = 6.28318F * r(10 + e), d = 0.35F + 0.75F * r(14 + e);
+                    const float ex = x + d * std::cos(a), ez = z + d * std::sin(a);
+                    out.push_back({ex, height(ex, ez), ez, s * (0.55F + 0.45F * r(18 + e)),
+                                   6.28318F * r(22 + e), r(26 + e),
+                                   e == 1 ? static_cast<std::int32_t>(K_SEAGRASS) : k,
+                                   hash3(gx, gz, 30 + e, seed_ + 60) | 1U});
+                }
+            }
             if (version_ > 1 && k == K_PALM) {
                 // У подножия пальмы - кустики и камень.
                 const int extra = 1 + static_cast<int>(r(7) * 2.99F);

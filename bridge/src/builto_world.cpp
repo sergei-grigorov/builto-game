@@ -265,6 +265,13 @@ PackedFloat32Array BuiltoWorld::scatter(int cx, int cz, double size) const {
     }
     return out;
 }
+PackedFloat32Array BuiltoWorld::groves(int cx, int cz, double size) const {
+    PackedFloat32Array out;
+    for (const Scatter& s : world_->gen().groves(cx, cz, f(size)))
+        for (const float v : {s.x, s.y, s.z, s.scale, s.angle, static_cast<float>(s.kind)})
+            out.push_back(v);
+    return out;
+}
 PackedByteArray BuiltoWorld::render_map(double x, double z, double mpp, int size) const {
     PackedByteArray out;
     out.resize(static_cast<int64_t>(size) * size * 3);
@@ -351,6 +358,7 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("flood", "x", "z", "r"), &BuiltoWorld::flood);
     ClassDB::bind_method(D_METHOD("water_tile", "cx", "cz"), &BuiltoWorld::water_tile);
     ClassDB::bind_method(D_METHOD("scatter", "cx", "cz", "size"), &BuiltoWorld::scatter);
+    ClassDB::bind_method(D_METHOD("groves", "cx", "cz", "size"), &BuiltoWorld::groves);
     ClassDB::bind_method(D_METHOD("render_map", "x", "z", "meters_per_pixel", "size"),
                          &BuiltoWorld::render_map);
     ClassDB::bind_method(D_METHOD("grass", "cx", "cz", "count"), &BuiltoWorld::grass);

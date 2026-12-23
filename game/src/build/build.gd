@@ -124,6 +124,12 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	return p.id
 
 
+## Нарисованы ли сейчас постройки в этом месте.
+func shown(p: Vector3) -> bool:
+	var r: Variant = _regions.get(region_of(p))
+	return r != null and r.live
+
+
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
 		_regions[k] = {"ids": [], "live": false, "body": null, "map": {}, "mm": {}, "dirty": false, "lod": 0}

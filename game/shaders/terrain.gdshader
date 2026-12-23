@@ -71,7 +71,14 @@ void fragment() {
 		}
 		q *= tint;
 		// Сторона от солнца - вторым тоном.
-		q *= mix(vec3(0.80, 0.76, 0.86), vec3(1.04), clamp(shade.w, 0.0, 1.0));
+		float lit = clamp(shade.w, 0.0, 1.0);
+		if (rock) {
+			// Скала гранёная, как валуны: у каждого треугольника свой тон.
+			vec3 flat_n = mat3(INV_VIEW_MATRIX) * normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+			lit = clamp(dot(flat_n, sun_dir.xyz) * 0.75 + flat_n.y * 0.35 + 0.22, 0.0, 1.0);
+			lit = mix(lit, floor(lit * 4.0 + 0.5) * 0.25, 0.6);
+		}
+		q *= mix(rock ? vec3(0.66, 0.62, 0.76) : vec3(0.80, 0.76, 0.86), vec3(1.04), lit);
 		// Дёрн свисает в яму короткой бахромой, у кучи его нет: там просто земля.
 		if (!heap && UV.x > 0.0) {
 			float hang = (face.y > 0.62 ? 0.07 : 0.17) * clamp(1.6 - UV2.y * 5.0, 0.0, 1.0) * clamp(UV.x * 12.0, 0.0, 1.0) * clamp(1.5 - UV2.x * 5.0, 0.0, 1.0);

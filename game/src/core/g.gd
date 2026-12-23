@@ -187,6 +187,10 @@ static func mat(name: String) -> ShaderMaterial:
 		match name:
 			"multi:built":
 				m.set_shader_parameter("roofed", 1.0)
+			"multi:horizon":
+				m.set_shader_parameter("haze", 0.84)
+			"multi:hamlet":
+				m.set_shader_parameter("haze", 0.84)
 			"solid:liq":
 				m.set_shader_parameter("plain", 1.0)
 			"ink:skin":

@@ -691,6 +691,9 @@ func _o_loose(b: LooseItem) -> void:
 				p.bag.wear_hand()
 				b.wake()
 				b.crack(float(hand_tool().power) * (0.9 if k == "pick" else 0.4), hit.position), true))
+		if b.big() > 1.3:
+			label = "Глыба: расколи киркой"
+			return
 		list.append(act("Поднять", "boulder", "take", 0.8, func() -> void: _lift(b.queue_free)))
 		return
 	var long: bool = d.has("part") and d.part.stuff == "wood" and not d.part.get("real", false) and b.size().x > 0.7 and d.part.size.y > 0.15

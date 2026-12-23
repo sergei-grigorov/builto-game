@@ -276,6 +276,8 @@ func _avoid(dir: Vector3) -> Vector3:
 		var y := G.world.surface(p.x, p.z, global_position.y + 1.8)
 		var l := G.world.water_level(p.x, p.z)
 		var wet := l > -900.0 and l - y > height() * 0.8 and kind != "croc"
+		if not tame and state == "walk" and Fauna.built(p, 0.7):
+			continue  # в чужой дом дикий зверь сам не заходит
 		if y > global_position.y - 2.2 and not wet:
 			return q
 	return -dir

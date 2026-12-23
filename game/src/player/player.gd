@@ -317,6 +317,9 @@ func _move(dt: float) -> void:
 		velocity.x = v.x
 		velocity.z = v.z
 		velocity.y -= G9 * dt
+		if G.terrain.magma and G.terrain.magma.visible and Magma.covers(global_position + Vector3(0, 0.3, 0)):
+			# В лаве вязнут, но выбраться можно.
+			velocity = Vector3(velocity.x, 0, velocity.z).limit_length(1.1) + Vector3(0, 1.4 if want_jump else maxf(velocity.y, -0.5), 0)
 		if is_on_floor() and want_jump and over < 0.95 and _crouch < 0.5:
 			velocity.y = JUMP * (1.0 - over * 0.3)
 			energy -= 1.5
@@ -497,6 +500,8 @@ func _needs(dt: float) -> void:
 		var lv := maxf(-44.0, lava.lava)
 		if global_position.y < lv + 0.1:
 			hurt(60.0 * dt, "сгорел в лаве")
+			Fx.burst(Vector3(global_position.x, lv + 0.2, global_position.z), Color("ffa030"), 10, 2.4, 0.06, 1.6)
+			G.snd.at("hiss", global_position, -4.0)
 	if not hands.busy and ground_speed() < 4.5 and not in_water:
 		energy = minf(100.0, energy + dt * (7.0 if food > 20.0 and thirst > 20.0 else 2.5))
 	if health < 100.0 and food > 40.0 and thirst > 40.0 and ill <= 0.0 and warmth > 20.0:
@@ -679,6 +684,7 @@ func check_roof(p: Vector3, dt: float) -> void:
 	collapse(at, span, r.floor, r.mat)
 
 
+## Свод рухнул. Земля и песок сыплются кучей, а скала ломается на глыбы: они падают, катятся и лежат, пока не расколешь.
 func collapse(at: Vector3, span: float, floor_y: float, m: int) -> void:
 	var rr := clampf(span * 0.42, 0.9, 2.6)
 	G.snd.at("collapse", at, 6.0)
@@ -688,15 +694,46 @@ func collapse(at: Vector3, span: float, floor_y: float, m: int) -> void:
 	var vol := 0.0
 	for v: float in d.removed:
 		vol += v
-	var soft := BuiltoWorld.material_hardness(m) < 0.35
+	Fx.burst(at, BuiltoWorld.material_color(m), 40, 3.0, 0.10)
+	Fx.dust(Vector3(at.x, floor_y + 1.0, at.z), 3.0)
+	if BuiltoWorld.material_hardness(m) >= 0.35:
+		_boulders(at, rr, vol)
+		return
 	for i in 3:
 		var a := G.rng.randf() * TAU
-		var q := Vector3(at.x + cos(a) * rr * 0.4, floor_y + 0.3, at.z + sin(a) * rr * 0.4)
-		G.terrain.pour(q, minf(vol, 9.0) * 0.38, m if soft else 5)
-	Fx.dust(Vector3(at.x, floor_y + 1.0, at.z), 3.0)
-	Fx.burst(at, BuiltoWorld.material_color(m), 40, 3.0, 0.10)
+		G.terrain.pour(Vector3(at.x + cos(a) * rr * 0.4, floor_y + 0.3, at.z + sin(a) * rr * 0.4), minf(vol, 9.0) * 0.38, m)
+	# Горсть земли только пугает, засыпает по-настоящему большой обвал.
 	if G.flat(global_position - at).length() < rr and global_position.y < at.y:
-		hurt(42.0, "завалило в шахте")
+		crushed(minf(vol, 9.0) * 3.2)
+
+
+func _boulders(at: Vector3, rr: float, vol: float) -> void:
+	var left := vol * 0.55
+	var n := 0
+	while left > 0.03 and n < 9:
+		var s := clampf(pow(left / 0.11, 0.34) * G.rng.randf_range(0.45, 0.95), 0.55, 2.4)
+		left -= 0.11 * s * s * s
+		n += 1
+		var a := G.rng.randf() * TAU
+		var r := G.rng.randf() * maxf(0.1, rr - s * 0.35)
+		var p := at + Vector3(cos(a) * r, G.rng.randf_range(-0.1, 0.35) * rr, sin(a) * r)
+		G.tree.create_timer(G.rng.randf() * 0.5).timeout.connect(func() -> void:
+			if G.game:
+				var b := G.loose.spawn({"id": "boulder", "n": 1, "s": snappedf(s, 0.01)}, Transform3D(Basis.from_euler(Vector3(G.rng.randf(), G.rng.randf(), G.rng.randf()) * TAU), p), Vector3(0, -1.5, 0))
+				b.angular_velocity = Vector3(G.rng.randf_range(-2, 2), 0, G.rng.randf_range(-2, 2)))
+	for i in clampi(int(vol * 2.0), 2, 8):
+		G.loose.drop({"id": "stone", "n": 1}, at + Vector3(G.rng.randf_range(-0.5, 0.5) * rr, 0, G.rng.randf_range(-0.5, 0.5) * rr), Vector3(0, -1, 0))
+
+
+var _crush_t := 0
+
+
+## Придавило: глыбы бьют по очереди, а не все в одну долю секунды.
+func crushed(dmg: float) -> void:
+	if Time.get_ticks_msec() < _crush_t:
+		return
+	_crush_t = Time.get_ticks_msec() + 450
+	hurt(clampf(dmg, 2.0, 30.0), "завалило в шахте" if deep > 1.0 else "придавило")
 
 
 func save() -> Dictionary:

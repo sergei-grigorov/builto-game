@@ -30,10 +30,17 @@ var _mat_far: ShaderMaterial
 var _tick := 0.0
 var _under := false
 var _lava: Dictionary = {}
+var magma: Magma
+var horizon: Horizon
 var far_range := 1
 
 
 func _ready() -> void:
+	magma = Magma.new()
+	magma.visible = false
+	add_child(magma)
+	horizon = Horizon.new()
+	add_child(horizon)
 	_mat_mid = G.mat("terrain_far:mid")
 	_mat_far = G.mat("terrain_far:far")
 
@@ -339,6 +346,8 @@ func _lava_at(k: Vector3i) -> void:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(CHUNK, CHUNK)
+	pm.subdivide_width = 11
+	pm.subdivide_depth = 11
 	mi.mesh = pm
 	mi.material_override = G.mat("lava")
 	mi.position = Vector3((k.x + 0.5) * CHUNK, level, (k.z + 0.5) * CHUNK)
@@ -442,6 +451,7 @@ func _show_tiles() -> void:
 	if G.player:
 		var p := G.player.global_position
 		under = p.y < G.world.height(p.x, p.z) - 6.0
+	horizon.visible = not under
 	for k: String in _tiles:
 		var mi: MeshInstance3D = _tiles[k]
 		var s := float(k.get_slice(",", 0))

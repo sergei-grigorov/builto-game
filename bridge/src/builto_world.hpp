@@ -35,6 +35,7 @@ public:
     godot::Array flood(double x, double z, double r);
     [[nodiscard]] godot::PackedFloat32Array water_tile(int cx, int cz) const;
     [[nodiscard]] godot::PackedFloat32Array scatter(int cx, int cz, double size) const;
+    [[nodiscard]] godot::PackedFloat32Array groves(int cx, int cz, double size) const;
     [[nodiscard]] godot::PackedByteArray render_map(double x, double z, double meters_per_pixel,
                                                     int size) const;
     [[nodiscard]] godot::PackedFloat32Array grass(int cx, int cz, int count) const;

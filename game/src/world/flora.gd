@@ -3,7 +3,8 @@ extends Node3D
 ## Растения, валуны и то, что лежит на земле. Рядом - живые предметы, вдали - лёгкие силуэты.
 
 const CELL := 16.0
-const FAR := 64.0
+const FAR := 48.0
+const FAR_SIMPLE: Array[String] = ["oak", "birch", "fir", "pine", "jungle", "apple", "willow"]
 
 var gone: Dictionary = {}  # id -> день, когда отрастёт (0 - никогда)
 var planted: Dictionary = {}  # id -> {k, p, day}
@@ -154,12 +155,16 @@ func _build_cell(k: Vector2i) -> void:
 		if d.t != "tree" and d.t != "berry" and not _season_ok(d):
 			continue
 		# Земля под предметом могла измениться.
-		if d.t != "tree":
+		if d.has("float"):
+			it.p.y = G.world.water_level(it.p.x, it.p.z) + 0.02
+			if it.p.y < -900.0:
+				continue
+		elif d.t != "tree":
 			it.p.y = _ground(it.p)
 			if it.p.y < -900:
 				continue
-		if _covered(Vector2(it.p.x, it.p.z), floors):
-			continue  # на полу дома и на фундаменте ничего не растёт
+		if _covered(Vector2(it.p.x, it.p.z), floors, float(WIDE.get(d.t, 0.0)) * float(it.s)):
+			continue  # на полу дома, на фундаменте и вплотную к стене ничего не растёт
 		keep.append(it)
 		if not chops.has(it.id):
 			var small: bool = d.t in ["pick", "deco"]
@@ -193,7 +198,7 @@ func _build_cell(k: Vector2i) -> void:
 			(body.get_meta("ids") as Array).append(it.id)
 	var nodes := []
 	for mn: String in groups:
-		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1"])))
+		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1", "pondweed", "lily0", "lily1"])))
 	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
 
 
@@ -305,6 +310,10 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	_grass[k] = n
 
 
+## На сколько куст, ствол и валун шире своей середины: ближе к стене они лезли бы сквозь брёвна.
+const WIDE: Dictionary = {"bush": 0.75, "berry": 0.75, "tree": 0.45, "rock": 0.6}
+
+
 ## Полы и фундаменты у земли на этой плитке: [обратное место, половина длины, половина ширины].
 func _floors(k: Vector2i) -> Array:
 	var out: Array = []
@@ -324,10 +333,10 @@ static func low(p: Build.Piece) -> bool:
 	return p.fix == "" and p.size.x * p.size.z > 0.2 and p.xf.basis.y.y > 0.9 and p.xf.origin.y - p.size.y * 0.5 < G.world.height(p.xf.origin.x, p.xf.origin.z) + 0.7
 
 
-static func _covered(p: Vector2, floors: Array) -> bool:
+static func _covered(p: Vector2, floors: Array, wide := 0.0) -> bool:
 	for f: Array in floors:
 		var q: Vector3 = (f[0] as Transform3D) * Vector3(p.x, f[3], p.y)
-		if absf(q.x) < float(f[1]) and absf(q.z) < float(f[2]):
+		if absf(q.x) < float(f[1]) + wide and absf(q.z) < float(f[2]) + wide:
 			return true
 	return false
 
@@ -381,43 +390,63 @@ func reset_grass() -> void:
 
 func _far_around(p: Vector3) -> void:
 	var c := Vector2i(floori(p.x / FAR), floori(p.z / FAR))
-	var r: int = [2, 3, 4][clampi(G.opt.get("quality", 1), 0, 2)]
+	var r := far_rings()
 	for k: Vector2i in _far.keys():
-		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r:
+		var ring := maxi(absi(k.x - c.x), absi(k.y - c.y))
+		# Плитка подошла ближе или отошла - ей нужны другие модели; старая стоит, пока новая не готова.
+		if ring > r + 1:
 			_far[k].queue_free()
 			_far.erase(k)
 	for dx in range(-r, r + 1):
 		for dz in range(-r, r + 1):
 			var k := Vector2i(c.x + dx, c.y + dz)
-			if not _far.has(k) and not _far_wait.has(k):
-				_far_wait[k] = true
-				var w := G.world
-				var g := gone.duplicate()
-				G.job(func() -> void:
-					var out := {}
-					for i in 4:
-						for j in 4:
-							var raw := w.scatter(k.x * 4 + i, k.y * 4 + j, CELL)
-							for q in raw.size() / 8:
-								var o := q * 8
-								var d: Dictionary = FloraDefs.LIST[int(raw[o + 6])]
-								if (d.t != "tree" and d.get("r", 0.0) < 1.0) or g.has("%d" % int(raw[o + 7])):
-									continue
-								var mn := "%s%d_l2" % [d.m, int(raw[o + 5] * 0.999 * int(d.get("v", 1)))]
-								if not out.has(mn):
-									out[mn] = PackedFloat32Array()
-								var s := raw[o + 3] * 1.05
-								var cs := cos(raw[o + 4]) * s
-								var sn := sin(raw[o + 4]) * s
-								(out[mn] as PackedFloat32Array).append_array([cs, 0, sn, raw[o], 0, s, 0, raw[o + 1], -sn, 0, cs, raw[o + 2]])
-					_far_done.call_deferred(k, out))
+			var lod := 2 if maxi(absi(dx), absi(dz)) < 2 else 3
+			if _far_wait.has(k) or _far.has(k) and int(_far[k].get_meta("lod")) == lod:
+				continue
+			_far_wait[k] = true
+			var w := G.world
+			var g := gone.duplicate()
+			G.job(func() -> void: _far_done.call_deferred(k, lod, _far_make(w, k, lod, g)))
 
 
-func _far_done(k: Vector2i, groups: Dictionary) -> void:
+## На сколько плиток вокруг стоят отдельные деревья; дальше - рощи силуэтами (Horizon).
+static func far_rings() -> int:
+	return [2, 3, 3][clampi(G.opt.get("quality", 1), 0, 2)]
+
+
+## Считается в стороннем потоке: ничего, кроме переданного, не трогает.
+static func _far_make(w: BuiltoWorld, k: Vector2i, lod: int, skip: Dictionary) -> Dictionary:
+	var out := {}
+	var n := int(FAR / CELL)
+	for i in n:
+		for j in n:
+			var raw := w.scatter(k.x * n + i, k.y * n + j, CELL)
+			for q in raw.size() / 8:
+				var o := q * 8
+				var d: Dictionary = FloraDefs.LIST[int(raw[o + 6])]
+				if (d.t != "tree" and d.get("r", 0.0) < 1.0) or skip.has("%d" % int(raw[o + 7])):
+					continue
+				var mn := "%s%d_l2" % [d.m, int(raw[o + 5] * 0.999 * int(d.get("v", 1)))]
+				if lod == 3 and d.m in FAR_SIMPLE:
+					mn = "%s_l3" % d.m
+				var s := raw[o + 3] * 1.05
+				var cs := cos(raw[o + 4]) * s
+				var sn := sin(raw[o + 4]) * s
+				# Массив чисел достаём и кладём обратно: приведение через as молча отдаёт копию, и лес вдали был пуст.
+				var b: PackedFloat32Array = out.get(mn, PackedFloat32Array())
+				b.append_array(PackedFloat32Array([cs, 0, sn, raw[o], 0, s, 0, raw[o + 1], -sn, 0, cs, raw[o + 2]]))
+				out[mn] = b
+	return out
+
+
+func _far_done(k: Vector2i, lod: int, groups: Dictionary) -> void:
 	_far_wait.erase(k)
-	if G.world == null or _far.has(k):
+	if G.world == null:
 		return
+	if _far.has(k):
+		_far[k].queue_free()
 	var root := Node3D.new()
+	root.set_meta("lod", lod)
 	add_child(root)
 	for mn: String in groups:
 		var b: PackedFloat32Array = groups[mn]
