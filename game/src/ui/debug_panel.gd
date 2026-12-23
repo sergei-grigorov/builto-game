@@ -1,8 +1,10 @@
 class_name DebugPanel
 extends VBoxContainer
-## Числа для проверки на телефоне: плавность, объём земли, сид и отпечаток мира.
+## Числа для проверки на телефоне: плавность, объём земли, сид и отпечаток мира. Прячутся и
+## показываются касанием даты.
 
 signal new_world_requested
+signal camera_requested
 
 const REFRESH_SECONDS := 0.5
 
@@ -11,12 +13,14 @@ var _elapsed := 0.0
 var _frames := 0
 var _worst := 0.0
 
-@onready var new_world_button: Button = $NewWorld
+@onready var new_world_button: Button = $Buttons/NewWorld
+@onready var camera_button: Button = $Buttons/Camera
 @onready var _numbers: Label = $Numbers
 
 
 func _ready() -> void:
 	new_world_button.pressed.connect(new_world_requested.emit)
+	camera_button.pressed.connect(camera_requested.emit)
 
 
 func _process(delta: float) -> void:

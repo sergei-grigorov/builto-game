@@ -1,37 +1,47 @@
 class_name TouchControls
 extends Control
-## Управление как в MCPE: слева джойстик, справа прыжок. На остальном экране провести пальцем -
-## повернуть камеру, задержать - работать руками, коротко коснуться - высыпать.
+## Управление как в MCPE: слева джойстик, справа прыжок и присед. На остальном экране провести
+## пальцем - повернуть камеру, задержать - работать руками, коротко коснуться - высыпать.
 ## Каждый палец ведёт своё дело, поэтому идти, смотреть и копать можно одновременно.
 
 ## Коротко коснулись экрана и отпустили.
 signal tapped(point: Vector2)
 
-enum Role { MOVE, JUMP, UNDECIDED, LOOK, USE }
+enum Role { MOVE, JUMP, CROUCH, UNDECIDED, LOOK, USE }
 
 const LOOK_SPEED := deg_to_rad(0.24)
-const STICK_RADIUS := 105.0
-const KNOB_RADIUS := 46.0
-const JUMP_RADIUS := 62.0
+const STICK_RADIUS := 99.7
+const KNOB_RADIUS := 51.0
+const JUMP_RADIUS := 88.0
+const CROUCH_RADIUS := 70.4
 ## Насколько мимо круга можно попасть пальцем.
-const GRAB_SLACK := 1.35
+const GRAB_SLACK := 1.12
 ## Дальше этой доли радиуса игрок бежит.
 const RUN_THRESHOLD := 1.25
 const DEAD_ZONE := 0.12
-const EDGE_GAP := 70.0
+## Места кнопок от нижних углов экрана, как на картинке-образце.
+const STICK_PLACE := Vector2(160.0, 161.0)
+const JUMP_PLACE := Vector2(112.0, 268.0)
+const CROUCH_PLACE := Vector2(235.0, 96.0)
 ## Сдвинулся дальше - это поворот камеры, а не касание.
 const TAP_SLACK := 16.0
 ## Держит дольше - это работа, а не касание.
 const HOLD_SECONDS := 0.2
 
-const FILL := Color(1.0, 0.98, 0.92, 0.22)
-const FILL_PRESSED := Color(1.0, 0.98, 0.92, 0.45)
-const OUTLINE := Color(0.29, 0.165, 0.102, 0.55)
+const KNOB := preload("res://assets/ui/knob.png")
+const BOOT := preload("res://assets/ui/boot.png")
+const CROUCH := preload("res://assets/ui/crouch.png")
+const PLATE := Color(0.86, 0.95, 0.80, 0.42)
+const PLATE_RIM := Color(0.97, 1.0, 0.93, 0.95)
+const PLATE_LINE := Color(0.26, 0.40, 0.12, 0.95)
+const PRESSED := Color(0.82, 0.82, 0.82)
 
 ## Направление ходьбы в осях экрана: x вправо, y назад. Длина до 1.
 var move := Vector2.ZERO
 var running := false
 var jumping := false
+## Присед включается касанием и держится до следующего.
+var crouching := false
 ## Палец держат на мире: пора работать руками в точке hold_point.
 var holding := false
 var hold_point := Vector2.ZERO
@@ -89,18 +99,24 @@ func _notification(what: int) -> void:
 
 func _draw() -> void:
 	var stick := _stick_centre()
-	draw_circle(stick, STICK_RADIUS, FILL)
-	draw_arc(stick, STICK_RADIUS, 0.0, TAU, 64, OUTLINE, 4.0, true)
-	draw_circle(stick + _knob, KNOB_RADIUS, FILL_PRESSED)
-	draw_arc(stick + _knob, KNOB_RADIUS, 0.0, TAU, 48, OUTLINE, 4.0, true)
+	draw_circle(stick, STICK_RADIUS, PLATE, true, -1.0, true)
+	draw_arc(stick, STICK_RADIUS - 1.0, 0.0, TAU, 96, PLATE_LINE, 2.6, true)
+	draw_arc(stick, STICK_RADIUS - 5.0, 0.0, TAU, 96, PLATE_RIM, 5.0, true)
+	for side in 4:
+		var arrow := PackedVector2Array([Vector2(0, -80), Vector2(14, -62), Vector2(-14, -62)])
+		for i in arrow.size():
+			arrow[i] = stick + arrow[i].rotated(side * PI / 2.0)
+		draw_colored_polygon(arrow, PLATE_RIM)
+	_draw_button(KNOB, stick + _knob, KNOB_RADIUS, false)
+	_draw_button(BOOT, _jump_centre(), JUMP_RADIUS, jumping)
+	_draw_button(CROUCH, _crouch_centre(), CROUCH_RADIUS, crouching)
 
-	var jump := _jump_centre()
-	draw_circle(jump, JUMP_RADIUS, FILL_PRESSED if jumping else FILL)
-	draw_arc(jump, JUMP_RADIUS, 0.0, TAU, 48, OUTLINE, 4.0, true)
-	var arrow := PackedVector2Array([Vector2(-24, 10), Vector2(0, -16), Vector2(24, 10)])
-	for i in arrow.size():
-		arrow[i] += jump
-	draw_polyline(arrow, OUTLINE, 9.0, true)
+
+func _draw_button(art: Texture2D, centre: Vector2, radius: float, pressed: bool) -> void:
+	var half := Vector2.ONE * radius * (0.94 if pressed else 1.0)
+	draw_texture_rect(
+		art, Rect2(centre - half, half * 2.0), false, PRESSED if pressed else Color.WHITE
+	)
 
 
 ## Поворот камеры, накопленный с прошлого вызова, в радианах.
@@ -113,6 +129,7 @@ func take_look() -> Vector2:
 func release_all() -> void:
 	for index: int in _roles.keys():
 		_release(index, true)
+	crouching = false
 	_look = Vector2.ZERO
 
 
@@ -123,6 +140,10 @@ func _press(index: int, point: Vector2) -> void:
 	if point.distance_to(_jump_centre()) < JUMP_RADIUS * GRAB_SLACK:
 		_roles[index] = Role.JUMP
 		jumping = true
+		crouching = false
+	elif point.distance_to(_crouch_centre()) < CROUCH_RADIUS * GRAB_SLACK:
+		_roles[index] = Role.CROUCH
+		crouching = not crouching
 	elif (
 		point.distance_to(_stick_centre()) < STICK_RADIUS * GRAB_SLACK
 		and not _roles.values().has(Role.MOVE)
@@ -168,8 +189,12 @@ func _steer(point: Vector2) -> void:
 
 
 func _stick_centre() -> Vector2:
-	return Vector2(EDGE_GAP + STICK_RADIUS, size.y - EDGE_GAP - STICK_RADIUS)
+	return Vector2(STICK_PLACE.x, size.y - STICK_PLACE.y)
 
 
 func _jump_centre() -> Vector2:
-	return Vector2(size.x - EDGE_GAP - JUMP_RADIUS, size.y - EDGE_GAP - STICK_RADIUS)
+	return size - JUMP_PLACE
+
+
+func _crouch_centre() -> Vector2:
+	return size - CROUCH_PLACE
