@@ -1,0 +1,756 @@
+class_name Build
+extends Node3D
+## Постройки: каждая деталь отдельно - бревно, кирпич, окно. Держатся по весу и опорам, рушатся по-настоящему.
+
+const REGION := 16.0
+const MID: Array[String] = ["f_ladder", "f_wheel", "f_propeller", "f_paddlewheel", "f_lantern_wall"]
+const TILTS: Array[float] = [0.0, 90.0, 45.0, 30.0, -30.0, -45.0]
+
+
+class Piece:
+	var id: int
+	var item: String
+	var xf: Transform3D  # середина детали
+	var size: Vector3
+	var stuff: String
+	var mesh: String
+	var fix := ""
+	var data: Dictionary = {}
+	var hp := 100.0
+	var rk: Vector3i
+	var owner_id := -1
+	var node: Node3D = null
+	var nailed := false
+	var folk := 0  # чьей деревни
+	var v: Vehicle = null  # судно, к которому прикручена
+
+
+var parts: Dictionary = {}  # id -> Piece
+var structure := BuiltoStructure.new()
+var _next := 1
+var _regions: Dictionary = {}  # Vector3i -> {body, ids, mm, dirty, map}
+var _shapes: Dictionary = {}
+var _dirty: Dictionary = {}
+var _doom: Dictionary = {}  # id -> секунды до падения
+var _tick := 0.0
+var _rtick := 0.0
+var _marks: Dictionary = {}
+var _creak := 0.0
+var _under := -1
+
+
+static func region_of(p: Vector3) -> Vector3i:
+	return Vector3i(floori(p.x / REGION), floori(p.y / REGION), floori(p.z / REGION))
+
+
+func _props(p: Piece) -> Vector4:
+	var s: Dictionary = Items.STUFF[p.stuff]
+	var d: Dictionary = Items.get_def(p.item)
+	var fill: float = d.part.get("fill", 1.0) if d.has("part") else 1.0
+	var vol := p.size.x * p.size.y * p.size.z
+	var mass: float = vol * float(s.rho) * fill
+	if d.get("c", "") == "home" or d.get("c", "") == "machine":
+		mass = float(d.w) * 2.0
+	var h := maxf(minf(p.size.y, p.size.z), 0.05)
+	var b := maxf(p.size.y, p.size.z)
+	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (4.0 if p.nailed else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
+
+
+func _grounded(p: Piece) -> bool:
+	var h := p.size * 0.5
+	for x: float in [-0.92, -0.45, 0.0, 0.45, 0.92]:
+		for y: float in [-1.0, 1.0]:
+			for z: float in [-0.7, 0.7]:
+				var q := p.xf * Vector3(x * h.x, y * h.y, z * h.z)
+				if q.y <= p.xf.origin.y + 0.02 and G.world.density(q) > -0.16:
+					return true
+	return false
+
+
+## Поставить деталь. data - содержимое сундука, надпись, форма проёма и прочее.
+func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, calm := false) -> int:
+	var d: Dictionary = Items.get_def(item)
+	var p := Piece.new()
+	p.id = _next
+	_next += 1
+	p.item = item
+	p.xf = xf.orthonormalized()
+	p.size = size
+	var dp: Dictionary = d.get("part", {"stuff": "wood", "mesh": "p_plank"})
+	p.stuff = dp.stuff
+	if data.has("poly"):
+		p.stuff = "wood"
+	p.mesh = dp.mesh
+	if dp.has("vary"):
+		p.mesh += str(p.id % int(dp.vary))
+	elif dp.has("alt") and p.id % 3 == 0:
+		p.mesh = dp.alt
+	elif item == "plank" and p.id % 2 == 0:
+		p.mesh = "p_plank2"
+	p.fix = dp.get("fix", d.get("fit", ""))
+	p.data = data
+	p.nailed = data.get("nail", false)
+	p.folk = data.get("folk", 0)
+	p.hp = clampf(size.x * size.y * size.z * float(Items.STUFF[p.stuff].rho) * 0.9, 18.0, 260.0)
+	parts[p.id] = p
+	p.rk = region_of(p.xf.origin)
+	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p))
+	var r := _region(p.rk)
+	r.ids.append(p.id)
+	if r.live:
+		_embody(p, r)
+	if not calm:
+		_dirty[p.id] = true
+	return p.id
+
+
+func _region(k: Vector3i) -> Dictionary:
+	if not _regions.has(k):
+		_regions[k] = {"ids": [], "live": false, "body": null, "map": {}, "mm": {}, "dirty": false, "lod": 0}
+		if G.player and _region_dist(k) < 5.0 * REGION:
+			_wake_region(k)
+	return _regions[k]
+
+
+func _region_dist(k: Vector3i) -> float:
+	return ((Vector3(k) + Vector3.ONE * 0.5) * REGION).distance_to(G.player.global_position)
+
+
+func _wake_region(k: Vector3i) -> void:
+	var r: Dictionary = _regions[k]
+	if r.live:
+		return
+	r.live = true
+	var b := StaticBody3D.new()
+	b.collision_layer = G.LAYER_BUILD
+	b.collision_mask = 0
+	b.set_meta("region", k)
+	add_child(b)
+	r.body = b
+	for id: int in r.ids:
+		_embody(parts[id], r)
+
+
+func _sleep_region(k: Vector3i) -> void:
+	var r: Dictionary = _regions[k]
+	r.live = false
+	r.body.queue_free()
+	r.body = null
+	r.map.clear()
+	for m: String in r.mm:
+		r.mm[m].queue_free()
+	r.mm.clear()
+	for id: int in r.ids:
+		var p: Piece = parts[id]
+		p.owner_id = -1
+		if p.node:
+			p.node.queue_free()
+			p.node = null
+
+
+func _shape(s: Vector3) -> BoxShape3D:
+	if not _shapes.has(s):
+		var b := BoxShape3D.new()
+		b.size = s.max(Vector3.ONE * 0.04)
+		_shapes[s] = b
+	return _shapes[s]
+
+
+func _embody(p: Piece, r: Dictionary) -> void:
+	if p.data.has("poly"):
+		p.node = Fitted.new()
+		add_child(p.node)
+		(p.node as Fitted).setup(p)
+		return
+	var b: StaticBody3D = r.body
+	p.owner_id = b.create_shape_owner(b)
+	b.shape_owner_add_shape(p.owner_id, _shape(p.size if p.fix != "lamp" else p.size * 0.9))
+	b.shape_owner_set_transform(p.owner_id, p.xf)
+	r.map[p.owner_id] = p.id
+	r.dirty = true
+	if p.fix in ["lamp", "engine"]:
+		p.node = Fixture.make(p)
+		add_child(p.node)
+
+
+func visual_xf(p: Piece) -> Transform3D:
+	var d: Dictionary = Items.get_def(p.item)
+	if d.part.get("real", false):
+		var off := Vector3.ZERO if p.mesh in MID else Vector3(0, -p.size.y * 0.5, 0)
+		return p.xf * Transform3D(Basis.IDENTITY, off)
+	return Transform3D(p.xf.basis * Basis.from_scale(p.size), p.xf.origin)
+
+
+func _redraw(k: Vector3i) -> void:
+	var r: Dictionary = _regions[k]
+	r.dirty = false
+	var groups := {}
+	for id: int in r.ids:
+		var p: Piece = parts[id]
+		if p.data.has("poly"):
+			continue
+		var m := p.mesh
+		if r.lod > 0:
+			m = Items.get_def(p.item).part.get("far", m)
+		if p.data.get("full", false) and p.item == "trough":
+			m = "f_trough_full"
+		if not groups.has(m):
+			groups[m] = []
+		groups[m].append(visual_xf(p))
+		var far: String = Items.get_def(p.item).part.get("far", "")
+		if r.lod == 0 and far != "":
+			# Тень бревна рисует простая модель: разницы не видно, а граней втрое меньше.
+			if not groups.has("~" + far):
+				groups["~" + far] = []
+			groups["~" + far].append(visual_xf(p))
+	for m: String in r.mm.keys():
+		if not groups.has(m):
+			r.mm[m].queue_free()
+			r.mm.erase(m)
+	for m: String in groups:
+		var n: MultiMeshInstance3D = r.mm.get(m)
+		if n == null:
+			n = MultiMeshInstance3D.new()
+			n.material_override = G.mat("multi")
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = G.mesh(m.trim_prefix("~"))
+			n.multimesh = mm
+			add_child(n)
+			r.mm[m] = n
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if r.lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m.begins_with("~"):
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		elif m in ["p_log", "p_peeled", "p_birch"]:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var list: Array = groups[m]
+		n.multimesh.instance_count = list.size()
+		for i in list.size():
+			n.multimesh.set_instance_transform(i, list[i])
+
+
+func piece_at(body: Object, shape: int) -> Piece:
+	if body is Vehicle:
+		return (body as Vehicle).piece_at(shape)
+	if body is StaticBody3D and (body as Node).has_meta("region"):
+		var r: Dictionary = _regions.get((body as Node).get_meta("region"), {})
+		if r.is_empty():
+			return null
+		var id: int = r.map.get((body as StaticBody3D).shape_find_owner(shape), -1)
+		return parts.get(id)
+	if body is Node and (body as Node).has_meta("pid"):
+		return parts.get((body as Node).get_meta("pid"))
+	return null
+
+
+func remove(id: int) -> void:
+	var p: Piece = parts.get(id)
+	if p == null:
+		return
+	for q in structure.neighbors(id):
+		_dirty[q] = true
+	structure.remove(id)
+	var r: Dictionary = _regions[p.rk]
+	r.ids.erase(id)
+	if r.live:
+		if p.owner_id >= 0:
+			(r.body as StaticBody3D).remove_shape_owner(p.owner_id)
+			r.map.erase(p.owner_id)
+			r.dirty = true
+		if p.node:
+			p.node.queue_free()
+	parts.erase(id)
+	_doom.erase(id)
+	_unmark(id)
+	G.fires.part_gone(id)
+
+
+func remove_piece(p: Piece) -> void:
+	if p.v:
+		p.v.detach(p)
+	else:
+		remove(p.id)
+
+
+func nail(p: Piece) -> void:
+	p.nailed = true
+	if p.v:
+		return
+	structure.remove(p.id)
+	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p))
+	_dirty[p.id] = true
+
+
+func touch_region(p: Piece) -> void:
+	if p.v == null and _regions.has(p.rk):
+		_regions[p.rk].dirty = true
+
+
+func stack_of(p: Piece) -> Dictionary:
+	var st := {"id": p.item, "n": 1}
+	var d: Dictionary = Items.get_def(p.item)
+	if d.has("part") and not d.part.get("real", false) and absf(p.size.x - float(d.part.size.x)) > 0.04:
+		st.l = snappedf(p.size.x, 0.05)
+	return st
+
+
+func spill(p: Piece) -> void:
+	for st: Dictionary in p.data.get("items", []):
+		if not st.is_empty():
+			G.loose.drop(st, p.xf.origin + Vector3(0, 0.5, 0))
+	p.data.erase("items")
+
+
+## Деталь сорвалась: из неподвижной становится падающей.
+func knock(id: int, push := Vector3.ZERO) -> void:
+	# У детали судна номера в постройках нет.
+	if id < 0:
+		return
+	var p: Piece = parts.get(id)
+	if p == null:
+		return
+	spill(p)
+	remove(id)
+	if p.data.has("poly"):
+		G.snd.at("glass_break" if p.item == "window" else "thud", p.xf.origin)
+		Fx.burst(p.xf.origin, Color("bfe0e4") if p.item == "window" else Color("b98a58"), 14, 2.0)
+		return
+	if G.player.global_position.distance_to(p.xf.origin) > 60.0:
+		G.loose._far.append({"st": stack_of(p), "xf": p.xf})
+		return
+	if p.stuff in ["brick", "stone", "adobe"] and G.rng.randf() < 0.45 and G.loose.get_child_count() > 40:
+		Fx.dust(p.xf.origin, 0.8)
+		return
+	var b := G.loose.spawn(stack_of(p), p.xf, push + Vector3(G.rng.randf_range(-0.3, 0.3), 0, G.rng.randf_range(-0.3, 0.3)))
+	b.angular_velocity = Vector3(G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1))
+
+
+func hit_piece(p: Piece, dmg: float, push := Vector3.ZERO) -> void:
+	p.hp -= dmg
+	if p.v:
+		p.v.hurt_piece(p)
+		return
+	if p.hp <= 0.0:
+		G.snd.at("crack", p.xf.origin)
+		Fx.dust(p.xf.origin, 1.0)
+		knock(p.id, push)
+
+
+func hit_at(body: Object, shape: int, dmg: float) -> void:
+	var p := piece_at(body, shape)
+	if p:
+		hit_piece(p, dmg)
+
+
+## Взрыв или удар ядра.
+func blast(at: Vector3, r: float, dmg: float) -> void:
+	for id in structure.near(at, r):
+		var p: Piece = parts.get(id)
+		if p:
+			var v := p.xf.origin - at
+			hit_piece(p, dmg * clampf(1.2 - v.length() / r, 0.0, 1.0), v.normalized() * 5.0)
+
+
+## Перерубить деталь в точке. Так делают окна и двери в срубе - любой кривизны.
+func cut(p: Piece, at: Vector3) -> void:
+	if p.v:
+		p.v.cut(p, at)
+		return
+	var x := (p.xf.affine_inverse() * at).x
+	var L := p.size.x
+	x = clampf(x, -L * 0.5, L * 0.5)
+	var a := L * 0.5 + x
+	var b := L - a
+	var data := p.data.duplicate()
+	var old := p.xf
+	var item := p.item
+	var size := p.size
+	var nailed := p.nailed
+	var folk := p.folk
+	remove(p.id)
+	for q: Array in [[a, -L * 0.5 + a * 0.5], [b, L * 0.5 - b * 0.5]]:
+		if q[0] < 0.16:
+			continue
+		data.nail = nailed
+		data.folk = folk
+		add(item, old * Transform3D(Basis.IDENTITY, Vector3(q[1], 0, 0)), Vector3(q[0] - 0.012, size.y, size.z), data.duplicate())
+	G.snd.at("crack", at, -4.0)
+
+
+## Ход рубки или пиления: отметка растёт, потом деталь делится.
+func chew(p: Piece, at: Vector3, amount: float) -> bool:
+	var x := (p.xf.affine_inverse() * at).x
+	var m: Dictionary = _marks.get(p.id, {})
+	if m.is_empty() or absf(m.x - x) > 0.22:
+		_unmark(p.id)
+		var n := MeshInstance3D.new()
+		n.mesh = G.mesh("p_beam")
+		n.material_override = G.mat("solid")
+		add_child(n)
+		m = {"x": x, "k": 0.0, "node": n}
+		_marks[p.id] = m
+	m.k += amount / clampf(p.size.y * p.size.z * 14.0, 0.12, 3.0)
+	var w: float = 0.02 + 0.07 * clampf(m.k, 0.0, 1.0)
+	m.node.transform = p.xf * Transform3D(Basis.from_scale(Vector3(w, p.size.y * 1.03, p.size.z * 1.03)), Vector3(m.x, 0, 0))
+	if m.k >= 1.0:
+		var pos: Vector3 = p.xf * Vector3(m.x, 0, 0)
+		cut(p, pos)
+		return true
+	return false
+
+
+func _unmark(id: int) -> void:
+	if _marks.has(id):
+		_marks[id].node.queue_free()
+		_marks.erase(id)
+
+
+func ground_changed(p: Vector3, r: float) -> void:
+	for id in structure.near(p, r):
+		var q: Piece = parts.get(id)
+		if q:
+			structure.set_grounded(id, _grounded(q))
+			_dirty[id] = true
+
+
+func stand_on(p: Piece) -> void:
+	var id := p.id if p else -1
+	if id == _under:
+		return
+	if _under >= 0 and parts.has(_under):
+		structure.set_extra(_under, 0.0)
+	_under = id
+	if p:
+		structure.set_extra(id, 85.0)
+		_dirty[id] = true
+
+
+func _process(dt: float) -> void:
+	if G.player == null:
+		return
+	_tick -= dt
+	_creak -= dt
+	for id: int in _doom.keys():
+		_doom[id] -= dt
+		if _doom[id] <= 0.0:
+			_doom.erase(id)
+			if parts.has(id):
+				var p: Piece = parts[id]
+				if G.rng.randf() < 0.4:
+					G.snd.at("crack", p.xf.origin, -3.0)
+				if p.size.x * p.size.y * p.size.z > 0.05 or G.rng.randf() < 0.25:
+					Fx.dust(p.xf.origin, 0.9)
+				knock(id)
+	if _tick < 0.0 and not _dirty.is_empty():
+		_tick = 0.12
+		_solve()
+	_rtick -= dt
+	if _rtick < 0.0:
+		_rtick = 0.4
+		for k: Vector3i in _regions:
+			var r: Dictionary = _regions[k]
+			var d := _region_dist(k)
+			if r.ids.is_empty() and not r.live:
+				continue
+			if not r.live and d < 5.0 * REGION:
+				_wake_region(k)
+				break
+			if r.live and d > 6.0 * REGION:
+				_sleep_region(k)
+			var lod := 0 if d < 1.75 * REGION else 1
+			if r.live and r.lod != lod:
+				r.lod = lod
+				r.dirty = true
+	for k: Vector3i in _regions:
+		if _regions[k].live and _regions[k].dirty:
+			_redraw(k)
+
+
+func _solve() -> void:
+	var seeds := PackedInt32Array()
+	for id: int in _dirty:
+		if parts.has(id):
+			seeds.append(id)
+	_dirty.clear()
+	if seeds.is_empty():
+		return
+	var v: Dictionary = structure.solve(seeds)
+	var loud := false
+	for id: int in v.crack:
+		if not _doom.has(id):
+			_doom[id] = G.rng.randf_range(0.9, 1.5)  # сначала трещит, потом ломается
+			loud = true
+	for id: int in v.fall:
+		if not _doom.has(id):
+			_doom[id] = G.rng.randf_range(0.04, 0.35)
+			loud = true
+	if loud and _creak < 0.0:
+		_creak = 0.8
+		var id0: int = v.crack[0] if not (v.crack as PackedInt32Array).is_empty() else v.fall[0]
+		var at: Vector3 = parts[id0].xf.origin
+		G.snd.any("creak", 3, at, 3.0)
+		Fx.dust(at, 0.7)
+		if v.fall.size() + v.crack.size() > 12:
+			G.snd.at("collapse", at, 4.0)
+			G.player.shake(clampf(8.0 / maxf(2.0, at.distance_to(G.player.global_position)), 0.0, 1.0))
+	elif not v.stress.is_empty() and _creak < 0.0:
+		for id: int in v.stress:
+			if v.stress[id] > 0.82 and parts.has(id):
+				_creak = 5.0
+				G.snd.any("creak", 3, parts[id].xf.origin, -2.0)
+				Fx.dust(parts[id].xf.origin - Vector3(0, 0.2, 0), 0.4)
+				if G.player.global_position.distance_to(parts[id].xf.origin) < 9.0:
+					G.say("Скрипит: перегружено. Поставь опору")
+				break
+
+
+# --- примерка: куда ляжет деталь
+
+
+func _round(item: String) -> bool:
+	return Items.get_def(item).get("part", {}).get("round", false)
+
+
+## turn - четверти и доли поворота в градусах, tilt - номер наклона.
+func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: int, free: bool) -> Dictionary:
+	var d: Dictionary = Items.get_def(st.id)
+	var size: Vector3 = d.part.size
+	if st.has("l"):
+		size.x = st.l
+	var real: bool = d.part.get("real", false)
+	var target := piece_at(hit.collider, hit.shape)
+	var tilt_b := Basis(Vector3(0, 0, 1), deg_to_rad(TILTS[tilt % TILTS.size()])) if not real else Basis.IDENTITY
+	var pos: Vector3 = hit.position
+	var n: Vector3 = hit.normal
+	if target == null or free or target.data.has("poly"):
+		var step := 15.0 if not free else 5.0
+		var yaw := deg_to_rad(snappedf(rad_to_deg(cam_yaw), step) + turn)
+		var b := Basis(Vector3.UP, yaw) * tilt_b
+		var up := absf(b.x.y) * size.x * 0.5 + absf(b.y.y) * size.y * 0.5 + absf(b.z.y) * size.z * 0.5
+		if n.y < 0.4 and st.id in ["lantern_wall", "ladder", "sign"]:
+			b = Basis.looking_at(-Vector3(n.x, 0, n.z).normalized())
+			return {"xf": Transform3D(b, pos + Vector3(n.x, 0, n.z).normalized() * size.z * 0.5), "size": size, "target": target}
+		var off := up - (0.04 if not real else 0.0)
+		if n.y < -0.4:
+			off = -up
+		if target and n.y < 0.4 and n.y > -0.4:
+			var e := absf(b.x.dot(n)) * size.x * 0.5 + absf(b.y.dot(n)) * size.y * 0.5 + absf(b.z.dot(n)) * size.z * 0.5
+			return {"xf": Transform3D(b, pos + n * e), "size": size, "target": target}
+		return {"xf": Transform3D(b, pos + Vector3(0, off, 0)), "size": size, "target": target}
+	# Прилаживаемся к соседу: берём его оси, прижимаемся к грани, ищем ровное место.
+	var tb := target.xf.basis
+	var fwd := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
+	var hx := Vector3(tb.x.x, 0, tb.x.z)
+	if hx.length() < 0.3:
+		hx = Vector3(tb.z.x, 0, tb.z.z)
+	hx = hx.normalized()
+	var base_yaw := atan2(-hx.z, hx.x)
+	var quarter := roundf(angle_difference(base_yaw, cam_yaw) / (PI * 0.5)) * PI * 0.5
+	var yaw2 := base_yaw + quarter + deg_to_rad(turn)
+	var nb := Basis(Vector3.UP, yaw2) * tilt_b
+	if real and st.id in ["lantern_wall", "ladder"] and absf(n.y) < 0.5:
+		nb = Basis.looking_at(-Vector3(n.x, 0, n.z).normalized())
+	var ax := [tb.x, tb.y, tb.z]
+	var face := Vector3.UP
+	var best := -1.0
+	for a: Vector3 in ax:
+		for s: float in [-1.0, 1.0]:
+			if (a * s).dot(n) > best:
+				best = (a * s).dot(n)
+				face = a * s
+	var th := Vector3.ZERO
+	var ext := func(b: Basis, s: Vector3, v: Vector3) -> float:
+		return absf(b.x.dot(v)) * s.x * 0.5 + absf(b.y.dot(v)) * s.y * 0.5 + absf(b.z.dot(v)) * s.z * 0.5
+	var e_new: float = ext.call(nb, size, face)
+	var e_old: float = ext.call(tb, target.size, face)
+	var lap := 1.0
+	if _round(st.id) and _round(target.item) and face.y > 0.8 and absf(nb.x.dot(tb.x)) < 0.4:
+		lap = 0.5  # врубка в полдерева: стены сруба смыкаются
+	var c := target.xf.origin + face * (e_old + e_new) * lap
+	for a: Vector3 in ax:
+		if absf(a.dot(face)) > 0.7:
+			continue
+		var ht: float = ext.call(tb, target.size, a)
+		var hn: float = ext.call(nb, size, a)
+		var want: float = (pos - target.xf.origin).dot(a)
+		var opts: Array[float] = [0.0, ht - hn, hn - ht]
+		if hn < 0.55 and ht < 3.0 * hn + 0.5:
+			for i in range(-6, 7):
+				opts.append(i * hn)
+		elif hn < 0.55:
+			opts.append(roundf(want / hn) * hn)
+		if hn > 0.8:
+			opts.append_array([hn - 0.30 - ht + ht, -(hn - 0.30), ht + hn, -ht - hn])
+		if ht > 0.8:
+			opts.append_array([ht - 0.30, 0.30 - ht])
+		var bo := want
+		var bd := 0.45 if hn > 0.55 or ht > 0.8 else 9.0
+		for o in opts:
+			if absf(o - want) < bd:
+				bd = absf(o - want)
+				bo = o
+		c += a * clampf(bo, -ht - hn + 0.03, ht + hn - 0.03)
+	return {"xf": Transform3D(nb, c + th), "size": size, "target": target, "fwd": fwd}
+
+
+## Можно ли поставить: не внутри другого и есть на что опереться.
+func check(st: Dictionary, q: Dictionary) -> String:
+	var xf: Transform3D = q.xf
+	var size: Vector3 = q.size
+	var sp := PhysicsShapeQueryParameters3D.new()
+	var b := BoxShape3D.new()
+	var k := 0.45 if _round(st.id) else 0.86
+	b.size = Vector3(maxf(0.03, size.x * (0.94 if size.x > 1.0 else k)), maxf(0.02, size.y * k), maxf(0.03, size.z * k))
+	sp.shape = b
+	sp.transform = xf
+	sp.collision_mask = G.LAYER_BUILD | G.LAYER_BODY | G.LAYER_TREE
+	for h: Dictionary in G.game.get_world_3d().direct_space_state.intersect_shape(sp, 4):
+		return "Здесь занято" if not h.collider is Player else "Отойди чуть дальше"
+	var p := Piece.new()
+	p.xf = xf
+	p.size = size
+	if _grounded(p):
+		return ""
+	b.size = size + Vector3.ONE * 0.07
+	sp.collision_mask = G.LAYER_BUILD | G.LAYER_VEHICLE
+	if G.game.get_world_3d().direct_space_state.intersect_shape(sp, 2).is_empty():
+		return "Не на что опереть"
+	return ""
+
+
+# --- проёмы любой формы
+
+
+## Ощупать отверстие в стене лучами: возвращает многоугольник в плоскости стены.
+func probe_hole(from: Vector3, dir: Vector3, door: bool) -> Dictionary:
+	var hit := G.ray(from, from + dir * 5.0, G.LAYER_BUILD)
+	var walls: Array[Piece] = []
+	var dist := 0.0
+	# Стену ищем вокруг направления взгляда: смотрим ведь в дыру.
+	var side := dir.cross(Vector3.UP).normalized()
+	var upv := side.cross(dir).normalized()
+	var n_sum := Vector3.ZERO
+	for i in 24:
+		var a := i * TAU / 24.0
+		for k: float in [0.12, 0.24, 0.40]:
+			var r := G.ray(from, from + (dir + (side * cos(a) + upv * sin(a)) * k).normalized() * 5.0, G.LAYER_BUILD)
+			if not r.is_empty():
+				var p := piece_at(r.collider, r.shape)
+				if p and absf((r.normal as Vector3).y) < 0.5:
+					walls.append(p)
+					dist += (r.position - from).dot(dir)
+					n_sum += r.normal
+				break
+	if walls.size() < 6:
+		return {"bad": "Наведись на проём в стене"}
+	dist /= walls.size()
+	var wb: Basis = walls[0].xf.basis
+	var nrm := n_sum.normalized()
+	var best := -1.0
+	var wn := Vector3.BACK
+	for a: Vector3 in [wb.x, wb.z, -wb.x, -wb.z, wb.y, -wb.y]:
+		if absf(a.y) < 0.4 and a.dot(nrm) > best:
+			best = a.dot(nrm)
+			wn = Vector3(a.x, 0, a.z).normalized()
+	var mid := Vector3.ZERO
+	for p in walls:
+		mid += p.xf.origin
+	mid /= walls.size()
+	var plane := Plane(wn, wn.dot(mid))
+	var c: Variant = plane.intersects_ray(from, dir)
+	if c == null or (c as Vector3).distance_to(from) > 5.5:
+		return {"bad": "Подойди к проёму"}
+	var o: Vector3 = c
+	var rx := Vector3.UP.cross(wn).normalized()
+	var poly := PackedVector2Array()
+	var miss := 0
+	for i in 40:
+		var a := i * TAU / 40.0
+		var v := rx * cos(a) + Vector3.UP * sin(a)
+		var r := G.ray(o, o + v * 2.4, G.LAYER_BUILD | G.LAYER_TERRAIN)
+		if r.is_empty():
+			miss += 1
+			poly.append(Vector2(cos(a), sin(a)) * (0.0 if miss > 6 else 1.2))
+		else:
+			poly.append(Vector2(cos(a), sin(a)) * maxf(0.05, ((r.position as Vector3) - o).length()))
+	if miss > 6 or not hit.is_empty() and hit.position.distance_to(from) < o.distance_to(from) - 0.3:
+		return {"bad": "Проём не замкнут: нужен край со всех сторон"}
+	# Углы: лучи по кругу срезают их, поэтому добираем вершины по соседним граням.
+	poly = _sharpen(poly)
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for q in poly:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	if (hi - lo).x < 0.25 or (hi - lo).y < 0.25:
+		return {"bad": "Слишком тесно: прорежь пошире"}
+	if door and (hi - lo).y < 1.5:
+		return {"bad": "Для двери нужен проём выше полутора метров"}
+	return {"poly": poly, "xf": Transform3D(Basis(rx, Vector3.UP, wn), o), "lo": lo, "hi": hi}
+
+
+static func _sharpen(p: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := p.size()
+	for i in n:
+		var a := p[(i - 1 + n) % n]
+		var b := p[i]
+		var c := p[(i + 1) % n]
+		var d := p[(i + 2) % n]
+		out.append(b)
+		var x: Variant = Geometry2D.line_intersects_line(b, b - a, c, d - c)
+		if x != null and absf((b - a).normalized().cross((d - c).normalized())) > 0.6:
+			var q: Vector2 = x
+			if q.distance_to(b) < 0.55 and q.distance_to(c) < 0.55 and q.length() < maxf(b.length(), c.length()) * 1.35 and q.length() > minf(b.length(), c.length()):
+				out.append(q)
+	# Лишние точки на прямых не нужны.
+	var res := PackedVector2Array()
+	n = out.size()
+	for i in n:
+		var a := out[(i - 1 + n) % n]
+		var c := out[(i + 1) % n]
+		if absf((out[i] - a).normalized().cross((c - out[i]).normalized())) > 0.05 and out[i].distance_to(a) > 0.02:
+			res.append(out[i])
+	return res if res.size() > 2 else out
+
+
+func add_fit(item: String, h: Dictionary) -> int:
+	var size: Vector2 = h.hi - h.lo
+	var mid: Vector2 = (h.hi + h.lo) * 0.5
+	var poly := PackedVector2Array()
+	for q: Vector2 in h.poly:
+		poly.append(q - mid)
+	var xf: Transform3D = h.xf
+	xf.origin += xf.basis.x * mid.x + xf.basis.y * mid.y
+	var flat := []
+	for q in poly:
+		flat.append([snappedf(q.x, 0.001), snappedf(q.y, 0.001)])
+	return add(item, xf, Vector3(size.x, size.y, 0.09), {"poly": flat, "open": false})
+
+
+# --- сохранение
+
+
+func save() -> Array:
+	var out := []
+	for id: int in parts:
+		var p: Piece = parts[id]
+		var x := p.data.duplicate()
+		if p.nailed:
+			x.nail = true
+		if p.folk:
+			x.folk = p.folk
+		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1), id])
+	return out
+
+
+func restore(a: Array) -> Dictionary:
+	var remap := {}
+	for q: Array in a:
+		if not Items.has(q[0]):
+			continue
+		var id := add(q[0], G.arr_xf(q[1]), G.vec(q[2]), q[3], true)
+		parts[id].hp = q[4]
+		if q.size() > 5:
+			remap[int(q[5])] = id
+	return remap
