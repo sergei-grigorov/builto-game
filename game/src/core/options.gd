@@ -4,12 +4,10 @@ class_name Options
 const PATH := "user://options.json"
 const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false, "auto60": 0}
 
-## Чем жертвовать, когда телефон не успевает: сперва чуть чёткостью, потом густотой травы вдали, тени - в самом конце.
+## Чем жертвовать, когда телефон не успевает. Замер на Adreno 619 (24.12): чёткость ниже 75% почти ничего не даёт,
+## только портит картинку, поэтому дальше уходит густота травы вдали, а тени - в самом конце.
 ## Чёткость, доля травы, тени.
-const LADDER: Array = [
-	[1.00, 1.0, true], [0.94, 1.0, true], [0.88, 1.0, true], [0.82, 1.0, true], [0.77, 1.0, true],
-	[0.72, 0.8, true], [0.67, 0.7, true], [0.62, 0.6, true], [0.58, 0.5, false],
-]
+const LADDER: Array = [[1.00, 1.0, true], [0.92, 1.0, true], [0.85, 1.0, true], [0.80, 1.0, true], [0.75, 1.0, true], [0.75, 0.7, true], [0.75, 0.5, false]]
 const START := 3
 
 static var shadows_fit := true

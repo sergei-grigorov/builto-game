@@ -209,12 +209,12 @@ func _redraw(k: Vector3i) -> void:
 		if not groups.has(m):
 			groups[m] = []
 		groups[m].append(visual_xf(p))
-		var far: String = Items.get_def(p.item).part.get("far", "")
-		if r.lod == 0 and far != "":
-			# Тень бревна рисует простая модель: разницы не видно, а граней втрое меньше.
-			if not groups.has("~" + far):
-				groups["~" + far] = []
-			groups["~" + far].append(visual_xf(p))
+		if r.lod < 2:
+			# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше.
+			var far := "~" + str(Items.get_def(p.item).part.get("far", m))
+			if not groups.has(far):
+				groups[far] = []
+			groups[far].append(visual_xf(p))
 	for m: String in r.mm.keys():
 		if not groups.has(m):
 			r.mm[m].queue_free()
@@ -223,18 +223,14 @@ func _redraw(k: Vector3i) -> void:
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
 			n = MultiMeshInstance3D.new()
-			n.material_override = G.mat("multi:built")
+			n.material_override = G.mat("multi:built" if not m.begins_with("~") else "multi:plain")
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = G.mesh(m.trim_prefix("~"))
 			n.multimesh = mm
 			add_child(n)
 			r.mm[m] = n
-		Shade.cast(n, r.lod == 0)
-		if m.begins_with("~"):
-			Shade.cast(n, true, true)
-		elif m in ["p_log", "p_peeled", "p_birch"]:
-			Shade.cast(n, false)
+		Shade.cast(n, m.begins_with("~"), m.begins_with("~"))
 		var list: Array = groups[m]
 		n.multimesh.instance_count = list.size()
 		for i in list.size():
@@ -480,7 +476,7 @@ func _process(dt: float) -> void:
 				break
 			if r.live and d > 6.0 * REGION:
 				_sleep_region(k)
-			var lod := 0 if d < 1.75 * REGION else 1
+			var lod := 0 if d < 1.3 * REGION else 1 if d < 3.2 * REGION else 2
 			if r.live and r.lod != lod:
 				r.lod = lod
 				r.dirty = true

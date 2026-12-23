@@ -6,6 +6,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.begin(seed_v)
 	G.opt.quality = 2
 	G.opt.grass = 3
+	G.opt.ink = OS.has_environment("INK")
 	Options.apply()
 	await t.sec(9.0)
 	for a in 3:

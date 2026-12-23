@@ -17,6 +17,9 @@ var _label: Label
 var _layer: CanvasLayer
 var _undo := Callable()
 var _was_scale := 1.0
+var _at := 0
+var _logic := 0.0  # расчёты игры
+var _draw := 0.0  # подготовка картинки вместе с ожиданием видеочипа
 
 
 static func run() -> void:
@@ -34,6 +37,10 @@ func _ready() -> void:
 	_layer.add_child(_label)
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# Кадр по частям: расчёты - до начала отрисовки, отрисовка - до отдачи кадра экрану.
+	get_tree().process_frame.connect(func() -> void: _at = Time.get_ticks_usec())
+	RenderingServer.frame_pre_draw.connect(_pre)
+	RenderingServer.frame_post_draw.connect(_post)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	Options._wait = 1e9
 	_was_scale = get_viewport().scaling_3d_scale
@@ -58,7 +65,7 @@ func _ready() -> void:
 		["без дальней земли", func() -> Callable: return _hide(G.terrain._tiles.values())],
 		["без воды", func() -> Callable: return _hide(_water())],
 		["без неба", func() -> Callable: return _hide([G.sky._dome])],
-		["земля одним цветом", func() -> Callable: return _flat(["terrain", "terrain_far:mid", "terrain_far:far"])],
+		["земля одним цветом", func() -> Callable: return _flat(["turf", "terrain", "terrain_far:mid", "terrain_far:far"])],
 		["предметы одним цветом", func() -> Callable: return _flat(["multi", "multi:far", "multi:plain", "multi:grass", "multi:built", "solid", "solid:skin", "person"])],
 		["совсем пусто", func() -> Callable: return _hide(G.flora._grass.values() + _plants() + G.flora._far.values() + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.hud.pad])],
 		["без расчётов игры", func() -> Callable:
@@ -127,6 +134,22 @@ func _water() -> Array:
 	return out
 
 
+func _pre() -> void:
+	if _t > SETTLE:
+		_logic += Time.get_ticks_usec() - _at
+	_at = Time.get_ticks_usec()
+
+
+func _post() -> void:
+	if _t > SETTLE:
+		_draw += Time.get_ticks_usec() - _at
+
+
+func _exit_tree() -> void:
+	RenderingServer.frame_pre_draw.disconnect(_pre)
+	RenderingServer.frame_post_draw.disconnect(_post)
+
+
 func _process(dt: float) -> void:
 	_t += dt
 	if _i >= 0 and _i < _steps.size() and _t > SETTLE:
@@ -138,13 +161,15 @@ func _process(dt: float) -> void:
 		var ms := (_t - SETTLE) * 1000.0 / maxi(1, _n)
 		if _i == 0:
 			_base = ms
-		_rows.append("%s: %.1f мс (%+.1f), видеочип %.1f" % [_steps[_i][0], ms, ms - _base, _gpu / maxi(1, _n)])
+		_rows.append("%s: %.1f мс (%+.1f), видеочип %.1f, расчёты %.1f, вывод %.1f" % [_steps[_i][0], ms, ms - _base, _gpu / maxi(1, _n), _logic / maxi(1, _n) / 1000.0, _draw / maxi(1, _n) / 1000.0])
 		if _undo.is_valid():
 			_undo.call()
 	_i += 1
 	_t = 0.0
 	_n = 0
 	_gpu = 0.0
+	_logic = 0.0
+	_draw = 0.0
 	if _i >= _steps.size():
 		_finish()
 		return
@@ -170,6 +195,6 @@ func _finish() -> void:
 	var v := VBoxContainer.new()
 	p.add_child(v)
 	_label.visible = false
-	var l := Kit.label(text + "\n\nИтог скопирован: вставь его в чат. Или пришли снимок экрана.", 15)
+	var l := Kit.label(text + "\nИтог скопирован: вставь его в чат. Или пришли снимок экрана.", 13)
 	v.add_child(l)
 	v.add_child(Kit.button("Закрыть", queue_free, true))

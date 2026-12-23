@@ -200,8 +200,19 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = m
-	Shade.cast(n, shadow)
+	Shade.cast(n, false)
 	add_child(n)
+	if shadow:
+		# Тень рисует модель попроще и без контура: силуэт тот же, а граней втрое меньше.
+		var low := mesh_name.replace("_l0", "_l1")
+		var s := MultiMeshInstance3D.new()
+		s.multimesh = mm
+		if low != mesh_name and G.has_mesh(low):
+			s.multimesh = mm.duplicate()
+			s.multimesh.mesh = G.mesh(low)
+		s.material_override = G.mat("multi:plain")
+		Shade.cast(s, true, true)
+		n.add_child(s)
 	return n
 
 

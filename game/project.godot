@@ -23,6 +23,7 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
 window/energy_saving/keep_screen_on=true
+window/frame_pacing/android/swappy_mode=0
 
 [global_group]
 

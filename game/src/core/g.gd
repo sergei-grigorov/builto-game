@@ -162,6 +162,7 @@ static func people(name: String) -> Mesh:
 
 const PAINTS: Dictionary = {
 	"terrain": {"ground": "ground", "noise_map": "noise"},
+	"turf": {"ground": "ground", "noise_map": "noise"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise", "dashes": "dashes"},
 	"lava": {"noise_map": "noise"},

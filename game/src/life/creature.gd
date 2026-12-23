@@ -106,7 +106,7 @@ static func _unstick(b: CharacterBody3D) -> void:
 # --- разум
 
 
-const FAR_OFF := 28.0  # дальше зверь идёт без столкновений и думает через два шага на третий
+const FAR_OFF := 22.0  # дальше зверь идёт без столкновений и думает через два шага на третий
 
 var _acc := 0.0
 var _turn_t := 0.0
@@ -115,6 +115,18 @@ var _turn_t := 0.0
 ## Копит время дальним: возвращает, сколько пора прожить, или 0 - рано. Очередь у каждого своя.
 static func ration(n: Node3D, acc: float) -> bool:
 	return acc > 0.0 and (Engine.get_physics_frames() + n.get_instance_id()) % 3 != 0
+
+
+## Стоит на месте и ничего не происходит: проверять опору каждый шаг незачем, хватит нескольких раз в секунду.
+static func rests(n: CharacterBody3D, sp: float) -> bool:
+	return sp <= 0.0 and n.is_on_floor() and n.velocity.length_squared() < 0.01 and (Engine.get_physics_frames() + n.get_instance_id()) % 12 != 0
+
+
+## Не в кадре: за спиной или далеко сбоку. Кости можно не двигать.
+static func unseen(n: Node3D) -> bool:
+	var cam := G.player.camera.global_transform
+	var v := n.global_position + Vector3(0, 0.8, 0) - cam.origin
+	return v.length_squared() > 9.0 and v.normalized().dot(-cam.basis.z) < 0.35
 
 
 ## Дальний ход: по прямой, по верху земли, без лучей и тел.
@@ -188,11 +200,20 @@ func _physics_process(dt: float) -> void:
 
 
 var _way := Vector3.FORWARD
+var _way_off := 0.0
 
 
 func _step(dir: Vector3, sp: float, dt: float) -> void:
+	if rests(self, sp):
+		_animate(dt, 0.0)
+		return
 	if sp > 0.0:
-		dir = _avoid(dir)
+		_turn_t -= dt
+		if _turn_t < 0.0:
+			_turn_t = 0.10
+			_way = _avoid(dir)
+			_way_off = dir.signed_angle_to(_way, Vector3.UP) if absf(dir.y) < 0.5 else 0.0
+		dir = dir.rotated(Vector3.UP, _way_off)
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp
 	var v := Vector3(velocity.x, 0, velocity.z).lerp(f, 1.0 - exp(-dt * 7.0))
@@ -243,6 +264,8 @@ const LEGS: Array[String] = ["fl", "fr", "bl", "br"]
 
 func _animate(dt: float, sp: float) -> void:
 	var dist := global_position.distance_to(G.player.global_position)
+	if unseen(self):
+		return
 	_sk.near(dist < 15.0)
 	if dist > 70.0:
 		return

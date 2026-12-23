@@ -175,7 +175,7 @@ func _build(items: Array, chunk: Variant = null) -> void:
 			if not a.is_empty():
 				mesh = _mesh(a)
 				shape = ConcavePolygonShape3D.new()
-				shape.set_faces(a[7])
+				shape.set_faces(a[2])
 			_lock.lock()
 			batch.got.append([q[0], q[1], q[2], mesh, shape])
 			batch.left -= 1
@@ -188,22 +188,30 @@ func _build(items: Array, chunk: Variant = null) -> void:
 const THIN: Array[float] = [0.025, 0.05]
 
 
-static func _mesh(a: Array) -> ArrayMesh:
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = a[0]
-	arr[Mesh.ARRAY_NORMAL] = a[1]
-	arr[Mesh.ARRAY_COLOR] = a[2]
-	arr[Mesh.ARRAY_TEX_UV] = a[3]
-	arr[Mesh.ARRAY_TEX_UV2] = a[5]
-	arr[Mesh.ARRAY_CUSTOM0] = a[6]
-	arr[Mesh.ARRAY_INDEX] = a[4]
-	var far := {}
-	if a.size() > 8:
-		for i in (a[8] as Array).size():
-			far[THIN[i]] = a[8][i]
+## Из одной сетки ядра - до двух поверхностей: чистая трава и всё остальное. Имена материалов лежат в метке.
+static func _mesh(parts: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF)
+	var mats: Array[String] = []
+	for i in 2:
+		var a: Array = parts[i]
+		if a.is_empty():
+			continue
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = a[0]
+		arr[Mesh.ARRAY_NORMAL] = a[1]
+		arr[Mesh.ARRAY_COLOR] = a[2]
+		arr[Mesh.ARRAY_TEX_UV] = a[3]
+		arr[Mesh.ARRAY_TEX_UV2] = a[5]
+		arr[Mesh.ARRAY_CUSTOM0] = a[6]
+		arr[Mesh.ARRAY_INDEX] = a[4]
+		var far := {}
+		if a.size() > 7:
+			for k in (a[7] as Array).size():
+				far[THIN[k]] = a[7][k]
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF)
+		mats.append(["turf", "terrain"][i])
+	m.set_meta("mats", mats)
 	return m
 
 
@@ -292,10 +300,12 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: ConcavePolygonSh
 	if q.mi == null:
 		q.mi = MeshInstance3D.new()
 		q.mi.position = at
-		q.mi.material_override = G.mat("terrain")
 		Shade.cast(q.mi, false)
 		add_child(q.mi)
 	q.mi.mesh = mesh
+	var mats: Array = mesh.get_meta("mats")
+	for i in mats.size():
+		q.mi.set_surface_override_material(i, G.mat(mats[i]))
 	if q.body == null and (G.player == null or not G.player.active or at.distance_squared_to(G.player.global_position) < 900.0):
 		_body([q, at, shape])  # рядом ждать нельзя: провалится под землю
 	else:
@@ -366,7 +376,7 @@ func _tile_done(k: String, q: Array, a: Array) -> void:
 	_tile_wait.erase(k)
 	if G.world == null or _tiles.has(k):
 		return
-	var m := _mesh(a)
+	var m := _mesh([[], a])
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.position = Vector3(q[1] * q[0], 0, q[2] * q[0])

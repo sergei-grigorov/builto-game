@@ -50,29 +50,76 @@ Array to_arrays(const MeshData& m) {
     std::memcpy(turf.ptrw(), m.turf.data(), m.turf.size());
     out.push_back(uv2);
     out.push_back(turf);
-    // Треугольники россыпью - для тела столкновений.
-    PackedVector3Array soup;
-    soup.resize(static_cast<int64_t>(m.idx.size()));
-    Vector3* ps = soup.ptrw();
-    for (std::size_t i = 0; i < m.idx.size(); ++i)
-        ps[i] = pp[m.idx[i]];
-    out.push_back(soup);
     return out;
 }
 
-/// То же и в конце две прореженные сетки: издали незачем рисовать клетки по полметра.
-Array with_far(const MeshData& m) {
-    Array out = to_arrays(m);
-    if (out.is_empty())
-        return out;
-    Array far;
-    for (const auto& t : thin(m, {0.03F, 0.07F})) {
-        PackedInt32Array idx;
-        idx.resize(static_cast<int64_t>(t.size()));
-        std::memcpy(idx.ptrw(), t.data(), t.size() * sizeof(std::int32_t));
-        far.push_back(idx);
+/// Часть сетки: треугольники, где keep.
+MeshData pick(const MeshData& m, const std::vector<bool>& keep, bool want) {
+    MeshData out;
+    std::vector<std::int32_t> at(m.pos.size() / 3, -1);
+    for (std::size_t t = 0; t < keep.size(); ++t) {
+        if (keep[t] != want)
+            continue;
+        for (std::size_t k = 0; k < 3; ++k) {
+            const auto v = static_cast<std::size_t>(m.idx[t * 3 + k]);
+            if (at[v] < 0) {
+                at[v] = static_cast<std::int32_t>(out.pos.size() / 3);
+                auto copy = [v](const auto& from, auto& to, std::size_t n) {
+                    to.insert(to.end(), from.begin() + static_cast<std::ptrdiff_t>(v * n),
+                              from.begin() + static_cast<std::ptrdiff_t>((v + 1) * n));
+                };
+                copy(m.pos, out.pos, 3);
+                copy(m.nrm, out.nrm, 3);
+                copy(m.col, out.col, 4);
+                copy(m.uv, out.uv, 2);
+                copy(m.uv2, out.uv2, 2);
+                copy(m.turf, out.turf, 4);
+            }
+            out.idx.push_back(at[v]);
+        }
     }
-    out.push_back(far);
+    return out;
+}
+
+/// Сетка для показа: отдельно сплошная трава (её рисует самый лёгкий шейдер), отдельно всё
+/// остальное, у каждой - две прореженные для дали. Последним идёт россыпь для столкновений.
+Array to_view(const MeshData& m) {
+    Array out;
+    if (m.idx.empty())
+        return out;
+    std::vector<bool> grass(m.idx.size() / 3);
+    for (std::size_t t = 0; t < grass.size(); ++t) {
+        bool all = true;
+        for (std::size_t k = 0; k < 3; ++k) {
+            const auto v = static_cast<std::size_t>(m.idx[t * 3 + k]);
+            all = all && m.uv[v * 2] > 0.62F && m.nrm[v * 3 + 1] > 0.5F;
+        }
+        grass[t] = all;
+    }
+    for (const bool want : {true, false}) {
+        const MeshData part = pick(m, grass, want);
+        Array a = to_arrays(part);
+        Array far;
+        if (!a.is_empty()) {
+            a.resize(7);
+            for (const auto& t : thin(part, {0.03F, 0.07F})) {
+                PackedInt32Array idx;
+                idx.resize(static_cast<int64_t>(t.size()));
+                std::memcpy(idx.ptrw(), t.data(), t.size() * sizeof(std::int32_t));
+                far.push_back(idx);
+            }
+            a.push_back(far);
+        }
+        out.push_back(a);
+    }
+    PackedVector3Array soup;
+    soup.resize(static_cast<int64_t>(m.idx.size()));
+    Vector3* ps = soup.ptrw();
+    for (std::size_t i = 0; i < m.idx.size(); ++i) {
+        const auto v = static_cast<std::size_t>(m.idx[i]) * 3;
+        ps[i] = Vector3(m.pos[v], m.pos[v + 1], m.pos[v + 2]);
+    }
+    out.push_back(soup);
     return out;
 }
 
@@ -108,10 +155,10 @@ void BuiltoWorld::setup(int64_t seed, int version) {
     world_ = std::make_unique<World>(static_cast<std::uint32_t>(seed), version);
 }
 Array BuiltoWorld::build_chunk(Vector3i k) const {
-    return with_far(world_->build_chunk({k.x, k.y, k.z}));
+    return to_view(world_->build_chunk({k.x, k.y, k.z}));
 }
 Array BuiltoWorld::build_part(Vector3i k) const {
-    return with_far(world_->build_part({k.x, k.y, k.z}));
+    return to_view(world_->build_part({k.x, k.y, k.z}));
 }
 bool BuiltoWorld::split(Vector3i k) const {
     return world_->split({k.x, k.y, k.z});

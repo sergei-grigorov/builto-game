@@ -3,6 +3,7 @@ extends Node3D
 ## Деревни: где стоят, что строят, что умеют и чем торгуют. Растут сами, а у игрока учатся быстрее.
 
 const CELL := 380.0
+const GROWN := 3.0  # за сколько дней ребёнок вырастает
 const NAMES_M: Array[String] = ["Мирон", "Остап", "Лука", "Тихон", "Савва", "Богдан", "Аким", "Ждан", "Рустам", "Амар", "Тао", "Кито", "Юрий", "Гаврила", "Ларс", "Омар"]
 const NAMES_F: Array[String] = ["Агата", "Злата", "Марфа", "Устинья", "Лада", "Дарина", "Аиша", "Лейла", "Мэй", "Найя", "Ульяна", "Веста", "Ингрид", "Зоя", "Амина", "Тамара"]
 const PLACES: Array[String] = ["Берёзовка", "Каменка", "Заречье", "Высокий Яр", "Липки", "Ольховка", "Тихая Заводь", "Семь Сосен", "Глинище", "Ветреная", "Медвежий Угол", "Соляной Брод", "Песчанка", "Рассвет", "Дальняя", "Подгорье", "Синий Мыс", "Кедровка", "Луговая", "Старая Пристань"]
@@ -22,6 +23,7 @@ var _none: Dictionary = {}
 var _t := 2.0
 var _bt := 0.0
 var _live: Dictionary = {}
+var era: Dictionary = {}  # что уже умеет сам игрок: деревни не обгоняют его
 
 
 static func price(id: String) -> int:
@@ -157,15 +159,27 @@ func _enter(v: Dictionary) -> void:
 	while not v.get("ready", false):
 		_found_step(v)
 	_live[v.id] = true
+	var cr := Crew.new()
+	cr.setup(v)
+	add_child(cr)
+	v.crew = cr
 	# Пока игрока не было, деревня жила своей жизнью.
 	var gone: float = G.sky.time - float(v.last)
 	if gone > 0.5:
-		v.work += gone
+		v.work += gone * 0.7
+		for i in int(gone * 4.0):
+			_kin(v, 0.25)
 		while v.work > 1.6 and v.done.size() < 22:
 			v.work -= 1.6
-			_finish(v)
+			if not (v.queue as Array).is_empty():
+				_finish(v)
+				built(v)
 			_start_next(v)
 			_finish(v)
+			built(v)
+	elif gone > 0.12 and not (v.queue as Array).is_empty():
+		_finish(v)
+		built(v)
 	v.last = G.sky.time
 	_people(v)
 	for f in G.fires.list:
@@ -176,6 +190,7 @@ func _enter(v: Dictionary) -> void:
 
 func _leave(v: Dictionary) -> void:
 	_live.erase(v.id)
+	_close(v)
 	v.last = G.sky.time
 	for i in range(people.size() - 1, -1, -1):
 		if not is_instance_valid(people[i]) or people[i].village == v:
@@ -187,10 +202,13 @@ func _leave(v: Dictionary) -> void:
 func _grow(v: Dictionary) -> void:
 	var dt: float = G.sky.time - float(v.last)
 	v.last = G.sky.time
-	v.work += dt
-	if (v.queue as Array).is_empty() and v.work > 1.2 and v.done.size() < 22:
+	v.work += dt * 1.6  # рядом с игроком живее: есть у кого учиться и кому показать
+	_kin(v, dt)
+	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and v.work > 1.2 and v.done.size() < 22:
 		v.work = 0.0
 		_start_next(v)
+		if v.get("crew") and not (v.queue as Array).is_empty():
+			(v.crew as Crew).begin(v.done[-1])
 		if not (v.queue as Array).is_empty() and _live.has(v.id):
 			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку"}.get(v.done[-1], "что-то")])
 	if v.stock_day != G.sky.day():
@@ -203,20 +221,81 @@ func _grow(v: Dictionary) -> void:
 				f.fuel = maxf(f.fuel, 300.0)
 				if not f.lit and G.sky.rain < 0.35:
 					f.ignite()
-	if people.size() < int(v.pop) and G.rng.randf() < 0.02:
+	if G.rng.randf() < 0.05:
 		_people(v)
+
+
+func _close(v: Dictionary) -> void:
+	for q in people:
+		if is_instance_valid(q) and q.village == v:
+			q._drop_steps()
+	if v.get("crew"):
+		v.queue = (v.crew as Crew).rest()
+		(v.crew as Crew).queue_free()
+	v.erase("crew")
+	v.flaw = false
+	v.stage = "" if (v.queue as Array).is_empty() else "build"
+	v.plan = (v.queue as Array).duplicate()
+
+
+func homes(v: Dictionary) -> int:
+	var n := 0
+	for k: String in v.done:
+		n += 1 if k in ["house", "rich"] else 0
+	return n
+
+
+## Семьи: есть место в домах - рождаются дети, вырастают и берутся за дело.
+func _kin(v: Dictionary, dt: float) -> void:
+	var kids: Array = v.get_or_add("kids", [])
+	for i in range(kids.size() - 1, -1, -1):
+		if G.sky.time - float(kids[i]) > GROWN:
+			kids.remove_at(i)
+			v.pop = int(v.pop) + 1
+			_forget(v)
+			if _live.has(v.id):
+				G.say("%s: ещё один ребёнок вырос" % v.name)
+	if int(v.pop) + kids.size() < mini(homes(v) * 3, 26) and int(v.pop) > 1:
+		v.cradle = float(v.get("cradle", 0.0)) + dt * (0.6 + 0.12 * int(v.pop))
+		if float(v.cradle) > 0.9:
+			v.cradle = 0.0
+			kids.append(G.sky.time)
+			if _live.has(v.id):
+				G.say("%s: родился ребёнок" % v.name, "ok")
+				_people(v)
+
+
+## Состав изменился: детей пересоздаём, взрослые на месте.
+func _forget(v: Dictionary) -> void:
+	for i in range(people.size() - 1, -1, -1):
+		if is_instance_valid(people[i]) and people[i].village == v and people[i].kid:
+			people[i].queue_free()
+			people.remove_at(i)
+	if _live.has(v.id):
+		_people(v)
+
+
+## Стройка закончена.
+func built(v: Dictionary) -> void:
+	if (v.done as Array).is_empty():
+		return
+	v.erase("site")
+	if v.done[-1] in ["house", "rich"]:
+		v.pop = mini(homes(v) * 3, int(v.pop) + 1)
+		_people(v)
+	G.snd.at("nail", v.fire, -6.0)
 
 
 func _next_kind(v: Dictionary) -> String:
 	var n := {}
 	for k: String in v.done:
 		n[k] = int(n.get(k, 0)) + 1
-	var plan: Array[String] = ["fire", "house", "house", "field", "well", "house", "pen", "craft", "house", "smith", "rich", "pier", "boat", "field", "rich", "tower", "rich", "house", "rich", "rich", "rich", "rich"]
+	var plan: Array[String] = ["fire", "house", "house", "field", "well", "house", "pen", "craft", "house", "smith", "rich", "pier", "house", "field", "rich", "tower", "rich", "house", "rich", "rich", "rich", "rich"]
 	var i: int = v.done.size()
 	if i >= plan.size():
 		return ""
 	var k := plan[i]
-	if k in ["pier", "boat"] and not _shore(v):
+	if k == "pier" and not _shore(v):
 		k = "house"
 	if k == "rich" and v.style == "tent":
 		k = "house"
@@ -299,7 +378,7 @@ func _start_next(v: Dictionary) -> void:
 			else:
 				list = Blueprint.house(st.wall, st.roof, 4.6 if i % 2 else 5.2, 4.2, 2.4, 0)
 		"rich":
-			var wall := "brick" if v.knows.has("brick") or v.style == "stone" or i > 11 else str(st.wall)
+			var wall := "brick" if v.knows.has("brick") or v.style == "stone" or i > 11 and era.has("brick") else str(st.wall)
 			list = Blueprint.house(wall, "tiles" if wall == "brick" else st.roof, 6.2, 5.0, 2.64 if wall == "brick" else 2.72, 1)
 		"well":
 			list = Blueprint.well()
@@ -409,8 +488,8 @@ func _put(v: Dictionary, q: Array) -> void:
 func _build_step() -> void:
 	for k: String in _live:
 		var v: Dictionary = villages[k]
-		if (v.queue as Array).is_empty():
-			continue
+		if (v.queue as Array).is_empty() or v.get("crew"):
+			continue  # дом кладут сами жители: см. Crew
 		var h := G.sky.hour()
 		if h < 6.0 or h > 19.5 or G.sky.rain > 0.5:
 			continue
@@ -421,10 +500,7 @@ func _build_step() -> void:
 			_put(v, q)
 			G.snd.at("place_wood" if i == 0 else "nail", (q[1] as Transform3D).origin, -8.0)
 		if (v.queue as Array).is_empty():
-			v.erase("site")
-			if v.done[-1] in ["house", "rich"]:
-				v.pop = mini(9, int(v.pop) + 1)
-				_people(v)
+			built(v)
 
 
 func _loot(v: Dictionary) -> Array:
@@ -438,25 +514,42 @@ func _loot(v: Dictionary) -> Array:
 
 func _people(v: Dictionary) -> void:
 	var have := 0
+	var small := 0
 	for q in people:
 		if is_instance_valid(q) and q.village == v:
-			have += 1
-	var homes := []
+			if q.kid:
+				small += 1
+			else:
+				have += 1
+	var homes_at := []
 	for i in v.done.size():
 		if v.done[i] in ["house", "rich"] and i < v.plots.size():
-			homes.append(G.vec(v.plots[i]))
+			homes_at.append(G.vec(v.plots[i]))
 	var roles: Array[String] = ["trader", "farmer", "builder", "hunter", "farmer", "smith", "fisher", "weaver", "builder"]
-	var cap: int = [4, 6, 9][clampi(G.opt.get("quality", 1), 0, 2)]
+	var cap: int = [5, 8, 12][clampi(G.opt.get("quality", 1), 0, 2)]
 	for i in range(have, mini(int(v.pop), cap)):
 		var q := Person.new()
 		q.setup(v, i)
 		q.role = roles[i % roles.size()]
-		q.home = homes[i % homes.size()] if not homes.is_empty() else v.fire + Vector3(2, 0, 0)
+		q.home = homes_at[i % homes_at.size()] if not homes_at.is_empty() else v.fire + Vector3(2, 0, 0)
 		q.home += Vector3(0, 0.4, 0)
 		q.job = _job(v, q.role, i)
 		add_child(q)
 		var a := float(q.seed_v % 628) / 100.0
 		var w: Vector3 = v.fire + Vector3(cos(a), 0, sin(a)) * (3.5 + i % 3)
+		w.y = G.world.top(w.x, w.z) + 0.3
+		q.global_position = w
+		q.reset_physics_interpolation()
+		people.append(q)
+	var kids: Array = v.get("kids", [])
+	for i in range(small, mini(kids.size(), 4)):
+		var q := Person.new()
+		q.setup(v, 100 + int(float(kids[i]) * 10.0) % 1000)
+		q.make_kid(clampf((G.sky.time - float(kids[i])) / GROWN, 0.0, 1.0))
+		q.home = (homes_at[i % homes_at.size()] if not homes_at.is_empty() else v.fire) + Vector3(0, 0.4, 0)
+		q.job = v.fire
+		add_child(q)
+		var w: Vector3 = v.fire + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 3.0
 		w.y = G.world.top(w.x, w.z) + 0.3
 		q.global_position = w
 		q.reset_physics_interpolation()
@@ -552,6 +645,8 @@ static func lesson(id: String) -> String:
 
 
 func teach(v: Dictionary, k: String) -> void:
+	if not k in ["ship", "engine"]:
+		era[k] = true
 	v.knows[k] = true
 	v.rep = int(v.rep) + 15
 	v.work += 1.0
@@ -560,6 +655,9 @@ func teach(v: Dictionary, k: String) -> void:
 
 ## Игрок что-то построил рядом - жители подсмотрели.
 func watched(kind: String, item: String, p: Vector3) -> void:
+	var own: String = kind if kind in ["ship", "sail", "engine"] else lesson(item)
+	if own != "":
+		era[own] = true
 	var v := at(p, 60.0)
 	if v.is_empty():
 		return
@@ -570,24 +668,35 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {}
+	var out := {"_era": era}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
 			continue
-		_finish(v)
+		var left: Array = (v.crew as Crew).rest() if v.get("crew") else v.queue
 		var q := v.duplicate()
+		q.erase("crew")
+		q.erase("plan")
+		q.flaw = false
+		q.stage = "" if left.is_empty() else "build"
+		if v.has("site"):
+			q.site = G.arr(v.site)
 		q.p = G.arr(v.p)
 		q.fire = G.arr(v.fire)
-		q.erase("site")
-		q.queue = []
+		q.queue = left.map(func(e: Array) -> Array: return [e[0], G.xf_arr(e[1]), G.arr(e[2]), e[3]])
 		out[k] = q
 	return out
 
 
 func restore(d: Dictionary) -> void:
+	era = d.get("_era", {})
+	d.erase("_era")
 	for k: String in d:
 		var v: Dictionary = d[k]
 		v.p = G.vec(v.p)
 		v.fire = G.vec(v.fire)
+		if v.has("site"):
+			v.site = G.vec(v.site)
+		v.queue = (v.get("queue", []) as Array).map(func(e: Array) -> Array: return [e[0], G.arr_xf(e[1]), G.vec(e[2]), e[3]])
+		v.plan = (v.queue as Array).duplicate()
 		villages[k] = v
