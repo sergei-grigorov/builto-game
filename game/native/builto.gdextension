@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "builto_bridge_init"
+compatibility_minimum = "4.5"
+
+[libraries]
+
+linux.debug.x86_64 = "res://native/bin/libbuilto.linux.template_debug.x86_64.so"
+android.debug.arm64 = "res://native/bin/libbuilto.android.template_debug.arm64.so"
+android.release.arm64 = "res://native/bin/libbuilto.android.template_release.arm64.so"
