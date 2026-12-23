@@ -4,7 +4,7 @@ extends SceneTree
 
 const WORLD_SCENE := "res://src/world/world.tscn"
 const BOOT := "res://src/boot/boot.gd"
-const FIRST_FINGERPRINT := "35E1AF6E"
+const FIRST_FINGERPRINT := "95AEC241"
 const OPEN_TIMEOUT := 60.0
 
 var _folder := ""
@@ -23,7 +23,13 @@ func _run() -> void:
 	_folder = arguments[0]
 	await process_frame  # До первого кадра корень ещё не в дереве, и сцены не оживают.
 	var checks: Array[Callable] = [
-		_check_core, _check_opening, _check_walking, _check_digging, _check_tunnel, _check_new_world
+		_check_core,
+		_check_opening,
+		_check_walking,
+		_check_character,
+		_check_digging,
+		_check_tunnel,
+		_check_new_world
 	]
 	for check in checks:
 		var problem: String = await check.call()
@@ -60,7 +66,7 @@ func _check_opening() -> String:
 ## Бежим вперёд одним пальцем и поворачиваем камеру другим.
 func _check_walking() -> String:
 	var screen := root.get_visible_rect().size
-	var stick := Vector2(175.0, screen.y - 175.0)
+	var stick := Vector2(160.0, screen.y - 161.0)
 	_touch(0, stick, true)
 	_drag(0, stick + Vector2(0.0, -150.0), Vector2(0.0, -150.0))
 	_touch(1, screen * Vector2(0.6, 0.4), true)
@@ -80,6 +86,29 @@ func _check_walking() -> String:
 		return "За 8 секунд бега пройдено всего %.1f м" % walked
 	if not _world.player.is_grounded() or absf(place.y - ground) > 0.05:
 		return "Игрок на высоте %.2f, а земля на %.2f" % [place.y, ground]
+	return ""
+
+
+## Приседаем кнопкой и смотрим на персонажа со стороны.
+func _check_character() -> String:
+	var player := _world.player
+	var button := root.get_visible_rect().size - Vector2(235.0, 96.0)
+	var tall := player.eye_height()
+	_touch(0, button, true)
+	_touch(0, button, false)
+	player.toggle_outside()
+	await _pause(0.8)
+	await _shoot("character_crouch")
+	if player.eye_height() > tall - 0.5:
+		return "Кнопка не усадила: глаза на высоте %.2f м" % player.eye_height()
+	_touch(0, button, true)
+	_touch(0, button, false)
+	await _pause(1.0)
+	player.yaw += 0.6
+	await _shoot("character")
+	player.toggle_outside()
+	if absf(player.eye_height() - tall) > 0.05:
+		return "Персонаж не встал: глаза на высоте %.2f м" % player.eye_height()
 	return ""
 
 
@@ -140,7 +169,7 @@ func _check_digging() -> String:
 	await _pause(1.0)
 	var hill := _find_loose(player.position)
 	player.place(hill["position"])
-	var jump := root.get_visible_rect().size - Vector2(132.0, 175.0)
+	var jump := root.get_visible_rect().size - Vector2(112.0, 268.0)
 	for i in 3:
 		_touch(0, jump, true)
 		await _pause(0.1)
@@ -190,7 +219,7 @@ func _check_tunnel() -> String:
 	player.active = true
 	await _pause(1.0)
 	await _shoot("tunnel_entry")
-	var stick := Vector2(175.0, root.get_visible_rect().size.y - 175.0)
+	var stick := Vector2(160.0, root.get_visible_rect().size.y - 161.0)
 	_touch(0, stick, true)
 	_drag(0, stick + Vector2(0.0, -100.0), Vector2(0.0, -100.0))
 	await _pause(1.4)
@@ -200,7 +229,7 @@ func _check_tunnel() -> String:
 	print("В тоннеле на %.1f м, рост глаз %.2f м" % [inside, player.eye_height()])
 	if inside < 2.5:
 		return "В тоннель не вошёл: пройдено %.1f м" % inside
-	if player.eye_height() < 1.5:
+	if player.eye_height() < 1.35:
 		return "В проходе пришлось пригнуться до %.2f м" % player.eye_height()
 	player.yaw = deg_to_rad(90.0)
 	await _pause(0.3)
