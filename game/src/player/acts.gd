@@ -36,7 +36,6 @@ var _carry: Dictionary = {}  # недобранные доли вынутого
 var _draw := -1.0
 var _reload := 0.0
 var _zoom_on := false
-var _rock_hp: Dictionary = {}
 var _idle := 0.0
 
 
@@ -90,6 +89,13 @@ func _process(dt: float) -> void:
 	_wait -= dt
 	_tick -= dt
 	_hole_t -= dt
+	# Валун живёт только в руках: взялся за другое - положил.
+	for i in Bag.SIZE:
+		if i != p.bag.sel and p.bag.slots[i].get("id", "") == "boulder":
+			p.bag.slots[i] = {}
+			p.bag.touch()
+			var f := p.look() * Vector3(1, 0, 1)
+			G.loose.drop({"id": "boulder", "n": 1}, p.eye() + f.normalized() * 0.9 + Vector3(0, -0.7, 0), Vector3.DOWN * 0.1)
 	if _tick < 0.0 or dirty:
 		_tick = 0.09
 		dirty = false
@@ -180,6 +186,9 @@ func _scan() -> void:
 	var id := hand_id()
 	var def := Items.get_def(id)
 	var kind := hand_kind()
+	if id == "boulder":
+		_o_boulder()
+		return
 	if kind == "bow" or kind == "gun":
 		_o_shoot(kind)
 	if kind == "rod":
@@ -443,7 +452,11 @@ func _o_plant(it: Dictionary) -> void:
 					elif G.rng.randf() < 0.12:
 						p.bag.gain({"id": "pyrite", "n": 1}, hit.position), true))
 			else:
-				label = d.n + ": нужна кирка"
+				label = d.n + ": нужна кирка или другой валун"
+			if d.m == "rock" and it.s < 1.05:
+				list.append(act("Поднять", "boulder", "take", 0.9, func() -> void: _lift(func() -> void: G.flora.remove(it, 0))))
+				if k == "" and hand_id() not in ["stone", "flint"]:
+					label = d.n
 		"bush", "berry":
 			if G.flora.has_berries(it):
 				list.append(act("Собрать", "berries", "take", 0.6, func() -> void: G.flora.gather(it)))
@@ -474,25 +487,89 @@ func _chop(it: Dictionary, power: float) -> void:
 
 
 func _split_rock(it: Dictionary, power: float) -> void:
-	var p := G.player
-	var d: Dictionary = FloraDefs.LIST[it.k]
 	_tire(1.8)
-	p.bag.wear_hand()
-	var hp: float = _rock_hp.get(it.id, float(d.hp) * 7.0 * it.s)
-	hp -= power
-	_rock_hp[it.id] = hp
-	G.snd.any("pick", 3, it.p)
-	Fx.burst(hit.position, Color("a5a4a0"), 9, 2.4, 0.05)
-	if G.rng.randf() < 0.4:
-		G.loose.drop({"id": "stone", "n": 1}, hit.position + hit.normal * 0.3)
-	if hp <= 0.0:
-		_rock_hp.erase(it.id)
-		G.snd.at("rumble", it.p, -4.0)
-		Fx.dust(it.p + Vector3(0, 0.5, 0), 1.6)
-		for id: String in d.give:
-			for i in int(d.give[id]):
-				G.loose.drop({"id": id, "n": 1}, it.p + Vector3(G.rng.randf_range(-0.6, 0.6), 0.5 + i * 0.15, G.rng.randf_range(-0.6, 0.6)))
-		G.flora.remove(it, 0)
+	G.player.bag.wear_hand()
+	bar = 1.0 - G.flora.crack(it, power, hit.position)
+
+
+# --- валун в руках
+
+
+## Небольшой валун можно поднять обеими руками: унести, поставить, бросить, расколоть им другой.
+func _lift(what: Callable) -> void:
+	var b := G.player.bag
+	if b.weight() + Items.weight({"id": "boulder", "n": 1}) > Bag.LIMIT:
+		G.say("Слишком тяжело: выложи что-нибудь", "bad")
+		return
+	if not b.hand().is_empty():
+		var empty := -1
+		for i in Bag.BELT:
+			if b.slots[i].is_empty():
+				empty = i
+				break
+		if empty < 0:
+			G.say("Освободи ячейку на поясе: валун несут в руках", "bad")
+			return
+		b.sel = empty
+	what.call()
+	b.slots[b.sel] = {"id": "boulder", "n": 1}
+	b.touch()
+	_tire(4.0)
+	G.snd.ui("take", -2.0)
+	G.game.learn_item("boulder")
+
+
+func _o_boulder() -> void:
+	var p := G.player
+	label = "Валун в руках"
+	var goal := Callable()
+	var at: Vector3 = hit.get("position", p.eye())
+	if not hit.is_empty():
+		var c: Object = hit.collider
+		target = c
+		if c is LooseItem and Items.get_def((c as LooseItem).st.id).get("heavy", false):
+			label = "Валун"
+			goal = func() -> void: (c as LooseItem).crack(1.3, at)
+		elif c is CollisionObject3D and (c as CollisionObject3D).collision_layer & G.LAYER_TREE:
+			var it := G.flora.by_body(c, hit.shape)
+			if not it.is_empty() and FloraDefs.LIST[it.k].t == "rock":
+				label = FloraDefs.LIST[it.k].n
+				goal = func() -> void: bar = 1.0 - G.flora.crack(it, 1.5, at)
+	if goal.is_valid():
+		list.append(act("Расколоть", "boulder", "smash", 1.0, func() -> void:
+			_tire(3.2)
+			p.shake(0.25)
+			goal.call()
+			# Свой валун тоже бьётся.
+			var h := p.bag.hand()
+			if h.get("id", "") == "boulder":
+				h.k = float(h.get("k", 0.0)) + G.rng.randf_range(0.05, 0.14)
+				if h.k >= 1.0:
+					p.bag.use_hand()
+					G.flora.rubble(at, {"stone": 3})
+					G.say("Твой валун тоже раскололся"), true))
+	list.append(act("Бросить", "boulder", "throw", 0.9, func() -> void: _hurl(7.5)))
+	list.append(act("Положить", "@down", "put", 0.6, func() -> void: _hurl(0.0)))
+
+
+func _hurl(v: float) -> void:
+	var p := G.player
+	var h := p.bag.hand()
+	if h.get("id", "") != "boulder":
+		return
+	p.bag.use_hand()
+	var dir := p.look()
+	var flat := Vector3(dir.x, 0, dir.z).normalized()
+	var at := p.eye() + (dir * 0.75 if v > 0.0 else flat * 0.95 + Vector3(0, -0.75, 0))
+	var wall := G.ray(p.eye(), at + dir * 0.3, G.SOLID)
+	if not wall.is_empty():
+		at = (wall.position as Vector3) + (wall.normal as Vector3) * 0.4
+	var b := G.loose.spawn({"id": "boulder", "n": 1}, Transform3D(Basis(Vector3.UP, p.yaw), at), dir * v + Vector3(0, v * 0.22, 0) + p.velocity * 0.6)
+	b.notch.w = float(h.get("k", 0.0)) * 4.0
+	if v > 0.0:
+		_tire(4.0)
+		b.angular_velocity = flat.cross(Vector3.UP) * -3.0
+		G.snd.at("swing", at, -4.0)
 
 
 # --- вещи на земле
@@ -507,6 +584,15 @@ func _o_loose(b: LooseItem) -> void:
 	if d.has("food"):
 		label += ", " + Food.note(st)
 	var k := hand_kind()
+	if d.get("heavy", false):
+		if k in ["pick", "hammer"]:
+			list.append(act("Колоть", hand_id(), "chop", 0.85, func() -> void:
+				_tire(1.8)
+				p.bag.wear_hand()
+				b.wake()
+				b.crack(float(hand_tool().power) * (0.9 if k == "pick" else 0.4), hit.position), true))
+		list.append(act("Поднять", "boulder", "take", 0.8, func() -> void: _lift(b.queue_free)))
+		return
 	var long: bool = d.has("part") and d.part.stuff == "wood" and not d.part.get("real", false) and b.size().x > 0.7 and d.part.size.y > 0.15
 	if long:
 		label += " %s м" % G.fmt(b.size().x)

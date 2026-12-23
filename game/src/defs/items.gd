@@ -123,6 +123,7 @@ static func _raw() -> void:
 	_add("wax", "Воск", 0.3, "raw", {"fuel": 60})
 	_add("resin", "Смола", 0.3, "raw", {"fuel": 120})
 	_add("stone", "Камень", 6.0, "raw", {"part": {"stuff": "stone", "size": Vector3(0.42, 0.26, 0.32), "mesh": "p_stone", "vary": 3}, "tool": {"kind": "rock", "power": 0.4, "hard": 0.2, "dmg": 6.0}})
+	_add("boulder", "Валун", 26.0, "raw", {"st": 1, "heavy": true})
 	_add("pebble", "Галька", 0.3, "raw", {"st": 50})
 	_add("flint", "Кремень", 0.4, "raw", {"spark": 0.5})
 	_add("pyrite", "Пирит", 0.4, "raw", {"spark": 0.5})

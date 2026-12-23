@@ -8,6 +8,7 @@ const FAR := 64.0
 var gone: Dictionary = {}  # id -> день, когда отрастёт (0 - никогда)
 var planted: Dictionary = {}  # id -> {k, p, day}
 var crops: Dictionary = {}  # "x,z" -> {k, p, g рост, w вода}
+var _rock_hp: Dictionary = {}  # id -> сколько ударов осталось
 var chops: Dictionary = {}  # id -> {cut: PackedFloat32Array, node}
 var _near: Dictionary = {}  # Vector2i -> {items, nodes, body, lod}
 var _far: Dictionary = {}  # Vector2i -> узел
@@ -368,6 +369,33 @@ func pick_near(p: Vector3, r: float) -> Dictionary:
 						bd = dist
 						best = it
 	return best
+
+
+## Удар по валуну или скале: копится, пока камень не расколется. Возвращает, сколько осталось 0..1.
+func crack(it: Dictionary, power: float, at: Vector3) -> float:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var full: float = float(d.hp) * 7.0 * it.s
+	var hp: float = float(_rock_hp.get(it.id, full)) - power
+	_rock_hp[it.id] = hp
+	G.snd.any("pick", 3, it.p)
+	Fx.burst(at, Color("a5a09c"), 9, 2.4, 0.05)
+	if hp > 0.0:
+		if G.rng.randf() < 0.4:
+			G.loose.drop({"id": "stone", "n": 1}, at + Vector3(0, 0.2, 0))
+		return hp / full
+	_rock_hp.erase(it.id)
+	rubble(it.p, d.give)
+	remove(it, 0)
+	return 0.0
+
+
+## Камень рассыпался на куски.
+func rubble(p: Vector3, give: Dictionary) -> void:
+	G.snd.at("rumble", p, -4.0)
+	Fx.dust(p + Vector3(0, 0.5, 0), 1.6)
+	for id: String in give:
+		for i in int(give[id]):
+			G.loose.drop({"id": id, "n": 1}, p + Vector3(G.rng.randf_range(-0.6, 0.6), 0.5 + i * 0.15, G.rng.randf_range(-0.6, 0.6)))
 
 
 func by_body(body: Node, shape: int) -> Dictionary:

@@ -238,6 +238,8 @@ func _move(dt: float) -> void:
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	var over := clampf((bag.weight() - Bag.COMFORT) / (Bag.LIMIT - Bag.COMFORT), 0.0, 1.0)
+	if acts.hand_id() == "boulder":
+		over = maxf(over, 0.5)
 	var run := want_run and energy > 3.0 and stick.y < -0.4 and _crouch < 0.3
 	var sp := (RUN if run else WALK) * (1.0 - over * 0.65)
 	sp = lerpf(sp, CROUCH, _crouch)

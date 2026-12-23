@@ -9,6 +9,7 @@ var _density := 1.0
 var _wet := false
 var _probe := 0.0
 var notch: Dictionary = {}
+var _was := Vector3.ZERO  # скорость до удара
 
 
 func setup(s: Dictionary, size: Vector3) -> void:
@@ -36,6 +37,19 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		cs.shape = b
 	add_child(cs)
 	var mi := G.item_model(s, self)
+	if d.get("heavy", false):
+		# Валун катится и бьёт: форма по самой модели, задевает и живых.
+		var c := mi.mesh.get_aabb()
+		var hull := mi.mesh.create_convex_shape(true, true)
+		var pts := hull.points
+		for i in pts.size():
+			pts[i] -= c.position + c.size * 0.5
+		hull.points = pts
+		cs.shape = hull
+		collision_mask |= G.LAYER_BODY
+		if G.player:
+			add_collision_exception_with(G.player)
+		body_shape_entered.connect(_strike)
 	var real: bool = not str(d.m).begins_with("p_")
 	if real:
 		var a := mi.mesh.get_aabb()
@@ -47,6 +61,39 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	max_contacts_reported = 2 if mass > 12.0 else 0
 	if mass > 12.0:
 		body_entered.connect(_bump)
+
+
+## Валун налетел на что-то: камень колет, зверя сбивает, лёгкую стенку проламывает.
+func _strike(_rid: RID, b: Node, shape: int, _own: int) -> void:
+	var v := _was.length()
+	if v < 3.0:
+		return
+	var at := global_position + _was.normalized() * _size.x * 0.4
+	if b is LooseItem and Items.get_def((b as LooseItem).st.id).get("heavy", false):
+		(b as LooseItem).crack(v * 0.32, at)
+		crack(v * 0.10, at)
+	elif b is Creature or b is Person:
+		b.call("hurt", v * 7.0, global_position, G.player)
+		_was *= 0.3
+	elif b is CollisionObject3D and (b as CollisionObject3D).collision_layer & G.LAYER_TREE:
+		var it := G.flora.by_body(b, shape)
+		if not it.is_empty() and FloraDefs.LIST[it.k].t == "rock":
+			G.flora.crack(it, v * 0.36, at)
+			crack(v * 0.10, at)
+	elif b is CollisionObject3D and (b as CollisionObject3D).collision_layer & G.LAYER_BUILD:
+		G.build.hit_at(b, shape, v * 9.0)
+
+
+## Удар по валуну; копится, пока не расколется на камни.
+func crack(power: float, at: Vector3) -> bool:
+	notch.w = float(notch.get("w", 0.0)) + power
+	G.snd.any("pick", 3, at)
+	Fx.burst(at, Color("a5a09c"), 9, 2.4, 0.05)
+	if notch.w < 4.0 or is_queued_for_deletion():
+		return false
+	G.flora.rubble(global_position, {"stone": 3, "flint": 1})
+	queue_free()
+	return true
 
 
 func _bump(_b: Node) -> void:
@@ -62,6 +109,7 @@ func size() -> Vector3:
 func _physics_process(dt: float) -> void:
 	if freeze:
 		return
+	_was = linear_velocity
 	if not G.terrain.loaded(global_position):
 		linear_velocity = Vector3.ZERO
 		return

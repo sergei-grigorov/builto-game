@@ -795,6 +795,7 @@ def build():
         out[f"bush0_l{lod}"] = bush(3, lod)
         out[f"bamboo0_l{lod}"] = bamboo(5, lod)
         for v in range(2):
+            out["boulder"] = stone(3, [0, 0.14, 0], [0.34, 0.25, 0.29], 420)
             out[f"rock{v}_l{lod}"] = stone(v + 3, [0, 0.12, 0], ([0.60, 0.42, 0.50], [0.52, 0.38, 0.58])[v], (420, 150, 50)[lod])
         out[f"rock_big0_l{lod}"] = stone(9, [0, 0.55, 0], [1.75, 1.35, 1.45], (900, 320, 90)[lod], 0.55).put(stone(10, [1.35, 0.2, 0.7], [0.85, 0.62, 0.72], (300, 120, 40)[lod]))
         for v in range(2):

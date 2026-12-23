@@ -26,6 +26,7 @@ var _got: Array[Dictionary] = []
 var _hurt := 0.0
 var _sel_t := 0.0
 var _safe := Vector4()
+var _gap := Vector2()  # свободное место наверху: от дощечки с датой до шкал справа
 var _press := 0.0
 var _hold := {}
 var _main_scale := 1.0
@@ -384,13 +385,14 @@ func _draw() -> void:
 			draw_texture_rect(t, Rect2(W * 0.5 + 14 - w * 0.5 - 32, gy - 20, 28, 28), false, Color(1, 1, 1, al))
 		gy -= 28.0
 	# Сообщения и подсказка.
-	var ty := 34.0 if W >= 1480.0 else 144.0
+	var free := _gap if _gap.y - _gap.x > 380.0 else Vector2(20.0 + _safe.x, W - 20.0 - _safe.z)
+	var ty := 34.0 if free == _gap else 144.0
 	var tip: String = G.hud.tips.text()
 	if tip != "":
-		ty = _plate(tip, ty, 1.0, Kit.BROWN, G.hud.tips.progress())
+		ty = _plate(tip, ty, free, 1.0, Kit.BROWN, G.hud.tips.progress())
 	for t in _toasts:
 		var al := clampf(t.t * 2.0, 0.0, 1.0)
-		ty = _plate(t.text, ty, al, {"bad": Color("a8261a"), "ok": Color("2f6a16")}.get(t.kind, Kit.BROWN), -1.0)
+		ty = _plate(t.text, ty, free, al, {"bad": Color("a8261a"), "ok": Color("2f6a16")}.get(t.kind, Kit.BROWN), -1.0)
 
 
 func _panels(p: Player) -> void:
@@ -414,6 +416,7 @@ func _panels(p: Player) -> void:
 	var f := Kit.font()
 	var w := maxf(118.0, f.get_string_size(date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 24.0)
 	var r := Rect2(c.x + 44.0, 24, w, 56)
+	_gap = Vector2(r.end.x + 14.0, _right_rect().position.x - (14.0 if _gauge.air[1] <= 0.0 else 78.0))
 	draw_style_box(Kit.wood("plate", 0), r)
 	draw_string(f, r.position + Vector2(12, 26), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Kit.BROWN)
 	draw_string(f, r.position + Vector2(12, 44), date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
@@ -461,14 +464,16 @@ func _panels(p: Player) -> void:
 	Kit.put(self, "bag", bp, 0.36)
 
 
-func _plate(s: String, y: float, al: float, c: Color, prog: float) -> float:
+## Дощечка с текстом посередине экрана, но не дальше свободного места free.
+func _plate(s: String, y: float, free: Vector2, al: float, c: Color, prog: float) -> float:
 	var f := Kit.font()
-	var maxw := maxf(420.0, size.x - 1130.0)
-	var h := f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17).y
-	var w := minf(maxw, f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17).x) + 44.0
-	var r := Rect2(size.x * 0.5 - w * 0.5, y - 22, w, h + 24)
+	var maxw := minf(560.0, free.y - free.x - 44.0)
+	var box := f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17)
+	var w := minf(maxw, box.x) + 44.0
+	var x := clampf(size.x * 0.5, free.x + w * 0.5, free.y - w * 0.5)
+	var r := Rect2(x - w * 0.5, y - 22, w, box.y + 24)
 	draw_style_box(Kit.wood("plate", 0, al), r)
-	draw_multiline_string(f, Vector2(size.x * 0.5 - maxw * 0.5, y + 5), s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17, -1, Color(c, al))
+	draw_multiline_string(f, Vector2(x - maxw * 0.5, y + 5), s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17, -1, Color(c, al))
 	if prog > 0.0:
 		draw_style_box(Kit.box(Color(Kit.AC, 0.9), 2, 0), Rect2(r.position.x + 18, r.end.y - 11, (w - 36) * prog, 3))
 	return r.end.y + 28.0
