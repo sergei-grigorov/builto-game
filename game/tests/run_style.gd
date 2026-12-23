@@ -34,6 +34,28 @@ func run(t: Node, seed_v: int) -> void:
 			await t.shot("s_crop%d" % part)
 		G.flora.crops.clear()
 		G.flora._crop_dirty = true
+	if only.contains("t"):
+		# Внутри кроны: ёлка, дуб и куст.
+		for want: String in ["fir", "oak", "bush"]:
+			var got := Vector3.INF
+			var size := 0.0
+			for k: Vector2i in G.flora._near:
+				for it: Dictionary in G.flora._near[k].items:
+					if str(FloraDefs.LIST[it.k].m) == want and it.p.distance_to(home) < 60.0 and it.s > size:
+						got = it.p
+						size = it.s
+			if got == Vector3.INF:
+				print("нет ", want)
+				continue
+			var up := {"fir": 1.0, "oak": 4.2, "bush": 0.0}[want] as float
+			P.set_physics_process(false)
+			for i in 2:
+				P.global_position = got + Vector3(0.9, up, 0.3)
+				P.yaw = [-PI * 0.5, PI * 0.5][i]
+				P.pitch = 0.05
+				await t.sec(0.8)
+				await t.shot("s_in_%s%d" % [want, i])
+		P.set_physics_process(true)
 	if only.contains("m"):
 		# Самая высокая гора в округе: вид издали и с подножия.
 		var peak := Vector3.ZERO

@@ -15,7 +15,7 @@ varying float sun;
 void vertex() {
 	kind = floor(UV.x + 0.5);
 	vec4 col = COLOR;
-	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME);
+	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME, CAMERA_POSITION_WORLD);
 	vec3 base = MODEL_MATRIX[3].xyz;
 	if (kind == 4.0) {
 		// Трава вырастает плавно по мере приближения, без скачка.

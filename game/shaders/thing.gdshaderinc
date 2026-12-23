@@ -12,8 +12,22 @@ varying vec4 lit; // rgb - свет огней, w - туман
 // Всё это линейно по нормали, поэтому в вершинах точно то же, что в точке, а стоит в десятки раз меньше.
 varying vec4 tone;
 
+/// Ветки расступаются перед глазами: в крону можно зайти, и вокруг не стены из листвы, а просвет.
+void part(inout vec3 v, mat4 mm, vec3 eye) {
+	vec3 to = eye - mm[3].xyz;
+	float d = length(to.xz);
+	if (d > 7.0 || mm[1].y < 0.9 * length(mm[1].xyz)) return;
+	vec3 w = mat3(mm) * v;
+	float r = length(w.xz);
+	float turn = st(-0.75, 0.05, dot(w.xz, to.xz) / max(r * d, 0.01));
+	float tall = 1.0 - st(1.5, 2.6, abs(w.y - to.y));
+	float keep = min(r, max(d - 1.1, 0.12));
+	w.xz *= mix(1.0, keep / max(r, 0.01), turn * tall);
+	v = w * mat3(mm) / max(0.01, dot(mm[0].xyz, mm[0].xyz));
+}
+
 /// Ветер, осень и листопад. Возвращает 0, если вершину надо спрятать.
-float sway(inout vec3 v, inout vec4 col, vec2 uv, mat4 mm, float k, float time) {
+float sway(inout vec3 v, inout vec4 col, vec2 uv, mat4 mm, float k, float time, vec3 eye) {
 	vec3 base = mm[3].xyz;
 	float ph = base.x * 0.35 + base.z * 0.27;
 	if (k >= 1.0 && k <= 4.0 || k == 15.0) {
@@ -21,6 +35,7 @@ float sway(inout vec3 v, inout vec4 col, vec2 uv, mat4 mm, float k, float time) 
 		float amp = uv.y * season_b.z * (k == 4.0 ? 0.08 : 0.06);
 		vec3 d = vec3(sin(time * 1.7 + ph + w.y * 0.8), 0.0, cos(time * 1.3 + ph * 1.3 + w.x)) * amp;
 		v += (vec4(d, 0.0) * mm).xyz / max(0.01, dot(mm[0].xyz, mm[0].xyz));
+		if (k < 4.0) part(v, mm, eye);
 	}
 	if (k == 5.0) {
 		v.xz += vec2(sin(time * 8.0 + v.y * 9.0 + ph * 9.0), cos(time * 6.6 + v.y * 7.0 + ph * 5.0)) * 0.05 * uv.y;

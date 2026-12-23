@@ -9,7 +9,7 @@ uniform float plain = 0.0; // 1 - только цвет tint, без рисун�
 void vertex() {
 	kind = floor(UV.x + 0.5);
 	vec4 col = COLOR;
-	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME);
+	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME, CAMERA_POSITION_WORLD);
 	COLOR = col;
 	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
