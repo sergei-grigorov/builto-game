@@ -29,10 +29,13 @@ def rounded(h, r, near=True, fine=False):
             q = np.zeros((len(tu) * len(tv), 3))
             q[:, u], q[:, v], q[:, ax] = np.repeat(tu, len(tv)), np.tile(tv, len(tu)), sg * h[ax]
             c = np.clip(q, -(h - r), h - r)
-            nn = q - c
-            nn /= np.linalg.norm(nn, axis=1, keepdims=True)
             if near:
+                nn = q - c
+                nn /= np.linalg.norm(nn, axis=1, keepdims=True)
                 q = c + nn * r
+            else:
+                nn = np.zeros_like(q)
+                nn[:, ax] = sg
             m = len(tv)
             for i in range(len(tu) - 1):
                 for j in range(m - 1):
