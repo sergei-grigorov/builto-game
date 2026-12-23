@@ -160,6 +160,7 @@ class Spoiler extends Brain:
 			a.list.append(Acts.act("Помириться: отдать %s" % Items.title(h.id).to_lower(), h.id, "put", 0.6, func() -> void:
 				b.use_hand(n)
 				Feud.settle(q)
+				(q.village.feuds as Array).erase(feud)  # пришёл родственник - мир со всей семьёй
 				q.village.rep = int(q.village.rep) + 10
 				G.say("%s: мир. Больше не трону" % q.pname, "ok")
 				done = true))

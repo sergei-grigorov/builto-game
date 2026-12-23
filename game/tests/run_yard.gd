@@ -40,7 +40,7 @@ func run(t: Node, seed_v: int) -> void:
 	P.bag.slots[0] = {"id": "keel", "n": 1, "l": 10.0}
 	P.bag.sel = 0
 	P.bag.touch()
-	await t.put(home + Vector3(0, 0.3, 4.0))
+	await t.put(home + Vector3(0, 0.3, 3.2))
 	await t.aim(home + Vector3(0, 0.0, 0.6))
 	print("    ", t.names())
 	t.ok(await t.do("Поставить"), "киль встал")
@@ -150,6 +150,8 @@ func run(t: Node, seed_v: int) -> void:
 	print("    на плаву: y ", snappedf(v.global_position.y, 0.01), " наклон ", snappedf(v.global_basis.y.y, 0.01), " вода ", snappedf(v.water, 0.01), " из ", snappedf(v._room, 0.1))
 	t.ok(v.global_basis.y.y > 0.93 and v.water < 0.2, "судно на ровном киле и сухое")
 	await _look(t, v.global_position + Vector3(0, 1.5, 0), Vector3(9, 3.5, 9), "y_float")
+	await t.sec(12.0)
+	t.ok(v.global_basis.y.y > 0.93, "и через двадцать секунд стоит прямо: %.2f" % v.global_basis.y.y)
 	# Пробоина.
 	var hitp: Build.Piece = null
 	for q in v.parts:

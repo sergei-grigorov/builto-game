@@ -34,7 +34,8 @@ func run(t: Node, seed_v: int) -> void:
 	# Идут следом.
 	var c: Vector3 = await Y._flat(t)
 	await t.put(c + Vector3(0, 0.4, 0))
-	await t.sec(6.0)
+	await t.sec(14.0)
+	men.assign(s.mates.map(func(m: Dictionary) -> Person: return s.person(m)).filter(func(q: Person) -> bool: return q != null))
 	var near := men.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.global_position.distance_to(P.global_position) < 20.0).size()
 	t.ok(near == 4, "все рядом: %d" % near)
 	await t.aim(men[0].global_position + Vector3(0, 1.1, 0))
@@ -50,7 +51,11 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(3.0)
 		if i % 6 == 0:
 			var line := ""
-			for q in men:
+			for m: Dictionary in s.mates:
+				var q := s.person(m)
+				if q == null:
+					line += "%s нет, " % m.name
+					continue
 				line += "%s %s %s, " % [q.pname, q._steps[0].do if not q._steps.is_empty() else "-", q.state]
 			print("      ", line, s.note())
 		if s.count("log") >= 6:

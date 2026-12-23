@@ -796,6 +796,10 @@ func _physics_process(dt: float) -> void:
 				global_position += to.normalized() * dt * 1.1
 				global_position.y = maxf(global_position.y, berth.y - 0.1)
 				linear_velocity.y = 0.0
+				# Упёрлось в причал уже на воде - тут и стоять.
+				if _aground > 8.0 and _afloat and G.water.level(global_position) > -900.0:
+					berth = Vector3.INF
+					moored = true
 	if up.y < 0.2 and _afloat and water < _room and _room > 0.05:
 		for r in bilge.rooms:
 			r.water += dt * 0.8 * float(r.room) / _room
@@ -855,6 +859,9 @@ func _buoy(dt: float) -> float:
 		G.say("Течь! Черпай ведром и заделывай дыру", "bad")
 		G.snd.at("bubble", o)
 	if wet > 0.0:
+		if bilge.keel:
+			# Запас остойчивости: сухое судно без лишних камней валкое, но само на борт не ложится. Вода в трюме его съедает.
+			tq += t.basis.y.cross(Vector3.UP) * mass * 9.8 * _wide * 0.28 * (1.0 - clampf(water / maxf(0.1, _room * 0.3), 0.0, 1.0))
 		apply_central_force(f)
 		apply_torque(tq)
 		# Вода тормозит: поперёк сильно, вдоль слабо.

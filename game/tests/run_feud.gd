@@ -73,7 +73,7 @@ func _feud(t: Node, v: Dictionary) -> void:
 	var n1 := G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.folk == 0 and not p.data.has("sev") and p.hp > 0.0).size()
 	t.ok(n1 < n0, "постройка пострадала: %d -> %d" % [n0, n1])
 	if is_instance_valid(bad) and bad.brain:
-		P.yaw = atan2(out.x, out.z)
+		await t.put(bad.global_position + (bad.global_position - c).normalized() * 3.5 + Vector3(0, 0.4, 0))
 		await t.aim(bad.global_position + Vector3(0, 1.0, 0))
 		await t.sec(0.3)
 		await t.shot("v_caught")
@@ -82,6 +82,7 @@ func _feud(t: Node, v: Dictionary) -> void:
 		if bad.brain:
 			bad.brain.set("run", false)
 			bad.brain.set("quota", 0)
+			bad.set_physics_process(false)
 			await t.put(bad.global_position + Vector3(1.2, 0.3, 0))
 			P.bag.slots[0] = {"id": "bread", "n": 2}
 			P.bag.sel = 0
@@ -89,8 +90,9 @@ func _feud(t: Node, v: Dictionary) -> void:
 			await t.aim(bad.global_position + Vector3(0, 1.1, 0))
 			print("    ", t.names())
 			await t.do("Помириться")
+			bad.set_physics_process(true)
 			await t.sec(0.5)
-			t.ok((v.feuds as Array).is_empty(), "помирились хлебом")
+			t.ok((v.feuds as Array).is_empty(), "помирились хлебом: %s" % [v.feuds])
 
 
 func _war(t: Node, v: Dictionary) -> void:
