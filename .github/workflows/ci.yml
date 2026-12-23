@@ -1,0 +1,139 @@
+name: Сборка
+
+on:
+  pull_request:
+    branches: [develop, release]
+  push:
+    branches: [develop, release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # С pipefail: ошибка внутри конвейера не теряется.
+
+jobs:
+  core:
+    name: Ядро и стиль
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Версия одна во всех файлах
+        run: python3 tools/version.py check
+
+      - name: Стиль C++
+        run: git ls-files '*.cpp' '*.hpp' | xargs clang-format-18 --dry-run -Werror
+
+      - name: Сборка и проверки ядра
+        run: |
+          cmake --preset core
+          cmake --build --preset core
+          ctest --preset core
+
+  app:
+    name: Приложение
+    needs: core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/platform/android/debug.keystore
+      GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+      GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Кэш Godot
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ hashFiles('tools/ci/install_godot.sh') }}
+
+      - name: Кэш связки
+        uses: actions/cache@v6
+        with:
+          path: |
+            build/bridge-linux
+            build/bridge-android-release
+          key: bridge-${{ hashFiles('cmake/**', 'CMakeLists.txt', 'CMakePresets.json') }}
+
+      - name: Кэш моделей, звуков и картинок
+        id: art
+        uses: actions/cache@v6
+        with:
+          path: |
+            build/assets
+            game/assets
+            game/icon.png
+            game/icons_app
+          key: art-${{ hashFiles('tools/art/**', 'tools/audio/**', 'tools/assets.sh', 'game/tools/**', 'game/shaders/**', 'game/src/defs/items.gd', 'game/src/life/blueprint.gd') }}
+
+      - name: Godot
+        run: |
+          tools/ci/install_godot.sh "$HOME/godot"
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+
+      - name: Связка для Linux и Android
+        run: |
+          for preset in bridge-linux bridge-android-release; do
+            cmake --preset "$preset"
+            cmake --build --preset "$preset"
+          done
+
+      - name: Виртуальный экран
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q mesa-vulkan-drivers xvfb ffmpeg libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1
+
+      - uses: actions/setup-python@v6
+        if: steps.art.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.13'
+
+      - name: Модели, звуки и картинки
+        if: steps.art.outputs.cache-hit != 'true'
+        run: |
+          pip install -q bpy==5.3.1 numpy scipy
+          tools/assets.sh models
+          tools/assets.sh audio
+          tools/assets.sh pictures
+
+      - name: Импорт проекта
+        # Godot 4.7 падает на выходе, если впервые находит GDExtension во время импорта.
+        # Поэтому библиотека записана в список заранее.
+        run: |
+          mkdir -p game/.godot
+          echo 'res://native/builto.gdextension' > game/.godot/extension_list.cfg
+          godot --headless --path game --import
+          godot --headless --path game --script res://tests/load_all.gd
+
+      - name: Автопрогоны
+        run: tools/ci/play.sh start build dig sail misc life save ui menu
+
+      - name: APK
+        run: |
+          mkdir -p out
+          version="$(python3 tools/version.py show)"
+          apk="$PWD/out/Builto-$version.apk"
+          godot --headless --path game --export-release Android "$apk"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -E '^(package|sdkVersion|targetSdkVersion|application-label:|native-code)'
+          unzip -l "$apk" | grep 'lib/arm64-v8a/libbuilto'
+          "$tools/zipalign" -c -P 16 4 "$apk"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: builto
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14
