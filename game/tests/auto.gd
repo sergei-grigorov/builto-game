@@ -35,6 +35,7 @@ func begin(seed_v: int, dir := "") -> void:
 	game = Game.new()
 	add_child(game)
 	game.auto = true
+	Options._wait = 1e9  # на снимках картинка всегда полная
 	game.start(dir, "Проверка", seed_v)
 	P = G.player
 	var t := Time.get_ticks_msec()

@@ -128,6 +128,12 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(B.parts.size() < n0 - 2, "ядро пробило стену: минус %d" % (n0 - B.parts.size()))
 	# Верфь: лодка на двух бревнах-стапелях.
 	var y: Vector3 = t.ground(o.x + 14, o.z + 12)
+	# На месте верфи деревьев быть не должно.
+	for k: Vector2i in G.flora._near:
+		for it: Dictionary in G.flora._near[k].items:
+			if it.p.distance_to(y) < 9.0:
+				G.flora.gone[it.id] = 0
+	G.flora.refresh_season()
 	for z: float in [-1.4, 1.4]:
 		B.add("log", Transform3D(Basis.IDENTITY, y + Vector3(0, 0.14, z)), Vector3(3.4, 0.32, 0.32))
 	var helm := -1
