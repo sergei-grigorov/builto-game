@@ -421,7 +421,7 @@ func _recipe_info() -> void:
 	var n := Kit.wrap(str(d.n) + (" ×%d" % int(r.n) if int(r.n) > 1 else ""), 21)
 	n.add_theme_font_override("font", Kit.font())
 	v.add_child(n)
-	v.add_child(Kit.label("%s, есть: %d" % [PLACE[r.at], G.player.bag.count(r.out)], 15, Kit.GREEN if near.has(r.at) else Color("ffb1a4")))
+	v.add_child(Kit.label("%s, есть: %d" % [PLACE[r.at], G.player.bag.count(r.out)], 15, Kit.GREEN if near.has(r.at) else Kit.BAD))
 	_info.add_child(Kit.wrap(Tips.about({"id": r.out, "n": 1}), 15, Color(Kit.IV, 0.8)))
 	for k: String in r.need:
 		var c := G.player.bag.count(k)
@@ -437,27 +437,25 @@ func _recipe_info() -> void:
 		var nm := Kit.label(Items.title(k), 17)
 		nm.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(nm)
-		row.add_child(Kit.label("%d / %d" % [c, need], 17, Kit.GREEN if c >= need else Color("ffb1a4"), true))
+		row.add_child(Kit.label("%d / %d" % [c, need], 17, Kit.GREEN if c >= need else Kit.BAD, true))
 	if r.has("tool"):
 		var ok := not G.player.bag.tool_of(r.tool).is_empty()
-		_info.add_child(Kit.label("Инструмент: " + {"axe": "топор", "saw": "пила", "knife": "нож", "pick": "кирка", "hammer": "молоток"}.get(r.tool, r.tool), 16, Kit.GREEN if ok else Color("ffb1a4")))
+		_info.add_child(Kit.label("Инструмент: " + {"axe": "топор", "saw": "пила", "knife": "нож", "pick": "кирка", "hammer": "молоток"}.get(r.tool, r.tool), 16, Kit.GREEN if ok else Kit.BAD))
 	if r.get("near_fire", false):
-		_info.add_child(Kit.label("Рядом с горящим огнём", 16, Kit.GREEN if near.has("fire") else Color("ffb1a4")))
+		_info.add_child(Kit.label("Рядом с горящим огнём", 16, Kit.GREEN if near.has("fire") else Kit.BAD))
 	if r.get("sea", false):
-		_info.add_child(Kit.label("Вода нужна морская", 16, Kit.GREEN if _sea_water() else Color("ffb1a4")))
+		_info.add_child(Kit.label("Вода нужна морская", 16, Kit.GREEN if _sea_water() else Kit.BAD))
 	_info.add_child(Kit.spacer())
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
 	_bar.custom_minimum_size = Vector2(0, 8)
-	_bar.add_theme_stylebox_override("background", Kit.box(Color(1, 1, 1, 0.10), 4, 0))
+	_bar.add_theme_stylebox_override("background", Kit.box(Kit.DARK, 4, 0))
 	_bar.add_theme_stylebox_override("fill", Kit.box(Kit.AC, 4, 0))
 	_info.add_child(_bar)
 	_go = Kit.button("Сделать", _start, true)
 	_go.custom_minimum_size = Vector2(0, 62)
 	_go.disabled = _missing(r, near) > 0
-	if _go.disabled:
-		_go.add_theme_stylebox_override("disabled", Kit.box(Color(1, 1, 1, 0.06), 16, 12))
 	_info.add_child(_go)
 
 

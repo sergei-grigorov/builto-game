@@ -1,21 +1,38 @@
 class_name SettingsBox
 extends VBoxContainer
-## Настройки: картинка, управление, звук. Работают сразу.
+## Настройки: картинка, управление, звук. Работают сразу. Справа вверху - показатели для отчёта.
+
+var _stats: Label
+var _tick := 0.0
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 12)
-	add_child(Kit.label("Настройки", 22, Kit.IV, true))
+	add_theme_constant_override("separation", 6)
+	var top := HBoxContainer.new()
+	add_child(top)
+	top.add_child(Kit.label("Настройки", 22, Kit.IV, true))
+	top.add_child(Kit.spacer())
+	_stats = Kit.label("", 12, Color(Kit.IV, 0.75))
+	_stats.size_flags_vertical = SIZE_SHRINK_CENTER
+	top.add_child(_stats)
 	_pick("Качество", "quality", [["Легко", 0], ["Средне", 1], ["Красиво", 2]])
-	_pick("Чёткость", "scale", [["Сама", 0.0], ["50%", 0.5], ["75%", 0.75], ["100%", 1.0]])
+	_pick("Чёткость", "scale", [["Сама", 0.0], ["75%", 0.75], ["90%", 0.9], ["100%", 1.0]])
 	_pick("Трава", "grass", [["Нет", 0], ["Мало", 1], ["Средне", 2], ["Густо", 3]])
 	_pick("Кадры", "fps", [["30", 30], ["60", 60]])
 	_pick("Тени", "shadows", [["Нет", false], ["Есть", true]])
+	_pick("Контуры", "ink", [["Нет", false], ["Есть", true]])
 	_pick("Подсказки", "tips", [["Нет", false], ["Есть", true]])
 	_pick("Касание мира", "tap", [["Ничего", false], ["Действие", true]])
 	_slide("Чувствительность", "sens", 0.4, 2.2)
 	_slide("Звуки", "sound", 0.0, 1.0)
 	_slide("Музыка", "music", 0.0, 1.0)
+
+
+func _process(dt: float) -> void:
+	_tick -= dt
+	if _tick < 0.0:
+		_tick = 0.5
+		_stats.text = Options.stats()
 
 
 func _row(name: String) -> HBoxContainer:
@@ -46,8 +63,7 @@ func _pick(name: String, key: String, opts: Array) -> void:
 
 
 func _mark(b: Button, on: bool) -> void:
-	b.add_theme_stylebox_override("normal", Kit.box(Kit.AC if on else Color(1, 1, 1, 0.10), 13, 8))
-	b.add_theme_color_override("font_color", Kit.INK if on else Kit.IV)
+	Kit.mark(b, on, 8)
 
 
 func _slide(name: String, key: String, lo: float, hi: float) -> void:

@@ -196,12 +196,12 @@ func _trade() -> void:
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ic.mouse_filter = MOUSE_FILTER_IGNORE
 			row.add_child(ic)
-			var n := Kit.label("%s ×%d" % [Items.title(id), ids[id]], 15)
+			var n := Kit.label("%s ×%d" % [Items.title(id), ids[id]], 15, Kit.BROWN)
 			n.size_flags_horizontal = SIZE_EXPAND_FILL
 			n.clip_text = true
 			n.mouse_filter = MOUSE_FILTER_IGNORE
 			row.add_child(n)
-			row.add_child(Kit.label(str(cost), 18, Kit.AC, true))
+			row.add_child(Kit.label(str(cost), 18, Color("a3541a"), true))
 			l.add_child(r)
 		if ids.is_empty():
 			l.add_child(Kit.wrap("Сегодня пусто" if s == 0 else "В рюкзаке нет ничего на продажу", 15, Color(Kit.IV, 0.6)))

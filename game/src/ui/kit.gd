@@ -3,6 +3,9 @@ class_name Kit
 
 const IV := Color(0.98, 0.96, 0.90)
 const INK := Color(0.13, 0.11, 0.09)
+const BROWN := Color("4a2a12")  # надписи по светлому дереву
+const DARK := Color("2e1a0c")
+const BAD := Color("ffb9a6")  # красноватое по тёмному дереву
 const AC := Color(0.96, 0.70, 0.28)
 const RED := Color(0.95, 0.36, 0.32)
 const GREEN := Color(0.62, 0.84, 0.40)
@@ -11,6 +14,7 @@ const BLUE := Color(0.46, 0.74, 0.92)
 static var _font: Font
 static var _bold: Font
 static var _boxes: Dictionary = {}
+static var _pics: Dictionary = {}
 
 
 static func font(bold := true) -> Font:
@@ -39,6 +43,30 @@ static func box(c: Color, r := 16.0, pad := 12.0, border := 0.0, bc := Color.WHI
 	return s
 
 
+## Деревянные детали: panel - доски в рамке, plate, plate_on, plate_off - кнопки, field - выемка,
+## cell, cell_on, cell_dim - ячейки.
+static func wood(name: String, pad := 12.0, alpha := 1.0) -> Plank:
+	var k := "%s,%s,%s" % [name, pad, snappedf(alpha, 0.05)]
+	if not _boxes.has(k):
+		var s := Plank.make("frame", 54, pad, true) if name == "panel" else Plank.make(name, 44 if name.begins_with("cell") else 36, pad)
+		s.tint = Color(1, 1, 1, snappedf(alpha, 0.05))
+		_boxes[k] = s
+	return _boxes[k]
+
+
+static func pic(name: String) -> Texture2D:
+	if not _pics.has(name):
+		_pics[name] = load("res://assets/ui/%s.png" % name)
+	return _pics[name]
+
+
+## Картинка центром в точку; k - во сколько раз меньше исходной.
+static func put(c: CanvasItem, name: String, p: Vector2, k := 0.5, col := Color.WHITE) -> void:
+	var t := pic(name)
+	var s := t.get_size() * k
+	c.draw_texture_rect(t, Rect2(p - s * 0.5, s), false, col)
+
+
 static func theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font(false)
@@ -47,41 +75,36 @@ static func theme() -> Theme:
 	for c: String in ["Button", "OptionButton"]:
 		t.set_font("font", c, font())
 		t.set_font_size("font_size", c, 18)
-		t.set_stylebox("normal", c, box(Color(1, 1, 1, 0.10), 14, 12))
-		t.set_stylebox("hover", c, box(Color(1, 1, 1, 0.13), 14, 12))
-		t.set_stylebox("pressed", c, box(Color(AC, 0.9), 14, 12))
-		t.set_stylebox("disabled", c, box(Color(1, 1, 1, 0.04), 14, 12))
+		t.set_stylebox("normal", c, wood("plate", 13))
+		t.set_stylebox("hover", c, wood("plate", 13))
+		t.set_stylebox("pressed", c, wood("plate_on", 13))
+		t.set_stylebox("disabled", c, wood("plate_off", 13))
 		t.set_stylebox("focus", c, StyleBoxEmpty.new())
-		t.set_color("font_color", c, IV)
-		t.set_color("font_hover_color", c, IV)
-		t.set_color("font_pressed_color", c, INK)
-		t.set_color("font_disabled_color", c, Color(IV, 0.35))
+		t.set_color("font_color", c, BROWN)
+		t.set_color("font_hover_color", c, BROWN)
+		t.set_color("font_pressed_color", c, BROWN)
+		t.set_color("font_hover_pressed_color", c, BROWN)
+		t.set_color("font_disabled_color", c, Color(IV, 0.62))
 	for c: String in ["LineEdit", "TextEdit"]:
-		t.set_stylebox("normal", c, box(Color(0, 0, 0, 0.30), 12, 12))
-		t.set_stylebox("focus", c, box(Color(0, 0, 0, 0.30), 12, 12, 2, AC))
+		t.set_stylebox("normal", c, wood("field", 14))
+		t.set_stylebox("focus", c, wood("field", 14))
 		t.set_color("font_color", c, IV)
-		t.set_color("font_placeholder_color", c, Color(IV, 0.4))
+		t.set_color("font_placeholder_color", c, Color(IV, 0.5))
+		t.set_color("caret_color", c, AC)
 		t.set_font_size("font_size", c, 20)
-	t.set_stylebox("panel", "PanelContainer", box(Color(INK, 0.86), 22, 18))
+	t.set_stylebox("panel", "PanelContainer", wood("panel", 24))
 	t.set_stylebox("grabber_area", "HSlider", box(AC, 5, 0))
 	t.set_stylebox("grabber_area_highlight", "HSlider", box(AC, 5, 0))
-	var sl := box(Color(1, 1, 1, 0.16), 5, 0)
-	sl.content_margin_top = 5
-	sl.content_margin_bottom = 5
+	var sl := box(DARK, 5, 0)
+	sl.content_margin_top = 6
+	sl.content_margin_bottom = 6
 	t.set_stylebox("slider", "HSlider", sl)
-	var gi := GradientTexture2D.new()
-	gi.width = 34
-	gi.height = 34
-	gi.fill = GradientTexture2D.FILL_RADIAL
-	gi.fill_from = Vector2(0.5, 0.5)
-	gi.fill_to = Vector2(0.5, 0.0)
-	var g := Gradient.new()
-	g.colors = PackedColorArray([IV, IV, Color(IV, 0)])
-	g.offsets = PackedFloat32Array([0.0, 0.86, 0.97])
-	gi.gradient = g
+	var im := pic("round").get_image()
+	im.resize(40, 40, Image.INTERPOLATE_LANCZOS)
+	var knob := ImageTexture.create_from_image(im)
 	for n: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
-		t.set_icon(n, "HSlider", gi)
-	var sb := box(Color(1, 1, 1, 0.22), 4, 0)
+		t.set_icon(n, "HSlider", knob)
+	var sb := box(Color("d9b27a"), 4, 0)
 	for n: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		t.set_stylebox(n, "VScrollBar", sb)
 	var se := StyleBoxEmpty.new()
@@ -112,16 +135,28 @@ static func button(text: String, fn: Callable, main := false) -> Button:
 	b.custom_minimum_size = Vector2(0, 52)
 	b.focus_mode = Control.FOCUS_NONE
 	if main:
-		b.add_theme_stylebox_override("normal", box(AC, 16, 12))
-		b.add_theme_stylebox_override("hover", box(AC.lightened(0.08), 16, 12))
-		b.add_theme_stylebox_override("pressed", box(AC.darkened(0.12), 16, 12))
-		b.add_theme_color_override("font_color", INK)
-		b.add_theme_color_override("font_hover_color", INK)
+		mark(b, true)
 	b.pressed.connect(func() -> void:
 		if G.snd:
 			G.snd.ui("ui", -8.0)
 		fn.call())
 	return b
+
+
+## Выбранная кнопка - золотистая.
+static func mark(b: Button, on: bool, pad := 13.0) -> void:
+	for n: String in ["normal", "hover"]:
+		b.add_theme_stylebox_override(n, wood("plate_on" if on else "plate", pad))
+
+
+## Полоска: выемка и заливка.
+static func gauge(c: CanvasItem, r: Rect2, v: float, col: Color) -> void:
+	var h := r.size.y
+	c.draw_style_box(box(DARK, h * 0.5, 0), r)
+	var q := r.grow(-2.0)
+	if v > 0.0:
+		c.draw_style_box(box(col, q.size.y * 0.5, 0), Rect2(q.position, Vector2(maxf(q.size.y, q.size.x * clampf(v, 0.0, 1.0)), q.size.y)))
+		c.draw_style_box(box(Color(1, 1, 1, 0.30), 2, 0), Rect2(q.position + Vector2(q.size.y * 0.4, 1.5), Vector2(maxf(1.0, q.size.x * clampf(v, 0.0, 1.0) - q.size.y * 0.8), 2)))
 
 
 static func clear(n: Node) -> void:

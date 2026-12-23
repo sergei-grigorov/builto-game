@@ -25,19 +25,16 @@ func _ready() -> void:
 			_mpp = clampf(_mpp * float(q[1]), 1.0, 12.0)
 			queue_redraw())
 		b.custom_minimum_size = Vector2(56, 56)
-		b.add_theme_stylebox_override("normal", Kit.box(Color(Kit.INK, 0.8), 16, 8))
 		v.add_child(b)
 	var m := Kit.button("Метка", func() -> void:
 		G.game.marks.append([_c.x, _c.y])
 		queue_redraw())
-	m.add_theme_stylebox_override("normal", Kit.box(Color(Kit.INK, 0.8), 16, 8))
 	v.add_child(m)
 	var x := Kit.button("Убрать", func() -> void:
 		for q: Array in G.game.marks.duplicate():
 			if Vector2(q[0], q[1]).distance_to(_c) < 14.0 * _mpp:
 				G.game.marks.erase(q)
 		queue_redraw())
-	x.add_theme_stylebox_override("normal", Kit.box(Color(Kit.INK, 0.8), 16, 8))
 	v.add_child(x)
 
 
