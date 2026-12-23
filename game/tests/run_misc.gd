@@ -152,10 +152,13 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(v._room > 0.8, "корпус цел: %.1f м3" % v._room)
 	# Достройка на судне и паровая машина.
 	t.hold("frame_steam")
-	await t.put(v.global_position + Vector3(2.0, 0.6, 0.3))
+	await t.put(v.global_position + Vector3(2.7, 0.6, 0.3))
 	await t.aim(v.global_transform * Vector3(0, -0.4, 0.2))
 	print("    ", t.names())
+	print("    план ", P.acts._plan.get("target"), " ", P.acts._plan.get("xf"), " судно ", v.global_position)
 	await t.do("Поставить")
+	await t.sec(0.3)
+	print("    есть на земле ", B.parts.values().filter(func(q: Build.Piece) -> bool: return q.item == "frame_steam").size(), " рука ", P.bag.hand())
 	var e: Build.Piece = null
 	for q in v.parts:
 		if q.item == "frame_steam":

@@ -27,8 +27,12 @@ func run(t: Node, seed_v: int) -> void:
 	for i in 4:
 		G.build.add("log", Transform3D(Basis.IDENTITY, c + Vector3(-5, 0.16 + i * 0.3, 0)), Vector3(4, 0.32, 0.32), {"nail": true}, true)
 	await t.sec(1.0)
+	b.freeze = true
 	await t.put(b.global_position + Vector3(0, 0.2, 1.7))
-	await t.aim(b.global_position)
+	await t.aim(b.global_position + Vector3(0, 0.1, 0))
+	print("    луч ", P.acts.hit.get("collider"), " ", P.acts.hit.get("position"), " глаз ", P.eye(), " слой ", b.collision_layer, " видно ", b.visible, " st ", b.st)
+	await t.shot("q_log")
+	print("    бревно ", b.global_position, " игрок ", P.global_position, " земля ", G.world.top(b.global_position.x, b.global_position.z))
 	print("    ", t.names())
 	await t.do("Поджечь")
 	t.ok(G.fires.wild.has(b), "бревно горит")

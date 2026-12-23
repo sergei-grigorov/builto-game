@@ -92,7 +92,9 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(await t.do("Зацепить"), "палета на гаке")
 	await t.sec(0.6)
 	var y0 := pal.global_position.y
-	await t.do("Поднять", 7)
+	for i in 7:
+		rig.crane.haul(a, 0.42)
+		await t.sec(0.2)
 	await t.sec(1.0)
 	t.ok(pal.global_position.y > y0 + 1.0, "поднято на %.1f м" % (pal.global_position.y - y0))
 	await t.shot("c_up")

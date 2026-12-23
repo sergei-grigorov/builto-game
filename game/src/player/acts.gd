@@ -1825,6 +1825,9 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		_o_mode()
 		label = Items.title(h.id) + "\n" + str(_plan.why) + "\nУйдёт досок: %d, клиньев: %d" % [int(_plan.cost), int(_plan.cost)]
 		return
+	if h.id in Rig.SOFT:
+		label = _plan_bad if _plan_bad != "" else Items.title(h.id)
+		return
 	list.append(act("Повернуть", "@turn", "", 0.0, func() -> void: turn = fposmod(turn + (15.0 if free else 90.0 if _plan.target else 45.0), 360.0)))
 	if _plan.has("yard"):
 		if h.id in ["plank", "plank_dark", "beam", "log", "log_clean", "log_birch"]:

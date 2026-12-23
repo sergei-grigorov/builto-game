@@ -198,6 +198,9 @@ static func helps(id: String, t: Build.Piece) -> bool:
 		return true
 	if t == null or not (t.data.has("keel") or t.data.get("form", "") == "keel"):
 		return id in ["rib", "mast"]
+	# К стойке надстройки доски и балки ложатся как в доме: стеной, обвязкой, крышей.
+	if t.data.get("beam", "") == "post" and not id in ["rib", "mast"]:
+		return false
 	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "sandbag", "ropeladder", "hatchnet"] or id in Fittings.FIGURES or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
 
 
@@ -465,7 +468,7 @@ static func _plan_beam(s: Ship, q: Vector3, st: Dictionary, me: Vector3) -> Dict
 	if absf(z) > b - 0.05:
 		z = signf(z) * floorf((b - 0.05) / 0.5) * 0.5
 	var foot := Shaped.rise_at(rib.data, z) + 0.1
-	if q.y - Shaped.KEEL.x * 0.5 > top - 0.35:
+	if q.y - Shaped.KEEL.x * 0.5 > top - 0.35 and absf(q.z) > Shaped.breadth(rib.data, top) - 0.45:
 		# На самой кромке борта: стойка надстройки продолжает ветвь шпангоута.
 		z = signf(q.z) * (Shaped.breadth(rib.data, top) - th * 0.5 - 0.03)
 		foot = top - 0.45
@@ -477,8 +480,11 @@ static func _plan_beam(s: Ship, q: Vector3, st: Dictionary, me: Vector3) -> Dict
 			on = maxf(on, float(p.data.y))
 	if on > 0.0 and me.y > on:
 		why = "Стойка надстройки: сквозь палубу до шпангоута, над палубой %s м" % G.fmt(maxf(0.0, head - on))
-		if head - on < 1.0:
-			return _no(s, "Коротка: над палубой выйдет меньше метра. Возьми бревно длиннее")
+		if head - on < 1.6:
+			# До киля не достаёт: врубаем в палубу над самым шпангоутом.
+			foot = on - 0.4
+			head = foot + full
+			why = "Стойка надстройки: врублена в палубу над шпангоутом, высота %s м" % G.fmt(head - on)
 	for p in s.masts:
 		if p.data.get("beam", "") == "post" and absf(float(p.data.x) - float(rib.data.x)) < 0.1 and absf(float(p.data.z) - z) < 0.3:
 			return _no(s, "Стойка здесь уже есть")
