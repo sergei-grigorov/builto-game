@@ -11,6 +11,8 @@ static func make(p: Build.Piece) -> Fixture:
 	var f := Fixture.new()
 	f.piece = p
 	f.transform = p.xf
+	if p.fix == "lashed":
+		Cargo.lashed_view(p, f)
 	return f
 
 

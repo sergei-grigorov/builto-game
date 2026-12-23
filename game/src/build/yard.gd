@@ -140,7 +140,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 					s.trims.append(p)
 				"bulk":
 					s.bulks.append(p)
-				"net", "hang", "rudder", "ballast", "bag":
+				"net", "hang", "rudder", "ballast", "bag", "grate":
 					s.other.append(p)
 				"deck":
 					s.decks.append(p)
@@ -194,7 +194,7 @@ static func helps(id: String, t: Build.Piece) -> bool:
 		return true
 	if t == null or not (t.data.has("keel") or t.data.get("form", "") == "keel"):
 		return id in ["rib", "mast"]
-	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "sandbag", "ropeladder"] or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
+	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "sandbag", "ropeladder", "hatchnet"] or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
 
 
 static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:
@@ -220,6 +220,8 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 		return {}
 	var inside := _inside(s, me)
 	match str(st.id):
+		"hatchnet":
+			return _finish(plan_grate(s, q), t, st)
 		"sandbag":
 			return _finish(_plan_bag(s, q), t, st)
 		"rope", "ropeladder":
@@ -527,6 +529,45 @@ static func _plan_bag(s: Ship, q: Vector3) -> Dictionary:
 	var at: Vector3 = best[0]
 	var side := signf(at.z) if absf(at.z) > 0.05 else 1.0
 	return {"xf": s.xf * Transform3D(Basis(Vector3.UP, fmod(at.x, 0.6)), at - Vector3(0, 0.12, 0.16 * side)), "size": Vector3(0.75, 0.34, 0.4), "data": {"form": "bag", "keel": s.rid, "x": at.x, "y": at.y, "z": at.z}, "why": "Заткнуть пробоину: %s м²" % G.fmt(best[1])}
+
+
+## Сетка люка: ложится на все полосы палубы, которые здесь не настелены.
+static func plan_grate(s: Ship, q: Vector3) -> Dictionary:
+	var y := q.y - Shaped.KEEL.x * 0.5
+	var near := 0.7
+	var at := -1.0
+	for p in s.decks:
+		if absf(float(p.data.y) - y) < near:
+			near = absf(float(p.data.y) - y)
+			at = float(p.data.y)
+	if at < 0.0:
+		return _no(s, "Сетку кладут на проём в палубе")
+	for p in s.other:
+		if p.data.form == "grate" and absf(float(p.data.y) - at) < 0.2 and absf(float(p.data.x) - q.x) < 1.4:
+			return _no(s, "Люк уже закрыт")
+	var m := strips(s)
+	var i := _segment(s, q.x)
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for k in range(maxi(0, i - 1), mini(s.stations.size() - 1, i + 2)):
+		for j in m:
+			var r := deck_at(s, k, at, j, m, clampf(q.x, s.stations[k].x, s.stations[k + 1].x))
+			if r.is_empty():
+				continue
+			var t := s.xf.affine_inverse() * (r.xf as Transform3D)
+			var half := Vector3(r.size.x, 0, r.size.z) * 0.5
+			var a := t.origin - half
+			var b := t.origin + half
+			if absf(t.origin.x - q.x) > r.size.x * 0.5 + 0.9 or absf(t.origin.z - q.z) > r.size.z * 0.5 + 0.9 or r.size.z < 0.3:
+				continue
+			lo = lo.min(a)
+			hi = hi.max(b)
+	if lo.x > hi.x or hi.x - lo.x < 0.5 or hi.z - lo.z < 0.4:
+		return _no(s, "Здесь нет открытого люка")
+	if hi.x - lo.x > 3.4 or hi.z - lo.z > 3.4:
+		return _no(s, "Проём слишком велик: настели палубу по краям")
+	var c := (lo + hi) * 0.5
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(c.x, Shaped.KEEL.x * 0.5 + at + 0.05, c.z)), "size": Vector3(hi.x - lo.x + 0.16, 0.10, hi.z - lo.z + 0.16), "data": {"form": "grate", "keel": s.rid, "x": c.x, "y": at}, "why": "Сетка на люк трюма. Тяжёлая: снимают её краном"}
 
 
 static func _plan_rudder(s: Ship, _q: Vector3) -> Dictionary:

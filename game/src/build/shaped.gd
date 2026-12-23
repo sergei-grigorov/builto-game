@@ -276,6 +276,8 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			_ballast(s, data)
 		"bag":
 			_bag(s, data)
+		"grate":
+			Props.lattice(s, size.x, size.z, 0.05)
 	if data.has("paint"):
 		# Краска ложится поверх рисунка дерева.
 		var c := Color(str(data.paint))
@@ -570,7 +572,7 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 				out.append(_hull_of(c, c + Vector3(0, DOOR.y, 0), turn * Vector3(0.03, 0, 0), turn * Vector3(0, 0, DOOR.x * 0.5)))
 		"net", "hang":
 			pass  # по ним лезут, а не упираются
-		"rudder", "ballast", "bag":
+		"rudder", "ballast", "bag", "grate":
 			var b := BoxShape3D.new()
 			b.size = p.size
 			if p.data.form == "rudder":
@@ -617,4 +619,6 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return 0.04 * float(data.get("k", 5))  # 60 кг на камень
 		"bag":
 			return 0.8
+		"grate":
+			return 0.12
 	return size.x * size.z * THICK

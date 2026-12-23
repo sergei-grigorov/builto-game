@@ -74,6 +74,9 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	if real:
 		var a := mi.mesh.get_aabb()
 		mi.position = -(a.position + a.size * 0.5) * mi.scale
+	if s.has("load"):
+		refresh_mass()
+		Cargo.show(s, self, size.y * 0.5)
 	continuous_cd = true
 	linear_damp = 0.15
 	angular_damp = 1.2
@@ -145,6 +148,10 @@ func _bump(_b: Node) -> void:
 	var v := linear_velocity.length()
 	if v > 1.5:
 		G.snd.at("thud", global_position, clampf(-12.0 + v * 2.0, -12.0, 3.0))
+
+
+func refresh_mass() -> void:
+	mass = clampf(Cargo.weight(st), 0.3, 320.0)
 
 
 func size() -> Vector3:

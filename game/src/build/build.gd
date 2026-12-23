@@ -60,6 +60,8 @@ func _props(p: Piece) -> Vector4:
 		# Остов судна гнуто-клеёный: его ломают топором, камнями и огнём, а не собственным весом.
 		var m := Shaped.volume(p.size, p.data) * float(s.rho)
 		return Vector4(maxf(m, 0.5), 1e8, 1e8, maxf(m * 12.0, 2000.0))
+	if p.data.has("st"):
+		return Vector4(Cargo.weight(p.data.st) + 1.0, 1e7, 1e7, 4000.0)
 	var vol := p.size.x * p.size.y * p.size.z
 	var mass: float = vol * float(s.rho) * fill
 	if d.get("c", "") == "home" or d.get("c", "") == "machine":
@@ -254,7 +256,7 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	b.shape_owner_set_transform(p.owner_id, p.xf)
 	r.map[p.owner_id] = p.id
 	r.dirty = true
-	if p.fix in ["lamp", "engine"]:
+	if p.fix in ["lamp", "engine", "lashed"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
 
@@ -275,7 +277,7 @@ func _redraw(k: Vector3i) -> void:
 	var forms := {}
 	for id: int in r.ids:
 		var p: Piece = parts[id]
-		if p.data.has("poly") or Rig.soft(p):
+		if p.data.has("poly") or Rig.soft(p) or p.fix == "lashed":
 			continue
 		if Shaped.of(p.data):
 			var g := int(p.data.get("keel", p.data.get("rid", 0)))

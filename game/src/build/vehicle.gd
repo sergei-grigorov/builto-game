@@ -223,7 +223,7 @@ func _shape(p: Build.Piece) -> void:
 		shape_owner_add_shape(p.owner_id, s)
 	shape_owner_set_transform(p.owner_id, p.xf)
 	_owner[p.owner_id] = p
-	if p.fix == "lamp":
+	if p.fix in ["lamp", "lashed"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
 
@@ -392,6 +392,26 @@ func flood(k: float) -> void:
 	bilge.total(self)
 
 
+## Шлюпка на палубе большого судна: стоит на своём месте и едет вместе с ним.
+var stowed: Vehicle = null
+var _berth := Transform3D.IDENTITY
+
+
+func stow(on: Vehicle) -> void:
+	if on == null:
+		if stowed:
+			remove_collision_exception_with(stowed)
+			stowed = null
+			freeze = false
+		return
+	stowed = on
+	_berth = on.global_transform.affine_inverse() * global_transform
+	add_collision_exception_with(on)
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = true
+	G.say("Лодка закреплена на палубе. Снять её можно тем же гаком", "ok")
+
+
 func still() -> bool:
 	return linear_velocity.length() < 1.2
 
@@ -448,7 +468,7 @@ func _measure() -> void:
 		if p.item == "ladder":
 			climbs.append(p)
 		var d := Items.get_def(p.item)
-		var vol: float = p.size.x * p.size.y * p.size.z
+		var vol: float = p.size.x * p.size.y * p.size.z if not p.data.has("st") and p.fix != "pulley" else 0.0
 		if d.part.get("real", false):
 			vol = w / 700.0
 		elif Shaped.of(p.data):
@@ -561,7 +581,7 @@ func _redraw() -> void:
 	var hewn := {}
 	var forms := {}
 	for p in parts:
-		if Rig.soft(p):
+		if Rig.soft(p) or p.fix == "lashed":
 			continue
 		if Shaped.of(p.data):
 			if p.data.form == "rudder":
@@ -647,6 +667,13 @@ func _physics_process(dt: float) -> void:
 		return
 	if _hull_dirty:
 		_measure()
+	if stowed:
+		if is_instance_valid(stowed) and not stowed.lost and not stowed.sunk:
+			global_transform = stowed.global_transform * _berth
+			linear_velocity = stowed.linear_velocity
+			return
+		stowed = null
+		freeze = false
 	if not G.terrain.loaded(global_position):
 		freeze = true
 		return
@@ -1089,7 +1116,7 @@ func save() -> Dictionary:
 		if p.nailed:
 			x.nail = true
 		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1)])
-	return {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "sunk": sunk, "parts": out}
+	return {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "sunk": sunk, "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
 
 
 static func restore(d: Dictionary) -> void:

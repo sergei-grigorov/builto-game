@@ -320,6 +320,8 @@ func _o_rest() -> void:
 func _o_rig(from: Vector3, dir: Vector3, id: String) -> bool:
 	var near: float = REACH if hit.is_empty() else (hit.position as Vector3).distance_to(from) + 0.12
 	var r := Rig.look_at_rig(from, dir, minf(near, REACH))
+	if id == "pulley" and Hoist.hang(self, from, r):
+		return true
 	if id == "rope":
 		var spot := {}
 		if not r.is_empty() and (r.p as Build.Piece).fix != "line":
@@ -723,6 +725,10 @@ func _o_loose(b: LooseItem) -> void:
 	var p := G.player
 	var st := b.st
 	var d := Items.get_def(st.id)
+	var lift := Hoist.holding(b)
+	if not lift.is_empty():
+		(lift.c as Hoist).options(self, lift.p)
+		return
 	var n := int(st.get("n", 1))
 	label = Items.title(st.id) + (" ×%d" % n if n > 1 else "")
 	if d.has("food"):
@@ -742,6 +748,14 @@ func _o_loose(b: LooseItem) -> void:
 			return
 		list.append(act("Поднять", "boulder", "take", 0.8, func() -> void: _lift(b.queue_free, b.st)))
 		return
+	if Cargo.is_cargo(st.id):
+		Cargo.options(self, b)
+	if hand_id() == "rope" and b.st.id != "rope" and (Cargo.weight(b.st) > 5.0 or b.size().length() > 0.7) and not Cargo.floor_of(b).is_empty():
+		list.append(act("Закрепить верёвкой", "rope", "put", 0.8, func() -> void: Cargo.lash(b)))
+	if Cargo.is_cargo(st.id):
+		return
+	if st.id == "hatchnet":
+		label += ": поднимай краном"
 	_o_heap(b)
 	var long: bool = not d.get("shape", false) and d.has("part") and d.part.stuff == "wood" and not d.part.get("real", false) and b.size().x > 0.7 and d.part.size.y > 0.15
 	if long:
@@ -1345,6 +1359,13 @@ func _o_piece(q: Build.Piece) -> void:
 			list.append(act("Выбить подпорку", id, "strike", 0.7, func() -> void:
 				G.snd.at("crack", at)
 				G.build.knock(q.id, p.look() * 1.5)))
+	if q.fix == "lashed":
+		label = "Привязано: %s, %d кг" % [Items.title(q.data.st.id).to_lower(), int(Cargo.weight(q.data.st))]
+		list.append(act("Отвязать", "rope", "take", 0.6, func() -> void: Cargo.untie(q)))
+		return
+	if q.data.get("form", "") == "grate":
+		label = "Сетка люка: тяжёлая, снимается краном"
+		return
 	if not q.data.has("poly") and q.fix != "":
 		_o_fixture(q)
 	elif q.item == "block" and q.v == null:
@@ -1705,7 +1726,8 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	var raw_use: bool = h.id in ["stick", "stone"] and not list.is_empty()
 	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free, pose, assist)
 	if not _plan.has("yard") and def.part.get("ship", false):
-		label = Items.title(h.id) + ": нужно судно на киле"
+		if h.id != "rope":
+			label = Items.title(h.id) + ": нужно судно на киле"
 		return
 	_plan_bad = G.build.check(h, _plan)
 	var real: bool = def.part.get("real", false)

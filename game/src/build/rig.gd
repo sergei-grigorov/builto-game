@@ -5,8 +5,8 @@ extends Node3D
 ## Что делает канат, решают его концы: середина реи - палуба: фал, поднимает парус; нок реи - палуба: брас,
 ## разворачивает её; конец гика - палуба: шкот, не даёт гику уйти далеко; мачта - борт: ванта, держит мачту.
 
-const SOFT: Array[String] = ["yard", "boom", "line"]  # без столкновений и без счёта нагрузок
-const ROLE: Dictionary = {"halyard": "Фал", "brace": "Брас", "sheet": "Шкот", "shroud": "Ванта", "steer": "Привод руля", "rope": "Канат"}
+const SOFT: Array[String] = ["yard", "boom", "line", "pulley"]  # без столкновений и без счёта нагрузок
+const ROLE: Dictionary = {"halyard": "Фал", "brace": "Брас", "sheet": "Шкот", "shroud": "Ванта", "steer": "Привод руля", "rope": "Канат", "fall": "Подъёмный канат"}
 const SWING := 0.96  # дальше реи мешают ванты
 const FREE := 1.45
 
@@ -16,6 +16,7 @@ static var _meshes: Dictionary = {}
 var spars: Array[Build.Piece] = []
 var lines: Array[Build.Piece] = []
 var dirty := true
+var crane: Hoist = Hoist.new(self)
 var _by: Dictionary = {}  # номер -> деталь
 var _views: Dictionary = {}  # деталь -> узлы
 var _flap := 0.0
@@ -54,11 +55,14 @@ func refresh() -> void:
 	_by.clear()
 	spars.clear()
 	lines.clear()
+	crane.pulleys.clear()
 	for p: Build.Piece in _pieces():
 		if p.data.has("rid"):
 			_by[int(p.data.rid)] = p
 		if p.fix == "line":
 			lines.append(p)
+		elif p.fix == "pulley":
+			crane.pulleys.append(p)
 		elif soft(p):
 			spars.append(p)
 	# Пропала мачта - падает и рея, пропала опора - падает канат.
@@ -68,6 +72,7 @@ func refresh() -> void:
 	for p in spars:
 		if p.fix == "yard":
 			p.data.rise = snappedf(maxf(0.0, _top(p) - pivot(p).y - 0.25), 0.01)
+	crane.refresh()
 	for p in lines.duplicate():
 		if not _by.has(int(p.data.a[0])) or not _by.has(int(p.data.b[0])):
 			_drop(p)
@@ -113,6 +118,8 @@ static func pivot(p: Build.Piece) -> Vector3:
 
 ## Как рея стоит сейчас: с поворотом и на той высоте, куда её поднял фал.
 static func now(p: Build.Piece) -> Transform3D:
+	if p.fix == "pulley":
+		return p.xf
 	var c := pivot(p)
 	var y := float(p.data.get("rise", 0.0)) * float(p.data.get("up", 0.0))
 	return Transform3D(Basis(Vector3.UP, float(p.data.get("turn", 0.0))), c + Vector3(0, y, 0)) * Transform3D(Basis.IDENTITY, -c) * p.xf
@@ -132,6 +139,8 @@ static func upright(p: Build.Piece) -> bool:
 
 func _role(p: Build.Piece) -> String:
 	var q: Array[Build.Piece] = [_by[int(p.data.a[0])], _by[int(p.data.b[0])]]
+	if q[0].fix == "pulley" or q[1].fix == "pulley":
+		return "fall"
 	for i in 2:
 		if q[i].item == "helm" and q[1 - i].data.get("form", "") == "rudder":
 			return "steer"
@@ -378,9 +387,9 @@ func _wind() -> Vector3:
 func _process(dt: float) -> void:
 	if dirty:
 		refresh()
-	if spars.is_empty() or G.player == null:
+	if spars.is_empty() and crane.pulleys.is_empty() or G.player == null:
 		return
-	var here := (get_parent() as Node3D).global_transform * pivot(spars[0])
+	var here := (get_parent() as Node3D).global_transform * (pivot(spars[0]) if not spars.is_empty() else crane.pulleys[0].xf.origin)
 	var far := here.distance_squared_to(G.player.global_position)
 	if far > 40000.0:
 		return
@@ -395,8 +404,14 @@ func _process(dt: float) -> void:
 		var loose := 0.05 * sin(_flap * 9.0 + p.size.x) * clampf(2.5 - absf(push), 0.0, 1.0) * clampf(w.length() * 0.3, 0.0, 1.0)
 		p.data.blow = lerpf(float(p.data.get("blow", 0.0)), full * signf(push) + loose, 1.0 - exp(-dt * 4.0))
 		_pose_spar(p, float(p.data.blow) if absf(float(p.data.blow)) > 0.02 else 0.02)
+	crane.pose(dt)
 	for p in lines:
 		_pose_line(p)
+
+
+func _physics_process(dt: float) -> void:
+	if not crane.pulleys.is_empty():
+		crane.pull(dt)
 
 
 ## Гик сам уходит под ветер, насколько пускает шкот.
@@ -445,12 +460,12 @@ static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary
 	var best := {}
 	var bd := reach
 	for r in hosts:
-		if r.dirty or r.spars.is_empty() and r.lines.is_empty():
+		if r.dirty or r.spars.is_empty() and r.lines.is_empty() and r.crane.pulleys.is_empty():
 			continue
 		var inv := (r.get_parent() as Node3D).global_transform.affine_inverse()
 		var o := inv * from
 		var v := inv.basis * dir
-		for p: Build.Piece in r.lines + r.spars:
+		for p: Build.Piece in r.lines + r.spars + r.crane.pulleys:
 			var a: Vector3
 			var b: Vector3
 			if p.fix == "line":
@@ -461,6 +476,9 @@ static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary
 					a = r.foot(p)
 					var o2 := pivot(r.spar_of(p))
 					b = Vector3(o2.x, r._top(r.spar_of(p)), o2.z)
+			elif p.fix == "pulley":
+				a = p.xf.origin
+				b = inv * (r.crane.state[p].at as Vector3) if p.data.has("len") else a - Vector3(0, 0.1, 0)
 			else:
 				var t := now(p)
 				a = t * Vector3(-p.size.x * 0.5, 0, 0)
@@ -468,7 +486,9 @@ static func look_at_rig(from: Vector3, dir: Vector3, reach: float) -> Dictionary
 			var q := Geometry3D.get_closest_points_between_segments(o, o + v * reach, a, b)
 			var d := q[0].distance_to(o)
 			var gap := q[0].distance_to(q[1])
-			if gap < (0.09 + d * 0.025 if p.fix == "line" else 0.14 + d * 0.02) and d < bd:
+			if p.fix == "pulley":
+				d -= 0.35  # блок важнее каната, который к нему привязан
+			if gap < (0.09 + d * 0.025 if p.fix == "line" else 0.17 + d * 0.03 if p.fix == "pulley" else 0.14 + d * 0.02) and d < bd:
 				bd = d
 				best = {"rig": r, "p": p, "at": q[1], "d": d}
 	return best
@@ -509,6 +529,9 @@ func title(p: Build.Piece) -> String:
 				return name + ": гик пускает на %d°" % int(rad_to_deg(float(s.data.get("sheet", 0.6))))
 			"shroud":
 				return name + ": держит мачту"
+			"fall":
+				var m: Build.Piece = crane.master(p)
+				return crane.title(m) if m else name
 			"steer":
 				return name + (" из железных тяг" if p.data.get("iron", false) else "")
 		return name
@@ -526,6 +549,10 @@ func title(p: Build.Piece) -> String:
 func line_acts(a: Acts, p: Build.Piece) -> void:
 	var s := spar_of(p)
 	match str(p.data.role):
+		"fall":
+			var m: Build.Piece = crane.master(p)
+			if m and m.data.has("len"):
+				crane.options(a, m)
 		"halyard":
 			if s.data.has("sail"):
 				var up := float(s.data.get("up", 0.0))
@@ -570,6 +597,9 @@ func options(a: Acts, r: Dictionary) -> void:
 	var b := G.player.bag
 	var id := a.hand_id()
 	a.label = title(p)
+	if p.fix == "pulley":
+		crane.options(a, p)
+		return
 	if p.fix == "line":
 		line_acts(a, p)
 		if id == "" or a.hand_kind() in ["knife", "axe"]:
@@ -619,7 +649,7 @@ func options(a: Acts, r: Dictionary) -> void:
 ## Деталь и место на ней в её осях.
 static func grab(p: Build.Piece, rig: Rig, at_local: Vector3) -> Dictionary:
 	var t := now(p) if soft(p) else p.xf
-	return {"p": p, "rig": rig, "e": t.affine_inverse() * at_local}
+	return {"p": p, "rig": rig, "e": Vector3.ZERO if p.fix == "pulley" else t.affine_inverse() * at_local}
 
 
 static func tie(a: Dictionary, b: Dictionary) -> String:

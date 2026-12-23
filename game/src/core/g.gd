@@ -235,6 +235,11 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 	if st.has("ore"):
 		mi.mesh = Ores.lump(st.ore)
 		return mi
+	if Props.has(st.id):
+		mi.mesh = Props.mesh(st.id)
+		if st.has("g"):
+			mi.scale = Vector3(float(st.g[0]) / 1.4, 1.0, float(st.g[1]) / 1.2)
+		return mi
 	if Ores.IDS.has(st.id):
 		mi.mesh = Ores.piece(st.id)
 		return mi
