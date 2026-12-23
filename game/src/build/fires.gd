@@ -86,7 +86,7 @@ func ignite_part(p: Build.Piece) -> void:
 		f.position = p.xf.basis.x * ((i + 0.5) / k - 0.5) * p.size.x
 		f.scale = Vector3.ONE * 1.3
 	if burning.size() < 4:
-		Glow.make(n, Color(1, 0.6, 0.25), 8.0, 2.4)
+		Glow.make(n, Color(1.0, 0.68, 0.40), 8.0, 2.4)
 	burning[p.id] = {"t": clampf(p.size.x * p.size.y * p.size.z * 160.0, 14.0, 60.0), "node": n}
 	G.snd.at("ignite", p.xf.origin)
 	if burning.size() == 1:

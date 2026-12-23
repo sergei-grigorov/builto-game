@@ -57,7 +57,7 @@ vec3 fires(vec3 p) {
 	vec3 c = glow0.rgb * a.x + glow1.rgb * a.y + glow2.rgb * a.z + glow3.rgb * a.w;
 	float k = min(a.x + a.y + a.z + a.w, 1.0) + 0.0001;
 	float r = 0.12 * clamp((k - 0.03) * 40.0, 0.0, 1.0) + 0.26 * clamp((k - 0.20) * 28.0, 0.0, 1.0) + 0.40 * clamp((k - 0.55) * 22.0, 0.0, 1.0);
-	return c / k * (r + 0.42 * k);
+	return c / k * (r + 0.42 * k) * 0.72;
 }
 
 /// Камера теней видит только слой 10; ей нужны не цвета, а высота того, что бросает тень.

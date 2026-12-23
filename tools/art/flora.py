@@ -10,13 +10,13 @@ from lib import Mesh, hx, n3, ss
 from sdf import Shape, cells, ell, smax, smin, surface
 
 BARK = {
-    "oak": 0xB0683C, "birch": 0xF4EFE4, "fir": 0x9A5A38, "pine": 0xC27646, "palm": 0xCD6D3B, "jungle": 0x8A6E48,
-    "acacia": 0x9C7446, "willow": 0x86703F, "dead": 0xA99A86,
+    "oak": 0xB47955, "birch": 0xF9F5EC, "fir": 0x9D694D, "pine": 0xC68861, "palm": 0xD1835A, "jungle": 0x8D7657,
+    "acacia": 0x9F7E59, "willow": 0x89774F, "dead": 0xACA090,
 }
 # Средний тон листвы; тень и свет из него делает шейдер.
 LEAF = {
-    "oak": 0x6F9E3C, "birch": 0x93AE40, "apple": 0x7BA63E, "con": 0x3E8258, "pine": 0x4F8E54, "palm": 0x58A83A,
-    "jungle": 0x4A9450, "acacia": 0x94A640, "willow": 0x93AC48, "bush": 0x6E9C3E,
+    "oak": 0x79A34C, "birch": 0x9BB352, "apple": 0x85AB4F, "con": 0x4A8661, "pine": 0x5A925F, "palm": 0x66AD4C,
+    "jungle": 0x57985C, "acacia": 0x9BAB51, "willow": 0x9BB159, "bush": 0x78A14D,
 }
 
 

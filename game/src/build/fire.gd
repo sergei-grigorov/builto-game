@@ -259,7 +259,7 @@ func _show(near: bool) -> void:
 		var k := clampf(0.55 + fuel / 500.0, 0.55, 1.25) * (0.8 + temp / 1400.0)
 		_flame.scale = Vector3(1, 1, 1) * k * 1.25
 		if _light == null:
-			_light = Glow.make(self, Color(1.0, 0.56, 0.24), 8.0, 1.0, Vector3(0, 0.75, 0))
+			_light = Glow.make(self, Color(1.0, 0.68, 0.40), 8.0, 1.0, Vector3(0, 0.75, 0))
 			_smoke = Fx.smoke(self, Vector3(0, 0.75, 0))
 			_hum = AudioStreamPlayer3D.new()
 			_hum.stream = G.snd.stream("loop_fire")

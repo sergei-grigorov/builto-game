@@ -290,8 +290,8 @@ func _apply() -> void:
 	shade += Vector3.ONE * _flash * 0.8
 	var cam_low := 0.0
 	var hor := Color("e2edc9").lerp(Color("ffd08a"), low * 0.9).lerp(Color("b9c6d0"), over * 0.85).lerp(Color("3d4d86"), night)
-	var mid := Color("37c1cc").lerp(Color("f2b48e"), low * 0.55).lerp(Color("9fb0bd"), over * 0.85).lerp(Color("22305f"), night)
-	var zen := Color("216dab").lerp(Color("6f9ad0"), low * 0.6).lerp(Color("7f92a2"), over * 0.85).lerp(Color("101a40"), night)
+	var mid := Color("5dbfcb").lerp(Color("f2b48e"), low * 0.55).lerp(Color("9fb0bd"), over * 0.85).lerp(Color("22305f"), night)
+	var zen := Color("3b79b0").lerp(Color("6f9ad0"), low * 0.6).lerp(Color("7f92a2"), over * 0.85).lerp(Color("101a40"), night)
 	var fog_c := hor.lerp(mid, 0.50)
 	var begin := lerpf(46.0, 3.0, fog)
 	var end := lerpf([330.0, 460.0, 620.0][clampi(G.opt.get("quality", 1), 0, 2)], 80.0, fog)
