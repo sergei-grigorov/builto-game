@@ -1,0 +1,126 @@
+class_name LooseItem
+extends RigidBody3D
+## Одна вещь на земле. Дерево плавает, камень тонет, тяжёлое на голову - больно.
+
+var st: Dictionary
+var _size: Vector3
+var _calm := 0.0
+var _density := 1.0
+var _wet := false
+var _probe := 0.0
+var notch: Dictionary = {}
+
+
+func setup(s: Dictionary, size: Vector3) -> void:
+	st = s
+	_size = size
+	collision_layer = G.LAYER_LOOSE
+	collision_mask = G.SOLID | G.LAYER_LOOSE
+	var d: Dictionary = Items.get_def(s.id)
+	var w := maxf(0.2, Items.weight({"id": s.id, "n": 1, "l": s.l} if s.has("l") else {"id": s.id, "n": 1}))
+	mass = clampf(w * (3.0 if s.has("l") else 1.0), 0.3, 220.0)
+	var stuff: String = d.part.stuff if d.has("part") else ("wood" if d.has("fuel") or d.has("food") else "stone")
+	_density = float(Items.STUFF[stuff].rho) / 1000.0 if stuff != "cloth" else 0.6
+	if d.c == "food" or s.id in ["bucket", "paddle", "torch"]:
+		_density = 0.75
+	var cs := CollisionShape3D.new()
+	if d.has("part") and d.part.get("round", false):
+		var c := CylinderShape3D.new()
+		c.radius = size.y * 0.47
+		c.height = size.x
+		cs.shape = c
+		cs.rotation.z = PI * 0.5
+	else:
+		var b := BoxShape3D.new()
+		b.size = size
+		cs.shape = b
+	add_child(cs)
+	var mi := G.item_model(s, self)
+	var real: bool = not str(d.m).begins_with("p_")
+	if real:
+		var a := mi.mesh.get_aabb()
+		mi.position = -(a.position + a.size * 0.5)
+	continuous_cd = true
+	linear_damp = 0.15
+	angular_damp = 1.2
+	contact_monitor = mass > 12.0
+	max_contacts_reported = 2 if mass > 12.0 else 0
+	if mass > 12.0:
+		body_entered.connect(_bump)
+
+
+func _bump(_b: Node) -> void:
+	var v := linear_velocity.length()
+	if v > 1.5:
+		G.snd.at("thud", global_position, clampf(-12.0 + v * 2.0, -12.0, 3.0))
+
+
+func size() -> Vector3:
+	return _size
+
+
+func _physics_process(dt: float) -> void:
+	if freeze:
+		return
+	if not G.terrain.loaded(global_position):
+		linear_velocity = Vector3.ZERO
+		return
+	_probe -= dt
+	if _probe < 0.0:
+		_probe = 0.15
+		_rise()
+	var l := G.water.level(global_position)
+	if l > -900.0 and global_position.y < l + _size.y * 0.5 and G.water.covers(global_position):
+		if not _wet:
+			_wet = true
+			if linear_velocity.y < -2.0:
+				Fx.splash(Vector3(global_position.x, l, global_position.z), clampf(mass / 60.0, 0.2, 1.5))
+		var sub := clampf((l - global_position.y) / maxf(_size.y, 0.1) + 0.5, 0.0, 1.0)
+		apply_central_force(Vector3.UP * mass * 9.8 * sub / _density)
+		linear_velocity *= 1.0 - 2.2 * dt * sub
+		angular_velocity *= 1.0 - 2.5 * dt * sub
+		_calm = 0.0
+		return
+	_wet = false
+	var v := linear_velocity.length()
+	if mass > 9.0 and v > 4.5 and G.player.global_position.distance_to(global_position) < maxf(0.9, _size.x * 0.4):
+		G.player.hurt(clampf(mass * v * 0.05, 4.0, 45.0), "придавило")
+		linear_velocity *= 0.3
+	if v < 0.08:
+		_calm += dt
+		if _calm > 1.5:
+			freeze = true
+	else:
+		_calm = 0.0
+
+
+## Вещь не должна уходить под землю: если середина оказалась в породе, поднимаем на поверхность.
+func _rise() -> void:
+	var p := global_position
+	if G.world.density(p) < 0.2:
+		return
+	for up: float in [0.6, 1.2, 2.5, 5.0, 10.0, 25.0]:
+		if G.world.density(p + Vector3(0, up, 0)) < 0.0:
+			global_position.y = G.world.surface(p.x, p.z, p.y + up) + minf(_size.y, 0.6) * 0.5 + 0.06
+			linear_velocity = Vector3.ZERO
+			angular_velocity *= 0.2
+			reset_physics_interpolation()
+			return
+
+
+func wake() -> void:
+	freeze = false
+	sleeping = false
+	_calm = 0.0
+
+
+## Разрубить или распилить длинную вещь в точке: выходит две короче.
+func split(at: Vector3) -> void:
+	var x := clampf((global_transform.affine_inverse() * at).x, -_size.x * 0.5 + 0.3, _size.x * 0.5 - 0.3)
+	var a := _size.x * 0.5 + x
+	var b := _size.x - a
+	for q: Array in [[a, -_size.x * 0.5 + a * 0.5, -1.0], [b, _size.x * 0.5 - b * 0.5, 1.0]]:
+		var s := st.duplicate()
+		s.l = snappedf(q[0], 0.05)
+		G.loose.spawn(s, global_transform * Transform3D(Basis.IDENTITY, Vector3(q[1], 0.03, 0)), global_basis.x * float(q[2]) * 0.5 + Vector3(0, 0.6, 0))
+	queue_free()

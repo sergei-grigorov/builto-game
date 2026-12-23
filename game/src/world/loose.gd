@@ -1,0 +1,99 @@
+class_name Loose
+extends Node3D
+## Вещи, которые лежат и падают: от ягоды до бревна. Дальние хранятся записями без тел.
+
+const LIMIT := 90
+const FAR := 52.0
+
+var _far: Array[Dictionary] = []
+var _tick := 0.0
+
+
+func size_of(st: Dictionary) -> Vector3:
+	var d: Dictionary = Items.get_def(st.id)
+	if d.has("part") and not d.part.get("real", false) and str(d.m).begins_with("p_"):
+		var s: Vector3 = d.part.size
+		if st.has("l"):
+			s.x = st.l
+		return s
+	var m := G.mesh(d.get("m", st.id))
+	if m == null:
+		return Vector3.ONE * 0.15
+	var a := m.get_aabb().size
+	return Vector3(maxf(a.x, 0.09), maxf(a.y, 0.07), maxf(a.z, 0.09))
+
+
+func spawn(st: Dictionary, xf: Transform3D, vel: Vector3) -> LooseItem:
+	var b := LooseItem.new()
+	b.setup(st, size_of(st))
+	add_child(b)
+	b.global_transform = xf
+	b.reset_physics_interpolation()
+	b.linear_velocity = vel
+	if get_child_count() > LIMIT:
+		var old := get_child(0) as LooseItem
+		if old and old != b and not old.is_queued_for_deletion():
+			_far.append({"st": old.st, "xf": old.global_transform})
+			old.queue_free()
+	return b
+
+
+func drop(st: Dictionary, p: Vector3, vel := Vector3.ZERO) -> LooseItem:
+	if vel == Vector3.ZERO:
+		vel = Vector3(G.rng.randf_range(-0.8, 0.8), 1.2, G.rng.randf_range(-0.8, 0.8))
+	return spawn(st, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), p), vel)
+
+
+func _process(dt: float) -> void:
+	_tick -= dt
+	if _tick > 0.0 or G.player == null:
+		return
+	_tick = 0.5
+	var pp := G.player.global_position
+	for c: Node in get_children():
+		var b := c as LooseItem
+		if b == null or b.is_queued_for_deletion():
+			continue
+		if b.global_position.distance_to(pp) > FAR:
+			_far.append({"st": b.st, "xf": b.global_transform})
+			b.queue_free()
+		elif b.global_position.y < -80.0:
+			b.queue_free()
+		else:
+			Food.age(b.st, 0.5, b.global_position)
+	var n := 0
+	for i in range(_far.size() - 1, -1, -1):
+		var q: Dictionary = _far[i]
+		var p: Vector3 = (q.xf as Transform3D).origin
+		if p.distance_to(pp) < FAR - 8.0 and G.terrain.loaded(p):
+			_far.remove_at(i)
+			spawn(q.st, q.xf, Vector3.ZERO)
+			n += 1
+			if n > 5:
+				break
+
+
+## Всё такое же рядом - одним движением.
+func same_near(b: LooseItem, r: float) -> Array[LooseItem]:
+	var out: Array[LooseItem] = [b]
+	for c: Node in get_children():
+		var q := c as LooseItem
+		if q and q != b and not q.is_queued_for_deletion() and q.st.id == b.st.id and q.global_position.distance_to(b.global_position) < r and not q.st.has("l"):
+			out.append(q)
+	return out
+
+
+func save() -> Array:
+	var out := []
+	for c: Node in get_children():
+		var b := c as LooseItem
+		if b and not b.is_queued_for_deletion():
+			out.append([b.st, G.xf_arr(b.global_transform)])
+	for q in _far:
+		out.append([q.st, G.xf_arr(q.xf)])
+	return out
+
+
+func restore(a: Array) -> void:
+	for q: Array in a:
+		_far.append({"st": q[0], "xf": G.arr_xf(q[1])})

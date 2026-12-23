@@ -1,0 +1,782 @@
+class_name Flora
+extends Node3D
+## Растения, валуны и то, что лежит на земле. Рядом - живые предметы, вдали - лёгкие силуэты.
+
+const CELL := 16.0
+const FAR := 64.0
+
+var gone: Dictionary = {}  # id -> день, когда отрастёт (0 - никогда)
+var planted: Dictionary = {}  # id -> {k, p, day}
+var crops: Dictionary = {}  # "x,z" -> {k, p, g рост, w вода}
+var chops: Dictionary = {}  # id -> {cut: PackedFloat32Array, node}
+var _near: Dictionary = {}  # Vector2i -> {items, nodes, body, lod}
+var _far: Dictionary = {}  # Vector2i -> узел
+var _far_wait: Dictionary = {}
+var _grass: Dictionary = {}
+var _grass_wait: Dictionary = {}
+var _center := Vector2i(99999, 0)
+var _falling: Array[Dictionary] = []
+var _crop_nodes: Dictionary = {}
+var _crop_dirty := true
+var _tick := 0.0
+var _queue: Array[Vector2i] = []
+
+
+func set_hole(r: Vector4) -> void:
+	G.mat("multi:far").set_shader_parameter("hole", r)
+
+
+static func cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+
+
+func update_around(p: Vector3) -> void:
+	var c := cell(p)
+	if c == _center:
+		return
+	_center = c
+	var r := G.terrain.radius
+	for k: Vector2i in _near.keys():
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r:
+			_free_cell(k)
+	for dx in range(-r, r + 1):
+		for dz in range(-r, r + 1):
+			var k := Vector2i(c.x + dx, c.y + dz)
+			var lod := _lod_of(maxi(absi(dx), absi(dz)))
+			if not _near.has(k) or _near[k].lod != lod:
+				if not _queue.has(k):
+					_queue.append(k)
+	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - c).length_squared() < (b - c).length_squared())
+	_grass_around(c)
+	_far_around(p)
+
+
+func _process(dt: float) -> void:
+	var quota := 1 if G.player and G.player.active else 6
+	while quota > 0 and not _queue.is_empty():
+		var k: Vector2i = _queue.pop_front()
+		if maxi(absi(k.x - _center.x), absi(k.y - _center.y)) <= G.terrain.radius:
+			_build_cell(k)
+			quota -= 1
+	_fall(dt)
+	_tick -= dt
+	if _tick < 0.0:
+		_tick = 2.0
+		_grow(2.0)
+	if _crop_dirty:
+		_crop_dirty = false
+		_draw_crops()
+
+
+func _season_ok(d: Dictionary) -> bool:
+	return not d.has("season") or (d.season as Array).has(G.sky.season())
+
+
+func items_of(k: Vector2i) -> Array:
+	var out := []
+	var raw := G.world.scatter(k.x, k.y, CELL)
+	for i in raw.size() / 8:
+		var o := i * 8
+		var id := "%d" % int(raw[o + 7])
+		if gone.has(id):
+			if gone[id] == 0 or G.sky.day() < gone[id]:
+				continue
+			gone.erase(id)
+		out.append({"k": int(raw[o + 6]), "id": id, "p": Vector3(raw[o], raw[o + 1], raw[o + 2]), "s": raw[o + 3], "a": raw[o + 4], "t": raw[o + 5]})
+	for id: String in planted:
+		var q: Dictionary = planted[id]
+		var p: Vector3 = q.p
+		if cell(p) == k:
+			var age: float = G.sky.time - float(q.day)
+			out.append({"k": q.k, "id": id, "p": p, "s": clampf(0.12 + age / 4.0, 0.12, 1.0), "a": p.x * 7.0, "t": 0.5, "young": age < 3.0})
+	return out
+
+
+func _mesh_name(d: Dictionary, it: Dictionary, lod: int) -> String:
+	var v := int(it.t * 0.999 * int(d.get("v", 1)))
+	match str(d.t):
+		"tree", "rock", "bush", "berry":
+			if d.t == "berry" and (not _season_ok(d) or gone.has("b" + str(it.id))):
+				return "bush0_l%d" % lod
+			return "%s%d_l%d" % [d.m, v, lod]
+		"deco":
+			return "%s%d" % [d.m, v]
+	return "mushroom2" if d.m == "mushroom" and it.t > 0.5 else d.m
+
+
+static func item_xf(it: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, it.a).scaled(Vector3.ONE * float(it.s)), it.p)
+
+
+func _free_cell(k: Vector2i) -> void:
+	for n: Node in _near[k].nodes:
+		n.queue_free()
+	if _near[k].body:
+		_near[k].body.queue_free()
+	_near.erase(k)
+
+
+## 0 - рядом, 1 - поодаль с тенью, 2 - дальше, без тени (вид тот же, что у 1).
+func _lod_of(ring: int) -> int:
+	return ring if ring < 2 else 2
+
+
+func _build_cell(k: Vector2i) -> void:
+	if _near.has(k):
+		_free_cell(k)
+	var ring := maxi(absi(k.x - _center.x), absi(k.y - _center.y))
+	var lod := _lod_of(ring)
+	var items := items_of(k)
+	var groups := {}
+	var body: StaticBody3D = null
+	var keep := []
+	for it: Dictionary in items:
+		var d: Dictionary = FloraDefs.LIST[it.k]
+		if d.t != "tree" and d.t != "berry" and not _season_ok(d):
+			continue
+		# Земля под предметом могла измениться.
+		if d.t != "tree":
+			it.p.y = _ground(it.p)
+			if it.p.y < -900:
+				continue
+		keep.append(it)
+		if not chops.has(it.id):
+			var small: bool = d.t in ["pick", "deco"]
+			if small and ring > 2:
+				pass
+			else:
+				var mn := _mesh_name(d, it, lod if d.t == "tree" else mini(lod, 1))
+				if not groups.has(mn):
+					groups[mn] = []
+				groups[mn].append(item_xf(it))
+		if d.has("r"):
+			if body == null:
+				body = StaticBody3D.new()
+				body.collision_layer = G.LAYER_TREE
+				body.collision_mask = 0
+				body.set_meta("ids", [])
+				add_child(body)
+			var cs := CollisionShape3D.new()
+			if d.t == "rock":
+				var sp := SphereShape3D.new()
+				sp.radius = d.r * it.s * (0.9 if d.r < 1.0 else 0.85)
+				cs.shape = sp
+				cs.position = it.p + Vector3(0, sp.radius * 0.35, 0)
+			else:
+				var cy := CylinderShape3D.new()
+				cy.radius = d.r * it.s * 1.1
+				cy.height = float(d.h) * it.s + 0.6
+				cs.shape = cy
+				cs.position = it.p + Vector3(0, cy.height * 0.5 - 0.3, 0)
+			body.add_child(cs)
+			(body.get_meta("ids") as Array).append(it.id)
+	var nodes := []
+	for mn: String in groups:
+		nodes.append(_multi(mn, groups[mn], G.mat("multi"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave"])))
+	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
+
+
+func _ground(p: Vector3) -> float:
+	var y := G.world.surface(p.x, p.z, p.y + 1.2)
+	return y if absf(y - p.y) < 0.9 else -1000.0
+
+
+func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = G.mesh(mesh_name)
+	mm.instance_count = list.size()
+	for i in list.size():
+		mm.set_instance_transform(i, list[i])
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	return n
+
+
+func rebuild_at(p: Vector3) -> void:
+	var k := cell(p)
+	if _near.has(k):
+		_build_cell(k)
+
+
+func refresh_season() -> void:
+	for k: Vector2i in _near:
+		if not _queue.has(k):
+			_queue.append(k)
+
+
+# --- трава
+
+
+func _grass_around(c: Vector2i) -> void:
+	var q: int = G.opt.get("grass", 1)
+	var r := 1 if q == 1 else 2 if q > 1 else 0
+	for k: Vector2i in _grass.keys():
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r or q == 0:
+			_grass[k].queue_free()
+			_grass.erase(k)
+	if q == 0:
+		return
+	for dx in range(-r, r + 1):
+		for dz in range(-r, r + 1):
+			var k := Vector2i(c.x + dx, c.y + dz)
+			if not _grass.has(k):
+				_ask_grass(k)
+
+
+func _ask_grass(k: Vector2i) -> void:
+	if _grass_wait.has(k):
+		_grass_wait[k] = 2
+		return
+	_grass_wait[k] = 1
+	var w := G.world
+	var n: int = [0, 1100, 1700, 2600][clampi(G.opt.get("grass", 1), 0, 3)]
+	G.job(func() -> void:
+		var b := w.grass(k.x, k.y, n)
+		_grass_done.call_deferred(k, b))
+
+
+func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
+	var again: bool = _grass_wait.get(k, 1) == 2
+	_grass_wait.erase(k)
+	if G.world == null:
+		return
+	if _grass.has(k):
+		_grass[k].queue_free()
+		_grass.erase(k)
+	if again:
+		_ask_grass(k)
+	if maxi(absi(k.x - _center.x), absi(k.y - _center.y)) > 2 or b.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = G.mesh("tuft0")
+	mm.instance_count = b.size() / 16
+	mm.buffer = b
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = G.mat("multi")
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	_grass[k] = n
+
+
+func refresh_grass(keys: Array) -> void:
+	var seen := {}
+	for q: Vector3i in keys:
+		var k := Vector2i(q.x, q.z)
+		if _grass.has(k) and not seen.has(k):
+			seen[k] = true
+			_ask_grass(k)
+
+
+func reset_grass() -> void:
+	if _center.x == 99999:
+		return
+	for k: Vector2i in _grass:
+		_grass[k].queue_free()
+	_grass.clear()
+	_grass_around(_center)
+
+
+# --- дальний лес
+
+
+func _far_around(p: Vector3) -> void:
+	var c := Vector2i(floori(p.x / FAR), floori(p.z / FAR))
+	var r: int = [2, 3, 4][clampi(G.opt.get("quality", 1), 0, 2)]
+	for k: Vector2i in _far.keys():
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r:
+			_far[k].queue_free()
+			_far.erase(k)
+	for dx in range(-r, r + 1):
+		for dz in range(-r, r + 1):
+			var k := Vector2i(c.x + dx, c.y + dz)
+			if not _far.has(k) and not _far_wait.has(k):
+				_far_wait[k] = true
+				var w := G.world
+				var g := gone.duplicate()
+				G.job(func() -> void:
+					var out := {}
+					for i in 4:
+						for j in 4:
+							var raw := w.scatter(k.x * 4 + i, k.y * 4 + j, CELL)
+							for q in raw.size() / 8:
+								var o := q * 8
+								var d: Dictionary = FloraDefs.LIST[int(raw[o + 6])]
+								if (d.t != "tree" and d.get("r", 0.0) < 1.0) or g.has("%d" % int(raw[o + 7])):
+									continue
+								var mn := "%s%d_l2" % [d.m, int(raw[o + 5] * 0.999 * int(d.get("v", 1)))]
+								if not out.has(mn):
+									out[mn] = PackedFloat32Array()
+								var s := raw[o + 3] * 1.05
+								var cs := cos(raw[o + 4]) * s
+								var sn := sin(raw[o + 4]) * s
+								(out[mn] as PackedFloat32Array).append_array([cs, 0, sn, raw[o], 0, s, 0, raw[o + 1], -sn, 0, cs, raw[o + 2]])
+					_far_done.call_deferred(k, out))
+
+
+func _far_done(k: Vector2i, groups: Dictionary) -> void:
+	_far_wait.erase(k)
+	if G.world == null or _far.has(k):
+		return
+	var root := Node3D.new()
+	add_child(root)
+	for mn: String in groups:
+		var b: PackedFloat32Array = groups[mn]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = G.mesh(mn)
+		mm.instance_count = b.size() / 12
+		mm.buffer = b
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = G.mat("multi:far")
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(n)
+	_far[k] = root
+
+
+# --- поиск и сбор
+
+
+## Ближайшая мелочь, до которой дотягивается рука.
+func pick_near(p: Vector3, r: float) -> Dictionary:
+	var best := {}
+	var bd := r
+	var c := cell(p)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var k := Vector2i(c.x + dx, c.y + dz)
+			if not _near.has(k):
+				continue
+			for it: Dictionary in _near[k].items:
+				var d: Dictionary = FloraDefs.LIST[it.k]
+				if d.t in ["pick", "bush", "berry"]:
+					var h := 0.45 if d.t != "pick" else 0.12
+					var dist: float = p.distance_to(it.p + Vector3(0, h, 0)) - (0.55 if d.t != "pick" else 0.0)
+					if d.t == "berry" and gone.has("b" + str(it.id)):
+						dist += 0.15
+					if dist < bd:
+						bd = dist
+						best = it
+	return best
+
+
+func by_body(body: Node, shape: int) -> Dictionary:
+	if not body.has_meta("ids"):
+		return {}
+	var id: String = (body.get_meta("ids") as Array)[shape]
+	for it: Dictionary in _near.get(cell((body.get_child(shape) as Node3D).position), {}).get("items", []):
+		if it.id == id:
+			return it
+	return {}
+
+
+func remove(it: Dictionary, days: int) -> void:
+	if planted.has(it.id):
+		planted.erase(it.id)
+	else:
+		gone[it.id] = 0 if days == 0 else G.sky.day() + days
+	rebuild_at(it.p)
+
+
+func give(it: Dictionary, at: Vector3) -> void:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	for q: String in d.get("give", {}):
+		G.player.bag.gain({"id": q, "n": int(d.give[q])}, at)
+	if d.has("drink") and G.player.thirst < 90.0:
+		G.player.drink(d.drink * 0.5)
+
+
+func gather(it: Dictionary) -> void:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	if d.t == "berry":
+		if gone.has("b" + str(it.id)) or not _season_ok(d):
+			return
+		give(it, it.p)
+		gone["b" + str(it.id)] = G.sky.day() + 3
+		rebuild_at(it.p)
+	else:
+		give(it, it.p)
+		remove(it, d.get("grow", 4))
+
+
+func has_berries(it: Dictionary) -> bool:
+	return FloraDefs.LIST[it.k].t == "berry" and _season_ok(FloraDefs.LIST[it.k]) and not gone.has("b" + str(it.id))
+
+
+func ground_changed(p: Vector3, r: float) -> void:
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var k := cell(p) + Vector2i(dx, dz)
+			if not _near.has(k):
+				continue
+			for it: Dictionary in (_near[k].items as Array).duplicate():
+				if G.flat(it.p).distance_to(G.flat(p)) > r + 0.4:
+					continue
+				var d: Dictionary = FloraDefs.LIST[it.k]
+				var y := G.world.surface(it.p.x, it.p.z, it.p.y + 1.5)
+				if y > it.p.y - 0.7:
+					continue
+				if d.t == "tree" and float(d.len) > 0.0:
+					fell(it, (it.p - p) * Vector3(1, 0, 1), true)
+				elif d.t != "rock":
+					if d.has("give"):
+						gather(it)
+					else:
+						remove(it, 0)
+	for key: String in crops.keys():
+		if G.flat(crops[key].p).distance_to(G.flat(p)) < r:
+			crops.erase(key)
+			_crop_dirty = true
+
+
+# --- рубка
+
+
+## Удар топором: dir - откуда бьют (к дереву), power - сила. Возвращает, сколько осталось 0..1.
+func chop(it: Dictionary, from: Vector3, power: float) -> float:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var q: Dictionary = chops.get(it.id, {})
+	if q.is_empty():
+		var cut := PackedFloat32Array()
+		cut.resize(20)
+		q = {"cut": cut, "it": it, "node": null, "y": 0.92 / maxf(it.s, 0.5)}
+		chops[it.id] = q
+		q.node = _live_tree(it, q)
+		rebuild_at(it.p)
+	var dir := G.flat(from - it.p).normalized()
+	var a: float = atan2(dir.y, dir.x) - it.a * -1.0
+	var bite := 0.17 * power / float(d.hp) / maxf(0.35, it.s)
+	for i in 20:
+		var da := absf(angle_difference(a, i * TAU / 20.0))
+		q.cut[i] = minf(1.35, q.cut[i] + bite * maxf(0.0, cos(minf(da, PI) * 0.95)) * G.rng.randf_range(0.8, 1.2))
+	var left := 0.0
+	for i in 20:
+		var r := maxf(0.0, 1.0 - q.cut[i])
+		left += r * r / 20.0
+	(q.node.get_child(0) as MeshInstance3D).mesh = _trunk_mesh(d, it, q)
+	if left < 0.60:
+		# Падает от того, кто рубит: так можно выбрать сторону и не попасть под ствол.
+		var away: Vector3 = (it.p - from) * Vector3(1, 0, 1)
+		fell(it, away.rotated(Vector3.UP, G.rng.randf_range(-0.3, 0.3)), false)
+		return 0.0
+	return left
+
+
+func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var n := Node3D.new()
+	n.transform = item_xf(it)
+	add_child(n)
+	var tr := MeshInstance3D.new()
+	tr.material_override = G.mat("solid")
+	tr.mesh = _trunk_mesh(d, it, q)
+	n.add_child(tr)
+	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
+	if G.has_mesh(cn):
+		G.model(cn, n)
+	return n
+
+
+const BARK: Dictionary = {"oak": Color("8a6a4c"), "birch": Color("ebe5da"), "fir": Color("77593f"), "pine": Color("9a6643"), "palm": Color("a88a60"), "jungle": Color("7d6e52"), "acacia": Color("8b6e50"), "willow": Color("7a6e52"), "dead": Color("9a8e7d"), "apple": Color("8a6a4c"), "banana": Color("8fa35a"), "bamboo": Color("9ab050")}
+
+
+## Ствол с зарубкой: в каждой дольке своя глубина, поэтому видно, откуда рубили.
+func _trunk_mesh(d: Dictionary, _it: Dictionary, q: Dictionary, y0 := -0.25, y1 := -1.0) -> ArrayMesh:
+	var top: float = d.h if y1 < 0.0 else y1
+	var hc: float = q.y
+	var ys: Array[float] = []
+	var y := y0
+	while y < top - 0.05:
+		ys.append(y)
+		y += 0.035 if absf(y - hc) < 0.30 else minf(0.6, maxf(0.06, absf(y - hc) - 0.29))
+	ys.append(top)
+	var bark: Color = BARK.get(d.m, BARK.oak)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rad := func(i: int, yy: float) -> Array:
+		var r: float = float(d.r) * (1.0 - 0.38 * clampf(yy / float(d.h), 0.0, 1.0)) * (1.0 + 0.55 * exp(-maxf(yy, 0.0) * 2.6)) * (1.05 if i % 2 == 0 else 0.96)
+		var c: float = q.cut[i % 20]
+		if c <= 0.0:
+			return [r, false]
+		var lim: float = r * (1.0 - c) + absf(yy - hc) * (1.15 if yy > hc else 0.75)
+		return [maxf(lim, -r * 0.4), true] if lim < r else [r, false]
+	for j in ys.size() - 1:
+		for i in 20:
+			var p := []
+			var cut := 0
+			for u: Array in [[i, ys[j]], [i + 1, ys[j]], [i + 1, ys[j + 1]], [i, ys[j + 1]]]:
+				var rr: Array = rad.call(u[0], u[1])
+				var an: float = u[0] * TAU / 20.0
+				p.append(Vector3(cos(an) * rr[0], u[1], sin(an) * rr[0]))
+				cut += int(rr[1])
+			var col := bark if i % 2 == 0 else bark * 0.84
+			if cut >= 3:
+				col = Color("eac389") if (i + j) % 3 else Color("d9aa68")
+			col.a = 1.0
+			for t: Array in [[0, 2, 1], [0, 3, 2]]:
+				var n: Vector3 = (p[t[2]] - p[t[0]]).cross(p[t[1]] - p[t[0]]).normalized()
+				for v: int in t:
+					st.set_color(col)
+					st.set_uv(Vector2.ZERO)
+					st.set_normal(n if cut >= 3 else (Vector3(p[v].x, 0, p[v].z).normalized() + n * 0.4).normalized())
+					st.add_vertex(p[v])
+	for e: Array in [[ys[0], -1.0], [ys[ys.size() - 1], 1.0]]:
+		for i in 20:
+			var a := i * TAU / 20.0
+			var b := (i + 1) * TAU / 20.0
+			var tri := [Vector3(0, e[0], 0), Vector3(cos(a) * rad.call(i, e[0])[0], e[0], sin(a) * rad.call(i, e[0])[0]), Vector3(cos(b) * rad.call(i + 1, e[0])[0], e[0], sin(b) * rad.call(i + 1, e[0])[0])]
+			if e[1] < 0.0:
+				tri.reverse()
+			for v: Vector3 in tri:
+				st.set_color(Color("e3b878"))
+				st.set_uv(Vector2.ZERO)
+				st.set_normal(Vector3(0, e[1], 0))
+				st.add_vertex(v)
+	return st.commit()
+
+
+## Дерево падает: шарнир у зарубки, дальше решает тяжесть.
+func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var q: Dictionary = chops.get(it.id, {})
+	if q.is_empty():
+		var cut := PackedFloat32Array()
+		cut.resize(20)
+		q = {"cut": cut, "it": it, "node": null, "y": 0.92}
+	elif q.node:
+		q.node.queue_free()
+	chops.erase(it.id)
+	if dir.length() < 0.05:
+		dir = Vector3.FORWARD.rotated(Vector3.UP, G.rng.randf() * TAU)
+	dir = dir.normalized()
+	var hy: float = 0.0 if uproot else q.y
+	var piv := Node3D.new()
+	piv.position = it.p + Vector3(0, hy * it.s, 0)
+	add_child(piv)
+	var inner := Node3D.new()
+	inner.basis = Basis(Vector3.UP, it.a).scaled(Vector3.ONE * float(it.s))
+	inner.position = Vector3(0, -hy * it.s, 0)
+	piv.add_child(inner)
+	var tr := MeshInstance3D.new()
+	tr.material_override = G.mat("solid")
+	tr.mesh = _trunk_mesh(d, it, q, hy - 0.02 if not uproot else -0.25)
+	inner.add_child(tr)
+	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
+	if G.has_mesh(cn):
+		G.model(cn, inner)
+	remove(it, 0)
+	if not uproot and float(d.len) > 0.0:
+		var stump := MeshInstance3D.new()
+		stump.mesh = _trunk_mesh(d, it, q, -0.25, q.y)
+		stump.material_override = G.mat("solid")
+		stump.transform = item_xf(it)
+		add_child(stump)
+		G.tree.create_timer(240.0).timeout.connect(stump.queue_free)
+	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0})
+	G.snd.at("crack", it.p, 4.0)
+	G.snd.at("treefall", it.p, 4.0, 0.0, 0.5)
+
+
+func _fall(dt: float) -> void:
+	for f: Dictionary in _falling.duplicate():
+		var it: Dictionary = f.it
+		var d: Dictionary = FloraDefs.LIST[it.k]
+		var L: float = maxf(float(d.len), float(d.h)) * it.s
+		f.t += dt
+		f.w += (14.7 / maxf(L, 2.0)) * sin(maxf(f.a, 0.05)) * dt
+		f.w *= 1.0 - 0.10 * dt
+		f.a += f.w * dt
+		var axis: Vector3 = Vector3.UP.cross(f.dir).normalized()
+		(f.n as Node3D).basis = Basis(axis, f.a)
+		var hit: bool = f.a > PI * 0.62 or f.t > 7.0
+		var line: Vector3 = (f.n as Node3D).basis * Vector3.UP
+		for k: float in [0.45, 0.7, 0.95]:
+			var p: Vector3 = f.n.position + line * L * k
+			if p.y < G.world.surface(p.x, p.z, p.y + 3.0) + 0.12:
+				hit = hit or f.a > 0.5
+		if f.a > 0.7 and not hit:
+			var r := G.ray(f.n.position + line * 0.6, f.n.position + line * L * 0.9, G.LAYER_BUILD)
+			if not r.is_empty():
+				G.build.hit_at(r.collider, r.shape, 900.0)
+				hit = true
+		if hit:
+			_landed(f, line, L)
+			_falling.erase(f)
+
+
+func _landed(f: Dictionary, line: Vector3, L: float) -> void:
+	var it: Dictionary = f.it
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var base: Vector3 = f.n.position
+	f.n.queue_free()
+	var mid := base + line * L * 0.5
+	G.snd.at("thud", mid, 5.0)
+	G.player.shake(clampf(9.0 / maxf(3.0, G.player.global_position.distance_to(mid)), 0.0, 1.0))
+	Fx.burst(mid, Color("7f9a4c"), 26, 2.6)
+	Fx.dust(base + line * L * 0.8, 1.6)
+	G.fauna.scare(mid, 26.0)
+	for q: Node3D in G.fauna.near(mid, L):
+		if _seg(q.global_position, base, base + line * L) < 0.8:
+			q.hurt(70.0, base, null)
+	if _seg(G.player.global_position, base + line * 1.2, base + line * L) < 0.8:
+		G.player.hurt(38.0, "придавило деревом")
+	if float(d.len) > 0.0:
+		var ln: float = snappedf(float(d.len) * it.s, 0.1)
+		# Бревно ложится по склону: оба конца над землёй.
+		var p0 := base + line * 0.2
+		var p1 := base + line * (ln + 0.2)
+		p0.y = maxf(p0.y, G.world.surface(p0.x, p0.z, p0.y + 2.0) + 0.3)
+		p1.y = maxf(p1.y, G.world.surface(p1.x, p1.z, p1.y + 3.0) + 0.3)
+		var ax := (p1 - p0).normalized()
+		var side := ax.cross(Vector3.UP).normalized()
+		G.loose.spawn({"id": d.log, "n": 1, "l": ln}, Transform3D(Basis(ax, side.cross(ax), side).orthonormalized(), (p0 + p1) * 0.5), Vector3.ZERO)
+	for i in int(d.branch):
+		var p := base + line * L * G.rng.randf_range(0.45, 1.0) + Vector3(G.rng.randf_range(-1.2, 1.2), 0.7, G.rng.randf_range(-1.2, 1.2))
+		G.loose.drop({"id": "stick" if i % 2 == 0 else "firewood", "n": 1 + int(i % 3 == 0)}, p)
+	if d.has("give"):
+		for q: String in d.give:
+			G.loose.drop({"id": q, "n": int(d.give[q])}, mid + Vector3(0, 0.6, 0))
+	if d.log != "":
+		G.loose.drop({"id": "bark", "n": 2}, base + line)
+	if G.rng.randf() < float(d.resin):
+		G.loose.drop({"id": "resin", "n": 1 + G.rng.randi() % 2}, base + line * 1.4 + Vector3(0, 0.5, 0))
+	if d.sap != "" and G.rng.randf() < 0.75:
+		G.loose.drop({"id": d.sap, "n": 1 + G.rng.randi() % 2}, mid + Vector3(0.4, 0.5, 0.2))
+	if d.has("fruit") and not gone.has("f" + str(it.id)):
+		G.loose.drop({"id": d.fruit, "n": int(d.fruit_n)}, base + line * L * 0.8 + Vector3(0, 0.6, 0))
+
+
+static func _seg(p: Vector3, a: Vector3, b: Vector3) -> float:
+	return Geometry3D.get_closest_point_to_segment(p, a, b).distance_to(p)
+
+
+func has_fruit(it: Dictionary) -> bool:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	return d.has("fruit") and _season_ok(d) and not it.get("young", false) and (not gone.has("f" + str(it.id)) or G.sky.day() >= gone["f" + str(it.id)])
+
+
+func take_fruit(it: Dictionary) -> void:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	gone["f" + str(it.id)] = G.sky.day() + 4
+	G.player.bag.gain({"id": d.fruit, "n": int(d.fruit_n)}, it.p)
+
+
+func plant_tree(kind: String, p: Vector3) -> void:
+	planted["p%d" % (Time.get_ticks_usec() % 1000000000)] = {"k": FloraDefs.TREE_KIND[kind], "p": p, "day": G.sky.time}
+	rebuild_at(p)
+
+
+# --- огород
+
+
+static func crop_key(p: Vector3) -> String:
+	return "%d,%d" % [roundi(p.x / 0.8), roundi(p.z / 0.8)]
+
+
+func sow(kind: String, p: Vector3) -> bool:
+	var k := crop_key(p)
+	if crops.has(k):
+		return false
+	var q := Vector3(roundf(p.x / 0.8) * 0.8, p.y, roundf(p.z / 0.8) * 0.8)
+	q.y = G.world.surface(q.x, q.z, p.y + 1.0)
+	crops[k] = {"k": kind, "p": q, "g": 0.0, "w": 0.35}
+	_crop_dirty = true
+	return true
+
+
+func water_crops(p: Vector3, r: float, amount: float) -> int:
+	var n := 0
+	for k: String in crops:
+		if (crops[k].p as Vector3).distance_to(p) < r:
+			crops[k].w = minf(1.2, crops[k].w + amount)
+			n += 1
+	return n
+
+
+func crop_near(p: Vector3, r: float) -> String:
+	var best := ""
+	var bd := r
+	for k: String in crops:
+		var q := (crops[k].p as Vector3).distance_to(p)
+		if q < bd:
+			bd = q
+			best = k
+	return best
+
+
+func harvest(k: String) -> void:
+	var q: Dictionary = crops[k]
+	var d: Dictionary = FloraDefs.CROPS[q.k]
+	if q.g >= 1.0:
+		for id: String in d.give:
+			G.player.bag.gain({"id": id, "n": int(d.give[id])}, q.p)
+	crops.erase(k)
+	_crop_dirty = true
+
+
+func _grow(dt: float) -> void:
+	if crops.is_empty():
+		return
+	var days: float = dt / Sky3D.DAY * G.sky.speed
+	for k: String in crops:
+		var q: Dictionary = crops[k]
+		var d: Dictionary = FloraDefs.CROPS[q.k]
+		var t := G.sky.temperature(q.p)
+		if G.sky.rain > 0.2:
+			q.w = minf(1.2, q.w + days * 6.0)
+		q.w = maxf(0.0, q.w - days * 0.55)
+		var st := mini(3, int(q.g * 3.0001))
+		if t < float(d.cold) - 6.0 and q.g < 1.0:
+			q.g = maxf(0.0, q.g - days * 0.2)
+		elif q.w > 0.02 and t > float(d.cold):
+			q.g = minf(1.0, q.g + days / float(d.days))
+		if mini(3, int(q.g * 3.0001)) != st:
+			_crop_dirty = true
+
+
+## Прошло время без игрока: сон или отъезд.
+func skip(days: float) -> void:
+	for i in 24:
+		_grow(days / 24.0 * Sky3D.DAY / G.sky.speed)
+	_crop_dirty = true
+
+
+func _draw_crops() -> void:
+	for n: String in _crop_nodes:
+		_crop_nodes[n].queue_free()
+	_crop_nodes.clear()
+	var groups := {}
+	for k: String in crops:
+		var q: Dictionary = crops[k]
+		var mn := "crop_%s%d" % [q.k, mini(3, int(q.g * 3.0001))]
+		if not groups.has(mn):
+			groups[mn] = []
+		groups[mn].append(Transform3D(Basis(Vector3.UP, q.p.x * 13.0 + q.p.z * 7.0), q.p))
+	for mn: String in groups:
+		_crop_nodes[mn] = _multi(mn, groups[mn], G.mat("multi"), true)
+
+
+func save() -> Dictionary:
+	var pl := []
+	for id: String in planted:
+		pl.append([id, planted[id].k, G.arr(planted[id].p), planted[id].day])
+	var cr := []
+	for k: String in crops:
+		cr.append([crops[k].k, G.arr(crops[k].p), crops[k].g, crops[k].w])
+	return {"gone": gone, "planted": pl, "crops": cr}
+
+
+func restore(d: Dictionary) -> void:
+	gone = d.get("gone", {})
+	for q: Array in d.get("planted", []):
+		planted[q[0]] = {"k": int(q[1]), "p": G.vec(q[2]), "day": q[3]}
+	for q: Array in d.get("crops", []):
+		crops[crop_key(G.vec(q[1]))] = {"k": q[0], "p": G.vec(q[1]), "g": q[2], "w": q[3]}
+	_crop_dirty = true
