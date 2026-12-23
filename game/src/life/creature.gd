@@ -106,7 +106,38 @@ static func _unstick(b: CharacterBody3D) -> void:
 # --- разум
 
 
+const FAR_OFF := 28.0  # дальше зверь идёт без столкновений и думает через два шага на третий
+
+var _acc := 0.0
+var _turn_t := 0.0
+
+
+## Копит время дальним: возвращает, сколько пора прожить, или 0 - рано. Очередь у каждого своя.
+static func ration(n: Node3D, acc: float) -> bool:
+	return acc > 0.0 and (Engine.get_physics_frames() + n.get_instance_id()) % 3 != 0
+
+
+## Дальний ход: по прямой, по верху земли, без лучей и тел.
+static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: float) -> float:
+	if sp <= 0.0:
+		return yaw
+	yaw = lerp_angle(yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
+	var p := n.global_position + Vector3(-sin(yaw), 0, -cos(yaw)) * sp * dt
+	p.y = G.world.surface(p.x, p.z, n.global_position.y + 2.0)
+	n.rotation.y = yaw
+	n.global_position = p
+	n.velocity = Vector3.ZERO
+	return yaw
+
+
 func _physics_process(dt: float) -> void:
+	var off := global_position.distance_squared_to(G.player.global_position) > FAR_OFF * FAR_OFF and not dead and rider == false
+	if off:
+		_acc += dt
+		if ration(self, _acc):
+			return
+		dt = _acc
+		_acc = 0.0
 	if not G.terrain.loaded(global_position):
 		velocity = Vector3.ZERO
 		return
@@ -145,7 +176,18 @@ func _physics_process(dt: float) -> void:
 				dir = _fear
 			if dir.length() < 0.5:
 				sp = 0.0
-	_step(dir.normalized(), sp, dt)
+	if off:
+		_turn_t -= dt
+		if sp > 0.0 and _turn_t < 0.0:
+			_turn_t = 0.5
+			_way = _avoid(dir.normalized())
+		_yaw = glide(self, _way, sp, _yaw, dt)
+		_animate(dt, sp)
+	else:
+		_step(dir.normalized(), sp, dt)
+
+
+var _way := Vector3.FORWARD
 
 
 func _step(dir: Vector3, sp: float, dt: float) -> void:

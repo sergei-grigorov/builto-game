@@ -84,7 +84,17 @@ func _want_tool() -> String:
 	return {"farmer": "hoe_iron", "builder": "hammer_iron", "smith": "hammer_iron", "hunter": "axe_iron", "fisher": "rod"}.get(role, "")
 
 
+var _acc := 0.0
+
+
 func _physics_process(dt: float) -> void:
+	var off := global_position.distance_squared_to(G.player.global_position) > Creature.FAR_OFF * Creature.FAR_OFF
+	if off:
+		_acc += dt
+		if Creature.ration(self, _acc):
+			return
+		dt = _acc
+		_acc = 0.0
 	if not G.terrain.loaded(global_position):
 		return
 	_t -= dt
@@ -131,6 +141,10 @@ func _physics_process(dt: float) -> void:
 	if not visible:
 		visible = true
 		collision_layer = G.LAYER_BODY
+	if off:
+		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt)
+		_animate(dt, sp, d)
+		return
 	if sp > 0.0:
 		var q := dir.normalized()
 		var c := global_position + Vector3(0, 0.6, 0)

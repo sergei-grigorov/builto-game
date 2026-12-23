@@ -63,9 +63,10 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
-	_t = 1.6
+	_t = 0.8
 	var p := G.player.global_position
 	var wild := 0
+	var close := 0  # только те, что рядом: убежавшие места не занимают
 	for i in range(list.size() - 1, -1, -1):
 		var c := list[i]
 		if not is_instance_valid(c):
@@ -79,14 +80,15 @@ func _process(dt: float) -> void:
 			c.queue_free()
 		elif not c.tame and not c.dead:
 			wild += 1
+			close += 1 if d < 56.0 else 0
 	for i in range(_pets.size() - 1, -1, -1):
 		var q: Vector3 = G.vec(_pets[i].p)
 		if q.distance_to(p) < FAR - 15.0 and G.terrain.loaded(q):
 			var c := add(_pets[i].k, q + Vector3(0, 0.4, 0))
 			c.restore(_pets[i])
 			_pets.remove_at(i)
-	var cap: int = [6, 9, 12][clampi(G.opt.get("quality", 1), 0, 2)]
-	if wild < cap and G.player.deep < 6.0:
+	var q := clampi(G.opt.get("quality", 1), 0, 2)
+	if close < [8, 12, 15][q] and wild < [16, 24, 30][q] and G.player.deep < 6.0:
 		_spawn(p)
 	_fishes(p)
 	_birds(p)
@@ -109,7 +111,8 @@ func _spawn(p: Vector3) -> void:
 		return
 	if Species.ALL[k].mood == "wild" and G.sky.day() < 1 and not G.sky.is_night():
 		return
-	var n := 1 + G.rng.randi() % int(Species.ALL[k].herd)
+	var h := int(Species.ALL[k].herd)
+	var n := maxi(1, h / 2) + G.rng.randi() % (h / 2 + 1)
 	for i in n:
 		var w := q + Vector3(G.rng.randf_range(-3, 3), 0, G.rng.randf_range(-3, 3))
 		w.y = G.world.top(w.x, w.z) + 0.3
