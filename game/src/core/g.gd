@@ -1,0 +1,217 @@
+class_name G
+## Общая доска: ссылки на части игры и мелкие помощники. Всё живёт, пока открыт мир.
+
+const LAYER_TERRAIN := 1
+const LAYER_BUILD := 2
+const LAYER_TREE := 4
+const LAYER_BODY := 8  # звери, люди, игрок
+const LAYER_LOOSE := 16  # вещи и обломки
+const LAYER_VEHICLE := 32
+const LAYER_AREA := 64
+const SOLID := LAYER_TERRAIN | LAYER_BUILD | LAYER_TREE | LAYER_VEHICLE
+
+static var tree: SceneTree
+static var game: Node3D
+static var world: BuiltoWorld
+static var terrain: Terrain
+static var flora: Flora
+static var water: Water
+static var sky: Sky3D
+static var build: Build
+static var loose: Loose
+static var fires: Fires
+static var fauna: Fauna
+static var folk: Folk
+static var player: Player
+static var hud: Hud
+static var snd: Snd
+static var saver: Saver
+static var seed_value: int = 1
+static var world_name: String = "Мир"
+static var rng := RandomNumberGenerator.new()
+static var opt: Dictionary = {}
+
+static var _models: Dictionary = {}
+static var _people: Dictionary = {}
+static var _mats: Dictionary = {}
+static var _icons: Dictionary = {}
+static var meta: Dictionary = {}
+static var _jobs: Array[int] = []
+
+
+static func load_art() -> void:
+	if not _models.is_empty():
+		return
+	var lib: MeshLibrary = load("res://assets/models/models.res")
+	for i in lib.get_item_list():
+		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
+	var pl: MeshLibrary = load("res://assets/models/people.res")
+	for i in pl.get_item_list():
+		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)
+	meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json"))
+
+
+## Работа в фоновом потоке. Законченные задачи надо забирать, иначе движок хранит их вечно.
+static func job(fn: Callable) -> void:
+	for i in range(_jobs.size() - 1, -1, -1):
+		if WorkerThreadPool.is_task_completed(_jobs[i]):
+			WorkerThreadPool.wait_for_task_completion(_jobs[i])
+			_jobs.remove_at(i)
+	_jobs.append(WorkerThreadPool.add_task(fn))
+
+
+static func finish_jobs() -> void:
+	for i in _jobs:
+		WorkerThreadPool.wait_for_task_completion(i)
+	_jobs.clear()
+
+
+## Отпустить всё, что держит мир. Без этого связка с ядром выгружается раньше своих объектов.
+static func clear() -> void:
+	game = null
+	world = null
+	terrain = null
+	flora = null
+	water = null
+	sky = null
+	build = null
+	loose = null
+	fires = null
+	fauna = null
+	folk = null
+	player = null
+	hud = null
+	snd = null
+	saver = null
+
+
+## Перед выходом: шрифты и модели из общих полей должны уйти раньше движка.
+static func bye() -> void:
+	clear()
+	_models.clear()
+	_people.clear()
+	_mats.clear()
+	_icons.clear()
+	Kit._font = null
+	Kit._bold = null
+	Kit._boxes.clear()
+	MapView._cache.clear()
+	Fx._mats.clear()
+	tree.quit()
+
+
+static func mesh(name: String) -> Mesh:
+	return _models.get(name)
+
+
+static func has_mesh(name: String) -> bool:
+	return _models.has(name)
+
+
+static func people(name: String) -> Mesh:
+	return _people[name]
+
+
+## Материалы на весь мир одни и те же - меньше переключений у видеочипа.
+static func mat(name: String) -> ShaderMaterial:
+	if not _mats.has(name):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/%s.gdshader" % name.get_slice(":", 0))
+		if name == "solid:liq":
+			m.set_shader_parameter("plain", 1.0)
+		_mats[name] = m
+	return _mats[name]
+
+
+static func icon(id: String) -> Texture2D:
+	if not _icons.has(id):
+		var p := "res://assets/icons/%s.png" % id
+		_icons[id] = load(p) if ResourceLoader.exists(p) else null
+	return _icons[id]
+
+
+static func model(name: String, parent: Node, shadow := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh(name)
+	mi.material_override = mat("solid")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if parent:
+		parent.add_child(mi)
+	return mi
+
+
+## Вид предмета с учётом его состояния: подгорело - темнее.
+static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInstance3D:
+	var d: Dictionary = Items.get_def(st.id)
+	var mi := model(d.get("m", st.id), parent, shadow)
+	var k: float = d.get("dark", 1.0)
+	if k < 1.0:
+		k = lerpf(k, 1.0, 0.45)
+		mi.set_instance_shader_parameter("tint", Color(k, k * 0.90, k * 0.80))
+	if d.has("part") and not d.part.get("real", false) and str(d.m).begins_with("p_"):
+		var s: Vector3 = d.part.size
+		if st.has("l"):
+			s.x = st.l
+		mi.scale = s
+	elif d.has("fit") and d.m == "p_plank":
+		mi.scale = Vector3(0.55, 0.9 if d.fit == "door" else 0.5, 0.05)
+	if d.has("liq"):
+		# Содержимое миски или ведра.
+		var a := mi.mesh.get_aabb()
+		var c := MeshInstance3D.new()
+		c.mesh = mesh("p_log1")
+		c.material_override = mat("solid:liq")
+		c.set_instance_shader_parameter("tint", d.liq)
+		c.scale = Vector3(0.012, a.size.x * float(d.liq_w), a.size.x * float(d.liq_w))
+		c.rotation.z = PI * 0.5
+		c.position = Vector3(a.get_center().x, a.position.y + a.size.y * float(d.liq_h), a.get_center().z)
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(c)
+	return mi
+
+
+static func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to, mask, skip)
+	return game.get_world_3d().direct_space_state.intersect_ray(q)
+
+
+static func say(text: String, kind := "") -> void:
+	if hud:
+		hud.toast(text, kind)
+
+
+static func fmt(v: float) -> String:
+	return ("%.1f" % v).replace(".", ",")
+
+
+static func plural(n: int, one: String, few: String, many: String) -> String:
+	var a := absi(n) % 100
+	var b := a % 10
+	if a > 10 and a < 20:
+		return many
+	if b == 1:
+		return one
+	if b > 1 and b < 5:
+		return few
+	return many
+
+
+static func flat(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z)
+
+
+static func vec(a: Variant) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
+
+
+static func arr(v: Vector3) -> Array:
+	return [snappedf(v.x, 0.001), snappedf(v.y, 0.001), snappedf(v.z, 0.001)]
+
+
+static func xf_arr(t: Transform3D) -> Array:
+	var b := t.basis
+	return [b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, t.origin.x, t.origin.y, t.origin.z]
+
+
+static func arr_xf(a: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8])), Vector3(a[9], a[10], a[11]))
