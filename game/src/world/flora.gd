@@ -101,6 +101,9 @@ func _mesh_name(d: Dictionary, it: Dictionary, lod: int) -> String:
 			return "%s%d_l%d" % [d.m, v, lod]
 		"deco":
 			return "%s%d" % [d.m, v]
+		"pick":
+			if d.has("v"):
+				return "%s%d" % [d.m, v]
 	return "mushroom2" if d.m == "mushroom" and it.t > 0.5 else d.m
 
 
@@ -172,7 +175,7 @@ func _build_cell(k: Vector2i) -> void:
 			(body.get_meta("ids") as Array).append(it.id)
 	var nodes := []
 	for mn: String in groups:
-		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave"])))
+		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1"])))
 	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
 
 

@@ -84,9 +84,9 @@ void fragment() {
 	c *= mix(vec3(1.0), vec3(0.60, 0.46, 0.40), line * (1.0 - snowy) * clamp(1.6 - length(VERTEX) * 0.03, 0.0, 1.0));
 	// Под водой по дну бегут светлые прожилки.
 	if (place.y < -0.15 && COLOR.a < 0.02) {
-		float a = texture(noise_map, place.xz * 0.21 + vec2(TIME * 0.018, TIME * 0.011)).g;
-		float b = texture(noise_map, place.xz * 0.17 - vec2(TIME * 0.014, -TIME * 0.016)).g;
-		c += vec3(0.16, 0.18, 0.12) * clamp(1.0 - abs(a - b) * 16.0, 0.0, 1.0) * clamp(-place.y * 1.2, 0.0, 1.0);
+		float a = texture(noise_map, place.xz * 0.27 + vec2(TIME * 0.018, TIME * 0.011)).g;
+		float b = texture(noise_map, place.xz * 0.22 - vec2(TIME * 0.014, -TIME * 0.016)).g;
+		c += vec3(0.11, 0.125, 0.085) * clamp(1.0 - abs(a - b) * 16.0, 0.0, 1.0) * clamp(-place.y * 1.2, 0.0, 1.0);
 	}
 	float sun = sun_at(shade_map, shade.xy, place.y, 0.1);
 	vec3 glow = vec3(0.0);

@@ -590,6 +590,88 @@ def coral(seed):
     return m
 
 
+def reef(seed):
+    """Кораллы рифа: 0 - трубки, 1 - веер, 2 - бугристый шар."""
+    m = Mesh(seed)
+    g = m.rng
+    if seed == 0:
+        for q in range(8):
+            a, d = q * 2.4, 0.075 * math.sqrt(q)
+            p = np.array([math.cos(a) * d, -0.04, math.sin(a) * d])
+            h, r = g.uniform(0.22, 0.52) * (1.15 - 0.10 * math.sqrt(q)), g.uniform(0.032, 0.050)
+            t = p + [p[0] * 0.9, h, p[2] * 0.9]
+            c = (0xE2A24E, 0xD98A5A)[q % 2]
+            m.tube([p, p * 0.5 + t * 0.5, t], [r * 0.85, r, r * 1.25], 7, c)
+            m.tube([t, t - [0, 0.03, 0]], [r * 1.25, r * 0.75], 7, 0xF6DDA8)
+            m.tube([t - [0, 0.03, 0], t - [0, 0.032, 0]], [r * 0.75, 0.002], 7, 0x8A4E3C)
+    elif seed == 1:
+        c0, c1 = np.array(hx(0xA85A9A)), np.array(hx(0xE79AC4))
+        for q in range(3):
+            f = q * 1.05 + 0.3
+            u = np.array([math.cos(f), 0, math.sin(f)])
+            R, n = g.uniform(0.34, 0.50), 9
+            V, C = [[0, -0.03, 0]], [c0]
+            for i in range(n):
+                a = math.radians(28 + 124 * i / (n - 1))
+                r = R * (0.86 + 0.14 * (i % 2)) * (0.85 + 0.3 * math.sin(a) ** 2)
+                V.append(u * math.cos(a) * r + [0, math.sin(a) * r, 0] + np.array([-u[2], 0, u[0]]) * 0.03 * math.sin(i * 1.3))
+                C.append(c1 if i % 2 else c1 * 0.88)
+            F = [[0, i + 1, i + 2] for i in range(n - 1)]
+            N = np.tile([-u[2], 0.3, u[0]], (len(V), 1))
+            m.add(V, F, np.array(C), N, kind=15, sway=[0] + [0.5] * n)
+            m.add(V, [x[::-1] for x in F], np.array(C) * 0.86, -N, kind=15, sway=[0] + [0.5] * n)
+            for i in range(1, n - 1, 2):
+                m.tube([[0, 0, 0], np.array(V[i + 1]) * 0.94], [0.012, 0.005], 4, 0x8E4683)
+    else:
+        for q, (x, z, r) in enumerate(((0, 0, 0.24), (0.24, 0.10, 0.15), (-0.12, 0.22, 0.13))):
+            m.ball([x, r * 0.45, z], [r, r * 0.86, r], (0x8DB06A, 0x7AA58A, 0xC9A65A)[q], k=2, bump=0.16, f=7.0 / (r * 6))
+    return m
+
+
+def seagrass(seed):
+    """Низкая морская трава: узкие гибкие ленты кустиком."""
+    m = Mesh(seed + 60)
+    g = m.rng
+    lo, hi = (np.array(hx(c)) for c in ((0x2F6E58, 0x8FBE5E), (0x35706A, 0x7FB88A))[seed])
+    for q in range(11):
+        a, d = q * 2.4, 0.07 * math.sqrt(q)
+        x, z, f = math.cos(a) * d, math.sin(a) * d, a + g.uniform(-0.8, 0.8)
+        h, w = g.uniform(0.28, 0.68), g.uniform(0.016, 0.026)
+        sd, dr = np.array([-math.sin(f), 0, math.cos(f)]), np.array([math.cos(f), 0, math.sin(f)])
+        V, C, S, seg = [], [], [], 4
+        for i in range(seg + 1):
+            t = i / seg
+            c = np.array([x, h * t - 0.02, z]) + dr * (0.20 * h * t * t + 0.02 * math.sin(t * 6 + q))
+            ww = w * (1.0 - 0.75 * t * t)
+            V += [c - sd * ww, c + sd * ww]
+            C += [lo + (hi - lo) * t] * 2
+            S += [t * t] * 2
+        F = []
+        for i in range(seg):
+            k = i * 2
+            F += [[k, k + 2, k + 1], [k + 1, k + 2, k + 3]]
+        N = np.tile([0, 1.0, 0], (len(V), 1))
+        m.add(V, F, np.array(C), N, kind=15, sway=np.array(S))
+        m.add(V, [x[::-1] for x in F], np.array(C) * 0.9, N, kind=15, sway=np.array(S))
+    return m
+
+
+def starfish(seed):
+    m = Mesh(seed + 80)
+    c, e = ((0xE07A4A, 0xF6B878), (0xB8567E, 0xE8A0B4))[seed]
+    V, C = [[0, 0.045, 0]], [hx(e)]
+    for i in range(10):
+        a, r = i * math.pi / 5, 0.17 if i % 2 == 0 else 0.062
+        V.append([math.cos(a) * r, 0.012 if i % 2 == 0 else 0.022, math.sin(a) * r])
+        C.append(hx(c))
+    m.add(V, [[0, (i + 1) % 10 + 1, i + 1] for i in range(10)], np.array(C), flat=True)
+    for i in range(5):
+        a = i * 2 * math.pi / 5
+        for t in (0.045, 0.085, 0.12):
+            m.ball([math.cos(a) * t, 0.046 - t * 0.20, math.sin(a) * t], 0.0085, e, k=0)
+    return m
+
+
 def kelp(seed):
     """Морская капуста: пучок длинных волнистых лент с заострёнными концами."""
     m = Mesh(seed)
@@ -739,4 +821,8 @@ def build():
     sh = Mesh(7)
     sh.tube([[-0.06, 0.03, 0], [-0.03, 0.035, 0], [0.02, 0.045, 0], [0.06, 0.03, 0]], [0.006, 0.03, 0.042, 0.012], 9, [0xE6B89C, 0xF0D4C0, 0xE6B89C, 0xF6E6DA], ridge=0.08)
     out["shell"] = sh
+    for v in range(3):
+        out[f"reef{v}"] = reef(v)
+    for v in range(2):
+        out[f"seagrass{v}"], out[f"starfish{v}"] = seagrass(v), starfish(v)
     return out

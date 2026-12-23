@@ -135,7 +135,52 @@ func run(tt: Node, seed_v: int) -> void:
 			await t.sec(0.4)
 			await t.shot("v_like%d" % i)
 		G.hud.visible = true
+	if only.contains("d"):
+		await _dive(home)
 	t.ok(true, "виды сняты")
+
+
+## Под водой: кромка на стекле, дно у берега и глубже.
+func _dive(home: Vector3) -> void:
+	var P: Player = t.P
+	G.sky.time = 3.45
+	var q := _palms(home)
+	var yaw: float = q[1]
+	var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	t.hold("")
+	G.hud.visible = false
+	var at: Vector3 = q[0]
+	for want: float in [2.2, 4.5, 8.0]:
+		while G.world.height(at.x, at.z) > -want and at.distance_to(q[0]) < 160.0:
+			at += f * 2.0
+		await t.put(Vector3(at.x, 0.3, at.z))
+		await t.sec(3.0)
+		P.set_physics_process(false)
+		P.yaw = yaw + 0.4
+		P.pitch = -0.02
+		if want < 3.0:
+			for i in 5:
+				await _eye(at, [0.30, 0.06, 0.0, -0.05, -0.30][i])
+				await t.sec(0.5)
+				await t.shot("v_dive_a%d" % i)
+			await _eye(at, 0.45)
+			await t.sec(0.35)
+			await t.shot("v_dive_drops")
+		await _eye(at, -minf(want * 0.55, 3.0))
+		for i in 3:
+			P.yaw = yaw + 0.4 + i * 1.3
+			P.pitch = [-0.12, -0.30, 0.35][i]
+			await t.sec(1.2)
+			await t.shot("v_dive_%d_%d" % [int(want), i])
+		P.set_physics_process(true)
+
+
+func _eye(at: Vector3, y: float) -> void:
+	var P: Player = t.P
+	P.global_position = Vector3(at.x, y - (P.camera.global_position.y - P.global_position.y), at.z)
+	P.velocity = Vector3.ZERO
+	await t.sec(0.1)
+	P._water(0.0)
 
 
 ## Тёплый пляж с пальмами и видом на море.

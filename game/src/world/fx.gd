@@ -50,7 +50,7 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 
 
 ## Мультяшный клуб: круглая картинка со светлым верхом, всегда лицом к игроку.
-static func _puff(c: Color) -> StandardMaterial3D:
+static func puff(c: Color) -> StandardMaterial3D:
 	var k := "p" + c.to_html()
 	if not _mats.has(k):
 		var im := Image.create_empty(64, 64, true, Image.FORMAT_RGBA8)
@@ -110,7 +110,7 @@ static func dust(p: Vector3, size := 1.0, c := Color("b9a68a")) -> void:
 	q.angle_max = 360.0
 	var m := QuadMesh.new()
 	m.size = Vector2(0.62, 0.62)
-	m.material = _puff(c)
+	m.material = puff(c)
 	q.mesh = m
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	G.game.add_child(q)
@@ -146,7 +146,7 @@ static func smoke(parent: Node3D, at: Vector3) -> CPUParticles3D:
 	q.angle_max = 360.0
 	var m := QuadMesh.new()
 	m.size = Vector2(0.50, 0.50)
-	m.material = _puff(Color("d9d6d2"))
+	m.material = puff(Color("d9d6d2"))
 	q.mesh = m
 	q.position = at
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

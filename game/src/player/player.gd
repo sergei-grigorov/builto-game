@@ -33,6 +33,7 @@ var ill := 0.0
 var fed_warm := 0.0  # тепло от горячей еды, секунды
 
 var underwater := false
+var eye_water := -1000.0  # высота воды у глаз, -1000 - сухо
 var in_water := false
 var deep := 0.0
 var closed_in := 0.0  # 1 - вокруг только порода, неба не видно
@@ -350,7 +351,9 @@ func _water(dt: float) -> void:
 	var was := in_water
 	in_water = not dry and l > -900.0 and global_position.y + 0.95 < l and G.water.covers(global_position + Vector3(0, 0.4, 0))
 	var e := camera.global_position
-	underwater = not dry and l > -900.0 and e.y < l - 0.02 and G.water.covers(e)
+	# Вода у самых глаз: с волной и там, где стоит камера, а не ноги.
+	eye_water = G.water.level(e) if not dry and l > -900.0 and G.water.covers(Vector3(e.x, minf(e.y, l - 0.1), e.z)) else -1000.0
+	underwater = eye_water > -900.0 and e.y < eye_water
 	if in_water and not was and velocity.y < -2.5:
 		Fx.splash(Vector3(global_position.x, l, global_position.z), 1.2)
 	if underwater:

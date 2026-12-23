@@ -19,6 +19,8 @@ var snow_cover := 0.0
 var _next_weather := 0.25
 var sun_from := Vector3.UP  # откуда светит
 var _shade: Shade
+var dive: Dive
+var _dive_was := 0.0
 var _amb := Vector4(0.5, 0.5, 0.5, 0.0)
 var _dome: MeshInstance3D
 var _mat: ShaderMaterial
@@ -36,8 +38,10 @@ var _local_temp := 0.0
 func _ready() -> void:
 	_shade = Shade.new()
 	add_child(_shade)
+	dive = Dive.new()
+	add_child(dive)
 	_mat = G.mat("sky")
-	_mat.render_priority = Material.RENDER_PRIORITY_MAX  # после всего плотного: закрытое не рисуется
+	_mat.render_priority = Material.RENDER_PRIORITY_MIN  # после всего плотного, но под водой и облачками дыма
 	_dome = MeshInstance3D.new()
 	var ball := SphereMesh.new()
 	ball.radius = 10.0
@@ -221,6 +225,10 @@ func _process(dt: float) -> void:
 		_flakes.emitting = rain > 0.08 and cold and not _shelter
 		_apply()
 	var cam := G.player.camera.global_position
+	dive.follow(dt, cam, G.player.eye_water)
+	if dive.amount != _dive_was:
+		_dive_was = dive.amount
+		_apply()
 	_dome.global_position = cam
 	_shade.follow(cam, sun_from)
 	_amb.w = Glow.push(cam)
@@ -288,12 +296,15 @@ func _apply() -> void:
 	var begin := lerpf(46.0, 3.0, fog)
 	var end := lerpf([330.0, 460.0, 620.0][clampi(G.opt.get("quality", 1), 0, 2)], 80.0, fog)
 	var thick := lerpf(0.90, 1.0, maxf(fog, over * 0.6))
-	if G.player and G.player.underwater:
-		fog_c = Color("2f97b4").lerp(Color("0c2440"), night)
-		begin = 0.5
-		end = 26.0
-		thick = 1.0
-		cam_low = 1.0
+	if dive.amount > 0.0:
+		var sunk := clampf((dive.level - G.player.camera.global_position.y) / 16.0, 0.0, 1.0)
+		var sea_c := Color("48aeb4").lerp(Color("1f6488"), sunk).lerp(Color("0c2440"), night)
+		fog_c = fog_c.lerp(sea_c, dive.amount)
+		begin = lerpf(begin, 0.5, dive.amount)
+		end = lerpf(end, 34.0, sqrt(dive.amount))
+		thick = lerpf(thick, 1.0, dive.amount)
+		sun *= Vector3.ONE.lerp(Vector3(0.62, 0.92, 0.94) * (1.0 - 0.45 * sunk), dive.amount)
+		cam_low = dive.amount
 	elif G.player and G.player.deep > 3.0:
 		var k := clampf((G.player.deep - 3.0) / 6.0, 0.0, 1.0)
 		_cave = lerpf(_cave, k * G.player.closed_in, 0.25)

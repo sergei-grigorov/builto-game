@@ -40,6 +40,9 @@ const LIST: Array[Dictionary] = [
 	{"n": "Ракушка", "t": "pick", "m": "shell", "give": {"lime": 1}, "grow": 4},
 	{"n": "Бамбук", "t": "tree", "m": "bamboo", "v": 1, "r": 0.4, "h": 4.0, "len": 0.0, "hp": 0.35, "log": "", "sap": "", "branch": 0, "resin": 0.0, "give": {"bamboo": 4}},
 	{"n": "Морская скала", "t": "rock", "m": "stack", "v": 2, "lod": true, "r": 2.6, "h": 8.5, "hp": 5.0, "give": {"stone": 26, "flint": 4}},
+	{"n": "Морская трава", "t": "pick", "m": "seagrass", "v": 2, "give": {"fiber": 1}, "grow": 2},
+	{"n": "Коралл", "t": "deco", "m": "reef", "v": 3},
+	{"n": "Морская звезда", "t": "deco", "m": "starfish", "v": 2},
 ]
 ## Посевы: сколько дней растёт, что даёт, в каких сезонах растёт.
 const CROPS: Dictionary = {
