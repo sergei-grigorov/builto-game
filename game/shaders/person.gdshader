@@ -9,21 +9,20 @@ instance uniform vec4 skin : source_color = vec4(1.0);
 instance uniform vec4 hair : source_color = vec4(0.42, 0.25, 0.13, 1.0);
 
 varying flat vec3 dye;
-varying vec3 world_n;
 varying vec4 lit;
-varying float high;
+varying vec2 tone; // к солнцу или от него, высота в мире
 
 void vertex() {
 	float kind = floor(UV.x + 0.5);
 	dye = kind == 6.0 ? shirt.rgb : kind == 7.0 ? pants.rgb : kind == 8.0 ? skin.rgb : kind == 9.0 ? hair.rgb : vec3(1.0);
-	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	high = w.y;
+	tone = vec2(dot(world_n, sun_dir.xyz) * 6.0 + 0.4, w.y);
 	lit = vec4(0.0, 0.0, 0.0, fog_at(distance(w, CAMERA_POSITION_WORLD)));
 	if (amb_light.w > 0.5) lit.rgb = fires(w + world_n * 0.35);
 }
 
 void fragment() {
-	if (for_shade(CAMERA_VISIBLE_LAYERS)) ALBEDO = stamp(high);
-	else ALBEDO = mix(lin(two_tone(COLOR.rgb, world_n)) * dye * (amb_light.rgb + sun_light.rgb + lit.rgb), fog_tint.rgb, lit.w);
+	if (for_shade(CAMERA_VISIBLE_LAYERS)) ALBEDO = stamp(tone.y);
+	else ALBEDO = mix(lin(COLOR.rgb * mix(vec3(0.74, 0.71, 0.84), vec3(1.0), clamp(tone.x, 0.0, 1.0))) * dye * (amb_light.rgb + sun_light.rgb + lit.rgb), fog_tint.rgb, lit.w);
 }

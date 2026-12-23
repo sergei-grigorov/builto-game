@@ -29,6 +29,7 @@ func run(t: Node, seed_v: int) -> void:
 func _m(t: Node, what: String, off: Dictionary) -> void:
 	var base := await _avg(t)
 	print("%-10s кадр %.2f мс, физика за шаг %.2f мс, отрисовка на процессоре %.2f мс, вызовов %d" % [what, base[0], base[1], base[2], base[3]])
+	print("    физика: тел в движении %d, пар %d, групп %d" % [Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)])
 	for n: String in off:
 		var x: Node = off[n]
 		x.process_mode = Node.PROCESS_MODE_DISABLED
@@ -61,6 +62,8 @@ func _calls(t: Node) -> void:
 			continue
 		var s: String = (n.get_script() as Script).resource_path.get_file()
 		for m: String in ["_process", "_physics_process"]:
+			if m == "_physics_process" and n is RigidBody3D:
+				continue
 			if not n.has_method(m) or not n.is_inside_tree() or not n.can_process():
 				continue
 			var a := Time.get_ticks_usec()

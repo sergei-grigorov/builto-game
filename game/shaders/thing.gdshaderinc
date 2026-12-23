@@ -7,11 +7,10 @@
 varying flat float kind;
 varying vec3 spot; // место на модели в метрах
 varying vec3 face;
-varying float up;
-varying vec3 world_n;
-varying float high; // высота в мире - для карты теней
 varying vec4 lit; // rgb - свет огней, w - туман
-varying float away;
+// x - к солнцу или от него (у листвы - к небу), y - уровень рисунка, z - к небу, w - высота в мире для карты теней.
+// Всё это линейно по нормали, поэтому в вершинах точно то же, что в точке, а стоит в десятки раз меньше.
+varying vec4 tone;
 
 /// Ветер, осень и листопад. Возвращает 0, если вершину надо спрятать.
 float sway(inout vec3 v, inout vec4 col, vec2 uv, mat4 mm, float k, float time) {
@@ -50,7 +49,7 @@ uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои
 
 /// Рисунок материала с нарисованного листа: кора, береста, рубцы пальмы, волокна, спил, сколы камня.
 vec3 marks(vec3 c) {
-	float lod = log2(away * 0.85 + 0.01);
+	float lod = tone.y;
 	vec3 n = abs(face);
 	if (kind == 13.0) {
 		vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
@@ -65,39 +64,38 @@ vec3 marks(vec3 c) {
 	return c * textureLod(ground, at, lod).rgb * 2.0;
 }
 
-vec3 paint_thing(vec3 c, vec3 wn) {
+vec3 paint_thing(vec3 c) {
+	if (kind == 4.0 || kind == 15.0 || kind == 16.0) return c;
 	if (kind >= 1.0 && kind <= 3.0) {
 		// Крона в три тона: жёлто-зелёный верх, свой цвет, бирюзовый низ.
-		vec3 lo = c * vec3(0.48, 0.70, 0.94) + vec3(0.0, 0.01, 0.03);
-		vec3 hi = mix(c, vec3(0.72, 0.75, 0.33), 0.55);
-		float u = wn.y * 0.86 + dot(wn.xz, sun_dir.xz) * 0.42;
-		c = mix(lo, c, st(-0.34, -0.02, u));
-		return mix(c, hi, st(0.36, 0.62, u));
+		c *= mix(vec3(0.48, 0.71, 0.99), vec3(1.0), clamp(tone.x * 3.1 + 1.05, 0.0, 1.0));
+		return mix(c, vec3(0.72, 0.75, 0.33), 0.55 * clamp(tone.x * 3.8 - 1.37, 0.0, 1.0));
 	}
-	if (kind == 4.0 || kind == 15.0 || kind == 16.0) return c;
 	// Мелкий рисунок вдали не виден, и считать его незачем.
-	if (kind >= 10.0 && kind < 21.0 && away < 60.0) c = marks(c);
-	return two_tone(c, wn);
+	if (kind >= 10.0 && kind < 21.0 && tone.y < 5.67) c = marks(c);
+	return c * mix(vec3(0.74, 0.71, 0.84), vec3(1.0), clamp(tone.x, 0.0, 1.0));
 }
 
 /// Язык пламени: чем прямее смотрим, тем ближе к жару.
 vec3 flame(float facing) {
-	vec3 c = mix(vec3(1.0, 0.42, 0.08), vec3(1.0, 0.75, 0.17), st(0.38, 0.48, facing));
-	return mix(c, vec3(1.0, 0.94, 0.62), st(0.84, 0.91, facing));
+	vec3 c = mix(vec3(1.0, 0.42, 0.08), vec3(1.0, 0.75, 0.17), clamp(facing * 12.0 - 4.6, 0.0, 1.0));
+	return mix(c, vec3(1.0, 0.94, 0.62), clamp(facing * 16.0 - 13.5, 0.0, 1.0));
 }
 
 vec3 snow_on(vec3 c, float amount) {
-	return mix(c, vec3(0.93, 0.96, 1.0), amount * clamp((up - 0.30) * 12.0, 0.0, 1.0));
+	return amount < 0.01 ? c : mix(c, vec3(0.93, 0.96, 1.0), amount * clamp((tone.z - 0.30) * 12.0, 0.0, 1.0));
 }
 
-/// Общий конец vertex(): нормаль, туман и свет огней. Макрос, потому что varying в функции менять нельзя.
+/// Общий конец vertex(): тона, туман и свет огней. Макрос, потому что varying в функции менять нельзя.
 #define SETTLE \
 	face = NORMAL; \
-	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); \
+	vec3 world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); \
 	if ((kind == 17.0 || kind == 20.0) && abs(NORMAL.x) > 0.8) spot = VERTEX; \
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; \
-	up = world_n.y; \
-	high = world.y; \
-	away = distance(world, CAMERA_POSITION_WORLD); \
+	vec3 look = CAMERA_POSITION_WORLD - world; \
+	float away = length(look); \
+	tone = vec4(dot(world_n, sun_dir.xyz) * 6.0 + 0.4, log2(away * 0.85 + 0.01), world_n.y, world.y); \
+	if (kind >= 1.0 && kind <= 3.0) tone.x = world_n.y * 0.86 + dot(world_n.xz, sun_dir.xz) * 0.42; \
+	if (kind == 5.0) tone.x = dot(world_n, look) / away; \
 	lit = vec4(0.0, 0.0, 0.0, fog_at(away)); \
 	if (amb_light.w > 0.5) lit.rgb = fires(world + world_n * 0.35);

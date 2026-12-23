@@ -8,6 +8,7 @@ global uniform vec4 sea; // x - высота волн, y - время, z - су�
 global uniform vec4 sky_low : source_color;
 global uniform vec4 lamp;
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
+uniform sampler2D dashes : repeat_enable, filter_linear_mipmap; // белые штрихи: tools/art/paint.py
 uniform vec4 hole = vec4(0.0);
 uniform float near_tile = 0.0;
 
@@ -57,7 +58,7 @@ void fragment() {
 		c = lin(c);
 	} else {
 		// Цвет идёт слоями: у берега бирюза, вдали синева. Между слоями - широкие спокойные полосы.
-		float far = st(6.0, 90.0, dist);
+		float far = clamp(dist * 0.0125 - 0.10, 0.0, 1.0);
 		vec3 close = mix(vec3(0.170, 0.640, 0.610), vec3(0.10, 0.25, 0.46), sea.z);
 		vec3 away = mix(vec3(0.160, 0.470, 0.610), vec3(0.05, 0.13, 0.34), sea.z);
 		c = mix(close, away, max(far * 0.9, st(1.0, 9.0, depth) * 0.42));
@@ -66,13 +67,8 @@ void fragment() {
 		al = mix(0.66, 0.97, st(0.2, 3.2, depth));
 		if (dist < 75.0 && shore > 1.6) {
 			// Белые штрихи: редкие, короткие, острые с концов.
-			vec2 q = vec2(dot(w.xz, vec2(0.62, 0.78)), dot(w.xz, vec2(-0.78, 0.62))) * vec2(0.11, 0.34) + vec2(t * 0.04, t * 0.02);
-			q.x += fract(sin(floor(q.y) * 17.3) * 91.7) * 5.0;
-			vec2 e2 = fract(q) - 0.5;
-			float rnd = fract(sin(dot(floor(q), vec2(12.71, 31.17))) * 4375.85);
-			float len = 0.12 + 0.20 * rnd;
-			float line = clamp(1.0 - (abs(e2.y + 0.05 * sin(e2.x * 9.0) + (rnd - 0.5) * 0.5) - 0.034 * (1.0 - abs(e2.x) / len)) * 30.0, 0.0, 1.0);
-			line *= step(abs(e2.x), len) * step(0.72, fract(rnd * 7.31)) * clamp((shore - 1.6) * 0.6, 0.0, 1.0) * clamp((75.0 - dist) * 0.022, 0.0, 1.0) * clamp((dist - 5.0) * 0.16, 0.0, 1.0);
+			vec2 q = vec2(dot(w.xz, vec2(0.62, 0.78)), dot(w.xz, vec2(-0.78, 0.62))) * vec2(0.01375, 0.02125) + vec2(t * 0.005, t * 0.00125);
+			float line = clamp((texture(dashes, q).r - 0.5) * 5.0 + 0.5, 0.0, 1.0) * clamp((shore - 1.6) * 0.6, 0.0, 1.0) * clamp((75.0 - dist) * 0.022, 0.0, 1.0) * clamp((dist - 5.0) * 0.16, 0.0, 1.0);
 			c = mix(c, vec3(0.93, 1.0, 0.97) * day, line * 0.85);
 			al = max(al, line);
 		}
@@ -84,9 +80,11 @@ void fragment() {
 		c = mix(c, sky_low.rgb, fr * 0.35);
 		al = max(al, fr * 0.92);
 		// Дорожка солнца на закате - те же ровные полосы.
-		float low = (1.0 - st(0.28, 0.75, sun_dir.y)) * sun_dir.w;
-		float gl = clamp((dot(v.xz, sun_dir.xz) - 0.86 * length(sun_dir.xz)) * 12.0, 0.0, 1.0) * clamp((slow.r - 0.50) * 50.0, 0.0, 1.0) * low;
-		c = mix(c, vec3(1.0, 0.86, 0.55), gl * 0.75);
+		if (sun_dir.y < 0.74) {
+			float low = (1.0 - st(0.28, 0.75, sun_dir.y)) * sun_dir.w;
+			float gl = clamp((dot(v.xz, sun_dir.xz) - 0.86 * length(sun_dir.xz)) * 12.0, 0.0, 1.0) * clamp((slow.r - 0.50) * 50.0, 0.0, 1.0) * low;
+			c = mix(c, vec3(1.0, 0.86, 0.55), gl * 0.75);
+		}
 		if (near_tile > 0.1 && shore < 2.2) {
 			// Берег: кремовая линия по самой кромке, за ней оливковая мель, дальше бирюза.
 			float beat = 0.10 * sin(t * 0.7 + (w.x - w.z) * 0.22) + (textureLod(noise_map, w.xz * 0.045 + 0.3, 3.2).r - 0.5) * 0.9;
@@ -100,7 +98,7 @@ void fragment() {
 			al = max(al, foam);
 		}
 	}
-	c = mix(c, lin(vec3(0.80, 0.90, 0.97)) * 0.96 * day, sea.w);
+	if (sea.w > 0.0) c = mix(c, vec3(0.580, 0.761, 0.894) * day, sea.w);
 	ALBEDO = mix(c, fog_tint.rgb, fog_at(dist));
 	ALPHA = mix(al, 1.0, max(sea.w, step(near_tile, 0.1))) * step(-0.022, depth) * step(gone, 0.001);
 }

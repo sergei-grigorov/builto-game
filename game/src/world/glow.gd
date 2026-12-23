@@ -31,8 +31,9 @@ func _exit_tree() -> void:
 
 
 ## Отдать шейдерам самые заметные огни. Дальний прибавляет яркость плавно, чтобы свет не вспыхивал.
-## dark - насколько темно вокруг 0..1: днём огонь виден, но землю не красит.
-static func push(eye: Vector3, dark: float) -> int:
+## room - сколько ещё можно добавить света 0..1: днём огонь виден, но землю не красит, а в сумерках
+## добавляет ровно столько, чтобы трава не выгорала до жёлтого.
+static func push(eye: Vector3, room: float) -> int:
 	var best: Array = []
 	for g in all:
 		if g.is_visible_in_tree() and g.power > 0.0:
@@ -47,7 +48,7 @@ static func push(eye: Vector3, dark: float) -> int:
 			var g: Glow = best[i][2]
 			var p := g.global_position
 			at = Vector4(p.x, p.y, p.z, 1.0 / (g.reach * g.reach))
-			var l := g.color.lerp(Color.WHITE, 0.22).srgb_to_linear() * g.power * lerpf(0.22, 1.0, dark) * clampf((48.0 + g.reach - best[i][1]) * 0.2, 0.0, 1.0)
+			var l := g.color.lerp(Color.WHITE, 0.22).srgb_to_linear() * g.power * room * clampf((48.0 + g.reach - best[i][1]) * 0.2, 0.0, 1.0)
 			c = Vector4(l.r, l.g, l.b, 0.0)
 		RenderingServer.global_shader_parameter_set("fire%d" % i, at)
 		RenderingServer.global_shader_parameter_set("glow%d" % i, c)

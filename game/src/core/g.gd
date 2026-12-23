@@ -46,10 +46,56 @@ static func load_art() -> void:
 	var lib: MeshLibrary = load("res://assets/models/models.res")
 	for i in lib.get_item_list():
 		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
+	_thin_tuft("tuft0")
 	var pl: MeshLibrary = load("res://assets/models/people.res")
 	for i in pl.get_item_list():
 		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)
 	meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json"))
+
+
+## Пучок травы с запасными сетками для дали: травинка из шести треугольников, из трёх и из одного.
+## Вблизи видна плавная дуга, за десять шагов её уже не отличить.
+static func _thin_tuft(name: String) -> void:
+	var a := (_models[name] as Mesh).surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var root := PackedInt32Array(range(v.size()))
+	var top := func(i: int) -> int:
+		while root[i] != i:
+			i = root[i]
+		return i
+	for i in range(0, idx.size(), 3):
+		root[top.call(idx[i + 1])] = top.call(idx[i])
+		root[top.call(idx[i + 2])] = top.call(idx[i])
+	var blades := {}
+	for i in v.size():
+		blades.get_or_add(top.call(i), []).append(i)
+	var some := PackedInt32Array()
+	var few := PackedInt32Array()
+	for b: Array in blades.values():
+		b.sort_custom(func(x: int, y: int) -> bool: return uv[x].y < uv[y].y)
+		if b.size() < 6:
+			continue
+		var tip: int = b[-1]
+		var f := idx.find(b[0]) / 3 * 3
+		var side := (v[idx[f + 2]] - v[idx[f]]).cross(v[idx[f + 1]] - v[idx[f]])
+		var p := func(q: PackedInt32Array, i: int, j: int, k: int) -> void:
+			q.append_array([i, j, k] if (v[k] - v[i]).cross(v[j] - v[i]).dot(side) >= 0.0 else [i, k, j])
+		var c: int = b[2]
+		var d: int = b[3]
+		if v[b[0]].distance_to(v[c]) > v[b[1]].distance_to(v[c]):
+			c = b[3]
+			d = b[2]
+		p.call(some, b[0], b[1], d)
+		p.call(some, b[0], d, c)
+		p.call(some, c, d, tip)
+		p.call(few, b[0], b[1], tip)
+	for i in 2:
+		a[Mesh.ARRAY_INDEX] = [some, few][i]
+		var out := ArrayMesh.new()
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		_models["%s_%d" % [name, i + 1]] = out
 
 
 ## Работа в фоновом потоке. Законченные задачи надо забирать, иначе движок хранит их вечно.
@@ -117,7 +163,7 @@ static func people(name: String) -> Mesh:
 const PAINTS: Dictionary = {
 	"terrain": {"ground": "ground", "noise_map": "noise"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
-	"water": {"noise_map": "noise"},
+	"water": {"noise_map": "noise", "dashes": "dashes"},
 	"lava": {"noise_map": "noise"},
 	"sky": {"clouds": "clouds"},
 	"solid": {"ground": "ground"},

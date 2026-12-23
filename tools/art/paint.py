@@ -85,6 +85,24 @@ def noise(path):
     save(path, im)
 
 
+def dashes(path):
+    """Белые штрихи на воде: 8 x 16 клеток, в каждой третьей - короткий мазок, острый с концов.
+
+    Яркость - расстояние до края (0,5 - сам край): так край остаётся чётким и вблизи.
+    """
+    W, H = 512, 1024
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    x, y = (x + 0.5) / W * 8, (y + 0.5) / H * 16
+    r = np.random.default_rng(7)
+    x = (x + r.uniform(0, 8, 16)[y.astype(int)]) % 8
+    n = r.uniform(0, 1, (16, 8))[y.astype(int), x.astype(int)]
+    on = r.uniform(0, 1, (16, 8))[y.astype(int), x.astype(int)] > 0.70
+    ex, ey = x % 1 - 0.5, y % 1 - 0.5
+    ln = 0.14 + 0.20 * n
+    d = 0.036 * (1 - np.abs(ex) / ln) - np.abs(ey + 0.05 * np.sin(ex * 9) + (n - 0.5) * 0.5)
+    save(path, np.where(on & (np.abs(ex) < ln), np.clip(0.5 + d * 9, 0, 1), 0))
+
+
 def clouds(path):
     """Лента облаков по кругу неба: белые овалы разной высоты на ровном основании, к низу лиловее.
 
@@ -141,6 +159,7 @@ def main(out):
     os.makedirs(out, exist_ok=True)
     noise(f"{out}/noise.png")
     clouds(f"{out}/clouds.png")
+    dashes(f"{out}/dashes.png")
 
 
 if __name__ == "__main__":

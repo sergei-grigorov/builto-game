@@ -9,6 +9,7 @@ const SPAN := 84.0  # метров по стороне
 var _cam: Camera3D
 var _tick := 0
 var _on := true
+var _was := Vector3.INF  # где были глаза при прошлом снимке
 
 
 func _init() -> void:
@@ -49,14 +50,16 @@ func setup(on: bool, side: int) -> void:
 		render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Снять силуэты заново: через кадр - предметы у ног двигаются, тень не должна отставать заметно.
+## Снять силуэты заново. Карта привязана к месту, поэтому тени деревьев и домов не дрожат, сколько бы кадров
+## она ни простояла: через кадр её снимаем, только пока рядом кто-то движется, а в покое - четырежды реже.
 func follow(eye: Vector3, sun: Vector3) -> void:
 	if not _on:
 		return
 	_tick -= 1
 	if _tick > 0:
 		return
-	_tick = 2
+	_tick = 2 if _busy(eye) else 8
+	_was = eye
 	_cam.cull_mask = LAYER
 	var b := Basis.looking_at(-sun, Vector3.UP if absf(sun.y) < 0.99 else Vector3.RIGHT)
 	# Середина держится за сетку точек карты, иначе края теней дрожат на ходу.
@@ -70,6 +73,16 @@ func follow(eye: Vector3, sun: Vector3) -> void:
 	RenderingServer.global_shader_parameter_set("shade_y", Vector4(by.x, by.y, by.z, 0.5 - by.dot(c)))
 	RenderingServer.global_shader_parameter_set("shade_y0", eye.y)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _busy(eye: Vector3) -> bool:
+	if G.player == null or eye.distance_squared_to(_was) > 0.0009 or G.player.hands.busy or G.flora.falling():
+		return true
+	for list: Array in [G.fauna.list if G.fauna else [], G.folk.people if G.folk else [], G.loose.get_children() if G.loose else []]:
+		for n: Node3D in list:
+			if n.global_position.distance_squared_to(eye) < 625.0 and not (n is RigidBody3D and (n as RigidBody3D).sleeping):
+				return true
+	return false
 
 
 ## Бросает ли предмет тень. ONLY - сам не виден, видна только тень.

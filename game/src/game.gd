@@ -12,6 +12,8 @@ var spawn := Vector3.ZERO
 var auto := false  # автопрогон
 var _load: ColorRect
 var _bar: ProgressBar
+var _figures: Label
+var _figures_t := 0.0
 var _save_t := 90.0
 var _upd := 0.0
 var _data: Dictionary = {}
@@ -170,12 +172,36 @@ func _process(dt: float) -> void:
 			_begin()
 		return
 	Options.tune(dt)
+	_show_stats(dt)
 	if not G.player.active:
 		return
 	_save_t -= dt
 	if _save_t < 0.0 and not G.player.dead:
 		_save_t = 120.0
 		G.saver.save()
+
+
+## Показатели прямо в игре: по ним видно, кто тормозит - видеочип или процессор.
+func _show_stats(dt: float) -> void:
+	if not bool(G.opt.get("stats", false)):
+		if _figures:
+			_figures.get_parent().queue_free()
+			_figures = null
+		return
+	if _figures == null:
+		var cl := CanvasLayer.new()
+		cl.layer = 15
+		_figures = Kit.label("", 13, Color(Kit.IV, 0.9))
+		_figures.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_figures.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_figures.offset_top = 4
+		_figures.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cl.add_child(_figures)
+		add_child(cl)
+	_figures_t -= dt
+	if _figures_t < 0.0:
+		_figures_t = 0.5
+		_figures.text = Options.stats()
 
 
 func _begin() -> void:

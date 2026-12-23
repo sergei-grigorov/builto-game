@@ -38,9 +38,9 @@ void vertex() {
 
 void fragment() {
 	if (for_shade(CAMERA_VISIBLE_LAYERS)) {
-		ALBEDO = stamp(high);
+		ALBEDO = stamp(tone.w);
 	} else {
-		vec3 c = snow_on(paint_thing(COLOR.rgb, world_n), season_b.x);
+		vec3 c = snow_on(paint_thing(COLOR.rgb), season_b.x);
 		ALBEDO = shine(c, sun, lit.rgb, lit.w);
 	}
 }

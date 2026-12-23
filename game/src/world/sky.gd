@@ -21,7 +21,7 @@ var sun_from := Vector3.UP  # откуда светит
 var _shade: Shade
 var dive: Dive
 var _dive_was := 0.0
-var _dark := 0.0
+var _room := 0.0  # сколько света ещё может добавить костёр
 var _amb := Vector4(0.5, 0.5, 0.5, 0.0)
 var _dome: MeshInstance3D
 var _mat: ShaderMaterial
@@ -44,12 +44,7 @@ func _ready() -> void:
 	_mat = G.mat("sky")
 	_mat.render_priority = Material.RENDER_PRIORITY_MIN  # после всего плотного, но под водой и облачками дыма
 	_dome = MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 10.0
-	ball.height = 20.0
-	ball.radial_segments = 32
-	ball.rings = 16
-	_dome.mesh = ball
+	_dome.mesh = _ball()
 	_dome.material_override = _mat
 	Shade.cast(_dome, false)
 	_dome.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
@@ -68,6 +63,37 @@ func _ready() -> void:
 	_flakes = _rainfall(true)
 	apply_quality()
 	_apply()
+
+
+## Купол неба: у горизонта, где цвет меняется быстро, кольца чаще. Развёртка: доля круга.
+static func _ball() -> ArrayMesh:
+	const N := 48
+	var ys: Array[float] = [-1.0, -0.6, -0.2, 0.0]
+	for i in 12:
+		ys.append(0.02 * (i + 1))
+	for i in 18:
+		ys.append(0.27 + 0.034 * i)
+	ys.append_array([0.91, 0.96, 1.0])
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for j in ys.size():
+		var r := sqrt(maxf(0.0, 1.0 - ys[j] * ys[j]))
+		for i in N + 1:
+			var a := TAU * i / N
+			v.append(Vector3(sin(a) * r, ys[j], cos(a) * r))
+			uv.append(Vector2(float(i) / N, 0.0))
+			if i < N and j + 1 < ys.size():
+				var k := j * (N + 1) + i
+				idx.append_array([k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 func apply_quality() -> void:
@@ -232,7 +258,7 @@ func _process(dt: float) -> void:
 		_apply()
 	_dome.global_position = cam
 	_shade.follow(cam, sun_from)
-	_amb.w = Glow.push(cam, _dark)
+	_amb.w = Glow.push(cam, _room)
 	RenderingServer.global_shader_parameter_set("amb_light", _amb)
 	_drops.global_position = cam + Vector3(0, 8, 0)
 	_flakes.global_position = cam + Vector3(0, 6, 0)
@@ -319,7 +345,7 @@ func _apply() -> void:
 	else:
 		_cave = 0.0
 	_amb = Vector4(shade.x, shade.y, shade.z, _amb.w)
-	_dark = clampf(1.15 - (shade.y + sun.y) * 1.1, 0.0, 1.0)
+	_room = clampf(1.06 - (shade.y + sun.y * 0.7) * 1.15, 0.18, 1.0)
 	sun += Vector3.ONE * _flash * 1.5
 	RenderingServer.global_shader_parameter_set("sun_light", Vector4(sun.x, sun.y, sun.z, 0.0))
 	var fl := fog_c.srgb_to_linear()

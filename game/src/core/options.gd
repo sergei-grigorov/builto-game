@@ -2,21 +2,24 @@ class_name Options
 ## Настройки игрока: хранение и применение. Чёткость «Сама» подстраивается под частоту кадров.
 
 const PATH := "user://options.json"
-const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false}
+const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false, "auto60": 0}
 
-## Чем жертвовать, когда телефон не успевает: чёткость, доля травы, тени, контуры. Мутной картинка не бывает.
+## Чем жертвовать, когда телефон не успевает: сперва чуть чёткостью, потом густотой травы вдали, тени - в самом конце.
+## Чёткость, доля травы, тени.
 const LADDER: Array = [
-	[1.00, 1.0, true, true], [0.90, 1.0, true, true], [0.82, 1.0, true, true], [0.82, 0.6, true, true],
-	[0.76, 0.6, true, true], [0.76, 0.6, false, true], [0.75, 0.35, false, false],
+	[1.00, 1.0, true], [0.94, 1.0, true], [0.88, 1.0, true], [0.82, 1.0, true], [0.77, 1.0, true],
+	[0.72, 0.8, true], [0.67, 0.7, true], [0.62, 0.6, true], [0.58, 0.5, false],
 ]
+const START := 3
 
 static var shadows_fit := true
 static var grass_fit := 1.0
-static var _step := 1
+static var _step := START
 static var _acc := 0.0
 static var _n := 0
 static var _wait := 4.0
 static var _good := 0
+static var _gpu := 0.0
 static var _block := 0.0
 
 
@@ -28,6 +31,10 @@ static func load_all() -> void:
 			for k: String in d:
 				if BASE.has(k):
 					G.opt[k] = int(d[k]) if BASE[k] is int else d[k]
+	if int(G.opt.auto60) == 0:
+		# До 1.3.0 чёткость приходилось подбирать руками; теперь игра держит кадры сама.
+		G.opt.auto60 = 1
+		G.opt.scale = 0.0
 
 
 static func save() -> void:
@@ -66,40 +73,55 @@ static func _fit(auto: bool) -> void:
 	var was := shadows_fit
 	grass_fit = q[1]
 	shadows_fit = q[2]
-	G.ink(bool(G.opt.get("ink", false)) and bool(q[3]))
+	G.ink(bool(G.opt.get("ink", false)))
 	if was != shadows_fit and G.sky:
 		G.sky.apply_quality()
 
 
-## Раз в пару секунд: не хватает кадров - шаг вниз, долго есть запас - шаг вверх.
+## Держит частоту. Решает по времени видеочипа: если не успевает он - меньше точек, сразу на сколько нужно.
+## Если задержался процессор (подгрузка, стройка) - чёткость ни при чём и не страдает.
 static func tune(dt: float) -> void:
 	if float(G.opt.get("scale", 0.0)) > 0.0:
 		return
+	var rid := G.tree.root.get_viewport_rid()
+	if not _measured:
+		_measured = true
+		RenderingServer.viewport_set_measure_render_time(rid, true)
 	_wait -= dt
 	_block -= dt
 	_acc += dt
 	_n += 1
+	_gpu += RenderingServer.viewport_get_measured_render_time_gpu(rid)
 	if _wait > 0.0:
 		return
-	_wait = 2.5
+	_wait = 1.2
 	var fps := _n / maxf(_acc, 0.001)
+	var gpu := _gpu / _n
 	_acc = 0.0
 	_n = 0
+	_gpu = 0.0
 	var goal := float(G.opt.fps)
-	if fps < goal * 0.86 and _step < LADDER.size() - 1:
+	var room := 1000.0 / goal * 0.86
+	if fps < goal * 0.95 and _step < LADDER.size() - 1 and (gpu > room or gpu < 0.01):
 		if _good < 0:
-			_block = 90.0  # только что поднялись и не потянули - больше не дёргаемся
+			_block = 60.0  # только что поднялись и не потянули - больше не дёргаемся
+		var want: float = LADDER[_step][0] * sqrt(room / maxf(gpu, room * 1.02))
 		_step += 1
+		while _step < LADDER.size() - 1 and LADDER[_step][0] > want:
+			_step += 1
 		_good = 0
 		_fit(true)
-	elif fps > goal * 0.97 and _block <= 0.0 and _step > 0:
+	elif fps > goal * 0.97 and _block <= 0.0 and _step > 0 and gpu * pow(LADDER[_step - 1][0] / LADDER[_step][0], 2.0) < room * (1.0 if _good > 8 else 0.86):
 		_good += 1
 		if _good >= 4:
 			_step -= 1
-			_good = -4
+			_good = -5
 			_fit(true)
 	else:
 		_good = mini(_good + 1, 0) if _good < 0 else 0
+
+
+static var _measured := false
 
 
 ## Строка показателей для настроек и отчётов.

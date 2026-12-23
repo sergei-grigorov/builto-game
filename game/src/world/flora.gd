@@ -20,6 +20,7 @@ var _falling: Array[Dictionary] = []
 var _crop_nodes: Dictionary = {}
 var _crop_dirty := true
 var _tick := 0.0
+var _look := 0.0
 var _queue: Array[Vector2i] = []
 
 
@@ -60,6 +61,10 @@ func _process(dt: float) -> void:
 			_build_cell(k)
 			quota -= 1
 	_fall(dt)
+	_look -= dt
+	if _look < 0.0:
+		_look = 0.12
+		_regrass()
 	_tick -= dt
 	if _tick < 0.0:
 		_tick = 2.0
@@ -258,8 +263,9 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = G.mesh("tuft0")
+	mm.mesh = G.mesh(_tuft(k))
 	mm.instance_count = b.size() / 16
+	mm.set_instance_transform(0, Transform3D())  # движок заводит копию у себя: без неё смена сетки читает видеопамять
 	mm.buffer = b
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
@@ -267,6 +273,23 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	Shade.cast(n, false)
 	add_child(n)
 	_grass[k] = n
+
+
+## Какая сетка у пучков на этой плитке: чем дальше ближний её край, тем проще травинка.
+func _tuft(k: Vector2i) -> String:
+	var p := G.player.global_position if G.player else Vector3.ZERO
+	var d := Vector2(maxf(absf(p.x - (k.x + 0.5) * CELL) - CELL * 0.5, 0.0), maxf(absf(p.z - (k.y + 0.5) * CELL) - CELL * 0.5, 0.0)).length()
+	return "tuft0" if d < 4.0 else "tuft0_1" if d < 11.0 else "tuft0_2"
+
+
+## Одна плитка за раз: идём - дальние пучки постепенно становятся подробнее.
+func _regrass() -> void:
+	for k: Vector2i in _grass:
+		var mm: MultiMesh = _grass[k].multimesh
+		var m := G.mesh(_tuft(k))
+		if mm.mesh != m:
+			mm.mesh = m
+			return
 
 
 func refresh_grass(keys: Array) -> void:
@@ -672,6 +695,10 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0})
 	G.snd.at("crack", it.p, 4.0)
 	G.snd.at("treefall", it.p, 4.0, 0.0, 0.5)
+
+
+func falling() -> bool:
+	return not _falling.is_empty()
 
 
 func _fall(dt: float) -> void:

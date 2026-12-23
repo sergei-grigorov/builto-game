@@ -184,6 +184,10 @@ func _build(items: Array, chunk: Variant = null) -> void:
 			_lock.unlock())
 
 
+## С какого расстояния видна прореженная сетка: метров на точку экрана, около 18 и 36 метров от глаз.
+const THIN: Array[float] = [0.025, 0.05]
+
+
 static func _mesh(a: Array) -> ArrayMesh:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -194,8 +198,12 @@ static func _mesh(a: Array) -> ArrayMesh:
 	arr[Mesh.ARRAY_TEX_UV2] = a[5]
 	arr[Mesh.ARRAY_CUSTOM0] = a[6]
 	arr[Mesh.ARRAY_INDEX] = a[4]
+	var far := {}
+	if a.size() > 8:
+		for i in (a[8] as Array).size():
+			far[THIN[i]] = a[8][i]
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, TURF)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF)
 	return m
 
 

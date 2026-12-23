@@ -18,11 +18,11 @@ void vertex() {
 
 void fragment() {
 	if (for_shade(CAMERA_VISIBLE_LAYERS)) {
-		ALBEDO = stamp(high);
+		ALBEDO = stamp(tone.w);
 	} else if (kind == 5.0) {
-		ALBEDO = lin(flame(clamp(dot(NORMAL, VIEW), 0.0, 1.0)));
+		ALBEDO = lin(flame(tone.x));
 	} else {
-		vec3 c = plain > 0.5 ? vec3(1.0) : paint_thing(COLOR.rgb, world_n);
+		vec3 c = plain > 0.5 ? vec3(1.0) : paint_thing(COLOR.rgb);
 		c = snow_on(c, season_b.x * step(0.5, tint.a));
 		ALBEDO = mix(lin(c) * tint.rgb * (amb_light.rgb + sun_light.rgb + lit.rgb), fog_tint.rgb, lit.w);
 	}
