@@ -27,13 +27,16 @@ Array to_arrays(const MeshData& m) {
     uv.resize(n);
     uv2.resize(n);
     idx.resize(static_cast<int64_t>(m.idx.size()));
-    for (int64_t i = 0; i < n; ++i) {
-        const auto q = static_cast<std::size_t>(i);
-        p.ptrw()[i] = Vector3(m.pos[q * 3], m.pos[q * 3 + 1], m.pos[q * 3 + 2]);
-        nr.ptrw()[i] = Vector3(m.nrm[q * 3], m.nrm[q * 3 + 1], m.nrm[q * 3 + 2]);
-        c.ptrw()[i] = Color(m.col[q * 4], m.col[q * 4 + 1], m.col[q * 4 + 2], m.col[q * 4 + 3]);
-        uv.ptrw()[i] = Vector2(m.uv[q * 2], m.uv[q * 2 + 1]);
-        uv2.ptrw()[i] = Vector2(m.uv2[q * 2], m.uv2[q * 2 + 1]);
+    // Указатели берём один раз: каждый ptrw() - вызов через границу движка.
+    Vector3 *pp = p.ptrw(), *pn = nr.ptrw();
+    Color* pc = c.ptrw();
+    Vector2 *pu = uv.ptrw(), *pv = uv2.ptrw();
+    for (std::size_t q = 0; q < static_cast<std::size_t>(n); ++q) {
+        pp[q] = Vector3(m.pos[q * 3], m.pos[q * 3 + 1], m.pos[q * 3 + 2]);
+        pn[q] = Vector3(m.nrm[q * 3], m.nrm[q * 3 + 1], m.nrm[q * 3 + 2]);
+        pc[q] = Color(m.col[q * 4], m.col[q * 4 + 1], m.col[q * 4 + 2], m.col[q * 4 + 3]);
+        pu[q] = Vector2(m.uv[q * 2], m.uv[q * 2 + 1]);
+        pv[q] = Vector2(m.uv2[q * 2], m.uv2[q * 2 + 1]);
     }
     std::memcpy(idx.ptrw(), m.idx.data(), m.idx.size() * sizeof(std::int32_t));
     out.push_back(p);
@@ -46,6 +49,13 @@ Array to_arrays(const MeshData& m) {
     std::memcpy(turf.ptrw(), m.turf.data(), m.turf.size());
     out.push_back(uv2);
     out.push_back(turf);
+    // Треугольники россыпью - для тела столкновений.
+    PackedVector3Array soup;
+    soup.resize(static_cast<int64_t>(m.idx.size()));
+    Vector3* ps = soup.ptrw();
+    for (std::size_t i = 0; i < m.idx.size(); ++i)
+        ps[i] = pp[m.idx[i]];
+    out.push_back(soup);
     return out;
 }
 
@@ -58,6 +68,10 @@ Dictionary to_dict(const EditResult& r) {
     Array chunks;
     for (const ChunkKey& k : r.chunks)
         chunks.push_back(Vector3i(k.x, k.y, k.z));
+    Array parts;
+    for (const ChunkKey& k : r.parts)
+        parts.push_back(Vector3i(k.x, k.y, k.z));
+    d["parts"] = parts;
     d["removed"] = vol;
     d["chunks"] = chunks;
     d["blocked"] = r.blocked;
@@ -78,6 +92,12 @@ void BuiltoWorld::setup(int64_t seed, int version) {
 }
 Array BuiltoWorld::build_chunk(Vector3i k) const {
     return to_arrays(world_->build_chunk({k.x, k.y, k.z}));
+}
+Array BuiltoWorld::build_part(Vector3i k) const {
+    return to_arrays(world_->build_part({k.x, k.y, k.z}));
+}
+bool BuiltoWorld::split(Vector3i k) const {
+    return world_->split({k.x, k.y, k.z});
 }
 Array BuiltoWorld::build_far(double x, double z, double size, int res) const {
     return to_arrays(world_->build_far(f(x), f(z), f(size), res));
@@ -247,6 +267,8 @@ double BuiltoWorld::material_hardness(int m) {
 void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("setup", "seed", "version"), &BuiltoWorld::setup);
     ClassDB::bind_method(D_METHOD("build_chunk", "key"), &BuiltoWorld::build_chunk);
+    ClassDB::bind_method(D_METHOD("build_part", "key"), &BuiltoWorld::build_part);
+    ClassDB::bind_method(D_METHOD("split", "key"), &BuiltoWorld::split);
     ClassDB::bind_method(D_METHOD("build_far", "x", "z", "size", "res"), &BuiltoWorld::build_far);
     ClassDB::bind_method(D_METHOD("column", "x", "z"), &BuiltoWorld::column);
     ClassDB::bind_method(D_METHOD("height", "x", "z"), &BuiltoWorld::height);

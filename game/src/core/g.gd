@@ -115,12 +115,16 @@ static func people(name: String) -> Mesh:
 
 
 const PAINTS: Dictionary = {
+	"terrain": {"ground": "ground", "noise_map": "noise"},
+	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise"},
 	"lava": {"noise_map": "noise"},
 	"sky": {"clouds": "clouds"},
+	"solid": {"ground": "ground"},
+	"multi": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "terrain:heap": "ground_ink"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
@@ -134,6 +138,8 @@ static func mat(name: String) -> ShaderMaterial:
 		for p: String in paints:
 			m.set_shader_parameter(p, load("res://assets/tex/%s.png" % paints[p]))
 		match name:
+			"multi:built":
+				m.set_shader_parameter("roofed", 1.0)
 			"solid:liq":
 				m.set_shader_parameter("plain", 1.0)
 			"ink:skin":
@@ -165,7 +171,7 @@ static func model(name: String, parent: Node, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh(name)
 	mi.material_override = mat("solid")
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(mi, shadow)
 	if parent:
 		parent.add_child(mi)
 	return mi
@@ -196,7 +202,7 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 		c.scale = Vector3(0.012, a.size.x * float(d.liq_w), a.size.x * float(d.liq_w))
 		c.rotation.z = PI * 0.5
 		c.position = Vector3(a.get_center().x, a.position.y + a.size.y * float(d.liq_h), a.get_center().z)
-		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Shade.cast(c, false)
 		mi.add_child(c)
 	return mi
 

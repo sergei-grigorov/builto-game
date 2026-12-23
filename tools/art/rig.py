@@ -29,10 +29,13 @@ def rounded(h, r, near=True, fine=False):
             q = np.zeros((len(tu) * len(tv), 3))
             q[:, u], q[:, v], q[:, ax] = np.repeat(tu, len(tv)), np.tile(tv, len(tu)), sg * h[ax]
             c = np.clip(q, -(h - r), h - r)
-            nn = q - c
-            nn /= np.linalg.norm(nn, axis=1, keepdims=True)
             if near:
+                nn = q - c
+                nn /= np.linalg.norm(nn, axis=1, keepdims=True)
                 q = c + nn * r
+            else:
+                nn = np.zeros_like(q)
+                nn[:, ax] = sg
             m = len(tv)
             for i in range(len(tu) - 1):
                 for j in range(m - 1):
@@ -152,7 +155,7 @@ class Fig:
         for o, h, r, col, bone, kind, near, R, fine in self.bars:
             if near and ratio < 0.9:
                 continue
-            P, F, N = rounded(h, r, ratio > 0.9, fine and ratio > 0.9)
+            P, F, N = rounded(h, r, ratio > 0.9 and r > 0, fine and ratio > 0.9)
             if R is not None:
                 P, N = P @ R.T, N @ R.T
             W = np.zeros((len(P), len(self.bones)))

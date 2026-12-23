@@ -211,18 +211,18 @@ func _redraw(k: Vector3i) -> void:
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
 			n = MultiMeshInstance3D.new()
-			n.material_override = G.mat("multi")
+			n.material_override = G.mat("multi:built")
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = G.mesh(m.trim_prefix("~"))
 			n.multimesh = mm
 			add_child(n)
 			r.mm[m] = n
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if r.lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Shade.cast(n, r.lod == 0)
 		if m.begins_with("~"):
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			Shade.cast(n, true, true)
 		elif m in ["p_log", "p_peeled", "p_birch"]:
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			Shade.cast(n, false)
 		var list: Array = groups[m]
 		n.multimesh.instance_count = list.size()
 		for i in list.size():
@@ -386,6 +386,7 @@ func chew(p: Piece, at: Vector3, amount: float) -> bool:
 		var n := MeshInstance3D.new()
 		n.mesh = G.mesh("p_beam")
 		n.material_override = G.mat("solid")
+		Shade.cast(n, true)
 		add_child(n)
 		m = {"x": x, "k": 0.0, "node": n}
 		_marks[p.id] = m

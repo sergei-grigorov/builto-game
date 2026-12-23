@@ -1,6 +1,6 @@
 class_name Fish
 extends Node3D
-## Рыба: плавает косяком, шарахается, акула кусается.
+## Рыба: плавает косяком за вожаком, шарахается, акула кусается.
 
 var kind := "perch"
 var shark := false
@@ -11,13 +11,23 @@ var _v := Vector3.ZERO
 var _hp := 1.0
 var _bite := 0.0
 var _m: Node3D
+var _lead: Fish  # за кем плывём; у вожака пусто
+var _place := Vector3.ZERO  # своё место в косяке
+var _check := 0.0
+var _low := -999.0
+var _top := 0.0
 
 
-func setup(k: String) -> void:
+func setup(k: String, lead: Fish = null) -> void:
 	kind = k
+	_lead = lead
+	_place = Vector3(G.rng.randf_range(-0.9, 0.9), G.rng.randf_range(-0.45, 0.45), G.rng.randf_range(-0.9, 0.9))
+	_check = G.rng.randf() * 0.3
 	shark = k == "shark"
 	_hp = 90.0 if shark else 1.0
 	_m = G.model("a_shark" if shark else "a_fish_" + k, self, false)
+	if not shark:
+		_m.scale = Vector3.ONE * G.rng.randf_range(1.25, 1.75)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
@@ -30,6 +40,9 @@ func _process(dt: float) -> void:
 		var a := G.rng.randf() * TAU
 		_goal = global_position + Vector3(cos(a), G.rng.randf_range(-0.25, 0.25), sin(a)) * G.rng.randf_range(2.0, 7.0)
 	var sp := 0.9 if not shark else 2.2
+	if _lead != null and is_instance_valid(_lead):
+		_goal = _lead.global_position + _lead._v * 0.8 + _place
+		sp = clampf(global_position.distance_to(_goal) * 1.4, 0.5, 2.4)
 	if shark and p.in_water and d < 26.0 and not p.dead:
 		_goal = p.global_position + Vector3(0, 0.7, 0)
 		sp = 5.2
@@ -40,13 +53,23 @@ func _process(dt: float) -> void:
 	elif not shark and d < 3.0:
 		_goal = global_position + (global_position - p.global_position)
 		sp = 3.6
-	var l := G.water.level(_goal)
-	var floor_y := G.world.surface(_goal.x, _goal.z, 6.0)
-	if l < -900.0 or l - floor_y < 0.7:
-		_goal = global_position - _v
-		_t = 1.5
-	else:
-		_goal.y = clampf(_goal.y, floor_y + 0.35, l - 0.35)
+	# Дно и поверхность проверяем несколько раз в секунду, а не каждый кадр: рыб много.
+	_check -= dt
+	if _check < 0.0:
+		_check = 0.25
+		var to := _goal if _lead == null else global_position + _v * 0.6
+		var l := G.water.level(to)
+		var floor_y := G.world.surface(to.x, to.z, 6.0)
+		if l < -900.0 or l - floor_y < 0.7:
+			_v = -_v
+			_goal = global_position + _v * 3.0
+			_t = 1.5
+			_low = -999.0
+		else:
+			_low = floor_y + 0.35
+			_top = l - 0.35
+	if _low > -900.0:
+		_goal.y = clampf(_goal.y, _low, maxf(_low, _top))
 	var dir := (_goal - global_position)
 	if dir.length() > 0.2:
 		_v = _v.lerp(dir.normalized() * sp, 1.0 - exp(-dt * 2.4))

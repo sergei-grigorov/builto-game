@@ -73,6 +73,9 @@ def ico(k):
     return _ico[k]
 
 
+TIMBER = set()  # цвета дерева: у брусков такого цвета проступают волокна
+
+
 class Mesh:
     def __init__(self, seed=1):
         self.P, self.N, self.C, self.U, self.F, self.n = [], [], [], [], [], 0
@@ -211,6 +214,8 @@ class Mesh:
             if np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]) @ hl.equations[k, :3] < 0:
                 F[k] = f[::-1]
         base = hx(col) if isinstance(col, int) else np.asarray(col, float)
+        if kind == 0 and isinstance(col, int) and col in TIMBER:
+            kind = (12, 18, 19)[int(np.argmax(h))]  # волокна идут вдоль длинной стороны
         cc = np.tile(base, (len(F), 1)) * (1 + self.rng.uniform(-var, var))
         cc[np.abs(hl.equations[:, :3]).max(1) < 0.95] *= 1.16
         return self.add(c + V @ R.T, F, cc, flat=True, kind=kind, sway=sway)

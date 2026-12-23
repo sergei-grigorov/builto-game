@@ -5,17 +5,19 @@ static var _pool: Dictionary = {}
 static var _mats: Dictionary = {}
 
 
-static func _flat(c: Color, glow := 0.0) -> StandardMaterial3D:
+static func _flat(c: Color, glow := 0.0) -> Material:
 	var k := c.to_html() + str(glow)
 	if not _mats.has(k):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = 1.0
-		m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 		if glow > 0.0:
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.albedo_color = c * glow
-		_mats[k] = m
+			var b := StandardMaterial3D.new()
+			b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			b.albedo_color = c * glow
+			_mats[k] = b
+		else:
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/plain.gdshader")
+			m.set_shader_parameter("paint", c)
+			_mats[k] = m
 	return _mats[k]
 
 
@@ -48,7 +50,7 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 
 
 ## Мультяшный клуб: круглая картинка со светлым верхом, всегда лицом к игроку.
-static func _puff(c: Color) -> StandardMaterial3D:
+static func puff(c: Color) -> StandardMaterial3D:
 	var k := "p" + c.to_html()
 	if not _mats.has(k):
 		var im := Image.create_empty(64, 64, true, Image.FORMAT_RGBA8)
@@ -108,7 +110,7 @@ static func dust(p: Vector3, size := 1.0, c := Color("b9a68a")) -> void:
 	q.angle_max = 360.0
 	var m := QuadMesh.new()
 	m.size = Vector2(0.62, 0.62)
-	m.material = _puff(c)
+	m.material = puff(c)
 	q.mesh = m
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	G.game.add_child(q)
@@ -144,7 +146,7 @@ static func smoke(parent: Node3D, at: Vector3) -> CPUParticles3D:
 	q.angle_max = 360.0
 	var m := QuadMesh.new()
 	m.size = Vector2(0.50, 0.50)
-	m.material = _puff(Color("d9d6d2"))
+	m.material = puff(Color("d9d6d2"))
 	q.mesh = m
 	q.position = at
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

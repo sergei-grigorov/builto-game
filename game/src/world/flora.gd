@@ -8,6 +8,7 @@ const FAR := 64.0
 var gone: Dictionary = {}  # id -> день, когда отрастёт (0 - никогда)
 var planted: Dictionary = {}  # id -> {k, p, day}
 var crops: Dictionary = {}  # "x,z" -> {k, p, g рост, w вода}
+var _rock_hp: Dictionary = {}  # id -> сколько ударов осталось
 var chops: Dictionary = {}  # id -> {cut: PackedFloat32Array, node}
 var _near: Dictionary = {}  # Vector2i -> {items, nodes, body, lod}
 var _far: Dictionary = {}  # Vector2i -> узел
@@ -101,6 +102,9 @@ func _mesh_name(d: Dictionary, it: Dictionary, lod: int) -> String:
 			return "%s%d_l%d" % [d.m, v, lod]
 		"deco":
 			return "%s%d" % [d.m, v]
+		"pick":
+			if d.has("v"):
+				return "%s%d" % [d.m, v]
 	return "mushroom2" if d.m == "mushroom" and it.t > 0.5 else d.m
 
 
@@ -172,7 +176,7 @@ func _build_cell(k: Vector2i) -> void:
 			(body.get_meta("ids") as Array).append(it.id)
 	var nodes := []
 	for mn: String in groups:
-		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave"])))
+		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1"])))
 	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
 
 
@@ -191,7 +195,7 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = m
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(n, shadow)
 	add_child(n)
 	return n
 
@@ -260,7 +264,7 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = G.mat("multi:grass")
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(n, false)
 	add_child(n)
 	_grass[k] = n
 
@@ -336,7 +340,7 @@ func _far_done(k: Vector2i, groups: Dictionary) -> void:
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.material_override = G.mat("multi:far")
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Shade.cast(n, false)
 		root.add_child(n)
 	_far[k] = root
 
@@ -365,6 +369,33 @@ func pick_near(p: Vector3, r: float) -> Dictionary:
 						bd = dist
 						best = it
 	return best
+
+
+## Удар по валуну или скале: копится, пока камень не расколется. Возвращает, сколько осталось 0..1.
+func crack(it: Dictionary, power: float, at: Vector3) -> float:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var full: float = float(d.hp) * 7.0 * it.s
+	var hp: float = float(_rock_hp.get(it.id, full)) - power
+	_rock_hp[it.id] = hp
+	G.snd.any("pick", 3, it.p)
+	Fx.burst(at, Color("a5a09c"), 9, 2.4, 0.05)
+	if hp > 0.0:
+		if G.rng.randf() < 0.4:
+			G.loose.drop({"id": "stone", "n": 1}, at + Vector3(0, 0.2, 0))
+		return hp / full
+	_rock_hp.erase(it.id)
+	rubble(it.p, d.give)
+	remove(it, 0)
+	return 0.0
+
+
+## Камень рассыпался на куски.
+func rubble(p: Vector3, give: Dictionary) -> void:
+	G.snd.at("rumble", p, -4.0)
+	Fx.dust(p + Vector3(0, 0.5, 0), 1.6)
+	for id: String in give:
+		for i in int(give[id]):
+			G.loose.drop({"id": id, "n": 1}, p + Vector3(G.rng.randf_range(-0.6, 0.6), 0.5 + i * 0.15, G.rng.randf_range(-0.6, 0.6)))
 
 
 func by_body(body: Node, shape: int) -> Dictionary:
@@ -477,6 +508,7 @@ func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q)
+	Shade.cast(tr, true)
 	n.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -623,6 +655,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q, hy - 0.02 if not uproot else -0.30)
+	Shade.cast(tr, true)
 	inner.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -633,6 +666,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 		stump.mesh = _trunk_mesh(it, q, -0.30, q.y)
 		stump.material_override = G.mat("solid")
 		stump.transform = item_xf(it)
+		Shade.cast(stump, true)
 		add_child(stump)
 		G.tree.create_timer(240.0).timeout.connect(stump.queue_free)
 	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0})

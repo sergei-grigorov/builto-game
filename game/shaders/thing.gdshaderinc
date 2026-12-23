@@ -1,6 +1,7 @@
 // Всё, что сделано из моделей: цвет в вершинах, вид материала в UV.x, качание на ветру в UV.y.
 // 0 обычное, 1 листва, 2 хвоя, 3 вечнозелёное, 4 трава и посевы, 5 огонь, 6-9 одежда, кожа, волосы,
-// 10 кора, 11 береста, 12 древесина, 13 камень, 14 ствол пальмы, 15 лист пальмы, 16 железо (тона уже в вершинах). Рисунка почти нет: чистые заливки.
+// 10 кора, 11 береста, 13 камень, 14 ствол пальмы, 15 лист пальмы, 16 железо (тона уже в вершинах),
+// 12, 18 и 19 дерево волокнами вдоль x, y и z, 17 и 20 бревно и берёзовое бревно вдоль x, 21 плод.
 #include "toon.gdshaderinc"
 
 varying flat float kind;
@@ -8,6 +9,8 @@ varying vec3 spot; // место на модели в метрах
 varying vec3 face;
 varying float up;
 varying vec3 world_n;
+varying float high; // высота в мире - для карты теней
+varying vec4 lit; // rgb - свет огней, w - туман
 varying float away;
 
 /// Ветер, осень и листопад. Возвращает 0, если вершину надо спрятать.
@@ -33,68 +36,47 @@ float sway(inout vec3 v, inout vec4 col, vec2 uv, mat4 mm, float k, float time) 
 		col.rgb = mix(col.rgb, c * (0.35 + 0.65 * dot(col.rgb, vec3(0.6, 0.9, 0.4))), a);
 		return 1.0 - st(own * 0.80, own * 0.80 + 0.10, season_b.y - 0.02);
 	}
+	if (k == 21.0) return 1.0 - step(0.02, season_b.y); // плоды висят, пока есть листва
 	return 1.0;
 }
 
-float a_of(vec3 p) {
-	return atan(p.z, p.x);
+/// Доля круга без арктангенса: 0..1 вокруг оси.
+float turn_of(vec2 p) {
+	float t = p.y / (abs(p.x) + abs(p.y) + 0.0001);
+	return (p.x >= 0.0 ? t : 2.0 - t) * 0.25;
 }
 
-/// Растения светом не лепим: их тона уже нарисованы.
-bool drawn(float k) {
-	return k >= 1.0 && k <= 4.0 || k == 15.0;
+uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
+
+/// Рисунок материала с нарисованного листа: кора, береста, рубцы пальмы, волокна, спил, сколы камня.
+vec3 marks(vec3 c) {
+	float lod = log2(away * 0.85 + 0.01);
+	vec3 n = abs(face);
+	if (kind == 13.0) {
+		vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
+		return c * textureLod(ground, vec3(q * 0.30, 4.0), lod - 1.0).rgb * 1.66;
+	}
+	vec3 at;
+	if (kind == 17.0 || kind == 20.0) at = n.x > 0.8 ? vec3(spot.yz + 0.5, 10.0) : vec3(turn_of(spot.yz), spot.x * 0.9, kind == 17.0 ? 6.0 : 7.0);
+	else if (kind == 12.0) at = n.x > 0.8 ? vec3(spot.yz * 2.0, 10.0) : vec3(spot.x * 0.6, (n.y > 0.7 ? spot.z : spot.y) * 0.9, 9.0);
+	else if (kind == 18.0) at = vec3(spot.y * 0.6, (n.x > 0.7 ? spot.z : spot.x) * 0.9, 9.0);
+	else if (kind == 19.0) at = vec3(spot.z * 0.6, (n.y > 0.7 ? spot.x : spot.y) * 0.9, 9.0);
+	else at = vec3(turn_of(spot.xz), spot.y * (kind == 14.0 ? 0.42 : 0.62), kind == 14.0 ? 8.0 : kind - 4.0);
+	return c * textureLod(ground, at, lod).rgb * 2.0;
 }
 
 vec3 paint_thing(vec3 c, vec3 wn) {
 	if (kind >= 1.0 && kind <= 3.0) {
 		// Крона в три тона: жёлто-зелёный верх, свой цвет, бирюзовый низ.
-		vec3 lo = c * vec3(0.34, 0.58, 0.98) + vec3(0.0, 0.02, 0.05);
-		vec3 hi = mix(c, vec3(0.80, 0.80, 0.26), 0.62);
-		float u = wn.y * 0.86 + dot(wn.xz, normalize(sun_dir.xz + vec2(0.001))) * 0.30;
+		vec3 lo = c * vec3(0.48, 0.70, 0.94) + vec3(0.0, 0.01, 0.03);
+		vec3 hi = mix(c, vec3(0.72, 0.75, 0.33), 0.55);
+		float u = wn.y * 0.86 + dot(wn.xz, sun_dir.xz) * 0.42;
 		c = mix(lo, c, st(-0.34, -0.02, u));
 		return mix(c, hi, st(0.36, 0.62, u));
 	}
-	if (kind == 4.0 || kind >= 15.0) return c;
-	if (kind == 10.0) {
-		// Кора: короткие вертикальные мазки.
-		float a = a_of(spot) * 1.2732 + 0.25 * sin(spot.y * 1.3 + 1.0);
-		float col = floor(a);
-		float y = spot.y * 0.55 + fract(sin(col * 12.7) * 43.7);
-		float r = fract(sin(col * 7.1 + floor(y) * 31.3) * 437.5);
-		float lens = sqrt(sin(3.1416 * clamp((fract(y) - 0.08) / 0.84, 0.0, 1.0))) * step(0.25, r);
-		c = mix(c, c * vec3(0.72, 0.66, 0.70), brush(fract(a) - 0.5 + 0.10 * sin(y * 5.0), (0.045 + 0.05 * r) * lens) * st(40.0, 14.0, away) * st(0.7, 0.4, abs(face.y)));
-	} else if (kind == 11.0) {
-		float a = a_of(spot);
-		float v = sin(a * 2.0 + floor(spot.y * 2.6) * 2.4) * 0.5 + 0.5;
-		float w = abs(fract(spot.y * 2.6) - 0.5);
-		float m = st(0.74, 0.80, v) * (1.0 - st(0.07, 0.10, w + 0.05 * sin(a * 6.0)));
-		m = max(m, 1.0 - st(0.10, 0.20, spot.y));
-		c = mix(c, vec3(0.36, 0.30, 0.34), m * mix(0.4, 1.0, st(40.0, 12.0, away)));
-	} else if (kind == 14.0) {
-		// Кольца ствола - мазки: в середине толще, к концам тают, под каждым светлый подмалёвок.
-		float a = a_of(spot);
-		float y = spot.y * 2.1 + 0.16 * sin(a * 2.0 + 0.7) + 0.05 * sin(a * 5.0);
-		float id = floor(y), f = fract(y) - 0.5;
-		float len = 0.5 + 0.5 * sin(a + id * 2.4);
-		float far = st(60.0, 20.0, away);
-		c = mix(c, c * vec3(1.16, 1.14, 1.05), brush(f + 0.13, 0.075 * st(0.15, 0.95, 0.5 + 0.5 * sin(a + id * 2.4 + 0.5))) * far);
-		c = mix(c, c * vec3(0.60, 0.46, 0.50), brush(f, 0.085 * st(0.10, 0.90, len) * (0.8 + 0.4 * fract(id * 0.37))) * far);
-	} else if (kind == 12.0) {
-		float r = length(spot.xz) * 34.0 + 0.5 * sin(a_of(spot) * 3.0);
-		c *= mix(1.0, 0.88 + 0.14 * st(0.35, 0.55, sin(r) * 0.5 + 0.5), st(0.5, 0.8, abs(face.y)));
-	} else if (kind == 13.0) {
-		// Пласты мазками: штрих с толстой серединой и светлым подмалёвком сверху.
-		float u = (spot.x - spot.z) * 0.36 + 0.13 * spot.y;
-		float v = spot.y * 0.60 + 0.10 * sin(spot.x * 1.1 + spot.z * 0.8) + 0.10 * spot.x * sign(face.z + 0.01);
-		float id = floor(v), f = fract(v) - 0.5;
-		u += id * 0.37;
-		float r = fract(sin(id * 12.7 + floor(u) * 31.1) * 437.5);
-		float lens = sqrt(sin(3.1416 * clamp((fract(u) - 0.06) / 0.88, 0.0, 1.0))) * step(0.34, r) * st(0.8, 0.55, abs(face.y));
-		float far = st(90.0, 40.0, away);
-		c = mix(c, c * vec3(1.14, 1.12, 1.08), brush(f - 0.075, 0.055 * lens) * far);
-		c = mix(c, c * vec3(0.68, 0.62, 0.74), brush(f, (0.030 + 0.030 * r) * lens) * far);
-		return two_tone(c, wn);
-	}
+	if (kind == 4.0 || kind == 15.0 || kind == 16.0) return c;
+	// Мелкий рисунок вдали не виден, и считать его незачем.
+	if (kind >= 10.0 && kind < 21.0 && away < 60.0) c = marks(c);
 	return two_tone(c, wn);
 }
 
@@ -105,6 +87,17 @@ vec3 flame(float facing) {
 }
 
 vec3 snow_on(vec3 c, float amount) {
-	float s = amount * st(0.30, 0.38, up) * step(0.02, amount);
-	return mix(c, vec3(0.93, 0.96, 1.0), s);
+	return mix(c, vec3(0.93, 0.96, 1.0), amount * clamp((up - 0.30) * 12.0, 0.0, 1.0));
 }
+
+/// Общий конец vertex(): нормаль, туман и свет огней. Макрос, потому что varying в функции менять нельзя.
+#define SETTLE \
+	face = NORMAL; \
+	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); \
+	if ((kind == 17.0 || kind == 20.0) && abs(NORMAL.x) > 0.8) spot = VERTEX; \
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; \
+	up = world_n.y; \
+	high = world.y; \
+	away = distance(world, CAMERA_POSITION_WORLD); \
+	lit = vec4(0.0, 0.0, 0.0, fog_at(away)); \
+	if (amb_light.w > 0.5) lit.rgb = fires(world + world_n * 0.35);

@@ -28,6 +28,7 @@ func setup(name: String, bones: Array, parents: Dictionary, material: String) ->
 	mi = MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = G.mat(material)
+	Shade.cast(mi, true)
 	add_child(mi)
 	mi.skin = create_skin_from_rest_transforms()
 	mi.skeleton = mi.get_path_to(self)

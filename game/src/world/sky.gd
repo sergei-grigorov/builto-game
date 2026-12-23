@@ -17,8 +17,12 @@ var ice := 0.0
 var night := 0.0
 var snow_cover := 0.0
 var _next_weather := 0.25
-var _sun: DirectionalLight3D
-var _env: Environment
+var sun_from := Vector3.UP  # откуда светит
+var _shade: Shade
+var dive: Dive
+var _dive_was := 0.0
+var _dark := 0.0
+var _amb := Vector4(0.5, 0.5, 0.5, 0.0)
 var _dome: MeshInstance3D
 var _mat: ShaderMaterial
 var _drops: CPUParticles3D
@@ -33,18 +37,12 @@ var _local_temp := 0.0
 
 
 func _ready() -> void:
-	_sun = DirectionalLight3D.new()
-	_sun.shadow_enabled = true
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 38.0
-	_sun.directional_shadow_fade_start = 0.75
-	_sun.shadow_bias = 0.06
-	_sun.shadow_normal_bias = 1.6
-	_sun.shadow_blur = 0.8
-	_sun.light_specular = 0.0
-	add_child(_sun)
+	_shade = Shade.new()
+	add_child(_shade)
+	dive = Dive.new()
+	add_child(dive)
 	_mat = G.mat("sky")
-	_mat.render_priority = Material.RENDER_PRIORITY_MAX  # после всего плотного: закрытое не рисуется
+	_mat.render_priority = Material.RENDER_PRIORITY_MIN  # после всего плотного, но под водой и облачками дыма
 	_dome = MeshInstance3D.new()
 	var ball := SphereMesh.new()
 	ball.radius = 10.0
@@ -53,21 +51,18 @@ func _ready() -> void:
 	ball.rings = 16
 	_dome.mesh = ball
 	_dome.material_override = _mat
-	_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(_dome, false)
 	_dome.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
 	add_child(_dome)
-	_env = Environment.new()
-	_env.background_mode = Environment.BG_COLOR
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_energy = 1.0
-	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	_env.fog_enabled = true
-	_env.fog_mode = Environment.FOG_MODE_DEPTH
-	_env.fog_sky_affect = 0.0
-	# Цвета задуманы готовыми, движок их не перекрашивает.
-	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("9fc6cf")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	# Свет, туман и огни считают шейдеры игры (toon.gdshaderinc), движок цвета не трогает.
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var we := WorldEnvironment.new()
-	we.environment = _env
+	we.environment = env
 	add_child(we)
 	_drops = _rainfall(false)
 	_flakes = _rainfall(true)
@@ -77,9 +72,7 @@ func _ready() -> void:
 
 func apply_quality() -> void:
 	var q: int = clampi(G.opt.get("quality", 1), 0, 2)
-	_sun.shadow_enabled = G.opt.get("shadows", true) and Options.shadows_fit
-	_sun.directional_shadow_max_distance = [26.0, 38.0, 56.0][q]
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 3072][q], true)
+	_shade.setup(G.opt.get("shadows", true) and Options.shadows_fit, [768, 1024, 1536][q])
 
 
 func _rainfall(snow: bool) -> CPUParticles3D:
@@ -95,7 +88,7 @@ func _rainfall(snow: bool) -> CPUParticles3D:
 	p.initial_velocity_max = 3.0 if snow else 16.0
 	p.local_coords = false
 	p.emitting = false
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(p, false)
 	var m := BoxMesh.new()
 	m.size = Vector3(0.03, 0.03, 0.03) if snow else Vector3(0.006, 0.30, 0.006)
 	var sm := StandardMaterial3D.new()
@@ -233,7 +226,14 @@ func _process(dt: float) -> void:
 		_flakes.emitting = rain > 0.08 and cold and not _shelter
 		_apply()
 	var cam := G.player.camera.global_position
+	dive.follow(dt, cam, G.player.eye_water)
+	if dive.amount != _dive_was:
+		_dive_was = dive.amount
+		_apply()
 	_dome.global_position = cam
+	_shade.follow(cam, sun_from)
+	_amb.w = Glow.push(cam, _dark)
+	RenderingServer.global_shader_parameter_set("amb_light", _amb)
 	_drops.global_position = cam + Vector3(0, 8, 0)
 	_flakes.global_position = cam + Vector3(0, 6, 0)
 
@@ -277,7 +277,7 @@ func _apply() -> void:
 		var ms := fposmod(h - 13.0 - 12.0 + 12.0, 24.0) - 12.0
 		dir = Vector3(sin(ms * 0.2), 0.75, -0.55).normalized()
 	dir = dir.normalized()
-	_sun.look_at_from_position(dir, Vector3.ZERO, Vector3.UP)
+	sun_from = dir
 	var low := clampf(1.0 - elev / 26.0, 0.0, 1.0)  # золотой час
 	var over := clampf(rain * 0.9 + (0.45 if weather == "clouds" else 0.0) + fog * 0.4, 0.0, 1.0)
 	var up := smoothstep(-3.0, 7.0, elev)  # сколько солнца над краем земли
@@ -291,18 +291,21 @@ func _apply() -> void:
 	shade += Vector3.ONE * _flash * 0.8
 	var cam_low := 0.0
 	var hor := Color("e2edc9").lerp(Color("ffd08a"), low * 0.9).lerp(Color("b9c6d0"), over * 0.85).lerp(Color("3d4d86"), night)
-	var mid := Color("37c1cc").lerp(Color("f2b48e"), low * 0.55).lerp(Color("9fb0bd"), over * 0.85).lerp(Color("22305f"), night)
-	var zen := Color("216dab").lerp(Color("6f9ad0"), low * 0.6).lerp(Color("7f92a2"), over * 0.85).lerp(Color("101a40"), night)
+	var mid := Color("5dbfcb").lerp(Color("f2b48e"), low * 0.55).lerp(Color("9fb0bd"), over * 0.85).lerp(Color("22305f"), night)
+	var zen := Color("3b79b0").lerp(Color("6f9ad0"), low * 0.6).lerp(Color("7f92a2"), over * 0.85).lerp(Color("101a40"), night)
 	var fog_c := hor.lerp(mid, 0.50)
 	var begin := lerpf(46.0, 3.0, fog)
 	var end := lerpf([330.0, 460.0, 620.0][clampi(G.opt.get("quality", 1), 0, 2)], 80.0, fog)
 	var thick := lerpf(0.90, 1.0, maxf(fog, over * 0.6))
-	if G.player and G.player.underwater:
-		fog_c = Color("2f97b4").lerp(Color("0c2440"), night)
-		begin = 0.5
-		end = 26.0
-		thick = 1.0
-		cam_low = 1.0
+	if dive.amount > 0.0:
+		var sunk := clampf((dive.level - G.player.camera.global_position.y) / 16.0, 0.0, 1.0)
+		var sea_c := Color("48aeb4").lerp(Color("1f6488"), sunk).lerp(Color("0c2440"), night)
+		fog_c = fog_c.lerp(sea_c, dive.amount)
+		begin = lerpf(begin, 0.5, dive.amount)
+		end = lerpf(end, 34.0, sqrt(dive.amount))
+		thick = lerpf(thick, 1.0, dive.amount)
+		sun *= Vector3.ONE.lerp(Vector3(0.62, 0.92, 0.94) * (1.0 - 0.45 * sunk), dive.amount)
+		cam_low = dive.amount
 	elif G.player and G.player.deep > 3.0:
 		var k := clampf((G.player.deep - 3.0) / 6.0, 0.0, 1.0)
 		_cave = lerpf(_cave, k * G.player.closed_in, 0.25)
@@ -315,16 +318,13 @@ func _apply() -> void:
 		cam_low = _cave
 	else:
 		_cave = 0.0
-	_env.ambient_light_color = Color(shade.x, shade.y, shade.z).linear_to_srgb()
-	var power := maxf(maxf(sun.x, sun.y), maxf(sun.z, 0.0001))
-	_sun.light_color = Color(sun.x / power, sun.y / power, sun.z / power).linear_to_srgb()
-	_sun.light_energy = power + _flash * 1.5
-	_sun.visible = power > 0.004
-	_env.fog_light_color = fog_c
-	_env.fog_depth_begin = begin
-	_env.fog_depth_end = end
-	_env.fog_depth_curve = 1.0
-	_env.fog_density = thick
+	_amb = Vector4(shade.x, shade.y, shade.z, _amb.w)
+	_dark = clampf(1.15 - (shade.y + sun.y) * 1.1, 0.0, 1.0)
+	sun += Vector3.ONE * _flash * 1.5
+	RenderingServer.global_shader_parameter_set("sun_light", Vector4(sun.x, sun.y, sun.z, 0.0))
+	var fl := fog_c.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set("fog_tint", Vector4(fl.r, fl.g, fl.b, begin))
+	RenderingServer.global_shader_parameter_set("fog_span", Vector4(1.0 / maxf(end - begin, 1.0), thick, 0.0, 0.0))
 	_mat.set_shader_parameter("hor", hor)
 	_mat.set_shader_parameter("mid", mid)
 	_mat.set_shader_parameter("zen", zen)

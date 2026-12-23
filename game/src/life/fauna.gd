@@ -128,10 +128,10 @@ func _fishes(p: Vector3) -> void:
 		elif fishes[i].global_position.distance_to(p) > 34.0:
 			fishes[i].queue_free()
 			fishes.remove_at(i)
-	if fishes.size() > 12:
+	if fishes.size() > 24:
 		return
 	var a := G.rng.randf() * TAU
-	var q := p + Vector3(cos(a), 0, sin(a)) * G.rng.randf_range(8.0, 24.0)
+	var q := p + Vector3(cos(a), 0, sin(a)) * G.rng.randf_range(6.0 if fishes.size() > 8 else 4.0, 20.0)
 	var l := G.world.water_level(q.x, q.z)
 	if l < -900.0:
 		return
@@ -141,14 +141,17 @@ func _fishes(p: Vector3) -> void:
 	var sea := G.water.is_sea(q)
 	var k := "perch"
 	if sea:
-		k = "tropic" if G.sky.temperature(q) > 24.0 else "cod"
+		k = "tropic" if G.sky.temperature(q) > 17.0 and G.rng.randf() < 0.7 else "cod"
 		if l - fl > 9.0 and G.rng.randf() < 0.07:
 			k = "shark"
 	elif G.world.biome(q.x, q.z) in [4, 5, 9]:
 		k = "salmon"
-	for i in (1 if k == "shark" else 3 + G.rng.randi() % 3):
+	var lead: Fish = null
+	for i in (1 if k == "shark" else 4 + G.rng.randi() % 5):
 		var f := Fish.new()
-		f.setup(k)
+		f.setup(k, lead)
+		if lead == null:
+			lead = f
 		add_child(f)
 		f.global_position = Vector3(q.x + G.rng.randf_range(-1.5, 1.5), lerpf(fl + 0.4, l - 0.4, G.rng.randf()), q.z + G.rng.randf_range(-1.5, 1.5))
 		fishes.append(f)

@@ -14,6 +14,7 @@ namespace builto {
 
 constexpr float VOX = 0.5F;
 constexpr int CN = 32;
+constexpr int HN = CN / 2; // часть перекопанного куска
 constexpr float CHUNK = VOX * CN;
 
 struct Vec3 {
@@ -40,8 +41,9 @@ struct MeshData {
 };
 
 struct EditResult {
-    std::array<float, M_COUNT> removed{}; // кубометры
-    std::unordered_set<ChunkKey, KeyHash> chunks;
+    std::array<float, M_COUNT> removed{};         // кубометры
+    std::unordered_set<ChunkKey, KeyHash> chunks; // где менялись точки
+    std::unordered_set<ChunkKey, KeyHash> parts; // какие части 8 м построить заново
     float blocked = 0; // сколько не поддалось инструменту
 };
 
@@ -66,7 +68,11 @@ public:
     explicit World(std::uint32_t seed, int version = 2) : gen_(seed, version) {}
     [[nodiscard]] const Generator& gen() const { return gen_; }
 
+    /// Нетронутый кусок 16 м одной сеткой.
     [[nodiscard]] MeshData build_chunk(ChunkKey k) const;
+    /// Кусок, в котором копали, состоит из восьми частей по 8 м: правка перестраивает только свои.
+    [[nodiscard]] bool split(ChunkKey k) const;
+    [[nodiscard]] MeshData build_part(ChunkKey k) const;
     [[nodiscard]] MeshData build_far(float x0, float z0, float size, int res) const;
     [[nodiscard]] float density(float x, float y, float z) const;
     [[nodiscard]] Mat material(float x, float y, float z) const;
@@ -99,16 +105,21 @@ private:
         std::array<std::uint8_t, CN * CN * CN> m;
     };
     static constexpr float QD = 24.0F;
+    static constexpr std::uint8_t NATURAL = 255; // точку не трогали
     static std::size_t at(int x, int y, int z) {
         return static_cast<std::size_t>((y * CN + z) * CN + x);
     }
     static std::int8_t pack_d(float d);
     Edit& touch(ChunkKey k);
     [[nodiscard]] const Edit* find(ChunkKey k) const;
-    [[nodiscard]] float point_d(std::int32_t ix, std::int32_t iy, std::int32_t iz) const;
-    [[nodiscard]] Mat point_m(std::int32_t ix, std::int32_t iy, std::int32_t iz) const;
+    [[nodiscard]] float point_d(std::int32_t ix, std::int32_t iy, std::int32_t iz,
+                                const Column* c = nullptr) const;
+    [[nodiscard]] Mat point_m(std::int32_t ix, std::int32_t iy, std::int32_t iz,
+                              const Column* c = nullptr) const;
     void set_point(std::int32_t ix, std::int32_t iy, std::int32_t iz, float d, Mat m,
                    EditResult& r);
+    void spread(std::int32_t ix, std::int32_t iy, std::int32_t iz, EditResult* r);
+    [[nodiscard]] bool split_nl(ChunkKey c) const;
     void settle(std::int32_t ix, std::int32_t iz, std::int32_t iy0, std::int32_t iy1,
                 EditResult& r);
     /// Из чего сложена точка поверхности: доли пород вокруг неё и их общий цвет.
@@ -121,13 +132,15 @@ private:
     };
     void look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
               float ny) const;
-    void mesh_fine(MeshData& out, ChunkKey key) const;
+    void mesh_fine(MeshData& out, ChunkKey part) const;
+    [[nodiscard]] MeshData mesh_plain(ChunkKey corner, int n) const;
     [[nodiscard]] float surface_nl(float x, float z, float from) const;
     [[nodiscard]] float level_nl(std::int32_t cx, std::int32_t cz) const;
 
     Generator gen_;
     mutable std::shared_mutex mutex_;
     std::unordered_map<ChunkKey, std::unique_ptr<Edit>, KeyHash> edits_;
+    std::unordered_set<ChunkKey, KeyHash> fine_; // части 8 м, построенные мелкой сеткой
     std::unordered_map<ChunkKey, float, KeyHash> wet_;
 };
 

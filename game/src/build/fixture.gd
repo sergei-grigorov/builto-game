@@ -3,7 +3,7 @@ extends Node3D
 ## Светильники и моторы, стоящие в постройке: то, что живёт своей жизнью.
 
 var piece: Build.Piece
-var _light: OmniLight3D
+var _light: Glow
 var _tick := 0.0
 
 
@@ -32,12 +32,8 @@ func _process(dt: float) -> void:
 	if on and near:
 		var d := lamp_def(piece)
 		if _light == null:
-			_light = OmniLight3D.new()
-			_light.light_color = d.c
-			_light.omni_range = d.r
-			_light.position = d.get("at", Vector3(0, 0.16, 0))
-			add_child(_light)
-		_light.light_energy = float(d.e) * lerpf(0.35, 1.0, G.sky.night) * randf_range(0.94, 1.04)
+			_light = Glow.make(self, d.c, d.r, 1.0, d.get("at", Vector3(0, 0.16, 0)))
+		_light.power = float(d.e) * lerpf(0.35, 1.0, G.sky.night) * randf_range(0.94, 1.04)
 	elif _light:
 		_light.queue_free()
 		_light = null

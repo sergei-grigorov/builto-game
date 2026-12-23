@@ -423,7 +423,10 @@ enum Kind : std::int32_t {
     K_CORAL,
     K_SHELL,
     K_BAMBOO,
-    K_STACK
+    K_STACK,
+    K_SEAGRASS,
+    K_REEF,
+    K_STARFISH
 };
 
 std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float size) const {
@@ -467,11 +470,23 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                 // Скалы, что торчат из моря у берега.
                 k = K_STACK;
             } else if (c.height < -0.5F) {
-                if (c.height > -14 && c.height < -2.5F)
-                    pick({{0.05F, K_KELP},
-                          {c.temp > 0.2F ? 0.10F : 0.0F, K_CORAL},
-                          {0.03F, K_ROCK},
-                          {0.03F, K_SHELL}});
+                // Дно живёт островками: где-то заросли, где-то риф, между ними чистый песок.
+                const float deep = -c.height, patch = noise2(x / 13, z / 13, seed_ + 63);
+                const bool fresh = c.river > 0.05F, warm = c.temp > 0.10F && !fresh;
+                const float weed = smooth(-0.05F, 0.30F, patch),
+                            reef = warm ? smooth(0.0F, -0.30F, patch) : 0.0F;
+                if (deep < 26)
+                    pick({{0.05F + 0.40F * weed * smooth(0.6F, 1.4F, deep), K_SEAGRASS},
+                          {deep > 2.0F && !fresh ? 0.03F + 0.26F * weed : 0.0F, K_KELP},
+                          {deep > 1.2F ? 0.24F * reef : 0.0F, K_REEF},
+                          {deep > 1.2F ? 0.20F * reef : 0.0F, K_CORAL},
+                          {0.045F, K_ROCK},
+                          {deep > 4.0F ? 0.012F : 0.0F, K_ROCK_BIG},
+                          {0.06F, K_PEBBLE},
+                          {fresh ? 0.0F : 0.035F, K_SHELL},
+                          {fresh ? 0.0F : 0.030F, K_STARFISH}});
+                if (k == K_KELP)
+                    s *= std::clamp(deep / 3.2F, 0.75F, 2.1F);
             } else if (c.height < 0.5F ||
                        (version_ > 1 && c.biome != B_BEACH && beach(x, z, c) > 0.5F)) {
                 pick({{c.biome == B_BEACH ? 0.0F

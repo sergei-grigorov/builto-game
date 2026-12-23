@@ -24,8 +24,8 @@ var _drawn := 0.0
 var _two := false
 var _tool := ""
 var _join := 0.0
-var _light: OmniLight3D
-var _glow: OmniLight3D
+var _light: Glow
+var _both: Node3D  # то, что держат двумя руками перед собой
 var pull := 0.0  # натяжение лука 0..1
 var busy: bool:
 	get: return _dur > 0.0
@@ -57,24 +57,17 @@ func _ready() -> void:
 	add_child(_l)
 	_ar = _arm(_r)
 	_al = _arm(_l)
-	_light = OmniLight3D.new()
+	_both = Node3D.new()
+	add_child(_both)
+	_light = Glow.make(self, Color.WHITE, 6.0, 1.0)
 	_light.visible = false
-	_light.light_cull_mask = 1
-	add_child(_light)
-	# Своим светом руки пересвечивает: для них отдельная слабая лампа.
-	_glow = OmniLight3D.new()
-	_glow.light_cull_mask = 2
-	_glow.omni_range = 1.6
-	_glow.light_energy = 0.5
-	_glow.visible = false
-	add_child(_glow)
 
 
 func _arm(p: Node3D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.material_override = G.mat("person:hand")
 	m.mesh = G.mesh("arm_r" if p == _r else "arm_l")
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(m, false)
 	p.add_child(m)
 	return m
 
@@ -101,7 +94,7 @@ func refresh() -> void:
 			_ri = null
 		_two = false
 		if id != "":
-			_ri = _hold(r, _r)
+			_ri = _hold(r, _both if Items.get_def(id).get("heavy", false) else _r)
 			G.snd.ui("equip", -18.0)
 	id = "" if b.left.is_empty() else b.left.id
 	if id != _lid:
@@ -121,14 +114,12 @@ func _lamp() -> void:
 			continue
 		var d := Items.get_def(s.id)
 		if d.has("light") and s.get("lit", d.light.get("flame", false) == false and d.c == "raw"):
-			_light.light_color = d.light.c
-			_light.omni_range = d.light.r
-			_light.light_energy = d.light.e
+			_light.color = d.light.c
+			_light.reach = d.light.r
+			_light.power = d.light.e
 			on = true
 			break
 	_light.visible = on
-	_glow.visible = on
-	_glow.light_color = _light.light_color
 	for m: Node in find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).layers = 2
 
@@ -146,7 +137,7 @@ func _hold(st: Dictionary, parent: Node3D) -> Node3D:
 	var s := m.scale
 	var size := a.size * s
 	var kind: String = d.get("tool", {}).get("kind", "")
-	var hand := parent == _r
+	var hand := parent != _l
 	if hand:
 		_tool = kind
 		_two = kind in TWO
@@ -168,6 +159,10 @@ func _hold(st: Dictionary, parent: Node3D) -> Node3D:
 		m.scale = s * k
 		m.position = -(a.position + a.size * 0.5) * s * k
 		n.position = Vector3(-0.02, 0.066 + size.y * k * 0.42, -0.03)
+		if parent == _both:
+			m.scale = s * 0.80
+			m.position = -(a.position + a.size * 0.5) * s * 0.80
+			n.position = Vector3.ZERO
 	for q: Node in n.find_children("*", "MeshInstance3D", true, false):
 		(q as MeshInstance3D).material_override = G.mat("solid:hand") if (q as MeshInstance3D).material_override == G.mat("solid") else (q as MeshInstance3D).material_override
 	if d.get("light", {}).get("flame", false) and st.get("lit", false):
@@ -252,6 +247,7 @@ func _process(dt: float) -> void:
 	rp.y -= _equip * 0.35
 	rr.x -= _equip * 0.5
 	var join := 0.0
+	var heave := Vector3.ZERO
 	if _dur > 0.0:
 		_t += dt / _dur
 		var t := minf(_t, 1.0)
@@ -297,6 +293,10 @@ func _process(dt: float) -> void:
 				rp += Vector3(-0.12 + sin(w) * 0.10, 0.06 + cos(w) * 0.07, -0.08)
 				rr += Vector3(sin(w) * 0.45, 0, 0.5)
 				join = 1.0
+		if _rid == "boulder" and _kind in ["smash", "throw", "put"]:
+			var w := _beat(t)
+			var o: Vector3 = {"smash": Vector3(0, 0.36, 0.08), "throw": Vector3(0, 0.02, 0.18), "put": Vector3(0, 0.05, 0.04)}[_kind] * w.x + {"smash": Vector3(0, -0.02, -0.30), "throw": Vector3(0, 0.26, -0.40), "put": Vector3(0, -0.14, -0.24)}[_kind] * w.y
+			heave = o
 		if _kind == "strike" and _lid != "":
 			lp += Vector3(0.14, 0.08, -0.06) * mid
 		var at := 0.51
@@ -315,6 +315,13 @@ func _process(dt: float) -> void:
 			lp = lp.lerp(rp + Vector3(-0.10, 0.02, 0.10 + 0.22 * _drawn), _drawn)
 		else:
 			rp += Vector3(-0.07, 0.04, 0.0) * _drawn
+	if _rid == "boulder":
+		var at := Vector3(0.0, -0.33 - _equip * 0.30, -0.70) + b * 1.5 + heave
+		_both.position = at + Vector3(-_sway.x, _sway.y, 0)
+		rp = at + Vector3(0.265, -0.05, 0.03)
+		lp = at + Vector3(-0.265, -0.05, 0.03)
+		rr = ROT_R + Vector3(-0.25, -0.25, 0.10)
+		lr = ROT_L + Vector3(-0.25, 0.25, -0.10)
 	rp += Vector3(-_sway.x, _sway.y, 0)
 	lp += Vector3(-_sway.x, _sway.y, 0)
 	_r.position = rp
@@ -330,7 +337,6 @@ func _process(dt: float) -> void:
 	if _join > 0.001 and _lid == "":
 		_l.transform = _l.transform.interpolate_with(_grab(_r.transform, -0.21, -1.0), smoothstep(0.0, 1.0, _join))
 	_light.position = lp + Vector3(0.1, 0.4, -0.3)
-	_glow.position = lp + Vector3(0.3, 0.9, 0.2)
 	if _light.visible:
-		_light.light_energy *= 1.0 + sin(Time.get_ticks_msec() * 0.021) * 0.004
+		_light.power *= 1.0 + sin(Time.get_ticks_msec() * 0.021) * 0.004
 	visible = p.active and not p.asleep and (p.vehicle == null or p.acts.hand_kind() == "paddle" and p.vehicle._wing <= 0.0)

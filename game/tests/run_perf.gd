@@ -11,7 +11,7 @@ func run(t: Node, seed_v: int) -> void:
 		var a := _count()
 		var c := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 		if q[0] == "тени":
-			G.sky._sun.shadow_enabled = false
+			G.sky._shade.setup(false, 512)
 		for n: Variant in q[1]:
 			if n != null:
 				n.visible = false

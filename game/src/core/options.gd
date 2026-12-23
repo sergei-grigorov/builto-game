@@ -12,7 +12,7 @@ const LADDER: Array = [
 
 static var shadows_fit := true
 static var grass_fit := 1.0
-static var _step := 2
+static var _step := 1
 static var _acc := 0.0
 static var _n := 0
 static var _wait := 4.0
@@ -106,4 +106,9 @@ static func tune(dt: float) -> void:
 static func stats() -> String:
 	var tris := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	var calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
-	return "%d к/с · чёткость %d%% · %d тыс. треугольников · %d вызовов · %s" % [Engine.get_frames_per_second(), roundi(G.tree.root.scaling_3d_scale * 100.0), tris / 1000, calls, RenderingServer.get_video_adapter_name()]
+	var rid := G.tree.root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	var draw := RenderingServer.viewport_get_measured_render_time_cpu(rid)
+	var logic := (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+	return "%d к/с · видеочип %.1f мс · процессор %.1f + %.1f мс · чёткость %d%% · %d тыс. треугольников · %d вызовов · %s" % [Engine.get_frames_per_second(), gpu, logic, draw, roundi(G.tree.root.scaling_3d_scale * 100.0), tris / 1000, calls, RenderingServer.get_video_adapter_name()]

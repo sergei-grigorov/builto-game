@@ -101,7 +101,7 @@ jobs:
       - name: Модели, звуки и картинки
         if: steps.art.outputs.cache-hit != 'true'
         run: |
-          pip install -q bpy==5.3.1 numpy scipy scikit-image opencv-python-headless
+          pip install -q bpy==5.3.1 numpy scipy scikit-image opencv-python-headless cairocffi
           tools/assets.sh models
           tools/assets.sh audio
           tools/assets.sh pictures
@@ -116,7 +116,7 @@ jobs:
           godot --headless --path game --script res://tests/load_all.gd
 
       - name: Автопрогоны
-        run: tools/ci/play.sh start build mason dig sail misc life village save ui zoo menu
+        run: tools/ci/play.sh start build mason dig stone sail misc life village save ui zoo menu
 
       - name: APK
         run: |
