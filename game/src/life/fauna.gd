@@ -1,0 +1,185 @@
+class_name Fauna
+extends Node3D
+## Всё живое вокруг игрока: кто появляется, кто уходит, кого приручили.
+
+const NEAR := 34.0
+const FAR := 92.0
+
+var list: Array[Creature] = []
+var fishes: Array[Fish] = []
+var birds: Array[Bird] = []
+var _pets: Array = []  # ручные, оставшиеся далеко
+var _t := 3.0
+
+
+func add(kind: String, p: Vector3) -> Creature:
+	var c := Creature.new()
+	c.setup(kind)
+	add_child(c)
+	c.global_position = p
+	c.reset_physics_interpolation()
+	list.append(c)
+	return c
+
+
+func turn_into(c: Creature, kind: String) -> void:
+	var n := add(kind, c.global_position)
+	n.tame = true
+	n.trust = 9.0
+	list.erase(c)
+	c.queue_free()
+
+
+func near(p: Vector3, r: float) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for c in list:
+		if c.global_position.distance_to(p) < r and not c.dead:
+			out.append(c)
+	for q in G.folk.people:
+		if is_instance_valid(q) and q.global_position.distance_to(p) < r:
+			out.append(q)
+	return out
+
+
+func scare(p: Vector3, r: float) -> void:
+	for c in list:
+		if not c.dead and not c.tame and c.global_position.distance_to(p) < r and c.d.mood != "wild":
+			c.scare(p)
+
+
+func fish_hit(a: Vector3, b: Vector3) -> Fish:
+	for f in fishes:
+		if Geometry3D.get_closest_point_to_segment(f.global_position, a, b).distance_to(f.global_position) < (0.35 if not f.shark else 0.7):
+			return f
+	for q in birds:
+		if not q.dead and Geometry3D.get_closest_point_to_segment(q.global_position, a, b).distance_to(q.global_position) < 0.5:
+			q.hurt(1.0, a, null)
+	return null
+
+
+func _process(dt: float) -> void:
+	if G.player == null or not G.player.active:
+		return
+	_t -= dt
+	if _t > 0.0:
+		return
+	_t = 1.6
+	var p := G.player.global_position
+	var wild := 0
+	for i in range(list.size() - 1, -1, -1):
+		var c := list[i]
+		if not is_instance_valid(c):
+			list.remove_at(i)
+			continue
+		var d := c.global_position.distance_to(p)
+		if d > FAR or c.global_position.y < -70.0:
+			if c.tame:
+				_pets.append(c.save())
+			list.remove_at(i)
+			c.queue_free()
+		elif not c.tame and not c.dead:
+			wild += 1
+	for i in range(_pets.size() - 1, -1, -1):
+		var q: Vector3 = G.vec(_pets[i].p)
+		if q.distance_to(p) < FAR - 15.0 and G.terrain.loaded(q):
+			var c := add(_pets[i].k, q + Vector3(0, 0.4, 0))
+			c.restore(_pets[i])
+			_pets.remove_at(i)
+	var cap: int = [6, 9, 12][clampi(G.opt.get("quality", 1), 0, 2)]
+	if wild < cap and G.player.deep < 6.0:
+		_spawn(p)
+	_fishes(p)
+	_birds(p)
+
+
+func _spawn(p: Vector3) -> void:
+	var a := G.rng.randf() * TAU
+	var r := G.rng.randf_range(24.0, NEAR + 4.0)
+	var q := p + Vector3(cos(a) * r, 0, sin(a) * r)
+	var c: Dictionary = G.world.column(q.x, q.z)
+	if c.height < 0.6 and c.biome != 10:
+		return
+	if G.folk.inside(q, 34.0):
+		return
+	# Не на глазах у игрока.
+	if (q - p).normalized().dot(G.player.look()) > 0.55 and r < 30.0:
+		return
+	var k := Species.pick(c.biome, G.sky.is_night())
+	if k == "" or not G.terrain.loaded(Vector3(q.x, c.height, q.z)):
+		return
+	if Species.ALL[k].mood == "wild" and G.sky.day() < 1 and not G.sky.is_night():
+		return
+	var n := 1 + G.rng.randi() % int(Species.ALL[k].herd)
+	for i in n:
+		var w := q + Vector3(G.rng.randf_range(-3, 3), 0, G.rng.randf_range(-3, 3))
+		w.y = G.world.top(w.x, w.z) + 0.3
+		var l := G.world.water_level(w.x, w.z)
+		if l > w.y + 0.3 or not G.terrain.loaded(w):
+			continue
+		if not G.ray(w + Vector3(0, 6, 0), w, G.LAYER_BUILD).is_empty():
+			continue
+		add(k, w)
+
+
+func _fishes(p: Vector3) -> void:
+	for i in range(fishes.size() - 1, -1, -1):
+		if not is_instance_valid(fishes[i]):
+			fishes.remove_at(i)
+		elif fishes[i].global_position.distance_to(p) > 34.0:
+			fishes[i].queue_free()
+			fishes.remove_at(i)
+	if fishes.size() > 12:
+		return
+	var a := G.rng.randf() * TAU
+	var q := p + Vector3(cos(a), 0, sin(a)) * G.rng.randf_range(8.0, 24.0)
+	var l := G.world.water_level(q.x, q.z)
+	if l < -900.0:
+		return
+	var fl := G.world.surface(q.x, q.z, l + 1.0)
+	if l - fl < 1.2:
+		return
+	var sea := G.water.is_sea(q)
+	var k := "perch"
+	if sea:
+		k = "tropic" if G.sky.temperature(q) > 24.0 else "cod"
+		if l - fl > 9.0 and G.rng.randf() < 0.07:
+			k = "shark"
+	elif G.world.biome(q.x, q.z) in [4, 5, 9]:
+		k = "salmon"
+	for i in (1 if k == "shark" else 3 + G.rng.randi() % 3):
+		var f := Fish.new()
+		f.setup(k)
+		add_child(f)
+		f.global_position = Vector3(q.x + G.rng.randf_range(-1.5, 1.5), lerpf(fl + 0.4, l - 0.4, G.rng.randf()), q.z + G.rng.randf_range(-1.5, 1.5))
+		fishes.append(f)
+
+
+func _birds(p: Vector3) -> void:
+	for i in range(birds.size() - 1, -1, -1):
+		if not is_instance_valid(birds[i]):
+			birds.remove_at(i)
+		elif birds[i]._c.distance_to(p) > 80.0 or G.sky.is_night() or G.sky.rain > 0.4:
+			birds[i].queue_free()
+			birds.remove_at(i)
+	if birds.size() > 5 or G.sky.is_night() or G.sky.rain > 0.4 or G.player.deep > 2.0 or G.rng.randf() > 0.3:
+		return
+	var c := p + Vector3(G.rng.randf_range(-45, 45), 0, G.rng.randf_range(-45, 45))
+	var b := G.world.biome(c.x, c.z)
+	c.y = maxf(0.0, G.world.height(c.x, c.z))
+	var k := "gull" if b < 2 else "parrot" if b == 8 else "eagle" if b in [9, 6, 5] else "crow"
+	var q := Bird.new()
+	q.setup(k, c)
+	add_child(q)
+	birds.append(q)
+
+
+func save() -> Array:
+	var out := _pets.duplicate()
+	for c in list:
+		if is_instance_valid(c) and c.tame and not c.dead:
+			out.append(c.save())
+	return out
+
+
+func restore(a: Array) -> void:
+	_pets = a

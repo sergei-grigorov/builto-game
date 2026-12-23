@@ -1,0 +1,565 @@
+class_name Creature
+extends CharacterBody3D
+## Один зверь: пасётся, пугается, охотится, приручается, а после охоты с него снимают шкуру и мясо.
+
+var kind := "deer"
+var d: Dictionary
+var hp := 50.0
+var dead := false
+var tame := false
+var trust := 0.0
+var grown := 1.0
+var rider := false
+var saddled := false
+var milk_day := -9
+var wool_day := -9
+var love := -9
+var skinned := false
+var meat_left := 0
+var state := "idle"
+var _t := 0.0
+var _goal := Vector3.ZERO
+var _foe: Node3D = null
+var _body: Node3D
+var _legs: Array[Node3D] = []
+var _head: Node3D
+var _tail: Node3D
+var _head_y := 0.0
+var _walk := 0.0
+var _yaw := 0.0
+var _bite := 0.0
+var _fear := Vector3.ZERO
+var _stuck := 0.0
+var _rot := 0.0
+var _call := 5.0
+var _ride := Vector2.ZERO
+var _ride_yaw := 0.0
+var _ride_run := false
+var _ride_jump := false
+var _eggs := 0.0
+var _sink := 0.0
+
+
+func setup(k: String) -> void:
+	kind = k
+	d = Species.ALL[k]
+	hp = d.hp
+	meat_left = int(d.get("meat", 0)) + int(d.get("poultry", 0))
+	collision_layer = G.LAYER_BODY
+	collision_mask = G.SOLID
+	floor_max_angle = deg_to_rad(55)
+	floor_snap_length = 0.4
+	platform_floor_layers = 0
+	var m: Dictionary = G.meta.animals[k]
+	var cs := CollisionShape3D.new()
+	var sp := CapsuleShape3D.new()
+	sp.radius = d.rad
+	sp.height = maxf(sp.radius * 2.02, float(m.h) + float(d.rad) * 0.9)
+	cs.shape = sp
+	cs.position.y = sp.height * 0.5
+	add_child(cs)
+	_body = Node3D.new()
+	add_child(_body)
+	G.model("a_%s_body" % k, _body)
+	_head = _pivot("head", m.head)
+	_head_y = _head.position.y
+	for q: String in ["legf", "legh"]:
+		if m[q] == null:
+			continue
+		for s: float in [1.0, -1.0]:
+			var l := _pivot(q, m[q])
+			l.position.x *= s
+			l.scale.x = s
+			(l.get_child(0) as MeshInstance3D).material_override = G.mat("solid") if s > 0.0 else _flip()
+			_legs.append(l)
+	if m.tail != null:
+		_tail = _pivot("tail", m.tail)
+	_yaw = G.rng.randf() * TAU
+	_t = G.rng.randf_range(1.0, 5.0)
+
+
+## Зеркальная нога: у неё обратный обход граней.
+static func _flip() -> ShaderMaterial:
+	return G.mat("solid:flip")
+
+
+func _pivot(part: String, at: Array) -> Node3D:
+	var n := Node3D.new()
+	n.position = G.vec(at)
+	_body.add_child(n)
+	G.model("a_%s_%s" % [kind, part], n)
+	return n
+
+
+func height() -> float:
+	return float(G.meta.animals[kind].h) * _body.scale.y
+
+
+func length() -> float:
+	return float(G.meta.animals[kind].len)
+
+
+## Проходит ли отрезок через тело: зверь длиннее своей капсулы.
+func crossed(a: Vector3, b: Vector3) -> bool:
+	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * length() * 0.5
+	var c := global_position + Vector3(0, height() * (1.05 if not dead else 0.3), 0)
+	var q := Geometry3D.get_closest_points_between_segments(a, b, c - f, c + f)
+	return q[0].distance_to(q[1]) < float(d.rad) * 1.15
+
+
+func title() -> String:
+	var n: String = d.n
+	if tame:
+		n += ", ручная" if n.ends_with("а") or n.ends_with("ь") and kind == "horse" else ", ручной"
+	return n
+
+
+func saddle() -> Vector3:
+	return get_global_transform_interpolated().origin + Vector3(0, height() - 0.55 + float(G.meta.animals[kind].h) * 0.35, 0)
+
+
+## Если зверя засыпало или он провалился - наверх.
+static func _unstick(b: CharacterBody3D) -> void:
+	if Engine.get_physics_frames() % 20 != b.get_instance_id() % 20:
+		return
+	var p := b.global_position + Vector3(0, 0.5, 0)
+	if G.world.density(p) > 0.25:
+		b.global_position.y = G.world.surface(p.x, p.z, p.y + 6.0) + 0.1
+		b.velocity = Vector3.ZERO
+
+
+# --- разум
+
+
+func _physics_process(dt: float) -> void:
+	if not G.terrain.loaded(global_position):
+		velocity = Vector3.ZERO
+		return
+	if dead:
+		_lie(dt)
+		return
+	_t -= dt
+	_unstick(self)
+	_bite = maxf(0.0, _bite - dt)
+	_call -= dt
+	if _call < 0.0:
+		_call = G.rng.randf_range(9.0, 26.0)
+		if d.has("s") and (d.mood != "wild" or state == "hunt"):
+			G.snd.at(d.s, global_position, -8.0, 0.25 * (1.0 - grown))
+	if grown < 1.0:
+		grown = minf(1.0, grown + dt / Sky3D.DAY / 2.0)
+	_body.scale = Vector3.ONE * lerpf(0.5, 1.0, grown)
+	if kind == "chicken" and tame and grown >= 1.0:
+		_eggs += dt / Sky3D.DAY
+		if _eggs > 0.8:
+			_eggs = 0.0
+			G.loose.drop({"id": "egg", "n": 1}, global_position + Vector3(0, 0.2, 0), Vector3(0, 0.1, 0))
+	if rider:
+		_ridden(dt)
+		return
+	_think(dt)
+	var dir := Vector3.ZERO
+	var sp := 0.0
+	match state:
+		"walk", "follow", "hunt", "flee":
+			dir = (_goal - global_position) * Vector3(1, 0, 1)
+			sp = d.w if state == "walk" else d.r
+			if state == "follow":
+				sp = d.w * 1.4 if dir.length() < 7.0 else d.r * 0.85
+			if state == "flee":
+				dir = _fear
+			if dir.length() < 0.5:
+				sp = 0.0
+	_step(dir.normalized(), sp, dt)
+
+
+func _step(dir: Vector3, sp: float, dt: float) -> void:
+	if sp > 0.0:
+		dir = _avoid(dir)
+		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
+	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp
+	var v := Vector3(velocity.x, 0, velocity.z).lerp(f, 1.0 - exp(-dt * 7.0))
+	var l := G.water.level(global_position)
+	var swim := l > -900.0 and global_position.y + height() * 0.8 < l
+	velocity = Vector3(v.x, velocity.y - 13.0 * dt, v.z)
+	if swim:
+		velocity.y = clampf((l - height() * 0.75 - global_position.y) * 3.0, -1.0, 2.0)
+		velocity.x *= 0.97
+		velocity.z *= 0.97
+	elif d.get("hop", false) and sp > 2.0 and is_on_floor():
+		velocity.y = 2.6
+	rotation.y = _yaw
+	var was := global_position
+	move_and_slide()
+	if is_on_wall() and sp > 0.0 and is_on_floor():
+		velocity.y = 4.4  # перескочить порог
+	if sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.25:
+		_stuck += dt
+		if _stuck > 1.2:
+			_stuck = 0.0
+			_fear = _fear.rotated(Vector3.UP, G.rng.randf_range(0.8, 2.2))
+			if state == "walk":
+				state = "idle"
+				_t = 1.0
+	_animate(dt, was.distance_to(global_position) / dt)
+
+
+## Не лезть в воду и с обрыва.
+func _avoid(dir: Vector3) -> Vector3:
+	for a: float in [0.0, 0.7, -0.7, 1.4, -1.4, 2.4]:
+		var q := dir.rotated(Vector3.UP, a)
+		var p := global_position + q * 1.8
+		var y := G.world.surface(p.x, p.z, global_position.y + 1.8)
+		var l := G.world.water_level(p.x, p.z)
+		var wet := l > -900.0 and l - y > height() * 0.8 and kind != "croc"
+		if y > global_position.y - 2.2 and not wet:
+			return q
+	return -dir
+
+
+func _animate(dt: float, sp: float) -> void:
+	var stride := 6.4 / maxf(0.35, height())
+	_walk += sp * dt * stride * 0.55
+	var amp := clampf(sp / 2.5, 0.0, 1.0) * (0.55 if sp < 3.0 else 0.85)
+	for i in _legs.size():
+		var ph: float = [0.0, PI, PI, 0.0][i % 4] if sp < 4.0 else [0.0, 0.5, PI, PI + 0.5][i % 4]
+		_legs[i].rotation.x = sin(_walk + ph) * amp
+	_body.position.y = absf(sin(_walk)) * amp * 0.05
+	_body.rotation.x = sin(_walk * 2.0) * amp * 0.03
+	var graze := 0.0
+	if state == "idle" and d.mood in ["flee", "calm", "angry"] and fmod(_t, 5.0) > 1.8:
+		graze = 0.75
+	if state == "hunt" and _bite > 0.6:
+		graze = -0.5
+	_head.rotation.x = lerpf(_head.rotation.x, -graze, dt * 3.0)
+	_head.rotation.y = lerpf(_head.rotation.y, sin(Time.get_ticks_msec() * 0.0007 + get_instance_id() % 7) * 0.35 * (1.0 - amp), dt * 2.0)
+	if _tail:
+		_tail.rotation.y = sin(Time.get_ticks_msec() * 0.004 + get_instance_id() % 5) * 0.3
+
+
+func _think(dt: float) -> void:
+	var p := G.player
+	var dist := global_position.distance_to(p.global_position)
+	if state == "hunt":
+		_hunt(dt)
+		return
+	if state == "flee":
+		if _t < 0.0:
+			state = "idle"
+			_t = 3.0
+		return
+	if tame:
+		if kind == "dog":
+			for q in G.fauna.list:
+				if not q.dead and q.state == "hunt" and q._foe == p and q.global_position.distance_to(global_position) < 18.0:
+					state = "hunt"
+					_foe = q
+					return
+			if dist > 5.0:
+				state = "follow"
+				_goal = p.global_position
+				if dist > 45.0:
+					global_position = p.global_position + Vector3(2, 1, 2)
+			else:
+				state = "idle"
+			return
+		if love == G.sky.day() and _t < 0.0:
+			_breed()
+	var food: String = p.acts.hand_id()
+	if d.has("feed") and (d.feed as Array).has(food) and dist < 9.0 and (d.mood != "flee" or trust > 0.0 or not p.want_run) and d.mood != "wild":
+		state = "follow" if dist > 2.2 else "idle"
+		_goal = p.global_position
+		_t = 0.5
+		return
+	if state == "follow":
+		state = "idle"
+	var stealth := 0.45 if p.want_crouch else 1.4 if p.want_run and p.ground_speed() > 4.0 else 1.0
+	match str(d.mood):
+		"flee":
+			if dist < 13.0 * stealth and not tame:
+				scare(p.global_position)
+				return
+		"wild":
+			var fire := G.fires.near_lit(global_position, 9.0)
+			if fire:
+				_fear = (global_position - fire.global_position) * Vector3(1, 0, 1)
+				state = "flee"
+				_t = 2.5
+				return
+			if dist < (20.0 if G.sky.is_night() else 13.0) * stealth and not p.dead and p.vehicle == null and (p.deck == null) and not (p.hands.lit() and p.acts.hand_id() == "torch"):
+				state = "hunt"
+				_foe = p
+				G.snd.at("howl" if kind == "wolf" else str(d.get("s", "growl")), global_position, 0.0)
+				return
+			if G.rng.randf() < dt * 0.05:
+				for q in G.fauna.list:
+					if not q.dead and q.d.mood in ["flee", "calm"] and not q.tame and q.global_position.distance_to(global_position) < 22.0:
+						state = "hunt"
+						_foe = q
+						return
+		"angry":
+			if dist < 4.5 * stealth and p.vehicle == null and not p.dead and not tame:
+				state = "hunt"
+				_foe = p
+				G.snd.at(d.get("s", "growl"), global_position)
+				return
+	if _t < 0.0:
+		if state == "idle" and not (G.sky.is_night() and d.mood != "wild" and G.rng.randf() < 0.8):
+			state = "walk"
+			var a := G.rng.randf() * TAU
+			var r := G.rng.randf_range(4.0, 14.0) if not tame else G.rng.randf_range(2.0, 5.0)
+			_goal = global_position + Vector3(cos(a) * r, 0, sin(a) * r)
+			_t = r / float(d.w) + 1.0
+		else:
+			state = "idle"
+			_t = G.rng.randf_range(4.0, 14.0)
+	elif state == "walk" and G.flat(_goal - global_position).length() < 0.8:
+		state = "idle"
+		_t = G.rng.randf_range(3.0, 10.0)
+
+
+func _hunt(_dt: float) -> void:
+	if not is_instance_valid(_foe) or _foe.dead or _foe.global_position.distance_to(global_position) > 34.0 or _foe == G.player and (G.player.vehicle or G.player.deck):
+		state = "idle"
+		_foe = null
+		_t = 3.0
+		return
+	_goal = _foe.global_position
+	var reach := length() * 0.5 + float(d.rad) + 0.85
+	if hp < float(d.hp) * 0.25 and d.mood != "pet":
+		scare(_foe.global_position)
+		return
+	if d.mood == "wild" and G.fires.near_lit(global_position, 5.5):
+		scare(G.fires.near_lit(global_position, 5.5).global_position)
+		return
+	if _foe.global_position.distance_to(global_position) < reach and _bite <= 0.0:
+		_bite = 1.15
+		G.snd.at(d.get("s", "growl"), global_position, 0.0, 0.1)
+		if _foe == G.player:
+			G.player.hurt(float(d.dmg) * G.rng.randf_range(0.8, 1.2), "убил " + str(d.n).to_lower())
+		else:
+			_foe.hurt(float(d.get("dmg", 8)) * 1.5, global_position, self)
+
+
+func scare(from: Vector3) -> void:
+	if dead or tame and d.mood == "pet":
+		return
+	_fear = ((global_position - from) * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, G.rng.randf_range(-0.4, 0.4))
+	state = "flee"
+	_t = G.rng.randf_range(3.0, 6.0)
+
+
+func hurt(dmg: float, from: Vector3, who: Node3D) -> void:
+	if dead:
+		return
+	hp -= dmg
+	Fx.burst(global_position + Vector3(0, height() * 0.8, 0), Color("a8332a"), 7, 1.8, 0.035)
+	if d.has("s"):
+		G.snd.at(d.s, global_position, 2.0, 0.3)
+	if hp <= 0.0:
+		_die()
+		return
+	if who == G.player and tame:
+		tame = false
+		trust = 0.0
+	if d.mood in ["wild", "angry", "pet"] and who:
+		state = "hunt"
+		_foe = who
+		for q in G.fauna.list:
+			if q.kind == kind and not q.dead and q.global_position.distance_to(global_position) < 14.0 and q.state != "hunt":
+				q.state = "hunt"
+				q._foe = who
+	else:
+		scare(from)
+		for q in G.fauna.list:
+			if q.kind == kind and q != self and q.global_position.distance_to(global_position) < 16.0:
+				q.scare(from)
+
+
+func _die() -> void:
+	dead = true
+	hp = 0.0
+	state = "dead"
+	_t = 0.0
+	collision_mask = G.LAYER_TERRAIN | G.LAYER_BUILD
+	if rider:
+		G.player.dismount()
+	G.snd.at("thud", global_position, -4.0)
+	G.hud.tips.did("hunt")
+
+
+func _lie(dt: float) -> void:
+	_t += dt
+	_rot = minf(1.0, _rot + dt * 2.2)
+	_body.rotation.z = smoothstep(0.0, 1.0, _rot) * PI * 0.5
+	_body.position.y = smoothstep(0.0, 1.0, _rot) * float(d.rad) * 0.75
+	for l in _legs:
+		l.rotation.x = lerpf(l.rotation.x, 0.15, dt * 3.0)
+	velocity = Vector3(velocity.x * 0.9, velocity.y - 13.0 * dt, velocity.z * 0.9)
+	if not is_on_floor() or _t < 2.0:
+		move_and_slide()
+	# Туша портится: через сутки мясо пропадает.
+	if _t > Sky3D.DAY * 1.2:
+		queue_free()
+		G.fauna.list.erase(self)
+
+
+# --- что с ним можно сделать
+
+
+func options(a: Acts) -> void:
+	var p := G.player
+	var b := p.bag
+	var id := a.hand_id()
+	a.label = title()
+	if dead:
+		_carcass(a)
+		return
+	if hp < float(d.hp):
+		a.bar = hp / float(d.hp)
+	if d.has("feed") and (d.feed as Array).has(id):
+		a.list.append(Acts.act("Покормить", id, "put", 0.5, func() -> void: _feed(id)))
+	if tame and grown >= 1.0:
+		if kind in ["cow", "goat"] and id == "bucket":
+			if milk_day != G.sky.day():
+				a.list.append(Acts.act("Подоить", "bucket_milk", "take", 1.2, func() -> void:
+					milk_day = G.sky.day()
+					b.use_hand()
+					b.gain({"id": "bucket_milk", "n": 1})
+					G.snd.at("splash1", global_position, -10.0)))
+			else:
+				a.label += ": сегодня уже доили"
+		if d.has("wool") and a.hand_kind() == "knife":
+			if G.sky.day() - wool_day >= 2:
+				a.list.append(Acts.act("Остричь", "wool", "stab", 1.2, func() -> void:
+					wool_day = G.sky.day()
+					b.wear_hand()
+					b.gain({"id": "wool", "n": int(d.wool)}, global_position)))
+			else:
+				a.label += ": шерсть ещё не отросла"
+		if d.get("ride", false):
+			if saddled:
+				a.list.append(Acts.act("Сесть верхом", "saddle", "", 0.0, func() -> void:
+					rider = true
+					p.mount = self
+					G.hud.tips.did("ride")))
+			elif id == "saddle":
+				a.list.append(Acts.act("Оседлать", "saddle", "put", 0.8, func() -> void:
+					saddled = true
+					b.use_hand()
+					G.snd.at("equip", global_position)))
+			else:
+				a.label += ": нужно седло"
+	var k := a.hand_kind()
+	var hit := Acts.act("Ударить", id if id != "" else "@hand", "stab" if k in ["spear", "knife"] else "chop", 0.62, func() -> void: a.strike(self), true)
+	if a.list.is_empty() or not tame and k in ["spear", "axe", "knife"]:
+		if tame:
+			a.list.append(hit)
+		else:
+			a.list.push_front(hit)
+	else:
+		a.list.append(hit)
+
+
+func _feed(id: String) -> void:
+	G.player.bag.use_hand()
+	G.snd.at("eat1", global_position, -4.0)
+	hp = minf(d.hp, hp + 15.0)
+	trust += 1.0
+	if not tame and trust >= float(d.tame):
+		tame = true
+		G.say("%s тебе доверяет" % d.n, "ok")
+		G.hud.tips.did("tame")
+		if d.has("to"):
+			G.fauna.turn_into(self, d.to)
+			return
+	elif tame and grown >= 1.0:
+		love = G.sky.day()
+		_t = 2.0
+
+
+func _breed() -> void:
+	for q in G.fauna.list:
+		if q != self and q.kind == kind and q.tame and not q.dead and q.love == love and q.grown >= 1.0 and q.global_position.distance_to(global_position) < 9.0:
+			love = -9
+			q.love = -9
+			var c := G.fauna.add(kind, (global_position + q.global_position) * 0.5 + Vector3(0, 0.3, 0))
+			c.tame = true
+			c.trust = 9.0
+			c.grown = 0.0
+			G.say("Родился детёныш", "ok")
+			return
+
+
+func _carcass(a: Acts) -> void:
+	var b := G.player.bag
+	a.label = "Туша: " + str(d.n).to_lower()
+	var knife := a.hand_kind() in ["knife", "axe"] or a.hand_id() == "flint"
+	var have := knife or not b.tool_of("knife").is_empty()
+	if not have:
+		a.label += ". Нужен нож или кремень"
+		return
+	var clean := 1.0 if not b.tool_of("knife").is_empty() else 0.6
+	if not skinned:
+		a.list.append(Acts.act("Ощипать" if d.has("feather") else "Снять шкуру", "feather" if d.has("feather") else "hide", "stab", 1.6, func() -> void:
+			skinned = true
+			G.snd.at("knife", global_position)
+			for n: Node in _body.find_children("*", "MeshInstance3D", true, false):
+				(n as MeshInstance3D).set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+			if d.has("feather"):
+				b.gain({"id": "feather", "n": int(d.feather)}, global_position)
+			var h := maxi(1, int(round(float(d.get("hide", 0)) * clean)))
+			if d.get("hide", 0) > 0:
+				b.gain({"id": "hide", "n": h}, global_position)
+			G.hud.tips.did("skin")))
+	elif meat_left > 0:
+		a.label += ", кусков мяса: %d" % meat_left
+		a.list.append(Acts.act("Разделать", "poultry" if d.has("poultry") else "meat", "stab", 0.9, func() -> void:
+			meat_left -= 1
+			G.snd.at("knife", global_position, -3.0)
+			Fx.burst(global_position + Vector3(0, 0.4, 0), Color("b03a30"), 5, 1.0, 0.03)
+			b.gain({"id": "poultry" if d.has("poultry") else "meat", "n": 1, "f": clampf(1.0 - _t / Sky3D.DAY, 0.15, 1.0)}, global_position)
+			var k := float(meat_left) / maxf(1.0, float(int(d.get("meat", 0)) + int(d.get("poultry", 0))))
+			_body.scale = Vector3(lerpf(0.55, 1.0, k), 1.0, 1.0) * lerpf(0.5, 1.0, grown)
+			if meat_left <= 0:
+				if d.has("fat"):
+					b.gain({"id": "fat", "n": int(d.fat)}, global_position)
+				if d.has("bone"):
+					b.gain({"id": "bone", "n": int(d.bone)}, global_position)
+				G.fauna.list.erase(self)
+				queue_free(), true))
+
+
+# --- верхом
+
+
+func ride(stick: Vector2, yaw: float, run: bool, jump: bool) -> void:
+	_ride = stick
+	_ride_yaw = yaw
+	_ride_run = run
+	_ride_jump = jump
+
+
+func _ridden(dt: float) -> void:
+	var dir := (Vector3(-sin(_ride_yaw), 0, -cos(_ride_yaw)) * -_ride.y + Vector3(cos(_ride_yaw), 0, -sin(_ride_yaw)) * _ride.x)
+	var sp: float = (d.r if _ride_run else float(d.r) * 0.55) * minf(1.0, dir.length())
+	if _ride_jump and is_on_floor():
+		velocity.y = 6.0
+	if dir.length() < 0.1:
+		_step(Vector3.ZERO, 0.0, dt)
+	else:
+		_step(dir.normalized(), sp, dt)
+
+
+func save() -> Dictionary:
+	return {"k": kind, "p": G.arr(global_position), "hp": hp, "tame": tame, "trust": trust, "grown": grown, "sad": saddled, "milk": milk_day, "wool": wool_day}
+
+
+func restore(q: Dictionary) -> void:
+	hp = q.hp
+	tame = q.tame
+	trust = q.trust
+	grown = q.grown
+	saddled = q.sad
+	milk_day = int(q.milk)
+	wool_day = int(q.wool)
