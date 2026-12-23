@@ -43,6 +43,9 @@ func _run() -> void:
 	vp.add_child(cam)
 	var ids: Array = Items.all.keys()
 	ids.append("flame")
+	# Мешочки рисуются последними: на них кладётся готовый значок урожая.
+	var bags := ids.filter(func(id: String) -> bool: return id.begins_with("seed_") or id.begins_with("sap_"))
+	ids = ids.filter(func(id: String) -> bool: return id not in bags) + bags
 	var sheet: Array[Image] = []
 	for id: String in ids:
 		var root_n := Node3D.new()
