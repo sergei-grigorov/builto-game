@@ -48,7 +48,7 @@ func _ready() -> void:
 	_ghost = MeshInstance3D.new()
 	_ghost.top_level = true
 	_ghost.material_override = _ghost_mat
-	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(_ghost, false)
 	_ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_ghost.visible = false
 	add_child(_ghost)

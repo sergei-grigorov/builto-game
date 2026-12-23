@@ -191,7 +191,7 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = m
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(n, shadow)
 	add_child(n)
 	return n
 
@@ -260,7 +260,7 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = G.mat("multi:grass")
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(n, false)
 	add_child(n)
 	_grass[k] = n
 
@@ -336,7 +336,7 @@ func _far_done(k: Vector2i, groups: Dictionary) -> void:
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.material_override = G.mat("multi:far")
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Shade.cast(n, false)
 		root.add_child(n)
 	_far[k] = root
 
@@ -477,6 +477,7 @@ func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q)
+	Shade.cast(tr, true)
 	n.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -623,6 +624,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q, hy - 0.02 if not uproot else -0.30)
+	Shade.cast(tr, true)
 	inner.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -633,6 +635,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 		stump.mesh = _trunk_mesh(it, q, -0.30, q.y)
 		stump.material_override = G.mat("solid")
 		stump.transform = item_xf(it)
+		Shade.cast(stump, true)
 		add_child(stump)
 		G.tree.create_timer(240.0).timeout.connect(stump.queue_free)
 	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0})

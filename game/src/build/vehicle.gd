@@ -429,6 +429,7 @@ func _redraw() -> void:
 	for m: String in g:
 		var n := MultiMeshInstance3D.new()
 		n.material_override = G.mat("multi")
+		Shade.cast(n, true)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = G.mesh(m)

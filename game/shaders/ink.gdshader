@@ -1,6 +1,6 @@
 shader_type spatial;
 // Контур: та же модель, чуть раздутая и вывернутая. Толщина держится на экране и тает вдали.
-render_mode unshaded, cull_front, shadows_disabled;
+render_mode unshaded, fog_disabled, cull_front, shadows_disabled;
 #include "thing.gdshaderinc"
 
 global uniform vec4 lamp; // общий свет: насколько темны контуры
@@ -37,6 +37,7 @@ void vertex() {
 	if (kind == 5.0) ink = vec3(0.90, 0.36, 0.06);
 	if (kind >= 6.0 && kind <= 9.0) ink = vec3(0.34, 0.20, 0.18);
 	ink = lin(ink) * (kind == 5.0 ? vec3(1.0) : lamp.rgb);
+	ink = mix(ink, fog_tint.rgb, fog_at(z));
 }
 
 void fragment() {

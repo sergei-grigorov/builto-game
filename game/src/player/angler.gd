@@ -22,7 +22,7 @@ func _ready() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(0.92, 0.92, 0.88)
 	_line.material_override = m
-	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(_line, false)
 	add_child(_line)
 
 

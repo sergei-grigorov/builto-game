@@ -19,7 +19,7 @@ func _ready() -> void:
 	_sea = MeshInstance3D.new()
 	_sea.mesh = _sea_mesh()
 	_sea.material_override = G.mat("water:sea")
-	_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(_sea, false)
 	_sea.custom_aabb = AABB(Vector3(-4096, -100, -4096), Vector3(8192, 120, 8192))
 	add_child(_sea)
 
@@ -87,7 +87,7 @@ func far_tile(land: MeshInstance3D, a: Array, size: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _mesh(v, c, uv, idx)
 	mi.material_override = G.mat("water:mid" if size < 100.0 else "water:far")
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(mi, false)
 	land.add_child(mi)
 
 
@@ -168,7 +168,7 @@ func _done(k: Vector2i, m: ArrayMesh) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = G.mat("water:near")
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Shade.cast(mi, false)
 	mi.position = Vector3(k.x * TILE, 0, k.y * TILE)
 	mi.extra_cull_margin = 3.0
 	add_child(mi)
@@ -182,7 +182,7 @@ func flood(p: Vector3, r: float) -> void:
 				if _tiles.has(t + Vector2i(dx, dz)):
 					_ask(t + Vector2i(dx, dz))
 	var k := Vector2i(floori(p.x / TILE), floori(p.z / TILE))
-	if _tiles.has(k):
+	if _tiles.get(k) != null:  # сухой плитке ждать нечего
 		_ask(k)
 
 

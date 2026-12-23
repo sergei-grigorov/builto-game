@@ -15,7 +15,7 @@ var slots: Array[Dictionary] = []  # {st, p, over, bad}
 var pot: Dictionary = {}  # {water, ing, p, ready}
 var _nodes: Array[Node3D] = []
 var _flame: MeshInstance3D
-var _light: OmniLight3D
+var _light: Glow
 var _smoke: CPUParticles3D
 var _hum: AudioStreamPlayer3D
 var _wood: MeshInstance3D
@@ -259,11 +259,7 @@ func _show(near: bool) -> void:
 		var k := clampf(0.55 + fuel / 500.0, 0.55, 1.25) * (0.8 + temp / 1400.0)
 		_flame.scale = Vector3(1, 1, 1) * k * 1.25
 		if _light == null:
-			_light = OmniLight3D.new()
-			_light.position.y = 0.75
-			_light.light_color = Color(1.0, 0.56, 0.24)
-			_light.omni_attenuation = 1.2
-			add_child(_light)
+			_light = Glow.make(self, Color(1.0, 0.56, 0.24), 8.0, 1.0, Vector3(0, 0.75, 0))
 			_smoke = Fx.smoke(self, Vector3(0, 0.75, 0))
 			_hum = AudioStreamPlayer3D.new()
 			_hum.stream = G.snd.stream("loop_fire")
@@ -274,8 +270,8 @@ func _show(near: bool) -> void:
 			_hum.bus = "World"
 			add_child(_hum)
 			_hum.play()
-		_light.light_energy = lerpf(1.2, 2.1, G.sky.night) * k * randf_range(0.88, 1.08)
-		_light.omni_range = lerpf(6.0, 12.0, G.sky.night)
+		_light.power = lerpf(1.2, 2.1, G.sky.night) * k * randf_range(0.88, 1.08)
+		_light.reach = lerpf(6.0, 12.0, G.sky.night)
 	elif _light:
 		_light.queue_free()
 		_light = null

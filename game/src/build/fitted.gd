@@ -30,6 +30,7 @@ func setup(p: Build.Piece) -> void:
 	for i in n:
 		_bar(st, poly[i], poly[(i + 1) % n], 0.075, 0.12, wood if i % 2 else wood * 0.94)
 	var frame := MeshInstance3D.new()
+	Shade.cast(frame, true)
 	if not door:
 		var lo := Vector2.INF
 		var hi := -Vector2.INF
@@ -65,14 +66,14 @@ func setup(p: Build.Piece) -> void:
 	mi.mesh = pane.commit()
 	if door:
 		mi.material_override = G.mat("solid")
+		Shade.cast(mi, true)
 	else:
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color(0.75, 0.90, 0.93, 0.28)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.roughness = 0.1
-		m.metallic_specular = 0.8
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mi.material_override = m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Shade.cast(mi, false)
 	_leaf.add_child(mi)
 	_body = StaticBody3D.new()
 	_body.collision_layer = G.LAYER_BUILD

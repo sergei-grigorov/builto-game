@@ -82,7 +82,7 @@ func run(tt: Node, seed_v: int) -> void:
 		P.yaw = 0.0
 		t.hold("shovel_iron")
 		await t.sec(3.0)
-		var d := G.sky._sun.global_basis.z
+		var d := G.sky.sun_from
 		P.yaw = atan2(-d.x, -d.z)
 		P.pitch = 0.05
 		await t.sec(0.4)
@@ -101,7 +101,7 @@ func run(tt: Node, seed_v: int) -> void:
 		P.pitch = -0.1
 		await t.sec(0.6)
 		await t.shot("v_night")
-		var d := G.sky._sun.global_basis.z
+		var d := G.sky.sun_from
 		P.yaw = atan2(-d.x, -d.z)
 		P.pitch = 0.35
 		await t.sec(0.5)

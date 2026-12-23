@@ -1,10 +1,16 @@
 shader_type spatial;
 // То же для множеств: деревья, кусты, трава.
-render_mode specular_disabled, cull_back;
+render_mode unshaded, fog_disabled, cull_back;
 #include "thing.gdshaderinc"
 
 global uniform vec4 wide; // xz - где игрок, y - дальность травы, w - время суток
+uniform float roofed = 0.0; // 1 - постройка: под крышей и за стеной темнее
+uniform sampler2D shade_map : repeat_disable, filter_linear;
+global uniform vec4 shade_x;
+global uniform vec4 shade_y;
 uniform vec4 hole = vec4(0.0); // дальние деревья прячутся там, где уже стоят ближние
+
+varying float sun;
 
 void vertex() {
 	kind = floor(UV.x + 0.5);
@@ -14,28 +20,27 @@ void vertex() {
 	if (kind == 4.0) {
 		// Трава вырастает плавно по мере приближения, без скачка.
 		VERTEX *= 1.0 - st(wide.y * 0.70, wide.y, distance(base.xz, wide.xz));
+		col.rgb = mix(col.rgb, vec3(0.80, 0.62, 0.24) * (0.4 + dot(col.rgb, vec3(0.35))), season_a.w * 0.6);
 	}
 	if (base.x > hole.x && base.z > hole.y && base.x < hole.z && base.z < hole.w) show = 0.0;
 	COLOR = col;
 	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	face = NORMAL;
-	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	up = world_n.y;
-	away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
+	SETTLE
+	sun = 1.0;
+	if (roofed > 0.5) {
+		// У каждой доски и бревна свой кусок рисунка.
+		if (kind >= 12.0) spot += fract(dot(base, vec3(0.37, 0.71, 0.53))) * (kind >= 17.0 ? vec3(abs(NORMAL.x) > 0.8 ? 0.0 : 3.1, 0.0, 0.0) : vec3(3.1, 1.7, 2.3));
+		vec4 q = vec4(world, 1.0);
+		sun = sun_at(shade_map, vec2(dot(q, shade_x), dot(q, shade_y)), q.y, 0.7);
+	}
 }
 
 void fragment() {
-	vec3 c = paint_thing(COLOR.rgb, normalize(world_n));
-	if (kind == 4.0) c = mix(c, vec3(0.80, 0.62, 0.24) * (0.4 + dot(c, vec3(0.35))), season_a.w * 0.6);
-	ALBEDO = lin(snow_on(c, season_b.x * (kind == 4.0 ? 0.6 : 1.0)));
-}
-
-void light() {
-	if (LIGHT_IS_DIRECTIONAL) {
-		// Свет ровный, наклон грани не важен; чужая тень ложится на всё, кроме листвы.
-		DIFFUSE_LIGHT += (drawn(kind) ? 1.0 : cast_shadow(NORMAL, LIGHT, ATTENUATION)) * LIGHT_COLOR / PI;
+	if (for_shade(CAMERA_VISIBLE_LAYERS)) {
+		ALBEDO = stamp(high);
 	} else {
-		DIFFUSE_LIGHT += glow_bands(dot(NORMAL, LIGHT), ATTENUATION) * LIGHT_COLOR / PI;
+		vec3 c = snow_on(paint_thing(COLOR.rgb, world_n), season_b.x);
+		ALBEDO = shine(c, sun, lit.rgb, lit.w);
 	}
 }

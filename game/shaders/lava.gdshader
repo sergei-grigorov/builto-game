@@ -1,6 +1,6 @@
 shader_type spatial;
 // Лава: тёмная корка плывёт по светящейся каше.
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
 #include "toon.gdshaderinc"
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 varying vec3 w;

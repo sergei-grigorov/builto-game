@@ -1,0 +1,78 @@
+class_name Shade
+extends SubViewport
+## Тени: вид со стороны солнца на всё, что их бросает (слой 10). Один дешёвый кадр силуэтов вместо
+## карты глубины движка; земля берёт из него одну выборку на точку.
+
+const LAYER := 1 << 9
+const SPAN := 84.0  # метров по стороне
+
+var _cam: Camera3D
+var _tick := 0
+var _on := true
+
+
+func _init() -> void:
+	size = Vector2i(1024, 1024)
+	render_target_update_mode = SubViewport.UPDATE_DISABLED
+	render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	msaa_3d = Viewport.MSAA_2X
+	positional_shadow_atlas_size = 0
+	_cam = Camera3D.new()
+	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_cam.size = SPAN
+	_cam.near = 1.0
+	_cam.far = 260.0
+	_cam.cull_mask = LAYER
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
+	_cam.environment = env
+	add_child(_cam)
+
+
+func _ready() -> void:
+	_cam.make_current()
+	for m in ["terrain", "multi:built"]:
+		G.mat(m).set_shader_parameter("shade_map", get_texture())
+
+
+func setup(on: bool, side: int) -> void:
+	_on = on
+	if size.x != side:
+		size = Vector2i(side, side)
+	_tick = 0
+	if not on:
+		# Пустая карта: тени нигде нет.
+		RenderingServer.global_shader_parameter_set("shade_x", Vector4(0, 0, 0, -9.0))
+		RenderingServer.global_shader_parameter_set("shade_y", Vector4(0, 0, 0, -9.0))
+		_cam.cull_mask = 0
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Снять силуэты заново: через кадр - предметы у ног двигаются, тень не должна отставать заметно.
+func follow(eye: Vector3, sun: Vector3) -> void:
+	if not _on:
+		return
+	_tick -= 1
+	if _tick > 0:
+		return
+	_tick = 2
+	_cam.cull_mask = LAYER
+	var b := Basis.looking_at(-sun, Vector3.UP if absf(sun.y) < 0.99 else Vector3.RIGHT)
+	# Середина держится за сетку точек карты, иначе края теней дрожат на ходу.
+	var texel := SPAN / size.x
+	var c := b.inverse() * eye
+	c = b * Vector3(snappedf(c.x, texel), snappedf(c.y, texel), c.z)
+	_cam.global_transform = Transform3D(b, c + sun * 130.0)
+	var bx := b.x / SPAN
+	var by := -b.y / SPAN
+	RenderingServer.global_shader_parameter_set("shade_x", Vector4(bx.x, bx.y, bx.z, 0.5 - bx.dot(c)))
+	RenderingServer.global_shader_parameter_set("shade_y", Vector4(by.x, by.y, by.z, 0.5 - by.dot(c)))
+	RenderingServer.global_shader_parameter_set("shade_y0", eye.y)
+	render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Бросает ли предмет тень. ONLY - сам не виден, видна только тень.
+static func cast(n: GeometryInstance3D, on: bool, only := false) -> void:
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.layers = LAYER if only else 1 | (LAYER if on else 0)

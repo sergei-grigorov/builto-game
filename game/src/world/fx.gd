@@ -5,17 +5,19 @@ static var _pool: Dictionary = {}
 static var _mats: Dictionary = {}
 
 
-static func _flat(c: Color, glow := 0.0) -> StandardMaterial3D:
+static func _flat(c: Color, glow := 0.0) -> Material:
 	var k := c.to_html() + str(glow)
 	if not _mats.has(k):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = 1.0
-		m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 		if glow > 0.0:
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.albedo_color = c * glow
-		_mats[k] = m
+			var b := StandardMaterial3D.new()
+			b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			b.albedo_color = c * glow
+			_mats[k] = b
+		else:
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/plain.gdshader")
+			m.set_shader_parameter("paint", c)
+			_mats[k] = m
 	return _mats[k]
 
 
