@@ -24,6 +24,7 @@ class Piece:
 	var nailed := false
 	var folk := 0  # чьей деревни
 	var v: Vehicle = null  # судно, к которому прикручена
+	var view: RefCounted = null  # готовая сетка детали своей формы (Shaped)
 
 
 var parts: Dictionary = {}  # id -> Piece
@@ -55,10 +56,17 @@ func _props(p: Piece) -> Vector4:
 	var s: Dictionary = Items.STUFF[p.stuff]
 	var d: Dictionary = Items.get_def(p.item)
 	var fill: float = d.part.get("fill", 1.0) if d.has("part") else 1.0
+	if Shaped.of(p.data):
+		# Остов судна гнуто-клеёный: его ломают топором, камнями и огнём, а не собственным весом.
+		var m := Shaped.volume(p.size, p.data) * float(s.rho)
+		return Vector4(maxf(m, 0.5), 1e8, 1e8, maxf(m * 12.0, 2000.0))
 	var vol := p.size.x * p.size.y * p.size.z
 	var mass: float = vol * float(s.rho) * fill
 	if d.get("c", "") == "home" or d.get("c", "") == "machine":
 		mass = float(d.w) * 2.0
+	if p.item == "mast":
+		# В степсе на киле мачта стоит намертво, на палубе её держат только клинья.
+		return Vector4(vol * float(s.rho) * 0.6, 1e8, 1e8, 40000.0 if p.data.get("step", "") == "keel" else 6000.0)
 	var h := maxf(minf(p.size.y, p.size.z), 0.05)
 	var b := maxf(p.size.y, p.size.z)
 	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (0.2 if p.data.has("sev") else 1.0) * (4.0 if p.nailed else 1.6 if p.data.has("pegs") else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
@@ -66,7 +74,7 @@ func _props(p: Piece) -> Vector4:
 
 ## Сколько килограммов держит метр опоры под деталью: подрубленную стену сомнёт её же вес.
 func _press(p: Piece) -> float:
-	if p.data.has("poly") or p.fix != "":
+	if p.data.has("poly") or p.fix != "" or Shaped.of(p.data):
 		return 1e6
 	return float(Items.STUFF[p.stuff].press) * (1.5 if p.nailed else 1.0)
 
@@ -77,6 +85,8 @@ func _weigh(p: Piece) -> void:
 	var pinned := thin and (p.nailed or p.data.has("pegs"))
 	# Клин достаёт до бревна и через щель: обшивка ложится на круглые брёвна не всей плоскостью.
 	var size := p.size + Vector3.ONE * 0.10 if pinned else p.size
+	if p.data.get("form", "") == "keel":
+		size.z = maxf(size.z, float(p.data.get("w", 0.3)) * 1.7)  # стоит на кильблоках
 	structure.add(p.id, p.xf, size, _props(p), _grounded(p), _press(p), Items.get_def(p.item).get("part", {}).get("roof", false), pinned)
 
 
@@ -104,6 +114,8 @@ func strip(p: Piece, at: Vector3) -> Piece:
 
 
 func _grounded(p: Piece) -> bool:
+	if p.data.get("form", "") == "keel" and float(p.data.get("legs", 0.0)) > 0.0:
+		return true
 	var h := p.size * 0.5
 	for x: float in [-0.92, -0.45, 0.0, 0.45, 0.92]:
 		for y: float in [-1.0, 1.0]:
@@ -127,6 +139,8 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	p.stuff = dp.stuff
 	if data.has("poly"):
 		p.stuff = "wood"
+	if data.get("form", "") == "keel" and not data.has("rid"):
+		data.rid = Rig.fresh()
 	p.mesh = dp.mesh
 	if dp.has("vary"):
 		p.mesh += str(p.id % int(dp.vary))
@@ -199,6 +213,7 @@ func _sleep_region(k: Vector3i) -> void:
 		r.mm[m].queue_free()
 	r.mm.clear()
 	r.hewn = show_hewn(self, r.get("hewn", {}), {})
+	r.forms = Shaped.show(self, r.get("forms", {}), {})
 	for id: int in r.ids:
 		var p: Piece = parts[id]
 		p.owner_id = -1
@@ -215,6 +230,15 @@ func _shape(s: Vector3) -> BoxShape3D:
 	return _shapes[s]
 
 
+## Из чего состоит деталь для столкновений: обычно один брусок, у шпангоута и козелков - несколько.
+func solids(p: Piece) -> Array[Shape3D]:
+	if Shaped.of(p.data):
+		return Shaped.shapes(p)
+	if p.mesh == "p_trestle":
+		return Camp.legs(p.size)
+	return [_shape(p.size if p.fix != "lamp" else p.size * 0.9)]
+
+
 func _embody(p: Piece, r: Dictionary) -> void:
 	if Rig.soft(p):
 		return
@@ -225,7 +249,8 @@ func _embody(p: Piece, r: Dictionary) -> void:
 		return
 	var b: StaticBody3D = r.body
 	p.owner_id = b.create_shape_owner(b)
-	b.shape_owner_add_shape(p.owner_id, _shape(p.size if p.fix != "lamp" else p.size * 0.9))
+	for s in solids(p):
+		b.shape_owner_add_shape(p.owner_id, s)
 	b.shape_owner_set_transform(p.owner_id, p.xf)
 	r.map[p.owner_id] = p.id
 	r.dirty = true
@@ -247,9 +272,16 @@ func _redraw(k: Vector3i) -> void:
 	r.dirty = false
 	var groups := {}
 	var hewn := {}
+	var forms := {}
 	for id: int in r.ids:
 		var p: Piece = parts[id]
 		if p.data.has("poly") or Rig.soft(p):
+			continue
+		if Shaped.of(p.data):
+			var g := int(p.data.get("keel", p.data.get("rid", 0)))
+			if not forms.has(g):
+				forms[g] = []
+			forms[g].append(p)
 			continue
 		if Notch.of(p.data):
 			hewn[id] = p
@@ -269,6 +301,7 @@ func _redraw(k: Vector3i) -> void:
 				groups[far] = []
 			groups[far].append(visual_xf(p))
 	r.hewn = Build.show_hewn(self, r.get("hewn", {}), hewn)
+	r.forms = Shaped.show(self, r.get("forms", {}), forms)
 	for m: String in r.mm.keys():
 		if not groups.has(m):
 			r.mm[m].queue_free()
@@ -380,6 +413,22 @@ func touch_region(p: Piece) -> void:
 
 func stack_of(p: Piece) -> Dictionary:
 	var st := {"id": p.item, "n": 1}
+	if Shaped.of(p.data):
+		if p.item == "keel":
+			st.l = p.size.x
+		elif p.item == "rib":
+			st.k = int(p.data.k)
+		else:
+			st.n = int(p.data.get("n", 1))
+			if p.size.x < 1.7 and st.n == 1:
+				st.l = snappedf(p.size.x, 0.05)
+		return st
+	if p.item == "trestle":
+		st.k = int(p.data.get("k", 2))
+		return st
+	if p.data.has("cost"):
+		st.n = int(p.data.cost)
+		return st
 	var d: Dictionary = Items.get_def(p.item)
 	if d.has("part") and not d.part.get("real", false) and absf(p.size.x - float(d.part.size.x)) > 0.04:
 		st.l = snappedf(p.size.x, 0.05)
@@ -449,6 +498,10 @@ func cut(p: Piece, at: Vector3) -> void:
 	if p.v:
 		p.v.cut(p, at)
 		return
+	if Shaped.of(p.data):
+		Yard.breach(p, null, at, 0.16)
+		G.snd.at("crack", at, -4.0)
+		return
 	p = strip(p, at)
 	var x := clampf((p.xf.affine_inverse() * at).x, -p.size.x * 0.5, p.size.x * 0.5)
 	var old := p.xf
@@ -512,6 +565,16 @@ func chew(p: Piece, at: Vector3, amount: float, saw := false) -> bool:
 	var real: Piece = p.v._real(p) if p.v else p
 	if real == null:
 		return false
+	if Shaped.of(real.data):
+		if real.data.form in ["keel", "rib"]:
+			hit_piece(p, amount * 60.0)
+			return false
+		real.data.hack = float(real.data.get("hack", 0.0)) + amount * 1.6
+		if real.data.hack < 1.0:
+			return false
+		real.data.erase("hack")
+		cut(p, at)
+		return true
 	var local := p.xf.affine_inverse() * at
 	var k := Notch.chop(real.data, p.size, local, amount / clampf(p.size.y * p.size.z * 14.0, 0.12, 3.0), saw)
 	if k >= 1.0:
@@ -644,6 +707,15 @@ func _round(item: String) -> bool:
 
 ## turn - четверти и доли поворота в градусах, tilt - номер наклона.
 func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: int, free: bool, pose := 0, assist := false) -> Dictionary:
+	var near := piece_at(hit.collider, hit.shape)
+	if Yard.helps(st.id, near):
+		var y := Yard.plan(st, hit, near, cam_yaw, turn)
+		if not y.is_empty():
+			return y
+	if Camp.helps(st.id, near):
+		var c := Camp.plan(st, hit, near, cam_yaw, turn)
+		if not c.is_empty():
+			return c
 	var q := _plan(st, hit, cam_yaw, turn, tilt, free, pose, assist)
 	if free or tilt != 0 or st.id in Rig.SOFT or Items.get_def(st.id).part.get("real", false) or Items.get_def(st.id).part.stuff != "wood":
 		return q
@@ -774,7 +846,7 @@ func _plan_spar(id: String, size: Vector3, pos: Vector3, n: Vector3, target: Pie
 
 ## Можно ли поставить: не внутри другого и есть на что опереться.
 func check(st: Dictionary, q: Dictionary) -> String:
-	if st.id in Rig.SOFT:
+	if st.id in Rig.SOFT or q.has("yard"):
 		return q.get("bad", "")
 	var xf: Transform3D = q.xf
 	var size: Vector3 = q.size

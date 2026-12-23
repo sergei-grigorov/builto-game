@@ -189,6 +189,7 @@ func flood(p: Vector3, r: float) -> void:
 func _process(dt: float) -> void:
 	clock += dt
 	RenderingServer.global_shader_parameter_set("sea", Vector4(amp, clock, G.sky.gloom, G.sky.ice))
+	Bilge.sync()
 
 
 func wave(x: float, z: float) -> float:

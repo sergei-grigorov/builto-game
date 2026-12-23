@@ -45,6 +45,7 @@ static func weight(st: Dictionary) -> float:
 	var w: float = d.w
 	if d.has("part") and st.has("l"):
 		w = w * float(st.l) / float(d.part.size.x)
+	w *= float(st.get("k", 1))
 	return w * float(st.n)
 
 
@@ -297,6 +298,12 @@ static func _builds() -> void:
 	_part("sailcloth", "Парусина", "cloth", Vector3(1.0, 0.03, 1.0), "p_cloth", {"m": "cloth", "st": 20, "p": {"carry": 0.5}})
 	_part("yard", "Рея", "wood", Vector3(3.6, 0.13, 0.13), "p_peeled", {"m": "p_peeled", "st": 3, "fuel": 300, "p": {"far": "p_peeled1", "carry": 0.2, "round": true, "fix": "yard"}})
 	_part("boom", "Гик", "wood", Vector3(3.2, 0.12, 0.12), "p_peeled", {"m": "p_peeled", "st": 3, "fuel": 280, "p": {"far": "p_peeled1", "carry": 0.2, "round": true, "fix": "boom"}})
+	_part("keel", "Киль", "wood", Vector3(4.0, 0.30, 0.24), "p_beam", {"m": "p_beam", "st": 1, "shape": true, "p": {"carry": 0.06}})
+	_part("rib", "Шпангоут", "wood", Vector3(1.0, 0.2, 0.2), "p_beam", {"m": "p_beam", "st": 1, "shape": true, "p": {"carry": 0.22}})
+	_part("mast", "Мачта", "wood", Vector3(4.0, 0.24, 0.24), "p_peeled", {"m": "p_peeled", "st": 1, "p": {"far": "p_peeled1", "carry": 0.07, "round": true}})
+	_part("trestle", "Козелки", "wood", Vector3(1.0, 1.1, 0.14), "p_trestle", {"m": "p_trestle", "st": 1, "fuel": 90, "p": {"carry": 0.25, "fill": 0.2}})
+	_part("bough", "Ветка с листвой", "thatch", Camp.BOUGH, "p_bough", {"m": "p_bough", "st": 20, "fuel": 25, "p": {"roof": true, "carry": 0.08}})
+	_part("bough_fir", "Лапник", "thatch", Camp.BOUGH, "p_bough_fir", {"m": "p_bough_fir", "st": 20, "fuel": 30, "tinder": true, "p": {"roof": true, "carry": 0.08}})
 	_part("line", "Канат", "cloth", Vector3(4.0, 0.04, 0.04), "p_peeled1", {"m": "rope", "hidden": true, "p": {"fix": "line"}})
 	_add("tile", "Обожжённая черепица", 1.2, "raw", {"st": 40})
 	_add("window", "Окно", 3.0, "build", {"m": "glass", "st": 10, "fit": "window"})
@@ -330,6 +337,9 @@ static func _homes() -> void:
 	_fix("pump", "Колонка", 14.0, Vector3(0.4, 1.0, 0.4), {"stuff": "metal"})
 	_add("hearth", "Очаг", 6.0, "home", {"m": "f_hearth", "st": 5, "fire": "hearth"})
 	_add("stove", "Печь", 24.0, "home", {"m": "f_stove", "st": 1, "fire": "stove"})
+	for q: Array in [["oven_small", "Печурка", 22.0], ["oven_range", "Печь с плитой", 32.0], ["oven_smelt", "Плавильня", 40.0], ["oven_big", "Большая печь", 46.0]]:
+		_add(q[0], q[1], q[2], "home", {"m": "f_" + str(q[0]), "st": 1, "fire": q[0]})
+	_fix("well", "Колодец", 30.0, Vector3(2.0, 2.5, 2.0), {"fix": "wellhead", "stuff": "stone"})
 	_add("spit", "Вертел", 1.0, "home", {"m": "f_spit", "st": 5, "onfire": "spit"})
 	_add("tripod", "Тренога с котлом", 5.0, "home", {"m": "f_tripod", "st": 5, "onfire": "tripod"})
 

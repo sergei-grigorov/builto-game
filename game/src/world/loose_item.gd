@@ -38,6 +38,17 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		b.size = size
 		cs.shape = b
 	add_child(cs)
+	if d.get("shape", false):
+		# Шпангоут и киль лежат своей формой, а не коробкой.
+		var q := Build.Piece.new()
+		q.size = size
+		q.data = Yard.default_data(s)
+		var all := Shaped.shapes(q)
+		cs.shape = all[0]
+		for i in range(1, all.size()):
+			var c := CollisionShape3D.new()
+			c.shape = all[i]
+			add_child(c)
 	var mi := G.item_model(s, self)
 	_mi = mi
 	if s.has("tips"):

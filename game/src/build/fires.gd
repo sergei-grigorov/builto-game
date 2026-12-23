@@ -38,8 +38,8 @@ func warmth(p: Vector3) -> float:
 	var t := 0.0
 	for f in list:
 		if f.lit:
-			t += clampf(1.0 - f.global_position.distance_to(p) / 6.5, 0.0, 1.0) * (f.temp / 620.0) * 26.0
-	return minf(t, 34.0)
+			t += clampf(1.0 - f.global_position.distance_to(p) / 6.5, 0.0, 1.0) * (f.temp / 620.0) * 26.0 * float(Oven.of(f.kind).get("warm", 1.0))
+	return minf(t, 38.0)
 
 
 func _process(dt: float) -> void:

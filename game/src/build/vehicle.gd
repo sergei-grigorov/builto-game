@@ -19,6 +19,8 @@ var _solid: Array[Vector4] = []  # x, y, z, объём
 var _owner: Dictionary = {}  # владелец формы -> деталь
 var _mm: Dictionary = {}
 var _hewn: Dictionary = {}
+var _forms: Dictionary = {}
+var bilge := Bilge.new()
 var _dirty := true
 var _hull_dirty := true
 var _area := 0.0
@@ -49,6 +51,7 @@ var rig := Rig.new()
 var _strain := 0.0
 var _slip := 0.0
 var _slip_dir := Vector3.ZERO
+var _hurt_t := 0
 
 
 static func launch(q: Build.Piece) -> void:
@@ -61,7 +64,7 @@ static func launch(q: Build.Piece) -> void:
 	var down: Array[int] = []
 	for id in ids:
 		var p: Build.Piece = G.build.parts[id]
-		if G.build._grounded(p) and p.item != q.item:
+		if G.build._grounded(p) and p.item != q.item and not Shaped.of(p.data):
 			down.append(id)
 		else:
 			up.append(id)
@@ -167,7 +170,7 @@ static func _volume(ids: Array[int]) -> float:
 
 
 static func _planky(p: Build.Piece) -> bool:
-	return p.fix == "" and p.stuff != "thatch"
+	return p.fix == "" and p.stuff != "thatch" and p.item not in ["rib", "mast", "trestle"]
 
 
 static func _long_yaw(ids: Array[int]) -> float:
@@ -213,7 +216,8 @@ func _shape(p: Build.Piece) -> void:
 		rig.dirty = true
 		return
 	p.owner_id = create_shape_owner(self)
-	shape_owner_add_shape(p.owner_id, G.build._shape(p.size))
+	for s in G.build.solids(p):
+		shape_owner_add_shape(p.owner_id, s)
 	shape_owner_set_transform(p.owner_id, p.xf)
 	_owner[p.owner_id] = p
 	if p.fix == "lamp":
@@ -264,7 +268,8 @@ func _burst(p: Build.Piece) -> void:
 		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
 
 
-func _free_part(p: Build.Piece) -> void:
+## keep - деталь тут же вернут в другом виде, судно не пропадёт.
+func _free_part(p: Build.Piece, keep := false) -> void:
 	G.build.spill(_world(p))
 	parts.erase(p)
 	if p.data.has("rid") or Rig.soft(p):
@@ -276,7 +281,7 @@ func _free_part(p: Build.Piece) -> void:
 		p.node.queue_free()
 	_dirty = true
 	_hull_dirty = true
-	if parts.is_empty():
+	if parts.is_empty() and not keep:
 		lost = true
 		queue_free()
 
@@ -306,6 +311,8 @@ func attach(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> v
 	p.mesh = d.part.mesh + ("0" if d.part.has("vary") else "")
 	p.fix = d.part.get("fix", "")
 	p.data = data
+	if data.get("form", "") == "keel" and not data.has("rid"):
+		data.rid = Rig.fresh()
 	p.nailed = data.get("nail", false)
 	p.hp = clampf(size.x * size.y * size.z * float(Items.STUFF[p.stuff].rho) * 0.9, 18.0, 260.0)
 	parts.append(p)
@@ -318,6 +325,9 @@ func cut(q: Build.Piece, at: Vector3) -> void:
 	var p := _real(q)
 	if p == null:
 		return
+	if Shaped.of(p.data):
+		Yard.breach(p, self, at, 0.16)
+		return
 	var x := clampf((q.xf.affine_inverse() * at).x, -p.size.x * 0.5, p.size.x * 0.5)
 	var old := q.xf
 	var two := Notch.halves(p.data, x, p.size)
@@ -329,14 +339,27 @@ func cut(q: Build.Piece, at: Vector3) -> void:
 
 
 func smash(shape: int, dmg: float, at: Vector3) -> void:
+	breach(at, clampf(dmg / 420.0, 0.2, 0.75))
 	for p in parts.duplicate():
 		var d: float = (global_transform * p.xf.origin).distance_to(at)
-		if d < 1.3:
+		if d < 1.3 and p.data.get("form", "") != "skin":
 			p.hp -= dmg * (1.2 - d / 1.3)
 			if p.hp <= 0.0 and not lost:
 				_burst(p)
 	if shape < 0:
 		return
+
+
+## Проломить обшивку и палубу вокруг точки.
+func breach(at: Vector3, r: float) -> bool:
+	var any := false
+	for p in parts.duplicate():
+		if p.data.get("form", "") in ["skin", "deck"] and (global_transform * p.xf.origin).distance_to(at) < p.size.x * 0.5 + r:
+			any = Yard.breach(p, self, at, r) or any
+	if any:
+		G.snd.at("crack", at, 4.0)
+		Fx.burst(at, Color("d7a868"), 22, 3.4, 0.07)
+	return any
 
 
 func bail(v: float) -> void:
@@ -388,6 +411,8 @@ func _measure() -> void:
 		var vol: float = p.size.x * p.size.y * p.size.z
 		if d.part.get("real", false):
 			vol = w / 700.0
+		elif Shaped.of(p.data):
+			vol = Shaped.volume(p.size, p.data) * (0.4 if p.data.form == "keel" else 1.0)  # балласт не плавает
 		vol *= float(d.part.get("fill", 1.0))
 		var k := Vector3i((p.xf.origin / 1.1).floor())
 		if p.size.x > 1.6:
@@ -429,14 +454,33 @@ func _measure() -> void:
 	_len = maxf(1.5, hi.z - lo.z)
 	_wide = maxf(1.0, hi.x - lo.x)
 	inertia = Vector3(mass * (_len * _len + 2.0) / 12.0, mass * (_len * _len + _wide * _wide) / 12.0, mass * (_wide * _wide + 2.0) / 9.0)
-	_cols = BuiltoStructure.scan_hull(xf, sz, CELL)
+	_cols = bilge.columns(self)
+	if _cols.is_empty():
+		_cols = BuiltoStructure.scan_hull(xf, sz, CELL)
 	_area = 0.0
 	_room = 0.0
 	for i in _cols.size() / 5:
 		_area += _cols[i * 5 + 4]
 		_room += maxf(0.0, _cols[i * 5 + 3] - _cols[i * 5 + 2]) * _cols[i * 5 + 4]
+	_load_ballast(c)
+	bilge.measure(self)
 	water = minf(water, _room)
 	_had = maxf(_had, _room)
+
+
+## Судно на киле сидит в воде по-настоящему: камни в трюме весят под стать объёму. С пробоиной они и тянут на дно.
+func _load_ballast(c: Vector3) -> void:
+	for p in parts:
+		if p.data.get("form", "") != "keel":
+			continue
+		var b := maxf(float(p.data.get("ballast", 0.0)), 300.0 * _room - mass)
+		p.data.ballast = snappedf(b, 1.0)
+		if b > 0.0:
+			var low := p.xf.origin + Vector3(0, 0.35, 0)
+			center_of_mass = (c * mass + low * b) / (mass + b)
+			mass += b
+			inertia = Vector3(mass * (_len * _len + 2.0) / 12.0, mass * (_len * _len + _wide * _wide) / 12.0, mass * (_wide * _wide + 2.0) / 9.0)
+		return
 
 
 ## Сухо ли в этой точке: внутри корпуса выше воды в трюме.
@@ -452,6 +496,7 @@ func _process(dt: float) -> void:
 	if _dirty:
 		_dirty = false
 		_redraw()
+	bilge.show(self, dt)
 	if not _props.is_empty():
 		_spin += dt * (throttle * 26.0 + 0.01)
 		for m: String in ["f_propeller", "f_paddlewheel"]:
@@ -473,8 +518,15 @@ func _turn(m: String) -> void:
 func _redraw() -> void:
 	var g := {}
 	var hewn := {}
+	var forms := {}
 	for p in parts:
 		if Rig.soft(p):
+			continue
+		if Shaped.of(p.data):
+			var k := int(p.data.get("keel", p.data.get("rid", 0)))
+			if not forms.has(k):
+				forms[k] = []
+			forms[k].append(p)
 			continue
 		if Notch.of(p.data):
 			hewn[p] = p
@@ -483,6 +535,7 @@ func _redraw() -> void:
 			g[p.mesh] = []
 		g[p.mesh].append(G.build.visual_xf(p))
 	_hewn = Build.show_hewn(self, _hewn, hewn)
+	_forms = Shaped.show(self, _forms, forms)
 	for m: String in _mm.keys():
 		_mm[m].queue_free()
 	_mm.clear()
@@ -619,6 +672,13 @@ func _buoy(dt: float) -> float:
 			wet += a * h
 			if depth > side:
 				inflow += a * sqrt(depth - side) * 0.55
+	for q in bilge.holes:
+		# Пробоина: чем глубже она и чем шире, тем сильнее бьёт. Вода внутри поднялась до неё - напор слабеет.
+		var p := t * Vector3(q.x, q.y, q.z)
+		var l := G.water.level(p)
+		if l > p.y and water < _room:
+			var inner := (t * Vector3(q.x, bilge.level, q.z)).y if water > 0.03 else -1e6
+			inflow += q.w * 0.12 * sqrt(19.6 * maxf(0.0, l - maxf(p.y, inner)))
 	if inflow > 0.0 and water < _room:
 		water = minf(_room, water + inflow * dt)
 		if _leak_say < Time.get_ticks_msec() and G.player.deck == self or G.player.vehicle == self and _leak_say < Time.get_ticks_msec():
@@ -670,7 +730,8 @@ func _mast_strain() -> void:
 		if mast == null or pull < 1100.0:
 			continue
 		var stays := rig.shrouds(mast)
-		var hold := 1450.0 * (1.0 + stays * 1.6) * clampf(maxf(mast.size.y, mast.size.z) / 0.2, 0.5, 2.0)
+		var step := {"keel": 1.7, "deck": 0.42}.get(mast.data.get("step", ""), 1.0) as float
+		var hold := 1450.0 * step * (1.0 + stays * 1.6) * clampf(maxf(mast.size.y, mast.size.z) / 0.2, 0.5, 2.0)
 		if pull < hold:
 			continue
 		mast.hp -= (pull / hold - 0.8) * 40.0
@@ -829,7 +890,8 @@ func _storm() -> void:
 func _check_sunk() -> void:
 	var o := global_position
 	var l := G.water.level(o)
-	var under := l > -900.0 and o.y + 1.2 < l and _room > 0.05 and water >= _room * 0.95 or l > -900.0 and o.y + 3.0 < l
+	var tall := maxf(3.0, 1.0 / maxf(bilge.box.w, 0.01)) if bilge.keel else 3.0
+	var under := l > -900.0 and o.y + 1.2 < l and _room > 0.05 and water >= _room * 0.95 or l > -900.0 and o.y + tall < l
 	if under and not sunk:
 		sunk = true
 		if G.player.vehicle == self:
@@ -851,15 +913,26 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 		var v := -_speed_in.dot(n)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
-			_crash.call_deferred(sh, v)
+			_crash.call_deferred(sh, v, s.get_contact_local_position(i))
 			break
 
 
-func _crash(shape: int, v: float) -> void:
+func _crash(shape: int, v: float, where: Vector3) -> void:
 	if lost or shape >= get_shape_owners().size() * 2:
 		return
 	var p: Build.Piece = _owner.get(shape_find_owner(shape))
 	if p == null:
+		return
+	if p.data.get("form", "") in ["skin", "rib", "keel"]:
+		# О камни и мель: борт проламывает там, где ударило, и тем шире, чем быстрее шли.
+		if _hurt_t > Time.get_ticks_msec():
+			return
+		_hurt_t = Time.get_ticks_msec() + 700
+		G.snd.at("thud", where, 5.0)
+		if G.player.deck == self or G.player.vehicle == self:
+			G.player.shake(clampf(v * 0.12, 0.2, 1.0))
+		if breach(where, clampf(0.12 + (v - 3.4) * 0.10, 0.15, 1.2)) and (G.player.deck == self or G.player.vehicle == self):
+			G.say("Пробоина! Заделай доской или вычерпывай воду", "bad")
 		return
 	var at := global_transform * p.xf.origin
 	p.hp -= (v - 2.6) * 34.0 * (0.6 if p.nailed else 1.0)

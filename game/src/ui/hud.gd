@@ -60,6 +60,9 @@ func open(what: String, arg: Variant = null) -> void:
 		"talk":
 			screen = TalkScreen.new()
 			(screen as TalkScreen).who = arg
+		"heap":
+			screen = HeapScreen.new()
+			(screen as HeapScreen).options.assign(arg)
 		"sign", "book":
 			screen = TextScreen.new()
 			(screen as TextScreen).setup(what, arg)

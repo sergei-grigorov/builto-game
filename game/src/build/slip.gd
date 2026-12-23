@@ -26,7 +26,9 @@ static func survey(id: int) -> Dictionary:
 		var p: Build.Piece = b.parts.get(i)
 		if p == null or p.folk > 0 or p.data.has("poly"):
 			continue
-		if rail(p):
+		if Shaped.of(p.data):
+			hull[i] = true
+		elif rail(p):
 			rails.append(i)
 		elif b._grounded(p):
 			props.append(i)

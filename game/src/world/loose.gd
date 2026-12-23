@@ -11,6 +11,10 @@ var _tick := 0.0
 
 func size_of(st: Dictionary) -> Vector3:
 	var d: Dictionary = Items.get_def(st.id)
+	if st.id in ["keel", "rib", "mast"]:
+		return Yard.size_of(st)
+	if st.id == "trestle":
+		return Camp.size_of(float(st.get("k", 2)))
 	if d.has("part") and not d.part.get("real", false) and str(d.m).begins_with("p_"):
 		var s: Vector3 = d.part.size
 		if st.has("l"):

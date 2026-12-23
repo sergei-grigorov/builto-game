@@ -3,6 +3,7 @@ shader_type spatial;
 // до берега лежат в вершинах (UV, метры): буфер глубины телефону читать дорого.
 render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled, depth_draw_never;
 #include "toon.gdshaderinc"
+#include "dry.gdshaderinc"
 
 global uniform vec4 sea; // x - высота волн, y - время, z - сумрак 0..1, w - лёд
 global uniform vec4 sky_low : source_color;
@@ -35,6 +36,9 @@ void vertex() {
 }
 
 void fragment() {
+	for (int i = 0; i < hulls; i++) {
+		if (hold(i, w)) discard;
+	}
 	vec3 e = w - CAMERA_POSITION_WORLD;
 	float dist = length(e);
 	vec3 v = e / dist;

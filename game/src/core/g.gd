@@ -165,6 +165,7 @@ const PAINTS: Dictionary = {
 	"turf": {"ground": "ground", "noise_map": "noise"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise", "dashes": "dashes"},
+	"bilge": {"noise_map": "noise"},
 	"lava": {"noise_map": "noise"},
 	"sky": {"clouds": "clouds"},
 	"solid": {"ground": "ground"},
@@ -228,6 +229,9 @@ static func model(name: String, parent: Node, shadow := true) -> MeshInstance3D:
 static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInstance3D:
 	var d: Dictionary = Items.get_def(st.id)
 	var mi := model(d.get("m", st.id), parent, shadow)
+	if d.get("shape", false):
+		mi.mesh = Shaped.mesh(st.id, Yard.size_of(st), Yard.default_data(st))
+		return mi
 	var k: float = d.get("dark", 1.0)
 	if k < 1.0:
 		k = lerpf(k, 1.0, 0.45)
@@ -236,6 +240,10 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 		var s: Vector3 = d.part.size
 		if st.has("l"):
 			s.x = st.l
+		if st.id == "mast":
+			s = Yard.size_of(st)
+		elif st.id == "trestle":
+			s = Camp.size_of(float(st.get("k", 2)))
 		mi.scale = s
 	elif d.has("fit") and d.m == "p_plank":
 		mi.scale = Vector3(0.55, 0.9 if d.fit == "door" else 0.5, 0.05)

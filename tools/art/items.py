@@ -916,6 +916,148 @@ def furniture():
     return {k: v.bake(18, 0.5, 0.7) if k not in ("coals",) else v for k, v in o.items()}
 
 
+def unit_of(m, size):
+    """Модель в метрах привести к кубу 1x1x1: в игре её растянут обратно до размера детали."""
+    for q in m.P:
+        q /= np.asarray(size, float)
+    return m
+
+
+ROCKS = (0x9A9087, 0xA79D92, 0x8C8279, 0xB0A599)
+
+
+def masonry(m, size, hole=None, y0=0.0, step=0.19, deep=0.14):
+    """Кладка из дикого камня вокруг коробки. hole = (x, ширина, низ, высота) - топка в передней стенке (-z)."""
+    W, H, D = size
+    n = max(2, round(H / step))
+    h = H / n
+    g = m.rng
+    for r in range(n):
+        y = y0 + (r + 0.5) * h
+        for side, L in (("f", W), ("b", W), ("l", D), ("r", D)):
+            k = max(2, round(L / 0.30))
+            cut = np.linspace(-L / 2, L / 2, k + 1)
+            if r % 2:
+                cut[1:-1] += L / k * 0.45
+                cut = np.clip(cut, -L / 2, L / 2)
+            for a, b in zip(cut[:-1], cut[1:]):
+                if b - a < 0.05:
+                    continue
+                c, w = (a + b) / 2, b - a - 0.018
+                if hole and side == "f" and abs(c - hole[0]) < (hole[1] + w) / 2 - 0.02 and hole[2] < y - y0 + h * 0.4 and y - y0 - h * 0.4 < hole[2] + hole[3]:
+                    # Камни у топки укорачиваются до её края.
+                    lo, hi = hole[0] - hole[1] / 2, hole[0] + hole[1] / 2
+                    for p0, p1 in ((a, min(b, lo)), (max(a, hi), b)):
+                        if p1 - p0 > 0.05:
+                            m.box([(p0 + p1) / 2, y, -D / 2 + deep / 2], [p1 - p0 - 0.018, h - 0.016, deep], ROCKS[int(g.integers(4))], bev=0.16, kind=13)
+                    continue
+                e = g.uniform(-0.012, 0.012)
+                pos = {"f": [c, y, -D / 2 + deep / 2 + e], "b": [c, y, D / 2 - deep / 2 + e], "l": [-W / 2 + deep / 2 + e, y, c], "r": [W / 2 - deep / 2 + e, y, c]}[side]
+                m.box(pos, [w, h - 0.016, deep] if side in "fb" else [deep, h - 0.016, w], ROCKS[int(g.integers(4))], bev=0.16, kind=13)
+    m.box([0, y0 + H / 2, 0], [W - deep * 0.9, H - 0.02, D - deep * 0.9], 0x5E554E, bev=0.02)
+    if hole:
+        m.box([hole[0], y0 + hole[2] + hole[3] / 2, -D / 2 + deep * 0.62], [hole[1], hole[3], 0.02], 0x1C1412, bev=0)
+        m.box([hole[0], y0 + hole[2] + hole[3] + 0.05, -D / 2 + 0.02], [hole[1] + 0.20, 0.10, 0.14], 0xB8ADA0, bev=0.15, kind=13)
+        m.box([hole[0], y0 + hole[2] - 0.02, -D / 2 - 0.05], [hole[1] + 0.14, 0.05, 0.20], 0xB8ADA0, bev=0.15, kind=13)
+    return m
+
+
+def ovens():
+    o = {}
+    IRON, IR2 = 0x3C3E42, 0x4C4F54
+    m = masonry(Mesh(11), [0.80, 0.62, 0.80], (0, 0.32, 0.06, 0.34))
+    m.box([0, 0.66, 0], [0.86, 0.08, 0.86], 0xB4A99C, bev=0.14, kind=13)
+    o["oven_small"] = m
+    m = masonry(Mesh(12), [1.10, 0.84, 0.95], (-0.12, 0.36, 0.08, 0.40))
+    m.box([0, 0.875, 0], [1.16, 0.08, 1.01], 0xB4A99C, bev=0.14, kind=13)
+    m.box([-0.16, 0.918, -0.08], [0.66, 0.02, 0.66], IRON, bev=0.1)
+    for x, z in ((-0.30, -0.22), (0.0, -0.22), (-0.30, 0.10), (0.0, 0.10)):
+        m.tube([[x, 0.925, z], [x, 0.934, z]], 0.12, 12, IR2, caps=0x5A5E64, flat=True)
+    o["oven_range"] = m
+    m = masonry(Mesh(13), [1.70, 1.17, 1.50], (-0.28, 0.56, 0.30, 0.46))
+    m.box([0, 1.205, 0], [1.76, 0.09, 1.56], 0xB4A99C, bev=0.12, kind=13)
+    m.box([-0.28, 0.14, -0.73], [0.44, 0.20, 0.06], 0x1C1412, bev=0)
+    m.box([-0.10, 1.265, -0.06], [1.40, 0.05, 1.30], 0x8A6440, bev=0.3).box([-0.62, 1.31, -0.10], [0.30, 0.09, 0.60], 0xE9DFC8, bev=0.4)
+    m.box([0.08, 1.295, -0.10], [1.02, 0.04, 1.0], 0x9A3E34, bev=0.35)
+    o["oven_big"] = m
+    m = masonry(Mesh(14), [1.15, 0.80, 1.15], (0, 0.34, 0.08, 0.44))
+    for r in range(3):
+        k = 1.0 - 0.13 * (r + 1)
+        masonry(m, [1.15 * k, 0.21, 1.15 * k], None, 0.80 + r * 0.21, 0.21)
+    m.box([0, 1.43, 0], [0.74, 0.05, 0.74], 0xB4A99C, bev=0.14, kind=13)
+    for x in (-0.59, 0.59):
+        m.box([x, 0.30, 0.0], [0.05, 0.12, 0.12], 0x1C1412, bev=0)
+    m.box([0, 0.72, 0], [1.19, 0.05, 1.19], 0x5C6066, bev=0.1)
+    o["oven_smelt"] = m
+    # Колодец: круглая кладка, два столба, вал с ручкой и ведром, двускатная крыша.
+    m = Mesh(15)
+    W0, W1, W2 = WOOD
+    for r in range(4):
+        n = 13
+        for q in range(n):
+            a = (q + 0.5 * (r % 2)) * 2 * math.pi / n
+            R = rot([0, 1, 0], -math.degrees(a))
+            m.box([math.cos(a) * 0.86, 0.10 + r * 0.19, math.sin(a) * 0.86], [0.22, 0.178, 0.405], ROCKS[(q * 7 + r * 3) % 4], R=R, bev=0.18, kind=13)
+    for q in range(8):
+        a = q * math.pi / 4
+        m.box([math.cos(a) * 0.86, 0.80, math.sin(a) * 0.86], [0.28, 0.06, 0.70], W1 if q % 2 else W0, R=rot([0, 1, 0], -math.degrees(a)), bev=0.1, kind=19)
+    for x in (-0.86, 0.86):
+        m.tube([[x, 0.0, 0], [x, 2.02, 0]], 0.075, 8, bark, caps=CUT, flat=True, kind=10)
+    m.tube([[-0.98, 1.42, 0], [1.02, 1.42, 0]], 0.075, 9, W1, caps=CUT, flat=True)
+    m.tube([[-0.16, 1.42, 0], [0.16, 1.42, 0]], 0.105, 9, 0xCDB681, flat=True, caps=0xB59A62)
+    m.box([1.04, 1.32, 0], [0.05, 0.26, 0.05], W2).tube([[1.05, 1.21, 0], [1.24, 1.21, 0]], 0.028, 7, W0, caps=CUT, flat=True)
+    m.tube([[0.10, 1.40, 0], [0.10, 1.02, 0]], 0.014, 5, 0xCDB681)
+    m.tube([[0.10, 0.74, 0], [0.10, 1.00, 0]], [0.12, 0.155], 12, 0xB67C46, caps=(0x7E5638, 0x3A2A20), flat=True)
+    for y in (0.80, 0.94):
+        m.tube([[0.10, y - 0.012, 0], [0.10, y + 0.012, 0]], 0.150 if y > 0.9 else 0.137, 12, 0x5C6066, flat=True)
+    for sz in (-1, 1):
+        R = rot([1, 0, 0], 38 * sz)
+        for q in range(7):
+            m.box([-0.93 + q * 0.31, 2.22, sz * 0.40], [0.295, 0.05, 1.02], WOOD[(q * 2 + (sz > 0)) % 3], R=R, bev=0.1, kind=19)
+    m.tube([[-1.02, 2.50, 0], [1.02, 2.50, 0]], 0.06, 8, bark, caps=CUT, flat=True, kind=10)
+    o["well"] = m
+    return o
+
+
+def camp():
+    """Козелки и ветки для шалаша, приведённые к кубу."""
+    o = {}
+    S = [1.0, 1.1, 0.14]
+    m = Mesh(3)
+    for s in (-1, 1):
+        m.tube([[s * 0.48, -0.55, 0.018 * s], [s * 0.20, -0.02, 0.022 * s], [-s * 0.13, 0.55, 0.018 * s]], [0.042, 0.038, 0.030], 7, bark, caps=CUT, flat=True, kind=10)
+        m.tube([[s * 0.32, -0.25, 0.0], [s * 0.42, -0.10, 0.0]], [0.020, 0.012], 5, bark, caps=CUT, flat=True, kind=10)
+    for q in range(4):
+        m.tube([[-0.055, 0.33 + q * 0.016, 0], [0.055, 0.35 + q * 0.016, 0]], 0.050, 7, 0xC9B07A, flat=True, sq=1.1)
+    o["p_trestle"] = unit_of(m, S)
+    for name, kind, cols in (("p_bough", 1, (0x6F9A34, 0x86AC3A, 0x5E8A30)), ("p_bough_fir", 2, (0x2F7A5C, 0x3C8A66, 0x276A50))):
+        S = [0.95, 0.12, 1.0]
+        m = Mesh(7)
+        g = m.rng
+        m.tube([[0, 0, -0.46], [0.02, 0.01, 0.1], [0, 0, 0.42]], [0.020, 0.016, 0.006], 5, bark, caps=CUT, flat=True)
+        for layer in range(2):
+            for q in range(6):
+                for s in (-1, 1):
+                    z = -0.40 + q * 0.15 + layer * 0.06
+                    L = (0.50 - 0.035 * q) * (0.92 + 0.12 * g.uniform())
+                    x1, z1 = s * L, z + 0.20 + 0.05 * q
+                    y = 0.035 + 0.022 * layer - 0.004 * q
+                    w = 0.115 if kind == 1 else 0.085
+                    a, b = np.array([s * 0.01, y, z]), np.array([x1, y - 0.045, z1])
+                    d = (b - a) / np.linalg.norm(b - a)
+                    n = np.cross(d, [0, 1, 0])
+                    mid = a + (b - a) * 0.55
+                    P = [a, mid + n * w, b, mid - n * w, mid + np.array([0, 0.030, 0]), mid - np.array([0, 0.028, 0])]
+                    c = hx(cols[(q + layer + (s > 0)) % 3]) * (1.06 if layer else 0.94)
+                    F = [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]]
+                    if np.cross(P[1] - P[0], P[4] - P[0])[1] < 0:
+                        F = [f[::-1] for f in F]
+                    m.add(P, F, c, flat=False, kind=kind, sway=0.0)
+        P = np.concatenate(m.P)
+        o[name] = unit_of(m, S)
+    return o
+
+
 def parts():
     """Детали построек, приведённые к кубу 1x1x1."""
     PE = (WOOD[0], WOOD[1], WOOD[2])
@@ -969,4 +1111,4 @@ def parts():
 
 
 def build():
-    return {**items(), **{f"f_{k}": v for k, v in furniture().items()}, **parts()}
+    return {**items(), **{f"f_{k}": v for k, v in {**furniture(), **ovens()}.items()}, **parts(), **camp()}
