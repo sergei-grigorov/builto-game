@@ -107,7 +107,7 @@ func title() -> String:
 
 
 func _want_tool() -> String:
-	if brain:
+	if brain and _steps.is_empty():
 		return brain.tool
 	if not _steps.is_empty():
 		return Folk.arm(village, {"chop": "axe", "cut": "axe", "dig": "pick", "ore": "pick", "saw": "saw", "build": "hammer", "forge": "hammer"}.get(_steps[0].do, "")) if _on else ""
@@ -159,7 +159,13 @@ func _physics_process(dt: float) -> void:
 		var o := brain.drive(self, dt)
 		dir = o[0]
 		sp = o[1]
-		if state != "sit" or sp > 0.0:
+		if brain is Mate and (brain as Mate).riding():
+			rotation.y = _yaw
+			_animate(dt, 0.0, d)
+			return
+		if brain is Mate:
+			state = "work" if brain.task != "" and sp <= 0.0 else state
+		elif state != "sit" or sp > 0.0:
 			state = "work" if brain.task != "" and sp <= 0.0 else "walk" if sp > 0.0 else "sit" if state == "sit" else "idle"
 		if brain.done:
 			_free_will()
@@ -609,13 +615,33 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 ## Работа: замах медленный, удар быстрый, отдача короткая. У каждого ремесла свой ход.
 func _labour(_dt: float, k: float, dist: float) -> void:
 	var tm := Time.get_ticks_msec() * 0.001
-	var what: String = brain.task if brain else str(_steps[0].do) if not _steps.is_empty() else ""
+	var what: String = brain.task if brain and _steps.is_empty() else str(_steps[0].do) if not _steps.is_empty() else ""
 	if what == "aim":
 		# Лук или ружьё наготове: левая рука вперёд, правая у щеки.
 		_pose("chest", Vector3(0, -0.45, 0), k)
 		_pose("armL", Vector3(1.50, 0.10, 0.30), k)
 		_pose("armR", Vector3(1.45, 0.0, -0.55), k)
 		_pose("head", Vector3(0, 0.35, 0), k)
+		return
+	if what == "helm":
+		var turn := sin(tm * 0.6) * 0.18
+		_pose("chest", Vector3(-0.08, 0, 0), k)
+		_pose("armR", Vector3(1.20 + turn, 0, -0.18), k)
+		_pose("armL", Vector3(1.20 - turn, 0, 0.18), k)
+		_pose("head", Vector3(0.02, sin(tm * 0.3) * 0.4, 0), k)
+		return
+	if what == "bail":
+		var mv := sin(tm * 2.6)
+		_pose("chest", Vector3(-0.30 - mv * 0.25, 0, 0), k)
+		_pose("armR", Vector3(0.95 - mv * 0.55, 0, 0.0), k)
+		_pose("armL", Vector3(0.95 - mv * 0.55, 0, 0.1), k)
+		_pose("head", Vector3(-0.1, 0, 0), k)
+		return
+	if what == "cook":
+		_pose("chest", Vector3(-0.18, 0, 0), k)
+		_pose("armR", Vector3(1.05, sin(tm * 3.0) * 0.25, sin(tm * 3.0 + 1.5) * 0.15), k)
+		_pose("armL", Vector3(0.75, 0, 0.2), k)
+		_pose("head", Vector3(-0.25, 0, 0), k)
 		return
 	if what in ["stab", "hew"]:
 		var u := clampf(_work / 0.75, 0.0, 1.0)

@@ -60,6 +60,9 @@ func open(what: String, arg: Variant = null) -> void:
 		"talk":
 			screen = TalkScreen.new()
 			(screen as TalkScreen).who = arg
+		"squad":
+			screen = SquadScreen.new()
+			(screen as SquadScreen).who = arg
 		"paint":
 			screen = PaintScreen.new()
 		"heap":

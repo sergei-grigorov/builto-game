@@ -26,6 +26,7 @@ var _live: Dictionary = {}
 var feud := Feud.new()
 var war := War.new()
 var trek := Trek.new()
+var squad := Squad.new()
 var era: Dictionary = {}  # что уже умеет сам игрок: деревни не обгоняют его
 
 
@@ -142,6 +143,7 @@ func _process(dt: float) -> void:
 	feud.tick(dt)
 	war.tick(dt)
 	trek.tick(dt)
+	squad.tick(dt)
 	if _bt < 0.0:
 		_bt = 0.9
 		_build_step()
@@ -941,7 +943,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_era": era, "_war": war.save(), "_trek": trek.save()}
+	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_squad": squad.save()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -966,6 +968,8 @@ func restore(d: Dictionary) -> void:
 	d.erase("_era")
 	war.restore(d.get("_war", {}))
 	trek.restore(d.get("_trek", []))
+	squad.restore(d.get("_squad", {}))
+	d.erase("_squad")
 	d.erase("_war")
 	d.erase("_trek")
 	for k: String in d:

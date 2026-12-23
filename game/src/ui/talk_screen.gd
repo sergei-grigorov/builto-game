@@ -52,6 +52,8 @@ func _hello() -> String:
 	var r := int(_v.rep)
 	var h := G.sky.hour()
 	var t := "Доброе утро" if h > 4 and h < 11 else "Добрый день" if h < 18 else "Добрый вечер"
+	if _v.has("lord") and G.folk.villages.has(_v.lord) and G.rng.randf() < 0.5:
+		return "%s. Теперь мы платим дань деревне %s. Тяжело, но живём." % [t, G.folk.villages[_v.lord].name]
 	if r < -20:
 		return "Тебе тут не рады. Говори быстро и уходи."
 	if G.sky.rain > 0.5:
@@ -83,6 +85,17 @@ func _menu() -> void:
 			_text.text = "Вот оно как! Спасибо, теперь и мы сумеем. Возьми на память."
 			G.player.bag.gain({"id": "coin", "n": 18})
 			_menu()))
+	if not who.kid and not who.guest and int(_v.rep) >= -20:
+		_acts.add_child(Kit.button("Позвать в отряд", func() -> void:
+			var no := G.folk.squad.can_hire(who)
+			if no != "":
+				_text.text = no + "."
+				return
+			if not G.player.bag.take("coin", Squad.FEE):
+				_text.text = "Дома меня ждёт работа. Дай %d монет семье - и я с тобой." % Squad.FEE
+				return
+			G.folk.squad.hire(who)
+			G.hud.close()))
 	_acts.add_child(Kit.button("Что слышно вокруг?", _rumor))
 	_acts.add_child(Kit.button("Пока", G.hud.close))
 
