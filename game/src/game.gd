@@ -17,7 +17,7 @@ var _upd := 0.0
 var _data: Dictionary = {}
 
 
-func start(dir: String, name: String, seed_v: int) -> void:
+func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> void:
 	G.game = self
 	G.world_name = name
 	G.seed_value = seed_v
@@ -26,7 +26,8 @@ func start(dir: String, name: String, seed_v: int) -> void:
 	G.saver.path = "" if dir == "" else "%s/%s" % [Saver.DIR, dir]
 	_data = {} if dir == "" else G.saver.read()
 	G.world = BuiltoWorld.new()
-	G.world.setup(seed_v)
+	G.rules = rules
+	G.world.setup(seed_v, rules)
 	if _data.has("chunks"):
 		for k: Vector3i in _data.chunks:
 			G.world.load_chunk(k, _data.chunks[k])
@@ -118,9 +119,13 @@ func _nice_yaw(p: Vector3) -> float:
 
 func _loading() -> void:
 	_load = ColorRect.new()
-	_load.color = Color(0.13, 0.17, 0.14)
+	_load.color = Color("5a3a20")
 	_load.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_load.theme = Kit.theme()
+	var back := Panel.new()
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.add_theme_stylebox_override("panel", Kit.wood("panel"))
+	_load.add_child(back)
 	var c := CenterContainer.new()
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_load.add_child(c)
@@ -134,7 +139,7 @@ func _loading() -> void:
 	_bar.max_value = 1.0
 	_bar.show_percentage = false
 	_bar.custom_minimum_size = Vector2(420, 10)
-	_bar.add_theme_stylebox_override("background", Kit.box(Color(1, 1, 1, 0.12), 5, 0))
+	_bar.add_theme_stylebox_override("background", Kit.box(Kit.DARK, 5, 0))
 	_bar.add_theme_stylebox_override("fill", Kit.box(Kit.AC, 5, 0))
 	v.add_child(_bar)
 	var q: Array = Tips.GUIDE[randi() % Tips.GUIDE.size()]

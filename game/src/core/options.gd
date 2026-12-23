@@ -2,12 +2,22 @@ class_name Options
 ## Настройки игрока: хранение и применение. Чёткость «Сама» подстраивается под частоту кадров.
 
 const PATH := "user://options.json"
-const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false}
+const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false}
 
-static var _scale := 0.65
+## Чем жертвовать, когда телефон не успевает: чёткость, доля травы, тени, контуры. Мутной картинка не бывает.
+const LADDER: Array = [
+	[1.00, 1.0, true, true], [0.90, 1.0, true, true], [0.82, 1.0, true, true], [0.82, 0.6, true, true],
+	[0.76, 0.6, true, true], [0.76, 0.6, false, true], [0.75, 0.35, false, false],
+]
+
+static var shadows_fit := true
+static var grass_fit := 1.0
+static var _step := 2
 static var _acc := 0.0
 static var _n := 0
 static var _wait := 4.0
+static var _good := 0
+static var _block := 0.0
 
 
 static func load_all() -> void:
@@ -30,7 +40,9 @@ static func apply() -> void:
 	Engine.max_fps = int(G.opt.fps)
 	var vp := G.tree.root
 	var s: float = G.opt.scale
-	vp.scaling_3d_scale = s if s > 0.0 else _scale
+	_fit(s <= 0.0)
+	if s > 0.0:
+		vp.scaling_3d_scale = s
 	vp.msaa_3d = Viewport.MSAA_2X if int(G.opt.quality) > 0 else Viewport.MSAA_DISABLED
 	vp.mesh_lod_threshold = 1.0
 	if G.snd:
@@ -46,11 +58,25 @@ static func apply() -> void:
 		G.flora.reset_grass()
 
 
-## Раз в пару секунд: не хватает кадров - картинка чуть мягче, есть запас - чётче.
+## Применить ступень лестницы; при ручной чёткости всё остаётся полным.
+static func _fit(auto: bool) -> void:
+	var q: Array = LADDER[_step] if auto else LADDER[0]
+	if auto:
+		G.tree.root.scaling_3d_scale = q[0]
+	var was := shadows_fit
+	grass_fit = q[1]
+	shadows_fit = q[2]
+	G.ink(bool(G.opt.get("ink", false)) and bool(q[3]))
+	if was != shadows_fit and G.sky:
+		G.sky.apply_quality()
+
+
+## Раз в пару секунд: не хватает кадров - шаг вниз, долго есть запас - шаг вверх.
 static func tune(dt: float) -> void:
 	if float(G.opt.get("scale", 0.0)) > 0.0:
 		return
 	_wait -= dt
+	_block -= dt
 	_acc += dt
 	_n += 1
 	if _wait > 0.0:
@@ -60,10 +86,24 @@ static func tune(dt: float) -> void:
 	_acc = 0.0
 	_n = 0
 	var goal := float(G.opt.fps)
-	var was := _scale
-	if fps < goal * 0.86:
-		_scale = maxf(0.42, _scale - 0.06)
-	elif fps > goal * 0.97:
-		_scale = minf(0.85, _scale + 0.03)
-	if absf(was - _scale) > 0.001:
-		G.tree.root.scaling_3d_scale = _scale
+	if fps < goal * 0.86 and _step < LADDER.size() - 1:
+		if _good < 0:
+			_block = 90.0  # только что поднялись и не потянули - больше не дёргаемся
+		_step += 1
+		_good = 0
+		_fit(true)
+	elif fps > goal * 0.97 and _block <= 0.0 and _step > 0:
+		_good += 1
+		if _good >= 4:
+			_step -= 1
+			_good = -4
+			_fit(true)
+	else:
+		_good = mini(_good + 1, 0) if _good < 0 else 0
+
+
+## Строка показателей для настроек и отчётов.
+static func stats() -> String:
+	var tris := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	var calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	return "%d к/с · чёткость %d%% · %d тыс. треугольников · %d вызовов · %s" % [Engine.get_frames_per_second(), roundi(G.tree.root.scaling_3d_scale * 100.0), tris / 1000, calls, RenderingServer.get_video_adapter_name()]
