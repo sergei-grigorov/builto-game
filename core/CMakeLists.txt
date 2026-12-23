@@ -3,6 +3,7 @@ add_library(
     src/character/character.cpp
     src/foundation/version.cpp
     src/look/dab_texture.cpp
+    src/meshing/rim_builder.cpp
     src/meshing/surface_nets.cpp
     src/meshing/tile_mesher.cpp
     src/soil/loose_soil.cpp

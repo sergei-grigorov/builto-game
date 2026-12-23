@@ -5,6 +5,7 @@ add_executable(
     foundation/version_test.cpp
     look/dab_texture_test.cpp
     meshing/cover_test.cpp
+    meshing/rim_builder_test.cpp
     meshing/surface_nets_test.cpp
     meshing/tile_mesher_test.cpp
     soil/loose_soil_test.cpp

@@ -21,6 +21,12 @@ struct Vec3 {
     friend constexpr bool operator==(Vec3, Vec3) noexcept = default;
 };
 
+/// Точка на плоской карте или на рисунке.
+struct Vec2f {
+    float x = 0;
+    float y = 0;
+};
+
 using Vec3f = Vec3<float>;
 using Vec3d = Vec3<double>;
 
