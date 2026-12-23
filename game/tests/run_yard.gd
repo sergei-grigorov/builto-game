@@ -16,7 +16,11 @@ func run(t: Node, seed_v: int) -> void:
 	for i in 3:
 		G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis(Vector3.UP, PI * 0.5), home + Vector3(i * 0.4 - 0.4, 0.5, 0)), Vector3.ZERO)
 	await t.sec(1.5)
-	await t.aim(home + Vector3(0, 0.15, 0.8))
+	var top: LooseItem = null
+	for q: Node in G.loose.get_children():
+		if q is LooseItem and (q as LooseItem).st.id == "log" and (top == null or (q as LooseItem).global_position.z > top.global_position.z):
+			top = q
+	await t.aim(top.global_position)
 	print("    ", t.names())
 	await t.shot("y_heap")
 	P.acts.press(t.has_act("Сделать киль"))

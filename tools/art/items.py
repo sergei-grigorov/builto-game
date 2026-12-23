@@ -382,6 +382,13 @@ def cloth_item(kind, c, d):
     return m
 
 
+def sandbag():
+    m = Mesh(4)
+    m.tube([[-0.34, 0.14, 0], [-0.24, 0.15, 0], [0, 0.16, 0], [0.24, 0.15, 0], [0.32, 0.14, 0], [0.40, 0.14, 0]], [0.05, 0.13, 0.17, 0.14, 0.05, 0.08], 12, lambda k, i: hx(0xC9AE78) * (0.94 + 0.08 * (i % 2)), caps=0xB59A62, sq=0.8)
+    m.tube([[0.30, 0.14, 0], [0.33, 0.14, 0]], 0.065, 10, 0x7A5C3A)
+    return m
+
+
 def items():
     o = {}
     for k in ("axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "spear", "sickle"):
@@ -708,6 +715,13 @@ def furniture():
         w = 0.17 if r < 10 else 0.215
         m.box([0.18, 1.06 + r * 0.25, 0.20], [w * 2, 0.24, w * 2], (0xB5654A, 0xA65A42, 0xC27455)[r % 3], bev=0.06)
     o["stove"] = m
+    m = Mesh(3)
+    for k in range(3):
+        m.box([-0.10 - k * 0.19, 0.9 - 0.06 * k, 0], [0.185, 1.7 - 0.16 * k, 0.09], WOOD[k], bev=0.12)
+    m.box([0.0, 1.05, 0], [0.12, 2.1, 0.12], WOOD[0], bev=0.12)
+    for y in (0.45, 1.35):
+        m.box([-0.22, y, 0], [0.56, 0.08, 0.12], 0x5C6066, bev=0.1)
+    o["rudder"] = m
     # Полка с посудой и припасами.
     m = Mesh(5).box([0, 0, 0], [1.2, 0.045, 0.26], W1).box([0, 0.38, 0], [1.2, 0.045, 0.26], W0)
     for x in (-0.55, 0.55):
@@ -1091,4 +1105,4 @@ def parts():
 
 
 def build():
-    return {**items(), **{f"f_{k}": v for k, v in {**furniture(), **ovens()}.items()}, **parts(), **camp()}
+    return {**items(), **{f"f_{k}": v for k, v in {**furniture(), **ovens()}.items()}, **parts(), **camp(), "sandbag": sandbag()}

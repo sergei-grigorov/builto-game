@@ -20,6 +20,11 @@ static func setup() -> void:
 		return
 	# В руках: из палок и камней.
 	_r("rope", 1, {"fiber": 4}, "", 2.0)
+	_r("rag", 1, {"fiber": 6}, "", 2.0)
+	_r("ropeladder", 1, {"rope": 3, "stick": 5}, "", 3.0)
+	_r("sandbag", 1, {"sand": 3, "cloth": 1}, "", 2.0)
+	_r("sandbag", 1, {"sand": 3, "fiber": 10}, "", 3.0)
+	_r("rudder", 1, {"plank": 5, "log": 1, "rope": 2}, "", 4.0)
 	_r("knife_stone", 1, {"stick": 1, "flint": 1}, "", 2.0)
 	_r("axe_stone", 1, {"stick": 1, "stone": 1, "rope": 1}, "", 3.0)
 	_r("pick_stone", 1, {"stick": 1, "stone": 1, "flint": 1, "rope": 1}, "", 3.0)

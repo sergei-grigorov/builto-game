@@ -6,7 +6,7 @@ class_name Shipwright
 const PLANS: Dictionary = {
 	"sloop": {"l": 7.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
 	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.55, "stern": 0.9, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true},
-	"galleon": {"l": 24.0, "k": 9.0, "bow": 1.8, "stern": 3.4, "decks": [1.3, 3.2, 5.2], "masts": [[0.30, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
+	"galleon": {"l": 24.0, "k": 9.0, "bow": 1.8, "stern": 3.4, "decks": [1.3, 3.4, 5.5], "masts": [[0.30, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
 }
 
 
@@ -74,10 +74,28 @@ static func parts(name: String, stage := 3) -> Array:
 			if float(p.data.at[0]) - 0.05 <= x and float(p.data.at[1]) + 0.05 >= x:
 				y = maxf(y, float(p.data.y))
 		return y + Shaped.KEEL.x * 0.5
+	s.xf = Transform3D.IDENTITY
 	for q: Array in c.masts:
 		_mast(out, s, float(q[0]) * L, float(q[1]), int(q[2]), top_deck)
 	var hx := -L * 0.5 + (1.4 if L > 9.0 else 1.7)
-	out.append(_piece("helm", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(hx, (top_deck.call(hx) as float) + 0.7, 0)), Vector3(0.5, 1.4, 0.3), {}))
+	var helm := _piece("helm", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(hx, (top_deck.call(hx) as float) + 0.7, 0)), Vector3(0.5, 1.4, 0.3), {"rid": Rig.fresh()})
+	out.append(helm)
+	var r := Yard._plan_rudder(s, Vector3.ZERO)
+	if r.has("data"):
+		r.data.rid = Rig.fresh()
+		var fin := _piece("rudder", r.xf, r.size, r.data)
+		out.append(fin)
+		var pa := helm.xf * Vector3(0, -0.42, 0)
+		var pb := fin.xf * Vector3(-0.05, fin.size.y * 0.55, 0)
+		out.append(_piece("line", Transform3D(Basis.IDENTITY, (pa + pb) * 0.5), Vector3(pa.distance_to(pb), 0.04, 0.04), {"a": [helm.data.rid, 0, -0.42, 0], "b": [fin.data.rid, -0.05, fin.size.y * 0.55, 0], "ropes": 4}))
+	if L > 9.0:
+		for p in s.masts:
+			for e: float in [-1.0, 1.0]:
+				var net := Yard.weave(p, e, s)
+				if not net.has("bad"):
+					net.data.mast = p.data.rid
+					net.data.n = net.cost
+					out.append(_piece("rope", net.xf, net.size, net.data))
 	return out
 
 
@@ -138,6 +156,7 @@ static func _mast(out: Array, s: Yard.Ship, x: float, l: float, yards: int, deck
 			x = float(p.data.x) + 0.34
 	var mast := _piece("mast", Transform3D(Basis(Vector3.UP, Vector3.LEFT, Vector3.BACK), Vector3(x, y0 + l * 0.5, 0)), Vector3(l, th, th), {"keel": s.rid, "x": x, "step": "keel", "rid": Rig.fresh()})
 	out.append(mast)
+	s.masts.append(mast)
 	var dk: float = deck.call(x)
 	var free := y0 + l - dk
 	var rail := []

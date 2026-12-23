@@ -41,6 +41,7 @@ var vehicle: Vehicle = null  # чем управляем
 var deck: Vehicle = null  # на чём стоим
 var mount: Creature = null
 var climbing := false
+var _let_go := 0.0
 var turn_rate := Vector2.ZERO
 var rest := ""  # sit - сидит, lie - лежит
 var _tip := 0.0
@@ -295,19 +296,18 @@ func _move(dt: float) -> void:
 		sp *= 0.7
 	# Лестница.
 	climbing = false
-	var c := global_position + Vector3(0, 0.6, 0)
-	for id in G.build.structure.near(c, 0.75):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.item == "ladder" and G.flat(p.xf.origin - c).length() < 0.62:
-			climbing = true
-			break
-	if in_water:
+	_let_go -= dt
+	var grip := {}
+	if _let_go <= 0.0:
+		grip = Climb.find(global_position + Vector3(0, 0.9, 0), not is_on_floor() or deck != null)
+		# С земли или палубы - только если идём к опоре, иначе мимо неё не пройти.
+		if not grip.is_empty() and is_on_floor() and (dir.dot(-(grip.n as Vector3)) < 0.3 or grip.has("along")):
+			grip = {}
+	if not grip.is_empty():
+		climbing = true
+		_climb(grip, dir, s)
+	elif in_water:
 		_swim(dir, dt, over)
-	elif climbing and (dir.length() > 0.1 or not is_on_floor()):
-		var up := -stick.y * (1.0 if pitch > -0.5 else -1.0)
-		velocity = dir * 1.2 + Vector3(0, up * 2.4 if not want_jump else 2.6, 0)
-		if want_crouch:
-			velocity.y = -2.2
 	else:
 		var acc := 22.0 if is_on_floor() else 5.0
 		var ice := is_on_floor() and G.world.material(global_position - Vector3(0, 0.3, 0)) == 17
@@ -346,6 +346,40 @@ func _move(dt: float) -> void:
 			_foot(0.0)
 	if global_position.y < -90.0:
 		global_position.y = G.world.top(global_position.x, global_position.z) + 1.0
+
+
+## Лезем: вверх и вниз по опоре, вбок по сети или вдоль реи. Прыжок - отпустить.
+func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
+	var c := global_position + Vector3(0, 0.9, 0)
+	var n: Vector3 = g.n
+	var hold: Vector3 = (g.at as Vector3) + n * 0.34 - c
+	if want_jump:
+		want_jump = false
+		_let_go = 0.55
+		velocity = n * 2.2 + Vector3(0, 3.2, 0)
+		return
+	if g.has("along"):
+		var al: Vector3 = g.along
+		velocity = al * dir.dot(al) * 1.7 + hold * 6.0
+		if want_crouch:
+			_let_go = 0.4
+		return
+	var up := -stick.y * (1.0 if pitch > -0.6 else -1.0)
+	if want_crouch:
+		up = -1.0
+	velocity = (g.up as Vector3) * up * 2.3 + (hold - (g.up as Vector3) * hold.dot(g.up)) * 7.0
+	if g.get("net", false):
+		velocity += side * stick.x * 1.2
+	if float(g.t) > 0.94 and up > 0.2 and not g.get("net", false):
+		# Верх: переваливаемся через край.
+		velocity = Vector3(0, 2.6, 0) - n * 2.4
+	if float(g.t) < 0.04 and up < -0.2:
+		_let_go = 0.4
+	energy = maxf(0.0, energy - absf(up) * 0.02)
+	if g.has("v"):
+		if deck != g.v:
+			deck = g.v
+			_was_deck = deck.global_transform
 
 
 ## Кирпич и порог не должны останавливать: поднимаемся на ступень до полуметра.

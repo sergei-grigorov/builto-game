@@ -470,10 +470,12 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 	var out := {}
 	for k: int in groups:
 		var list: Array = groups[k]
+		if list.is_empty():
+			continue
 		var base: Transform3D = (list[0] as Build.Piece).xf
 		var ids := []
 		for p: Build.Piece in list:
-			if p.data.form == "keel":
+			if p.data.form == "keel" or p.data.form == "rib" and base == (list[0] as Build.Piece).xf:
 				base = p.xf
 			ids.append([p.get_instance_id(), p.data.get("ver", 0)])
 		var sign_ := hash(ids)
@@ -612,7 +614,7 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 		"rudder":
 			return size.x * size.y * 0.09
 		"ballast":
-			return 0.115 * float(data.get("k", 5))  # 60 кг на камень при плотности дерева
+			return 0.04 * float(data.get("k", 5))  # 60 кг на камень
 		"bag":
-			return 0.15
+			return 0.8
 	return size.x * size.z * THICK

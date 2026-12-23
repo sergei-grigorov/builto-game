@@ -47,9 +47,14 @@ var _had := 0.0  # сколько воздуха вмещал целый кор�
 var _soak := 0.0  # насколько набухло дерево
 var rig := Rig.new()
 var _strain := 0.0
+var _stones := 0.0
 var _slip := 0.0
 var _slip_dir := Vector3.ZERO
 var _hurt_t := 0
+var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
+var _rudder: Build.Piece = null
+var _fin: MeshInstance3D
+var _keeled := false
 
 
 static func launch(q: Build.Piece) -> void:
@@ -168,7 +173,7 @@ static func _volume(ids: Array[int]) -> float:
 
 
 static func _planky(p: Build.Piece) -> bool:
-	return p.fix == "" and p.stuff != "thatch" and p.item not in ["rib", "mast", "trestle"]
+	return p.fix == "" and p.stuff != "thatch" and p.item not in ["mast", "trestle"] and p.data.get("form", "skin") in ["skin", "deck", "inner", "keel", "port", "bulk"]
 
 
 static func _long_yaw(ids: Array[int]) -> float:
@@ -354,6 +359,16 @@ func breach(at: Vector3, r: float) -> bool:
 	for p in parts.duplicate():
 		if p.data.get("form", "") in ["skin", "deck"] and (global_transform * p.xf.origin).distance_to(at) < p.size.x * 0.5 + r:
 			any = Yard.breach(p, self, at, r) or any
+	for q in rig.lines.duplicate():
+		if q.data.get("role", "") != "steer" or q.data.get("iron", false) and r < 0.5:
+			continue
+		var a := global_transform * rig.end(q, "a")
+		var b := global_transform * rig.end(q, "b")
+		if Geometry3D.get_closest_point_to_segment(at, a, b).distance_to(at) < r + 0.35:
+			rig._remove(q)
+			rig.dirty = true
+			if G.player.deck == self or G.player.vehicle == self:
+				G.say("Перебило привод руля: судно не слушается", "bad")
 	if any:
 		G.snd.at("crack", at, 4.0)
 		Fx.burst(at, Color("d7a868"), 22, 3.4, 0.07)
@@ -408,6 +423,10 @@ func _measure() -> void:
 	_wheels.clear()
 	_engines.clear()
 	_anchor = false
+	climbs.clear()
+	_rudder = null
+	_keeled = false
+	_stones = 0.0
 	var xf: Array[Transform3D] = []
 	var sz := PackedVector3Array()
 	var cells := {}
@@ -417,12 +436,23 @@ func _measure() -> void:
 		var w := G.build._props(p).x
 		c += p.xf.origin * w
 		m += w
+		match str(p.data.get("form", "")):
+			"net", "hang":
+				climbs.append(p)
+			"rudder":
+				_rudder = p
+			"keel":
+				_keeled = true
+			"ballast":
+				_stones += w
+		if p.item == "ladder":
+			climbs.append(p)
 		var d := Items.get_def(p.item)
 		var vol: float = p.size.x * p.size.y * p.size.z
 		if d.part.get("real", false):
 			vol = w / 700.0
 		elif Shaped.of(p.data):
-			vol = Shaped.volume(p.size, p.data) * (0.4 if p.data.form == "keel" else 1.0)  # балласт не плавает
+			vol = Shaped.volume(p.size, p.data) * (0.4 if p.data.form == "keel" else 0.0 if p.data.form in ["ballast", "bag"] else 1.0)  # камни не плавают
 		vol *= float(d.part.get("fill", 1.0))
 		var k := Vector3i((p.xf.origin / 1.1).floor())
 		if p.size.x > 1.6:
@@ -480,7 +510,7 @@ func _load_ballast(c: Vector3) -> void:
 	for p in parts:
 		if p.data.get("form", "") != "keel":
 			continue
-		var b := maxf(float(p.data.get("ballast", 0.0)), 300.0 * _room - mass)
+		var b := maxf(float(p.data.get("ballast", 0.0)), 260.0 * _room - (mass - _stones))
 		p.data.ballast = snappedf(b, 1.0)
 		if b > 0.0:
 			var low := p.xf.origin + Vector3(0, 0.35, 0)
@@ -504,6 +534,10 @@ func _process(dt: float) -> void:
 		_dirty = false
 		_redraw()
 	bilge.show(self, dt)
+	if _fin:
+		_fin.visible = _rudder != null
+		if _rudder:
+			_fin.transform = _rudder.xf * Transform3D(Basis(Vector3.UP, _steer * 0.55 if helm_link() == "" else 0.25), Vector3.ZERO)
 	if not _props.is_empty():
 		_spin += dt * (throttle * 26.0 + 0.01)
 		for m: String in ["f_propeller", "f_paddlewheel"]:
@@ -530,6 +564,9 @@ func _redraw() -> void:
 		if Rig.soft(p):
 			continue
 		if Shaped.of(p.data):
+			if p.data.form == "rudder":
+				_draw_rudder(p)
+				continue
 			var k := int(p.data.get("keel", p.data.get("rid", 0)))
 			if not forms.has(k):
 				forms[k] = []
@@ -559,6 +596,42 @@ func _redraw() -> void:
 		n.multimesh = mm
 		add_child(n)
 		_mm[m] = n
+
+
+## Перо руля рисуется само по себе: за штурвалом видно, как оно поворачивается.
+func _draw_rudder(p: Build.Piece) -> void:
+	if _fin == null:
+		_fin = MeshInstance3D.new()
+		_fin.material_override = G.mat("solid")
+		Shade.cast(_fin, true)
+		add_child(_fin)
+	_fin.mesh = Shaped.mesh(p.item, p.size, p.data)
+	_fin.transform = p.xf
+
+
+## Привод от штурвала к рулю: два каната или железные тяги.
+func link_rudder(q: Build.Piece, iron: bool) -> void:
+	var helm := _real(q)
+	if helm == null or _rudder == null:
+		return
+	var a := Vector3(0, -q.size.y * 0.3, 0)
+	var b := Vector3(-0.05, _rudder.size.y * 0.55, 0)
+	var pa := helm.xf * a
+	var pb := _rudder.xf * b
+	rig.put("line", Transform3D(Basis.IDENTITY, (pa + pb) * 0.5), Vector3(pa.distance_to(pb), 0.04, 0.04), {"a": [Rig.rid_of(helm), a.x, a.y, a.z], "b": [Rig.rid_of(_rudder), b.x, b.y, b.z], "ropes": 0 if iron else 4, "iron": iron})
+	G.snd.at("metal" if iron else "place_wood2", global_transform * pa)
+
+
+## Слушается ли судно штурвала. Маленькой лодке хватает весла, судну на киле нужны руль и целый привод к нему.
+func helm_link() -> String:
+	if not _keeled:
+		return ""
+	if _rudder == null:
+		return "нет руля"
+	for q in rig.lines:
+		if q.data.get("role", "") == "steer":
+			return ""
+	return "привод руля не проведён"
 
 
 # --- физика
@@ -703,7 +776,7 @@ func _buoy(dt: float) -> float:
 		apply_central_force(-fwd_v * mass * 0.10 * heavy * k)
 		if driven and not moored:
 			var sp := v.dot(fw)
-			apply_torque(Vector3.UP * -_steer * mass * _len * (0.10 + clampf(absf(sp), 0.0, 6.0) * 0.12) * signf(sp + 0.3) / (1.0 + heavy))
+			apply_torque(Vector3.UP * -_steer * mass * _len * (0.10 + clampf(absf(sp), 0.0, 6.0) * 0.12) * signf(sp + 0.3) / (1.0 + heavy) * (1.0 if helm_link() == "" else 0.08))
 	return wet / maxf(total, 0.01)
 
 
@@ -957,6 +1030,9 @@ func _crash(shape: int, v: float, where: Vector3) -> void:
 func board(q: Build.Piece) -> void:
 	driven = true
 	freeze = false
+	var link := helm_link()
+	if link != "":
+		G.say("Штурвал крутится впустую: %s" % link, "bad")
 	sleeping = false
 	var local := global_transform.affine_inverse() * q.xf
 	var seat := Transform3D(Basis.IDENTITY, local.origin + Vector3(0, -q.size.y * 0.5, 0) + Vector3(0, 0.0, 0.72))

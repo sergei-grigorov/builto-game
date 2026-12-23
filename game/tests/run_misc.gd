@@ -152,8 +152,8 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(v._room > 0.8, "корпус цел: %.1f м3" % v._room)
 	# Достройка на судне и паровая машина.
 	t.hold("frame_steam")
-	await t.put(v.global_position + Vector3(1.6, 0.6, 0.3))
-	await t.aim(v.global_transform * Vector3(0, -0.4, 0.6))
+	await t.put(v.global_position + Vector3(2.0, 0.6, 0.3))
+	await t.aim(v.global_transform * Vector3(0, -0.4, 0.2))
 	print("    ", t.names())
 	await t.do("Поставить")
 	var e: Build.Piece = null

@@ -57,8 +57,15 @@ func columns(v: Vehicle) -> PackedFloat32Array:
 			continue
 		var s := _ship(v, p)
 		for q in v.parts:
-			if q.data.get("form", "") == "skin" and int(q.data.get("keel", 0)) == s.rid:
-				s.skins.append(q)
+			if int(q.data.get("keel", 0)) != s.rid:
+				continue
+			match q.data.get("form", ""):
+				"skin", "port":
+					s.skins.append(q)
+				"inner":
+					s.inner.append(q)
+				"bag":
+					s.other.append(q)
 		if s.stations.size() < 3:
 			return out
 		var g := Yard.gaps(s)
@@ -324,19 +331,17 @@ func flow(v: Vehicle, dt: float) -> void:
 		if float(hi.level) < -1e5:
 			continue
 		var move := 0.0
-		var gap := func(y: float, wide: float, tall: float, k: float) -> void:
+		var gap := func(y: float, wide: float, tall: float, k: float) -> float:
 			var sill := base + y
 			var head := float(hi.level) - maxf(sill, float(low.level))
-			if head > 0.0:
-				var wet := minf(float(hi.level) - sill, tall) * wide
-				move += wet * k * sqrt(19.6 * head)
+			return minf(float(hi.level) - sill, tall) * wide * k * sqrt(19.6 * head) if head > 0.0 else 0.0
 		for d: Dictionary in w.doors:
 			if d.has("leak"):
-				gap.call(d.y, 0.25 * float(d.leak), 0.3, 0.4)
+				move += gap.call(d.y, 0.25 * float(d.leak), 0.3, 0.4)
 			else:
 				# Закрытая дверь только сочится, открытая пускает поток.
-				gap.call(float(d.y) + 0.12, 0.84, 1.8, 0.42 if d.piece.data.get("open", false) else 0.004)
-		gap.call(float(w.top), 2.0, 2.0, 0.4)
+				move += gap.call(float(d.y) + 0.12, 0.84, 1.8, 0.42 if d.piece.data.get("open", false) else 0.004)
+		move += gap.call(float(w.top), 2.0, 2.0, 0.4)
 		move = minf(move * dt, float(hi.water) * 0.25)
 		# Не перегоняем через уровень: иначе вода будет скакать туда-сюда.
 		move = minf(move, maxf(0.0, float(hi.level) - float(low.level)) * minf(float(a.area), float(b.area)) * 0.4 if float(low.level) > -1e5 else move)

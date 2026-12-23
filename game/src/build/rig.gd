@@ -6,7 +6,7 @@ extends Node3D
 ## разворачивает её; конец гика - палуба: шкот, не даёт гику уйти далеко; мачта - борт: ванта, держит мачту.
 
 const SOFT: Array[String] = ["yard", "boom", "line"]  # без столкновений и без счёта нагрузок
-const ROLE: Dictionary = {"halyard": "Фал", "brace": "Брас", "sheet": "Шкот", "shroud": "Ванта", "rope": "Канат"}
+const ROLE: Dictionary = {"halyard": "Фал", "brace": "Брас", "sheet": "Шкот", "shroud": "Ванта", "steer": "Привод руля", "rope": "Канат"}
 const SWING := 0.96  # дальше реи мешают ванты
 const FREE := 1.45
 
@@ -133,6 +133,9 @@ static func upright(p: Build.Piece) -> bool:
 func _role(p: Build.Piece) -> String:
 	var q: Array[Build.Piece] = [_by[int(p.data.a[0])], _by[int(p.data.b[0])]]
 	for i in 2:
+		if q[i].item == "helm" and q[1 - i].data.get("form", "") == "rudder":
+			return "steer"
+	for i in 2:
 		var s := q[i]
 		if s.fix in ["yard", "boom"]:
 			var x := float(p.data[["a", "b"][i]][1])
@@ -174,6 +177,9 @@ func shrouds(mast: Build.Piece) -> int:
 	for p in lines:
 		if p.data.role == "shroud" and mast and (_by.get(int(p.data.a[0])) == mast or _by.get(int(p.data.b[0])) == mast):
 			n += 1
+	for p: Build.Piece in _pieces():
+		if p.data.get("form", "") == "net" and mast and int(p.data.get("mast", 0)) == int(mast.data.get("rid", -1)):
+			n += 2
 	return n
 
 
@@ -503,6 +509,8 @@ func title(p: Build.Piece) -> String:
 				return name + ": гик пускает на %d°" % int(rad_to_deg(float(s.data.get("sheet", 0.6))))
 			"shroud":
 				return name + ": держит мачту"
+			"steer":
+				return name + (" из железных тяг" if p.data.get("iron", false) else "")
 		return name
 	var t := Items.title(p.item)
 	if not p.data.has("sail"):

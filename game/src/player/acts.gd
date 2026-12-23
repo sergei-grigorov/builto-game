@@ -1300,6 +1300,7 @@ func _o_piece(q: Build.Piece) -> void:
 	label = Items.title(q.item)
 	if q.nailed:
 		label += ", прибито"
+	_o_ship_part(q)
 	var slip := Slip.hint(q)
 	if slip != "":
 		label = slip
@@ -1399,6 +1400,60 @@ func _o_piece(q: Build.Piece) -> void:
 		list.append(act("Залить", id, "scoop", 0.6, func() -> void: _spill(at)))
 	if q.v == null and G.build.structure.neighbors(q.id).is_empty() == false and (k == "paddle" or id == "rope"):
 		_o_launch(q)
+
+
+## Части судна со своим делом: двери переборок, люки, мачта, у которой плетут ванты, штурвал без привода.
+func _o_ship_part(q: Build.Piece) -> void:
+	var b := G.player.bag
+	var form: String = q.data.get("form", "")
+	if form != "":
+		label = {"skin": "Обшивка", "deck": "Палуба", "inner": "Внутренняя обшивка", "trim": "Накладная доска", "port": "Пушечный люк", "bulk": "Переборка", "net": "Ванты", "hang": "Трап", "ballast": "Балласт", "bag": "Мешок с песком"}.get(form, label)
+	if form == "port" or q.data.get("door", false):
+		var open: bool = q.data.get("open", false)
+		list.append(act("Закрыть" if open else "Открыть", "@hand", "take", 0.3, func() -> void:
+			var real: Build.Piece = q.v._real(q) if q.v else q
+			if real == null:
+				return
+			var d: Dictionary = real.data.duplicate(true)
+			d.open = not open
+			Yard.replace(real, q.v, d)
+			Yard.touch()
+			G.snd.at("door_close" if open else "door_open", q.xf.origin)))
+	if q.item == "mast" and hand_id() == "rope" and q.data.has("keel"):
+		var side := 1.0
+		var s := Yard.ship_of(q)
+		if s:
+			side = 1.0 if (s.xf.affine_inverse() * G.player.global_position).z >= 0.0 else -1.0
+		var w := Yard.weave(q, side)
+		if not w.has("bad"):
+			list.append(act("Сплести ванты", "rope", "put", 1.2, func() -> void:
+				if b.count("rope") < int(w.cost):
+					G.say("Нужно верёвок: %d" % int(w.cost), "bad")
+					return
+				b.take("rope", int(w.cost))
+				var real: Build.Piece = q.v._real(q) if q.v else q
+				w.data.mast = Rig.rid_of(real)
+				w.data.n = w.cost
+				if q.v:
+					q.v.attach("rope", w.xf, w.size, w.data)
+				else:
+					G.build.add("rope", w.xf, w.size, w.data, true)
+				Yard.touch()
+				G.snd.at("place_wood2", G.player.global_position)
+				G.hud.tips.did("yard")))
+	if q.item == "helm" and q.v and q.v._keeled:
+		var link := q.v.helm_link()
+		if link != "":
+			label += ": " + link
+		if link == "привод руля не проведён":
+			for iron: bool in [false, true]:
+				var need: Dictionary = {"pipe": 3, "gear": 1} if iron else {"rope": 4}
+				if need.keys().all(func(k: String) -> bool: return b.count(k) >= int(need[k])):
+					list.append(act("Провести тяги к рулю" if iron else "Провести канаты к рулю", "pipe" if iron else "rope", "put", 1.4, func() -> void:
+						for k: String in need:
+							b.take(k, int(need[k]))
+						q.v.link_rudder(q, iron)))
+			label += ". Нужно 4 верёвки или 3 трубы и шестерня"
 
 
 func _dismantle(q: Build.Piece) -> void:
@@ -1612,11 +1667,16 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		return
 	var raw_use: bool = h.id in ["stick", "stone"] and not list.is_empty()
 	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free, pose, assist)
+	if not _plan.has("yard") and def.part.get("ship", false):
+		label = Items.title(h.id) + ": нужно судно на киле"
+		return
 	_plan_bad = G.build.check(h, _plan)
 	var real: bool = def.part.get("real", false)
 	var xf: Transform3D = _plan.xf
 	var sz: Vector3 = _plan.size
-	if _plan.has("mesh"):
+	if _plan.has("yard") and not _plan.has("data"):
+		_ghost.visible = false
+	elif _plan.has("mesh"):
 		_show_ghost("", xf, Vector3.ONE, _plan_bad == "")
 		_ghost.mesh = _plan.mesh
 	elif real:
@@ -1631,21 +1691,23 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	elif real:
 		name = "Поставить"
 	if _plan.has("data"):
-		name = {"skin": "Обшить", "deck": "Настелить"}.get(_plan.data.get("form", ""), "Поставить")
+		name = {"skin": "Обшить", "inner": "Обшить", "deck": "Настелить", "trim": "Прибить", "port": "Врезать люк", "hang": "Закинуть", "bag": "Заткнуть", "ballast": "Уложить", "rudder": "Навесить"}.get(_plan.data.get("form", ""), "Поставить")
 	var a := act(name, h.id, "put", 0.34, _place, true)
 	if raw_use:
 		list.append(a)
 	else:
 		list.push_front(a)
-	if _plan.has("yard") and _plan.get("data", {}).get("form", "") in ["skin", "deck"] and _plan_bad == "":
-		var skin: bool = _plan.data.form == "skin"
+	if _plan.has("yard") and _plan.get("data", {}).get("form", "") in ["skin", "deck", "inner", "trim"] and _plan_bad == "":
+		var skin: bool = _plan.data.form != "deck"
 		if not (skin and int(_plan.data.side) == 0):
 			list.append(act("Весь пояс" if skin else "Весь пролёт", h.id, "put", 0.8, _place_run))
-		list.append(act("Палуба" if skin else "Обшивка", "@turn", "", 0.0, func() -> void: turn = 0.0 if turn != 0.0 else 180.0))
+		_o_mode()
 		label = Items.title(h.id) + "\n" + str(_plan.why) + "\nУйдёт досок: %d, клиньев: %d" % [int(_plan.cost), int(_plan.cost)]
 		return
 	list.append(act("Повернуть", "@turn", "", 0.0, func() -> void: turn = fposmod(turn + (15.0 if free else 90.0 if _plan.target else 45.0), 360.0)))
 	if _plan.has("yard"):
+		if h.id in ["plank", "plank_dark", "beam", "log", "log_clean", "log_birch"]:
+			_o_mode()
 		label = _plan_bad if _plan_bad != "" else Items.title(h.id) + "\n" + str(_plan.get("why", ""))
 		return
 	if not real:
@@ -1725,6 +1787,8 @@ func _place() -> void:
 	_spend(h.id, cost)
 	if _plan.has("yard"):
 		_tire(0.3 * cost)
+		if float(_plan.get("left", 0.0)) > 0.4:
+			p.bag.gain({"id": h.id, "n": 1, "l": snappedf(float(_plan.left), 0.05)}, xf.origin)
 		G.hud.tips.did("yard" if data.has("form") else "camp")
 		_plan = {}
 		G.game.taught("build", h.id, xf.origin)
@@ -1737,6 +1801,11 @@ func _place() -> void:
 	G.hud.tips.did("place")
 	_plan = {}
 	G.game.taught("build", h.id, xf.origin)
+
+
+## Кнопка режима: что делаем из этих досок или балок.
+func _o_mode() -> void:
+	list.append(act("Режим: " + str(Yard.MODE_NAME[Yard.mode_now()]).to_lower(), "@turn", "", 0.0, Yard.next_mode))
 
 
 ## Сначала из руки, потом из рюкзака.
@@ -1791,7 +1860,7 @@ func _place_run() -> void:
 ## Чем крепить: бревно на бревно - два клина, доска к чему угодно - один. На землю и на камень кладут так.
 func pegs_for(id: String) -> int:
 	if _plan.has("yard"):
-		return int(_plan.get("cost", 1)) if _plan.get("data", {}).get("form", "") in ["skin", "deck"] else 0
+		return int(_plan.get("cost", 1)) if _plan.get("data", {}).get("form", "") in ["skin", "deck", "inner", "trim", "port", "bulk"] else 0
 	var d := Items.get_def(id)
 	var tg: Build.Piece = _plan.get("target")
 	if tg == null or tg.stuff != "wood" or not d.has("part") or d.part.stuff != "wood" or d.part.get("real", false) or id in Rig.SOFT:
@@ -1853,9 +1922,10 @@ func _o_vehicle(v: Vehicle) -> void:
 		label = "Судно"
 	if v.water > 0.02:
 		label += ". Воды в трюме: %d %s" % [int(v.water * 80.0), G.plural(int(v.water * 80.0), "ведро", "ведра", "вёдер")]
-		if hand_id() == "bucket":
-			list.push_front(act("Вычерпать", "bucket", "scoop", 0.6, func() -> void:
-				v.bail(0.05)
+		var tool: Dictionary = {"bucket": [0.06, "Вычерпать"], "waterskin": [0.03, "Вычерпать мехом"], "bowl": [0.015, "Вычерпать миской"], "rag": [0.012, "Собрать тряпкой"]}
+		if tool.has(hand_id()):
+			list.push_front(act(tool[hand_id()][1], hand_id(), "scoop", 0.6, func() -> void:
+				v.bail(tool[hand_id()][0])
 				_tire(0.8)
 				G.snd.any("splash", 3, G.player.global_position, -5.0), true))
 	if hand_kind() == "paddle" and not v.lost:
