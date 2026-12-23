@@ -30,6 +30,7 @@ enum Mat : std::uint8_t {
     M_BEDROCK,
     M_PACKED,
     M_CRYSTAL,
+    M_LOOSE, // насыпная земля: та же почва, но рыхлая
     M_COUNT
 };
 enum Biome : std::uint8_t {
@@ -75,20 +76,30 @@ struct Scatter {
 /// Всё, что известно о мире из одного сида. Состояния нет - можно звать из любых потоков.
 class Generator {
 public:
-    explicit Generator(std::uint32_t seed) : seed_(seed) {}
+    /// version - правила мира: 1 - как в 1.0, 2 - пологие песчаные берега. Старым мирам нужны
+    /// старые.
+    explicit Generator(std::uint32_t seed, int version = 2) : seed_(seed), version_(version) {}
     [[nodiscard]] std::uint32_t seed() const { return seed_; }
+    [[nodiscard]] int version() const { return version_; }
     [[nodiscard]] Column column(float x, float z) const;
     [[nodiscard]] float height(float x, float z) const { return column(x, z).height; }
     /// Плотность: больше нуля - земля, меньше - воздух. Примерно расстояние до поверхности в
     /// метрах.
     [[nodiscard]] float density(float x, float y, float z, const Column& c) const;
     [[nodiscard]] Mat material(float x, float y, float z, const Column& c) const;
+    /// Насколько здесь песчаный берег, 0..1; меняется плавно, граница - на 0,5.
+    [[nodiscard]] float beach(float x, float z, const Column& c) const;
+    [[nodiscard]] static float cliff(const Column& c, float slope);
+    [[nodiscard]] Rgb rock_color(float x, float z, const Column& c) const;
+    /// Цвет травы (в пустыне - песка) без берега и скал.
+    [[nodiscard]] Rgb grass_color(float x, float z, const Column& c) const;
     [[nodiscard]] Rgb ground_color(float x, float z, const Column& c, float slope) const;
     [[nodiscard]] std::vector<Scatter> scatter(std::int32_t cx, std::int32_t cz, float size) const;
 
 private:
     [[nodiscard]] float cave(float x, float y, float z, const Column& c) const;
     std::uint32_t seed_;
+    int version_;
 };
 
 [[nodiscard]] Rgb material_color(Mat m);

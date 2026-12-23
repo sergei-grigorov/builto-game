@@ -19,12 +19,13 @@ Array to_arrays(const MeshData& m) {
     const auto n = static_cast<int64_t>(m.pos.size() / 3);
     PackedVector3Array p, nr;
     PackedColorArray c;
-    PackedVector2Array uv;
+    PackedVector2Array uv, uv2;
     PackedInt32Array idx;
     p.resize(n);
     nr.resize(n);
     c.resize(n);
     uv.resize(n);
+    uv2.resize(n);
     idx.resize(static_cast<int64_t>(m.idx.size()));
     for (int64_t i = 0; i < n; ++i) {
         const auto q = static_cast<std::size_t>(i);
@@ -32,6 +33,7 @@ Array to_arrays(const MeshData& m) {
         nr.ptrw()[i] = Vector3(m.nrm[q * 3], m.nrm[q * 3 + 1], m.nrm[q * 3 + 2]);
         c.ptrw()[i] = Color(m.col[q * 4], m.col[q * 4 + 1], m.col[q * 4 + 2], m.col[q * 4 + 3]);
         uv.ptrw()[i] = Vector2(m.uv[q * 2], m.uv[q * 2 + 1]);
+        uv2.ptrw()[i] = Vector2(m.uv2[q * 2], m.uv2[q * 2 + 1]);
     }
     std::memcpy(idx.ptrw(), m.idx.data(), m.idx.size() * sizeof(std::int32_t));
     out.push_back(p);
@@ -39,6 +41,11 @@ Array to_arrays(const MeshData& m) {
     out.push_back(c);
     out.push_back(uv);
     out.push_back(idx);
+    PackedByteArray turf;
+    turf.resize(static_cast<int64_t>(m.turf.size()));
+    std::memcpy(turf.ptrw(), m.turf.data(), m.turf.size());
+    out.push_back(uv2);
+    out.push_back(turf);
     return out;
 }
 
@@ -66,8 +73,8 @@ Vec3 v3(Vector3 p) {
 
 } // namespace
 
-void BuiltoWorld::setup(int64_t seed) {
-    world_ = std::make_unique<World>(static_cast<std::uint32_t>(seed));
+void BuiltoWorld::setup(int64_t seed, int version) {
+    world_ = std::make_unique<World>(static_cast<std::uint32_t>(seed), version);
 }
 Array BuiltoWorld::build_chunk(Vector3i k) const {
     return to_arrays(world_->build_chunk({k.x, k.y, k.z}));
@@ -149,7 +156,11 @@ PackedFloat32Array BuiltoWorld::water_tile(int cx, int cz) const {
         out.push_back(q.x);
         out.push_back(q.z);
         out.push_back(q.level);
-        out.push_back(q.depth);
+        out.push_back(q.size);
+        for (const float d : q.depth)
+            out.push_back(d);
+        for (const float d : q.shore)
+            out.push_back(d);
     }
     return out;
 }
@@ -179,8 +190,8 @@ PackedByteArray BuiltoWorld::render_map(double x, double z, double mpp, int size
         for (int i = 0; i < size; ++i) {
             const float px = f(x + (i - size * 0.5) * mpp), pz = f(z + (j - size * 0.5) * mpp);
             const Column c = g.column(px, pz);
-            Rgb r = c.height < 0 ? Rgb{0.36F + c.height * 0.004F, 0.55F + c.height * 0.005F,
-                                       0.62F + c.height * 0.005F}
+            Rgb r = c.height < 0 ? Rgb{0.36F + c.height * 0.006F, 0.72F + c.height * 0.006F,
+                                       0.86F + c.height * 0.004F}
                                  : g.ground_color(px, pz, c, 0.05F);
             if (c.lava > -900)
                 r = {0.95F, 0.35F, 0.1F};
@@ -234,7 +245,7 @@ double BuiltoWorld::material_hardness(int m) {
 }
 
 void BuiltoWorld::_bind_methods() {
-    ClassDB::bind_method(D_METHOD("setup", "seed"), &BuiltoWorld::setup);
+    ClassDB::bind_method(D_METHOD("setup", "seed", "version"), &BuiltoWorld::setup);
     ClassDB::bind_method(D_METHOD("build_chunk", "key"), &BuiltoWorld::build_chunk);
     ClassDB::bind_method(D_METHOD("build_far", "x", "z", "size", "res"), &BuiltoWorld::build_far);
     ClassDB::bind_method(D_METHOD("column", "x", "z"), &BuiltoWorld::column);

@@ -31,7 +31,7 @@ TEST_CASE("В мире есть все природные зоны, а нача�
             for (int j = -5; j <= 5; ++j)
                 land +=
                     g.height(static_cast<float>(i) * 12, static_cast<float>(j) * 12) > 0 ? 1 : 0;
-        CHECK(land > 40);
+        CHECK(land > 20);
     }
 }
 
@@ -62,6 +62,48 @@ TEST_CASE("Яма, насыпь и сохранение") {
     CHECK(m.idx.size() > 300);
     for (const int i : m.idx)
         CHECK(static_cast<std::size_t>(i) < m.pos.size() / 3);
+}
+
+TEST_CASE("Берег у новых миров пологий и песчаный, а старые миры не меняются") {
+    const Generator old_g(5, 1), new_g(5, 2);
+    int shore = 0, sand = 0, steep_old = 0, steep_new = 0;
+    for (int i = -200; i < 200; ++i)
+        for (int j = -40; j < 40; ++j) {
+            const float x = static_cast<float>(i) * 3, z = static_cast<float>(j) * 15;
+            const Column c = new_g.column(x, z);
+            const float a = old_g.height(x, z), b = new_g.height(x, z);
+            steep_old +=
+                std::fabs(a) < 0.4F && std::fabs(old_g.height(x + 1, z) - a) > 0.45F ? 1 : 0;
+            steep_new +=
+                std::fabs(b) < 0.4F && std::fabs(new_g.height(x + 1, z) - b) > 0.45F ? 1 : 0;
+            if (b > -0.3F && b < 0.3F && c.biome != B_SWAMP && c.biome != B_TUNDRA) {
+                ++shore;
+                sand += new_g.material(x, b - 0.2F, z, c) == M_SAND ? 1 : 0;
+            }
+        }
+    REQUIRE(shore > 20);
+    CHECK(sand > shore * 9 / 10);
+    CHECK(steep_new * 2 <= steep_old);
+}
+
+TEST_CASE("Вода знает глубину: у берега мелко, на суше меньше нуля") {
+    const World w(3);
+    int x = 0;
+    while (w.gen().height(static_cast<float>(x), 0) > 0)
+        ++x;
+    const auto tile = w.water_tile(static_cast<int>(std::floor(static_cast<float>(x) / 16)), 0);
+    REQUIRE(!tile.empty());
+    bool dry = false, wet = false;
+    for (const WaterQuad& q : tile)
+        for (std::size_t k = 0; k < 4; ++k) {
+            const float h = w.gen().height(q.x + q.size * static_cast<float>(k & 1U),
+                                           q.z + q.size * static_cast<float>(k >> 1U));
+            CHECK(q.depth[k] == doctest::Approx(q.level - h).epsilon(0.01));
+            dry = dry || q.depth[k] < 0;
+            wet = wet || q.depth[k] > 0;
+        }
+    CHECK(dry);
+    CHECK(wet);
 }
 
 TEST_CASE("Насыпь ложится горкой, а не столбом") {

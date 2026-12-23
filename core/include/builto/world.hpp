@@ -32,7 +32,10 @@ struct KeyHash {
 };
 
 struct MeshData {
-    std::vector<float> pos, nrm, col, uv; // 3, 3, 4, 2 на вершину
+    /// 3, 3, 4, 2, 2 на вершину. col - оттенок к рисунку (0,5 - как нарисовано), uv - трава и
+    /// твёрдость, uv2 - песок и рыхлость.
+    std::vector<float> pos, nrm, col, uv, uv2;
+    std::vector<std::uint8_t> turf; // оттенок травы, по 4 на вершину
     std::vector<std::int32_t> idx;
 };
 
@@ -49,15 +52,18 @@ struct Roof {
     Mat mat = M_AIR;
 };
 
+/// Клетка воды: угол, уровень, размер и глубина в четырёх углах (меньше нуля - суша).
 struct WaterQuad {
-    float x, z, level, depth;
+    float x, z, level, size;
+    std::array<float, 4> depth;
+    std::array<float, 4> shore; // метров до кромки воды
 };
 
 /// Изменяемый мир поверх генератора. Правки хранятся кусками, чтение можно вести из рабочих
 /// потоков.
 class World {
 public:
-    explicit World(std::uint32_t seed) : gen_(seed) {}
+    explicit World(std::uint32_t seed, int version = 2) : gen_(seed, version) {}
     [[nodiscard]] const Generator& gen() const { return gen_; }
 
     [[nodiscard]] MeshData build_chunk(ChunkKey k) const;
@@ -105,6 +111,17 @@ private:
                    EditResult& r);
     void settle(std::int32_t ix, std::int32_t iz, std::int32_t iy0, std::int32_t iy1,
                 EditResult& r);
+    /// Из чего сложена точка поверхности: доли пород вокруг неё и их общий цвет.
+    struct Mix {
+        float turf = 0, mud = 0, sand = 0, snow = 0, heap = 0, hard = 0, crystal = 0, vein = 0;
+        float all = 0, soil_w = 0;
+        Rgb soil{}, rock{};
+        bool natural = true;
+        void add(Mat m, float w);
+    };
+    void look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
+              float ny) const;
+    void mesh_fine(MeshData& out, ChunkKey key) const;
     [[nodiscard]] float surface_nl(float x, float z, float from) const;
     [[nodiscard]] float level_nl(std::int32_t cx, std::int32_t cz) const;
 

@@ -21,49 +21,51 @@ Rgb mix(Rgb a, Rgb b, float t) {
 Rgb material_color(Mat m) {
     switch (m) {
     case M_TURF:
-        return hex(0x6F8C3C);
+        return hex(0x97B343);
     case M_DIRT:
-        return hex(0x8A6440);
+        return hex(0xB87A52);
     case M_SAND:
-        return hex(0xD6B981);
+        return hex(0xF4D795);
     case M_CLAY:
-        return hex(0xB0714A);
+        return hex(0xC97C5E);
     case M_GRAVEL:
-        return hex(0x8E867B);
+        return hex(0xA9A093);
     case M_STONE:
-        return hex(0x85807A);
+        return hex(0xA8969C);
     case M_SNOW:
-        return hex(0xEEF3F8);
+        return hex(0xF6FAFF);
     case M_COAL:
-        return hex(0x34322F);
+        return hex(0x4A4A50);
     case M_COPPER:
-        return hex(0x4F9A7E);
+        return hex(0x55C39A);
     case M_TIN:
-        return hex(0xA9A7B4);
+        return hex(0xD2D2E6);
     case M_IRON:
-        return hex(0xA65A35);
+        return hex(0xD9743C);
     case M_GOLD:
-        return hex(0xE0B23C);
+        return hex(0xFFCB3A);
     case M_SULFUR:
-        return hex(0xD9CF4A);
+        return hex(0xF4E94E);
     case M_SALTPETER:
-        return hex(0xD8D2C4);
+        return hex(0xF2ECDC);
     case M_BASALT:
-        return hex(0x4A4748);
+        return hex(0x6E6A70);
     case M_LIMESTONE:
-        return hex(0xC9BFA6);
+        return hex(0xDDD3B8);
     case M_ICE:
-        return hex(0xB9DCEB);
+        return hex(0xBFE8F8);
     case M_TILLED:
-        return hex(0x6B4A2E);
+        return hex(0x94604A);
     case M_MUD:
-        return hex(0x6A5636);
+        return hex(0x86693C);
     case M_BEDROCK:
-        return hex(0x2E2B2C);
+        return hex(0x4A474C);
     case M_PACKED:
-        return hex(0x9A7347);
+        return hex(0xC98F62);
     case M_CRYSTAL:
-        return hex(0x9A7BD0);
+        return hex(0xB48CF0);
+    case M_LOOSE:
+        return hex(0xB87A52);
     default:
         return hex(0x808080);
     }
@@ -75,6 +77,7 @@ float material_hardness(Mat m) {
     case M_SNOW:
     case M_TILLED:
     case M_MUD:
+    case M_LOOSE:
         return 0.05F;
     case M_TURF:
     case M_DIRT:
@@ -113,6 +116,7 @@ float material_span(Mat m) {
     case M_SNOW:
     case M_TILLED:
     case M_MUD:
+    case M_LOOSE:
         return 1.2F;
     case M_GRAVEL:
         return 1.8F;
@@ -181,17 +185,25 @@ Column Generator::column(float x, float z) const {
         h = lerp(h, 0.55F + 0.9F * noise2(x / 13, z / 13, seed_ + 14), bog * 0.9F);
     // Реки прорезают сушу до уровня моря, поэтому по ним можно доплыть до океана.
     const float rn = std::fabs(fbm2(wx / 760, wz / 760, 3, seed_ + 15));
+    const bool soft = version_ > 1;
     if (cont > -0.02F) {
-        const float valley = smooth(0.17F, 0.035F, rn);
+        const float valley = soft ? smooth(0.19F, 0.045F, rn) : smooth(0.17F, 0.035F, rn);
         const float low = std::min(h, 1.2F + 0.06F * h);
         h = lerp(h, low, valley * (1 - 0.55F * mm));
-        c.river = smooth(0.034F, 0.014F, rn);
+        c.river = soft ? smooth(0.046F, 0.012F, rn) : smooth(0.034F, 0.014F, rn);
         h = lerp(h, std::min(h, -2.6F - 1.2F * noise2(x / 20, z / 20, seed_ + 16)), c.river);
     }
     // Озёра в низинах.
     const float lk = fbm2(x / 260, z / 260, 2, seed_ + 17);
     if (cont > 0.06F && lk < -0.46F)
         h = lerp(h, -4.5F, smooth(-0.46F, -0.60F, lk) * (1 - mm) * (1 - dry));
+    // У самой воды склон положе: получается пляж, по которому можно сойти.
+    // В тёплых краях он почти плоский - кромка воды видна издалека.
+    if (soft && h > -2.2F && h < 3.4F) {
+        const float warm = h > 0 ? smooth(0.10F, 0.30F, c.temp) : 0.0F;
+        const float low = lerp(0.42F, 0.24F, warm), end = lerp(2.2F, 3.4F, warm);
+        h *= low + (1 - low) * smooth(0.0F, end, std::fabs(h));
+    }
     // Вулканы: один шанс на большую клетку.
     const float cell = 2600;
     const auto gx = static_cast<std::int32_t>(std::floor(x / cell)),
@@ -282,6 +294,8 @@ Mat Generator::material(float x, float y, float z, const Column& c) const {
         if (c.biome == B_OCEAN)
             return noise2(x / 21, z / 21, seed_ + 41) > 0.25F ? M_CLAY
                                                               : (c.height < -9 ? M_GRAVEL : M_SAND);
+        if (version_ > 1 && c.biome != B_TUNDRA && beach(x, z, c) > 0.5F)
+            return M_SAND;
         if (depth < 0.55F)
             return c.biome == B_TUNDRA                     ? M_SNOW
                    : c.biome == B_SWAMP && c.height < 0.7F ? M_MUD
@@ -323,32 +337,52 @@ Mat Generator::material(float x, float y, float z, const Column& c) const {
     return noise3(x / 47, y / 13, z / 47, seed_ + 47) > 0.30F ? M_LIMESTONE : M_STONE;
 }
 
-Rgb Generator::ground_color(float x, float z, const Column& c, float slope) const {
+float Generator::beach(float x, float z, const Column& c) const {
+    if (c.biome == B_SWAMP || c.biome == B_TUNDRA)
+        return 0;
+    const float a = noise2(x / 7.5F, z / 7.5F, seed_ + 50);
+    if (version_ < 2)
+        return smooth(1.35F, 0.65F, c.height + 0.4F * a);
+    // В тёплых краях пляж шире: песок поднимается выше над водой.
+    const float warm = smooth(0.12F, 0.34F, c.temp);
+    return clamp01(0.5F + (0.74F + 1.05F * warm - c.height - (0.24F + 0.24F * warm) * a) * 0.55F);
+}
+
+float Generator::cliff(const Column& c, float slope) {
+    return std::max(smooth(0.22F, 0.56F, slope), c.rock * smooth(0.06F, 0.32F, slope));
+}
+
+Rgb Generator::rock_color(float x, float z, const Column& c) const {
+    if (c.lava > -900 || (c.rock > 0.5F && c.temp > 0.5F))
+        return hex(0x7C7078);
+    return mix(hex(0xBCA8A8), hex(0xA08E9A),
+               smooth(-0.3F, 0.3F, noise2(x / 23, z / 23, seed_ + 52)));
+}
+
+Rgb Generator::grass_color(float x, float z, const Column& c) const {
     const float a = noise2(x / 7.5F, z / 7.5F, seed_ + 50), b = noise2(x / 31, z / 31, seed_ + 51);
-    Rgb g = mix(hex(0x6F9039), hex(0x96A548), 0.8F * smooth(0.0F, 0.55F, b + 0.3F * a));
-    g = mix(g, hex(0x4E7736), 0.8F * smooth(0.0F, 0.55F, -b + 0.3F * a));
+    Rgb g = mix(hex(0x97B343), hex(0xABC04C), 0.8F * smooth(0.0F, 0.55F, b + 0.2F * a));
+    g = mix(g, hex(0x82A548), 0.8F * smooth(0.0F, 0.55F, -b + 0.2F * a));
     const float hot = smooth(0.12F, 0.34F, c.temp), wet = smooth(-0.05F, 0.22F, c.moist),
                 cold = smooth(-0.08F, -0.30F, c.temp);
     g = mix(g,
-            mix(mix(hex(0xB59A4C), hex(0xC9AE62), smooth(-0.3F, 0.4F, a)),
-                mix(hex(0x3F7A35), hex(0x5E9440), smooth(-0.3F, 0.4F, a)), wet),
+            mix(mix(hex(0xD6BC58), hex(0xE4CE70), smooth(-0.3F, 0.4F, a)),
+                mix(hex(0x64A04C), hex(0x84B050), smooth(-0.3F, 0.4F, a)), wet),
             hot);
-    g = mix(g, mix(hex(0x55703F), hex(0x7C8350), smooth(-0.3F, 0.4F, a)), cold);
+    g = mix(g, mix(hex(0x72A858), hex(0x8CB462), smooth(-0.3F, 0.4F, a)), cold);
     if (c.biome == B_SWAMP)
-        g = mix(g, hex(0x5A6334), 0.7F);
+        g = mix(g, hex(0x7F9C3E), 0.7F);
     const float dry = smooth(0.18F, 0.42F, c.temp) * smooth(0.05F, -0.22F, c.moist);
-    g = mix(g, mix(hex(0xD8B878), hex(0xE6CB92), smooth(-0.4F, 0.4F, a)), smooth(0.25F, 0.6F, dry));
-    g = mix(g, mix(hex(0xE6EDF4), hex(0xF6F8FB), smooth(-0.3F, 0.3F, a)),
+    g = mix(g, mix(hex(0xF0CC8C), hex(0xF9E0A4), smooth(-0.4F, 0.4F, a)), smooth(0.25F, 0.6F, dry));
+    g = mix(g, mix(hex(0xEEF4FB), hex(0xFFFFFF), smooth(-0.3F, 0.3F, a)),
             smooth(-0.36F, -0.46F, c.temp));
-    const float beach =
-        smooth(1.35F, 0.65F, c.height + 0.4F * a) * (c.biome == B_SWAMP ? 0.0F : 1.0F);
-    g = mix(g, hex(0xD6BE88), beach);
-    g = mix(g, hex(0x8D9068), smooth(-1.0F, -7.0F, c.height) * 0.8F);
-    const Rgb rock =
-        mix(hex(0x8B8178), hex(0x6D665F), smooth(-0.3F, 0.3F, noise2(x / 23, z / 23, seed_ + 52)));
-    const float cliff = std::max(smooth(0.30F, 0.48F, slope), c.rock * smooth(0.12F, 0.26F, slope));
-    g = mix(g, c.lava > -900 || (c.rock > 0.5F && c.temp > 0.5F) ? hex(0x57504E) : rock, cliff);
     return g;
+}
+
+Rgb Generator::ground_color(float x, float z, const Column& c, float slope) const {
+    Rgb g = mix(grass_color(x, z, c), hex(0xF4D795), smooth(0.35F, 0.65F, beach(x, z, c)));
+    g = mix(g, hex(0xB9BE8E), smooth(-1.0F, -7.0F, c.height) * 0.8F);
+    return mix(g, rock_color(x, z, c), cliff(c, slope));
 }
 
 /// Виды природы. Номера совпадают с таблицей FLORA в game/src/world/flora_defs.gd.
@@ -388,7 +422,8 @@ enum Kind : std::int32_t {
     K_KELP,
     K_CORAL,
     K_SHELL,
-    K_BAMBOO
+    K_BAMBOO,
+    K_STACK
 };
 
 std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float size) const {
@@ -427,14 +462,22 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     }
                 }
             };
-            if (c.height < -0.5F) {
+            if (version_ > 1 && c.height < -0.7F && c.height > -4.0F && c.river < 0.05F &&
+                grove > 0.12F && q < 0.016F) {
+                // Скалы, что торчат из моря у берега.
+                k = K_STACK;
+            } else if (c.height < -0.5F) {
                 if (c.height > -14 && c.height < -2.5F)
                     pick({{0.05F, K_KELP},
                           {c.temp > 0.2F ? 0.10F : 0.0F, K_CORAL},
                           {0.03F, K_ROCK},
                           {0.03F, K_SHELL}});
-            } else if (c.height < 0.5F) {
-                pick({{c.biome == B_BEACH ? 0.0F : 0.22F, K_REED},
+            } else if (c.height < 0.5F ||
+                       (version_ > 1 && c.biome != B_BEACH && beach(x, z, c) > 0.5F)) {
+                pick({{c.biome == B_BEACH ? 0.0F
+                       : version_ > 1     ? 0.07F
+                                          : 0.22F,
+                       K_REED},
                       {0.05F, K_SHELL},
                       {0.05F, K_FLINT},
                       {0.05F, K_PEBBLE}});
@@ -572,6 +615,22 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
             if (k == K_ROCK || k == K_ROCK_BIG)
                 s *= 0.6F + 0.9F * q;
             out.push_back({x, c.height, z, s, 6.28318F * r(5), r(6), k, h | 1U});
+            if (version_ > 1 && k == K_PALM) {
+                // У подножия пальмы - кустики и камень.
+                const int extra = 1 + static_cast<int>(r(7) * 2.99F);
+                for (int e = 0; e < extra; ++e) {
+                    const float a = 6.28318F * r(10 + e), d = 0.55F + 0.9F * r(14 + e);
+                    const float ex = x + d * std::cos(a), ez = z + d * std::sin(a);
+                    const float eh = height(ex, ez);
+                    if (eh < 0.15F)
+                        continue;
+                    const bool rock = e == 2;
+                    out.push_back({ex, eh, ez,
+                                   rock ? 0.40F + 0.25F * r(18) : 0.8F + 0.6F * r(18 + e),
+                                   6.28318F * r(22 + e), r(26 + e), rock ? K_ROCK : K_FERN,
+                                   hash3(gx, gz, 30 + e, seed_ + 60) | 1U});
+                }
+            }
         }
     return out;
 }
