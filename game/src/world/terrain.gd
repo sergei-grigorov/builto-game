@@ -3,6 +3,7 @@ extends Node3D
 ## Земля вокруг игрока: рядом - подробные куски, вдали - простые плитки. Считается в рабочих потоках.
 
 const CHUNK := 16.0
+const TURF := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT  # оттенок травы
 
 var radius := 2
 var _chunks: Dictionary = {}  # Vector3i -> {mi, body, ver, empty}
@@ -28,6 +29,8 @@ var far_range := 1
 func _ready() -> void:
 	_mat_mid = G.mat("terrain:mid")
 	_mat_far = G.mat("terrain:far")
+	_mat_mid.set_shader_parameter("far_tile", 1.0)
+	_mat_far.set_shader_parameter("far_tile", 1.0)
 
 
 func key_at(p: Vector3) -> Vector3i:
@@ -137,12 +140,20 @@ func _start(k: Vector3i) -> void:
 				f[i] = pos[idx[i]]
 			shape = ConcavePolygonShape3D.new()
 			shape.set_faces(f)
+			var heap := false
+			for t: Vector2 in (a[5] as PackedVector2Array):
+				if t.y > 0.5:
+					heap = true
+					break
+			a.append(heap)
 		_lock.lock()
 		_done.append([k, v, a, shape])
 		_lock.unlock())
 
 
 func _process(dt: float) -> void:
+	if G.world == null:
+		return
 	var limit := 4 if G.player == null or not G.player.active else 3
 	while _running < limit and not _want.is_empty():
 		var best: Vector3i
@@ -173,6 +184,7 @@ func _process(dt: float) -> void:
 	if _tick < 0.0:
 		_tick = 0.25
 		_update_rects()
+		_show_tiles()
 
 
 func _apply(k: Vector3i, a: Array, shape: ConcavePolygonShape3D) -> void:
@@ -193,11 +205,12 @@ func _apply(k: Vector3i, a: Array, shape: ConcavePolygonShape3D) -> void:
 	arr[Mesh.ARRAY_NORMAL] = a[1]
 	arr[Mesh.ARRAY_COLOR] = a[2]
 	arr[Mesh.ARRAY_TEX_UV] = a[3]
+	arr[Mesh.ARRAY_TEX_UV2] = a[5]
+	arr[Mesh.ARRAY_CUSTOM0] = a[6]
 	arr[Mesh.ARRAY_INDEX] = a[4]
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, TURF)
 	if q.mi == null:
 		q.mi = MeshInstance3D.new()
-		q.mi.material_override = G.mat("terrain")
 		q.mi.position = Vector3(k) * CHUNK
 		add_child(q.mi)
 		q.body = StaticBody3D.new()
@@ -208,6 +221,7 @@ func _apply(k: Vector3i, a: Array, shape: ConcavePolygonShape3D) -> void:
 		q.body.add_child(cs)
 		add_child(q.body)
 	q.mi.mesh = m
+	q.mi.material_override = G.mat("terrain:heap" if a[7] else "terrain")
 	q.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if G.opt.get("quality", 1) > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(q.body.get_child(0) as CollisionShape3D).shape = shape
 	_chunks[k] = q
@@ -270,9 +284,11 @@ func _tile_done(k: String, q: Array, a: Array) -> void:
 	arr[Mesh.ARRAY_NORMAL] = a[1]
 	arr[Mesh.ARRAY_COLOR] = a[2]
 	arr[Mesh.ARRAY_TEX_UV] = a[3]
+	arr[Mesh.ARRAY_TEX_UV2] = a[5]
+	arr[Mesh.ARRAY_CUSTOM0] = a[6]
 	arr[Mesh.ARRAY_INDEX] = a[4]
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, TURF)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.position = Vector3(q[1] * q[0], 0, q[2] * q[0])
@@ -281,6 +297,7 @@ func _tile_done(k: String, q: Array, a: Array) -> void:
 	mi.custom_aabb = m.get_aabb().grow(2.0)
 	add_child(mi)
 	_tiles[k] = mi
+	G.water.far_tile(mi, a, q[0])
 
 
 func _update_rects() -> void:
@@ -308,7 +325,7 @@ func _update_rects() -> void:
 		_near_rect = r
 		_mat_mid.set_shader_parameter("hole", r)
 		G.flora.set_hole(r)
-		G.water.set_hole(r)
+		G.water.set_hole("near", r)
 	var p := Vector3(_center) * CHUNK
 	var cx := floori(p.x / 64.0)
 	var cz := floori(p.z / 64.0)
@@ -319,6 +336,30 @@ func _update_rects() -> void:
 				return
 	_mid_rect = Vector4((cx - n) * 64.0 + 2.0, (cz - n) * 64.0 + 2.0, (cx + n + 1) * 64.0 - 2.0, (cz + n + 1) * 64.0 - 2.0)
 	_mat_far.set_shader_parameter("hole", _mid_rect)
+	G.water.set_hole("mid", _mid_rect)
+	cx = floori(p.x / 256.0)
+	cz = floori(p.z / 256.0)
+	for i in range(-n, n + 1):
+		for j in range(-n, n + 1):
+			if not _tiles.has("256,%d,%d" % [cx + i, cz + j]):
+				return
+	G.water.set_hole("far", Vector4((cx - n) * 256.0, (cz - n) * 256.0, (cx + n + 1) * 256.0, (cz + n + 1) * 256.0))
+
+
+## Дальние плитки внутри подробной области не нужны, а под землёй не нужны вовсе: в пещере
+## они выглядели бы зелёной стеной.
+func _show_tiles() -> void:
+	var under := false
+	if G.player:
+		var p := G.player.global_position
+		under = p.y < G.world.height(p.x, p.z) - 6.0
+	for k: String in _tiles:
+		var mi: MeshInstance3D = _tiles[k]
+		var s := float(k.get_slice(",", 0))
+		var r := _near_rect if s < 100.0 else _mid_rect
+		var x := mi.position.x
+		var z := mi.position.z
+		mi.visible = not under and not (x > r.x + 6.0 and z > r.y + 6.0 and x + s < r.z - 6.0 and z + s < r.w - 6.0)
 
 
 func _col_ready(c: Vector2i) -> bool:
