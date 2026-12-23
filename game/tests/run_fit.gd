@@ -195,3 +195,8 @@ func _stand(t: Node, v: Vehicle, p: Vector3) -> void:
 	P._was_deck = v.global_transform
 	P.reset_physics_interpolation()
 	await t.sec(1.0)
+
+
+## Вытянуть судно на стапель и снова спустить.
+func dry(t: Node) -> void:
+	pass

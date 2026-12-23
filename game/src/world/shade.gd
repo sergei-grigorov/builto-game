@@ -58,7 +58,9 @@ func follow(eye: Vector3, sun: Vector3) -> void:
 	_tick -= 1
 	if _tick > 0:
 		return
-	_tick = 2 if _busy(eye) else 8
+	# Чем больше силуэтов, тем реже снимок: в городе тени людей идут шагом в четыре кадра, глаз этого не ловит.
+	var load := RenderingServer.viewport_get_render_info(get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	_tick = (2 if load < 90000 else 4 if load < 220000 else 6) if _busy(eye) else 8 if load < 220000 else 14
 	_was = eye
 	_cam.cull_mask = LAYER
 	var b := Basis.looking_at(-sun, Vector3.UP if absf(sun.y) < 0.99 else Vector3.RIGHT)

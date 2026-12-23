@@ -2058,6 +2058,8 @@ func _o_vehicle(v: Vehicle) -> void:
 		list.push_front(act("Грести", hand_id(), "paddle", 0.9, func() -> void: v.paddle(G.player.look()), true))
 	if v.still() and hand_id() == "rope":
 		list.append(act("Разобрать в постройку", "rope", "", 0.0, v.dock))
+	if hand_id() == "rope" and v.near_slip():
+		list.push_front(act("Вытянуть на стапель", "rope", "put", 1.2, v.haul_out))
 
 
 # --- стрельба

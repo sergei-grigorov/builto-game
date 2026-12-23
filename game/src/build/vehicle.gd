@@ -417,6 +417,60 @@ func still() -> bool:
 	return linear_velocity.length() < 1.2
 
 
+## Секция стапеля рядом, на которую можно вытянуть судно.
+func near_slip() -> Build.Piece:
+	var best: Build.Piece = null
+	for id in G.build.structure.near(global_position, _len * 0.5 + 9.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.data.get("form", "") == "slipway" and (best == null or p.xf.origin.y > best.xf.origin.y):
+			best = p
+	return best
+
+
+## Вытянуть из воды на стапель: судно едет по полозьям кормой или носом вверх и становится постройкой.
+func haul_out() -> void:
+	var s := near_slip()
+	if s == null:
+		return
+	var x := s.xf.basis.x * Vector3(1, 0, 1)
+	x = x.normalized()
+	var fw := -global_basis.z
+	if x.dot(fw) < 0.0:
+		x = -x
+	var low := 0.0
+	for p in parts:
+		if p.data.get("form", "") == "keel":
+			low = p.xf.origin.y - Shaped.KEEL.x * 0.5
+		elif not _keeled and not Rig.soft(p):
+			low = minf(low, p.xf.origin.y - p.size.y * 0.5)
+	var up := 0.0
+	for id in G.build.structure.near(s.xf.origin, _len * 0.5 + 3.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.data.get("form", "") == "slipway" and G.flat(p.xf.origin - s.xf.origin).length() < _len * 0.5 + 1.5:
+			up = maxf(up, p.xf.origin.y + absf(p.xf.basis.x.y) * p.size.x * 0.5 + 0.23)
+	var from := global_transform
+	var to := Transform3D(Basis.looking_at(x, Vector3.UP), Vector3(s.xf.origin.x, up - low, s.xf.origin.z))
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	set_physics_process(false)
+	freeze = true
+	moored = false
+	for i in 90:
+		await get_tree().physics_frame
+		if not is_instance_valid(self):
+			return
+		var k := smoothstep(0.0, 1.0, (i + 1) / 90.0)
+		global_transform = Transform3D(from.basis.slerp(to.basis, k), from.origin.lerp(to.origin, k))
+		if i % 22 == 0:
+			G.snd.any("creak", 3, global_position, 4.0)
+	for r in bilge.rooms:
+		r.water = 0.0
+	for p in parts:
+		if p.data.get("form", "") == "keel":
+			p.data.legs = maxf(0.3, up - G.world.top(to.origin.x, to.origin.z))
+	dock()
+	G.say("Судно на стапеле. Починишь - снова спускай", "ok")
+
+
 ## Снова сделать неподвижной постройкой - на верфи так удобнее чинить.
 func dock() -> void:
 	if absf(global_basis.y.y) < 0.9:
@@ -1103,6 +1157,11 @@ func paddle(dir: Vector3) -> void:
 
 
 func options(a: Acts) -> void:
+	if a.angler.busy():
+		a.angler.options(a)
+		return
+	if a.hand_kind() == "rod":
+		a.list.append(Acts.act("Забросить", "rod", "cast", 0.7, func() -> void: a.angler.cast()))
 	a.list.append(Acts.act("Встать", "@up", "", 0.0, G.player.leave_vehicle))
 	if a.hand_kind() == "paddle" and _afloat:
 		a.list.push_front(Acts.act("Грести", a.hand_id(), "paddle", 0.9, func() -> void: paddle(-global_basis.z), true))
