@@ -49,8 +49,8 @@ func _row(o: Dictionary) -> Control:
 	w.add_theme_constant_override("separation", 0)
 	h.add_child(w)
 	var name := str(o.n).trim_prefix("Сделать ").trim_prefix("Связать ")
-	w.add_child(Kit.label(name.left(1).to_upper() + name.substr(1), 19, Kit.IV, true))
-	w.add_child(Kit.label(o.no if o.no != "" else str(o.about), 15, Color("ff9d7a") if o.no != "" else Color(Kit.IV, 0.8)))
+	w.add_child(Kit.label(name.left(1).to_upper() + name.substr(1), 19, Kit.BROWN, true))
+	w.add_child(Kit.label(o.no if o.no != "" else str(o.about), 15, Color("a02a14") if o.no != "" else Color(Kit.BROWN, 0.85)))
 	for n: Node in [w] + w.get_children():
 		(n as Control).mouse_filter = MOUSE_FILTER_IGNORE
 	return b

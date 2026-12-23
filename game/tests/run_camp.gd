@@ -1,0 +1,252 @@
+extends RefCounted
+## Из куч: козелки и шалаш, печь с трубой и в проёме, колодец над ямой.
+
+
+func run(t: Node, seed_v: int) -> void:
+	var Y: RefCounted = load("res://tests/run_yard.gd").new()
+	await t.begin(seed_v)
+	G.opt.tips = false
+	G.sky.set_weather("clear", 9.0)
+	G.sky.time = 3.45
+	var P := G.player
+	var a := OS.get_cmdline_user_args()
+	var only: String = a[3] if a.size() > 3 else "cow"
+	var home: Vector3 = await Y._flat(t)
+	if only.contains("c"):
+		await _shelter(t, Y, home)
+	if only.contains("o"):
+		await _ovens(t, Y, home + Vector3(7, 0, 0) if only.contains("c") else home)
+	if only.contains("w"):
+		await _well(t, Y, home + Vector3(-6, 0, 2))
+
+
+func _pile(id: String, n: int, at: Vector3, r := 0.5) -> void:
+	for i in n:
+		var p := at + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * r * sqrt((i + 0.5) / n)
+		p.y = G.world.top(p.x, p.z) + 0.25 + 0.12 * (i % 4)
+		G.loose.spawn({"id": id, "n": 1}, Transform3D(Basis(Vector3.UP, i * 0.7), p), Vector3.ZERO)
+
+
+func _loose(id: String) -> LooseItem:
+	for q: Node in G.loose.get_children():
+		if q is LooseItem and (q as LooseItem).st.id == id and not q.is_queued_for_deletion():
+			return q
+	return null
+
+
+func _shelter(t: Node, Y: RefCounted, o: Vector3) -> void:
+	var P := G.player
+	t.hold("")
+	# Ветки с дерева.
+	var tree := {}
+	for k: Vector2i in G.flora._near:
+		for it: Dictionary in G.flora._near[k].items:
+			if FloraDefs.LIST[it.k].m in ["fir", "oak"] and it.p.distance_to(o) > 17.0 and (tree.is_empty() or it.p.distance_to(o) < tree.p.distance_to(o)):
+				tree = it
+	if not tree.is_empty():
+		var by: Vector3 = tree.p + (o - tree.p).normalized() * 1.6
+		await t.put(t.ground(by.x, by.z) + Vector3(0, 0.1, 0))
+		await t.sec(0.4)
+		await t.aim(tree.p + Vector3(0, 1.2, 0))
+		print("    дерево: ", t.names())
+		t.ok(await t.do("Нарвать"), "ветки с листвой рвутся")
+		t.ok(P.bag.count("bough") + P.bag.count("bough_fir") == 2, "две ветки в рюкзаке")
+	t.give("fiber", 20)
+	_pile("stick", 5, o)
+	await t.put(o + Vector3(0, 0.2, 2.4))
+	await t.sec(1.2)
+	await t.aim(_loose("stick").global_position)
+	print("    ", t.names())
+	await t.shot("c_heap")
+	t.ok(await t.do("Связать козелки"), "козелки связаны")
+	await t.sec(2.0)
+	var e := _loose("trestle")
+	t.ok(e != null and int(e.st.k) == 5, "козелки из пяти палок: %s" % (e.st if e else "нет"))
+	await t.shot("c_trestle")
+	if e == null:
+		return
+	e.queue_free()
+	for z: float in [-1.3, 1.3]:
+		P.bag.slots[0] = {"id": "trestle", "n": 1, "k": 5}
+		P.bag.sel = 0
+		P.bag.touch()
+		await t.put(o + Vector3(0.0, 0.2, z + 2.2))
+		P.yaw = 0.0
+		await t.aim(o + Vector3(0.02, 0, z))
+		await t.do("Поставить")
+	var n: int = Y._find("trestle").size()
+	t.ok(n == 2, "козелков стоит %d" % n)
+	# Перекладина из палок.
+	P.bag.slots[0] = {"id": "stick", "n": 20}
+	P.bag.touch()
+	var tr: Build.Piece = Y._find("trestle")[0]
+	await t.put(o + Vector3(1.8, 0.2, -1.3))
+	await t.aim(Camp.fork(tr) - Vector3(0, 0.25, 0))
+	print("    ", t.names())
+	await t.do("Поставить")
+	await t.sec(0.4)
+	var sticks: Array = Y._find("stick")
+	t.ok(sticks.size() == 1, "перекладина лежит")
+	await t.shot("c_ridge")
+	if sticks.is_empty():
+		return
+	var r: Build.Piece = sticks[0]
+	# Ветка без остова проваливается.
+	P.bag.slots[0] = {"id": "bough", "n": 20}
+	P.bag.touch()
+	await t.aim(r.xf.origin)
+	print("    ", t.names())
+	await t.do("Поставить")
+	t.ok(Y._find("bough").size() == 1, "ветка легла")
+	await t.sec(1.6)
+	t.ok(Y._find("bough").size() == 0, "и провалилась без палок")
+	for side: float in [1.0, -1.0]:
+		await t.put(o + Vector3(1.9 * side, 0.2, 0))
+		P.bag.slots[0] = {"id": "stick", "n": 20}
+		P.bag.touch()
+		for i in 5:
+			await t.aim(r.xf * Vector3(-1.2 + i * 0.6, 0, 0))
+			await t.do("Поставить")
+	var ribs: Array = Y._find("stick")
+	t.ok(ribs.size() >= 10, "остов: %d палок" % (ribs.size() - 1))
+	await Y._look(t, o + Vector3(0, 0.8, 0), Vector3(3.6, 1.2, 3.6), "c_frame")
+	for side: float in [1.0, -1.0]:
+		await t.put(o + Vector3(2.0 * side, 0.2, 0))
+		for i in 14:
+			P.bag.slots[0] = {"id": "bough" if side > 0.0 else "bough_fir", "n": 20}
+			P.bag.touch()
+			await t.aim(r.xf.origin - Vector3(0, 0.1, 0) + Vector3(0, 0, -1.2 + (i % 4) * 0.8))
+			if i == 0:
+				print("    ветка: ", t.names())
+			if t.has_act("Поставить") < 0 or P.acts._plan_bad != "":
+				break
+			await t.do("Поставить")
+	await t.sec(1.5)
+	var b: int = Y._find("bough").size() + Y._find("bough_fir").size()
+	t.ok(b >= 10, "веток на шалаше %d" % b)
+	await Y._look(t, o + Vector3(0, 0.7, 0), Vector3(3.4, 1.4, 3.8), "c_hut")
+	await t.put(o + Vector3(0, 0.1, 0.2))
+	await t.sec(0.5)
+	t.ok(G.sky.sheltered(), "под навесом сухо: %s" % (P.global_position - o))
+	await t.shot("c_in")
+
+
+func _ovens(t: Node, Y: RefCounted, o: Vector3) -> void:
+	var P := G.player
+	t.hold("")
+	await t.put(o + Vector3(0, 0.2, 3.0))
+	_pile("stone", 36, o, 1.4)
+	await t.sec(1.6)
+	await t.aim(_loose("stone").global_position)
+	print("    ", t.names())
+	t.ok(await t.do("Сделать из кучи"), "окошко печей")
+	await t.sec(0.5)
+	await t.shot("o_menu")
+	G.hud.close()
+	var opt: Array = Heap.options(_loose("stone"))
+	var big := opt.filter(func(q: Dictionary) -> bool: return q.st.id == "oven_range")
+	t.ok(not big.is_empty() and big[0].no == "", "печь с плитой доступна")
+	Heap.build(big[0])
+	await t.sec(2.4)
+	t.ok(_loose("oven_range") != null, "печь вышла из облака")
+	await t.shot("o_made")
+	for q: Node in G.loose.get_children():
+		q.queue_free()
+	# Все печи в ряд под открытым небом.
+	var i := 0
+	for id: String in ["oven_small", "oven_range", "oven_smelt", "oven_big"]:
+		var p := o + Vector3(i * 2.6 - 4.0, 0, -1.5)
+		p.y = G.world.top(p.x, p.z)
+		var f := G.fires.make(p, id, PI)
+		f.fuel = 400.0
+		f.ignite()
+		i += 1
+	await t.sec(6.0)
+	await Y._look(t, o + Vector3(0, 0.9, -1.5), Vector3(0.5, 1.4, 6.0), "o_row")
+	for f in G.fires.list.duplicate():
+		G.fires.drop(f)
+	# Дом с проёмом: печь спиной наружу, труба вдоль стены до крыши.
+	for q: Array in Blueprint.house("log", "thatch", 5.2, 4.2, 2.4, 0):
+		if q[0] in ["bed", "table", "chair", "bench", "barrel", "chest", "shelf", "rug", "bedroll", "workbench"]:
+			continue
+		G.build.add(q[0], Transform3D(Basis.IDENTITY, o + Vector3(0, 0.1, -6)) * (q[1] as Transform3D), q[2], (q[3] as Dictionary).merged({"nail": true}), true)
+	await t.sec(1.0)
+	var c := o + Vector3(0, 0.1, -6)
+	P.bag.slots[0] = {"id": "oven_range", "n": 1}
+	P.bag.sel = 0
+	P.bag.touch()
+	await t.put(c + Vector3(-0.5, 0.2, 0))
+	await t.aim(c + Vector3(-2.0, 0.0, 0.2))
+	print("    глухая стена: ", t.names())
+	await t.shot("o_wall")
+	for id in G.build.structure.near(c + Vector3(-2.5, 0.5, 0.2), 1.6):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.xf.origin.x - c.x < -2.2:
+			print("      ", q.item, " ", q.xf.origin - c, " ", q.size)
+	# Прорубаем: убираем куски брёвен в проёме.
+	for id in G.build.structure.near(c + Vector3(-2.5, 0.5, 0.2), 1.6):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q == null or q.item != "log" or absf(q.xf.basis.x.z) < 0.8 or q.xf.origin.y > c.y + 1.05 or absf(q.xf.origin.x - c.x + 2.6) > 0.6:
+			continue
+		var xf := q.xf
+		var size := q.size
+		G.build.lifting = true
+		G.build.remove(id)
+		G.build.lifting = false
+		for e: Array in [[-2.1, -0.45 - 0.08 * (id % 3)], [0.80 + 0.07 * (id % 2), 2.1]]:
+			var len: float = e[1] - e[0]
+			G.build.add("log", Transform3D(xf.basis, Vector3(xf.origin.x, xf.origin.y, c.z + (e[0] + e[1]) * 0.5)), Vector3(len, size.y, size.z), {"nail": true}, true)
+	await t.sec(0.6)
+	await t.aim(c + Vector3(-2.0, 0.0, 0.2))
+	print("    проём: ", t.names())
+	await t.shot("o_hole")
+	print("    ощупь отсюда ", P.acts.hit.get("position") - c, " ", Oven.opening(P.acts.hit.position, -Basis(Vector3.UP, P.yaw).z, Oven.of("oven_range").body))
+	print("    ощупь ", Oven.opening(c + Vector3(-2.0, 0.0, 0.2), Vector3(-1, 0, 0), Oven.of("oven_range").body))
+	t.ok(await t.do("Поставить"), "печь в проёме")
+	await t.sec(6.0)
+	t.ok(G.fires.list.size() == 1 and not G.fires.list[0].hole.is_empty(), "села в проём")
+	if not G.fires.list.is_empty():
+		var f := G.fires.list[0]
+		f.fuel = 500.0
+		f.ignite()
+		await t.sec(2.0)
+		print("    труба ", f._pipe_h, " до ", f._pipe_to, " воротник ", f._collar)
+	await t.shot("o_in")
+	await Y._look(t, c + Vector3(-2.6, 1.6, 0), Vector3(-5.0, 1.0, 2.5), "o_out")
+
+
+func _well(t: Node, Y: RefCounted, o: Vector3) -> void:
+	var P := G.player
+	for d in 14:
+		G.terrain.dig(Vector3(o.x, G.world.top(o.x, o.z) - 0.4 if d == 0 else o.y - 0.4 - d * 0.7, o.z), 0.75, 0.9)
+	await t.sec(2.0)
+	print("    яма: вода ", G.world.water_level(o.x, o.z), " земля ", o.y, " нашлась ", Well.pit(o + Vector3(1, 0, 0)))
+	if Well.pit(o) == Vector3.INF:
+		t.ok(false, "в яме нет воды")
+		return
+	var s := o + Vector3(2.6, 0, 0.5)
+	_pile("stone", 15, s, 0.9)
+	_pile("stick", 3, s + Vector3(0, 0, 1.4))
+	_pile("plank", 3, s + Vector3(0, 0, -1.6))
+	_pile("log", 1, s + Vector3(1.0, 0, 0))
+	t.hold("")
+	await t.put(s + Vector3(1.6, 0.4, 2.2))
+	await t.sec(1.6)
+	await t.aim(_loose("stone").global_position)
+	print("    ", t.names())
+	var opt := Heap.options(_loose("stone"))
+	print("    ", opt[0].n, " ", opt[0].no)
+	t.ok(opt[0].st.id == "well" and opt[0].no == "", "колодец можно сделать")
+	await Y._look(t, o + Vector3(1, 0.4, 0), Vector3(3.6, 2.2, 3.6), "w_before")
+	Heap.build(opt[0])
+	await t.sec(2.6)
+	var w: Array = Y._find("well")
+	t.ok(w.size() == 1, "колодец стоит")
+	await Y._look(t, o + Vector3(0, 0.9, 0), Vector3(3.0, 1.2, 3.0), "w_well")
+	if not w.is_empty():
+		var by := o + Vector3(1.9, 0, 0.3)
+		await t.put(t.ground(by.x, by.z) + Vector3(0, 0.1, 0))
+		await t.sec(0.4)
+		await t.aim((w[0] as Build.Piece).xf.origin)
+		print("    ", t.names())
+		t.ok(t.has_act("Попить") >= 0, "из колодца пьют")

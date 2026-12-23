@@ -36,7 +36,16 @@ static func plan(kind: String, at: Vector3, yaw: float) -> Dictionary:
 	var facing := Basis(Vector3.UP, yaw + PI)
 	var out := {"xf": Transform3D(facing, at), "bad": "", "why": d.n, "hole": {}}
 	var h := G.ray(at + Vector3(0, body.y * 0.5, 0) - back * 0.4, at + Vector3(0, body.y * 0.5, 0) + back * (body.z * 0.5 + 0.9), G.LAYER_BUILD)
+	# Смотрят часто сквозь проём, на землю за стеной: ищем стену и ближе к себе, на уровне пола под ногами.
 	var hole := opening(at, back, body)
+	for near: float in [0.8, 1.6, 2.4]:
+		if hole.is_empty():
+			var o := at - back * near
+			o.y = G.player.global_position.y
+			if (o - G.player.global_position).dot(back) > 0.4:
+				hole = opening(o, back, body)
+				if not hole.is_empty():
+					at.y = o.y
 	if not hole.is_empty():
 		if hole.has("bad"):
 			out.bad = hole.bad
@@ -115,6 +124,12 @@ static func opening(at: Vector3, back: Vector3, body: Vector3) -> Dictionary:
 		var e := q as LooseItem
 		if e and absf((e.global_position - mid).dot(out)) < 0.7 and absf((e.global_position - mid).dot(side)) < body.x * 0.5 and e.size().x > 0.5 and absf(e.global_position.y - mid.y) < body.y:
 			return {"bad": "Сначала вытащи вырубленное из проёма"}
+	# Луч мог уйти в щель между брёвнами: край проёма не дальше, чем у соседних рядов.
+	for k in 2:
+		var all := prof.map(func(q: Array) -> float: return q[k])
+		all.sort()
+		for i in prof.size():
+			prof[i][k] = minf(prof[i][k], float(all[1]) + 0.22)
 	for i in prof.size():
 		prof[i] = [prof[i][0] + shift, prof[i][1] - shift]
 	return {"mid": mid, "out": out, "thick": thick, "prof": prof, "up": up}

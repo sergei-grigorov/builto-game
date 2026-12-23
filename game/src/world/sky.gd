@@ -246,7 +246,7 @@ func _process(dt: float) -> void:
 		var cold := _local_temp < 0.5
 		snow_cover = move_toward(snow_cover, 1.0 if cold and (rain > 0.1 or season() == 3 or _local_temp < -4.0) else (0.0 if _local_temp > 1.5 else snow_cover), 0.2 * 0.02 * speed)
 		ice = move_toward(ice, 1.0 if _local_temp < -7.0 else 0.0, 0.2 * 0.012 * speed)
-		var head := G.player.global_position + Vector3(0, 1.8, 0)
+		var head := G.player.global_position + Vector3(0, 0.7, 0)  # в низком шалаше тоже сухо
 		_shelter = not G.ray(head, head + Vector3(0, 14, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE).is_empty()
 		_drops.emitting = rain > 0.08 and not cold and not _shelter
 		_flakes.emitting = rain > 0.08 and cold and not _shelter

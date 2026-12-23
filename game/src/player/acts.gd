@@ -195,6 +195,12 @@ func _scan() -> void:
 		return
 	var def := Items.get_def(id)
 	var kind := hand_kind()
+	var slope := Camp.look(id, from, dir, REACH)
+	if slope != Vector3.INF:
+		hit = {"position": slope, "normal": Vector3.UP, "collider": G.build._regions[Camp.aimed.rk].body, "shape": 0}
+		target = hit.collider
+		_o_place(h, def)
+		return
 	if id == "boulder":
 		_o_boulder()
 		return
@@ -370,6 +376,9 @@ func _water_hit(from: Vector3, dir: Vector3) -> Vector3:
 		return Vector3.INF
 	if not hit.is_empty() and (hit.position as Vector3).distance_to(from) < t - 0.05:
 		return Vector3.INF
+	var d := G.player.deck
+	if d and d.keeps_dry(p):
+		return Vector3.INF  # в трюме моря нет
 	return p
 
 

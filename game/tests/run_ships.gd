@@ -19,6 +19,12 @@ func run(t: Node, seed_v: int) -> void:
 	P.hands.visible = false
 	if only.contains("b"):
 		var home: Vector3 = await Y._flat(t)
+		for k: Vector2i in G.flora._near:
+			for it: Dictionary in G.flora._near[k].items:
+				if it.p.distance_to(home) < 34.0:
+					G.flora.gone[it.id] = 0
+		G.flora.refresh_season()
+		await t.sec(1.5)
 		for i in 4:
 			var v := Shipwright.spawn("ketch", Transform3D(Basis(Vector3.UP, 0.6), home + Vector3(0, 0.6, 0)), i)
 			v.freeze = true

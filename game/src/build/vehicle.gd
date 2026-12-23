@@ -615,6 +615,7 @@ func _physics_process(dt: float) -> void:
 		_tick = 1.0
 		_storm()
 		_mast_strain()
+		_pressure()
 		_check_sunk()
 	if berth != Vector3.INF and _afloat:
 		var to := (berth - global_position) * Vector3(1, 0, 1)
@@ -719,6 +720,38 @@ func _under_canvas() -> void:
 	var f: Vector3 = q[0]
 	apply_central_force(Vector3(f.x, 0, f.z))
 	apply_torque(global_basis.z * -float(q[1]) * 0.55)
+
+
+## Вода давит на борт. Доску держат шпангоуты с обоих концов: перерубили один - она трещит и вдавливается внутрь.
+func _pressure() -> void:
+	var s := bilge.ship
+	if s == null or not _afloat or not bilge.keel:
+		return
+	var xs: Array[float] = [-s.len() * 0.5, s.len() * 0.5]
+	for p in parts:
+		if p.data.get("form", "") == "rib":
+			xs.append(float(p.data.x))
+	for p: Build.Piece in parts.duplicate():
+		if p.data.get("form", "") != "skin" or int(p.data.side) == 0:
+			continue
+		var at: Vector3 = global_transform * p.xf.origin
+		var deep: float = G.water.level(at) - at.y
+		if deep < 0.15 or deep > 900.0:
+			continue
+		var hold := 0
+		for x in xs:
+			if x > float(p.data.at[0]) - 0.2 and x < float(p.data.at[1]) + 0.2:
+				hold += 1
+		# Обломок у пробоины держится одним концом - так и задумано, его срывает не сразу.
+		if hold >= 2 or hold == 1 and p.size.x < 0.8:
+			continue
+		p.hp -= (2.0 + deep * 9.0) * (2 - hold)
+		if G.rng.randf() < 0.3:
+			G.snd.any("creak", 3, at, 2.0)
+		if p.hp <= 0.0:
+			if breach(at, 0.34) and (G.player.deck == self or G.player.vehicle == self):
+				G.say("Доску без шпангоута выдавило водой", "bad")
+			return
 
 
 ## Крепкий ветер ломает мачту, если её не держат ванты: по одной с каждого борта хватает в любой шторм.

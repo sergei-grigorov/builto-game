@@ -6,7 +6,7 @@ const POLES: Array[String] = ["stick", "bamboo", "log", "log_birch", "log_clean"
 const BOUGH := Vector3(0.95, 0.12, 1.0)
 const LEAN := 0.62  # насколько отставлен низ ската от перекладины, долей высоты
 
-static var _tilt := Transform3D.IDENTITY
+static var aimed: Build.Piece = null  # перекладина, на скат которой смотрят
 
 
 static func tall(k: float) -> float:
@@ -40,6 +40,29 @@ static func helps(id: String, t: Build.Piece) -> bool:
 	if t.item == "trestle":
 		return id in POLES or id.begins_with("bough")
 	return t.data.has("camp") and (id == "stick" or id == "bamboo" or id.begins_with("bough"))
+
+
+## Сквозь редкий остов взгляд проходит насквозь, поэтому скат ищем сами: пересекаем луч с его плоскостью.
+static func look(id: String, from: Vector3, dir: Vector3, reach: float) -> Vector3:
+	aimed = null
+	if not id.begins_with("bough"):
+		return Vector3.INF
+	var best := reach
+	var out := Vector3.INF
+	for r in _camp(from + dir * 1.5, "ridge"):
+		var side := _side(r, from)
+		var s := _slope(r, 0.0, side)
+		var hit: Variant = Plane(s[2], s[0]).intersects_ray(from, dir)
+		if hit == null:
+			continue
+		var p: Vector3 = hit
+		var d := p.distance_to(from)
+		var u := (p - r.xf.origin).dot(s[3])
+		if d < best and absf(u) < r.size.x * 0.5 + 0.2 and p.y < (s[0] as Vector3).y + 0.35 and p.y > (s[1] as Vector3).y - 0.3:
+			best = d
+			out = p
+			aimed = r
+	return out
 
 
 static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:

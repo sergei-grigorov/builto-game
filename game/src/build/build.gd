@@ -707,7 +707,7 @@ func _round(item: String) -> bool:
 
 ## turn - четверти и доли поворота в градусах, tilt - номер наклона.
 func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: int, free: bool, pose := 0, assist := false) -> Dictionary:
-	var near := piece_at(hit.collider, hit.shape)
+	var near := piece_at(hit.collider, hit.shape) if Camp.aimed == null else Camp.aimed
 	if Yard.helps(st.id, near):
 		var y := Yard.plan(st, hit, near, cam_yaw, turn)
 		if not y.is_empty():

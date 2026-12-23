@@ -245,8 +245,11 @@ static func _plan_rib(st: Dictionary, hit: Dictionary, s: Ship) -> Dictionary:
 	if L >= BIG and x < -L * 0.5 + 0.8:
 		x = -L * 0.5 + 0.25
 	var bad := ""
+	var even := _even(s, q.x, L)
+	if not even.is_empty():
+		x = even.x
 	for p in s.ribs:
-		if absf(float(p.data.x) - x) < GAP - 0.01:
+		if even.is_empty() and absf(float(p.data.x) - x) < GAP - 0.01:
 			# Рядом уже стоит: сдвигаемся туда, куда смотрят.
 			var d := 1.0 if q.x >= float(p.data.x) else -1.0
 			x = snappedf(float(p.data.x) + d * GAP, 0.05)
@@ -267,10 +270,42 @@ static func _plan_rib(st: Dictionary, hit: Dictionary, s: Ship) -> Dictionary:
 	if s.ribs.is_empty():
 		data.base = [w, h]
 	var tall := maxf(top, 0.3)
-	var why := "Первый шпангоут задаёт обводы: ширина %s, борт %s м" % [G.fmt(w * 2.0), G.fmt(h)] if s.ribs.is_empty() else "Выше соседей: будет надстройка" if top > float(d.h) + 0.3 else "По обводам судна"
+	var why := "Первый шпангоут задаёт обводы: ширина %s, борт %s м" % [G.fmt(w * 2.0), G.fmt(h)] if s.ribs.is_empty() else "Выше соседей: будет надстройка" if top > float(d.h) + 0.3 else "По обводам судна" + str(even.get("why", ""))
 	var out := {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + tall * 0.5, 0)), "size": Vector3(Shaped.RIB.x, tall, float(d.w) * 2.0), "target": s.keel if s.host == null else _copy(s, s.keel), "data": data, "bad": bad, "why": why}
 	_dress(out, st.id)
 	return out
+
+
+## Ровный шаг: между двумя шпангоутами - посередине или на трети, за крайним - тем же шагом, что у соседей.
+static func _even(s: Ship, x: float, L: float) -> Dictionary:
+	var xs: Array[float] = []
+	for p in s.ribs:
+		xs.append(float(p.data.x))
+	xs.sort()
+	if xs.size() < 2:
+		return {}
+	var best := {}
+	var bd := 1e9
+	var put := func(at: float, why: String) -> void:
+		if absf(at - x) < bd and absf(at) < L * 0.5 - 0.2:
+			bd = absf(at - x)
+			best = {"x": snappedf(at, 0.01), "why": why}
+	for i in xs.size() - 1:
+		if x < xs[i] or x > xs[i + 1]:
+			continue
+		var g := xs[i + 1] - xs[i]
+		if g >= GAP * 2.0:
+			put.call(xs[i] + g * 0.5, ". Ровно посередине, шаг %s м" % G.fmt(g * 0.5))
+		if g >= GAP * 3.0:
+			for k in 2:
+				put.call(xs[i] + g * (k + 1) / 3.0, ". Треть промежутка, шаг %s м" % G.fmt(g / 3.0))
+	if x > xs[-1] or x < xs[0]:
+		var g := xs[-1] - xs[-2] if x > xs[-1] else xs[1] - xs[0]
+		var from := xs[-1] if x > xs[-1] else xs[0]
+		var d := 1.0 if x > xs[-1] else -1.0
+		if absf(from + d * g - x) < g * 0.6:
+			put.call(from + d * g, ". Тот же шаг, %s м" % G.fmt(g))
+	return best
 
 
 static func _copy(s: Ship, p: Build.Piece) -> Build.Piece:
