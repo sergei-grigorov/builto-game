@@ -9,6 +9,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 
 #include <algorithm>
@@ -65,7 +66,7 @@ godot::PackedColorArray pack(const std::vector<meshing::Paint>& paint) {
     packed.resize(static_cast<int64_t>(paint.size()));
     godot::Color* target = packed.ptrw();
     for (const meshing::Paint& p : paint) {
-        *target++ = godot::Color(std::clamp(p.depth / kDeepest, 0.0F, 1.0F), p.loose, p.made);
+        *target++ = godot::Color(std::clamp(p.depth / kDeepest, 0.0F, 1.0F), p.loose, p.made, p.sky);
     }
     return packed;
 }
@@ -78,6 +79,36 @@ godot::PackedVector3Array pack(const std::vector<Vec3f>& source) {
     return packed;
 }
 
+godot::PackedInt32Array pack(const std::vector<std::uint32_t>& source) {
+    godot::PackedInt32Array packed;
+    packed.resize(static_cast<int64_t>(source.size()));
+    std::memcpy(packed.ptrw(), source.data(), source.size() * sizeof(std::uint32_t));
+    return packed;
+}
+
+godot::Array pack(const meshing::Mesh& mesh) {
+    godot::Array surface;
+    surface.resize(godot::RenderingServer::ARRAY_MAX);
+    surface[godot::RenderingServer::ARRAY_VERTEX] = pack(mesh.positions);
+    surface[godot::RenderingServer::ARRAY_NORMAL] = pack(mesh.normals);
+    surface[godot::RenderingServer::ARRAY_INDEX] = pack(mesh.indices);
+    return surface;
+}
+
+godot::Array pack(const meshing::Ribbon& ribbon) {
+    if (ribbon.mesh.indices.empty()) {
+        return {};
+    }
+    godot::Array surface = pack(ribbon.mesh);
+    static_assert(sizeof(godot::Vector2) == sizeof(Vec2f));
+    godot::PackedVector2Array places;
+    places.resize(static_cast<int64_t>(ribbon.uv.size()));
+    std::memcpy(static_cast<void*>(places.ptrw()), ribbon.uv.data(),
+                ribbon.uv.size() * sizeof(Vec2f));
+    surface[godot::RenderingServer::ARRAY_TEX_UV] = places;
+    return surface;
+}
+
 } // namespace
 
 /// Задача на один тайл. Пока она в работе, поля трогает только фоновый поток.
@@ -88,7 +119,7 @@ struct BuiltoWorld::Job {
     std::uint64_t serial = 0;
     int64_t task = 0;
 
-    godot::Array surface;
+    std::array<godot::Array, kSkinCount> surfaces; ///< Пустая - значит, такой части нет.
     godot::Vector3 origin;
     int64_t triangles = 0;
 
@@ -102,18 +133,15 @@ struct BuiltoWorld::Job {
         Job& job = *static_cast<Job*>(data);
         mesher.build(job.snapshot, job.key, tile);
 
-        godot::PackedInt32Array indices;
-        indices.resize(static_cast<int64_t>(tile.mesh.indices.size()));
-        std::memcpy(indices.ptrw(), tile.mesh.indices.data(),
-                    tile.mesh.indices.size() * sizeof(std::uint32_t));
-
-        job.surface.resize(godot::RenderingServer::ARRAY_MAX);
-        job.surface[godot::RenderingServer::ARRAY_VERTEX] = pack(tile.mesh.positions);
-        job.surface[godot::RenderingServer::ARRAY_NORMAL] = pack(tile.mesh.normals);
-        job.surface[godot::RenderingServer::ARRAY_COLOR] = pack(tile.paint);
-        job.surface[godot::RenderingServer::ARRAY_INDEX] = indices;
+        job.surfaces[kGround] = pack(tile.mesh);
+        job.surfaces[kGround][godot::RenderingServer::ARRAY_COLOR] = pack(tile.paint);
+        job.surfaces[kTurf] = pack(tile.turf);
+        job.surfaces[kFoot] = pack(tile.foot);
         job.origin = {to_metres(tile.origin_x), to_metres(tile.origin_y), to_metres(tile.origin_z)};
-        job.triangles = static_cast<int64_t>(tile.mesh.indices.size() / 3);
+        job.triangles = static_cast<int64_t>((tile.mesh.indices.size() +
+                                              tile.turf.mesh.indices.size() +
+                                              tile.foot.mesh.indices.size()) /
+                                             3);
     }
 };
 
@@ -147,12 +175,33 @@ void BuiltoWorld::_exit_tree() {
     stop();
 }
 
-void BuiltoWorld::set_material(const godot::Ref<godot::Material>& material) {
-    material_ = material;
+void BuiltoWorld::set_skin(Skin skin, const godot::Ref<godot::Material>& material) {
+    materials_[skin] = material;
     for (const auto& [key, visual] : visuals_) {
-        renderer()->instance_geometry_set_material_override(
-            visual.instance, material_.is_valid() ? material_->get_rid() : godot::RID());
+        paint_mesh(visual);
     }
+}
+
+void BuiltoWorld::paint_mesh(const Visual& visual) const {
+    for (std::size_t i = 0; i < visual.skins.size(); ++i) {
+        const godot::Ref<godot::Material>& material = materials_[visual.skins[i]];
+        renderer()->mesh_surface_set_material(visual.mesh, static_cast<int32_t>(i),
+                                              material.is_valid() ? material->get_rid()
+                                                                  : godot::RID());
+    }
+}
+
+void BuiltoWorld::fill_mesh(const Job& job, Visual& visual) const {
+    visual.mesh = renderer()->mesh_create();
+    visual.skins.clear();
+    for (const Skin skin : {kGround, kTurf, kFoot}) {
+        if (!job.surfaces[skin].is_empty()) {
+            renderer()->mesh_add_surface_from_arrays(
+                visual.mesh, godot::RenderingServer::PRIMITIVE_TRIANGLES, job.surfaces[skin]);
+            visual.skins.push_back(skin);
+        }
+    }
+    paint_mesh(visual);
 }
 
 void BuiltoWorld::set_viewer(const godot::Vector3& position) {
@@ -370,9 +419,7 @@ void BuiltoWorld::create_visual(const Job& job) {
     Visual visual;
     visual.triangles = job.triangles;
     visual.serial = job.serial;
-    visual.mesh = renderer()->mesh_create();
-    renderer()->mesh_add_surface_from_arrays(
-        visual.mesh, godot::RenderingServer::PRIMITIVE_TRIANGLES, job.surface);
+    fill_mesh(job, visual);
     visual.instance = renderer()->instance_create2(visual.mesh, get_world_3d()->get_scenario());
     renderer()->instance_set_visible(visual.instance, false);
     renderer()->instance_set_transform(visual.instance,
@@ -380,9 +427,6 @@ void BuiltoWorld::create_visual(const Job& job) {
     renderer()->instance_geometry_set_cast_shadows_setting(
         visual.instance, job.key.level == 0 ? godot::RenderingServer::SHADOW_CASTING_SETTING_ON
                                             : godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
-    if (material_.is_valid()) {
-        renderer()->instance_geometry_set_material_override(visual.instance, material_->get_rid());
-    }
     visuals_.emplace(job.key, visual);
 }
 
@@ -393,9 +437,7 @@ void BuiltoWorld::update_visual(const Job& job) {
     }
     Visual& visual = it->second;
     const godot::RID previous = visual.mesh;
-    visual.mesh = renderer()->mesh_create();
-    renderer()->mesh_add_surface_from_arrays(
-        visual.mesh, godot::RenderingServer::PRIMITIVE_TRIANGLES, job.surface);
+    fill_mesh(job, visual);
     renderer()->instance_set_base(visual.instance, visual.mesh);
     renderer()->instance_set_transform(visual.instance,
                                        godot::Transform3D(godot::Basis(), job.origin));
@@ -416,6 +458,12 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("stop"), &BuiltoWorld::stop);
     ClassDB::bind_method(D_METHOD("set_material", "material"), &BuiltoWorld::set_material);
     ClassDB::bind_method(D_METHOD("get_material"), &BuiltoWorld::get_material);
+    ClassDB::bind_method(D_METHOD("set_turf_material", "material"),
+                         &BuiltoWorld::set_turf_material);
+    ClassDB::bind_method(D_METHOD("get_turf_material"), &BuiltoWorld::get_turf_material);
+    ClassDB::bind_method(D_METHOD("set_foot_material", "material"),
+                         &BuiltoWorld::set_foot_material);
+    ClassDB::bind_method(D_METHOD("get_foot_material"), &BuiltoWorld::get_foot_material);
     ClassDB::bind_method(D_METHOD("set_viewer", "position"), &BuiltoWorld::set_viewer);
     ClassDB::bind_method(D_METHOD("is_settled"), &BuiltoWorld::is_settled);
     ClassDB::bind_method(D_METHOD("get_surface_height", "x", "z"),
@@ -439,6 +487,12 @@ void BuiltoWorld::_bind_methods() {
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "material",
                                      godot::PROPERTY_HINT_RESOURCE_TYPE, "Material"),
                  "set_material", "get_material");
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "turf_material",
+                                     godot::PROPERTY_HINT_RESOURCE_TYPE, "Material"),
+                 "set_turf_material", "get_turf_material");
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "foot_material",
+                                     godot::PROPERTY_HINT_RESOURCE_TYPE, "Material"),
+                 "set_foot_material", "get_foot_material");
 }
 
 } // namespace builto::bridge

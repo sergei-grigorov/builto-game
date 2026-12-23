@@ -10,6 +10,7 @@
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <map>
@@ -32,8 +33,20 @@ public:
     void start(int64_t seed);
     void stop();
 
-    void set_material(const godot::Ref<godot::Material>& material);
-    [[nodiscard]] godot::Ref<godot::Material> get_material() const { return material_; }
+    void set_material(const godot::Ref<godot::Material>& material) { set_skin(kGround, material); }
+    [[nodiscard]] godot::Ref<godot::Material> get_material() const { return materials_[kGround]; }
+    void set_turf_material(const godot::Ref<godot::Material>& material) {
+        set_skin(kTurf, material);
+    }
+    [[nodiscard]] godot::Ref<godot::Material> get_turf_material() const {
+        return materials_[kTurf];
+    }
+    void set_foot_material(const godot::Ref<godot::Material>& material) {
+        set_skin(kFoot, material);
+    }
+    [[nodiscard]] godot::Ref<godot::Material> get_foot_material() const {
+        return materials_[kFoot];
+    }
 
     /// Где игрок: вокруг этой точки держится земля.
     void set_viewer(const godot::Vector3& position);
@@ -74,15 +87,22 @@ protected:
 private:
     struct Job;
 
+    /// Части тайла со своей краской: земля, свисающий дёрн и подошвы куч.
+    enum Skin : std::size_t { kGround, kTurf, kFoot, kSkinCount };
+
     struct Visual {
         godot::RID mesh;
         godot::RID instance;
+        std::vector<Skin> skins; ///< Из каких частей собран, по порядку.
         int64_t triangles = 0;
         std::uint64_t serial = 0; ///< Номер задачи, которая построила этот кусок.
         std::chrono::steady_clock::time_point updated; ///< Когда менялась форма.
     };
 
     int64_t run(const commands::Command& command);
+    void set_skin(Skin skin, const godot::Ref<godot::Material>& material);
+    void paint_mesh(const Visual& visual) const;
+    void fill_mesh(const Job& job, Visual& visual) const;
     void collect_finished();
     void launch_jobs();
     void launch(const terrain::TileKey& key, bool update);
@@ -94,7 +114,7 @@ private:
     void update_visual(const Job& job);
     static void free_visual(const Visual& visual);
 
-    godot::Ref<godot::Material> material_;
+    std::array<godot::Ref<godot::Material>, kSkinCount> materials_;
     std::unique_ptr<world::World> world_;
     terrain::TileStreamer streamer_;
     std::map<terrain::TileKey, Visual> visuals_;
