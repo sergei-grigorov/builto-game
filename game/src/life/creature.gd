@@ -21,10 +21,9 @@ var _t := 0.0
 var _goal := Vector3.ZERO
 var _foe: Node3D = null
 var _body: Node3D
-var _legs: Array[Node3D] = []
-var _head: Node3D
-var _tail: Node3D
-var _head_y := 0.0
+var _sk: Limbs
+var _graze := 0.0
+var _alarm := 0.0
 var _walk := 0.0
 var _yaw := 0.0
 var _bite := 0.0
@@ -60,35 +59,11 @@ func setup(k: String) -> void:
 	add_child(cs)
 	_body = Node3D.new()
 	add_child(_body)
-	G.model("a_%s_body" % k, _body)
-	_head = _pivot("head", m.head)
-	_head_y = _head.position.y
-	for q: String in ["legf", "legh"]:
-		if m[q] == null:
-			continue
-		for s: float in [1.0, -1.0]:
-			var l := _pivot(q, m[q])
-			l.position.x *= s
-			l.scale.x = s
-			(l.get_child(0) as MeshInstance3D).material_override = G.mat("solid") if s > 0.0 else _flip()
-			_legs.append(l)
-	if m.tail != null:
-		_tail = _pivot("tail", m.tail)
+	_sk = Limbs.new()
+	_body.add_child(_sk)
+	_sk.setup("a_" + k, G.meta.beast, G.meta.beast_parent, "solid:skin")
 	_yaw = G.rng.randf() * TAU
 	_t = G.rng.randf_range(1.0, 5.0)
-
-
-## Зеркальная нога: у неё обратный обход граней.
-static func _flip() -> ShaderMaterial:
-	return G.mat("solid:flip")
-
-
-func _pivot(part: String, at: Array) -> Node3D:
-	var n := Node3D.new()
-	n.position = G.vec(at)
-	_body.add_child(n)
-	G.model("a_%s_%s" % [kind, part], n)
-	return n
 
 
 func height() -> float:
@@ -217,24 +192,74 @@ func _avoid(dir: Vector3) -> Vector3:
 	return -dir
 
 
+## Доли шага для ног: перед левая, перед правая, зад левая, зад правая.
+const WALK: Array[float] = [0.25, 0.75, 0.0, 0.5]
+const TROT: Array[float] = [0.5, 0.0, 0.0, 0.5]
+const GALLOP: Array[float] = [0.52, 0.64, 0.0, 0.12]
+const LEGS: Array[String] = ["fl", "fr", "bl", "br"]
+
+
 func _animate(dt: float, sp: float) -> void:
-	var stride := 6.4 / maxf(0.35, height())
-	_walk += sp * dt * stride * 0.55
-	var amp := clampf(sp / 2.5, 0.0, 1.0) * (0.55 if sp < 3.0 else 0.85)
-	for i in _legs.size():
-		var ph: float = [0.0, PI, PI, 0.0][i % 4] if sp < 4.0 else [0.0, 0.5, PI, PI + 0.5][i % 4]
-		_legs[i].rotation.x = sin(_walk + ph) * amp
-	_body.position.y = absf(sin(_walk)) * amp * 0.05
-	_body.rotation.x = sin(_walk * 2.0) * amp * 0.03
-	var graze := 0.0
-	if state == "idle" and d.mood in ["flee", "calm", "angry"] and fmod(_t, 5.0) > 1.8:
-		graze = 0.75
-	if state == "hunt" and _bite > 0.6:
-		graze = -0.5
-	_head.rotation.x = lerpf(_head.rotation.x, -graze, dt * 3.0)
-	_head.rotation.y = lerpf(_head.rotation.y, sin(Time.get_ticks_msec() * 0.0007 + get_instance_id() % 7) * 0.35 * (1.0 - amp), dt * 2.0)
-	if _tail:
-		_tail.rotation.y = sin(Time.get_ticks_msec() * 0.004 + get_instance_id() % 5) * 0.3
+	var dist := global_position.distance_to(G.player.global_position)
+	_sk.near(dist < 15.0)
+	if dist > 70.0:
+		return
+	var h := height() / maxf(0.3, _body.scale.y)
+	var tm := Time.get_ticks_msec() * 0.001 + float(get_instance_id() % 97)
+	var move := clampf(sp / maxf(0.25, float(d.w) * 0.6), 0.0, 1.0)
+	var fast := clampf((sp - float(d.w) * 1.5) / maxf(0.6, float(d.r) * 0.55), 0.0, 1.0)
+	var hop: bool = d.get("hop", false)
+	var low := kind == "croc"
+	var swing := lerpf(0.42, 0.78, fast) * lerpf(0.5, 1.0, move) * (0.75 if low else 1.0)
+	# Скок длиннее шага ноги: зверь пролетает часть пути.
+	_walk = fmod(_walk + Limbs.turn(sp * dt, h * lerpf(1.0, 1.9, fast) * (1.6 if hop else 1.0), swing), TAU)
+	var k := 1.0 - exp(-dt * 16.0)
+	var gait: Array[float] = GALLOP if fast > 0.45 or hop else TROT if fast > 0.05 else WALK
+	var two := kind == "chicken"
+	for i in 4:
+		if two and i < 2:
+			continue
+		var ph := _walk + gait[i] * TAU
+		var back := i > 1
+		var th := sin(ph) * swing * move + (0.10 * fast if back else 0.0)
+		var knee := -maxf(0.0, cos(ph)) * lerpf(0.70, 1.35, fast) * move * (0.6 if low else 1.0)
+		if back and not two:
+			th += maxf(0.0, cos(ph)) * 0.18 * move
+			knee *= 0.85
+		_sk.pose(LEGS[i] + "1", Vector3(th, 0, 0), k)
+		_sk.pose(LEGS[i] + "2", Vector3(knee, 0, 0), k)
+	var bob := (absf(sin(_walk)) - 0.5) * h * 0.035 * move * (1.0 - fast)
+	var leap := sin(_walk + 0.6)
+	var pitch := leap * (0.16 if not hop else 0.26) * fast
+	bob += maxf(0.0, cos(_walk + 2.0)) * h * (0.10 if not hop else 0.30) * fast
+	_sk.shift("root", Vector3(0, bob, 0), k)
+	var side := sin(_walk) * move * (1.0 - fast)
+	var hunted := state == "hunt" and _bite > 0.0
+	var lunge := smoothstep(1.15, 1.02, _bite) * smoothstep(0.55, 0.95, _bite) if hunted else 0.0
+	var want := 0.0
+	if state == "idle" and move < 0.1 and d.mood in ["flee", "calm", "angry"] and fmod(tm, 13.0) > 5.0 and dist > 5.0:
+		want = float(G.meta.animals[kind].graze)
+	_graze = lerpf(_graze, want, 1.0 - exp(-dt * 2.6))
+	_alarm = lerpf(_alarm, 1.0 if state in ["hunt", "flee"] else 0.0, 1.0 - exp(-dt * 5.0))
+	_sk.pose("root", Vector3(pitch - _graze * 0.05 + lunge * 0.06, side * 0.05 if not low else side * 0.16, -side * 0.035), k)
+	_sk.pose("chest", Vector3(-pitch * 1.25 - _graze * 0.05, -side * 0.05 if not low else side * -0.20, side * 0.02), k)
+	var nod := sin(_walk * 2.0) * 0.05 * move * (1.0 - fast)
+	var chew := sin(tm * 7.0) * 0.05 if _graze > 0.5 else 0.0
+	var look := (sin(tm * 0.43) * 0.45 + sin(tm * 0.17) * 0.25) * (1.0 - move) * (1.0 - minf(1.0, _graze))
+	if two:
+		# Курица кивает: голова замирает и догоняет тело.
+		nod = sin(_walk * 2.0) * 0.45 * move
+		chew = maxf(0.0, sin(tm * 5.0)) * -0.35 if _graze > 0.5 else 0.0
+	_sk.pose("neck", Vector3(-_graze * 0.70 - _alarm * 0.12 * fast - pitch * 0.5 + nod - lunge * 0.35 + chew, look * 0.45, 0), k)
+	_sk.pose("head", Vector3(-_graze * 0.30 + _alarm * 0.10 - nod * 0.8 + lunge * 0.55 - pitch * 0.2, look * 0.55, sin(tm * 0.6) * 0.06 * (1.0 - move)), k)
+	var wag := 9.0 if kind == "dog" and tame else 2.4
+	var amp := 0.55 if kind == "dog" and tame else 0.22
+	if low:
+		_sk.pose("tail", Vector3(0, sin(_walk - 0.8) * 0.26 * move + sin(tm * 0.8) * 0.10, 0), k)
+		_sk.pose("tail2", Vector3(0, sin(_walk - 2.0) * 0.40 * move + sin(tm * 0.8 - 1.0) * 0.16, 0), k)
+	else:
+		_sk.pose("tail", Vector3(0.45 * fast + sin(tm * 1.3) * 0.04, sin(tm * wag) * amp, 0), k)
+		_sk.pose("tail2", Vector3(0.30 * fast, sin(tm * wag - 0.9) * amp * 1.2, 0), k)
 
 
 func _think(dt: float) -> void:
@@ -393,8 +418,14 @@ func _lie(dt: float) -> void:
 	_rot = minf(1.0, _rot + dt * 2.2)
 	_body.rotation.z = smoothstep(0.0, 1.0, _rot) * PI * 0.5
 	_body.position.y = smoothstep(0.0, 1.0, _rot) * float(d.rad) * 0.75
-	for l in _legs:
-		l.rotation.x = lerpf(l.rotation.x, 0.15, dt * 3.0)
+	var soft := 1.0 - exp(-dt * 4.0)
+	for q in LEGS:
+		_sk.pose(q + "1", Vector3(0.22 if q[0] == "f" else -0.18, 0, 0), soft)
+		_sk.pose(q + "2", Vector3(-0.30, 0, 0), soft)
+	for q: String in ["root", "chest", "tail", "tail2"]:
+		_sk.pose(q, Vector3.ZERO, soft)
+	_sk.pose("neck", Vector3(-0.35, 0, 0), soft)
+	_sk.pose("head", Vector3(-0.15, 0, 0), soft)
 	velocity = Vector3(velocity.x * 0.9, velocity.y - 13.0 * dt, velocity.z * 0.9)
 	if not is_on_floor() or _t < 2.0:
 		move_and_slide()

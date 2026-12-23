@@ -2,8 +2,6 @@ class_name Person
 extends CharacterBody3D
 ## Житель деревни: работает днём, сидит у огня вечером, спит ночью. Скелет двигается кодом.
 
-const B: Dictionary = {"hips": 0, "spine": 1, "chest": 2, "head": 3, "armL": 4, "foreL": 5, "handL": 6, "armR": 7, "foreR": 8, "handR": 9, "legL": 10, "shinL": 11, "footL": 12, "legR": 13, "shinR": 14, "footR": 15}
-
 var village: Dictionary
 var pname := "Иван"
 var role := "farmer"
@@ -14,22 +12,19 @@ var home := Vector3.ZERO
 var job := Vector3.ZERO
 var state := "idle"
 var seed_v := 0
-var _sk: Skeleton3D
-var _mi: MeshInstance3D
+var _sk: Limbs
 var _goal := Vector3.ZERO
 var _t := 0.0
 var _walk := 0.0
 var _yaw := 0.0
 var _stuck := 0.0
 var _work := 0.0
-var _far := false
 var _tool: MeshInstance3D
 var _angry := 0.0
 var _bite := 0.0
 var _talk := 0.0
 var _wave := 0.0
 var _meet := 0.0
-var _joints: PackedVector3Array
 
 
 func setup(v: Dictionary, i: int) -> void:
@@ -50,39 +45,30 @@ func setup(v: Dictionary, i: int) -> void:
 	cs.shape = c
 	cs.position.y = 0.85
 	add_child(cs)
-	_sk = Skeleton3D.new()
+	_sk = Limbs.new()
 	add_child(_sk)
-	var m := G.people("woman" if woman else "man")
-	_joints = m.get_meta("joints")
-	var rig: Array = G.meta.rig
-	var par: Dictionary = G.meta.parent
-	for b in rig.size():
-		_sk.add_bone(rig[b])
-	for b in rig.size():
-		var q: int = B.get(par.get(rig[b]), -1)
-		if q >= 0:
-			_sk.set_bone_parent(b, q)
-		_sk.set_bone_rest(b, Transform3D(Basis.IDENTITY, _joints[b] - (_joints[q] if q >= 0 else Vector3.ZERO)))
-	_sk.reset_bone_poses()
-	_mi = MeshInstance3D.new()
-	_mi.mesh = m
-	_mi.material_override = G.mat("person")
-	_sk.add_child(_mi)
-	_mi.skin = _sk.create_skin_from_rest_transforms()
-	_mi.skeleton = _mi.get_path_to(_sk)
+	var look: Array = ["woman0", "woman1", "woman0"] if woman else ["man0", "man1", "man2"]
+	var body: String = look[(seed_v / 23) % 3]
+	if role == "farmer" and not woman:
+		body = "man2"
+	_sk.setup(body, G.meta.rig, G.meta.parent, "person")
 	var pal: Array = Folk.STYLE[v.style].cloth
-	_mi.set_instance_shader_parameter("shirt", pal[(seed_v / 11) % pal.size()])
-	_mi.set_instance_shader_parameter("pants", pal[(seed_v / 13 + 2) % pal.size()] * 0.7)
-	_mi.set_instance_shader_parameter("skin", Folk.STYLE[v.style].skin * lerpf(0.9, 1.05, float(seed_v % 100) / 100.0))
-	_mi.set_instance_shader_parameter("hair", [Color("3a2618"), Color("1d1512"), Color("7a5230"), Color("b98a4a"), Color("8d8d8d")][(seed_v / 17) % 5])
+	var mi := _sk.mi
+	mi.set_instance_shader_parameter("shirt", pal[(seed_v / 11) % pal.size()])
+	mi.set_instance_shader_parameter("pants", (pal[(seed_v / 13 + 2) % pal.size()] as Color).lerp(Color("5a4638"), 0.45))
+	mi.set_instance_shader_parameter("skin", Folk.STYLE[v.style].skin * lerpf(0.92, 1.0, float(seed_v % 100) / 100.0))
+	var hair: Array = [Color("7a4a2a"), Color("3a2a24"), Color("c07838"), Color("e8b858"), Color("c9c4bc")]
+	if (Folk.STYLE[v.style].skin as Color).r < 0.85:
+		hair = [Color("3a2a24"), Color("2a1e1c"), Color("4a3226")]
+	mi.set_instance_shader_parameter("hair", hair[(seed_v / 17) % hair.size()])
 	scale = Vector3.ONE * lerpf(0.94, 1.04, float((seed_v / 19) % 100) / 100.0)
 	var at := BoneAttachment3D.new()
 	_sk.add_child(at)
 	at.bone_name = "handR"
 	_tool = MeshInstance3D.new()
 	_tool.material_override = G.mat("solid")
-	_tool.position = Vector3(0, -0.09, -0.02)
-	_tool.rotation = Vector3(deg_to_rad(-78), 0, 0)
+	_tool.position = Vector3(0, -0.02, -0.06)
+	_tool.rotation = Vector3(deg_to_rad(-80), 0, 0)
 	at.add_child(_tool)
 	_yaw = float(seed_v % 628) / 100.0
 
@@ -261,16 +247,11 @@ func listen() -> void:
 
 
 func _pose(b: String, r: Vector3, k: float) -> void:
-	var i: int = B[b]
-	var q := _sk.get_bone_pose_rotation(i)
-	_sk.set_bone_pose_rotation(i, q.slerp(Quaternion.from_euler(r), k))
+	_sk.pose(b, r, k)
 
 
 func _animate(dt: float, sp: float, dist: float) -> void:
-	var far := dist > 8.0
-	if far != _far:
-		_far = far
-		_mi.mesh = G.people(("woman" if woman else "man") + ("_far" if far else ""))
+	_sk.near(dist < 11.0)
 	if dist > 60.0:
 		return
 	var w := _want_tool()
@@ -278,55 +259,67 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		_tool.mesh = null
 	elif G.mesh(Items.get_def(w).get("m", w)) != _tool.mesh:
 		_tool.mesh = G.mesh(Items.get_def(w).get("m", w))
-	_walk += sp * dt * 3.6
 	_work += dt
-	var a := clampf(sp / 1.5, 0.0, 1.0)
-	var k := 1.0 - exp(-dt * 12.0)
-	var s := sin(_walk)
-	var c := cos(_walk)
+	var a := clampf(sp / 0.9, 0.0, 1.0)
+	var run := clampf((sp - 2.2) / 2.2, 0.0, 1.0)
+	var k := 1.0 - exp(-dt * 14.0)
 	var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
-	if state == "sit" and sp < 0.2:
-		_sk.position.y = lerpf(_sk.position.y, -0.62, k)
-		_pose("hips", Vector3(-0.15, 0, 0), k)
-		for q: String in ["L", "R"]:
-			_pose("leg" + q, Vector3(1.75, 0, 0), k)
-			_pose("shin" + q, Vector3(-2.2, 0, 0), k)
-			_pose("arm" + q, Vector3(0.7, 0, 0), k)
-			_pose("fore" + q, Vector3(0.7, 0, 0), k)
-		_pose("head", Vector3(sin(tm * 0.6) * 0.08, sin(tm * 0.4) * 0.35, 0), k)
-		return
-	_sk.position.y = lerpf(_sk.position.y, -absf(s) * 0.025 * a, k)
-	var run := clampf((sp - 2.5) / 2.5, 0.0, 1.0)
-	var L := lerpf(0.55, 0.95, run)
-	_pose("legL", Vector3(s * L * a, 0, 0), k)
-	_pose("legR", Vector3(-s * L * a, 0, 0), k)
-	_pose("shinL", Vector3(-maxf(0.0, -c) * 1.0 * a - 0.03, 0, 0), k)
-	_pose("shinR", Vector3(-maxf(0.0, c) * 1.0 * a - 0.03, 0, 0), k)
-	_pose("spine", Vector3(-0.04 * a - run * 0.15, s * 0.06 * a, 0), k)
-	if state == "work" and sp < 0.2:
-		var u := fmod(_work, 1.3) / 1.3
-		var up := smoothstep(0.0, 0.5, u) - smoothstep(0.5, 0.68, u)
-		_pose("armR", Vector3(0.7 + up * 1.7, 0, 0.1), k)
-		_pose("foreR", Vector3(0.5 + up * 0.5, 0, 0), k)
-		_pose("armL", Vector3(0.7 + up * 1.2, 0, -0.1), k)
-		_pose("foreL", Vector3(0.9, 0, 0), k)
-		_pose("spine", Vector3(-0.35 + up * 0.35, 0, 0), k)
-		_pose("head", Vector3(-0.2, 0, 0), k)
-		if u < dt / 1.3 and dist < 26.0:
-			G.snd.at({"farmer": "dig1", "builder": "nail", "smith": "anvil1", "hunter": "chop2"}.get(role, "step_grass1"), global_position, -9.0)
-		return
-	if _wave > 0.0:
-		_pose("armR", Vector3(0.2, 0, 2.5), k)
-		_pose("foreR", Vector3(0, 0, 0.35 + sin(tm * 11.0) * 0.35), k)
-	else:
-		_pose("armR", Vector3(-s * -0.45 * a, 0, 0.05), k)
-		_pose("foreR", Vector3(0.18 + 0.3 * a + run * 0.9, 0, 0), k)
-	_pose("armL", Vector3(-s * 0.45 * a, 0, -0.05), k)
-	_pose("foreL", Vector3(0.18 + 0.3 * a + run * 0.9, 0, 0), k)
-	_pose("hips", Vector3(0, s * 0.05 * a, 0), k)
-	_pose("chest", Vector3(sin(tm * 1.6) * 0.015, -s * 0.07 * a, 0), k)
-	var look := 0.0
+	var leg := 0.65
+	var swing := lerpf(0.55, 0.95, run) * lerpf(0.6, 1.0, a)
+	_walk = fmod(_walk + Limbs.turn(sp * dt, leg, swing), TAU)
+	var s := sin(_walk)
+	var look := sin(tm * 0.37) * 0.4
 	if dist < 7.0:
 		var to := G.player.global_position - global_position
 		look = clampf(angle_difference(_yaw, atan2(-to.x, -to.z)), -1.1, 1.1)
-	_pose("head", Vector3(sin(tm * 0.7) * 0.05, look if dist < 7.0 else sin(tm * 0.37) * 0.4, 0), 1.0 - exp(-dt * 4.0))
+	if state == "sit" and sp < 0.2:
+		# Сидит у огня: ноги вперёд, руки на коленях.
+		_sk.shift("hips", Vector3(0, -0.53, 0), k)
+		_pose("hips", Vector3.ZERO, k)
+		_pose("chest", Vector3(sin(tm * 1.1) * 0.015, 0, sin(tm * 0.5) * 0.02), k)
+		for q: String in ["L", "R"]:
+			var o := 1.0 if q == "R" else -1.0
+			_pose("leg" + q, Vector3(1.50, -0.18 * o, 0), k)
+			_pose("arm" + q, Vector3(0.85, 0, 0.05 * o), k)
+		_pose("head", Vector3(-0.10 + sin(tm * 0.6) * 0.06, look * 0.8, 0), 1.0 - exp(-dt * 4.0))
+		return
+	# Ноги и руки - цельные бруски: качаются от бедра и плеча крест-накрест, тело подпрыгивает в такт.
+	_sk.shift("hips", Vector3(0, -leg * (1.0 - cos(s * swing)) * a, 0), k)
+	_pose("hips", Vector3(-run * 0.08, -s * 0.06 * a, 0), k)
+	for q: String in ["L", "R"]:
+		_pose("leg" + q, Vector3(s * swing * a * (-1.0 if q == "R" else 1.0), 0, 0), k)
+	if state == "work" and sp < 0.2:
+		_labour(dt, k, dist)
+		return
+	_pose("chest", Vector3(0, s * 0.09 * a, 0), k)
+	var calm := sin(tm * 1.7)
+	for q: String in ["L", "R"]:
+		var o := 1.0 if q == "R" else -1.0
+		if q == "R" and _wave > 0.0:
+			_pose("armR", Vector3(0.15, 0, 2.60 + sin(tm * 10.0) * 0.28), k)
+			continue
+		_pose("arm" + q, Vector3(s * o * swing * 0.95 * a + calm * 0.03, 0, (0.05 + calm * 0.025 + 0.06 * run) * o), k)
+	_pose("head", Vector3(sin(tm * 0.7) * 0.05 + run * 0.06, look - s * 0.06 * a, sin(tm * 0.43) * 0.03), 1.0 - exp(-dt * 5.0))
+
+
+## Работа: замах медленный, удар быстрый, отдача короткая. У каждого ремесла свой ход.
+func _labour(_dt: float, k: float, dist: float) -> void:
+	var tm := Time.get_ticks_msec() * 0.001
+	if role in ["fisher", "weaver", "trader"]:
+		var sway := sin(tm * 1.9) * (0.05 if role == "fisher" else 0.25)
+		_pose("chest", Vector3(-0.05, 0, 0), k)
+		_pose("armR", Vector3(1.15 + sway, 0, -0.06), k)
+		_pose("armL", Vector3(1.15 - (0.0 if role == "fisher" else sway), 0, 0.06), k)
+		_pose("head", Vector3(-0.22, sin(tm * 0.6) * 0.15, 0), k)
+		return
+	var period := 1.5 if role == "farmer" else 1.15
+	var was := _work - _dt
+	var u := fmod(_work, period) / period
+	var up := smoothstep(0.0, 0.52, u) * (1.0 - smoothstep(0.56, 0.68, u))
+	var hit := smoothstep(0.60, 0.68, u) * (1.0 - smoothstep(0.72, 1.0, u))
+	_pose("chest", Vector3(-0.10 + up * 0.20 - hit * 0.18, up * -0.20 + hit * 0.14, 0), k)
+	_pose("armR", Vector3(1.0 + up * 1.55 - hit * 0.25, 0, 0.04), k)
+	_pose("armL", Vector3(1.0 + (up * 1.45 - hit * 0.2 if role == "farmer" else 0.0), 0, 0.16), k)
+	_pose("head", Vector3(-0.24 + up * 0.22, 0, 0), k)
+	if fmod(was, period) / period < 0.64 and u >= 0.64 and dist < 26.0:
+		G.snd.at({"farmer": "dig1", "builder": "nail", "smith": "anvil1", "hunter": "chop2"}.get(role, "step_grass1"), global_position, -9.0)
