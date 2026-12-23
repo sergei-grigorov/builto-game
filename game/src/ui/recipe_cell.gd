@@ -15,15 +15,15 @@ func _init() -> void:
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
-	var a := 1.0 if ready_now else 0.45
-	draw_style_box(Kit.box(Color(1, 1, 1, 0.12 if ready_now else 0.05), 14, 0, 3 if picked else 0, Kit.AC), r)
+	var a := 1.0 if ready_now else 0.55
+	draw_style_box(Kit.wood("cell_on" if picked else "cell" if ready_now else "cell_dim", 0), r)
 	var t := G.icon(recipe.out)
 	if t:
-		draw_texture_rect(t, Rect2(size.x * 0.5 - 27, 5, 54, 54), false, Color(1, 1, 1, a))
+		draw_texture_rect(t, Rect2(size.x * 0.5 - 22, 10, 44, 44), false, Color(1, 1, 1, a))
 	var s: String = Items.title(recipe.out)
 	if int(recipe.n) > 1:
 		s += " ×%d" % int(recipe.n)
-	draw_multiline_string(Kit.font(), Vector2(5, 71), s, HORIZONTAL_ALIGNMENT_CENTER, size.x - 10, 12, 2, Color(Kit.IV, a), TextServer.BREAK_WORD_BOUND | TextServer.BREAK_TRIM_EDGE_SPACES)
+	draw_multiline_string(Kit.font(), Vector2(5, 71), s, HORIZONTAL_ALIGNMENT_CENTER, size.x - 10, 12, 2, Kit.BROWN if ready_now or picked else Color(Kit.IV, 0.8), TextServer.BREAK_WORD_BOUND | TextServer.BREAK_TRIM_EDGE_SPACES)
 
 
 func _gui_input(e: InputEvent) -> void:

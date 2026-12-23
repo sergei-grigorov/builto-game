@@ -29,6 +29,136 @@ inline float fl(std::int32_t v) {
 bool loose(Mat m) {
     return m == M_SAND || m == M_GRAVEL || m == M_SNOW;
 }
+/// Снаружи насыпь - обычная земля: рыхлость нужна только виду и трамбовке.
+Mat plain(Mat m) {
+    return m == M_LOOSE ? M_DIRT : m;
+}
+bool ore(Mat m) {
+    return m == M_COPPER || m == M_TIN || m == M_IRON || m == M_GOLD || m == M_COAL ||
+           m == M_SULFUR || m == M_SALTPETER || m == M_CRYSTAL;
+}
+
+/// Средний цвет каждого рисунка: оттенок считается от него.
+constexpr Rgb AVG_GRASS{0.592F, 0.702F, 0.263F}, AVG_SOIL{0.722F, 0.478F, 0.322F},
+    AVG_ROCK{0.660F, 0.590F, 0.610F}, AVG_SAND{0.957F, 0.843F, 0.584F};
+
+/// Повторить у новой вершины всё, кроме места.
+void copy_tail(MeshData& m, std::size_t q) {
+    auto dup = [q](auto& v, std::size_t n) {
+        for (std::size_t k = 0; k < n; ++k) {
+            const auto t = v[q * n + k];
+            v.push_back(t);
+        }
+    };
+    dup(m.nrm, 3);
+    dup(m.col, 4);
+    dup(m.uv, 2);
+    dup(m.uv2, 2);
+    dup(m.turf, 4);
+}
+
+/// Вершина поверхности внутри клетки: место в долях клетки и нормаль.
+struct Node {
+    float x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 0;
+};
+bool cell_node(const float* d, Node& v) {
+    int mask = 0;
+    for (int k = 0; k < 8; ++k)
+        mask |= d[k] > 0 ? 1 << k : 0;
+    if (mask == 0 || mask == 255)
+        return false;
+    int n = 0;
+    for (int a = 0; a < 8; ++a)
+        for (int bit = 0; bit < 3; ++bit) {
+            const int b = a | (1 << bit);
+            if (b == a || ((mask >> a) & 1) == ((mask >> b) & 1))
+                continue;
+            const float t = d[a] / (d[a] - d[b]);
+            v.x += fl(a & 1) + (bit == 0 ? t : 0);
+            v.y += fl((a >> 1) & 1) + (bit == 1 ? t : 0);
+            v.z += fl(a >> 2) + (bit == 2 ? t : 0);
+            ++n;
+        }
+    v.x /= fl(n);
+    v.y /= fl(n);
+    v.z /= fl(n);
+    for (int k = 0; k < 4; ++k) {
+        v.nx += d[k * 2] - d[k * 2 + 1];
+        v.nz += d[k] - d[k + 4];
+        const int q = (k & 1) | ((k >> 1) << 2);
+        v.ny += d[q] - d[q + 2];
+    }
+    const float len = std::sqrt(v.nx * v.nx + v.ny * v.ny + v.nz * v.nz) + 1e-6F;
+    v.nx /= len;
+    v.ny /= len;
+    v.nz /= len;
+    return true;
+}
+
+/// Разгладить границы пород: доли травы, камня, песка и рыхлой земли усредняются с соседями.
+/// Вершины на краю куска не трогаем - они общие с соседним.
+void round_edges(MeshData& m, const std::vector<bool>& border) {
+    const std::size_t n = border.size();
+    std::vector<float> a(n * 4), sum(n * 4);
+    std::vector<float> cnt(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        a[i * 4] = m.uv[i * 2];
+        a[i * 4 + 1] = m.uv[i * 2 + 1];
+        a[i * 4 + 2] = m.uv2[i * 2];
+        a[i * 4 + 3] = m.uv2[i * 2 + 1];
+    }
+    for (int pass = 0; pass < 4; ++pass) {
+        std::fill(sum.begin(), sum.end(), 0.0F);
+        std::fill(cnt.begin(), cnt.end(), 0.0F);
+        for (std::size_t i = 0; i < m.idx.size(); i += 3)
+            for (std::size_t k = 0; k < 3; ++k) {
+                const auto p = static_cast<std::size_t>(m.idx[i + k]),
+                           q = static_cast<std::size_t>(m.idx[i + (k + 1) % 3]);
+                for (std::size_t j = 0; j < 4; ++j)
+                    sum[p * 4 + j] += a[q * 4 + j];
+                cnt[p] += 1;
+            }
+        for (std::size_t i = 0; i < n; ++i)
+            if (!border[i] && cnt[i] > 0)
+                for (std::size_t j = 0; j < 4; ++j)
+                    a[i * 4 + j] = 0.4F * a[i * 4 + j] + 0.6F * sum[i * 4 + j] / cnt[i];
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        m.uv[i * 2] = a[i * 4];
+        // Кристаллы (2) светятся целиком, их не размываем.
+        if (m.uv[i * 2 + 1] < 1.5F)
+            m.uv[i * 2 + 1] = std::min(a[i * 4 + 1], 1.4F);
+        m.uv2[i * 2] = a[i * 4 + 2];
+        m.uv2[i * 2 + 1] = a[i * 4 + 3];
+    }
+}
+
+/// Сшить вершины клеток гранями: C клеток по стороне, solid - твёрдая ли точка.
+template <int C, class S>
+void faces(MeshData& out, const std::vector<std::int32_t>& vert, S&& solid) {
+    auto at = [&](int x, int y, int z) {
+        return vert[static_cast<std::size_t>((y * C + z) * C + x)];
+    };
+    auto quad = [&](std::int32_t a, std::int32_t b, std::int32_t c, std::int32_t e, bool flip) {
+        if (a < 0 || b < 0 || c < 0 || e < 0)
+            return;
+        if (flip)
+            out.idx.insert(out.idx.end(), {a, c, b, a, e, c});
+        else
+            out.idx.insert(out.idx.end(), {a, b, c, a, c, e});
+    };
+    for (int y = 1; y < C; ++y)
+        for (int z = 1; z < C; ++z)
+            for (int x = 1; x < C; ++x) {
+                const bool s = solid(x, y, z);
+                if (s != solid(x + 1, y, z))
+                    quad(at(x, y - 1, z - 1), at(x, y, z - 1), at(x, y, z), at(x, y - 1, z), s);
+                if (s != solid(x, y + 1, z))
+                    quad(at(x - 1, y, z - 1), at(x - 1, y, z), at(x, y, z), at(x, y, z - 1), s);
+                if (s != solid(x, y, z + 1))
+                    quad(at(x - 1, y - 1, z), at(x, y - 1, z), at(x, y, z), at(x - 1, y, z), s);
+            }
+}
 
 } // namespace
 
@@ -77,7 +207,11 @@ Mat World::point_m(std::int32_t ix, std::int32_t iy, std::int32_t iz) const {
 void World::set_point(std::int32_t ix, std::int32_t iy, std::int32_t iz, float d, Mat m,
                       EditResult& r) {
     const ChunkKey k = chunk_of(ix, iy, iz);
+    // Первая правка куска: соседи тоже переходят на мелкую сетку, иначе на стыке видна ступенька.
+    const int ring = find(k) == nullptr ? 1 : 0;
     Edit& e = touch(k);
+    for (int i = 0; i < 27 * ring; ++i)
+        r.chunks.insert({k.x + i % 3 - 1, k.y + i / 9 - 1, k.z + (i / 3) % 3 - 1});
     const int lx = ix - k.x * CN, ly = iy - k.y * CN, lz = iz - k.z * CN;
     e.d[at(lx, ly, lz)] = pack_d(d);
     e.m[at(lx, ly, lz)] = m;
@@ -102,7 +236,7 @@ float World::density(float x, float y, float z) const {
 }
 Mat World::material(float x, float y, float z) const {
     const std::shared_lock lock(mutex_);
-    return point_m(near_point(x), near_point(y), near_point(z));
+    return plain(point_m(near_point(x), near_point(y), near_point(z)));
 }
 
 float World::surface_nl(float x, float z, float from) const {
@@ -125,6 +259,243 @@ float World::top(float x, float z) const {
     return surface_nl(x, z, gen_.height(x, z) + 9);
 }
 
+void World::Mix::add(Mat m, float w) {
+    all += w;
+    const Rgb c = material_color(m);
+    if (m == M_TURF) {
+        turf += w;
+    } else if (m == M_SAND) {
+        sand += w;
+    } else if (m == M_SNOW) {
+        snow += w;
+    } else if (m == M_LOOSE) {
+        heap += w;
+    } else if (material_hardness(m) > 0.3F) {
+        hard += w;
+        crystal += m == M_CRYSTAL ? w : 0;
+        vein += ore(m) ? w : 0;
+        rock = {rock.r + c.r * w, rock.g + c.g * w, rock.b + c.b * w};
+    } else {
+        mud += m == M_MUD ? w : 0;
+        soil_w += w;
+        soil = {soil.r + c.r * w, soil.g + c.g * w, soil.b + c.b * w};
+    }
+}
+
+void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
+                 float ny) const {
+    const float slope = 1 - ny, inv = 1 / std::max(q.all, 1e-6F);
+    const bool skin = std::fabs(c.height - y) < 1.1F;
+    const float top = (q.turf + q.mud) * inv, heap = q.heap * inv;
+    float sand = (q.sand + 2 * q.snow) * inv, hard = q.hard * inv, grass = 0;
+    // Трава красится отдельно от почвы, иначе на границе выходят грязные пятна.
+    const Rgb green = skin ? gen_.grass_color(x, z, c) : AVG_GRASS;
+    Rgb dune = AVG_SAND;
+    if (skin && c.biome == B_DESERT)
+        dune = green;
+    if (skin && q.natural && c.height < -0.3F && hard < 0.5F && q.mud * inv < 0.5F) {
+        // Дно: песок, на глубине зеленоватый.
+        const float t = smooth(-1.0F, -9.0F, c.height);
+        sand = 1;
+        dune = {lerp(0.957F, 0.66F, t), lerp(0.843F, 0.78F, t), lerp(0.584F, 0.60F, t)};
+    } else if (skin && c.lava > -900) {
+        hard = std::max(hard, top);
+    } else if (skin && c.biome == B_DESERT) {
+        sand = std::max(sand, top);
+    } else if (skin && q.snow <= 0 && top + (q.natural ? q.sand * inv : 0.0F) > 0.02F) {
+        // У нетронутой земли граница песка и травы - плавная линия по высоте над водой.
+        const float b = gen_.beach(x, z, c), share = q.natural ? 1.0F : top;
+        const float flat = smooth(0.48F, 0.20F, slope);
+        grass = flat * std::min(share, 1 - b);
+        // Обрывчик у пляжа - тоже песок, а не полоса голой земли.
+        sand = std::max(q.natural ? 0.0F : sand,
+                        share * std::min(1.0F, b + (1 - flat) * smooth(0.0F, 0.12F, b)));
+        if (c.rock > 0.2F)
+            hard = std::max(hard, Generator::cliff(c, slope));
+    }
+    Rgb col = q.soil_w > 0 ? Rgb{q.soil.r / q.soil_w, q.soil.g / q.soil_w, q.soil.b / q.soil_w}
+                           : material_color(M_DIRT);
+    const Rgb* avg = &AVG_SOIL;
+    if (hard > 0.5F) {
+        avg = &AVG_ROCK;
+        const Rgb base = q.hard > 0 ? Rgb{q.rock.r / q.hard, q.rock.g / q.hard, q.rock.b / q.hard}
+                                    : gen_.rock_color(x, z, c);
+        col = skin && q.natural && q.vein <= 0 ? gen_.rock_color(x, z, c) : base;
+        if (q.vein > 0) {
+            // Руда - вкрапления в камне: твёрдость больше единицы говорит шейдеру, где жила.
+            hard = 1 + 0.4F * q.vein / std::max(q.hard, 1e-6F);
+        }
+    } else if (sand > 0.5F) {
+        avg = &AVG_SAND;
+        col = dune;
+    } else if (heap > 0.5F) {
+        col = AVG_SOIL;
+    }
+    out.col.insert(out.col.end(), {clamp01(col.r / avg->r * 0.5F), clamp01(col.g / avg->g * 0.5F),
+                                   clamp01(col.b / avg->b * 0.5F),
+                                   clamp01((c.height - y) / 4)}); // последнее - глубина под дёрном
+    out.uv.insert(out.uv.end(), {grass, q.crystal * inv > 0.5F ? 2.0F : hard});
+    out.uv2.insert(out.uv2.end(), {sand, heap});
+    for (const float v :
+         {green.r / AVG_GRASS.r, green.g / AVG_GRASS.g, green.b / AVG_GRASS.b, 2.0F})
+        out.turf.push_back(static_cast<std::uint8_t>(clamp01(v * 0.5F) * 255));
+}
+
+/// Перекопанный кусок: сетка вдвое мельче, а плотность и породы сглажены - края ям и куч круглые.
+void World::mesh_fine(MeshData& out, ChunkKey key) const {
+    constexpr int P = CN + 4; // крупные точки от -2 до CN+1
+    constexpr int F = 2 * CN + 2; // мелкие: через полклетки, с запасом в одну
+    constexpr int C = F - 1;
+    const std::int32_t bx = key.x * CN - 2, by = key.y * CN - 2, bz = key.z * CN - 2;
+    std::vector<Column> cols(P * P);
+    for (int z = 0; z < P; ++z)
+        for (int x = 0; x < P; ++x)
+            cols[static_cast<std::size_t>(z * P + x)] =
+                gen_.column(fl(bx + x) * VOX, fl(bz + z) * VOX);
+    std::vector<float> den(P * P * P);
+    std::vector<std::uint8_t> mat(P * P * P, 255);
+    auto id = [](int x, int y, int z) { return static_cast<std::size_t>((y * P + z) * P + x); };
+    {
+        const std::shared_lock lock(mutex_);
+        const Edit* near[27];
+        for (int i = 0; i < 27; ++i)
+            near[i] = find({key.x + i % 3 - 1, key.y + i / 9 - 1, key.z + (i / 3) % 3 - 1});
+        auto side = [](int v) { return v < 2 ? 0 : v >= CN + 2 ? 2 : 1; };
+        for (int y = 0; y < P; ++y)
+            for (int z = 0; z < P; ++z)
+                for (int x = 0; x < P; ++x) {
+                    const Edit* e = near[side(y) * 9 + side(z) * 3 + side(x)];
+                    if (e == nullptr)
+                        continue;
+                    const std::size_t q =
+                        at((x + CN - 2) % CN, (y + CN - 2) % CN, (z + CN - 2) % CN);
+                    den[id(x, y, z)] = static_cast<float>(e->d[q]) / QD;
+                    mat[id(x, y, z)] = e->m[q];
+                }
+    }
+    for (int z = 0; z < P; ++z)
+        for (int x = 0; x < P; ++x)
+            for (int y = 0; y < P; ++y)
+                if (mat[id(x, y, z)] == 255)
+                    den[id(x, y, z)] = std::clamp(
+                        gen_.density(fl(bx + x) * VOX, fl(by + y) * VOX, fl(bz + z) * VOX,
+                                     cols[static_cast<std::size_t>(z * P + x)]),
+                        -127 / QD, 127 / QD);
+    // Мелкая точка i стоит в (i + 3) / 2 крупных. Веса квадратичного сплайна: на целой точке
+    // 1/8, 3/4, 1/8, посередине 1/2 и 1/2.
+    int k0[F];
+    float w0[F][3];
+    for (int i = 0; i < F; ++i) {
+        const int u = i + 3;
+        const bool whole = u % 2 == 0;
+        k0[i] = whole ? u / 2 - 1 : u / 2;
+        w0[i][0] = whole ? 0.125F : 0.5F;
+        w0[i][1] = whole ? 0.75F : 0.5F;
+        w0[i][2] = whole ? 0.125F : 0.0F;
+    }
+    auto blend = [&](int i, auto&& get) {
+        float v = w0[i][0] * get(k0[i]) + w0[i][1] * get(k0[i] + 1);
+        return w0[i][2] > 0 ? v + w0[i][2] * get(k0[i] + 2) : v;
+    };
+    std::vector<float> a(P * P * F), b(P * F * F), fine(F * F * F);
+    for (int y = 0; y < P; ++y)
+        for (int z = 0; z < P; ++z)
+            for (int x = 0; x < F; ++x)
+                a[static_cast<std::size_t>((y * P + z) * F + x)] =
+                    blend(x, [&](int k) { return den[id(k, y, z)]; });
+    for (int y = 0; y < P; ++y)
+        for (int z = 0; z < F; ++z)
+            for (int x = 0; x < F; ++x)
+                b[static_cast<std::size_t>((y * F + z) * F + x)] = blend(
+                    z, [&](int k) { return a[static_cast<std::size_t>((y * P + k) * F + x)]; });
+    auto fid = [](int x, int y, int z) { return static_cast<std::size_t>((y * F + z) * F + x); };
+    for (int y = 0; y < F; ++y)
+        for (int z = 0; z < F; ++z)
+            for (int x = 0; x < F; ++x)
+                fine[fid(x, y, z)] = blend(
+                    y, [&](int k) { return b[static_cast<std::size_t>((k * F + z) * F + x)]; });
+    std::vector<bool> border;
+    std::vector<std::array<std::int8_t, 3>> side; // у какого края куска стоит вершина
+    std::vector<std::int32_t> vert(C * C * C, -1);
+    auto cid = [](int x, int y, int z) { return static_cast<std::size_t>((y * C + z) * C + x); };
+    auto spline = [](float v) {
+        v = std::fabs(v);
+        return v < 0.5F ? 0.75F - v * v : v < 1.5F ? 0.5F * (1.5F - v) * (1.5F - v) : 0.0F;
+    };
+    for (int y = 0; y < C; ++y)
+        for (int z = 0; z < C; ++z)
+            for (int x = 0; x < C; ++x) {
+                float d[8];
+                for (int k = 0; k < 8; ++k)
+                    d[k] = fine[fid(x + (k & 1), y + ((k >> 1) & 1), z + (k >> 2))];
+                Node v;
+                if (!cell_node(d, v))
+                    continue;
+                // Место в крупных точках; породы берём чуть глубже поверхности.
+                const float ux = (fl(x) + v.x + 3) * 0.5F, uy = (fl(y) + v.y + 3) * 0.5F,
+                            uz = (fl(z) + v.z + 3) * 0.5F;
+                const float wx = (fl(bx) + ux) * VOX, wy = (fl(by) + uy) * VOX,
+                            wz = (fl(bz) + uz) * VOX;
+                const float sx = ux - v.nx * 0.35F, sy = uy - v.ny * 0.35F, sz = uz - v.nz * 0.35F;
+                const int ix = std::clamp(static_cast<int>(std::lround(sx)), 1, P - 2),
+                          iy = std::clamp(static_cast<int>(std::lround(sy)), 1, P - 2),
+                          iz = std::clamp(static_cast<int>(std::lround(sz)), 1, P - 2);
+                Mix q;
+                q.natural = false;
+                for (int j = iy - 1; j <= iy + 1; ++j)
+                    for (int k = iz - 1; k <= iz + 1; ++k)
+                        for (int i = ix - 1; i <= ix + 1; ++i) {
+                            const std::size_t p = id(i, j, k);
+                            const float w =
+                                spline(fl(i) - sx) * spline(fl(j) - sy) * spline(fl(k) - sz);
+                            if (den[p] <= 0 || w < 0.002F)
+                                continue;
+                            q.add(mat[p] != 255
+                                      ? static_cast<Mat>(mat[p])
+                                      : gen_.material(fl(bx + i) * VOX, fl(by + j) * VOX,
+                                                      fl(bz + k) * VOX,
+                                                      cols[static_cast<std::size_t>(k * P + i)]),
+                                  w);
+                        }
+                vert[cid(x, y, z)] = static_cast<std::int32_t>(out.pos.size() / 3);
+                out.pos.insert(out.pos.end(), {wx - fl(key.x) * CHUNK, wy - fl(key.y) * CHUNK,
+                                               wz - fl(key.z) * CHUNK});
+                out.nrm.insert(out.nrm.end(), {v.nx, v.ny, v.nz});
+                auto end = [](int i) {
+                    return static_cast<std::int8_t>(i == 0 ? -1 : i == C - 1 ? 1 : 0);
+                };
+                side.push_back({end(x), end(y), end(z)});
+                border.push_back(x == 0 || y == 0 || z == 0 || x == C - 1 || y == C - 1 ||
+                                 z == C - 1);
+                look(out, q, cols[static_cast<std::size_t>(iz * P + ix)], wx, wy, wz, v.ny);
+            }
+    faces<C>(out, vert, [&](int x, int y, int z) { return fine[fid(x, y, z)] > 0; });
+    round_edges(out, border);
+    // Кромка наружу и чуть вглубь: мелкая сетка начинается на 12 см позже крупной соседней,
+    // и без неё между кусками видна щель.
+    std::map<std::pair<std::int32_t, std::int32_t>, bool> open;
+    for (std::size_t i = 0; i < out.idx.size(); i += 3)
+        for (std::size_t k = 0; k < 3; ++k) {
+            const std::int32_t p = out.idx[i + k], q = out.idx[i + (k + 1) % 3];
+            if (open.erase({q, p}) == 0)
+                open[{p, q}] = true;
+        }
+    for (const auto& [e, unused] : open) {
+        const auto base = static_cast<std::int32_t>(out.pos.size() / 3);
+        for (const std::int32_t v : {e.first, e.second}) {
+            const auto q = static_cast<std::size_t>(v);
+            for (std::size_t k = 0; k < 3; ++k) {
+                const float t = out.pos[q * 3 + k] +
+                                0.30F * fl(side[q][k]) * (1 - std::fabs(out.nrm[q * 3 + k]));
+                out.pos.push_back(t - out.nrm[q * 3 + k] * 0.012F);
+            }
+            copy_tail(out, q);
+        }
+        out.idx.insert(out.idx.end(), {e.first, base, e.second, e.second, base, base + 1, e.first,
+                                       e.second, base, e.second, base + 1, base});
+    }
+}
+
 MeshData World::build_chunk(ChunkKey key) const {
     constexpr int P = CN + 2; // точки от -1 до CN
     MeshData out;
@@ -137,175 +508,70 @@ MeshData World::build_chunk(ChunkKey key) const {
                 gen_.column(fl(bx + x) * VOX, fl(bz + z) * VOX);
             hi = std::max(hi, cols[static_cast<std::size_t>(z * P + x)].height);
         }
-    std::vector<float> den(P * P * P);
-    std::vector<std::uint8_t> mat(P * P * P, 255);
-    auto id = [](int x, int y, int z) { return static_cast<std::size_t>((y * P + z) * P + x); };
-    bool any_edit = false;
+    bool fine = false;
     {
         const std::shared_lock lock(mutex_);
-        const Edit* near[27];
-        for (int i = 0; i < 27; ++i) {
-            near[i] = find({key.x + i % 3 - 1, key.y + i / 9 - 1, key.z + (i / 3) % 3 - 1});
-            any_edit = any_edit || near[i] != nullptr;
-        }
-        if (!any_edit && hi + 4 < fl(by) * VOX)
-            return out;
-        if (any_edit)
-            for (int y = 0; y < P; ++y)
-                for (int z = 0; z < P; ++z)
-                    for (int x = 0; x < P; ++x) {
-                        const int cx = x == 0       ? 0
-                                       : x == P - 1 ? 2
-                                                    : 1,
-                                  cy = y == 0       ? 0
-                                       : y == P - 1 ? 2
-                                                    : 1,
-                                  cz = z == 0       ? 0
-                                       : z == P - 1 ? 2
-                                                    : 1;
-                        const Edit* e = near[cy * 9 + cz * 3 + cx];
-                        if (e == nullptr)
-                            continue;
-                        const std::size_t q =
-                            at((x + CN - 1) % CN, (y + CN - 1) % CN, (z + CN - 1) % CN);
-                        den[id(x, y, z)] = static_cast<float>(e->d[q]) / QD;
-                        mat[id(x, y, z)] = e->m[q];
-                    }
+        bool any_edit = false;
+        for (int i = 0; i < 27; ++i)
+            any_edit = any_edit || find({key.x + i % 3 - 1, key.y + i / 9 - 1,
+                                         key.z + (i / 3) % 3 - 1}) != nullptr;
+        fine = any_edit;
     }
+    if (fine) {
+        mesh_fine(out, key);
+        return out;
+    }
+    if (hi + 4 < fl(by) * VOX)
+        return out;
+    std::vector<float> den(P * P * P);
+    auto id = [](int x, int y, int z) { return static_cast<std::size_t>((y * P + z) * P + x); };
     bool pos = false, neg = false;
     for (int z = 0; z < P; ++z)
-        for (int x = 0; x < P; ++x) {
-            const Column& c = cols[static_cast<std::size_t>(z * P + x)];
+        for (int x = 0; x < P; ++x)
             for (int y = 0; y < P; ++y) {
-                const std::size_t q = id(x, y, z);
-                if (mat[q] == 255)
-                    den[q] = gen_.density(fl(bx + x) * VOX, fl(by + y) * VOX, fl(bz + z) * VOX, c);
-                (den[q] > 0 ? pos : neg) = true;
+                const float d = gen_.density(fl(bx + x) * VOX, fl(by + y) * VOX, fl(bz + z) * VOX,
+                                             cols[static_cast<std::size_t>(z * P + x)]);
+                den[id(x, y, z)] = d;
+                (d > 0 ? pos : neg) = true;
             }
-        }
     if (!pos || !neg)
         return out;
     constexpr int C = CN + 1;
     std::vector<std::int32_t> vert(C * C * C, -1);
-    auto cid = [](int x, int y, int z) { return static_cast<std::size_t>((y * C + z) * C + x); };
     for (int y = 0; y < C; ++y)
         for (int z = 0; z < C; ++z)
             for (int x = 0; x < C; ++x) {
                 float d[8];
-                int mask = 0;
-                for (int k = 0; k < 8; ++k) {
-                    d[k] = den[id(x + (k & 1), y + ((k >> 1) & 1), z + (k >> 2))];
-                    if (d[k] > 0)
-                        mask |= 1 << k;
-                }
-                if (mask == 0 || mask == 255)
-                    continue;
-                float px = 0, py = 0, pz = 0;
-                int n = 0;
-                for (int a = 0; a < 8; ++a)
-                    for (int bit = 0; bit < 3; ++bit) {
-                        const int b = a | (1 << bit);
-                        if (b == a || ((mask >> a) & 1) == ((mask >> b) & 1))
-                            continue;
-                        const float t = d[a] / (d[a] - d[b]);
-                        px += fl(a & 1) + (bit == 0 ? t : 0);
-                        py += fl((a >> 1) & 1) + (bit == 1 ? t : 0);
-                        pz += fl(a >> 2) + (bit == 2 ? t : 0);
-                        ++n;
-                    }
-                const float inv = 1.0F / fl(n);
-                px *= inv;
-                py *= inv;
-                pz *= inv;
-                float gx = 0, gy = 0, gz = 0;
-                for (int k = 0; k < 4; ++k) {
-                    gx += d[k * 2] - d[k * 2 + 1];
-                    gz += d[k] - d[k + 4];
-                    const int q = (k & 1) | ((k >> 1) << 2);
-                    gy += d[q] - d[q + 2];
-                }
-                const float len = std::sqrt(gx * gx + gy * gy + gz * gz) + 1e-6F;
-                gx /= len;
-                gy /= len;
-                gz /= len;
-                const float wx = (fl(bx + x) + px) * VOX, wy = (fl(by + y) + py) * VOX,
-                            wz = (fl(bz + z) + pz) * VOX;
-                // Материал - у самой «крепкой» из твёрдых вершин клетки, ближней к поверхности.
-                float best = 1e9F;
-                int bk = 0;
                 for (int k = 0; k < 8; ++k)
-                    if (d[k] > 0 && d[k] < best) {
-                        best = d[k];
+                    d[k] = den[id(x + (k & 1), y + ((k >> 1) & 1), z + (k >> 2))];
+                Node v;
+                if (!cell_node(d, v))
+                    continue;
+                // Порода - у твёрдой вершины клетки, ближней к поверхности.
+                int bk = -1;
+                for (int k = 0; k < 8; ++k)
+                    if (d[k] > 0 && (bk < 0 || d[k] < d[bk]))
                         bk = k;
-                    }
                 const int mx = x + (bk & 1), my = y + ((bk >> 1) & 1), mz = z + (bk >> 2);
                 const Column& c = cols[static_cast<std::size_t>(mz * P + mx)];
-                const std::uint8_t em = mat[id(mx, my, mz)];
-                const Mat m = em != 255 ? static_cast<Mat>(em)
-                                        : gen_.material(fl(bx + mx) * VOX, fl(by + my) * VOX,
-                                                        fl(bz + mz) * VOX, c);
-                const bool skin =
-                    std::fabs(c.height - wy) < 1.1F &&
-                    (m == M_TURF || m == M_SNOW || m == M_MUD ||
-                     (em == 255 && (m == M_SAND || m == M_STONE || m == M_GRAVEL || m == M_CLAY ||
-                                    m == M_LIMESTONE || m == M_BASALT)));
-                Rgb col;
-                const float var = 1 + 0.09F * noise3(wx * 1.3F, wy * 1.9F, wz * 1.3F, 77);
-                if (skin) {
-                    col = gen_.ground_color(wx, wz, c, 1 - gy);
-                } else {
-                    col = material_color(m);
-                    if (m == M_DIRT) {
-                        const float t = smooth(0.4F, 1.6F, c.height - wy);
-                        const Rgb deep{0.62F, 0.45F, 0.29F};
-                        col = {lerp(col.r * 0.80F, deep.r, t), lerp(col.g * 0.80F, deep.g, t),
-                               lerp(col.b * 0.80F, deep.b, t)};
-                    }
-                    if (m == M_COPPER || m == M_TIN || m == M_IRON || m == M_GOLD || m == M_COAL ||
-                        m == M_SULFUR || m == M_SALTPETER || m == M_CRYSTAL) {
-                        // Руда - вкрапления в камне.
-                        const float t =
-                            smooth(-0.15F, 0.25F, noise3(wx * 2.3F, wy * 2.3F, wz * 2.3F, 78));
-                        const Rgb s =
-                            material_color(m == M_SULFUR || m == M_CRYSTAL ? M_BASALT : M_STONE);
-                        col = {lerp(s.r, col.r, t), lerp(s.g, col.g, t), lerp(s.b, col.b, t)};
-                    }
-                }
-                vert[cid(x, y, z)] = static_cast<std::int32_t>(out.pos.size() / 3);
+                Mix q;
+                q.add(gen_.material(fl(bx + mx) * VOX, fl(by + my) * VOX, fl(bz + mz) * VOX, c), 1);
+                const float wx = (fl(bx + x) + v.x) * VOX, wy = (fl(by + y) + v.y) * VOX,
+                            wz = (fl(bz + z) + v.z) * VOX;
+                vert[static_cast<std::size_t>((y * C + z) * C + x)] =
+                    static_cast<std::int32_t>(out.pos.size() / 3);
                 out.pos.insert(out.pos.end(), {wx - fl(key.x) * CHUNK, wy - fl(key.y) * CHUNK,
                                                wz - fl(key.z) * CHUNK});
-                out.nrm.insert(out.nrm.end(), {gx, gy, gz});
-                out.col.insert(out.col.end(), {clamp01(col.r * var), clamp01(col.g * var),
-                                               clamp01(col.b * var), 1.0F});
-                const float hard = material_hardness(m) > 0.3F ? 1.0F : 0.0F;
-                const float grass =
-                    skin && m == M_TURF && c.biome != B_DESERT
-                        ? smooth(1.5F, 2.3F, c.height) * smooth(0.40F, 0.28F, 1 - gy)
-                        : 0.0F;
-                out.uv.insert(out.uv.end(), {grass, m == M_CRYSTAL ? 2.0F : hard});
+                out.nrm.insert(out.nrm.end(), {v.nx, v.ny, v.nz});
+                look(out, q, c, wx, wy, wz, v.ny);
             }
-    auto quad = [&](std::int32_t a, std::int32_t b, std::int32_t c, std::int32_t e, bool flip) {
-        if (a < 0 || b < 0 || c < 0 || e < 0)
-            return;
-        if (flip)
-            out.idx.insert(out.idx.end(), {a, c, b, a, e, c});
-        else
-            out.idx.insert(out.idx.end(), {a, b, c, a, c, e});
-    };
-    for (int y = 1; y < C; ++y)
-        for (int z = 1; z < C; ++z)
-            for (int x = 1; x < C; ++x) {
-                const bool s = den[id(x, y, z)] > 0;
-                if (s != (den[id(x + 1, y, z)] > 0))
-                    quad(vert[cid(x, y - 1, z - 1)], vert[cid(x, y, z - 1)], vert[cid(x, y, z)],
-                         vert[cid(x, y - 1, z)], s);
-                if (s != (den[id(x, y + 1, z)] > 0))
-                    quad(vert[cid(x - 1, y, z - 1)], vert[cid(x - 1, y, z)], vert[cid(x, y, z)],
-                         vert[cid(x, y, z - 1)], s);
-                if (s != (den[id(x, y, z + 1)] > 0))
-                    quad(vert[cid(x - 1, y - 1, z)], vert[cid(x, y - 1, z)], vert[cid(x, y, z)],
-                         vert[cid(x - 1, y, z)], s);
-            }
+    faces<C>(out, vert, [&](int x, int y, int z) { return den[id(x, y, z)] > 0; });
+    std::vector<bool> border(out.pos.size() / 3);
+    for (std::size_t i = 0; i < border.size(); ++i)
+        for (std::size_t k = 0; k < 3; ++k)
+            border[i] =
+                border[i] || out.pos[i * 3 + k] < 0.05F || out.pos[i * 3 + k] > CHUNK - VOX - 0.05F;
+    round_edges(out, border);
     return out;
 }
 
@@ -333,12 +599,10 @@ MeshData World::build_far(float x0, float z0, float size, int res) const {
             const float ny = 1 / len;
             out.pos.insert(out.pos.end(), {fl(i) * step, c.height - 0.35F, fl(j) * step});
             out.nrm.insert(out.nrm.end(), {gx, ny, gz});
-            const Rgb g = gen_.ground_color(x0 + fl(i) * step, z0 + fl(j) * step, c, 1 - ny);
-            out.col.insert(out.col.end(), {clamp01(g.r), clamp01(g.g), clamp01(g.b), 1.0F});
-            out.uv.insert(out.uv.end(), {c.biome != B_DESERT ? smooth(1.5F, 2.3F, c.height) *
-                                                                   smooth(0.40F, 0.28F, 1 - ny)
-                                                             : 0.0F,
-                                         0.0F});
+            const float x = x0 + fl(i) * step, z = z0 + fl(j) * step;
+            Mix q;
+            q.add(gen_.material(x, c.height - 0.2F, z, c), 1);
+            look(out, q, c, x, c.height, z, ny);
         }
     for (int j = 0; j < res; ++j)
         for (int i = 0; i < res; ++i) {
@@ -352,18 +616,7 @@ MeshData World::build_far(float x0, float z0, float size, int res) const {
             const auto q = static_cast<std::size_t>(v);
             out.pos.insert(out.pos.end(), {out.pos[q * 3], out.pos[q * 3 + 1] - step * 0.6F - 1,
                                            out.pos[q * 3 + 2]});
-            for (std::size_t k = 0; k < 3; ++k) {
-                const float t = out.nrm[q * 3 + k];
-                out.nrm.push_back(t);
-            }
-            for (std::size_t k = 0; k < 4; ++k) {
-                const float t = out.col[q * 4 + k];
-                out.col.push_back(t);
-            }
-            for (std::size_t k = 0; k < 2; ++k) {
-                const float t = out.uv[q * 2 + k];
-                out.uv.push_back(t);
-            }
+            copy_tail(out, q);
         }
         out.idx.insert(out.idx.end(), {a, base, b, b, base, base + 1});
     };
@@ -425,7 +678,7 @@ EditResult World::dig(Vec3 p, float r, float max_hard, float squash) {
                 }
                 const float occ_old = clamp01(old / VOX + 0.5F),
                             occ_new = clamp01(now / VOX + 0.5F);
-                out.removed[m] += (occ_old - occ_new) * VOX * VOX * VOX;
+                out.removed[plain(m)] += (occ_old - occ_new) * VOX * VOX * VOX;
                 set_point(x, y, z, now, m, out);
             }
     for (std::int32_t z = z0 + 1; z < z1; ++z)
@@ -439,6 +692,8 @@ EditResult World::dig(Vec3 p, float r, float max_hard, float squash) {
 
 EditResult World::pour(Vec3 p, float volume, Mat m) {
     EditResult out;
+    if (m == M_DIRT)
+        m = M_LOOSE;
     const std::unique_lock lock(mutex_);
     std::map<std::pair<std::int32_t, std::int32_t>, std::pair<float, float>> cols; // было, стало
     auto col = [&](std::int32_t x, std::int32_t z) -> std::pair<float, float>& {
@@ -506,13 +761,13 @@ EditResult World::pack(Vec3 p, float r) {
             Mat m = point_m(x, iy, z);
             if (point_d(x, iy, z) <= 0)
                 m = point_m(x, iy - 1, z);
-            if (m != M_DIRT && m != M_TILLED && m != M_SAND && m != M_CLAY && m != M_GRAVEL &&
-                m != M_SNOW)
+            if (m != M_DIRT && m != M_LOOSE && m != M_TILLED && m != M_SAND && m != M_CLAY &&
+                m != M_GRAVEL && m != M_SNOW)
                 continue;
             const float down = 0.07F * (1 - d / r);
             for (std::int32_t y = iy - 2; y <= iy + 2; ++y)
                 set_point(x, y, z, point_d(x, y, z) - down,
-                          y > iy - 2 && m == M_DIRT ? M_PACKED : point_m(x, y, z), out);
+                          y > iy - 2 && plain(m) == M_DIRT ? M_PACKED : point_m(x, y, z), out);
         }
     return out;
 }
@@ -562,7 +817,7 @@ Roof World::roof(Vec3 p) const {
     const float level = std::max(up - 1.1F, fy + 0.9F);
     out = {true, p.x, up,
            p.z,  99,  0,
-           th,   fy,  point_m(near_point(p.x), near_point(up), near_point(p.z))};
+           th,   fy,  plain(point_m(near_point(p.x), near_point(up), near_point(p.z)))};
     for (int k = 0; k < 4; ++k) {
         const float a = 0.7853982F * fl(k), dx = std::cos(a), dz = std::sin(a);
         float s = 0;
@@ -625,26 +880,90 @@ std::vector<ChunkKey> World::flood(float x, float z, float r) {
 }
 
 std::vector<WaterQuad> World::water_tile(std::int32_t cx, std::int32_t cz) const {
+    constexpr int N = 16, R = 5; // R - на сколько метров вода может заходить на отмель
     std::vector<WaterQuad> out;
     const std::shared_lock lock(mutex_);
-    float h[9][9];
-    for (int j = 0; j < 9; ++j)
-        for (int i = 0; i < 9; ++i)
-            h[j][i] = gen_.height(fl(cx * 16 + i * 2), fl(cz * 16 + j * 2));
-    for (int j = 0; j < 8; ++j)
-        for (int i = 0; i < 8; ++i) {
-            const float lo = std::min({h[j][i], h[j][i + 1], h[j + 1][i], h[j + 1][i + 1]});
-            float level = lo < 0.05F ? 0.0F : -1000.0F;
-            for (int k = 0; k < 4; ++k) {
-                const auto it =
-                    wet_.find({cx * 16 + i * 2 + (k & 1), 0, cz * 16 + j * 2 + (k >> 1)});
-                if (it != wet_.end())
-                    level = std::max(level, it->second);
+    bool touched = false;
+    for (const auto& [k, e] : edits_)
+        touched = touched || (std::abs(k.x - cx) < 2 && std::abs(k.z - cz) < 2);
+    // Уровень в клетках метр на метр, с запасом на соседей.
+    std::array<float, (N + 2 * R) * (N + 2 * R)> wet{};
+    float top_level = -1000;
+    for (int j = 0; j < N + 2 * R; ++j)
+        for (int i = 0; i < N + 2 * R; ++i) {
+            const float v = level_nl(cx * N + i - R, cz * N + j - R);
+            wet[static_cast<std::size_t>(j * (N + 2 * R) + i)] = v;
+            top_level = std::max(top_level, v);
+        }
+    if (top_level < -900)
+        return out;
+    auto bottom = [&](float x, float z) {
+        const float h = gen_.height(x, z);
+        return touched ? surface_nl(x, z, h + 9) : h;
+    };
+    // У берега клетка полметра: линия пены выходит плавной.
+    bool shore = false;
+    for (int j = 0; j <= N; j += 2)
+        for (int i = 0; i <= N; i += 2) {
+            const float h = gen_.height(fl(cx * N + i), fl(cz * N + j));
+            shore = shore || (h > top_level - 1.2F && h < top_level + 0.8F);
+        }
+    const int cut = shore || touched ? 2 : 1, n = N * cut;
+    const float size = 1.0F / fl(cut);
+    std::vector<float> bed(static_cast<std::size_t>((n + 1) * (n + 1)));
+    for (int j = 0; j <= n; ++j)
+        for (int i = 0; i <= n; ++i)
+            bed[static_cast<std::size_t>(j * (n + 1) + i)] =
+                bottom(fl(cx * N) + fl(i) * size, fl(cz * N) + fl(j) * size);
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const int ci = i / cut, cj = j / cut;
+            const auto near = [&](int a, int b) {
+                return wet[static_cast<std::size_t>((cj + b + R) * (N + 2 * R) + ci + a + R)];
+            };
+            float level = near(0, 0);
+            for (int r = 1; r <= R && level < -900; ++r) {
+                for (int k = -r; k <= r; ++k)
+                    level = std::max({level, near(k, -r), near(k, r), near(-r, k), near(r, k)});
+                // Дальше метра вода заходит только на мель: сухая яма у берега остаётся сухой.
+                const float b = bed[static_cast<std::size_t>(j * (n + 1) + i)];
+                if (r > 1 && level > -900 && level - b > 0.35F) {
+                    level = -1000;
+                    break;
+                }
             }
-            if (level > -900)
-                out.push_back(
-                    {fl(cx * 16 + i * 2), fl(cz * 16 + j * 2), level,
-                     level - (h[j][i] + h[j][i + 1] + h[j + 1][i] + h[j + 1][i + 1]) * 0.25F});
+            if (level < -900 && gen_.version() > 1) {
+                // Широкая отмель: море лежит на ней сколько угодно далеко от глубины.
+                for (int k = 0; k < 4 && level < -900; ++k) {
+                    const float px = fl(cx * N) + fl(i + (k & 1)) * size,
+                                pz = fl(cz * N) + fl(j + (k >> 1)) * size, h = gen_.height(px, pz);
+                    const float b =
+                        bed[static_cast<std::size_t>((j + (k >> 1)) * (n + 1) + i + (k & 1))];
+                    if (h < 0.06F && std::fabs(h - b) < 0.12F)
+                        level = 0;
+                }
+            }
+            if (level < -900)
+                continue;
+            WaterQuad q{fl(cx * N) + fl(i) * size, fl(cz * N) + fl(j) * size, level, size, {}, {}};
+            float most = -1000;
+            for (int k = 0; k < 4; ++k) {
+                const int u = i + (k & 1), v = j + (k >> 1);
+                const auto at = [&](int p, int q2) {
+                    return bed[static_cast<std::size_t>(std::clamp(q2, 0, n) * (n + 1) +
+                                                        std::clamp(p, 0, n))];
+                };
+                const float d = level - at(u, v);
+                // Уклон дна переводит глубину в метры до кромки: полосы у берега ровной ширины.
+                const float gx = (at(u + 1, v) - at(u - 1, v)) / (2 * size),
+                            gz = (at(u, v + 1) - at(u, v - 1)) / (2 * size);
+                q.depth[static_cast<std::size_t>(k)] = d;
+                q.shore[static_cast<std::size_t>(k)] =
+                    std::clamp(d / std::max(0.05F, std::sqrt(gx * gx + gz * gz)), -9.0F, 30.0F);
+                most = std::max(most, d);
+            }
+            if (most > -0.12F)
+                out.push_back(q);
         }
     return out;
 }
@@ -662,7 +981,8 @@ std::vector<float> World::grass(std::int32_t cx, std::int32_t cz, int count) con
         const float r = hash01(cx, cz, i * 5 + 2, gen_.seed() + 90),
                     a = 6.2831853F * hash01(cx, cz, i * 5 + 3, gen_.seed() + 90);
         const Column c = gen_.column(x, z);
-        if (c.height < 1.15F || c.biome == B_DESERT || c.biome == B_TUNDRA || c.biome == B_BEACH)
+        if (c.height < (gen_.version() > 1 ? 0.35F : 1.15F) || c.biome == B_DESERT ||
+            c.biome == B_TUNDRA || c.biome == B_BEACH)
             continue;
         const float thick = 0.62F + 0.5F * noise2(x / 6, z / 6, gen_.seed() + 91) - c.rock * 0.6F -
                             (c.biome == B_TAIGA || c.biome == B_FOREST ? 0.12F : 0.0F);
@@ -680,12 +1000,18 @@ std::vector<float> World::grass(std::int32_t cx, std::int32_t cz, int count) con
                 continue;
         } else if (gen_.density(x, y - 0.6F, z, c) < 0)
             continue;
-        const Rgb g = gen_.ground_color(x, z, c, 0);
-        const float s = (0.75F + 0.6F * r) *
+        if (gen_.beach(x, z, c) > 0.36F)
+            continue;
+        // Кустики растут островками, между ними чистая земля.
+        if (noise2(x / 4.2F, z / 4.2F, gen_.seed() + 93) < 0.10F)
+            continue;
+        const Rgb g = gen_.grass_color(x, z, c);
+        const float s = (0.75F + 0.75F * r) *
                         (c.biome == B_SAVANNA || c.biome == B_JUNGLE ? 1.35F : 1.0F),
-                    cs = std::cos(a) * s, sn = std::sin(a) * s, k = 1.16F;
-        out.insert(out.end(), {cs, 0, sn, x, 0, s, 0, y, -sn, 0, cs, z, g.r * k, g.g * k * 1.03F,
-                               g.b * k * 0.9F, 1});
+                    cs = std::cos(a) * s, sn = std::sin(a) * s;
+        out.insert(out.end(),
+                   {cs, 0, sn, x, 0, s, 0, y, -sn, 0, cs, z, lerp(1.0F, g.r / AVG_GRASS.r, 0.8F),
+                    lerp(1.0F, g.g / AVG_GRASS.g, 0.8F), lerp(1.0F, g.b / AVG_GRASS.b, 0.8F), 1});
     }
     return out;
 }

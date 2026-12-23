@@ -27,14 +27,14 @@ func st() -> Dictionary:
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
-	draw_style_box(Kit.box(Color(1, 1, 1, 0.13 if picked else 0.07), 15, 0, 3 if picked else 2 if mark else 0, Kit.AC if picked else Color(Kit.IV, 0.28)), r)
+	draw_style_box(Kit.wood("cell_on" if picked else "cell" if mark or not st().is_empty() else "cell_dim", 0), r)
 	var q := st()
 	if not q.is_empty():
 		Pad.item(self, q, r)
 	elif ghost != "":
-		Kit.icon(self, ghost, r.get_center(), size.x * 0.55, Color(Kit.IV, 0.22))
+		Kit.icon(self, ghost, r.get_center(), size.x * 0.55, Color(Kit.BROWN, 0.35))
 	if hint != "" and q.is_empty():
-		draw_string(Kit.font(), Vector2(0, size.y - 9), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color(Kit.IV, 0.45))
+		draw_string(Kit.font(), Vector2(0, size.y - 9), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color(Kit.BROWN, 0.8) if mark else Color(Kit.IV, 0.75))
 
 
 func _gui_input(e: InputEvent) -> void:

@@ -44,13 +44,23 @@ func run(t: Node, seed_v: int) -> void:
 		G.sky.rain = 0.0
 		await t.put(p + Vector3(0, 1.0, 0))
 		await t.sec(5.0)
-		P.global_position.y = G.world.top(p.x, p.z) + 0.3
+		# Не внутри дерева: сдвигаемся на свободное место.
+		for i in 40:
+			var q: Vector3 = t.ground(p.x + sin(i * 2.4) * i * 0.4, p.z + cos(i * 2.4) * i * 0.4)
+			var near := 1e9
+			for k: Vector2i in G.flora._near:
+				for it: Dictionary in G.flora._near[k].items:
+					if FloraDefs.LIST[it.k].t in ["tree", "rock", "bush", "berry"]:
+						near = minf(near, G.flat(it.p - q).length())
+			if near > 3.6 or i == 39:
+				P.global_position = q + Vector3(0, 0.3, 0)
+				break
 		P.yaw = G.game._nice_yaw(p)
 		P.pitch = -0.06
 		await t.sec(1.0)
 		print(b, " ", p, " t=", snappedf(G.sky.temperature(p), 0.1))
 		t.stats()
-		await t.shot("t_%s" % (names[b] if b is int else b), 0.6)
+		await t.shot("t_%s" % (names[b] if b is int else b))
 	if under != Vector3.ZERO:
 		await t.put(under + Vector3(0, 2.0, 0))
 		await t.sec(6.0)

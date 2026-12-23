@@ -21,14 +21,32 @@ var _bob := 0.0
 var _sway := Vector2.ZERO
 var _equip := 0.0
 var _drawn := 0.0
+var _two := false
+var _tool := ""
+var _join := 0.0
 var _light: OmniLight3D
 var _glow: OmniLight3D
 var pull := 0.0  # натяжение лука 0..1
 var busy: bool:
 	get: return _dur > 0.0
 
-const REST_R := Vector3(0.40, -0.40, -0.62)
-const REST_L := Vector3(-0.40, -0.44, -0.60)
+## Ноль руки - где в ней зажато древко, само древко идёт вдоль y. Покой: топор и лопата стоят чуть влево, костяшки внутрь.
+const REST_R := Vector3(0.275, -0.250, -0.62)
+const REST_L := Vector3(-0.285, -0.270, -0.60)
+const ROT_R := Vector3(-0.05, 0.72, 0.19)
+const ROT_L := Vector3(-0.05, -0.72, -0.19)
+## Инструменты, за которые берутся двумя руками.
+const TWO: Array[String] = ["axe", "shovel", "pick", "hoe", "sledge", "scythe", "spear", "paddle"]
+## Взмахи: замах и удар - сдвиг и поворот от покоя.
+const SWING: Dictionary = {
+	"chop": [Vector3(0.05, 0.20, 0.10), Vector3(0.80, -0.30, -0.42), Vector3(-0.30, 0.02, -0.18), Vector3(-1.05, 0.45, 0.72)],
+	"dig": [Vector3(-0.06, 0.12, 0.12), Vector3(-0.55, -0.35, 0.04), Vector3(-0.20, -0.06, -0.34), Vector3(-1.55, -0.62, 0.10)],
+	"scoop": [Vector3(-0.10, 0.10, -0.06), Vector3(0.20, -0.62, -1.00), Vector3(-0.17, -0.09, -0.26), Vector3(-0.60, -0.55, -1.25)],
+	"stab": [Vector3(0.04, 0.05, 0.22), Vector3(-0.95, -0.55, 0.0), Vector3(-0.17, 0.10, -0.42), Vector3(-1.25, -0.62, 0.05)],
+	"strike": [Vector3(-0.02, 0.14, 0.02), Vector3(0.45, -0.20, -0.20), Vector3(-0.24, 0.02, -0.12), Vector3(-0.60, 0.30, 0.40)],
+	"take": [Vector3(-0.04, 0.02, 0.05), Vector3(0.0, -0.50, -0.40), Vector3(-0.19, 0.10, -0.32), Vector3(-0.35, -0.62, -0.85)],
+	"put": [Vector3(-0.05, 0.06, 0.06), Vector3(0.10, -0.40, -0.20), Vector3(-0.18, 0.05, -0.34), Vector3(-0.45, -0.60, -0.10)],
+}
 
 
 func _ready() -> void:
@@ -54,7 +72,8 @@ func _ready() -> void:
 
 func _arm(p: Node3D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	m.material_override = G.mat("person")
+	m.material_override = G.mat("person:hand")
+	m.mesh = G.mesh("arm_r" if p == _r else "arm_l")
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.add_child(m)
 	return m
@@ -80,7 +99,7 @@ func refresh() -> void:
 		if _ri:
 			_ri.queue_free()
 			_ri = null
-		_ar.mesh = G.mesh("arm_r_grip" if id != "" else "arm_r_rest")
+		_two = false
 		if id != "":
 			_ri = _hold(r, _r)
 			G.snd.ui("equip", -18.0)
@@ -90,7 +109,6 @@ func refresh() -> void:
 		if _li:
 			_li.queue_free()
 			_li = null
-		_al.mesh = G.mesh("arm_l_grip" if id != "" else "arm_l_rest")
 		if id != "":
 			_li = _hold(b.left, _l)
 	_lamp()
@@ -128,28 +146,30 @@ func _hold(st: Dictionary, parent: Node3D) -> Node3D:
 	var s := m.scale
 	var size := a.size * s
 	var kind: String = d.get("tool", {}).get("kind", "")
-	n.position = Vector3(0.0, -0.005, -0.085)
+	var hand := parent == _r
+	if hand:
+		_tool = kind
+		_two = kind in TWO
 	if kind != "" and kind not in ["rock", "bucket", "water", "stick", "gun", "bow", "bellows"]:
-		# Рукоять в кулаке, лезвие вперёд.
-		n.rotation = Vector3(deg_to_rad(-16), 0, deg_to_rad(8))
-		if kind in ["spear", "paddle", "rod"]:
-			n.rotation = Vector3(deg_to_rad(-62), deg_to_rad(4), 0)
+		# Рукоять зажата в конце руки; лопату видно лицом.
+		n.rotation.y = -0.50 if kind in ["shovel", "hoe"] else 0.0
 	elif kind == "gun":
-		n.rotation = Vector3(0, deg_to_rad(2), 0)
+		n.rotation.y = -(ROT_R.y if hand else ROT_L.y)
+		n.position = Vector3(0, 0.02, -0.02)
 	elif kind == "bow":
-		n.rotation = Vector3(0, 0, deg_to_rad(12))
+		n.position = Vector3(0, 0, -0.01)
 	else:
+		# Прочее лежит на конце руки: мелочь целиком, крупное уменьшено.
 		var big := maxf(size.x, maxf(size.y, size.z))
-		var k := 1.0
-		if d.get("part", {}).get("real", false) or big > 0.62:
-			k = clampf(0.55 / big, 0.12, 1.0)
+		var k := clampf(0.30 / maxf(big, 0.01), 0.10, 1.25)
 		if d.has("part") and big > 1.0 and not d.part.get("real", false):
-			# Длинномер держим поперёк, у плеча.
 			k = 0.42
-			n.rotation = Vector3(0.1, deg_to_rad(64), 0.05)
+			n.rotation = Vector3(0.1, deg_to_rad(52), 0.05)
 		m.scale = s * k
-		m.position = -(a.position + a.size * 0.5) * s * k + Vector3(0, minf(size.y, 0.5) * k * 0.25, 0)
-		n.position += Vector3(-0.02, 0.03, -0.03 - size.z * k * 0.25)
+		m.position = -(a.position + a.size * 0.5) * s * k
+		n.position = Vector3(-0.02, 0.066 + size.y * k * 0.42, -0.03)
+	for q: Node in n.find_children("*", "MeshInstance3D", true, false):
+		(q as MeshInstance3D).material_override = G.mat("solid:hand") if (q as MeshInstance3D).material_override == G.mat("solid") else (q as MeshInstance3D).material_override
 	if d.get("light", {}).get("flame", false) and st.get("lit", false):
 		var f := G.model("flame_small", n, false)
 		f.position = Vector3(0, a.end.y - 0.02, 0)
@@ -176,8 +196,32 @@ func cancel() -> void:
 	_fn = Callable()
 
 
+## Ход взмаха: замах с задержкой, резкий удар, короткая остановка и возврат. Возвращает доли замаха и удара.
+static func _beat(t: float) -> Vector2:
+	if t < 0.40:
+		return Vector2(1.0 - pow(1.0 - t / 0.40, 2.2), 0.0)
+	if t < 0.52:
+		var u := pow((t - 0.40) / 0.12, 1.7)
+		return Vector2(1.0 - u, u)
+	if t < 0.62:
+		return Vector2(0.0, 1.0 - 0.06 * sin((t - 0.52) / 0.10 * PI))
+	return Vector2(0.0, 1.0 - smoothstep(0.62, 1.0, t))
+
+
 static func _ease(a: float, b: float, t: float) -> float:
 	return smoothstep(a, b, t)
+
+
+## Рука на древке: вокруг него она поворачивается так, чтобы локоть остался внизу сбоку. side: 1 - правая, -1 - левая.
+static func _grab(r: Transform3D, along: float, side: float) -> Transform3D:
+	var at := r.origin + r.basis.y * along
+	var elbow := (Vector3(0.46 * side, -0.62, -0.10) - at).normalized()
+	var up := r.basis.y if elbow.dot(r.basis.y) < 0.30 else -r.basis.y
+	var out := (elbow - up * elbow.dot(up)).normalized()
+	# Предплечье модели смотрит поперёк древка в сторону (0.40 * side, 0.62).
+	var turn := atan2(0.40 * side, 0.62)
+	var z := (out * cos(turn) - up.cross(out) * sin(turn)).normalized()
+	return Transform3D(Basis(up.cross(z), up, z), at)
 
 
 func _process(dt: float) -> void:
@@ -188,72 +232,74 @@ func _process(dt: float) -> void:
 	_bob += dt * sp * 2.1
 	_sway = _sway.lerp(p.turn_rate * 0.012, 1.0 - exp(-dt * 9.0))
 	_equip = move_toward(_equip, 0.0, dt * 4.5)
-	var amp := clampf(sp / 5.0, 0.0, 1.0) * 0.022
-	var b := Vector3(sin(_bob) * amp, -absf(cos(_bob)) * amp * 1.2 + sin(Time.get_ticks_msec() * 0.0014) * 0.003, 0)
+	var amp := clampf(sp / 5.0, 0.0, 1.0) * 0.020
+	var tm := Time.get_ticks_msec() * 0.001
+	var b := Vector3(sin(_bob) * amp, -absf(cos(_bob)) * amp * 1.3 + sin(tm * 1.5) * 0.0035, 0)
 	var rp := REST_R + b
-	var lp := REST_L + Vector3(b.x, -b.y - amp * 1.2, 0)
-	var rr := Vector3(0.20, 0.20, -0.05)
-	var lr := Vector3(0.20, -0.20, 0.05)
+	var lp := REST_L + Vector3(b.x, -b.y - amp * 1.3, 0)
+	var rr := ROT_R + Vector3(0, 0, sin(_bob) * amp * 1.2)
+	var lr := ROT_L + Vector3(0, 0, sin(_bob) * amp * 1.2)
 	if _rid == "":
-		rp += Vector3(0.02, -0.10, 0.06)
+		rp += Vector3(0.06, -0.13, 0.0)
+		rr += Vector3(-0.12, 0.05, 0.10)
+	elif _tool in ["spear", "paddle", "rod"]:
+		rr += Vector3(-0.70, -0.45, 0.0)
+	elif _tool == "gun":
+		rp += Vector3(-0.04, -0.02, 0.10)
 	if _lid == "":
-		lp += Vector3(-0.02, -0.12, 0.06)
-	rp.y -= _equip * 0.4
+		lp += Vector3(-0.05, -0.30, 0.05)
+		lr += Vector3(-0.75, 0.0, -0.25)
+	rp.y -= _equip * 0.35
+	rr.x -= _equip * 0.5
+	var join := 0.0
 	if _dur > 0.0:
 		_t += dt / _dur
 		var t := minf(_t, 1.0)
-		var up := _ease(0.0, 0.38, t) * (1.0 - _ease(0.40, 0.56, t))
-		var down := _ease(0.42, 0.56, t) * (1.0 - _ease(0.62, 1.0, t))
+		var mid := sin(t * PI)
+		if SWING.has(_kind):
+			var q: Array = SWING[_kind]
+			var w := _beat(t)
+			rp += q[0] * w.x + q[2] * w.y
+			rr += q[1] * w.x + q[3] * w.y
+			if _two and _kind != "stab":
+				join = 1.0
+			elif _kind == "scoop" or _kind == "take" and _rid == "" and _lid == "":
+				# Обе ладони зачерпывают вместе.
+				var low := REST_L + Vector3(-0.05, -0.30, 0.05)
+				lp = low.lerp(REST_L, smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.78, 1.0, t)))
+				lp += (q[0] * w.x + q[2] * w.y) * Vector3(-1, 1, 1)
+				lr = ROT_L + (q[1] * w.x + q[3] * w.y) * Vector3(1, -1, -1)
 		match _kind:
-			"chop":
-				rp += Vector3(0.08, 0.26, 0.14) * up + Vector3(-0.30, 0.02, -0.22) * down
-				rr += Vector3(0.95, -0.25, -0.3) * up + Vector3(-0.85, 0.45, 0.45) * down
-				lp += Vector3(0.24, 0.14, -0.1) * up + Vector3(0.2, 0.0, -0.2) * down
-			"dig":
-				rp += Vector3(-0.10, 0.10, 0.10) * up + Vector3(-0.16, -0.10, -0.34) * down
-				rr += Vector3(-0.5, 0.15, 0) * up + Vector3(-1.05, 0.2, 0.2) * down
-				lp += Vector3(0.36, 0.06, -0.12) * up + Vector3(0.34, -0.06, -0.36) * down
-				lr += Vector3(-0.4, 0, 0) * down
-			"scoop":
-				rp += Vector3(-0.18, 0.04, -0.10) * up + Vector3(-0.22, -0.12, -0.30) * down
-				lp += Vector3(0.20, 0.06, -0.10) * up + Vector3(0.24, -0.12, -0.30) * down
-				rr += Vector3(-0.7, 0.3, 0.6) * down
-				lr += Vector3(-0.7, -0.3, -0.6) * down
-			"stab":
-				rp += Vector3(0.02, 0.02, 0.20) * up + Vector3(-0.14, 0.12, -0.50) * down
-			"take":
-				rp += Vector3(-0.20, 0.10, -0.34) * sin(t * PI)
-				rr += Vector3(-0.4, 0.2, 0.2) * sin(t * PI)
-			"put":
-				rp += Vector3(-0.16, 0.04, -0.36) * sin(t * PI)
 			"rub":
 				var w := sin(_t * TAU * 3.0)
-				rp += Vector3(-0.28, 0.12, -0.12 + w * 0.09)
-				lp += Vector3(0.28, 0.12, -0.12 - w * 0.09)
-				rr += Vector3(-0.3, 0.7, 0.0)
-				lr += Vector3(-0.3, -0.7, 0.0)
-			"strike":
-				rp += Vector3(-0.05, 0.16, 0.0) * up + Vector3(-0.30, 0.0, -0.12) * down
-				lp += Vector3(0.28, 0.14, -0.14)
+				rp = Vector3(0.045, -0.16, -0.50 + w * 0.07)
+				lp = Vector3(-0.045, -0.16, -0.50 - w * 0.07)
+				rr = Vector3(-0.3, 0.2, 0.2)
+				lr = Vector3(-0.3, -0.2, -0.2)
 			"saw":
 				var w := sin(_t * TAU * 2.0)
-				rp += Vector3(-0.16, 0.06, -0.10 + w * 0.17)
-				rr += Vector3(-0.5, 0.1, 0)
-				lp += Vector3(0.10, 0.08, -0.14)
+				rp += Vector3(-0.14, 0.02, -0.08 + w * 0.15)
+				rr += Vector3(-1.1, -0.6, 0)
+				lp = Vector3(-0.20, -0.22, -0.58)
 			"eat":
 				rp = rp.lerp(Vector3(0.05, -0.17, -0.36), sin(minf(t * 1.6, 1.0) * PI * 0.5)) + Vector3(0, sin(_t * TAU * 3.0) * 0.012, 0)
+				rr += Vector3(0.25, 0.3, 0.2) * mid
 			"cast":
-				rr += Vector3(0.9, 0, 0) * up + Vector3(-0.6, 0, 0) * down
-				rp += Vector3(0, 0.12, 0.08) * up
+				var w := _beat(t)
+				rr += Vector3(1.0, 0, -0.2) * w.x + Vector3(-0.75, 0, 0.1) * w.y
+				rp += Vector3(0, 0.12, 0.08) * w.x + Vector3(-0.05, 0.05, -0.12) * w.y
 			"shoot":
-				rp += Vector3(0, 0.03, 0.14) * (1.0 - _ease(0.0, 0.6, t))
-				rr += Vector3(0.22, 0, 0) * (1.0 - _ease(0.0, 0.6, t))
+				var kick := (1.0 - smoothstep(0.0, 0.6, t))
+				rp += Vector3(0, 0.03, 0.12) * kick
+				rr += Vector3(0.22, 0, 0) * kick
 			"paddle":
 				var w := _t * TAU
-				rp += Vector3(-0.18 + sin(w) * 0.1, 0.10 + cos(w) * 0.06, -0.1)
-				lp += Vector3(0.12, 0.14, -0.1)
-				rr += Vector3(sin(w) * 0.5, 0, 0.6)
-		var at := 0.52 if _kind in ["chop", "dig", "scoop", "stab", "strike"] else 0.5
+				rp += Vector3(-0.12 + sin(w) * 0.10, 0.06 + cos(w) * 0.07, -0.08)
+				rr += Vector3(sin(w) * 0.45, 0, 0.5)
+				join = 1.0
+		if _kind == "strike" and _lid != "":
+			lp += Vector3(0.14, 0.08, -0.06) * mid
+		var at := 0.51
 		if not _hit and _t >= at:
 			_hit = true
 			if _fn.is_valid():
@@ -263,17 +309,26 @@ func _process(dt: float) -> void:
 	var bow := _rid == "bow"
 	_drawn = lerpf(_drawn, pull, 1.0 - exp(-dt * 14.0))
 	if bow or _rid == "musket":
-		rp += Vector3(-0.24, 0.12, 0.0) * _drawn
+		rp += Vector3(-0.17, 0.05, 0.0) * _drawn
+		rr = rr.lerp(Vector3(0, 0.05, 0.10), _drawn)
 		if bow:
 			lp = lp.lerp(rp + Vector3(-0.10, 0.02, 0.10 + 0.22 * _drawn), _drawn)
 		else:
-			rp += Vector3(-0.10, 0.06, 0.0) * _drawn
+			rp += Vector3(-0.07, 0.04, 0.0) * _drawn
 	rp += Vector3(-_sway.x, _sway.y, 0)
 	lp += Vector3(-_sway.x, _sway.y, 0)
 	_r.position = rp
 	_l.position = lp
 	_r.rotation = rr
 	_l.rotation = lr
+	if _dur > 0.0 and _tool != "" and _rid != "" and SWING.has(_kind):
+		_ar.transform = _r.transform.affine_inverse() * _grab(_r.transform, 0.0, 1.0)
+	else:
+		_ar.transform = _ar.transform.interpolate_with(Transform3D.IDENTITY, 1.0 - exp(-dt * 14.0))
+	# Вторая рука берётся за древко ниже первой.
+	_join = move_toward(_join, join, dt * 9.0)
+	if _join > 0.001 and _lid == "":
+		_l.transform = _l.transform.interpolate_with(_grab(_r.transform, -0.21, -1.0), smoothstep(0.0, 1.0, _join))
 	_light.position = lp + Vector3(0.1, 0.4, -0.3)
 	_glow.position = lp + Vector3(0.3, 0.9, 0.2)
 	if _light.visible:

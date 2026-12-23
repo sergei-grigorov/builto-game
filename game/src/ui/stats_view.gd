@@ -6,19 +6,18 @@ extends Control
 func _draw() -> void:
 	var p := G.player
 	var y := 6.0
-	for q: Array in [["heart", "Здоровье", p.health, Kit.RED], ["food", "Сытость", p.food, Color("e8a35c")], ["drop", "Вода", p.thirst, Kit.BLUE], ["bolt", "Силы", p.energy, Color(1, 0.82, 0.32)], ["cold", "Тепло", p.warmth, Color("cfe9ff")]]:
-		Kit.glyph(self, q[0], Vector2(16, y + 13), 0.72, q[3])
-		draw_string(Kit.font(), Vector2(38, y + 11), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Kit.IV, 0.85))
+	for q: Array in [["heart", "Здоровье", p.health, Kit.RED], ["food", "Сытость", p.food, Color("e8a35c")], ["drop", "Вода", p.thirst, Kit.BLUE], ["bolt", "Силы", p.energy, Color(1, 0.82, 0.32)], ["cold", "Тепло", p.warmth, Color("f2763a")]]:
+		var pic: String = {"heart": "heart", "cold": "g_heat"}.get(q[0], "g_" + q[0])
+		Kit.put(self, pic, Vector2(16, y + 14), 30.0 / Kit.pic(pic).get_height())
+		draw_string(Kit.font(), Vector2(48, y + 11), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Kit.IV, 0.85))
 		draw_string(Kit.font(), Vector2(0, y + 11), str(int(q[2])), HORIZONTAL_ALIGNMENT_RIGHT, size.x, 14, Kit.IV)
-		draw_style_box(Kit.box(Color(1, 1, 1, 0.12), 4, 0), Rect2(38, y + 19, size.x - 38, 8))
-		draw_style_box(Kit.box(q[3], 4, 0), Rect2(38, y + 19, maxf(8, (size.x - 38) * clampf(q[2] / 100.0, 0, 1)), 8))
+		Kit.gauge(self, Rect2(48, y + 17, size.x - 48, 12), q[2] / 100.0, q[3])
 		y += 44.0
 	var w := p.bag.weight()
-	Kit.glyph(self, "bag", Vector2(16, y + 13), 0.62)
-	draw_string(Kit.font(), Vector2(38, y + 11), "Груз", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Kit.IV, 0.85))
-	draw_string(Kit.font(), Vector2(0, y + 11), "%s из %d кг" % [G.fmt(w), int(Bag.COMFORT)], HORIZONTAL_ALIGNMENT_RIGHT, size.x, 14, Kit.IV if w < Bag.COMFORT else Color("ffb1a4"))
-	draw_style_box(Kit.box(Color(1, 1, 1, 0.12), 4, 0), Rect2(38, y + 19, size.x - 38, 8))
-	draw_style_box(Kit.box(Kit.GREEN if w < Bag.COMFORT else Kit.RED, 4, 0), Rect2(38, y + 19, maxf(8, (size.x - 38) * clampf(w / Bag.LIMIT, 0, 1)), 8))
+	Kit.put(self, "bag", Vector2(16, y + 14), 0.24)
+	draw_string(Kit.font(), Vector2(48, y + 11), "Груз", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Kit.IV, 0.85))
+	draw_string(Kit.font(), Vector2(0, y + 11), "%s из %d кг" % [G.fmt(w), int(Bag.COMFORT)], HORIZONTAL_ALIGNMENT_RIGHT, size.x, 14, Kit.IV if w < Bag.COMFORT else Kit.BAD)
+	Kit.gauge(self, Rect2(48, y + 17, size.x - 48, 12), w / Bag.LIMIT, Kit.GREEN if w < Bag.COMFORT else Kit.RED)
 	y += 46.0
 	var t := G.sky.temperature(p.global_position)
 	var s := "Воздух %+d°" % int(round(t))

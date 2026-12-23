@@ -74,7 +74,7 @@ jobs:
             game/assets
             game/icon.png
             game/icons_app
-          key: art-${{ hashFiles('tools/art/**', 'tools/audio/**', 'tools/assets.sh', 'game/tools/**', 'game/shaders/**', 'game/src/defs/items.gd', 'game/src/life/blueprint.gd') }}
+          key: art-${{ hashFiles('art/**', 'tools/art/**', 'tools/tex_import.py', 'tools/audio/**', 'tools/assets.sh', 'game/tools/**', 'game/shaders/**', 'game/src/defs/items.gd', 'game/src/life/blueprint.gd') }}
 
       - name: Godot
         run: |
@@ -101,7 +101,7 @@ jobs:
       - name: Модели, звуки и картинки
         if: steps.art.outputs.cache-hit != 'true'
         run: |
-          pip install -q bpy==5.3.1 numpy scipy
+          pip install -q bpy==5.3.1 numpy scipy scikit-image opencv-python-headless
           tools/assets.sh models
           tools/assets.sh audio
           tools/assets.sh pictures
@@ -116,7 +116,7 @@ jobs:
           godot --headless --path game --script res://tests/load_all.gd
 
       - name: Автопрогоны
-        run: tools/ci/play.sh start build dig sail misc life save ui menu
+        run: tools/ci/play.sh start build mason dig sail misc life village save ui zoo menu
 
       - name: APK
         run: |

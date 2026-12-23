@@ -4,7 +4,7 @@ extends Node3D
 
 const REGION := 16.0
 const MID: Array[String] = ["f_ladder", "f_wheel", "f_propeller", "f_paddlewheel", "f_lantern_wall"]
-const TILTS: Array[float] = [0.0, 90.0, 45.0, 30.0, -30.0, -45.0]
+const TILTS: Array[float] = [0.0, 30.0, 45.0, 60.0, -30.0, -45.0]
 
 
 class Piece:
@@ -512,14 +512,18 @@ func _round(item: String) -> bool:
 
 
 ## turn - четверти и доли поворота в градусах, tilt - номер наклона.
-func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: int, free: bool) -> Dictionary:
+func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: int, free: bool, pose := 0, assist := false) -> Dictionary:
 	var d: Dictionary = Items.get_def(st.id)
 	var size: Vector3 = d.part.size
 	if st.has("l"):
 		size.x = st.l
 	var real: bool = d.part.get("real", false)
 	var target := piece_at(hit.collider, hit.shape)
-	var tilt_b := Basis(Vector3(0, 0, 1), deg_to_rad(TILTS[tilt % TILTS.size()])) if not real else Basis.IDENTITY
+	var tilt_b := Basis(Vector3(0, 0, 1), deg_to_rad(TILTS[tilt % TILTS.size()])) * Mason.pose_basis(pose) if not real else Basis.IDENTITY
+	if assist and not real and target and pose == Mason.AUTO and tilt == 0:
+		var s := Mason.suggest(st.id, size, hit, target, turn)
+		if not s.is_empty() and (s.xf.origin as Vector3).distance_to(hit.position) < Mason.FAR:
+			return s
 	var pos: Vector3 = hit.position
 	var n: Vector3 = hit.normal
 	if target == null or free or target.data.has("poly"):

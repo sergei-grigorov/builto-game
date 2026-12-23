@@ -27,6 +27,7 @@ static var hud: Hud
 static var snd: Snd
 static var saver: Saver
 static var seed_value: int = 1
+static var rules: int = Saver.NEW_WORLD  # по каким правилам построен рельеф
 static var world_name: String = "Мир"
 static var rng := RandomNumberGenerator.new()
 static var opt: Dictionary = {}
@@ -95,6 +96,7 @@ static func bye() -> void:
 	Kit._font = null
 	Kit._bold = null
 	Kit._boxes.clear()
+	Kit._pics.clear()
 	MapView._cache.clear()
 	Fx._mats.clear()
 	tree.quit()
@@ -112,15 +114,44 @@ static func people(name: String) -> Mesh:
 	return _people[name]
 
 
-## Материалы на весь мир одни и те же - меньше переключений у видеочипа.
+const PAINTS: Dictionary = {
+	"water": {"noise_map": "noise"},
+	"lava": {"noise_map": "noise"},
+	"sky": {"clouds": "clouds"},
+}
+## У каких материалов есть контур и какой.
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "terrain:heap": "ground_ink"}
+
+
+## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
+## solid и multi - с контуром, solid:plain, multi:plain, multi:grass и multi:far - без него.
 static func mat(name: String) -> ShaderMaterial:
 	if not _mats.has(name):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/%s.gdshader" % name.get_slice(":", 0))
-		if name == "solid:liq":
-			m.set_shader_parameter("plain", 1.0)
+		var base := name.get_slice(":", 0)
+		m.shader = load("res://shaders/%s.gdshader" % base)
+		var paints: Dictionary = PAINTS.get(base, {})
+		for p: String in paints:
+			m.set_shader_parameter(p, load("res://assets/tex/%s.png" % paints[p]))
+		match name:
+			"solid:liq":
+				m.set_shader_parameter("plain", 1.0)
+			"ink:skin":
+				m.set_shader_parameter("own_normal", 1.0)
+				m.set_shader_parameter("reach", 34.0)
+			"ink:hand":
+				m.set_shader_parameter("width", 1.15)
 		_mats[name] = m
+		if INK.has(name) and opt.get("ink", false):
+			m.next_pass = mat(INK[name])
 	return _mats[name]
+
+
+## Включить или убрать контуры разом у всего.
+static func ink(on: bool) -> void:
+	for name: String in _mats:
+		if INK.has(name):
+			(_mats[name] as ShaderMaterial).next_pass = mat(INK[name]) if on else null
 
 
 static func icon(id: String) -> Texture2D:

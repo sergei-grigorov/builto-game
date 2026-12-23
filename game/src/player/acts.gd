@@ -20,6 +20,8 @@ var held := false
 var turn := 0.0
 var tilt := 0
 var free := false
+var pose := 0  # как повёрнута деталь, см. Mason
+var assist := true
 var angler: Angler
 var _tick := 0.0
 var _down := ""
@@ -1269,7 +1271,7 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	if target is Fire and h.id in ["stick", "stone"]:
 		return
 	var raw_use: bool = h.id in ["stick", "stone"] and not list.is_empty()
-	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free)
+	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free, pose, assist)
 	_plan_bad = G.build.check(h, _plan)
 	var real: bool = def.part.get("real", false)
 	var xf: Transform3D = _plan.xf
@@ -1292,12 +1294,23 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		list.push_front(a)
 	list.append(act("Повернуть", "@turn", "", 0.0, func() -> void: turn = fposmod(turn + (15.0 if free else 90.0 if _plan.target else 45.0), 360.0)))
 	if not real:
-		list.append(act("Наклон %d°" % int(Build.TILTS[tilt]) if tilt else "Наклонить", "@tilt", "", 0.0, func() -> void: tilt = (tilt + 1) % Build.TILTS.size()))
-	list.append(act("Свободно" if not free else "По соседям", "@free", "", 0.0, func() -> void: free = not free))
+		list.append(act(Mason.POSE[pose], "@tilt", "", 0.0, func() -> void: pose = Mason.next_pose(pose, sz)))
+		list.append(act("Наклон %d°" % int(Build.TILTS[tilt]) if tilt else "Наклон", "@tilt", "", 0.0, func() -> void: tilt = (tilt + 1) % Build.TILTS.size()))
+	list.append(act("Помощник" if assist and not free else "По соседям" if not free else "Свободно", "@free", "", 0.0, func() -> void:
+		# По кругу: помощник, простое прилегание, свободно.
+		if free:
+			free = false
+			assist = true
+		elif assist:
+			assist = false
+		else:
+			free = true))
 	if _plan_bad != "":
 		label = _plan_bad
 	elif not raw_use:
 		label = Items.title(h.id)
+		if _plan.has("why"):
+			label += "\n" + str(_plan.why)
 
 
 func _show_ghost(m: String, xf: Transform3D, s: Vector3, ok: bool) -> void:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Собирает всё, что не хранится в репозитории: модели, звуки, шрифт, значки, заставку.
-# Исходники открытые (CC0 и OFL), их контрольные суммы закреплены.
-#   tools/assets.sh models   модели и люди (нужны python bpy, numpy, scipy)
+# Собирает всё, что не хранится в репозитории: модели, картинки, звуки, шрифт, значки, заставку.
+# Звуки и шрифт открытые (CC0 и OFL), их контрольные суммы закреплены. Остальное строит код из tools/art.
+#   tools/assets.sh models   модели, картинки мира и интерфейса (нужны python bpy, numpy, scipy, scikit-image, opencv)
 #   tools/assets.sh audio    звуки (нужен ffmpeg)
 #   tools/assets.sh pictures значки и заставка (нужны собранная связка для Linux, xvfb и Vulkan)
 set -euo pipefail
@@ -9,7 +9,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 src="${ASSETS_CACHE:-$root/build/assets}"
 godot="${GODOT:-godot}"
-mkdir -p "$src/human" "$src/sound" "$root/game/assets"/{models,audio,icons,fonts} "$root/game/.godot"
+mkdir -p "$src/models" "$src/sound" "$root/game/assets"/{models,audio,icons,fonts,tex,ui} "$root/game/.godot"
 echo 'res://native/builto.gdextension' > "$root/game/.godot/extension_list.cfg"
 
 take() { # take <ссылка> <куда> <md5>
@@ -22,16 +22,11 @@ screen() { # Godot с настоящей картинкой: программн�
 }
 
 models() {
-    local mh=https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data
-    take "$mh/3dobjs/base.obj" "$src/human/base.obj" 89848fdd9706aa0c9d33b12361a9e407
-    take "$mh/rigs/default.mhskel" "$src/human/d.mhskel" 9d422eaf2802fffe87ca61a747988e79
-    take "$mh/rigs/default_weights.mhw" "$src/human/w.mhw" e02dde09e741db8c954c5a44b5383f4b
-    take "$mh/targets/macrodetails/universal-male-young-averagemuscle-averageweight.target" "$src/human/t1.target" 9e75a61d0e940aa74ec695bfff9a445b
-    take "$mh/targets/macrodetails/caucasian-male-young.target" "$src/human/t2.target" 7bf3a1e3c8b09e26b703d006c570a0ea
-    take "$mh/targets/macrodetails/universal-female-young-averagemuscle-averageweight.target" "$src/human/f1.target" 9e75a61d0e940aa74ec695bfff9a445b
-    take "$mh/targets/macrodetails/caucasian-female-young.target" "$src/human/f2.target" 1e13478fd2d1619e99c2c95b84b4c46d
     take 'https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf' "$root/game/assets/fonts/Montserrat.ttf" ef2306ad45ba56fcc5c30ea7d9f0ddab
-    python3 "$root/tools/art/build.py" "$src/human" "$src/models"
+    python3 "$root/tools/art/build.py" "$src/models"
+    python3 "$root/tools/art/paint.py" "$root/game/assets/tex"
+    python3 "$root/tools/art/ui.py" "$root/art/pictures" "$root/game/assets/ui"
+    python3 "$root/tools/tex_import.py" "$root/game"
     "$godot" --headless --path "$root/game" --script res://tools/import_models.gd -- "$src/models"
 }
 

@@ -13,7 +13,7 @@ class BuiltoWorld : public godot::RefCounted {
     GDCLASS(BuiltoWorld, godot::RefCounted)
 
 public:
-    void setup(int64_t seed);
+    void setup(int64_t seed, int version);
     [[nodiscard]] godot::Array build_chunk(godot::Vector3i key) const;
     [[nodiscard]] godot::Array build_far(double x, double z, double size, int res) const;
     [[nodiscard]] godot::Dictionary column(double x, double z) const;

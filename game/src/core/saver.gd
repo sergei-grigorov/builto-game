@@ -4,6 +4,8 @@ extends RefCounted
 
 const DIR := "user://worlds"
 
+const NEW_WORLD := 2  # правила рельефа у новых миров: 1 - как в 1.0, 2 - пологие песчаные берега
+
 var path := ""
 
 
@@ -24,7 +26,7 @@ static func worlds() -> Array[Dictionary]:
 static func create(name: String, seed_v: int) -> String:
 	var d := "w%d" % int(Time.get_unix_time_from_system() * 10.0)
 	DirAccess.make_dir_recursive_absolute("%s/%s" % [DIR, d])
-	_text("%s/%s/info.json" % [DIR, d], JSON.stringify({"name": name, "seed": seed_v, "at": Time.get_unix_time_from_system(), "day": 1, "v": 1}))
+	_text("%s/%s/info.json" % [DIR, d], JSON.stringify({"name": name, "seed": seed_v, "at": Time.get_unix_time_from_system(), "day": 1, "v": NEW_WORLD}))
 	return d
 
 
@@ -66,7 +68,7 @@ func save() -> void:
 	if FileAccess.file_exists(path + "/world.bin"):
 		DirAccess.rename_absolute(path + "/world.bin", path + "/world.old")
 	DirAccess.rename_absolute(path + "/world.tmp", path + "/world.bin")
-	_text(path + "/info.json", JSON.stringify({"name": G.world_name, "seed": G.seed_value, "at": Time.get_unix_time_from_system(), "day": G.sky.day() + 1, "v": 1}))
+	_text(path + "/info.json", JSON.stringify({"name": G.world_name, "seed": G.seed_value, "at": Time.get_unix_time_from_system(), "day": G.sky.day() + 1, "v": G.rules}))
 
 
 func read() -> Dictionary:

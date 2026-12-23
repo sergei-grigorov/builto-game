@@ -9,59 +9,101 @@ var clock := 0.0
 var _tiles: Dictionary = {}
 var _wait: Dictionary = {}
 var _center := Vector2i(99999, 0)
-var _far: MeshInstance3D
-var _mat_near: ShaderMaterial
-var _mat_far: ShaderMaterial
+var _sea: MeshInstance3D
 
 
 func _ready() -> void:
-	_mat_near = G.mat("water:near")
-	_mat_near.set_shader_parameter("near_tile", 1.0)
-	_mat_far = G.mat("water:far")
-	_far = MeshInstance3D.new()
-	_far.mesh = _far_mesh()
-	_far.material_override = _mat_far
-	_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_far.position.y = -0.02
-	_far.custom_aabb = AABB(Vector3(-3000, -100, -3000), Vector3(6000, 120, 6000))
-	add_child(_far)
+	G.mat("water:near").set_shader_parameter("near_tile", 1.0)
+	G.mat("water:mid").set_shader_parameter("near_tile", 0.5)
+	G.mat("water:far").set_shader_parameter("near_tile", 0.5)
+	_sea = MeshInstance3D.new()
+	_sea.mesh = _sea_mesh()
+	_sea.material_override = G.mat("water:sea")
+	_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sea.custom_aabb = AABB(Vector3(-4096, -100, -4096), Vector3(8192, 120, 8192))
+	add_child(_sea)
 
 
-## Большая плоскость с мелкой сеткой у центра: по ней вырезается место ближней воды.
-func _far_mesh() -> ArrayMesh:
-	var xs: Array[float] = [-3000, -900, -300]
-	for i in range(-18, 19):
-		xs.append(i * 8.0)
-	xs.append_array([300.0, 900.0, 3000.0])
+## Море до горизонта: крупная сетка, из середины вырезаны плитки с настоящей глубиной.
+func _sea_mesh() -> ArrayMesh:
+	var xs: Array[float] = [-4096.0]
+	for i in range(-6, 7):
+		xs.append(i * 256.0)
+	xs.append(4096.0)
 	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
 	var c := PackedColorArray()
 	var idx := PackedInt32Array()
 	var n := xs.size()
 	for z in xs:
 		for x in xs:
 			v.append(Vector3(x, 0, z))
-			c.append(Color(1, 1, 1))
+			uv.append(Vector2(12, 30))
+			c.append(Color.WHITE)
 	for j in n - 1:
 		for i in n - 1:
 			var a := j * n + i
 			idx.append_array([a, a + 1, a + n + 1, a, a + n + 1, a + n])
+	return _mesh(v, c, uv, idx)
+
+
+static func _mesh(v: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, idx: PackedInt32Array) -> ArrayMesh:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
 
 
-func set_hole(r: Vector4) -> void:
-	_mat_far.set_shader_parameter("hole", r)
-	_mat_near.set_shader_parameter("hole", r)
+## Вода над дальней плиткой земли: глубина берётся из её же вершин.
+func far_tile(land: MeshInstance3D, a: Array, size: float) -> void:
+	var p: PackedVector3Array = a[0]
+	var n := roundi(size / 4.0) if size < 100.0 else roundi(size / 16.0)
+	var row := n + 1
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var low := false
+	for i in row * row:
+		var q := p[i]
+		low = low or q.y < 0.3
+		v.append(Vector3(q.x, 0, q.z))
+		uv.append(Vector2(-q.y, clampf(-q.y / 0.14, -9.0, 30.0)))
+		c.append(Color.WHITE)
+	if not low:
+		return
+	for j in n:
+		for i in n:
+			var k := j * row + i
+			if minf(minf(p[k].y, p[k + 1].y), minf(p[k + row].y, p[k + row + 1].y)) < 0.1:
+				idx.append_array([k, k + 1, k + row + 1, k, k + row + 1, k + row])
+	if idx.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = _mesh(v, c, uv, idx)
+	mi.material_override = G.mat("water:mid" if size < 100.0 else "water:far")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	land.add_child(mi)
+
+
+func set_hole(which: String, r: Vector4) -> void:
+	match which:
+		"near":
+			G.mat("water:near").set_shader_parameter("hole", r)
+			G.mat("water:mid").set_shader_parameter("hole", r)
+		"mid":
+			G.mat("water:far").set_shader_parameter("hole", r)
+		"far":
+			G.mat("water:sea").set_shader_parameter("hole", r)
 
 
 func update_around(p: Vector3) -> void:
-	_far.position = Vector3(snappedf(p.x, 16.0), -0.02, snappedf(p.z, 16.0))
+	_sea.position = Vector3(snappedf(p.x, 256.0), 0.0, snappedf(p.z, 256.0))
 	var c := Vector2i(floori(p.x / TILE), floori(p.z / TILE))
 	if c == _center:
 		return
@@ -86,51 +128,46 @@ func _ask(k: Vector2i) -> void:
 	var w := G.world
 	G.job(func() -> void:
 		var q := w.water_tile(k.x, k.y)
-		_done.call_deferred(k, q))
+		var m: ArrayMesh = null if q.is_empty() else _tile_mesh(k, q)
+		_done.call_deferred(k, m))
 
 
-func _done(k: Vector2i, q: PackedFloat32Array) -> void:
+## Клетки: x, z, уровень, размер, глубина и метры до кромки в четырёх углах.
+static func _tile_mesh(k: Vector2i, q: PackedFloat32Array) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var seen := {}
+	for i in range(0, q.size(), 12):
+		var ids := [0, 0, 0, 0]
+		for e in 4:
+			var x := q[i] - k.x * TILE + (e & 1) * q[i + 3]
+			var z := q[i + 1] - k.y * TILE + (e >> 1) * q[i + 3]
+			var lv := q[i + 2]
+			var key := Vector3(x, lv, z)
+			if not seen.has(key):
+				seen[key] = v.size()
+				v.append(key)
+				uv.append(Vector2(q[i + 4 + e], q[i + 8 + e]))
+				c.append(Color(1, 1.0 if absf(lv) < 0.01 else 0.12, 1))
+			ids[e] = seen[key]
+		idx.append_array([ids[0], ids[1], ids[3], ids[0], ids[3], ids[2]])
+	return _mesh(v, c, uv, idx)
+
+
+func _done(k: Vector2i, m: ArrayMesh) -> void:
 	_wait.erase(k)
 	if G.world == null:
 		return
 	if _tiles.get(k):
 		_tiles[k].queue_free()
 	_tiles[k] = null
-	if q.is_empty() or maxi(absi(k.x - _center.x), absi(k.y - _center.y)) > G.terrain.radius:
+	if m == null or maxi(absi(k.x - _center.x), absi(k.y - _center.y)) > G.terrain.radius:
 		return
-	var v := PackedVector3Array()
-	var c := PackedColorArray()
-	var idx := PackedInt32Array()
-	var seen := {}
-	var depth := {}
-	for i in q.size() / 4:
-		for a: Vector2 in [Vector2.ZERO, Vector2(2, 0), Vector2(0, 2), Vector2(2, 2)]:
-			var kk := Vector2(q[i * 4], q[i * 4 + 1]) + a
-			var d: Array = depth.get(kk, [0.0, 0])
-			depth[kk] = [d[0] + q[i * 4 + 3], d[1] + 1]
-	for i in q.size() / 4:
-		var ids := []
-		for a: Vector2 in [Vector2.ZERO, Vector2(2, 0), Vector2(2, 2), Vector2(0, 2)]:
-			var kk := Vector2(q[i * 4], q[i * 4 + 1]) + a
-			var lv := q[i * 4 + 2]
-			var key := Vector3(kk.x, lv, kk.y)
-			if not seen.has(key):
-				seen[key] = v.size()
-				v.append(Vector3(kk.x - k.x * TILE, lv, kk.y - k.y * TILE))
-				var d: Array = depth[kk]
-				c.append(Color(clampf(d[0] / d[1] / 12.0, 0.0, 1.0), 1.0 if absf(lv) < 0.01 else 0.12, 0))
-			ids.append(seen[key])
-		idx.append_array([ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_COLOR] = c
-	arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
-	mi.material_override = _mat_near
+	mi.material_override = G.mat("water:near")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(k.x * TILE, 0, k.y * TILE)
 	mi.extra_cull_margin = 3.0

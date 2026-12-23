@@ -157,7 +157,7 @@ func _build_cell(k: Vector2i) -> void:
 				body.set_meta("ids", [])
 				add_child(body)
 			var cs := CollisionShape3D.new()
-			if d.t == "rock":
+			if d.t == "rock" and not d.has("h"):
 				var sp := SphereShape3D.new()
 				sp.radius = d.r * it.s * (0.9 if d.r < 1.0 else 0.85)
 				cs.shape = sp
@@ -172,7 +172,7 @@ func _build_cell(k: Vector2i) -> void:
 			(body.get_meta("ids") as Array).append(it.id)
 	var nodes := []
 	for mn: String in groups:
-		nodes.append(_multi(mn, groups[mn], G.mat("multi"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave"])))
+		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave"])))
 	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
 
 
@@ -233,7 +233,7 @@ func _ask_grass(k: Vector2i) -> void:
 		return
 	_grass_wait[k] = 1
 	var w := G.world
-	var n: int = [0, 1100, 1700, 2600][clampi(G.opt.get("grass", 1), 0, 3)]
+	var n: int = [0, 360, 560, 900][clampi(G.opt.get("grass", 1), 0, 3)]
 	G.job(func() -> void:
 		var b := w.grass(k.x, k.y, n)
 		_grass_done.call_deferred(k, b))
@@ -259,7 +259,7 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	mm.buffer = b
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
-	n.material_override = G.mat("multi")
+	n.material_override = G.mat("multi:grass")
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	_grass[k] = n
@@ -460,7 +460,7 @@ func chop(it: Dictionary, from: Vector3, power: float) -> float:
 	for i in 20:
 		var r := maxf(0.0, 1.0 - q.cut[i])
 		left += r * r / 20.0
-	(q.node.get_child(0) as MeshInstance3D).mesh = _trunk_mesh(d, it, q)
+	(q.node.get_child(0) as MeshInstance3D).mesh = _trunk_mesh(it, q)
 	if left < 0.60:
 		# Падает от того, кто рубит: так можно выбрать сторону и не попасть под ствол.
 		var away: Vector3 = (it.p - from) * Vector3(1, 0, 1)
@@ -476,7 +476,7 @@ func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
 	add_child(n)
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
-	tr.mesh = _trunk_mesh(d, it, q)
+	tr.mesh = _trunk_mesh(it, q)
 	n.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -484,62 +484,118 @@ func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
 	return n
 
 
-const BARK: Dictionary = {"oak": Color("8a6a4c"), "birch": Color("ebe5da"), "fir": Color("77593f"), "pine": Color("9a6643"), "palm": Color("a88a60"), "jungle": Color("7d6e52"), "acacia": Color("8b6e50"), "willow": Color("7a6e52"), "dead": Color("9a8e7d"), "apple": Color("8a6a4c"), "banana": Color("8fa35a"), "bamboo": Color("9ab050")}
+const CUT := 20  # долек вокруг ствола у зарубки
+
+
+## Радиус ствола; та же формула - в tools/art/flora.py: зарубленное дерево не отличается от целого.
+static func trunk_radius(t: Dictionary, a: float, y: float) -> float:
+	var r: float = t.r
+	var root := exp(-maxf(y, 0.0) / maxf(r * 1.25, 0.12))
+	return r * (1.0 - 0.40 * clampf(y / float(t.h), 0.0, 1.0)) + r * 0.72 * root * (1.0 + 0.26 * cos(a * 5.0 + 1.0))
+
+
+static func trunk_of(it: Dictionary) -> Dictionary:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var n := "%s%d" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
+	return G.meta.trunks.get(n, {"r": d.r, "h": d.h, "lean": [0.0, 0.0], "kind": 10, "col": [0.60, 0.42, 0.26]})
 
 
 ## Ствол с зарубкой: в каждой дольке своя глубина, поэтому видно, откуда рубили.
-func _trunk_mesh(d: Dictionary, _it: Dictionary, q: Dictionary, y0 := -0.25, y1 := -1.0) -> ArrayMesh:
-	var top: float = d.h if y1 < 0.0 else y1
+## Кора и срез - разные вершины, граница между ними чёткая.
+func _trunk_mesh(it: Dictionary, q: Dictionary, y0 := -0.30, y1 := -1.0) -> ArrayMesh:
+	var t := trunk_of(it)
+	var top: float = t.h if y1 < 0.0 else y1
 	var hc: float = q.y
-	var ys: Array[float] = []
+	# Ряды: обычные ниже и выше зарубки, а в ней пять своих у каждой дольки - край реза ровный.
+	var lo := clampf(hc - 0.46, y0, top)
+	var hi := clampf(hc + 0.42, y0, top)
+	var rows: Array[float] = []
 	var y := y0
+	while y < lo - 0.03:
+		rows.append(y)
+		y += clampf((lo - y) * 0.5, 0.08, 0.6)
+	var notch := rows.size()
+	for q5 in 7:
+		rows.append(lerpf(lo, hi, q5 / 6.0))
+	y = hi + 0.2
 	while y < top - 0.05:
-		ys.append(y)
-		y += 0.035 if absf(y - hc) < 0.30 else minf(0.6, maxf(0.06, absf(y - hc) - 0.29))
-	ys.append(top)
-	var bark: Color = BARK.get(d.m, BARK.oak)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rad := func(i: int, yy: float) -> Array:
-		var r: float = float(d.r) * (1.0 - 0.38 * clampf(yy / float(d.h), 0.0, 1.0)) * (1.0 + 0.55 * exp(-maxf(yy, 0.0) * 2.6)) * (1.05 if i % 2 == 0 else 0.96)
-		var c: float = q.cut[i % 20]
-		if c <= 0.0:
-			return [r, false]
-		var lim: float = r * (1.0 - c) + absf(yy - hc) * (1.15 if yy > hc else 0.75)
-		return [maxf(lim, -r * 0.4), true] if lim < r else [r, false]
+		rows.append(y)
+		y += 0.6
+	if top > hi + 0.02:
+		rows.append(top)
+	var bark := Color(t.col[0], t.col[1], t.col[2])
+	var wood := Color(1.0, 0.82, 0.46)
+	var lean := Vector2(t.lean[0], t.lean[1])
+	var ys := rows
+	var pts: Array[PackedVector3Array] = []
+	for j in rows.size():
+		var ring := PackedVector3Array()
+		for i in CUT + 1:
+			var an := i * TAU / CUT
+			var c: float = maxf(q.cut[i % CUT], 0.0)
+			var yy := rows[j]
+			var r := trunk_radius(t, an, yy)
+			if j > notch and j < notch + 6:
+				var rc := trunk_radius(t, an, hc)
+				var down := maxf(rc * c / 0.80, 0.004)
+				var over := maxf(rc * c / 1.15, 0.004)
+				yy = clampf([hc - down, hc - down * 0.5, hc, hc + over * 0.5, hc + over][j - notch - 1], lo, hi)
+				r = trunk_radius(t, an, yy)
+				if j > notch + 1 and j < notch + 5:
+					r = minf(r, maxf(rc * (1.0 - c) + absf(yy - hc) * (1.15 if yy > hc else 0.80), -rc * 0.4))
+			var k := maxf(0.0, yy / float(t.h))
+			ring.append(Vector3(cos(an) * r + lean.x * k * k, yy, sin(an) * r + lean.y * k * k))
+		pts.append(ring)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var cs := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var add := func(p: Vector3, nn: Vector3, wooden: bool) -> void:
+		v.append(p)
+		n.append(nn)
+		cs.append(wood if wooden else bark)
+		uv.append(Vector2(12 if wooden else int(t.kind), 0))
+		uv2.append(octa(nn))
 	for j in ys.size() - 1:
-		for i in 20:
-			var p := []
-			var cut := 0
-			for u: Array in [[i, ys[j]], [i + 1, ys[j]], [i + 1, ys[j + 1]], [i, ys[j + 1]]]:
-				var rr: Array = rad.call(u[0], u[1])
-				var an: float = u[0] * TAU / 20.0
-				p.append(Vector3(cos(an) * rr[0], u[1], sin(an) * rr[0]))
-				cut += int(rr[1])
-			var col := bark if i % 2 == 0 else bark * 0.84
-			if cut >= 3:
-				col = Color("eac389") if (i + j) % 3 else Color("d9aa68")
-			col.a = 1.0
-			for t: Array in [[0, 2, 1], [0, 3, 2]]:
-				var n: Vector3 = (p[t[2]] - p[t[0]]).cross(p[t[1]] - p[t[0]]).normalized()
-				for v: int in t:
-					st.set_color(col)
-					st.set_uv(Vector2.ZERO)
-					st.set_normal(n if cut >= 3 else (Vector3(p[v].x, 0, p[v].z).normalized() + n * 0.4).normalized())
-					st.add_vertex(p[v])
-	for e: Array in [[ys[0], -1.0], [ys[ys.size() - 1], 1.0]]:
-		for i in 20:
-			var a := i * TAU / 20.0
-			var b := (i + 1) * TAU / 20.0
-			var tri := [Vector3(0, e[0], 0), Vector3(cos(a) * rad.call(i, e[0])[0], e[0], sin(a) * rad.call(i, e[0])[0]), Vector3(cos(b) * rad.call(i + 1, e[0])[0], e[0], sin(b) * rad.call(i + 1, e[0])[0])]
-			if e[1] < 0.0:
-				tri.reverse()
-			for v: Vector3 in tri:
-				st.set_color(Color("e3b878"))
-				st.set_uv(Vector2.ZERO)
-				st.set_normal(Vector3(0, e[1], 0))
-				st.add_vertex(v)
-	return st.commit()
+		for i in CUT:
+			var a := pts[j][i]
+			var b := pts[j][i + 1]
+			var c := pts[j + 1][i + 1]
+			var e := pts[j + 1][i]
+			var cut: bool = j > notch and j < notch + 5 and maxf(q.cut[i], q.cut[(i + 1) % CUT]) > 0.02
+			# Обход и нормаль - наружу: вывернутая грань пропадает.
+			var flat := (e - a).cross(b - a).normalized()
+			for p: Vector3 in [a, b, c, a, c, e]:
+				var out := Vector3(p.x - lean.x * pow(maxf(p.y, 0.0) / float(t.h), 2.0), 0, p.z - lean.y * pow(maxf(p.y, 0.0) / float(t.h), 2.0)).normalized()
+				add.call(p, flat if cut else (out + flat * 0.25).normalized(), cut)
+	for e: int in [0, ys.size() - 1]:
+		var up := 1.0 if e > 0 else -1.0
+		var k := maxf(0.0, ys[e] / float(t.h))
+		var mid := Vector3(lean.x * k * k, ys[e], lean.y * k * k)
+		for i in CUT:
+			var tri := [mid, pts[e][i], pts[e][i + 1]] if up > 0.0 else [mid, pts[e][i + 1], pts[e][i]]
+			for p: Vector3 in tri:
+				add.call(p, Vector3(0, up, 0), true)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = cs
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
+## Направление двумя числами 0..1 - в таком виде контур ждёт нормаль.
+static func octa(n: Vector3) -> Vector2:
+	var q := n / (absf(n.x) + absf(n.y) + absf(n.z) + 1e-9)
+	var a := Vector2(q.x, q.z)
+	if q.y < 0.0:
+		a = Vector2((1.0 - absf(q.z)) * (1.0 if q.x >= 0.0 else -1.0), (1.0 - absf(q.x)) * (1.0 if q.z >= 0.0 else -1.0))
+	return a * 0.5 + Vector2(0.5, 0.5)
 
 
 ## Дерево падает: шарнир у зарубки, дальше решает тяжесть.
@@ -566,7 +622,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 	piv.add_child(inner)
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
-	tr.mesh = _trunk_mesh(d, it, q, hy - 0.02 if not uproot else -0.25)
+	tr.mesh = _trunk_mesh(it, q, hy - 0.02 if not uproot else -0.30)
 	inner.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -574,7 +630,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 	remove(it, 0)
 	if not uproot and float(d.len) > 0.0:
 		var stump := MeshInstance3D.new()
-		stump.mesh = _trunk_mesh(d, it, q, -0.25, q.y)
+		stump.mesh = _trunk_mesh(it, q, -0.30, q.y)
 		stump.material_override = G.mat("solid")
 		stump.transform = item_xf(it)
 		add_child(stump)

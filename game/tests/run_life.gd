@@ -89,9 +89,11 @@ func run(t: Node, seed_v: int) -> void:
 	t.hold("saddle")
 	await t.aim(h.global_position + Vector3(0, 1.0, 0))
 	await t.do("Оседлать")
-	for i in 5:
+	# Лошадь может стоять у дерева: подходим то справа, то слева.
+	for i in 8:
 		if P.mount == null:
-			await t.put(h.global_position + h.global_basis.x * 1.3 + Vector3(0, 0.3, 0))
+			await t.put(h.global_position + h.global_basis.x * (1.3 if i % 2 == 0 else -1.3) + Vector3(0, 0.3, 0))
+			await t.sec(0.25)
 			await t.aim(h.global_position + Vector3(0, 1.0, 0))
 			await t.do("Сесть")
 	t.ok(P.mount == h, "сел верхом")
@@ -126,6 +128,10 @@ func run(t: Node, seed_v: int) -> void:
 	w.queue_free()
 	# Огород.
 	G.sky.time = floorf(G.sky.time) + 1.4
+	# Дождь студит воздух, и морковь не растёт: здесь нужна ясная погода.
+	G.sky.weather = "clear"
+	G.sky._next_weather = 99.0
+	G.sky.rain = 0.0
 	var g: Vector3 = t.ground(P.global_position.x + 1.5, P.global_position.z - 1.5)
 	t.hold("hoe_iron")
 	await t.aim(g)

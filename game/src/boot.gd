@@ -152,7 +152,7 @@ func _new() -> void:
 		seed_v = absi(seed_v) % 2000000000
 		var nm := n.text.strip_edges() if n.text.strip_edges() != "" else "Мир"
 		var d := Saver.create(nm, seed_v)
-		_play({"dir": d, "name": nm, "seed": seed_v}), true))
+		_play({"dir": d, "name": nm, "seed": seed_v, "v": Saver.NEW_WORLD}), true))
 	v.add_child(Kit.button("Назад", _home))
 
 
@@ -162,7 +162,7 @@ func _play(w: Dictionary) -> void:
 	_game = Game.new()
 	add_child(_game)
 	_game.left.connect(_back)
-	_game.start(w.dir, w.name, int(w.seed))
+	_game.start(w.dir, w.name, int(w.seed), int(w.get("v", 1)))
 
 
 func _back() -> void:

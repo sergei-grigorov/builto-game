@@ -1,10 +1,18 @@
 class_name Pad
 extends Control
 ## Игровой экран: движение, взгляд, главная кнопка, пояс, часы, шкалы. Рисуется целиком здесь.
+## Слева дощечка с рюкзаком и сердцем, рядом часы, справа дощечка с едой, водой, силами и теплом.
 
 const R := 74.0
 const SLOT := 62.0
 const GAP := 8.0
+const LK := 0.36  # во сколько раз дощечки меньше своих картинок
+const RK := 0.315
+## Шкалы правой дощечки в точках картинки: значок, верх, левый и правый край полоски.
+const TUBES: Dictionary = {
+	"food": [Vector2(82, 95), 60.0, 170.0, 464.0, "food"], "drop": [Vector2(570, 94), 60.0, 652.0, 946.0, "drop"],
+	"bolt": [Vector2(82, 240), 206.0, 170.0, 464.0, "bolt"], "cold": [Vector2(570, 238), 206.0, 652.0, 946.0, "heat"],
+}
 
 var _move_id := -1
 var _move_at := Vector2.ZERO
@@ -55,7 +63,16 @@ func _crouch_at() -> Vector2:
 
 
 func _bag_at() -> Vector2:
-	return Vector2(size.x - 52 - _safe.z, 50)
+	return Vector2(size.x - 54 - _safe.z, 160)
+
+
+func _left_rect() -> Rect2:
+	return Rect2(Vector2(10 + _safe.x, 8), Kit.pic("hud_left").get_size() * LK)
+
+
+func _right_rect() -> Rect2:
+	var s := Kit.pic("hud_right").get_size() * RK
+	return Rect2(Vector2(size.x - 10 - _safe.z - s.x, 8), s)
 
 
 func _belt_x() -> float:
@@ -68,7 +85,8 @@ func _slot_rect(i: int) -> Rect2:
 
 
 func _pill_rect(i: int, w: float) -> Rect2:
-	return Rect2(size.x - 26 - _safe.z - w, size.y - 356 - i * 54, w, 46)
+	# Выше прыжка и ниже рюкзака, чтобы ни на что не наезжать.
+	return Rect2(size.x - 26 - _safe.z - w, size.y - 376 - i * 48, w, 42)
 
 
 func _pill_w(a: Dictionary) -> float:
@@ -82,9 +100,9 @@ func _what(p: Vector2) -> String:
 		return "jump"
 	if p.distance_to(_crouch_at()) < 46.0:
 		return "crouch"
-	if p.distance_to(_bag_at()) < 46.0:
+	if p.distance_to(_bag_at()) < 40.0 or _left_rect().has_point(p):
 		return "bag"
-	if p.x < 220 + _safe.x and p.y < 90:
+	if p.x < _left_rect().end.x + 250.0 and p.y < 96.0:
 		return "menu"
 	for i in 7:
 		if _slot_rect(i).grow_individual(4, 10, 4, 20).has_point(p):
@@ -149,6 +167,8 @@ func _touch(i: int, p: Vector2) -> void:
 					G.player.bag.sel = int(w.substr(4)) - 1
 					_sel_t = 2.2
 					G.player.acts.tilt = 0
+					G.player.acts.pose = 0
+					G.player.acts.turn = 0.0
 					G.player.acts.held = false
 					G.player.hands.cancel()
 					G.player.bag.touch()
@@ -308,10 +328,6 @@ func _text(s: String, p: Vector2, sz: int, align := 0.0, c := Kit.IV, bold := tr
 	draw_string(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
 
 
-func _disc(p: Vector2, r: float, a := 0.46) -> void:
-	draw_circle(p, r, Color(Kit.INK, a), true, -1.0, true)
-
-
 func _ring(p: Vector2, r: float, v: float, c: Color, w := 4.0) -> void:
 	draw_arc(p, r, 0, TAU, 40, Color(0, 0, 0, 0.28 * c.a), w, true)
 	if v > 0.004:
@@ -330,53 +346,7 @@ func _draw() -> void:
 			draw_rect(Rect2(m * 0.0, 0, W, H).grow(-m), Color(0.75, 0.08, 0.05, _hurt * 0.13), false, 30.0)
 	if p.warmth < 30.0:
 		draw_rect(Rect2(0, 0, W, H).grow(-10), Color(0.75, 0.88, 1.0, (30.0 - p.warmth) / 100.0), false, 44.0)
-	# Часы, дата и сезон.
-	var x := 46.0 + _safe.x
-	var c := Vector2(x, 50)
-	_disc(c, 22)
-	for k in 12:
-		var d := Vector2.from_angle(k * PI / 6.0)
-		draw_line(c + d * (16.0 if k % 3 else 14.5), c + d * 18.0, Color(Kit.IV, 0.75), 1.3 if k % 3 else 2.2, true)
-	var hr := G.sky.hour()
-	var ah := TAU * fmod(hr, 12.0) / 12.0 - PI * 0.5
-	var am := TAU * fmod(hr, 1.0) - PI * 0.5
-	draw_line(c, c + Vector2.from_angle(ah) * 8.5, Kit.IV, 3.0, true)
-	draw_line(c, c + Vector2.from_angle(am) * 13.5, Kit.IV, 2.0, true)
-	var ct := G.sky.clock_text()
-	_text(ct, Vector2(x + 34, 49), 22)
-	_text(G.sky.date_text(), Vector2(x + 34, 69), 13, 0.0, Color(Kit.IV, 0.92))
-	var tw := Kit.font().get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	var ic: String = ["bud", "sun", "leaf", "cold"][G.sky.season()]
-	Kit.glyph(self, ic, Vector2(x + 34 + tw + 20, 41), 0.86, [Color("9fd36a"), Color("ffd45c"), Color("f58c33"), Color("dbf2ff")][G.sky.season()])
-	if p.bag.count("compass") > 0:
-		var a := p.yaw
-		if p.vehicle:
-			a += p.vehicle.global_basis.get_euler().y
-		var cc := Vector2(x + 34 + tw + 66, 44)
-		_disc(cc, 18)
-		var nd := Vector2.from_angle(a - PI * 0.5)
-		draw_colored_polygon(PackedVector2Array([cc + nd * 14.0, cc + nd.orthogonal() * 4.5, cc - nd.orthogonal() * 4.5]), Kit.RED)
-		draw_colored_polygon(PackedVector2Array([cc - nd * 14.0, cc + nd.orthogonal() * 4.5, cc - nd.orthogonal() * 4.5]), Kit.IV)
-	# Рюкзак с весом кольцом.
-	var bp := _bag_at()
-	var wk := p.bag.weight() / Bag.COMFORT
-	_disc(bp, 27)
-	_ring(bp, 27, wk, Kit.GREEN if wk < 0.85 else Kit.AC if wk <= 1.0 else Kit.RED)
-	Kit.glyph(self, "bag", bp + Vector2(0, 2), 0.95)
-	# Шкалы - только когда меняются.
-	var gx := bp.x - 66.0
-	for k: String in ["bolt", "heart", "food", "drop", "cold", "air"]:
-		var g: Array = _gauge[k]
-		if g[1] <= 0.0:
-			continue
-		var al := clampf(g[1] * 2.0, 0.0, 1.0)
-		var col: Color = {"bolt": Color(1, 0.82, 0.32), "heart": Kit.RED, "food": Color("e8a35c"), "drop": Kit.BLUE, "cold": Color("cfe9ff"), "air": Color("bfe8f5")}[k]
-		var low: bool = g[0] < 0.22 and fmod(Time.get_ticks_msec() * 0.001, 0.8) < 0.4
-		col.a = al * (0.5 if low else 1.0)
-		_disc(Vector2(gx, 50), 20, 0.46 * al)
-		_ring(Vector2(gx, 50), 20, g[0], col, 3.6)
-		Kit.glyph(self, k, Vector2(gx, 50), 0.70, col)
-		gx -= 52.0
+	_panels(p)
 	# Прицел и подпись.
 	var mid := Vector2(W, H) * 0.5
 	var acts := p.acts
@@ -396,9 +366,9 @@ func _draw() -> void:
 	# Движение.
 	var j := _move_at if _move_id >= 0 else Vector2(168 + _safe.x, H - 154)
 	var run := p.want_run and _move_id >= 0
-	draw_circle(j, 72, Color(1, 1, 1, 0.10 if _move_id >= 0 else 0.05), true, -1.0, true)
-	draw_arc(j, 72, 0, TAU, 48, Color(Kit.AC if run else Kit.IV, 0.55 if _move_id >= 0 else 0.22), 2.0, true)
-	draw_circle(j + (_stick.limit_length(1.25) * R if _move_id >= 0 else Vector2.ZERO), 29, Color(Kit.AC if run else Kit.IV, 0.62 if _move_id >= 0 else 0.25), true, -1.0, true)
+	draw_circle(j, 72, Color(0.24, 0.14, 0.06, 0.30 if _move_id >= 0 else 0.16), true, -1.0, true)
+	draw_arc(j, 72, 0, TAU, 48, Color(Kit.AC if run else Color("e9c48c"), 0.85 if _move_id >= 0 else 0.45), 4.0, true)
+	Kit.put(self, "round_on" if run else "round", j + (_stick.limit_length(1.25) * R if _move_id >= 0 else Vector2.ZERO), 0.33, Color(1, 1, 1, 0.95 if _move_id >= 0 else 0.55))
 	_belt()
 	_main(acts)
 	# Подобранное.
@@ -414,25 +384,93 @@ func _draw() -> void:
 			draw_texture_rect(t, Rect2(W * 0.5 + 14 - w * 0.5 - 32, gy - 20, 28, 28), false, Color(1, 1, 1, al))
 		gy -= 28.0
 	# Сообщения и подсказка.
-	var ty := 44.0
+	var ty := 34.0 if W >= 1480.0 else 144.0
 	var tip: String = G.hud.tips.text()
 	if tip != "":
-		ty = _plate(tip, ty, 1.0, Kit.IV, 0.50, G.hud.tips.progress())
+		ty = _plate(tip, ty, 1.0, Kit.BROWN, G.hud.tips.progress())
 	for t in _toasts:
 		var al := clampf(t.t * 2.0, 0.0, 1.0)
-		ty = _plate(t.text, ty, al, {"bad": Color("ffb1a4"), "ok": Color("cdeca6")}.get(t.kind, Kit.IV), 0.40, -1.0)
+		ty = _plate(t.text, ty, al, {"bad": Color("a8261a"), "ok": Color("2f6a16")}.get(t.kind, Kit.BROWN), -1.0)
 
 
-func _plate(s: String, y: float, al: float, c: Color, dark: float, prog: float) -> float:
+func _panels(p: Player) -> void:
+	# Рюкзак и сердце: бегунок показывает, сколько несёшь и сколько здоровья.
+	var l := _left_rect()
+	draw_texture_rect(Kit.pic("hud_left"), l, false)
+	var load_k := clampf(p.bag.weight() / Bag.LIMIT, 0.0, 1.0)
+	for q: Array in [[90.0, load_k], [214.0, _gauge.heart[0]]]:
+		Kit.put(self, "marker", l.position + Vector2(lerpf(226.0, 690.0, clampf(q[1], 0.0, 1.0)), q[0]) * LK, LK)
+	# Часы: спил со стрелками, рядом дощечка с датой.
+	var c := Vector2(l.end.x + 46.0, 52)
+	Kit.put(self, "clock", c, 0.56)
+	var hr := G.sky.hour()
+	var ah := TAU * fmod(hr, 12.0) / 12.0 - PI * 0.5
+	var am := TAU * fmod(hr, 1.0) - PI * 0.5
+	draw_line(c - Vector2.from_angle(ah) * 4.0, c + Vector2.from_angle(ah) * 15.0, Kit.DARK, 5.0, true)
+	draw_line(c - Vector2.from_angle(am) * 5.0, c + Vector2.from_angle(am) * 24.0, Kit.DARK, 3.2, true)
+	draw_circle(c, 4.0, Color("c9502e"), true, -1.0, true)
+	var ct := G.sky.clock_text()
+	var date := G.sky.date_text()
 	var f := Kit.font()
-	var maxw := size.x - 900.0
+	var w := maxf(118.0, f.get_string_size(date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 24.0)
+	var r := Rect2(c.x + 44.0, 24, w, 56)
+	draw_style_box(Kit.wood("plate", 0), r)
+	draw_string(f, r.position + Vector2(12, 26), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Kit.BROWN)
+	draw_string(f, r.position + Vector2(12, 44), date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
+	var tw := f.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	Kit.glyph(self, ["bud", "sun", "leaf", "cold"][G.sky.season()], r.position + Vector2(12 + tw + 18, 19), 0.72, [Color("5a9a2a"), Color("d98a14"), Color("c8581c"), Color("4a86b8")][G.sky.season()])
+	if p.bag.count("compass") > 0:
+		var a := p.yaw
+		if p.vehicle:
+			a += p.vehicle.global_basis.get_euler().y
+		var cc := Vector2(c.x, 124)
+		Kit.put(self, "round", cc, 0.24)
+		var nd := Vector2.from_angle(a - PI * 0.5)
+		draw_colored_polygon(PackedVector2Array([cc + nd * 15.0, cc + nd.orthogonal() * 5.0, cc - nd.orthogonal() * 5.0]), Color("d0402e"))
+		draw_colored_polygon(PackedVector2Array([cc - nd * 15.0, cc + nd.orthogonal() * 5.0, cc - nd.orthogonal() * 5.0]), Kit.BROWN)
+	# Еда, вода, силы, тепло.
+	var rr := _right_rect()
+	draw_texture_rect(Kit.pic("hud_right"), rr, false)
+	var blink := fmod(Time.get_ticks_msec() * 0.001, 0.8) < 0.4
+	for k: String in TUBES:
+		var q: Array = TUBES[k]
+		var v: float = clampf(_gauge[k][0], 0.0, 1.0)
+		var t := Kit.pic("f_" + str(q[4]))
+		var h := float(t.get_height())
+		var wide: float = (float(q[3]) - float(q[2])) * v
+		if v > 0.01:
+			wide = maxf(wide, 76.0)
+			var at: Vector2 = rr.position + Vector2(q[2], q[1]) * RK
+			var cut := 37.0
+			draw_texture_rect_region(t, Rect2(at, Vector2(cut, h) * RK), Rect2(0, 0, cut, h))
+			draw_texture_rect_region(t, Rect2(at + Vector2(cut * RK, 0), Vector2(wide - cut * 2.0, h) * RK), Rect2(cut, 0, 38, h))
+			draw_texture_rect_region(t, Rect2(at + Vector2((wide - cut) * RK, 0), Vector2(cut, h) * RK), Rect2(112.0 - cut, 0, cut, h))
+		var g := Kit.pic("g_" + str(q[4]))
+		Kit.put(self, "g_" + str(q[4]), rr.position + q[0] * RK, minf(104.0 / g.get_height(), 104.0 / g.get_width()) * RK, Color(1, 1, 1, 0.35) if v < 0.22 and blink else Color.WHITE)
+	# Воздух под водой.
+	var air: Array = _gauge.air
+	if air[1] > 0.0:
+		var ap := Vector2(rr.position.x - 40.0, 52)
+		var al := clampf(air[1] * 2.0, 0.0, 1.0)
+		Kit.put(self, "round", ap, 0.30, Color(1, 1, 1, al))
+		_ring(ap, 22, air[0], Color(0.25, 0.62, 0.90, al), 5.0)
+		Kit.glyph(self, "air", ap, 0.72, Color(Kit.BROWN, al))
+	# Рюкзак.
+	var bp := _bag_at()
+	Kit.put(self, "round_on" if _hold.has("bag") else "round", bp, 0.37)
+	Kit.put(self, "bag", bp, 0.36)
+
+
+func _plate(s: String, y: float, al: float, c: Color, prog: float) -> float:
+	var f := Kit.font()
+	var maxw := maxf(420.0, size.x - 1130.0)
 	var h := f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17).y
-	var w := minf(maxw, f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17).x) + 40.0
-	var r := Rect2(size.x * 0.5 - w * 0.5, y - 20, w, h + 16)
-	draw_style_box(Kit.box(Color(Kit.INK, dark * al), 16, 0), r)
+	var w := minf(maxw, f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17).x) + 44.0
+	var r := Rect2(size.x * 0.5 - w * 0.5, y - 22, w, h + 24)
+	draw_style_box(Kit.wood("plate", 0, al), r)
 	draw_multiline_string(f, Vector2(size.x * 0.5 - maxw * 0.5, y + 5), s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 17, -1, Color(c, al))
 	if prog > 0.0:
-		draw_style_box(Kit.box(Color(Kit.AC, 0.9), 2, 0), Rect2(r.position.x + 16, r.end.y - 5, (w - 32) * prog, 3))
+		draw_style_box(Kit.box(Color(Kit.AC, 0.9), 2, 0), Rect2(r.position.x + 18, r.end.y - 11, (w - 36) * prog, 3))
 	return r.end.y + 28.0
 
 
@@ -442,10 +480,10 @@ func _belt() -> void:
 		var st: Dictionary = b.left if i == 0 else b.slots[i - 1]
 		var r := _slot_rect(i)
 		var on := i - 1 == b.sel
-		draw_style_box(Kit.box(Color(Kit.INK, 0.50), 15, 0, 3 if on else 2 if i == 0 else 0, Kit.AC if on else Color(Kit.IV, 0.5)), r)
+		draw_style_box(Kit.wood("cell_on" if on else "cell_dim" if i == 0 and st.is_empty() else "cell", 0), r)
 		if st.is_empty():
 			if i == 0:
-				Kit.glyph(self, "hand", r.get_center() + Vector2(1, 0), 0.8, Color(Kit.IV, 0.35))
+				Kit.glyph(self, "hand", r.get_center() + Vector2(1, 0), 0.8, Color(Kit.IV, 0.55))
 			continue
 		item(self, st, r)
 	if _sel_t > 0.0 and not b.hand().is_empty() and _got.is_empty():
@@ -457,7 +495,7 @@ static func item(c: CanvasItem, st: Dictionary, r: Rect2) -> void:
 	var t := G.icon(st.id)
 	var d := Items.get_def(st.id)
 	if t:
-		c.draw_texture_rect(t, r.grow(-r.size.x * 0.07), false)
+		c.draw_texture_rect(t, r.grow(-r.size.x * 0.17), false)
 	else:
 		c.draw_string(Kit.font(), r.position + Vector2(5, r.size.y * 0.6), str(d.get("n", st.id)).substr(0, 7), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 8, 12, Kit.IV)
 	if int(st.n) > 1:
@@ -487,28 +525,24 @@ func _main(acts: Acts) -> void:
 	var down := _hold.has("main")
 	_main_scale = lerpf(_main_scale, 0.93 if down else 1.0, 0.35)
 	var r := 60.0 * _main_scale
-	draw_circle(a + Vector2(0, 3), r + 2, Color(0, 0, 0, 0.25), true, -1.0, true)
+	Kit.put(self, "round_on" if has else "round", a + Vector2(0, 2), r / 92.0, Color(1, 1, 1, 1.0 if has else 0.62))
 	if has:
-		for i in 6:
-			var k := i / 5.0
-			draw_circle(a + Vector2(-14, -18) * k * 0.55, r * (1.0 - k * 0.55), Color(0.90, 0.56, 0.18).lerp(Color(1.0, 0.76, 0.36), k), true, -1.0, true)
 		Kit.icon(self, acts.list[0].ic, a + Vector2(0, -2), 74.0 * _main_scale)
 		_text(acts.list[0].n, a + Vector2(0, r + 26), 17, 0.5)
 	else:
-		_disc(a, r, 0.32)
-		Kit.glyph(self, "hand", a, 1.5, Color(Kit.IV, 0.45))
+		Kit.glyph(self, "hand", a, 1.5, Color(Kit.BROWN, 0.55))
 	for q: Array in [[_jump_at(), "jump"], [_crouch_at(), "crouch"]]:
 		var on := _hold.has(q[1])
-		_disc(q[0], 33, 0.62 if on else 0.44)
+		Kit.put(self, "round_on" if on else "round", q[0], 0.37, Color(1, 1, 1, 0.94))
 		var g: String = q[1]
 		if G.player.in_water or G.player.vehicle and G.player.vehicle._wing > 0.0:
 			g = "up" if g == "jump" else "down"
-		Kit.glyph(self, g, q[0] + Vector2(0, 1), 1.0, Kit.AC if on else Kit.IV)
+		Kit.glyph(self, g, q[0] + Vector2(0, 1), 0.95, Kit.BROWN)
 	for i in range(1, mini(5, acts.list.size())):
 		var q := acts.list[i]
 		var w := _pill_w(q)
 		var rc := _pill_rect(i - 1, w)
 		var on := _hold.has("act%d" % i)
-		draw_style_box(Kit.box(Color(Kit.AC if on else Kit.INK, 0.85 if on else 0.52), 23, 0), rc)
-		Kit.icon(self, q.ic, rc.position + Vector2(26, 23), 32.0, Kit.INK if on else Kit.IV)
-		draw_string(Kit.font(), rc.position + Vector2(48, 29), q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Kit.INK if on else Kit.IV)
+		draw_style_box(Kit.wood("plate_on" if on else "plate", 0), rc)
+		Kit.icon(self, q.ic, rc.position + Vector2(26, 20), 28.0, Kit.BROWN)
+		draw_string(Kit.font(), rc.position + Vector2(48, 27), q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Kit.BROWN)
