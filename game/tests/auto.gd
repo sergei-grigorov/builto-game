@@ -1,0 +1,155 @@
+extends Node
+## Автопрогон: сам играет и проверяет механики. godot ... -- --auto <сценарий> [сид]
+
+var _bad := 0
+var _n := 0
+var game: Game
+var P: Player
+
+
+func _ready() -> void:
+	_go.call_deferred()
+
+
+func ok(v: bool, what: String) -> void:
+	_n += 1
+	if not v:
+		_bad += 1
+	print("  ok   " if v else "  FAIL ", what)
+
+
+func sec(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func shot(n: String, k := 1.0) -> void:
+	await RenderingServer.frame_post_draw
+	var im := get_viewport().get_texture().get_image()
+	if k != 1.0:
+		im.resize(int(im.get_width() * k), int(im.get_height() * k), Image.INTERPOLATE_BILINEAR)
+	DirAccess.make_dir_recursive_absolute("/tmp/shots")
+	im.save_jpg("/tmp/shots/%s.jpg" % n, 0.9)
+
+
+func begin(seed_v: int, dir := "") -> void:
+	game = Game.new()
+	add_child(game)
+	game.auto = true
+	game.start(dir, "Проверка", seed_v)
+	P = G.player
+	var t := Time.get_ticks_msec()
+	while not P.active:
+		await get_tree().process_frame
+		if Time.get_ticks_msec() - t > 120000:
+			print("загрузка зависла ", G.terrain.progress(), " ", G.flora._queue.size())
+			break
+	print("загрузка, с: ", (Time.get_ticks_msec() - t) / 1000.0)
+	await sec(0.9)
+
+
+func give(id: String, n := 1) -> void:
+	P.bag.gain({"id": id, "n": n})
+
+
+## Взять в руку: переложить в первую петлю.
+func hold(id: String, n := 1) -> void:
+	var b := P.bag
+	b.sel = 0
+	if id == "":
+		if not b.slots[0].is_empty():
+			for i in range(1, Bag.SIZE):
+				if b.slots[i].is_empty():
+					b.slots[i] = b.slots[0]
+					b.slots[0] = {}
+					break
+	elif b.slots[0].is_empty() or b.slots[0].id != id:
+		var at := -1
+		for i in range(1, Bag.SIZE):
+			if not b.slots[i].is_empty() and b.slots[i].id == id:
+				at = i
+		if at < 0:
+			for i in range(1, Bag.SIZE):
+				if b.slots[i].is_empty():
+					b.slots[i] = {"id": id, "n": n}
+					at = i
+					break
+		var x := b.slots[0]
+		b.slots[0] = b.slots[at]
+		b.slots[at] = x
+	b.touch()
+
+
+func aim(p: Vector3) -> void:
+	await get_tree().physics_frame
+	var d := p - (P.global_position + Vector3(0, P._eye, 0))
+	P.yaw = atan2(-d.x, -d.z)
+	P.pitch = asin(clampf(d.normalized().y, -1, 1))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await sec(0.12)
+
+
+func put(p: Vector3) -> void:
+	P.global_position = p
+	P.velocity = Vector3.ZERO
+	P.reset_physics_interpolation()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func names() -> String:
+	var s := PackedStringArray()
+	for a in P.acts.list:
+		s.append(a.n)
+	return "%s | %s" % [P.acts.label, ", ".join(s)]
+
+
+func has_act(n: String) -> int:
+	for i in P.acts.list.size():
+		if (P.acts.list[i].n as String).begins_with(n):
+			return i
+	return -1
+
+
+## Нажать действие с таким названием и дождаться конца взмаха.
+func do(n: String, times := 1) -> bool:
+	for i in times:
+		P.energy = 100.0
+		await sec(0.1)
+		var k := has_act(n)
+		if k < 0:
+			print("    нет действия ", n, " среди: ", names())
+			return false
+		P.acts.press(k)
+		P.acts.release()
+		while P.hands.busy:
+			await get_tree().process_frame
+		await get_tree().process_frame
+	return true
+
+
+func ground(x: float, z: float) -> Vector3:
+	return Vector3(x, G.world.top(x, z), z)
+
+
+func stats() -> void:
+	print("треуг ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " вызовов ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " узлов ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " память МБ ", int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0), " кадр мс ", snappedf(1000.0 / maxf(1.0, Engine.get_frames_per_second()), 0.1))
+
+
+func _go() -> void:
+	var a := OS.get_cmdline_user_args()
+	var i := a.find("--auto")
+	if a.has("nothing"):
+		get_tree().quit()
+		return
+	var what: String = a[i + 1] if a.size() > i + 1 else "look"
+	var seed_v := int(a[i + 2]) if a.size() > i + 2 else 7
+	var s: GDScript = load("res://tests/run_%s.gd" % what)
+	var r: RefCounted = s.new()
+	await r.run(self, seed_v)
+	print("итог ", what, ": проверок ", _n, ", провалов ", _bad)
+	P = null
+	await game.dispose()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	G.bye()
