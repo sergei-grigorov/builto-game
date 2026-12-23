@@ -1,0 +1,271 @@
+#include "builto_world.hpp"
+
+#include "builto/noise.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <godot_cpp/core/class_db.hpp>
+
+using namespace godot;
+
+namespace builto::bridge {
+namespace {
+
+Array to_arrays(const MeshData& m) {
+    Array out;
+    if (m.idx.empty())
+        return out;
+    const auto n = static_cast<int64_t>(m.pos.size() / 3);
+    PackedVector3Array p, nr;
+    PackedColorArray c;
+    PackedVector2Array uv;
+    PackedInt32Array idx;
+    p.resize(n);
+    nr.resize(n);
+    c.resize(n);
+    uv.resize(n);
+    idx.resize(static_cast<int64_t>(m.idx.size()));
+    for (int64_t i = 0; i < n; ++i) {
+        const auto q = static_cast<std::size_t>(i);
+        p.ptrw()[i] = Vector3(m.pos[q * 3], m.pos[q * 3 + 1], m.pos[q * 3 + 2]);
+        nr.ptrw()[i] = Vector3(m.nrm[q * 3], m.nrm[q * 3 + 1], m.nrm[q * 3 + 2]);
+        c.ptrw()[i] = Color(m.col[q * 4], m.col[q * 4 + 1], m.col[q * 4 + 2], m.col[q * 4 + 3]);
+        uv.ptrw()[i] = Vector2(m.uv[q * 2], m.uv[q * 2 + 1]);
+    }
+    std::memcpy(idx.ptrw(), m.idx.data(), m.idx.size() * sizeof(std::int32_t));
+    out.push_back(p);
+    out.push_back(nr);
+    out.push_back(c);
+    out.push_back(uv);
+    out.push_back(idx);
+    return out;
+}
+
+Dictionary to_dict(const EditResult& r) {
+    Dictionary d;
+    PackedFloat32Array vol;
+    vol.resize(M_COUNT);
+    for (int i = 0; i < M_COUNT; ++i)
+        vol.set(i, r.removed[static_cast<std::size_t>(i)]);
+    Array chunks;
+    for (const ChunkKey& k : r.chunks)
+        chunks.push_back(Vector3i(k.x, k.y, k.z));
+    d["removed"] = vol;
+    d["chunks"] = chunks;
+    d["blocked"] = r.blocked;
+    return d;
+}
+
+float f(double v) {
+    return static_cast<float>(v);
+}
+Vec3 v3(Vector3 p) {
+    return {p.x, p.y, p.z};
+}
+
+} // namespace
+
+void BuiltoWorld::setup(int64_t seed) {
+    world_ = std::make_unique<World>(static_cast<std::uint32_t>(seed));
+}
+Array BuiltoWorld::build_chunk(Vector3i k) const {
+    return to_arrays(world_->build_chunk({k.x, k.y, k.z}));
+}
+Array BuiltoWorld::build_far(double x, double z, double size, int res) const {
+    return to_arrays(world_->build_far(f(x), f(z), f(size), res));
+}
+Dictionary BuiltoWorld::column(double x, double z) const {
+    const Column c = world_->gen().column(f(x), f(z));
+    Dictionary d;
+    d["height"] = c.height;
+    d["temp"] = c.temp;
+    d["moist"] = c.moist;
+    d["rock"] = c.rock;
+    d["river"] = c.river;
+    d["table"] = c.table;
+    d["lava"] = c.lava;
+    d["biome"] = c.biome;
+    return d;
+}
+double BuiltoWorld::height(double x, double z) const {
+    return world_->gen().height(f(x), f(z));
+}
+int BuiltoWorld::biome(double x, double z) const {
+    return world_->gen().column(f(x), f(z)).biome;
+}
+Color BuiltoWorld::color(double x, double z) const {
+    const Rgb c = world_->gen().ground_color(f(x), f(z), world_->gen().column(f(x), f(z)), 0);
+    return Color(c.r, c.g, c.b);
+}
+double BuiltoWorld::density(Vector3 p) const {
+    return world_->density(p.x, p.y, p.z);
+}
+int BuiltoWorld::material(Vector3 p) const {
+    return world_->material(p.x, p.y, p.z);
+}
+double BuiltoWorld::surface(double x, double z, double from) const {
+    return world_->surface(f(x), f(z), f(from));
+}
+double BuiltoWorld::top(double x, double z) const {
+    return world_->top(f(x), f(z));
+}
+Dictionary BuiltoWorld::dig(Vector3 p, double r, double max_hard, double squash) {
+    return to_dict(world_->dig(v3(p), f(r), f(max_hard), f(squash)));
+}
+Dictionary BuiltoWorld::pour(Vector3 p, double volume, int mat) {
+    return to_dict(world_->pour(v3(p), f(volume), static_cast<Mat>(mat)));
+}
+Dictionary BuiltoWorld::pack(Vector3 p, double r) {
+    return to_dict(world_->pack(v3(p), f(r)));
+}
+Dictionary BuiltoWorld::paint(Vector3 p, double r, int mat) {
+    return to_dict(world_->paint(v3(p), f(r), static_cast<Mat>(mat)));
+}
+Dictionary BuiltoWorld::roof(Vector3 p) const {
+    const Roof r = world_->roof(v3(p));
+    Dictionary d;
+    d["found"] = r.found;
+    d["pos"] = Vector3(r.x, r.y, r.z);
+    d["span"] = r.span;
+    d["limit"] = r.limit;
+    d["thick"] = r.thick;
+    d["floor"] = r.floor;
+    d["mat"] = r.mat;
+    return d;
+}
+double BuiltoWorld::water_level(double x, double z) const {
+    return world_->water_level(f(x), f(z));
+}
+Array BuiltoWorld::flood(double x, double z, double r) {
+    Array out;
+    for (const ChunkKey& k : world_->flood(f(x), f(z), f(r)))
+        out.push_back(Vector2i(k.x, k.z));
+    return out;
+}
+PackedFloat32Array BuiltoWorld::water_tile(int cx, int cz) const {
+    PackedFloat32Array out;
+    for (const WaterQuad& q : world_->water_tile(cx, cz)) {
+        out.push_back(q.x);
+        out.push_back(q.z);
+        out.push_back(q.level);
+        out.push_back(q.depth);
+    }
+    return out;
+}
+PackedFloat32Array BuiltoWorld::scatter(int cx, int cz, double size) const {
+    const auto list = world_->gen().scatter(cx, cz, f(size));
+    PackedFloat32Array out;
+    out.resize(static_cast<int64_t>(list.size()) * 8);
+    float* w = out.ptrw();
+    for (const Scatter& s : list) {
+        *w++ = s.x;
+        *w++ = s.y;
+        *w++ = s.z;
+        *w++ = s.scale;
+        *w++ = s.angle;
+        *w++ = s.tint;
+        *w++ = static_cast<float>(s.kind);
+        *w++ = static_cast<float>(s.id & 0xFFFFFFU); // целиком помещается в float
+    }
+    return out;
+}
+PackedByteArray BuiltoWorld::render_map(double x, double z, double mpp, int size) const {
+    PackedByteArray out;
+    out.resize(static_cast<int64_t>(size) * size * 3);
+    std::uint8_t* w = out.ptrw();
+    const Generator& g = world_->gen();
+    for (int j = 0; j < size; ++j)
+        for (int i = 0; i < size; ++i) {
+            const float px = f(x + (i - size * 0.5) * mpp), pz = f(z + (j - size * 0.5) * mpp);
+            const Column c = g.column(px, pz);
+            Rgb r = c.height < 0 ? Rgb{0.36F + c.height * 0.004F, 0.55F + c.height * 0.005F,
+                                       0.62F + c.height * 0.005F}
+                                 : g.ground_color(px, pz, c, 0.05F);
+            if (c.lava > -900)
+                r = {0.95F, 0.35F, 0.1F};
+            const float k = std::clamp(
+                1 - (c.height - g.height(px + f(mpp), pz + f(mpp))) * 0.35F / f(mpp), 0.6F, 1.25F);
+            for (const float v : {r.r, r.g, r.b})
+                *w++ = static_cast<std::uint8_t>(clamp01(v * k) * 255);
+        }
+    return out;
+}
+PackedFloat32Array BuiltoWorld::grass(int cx, int cz, int count) const {
+    const auto v = world_->grass(cx, cz, count);
+    PackedFloat32Array out;
+    out.resize(static_cast<int64_t>(v.size()));
+    if (!v.empty())
+        std::memcpy(out.ptrw(), v.data(), v.size() * sizeof(float));
+    return out;
+}
+Array BuiltoWorld::edited() const {
+    Array out;
+    for (const ChunkKey& k : world_->edited())
+        out.push_back(Vector3i(k.x, k.y, k.z));
+    return out;
+}
+PackedByteArray BuiltoWorld::save_chunk(Vector3i k) const {
+    const auto d = world_->save_chunk({k.x, k.y, k.z});
+    PackedByteArray out;
+    out.resize(static_cast<int64_t>(d.size()));
+    if (!d.empty())
+        std::memcpy(out.ptrw(), d.data(), d.size());
+    return out;
+}
+void BuiltoWorld::load_chunk(Vector3i k, const PackedByteArray& data) {
+    world_->load_chunk({k.x, k.y, k.z}, data.ptr(), static_cast<std::size_t>(data.size()));
+}
+PackedFloat32Array BuiltoWorld::save_water() const {
+    PackedFloat32Array out;
+    for (const float v : world_->save_water())
+        out.push_back(v);
+    return out;
+}
+void BuiltoWorld::load_water(const PackedFloat32Array& data) {
+    world_->load_water({data.ptr(), data.ptr() + data.size()});
+}
+Color BuiltoWorld::material_color(int m) {
+    const Rgb c = builto::material_color(static_cast<Mat>(m));
+    return Color(c.r, c.g, c.b);
+}
+double BuiltoWorld::material_hardness(int m) {
+    return builto::material_hardness(static_cast<Mat>(m));
+}
+
+void BuiltoWorld::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("setup", "seed"), &BuiltoWorld::setup);
+    ClassDB::bind_method(D_METHOD("build_chunk", "key"), &BuiltoWorld::build_chunk);
+    ClassDB::bind_method(D_METHOD("build_far", "x", "z", "size", "res"), &BuiltoWorld::build_far);
+    ClassDB::bind_method(D_METHOD("column", "x", "z"), &BuiltoWorld::column);
+    ClassDB::bind_method(D_METHOD("height", "x", "z"), &BuiltoWorld::height);
+    ClassDB::bind_method(D_METHOD("biome", "x", "z"), &BuiltoWorld::biome);
+    ClassDB::bind_method(D_METHOD("color", "x", "z"), &BuiltoWorld::color);
+    ClassDB::bind_method(D_METHOD("density", "p"), &BuiltoWorld::density);
+    ClassDB::bind_method(D_METHOD("material", "p"), &BuiltoWorld::material);
+    ClassDB::bind_method(D_METHOD("surface", "x", "z", "from"), &BuiltoWorld::surface);
+    ClassDB::bind_method(D_METHOD("top", "x", "z"), &BuiltoWorld::top);
+    ClassDB::bind_method(D_METHOD("dig", "p", "r", "max_hard", "squash"), &BuiltoWorld::dig);
+    ClassDB::bind_method(D_METHOD("pour", "p", "volume", "mat"), &BuiltoWorld::pour);
+    ClassDB::bind_method(D_METHOD("pack", "p", "r"), &BuiltoWorld::pack);
+    ClassDB::bind_method(D_METHOD("paint", "p", "r", "mat"), &BuiltoWorld::paint);
+    ClassDB::bind_method(D_METHOD("roof", "p"), &BuiltoWorld::roof);
+    ClassDB::bind_method(D_METHOD("water_level", "x", "z"), &BuiltoWorld::water_level);
+    ClassDB::bind_method(D_METHOD("flood", "x", "z", "r"), &BuiltoWorld::flood);
+    ClassDB::bind_method(D_METHOD("water_tile", "cx", "cz"), &BuiltoWorld::water_tile);
+    ClassDB::bind_method(D_METHOD("scatter", "cx", "cz", "size"), &BuiltoWorld::scatter);
+    ClassDB::bind_method(D_METHOD("render_map", "x", "z", "meters_per_pixel", "size"),
+                         &BuiltoWorld::render_map);
+    ClassDB::bind_method(D_METHOD("grass", "cx", "cz", "count"), &BuiltoWorld::grass);
+    ClassDB::bind_method(D_METHOD("edited"), &BuiltoWorld::edited);
+    ClassDB::bind_method(D_METHOD("save_chunk", "key"), &BuiltoWorld::save_chunk);
+    ClassDB::bind_method(D_METHOD("load_chunk", "key", "data"), &BuiltoWorld::load_chunk);
+    ClassDB::bind_method(D_METHOD("save_water"), &BuiltoWorld::save_water);
+    ClassDB::bind_method(D_METHOD("load_water", "data"), &BuiltoWorld::load_water);
+    ClassDB::bind_static_method("BuiltoWorld", D_METHOD("material_color", "m"),
+                                &BuiltoWorld::material_color);
+    ClassDB::bind_static_method("BuiltoWorld", D_METHOD("material_hardness", "m"),
+                                &BuiltoWorld::material_hardness);
+}
+
+} // namespace builto::bridge

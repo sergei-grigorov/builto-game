@@ -1,0 +1,37 @@
+#pragma once
+#include "builto/hull.hpp"
+
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+
+namespace builto::bridge {
+
+/// Прочность построек и расчёт корпусов для скриптов.
+class BuiltoStructure : public godot::RefCounted {
+    GDCLASS(BuiltoStructure, godot::RefCounted)
+
+public:
+    /// props: масса, изгиб, сжатие, связь
+    void add(int id, const godot::Transform3D& xf, godot::Vector3 size, godot::Vector4 props,
+             bool grounded);
+    void remove(int id) { s_.remove(id); }
+    void set_grounded(int id, bool v) { s_.set_grounded(id, v); }
+    void set_extra(int id, double v) { s_.set_extra(id, static_cast<float>(v)); }
+    [[nodiscard]] godot::PackedInt32Array neighbors(int id) const;
+    [[nodiscard]] godot::PackedInt32Array cluster(int id, int limit) const;
+    [[nodiscard]] godot::PackedInt32Array near(godot::Vector3 p, double r) const;
+    [[nodiscard]] godot::Dictionary solve(const godot::PackedInt32Array& seeds) const;
+    void clear() { s_.clear(); }
+    /// Детали судна в его координатах -> столбики (x, z, дно, порог, площадь).
+    [[nodiscard]] static godot::PackedFloat32Array
+    scan_hull(const godot::TypedArray<godot::Transform3D>& xf,
+              const godot::PackedVector3Array& sizes, double cell);
+
+protected:
+    static void _bind_methods();
+
+private:
+    Structure s_;
+};
+
+} // namespace builto::bridge
