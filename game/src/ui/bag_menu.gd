@@ -367,7 +367,7 @@ func _fill() -> void:
 			c = "gear"
 		if _group != "" and c != _group:
 			continue
-		if station != "" and r.at != station and _group == "":
+		if station != "" and r.at != station and not (station == "workbench" and r.has("bench")) and _group == "":
 			continue
 		var miss := _missing(r, near)
 		var have := false
@@ -421,7 +421,10 @@ func _recipe_info() -> void:
 	var n := Kit.wrap(str(d.n) + (" ×%d" % int(r.n) if int(r.n) > 1 else ""), 21)
 	n.add_theme_font_override("font", Kit.font())
 	v.add_child(n)
-	v.add_child(Kit.label("%s, есть: %d" % [PLACE[r.at], G.player.bag.count(r.out)], 15, Kit.GREEN if near.has(r.at) else Kit.BAD))
+	var place: String = PLACE[r.at]
+	if r.has("bench"):
+		place = "На верстаке, быстро" if near.has("workbench") else "В руках. На верстаке втрое быстрее"
+	v.add_child(Kit.wrap("%s. Есть: %d" % [place, G.player.bag.count(r.out)], 15, Kit.GREEN if near.has(r.at) else Kit.BAD))
 	_info.add_child(Kit.wrap(Tips.about({"id": r.out, "n": 1}), 15, Color(Kit.IV, 0.8)))
 	for k: String in r.need:
 		var c := G.player.bag.count(k)
@@ -463,6 +466,8 @@ func _start() -> void:
 	if _busy > 0.0 or _missing(_recipe, _at_hand()) > 0:
 		return
 	_busy_max = float(_recipe.t) * 0.55
+	if _recipe.has("bench") and not _at_hand().has("workbench"):
+		_busy_max *= Recipes.BENCH
 	_busy = _busy_max
 	_go.text = "Делаю..."
 	var s: String = {"workbench": "saw", "anvil": "anvil1", "loom": "bag", "quern": "rub", "rack": "bag"}.get(_recipe.at, "rub")

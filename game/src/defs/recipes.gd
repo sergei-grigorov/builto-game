@@ -4,6 +4,11 @@ class_name Recipes
 static var list: Array[Dictionary] = []
 
 
+## Простое делают и в руках. С верстаком рядом - втрое быстрее.
+const SIMPLE: Array[String] = ["log_clean", "beam", "plank", "plank_dark", "shingle", "block", "chest", "barrel", "bed", "table", "chair", "bench", "door", "shutter", "ladder", "sign", "rack", "quern", "shelf", "wellhead", "trough", "beehive", "scarecrow", "bow", "rod", "paddle", "bucket", "map", "candle", "lamp", "mortar", "helm", "wheel", "sailcloth", "yard", "boom", "tiles"]
+const BENCH := 3.0
+
+
 static func _r(out: String, n: int, need: Dictionary, at: String = "", t: float = 2.0, x: Dictionary = {}) -> void:
 	var d := {"out": out, "n": n, "need": need, "at": at, "t": t}
 	d.merge(x, true)
@@ -27,6 +32,8 @@ static func setup() -> void:
 	_r("torch", 1, {"stick": 1, "fiber": 2, "resin": 1}, "", 2.0)
 	_r("torch", 1, {"stick": 1, "cloth": 1, "fat": 1}, "", 2.0)
 	_r("hearth", 1, {"stone": 6}, "", 3.0)
+	_r("stove", 1, {"brick": 12, "clay": 4}, "", 8.0)
+	_r("stove", 1, {"stone": 16, "clay": 6}, "", 9.0)
 	_r("spit", 1, {"stick": 3}, "", 2.0)
 	_r("bedroll", 1, {"hide": 2}, "", 3.0)
 	_r("bedroll", 1, {"fiber": 12, "thatch": 2}, "", 4.0)
@@ -56,6 +63,9 @@ static func setup() -> void:
 	_r("barrel", 1, {"plank": 6, "resin": 1}, "workbench", 5.0)
 	_r("bed", 1, {"plank": 6, "cloth": 2, "wool": 3}, "workbench", 6.0)
 	_r("table", 1, {"plank": 5, "beam": 1}, "workbench", 4.0)
+	_r("shelf", 1, {"plank": 3, "wedge": 4}, "workbench", 4.0)
+	_r("rug", 1, {"cloth": 2, "thread": 2}, "loom", 4.0)
+	_r("wellhead", 1, {"log": 1, "plank": 2, "stick": 2, "rope": 3}, "workbench", 5.0)
 	_r("chair", 1, {"plank": 3, "stick": 2}, "workbench", 3.0)
 	_r("bench", 1, {"plank": 3}, "workbench", 3.0)
 	_r("door", 1, {"plank": 6, "wedge": 4}, "workbench", 5.0)
@@ -148,6 +158,10 @@ static func setup() -> void:
 	_r("sheet", 2, {"ingot_iron": 2}, "anvil", 5.0, {"tool": "hammer"})
 	_r("wire", 3, {"ingot_copper": 1}, "anvil", 3.0, {"tool": "hammer"})
 	_r("hook", 6, {"ingot_iron": 1}, "anvil", 3.0, {"tool": "hammer"})
+	for r in list:
+		if r.at == "workbench" and r.out in SIMPLE:
+			r.at = ""
+			r.bench = true
 	_r("lantern", 1, {"ingot_iron": 1, "glass": 1, "fat": 1}, "anvil", 5.0, {"tool": "hammer"})
 	_r("lantern_post", 1, {"lantern": 1, "stick": 3}, "workbench", 3.0)
 	_r("lantern_wall", 1, {"lantern": 1, "plank": 1}, "workbench", 2.0)

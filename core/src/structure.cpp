@@ -82,7 +82,17 @@ void Structure::add(std::int32_t id, const Part& p) {
         const float hl = me.axis == 0 ? me.p.half.x : me.axis == 1 ? me.p.half.y : me.p.half.z;
         const float c = dot(d, ax), w = reach(it.p, ax);
         const float ey = reach(me.p, up) + reach(it.p, up);
-        return Link{to, -d.y > 0.35F * ey, std::max(-hl, c - w), std::min(hl, c + w),
+        bool under = -d.y > 0.35F * ey;
+        if (me.p.roof) {
+            // Скат наклонён: конёк выше его середины, но всё равно под ним. Смотрим поперёк ската.
+            Vec3 n = me.p.ax[me.p.half.y <= me.p.half.x && me.p.half.y <= me.p.half.z ? 1
+                             : me.p.half.z <= me.p.half.x                             ? 2
+                                                                                      : 0];
+            if (n.y < 0)
+                n = {-n.x, -n.y, -n.z};
+            under = dot(d, n) < 0;
+        }
+        return Link{to, under, std::max(-hl, c - w), std::min(hl, c + w),
                     std::min(me.p.joint, it.p.joint)};
     };
     for (const auto oid : near(p.pos, radius(p) + 0.1F)) {
@@ -280,7 +290,7 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
     auto stands = [&](const Node& n) {
         float lo = 1e9F, hi = -1e9F, joint = 0;
         for (const Link& l : n.links) {
-            if (!held.contains(l.to))
+            if (!held.contains(l.to) || (n.p.roof && parts_.at(l.to).p.roof))
                 continue;
             if (l.under) {
                 lo = std::min(lo, l.lo);
@@ -290,6 +300,8 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
                 joint += l.gain;
         }
         const float w = n.p.mass + n.p.extra;
+        if (n.p.roof)
+            joint *= 0.12F; // солома и дранка просто лежат
         if (lo > hi)
             return joint >= w;
         if (lo <= 0.06F && hi >= -0.06F)
@@ -327,6 +339,19 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
         const Node& n = parts_.at(id);
         const float top = load[id], all = top + n.p.mass + n.p.extra;
         float worst = top / n.p.crush;
+        if (n.p.pinned) {
+            float cap = 0;
+            for (const Link& l : n.links)
+                if (held.contains(l.to) && !parts_.at(l.to).p.pinned)
+                    cap += l.gain;
+            if (cap >= n.p.mass + n.p.extra) {
+                for (const Link& l : n.links)
+                    if (held.contains(l.to) && !parts_.at(l.to).p.pinned &&
+                        parts_.at(l.to).p.pos.y <= n.p.pos.y + 0.01F)
+                        load[l.to] += (n.p.mass + n.p.extra) * l.gain / cap;
+                continue;
+            }
+        }
         std::vector<std::pair<float, float>> spans;
         float wsum = 0;
         for (const Link& l : n.links)

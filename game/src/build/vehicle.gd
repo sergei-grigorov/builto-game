@@ -8,6 +8,8 @@ const CELL := 0.4
 var parts: Array[Build.Piece] = []  # xf - местное положение
 var water := 0.0  # кубометры в трюме
 var moored := false
+var berth := Vector3.INF  # деревенское: сойдёт на воду - его подтянут сюда, к причалу, и поставят на якорь
+var _ran := false
 var sunk := false
 var lost := false
 var driven := false
@@ -561,6 +563,13 @@ func _physics_process(dt: float) -> void:
 		_storm()
 		_mast_strain()
 		_check_sunk()
+	if berth != Vector3.INF and _afloat:
+		var to := (berth - global_position) * Vector3(1, 0, 1)
+		if to.length() < 1.2 or driven:
+			berth = Vector3.INF
+			moored = not driven
+		else:
+			apply_central_force((to.normalized() * 1.5 - linear_velocity * Vector3(1, 0, 1)) * mass * 0.9)
 	if up.y < 0.2 and _afloat and water < _room and _room > 0.05:
 		water = minf(_room, water + dt * 0.8)
 
@@ -658,10 +667,10 @@ func _mast_strain() -> void:
 		var pull: float = p.data.get("load", 0.0)
 		p.data.load = 0.0
 		var mast := rig.mast_of(p)
-		if mast == null or pull < 700.0:
+		if mast == null or pull < 1100.0:
 			continue
 		var stays := rig.shrouds(mast)
-		var hold := 900.0 * (1.0 + stays * 1.6) * clampf(maxf(mast.size.y, mast.size.z) / 0.2, 0.5, 2.0)
+		var hold := 1450.0 * (1.0 + stays * 1.6) * clampf(maxf(mast.size.y, mast.size.z) / 0.2, 0.5, 2.0)
 		if pull < hold:
 			continue
 		mast.hp -= (pull / hold - 0.8) * 40.0
@@ -716,6 +725,10 @@ func _thrust(dt: float) -> void:
 	if not on:
 		return
 	_burn(dt)
+	if driven and not _ran:
+		# Игрок пошёл своим ходом: теперь моторы освоят и деревни.
+		_ran = true
+		G.game.taught("engine", _engines[0].item, global_position)
 	var fw := -global_basis.z
 	for p in _props:
 		var at := global_transform * p.xf.origin

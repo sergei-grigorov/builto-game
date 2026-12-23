@@ -4,7 +4,7 @@ extends Node3D
 
 const REGION := 16.0
 const SHORT := 0.55  # короче - обрубок, в стене не держится
-const MID: Array[String] = ["f_ladder", "f_wheel", "f_propeller", "f_paddlewheel", "f_lantern_wall"]
+const MID: Array[String] = ["f_ladder", "f_wheel", "f_propeller", "f_paddlewheel", "f_lantern_wall", "f_wellhead", "f_shelf"]
 const TILTS: Array[float] = [0.0, 30.0, 45.0, 60.0, -30.0, -45.0]
 
 
@@ -61,7 +61,7 @@ func _props(p: Piece) -> Vector4:
 		mass = float(d.w) * 2.0
 	var h := maxf(minf(p.size.y, p.size.z), 0.05)
 	var b := maxf(p.size.y, p.size.z)
-	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (4.0 if p.nailed else 1.6 if p.data.has("pegs") else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
+	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (0.2 if p.data.has("sev") else 1.0) * (4.0 if p.nailed else 1.6 if p.data.has("pegs") else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
 
 
 ## Сколько килограммов держит метр опоры под деталью: подрубленную стену сомнёт её же вес.
@@ -69,6 +69,38 @@ func _press(p: Piece) -> float:
 	if p.data.has("poly") or p.fix != "":
 		return 1e6
 	return float(Items.STUFF[p.stuff].press) * (1.5 if p.nailed else 1.0)
+
+
+## Отдать деталь расчёту прочности.
+func _weigh(p: Piece) -> void:
+	var thin := p.stuff == "wood" and p.fix == "" and Mason.sheet(p.size)
+	var pinned := thin and (p.nailed or p.data.has("pegs"))
+	# Клин достаёт до бревна и через щель: обшивка ложится на круглые брёвна не всей плоскостью.
+	var size := p.size + Vector3.ONE * 0.10 if pinned else p.size
+	structure.add(p.id, p.xf, size, _props(p), _grounded(p), _press(p), Items.get_def(p.item).get("part", {}).get("roof", false), pinned)
+
+
+## Широкий настил деревенских домов - на самом деле доски: снимают и рубят по одной. Возвращает ту, что под рукой.
+func strip(p: Piece, at: Vector3) -> Piece:
+	var std: Vector3 = Items.get_def(p.item).get("part", {}).get("size", p.size)
+	if p.v or p.fix != "" or p.data.has("poly") or p.stuff != "wood" or p.size.z < std.z * 1.8 or p.size.y > 0.1:
+		return p
+	var n := maxi(2, roundi(p.size.z / std.z))
+	var w := p.size.z / n
+	var old := p.xf
+	var size := p.size
+	var data := p.data.duplicate()
+	var item := p.item
+	lifting = true
+	remove(p.id)
+	lifting = false
+	var best: Piece = null
+	for i in n:
+		var xf := old * Transform3D(Basis.IDENTITY, Vector3(0, 0, -size.z * 0.5 + (i + 0.5) * w))
+		var q: Piece = parts[add(item, xf, Vector3(size.x, size.y, w - 0.006), data.duplicate(), true)]
+		if best == null or absf((xf.affine_inverse() * at).z) < absf((best.xf.affine_inverse() * at).z):
+			best = q
+	return best
 
 
 func _grounded(p: Piece) -> bool:
@@ -114,7 +146,7 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	if Rig.soft(p):
 		rig.dirty = true
 		return p.id
-	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p), _press(p))
+	_weigh(p)
 	if r.live:
 		_embody(p, r)
 	if not calm:
@@ -337,7 +369,7 @@ func nail(p: Piece) -> void:
 	if p.v:
 		return
 	structure.remove(p.id)
-	structure.add(p.id, p.xf, p.size, _props(p), _grounded(p), _press(p))
+	_weigh(p)
 	_dirty[p.id] = true
 
 
@@ -417,6 +449,7 @@ func cut(p: Piece, at: Vector3) -> void:
 	if p.v:
 		p.v.cut(p, at)
 		return
+	p = strip(p, at)
 	var x := clampf((p.xf.affine_inverse() * at).x, -p.size.x * 0.5, p.size.x * 0.5)
 	var old := p.xf
 	var two := Notch.halves(p.data, x, p.size)
@@ -433,7 +466,35 @@ func cut(p: Piece, at: Vector3) -> void:
 		h.data.folk = p.folk
 		add(p.item, xf, size, h.data)
 	G.snd.at("crack", at, -4.0)
-	Wall.check(p)
+	Wall.check(p, at)
+
+
+## Срезать остриё, оставшееся от топора: торец ровный, бревно на ладонь короче.
+func trim(p: Piece, end: int) -> void:
+	var tips: Array = (p.data.tips as Array).duplicate()
+	var off := minf(maxf(p.size.y, p.size.z) * 0.5 * 1.5, p.size.x * 0.4) * 0.72
+	tips[end] = 0.0
+	var real: Piece = p.v._real(p) if p.v else p
+	if real == null:
+		return
+	var data := real.data.duplicate(true)
+	if float(tips[0]) + float(tips[1]) <= 0.0:
+		data.erase("tips")
+	else:
+		data.tips = tips
+	for c: Array in data.get("cuts", []):
+		c[0] = float(c[0]) + off * (0.5 if end == 1 else -0.5)
+	var xf := p.xf * Transform3D(Basis.IDENTITY, Vector3(off * (-0.5 if end == 1 else 0.5), 0, 0))
+	var size := Vector3(p.size.x - off, p.size.y, p.size.z)
+	if p.v:
+		var v := p.v
+		v._free_part(real)
+		v.attach(p.item, xf, size, data)
+		return
+	lifting = true
+	remove(p.id)
+	lifting = false
+	add(p.item, xf, size, data)
 
 
 ## Обрубок летит наружу, к тому, кто рубит.
@@ -620,7 +681,7 @@ func _plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: i
 				b = Basis(x, z.cross(x), z)
 				return {"xf": Transform3D(b, Vector3(pos.x, (ya + yb) * 0.5, pos.z) + b.y * (size.y * 0.5 - 0.05)), "size": size, "target": null}
 		var up := absf(b.x.y) * size.x * 0.5 + absf(b.y.y) * size.y * 0.5 + absf(b.z.y) * size.z * 0.5
-		if n.y < 0.4 and st.id in ["lantern_wall", "ladder", "sign"]:
+		if n.y < 0.4 and st.id in ["lantern_wall", "ladder", "sign", "shelf"]:
 			b = Basis.looking_at(-Vector3(n.x, 0, n.z).normalized())
 			return {"xf": Transform3D(b, pos + Vector3(n.x, 0, n.z).normalized() * size.z * 0.5), "size": size, "target": target}
 		var off := up - (0.04 if not real else 0.0)
@@ -641,7 +702,7 @@ func _plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: i
 	var quarter := roundf(angle_difference(base_yaw, cam_yaw) / (PI * 0.5)) * PI * 0.5
 	var yaw2 := base_yaw + quarter + deg_to_rad(turn)
 	var nb := Basis(Vector3.UP, yaw2) * tilt_b
-	if real and st.id in ["lantern_wall", "ladder"] and absf(n.y) < 0.5:
+	if real and st.id in ["lantern_wall", "ladder", "shelf"] and absf(n.y) < 0.5:
 		nb = Basis.looking_at(-Vector3(n.x, 0, n.z).normalized())
 	var ax := [tb.x, tb.y, tb.z]
 	var face := Vector3.UP

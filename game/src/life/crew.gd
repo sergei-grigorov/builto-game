@@ -63,7 +63,12 @@ func _process(dt: float) -> void:
 	if _crash > 0.0:
 		_crash -= dt
 		if _crash <= 0.0:
-			_after_crash()
+			if v.stage == "launch":
+				v.stage = ""
+				G.folk.launch(v, true)
+				G.folk.built(v)
+			else:
+				_after_crash()
 
 
 func _draw_heap() -> void:
@@ -100,7 +105,7 @@ func _draw_heap() -> void:
 ## Шаги для этого жителя: куда идти, что делать, сколько и чем кончить. Пусто - дела нет.
 func next(q: Person) -> Array:
 	var stage: String = v.get("stage", "")
-	if stage == "crash":
+	if stage in ["crash", "launch"]:
 		return []
 	if stage == "clear":
 		return _clearing()
@@ -263,6 +268,14 @@ func done() -> void:
 			G.say("%s: крыша трещит!" % v.name, "bad")
 		for q in G.folk.people:
 			if q.village == v and q.global_position.distance_to(v.site) < 9.0:
+				q.flee(v.site)
+		return
+	if Folk.FLEET.has(v.done[-1]):
+		# Последний гвоздь забит: отходят, выбивают подпорки - и на воду.
+		v.stage = "launch"
+		_crash = 4.0
+		for q in G.folk.people:
+			if q.village == v and q.global_position.distance_to(v.site) < 6.0:
 				q.flee(v.site)
 		return
 	v.stage = ""

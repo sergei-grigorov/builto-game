@@ -1130,7 +1130,10 @@ std::vector<ChunkKey> World::flood(float x, float z, float r) {
             if (t > ground + 0.05F && t > level + 0.01F)
                 level = t;
         }
-        if (ground < c.table - 0.3F && c.table > level)
+        // Грунтовая вода в каждой точке стоит по-своему, но зеркало у ямы одно: уровень задаёт
+        // первая затопленная клетка, остальные его только подхватывают. Иначе в овраге вода висит
+        // ступенями.
+        if (level < -900 && ground < c.table - 0.3F)
             level = c.table;
         if (level > now + 0.01F && level > ground) {
             wet_[{i, 0, j}] = level;
@@ -1333,6 +1336,25 @@ void World::load_water(const std::vector<float>& v) {
     const std::unique_lock lock(mutex_);
     for (std::size_t i = 0; i + 2 < v.size(); i += 3)
         wet_[{static_cast<std::int32_t>(v[i]), 0, static_cast<std::int32_t>(v[i + 1])}] = v[i + 2];
+    // Миры до 1.3.0: вода ступенями - выравниваем каждое зеркало по самому низкому месту.
+    std::unordered_set<ChunkKey, KeyHash> seen;
+    for (const auto& [start, y0] : wet_) {
+        if (!seen.insert(start).second)
+            continue;
+        std::vector<ChunkKey> pool{start};
+        float low = y0;
+        for (std::size_t q = 0; q < pool.size(); ++q) {
+            const ChunkKey k = pool[q];
+            low = std::min(low, wet_.at(k));
+            for (const ChunkKey n : {ChunkKey{k.x + 1, 0, k.z}, ChunkKey{k.x - 1, 0, k.z},
+                                     ChunkKey{k.x, 0, k.z + 1}, ChunkKey{k.x, 0, k.z - 1}})
+                if (wet_.contains(n) && std::fabs(wet_.at(n) - wet_.at(k)) < 1.5F &&
+                    seen.insert(n).second)
+                    pool.push_back(n);
+        }
+        for (const ChunkKey k : pool)
+            wet_.at(k) = low;
+    }
 }
 
 } // namespace builto

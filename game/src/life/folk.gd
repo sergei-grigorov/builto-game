@@ -181,6 +181,7 @@ func _enter(v: Dictionary) -> void:
 		_finish(v)
 		built(v)
 	v.last = G.sky.time
+	_furnish(v)
 	_people(v)
 	for f in G.fires.list:
 		if f.global_position.distance_to(v.fire) < 2.0 and not f.lit:
@@ -204,13 +205,13 @@ func _grow(v: Dictionary) -> void:
 	v.last = G.sky.time
 	v.work += dt * 1.6  # рядом с игроком живее: есть у кого учиться и кому показать
 	_kin(v, dt)
-	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and v.work > 1.2 and v.done.size() < 22:
+	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and v.work > 1.2 and v.done.size() < 27:
 		v.work = 0.0
 		_start_next(v)
 		if v.get("crew") and not (v.queue as Array).is_empty():
 			(v.crew as Crew).begin(v.done[-1])
 		if not (v.queue as Array).is_empty() and _live.has(v.id):
-			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку"}.get(v.done[-1], "что-то")])
+			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку", "sailboat": "парусник", "steamer": "пароход"}.get(v.done[-1], "что-то")])
 	if v.stock_day != G.sky.day():
 		_restock(v)
 	var fires := 0
@@ -221,6 +222,8 @@ func _grow(v: Dictionary) -> void:
 				f.fuel = maxf(f.fuel, 300.0)
 				if not f.lit and G.sky.rain < 0.35:
 					f.ignite()
+	if G.rng.randf() < 0.25:
+		_hearths(v)
 	if G.rng.randf() < 0.05:
 		_people(v)
 
@@ -291,15 +294,38 @@ func _next_kind(v: Dictionary) -> String:
 	for k: String in v.done:
 		n[k] = int(n.get(k, 0)) + 1
 	var plan: Array[String] = ["fire", "house", "house", "field", "well", "house", "pen", "craft", "house", "smith", "rich", "pier", "house", "field", "rich", "tower", "rich", "house", "rich", "rich", "rich", "rich"]
-	var i: int = v.done.size()
+	var ship := _fleet_next(v)
+	if ship != "":
+		return ship
+	# Суда и причал вне очереди: на порядок домов они не влияют.
+	var i := 0
+	for q: String in v.done:
+		i += 0 if FLEET.has(q) else 1
 	if i >= plan.size():
 		return ""
 	var k := plan[i]
-	if k == "pier" and not _shore(v):
+	if k == "pier" and (n.has("pier") or not _shore(v)):
 		k = "house"
 	if k == "rich" and v.style == "tent":
 		k = "house"
 	return k
+
+
+## Флот растёт следом за игроком: он спустил судно - у соседей появляются лодки, поднял парус - парусники,
+## завёл мотор - пароходы. Раньше него не умеет никто.
+const FLEET: Dictionary = {"boat": "ship", "sailboat": "sail", "steamer": "engine"}
+
+
+func _fleet_next(v: Dictionary) -> String:
+	var done: Array = v.done
+	if not era.has("ship") or done.size() < 5 or v.get("no_ships", false) or FLEET.has(done[-1]) or not _shore(v):
+		return ""
+	if not done.has("pier"):
+		return "pier"
+	for k: String in FLEET:
+		if era.has(FLEET[k]) and not done.has(k):
+			return k
+	return "boat" if done.count("boat") < 2 and done.size() > 13 else ""
 
 
 func _shore(v: Dictionary) -> bool:
@@ -333,7 +359,7 @@ func _start_next(v: Dictionary) -> void:
 		f.rebuild()
 		f.ignite()
 		return
-	if k in ["pier", "boat"]:
+	if k == "pier" or FLEET.has(k):
 		_water_work(v, k)
 		return
 	var half := 3.4 if k in ["house", "rich"] else 2.4
@@ -360,6 +386,7 @@ func _start_next(v: Dictionary) -> void:
 		if best != Vector3.INF:
 			break
 	if best == Vector3.INF:
+		v.plots.append(G.arr(v.fire))  # место занято: номера участков и построек должны совпадать
 		return
 	v.plots.append(G.arr(best))
 	var yaw := atan2(best.x - v.p.x, best.z - v.p.z)  # фасадом к огню
@@ -414,9 +441,85 @@ func _start_next(v: Dictionary) -> void:
 			G.terrain.dig(Vector3(best.x, y - 1.0 - d * 0.8, best.z), 0.75, 0.9)
 	v.queue = list
 	v.site = t.origin
+	if k in ["house", "rich"] and not v.style in ["tent", "stilt"]:
+		_stove(t, 6.2 if k == "rich" else 4.6 if i % 2 else 5.2, 5.0 if k == "rich" else 4.2)
 	if k == "pen":
 		for n in 2 + i % 2:
 			G.fauna._pets.append({"k": st.pet, "p": G.arr(t.origin + Vector3(n - 0.8, 0.6, 0.4)), "hp": 40.0, "tame": true, "trust": 9.0, "grown": 1.0, "sad": false, "milk": -9, "wool": -9})
+
+
+func _stove(t: Transform3D, w: float, d: float) -> void:
+	var f := G.fires.make(t * Blueprint.stove_at(w, d), "stove", t.basis.get_euler().y)
+	f.folk = true
+	f.fuel = 300.0
+	f.rebuild()
+
+
+## Дома, построенные до 1.3.0, стояли почти пустыми, а колодцы - без ворота. Обживаем, когда игрок подходит.
+func _furnish(v: Dictionary) -> void:
+	var fit: Dictionary = v.get_or_add("fit", {})
+	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
+		var k: String = v.done[i]
+		if fit.has(str(i)) or not k in ["house", "rich", "well"]:
+			continue
+		fit[str(i)] = 1
+		var at := G.vec(v.plots[i])
+		var have := {}
+		var door: Build.Piece = null
+		var low := 1e9
+		for id in G.build.structure.near(at + Vector3(0, 1.0, 0), 4.6):
+			var q: Build.Piece = G.build.parts.get(id)
+			if q == null or q.folk == 0:
+				continue
+			have[q.item] = true
+			if q.item == "door":
+				door = q
+			if q.item == "plank" and Flora.low(q):
+				low = minf(low, q.xf.origin.y)
+			elif q.item == "block" and k == "well":
+				low = minf(low, q.xf.origin.y - 0.13)
+		if low > 1e8:
+			continue
+		var yaw := atan2(at.x - v.p.x, at.z - v.p.z)
+		if k == "well":
+			if not have.has("wellhead"):
+				_put(v, ["wellhead", Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, low + 1.42, at.z)), Vector3(2.2, 0.26, 0.26), {}])
+			continue
+		if v.style in ["tent", "stilt"] or have.has("shelf") or door == null:
+			continue
+		var w := 6.2 if k == "rich" else 4.6 if i % 2 else 5.2
+		var d := 5.0 if k == "rich" else 4.2
+		var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, low - 0.03, at.z))
+		for id in G.build.structure.near(at + Vector3(0, 0.8, 0), 3.6):
+			var q: Build.Piece = G.build.parts.get(id)
+			if q and q.folk > 0 and q.item in ["bed", "bedroll", "chest", "table"]:
+				G.build.remove(id)
+		for q: Array in Blueprint.interior(w, d, 1 if k == "rich" else 0):
+			_put(v, [q[0], t * (q[1] as Transform3D), q[2], q[3]])
+		_stove(t, w, d)
+
+
+## Печи топят утром и вечером: в холод - весь день. Свечи зажигают в сумерках.
+func _hearths(v: Dictionary) -> void:
+	var h := G.sky.hour()
+	var want := h > 5.5 and h < 8.5 or h > 17.0 and h < 22.5 or G.sky.temperature(v.p) < 4.0
+	for f in G.fires.list:
+		if f.folk and G.flat(f.global_position).distance_to(G.flat(v.p)) < 60.0:
+			if want and not f.lit:
+				f.fuel = maxf(f.fuel, 260.0)
+				f.ignite()
+			elif want:
+				f.fuel = maxf(f.fuel, 120.0)
+			elif f.lit and f.fuel > 20.0:
+				f.fuel = 20.0
+	var dark := h > 17.5 or h < 6.5
+	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
+		if v.done[i] in ["house", "rich"]:
+			for id in G.build.structure.near(G.vec(v.plots[i]) + Vector3(0, 1.2, 0), 3.4):
+				var q: Build.Piece = G.build.parts.get(id)
+				if q and q.folk > 0 and q.fix == "lamp":
+					q.data.on = dark and (h > 17.0 and h < 23.0 or h < 6.5 and h > 5.0)
+					q.data.left = 1.0
 
 
 func _slope(p: Vector3, r: float) -> Vector2:
@@ -458,8 +561,131 @@ func _water_work(v: Dictionary, k: String) -> void:
 		v.queue = list
 		v.site = p - Vector3(cos(a), 0, sin(a)) * 3.0
 	else:
-		var side := Vector3(-sin(a), 0, cos(a)) * 2.6
-		spawn_boat(Transform3D(Basis(Vector3.UP, yaw), p + Vector3(cos(a), 0, sin(a)) * 5.5 + side + Vector3(0, 0.25, 0)), 4.6, 1.6, v.knows.has("ship") or v.done.size() > 14)
+		_lay_keel(v, k)
+	v.plots.append(G.arr(v.get("site", p)))
+
+
+## Где у этой деревни стапель: рядом с причалом, где берег полого уходит в воду. [место, направление к воде]
+func _yard(v: Dictionary) -> Array:
+	if not v.has("yard"):
+		v.yard = []
+		var s: Array = v.shore
+		var best := 1e9
+		for turn: float in [0.0, 0.35, -0.35]:
+			var a: float = float(s[2]) + turn
+			var d := Vector3(cos(a), 0, sin(a))
+			var side := Vector3(-d.z, 0, d.x)
+			for off: float in [6.5, -6.5, 9.5, -9.5, 13.0, -13.0]:
+				var o := Vector3(s[0], 0, s[1]) + side * off
+				for t in range(-16, 10):
+					var p := o + d * t
+					var l := G.world.water_level(p.x, p.z)
+					if l < -900.0:
+						continue
+					# Кромка воды найдена: выше по склону место под корпус, ниже - глубина.
+					var up := G.world.height(p.x - d.x * 4.5, p.z - d.z * 4.5) - l
+					var top := G.world.height(p.x - d.x * 7.5, p.z - d.z * 7.5) - l
+					var deep := l - G.world.height(p.x + d.x * 7.0, p.z + d.z * 7.0)
+					if up > 0.25 and up < 2.2 and top < 3.2 and deep > 0.9 and absf(off) + absf(up - 0.8) * 4.0 < best:
+						best = absf(off) + absf(up - 0.8) * 4.0
+						v.yard = [p.x - d.x * 4.5, p.z - d.z * 4.5, d.x, d.z, l]
+					break
+	return v.yard
+
+
+## Заложить судно: полозья от берега в глубину, корпус на подпорках. Дальше его собирает артель.
+func _lay_keel(v: Dictionary, k: String) -> void:
+	var y := _yard(v)
+	if y.is_empty():
+		v.no_ships = true
+		v.done.pop_back()
+		v.done.append("boat")
+		return
+	var d := Vector3(y[2], 0, y[3])
+	var o := Vector3(y[0], 0, y[1])
+	var side := d.cross(Vector3.UP)
+	var size: Vector2 = {"boat": Vector2(4.6, 1.6), "sailboat": Vector2(5.6, 1.9), "steamer": Vector2(6.4, 2.2)}[k]
+	var at := func(p: Vector3) -> Vector3: return Vector3(p.x, G.world.height(p.x, p.z), p.z)
+	var list := []
+	if not v.get("rails", false):
+		v.rails = true
+		for x: float in [-0.42, 0.42]:
+			for i in range(-1, 5):
+				var a: Vector3 = at.call(o + side * x + d * (i * 3.6 - 1.9))
+				var b: Vector3 = at.call(o + side * x + d * (i * 3.6 + 1.9))
+				var ax := (b - a).normalized()
+				var z := ax.cross(Vector3.UP).normalized()
+				list.append(["log_clean", Transform3D(Basis(ax, z.cross(ax), z), (a + b) * 0.5 + Vector3(0, 0.08, 0)), Vector3(3.9, 0.26, 0.26), {"nail": true}])
+	var top := -100.0
+	for i in range(-7, 8):
+		top = maxf(top, (at.call(o + d * i * 0.5) as Vector3).y)
+	var base := Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), Vector3(o.x, top + 0.42, o.z))
+	for x: float in [-0.42 * size.y, 0.42 * size.y]:
+		for zz: float in [-0.31 * size.x, 0.30 * size.x]:
+			var p := base * Vector3(x, 0, zz)
+			var h := p.y - 0.03 - G.world.height(p.x, p.z) + 0.2
+			list.append(["log", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(p.x, p.y - 0.03 - h * 0.5, p.z)), Vector3(h, 0.24, 0.24), {"prop": 1}])
+	for e: Array in Blueprint.vessel(k, size.x, size.y):
+		e[1] = base * (e[1] as Transform3D)
+		e[3].nail = true
+		e[3].hull = 1
+		list.append(e)
+	v.queue = list
+	v.site = base.origin
+	v.keel = G.xf_arr(base)
+
+
+## Судно готово. Игрок рядом - выбивают подпорки, и оно съезжает само; далеко - просто стоит у причала.
+func launch(v: Dictionary, seen: bool) -> void:
+	var c: Vector3 = v.site
+	var hull: Array[int] = []
+	var props: Array[int] = []
+	for id in G.build.structure.near(c + Vector3(0, 1.0, 0), 7.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.folk > 0 and p.data.has("prop"):
+			props.append(id)
+		elif p and p.folk > 0 and p.data.has("hull"):
+			hull.append(id)
+	if hull.size() < 6:
+		return
+	for id in hull:
+		var p: Build.Piece = G.build.parts[id]
+		p.folk = 0
+		p.data.erase("folk")
+		p.data.erase("hull")
+	for p: Build.Piece in G.build.rig.spars + G.build.rig.lines:
+		if p.data.has("hull"):
+			p.folk = 0
+			p.data.erase("folk")
+			p.data.erase("hull")
+	for id in props:
+		if seen:
+			G.build.knock(id)
+		else:
+			G.build.remove(id)
+	var ship := Vehicle.from_pieces(hull, null)
+	if ship == null:
+		return
+	var n: int = 0
+	for q: String in v.done:
+		n += 1 if FLEET.has(q) else 0
+	var s: Array = v.shore
+	var out := Vector3(cos(float(s[2])), 0, sin(float(s[2])))
+	# По обе стороны причала, каждое следующее дальше от берега.
+	var spot := Vector3(s[0], 0, s[1]) + out * (6.0 + ((n - 1) / 2) * 7.0) + Vector3(-out.z, 0, out.x) * (3.2 if n % 2 == 0 else -3.2)
+	spot.y = G.world.water_level(s[0], s[1]) + 0.25
+	var d := Vector3(v.yard[2], 0, v.yard[3])
+	if seen:
+		ship.berth = spot
+		ship.slide((d + Vector3(0, -0.12, 0)).normalized())
+		G.snd.any("creak", 3, ship.global_position, 4.0)
+		G.snd.at("crack", ship.global_position, 1.0)
+		if G.player.global_position.distance_to(c) < 70.0:
+			G.say("%s: %s на воду!" % [v.name, {"boat": "спускают лодку", "sailboat": "спускают парусник", "steamer": "спускают пароход"}.get(v.done[-1], "спускают судно")], "ok")
+	else:
+		ship.global_position = spot
+		ship.moored = true
+		ship.reset_physics_interpolation()
 
 
 func spawn_boat(t: Transform3D, L: float, w: float, sail: bool) -> void:
@@ -473,14 +699,17 @@ func spawn_boat(t: Transform3D, L: float, w: float, sail: bool) -> void:
 func _finish(v: Dictionary) -> void:
 	for q: Array in v.queue:
 		_put(v, q)
+	var any := not (v.queue as Array).is_empty()
 	v.queue = []
+	if any and FLEET.has(v.done[-1]):
+		launch(v, false)
 
 
 func _put(v: Dictionary, q: Array) -> void:
 	var data: Dictionary = q[3]
 	data.folk = 1
-	if q[0] == "chest":
-		data.items = _loot(v)
+	if q[0] in ["chest", "barrel", "shelf"]:
+		data.items = _loot(v) if q[0] == "chest" else _pantry(v, q[0])
 	G.build.add(q[0], q[1], q[2], data, true)
 
 
@@ -501,6 +730,17 @@ func _build_step() -> void:
 			G.snd.at("place_wood" if i == 0 else "nail", (q[1] as Transform3D).origin, -8.0)
 		if (v.queue as Array).is_empty():
 			built(v)
+
+
+## Припасы: в бочке - мука, крупа, соль и овощи, на полке - посуда и то, что едят каждый день.
+func _pantry(v: Dictionary, where: String) -> Array:
+	var all: Array = ["flour", "salt", "grain", "potato", "carrot", "cabbage", "fish_salted", "meat_salted"] if where == "barrel" else ["bowl", "bread", "honey", "candle", "apple", "cheese", "herb", "mushroom"]
+	var out := []
+	for i in 2 + G.rng.randi() % 2:
+		var id: String = all[G.rng.randi() % all.size()]
+		if Items.has(id):
+			out.append({"id": id, "n": 1 + G.rng.randi() % (6 if where == "barrel" else 3)})
+	return out
 
 
 func _loot(v: Dictionary) -> Array:

@@ -113,18 +113,20 @@ static func _across(size: Vector3, hit: Dictionary, t: Build.Piece, turn: int) -
 	var want: float = (hit.position - t.xf.origin).dot(along)
 	var slot := clampf(floorf((want - from) / wide), 0.0, maxf(0.0, ceilf(ts[li] / wide) - 1.0))
 	if turn == 1:
-		slot = 0.0
-		wide = 0.0
+		# Вдоль бревна: доска там, куда смотришь, а не посередине стены.
+		var free := maxf(0.0, (ts[li] - size.x) * 0.5)
+		var on: Vector3 = t.xf.origin + face * (ts[fi] + deep) * 0.5 + along * want
+		if busy(Transform3D(b, on), Vector3(0.16, size.y, size.z)) != null:
+			return {}
+		return {"xf": Transform3D(b, t.xf.origin + face * (ts[fi] + deep) * 0.5 + along * clampf(want, -free, free)), "size": size, "target": t, "why": "Вдоль"}
 	var shift: float = extent(b, size, cross) - ts[3 - fi - li] * 0.5
 	var base: Vector3 = t.xf.origin + face * (ts[fi] + deep) * 0.5
 	if turn > 1:
 		base += cross * shift * (1.0 if turn == 2 else -1.0)
 	for i in CHAIN:
-		var at: Vector3 = base + along * (from + (slot + 0.5) * wide if wide > 0.0 else 0.0)
+		var at: Vector3 = base + along * (from + (slot + 0.5) * wide)
 		if busy(Transform3D(b, at), size) == null:
-			return {"xf": Transform3D(b, at), "size": size, "target": t, "why": "Поперёк" if turn != 1 else "Вдоль"}
-		if wide == 0.0:
-			return {}
+			return {"xf": Transform3D(b, at), "size": size, "target": t, "why": "Поперёк"}
 		slot += 1.0 if want >= from + (slot + 0.5) * wide else -1.0
 		if slot < 0.0 or slot > ts[li] / wide:
 			return {}
@@ -150,7 +152,7 @@ static func busy(xf: Transform3D, size: Vector3) -> Build.Piece:
 static func snug(q: Dictionary, aim: Vector3) -> Dictionary:
 	if q.get("target") == null or (q.size as Vector3).x < 0.5:
 		return q
-	var out := _slide(q, aim, 0, 0.45)
+	var out := _slide(q, aim, 0, 0.55)
 	var s: Vector3 = q.size
 	return _slide(out, aim, 1 if s.y > s.z else 2, minf(0.19, maxf(s.y, s.z) * 0.75)) if sheet(s) else out
 
@@ -160,31 +162,35 @@ static func _slide(q: Dictionary, aim: Vector3, axis: int, near: float) -> Dicti
 	var xf: Transform3D = q.xf
 	var b := xf.basis.orthonormalized()
 	var x: Vector3 = b[axis]
-	var half := size[axis] * 0.5
+	var len := size[axis]
+	var half := len * 0.5
 	var other: Vector3 = b[0] * size.x if axis != 0 else b[1] * size.y if size.y > size.z else b[2] * size.z
+	# Меряем от места, куда смотрят: середина длинной доски может оказаться уже за углом или в соседней.
+	var side := clampf((aim - xf.origin).dot(x), 0.03 - half, half - 0.03) if axis == 0 else 0.0
 	var gap: Array[float] = []
 	for s: float in [1.0, -1.0]:
 		var d := 99.0
 		for k: float in [0.0, 0.35, -0.35]:
-			var o := xf.origin + other * k
-			var h := G.ray(o, o + x * s * (half + 0.5), G.LAYER_BUILD | G.LAYER_VEHICLE)
+			var o := xf.origin + x * side + other * k
+			var h := G.ray(o, o + x * s * (len + near + 0.05), G.LAYER_BUILD | G.LAYER_VEHICLE)
 			if not h.is_empty() and absf((h.normal as Vector3).dot(x)) > 0.6:
 				d = minf(d, (h.position as Vector3).distance_to(o))
 		gap.append(d)
-	var side := (aim - xf.origin).dot(x)
+	# Края доски от этого места: вперёд и назад.
+	var fore := half - side
+	var back := half + side
 	var move := 0.0
-	var len := size[axis]
 	if gap[0] + gap[1] < len + 0.004:
 		len = gap[0] + gap[1] - 0.008
-		move = (gap[0] - gap[1]) * 0.5
-	elif gap[0] < half:
-		move = gap[0] - half - 0.003
-	elif gap[1] < half:
-		move = half - gap[1] + 0.003
-	elif gap[0] < half + near and (side > 0.0 or gap[1] > half + near):
-		move = gap[0] - half - 0.003
-	elif gap[1] < half + near:
-		move = half - gap[1] + 0.003
+		move = side + (gap[0] - gap[1]) * 0.5
+	elif gap[0] < fore:
+		move = gap[0] - fore - 0.003
+	elif gap[1] < back:
+		move = back - gap[1] + 0.003
+	elif gap[0] < fore + near and (side > 0.0 or gap[1] > back + near):
+		move = gap[0] - fore - 0.003
+	elif gap[1] < back + near:
+		move = back - gap[1] + 0.003
 	else:
 		return q
 	if len < (0.2 if axis == 0 else 0.03):

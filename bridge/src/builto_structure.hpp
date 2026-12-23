@@ -13,7 +13,7 @@ class BuiltoStructure : public godot::RefCounted {
 public:
     /// props: масса, изгиб, сжатие, связь
     void add(int id, const godot::Transform3D& xf, godot::Vector3 size, godot::Vector4 props,
-             bool grounded, double press);
+             bool grounded, double press, bool roof, bool pinned);
     void remove(int id) { s_.remove(id); }
     void set_grounded(int id, bool v) { s_.set_grounded(id, v); }
     void set_extra(int id, double v) { s_.set_extra(id, static_cast<float>(v)); }

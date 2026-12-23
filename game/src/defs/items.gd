@@ -4,11 +4,11 @@ class_name Items
 ## tool инструмент, part деталь постройки, fix обстановка, plant что сажает, wear одежда, light свет.
 
 const METALS: Dictionary = {
-	"stone": {"n": "Каменн", "power": 1.0, "hard": 0.55, "dur": 70, "dmg": 1.0},
-	"copper": {"n": "Медн", "power": 1.35, "hard": 0.60, "dur": 130, "dmg": 1.25},
-	"bronze": {"n": "Бронзов", "power": 1.65, "hard": 0.70, "dur": 230, "dmg": 1.5},
-	"iron": {"n": "Железн", "power": 2.0, "hard": 0.80, "dur": 360, "dmg": 1.8},
-	"steel": {"n": "Стальн", "power": 2.6, "hard": 0.95, "dur": 700, "dmg": 2.3},
+	"stone": {"n": "Каменн", "power": 1.0, "hard": 0.55, "dur": 170, "dmg": 1.0},
+	"copper": {"n": "Медн", "power": 1.35, "hard": 0.60, "dur": 260, "dmg": 1.25},
+	"bronze": {"n": "Бронзов", "power": 1.65, "hard": 0.70, "dur": 420, "dmg": 1.5},
+	"iron": {"n": "Железн", "power": 2.0, "hard": 0.80, "dur": 650, "dmg": 1.8},
+	"steel": {"n": "Стальн", "power": 2.6, "hard": 0.95, "dur": 1200, "dmg": 2.3},
 }
 ## Материал детали: плотность кг/м3, изгиб (груз в кг на пролёт в м делим на b*h2), сжатие кг/м2, связь кг, горит ли.
 const STUFF: Dictionary = {
@@ -245,7 +245,7 @@ static func _foods() -> void:
 static func _gear() -> void:
 	_add("torch", "Факел", 0.6, "gear", {"st": 5, "light": {"r": 14.0, "e": 2.1, "c": Color(1.0, 0.74, 0.44), "flame": true}, "burn": 420.0, "tool": {"kind": "torch", "power": 0.3, "hard": 0.0, "dmg": 7.0}})
 	_add("lantern", "Фонарь", 1.0, "gear", {"st": 3, "light": {"r": 13.0, "e": 2.6, "c": Color(1.0, 0.80, 0.50)}, "burn": 3000.0})
-	_add("candle", "Свеча", 0.1, "gear", {"light": {"r": 5.0, "e": 1.1, "c": Color(1.0, 0.76, 0.42)}, "burn": 900.0, "part": {"stuff": "cloth", "size": Vector3(0.08, 0.13, 0.08), "mesh": "candle", "fix": "lamp", "real": true}})
+	_add("candle", "Свеча", 0.1, "gear", {"light": {"r": 5.0, "e": 0.75, "c": Color(1.0, 0.80, 0.52)}, "burn": 900.0, "part": {"stuff": "cloth", "size": Vector3(0.08, 0.13, 0.08), "mesh": "candle", "fix": "lamp", "real": true}})
 	_add("lamp", "Масляная лампа", 0.6, "gear", {"st": 5, "light": {"r": 7.0, "e": 1.6, "c": Color(1.0, 0.76, 0.42)}, "burn": 1800.0, "part": {"stuff": "brick", "size": Vector3(0.18, 0.08, 0.16), "mesh": "lamp", "fix": "lamp", "real": true}})
 	_add("bow", "Лук", 0.9, "gear", {"st": 1, "dur": 180.0, "tool": {"kind": "bow", "power": 1.0, "hard": 0.0, "dmg": 34.0}})
 	_add("arrow", "Стрелы", 0.05, "gear", {"st": 50})
@@ -308,6 +308,9 @@ static func _homes() -> void:
 	_fix("workbench", "Верстак", 14.0, Vector3(1.4, 0.86, 0.7), {"fuel": 200})
 	_fix("chest", "Сундук", 8.0, Vector3(0.92, 0.66, 0.54), {"fuel": 150})
 	_fix("barrel", "Бочка", 8.0, Vector3(0.66, 0.9, 0.66), {"fuel": 150})
+	_fix("shelf", "Полка", 6.0, Vector3(1.2, 0.8, 0.28), {"fix": "barrel", "mesh": "f_shelf", "fuel": 100})
+	_fix("rug", "Половик", 2.0, Vector3(1.62, 0.03, 1.0), {"stuff": "cloth"})
+	_fix("wellhead", "Колодезный ворот", 10.0, Vector3(2.2, 0.26, 0.26), {"fuel": 100})
 	_fix("bed", "Кровать", 16.0, Vector3(0.98, 0.52, 2.0), {"fuel": 200})
 	_fix("bedroll", "Лежанка", 3.0, Vector3(0.8, 0.14, 1.8), {"fix": "bed", "mesh": "f_bedroll", "stuff": "cloth"})
 	_fix("table", "Стол", 9.0, Vector3(1.3, 0.76, 0.8), {"fuel": 150})
@@ -326,6 +329,7 @@ static func _homes() -> void:
 	_fix("lantern_wall", "Настенный фонарь", 2.0, Vector3(0.14, 0.4, 0.26), {"fix": "lamp", "mesh": "f_lantern_wall", "light": {"r": 11.0, "e": 2.2, "c": Color(1.0, 0.80, 0.50), "at": Vector3(0, -0.05, -0.16)}, "burn": 9000.0})
 	_fix("pump", "Колонка", 14.0, Vector3(0.4, 1.0, 0.4), {"stuff": "metal"})
 	_add("hearth", "Очаг", 6.0, "home", {"m": "f_hearth", "st": 5, "fire": "hearth"})
+	_add("stove", "Печь", 24.0, "home", {"m": "f_stove", "st": 1, "fire": "stove"})
 	_add("spit", "Вертел", 1.0, "home", {"m": "f_spit", "st": 5, "onfire": "spit"})
 	_add("tripod", "Тренога с котлом", 5.0, "home", {"m": "f_tripod", "st": 5, "onfire": "tripod"})
 

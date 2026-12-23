@@ -2,13 +2,15 @@ class_name Fire
 extends StaticBody3D
 ## Один огонь: дрова, жар, то, что на нём готовится. Обложи камнем - станет печью.
 
-var kind := "pile"  # pile - просто дрова, hearth - очаг из камней
+var kind := "pile"  # pile - просто дрова, hearth - очаг из камней, stove - печь с трубой
 var on := ""  # spit, tripod
 var lit := false
 var fuel := 0.0  # секунды
 var hot := 0.0  # жар топлива, если уголь
 var temp := 20.0
 var closed := 0.0  # насколько обложен 0..1
+var coals := 0.0  # секунды, сколько ещё тлеют угли
+var folk := false  # деревенская печь: топят сами
 var heat := 0.0  # разгорание от трения
 var blow := 0.0
 var slots: Array[Dictionary] = []  # {st, p, over, bad}
@@ -19,6 +21,9 @@ var _light: Glow
 var _smoke: CPUParticles3D
 var _hum: AudioStreamPlayer3D
 var _wood: MeshInstance3D
+var _more: Array[MeshInstance3D] = []  # поленья, подкинутые сверху
+var _embers: MeshInstance3D
+var _ember_mat: StandardMaterial3D
 var _look: Array[MeshInstance3D] = []
 var _tick := 0.0
 var _slow := 0.0
@@ -41,18 +46,64 @@ func rebuild() -> void:
 	for n in _nodes:
 		n.queue_free()
 	_nodes.clear()
-	if kind == "hearth":
-		_nodes.append(G.model("f_hearth", self))
+	if kind != "pile":
+		_nodes.append(G.model("f_" + kind, self))
+	if kind == "stove":
+		# Печь - это куб с топкой, а не низкая кладка.
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.98, 0.94, 0.98)
+		var cs := get_child(0) as CollisionShape3D
+		cs.shape = box
+		cs.position.y = 0.47
 	_wood = G.model("f_fire_wood", self)
-	_wood.visible = fuel > 0.0
 	_nodes.append(_wood)
+	_more.clear()
+	for i in 2:
+		var m := G.model("f_fire_more", self)
+		m.position.y = 0.05 + i * 0.11
+		m.rotation.y = i * 0.7
+		_more.append(m)
+		_nodes.append(m)
+	_embers = MeshInstance3D.new()
+	_embers.mesh = G.mesh("f_coals")
+	_ember_mat = StandardMaterial3D.new()
+	_ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_embers.material_override = _ember_mat
+	Shade.cast(_embers, false)
+	add_child(_embers)
+	_nodes.append(_embers)
+	if kind == "stove":
+		# Огонь внутри топки: видно в проёме.
+		for m: Node3D in [_wood, _embers]:
+			m.scale = Vector3.ONE * 0.42
+			m.position = Vector3(0, 0.13, -0.40)
 	if on != "":
 		_nodes.append(G.model("f_" + on, self))
 	_flame = G.model("flame", self, false)
-	_flame.position.y = 0.06
+	_flame.position = Vector3(0, 0.06, 0) if kind != "stove" else Vector3(0, 0.14, -0.42)
 	_flame.visible = lit
 	_nodes.append(_flame)
 	_draw_slots()
+	_draw_wood()
+
+
+## Дрова на виду: чем больше подкинули, тем выше куча; прогорают - оседает, снизу проступают угли.
+func _draw_wood() -> void:
+	var k := clampf(fuel / 420.0, 0.0, 1.0)
+	var stove := kind == "stove"
+	_wood.visible = fuel > 0.0
+	if not stove:
+		_wood.scale = Vector3(lerpf(0.78, 1.0, k), lerpf(0.45, 1.0, k), lerpf(0.78, 1.0, k))
+	for i in 2:
+		_more[i].visible = not stove and fuel > 420.0 + 420.0 * i
+	_embers.visible = coals > 0.0
+	if coals > 0.0:
+		# Жар сходит от рыжего к тёмно-красному, потом остаётся серая зола.
+		var hot_k := clampf(coals / 240.0, 0.0, 1.0)
+		var c := Color("4a4244").lerp(Color("b8301a"), clampf(hot_k * 2.5, 0.0, 1.0)).lerp(Color("ff8a2c"), clampf(hot_k * 2.0 - 0.9, 0.0, 1.0))
+		_ember_mat.albedo_color = c * (0.92 + 0.08 * sin(Time.get_ticks_msec() * 0.004))
+		if not stove:
+			_embers.scale = Vector3.ONE * lerpf(0.75, 1.25, clampf(coals / 500.0, 0.0, 1.0))
 
 
 func _draw_slots() -> void:
@@ -64,9 +115,20 @@ func _draw_slots() -> void:
 		var m := G.item_model(slots[i].st, self)
 		var a := m.mesh.get_aabb()
 		if spit and i < 4:
-			m.position = Vector3(-0.42 + i * 0.28, 0.80 - a.end.z * 0.8, 0)
+			# Висит на верёвочке под перекладиной, выше языков пламени.
+			var x := -0.42 + i * 0.28
+			m.position = Vector3(x, 0.93 - a.end.z * 0.8, 0)
 			m.rotation = Vector3(PI * 0.5, 0, 0)
 			m.scale *= 0.8
+			var t := MeshInstance3D.new()
+			t.mesh = _string()
+			t.position = Vector3(x, 1.035, 0)
+			Shade.cast(t, false)
+			add_child(t)
+			_look.append(t)
+		elif kind == "stove":
+			m.position = Vector3(-0.30 + (i % 2) * 0.34, 0.96, -0.24 + (i / 2) * 0.34)
+			m.rotation.y = i * 1.7
 		else:
 			var an := i * 1.7 + 0.5
 			m.position = Vector3(cos(an) * 0.24, 0.20, sin(an) * 0.24)
@@ -75,8 +137,23 @@ func _draw_slots() -> void:
 		_look.append(m)
 
 
+static var _thread: CylinderMesh
+
+
+static func _string() -> CylinderMesh:
+	if _thread == null:
+		_thread = CylinderMesh.new()
+		_thread.top_radius = 0.007
+		_thread.bottom_radius = 0.007
+		_thread.height = 0.23
+		_thread.radial_segments = 5
+		_thread.rings = 0
+		_thread.material = Fx._flat(Color("cdb681"))
+	return _thread
+
+
 func capacity() -> int:
-	return 6 if on == "spit" else 3
+	return 6 if on == "spit" else 4 if kind == "stove" else 3
 
 
 func add_fuel(st_id: String) -> void:
@@ -86,7 +163,9 @@ func add_fuel(st_id: String) -> void:
 	if d.get("tinder", false) and not lit:
 		heat = minf(heat + 0.12, 0.6)
 	if _wood:
-		_wood.visible = true
+		_draw_wood()
+	if coals > 20.0 and not lit:
+		ignite()  # на живых углях дрова занимаются сами
 	if lit:
 		G.snd.at("spark", global_position, -4.0)
 		Fx.burst(global_position + Vector3(0, 0.4, 0), Color("ffb040"), 8, 1.8, 0.02, 1.6)
@@ -121,12 +200,20 @@ func _process(dt: float) -> void:
 		_slow = 3.0
 		_survey()
 	blow = maxf(0.0, blow - step * 0.25)
-	if not lit:
+	if not lit and coals > 0.0:
+		# Угли: жара меньше, зато ровный. Под дождём гаснут быстро.
+		coals -= step * (4.0 if G.sky.rain > 0.35 and G.fires._open_sky(global_position) else 1.0)
+		temp = move_toward(temp, 180.0 + 200.0 * clampf(coals / 240.0, 0.0, 1.0) + blow * 120.0, step * 22.0)
+		if coals <= 0.0:
+			coals = 0.0
+			G.loose.drop({"id": "ash", "n": 1}, global_position + Vector3(0, 0.3, 0))
+	elif not lit:
 		temp = move_toward(temp, 20.0, step * 14.0)
 		if heat > 0.0:
 			heat = maxf(0.0, heat - step * 0.05)
 	else:
 		fuel -= step * (1.0 + closed * 0.25 + blow)
+		coals = minf(coals + step * 0.8, 420.0)
 		var base := 620.0
 		var top := maxf(hot, 1000.0) if hot > 0.0 else 1000.0
 		if hot > 0.0:
@@ -138,15 +225,18 @@ func _process(dt: float) -> void:
 			hot = 0.0
 			lit = false
 			_flame.visible = false
-			_wood.visible = false
-			G.loose.drop({"id": "ash", "n": 1}, global_position + Vector3(0, 0.3, 0))
 	_work(step)
+	if near and (lit or coals > 0.0):
+		_draw_wood()
 	_show(near)
 	if lit and G.player.global_position.distance_to(global_position + Vector3(0, 0.2, 0)) < 0.55:
 		G.player.hurt(5.0 * step, "обожгло огнём")
 
 
 func _survey() -> void:
+	if kind == "stove":
+		closed = 1.0  # тяга через трубу, жар внутри, стены не занимаются
+		return
 	# Насколько обложен стенками и есть ли тяга.
 	var n := 0
 	var open := 0
@@ -206,7 +296,7 @@ func _work(dt: float) -> void:
 		var h: Dictionary = d.heat[0]
 		if temp < float(h.at) or h.get("closed", false) and closed < 0.5:
 			continue
-		q.p += dt * (1.0 + clampf((temp - float(h.at)) / 1600.0, 0.0, 0.6))
+		q.p += dt * (0.45 if not lit else 1.0) * (1.0 + clampf((temp - float(h.at)) / 1600.0, 0.0, 0.6))
 		var need: float = float(h.t) * (1.0 + (int(q.st.n) - 1) * 0.22)
 		if q.p >= need:
 			q.st = {"id": h.to, "n": q.st.n}
@@ -257,10 +347,14 @@ func take(i: int) -> Dictionary:
 func _show(near: bool) -> void:
 	if lit and near:
 		var k := clampf(0.55 + fuel / 500.0, 0.55, 1.25) * (0.8 + temp / 1400.0)
-		_flame.scale = Vector3(1, 1, 1) * k * 1.25
+		if kind == "stove":
+			_flame.scale = Vector3.ONE * 0.55
+		else:
+			# Под вертелом и котлом языки низкие: лижут снизу, а не выше еды.
+			_flame.scale = Vector3(k * 1.25, minf(k * 1.25, 1.18 if on == "spit" else 0.95 if on == "tripod" else 9.0), k * 1.25)
 		if _light == null:
-			_light = Glow.make(self, Color(1.0, 0.68, 0.40), 8.0, 1.0, Vector3(0, 0.75, 0))
-			_smoke = Fx.smoke(self, Vector3(0, 0.75, 0))
+			_light = Glow.make(self, Color(1.0, 0.68, 0.40), 8.0, 1.0, Vector3(0, 0.75, 0) if kind != "stove" else Vector3(0, 0.55, -0.95))
+			_smoke = Fx.smoke(self, Vector3(0, 0.75, 0) if kind != "stove" else Vector3(0.18, 3.8, 0.20))
 			_hum = AudioStreamPlayer3D.new()
 			_hum.stream = G.snd.stream("loop_fire")
 			(_hum.stream as AudioStreamOggVorbis).loop = true
@@ -270,8 +364,8 @@ func _show(near: bool) -> void:
 			_hum.bus = "World"
 			add_child(_hum)
 			_hum.play()
-		_light.power = lerpf(1.2, 2.1, G.sky.night) * k * randf_range(0.88, 1.08)
-		_light.reach = lerpf(6.0, 12.0, G.sky.night)
+		_light.power = lerpf(1.2, 2.1, G.sky.night) * k * randf_range(0.88, 1.08) * (0.36 if kind == "stove" else 1.0)
+		_light.reach = lerpf(6.0, 12.0, G.sky.night) * (0.62 if kind == "stove" else 1.0)
 	elif _light:
 		_light.queue_free()
 		_light = null
@@ -280,7 +374,7 @@ func _show(near: bool) -> void:
 
 
 func save() -> Dictionary:
-	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot}
+	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "folk": folk}
 
 
 func restore(q: Dictionary) -> void:
@@ -289,6 +383,8 @@ func restore(q: Dictionary) -> void:
 	hot = q.hot
 	temp = q.temp
 	pot = q.pot
+	coals = q.get("coals", 0.0)
+	folk = q.get("folk", false)
 	slots.assign(q.slots)
 	lit = q.lit
 	rebuild()

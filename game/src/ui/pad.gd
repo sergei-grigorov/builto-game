@@ -269,8 +269,8 @@ func toast(text: String, kind: String) -> void:
 		if t.text == text:
 			t.t = 3.2
 			return
-	_toasts.append({"text": text, "kind": kind, "t": 3.2 + text.length() * 0.03})
-	if _toasts.size() > 3:
+	_toasts.append({"text": text, "kind": kind, "t": 4.5 + text.length() * 0.04})
+	if _toasts.size() > 5:
 		_toasts.pop_front()
 
 
@@ -456,15 +456,60 @@ func _talk() -> void:
 			var w := Kit.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			_c.draw_texture_rect(t, Rect2(W * 0.5 + 14 - w * 0.5 - 32, gy - 20, 28, 28), false, Color(1, 1, 1, al))
 		gy -= 28.0
-	# Сообщения и подсказка.
-	var free := _gap if _gap.y - _gap.x > 380.0 else Vector2(20.0 + _safe.x, W - 20.0 - _safe.z)
-	var ty := 34.0 if free == _gap else 144.0
+	# Подсказка и сообщения столбиком у левого края, как в чате: старые выше, новые ниже.
+	var notes: Array = []
 	var tip: String = G.hud.tips.text()
 	if tip != "":
-		ty = _plate(tip, ty, free, 1.0, Kit.BROWN, G.hud.tips.progress())
+		notes.append([tip, 1.0, Kit.BROWN, G.hud.tips.progress()])
 	for t in _toasts:
-		var al := clampf(t.t * 2.0, 0.0, 1.0)
-		ty = _plate(t.text, ty, free, al, {"bad": Color("a8261a"), "ok": Color("2f6a16")}.get(t.kind, Kit.BROWN), -1.0)
+		notes.append([t.text, clampf(t.t * 2.0, 0.0, 1.0), {"bad": Color("a8261a"), "ok": Color("2f6a16")}.get(t.kind, Kit.BROWN), -1.0])
+	var f := Kit.font()
+	var tall := 0.0
+	for n: Array in notes:
+		var lines := _wrap(f, n[0])
+		n.append(lines)
+		tall += lines.size() * 18.0 + (20.0 if float(n[3]) >= 0.0 else 14.0) + 5.0
+	var y := clampf(H * 0.45 - tall * 0.5, _left_rect().end.y + 12.0, maxf(_left_rect().end.y + 12.0, H - 236.0 - tall))
+	for n: Array in notes:
+		y = _note(n, y)
+
+
+const NOTE_W := 330.0
+
+
+## Строки не длиннее столбика; длинное слово не режем.
+func _wrap(f: Font, text: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var line := ""
+	for w in text.split(" "):
+		var next := w if line == "" else line + " " + w
+		if line != "" and f.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > NOTE_W:
+			out.append(line)
+			line = w
+		else:
+			line = next
+	out.append(line)
+	return out
+
+
+## n: [текст, видимость, цвет, ход дела, строки]. Возвращает низ с отступом.
+func _note(n: Array, y: float) -> float:
+	var f := Kit.font()
+	var lines: PackedStringArray = n[4]
+	var al: float = n[1]
+	var bar := float(n[3]) >= 0.0
+	var w := 0.0
+	for l in lines:
+		w = maxf(w, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
+	var r := Rect2(14.0 + _safe.x - (1.0 - al) * 30.0, y, w + 26.0, lines.size() * 18.0 + (20.0 if bar else 14.0))
+	_c.draw_style_box(Kit.wood("plate", 0, al), r)
+	for i in lines.size():
+		_c.draw_string(f, r.position + Vector2(13, 20 + i * 18), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(n[2], al))
+	if bar:
+		var g := Rect2(r.position + Vector2(13, r.size.y - 11), Vector2(r.size.x - 26, 5))
+		_c.draw_style_box(Kit.box(Color(Kit.BROWN, 0.25), 3, 0), g)
+		_c.draw_style_box(Kit.box(Color("6aa02c"), 3, 0), Rect2(g.position, Vector2(maxf(5.0, g.size.x * clampf(n[3], 0.0, 1.0)), 5)))
+	return r.end.y + 5.0
 
 
 func _panels() -> void:
@@ -539,20 +584,6 @@ func _panels() -> void:
 
 
 ## Дощечка с текстом посередине экрана, но не дальше свободного места free.
-func _plate(s: String, y: float, free: Vector2, al: float, c: Color, prog: float) -> float:
-	var f := Kit.font()
-	var maxw := minf(560.0, free.y - free.x - 44.0)
-	var box := f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 18)
-	var w := minf(maxw, box.x) + 44.0
-	var x := clampf(size.x * 0.5, free.x + w * 0.5, free.y - w * 0.5)
-	var r := Rect2(x - w * 0.5, y - 22, w, box.y + 24)
-	_c.draw_style_box(Kit.wood("plate", 0, al), r)
-	_c.draw_multiline_string(f, Vector2(x - maxw * 0.5, y + 5), s, HORIZONTAL_ALIGNMENT_CENTER, maxw, 18, -1, Color(c, al))
-	if prog > 0.0:
-		_c.draw_style_box(Kit.box(Color(Kit.AC, 0.9), 2, 0), Rect2(r.position.x + 18, r.end.y - 11, (w - 36) * prog, 3))
-	return r.end.y + 28.0
-
-
 func _belt() -> void:
 	var b := G.player.bag
 	for i in 7:

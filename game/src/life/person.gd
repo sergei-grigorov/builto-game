@@ -328,6 +328,22 @@ func _plan() -> void:
 		else:
 			state = "idle"
 		return
+	# Дома: завтрак, обед и вечер после костра. Кто-то у печи, кто-то за столом, остальные на половике.
+	if (h < 7.4 or h > 20.2 or h > 12.0 and h < 13.0 and seed_v % 3 != 0) and str(village.style) != "tent":
+		var spot := _at_home()
+		if spot.is_empty():
+			pass
+		elif global_position.distance_to(spot.p) > 0.9 and global_position.distance_to(home) > 1.9:
+			_go(spot.p)
+			return
+		else:
+			if global_position.distance_to(spot.p) > 0.25:
+				global_position = spot.p
+				reset_physics_interpolation()
+			_yaw = spot.yaw
+			state = spot.do
+			_t = G.rng.randf_range(9.0, 20.0)
+			return
 	if h > 18.6:
 		var a := float(seed_v % 628) / 100.0
 		var c: Vector3 = village.fire + Vector3(cos(a), 0, sin(a)) * 2.2
@@ -353,6 +369,33 @@ func _plan() -> void:
 	var j := site if role == "builder" and site != Vector3.INF else job
 	var r := 1.8 if role != "farmer" else 3.0
 	_go(j + Vector3(G.rng.randf_range(-r, r), 0, G.rng.randf_range(-r, r)))
+
+
+## Своё место в доме: {p, yaw, do}. Пусто - дома нет или он пустой.
+func _at_home() -> Dictionary:
+	var me := 0
+	for q in G.folk.people:
+		if q == self:
+			break
+		if q.village == village and q.home == home:
+			me += 1
+	var floor_y := home.y - 0.34
+	if me == 1:
+		for f in G.fires.list:
+			if f.kind == "stove" and f.global_position.distance_to(home) < 4.5:
+				var out := -f.global_basis.z
+				return {"p": Vector3(f.global_position.x, f.global_position.y + 0.02, f.global_position.z) + out * 1.05, "yaw": atan2(out.x, out.z), "do": "work"}
+	for id in G.build.structure.near(home, 4.0):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q == null:
+			continue
+		if me == 0 and q.item == "chair":
+			var f := q.xf.basis.z
+			return {"p": q.xf.origin - Vector3(0, q.size.y * 0.5 - 0.10, 0), "yaw": atan2(f.x, f.z), "do": "sit"}
+		if me > 1 and q.item == "rug":
+			var a := me * 2.1
+			return {"p": q.xf.origin + Vector3(cos(a), 0.02, sin(a)) * 0.45, "yaw": a, "do": "sit"}
+	return {} if me == 0 and home.y < floor_y else {}
 
 
 var _lying := false

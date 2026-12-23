@@ -1,12 +1,13 @@
 class_name Wall
 ## Стена целиком. Каждое бревно по отдельности ещё лежит, но когда в каком-то ряду вырублено больше половины,
-## стену ведёт: всё, что выше, валится, а за ней крыша и верх соседних стен.
+## стену ведёт: всё, что выше, валится, а за ней крыша и верх соседних стен. То же, если брёвна перерублены друг
+## над другом: половинки держатся только за углы, и стена раскрывается по шву.
 
 const LEAST := 0.52  # доля ряда, ниже которой стена не стоит
 
 
 ## p - деталь, которую только что вырубили или убрали.
-static func check(p: Build.Piece) -> void:
+static func check(p: Build.Piece, at := Vector3.INF) -> void:
 	if p.fix != "" or p.size.x < 0.12 or absf(p.xf.basis.x.y) > 0.3 or absf(p.xf.basis.y.y) < 0.6 and absf(p.xf.basis.z.y) < 0.6:
 		return
 	var b := G.build
@@ -51,6 +52,25 @@ static func check(p: Build.Piece) -> void:
 	var rows := roundi((hi - lo) / rh) + 1
 	if rows < 4 or x1 - x0 < 1.6:
 		return
+	if at != Vector3.INF:
+		var seam := {}
+		var cx := (at - o).dot(d)
+		var low := 1e9
+		for q in wall:
+			var sev: int = q.data.get("sev", 0)
+			var c := (q.xf.origin - o).dot(d)
+			var right := 1.0 if q.xf.basis.x.dot(d) > 0.0 else -1.0
+			if sev & 1 and absf(c - q.size.x * 0.5 * right - cx) < 0.75 or sev & 2 and absf(c + q.size.x * 0.5 * right - cx) < 0.75:
+				seam[roundi((q.xf.origin.y - lo) / rh)] = true
+				low = minf(low, q.xf.origin.y)
+		var enough := clampi(ceili(rows * 0.34), 3, 4)
+		if seam.size() >= enough:
+			_topple(wall, low - rh * 0.5, Vector3(at.x, low, at.z), n)
+			return
+		if seam.size() == enough - 1:
+			G.snd.any("creak", 3, at, 5.0)
+			Fx.dust(at, 0.8)
+			G.say("Стена трещит: ещё одно бревно - и рухнет", "bad")
 	# Смотрим ряд, из которого рубили: фронтоны и проёмы, задуманные строителем, не в счёт.
 	var bad := -1
 	var mine := roundi((o.y - lo) / rh)
@@ -65,10 +85,10 @@ static func check(p: Build.Piece) -> void:
 				spans.append([c - q.size.x * 0.5, c + q.size.x * 0.5])
 		spans.sort_custom(func(a: Array, e: Array) -> bool: return a[0] < e[0])
 		var cover := 0.0
-		var at := -1e9
+		var end := -1e9
 		for s: Array in spans:
-			cover += maxf(0.0, float(s[1]) - maxf(at, float(s[0])))
-			at = maxf(at, float(s[1]))
+			cover += maxf(0.0, float(s[1]) - maxf(end, float(s[0])))
+			end = maxf(end, float(s[1]))
 		if cover / (x1 - x0) < LEAST:
 			bad = r
 			break

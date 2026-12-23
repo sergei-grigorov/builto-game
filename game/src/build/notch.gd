@@ -59,7 +59,10 @@ static func make(item: String, size: Vector3, cuts: Array, tips: Array) -> Array
 			cutaway.append(gone)
 		rings.append(ring)
 		deep.append(cutaway)
+	var uv2 := PackedVector2Array()
+	# Контур (ink) - та же сетка, вывернутая наружу: ему нужны верный обход граней и гладкие нормали.
 	var add := func(p: Vector3, nn: Vector3, bare: bool) -> void:
+		uv2.append(Flora.octa(Vector3(0, p.y, p.z).normalized() if Vector2(p.y, p.z).length() > 0.001 else nn))
 		v.append(p)
 		n.append(nn)
 		col.append(WOOD if bare else src[0])
@@ -76,9 +79,11 @@ static func make(item: String, size: Vector3, cuts: Array, tips: Array) -> Array
 			if flat.length_squared() < 1e-12:
 				continue
 			flat = flat.normalized()
-			if flat.dot(Vector3(0, a.y + c.y, a.z + c.z)) < 0.0 and not bare:
-				flat = -flat
 			var q := [a, b, c, a, c, e]
+			if flat.dot(Vector3(0, a.y + b.y + c.y + e.y, a.z + b.z + c.z + e.z)) < 0.0:
+				flat = -flat
+			if (b - a).cross(c - a).dot(flat) > 0.0:
+				q = [a, c, b, a, e, c]
 			for p: Vector3 in q:
 				add.call(p, flat if bare or not round_ else Vector3(0, p.y, p.z).normalized(), bare)
 	for t in 2:
@@ -88,6 +93,7 @@ static func make(item: String, size: Vector3, cuts: Array, tips: Array) -> Array
 		for i in N:
 			var k := (i + 1) % N
 			for p: Vector3 in [Vector3(x, 0, 0), ring[k], ring[i]] if t == 0 else [Vector3(x, 0, 0), ring[i], ring[k]]:
+				uv2.append(Flora.octa((Vector3(0, p.y, p.z).normalized() + out * 0.8).normalized()))
 				v.append(p)
 				n.append(out)
 				col.append(src[2])
@@ -98,6 +104,7 @@ static func make(item: String, size: Vector3, cuts: Array, tips: Array) -> Array
 	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_COLOR] = col
 	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
@@ -168,6 +175,7 @@ static func halves(data: Dictionary, x: float, size: Vector3) -> Array:
 		var mid := (-size.x * 0.5 + len * 0.5) if i == 0 else (size.x * 0.5 - len * 0.5)
 		var d := data.duplicate(true)
 		d.erase("cuts")
+		d.sev = int(d.get("sev", 0)) & (1 if i == 0 else 2) | (2 if i == 0 else 1)  # какой конец перерублен
 		d.erase("rid")
 		d.tips = [tips[0], sharp] if i == 0 else [sharp, tips[1]]
 		if float(d.tips[0]) + float(d.tips[1]) <= 0.0:

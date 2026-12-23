@@ -1033,10 +1033,14 @@ func _o_fire(f: Fire) -> void:
 	if f.closed >= 0.5:
 		name = "Печь"
 	label = name
+	if not f.lit and f.coals > 0.0:
+		label += ": угли, жар %d°, ещё %s" % [int(f.temp / 10.0) * 10, _span(f.coals)]
 	if f.lit:
 		label += ": жар %d°, топлива на %s" % [int(f.temp / 10.0) * 10, _span(f.fuel)]
 		if f.closed > 0.05:
 			label += ", закрыт на %d%%" % int(f.closed * 100.0)
+	elif f.coals > 0.0:
+		pass
 	elif f.fuel > 0.0:
 		label += ": дрова сложены, осталось зажечь"
 	else:
@@ -1175,8 +1179,8 @@ func _o_fire(f: Fire) -> void:
 		list.append(act("Потушить", "@drop", "", 0.0, f.put_out))
 	elif f.slots.is_empty():
 		list.append(act("Разобрать", "@hand", "take", 0.5, func() -> void:
-			if f.kind == "hearth":
-				b.gain({"id": "hearth", "n": 1})
+			if f.kind != "pile":
+				b.gain({"id": f.kind, "n": 1})
 			if f.on != "":
 				b.gain({"id": f.on, "n": 1})
 			if f.fuel > 60.0:
@@ -1240,11 +1244,29 @@ func _o_piece(q: Build.Piece) -> void:
 				G.build.knock(q.id, p.look() * 1.5)))
 	if not q.data.has("poly") and q.fix != "":
 		_o_fixture(q)
+	elif q.item == "block" and q.v == null:
+		# Заглянул в колодец - до ворота рукой подать.
+		for i in G.build.structure.near(q.xf.origin + Vector3(0, 0.9, 0), 1.1):
+			var h: Build.Piece = G.build.parts.get(i)
+			if h and h.fix == "wellhead":
+				_o_fixture(h)
+				return
 	if q.fix in ["door", "shutter"]:
 		var f: Node = q.node
 		list.append(act("Закрыть" if q.data.get("open", false) else "Открыть", "@hand", "take", 0.3, func() -> void: (f as Fitted).toggle()))
 	var plain := q.fix == "" or q.data.has("poly")
 	var wood := q.stuff in ["wood", "thatch", "cloth"]
+	if k in ["axe", "saw", "knife"] and q.data.has("tips"):
+		# Остриё от топора: срезать, чтобы проём вышел ровным.
+		var x := (q.xf.affine_inverse() * at).x
+		var end := 0 if x < 0.0 else 1
+		if float(q.data.tips[end]) > 0.0 and q.size.x * 0.5 - absf(x) < 0.7:
+			list.append(act("Подровнять торец", id, "chop" if k == "axe" else "stab", 0.6, func() -> void:
+				_tire(0.8)
+				b.wear_hand()
+				G.snd.any("chop", 3, at, -3.0)
+				Fx.burst(at, Color("e3b878"), 8, 1.8)
+				G.build.trim(q, end), true))
 	if k == "axe" and wood:
 		if plain and q.size.x > 0.3 and not q.data.has("poly"):
 			list.append(act("Прорубить", id, "chop", 0.78, func() -> void:
@@ -1302,6 +1324,7 @@ func _o_piece(q: Build.Piece) -> void:
 
 func _dismantle(q: Build.Piece) -> void:
 	var b := G.player.bag
+	q = G.build.strip(q, hit.get("position", q.xf.origin))
 	var st := G.build.stack_of(q)
 	if q.data.has("poly") and q.item == "window" and G.rng.randf() < 0.0:
 		st = {}
@@ -1369,6 +1392,22 @@ func _o_fixture(q: Build.Piece) -> void:
 					b.use_hand()
 					G.build.touch_region(q), true))
 			label += ": " + ("есть корм" if q.data.get("full", false) else "пусто, положи еду или траву")
+		"wellhead":
+			label = "Колодец"
+			if id == "bucket":
+				list.append(act("Набрать ведро", "bucket_water", "take", 1.4, func() -> void:
+					b.use_hand()
+					b.gain({"id": "bucket_water", "n": 1})
+					G.snd.any("creak", 3, q.xf.origin, -8.0)
+					G.snd.at("splash1", q.xf.origin - Vector3(0, 1.5, 0), -4.0)))
+			elif id == "bowl":
+				list.append(act("Набрать миску", "water_bowl", "take", 1.0, func() -> void:
+					b.use_hand()
+					b.gain({"id": "water_bowl", "n": 1})
+					G.snd.at("splash1", q.xf.origin, -6.0)))
+			list.append(act("Попить из ведра", "@drop", "take", 1.1, func() -> void:
+				p.drink(30.0)
+				G.snd.any("creak", 3, q.xf.origin, -10.0), true))
 		"pump":
 			var l := G.world.column(q.xf.origin.x, q.xf.origin.z)
 			var ok: bool = float(l.table) > q.xf.origin.y - 14.0
@@ -1471,7 +1510,7 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	if def.has("fire"):
 		if n.y > 0.7 and not target is Fire:
 			_show_ghost(def.m, Transform3D(Basis(Vector3.UP, p.yaw), at), Vector3.ONE, true)
-			list.push_front(act("Поставить", h.id, "put", 0.5, func() -> void: _new_fire(at, "hearth")))
+			list.push_front(act("Поставить", h.id, "put", 0.5, func() -> void: _new_fire(at, def.fire)))
 		return
 	if target is Fire and h.id in ["stick", "stone"]:
 		return
@@ -1569,6 +1608,10 @@ func _place() -> void:
 	G.snd.at("place_wood" if stuff == "wood" else "metal" if stuff == "metal" else "place_wood2" if stuff in ["thatch", "cloth"] else "place_stone", xf.origin, -1.0)
 	Fx.dust(xf.origin - Vector3(0, _plan.size.y * 0.4, 0), 0.3)
 	p.bag.use_hand()
+	# Лишний конец отпилен по месту: длинный обрезок ещё пригодится.
+	var full: float = h.get("l", d.part.size.x)
+	if d.part.stuff == "wood" and not d.part.get("real", false) and full - float(_plan.size.x) > 0.4:
+		p.bag.gain({"id": h.id, "n": 1, "l": snappedf(full - float(_plan.size.x), 0.05)}, xf.origin)
 	_tire(0.3)
 	G.hud.tips.did("place")
 	_plan = {}

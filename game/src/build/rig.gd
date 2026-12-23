@@ -422,12 +422,12 @@ func force() -> Array:
 			continue
 		var n := now(p).basis.x.cross(Vector3.UP).normalized()
 		var c := w.dot(n)
-		var q := n * c * w.length() * a * 3.1
+		var q := n * c * w.length() * a * 5.0
 		if p.fix == "boom" and not has_role(p, "sheet"):
 			q *= 0.2  # без шкота полощется
 		f += q
 		heel += q.x
-		p.data.load = absf(c) * w.length() * a * 3.1
+		p.data.load = absf(c) * w.length() * a * 5.0
 	return [h.global_basis * f, heel]
 
 
