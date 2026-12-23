@@ -1,0 +1,98 @@
+class_name Shot
+extends Node3D
+## Стрела, пуля или ядро: летит по дуге, втыкается, ранит, ломает.
+
+var kind := "arrow"
+var vel := Vector3.ZERO
+var dmg := 30.0
+var who: Node3D
+var _life := 6.0
+var _stuck := false
+
+
+static func fire(from: Vector3, v: Vector3, k: String, damage: float, shooter: Node3D) -> void:
+	var s := Shot.new()
+	s.kind = k
+	s.vel = v
+	s.dmg = damage
+	s.who = shooter
+	G.game.add_child(s)
+	s.global_position = from
+	s.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if k == "arrow":
+		G.model("arrow", s, false)
+	elif k == "ball":
+		var m := G.model("p_stone0", s, false)
+		m.scale = Vector3.ONE * 0.2
+
+
+func _physics_process(dt: float) -> void:
+	_life -= dt
+	if _life < 0.0:
+		queue_free()
+		return
+	if _stuck:
+		return
+	vel.y -= (9.8 if kind != "bullet" else 2.0) * dt
+	var a := global_position
+	var b := a + vel * dt
+	if vel.length() > 0.1 and absf(vel.normalized().y) < 0.99:
+		look_at(b)
+	var l := G.water.level(b)
+	if l > -900.0 and b.y < l and G.water.covers(b):
+		vel *= 0.86
+		if a.y >= l:
+			Fx.splash(Vector3(b.x, l, b.z), 0.4)
+	var skip: Array[RID] = []
+	if who is CollisionObject3D:
+		skip.append((who as CollisionObject3D).get_rid())
+	var h := G.ray(a, b, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
+	var far: float = (h.position as Vector3).distance_to(a) if not h.is_empty() else 1e9
+	for q in G.fauna.list:
+		if q != who and not q.dead and q.global_position.distance_to(a) < 60.0 and q.crossed(a, b) and q.global_position.distance_to(a) - q.length() < far:
+			q.hurt(dmg * (1.6 if b.y > q.global_position.y + q.height() * 1.25 else 1.0), a, who)
+			if kind == "arrow" and G.rng.randf() < 0.6:
+				G.loose.drop({"id": "arrow", "n": 1}, q.global_position + Vector3(0, 0.6, 0))
+			queue_free()
+			return
+	if h.is_empty():
+		var fish := G.fauna.fish_hit(a, b)
+		if fish and kind == "arrow":
+			fish.caught(G.player)
+			queue_free()
+			return
+		global_position = b
+		return
+	global_position = h.position
+	var c: Object = h.collider
+	if c is Creature or c is Player or c is Person:
+		var k := 1.0
+		if c is Creature and h.position.y > (c as Creature).global_position.y + (c as Creature).height() * 0.95:
+			k = 1.6
+		if c is Player:
+			(c as Player).hurt(dmg, "подстрелили")
+		else:
+			c.hurt(dmg * k, a, who)
+		queue_free()
+		return
+	if kind == "ball":
+		Fx.dust(h.position, 2.0)
+		G.snd.at("collapse", h.position, 2.0)
+		G.build.blast(h.position, 1.5, 320.0)
+		if c is Vehicle:
+			(c as Vehicle).smash(h.shape, 320.0, h.position)
+		if c.collision_layer == G.LAYER_TERRAIN:
+			G.terrain.dig(h.position, 0.8, 0.45)
+		queue_free()
+		return
+	if kind == "bullet":
+		Fx.burst(h.position, Color("b9a68a"), 6, 2.0)
+		G.build.hit_at(c, h.shape, 12.0)
+		queue_free()
+		return
+	_stuck = true
+	_life = 90.0
+	G.snd.at("nail", h.position, -10.0)
+	if G.rng.randf() < 0.75:
+		G.loose.drop({"id": "arrow", "n": 1}, h.position + h.normal * 0.15, h.normal * 0.2)
+		queue_free()

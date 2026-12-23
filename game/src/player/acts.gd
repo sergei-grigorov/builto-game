@@ -1,0 +1,1447 @@
+class_name Acts
+extends Node3D
+## Что можно сделать прямо сейчас: смотрит, на что наведён взгляд и что в руке, и собирает список действий.
+## Первое действие - на большой кнопке, остальные рядом.
+
+const REACH := 3.4
+const EARTH: Dictionary = {
+	1: ["dirt", 0.12], 2: ["dirt", 0.12], 3: ["sand", 0.12], 4: ["clay", 0.10], 5: ["gravel", 0.11], 6: ["stone", 0.10], 7: ["snow", 0.12],
+	8: ["coal", 0.05], 9: ["ore_copper", 0.055], 10: ["ore_tin", 0.055], 11: ["ore_iron", 0.055], 12: ["ore_gold", 0.09], 13: ["sulfur", 0.06],
+	14: ["saltpeter", 0.06], 15: ["basalt", 0.11], 16: ["limestone", 0.10], 17: ["ice", 0.11], 18: ["dirt", 0.12], 19: ["mud", 0.12], 21: ["dirt", 0.12], 22: ["crystal", 0.08]}
+const MAT_NAME: Array[String] = ["", "Дёрн", "Земля", "Песок", "Глина", "Гравий", "Камень", "Снег", "Угольный пласт", "Медная жила", "Оловянная жила", "Железная жила", "Золотая жила", "Сера", "Селитра", "Базальт", "Известняк", "Лёд", "Пашня", "Ил", "Коренная порода", "Плотная земля", "Кристаллы"]
+
+var list: Array[Dictionary] = []
+var label := ""
+var bar := -1.0
+var dirty := true
+var target: Object = null
+var hit: Dictionary = {}
+var held := false
+var turn := 0.0
+var tilt := 0
+var free := false
+var angler: Angler
+var _tick := 0.0
+var _down := ""
+var _wait := 0.0
+var _ghost: MeshInstance3D
+var _ghost_mat: StandardMaterial3D
+var _plan: Dictionary = {}
+var _plan_bad := ""
+var _hole: Dictionary = {}
+var _hole_t := 0.0
+var _carry: Dictionary = {}  # недобранные доли вынутого
+var _draw := -1.0
+var _reload := 0.0
+var _zoom_on := false
+var _rock_hp: Dictionary = {}
+var _idle := 0.0
+
+
+func _ready() -> void:
+	_ghost_mat = StandardMaterial3D.new()
+	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ghost_mat.albedo_color = Color(0.6, 1.0, 0.5, 0.45)
+	_ghost = MeshInstance3D.new()
+	_ghost.top_level = true
+	_ghost.material_override = _ghost_mat
+	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_ghost.visible = false
+	add_child(_ghost)
+	angler = Angler.new()
+	add_child(angler)
+
+
+func zoom(z: float) -> float:
+	if _zoom_on:
+		return 16.0
+	if _draw > 0.1:
+		return z - 14.0 * _draw
+	return z
+
+
+static func act(n: String, ic: String, kind: String, t: float, fn: Callable, rep := false) -> Dictionary:
+	return {"n": n, "ic": ic, "kind": kind, "t": t, "fn": fn, "rep": rep}
+
+
+func hand_id() -> String:
+	var h := G.player.bag.hand()
+	return "" if h.is_empty() else h.id
+
+
+func hand_tool() -> Dictionary:
+	return Items.get_def(hand_id()).get("tool", {})
+
+
+func hand_kind() -> String:
+	return hand_tool().get("kind", "")
+
+
+func _process(dt: float) -> void:
+	var p := G.player
+	if not p.active or p.dead or p.asleep:
+		_ghost.visible = false
+		return
+	_reload = maxf(0.0, _reload - dt)
+	_wait -= dt
+	_tick -= dt
+	_hole_t -= dt
+	if _tick < 0.0 or dirty:
+		_tick = 0.09
+		dirty = false
+		_scan()
+	if _draw >= 0.0:
+		_draw = minf(1.0, _draw + dt * 1.3)
+		p.hands.pull = _draw
+	else:
+		p.hands.pull = 0.0
+	if held and _wait <= 0.0 and not p.hands.busy:
+		for a in list:
+			if a.rep and a.n == _down:
+				_run(a)
+				break
+
+
+# --- кнопка
+
+
+func press(i := 0) -> void:
+	if i >= list.size() or G.player.hands.busy and i > 0:
+		return
+	var a := list[i]
+	held = true
+	_down = a.n
+	if a.has("pull"):
+		_draw = 0.0
+		G.snd.ui("bow", -14.0, 0.0, 0.6)
+		return
+	if not G.player.hands.busy:
+		_run(a)
+
+
+func release() -> void:
+	held = false
+	if _draw >= 0.0:
+		var k := _draw
+		_draw = -1.0
+		if k > 0.25:
+			_loose_arrow(k)
+	if angler.busy():
+		angler.let_go()
+
+
+func _run(a: Dictionary) -> void:
+	_idle = 0.0
+	if a.kind == "":
+		_wait = 0.25
+		a.fn.call()
+		dirty = true
+		return
+	var slow := 1.0 if G.player.energy > 8.0 else 1.6
+	_wait = 0.05
+	G.player.hands.swing(a.kind, float(a.t) * slow, func() -> void:
+		(a.fn as Callable).call()
+		dirty = true)
+
+
+func _tire(v: float) -> void:
+	G.player.energy = maxf(0.0, G.player.energy - v)
+
+
+# --- что перед глазами
+
+
+func _scan() -> void:
+	var p := G.player
+	list.clear()
+	label = ""
+	bar = -1.0
+	target = null
+	_ghost.visible = false
+	if p.vehicle:
+		p.vehicle.options(self)
+		return
+	if p.mount:
+		list.append(act("Слезть", "@down", "", 0.0, p.dismount))
+		label = p.mount.title()
+		return
+	var from := p.eye()
+	var dir := p.look()
+	var skip: Array[RID] = [p.get_rid()]
+	hit = G.ray(from, from + dir * REACH, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
+	if angler.busy():
+		angler.options(self)
+		return
+	var h := p.bag.hand()
+	var id := hand_id()
+	var def := Items.get_def(id)
+	var kind := hand_kind()
+	if kind == "bow" or kind == "gun":
+		_o_shoot(kind)
+	if kind == "rod":
+		list.append(act("Забросить", "rod", "cast", 0.7, func() -> void: angler.cast()))
+	if id == "spyglass":
+		list.append(act("Убрать" if _zoom_on else "Смотреть", "spyglass", "", 0.0, func() -> void: _zoom_on = not _zoom_on))
+	else:
+		_zoom_on = false
+	if id == "map":
+		list.append(act("Открыть карту", "map", "", 0.0, func() -> void: G.hud.open("map")))
+	if id == "book":
+		list.append(act("Читать", "book", "", 0.0, func() -> void: G.hud.open("book", h)))
+	# Вода ближе, чем твёрдое?
+	var wet := _water_hit(from, dir)
+	if def.has("fit"):
+		_o_fit(def)
+	var it := {}
+	var at: Vector3 = hit.get("position", from + dir * 2.0)
+	if hit.is_empty() or hit.collider.collision_layer & (G.LAYER_TERRAIN | G.LAYER_TREE):
+		it = G.flora.pick_near(at, 0.42)
+	if wet != Vector3.INF:
+		_o_water(wet)
+	elif hit.is_empty():
+		if not it.is_empty():
+			_o_pick(it)
+	else:
+		var c: Object = hit.collider
+		target = c
+		if c is LooseItem:
+			_o_loose(c)
+		elif c is Person:
+			_o_person(c)
+		elif c is Creature:
+			_o_creature(c)
+		elif c is Fire:
+			_o_fire(c)
+		elif c is Sack:
+			label = "Мешок с вещами"
+			list.append(act("Забрать", "@bag", "take", 0.35, (c as Sack).take))
+		elif c is Vehicle:
+			_o_vehicle(c)
+		elif c.collision_layer & G.LAYER_TREE:
+			var q := G.flora.by_body(c, hit.shape)
+			if not q.is_empty():
+				_o_plant(q)
+		elif c.collision_layer & G.LAYER_BUILD:
+			var pc := G.build.piece_at(c, hit.shape)
+			if pc:
+				_o_piece(pc)
+		elif not it.is_empty():
+			_o_pick(it)
+		elif c.collision_layer & G.LAYER_TERRAIN:
+			_o_ground(at, hit.normal)
+	if (def.has("part") or def.has("fire") or def.has("onfire")) and not hit.is_empty() and not (target is LooseItem or target is Creature or target is Person):
+		_o_place(h, def)
+	_o_self(h, def)
+
+
+func _water_hit(from: Vector3, dir: Vector3) -> Vector3:
+	if dir.y > -0.05 and not G.player.in_water:
+		return Vector3.INF
+	var probe := from + dir * 2.0
+	var l := G.world.water_level(probe.x, probe.z)
+	if l < -900.0:
+		return Vector3.INF
+	if G.player.in_water and dir.y > -0.3:
+		return Vector3.INF
+	var t := (l - from.y) / minf(dir.y, -0.02)
+	if t < 0.0:
+		t = 0.5
+	if t > 3.6:
+		return Vector3.INF
+	var p := from + dir * t
+	if G.world.water_level(p.x, p.z) < -900.0:
+		return Vector3.INF
+	if not hit.is_empty() and (hit.position as Vector3).distance_to(from) < t - 0.05:
+		return Vector3.INF
+	return p
+
+
+# --- свои дела: еда, лампа, лекарство
+
+
+func _o_self(h: Dictionary, def: Dictionary) -> void:
+	var p := G.player
+	if def.is_empty():
+		return
+	if def.has("food") and (def.food.fill > 0.0 or def.food.water > 0.0):
+		var a := act("Выпить" if def.food.fill < 3.0 and def.food.water > 5.0 else "Съесть", h.id, "eat", 1.3, eat)
+		var sow: bool = not list.is_empty() and str(list[0].n).begins_with("Пос")
+		if list.is_empty() or not sow and target is StaticBody3D and (target as CollisionObject3D).collision_layer == G.LAYER_TERRAIN:
+			list.push_front(a)
+		else:
+			list.append(a)
+	if def.has("heal") and not def.has("food"):
+		list.push_front(act("Перевязать" if h.id == "bandage" else "Выпить", h.id, "eat", 1.6, func() -> void:
+			p.health = minf(100.0, p.health + float(def.heal))
+			if def.get("cure", false):
+				p.ill = 0.0
+			p.bag.use_hand()))
+	if def.has("light") and def.has("burn") and not def.has("part"):
+		if h.get("lit", false):
+			list.append(act("Погасить", h.id, "", 0.0, func() -> void:
+				h.lit = false
+				p.hands.redraw()))
+		elif def.light.get("flame", false) == false or has_spark():
+			list.append(act("Зажечь", h.id, "strike", 0.6, func() -> void:
+				h.lit = true
+				G.snd.ui("ignite", -6.0)
+				p.hands.redraw()))
+	if h.id == "waterskin":
+		if float(h.get("x", 0.0)) > 0.0:
+			list.append(act("Попить", "waterskin", "eat", 0.8, func() -> void:
+				h.x = float(h.x) - 1.0
+				p.drink(24.0)))
+			label = label if label != "" else "Бурдюк: %d из 4" % int(h.x)
+	if def.has("wear"):
+		list.push_front(act("Надеть", h.id, "", 0.0, func() -> void:
+			var slot: String = def.wear.slot
+			var old: Dictionary = p.bag.wear[slot]
+			p.bag.wear[slot] = h.duplicate()
+			p.bag.slots[p.bag.sel] = old
+			G.snd.ui("equip")
+			p.bag.touch()))
+
+
+func has_spark() -> bool:
+	var b := G.player.bag
+	return b.count("flint") > 0 and (b.count("pyrite") > 0 or not b.tool_of("knife").is_empty())
+
+
+func eat() -> void:
+	var p := G.player
+	var h := p.bag.hand()
+	if h.is_empty():
+		return
+	var d := Items.get_def(h.id)
+	if not d.has("food"):
+		return
+	var fr := Food.fresh(h)
+	var k := lerpf(0.55, 1.0, clampf(fr * 2.0, 0.0, 1.0))
+	p.food = clampf(p.food + float(d.food.fill) * k, 0.0, 100.0)
+	p.thirst = clampf(p.thirst + float(d.food.water), 0.0, 100.0)
+	p.health = minf(100.0, p.health + float(d.get("heal", 0.0)))
+	p.energy = minf(100.0, p.energy + float(d.get("energy", 0.0)))
+	if d.has("warm"):
+		p.fed_warm = 240.0
+		p.warmth = minf(100.0, p.warmth + float(d.warm))
+	G.snd.ui("eat%d" % (1 + randi() % 2) if d.food.fill >= 3.0 else "drink", -4.0)
+	if d.get("raw", false) and G.rng.randf() < 0.45 or fr < 0.12 and G.rng.randf() < 0.6:
+		p.ill = 90.0
+		G.say("Живот скрутило: еда была сырая или испорченная", "bad")
+	p.bag.use_hand()
+	if d.has("back"):
+		p.bag.gain({"id": d.back, "n": 1})
+
+
+# --- вода
+
+
+func _o_water(p: Vector3) -> void:
+	var pl := G.player
+	var id := hand_id()
+	var sea := G.water.is_sea(p)
+	label = "Морская вода" if sea else "Пресная вода"
+	match id:
+		"bucket":
+			list.append(act("Зачерпнуть", "bucket_water", "scoop", 0.6, func() -> void:
+				pl.bag.use_hand()
+				pl.bag.gain({"id": "bucket_water", "n": 1})
+				if sea:
+					for s in pl.bag.slots:
+						if s.get("id", "") == "bucket_water":
+							s.sea = true
+				G.snd.at("splash1", p, -6.0)))
+		"bowl":
+			if not sea:
+				list.append(act("Зачерпнуть", "water_bowl", "scoop", 0.6, func() -> void:
+					pl.bag.use_hand()
+					pl.bag.gain({"id": "water_bowl", "n": 1})
+					G.snd.at("splash1", p, -8.0)))
+		"waterskin":
+			if not sea:
+				list.append(act("Набрать", "waterskin", "scoop", 0.8, func() -> void:
+					pl.bag.hand().x = 4.0
+					pl.bag.touch()
+					G.snd.at("bubble", p, -4.0)))
+	if not sea:
+		list.append(act("Попить", "@drop", "scoop", 0.7, func() -> void:
+			pl.drink(18.0)
+			var b := G.world.biome(p.x, p.z)
+			if b == 10 and G.rng.randf() < 0.25:
+				pl.ill = 60.0
+				G.say("Болотная вода плохая: лучше вскипятить", "bad"), true))
+	else:
+		list.append(act("Попить", "@drop", "scoop", 0.7, func() -> void:
+			pl.thirst = maxf(0.0, pl.thirst - 6.0)
+			G.say("Солёная! От неё только хуже", "bad")))
+	if hand_kind() == "shovel":
+		_dig_option(p, Vector3.UP, 0)
+
+
+# --- растения и мелочь
+
+
+func _o_pick(it: Dictionary) -> void:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	label = d.n
+	if d.t == "berry" and not G.flora.has_berries(it):
+		_o_plant(it)
+		return
+	if d.t == "bush":
+		_o_plant(it)
+		return
+	var n := "Собрать"
+	if d.n in ["Палка", "Кремень", "Галька", "Ракушка"]:
+		n = "Поднять"
+	list.append(act(n, "@hand", "take", 0.4, func() -> void:
+		G.flora.gather(it)
+		G.snd.ui("take", -6.0), true))
+
+
+func _o_plant(it: Dictionary) -> void:
+	var p := G.player
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var k := hand_kind()
+	var t := hand_tool()
+	label = d.n
+	match str(d.t):
+		"tree":
+			if k == "axe" or k == "saw":
+				list.append(act("Рубить" if k == "axe" else "Пилить", hand_id(), "chop" if k == "axe" else "saw", 0.82 if k == "axe" else 0.9, func() -> void: _chop(it, float(t.power) * (1.0 if k == "axe" else 0.8)), true))
+			if G.flora.has_fruit(it):
+				list.append(act("Сорвать", d.fruit, "take", 0.5, func() -> void: G.flora.take_fruit(it)))
+			if k in ["rock", "hammer", "pick"] and list.is_empty():
+				list.append(act("Бить", hand_id(), "strike", 0.8, func() -> void: _chop(it, 0.22), true))
+			if float(d.branch) > 0 and G.flora.gone.get("s" + str(it.id), -9) < G.sky.day() - 1:
+				list.append(act("Отломить ветку", "stick", "take", 0.8, func() -> void:
+					G.flora.gone["s" + str(it.id)] = G.sky.day()
+					G.snd.at("crack", it.p + Vector3(0, 1.5, 0), -6.0, 0.4)
+					p.bag.gain({"id": "stick", "n": 1 + G.rng.randi() % 2}, it.p + Vector3(0, 1.2, 0))
+					if float(d.resin) > 0.0 and G.rng.randf() < 0.5:
+						p.bag.gain({"id": "resin", "n": 1})))
+			if k == "knife":
+				list.append(act("Снять кору", "bark", "take", 0.9, func() -> void:
+					p.bag.gain({"id": "bark", "n": 1})
+					if float(d.resin) > 0.0 and G.rng.randf() < 0.6:
+						p.bag.gain({"id": "resin", "n": 1})
+					G.flora.gone["s" + str(it.id)] = G.sky.day()))
+			if list.is_empty():
+				label = d.n + ": нужен топор"
+		"rock":
+			if k == "pick" or k == "hammer":
+				list.append(act("Колоть", hand_id(), "chop", 0.85, func() -> void: _split_rock(it, float(t.power) * (1.0 if k == "pick" else 0.45)), true))
+			elif k == "rock" or hand_id() in ["stone", "flint"]:
+				list.append(act("Отбить осколок", "flint", "strike", 0.8, func() -> void:
+					G.snd.any("pick", 3, it.p, -6.0)
+					Fx.burst(hit.position, Color("9a9a98"), 5, 1.6)
+					if G.rng.randf() < 0.34:
+						p.bag.gain({"id": "flint", "n": 1}, hit.position)
+					elif G.rng.randf() < 0.12:
+						p.bag.gain({"id": "pyrite", "n": 1}, hit.position), true))
+			else:
+				label = d.n + ": нужна кирка"
+		"bush", "berry":
+			if G.flora.has_berries(it):
+				list.append(act("Собрать", "berries", "take", 0.6, func() -> void: G.flora.gather(it)))
+			if d.has("give") and d.t == "bush":
+				var cactus: bool = d.m == "cactus"
+				list.append(act("Срубить" if k in ["axe", "knife", "sickle"] else "Обломать", "stick" if not cactus else "fiber", "take" if k == "" else "chop", 0.7, func() -> void:
+					if cactus and k not in ["axe", "knife", "sickle"]:
+						p.hurt(6.0, "искололся о кактус")
+					G.snd.at("step_grass1", it.p, -2.0)
+					Fx.burst(it.p + Vector3(0, 0.6, 0), Color("7f9a4c"), 10, 1.8)
+					G.flora.gather(it)))
+			elif d.t == "berry" and k in ["axe", "sickle"]:
+				list.append(act("Срубить", hand_id(), "chop", 0.7, func() -> void:
+					p.bag.gain({"id": "stick", "n": 1})
+					G.flora.remove(it, 9)))
+
+
+func _chop(it: Dictionary, power: float) -> void:
+	var p := G.player
+	_tire(1.6)
+	p.bag.wear_hand()
+	var left := G.flora.chop(it, p.global_position, power)
+	var at: Vector3 = it.p + Vector3(0, 1.0, 0) + (p.global_position - it.p).normalized() * 0.3
+	G.snd.any("chop", 3, at, 0.0)
+	Fx.burst(at, Color("e3b878"), 9, 2.4, 0.045)
+	bar = clampf((1.0 - left) / 0.40, 0.0, 1.0)
+	G.hud.tips.did("chop")
+
+
+func _split_rock(it: Dictionary, power: float) -> void:
+	var p := G.player
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	_tire(1.8)
+	p.bag.wear_hand()
+	var hp: float = _rock_hp.get(it.id, float(d.hp) * 7.0 * it.s)
+	hp -= power
+	_rock_hp[it.id] = hp
+	G.snd.any("pick", 3, it.p)
+	Fx.burst(hit.position, Color("a5a4a0"), 9, 2.4, 0.05)
+	if G.rng.randf() < 0.4:
+		G.loose.drop({"id": "stone", "n": 1}, hit.position + hit.normal * 0.3)
+	if hp <= 0.0:
+		_rock_hp.erase(it.id)
+		G.snd.at("rumble", it.p, -4.0)
+		Fx.dust(it.p + Vector3(0, 0.5, 0), 1.6)
+		for id: String in d.give:
+			for i in int(d.give[id]):
+				G.loose.drop({"id": id, "n": 1}, it.p + Vector3(G.rng.randf_range(-0.6, 0.6), 0.5 + i * 0.15, G.rng.randf_range(-0.6, 0.6)))
+		G.flora.remove(it, 0)
+
+
+# --- вещи на земле
+
+
+func _o_loose(b: LooseItem) -> void:
+	var p := G.player
+	var st := b.st
+	var d := Items.get_def(st.id)
+	var n := int(st.get("n", 1))
+	label = Items.title(st.id) + (" ×%d" % n if n > 1 else "")
+	if d.has("food"):
+		label += ", " + Food.note(st)
+	var k := hand_kind()
+	var long: bool = d.has("part") and d.part.stuff == "wood" and not d.part.get("real", false) and b.size().x > 0.7 and d.part.size.y > 0.15
+	if long:
+		label += " %s м" % G.fmt(b.size().x)
+		var take := act("Взвалить", "@hand", "take", 0.6, func() -> void: _take(b))
+		if k == "axe" or k == "saw":
+			list.append(act("Перерубить" if k == "axe" else "Распилить", hand_id(), "chop" if k == "axe" else "saw", 0.8, func() -> void: _notch(b, float(hand_tool().power) * (0.24 if k == "axe" else 0.34)), true))
+		if st.id == "log" and k in ["axe", "knife"]:
+			list.append(act("Ошкурить", "log_clean", "stab" if k == "knife" else "chop", 0.9, func() -> void: _peel(b), true))
+		if hand_id() == "wedge" or k == "hammer" and p.bag.count("wedge") >= 2:
+			list.push_front(act("Расколоть", "plank", "strike", 0.9, func() -> void: _split(b), true))
+		if st.id in ["log", "log_clean"] and k == "axe":
+			list.append(act("Обтесать", "beam", "chop", 0.9, func() -> void: _hew(b), true))
+		list.append(take)
+		if b.notch.has("k"):
+			bar = 1.0 - b.notch.k
+		return
+	list.append(act("Поднять", "@hand", "take", 0.35, func() -> void: _take(b), true))
+	if G.loose.same_near(b, 2.6).size() > 1:
+		list.append(act("Собрать все", "@bag", "take", 0.6, func() -> void:
+			for q in G.loose.same_near(b, 2.6):
+				if p.bag.room_for(q.st) >= int(q.st.get("n", 1)):
+					p.bag.gain(q.st, q.global_position)
+					q.queue_free()
+			G.snd.ui("take")))
+
+
+func _take(b: LooseItem) -> void:
+	if not is_instance_valid(b) or b.is_queued_for_deletion():
+		return
+	var p := G.player
+	if p.bag.weight() + Items.weight(b.st) > Bag.LIMIT:
+		G.say("Слишком тяжело: выложи что-нибудь", "bad")
+		return
+	if p.bag.room_for(b.st) <= 0:
+		G.say("Рюкзак полон", "bad")
+		return
+	b.queue_free()
+	p.bag.gain(b.st, b.global_position)
+	G.snd.ui("take", -4.0)
+
+
+func _notch(b: LooseItem, k: float) -> void:
+	_tire(1.4)
+	G.player.bag.wear_hand()
+	b.wake()
+	b.notch.k = float(b.notch.get("k", 0.0)) + k
+	var at: Vector3 = hit.get("position", b.global_position)
+	if hand_kind() == "saw":
+		G.snd.at("saw", at, -3.0)
+	else:
+		G.snd.any("chop", 3, at)
+	Fx.burst(at, Color("e3b878"), 8, 2.0)
+	if b.notch.k >= 1.0:
+		G.snd.at("crack", at, -4.0)
+		b.split(at)
+
+
+func _work(b: LooseItem, k: float, snd: String, c: Color) -> bool:
+	_tire(1.4)
+	G.player.bag.wear_hand()
+	b.notch.w = float(b.notch.get("w", 0.0)) + k
+	var at: Vector3 = hit.get("position", b.global_position)
+	G.snd.at(snd, at, -2.0)
+	Fx.burst(at, c, 8, 1.8)
+	return b.notch.w >= 1.0
+
+
+func _swap(b: LooseItem, id: String) -> void:
+	var s := {"id": id, "n": 1, "l": b.size().x}
+	if absf(b.size().x - float(Items.get_def(id).part.size.x)) < 0.04:
+		s.erase("l")
+	G.loose.spawn(s, b.global_transform, Vector3.UP * 0.4)
+	b.queue_free()
+
+
+func _peel(b: LooseItem) -> void:
+	if _work(b, 0.26 / maxf(0.5, b.size().x / 4.0), "chop2", Color("8a6a4c")):
+		_swap(b, "log_clean")
+		G.loose.drop({"id": "bark", "n": 2}, b.global_position + Vector3(0, 0.4, 0))
+
+
+func _hew(b: LooseItem) -> void:
+	if _work(b, 0.17 * float(hand_tool().power) / maxf(0.5, b.size().x / 4.0), "chop1", Color("e3b878")):
+		_swap(b, "beam")
+		G.loose.drop({"id": "firewood", "n": 2}, b.global_position + Vector3(0, 0.4, 0))
+
+
+func _split(b: LooseItem) -> void:
+	var p := G.player
+	if p.bag.count("wedge") < 2:
+		G.say("Нужно два клина", "bad")
+		return
+	if p.bag.tool_of("hammer").is_empty() and p.bag.count("stone") == 0:
+		G.say("Клинья нечем забивать: нужен молоток или камень", "bad")
+		return
+	if _work(b, 0.25, "nail", Color("e3b878")):
+		p.bag.take("wedge", 2)
+		var n := maxi(1, int(6.0 * b.size().x / 4.0))
+		G.snd.at("crack", b.global_position)
+		for i in n:
+			G.loose.spawn({"id": "plank", "n": 1}, b.global_transform.translated(Vector3(0, 0.1 + i * 0.07, 0)) * Transform3D(Basis.IDENTITY, Vector3((i % 2) * 1.6 - 0.8 if b.size().x > 3.0 else 0.0, 0, 0)), Vector3(G.rng.randf_range(-0.5, 0.5), 0.6, G.rng.randf_range(-0.5, 0.5)))
+		b.queue_free()
+
+
+# --- земля
+
+
+func _o_ground(at: Vector3, n: Vector3) -> void:
+	var p := G.player
+	var id := hand_id()
+	var d := Items.get_def(id)
+	var k := hand_kind()
+	var m := G.world.material(at - n * 0.18)
+	label = MAT_NAME[clampi(m, 0, 22)]
+	var crop := G.flora.crop_near(at, 0.55)
+	if crop != "":
+		_o_crop(crop, at)
+	if d.has("plant") and m == 18:
+		list.append(act("Посеять", id, "put", 0.5, func() -> void:
+			if G.flora.sow(d.plant, at):
+				p.bag.use_hand()
+				G.snd.at("step_dirt1", at, -8.0)
+				G.hud.tips.did("sow"), true))
+	elif d.has("plant"):
+		label += ". Сеют во вспаханную мотыгой землю"
+	if d.has("tree") and m in [1, 2, 18]:
+		list.append(act("Посадить дерево", id, "put", 0.6, func() -> void:
+			G.flora.plant_tree(d.tree, at)
+			p.bag.use_hand()
+			G.snd.at("step_dirt1", at, -6.0)))
+	if k == "hoe":
+		if BuiltoWorld.material_hardness(m) < 0.2 and n.y > 0.7:
+			list.append(act("Вспахать", id, "chop", 0.8, func() -> void:
+				_tire(1.4)
+				p.bag.wear_hand()
+				G.terrain.paint(at, 0.75, 18)
+				G.snd.any("dig", 3, at)
+				Fx.burst(at, Color("6b4a31"), 9, 1.7, 0.05)
+				if m == 1 and G.rng.randf() < 0.45:
+					p.bag.gain({"id": ["seed_wheat", "seed_cabbage", "carrot", "potato", "seed_rice", "seed_melon", "seed_tea"][_seed_for(at)], "n": 1}, at), true))
+	if id == "bucket_water":
+		list.append(act("Вылить", id, "scoop", 0.6, func() -> void: _spill(at)))
+	if d.has("pour"):
+		var one: float = 0.12
+		list.append(act("Насыпать", id, "put", 0.42, func() -> void:
+			G.terrain.pour(at + n * 0.1, one, d.pour)
+			G.snd.any("pour", 2, at, -4.0)
+			Fx.burst(at + Vector3(0, 0.3, 0), BuiltoWorld.material_color(d.pour), 10, 1.2, 0.06, 0.0, Vector3.DOWN)
+			p.bag.use_hand(), true))
+	if id in ["firewood", "coal", "charcoal"] and n.y > 0.6:
+		list.append(act("Сложить костёр", "f_fire", "put", 0.5, func() -> void: _new_fire(at, "pile")))
+	if k in ["shovel", "pick"] or id == "" or k == "hammer":
+		_dig_option(at, n, m)
+	if m == 1 and G.sky.snow_cover < 0.5 and n.y > 0.5 and (k in ["sickle", "knife"] or id == ""):
+		var q: int = {"sickle": 3, "knife": 2}.get(k, 1)
+		var a := act("Нарвать травы" if k == "" else "Косить", "fiber", "take" if k == "" else "stab", 0.6, func() -> void:
+			_tire(0.5)
+			p.bag.wear_hand(0.5)
+			p.bag.gain({"id": "fiber", "n": q}, at)
+			G.snd.any("step_grass", 2, at, -4.0)
+			Fx.burst(at, Color("7f9a4c"), 6, 1.3, 0.04)
+			if G.rng.randf() < 0.05:
+				p.bag.gain({"id": ["seed_wheat", "flax", "seed_cabbage"][randi() % 3], "n": 1}, at), true)
+		list.push_front(a)
+	if m == 7 and id == "":
+		pass
+
+
+func _seed_for(at: Vector3) -> int:
+	var b := G.world.biome(at.x, at.z)
+	match b:
+		8, 10:
+			return [4, 6, 5][randi() % 3]
+		6, 7:
+			return [5, 0][randi() % 2]
+	return [0, 1, 2, 3][randi() % 4]
+
+
+func _spill(at: Vector3) -> void:
+	var p := G.player
+	p.bag.use_hand()
+	p.bag.gain({"id": "bucket", "n": 1})
+	G.snd.at("splash1", at, -5.0)
+	Fx.burst(at + Vector3(0, 0.4, 0), Color("9fc4d4"), 16, 1.8)
+	if G.fires.douse(at, 1.8):
+		return
+	var n := G.flora.water_crops(at, 1.9, 0.6)
+	if n > 0:
+		G.say("Полито: %d %s" % [n, G.plural(n, "грядка", "грядки", "грядок")], "ok")
+
+
+func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
+	var k := hand_kind()
+	var hard := BuiltoWorld.material_hardness(m)
+	var can: float = {"shovel": 0.30, "pick": 0.0, "hammer": 0.2}.get(k, 0.12)
+	if k == "pick":
+		can = hand_tool().hard
+	if hard > can:
+		if hard > 1.0:
+			label += ": глубже не пройти"
+		elif k == "pick":
+			label += ": кирка слишком мягкая"
+		else:
+			label += ": нужна " + ("кирка" if hard > 0.3 else "лопата")
+		return
+	var pw: float = hand_tool().get("power", 0.6)
+	var t := 0.72
+	if k == "":
+		t = 0.62
+	elif k == "pick":
+		t = clampf(0.55 + hard * 0.9 / pw, 0.5, 1.1)
+	elif k == "shovel":
+		t = 0.80 / pow(pw, 0.25)
+	list.append(act("Копать" if k != "pick" or hard < 0.3 else "Долбить", hand_id() if k != "" else "@hand", {"pick": "chop", "": "scoop"}.get(k, "dig"), t, func() -> void: _dig(at, n, can, pw), true))
+
+
+func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:
+	var p := G.player
+	var k := hand_kind()
+	var r: float = {"shovel": 0.52, "pick": 0.46}.get(k, 0.36) * (1.0 + (pw - 1.0) * 0.10)
+	var c := at - n * r * 0.42
+	# Ровный пол удобнее рваного: вниз копаем чуть плоско.
+	var d := G.terrain.dig(c, r, hard, 1.0 if n.y < 0.6 else 1.15)
+	_tire({"shovel": 1.1, "pick": 1.8}.get(k, 1.5))
+	p.bag.wear_hand()
+	var main := 0
+	var top := 0.0
+	var rem: PackedFloat32Array = d.removed
+	for m in rem.size():
+		if rem[m] > top:
+			top = rem[m]
+			main = m
+	if top <= 0.0:
+		G.snd.any("pick", 3, at, -2.0, 0.3)
+		Fx.burst(at, Color("ffd37a"), 5, 2.6, 0.018, 1.5)
+		return
+	var stone := BuiltoWorld.material_hardness(main) > 0.3
+	G.snd.any("pick" if stone else "dig", 3, at, 0.0 if stone else -2.0)
+	Fx.burst(at + n * 0.1, BuiltoWorld.material_color(main), 12, 2.2, 0.055, 0.0, (n + Vector3.UP * 0.6).normalized())
+	if main in [1, 2, 3, 5, 18] and n.y > 0.4:
+		G.snd.at("pour1", at, -12.0, 0.0, 0.15)
+	for m in rem.size():
+		if rem[m] <= 0.0 or not EARTH.has(m):
+			continue
+		var q: Array = EARTH[m]
+		var id: String = q[0]
+		_carry[id] = float(_carry.get(id, 0.0)) + rem[m] / float(q[1])
+		var cnt := int(_carry[id])
+		if cnt > 0:
+			_carry[id] -= cnt
+			_store(id, cnt, at)
+	if main == 1 and G.rng.randf() < 0.3:
+		p.bag.gain({"id": "fiber", "n": 1}, at)
+	if main == 5 and G.rng.randf() < 0.22:
+		p.bag.gain({"id": "flint", "n": 1}, at)
+	if main == 6 and G.rng.randf() < 0.06:
+		p.bag.gain({"id": ["pyrite", "flint", "salt"][randi() % 3], "n": 1}, at)
+	if p.deep > 1.0:
+		p.check_roof(at + (p.eye() - at).normalized() * 0.8, 0.9)
+	G.hud.tips.did("dig")
+	_wake_loose(at, 2.0)
+
+
+func _wake_loose(at: Vector3, r: float) -> void:
+	for c: Node in G.loose.get_children():
+		var b := c as LooseItem
+		if b and b.freeze and b.global_position.distance_to(at) < r + b.size().x * 0.5:
+			b.wake()
+
+
+## Вынутое идёт в рюкзак, а когда тяжело - на кучу рядом.
+func _store(id: String, n: int, at: Vector3) -> void:
+	var p := G.player
+	var st := {"id": id, "n": n}
+	var soil: bool = id in ["dirt", "sand", "gravel", "clay", "mud", "snow"]
+	if soil and (p.bag.weight() > Bag.COMFORT - 6.0 or p.bag.count(id) >= 40 or p.bag.room_for(st) < n):
+		var side := Vector3(cos(p.yaw), 0, -sin(p.yaw)) * -1.7 + Vector3(sin(p.yaw), 0, cos(p.yaw)) * 0.5
+		var q := p.global_position + side
+		q.y = G.world.surface(q.x, q.z, p.global_position.y + 1.6) + 0.05
+		G.terrain.pour(q, 0.12 * n, Items.get_def(id).pour)
+		Fx.burst(q + Vector3(0, 0.7, 0), BuiltoWorld.material_color(Items.get_def(id).pour), 8, 0.8, 0.07, 0.0, Vector3.DOWN)
+		G.snd.any("pour", 2, q, -7.0, 0.0)
+	elif p.bag.weight() > Bag.LIMIT - 8.0:
+		G.loose.drop(st, at + Vector3(0, 0.4, 0))
+	else:
+		p.bag.gain(st, at)
+
+
+func trample(at: Vector3) -> void:
+	var m := G.world.material(at - Vector3(0, 0.3, 0))
+	if m in [2, 3, 5, 18] and G.player.deck == null:
+		G.terrain.pack(at, 0.9)
+		Fx.dust(at, 0.5, BuiltoWorld.material_color(m))
+
+
+func _o_crop(k: String, at: Vector3) -> void:
+	var q: Dictionary = G.flora.crops[k]
+	var d: Dictionary = FloraDefs.CROPS[q.k]
+	if q.g >= 1.0:
+		label = str(d.n) + ": созрело"
+		list.append(act("Собрать урожай", "@hand" if hand_kind() != "sickle" else hand_id(), "take", 0.5, func() -> void:
+			G.flora.harvest(k)
+			G.snd.any("step_grass", 2, at, -3.0), true))
+	else:
+		label = "%s: выросло на %d%%, %s" % [d.n, int(q.g * 100.0), "земля сырая" if q.w > 0.35 else "пора полить" if q.w > 0.05 else "сохнет!"]
+		if G.sky.temperature(at) <= float(d.cold):
+			label += ", холодно"
+
+
+# --- огонь
+
+
+func _new_fire(at: Vector3, kind: String) -> void:
+	var p := G.player
+	at.y = G.world.surface(at.x, at.z, at.y + 0.6) if hit.collider.collision_layer == G.LAYER_TERRAIN else at.y
+	var f := G.fires.make(at, kind, p.yaw)
+	if kind == "pile":
+		f.add_fuel(hand_id())
+	p.bag.use_hand()
+	G.snd.at("place_wood" if kind == "pile" else "place_stone", at)
+	G.hud.tips.did("fire_made")
+
+
+func _o_fire(f: Fire) -> void:
+	var p := G.player
+	var b := p.bag
+	var id := hand_id()
+	var d := Items.get_def(id)
+	var kind := hand_kind()
+	var name := "Костёр"
+	if f.kind == "hearth":
+		name = "Очаг"
+	if f.closed >= 0.5:
+		name = "Печь"
+	label = name
+	if f.lit:
+		label += ": жар %d°, топлива на %s" % [int(f.temp / 10.0) * 10, _span(f.fuel)]
+		if f.closed > 0.05:
+			label += ", закрыт на %d%%" % int(f.closed * 100.0)
+	elif f.fuel > 0.0:
+		label += ": дрова сложены, осталось зажечь"
+	else:
+		label += ": нет дров"
+	for q in f.slots:
+		var pr := f.progress(q)
+		label += "\n%s%s" % [Items.title(q.st.id), " ×%d" % int(q.st.n) if int(q.st.n) > 1 else ""]
+		if q.has("bad"):
+			label += ": готово, скоро сгорит!" if q.over < 12.0 else ": готово"
+		elif pr < 1.0:
+			label += ": %d%%" % int(pr * 100.0)
+			var need: float = Items.get_def(q.st.id).heat[0].at
+			if f.temp < need:
+				label += ", мало жара (нужно %d°)" % int(need)
+			elif Items.get_def(q.st.id).heat[0].get("closed", false) and f.closed < 0.5:
+				label += ", обложи огонь камнем"
+	if not f.pot.is_empty():
+		label += "\nКотёл: "
+		if f.pot.get("ready", false):
+			label += "%s, порций: %d" % [Items.title(f.pot.dish.id).to_lower(), int(f.pot.dish.n)]
+		elif not f.pot.get("water", false):
+			label += "пусто, налей воды"
+		else:
+			var names := PackedStringArray()
+			for q: Dictionary in f.pot.ing:
+				names.append(Items.title(q.id).to_lower())
+			label += "варится " + (", ".join(names) if not names.is_empty() else "вода") + " %d%%" % int(clampf(f.pot.p / (26.0 + 5.0 * names.size()), 0, 1) * 100)
+	# Горячее важнее всего: снять готовое.
+	var ready := -1
+	for i in f.slots.size():
+		var q := f.slots[i]
+		if q.has("bad") or not Items.get_def(q.st.id).has("heat") or f.progress(q) >= 1.0:
+			ready = i
+			break
+	if ready >= 0:
+		var i := ready
+		list.append(act("Снять", f.slots[i].st.id, "take", 0.4, func() -> void:
+			if i < f.slots.size():
+				b.gain(f.take(i), f.global_position + Vector3(0, 0.6, 0)), true))
+	if not f.pot.is_empty() and f.pot.get("ready", false):
+		if b.count("bowl") > 0:
+			list.append(act("Налить в миску", f.pot.dish.id, "scoop", 0.6, func() -> void:
+				b.take("bowl", 1)
+				b.gain({"id": f.pot.dish.id, "n": 1}, f.global_position)
+				f.pot.dish.n -= 1
+				if f.pot.dish.n <= 0:
+					f.pot = {"water": false, "ing": [], "p": 0.0}, true))
+		else:
+			label += ". Нужна миска"
+	if f.on == "tripod" and not f.pot.get("water", false) and id in ["bucket_water", "water_bowl"]:
+		list.append(act("Налить в котёл", id, "scoop", 0.6, func() -> void:
+			var back := "bucket" if id == "bucket_water" else "bowl"
+			b.use_hand()
+			b.gain({"id": back, "n": 1})
+			f.pot = {"water": true, "ing": [], "p": 0.0}
+			G.snd.at("pot", f.global_position)))
+	elif f.on == "tripod" and f.pot.get("water", false) and not f.pot.get("ready", false) and Food.can_cook(id):
+		list.append(act("В котёл", id, "put", 0.4, func() -> void:
+			for q: Dictionary in f.pot.ing:
+				if q.id == id:
+					q.n += 1
+					b.use_hand()
+					G.snd.at("pot", f.global_position, -6.0)
+					return
+			f.pot.ing.append({"id": id, "n": 1})
+			f.pot.p = maxf(0.0, f.pot.p - 6.0)
+			b.use_hand()
+			G.snd.at("pot", f.global_position, -6.0), true))
+	if id == "bucket_water":
+		list.append(act("Залить", id, "scoop", 0.5, func() -> void: _spill(f.global_position)))
+	if d.has("heat"):
+		var hq: Dictionary = d.heat[0]
+		var need: String = hq.get("need", "")
+		var ok := need == "" or b.count(need) > 0
+		if f.slots.size() < f.capacity() and ok:
+			var food: bool = d.has("food")
+			list.append(act("Жарить" if food else "В огонь", id, "put", 0.4, func() -> void:
+				var h := b.hand()
+				if h.is_empty():
+					return
+				var n := 1 if food else mini(int(h.n), 4)
+				if f.put({"id": h.id, "n": n, "f": h.get("f", 1.0)}):
+					b.use_hand(n)
+					G.snd.at("hiss", f.global_position, -10.0)
+					G.hud.tips.did("cook"), true))
+		elif not ok:
+			label += "\nНужна " + Items.title(need).to_lower()
+	if d.has("onfire") and f.on == "":
+		list.append(act("Поставить", id, "put", 0.5, func() -> void:
+			f.on = d.onfire
+			if f.on == "tripod":
+				f.pot = {"water": false, "ing": [], "p": 0.0}
+			f.rebuild()
+			b.use_hand()
+			G.snd.at("place_wood", f.global_position)))
+	if not f.lit:
+		if d.has("light") and b.hand().get("lit", false) and f.fuel > 0.0:
+			list.push_front(act("Поджечь", id, "put", 0.5, func() -> void: _lit(f)))
+		elif not b.left.is_empty() and b.left.get("lit", false) and f.fuel > 0.0:
+			list.push_front(act("Поджечь", b.left.id, "put", 0.5, func() -> void: _lit(f)))
+		elif f.fuel > 0.0:
+			if id == "stick" or id == "" and b.count("stick") > 0:
+				list.append(act("Тереть палки", "stick", "rub", 0.7, func() -> void: _rub(f), true))
+				bar = f.heat
+			if id in ["flint", "pyrite"] and has_spark():
+				list.push_front(act("Высечь искру", "flint", "strike", 0.6, func() -> void: _spark(f), true))
+	elif id == "torch" and not b.hand().get("lit", false):
+		list.push_front(act("Зажечь факел", "torch", "put", 0.5, func() -> void:
+			b.hand().lit = true
+			G.snd.at("ignite", f.global_position, -4.0)
+			p.hands.redraw()))
+	if d.has("fuel"):
+		var a := act("Подбросить", id, "put", 0.4, func() -> void:
+			f.add_fuel(id)
+			b.use_hand()
+			G.snd.at("place_wood", f.global_position, -5.0), true)
+		if d.has("heat") or id == "stick" and not f.lit:
+			list.append(a)
+		else:
+			list.push_front(a)
+	elif b.count("firewood") > 0 and f.fuel < 200.0:
+		list.append(act("Подбросить дров", "firewood", "put", 0.4, func() -> void:
+			b.take("firewood", 1)
+			f.add_fuel("firewood")
+			G.snd.at("place_wood", f.global_position, -5.0), true))
+	if kind == "bellows" and f.lit:
+		list.push_front(act("Раздуть", id, "put", 0.7, func() -> void:
+			f.blow = 1.0
+			G.snd.at("steam", f.global_position, -10.0)
+			Fx.burst(f.global_position + Vector3(0, 0.4, 0), Color("ffb040"), 14, 2.2, 0.02, 2.0), true))
+	if not f.slots.is_empty() and ready < 0:
+		list.append(act("Снять", f.slots[0].st.id, "take", 0.4, func() -> void:
+			if not f.slots.is_empty():
+				b.gain(f.take(0), f.global_position + Vector3(0, 0.6, 0))))
+	if f.lit:
+		list.append(act("Потушить", "@drop", "", 0.0, f.put_out))
+	elif f.slots.is_empty():
+		list.append(act("Разобрать", "@hand", "take", 0.5, func() -> void:
+			if f.kind == "hearth":
+				b.gain({"id": "hearth", "n": 1})
+			if f.on != "":
+				b.gain({"id": f.on, "n": 1})
+			if f.fuel > 60.0:
+				b.gain({"id": "firewood", "n": clampi(int(f.fuel / 240.0), 1, 6)})
+			G.fires.drop(f)))
+
+
+static func _span(s: float) -> String:
+	return "%d мин" % int(ceilf(s / 60.0)) if s > 60.0 else "%d с" % int(s)
+
+
+func _lit(f: Fire) -> void:
+	if f.ignite():
+		G.say("Огонь горит", "ok")
+		G.hud.tips.did("fire")
+
+
+func _rub(f: Fire) -> void:
+	_tire(1.3)
+	var wet := G.sky.rain > 0.3 and not G.sky.sheltered()
+	f.heat += 0.115 * (0.35 if wet else 1.0)
+	G.snd.at("rub", f.global_position, -4.0, f.heat * 0.3)
+	if f.heat > 0.35:
+		Fx.dust(f.global_position + Vector3(0, 0.35, 0), 0.4, Color("a5a3a0"))
+	if f.heat >= 1.0:
+		_lit(f)
+	elif wet and G.rng.randf() < 0.2:
+		G.say("Дрова сырые: лучше под навесом")
+
+
+func _spark(f: Fire) -> void:
+	_tire(0.6)
+	G.snd.at("spark", f.global_position, -2.0)
+	Fx.burst(f.global_position + Vector3(0, 0.45, 0), Color("ffd070"), 12, 2.4, 0.016, 3.0, Vector3.DOWN)
+	var wet := G.sky.rain > 0.3 and not G.sky.sheltered()
+	if G.rng.randf() < (0.30 + f.heat * 0.6) * (0.3 if wet else 1.0):
+		_lit(f)
+	else:
+		f.heat = minf(0.9, f.heat + 0.12)
+
+
+# --- детали построек
+
+
+func _o_piece(q: Build.Piece) -> void:
+	var p := G.player
+	var b := p.bag
+	var id := hand_id()
+	var k := hand_kind()
+	var t := hand_tool()
+	var at: Vector3 = hit.position
+	label = Items.title(q.item)
+	if q.nailed:
+		label += ", прибито"
+	if not q.data.has("poly") and q.fix != "":
+		_o_fixture(q)
+	if q.fix in ["door", "shutter"]:
+		var f: Node = q.node
+		list.append(act("Закрыть" if q.data.get("open", false) else "Открыть", "@hand", "take", 0.3, func() -> void: (f as Fitted).toggle()))
+	var plain := q.fix == "" or q.data.has("poly")
+	var wood := q.stuff in ["wood", "thatch", "cloth"]
+	if k == "axe" and wood:
+		if plain and q.size.x > 0.3 and not q.data.has("poly"):
+			list.append(act("Прорубить", id, "chop", 0.78, func() -> void:
+				_tire(1.3)
+				b.wear_hand()
+				G.snd.any("chop", 3, at)
+				Fx.burst(at, Color("e3b878"), 8, 2.2)
+				if G.build.chew(q, at, float(t.power) * 0.22):
+					G.hud.tips.did("cut"), true))
+		else:
+			list.append(act("Сломать", id, "chop", 0.78, func() -> void:
+				b.wear_hand()
+				G.snd.any("chop", 3, at)
+				G.build.hit_piece(q, 26.0 * float(t.power)), true))
+	elif k == "saw" and wood and plain and not q.data.has("poly"):
+		list.append(act("Пилить", id, "saw", 0.8, func() -> void:
+			_tire(1.0)
+			b.wear_hand()
+			G.snd.at("saw", at, -3.0)
+			Fx.burst(at, Color("e3b878"), 6, 0.8, 0.03, 0.0, Vector3.DOWN)
+			G.build.chew(q, at, float(t.power) * 0.3), true))
+	elif k == "pick" and not wood:
+		list.append(act("Выбить", id, "chop", 0.8, func() -> void:
+			_tire(1.4)
+			b.wear_hand()
+			G.snd.any("pick", 3, at)
+			Fx.burst(at, Color("b0a79a"), 8, 2.0)
+			G.build.hit_piece(q, 34.0 * float(t.power), p.look() * 1.6), true))
+	elif k == "hammer":
+		list.append(act("Разобрать", id, "strike", 0.7, func() -> void:
+			G.snd.at("nail" if wood else "place_stone", at)
+			_dismantle(q), true))
+	if id == "nails" and q.stuff in ["wood", "metal"] and not q.nailed and q.data.get("poly") == null:
+		list.push_front(act("Прибить", "nails", "strike", 0.6, func() -> void:
+			if b.tool_of("hammer").is_empty() and b.count("stone") == 0:
+				G.say("Гвозди нечем забивать", "bad")
+				return
+			b.use_hand(2)
+			G.build.nail(q)
+			G.snd.at("nail", at)))
+	if id == "resin" and q.v != null and q.data.get("tar", false) == false:
+		list.push_front(act("Просмолить", "resin", "put", 0.6, func() -> void:
+			q.data.tar = true
+			b.use_hand()
+			G.snd.at("step_mud1", at, -6.0)))
+	if id == "" and (plain or q.fix in ["sit", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
+		list.append(act("Снять", "@hand", "take", 0.5, func() -> void: _dismantle(q)))
+	if id == "torch" and b.hand().get("lit", false) and wood:
+		list.append(act("Поджечь", id, "put", 0.8, func() -> void: G.fires.ignite_part(q)))
+	if id == "bucket_water":
+		list.append(act("Залить", id, "scoop", 0.6, func() -> void: _spill(at)))
+	if q.v == null and G.build.structure.neighbors(q.id).is_empty() == false and (k == "paddle" or id == "rope"):
+		_o_launch(q)
+
+
+func _dismantle(q: Build.Piece) -> void:
+	var b := G.player.bag
+	var st := G.build.stack_of(q)
+	if q.data.has("poly") and q.item == "window" and G.rng.randf() < 0.0:
+		st = {}
+	G.build.spill(q)
+	if q.fix == "engine":
+		for g: String in q.data.get("got", {}):
+			b.gain({"id": g, "n": int(q.data.got[g])})
+	G.build.remove_piece(q)
+	b.gain(st, q.xf.origin)
+
+
+func _o_fixture(q: Build.Piece) -> void:
+	var p := G.player
+	var b := p.bag
+	var id := hand_id()
+	match q.fix:
+		"chest", "barrel":
+			list.append(act("Открыть", "chest", "take", 0.3, func() -> void:
+				if not q.data.has("items"):
+					q.data.items = []
+				G.snd.at("chest", q.xf.origin, -4.0)
+				G.hud.open("chest", q)))
+		"workbench", "loom", "rack", "quern", "anvil":
+			list.append(act("Работать", q.item, "", 0.0, func() -> void: G.hud.open("craft", q.fix)))
+		"bed":
+			list.append(act("Лечь спать", "bed", "", 0.0, func() -> void: G.game.sleep(q)))
+		"sit":
+			list.append(act("Отдохнуть", q.item, "", 0.0, func() -> void:
+				p.energy = minf(100.0, p.energy + 12.0)))
+		"lamp":
+			var left: float = q.data.get("left", 1.0)
+			if left <= 0.0:
+				label += ": масло кончилось"
+			if left < 0.5 and b.count("fat") > 0:
+				list.append(act("Заправить", "fat", "put", 0.5, func() -> void:
+					b.take("fat", 1)
+					q.data.left = 1.0
+					q.data.on = true))
+			list.append(act("Погасить" if q.data.get("on", true) else "Зажечь", q.item, "put", 0.3, func() -> void:
+				q.data.on = not q.data.get("on", true)
+				G.snd.at("ignite" if q.data.on else "hiss", q.xf.origin, -10.0)))
+		"sign":
+			var text: String = q.data.get("text", "")
+			label = text if text != "" else "Пустая табличка"
+			list.append(act("Написать", "sign", "", 0.0, func() -> void: G.hud.open("sign", q)))
+		"helm":
+			if q.v == null:
+				_o_launch(q)
+			else:
+				list.append(act("За штурвал", "helm", "", 0.0, func() -> void: q.v.board(q)))
+				if q.v.still():
+					list.append(act("Поставить на якорь" if not q.v.moored else "Поднять якорь", "anchor", "", 0.0, func() -> void:
+						q.v.moored = not q.v.moored
+						G.snd.at("metal", q.xf.origin)))
+		"engine":
+			_o_engine(q)
+		"trough":
+			if Items.get_def(id).has("food") or id == "fiber":
+				list.append(act("Насыпать корм", id, "put", 0.4, func() -> void:
+					q.data.full = true
+					q.data.feed = float(q.data.get("feed", 0.0)) + 1.0
+					b.use_hand()
+					G.build.touch_region(q), true))
+			label += ": " + ("есть корм" if q.data.get("full", false) else "пусто, положи еду или траву")
+		"pump":
+			var l := G.world.column(q.xf.origin.x, q.xf.origin.z)
+			var ok: bool = float(l.table) > q.xf.origin.y - 14.0
+			if not ok:
+				label += ": вода слишком глубоко"
+			elif id == "bucket":
+				list.append(act("Набрать ведро", "bucket_water", "take", 0.9, func() -> void:
+					b.use_hand()
+					b.gain({"id": "bucket_water", "n": 1})
+					G.snd.at("splash1", q.xf.origin, -6.0)))
+			else:
+				list.append(act("Попить", "@drop", "take", 0.8, func() -> void: p.drink(22.0), true))
+		"beehive":
+			var day: int = q.data.get("day", G.sky.day())
+			q.data.day = day
+			if G.sky.day() - day >= 2 and G.sky.season() != 3:
+				list.append(act("Взять мёд", "honey", "take", 0.8, func() -> void:
+					b.gain({"id": "honey", "n": 2})
+					b.gain({"id": "wax", "n": 1})
+					q.data.day = G.sky.day()
+					G.snd.at("bee", q.xf.origin)
+					if not p.hands.lit():
+						p.hurt(6.0, "искусали пчёлы")
+						G.say("Пчёлы жалят: с факелом спокойнее")))
+			else:
+				label += ": мёд ещё копится"
+		"cannon":
+			if q.data.get("load", false):
+				list.append(act("Выстрелить", "cannon", "strike", 0.5, func() -> void:
+					q.data.load = false
+					var f := -q.xf.basis.z
+					G.snd.at("boom", q.xf.origin, 6.0)
+					p.shake(0.8)
+					Fx.dust(q.xf.origin + f * 0.9, 2.2, Color("d8d4cc"))
+					Shot.fire(q.xf.origin + f * 0.9 + Vector3(0, 0.25, 0), (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)))
+			elif b.count("gunpowder") >= 2 and b.count("stone") >= 1:
+				list.append(act("Зарядить", "gunpowder", "put", 1.0, func() -> void:
+					b.take("gunpowder", 2)
+					b.take("stone", 1)
+					q.data.load = true
+					G.snd.at("metal", q.xf.origin)))
+			else:
+				label += ": нужны 2 пороха и камень"
+
+
+func _o_launch(q: Build.Piece) -> void:
+	list.append(act("Спустить", "helm" if q.item == "helm" else hand_id(), "put", 0.8, func() -> void: Vehicle.launch(q)))
+
+
+func _o_engine(q: Build.Piece) -> void:
+	var b := G.player.bag
+	var need: Dictionary = Items.get_def(q.item).needs
+	var got: Dictionary = q.data.get("got", {})
+	var miss := PackedStringArray()
+	var next := ""
+	for g: String in need:
+		var k := int(need[g]) - int(got.get(g, 0))
+		if k > 0:
+			miss.append("%s ×%d" % [Items.title(g).to_lower(), k])
+			if next == "" and b.count(g) > 0:
+				next = g
+	if not miss.is_empty():
+		label += "\nНе хватает: " + ", ".join(miss)
+		if next != "":
+			list.append(act("Установить", next, "put", 0.8, func() -> void:
+				b.take(next, 1)
+				got[next] = int(got.get(next, 0)) + 1
+				q.data.got = got
+				G.snd.at("metal", q.xf.origin)))
+		return
+	var fuel: float = q.data.get("fuel", 0.0)
+	label += ": собран, топлива на " + _span(fuel)
+	var steam := q.item == "frame_steam"
+	var h := hand_id()
+	var ok: bool = h in ["coal", "charcoal", "firewood"] if steam else h == "fuel"
+	if ok:
+		list.append(act("Заправить", h, "put", 0.5, func() -> void:
+			q.data.fuel = float(q.data.get("fuel", 0.0)) + {"coal": 150.0, "charcoal": 100.0, "firewood": 60.0, "fuel": 160.0}[h]
+			b.use_hand()
+			G.snd.at("metal", q.xf.origin, -6.0), true))
+	elif fuel <= 0.0:
+		label += ". Нужен " + ("уголь или дрова" if steam else "бак горючего")
+
+
+# --- примерка и установка
+
+
+func _o_place(h: Dictionary, def: Dictionary) -> void:
+	var p := G.player
+	var at: Vector3 = hit.position
+	var n: Vector3 = hit.normal
+	if def.has("onfire"):
+		if not target is Fire:
+			label += ". Ставится на костёр или очаг"
+		return
+	if def.has("fire"):
+		if n.y > 0.7 and not target is Fire:
+			_show_ghost(def.m, Transform3D(Basis(Vector3.UP, p.yaw), at), Vector3.ONE, true)
+			list.push_front(act("Поставить", h.id, "put", 0.5, func() -> void: _new_fire(at, "hearth")))
+		return
+	if target is Fire and h.id in ["stick", "stone"]:
+		return
+	var raw_use: bool = h.id in ["stick", "stone"] and not list.is_empty()
+	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free)
+	_plan_bad = G.build.check(h, _plan)
+	var real: bool = def.part.get("real", false)
+	var xf: Transform3D = _plan.xf
+	var sz: Vector3 = _plan.size
+	if real:
+		var off := Vector3.ZERO if def.part.mesh in Build.MID else Vector3(0, -sz.y * 0.5, 0)
+		_show_ghost(def.part.mesh, xf * Transform3D(Basis.IDENTITY, off), Vector3.ONE, _plan_bad == "")
+	else:
+		var m: String = def.part.mesh + ("0" if def.part.has("vary") else "")
+		_show_ghost(m, xf, sz, _plan_bad == "")
+	var name := "Положить"
+	if h.id in ["brick", "adobe", "block", "stone", "ice_block"]:
+		name = "Положить " + {"brick": "кирпич", "adobe": "саман", "block": "блок", "stone": "камень", "ice_block": "лёд"}[h.id]
+	elif real:
+		name = "Поставить"
+	var a := act(name, h.id, "put", 0.34, _place, true)
+	if raw_use:
+		list.append(a)
+	else:
+		list.push_front(a)
+	list.append(act("Повернуть", "@turn", "", 0.0, func() -> void: turn = fposmod(turn + (15.0 if free else 90.0 if _plan.target else 45.0), 360.0)))
+	if not real:
+		list.append(act("Наклон %d°" % int(Build.TILTS[tilt]) if tilt else "Наклонить", "@tilt", "", 0.0, func() -> void: tilt = (tilt + 1) % Build.TILTS.size()))
+	list.append(act("Свободно" if not free else "По соседям", "@free", "", 0.0, func() -> void: free = not free))
+	if _plan_bad != "":
+		label = _plan_bad
+	elif not raw_use:
+		label = Items.title(h.id)
+
+
+func _show_ghost(m: String, xf: Transform3D, s: Vector3, ok: bool) -> void:
+	_ghost.mesh = G.mesh(m)
+	_ghost.global_transform = Transform3D(xf.basis.orthonormalized() * Basis.from_scale(s * 1.004), xf.origin)
+	_ghost_mat.albedo_color = Color(0.72, 1.0, 0.55, 0.42) if ok else Color(1.0, 0.35, 0.28, 0.42)
+	_ghost.visible = true
+
+
+func _place() -> void:
+	var p := G.player
+	var h := p.bag.hand()
+	if h.is_empty() or _plan.is_empty():
+		return
+	if _plan_bad != "":
+		G.say(_plan_bad, "bad")
+		return
+	var d := Items.get_def(h.id)
+	var xf: Transform3D = _plan.xf
+	var tg: Build.Piece = _plan.target
+	var data := {}
+	if h.has("x") and d.part.get("fix", "") == "lamp":
+		data.left = clampf(float(h.x) / float(d.burn), 0.0, 1.0)
+	if d.part.get("fix", "") == "lamp":
+		data.on = true
+	if tg and tg.v:
+		tg.v.attach(h.id, xf, _plan.size, data)
+	else:
+		G.build.add(h.id, xf, _plan.size, data)
+	var stuff: String = d.part.stuff
+	G.snd.at("place_wood" if stuff == "wood" else "metal" if stuff == "metal" else "place_wood2" if stuff in ["thatch", "cloth"] else "place_stone", xf.origin, -1.0)
+	Fx.dust(xf.origin - Vector3(0, _plan.size.y * 0.4, 0), 0.3)
+	p.bag.use_hand()
+	_tire(0.3)
+	G.hud.tips.did("place")
+	_plan = {}
+	G.game.taught("build", h.id, xf.origin)
+
+
+## Окно, ставни, дверь: ощупать проём и вставить точно по нему.
+func _o_fit(def: Dictionary) -> void:
+	var p := G.player
+	if _hole_t < 0.0:
+		_hole_t = 0.35
+		_hole = G.build.probe_hole(p.eye(), p.look(), def.fit == "door")
+	if _hole.has("bad"):
+		label = _hole.bad
+		return
+	var s: Vector2 = _hole.hi - _hole.lo
+	label = "Проём %s × %s м" % [G.fmt(s.x), G.fmt(s.y)]
+	list.append(act("Вставить", def.id, "put", 0.7, func() -> void:
+		if not _hole.has("poly"):
+			return
+		G.build.add_fit(def.id, _hole)
+		p.bag.use_hand()
+		G.snd.at("glass" if def.id == "window" else "place_wood", (_hole.xf as Transform3D).origin)
+		_hole = {"bad": ""}
+		G.hud.tips.did("fit")))
+
+
+# --- звери и люди
+
+
+func _o_creature(c: Creature) -> void:
+	c.options(self)
+
+
+func _o_person(q: Person) -> void:
+	label = q.title()
+	list.append(act("Поговорить", "@talk", "", 0.0, func() -> void: G.hud.open("talk", q)))
+	if hand_tool().get("dmg", 0.0) > 8.0 and hand_kind() in ["axe", "spear", "knife"]:
+		list.append(act("Ударить", hand_id(), "chop", 0.7, func() -> void: q.hurt(float(hand_tool().dmg), G.player.global_position, G.player)))
+
+
+func strike(c: Creature) -> void:
+	if not is_instance_valid(c):
+		return
+	var t := hand_tool()
+	var dmg: float = t.get("dmg", 4.0)
+	_tire(2.0)
+	G.player.bag.wear_hand()
+	if c.global_position.distance_to(G.player.global_position) < REACH + c.length() * 0.5:
+		c.hurt(dmg, G.player.global_position, G.player)
+
+
+func _o_vehicle(v: Vehicle) -> void:
+	var q := v.piece_at(hit.shape)
+	if q:
+		_o_piece(q)
+	if label == "":
+		label = "Судно"
+	if v.water > 0.02:
+		label += ". Воды в трюме: %d %s" % [int(v.water * 80.0), G.plural(int(v.water * 80.0), "ведро", "ведра", "вёдер")]
+		if hand_id() == "bucket":
+			list.push_front(act("Вычерпать", "bucket", "scoop", 0.6, func() -> void:
+				v.bail(0.05)
+				_tire(0.8)
+				G.snd.any("splash", 3, G.player.global_position, -5.0), true))
+	if hand_kind() == "paddle" and not v.lost:
+		list.push_front(act("Грести", hand_id(), "paddle", 0.9, func() -> void: v.paddle(G.player.look()), true))
+	if v.still() and hand_id() == "rope":
+		list.append(act("Разобрать в постройку", "rope", "", 0.0, v.dock))
+
+
+# --- стрельба
+
+
+func _o_shoot(kind: String) -> void:
+	var b := G.player.bag
+	if kind == "bow":
+		if b.count("arrow") == 0:
+			label = "Нет стрел"
+			return
+		var a := act("Стрелять", "bow", "", 0.0, func() -> void: pass)
+		a.pull = true
+		list.append(a)
+		return
+	if b.count("bullet") == 0 or b.count("gunpowder") == 0:
+		label = "Нужны порох и пули"
+		return
+	if _reload > 0.0:
+		label = "Заряжаю..."
+		bar = 1.0 - _reload / 4.0
+		return
+	list.append(act("Выстрелить", "musket", "", 0.0, func() -> void:
+		var p := G.player
+		b.take("bullet", 1)
+		b.take("gunpowder", 1)
+		_reload = 4.0
+		b.wear_hand()
+		p.shake(0.6)
+		p.pitch += 0.05
+		G.snd.ui("shot", 2.0)
+		var from := p.eye() + p.look() * 0.9
+		Fx.dust(from + p.look() * 0.5, 1.0, Color("dcd8d0"))
+		Shot.fire(from, p.look() * 160.0, "bullet", 110.0, p)
+		G.fauna.scare(p.global_position, 80.0)))
+
+
+func _loose_arrow(k: float) -> void:
+	var p := G.player
+	if not p.bag.take("arrow", 1):
+		return
+	p.bag.wear_hand()
+	_tire(2.0)
+	G.snd.ui("bow", -2.0)
+	Shot.fire(p.eye() + p.look() * 0.6 - Vector3(0, 0.06, 0), p.look() * lerpf(16.0, 46.0, k), "arrow", 34.0 * k, p)
