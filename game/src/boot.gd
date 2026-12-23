@@ -1,0 +1,177 @@
+extends Node
+## Вход в игру: список миров, новый мир с сидом, настройки.
+
+var _ui: CanvasLayer
+var _root: Control
+var _game: Game
+
+
+func _ready() -> void:
+	G.tree = get_tree()
+	get_tree().quit_on_go_back = false
+	Options.load_all()
+	Items.setup()
+	Recipes.setup()
+	G.load_art()
+	Options.apply()
+	var a := OS.get_cmdline_user_args()
+	if a.has("--auto"):
+		add_child((load("res://tests/auto.gd") as GDScript).new())
+		return
+	_menu()
+	if a.has("--menu"):
+		add_child((load("res://tests/menu.gd") as GDScript).new())
+
+
+func _menu() -> void:
+	_ui = CanvasLayer.new()
+	add_child(_ui)
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.theme = Kit.theme()
+	_ui.add_child(_root)
+	var bg := TextureRect.new()
+	if ResourceLoader.exists("res://assets/title.jpg"):
+		bg.texture = load("res://assets/title.jpg")
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_root.add_child(bg)
+	_home()
+
+
+func _page() -> Control:
+	while _root.get_child_count() > 1:
+		var c := _root.get_child(1)
+		_root.remove_child(c)
+		c.queue_free()
+	var m := Control.new()
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(m)
+	return m
+
+
+func _panel(m: Control, w: float, right := 0.0) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.anchor_bottom = 1.0
+	p.offset_left = 70 + right
+	p.offset_right = 70 + right + w
+	p.offset_top = 40
+	p.offset_bottom = -40
+	m.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	return v
+
+
+func _home() -> void:
+	var m := _page()
+	var v := _panel(m, 430)
+	v.add_child(Kit.label("Builto", 64, Kit.IV, true))
+	v.add_child(Kit.wrap("Мир, в котором всё сделано руками", 17, Color(Kit.IV, 0.75)))
+	v.add_child(Kit.spacer())
+	var ws := Saver.worlds()
+	if not ws.is_empty():
+		v.add_child(Kit.button("Продолжить: " + str(ws[0].name), func() -> void: _play(ws[0]), true))
+		v.add_child(Kit.button("Мои миры", _worlds))
+	v.add_child(Kit.button("Новый мир", _new, ws.is_empty()))
+	v.add_child(Kit.button("Настройки", func() -> void:
+		var q := _page()
+		var s := _panel(q, 660)
+		s.add_child(SettingsBox.new())
+		s.add_child(Kit.spacer())
+		s.add_child(Kit.button("Назад", _home))))
+	v.add_child(Kit.button("Выйти", func() -> void:
+		_page()
+		_ui.queue_free()
+		G.bye()))
+	v.add_child(Kit.label(str(ProjectSettings.get_setting("application/config/version")), 14, Color(Kit.IV, 0.45)))
+
+
+func _worlds() -> void:
+	var v := _panel(_page(), 760)
+	v.add_child(Kit.label("Мои миры", 28, Kit.IV, true))
+	var s := Kit.scroll()
+	v.add_child(s)
+	var l := VBoxContainer.new()
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_constant_override("separation", 10)
+	s.add_child(l)
+	for w in Saver.worlds():
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		l.add_child(h)
+		var t := TextureRect.new()
+		t.custom_minimum_size = Vector2(160, 74)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		var f := "%s/%s/shot.jpg" % [Saver.DIR, w.dir]
+		if FileAccess.file_exists(f):
+			var im := Image.load_from_file(f)
+			if im:
+				t.texture = ImageTexture.create_from_image(im)
+		h.add_child(t)
+		var b := Kit.button("%s\nдень %d, сид %d" % [w.name, int(w.get("day", 1)), int(w.seed)], _play.bind(w))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 74)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		h.add_child(b)
+		var x := Kit.button("Удалить", func() -> void: pass)
+		x.pressed.connect(func() -> void:
+			if x.text == "Точно?":
+				Saver.erase(w.dir)
+				_worlds()
+			else:
+				x.text = "Точно?")
+		x.custom_minimum_size = Vector2(120, 74)
+		h.add_child(x)
+	v.add_child(Kit.button("Назад", _home))
+
+
+func _new() -> void:
+	var v := _panel(_page(), 560)
+	v.add_child(Kit.label("Новый мир", 28, Kit.IV, true))
+	v.add_child(Kit.label("Название", 16, Color(Kit.IV, 0.7)))
+	var n := LineEdit.new()
+	n.text = ["Тихая долина", "Новый берег", "Дальний край", "Зелёные холмы", "Старый лес", "Первый день"][randi() % 6]
+	n.max_length = 24
+	n.custom_minimum_size = Vector2(0, 56)
+	v.add_child(n)
+	v.add_child(Kit.label("Сид: число или любое слово. Пусто - случайный мир", 16, Color(Kit.IV, 0.7)))
+	var s := LineEdit.new()
+	s.placeholder_text = "случайный"
+	s.max_length = 24
+	s.custom_minimum_size = Vector2(0, 56)
+	v.add_child(s)
+	v.add_child(Kit.spacer())
+	v.add_child(Kit.button("Начать", func() -> void:
+		var t := s.text.strip_edges()
+		var seed_v := randi() % 1000000000 if t == "" else t.to_int() if t.is_valid_int() else absi(t.hash()) % 1000000000
+		seed_v = absi(seed_v) % 2000000000
+		var nm := n.text.strip_edges() if n.text.strip_edges() != "" else "Мир"
+		var d := Saver.create(nm, seed_v)
+		_play({"dir": d, "name": nm, "seed": seed_v}), true))
+	v.add_child(Kit.button("Назад", _home))
+
+
+func _play(w: Dictionary) -> void:
+	_ui.queue_free()
+	_ui = null
+	_game = Game.new()
+	add_child(_game)
+	_game.left.connect(_back)
+	_game.start(w.dir, w.name, int(w.seed))
+
+
+func _back() -> void:
+	var g := _game
+	_game = null
+	_menu()
+	await g.dispose()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _ui:
+		_home()

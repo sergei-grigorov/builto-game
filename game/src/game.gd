@@ -1,0 +1,318 @@
+class_name Game
+extends Node3D
+## Открытый мир: собирает части вместе, ведёт загрузку, сон, автосохранение.
+
+signal left
+
+var vehicles: Node3D
+var sacks: Array[Sack] = []
+var known: Dictionary = {}  # какие вещи уже держал в руках
+var marks: Array = []
+var spawn := Vector3.ZERO
+var auto := false  # автопрогон
+var _load: ColorRect
+var _bar: ProgressBar
+var _save_t := 90.0
+var _upd := 0.0
+var _data: Dictionary = {}
+
+
+func start(dir: String, name: String, seed_v: int) -> void:
+	G.game = self
+	G.world_name = name
+	G.seed_value = seed_v
+	G.rng.randomize()
+	G.saver = Saver.new()
+	G.saver.path = "" if dir == "" else "%s/%s" % [Saver.DIR, dir]
+	_data = {} if dir == "" else G.saver.read()
+	G.world = BuiltoWorld.new()
+	G.world.setup(seed_v)
+	if _data.has("chunks"):
+		for k: Vector3i in _data.chunks:
+			G.world.load_chunk(k, _data.chunks[k])
+		G.world.load_water(_data.water)
+	G.snd = Snd.new()
+	add_child(G.snd)
+	G.terrain = Terrain.new()
+	G.terrain.radius = [2, 2, 3][int(G.opt.get("quality", 1))]
+	G.flora = Flora.new()
+	G.water = Water.new()
+	G.sky = Sky3D.new()
+	G.build = Build.new()
+	G.loose = Loose.new()
+	G.fires = Fires.new()
+	G.fauna = Fauna.new()
+	G.folk = Folk.new()
+	vehicles = Node3D.new()
+	G.player = Player.new()
+	G.hud = Hud.new()
+	spawn = _find_spawn()
+	for n: Node in [G.terrain, G.flora, G.water, G.build, G.loose, G.fires, vehicles, G.player, G.sky, G.fauna, G.folk]:
+		if n != G.player and n != vehicles and n != G.loose and n != G.fauna and n != G.folk:
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(n)
+	add_child(G.hud)
+	G.player.global_position = spawn
+	G.player.yaw = _nice_yaw(spawn)
+	if not _data.is_empty():
+		_restore()
+	else:
+		G.sky.time = 3.36  # поздняя весна, утро
+		G.sky.set_weather("clear", 0.6)
+	G.player.reset_physics_interpolation()
+	Options.apply()
+	_loading()
+
+
+func _find_spawn() -> Vector3:
+	# Начинаем на лугу или опушке недалеко от воды и деревни.
+	var best := Vector3.ZERO
+	var bs := -1e9
+	var r := RandomNumberGenerator.new()
+	r.seed = G.seed_value
+	for i in 260:
+		var a := r.randf() * TAU
+		var d := sqrt(r.randf()) * 700.0
+		var x := cos(a) * d
+		var z := sin(a) * d
+		var c: Dictionary = G.world.column(x, z)
+		if c.height < 1.5 or c.height > 40.0 or not c.biome in [2, 3] or c.river > 0.2:
+			continue
+		var s := -d * 0.004
+		s += 2.0 if c.biome == 3 else 1.5
+		var e := 0.0
+		for q in 8:
+			e = maxf(e, absf(G.world.height(x + cos(q) * 9.0, z + sin(q) * 9.0) - float(c.height)))
+		s -= e * 0.5
+		for q in 12:
+			var p := Vector2(x, z) + Vector2.from_angle(q * TAU / 12.0) * 45.0
+			if G.world.water_level(p.x, p.y) > -900.0:
+				s += 1.5
+				break
+		if s > bs:
+			bs = s
+			best = Vector3(x, c.height, z)
+	if bs < -1e8:
+		best = Vector3(0, maxf(0.5, G.world.height(0, 0)), 0)
+	best.y = G.world.top(best.x, best.z) + 0.4
+	return best
+
+
+func _nice_yaw(p: Vector3) -> float:
+	var best := 0.0
+	var bs := -1e9
+	for i in 16:
+		var a := i * TAU / 16.0
+		var f := Vector3(-sin(a), 0, -cos(a))
+		var s := 0.0
+		for d: float in [15.0, 40.0, 90.0]:
+			var q := p + f * d
+			s -= maxf(0.0, G.world.height(q.x, q.z) - p.y - 1.0) * 0.4
+			if G.world.water_level(q.x, q.z) > -900.0:
+				s += 1.0
+		if s > bs:
+			bs = s
+			best = a
+	return best
+
+
+func _loading() -> void:
+	_load = ColorRect.new()
+	_load.color = Color(0.13, 0.17, 0.14)
+	_load.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_load.theme = Kit.theme()
+	var c := CenterContainer.new()
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_load.add_child(c)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	c.add_child(v)
+	var l := Kit.label(G.world_name, 34, Kit.IV, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	_bar = ProgressBar.new()
+	_bar.max_value = 1.0
+	_bar.show_percentage = false
+	_bar.custom_minimum_size = Vector2(420, 10)
+	_bar.add_theme_stylebox_override("background", Kit.box(Color(1, 1, 1, 0.12), 5, 0))
+	_bar.add_theme_stylebox_override("fill", Kit.box(Kit.AC, 5, 0))
+	v.add_child(_bar)
+	var q: Array = Tips.GUIDE[randi() % Tips.GUIDE.size()]
+	var t := Kit.wrap(q[1][randi() % (q[1] as Array).size()], 17, Color(Kit.IV, 0.7))
+	t.custom_minimum_size = Vector2(620, 80)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var cl := CanvasLayer.new()
+	cl.layer = 20
+	cl.add_child(_load)
+	add_child(cl)
+
+
+func _process(dt: float) -> void:
+	if G.player == null:
+		return
+	_upd -= dt
+	if _upd < 0.0:
+		_upd = 0.15
+		var p := G.player.global_position
+		G.terrain.update_around(p)
+		G.water.update_around(p)
+		G.flora.update_around(p)
+	if _load:
+		var k := G.terrain.progress()
+		_bar.value = k
+		if k >= 1.0 and G.flora._queue.is_empty():
+			_begin()
+		return
+	Options.tune(dt)
+	if not G.player.active:
+		return
+	_save_t -= dt
+	if _save_t < 0.0 and not G.player.dead:
+		_save_t = 120.0
+		G.saver.save()
+
+
+func _begin() -> void:
+	var p := G.player
+	if _data.is_empty() or p.vehicle == null and not _data.is_empty() and p.global_position.y < G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.0):
+		p.global_position.y = G.world.surface(p.global_position.x, p.global_position.z, p.global_position.y + 2.5) + 0.3
+		p.reset_physics_interpolation()
+	p.active = true
+	p.hands.refresh()
+	var l := _load.get_parent()
+	var w := create_tween()
+	var r := _load
+	_load = null
+	w.tween_property(r, "modulate:a", 0.0, 0.7)
+	w.tween_callback(l.queue_free)
+
+
+func refresh_all() -> void:
+	G.terrain._center = Vector3i(99999, 0, 0)
+	G.water._center = Vector2i(99999, 0)
+	G.flora._center = Vector2i(99999, 0)
+	_upd = 0.0
+
+
+func learn_item(id: String) -> void:
+	if not known.has(id):
+		known[id] = true
+
+
+## Игрок что-то смастерил или поставил: деревня рядом учится.
+func taught(kind: String, item: String, p: Vector3) -> void:
+	G.folk.watched(kind, item, p)
+
+
+func drop_sack(p: Vector3, items: Array) -> void:
+	var s := Sack.new()
+	s.setup(items)
+	add_child(s)
+	p.y = G.world.surface(p.x, p.z, p.y + 1.5)
+	s.global_position = p
+	sacks.append(s)
+
+
+func sleep(q: Build.Piece) -> void:
+	var p := G.player
+	p.home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
+	var h := G.sky.hour()
+	if h > 5.5 and h < 18.5 and p.energy > 70.0:
+		G.say("Место для сна запомнено. Спать пока не хочется", "ok")
+		return
+	for c in G.fauna.list:
+		if not c.dead and c.state == "hunt" and c.global_position.distance_to(p.global_position) < 25.0:
+			G.say("Рядом опасно, не уснуть", "bad")
+			return
+	p.asleep = true
+	var hours := fposmod(7.0 - h, 24.0) if h > 18.5 or h < 5.5 else 3.0
+	var warm := G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
+	G.hud.fade("Сон", func() -> void:
+		G.sky.skip(hours)
+		G.flora.skip(hours / 24.0)
+		p.bag.age(hours / 24.0 * Sky3D.DAY, p.global_position)
+		p.energy = 100.0
+		p.food = maxf(8.0, p.food - hours * 1.8)
+		p.thirst = maxf(8.0, p.thirst - hours * 2.2)
+		p.health = minf(100.0, p.health + hours * 5.0)
+		p.warmth = 100.0 if warm else 45.0
+		p.ill = 0.0
+		for f in G.fires.list:
+			f.fuel = maxf(0.0, f.fuel - hours * 60.0)
+		p.asleep = false
+		G.saver.save()
+		G.say("Утро. " + G.sky.date_text() if warm else "Ночь была холодной: разведи огонь", "ok" if warm else "bad"))
+
+
+func save() -> Dictionary:
+	var v := []
+	for c: Node in vehicles.get_children():
+		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
+			v.append((c as Vehicle).save())
+	var s := []
+	for q in sacks:
+		if is_instance_valid(q):
+			s.append([G.arr(q.global_position), q.items])
+	return {"known": known, "marks": marks, "vehicles": v, "sacks": s, "spawn": G.arr(spawn)}
+
+
+func _restore() -> void:
+	var d := _data
+	G.sky.restore(d.sky)
+	known = d.game.known
+	marks = d.game.marks
+	spawn = G.vec(d.game.spawn)
+	G.flora.restore(d.flora)
+	G.folk.restore(d.folk)
+	G.build.restore(d.build)
+	G.fires.restore(d.fires)
+	G.loose.restore(d.loose)
+	G.fauna.restore(d.fauna)
+	for q: Dictionary in d.game.vehicles:
+		Vehicle.restore(q)
+	for q: Array in d.game.sacks:
+		drop_sack(G.vec(q[0]), q[1])
+	G.hud.tips.restore(d.tips)
+	G.player.restore(d.player)
+	_data = {"v": 1}
+
+
+func leave() -> void:
+	G.hud.close()
+	G.hud.pad.visible = false
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	G.saver.shot()
+	G.saver.save()
+	left.emit()
+
+
+## Разобрать мир: рабочие потоки могут ещё считать куски, поэтому ждём их.
+func dispose() -> void:
+	G.player.active = false
+	set_process(false)
+	for n: Node in get_children():
+		if n != G.terrain:
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+	G.terrain._want.clear()
+	while G.terrain._running > 0:
+		G.terrain._process(0.0)
+		G.terrain._want.clear()
+		await get_tree().process_frame
+	G.finish_jobs()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	G.clear()
+	queue_free()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and G.player and G.player.active and not G.player.dead:
+		G.saver.save()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and G.hud and G.player and G.player.active:
+		if G.hud.is_open():
+			if G.hud.name_open != "death":
+				G.hud.close()
+		else:
+			G.hud.open("pause")
