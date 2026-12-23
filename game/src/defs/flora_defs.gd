@@ -23,7 +23,7 @@ const LIST: Array[Dictionary] = [
 	{"n": "Кремень", "t": "pick", "m": "flint", "give": {"flint": 1}, "grow": 6},
 	{"n": "Палка", "t": "pick", "m": "stick", "give": {"stick": 1}, "grow": 2},
 	{"n": "Гриб", "t": "pick", "m": "mushroom", "give": {"mushroom": 1}, "grow": 3, "season": [0, 1, 2]},
-	{"n": "Цветы", "t": "deco", "m": "flower", "v": 4, "season": [0, 1]},
+	{"n": "Цветы", "t": "pick", "m": "flower", "v": 4, "season": [0, 1], "give": {}, "grow": 2},
 	{"n": "Лён", "t": "pick", "m": "crop_flax3", "give": {"flax": 2}, "grow": 4, "season": [1, 2]},
 	{"n": "Дикая пшеница", "t": "pick", "m": "crop_wheat3", "give": {"grain": 3}, "grow": 4, "season": [1, 2]},
 	{"n": "Дикая морковь", "t": "pick", "m": "crop_carrot3", "give": {"carrot": 1}, "grow": 4, "season": [1, 2]},

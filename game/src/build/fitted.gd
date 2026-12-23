@@ -8,8 +8,18 @@ var _body: StaticBody3D
 var _angle := 0.0
 
 
+## Краска ложится на раму и полотно.
+func tone() -> void:
+	for n: Node in find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		if m.material_override == G.mat("solid"):
+			m.set_instance_shader_parameter("tint", Paint.over(Color(str(piece.data.paint)), m.mesh, "door") if piece.data.has("paint") else Color.WHITE)
+
+
 func setup(p: Build.Piece) -> void:
 	piece = p
+	if p.data.has("paint"):
+		tone.call_deferred()
 	transform = p.xf
 	var poly := PackedVector2Array()
 	for q: Array in p.data.poly:

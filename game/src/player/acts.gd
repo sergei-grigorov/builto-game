@@ -392,6 +392,10 @@ func _o_self(h: Dictionary, def: Dictionary) -> void:
 	var p := G.player
 	if def.is_empty():
 		return
+	if h.id == "brush":
+		list.append(act("Развести краску", "brush", "", 0.0, func() -> void: G.hud.open("paint")))
+		if label == "":
+			label = "Кисть: краска %s, хватит на %d" % [Paint.name_of(Color(str(h.c))), int(h.get("x", 0))] if h.has("c") else "Кисть без краски"
 	if def.has("food") and (def.food.fill > 0.0 or def.food.water > 0.0):
 		var a := act("Выпить" if def.food.fill < 3.0 and def.food.water > 5.0 else "Съесть", h.id, "eat", 1.3, eat)
 		var sow: bool = not list.is_empty() and str(list[0].n).begins_with("Пос")
@@ -409,6 +413,9 @@ func _o_self(h: Dictionary, def: Dictionary) -> void:
 		if h.get("lit", false):
 			list.append(act("Погасить", h.id, "", 0.0, func() -> void:
 				h.lit = false
+				if h.id == "brand":
+					p.bag.slots[p.bag.sel] = {"id": "stick", "n": 1}
+					p.bag.touch()
 				p.hands.redraw()))
 		elif def.light.get("flame", false) == false or has_spark():
 			list.append(act("Зажечь", h.id, "strike", 0.6, func() -> void:
@@ -533,6 +540,8 @@ func _o_plant(it: Dictionary) -> void:
 	var k := hand_kind()
 	var t := hand_tool()
 	label = d.n
+	if _torch() and d.t in ["tree", "bush", "berry"]:
+		list.append(act("Поджечь", hand_id(), "put", 0.9, func() -> void: G.fires.ignite_plant(it)))
 	match str(d.t):
 		"tree":
 			if k == "axe" or k == "saw":
@@ -756,6 +765,8 @@ func _o_loose(b: LooseItem) -> void:
 		return
 	if st.id == "hatchnet":
 		label += ": поднимай краном"
+	if _torch() and Fires.burns(st.id):
+		list.append(act("Поджечь", hand_id(), "put", 0.7, func() -> void: G.fires.ignite_loose(b)))
 	_o_heap(b)
 	var long: bool = not d.get("shape", false) and d.has("part") and d.part.stuff == "wood" and not d.part.get("real", false) and b.size().x > 0.7 and d.part.size.y > 0.15
 	if long:
@@ -1263,6 +1274,16 @@ func _o_fire(f: Fire) -> void:
 				bar = f.heat
 			if id in ["flint", "pyrite"] and has_spark():
 				list.push_front(act("Высечь искру", "flint", "strike", 0.6, func() -> void: _spark(f), true))
+	elif id == "stick":
+		list.push_front(act("Поджечь палку", "stick", "put", 0.6, func() -> void:
+			var h := b.hand()
+			var left := int(h.n) - 1
+			b.slots[b.sel] = {"id": "brand", "n": 1, "lit": true}
+			if left > 0:
+				b.gain({"id": "stick", "n": left})
+			b.touch()
+			G.snd.at("ignite", f.global_position, -4.0)
+			p.hands.redraw()))
 	elif id == "torch" and not b.hand().get("lit", false):
 		list.push_front(act("Зажечь факел", "torch", "put", 0.5, func() -> void:
 			b.hand().lit = true
@@ -1351,6 +1372,13 @@ func _o_piece(q: Build.Piece) -> void:
 	label = Items.title(q.item)
 	if q.nailed:
 		label += ", прибито"
+	if id == "brush":
+		Paint.options(self, q)
+		return
+	if id == "rag" and q.data.has("paint"):
+		list.append(act("Смыть краску", "rag", "scoop", 0.5, func() -> void:
+			Paint.put(q, "")
+			G.snd.at("splash1", at, -8.0), true))
 	_o_ship_part(q)
 	var slip := Slip.hint(q)
 	if slip != "":
@@ -1452,12 +1480,17 @@ func _o_piece(q: Build.Piece) -> void:
 			G.snd.at("step_mud1", at, -6.0)))
 	if id == "" and (plain or q.fix in ["sit", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
 		list.append(act("Снять", "@hand", "take", 0.5, func() -> void: _dismantle(q)))
-	if id == "torch" and b.hand().get("lit", false) and wood:
+	if _torch() and wood:
 		list.append(act("Поджечь", id, "put", 0.8, func() -> void: G.fires.ignite_part(q)))
 	if id == "bucket_water":
 		list.append(act("Залить", id, "scoop", 0.6, func() -> void: _spill(at)))
 	if q.v == null and G.build.structure.neighbors(q.id).is_empty() == false and (k == "paddle" or id == "rope"):
 		_o_launch(q)
+
+
+## В руке открытый огонь.
+func _torch() -> bool:
+	return hand_id() in ["torch", "brand"] and G.player.bag.hand().get("lit", false)
 
 
 ## Части судна со своим делом: двери переборок, люки, мачта, у которой плетут ванты, штурвал без привода.

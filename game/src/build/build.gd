@@ -273,6 +273,8 @@ func _redraw(k: Vector3i) -> void:
 	var r: Dictionary = _regions[k]
 	r.dirty = false
 	var groups := {}
+	var tints := {}
+	var painted := false
 	var hewn := {}
 	var forms := {}
 	for id: int in r.ids:
@@ -295,7 +297,10 @@ func _redraw(k: Vector3i) -> void:
 			m = "f_trough_full"
 		if not groups.has(m):
 			groups[m] = []
+			tints[m] = PackedColorArray()
 		groups[m].append(visual_xf(p))
+		painted = painted or p.data.has("paint")
+		tints[m].append(Paint.tint(p, m))
 		if r.lod < 2:
 			# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше.
 			var far := "~" + str(Items.get_def(p.item).part.get("far", m))
@@ -315,15 +320,22 @@ func _redraw(k: Vector3i) -> void:
 			n.material_override = G.mat("multi:built" if not m.begins_with("~") else "multi:plain")
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = painted and not m.begins_with("~")
 			mm.mesh = G.mesh(m.trim_prefix("~"))
 			n.multimesh = mm
 			add_child(n)
 			r.mm[m] = n
 		Shade.cast(n, m.begins_with("~"), m.begins_with("~"))
 		var list: Array = groups[m]
+		if painted and not m.begins_with("~") and not n.multimesh.use_colors:
+			n.multimesh.instance_count = 0
+			n.multimesh.use_colors = true
 		n.multimesh.instance_count = list.size()
 		for i in list.size():
 			n.multimesh.set_instance_transform(i, list[i])
+		if n.multimesh.use_colors:
+			for i in list.size():
+				n.multimesh.set_instance_color(i, tints[m][i])
 
 
 ## Рубленые детали рисуются каждая своей сеткой. was - прежние узлы: номер -> [узел, метка состояния].
@@ -343,6 +355,10 @@ static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dicti
 			q[1] = sign_
 			q[0].mesh = Notch.make(p.item, p.size, p.data.get("cuts", []), p.data.get("tips", [0.0, 0.0]))
 			q[0].transform = p.xf
+		if p.data.has("paint") or q.size() > 2:
+			q[0].set_instance_shader_parameter("tint", Paint.over(Color(str(p.data.paint)), q[0].mesh, "hewn" + p.item) if p.data.has("paint") else Color.WHITE)
+			if q.size() < 3:
+				q.append(true)
 		out[k] = q
 	for k: Variant in was:
 		if not out.has(k):

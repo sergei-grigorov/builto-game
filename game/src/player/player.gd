@@ -571,6 +571,11 @@ func _burn_lights(dt: float) -> void:
 		var d := Items.get_def(s.id)
 		if d.get("light", {}).get("flame", false) and (underwater or in_water or G.sky.rain > 0.5 and not G.sky.sheltered() and G.rng.randf() < 0.03):
 			s.lit = false
+			if s.id == "brand":
+				s.id = "stick"
+				s.erase("x")
+				s.erase("lit")
+				bag.touch()
 			G.snd.ui("hiss", -8.0)
 			hands.redraw()
 			continue
@@ -578,7 +583,7 @@ func _burn_lights(dt: float) -> void:
 		if s.x <= 0.0:
 			G.say(Items.title(s.id) + " догорел")
 			s.lit = false
-			if s.id == "torch":
+			if s.id in ["torch", "brand"]:
 				if s == bag.left:
 					bag.left = {}
 				else:

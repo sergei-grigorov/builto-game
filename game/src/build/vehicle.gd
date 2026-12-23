@@ -578,6 +578,7 @@ func _turn(m: String) -> void:
 
 func _redraw() -> void:
 	var g := {}
+	var tints := {}
 	var hewn := {}
 	var forms := {}
 	for p in parts:
@@ -597,7 +598,9 @@ func _redraw() -> void:
 			continue
 		if not g.has(p.mesh):
 			g[p.mesh] = []
+			tints[p.mesh] = PackedColorArray()
 		g[p.mesh].append(G.build.visual_xf(p))
+		tints[p.mesh].append(Paint.tint(p, p.mesh))
 	_hewn = Build.show_hewn(self, _hewn, hewn)
 	_forms = Shaped.show(self, _forms, forms)
 	for m: String in _mm.keys():
@@ -610,9 +613,12 @@ func _redraw() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = G.mesh(m)
+		mm.use_colors = (tints[m] as PackedColorArray).count(Color.WHITE) < g[m].size()
 		mm.instance_count = g[m].size()
 		for i in g[m].size():
 			mm.set_instance_transform(i, g[m][i])
+			if mm.use_colors:
+				mm.set_instance_color(i, tints[m][i])
 		n.multimesh = mm
 		add_child(n)
 		_mm[m] = n

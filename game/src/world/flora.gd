@@ -510,6 +510,8 @@ func remove(it: Dictionary, days: int) -> void:
 
 func give(it: Dictionary, at: Vector3) -> void:
 	var d: Dictionary = FloraDefs.LIST[it.k]
+	if d.m == "flower":
+		G.player.bag.gain({"id": "flower_" + ["white", "yellow", "violet", "pink"][int(it.t * 0.999 * 4)], "n": 2}, at)
 	for q: String in d.get("give", {}):
 		G.player.bag.gain({"id": q, "n": int(d.give[q])}, at)
 	if d.has("drink") and G.player.thirst < 90.0:

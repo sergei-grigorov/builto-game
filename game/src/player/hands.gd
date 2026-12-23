@@ -11,6 +11,7 @@ var _al: MeshInstance3D
 var _ri: Node3D
 var _li: Node3D
 var _rid := "-"
+var _rc := ""
 var _lid := "-"
 var _kind := ""
 var _t := 0.0
@@ -86,8 +87,9 @@ func refresh() -> void:
 	shirt(c)
 	var r := b.hand()
 	var id: String = "" if r.is_empty() else r.id
-	if id != _rid:
+	if id + str(r.get("c", "")) != _rid + _rc:
 		_rid = id
+		_rc = str(r.get("c", ""))
 		_equip = 1.0
 		if _ri:
 			_ri.queue_free()

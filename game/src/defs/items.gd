@@ -111,6 +111,9 @@ static func _raw() -> void:
 	_add("bark", "Кора", 0.2, "raw", {"m": "leather", "fuel": 40})
 	_add("fiber", "Волокно", 0.1, "raw", {"st": 50, "fuel": 10, "tinder": true})
 	_add("rope", "Верёвка", 0.3, "raw", {"part": {"stuff": "cloth", "size": Vector3(1.0, 0.04, 0.04), "mesh": "p_peeled1", "ship": true}})
+	for q: Array in [["white", "Ромашка"], ["yellow", "Лютик"], ["violet", "Фиалка"], ["pink", "Гвоздика"]]:
+		_add("flower_" + str(q[0]), q[1], 0.05, "raw", {"m": "flower%d" % ["white", "yellow", "violet", "pink"].find(q[0]), "st": 50})
+	_add("brush", "Кисть", 0.2, "tool", {"st": 5, "tool": {"kind": "brush", "power": 0.1, "hard": 0.0, "dmg": 1.0}})
 	_add("rag", "Тряпка", 0.2, "raw", {"m": "cloth"})
 	_add("thread", "Нить", 0.05, "raw", {"st": 50})
 	_add("cloth", "Ткань", 0.4, "raw")
@@ -244,6 +247,7 @@ static func _foods() -> void:
 
 
 static func _gear() -> void:
+	_add("brand", "Горящая палка", 0.5, "gear", {"st": 1, "hidden": true, "light": {"r": 9.0, "e": 1.5, "c": Color(1.0, 0.70, 0.38), "flame": true}, "burn": 110.0, "tool": {"kind": "torch", "power": 0.2, "hard": 0.0, "dmg": 6.0}})
 	_add("torch", "Факел", 0.6, "gear", {"st": 5, "light": {"r": 14.0, "e": 2.1, "c": Color(1.0, 0.74, 0.44), "flame": true}, "burn": 420.0, "tool": {"kind": "torch", "power": 0.3, "hard": 0.0, "dmg": 7.0}})
 	_add("lantern", "Фонарь", 1.0, "gear", {"st": 3, "light": {"r": 13.0, "e": 2.6, "c": Color(1.0, 0.80, 0.50)}, "burn": 3000.0})
 	_add("candle", "Свеча", 0.1, "gear", {"light": {"r": 5.0, "e": 0.75, "c": Color(1.0, 0.80, 0.52)}, "burn": 900.0, "part": {"stuff": "cloth", "size": Vector3(0.08, 0.13, 0.08), "mesh": "candle", "fix": "lamp", "real": true}})

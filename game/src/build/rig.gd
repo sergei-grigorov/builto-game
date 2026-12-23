@@ -695,12 +695,18 @@ func options(a: Acts, r: Dictionary) -> void:
 		crane.options(a, p)
 		return
 	if p.fix == "line":
+		if id == "brush" and p.data.has("sail") and b.hand().has("c"):
+			_paint_sail(a, p)
+			return
 		line_acts(a, p)
 		if id == "" or a.hand_kind() in ["knife", "axe"]:
 			a.list.append(Acts.act("Отвязать", "rope", "take", 0.5, func() -> void:
 				b.gain({"id": "rope", "n": int(p.data.get("ropes", 1))}, G.player.eye())
 				_remove(p)
 				dirty = true))
+		return
+	if id == "brush" and p.data.has("sail") and b.hand().has("c"):
+		_paint_sail(a, p)
 		return
 	if id == "sailcloth" and not p.data.has("sail"):
 		var m := measure(p)
@@ -735,6 +741,25 @@ func options(a: Acts, r: Dictionary) -> void:
 			p.hp -= 30.0
 			if p.hp <= 0.0:
 				_drop(p), true))
+
+
+## Парус красят целиком: дороже одной доски.
+func _paint_sail(a: Acts, p: Build.Piece) -> void:
+	var h := G.player.bag.hand()
+	a.list.append(Acts.act("Покрасить парус", "brush", "put", 0.9, func() -> void:
+		if int(h.get("x", 0)) < 4:
+			G.say("Краски мало: на парус нужно хотя бы на 4 детали", "bad")
+			return
+		p.data.sail.c = str(h.c)
+		h.x = int(h.x) - 4
+		if h.x <= 0:
+			h.erase("c")
+			h.erase("x")
+		G.player.bag.touch()
+		for n: Node in _views.get(p, []):
+			n.queue_free()
+		_views.erase(p)
+		dirty = true))
 
 
 # --- натянуть канат: первый конец, потом второй

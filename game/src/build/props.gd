@@ -7,16 +7,31 @@ static var _all: Dictionary = {}
 
 
 static func has(id: String) -> bool:
-	return id in Fittings.FIGURES or id in ["slipway", "nest", "pallet", "bale", "pulley", "hook", "hatchnet"]
+	return id in Fittings.FIGURES or id in ["brush", "brand", "slipway", "nest", "pallet", "bale", "pulley", "hook", "hatchnet"]
 
 
 static func size(id: String) -> Vector3:
 	if id in Fittings.FIGURES:
 		return Vector3(0.8, 1.3, 0.5)
-	return {"slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
+	return {"brand": Vector3(0.05, 0.62, 0.05), "brush": Vector3(0.09, 0.62, 0.09), "slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
+
+
+## Кисть с краской: щетина нужного цвета.
+static func brush(c: String) -> ArrayMesh:
+	var key := "brush" + c
+	if not _all.has(key):
+		var s := Shaped.Soup.new()
+		var col := Color(c) if c != "" else Color(0.86, 0.78, 0.60)
+		bar(s, Vector3(0, -0.24, 0), Vector3(0, 0.10, 0), 0.011, 0.011, Shaped.SAPWOOD, 18.0)
+		bar(s, Vector3(0, 0.09, 0), Vector3(0, 0.13, 0), 0.020, 0.015, IRON)
+		Shaped._beam(s, PackedVector3Array([Vector3(0, 0.13, 0), Vector3(0, 0.18, 0), Vector3(0, 0.25, 0)]), [Vector3(0.020, 0, 0), Vector3(0.026, 0, 0), Vector3(0.008, 0, 0)], [Vector3(0, 0, 0.015), Vector3(0, 0, 0.019), Vector3(0, 0, 0.006)], col, 0.0)
+		_all[key] = Shaped.to_mesh(s)
+	return _all[key]
 
 
 static func mesh(id: String) -> ArrayMesh:
+	if id == "brush":
+		return brush("")
 	if not _all.has(id):
 		var s := Shaped.Soup.new()
 		match id:
@@ -28,6 +43,9 @@ static func mesh(id: String) -> ArrayMesh:
 				Fittings.nest(s, {})
 			"figure_dragon", "figure_horse", "figure_eagle":
 				Fittings.figure(s, id, 0.8)
+			"brand":
+				bar(s, Vector3(0, -0.31, 0), Vector3(0.01, 0.12, 0), 0.020, 0.020, Shaped.BARK, 18.0)
+				bar(s, Vector3(0.01, 0.11, 0), Vector3(0, 0.30, 0), 0.022, 0.022, Color(0.17, 0.14, 0.14), 0.0)
 			"bale":
 				_bale(s)
 			"pulley":
