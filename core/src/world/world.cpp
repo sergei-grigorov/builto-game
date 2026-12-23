@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <unordered_set>
 #include <vector>
 
@@ -64,74 +65,108 @@ void for_each_node(const NodeBox& box, Visit&& visit) {
 }
 
 // Размеры ударов, 256 единиц на метр.
-constexpr Coord kPocketRadius = 128;
 constexpr Coord kPitRadius = 205;
 constexpr Coord kPitLayer = kVoxelSize; ///< Толщина слоя, который снимает удар вниз.
 constexpr Coord kPitHeadroom = 154;
-constexpr Coord kPassageRadius = 205;
-constexpr Coord kPassageCentre = 269; ///< Середина свода над полом.
-constexpr Coord kPassageAdvance =
-    82; ///< На сколько проход продвигается за удар, со сглаживанием меньше.
+constexpr Coord kPassageRadius = 226;
+constexpr Coord kPassageCentre = 226;  ///< Середина свода над полом.
+constexpr Coord kPassageAdvance = 90;  ///< На сколько проход продвигается за удар.
+constexpr Coord kPassageLift = 330;    ///< Выше этого над полом удар поднимает свод.
+constexpr Coord kShaveDepth = 90;      ///< На сколько удар сверху отодвигает стенку.
+constexpr Coord kOpenSky = metres(1000);
+
+/// Земля падает с таким ускорением, 256 единиц на метр. Быстрее настоящего: так живее.
+constexpr std::int64_t kFallGravity = 14 * kUnitsPerMetre;
 
 } // namespace
+
+Coord World::Ramp::height_at(Coord x, Coord z) const noexcept {
+    const Coord along = floor_div((x - origin.x) * heading_x + (z - origin.z) * heading_z, 1024);
+    return origin.y + floor_div(along * slope, 1024);
+}
 
 /// Полость, которую оставляет удар: снаружи число положительное, внутри отрицательное.
 class World::Cavity {
 public:
-    explicit Cavity(const commands::Dig& dig) noexcept : cut_(dig.cut), centre_(dig.target) {
-        // Пол держим на сетке: соседние удары дают один уровень, а не ступеньки.
-        constexpr Coord kLevel = kVoxelSize;
-        if (cut_ == commands::Cut::Pit) {
-            floor_ = floor_div(dig.target.y + kLevel / 2, kLevel) * kLevel;
+    Cavity(const commands::Dig& dig, const Ramp& ramp) noexcept
+        : cut_(dig.cut), centre_(dig.target), ramp_(ramp),
+          tilt_(1024 * 1024 /
+                integer_root(1024 * 1024 + std::int64_t{ramp.slope} * ramp.slope)) {
+        const auto step_back = [&](Coord distance) {
+            centre_.x -= floor_div(dig.heading_x * distance, 1024);
+            centre_.z -= floor_div(dig.heading_z * distance, 1024);
+        };
+        switch (cut_) {
+        case commands::Cut::Pit:
+            floor_ = level(dig.target.y);
             top_ = dig.target.y + kPitHeadroom;
-        } else if (cut_ == commands::Cut::Passage) {
-            floor_ = floor_div(dig.feet.y + kLevel / 2, kLevel) * kLevel;
-            constexpr Coord kBack = kPassageRadius - kPassageAdvance;
-            centre_.x -= floor_div(dig.heading_x * kBack, 1024);
-            centre_.z -= floor_div(dig.heading_z * kBack, 1024);
-            centre_.y = floor_ + kPassageCentre;
+            break;
+        case commands::Cut::Shave:
+            step_back(kPitRadius - kShaveDepth);
+            floor_ = level(dig.target.y);
+            top_ = kOpenSky;
+            break;
+        case commands::Cut::Passage:
+            step_back(kPassageRadius - kPassageAdvance);
+            centre_.y = ramp_.height_at(centre_.x, centre_.z) + kPassageCentre;
+            lift_ = std::clamp<Coord>(
+                dig.target.y - ramp_.height_at(dig.target.x, dig.target.z) - kPassageLift, 0,
+                metres(4));
+            break;
         }
+    }
+
+    /// Уровень пола держим на сетке: соседние удары дают один пол, а не ступеньки.
+    [[nodiscard]] static constexpr Coord level(Coord height) noexcept {
+        return floor_div(height + kVoxelSize / 2, kVoxelSize) * kVoxelSize;
     }
 
     /// Опустить дно на слой.
     void deepen() noexcept { floor_ -= kPitLayer; }
 
-    [[nodiscard]] NodeBox box() const noexcept {
+    [[nodiscard]] NodeBox box(const terrain::TerrainStore& store) const {
         NodeBox box = box_around(centre_, metres(1) + kVoxelSize);
-        if (cut_ == commands::Cut::Pit) {
-            box.include(terrain::nearest_node({centre_.x, floor_ - 3 * kVoxelSize, centre_.z}));
+        const Node middle = terrain::nearest_node(centre_);
+        if (cut_ == commands::Cut::Passage) {
+            box.include({middle.x, middle.y + lift_ / kVoxelSize + 5, middle.z});
+        } else {
+            box.include({middle.x, floor_div(floor_, kVoxelSize) - 3, middle.z});
+        }
+        if (cut_ == commands::Cut::Shave) {
+            const std::int64_t surface = store.natural_height(middle.x, middle.z) /
+                                         (kFinePerMetre / kUnitsPerMetre * kVoxelSize);
+            box.include({middle.x, surface + 4, middle.z});
         }
         return box;
     }
 
     [[nodiscard]] std::int64_t distance(Node node) const noexcept {
-        const std::int64_t above_floor = to_density(floor_ - node.y * kVoxelSize);
-        switch (cut_) {
-        case commands::Cut::Pit: {
-            const Node level{node.x, 0, node.z};
-            const std::int64_t aside =
-                separation(level, {centre_.x, 0, centre_.z}) - to_density(kPitRadius);
-            const std::int64_t above = to_density(node.y * kVoxelSize - top_);
-            return std::max({aside, above_floor, above});
+        const Coord x = node.x * kVoxelSize;
+        const Coord y = node.y * kVoxelSize;
+        const Coord z = node.z * kVoxelSize;
+        if (cut_ != commands::Cut::Passage) {
+            const std::int64_t aside = separation({node.x, 0, node.z}, {centre_.x, 0, centre_.z}) -
+                                       to_density(kPitRadius);
+            return std::max({aside, to_density(floor_ - y), to_density(y - top_)});
         }
-        case commands::Cut::Passage: {
-            // Снизу стены отвесные, сверху купол, вытянутый вверх: сжимаем высоту и меряем шаром.
-            const Coord rise = std::max<Coord>(node.y * kVoxelSize - centre_.y, 0);
-            const Point flattened{centre_.x, node.y * kVoxelSize - rise * 4 / 5, centre_.z};
-            const std::int64_t round = separation(node, flattened) - to_density(kPassageRadius);
-            return std::max(round, above_floor);
-        }
-        case commands::Cut::Pocket:
-            break;
-        }
-        return separation(node, centre_) - to_density(kPocketRadius);
+        // Сверху круглый свод, ниже середины стены почти отвесные. Наклонный проход - та же труба,
+        // сдвинутая по высоте вдоль пути.
+        const Coord floor = ramp_.height_at(x, z);
+        const Coord rise = y - floor - kPassageCentre;
+        const Coord round = rise > 0 ? std::max<Coord>(rise - lift_, 0) : rise / 3;
+        const Point flat{centre_.x, y - round, centre_.z};
+        return std::max(separation(node, flat) - to_density(kPassageRadius),
+                        to_density(floor - y) * tilt_ / 1024);
     }
 
 private:
     commands::Cut cut_;
     Point centre_;
+    Ramp ramp_;
+    std::int64_t tilt_; ///< Во сколько раз расстояние до наклонного пола меньше разницы высот.
     Coord floor_ = 0;
     Coord top_ = 0;
+    Coord lift_ = 0;
 };
 
 World::World(std::uint64_t seed)
@@ -148,6 +183,7 @@ void World::tick() {
     land_clods();
     if (!soil_.resting()) {
         soil_.tick();
+        throw_spills();
     }
     store_.refresh();
 }
@@ -178,29 +214,57 @@ void World::throw_soil(Point from, Node to, std::int64_t amount) {
         if (solid(place)) {
             place = to;
         }
-        place = surface_below(place);
+        place = soil_.rest_below(place);
         const int ticks = kFlightTicks + static_cast<int>(i) * kSpacing;
-        clods_.push_back({place, portion, ticks});
-        throws_.push_back({from,
-                           {place.x * kVoxelSize, place.y * kVoxelSize, place.z * kVoxelSize},
-                           portion,
-                           ticks});
+        launch(from, place, portion, ticks);
     }
 }
 
-Node World::surface_below(Node node) const {
-    for (int i = 0; i < 64 && node.y > 0 && store_.occupied({node.x, node.y - 1, node.z}) == 0;
-         ++i) {
-        --node.y;
+void World::throw_spills() {
+    // Всё, что сорвалось рядом, летит вниз одним комом.
+    struct Lump {
+        Node from;
+        Node over;
+        std::int64_t amount = 0;
+    };
+    std::vector<Lump> lumps;
+    for (const soil::Spill& spill : soil_.take_spills()) {
+        const auto near = [&](const Lump& lump) {
+            return std::abs(lump.over.x - spill.over.x) <= 1 &&
+                   std::abs(lump.over.z - spill.over.z) <= 1 &&
+                   std::abs(lump.over.y - spill.over.y) <= 2;
+        };
+        const auto lump = std::find_if(lumps.begin(), lumps.end(), near);
+        if (lump != lumps.end()) {
+            lump->amount += spill.amount;
+        } else {
+            lumps.push_back({spill.from, spill.over, spill.amount});
+        }
     }
-    return node;
+    for (const Lump& lump : lumps) {
+        const Node place = soil_.rest_below(lump.over);
+        const Coord fall = std::max<Coord>(lump.from.y - place.y, 1) * kVoxelSize;
+        const std::int64_t ticks =
+            integer_root(2 * fall * kTicksPerSecond * kTicksPerSecond / kFallGravity);
+        launch(terrain::Point{lump.from.x * kVoxelSize, lump.from.y * kVoxelSize,
+                              lump.from.z * kVoxelSize},
+               place, lump.amount, std::max(static_cast<int>(ticks), 6));
+    }
+}
+
+void World::launch(Point from, Node place, std::int64_t amount, int ticks) {
+    clods_.push_back({place, amount, ticks});
+    throws_.push_back({from,
+                       {place.x * kVoxelSize, place.y * kVoxelSize, place.z * kVoxelSize},
+                       amount,
+                       ticks});
 }
 
 void World::land_clods() {
     for (Clod& clod : clods_) {
         if (--clod.ticks <= 0) {
             // Пока комок летел, место могли и выкопать, и засыпать.
-            clod.amount = soil_.pour(surface_below(clod.place), clod.amount);
+            clod.amount = soil_.pour(soil_.rest_below(clod.place), clod.amount);
             ++clod.place.y;
         }
     }
@@ -220,8 +284,11 @@ bool World::loose_at(Point point) const {
 
 commands::Outcome World::run(const commands::Dig& dig) {
     commands::Outcome outcome;
-    Cavity cavity(dig);
-    const NodeBox box = cavity.box();
+    if (dig.cut == commands::Cut::Passage) {
+        follow_ramp(dig);
+    }
+    Cavity cavity(dig, ramp_);
+    NodeBox box = cavity.box(store_);
     // Сначала удар ровняет дно ямы и только по ровному идёт на слой глубже.
     const bool level = dig.cut == commands::Cut::Pit && uneven(cavity, box, dig.target);
     if (dig.cut == commands::Cut::Pit && !level) {
@@ -249,10 +316,86 @@ commands::Outcome World::run(const commands::Dig& dig) {
     }
     store_.refresh();
     outcome.moved += crumble(box);
+    outcome.moved += drop_thin_roofs(dig, box);
     outcome.moved += drop_islands(box);
     soil_.wake(box);
     throw_soil(dig.target, choose_drop(dig), outcome.moved);
+    dump_.amount += dump_.amount > 0 || dump_.place != Node{} ? outcome.moved : 0;
     return outcome;
+}
+
+void World::follow_ramp(const commands::Dig& dig) {
+    // Ноги стоят на полу с точностью до пальца, поэтому пока ведут тот же ход, пол продолжает
+    // прежнюю плоскость, а не начинается заново от каждой ступни.
+    const std::int64_t together = std::int64_t{ramp_.heading_x} * dig.heading_x +
+                                  std::int64_t{ramp_.heading_z} * dig.heading_z;
+    const Coord gap = std::abs(ramp_.height_at(dig.feet.x, dig.feet.z) - dig.feet.y);
+    const bool same = dig.slope != 0 && ramp_.slope == dig.slope &&
+                      together > 1024 * 1024 * 7 / 8 && gap < kVoxelSize * 3 / 4;
+    if (!same) {
+        ramp_ = {dig.feet, dig.heading_x, dig.heading_z, dig.slope};
+        if (dig.slope == 0) {
+            ramp_.origin.y = Cavity::level(dig.feet.y);
+        }
+    }
+}
+
+std::int64_t World::drop_thin_roofs(const commands::Dig& dig, NodeBox& box) {
+    constexpr std::int64_t kThin = 3; ///< Свод тоньше 75 сантиметров не держится.
+    /// Если середина свода открылась, края над стенами рушатся и при большей толщине.
+    constexpr std::int64_t kThinAside = 8;
+    constexpr int kAside = 5;
+    const auto firm = [this](Node node) {
+        return terrain::fill_of(store_.dense(node)) >= kFullCell / 2;
+    };
+    std::int64_t fallen = 0;
+    // Обрушить своды одного столбца. Вернёт, открылось ли небо.
+    const auto drop = [&](std::int64_t x, std::int64_t z, std::int64_t thin) {
+        const std::int64_t surface = store_.natural_height(x, z) /
+                                     (kFinePerMetre / kUnitsPerMetre * kVoxelSize);
+        const std::int64_t top = std::max(surface + 12, box.max.y);
+        bool opened = false;
+        bool air = false; // Пустота под сводом уже встретилась.
+        for (std::int64_t y = std::max<std::int64_t>(box.min.y, 1); y <= top; ++y) {
+            if (!firm({x, y, z})) {
+                air = true;
+                continue;
+            }
+            const std::int64_t bottom = y;
+            while (y <= top && firm({x, y, z})) {
+                ++y;
+            }
+            if (!air || y - bottom >= thin) {
+                opened = false;
+                continue;
+            }
+            for (std::int64_t up = bottom - 1; up <= y; ++up) {
+                fallen += terrain::fill_of(store_.dense({x, up, z}));
+                store_.set_dense({x, up, z}, -terrain::kDensityPerVoxel);
+            }
+            box.include({x, y + 1, z});
+            opened = true;
+        }
+        return opened;
+    };
+    const bool along_x = std::abs(dig.heading_x) > std::abs(dig.heading_z);
+    const NodeBox area = box;
+    for (std::int64_t x = area.min.x; x <= area.max.x; ++x) {
+        for (std::int64_t z = area.min.z; z <= area.max.z; ++z) {
+            if (!drop(x, z, kThin) || dig.cut != commands::Cut::Passage) {
+                continue;
+            }
+            for (const int side : {-1, 1}) {
+                for (int step = 1; step <= kAside; ++step) {
+                    const std::int64_t far = std::int64_t{side} * step;
+                    if (!drop(along_x ? x : x + far, along_x ? z + far : z, kThinAside)) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    return fallen;
 }
 
 bool World::uneven(const Cavity& cavity, const NodeBox& box, Point target) const {
@@ -339,69 +482,79 @@ std::int64_t World::drop_islands(const NodeBox& box) {
     return fallen;
 }
 
-Node World::choose_drop(const commands::Dig& dig) const {
-    // Земля летит туда, где повыше и поближе: на край ямы, если он не выше груди. Если такого
-    // места не видно, она просто сыплется вниз между ямой и копающим.
-    constexpr std::array<std::array<int, 2>, 8> kDirections{{
-        {10, 0},
-        {7, 7},
-        {0, 10},
-        {-7, 7},
-        {-10, 0},
-        {-7, -7},
-        {0, -10},
-        {7, -7},
-    }};
-    constexpr std::int64_t kChest = 5;     // 1,25 метра над ступнями
-    constexpr std::int64_t kNearest = 9;   // 2,25 метра от удара
-    constexpr std::int64_t kFarthest = 16; // 4 метра
-    const Node hole = terrain::nearest_node(dig.target);
-    const Node feet = terrain::nearest_node(dig.feet);
-
-    std::int64_t best_score = 0;
-    Node best{};
-    bool found = false;
-    // Начинаем с разных сторон, чтобы вал рос вокруг ямы, а не в одном месте.
-    const auto turn = static_cast<std::size_t>(floor_div(dig.target.x + dig.target.z, 32) & 7);
-    for (std::size_t i = 0; i < kDirections.size(); ++i) {
-        const auto& [dx, dz] = kDirections[(turn + i) % kDirections.size()];
-        for (std::int64_t reach = kNearest; reach <= kFarthest; ++reach) {
-            const Node column{hole.x + floor_div(dx * reach, 10), 0,
-                              hole.z + floor_div(dz * reach, 10)};
-            const std::int64_t aside_x = column.x - feet.x;
-            const std::int64_t aside_z = column.z - feet.z;
-            if (solid({column.x, feet.y + kChest + 2, column.z})) {
-                break; // Стена: дальше в эту сторону не перебросить.
-            }
-            if (aside_x * aside_x + aside_z * aside_z < 36) {
-                continue; // Под ноги себе не сыплем: полтора метра вокруг остаются чистыми.
-            }
-            std::int64_t top = feet.y + kChest + 1;
-            while (top > feet.y - 8 && !solid({column.x, top, column.z})) {
-                --top;
-            }
-            if (top > feet.y + kChest || top <= feet.y - 8) {
-                continue;
-            }
-            // Считаем от плотной земли: иначе растущая куча притягивала бы новые порции и
-            // сползала обратно в яму. Лишний метр полёта стоит дешевле, чем место пониже.
-            std::int64_t firm = top;
-            while (store_.loose({column.x, firm, column.z}) > 0) {
-                --firm;
-            }
-            const std::int64_t score =
-                (firm - feet.y) * 12 - (top - firm) * 10 - (reach - kNearest) * 4;
-            const bool rim = firm >= hole.y - 1; // На край, а не вглубь.
-            if (rim && (!found || score > best_score)) {
-                best = {column.x, top + 2, column.z};
-                best_score = score;
-                found = true;
+bool World::heap_fits(Node heap, std::int64_t foot, Node hole, Node feet) const {
+    constexpr std::int64_t kChest = 6; // Полтора метра над ступнями: выше не забросить.
+    constexpr std::int64_t kFoot = 6;  // Подножие кучи: полтора метра вокруг середины.
+    const auto far = [](Node a, Node b) {
+        return (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z);
+    };
+    if (far(heap, hole) < 11 * 11 || far(heap, hole) > 20 * 20 || far(heap, feet) < 9 * 9 ||
+        heap.y > feet.y + kChest || heap.y < feet.y - 6) {
+        return false;
+    }
+    for (std::int64_t step = 1; step <= 4; ++step) { // На пути броска нет стены.
+        if (solid({hole.x + (heap.x - hole.x) * step / 4, feet.y + kChest + 2,
+                   hole.z + (heap.z - hole.z) * step / 4})) {
+            return false;
+        }
+    }
+    // Под подножием целая земля, а не край ямы.
+    for (std::int64_t x = -kFoot; x <= kFoot; x += 3) {
+        for (std::int64_t z = -kFoot; z <= kFoot; z += 3) {
+            const Node under{heap.x + x, foot - 4, heap.z + z};
+            if (x * x + z * z <= kFoot * kFoot + 9 && !solid(under)) {
+                return false;
             }
         }
     }
-    if (found) {
-        return best;
+    return true;
+}
+
+Node World::choose_drop(const commands::Dig& dig) {
+    // Земля летит в одну кучу рядом с ямой, пока та не вырастет, потом начинается следующая.
+    constexpr std::array<std::array<int, 2>, 12> kDirections{{{10, 0},
+                                                              {9, 5},
+                                                              {5, 9},
+                                                              {0, 10},
+                                                              {-5, 9},
+                                                              {-9, 5},
+                                                              {-10, 0},
+                                                              {-9, -5},
+                                                              {-5, -9},
+                                                              {0, -10},
+                                                              {5, -9},
+                                                              {9, -5}}};
+    constexpr std::int64_t kHeap = 5 * terrain::kFillPerCubicMetre;
+    const Node hole = terrain::nearest_node(dig.target);
+    const Node feet = terrain::nearest_node(dig.feet);
+    const auto top_of = [&](std::int64_t x, std::int64_t z) {
+        std::int64_t top = feet.y + 10;
+        while (top > feet.y - 12 && !solid({x, top, z})) {
+            --top;
+        }
+        return Node{x, top, z};
+    };
+    if (dump_.amount > 0 && dump_.amount < kHeap) {
+        const Node top = top_of(dump_.place.x, dump_.place.z);
+        if (heap_fits(top, dump_.place.y, hole, feet)) {
+            return {top.x, top.y + 2, top.z};
+        }
     }
+    // Начинаем с разных сторон, чтобы кучи встали вокруг ямы.
+    const auto turn = static_cast<std::size_t>(floor_div(dig.target.x + dig.target.z, 64) & 15);
+    for (const std::int64_t reach : {14, 17, 12, 19}) {
+        for (std::size_t i = 0; i < kDirections.size(); ++i) {
+            const auto& [dx, dz] = kDirections[(turn + i * 5) % kDirections.size()];
+            const Node top =
+                top_of(hole.x + floor_div(dx * reach, 10), hole.z + floor_div(dz * reach, 10));
+            if (store_.loose(top) == 0 && heap_fits(top, top.y, hole, feet)) {
+                dump_ = {top, 0};
+                return {top.x, top.y + 2, top.z};
+            }
+        }
+    }
+    dump_ = {};
+    // Глубоко в земле бросать некуда: сыплется вниз между местом удара и копающим.
     const std::int64_t step_x = std::clamp<std::int64_t>(feet.x - hole.x, -2, 2);
     const std::int64_t step_z = std::clamp<std::int64_t>(feet.z - hole.z, -2, 2);
     const Node between{hole.x + step_x, hole.y, hole.z + step_z};
@@ -430,9 +583,34 @@ commands::Outcome World::run(const commands::Collect& collect) {
         outcome.moved += portion;
     }
     if (outcome.moved > 0) {
+        outcome.moved += sweep(box);
         soil_.wake(box);
     }
     return outcome;
+}
+
+std::int64_t World::sweep(const NodeBox& box) {
+    // Тонкий слой, который остался от кучи, забираем до крошки: под ним чистая трава.
+    constexpr Fill kFilm = 48; // Меньше пяти сантиметров.
+    std::int64_t swept = 0;
+    for (std::int64_t x = box.min.x - 2; x <= box.max.x + 2; ++x) {
+        for (std::int64_t z = box.min.z - 2; z <= box.max.z + 2; ++z) {
+            Fill column = 0;
+            for (std::int64_t y = box.min.y - 1; y <= box.max.y + 1; ++y) {
+                column += store_.loose({x, y, z});
+            }
+            if (column == 0 || column > kFilm) {
+                continue;
+            }
+            for (std::int64_t y = box.min.y - 1; y <= box.max.y + 1; ++y) {
+                if (store_.loose({x, y, z}) > 0) {
+                    store_.set_loose({x, y, z}, 0);
+                }
+            }
+            swept += column;
+        }
+    }
+    return swept;
 }
 
 commands::Outcome World::run(const commands::Pour& pour) {

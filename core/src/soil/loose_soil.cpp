@@ -19,6 +19,13 @@ constexpr Fill kRepose = kFullCell * 3 / 4;
 constexpr Fill kReposeDiagonal = kRepose * 141 / 100;
 /// Меньшие порции не сдвигаются, иначе куча никогда не успокоится.
 constexpr Fill kSmallestMove = 6;
+/// Обрыв - пустота хотя бы на столько ячеек вниз: 75 сантиметров.
+constexpr std::int64_t kEdge = 3;
+/// Меньше этого с обрыва не срывается.
+constexpr Fill kSmallestSpill = 24;
+/// Куча оседает за один-два тика, но не дольше отведённой работы.
+constexpr int kPassesPerTick = 24;
+constexpr std::size_t kWorkPerTick = 3000;
 /// Ячеек, которые обойдёт насыпание в поисках места.
 constexpr std::size_t kPourLimit = 20'000;
 
@@ -130,8 +137,39 @@ void LooseSoil::move(Node from, Node to, Fill amount) {
     wake_around(to);
 }
 
+bool LooseSoil::over_edge(Node node) const {
+    for (std::int64_t down = 1; down <= kEdge; ++down) {
+        if (node.y - down < 0 || store_.occupied({node.x, node.y - down, node.z}) > kFullCell / 4) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void LooseSoil::spill(Node from, Node over, Fill amount) {
+    store_.set_loose(from, store_.loose(from) - amount);
+    spills_.push_back({from, over, amount});
+    wake_around(from);
+}
+
+Node LooseSoil::rest_below(Node node) const {
+    for (int i = 0; i < 256 && node.y > 0 && store_.occupied({node.x, node.y - 1, node.z}) == 0;
+         ++i) {
+        --node.y;
+    }
+    return node;
+}
+
 void LooseSoil::tick() {
-    ++tick_;
+    std::size_t work = 0;
+    for (int pass = 0; pass < kPassesPerTick && work < kWorkPerTick && !resting(); ++pass) {
+        work += active_.size();
+        relax();
+    }
+}
+
+void LooseSoil::relax() {
+    ++pass_;
     std::vector<std::uint64_t> current = std::exchange(active_, {});
     std::sort(current.begin(), current.end());
     current.erase(std::unique(current.begin(), current.end()), current.end());
@@ -140,6 +178,10 @@ void LooseSoil::tick() {
         const Node node = decode(code);
         Fill amount = store_.loose(node);
         if (amount <= 0) {
+            continue;
+        }
+        if (over_edge(node)) {
+            spill(node, node + kDown, amount);
             continue;
         }
         const Fill below = std::min(amount, room(node + kDown));
@@ -151,12 +193,20 @@ void LooseSoil::tick() {
             continue;
         }
         // Первая сторона каждый раз другая, чтобы кучи не кренились в одну сторону.
-        const std::size_t turn = static_cast<std::size_t>(tick_ + node.x * 3 + node.z * 5) % 8;
+        const std::size_t turn = static_cast<std::size_t>(pass_ + node.x * 3 + node.z * 5) % 8;
         for (std::size_t i = 0; i < kSides.size() && amount >= kSmallestMove; ++i) {
             const Side& side = kSides[(turn + i) % kSides.size()];
             const Node aside = node + side.step;
             const Fill space = room(aside);
             if (space < kSmallestMove) {
+                continue;
+            }
+            if (space > kFullCell / 2 && over_edge(aside)) {
+                // У самого обрыва держится только тонкий слой, остальное срывается комом.
+                if (amount >= kSmallestSpill) {
+                    spill(node, aside, amount);
+                    amount = 0;
+                }
                 continue;
             }
             const Fill drop = store_.occupied(node) - store_.occupied(aside) + room(aside + kDown);

@@ -27,6 +27,10 @@ int settle(LooseSoil& soil) {
     int ticks = 0;
     while (!soil.resting() && ticks < 5000) {
         soil.tick();
+        // Сорвавшиеся комья падают туда же, куда их донёс бы мир.
+        for (const soil::Spill& spill : soil.take_spills()) {
+            REQUIRE(soil.pour(soil.rest_below(spill.over), spill.amount) == 0);
+        }
         ++ticks;
     }
     return ticks;
@@ -76,7 +80,7 @@ TEST_CASE("Высыпанная земля ложится горкой и не �
     REQUIRE(soil.pour({0, y + 6, 0}, amount) == 0);
     const int ticks = settle(soil);
     MESSAGE("два кубометра улеглись за ", ticks, " тиков");
-    CHECK(ticks < 400);
+    CHECK(ticks < 40); // Куча не ползёт на глазах.
     CHECK(total(store, box) == before + amount);
 
     // Горка: в середине выше, чем с краёв, и склон не круче 45 градусов.
@@ -141,7 +145,7 @@ TEST_CASE("Кучи одинаковы на любом устройстве") {
             }
         }
     }
-    CHECK(hash == std::uint64_t{0x6507D562CCF3F6E2U});
+    CHECK(hash == std::uint64_t{0xBF78FCFF9081AE24U});
 }
 
 TEST_CASE("Снимок земли не меняется, когда мир меняется дальше") {

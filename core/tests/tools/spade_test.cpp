@@ -102,37 +102,113 @@ TEST_CASE("Проход выходит в рост, с ровным полом �
         const double down = gap(world, middle, {0, -1, 0});
         const double up = gap(world, middle, {0, 1, 0});
         CHECK(std::abs(down - 1) < 0.06);
-        CHECK(down + up > 1.8);
-        CHECK(down + up < 2.2);
+        CHECK(down + up > 1.65);
+        CHECK(down + up < 2.1);
         const double left = gap(world, middle, {0, 0, -1});
         const double right = gap(world, middle, {0, 0, 1});
         CHECK(left > 0.6);
         CHECK(right > 0.6);
-        CHECK(left + right < 2.2);
+        CHECK(left + right < 2.3);
     }
+}
+
+TEST_CASE("Проход ведут под уклон вниз и вверх, пол выходит ровной плоскостью") {
+    for (const double look : {-0.7, 0.6}) {
+        World world(1);
+        const double ground = world.field().natural_surface(0, 0);
+        const double floor = std::floor((ground - 9) * 4) / 4;
+        for (double y = floor + 0.25; y < floor + 2.4; y += 0.25) {
+            world.apply(commands::Dig{{0, static_cast<Coord>(y * 256), 0},
+                                      {0, static_cast<Coord>(floor * 256), 0},
+                                      Cut::Pit});
+        }
+        clear(world, {0, floor + 1, 0});
+        // Копающий идёт следом: стоит на полу в метре с небольшим от забоя.
+        Vec3d feet{0, floor, 0};
+        for (int i = 0; i < 40; ++i) {
+            const Vec3d direction = normalized(Vec3d{1, look, 0.05 * std::sin(i * 1.3)});
+            const Hit hit = cast_ray(world.field(), feet + Vec3d{0, 1.5, 0}, direction, 4.5);
+            REQUIRE(hit.found);
+            const commands::Dig dig = tools::plan_blow(hit, direction, feet);
+            if (dig.cut == Cut::Passage) {
+                CHECK((dig.slope < 0) == (look < 0));
+                world.apply(dig);
+            }
+            clear(world, hit.position);
+            const double face = gap(world, feet + Vec3d{0, 0.9, 0}, {1, 0, 0});
+            if (face > 1.3) {
+                feet.x += 0.2;
+                feet.y = feet.y + 1.2 - gap(world, feet + Vec3d{0, 1.2, 0}, {0, -1, 0});
+            }
+        }
+        MESSAGE("наклон взгляда ", look, ": прошёл ", feet.x, " м, высота ", feet.y - floor);
+        CHECK(feet.x > 3);
+        CHECK(std::abs(feet.y - floor) > 1);
+        // Высота пола меняется равномерно, без ступенек.
+        const auto height = [&](double x) {
+            const double y = floor + (feet.y - floor) * x / feet.x + 0.9;
+            return y - gap(world, {x, y, 0}, {0, -1, 0});
+        };
+        const double slope = (height(feet.x - 0.5) - height(1.5)) / (feet.x - 2);
+        for (double x = 1.5; x < feet.x - 0.5; x += 0.1) {
+            CHECK(std::abs(height(x) - height(1.5) - slope * (x - 1.5)) < 0.09);
+        }
+    }
+}
+
+TEST_CASE("Край ямы сверху срезается целиком, козырька не остаётся") {
+    World world(1);
+    const double ground = world.field().natural_surface(0, 0);
+    const Vec3d feet{-3, world.field().natural_surface(-3, 0), 0};
+    for (int i = 0; i < 6; ++i) {
+        const Hit hit = cast_ray(world.field(), {0, ground + 1, 0}, {0, -1, 0}, 6);
+        world.apply(tools::plan_blow(hit, {0, -1, 0}, feet));
+    }
+    clear(world, {0, ground, 0});
+    const Vec3d eye{-0.4, ground + 0.3, 0};
+    const Vec3d direction = normalized(Vec3d{1, -1.0, 0});
+    for (int i = 0; i < 4; ++i) {
+        const Hit hit = cast_ray(world.field(), eye, direction, 5);
+        const commands::Dig dig = tools::plan_blow(hit, direction, feet);
+        if (dig.cut == Cut::Shave) {
+            world.apply(dig);
+        }
+    }
+    clear(world, {0, ground, 0});
+    const Hit wall = cast_ray(world.field(), {0, ground - 0.6, 0}, {1, 0, 0}, 4);
+    REQUIRE(wall.found);
+    CHECK(wall.position.x > 0.9);
+    CHECK_FALSE(cast_ray(world.field(), wall.position - Vec3d{0.1, 0, 0}, {0, 1, 0}, 4).found);
 }
 
 TEST_CASE("Откопанный со всех сторон кусок не висит в воздухе") {
     World world(1);
     const double ground = world.field().natural_surface(0, 0);
-    const auto dig = [&](double x, double y, double z) {
-        world.apply(commands::Dig{
-            {static_cast<Coord>(x * 256), static_cast<Coord>(y * 256), static_cast<Coord>(z * 256)},
-            {metres(-4), static_cast<Coord>(ground * 256), 0},
-            Cut::Pocket});
-    };
-    // Кольцо вокруг столба, потом столб подкапываем снизу.
-    for (double y = ground; y > ground - 2.4; y -= 0.3) {
+    const Vec3d feet{-6, ground, 0};
+    // Кольцевая яма вокруг столба, потом столб подкапываем снизу.
+    for (int layer = 0; layer < 14; ++layer) {
         for (int i = 0; i < 24; ++i) {
-            dig(1.2 * std::cos(i * 0.262), y, 1.2 * std::sin(i * 0.262));
+            const double x = 1.9 * std::cos(i * 0.262);
+            const double z = 1.9 * std::sin(i * 0.262);
+            const Hit hit = cast_ray(world.field(), {x, ground + 1, z}, {0, -1, 0}, 8);
+            if (hit.position.y > ground - 3.2) {
+                world.apply(tools::plan_blow(hit, {0, -1, 0}, feet));
+            }
         }
-        settle(world);
-        clear(world, {0, y, 0});
+        clear(world, {0, ground, 0});
     }
     CHECK(world.field().distance({0, ground - 1, 0}) < 0);
-    for (int i = -2; i <= 2; ++i) {
-        for (int j = -2; j <= 2; ++j) {
-            dig(i * 0.35, ground - 2.1, j * 0.35);
+    const Hit floor = cast_ray(world.field(), {-1.9, ground, 0}, {0, -1, 0}, 8);
+    for (int i = 0; i < 12; ++i) {
+        const double x = -1.0 + i * 0.25;
+        for (const double z : {-0.8, 0.0, 0.8}) {
+            world.apply(commands::Dig{
+                {static_cast<Coord>(x * 256), static_cast<Coord>((floor.position.y + 0.9) * 256),
+                 static_cast<Coord>(z * 256)},
+                {static_cast<Coord>(-1.9 * 256), static_cast<Coord>(floor.position.y * 256), 0},
+                Cut::Passage,
+                1024,
+                0});
         }
     }
     clear(world, {0, ground - 2, 0});

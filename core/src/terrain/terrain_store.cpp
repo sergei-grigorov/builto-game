@@ -222,10 +222,19 @@ void TerrainStore::recompute(Node key, const NodeBox& box) {
                 const std::uint64_t soft = soft_[at];
                 const std::int64_t excess =
                     unpack(soft, 0) - std::int64_t{kFullCell / 2} * kSoftWeights;
-                chunk.field[index] =
-                    changed_cells_[at] != 0
-                        ? static_cast<Density>(floor_div(excess * kScale, 64 * kSoftWeights))
-                        : chunk.dense[index];
+                if (changed_cells_[at] == 0) {
+                    chunk.field[index] = chunk.dense[index];
+                } else {
+                    auto value =
+                        static_cast<Density>(floor_div(excess * kScale, 64 * kSoftWeights));
+                    if (soft >> kFieldBits == 0) {
+                        // Ничего не насыпали - значит, земля могла только убыть: у края ямы трава
+                        // не поднимается.
+                        value = std::min(
+                            value, natural_density(natural_height(node.x, node.z), node.y));
+                    }
+                    chunk.field[index] = value;
+                }
                 chunk.loose_cover[index] = cover(unpack(soft, 1), 12);
                 chunk.made_cover[index] = cover(unpack(soft, 2), 40);
             }
