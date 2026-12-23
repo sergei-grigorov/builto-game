@@ -787,7 +787,7 @@ def build():
                     for q in range(16):
                         a = q * 2.4
                         w = 0.98 * math.sin(0.5 + (q % 5) * 0.5)
-                        m.ball([math.cos(a) * w * 1.12, 1.95 + 0.17 * (q % 6), math.sin(a) * w * 1.12], 0.075, 0xE0402A, k=1)
+                        m.ball([math.cos(a) * w * 1.12, 1.95 + 0.17 * (q % 6), math.sin(a) * w * 1.12], 0.075, 0xD8503A, k=1, kind=21)
                 out[f"{name}{v}_l{lod}"] = m
             if name not in ("cactus", "dead"):
                 out[f"{name}{v}_crown"] = fn(sd, 0, wood=False)

@@ -29,7 +29,8 @@ void fragment() {
 	vec2 nz = texture(noise_map, place.xz * 0.11 + place.y * 0.07).rg - 0.5;
 	float wide = texture(noise_map, place.xz * 0.013).r - 0.5;
 	// Уровень картинки считаем сами: на стыке слоёв у движка он скачет, и по краю бежит кайма.
-	float lod = log2(max(length(dFdx(place)), length(dFdy(place))) * (TILE * 1024.0));
+	float step_m = max(length(dFdx(place)), length(dFdy(place))); // метров на точку экрана
+	float lod = log2(step_m * (TILE * 1024.0));
 	float g = UV.x + nz.x * 0.10;
 	float px = max(fwidth(g), 0.0001);
 	float grass = clamp((g - 0.5) / px + 0.5, 0.0, 1.0);
@@ -50,7 +51,7 @@ void fragment() {
 		bool top = face.y + nz.y * 0.16 > 0.62;
 		float layer = rock ? 4.0 : sand ? 5.0 : heap ? 3.0 : top ? 1.0 : 2.0;
 		vec2 uv = place.xz;
-		if (face.y < 0.62) uv = abs(face.x) > abs(face.z) ? vec2(place.z, -place.y) : vec2(place.x, -place.y);
+		if (face.y < 0.62) uv = abs(face.x) + nz.x * 0.35 > abs(face.z) ? vec2(place.z, -place.y) : vec2(place.x, -place.y);
 		vec3 q = textureLod(ground, vec3(uv * TILE, layer), lod).rgb;
 		vec3 tint = heap && !rock && !sand ? vec3(1.0) : COLOR.rgb * 2.0;
 		if (rock) {
@@ -79,7 +80,7 @@ void fragment() {
 		c = mix(q, c, grass);
 	}
 	// Кант: тонкий мазок по краю травы, где толще, где тоньше.
-	float w = (0.55 + nz.y * 1.4) * px + 0.012;
+	float w = px * (0.45 + nz.y + 0.009 / max(step_m, 0.0005));
 	float line = clamp((w - abs(g - 0.5)) / px + 0.5, 0.0, 1.0) * step(0.02, UV.x) * step(UV.x, 0.995);
 	c *= mix(vec3(1.0), vec3(0.60, 0.46, 0.40), line * (1.0 - snowy) * clamp(1.6 - length(VERTEX) * 0.03, 0.0, 1.0));
 	// Под водой по дну бегут светлые прожилки.

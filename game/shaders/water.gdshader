@@ -71,8 +71,8 @@ void fragment() {
 			vec2 e2 = fract(q) - 0.5;
 			float rnd = fract(sin(dot(floor(q), vec2(12.71, 31.17))) * 4375.85);
 			float len = 0.12 + 0.20 * rnd;
-			float line = clamp(1.0 - (abs(e2.y + (rnd - 0.5) * 0.5) - 0.034 * (1.0 - abs(e2.x) / len)) * 30.0, 0.0, 1.0);
-			line *= step(abs(e2.x), len) * step(0.72, fract(rnd * 7.31)) * clamp((shore - 1.6) * 0.6, 0.0, 1.0) * clamp((75.0 - dist) * 0.022, 0.0, 1.0);
+			float line = clamp(1.0 - (abs(e2.y + 0.05 * sin(e2.x * 9.0) + (rnd - 0.5) * 0.5) - 0.034 * (1.0 - abs(e2.x) / len)) * 30.0, 0.0, 1.0);
+			line *= step(abs(e2.x), len) * step(0.72, fract(rnd * 7.31)) * clamp((shore - 1.6) * 0.6, 0.0, 1.0) * clamp((75.0 - dist) * 0.022, 0.0, 1.0) * clamp((dist - 5.0) * 0.16, 0.0, 1.0);
 			c = mix(c, vec3(0.93, 1.0, 0.97) * day, line * 0.85);
 			al = max(al, line);
 		}

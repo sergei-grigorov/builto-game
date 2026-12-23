@@ -21,6 +21,7 @@ var sun_from := Vector3.UP  # откуда светит
 var _shade: Shade
 var dive: Dive
 var _dive_was := 0.0
+var _dark := 0.0
 var _amb := Vector4(0.5, 0.5, 0.5, 0.0)
 var _dome: MeshInstance3D
 var _mat: ShaderMaterial
@@ -231,7 +232,7 @@ func _process(dt: float) -> void:
 		_apply()
 	_dome.global_position = cam
 	_shade.follow(cam, sun_from)
-	_amb.w = Glow.push(cam)
+	_amb.w = Glow.push(cam, _dark)
 	RenderingServer.global_shader_parameter_set("amb_light", _amb)
 	_drops.global_position = cam + Vector3(0, 8, 0)
 	_flakes.global_position = cam + Vector3(0, 6, 0)
@@ -318,6 +319,7 @@ func _apply() -> void:
 	else:
 		_cave = 0.0
 	_amb = Vector4(shade.x, shade.y, shade.z, _amb.w)
+	_dark = clampf(1.15 - (shade.y + sun.y) * 1.1, 0.0, 1.0)
 	sun += Vector3.ONE * _flash * 1.5
 	RenderingServer.global_shader_parameter_set("sun_light", Vector4(sun.x, sun.y, sun.z, 0.0))
 	var fl := fog_c.srgb_to_linear()
