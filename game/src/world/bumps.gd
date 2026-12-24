@@ -9,12 +9,15 @@ const REACH := 11.0  # дальше объём незаметно сходит �
 const CAVE := 7.0  # под землёй камень со всех сторон, поэтому ближе
 const FINE := 4  # на сколько делится сторона каменистого треугольника в полметра; у перекопанной земли сетка и так вдвое мельче
 const SOFT := 3  # то же для земли и песка: бугры у них крупнее
-const RIM := 8  # и у стены дома, где земля загибается к подошве
+const RIM := 6  # и у стены дома, где земля загибается к подошве
 const NEW := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT  # складка у стены
 
 var foot := Footing.new()
 var _land: Terrain
 var _wait := 0.0
+var _turn: Array = []  # куски, которые осталось обойти: по нескольку за кадр, чтобы не запинаться
+var _tiled: Dictionary = {}  # номер узла куска -> узел: у кого уже лежат мелкие клетки
+var _eye := Vector3.ZERO
 var _reach := -2.0
 var _flying: Dictionary = {}  # [номер сетки, клетка]
 var _done: Array = []
@@ -104,7 +107,7 @@ static func lay(mi: MeshInstance3D, tiles: Array) -> void:
 		mi.add_child(o)
 
 
-## Раз в четверть секунды: каким клеткам появиться, каким исчезнуть.
+## Раз в четверть секунды: каким клеткам появиться, каким исчезнуть. Сами куски обходит step.
 func tick(eye: Vector3) -> void:
 	_wait -= 0.25
 	if _wait < 0.0 and on():
@@ -123,15 +126,40 @@ func tick(eye: Vector3) -> void:
 	if r != _reach:
 		_reach = r
 		RenderingServer.global_shader_parameter_set("rock_near", maxf(r, 0.0))
-	for q: Dictionary in _land._chunks.values():
-		_around(q, eye, r)
-		for i: Vector3i in q.parts:
-			_around(q.parts[i], eye, r)
+	_eye = eye
+	if not _turn.is_empty():
+		return
+	var seen := {}
+	var c := Vector3i((eye / Terrain.CHUNK).floor())
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				var q: Dictionary = _land._chunks.get(c + Vector3i(x, y, z), {})
+				if q.is_empty():
+					continue
+				for p: Dictionary in [q] + (q.parts as Dictionary).values():
+					if p.mi != null:
+						seen[(p.mi as MeshInstance3D).get_instance_id()] = p.mi
+	for id: int in _tiled:
+		if is_instance_valid(_tiled[id]) and not seen.has(id):
+			seen[id] = _tiled[id]
+	_tiled.clear()
+	_turn = seen.values()
 
 
-func _around(q: Dictionary, eye: Vector3, r: float) -> void:
-	var mi: MeshInstance3D = q.mi
-	if mi == null or mi.mesh == null:
+## Каждый кадр: очередные куски, не дольше четверти миллисекунды.
+func step() -> void:
+	var began := Time.get_ticks_usec()
+	while not _turn.is_empty() and Time.get_ticks_usec() - began < 250:
+		var mi: Variant = _turn.pop_back()
+		if is_instance_valid(mi):
+			_around(mi, _eye, _reach)
+			if (mi as Node).get_child_count() > 0:
+				_tiled[(mi as Node).get_instance_id()] = mi
+
+
+func _around(mi: MeshInstance3D, eye: Vector3, r: float) -> void:
+	if mi.mesh == null:
 		return
 	var box := mi.mesh.get_aabb()
 	box.position += mi.position

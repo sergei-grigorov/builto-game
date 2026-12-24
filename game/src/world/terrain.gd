@@ -328,6 +328,7 @@ func _process(dt: float) -> void:
 		if _grass_wait < 0.0:
 			G.flora.refresh_grass(_grass_dirty.keys())
 			_grass_dirty.clear()
+	bumps.step()
 	_tick -= dt
 	if _tick < 0.0:
 		_tick = 0.25
