@@ -216,7 +216,7 @@ func _work(w: Dictionary) -> void:
 		for id: int in seen:
 			left += int(seen[id][0].down) + int(seen[id][0].up) if seen[id][0].leg == "stay" else 0
 		if i % 15 == 0:
-			print("    осталось ", left, " шаги шлюпок ", steps.keys(), " с ношей ", carried)
+			print("    осталось ", left, " ", seen.values().map(func(q: Array) -> String: return "%s: снять %d, подать %d" % [q[0].leg, int(q[0].down), int(q[0].up)]), " грузчиков ", (D._gangs.get(w.id, []) as Array).size(), " шаги шлюпок ", steps.keys(), " с ношей ", carried)
 			for n in D.tenders:
 				if is_instance_valid(n):
 					print("      шлюпка ", n._step, " тюков ", n.left, " занято ", n.claim, " до причала %.0f" % n.global_position.distance_to(n._quay()), " точек ", n._way.size())

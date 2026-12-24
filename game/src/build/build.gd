@@ -667,8 +667,9 @@ func _veil(k: Vector3i, on: bool) -> void:
 		(q[0] as Node3D).visible = on
 	for q: Dictionary in (r.get("forms", {}) as Dictionary).values():
 		for list: Array in (q.n as Dictionary).values():
-			for n: Node3D in list:
-				n.visible = on
+			for n: Variant in list:  # среди сеток лежит и подпись вида
+				if n is Node3D:
+					(n as Node3D).visible = on
 	for id: int in r.ids:
 		var p: Piece = parts[id]
 		if p.node:

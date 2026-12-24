@@ -1655,7 +1655,7 @@ static func _boat(far: bool) -> Shaped.Soup:
 	var all := Shaped.Soup.new()
 	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	for p: Build.Piece in Rowing.base():
-		if not Shaped.of(p.data) or p.data.form == "oars" or far and p.data.form in ["rib", "ballast", "bag"]:
+		if not Shaped.of(p.data) or p.data.form == "oars" or far and p.data.form in ["rib", "ballast", "bag", "lock", "grate"]:
 			continue
 		var s := Shaped.soup(p.item, p.size, p.data, true, far)
 		var t := turn * p.xf

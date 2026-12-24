@@ -96,6 +96,7 @@ func run(t: Node, seed_v: int) -> void:
 							print("    опоздал дом %d: %.0f м, раскрыто %d, есть %s, осталось %d" % [i, d, town.real.size(), town.real.has(i), town.real[i].todo.size() if town.real.has(i) else -1])
 					if int(l[6]) == 1 and d < 34.0 and not town.fine.has(i) and not (town.real.has(i) and town.real[i].get("seen", false)):
 						bad += 1
+						print("    упрощён дом %d: %.1f м, раскрыт %s" % [i, d, town.real.has(i)])
 				for id: String in _horizon()._homes:
 					for at: Vector3 in _horizon()._homes[id].spots:
 						if G.flat(at).distance_to(G.flat(q)) < 70.0 and not G.build.shown(at + Vector3(0, 1.0, 0)):

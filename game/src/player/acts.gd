@@ -203,7 +203,7 @@ func _scan() -> void:
 	var def := Items.get_def(id)
 	var kind := hand_kind()
 	var on := hit.get("collider") as Vehicle
-	var slope := Camp.look(id, from, dir, REACH, on if on else p.deck)
+	var slope := Camp.look(id, from, dir, REACH, on if on else p.deck if is_instance_valid(p.deck) else null)
 	if slope != Vector3.INF:
 		hit = {"position": slope, "normal": Vector3.UP, "collider": Camp.host if Camp.host else G.build._regions[Camp.aimed.rk].body, "shape": 0}
 		target = hit.collider

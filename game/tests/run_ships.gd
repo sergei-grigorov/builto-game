@@ -67,20 +67,13 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.0)
 		# Пробоина ниже воды.
 		var hit := Vector3.INF
-		var more := {}  # отсек -> место: за переборками судно держится на плаву, поэтому пробиваем каждый
 		for q in v.parts:
-			if q.data.get("form", "") != "skin" or int(q.data.side) != 1 or int(q.data.row) != 2:
-				continue
-			if float(q.data.at[0]) < 0.0 and float(q.data.at[1]) > -2.0:
+			if q.data.get("form", "") == "skin" and int(q.data.side) == 1 and int(q.data.row) == 2 and float(q.data.at[0]) < 0.0 and float(q.data.at[1]) > -2.0:
 				hit = v.global_transform * q.xf.origin
-			var at := v.global_transform * q.xf.origin
-			more[v.bilge.rooms.find(v.bilge.room_at(((v.global_transform * v.bilge._keel_xf(v)).affine_inverse() * at).x))] = at
 		var room := v._room
 		for q in v.parts.duplicate():
 			if q.data.get("form", "") == "skin":
 				Yard.breach(q, v, hit, 0.5 if L < 9.0 else 0.8)
-				for h: Vector3 in more.values() if L > 20.0 else []:
-					Yard.breach(q, v, h, 0.8)
 		await t.sec(0.6)
 		var out := (hit - v.global_position) * Vector3(1, 0, 1)
 		await Y._look(t, hit, out.normalized() * 3.2 + Vector3(0, 0.2, 0), "%s_hole" % name)
