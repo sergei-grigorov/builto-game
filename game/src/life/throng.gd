@@ -536,7 +536,7 @@ func _real(me: Vector3) -> void:
 
 ## Снова фигурка.
 func _fold(w: Walker) -> void:
-	if w.q and is_instance_valid(w.q) and w.q.brain == w.mind:
+	if w.q and is_instance_valid(w.q) and w.q.brain == w.mind and w.q.is_inside_tree():
 		w.at = w.q.global_position
 		w.yaw = w.q._yaw
 		if G.folk:

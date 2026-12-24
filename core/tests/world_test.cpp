@@ -451,3 +451,37 @@ TEST_CASE("Карта дёрна: на лугу трава, на дороге е
         w.pour({p.x, p.y + 0.6F, p.z}, 0.4F, M_DIRT);
     CHECK(!w.cobbles(cx, cz).empty());
 }
+
+TEST_CASE("Мягкий вид: в тундре снег лежит подушкой, а на горе под дёрном сразу камень") {
+    World w(7);
+    w.set_soft(true);
+    const Generator& g = w.gen();
+    int snow = 0, bare = 0;
+    for (int i = 0; i < 6000 && (snow == 0 || bare == 0); ++i) {
+        const float a = static_cast<float>(i) * 2.4F, r = std::sqrt(static_cast<float>(i)) * 38;
+        const float x = std::cos(a) * r, z = std::sin(a) * r;
+        const Column c = g.column(x, z);
+        const ChunkKey k{static_cast<std::int32_t>(std::floor(x / CHUNK)),
+                         static_cast<std::int32_t>(std::floor(c.height / CHUNK)),
+                         static_cast<std::int32_t>(std::floor(z / CHUNK))};
+        if (snow == 0 && c.temp < -0.5F && c.rock < 0.05F && c.height > 6 && c.height < 40) {
+            const MeshData m = w.build_chunk(k);
+            for (std::size_t v = 0; v * 2 < m.uv.size(); ++v)
+                snow += m.uv[v * 2] > 0.95F && m.uv2[v * 2 + 1] < -0.95F ? 1 : 0;
+            CHECK(snow > 0);
+        }
+        if (bare == 0 && c.rock > 0.9F && c.temp > 0 && c.lava < -900) {
+            const MeshData m = w.build_chunk(k);
+            int soil = 0;
+            for (std::size_t v = 0; v * 2 < m.uv.size(); ++v) {
+                const bool grass = m.uv[v * 2] > 0.5F, rock = m.uv[v * 2 + 1] > 0.5F;
+                bare += rock ? 1 : 0;
+                soil += !grass && !rock && m.uv2[v * 2] < 0.5F ? 1 : 0;
+            }
+            CHECK(bare > 0);
+            CHECK(soil * 20 < bare);
+        }
+    }
+    CHECK(snow > 0);
+    CHECK(bare > 0);
+}
