@@ -21,7 +21,9 @@ func run(t: Node, seed_v: int) -> void:
 	for q: Array in Blueprint.house("log", "thatch", 4.6, 4.2, 2.4, 0):
 		G.build.add(q[0], Transform3D(Basis.IDENTITY, o) * q[1], q[2], q[3], true)
 	await t.sec(1.0)
-	var n0 := G.build.parts.size()
+	# Рядом может стоять целая деревня: считаем только свой дом.
+	var home := func() -> Array: return G.build.parts.values().filter(func(q: Build.Piece) -> bool: return q.folk == 0 and G.flat(q.xf.origin - o).length() < 6.0)
+	var n0: int = home.call().size()
 	# Задняя стена без проёмов: рубим второй ряд снизу.
 	var wall: Array[Build.Piece] = []
 	for p: Build.Piece in G.build.parts.values():
@@ -44,7 +46,7 @@ func run(t: Node, seed_v: int) -> void:
 			break
 		await t.do("Прорубить")
 	t.ok(not G.build.parts.has(w.id), "бревно перерублено")
-	t.ok(G.build.parts.size() > n0 - 3 and G.build._doom.is_empty(), "от одного разруба стена стоит")
+	t.ok(home.call().size() > n0 - 3 and G.build._doom.is_empty(), "от одного разруба стена стоит")
 	await t.sec(0.3)
 	await t.shot("w_cut")
 	# Второй разруб рядом: обрубок выпадает.
@@ -78,8 +80,8 @@ func run(t: Node, seed_v: int) -> void:
 	await t.shot("w_fall")
 	await t.sec(4.0)
 	await t.shot("w_ruin")
-	print("    от дома осталось ", G.build.parts.size(), " из ", n0)
-	var solid := G.build.parts.values().filter(func(q: Build.Piece) -> bool: return q.fix == "" and q.size.x > 0.5).size()
+	print("    от дома осталось ", home.call().size(), " из ", n0)
+	var solid: int = home.call().filter(func(q: Build.Piece) -> bool: return q.fix == "" and q.size.x > 0.5).size()
 	t.ok(solid < n0 * 0.6, "дом развалился: стен и крыши осталось %d" % solid)
 	# Бревно на земле: зарубка и острые половины.
 	var at: Vector3 = t.ground(o.x - 9.0, o.z)
