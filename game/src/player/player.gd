@@ -438,15 +438,18 @@ func _stair(dt: float) -> void:
 	var m := Vector3(velocity.x, 0, velocity.z) * dt
 	if m.length() < 0.004:
 		return
-	var probe := m.normalized() * maxf(m.length(), 0.06)
-	if not test_move(global_transform, probe):
+	var to := m.normalized()
+	if not test_move(global_transform, to * maxf(m.length(), 0.06)):
 		return
-	for h: float in [0.22, 0.42, 0.56]:
-		var t := global_transform.translated(Vector3(0, h, 0))
-		if not test_move(global_transform, Vector3(0, h, 0)) and not test_move(t, probe):
+	# Место на ступени ищем в глубине, а не у самого края: на ребро круглый низ тела ложится косо, и лестница казалась бы стеной.
+	for far: float in [0.20, 0.06]:
+		for h: float in [0.22, 0.30, 0.42, 0.56]:
+			var t := global_transform.translated(Vector3(0, h, 0))
+			if test_move(global_transform, Vector3(0, h, 0)) or test_move(t, to * far):
+				continue
 			var k := KinematicCollision3D.new()
-			if test_move(t.translated(probe), Vector3(0, -h, 0), k) and k.get_normal().y > 0.7:
-				global_position.y += h + k.get_remainder().y * 0.0 - (h - k.get_travel().length()) * 0.0 - k.get_travel().length() + 0.02
+			if test_move(t.translated(to * far), Vector3(0, -h, 0), k) and k.get_normal().y > 0.7 and k.get_travel().length() < h - 0.01:
+				global_position.y += h - k.get_travel().length() + 0.02
 				return
 
 
