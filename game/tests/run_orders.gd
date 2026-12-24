@@ -125,7 +125,9 @@ func run(t: Node, seed_v: int) -> void:
 		print("    ", crew.command("go"), " ветер ", Vehicle.wind_dir())
 		for p in ship.rig.spars:
 			p.data.up = 0.0
-		for i in 8:
+		for i in 24:  # нос может смотреть прямо против ветра: сначала команда уваливает
+			if ship.global_position.distance_to(p0) > 8.0:
+				break
 			await t.sec(3.0)
 			var f: Array = ship.rig.force()
 			print("      v ", ship.linear_velocity.snapped(Vector3.ONE * 0.1), " сила ", (f[0] as Vector3).snapped(Vector3.ONE), " мель ", ship.stuck, " ветер ", Vehicle.wind_dir().snapped(Vector3.ONE * 0.01), " нос ", (-ship.global_basis.z).snapped(Vector3.ONE * 0.01), " паруса ", ship.rig.spars.map(func(p: Build.Piece) -> String: return "%.1f/%.1f" % [float(p.data.up), float(p.data.get("turn", 0.0))]))

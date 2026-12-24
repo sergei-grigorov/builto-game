@@ -112,7 +112,7 @@ func names() -> String:
 
 func has_act(n: String) -> int:
 	for i in P.acts.list.size():
-		if (P.acts.list[i].n as String).begins_with(n):
+		if (P.acts.list[i].n as String).begins_with(Lang.t(n)):
 			return i
 	return -1
 
