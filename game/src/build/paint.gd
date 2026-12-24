@@ -117,6 +117,8 @@ static func _fresh(q: Build.Piece, p: Build.Piece) -> void:
 	if Shaped.of(p.data):
 		p.data.ver = int(p.data.get("ver", 0)) + 1
 		p.view = null
+	if p.node is Machine:
+		(p.node as Machine).repaint()
 	if q.v:
 		q.v._dirty = true
 	elif p.node and p.data.has("poly"):

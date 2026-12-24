@@ -119,13 +119,14 @@ static func all(q: Build.Piece) -> Array:
 	if k.last:
 		var room := x + s.len() * 0.5 + 1.4
 		var L := snappedf(clampf(room, 1.6, 9.0), 0.1)
-		var h := (float(k.top) - float(k.deck) - 1.9) * (0.52 if t.size() > 1 else 0.8)
+		var by := boom_y(s, x, float(k.deck))
+		var h := maxf(1.2, (float(k.top) - by - 0.4) * (0.60 if t.size() > 1 else 0.8))
 		var p: Build.Piece = null
 		for o in rig.spars:
 			if o.fix == "boom" and int(o.data.get("mast", -1)) == rid:
 				p = o
 		out.append({"name": "Гик бизани", "sort": "Реи и паруса", "need": {"log": maxi(1, ceili(L / 4.2)), "rope": 1}, "done": p != null, "fn": func() -> void:
-			var at := sx * Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - float(k.th) * 0.5 - 0.05 - L * 0.5, float(k.deck) + 1.75, 0))
+			var at := sx * Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - float(k.th) * 0.5 - 0.05 - L * 0.5, by, 0))
 			rig.put("boom", at, Vector3(L, 0.13, 0.13), {"mast": rid, "rid": Rig.fresh(), "up": 0.0})})
 		out.append({"name": "Бизань с гафелем", "sort": "Паруса", "need": {"sailcloth": maxi(2, ceili(L * h * 0.8 * SAIL_K)), "log": 1, "rope": 1}, "done": p != null and p.data.has("sail"), "no": "" if p else "сначала гик", "fn": func() -> void:
 			p.data.sail = {"h": snappedf(h, 0.01), "n": maxi(2, ceili(L * h * 0.8 * SAIL_K)), "gaff": true}
@@ -150,6 +151,15 @@ static func all(q: Build.Piece) -> Array:
 		var had := s.other.any(func(o: Build.Piece) -> bool: return o.data.form == "flag" and not o.data.get("long", false))
 		out.append({"name": "Флаг на корме", "sort": "Прочее", "need": {"cloth": 3, "stick": 2}, "done": had, "fn": func() -> void: _fix(q, "plank", s.xf * Transform3D(Basis.IDENTITY, Vector3(float(st.x) + Shaped.fore(st, y) - 0.05, y + 1.2, 0)), Vector3(2.2, 2.4, 0.05), {"form": "flag", "keel": s.rid, "n": 1, "paint": "7a8045"})})
 	return out
+
+
+## Высота гика: над палубой с запасом на рост и выше борта и перил юта, над которыми он ходит.
+static func boom_y(s: Yard.Ship, x: float, deck: float) -> float:
+	var y := deck + 1.75
+	for st in s.stations:
+		if st.has("p") and float(st.x) < x:
+			y = maxf(y, minf(float(st.top[0]), float(st.top[1])) + Shaped.KEEL.x * 0.5 + 1.2)
+	return y
 
 
 static func _fix(q: Build.Piece, item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> void:

@@ -165,6 +165,12 @@ static func parts(name: String, stage := 3) -> Array:
 	if c.has("figure"):
 		var q := Fittings.plan_figure(s, c.figure)
 		out.append(_piece(c.figure, q.xf, q.size, q.data))
+	if L > 8.0:
+		for side: float in [1.0, -1.0] if L > 13.0 else [1.0]:
+			var at := Machine.edge(out, s, L * 0.30, side)
+			if at.y > -INF:
+				var kind := "anchor" if L > 13.0 else "anchor_wood"
+				out.append(_piece(kind, Transform3D(Basis(Vector3(side, 0, 0), Vector3.UP, Vector3(0, 0, side)), Vector3(L * 0.30, at.y + 0.02, at.z)), Machine.KINDS[kind].size, {"form": "mech", "keel": s.rid, "kind": kind, "h": 1.0, "k": 0.0, "big": snappedf(clampf(L / 15.0, 0.7, 1.9), 0.05)}))
 	var hx := -L * 0.5 + (1.4 if L > 9.0 else 1.7)
 	var helm := _piece("helm", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(hx, (top_deck.call(hx) as float) + 0.7, 0)), Vector3(0.5, 1.4, 0.3), {"rid": Rig.fresh()})
 	out.append(helm)
@@ -364,8 +370,9 @@ static func _spanker(out: Array, s: Yard.Ship, p: Build.Piece, deck: Callable) -
 	var dk: float = deck.call(x)
 	var top := p.xf.origin.y + p.size.x * 0.5
 	var l := clampf(x + s.len() * 0.5 + 1.4, 1.6, 9.0)
-	var h := (top - dk - 1.9) * 0.52
-	var boom := _piece("boom", Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - p.size.y * 0.5 - 0.05 - l * 0.5, dk + 1.75, 0)), Vector3(l, 0.13, 0.13), {"mast": p.data.rid, "rid": Rig.fresh(), "up": 1.0, "sheet": 0.4, "sail": {"h": snappedf(h, 0.01), "n": maxi(2, ceili(l * h * 0.8 * Rigging.SAIL_K)), "gaff": true}})
+	var by := Rigging.boom_y(s, x, dk)
+	var h := maxf(1.2, (top - by - 0.4) * 0.60)
+	var boom := _piece("boom", Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - p.size.y * 0.5 - 0.05 - l * 0.5, by, 0)), Vector3(l, 0.13, 0.13), {"mast": p.data.rid, "rid": Rig.fresh(), "up": 1.0, "sheet": 0.4, "sail": {"h": snappedf(h, 0.01), "n": maxi(2, ceili(l * h * 0.8 * Rigging.SAIL_K)), "gaff": true}})
 	out.append(boom)
 	for d in s.decks:
 		if absf(d.xf.origin.x - (x - l * 0.6)) < 1.0 and absf(d.xf.origin.z) < 1.0 and absf(float(d.data.y) + Shaped.KEEL.x * 0.5 - dk) < 0.3:

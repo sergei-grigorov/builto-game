@@ -115,6 +115,9 @@ func next(q: Person) -> Array:
 		return _clearing()
 	if q.role == "smith" and Folk.tier(v) < Folk.reach() and G.rng.randf() < 0.6:
 		return _forging(q)
+	var given := _given()
+	if not given.is_empty():
+		return given
 	var queue: Array = v.queue
 	if not queue.is_empty() and q.role in ["builder", "smith", "hunter"] and pile >= cost(queue[0]):
 		return _laying()
@@ -123,6 +126,33 @@ func next(q: Person) -> Array:
 		want = 9.0 if G.rng.randf() < 0.35 else 0.0  # запас впрок
 	if pile < want:
 		return _fetching(q)
+	return []
+
+
+## Брёвна, доски и камень, что игрок оставил у деревни: жители подбирают их и пускают на новый дом сверх своих планов.
+func _given() -> Array:
+	for n: Node in G.loose.get_children():
+		var b := n as LooseItem
+		if b == null or b.is_queued_for_deletion() or _taken.has(b.get_instance_id()) or b.linear_velocity.length() > 0.4:
+			continue
+		var worth: float = {"log": 1.0, "log_clean": 1.0, "log_birch": 1.0, "beam": 0.6, "plank": 0.18, "block": 0.25, "stone": 0.1, "adobe": 0.2, "bamboo": 0.4, "thatch": 0.2}.get(b.st.id, 0.0)
+		if worth <= 0.0 or b.global_position.distance_to(v.fire) > 30.0:
+			continue
+		var id := b.get_instance_id()
+		_taken[id] = true
+		var to := store()
+		return [{"go": b.global_position, "r": 1.3, "do": "lift", "t": 0.8, "face": b.global_position, "carry": "", "undo": func() -> void: _taken.erase(id), "fn": func() -> void:
+				_taken.erase(id)
+				if is_instance_valid(b) and not b.is_queued_for_deletion():
+					v.gift = float(v.get("gift", 0.0)) + worth * int(b.st.get("n", 1))
+					b.queue_free()},
+			{"go": to, "r": 1.8, "do": "drop", "t": 0.6, "face": to, "carry": "log", "fn": func() -> void:
+				pile += 1.5
+				G.snd.at("place_wood", to, -5.0)
+				if float(v.gift) >= Folk.GIFT and not v.get("extra", false):
+					v.extra = true
+					v.rep = int(v.rep) + 8
+					G.say("%s: из твоих брёвен строим ещё один дом. Спасибо!" % v.name, "ok")}]
 	return []
 
 

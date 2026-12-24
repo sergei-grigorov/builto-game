@@ -325,6 +325,10 @@ static func _builds() -> void:
 	_add("bale", "Тюк", 2.0, "build", {"st": 3})
 	for q: Array in [["galley_stone", "Камбуз из камня", 34.0, "stone"], ["galley_clay", "Камбуз из глины", 28.0, "stone"], ["galley_iron", "Железный камбуз", 30.0, "metal"]]:
 		_add(q[0], q[1], q[2], "home", {"st": 1, "part": {"stuff": q[3], "size": Galley.SIZE, "mesh": "p_plank", "ship": true}})
+	for id: String in Machine.KINDS:
+		if id == "anchor":
+			continue  # железный якорь - прежний предмет
+		_add(id, Machine.KINDS[id].name, {"mech_winch": 18.0, "davit": 22.0, "anchor_stone": 26.0, "anchor_wood": 24.0}.get(id, 36.0), "build", {"st": 1, "part": {"stuff": "wood", "size": Machine.KINDS[id].size, "mesh": "p_beam", "ship": id == "davit" or id.begins_with("anchor")}})
 	_add("hatchnet", "Сетка на люк", 24.0, "build", {"st": 1, "part": {"stuff": "cloth", "size": Vector3(1.4, 0.16, 1.2), "mesh": "p_beam", "ship": true}})
 	_part("lashed", "Груз", "wood", Vector3(1, 1, 1), "p_beam", {"hidden": true, "p": {"fix": "lashed", "real": true}})
 	_add("tile", "Обожжённая черепица", 1.2, "raw", {"st": 40})
@@ -371,6 +375,6 @@ static func _machines() -> void:
 	_add("pipe", "Труба", 1.2, "machine")
 	_fix("helm", "Штурвал", 7.0, Vector3(0.5, 1.4, 0.3))
 	_fix("sail", "Парус на мачте", 9.0, Vector3(0.18, 4.5, 0.18))
-	_fix("anchor", "Якорь", 20.0, Vector3(0.5, 0.65, 0.12), {"stuff": "metal"})
+	_fix("anchor", "Железный якорь", 20.0, Vector3(0.5, 0.65, 0.12), {"stuff": "metal"})
 	_fix("cannon", "Пушка", 60.0, Vector3(0.56, 0.6, 1.0), {"stuff": "metal"})
 	_fix("wheel", "Колесо", 6.0, Vector3(0.94, 0.94, 0.14))

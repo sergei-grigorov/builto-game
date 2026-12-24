@@ -107,11 +107,25 @@ const NEAR := 7.0
 
 
 ## Сколько есть под рукой: в рюкзаке и в кучах рядом. Стройка и оснастка берут материал прямо с земли.
-func have(id: String) -> int:
+func have(id: String, camp := true) -> int:
 	var n := count(id)
 	for q in _around(id):
 		n += int(q.st.get("n", 1))
+	if camp:
+		for s in _camps():
+			n += s.count(id)
 	return n
+
+
+## Лагеря отряда и команды, у запаса которых стоит игрок: материал оттуда можно брать в дело.
+func _camps() -> Array[Squad]:
+	var out: Array[Squad] = []
+	if G.folk == null:
+		return out
+	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
+		if s.depot != Vector3.INF and s.depot.distance_squared_to(G.player.global_position) < 100.0:
+			out.append(s)
+	return out
 
 
 func _around(id: String) -> Array[LooseItem]:
@@ -125,8 +139,8 @@ func _around(id: String) -> Array[LooseItem]:
 
 
 ## Взять n штук: сперва из кучи, потом из рюкзака.
-func spend(id: String, n: int) -> bool:
-	if have(id) < n:
+func spend(id: String, n: int, camp := true) -> bool:
+	if have(id, camp) < n:
 		return false
 	for q in _around(id):
 		if n <= 0:
@@ -136,6 +150,12 @@ func spend(id: String, n: int) -> bool:
 		n -= k
 		if int(q.st.n) <= 0:
 			q.queue_free()
+	if camp:
+		for s in _camps():
+			var k := mini(n, s.count(id))
+			if k > 0:
+				s.store[id] = s.count(id) - k
+				n -= k
 	return n <= 0 or take(id, n)
 
 

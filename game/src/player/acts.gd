@@ -225,6 +225,8 @@ func _scan() -> void:
 	var at: Vector3 = hit.get("position", from + dir * 2.0)
 	if hit.is_empty() or hit.collider.collision_layer & (G.LAYER_TERRAIN | G.LAYER_TREE):
 		it = G.flora.pick_near(at, 0.42)
+	if not G.folk.seas.ships.is_empty() or not G.folk.seas.beasts.is_empty():
+		_o_sea()
 	if wet != Vector3.INF:
 		_o_water(wet)
 	elif hit.is_empty():
@@ -1530,6 +1532,7 @@ func _o_piece(q: Build.Piece) -> void:
 			Paint.put(q, "")
 			G.snd.at("splash1", at, -8.0), true))
 	_o_ship_part(q)
+	Fouling.options(self, q)
 	var slip := Slip.hint(q)
 	if slip != "":
 		label = slip
@@ -1698,6 +1701,9 @@ func _o_ship_part(q: Build.Piece) -> void:
 				q.data.v = 3
 				Yard.touch()
 				G.say("Обводы: %s. %s" % [Yard.HULLS[q.data.hull], ["Шлюпке - круглая скула, большому судну - плоское днище", "Больше груза, медленнее ход", "Быстрее ход, меньше места", "Борта заваливаются внутрь: пузатый трюм и узкая палуба"][q.data.hull]], "ok")))
+	if form == "mech":
+		Machine.options(self, q)
+		return
 	if form == "galley":
 		Galley.options(self, q)
 		return
@@ -1781,6 +1787,17 @@ func _o_fixture(q: Build.Piece) -> void:
 	var b := p.bag
 	var id := hand_id()
 	match q.fix:
+		"table" when q.folk > 0 and Items.get_def(id).has("food"):
+			list.append(act("Положить на стол", id, "put", 0.5, func() -> void:
+				var v := G.folk.at(q.xf.origin, 70.0)
+				var good := float(Items.get_def(id).food.fill)
+				b.use_hand()
+				G.loose.drop({"id": id, "n": 1}, q.xf.origin + Vector3(G.rng.randf_range(-0.3, 0.3), q.size.y * 0.5 + 0.12, 0), Vector3.ZERO)
+				G.snd.at("place_wood", q.xf.origin, -6.0)
+				if not v.is_empty():
+					v.kind = minf(4.0, float(v.get("kind", 0.0)) + clampf(good / 45.0, 0.12, 0.8))
+					v.rep = int(v.rep) + 1
+					G.say("%s: хозяева рады угощению. Люди здесь охотнее пойдут с тобой" % v.name, "ok"), true))
 		"table" when q.v and Galley.of(q.v) != null and Galley.count(Galley.of(q.v)) > 0:
 			var g := Galley.of(q.v)
 			label = "Стол в кубрике: обед на %d" % Galley.count(g)
@@ -2206,6 +2223,26 @@ func strike(c: Creature) -> void:
 	G.player.bag.wear_hand()
 	if c.global_position.distance_to(G.player.global_position) < REACH + c.length() * 0.5:
 		c.hurt(dmg, G.player.global_position, G.player)
+
+
+## В открытом море: окликнуть торговца или метнуть копьё в морского гада.
+func _o_sea() -> void:
+	var s := G.folk.seas.hail()
+	if s and s.v != G.player.deck:
+		label = "Торговое судно"
+		list.append(act("Окликнуть", "@talk", "", 0.0, s.talk))
+	if hand_kind() == "spear":
+		for b in G.folk.seas.beasts:
+			if is_instance_valid(b):
+				var to := b.global_position - G.player.eye()
+				if to.length() < 22.0 and to.normalized().dot(G.player.look()) > 0.7:
+					label = b.title()
+					list.append(act("Метнуть копьё", hand_id(), "stab", 1.0, func() -> void:
+						var from := G.player.eye() + G.player.look() * 0.6
+						Shot.fire(from, G.player.look() * 26.0, "arrow", 55.0, G.player)
+						_tire(2.0)
+						G.player.bag.wear_hand()))
+					return
 
 
 func _o_vehicle(v: Vehicle) -> void:

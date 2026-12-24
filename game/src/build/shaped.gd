@@ -149,6 +149,14 @@ class Soup:
 	var uv2 := PackedVector2Array()
 	var marks := []  # [название части, с какой вершины]: каждую доску можно красить отдельно
 
+	func clear() -> void:
+		v.clear()
+		n.clear()
+		c.clear()
+		uv.clear()
+		uv2.clear()
+		marks.clear()
+
 	func mark(k: String) -> void:
 		marks.append([k, v.size()])
 
@@ -402,6 +410,8 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			Balcony.soup(s, data)
 		"galley":
 			Galley.soup(s, data)
+		"mech":
+			Machine.soup(s, data)
 		"flag":
 			_flag(s, size, data)
 		"cap":
@@ -836,6 +846,8 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out = Balcony.shapes(p.data)
 		"leaf":
 			out.append(Balcony.leaf(p.data))
+		"mech":
+			out = Machine.shapes(p.data)
 		"net", "hang", "flag", "cap":
 			pass  # по ним лезут, а не упираются
 		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley":
@@ -904,7 +916,7 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return 0.12
 		"slipway":
 			return 0.7
-		"galley", "leaf":
+		"galley", "leaf", "mech":
 			return 0.12
 		"balcony":
 			return 0.02 * float(data.get("n", 4))

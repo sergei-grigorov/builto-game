@@ -8,6 +8,9 @@ var vehicles: Node3D
 var sacks: Array[Sack] = []
 var known: Dictionary = {}  # какие вещи уже держал в руках
 var marks: Array = []
+const CELL := 48.0  # клетка исследованной земли на карте, м
+var seen: Dictionary = {}  # где побывал: Vector2i -> true
+var _seen_at := Vector2.INF
 var spawn := Vector3.ZERO
 var auto := false  # автопрогон
 var _load: ColorRect
@@ -255,6 +258,36 @@ func sleep(q: Build.Piece) -> void:
 		G.say("Утро. " + G.sky.date_text() if warm else "Ночь была холодной: разведи огонь", "ok" if warm else "bad"))
 
 
+## Открывать карту вокруг себя: на суше шагов на сто пятьдесят, с палубы и с высоты дальше.
+func explore() -> void:
+	var p := G.flat(G.player.global_position)
+	if p.distance_to(_seen_at) < 16.0:
+		return
+	_seen_at = p
+	var r := 150.0
+	if G.player.deck or G.player.vehicle:
+		r = 230.0
+	r += clampf(G.player.global_position.y - 6.0, 0.0, 60.0) * 2.0
+	var c := Vector2i((p / CELL).floor())
+	var n := ceili(r / CELL)
+	for x in range(-n, n + 1):
+		for y in range(-n, n + 1):
+			if Vector2(x, y).length() * CELL < r:
+				seen[c + Vector2i(x, y)] = true
+
+
+func been(p: Vector2) -> bool:
+	return seen.has(Vector2i((p / CELL).floor()))
+
+
+func _pack_seen() -> Array:
+	var out := []
+	for k: Vector2i in seen:
+		out.append(k.x)
+		out.append(k.y)
+	return out
+
+
 func save() -> Dictionary:
 	var v := []
 	for c: Node in vehicles.get_children():
@@ -264,7 +297,7 @@ func save() -> Dictionary:
 	for q in sacks:
 		if is_instance_valid(q):
 			s.append([G.arr(q.global_position), q.items])
-	return {"known": known, "marks": marks, "vehicles": v, "sacks": s, "spawn": G.arr(spawn)}
+	return {"known": known, "marks": marks, "seen": _pack_seen(), "vehicles": v, "sacks": s, "spawn": G.arr(spawn)}
 
 
 func _restore() -> void:
@@ -272,6 +305,9 @@ func _restore() -> void:
 	G.sky.restore(d.sky)
 	known = d.game.known
 	marks = d.game.marks
+	var sv: Array = d.game.get("seen", [])
+	for i in range(0, sv.size() - 1, 2):
+		seen[Vector2i(int(sv[i]), int(sv[i + 1]))] = true
 	spawn = G.vec(d.game.spawn)
 	G.flora.restore(d.flora)
 	G.folk.restore(d.folk)

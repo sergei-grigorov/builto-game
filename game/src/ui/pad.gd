@@ -75,6 +75,15 @@ func _bag_at() -> Vector2:
 	return Vector2(size.x - 54 - _safe.z, 160)
 
 
+## Кнопка приказов: видна, когда есть кому приказывать.
+func _order_at() -> Vector2:
+	return _bag_at() - Vector2(86, 0)
+
+
+func _has_men() -> bool:
+	return G.folk != null and (not G.folk.squad.mates.is_empty() or G.folk.fleet.crews().any(func(s: Squad) -> bool: return not s.mates.is_empty()))
+
+
 func _left_rect() -> Rect2:
 	return Rect2(Vector2(10 + _safe.x, 8), Kit.pic("hud_left").get_size() * LK)
 
@@ -111,6 +120,8 @@ func _what(p: Vector2) -> String:
 		return "crouch"
 	if p.distance_to(_bag_at()) < 40.0 or _left_rect().has_point(p):
 		return "bag"
+	if _has_men() and p.distance_to(_order_at()) < 40.0:
+		return "order"
 	if p.x < _left_rect().end.x + 250.0 and p.y < 96.0:
 		return "menu"
 	for i in 7:
@@ -163,6 +174,9 @@ func _touch(i: int, p: Vector2) -> void:
 			"bag":
 				_clear_fingers()
 				G.hud.open("bag")
+			"order":
+				_clear_fingers()
+				G.hud.open("squad")
 			"menu":
 				_clear_fingers()
 				G.hud.open("pause")
@@ -364,6 +378,8 @@ func _look_of(n: String) -> Array:
 			q.append(snappedf(clampf(_gauge.air[1] * 2.0, 0.0, 1.0), 0.1))
 			q.append(fmod(Time.get_ticks_msec() * 0.001, 0.8) < 0.4 if low else false)
 			q.append(_hold.has("bag"))
+			q.append(_has_men())
+			q.append(_hold.has("order"))
 			if p.bag.count("compass") > 0:
 				q.append(snappedf(p.yaw + (p.vehicle.global_basis.get_euler().y if p.vehicle else 0.0), 0.03))
 			return q
@@ -581,6 +597,10 @@ func _panels() -> void:
 	var bp := _bag_at()
 	Kit.put(_c, "round_on" if _hold.has("bag") else "round", bp, 0.37)
 	Kit.put(_c, "bag", bp, 0.36)
+	if _has_men():
+		var op := _order_at()
+		Kit.put(_c, "round_on" if _hold.has("order") else "round", op, 0.37)
+		Kit.icon(_c, "@talk", op, 44.0, Kit.BROWN)
 
 
 ## Дощечка с текстом посередине экрана, но не дальше свободного места free.

@@ -8,10 +8,14 @@ const CELL := 0.4
 var parts: Array[Build.Piece] = []  # xf - местное положение
 var water := 0.0  # кубометры в трюме
 var moored := false
+var led := false  # идёт в строю эскадры
+var _grip := 1.0  # держат ли якоря
 var _aground := 0.0
 var berth := Vector3.INF  # деревенское: сойдёт на воду - его подтянут сюда, к причалу, и поставят на якорь
 var sunk := false
 var folk := ""  # чьё судно: номер деревни, пусто - игрока
+var tow: Array = []  # путь, по которому судно ведут канатами
+var tow_slip := -1
 var foul := 0.0  # как обросло днище, от 0 до 1
 var lost := false
 var driven := false
@@ -108,6 +112,10 @@ static func from_pieces(use: Array[int], q: Build.Piece) -> Vehicle:
 		var p: Build.Piece = G.build.parts[id]
 		if p.data.has("poly") or p.folk > 0:
 			continue
+		if p.data.get("form", "") == "keel":
+			var sh := G.build.get_node_or_null("Shells%d" % int(p.data.get("rid", 0)))
+			if sh:
+				sh.queue_free()
 		var w := G.build._props(p).x
 		c += p.xf.origin * w
 		m += w
@@ -230,6 +238,9 @@ func _shape(p: Build.Piece) -> void:
 		shape_owner_add_shape(p.owner_id, s)
 	shape_owner_set_transform(p.owner_id, p.xf)
 	_owner[p.owner_id] = p
+	if p.data.get("form", "") == "mech":
+		p.node = Machine.make(p)
+		add_child(p.node)
 	if p.fix in ["lamp", "lashed"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
@@ -404,7 +415,7 @@ var stowed: Vehicle = null
 var _berth := Transform3D.IDENTITY
 
 
-func stow(on: Vehicle) -> void:
+func stow(on: Vehicle, quiet := false) -> void:
 	if on == null:
 		if stowed:
 			remove_collision_exception_with(stowed)
@@ -416,7 +427,8 @@ func stow(on: Vehicle) -> void:
 	add_collision_exception_with(on)
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	freeze = true
-	G.say("Лодка закреплена на палубе. Снять её можно тем же гаком", "ok")
+	if not quiet:
+		G.say("Лодка закреплена на палубе. Снять её можно тем же гаком", "ok")
 
 
 func still() -> bool:
@@ -602,8 +614,15 @@ func dock() -> void:
 	var t := global_transform
 	if G.player.deck == self:
 		G.player.deck = null
+	var keel := -1
 	for p in parts:
-		G.build.add(p.item, t * p.xf, p.size, p.data, true)
+		var id := G.build.add(p.item, t * p.xf, p.size, p.data, true)
+		if p.data.get("form", "") == "keel":
+			keel = id
+	if keel >= 0:
+		Yard.touch()
+		Fouling.ashore(G.build.parts[keel])
+	docked = true
 	lost = true
 	queue_free()
 
@@ -864,8 +883,10 @@ func _physics_process(dt: float) -> void:
 		if not rig.spars.is_empty():
 			_under_canvas()
 	if moored:
-		linear_velocity *= 1.0 - dt * 3.0
+		linear_velocity *= 1.0 - dt * 3.0 * maxf(0.12, _grip)
 		angular_velocity.y *= 1.0 - dt * 3.0
+		if _grip < 1.0 and _afloat:
+			apply_central_force(wind_dir() * (0.3 + G.sky.wind) * mass * 0.35 * (1.0 - _grip))
 	if not _wheels.is_empty() and not _afloat:
 		_rolling(dt)
 	if not driven:
@@ -880,9 +901,14 @@ func _physics_process(dt: float) -> void:
 	if _tick < 0.0:
 		_tick = 1.0
 		_storm()
+		_shoal()
+		_grip = Machine.grip(self)
+		Fouling.grow(self, 1.0)
 		_mast_strain()
 		_pressure()
 		_check_sunk()
+	if not tow.is_empty():
+		_warp_in(dt)
 	if berth != Vector3.INF and (_afloat or _aground > 0.0):
 		var to := (berth - global_position) * Vector3(1, 0, 1)
 		if to.length() < 1.2 or driven:
@@ -904,6 +930,41 @@ func _physics_process(dt: float) -> void:
 		for r in bilge.rooms:
 			r.water += dt * 0.8 * float(r.room) / _room
 		bilge.total(self)
+
+
+## Команда тянет судно канатами по фарватеру, а у стапеля - на полозья.
+func _warp_in(dt: float) -> void:
+	var to := ((tow[0] as Vector3) - global_position) * Vector3(1, 0, 1)
+	if to.length() < 3.0:
+		tow.pop_front()
+		if tow.is_empty():
+			G.say("Раз-два, взяли! Судно пошло на стапель", "ok")
+			haul_out()
+		return
+	var d := to.normalized()
+	moored = false
+	driven = false
+	apply_central_force((d * 2.4 - linear_velocity * Vector3(1, 0, 1)) * mass * 1.2)
+	# Днище цепляет дно: артель проволакивает судно.
+	_drag = _drag + dt if linear_velocity.length() < 0.35 else maxf(0.0, _drag - dt)
+	if _drag > 2.0:
+		global_position += d * dt * 1.4
+		if _drag > 14.0 or tow.size() == 1 and to.length() < _len * 0.5 + 4.0:
+			_drag = 0.0
+			tow.clear()
+			G.say("Раз-два, взяли! Судно пошло на стапель", "ok")
+			haul_out()
+			return
+	var turn := (-global_basis.z * Vector3(1, 0, 1)).normalized().signed_angle_to(d, Vector3.UP)
+	angular_velocity.y = lerpf(angular_velocity.y, clampf(turn, -1.0, 1.0) * 0.5, dt * 2.0)
+	_creak -= dt
+	if _creak < 0.0:
+		_creak = 2.4
+		G.snd.any("creak", 3, global_position, -2.0)
+
+
+var _creak := 0.0
+var _drag := 0.0
 
 
 ## Выталкивание по столбикам корпуса и по самому дереву. Возвращает долю погружения.
@@ -972,11 +1033,14 @@ func _buoy(dt: float) -> float:
 		var side_v := t.basis.x * v.dot(t.basis.x)
 		var fwd_v := fw * v.dot(fw)
 		var k := clampf(wet / maxf(0.2, mass / 1000.0), 0.0, 1.4)
-		apply_central_force(-side_v * mass * 1.5 * k - fwd_v * (mass * 0.10 + absf(v.dot(fw)) * 26.0 * _wide) * k - Vector3(0, v.y, 0) * mass * 1.9 * k)
+		apply_central_force(-side_v * mass * 1.5 * k - fwd_v * (mass * 0.10 * sqrt(4000.0 / maxf(mass, 4000.0)) + absf(v.dot(fw)) * 26.0 * _wide) * k - Vector3(0, v.y, 0) * mass * 1.9 * k)
 		angular_velocity *= 1.0 - minf(0.9, dt * 1.3 * k)
 		# Полный трюм: судно тяжелее на ходу и хуже слушается руля.
 		var heavy := clampf(water * 1000.0 / maxf(mass, 1.0), 0.0, 2.0)
 		apply_central_force(-fwd_v * mass * 0.10 * heavy * k)
+		if stuck:
+			linear_velocity *= 1.0 - minf(0.9, dt * 5.0)
+			angular_velocity.y *= 1.0 - minf(0.9, dt * 5.0)
 		if driven and not moored:
 			var sp := v.dot(fw)
 			apply_torque(Vector3.UP * -_steer * mass * _len * (0.10 + clampf(absf(sp), 0.0, 6.0) * 0.12) * signf(sp + 0.3) / (1.0 + heavy) * (1.0 if helm_link() == "" else 0.08))
@@ -999,7 +1063,12 @@ func _under_canvas() -> void:
 	var q := rig.force()
 	var f: Vector3 = q[0]
 	# Мало людей - паруса стоят хуже, обросло днище - вязнет ход.
-	var k := (lerpf(0.45, 1.0, G.folk.squad.pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
+	if led:
+		return  # ход держит капитан в строю
+	var c := G.folk.fleet.of(self)
+	var k := (lerpf(0.45, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
+	# У больших судов полотна тянут сильнее: иначе тридцать тонн под всеми парусами еле ползут.
+	k *= lerpf(1.0, 2.1, smoothstep(3000.0, 30000.0, mass))
 	apply_central_force(Vector3(f.x, 0, f.z) * k)
 	apply_torque(global_basis.z * -float(q[1]) * 0.55)
 
@@ -1151,6 +1220,43 @@ func _rolling(dt: float) -> void:
 			apply_central_force(fw * minf(pw, mass * 6.0) * throttle)
 
 
+var docked := false  # поставлено на стапель: это не гибель
+var stuck := false  # сидит на мели
+var _shallow := 0.0
+
+
+## Мель: у большого судна запас воды под килем считаем сами. Мелеет - предупреждаем, и есть время отвернуть; потом киль садится
+## в грунт, и ход пропадает, пока дно не подкопать.
+func _shoal() -> void:
+	if not _afloat or _len < 10.0 or bilge.keel_piece == null or hauling or not tow.is_empty():
+		stuck = false
+		return
+	var k := bilge.keel_piece
+	var low := (global_transform * k.xf * Vector3(0, -Shaped.KEEL.x * 0.5 - Shaped.deep(k.data, k.size.x), 0)).y
+	var room := 99.0
+	for x: float in [-0.42, -0.2, 0.0, 0.2, 0.42]:
+		var p := global_transform * k.xf * Vector3(k.size.x * x, 0, 0)
+		room = minf(room, low - (G.world.surface(p.x, p.z, low + 3.0) if G.terrain.loaded(p) else G.world.height(p.x, p.z)))
+	var mine := G.player.deck == self or G.player.vehicle == self
+	if room > 0.9:
+		_shallow = 0.0
+		if stuck:
+			stuck = false
+			G.say("Снялись с мели!", "ok")
+		return
+	if room > 0.12 and stuck:
+		stuck = false
+		G.say("Снялись с мели!", "ok")
+	if _shallow == 0.0 and mine and not moored:
+		G.say("Мелко! Под килем %s м. Отворачивай на глубину" % G.fmt(maxf(0.0, room)), "bad")
+		G.snd.any("creak", 3, global_position, 2.0)
+	_shallow += 1.0
+	if room < 0.05 and _shallow > 9.0 and not stuck and not moored:
+		stuck = true
+		if mine:
+			G.say("Сели на мель. Нырни и подкопай грунт под килем лопатой, судно всплывёт само", "bad")
+
+
 func _storm() -> void:
 	if not _afloat or lost:
 		return
@@ -1277,6 +1383,8 @@ func options(a: Acts) -> void:
 	a.list.append(Acts.act("На якорь" if not moored else "Поднять якорь", "anchor", "", 0.0, func() -> void:
 		moored = not moored
 		G.snd.at("metal", global_position)))
+	if G.folk.seas.open:
+		a.list.append(Acts.act("Обычный ход" if G.folk.seas.long else "Дальний ход", "compass", "", 0.0, func() -> void: G.folk.seas.toggle()))
 	var s := "%d км/ч" % int(linear_velocity.length() * 3.6)
 	if _sail > 0.0 or not rig.spars.is_empty():
 		var d := -global_basis.z
@@ -1294,7 +1402,7 @@ func save() -> Dictionary:
 		if p.nailed:
 			x.nail = true
 		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1)])
-	return {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "sunk": sunk, "folk": folk, "foul": snappedf(foul, 0.001), "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
+	return {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "sunk": sunk, "folk": folk,  "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
 
 
 static func restore(d: Dictionary) -> void:
@@ -1317,4 +1425,3 @@ static func restore(d: Dictionary) -> void:
 	v.moored = d.moored
 	v.sunk = d.sunk
 	v.folk = d.get("folk", "")
-	v.foul = float(d.get("foul", 0.0))

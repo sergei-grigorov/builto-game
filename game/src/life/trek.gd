@@ -142,29 +142,35 @@ func _drop(t: Dictionary) -> void:
 
 ## Лагерь: шалаш из козелков и лапника, рядом костёр.
 func _pitch(t: Dictionary, p: Vector3) -> void:
-	var ids: Array[int] = []
 	var yaw := float(int(t.id) % 60) * 0.1
 	var b := Transform3D(Basis(Vector3.UP, yaw), p + Vector3(2.4, 0, 0).rotated(Vector3.UP, yaw))
 	b.origin.y = G.world.top(b.origin.x, b.origin.z)
-	var ridge := 1.45
-	for x: float in [-1.25, 1.25]:
-		for e: float in [-1.0, 1.0]:
-			var foot := Vector3(x, -0.1, e * 0.95)
-			var top := Vector3(x, ridge + 0.12, -e * 0.08)
-			var ax := (top - foot).normalized()
-			ids.append(G.build.add("stick", b * Transform3D(Basis(ax, Vector3.RIGHT.cross(ax), Vector3.RIGHT), (foot + top) * 0.5), Vector3(foot.distance_to(top), 0.08, 0.08), {"folk": 1, "nail": true, "trek": 1}, true))
-	ids.append(G.build.add("stick", b * Transform3D(Basis.IDENTITY, Vector3(0, ridge, 0)), Vector3(2.9, 0.09, 0.09), {"folk": 1, "nail": true, "trek": 1}, true))
-	for e: float in [-1.0, 1.0]:
-		for i in 3:
-			var c := Vector3((i - 1) * 0.82, ridge * 0.5 + 0.05, e * 0.55)
-			var z := Vector3(0, ridge, -e * 0.95).normalized()
-			ids.append(G.build.add("bough_fir", b * Transform3D(Basis(z, z.cross(Vector3.RIGHT) * 1.0, Vector3.RIGHT).orthonormalized(), c), Vector3(1.75, Camp.BOUGH.y, 0.95), {"folk": 1, "nail": true, "trek": 1}, true))
+	var ids := shelter(b, {"folk": 1, "nail": true, "trek": 1})
 	var f := G.fires.make(p + Vector3(0, 0.02, 0), "campfire")
 	f.folk = true
 	f.fuel = 900.0
 	f.rebuild()
 	f.ignite()
 	_camps[t.id] = {"ids": ids, "fire": f, "at": p, "hut": b.origin}
+
+
+## Шалаш: два козелка, жердь и лапник скатами. Возвращает номера деталей.
+static func shelter(b: Transform3D, data: Dictionary) -> Array[int]:
+	var ids: Array[int] = []
+	var ridge := 1.45
+	for x: float in [-1.25, 1.25]:
+		for e: float in [-1.0, 1.0]:
+			var foot := Vector3(x, -0.1, e * 0.95)
+			var top := Vector3(x, ridge + 0.12, -e * 0.08)
+			var ax := (top - foot).normalized()
+			ids.append(G.build.add("stick", b * Transform3D(Basis(ax, Vector3.RIGHT.cross(ax), Vector3.RIGHT), (foot + top) * 0.5), Vector3(foot.distance_to(top), 0.08, 0.08), data.duplicate(), true))
+	ids.append(G.build.add("stick", b * Transform3D(Basis.IDENTITY, Vector3(0, ridge, 0)), Vector3(2.9, 0.09, 0.09), data.duplicate(), true))
+	for e: float in [-1.0, 1.0]:
+		for i in 3:
+			var c := Vector3((i - 1) * 0.82, ridge * 0.5 + 0.05, e * 0.55)
+			var z := Vector3(0, ridge, -e * 0.95).normalized()
+			ids.append(G.build.add("bough_fir", b * Transform3D(Basis(z, z.cross(Vector3.RIGHT) * 1.0, Vector3.RIGHT).orthonormalized(), c), Vector3(1.75, Camp.BOUGH.y, 0.95), data.duplicate(), true))
+	return ids
 
 
 func _strike(t: Dictionary) -> void:

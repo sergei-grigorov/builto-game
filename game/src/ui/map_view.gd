@@ -1,6 +1,7 @@
 class_name MapView
 extends Control
-## Карта: рельеф вокруг, деревни, дом, суда и метки. Тянуть пальцем, менять масштаб кнопками.
+## Карта мира: открыто только то, где побывал, остальное - чистый пергамент. Деревни, дом, суда и метки. Тянуть пальцем,
+## масштаб кнопками. Карта в рюкзаке показывает ещё и места окрестных деревень.
 
 const PX := 256
 
@@ -9,6 +10,9 @@ static var _cache: Dictionary = {}
 var _mpp := 3.0
 var _c := Vector2.ZERO
 var _wait := {}
+var _paper := false
+var _veil: ImageTexture
+var _veil_at := Rect2i()
 var _villages: Array[Dictionary] = []
 
 
@@ -16,13 +20,14 @@ func _ready() -> void:
 	_c = G.flat(G.player.global_position)
 	clip_contents = true
 	_villages = G.folk.around(G.player.global_position, 3)
+	_paper = G.player.bag.count("map") > 0
 	var v := VBoxContainer.new()
 	v.position = Vector2(14, 14)
 	v.add_theme_constant_override("separation", 8)
 	add_child(v)
 	for q: Array in [["+", 0.6], ["-", 1.7]]:
 		var b := Kit.button(q[0], func() -> void:
-			_mpp = clampf(_mpp * float(q[1]), 1.0, 12.0)
+			_mpp = clampf(_mpp * float(q[1]), 1.0, 48.0)
 			queue_redraw())
 		b.custom_minimum_size = Vector2(56, 56)
 		v.add_child(b)
@@ -45,7 +50,7 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _level() -> float:
-	return 2.0 if _mpp < 2.6 else 4.0 if _mpp < 5.2 else 8.0
+	return 2.0 if _mpp < 2.6 else 4.0 if _mpp < 5.2 else 8.0 if _mpp < 12.0 else 16.0 if _mpp < 24.0 else 32.0
 
 
 func _tile(l: float, k: Vector2i) -> Texture2D:
@@ -84,8 +89,11 @@ func _draw() -> void:
 			var t := _tile(l, Vector2i(x, z))
 			if t:
 				draw_texture_rect(t, Rect2(_to(Vector2(x, z) * s), Vector2(s, s) / _mpp + Vector2(0.5, 0.5)), false, Color(1.0, 0.96, 0.88))
+	_fog()
 	var f := Kit.font()
 	for v in _villages:
+		if not v.seen and not G.game.been(G.flat(v.p)) and not _paper:
+			continue
 		if not v.seen and G.flat(v.p).distance_to(G.flat(G.player.global_position)) > 700.0:
 			continue
 		var p := _to(G.flat(v.p))
@@ -125,6 +133,29 @@ func _draw() -> void:
 	var q := Vector2(size.x - 24 - bar / _mpp, size.y - 24)
 	draw_line(q, q + Vector2(bar / _mpp, 0), Kit.INK, 4.0)
 	draw_string(f, q - Vector2(0, 8), "%d м" % int(bar), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Kit.INK)
+
+
+## Неизведанное закрыто пергаментом с мягким краем.
+func _fog() -> void:
+	var cell: float = G.game.CELL
+	var a := Vector2i(((_c - size * 0.5 * _mpp) / cell).floor()) - Vector2i(2, 2)
+	var b := Vector2i(((_c + size * 0.5 * _mpp) / cell).ceil()) + Vector2i(2, 2)
+	var r := Rect2i(a, b - a)
+	if _veil == null or r != _veil_at:
+		_veil_at = r
+		var im := Image.create_empty(r.size.x, r.size.y, false, Image.FORMAT_RGBA8)
+		var paper := Color("d3c096")
+		for y in r.size.y:
+			for x in r.size.x:
+				var k := a + Vector2i(x, y)
+				# Лёгкая неровность, как у старой бумаги.
+				var g := 0.97 + 0.05 * float(hash([k.x >> 1, k.y >> 1]) % 100) / 100.0
+				var c := paper * g
+				c.a = 0.0 if G.game.seen.has(k) else 1.0
+				im.set_pixel(x, y, c)
+		_veil = ImageTexture.create_from_image(im)
+	texture_filter = TEXTURE_FILTER_LINEAR
+	draw_texture_rect(_veil, Rect2(_to(Vector2(a) * cell), Vector2(r.size) * cell / _mpp), false)
 
 
 func _tag(f: Font, p: Vector2, s: String) -> void:

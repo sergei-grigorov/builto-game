@@ -64,6 +64,32 @@ static func put(v: Vehicle, id: String, n: int) -> int:
 	return n
 
 
+## Поставить в трюм ещё один тюк: на самую нижнюю палубу, где есть место.
+static func more(v: Vehicle) -> bool:
+	var low := 1e9
+	var decks: Array[Build.Piece] = []
+	for p in v.parts:
+		if p.data.get("form", "") == "deck" or p.data.get("form", "") == "" and p.item in ["plank", "plank_dark"] and p.xf.basis.y.y > 0.95:
+			low = minf(low, p.xf.origin.y)
+			decks.append(p)
+	var size := Props.size("bale")
+	for p in decks:
+		if p.xf.origin.y > low + 0.5 or absf(p.xf.origin.z) > v._len * 0.34:
+			continue
+		var at := p.xf.origin + Vector3(0, size.y * 0.5 + 0.05, 0)
+		var free := true
+		for q in v.parts:
+			if q.fix != "" or q.item in ["mast", "beam"] or q.data.get("form", "") in ["galley", "balcony"]:
+				if (q.xf.origin - at).length() < 1.0:
+					free = false
+					break
+		if free:
+			v.attach("lashed", v.global_transform * Transform3D(Basis.IDENTITY, at), size, {"st": {"id": "bale", "n": 1, "load": []}, "ropes": 1})
+			_seen.erase(v.get_instance_id())
+			return true
+	return false
+
+
 static func food(v: Vehicle) -> int:
 	var n := 0
 	for id in Squad.EAT:
@@ -85,3 +111,11 @@ static func note(v: Vehicle) -> String:
 	if boxes(v).is_empty():
 		return "Тюков на борту нет: собери их и погрузи в трюм"
 	return "В трюме: " + (", ".join(a) if not a.is_empty() else "тюки пусты")
+
+
+## Взять до n штук; возвращает, сколько не хватило.
+static func take_many(v: Vehicle, id: String, n: int) -> int:
+	var k := mini(n, count(v, id))
+	if k > 0:
+		take(v, id, k)
+	return n - k

@@ -256,6 +256,9 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	b.shape_owner_set_transform(p.owner_id, p.xf)
 	r.map[p.owner_id] = p.id
 	r.dirty = true
+	if p.data.get("form", "") == "mech":
+		p.node = Machine.make(p)
+		add_child(p.node)
 	if p.fix in ["lamp", "lashed"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)

@@ -141,7 +141,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 					s.trims.append(p)
 				"bulk":
 					s.bulks.append(p)
-				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest", "balcony", "galley", "flag", "leaf", "cap":
+				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest", "balcony", "galley", "mech", "flag", "leaf", "cap":
 					s.other.append(p)
 				"deck":
 					s.decks.append(p)
@@ -317,7 +317,7 @@ static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 
 
 static func helps(id: String, t: Build.Piece) -> bool:
-	if id in ["keel", "slipway", "nest"] or Galley.KINDS.has(id):
+	if id in ["keel", "slipway", "nest"] or Galley.KINDS.has(id) or Machine.is_kind(id) and (id != "anchor" or ship_of(t) != null):
 		return true
 	if t == null or not (t.data.has("keel") or t.data.get("form", "") == "keel"):
 		return id in ["rib", "mast"]
@@ -332,6 +332,8 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 		return _plan_keel(st, hit, t, yaw + deg_to_rad(turn))
 	if st.id == "slipway":
 		return Fittings_dress(Fittings.plan_slip(hit, t, yaw + deg_to_rad(turn)), st.id)
+	if Machine.is_kind(st.id):
+		return Fittings_dress(Machine.plan(st, hit, t, yaw + deg_to_rad(turn)), st.id)
 	if Galley.KINDS.has(st.id):
 		return Fittings_dress(Galley.plan(st, hit, t, yaw + deg_to_rad(turn)), st.id)
 	var s := ship_of(t)

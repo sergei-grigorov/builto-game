@@ -88,14 +88,14 @@ func _menu() -> void:
 	if not who.kid and not who.guest and int(_v.rep) >= -20:
 		for sea: bool in [false, true]:
 			_acts.add_child(Kit.button("Позвать в команду судна" if sea else "Позвать в отряд", func() -> void:
-				var no := G.folk.squad.can_hire(who, sea)
+				var no := (G.folk.crew if sea else G.folk.squad).can_hire(who)
 				if no != "":
 					_text.text = no + "."
 					return
 				if not G.player.bag.take("coin", Squad.FEE):
 					_text.text = "Дома меня ждёт работа. Дай %d монет семье - и я с тобой." % Squad.FEE
 					return
-				G.folk.squad.hire(who, sea)
+				(G.folk.crew if sea else G.folk.squad).hire(who)
 				G.hud.close()))
 	_acts.add_child(Kit.button("Что слышно вокруг?", _rumor))
 	_acts.add_child(Kit.button("Пока", G.hud.close))

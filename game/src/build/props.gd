@@ -7,12 +7,14 @@ static var _all: Dictionary = {}
 
 
 static func has(id: String) -> bool:
-	return id in Fittings.FIGURES or id in ["brush", "brand", "slipway", "nest", "pallet", "bale", "pulley", "hook", "hatchnet", "galley_stone", "galley_clay", "galley_iron"]
+	return id in Fittings.FIGURES or id in ["brush", "brand", "slipway", "nest", "pallet", "bale", "pulley", "hook", "hatchnet", "galley_stone", "galley_clay", "galley_iron"] or Machine.is_kind(id) and id != "anchor"
 
 
 static func size(id: String) -> Vector3:
 	if id in Fittings.FIGURES:
 		return Vector3(0.8, 1.3, 0.5)
+	if Machine.is_kind(id):
+		return {"mech_lift": Vector3(2.9, 5.6, 2.9), "mech_gate": Vector3(3.9, 6.3, 0.6), "mech_bridge": Vector3(3.3, 3.8, 1.8), "mech_rope": Vector3(3.0, 5.2, 1.8), "mech_winch": Vector3(1.3, 1.3, 0.8), "davit": Vector3(3.0, 1.0, 0.5), "anchor_stone": Vector3(2.0, 1.8, 1.8), "anchor_wood": Vector3(2.0, 2.2, 2.0)}[id] * 0.25
 	return {"brand": Vector3(0.05, 0.62, 0.05), "brush": Vector3(0.09, 0.62, 0.09), "slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "galley_stone": Galley.SIZE, "galley_clay": Galley.SIZE, "galley_iron": Galley.SIZE, "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
 
 
@@ -48,6 +50,8 @@ static func mesh(id: String) -> ArrayMesh:
 				bar(s, Vector3(0.01, 0.11, 0), Vector3(0, 0.30, 0), 0.022, 0.022, Color(0.17, 0.14, 0.14), 0.0)
 			"galley_stone", "galley_clay", "galley_iron":
 				Galley.soup(s, {"kind": id, "meals": {}})
+			"mech_lift", "mech_gate", "mech_bridge", "mech_rope", "mech_winch", "davit", "anchor_stone", "anchor_wood":
+				Machine.small(s, id)
 			"bale":
 				_bale(s)
 			"pulley":

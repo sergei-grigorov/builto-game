@@ -158,7 +158,16 @@ static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
 			if not is_instance_valid(box.n):
 				var node := Node3D.new()
 				G.loose.get_parent().add_child(node)
-				show(st, node)
+				if n > 0:
+					show(st, node)
+				else:
+					# Без брёвен - шлюпка.
+					var m := MeshInstance3D.new()
+					m.mesh = Squad.boat_mesh()
+					m.material_override = G.mat("solid")
+					m.rotation.y = -PI * 0.5
+					Shade.cast(m, true)
+					node.add_child(m)
 				box.n = node
 				G.snd.any("splash", 3, a, -4.0)
 			box.k = float(box.k) + dt * 1.9 / a.distance_to(b)
@@ -168,7 +177,7 @@ static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
 			var x := (b - a) * Vector3(1, 0, 1)
 			x = x.normalized()
 			(box.n as Node3D).global_transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), p)
-			q.global_position = p + Vector3(0, 0.16, 0) - x * 1.1
+			q.global_position = p + (Vector3(0, 0.16, 0) - x * 1.1 if n > 0 else Vector3(0, 0.30, 0) - x * 0.3)
 			q.velocity = Vector3.ZERO
 			q._yaw = atan2(-x.x, -x.z)
 			if float(box.k) >= 1.0:

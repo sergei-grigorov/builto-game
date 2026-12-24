@@ -27,6 +27,9 @@ var feud := Feud.new()
 var war := War.new()
 var trek := Trek.new()
 var squad := Squad.new()
+var crew := Squad.new(true)
+var fleet := Flotilla.new()
+var seas := Seas.new()
 var era: Dictionary = {}  # что уже умеет сам игрок: деревни не обгоняют его
 
 
@@ -66,15 +69,17 @@ static func price(id: String) -> int:
 
 
 ## Где стояла бы деревня в этой клетке мира. Одинаково при одном сиде.
-func site(c: Vector2i) -> Dictionary:
-	var k := "%d,%d" % [c.x, c.y]
+## У новых миров деревни жмутся к рекам и открытым местам: вдоль русла в клетке бывает и вторая, в глухом лесу их почти нет.
+func site(c: Vector2i, second := false) -> Dictionary:
+	var k := "%d,%d" % [c.x, c.y] + ("r" if second else "")
 	if villages.has(k):
 		return villages[k]
 	if _none.has(k):
 		return {}
 	var r := RandomNumberGenerator.new()
-	r.seed = hash([G.seed_value, c.x, c.y, 77])
-	if r.randf() < 0.12:
+	r.seed = hash([G.seed_value, c.x, c.y, 77 if not second else 78])
+	var near := G.rules >= 3
+	if r.randf() < 0.12 and not near:
 		_none[k] = true
 		return {}
 	var best := {}
@@ -94,18 +99,51 @@ func site(c: Vector2i) -> Dictionary:
 				hi = maxf(hi, h)
 		if lo < 0.8:
 			continue
-		if hi - lo < bs:
-			bs = hi - lo
+		var cost := hi - lo
+		if near:
+			var by := _by_river(x, z)
+			if second and not by or second and G.flat(site(c).get("p", Vector3.INF)).distance_to(Vector2(x, z)) < 150.0:
+				continue
+			# У реки селятся охотнее, в чаще - почти никогда.
+			cost += (0.0 if by else 2.2) + (3.0 if q.biome in [3, 4, 8] and not by else 0.0)
+		if cost < bs:
+			bs = cost
 			best = {"x": x, "z": z, "b": q.biome, "y": q.height}
-	if best.is_empty() or bs > 7.0:
+	if near and not best.is_empty() and best.b in [3, 4, 8] and not _by_river(best.x, best.z) and r.randf() < 0.62:
+		best = {}  # глухой лес
+	if best.is_empty() or bs > (7.0 if not near else 8.0):
 		_none[k] = true
 		return {}
 	var st: String = {2: "wood", 3: "wood", 4: "wood", 5: "tent", 6: "adobe", 7: "adobe", 8: "stilt", 9: "stone"}.get(int(best.b), "wood")
 	if st == "wood" and r.randf() < 0.3 and best.b == 2:
 		st = "stone"
 	var v := {"id": k, "p": Vector3(best.x, best.y, best.z), "style": st, "name": PLACES[r.randi() % PLACES.size()], "pop": 3 + r.randi() % 2, "done": [], "plots": [], "knows": {}, "rep": 0, "born": false, "work": 0.0, "last": G.sky.time, "queue": [], "fire": Vector3(best.x, best.y, best.z), "seen": false, "stock": {}, "coins": 60 + r.randi() % 80, "quest": {}, "stock_day": -1, "a0": r.randf() * TAU}
+	if near and G.flat(v.p).length() > 1500.0 and _islet(v.p):
+		# Дикий остров: люди живут просто и ничего не слышали о большой земле, пока не подсмотрят у игрока.
+		v.wild = true
+		v.name = ["Остров Рифов", "Остров Черепах", "Остров Пальм", "Остров Ветров", "Дымный остров", "Остров Раковин", "Остров Туманов", "Акулий остров"][r.randi() % 8]
+		v.style = "stilt" if best.b in [7, 8, 6, 1] else "tent"
+		v.pop = 4 + r.randi() % 4
 	villages[k] = v
 	return v
+
+
+## Есть ли рядом река, по которой можно ходить.
+func _by_river(x: float, z: float) -> bool:
+	for a in 8:
+		for d: float in [45.0, 85.0]:
+			if float(G.world.column(x + cos(a * TAU / 8.0) * d, z + sin(a * TAU / 8.0) * d).river) > 0.5:
+				return true
+	return false
+
+
+## Маленький остров: вокруг почти сплошь море.
+func _islet(p: Vector3) -> bool:
+	var land := 0
+	for a in 12:
+		for d: float in [380.0, 620.0]:
+			land += 1 if G.world.height(p.x + cos(a * TAU / 12.0) * d, p.z + sin(a * TAU / 12.0) * d) > 0.0 else 0
+	return land < 7
 
 
 func inside(p: Vector3, r: float) -> bool:
@@ -131,8 +169,22 @@ func around(p: Vector3, n: int) -> Array[Dictionary]:
 			var v := site(c + Vector2i(dx, dz))
 			if not v.is_empty():
 				out.append(v)
+			if G.rules >= 3:
+				var w := site(c + Vector2i(dx, dz), true)
+				if not w.is_empty():
+					out.append(w)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.p.distance_to(p) < b.p.distance_to(p))
 	return out
+
+
+func _physics_process(dt: float) -> void:
+	if G.player and G.player.active:
+		fleet.sail(dt)
+
+
+func _enter_tree() -> void:
+	if seas.get_parent() == null:
+		add_child(seas)
 
 
 func _process(dt: float) -> void:
@@ -144,6 +196,8 @@ func _process(dt: float) -> void:
 	war.tick(dt)
 	trek.tick(dt)
 	squad.tick(dt)
+	crew.tick(dt)
+	fleet.tick(dt)
 	if _bt < 0.0:
 		_bt = 0.9
 		_build_step()
@@ -151,6 +205,7 @@ func _process(dt: float) -> void:
 		return
 	_t = 1.0
 	var p := G.player.global_position
+	G.game.explore()
 	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
@@ -294,7 +349,17 @@ func _kin(v: Dictionary, dt: float) -> void:
 			if _live.has(v.id):
 				G.say("%s: ещё один ребёнок вырос" % v.name)
 	if int(v.pop) + kids.size() < mini(homes(v) * 3, 26) and int(v.pop) > 1:
-		v.cradle = float(v.get("cradle", 0.0)) + dt * (0.6 + 0.12 * int(v.pop))
+		# Чем больше пустых домов, тем охотнее заводят детей, а в совсем просторную деревню перебираются и чужие семьи.
+		var free := mini(homes(v) * 3, 26) - int(v.pop) - kids.size()
+		v.cradle = float(v.get("cradle", 0.0)) + dt * (0.6 + 0.12 * int(v.pop)) * (1.0 + 0.35 * free)
+		if free >= 4:
+			v.moved = float(v.get("moved", 0.0)) + dt * 0.5
+			if float(v.moved) > 1.0:
+				v.moved = 0.0
+				v.pop = int(v.pop) + 2
+				if _live.has(v.id):
+					G.say("%s: в пустой дом въехала семья" % v.name, "ok")
+					_people(v)
 		if float(v.cradle) > 0.9:
 			v.cradle = 0.0
 			kids.append(G.sky.time)
@@ -324,7 +389,15 @@ func built(v: Dictionary) -> void:
 	G.snd.at("nail", v.fire, -6.0)
 
 
+const GIFT := 10.0  # столько брёвен нужно подарить на дом вне очереди
+
+
 func _next_kind(v: Dictionary) -> String:
+	if v.get("extra", false) and (v.done as Array).size() > 1:
+		v.extra = false
+		v.gift = float(v.gift) - GIFT
+		v.bonus = int(v.get("bonus", 0)) + 1
+		return "house"
 	var n := {}
 	for k: String in v.done:
 		n[k] = int(n.get(k, 0)) + 1
@@ -336,6 +409,7 @@ func _next_kind(v: Dictionary) -> String:
 	var i := 0
 	for q: String in v.done:
 		i += 0 if FLEET.has(q) else 1
+	i = maxi(0, i - int(v.get("bonus", 0)))  # подаренные дома очередь не сдвигают
 	if i >= plan.size():
 		return _town(v, i - plan.size())
 	var k := plan[i]
@@ -366,6 +440,8 @@ func saw_ship(v: Vehicle) -> void:
 
 func _fleet_next(v: Dictionary) -> String:
 	var done: Array = v.done
+	if v.get("wild", false) and not v.knows.has("ship"):
+		return ""
 	if not era.has("ship") or done.size() < 5 or v.get("no_ships", false) or FLEET.has(done[-1]) or not _shore(v):
 		return ""
 	if not done.has("pier"):
@@ -382,6 +458,8 @@ const TOWN: Array[String] = ["market", "annex", "rebuild", "rich", "annex", "hal
 
 
 func _town(v: Dictionary, i: int) -> String:
+	if v.get("wild", false) and (v.knows as Dictionary).size() < 4:
+		return ""
 	if era.size() < 3 or int(v.pop) < 9 or i >= TOWN.size():
 		return ""
 	if not v.get("town", false):
@@ -1126,7 +1204,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_squad": squad.save()}
+	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -1155,6 +1233,10 @@ func restore(d: Dictionary) -> void:
 	trek.restore(d.get("_trek", []))
 	squad.restore(d.get("_squad", {}))
 	d.erase("_squad")
+	crew.restore(d.get("_crew", {}))
+	d.erase("_crew")
+	fleet.restore(d.get("_fleet", {}))
+	d.erase("_fleet")
 	d.erase("_war")
 	d.erase("_trek")
 	for k: String in d:

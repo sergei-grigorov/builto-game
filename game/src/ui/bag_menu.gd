@@ -75,7 +75,7 @@ func _show(t: String) -> void:
 
 
 static func _has_map() -> bool:
-	return G.player.bag.count("map") > 0
+	return true
 
 
 func _panel(l: float, r: float) -> PanelContainer:
