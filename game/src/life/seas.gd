@@ -160,7 +160,7 @@ func meet(v: Vehicle, what := "") -> void:
 static func loot() -> Dictionary:
 	var pool := [["cloth", 12], ["rope", 14], ["meat_smoked", 8], ["gunpowder", 10], ["coin", 30], ["ingot_iron", 6], ["salt", 10], ["sailcloth", 14], ["coal", 14], ["glass", 8], ["ingot_gold", 2], ["bread", 10]]
 	pool.shuffle()
-	var st := {"id": "bale", "n": 1, "load": []}
+	var st := {"id": ["bale", "crate", "trunk", "keg"][G.rng.randi() % 4], "n": 1, "load": []}
 	for q: Array in pool.slice(0, 3):
 		if Items.has(q[0]):
 			(st.load as Array).append({"id": q[0], "n": maxi(1, int(q[1] * G.rng.randf_range(0.5, 1.2)))})

@@ -1540,6 +1540,9 @@ func _o_piece(q: Build.Piece) -> void:
 			list.append(act("Выбить подпорку", id, "strike", 0.7, func() -> void:
 				G.snd.at("crack", at)
 				G.build.knock(q.id, p.look() * 1.5)))
+	if q.data.has("camp_box"):
+		Squad.box_options(self, q)
+		return
 	if q.fix == "lashed":
 		label = "Привязано: %s, %d кг" % [Items.title(q.data.st.id).to_lower(), int(Cargo.weight(q.data.st))]
 		list.append(act("Отвязать", "rope", "take", 0.6, func() -> void: Cargo.untie(q)))

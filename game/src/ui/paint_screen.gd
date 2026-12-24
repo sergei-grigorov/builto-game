@@ -57,6 +57,11 @@ static func stock(group: int) -> int:
 	return n
 
 
+## Готовая краска этого цвета в горшочках: своя или из запаса лагеря рядом.
+static func pots(c: String) -> int:
+	return G.player.bag.have("paint_" + c)
+
+
 func _show() -> void:
 	Kit.clear(_list)
 	for i in Paint.GROUPS.size():
@@ -69,19 +74,27 @@ func _show() -> void:
 		for q: Array in g[2]:
 			var b := Button.new()
 			b.custom_minimum_size = Vector2(62, 50)
-			b.disabled = n <= 0
+			var ready := pots(str(q[0]))
+			b.disabled = n <= 0 and ready <= 0
+			if ready > 0:
+				b.text = str(ready)
+				b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			b.pressed.connect(func() -> void:
 				pick = q[0]
 				_group = i
 				_show())
 			var s := ColorRect.new()
 			s.color = Color(str(q[0]))
-			if n <= 0:
+			if n <= 0 and ready <= 0:
 				s.color.a = 0.35
 			var m := 4 if pick == q[0] else 9
 			s.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, m)
 			s.mouse_filter = MOUSE_FILTER_IGNORE
 			b.add_child(s)
+			if ready > 0:
+				var t := Kit.label(str(ready), 15, Kit.IV if s.color.get_luminance() < 0.5 else Kit.INK)
+				t.position = Vector2(14, 12)
+				b.add_child(t)
 			row.add_child(b)
 	_mix.color = Color(pick) if pick != "" else Color(0.35, 0.27, 0.2)
 	_name.text = "Выбери цвет. Трава даёт жёлтые, оливковые и рыжие, зола и уголь - серые и чёрные" if pick == "" else "Краска %s, хватит на %d частей" % [Paint.name_of(_mix.color), measures() * Paint.DROP]
@@ -90,7 +103,7 @@ func _show() -> void:
 
 ## Берём сразу до трёх мер, чтобы не бегать к куче за каждой доской.
 func measures() -> int:
-	return mini(3, stock(_group)) if _group >= 0 else 0
+	return mini(3, maxi(pots(pick), stock(_group))) if _group >= 0 else 0
 
 
 func _take() -> void:
@@ -101,6 +114,11 @@ func _take() -> void:
 		return
 	var left := measures()
 	h.x = left * Paint.DROP
+	if pots(pick) > 0:
+		left = mini(left, pots(pick))
+		h.x = left * Paint.DROP
+		bag.spend("paint_" + pick, left)
+		left = 0
 	for id: String in Paint.GROUPS[_group][1]:
 		var n := mini(left, bag.have(id)) if Items.has(id) else 0
 		if n > 0:

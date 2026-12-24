@@ -301,7 +301,18 @@ func _land_orders(ship: Vehicle) -> void:
 ## Материалы впрок: сколько штук и на каком месте складывать.
 func _making() -> void:
 	_box.add_child(Kit.wrap("Сложат там, куда ты смотришь. Материал из этого запаса ты берёшь в дело сам, когда стоишь рядом.", 16, Color(Kit.IV, 0.8)))
-	for q: Array in [["log", 20], ["beam", 20], ["plank", 60], ["rope", 20], ["cloth", 20], ["sailcloth", 30], ["stone", 40], ["wedge", 60], ["stick", 40], ["firewood", 30], ["food", 30], ["arrow", 32], ["bale", 4]]:
+	var tabs := []
+	for i in GOODS.size():
+		tabs.append([GOODS[i][0], func() -> void:
+			_goods = i
+			_show(), i == _goods])
+	_rows("", tabs, 5)
+	var list: Array = GOODS[_goods][1].duplicate()
+	if _goods == GOODS.size() - 1:
+		for g: Array in Paint.GROUPS:
+			for c: Array in g[2]:
+				list.append(["paint_" + str(c[0]), 4])
+	for q: Array in list:
 		var id: String = q[0]
 		var n := int(_many.get(id, q[1]))
 		var h := HBoxContainer.new()
@@ -347,6 +358,16 @@ func _mining() -> void:
 		list.append([Mine.ORES[id], func() -> void: _say(Mine.start(_s, id, n))])
 	_rows("Что искать", list)
 	_back()
+
+
+const GOODS: Array = [
+	["Дерево", [["log", 20], ["beam", 20], ["plank", 60], ["stick", 40], ["wedge", 60], ["firewood", 30], ["charcoal", 20], ["resin", 6]]],
+	["Камень, земля", [["stone", 40], ["block", 20], ["clay", 30], ["sand", 30], ["gravel", 20], ["dirt", 30], ["lime", 12], ["mortar", 20], ["flint", 10]]],
+	["Ткань, снасти", [["fiber", 60], ["rope", 20], ["cloth", 20], ["sailcloth", 30], ["ropeladder", 2], ["pulley", 4], ["sandbag", 10], ["bale", 4]]],
+	["Еда, оружие, тара", [["food", 30], ["arrow", 32], ["gunpowder", 12], ["crate", 4], ["trunk", 2], ["keg", 4], ["brush", 2]]],
+	["Краски", []],
+]
+var _goods := 0
 
 
 ## Крупное из брёвен и верфь под судно нужного размера.

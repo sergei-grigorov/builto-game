@@ -213,11 +213,7 @@ func _out() -> void:
 
 ## Груз из шлюпки в трюм.
 func _unload(to: Squad) -> void:
-	var left := Hold.put(to.vessel, errand.id, int(errand.n))
-	for i in 4:
-		if left <= 0 or not Hold.more(to.vessel):
-			break
-		left = Hold.put(to.vessel, errand.id, left)
+	var left := Hold.stow(to.vessel, errand.id, int(errand.n))
 	if left > 0:
 		to.add(errand.id, left)
 	G.say("«%s»: приняли груз, %s, %d" % [G.folk.fleet.title(to), Items.title(errand.id).to_lower(), int(errand.n)], "ok")

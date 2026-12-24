@@ -471,6 +471,10 @@ func note() -> String:
 
 ## Шаги для одного дела. need - чего не хватило: тогда идут добывать именно это.
 func work(q: Person, job: String) -> Array:
+	if job in ["own", "make", "mine", "stock", "log", "stone", "food", "fiber", "plank"]:
+		var box := _storage(q)
+		if not box.is_empty():
+			return box
 	match job:
 		"own":
 			return _own(q)
@@ -1001,6 +1005,12 @@ func strike_camp() -> String:
 	var f := G.fires.near_lit(camp.at, 2.5)
 	if f:
 		G.fires.drop(f)
+	for kind: String in ["crate", "keg", "bale"]:
+		for p: Build.Piece in _tare(kind):
+			G.build.lifting = true
+			G.build.remove(p.id)
+			G.build.lifting = false
+			add("fiber" if kind == "bale" else "plank", 8 if kind == "bale" else 4)
 	camp = {}
 	for m: Dictionary in mates:
 		m.job = "follow"
@@ -1103,9 +1113,14 @@ func _craft(q: Person, id: String) -> Array:
 			return _stones(q)
 		"food", "fiber":
 			return _pick(q, id)
-	if not CRAFT.has(id):
+	if DIRT.has(id) and not CRAFT.has(id):
+		return _earth(q, id)
+	var c := recipe(id)
+	if c.is_empty():
+		if Time.get_ticks_msec() > _full:
+			_full = Time.get_ticks_msec() + 30000
+			G.say("%s: %s взять неоткуда. Принеси или прикажи добыть" % [word(), Items.title(id).to_lower()], "bad")
 		return []
-	var c: Array = CRAFT[id]
 	for r: String in c[0]:
 		if count(r) < int(c[0][r]):
 			return _craft(q, r)
@@ -1114,6 +1129,151 @@ func _craft(q: Person, id: String) -> Array:
 			gain(q, id, int(c[1]))
 		if (c[0] as Dictionary).has("log"):
 			Fx.burst(depot + Vector3(0, 0.8, 0), Color("e3b878"), 10, 1.0)}]
+
+
+const DIRT: Dictionary = {"dirt": 2, "sand": 3, "clay": 4, "gravel": 5}
+## Как делают то, чего нет в списке выше. Остальное берут из общих рецептов.
+const MORE: Dictionary = {"charcoal": [{"log": 1}, 3], "ash": [{"log": 1}, 3], "lime": [{"stone": 3, "log": 1}, 2], "flint": [{"stone": 4}, 1], "resin": [{"log": 2}, 1]}
+
+
+## Из чего и сколько выходит за раз: [{сырьё}, штук]. Пусто - сделать нельзя.
+func recipe(id: String) -> Array:
+	if CRAFT.has(id):
+		return CRAFT[id]
+	if MORE.has(id):
+		return MORE[id]
+	if id.begins_with("paint_"):
+		for g: Array in Paint.GROUPS:
+			for q: Array in g[2]:
+				if "paint_" + str(q[0]) == id:
+					var raw: String = {"Зола и уголь": "charcoal", "Земля, глина и ил": "clay", "Известь": "lime"}.get(g[0], "fiber")
+					return [{raw: 3}, 1]
+	for q: Dictionary in Recipes.list:
+		if q.out == id and (q.need as Dictionary).keys().all(func(e: String) -> bool: return e in ["log", "stone", "fiber"] or CRAFT.has(e) or MORE.has(e) or DIRT.has(e) or count(e) >= int(q.need[e])):
+			return [q.need, q.n]
+	return []
+
+
+## Копнуть земли, песка, глины: ищут место рядом, где она выходит наверх.
+func _earth(q: Person, id: String) -> Array:
+	var m: int = DIRT[id]
+	for i in 60:
+		var a := G.rng.randf() * TAU
+		var d := 6.0 + sqrt(G.rng.randf()) * 70.0
+		var p := depot + Vector3(cos(a), 0, sin(a)) * d
+		p.y = G.world.top(p.x, p.z)
+		if p.y < 0.1:
+			continue
+		for deep: float in [0.3, 0.9, 1.5]:
+			if G.world.material(p - Vector3(0, deep, 0)) != m:
+				continue
+			return [{"go": p, "r": 1.4, "do": "dig", "t": 6.0, "face": p, "carry": "", "fn": func() -> void:
+				var got := {"dirt": 0.0, "stone": 0, "ore": 0}
+				Mine._dig(p - Vector3(0, deep * 0.6, 0), 0.6, got)}, _put_step(q, id, 5, "block")]
+	return []
+
+
+# --- хранение
+
+
+const TARE: Dictionary = {"keg": 45, "bale": 60, "crate": 70}  # сколько вещей в одной
+
+
+## Что из запаса лежит в такой таре.
+func kept(kind: String) -> Dictionary:
+	var out := {}
+	for id: String in store:
+		if count(id) > 0 and Items.has(id) and not id in ["log", "plank", "beam", "bale", "crate", "trunk", "keg"]:
+			var b := Cargo.box_for(id)
+			if b == kind or kind in ["crate", "trunk"] and b in ["crate", "trunk"]:
+				out[id] = count(id)
+	return out
+
+
+func _tare(kind: String) -> Array:
+	var out := []
+	for id in G.build.structure.near(depot, 7.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.data.has("camp_box") and (p.data.st.id == kind or kind == "crate" and p.data.st.id == "trunk"):
+			out.append(p)
+	return out
+
+
+## Запаса много, а складывать не во что: сами сколачивают ящик, бочонок или шьют тюк и ставят рядком.
+func _storage(q: Person) -> Array:
+	if depot == Vector3.INF or _boxing:
+		return []
+	for kind: String in ["crate", "keg", "bale"]:
+		var n := 0
+		var all := kept(kind)
+		for id: String in all:
+			n += int(all[id])
+		var have := _tare(kind).size()
+		if n < 12 or have >= mini(5, ceili(n / float(TARE[kind]))):
+			continue
+		var need := {"fiber": 10} if kind == "bale" else {"plank": 5}
+		if not spend(need):
+			return _craft(q, "fiber" if kind == "bale" else "plank")
+		_boxing = true
+		var id := "trunk" if kind == "crate" and have % 2 == 1 else kind
+		var row := ["crate", "keg", "bale"].find(kind)
+		var at := depot + Vector3(-2.2 - row * 1.1, 0, -1.8 + have * 1.05)
+		at.y = G.world.top(at.x, at.z)
+		return [{"go": _by_depot(q), "r": 1.6, "do": "build", "t": 7.0, "face": depot, "carry": "", "undo": func() -> void: _boxing = false, "fn": Callable()},
+			{"go": at + Vector3(0.9, 0, 0), "r": 1.2, "do": "drop", "t": 1.0, "face": at, "carry": "block", "undo": func() -> void: _boxing = false, "fn": func() -> void:
+				_boxing = false
+				var size := Cargo.size(id)
+				G.build.add("lashed", Transform3D(Basis.IDENTITY, at + Vector3(0, size.y * 0.5, 0)), size, {"st": {"id": id, "n": 1, "load": []}, "ropes": 0, "camp_box": 2 if sea else 1, "crew": name}, true)
+				G.snd.at("place_wood2", at)
+				G.say("%s: сделали %s под запас" % [word(), Items.title(id).to_lower()])}]
+	return []
+
+
+var _boxing := false
+
+
+## Тара из лагеря под взглядом игрока: что в ней и чьё.
+static func box_options(a: Acts, p: Build.Piece) -> void:
+	var s: Squad = null
+	for c: Squad in [G.folk.squad] + G.folk.fleet.crews():
+		if c.sea == (int(p.data.camp_box) == 2) and c.depot != Vector3.INF and c.depot.distance_to(p.xf.origin) < 9.0:
+			s = c
+	a.label = Items.title(p.data.st.id)
+	if s == null:
+		a.label += "\nПусто, лагерь ушёл"
+		a.list.append(Acts.act("Забрать", "@hand", "take", 0.6, func() -> void:
+			G.build.lifting = true
+			G.build.remove(p.id)
+			G.build.lifting = false
+			G.player.bag.gain({"id": p.data.st.id, "n": 1}, p.xf.origin)))
+		return
+	var kind: String = p.data.st.id
+	var all := s.kept(kind)
+	var names: Array[String] = []
+	for id: String in all:
+		names.append("%s %d" % [Items.title(id).to_lower(), int(all[id])])
+	a.label += "\n" + (", ".join(names) if not names.is_empty() else "пусто")
+	var bag := G.player.bag
+	if not all.is_empty():
+		a.list.append(Acts.act("Забрать", "@hand", "take", 0.6, func() -> void:
+			for id: String in all:
+				var one := Items.weight({"id": id, "n": 1})
+				var k := mini(s.count(id), mini(bag.room_for({"id": id, "n": 1}), int(maxf(0.0, Bag.LIMIT - 4.0 - bag.weight()) / maxf(one, 0.01))))
+				if k > 0:
+					s.store[id] = s.count(id) - k
+					bag.gain({"id": id, "n": k}, p.xf.origin)
+			G.snd.at("chest", p.xf.origin, -4.0)))
+	a.list.append(Acts.act("Положить", "@bag", "put", 0.6, func() -> void:
+		for i in range(Bag.BELT, Bag.SIZE):
+			var c := bag.slots[i]
+			if c.is_empty() or c.size() != 2:
+				continue
+			var b := Cargo.box_for(c.id)
+			if b == kind or kind in ["crate", "trunk"] and b in ["crate", "trunk"]:
+				s.add(c.id, int(c.n))
+				bag.slots[i] = {}
+		bag.touch()
+		G.snd.at("chest", p.xf.origin, -4.0)))
 
 
 # --- стапель
@@ -1646,11 +1806,7 @@ func _put_hold(id: String, n: int) -> void:
 	if not is_instance_valid(vessel):
 		add(id, n)
 		return
-	var left := Hold.put(vessel, id, n)
-	for i in 4:
-		if left <= 0 or not Hold.more(vessel):
-			break
-		left = Hold.put(vessel, id, left)
+	var left := Hold.stow(vessel, id, n)
 	if left > 0:
 		add(id, left)
 		if Time.get_ticks_msec() > _full:

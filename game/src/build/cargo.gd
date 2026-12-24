@@ -1,7 +1,8 @@
 class_name Cargo
 ## Груз: палеты и тюки, в которые складывают вещи, и крепление чего угодно верёвкой к палубе.
 
-const KG: Dictionary = {"pallet": 420.0, "bale": 130.0}
+const KG: Dictionary = {"pallet": 420.0, "bale": 130.0, "crate": 240.0, "trunk": 180.0, "keg": 160.0}
+const OPEN: Array[String] = ["pallet"]  # груз лежит поверх, у остальных он внутри
 
 
 static func is_cargo(id: String) -> bool:
@@ -27,6 +28,20 @@ static func note(st: Dictionary) -> String:
 
 
 const PLACES := 14  # разных вещей в тюке
+
+## Во что убирают такую вещь: еду в бочонок, мягкое в тюк, остальное в ящики и сундуки.
+static func box_for(id: String, i := 0) -> String:
+	var d := Items.get_def(id)
+	if d.get("c", "") == "food" or id in ["meat", "grain", "salt", "water", "resin"] or id.begins_with("fish"):
+		return "keg"
+	if id in ["cloth", "sailcloth", "rope", "fiber", "hide", "leather", "wool", "cotton", "flax", "thread", "rag", "feather"]:
+		return "bale"
+	return "trunk" if d.get("c", "") in ["tool", "gear", "wear"] or i % 3 == 2 else "crate"
+
+
+static func size(id: String) -> Vector3:
+	return {"crate": Vector3(0.82, 0.62, 0.62), "trunk": Vector3(0.92, 0.66, 0.54), "keg": Vector3(0.62, 0.84, 0.62)}.get(id, Props.size(id) if Props.has(id) else Vector3.ONE)
+
 
 const SORTS: Array = [["Еду", ["food"]], ["Материалы", ["raw", "build"]], ["Инструмент и снаряжение", ["tool", "gear", "wear", "home", "machine"]]]
 
@@ -150,7 +165,7 @@ static func show(st: Dictionary, parent: Node3D, top: float) -> void:
 		parent.remove_child(old)
 		old.queue_free()
 	var a: Array = st.get("load", [])
-	if a.is_empty() or st.id == "bale":
+	if a.is_empty() or not st.id in OPEN:
 		return
 	var n := Node3D.new()
 	n.name = "Load"
@@ -224,12 +239,12 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 		var a := m.mesh.get_aabb()
 		m.position = -(a.position + a.size * 0.5) * m.scale
 	var h := p.size * 0.5
-	if st.has("load"):
+	if st.id in OPEN and st.has("load"):
 		show(st, parent, h.y)
 		h.y += 0.40
 	var s := Shaped.Soup.new()
 	for x: float in [-h.x * 0.5, h.x * 0.5]:
-		var q := [Vector3(x * 1.35, -h.y if not st.has("load") else -p.size.y * 0.5, -h.z - 0.22), Vector3(x, h.y + 0.02, -h.z * 0.8), Vector3(x, h.y + 0.02, h.z * 0.8), Vector3(x * 1.35, -p.size.y * 0.5, h.z + 0.22)]
+		var q := [Vector3(x * 1.35, -p.size.y * 0.5, -h.z - 0.22), Vector3(x, h.y + 0.02, -h.z * 0.8), Vector3(x, h.y + 0.02, h.z * 0.8), Vector3(x * 1.35, -p.size.y * 0.5, h.z + 0.22)]
 		for i in 3:
 			Props.bar(s, q[i], q[i + 1], 0.02, 0.02, Shaped.ROPE)
 	var n := MeshInstance3D.new()

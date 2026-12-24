@@ -7,7 +7,7 @@ static var _all: Dictionary = {}
 
 
 static func has(id: String) -> bool:
-	return id in Fittings.FIGURES or id in ["brush", "brand", "slipway", "nest", "pallet", "bale", "pulley", "hook", "hatchnet", "galley_stone", "galley_clay", "galley_iron"] or Machine.is_kind(id) and id != "anchor"
+	return id in Fittings.FIGURES or id in ["brush", "brand", "slipway", "nest", "pallet", "bale", "crate", "pulley", "hook", "hatchnet", "galley_stone", "galley_clay", "galley_iron"] or Machine.is_kind(id) and id != "anchor"
 
 
 static func size(id: String) -> Vector3:
@@ -15,7 +15,7 @@ static func size(id: String) -> Vector3:
 		return Vector3(0.8, 1.3, 0.5)
 	if Machine.is_kind(id):
 		return {"mech_lift": Vector3(2.9, 5.6, 2.9), "mech_gate": Vector3(3.9, 6.3, 0.6), "mech_bridge": Vector3(3.3, 3.8, 1.8), "mech_rope": Vector3(3.0, 5.2, 1.8), "mech_winch": Vector3(1.3, 1.3, 0.8), "davit": Vector3(3.0, 1.0, 0.5), "anchor_stone": Vector3(2.0, 1.8, 1.8), "anchor_wood": Vector3(2.0, 2.2, 2.0)}[id] * 0.25
-	return {"brand": Vector3(0.05, 0.62, 0.05), "brush": Vector3(0.09, 0.62, 0.09), "slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "galley_stone": Galley.SIZE, "galley_clay": Galley.SIZE, "galley_iron": Galley.SIZE, "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
+	return {"brand": Vector3(0.05, 0.62, 0.05), "brush": Vector3(0.09, 0.62, 0.09), "slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "galley_stone": Galley.SIZE, "galley_clay": Galley.SIZE, "galley_iron": Galley.SIZE, "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "crate": Vector3(0.82, 0.62, 0.62), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
 
 
 ## Кисть с краской: щетина нужного цвета.
@@ -54,6 +54,8 @@ static func mesh(id: String) -> ArrayMesh:
 				Machine.small(s, id)
 			"bale":
 				_bale(s)
+			"crate":
+				_crate(s)
 			"pulley":
 				_pulley(s)
 			"hook":
@@ -71,6 +73,23 @@ static func bar(s: Shaped.Soup, a: Vector3, b: Vector3, w: float, h: float, col:
 	var side := x.cross(Vector3.UP if absf(x.y) < 0.9 else Vector3.RIGHT).normalized()
 	var up := side.cross(x)
 	Shaped._beam(s, PackedVector3Array([a, b]), [side * w, side * w], [up * h, up * h], col, kind)
+
+
+## Ящик: рамы из брусков, между ними доски со щелями.
+static func _crate(s: Shaped.Soup) -> void:
+	var h := Vector3(0.41, 0.31, 0.31)
+	bar(s, Vector3(-h.x + 0.03, 0, 0), Vector3(h.x - 0.03, 0, 0), h.z - 0.035, h.y - 0.035, Shaped.DARK * 0.8, 12.0)
+	for x: float in [-h.x + 0.04, h.x - 0.04]:
+		for z: float in [-h.z + 0.03, h.z - 0.03]:
+			bar(s, Vector3(x, -h.y, z), Vector3(x, h.y, z), 0.04, 0.03, Shaped.SAPWOOD, 12.0)
+		for y: float in [-h.y + 0.04, h.y - 0.04]:
+			bar(s, Vector3(x, y, -h.z), Vector3(x, y, h.z), 0.03, 0.04, Shaped.SAPWOOD * 0.95, 12.0)
+	for i in 4:
+		var y := -h.y + 0.085 + i * 0.15
+		for z: float in [-h.z + 0.012, h.z - 0.012]:
+			bar(s, Vector3(-h.x + 0.05, y, z), Vector3(h.x - 0.05, y, z), 0.012, 0.062, Shaped.SAPWOOD * (0.88 + 0.06 * (i % 3)), 12.0)
+		var z := -h.z + 0.085 + i * 0.15
+		bar(s, Vector3(-h.x + 0.03, h.y - 0.012, z), Vector3(h.x - 0.03, h.y - 0.012, z), 0.062, 0.012, Shaped.SAPWOOD * (0.92 + 0.05 * (i % 3)), 12.0)
 
 
 static func _pallet(s: Shaped.Soup) -> void:

@@ -55,39 +55,189 @@ static func take(v: Vehicle, id: String, n := 1) -> bool:
 	return true
 
 
-## Уложить в тюк, где есть место. Нет места - сколько не влезло, вернём.
-static func put(v: Vehicle, id: String, n: int) -> int:
-	for st: Dictionary in boxes(v):
-		n = Cargo.pack(st, {"id": id, "n": n})
-		if n <= 0:
-			return 0
+## Уложить, где есть место: сперва в подходящую тару, потом куда влезет. Нет места - сколько не влезло, вернём.
+static func put(v: Vehicle, id: String, n: int, own := false) -> int:
+	var want := Cargo.box_for(id)
+	var soft := ["crate", "trunk"] if want in ["crate", "trunk"] else [want]
+	for pass_ in 1 if own else 2:
+		for st: Dictionary in boxes(v):
+			if (st.id in soft) == (pass_ == 0):
+				n = Cargo.pack(st, {"id": id, "n": n})
+				if n <= 0:
+					return 0
 	return n
 
 
-## Поставить в трюм ещё один тюк: на самую нижнюю палубу, где есть место.
-static func more(v: Vehicle) -> bool:
-	var low := 1e9
-	var decks: Array[Build.Piece] = []
+## Погрузить всё: не хватает тары - матросы сколачивают ещё и крепят. Возвращает, что не влезло.
+static func stow(v: Vehicle, id: String, n: int) -> int:
+	n = put(v, id, n, true)
+	for i in 6:
+		if n <= 0 or not more(v, Cargo.box_for(id, boxes(v).size())):
+			break
+		n = put(v, id, n, true)
+	return put(v, id, n) if n > 0 else 0
+
+
+const AISLE := 0.55  # половина прохода посередине
+const DOOR := 1.05  # сколько чисто у переборки с дверью
+
+static var _racks: Dictionary = {}  # судно -> [сколько деталей, места]
+
+
+## Места под груз на нижней палубе: рядами вдоль бортов, с проходом посередине, без мачт, камбуза и подходов к дверям.
+static func racks(v: Vehicle) -> Array:
+	var was: Array = _racks.get(v.get_instance_id(), [])
+	if not was.is_empty() and int(was[0]) == v.parts.size():
+		return was[1]
+	var levels := {}
 	for p in v.parts:
-		if p.data.get("form", "") == "deck" or p.data.get("form", "") == "" and p.item in ["plank", "plank_dark"] and p.xf.basis.y.y > 0.95:
-			low = minf(low, p.xf.origin.y)
-			decks.append(p)
-	var size := Props.size("bale")
-	for p in decks:
-		if p.xf.origin.y > low + 0.5 or absf(p.xf.origin.z) > v._len * 0.34:
+		if p.data.get("form", "") == "deck" or p.data.get("form", "") == "" and p.item in ["plank", "plank_dark"] and p.fix == "" and p.xf.basis.y.y > 0.95:
+			var k := roundi(p.xf.origin.y / 0.5)
+			levels[k] = int(levels.get(k, 0)) + 1
+	var low := 999
+	for k: int in levels:
+		if levels[k] >= 6:
+			low = mini(low, k)
+	if low == 999:
+		for k: int in levels:
+			low = mini(low, k)
+	var out := []
+	if low == 999:
+		return out
+	# Ширина настила по длине судна.
+	var wide := {}
+	var y := -1e9
+	var above := 1e9
+	for p in v.parts:
+		if p.data.get("form", "") != "deck" and not (p.data.get("form", "") == "" and p.item in ["plank", "plank_dark"] and p.fix == ""):
 			continue
-		var at := p.xf.origin + Vector3(0, size.y * 0.5 + 0.05, 0)
-		var free := true
-		for q in v.parts:
-			if q.fix != "" or q.item in ["mast", "beam"] or q.data.get("form", "") in ["galley", "balcony"]:
-				if (q.xf.origin - at).length() < 1.0:
-					free = false
-					break
-		if free:
-			v.attach("lashed", v.global_transform * Transform3D(Basis.IDENTITY, at), size, {"st": {"id": "bale", "n": 1, "load": []}, "ropes": 1})
-			_seen.erase(v.get_instance_id())
-			return true
-	return false
+		var k := roundi(p.xf.origin.y / 0.5)
+		if k != low and k != low + 1:
+			if p.xf.origin.y > low * 0.5 + 0.8:
+				above = minf(above, p.xf.origin.y)
+			continue
+		if k == low + 1 and p.xf.origin.y > low * 0.5 + 0.6:
+			continue
+		y = maxf(y, p.xf.origin.y)
+		var e: Array = p.data.get("e", [])
+		var pts := PackedVector3Array()
+		for i in e.size() / 3:
+			pts.append(p.xf * Vector3(e[i * 3], e[i * 3 + 1], e[i * 3 + 2]))
+		if pts.is_empty():
+			var h := p.size * 0.5
+			for q: Vector3 in [Vector3(-h.x, 0, -h.z), Vector3(h.x, 0, h.z), Vector3(-h.x, 0, h.z), Vector3(h.x, 0, -h.z)]:
+				pts.append(p.xf * q)
+		var z0 := 1e9
+		var z1 := -1e9
+		var x0 := 1e9
+		var x1 := -1e9
+		for q in pts:
+			z0 = minf(z0, q.z)
+			z1 = maxf(z1, q.z)
+			x0 = minf(x0, q.x)
+			x1 = maxf(x1, q.x)
+		for c in range(floori(z0 / 0.25), ceili(z1 / 0.25)):
+			var w: Array = wide.get(c, [0.0, 0.0])
+			wide[c] = [minf(w[0], x0), maxf(w[1], x1)]
+	# Что обходим.
+	var shun := []
+	for p in v.parts:
+		var o := p.xf.origin
+		if absf(o.y - y) > 2.6 and p.item != "mast":
+			continue
+		if p.item == "mast":
+			shun.append([Vector2(o.x, o.z), 0.42])
+		elif p.data.get("form", "") in ["galley", "ballast"] or p.fix in ["helm", "table", "bed", "cannon", "ladder", "pump", "chest", "barrel", "bench", "chair", "sit"] or p.data.get("form", "") == "hang":
+			shun.append([Vector2(o.x, o.z), maxf(p.size.x, p.size.z) * 0.5 + 0.45])
+	var gates := []
+	for p in v.parts:
+		if p.data.get("form", "") == "bulk":
+			gates.append([(p.xf * Vector3.ZERO).z, DOOR if p.data.has("door") else 0.12])
+	var tall := above - y
+	var rows := 1 if tall < 1.75 else 2 if tall < 2.6 else 3
+	var keys := wide.keys()
+	keys.sort()
+	if keys.is_empty():
+		return out
+	const L := 0.98  # шаг вдоль
+	const W := 0.70  # шаг поперёк
+	var z := float(keys[0]) * 0.25 + 0.75
+	var last := float(keys[-1]) * 0.25 - 0.55
+	while z < last:
+		var x0 := -1e9
+		var x1 := 1e9
+		for c in range(floori((z - L * 0.5) / 0.25), ceili((z + L * 0.5) / 0.25)):
+			var w: Array = wide.get(c, [0.0, 0.0])
+			x0 = maxf(x0, w[0])
+			x1 = minf(x1, w[1])
+		var ok := true
+		for g: Array in gates:
+			ok = ok and absf(z - float(g[0])) > L * 0.5 + float(g[1])
+		if ok:
+			for side: float in [-1.0, 1.0]:
+				var x := (x1 if side > 0.0 else -x0) - 0.18 - W * 0.5
+				while x - W * 0.5 > AISLE:
+					var at := Vector2(x * side, z)
+					if shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(at) > float(s[1]) + 0.36):
+						for r in rows:
+							out.append({"at": Vector3(at.x, y + Shaped.THICK * 0.5, at.y), "row": r, "side": side, "col": x})
+					x -= W
+		z += L
+	# Сначала нижний ярус у бортов, от кормы и носа к середине.
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.row) * 100.0 - float(a.col) * 4.0 - absf(a.at.z) < float(b.row) * 100.0 - float(b.col) * 4.0 - absf(b.at.z))
+	if _racks.size() > 12:
+		_racks.clear()
+	_racks[v.get_instance_id()] = [v.parts.size(), out]
+	return out
+
+
+## Поставить в трюм ещё одну тару и привязать. Бочонки держатся своего угла, ящики и сундуки внизу, тюки поверх них.
+static func more(v: Vehicle, id := "bale") -> bool:
+	var size := Cargo.size(id)
+	var held := {}  # место -> высота того, что уже стоит
+	var kinds := {}
+	var list := racks(v)
+	for p in v.parts:
+		if p.fix != "lashed":
+			continue
+		var k := Vector2i(roundi(p.xf.origin.x / 0.35), roundi(p.xf.origin.z / 0.49))
+		held[k] = maxf(float(held.get(k, -1e9)), p.xf.origin.y + p.size.y * 0.5)
+		kinds[k] = str(p.data.get("st", {}).get("id", ""))
+	var best := {}
+	var bs := 1e9
+	for q: Dictionary in list:
+		if int(q.row) > 0:
+			continue
+		var at: Vector3 = q.at
+		var k := Vector2i(roundi(at.x / 0.35), roundi(at.z / 0.49))
+		var base := at.y
+		var level := 0
+		if held.has(k):
+			base = held[k]
+			level = roundi((base - at.y) / 0.64)
+		var rows := 1
+		for e: Dictionary in list:
+			if e.at == q.at:
+				rows = maxi(rows, int(e.row) + 1)
+		if level >= rows or level > 0 and (id == "keg" or kinds[k] == "keg") and kinds[k] != id:
+			continue
+		if level > 0 and id in ["crate", "trunk"] and kinds[k] == "bale":
+			continue
+		# Тюки охотнее ложатся поверх, бочонки - к корме, остальное - по порядку.
+		var cost := level * (0.5 if id == "bale" and level > 0 else 3.0) - float(q.col) * 0.4 - absf(at.z) * 0.05
+		if id == "keg":
+			cost -= at.z * 0.5
+		elif id != "bale":
+			cost += at.z * 0.12
+		if cost < bs:
+			bs = cost
+			best = {"at": Vector3(at.x, base + size.y * 0.5 + 0.01, at.z)}
+	if best.is_empty():
+		return false
+	var turn := Basis.IDENTITY if id == "keg" else Basis(Vector3.UP, PI * 0.5)
+	v.attach("lashed", v.global_transform * Transform3D(turn, best.at), size, {"st": {"id": id, "n": 1, "load": []}, "ropes": 1})
+	_seen.erase(v.get_instance_id())
+	return true
 
 
 static func food(v: Vehicle) -> int:
@@ -109,8 +259,8 @@ static func note(v: Vehicle) -> String:
 	for id: String in all:
 		a.append("%s %d" % [Items.title(id).to_lower(), all[id]])
 	if boxes(v).is_empty():
-		return "Тюков на борту нет: собери их и погрузи в трюм"
-	return "В трюме: " + (", ".join(a) if not a.is_empty() else "тюки пусты")
+		return "Тары на борту нет: погрузи тюки, ящики и бочонки в трюм"
+	return "В трюме: " + (", ".join(a) if not a.is_empty() else "пусто")
 
 
 ## Взять до n штук; возвращает, сколько не хватило.
