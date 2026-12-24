@@ -30,26 +30,33 @@ func _ready() -> void:
 	_langs()
 
 
-## Язык: надписи читаются при запуске, поэтому новый включится в следующий раз.
+## Язык: стрелки листают список. Надписи читаются при запуске, поэтому новый включится в следующий раз.
 func _langs() -> void:
 	var h := _row(Lang.t("Язык") + ("" if Lang.code == "en" else " · Language"))
-	var f := HFlowContainer.new()
-	f.size_flags_horizontal = SIZE_EXPAND_FILL
-	h.add_child(f)
-	var bs: Array[Button] = []
 	var all := Lang.all()
+	var now := str(G.opt.get("lang", ""))
+	var at := [0]
+	for i in all.size():
+		if all[i][0] == (now if now != "" else Lang.code):
+			at[0] = i
+	var name := Kit.label(str(all[at[0]][1]), 18, Kit.AC, true)
+	name.size_flags_horizontal = SIZE_EXPAND_FILL
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var note := Kit.wrap("", 15, Kit.AC)
-	for q: Array in all:
-		var b := Kit.button(q[1], func() -> void:
-			G.opt.lang = q[0]
-			Options.save()
-			note.text = Lang.t("Язык сменится, когда закроешь игру и откроешь снова") if q[0] != Lang.code else ""
-			for i in bs.size():
-				_mark(bs[i], all[i][0] == q[0]))
-		b.custom_minimum_size = Vector2(0, 40)
-		_mark(b, q[0] == (G.opt.lang if str(G.opt.get("lang", "")) != "" else Lang.code))
-		bs.append(b)
-		f.add_child(b)
+	note.visible = false
+	var turn := func(d: int) -> void:
+		at[0] = posmod(at[0] + d, all.size())
+		G.opt.lang = all[at[0]][0]
+		Options.save()
+		name.text = str(all[at[0]][1])
+		note.visible = G.opt.lang != Lang.code
+		note.text = Lang.t("Язык сменится, когда закроешь игру и откроешь снова")
+	for d: int in [-1, 1]:
+		var b := Kit.button("<" if d < 0 else ">", turn.bind(d))
+		b.custom_minimum_size = Vector2(64, 40)
+		h.add_child(b)
+		if d < 0:
+			h.add_child(name)
 	add_child(note)
 
 
