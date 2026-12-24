@@ -10,6 +10,9 @@ var water := 0.0  # кубометры в трюме
 var moored := false
 var led := false  # идёт в строю эскадры
 var _grip := 1.0  # держат ли якоря
+var berth_by: Array[Vector3] = []  # через какие места туда идти: вокруг конца причала, а не сквозь него
+var _haul_best := 1e9  # ближе всего к месту за последнее время и сколько уже не приближается
+var _haul_idle := 0.0
 var _aground := 0.0
 var berth := Vector3.INF  # деревенское: сойдёт на воду - его подтянут сюда, к причалу, и поставят на якорь
 var sunk := false
@@ -1043,22 +1046,36 @@ func _physics_process(dt: float) -> void:
 	if not tow.is_empty():
 		_warp_in(dt)
 	if berth != Vector3.INF and (_afloat or _aground > 0.0):
-		var to := (berth - global_position) * Vector3(1, 0, 1)
-		if to.length() < 1.2 or driven:
+		var goal := berth if berth_by.is_empty() else berth_by[0]
+		var to := (goal - global_position) * Vector3(1, 0, 1)
+		var left := to.length()
+		_haul_idle += dt
+		if left < _haul_best - 0.3:
+			_haul_best = left
+			_haul_idle = 0.0
+		if driven or berth_by.is_empty() and left < 1.2:
 			berth = Vector3.INF
 			moored = not driven
+		elif not berth_by.is_empty() and (left < 2.0 or _haul_idle > 9.0):
+			berth_by.pop_front()
+			_haul_best = 1e9
+			_haul_idle = 0.0
 		else:
-			apply_central_force((to.normalized() * 1.5 - linear_velocity * Vector3(1, 0, 1)) * mass * 0.9)
+			apply_central_force((to.normalized() * 1.5 - linear_velocity * Vector3(1, 0, 1)) * mass * 0.9 * clampf(up.y * 5.0 - 4.0, 0.0, 1.0))  # кренится - не тянут
 			# Село на мель у берега: артель сталкивает его на глубину.
 			_aground = _aground + dt if linear_velocity.length() < 0.25 else 0.0
 			if _aground > 2.5:
 				global_position += to.normalized() * dt * 1.1
 				global_position.y = maxf(global_position.y, berth.y - 0.1)
 				linear_velocity.y = 0.0
-				# Упёрлось в причал уже на воде - тут и стоять.
-				if _aground > 8.0 and _afloat and G.water.level(global_position) > -900.0:
-					berth = Vector3.INF
-					moored = true
+			# Упёрлось в причал уже на воде - тут и стоять, иначе канатом перевернёт.
+			if (_aground > 8.0 or _haul_idle > 12.0) and _afloat and G.water.level(global_position) > -900.0:
+				berth = Vector3.INF
+				moored = true
+	if berth == Vector3.INF and _haul_best < 1e8:
+		berth_by.clear()
+		_haul_best = 1e9
+		_haul_idle = 0.0
 	if up.y < 0.2 and _afloat and water < _room and _room > 0.05:
 		for r in bilge.rooms:
 			r.water += dt * 0.8 * float(r.room) / _room

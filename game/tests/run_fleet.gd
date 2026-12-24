@@ -9,7 +9,8 @@ func run(t: Node, seed_v: int) -> void:
 	var F := G.folk
 	var v := {}
 	for q in F.around(G.player.global_position, 6):
-		if F._shore(q) and not F._yard(q).is_empty():
+		# Узкая мелкая речка лодку не пропустит, и деревня её не заложит: берём ту, где вода годится.
+		if F._shore(q) and not F._yard(q).is_empty() and F.harbor.fits(q, "boat") and F.harbor.fits(q, "sailboat"):
 			v = q
 			break
 	t.ok(not v.is_empty(), "есть деревня у воды: %s" % v.get("name", "нет"))
@@ -31,7 +32,7 @@ func run(t: Node, seed_v: int) -> void:
 	for i in 2:
 		if i == 1:
 			F.era["sail"] = true
-		for n in 4:
+		for n in 14:  # сперва дома и причал, лодка - шестой-седьмой
 			if not (v.queue as Array).is_empty():
 				F._finish(v)
 			v.stage = ""
@@ -48,7 +49,7 @@ func run(t: Node, seed_v: int) -> void:
 		var n0: int = v.queue.size()
 		(v.crew as Crew).pile = 24.0
 		if i == 0:
-			for q in 12:
+			for q in 30:
 				await t.sec(8.0)
 				var who := ""
 				for w in F.people:
@@ -79,7 +80,7 @@ func run(t: Node, seed_v: int) -> void:
 		var ship: Vehicle = G.game.vehicles.get_child(-1)
 		await t.sec(1.6)
 		await t.shot("f_slide%d" % i)
-		for q in 60:
+		for q in 160:  # обойти причал и встать
 			await t.sec(0.5)
 			if q % 10 == 0:
 				print("      ", q, " на плаву ", ship._afloat, " до места ", snappedf(G.flat(ship.berth - ship.global_position).length(), 0.1) if ship.berth != Vector3.INF else -1.0, " скор ", snappedf(ship.linear_velocity.length(), 0.1), " y ", snappedf(ship.global_position.y, 0.1), " скольз ", ship._slip, " заморожен ", ship.freeze, " в воде ", G.water.level(ship.global_position))

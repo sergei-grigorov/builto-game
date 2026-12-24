@@ -1302,6 +1302,9 @@ func _field(v: Dictionary, p: Vector3) -> void:
 	G.build.add("scarecrow", Transform3D(Basis.IDENTITY, Vector3(p.x, G.world.top(p.x, p.z - 3.2) + 0.9, p.z - 3.2)), Vector3(0.5, 1.8, 0.4), {"folk": 1}, true)
 
 
+const PIER := 9  # метров в деревенском причале
+
+
 func _water_work(v: Dictionary, k: String) -> void:
 	var s: Array = v.shore
 	var a: float = s[2]
@@ -1309,7 +1312,7 @@ func _water_work(v: Dictionary, k: String) -> void:
 	p.y = G.world.water_level(p.x, p.z)
 	var yaw := atan2(-cos(a), -sin(a))
 	if k == "pier":
-		var list := Blueprint.pier(9)
+		var list := Blueprint.pier(PIER)
 		var t := Transform3D(Basis(Vector3.UP, yaw), p - Vector3(cos(a), 0, sin(a)) * 2.0)
 		for q: Array in list:
 			q[1] = t * (q[1] as Transform3D)
@@ -1580,6 +1583,13 @@ func launch(v: Dictionary, seen: bool) -> void:
 	var d := Vector3(v.yard[2], 0, v.yard[3])
 	if seen:
 		ship.berth = spot
+		# Стапель по другую сторону причала: судно обводят вокруг его конца.
+		var pier := Vector3(s[0], spot.y, s[1])
+		var across := Vector3(-out.z, 0, out.x)
+		var here := signf((c - pier).dot(across))
+		if v.done.has("pier") and here != signf((spot - pier).dot(across)):
+			for side: float in [here, -here]:
+				ship.berth_by.append(pier + out * (PIER + 2.0 + big * 0.5) + across * side * (1.8 + big * 0.22))
 		if big > 0.0:
 			ship.go_water(true)
 		else:
