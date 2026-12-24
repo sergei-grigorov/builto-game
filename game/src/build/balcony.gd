@@ -612,7 +612,7 @@ static func turned(s: Shaped.Soup, at: Vector3, x: Vector3, y0: float, y1: float
 	Shaped._beam(s, path, a, b, col, 18.0)
 
 
-const VASE: Array = [Vector2(0, 1.0), Vector2(0.08, 1.0), Vector2(0.10, 0.55), Vector2(0.28, 1.15), Vector2(0.45, 0.85), Vector2(0.72, 0.42), Vector2(0.88, 0.6), Vector2(0.92, 1.0), Vector2(1.0, 1.0)]
+const VASE: Array = [Vector2(0, 1.0), Vector2(0.09, 0.6), Vector2(0.30, 1.15), Vector2(0.72, 0.42), Vector2(0.90, 0.95), Vector2(1.0, 1.0)]
 const PLAIN: Array = [Vector2(0, 1.0), Vector2(1.0, 1.0)]
 
 

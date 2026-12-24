@@ -493,7 +493,7 @@ static func _brim(s: Ship, i: int, k: int, t: float) -> float:
 		ta = tb
 	if tb > 1e5:
 		tb = ta
-	return minf(ta, tb) if i == beak(s) and absf(ta - tb) > 0.7 else lerpf(ta, tb, t)
+	return minf(ta, tb) if absf(ta - tb) > 0.7 else lerpf(ta, tb, t)
 
 
 ## Гнутый брус вдоль всего борта: по кромке - планширь, по шву пояса - вельс.
@@ -503,7 +503,7 @@ static func cap(s: Ship, side: float, row := -1) -> Dictionary:
 	var rows := s.rows()
 	for i in s.stations.size() - 1:
 		for c in 6:
-			if c == 5 and i < s.stations.size() - 2 and not (row < 0 and i == beak(s)):
+			if c == 5 and i < s.stations.size() - 2 and not (row < 0 and absf(_brim(s, i, k, 1.0) - _brim(s, i + 1, k, 0.0)) > 0.3):
 				continue
 			var t := c / 5.0
 			var p: Vector3
@@ -1326,7 +1326,7 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 		ta = tb
 	if tb > 1e5:
 		tb = ta
-	if absf(ta - tb) > 0.7 and (i == beak(s) or int(s.keel.data.get("v", 1)) < 3):
+	if absf(ta - tb) > 0.7 or int(s.keel.data.get("v", 1)) < 3:
 		ta = minf(ta, tb)
 		tb = ta
 	var cut := false

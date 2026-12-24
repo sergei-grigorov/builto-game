@@ -5,14 +5,14 @@ class_name Shipwright
 
 const PLANS: Dictionary = {
 	"longboat": {"l": 9.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.6], "masts": [[0.10, 7.0, 1]]},
-	"fluyt": {"l": 22.0, "k": 8.0, "hull": 3, "bow": 0.6, "stern": 1.9, "decks": [1.4, 3.3], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.0, 1]], "cabin": true},
-	"indiaman": {"name": "indiaman", "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [1.7, 3.9, 6.1, 8.2], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
+	"fluyt": {"l": 22.0, "k": 8.0, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.45, true], [9.0, 0.0, false]], "decks": [1.4, 3.3, 5.3], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.0, 1]], "cabin": true},
+	"indiaman": {"name": "indiaman", "zones": [[-0.20, 8.36, true], [0.17, 7.05, false], [0.355, 8.36, true], [9.0, 6.9, false]], "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [1.7, 3.9, 6.1, 8.2], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
 	"dinghy": {"l": 5.0, "k": 1.4, "bow": 0.0, "stern": 0.0, "decks": [0.42], "masts": []},
 	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.25, "stern": 0.3, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
-	"brig": {"l": 17.0, "k": 5.6, "bow": 0.8, "stern": 1.4, "decks": [1.6], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.0, 2], [-0.16, 13.0, 2]], "cabin": true},
+	"brig": {"l": 17.0, "k": 5.6, "bow": 0.3, "stern": 0.5, "decks": [1.6], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.0, 2], [-0.16, 13.0, 2]], "cabin": true},
 	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
-	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.55, "stern": 0.9, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true, "sprit": 4.4},
-	"galleon": {"name": "galleon", "beak": 0.33, "l": 24.0, "k": 10.0, "bow": 2.45, "stern": 3.4, "decks": [1.3, 3.4, 5.5, 7.6], "round": 1, "gallery": [3, 3], "guns": 2, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.235, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
+	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.35, "stern": 0.6, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true, "sprit": 4.4},
+	"galleon": {"name": "galleon", "zones": [[-0.36, 7.75, true], [-0.15, 5.72, true], [0.12, 0.0, false], [0.33, 5.72, true], [9.0, 4.35, false]], "beak": 0.33, "l": 24.0, "k": 10.0, "bow": 2.45, "stern": 3.4, "decks": [1.3, 3.4, 5.5, 7.6], "round": 1, "gallery": [3, 3], "guns": 2, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.235, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
 }
 
 
@@ -38,7 +38,13 @@ static func parts(name: String, stage := 3) -> Array:
 		var x := snappedf(lerpf(a, b, float(i) / n), 0.05)
 		var d := Yard.design(s, x, w, h)
 		var top := float(d.h)
-		if c.has("beak") and x > L * float(c.beak):
+		if c.has("zones"):
+			# Борт идёт ровной линией, ют и бак выше на один прямой уступ, на них перила.
+			for z: Array in c.zones:
+				if x < L * float(z[0]):
+					top = float(z[1]) if float(z[1]) > 0.0 else top
+					break
+		elif c.has("beak") and x > L * float(c.beak):
 			top += 0.1  # перед баком борт низкий: там площадка к бушприту
 		elif x > L * (float(c.beak) - 0.19 if c.has("beak") else 0.27):
 			top += float(c.bow)
@@ -180,6 +186,8 @@ static func parts(name: String, stage := 3) -> Array:
 					out.append(_piece("rope", net.xf, net.size, net.data))
 	if c.has("gallery"):
 		_galleries(out, s, c)
+	if c.has("zones"):
+		_rails(out, s, c)
 	if L > 16.0:
 		for p in s.masts:
 			var dk: float = top_deck.call(float(p.data.x))
@@ -232,6 +240,8 @@ static func _beak(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 		s.other.append(p)
 		out.append(p)
 	for y: float in c.decks:
+		if y > float(s.stations[i].top[0]) + 0.12:
+			continue
 		var r := Yard._beak_deck(s, i, y)
 		if not r.is_empty():
 			_add(out, s, r, s.decks)
@@ -271,7 +281,7 @@ static func _galleries(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 		_fit(out, s, Balcony.build(s, p, o))
 	# Перила поперёк, где кончается приподнятая палуба, и по верху борта юта.
 	var last := -1.0
-	for i in s.stations.size() - 1:
+	for i in 0 if c.has("zones") else s.stations.size() - 1:
 		var hi := 0.0
 		for p in s.decks:
 			if absf(float(p.data.at[0]) - float(s.stations[i].x)) < 0.1:
@@ -282,6 +292,53 @@ static func _galleries(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 				q.data.gap = 0
 				_fit(out, s, q)
 		last = hi
+
+
+## Перила по верху юта и бака: с бортов, поперёк уступа и по дуге передней стены.
+static func _rails(out: Array, s: Yard.Ship, c: Dictionary) -> void:
+	var was := -s.len()
+	for z: Array in c.zones:
+		var to := s.len() * float(z[0])
+		var here := s.stations.filter(func(st: Dictionary) -> bool: return st.has("p") and float(st.x) >= was and float(st.x) < to)
+		var from := was
+		was = to
+		if not z[2] or here.size() < 2:
+			continue
+		var y := float(z[1])
+		var x0 := float(here[0].x)
+		var x1 := float(here[-1].x)
+		var p := Balcony.path(s, y)
+		for e: float in [1.0, -1.0]:
+			var m: Array[float] = []
+			for u: float in p.marks:
+				var q := Balcony.at(p, u)
+				var fit := Yard._segment(s, q.x + 0.05)
+				if signf(q.z) == e and q.x > x0 + Shaped.fore(here[0], y) - 0.05 and q.x < x1 + 0.12 and fit >= 0:
+					m.append(u)
+			if m.size() > 1:
+				_fit(out, s, Balcony.build(s, p, {"y": y, "a": m.min(), "b": m.max(), "dep": 0.1, "shape": 0, "style": 0, "only": true, "h": 0.86}))
+		# Поперёк: там, где палуба обрывается уступом вниз.
+		if from > -s.len() * 0.5:
+			var q := Balcony.cross(s, x0, y - 0.15, 9.0)
+			if q.has("data"):
+				q.data.gap = 0
+				_fit(out, s, q)
+		var bk := Yard.beak(s)
+		if bk >= 0 and absf(float(s.stations[bk].x) - x1) < 0.1:
+			var r := Yard.beak_out(s, bk, true)
+			var arc := {"p": PackedVector3Array(), "u": PackedFloat32Array(), "marks": PackedFloat32Array()}
+			for i in 25:
+				var v := Yard.beak_at(s, bk, sin((1.0 - i / 12.0) * PI * 0.5) * 0.985, y, r)
+				arc.p.append(Vector3(v.x - 0.05, 0, v.z))
+				arc.u.append(0.0 if i == 0 else arc.u[-1] + arc.p[i].distance_to(arc.p[i - 1]))
+				if i % 4 == 0:
+					arc.marks.append(arc.u[-1])
+			_fit(out, s, Balcony.build(s, arc, {"y": y, "a": 0.0, "b": arc.u[-1], "dep": 0.1, "shape": 0, "style": 0, "only": true, "h": 0.86}))
+		elif float(z[0]) < 0.0:
+			var q := Balcony.cross(s, x1, y - 0.15, 9.0)
+			if q.has("data"):
+				q.data.gap = 0
+				_fit(out, s, q)
 
 
 static func _fit(out: Array, s: Yard.Ship, r: Dictionary) -> void:
