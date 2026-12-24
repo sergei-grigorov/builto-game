@@ -190,20 +190,23 @@ static func _stations(s: Ship) -> void:
 		var low := boat(s.keel.data, L)
 		var q := lines(L, w, float(s.keel.data.get("h", 1.0)), 4 if low else int(s.keel.data.get("hull", 0)))
 		var m: Array = q.bow
-		var f := clampf(float(q.fore) / 7.0, 0.45, 1.1)
 		var last := s.stations[-1]
+		# Полуширина та же, что у шпангоутов, вплоть до штевня: нос в плане - ровная дуга без излома.
+		var wide := w * _round(float(last.x) / (L * 0.5), float(q.fore))
+		var scale := clampf(float(last.w) / maxf(wide, 0.1), 0.6, 1.4)
+		var at := func(d: float) -> float: return maxf(w * scale * _round(1.0 - d / (L * 0.5), float(q.fore)), 0.12)
 		var up := minf(float(last.top[0]), float(last.top[1])) - float(last.h)
 		var top := [rise * 0.98 + up, rise * 0.98 + up]
 		if low:
 			# У шлюпки борт поднимается к носу ровной дугой, без уступа перед штевнем.
 			var h0 := float(s.keel.data.get("h", 0.7))
-			for k: Array in [[r, 0.40 + 0.42 * f, 0.35], [r * 0.40, 0.20 + 0.34 * f, 0.80]]:
+			for k: Array in [[r, at.call(r), 0.35], [r * 0.40, at.call(r * 0.40), 0.80]]:
 				var h1 := float(design(s, L * 0.5 - float(k[0]), w, h0).h)
-				s.stations.append({"x": L * 0.5 - float(k[0]), "w": w * float(k[1]), "h": h1, "m": m, "rake": RAKE * float(k[2]), "curl": rise, "top": [h1 + up, h1 + up]})
+				s.stations.append({"x": L * 0.5 - float(k[0]), "w": float(k[1]), "h": h1, "m": m, "rake": RAKE * float(k[2]), "curl": rise, "top": [h1 + up, h1 + up]})
 			s.stations.append({"x": L * 0.5, "w": 0.05, "h": rise, "m": 1.0, "rake": RAKE, "curl": rise, "top": far})
 			return
-		s.stations.append({"x": L * 0.5 - r, "w": w * (0.40 + 0.42 * f), "h": rise * 0.97, "m": m, "rake": RAKE * 0.35, "curl": rise, "top": top})
-		s.stations.append({"x": L * 0.5 - r * 0.40, "w": w * (0.20 + 0.34 * f), "h": rise * 0.99, "m": m, "rake": RAKE * 0.80, "curl": rise, "top": top})
+		s.stations.append({"x": L * 0.5 - r, "w": at.call(r), "h": rise * 0.97, "m": m, "rake": RAKE * 0.35, "curl": rise, "top": top})
+		s.stations.append({"x": L * 0.5 - r * 0.40, "w": at.call(r * 0.40), "h": rise * 0.99, "m": m, "rake": RAKE * 0.80, "curl": rise, "top": top})
 		s.stations.append({"x": L * 0.5, "w": 0.09, "h": rise, "m": 1.0, "rake": RAKE, "curl": rise, "top": far})
 		return
 	if full:
@@ -242,6 +245,11 @@ static func _lean(s: Ship, rise: float) -> void:
 ## Киль нового образца: подковы, круглый нос, транец у любого судна. Заложенные раньше достраиваются по-старому.
 static func modern(s: Ship) -> bool:
 	return int(s.keel.data.get("v", 1)) >= 2
+
+
+## Полуширина у носа долей от наибольшей: a - место от середины судна (0) до штевня (1). Кончается дугой, а не стрелкой.
+static func _round(a: float, fore: float) -> float:
+	return sqrt(maxf(0.0, 1.0 - pow(clampf(a, 0.0, 1.0), fore)))
 
 
 ## Длина округлой части носа перед штевнем.
@@ -286,7 +294,7 @@ static func lines(L: float, w: float, h: float, hull: int) -> Dictionary:
 		"mid": mix.call([0.20, 2.7, -0.07, 0.0, 0.70, 0.0], [0.10, 4.2, 0.10, 0.0, 0.55, 0.20]),
 		"bow": mix.call([0.42, 2.2, -0.10, 0.44, 0.72, 0.0], [0.34, 2.5, -0.01, 0.34, 0.80, 0.06]),
 		"stern": mix.call([0.50, 2.4, -0.04, 0.82, 0.86, 0.05], [0.50, 2.7, 0.12, 0.90, 0.70, 0.27]),
-		"fore": lerpf(3.9, 5.2, big), "aft": lerpf(0.30, 0.24, big), "sheer": lerpf(0.13, 0.09, big),
+		"fore": lerpf(4.8, 6.4, big), "aft": lerpf(0.30, 0.24, big), "sheer": lerpf(0.13, 0.09, big),
 	}
 	# Высокое для своей ширины судно заваливает борта сильнее: иначе верх его опрокинет.
 	var tall := clampf((h / maxf(0.4, w * 2.0) - 0.66) * 0.7, 0.0, 0.22) * big
@@ -298,7 +306,7 @@ static func lines(L: float, w: float, h: float, hull: int) -> Dictionary:
 			q.mid = [0.13, 3.0, -0.05, 0.0, 0.88, 0.0]
 			q.bow = [0.40, 2.2, -0.09, 0.22, 0.92, 0.0]
 			q.stern = [0.24, 2.6, -0.05, 0.50, 0.94, 0.0]
-			q.fore = 3.4
+			q.fore = 4.8
 			q.aft = 0.26
 			q.sheer = 0.10
 		1:
@@ -312,7 +320,7 @@ static func lines(L: float, w: float, h: float, hull: int) -> Dictionary:
 			q.mid[0] = 0.30
 			q.mid[1] = 2.9
 			q.bow[3] = 0.62
-			q.fore = 2.9
+			q.fore = 3.8
 			q.aft = 0.34
 		3:
 			q.mid[2] = 0.30
@@ -345,7 +353,7 @@ static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 		var m := []
 		for i in 6:
 			m.append(snappedf(lerpf(mid[i], end[i], e), 0.01))
-		var f := pow(1.0 - pow(a, float(q.fore)), 0.5) if k > 0.0 else 1.0 - float(q.aft) * pow(a, 2.6)
+		var f := _round(a, float(q.fore)) if k > 0.0 else 1.0 - float(q.aft) * pow(a, 2.6)
 		return {"w": snappedf(maxf(w * f, 0.16), 0.01), "h": snappedf(h * (1.0 + float(q.sheer) * (a * a + (1.1 if k > 0.0 else 0.8) * a * a * a)), 0.01), "m": m}
 	var f := pow(1.0 - pow(a, 3.8), 0.55) if k > 0.0 and round else pow(1.0 - pow(a, 2.4), 0.8) if k > 0.0 else 1.0 - 0.34 * a * a if big else pow(1.0 - pow(a, 2.8), 0.75)
 	return {
@@ -563,11 +571,11 @@ static func cap(s: Ship, side: float, row := -1) -> Dictionary:
 	var k := 1 if side > 0.0 else 0
 	var rows := s.rows()
 	for i in s.stations.size() - 1:
-		var many := 18 if row < 0 and absf(_brim(s, i, k, 0.0) - _brim(s, i, k, 1.0)) > 0.7 else 5
+		var many := 18 if row < 0 and absf(_brim(s, i, k, 0.0) - _brim(s, i, k, 1.0)) > 0.7 else 10 if _along_bow(s, i, 0.5) != 0.5 else 5
 		for c in many + 1:
 			if c == many and i < s.stations.size() - 2 and not (row < 0 and absf(_brim(s, i, k, 1.0) - _brim(s, i + 1, k, 0.0)) > 0.3):
 				continue
-			var t := float(c) / many
+			var t := _along_bow(s, i, float(c) / many)
 			var p: Vector3
 			if row >= 0:
 				p = _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, row, rows))
@@ -1185,6 +1193,7 @@ static func _bend(s: Ship, i: int, t: float, f: Callable) -> Vector3:
 	var pa: Vector3 = f.call(a)
 	var pb: Vector3 = f.call(b)
 	var dx := maxf(float(b.x) - float(a.x), 0.05)
+	var tip := i + 2 - s.stations.size() if modern(s) and float(b.x) > 0.0 else -9
 	var ma := pb - pa
 	var mb := ma
 	if i > 0:
@@ -1193,9 +1202,21 @@ static func _bend(s: Ship, i: int, t: float, f: Callable) -> Vector3:
 	if i + 2 < s.stations.size():
 		var z := s.stations[i + 2]
 		mb = ((f.call(z) as Vector3) - pa) * dx / maxf(float(z.x) - float(a.x), 0.1)
+	if tip == -1:
+		mb.z = -pb.z * 0.5 * dx / maxf(float(s.stations[i + 2].x) - float(b.x), 0.05)  # дальше дуга штевня: касательная её
 	var t2 := t * t
 	var t3 := t2 * t
+	if tip == 0:
+		# У самого штевня борт заворачивает круто, поперёк киля.
+		var o := pa * (2 * t3 - 3 * t2 + 1) + ma * (t3 - 2 * t2 + t) + pb * (-2 * t3 + 3 * t2) + mb * (t3 - t2)
+		o.z = pb.z + (pa.z - pb.z) * sqrt(maxf(0.0, 1.0 - t))
+		return o
 	return pa * (2 * t3 - 3 * t2 + 1) + ma * (t3 - 2 * t2 + t) + pb * (-2 * t3 + 3 * t2) + mb * (t3 - t2)
+
+
+## Точка пролёта для ровной дуги: у штевня точки чаще, чтобы заворот не вышел гранёным.
+static func _along_bow(s: Ship, i: int, u: float) -> float:
+	return 1.0 - (1.0 - u) * (1.0 - u) if modern(s) and i + 2 == s.stations.size() and float(s.stations[i].x) > 0.0 else u
 
 
 ## Собрать доску из точек краёв. push - куда сдвинуть на полтолщины.
@@ -1481,8 +1502,10 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 		span = Vector2(maxf(span.x, float(a.x) + dx * from), minf(span.y, float(a.x) + dx * to))
 		if span.y - span.x < 0.05:
 			return {}
-	for c in 13 if cut else 5:
-		var t := (lerpf(span.x, span.y, c / (12.0 if cut else 4.0)) - float(a.x)) / dx
+	var tip := _along_bow(s, i, 0.5) != 0.5
+	var many := 13 if cut else 9 if tip else 5
+	for c in many:
+		var t := (lerpf(span.x, span.y, _along_bow(s, i, c / (many - 1.0))) - float(a.x)) / dx
 		var p := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
 		var r := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j + 1, rows))
 		if cut:
@@ -1499,6 +1522,10 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 			r += Vector3(0, -off.y, off.x)
 		lo.append(Vector3(p.x, p.y, maxf(p.z, 0.03) * side))
 		hi.append(Vector3(r.x, r.y, maxf(r.z, 0.03) * side))
+	if modern(s) and i + 4 > s.stations.size() and i > 0 and span.x < float(a.x) + 0.02:
+		# На крутом завороте доски встречаются под углом: внахлёст, чтобы между ними не светило.
+		lo[0] -= (lo[1] - lo[0]).normalized() * 0.05
+		hi[0] -= (hi[1] - hi[0]).normalized() * 0.05
 	var out := _ribbon(s, lo, hi, Vector3(0, -0.35, side))
 	out.data.merge({"form": kind, "at": [snappedf(span.x, 0.01), snappedf(span.y, 0.01)], "side": int(side), "row": j})
 	out.why = Lang.t("Пояс %d из %d") % [j + 1, rows] if j < rows else Lang.t("Фальшборт")
@@ -1602,8 +1629,9 @@ static func deck_at(s: Ship, i: int, y: float, j: int, m: int, x: float) -> Dict
 	var lo := PackedVector3Array()
 	var hi := PackedVector3Array()
 	var dx := maxf(float(b.x) - float(a.x), 0.05)
-	for c in 5:
-		var px := lerpf(span.x, span.y, c / 4.0)
+	var many := 9 if _along_bow(s, i, 0.5) != 0.5 else 5
+	for c in many:
+		var px := lerpf(span.x, span.y, _along_bow(s, i, c / (many - 1.0)))
 		var w := maxf(0.05, _bend(s, i, (px - float(a.x)) / dx, func(st: Dictionary) -> Vector3: return Vector3(0, 0, Shaped.breadth(st, y))).z - 0.02)
 		var over := float(b.get("rake", 0.0)) * y * (px - float(a.x)) / dx
 		if a.has("lean"):
