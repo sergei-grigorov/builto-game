@@ -330,8 +330,9 @@ func _craft() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	left.add_child(v)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
+	var h := HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 6)
+	h.add_theme_constant_override("v_separation", 6)
 	v.add_child(h)
 	for q: Array in [["", Lang.t("Всё")], ["tool", Lang.t("Инструмент")], ["build", Lang.t("Стройка")], ["home", Lang.t("Дом")], ["food", Lang.t("Еда")], ["gear", Lang.t("Снаряжение")], ["raw", Lang.t("Сырьё")], ["machine", Lang.t("Техника")]]:
 		var b := Kit.button(q[1], func() -> void:

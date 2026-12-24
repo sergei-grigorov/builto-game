@@ -1,0 +1,2380 @@
+Un mundo donde todo se hace a mano
+Continuar: 
+Mis mundos
+Mundo nuevo
+Ajustes
+Atrás
+Salir
+%s\ndía %d, semilla %d
+Borrar
+¿Seguro?
+Nombre
+Valle Tranquilo
+Costa Nueva
+Tierra Lejana
+Colinas Verdes
+Bosque Viejo
+Primer Día
+Semilla: un número o cualquier palabra. Vacío: mundo al azar
+al azar
+Empezar
+Mundo
+rectos
+torneados
+en cruz
+arcos
+de cuerda
+panel tallado
+siguiendo la borda
+en curva
+barandilla
+ventana
+pared ciega
+El balcón se fija a las vigas: apunta a la borda junto a la cubierta o a una viga transversal
+Aquí la roda sujeta las bordas: el balcón va entre cuadernas
+Aquí ya hay un balcón
+Balcón a la altura de la cubierta, barandilla %s
+Continuación de la galería: tramo de %s m
+La barandilla va en la cubierta o en la borda
+Aquí la barandilla no tiene dónde apoyarse
+Aquí ya hay una barandilla
+Barandilla por la borda, %s
+Barandilla a través de la cubierta. El paso queda donde miras
+Entre las cuadernas no cabe una puerta
+Aquí ya hay una puerta
+Falta: %s
+Barandilla: %s
+Saliente %s m
+Forma: %s
+Barandilla
+Balcón
+Cerrar
+Abrir
+\nEste tramo: %s
+Tramo: %s
+Cerrar todo con ventanas
+Cambiar barandilla
+Abrir una puerta
+Puerta más allá
+Cruje: demasiado peso. Pon un apoyo
+Apunta al mástil: un tronco puesto de pie
+El sitio está ocupado
+Apártate un poco
+No hay dónde apoyarlo
+Apunta a un hueco de la pared
+Acércate al hueco
+El hueco no está cerrado: necesita borde por todos los lados
+Demasiado estrecho: córtalo más ancho
+Una puerta necesita un hueco de más de metro y medio
+Primero pon un travesaño sobre los caballetes
+Caballete. Pon otro enfrente y coloca un travesaño
+Alineado con el primero: %s m
+Los caballetes van en el suelo o en un piso
+Travesaño sobre dos caballetes
+Travesaño del caballete al suelo
+No llega al segundo caballete: hace falta una longitud de %s m
+El travesaño ya está puesto
+Palos necesarios: %d
+Armazón: sobre él irán las ramas
+Descansa sobre el armazón
+Bajo la rama no hay palos: se hundirá
+Esta vertiente ya está cubierta
+La rama se hundió: primero pon palos sobre el travesaño
+vacío
+%s%s, %d kg
+ y más
+Comida
+Materiales
+Herramientas y equipo
+Guardar: %s
+Guardado: %d. %s
+No cabe más: el límite es %d kg
+Coger todo
+La mochila está llena, el resto quedó en la carga
+Cargar
+No cabe: el límite es %d kg y %d tipos de cosas
+Descargar
+Recoger
+Se puede atar a una cubierta o a un piso
+Cuerdas necesarias: %d
+quemado por el fuego
+El fuego se ahogó: deja una rendija para el aire
+La madera junto al fuego se está quemando: aparta la hoguera o rodéala de piedras
+Se quemó
+Listo: 
+Listo en la olla: 
+¡El barco arde! Échale agua
+¡El edificio arde! Échale agua
+alcanzado por un rayo
+La cofa va en un mástil alto
+Plataforma alrededor del mástil: se ve lejos
+Sobre los obenques: los flechastes llevan a la plataforma
+Ya hay un bauprés
+Demasiado largo: el bauprés mide menos de media quilla
+Bauprés. De él sale un estay al mástil, en el estay va un foque y debajo otra verga
+Ya hay un mascarón de proa
+Mascarón de proa en la roda
+Tramo de grada. Pon el siguiente a continuación, bajando hacia el agua
+Más allá el fondo cae: demasiado empinado
+Demasiado empinado para una grada
+Continúa la grada, pendiente %d°
+. Profundidad %s m, flotará un barco de hasta %d m
+Aquí ya hay un tramo
+\nEl casco está sucio un %d%%, la velocidad baja un %d%%
+. Se limpia en seco, en la grada
+Raspar el casco
+El casco está limpio: el barco volverá a ir a toda velocidad
+La cocina de a bordo va en la cubierta o en un piso
+Cocina para la tripulación: el cocinero usa la comida de la bodega y la comida lista se coge aquí
+%s\n%s, leña para %d cargas
+Cuencos listos: %d
+No hay comida lista
+Echar leña
+Cocinar
+La cocina está llena
+Hace falta leña o carbón
+Coger la comida
+Hace falta un hacha o un cuchillo
+Hacer una quilla
+%s m, con roda y codaste
+Hacer una cuaderna
+ancho %s, alto %s m
+Hacer un mástil
+%s m
+Hacer un tramo de grada
+3 m de guías, ponlas una tras otra hasta el agua
+Atar una plataforma de carga
+hasta %d kg de carga
+Hacer una verga
+Clavar una plataforma de carga
+Atar un caballete
+alto %s m
+Fibras necesarias: %d
+Atar un pescante para botes
+va en la cubierta junto a la borda
+Hacen falta 3 cuerdas en la mochila
+Atar un timón
+va en cualquier lugar de la cubierta
+Hacen falta 2 cuerdas: en la mochila o en el montón
+Faltan piedras: %d
+bote
+Polea. Cuelga un gancho o tiende una cuerda a otra polea
+Polea con gancho. Tiende una cuerda de la polea a la cubierta o a un poste: de ella se tira
+Izado: %d %s, hasta %d kg
+polea
+poleas
+poleas
+\nEn el gancho: %s, %d kg. Cuerda %s m
+\nCuerda %s m
+Nadie puede tirar: tiende una cuerda de la polea a la cubierta
+Pesa mucho: %d kg, y las poleas tiran %d. Añade una polea a la cadena
+bote
+rejilla de la escotilla
+Colgar un gancho
+Quitar la polea
+Desenganchar
+Enganchar: 
+Bajar
+Verga a la izquierda
+Verga a la derecha
+Quitar el gancho
+Polea: apunta a una verga, una viga o un poste
+Polea en: 
+Colgar una polea
+Plataforma elevadora
+Rastrillo
+Puente levadizo
+Torre de teleférico
+Cabrestante
+Ancla de piedra
+Ancla de madera
+Ancla de hierro
+Pescante para botes
+Va en un sitio llano
+Esto es para tierra; en un barco la carga se iza con una verga y poleas
+Sube personas y carga. Luego se puede hacer más alta
+Ponlo en el hueco de una pared: la reja sube y baja
+El puente cae hacia donde miras. Se puede alargar
+Pon dos torres y tiende una cuerda entre ellas
+Arrastra con una cuerda un tronco, una roca o un bote
+Va en la cubierta junto a la borda: saca el bote del agua, levanta los brazos y lo deja en la cubierta
+Cuelga de una viga junto a la borda, mejor cerca de la proa. A la orden baja al fondo con una cuerda
+%s: su sitio es la borda de un barco
+Primero forra la borda
+Primero pon la cubierta
+Hay alguien bajo la reja
+El bote está en el agua. La escala te bajará hasta él
+\nAltura %d m
+Subir
+Bajar
+Añadir 2 m
+Levantar la reja
+Bajar la reja
+\nLongitud %d m
+Levantar el puente
+Bajar el puente
+Alargar un metro
+\nCuerda soltada: %d m
+\nSujeta el barco
+\nDemasiado ligera para este barco: con viento se arrastrará, hace falta otra ancla
+Levar el ancla
+Echar el ancla
+Alto
+Hace falta: 
+\nPon la segunda torre a no más de %d m
+\nLa otra torre está a %d m
+Tender la cuerda
+La cuerda atravesaría una colina: pon las torres más arriba
+El teleférico está listo. Sube a la cabina o pon carga en ella
+En marcha
+Enviar la cabina
+Llamar la cabina
+\nLa cuerda está enganchada, %d m hasta la carga
+Girar el cabrestante
+\nNo hay nada que arrastrar en 30 metros
+Barco
+Enganchar a: %s, %d m
+\nTrae un bote a la borda y cuélgalo del pescante
+Colgar el bote
+El bote está en la cubierta
+Bote en el pescante: subido un %d%%
+Subir a bordo
+Bajar al agua
+Posición: automática
+Plana
+De canto
+De pie
+De pie, de lado
+Según la pendiente
+Fila siguiente
+Seguir la fila
+Seguir a lo largo
+A lo largo
+A lo ancho
+Cortado a medida
+Ajustado
+Hogar
+un círculo de piedras alrededor de la hoguera
+Estufa pequeña
+baja, con chimenea corta. Hornea y calienta un rincón
+Cocina con plancha
+cuatro sitios en la plancha, la chimenea sale por el tejado
+Horno grande
+con repisa: arriba se duerme caliente, guarda el calor hasta la mañana
+Fundición
+el calor más fuerte: mineral y acero
+Horno
+%s en el hueco: tapará los bordes sola
+%s. Pegada a la pared solo si abres un hueco de %s × %s m
+El hueco es estrecho: hacen falta al menos %s m
+El hueco es bajo: ábrelo hasta %s m
+Primero saca del hueco lo que has cortado
+Hierba, hojas y flores
+paja
+ocre
+ocre oscuro
+oliva claro
+oliva
+oliva oscuro
+rojizo
+rojo anaranjado
+minio
+Ceniza y carbón
+gris claro
+gris
+gris oscuro
+negro
+Tierra, arcilla y limo
+arcilla
+pardo
+pardo negruzco
+gris tierra
+Cal
+blanco
+tabla de cubierta
+remate
+soporte
+balaustre
+pasamanos
+pata de la barandilla
+arco
+cuerda
+talla
+ribete
+tapa
+tabla de la puerta
+bisagras
+tabla
+viga
+tabla de la pared
+cristal
+marco de la ventana
+friso
+cornisa
+tabla del tejado
+lona
+El pincel no tiene pintura: prepárala
+%s\nPintura %s, alcanza para %d
+Se acabó la pintura del pincel
+parte
+\nMiras la parte: %s
+Pintar: %s
+Todas iguales, %d
+Pintar
+Pintar entero
+Pintar la fila
+Pintar alrededor
+Driza
+Braza
+Escota
+Obenque
+Mando del timón
+Cuerda
+Cuerda de izado
+Estay
+: aún sin vela
+: vela izada al %d%%
+: verga girada %d°
+: botavara abierta %d°
+: sujeta el mástil
+: tendido hasta el mástil. Ata un foque, lona: %d
+. Foque de %s m², izado al %d%%
+ de varillas de hierro
+: ata la lona, %d
+. Hace falta una driza: una cuerda desde %s hasta la cubierta
+el centro de la verga
+la base de la botavara
+. Hace falta %s: una cuerda desde el extremo hasta la cubierta
+una braza
+una escota
+, vela de %s m²
+Izar la vela
+Arriar la vela
+Cazar
+Soltar
+Ajustar la escota
+Atar
+Lona necesaria: %d
+Izar el foque
+Arriar el foque
+Recoger
+izquierda
+derecha
+Braza 
+Desatar
+La vela no cabe: hace falta un mástil más alto
+Quitar la vela
+Quitar
+Romper
+Pintar la vela
+Poca pintura: para una vela hace falta para al menos 4 partes
+Los dos extremos deben estar en la misma construcción
+El otro extremo debe ir en otra pieza
+Demasiado lejos para una cuerda
+Obenques, banda de %s
+estribor
+babor
+Jarcia firme
+ya
+Segundo estay
+Tercer estay
+ al bauprés
+ al mástil de proa
+Foque
+Segundo foque
+Petifoque
+Vela de estay
+Segunda vela de estay
+Velas
+primero %s
+baja
+segunda
+tercera
+cuarta
+Verga %s
+Vergas y velas
+Vela, verga %s
+primero la verga
+Botavara de mesana
+Cangreja de mesana
+primero la botavara
+Jarcia de labor
+Cofa: plataforma en el mástil
+Otros
+Gallardete en lo alto del mástil
+Bandera en la popa
+Ya está
+falta: %s, hacen falta %d
+la verga baja
+la segunda verga
+la tercera verga
+la cuarta verga
+la botavara
+Driza de 
+Escota de la botavara
+Braza de %s, %s
+Las bancadas van en un bote. La forma «bote» se elige en la quilla
+Las bancadas están muy juntas
+Aquí no cabe una bancada
+La bancada se apoya en las cuadernas: ponlas a ambos lados
+Bancada: asiento que cruza el bote y sujeta las bordas
+Los toletes van en un bote
+Primero una bancada para el remero
+Todas las bancadas ya tienen toletes
+Los toletes necesitan una borda
+Toletes para las dos bordas, de un tronco corto
+Los remos van en los toletes
+Todos los toletes están ocupados
+Par de remos
+Puntal: si lo quitas, el barco irá al agua
+Puntal: sujeta el barco, hay %d en total
+Guía de la grada. Puntales restantes: %d
+No quedan puntales: el barco va al agua. ¡Apártate!
+Quilla de %s m: un barco así solo se bota desde una grada. Pon tramos bajo la quilla hasta el agua: se hacen de un montón de 3 troncos
+La construcción es demasiado grande: se ha unido a algo cercano
+Listo: ponte al timón
+Se rompió el mando del timón: el barco no obedece
+El bote está sujeto en la cubierta. Se quita con el mismo gancho
+al este
+al sudeste
+al sur
+al sudoeste
+al oeste
+al noroeste
+al norte
+al nordeste
+El barco está listo, pero el agua está lejos
+: %d m %s
+. Se puede deslizar desde %d m
+El camino al agua está cortado: quita árboles y edificios %s, el agua está a %d m
+El barco va al agua
+El barco está en la grada. Repáralo y bótalo otra vez
+El barco está volcado
+no hay timón
+el mando del timón no está conectado
+¡Uno, dos, tirad! El barco sube a la grada
+¡Una vía de agua! Achica con un cubo y tapa el agujero
+El agua hundió una tabla sin cuaderna detrás
+El viento rompió el mástil: lo sujetan los obenques, cuerdas de lo alto a las bordas
+El mástil cruje. Arría la vela o tiende obenques a las bordas
+Desenganchar
+Enganchar: %s
+El arnés necesita dos cuerdas
+¡Salimos del bajío!
+¡Poca agua! %s m bajo la quilla. Vira a aguas profundas
+Encallados. Bucea y cava bajo la quilla con una pala: el barco flotará solo
+Una ola arrancó una tabla: clava el forro con clavos
+El barco se hundió. Se quedará aquí
+¡Un agujero! Tápalo con una tabla o achica el agua
+te estrellaste
+La rueda gira en vano: %s
+A los remos. Palanca adelante para remar, a los lados para girar
+Nadie tira del carro: engancha un caballo o una vaca
+Sin vela: puedes remar con una pala
+Lanzar
+Levantarse
+Remar
+Fondear
+Velocidad normal
+Travesía larga
+%d km/h
+, viento 
+de popa
+de proa
+de costado
+. Agua en la bodega: %d%%
+La pared cruje: un tronco más y caerá
+La pared se inclina, ¡apártate!
+piedras
+palos
+tablas
+troncos
+Hacer un pozo
+brocal con torno sobre el hoyo
+Falta: 
+Forro
+Porta de cañón
+Tabla decorativa
+Cubierta
+Mamparo
+Mamparo con puerta
+Forro interior
+Regala
+Viga transversal
+Viga a lo largo de la borda
+Poste
+Bancada
+Toletes
+según tamaño
+mercante, llena
+rápida, fina
+filibote, en forma de pera
+bote
+La cuaderna va sobre la quilla
+Tablas necesarias: %d
+Faltan %d
+Por dentro se forra entre cuadernas
+Por dentro ya está forrado aquí
+Aquí ya hay una tabla decorativa
+La regala va sobre las cuadernas: pon más
+Esta borda ya tiene regala
+Madera curva en lo alto de la borda, de popa a proa
+La porta va entre cuadernas
+Entre las cuadernas no cabe una porta
+Demasiado alto: la porta se corta por debajo del borde
+Aquí ya hay una porta
+Porta en la borda. Cerrada no deja pasar el agua; abierta junto al agua, sí
+El mamparo va en una cuaderna: apunta a una
+Aquí no cabe un mamparo
+Una puerta necesita dos metros de altura, y aquí hay %s
+Aquí ya hay un mamparo
+Demasiado estrecho para una puerta
+Mamparo: divide la bodega en compartimentos
+Mamparo con puerta: cerrada detiene el agua
+Las vigas se fijan a las cuadernas
+Los toletes se tallan de un tronco corto
+La viga no se puede fijar por encima de la borda
+A lo ancho, %s m sobre la quilla. Sobre las vigas irá la cubierta
+A lo largo, solo entre dos cuadernas
+A lo largo de la borda: aguanta golpes y la presión del agua
+Poste sobre una cuaderna, cada medio metro
+Poste de superestructura: atraviesa la cubierta hasta la cuaderna, %s m sobre la cubierta
+Poste de superestructura: encajado en la cubierta sobre la cuaderna, altura %s m
+Aquí ya hay un poste
+Falta longitud: hacen falta %s m, tienes %s
+Demasiado estrecho
+Aquí ya hay una viga
+Se puede lanzar sobre una cuaderna
+Aquí ya cuelga algo
+Escala por la borda: para subir desde el agua
+Lanzar una cuerda: se puede trepar por ella
+Aquí ya hay lastre
+Lastre junto a la quilla: el barco irá más hundido y estable
+Lastre en el borde: el barco se inclinará hacia aquí
+No hay ningún agujero cerca
+Taponar el agujero: %s m²
+La rejilla va sobre un hueco de la cubierta
+La escotilla ya está cerrada
+Aquí no hay una escotilla abierta
+El hueco es demasiado grande: pon cubierta en los bordes
+Rejilla para la escotilla. Pesa: se quita con grúa
+Primero pon las cuadernas
+El timón ya está puesto
+Timón con caña: un bote no necesita rueda
+Timón en el codaste. Tiende cuerdas hasta él desde la rueda
+La proa mira a la derecha. Quilla de %s m
+Demasiado desigual: allana el sitio bajo la quilla
+La quilla se pone en la orilla
+Muy juntas: entre cuadernas hace falta medio metro
+Aquí termina la quilla
+La primera cuaderna da la forma: ancho %s, borda %s m
+%s m más alta que la primera: un piso de superestructura
+Más baja que la primera
+Según las líneas del barco
+. Paso de %s m, lugar %d de %d
+. Justo en el centro de la quilla
+. De popa: sobre ella se forra el espejo
+. De proa: más allá las bordas se unen en la roda
+. A mitad entre %s, a %s m
+la popa y una cuaderna
+una cuaderna y la proa
+sus vecinas
+. El mismo paso, %s m
+En el eje del barco
+en el centro de la quilla
+justo según las cuadernas
+El mástil se pone de pie
+Poste
+Mástil en la cubierta: con viento fuerte puede caer
+. A mitad entre cuadernas
+Ya hay un mástil al lado
+Sobre la quilla
+, a través de las cubiertas
+En la cubierta: sujeta mal y puede caer en una tormenta. Gira para ponerlo en la quilla
+El mástil es corto: no sobresale de la cubierta
+Pon otra cuaderna
+Aquí ya está forrado. Más arriba hace falta una cuaderna más alta
+La pared delantera del castillo ya está forrada
+Pared delantera del castillo, %s. Delante quedará una plataforma hacia el bauprés
+recta
+Borde redondeado del castillo de proa
+Puerta del castillo a la plataforma de proa
+Traca %d de %d
+Amurada
+Por dentro: detiene el agua si se rompe el forro exterior
+Tabla decorativa: adorna y refuerza la borda
+La popa ya está cerrada
+Espejo: popa plana
+La cubierta va sobre las cuadernas: apunta más arriba en la borda
+Aquí ya hay cubierta
+Cubierta a %s m sobre la quilla. Deja una franja sin poner y saldrá una escotilla
+a nivel con la vecina
+a nivel con la otra borda
+Los obenques se fijan a las cuadernas: ponlas junto al mástil
+Esta borda ya tiene obenques
+Midiendo...
+tal cual, 75%
+nitidez 100%
+nitidez 50%
+sin suavizado
+sin interfaz
+sin sombras
+sin manos
+sin hierba
+sin árboles cercanos
+sin bosque lejano
+sin suelo cercano
+sin suelo lejano
+sin agua
+sin cielo
+suelo de un color
+objetos de un color
+todo vacío
+sin cálculos del juego
+otra vez tal cual
+%s: %.1f ms (%+.1f), GPU %.1f, cálculos %.1f, salida %.1f
+Prueba %d de %d: %s. No toques la pantalla
+Prueba de Builto %s, %s, %dx%d, calidad %d, llamadas %d, triángulos %d mil\n
+\nEl resultado está copiado: pégalo en el chat. O envía una captura.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · nitidez %d%% · %d mil triángulos · %d llamadas · %s
+No se pudo guardar: no hay espacio
+Roble
+Abedul
+Abeto
+Pino
+Palmera
+Ceiba
+Acacia
+Cactus
+Sauce
+Árbol seco
+Manzano
+Arbusto
+Arbusto de bayas
+Helecho
+Juncos
+Roca suelta
+Peñasco
+Pedernal
+Palo
+Seta
+Flores
+Lino
+Trigo silvestre
+Zanahoria silvestre
+Patata silvestre
+Maíz
+Calabaza
+Algodón
+Hierba curativa
+Guijarros
+Agave
+Plátano
+Algas
+Coral
+Concha
+Bambú
+Farallón
+Hierba marina
+Estrella de mar
+Espiga de agua
+Nenúfar
+Trigo
+Zanahoria
+Patata
+Sandía
+Col
+Arroz
+Té
+Leña
+Corteza
+Fibra
+Cuerda
+Margarita
+Botón de oro
+Violeta
+Clavel
+Pincel
+Trapo
+Hilo
+Tela
+Lana
+Piel
+Cuero
+Pluma
+Hueso
+Grasa
+Cera
+Resina
+Piedra
+Haz de troncos
+Res
+Res asada
+Pirita
+Arcilla
+Tierra
+Arena
+Grava
+Limo
+Nieve
+Hielo
+Caliza
+Carbón
+Carbón vegetal
+Ceniza
+Mineral de cobre
+Mineral de estaño
+Mineral de hierro
+Mineral de oro
+Azufre
+Salitre
+Cristal
+Basalto
+Lingote de cobre
+Lingote de estaño
+Lingote de bronce
+Lingote de hierro
+Lingote de acero
+Lingote de oro
+Ladrillo crudo
+Olla cruda
+Cuenco crudo
+Teja cruda
+Argamasa
+Vidrio
+Clavos
+Cuña
+Alambre
+Papel
+Pólvora
+Balas
+Monedas
+Sal
+Podrido
+Semillas
+Semillas de trigo
+Semillas de col
+Semillas de arroz
+Semillas de té
+Semillas de sandía
+Bellota
+Semillas de abedul
+Piña
+Plantón de manzano
+Brote de palmera
+Bayas
+Manzana
+Coco
+Naranja
+Setas fritas
+Patata asada
+Maíz asado
+Calabaza asada
+Grano
+Harina
+Masa
+Pan
+Hoja de té
+Huevo
+Huevo frito
+Queso
+Miel
+Carne cruda
+Carne asada
+Carne quemada
+Carne ahumada
+Ave cruda
+Ave asada
+Perca
+Salmón
+Bacalao
+Pez mariposa
+Pescado frito
+Pescado ahumado
+Pescado salado
+Carne salada
+Cuenco de agua
+Guiso
+Sopa de pescado
+Estofado de carne
+Gachas
+Mermelada
+Leche
+Sopa de setas
+Tarta de bayas
+Tarta cruda
+Empanada de carne
+Empanada de carne cruda
+Palo ardiendo
+Antorcha
+Farol
+Vela
+Lámpara de aceite
+Arco
+Flechas
+Mosquete
+Caña de pescar
+Anzuelo
+Pala de remo
+Fuelle
+Cubo
+Cubo de agua
+Cubo de leche
+Odre
+Cuenco
+Olla
+Caldero
+Sartén
+Frasco
+Medicina
+Venda
+Mapa
+Libro
+Brújula
+Catalejo
+Silla de montar
+Sombrero de paja
+Gorro de piel
+Camisa
+Chaqueta de cuero
+Abrigo de piel
+Botas
+Tronco
+Tronco de abedul
+Tronco pelado
+Viga
+Tabla
+Tabla teñida
+Piedra labrada
+Ladrillo
+Adobe
+Bloque de hielo
+Paja
+Tablillas
+Tejas
+Chapa de hierro
+Lona
+Verga
+Botavara
+Quilla
+Cuaderna
+Mástil
+Saco de arena
+Escala de cuerda
+Timón
+Caballete
+Rama con hojas
+Ramas de abeto
+Polea
+Gancho
+Tramo de grada
+Cofa
+Mascarón de proa: dragón
+Mascarón de proa: caballo
+Mascarón de proa: águila
+Plataforma de carga
+Fardo
+Collar de conchas
+Cajón
+Baúl de viaje
+Barrilete
+Pintura: %s
+Cocina de a bordo de piedra
+Cocina de a bordo de barro
+Cocina de a bordo de hierro
+Rejilla de escotilla
+Carga
+Tejas cocidas
+Ventana
+Contraventanas
+Puerta
+Banco de trabajo
+Cofre
+Barril
+Estante
+Alfombra
+Torno de pozo
+Cama
+Jergón
+Hamaca
+Mesa
+Silla
+Banco
+Yunque
+Telar
+Secadero
+Molino de mano
+Comedero
+Cartel
+Escalera
+Espantapájaros
+Colmena
+Farola
+Farol de pared
+Columna
+Pozo
+Espetón
+Trípode con caldero
+Engranaje
+Chimenea
+Rueda del timón
+Vela en el mástil
+Cañón
+Rueda
+Lugar para dormir recordado. Aún no tienes sueño
+Aún no tienes sueño
+Hay peligro cerca, no puedes dormir
+Sueño
+Mañana. 
+La noche fue fría: enciende un fuego
+Ahora este es tu camarote: la tripulación no entrará
+cuelga una hamaca
+extiende un jergón
+construye una mesa
+Una hamaca necesita dos vigas, postes o árboles a dos o tres pasos uno de otro
+Una hamaca no se cuelga a cielo abierto: baja bajo la cubierta
+Hamaca entre vigas
+Hamaca entre árboles
+Hamaca entre postes
+, doméstico
+
+
+, doméstico
+muerto por: 
+Dar de comer
+Ordeñar
+: hoy ya se ordeñó
+Esquilar
+: la lana aún no ha crecido
+Montar
+Ensillar
+: hace falta una silla
+Golpear
+%s confía en ti
+Ha nacido una cría
+Res: 
+Echar al hombro
+. Hace falta un cuchillo o pedernal
+Desplumar
+Quitar la piel
+, trozos de carne: %d
+Despiezar
+%s: con tus troncos construimos otra casa. ¡Gracias!
+%s: el herrero hizo herramientas, ahora todos tienen %s
+de cobre
+de bronce
+de hierro
+de acero
+%s: ¡el tejado cruje!
+%s: el tejado se hundió, escatimaron vigas. Lo quitarán y lo harán más fuerte
+huye
+te hace trastadas
+Ahuyentar
+%s: vale, me voy. Pero no lo olvidaré
+Hacer las paces: dar %s
+%s: paz. No te molestaré más
+\nCoge comida o 10 monedas en la mano para hacer las paces
+la borda del barco
+la mampostería
+tu pared
+¡%s estaba rompiendo %s! Alcánzalo antes de que escape
+despedazado por un tiburón
+Aurora
+Gaviota
+Esperanza
+Petrel
+Golondrina
+Albatros
+Águila Real
+Norteña
+Fortuna
+Cometa
+Este barco ya tiene capitán
+Entonces no quedará nadie en el barco anterior
+%s capitanea «%s». Pásale gente: para ir a toda velocidad hacen falta %d
+El bote está a bordo, la carga en su sitio. Seguimos
+Solo hay un barco: nombra un capitán para el segundo
+Formación disuelta, cada barco por su cuenta
+Formamos en cuña, tú vas en la punta
+Formamos en columna detrás de ti
+No hay barco
+Los barcos están lejos: acercaos a menos de doscientos metros
+El bote está ocupado
+En la bodega de «%s» no hay de esto
+No hay a quién enviar: en el barco solo queda el timonel
+No hay bote: hacen falta tablas (24) y cuerdas (2) en la bodega, o un bote a bordo
+¡Escuadra, al pairo! Un bote va a «%s»: %s, %d
+Miron
+Ostap
+Luka
+Tikhon
+Savva
+Bogdan
+Akim
+Zhdan
+Rustam
+Amar
+Tao
+Kito
+Yuri
+Gavrila
+Lars
+Omar
+Ágata
+Zlata
+Marfa
+Ustinya
+Lada
+Darina
+Aisha
+Leila
+May
+Naya
+Uliana
+Vesta
+Ingrid
+Zoya
+Amina
+Tamara
+Abedular
+Arroyo Pedroso
+Allende el Río
+Ribera Alta
+Los Tilos
+Alisal
+Remanso Tranquilo
+Siete Pinos
+El Barrero
+Ventosa
+Rincón del Oso
+Vado de la Sal
+Arenal
+Amanecer
+Lejana
+Piedemonte
+Cabo Azul
+Cedral
+La Pradera
+Muelle Viejo
+cocer ladrillos
+hacer ventanas con cristal
+fundir hierro
+construir barcos
+techar con tejas
+hacer faroles
+Isla de los Arrecifes
+Isla de las Tortugas
+Isla de las Palmeras
+Isla de los Vientos
+Isla Humeante
+Isla de las Conchas
+Isla de las Nieblas
+Isla de los Tiburones
+%s: aquí vive gente
+%s: empezaron a construir %s
+una casa
+una casa nueva
+un huerto
+un pozo
+un corral
+una herrería
+un taller
+una atalaya
+un muelle
+un velero
+un bote
+una balandra
+un cúter
+un queche
+un bergantín
+un anexo a una casa
+una casa nueva en lugar de la vieja
+un mercado
+un ayuntamiento
+una muralla alrededor de la ciudad
+algo
+%s: una familia se quedó sin casa. De momento vive en %s; quitarán las ruinas y harán una nueva
+hamacas
+una choza de ramas
+%s: la casa nueva está lista, la familia se ha mudado
+%s: otro niño se ha hecho mayor
+%s: una familia ocupó una casa vacía
+%s: ha nacido un niño
+%s ha crecido: ahora es una ciudad
+%s: ¡%s!
+botan una barca
+botan un velero
+botan un bote
+botan una balandra
+botan un cúter
+botan un queche
+botan un bergantín
+botan un barco
+%s: los vecinos te miraron y aprendieron a %s
+fresco
+no tan fresco
+casi podrido
+No hay dónde guardar a bordo: carga fardos, cajones y barriletes en la bodega
+En la bodega: 
+A la bodega: 
+La bodega está llena, el resto quedó en el campamento
+«%s»: carga recibida, %s, %d
+compañero
+, en tierra por provisiones
+, con hambre
+, se acabó: %s
+descansa
+duerme
+Encargar
+%s abandona tu grupo
+%s coge de la mochila: %s
+%s se va: el grupo no tiene qué comer
+%s: yo comería algo
+%s: %s, listo
+La jarcia está terminada
+No se puede terminar la jarcia, %s
+tierra
+%s: ¡tierra %s!
+justo a proa
+a estribor
+a babor
+%s: viento de proa, vamos dando bordadas
+%s tapa la vía de agua
+%s: no hay con qué cocinar, %s
+no hay leña
+no hay comida en la bodega
+%s: la comida está lista, cógela en la cocina
+%s: pon una cocina de a bordo y habrá comida caliente
+Hierro
+Cobre
+Estaño
+Oro
+No hay quien cave
+%s: buscamos una veta, %s
+No hay %s cerca. Llévanos a otro sitio, mejor hacia las rocas
+No se llega a la veta: hay agua alrededor
+%s: encontrado, %s a %d m bajo tierra. Cavamos un túnel de unos %d metros
+buscan una veta
+%s: %d de %d, túnel de %d m
+Extraído, %s: %d. Está junto a la mina, la tierra en la escombrera
+La veta se acabó. %s: sacamos %d de %d
+%s: esta veta está agotada, seguimos hacia la siguiente, %d m más
+Iván
+, niña
+, niño
+labrador
+constructor
+comerciante
+herrero
+cazador
+pescador
+tejedor
+vecino
+labradora
+comerciante
+cazadora
+pescadora
+tejedora
+vecina
+golpeado por los vecinos
+Los vecinos lo recordarán
+Ballena
+Tiburón grande
+Delfín
+Orca
+Tortuga marina
+Raya
+¡Una ballena! Es pacífica si no la molestas
+¡La ballena golpea con la cola!
+¡Un tiburón! Sal del agua, rápido
+¡Delfines! Nadan junto al barco
+¡Orcas! Curiosas, pero no te harán nada
+no estás en un barco
+hay tierra cerca
+hay tormenta
+hay agua en la bodega
+La travesía larga terminó: %s
+La costa se perdió de vista. «Travesía larga», en las órdenes o al timón, acelera los días en alta mar
+piratas en el horizonte
+hay un barco desconocido delante
+%s herido cerca
+La travesía larga se hace en barco
+Hay tierra cerca: sal a mar abierto
+No es el momento: %s
+Travesía larga: los días volarán mientras solo haya mar. Si vemos tierra o una vela extraña, paramos
+Volvemos a la velocidad normal
+¡Una vela en el horizonte!
+¡Una vela extraña, bandera negra! Piratas
+Restos en el agua delante: hay carga que recoger
+Barco mercante
+Piratas
+Un barco mercante. Míralo y llámalo: parará y podréis comerciar
+Los piratas saltaron por la borda y se llevaron carga: %s
+Los piratas registraron la bodega, no hallaron nada y se fueron
+¡El barco pirata se hunde! Recoge lo que flote
+El barco desconocido se hunde
+Ciervo
+Corzo
+Jabalí
+Liebre
+Lobo
+Zorro
+Perro
+Oso
+Oso polar
+Tigre
+Vaca
+Oveja
+Cabra
+Caballo
+Camello
+Gallina
+Mono
+Cocodrilo
+sin puesto
+timonel
+marinero
+cocinero de a bordo
+carpintero
+tirador
+artillero
+vigía
+cocinero
+guardia
+leñador
+cantero
+recolector
+te sigue
+espera aquí
+corta leña
+planta árboles
+saca piedra
+reúne comida
+reúne fibra
+sierra tablas
+construye una casa
+pone la quilla
+pone cuadernas
+forra el casco
+pone la cubierta
+vigila
+hace provisiones
+ocupado en su oficio
+prepara material
+construye la grada
+prepara los botes
+carga el barco
+levanta el campamento
+raspa el fondo del casco
+cava una mina
+Tripulación
+Grupo
+no hay
+%s: somos %d, no podemos alimentar a más
+Primero ayuda a la aldea: necesitamos confiar en ti
+Aquí somos pocos, no podemos dejar ir a nadie
+No puedo dejar mi casa. Si nos ayudaras con comida, me lo pensaría
+Tengo que alimentar a mi familia, no estoy para viajes. Trae algo a la mesa y hablamos
+Me da miedo irme de la aldea. Vuelve otro día, quizá me decida
+%s se une a la tripulación: %s%s
+. Mientras no haya barco, la gente va contigo
+%s ya está en tu grupo: %s
+Allí ya no queda sitio
+%s vuelve a casa
+El barco ya no existe: la tripulación te sigue
+La tripulación está agotada, volvemos a los puestos
+Provisiones: 
+El terreno es demasiado desigual para una casa
+Aquí hay agua
+Grupo: la casa está lista
+El grupo puso la quilla. Ahora, las cuadernas
+el armazón está listo, ahora el forro
+el casco está forrado, ahora la cubierta
+la cubierta está puesta. Faltan el mástil, el timón y la botadura
+Grupo: 
+El casco está limpio. Di qué reparar o bota el barco
+%s: el campamento está montado
+Aquí hay agua, el campamento se monta en la orilla
+Ya hay un campamento. Levántalo y luego monta otro
+No hay campamento
+%s de %d %s: %d de %d
+troncos
+%s: %d de %d
+Comida
+%s: listo. %s
+%s: no hay con qué hacer %s%s. Tráelo o manda buscarlo
+, hace falta: 
+%s: hicimos %s de reserva
+\nVacío, el campamento se fue
+Coger
+Dejar
+El agua está a más de setenta metros: la grada se hace junto a la orilla
+%s: la grada está lista, pon la quilla encima
+Hacen falta %d botes, hay %d. Acampamos y los construimos
+Primero levantad el campamento
+No hay agua cerca: llévanos a un río o al mar
+Te seguimos en botes: %d
+%s: los botes están listos, %d. Levanta el campamento y guíanos
+%s: un bote está listo
+%s: hemos desembarcado. ¿Qué ordenas?
+No hay barco cerca
+No hay a quién dar órdenes: reúne una tripulación en las aldeas
+Primero todos a bordo
+Hace falta un timonel: pon a alguien al timón o tómalo tú
+¡A toda vela! Izamos todas las velas
+¡Avante despacio! Media vela
+Nos ponemos al pairo, recogemos las velas
+¡Mantenemos el rumbo! Todo recto hasta nueva orden
+Rumbo nuevo: vamos hacia donde miras
+¡Timón a babor!
+¡Timón a estribor!
+Descanso. Todos a sus puestos
+Hace falta descansar: la gente aún no ha recuperado el aliento
+¡Todos a cubierta! A las velas y las bombas
+¡A los cañones! Cargando
+Travesía larga cancelada
+Estamos anclados
+Ancla levada
+Izamos todas las velas
+Tomamos rizos, media vela
+Recogemos las velas
+Dejad los trabajos
+Aparejamos los mástiles. El material sale de la bodega
+La tripulación ya está a bordo
+Nos preparamos para zarpar: llevamos las provisiones en botes a la bodega
+Nos preparamos para zarpar: llevamos las provisiones al barco
+Recogemos: primero sacamos las provisiones en botes y luego todos a bordo. Ordénalo otra vez y lo dejamos todo
+Primero bajad a tierra y haced una grada
+Faltan manos: un barco así lo suben unas %d personas
+Volvemos al barco en botes y lo llevamos a la grada. Te esperamos en la orilla
+Falta material: primero lo preparamos, %s. Luego ordénalo otra vez
+Hace falta más: %s, %d
+Bote construido y estibado a bordo: lo bajaremos al ir a tierra
+Un bote se construye junto al agua: acércate a la orilla
+El bote está listo, junto a la orilla
+La tripulación ya está en tierra
+Los botes aún están en camino
+Primero detén el barco
+La orilla está lejos: acércate a menos de cincuenta metros
+No hay botes a bordo. Hacen falta tablas (24) y cuerdas (2) en la bodega, un bote en el pescante o la orilla junto a la borda
+Bajamos los botes: %d%s. En el barco: %s
+, recién hechos: %d
+nadie
+guardia, %d
+Todos a bordo
+¡A los botes! Volvemos al barco
+No hay grada cerca: ordena construir una para este barco
+La grada es corta, %d m: un barco de %d m necesita una más larga
+Todo está cargado
+No cabe más
+comida para un día
+comida para una vez
+no hay comida
+vigas
+cuerdas: %d
+lona: %d
+pólvora para %d disparos
+piedra para balas: %d
+poca leña para la cocina
+%s, %s: se acaban las provisiones. Queda: %s
+La bodega está llena: no hay sitio para %s
+El barco ya está en tierra
+No se puede llegar a la grada: hay bajíos alrededor. Cava el fondo bajo el agua
+Llevamos el barco a la grada rodeando los bajíos. ¡Tiramos de las cuerdas!
+%s: %s de visita a la aldea de %s
+va una persona
+va gente
+%s: maltrataron a los visitantes de %s
+maltrataron a los visitantes
+%s, %s a la aldea de %s
+va
+vuelve
+Ya estamos tirando
+No hay quien tire: la gente no está en la orilla
+No hay un bote %s cerca
+en el agua
+en la orilla
+Faltan manos: este bote necesita %d y aquí hay %d
+La orilla es empinada por todas partes, no se puede sacar el bote: llévalo a un sitio suave
+La orilla es demasiado empinada o está lejos
+No hay agua cerca
+Atamos las cuerdas. Llevamos el bote %s
+a la orilla
+al agua
+El bote está en la orilla
+El bote está en el agua
+se disputan el bosque
+se disputan la piedra y la arcilla
+%s y %s ahora son enemigos: %s
+%s: ¡un ataque! Vienen de %s
+%s conquistó %s
+%s resistió. %s pide la paz
+%s rechazó el ataque
+%s, %s de la aldea de %s
+guerrero
+guerrera
+caído en combate
+Césped
+Veta de carbón
+Veta de cobre
+Veta de estaño
+Veta de hierro
+Veta de oro
+Tierra labrada
+Roca madre
+Tierra compacta
+Cristales
+Bajarse
+Guardar
+Mirar
+Abrir el mapa
+Leer
+Bolsa de pertenencias
+Sentarse
+Tumbarse
+Estás descansando
+Estás tumbado
+Dormir
+Atar una cuerda
+Ahora apunta al otro extremo: borda, cubierta o verga
+Tender hasta aquí
+Preparar pintura
+Pincel: pintura %s, alcanza para %d
+Pincel sin pintura
+Beber
+Comer
+Vendar
+Apagar
+Encender
+Beber
+Odre: %d de 4
+Ponerse
+Te duele la tripa: la comida estaba cruda o podrida
+Agua de mar
+Agua dulce
+Sacar agua
+Llenar
+El agua de pantano es mala: mejor hiérvela
+¡Salada! Solo empeora la sed
+Recoger
+Tocón
+Arrancar
+Prender fuego
+Talar
+Serrar
+Coger
+Golpear
+Partir una rama
+Quitar la corteza
+: hace falta un hacha
+Partir
+Sacar una lasca
+: hace falta un pico u otra roca
+Cortar
+Romper
+pinchado por un cactus
+Coger ramas de abeto
+Coger ramas
+Demasiado peso: deja algo
+Libera un hueco del cinturón: una roca se lleva en las manos
+Trozo en la mano: 
+Roca en las manos
+Partir
+Tu roca también se partió
+Lanzar
+Trozo grande: %s
+Bloque de roca: pártelo con un pico
+Sujetar con cuerda
+: súbelo con una grúa
+Atar los troncos: %d
+ %s m
+Cortar
+Serrar
+Pelar
+Escuadrar
+, %s m
+: ancho %s, alto %s m
+, alto %s m
+Recoger todo
+Hacer con el montón
+La mochila está llena
+Haz: %d %s
+tronco
+, a remolque
+Soltar
+Remolcar
+Subir a los troncos
+Sin pala solo puedes ir sentado: haz una o empuja con un palo
+Desatar
+Hacen falta dos cuñas
+No hay con qué clavar las cuñas: hace falta un martillo o una piedra
+Sembrar
+. Se siembra en tierra labrada con azada
+Plantar un árbol
+Plantar una arboleda
+Árboles plantados: %d. Crecerán en cuatro días
+Labrar
+Vaciar
+Echar
+Montar una hoguera
+Coger hierba
+Segar
+Regado: %d %s
+bancal
+bancales
+bancales
+%s en la roca%s
+, trozo grande
+Sacar
+: no se puede cavar más hondo
+: el pico es demasiado blando
+: hace falta 
+pico
+pala
+Cavar
+Picar
+: maduro
+Cosechar
+%s: ha crecido un %d%%, %s
+la tierra está húmeda
+toca regar
+¡se seca!
+, hace frío
+Hoguera
+: brasas, calor %d°, quedan %s
+: calor %d°, leña para %s
+, tapada un %d%%
+: la leña está lista, solo falta encender
+: sin leña
+: ¡listo, se va a quemar!
+: listo
+, poco calor (hacen falta %d°)
+, rodea el fuego de piedras
+\nCaldero: 
+%s, raciones: %d
+vacío, echa agua
+se cuece: 
+agua
+\nUna res se asa en un espetón: ponlo sobre el fuego
+\nPrimero quita la piel o las plumas: déjala en el suelo
+\nDemasiado grande para el espetón: despiézala
+\nEl espetón está ocupado
+Poner en el espetón
+Listo, trozos: %d
+Res en el espetón
+Comer del espetón
+Cortar un trozo
+Comer directo del fuego
+Servir en un cuenco
+. Hace falta un cuenco
+Echar al caldero
+Al caldero
+Apagar con agua
+Asar
+Al fuego
+\nHace falta 
+Poner
+Frotar palos
+Sacar chispa
+Encender el palo
+Encender la antorcha
+Añadir
+Echar leña
+Avivar
+Apagar
+Desmontar
+%d min
+%d s
+El fuego arde
+La leña está mojada: mejor bajo techo
+, clavado
+Quitar la pintura
+Quitar el puntal
+Atado: %s, %d kg
+Rejilla de la escotilla: pesa, se quita con grúa
+Igualar la punta
+\nCortar a una altura de %s m%s
+Cortar
+\nSobresale %s cm respecto a los vecinos
+Cortar a ras
+Cambiar
+Abrir un hueco
+Romper...
+¿Seguro que lo desmontas?
+Clavar
+No hay con qué clavar
+Sentarse a conducir
+Embrear
+¿Seguro que lo quitas?
+Meterse dentro
+Forro interior
+Obenques
+Escala
+Lastre
+\nForma: %s
+Otra forma
+Forma: %s. %s
+Pantoque redondo para un bote, fondo plano para un barco grande
+Más carga, más lento
+Más rápido, menos espacio
+Las bordas se cierran hacia dentro: bodega panzuda y cubierta estrecha
+Borda baja, pantoque redondo, popa plana: hecho para remos
+Remos
+A los remos
+Puerta del castillo de proa
+Aparejar el mástil
+Mástil\nCerca: troncos %d, lona %d, cuerdas %d
+Llevar varillas al timón
+Llevar cuerdas al timón
+. Hacen falta 4 cuerdas o 3 tubos y un engranaje
+Todo el barco descansa en la quilla: %d partes. ¿Seguro que la quitas? Pulsa otra vez
+En esta cuaderna se apoya el forro: %d tablas. ¿Seguro que la quitas? Pulsa otra vez
+Poner en la mesa
+%s: los anfitriones agradecen la comida. La gente de aquí irá contigo de mejor gana
+Mesa de la tripulación: comida para %d
+Trabajar
+Acostarse
+: se acabó el aceite
+Rellenar
+Cartel vacío
+Escribir
+Al timón
+Fondear
+Echar pienso
+hay pienso
+vacío, pon comida o hierba
+Pozo: no hay agua debajo. Ponlo sobre un hoyo cavado hasta el agua
+Llenar el cubo
+Llenar el cuenco
+Beber del cubo
+: el agua está demasiado honda
+Coger miel
+picado por abejas
+Las abejas pican: con una antorcha se calman
+: la miel aún se acumula
+Disparar
+Cargar
+: hacen falta 2 de pólvora y una piedra
+\nEstá en la grada: quita los puntales, hay %d
+Botar
+. Se pone sobre una hoguera o un hogar
+Girar
+: hace falta un barco con quilla
+Poner 
+un ladrillo
+un adobe
+una piedra
+un bloque de hielo
+Forrar
+Poner cubierta
+Abrir una porta
+Lanzar
+Taponar
+Estibar
+Colgar
+Añadir
+Traca entera
+Tramo entero
+Pared: %s
+Hueco para puerta: %s
+sí
+\nSe gastarán tablas: %d, cuñas: %d
+Alineado
+Libre
+Inclinación %d°
+Inclinación
+Ayudante
+Según vecinos
+Cuñas: %d, se gastan %d
+No hay cuñas, se gastan clavos: %d
+Cuñas necesarias: %d
+Cuñas necesarias: %d. Con un cuchillo salen seis de un palo
+Modo: 
+Se acabaron las cuñas: se cortan de un palo con un cuchillo
+Faltan tablas
+Hueco de %s × %s m
+Colocar
+Hablar
+Llamar
+Lanzar la lanza
+. Agua en la bodega: %d %s
+cubo
+cubos
+cubos
+Achicar
+Achicar con el odre
+Achicar con el cuenco
+Secar con un trapo
+Balsa de un haz: %d %s
+Volver a haz
+Empujar al agua
+Convertir en construcción
+Subir a la grada
+No hay flechas
+Disparar
+Hacen falta pólvora y balas
+Cargando...
+Espera a que piquen
+Recoger el sedal
+¡Pican!
+¡Da el tirón!
+Tira, pero no rompas el sedal
+Hay que lanzar al agua
+Se escapó: tira más rápido
+El sedal se rompió
+Se escapó: aflojaste el sedal
+Pescado: 
+: se rompió
+muerto por una caída
+ahogado
+muerto de frío
+muerto de hambre
+muerto de sed
+envenenado
+quemado en la lava
+ se consumió
+El techo se desmorona: pon un puntal
+¡El techo cruje! Sal o apuntálalo
+sepultado en una mina
+aplastado
+abatido de un disparo
+Mochila
+Fabricación
+Cómo se hace
+En la mano
+Fuego
+Puesto
+Cabeza
+Cuerpo
+Pies
+Bolsillos
+Ordenar
+Cinturón y mano izquierda
+Objeto
+Toca un objeto para saber más. Arrástralo con el dedo: al cinturón para tenerlo a mano, a la mano izquierda una antorcha o un farol.
+%s kg%s
+ (%d uds.)
+A la mano
+Dividir
+Tirar
+Tirar todo
+Todo
+Herramientas
+Construcción
+Casa
+Equipo
+Materias primas
+Máquinas
+Aún nada: reúne palos, piedras y hierba
+Qué hacer
+Lo brillante se puede hacer ya. Lo demás indica qué falta. Aparecen cosas nuevas cuando encuentras materias primas nuevas.
+En el banco de trabajo, rápido
+A mano. En un banco de trabajo, tres veces más rápido
+%s. Tienes: %d
+Herramienta: 
+hacha
+sierra
+cuchillo
+martillo
+Junto a un fuego encendido
+Hace falta agua de mar
+Hacer
+Haciendo...
+Hacer 
+Atar 
+Has muerto
+. La mochila quedó donde moriste, el cinturón sigue contigo.
+Despertar
+Marca
+hundido
+saco
+%d m
+Mojar el pincel
+%s: no hay
+Elige un color. La hierba da amarillos, olivas y rojizos; la ceniza y el carbón, grises y negros
+Pintura %s, alcanza para %d partes
+Semilla: %d
+Continuar
+Guardar
+Mundo guardado
+Prueba de velocidad
+Guardar y salir
+Jarcia del mástil
+Todo lo que alcance
+Cerca y en la mochila: troncos %d, lona %d, cuerdas %d, tablas %d. Si falta material, déjalo junto al mástil
+Listo: %d
+%s %d de %d
+Colocado: %d
+Falta material
+Calidad
+Ligera
+Media
+Bonita
+Nitidez
+Automática
+Hierba
+No
+Poca
+Densa
+Fotogramas
+Sombras
+Sí
+Contornos
+Datos en pantalla
+Consejos
+Tocar el mundo
+Nada
+Acción
+Sensibilidad
+Sonidos
+Música
+Tripulación
+Escuadra
+%s. Gente: %d; para ir a toda velocidad: %d. %s
+. Preparan: %s
+. Mina: %s
+Aquí aún no hay nadie. Ayuda a una aldea y habla con su gente: puedes invitarlos a tu grupo o a la tripulación, aunque todavía no haya barco.
+A todos
+capitán
+guardia en el barco
+puesto
+oficio
+Capitán del barco de %d m
+Barcos libres cerca
+A «%s»
+%s pasa a «%s»: %s
+Trasladar
+Al grupo de tierra
+Al barco, a la tripulación
+%s ahora es %s
+en el grupo
+en la tripulación, %s
+Despedir
+Velocidad
+A toda vela
+Avante despacio
+Al pairo
+Rumbo
+Mantener el rumbo
+Rumbo adonde miro
+A babor
+A estribor
+Botes
+Construir un bote
+Bajar los botes, a tierra
+A los puestos
+Todos a cubierta
+Aparejar los mástiles
+Todas
+La mitad
+Carga entre barcos, en bote
+Llevar a otro barco...
+Traer de otro barco...
+Combate
+Alto
+A los cañones
+¡Fuego!
+El buque insignia es el barco donde estás: «%s»
+«%s»: %d personas, %s
+no hay barco
+Formación
+En columna
+En cuña
+Echar o levar el ancla
+Órdenes
+Todos a tierra
+Todos a bordo
+Andanada de la escuadra: %d
+No hay cañones cargados en esta banda
+De dónde traer
+Adónde llevar
+La bodega de «%s» está vacía
+%s, hay %d
+Marcha
+Seguidme a pie
+Esperad aquí
+En botes, en columna
+En botes, en cuña
+Campamento
+Montar aquí
+Levantar el campamento
+Levantamos el campamento y te seguimos
+Montamos el campamento: hoguera, chozas, jergones
+Cada uno a su oficio
+Vigilar
+Preparar y apilar aquí
+Materiales...
+De troncos...
+Plantar árboles
+Mina
+Extraer mineral...
+Construir
+Casa aquí
+Grada...
+Quilla para un barco...
+Bote
+Construir un bote
+Sacar a la orilla
+Echar al agua
+Casco en la grada
+Cuadernas
+Raspar el casco
+Provisiones
+Coger para mí
+Dar de la mochila
+Prepararse para zarpar
+Barco a la grada
+Barco al ancla
+Lo apilarán donde mires. Tú usas ese material cuando estás cerca.
+Preparar %d
+%s: preparamos y apilamos aquí. %s
+La gente buscará la veta más cercana, cavará un túnel inclinado y pondrá puntales. La tierra irá a la escombrera junto a la entrada; la piedra y el mineral, al lado. Mejor buscar cerca de rocas: el hierro está a más de siete metros, el oro a más de veinte.
+Ahora: 
+Abandonar la mina
+La mina queda abandonada, los puntales siguen en pie
+Cuánto mineral
+Qué buscar
+Madera
+Piedra y tierra
+Tela y jarcia
+Comida, armas, envases
+Pinturas
+De cuántos troncos
+Cuántas piezas
+%s: preparamos. %s
+Quilla de %s m
+Cuadernas de %s m de ancho
+Mástiles de %s m
+Vergas de %s m
+Balandra, 7 m
+Cúter, 10 m
+Queche, 13 m
+Bergantín, 17 m
+Galeón, 24 m
+Mercante de Indias, 34 m
+Grada para un barco
+Poner la quilla delante de ti
+
+
+
+
+
+
+
+
+
+
+Andanada: %d
+No hay artillero
+Cogiste todo lo que cabía
+Las materias primas y la comida de la mochila están ahora en las provisiones
+Salud
+Saciedad
+Agua
+Energía
+Calor
+%s de %d kg
+Aire %+d°
+, estás enfermo
+, te hielas: fuego, comida, abrigo
+Buenos días
+Buenas tardes
+Buenas noches
+%s. Ahora pagamos tributo a la aldea de %s. Es duro, pero vivimos.
+Aquí no eres bienvenido. Habla rápido y vete.
+! Vaya tiempo. Ponte bajo techo antes de que te empapes.
+, ¡amigo! Sin ti no habríamos construido tanto.
+¡%s! Pocas veces viene gente de fuera.
+%s. Hay mucho trabajo, pero podemos hablar.
+¡%s! Si tienes algo para comerciar, enséñamelo.
+¡%s! Ya ves, estamos construyendo. Pronto habrá más sitio.
+%s. Es otoño: guardamos comida y leña, y tú deberías hacer lo mismo.
+¡%s! Hace frío. Sin abrigo no llegarás lejos.
+Tus monedas: %d, las de la aldea: %d
+Comerciar
+¿En qué ayudo?
+Enseñar a %s
+¡Así se hace! Gracias, ahora también sabremos. Toma esto de recuerdo.
+Invitar a la tripulación
+Invitar al grupo
+En casa me espera trabajo. Da %d monedas a mi familia y voy contigo.
+¿Qué se cuenta por aquí?
+Adiós
+Necesitamos: %s, %d uds. Pagamos %d %s. Ahora tienes %d.
+moneda
+monedas
+monedas
+Dar
+¡Nos has salvado! Ahora irá más rápido.
+Luego
+Hay otra aldea, %s. Ve al %s, unos %d metros.
+Al %s empiezan %s. Allí todo es distinto.
+las arenas
+la selva
+las montañas
+los páramos fríos
+Busca el hierro más hondo que el cobre: en vetas oscuras de las rocas y en cuevas.
+Muy abajo corre la lava. No vayas allí sin puntales ni agua.
+Carbón y piedra alrededor del fuego, y el horno fundirá hasta hierro.
+Los lobos temen al fuego. Lleva una antorcha en la mano.
+El casco se embrea y se clava, o la primera tormenta lo deshará tabla a tabla.
+Antes de una tormenta oscurece y sube el viento. Mejor esperar junto a la orilla.
+La carne no se conserva, pero ahumada o salada dura todo el invierno.
+norte
+nordeste
+este
+sudeste
+sur
+sudoeste
+oeste
+noroeste
+Comprar
+Vender
+Faltan monedas. Trae algo para cambiar.
+Se nos acabaron las monedas. Vuelve mañana.
+Hoy no hay nada
+En la mochila no hay nada que vender
+Escribe algo
+Listo
+Mira alrededor: mueve el dedo por la mitad derecha de la pantalla
+Camina: el dedo izquierdo te mueve. Empuja hasta el tope para correr
+Reúne 3 palos: están en la hierba, o parte una rama de un árbol
+Recoge una piedra y un pedernal: guijarros grises y lascas afiladas
+Arranca hierba con las manos vacías: 8 fibras. Apunta a la hierba y mantén el botón
+Abre la mochila, pestaña «Fabricación», y trenza una cuerda
+Ahora haz un hacha de piedra: un palo, una piedra y una cuerda
+Toma el hacha, acércate a un árbol y mantén «Talar»
+Tala el árbol y recoge leña. Apártate cuando cruja
+Toma leña en la mano y monta una hoguera en el suelo
+Toma un palo y mantén «Frotar palos» hasta que prenda. O saca una chispa con pedernal y pirita
+Busca comida: bayas, setas, manzanas, verduras silvestres
+Pon comida al fuego. Vigílala: si no la quitas, se quema
+Haz un banco de trabajo: un tronco, 4 palos y 2 cuerdas. Lo sencillo se hace a mano, pero en el banco es tres veces más rápido
+Construir es fácil: toma un tronco o una tabla y ponlo. Las piezas se ajustan solas a las vecinas
+El tutorial ha terminado. Hay una aldea por aquí cerca: haz un mapa en el banco de trabajo y búscala
+Primeros pasos
+El botón naranja grande hace lo más adecuado: si miras un árbol con un hacha, talas; si miras bayas, las coges. Mantenlo para repetir. En la columna de al lado está todo lo demás que puedes hacer.
+Un toque corto en el mundo, a la derecha, hace lo mismo.
+Toca el reloj para abrir la pausa con los ajustes. La tablilla con la mochila abre la mochila.
+Correr y agacharse funcionan mientras mantienes el botón. Agachado te acercas a los animales y no te caes de los bordes.
+En la mano izquierda suele ir una antorcha o un farol. Toca la casilla de la palma para cambiarlo por lo de la derecha.
+Fuego y horno
+Monta una hoguera con leña o un hogar de piedras. Se enciende frotando palos, con una chispa (pedernal y pirita o cuchillo) o con una antorcha.
+Cuando llueve la leña está mojada: haz un techo. La lluvia apaga el fuego descubierto.
+El calor sube si cierras el fuego por todos los lados con piedra, ladrillo o adobe y dejas una rendija para el aire. Una hoguera abierta da unos 600°, un horno cerrado con carbón hasta 1250°.
+El cobre se funde a 850°, el hierro a 1050°, el acero a 1150° en horno cerrado. Ladrillos y vasijas, a 550°; vidrio de arena, a 950°. El fuelle da más calor.
+La madera junto a la hoguera humea y se prende. Apaga una casa en llamas con un cubo de agua.
+La carne, el pescado y las verduras tardan en asarse. El rótulo muestra cuánto falta; lo que está listo se quema en medio minuto, así que quítalo a tiempo. En el espetón cabe más.
+Trípode con caldero: echa agua, añade carne, pescado, verduras, grano o bayas y espera. El plato depende de lo que pongas. Sírvelo en un cuenco.
+La comida se estropea, más rápido con calor. Ahúmala en un secadero junto al fuego o sálala, y las provisiones durarán hasta la primavera. La sal sale del agua de mar evaporada al fuego.
+La carne cruda y la comida podrida dan dolor de tripa.
+Una roca pequeña se levanta con las dos manos: llévala, déjala, lánzala. Con una roca puedes partir otra, no hace falta un pico.
+Una roca lanzada derriba a un animal, rompe una pared ligera y rueda cuesta abajo. No cabe en la mochila: si cambias de casilla, cae al suelo.
+Un farallón no se coge con las manos. Lo parte un pico o, más despacio, una roca.
+El árbol cae lejos de ti: elige por qué lado talar y mira qué hay detrás. No te pongas bajo un tronco ajeno.
+Un tronco en el suelo se puede cortar por cualquier sitio, pelar, escuadrar en viga y partir en tablas con cuñas.
+Las cuñas se hacen de palos con un cuchillo. La sierra corta más recto y da más tablas.
+Toma una pieza y apunta dónde ponerla: se pega a la vecina. «Posición» pone la tabla plana, de canto o de pie, «Inclinación» sirve para el tejado, «Girar» la gira.
+«Ayudante» sigue solo una pared, un suelo, un tejado o una borda: apunta a la última tabla y mantén el botón, y la fila seguirá. Sobre postes, vigas y cuadernas las tablas van cruzadas. «Según vecinos» solo ajusta, «Libre» como quieras.
+Cada pieza tiene peso y resistencia. Un tramo largo sin apoyo se comba, cruje y cae: pon postes. Si rompes una pared de abajo, caerá todo lo que sostenía.
+Los troncos de una pared se encajan en cruz: pon las paredes por turnos.
+La piedra y el ladrillo aguantan mucho peso, pero no sirven de viga. La madera, al revés.
+Los clavos hacen la unión cuatro veces más fuerte.
+Corta con el hacha la punta que sobresale: «Cortar a ras» sigue al tronco vecino. Un tronco estropeado se cambia en la misma pared: toma otro y pulsa «Cambiar».
+Ventanas y puertas
+En una pared de troncos, corta con hacha o sierra: cada tronco en dos sitios y saca el centro. El hueco puede tener cualquier forma, hasta torcida.
+En ladrillo y piedra, sácalos uno a uno con el pico o deja el hueco desde el principio.
+Toma una ventana, contraventanas o una puerta, apunta dentro del hueco y pulsa «Colocar»: el marco tomará la forma exacta. Solo hace falta que el hueco esté cerrado por todos los lados.
+El vidrio se funde de arena en un horno cerrado, y la ventana se monta en el banco de trabajo con vidrio y tablas.
+La tierra blanda se coge con las manos o la pala, la roca con el pico. Cuanto mejor el pico, más dura la roca: el de piedra saca hierro, el de hierro basalto.
+Lo que sacas va a la mochila y, si pesa mucho, cae en un montón al lado. Un montón se aplasta a saltos, y la tierra se puede volver a echar.
+Un techo ancho sin puntales primero se desmorona, luego cruje y se hunde. En tierra es seguro un par de metros, en piedra hasta siete. Pon puntales de tronco hasta el techo.
+Bajo el nivel del agua subterránea el hoyo se llena: así se cava un pozo.
+Mineral y metal
+El cobre y el carbón están cerca de la superficie, en las rocas; el estaño y el hierro, más hondo; el oro, casi en el fondo. Cerca de la lava hace calor, pero hay más mineral.
+El mineral está en la roca en trozos facetados. El pico saca el trozo de golpe y, si cavas alrededor, cae solo. Un trozo grande además hay que partirlo.
+Pon el mineral en el fuego y mantén el calor necesario. Los lingotes se forjan en un yunque con martillo. El primer yunque es de cobre.
+Bronce: dos lingotes de cobre y uno de estaño. Acero: hierro mantenido en un horno cerrado con carbón.
+Del montón
+Echa cerca troncos, palos, tablas o piedras y apunta al montón: verás qué sale de él. Cuanto mayor el montón, mayor la cosa. Lo hecho se puede llevar y poner donde haga falta. Una pila ordenada también es un montón.
+De troncos: quilla, cuaderna, mástil, verga, tramo de grada, plataforma de carga. De palos: caballetes para una choza, rueda del timón, pescante. De piedras: hogar y hornos. Junto a un hoyo con agua, un montón de piedras y madera se vuelve pozo.
+Choza: dos caballetes, un travesaño encima, palos como armazón y luego ramas con hojas o de abeto. Sin armazón las ramas se hunden. Se entra a gatas.
+El horno se pega a la pared si hay un hueco del ancho del fogón. La chimenea llega sola hasta el tejado.
+Balsa y bote
+Ata con cuerda hasta nueve troncos en la orilla: ese haz puede bajar por el río. Súbete y rema con una pala o empuja con un palo.
+Cualquier construcción de madera unida flota si guarda aire. Un bote de hasta cinco metros se bota desde la orilla; un barco mayor, solo desde una grada.
+Toma una pala o una cuerda, apunta al casco y pulsa «Botar». Luego rema o pon una vela.
+Se puede pescar desde la orilla, un muelle, la cubierta o un bote.
+Astillero
+Pon los tramos de grada uno tras otro bajando al agua y la quilla encima. Sobre la quilla, las cuadernas: la primera da el ancho y la altura de la borda, las demás se estrechan solas hacia proa y popa. Con la mano vacía en la quilla se elige la proa: fina o llena.
+El forro va en tracas desde la quilla hacia arriba; «Traca entera» pone toda la fila. El botón «Modo» cambia: por fuera forro, porta de cañón, tabla decorativa; por dentro cubierta, mamparo, mamparo con puerta, forro interior.
+Con el hacha una cuaderna se corta a ras de las vecinas. Las vigas refuerzan la borda y sostienen el piso; los postes de la superestructura van solo sobre cuadernas.
+El mástil va en la quilla atravesando las cubiertas; sobre la cubierta sujeta mal. Apunta a la misma proa y será un bauprés.
+La rueda obedece cuando hay un timón en la popa y un mando hasta él: cuatro cuerdas o varillas de hierro.
+Superestructuras y adornos
+Entre las cuadernas de popa y de las bordas se hacen balcones y galerías: modo «Balcón», por fuera. El tramo se cierra con pared, ventanas o puerta.
+Corta las cuadernas de proa por debajo del castillo y forra el escalón: delante quedará una plataforma hacia el bauprés.
+La regala cierra lo alto de la borda, las tablas decorativas van a lo largo. Hay seis tipos de barandilla, de cuerda a torneada.
+Se puede botar en cualquier momento, incluso con agujeros: lo acabarás a flote si te da tiempo a achicar.
+Deja lona, cuerdas y troncos junto al mástil y apúntale: se abre una lista de lo que se puede poner: vergas por pisos, velas de estay, foques, mesana, obenques, cofa, bandera.
+La verga lleva una vela cuadra; la botavara, una cangreja. La verga necesita una driza en el centro y brazas en los extremos; la botavara, una escota. Una cuerda se tiende con dos toques: un extremo y el otro.
+El estay es una cuerda del bauprés al mástil. En él se ata el foque. Bajo el bauprés se puede colgar otra verga.
+Los obenques se trenzan con cuerda junto al mástil: por ellos se sube y sujetan el mástil en la tormenta. Arriba se pone la cofa.
+Anclas y bajíos
+El ancla de piedra sujeta hasta 14 toneladas, la de madera hasta 24, la de hierro cualquier barco. Van en la borda, mejor cerca de la proa. Con pocas anclas, el viento arrastra el barco.
+Un barco grande necesita fondo. El vigía y un aviso te dirán que hay poca agua: hay tiempo de virar. Si encallas, bucea y cava bajo la quilla.
+El casco se cubre de conchas y pierde velocidad. Se limpia en seco, en la grada: con cuchillo, hacha, pala o pico.
+Agua en la bodega
+El agua entra por la vía y llena el compartimento. Un mamparo con la puerta cerrada la detiene; abierta, la deja pasar. Con agua el barco se hunde, se inclina y obedece peor.
+Achica con cubo, odre, cuenco o trapo. Cierra el agujero con una tabla o, más rápido, con un saco de arena. También se puede bajo el agua.
+Una cuaderna cortada no sujeta las tablas: la presión las arrancará. Las piedras junto a la quilla son lastre; en un solo lado inclinan el barco.
+Junto a la grada, toma una cuerda, apunta al casco y pulsa «Subir a la grada»: repara en seco.
+Grúa y carga
+Cuelga una polea de una verga, viga o poste, y de ella un gancho. Lleva una cuerda de la polea a otra polea o directa a la cubierta: de ese extremo se tira. Cada polea suma 260 kg.
+La verga con gancho gira con la carga. Baja el gancho a una plataforma, barril, cañón o bote y pulsa «Enganchar».
+En la plataforma caben 420 kg, en un fardo 130. En cubierta la carga se ata con cuerda, o se moverá con las olas.
+La rejilla cierra la escotilla de la bodega. Pesa mucho: se quita y se pone con grúa.
+Elevadores y mecanismos
+Pescante para botes: echa 12 palos en un montón y lleva 3 cuerdas. Ponlo en la cubierta junto a la borda. Saca el bote del agua, levanta los brazos y lo deja en cubierta.
+La plataforma elevadora lleva gente y carga. Con un tronco en la mano se hace más alta, hasta 16 metros.
+El rastrillo cierra una puerta, el puente levadizo cruza un foso. Con una tabla en la mano el puente se alarga.
+Teleférico: dos torres a no más de 160 metros con una cuerda entre ellas. La cabina lleva a una persona y carga, y se la puede llamar.
+El cabrestante arrastra de lejos un tronco, una roca o un bote: engancha la cuerda y gira.
+El pincel se hace de palo y fibra. Tómalo y pulsa «Preparar pintura». La hierba y las flores dan amarillos, olivas y rojizos; la ceniza y el carbón, grises y negros; la tierra y la arcilla, pardos; la cal, blanco. También vale lo que haya en un montón cercano.
+Pinta una tabla, una pata de la barandilla, el borde de una porta, todas las partes iguales, la pieza entera, una fila o una vela. Un trapo quita la pintura.
+Fuego alrededor
+Un palo se enciende en la hoguera y lleva el fuego más allá. Arde casi todo: un árbol, un pajar, una pared, un barco. El fuego pasa a lo que tiene al lado.
+Apaga con un cubo. La lluvia ayuda, y las velas son lo que antes arde.
+Ayuda a una aldea y habla con la gente: puedes invitar a tu grupo, hasta 8 personas, o a la tripulación, hasta 24. La tripulación se reúne aunque no haya barco.
+No todos aceptarán. En una aldea grande hay más voluntarios. Ayudan el buen nombre y la comida que dejas en la mesa de su casa.
+El botón de la nube abre las órdenes: a todos o a una persona. El oficio o el puesto se pueden cambiar, y al que sobra, despedirlo.
+«Montar campamento»: harán chozas, hoguera y jergones; el cocinero cocinará y el cazador traerá caza. «Levantar el campamento»: te seguirán en grupo, a pie o en botes, en columna o en cuña.
+«Materiales» y «De troncos»: troncos, tablas, cuerdas, quilla y cuadernas del tamaño que pidas se apilarán donde mires. Usas ese material cuando estás cerca.
+«Extraer mineral»: buscarán la veta más cercana, cavarán un túnel inclinado con puntales, echarán la tierra en la escombrera de la entrada y apilarán al lado piedra y mineral.
+Si hay muchas provisiones, la gente hace cajones, cofres y barriletes, cose fardos y los pone junto al campamento. Apunta a uno: verás qué hay dentro y podrás coger o dejar.
+También puedes encargar pinturas: el pincel se moja en los botes de color ya listo.
+La gente come, descansa y duerme. Con hambre trabaja peor.
+El timonel mantiene el rumbo, los marineros izan velas, el cocinero cocina, el carpintero repara, el artillero carga los cañones y el vigía ve tierra primero. Con menos manos, todo va más lento.
+En el mar: a toda vela, despacio, mantener el rumbo, babor y estribor, ancla. «Todos a cubierta» lanza a todos a las velas y las bombas, pero no se aguanta mucho.
+A vela no se puede ir contra el viento: el timonel dará bordadas solo.
+«A tierra»: se bajan los botes y una cuarta parte de la tripulación queda de guardia. Si no hay botes, los hacen con 24 tablas y 2 cuerdas de la bodega.
+El barco se sube a la grada desde tierra: baja, ordena construir una grada del largo necesario y luego «Barco a la grada». La tripulación lo llevará rodeando los bajíos y lo subirá con cuerdas.
+La tripulación se instala sola sobre la bodega: cuelga hamacas entre vigas, extiende jergones, hace mesas y come en cuencos. Para una mesa hacen falta tablas en la bodega.
+Barco fondeado: las provisiones del campamento van en botes, se suben con ellos y se guardan en la bodega. Lo que sobra lo llevan solos; el resto, cuando ordenes cargar o todos a bordo.
+Si se acaban la comida, la leña, los troncos, vigas, tablas, palos, cuerdas o la pólvora, la tripulación avisa antes.
+Un bote se construye como un barco: en una quilla corta elige la forma «bote», pon cuadernas y forra. Dentro, las tablas en modo «Bancada» dan asientos y un tronco corto en modo «Toletes» da toletes, donde van los remos.
+Sube cualquier bote tuyo a la cubierta o al pescante: la tripulación lo usará para ir a tierra.
+Tu grupo o tripulación sacará un bote a la orilla o lo echará al agua con cuerdas.
+La habitación con cama donde dormiste es tu camarote. Un capitán de la escuadra ocupa una cama en su barco. Los marineros no entran en los camarotes ni ponen carga allí.
+En la bodega los marineros ponen la carga en filas junto a las bordas y la atan, y dejan libres el paso y las puertas.
+Guarda provisiones en la bodega: comida, tablas, cuerdas, pólvora. Una cocina de piedra, barro o hierro alimenta a toda la tripulación.
+Si construyes un segundo barco, nómbrale capitán: elige a alguien de la tripulación junto al barco. Luego pásale gente.
+En la pestaña «Escuadra» las órdenes van a todos. La formación es en columna o en cuña, y la insignia es el barco donde estás. Los barcos guardan distancia solos.
+«Llevar» y «Traer»: la escuadra se pone al pairo, los marineros pasan la carga en un bote y todos siguen.
+Mar abierto
+Los continentes, islas y estrechos están separados por mares. Cuando la costa se pierda de vista, ordena «Travesía larga»: los días irán más rápido hasta ver tierra, una vela o una tormenta.
+A un mercante se le puede llamar: se pondrá al pairo y podréis comerciar. Los piratas de bandera negra te alcanzan, disparan y se llevan carga. Si los vences, su botín saldrá a flote.
+Delfines y orcas nadan junto al barco, las ballenas lanzan chorros. Son pacíficos si no los hieres. El tiburón es peligroso para quien está en el agua.
+En las islas lejanas viven isleños. Al principio saben poco, pero te observan y aprenden.
+Carro
+Un suelo y cuatro ruedas ya son un carro. Acerca un caballo o una vaca domésticos, toma dos cuerdas y pulsa «Enganchar». Hasta cuatro, por parejas.
+Siéntate y conduce. El carro lleva plataformas, fardos y troncos; ata la carga con cuerda.
+Animales
+Acércate agachado. El ciervo te oye correr de lejos. De noche los lobos y tigres son más atrevidos, pero temen al fuego.
+Con un cuchillo se quita la piel de la res y luego se despieza. No la dejes mucho tiempo: la carne se estropea.
+Da de comer con la mano: a la vaca, oveja y cabra, hierba y grano; al caballo, manzanas y zanahorias; al lobo, carne. A los domésticos se les ordeña, esquila, cría por parejas y monta con silla.
+Los peces se pescan con caña al amanecer y al atardecer, o con lanza y flecha.
+Huerto
+Labra la tierra con la azada, siembra y riega con un cubo. La lluvia riega sola. Con frío no crece.
+Las semillas aparecen al labrar y segar hierba, y se venden en las aldeas.
+El espantapájaros es bonito, pero una valla salvará los bancales de tus propias carreras.
+Tiempo y estaciones
+Un día dura veinte minutos, una estación siete días. En invierno hace frío: hacen falta fuego, comida caliente, abrigo y techo.
+Mojado te enfrías antes. En el desierto bebes más; un sombrero ayuda.
+Acuéstate en una cama de noche y despertarás por la mañana. Allí también despertarás si mueres.
+Aldeas
+Trae troncos, tablas o piedra y déjalos junto a una aldea: los vecinos los usarán para una casa sin esperar turno. Con casas libres llega gente más rápido. La casa que construyes tú no cuenta: los vecinos hacen las suyas.
+Los vecinos construyen, comercian y aprenden. Ayúdalos: pagan los encargos y la aldea crece más rápido.
+Enséñales en la mano lo que no saben hacer: ladrillo, vidrio, hierro, rueda del timón. También aprenden mirando si construyes cerca.
+Si golpeas a un vecino, lo recordará. Cuando no mires, él o su familia cortarán una pared, romperán la mampostería o abrirán un agujero en la borda. Sorpréndelo, alcánzalo y haz las paces con comida o monedas.
+Las aldeas se visitan, se pelean por el bosque y la piedra y se atacan. Puedes defender a cualquiera. El vencedor somete a sus vecinos.
+Una aldea grande será ciudad cuando tú domines varios oficios: los vecinos no saben nada antes que tú.
+Van en los toletes de un bote. Un par, un remero.
+Tres conchas dan cal, con seis sale un collar.
+Los vecinos los aceptan con gusto para cambiar.
+Se cuelga entre dos vigas bajo cubierta, entre postes o entre árboles.
+Para carga, hasta 240 kg. Se ata a la cubierta con cuerda.
+Para herramientas y equipo, hasta 180 kg.
+Para comida y resina, hasta 160 kg.
+Sujeta hasta 14 toneladas. Va en la borda, mejor cerca de la proa.
+De roble con peso de piedra, sujeta hasta 24 toneladas.
+Va en la cubierta junto a la borda, saca el bote del agua.
+Arrastra con cuerda troncos, rocas y botes.
+Sube gente y carga. Se puede hacer más alta.
+Va en el hueco de una pared.
+Cruza un foso o un arroyo. Se alarga con tablas.
+Hacen falta dos torres y cuerdas entre ellas.
+Cocina para un barco. El cocinero usa la comida de los fardos.
+Cocina para un barco, la que menos leña gasta.
+Mango, leña, puntal. Frotándolo con leña se hace fuego.
+Para hacha, hogar y mampostería. También sirve para clavar cuñas.
+Afilado. Da chispa con pirita y sirve para despiezar una res.
+Golpéala con pedernal y saltan chispas.
+Da cuerda, paja y papel. Prende muy bien.
+Une herramientas, máquinas y jarcia.
+Pega, embrea botes y arde en una antorcha.
+Clavo de madera: une tronco con tronco y tabla con pared. Dos cuñas y un martillo parten un tronco en tablas.
+Moldea ladrillos, vasijas y tejas y cuécelos al fuego.
+Arde con más calor que la leña. Sale de leña en un horno cerrado.
+El combustible que más calienta: con él se funde hierro.
+Mortero para una mampostería fuerte.
+Hogar de piedra: arde más y es más seguro cerca de la madera.
+Va sobre el fuego: seis trozos a la vez.
+Caldero sobre el fuego: sopas, gachas, mermelada, té.
+Aviva el fuego: más calor.
+Para llevar agua, ordeñar y achicar la bodega.
+Cuatro tragos de agua contigo.
+Con él se ven en el mapa las aldeas cercanas donde aún no has estado.
+Si la llevas, la aguja se ve junto al reloj.
+Páginas en blanco: escribe lo que quieras.
+Para mirar a lo lejos.
+Se pone a un caballo o camello doméstico.
+Convierte una construcción en barco o carro.
+Atrapa el viento. Ponla alta y cerca del centro.
+Hacen falta cuatro, una en cada esquina.
+Cuelga de una verga, viga o poste. Cada polea de la cadena suma fuerza.
+Engancha la carga. Cuelga de una polea.
+Pon la carga encima y súbela con la grúa.
+Saco para la carga.
+Cierra la escotilla de la bodega.
+Pon los tramos uno tras otro hasta el agua, la quilla encima.
+Plataforma en el mástil: se ve lejos.
+Tómalo en la mano y prepara la pintura.
+Recoge agua y quita pintura.
+Tapa rápido una vía de agua.
+Cuelga de la borda: por ella se sube desde el agua.
+Va en la popa. Conéctalo con la rueda del timón.
+El espinazo del barco. Ponla junto al agua.
+Va sobre la quilla y sujeta el forro.
+Va sobre la quilla. En la misma proa será un bauprés.
+Adorna la proa.
+Se carga con pólvora y piedra.
+Apunta al hueco y colócala: el marco tomará su forma.
+Apunta a un hueco de al menos metro y medio de alto.
+Cierran un hueco de cualquier forma.
+Clava las piezas: aguantan cuatro veces más.
+Pon pienso para el ganado.
+Cada par de días da miel y cera.
+Dormir hasta la mañana y el lugar donde despiertas.
+Una cama sencilla.
+Para forjar metal. Hace falta un martillo.
+Hilo, tela, ropa.
+Cuero, ahumados, salazón, queso.
+Harina de grano.
+Con él las cosas de madera se hacen tres veces más rápido, y las complejas solo aquí.
+Cura heridas y enfermedades.
+Detiene la sangre.
+Las aceptan en las aldeas.
+Para el mosquete y el cañón.
+Alumbra y espanta a los lobos. Se apaga en el agua.
+Alumbra mucho y no teme la lluvia.
+Ponla en la pared y sube.
+Escribe lo que quieras.
+Para paredes, balsas y puntales. En el suelo se puede cortar, escuadrar y partir.
+Suelo, forro, muebles.
+Vigas y postes.
+Tejado ligero. Arde fácilmente.
+Tejado pesado: pon más vigas. No arde.
+Piedra labrada: una pared recta y fuerte.
+Se pone uno a uno. Rodea el fuego y sale un horno.
+Arcilla con paja: barato, pero más débil que el ladrillo.
+Ponla en el suelo: saca agua de hasta 14 metros de profundidad.
+Hace falta para freír huevos.
+Está en el huerto.
+Sujeta cualquier barco. Va en la borda.
+Rema o empuja la balsa al agua.
+Lánzala al agua y espera.
+Todo lo que quedó.
+Ahora el mundo es tuyo. Los consejos quedan en la pestaña «Cómo se hace»
+Pintura lista. Toma el pincel y mójalo: alcanza para varias partes.
+Tala árboles y construcciones, escuadra troncos.
+Saca roca y mineral, arranca ladrillos.
+Cava la tierra rápido.
+Labra la tierra para sembrar.
+Clava cuñas y clavos, desmonta construcciones sin pérdidas.
+Quita pieles, hace cuñas, esquila ovejas.
+Corta recto: práctica para abrir ventanas.
+Es la que más alcanza. Buena contra los lobos.
+Siega hierba y recoge la cosecha.
+Estado: %d%%.
+Saciedad +%d%s.
+, agua %+d
+Agua +%d.
+Crudo es peligroso: ásalo.
+Se conserva %s %s, ahora %s.
+día
+días
+días
+En el fuego, desde %d°, será: %s.
+Se puede sembrar.
+Plántalo en la tierra y crecerá un árbol.
+Calor %+d.
+Protege del calor.
+Arde %s.
+Servirá para fabricar.
+Ponlo donde te venga bien.
+La tormenta trajo a la orilla conchas, piedras y palos
+aplastado por un árbol
+La cuerda se soltó: el haz quedó atrás
+No puedes con el resto: pesa demasiado
+Primavera
+Verano
+Otoño
+Invierno
+%s, día %d, año %d
+Hacha de piedra
+Hacha de cobre
+Hacha de bronce
+Hacha de hierro
+Hacha de acero
+Pico de piedra
+Pico de cobre
+Pico de bronce
+Pico de hierro
+Pico de acero
+Pala de piedra
+Pala de cobre
+Pala de bronce
+Pala de hierro
+Pala de acero
+Azada de piedra
+Azada de cobre
+Azada de bronce
+Azada de hierro
+Azada de acero
+Martillo de piedra
+Martillo de cobre
+Martillo de bronce
+Martillo de hierro
+Martillo de acero
+Cuchillo de piedra
+Cuchillo de cobre
+Cuchillo de bronce
+Cuchillo de hierro
+Cuchillo de acero
+Sierra de cobre
+Sierra de bronce
+Sierra de hierro
+Sierra de acero
+Lanza de piedra
+Lanza de cobre
+Lanza de bronce
+Lanza de hierro
+Lanza de acero
+Hoz de piedra
+Hoz de cobre
+Hoz de bronce
+Hoz de hierro
+Hoz de acero
+Idioma
+El idioma cambiará cuando cierres el juego y lo abras de nuevo
