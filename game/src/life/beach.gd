@@ -919,9 +919,9 @@ static func mesh(k: String) -> Mesh:
 	if not _made.has(k):
 		match k:
 			"log":
-				_made[k] = G.mesh("p_log1")
+				_made[k] = G.mesh("p_log")  # ступени проще движок берёт сам
 			"plank":
-				_made[k] = G.mesh(Build.far_mesh("plank", Items.get_def("plank").part.mesh))
+				_made[k] = G.mesh(Items.get_def("plank").part.mesh)
 			"keg":
 				_made[k] = G.mesh("f_barrel")
 			"trunk":
@@ -929,10 +929,17 @@ static func mesh(k: String) -> Mesh:
 			"sack":
 				_made[k] = _sack()
 			"hull":
-				# Перевёрнутая лодка: та же, что строят, только вверх днищем и без руля.
-				var turn := Transform3D(Basis(Vector3.BACK, PI), Vector3(0, 0.64, 0))
-				var tip: Array = [[-1.82, 1.14], [-2.05, 0.74], [-2.26, 0.34]].map(func(q: Array) -> Array: return ["plank", Transform3D(Basis.IDENTITY, Vector3(0, -0.02, q[0])), Vector3(q[1], 0.05, 0.25), {}])
-				_made[k] = Quarter.bake((Blueprint.boat(4.2, 1.5, false) + tip).filter(func(e: Array) -> bool: return e[0] != "helm").map(func(e: Array) -> Array: return [e[0], turn * (e[1] as Transform3D), e[2], e[3]]))
+				# Перевёрнутая лодка: тот же ладный корпус, что у шлюпок, только вверх днищем и поменьше.
+				var hull := Squad._boat(false)
+				var box := AABB(hull.v[0], Vector3.ZERO)
+				for p: Vector3 in hull.v:
+					box = box.expand(p)
+				var m := Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3.ONE * (4.2 / maxf(box.size.x, box.size.z)))
+				var c := box.get_center()
+				var turn := Transform3D(m, m * -Vector3(c.x, box.end.y, c.z))
+				hull.v = turn * hull.v
+				hull.n = Transform3D(m.orthonormalized(), Vector3.ZERO) * hull.n
+				_made[k] = Shaped.stepped(hull)
 			"net":
 				_made[k] = _net()
 			_:
@@ -952,10 +959,10 @@ static func _sack() -> ArrayMesh:
 		pts.append(Vector3(0, r[0], 0))
 		a.append(Vector3(r[1], 0, 0))
 		b.append(Vector3(0, 0, float(r[1]) * 0.82))
-	Shaped._beam(s, pts, a, b, c, 0.0)
-	for t: float in [0.57, 0.60]:
-		Props.bar(s, Vector3(-0.10, t, 0), Vector3(0.10, t, 0), 0.085, 0.016, Shaped.ROPE)
-	return Shaped.to_mesh(s)
+	Shaped.tube(s, pts, a, b, c, 22.0, 14, 1.0, 0.0)
+	for t: float in [0.565, 0.600]:
+		Props.hoop(s, Vector3(0, t, 0), Vector3.UP, 0.086, 0.020, Shaped.ROPE, 22.0, 12)
+	return Shaped.stepped(s)
 
 
 ## Сеть на сушилке: две рогатины, жердь и обвисшее полотно с поплавками.
@@ -976,7 +983,7 @@ static func _net() -> ArrayMesh:
 			Props.bar(s, hang.call(-1.2 + i * 2.4 / 9.0, j * 0.25 + 0.06), hang.call(-1.2 + (i + 1) * 2.4 / 9.0, j * 0.25 + 0.06), 0.009, 0.009, Shaped.ROPE * 0.92)
 	for i in 6:
 		var p: Vector3 = hang.call(-1.1 + i * 0.44, 1.08)
-		Props.bar(s, p - Vector3(0.05, 0, 0), p + Vector3(0.05, 0, 0), 0.045, 0.045, Color(0.78, 0.36, 0.22))
+		Shaped.ball(s, p, Vector3(0.062, 0, 0), Vector3(0, 0.050, 0), Vector3(0, 0, 0.050), Color(0.78, 0.36, 0.22), 0.0, 9)
 	return Shaped.to_mesh(s)
 
 
@@ -1069,6 +1076,7 @@ class Strand extends Node3D:
 				n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 				n.multimesh.mesh = Beach.mesh(k)
 				n.material_override = G.mat("multi:built")
+				n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 				n.visibility_range_end = 80.0 if k in ["oars", "net"] else Beach.HIDE
 				Shade.cast(n, true)
 				add_child(n)

@@ -327,14 +327,22 @@ static var _cowl: ArrayMesh
 static func mug() -> ArrayMesh:
 	if _mug == null:
 		var s := Shaped.Soup.new()
-		Props.bar(s, Vector3(0, -0.075, 0), Vector3(0, 0.065, 0), 0.052, 0.052, Color("c08a48"), 18.0)
-		for y: float in [-0.05, 0.035]:
-			Props.bar(s, Vector3(0, y - 0.011, 0), Vector3(0, y + 0.011, 0), 0.056, 0.056, Color("7d5a34"))
-		Props.bar(s, Vector3(0, 0.06, 0), Vector3(0, 0.092, 0), 0.050, 0.050, Color("f7f1e0"))
-		Props.bar(s, Vector3(0.05, 0.035, 0), Vector3(0.095, 0.035, 0), 0.012, 0.012, Color("7d5a34"))
-		Props.bar(s, Vector3(0.05, -0.04, 0), Vector3(0.095, -0.04, 0), 0.012, 0.012, Color("7d5a34"))
-		Props.bar(s, Vector3(0.09, -0.05, 0), Vector3(0.09, 0.045, 0), 0.012, 0.012, Color("7d5a34"))
-		_mug = Shaped.to_mesh(s)
+		Shaped.lathe(s, Vector3.ZERO, Vector3.UP, [[0.044, -0.080], [0.054, -0.072], [0.056, -0.02], [0.053, 0.055], [0.048, 0.066]], Color("c08a48"), 18.0, 14)
+		for y: float in [-0.052, 0.036]:
+			Props.hoop(s, Vector3(0, y, 0), Vector3.UP, 0.053, 0.010, Color("7d5a34"), 0.0, 14)
+		# Пена шапкой: круглые комья, один свисает через край.
+		Shaped.ball(s, Vector3(0, 0.070, 0), Vector3(0.050, 0, 0), Vector3(0, 0.024, 0), Vector3(0, 0, 0.050), Color("f7f1e0"), 0.0, 12)
+		for q: Vector3 in [Vector3(0.026, 0.080, 0.012), Vector3(-0.022, 0.082, 0.020), Vector3(-0.004, 0.084, -0.026), Vector3(0.012, 0.066, 0.046)]:
+			Shaped.ball(s, q, Vector3(0.024, 0, 0), Vector3(0, 0.020, 0), Vector3(0, 0, 0.022), Color("fffaf0"), 0.0, 8)
+		var ear := PackedVector3Array([Vector3(0.050, 0.040, 0), Vector3(0.082, 0.038, 0), Vector3(0.100, 0.014, 0), Vector3(0.098, -0.022, 0), Vector3(0.078, -0.046, 0), Vector3(0.050, -0.050, 0)])
+		var wide := []
+		var deep := []
+		for i in ear.size():
+			var d := (ear[mini(i + 1, 5)] - ear[maxi(i - 1, 0)]).normalized()
+			wide.append(d.cross(Vector3.BACK) * 0.011)
+			deep.append(Vector3(0, 0, 0.014))
+		Shaped.tube(s, ear, wide, deep, Color("8d6538"), 0.0, 8, 1.0, 0.0)
+		_mug = Shaped.stepped(s)
 	return _mug
 
 

@@ -513,6 +513,12 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 					var i := (n + j) % rx if rx % 2 == 0 else n  # два рисунка ряда чередуются и вверх: швы не встают столбиком
 					out.append(Transform3D(Basis(b.x * e * (s.x / rx / 1.2), b.y * (s.y / ry / 0.35), b.z * e), xf.origin + b.x * ((i + 0.5) / rx - 0.5) * s.x + b.y * ((j + 0.5) / ry - 0.5) * s.y + b.z * e * s.z * 0.5))
 		return ["p_course", out]
+	if item in ["block", "ashlar"] and s.x > 2.0 and s.y < 0.45 and s.z > 0.75 and s.z <= 1.4 and b.y.y > 0.95:
+		# Кромка набережной: окатанные плиты одна за другой, а не один длинный брусок.
+		var nk := roundi(s.x / 1.17)
+		for i in nk:
+			out.append(Transform3D(Basis(b.x * (s.x / nk - 0.012), b.y * (s.y + 0.04), b.z * (s.z + 0.05)), xf.origin + b.x * ((i + 0.5) / nk - 0.5) * s.x))
+		return ["p_step", out]
 	if item in ["block", "ashlar"] and s.x > 1.4 and s.z > 1.4 and b.y.y > 0.95:
 		var rows := clampi(ceili((s.y - 0.55) / 0.4), 1, 5)  # низ всё равно в земле
 		for e in 4:

@@ -115,8 +115,18 @@ func _rainfall(snow: bool) -> CPUParticles3D:
 	p.local_coords = false
 	p.emitting = false
 	Shade.cast(p, false)
-	var m := BoxMesh.new()
-	m.size = Vector3(0.03, 0.03, 0.03) if snow else Vector3(0.006, 0.30, 0.006)
+	var m: PrimitiveMesh = null
+	if snow:
+		var ball := SphereMesh.new()
+		ball.radius = 0.018
+		ball.height = 0.034
+		ball.radial_segments = 6
+		ball.rings = 2
+		m = ball
+	else:
+		var streak := BoxMesh.new()
+		streak.size = Vector3(0.006, 0.30, 0.006)
+		m = streak
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.albedo_color = Color(0.95, 0.97, 1.0) if snow else Color(0.80, 0.87, 0.94, 0.42)

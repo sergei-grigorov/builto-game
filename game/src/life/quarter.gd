@@ -106,7 +106,8 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 					_pane(v, n, c, uv, q)
 				else:
 					_box(v, n, c, uv, xf, Vector3(size.x + 0.22, size.y + 0.22, 0.30), Color("c27d45"), 18.0)
-					_box(v, n, c, uv, xf, Vector3(size.x, size.y, 0.33), Color("cc864a"), 18.0)
+					for e: float in [0.0, PI]:
+						_boards(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, e), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.155)), size.x, size.y)
 			continue
 		if windows or not d.has("part") or d.part.get("fix", "") != "" and q[0] != "barrel":
 			continue
@@ -136,8 +137,39 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 		if foot != Vector2.ZERO and G.has_mesh("p_curb_l"):
 			for x: Transform3D in Build.clad("block", Transform3D(Basis.IDENTITY, Vector3(0, -0.85, 0)), Vector3(foot.x, 1.7, foot.y), {})[1]:  # три ряда: на склоне видно и нижние
 				_add(v, n, c, uv, G.mesh("p_curb_l"), x, x.basis, Color.WHITE)
-		_nook(v, n, c, _eave(list))
+		var eave := _eave(list)
+		_slice(v, n, c, uv, eave - 0.75)
+		_nook(v, n, c, eave)
 	return _done(v, n, c, uv)
+
+
+## Разрезать штукатурку по высоте y: тень под свесом лежит полосой, иначе высокие куски стены темнеют целиком и дом идёт заплатами.
+static func _slice(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, y: float) -> void:
+	for i in range(0, v.size(), 3):
+		if uv[i].x < 29.5 or absf(n[i].y) > 0.3:
+			continue
+		var up := int(v[i].y > y) + int(v[i + 1].y > y) + int(v[i + 2].y > y)
+		if up == 0 or up == 3:
+			continue
+		# Вершина, что осталась по свою сторону одна, и две другие по кругу.
+		var k := i
+		while (v[k].y > y) != (up == 1):
+			k += 1
+		var a := i + (k - i + 1) % 3
+		var b := i + (k - i + 2) % 3
+		var ta := (y - v[k].y) / (v[a].y - v[k].y)
+		var tb := (y - v[k].y) / (v[b].y - v[k].y)
+		if minf(minf(ta, tb), 1.0 - maxf(ta, tb)) < 0.02:
+			continue
+		var pa := v[k].lerp(v[a], ta)
+		var pb := v[k].lerp(v[b], tb)
+		for q: Array in [[pa, a], [v[a], a], [v[b], b], [pa, a], [v[b], b], [pb, b]]:
+			v.append(q[0])
+			n.append(n[q[1]])
+			c.append(c[q[1]])
+			uv.append(uv[q[1]])
+		v[a] = pa
+		v[b] = pb
 
 
 const MASONRY: Dictionary = {"block": "p_block_mid", "adobe": "p_adobe_mid", "brick": "p_brick_mid"}
@@ -202,6 +234,9 @@ static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 		var f := xf * Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3.ZERO)
 		var at := func(x: float, y: float, z: float) -> Transform3D: return f * Transform3D(Basis.IDENTITY, Vector3(x, y, z))
 		_lid(v, n, c, uv, f, Vector3(size.x + 0.24, size.y + 0.24, 0.17), rim, 0.0)
+		if not win:
+			_boards(v, n, c, uv, at.call(0.0, 0.0, 0.175), size.x, size.y)
+			return
 		_quad(v, n, c, uv, at.call(0.0, 0.0, 0.185), size.x, size.y, fill, 16.0)
 		_quad(v, n, c, uv, at.call(0.0, 0.0, 0.20), 0.05, size.y, rim, 0.0)
 		_quad(v, n, c, uv, at.call(0.0, size.y * 0.1, 0.202), size.x, 0.05, rim, 0.0)
@@ -211,6 +246,10 @@ static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 		return
 	if not flat:
 		_box(v, n, c, uv, xf, Vector3(size.x + 0.24, size.y + 0.24, 0.34), rim, 0.0)
+		if not win:
+			for e: float in [0.0, PI]:
+				_boards(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, e), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.175)), size.x, size.y)
+			return
 		_box(v, n, c, uv, xf, Vector3(size.x, size.y, 0.37), fill, 16.0)
 		_box(v, n, c, uv, xf, Vector3(0.05, size.y, 0.40), rim, 0.0)
 		_box(v, n, c, uv, xf * Transform3D(Basis.IDENTITY, Vector3(0, size.y * 0.1, 0)), Vector3(size.x, 0.05, 0.40), rim, 0.0)
@@ -225,6 +264,16 @@ static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 		if shut != null:
 			for s: float in [-1.0, 1.0]:
 				_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(s * (size.x * 0.75 + 0.11), 0, 0.02)), size.x * 0.48, size.y + 0.1, shut, 18.0)
+
+
+## Полотно двери издали: доски через тёмную щель и две перекладины, как у самой двери.
+static func _boards(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, f: Transform3D, w: float, h: float) -> void:
+	_quad(v, n, c, uv, f, w, h, Color("7a4a26"), 0.0)
+	var col: Array[Color] = [Color("d08a4c"), Color("c98046"), Color("d6945a"), Color("c98046")]
+	for i in 4:
+		_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3((i - 1.5) * w * 0.25, 0, 0.012)), w * 0.25 - 0.022, h, col[i], 18.0)
+	for y: float in [-0.30, 0.30]:
+		_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(0, y * h, 0.03)), w - 0.05, h * 0.07, Color("a9683a"), 0.0)
 
 
 ## Одно окно или дверь простой моделью, см. Fitted.afar.
@@ -1031,6 +1080,13 @@ func _work(t: Town, me: Vector3) -> void:
 			# Какие дома уже вылеплены, те и показываем, а не ждём все.
 			t.baked = _mesh.size()
 			_draw(t, me)
+	# Модель уходит, только когда детали уже нарисованы: иначе дом мигал бы. Проверяем до раскладки следующих:
+	# пока она идёт, готовые дома рисовались бы дважды.
+	for i: int in t.real:
+		var r: Dictionary = t.real[i]
+		if r.done and not r.get("seen", false) and G.build.drawn(r.ids):
+			r.seen = true
+			t.dirty = true
 	# Ближний дом раскладываем первым. У самого дома торопимся, а впрок хватает и миллисекунды на кадр.
 	var order := t.real.keys().filter(func(i: int) -> bool: return not t.real[i].done)
 	if order.size() > 1:
@@ -1046,12 +1102,6 @@ func _work(t: Town, me: Vector3) -> void:
 			if Time.get_ticks_usec() > until:
 				return
 		r.done = true
-	# Модель уходит, только когда детали уже нарисованы: иначе дом мигал бы.
-	for i: int in t.real:
-		var r: Dictionary = t.real[i]
-		if r.done and not r.get("seen", false) and G.build.drawn(r.ids):
-			r.seen = true
-			t.dirty = true
 
 
 ## Поставить одну деталь дома. Всё, что выше пола, земли не касается: участок ровняли по самой высокой точке.
@@ -1095,7 +1145,7 @@ func _fold(t: Town, i: int, quick := false) -> void:
 		_clear(t, 1e9)
 	elif not t.fine.has(i) and _mesh.has(t.v.lots[i][4]):
 		# Модель - сразу: до ближайшей перерисовки вместо дома зияло бы пустое место.
-		t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]))
+		t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]) * SNUG)
 	t.real.erase(i)
 	t.dirty = true
 
@@ -1227,6 +1277,10 @@ func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
 	return n
 
 
+## Модель дома на волос меньше самого дома: пока детали раскладываются, она прячется за ними, а не рябит сквозь стены.
+const SNUG := Transform3D(Vector3(0.996, 0, 0), Vector3(0, 0.997, 0), Vector3(0, 0, 0.996), Vector3.ZERO)
+
+
 func _draw(t: Town, me: Vector3) -> void:
 	var groups := {}
 	var put := func(name: String, at: Transform3D) -> void:
@@ -1248,7 +1302,7 @@ func _draw(t: Town, me: Vector3) -> void:
 			if one == null or one.multimesh.mesh != model(l[4])[0]:
 				if one:
 					one.queue_free()
-				t.fine[i] = _still(t, model(l[4])[0], f)
+				t.fine[i] = _still(t, model(l[4])[0], f * SNUG)
 			put.call("~" + l[4] + "#1", f)
 		else:
 			# По четвертям вокруг игрока: дома за спиной лежат отдельной кучей и не рисуются.

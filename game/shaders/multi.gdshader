@@ -54,7 +54,12 @@ void fragment() {
 	} else {
 		vec3 c = snow_on(paint_thing(COLOR.rgb), season_b.x);
 		float s = sun.x;
-		if ((kind == 28.0 || kind == 30.0) && roofed > 0.5) s = sun_at(shade_map, sun.yz, tone.w, 0.7);
+		if ((kind == 28.0 || kind == 30.0) && roofed > 0.5) {
+			// Стена вдоль солнца на карте теней тоньше точки, и тень на ней рвалась бы зубцами: такая стена просто в тени,
+			// а чуть повёрнутая к солнцу берёт тень с мягким краем.
+			float bare = st(0.7, 2.6, tone.x);
+			s = bare < 0.01 ? 0.14 : mix(0.14, tone.x < 4.0 ? sun_soft(shade_map, sun.yz, tone.w, 0.8) : sun_at(shade_map, sun.yz, tone.w, 0.7), bare);
+		}
 		ALBEDO = shine_wet(c, dim + beam * s, gleam * s, lit.w);
 	}
 }

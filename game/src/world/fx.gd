@@ -38,8 +38,12 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 	q.angular_velocity_max = 400.0
 	q.scale_amount_min = 0.5
 	q.scale_amount_max = 1.4
-	var m := BoxMesh.new()
-	m.size = Vector3(size * 1.6, size * 0.6, size)
+	# Крошка - окатанные комочки, а не кубики.
+	var m := SphereMesh.new()
+	m.radius = size * 0.72
+	m.height = size * 0.95
+	m.radial_segments = 7
+	m.rings = 3
 	m.material = _flat(c, glow)
 	q.mesh = m
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

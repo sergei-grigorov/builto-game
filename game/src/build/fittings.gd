@@ -130,18 +130,14 @@ static func slipway(s: Shaped.Soup, size: Vector3) -> void:
 			Props.bar(s, Vector3(x, 0.10, z - 0.15), Vector3(x, 0.10, z + 0.15), 0.03, 0.125, Shaped.ROPE)
 
 
-## Бревно шестигранником.
+## Поперечина стапеля: круглое бревно, у спилов окатанный край и светлый торец.
 static func _round(s: Shaped.Soup, a: Vector3, b: Vector3, r: float, col: Color, kind: float) -> void:
 	var x := (b - a).normalized()
 	var u := x.cross(Vector3.UP if absf(x.y) < 0.9 else Vector3.RIGHT).normalized()
 	var w := u.cross(x)
-	var mid := (a + b) * 0.5
-	for i in 7:
-		var p := (u * cos(TAU * i / 7.0) + w * sin(TAU * i / 7.0)) * r
-		var q := (u * cos(TAU * (i + 1) / 7.0) + w * sin(TAU * (i + 1) / 7.0)) * r
-		s.quad(a + p, b + p, b + q, a + q, p + q, col, kind, mid)
-		s.tri(a, a + p, a + q, -x, Shaped.SAPWOOD, 0.0, mid)
-		s.tri(b, b + p, b + q, x, Shaped.SAPWOOD, 0.0, mid)
+	Shaped.tube(s, PackedVector3Array([a + x * 0.02, b - x * 0.02]), [u * r, u * r], [w * r, w * r], col, kind, 12, 1.0, 0.16)
+	if not s.far:
+		Shaped.tube(s, PackedVector3Array([a, b]), [u * r * 0.84, u * r * 0.84], [w * r * 0.84, w * r * 0.84], Shaped.SAPWOOD, 0.0, 12, 1.0, 0.10)
 
 
 static func nest(s: Shaped.Soup, data: Dictionary) -> void:
