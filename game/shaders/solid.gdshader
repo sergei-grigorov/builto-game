@@ -23,7 +23,7 @@ void fragment() {
 	if (for_shade(CAMERA_VISIBLE_LAYERS)) {
 		ALBEDO = stamp(tone.w + lift);
 	} else if (kind == 5.0) {
-		ALBEDO = lin(flame(tone.x));
+		ALBEDO = lin(mix(COLOR.rgb, flame(tone.x), 0.5)); // у каждого язычка свой тон: в середине светлее
 	} else {
 		vec3 c = plain > 0.5 ? vec3(1.0) : paint_thing(COLOR.rgb);
 		c = snow_on(c, season_b.x * step(0.5, tint.a));

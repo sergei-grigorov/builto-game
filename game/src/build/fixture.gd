@@ -2,8 +2,12 @@ class_name Fixture
 extends Node3D
 ## Светильники, стоящие в постройке: то, что живёт своей жизнью.
 
+## Где у свечи и лампы фитиль, в осях модели.
+const WICK := {"candle": Vector3(0.004, 0.116, 0.0), "lamp": Vector3(0.121, 0.060, 0.0)}
+
 var piece: Build.Piece
 var _light: Glow
+var _tongue: MeshInstance3D = null  # живой язычок на фитиле
 var _tick := 0.0
 
 
@@ -15,6 +19,10 @@ static func make(p: Build.Piece) -> Fixture:
 		Cargo.lashed_view(p, f)
 	elif p.fix == "sling":
 		Berth.view(p, f)
+	elif p.item in WICK:
+		f._tongue = G.model("flame_drop", f, false)
+		f._tongue.position = WICK[p.item] - Vector3(0, p.size.y * 0.5, 0)
+		f._tongue.visible = false
 	return f
 
 
@@ -33,6 +41,8 @@ func _process(dt: float) -> void:
 		if piece.data.left <= 0.0:
 			G.snd.at("hiss", global_position, -16.0)
 	var near := G.player.global_position.distance_to(global_position) < 40.0
+	if _tongue:
+		_tongue.visible = on and near
 	if on and near:
 		var d := lamp_def(piece)
 		if _light == null:

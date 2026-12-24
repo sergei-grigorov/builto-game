@@ -70,17 +70,30 @@ static func _dim(c: Color) -> Color:
 static func puff(c: Color) -> StandardMaterial3D:
 	var k := "p" + c.to_html()
 	if not _mats.has(k):
-		var im := Image.create_empty(64, 64, true, Image.FORMAT_RGBA8)
-		for y in 64:
-			for x in 64:
-				var p := Vector2(x - 31.5, y - 31.5) / 31.5
-				# Пластилиновый комок: круглый, со светом сверху слева и мягкой тенью снизу.
-				var r2 := p.length_squared() / 0.81
-				var a := clampf((0.9 - p.length()) * 14.0, 0.0, 1.0)
-				var n := Vector3(p.x / 0.9, -p.y / 0.9, sqrt(maxf(1.0 - r2, 0.0)))
+		# Слипшийся ком из нескольких пластилиновых шаров: свет сверху слева, в складках тень.
+		var im := Image.create_empty(96, 96, true, Image.FORMAT_RGBA8)
+		var balls: Array[Vector4] = [Vector4(0.0, 0.02, 0.0, 0.62), Vector4(-0.36, 0.14, 0.10, 0.42), Vector4(0.36, 0.20, 0.06, 0.45), Vector4(0.10, -0.36, 0.12, 0.44), Vector4(-0.20, 0.42, 0.04, 0.36)]
+		for y in 96:
+			for x in 96:
+				var p := Vector2(x - 47.5, y - 47.5) / 47.5
+				var top := -9.0
+				var n := Vector3(0, 0, 1)
+				var out := 9.0
+				var gap := 9.0
+				for b in balls:
+					var d := p - Vector2(b.x, b.y)
+					var l := d.length()
+					out = minf(out, l - b.w)
+					if l < b.w:
+						var z := b.z + sqrt(b.w * b.w - l * l)
+						gap = minf(gap, absf(z - top)) if top > -9.0 else gap
+						if z > top:
+							top = z
+							n = Vector3(d.x, -d.y, z - b.z) / b.w
 				var lit := smoothstep(-0.35, 1.0, n.dot(Vector3(-0.42, 0.72, 0.55)))
-				lit = lerpf(0.66, 1.0, lit) + 0.10 * pow(maxf(n.dot(Vector3(-0.30, 0.52, 0.80)), 0.0), 14.0)
-				im.set_pixel(x, y, Color(minf(lit, 1.0), minf(lit, 1.0), minf(lit * 1.01, 1.0), a))
+				lit = lerpf(0.68, 1.0, lit) + 0.08 * pow(maxf(n.dot(Vector3(-0.30, 0.52, 0.80)), 0.0), 14.0)
+				lit *= lerpf(0.86, 1.0, clampf(gap * 7.0, 0.0, 1.0))
+				im.set_pixel(x, y, Color(minf(lit, 1.0), minf(lit, 1.0), minf(lit * 1.01, 1.0), clampf(-out * 42.0, 0.0, 1.0)))
 		im.generate_mipmaps()
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -146,7 +159,7 @@ static func splash(p: Vector3, size := 1.0) -> void:
 ## Постоянный дым над огнём.
 static func smoke(parent: Node3D, at: Vector3) -> CPUParticles3D:
 	var q := CPUParticles3D.new()
-	q.amount = 16
+	q.amount = 22
 	q.lifetime = 4.8
 	q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	q.emission_sphere_radius = 0.10
@@ -164,8 +177,10 @@ static func smoke(parent: Node3D, at: Vector3) -> CPUParticles3D:
 	q.scale_amount_min = 0.75
 	q.scale_amount_max = 1.25
 	q.color_ramp = _fade(1.0)
+	q.angle_min = -35.0
+	q.angle_max = 35.0
 	var m := QuadMesh.new()
-	m.size = Vector2(0.86, 0.86)
+	m.size = Vector2(0.78, 0.78)
 	m.material = puff(Color("f1f0ee"))
 	q.mesh = m
 	q.position = at

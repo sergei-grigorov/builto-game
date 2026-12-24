@@ -218,6 +218,8 @@ func _hold(st: Dictionary, parent: Node3D) -> Node3D:
 	if d.get("light", {}).get("flame", false) and st.get("lit", false):
 		var f := G.model("flame_small", n, false)
 		f.position = Vector3(0, a.end.y - 0.02, 0)
+	elif st.id in Fixture.WICK and st.get("lit", false):
+		G.model("flame_drop", m, false).position = Fixture.WICK[st.id]
 	return n
 
 

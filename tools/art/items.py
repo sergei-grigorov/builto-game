@@ -414,22 +414,36 @@ def torch():
     return m
 
 
-def flame(seed=1, s=1.0):
-    """Пламя: несколько языков сливаются в одну каплю; цвет слоями даёт шейдер."""
+HOT, GLOW, HEART = 0xFF9A2E, 0xFFBE45, 0xFFF0A8
+
+
+def tongue(m, x, z, h, w, col, tip=(0.0, 0.0), y=0.0, n=9):
+    """Язычок пламени: пухлая капля, у макушки сходится в мягкий кончик и чуть клонится."""
+    q = np.array([(0.0, 0.0), (0.60, 0.02), (0.95, 0.13), (1.0, 0.27), (0.80, 0.49), (0.48, 0.71), (0.25, 0.88), (0.13, 0.97), (0.0, 1.0)])
+    i = len(m.P)
+    m.turned([0, 0, 0], np.c_[q[:, 0] * w, q[:, 1] * h], col, n, 5)
+    P = m.P[i]
+    k = (P[:, 1] / h) ** 2
+    m.P[i] = np.c_[P[:, 0] + x + tip[0] * k, P[:, 1] + y, P[:, 2] + z + tip[1] * k]
+    return m
+
+
+def flame(rows, seed=1, s=1.0):
+    """Пламя: пучок отдельных пухлых язычков разной высоты. rows - (сколько, радиус круга, высота, толщина, цвет)."""
     g = np.random.default_rng(seed)
-    q = Shape(0.07)
-    for i in range(5):
-        a = i * 1.257 + g.uniform(-0.2, 0.2)
-        d, h = (0.0, 0.54) if i == 0 else (0.080, g.uniform(0.24, 0.38))
-        x, z, w = math.cos(a) * d, math.sin(a) * d, 0.125 if i == 0 else 0.085
-        b = g.uniform(-0.03, 0.03)
-        q.cap([x, w, z], [x + b, w + (h - w) * 0.45, z], w, w * 0.66, 0xFFFFFF).cap([x + b, w + (h - w) * 0.45, z], [x * 0.7 - b, h, z * 0.7], w * 0.66, 0.016, 0xFFFFFF)
-    m = Plump(seed)
-    V, _, _ = q.mesh(m, 420, 0.018, kind=5)
-    m.U[-1][:, 1] = np.clip(V[:, 1] / 0.5, 0, 1.2)
-    out = Plump(1)
-    out.put(m, s=s)
-    return out
+    m = Kit(seed)
+    for k, (count, r, h, w, col) in enumerate(rows):
+        for i in range(count):
+            a = (i + g.uniform(-0.15, 0.15)) * 2 * np.pi / count + k * 0.7
+            c, d = math.cos(a), math.sin(a)
+            hh = h * g.uniform(0.82, 1.14) if count > 1 else h
+            out = g.uniform(0.01, 0.05) * h / 0.5
+            tongue(m, c * r, d * r, hh, w * g.uniform(0.92, 1.08), col, (c * out - d * out * 0.6, d * out + c * out * 0.6), 0.0, 9 if hh > 0.3 else 8)
+    top = max(P[:, 1].max() for P in m.P)
+    for P, U in zip(m.P, m.U):
+        P *= s
+        U[:, 1] = np.clip(P[:, 1] / s / top * 1.08, 0, 1.2)
+    return m
 
 
 def arrow(col=0xB4BEC8):
@@ -705,7 +719,9 @@ def items():
     for q in range(16):
         o["thatch"].tube([[-0.24, 0.03 + 0.012 * (q % 5), -0.08 + 0.011 * q], [0.24, 0.035 + 0.011 * (q % 4), -0.075 + 0.010 * q]], 0.009, 4, (0xD9B45A, 0xC9A24C, 0xE6C878)[q % 3])
     lash(o["thatch"], [0, 0.055, 0], [1, 0, 0], 0.075, 0.03, 3)
-    o["flame"], o["flame_small"] = flame(3), flame(5, 0.38)
+    o["flame"] = flame(((1, 0.0, 0.56, 0.078, HEART), (3, 0.070, 0.46, 0.070, HEART), (5, 0.135, 0.34, 0.064, GLOW), (3, 0.180, 0.20, 0.048, HOT)), 3)
+    o["flame_small"] = flame(((1, 0.0, 0.52, 0.100, HEART), (2, 0.085, 0.33, 0.085, GLOW)), 5, 0.38)  # факел
+    o["flame_drop"] = flame(((1, 0.0, 0.50, 0.105, HEART),), 7, 0.13)  # свеча, лампа
     o["float"] = Plump(1).ball([0, 0.0, 0], [0.028, 0.03, 0.028], 0xD8432E, k=2, top=0xF6F0E4).tube([[0, 0.02, 0], [0, 0.075, 0]], 0.003, 4, 0xF6F0E4)
     o["sack"] = Plump(3).ball([0, 0.17, 0], [0.17, 0.18, 0.14], 0xB99A6A, k=2, bump=0.1).tube([[0, 0.32, 0], [0, 0.36, 0], [0, 0.40, 0]], [0.08, 0.05, 0.09], 9, 0xA8885A)
     o["medicine"] = bottle([(0, 0.03), (0.02, 0.041), (0.044, 0.041), (0.050, 0.040), (0.06, 0.036), (0.085, 0.016), (0.11, 0.018)], 0xCDEAEA, 0x6FA05A, 0.047)
@@ -1496,6 +1512,24 @@ def cobble(seed=1):
     return m
 
 
+def boards():
+    """Настил в метрах: 2,0 вдоль x на 1,2, четыре доски со стыком вразбежку, края круглые, в щелях тень. Шесть граней на кусок."""
+    m = Soft(7)
+    for i, cut in enumerate((0.35, -0.55, 0.62, -0.20)):
+        z0, z1 = -0.6 + i * 0.3 + 0.007, -0.3 + i * 0.3 - 0.007
+        for a, b in ((-1.0, cut - 0.006), (cut + 0.006, 1.0)):
+            V, N = [], []
+            for z, y, n in ((z0, 0.0, (0.35, -1.0)), (z0 + 0.026, 0.024, (1.0, -0.30)), (z1 - 0.026, 0.024, (1.0, 0.30)), (z1, 0.0, (0.35, 1.0))):
+                for x, e in ((a, -1), (b, 1)):
+                    V.append([x, y, z])
+                    N.append([0.12 * e, n[0], n[1]])
+            F = [f for k in range(3) for f in ([k * 2, k * 2 + 3, k * 2 + 1], [k * 2, k * 2 + 2, k * 2 + 3])]
+            N = np.array(N) / np.linalg.norm(N, axis=1, keepdims=True)
+            m.add(V, F, hx((0xD6A366, 0xCC985A, 0xDFAE72, 0xC69052)[int(m.rng.integers(4))]) * m.rng.uniform(0.96, 1.04), N, kind=12.3)
+    m.fade = (1, 0.012, 0.50)
+    return m
+
+
 def curb(seed):
     """Три камня цоколя в метрах, как у набора: кубы по 0,45 м со скруглением 0,12, вдоль x, лицом в +z. Верх на нуле."""
     m = Soft(seed)
@@ -1654,7 +1688,7 @@ def parts():
         o[k + "_l"], o[k + "_r"] = coat_low(c, w, a, b, 21), coat_low(c, w, a, b, 5, whole=True)
     o["p_awn0"], o["p_awn1"], o["p_awn2"] = awning((0xC94F3A, 0xF1E3C6)), awning((0x4F8F8A, 0xF1E3C6)), awning((0xE0A93C, 0xF1E3C6))
     o["p_curb0"], o["p_curb1"], o["p_curb_l"] = curb(0), curb(1), curb_low()
-    o["p_course0"], o["p_course1"], o["p_cobble"] = course(0), course(1), cobble()
+    o["p_course0"], o["p_course1"], o["p_cobble"], o["p_boards"] = course(0), course(1), cobble(), boards()
     o["p_shingle"] = grained(slab([1, 0.10, 1], 0xC98A4B, bev=0.16, var=0.02), 29)
     o["p_cloth"] = slab([1, 0.03, 1], 0xEFE5CC, bev=0.3)
     o["p_metal"] = slab([1, 0.04, 1], 0x8A8F95, bev=0.3)

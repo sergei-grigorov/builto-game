@@ -40,6 +40,7 @@ func lay(st: Dictionary, p: Vector3, yaw := INF) -> void:
 	if c.skinned:
 		for n: Node in c._body.find_children("*", "MeshInstance3D", true, false):
 			(n as MeshInstance3D).set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+		c._sk.strip(st.kind)
 		Remains.dress(c._sk, float(c.meat_left) / Remains.full(st.kind))
 
 

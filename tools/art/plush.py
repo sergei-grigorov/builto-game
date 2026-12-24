@@ -153,10 +153,12 @@ def fleece(f, w, count):
         f.dome(p + [0, 0.63, 0.05], f.rng.uniform(0.082, 0.106) * np.ones(3), f.vary(w, 0.025), 0, b, 11, 4, np.stack([x, np.cross(z, x), z], 1), 0.0)
 
 
-def sheep(f):
+def sheep(f, bare=False):
+    """bare - ободранная туша: руно ушло вместе со шкурой."""
     w, d = 0xF7EFDF, 0x6B5444
     f.e([0, 0.62, 0.05], [0.31, 0.285, 0.43], w, spine(0.05))
-    fleece(f, w, 9 if f.away else 64)
+    if not bare:
+        fleece(f, w, 9 if f.away else 64)
     f.legs(0.14, 0.45, -0.20, 0.30, 0.066, 0.048, d, 0x3E3028)
     h = At([0, 0.80, -0.42], 0, -0.18)
     f.neck([[0, 0.68, -0.22], h.o], [0.13, 0.10], w, fine=0)
@@ -166,7 +168,7 @@ def sheep(f):
     f.mouth(h, [[-0.035, -0.080, -0.248], [0, -0.092, -0.254], [0.035, -0.080, -0.248]], [0.004, 0.006, 0.004], 0x3E2D27)
     f.eyes(h, [0.076, 0.030, -0.125], 0.031, d)
     f.ear(h, [0.098, 0.035, -0.02], [0.034, 0.066, 0.022], 0, 0.2, -1.75, d, 0xD9A08C)
-    for i in range(3 if f.away else 11):
+    for i in range(0 if bare else 3 if f.away else 11):
         a, r = i * 2.4, math.sqrt(i / 11) * 0.095
         f.ball(h @ [math.cos(a) * r, 0.118 - r * 0.35, math.sin(a) * r * 0.8 - 0.005], 0.050 if not f.away else 0.08, f.vary(w, 0.03), 0, "head", 5 if f.away else 7, 3 if f.away else 4)
     f.e([0, 0.60, 0.50], [0.060, 0.080, 0.060], w, "tail")
@@ -529,7 +531,7 @@ def croc(f):
 
 
 PLUSH = {
-    "sheep": (sheep, 1.0, 0.9), "cow": (cow, 1.05, 1.15), "boar": (boar, 1.0, 0.7), "chicken": (chicken, 1.0, 1.3), "horse": (horse, 1.0, 1.35),
+    "sheep": (sheep, 1.0, 0.9), "sheep_bare": (lambda f: sheep(f, True), 1.0, 0.9), "cow": (cow, 1.05, 1.15), "boar": (boar, 1.0, 0.7), "chicken": (chicken, 1.0, 1.3), "horse": (horse, 1.0, 1.35),
     "dog": (lambda f: dog(f, 0xD0A062, 0xFAEED6, False, None, 0xA2703E), 1.0, 1.2),
     "wolf": (lambda f: dog(f, 0x8F98A3, 0xE8E6DE, True, None, 0x6D747E), 1.28, 1.2),
     "fox": (lambda f: dog(f, 0xDB7A3A, 0xFBF0DE, True, 0xFBF0DE, 0xB85E2A), 0.80, 1.2),

@@ -570,7 +570,7 @@ static func _bulkheads(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 			var z := lerpf(-half, half, (k + 0.5) / n)
 			if absf(z) < 0.42 and high - low > 1.7:
 				continue
-			out.append(_piece("plank", Transform3D(Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD), Vector3(x, Shaped.KEEL.x * 0.5 + (low + high) * 0.5, z)), Vector3(high - low - 0.04, 0.05, half * 2.0 / n - 0.01), {"nail": true}))
+			out.append(_piece("plank", Transform3D(Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD), Vector3(x + 0.012 * (k % 2), Shaped.KEEL.x * 0.5 + (low + high) * 0.5, z)), Vector3(high - low - 0.03, 0.05, half * 2.0 / n + 0.02), {"nail": true}))  # внахлёст, чтобы не светило в щели
 
 
 static func _mast(out: Array, s: Yard.Ship, x: float, l: float, yards: int, deck: Callable) -> void:

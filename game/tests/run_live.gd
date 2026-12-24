@@ -27,7 +27,9 @@ func run(t: Node, seed_v: int) -> void:
 	while true:
 		await t.get_tree().process_frame
 		if not FileAccess.file_exists("/tmp/live/cmd"):
+			Engine.max_fps = 3  # ждём приказа - не жжём процессор
 			continue
+		Engine.max_fps = 0
 		var s := FileAccess.get_file_as_string("/tmp/live/cmd")
 		DirAccess.remove_absolute("/tmp/live/cmd")
 		for l in s.split("\n", false):

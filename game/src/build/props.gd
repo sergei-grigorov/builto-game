@@ -84,7 +84,7 @@ static func bar(s: Shaped.Soup, a: Vector3, b: Vector3, w: float, h: float, col:
 ## Ящик: рамы из брусков, между ними доски со щелями.
 static func _crate(s: Shaped.Soup) -> void:
 	var h := Vector3(0.41, 0.31, 0.31)
-	bar(s, Vector3(-h.x + 0.03, 0, 0), Vector3(h.x - 0.03, 0, 0), h.z - 0.035, h.y - 0.035, Shaped.DARK * 0.8, 12.0)
+	bar(s, Vector3(-h.x + 0.05, 0, 0), Vector3(h.x - 0.05, 0, 0), h.z - 0.035, h.y - 0.035, Shaped.DARK, 12.0)
 	for x: float in [-h.x + 0.04, h.x - 0.04]:
 		for z: float in [-h.z + 0.03, h.z - 0.03]:
 			bar(s, Vector3(x, -h.y, z), Vector3(x, h.y, z), 0.04, 0.03, Shaped.SAPWOOD, 12.0)
@@ -92,6 +92,8 @@ static func _crate(s: Shaped.Soup) -> void:
 			bar(s, Vector3(x, y, -h.z), Vector3(x, y, h.z), 0.03, 0.04, Shaped.SAPWOOD * 0.95, 12.0)
 	for i in 4:
 		var y := -h.y + 0.085 + i * 0.15
+		for x: float in [-h.x + 0.030, h.x - 0.030]:
+			bar(s, Vector3(x, y, -h.z + 0.05), Vector3(x, y, h.z - 0.05), 0.012, 0.062, Shaped.SAPWOOD * (0.90 + 0.05 * ((i + 1) % 3)), 12.0)
 		for z: float in [-h.z + 0.012, h.z - 0.012]:
 			bar(s, Vector3(-h.x + 0.05, y, z), Vector3(h.x - 0.05, y, z), 0.012, 0.062, Shaped.SAPWOOD * (0.88 + 0.06 * (i % 3)), 12.0)
 		var z := -h.z + 0.085 + i * 0.15

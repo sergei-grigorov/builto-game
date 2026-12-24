@@ -43,6 +43,7 @@ func run(t: Node, seed_v: int) -> void:
 		var t0 := Time.get_ticks_msec()
 		var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.5), s + Vector3(0, 0.2, 0)))
 		print(name, ": деталей ", v.parts.size(), " собрано за ", Time.get_ticks_msec() - t0, " мс, объём ", snappedf(v._room, 0.1), " масса ", int(v.mass))
+		await ready(t, v)
 		await t.sec(8.0)
 		var L := float(Shipwright.PLANS[name].l)
 		print("   y ", snappedf(v.global_position.y, 0.01), " крен ", snappedf(v.global_basis.y.y, 0.001), " вода ", snappedf(v.water, 0.01))
@@ -112,3 +113,10 @@ func _decks(t: Node, v: Vehicle, name: String, tag: String, hold := false) -> vo
 		P.pitch = asin(d.normalized().y)
 		await t.sec(0.35)
 		await t.shot("%s_deck%d%s" % [name, i, tag])
+
+
+## Судно вылеплено, и дно под ним уже есть: до этого оно скрыто и стоит на месте, а на занятой машине это десятки секунд.
+static func ready(t: Node, v: Vehicle) -> void:
+	var from := Time.get_ticks_msec()
+	while (v._forms.is_empty() or not Shaped._kneading.is_empty() or not G.terrain.loaded(v.global_position)) and Time.get_ticks_msec() - from < 180000:
+		await t.get_tree().process_frame

@@ -41,10 +41,26 @@ func run(t: Node, seed_v: int) -> void:
 				loose += 1
 		var all := Ores.around(G.world, P.eye(), 2.6)
 		print("    ", Acts.MAT_NAME[m], ": вывалилось ", loose, ", в стенах ", all.size())
+		# Целимся по очереди в ближние куски, до которых от глаз нет препятствий: их и видно в стене.
+		var near: Array = all.filter(func(q: Dictionary) -> bool: return q.m == m and G.world.density(q.p) < float(q.s))
+		near.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return (x.p as Vector3).distance_to(P.eye()) < (y.p as Vector3).distance_to(P.eye()))
 		var best := {}
-		for q in all:
-			if q.m == m and G.world.density(q.p) < float(q.s) and (best.is_empty() or (q.p as Vector3).distance_to(P.eye()) < (best.p as Vector3).distance_to(P.eye())):
+		var seen := 0
+		var hits := 0
+		for q: Dictionary in near.slice(0, 14):
+			var to: Vector3 = q.p + ((q.p as Vector3) - P.eye()).normalized() * 0.5
+			var ray := PhysicsRayQueryParameters3D.create(P.eye(), to, G.LAYER_TERRAIN | G.LAYER_LOOSE)
+			var got := P.get_world_3d().direct_space_state.intersect_ray(ray)
+			if got.is_empty() or got.collider is LooseItem or (got.position as Vector3).distance_to(q.p) > maxf(0.30, float(q.s)) or P.eye().distance_to(got.position) > 2.2:
+				continue
+			await t.aim(q.p)
+			seen += 1
+			if t.has_act("Выбить") >= 0:
+				hits += 1
 				best = q
+		print("    видно кусков ", seen, ", берутся киркой ", hits)
+		if n == 1:
+			t.ok(seen > 0 and hits * 10 >= seen * 7, "куски в стене берутся киркой: %d из %d" % [hits, seen])
 		if best.is_empty():
 			continue
 		await t.aim(best.p)
@@ -53,7 +69,6 @@ func run(t: Node, seed_v: int) -> void:
 		print("    ", t.names())
 		if n == 1:
 			var was := G.loose.get_child_count()
-			t.ok(t.has_act("Выбить") >= 0, "кусок в стене виден киркой")
 			for i in 4:
 				if G.loose.get_child_count() == was and t.has_act("Выбить") >= 0:
 					await t.do("Выбить")

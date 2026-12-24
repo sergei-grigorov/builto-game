@@ -48,6 +48,11 @@ func run(t: Node, seed_v: int) -> void:
 	P.bag.touch()
 	t.hold("pick_iron")
 	await t.aim(P.eye() + Vector3(0.0, -0.9, 1.2))
+	# Земля под ногами после переноса становится твёрдой не сразу.
+	for i in 40:
+		if t.has_act("Долбить") >= 0:
+			break
+		await t.sec(0.5)
 	print("    ", t.names())
 	await t.do("Долбить", 5)
 	t.ok(P.bag.count("stone") > 0, "камень добыт: %d" % P.bag.count("stone"))

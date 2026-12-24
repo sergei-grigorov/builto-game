@@ -638,7 +638,7 @@ static func prop(k: String, bare: bool, left := 1.0) -> Node3D:
 		sk.pose(q + "2", Vector3(-0.5 if q[0] == "f" else 0.4, 0, 0), 1.0)
 	sk.pose("neck", Vector3(-0.35, 0, 0), 1.0)
 	if bare:
-		sk.mi.set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+		sk.strip(k)
 	if left < 0.99:
 		sk.ready.connect(func() -> void: Remains.dress(sk, left))
 	return n
@@ -680,6 +680,7 @@ func _carcass(a: Acts) -> void:
 			G.snd.at("knife", global_position)
 			for n: Node in _body.find_children("*", "MeshInstance3D", true, false):
 				(n as MeshInstance3D).set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+			_sk.strip(kind)
 			if d.has("feather"):
 				b.gain({"id": "feather", "n": int(d.feather)}, global_position)
 			var h := maxi(1, int(round(float(d.get("hide", 0)) * clean)))

@@ -34,6 +34,7 @@ func run(t: Node, seed_v: int) -> void:
 		var t0 := Time.get_ticks_msec()
 		var v := Shipwright.spawn("galleon", Transform3D(Basis(Vector3.UP, 0.5), s + Vector3(0, 0.2, 0)))
 		print("    галеон: деталей ", v.parts.size(), " за ", Time.get_ticks_msec() - t0, " мс")
+		await load("res://tests/run_ships.gd").ready(t, v)
 		await t.sec(5.0)
 		for p: Build.Piece in v.rig.spars + v.rig.lines:
 			if p.data.has("sail"):

@@ -39,6 +39,10 @@ func spawn(st: Dictionary, xf: Transform3D, vel: Vector3) -> LooseItem:
 	b.global_transform = xf
 	b.reset_physics_interpolation()
 	b.linear_velocity = vel
+	var z := b._size
+	if z.y > maxf(z.x, z.z) * 2.4 and absf(xf.basis.y.normalized().y) > 0.9:
+		# Лопата или весло стоймя не стоит: валится плашмя.
+		b.angular_velocity = (xf.basis.x if z.z <= z.x else xf.basis.z).normalized() * 2.6
 	if get_child_count() > LIMIT and G.player:
 		# Убираем самое дальнее, а не самое старое: иначе вещи под ногами мигали бы.
 		var old: LooseItem = null

@@ -51,3 +51,34 @@ func run(t: Node, seed_v: int) -> void:
 			await t.sec(0.8)
 			await t.shot("lo_h%d" % i, 0.5)
 			i += 1
+	if only.contains("f"):
+		# Огонь пучком язычков: костёр, факел, свеча и лампа.
+		var c := o + f * 2.4
+		c.y = G.world.top(c.x, c.z)
+		var fire := G.fires.make(c, "campfire")
+		for i in 3:
+			fire.add_fuel("firewood")
+		fire.ignite()
+		G.build.add("table", Transform3D(Basis(Vector3.UP, 0.3), c + s * 1.7 + Vector3(0, 0.42, 0)), Items.get_def("table").part.size)
+		var top := c + s * 1.7 + Vector3(0, float(Items.get_def("table").part.size.y), 0)
+		for q: Array in [["candle", -0.25], ["lamp", 0.2]]:
+			var z: Vector3 = Items.get_def(q[0]).part.size
+			G.build.add(q[0], Transform3D(Basis(Vector3.UP, 0.3), top + s * float(q[1]) + Vector3(0, z.y * 0.5, 0)), z, {"on": true})
+		P.bag.slots[0] = {}
+		P.bag.touch()
+		await t.aim(c + s * 0.7 + Vector3(0, 0.45, 0))
+		await t.sec(2.5)
+		await t.shot("lo_f0")
+		await t.aim(top)
+		await t.sec(0.6)
+		await t.shot("lo_f1")
+		G.sky.time = 3.90
+		var i := 2
+		for id: String in ["torch", "candle", "lamp"]:
+			P.bag.slots[0] = {"id": id, "n": 1, "lit": true}
+			P.bag.sel = 0
+			P.bag.touch()
+			await t.aim(c + s * 0.7 + Vector3(0, 0.6, 0))
+			await t.sec(1.0)
+			await t.shot("lo_f%d" % i)
+			i += 1

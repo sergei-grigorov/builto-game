@@ -52,6 +52,13 @@ func shift(b: String, v: Vector3, k: float) -> void:
 	set_bone_pose_position(i, get_bone_pose_position(i).lerp(rest, k))
 
 
+## Без шкуры: у кого она пухлая, руном, под ней другое тело. Мясо красное.
+func strip(kind: String) -> void:
+	if G._people.has("a_" + kind + "_bare"):
+		become("a_" + kind + "_bare")
+	mi.set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+
+
 ## Другое тело на тех же костях.
 func become(name: String) -> void:
 	_name = name

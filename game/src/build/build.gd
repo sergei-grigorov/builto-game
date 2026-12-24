@@ -388,7 +388,7 @@ static func coat(p: Piece) -> Array:
 ## Какой сеткой одеть деталь отсюда: вблизи каждая дощечка и камень пухлые, дальше те же гранёные, совсем вдали - рядами.
 static func wear(kind: String, full: bool, lod: int) -> String:
 	if full:
-		return "" if kind == "p_cobble" and lod > 1 or not G.has_mesh(kind) and not G.has_mesh(kind + "0") else kind
+		return "" if kind in ["p_cobble", "p_boards"] and lod > 1 or not G.has_mesh(kind) and not G.has_mesh(kind + "0") else kind
 	if not PEEL.has(kind) or kind == "p_curb" and lod > 2:
 		return ""
 	var m := kind + ("_r" if lod > 2 else "_l")
@@ -432,6 +432,14 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 			for j in mz:
 				out.append(Transform3D(Basis(b.x * (s.x / mx / 1.8), b.y, b.z * (s.z / mz / 1.8)), xf.origin + b.x * ((i + 0.5) / mx - 0.5) * s.x + b.z * ((j + 0.5) / mz - 0.5) * s.z + b.y * s.y * 0.5))
 		return ["p_cobble", out]
+	if item == "plank" and s.y < 0.2 and s.x > 1.2 and s.z > 0.8 and b.y.y > 0.95:
+		# Большой настил: доски поштучно, вдоль длинной волны.
+		var lx := maxi(1, roundi(s.x / 2.0))
+		var lz := maxi(1, roundi(s.z / 1.2))
+		for i in lx:
+			for j in lz:
+				out.append(Transform3D(Basis(b.x * (s.x / lx / 2.0), b.y, b.z * (s.z / lz / 1.2)), xf.origin + b.x * ((i + 0.5) / lx - 0.5) * s.x + b.z * ((j + 0.5) / lz - 0.5) * s.z + b.y * s.y * 0.5))
+		return ["p_boards", out]
 	if item == "ashlar" and s.z < 0.75 and s.x > 0.24 and s.y > 0.24 and b.y.y > 0.95:
 		# Стена из тёсаного камня: пухлые камни рядами с уличной стороны, а где она, неизвестно - с обеих.
 		var side := float(data.get("out", 0.0))
@@ -1133,25 +1141,32 @@ func _process(dt: float) -> void:
 					r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
 	_rouse(Time.get_ticks_usec() + 1200)
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
-	var turn := _slow.is_empty()
+	var next: Variant = null
+	var best := INF
 	for k: Vector3i in _regions:
 		var r: Dictionary = _regions[k]
 		if not r.live or not r.dirty:
 			continue
 		if r.get("calm", false):
-			if turn and Engine.get_process_frames() - int(r.get("hot", -9)) > 2:
-				turn = false
-				r.calm = false
-				_slow = _begin(k)
+			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
+			if _slow.is_empty() and Engine.get_process_frames() - int(r.get("hot", -9)) > 2:
+				var d := _region_dist(k)
+				if d < best:
+					best = d
+					next = k
 			continue
 		if not _slow.is_empty() and _slow.k == k:
 			_slow = {}
 		r.calm = false
 		_redraw(k)
+	if next != null and _slow.is_empty():
+		_regions[next].calm = false
+		_slow = _begin(next)
+		_slow.near = best < 1.5 * REGION
 	if not _slow.is_empty():
 		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
 			_slow = {}
-		elif _gather(_slow, Time.get_ticks_usec() + 1500):
+		elif _gather(_slow, Time.get_ticks_usec() + (3000 if _slow.get("near", false) else 1500)):
 			var j := _slow
 			_slow = {}
 			_finish(j)
