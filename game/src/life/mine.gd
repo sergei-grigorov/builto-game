@@ -7,8 +7,8 @@ const STEEP := 0.50  # уклон хода: по нему ещё можно хо
 const BITE := 1.0  # на сколько метров продвигается забой за раз
 const FRAME := 2.3  # через сколько метров крепь
 const R := 1.12  # полуширина хода
-const SEEK := 46.0  # как далеко от лагеря ищут, м
-const DEEP := 46.0
+const SEEK := 95.0  # как далеко от лагеря ищут, м
+const DEEP := 60.0
 
 
 static func mat_of(id: String) -> int:

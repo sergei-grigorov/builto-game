@@ -432,7 +432,7 @@ func _clearing() -> Array:
 							pile = minf(ROOM, pile + 0.8)
 					b.queue_free()},
 				{"go": store(), "r": 2.0, "do": "drop", "t": 0.5, "carry": kind, "fn": func() -> void: pile = minf(ROOM, pile + 1.6)}]
-	for b: Object in _taken.keys().filter(func(x: Variant) -> bool: return x is Object):
+	for b: Object in _taken.keys().filter(func(x: Variant) -> bool: return is_instance_valid(x) and x is Object):
 		if is_instance_valid(b) and (b as LooseItem).has_meta("rubble"):
 			return []  # последние обломки ещё несут
 	v.stage = "build"

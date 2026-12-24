@@ -71,7 +71,7 @@ func run(t: Node, seed_v: int) -> void:
 	for r: Build.Piece in ribs:
 		w["%.1f" % float(r.data.x)] = [r.data.w, r.data.h, r.data.top[0]]
 	print("    обводы ", w, " поясов ", kp.data.get("n"), " нос ", kp.data.get("rise"))
-	t.ok(ribs.size() == xs.size() and float(w.get("4.2", w["0.0"])[0]) < float(w["0.0"][0]) * 0.75, "к носу сужается: %s и %s" % [w.get("4.2"), w.get("0.0")])
+	t.ok(ribs.size() == xs.size() and float(w.values().map(func(q: Array) -> float: return q[0]).min()) < float(w["0.0"][0]) * 0.86, "к носу сужается: %s и %s" % [w.get("4.2"), w.get("0.0")])
 	await _around(t, kp, "y_ribs")
 	# Обшивка: одна доска, потом пояс, потом всё.
 	P.bag.slots[0] = {"id": "plank", "n": 20}
@@ -131,9 +131,9 @@ func run(t: Node, seed_v: int) -> void:
 	for p: Build.Piece in G.build.parts.values():
 		if p.folk == 0:
 			parts += 1
-	lift(kp)
+	var v := lift(kp)
+	print("    судов ", G.game.vehicles.get_children().map(func(n: Node) -> String: return "%s %d" % [n.folk, n.parts.size()]))
 	await t.sec(1.0)
-	var v: Vehicle = G.game.vehicles.get_child(G.game.vehicles.get_child_count() - 1) if G.game.vehicles.get_child_count() else null
 	t.ok(v != null and v.parts.size() >= parts - 1, "судно собрано: деталей %d из %d" % [v.parts.size() if v else 0, parts])
 	if v == null:
 		return

@@ -27,7 +27,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.2)
 		t.hold("")
 		await t.put(c + Vector3(0, 0.3, 3.2))
-		await t.aim(c + Vector3(0, 0.3, 1.0))
+		await t.aim(c + Vector3(0.18, 0.3, 1.0))
 		print("    ", t.names())
 		await t.shot("a_laid")
 		await t.put(c + Vector3(-9, 0.3, 2.0))
@@ -35,7 +35,7 @@ func run(t: Node, seed_v: int) -> void:
 		print("    стена: ", t.names())
 		t.ok(not t.names().contains("Сделать"), "стену в кучу не разбирают")
 		await t.put(c + Vector3(0, 0.3, 3.2))
-		await t.aim(c + Vector3(0, 0.3, 1.0))
+		await t.aim(c + Vector3(0.18, 0.3, 1.0))
 		t.ok(await t.do("Сделать киль"), "киль из положенного")
 		await t.sec(2.5)
 		var keel: LooseItem = null
