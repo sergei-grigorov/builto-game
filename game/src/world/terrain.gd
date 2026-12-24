@@ -189,11 +189,32 @@ func _start(k: Vector3i) -> void:
 	_build(items, k)
 
 
+var _digs: Dictionary = {}  # столб кусков -> сколько правок земли ещё строится
+
+
+## Копают ли сейчас в этой плитке или рядом: старая земля ещё не сменилась новой.
+func digging(k: Vector2i) -> bool:
+	if _digs.is_empty():
+		return false
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			if _digs.has(k + Vector2i(dx, dz)):
+				return true
+	return false
+
+
 ## Построить сетки в рабочих потоках; готовы все - отдать разом.
 func _build(items: Array, chunk: Variant = null) -> void:
 	_running += 1
 	var w := G.world
 	var batch := {"left": items.size(), "got": [], "chunk": chunk, "ver": _ver.get(chunk, 0) if chunk != null else 0}
+	if chunk == null:
+		# Копка: дёрн над этим местом сменится вместе с землёй, а не раньше неё, см. digging.
+		batch.cols = {}
+		for q: Array in items:
+			batch.cols[Vector2i(q[0].x >> 1, q[0].z >> 1)] = true
+		for c: Vector2i in batch.cols:
+			_digs[c] = int(_digs.get(c, 0)) + 1
 	var eye := G.player.global_position + Vector3(0, 1.2, 0) if G.player else Vector3.ZERO
 	var rocks := Bumps.on()
 	var feet := bumps.foot.list
@@ -366,6 +387,10 @@ func _reach() -> void:
 
 
 func _apply(batch: Dictionary) -> bool:
+	for c: Vector2i in batch.get("cols", {}):
+		_digs[c] -= 1
+		if _digs[c] <= 0:
+			_digs.erase(c)
 	if batch.chunk != null:
 		var k: Vector3i = batch.chunk
 		_flying[k] -= 1

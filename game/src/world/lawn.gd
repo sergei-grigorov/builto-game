@@ -10,6 +10,7 @@ var _pic: Image
 var _tex: ImageTexture
 var _have := {}
 var _dirty := false
+var _held: Array[Callable] = []  # ждёт, пока сменится сама земля
 
 
 func _init() -> void:
@@ -49,12 +50,19 @@ func has(k: Vector2i) -> bool:
 func _done(k: Vector2i, ver: int, b: PackedByteArray) -> void:
 	if G.world == null or _have.get(k, -1) != ver or b.size() != 8192:
 		return
+	if G.terrain.digging(k):
+		_held.append(_done.bind(k, ver, b))
+		return
 	_pic.blit_rect(Image.create_from_data(64, 64, false, Image.FORMAT_RG8, b), Rect2i(0, 0, 64, 64), Vector2i(posmod(k.x, SIDE), posmod(k.y, SIDE)) * 64)
 	_dirty = true
 
 
 ## Раз за кадр: всё пришедшее уходит в видеопамять одной отправкой.
 func flush() -> void:
+	var held := _held
+	_held = []
+	for f: Callable in held:
+		f.call()
 	if _dirty:
 		_dirty = false
 		_tex.update(_pic)

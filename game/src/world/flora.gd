@@ -68,6 +68,10 @@ func _process(dt: float) -> void:
 	var began := Time.get_ticks_usec()
 	if _lawn != null:
 		_lawn.flush()
+	var held := _held
+	_held = []
+	for f: Callable in held:
+		f.call()
 	var quota := 1 if G.player and G.player.active else 6
 	if not _half.is_empty():
 		var q := _half
@@ -392,10 +396,14 @@ func _ask_rims(k: Vector2i) -> void:
 
 
 var _rims_ver: Dictionary = {}
+var _held: Array[Callable] = []
 
 
 func _rims_done(k: Vector2i, ver: int, m: ArrayMesh) -> void:
 	if G.world == null or not _rims.has(k) or _rims_ver.get(k, 0) != ver:
+		return
+	if G.terrain.digging(k):
+		_held.append(_rims_done.bind(k, ver, m))  # раньше самой ямы валику взяться неоткуда: внутри была бы трава
 		return
 	if m == null:
 		if _rims[k] != null:
