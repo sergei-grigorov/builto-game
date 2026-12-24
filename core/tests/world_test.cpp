@@ -428,10 +428,20 @@ TEST_CASE("Карта дёрна: на лугу трава, на дороге е
     REQUIRE(m.size() == static_cast<std::size_t>(LAWN * LAWN * 2));
     CHECK(at(m, p.x, p.z) > 200);
     CHECK(w.rims(cx, cz).idx.empty());
-    CHECK(w.cobbles(cx, cz).empty());
+    // Камней на полосе будущей дороги; на камень по 16 чисел, место - 3 и 11.
+    const auto stones = [&] {
+        int n = 0;
+        for (int k = 0; k < 9; ++k) {
+            const auto c = w.cobbles(cx + k % 3 - 1, cz + k / 3 - 1);
+            for (std::size_t i = 0; i + 15 < c.size(); i += 16)
+                n += std::fabs(c[i + 11] - p.z) < 0.8F && std::fabs(c[i + 3] - p.x) < 6 ? 1 : 0;
+        }
+        return n;
+    };
+    const int few = stones();
     w.set_roads(3, {p.x - 6, p.z, p.x + 6, p.z, 1.6F});
     CHECK(at(w.lawn(cx, cz), p.x, p.z) < 60);
-    CHECK(!w.cobbles(cx, cz).empty());
+    CHECK(stones() > few);
     w.set_roads(3, {});
     for (int i = 0; i < 4; ++i)
         w.dig({p.x, p.y - 0.25F * static_cast<float>(i), p.z}, 0.8F, 0.3F, 1.0F);
