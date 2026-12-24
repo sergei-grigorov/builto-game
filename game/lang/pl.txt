@@ -2871,3 +2871,5 @@ nikt nie mieszka
 Nie każda wioska stanie się miastem: miejsce ma swoją granicę i tylko twoja pomoc może ją podnieść. Głód, zniszczenie i utracony handel wypędzają ludzi. Nakarm ich, a zostaną. Porzucony dom jest niczyj, ale mogą tam przyjść nowi mieszkańcy.
 Trzy zabójstwa w jednej wiosce albo ucieczka po zabójstwie i skażą cię na śmierć. Wykup się materiałem przy drzwiach lochu albo uciekaj, póki czas.
 W miejskiej tawernie można się napić, zjeść, posłuchać nowin, postawić wszystkim i przenocować. Cztery kufle z rzędu i obudzisz się w izbie wytrzeźwień.
+pas
+złocenie

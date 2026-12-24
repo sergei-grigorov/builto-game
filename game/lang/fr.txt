@@ -2871,3 +2871,5 @@ personne n'y vit
 Tous les villages ne deviendront pas des villes : un lieu a sa limite, et seule ton aide peut la relever. La faim, la ruine et le commerce perdu chassent les gens. Nourris-les et ils resteront. Une maison abandonnée n'est à personne, mais de nouveaux habitants peuvent venir.
 Trois meurtres dans un village, ou une évasion après un meurtre, et c'est la condamnation à mort. Rachète-toi avec des matériaux à la porte du cachot ou fuis tant qu'il est temps.
 Dans la taverne d'une ville, on peut boire, manger, entendre les nouvelles, offrir une tournée et passer la nuit. Quatre chopes d'affilée et tu te réveilles en cellule de dégrisement.
+bande
+dorure

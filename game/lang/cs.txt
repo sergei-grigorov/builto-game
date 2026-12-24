@@ -2871,3 +2871,5 @@ nikdo tu nežije
 Ne z každé vesnice bude město: místo má svou mez a zvednout ji může jen tvá pomoc. Hlad, zkáza a ztracený obchod vyhánějí lidi pryč. Nasyť je a zůstanou. Opuštěný dům nikomu nepatří, ale mohou tam přijít noví obyvatelé.
 Tři vraždy v jedné vesnici nebo útěk po vraždě a odsoudí tě k smrti. Vykup se materiálem u dveří vězení, nebo uteč, dokud je čas.
 V městské krčmě se můžeš napít, najíst, slyšet novinky, pozvat všechny a přenocovat. Čtyři korbele za sebou a probudíš se na záchytce.
+pruh
+zlacení

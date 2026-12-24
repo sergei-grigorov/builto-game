@@ -2871,3 +2871,5 @@ no vive nadie
 No toda aldea será ciudad: cada lugar tiene su límite, y solo tu ayuda puede subirlo. El hambre, la ruina y el comercio perdido echan a la gente. Dales de comer y se quedarán. Una casa abandonada no es de nadie, pero pueden llegar nuevos vecinos.
 Tres muertes en una aldea, o huir después de matar, y te condenarán a muerte. Paga con material en la puerta del calabozo o huye mientras haya tiempo.
 En la taberna de una ciudad puedes beber, comer, oír noticias, invitar a todos y pasar la noche. Cuatro jarras seguidas y despertarás en el calabozo para borrachos.
+franja
+dorado

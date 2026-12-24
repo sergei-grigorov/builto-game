@@ -2871,3 +2871,5 @@ niemand wohnt hier
 Nicht jedes Dorf wird zur Stadt: Ein Ort hat seine Grenze, und nur deine Hilfe kann sie anheben. Hunger, Zerstörung und verlorener Handel treiben die Leute fort. Gib ihnen zu essen, dann bleiben sie. Ein verlassenes Haus gehört niemandem, aber neue Bewohner können kommen.
 Drei Morde in einem Dorf oder eine Flucht nach einem Mord, und du wirst zum Tode verurteilt. Kauf dich an der Kerkertür mit Material frei oder flieh, solange Zeit ist.
 In der Taverne einer Stadt kannst du trinken, essen, Neues hören, alle einladen und übernachten. Vier Krüge hintereinander, und du wachst in der Ausnüchterungszelle auf.
+Streifen
+Vergoldung

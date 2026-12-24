@@ -2871,3 +2871,5 @@ nobody lives here
 Not every village will become a city: a place has its limit, and only your help can raise it. Hunger, ruin and lost trade drive people away. Feed them and they will change their minds. An abandoned house belongs to no one, but new people may come there.
 Three killings in one village, or an escape after a killing, and you will be sentenced to death. Buy your way out with materials at the jail door or run while there is time.
 In a city tavern you can drink, eat, hear the news, treat people and stay the night. Four mugs in a row and you'll wake up in the drunk tank.
+stripe
+gilding

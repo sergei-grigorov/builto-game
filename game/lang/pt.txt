@@ -2871,3 +2871,5 @@ ninguém mora aqui
 Nem toda aldeia vira cidade: um lugar tem o seu limite, e só a sua ajuda pode aumentá-lo. Fome, ruína e comércio perdido expulsam as pessoas. Dê comida e elas ficam. Uma casa abandonada não é de ninguém, mas novos moradores podem chegar.
 Três mortes numa aldeia, ou uma fuga depois de matar, e você será condenado à morte. Pague com material na porta da cadeia ou fuja enquanto há tempo.
 Na taverna de uma cidade dá para beber, comer, ouvir novidades, pagar para todos e passar a noite. Quatro canecas seguidas e você acorda na cela para bêbados.
+faixa
+douradura
