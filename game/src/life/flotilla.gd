@@ -202,8 +202,8 @@ func _keep(s: Squad, a: Vehicle, flag: Vehicle, dt: float, i := 0) -> void:
 	v.moored = vd.length() < 0.15 and (flag.moored or halted > 0.0)
 	v.driven = false
 	if v.freeze:
-		# За краем подгруженного мира судно просто скользит по воде.
-		v.global_position += vd * dt
+		# За краем подгруженного мира судно просто скользит по воде, но от чужого борта отходит и там.
+		v.global_position += (vd + (free[1] as Vector3)) * dt
 		if vd.length() > 0.3:
 			v.global_rotation = Vector3(0, lerp_angle(v.global_rotation.y, atan2(-vd.x, -vd.z), 1.0 - exp(-dt * 0.5)), 0)
 		return
