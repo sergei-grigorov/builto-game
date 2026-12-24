@@ -97,6 +97,10 @@ func run(t: Node, seed_v: int) -> void:
 		var doze := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) and s.person(m).state == "sleep").size()
 		var trespass := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) and Berth.private(v, (s.person(m).brain as Mate).post.at)).size()
 		t.ok(doze >= 8, "ночью спят %d из 14" % doze)
+		for m: Dictionary in s.mates:
+			var b := s.person(m).brain as Mate if s.person(m) else null
+			if b and Berth.private(v, b.post.at):
+				print("      чужой: ", m.name, " ", m.role, " ", s.person(m).state, " ", b.post.at, " цель ", b._goal, " путь ", b._path)
 		t.ok(trespass == 0, "в каюте чужих %d" % trespass)
 		await _inside(t, v, q, "be_%s_night" % k, Vector3.INF)
 		v.lost = true

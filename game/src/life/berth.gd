@@ -79,9 +79,10 @@ static func levels(v: Vehicle) -> Array:
 
 
 static func level_at(v: Vehicle, y: float) -> Dictionary:
+	# Настил под этой точкой: гамак висит высоко, но относится к своей палубе.
 	var best := {}
 	for l: Dictionary in levels(v):
-		if best.is_empty() or absf(float(l.y) - y) < absf(float(best.y) - y):
+		if best.is_empty() or float(l.y) <= y + 0.35:
 			best = l
 	return best
 

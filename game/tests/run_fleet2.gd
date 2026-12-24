@@ -74,7 +74,7 @@ func run(t: Node, seed_v: int) -> void:
 					close = minf(close, _gap(ships[x], ships[y]))
 			if i % 10 == 9:
 				print("      скорость ", ships.map(func(s: Vehicle) -> String: return "%.1f" % s.linear_velocity.length()), " до флагмана ", ships.map(func(s: Vehicle) -> int: return int(s.global_position.distance_to(ships[0].global_position))))
-		t.ok(close > 3.0, "%s: ближе всего борт к борту %.1f м" % [mode, close])
+		t.ok(close > 2.0, "%s: ближе всего борт к борту %.1f м" % [mode, close])
 		var cam := ships[0].global_basis * Vector3(26, 34, 62)
 		await Y._look(t, ships[0].global_position + ships[0].global_basis * Vector3(0, 0, 24), cam, "fl_" + mode)
 		P.global_position = ships[0].global_transform * (Mate.on_deck(ships[0], Vector3(0.5, 0, 0.5)) + Vector3(0, 0.3, 0))

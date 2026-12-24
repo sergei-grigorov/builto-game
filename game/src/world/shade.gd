@@ -81,7 +81,9 @@ func _busy(eye: Vector3) -> bool:
 	if G.player == null or eye.distance_squared_to(_was) > 0.0009 or G.player.hands.busy or G.flora.falling():
 		return true
 	for list: Array in [G.fauna.list if G.fauna else [], G.folk.people if G.folk else [], G.loose.get_children() if G.loose else []]:
-		for n: Node3D in list:
+		for n: Variant in list:
+			if not is_instance_valid(n):
+				continue
 			if n.global_position.distance_squared_to(eye) < 625.0 and not (n is RigidBody3D and (n as RigidBody3D).sleeping):
 				return true
 	return false

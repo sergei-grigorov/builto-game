@@ -110,8 +110,10 @@ static func racks(v: Vehicle) -> Array:
 	var rows := 1 if tall < 1.75 else 2 if tall < 2.6 else 3
 	if is_same(Berth.quarters(v), deck):
 		# Отдельной палубы для команды нет: груз держат в середине, нос и корма под гамаки.
-		shun.append_array((Berth.plan(v, 12).beds as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.xf.origin.x, b.xf.origin.z), 0.9]))
-		shun.append_array((Berth.plan(v, 12).tables as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.at.x, b.at.z), 0.9]))
+		var own := G.folk.fleet.of(v)
+		var men := maxi(4, own.mates.size() if own else 0)
+		shun.append_array((Berth.plan(v, men).beds as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.xf.origin.x, b.xf.origin.z), 0.9]))
+		shun.append_array((Berth.plan(v, men).tables as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.at.x, b.at.z), 0.9]))
 	var keys := wide.keys()
 	keys.sort()
 	if keys.is_empty():

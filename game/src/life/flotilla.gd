@@ -52,9 +52,16 @@ func free_ships(near := 260.0) -> Array[Vehicle]:
 	var out: Array[Vehicle] = []
 	for n in G.game.vehicles.get_children():
 		var v := n as Vehicle
-		if v and v.folk == "" and not v.lost and not v.sunk and v.stowed == null and v._len > 6.0 and v._wheels.is_empty() and v._afloat and of(v) == null and v.global_position.distance_to(G.player.global_position) < near:
+		if v and v.folk == "" and not v.lost and not v.sunk and v.stowed == null and v._len > 6.0 and v._wheels.is_empty() and not v.held and (v._afloat or _wet(v)) and of(v) == null and v.global_position.distance_to(G.player.global_position) < near:
 			out.append(v)
 	return out
+
+
+## Вдали судно спит и о воде не знает: смотрим по карте глубин.
+static func _wet(v: Vehicle) -> bool:
+	var p := v.global_position
+	var l := G.world.water_level(p.x, p.z)
+	return l > -900.0 and l - G.world.height(p.x, p.z) > 1.0 and absf(l - p.y) < 3.0
 
 
 ## Капитан принимает судно: у него теперь своя команда.
