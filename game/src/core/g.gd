@@ -53,9 +53,12 @@ static func load_art() -> void:
 	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_ashlar", "p_plaster", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
 		if _models.has(n):
 			_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0])
+	if _models.has("p_ashlar"):
+		_models["p_step"] = _plain(_models["p_ashlar"], 13.0)
 	for n: String in PILLOW:
 		if _models.has(n):
 			_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
+			_models[n + "_grout"] = _grout(_models[n + "_far"])
 	for n: String in ["p_log1", "p_peeled1", "p_bamboo", "p_stick"]:
 		if _models.has(n):
 			_models[n + "_far"] = _prism(_models[n], 7)
@@ -125,6 +128,30 @@ static func _pillow(m: Mesh, size: Vector3, r: float) -> ArrayMesh:
 				st.set_uv2(Flora.octa((ring[i][0] as Vector3).normalized()))
 				st.add_vertex(ring[i][0])
 	return st.commit()
+
+
+## Та же деталь без рисунка кладки: ступень и плита - один окатанный камень, а не кусок стены.
+static func _plain(m: Mesh, kind: float) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	for i in uv.size():
+		uv[i].x = kind
+	a[Mesh.ARRAY_TEX_UV] = uv
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
+
+
+## Раствор между камнями: тёмная сердцевина стены, чтобы сквозь швы не светила улица.
+static func _grout(slab: Mesh) -> ArrayMesh:
+	var a := slab.surface_get_arrays(0)
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	for i in c.size():
+		c[i] = Color(c[i].r * 0.62, c[i].g * 0.60, c[i].b * 0.58)
+	a[Mesh.ARRAY_COLOR] = c
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 
 
 ## Бревно семигранной призмой: издали и для тени этого достаточно.

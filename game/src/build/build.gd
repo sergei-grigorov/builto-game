@@ -414,7 +414,17 @@ const PATCH: Dictionary = {"thatch": ["p_shake", 1.72, 0.84], "shingle": ["p_sha
 ## Чем деталь одета вблизи: кровля - пухлыми дощечками ряд за рядом вниз по скату, широкий каменный цоколь - валунами по краю.
 ## Это только вид: деталь остаётся одна. Возвращает [сетка, места] или пусто.
 static func coat(p: Piece) -> Array:
-	return clad(p.item, p.xf, p.size, p.data)
+	var out := clad(p.item, p.xf, p.size, p.data)
+	if out.is_empty() or out[0] != "p_curb" or p.v != null:
+		return out
+	# На склоне цоколь выше с одной стороны: камни, которые целиком в земле, не кладём.
+	var open: Array[Transform3D] = []
+	for x: Transform3D in out[1]:
+		var a := x * Vector3(-0.6, 0, 0.3)
+		var b := x * Vector3(0.6, 0, 0.3)
+		if x.origin.y > minf(G.world.height(a.x, a.z), G.world.height(b.x, b.z)) - 0.22:
+			open.append(x)
+	return [] if open.is_empty() else [out[0], open]
 
 
 ## Какой сеткой одеть деталь отсюда: вблизи каждая дощечка и камень пухлые, дальше те же гранёные, совсем вдали - рядами.
@@ -501,7 +511,7 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 					out.append(Transform3D(Basis(b.x * e * (s.x / rx / 1.2), b.y * (s.y / ry / 0.35), b.z * e), xf.origin + b.x * ((i + 0.5) / rx - 0.5) * s.x + b.y * ((j + 0.5) / ry - 0.5) * s.y + b.z * e * s.z * 0.5))
 		return ["p_course", out]
 	if item in ["block", "ashlar"] and s.x > 1.4 and s.z > 1.4 and b.y.y > 0.95:
-		var rows := clampi(ceili((s.y - 0.55) / 0.4), 1, 3)  # низ всё равно в земле
+		var rows := clampi(ceili((s.y - 0.55) / 0.4), 1, 5)  # низ всё равно в земле
 		for e in 4:
 			var along := b.x if e % 2 == 0 else b.z
 			var face := (b.z if e % 2 == 0 else -b.x) * (1.0 if e < 2 else -1.0)
@@ -593,11 +603,21 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 	var m := p.mesh
 	if lod > 1 or lod == 1 and p.stuff != "wood" and p.stuff != "thatch":
 		m = m + "_mid" if lod < 3 and G.has_mesh(m + "_mid") else far_mesh(p.item, m)
+	if p.mesh == "p_ashlar" and p.size.y < 0.5 and lod < 3 and G.has_mesh("p_step"):
+		m = "p_step"
 	if p.data.get("full", false) and p.item == "trough":
 		m = "f_trough_full"
 	elif p.data.has("gore") and G.has_mesh("p_gore"):
 		m = "p_gore"
-	out.append([m, _pack([visual_xf(p)], painted, Paint.tint(p, m) if painted else Color.WHITE)])
+	var at := visual_xf(p)
+	if p.size.y < 0.6 and p.size.z < 0.6 and G.has_mesh(p.mesh + "_grout"):
+		# Кладка: вблизи в швах виден раствор, дальше камни сходятся вплотную.
+		var over := Basis.from_scale(Vector3(1.0 + 0.016 / p.size.x, 1.0 + 0.012 / p.size.y, 1.0))
+		if m == p.mesh:
+			out.append([m + "_grout", _pack([Transform3D(at.basis * over * Basis.from_scale(Vector3(1, 1, 0.5)), at.origin)], painted, Paint.tint(p, m) if painted else Color.WHITE)])
+		else:
+			at.basis = at.basis * over
+	out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
 	if sm in ["p_curb", "p_course"]:
