@@ -40,8 +40,9 @@ static func curve(w: float, h: float, m: Variant) -> PackedVector2Array:
 			var a := i / 80.0 * PI * 0.5
 			var u := pow(sin(a), 2.0 / float(m[1]))
 			var t := 1.0 - pow(maxf(cos(a), 0.0), 2.0 / float(m[1]))
-			var y := t + float(m[0]) * u * (1.0 - t)
-			fine.append(Vector2(w * u * (1.0 - float(m[3]) * pow(1.0 - y, 1.5)), hb * y))
+			# У самого киля обвод скруглён: правая и левая ветви переходят одна в другую без угла.
+			var y := t + float(m[0]) * 1.22 * u * u / (u + 0.22) * (1.0 - t)
+			fine.append(Vector2(w * u * (1.0 - float(m[3]) * pow(1.0 - smoothstep(-0.12, 1.0, y), 1.25)), hb * y))
 		for i in range(1, 25):
 			var q := i / 24.0
 			fine.append(Vector2(w * (1.0 - float(m[2]) * pow(q, 1.7)), lerpf(hb, h, q)))
@@ -227,10 +228,10 @@ static func arm(data: Dictionary, right: bool, top: float) -> PackedVector2Array
 	var c := curve(data.w, data.h, data.m)
 	var out := PackedVector2Array()
 	for i in CUTS + 1:
-		if i % 3 != 0 and i != CUTS:
+		if i % (2 if data.m is Array else 3) != 0 and i != CUTS:
 			continue
 		if c[i].y >= top:
-			var a := c[maxi(i - 3, 0)]
+			var a := c[maxi(i - (2 if data.m is Array else 3), 0)]
 			out.append(a.lerp(c[i], clampf((top - a.y) / maxf(c[i].y - a.y, 1e-4), 0.0, 1.0)))
 			break
 		out.append(c[i])
@@ -245,6 +246,8 @@ static func arm(data: Dictionary, right: bool, top: float) -> PackedVector2Array
 
 
 static func _rib(s: Soup, size: Vector3, data: Dictionary) -> void:
+	# На шлюпке шпангоуты тоньше, на корабле - в полный брус.
+	var g := lerpf(0.52, 1.0, smoothstep(0.8, 2.4, float(data.w))) if data.m is Array else 1.0
 	for k in 2:
 		var pts := arm(data, k == 1, float(data.top[k]))
 		var path := PackedVector3Array()
@@ -254,16 +257,28 @@ static func _rib(s: Soup, size: Vector3, data: Dictionary) -> void:
 			var t := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
 			# Брус лежит внутри обвода: снаружи к нему прижмётся доска.
 			var nin := Vector2(-t.y, t.x) * (1.0 if k == 1 else -1.0)
-			var c := pts[i] + nin * RIB.y * 0.5
+			var c := pts[i] + nin * RIB.y * g * 0.5
 			path.append(Vector3(0, c.y - size.y * 0.5, c.x))
-			side.append(Vector3(RIB.x * 0.5, 0, 0))
-			up.append(Vector3(0, nin.y, nin.x) * RIB.y * 0.5)
+			side.append(Vector3(RIB.x * g * 0.5, 0, 0))
+			up.append(Vector3(0, nin.y, nin.x) * RIB.y * g * 0.5)
 		_beam(s, path, side, up, SAPWOOD.darkened(0.04 * k), 18.0)
 	# Флор: толстое основание над килем.
 	var f := minf(float(data.w) * 0.45, 0.55)
 	if data.m is Array:
-		f = clampf(breadth(data, 0.20) * 0.95, 0.12, 0.9)
-	_beam(s, PackedVector3Array([Vector3(0, 0.12 - size.y * 0.5, -f), Vector3(0, 0.12 - size.y * 0.5, f)]), [Vector3(RIB.x * 0.56, 0, 0), Vector3(RIB.x * 0.56, 0, 0)], [Vector3(0, 0.11, 0), Vector3(0, 0.11, 0)], SAPWOOD.darkened(0.10), 19.0)
+		# Флор гнут по обводу: утолщает низ шпангоута над килем и плавно сходит на нет.
+		f = clampf(float(data.w) * 0.42 * (1.0 - float(data.m[3]) * 0.75), 0.10, 1.2)
+		var path := PackedVector3Array()
+		var side := []
+		var up := []
+		for i in 9:
+			var z := lerpf(-f, f, i / 8.0)
+			var e := 0.5 + 0.5 * cos(PI * z / f)
+			path.append(Vector3(0, rise_at(data, z) + RIB.y * g * 0.5 + 0.05 * e - size.y * 0.5, z))
+			side.append(Vector3(RIB.x * g * (0.50 + 0.07 * e), 0, 0))
+			up.append(Vector3(0, RIB.y * g * (0.46 + 0.22 * e), 0))
+		_beam(s, path, side, up, SAPWOOD.darkened(0.10), 19.0)
+		return
+	_beam(s, PackedVector3Array([Vector3(0, 0.12 - size.y * 0.5, -f), Vector3(0, 0.12 - size.y * 0.5, f)]), [Vector3(RIB.x * g * 0.56, 0, 0), Vector3(RIB.x * g * 0.56, 0, 0)], [Vector3(0, 0.11, 0), Vector3(0, 0.11, 0)], SAPWOOD.darkened(0.10), 19.0)
 
 
 ## Гнутая доска: e - пары точек нижнего и верхнего края, k - сколько досок по ширине.
