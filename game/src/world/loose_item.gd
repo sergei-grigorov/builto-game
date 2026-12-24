@@ -153,11 +153,52 @@ func crack(power: float, at: Vector3) -> bool:
 
 ## Показать зарубку на лежащем бревне.
 func hew(at: Vector3, saw: bool, k: float) -> void:
-	Notch.chop(_cut, _size, global_transform.affine_inverse() * at, k, saw)
-	_cut.cuts = [_cut.cuts[-1]]
-	_cut.cuts[0][1] = minf(0.98, float(notch.k))
-	_mi.mesh = Notch.make(st.id, _size, _cut.cuts, st.get("tips", [0.0, 0.0]))
+	# У каждой зарубки своя глубина: в этом месте бревно всё тоньше, а начатое рядом никуда не девается.
+	notch.k = Notch.chop(_cut, _size, global_transform.affine_inverse() * at, k, saw)
+	_hewn()
+
+
+func _hewn() -> void:
+	_mi.mesh = Notch.make(st.id, _size, _cut.get("cuts", []), st.get("tips", [0.0, 0.0]))
 	_mi.scale = Vector3.ONE
+
+
+## Глубина зарубки под рукой: по ней видно, сколько осталось рубить.
+func hacked(at: Vector3) -> float:
+	var x := (global_transform.affine_inverse() * at).x
+	for c: Array in _cut.get("cuts", []):
+		if absf(float(c[0]) - x) < 0.24:
+			return float(c[1])
+	return 0.0
+
+
+## У какого острого конца стоит точка: 0 - левый, 1 - правый, -1 - торец цел или до него далеко.
+func tip_at(at: Vector3) -> int:
+	var x := (global_transform.affine_inverse() * at).x
+	var end := 0 if x < 0.0 else 1
+	return end if float((st.get("tips", [0.0, 0.0]) as Array)[end]) > 0.0 and _size.x * 0.5 - absf(x) < 0.6 else -1
+
+
+## Подтесать острый конец: остриё уходит за несколько ударов, под конец торец ровный, как в срубе. Возвращает, готов ли.
+func dress(end: int, k: float) -> bool:
+	var tips: Array = (st.tips as Array).duplicate()
+	tips[end] = maxf(0.0, float(tips[end]) - k)
+	var off := minf(maxf(_size.y, _size.z) * 0.75, _size.x * 0.4) * 0.72 * minf(k, float(st.tips[end]))
+	st = st.duplicate()
+	st.tips = tips
+	if tips[0] + tips[1] <= 0.0:
+		st.erase("tips")
+	_size.x -= off
+	st.l = snappedf(_size.x, 0.01)
+	var side := 0.5 if end == 1 else -0.5
+	for c: Array in _cut.get("cuts", []):
+		c[0] = float(c[0]) + off * side
+	global_position -= global_basis.x * off * side
+	for c: Node in get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape is CylinderShape3D:
+			((c as CollisionShape3D).shape as CylinderShape3D).height = _size.x
+	_hewn()
+	return tips[end] <= 0.0
 
 
 func _bump(_b: Node) -> void:
@@ -342,7 +383,10 @@ func split(at: Vector3) -> void:
 	var a := _size.x * 0.5 + x
 	var b := _size.x - a
 	var tips: Array = st.get("tips", [0.0, 0.0])
-	var sharp := 0.0 if not _cut.is_empty() and _cut.cuts[0][4] > 0.5 else 1.0
+	var sharp := 1.0
+	for c: Array in _cut.get("cuts", []):
+		if absf(float(c[0]) - x) < 0.3 and c[4] > 0.5:
+			sharp = 0.0
 	for q: Array in [[a, -_size.x * 0.5 + a * 0.5, -1.0], [b, _size.x * 0.5 - b * 0.5, 1.0]]:
 		var s := st.duplicate()
 		s.tips = [tips[0], sharp] if q[2] < 0.0 else [sharp, tips[1]]

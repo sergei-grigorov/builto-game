@@ -875,6 +875,9 @@ func _o_loose(b: LooseItem) -> void:
 				b.queue_free())
 		if k == "axe" or k == "saw":
 			list.append(act(Lang.t("Перерубить") if k == "axe" else Lang.t("Распилить"), hand_id(), "chop" if k == "axe" else "saw", 0.8, func() -> void: _notch(b, float(hand_tool().power) * (0.24 if k == "axe" else 0.34)), true))
+		var tip := b.tip_at(hit.get("position", b.global_position)) if k in ["axe", "saw", "knife"] else -1
+		if tip >= 0:
+			list.push_front(act(Lang.t("Подровнять торец"), hand_id(), "chop" if k == "axe" else "stab", 0.7, func() -> void: _dress(b, tip), true))
 		if st.id == "log" and k in ["axe", "knife"]:
 			list.append(act(Lang.t("Ошкурить"), "log_clean", "stab" if k == "knife" else "chop", 0.9, func() -> void: _peel(b), true))
 		if hand_id() == "wedge" or k == "hammer" and p.bag.count("wedge") >= 2:
@@ -882,8 +885,9 @@ func _o_loose(b: LooseItem) -> void:
 		if st.id in ["log", "log_clean"] and k == "axe":
 			list.append(act(Lang.t("Обтесать"), "beam", "chop", 0.9, func() -> void: _hew(b), true))
 		list.append(take)
-		if b.notch.has("k"):
-			bar = 1.0 - b.notch.k
+		var left := b.hacked(hit.get("position", b.global_position))
+		if left > 0.0:
+			bar = 1.0 - left
 		return
 	if st.id in ["keel", "rib"] and Scrap.FORCE.has(k):
 		list.append(act(Lang.t("Разбить на доски"), hand_id(), "chop" if k == "axe" else "strike", 0.8, func() -> void:
@@ -1020,7 +1024,6 @@ func _notch(b: LooseItem, k: float) -> void:
 	_tire(1.4)
 	G.player.bag.wear_hand()
 	b.wake()
-	b.notch.k = float(b.notch.get("k", 0.0)) + k
 	var at: Vector3 = hit.get("position", b.global_position)
 	if hand_kind() == "saw":
 		G.snd.at("saw", at, -3.0)
@@ -1031,6 +1034,16 @@ func _notch(b: LooseItem, k: float) -> void:
 	if b.notch.k >= 1.0:
 		G.snd.at("crack", at, -4.0)
 		b.split(at)
+
+
+func _dress(b: LooseItem, end: int) -> void:
+	_tire(0.9)
+	G.player.bag.wear_hand()
+	var at: Vector3 = hit.get("position", b.global_position)
+	G.snd.any("chop", 3, at, -3.0)
+	Fx.burst(at, Color("e3b878"), 8, 1.8)
+	if b.dress(end, 0.34 * maxf(0.7, float(hand_tool().power))):
+		G.hud.tips.did("cut")
 
 
 func _work(b: LooseItem, k: float, snd: String, c: Color) -> bool:
@@ -1991,6 +2004,9 @@ static func _scrap(st: Dictionary, xf: Transform3D) -> void:
 func _dismantle(q: Build.Piece) -> void:
 	if not _sure(q) and _warn(q):
 		return
+	if q.fix == "lamp":
+		Lamps.take(q)
+		return
 	var b := G.player.bag
 	q = G.build.strip(q, hit.get("position", q.xf.origin))
 	var st := G.build.stack_of(q)
@@ -2004,9 +2020,6 @@ func _dismantle(q: Build.Piece) -> void:
 		Wall.check(q)
 	b.gain(st, q.xf.origin)
 
-	if q.fix == "lamp":
-		Lamps.take(q)
-		return
 
 func _o_fixture(q: Build.Piece) -> void:
 	var p := G.player
@@ -2144,6 +2157,9 @@ func _o_launch(q: Build.Piece) -> void:
 
 
 func _o_place(h: Dictionary, def: Dictionary) -> void:
+	if Lamps.has(h.id):
+		Lamps.place(self, h)
+		return
 	var p := G.player
 	var at: Vector3 = hit.position
 	var n: Vector3 = hit.normal
@@ -2157,9 +2173,6 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	if def.has("fire"):
 		if Oven.built(def.fire) and n.y > 0.7 and not target is Fire:
 			list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
-	if Lamps.has(h.id):
-		Lamps.place(self, h)
-		return
 			var o := Oven.plan(def.fire, at, p.yaw + deg_to_rad(turn))
 			_show_ghost(def.m, o.xf, Vector3.ONE, o.bad == "")
 			label = o.bad if o.bad != "" else o.why
