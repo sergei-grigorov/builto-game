@@ -1696,9 +1696,11 @@ static func gaps(s: Ship) -> Array:
 				var taken := _taken(s.skins, xa, xb, shut)
 				taken.append_array(_taken(s.inner, xa, xb, shut))
 				taken.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+				# Верхняя доска сходит на нет у самого планширя: короткий клин над ней - не дыра.
+				var least := 0.6 if hi.y - Shaped.KEEL.x * 0.5 > top else 0.05
 				var from := xa
 				for q: Vector2 in taken + [Vector2(xb, xb)]:
-					if q.x - from > 0.05:
+					if q.x - from > least:
 						var c := (lo + hi) * 0.5
 						out.append([Vector3((from + q.x) * 0.5, c.y, c.z * side), (q.x - from) * wide])
 						miss += (q.x - from) * wide
