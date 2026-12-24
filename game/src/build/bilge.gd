@@ -282,7 +282,7 @@ func _fill(v: Vehicle, r: Dictionary) -> void:
 	var hi := -1e9
 	var f := PackedFloat32Array()
 	var cols: PackedInt32Array = r.cols
-	var step := maxi(1, cols.size() / 60)
+	var step := maxi(1, cols.size() / 60) | 1
 	for q in range(0, cols.size(), step):
 		var i := cols[q]
 		var y := (t * Vector3(c[i * 5], c[i * 5 + 2], c[i * 5 + 1])).y

@@ -364,7 +364,7 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 		out.target = t
 		out.cost = maxi(1, roundi(float(out.len) * float(out.wide) / 0.5 + 0.2))
 		out.data.n = out.cost
-		if int(st.n) < int(out.cost) and out.get("bad", "") == "" and G.player.bag.count(st.id) < int(out.cost):
+		if int(st.n) < int(out.cost) and out.get("bad", "") == "" and G.player.bag.have(st.id) < int(out.cost):
 			out.bad = "Нужно досок: %d" % int(out.cost)
 		_dress(out, st.id)
 	return out
@@ -383,8 +383,8 @@ static func _finish(out: Dictionary, t: Build.Piece, st: Dictionary) -> Dictiona
 		out.cost = 1
 	if not out.has("bad"):
 		out.bad = ""
-	if out.bad == "" and G.player.bag.count(st.id) < int(out.cost):
-		out.bad = "Нужно ещё: %d шт." % (int(out.cost) - G.player.bag.count(st.id))
+	if out.bad == "" and G.player.bag.have(st.id) < int(out.cost):
+		out.bad = "Нужно ещё: %d шт." % (int(out.cost) - G.player.bag.have(st.id))
 	if out.has("data") and out.data.has("form"):
 		out.data.n = out.cost
 		_dress(out, st.id)
@@ -1406,7 +1406,7 @@ static func weave(mast: Build.Piece, side: float, s: Ship = null) -> Dictionary:
 		b = t
 	for p in s.other:
 		if p.data.form == "net" and float(p.data.side) == side and int(p.data.mast) == int(mast.data.get("rid", -1)):
-			return {"bad": "С этого борта ванты уже есть"}
+			return {"bad": "С этого борта ванты уже есть"} if float(p.data.get("done", 1.0)) >= 1.0 else {"more": p}
 	var k := 1 if side > 0.0 else 0
 	var foot := func(r: Build.Piece) -> Vector3: return Vector3(float(r.data.x), Shaped.KEEL.x * 0.5 + float(r.data.top[k]), Shaped.breadth(r.data, float(r.data.top[k])) * side)
 	var my := s.xf.affine_inverse() * (mast.xf if s.host == null or mast.v else s.host.global_transform * mast.xf).origin

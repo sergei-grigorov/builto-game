@@ -103,6 +103,42 @@ func gain(st: Dictionary, at := Vector3.INF) -> void:
 	touch()
 
 
+const NEAR := 7.0
+
+
+## Сколько есть под рукой: в рюкзаке и в кучах рядом. Стройка и оснастка берут материал прямо с земли.
+func have(id: String) -> int:
+	var n := count(id)
+	for q in _around(id):
+		n += int(q.st.get("n", 1))
+	return n
+
+
+func _around(id: String) -> Array[LooseItem]:
+	var out: Array[LooseItem] = []
+	var p := G.player.global_position
+	for c: Node in G.loose.get_children():
+		var q := c as LooseItem
+		if q and q.st.id == id and not q.is_queued_for_deletion() and not q.st.has("l") and q.global_position.distance_squared_to(p) < NEAR * NEAR:
+			out.append(q)
+	return out
+
+
+## Взять n штук: сперва из кучи, потом из рюкзака.
+func spend(id: String, n: int) -> bool:
+	if have(id) < n:
+		return false
+	for q in _around(id):
+		if n <= 0:
+			break
+		var k := mini(n, int(q.st.get("n", 1)))
+		q.st.n = int(q.st.get("n", 1)) - k
+		n -= k
+		if int(q.st.n) <= 0:
+			q.queue_free()
+	return n <= 0 or take(id, n)
+
+
 func count(id: String) -> int:
 	var n := 0
 	for s in slots:

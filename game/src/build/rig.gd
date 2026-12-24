@@ -87,6 +87,8 @@ func refresh() -> void:
 		_view_spar(p)
 	for p in lines:
 		_view_line(p)
+	_sig = -1e6
+	_strings()
 
 
 func _drop(p: Build.Piece) -> void:
@@ -190,7 +192,7 @@ func shrouds(mast: Build.Piece) -> int:
 		if p.data.role == "shroud" and mast and (_by.get(int(p.data.a[0])) == mast or _by.get(int(p.data.b[0])) == mast):
 			n += 1
 	for p: Build.Piece in _pieces():
-		if p.data.get("form", "") == "net" and mast and int(p.data.get("mast", 0)) == int(mast.data.get("rid", -1)):
+		if p.data.get("form", "") == "net" and float(p.data.get("done", 1.0)) >= 1.0 and mast and int(p.data.get("mast", 0)) == int(mast.data.get("rid", -1)):
 			n += 2
 	return n
 
@@ -258,40 +260,122 @@ func _view_spar(p: Build.Piece) -> void:
 
 
 func _view_line(p: Build.Piece) -> void:
-	var need := 2 if p.data.role in ["halyard", "stay"] else 1
-	if _views.has(p) and _views[p].size() != need:
-		for n: Node in _views[p]:
-			n.queue_free()
-		_views.erase(p)
+	if p.data.role != "stay":
+		if _views.has(p):
+			for n: Node in _views[p]:
+				n.queue_free()
+			_views.erase(p)
+		return
 	if not _views.has(p):
-		_views[p] = []
-		for i in need:
-			var n := G.model("", self)
-			n.mesh = _mesh_of("slant" if i == 1 and p.data.role == "stay" else "tube")
-			n.set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", "f1e6cb"))) if i == 1 and p.data.role == "stay" else Color("b99a63"))
-			Shade.cast(n, true)
-			_views[p].append(n)
-	_pose_line(p)
+		var n := G.model("", self)
+		n.mesh = _mesh_of("slant")
+		Shade.cast(n, true)
+		_views[p] = [n]
+	(_views[p][0] as MeshInstance3D).set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", "f1e6cb"))))
 
 
-func _pose_line(p: Build.Piece) -> void:
+const HEMP := Color("b99a63")
+
+var _ropes: Array[MultiMeshInstance3D] = []  # канаты, блоки, бухты
+var _sig := 0.0
+
+
+## Как канат идёт на самом деле: не напрямую в борт, а через блоки, до нагеля, где лежит бухтой.
+## Возвращает [нитки: [точки, толщина], блоки: [место], бухты: [место]].
+func path(p: Build.Piece) -> Array:
 	var a := end(p, "a")
 	var b := end(p, "b")
-	var v: Array = _views[p]
-	if p.data.role == "stay":
-		_stretch(v[0], a, b, 0.035)
-		_pose_jib(p, v[1])
-		return
-	if v.size() > 1:
-		# Фал идёт от палубы к верху мачты, через блок, и вниз к рее.
-		var s := spar_of(p)
-		var o := pivot(s)
-		var foot_at := a if a.y < b.y else b
-		var block := Vector3(o.x, _top(s) - 0.06, o.z)
-		_stretch(v[0], foot_at, block, 0.03)
-		_stretch(v[1], block, now(s) * Vector3(-s.size.x * 0.5 if s.fix == "boom" else 0.0, 0.05, 0) + (Vector3(0, float(s.data.sail.h) * float(s.data.get("up", 0.0)), 0) if s.fix == "boom" and s.data.has("sail") else Vector3.ZERO), 0.03)
-		return
-	_stretch(v[0], a, b, 0.035)
+	var hi := a if a.y >= b.y else b
+	var lo := b if a.y >= b.y else a
+	var s := spar_of(p)
+	match str(p.data.role):
+		"halyard":
+			var o := pivot(s)
+			var top := Vector3(o.x, _top(s) - 0.06, o.z)
+			var y := now(s) * Vector3(-s.size.x * 0.5 if s.fix == "boom" else 0.0, 0.05, 0)
+			if s.fix == "boom" and s.data.has("sail"):
+				y.y += float(s.data.sail.h) * float(s.data.get("up", 0.0))
+			return [[[[lo, top, y], 0.022]], [top, y], [lo]]
+		"brace", "sheet":
+			var o := pivot(s)
+			var inn := ((o - lo) * Vector3(1, 0, 1)).normalized()
+			var q: Build.Piece = _by.get(int(p.data.b[0] if lo == b else p.data.a[0]))
+			var pin := lo + inn * 0.85 + Vector3(0, 0.02, 0) if q and q.data.get("form", "") == "deck" else lo + inn * 0.30 - Vector3(0, 0.55, 0)
+			return [[[[hi, lo, pin], 0.020]], [hi, lo], [pin]]
+		"shroud":
+			var x := (hi - lo).normalized()
+			return [[[[lo + x * 0.55, hi], 0.026], [[lo, lo + x * 0.55], 0.012]], [lo + x * 0.12, lo + x * 0.55], []]
+		"stay":
+			var x := (hi - lo).normalized()
+			return [[[[lo, hi], 0.030]], [lo + x * 0.25, hi - x * 0.2], []]
+		"steer":
+			if p.data.get("iron", false):
+				return [[[[a, b], 0.030]], [], []]
+			var v := ((b - a) * Vector3(1, 0, 1)).normalized()
+			var z := v.cross(Vector3.UP)
+			var out := []
+			var bl := []
+			for e: float in [-1.0, 1.0]:
+				var q0 := a + z * 0.55 * e
+				var q1 := Vector3(b.x, lerpf(a.y, b.y, 0.6), b.z) + z * 0.50 * e - v * 0.45
+				out.append([[a, q0, q1, b], 0.018])
+				bl.append(q0)
+				bl.append(q1)
+			return [out, bl, []]
+	return [[[[a, b], 0.028]], [], []]
+
+
+func _string_all() -> void:
+	if _ropes.is_empty():
+		for i in 3:
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = MultiMesh.new()
+			n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			n.multimesh.use_colors = true
+			n.multimesh.mesh = [_mesh_of("tube"), Props.mesh("pulley"), G.mesh("rope")][i]
+			n.material_override = G.mat("multi:built")
+			Shade.cast(n, i == 0)
+			add_child(n)
+			_ropes.append(n)
+	var tubes: Array[Transform3D] = []
+	var tint := PackedColorArray()
+	var blocks: Array[Transform3D] = []
+	var coils: Array[Transform3D] = []
+	for p in lines:
+		var w := path(p)
+		for q: Array in w[0]:
+			var pts: Array = q[0]
+			for i in pts.size() - 1:
+				var a: Vector3 = pts[i]
+				var b: Vector3 = pts[i + 1]
+				var x := b - a
+				var len := maxf(x.length(), 0.01)
+				x /= len
+				var z := x.cross(Vector3.UP if absf(x.y) < 0.95 else Vector3.RIGHT).normalized()
+				tubes.append(Transform3D(Basis(x * len, z.cross(x) * float(q[1]), z * float(q[1])), (a + b) * 0.5))
+				tint.append(Color(0.42, 0.44, 0.48) if p.data.get("iron", false) else HEMP)
+		for at: Vector3 in w[1]:
+			blocks.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.62), at + Vector3(0, 0.05, 0)))
+		for at: Vector3 in w[2]:
+			coils.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.8), at))
+	for i in 3:
+		var list: Array[Transform3D] = [tubes, blocks, coils][i]
+		var m := _ropes[i].multimesh
+		if m.instance_count != list.size():
+			m.instance_count = list.size()
+		for k in list.size():
+			m.set_instance_transform(k, list[k])
+			m.set_instance_color(k, tint[k] if i == 0 else Color.WHITE)
+
+
+## Перерисовать канаты, только когда рея повернулась или поднялась.
+func _strings() -> void:
+	var g := float(lines.size()) * 7.0
+	for p in spars:
+		g += float(p.data.get("turn", 0.0)) * 3.1 + float(p.data.get("up", 0.0)) * 5.3 + (float(p.data.sail.h) if p.data.has("sail") else 0.0)
+	if absf(g - _sig) > 0.004:
+		_sig = g
+		_string_all()
 
 
 ## Косой парус на штаге: галсовый угол у бушприта, верх под мачтой, шкотовый ходит под ветер.
@@ -459,9 +543,11 @@ func _process(dt: float) -> void:
 		_pose_spar(p, float(p.data.blow) if absf(float(p.data.blow)) > 0.02 else 0.02)
 	crane.pose(dt)
 	for p in lines:
-		if p.data.role == "stay" and p.data.has("sail"):
-			_swing_jib(p, w, dt)
-		_pose_line(p)
+		if p.data.role == "stay":
+			if p.data.has("sail"):
+				_swing_jib(p, w, dt)
+			_pose_jib(p, _views[p][0])
+	_strings()
 
 
 func _physics_process(dt: float) -> void:
@@ -651,10 +737,10 @@ func _stay_acts(a: Acts, p: Build.Piece) -> void:
 		if a.hand_id() == "sailcloth":
 			var n := ceili(float(jib(p).area) * 0.5)
 			a.list.append(Acts.act("Пришнуровать", "sailcloth", "put", 1.0, func() -> void:
-				if b.count("sailcloth") < n:
+				if b.have("sailcloth") < n:
 					G.say("Нужно парусины: %d" % n, "bad")
 					return
-				b.take("sailcloth", n)
+				b.spend("sailcloth", n)
 				p.data.sail = {"n": n}
 				p.data.up = 0.0
 				dirty = true))
@@ -714,10 +800,10 @@ func options(a: Acts, r: Dictionary) -> void:
 			a.label = "Парусу тесно: нужна мачта повыше"
 			return
 		a.list.append(Acts.act("Пришнуровать", "sailcloth", "put", 1.0, func() -> void:
-			if b.count("sailcloth") < int(m.n):
+			if b.have("sailcloth") < int(m.n):
 				G.say("Нужно парусины: %d" % int(m.n), "bad")
 				return
-			b.take("sailcloth", int(m.n))
+			b.spend("sailcloth", int(m.n))
 			p.data.sail = {"h": snappedf(float(m.h), 0.01), "n": int(m.n)}
 			p.data.up = 0.0
 			G.snd.at("place_wood2", G.player.global_position)
@@ -783,9 +869,9 @@ static func tie(a: Dictionary, b: Dictionary) -> String:
 	var need := ceili(len / 5.0)
 	if len > 14.0:
 		return "Слишком далеко для каната"
-	if G.player.bag.count("rope") < need:
+	if G.player.bag.have("rope") < need:
 		return "Нужно верёвок: %d" % need
-	G.player.bag.take("rope", need)
+	G.player.bag.spend("rope", need)
 	var data := {"a": [rid_of(a.p), a.e.x, a.e.y, a.e.z], "b": [rid_of(b.p), b.e.x, b.e.y, b.e.z], "ropes": need}
 	var xf := Transform3D(Basis.IDENTITY, (pa + pb) * 0.5)
 	rig.put("line", xf, Vector3(len, 0.04, 0.04), data)

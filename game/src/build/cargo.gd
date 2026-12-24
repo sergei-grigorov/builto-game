@@ -110,7 +110,7 @@ static func lash(b: LooseItem) -> void:
 		G.say("Привязать можно к палубе или полу", "bad")
 		return
 	var need := maxi(1, ceili(weight(b.st) / 90.0))
-	if not G.player.bag.take("rope", need):
+	if not G.player.bag.spend("rope", need):
 		G.say("Нужно верёвок: %d" % need, "bad")
 		return
 	var data := {"st": b.st.duplicate(true), "ropes": need}

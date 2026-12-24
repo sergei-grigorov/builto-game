@@ -60,7 +60,7 @@ static func _try(p: Build.Piece, xf: Transform3D, c: Vector3) -> Dictionary:
 		a = xf * Vector3(0, -p.size.y * 0.5, 0)
 		b = xf * Vector3(0, p.size.y * 0.5, 0)
 		n = xf.basis.x.normalized()
-	elif p.data.get("form", "") == "net":
+	elif p.data.get("form", "") == "net" and float(p.data.get("done", 1.0)) >= 1.0:
 		var q: Array = p.data.q
 		var lo := (G.vec(q[0]) + G.vec(q[1])) * 0.5
 		var hi := (G.vec(q[2]) + G.vec(q[3])) * 0.5

@@ -480,12 +480,43 @@ static func _net(s: Soup, data: Dictionary) -> void:
 	var b := G.vec(q[1])
 	var c := G.vec(q[2])
 	var d := G.vec(q[3])
+	var done := float(data.get("done", 1.0))
 	for i in 5:
-		_cord(s, a.lerp(b, i / 4.0), c.lerp(d, i / 4.0), 0.020)
+		if i >= ceili(5.0 * minf(1.0, done * 2.0)):
+			break
+		var lo := a.lerp(b, i / 4.0)
+		var hi := c.lerp(d, i / 4.0)
+		var x := (hi - lo).normalized()
+		# Юферсы: нижний на борту, верхний на тросе, между ними тонкий талреп в три нитки.
+		_eye(s, lo + x * 0.10, x)
+		_eye(s, lo + x * 0.52, x)
+		var z := x.cross(Vector3.RIGHT if absf(x.x) < 0.8 else Vector3.BACK).normalized()
+		for k: float in [-0.045, 0.0, 0.045]:
+			_cord(s, lo + x * 0.12 + z * k, lo + x * 0.50 + z * k, 0.007)
+		_cord(s, lo + x * 0.52, hi, 0.020)
 	var n := maxi(3, int(a.distance_to(c) / 0.36))
-	for i in range(1, n):
+	for i in range(2, n):
 		var t := float(i) / n
+		if t > clampf(done * 2.0 - 1.0, 0.0, 1.0):
+			break
 		_cord(s, a.lerp(c, t), b.lerp(d, t), 0.014)
+
+
+## Юферс: круглая деревянная плашка, через которую набивают ванту.
+static func _eye(s: Soup, at: Vector3, x: Vector3) -> void:
+	var z := x.cross(Vector3.RIGHT if absf(x.x) < 0.8 else Vector3.BACK).normalized()
+	var o := x.cross(z)
+	var pts: Array[Vector3] = []
+	for i in 6:
+		var a := i * TAU / 6.0
+		pts.append((x * cos(a) + z * sin(a)) * 0.085)
+	for e: float in [-1.0, 1.0]:
+		s.quad(at + pts[0] + o * 0.03 * e, at + pts[1] + o * 0.03 * e, at + pts[2] + o * 0.03 * e, at + pts[3] + o * 0.03 * e, o * e, DARK, 0.0, at)
+		s.quad(at + pts[3] + o * 0.03 * e, at + pts[4] + o * 0.03 * e, at + pts[5] + o * 0.03 * e, at + pts[0] + o * 0.03 * e, o * e, DARK, 0.0, at)
+	for i in 6:
+		var p := pts[i]
+		var q := pts[(i + 1) % 6]
+		s.quad(at + p + o * 0.03, at + q + o * 0.03, at + q - o * 0.03, at + p - o * 0.03, p + q, DARK.lightened(0.12), 0.0, at)
 
 
 ## Верёвка с узлами или трап со ступеньками, свисает вниз от верха детали.

@@ -958,7 +958,7 @@ func _buoy(dt: float) -> float:
 	bilge.flow(self, dt)
 	for r in bilge.rooms:
 		var cols: PackedInt32Array = r.cols
-		var step := maxi(1, cols.size() / maxi(12, 70 / bilge.rooms.size()))
+		var step := maxi(1, cols.size() / maxi(12, 70 / bilge.rooms.size())) | 1  # нечётный: столбики идут парами по бортам
 		var inner: float = r.level
 		for q in range(0, cols.size(), step):
 			var i := cols[q]
@@ -973,7 +973,9 @@ func _buoy(dt: float) -> float:
 				continue
 			var up := Vector3(0, 9800.0 * a * (h - fill), 0)
 			f += up
-			tq += (p + Vector3(0, fill * 0.5, 0) - com).cross(up)
+			# Середина столба воды выше его дна: при крене она уходит вбок и держит высокое судно.
+			var mid := t.basis.y * (h + fill) * 0.5
+			tq += (p + mid - com).cross(up)
 			wet += a * h
 			if depth > side and float(r.water) < float(r.room):
 				r.water += a * sqrt(depth - side) * 0.55 * dt
@@ -985,7 +987,7 @@ func _buoy(dt: float) -> float:
 	if wet > 0.0:
 		if bilge.keel:
 			# Запас остойчивости: сухое судно без лишних камней валкое, но само на борт не ложится. Вода в трюме его съедает.
-			tq += t.basis.y.cross(Vector3.UP) * mass * 9.8 * _wide * 0.42 * (1.0 - clampf(water / maxf(0.1, _room * 0.3), 0.0, 1.0))
+			tq += t.basis.y.cross(Vector3.UP) * mass * 9.8 * _wide * 0.34 * (1.0 - clampf(water / maxf(0.1, _room * 0.3), 0.0, 1.0))
 		apply_central_force(f)
 		apply_torque(tq)
 		# Вода тормозит: поперёк сильно, вдоль слабо.

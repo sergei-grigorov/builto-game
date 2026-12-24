@@ -1703,22 +1703,48 @@ func _o_ship_part(q: Build.Piece) -> void:
 		if s:
 			side = 1.0 if (s.xf.affine_inverse() * G.player.global_position).z >= 0.0 else -1.0
 		var w := Yard.weave(q, side)
-		if not w.has("bad"):
-			list.append(act("Сплести ванты", "rope", "put", 1.2, func() -> void:
-				if b.count("rope") < int(w.cost):
-					G.say("Нужно верёвок: %d" % int(w.cost), "bad")
+		var real: Build.Piece = q.v._real(q) if q.v else q
+		var got := b.have("rope")
+		if w.has("more"):
+			# Начатые ванты доплетают, сколько хватит верёвок.
+			var net: Build.Piece = w.more
+			var need := int(net.data.cost)
+			var done := roundi(float(net.data.done) * need)
+			label += "\nВанты: %d из %d верёвок" % [done, need]
+			list.append(act("Доплести ванты", "rope", "put", 1.0, func() -> void:
+				var k := mini(b.have("rope"), need - done)
+				if k <= 0 or not b.spend("rope", k):
 					return
-				b.take("rope", int(w.cost))
-				var real: Build.Piece = q.v._real(q) if q.v else q
+				var d: Dictionary = net.data.duplicate(true)
+				d.done = float(done + k) / need
+				d.n = done + k
+				Yard.replace(net, q.v, d)
+				Yard.touch()
+				G.snd.at("place_wood2", G.player.global_position)
+				G.say("Ванты готовы: по ним можно лезть" if d.done >= 1.0 else "Ещё верёвок: %d" % (need - done - k), "ok"), true))
+		elif not w.has("bad"):
+			label += "\nНа ванты уйдёт верёвок: %d, рядом и в рюкзаке %d" % [int(w.cost), got]
+			list.append(act("Сплести ванты", "rope", "put", 1.2, func() -> void:
+				var k := mini(b.have("rope"), int(w.cost))
+				if k <= 0 or not b.spend("rope", k):
+					return
 				w.data.mast = Rig.rid_of(real)
-				w.data.n = w.cost
+				w.data.n = k
+				w.data.cost = int(w.cost)
+				w.data.done = float(k) / float(w.cost)
 				if q.v:
 					q.v.attach("rope", w.xf, w.size, w.data)
 				else:
 					G.build.add("rope", w.xf, w.size, w.data, true)
 				Yard.touch()
 				G.snd.at("place_wood2", G.player.global_position)
+				if k < int(w.cost):
+					G.say("Сплетено %d из %d: навали у мачты ещё верёвок и доплети" % [k, int(w.cost)])
 				G.hud.tips.did("yard")))
+		var nx := Rigging.next(q)
+		if not nx.is_empty():
+			list.append(act("Оснастить: %s" % nx.name, "rope", "put", 1.0, func() -> void: Rigging.fit(q)))
+			label += "\nДальше по порядку: %s, верёвок %d" % [nx.name, int(nx.cost)]
 	if q.item == "helm" and q.v and q.v._keeled:
 		var link := q.v.helm_link()
 		if link != "":
@@ -2039,8 +2065,8 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 			label += "\n" + str(_plan.why)
 		var pegs := pegs_for(h.id)
 		if pegs > 0:
-			var have := p.bag.count("wedge")
-			label += "\n" + ("Клиньев: %d, уйдёт %d" % [have, pegs] if have >= pegs else "Клиньев нет, уйдёт гвоздей: %d" % pegs if p.bag.count("nails") >= pegs else "Нужны клинья: %d" % pegs)
+			var have := p.bag.have("wedge")
+			label += "\n" + ("Клиньев: %d, уйдёт %d" % [have, pegs] if have >= pegs else "Клиньев нет, уйдёт гвоздей: %d" % pegs if p.bag.have("nails") >= pegs else "Нужны клинья: %d" % pegs)
 
 
 func _show_ghost(m: String, xf: Transform3D, s: Vector3, ok: bool) -> void:
@@ -2066,9 +2092,9 @@ func _place() -> void:
 	var pegs := pegs_for(h.id)
 	if pegs > 0:
 		# Железные гвозди берём, только если клиньев нет: держат крепче, но дороже.
-		if p.bag.take("wedge", pegs):
+		if p.bag.spend("wedge", pegs):
 			data.pegs = pegs
-		elif p.bag.take("nails", pegs):
+		elif p.bag.spend("nails", pegs):
 			data.nail = true
 		else:
 			G.say("Нужны клинья: %d. Нож режет их из палки, по шесть" % pegs, "bad")
@@ -2123,7 +2149,7 @@ func _spend(id: String, n: int) -> void:
 	var k := mini(n, int(b.hand().get("n", 0)))
 	b.use_hand(k)
 	if n > k:
-		b.take(id, n - k)
+		b.spend(id, n - k)
 
 
 ## Пояс от носа до кормы или весь пролёт палубы: сколько хватит досок и клиньев.
@@ -2137,12 +2163,12 @@ func _place_run() -> void:
 	var bag := G.player.bag
 	for q in all:
 		var c := int(q.cost)
-		if bag.count(id) < c:
+		if bag.have(id) < c:
 			break
 		var data: Dictionary = q.data
-		if bag.take("wedge", c):
+		if bag.spend("wedge", c):
 			data.pegs = c
-		elif bag.take("nails", c):
+		elif bag.spend("nails", c):
 			data.nail = true
 		else:
 			G.say("Кончились клинья: нож режет их из палки", "bad")
