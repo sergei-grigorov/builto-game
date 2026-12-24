@@ -414,8 +414,8 @@ const PAINTS: Dictionary = {
 	"bilge": {"noise_map": "noise"},
 	"lava": {"noise_map": "noise"},
 	"sky": {"clouds": "clouds"},
-	"solid": {"ground": "ground"},
-	"multi": {"ground": "ground"},
+	"solid": {"ground": "ground", "lumps": "lumps"},
+	"multi": {"ground": "ground", "lumps": "lumps"},
 }
 ## У каких материалов есть контур и какой.
 const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink"}

@@ -116,6 +116,25 @@ vec3 paint_thing(vec3 c) {
 	return c;
 }
 
+uniform sampler2D lumps : repeat_enable, filter_linear_mipmap; // пухлые бугры: x, y - наклон, z - насколько точка открыта
+
+/// Штукатурка намазана рукой: мягкие вмятины и наплывы. way - солнце вдоль стены и вверх по ней (приходит в gleam).
+/// Возвращает, во сколько раз ярче рассеянный свет (x) и солнце (y), z - пятно краски.
+vec3 daub(vec3 way) {
+	vec3 n = abs(face);
+	vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
+	float fade = clamp(1.45 - tone.y * 0.26, 0.0, 1.0);
+	if (fade < 0.02) return vec3(1.34, 1.0, 1.0);
+	float l = tone.y - 2.0;
+	// Мелкость срезана нарочно: у глины под ладонью нет ни трещин, ни острых складок, как у камня. Листы делят 4,8 м нацело.
+	vec3 a = textureLod(lumps, q / 4.8, max(l + 0.4, 4.6)).rgb;
+	vec3 b = textureLod(lumps, q.yx / 2.4 + 0.31, max(l + 1.4, 4.4)).rgb;
+	vec2 k = ((a.xy * 2.0 - 1.0) * 1.2 + (b.yx * 2.0 - 1.0) * 0.6) * fade;
+	float open = mix(1.0, 0.90 + 0.18 * a.z, fade);
+	// В тени побелка не сереет: на неё ложится тёплый отсвет улицы.
+	return vec3((1.34 - k.y * 0.40) * open, max(1.0 + (k.x * way.x - k.y * way.y) * 1.0, 0.15) * open, 1.0);
+}
+
 /// Язык пламени: чем прямее смотрим, тем ближе к жару.
 vec3 flame(float facing) {
 	vec3 c = mix(vec3(1.0, 0.52, 0.12), vec3(1.0, 0.78, 0.24), st(0.10, 0.72, facing));
@@ -147,7 +166,9 @@ vec3 snow_on(vec3 c, float amount) {
 	if (kind == 15.0) beam += beam_at(-world_n) * (UV.x > 15.1 ? 0.88 : 0.55); /* парусина светится насквозь */ \
 	gleam = kind == 4.0 ? vec3(0.0) : gleam_at(world_n, look / away, COLOR.a, kind == 16.0 || kind == 26.0 || kind == 27.0 ? 4.0 : 1.0); \
 	/* Плоские дальние стены и кровли (дробь у вида) не белеют всей плоскостью: у пухлых блестит только край. */ \
-	if (fract(UV.x + 0.5) > 0.65 || kind == 30.0) gleam *= 0.22; \
+	if (fract(UV.x + 0.5) > 0.65) gleam *= 0.22; \
+	/* Штукатурке блик не нужен: на его месте едет солнце вдоль стены, см. daub. */ \
+	if (kind == 30.0) gleam = vec3(dot(normalize(MODEL_MATRIX[abs(NORMAL.x) > abs(NORMAL.z) ? 2 : 0].xyz), sun_dir.xyz), dot(normalize(MODEL_MATRIX[1].xyz), sun_dir.xyz), 0.0); \
 	/* Листва и хвоя матовее, и блик на них своего цвета: пятно светло-зелёное, а не белое. */ \
 	if (kind > 0.5 && kind < 3.5 || kind == 15.0) gleam *= 0.45 * (0.35 + COLOR.rgb); \
 	if (kind == 5.0) tone.x = dot(world_n, look) / away; \

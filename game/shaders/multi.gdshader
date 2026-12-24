@@ -35,7 +35,7 @@ void vertex() {
 		vec3 az = MODEL_MATRIX[2].xyz / length(MODEL_MATRIX[2].xyz);
 		vec3 ay = MODEL_MATRIX[1].xyz / length(MODEL_MATRIX[1].xyz);
 		if (kind == 29.0 && abs(az.y) > abs(ax.y)) { spot = spot.zyx; vec3 t = ax; ax = az; az = t; }
-		spot += fract(vec3(dot(base, ax), dot(base, ay), dot(base, az)) * 0.4167) * 2.4;
+		spot += fract(vec3(dot(base, ax), dot(base, ay), dot(base, az)) * 0.20833) * 4.8;
 		if (kind == 29.0 && ax.y > 0.0) spot.x = -spot.x;
 	}
 	sun = vec3(1.0, 0.0, 0.0);
@@ -60,6 +60,11 @@ void fragment() {
 			float bare = st(0.7, 2.6, tone.x);
 			s = bare < 0.01 ? 0.14 : mix(0.14, tone.x < 4.0 ? sun_soft(shade_map, sun.yz, tone.w, 0.8) : sun_at(shade_map, sun.yz, tone.w, 0.7), bare);
 		}
-		ALBEDO = shine_wet(c, dim + beam * s, gleam * s, lit.w);
+		if (kind == 30.0) {
+			vec3 clay = daub(gleam);
+			ALBEDO = shine_wet(c * clay.z, dim * clay.x * vec3(1.06, 1.0, 0.94) + beam * s * clay.y, vec3(0.0), lit.w);
+		} else {
+			ALBEDO = shine_wet(c, dim + beam * s, gleam * s, lit.w);
+		}
 	}
 }

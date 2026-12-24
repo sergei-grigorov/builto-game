@@ -27,6 +27,14 @@ void fragment() {
 	} else {
 		vec3 c = plain > 0.5 ? vec3(1.0) : paint_thing(COLOR.rgb);
 		c = snow_on(c, season_b.x * step(0.5, tint.a));
-		ALBEDO = mix(film(lin(c) * tint.rgb * (dim + beam) + gleam), fog_tint.rgb, lit.w);
+		vec3 light = dim + beam;
+		vec3 shine = gleam;
+		if (kind == 30.0) {
+			vec3 clay = daub(gleam);
+			c *= clay.z;
+			light = dim * clay.x * vec3(1.06, 1.0, 0.94) + beam * clay.y;
+			shine = vec3(0.0);
+		}
+		ALBEDO = mix(film(lin(c) * tint.rgb * light + shine), fog_tint.rgb, lit.w);
 	}
 }
