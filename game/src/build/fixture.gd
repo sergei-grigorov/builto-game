@@ -13,6 +13,8 @@ static func make(p: Build.Piece) -> Fixture:
 	f.transform = p.xf
 	if p.fix == "lashed":
 		Cargo.lashed_view(p, f)
+	elif p.fix == "sling":
+		Berth.view(p, f)
 	return f
 
 

@@ -37,7 +37,7 @@ const LIST: Array[Dictionary] = [
 	{"n": "Банан", "t": "tree", "m": "banana", "v": 1, "r": 0.17, "h": 1.7, "len": 0.0, "hp": 0.3, "log": "", "sap": "", "branch": 1, "resin": 0.0, "fruit": "banana", "fruit_n": 5},
 	{"n": "Водоросли", "t": "pick", "m": "kelp", "give": {"fiber": 2, "salt": 1}, "grow": 2},
 	{"n": "Коралл", "t": "deco", "m": "coral", "v": 2},
-	{"n": "Ракушка", "t": "pick", "m": "shell", "give": {"lime": 1}, "grow": 4},
+	{"n": "Ракушка", "t": "pick", "m": "shell", "give": {"shell": 1}, "grow": 4},
 	{"n": "Бамбук", "t": "tree", "m": "bamboo", "v": 1, "r": 0.4, "h": 4.0, "len": 0.0, "hp": 0.35, "log": "", "sap": "", "branch": 0, "resin": 0.0, "give": {"bamboo": 4}},
 	{"n": "Морская скала", "t": "rock", "m": "stack", "v": 2, "lod": true, "r": 2.6, "h": 8.5, "hp": 5.0, "give": {"stone": 26, "flint": 4}},
 	{"n": "Морская трава", "t": "pick", "m": "seagrass", "v": 2, "give": {"fiber": 1}, "grow": 2},

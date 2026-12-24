@@ -13,6 +13,12 @@ var me := false  # игрок тоже в шлюпке
 var back := false
 var land := Vector3.ZERO  # куда сходят люди
 var errand: Dictionary = {}  # груз на другое судно: {to, id, n, fetch}
+const LOAD := 420.0  # сколько груза берёт шлюпка, кг
+
+var freight: Array = []  # груз лагеря для трюма: [[вещь, сколько], ...]
+var trip := false  # рейс с грузом: туда и обратно, без высадки команды
+var _all: Array = []  # кто закреплён за шлюпкой, пока гребёт часть людей
+var _pile: Node3D = null
 var slot := 0  # которая по счёту: чтобы не стояли друг на друге
 var _t := 0.0
 var _step := "lower"
@@ -28,16 +34,48 @@ static func launch(q: Squad, who: Array, at: Vector3, k: int, own: Vehicle) -> L
 	b.land = at
 	b.slot = k
 	b._own = own
-	var m := MeshInstance3D.new()
-	m.mesh = Squad.boat_mesh()
-	m.material_override = G.mat("solid")
-	Shade.cast(m, true)
-	b.add_child(m)
+	b._dress(own)
 	G.folk.add_child(b)
 	b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if own:
 		own.visible = false
 	return b
+
+
+## Вид, места и осадка: своя лодка игрока или базовая шлюпка.
+func _dress(own: Vehicle) -> void:
+	var parts: Array = own.parts if own else Rowing.base()
+	var turn := Transform3D.IDENTITY if own else Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	var low := 0.0
+	for p: Build.Piece in parts:
+		if p.data.get("form", "") == "keel":
+			low = (turn * p.xf).origin.y - Shaped.KEEL.x * 0.5
+	turn = Transform3D(Basis.IDENTITY, Vector3(0, 0.12 - Rowing.draft(parts) - low, 0)) * turn
+	var body := Node3D.new()
+	body.transform = turn
+	add_child(body)
+	if own:
+		Rowing.copy(own, body)
+	else:
+		var m := MeshInstance3D.new()
+		m.mesh = Squad.boat_mesh()
+		m.material_override = G.mat("solid")
+		m.transform = turn.affine_inverse() * Transform3D(Basis.IDENTITY, turn.origin)
+		Shade.cast(m, true)
+		body.add_child(m)
+	_oars = Rowing.hull(self, parts, turn)
+	_seats = Rowing.seats(parts, turn)
+	_len = own._len if own else 5.6
+
+
+var _oars: Array[Rowing] = []
+var _seats: Array = []
+var _len := 5.6
+
+
+## Сколько человек берёт такая шлюпка.
+static func room(own: Vehicle) -> int:
+	return clampi(Rowing.seats(own.parts if own else Rowing.base(), Transform3D.IDENTITY).size(), 2, 10)
 
 
 ## У борта судна со стороны берега: k от 0 (у воды) до 1 (вровень с палубой).
@@ -74,11 +112,56 @@ func recall() -> void:
 			s._free(q)
 
 
+func weight() -> float:
+	var w := 0.0
+	for q: Array in freight:
+		w += Items.weight({"id": q[0], "n": 1}) * int(q[1])
+	return w
+
+
+## Положить в шлюпку. Возвращает, сколько не влезло.
+func put(id: String, n: int) -> int:
+	var one := maxf(0.05, Items.weight({"id": id, "n": 1}))
+	var k := mini(n, maxi(0, int((LOAD - weight()) / one)))
+	if k <= 0:
+		return n
+	var old := freight.filter(func(q: Array) -> bool: return q[0] == id)
+	if old.is_empty():
+		freight.append([id, k])
+	else:
+		old[0][1] = int(old[0][1]) + k
+	_show_pile()
+	return n - k
+
+
+## Груз виден: ящики, бочонки и тюки между банками.
+func _show_pile() -> void:
+	if _pile:
+		_pile.queue_free()
+		_pile = null
+	if freight.is_empty():
+		return
+	_pile = Node3D.new()
+	add_child(_pile)
+	Cargo.tied(_pile, freight, clampi(ceili(weight() / 90.0), 1, 5))
+
+
+## Отвезти груз на судно: гребут двое-трое, остальные продолжают носить.
+func haul(who: Array) -> void:
+	_all = men
+	men = who
+	trip = true
+	me = false
+	recall()
+
+
 func _physics_process(dt: float) -> void:
 	if not is_instance_valid(s.vessel) or s.vessel.lost or s.vessel.sunk:
 		_drop()
 		return
 	_t += dt
+	for i in _oars.size():
+		_oars[i].active = _step in ["row", "home"] and i * 2 < men.size()
 	var mate: Vehicle = null
 	if not errand.is_empty():
 		mate = (errand.to as Squad).vessel
@@ -145,11 +228,23 @@ func _physics_process(dt: float) -> void:
 		"raise":
 			_put(_side(smoothstep(0.0, HANG, _t)), s.vessel.global_rotation.y)
 			if _t > HANG:
+				if trip:
+					_step = "stow"
+					_t = 0.0
+					return
 				_aboard()
 				return
+		"stow":
+			# Подняли вместе с грузом: сносят в трюм.
+			_put(_side(1.0), s.vessel.global_rotation.y)
+			if _t > 5.0:
+				_stow_freight()
+				_step = "lower"
+				_t = 0.0
+				back = false
 	if me and _step != "land" and _step != "board":
 		var p := G.player
-		p.global_position = global_transform * Vector3(0, 0.35, 1.5)
+		p.global_position = global_transform * Vector3(0, 0.30, _len * 0.34)
 		p.velocity = Vector3.ZERO
 		p.reset_physics_interpolation()
 
@@ -188,10 +283,31 @@ func seat(m: Dictionary) -> Array:
 	if _step in ["land", "board"]:
 		return []
 	var i := men.find(m)
-	if i < 0:
+	if i < 0 or _seats.is_empty():
 		return []
-	var o: Vector3 = [Vector3(-0.30, 0.42, 0.35), Vector3(0.30, 0.42, 0.35), Vector3(-0.28, 0.42, -0.45), Vector3(0.28, 0.42, -0.45), Vector3(0, 0.46, -1.35), Vector3(0, 0.46, 1.0)][i % SEATS]
-	return [global_transform * o, global_rotation.y + (PI if i < 4 and _step in ["row", "home"] else 0.0), i < 4 and _step in ["row", "home"]]
+	var a: Array = _seats[i % _seats.size()]
+	var row: bool = a[1] and _step in ["row", "home"]
+	return [global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + (PI if a[1] else 0.0), row]
+
+
+func _stow_freight() -> void:
+	var names: Array[String] = []
+	var kept := 0
+	for q: Array in freight:
+		var left := Hold.stow(s.vessel, q[0], int(q[1]))
+		if left < int(q[1]):
+			names.append("%s %d" % [Items.title(q[0]).to_lower(), int(q[1]) - left])
+		if left > 0:
+			s.add(q[0], left)
+			kept += left
+	freight.clear()
+	_show_pile()
+	G.snd.at("place_wood2", global_position, -4.0)
+	if not names.is_empty():
+		G.say("В трюм: " + ", ".join(names), "ok")
+	if kept > 0:
+		s.hold_full = true
+		G.say("Трюм полон, остальное осталось в лагере", "bad")
 
 
 func _out() -> void:
@@ -208,6 +324,9 @@ func _out() -> void:
 	if me:
 		var p := land + d.cross(Vector3.UP) * -2.4
 		_free_me(Vector3(p.x, G.world.top(p.x, p.z) + 0.2, p.z))
+	if trip:
+		trip = false
+		men = _all
 	G.snd.at("thud", global_position, -8.0)
 
 
@@ -221,6 +340,8 @@ func _unload(to: Squad) -> void:
 
 
 func _aboard() -> void:
+	if not freight.is_empty():
+		_stow_freight()
 	if not errand.is_empty() and int(errand.n) > 0:
 		_unload(s)
 	for m: Dictionary in men:
@@ -253,6 +374,9 @@ func _free_me(at: Vector3) -> void:
 
 
 func _drop() -> void:
+	for q: Array in freight:
+		s.add(q[0], int(q[1]))
+	freight.clear()
 	if me:
 		_free_me(global_position + Vector3(0, 0.8, 0))
 	if is_instance_valid(_own):

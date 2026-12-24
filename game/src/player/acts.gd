@@ -1666,7 +1666,7 @@ func _o_piece(q: Build.Piece) -> void:
 			q.data.tar = true
 			b.use_hand()
 			G.snd.at("step_mud1", at, -6.0)))
-	if id == "" and (plain or q.fix in ["sit", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
+	if id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
 		list.append(act("Точно снять?" if q.data.get("form", "") in ["keel", "rib"] and _sure(q) else "Снять", "@hand", "take", 0.5, func() -> void: _dismantle(q)))
 	if (q.data.has("camp") or q.item == "trestle") and id == "":
 		var r := Camp.hut(q)
@@ -1700,10 +1700,17 @@ func _o_ship_part(q: Build.Piece) -> void:
 			var full: bool = q.data.get("bow", 0) == 1
 			label += "\nОбводы: %s" % Yard.HULLS[hull]
 			list.append(act("Другие обводы", "@turn", "", 0.0, func() -> void:
-				q.data.hull = (hull + 1) % Yard.HULLS.size()
+				q.data.hull = (hull + 1) % (Yard.HULLS.size() if q.size.x < 9.6 else 4)
 				q.data.v = 3
 				Yard.touch()
-				G.say("Обводы: %s. %s" % [Yard.HULLS[q.data.hull], ["Шлюпке - круглая скула, большому судну - плоское днище", "Больше груза, медленнее ход", "Быстрее ход, меньше места", "Борта заваливаются внутрь: пузатый трюм и узкая палуба"][q.data.hull]], "ok")))
+				G.say("Обводы: %s. %s" % [Yard.HULLS[q.data.hull], ["Шлюпке - круглая скула, большому судну - плоское днище", "Больше груза, медленнее ход", "Быстрее ход, меньше места", "Борта заваливаются внутрь: пузатый трюм и узкая палуба", "Низкий борт, круглая скула, срезанная корма: под вёсла"][q.data.hull]], "ok")))
+	if form in ["thwart", "oars", "lock"]:
+		label = {"thwart": "Банка", "oars": "Вёсла", "lock": "Уключины"}[form]
+		if q.v and form != "lock":
+			if q.v.rows.is_empty():
+				list.append(act("Сесть", "chair", "", 0.0, func() -> void: G.player.settle("sit", q.xf * Vector3(0, 0.0, 0))))
+			else:
+				list.append(act("За вёсла", "oars", "", 0.0, func() -> void: q.v.board(q)))
 	if form == "mech":
 		Machine.options(self, q)
 		return
@@ -1816,7 +1823,7 @@ func _o_fixture(q: Build.Piece) -> void:
 				G.hud.open("chest", q)))
 		"workbench", "loom", "rack", "quern", "anvil":
 			list.append(act("Работать", q.item, "", 0.0, func() -> void: G.hud.open("craft", q.fix)))
-		"bed":
+		"bed", "sling":
 			list.append(act("Лечь спать", "bed", "", 0.0, func() -> void: G.game.sleep(q)))
 		"sit":
 			list.append(act("Сесть", q.item, "", 0.0, func() -> void: p.settle("sit", q.xf * Vector3(0, 0.46 - q.size.y * 0.5, 0))))

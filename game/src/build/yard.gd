@@ -33,11 +33,11 @@ class Ship:
 
 ## Что сейчас делают из досок и балок. Снаружи и изнутри свои наборы, кнопка листает их по кругу.
 const MODES: Dictionary = {
-	"out": ["skin", "port", "trim", "cap", "balcony", "rail"], "in": ["deck", "bulk", "door", "inner", "rail"], "beam": ["cross", "along", "post"],
+	"out": ["skin", "port", "trim", "cap", "balcony", "rail"], "in": ["deck", "thwart", "bulk", "door", "inner", "rail"], "beam": ["cross", "along", "post", "lock"],
 }
 const MODE_NAME: Dictionary = {
 	"skin": "Обшивка", "port": "Пушечный люк", "trim": "Накладная доска", "deck": "Палуба", "bulk": "Переборка", "door": "Переборка с дверью", "inner": "Обшивка изнутри", "cap": "Планширь", "balcony": "Балкон", "rail": "Перила",
-	"cross": "Балка поперёк", "along": "Балка вдоль борта", "post": "Стойка",
+	"cross": "Балка поперёк", "along": "Балка вдоль борта", "post": "Стойка", "thwart": "Банка", "lock": "Уключины",
 }
 const STEP := 0.35  # шаг балок по высоте
 static var mode: Dictionary = {"out": 0, "in": 0, "beam": 0}
@@ -84,7 +84,7 @@ static func mast_thick(l: float) -> float:
 
 static func default_data(st: Dictionary) -> Dictionary:
 	if st.id == "keel":
-		return {"form": "keel", "v": 3, "rise": clampf(float(st.get("l", 7.0)) * 0.15, 0.6, 2.6)}
+		return {"form": "keel", "v": 3, "rise": clampf(float(st.get("l", 7.0)) * 0.15, 0.6, 2.6)} if float(st.get("l", 7.0)) > 6.6 else {"form": "keel", "v": 3, "low": true, "rise": 0.62}
 	var k := float(st.get("k", 2))
 	return {"form": "rib", "w": rib_half(k), "h": rib_tall(k), "m": lines(9.0, rib_half(k), rib_tall(k), 0).mid, "top": [rib_tall(k), rib_tall(k)], "k": int(k)}
 
@@ -141,7 +141,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 					s.trims.append(p)
 				"bulk":
 					s.bulks.append(p)
-				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest", "balcony", "galley", "mech", "flag", "leaf", "cap":
+				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest", "balcony", "galley", "mech", "flag", "leaf", "cap", "thwart", "lock", "oars":
 					s.other.append(p)
 				"deck":
 					s.decks.append(p)
@@ -171,12 +171,21 @@ static func _stations(s: Ship) -> void:
 		# Нос круглый и полный: перед штевнем борта ещё широкие и только у самого штевня сходятся.
 		var r := bluff(L)
 		var w := float(s.keel.data.get("w", 1.0))
-		var q := lines(L, w, float(s.keel.data.get("h", 1.0)), int(s.keel.data.get("hull", 0)))
+		var low := boat(s.keel.data, L)
+		var q := lines(L, w, float(s.keel.data.get("h", 1.0)), 4 if low else int(s.keel.data.get("hull", 0)))
 		var m: Array = q.bow
 		var f := clampf(float(q.fore) / 7.0, 0.45, 1.1)
 		var last := s.stations[-1]
 		var up := minf(float(last.top[0]), float(last.top[1])) - float(last.h)
 		var top := [rise * 0.98 + up, rise * 0.98 + up]
+		if low:
+			# У шлюпки борт поднимается к носу ровной дугой, без уступа перед штевнем.
+			var h0 := float(s.keel.data.get("h", 0.7))
+			for k: Array in [[r, 0.40 + 0.42 * f, 0.35], [r * 0.40, 0.20 + 0.34 * f, 0.80]]:
+				var h1 := float(design(s, L * 0.5 - float(k[0]), w, h0).h)
+				s.stations.append({"x": L * 0.5 - float(k[0]), "w": w * float(k[1]), "h": h1, "m": m, "rake": RAKE * float(k[2]), "curl": rise, "top": [h1 + up, h1 + up]})
+			s.stations.append({"x": L * 0.5, "w": 0.05, "h": rise, "m": 1.0, "rake": RAKE, "curl": rise, "top": far})
+			return
 		s.stations.append({"x": L * 0.5 - r, "w": w * (0.40 + 0.42 * f), "h": rise * 0.97, "m": m, "rake": RAKE * 0.35, "curl": rise, "top": top})
 		s.stations.append({"x": L * 0.5 - r * 0.40, "w": w * (0.20 + 0.34 * f), "h": rise * 0.99, "m": m, "rake": RAKE * 0.80, "curl": rise, "top": top})
 		s.stations.append({"x": L * 0.5, "w": 0.09, "h": rise, "m": 1.0, "rake": RAKE, "curl": rise, "top": far})
@@ -236,7 +245,17 @@ static func transom(s: Ship) -> bool:
 
 ## Какие бывают обводы. 0 - сами, по размеру и пропорциям: у шлюпки круглая скула и борта наружу, у большого судна плоское
 ## днище и борта внутрь, у высокого и узкого - ещё сильнее. Остальные выбирают на киле.
-const HULLS: Array[String] = ["по размеру", "торговые, полные", "быстроходные, острые", "флейт, грушей"]
+const HULLS: Array[String] = ["по размеру", "торговые, полные", "быстроходные, острые", "флейт, грушей", "шлюпка"]
+
+
+## Шлюпка: низкий борт, частые тонкие шпангоуты, срезанная корма. Короткий киль сам даёт шлюпку.
+static func boat(data: Dictionary, L: float) -> bool:
+	var hull := int(data.get("hull", 0))
+	return hull == 4 or hull == 0 and L < 6.6 and int(data.get("v", 1)) >= 3 and data.get("low", false)
+
+
+static func tall(s: Ship, k: float) -> float:
+	return 0.44 + 0.20 * k if boat(s.keel.data, s.len()) else rib_tall(k)
 
 
 static func lines(L: float, w: float, h: float, hull: int) -> Dictionary:
@@ -259,6 +278,13 @@ static func lines(L: float, w: float, h: float, hull: int) -> Dictionary:
 		q[k][2] = float(q[k][2]) + tall
 		q[k][5] = float(q[k][5]) + tall * 0.6
 	match hull:
+		4:
+			q.mid = [0.13, 3.0, -0.05, 0.0, 0.88, 0.0]
+			q.bow = [0.40, 2.2, -0.09, 0.22, 0.92, 0.0]
+			q.stern = [0.24, 2.6, -0.05, 0.50, 0.94, 0.0]
+			q.fore = 3.4
+			q.aft = 0.26
+			q.sheer = 0.10
 		1:
 			q.mid[0] = float(q.mid[0]) * 0.5
 			q.mid[1] = float(q.mid[1]) + 1.0
@@ -296,7 +322,7 @@ static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 	if modern(s):
 		# Вдоль судна меняются все черты разом. К корме низ поджимается, образуя две волны по сторонам старнпоста, а верх
 		# остаётся широким. К носу днище поднимается, скула округляется, борт перестаёт заваливаться внутрь.
-		var q := lines(L, w, h, int(s.keel.data.get("hull", 0)))
+		var q := lines(L, w, h, 4 if boat(s.keel.data, L) else int(s.keel.data.get("hull", 0)))
 		var mid: Array = q.mid
 		var end: Array = q.bow if k > 0.0 else q.stern
 		var e := pow(a, 4.0 if k > 0.0 else 3.2)
@@ -317,14 +343,14 @@ static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 
 
 static func helps(id: String, t: Build.Piece) -> bool:
-	if id in ["keel", "slipway", "nest"] or Galley.KINDS.has(id) or Machine.is_kind(id) and (id != "anchor" or ship_of(t) != null):
+	if id in ["keel", "slipway", "nest", "hammock"] or Galley.KINDS.has(id) or Machine.is_kind(id) and (id != "anchor" or ship_of(t) != null):
 		return true
 	if t == null or not (t.data.has("keel") or t.data.get("form", "") == "keel"):
 		return id in ["rib", "mast"]
 	# К стойке надстройки доски и балки ложатся как в доме: стеной, обвязкой, крышей.
 	if t.data.get("beam", "") == "post" and not id in ["rib", "mast"]:
 		return false
-	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "sandbag", "ropeladder", "hatchnet"] or id in Fittings.FIGURES or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
+	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "sandbag", "ropeladder", "hatchnet", "oars"] or id in Fittings.FIGURES or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
 
 
 static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:
@@ -332,6 +358,8 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 		return _plan_keel(st, hit, t, yaw + deg_to_rad(turn))
 	if st.id == "slipway":
 		return Fittings_dress(Fittings.plan_slip(hit, t, yaw + deg_to_rad(turn)), st.id)
+	if st.id == "hammock":
+		return Berth.try_hang(hit, t)
 	if Machine.is_kind(st.id):
 		return Fittings_dress(Machine.plan(st, hit, t, yaw + deg_to_rad(turn)), st.id)
 	if Galley.KINDS.has(st.id):
@@ -364,6 +392,8 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 	match str(st.id):
 		"hatchnet":
 			return _finish(plan_grate(s, q), t, st)
+		"oars":
+			return _finish(Rowing.plan_oars(s, q), t, st)
 		"sandbag":
 			return _finish(_plan_bag(s, q), t, st)
 		"rope", "ropeladder":
@@ -378,6 +408,8 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 	if inside and t.data.get("form", "") in ["skin", "port"] and int(mode["in"]) == 0 and absf(n.y) < 0.75:
 		now = "inner"  # смотришь изнутри на обшитый борт - вторая обшивка, а не палуба
 	var out := {}
+	if now == "thwart":
+		return _finish(Rowing.plan_thwart(s, q), t, st)
 	match now:
 		"skin":
 			out = _plan_skin(s, q, n, me)
@@ -525,6 +557,12 @@ static func cap(s: Ship, side: float, row := -1) -> Dictionary:
 				var y := _brim(s, i, k, t)
 				p = _bend(s, i, t, func(st: Dictionary) -> Vector3: return Vector3(float(st.x) + Shaped.fore(st, y), y + Shaped.KEEL.x * 0.5, Shaped.breadth(st, y)))
 			pts.append(Vector3(p.x, p.y, maxf(p.z, 0.02) * side))
+	var slim := row < 0 and boat(s.keel.data, s.len()) and not pts.is_empty()
+	if slim:
+		# Брус обходит и транец: углы кормы закрыты.
+		var c := pts[0]
+		pts.insert(0, Vector3(c.x - 0.05, c.y, c.z))
+		pts.insert(0, Vector3(c.x - 0.05, c.y, 0))
 	var mid := Vector3.ZERO
 	var lo := Vector3.INF
 	var hi := -Vector3.INF
@@ -542,6 +580,8 @@ static func cap(s: Ship, side: float, row := -1) -> Dictionary:
 	var d := {"form": "cap", "keel": s.rid, "side": int(side), "e": e}
 	if row >= 0:
 		d.row = row
+	if slim:
+		d.slim = true
 	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, mid), "size": (hi - lo).max(Vector3.ONE * 0.1), "data": d, "bad": "", "cost": maxi(1, ceili(len / 2.2)), "len": len}
 
 
@@ -657,6 +697,10 @@ static func _plan_beam(s: Ship, q: Vector3, st: Dictionary, me: Vector3) -> Dict
 	var y := maxf(STEP, snappedf(q.y - Shaped.KEEL.x * 0.5, STEP))
 	var top := minf(float(rib.data.top[0]), float(rib.data.top[1]))
 	match mode_now():
+		"lock":
+			if not st.id in ["log", "log_clean", "log_birch"]:
+				return _no(s, "Уключины вырубают из короткого бревна")
+			return Rowing.plan_lock(s, q)
 		"cross":
 			for p in s.decks:
 				if absf(float(p.data.y) - y) < STEP * 0.6:
@@ -817,6 +861,8 @@ static func _plan_rudder(s: Ship, _q: Vector3) -> Dictionary:
 			return _no(s, "Руль уже навешен")
 	var h := float(s.keel.data.get("rise", 1.0))
 	var low := Shaped.deep(s.keel.data, s.len())
+	if boat(s.keel.data, s.len()):
+		return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.055, h * 0.46 - low * 0.5, 0)), "size": Vector3(0.36, h * 0.98 + low, 0.08), "data": {"form": "rudder", "keel": s.rid, "tiller": true}, "why": "Руль с румпелем: штурвал шлюпке не нужен"}
 	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.20, h * 0.42 - low * 0.5, 0)), "size": Vector3(clampf(0.35 + h * 0.18, 0.5, 1.6), h * 0.92 + low, 0.1), "data": {"form": "rudder", "keel": s.rid}, "why": "Руль на ахтерштевень. Проведи к нему канаты от штурвала"}
 
 
@@ -896,14 +942,14 @@ static func _plan_rib(st: Dictionary, hit: Dictionary, s: Ship) -> Dictionary:
 	if x > nose(s) + 0.02 and modern(s) or absf(x) > L * 0.5 - (clampf(L * 0.045, 0.35, 0.9) + 0.4 if s.keel.data.get("bow", 0) == 1 and x > 0.0 and not modern(s) else 0.2):
 		bad = "Здесь киль кончается"
 	var w := float(s.keel.data.get("w", rib_half(k)))
-	var h := float(s.keel.data.get("h", rib_tall(k)))
+	var h := float(s.keel.data.get("h", tall(s, k)))
 	if s.ribs.is_empty():
 		w = rib_half(k)
-		h = rib_tall(k)
+		h = tall(s, k)
 	# Первый шпангоут задаёт ширину судна. У остальных брёвна решают высоту: лишние уходят в надстройку, и её борта
 	# заваливаются внутрь так, как положено этому месту судна.
 	var d := design(s, x, w, h)
-	var top := maxf(0.4, float(d.h) + rib_tall(k) - h)
+	var top := maxf(0.4, float(d.h) + tall(s, k) - h)
 	var data := {"form": "rib", "keel": s.rid, "x": x, "w": d.w, "h": d.h, "m": d.m, "top": [top, top], "k": int(k)}
 	if s.ribs.is_empty():
 		data.base = [w, h]

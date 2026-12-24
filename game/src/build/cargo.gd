@@ -252,3 +252,30 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 	n.material_override = G.mat("solid")
 	Shade.cast(n, true)
 	parent.add_child(n)
+
+
+## Груз в лодке: тара между банками, сверху два витка каната к бортам. Так возят все - команда, отряд и жители.
+static func tied(parent: Node3D, load: Array, n: int) -> void:
+	var u := Shaped.Soup.new()
+	for i in n:
+		var id := box_for(str(load[i % load.size()][0]), i)
+		var m := G.item_model({"id": id, "n": 1}, parent)
+		if m.mesh == null:
+			continue
+		var a := m.mesh.get_aabb()
+		var k := 0.6
+		m.scale = Vector3.ONE * k
+		var at: Vector3 = [Vector3(0, 0.12, 0.42), Vector3(0, 0.12, -0.50), Vector3(0, 0.12, 1.34), Vector3(0, 0.12, -1.38), Vector3(0, 0.50, 0.42)][i]
+		m.position = at - (a.position + a.size * Vector3(0.5, 0.0, 0.5)) * k
+		if i < 4:
+			var h := at.y + a.size.y * k + (0.38 if i == 0 and n > 4 else 0.0) + 0.015
+			var w := a.size.x * k * 0.5 + 0.02
+			for z: float in [-0.11, 0.11]:
+				var q := [Vector3(-0.66, 0.36, at.z + z * 1.6), Vector3(-w, h, at.z + z), Vector3(w, h, at.z + z), Vector3(0.66, 0.36, at.z + z * 1.6)]
+				for j in 3:
+					Props.bar(u, q[j], q[j + 1], 0.013, 0.013, Shaped.ROPE)
+	var r := MeshInstance3D.new()
+	r.mesh = Shaped.to_mesh(u)
+	r.material_override = G.mat("solid")
+	Shade.cast(r, false)
+	parent.add_child(r)

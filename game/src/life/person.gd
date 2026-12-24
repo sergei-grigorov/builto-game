@@ -161,7 +161,19 @@ func _physics_process(dt: float) -> void:
 		sp = o[1]
 		if brain is Mate and (brain as Mate).riding():
 			rotation.y = _yaw
-			_animate(dt, 0.0, d)
+			if state == "sleep":
+				if not _lying:
+					_lying = true
+					_sk.rotation.x = -PI * 0.5
+					_sk.position = Vector3(0, 0.16, 0.86)
+					_tool.mesh = null
+					for q: String in ["hips", "chest", "head", "armL", "armR", "legL", "legR"]:
+						_pose(q, Vector3.ZERO, 1.0)
+					_sk.shift("hips", Vector3.ZERO, 1.0)
+				return
+			if _lying:
+				_get_up()
+			_animate(dt, (brain as Mate).stride, d)
 			return
 		if brain is Mate:
 			state = "work" if brain.task != "" and sp <= 0.0 else state
@@ -453,10 +465,26 @@ func _at_home() -> Dictionary:
 
 
 var _lying := false
+var lodging: Variant = null  # своё место для сна, если оно не дома: шалаш, гамак
 
 
 ## Где спать: своя кровать, пол рядом с ней, а если дома больше нет - у общего огня.
 func _bunk() -> Transform3D:
+	if lodging != null:
+		return lodging
+	var lost: Dictionary = village.get("lost", {})
+	for k: String in lost:
+		var r: Dictionary = lost[k]
+		if r.has("beds") and G.flat(home - G.vec(r.at)).length() < 1.2:
+			var i := 0
+			for q in G.folk.people:
+				if q == self:
+					break
+				if is_instance_valid(q) and q.village == village and q.home == home:
+					i += 1
+			var beds: Array = r.beds
+			var b := G.arr_xf(beds[i % beds.size()])
+			return b if i < beds.size() else b.translated(b.basis.x * 0.9 * (i / beds.size()))
 	var beds: Array[Build.Piece] = []
 	var walls := 0
 	for id in G.build.structure.near(home, 4.5):
@@ -507,6 +535,7 @@ func _get_up() -> void:
 	if not _lying:
 		return
 	_lying = false
+	lodging = null
 	collision_layer = G.LAYER_BODY
 	_sk.rotation.x = 0.0
 	_sk.position = Vector3.ZERO
@@ -599,6 +628,12 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		for q: String in ["L", "R"]:
 			var o := 1.0 if q == "R" else -1.0
 			_pose("leg" + q, Vector3(1.50, -0.18 * o, 0), k)
+			if brain and brain.task == "row":
+				# Все гребут в один такт: наклон вперёд, потянули на себя.
+				var f := cos(Rowing.phase())
+				_pose("arm" + q, Vector3(1.25 - 0.35 * f, 0, 0.12 * o), 1.0)
+				_pose("chest", Vector3(0.22 * f, 0, 0), 1.0)
+				continue
 			_pose("arm" + q, Vector3(0.85, 0, 0.05 * o), k)
 		_pose("head", Vector3(-0.10 + sin(tm * 0.6) * 0.06, look * 0.8, 0), 1.0 - exp(-dt * 4.0))
 		return
@@ -643,6 +678,13 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 		_pose("armR", Vector3(1.20 + turn, 0, -0.18), k)
 		_pose("armL", Vector3(1.20 - turn, 0, 0.18), k)
 		_pose("head", Vector3(0.02, sin(tm * 0.3) * 0.4, 0), k)
+		return
+	if what == "haul":
+		# Тянут канат: руки вперёд, тело откидывается назад рывком.
+		var f := maxf(0.0, sin(Time.get_ticks_msec() * 0.003))
+		_pose("chest", Vector3(-0.10 - 0.28 * f, 0, 0), k)
+		_pose("armL", Vector3(1.35 - 0.3 * f, 0, 0.10), k)
+		_pose("armR", Vector3(1.50 - 0.3 * f, 0, -0.10), k)
 		return
 	if what == "bail":
 		var mv := sin(tm * 2.6)

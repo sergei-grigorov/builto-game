@@ -224,23 +224,25 @@ static func stem(data: Dictionary, len: float) -> PackedVector3Array:
 	var p := PackedVector3Array([Vector3(-len * 0.5 - 0.10 * h, h + 0.12, 0), Vector3(-len * 0.5 - 0.05 * h, h * 0.5, 0), Vector3(-len * 0.5 - 0.02, 0.12, 0), Vector3(-len * 0.5 + 0.18, 0, 0)])
 	p.append_array([Vector3(len * 0.5 - 0.42, 0, 0), Vector3(len * 0.5 - 0.06, 0.09, 0)])
 	var v2 := int(data.get("v", 1)) >= 2
-	var out := 0.10 + len * 0.007 if v2 else 0.0
+	var out := 0.05 if Yard.boat(data, len) else 0.10 + len * 0.007 if v2 else 0.0
 	var st := {"rake": Yard.RAKE}
 	if v2:
 		st.curl = h
+	var tip := 0.10 if Yard.boat(data, len) else 0.22
 	for k: float in [0.12, 0.28, 0.5, 0.75, 1.0] if v2 else [0.25, 0.5, 0.75, 1.0]:
-		p.append(Vector3(len * 0.5 + fore(st, bow * k) + 0.02 + out, bow * k + (0.22 if k == 1.0 else 0.0), 0))
+		p.append(Vector3(len * 0.5 + fore(st, bow * k) + 0.02 + out, bow * k + (tip if k == 1.0 else 0.0), 0))
 	return p
 
 
 static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> void:
 	var path := stem(data, size.x)
+	var slim := 0.62 if Yard.boat(data, size.x) else 1.0
 	var side := []
 	var up := []
 	for i in path.size():
 		var t := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
-		side.append(Vector3(0, 0, KEEL.y * 0.5))
-		up.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.5 * (1.0 + (0.10 + size.x * 0.007) * 2.6 * smoothstep(4.0, 6.0, float(i)) if int(data.get("v", 1)) >= 2 else 1.0))
+		side.append(Vector3(0, 0, KEEL.y * 0.5 * slim))
+		up.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.5 * slim * (1.0 + (0.10 + size.x * 0.007) * 2.6 * smoothstep(4.0, 6.0, float(i)) if int(data.get("v", 1)) >= 2 else 1.0))
 	_beam(s, path, side, up, BARK.lerp(SAPWOOD, 0.45), 12.0)
 	var low := deep(data, size.x)
 	if low > 0.0:
@@ -393,7 +395,7 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 		"hang":
 			_hang(s, size, data)
 		"rudder":
-			_rudder(s, size)
+			_rudder(s, size, data.get("tiller", false))
 		"ballast":
 			_ballast(s, data)
 		"bag":
@@ -414,12 +416,19 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			Machine.soup(s, data)
 		"flag":
 			_flag(s, size, data)
+		"thwart", "lock":
+			Rowing.soup(s, data)
+		"oars":
+			pass  # вёсла живут своим узлом
 		"cap":
 			var p := PackedVector3Array()
 			for i in data.e.size() / 3:
 				p.append(Vector3(data.e[i * 3], data.e[i * 3 + 1], data.e[i * 3 + 2]))
 			if data.has("row"):
 				Balcony.strip(s, p, Vector3.ZERO, 0.045, 0.075, DARK, 12.0)
+			elif data.has("slim"):
+				Balcony.strip(s, p, Vector3(0, 0.014, 0), 0.088, 0.022, DARK, 12.0)
+				Balcony.strip(s, p, Vector3(0, -0.055, 0), 0.082, 0.026, DARK.darkened(0.12), 12.0)
 			else:
 				Balcony.strip(s, p, Vector3(0, 0.02, 0), 0.115, 0.035, DARK, 12.0)
 				Balcony.strip(s, p, Vector3(0, -0.05, 0), 0.075, 0.035, DARK.darkened(0.12), 12.0)
@@ -673,8 +682,15 @@ static func _hang(s: Soup, size: Vector3, data: Dictionary) -> void:
 
 
 ## Перо руля на петлях. Поворачивается за штурвалом отдельным узлом, см. Vehicle.
-static func _rudder(s: Soup, size: Vector3) -> void:
+static func _rudder(s: Soup, size: Vector3, tiller := false) -> void:
 	var h := size.y
+	if tiller:
+		# Шлюпочный руль: одно перо на двух петлях и румпель внутрь лодки.
+		_beam(s, PackedVector3Array([Vector3(-size.x * 0.45, -h * 0.5, 0), Vector3(-size.x * 0.34, h * 0.05, 0), Vector3(-0.09, h * 0.46, 0)]), [Vector3(size.x * 0.45, 0, 0), Vector3(size.x * 0.36, 0, 0), Vector3(0.075, 0, 0)], [Vector3(0, 0, 0.026), Vector3(0, 0, 0.026), Vector3(0, 0, 0.03)], BOARD, 18.0)
+		for y: float in [-h * 0.28, h * 0.18]:
+			_beam(s, PackedVector3Array([Vector3(0.10, y, 0), Vector3(-size.x * 0.6, y, 0)]), [Vector3(0, 0, 0.034), Vector3(0, 0, 0.034)], [Vector3(0, 0.022, 0), Vector3(0, 0.022, 0)], Color(0.62, 0.50, 0.28), 0.0)
+		_beam(s, PackedVector3Array([Vector3(-0.12, h * 0.50, 0), Vector3(0.42, h * 0.56, 0), Vector3(0.95, h * 0.60, 0)]), [Vector3(0, 0, 0.036), Vector3(0, 0, 0.03), Vector3(0, 0, 0.022)], [Vector3(0, 0.036, 0), Vector3(0, 0.03, 0), Vector3(0, 0.022, 0)], DARK, 12.0)
+		return
 	for k in 3:
 		var z := -size.x * (k + 0.5) / 3.0
 		var hh := h * (0.5 - 0.05 * k)
@@ -848,9 +864,9 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out.append(Balcony.leaf(p.data))
 		"mech":
 			out = Machine.shapes(p.data)
-		"net", "hang", "flag", "cap":
+		"net", "hang", "flag", "cap", "oars", "lock":
 			pass  # по ним лезут, а не упираются
-		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley":
+		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley", "thwart":
 			var b := BoxShape3D.new()
 			b.size = p.size
 			if p.data.form == "rudder":
@@ -902,7 +918,7 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return (size.x + float(data.get("rise", 1.0)) * 2.2) * KEEL.x * KEEL.y
 		"rib":
 			return (float(data.w) * 2.0 + float(data.top[0]) + float(data.top[1])) * RIB.x * RIB.y
-		"net", "hang", "flag", "cap":
+		"net", "hang", "flag", "cap", "oars", "lock":
 			return 0.01
 		"bulk":
 			return size.y * size.z * 0.75 * THICK

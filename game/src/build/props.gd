@@ -7,7 +7,7 @@ static var _all: Dictionary = {}
 
 
 static func has(id: String) -> bool:
-	return id in Fittings.FIGURES or id in ["brush", "brand", "slipway", "nest", "pallet", "bale", "crate", "pulley", "hook", "hatchnet", "galley_stone", "galley_clay", "galley_iron"] or Machine.is_kind(id) and id != "anchor"
+	return id in Fittings.FIGURES or id in ["brush", "brand", "slipway", "nest", "pallet", "bale", "oars", "hammock", "crate", "pulley", "hook", "hatchnet", "galley_stone", "galley_clay", "galley_iron"] or Machine.is_kind(id) and id != "anchor"
 
 
 static func size(id: String) -> Vector3:
@@ -15,7 +15,7 @@ static func size(id: String) -> Vector3:
 		return Vector3(0.8, 1.3, 0.5)
 	if Machine.is_kind(id):
 		return {"mech_lift": Vector3(2.9, 5.6, 2.9), "mech_gate": Vector3(3.9, 6.3, 0.6), "mech_bridge": Vector3(3.3, 3.8, 1.8), "mech_rope": Vector3(3.0, 5.2, 1.8), "mech_winch": Vector3(1.3, 1.3, 0.8), "davit": Vector3(3.0, 1.0, 0.5), "anchor_stone": Vector3(2.0, 1.8, 1.8), "anchor_wood": Vector3(2.0, 2.2, 2.0)}[id] * 0.25
-	return {"brand": Vector3(0.05, 0.62, 0.05), "brush": Vector3(0.09, 0.62, 0.09), "slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "galley_stone": Galley.SIZE, "galley_clay": Galley.SIZE, "galley_iron": Galley.SIZE, "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "crate": Vector3(0.82, 0.62, 0.62), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
+	return {"brand": Vector3(0.05, 0.62, 0.05), "brush": Vector3(0.09, 0.62, 0.09), "slipway": Fittings.SLIP, "nest": Vector3(2.1, 1.0, 2.1), "galley_stone": Galley.SIZE, "galley_clay": Galley.SIZE, "galley_iron": Galley.SIZE, "pallet": Vector3(1.5, 0.20, 1.1), "bale": Vector3(0.9, 0.62, 0.62), "crate": Vector3(0.82, 0.62, 0.62), "hammock": Vector3(0.7, 0.7, 2.6), "oars": Vector3(0.34, 0.08, 2.3), "pulley": Vector3(0.16, 0.30, 0.20), "hook": Vector3(0.16, 0.34, 0.06), "hatchnet": Vector3(1.4, 0.16, 1.2)}[id]
 
 
 ## Кисть с краской: щетина нужного цвета.
@@ -54,6 +54,12 @@ static func mesh(id: String) -> ArrayMesh:
 				Machine.small(s, id)
 			"bale":
 				_bale(s)
+			"oars":
+				for e: float in [-1.0, 1.0]:
+					bar(s, Vector3(0.09 * e, 0, -1.15), Vector3(0.07 * e, 0, 0.5), 0.026, 0.026, Shaped.SAPWOOD, 12.0)
+					bar(s, Vector3(0.07 * e, 0, 0.5), Vector3(0.09 * e, 0, 1.15), 0.075, 0.018, Shaped.SAPWOOD * 1.05, 12.0)
+			"hammock":
+				Berth.soup(s, [0.0, 0.42, 1.25])
 			"crate":
 				_crate(s)
 			"pulley":

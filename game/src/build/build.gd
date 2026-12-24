@@ -116,6 +116,8 @@ func strip(p: Piece, at: Vector3) -> Piece:
 
 
 func _grounded(p: Piece) -> bool:
+	if p.data.get("tree", false):
+		return true
 	if p.data.get("form", "") == "keel" and float(p.data.get("legs", 0.0)) > 0.0:
 		return true
 	var h := p.size * 0.5
@@ -259,7 +261,10 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	if p.data.get("form", "") == "mech":
 		p.node = Machine.make(p)
 		add_child(p.node)
-	if p.fix in ["lamp", "lashed"]:
+	elif p.data.get("form", "") == "oars":
+		p.node = Rowing.make(p)
+		add_child(p.node)
+	if p.fix in ["lamp", "lashed", "sling"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
 
@@ -287,7 +292,7 @@ func _redraw(k: Vector3i) -> void:
 	var forms := {}
 	for id: int in r.ids:
 		var p: Piece = parts[id]
-		if p.data.has("poly") or Rig.soft(p) or p.fix == "lashed":
+		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"]:
 			continue
 		if Shaped.of(p.data):
 			var g := int(p.data.get("keel", p.data.get("rid", 0)))

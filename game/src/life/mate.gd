@@ -13,6 +13,12 @@ var _think := 0.0
 var _shot := 0.0
 var _fix := 0.0
 var _job := 0.0
+var stride := 0.0  # с какой скоростью идёт по судну
+var _goal: Dictionary = {}  # куда идёт по судну: {at, yaw}
+var _path: Array = []
+var _meal := 0.0  # сколько ещё сидит за столом
+var _dish: Node3D = null
+var _setup := 0.0
 var shore := false  # сошёл на берег за припасами
 
 
@@ -62,8 +68,8 @@ func drive(q: Person, dt: float) -> Array:
 				q._yaw = float(a[1])
 				q.velocity = Vector3.ZERO
 				q.collision_layer = 0
-				q.state = "work" if a[2] else "sit"
-				task = "bail"
+				q.state = "sit"
+				task = "row" if a[2] else ""
 				return [Vector3.ZERO, 0.0]
 			if l._step == "board" and m in l.men:
 				q.collision_layer = G.LAYER_BODY
@@ -77,8 +83,19 @@ func drive(q: Person, dt: float) -> Array:
 			q._yaw = float(a[1])
 			q.velocity = Vector3.ZERO
 			q.collision_layer = 0
-			q.state = "sit" if s.mates.find(m) % 4 > 1 else "work"
-			task = "bail"
+			q.state = "sit"
+			task = "row" if s.mates.find(m) % 4 < 2 else ""
+			return [Vector3.ZERO, 0.0]
+	if is_instance_valid(s.tug):
+		var a := s.tug.seat(m)
+		if not a.is_empty() and q._steps.is_empty():
+			var v := Brain.to(q, a.at)
+			if v.length() > 0.5:
+				q.state = "walk"
+				return [v.normalized(), 3.0 if v.length() > 4.0 else 1.5]
+			q._yaw = float(a.yaw)
+			q.state = "work"
+			task = "haul"
 			return [Vector3.ZERO, 0.0]
 	if s.sea and not shore and is_instance_valid(ship) and not ship.lost and not ship.sunk:
 		return _aboard(q, dt)
@@ -106,6 +123,11 @@ func drive(q: Person, dt: float) -> Array:
 	if job == "guard" or job == "own" and (m.role if s.sea else m.get("trade", "")) == "guard":
 		return _guard(q, dt)
 	if G.sky.rain > 0.6:
+		# Дождь пережидают под навесом шалаша.
+		var b := s.bed_of(m) if not s.camp.is_empty() else null
+		if b:
+			s._free(q)
+			return _to_bed(q, b, "sit")
 		return [Vector3.ZERO, 0.0]
 	if q._steps.is_empty():
 		_wait -= dt
@@ -179,6 +201,11 @@ func _eat(q: Person) -> void:
 ## Ночь: спят у костра рядом с игроком или у места работы.
 func _night(q: Person) -> Array:
 	s._free(q)
+	if m.job != "follow" and not s.camp.is_empty():
+		var b := s.bed_of(m)
+		if b:
+			return _to_bed(q, b, "sit" if G.sky.hour() < 22.6 and G.sky.hour() > 12.0 else "sleep")
+	q.lodging = null
 	var c: Vector3 = G.player.global_position if m.job == "follow" or s.depot == Vector3.INF else s.depot
 	var f := G.fires.near_lit(c, 16.0)
 	if f:
@@ -192,6 +219,18 @@ func _night(q: Person) -> Array:
 	if q.state != "sleep" and v.length() <= 1.0:
 		q.home = q.global_position
 		q.state = "sit" if G.sky.hour() < 23.0 and G.sky.hour() > 12.0 else "sleep"
+	return [Vector3.ZERO, 0.0]
+
+
+func _to_bed(q: Person, b: Build.Piece, how: String) -> Array:
+	var v := Brain.to(q, b.xf.origin)
+	if v.length() > 1.3 and not q.state in ["sleep", "sit"]:
+		q.state = "walk"
+		return [v.normalized(), 1.8]
+	if how == "sleep":
+		q.lodging = Berth.lie(b)
+	q.home = q.global_position
+	q.state = how
 	return [Vector3.ZERO, 0.0]
 
 
@@ -258,12 +297,14 @@ func riding() -> bool:
 func _aboard(q: Person, dt: float) -> Array:
 	if post.is_empty():
 		post = _station()
+		_goal = {}
+		_post = {}
 		q.reset_physics_interpolation()
 	q.global_position = ship.global_transform * (post.at as Vector3)
 	q._yaw = ship.global_rotation.y + float(post.yaw)
 	q.velocity = Vector3.ZERO
-	if G.sky.time - float(m.fed) > Squad.MEAL:
-		_eat(q)
+	if _home_life(q, dt):
+		return [Vector3.ZERO, 0.0]
 	if m.get("watch", false) and s.ashore:
 		# Караул: обходит палубу, отбивается и откачивает воду.
 		_watch(q, dt)
@@ -399,6 +440,139 @@ var _said := ""
 
 
 ## Пост на судне: у штурвала, у мачты, у пушки, на носу. Выбираем палубу под открытым небом.
+## Быт на судне: ночью спят в гамаках, капитан в каюте, едят за столом из мисок, обживают палубу. true - занят этим.
+func _home_life(q: Person, dt: float) -> bool:
+	stride = 0.0
+	var i := maxi(0, s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).find(m))
+	var n := s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).size()
+	var h := G.sky.hour()
+	var night := h > 22.0 or h < 5.4
+	var held: bool = s.alert != "" or m.get("watch", false) and s.ashore or m.role == "helm" and s.go or ship.water > 0.12
+	# Ночью четверть команды на вахте, смены чередуются.
+	var duty := (i + int(G.sky.time)) % 4 == 0
+	if night and not held and not duty:
+		var b := Berth.bunk(ship, i, n, _captain(m))
+		if not b.is_empty():
+			_clear_dish()
+			if _walk(q, b, dt):
+				q.state = "sleep"
+			return true
+	if q.state == "sleep":
+		q.state = "idle"
+	if _meal > 0.0:
+		var c := Berth.seat(ship, i, n)
+		if c.is_empty() or held:
+			_meal = 0.0
+			_clear_dish()
+		elif _walk(q, c, dt):
+			q.state = "sit"
+			_meal -= dt
+			if _dish == null:
+				_dish = Node3D.new()
+				ship.add_child(_dish)
+				_dish.position = c.bowl
+				G.item_model({"id": "stew", "n": 1}, _dish)
+			if _meal <= 0.0:
+				_clear_dish()
+		if _meal > 0.0:
+			return true
+	elif G.sky.time - float(m.fed) > Squad.MEAL:
+		var was := float(m.fed)
+		_eat(q)
+		if float(m.fed) != was and not held and not Berth.seat(ship, i, n).is_empty():
+			_meal = Berth.DAY_MEAL
+			return true
+	# Обживают палубу: гамак, лежанка, стол с лавками. Своё у каждого с собой, на стол нужны доски.
+	if s.setup.is_empty() and not held and not night and m.role != "helm" and not _captain(m):
+		_setup -= dt
+		if _setup <= 0.0:
+			_setup = 6.0 + randf() * 5.0
+			var w := Berth.missing(ship, n)
+			if not w.is_empty():
+				var short := false
+				for id: String in w.need:
+					short = short or Hold.count(ship, id) + (s.count(id) if s.depot != Vector3.INF and s.depot.distance_to(ship.global_position) < 40.0 else 0) < int(w.need[id])
+				if not short:
+					w.who = m
+					w.t = 5.0
+					s.setup = w
+	if not s.setup.is_empty() and is_same(s.setup.get("who"), m):
+		var w := s.setup
+		if held or night:
+			s.setup = {}
+			return false
+		var at: Vector3 = w.at
+		var l := Berth.level_at(ship, at.y - 0.3)
+		at.y = float(l.y)
+		at.x -= signf(at.x) * 0.75
+		if _walk(q, {"at": at, "yaw": -PI * 0.5 * signf(at.x)}, dt):
+			q.state = "work"
+			task = "build"
+			tool = "hammer"
+			w.t = float(w.t) - dt
+			if float(w.t) <= 0.0:
+				for id: String in w.need:
+					var k := mini(int(w.need[id]), Hold.count(ship, id))
+					Hold.take(ship, id, k)
+					if k < int(w.need[id]):
+						s.store[id] = s.count(id) - (int(w.need[id]) - k)
+				(w.put as Callable).call()
+				G.snd.at("place_wood2", q.global_position, -4.0)
+				s.setup = {}
+		return true
+	# Вернуться на свой пост.
+	if _goal.is_empty():
+		return false
+	if _walk(q, _station_now(), dt):
+		_goal = {}
+		_post = {}
+		return false
+	return true
+
+
+var _post: Dictionary = {}
+
+
+## Пост считают один раз: луч по палубе дорог.
+func _station_now() -> Dictionary:
+	if _post.is_empty():
+		_post = _station()
+	return _post
+
+
+static func _captain(o: Dictionary) -> bool:
+	return o.get("cap", false)
+
+
+func _clear_dish() -> void:
+	if is_instance_valid(_dish):
+		_dish.queue_free()
+	_dish = null
+
+
+## Дойти по судну до места. true - уже там.
+func _walk(q: Person, to: Dictionary, dt: float) -> bool:
+	if _goal.is_empty() or (_goal.at as Vector3).distance_to(to.at) > 0.05:
+		_goal = {"at": to.at, "yaw": to.yaw}
+		_path = Berth.way(ship, post.at, to.at)
+	if _path.is_empty():
+		post.yaw = lerp_angle(float(post.yaw), float(to.yaw), 1.0 - exp(-dt * 9.0))
+		return true
+	var p: Vector3 = post.at
+	var v: Vector3 = (_path[0] as Vector3) - p
+	stride = 1.7
+	var step := stride * dt
+	if v.length() <= step:
+		post.at = _path[0]
+		_path.pop_front()
+	else:
+		post.at = p + v.normalized() * step
+	if G.flat(v).length() > 0.05:
+		post.yaw = lerp_angle(float(post.yaw), atan2(-v.x, -v.z), 1.0 - exp(-dt * 9.0))
+	q.state = "walk"
+	return false
+
+
 func _station() -> Dictionary:
 	var at := Vector3.ZERO
 	var yaw := 0.0

@@ -7,7 +7,7 @@ const PLANS: Dictionary = {
 	"longboat": {"l": 9.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.6], "masts": [[0.10, 7.0, 1]]},
 	"fluyt": {"l": 22.0, "k": 8.0, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.45, true], [9.0, 0.0, false]], "decks": [1.4, 3.3, 5.3], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.0, 1]], "cabin": true},
 	"indiaman": {"name": "indiaman", "zones": [[-0.20, 8.36, true], [0.17, 7.05, false], [0.355, 8.36, true], [9.0, 6.9, false]], "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [1.7, 3.9, 6.1, 8.2], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
-	"dinghy": {"l": 5.0, "k": 1.4, "bow": 0.0, "stern": 0.0, "decks": [0.42], "masts": []},
+	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 3},
 	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.25, "stern": 0.3, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
 	"brig": {"l": 17.0, "k": 5.6, "bow": 0.3, "stern": 0.5, "decks": [1.6], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.0, 2], [-0.16, 13.0, 2]], "cabin": true},
 	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
@@ -21,7 +21,7 @@ static func parts(name: String, stage := 3) -> Array:
 	var c: Dictionary = PLANS[name]
 	var out := []
 	var w := Yard.rib_half(c.k)
-	var h := Yard.rib_tall(c.k)
+	var h := 0.44 + 0.20 * float(c.k) if int(c.get("hull", 0)) == 4 else Yard.rib_tall(c.k)
 	var L := float(c.l)
 	var s := Yard.Ship.new()
 	s.rid = Rig.fresh()
@@ -30,7 +30,7 @@ static func parts(name: String, stage := 3) -> Array:
 	s.keel.data.prow = snappedf(float(s.keel.data.rise) + (0.35 if c.has("beak") else float(c.bow)), 0.01)
 	s.keel.data.bow = int(c.get("round", 0))
 	out.append(s.keel)
-	var gap := 1.0 if L < 9.0 else 1.5
+	var gap := float(c.get("gap", 1.0 if L < 9.0 else 1.5))
 	var a := -L * 0.5 + 0.25
 	var b := Yard.nose(s)
 	var n := maxi(3, roundi((b - a) / gap))
@@ -165,6 +165,9 @@ static func parts(name: String, stage := 3) -> Array:
 	if c.has("figure"):
 		var q := Fittings.plan_figure(s, c.figure)
 		out.append(_piece(c.figure, q.xf, q.size, q.data))
+	if c.has("rows"):
+		_oared(out, s, int(c.rows))
+		return out
 	if L > 8.0:
 		for side: float in [1.0, -1.0] if L > 13.0 else [1.0]:
 			var at := Machine.edge(out, s, L * 0.30, side)
@@ -207,6 +210,27 @@ static func parts(name: String, stage := 3) -> Array:
 	if L > 16.0:
 		_colors(out, s, c)
 	return out
+
+
+## Гребная шлюпка: банки, уключины, вёсла, решётка в носу и руль с румпелем. Штурвала нет.
+static func _oared(out: Array, s: Yard.Ship, n: int) -> void:
+	var put := func(item: String, r: Dictionary) -> void:
+		if r.has("data"):
+			var p := _piece(item, r.xf, r.size, r.data)
+			out.append(p)
+			s.other.append(p)
+	for i in n + 1:
+		put.call("plank", Rowing.plan_thwart(s, Vector3(0.95 - i * 0.95, 0, 0)))
+	for i in n:
+		put.call("log", Rowing.plan_lock(s, Vector3(0.95 - i * 0.95 - 0.3, 0, 0)))
+		put.call("oars", Rowing.plan_oars(s, Vector3(0.95 - i * 0.95 - 0.3, 0, 0)))
+	var o := Rowing.spot(s, s.len() * 0.5 - 0.95)
+	if not o.is_empty():
+		out.append(_piece("hatchnet", Transform3D(Basis.IDENTITY, Vector3(s.len() * 0.5 - 0.98, Shaped.KEEL.x * 0.5 + float(o.seat) - 0.02, 0)), Vector3(0.62, 0.05, float(o["in"]) * 1.5), {"form": "grate", "keel": s.rid, "x": s.len() * 0.5 - 0.95, "y": float(o.seat)}))
+	var q := Yard._plan_rudder(s, Vector3.ZERO)
+	if q.has("data"):
+		q.data.rid = Rig.fresh()
+		out.append(_piece("rudder", q.xf, q.size, q.data))
 
 
 static func _piece(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> Build.Piece:

@@ -37,6 +37,9 @@ var team: Array[Creature] = []  # запряжённые звери
 var _team_say := 0
 var _anchor := false
 var _steer := 0.0
+var rows: Array[Rowing] = []  # пары вёсел
+var held := false  # вытащили на берег
+var row_power := 0.0  # -1..1: как гребут сейчас
 var _paddle := 0.0
 var _paddle_dir := Vector3.ZERO
 var _tick := 0.0
@@ -241,7 +244,11 @@ func _shape(p: Build.Piece) -> void:
 	if p.data.get("form", "") == "mech":
 		p.node = Machine.make(p)
 		add_child(p.node)
-	if p.fix in ["lamp", "lashed"]:
+	elif p.data.get("form", "") == "oars":
+		p.node = Rowing.make(p)
+		add_child(p.node)
+		rows.append(p.node)
+	if p.fix in ["lamp", "lashed", "sling"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
 
@@ -482,6 +489,7 @@ static func side_of(d: Vector3) -> String:
 
 ## Скатить судно в воду, где бы оно ни стояло: едет по земле само, как по каткам, пока не всплывёт.
 func go_water(slip := false) -> void:
+	held = false
 	if hauling or _afloat:
 		return
 	var w := water_near(HAUL + _len * 0.5)
@@ -564,6 +572,7 @@ func near_slip() -> Build.Piece:
 
 ## Вытянуть из воды на стапель: судно едет по полозьям кормой или носом вверх и становится постройкой.
 func haul_out() -> void:
+	held = false
 	var s := near_slip()
 	if s == null:
 		return
@@ -608,6 +617,7 @@ func haul_out() -> void:
 
 ## Снова сделать неподвижной постройкой - на верфи так удобнее чинить.
 func dock() -> void:
+	held = false
 	if absf(global_basis.y.y) < 0.9:
 		G.say("Судно лежит на боку", "bad")
 		return
@@ -758,7 +768,7 @@ func _redraw() -> void:
 	var hewn := {}
 	var forms := {}
 	for p in parts:
-		if Rig.soft(p) or p.fix == "lashed":
+		if Rig.soft(p) or p.fix in ["lashed", "sling"]:
 			continue
 		if Shaped.of(p.data):
 			if p.data.form == "rudder":
@@ -828,6 +838,10 @@ func link_rudder(q: Build.Piece, iron: bool) -> void:
 func helm_link() -> String:
 	if not _keeled:
 		return ""
+	if _rudder != null and _rudder.data.get("tiller", false):
+		return ""
+	if _rudder == null and not rows.is_empty():
+		return ""
 	if _rudder == null:
 		return "нет руля"
 	for q in rig.lines:
@@ -861,6 +875,11 @@ func _physics_process(dt: float) -> void:
 		if not tow.is_empty():
 			_slide_in(dt)
 		return
+	if held:
+		# Вытащена на берег: стоит ровно на подпорках, пока не потянут в воду.
+		freeze = true
+		_afloat = false
+		return
 	if freeze and not sunk:
 		freeze = false
 	_speed_in = linear_velocity
@@ -874,6 +893,8 @@ func _physics_process(dt: float) -> void:
 			physics_material_override = null
 		elif linear_velocity.length() < 0.6 and _slip > 25.0:
 			apply_central_force(_slip_dir * mass * 1.6)  # первые секунды подталкивает собственный вес, осевший на полозья
+	if not rows.is_empty():
+		_rowing(dt)
 	if _paddle > 0.0:
 		_paddle -= dt
 		if _afloat:
@@ -1352,6 +1373,7 @@ func _crash(shape: int, v: float, where: Vector3) -> void:
 
 
 func board(q: Build.Piece) -> void:
+	held = false
 	driven = true
 	freeze = false
 	var link := helm_link()
@@ -1363,6 +1385,9 @@ func board(q: Build.Piece) -> void:
 	G.player.sit(self, seat)
 	G.snd.ui("equip")
 	if _power() > 0.0 or _sail > 0.0 or not rig.spars.is_empty():
+		return
+	if not rows.is_empty():
+		G.say("За вёслами. Стик вперёд - грести, в стороны - поворот")
 		return
 	if not _wheels.is_empty() and not _afloat:
 		G.say("Повозку некому тянуть: запряги лошадь или корову")
@@ -1377,6 +1402,30 @@ func release() -> void:
 func drive(stick: Vector2, dt: float) -> void:
 	_steer = move_toward(_steer, stick.x, dt * 3.0)
 	throttle = move_toward(throttle, clampf(-stick.y, -0.5, 1.0), dt * 0.8)
+
+
+## Гребут: игрок за вёслами толкает лодку своей парой, поворачивает разной силой бортов и румпелем.
+func _rowing(dt: float) -> void:
+	rows = rows.filter(func(o: Rowing) -> bool: return is_instance_valid(o) and not o.is_queued_for_deletion())
+	var on := driven and _afloat and not moored and G.player.vehicle == self and G.player.energy > 1.0
+	row_power = move_toward(row_power, throttle if on else 0.0, dt * 2.0)
+	var turning := absf(_steer) > 0.15 and on
+	for i in rows.size():
+		rows[i].active = (absf(row_power) > 0.08 or turning) and i == 0
+	if not on:
+		return
+	if absf(row_power) > 0.05 or turning:
+		G.player.energy = maxf(0.0, G.player.energy - dt * 0.35)
+		var beat := 0.55 + 0.9 * maxf(0.0, -cos(Rowing.phase()))
+		apply_central_force(-global_basis.z * row_power * (250.0 + mass * 0.42) * beat)
+		apply_torque(Vector3.UP * -_steer * (mass * _len * 0.55 + 160.0) * beat)
+		if sin(Rowing.phase()) > 0.97 and _splash <= 0.0:
+			_splash = 1.0
+			G.snd.any("splash", 3, global_position, -13.0)
+		_splash -= dt
+
+
+var _splash := 0.0
 
 
 func paddle(dir: Vector3) -> void:
@@ -1418,7 +1467,7 @@ func save() -> Dictionary:
 		if p.nailed:
 			x.nail = true
 		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1)])
-	return {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "sunk": sunk, "folk": folk,  "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
+	return {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "held": held, "sunk": sunk, "folk": folk,  "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
 
 
 static func restore(d: Dictionary) -> void:
@@ -1439,5 +1488,6 @@ static func restore(d: Dictionary) -> void:
 		v.bilge.rooms[i].water = float(wet[i]) if i < wet.size() else float(d.water) * float(v.bilge.rooms[i].room) / maxf(v._room, 0.01) if wet.is_empty() else 0.0
 	v.bilge.total(v)
 	v.moored = d.moored
+	v.held = d.get("held", false)
 	v.sunk = d.sunk
 	v.folk = d.get("folk", "")

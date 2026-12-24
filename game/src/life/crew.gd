@@ -213,10 +213,9 @@ func _fetching(q: Person) -> Array:
 	var home := store()
 	var kind := raw()
 	if kind == "log" and v.style != "tent" or v.style == "tent":
+		_logs.assign(_logs.filter(func(o: Variant) -> bool: return is_instance_valid(o)))
 		for b in _logs.duplicate():
-			if not is_instance_valid(b):
-				_logs.erase(b)
-			elif not _taken.has(b):
+			if not _taken.has(b):
 				_taken[b] = true
 				steps = [{"go": b.global_position, "r": 1.7, "do": "lift", "t": 1.0, "face": b.global_position, "carry": "", "fn": func() -> void:
 					_logs.erase(b)

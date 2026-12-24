@@ -14,7 +14,7 @@ const STYLE: Dictionary = {
 	"stilt": {"wall": "bamboo", "roof": "thatch", "cloth": [Color("d9653a"), Color("3f8a6a"), Color("e2c15a"), Color("8a3a5a"), Color("4a6a9a")], "skin": Color(0.80, 0.63, 0.48), "crop": ["rice", "tea", "corn"], "sell": ["bamboo", "rice", "tea", "banana", "fish_smoked", "medicine"], "buy": ["ingot_iron", "salt", "glass"], "pet": "chicken"},
 	"tent": {"wall": "tent", "roof": "", "cloth": [Color("8a6a4c"), Color("c9b08a"), Color("6a5444"), Color("a4553a"), Color("d8d0c0")], "skin": Color(0.90, 0.76, 0.64), "crop": ["cabbage"], "sell": ["hide", "coat_fur", "meat_smoked", "bone", "fat", "hat_fur"], "buy": ["firewood", "grain", "tea"], "pet": "dog"},
 }
-const PRICE: Dictionary = {"log": 4, "plank": 1, "hide": 5, "leather": 9, "honey": 8, "bread": 5, "rope": 2, "salt": 4, "glass": 7, "block": 2, "coal": 3, "ore_iron": 6, "ore_copper": 4, "ore_tin": 5, "ore_gold": 22, "cheese": 9, "wool": 4, "mortar": 2, "cloth": 9, "adobe": 1, "brick": 1, "cotton": 3, "melon": 5, "sand": 1, "pot": 4, "bamboo": 1, "rice": 2, "tea": 4, "banana": 2, "medicine": 30, "coat_fur": 60, "hat_fur": 18, "bone": 2, "fat": 3, "firewood": 1, "grain": 1, "ingot_iron": 14, "ingot_copper": 9, "ingot_bronze": 13, "ingot_tin": 9, "ingot_steel": 34, "ingot_gold": 60, "crystal": 18, "map": 15, "book": 14, "lantern": 34, "musket": 190, "gunpowder": 5, "bullet": 1, "arrow": 1, "bow": 20, "compass": 40, "spyglass": 60, "saddle": 48, "nails": 1, "stick": 0, "stone": 0, "dirt": 0, "fiber": 0, "gravel": 0, "clay": 1, "feather": 1, "meat": 4, "meat_cooked": 6, "meat_smoked": 6, "fish_smoked": 6, "bucket_water": 3, "window": 20, "door": 9, "brick_raw": 0, "berries": 1, "coin": 1}
+const PRICE: Dictionary = {"shell": 1, "beads": 12, "log": 4, "plank": 1, "hide": 5, "leather": 9, "honey": 8, "bread": 5, "rope": 2, "salt": 4, "glass": 7, "block": 2, "coal": 3, "ore_iron": 6, "ore_copper": 4, "ore_tin": 5, "ore_gold": 22, "cheese": 9, "wool": 4, "mortar": 2, "cloth": 9, "adobe": 1, "brick": 1, "cotton": 3, "melon": 5, "sand": 1, "pot": 4, "bamboo": 1, "rice": 2, "tea": 4, "banana": 2, "medicine": 30, "coat_fur": 60, "hat_fur": 18, "bone": 2, "fat": 3, "firewood": 1, "grain": 1, "ingot_iron": 14, "ingot_copper": 9, "ingot_bronze": 13, "ingot_tin": 9, "ingot_steel": 34, "ingot_gold": 60, "crystal": 18, "map": 15, "book": 14, "lantern": 34, "musket": 190, "gunpowder": 5, "bullet": 1, "arrow": 1, "bow": 20, "compass": 40, "spyglass": 60, "saddle": 48, "nails": 1, "stick": 0, "stone": 0, "dirt": 0, "fiber": 0, "gravel": 0, "clay": 1, "feather": 1, "meat": 4, "meat_cooked": 6, "meat_smoked": 6, "fish_smoked": 6, "bucket_water": 3, "window": 20, "door": 9, "brick_raw": 0, "berries": 1, "coin": 1}
 const KNOW: Dictionary = {"brick": "обжигать кирпич", "glass": "делать окна со стеклом", "iron": "плавить железо", "ship": "строить корабли", "tiles": "крыть черепицей", "lamp": "делать фонари"}
 
 var villages: Dictionary = {}  # "x,z" -> данные
@@ -207,23 +207,25 @@ func _process(dt: float) -> void:
 	var p := G.player.global_position
 	G.game.explore()
 	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
-	for dx in range(-1, 2):
-		for dz in range(-1, 2):
-			var v := site(c + Vector2i(dx, dz))
-			if v.is_empty():
-				continue
-			var d := G.flat(v.p).distance_to(G.flat(p))
-			if d < 115.0 and not v.get("ready", false):
-				_found_step(v)
-			if d < 62.0 and not _live.has(v.id):
-				_enter(v)
-			elif d > 95.0 and _live.has(v.id):
-				_leave(v)
-			if d < 40.0 and not v.seen:
-				v.seen = true
-				G.say("%s: здесь живут люди" % v.name, "ok")
-				G.snd.ui("learn")
-				G.hud.tips.did("village")
+	for i in 18:
+		# В каждой клетке бывает и вторая деревня, у реки.
+		if i >= 9 and G.rules < 3:
+			break
+		var v := site(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i >= 9)
+		if v.is_empty():
+			continue
+		var d := G.flat(v.p).distance_to(G.flat(p))
+		if d < 115.0 and not v.get("ready", false):
+			_found_step(v)
+		if d < 62.0 and not _live.has(v.id):
+			_enter(v)
+		elif d > 95.0 and _live.has(v.id):
+			_leave(v)
+		if d < 40.0 and not v.seen:
+			v.seen = true
+			G.say("%s: здесь живут люди" % v.name, "ok")
+			G.snd.ui("learn")
+			G.hud.tips.did("village")
 	for k: String in _live:
 		_grow(villages[k])
 
@@ -295,7 +297,11 @@ func _grow(v: Dictionary) -> void:
 	if v.has("tear"):
 		_tear(v)
 		return
-	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and v.work > 1.2 and v.done.size() < 46:
+	if G.rng.randf() < 0.2:
+		_ruins(v)
+		if v.has("tear"):
+			return
+	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and (v.work > 1.2 and v.done.size() < 46 or v.work > 0.15 and _lost(v) >= 0):
 		v.work = 0.0
 		_start_next(v)
 		if v.get("crew") and not (v.queue as Array).is_empty():
@@ -316,6 +322,114 @@ func _grow(v: Dictionary) -> void:
 		_hearths(v)
 	if G.rng.randf() < 0.05:
 		_people(v)
+
+
+## Стены дома на этом участке.
+func _walls(at: Vector3) -> Array[int]:
+	var out: Array[int] = []
+	for id in G.build.structure.near(at + Vector3(0, 1.2, 0), 5.2):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.folk > 0 and G.flat(q.xf.origin - at).length() < 4.5 and not (q.item == "block" and q.size.x > 3.0):
+			out.append(id)
+	return out
+
+
+func _lost(v: Dictionary) -> int:
+	for k: String in v.get("lost", {}):
+		return int(k)
+	return -1
+
+
+## Сгорел или развален чей-то дом: развалины разбирают, семья перебирается в гамак или шалаш, потом дом ставят заново.
+func _ruins(v: Dictionary) -> void:
+	var whole: Dictionary = v.get_or_add("whole", {})
+	var lost: Dictionary = v.get_or_add("lost", {})
+	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
+		if not v.done[i] in ["house", "rich"] or lost.has(str(i)):
+			continue
+		var at := G.vec(v.plots[i])
+		if v.has("site") and G.flat((v.site as Vector3) - at).length() < 3.0 or i == v.done.size() - 1 and not (v.queue as Array).is_empty():
+			continue  # его сейчас строят
+		var ids := _walls(at)
+		var was := int(whole.get(str(i), 0))
+		if ids.size() >= was:
+			whole[str(i)] = ids.size()
+			continue
+		if was < 5 or ids.size() > was * 0.45:
+			continue
+		var r := _refuge(v, at)
+		lost[str(i)] = r
+		whole.erase(str(i))
+		ids.sort_custom(func(a: int, b: int) -> bool: return (G.build.parts[a] as Build.Piece).xf.origin.y > (G.build.parts[b] as Build.Piece).xf.origin.y)
+		if not ids.is_empty():
+			v.tear = ids
+		for q in people:
+			if is_instance_valid(q) and q.village == v and G.flat(q.home - at).length() < 1.0:
+				q.home = G.vec(r.at) + Vector3(0, 0.3, 0)
+				q._get_up()
+				if q.state == "sleep":
+					q.state = "idle"
+		G.say("%s: семья осталась без дома. Пока живут в %s, развалины разберут и построят новый" % [v.name, "гамаках" if r.kind == "hammock" else "шалаше"], "bad")
+		return
+
+
+## Временное жильё рядом с участком: {at, beds, kind}.
+func _refuge(v: Dictionary, at: Vector3) -> Dictionary:
+	var beds := []
+	var near := Berth.pairs(at, 15.0).filter(func(q: Dictionary) -> bool: return G.flat((q.xf.origin as Vector3) - at).length() > 5.4)
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.xf.origin as Vector3).distance_to(at) < (b.xf.origin as Vector3).distance_to(at))
+	for q: Dictionary in near:
+		if beds.size() < 3 and (beds.is_empty() or G.flat(G.arr_xf(beds[0]).origin - (q.xf.origin as Vector3)).length() < 9.0) and not beds.any(func(o: Array) -> bool: return G.arr_xf(o).origin.distance_to(q.xf.origin) < 1.5):
+			var data: Dictionary = q.data.duplicate()
+			data.folk = 1
+			var id := G.build.add("hammock", q.xf, q.size, data, true)
+			beds.append(G.xf_arr(Berth.lie(G.build.parts[id])))
+	if beds.size() > 1:
+		return {"at": G.arr(G.arr_xf(beds[0]).origin), "beds": beds, "kind": "hammock"}
+	var best: Vector3 = v.fire + Vector3(5.0, 0, 0)
+	var bs := 1e9
+	for i in 32:
+		var a := i * TAU / 16.0
+		var p := at + Vector3(cos(a), 0, sin(a)) * (7.0 if i < 16 else 9.5)
+		p.y = G.world.top(p.x, p.z)
+		if G.world.water_level(p.x, p.z) > -900.0 or absf(p.y - G.world.top(p.x + 1.3, p.z)) + absf(p.y - G.world.top(p.x, p.z + 1.3)) > 0.7:
+			continue
+		var c := G.build.structure.near(p, 2.4).size() * 10.0 + p.distance_to(v.fire) * 0.3
+		if c < bs:
+			bs = c
+			best = p
+	best.y = G.world.top(best.x, best.z)
+	var b := Transform3D(Basis(Vector3.UP, atan2(best.x - v.fire.x, best.z - v.fire.z)), best)
+	Trek.shelter(b, {"nail": true, "folk": 1})
+	for x: float in [-0.75, 0.75]:
+		var o := b * Vector3(x, 0.09, 0)
+		o.y = G.world.top(o.x, o.z) + 0.07
+		var id := G.build.add("bedroll", Transform3D(b.basis, o), Items.get_def("bedroll").part.size, {"folk": 1}, true)
+		beds.append(G.xf_arr(Berth.lie(G.build.parts[id])))
+	return {"at": G.arr(best), "beds": beds, "kind": "hut"}
+
+
+## Новый дом готов: временное жильё убирают, семья въезжает.
+func _moved_in(v: Dictionary) -> void:
+	var i := int(v.fix)
+	v.erase("fix")
+	var r: Dictionary = (v.get("lost", {}) as Dictionary).get(str(i), {})
+	(v.get("lost", {}) as Dictionary).erase(str(i))
+	if r.is_empty():
+		return
+	var at := G.vec(r.at)
+	G.build.lifting = true
+	for id in G.build.structure.near(at, 9.5):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.folk > 0 and (p.item == "hammock" or r.kind == "hut" and p.item in ["bedroll", "stick", "bough_fir"] and G.flat(p.xf.origin - at).length() < 2.6):
+			G.build.remove(id)
+	G.build.lifting = false
+	for q in people:
+		if is_instance_valid(q) and q.village == v and G.flat(q.home - at).length() < 1.2:
+			q.home = G.vec(v.plots[i]) + Vector3(0, 0.4, 0)
+			q._get_up()
+	if _live.has(v.id):
+		G.say("%s: новый дом готов, семья въехала" % v.name, "ok")
 
 
 func _close(v: Dictionary) -> void:
@@ -383,6 +497,8 @@ func built(v: Dictionary) -> void:
 	if (v.done as Array).is_empty():
 		return
 	v.erase("site")
+	if v.has("fix"):
+		_moved_in(v)
 	if v.done[-1] in ["house", "rich"]:
 		v.pop = mini(homes(v) * 3, int(v.pop) + 1)
 		_people(v)
@@ -393,6 +509,8 @@ const GIFT := 10.0  # столько брёвен нужно подарить н
 
 
 func _next_kind(v: Dictionary) -> String:
+	if _lost(v) >= 0:
+		return "rebuild"
 	if v.get("extra", false) and (v.done as Array).size() > 1:
 		v.extra = false
 		v.gift = float(v.gift) - GIFT
@@ -626,7 +744,12 @@ func _start_next(v: Dictionary) -> void:
 	if k == "pier" or FLEET.has(k):
 		_water_work(v, k)
 		return
-	if k in ["annex", "rebuild"]:
+	var again := _lost(v) if k == "rebuild" else -1
+	if again >= 0:
+		v.fix = again
+		k = v.done[again]
+		i = again
+	elif k in ["annex", "rebuild"]:
 		_renew(v, k)
 		return
 	if k == "wall":
@@ -639,7 +762,9 @@ func _start_next(v: Dictionary) -> void:
 	# Место: по кольцам вокруг огня, где ровнее.
 	var best := Vector3.INF
 	var bs := 1e9
-	for ring: float in ([10.5, 17.5, 25.0, 32.0] if k != "hall" else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []):
+	if again >= 0:
+		best = G.vec(v.plots[again])
+	for ring: float in [] if again >= 0 else ([10.5, 17.5, 25.0, 32.0] if k != "hall" else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []):
 		for q in 9:
 			var a: float = v.a0 + (q + (0.5 if ring > 15.0 and ring < 20.0 else 0.0)) * TAU / 9.0
 			var p := Vector3(v.p.x + cos(a) * ring, 0, v.p.z + sin(a) * ring)
@@ -1061,7 +1186,7 @@ func _people(v: Dictionary) -> void:
 	var homes_at := []
 	for i in v.done.size():
 		if v.done[i] in ["house", "rich"] and i < v.plots.size():
-			homes_at.append(G.vec(v.plots[i]))
+			homes_at.append(G.vec((v.get("lost", {}) as Dictionary).get(str(i), {}).get("at", v.plots[i])))
 	var roles: Array[String] = ["trader", "farmer", "builder", "hunter", "farmer", "smith", "fisher", "weaver", "builder"]
 	var cap: int = [5, 8, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 	for i in range(have, mini(int(v.pop), cap)):

@@ -198,7 +198,8 @@ func _ship_orders(ship: Vehicle) -> void:
 	_rows("Ход", [["Полный вперёд", _cmd.bind("go"), _s.go and _s.canvas > 0.9], ["Малый вперёд", _cmd.bind("slow"), _s.go and _s.canvas < 0.9], ["Лечь в дрейф", _cmd.bind("stop"), not _s.go and not ship.moored]])
 	_rows("Курс", [["Держать курс", _cmd.bind("hold")], ["Курс по взгляду", _cmd.bind("course")], ["Лево руля", _cmd.bind("left")], ["Право руля", _cmd.bind("right")]], 4)
 	_rows("", [["Поднять якорь" if ship.moored else "Отдать якорь", _cmd.bind("moor"), ship.moored], ["Обычный ход" if G.folk.seas.long else "Дальний ход", _cmd.bind("long"), G.folk.seas.long]])
-	_rows("Команда", [["По местам" if _s.alert == "all" else "Свистать всех наверх", _cmd.bind("all"), _s.alert == "all"], ["Оснастить мачты", _cmd.bind("rig"), _s.task == "rig"], ["Спустить шлюпки, на берег", _cmd.bind("shore")]])
+	_rows("Шлюпки", [["Сколотить шлюпку", _boat], ["Спустить шлюпки, на берег", _cmd.bind("shore")]], 2)
+	_rows("Команда", [["По местам" if _s.alert == "all" else "Свистать всех наверх", _cmd.bind("all"), _s.alert == "all"], ["Оснастить мачты", _cmd.bind("rig"), _s.task == "rig"]], 2)
 	_rows("Паруса", [["Все", _cmd.bind("full"), _s.canvas > 0.9], ["Половина", _cmd.bind("half"), _s.canvas > 0.1 and _s.canvas < 0.9], ["Убрать", _cmd.bind("furl"), _s.canvas < 0.1]])
 	if G.folk.fleet.crews().any(func(c: Squad) -> bool: return c != _s and c.vessel != null):
 		_rows("Груз между судами, шлюпкой", [["Отвезти на другое судно...", func() -> void:
@@ -207,6 +208,16 @@ func _ship_orders(ship: Vehicle) -> void:
 			_page = "bring"
 			_show()]], 2)
 	_rows("Бой", [["Отбой" if _s.alert == "guns" else "К орудиям", _cmd.bind("guns"), _s.alert == "guns"], ["Огонь!", _fire]])
+
+
+func _boat() -> void:
+	var r := _s.build_boat()
+	_say(r, "ok" if r.begins_with("Ш") and not r.begins_with("Шлюпку") or r.begins_with("Ско") else "bad")
+
+
+func _tug(out: bool) -> void:
+	var r := Tug.start(_s, out)
+	_say(r, "ok" if r.begins_with("Заводим") else "bad")
 
 
 ## Приказы сразу всем судам.
@@ -289,6 +300,7 @@ func _land_orders(ship: Vehicle) -> void:
 		_show()], ["Киль под судно...", func() -> void:
 		_page = "big"
 		_show()]])
+	_rows("Лодка", [["Построить шлюпку", _boat], ["Вытащить на берег", func() -> void: _tug(true)], ["Спустить на воду", func() -> void: _tug(false)]])
 	_rows("Корпус на стапеле", [["Шпангоуты", _order.bind("ribs")], ["Обшивка", _order.bind("skin")], ["Палуба", _order.bind("deck")], ["Чистить днище", _order.bind("scrape")]])
 	_rows("Запас", [["Забрать себе", _take], ["Отдать из рюкзака", _give]])
 	if _s.sea and ship:

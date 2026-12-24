@@ -1,0 +1,564 @@
+class_name Berth
+## Жизнь команды под палубой: гамаки между брусьями набора, лежанки, столы с мисками и каюты, куда матросам хода нет.
+
+const HANG := 1.28  # на какой высоте висит гамак над палубой
+const BODY := 0.34
+const DAY_MEAL := 14.0  # сколько едят, с
+
+static var _was: Dictionary = {}  # судно -> [деталей, настилы]
+
+
+# --- устройство судна
+
+
+## Настилы судна снизу вверх: {y, above, wide: {клетка вдоль: [x0, x1]}, walls: [z], guns}.
+static func levels(v: Vehicle) -> Array:
+	var was: Array = _was.get(v.get_instance_id(), [])
+	if not was.is_empty() and int(was[0]) == v.parts.size():
+		return was[1]
+	var by := {}
+	for p in v.parts:
+		var form: String = p.data.get("form", "")
+		if form != "deck" and not (form == "" and p.fix == "" and p.item in ["plank", "plank_dark"] and p.xf.basis.y.y > 0.95):
+			continue
+		var pts := PackedVector3Array()
+		var e: Array = p.data.get("e", [])
+		for i in e.size() / 3:
+			pts.append(p.xf * Vector3(e[i * 3], e[i * 3 + 1], e[i * 3 + 2]))
+		if pts.is_empty():
+			var h := p.size * 0.5
+			for q: Vector3 in [Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3(h.x, h.y, -h.z)]:
+				pts.append(p.xf * q)
+		var y := p.xf.origin.y
+		var key := roundi(y / 0.35)
+		for k: int in [key, key - 1, key + 1]:
+			if by.has(k) and absf(float(by[k].y) - y) < 0.45:
+				key = k
+				break
+		if not by.has(key):
+			by[key] = {"y": y, "n": 0, "wide": {}, "walls": [], "guns": 0, "above": 1e9}
+		var l: Dictionary = by[key]
+		l.n = int(l.n) + 1
+		l.y = maxf(float(l.y), y)
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
+		for q in pts:
+			lo = lo.min(q)
+			hi = hi.max(q)
+		for c in range(floori(lo.z / 0.25), ceili(hi.z / 0.25)):
+			var w: Array = l.wide.get(c, [0.0, 0.0])
+			l.wide[c] = [minf(w[0], lo.x), maxf(w[1], hi.x)]
+	var out: Array = by.values().filter(func(l: Dictionary) -> bool: return int(l.n) >= 5)
+	if out.is_empty():
+		out = by.values()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.y) < float(b.y))
+	for i in out.size():
+		out[i].y = float(out[i].y) + Shaped.THICK * 0.5
+		if i > 0:
+			out[i - 1].above = float(out[i].y) - Shaped.THICK
+	for l: Dictionary in out:
+		var rows := {}
+		for p in v.parts:
+			var o := p.xf.origin
+			if p.data.get("form", "") == "bulk":
+				if o.y - p.size.y * 0.5 < float(l.y) + 0.8 and o.y + p.size.y * 0.5 > float(l.y) + 0.8:
+					l.walls.append(o.z)
+			elif (p.item == "cannon" or p.data.has("gun")) and absf(o.y - float(l.y) - 0.5) < 1.0:
+				l.guns = int(l.guns) + 1
+			elif p.fix == "" and p.item in ["plank", "plank_dark"] and p.data.get("form", "") == "" and absf(p.xf.basis.y.z) > 0.9 and o.y > float(l.y) + 0.2 and o.y < float(l.y) + 2.4:
+				var k := roundi(o.z / 0.2)
+				rows[k] = float(rows.get(k, 0.0)) + p.size.z
+		for k: int in rows:
+			if rows[k] > 0.9:
+				l.walls.append(k * 0.2)
+		l.walls.sort()
+	if _was.size() > 12:
+		_was.clear()
+	_was[v.get_instance_id()] = [v.parts.size(), out]
+	return out
+
+
+static func level_at(v: Vehicle, y: float) -> Dictionary:
+	var best := {}
+	for l: Dictionary in levels(v):
+		if best.is_empty() or absf(float(l.y) - y) < absf(float(best.y) - y):
+			best = l
+	return best
+
+
+## Полуширина настила на отрезке вдоль судна: [слева, справа].
+static func breadth(l: Dictionary, z0: float, z1: float) -> Array:
+	var x0 := -1e9
+	var x1 := 1e9
+	for c in range(floori(z0 / 0.25), ceili(z1 / 0.25)):
+		var w: Array = l.wide.get(c, [0.0, 0.0])
+		x0 = maxf(x0, w[0])
+		x1 = minf(x1, w[1])
+	return [x0, x1]
+
+
+## Помещение между переборками: [от, до] вдоль судна.
+static func room(l: Dictionary, z: float) -> Array:
+	var a := -1e9
+	var b := 1e9
+	for w: float in l.walls:
+		if w <= z:
+			a = maxf(a, w)
+		else:
+			b = minf(b, w)
+	if a < -1e8 and b > 1e8:
+		return [z - 1.7, z + 1.7]  # переборок нет: угол вокруг кровати
+	return [a, b]
+
+
+# --- каюты
+
+
+static func beds(v: Vehicle) -> Array:
+	return v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "bed")
+
+
+## Игрок поспал здесь - это его каюта. Прежняя на этом судне освобождается.
+static func claim(q: Build.Piece) -> void:
+	if q == null or q.v == null or q.item != "bed":
+		return
+	for p: Build.Piece in beds(q.v):
+		if p.data.get("own", "") == "me" and not is_same(p.data, q.data):
+			p.data.erase("own")
+	if q.data.get("own", "") != "me":
+		q.data.own = "me"
+		G.say("Теперь это твоя каюта: команда сюда не заходит", "ok")
+
+
+## Кровать капитана: первая свободная от игрока.
+static func cap_bed(v: Vehicle) -> Build.Piece:
+	var free: Build.Piece = null
+	for p: Build.Piece in beds(v):
+		if p.data.get("own", "") == "cap":
+			return p
+		if p.data.get("own", "") == "" and free == null:
+			free = p
+	if free:
+		free.data.own = "cap"
+	return free
+
+
+## Чужая каюта: матросу сюда нельзя.
+static func private(v: Vehicle, at: Vector3) -> bool:
+	var l := level_at(v, at.y)
+	for p: Build.Piece in beds(v):
+		if p.data.get("own", "") == "" or not is_same(level_at(v, p.xf.origin.y), l):
+			continue
+		var r := room(l, p.xf.origin.z)
+		if at.z > float(r[0]) - 0.1 and at.z < float(r[1]) + 0.1:
+			return true
+	return false
+
+
+# --- где жить
+
+
+## Настил для команды: под палубой, но над трюмом, лучше всего с пушками. Нет такого - нос или корма трюма.
+static func quarters(v: Vehicle) -> Dictionary:
+	var best := {}
+	var bs := -1e9
+	var all := levels(v)
+	for i in all.size():
+		var l: Dictionary = all[i]
+		var tall := float(l.above) - float(l.y)
+		if tall < 1.35 or tall > 4.5:
+			continue
+		var under := 0
+		for k: int in l.wide:
+			under += 1 if all.any(func(o: Dictionary) -> bool: return float(o.y) > float(l.y) + 1.2 and o.wide.has(k)) else 0
+		if under < 10:
+			continue
+		var c := under * 0.1 + (4.0 if int(l.guns) > 0 else 0.0) + (3.0 if i > 0 else 0.0)
+		if c > bs:
+			bs = c
+			best = l
+	return best
+
+
+## Вся обстановка на столько людей: гамаки, лежанки и столы. Зависит только от самого судна, поэтому не скачет.
+static func plan(v: Vehicle, n: int) -> Dictionary:
+	var out := {"beds": [], "tables": []}
+	var l := quarters(v)
+	if l.is_empty() or n <= 0:
+		return out
+	var y := float(l.y)
+	var tall := float(l.above) - y
+	var shun := []
+	var ribs: Array[float] = []
+	var cross: Array[float] = []
+	var posts := []
+	for p in v.parts:
+		var o := p.xf.origin
+		if p.data.get("form", "") == "rib":
+			ribs.append(o.z)
+		elif p.data.get("beam", "") == "cross" and absf(o.y - float(l.above)) < 0.5:
+			cross.append(o.z)
+		elif p.data.get("beam", "") == "post" and o.y + p.size.x * 0.5 > y + 1.5:
+			posts.append(o)
+		elif p.item == "mast":
+			shun.append([Vector2(o.x, o.z), 0.35])
+		elif absf(o.y - y - 0.5) < 1.1 and not p.data.has("berth"):
+			if p.item == "cannon":
+				shun.append([Vector2(o.x, o.z), -1.0])
+			elif p.data.get("form", "") == "galley" or p.fix in ["helm", "table", "bed", "ladder", "pump", "chest", "barrel", "bench", "sit", "workbench"]:
+				shun.append([Vector2(o.x, o.z), maxf(p.size.x, p.size.z) * 0.5 + 0.25])
+	var clear := func(a: Vector2, r: float, guns: bool) -> bool:
+		for s: Array in shun:
+			var d := float(s[1])
+			if d < 0.0:
+				d = 0.8 if guns else -1e9
+			if a.distance_to(s[0]) < d + r:
+				return false
+		return true
+	var all := levels(v)
+	var roofed := func(x: float, z0: float, z1: float) -> bool:
+		# Не под открытым небом: над этим местом должна лежать палуба.
+		for z: float in [z0, (z0 + z1) * 0.5, z1]:
+			var hit := false
+			for o: Dictionary in all:
+				if float(o.y) > y + 1.2:
+					var w: Array = o.wide.get(floori(z / 0.25), [0.0, 0.0])
+					hit = hit or x > float(w[0]) - 0.2 and x < float(w[1]) + 0.2 and float(w[1]) - float(w[0]) > 0.5
+			if not hit:
+				return false
+		return true
+	var free := func(z0: float, z1: float) -> bool:
+		for w: float in l.walls:
+			if w > z0 - 0.35 and w < z1 + 0.35:
+				return false
+		return not private(v, Vector3(0, y, z0)) and not private(v, Vector3(0, y, z1))
+	# Столы ставят первыми: у борта, проход остаётся.
+	var z := float((l.wide.keys() as Array).min()) * 0.25 + 1.0
+	var end := float((l.wide.keys() as Array).max()) * 0.25 - 1.0
+	var spots := []
+	while z < end:
+		var w := breadth(l, z - 0.8, z + 0.8)
+		for side: float in [-1.0, 1.0]:
+			var half := (float(w[1]) if side > 0.0 else -float(w[0])) - 0.12
+			var both := half > 2.35
+			var x := 0.95 + 0.62 if both else half - 0.42
+			if x < 0.75:
+				continue
+			var at := Vector2(x * side, z)
+			if free.call(z - 0.8, z + 0.8) and roofed.call(at.x, z - 0.8, z + 0.8) and clear.call(at, 0.75, true):
+				spots.append({"at": Vector3(at.x, y, z), "side": side, "both": both, "c": absf(z)})
+		z += 0.5
+	spots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.c) < float(b.c))
+	var want := ceili(n / 6.0)
+	for s: Dictionary in spots:
+		if out.tables.size() >= want:
+			break
+		if (out.tables as Array).any(func(o: Dictionary) -> bool: return (o.at as Vector3).distance_to(s.at) < 2.0):
+			continue
+		out.tables.append(s)
+	for s: Dictionary in out.tables:
+		shun.append([Vector2(s.at.x, s.at.z), 0.9])
+	# Гамаки: от бруса до бруса вдоль судна, рядами от борта к проходу.
+	ribs.sort()
+	cross.sort()
+	if tall >= 1.55:
+		var high := y + minf(HANG, tall - 0.62)
+		for beams: bool in [true, false]:
+			var at: Array[float] = cross if beams else ribs
+			var i := 0
+			while i < at.size():
+				var j := i + 1
+				while j < at.size() and at[j] - at[i] < 2.05:
+					j += 1
+				if j >= at.size():
+					break
+				var z0 := at[i]
+				var z1 := at[j]
+				i = j
+				if z1 - z0 > 3.6 or not free.call(z0, z1):
+					continue
+				var w := breadth(l, z0, z1)
+				for side: float in [-1.0, 1.0]:
+					var half := float(w[1]) if side > 0.0 else -float(w[0])
+					var x := half - 0.50
+					var first := true
+					while x > 0.62 and (beams or first):
+						var c := Vector2(x * side, (z0 + z1) * 0.5)
+						if clear.call(c, 0.42, false) and roofed.call(c.x, z0, z1) and not (out.beds as Array).any(func(o: Dictionary) -> bool: return absf(o.xf.origin.x - c.x) < 0.7 and absf(o.xf.origin.z - c.y) < 2.2):
+							# Концы: к бимсу над головой или к шпангоуту у борта.
+							var top := minf(float(l.above) - 0.10, high + 0.75)
+							var ex := 0.0 if beams else (half - 0.08 - x) * side
+							out.beds.append({"kind": "hammock", "xf": Transform3D(Basis.IDENTITY, Vector3(c.x, high, c.y)), "ends": [ex, top - high, (z1 - z0) * 0.5], "row": half - x})
+						first = false
+						x -= 0.82
+	out.beds.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.row) * 3.0 + absf(a.xf.origin.z) * 0.2 < float(b.row) * 3.0 + absf(b.xf.origin.z) * 0.2)
+	if out.beds.size() > n:
+		out.beds.resize(n)
+	# Кому не хватило брусьев - лежанка на палубе у борта.
+	z = float((l.wide.keys() as Array).min()) * 0.25 + 1.2
+	while z < end and out.beds.size() < n:
+		var w := breadth(l, z - 0.95, z + 0.95)
+		for side: float in [-1.0, 1.0]:
+			var x := (float(w[1]) if side > 0.0 else -float(w[0])) - 0.55
+			if out.beds.size() < n and x > 0.6 and free.call(z - 0.9, z + 0.9) and roofed.call(x * side, z - 0.9, z + 0.9) and clear.call(Vector2(x * side, z), 0.6, true):
+				out.beds.append({"kind": "bedroll", "xf": Transform3D(Basis.IDENTITY, Vector3(x * side, y + 0.07, z)), "row": 9.0})
+		z += 2.0
+	return out
+
+
+static func _built(v: Vehicle, key: String) -> Build.Piece:
+	for p in v.parts:
+		if p.data.get("berth", "") == key:
+			return p
+	return null
+
+
+## Чего ещё нет: {key, title, need, put}. Пусто - всё обжито.
+static func missing(v: Vehicle, n: int) -> Dictionary:
+	var p := plan(v, n)
+	for i in p.beds.size():
+		var b: Dictionary = p.beds[i]
+		if _built(v, "b%d" % i) == null:
+			return {"title": "вешает гамак" if b.kind == "hammock" else "стелет лежанку", "at": b.xf.origin, "need": {}, "put": func() -> void:
+				var data := {"berth": "b%d" % i}
+				if b.has("ends"):
+					data.ends = b.ends
+				v.attach(b.kind, v.global_transform * (b.xf as Transform3D), Items.get_def(b.kind).part.size, data)}
+	for i in p.tables.size():
+		var t: Dictionary = p.tables[i]
+		if _built(v, "t%d" % i) == null:
+			return {"title": "сколачивает стол", "at": t.at, "need": {"plank": 6}, "put": func() -> void:
+				var b := Basis(Vector3.UP, PI * 0.5)
+				var s: Vector3 = Items.get_def("table").part.size
+				v.attach("table", v.global_transform * Transform3D(b, t.at + Vector3(0, s.y * 0.5, 0)), s, {"berth": "t%d" % i})
+				var h: Vector3 = Items.get_def("bench").part.size
+				for e: float in [-1.0, 1.0] if t.both else [-float(t.side)]:
+					v.attach("bench", v.global_transform * Transform3D(b, t.at + Vector3(e * 0.64, h.y * 0.5, 0)), h, {"berth": "c%d" % i})}
+	return {}
+
+
+## Место за столом: {at, yaw, bowl}. Пусто - столов нет.
+static func seat(v: Vehicle, k: int, n: int) -> Dictionary:
+	var p := plan(v, n)
+	var all := []
+	for i in p.tables.size():
+		if _built(v, "t%d" % i) == null:
+			continue
+		var t: Dictionary = p.tables[i]
+		for e: float in [-1.0, 1.0] if t.both else [-float(t.side)]:
+			for z: float in [0.0, -0.45, 0.45]:
+				# Сидят на лавке лицом к столу.
+				all.append({"at": t.at + Vector3(e * 0.66, 0.30, z), "yaw": PI * 0.5 * e, "bowl": t.at + Vector3(e * 0.22, 0.77, z)})
+	return all[k % all.size()] if not all.is_empty() else {}
+
+
+## Где спит: капитан - в каюте, остальные - по гамакам.
+static func bunk(v: Vehicle, k: int, n: int, captain: bool) -> Dictionary:
+	if captain:
+		var b := cap_bed(v)
+		if b:
+			return {"at": b.xf.origin + Vector3(0, b.size.y * 0.5 - 0.06, 0), "yaw": b.xf.basis.get_euler().y}
+	var p := _built(v, "b%d" % k)
+	if p == null or k >= n:
+		return {}
+	return {"at": p.xf.origin + Vector3(0, -0.10 if p.fix == "sling" else 0.02, 0), "yaw": p.xf.basis.get_euler().y}
+
+
+# --- ходьба по судну
+
+
+## Дорога по судну: вдоль прохода, между настилами - по трапу, чужие каюты - верхом.
+static func way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
+	var la := level_at(v, a.y)
+	var lb := level_at(v, b.y)
+	if la.is_empty() or is_same(la, lb) and Vector2(a.x - b.x, a.z - b.z).length() < 1.6:
+		return [b]
+	var lane := 0.42 if a.x + b.x >= 0.0 else -0.42
+	var out := [Vector3(lane, a.y, a.z)]
+	var at := a.z
+	var y := a.y
+	if is_same(la, lb):
+		var shut := false
+		var z := minf(a.z, b.z)
+		while z < maxf(a.z, b.z):
+			shut = shut or private(v, Vector3(0, a.y, z))
+			z += 0.4
+		if shut:
+			var all := levels(v)
+			var up: Dictionary = all[mini(all.size() - 1, all.find(la) + 1)]
+			out.append(Vector3(lane, float(up.y), a.z))
+			out.append(Vector3(lane, float(up.y), b.z))
+	else:
+		# Трап или люк, что ближе; нет ни того ни другого - у мачты.
+		var hatch := INF
+		for p in v.parts:
+			if p.item == "ladder" or p.data.get("form", "") == "grate":
+				if hatch == INF or absf(p.xf.origin.z - a.z) < absf(hatch - a.z):
+					hatch = p.xf.origin.z
+		at = hatch if hatch != INF else clampf((a.z + b.z) * 0.5, -v._len * 0.3, v._len * 0.3)
+		out.append(Vector3(lane, y, at))
+		out.append(Vector3(lane, b.y, at))
+	out.append(Vector3(lane, b.y, b.z))
+	out.append(b)
+	return out
+
+
+# --- гамак
+
+
+static func view(p: Build.Piece, parent: Node3D) -> void:
+	var s := Shaped.Soup.new()
+	soup(s, p.data.get("ends", [0.0, 0.55, 1.35]))
+	var n := MeshInstance3D.new()
+	n.mesh = Shaped.to_mesh(s)
+	n.material_override = G.mat("solid")
+	Shade.cast(n, true)
+	parent.add_child(n)
+
+
+## Полотнище провисает лодочкой, на концах собрано в пучок и подвязано к брусьям.
+static func soup(s: Shaped.Soup, ends: Array) -> void:
+	var ex := float(ends[0])
+	var up := float(ends[1])
+	var half := float(ends[2])
+	var len := minf(half - 0.08, 1.02)
+	const N := 8
+	const M := 6
+	var pts := []
+	for i in N + 1:
+		var u := float(i) / N * 2.0 - 1.0
+		var pinch := lerpf(0.36, 0.05, pow(absf(u), 5.0))
+		var y := -0.16 + 0.34 * pow(absf(u), 2.4)
+		var row := []
+		for j in M + 1:
+			var t := float(j) / M * 2.0 - 1.0
+			row.append(Vector3(t * pinch + ex * 0.4 * pow(absf(u), 3.0), y + absf(t) * absf(t) * lerpf(0.20, 0.03, pow(absf(u), 3.0)), u * len))
+		pts.append(row)
+	for i in N:
+		for j in M:
+			var a: Vector3 = pts[i][j]
+			var b: Vector3 = pts[i + 1][j]
+			var c: Vector3 = pts[i + 1][j + 1]
+			var d: Vector3 = pts[i][j + 1]
+			var col := Color("d9c9a3") if (j + 1) % 3 else Color("b98f63")
+			var nn := (b - a).cross(d - a).normalized()
+			if nn.y < 0.0:
+				nn = -nn
+			s.quad(a, b, c, d, nn, col, 0.0, a - nn)
+			s.quad(a - nn * 0.015, d - nn * 0.015, c - nn * 0.015, b - nn * 0.015, -nn, col * 0.86, 0.0, a + nn)
+	for e: float in [-1.0, 1.0]:
+		var tie := Vector3(ex, up, half * e)
+		for t: float in [-0.05, 0.0, 0.05]:
+			Props.bar(s, Vector3(ex * 0.4 + t, 0.19, len * e), tie, 0.012, 0.012, Shaped.ROPE)
+		# Петля вокруг бруса.
+		Props.bar(s, tie - Vector3(0.07, 0, 0), tie + Vector3(0.07, 0, 0), 0.03, 0.03, Shaped.ROPE)
+	# Свёрнутое одеяло в изголовье.
+	Props.bar(s, Vector3(-0.2, -0.02, -len * 0.62), Vector3(0.2, -0.02, -len * 0.62), 0.09, 0.07, Color("a4523f"))
+
+
+## Повесить гамак руками: на судне - к ближним брусьям, на суше - между двумя стойками или деревьями.
+static var _ghost: Array = ["", null]
+
+
+static func try_hang(hit: Dictionary, t: Build.Piece) -> Dictionary:
+	var q := hang_plan(hit, t)
+	var key := str(q.data.ends)
+	if _ghost[0] != key:
+		var s := Shaped.Soup.new()
+		soup(s, q.data.ends)
+		_ghost = [key, Shaped.to_mesh(s)]
+	q.mesh = _ghost[1]
+	return q
+
+
+static func hang_plan(hit: Dictionary, t: Build.Piece) -> Dictionary:
+	var at: Vector3 = hit.position
+	var bad := {"yard": true, "xf": Transform3D(Basis.IDENTITY, at + Vector3(0, 1.0, 0)), "size": Items.get_def("hammock").part.size, "data": {"ends": [0.0, 0.55, 1.35]}, "bad": "Гамаку нужны два бруса, стойки или дерева в двух-трёх шагах друг от друга", "target": t, "cost": 1, "why": ""}
+	if t and t.v:
+		var inv := t.v.global_transform.affine_inverse()
+		var q := inv * at
+		var l := level_at(t.v, q.y)
+		if l.is_empty() or float(l.above) > 1e8:
+			bad.bad = "Под открытым небом гамак не вешают: спустись под палубу"
+			return bad
+		var best := {}
+		for b: Dictionary in plan(t.v, 60).beds:
+			if b.kind == "hammock" and absf(b.xf.origin.y - float(l.y)) < 2.2 and not t.v.parts.any(func(o: Build.Piece) -> bool: return o.fix == "sling" and o.xf.origin.distance_to(b.xf.origin) < 0.6):
+				if best.is_empty() or b.xf.origin.distance_to(q) < best.xf.origin.distance_to(q):
+					best = b
+		if best.is_empty() or best.xf.origin.distance_to(q) > 2.6:
+			return bad
+		bad.xf = t.v.global_transform * (best.xf as Transform3D)
+		bad.data = {"ends": best.ends}
+		bad.bad = ""
+		bad.why = "Гамак между брусьями"
+		return bad
+	var best := {}
+	for q: Dictionary in pairs(at, 4.6):
+		if best.is_empty() or (q.xf.origin as Vector3).distance_to(at) < (best.xf.origin as Vector3).distance_to(at):
+			best = q
+	if not best.is_empty() and G.flat(best.xf.origin - at).length() < 2.4:
+		bad.xf = best.xf
+		bad.size = best.size
+		bad.data = best.data
+		bad.bad = ""
+		bad.why = "Гамак между деревьями" if best.data.has("tree") else "Гамак между стойками"
+	return bad
+
+
+## Все места под гамак у этой точки: пары деревьев, столбов или козелков в двух-четырёх метрах друг от друга.
+static func pairs(at: Vector3, far: float) -> Array:
+	var stand := []  # [место, высота, дерево]
+	for id in G.build.structure.near(at, far):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p == null:
+			continue
+		if p.item == "trestle":
+			stand.append([p.xf.origin, p.size.y, false])
+		elif p.fix == "" and p.item in ["log", "log_clean", "log_birch", "beam"] and absf(p.xf.basis.x.y) > 0.95 and p.size.x > 1.2:
+			stand.append([p.xf.origin, p.xf.origin.y + p.size.x * 0.5 - G.world.top(p.xf.origin.x, p.xf.origin.z), false])
+	var n := ceili(far / Flora.CELL)
+	for i in range(-n, n + 1):
+		for j in range(-n, n + 1):
+			for it: Dictionary in G.flora.items_of(Flora.cell(at) + Vector2i(i, j)):
+				var d: Dictionary = FloraDefs.LIST[it.k]
+				if d.t == "tree" and not it.get("young", false) and float(it.s) > 0.6 and G.flat((it.p as Vector3) - at).length() < far:
+					stand.append([it.p, 9.0, true])
+	var out := []
+	for i in stand.size():
+		for j in i:
+			var a: Vector3 = stand[i][0]
+			var b: Vector3 = stand[j][0]
+			var d := G.flat(a - b).length()
+			if d < 2.3 or d > 4.6:
+				continue
+			var top := minf(1.55, minf(float(stand[i][1]), float(stand[j][1])) - 0.08)
+			if top < 0.85:
+				continue
+			var ya := G.world.top(a.x, a.z)
+			var yb := G.world.top(b.x, b.z)
+			var mid := Vector3((a.x + b.x) * 0.5, 0, (a.z + b.z) * 0.5)
+			var g := G.world.top(mid.x, mid.z)
+			if absf(ya - yb) > 0.8 or absf((ya + yb) * 0.5 - g) > 0.5:
+				continue
+			mid.y = maxf(g, (ya + yb) * 0.5) + top - 0.58
+			var z3 := ((b - a) * Vector3(1, 0, 1)).normalized()
+			var tree: bool = stand[i][2] or stand[j][2]
+			var data := {"ends": [0.0, 0.58, snappedf(d * 0.5 - (0.18 if tree else 0.10), 0.05)]}
+			if tree:
+				data.tree = true
+			var size: Vector3 = Items.get_def("hammock").part.size
+			size.z = d
+			# Занято: там уже висит или что-то стоит.
+			var busy := false
+			for id in G.build.structure.near(mid, 1.0):
+				var p: Build.Piece = G.build.parts.get(id)
+				busy = busy or p != null and (p.fix != "" or p.xf.origin.distance_to(mid) < 0.7)
+			if not busy:
+				out.append({"xf": Transform3D(Basis(Vector3.UP.cross(z3), Vector3.UP, z3), mid), "size": size, "data": data})
+	return out
+
+
+## Куда лечь в этот гамак или на лежанку.
+static func lie(p: Build.Piece) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, p.xf.basis.get_euler().y), p.xf.origin + Vector3(0, -0.10 if p.fix == "sling" else 0.02, 0))

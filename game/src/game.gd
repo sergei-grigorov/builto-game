@@ -226,6 +226,7 @@ func drop_sack(p: Vector3, items: Array) -> void:
 func sleep(q: Build.Piece) -> void:
 	var p := G.player
 	if q:
+		Berth.claim(q)
 		p.home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
 	var h := G.sky.hour()
 	if h > 5.5 and h < 18.5 and p.energy > 70.0:

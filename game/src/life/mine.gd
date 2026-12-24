@@ -184,13 +184,13 @@ static func work(s: Squad, q: Person) -> Array:
 		_done(s, "%s добыли: %d. Лежит у шахты, земля в отвале" % [ORES[m.id], got])
 		return []
 	# Сначала крепь: без неё дальше не копают.
-	if float(m.k) - int(m.frames) * FRAME > FRAME + 0.9:
+	var at := next_frame(m) if not m.get("prop", false) else -1.0
+	if at >= 0.0 or m.get("prop", false):
 		if m.get("prop", false):
 			return s._logs(q) if s.count("log") < 6 else []
 		if not s.spend({"log": 2}):
 			return s._logs(q)
 		m.prop = true
-		var at := (int(m.frames) + 1) * FRAME
 		var w := _way(m, at)
 		return [{"go": s._by_depot(q), "r": 1.7, "do": "lift", "t": 0.6, "face": s.depot, "carry": "", "undo": func() -> void:
 			m.prop = false
@@ -199,6 +199,7 @@ static func work(s: Squad, q: Person) -> Array:
 				s.add("log", 2), "fn": func() -> void:
 				m.prop = false
 				frame(m, at)
+				m.prop_k = at
 				m.frames = int(m.frames) + 1}] + _back(w, "")
 	if m.get("busy", false):
 		# У забоя тесно: остальные запасают брёвна на крепи.
@@ -337,20 +338,92 @@ static func _dig(p: Vector3, r: float, got: Dictionary) -> void:
 	Fx.burst(p, Color("a5a09c"), 10, 2.0, 0.05)
 
 
-## Крепь: две стойки и перекладина под сводом.
-static func frame(m: Dictionary, k: float) -> void:
+## Замер хода в этом месте: пол, свод и стены. Пусто - над головой небо, крепить нечего.
+static func gauge(m: Dictionary, k: float) -> Dictionary:
 	var at: Array = spot(m, k)
-	var p: Vector3 = at[0]
 	var d := ((at[1] as Vector3) * Vector3(1, 0, 1)).normalized()
 	var side := d.cross(Vector3.UP).normalized()
-	var top := -INF
-	for e: float in [-0.92, 0.92]:
-		var q := p + side * e
-		var low := G.world.surface(q.x, q.z, p.y + 0.9)
-		if low < p.y - 1.5:
-			low = p.y - 0.1
-		var high := p.y + 2.12
-		top = maxf(top, high)
-		G.build.add("log", Transform3D(Basis(Vector3.UP, -side, side.cross(Vector3.UP) * -1.0).orthonormalized(), Vector3(q.x, (low + high) * 0.5, q.z)), Vector3(maxf(0.6, high - low), 0.20, 0.20), {"mine": true}, true)
-	G.build.add("log", Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), Vector3(p.x, top + 0.10, p.z)), Vector3(2.3, 0.22, 0.22), {"mine": true}, true)
-	G.snd.at("nail", p, -2.0)
+	var c: Vector3 = at[0] + Vector3(0, 1.1, 0)
+	var w := G.world
+	var solid := func(p: Vector3) -> bool: return w.density(p) > 0.0
+	var far := func(from: Vector3, dir: Vector3, most: float) -> float:
+		var l := 0.0
+		while l < most and not solid.call(from + dir * l):
+			l += 0.05
+		return l
+	var up: float = far.call(c, Vector3.UP, 3.0)
+	if up >= 3.0 or up < 0.2:
+		return {}
+	# Над сводом должна быть настоящая кровля, а не козырёк дёрна.
+	for e: float in [-0.5, 0.5]:
+		var roof := c + Vector3(0, up, 0) + d * e
+		if not solid.call(roof + Vector3(0, 0.55, 0)) or not solid.call(roof + Vector3(0, 0.95, 0)):
+			return {}
+	const T := 0.10
+	var best := {}
+	var high := up - T
+	while high > 0.45:
+		# Верхняк на этой высоте: сколько места до стен по всей его толщине.
+		var l := 9.0
+		var r := 9.0
+		for y: float in [high - T, high + T]:
+			for z: float in [-T, T]:
+				l = minf(l, far.call(c + Vector3(0, y, 0) + d * z, -side, 1.7))
+				r = minf(r, far.call(c + Vector3(0, y, 0) + d * z, side, 1.7))
+		if minf(l, r) > 0.55:
+			# Стойки под концами: им нужно место до самого пола.
+			var pl := l
+			var pr := r
+			var low := -0.55
+			while low < high - T:
+				for z: float in [-T, T]:
+					pl = minf(pl, far.call(c + Vector3(0, low, 0) + d * z, -side, 1.7))
+					pr = minf(pr, far.call(c + Vector3(0, low, 0) + d * z, side, 1.7))
+				low += 0.2
+			var score := high * 0.55 + minf(pl, 1.1) + minf(pr, 1.1)
+			if minf(pl, pr) > 0.5 and (best.is_empty() or score > float(best.score)):
+				best = {"score": score, "high": high, "l": l, "r": r, "pl": pl - T - 0.02, "pr": pr - T - 0.02}
+		high -= 0.08
+	if best.is_empty():
+		return {}
+	best.c = c
+	best.d = d
+	best.side = side
+	var foot := []
+	for q: Array in [[-1.0, best.pl], [1.0, best.pr]]:
+		foot.append(c.y - float(far.call(c + side * float(q[0]) * float(q[1]), Vector3.DOWN, 3.0)))
+	best.foot = foot
+	return best
+
+
+## Где ставить следующую крепь: первая - там, где ход уже ушёл под землю. -1 - пока негде.
+static func next_frame(m: Dictionary) -> float:
+	var k := float(m.get("prop_k", -1.0))
+	k = k + FRAME if k >= 0.0 else 0.6
+	while k < float(m.k) - 0.9:
+		if not gauge(m, k).is_empty():
+			return k
+		k += 0.25
+	return -1.0
+
+
+## Крепь: две стойки вплотную к стенам и верхняк под сводом.
+static func frame(m: Dictionary, k: float) -> void:
+	var g := gauge(m, k)
+	if g.is_empty():
+		return
+	var c: Vector3 = g.c
+	var side: Vector3 = g.side
+	const D := 0.18
+	var top := c.y + float(g.high)
+	for i in 2:
+		var e := (-float(g.pl) if i == 0 else float(g.pr))
+		var low := float(g.foot[i]) - 0.04
+		var high := top - D * 0.5
+		var at := Vector3(c.x, (low + high) * 0.5, c.z) + side * e
+		G.build.add("log", Transform3D(Basis(Vector3.UP, -side, Vector3.UP.cross(-side)).orthonormalized(), at), Vector3(maxf(0.5, high - low), D, D), {"mine": true}, true)
+	var a := -minf(float(g.l), float(g.pl) + 0.22)
+	var b := minf(float(g.r), float(g.pr) + 0.22)
+	var mid := Vector3(c.x, top, c.z) + side * (a + b) * 0.5
+	G.build.add("log", Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), mid), Vector3(b - a, D, D), {"mine": true}, true)
+	G.snd.at("nail", mid, -2.0)

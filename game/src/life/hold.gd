@@ -89,56 +89,13 @@ static func racks(v: Vehicle) -> Array:
 	var was: Array = _racks.get(v.get_instance_id(), [])
 	if not was.is_empty() and int(was[0]) == v.parts.size():
 		return was[1]
-	var levels := {}
-	for p in v.parts:
-		if p.data.get("form", "") == "deck" or p.data.get("form", "") == "" and p.item in ["plank", "plank_dark"] and p.fix == "" and p.xf.basis.y.y > 0.95:
-			var k := roundi(p.xf.origin.y / 0.5)
-			levels[k] = int(levels.get(k, 0)) + 1
-	var low := 999
-	for k: int in levels:
-		if levels[k] >= 6:
-			low = mini(low, k)
-	if low == 999:
-		for k: int in levels:
-			low = mini(low, k)
 	var out := []
-	if low == 999:
+	var all := Berth.levels(v)
+	if all.is_empty():
 		return out
-	# Ширина настила по длине судна.
-	var wide := {}
-	var y := -1e9
-	var above := 1e9
-	for p in v.parts:
-		if p.data.get("form", "") != "deck" and not (p.data.get("form", "") == "" and p.item in ["plank", "plank_dark"] and p.fix == ""):
-			continue
-		var k := roundi(p.xf.origin.y / 0.5)
-		if k != low and k != low + 1:
-			if p.xf.origin.y > low * 0.5 + 0.8:
-				above = minf(above, p.xf.origin.y)
-			continue
-		if k == low + 1 and p.xf.origin.y > low * 0.5 + 0.6:
-			continue
-		y = maxf(y, p.xf.origin.y)
-		var e: Array = p.data.get("e", [])
-		var pts := PackedVector3Array()
-		for i in e.size() / 3:
-			pts.append(p.xf * Vector3(e[i * 3], e[i * 3 + 1], e[i * 3 + 2]))
-		if pts.is_empty():
-			var h := p.size * 0.5
-			for q: Vector3 in [Vector3(-h.x, 0, -h.z), Vector3(h.x, 0, h.z), Vector3(-h.x, 0, h.z), Vector3(h.x, 0, -h.z)]:
-				pts.append(p.xf * q)
-		var z0 := 1e9
-		var z1 := -1e9
-		var x0 := 1e9
-		var x1 := -1e9
-		for q in pts:
-			z0 = minf(z0, q.z)
-			z1 = maxf(z1, q.z)
-			x0 = minf(x0, q.x)
-			x1 = maxf(x1, q.x)
-		for c in range(floori(z0 / 0.25), ceili(z1 / 0.25)):
-			var w: Array = wide.get(c, [0.0, 0.0])
-			wide[c] = [minf(w[0], x0), maxf(w[1], x1)]
+	var deck: Dictionary = all[0]
+	var y := float(deck.y)
+	var wide: Dictionary = deck.wide
 	# Что обходим.
 	var shun := []
 	for p in v.parts:
@@ -149,12 +106,12 @@ static func racks(v: Vehicle) -> Array:
 			shun.append([Vector2(o.x, o.z), 0.42])
 		elif p.data.get("form", "") in ["galley", "ballast"] or p.fix in ["helm", "table", "bed", "cannon", "ladder", "pump", "chest", "barrel", "bench", "chair", "sit"] or p.data.get("form", "") == "hang":
 			shun.append([Vector2(o.x, o.z), maxf(p.size.x, p.size.z) * 0.5 + 0.45])
-	var gates := []
-	for p in v.parts:
-		if p.data.get("form", "") == "bulk":
-			gates.append([(p.xf * Vector3.ZERO).z, DOOR if p.data.has("door") else 0.12])
-	var tall := above - y
+	var tall := float(deck.above) - y
 	var rows := 1 if tall < 1.75 else 2 if tall < 2.6 else 3
+	if is_same(Berth.quarters(v), deck):
+		# Отдельной палубы для команды нет: груз держат в середине, нос и корма под гамаки.
+		shun.append_array((Berth.plan(v, 12).beds as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.xf.origin.x, b.xf.origin.z), 0.9]))
+		shun.append_array((Berth.plan(v, 12).tables as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.at.x, b.at.z), 0.9]))
 	var keys := wide.keys()
 	keys.sort()
 	if keys.is_empty():
@@ -171,8 +128,9 @@ static func racks(v: Vehicle) -> Array:
 			x0 = maxf(x0, w[0])
 			x1 = minf(x1, w[1])
 		var ok := true
-		for g: Array in gates:
-			ok = ok and absf(z - float(g[0])) > L * 0.5 + float(g[1])
+		for g: float in deck.walls:
+			ok = ok and absf(z - g) > L * 0.5 + DOOR
+		ok = ok and not Berth.private(v, Vector3(0, y, z))
 		if ok:
 			for side: float in [-1.0, 1.0]:
 				var x := (x1 if side > 0.0 else -x0) - 0.18 - W * 0.5
@@ -180,7 +138,7 @@ static func racks(v: Vehicle) -> Array:
 					var at := Vector2(x * side, z)
 					if shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(at) > float(s[1]) + 0.36):
 						for r in rows:
-							out.append({"at": Vector3(at.x, y + Shaped.THICK * 0.5, at.y), "row": r, "side": side, "col": x})
+							out.append({"at": Vector3(at.x, y, at.y), "row": r, "side": side, "col": x})
 					x -= W
 		z += L
 	# Сначала нижний ярус у бортов, от кормы и носа к середине.
