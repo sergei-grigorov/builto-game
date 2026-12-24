@@ -60,9 +60,14 @@ func _tile(l: float, k: Vector2i) -> Texture2D:
 	if not _wait.has(key) and _wait.size() < 6:
 		_wait[key] = true
 		var w := G.world
+		var me: WeakRef = weakref(self)  # карту могут закрыть раньше, чем плитка готова
 		G.job(func() -> void:
 			var d := w.render_map((k.x + 0.5) * PX * l, (k.y + 0.5) * PX * l, l, PX)
-			_got_tile.call_deferred(key, d))
+			var give := func() -> void:
+				var m: MapView = me.get_ref()
+				if m:
+					m._got_tile(key, d)
+			give.call_deferred())
 	return null
 
 
