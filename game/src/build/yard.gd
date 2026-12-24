@@ -493,7 +493,15 @@ static func _brim(s: Ship, i: int, k: int, t: float) -> float:
 		ta = tb
 	if tb > 1e5:
 		tb = ta
-	return minf(ta, tb) if absf(ta - tb) > 0.7 else lerpf(ta, tb, t)
+	var h := absf(ta - tb)
+	if h < 0.7:
+		return lerpf(ta, tb, t)
+	if i == beak(s):
+		return minf(ta, tb)  # перед баком уступ закрывает своя стена
+	# Плавный изгиб: у высокого борта круто вниз, к низкому сходит на нет.
+	var gap := maxf(0.1, float(s.stations[i + 1].x) - float(s.stations[i].x))
+	var u := (t if ta > tb else 1.0 - t) / clampf(h * 1.05 / gap, 0.45, 1.0)
+	return minf(ta, tb) + (h * (1.0 - sqrt(maxf(0.0, 1.0 - (1.0 - u) * (1.0 - u)))) if u < 1.0 else 0.0)
 
 
 ## Гнутый брус вдоль всего борта: по кромке - планширь, по шву пояса - вельс.
@@ -502,10 +510,11 @@ static func cap(s: Ship, side: float, row := -1) -> Dictionary:
 	var k := 1 if side > 0.0 else 0
 	var rows := s.rows()
 	for i in s.stations.size() - 1:
-		for c in 6:
-			if c == 5 and i < s.stations.size() - 2 and not (row < 0 and absf(_brim(s, i, k, 1.0) - _brim(s, i + 1, k, 0.0)) > 0.3):
+		var many := 18 if row < 0 and absf(_brim(s, i, k, 0.0) - _brim(s, i, k, 1.0)) > 0.7 else 5
+		for c in many + 1:
+			if c == many and i < s.stations.size() - 2 and not (row < 0 and absf(_brim(s, i, k, 1.0) - _brim(s, i + 1, k, 0.0)) > 0.3):
 				continue
-			var t := c / 5.0
+			var t := float(c) / many
 			var p: Vector3
 			if row >= 0:
 				p = _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, row, rows))
@@ -1319,22 +1328,27 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 	var b := s.stations[i + 1]
 	var rows := s.rows()
 	var k := 1 if side > 0.0 else 0
-	# Верх борта идёт от шпангоута к шпангоуту прямой линией: последний пояс подрезается по ней.
-	var ta := float(a.top[k])
-	var tb := float(b.top[k])
-	if ta > 1e5:
-		ta = tb
-	if tb > 1e5:
-		tb = ta
-	if absf(ta - tb) > 0.7 or int(s.keel.data.get("v", 1)) < 3:
-		ta = minf(ta, tb)
-		tb = ta
+	# Верх борта: ровная линия, а у юта и бака - плавный изгиб вниз. Пояс у кромки подрезается по ней.
+	var ta := _brim(s, i, k, 0.0)
+	var tb := _brim(s, i, k, 1.0)
+	var fresh := int(s.keel.data.get("v", 1)) >= 3
 	var cut := false
-	for q: Array in [[a, ta], [b, tb]]:
-		if q[1] < 1e5 and Shaped.spot(q[0], j + 1, rows).y - Shaped.KEEL.x * 0.5 > float(q[1]) + (0.02 if int(s.keel.data.get("v", 1)) >= 3 else 0.14):
+	var from := 0.0
+	var to := 1.0
+	for q: Array in [[a, minf(ta, tb)], [b, minf(ta, tb)]]:
+		if q[1] < 1e5 and Shaped.spot(q[0], j + 1, rows).y - Shaped.KEEL.x * 0.5 > float(q[1]) + (0.02 if fresh else 0.14):
 			cut = true
 	if cut:
-		if int(s.keel.data.get("v", 1)) < 3 or Shaped.spot(a, j, rows).y - Shaped.KEEL.x * 0.5 > ta - 0.05 and Shaped.spot(b, j, rows).y - Shaped.KEEL.x * 0.5 > tb - 0.05:
+		if not fresh:
+			return {}
+		from = 2.0
+		to = -1.0
+		for c in 25:
+			var t := c / 24.0
+			if Shaped.spot(a, j, rows).lerp(Shaped.spot(b, j, rows), t).y - Shaped.KEEL.x * 0.5 < _brim(s, i, k, t) - 0.012:
+				from = minf(from, t)
+				to = maxf(to, t)
+		if to - from < 0.04:
 			return {}
 	var list := s.skins if kind == "skin" else s.inner if kind == "inner" else s.trims
 	var span := _free_span(_taken(list, a.x, b.x, func(d: Dictionary) -> bool: return covers(d, j) and signf(float(d.side)) == side and d.side != 0), a.x, b.x, x)
@@ -1343,12 +1357,16 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 	var lo := PackedVector3Array()
 	var hi := PackedVector3Array()
 	var dx := maxf(float(b.x) - float(a.x), 0.05)
-	for c in 9 if cut else 5:
-		var t := (lerpf(span.x, span.y, c / (8.0 if cut else 4.0)) - float(a.x)) / dx
+	if cut:
+		span = Vector2(maxf(span.x, float(a.x) + dx * from), minf(span.y, float(a.x) + dx * to))
+		if span.y - span.x < 0.05:
+			return {}
+	for c in 13 if cut else 5:
+		var t := (lerpf(span.x, span.y, c / (12.0 if cut else 4.0)) - float(a.x)) / dx
 		var p := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
 		var r := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j + 1, rows))
 		if cut:
-			var top := lerpf(ta, tb, t) + Shaped.KEEL.x * 0.5
+			var top := _brim(s, i, k, t) + Shaped.KEEL.x * 0.5
 			r = p.lerp(r, clampf((top - p.y) / maxf(r.y - p.y, 0.02), 0.012, 1.0))
 		if kind == "trim":
 			# Узкая планка вдоль шва поясов.
