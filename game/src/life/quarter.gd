@@ -6,7 +6,7 @@ extends RefCounted
 ## Участок: [x, y, z, поворот, вид, насколько уходит вниз цоколь, состояние]. Состояния: 0 - только место, 1 - стоит, 2 - свой, из деталей.
 
 const SHOW := 460.0
-const FINE := 80.0  # ближе - подробная модель, дальше - простая
+const FINE: Array[float] = [48.0, 62.0, 80.0]  # ближе - подробная модель, дальше - простая; по качеству картинки
 const NEAR := 34.0
 const AWAY := 56.0
 const DEPTH := 6.0
@@ -31,8 +31,10 @@ class Town:
 	var busy := false
 	var box := AABB()
 	var lit := false
+	var baked := -1  # сколько видов домов было готово, когда рисовали неполный город
 	var aged := -9.0  # когда ветшание смотрели в последний раз, см. Ruins
 	var stony := 0
+	var drop: Array = []  # детали свёрнутых домов, которые ещё не убрали
 	var rim := {}  # участки построек, которые занимает порт
 	var far := {}  # участок -> {node, n}: порт издалека одной сеткой
 
@@ -330,13 +332,8 @@ static func cook(key: String) -> bool:
 		if cook(whole):
 			model(key)
 		return _mesh.has(key)
-	var got := 0
-	for q: Array in pieces(whole) + ([["ashlar"], ["block"], ["adobe"], ["log"], ["beam"]] if key != whole else []):
-		var d: Dictionary = Items.get_def(q[0])
-		if d.has("part"):
-			got += int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), d.part.mesh)) + int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), q[0]))
-			if got > 2:
-				return false
+	if not _ready_for(pieces(whole) + ([["ashlar"], ["block"], ["adobe"], ["log"], ["beam"]] if key != whole else [])):
+		return false
 	_cooking = key
 	G.job(func() -> void:
 		var list := pieces(key) if key == whole else Ruins.make(key)
@@ -347,6 +344,18 @@ static func cook(key: String) -> bool:
 				Ruins._kept[key] = list
 			_cooking = "").call_deferred())
 	return false
+
+
+## Известны ли числа всех деталей списка; нет - узнаём по две-три за раз.
+static func _ready_for(list: Array) -> bool:
+	var got := 0
+	for q: Array in list:
+		var d: Dictionary = Items.get_def(q[0])
+		if d.has("part"):
+			got += int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), d.part.mesh)) + int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), q[0]))
+			if got > 2:
+				return false
+	return true
 
 
 ## Числа готовой сетки спрашиваем у видеочипа один раз: это долго и можно только в главном потоке.
@@ -482,6 +491,13 @@ func _survey(v: Dictionary) -> void:
 		used.append([v.plots[i][0], v.plots[i][2], 10.5 if k in ["hall", "barrack", "tall", "tower3", "manor", "belfry", "store", "pub"] else 8.6])
 	for l: Array in v.get("lots", []):
 		used.append([l[0], l[2], 7.0])
+	# Колокольне место держат с самого начала: потом его займут дома.
+	if v.get("city", false) and not (v.done as Array).has("belfry") and not v.has("church"):
+		var at := G.folk._find_place(v, 4.4, true)
+		if at != Vector3.INF:
+			v.church = G.arr(at)
+	if v.has("church"):
+		used.append([v.church[0], v.church[2], 11.0])
 	if v.has("fort"):
 		used.append([v.fort[0], v.fort[2], 14.0])
 	if v.has("prison"):
@@ -617,7 +633,7 @@ func floors(c: Vector3, r: float) -> Array:
 		for l: Array in t.v.get("lots", []):
 			if absf(l[0] - c.x) < r + 6.0 and absf(l[2] - c.z) < r + 6.0:
 				var s := size_of(l[4]) - (Vector2(2.2, 5.0) if Ruins.stage(l[4]) == 3 else Vector2.ZERO)  # в развалинах растёт у самых стен
-				out.append([(xf(l) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.4))).affine_inverse(), s.x * 0.5 + 0.9, s.y * 0.5 + 2.4, l[1]])
+				out.append([(xf(l) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.4))).affine_inverse(), s.x * 0.5 + 0.9, s.y * 0.5 + 2.4, l[1], true])
 	return out
 
 
@@ -650,6 +666,8 @@ func _look(me: Vector3) -> void:
 			var t := Town.new()
 			t.v = v
 			t.node = Node3D.new()
+			# Дома стоят: сглаживание движения показывало бы их при каждой перерисовке со сдвигом или не сразу.
+			t.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			G.folk.add_child(t.node)
 			towns[v.id] = t
 			_frame(t)
@@ -664,6 +682,7 @@ func _look(me: Vector3) -> void:
 		if d > SHOW + 80.0:
 			for i: int in t.real.keys():
 				_fold(t, i, true)
+			_clear(t, 1e9)
 			t.node.queue_free()
 			towns.erase(id)
 			continue
@@ -680,7 +699,7 @@ func _look(me: Vector3) -> void:
 		if moved and d < 300.0:
 			t.dirty = true
 		# Кто рядом - становится настоящим, ближние первыми.
-		var most: int = [5, 9, 13][clampi(G.opt.get("quality", 1), 0, 2)]
+		var most: int = [6, 10, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 		var near := []
 		for i in lots.size():
 			var l: Array = lots[i]
@@ -695,9 +714,9 @@ func _look(me: Vector3) -> void:
 		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		for q: Array in near:
 			if t.real.size() >= most:
-				# Мест нет: уступает самый дальний из раскрытых, если этот заметно ближе.
+				# Мест нет: уступает самый дальний из раскрытых, если этот заметно ближе. Тому, у которого мы вот-вот окажемся, - сразу.
 				var far := -1
-				var fd := float(q[0]) + 9.0
+				var fd := float(q[0]) + (2.0 if float(q[0]) < 15.0 else 9.0)
 				for i: int in t.real:
 					var e := G.flat(me).distance_to(Vector2(lots[i][0], lots[i][2]))
 					if e > fd:
@@ -731,26 +750,51 @@ static func _base(l: Array) -> Transform3D:
 
 
 func _work(t: Town, me: Vector3) -> void:
+	if t.dirty and t.node.is_inside_tree():
+		if _cooked(t):
+			t.dirty = false
+			t.baked = -1
+			_draw(t, me)
+		elif t.baked != _mesh.size():
+			# Какие дома уже вылеплены, те и показываем, а не ждём все.
+			t.baked = _mesh.size()
+			_draw(t, me)
+	_clear(t, 700.0)
 	var until := Time.get_ticks_usec() + 1400
-	for i: int in t.real:
+	# Ближний дом раскладываем первым.
+	var order := t.real.keys().filter(func(i: int) -> bool: return not t.real[i].done)
+	if order.size() > 1:
+		order.sort_custom(func(a: int, b: int) -> bool: return _off(t, a, me) < _off(t, b, me))
+	for i: int in order:
 		var r: Dictionary = t.real[i]
-		if r.done:
-			continue
 		while not (r.todo as Array).is_empty():
-			var q: Array = r.todo.pop_front()
-			var data: Dictionary = (q[3] as Dictionary).duplicate()
-			data.folk = 1
-			data.lot = "%s:%d" % [t.v.id, i]
-			if q[0] in ["barrel", "shelf"]:
-				data.items = []
-			r.ids.append(G.build.add(q[0], q[1], q[2], data, true))
+			r.ids.append(_put(t, i, r.todo.pop_front(), true))
 			if Time.get_ticks_usec() > until:
 				return
 		r.done = true
 		t.dirty = true
-	if t.dirty and t.node.is_inside_tree() and _cooked(t):
-		t.dirty = false
-		_draw(t, me)
+
+
+## Поставить одну деталь дома. Всё, что выше пола, земли не касается: участок ровняли по самой высокой точке.
+func _put(t: Town, i: int, q: Array, lot: bool) -> int:
+	var data: Dictionary = (q[3] as Dictionary).duplicate()
+	data.folk = 1
+	if lot:
+		data.lot = "%s:%d" % [t.v.id, i]
+	if q[0] in ["barrel", "shelf"]:
+		data.items = []
+	var f: Transform3D = q[1]
+	var s: Vector3 = q[2]
+	var low := f.origin.y - 0.5 * (absf(f.basis.x.y) * s.x + absf(f.basis.y.y) * s.y + absf(f.basis.z.y) * s.z)
+	G.build.aloft = low > float(t.v.lots[i][1]) + 0.35
+	var id := G.build.add(q[0], f, s, data, true)
+	G.build.aloft = false
+	return id
+
+
+static func _off(t: Town, i: int, me: Vector3) -> float:
+	var l: Array = t.v.lots[i]
+	return G.flat(me).distance_squared_to(Vector2(l[0], l[2]))
 
 
 ## Свернуть дом обратно в модель, если его никто не трогал.
@@ -767,22 +811,31 @@ func _fold(t: Town, i: int, quick := false) -> void:
 			if p and not mine.has(id) and p.folk == 0:
 				_keep(t, i)
 				return
+	t.drop.append_array(r.ids)
+	if quick:
+		_clear(t, 1e9)
+	t.real.erase(i)
+	t.dirty = true
+
+
+## Убрать детали свёрнутых домов: понемногу за кадр, иначе это рывок.
+func _clear(t: Town, us: float) -> void:
+	if t.drop.is_empty():
+		return
+	var until := Time.get_ticks_usec() + us
 	G.build.lifting = true
-	for id: int in r.ids:
+	while not t.drop.is_empty() and Time.get_ticks_usec() < until:
+		var id: int = t.drop.pop_back()
 		if G.build.parts.has(id):
 			G.build.remove(id)
 	G.build.lifting = false
-	t.real.erase(i)
-	t.dirty = true
 
 
 ## Дом теперь сам по себе: детали сохраняются, модель больше не нужна.
 func _keep(t: Town, i: int) -> void:
 	var r: Dictionary = t.real[i]
 	for q: Array in r.todo:
-		var data: Dictionary = (q[3] as Dictionary).duplicate()
-		data.folk = 1
-		r.ids.append(G.build.add(q[0], q[1], q[2], data, true))
+		r.ids.append(_put(t, i, q, false))
 	for id: int in r.ids:
 		if G.build.parts.has(id):
 			(G.build.parts[id] as Build.Piece).data.erase("lot")
@@ -819,10 +872,7 @@ func strike(a: Vector3, b: Vector3) -> bool:
 					_open(t, i)
 				var r: Dictionary = t.real[i]
 				for q: Array in r.todo:
-					var data: Dictionary = (q[3] as Dictionary).duplicate()
-					data.folk = 1
-					data.lot = "%s:%d" % [id, i]
-					r.ids.append(G.build.add(q[0], q[1], q[2], data, true))
+					r.ids.append(_put(t, i, q, true))
 				r.todo = []
 				r.done = true
 				t.dirty = true
@@ -846,26 +896,37 @@ func _skyline(t: Town) -> void:
 					for y: float in [-8.0, 2.0, 12.0, 22.0]:
 						t.rim[Build.region_of(f * Vector3(x, y, z))] = true
 				x += 8.0
-	var until := Time.get_ticks_usec() + 1500
 	for k: Vector3i in t.rim:
 		var r: Dictionary = B._regions.get(k, {})
 		var need: bool = not r.is_empty() and not r.live and not (r.ids as Array).is_empty()
 		var q: Dictionary = t.far.get(k, {})
-		if need and int(q.get("n", -1)) != (r.ids as Array).size() and Time.get_ticks_usec() < until:
-			if not q.is_empty() and q.node:
-				(q.node as Node).queue_free()
+		if need and _cooking == "" and int(q.get("n", -1)) != (r.ids as Array).size():
 			var at := Vector3(k) * Build.REGION
 			var list := []
 			for id: int in r.ids:
 				var p: Build.Piece = B.parts[id]
 				if p.folk > 0 and not p.data.has("lot") and p.size.x * p.size.y * p.size.z > 0.03:
-					list.append([p.item, Transform3D(p.xf.basis, p.xf.origin - at), p.size, p.data])
-			var us := Time.get_ticks_usec()
-			q = {"n": (r.ids as Array).size(), "node": _still(t, bake(list), at) if not list.is_empty() else null}
-			print("    T bake ", list.size(), " ", Time.get_ticks_usec() - us)
-			t.far[k] = q
+					list.append([p.item, Transform3D(p.xf.basis, p.xf.origin - at), p.size, p.data.duplicate()])
+			if _ready_for(list):
+				_cast(t, k, at, list, (r.ids as Array).size())
 		if not q.is_empty() and q.node:
 			(q.node as Node3D).visible = need
+
+
+## Склеить участок порта в одну сетку в рабочем потоке: в главном это рывок на два-три кадра.
+func _cast(t: Town, k: Vector3i, at: Vector3, list: Array, count: int) -> void:
+	_cooking = "port"
+	var id: String = t.v.id
+	G.job(func() -> void:
+		var m := bake(list) if not list.is_empty() else null
+		(func() -> void:
+			_cooking = ""
+			if towns.get(id) != t:
+				return
+			var q: Dictionary = t.far.get(k, {})
+			if not q.is_empty() and q.node:
+				(q.node as Node).queue_free()
+			t.far[k] = {"n": count, "node": _still(t, m, at) if m else null}).call_deferred())
 
 
 func _still(t: Town, m: ArrayMesh, at: Vector3) -> MultiMeshInstance3D:
@@ -889,12 +950,13 @@ func _draw(t: Town, me: Vector3) -> void:
 			groups[name] = []
 		groups[name].append(at)
 	var lots: Array = t.v.get("lots", [])
+	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
 	for i in lots.size():
 		var l: Array = lots[i]
-		if int(l[6]) != 1 or t.real.has(i) and t.real[i].done:
+		if int(l[6]) != 1 or not _mesh.has(l[4]) or t.real.has(i) and t.real[i].done:
 			continue
 		var f := xf(l)
-		var fine := G.flat(me).distance_to(Vector2(l[0], l[2])) < FINE
+		var fine := G.flat(me).distance_to(Vector2(l[0], l[2])) < reach
 		put.call(l[4] + ("#0" if fine else "#1"), f)
 		if fine:
 			put.call("~" + l[4] + "#1", f)

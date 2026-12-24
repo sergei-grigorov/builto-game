@@ -219,6 +219,19 @@ static func bye() -> void:
 	Throng._figure.clear()
 	Quarter._arrays.clear()
 	Ruins._kept.clear()
+	Ores._lumps.clear()
+	Scape._mats.clear()
+	Scape._quad = null
+	Rig._meshes.clear()
+	Fire._thread = null
+	Fouling._mesh = null
+	Yard._cache.mesh = null
+	Squad._boat_mesh = null
+	Skiff._dolls = null
+	Skiff._sails = null
+	Skiff._nets = null
+	Tavern._mug = null
+	Tavern._cowl = null
 	tree.quit()
 
 

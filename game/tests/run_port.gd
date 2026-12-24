@@ -96,6 +96,35 @@ func run(t: Node, seed_v: int) -> void:
 			await _see(t, Y, m * Vector3(0, 1.0, 3), m.basis * Vector3(-side * 18.0, 3.0, 1.0), "pt_wing")
 		for q: Array in [["pt_sea", Vector3(0, 2, 6), Vector3(-side * 18, 13, -48)], ["pt_quay", Vector3(side * 6, 1.0, 4), Vector3(-side * 20, 3.2, -1.0)], ["pt_fort", f.affine_inverse() * G.vec(w.get("fort", w.port.root)), Vector3(-side * 14, 9, -24)], ["pt_pier", Vector3(-side * float(w.port.len) * 0.32, 0.5, -14), Vector3(side * 11, 5, -20)], ["pt_top", Vector3(side * 4, 0, 2), Vector3(-side * 6, 46, -34)]]:
 			await _see(t, Y, f * (q[1] as Vector3), f.basis * (q[2] as Vector3), q[0])
+	if only.contains("k"):
+		# Киркой и молотком - по камню: в стене остаётся дыра, а сама она стоит.
+		var Y2: RefCounted = load("res://tests/run_yard.gd").new()
+		var o: Vector3 = await Y2._flat(t)
+		for tool: String in ["pick_iron", "hammer_iron"]:
+			o.x += 9.0
+			o.y = G.world.top(o.x, o.z)
+			var ids := []
+			for q: Array in Port.wall("ashlar", 4.0, 2.6, 0.4, []):
+				ids.append(G.build.add(q[0], Transform3D(Basis.IDENTITY, o) * (q[1] as Transform3D), q[2], {"folk": 1}))
+			await t.put(o + Vector3(0.3, 0.3, 1.6))
+			await t.sec(1.0)
+			t.give(tool, 1)
+			t.hold(tool)
+			var was: int = G.build.parts.size()
+			var l0: int = G.loose.get_child_count()
+			await t.aim(o + Vector3(0.3, 1.5, 0.2))
+			print("    ", t.names())
+			var hits := 0
+			while G.build.parts.size() <= was and hits < 14:
+				await t.aim(o + Vector3(0.3, 1.5, 0.2))
+				await t.do("Выбить камень")
+				hits += 1
+			await t.sec(1.0)
+			var up := 0
+			for id in G.build.structure.near(o + Vector3(0, 1.3, 0), 2.4):
+				up += 1 if G.build.parts.has(id) and G.build.parts[id].item == "ashlar" else 0
+			t.ok(up >= 4 and G.loose.get_child_count() > l0, "%s: камень вылетел с %d удара, стена стоит в %d кусках" % [tool, hits, up])
+			await t.shot("pt_chip_" + tool)
 	if only.contains("w"):
 		# Мостки у деревни: брёвна, доски и камень, всё должно стоять.
 		var tr := F._shore_xf(w)
@@ -106,23 +135,35 @@ func run(t: Node, seed_v: int) -> void:
 			for id in G.build.structure.near(tr.origin, 40.0):
 				if G.build.parts.has(id):
 					G.build.remove(id)
-			var list := Blueprint.port(edge, F._port_side(w), m)
+			(w.queue as Array).clear()
+			F.wharf_of = m
+			F._quay(w, tr)
+			F.wharf_of = ""
+			var list: Array = (w.queue as Array).duplicate()
+			(w.queue as Array).clear()
 			for q: Array in list:
-				q[1] = tr * (q[1] as Transform3D)
 				(q[3] as Dictionary).folk = 1
 				G.build.add(q[0], q[1], q[2], q[3])
 			await t.put(tr * Vector3(0, 2.0, 4.0))
 			await t.sec(5.0)
 			var up := 0
+			var lost := []
 			for q: Array in list:
+				var was := up
 				for id in G.build.structure.near((q[1] as Transform3D).origin, 0.3):
 					if G.build.parts.has(id) and G.build.parts[id].xf.origin.distance_to((q[1] as Transform3D).origin) < 0.2:
 						up += 1
 						break
+				if up == was:
+					lost.append([q[0], tr.affine_inverse() * (q[1] as Transform3D).origin, q[2]])
+			if not lost.is_empty():
+				print("    упало: ", lost.slice(0, 12))
 			t.ok(up == list.size(), "мостки %s: деталей %d, стоит %d" % [m, list.size(), up])
 			await _see(t, Y, tr * Vector3(F._port_side(w) * 10.0, 0.6, -2.0), tr.basis * Vector3(F._port_side(w) * -9.0, 3.5, -10.0), "pt_wharf_" + m)
 	if only.contains("c"):
-		for k: String in ["stone2", "stone3", "belfry"]:
+		if w.has("lots"):
+			(w.lots as Array).clear()  # кварталы заняли бы все места
+		for k: String in ["belfry", "stone2", "stone3"]:
 			w.erase("next")
 			F.force = k
 			F._start_next(w)

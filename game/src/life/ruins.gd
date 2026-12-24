@@ -253,24 +253,16 @@ static func tend(q: Quarter, t: Quarter.Town) -> void:
 	if v.has("empty"):
 		if G.sky.time - t.aged < 0.2:
 			return
-		var age := G.sky.time - float(v.empty)
-		var lots: Array = v.get("lots", [])
-		var wild := false
-		for i in lots.size():
-			var l: Array = lots[i]
-			if int(l[6]) != 1 or t.real.has(i):
-				continue
-			var n := due(v, i, age)
-			var was := stage(l[4])
-			if was == SITE:
-				n = maxi(n, 2)  # недостроенный без крыши и так развалина
-			elif was >= n:
-				continue
-			wild = wild or n == 3
-			l[4] = with(l[4], n)
-			t.dirty = true
+		var me := G.flat(G.player.global_position)
+		for i: int in t.real.keys():
+			# Раскрытый дом тоже стареет, но не под самым носом: сворачиваем, и он встанет уже ветхим.
+			var l: Array = v.lots[i]
+			if t.real[i].done and stage(l[4]) < due(v, i, G.sky.time - float(v.empty)) and me.distance_to(Vector2(l[0], l[2])) > 20.0:
+				q._fold(t, i)
+		var wild := weather(v, G.sky.time - float(v.empty), t.real)
+		t.dirty = t.dirty or wild >= 0
 		t.aged = G.sky.time
-		if wild:
+		if wild == 3:
 			G.flora.cleared(t.box)
 		q.tread(v)
 		return
@@ -284,6 +276,25 @@ static func tend(q: Quarter, t: Quarter.Town) -> void:
 		t.stony = int(v.masonry)
 
 
+## Все дома места стареют до age суток запустения. Возвращает самую позднюю из новых стадий, -1 - ничего не изменилось.
+static func weather(v: Dictionary, age: float, skip := {}) -> int:
+	var lots: Array = v.get("lots", [])
+	var last := -1
+	for i in lots.size():
+		var l: Array = lots[i]
+		if int(l[6]) != 1 or skip.has(i):
+			continue
+		var n := due(v, i, age)
+		var was := stage(l[4])
+		if was == SITE:
+			n = maxi(n, 2)  # недостроенный без крыши и так развалина
+		elif was >= n:
+			continue
+		last = maxi(last, n)
+		l[4] = with(l[4], n)
+	return last
+
+
 static func stone(v: Dictionary, i: int) -> String:
 	return "s%d" % (absi(hash([v.id, i])) % Quarter.STONE.size())
 
@@ -293,8 +304,13 @@ static func share(v: Dictionary) -> float:
 	return 0.55 + 0.25 * float(absi(hash(str(v.id) + "age")) % 100) / 100.0
 
 
-## Камень за прошедшие без игрока сутки.
+## Что успели за сутки без игрока: новосёлы поднимают развалины, в большом городе перекладывают дома в камень.
 static func pass_days(v: Dictionary, days: float) -> void:
+	var left := mini(int(days * 1.6), Quarter.want(v) - alive(v))
+	for l: Array in v.get("lots", []):
+		if left > 0 and int(l[6]) == 1 and stage(l[4]) >= 0:
+			_plain(v, l)
+			left -= 1
 	if v.get("city", false) and v.has("masonry"):
 		var n := (v.get("lots", []) as Array).size()
 		v.masonry = mini(int(n * share(v)), int(v.masonry) + int(days * RATE * n + 0.5))
@@ -358,6 +374,13 @@ static func renew(q: Quarter, v: Dictionary) -> bool:
 	return _take(q, t, pick)
 
 
+## Каким дом поставят заново: каменный деревне не поднять.
+static func _plain(v: Dictionary, l: Array) -> void:
+	l[4] = plain(l[4])
+	if (l[4] as String)[0] == "s" and not v.get("city", false):
+		l[4] = "l%s%d" % [v.style, absi(hash([v.id, l[0]])) % 4]
+
+
 static func _take(q: Quarter, t: Quarter.Town, i: int) -> bool:
 	var v := t.v
 	var l: Array = v.lots[i]
@@ -391,9 +414,7 @@ static func _take(q: Quarter, t: Quarter.Town, i: int) -> bool:
 			(v.crew as Crew).begin("lot")
 		return true
 	if n >= 0:
-		l[4] = plain(l[4])
-		if (l[4] as String)[0] == "s" and not v.get("city", false):
-			l[4] = "l%s%d" % [v.style, absi(hash([v.id, i])) % 4]  # каменный дом деревне не поднять
+		_plain(v, l)
 		G.say(Lang.t("%s: разбирают развалину, на её месте поставят новый дом") % v.name, "ok")
 	else:
 		l[4] = stone(v, i)

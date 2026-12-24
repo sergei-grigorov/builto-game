@@ -142,6 +142,8 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 	for m: Dictionary in s.mates:
 		m.near = G.sky.time - 9.0
 	var pop := int(v.pop)
+	var spot: Vector3 = s.camp.at
+	print("    лагерь от выбранного места: %.1f м" % spot.distance_to(c))
 	s._wait_out()
 	t.ok(s.mates.is_empty() and ex.bands.size() == 1, "решили, что их бросили")
 	if ex.bands.is_empty():
@@ -150,7 +152,10 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 	t.ok(b.to == v.id, "идут в знакомую деревню")
 	await t.sec(1.5)
 	t.ok((ex._men.get(b.id, []) as Array).size() == 4, "людей видно: %d" % (ex._men.get(b.id, []) as Array).size())
-	t.ok(ex.stops.size() == 1 and ex._seen.size() == 1, "на месте лагеря осталась стоянка")
+	# Стоянки бывают и чужие: лесорубы, моряки, кухня. Смотрим только на свою.
+	var here := func() -> Array: return ex.stops.filter(func(q: Dictionary) -> bool: return G.flat(G.vec(q.at)).distance_to(G.flat(spot)) < 6.0 and int(q.huts) > 0)
+	print("    стоянки: ", ex.stops.map(func(q: Dictionary) -> String: return "%.0f м, шалашей %d, живая %s" % [G.flat(G.vec(q.at)).distance_to(G.flat(spot)), int(q.huts), q.live]), " видно ", ex._seen.keys())
+	t.ok((here.call() as Array).size() == 1 and ex._seen.has(here.call()[0].id), "на месте лагеря осталась стоянка")
 	await Y._look(t, c + Vector3(0, 0.8, 0), Vector3(6, 3.2, 6), "ex_leave")
 	b.t = 0.0
 	G.sky.time = floorf(G.sky.time) + 0.4
@@ -164,7 +169,7 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 	G.sky.time = floorf(G.sky.time) + 0.87
 	await t.put(G.vec(b.at) + Vector3(7, 1, 0))
 	await t.sec(3.0)
-	t.ok(b.nap != "" and ex.stops.size() == 2, "встали на ночь")
+	t.ok(b.nap != "" and ex.stops.any(func(q: Dictionary) -> bool: return q.id == b.nap and q.live), "встали на ночь")
 	await Y._look(t, G.vec(b.at) + Vector3(0, 0.8, 0), Vector3(6, 3.0, 6), "ex_night")
 	G.sky.time = floorf(G.sky.time) + 1.4
 	await t.sec(1.0)
@@ -186,11 +191,14 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 	await t.put(c + Vector3(8, 1, 0))
 	await t.sec(3.0)
 	await Y._look(t, c + Vector3(0, 0.6, 0), Vector3(6, 3.2, 6), "ex_old")
-	t.ok(Exodus.ruin(ex.stops[0]) == 2, "шалаши осели")
+	t.ok(not (here.call() as Array).is_empty() and Exodus.ruin(here.call()[0]) == 2, "шалаши осели")
 	for q: Dictionary in ex.stops:
 		q.t = G.sky.time - 9.0
-	await t.sec(2.5)
-	t.ok(ex.stops.is_empty() and ex._seen.is_empty(), "стоянок не осталось")
+	for i in 20:
+		await t.sec(0.5)
+		if (here.call() as Array).is_empty():
+			break
+	t.ok((here.call() as Array).is_empty(), "стоянок не осталось: %s" % str(here.call()))
 
 
 ## Одних берут в вылазки, другие сидят: недовольство копится и кончается уходом.

@@ -428,24 +428,34 @@ func send(w: Walker) -> void:
 	if _posts.size() > 1 and G.rng.randf() < 0.30 and G.sky.hour() < 21.0 and G.sky.hour() > 7.0:
 		w.spot = G.rng.randi() % _posts.size()
 		to = _posts[w.spot]
+	elif G.sky.hour() > 21.0 or G.sky.hour() < 5.6 or G.sky.rain > 0.45:
+		# Поздно или льёт: в ближайшую дверь.
+		for d in _doors:
+			if to < 0 or _star.get_point_position(d).distance_squared_to(w.at) < _star.get_point_position(to).distance_squared_to(w.at):
+				to = d
 	else:
 		var me := G.player.global_position
 		for i in 5:
 			to = _doors[G.rng.randi() % _doors.size()]
 			if _star.get_point_position(to).distance_to(me) < 95.0:
 				break
-	var way := _star.get_point_path(_star.get_closest_point(w.at), to)
+	var ids := _star.get_id_path(_star.get_closest_point(w.at), to)
+	var way := PackedVector3Array()
+	for id in ids:
+		way.append(_star.get_point_position(id))
 	if way.size() < 2:
 		w.state = "in" if w.q == null else "talk"
 		w.t = 4.0
 		return
-	# Каждый держится своей стороны улицы.
+	# Каждый держится своей стороны улицы; в узких переулках - посередине.
 	var side := (float(w.i % 9) - 4.0) * 0.28
 	for i in range(1, way.size() - 1):
+		if ids[i] >= _made:
+			continue
 		var d := (way[i + 1] - way[i - 1]) * Vector3(1, 0, 1)
 		way[i] += d.normalized().rotated(Vector3.UP, PI * 0.5) * side
 	w.way = way
-	w.k = 0 if w.q == null and w.state == "in" else 1
+	w.k = 0
 	w.state = "walk"
 	w.foot = 0.0
 

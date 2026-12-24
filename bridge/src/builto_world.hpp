@@ -32,6 +32,10 @@ public:
     godot::Dictionary paint(godot::Vector3 p, double r, int mat);
     void set_roads(int id, const godot::PackedFloat32Array& data);
     [[nodiscard]] double road(double x, double z) const;
+    void set_soft(bool on);
+    [[nodiscard]] godot::PackedFloat32Array cobbles(int cx, int cz) const;
+    [[nodiscard]] godot::PackedByteArray lawn(int cx, int cz) const;
+    [[nodiscard]] godot::Array rims(int cx, int cz) const;
     [[nodiscard]] godot::Dictionary roof(godot::Vector3 p) const;
     [[nodiscard]] double water_level(double x, double z) const;
     godot::Array flood(double x, double z, double r);

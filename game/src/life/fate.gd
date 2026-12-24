@@ -426,6 +426,10 @@ func enter(v: Dictionary) -> void:
 
 ## Место снова живое: люди пришли, прошлое забыто, дома чинят по одному.
 static func revive(v: Dictionary, t := -1.0) -> void:
+	if v.has("empty"):
+		Ruins.weather(v, (G.sky.time if t < 0.0 else t) - float(v.empty))
+		if G.folk.quarter.towns.has(v.id):
+			(G.folk.quarter.towns[v.id] as Quarter.Town).dirty = true
 	for k: String in ["empty", "ebb", "town", "city", "city_at", "masonry", "cast", "next_lot", "trod", "rubble", "rot", "rot_at", "owed", "told", "want", "traffic", "starve", "poor"]:
 		v.erase(k)
 	_work.erase(v.id)

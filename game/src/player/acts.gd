@@ -1617,6 +1617,19 @@ func _spark(f: Fire) -> void:
 # --- детали построек
 
 
+## Удар по кладке: камень в этом месте расшатывается и вылетает, в стене остаётся дыра по швам.
+func _chip(q: Build.Piece, at: Vector3, force: float) -> void:
+	var l := q.xf.affine_inverse() * at + q.size * 0.5
+	var key := "%d,%d,%d" % [floori(l.x / 0.4), floori(l.y / 0.3), floori(l.z / 0.4)]
+	var dent: Dictionary = q.data.get_or_add("dent", {})
+	dent[key] = float(dent.get(key, 0.0)) + force * 0.36
+	if float(dent[key]) < 1.0:
+		return
+	dent.erase(key)
+	G.snd.at("crack", at, -4.0)
+	G.build.breach(q, at, 0.15, G.player.look() * -1.4)
+
+
 func _o_piece(q: Build.Piece) -> void:
 	var p := G.player
 	var b := p.bag
@@ -1763,6 +1776,15 @@ func _o_piece(q: Build.Piece) -> void:
 			G.snd.at("saw", at, -3.0)
 			Fx.burst(at, Color("e3b878"), 6, 0.8, 0.03, 0.0, Vector3.DOWN)
 			G.build.chew(q, at, float(t.power) * 0.3, true), true))
+	elif Build.masonry(q) and (k in ["pick", "axe", "hoe", "shovel"] or k == "hammer" and q.folk > 0):
+		# Крупная кладка сдаётся по камню: долбим одно место, пока камень не вылетит.
+		list.append(act(Lang.t("Выбить камень"), id, "strike" if k == "hammer" else "chop", 0.8, func() -> void:
+			_wrong(q)
+			_tire(1.4)
+			b.wear_hand(Scrap.wear(k, false))
+			G.snd.any("pick", 3, at)
+			Fx.burst(at, Color("b0a79a"), 8, 2.0)
+			_chip(q, at, float(t.power) * Scrap.force(k, false) * (0.7 if k == "hammer" else 1.0)), true))
 	elif k in ["pick", "axe", "hoe", "shovel"] and not wood:
 		list.append(act(Lang.t("Выбить"), id, "chop", 0.8, func() -> void:
 			_wrong(q)

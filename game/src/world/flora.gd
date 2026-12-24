@@ -171,7 +171,7 @@ func _build_cell(k: Vector2i) -> void:
 			it.p.y = _ground(it.p)
 			if it.p.y < -900:
 				continue
-		if _covered(Vector2(it.p.x, it.p.z), floors, float(WIDE.get(d.t, 0.0)) * float(it.s)):
+		if _covered(Vector2(it.p.x, it.p.z), floors, float(WIDE.get(d.t, 0.0)) * float(it.s), float(CROWN.get(d.m, 1.5)) * float(it.s) if d.t == "tree" else 0.0):
 			continue  # на полу дома, на фундаменте и вплотную к стене ничего не растёт
 		keep.append(it)
 		if not chops.has(it.id):
@@ -499,6 +499,8 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 
 ## На сколько куст, ствол и валун шире своей середины: ближе к стене они лезли бы сквозь брёвна.
 const WIDE: Dictionary = {"bush": 0.75, "berry": 0.75, "tree": 0.45, "rock": 0.6}
+## Полуширина кроны: у деревенских домов деревья стоят так, чтобы ветки не лежали на крыше.
+const CROWN: Dictionary = {"oak": 1.9, "birch": 1.1, "fir": 1.5, "pine": 1.5, "palm": 2.8, "jungle": 2.8, "acacia": 2.5, "willow": 1.9, "dead": 1.3, "apple": 1.3}
 
 
 ## Полы и фундаменты у земли на этой плитке: [обратное место, половина длины, половина ширины].
@@ -513,7 +515,26 @@ func _floors(k: Vector2i) -> Array:
 		if p and low(p):
 			out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
 	if G.folk:
-		out.append_array(G.folk.quarter.floors(c, CELL * 0.75))
+		out.append_array(G.folk.quarter.floors(c, CELL * 0.75 + 3.0))
+		out.append_array(_homes(c))
+	return out
+
+
+## Дома ближних деревень: пол у них уже есть среди деталей, здесь - где не место кронам.
+func _homes(c: Vector3) -> Array:
+	var out := []
+	for id: String in G.folk._live:
+		var v: Dictionary = G.folk.villages.get(id, {})
+		if v.is_empty() or G.flat(v.p).distance_to(G.flat(c)) > 110.0:
+			continue
+		for i in mini((v.plots as Array).size(), (v.done as Array).size() + 1):
+			var k: String = v.done[i] if i < (v.done as Array).size() else "house"
+			if k in ["wall", "field", "pen", "pier", "port", "well"] or Folk.FLEET.has(k):
+				continue
+			var p: Array = v.plots[i]
+			if absf(p[0] - c.x) < CELL * 0.5 + 8.0 and absf(p[2] - c.z) < CELL * 0.5 + 8.0:
+				var half := 4.3 if k in ["hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "pub", "store"] else 2.9
+				out.append([Transform3D(Basis.IDENTITY, -G.vec(p)), half, half, 0.0, true])
 	return out
 
 
@@ -539,10 +560,11 @@ static func low(p: Build.Piece) -> bool:
 	return p.fix == "" and p.size.x * p.size.z > 0.2 and p.xf.basis.y.y > 0.9 and p.xf.origin.y - p.size.y * 0.5 < G.world.height(p.xf.origin.x, p.xf.origin.z) + 0.7
 
 
-static func _covered(p: Vector2, floors: Array, wide := 0.0) -> bool:
+static func _covered(p: Vector2, floors: Array, wide := 0.0, crown := 0.0) -> bool:
 	for f: Array in floors:
 		var q: Vector3 = (f[0] as Transform3D) * Vector3(p.x, f[3], p.y)
-		if absf(q.x) < float(f[1]) + wide and absf(q.z) < float(f[2]) + wide:
+		var w := maxf(crown, wide) if f.size() > 4 else wide  # пятое поле - деревенский дом: считаем по кроне
+		if absf(q.x) < float(f[1]) + w and absf(q.z) < float(f[2]) + w:
 			return true
 	return false
 

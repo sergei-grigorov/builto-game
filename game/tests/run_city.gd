@@ -30,24 +30,45 @@ func run(t: Node, seed_v: int) -> void:
 		F._start_next(w)
 		F.force = ""
 		F._finish(w)
-	w.erase("lots")
 	w.asked_lots = 0
 	w.erase("masonry")
 	F._leave(w)
-	for i in 60:
+	if Q.towns.has(w.id):
+		# Прежние дома вместе с раскрытыми: разметка будет новая.
+		for i: int in Q.towns[w.id].real.keys():
+			Q._fold(Q.towns[w.id], i, true)
+		Q.towns[w.id].node.queue_free()
+		Q.towns.erase(w.id)
+	w.erase("lots")
+	for i in 160:
 		await t.sec(0.5)
 		if w.has("lots") and not (w.lots as Array).is_empty():
 			break
 	var stone: int = (w.lots as Array).filter(func(l: Array) -> bool: return (l[4] as String)[0] == "s").size()
 	t.ok((w.lots as Array).size() > (60 if w.get("city", false) else 18), "домов %d, из них каменных %d, хотели %d" % [w.lots.size(), stone, Quarter.want(w)])
 	var town: Quarter.Town = Q.towns[w.id]
-	await t.sec(1.0)
+	for i in 120:
+		await t.sec(0.5)
+		if Quarter._cooked(town) and not town.dirty:
+			break
 	print("    моделей ", town.mm.size(), " треугольников ", _tris(town))
 	var c: Vector3 = w.fire
 	var f := G.arr_xf(w.port.xf) if w.has("port") else Transform3D(Basis(Vector3.UP, float(w.a0)), c)
-	await Y._look(t, f * Vector3(0, 4, 40), f.basis * Vector3(-46, 58, -95), "ci_top")
-	await Y._look(t, f * Vector3(0, 6, 20), f.basis * Vector3(20, 10, -75), "ci_sea")
-	await Y._look(t, c + Vector3(0, 1.0, 0), Vector3(14, 3.0, 14), "ci_square")
+	var blind := DisplayServer.get_name() == "headless"  # без отрисовки кадров много, а снимать нечего
+	if not blind:
+		await Y._look(t, f * Vector3(0, 4, 40), f.basis * Vector3(-46, 58, -95), "ci_top")
+		await Y._look(t, f * Vector3(0, 6, 20), f.basis * Vector3(20, 10, -75), "ci_sea")
+		await Y._look(t, c + Vector3(0, 1.0, 0), Vector3(14, 3.0, 14), "ci_square")
+	if only.contains("m"):
+		# Плавность: через весь город к морю. Замерять без отрисовки.
+		var S: RefCounted = load("res://tests/run_spikes.gd").new()
+		var a1: Vector3 = f * Vector3(3.0, 0, 210.0)
+		await t.put(a1 + Vector3(0, 1.0, 0))
+		await t.sec(4.0)
+		var slow: Array = await S.walk(t, a1, f * Vector3(3.0, 0, -6.0))
+		t.ok(slow.filter(func(q: Array) -> bool: return q[0] > 16000.0).size() < 6, "кадров дольше 16 мс в городе: %d" % slow.filter(func(q: Array) -> bool: return q[0] > 16000.0).size())
+		return
+	print("    на площади: вызовов %d, треугольников %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	# Пешком от околицы к площади: рядом не должно быть ни картинок с горизонта, ни упрощённых домов.
 	if only.contains("w"):
 		var a0: Vector3 = c + Vector3(150, 0, 20)
@@ -71,22 +92,25 @@ func run(t: Node, seed_v: int) -> void:
 					var d := G.flat(q).distance_to(Vector2(l[0], l[2]))
 					if int(l[6]) == 1 and d < 14.0 and not (town.real.has(i) and town.real[i].done):
 						late += 1
-					if int(l[6]) == 1 and d < 60.0 and not town.mm.has(l[4] + "#0") and not town.real.has(i):
+						if late < 4:
+							print("    опоздал дом %d: %.0f м, раскрыто %d, есть %s, осталось %d" % [i, d, town.real.size(), town.real.has(i), town.real[i].todo.size() if town.real.has(i) else -1])
+					if int(l[6]) == 1 and d < 54.0 and not town.mm.has(l[4] + "#0") and not town.real.has(i):
 						bad += 1
 				for id: String in _horizon()._homes:
 					for at: Vector3 in _horizon()._homes[id].spots:
-						if G.flat(at).distance_to(G.flat(q)) < 80.0 and not G.build.shown(at + Vector3(0, 1.0, 0)):
+						if G.flat(at).distance_to(G.flat(q)) < 70.0 and not G.build.shown(at + Vector3(0, 1.0, 0)):
 							flat += 1
 		print("    шагов ", steps, ", до площади ", G.flat(G.player.global_position).distance_to(G.flat(c)))
 		t.ok(late == 0, "дома ближе 14 м все настоящие: опоздали %d" % late)
-		t.ok(bad == 0, "упрощённых домов ближе 60 м: %d" % bad)
-		t.ok(flat == 0, "непроснувшихся построек ближе 80 м: %d" % flat)
-		await Y._look(t, c + Vector3(0, 1.0, 0), Vector3(14, 3.0, 14), "ci_walk")
+		t.ok(bad == 0, "упрощённых домов ближе 54 м: %d" % bad)
+		t.ok(flat == 0, "непроснувшихся построек ближе 70 м: %d" % flat)
+		if not blind:
+			await Y._look(t, c + Vector3(0, 1.0, 0), Vector3(14, 3.0, 14), "ci_walk")
 		return
 	# Подойти к дому: он должен стать настоящим.
 	var pick: Array = w.lots[mini(6, w.lots.size() - 1)]
 	await t.put(Quarter.xf(pick) * Vector3(0, 1.2, -6.0))
-	for i in 60:
+	for i in 160:
 		await t.sec(0.5)
 		if town.real.has(w.lots.find(pick)) and town.real[w.lots.find(pick)].done:
 			break

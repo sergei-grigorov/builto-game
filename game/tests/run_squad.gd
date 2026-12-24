@@ -44,6 +44,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(0.4)
 	await t.shot("z_screen")
 	G.hud.close()
+	await t.sec(0.3)  # экран закроется и отпустит выбранного
 	# Лес.
 	s.order(s.mates[0], "log", true)
 	Engine.time_scale = 3.0

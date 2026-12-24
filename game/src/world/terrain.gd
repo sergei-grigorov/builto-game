@@ -268,7 +268,13 @@ func _process(dt: float) -> void:
 				best = k
 		_start(best)
 	if _running < 2 and _want.is_empty() and not _again.is_empty():
-		var k: Vector3i = _again.keys()[0]
+		var k := Vector3i.ZERO
+		var near := 1 << 30
+		for i: Vector3i in _again:
+			var d := maxi(absi(i.x - _center.x), absi(i.z - _center.z)) * 4 + absi(i.y - _center.y)
+			if d < near:
+				near = d
+				k = i
 		if _chunks.has(k):
 			_start(k)
 		else:

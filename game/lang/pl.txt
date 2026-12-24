@@ -2413,250 +2413,461 @@ Zwiąż liną dwie tratwy obok siebie, a powstanie jedna duża. Wiązkę wyciąg
 Ładunek: %d z %d kg
 %s: gdy cię nie było, przybyło budowli: %d. Mieszkańców teraz: %d
 Rozbij na części
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+Kości: 
+Zbierz kości
+%s: tak długo cię nie było, że dom uznano za niczyj. Teraz mieszka tam rodzina
+%s z wioski %s
+Skończyło nam się jedzenie. Podziel się, czym możesz
+Nasz dom jest w ruinie, a nie ma z czego budować. Daj nam materiał
+Oddaj: %s
+\nW plecaku nie ma nic odpowiedniego
+Odmów
+%s: rozumiem. Tak przekażę swoim
+Drużynie nie podoba się, że odmawiasz ludziom w biedzie
+Drużyna jest zadowolona: nikogo nie zostawiamy w biedzie
+%s: dziękuję! W wiosce %s cię nie zapomną
+%s: dobre i to, dziękuję
+%s nie doczekał się odpowiedzi i wrócił z niczym
+Nowy Dom
+Wolna Wola
+Cichy Brzeg
+Radość
+Ostatni Postój
+Nowosielce
+Wolnica
+Przystanek
+Wysiedle
+Gorzki Brzeg
+Uraza
+Cudza Dola
+Obóz dawno cię nie widział. Ludzie uznali, że ich porzucono, i idą do wioski %s
+Obóz dawno cię nie widział. Ludzie uznali, że ich porzucono, i idą szukać nowego miejsca
+%s: mamy dość siedzenia bez zajęcia, idziemy do wioski %s
+%s: mamy dość siedzenia bez zajęcia, idziemy szukać swojego miejsca
+%s: przyszli nowi mieszkańcy, %d
+%s odchodzi za nimi: ze swoimi tak się nie postępuje
+Reszta czuje urazę za swoich: będą gorzej pracować
+%s odchodzi z drużyny
+%s już nie pracuje, ale je ze wszystkimi. Gdy pokaże się ląd, weźmie szalupę i odejdzie
+%s pakuje rzeczy i szykuje szalupę
+Wygnańcy zeszli na ląd. Dobrego słowa o tobie tu nie usłyszysz
+%s: nie ma szalupy ani z czego związać tratwy. Podpłyń bliżej brzegu
+%s: wzięli szalupę i płyną do brzegu
+%s: wzięli szalupę, %s i płyną do brzegu
+Dobrze, idziemy z tobą. Ale więcej tak nie rób
+nocuje
+szykuje się do drogi
+wybiera miejsce na dom
+szuka, gdzie zamieszkać
+idzie do wioski %s
+\nZ tobą tylko siedzi się w obozie
+\nPorzuciłeś nas
+\nOdejdź. Nie mamy o czym rozmawiać
+Przeproś: %d monet
+Za mało monet: trzeba %d
+Na „%s” jest teraz %d osób, do pełnej prędkości trzeba %d
+wrogowie
+źli na ciebie
+przyglądają się
+znają cię
+przyjaciele
+rodzinna wioska
+bijesz ludzi
+zabijasz ludzi
+palisz domy
+niszczysz cudze rzeczy
+kradniesz z cudzych skrzyń
+wyrzucasz swoich za burtę
+porzucasz swoich
+%s: widzieli to. Reputacja %d
+Swoi widzieli, co zrobiłeś. Drużyna spochmurniała
+%s: na coś takiego się nie pisaliśmy. Odchodzimy
+%s: goście z wioski %s opowiedzieli, że %s
+%s: dotarły tu plotki, że %s
+%s poszedł do wioski %s i cię wydał
+%s dokądś się wybiera
+%s: dobrze, nic nie widziałem
+%s rozgadał się z miejscowymi i wszystko o tobie opowiedział
+wygnany, czeka na ląd
+, urażony
+, niezadowolony
+idzie do wioski opowiedzieć, co widział
+Namów, by milczał: 15 monet
+Swoich z tobą nie puścimy: pamiętamy, jak potraktowałeś ludzi
+Twoi ludzie w obozie dawno cię nie widzieli i mówią, że ich porzuciłeś
+%s: inni chodzą z tobą, a ja ciągle siedzę w obozie. Weź i mnie
+%s zdobywa zwierzynę: drużyna jest syta
+Stos budowy: %s
+Na rożnie zostały same kości
+Zdejmij kości
+Na stos wioski: pójdzie na nowy dom
+, miasto
+, na brzegu
+Bez statku
+Na lądzie
+Drużyna: %d
+Na razie nikogo tu nie ma. Pomóż wiosce i porozmawiaj z mieszkańcami: w rozmowie możesz zaprosić do drużyny. Im lepiej o tobie myślą, tym chętniej idą.
+Wybrano: %d z %d
+To ludzie z różnych miejsc: zadanie można dać tylko tym, którzy są razem.
+Gr. %d
+gr. %d
+Stanowisko
+ i jeszcze %d
+Na ląd, przy mnie
+%s: teraz przy tobie
+Na statek, %d m
+Miejsce służby
+Grupa %d
+Do grupy na wypady
+Wygnaj ze statku
+Puść do domu
+Na pewno wygnać? Tego nie wybaczą
+%s: już nie w drużynie
+Wyrzuciłeś naszych za burtę. Odejdź, póki możesz.
+Czekaliśmy na ciebie w obozie, a ty nie przyszedłeś. Mów, czego chcesz.
+Słyszeliśmy, jak porzuciłeś swoich. Czego chcesz?
+Słyszeliśmy, że %s. Uważaj, u nas bez tego.
+. Głodno u nas: zapasy się skończyły. Przynieś jedzenie, a nie zapomnimy.
+pójdą chętnie
+mogą się zgodzić
+raczej nie pójdą
+Sprzedaj mój dom: %d monet
+Umowa stoi! Dobry dom, zamieszka tu rodzina. Oto %d monet.
+ Więcej w kasie nie ma.
+galeon
+wodują galeon
+%s: statek ładują towarem i wysyłają do wioski %s
+%s: przypłynął statek z towarem z wioski %s
+%s: statek wrócił z wioski %s
+Załoga zepchnęła statek z mielizny, płyną dalej
+Statek z wioski %s osiadł na mieliźnie
+%s: dno zarosło, statek ciągną na pochylnię
+%s: poskąpili wręg i burta pękła. Wyciągną go i przerobią
+%s: statek znów na wodzie
+%s: na statku postawili maszty, jak u ciebie
+siedzi na mieliźnie, czeka na wodę
+handluje
+wiezie towar do wioski %s
+%s: drwale idą na kilka dni po pnie
+%s: drwale wrócili, pni: %d
+%s, drwal z wioski %s
+Spławiamy pnie do domu
+Szykujemy drewno na zapas, pni: %d
+%s: sąsiedzi z wioski %s przywieźli jedzenie
+Pomóż wiosce i zaproś mieszkańców do drużyny. Drużyna jest jedna: ktoś chodzi z tobą, ktoś mieszka w obozie, ktoś służy na statkach. Kto gdzie ma być, decydujesz w rozkazach.
+Nie wszyscy się zgodzą: najważniejsze jest dobre imię w tej wiosce. Pomaga też jedzenie, które kładziesz im w domu na stole.
+Przycisk z chmurką otwiera rozkazy. Wybierz jedną osobę, kilka, grupę albo całe miejsce, a potem rozkazuj. Grupy są wygodne na wypady: jedni idą z tobą, inni pilnują obozu.
+Obóz, do którego długo nikt nie wraca, zwija się sam: ludzie idą do znanej wioski albo zakładają własną. Dobrego słowa o tobie tam nie usłyszysz.
+Kogo nie bierzesz na wypady, ten robi się niezadowolony: narzeka, gorzej pracuje i pewnego dnia odchodzi. Zmieniaj ludzi.
+Wygnany ze statku doczeka lądu, weźmie szalupę i osiądzie na brzegu. Reszta tego nie zapomni.
+Zbudowałeś drugi statek? Stań obok i w rozkazach wyślij na niego ludzi. Pierwszy zostanie sternikiem.
+Zapasy wioski są wspólne: uzupełniają je pola, rybacy i myśliwi. Gdy się skończą, przyjdą do ciebie z prośbą. Pomoc poprawia dobre imię, odmowa je psuje i psuje nastrój drużyny.
+Uderzyłeś, podpaliłeś, zniszczyłeś cudze albo zajrzałeś do skrzyni przy świadkach, a dowiedzą się o tym i sąsiedzi. Jeśli widzieli to swoi, sami pójdą i cię wydadzą.
+Swój dom w wiosce możesz sprzedać mieszkańcom. Jeśli porzucisz go na długo, zajmą go.
+dom dla dwóch rodzin
+dom piętrowy
+dom z dwoma piętrami
+dwór
+szopa
+piwnica
+piętro nad starym domem
+Woda się kończy: statek skręca ku wyspie
+Statek przybił do brzegu: załoga nocuje i uzupełnia zapasy
+%s: statek na mieliźnie, próbują go odkopać
+%s: statek utknął na dobre, rozbierają go wprost w wodzie
+%s: statek nie przejdzie, wyciągną go na brzeg i rozbiorą
+%s: statek rozebrano, deski i pnie się przydadzą
+%s: odkopali, statek znów pływa
+%s: za duże zanurzenie na tę wodę, trzeba będzie go rozebrać
+Ze statku cię rozpoznali i przepłynęli obok: gorszej sławy być nie może
+Statek z wioski %s zauważył cię i podpływa
+Hej, tam na wodzie! Wchodź, podwieziemy. A jak chcesz, zostań w załodze
+Na pokład, do najbliższej wioski
+Zaciągnij się do załogi
+Nie trzeba, płyńcie
+Źle o tobie mówią, ale na morzu nikogo nie zostawimy. Płyniemy do wioski %s
+Masz chleb i się ogrzej. Płyniemy do wioski %s, wysiąść możesz, kiedy chcesz
+Mijamy wioskę %s: jeśli to twój cel, wysiadaj tutaj
+Jesteśmy na miejscu. Dalej sam, powodzenia
+Dopłynęliśmy! Kapitan płaci ci: %d monet
+Statek przypłynął bez ciebie, zapłaty nie będzie
+%s: kapitanie, podkradają nam ludzi! Już z tobą nie rozmawiają
+%s: kapitanie, podkradają nam ludzi!
+Kapitan wysadził cię do szalupy: wiosło, chleb i płyń, dokąd chcesz
+Zamknięty w ładowni
+Przez całą drogę trzymali cię w ładowni i karmili raz dziennie. W wiosce %s wypchnęli cię na brzeg
+Statek i ładunek są teraz twoje
+Z brzegu wszystko widzieli
+Brzegu nie widać, świadków nie ma
+broni się
+na postoju
+%s: źle o tobie mówią, nie weźmiemy cię
+%s: umowa stoi. Płyń z nami na miejsce, tam zapłacimy
+%s: słyszeliśmy o tobie. Dobrze, płyń z nami, ale zapłacimy mniej
+Poczęstuj załogę: %s %d
+%s: dzięki, na razie jesteśmy syci
+%s: to rozumiem! Załoga bardziej ci ufa
+%s: jesteś dla nas jak swój
+%s: nie, mam rejs i rodzinę na brzegu
+Załoga się obroniła
+Zamknęli cię w lochu. Rzeczy ma strażnik. Odsiedzisz swoje, to cię puszczą, a możesz też uciec
+Twoich ludzi zamknęli razem z tobą: %d
+Twoi ludzie też noszą. Zostało miar: %d
+Twoi ludzie: przez ciebie siedzieliśmy. Nie chcemy cię więcej znać
+Jesteś na zewnątrz! Rzeczy leżą przy posterunku, ale strażnik jest blisko
+Do wolności: %s dni
+%s: strażnik idzie cię zatrzymać. Poddaj się albo uciekaj
+%s: wynoś się i bez darów nie wracaj!
+%s: dobrze, co było, to było... Przychodź, kiedy chcesz
+Masz siekierę i chleb. Przynieś jeszcze pni, desek albo kamienia, miar: %d. Nie odchodź daleko
+Ciemno już: siekiera oddana i z powrotem do celi. Tam czeka kolacja
+Strażnik: A dokąd to? Jeszcze krok i to ucieczka
+Przyjęte. Zostało miar: %d
+Strażnik nie wybaczył ucieczki
+Złapali cię i odprowadzili. Teraz posiedzisz dłużej
+Swoje odsiedziałeś: puścili cię i oddali rzeczy. Ale pamiętają
+Uciekłeś z lochu! W tej wiosce nie jesteś mile widziany
+, obluzowane na %d%%
+Drzwi zamknięte od zewnątrz
+Zgłoś się do pracy
+Strażnik: Niech będzie. W dzień nosisz pnie i kamień, nocujesz tutaj. Zrobisz swoje i jesteś wolny
+Poproś o wodę
+Strażnik podał ci czerpak wody
+Obluzuj rękami
+Masz ręce zdarte do krwi
+siedzi razem z tobą
+strażnik
+Strażnik: Hej, co to za stukanie?
+Zostało do przyniesienia miar: %d
+Oddaj: %s
+Strażnik: Trzymaj go!
+Strażnik idzie do drzwi
+Strażnik: Podkop?! No to koniec, żywy stąd nie wyjdziesz
+Strażnik znalazł podkop: pobił cię, zasypał dół i dorzucił kary
+Strażnik zauważył obluzowany pień, uderzył cię i go umocował
+Strażnik wsunął chleb i wodę
+Poddaj się
+Pod strażą
+Nie ma gdzie cię zamknąć: przepędzili cię z wioski
+Nie wolno cię tu wpuszczać. Chyba że z darami
+Złóż w darze: %s %d
+%s: dobrze, do wieczora możesz zostać. Reputacja %d
+%s: nie jesteś tu mile widziany. Z darami wpuszczę, a jak nie, to odejdź
+Przepędzili cię z wioski
+Przez ciebie siedziałem w lochu. Odejdź
+Wioski nad wodą same budują statki i pływają handlować. Na spotkanym statku możesz zaciągnąć się do załogi: dopłyniesz z nimi na miejsce, to zapłacą. Jeśli jesteś w wodzie albo na tratwie, zabiorą cię.
+Chcesz przeciągnąć na swoją stronę cudzą załogę? Najpierw dziel się z nią jedzeniem. Zaprosisz za wcześnie, to doniosą kapitanowi: wysadzi cię do szalupy albo zamknie aż do portu.
+Za kradzieże i bójki mogą przepędzić cię z wioski. Wtedy przychodź z darami: wpuszczą na pół dnia i powoli wszystko się ułoży.
+Za zabójstwo i podpalenie trafia się do lochu. Odsiedź karę, zgłoś się przy drzwiach do pracy, obluzuj pień rękami albo kop podkop pod ścianą. Strażnik słyszy stukanie w pobliżu i zagląda do środka.
+Kto z drużyny był w pobliżu, siedzi razem z tobą, a na wolności odejdzie na zawsze.
+Mur z kamienia
+Tynkowana ściana
+%s: łódź na brzegu ma już poszycie, teraz ją smołują
+%s: nową łódź spuszczono z brzegu na wodę
+%s: gotową łódź odwrócono, by schła obok innych
+Weź pień
+Weź deski
+Połóż na stos
+Zabierz towar
+Zabierz w całości
+Zostaw wiosce
+%s: łódź schnie dnem do góry
+Tu za płytko dla łodzi
+fluita
+statek wschodnioindyjski
+%s: marynarze mówią, że %s opustoszała
+%s: statek wrócił do domu
+Stoimy tu około doby. Zostań w załodze, a popłyniemy dalej
+Na brzeg można zejść szalupą
+Na redzie stanął %s z wioski %s, towar wożą szalupy
+Do przystani przybił %s z wioski %s
+Odpływamy za godzinę, nie spóźnij się
+Statek odpłynął bez ciebie
+Rzucać cumy! Płyniemy do wioski %s
+Rzucać cumy! Wychodzimy w morze
+%s: statek odpływa do wioski %s
+Kapitan: tu przecież było miasto... Same ruiny
+Kapitan: tu przecież żyli ludzie... Same ruiny
+Kapitan: zabierzemy, co zostało. Drewno i kamień się przydadzą
+Załoga schodzi na brzeg: obóz, woda, zwierzyna i rozbiórka porzuconych domów
+Obóz zwinięty, ładownia pełna drewna i kamienia. Płyniemy do innego portu
+wachtowy
+Rozładowujemy
+Bierzemy wodę i jedzenie
+Zaraz odpływamy
+Rozbieramy ruiny, zbieramy wodę i zwierzynę
+Wychodzimy w morze
+Płyniemy do wioski %s
+Statek z wioski %s
+Szalupą na brzeg
+Szalupą na statek
+wioślarz
+starszy szalupy
+Płyniemy na brzeg
+Wozimy towar ze statku na brzeg
+Wieziemy na statek wodę i jedzenie
+Zbieramy wodę i zwierzynę na drogę
+Drewno i kamień z porzuconych domów pójdą na naprawy
+tragarz
+Niosę towar do magazynu
+Niosę zapasy na statek
+%s zniszczona. Ocaleni idą do wioski %s
+%s zniszczona. Ocaleni szukają, gdzie osiąść
+%s: uchodźcy mówią, że to ty zniszczyłeś ich domy
+To ty nas zrujnowałeś. Odejdź
+Naszej wioski już nie ma, idziemy do ludzi
+Daj jedzenie na drogę: %s %d
+%s: dziękujemy, dobry człowieku. Nie zapomnimy tego
+%s: najpierw zjeść i dojść do ludzi
+%s: dobry człowieku, weź nas ze sobą! Ręce mamy, domu już nie
+handel przeniósł się gdzie indziej
+ziemia przestała rodzić
+studnie wyschły
+głód wszystkich umęczył
+domy są zniszczone
+sąsiedzi nie dają żyć
+%s: z tobą idzie nam lepiej, będziemy rosnąć dalej
+%s: %s, ludzie zaczynają wyjeżdżać
+%s: ludzie rozmyślili się i zostają
+Odeszli z wioski %s: %s
+%s: kolejne osoby (%d) spakowały się i odeszły
+%s: odeszli ostatni mieszkańcy. Miejsce porzucone
+%s: nikogo tu nie ma. Mówią, że %s, i ludzie odeszli
+%s: rozbierają ruinę, na jej miejscu stanie nowy dom
+%s: naprawiają stary budynek
+Idziemy zasiedlić porzucone miejsce: %s
+Do porzuconego miejsca %s wysłano statek z osadnikami
+%s: osadnicy zeszli na brzeg
+W wiosce %s jest ciasno, stawiamy swoją
+%s: zrobiło się ciasno, młodzi idą budować swoje
+%s: porzucone miejsce, nikt tu nie mieszka
+%s: budują nowy dom
+kamienny dom na dwa piętra
+kamienny dom na trzy piętra
+magazyn
+port
+przystań z pomostami
+dzwonnicę
+mur miejski
+tawernę
+izbę wytrzeźwień
+podest na placu
+loch
+%s stała się wielkim miastem
+szkutnicy
+wędrowcy
+przywódca
+Budujemy statek, brakuje rąk
+Chodzimy z miejsca na miejsce, żyjemy z lasu
+Potrzeba ludzi do kopalni. Pójdziesz?
+Statek gotowy w %d%%
+Przynieś pnie lub deski, miar: %d
+Przynieś kamień lub glinę, miar: %d
+Przynieś włókno lub liny, miar: %d
+Zdobądź jedzenie, porcji: %d
+Kopalnia potrzebuje podpór, pni: %d
+Wynieś z kopalni ziemię i kamień, miar: %d
+Wydobądź rudę w przodku, kawałków: %d
+Zaproś do swojej drużyny
+%s: mnie i tu dobrze
+Poproś o przyjęcie do drużyny
+Idź do kopalni
+To nie dla mnie, daj inne zajęcie
+Zjedz ze wszystkimi
+%s: siadaj, kocioł wspólny
+Daj inną robotę
+Odejdź z drużyny
+%s: no to bywaj. Drogę do ogniska znasz
+%s: słyszeliśmy o tobie. Nie, kłopotów nam nie trzeba
+%s: ręce się przydadzą. Mieszkasz z nami, jesz z nami, robotę daję ja
+%s: jest nas wielu, więc porządek surowy. Robota na czas, na noc przy ognisku, cudzego nie ruszać
+%s: nie chcesz pracować, idź swoją drogą
+%s: %s. Taki nam niepotrzebny, odejdź
+%s: %s. Potrącę z twojej części, monet: %d
+%s: %s. Więcej tak nie rób
+robota nie zrobiona, a czas minął
+ściemniło się, a ciebie nie ma przy ognisku
+%s: chcemy poszukać rudy. Jedni kują skałę, drudzy stawiają podpory i noszą ziemię. Pójdziesz?
+%s: dobra robota. Twoja część: %d monet
+%s chodzi teraz z tobą
+Przywódca: szukamy żyły. Na razie szykuj podpory
+Na brzegu stukają topory: ludzie z wioski %s budują statek
+Dym obozowiska: wędrowcy z wioski %s
+Wędrowcy ruszają. Nie zostawaj w tyle
+Wędrowcy zwinęli obóz i poszli dalej
+Statek na wodzie! Wchodź na pokład: płyniemy do wioski %s, zarobek dla wszystkich
+Zapaleńcy zwodowali swój statek i płyną do wioski %s
+Statek na wodzie! Na razie nie ma dokąd płynąć, korzystaj i ty
+Zapaleńcy zwodowali swój statek
+Robotnicy odebrali ci zarobek, monet: %d
+Drużyna nie chce cię więcej znać
+Do wędrowców przyłączyli się uchodźcy, %d
+Wyrok to śmierć, zostało dni: %s. Rzeczy ma strażnik. Wykup się materiałem albo uciekaj
+Wyrok wykonano
+stracony na mocy wyroku
+Dni do egzekucji: %s
+za kradzież
+za bójkę
+za podpalenie stodoły
+za długi
+za pijacką demolkę
+%s: do lochu trafił ktoś ze swoich, %s
+%s ukradł zapasy w wiosce %s. Odpowiesz za to ty
+%s: za coś takiego tu zamykają
+Złapali i sprowadzili z powrotem. Wyrok w mocy
+Wykup się: miar materiału %d
+Okup: miar materiału %d, ty i obóz macie %d
+Siedzi %s
+%s: choćby zaraz! Wyjdziemy, to idę z tobą
+Więźniów: %d. Każdego oddam za materiał dla wioski, miar: %d
+Wykup więźnia: %s
+Więcej ludzi nie wyżywimy
+%s: zabieraj. Ale więcej go tu nie przyprowadzaj, niech czeka za wioską
+czeka za wioską
+, były więzień
+%s: rozbierają stary dom z bali, na jego miejscu stanie kamienny
+Idę do domu, wieczór
+Idę do łodzi
+Wieziemy jedzenie i wodę na statek
+Ciągniemy sieć
+Wieziemy połów do magazynu
+Szykujemy się w morze
+przewoźnik
+Ekipa
+Karczmarz: Tobie chyba już wystarczy
+Za dużo wypite
+Ranek w izbie wytrzeźwień. Grzywna %d monet i jesteś wolny
+Ranek w izbie wytrzeźwień. Nie masz na grzywnę, zapamiętają to
+Ranek. Budzisz się za wioską, monet ubyło: %d
+Kufle w górę! Będą tu o tobie dobrze mówić. Reputacja %d
+%s: na placu czytają wyrok, skazany: %s. Można go wykupić u kata
+%s: wyrok wykonano
+karczmarka
+karczmarz
+Takim jak ty nie nalewamy
+Wypij kufel: %d monety
+Zjedz: %d monety
+%s: kocioł pusty, zapasy się skończyły
+Gorąca zupa z chlebem. Syci
+Posłuchaj rozmów
+Postaw wszystkim: %d monet
+Przenocuj: %d monet
+odpoczywa w tawernie
+idzie do tawerny
+odsypia
+dozorca izby wytrzeźwień
+Wypij wodę z ogórków
+%s: lepiej ci? I żebym cię więcej nie widział
+kat
+Puszczę skazanego za materiał dla wioski, miar: %d
+Wykup skazanego: %s
+%s: wygrałeś, zabieraj. Do tej wioski nie ma już wstępu
+skazany
+słucha wyroku
+Wybij kamień
+, porzucona
+nikt nie mieszka
+, wielkie miasto
+Nie każda wioska stanie się miastem: miejsce ma swoją granicę i tylko twoja pomoc może ją podnieść. Głód, zniszczenie i utracony handel wypędzają ludzi. Nakarm ich, a zostaną. Porzucony dom jest niczyj, ale mogą tam przyjść nowi mieszkańcy.
+Trzy zabójstwa w jednej wiosce albo ucieczka po zabójstwie i skażą cię na śmierć. Wykup się materiałem przy drzwiach lochu albo uciekaj, póki czas.
+W miejskiej tawernie można się napić, zjeść, posłuchać nowin, postawić wszystkim i przenocować. Cztery kufle z rzędu i obudzisz się w izbie wytrzeźwień.

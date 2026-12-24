@@ -2413,250 +2413,461 @@ Lega due zattere vicine con una corda e ne avrai una grande. Per tirare un fasci
 Carico: %d di %d kg
 %s: mentre eri via hanno costruito %d cose nuove. Abitanti ora: %d
 Fai a pezzi
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+Ossa: 
+Raccogli le ossa
+%s: sei mancato così a lungo che la casa è stata data per abbandonata. Ora ci vive una famiglia
+%s, dal villaggio di %s
+Abbiamo finito il cibo. Condividi quello che puoi
+Una nostra casa è in rovina e non abbiamo con che costruire. Dacci del materiale
+Dai: %s
+\nNello zaino non c'è niente di adatto
+Rifiuta
+%s: capisco. Lo dirò ai miei
+Al gruppo non piace che tu abbia rifiutato di aiutare chi è nei guai
+Il gruppo è contento: non lasciamo nessuno nei guai
+%s: grazie! Nel villaggio di %s non ti dimenticheranno
+%s: grazie anche solo per questo
+%s non ha avuto risposta ed è tornato a mani vuote
+Casa Nuova
+Libera Scelta
+Riva Tranquilla
+Letizia
+Ultima Sosta
+Nuovo Focolare
+La Libera
+Approdo
+Le Case Fuori
+Riva Amara
+Il Rancore
+Sorte Altrui
+Il campo non ti vede da molto. La gente crede di essere stata abbandonata e va nel villaggio di %s
+Il campo non ti vede da molto. La gente crede di essere stata abbandonata e va a cercare un nuovo posto
+%s: stufi di stare senza far niente, andiamo nel villaggio di %s
+%s: stufi di stare senza far niente, andiamo a cercarci un posto nostro
+%s: sono arrivati nuovi abitanti, %d
+%s se ne va anche lui: i propri non si trattano così
+Gli altri sono offesi per i loro compagni: lavoreranno peggio
+%s lascia il gruppo
+%s non lavora più, ma mangia con tutti. Appena si vedrà terra, prenderà una scialuppa e se ne andrà
+%s fa i bagagli e prepara una scialuppa
+Gli esiliati sono sbarcati. Qui non diranno niente di buono su di te
+%s: niente scialuppa e niente per legare una zattera. Avvicinati di più alla riva
+%s: hanno preso la scialuppa e vanno verso riva
+%s: hanno preso la scialuppa, %s e vanno verso riva
+Va bene, veniamo con te. Ma non farlo mai più
+passa la notte
+si prepara a partire
+sceglie un posto per la casa
+cerca un posto dove vivere
+va nel villaggio di %s
+\nCon te si sta solo seduti al campo
+\nCi hai abbandonati
+\nVattene. Non abbiamo niente da dirci
+Chiedi scusa: %d monete
+Poche monete: ne servono %d
+Sulla «%s» ora ci sono %d persone, per andare a piena velocità ne servono %d
+nemici
+arrabbiati
+ti tengono d'occhio
+ti conoscono
+amici
+villaggio natale
+picchi la gente
+uccidi la gente
+bruci le case
+rompi la roba altrui
+rubi dai bauli altrui
+butti i tuoi in mare
+abbandoni i tuoi
+%s: ti hanno visto. Reputazione %d
+I tuoi hanno visto cosa hai fatto. Il gruppo si è rabbuiato
+%s: non eravamo d'accordo per questo. Ce ne andiamo
+%s: gli ospiti di %s hanno raccontato che %s
+%s: qui è arrivata voce che %s
+%s è andato nel villaggio di %s e ti ha denunciato
+%s si prepara ad andare da qualche parte
+%s: va bene, non ho visto niente
+%s si è messo a chiacchierare con la gente del posto e ha raccontato tutto di te
+cacciato, aspetta la terra
+, offeso
+, scontento
+va nel villaggio a raccontare cosa ha visto
+Convinci a tacere: 15 monete
+Non lasceremo venire i nostri con te: ricordiamo come hai trattato la gente
+La tua gente al campo non ti vede da molto e dice che l'hai abbandonata
+%s: gli altri vanno in giro con te e io sto sempre al campo. Porta anche me
+%s procura selvaggina: il gruppo è sazio
+Mucchio del cantiere: %s
+Sullo spiedo restano solo ossa
+Togli le ossa
+Nel mucchio del villaggio: servirà per una nuova casa
+, città
+, sulla riva
+Senza nave
+A terra
+Gruppo: %d
+Qui non c'è ancora nessuno. Aiuta un villaggio e parla con gli abitanti: parlando puoi invitarli nel gruppo. Meglio pensano di te, più volentieri vengono.
+Scelti: %d di %d
+Sono persone di posti diversi: puoi dare un compito solo a chi sta insieme.
+Sq. %d
+sq. %d
+Incarico
+ e altri %d
+A terra, con me
+%s: ora è con te
+Sulla nave, %d m
+Destinazione
+Squadra %d
+In una squadra per le uscite
+Caccia dalla nave
+Lascia tornare a casa
+Vuoi davvero cacciarlo? Non te lo perdoneranno
+%s: non è più nel gruppo
+Hai buttato i nostri in mare. Vattene finché puoi.
+Ti abbiamo aspettato al campo e non sei venuto. Di' cosa vuoi.
+Abbiamo sentito come hai abbandonato i tuoi. Che cosa vuoi?
+Abbiamo sentito che %s. Attento, qui niente di tutto questo.
+. Qui si ha fame: le provviste sono finite. Se porti da mangiare, non lo dimenticheremo.
+verranno volentieri
+forse accetteranno
+difficilmente verranno
+Vendi la mia casa: %d monete
+Affare fatto! È una buona casa, ci metteremo una famiglia. Ecco %d monete.
+ In cassa non c'è altro.
+un galeone
+si vara un galeone
+%s: caricano una nave di merci e la mandano nel villaggio di %s
+%s: è arrivata una nave con merci dal villaggio di %s
+%s: la nave è tornata dal villaggio di %s
+L'equipaggio ha spinto la nave fuori dalla secca, si riparte
+La nave del villaggio di %s si è incagliata
+%s: lo scafo è sporco, tirano la nave sullo scalo
+%s: hanno risparmiato sulle ordinate e la murata ha ceduto. La tireranno fuori e la rifaranno
+%s: la nave è di nuovo in acqua
+%s: sulla nave hanno messo alberi come i tuoi
+è incagliato, aspetta l'acqua
+commercia
+porta merci nel villaggio di %s
+%s: i taglialegna partono per qualche giorno a prendere tronchi
+%s: i taglialegna sono tornati, tronchi: %d
+%s, taglialegna dal villaggio di %s
+Portiamo i tronchi a casa sull'acqua
+Prepariamo legname di scorta, tronchi: %d
+%s: i vicini del villaggio di %s hanno portato da mangiare
+Aiuta un villaggio e invita gli abitanti nel gruppo. Il gruppo è uno solo: qualcuno va con te, qualcuno vive al campo, qualcuno serve sulle navi. Chi sta dove lo decidi negli ordini.
+Non tutti accetteranno: conta soprattutto il tuo buon nome in quel villaggio. Aiuta anche il cibo che metti sulla tavola di casa loro.
+Il pulsante con la nuvoletta apre gli ordini. Scegli una persona, più persone, una squadra o tutto il posto, poi dai l'ordine. Le squadre sono comode per le uscite: alcuni vengono con te, altri tengono il campo.
+Un campo dove non torni da molto si smonta da solo: la gente va in un villaggio conosciuto o ne fonda uno suo. Là non diranno niente di buono su di te.
+Chi non viene mai portato nelle uscite diventa scontento: brontola, lavora peggio e un giorno se ne va. Fai a turno.
+Chi viene cacciato dalla nave aspetta la terra, prende una scialuppa e si stabilisce sulla riva. Gli altri non lo dimenticheranno.
+Hai costruito una seconda nave? Mettiti lì vicino e manda gente dagli ordini. Il primo farà da timoniere.
+Le provviste del villaggio sono di tutti: le riempiono campi, pescatori e cacciatori. Se finiscono, verranno a chiederti aiuto. Aiutare migliora il tuo buon nome, rifiutare lo abbassa e guasta l'umore del gruppo.
+Se hai picchiato, bruciato, rotto la roba altrui o aperto un baule davanti a testimoni, lo sapranno anche i vicini. Se lo hanno visto i tuoi, andranno loro stessi a denunciarti.
+Puoi vendere la tua casa nel villaggio agli abitanti. Se la lasci a lungo, la occuperanno.
+una casa doppia per due famiglie
+una casa a due piani
+una casa a tre piani
+una villa
+un capanno
+una cantina
+un secondo piano su una vecchia casa
+L'acqua sta finendo: la nave vira verso un'isola
+La nave ha accostato a riva: l'equipaggio passa la notte e fa provviste
+%s: la nave è in secca, provano a liberarla scavando
+%s: la nave è bloccata per sempre, la smontano in acqua
+%s: la nave non passa, la tireranno a riva e la smonteranno
+%s: la nave è smontata, assi e tronchi torneranno utili
+%s: liberata, la nave galleggia di nuovo
+%s: troppo pescaggio per quest'acqua, bisognerà smontarla
+Dalla nave ti hanno riconosciuto e sono passati oltre: fama peggiore non c'è
+Una nave del villaggio di %s ti ha visto e si avvicina
+Ehi, in acqua! Sali, ti diamo un passaggio. E se vuoi, resta nell'equipaggio
+A bordo, fino al villaggio più vicino
+Arruolati nell'equipaggio
+Non serve, andate pure
+Si parla male di te, ma in mare non lasciamo nessuno. Andiamo nel villaggio di %s
+Tieni il pane e scaldati. Andiamo nel villaggio di %s, puoi scendere quando vuoi
+Passiamo davanti al villaggio di %s: se vai lì, scendi qui
+Siamo arrivati. Da qui prosegui da solo, buona fortuna
+Arrivati! Il capitano ti paga: %d monete
+La nave è arrivata senza di te, niente paga
+%s: capitano, ci porta via la gente! Non parlano più con te
+%s: capitano, ci porta via la gente!
+Il capitano ti ha messo in una scialuppa: pagaia, pane, e va' dove vuoi
+Chiuso nella stiva
+Per tutto il viaggio ti hanno tenuto nella stiva e nutrito una volta al giorno. Nel villaggio di %s ti hanno spinto a riva
+La nave e il carico ora sono tuoi
+Da riva hanno visto tutto
+La riva non si vede, niente testimoni
+si difende
+in sosta
+%s: si parla male di te, non ti prendiamo
+%s: affare fatto. Vieni con noi fino all'arrivo, là ti paghiamo
+%s: abbiamo sentito parlare di te. Va bene, vieni, ma ti paghiamo meno
+Offri da mangiare all'equipaggio: %s %d
+%s: grazie, per ora siamo sazi
+%s: così ci piace! L'equipaggio si fida di più di te
+%s: per noi sei uno di famiglia
+%s: no, ho un viaggio e una famiglia a terra
+L'equipaggio si è difeso
+Ti hanno chiuso in prigione. La guardia ha le tue cose. Sconta la pena e ti lasceranno, oppure evadi
+La tua gente è stata rinchiusa con te: %d
+Anche la tua gente porta. Misure rimaste: %d
+La tua gente: per colpa tua siamo stati dentro. Non vogliamo più saperne di te
+Sei fuori! Le tue cose sono al posto di guardia, ma la guardia è vicina
+Alla libertà: %s giorni
+%s: una guardia viene ad arrestarti. Arrenditi o scappa
+%s: vattene e non tornare senza doni!
+%s: va bene, mettiamoci una pietra sopra... Vieni quando vuoi
+Tieni ascia e pane. Porta altri tronchi, assi o pietra, misure: %d. Non allontanarti troppo
+È buio: consegna l'ascia e torna in cella. La cena è là
+Guardia: Dove vai? Ancora un passo ed è un'evasione
+Accettato. Misure rimaste: %d
+La guardia non ha perdonato l'evasione
+Preso e riportato dentro. Ora la pena è più lunga
+Hai scontato la pena: ti hanno liberato e ridato le tue cose. Ma se lo ricordano
+Sei evaso dalla prigione! In questo villaggio non sei il benvenuto
+, allentato al %d%%
+La porta è chiusa da fuori
+Offriti di lavorare
+Guardia: Va bene. Di giorno porti tronchi e pietra, di notte dormi qui. Quando hai finito, sei libero
+Chiedi dell'acqua
+La guardia ti ha dato un mestolo d'acqua
+Allenta con le mani
+Hai le mani insanguinate
+è dentro con te
+guardia
+Guardia: Ehi, cosa sono questi colpi?
+Misure ancora da portare: %d
+Consegna: %s
+Guardia: Prendetelo!
+La guardia va alla porta
+Guardia: Un tunnel?! Basta, da qui non esci vivo
+La guardia ha trovato il tunnel: ti ha picchiato, l'ha riempito e ha allungato la pena
+La guardia ha notato il tronco allentato, ti ha colpito e l'ha fissato
+La guardia ha passato pane e acqua
+Arrenditi
+In arresto
+Non c'è dove chiuderti: ti hanno cacciato dal villaggio
+Non posso farti entrare. A meno che tu non porti doni
+Offri in dono: %s %d
+%s: va bene, puoi restare fino a sera. Reputazione %d
+%s: qui non sei il benvenuto. Con dei doni ti faccio entrare, se no vattene
+Ti hanno cacciato dal villaggio
+Sono stato in prigione per colpa tua. Vattene
+I villaggi sulla costa costruiscono le loro navi e vanno a commerciare. Su una nave che incontri puoi arruolarti: arriva con loro fino alla meta e ti pagheranno. Se sei in acqua o su una zattera, ti raccoglieranno.
+Vuoi portare dalla tua parte un altro equipaggio? Prima condividi con loro il cibo. Se inviti troppo presto, ti denunceranno al capitano: ti metterà in una scialuppa o ti chiuderà fino al porto.
+Per furti e risse possono cacciarti dal villaggio. Allora vieni con dei doni: ti lasceranno entrare per mezza giornata e i rapporti a poco a poco miglioreranno.
+Per omicidio e incendio si finisce in prigione. Sconta la pena, offriti di lavorare davanti alla porta, allenta un tronco con le mani o scava un tunnel sotto il muro. La guardia sente i colpi vicini e dà un'occhiata dentro.
+Chi del gruppo era vicino finirà dentro con te e, una volta libero, se ne andrà per sempre.
+Muratura
+Parete intonacata
+%s: la barca sulla riva ha il fasciame, ora la impeciano
+%s: hanno varato una nuova barca dalla riva
+%s: la barca finita è capovolta ad asciugare accanto alle altre
+Prendi un tronco
+Prendi le assi
+Metti sulla catasta
+Prendi la merce
+Porta via tutto
+Lascia al villaggio
+%s: una barca asciuga a chiglia in su
+Qui è troppo basso per una barca
+un fluyt
+una nave delle Indie Orientali
+%s: i marinai raccontano che %s è deserto
+%s: la nave è tornata a casa
+Restiamo qui circa un giorno. Se resti nell'equipaggio, si prosegue
+Si può scendere a terra con la scialuppa
+In rada: %s dal villaggio di %s, le scialuppe portano la merce
+Al molo: %s dal villaggio di %s
+Si parte tra un'ora, non fare tardi
+La nave è partita senza di te
+Mollate gli ormeggi! Rotta per %s
+Mollate gli ormeggi! Si prende il mare
+%s: una nave parte per %s
+Capitano: qui c'era una città... Solo rovine
+Capitano: qui viveva gente... Solo rovine
+Capitano: prendiamo ciò che resta. Legno e pietra serviranno
+L'equipaggio scende a terra: campo, acqua, selvaggina e materiale dalle case abbandonate
+Campo smontato, stiva piena di legno e pietra. Si va in un altro porto
+uomo di guardia
+Stiamo scaricando
+Imbarchiamo acqua e cibo
+Presto si parte
+Smontiamo le rovine, prendiamo acqua e selvaggina
+Si prende il mare
+Rotta per %s
+Nave dal villaggio di %s
+A terra con la scialuppa
+Alla nave con la scialuppa
+rematore
+capobarca
+Andiamo a terra
+Portiamo la merce dalla nave a terra
+Portiamo acqua e cibo alla nave
+Prendiamo acqua e selvaggina per il viaggio
+Legno e pietra delle case abbandonate serviranno per le riparazioni
+scaricatore
+Porto la merce al magazzino
+Porto le provviste alla nave
+%s è distrutto. I superstiti vanno a %s
+%s è distrutto. I superstiti cercano dove stabilirsi
+%s: i profughi hanno detto che sei stato tu a distruggere le loro case
+Sei tu che ci hai rovinati. Vattene
+Il nostro villaggio non c'è più, cerchiamo dove vivere
+Dai cibo per il viaggio: %s %d
+%s: grazie, anima buona. Non lo dimenticheremo
+%s: prima mangiare e arrivare dove c'è gente
+%s: anima buona, portaci con te! Le mani ci sono, la casa non più
+il commercio si è spostato altrove
+la terra non dà più frutto
+i pozzi si sono prosciugati
+la fame non dà tregua
+le case sono distrutte
+i vicini non danno pace
+%s: con te le cose vanno meglio, cresceremo ancora
+%s: %s, la gente comincia ad andarsene
+%s: la gente ha deciso di restare
+Se ne sono andati da %s: %s
+%s: altre %d persone hanno fatto i bagagli
+%s: se ne sono andati gli ultimi abitanti. Il posto è abbandonato
+%s: qui non c'è nessuno. Dicono che %s, e la gente se n'è andata
+%s: smontano un rudere, al suo posto ci sarà una casa nuova
+%s: riparano un vecchio edificio
+Andiamo ad abitare un posto abbandonato: %s
+Verso il posto abbandonato %s è partita una nave di coloni
+%s: i coloni sono scesi a terra
+A %s si sta stretti, ci facciamo il nostro
+%s: si sta stretti, i giovani vanno a farsi un villaggio
+%s: posto abbandonato, qui non vive nessuno
+%s: costruiscono una casa nuova
+una casa di pietra a due piani
+una casa di pietra a tre piani
+un magazzino
+un porto
+un molo con passerelle
+un campanile
+una cinta muraria
+una taverna
+una cella per ubriachi
+un palco sulla piazza
+una prigione
+%s è diventato una grande città
+costruttori di navi
+viandanti
+capo
+Costruiamo una nave, mancano braccia
+Andiamo di posto in posto, viviamo di bosco
+Serve gente in miniera. Vieni?
+Nave pronta al %d%%
+Porta tronchi o assi, misure: %d
+Porta pietra o argilla, misure: %d
+Porta fibra o corde, misure: %d
+Procura cibo, porzioni: %d
+In miniera servono puntelli, tronchi: %d
+Porta fuori terra e pietra dalla miniera, misure: %d
+Estrai minerale nella galleria, pezzi: %d
+Invita nel tuo gruppo
+%s: sto bene qui
+Chiedi di entrare nel gruppo
+Vai in miniera
+Non fa per me, dammi altro
+Mangia con tutti
+%s: siediti, il paiolo è di tutti
+Dammi un altro lavoro
+Lascia il gruppo
+%s: allora addio. La strada per il fuoco la conosci
+%s: abbiamo sentito parlare di te. No, non vogliamo guai
+%s: ci servono braccia. Vivi e mangi con noi, il lavoro lo do io
+%s: siamo in tanti, perciò l'ordine è severo. Lavoro in tempo, al fuoco prima di notte, non toccare la roba altrui
+%s: se non vuoi lavorare, va' per la tua strada
+%s: %s. Uno così non ci serve, vattene
+%s: %s. Lo trattengo dalla tua parte, monete: %d
+%s: %s. Non farlo più
+il lavoro non è fatto e il tempo è scaduto
+è buio e tu non sei al fuoco
+%s: vogliamo cercare minerale. Alcuni rompono la roccia, altri mettono puntelli e portano via la terra. Vieni?
+%s: bravo. La tua parte: %d monete
+%s ora viene con te
+Capo: cerchiamo una vena. Intanto prepara i puntelli
+Sulla riva risuonano le asce: gente di %s costruisce una nave
+Fumo di un campo: viandanti di %s
+I viandanti si rimettono in cammino. Non restare indietro
+I viandanti hanno levato il campo
+Nave in acqua! Sali a bordo: si va a %s, il guadagno è di tutti
+Gli appassionati hanno varato la loro nave e vanno a %s
+Nave in acqua! Per ora non c'è dove andare, usala anche tu
+Gli appassionati hanno varato la loro nave
+Gli operai ti hanno tolto il guadagno, monete: %d
+Il gruppo non vuole più saperne di te
+Dei profughi si sono uniti ai viandanti, %d
+La sentenza è la morte, giorni rimasti: %s. Le tue cose le ha la guardia. Riscattati con materiale o scappa
+La sentenza è stata eseguita
+giustiziato per sentenza
+Giorni all'esecuzione: %s
+per furto
+per rissa
+per aver bruciato un fienile
+per debiti
+per aver sfasciato tutto da ubriaco
+%s: in prigione è finito uno di loro, %s
+%s ha rubato provviste a %s. Ne risponderai tu
+%s: qui per questo si va in prigione
+Preso e riportato indietro. La sentenza resta
+Riscattati: misure di materiale %d
+Riscatto: misure di materiale %d, tu e il campo ne avete %d
+Dentro %s
+%s: anche subito! Quando usciamo, vengo con te
+Prigionieri: %d. Te ne do uno in cambio di materiale per il villaggio, misure: %d
+Riscatta un prigioniero: %s
+Non possiamo sfamare altra gente
+%s: portalo via. Ma non riportarlo qui, che aspetti fuori dal villaggio
+aspetta fuori dal villaggio
+, ex prigioniero
+%s: smontano una vecchia casa di tronchi, al suo posto ce ne sarà una di pietra
+Vado a casa, è sera
+Vado alla barca
+Portiamo cibo e acqua alla nave
+Tiriamo la rete
+Portiamo il pescato al magazzino
+Ci prepariamo a salpare
+barcaiolo
+Squadra di operai
+Oste: Mi sa che hai bevuto abbastanza
+Bevuto troppo
+Mattina nella cella per ubriachi. %d monete di multa e sei libero
+Mattina nella cella per ubriachi. Niente soldi per la multa, se lo ricorderanno
+Mattina. Ti sei svegliato fuori dal villaggio, con %d monete in meno
+Su i boccali! Qui parleranno bene di te. Reputazione %d
+%s: in piazza leggono una sentenza, condannato: %s. Lo si può riscattare dal boia
+%s: la sentenza è stata eseguita
+ostessa
+oste
+A gente come te non versiamo da bere
+Bevi un boccale: %d monete
+Mangia: %d monete
+%s: il paiolo è vuoto, le provviste sono finite
+Zuppa calda con pane. Sazia
+Ascolta le chiacchiere
+Offri a tutti: %d monete
+Passa la notte: %d monete
+riposa in taverna
+va in taverna
+smaltisce la sbornia
+custode della cella per ubriachi
+Bevi salamoia
+%s: va meglio? E non farti più prendere
+boia
+Libero il condannato in cambio di materiale per il villaggio, misure: %d
+Riscatta il condannato: %s
+%s: hai vinto tu, portalo via. In questo villaggio non può tornare
+condannato
+ascolta la sentenza
+Togli una pietra
+, abbandonato
+non ci vive nessuno
+, grande città
+Non ogni villaggio diventerà città: un posto ha il suo limite, e solo il tuo aiuto può alzarlo. Fame, rovina e commercio perduto cacciano la gente. Sfamali e resteranno. Una casa abbandonata non è di nessuno, ma possono arrivare nuovi abitanti.
+Tre omicidi in un villaggio, o una fuga dopo un omicidio, e sarai condannato a morte. Riscattati con materiale alla porta della prigione o scappa finché c'è tempo.
+Nella taverna di una città si può bere, mangiare, sentire le novità, offrire a tutti e passare la notte. Quattro boccali di fila e ti svegli nella cella per ubriachi.

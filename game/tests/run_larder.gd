@@ -142,6 +142,10 @@ func _ask(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	v.rep = 12
 	v.seen = true
 	v.erase("asked")
+	if P.dead:
+		P.respawn()  # у общих костров в прошлой части можно и сгореть
+		await t.sec(1.0)
+	P.health = 100.0
 	for i in Bag.SIZE:
 		P.bag.slots[i] = {}
 	t.give("bread", 14)

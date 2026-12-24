@@ -611,6 +611,32 @@ std::vector<Scatter> Generator::groves(std::int32_t cx, std::int32_t cz, float s
     return out;
 }
 
+namespace {
+/// Деревьям нужен простор: в клетке леса дерево может встать, только если ближе room метров нет
+/// клетки постарше. Возвращает, во сколько раз поднять вероятность дерева в такой клетке, 0 - места
+/// нет.
+float roomy(std::int32_t gx, std::int32_t gz, float step, float room, std::uint32_t seed) {
+    auto r = [&](std::int32_t a, std::int32_t b, int k) {
+        return hash01(a, b, 100 + k, seed + 61);
+    };
+    auto at = [&](std::int32_t a, float v) {
+        return (static_cast<float>(a) + 0.12F + 0.76F * v) * step;
+    };
+    const float x = at(gx, r(gx, gz, 0)), z = at(gz, r(gx, gz, 1));
+    const std::uint32_t mine = hash3(gx, gz, 8, seed + 66);
+    for (std::int32_t b = gz - 2; b <= gz + 2; ++b)
+        for (std::int32_t a = gx - 2; a <= gx + 2; ++a) {
+            if ((a == gx && b == gz) || hash3(a, b, 8, seed + 66) <= mine)
+                continue;
+            const float dx = at(a, r(a, b, 0)) - x, dz = at(b, r(a, b, 1)) - z;
+            if (dx * dx + dz * dz < room * room)
+                return 0;
+        }
+    const float full = 3.14159F * room * room / (step * step);
+    return full / (1.0F - std::exp(-full));
+}
+} // namespace
+
 std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float size) const {
     std::vector<Scatter> out;
     const float step = 2.6F;
@@ -637,6 +663,16 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
             std::int32_t k = -1;
             float s = 0.8F + 0.45F * r(4);
             const bool steep = slope > 0.75F;
+            // Доля деревьев: all - сколько их здесь всего, room - на каком расстоянии кроны не
+            // мешают друг другу.
+            float gain = -1;
+            auto tree = [&](float w, float all, float room) {
+                if (version_ < 5)
+                    return w;
+                if (gain < 0)
+                    gain = roomy(gx, gz, size / static_cast<float>(n), room, seed_);
+                return w * std::min(gain, 0.95F / all);
+            };
             auto pick = [&](std::initializer_list<std::pair<float, std::int32_t>> list) {
                 float acc = 0;
                 for (auto [w, kind] : list) {
@@ -688,7 +724,8 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                       {(0.045F + 0.10F * wrack) * line, K_PEBBLE},
                       {(0.020F + 0.035F * wrack) * line, K_FLINT},
                       {(0.035F + 0.065F * wrack) * line, K_STICK},
-                      {c.temp > 0.15F && c.height > 0.7F ? 0.035F : 0.0F, K_PALM}});
+                      {c.temp > 0.15F && c.height > 0.7F ? tree(0.035F, 0.035F, 5.0F) : 0.0F,
+                       K_PALM}});
             } else if (c.height < 0.5F ||
                        (version_ > 1 && c.biome != B_BEACH && beach(x, z, c) > 0.5F)) {
                 pick({{c.biome == B_BEACH ? 0.0F
@@ -701,7 +738,7 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
             } else
                 switch (c.biome) {
                 case B_BEACH:
-                    pick({{c.temp > 0.15F ? 0.05F : 0.0F, K_PALM},
+                    pick({{c.temp > 0.15F ? tree(0.05F, 0.05F, 5.0F) : 0.0F, K_PALM},
                           {0.04F, K_SHELL},
                           {0.03F, K_PEBBLE},
                           {0.02F, K_STICK},
@@ -709,9 +746,10 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     break;
                 case B_MEADOW: {
                     // На равнинах рощи и перелески, между ними поляны.
-                    const float t = version_ > 2    ? (grove > 0.0F ? 0.13F : 0.022F)
-                                    : grove > 0.30F ? 0.10F
-                                                    : 0.006F;
+                    const float full = version_ > 2    ? (grove > 0.0F ? 0.13F : 0.022F)
+                                       : grove > 0.30F ? 0.10F
+                                                       : 0.006F;
+                    const float t = tree(full, full * 1.02F, 4.3F);
                     pick({{t * 0.6F, K_OAK},
                           {t * 0.3F, K_BIRCH},
                           {t * 0.12F, K_APPLE},
@@ -730,7 +768,8 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     break;
                 }
                 case B_FOREST: {
-                    const float t = grove > -0.15F ? 0.20F : 0.05F;
+                    const float full = grove > -0.15F ? 0.20F : 0.05F;
+                    const float t = tree(full, full, 4.2F);
                     pick({{t * 0.45F, K_OAK},
                           {t * 0.25F, K_BIRCH},
                           {t * 0.25F, K_FIR},
@@ -749,7 +788,8 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     break;
                 }
                 case B_TAIGA: {
-                    const float t = grove > -0.25F ? 0.22F : 0.06F;
+                    const float full = grove > -0.25F ? 0.22F : 0.06F;
+                    const float t = tree(full, full, 3.5F);
                     pick({{t * 0.65F, K_FIR},
                           {t * 0.30F, K_PINE},
                           {t * 0.05F, K_BIRCH},
@@ -763,7 +803,7 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     break;
                 }
                 case B_TUNDRA:
-                    pick({{grove > 0.25F ? 0.05F : 0.006F, K_FIR},
+                    pick({{tree(grove > 0.25F ? 0.05F : 0.006F, 0.054F, 3.5F), K_FIR},
                           {0.004F, K_DEAD},
                           {0.016F, K_ROCK},
                           {0.012F, K_PEBBLE},
@@ -778,10 +818,10 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {0.012F, K_PEBBLE},
                           {0.008F, K_FLINT},
                           {0.006F, K_STICK},
-                          {c.height < 3 ? 0.08F : 0.0F, K_PALM}});
+                          {c.height < 3 ? tree(0.08F, 0.08F, 5.0F) : 0.0F, K_PALM}});
                     break;
                 case B_SAVANNA:
-                    pick({{0.020F, K_ACACIA},
+                    pick({{tree(0.020F, 0.020F, 5.2F), K_ACACIA},
                           {0.012F, K_BUSH},
                           {0.010F, K_COTTON},
                           {0.010F, K_CORN},
@@ -793,8 +833,8 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {0.006F, K_HERB}});
                     break;
                 case B_JUNGLE:
-                    pick({{0.13F, K_JUNGLE},
-                          {0.05F, K_PALM},
+                    pick({{tree(0.13F, 0.18F, 4.6F), K_JUNGLE},
+                          {tree(0.05F, 0.18F, 4.6F), K_PALM},
                           {0.05F, K_BAMBOO},
                           {0.03F, K_BANANA},
                           {0.10F, K_FERN},
@@ -807,7 +847,7 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {0.008F, K_HERB}});
                     break;
                 case B_MOUNTAIN:
-                    pick({{steep || c.height > 75 ? 0.0F : 0.05F, K_PINE},
+                    pick({{steep || c.height > 75 ? 0.0F : tree(0.05F, 0.05F, 3.6F), K_PINE},
                           {0.03F, K_ROCK},
                           {0.012F, K_ROCK_BIG},
                           {0.03F, K_PEBBLE},
@@ -815,7 +855,7 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {0.008F, K_HERB}});
                     break;
                 case B_SWAMP:
-                    pick({{0.05F, K_WILLOW},
+                    pick({{tree(0.05F, 0.05F, 4.4F), K_WILLOW},
                           {0.008F, K_DEAD},
                           {0.10F, K_REED},
                           {0.03F, K_FERN},

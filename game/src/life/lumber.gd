@@ -40,7 +40,7 @@ static func forest(v: Dictionary) -> Dictionary:
 		if not Exodus.land(p.x, p.z) or not G.world.biome(p.x, p.z) in [2, 3, 4]:
 			continue
 		var s := G.folk._slope(p, 5.0)
-		if s.y - s.x > 2.6:
+		if s.y - s.x > 2.6 or _busy(p):
 			continue
 		p.y = G.world.top(p.x, p.z)
 		var way := Rafting.route(p, v.p)
@@ -51,6 +51,14 @@ static func forest(v: Dictionary) -> Dictionary:
 			bs = c
 			best = {"at": p, "way": way}
 	return best
+
+
+## Здесь уже стоит чей-то лагерь или его остатки: шалаш в шалаш не ставят.
+static func _busy(p: Vector3) -> bool:
+	var camp: Dictionary = G.folk.squad.camp
+	if not camp.is_empty() and G.flat(camp.at).distance_to(G.flat(p)) < 22.0:
+		return true
+	return G.folk.exodus.stops.any(func(s: Dictionary) -> bool: return int(s.huts) > 0 and G.flat(G.vec(s.at)).distance_to(G.flat(p)) < 16.0)
 
 
 func start(v: Dictionary) -> Dictionary:

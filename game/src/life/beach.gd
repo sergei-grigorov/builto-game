@@ -27,6 +27,8 @@ var _jobs := {}  # человек -> {v, q, back}: что у него в рук�
 var _asked := {}  # чей берег сейчас размечает рабочий поток
 var _sweep: Array = []  # места, с которых ещё не убраны кусты
 var _t := 0.0
+var _turn := 0  # через ход: то дальние поселения, то лодка и штабели ближнего
+var _near: Array[Dictionary] = []
 
 
 # --- общий ход
@@ -48,7 +50,39 @@ static func _rank(v: Dictionary) -> int:
 	return 2 if v.get("city", false) else 1 if v.get("town", false) else 0
 
 
+## Насколько игрок близко к берегу этой деревни: жители выходят и к тем, кто приплыл с моря, а не пришёл по улице.
+static func near(v: Dictionary, p: Vector3) -> float:
+	return Vector2(v.beach.spots[0].xf[9], v.beach.spots[0].xf[11]).distance_to(G.flat(p)) + 16.0 if has(v) else INF
+
+
+## Земля под человеком не подгружена, и сам он стоит: ведём его к берегу по высоте рельефа.
+func _march(q: Person, dt: float) -> void:
+	if not q._crew_ok():
+		return
+	var o := q._follow(dt)
+	var go := o != Vector3.INF and o.length_squared() > 0.01
+	if go:
+		q._yaw = Creature.glide(q, o.normalized(), 1.5, q._yaw, dt)
+	q._animate(dt, 1.5 if go else 0.0, q.global_position.distance_to(G.player.global_position))
+
+
+## Свободный житель, до которого очередь сама не дойдёт: он слишком далеко от игрока, чтобы думать.
+func _call(v: Dictionary) -> void:
+	for q: Person in G.folk.people:
+		if is_instance_valid(q) and q.village == v and q.brain == null and not q.guest and not q.kid and q._steps.is_empty() and q.state != "sleep" and not G.terrain.loaded(q.global_position) and G.sky.hour() > 6.5 and G.sky.hour() < 18.5 and G.sky.rain < 0.45:
+			var steps := next(v, q)
+			if not steps.is_empty():
+				q._get_up()
+				q._steps = steps
+				q._on = false
+				q._left = 0.0
+			return
+
+
 func tick(dt: float) -> void:
+	for j: Dictionary in _jobs.values():
+		if is_instance_valid(j.q) and not (j.q as Person)._steps.is_empty() and not G.terrain.loaded((j.q as Person).global_position):
+			_march(j.q, dt)
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -62,16 +96,21 @@ func tick(dt: float) -> void:
 	if not _sweep.is_empty():
 		_clean(_sweep.pop_back())
 	var me := G.player.global_position
-	for k: String in G.folk.villages:
-		var v: Dictionary = G.folk.villages[k]
-		if not v.get("ready", false):
-			continue
-		var d := G.flat(v.p).distance_to(G.flat(me))
-		if d > SHOW:
-			if d > HIDE and _views.has(k):
+	_turn = (_turn + 1) % 5
+	if _turn == 0:
+		_near.clear()
+		for k: String in G.folk.villages:
+			var v: Dictionary = G.folk.villages[k]
+			var d := G.flat(v.p).distance_squared_to(G.flat(me))
+			if d < SHOW * SHOW and v.get("ready", false):
+				_near.append(v)
+			elif d > HIDE * HIDE and _views.has(k):
 				(_views[k] as Node).queue_free()
 				_views.erase(k)
-			continue
+		return
+	for i in _near.size():
+		var v := _near[i]
+		var k: String = v.id
 		if not v.has("beach") or int(v.beach.rank) != _rank(v) or bool(v.beach.port) != v.has("port"):
 			if not _asked.has(k) and _asked.size() < 1 and G.folk._shore(v):
 				_survey(v)
@@ -87,10 +126,11 @@ func tick(dt: float) -> void:
 			G.game.add_child(n)
 			_views[k] = n
 		(_views[k] as Strand).look(me)
-		if G.folk._live.has(k) and _alive(v):
-			_live(v, me)
-		else:
-			_pass(v)
+		if _turn - 1 == i % 4:
+			if G.folk._live.has(k) and _alive(v):
+				_live(v, me)
+			else:
+				_pass(v)
 
 
 func touch(v: Dictionary) -> void:
@@ -228,7 +268,7 @@ func _first(v: Dictionary) -> void:
 	var sell: Array = Folk.STYLE[v.style].sell
 	for i in want(v):
 		var id: String = sell[r.randi() % sell.size()]
-		if Items.has(id):
+		if Items.has(id) and not id in ["plank", "log"]:
 			put_box(v, [id, 2 + r.randi() % 5, "f" if Items.get_def(id).has("food") else "s"])
 
 
@@ -488,8 +528,20 @@ func _pass(v: Dictionary) -> void:
 # --- лодка на козлах
 
 
+static var _plans := {}
+
+
 ## Детали лодки в мире, снизу вверх: четыре стойки, днище, борта, нос.
 static func parts(v: Dictionary, s: Dictionary) -> Array:
+	var key := "%s %s" % [v.id, s.xf[9]]
+	if not _plans.has(key):
+		if _plans.size() > 6:
+			_plans.clear()
+		_plans[key] = _draw(v, s)
+	return _plans[key]
+
+
+static func _draw(v: Dictionary, s: Dictionary) -> Array:
 	var f := G.arr_xf(s.xf)
 	var r := absi(hash(str(v.id) + "skiff"))
 	var l: float = [4.2, 4.6, 3.9][r % 3]
@@ -531,6 +583,7 @@ static func standing(s: Dictionary) -> Dictionary:
 func _live(v: Dictionary, me: Vector3) -> void:
 	v.beach.t = G.sky.time
 	_landing(v)
+	_call(v)
 	for s: Dictionary in spots(v, "skiff"):
 		if s.st == "wait":
 			if G.sky.time > float(s.t):
@@ -539,20 +592,23 @@ func _live(v: Dictionary, me: Vector3) -> void:
 			continue
 		var all := parts(v, s)
 		var up := standing(s)
-		if up.size() < mini(int(s.n), all.size()):
-			# Пока игрока не было, успели больше - или что-то сломали: половины нет, значит, начнут заново.
-			if s.has("on") and up.size() < int(s.on) / 2:
-				for i: int in up:
-					G.build.remove((up[i] as Build.Piece).id)
-				s.n = 0
-				s.st = "build"
-				s.erase("on")
-				continue
-			if not s.has("on") or int(s.on) < int(s.n):
-				for i in all.size():
-					if not up.has(i) and i < int(s.n):
-						G.folk._put(v, all[i])
-						up[i] = null
+		var on := int(s.get("on", 0))
+		if on > 3 and up.size() < on / 2:
+			# Лодку разнесли: остатки убирают и начинают заново.
+			_strip(up)
+			s.n = 0
+			s.on = 0
+			s.st = "build"
+			continue
+		if on < int(s.n):
+			# Без игрока успели больше: ставим по нескольку деталей, чтобы не было рывка.
+			var put := 0
+			for i in mini(all.size(), int(s.n)):
+				if not up.has(i) and put < 4:
+					_nail(v, all[i])
+					put += 1
+			s.on = int(s.n) if put < 4 else mini(int(s.n), up.size() + put)
+			continue
 		s.on = up.size()
 		s.n = up.size()
 		if s.st == "build" and up.size() == all.size():
@@ -607,8 +663,12 @@ func _finish(v: Dictionary, s: Dictionary, up: Dictionary) -> void:
 		return
 	s.st = "wait"
 	s.n = 0
-	s.erase("on")
+	s.on = 0
 	s.t = G.sky.time + 0.15 + G.rng.randf() * 0.3
+
+
+func _nail(v: Dictionary, e: Array) -> void:
+	G.folk._put(v, [e[0], e[1], e[2], (e[3] as Dictionary).duplicate(true)])
 
 
 func _strip(up: Dictionary) -> void:
@@ -822,7 +882,7 @@ func _sew(v: Dictionary, q: Person) -> Array:
 			at.y = G.world.top(at.x, at.z)
 			var steps := _trip(v, q, from, at, func() -> String: return kind, func() -> bool: return add(v, kind, -1) > 0, func() -> void:
 				if not standing(s).has(i):
-					G.folk._put(v, e)
+					_nail(v, e)
 					s.n = int(s.n) + 1
 					s.on = int(s.get("on", 0)) + 1
 					G.snd.at("nail", p, -4.0), func() -> void: add(v, kind, 1))
@@ -1055,8 +1115,15 @@ class Stack extends StaticBody3D:
 		if own > 0:
 			mine[id] = int(mine[id]) - own  # своё же и забрал
 		if n > own and Beach._alive(v):
-			G.folk.gossip.spoil(global_position, "steal", clampi(2 + Folk.price(id) * (n - own) / 10, 2, 10))
+			_theft(v, clampi(2 + Folk.price(id) * (n - own) / 10, 2, 10))
 		strand.host.touch(v)
+
+	## Берег бывает далеко от середины деревни, но хозяева у добра те же.
+	func _theft(v: Dictionary, k: int) -> void:
+		if G.folk.at(global_position, 60.0) == v:
+			G.folk.gossip.spoil(global_position, "steal", k)
+		elif Gossip.seen_by(v, global_position):
+			G.folk.gossip.bad(v, "steal", k)
 
 	func _given(v: Dictionary, id: String, n: int) -> void:
 		var mine: Dictionary = v.beach.mine
@@ -1130,7 +1197,7 @@ class Stack extends StaticBody3D:
 						_given(v, id, n)))
 			"hull":
 				a.label = Lang.t("%s: лодка сушится вверх днищем") % v.name
-				a.list.append(Acts.act(Lang.t("Перевернуть и столкнуть на воду"), "@hand", "take", 3.0, func() -> void:
+				a.list.append(Acts.act(Lang.t("Столкнуть на воду"), "@hand", "take", 3.0, func() -> void:
 					var f := global_transform
 					var at := Beach.mooring(f.origin, f.basis * Vector3.FORWARD)
 					if at == Vector3.INF:
@@ -1146,7 +1213,7 @@ class Stack extends StaticBody3D:
 					Vehicle.restore({"xf": G.xf_arr(Transform3D(Basis(Vector3.UP, f.basis.get_euler().y), at)), "water": 0.0, "moored": false, "sunk": false, "folk": "", "parts": parts})
 					G.snd.any("splash", 3, at, 0.0)
 					if Beach._alive(v):
-						G.folk.gossip.spoil(global_position, "steal", 10)
+						_theft(v, 10)
 					strand.host.touch(v)))
 
 	## Коробку забрали: на её место встаёт последняя.

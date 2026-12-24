@@ -126,7 +126,19 @@ TEST_CASE("Насыпь ложится горкой, а не столбом") {
 TEST_CASE("Киркой камень берётся, лопатой нет; широкий свод слабый, узкий держит") {
     World w(9);
     float x = 0, z = 0;
-    while (w.gen().height(x, z) < 6)
+    // Место, где на девяти метрах вокруг сплошной камень: на прибрежной равнине там ещё земля.
+    const auto rock = [&](float px, float pz) {
+        const Column c = w.gen().column(px, pz);
+        for (int i = 0; i < 27; ++i) {
+            const float qx = px + static_cast<float>(i % 3 - 1) * 4,
+                        qy = c.height - 7 - static_cast<float>(i / 9) * 2,
+                        qz = pz + static_cast<float>(i / 3 % 3 - 1) * 4;
+            if (w.density(qx, qy, qz) < 0.5F || material_hardness(w.material(qx, qy, qz)) < 0.35F)
+                return false;
+        }
+        return c.height > 6;
+    };
+    while (!rock(x, z))
         x += 9;
     const float y = w.top(x, z) - 9;
     const EditResult soft = w.dig({x, y, z}, 1, 0.3F, 1);

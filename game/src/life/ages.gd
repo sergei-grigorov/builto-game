@@ -273,6 +273,7 @@ static func _part(v: Dictionary) -> void:
 	v.flaw = false
 	v.keep = int(n * (0.3 + 0.5 * float(absi(hash([v.id, v.done.size()])) % 100) / 100.0))
 	v.laying = "part"
+	v.pile = maxf(float(v.get("pile", 0.0)), 14.0)  # и материал у стройки уже лежит
 
 
 static func _work(v: Dictionary, most: int) -> void:

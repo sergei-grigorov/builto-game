@@ -555,21 +555,23 @@ static func port(edge: Array, side: float, mat := "plank") -> Array:
 	for i in edge.size():
 		var x := side * (2.9 + i * 3.0)
 		var z: float = edge[i]
-		for k in 2:
+		if mat == "block":
+			# Каменный бык поперёк мостков под стыком плит: держит обе, даже если они легли уступом.
+			for k in (2 if i == edge.size() - 1 else 1):
+				var next: float = edge[i - 1] if k == 0 and i > 0 else z
+				var hi := maxf(z, next) + 0.6
+				var lo := minf(z, next) - 2.3
+				out.append(_p("block", Vector3(x + side * (k * 2 - 1) * 1.42, -1.42, (hi + lo) * 0.5), Vector3(0.8, 3.5, hi - lo)))
+		for k in (0 if mat == "block" else 2):
 			var px := x + (k * 2 - 1) * 1.42
 			for pz: float in [0.35, -2.55]:
-				if mat == "block":
-					if k == 0 or i == edge.size() - 1:
-						out.append(_p("block", Vector3(px, -1.42, z + pz * 0.86), Vector3(0.8, 3.5, 0.7)))
-				else:
-					out.append(["log", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(px, -1.42, z + pz)), Vector3(3.8, 0.22, 0.22), {}])
+				out.append(["log", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(px, -1.42, z + pz)), Vector3(3.8, 0.22, 0.22), {}])
 		if mat == "log":
 			for k in 14:
 				out.append(["log", Transform3D(Basis.IDENTITY, Vector3(x, y - 0.07, z + 0.53 - k * 0.22)), Vector3(3.0, 0.215, 0.215), {}])
 		elif mat == "block":
 			for k in 3:
-				for j in 2:
-					out.append(_p("block", Vector3(x + (j - 0.5) * 1.5, y - 0.11, z + 0.15 - k * 1.0), Vector3(1.49, 0.3, 0.99)))
+				out.append(_p("block", Vector3(x, y - 0.11, z + 0.15 - k * 1.0), Vector3(2.99, 0.3, 0.99)))
 		else:
 			for k in 3:
 				out.append(_p("plank", Vector3(x, y, z + 0.15 - k * 1.0), Vector3(3.0, 0.08, 0.98)))
@@ -583,6 +585,8 @@ static func port(edge: Array, side: float, mat := "plank") -> Array:
 		if i == edge.size() / 2:
 			# Кран: столб, подкос и стрела над водой.
 			var c := Vector3(x + side * 1.42, 0, z - 2.55)
+			if mat == "block":  # под столбом своя свая: камень такого рычага не держит
+				out.append(["log", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), c + Vector3(0, -1.42, 0)), Vector3(3.8, 0.24, 0.24), {}])
 			out.append(["log", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), c + Vector3(0, 2.6, 0)), Vector3(4.2, 0.26, 0.26), {}])
 			out.append(["beam", Transform3D(Basis(Vector3.UP, PI * 0.5), c + Vector3(0, 4.78, -1.5)), Vector3(4.6, 0.2, 0.2), {}])
 			out.append(["beam", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3(0, 0, 1), 0.86), c + Vector3(0, 3.85, -0.95)), Vector3(2.5, 0.14, 0.14), {}])

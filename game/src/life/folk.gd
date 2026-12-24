@@ -40,6 +40,7 @@ var beach := Beach.new()
 var tavern := Tavern.new()
 var gang := Gang.new()
 var quarter := Quarter.new()
+var wharf_of := ""  # для проверок: из чего ставить мостки
 var _scouting := {}  # деревни, которым сейчас ищут место под порт
 var fate := Fate.new()
 var throng := Throng.new()
@@ -287,6 +288,10 @@ func _physics_process(dt: float) -> void:
 		dockside.drift(dt)
 
 
+func _exit_tree() -> void:
+	throng.clear()
+
+
 func _enter_tree() -> void:
 	if seas.get_parent() == null:
 		add_child(seas)
@@ -351,7 +356,7 @@ func _process(dt: float) -> void:
 		var v: Dictionary = villages[born[i - 18]] if i >= 18 else site(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i >= 9)
 		if v.is_empty():
 			continue
-		var d := G.flat(v.p).distance_to(G.flat(p))
+		var d := minf(G.flat(v.p).distance_to(G.flat(p)), Beach.near(v, p))
 		if d < 230.0 and not _live.has(v.id) and not _owing.has(v):
 			if v.get("ready", false):
 				Ages.owe(v)
@@ -1018,6 +1023,35 @@ func _shore(v: Dictionary) -> bool:
 	return v.shore != null
 
 
+## Свободное место под дом: по кольцам вокруг огня, где ровнее. INF - места нет.
+func _find_place(v: Dictionary, half: float, big: bool) -> Vector3:
+	var best := Vector3.INF
+	var bs := 1e9
+	for ring: float in ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0] if v.get("city", false) else []):
+		var seats := 9 if ring < 40.0 else 15 if ring < 50.0 else 19
+		for q in seats:
+			var a: float = v.a0 + (q + (0.5 if ring > 15.0 and ring < 20.0 else 0.0)) * TAU / seats
+			var p := Vector3(v.p.x + cos(a) * ring, 0, v.p.z + sin(a) * ring)
+			var busy := false
+			for o: Array in v.plots:
+				if G.flat(G.vec(o)).distance_to(G.flat(p)) < (9.4 if big else 7.6 if ring > 12.0 else 6.9):
+					busy = true
+			for o: Array in v.get("lots", []):
+				busy = busy or Vector2(o[0], o[2]).distance_to(G.flat(p)) < (9.6 if big else 8.0)
+			if busy or G.world.water_level(p.x, p.z) > -900.0:
+				continue
+			var s := _slope(p, half)
+			if s.y - s.x > 2.4:
+				continue
+			var score := (s.y - s.x) * 5.0 + ring * 0.5
+			if score < bs:
+				bs = score
+				best = Vector3(p.x, s.y, p.z)
+		if best != Vector3.INF:
+			break
+	return best
+
+
 func _start_next(v: Dictionary) -> void:
 	var k := _next_kind(v)
 	if k == "":
@@ -1054,33 +1088,10 @@ func _start_next(v: Dictionary) -> void:
 		return
 	var big := k in ["hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "pub", "block", "belfry"]
 	var half := 4.4 if big else 3.8 if k == "store" else 3.4 if k == "barn" else 3.4 if k in ["house", "rich", "market", "sober"] else 2.4
-	# Место: по кольцам вокруг огня, где ровнее.
-	var best := Vector3.INF
-	var bs := 1e9
-	if again >= 0:
-		best = G.vec(v.plots[again])
-	for ring: float in [] if again >= 0 else ([10.5, 17.5, 25.0, 32.0] if not big else [25.0, 32.0, 38.0]) + ([38.0] if v.get("town", false) else []) + ([45.0, 52.0, 59.0] if v.get("city", false) else []):
-		var seats := 9 if ring < 40.0 else 15 if ring < 50.0 else 19
-		for q in seats:
-			var a: float = v.a0 + (q + (0.5 if ring > 15.0 and ring < 20.0 else 0.0)) * TAU / seats
-			var p := Vector3(v.p.x + cos(a) * ring, 0, v.p.z + sin(a) * ring)
-			var busy := false
-			for o: Array in v.plots:
-				if G.flat(G.vec(o)).distance_to(G.flat(p)) < (9.4 if big else 7.6 if ring > 12.0 else 6.9):
-					busy = true
-			for o: Array in v.get("lots", []):
-				busy = busy or Vector2(o[0], o[2]).distance_to(G.flat(p)) < (9.6 if big else 8.0)
-			if busy or G.world.water_level(p.x, p.z) > -900.0:
-				continue
-			var s := _slope(p, half)
-			if s.y - s.x > 2.4:
-				continue
-			var score := (s.y - s.x) * 5.0 + ring * 0.5
-			if score < bs:
-				bs = score
-				best = Vector3(p.x, s.y, p.z)
-		if best != Vector3.INF:
-			break
+	var best := G.vec(v.plots[again]) if again >= 0 else _find_place(v, half, big)
+	if k == "belfry" and v.has("church"):
+		best = G.vec(v.church)
+		v.erase("church")
 	if best == Vector3.INF:
 		v.plots.append(G.arr(v.fire))  # место занято: номера участков и построек должны совпадать
 		return
@@ -1366,9 +1377,16 @@ func _quay(v: Dictionary, t: Transform3D, grand := false) -> void:
 		edge.append(was)
 	# Из чего мостки: у кого что под рукой - брёвна, доски или камень.
 	var mats: Array = ["log", "plank", "block"] if v.style in ["wood", "stone"] else ["plank", "log"]
-	var list := Blueprint.port(edge, side, "block" if v.style == "stone" and Ages.crafts(v) > 1 else mats[absi(hash(str(v.id) + "wharf")) % mats.size()])
+	var list := Blueprint.port(edge, side, wharf_of if wharf_of != "" else "block" if v.style == "stone" and Ages.crafts(v) > 1 else mats[absi(hash(str(v.id) + "wharf")) % mats.size()])
 	for q: Array in list:
 		q[1] = t * (q[1] as Transform3D)
+		if q[0] == "block" and (q[2] as Vector3).y > 3.0:
+			# Каменный столб доходит до дна.
+			var o: Vector3 = (q[1] as Transform3D).origin
+			var top := o.y + (q[2] as Vector3).y * 0.5
+			var low := minf(G.world.height(o.x, o.z) - 0.5, top - 1.0)
+			q[1] = Transform3D((q[1] as Transform3D).basis, Vector3(o.x, (top + low) * 0.5, o.z))
+			q[2] = Vector3((q[2] as Vector3).x, top - low, (q[2] as Vector3).z)
 	v.queue = list
 	v.site = t * Vector3(side * 8.0, 0, 3.0)
 	_clear(t * Transform3D(Basis.IDENTITY, Vector3(side * 14.0, 0, 0)), 14.0, -16.0, 6.0)

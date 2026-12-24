@@ -116,9 +116,19 @@ func run(t: Node, seed_v: int) -> void:
 		var bare: int = ship.rig.spars.size()
 		H.jobs.append({"v": v.id, "ship": ship, "why": "rig", "stage": "work", "t": 0.0, "last": G.sky.time, "name": "sloop", "home": G.arr(ship.global_position), "yaw": ship.global_rotation.y})
 		var jr: Dictionary = H.jobs[-1]
-		await t.sec(2.0)
+		await t.put((ship.global_position + Vector3(0, 3.0, 0)).move_toward(v.p, 14.0))
+		for i in 20:
+			await t.sec(1.0)
+			if not jr in H.jobs and (jr.ship as Vehicle).rig.spars.size() > 0:
+				break
+		print("    дело закрыто ", not jr in H.jobs, ", рей ", (jr.ship as Vehicle).rig.spars.size(), ", деталей ", (jr.ship as Vehicle).parts.size())
 		t.ok(bare == 0 and (jr.ship as Vehicle).rig.spars.size() > 0, "мачты поставили на плаву")
-		await t.sec(3.0)
+		var js: Vehicle = jr.ship
+		for i in 20:
+			await t.sec(1.0)
+			if js._afloat:
+				break
+		print("    над водой %.2f глубина %.1f вертикаль %.2f затонуло %s этап %s держат %s заморожено %s" % [js.global_position.y - G.world.water_level(js.global_position.x, js.global_position.z), G.world.water_level(js.global_position.x, js.global_position.z) - G.world.height(js.global_position.x, js.global_position.z), js.global_basis.y.y, js.sunk, jr.stage, js.held, js.freeze])
 		t.ok((jr.ship as Vehicle)._afloat and not (jr.ship as Vehicle).sunk, "держится на воде")
 		await Y._look(t, (jr.ship as Vehicle).global_position + Vector3(0, 2.0, 0), Vector3(9, 5, 9), "ha_rig")
 	if only.contains("d"):

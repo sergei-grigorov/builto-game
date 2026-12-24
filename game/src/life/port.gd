@@ -597,8 +597,9 @@ static func _joint(a: Vector3, b: Vector3, z1: Vector3, z2: Vector3, side: float
 	var spread := maxf(0.0, ((z2 - z1) * DEEP).dot(x) * side)  # в бухте тылы участков расходятся
 	var step := absf(d.dot(back)) * 0.5
 	var out := []
-	var w := along + spread + 1.2
-	out.append(_p("ashlar", Vector3(0, -0.18, step + 0.3 + (DEEP + step) * 0.5), Vector3(w, 0.3, DEEP + step)))
+	var w := along + spread + 0.5
+	var deep := DEEP * z1.dot(back) + step - 0.4
+	out.append(_p("ashlar", Vector3(0, -0.18, step + 0.3 + deep * 0.5), Vector3(w, 0.3, deep)))
 	out = _move(out, g)
 	# Под мостовой угла - опора, чтобы плита не висела над водой.
 	for z: float in [1.6, DEEP - 1.0]:

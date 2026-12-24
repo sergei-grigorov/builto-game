@@ -22,10 +22,14 @@ func run(t: Node, seed_v: int) -> void:
 		var w := await _city()
 		if w.is_empty():
 			return
+		if only.contains("n"):
+			await _routes(w)
 		if only.contains("p"):
 			await _who(w)
 		if only.contains("w"):
 			await _work(w)
+		if only.contains("t"):
+			await _roadstead(w)
 		if only.contains("l"):
 			await _small(w)
 		if only.contains("s"):
@@ -64,6 +68,12 @@ func _city() -> Dictionary:
 	return w
 
 
+## Машина под нагрузкой рисует мало кадров, а судно собирают понемногу за кадр: поможем.
+func _rush() -> void:
+	for i in 12:
+		G.folk.dockside._build()
+
+
 func _measure() -> void:
 	var c := G.player.global_position
 	var at := Vector3.INF
@@ -96,6 +106,33 @@ func _measure() -> void:
 	G.player.set_physics_process(true)
 
 
+## Куда отсюда можно уйти и во что обходится каждая часть хода.
+func _routes(w: Dictionary) -> void:
+	var D := G.folk.dockside
+	var f := G.arr_xf(w.port.xf)
+	await T.put(f * Vector3(0, 1.5, 4.0))
+	await T.sec(5.0)
+	for k: String in ["sloop", "ketch", "brig"]:
+		var c: Dictionary = Shipwright.PLANS[k]
+		var here := D.place(w, c.l, c.k, Dockside.DEEP[k])
+		print("    ", k, " здесь ", here.get("slot", "-"))
+		if here.is_empty():
+			continue
+		for b: Dictionary in Dockside._coast(f.origin, 6):
+			var s := D.place(b, c.l, c.k, Dockside.DEEP[k])
+			var u := Time.get_ticks_usec()
+			var way := Harbor.fairway(G.vec(here.gate), G.vec(s.gate), Dockside.DEEP[k]) if not s.is_empty() else []
+			print("      ", b.name, " %.0f м " % G.flat(b.p).distance_to(G.flat(f.origin)), s.get("slot", "нет места"), " путь ", way.size(), " %.1f мс" % ((Time.get_ticks_usec() - u) / 1000.0))
+		for i in 3:
+			var o := Dockside._open(f.origin, Dockside.DEEP[k])
+			print("      море ", o, " путь ", Harbor.fairway(G.vec(here.gate), o, Dockside.DEEP[k]).size() if o != Vector3.INF else -1)
+	for q: Array in [["populate", func() -> void: D._populate(w)], ["porters", func() -> void: D._porters(w, 10.0)], ["craft", func() -> void: (D.craft[w.id] as Dockside.Craft).tick()], ["pick", func() -> void: D._pick(w, true)], ["place", func() -> void: D.place(w, 17.0, 5.0, 2.0)], ["origin", func() -> void: D._origin(w, "brig")], ["coast", func() -> void: Dockside._coast(w.p, 4)], ["open", func() -> void: Dockside._open(f.origin, 2.0)], ["owner", func() -> void: D._owner(w)], ["moorings", func() -> void: Dockside.moorings(w, [])]]:
+		var u := Time.get_ticks_usec()
+		for i in 5:
+			(q[1] as Callable).call()
+		print("    ", q[0], " мкс ", (Time.get_ticks_usec() - u) / 5)
+
+
 func _state(w: Dictionary) -> void:
 	for t: Dictionary in G.folk.dockside.ships_at(w.id):
 		print("      ", t.plan, " место ", t.slot, " нога ", t.leg, " снять ", t.down, " взять ", t.up, " уйдёт через %.2f" % float(t.t))
@@ -106,12 +143,19 @@ func _who(w: Dictionary) -> void:
 	var D := G.folk.dockside
 	var f := G.arr_xf(w.port.xf)
 	await T.put(f * Vector3(0, 1.5, 250.0))
-	await T.sec(25.0)
+	for i in 240:
+		await T.sec(0.5)
+		_rush()
+		if D.ships_at(w.id).size() >= 2 and D._laying.is_empty():
+			break
 	_state(w)
 	var here: Array = D.ships_at(w.id)
 	T.ok(here.size() >= 2, "судов в порту и на подходе: %d" % here.size())
 	await T.put(f * Vector3(0, 1.5, 4.0))
-	await T.sec(12.0)
+	for i in 20:
+		await T.sec(2.0)
+		if i > 4 and (D._gangs.get(w.id, []) as Array).size() >= 2:
+			break
 	_state(w)
 	for t: Dictionary in D.ships_at(w.id):
 		var men: Array = G.folk.harbor._men.get(t.id, [])
@@ -139,7 +183,11 @@ func _work(w: Dictionary) -> void:
 	var f := G.arr_xf(w.port.xf)
 	if D.ships_at(w.id).is_empty():
 		await T.put(f * Vector3(0, 1.5, 250.0))
-		await T.sec(20.0)
+		for i in 200:
+			await T.sec(0.5)
+			_rush()
+			if not D.ships_at(w.id).is_empty() and D._laying.is_empty():
+				break
 	await T.put(f * Vector3(0, 1.5, 4.0))
 	await T.sec(6.0)
 	var seen := {}
@@ -152,8 +200,12 @@ func _work(w: Dictionary) -> void:
 	Engine.time_scale = 4.0
 	var steps := {}
 	var carried := 0
+	var left_at := {}
 	for i in 150:
 		await T.sec(2.0)
+		for id: int in seen:
+			if seen[id][0].leg in ["cast", "out", "dock"] or seen[id][0].to != w.id or not seen[id][0] in G.folk.harbor.trips:
+				left_at[id] = true
 		for n in D.tenders:
 			if is_instance_valid(n):
 				steps[n._step] = true
@@ -182,15 +234,17 @@ func _work(w: Dictionary) -> void:
 	T.ok(carried > 0, "грузчики носят: %d замеров" % carried)
 	# Отход.
 	G.sky.time = floorf(G.sky.time) + 1.4
+	G.sky.wind = 0.3
 	for id: int in seen:
 		seen[id][0].t = 0.0
 	var gone := 0
 	Engine.time_scale = 4.0
-	for i in 60:
+	for i in 150:
 		await T.sec(2.0)
-		gone = 0
 		for id: int in seen:
-			gone += 1 if seen[id][0].leg in ["cast", "out"] or not seen[id][0] in G.folk.harbor.trips else 0
+			if seen[id][0].leg in ["cast", "out"] or not seen[id][0] in G.folk.harbor.trips:
+				left_at[id] = true
+		gone = left_at.size()
 		if gone == seen.size():
 			break
 	Engine.time_scale = 1.0
@@ -201,8 +255,138 @@ func _work(w: Dictionary) -> void:
 	await Y._look(T, f * Vector3(0, 2, -20), f.basis * Vector3(-20, 14, 24), "do_leave")
 
 
-func _small(_w: Dictionary) -> void:
-	pass
+## Большое судно на рейде: спускают шлюпку, гребут к лестнице, грузчики несут товар, назад - припасы.
+func _roadstead(w: Dictionary) -> void:
+	var D := G.folk.dockside
+	var f := G.arr_xf(w.port.xf)
+	await T.put(f * Vector3(0, 1.5, 4.0))
+	await T.sec(4.0)
+	var c: Dictionary = Shipwright.PLANS.brig
+	var spot := D.place(w, c.l, c.k, Dockside.DEEP.brig, "r")
+	T.ok(not spot.is_empty(), "место на рейде: %s, до лестницы %.0f м" % [spot.get("slot", "-"), G.flat(G.vec(spot.at)).distance_to(G.flat(G.vec(Dockside.beach(w)[0]))) if not spot.is_empty() else -1.0])
+	if spot.is_empty():
+		return
+	D._next[w.id] = 1e9  # новых судов пока не надо
+	for i in 200:
+		if D._laying.is_empty():
+			break
+		await T.sec(0.5)
+		_rush()
+	var got := [{}]
+	D._lay("brig", Dockside._pose(spot, "brig"), func(s: Vehicle) -> void:
+		var q := D._trip(D._owner(w), w, s, "brig", spot)
+		D._goods(q, s)
+		G.folk.harbor._cargo(s, q.load)
+		got[0] = q)
+	for i in 300:
+		await T.sec(0.5)
+		_rush()
+		if not (got[0] as Dictionary).is_empty():
+			break
+		if i % 100 == 99:
+			print("      собирают: ", D._laying.get("i", -1), " из ", (D._laying.parts as Array).size() if D._laying.get("parts") != null else -1, ", кадров ", Engine.get_process_frames())
+	T.ok(not (got[0] as Dictionary).is_empty(), "бриг встал на рейд")
+	if (got[0] as Dictionary).is_empty():
+		return
+	var t: Dictionary = got[0]
+	var s: Vehicle = t.ship
+	t.down = 4
+	t.up = 4
+	t.t = 0.9
+	await Y._look(T, s.global_position + Vector3(0, 2, 0), s.global_basis * Vector3(16, 8, 14), "do_brig")
+	await T.put(f * Vector3(0, 1.5, 4.0))
+	Engine.time_scale = 4.0
+	var steps := {}
+	var near := 99.0
+	for i in 130:
+		await T.sec(2.0)
+		G.sky.time = floorf(G.sky.time) + clampf(fposmod(G.sky.time, 1.0), 0.36, 0.7)
+		for n in D.tenders:
+			if is_instance_valid(n):
+				steps[n._step] = int(steps.get(n._step, 0)) + 1
+				near = minf(near, n.global_position.distance_to(n._quay()))
+		for o in (D.craft[w.id] as Dockside.Craft).boats if D.craft.has(w.id) else []:
+			if o.duty == "sell":
+				steps["лодка " + o.step] = int(steps.get("лодка " + o.step, 0)) + 1
+		if i % 20 == 0:
+			print("      снять ", t.down, " взять ", t.up, " ", steps, " до лестницы %.1f" % near)
+		if i == 24 and not D.tenders.is_empty():
+			Engine.time_scale = 1.0
+			await Y._look(T, D.tenders[0].global_position + Vector3(0, 0.8, 0), Vector3(5, 3, 5), "do_tender")
+			await T.put(f * Vector3(0, 1.5, 4.0))
+			Engine.time_scale = 4.0
+		if t.sold and t.laden and D.tenders.is_empty():
+			break
+	Engine.time_scale = 1.0
+	D._next.erase(w.id)
+	print("      ", steps)
+	T.ok(steps.has("unload") and near < 2.0, "шлюпка дошла до лестницы и разгружается")
+	T.ok(steps.has("home") and steps.has("raise"), "вернулась с припасами и поднята на борт")
+	T.ok(int(t.down) + int(t.up) == 0 and t.laden, "судно на рейде разгрузили и снабдили")
+
+
+func _small(w: Dictionary) -> void:
+	var D := G.folk.dockside
+	var f := G.arr_xf(w.port.xf)
+	G.sky.time = floorf(G.sky.time) + 1.36
+	await T.put(f * Vector3(0, 1.5, 250.0))
+	await T.sec(4.0)
+	await T.put(f * Vector3(2, 1.5, 3.0))
+	await T.sec(10.0)
+	T.ok(D.craft.has(w.id), "лодки есть")
+	if not D.craft.has(w.id):
+		return
+	var c: Dockside.Craft = D.craft[w.id]
+	print("    мест для лодок ", Dockside.moorings(w, []).size(), " рабочих ", c.boats.size(), " пустых ", c._idle.size())
+	T.ok(c.boats.size() >= 2 and c._idle.size() >= 3, "рабочих лодок %d, пустых %d" % [c.boats.size(), c._idle.size()])
+	var food := Larder.food(w)
+	w.food = 5.0
+	food = 5.0
+	Engine.time_scale = 4.0
+	var seen := {}
+	for i in 110:
+		await T.sec(2.0)
+		w.food = maxf(5.0, float(w.food))
+		for o in c.boats:
+			seen[o.step + ":" + o.duty] = int(seen.get(o.step + ":" + o.duty, 0)) + 1
+		if i % 20 == 0:
+			for o in c.boats:
+				print("      лодка ", o.no, " ", o.step, " ", o.duty, " людей ", o.men.size(), " экипаж ", o.crewed, " t %.0f" % o._t, " точек ", o._way.size(), " от места %.0f" % o.global_position.distance_to(o.place()), " до игрока %.0f" % o.global_position.distance_to(G.player.global_position))
+		if i in [14, 40]:
+			Engine.time_scale = 1.0
+			var o: Skiff = c.boats[0]
+			for q in c.boats:
+				if q.step == "work" or o.step != "work" and q.step == "out":
+					o = q
+			await Y._look(T, o.global_position + Vector3(0, 0.7, 0), Vector3(4.5, 2.2, 4.5), "do_boat%d" % i)
+			await Y._look(T, f * Vector3(0, 1, -6), f.basis * Vector3(9, 5, 12), "do_boats%d" % i)
+			await T.put(f * Vector3(2, 1.5, 3.0))
+			Engine.time_scale = 4.0
+	Engine.time_scale = 1.0
+	print("    ", seen)
+	T.ok(seen.has("work:fish"), "ловят рыбу")
+	T.ok(seen.has("unload:fish"), "привезли улов, еда %.1f -> %.1f" % [food, Larder.food(w)])
+	var at: Vector3 = c._idle[0][0]
+	await T.put(Dockside.bank(w, at) + Vector3(0, 0.6, 0))
+	for i in 60:
+		await T.sec(0.5)
+		_rush()
+		if c._real.get(0) != null:
+			break
+	T.ok(c._real.get(0) != null, "пустая лодка вблизи настоящая")
+	if c._real.get(0) != null:
+		var s: Vehicle = c._real[0]
+		await T.sec(4.0)
+		print("    лодка на воде ", s._afloat, " сдвиг %.2f" % s.global_position.distance_to(c._pose(0).origin), " наклон %.2f" % s.global_basis.y.y)
+		T.ok(s._afloat and s.global_basis.y.y > 0.9 and s.global_position.distance_to(c._pose(0).origin) < 1.0, "стоит на воде ровно")
+		await Y._look(T, at + Vector3(0, 0.4, 0), (Dockside.bank(w, at) - at) * Vector3(1, 0, 1) + Vector3(1.5, 3.0, 1.5), "do_real")
+	await T.put(f * Vector3(0, 1.5, 60.0))
+	await T.sec(4.0)
+	T.ok(not c._real.has(0), "отошёл - снова дешёвая")
+	var u := Time.get_ticks_usec()
+	for i in 200:
+		c.tick()
+	print("    лодки: tick мкс ", (Time.get_ticks_usec() - u) / 200.0)
 
 
 ## Развалины: капитан пришёл в порт, а там никого.
@@ -211,7 +395,11 @@ func _ruins(w: Dictionary) -> void:
 	var f := G.arr_xf(w.port.xf)
 	if D.ships_at(w.id).is_empty():
 		await T.put(f * Vector3(0, 1.5, 250.0))
-		await T.sec(20.0)
+		for i in 200:
+			await T.sec(0.5)
+			_rush()
+			if not D.ships_at(w.id).is_empty() and D._laying.is_empty():
+				break
 	await T.put(f * Vector3(0, 1.5, 4.0))
 	await T.sec(4.0)
 	var t: Dictionary = {}
@@ -237,11 +425,17 @@ func _ruins(w: Dictionary) -> void:
 	await Y._look(T, G.vec(t.fire), Vector3(8, 5, 8), "do_ruins")
 	t.t = 0.0
 	Engine.time_scale = 4.0
-	for i in 60:
+	for i in 130:
 		await T.sec(2.0)
+		G.sky.time = floorf(G.sky.time) + 0.45
 		if t.leg != "spoil":
 			break
 	Engine.time_scale = 1.0
+	if t.leg == "spoil":
+		print("      час %.1f, хватит %s, шлюпок %d" % [G.sky.hour(), t.over, D.tenders.size()])
+		for q: Variant in D._parties.get(t.id, []):
+			if is_instance_valid(q):
+				print("        ", (q as Person).role, " ", (q as Person).state, " дела ", (q as Person).brain, " ", ((q as Person).brain as Object).get("off") if (q as Person).brain else null, " до судна %.0f, до игрока %.0f" % [(q as Person).global_position.distance_to((t.ship as Vehicle).global_position), (q as Person).global_position.distance_to(G.player.global_position)])
 	T.ok(t.leg != "spoil" and (t.load as Dictionary).has("log"), "лагерь сняли, груз %s, нога %s" % [t.load, t.leg])
 
 

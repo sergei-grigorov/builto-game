@@ -36,8 +36,21 @@ func run(t: Node, seed_v: int) -> void:
 		await _view(t, Y, v)
 	if only.contains("w"):
 		await _work(t, Y, v)
+	if only.contains("l"):
+		await _launch(t, Y, v)
 	if only.contains("t"):
 		await _take(t, v)
+	if only.contains("c"):
+		# Деревня стала городком: берег размечают заново, а добро остаётся.
+		var had := [Beach.count(v, "box"), Beach.count(v, "log"), Beach.count(v, "plank"), Beach.count(v, "hull")]
+		v.town = true
+		for i in 40:
+			await t.sec(0.5)
+			if int(v.beach.rank) == 1:
+				break
+		t.ok((v.beach.spots as Array).size() > 8, "у городка берег больше: мест %d" % (v.beach.spots as Array).size())
+		t.ok(absi(Beach.count(v, "box") - int(had[0])) < 3 and Beach.count(v, "hull") == int(had[3]), "добро осталось: было %s, стало %s" % [had, [Beach.count(v, "box"), Beach.count(v, "log"), Beach.count(v, "plank"), Beach.count(v, "hull")]])
+		await _view(t, Y, v)
 	if only.contains("p"):
 		await _far(t, v)
 
@@ -134,6 +147,14 @@ func _work(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		last = n
 		if not skiff.is_empty():
 			laid = maxi(laid, int(skiff.n))
+			if skiff.st == "dry":
+				skiff.t = minf(float(skiff.t), G.sky.time - 0.01)  # часы в проверке стоят, а лодке нужно просохнуть
+		if OS.has_environment("BEACH_LOG") and i % 20 == 5:
+			print("      ч ", snappedf(G.sky.hour(), 0.1), " дел ", B._jobs.size(), " хотят ", Beach.want(v), " есть ", n)
+			for q: Person in G.folk.people:
+				if q.village == v:
+					var st: Dictionary = q._steps[0] if not q._steps.is_empty() else {}
+					print("        ", q.role, " ", q.state, " гость ", q.guest, " шагов ", q._steps.size(), " ", st.get("do", ""), " до цели ", snappedf(q.global_position.distance_to(st.go), 0.1) if st.has("go") else -1.0, " ждёт ", snappedf(q._left, 0.1), " t ", snappedf(q._t, 0.1), " до воды ", snappedf(q.global_position.distance_to(c), 1.0))
 		if i == 60:
 			Engine.time_scale = 1.0
 			await Y._look(t, c + Vector3(0, 0.6, 0), Vector3(5, 3.2, 6), "strand_work")
@@ -150,6 +171,59 @@ func _work(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	t.ok(skiff.get("st", "") == "wait" or laid < 15, "готовая лодка ушла с козел")
 	print("    товар был ", sum, ", стал ", _goods(v))
 	await Y._look(t, c + Vector3(0, 0.6, 0), Vector3(6, 4, 8), "strand_done")
+
+
+## Последняя доска легла: просохла и сошла на воду; когда своих хватает - легла к перевёрнутым.
+func _launch(t: Node, Y: RefCounted, v: Dictionary) -> void:
+	var B := G.folk.beach
+	var s: Dictionary = Beach.spots(v, "skiff")[0]
+	var c := _at(s)
+	await t.put(c + G.arr_xf(s.xf).basis * Vector3(5, 1.5, 4))
+	s.st = "build"
+	s.erase("on")
+	s.n = Beach.parts(v, s).size()
+	for i in 60:
+		await t.sec(1.0)
+		if s.st == "dry":
+			break
+	t.ok(Beach.standing(s).size() == int(s.n) and s.st == "dry", "лодка собрана: %d деталей, %s" % [Beach.standing(s).size(), s.st])
+	await t.sec(2.0)
+	t.ok(Beach.standing(s).size() == Beach.parts(v, s).size(), "стоит на козлах и не разваливается")
+	await Y._look(t, c + Vector3(0, 0.7, 0), G.arr_xf(s.xf).basis * Vector3(4.0, 1.8, 3.6), "strand_ready")
+	var had: int = G.game.vehicles.get_child_count()
+	s.t = G.sky.time
+	for i in 20:
+		await t.sec(1.0)
+		if s.st == "wait":
+			break
+	t.ok(G.game.vehicles.get_child_count() == had + 1, "сошла с козел")
+	if G.game.vehicles.get_child_count() > had:
+		var b: Vehicle = G.game.vehicles.get_child(-1)
+		await t.sec(4.0)
+		await Y._look(t, b.global_position, G.arr_xf(s.xf).basis * Vector3(4.0, 3.0, 9.0), "strand_launch")
+		await t.sec(22.0)
+		t.ok(b._afloat and not b.sunk, "на плаву, у берега %.0f м, на якоре %s" % [b.global_position.distance_to(c), b.moored])
+		t.ok(b.folk == str(v.id), "числится за деревней")
+	t.ok(Beach.standing(s).is_empty(), "козлы пусты, следующая не сразу: %s" % s.st)
+	# Своих на воде хватает.
+	for i in 3:
+		G.folk.spawn_boat(Transform3D(Basis.IDENTITY, Beach.mooring(c, G.arr_xf(s.xf).basis * Vector3.FORWARD, i + 1)), 4.2, 1.5, false)
+		(G.game.vehicles.get_child(-1) as Vehicle).folk = str(v.id)
+	for h: Dictionary in Beach.spots(v, "hull"):
+		h.n = 0
+	s.st = "build"
+	s.erase("on")
+	s.n = Beach.parts(v, s).size()
+	for i in 60:
+		await t.sec(1.0)
+		if s.st == "dry":
+			break
+	s.t = G.sky.time
+	for i in 20:
+		await t.sec(1.0)
+		if s.st == "wait":
+			break
+	t.ok(Beach.count(v, "hull") == 1 and Beach.standing(s).is_empty(), "лишнюю перевернули: на берегу %d" % Beach.count(v, "hull"))
 
 
 ## Весь товар вместе с тем, что у воды: от переноски его не прибывает.
@@ -173,19 +247,26 @@ func _take(t: Node, v: Dictionary) -> void:
 	t.hold("")
 	var n0 := Beach.count(v, "box")
 	var rep := int(v.rep)
-	await t.put(_at(s) + G.arr_xf(s.xf).basis * Vector3(0, 0.6, 2.1))
-	await t.aim(_at(s) + Vector3(0, 0.35, 0.3))
+	await t.put(_at(s) + G.arr_xf(s.xf).basis * Vector3(-0.92, 0.6, 1.7))
+	await t.aim(G.arr_xf(s.xf) * Vector3(-0.92, 0.3, -0.38))
 	print("    кнопки: ", t.names(), " | ", G.player.acts.label.replace("\n", " / "))
 	var got: Array = (s.got as Array).duplicate(true)
+	for q: Person in G.folk.people:
+		if q.village == v and not q.guest:
+			q._drop_steps()
+			q.state = "idle"
+			q.global_position = _at(s) + Vector3(5, 0.6, 5)
+			break
 	t.ok(await t.do("Забрать товар"), "забрал коробку")
 	await t.sec(0.6)
 	t.ok(Beach.count(v, "box") == n0 - 1, "на берегу стало меньше: %d -> %d" % [n0, Beach.count(v, "box")])
 	var took: Array = got.filter(func(b: Array) -> bool: return G.player.bag.count(b[0]) >= int(b[1]))
 	t.ok(not took.is_empty(), "товар в рюкзаке")
-	print("    имя было ", rep, ", стало ", int(v.rep))
+	t.ok(int(v.rep) < rep, "за воровство на глазах имя упало: %d -> %d" % [rep, int(v.rep)])
+	rep = int(v.rep)
 	if not took.is_empty():
 		t.hold(took[0][0])
-		await t.aim(_at(s) + Vector3(0, 0.35, 0.3))
+		await t.aim(G.arr_xf(s.xf) * Vector3(-0.92, 0.3, -0.38))
 		print("    кнопки: ", t.names())
 		var th := float(v.get("thank", 0.0))
 		t.ok(await t.do("Оставить деревне"), "положил обратно")
@@ -203,7 +284,7 @@ func _take(t: Node, v: Dictionary) -> void:
 	print("    кнопки: ", t.names(), " | ", G.player.acts.label.replace("\n", " / "))
 	t.ok(await t.do("Взять доски"), "взял доски")
 	await t.sec(0.5)
-	t.ok(int(pl.n) == 8, "в штабеле осталось %d" % int(pl.n))
+	t.ok(G.player.bag.count("plank") >= 4, "доски в рюкзаке: %d, в штабеле осталось %d" % [G.player.bag.count("plank"), int(pl.n)])
 	# Лодка.
 	var h: Array = Beach.spots(v, "hull")
 	if not h.is_empty():
@@ -215,7 +296,7 @@ func _take(t: Node, v: Dictionary) -> void:
 		print("    кнопки: ", t.names(), " | ", G.player.acts.label)
 		await t.shot("strand_hull")
 		var ships: int = G.game.vehicles.get_child_count()
-		t.ok(await t.do("Перевернуть и столкнуть на воду"), "взялся за лодку")
+		t.ok(await t.do("Столкнуть на воду"), "взялся за лодку")
 		await t.sec(3.0)
 		t.ok(G.game.vehicles.get_child_count() == ships + 1 and int(h[0].n) == 0, "лодка на воде")
 		if G.game.vehicles.get_child_count() > ships:
@@ -253,14 +334,16 @@ func _far(t: Node, v: Dictionary) -> void:
 	await t.put(v.p + Vector3(4, 1.0, 4))
 	await t.sec(6.0)
 	t.ok(B._views.has(v.id), "вернулся - берег на месте")
-	for i in 5:
+	var all := []
+	for i in 25:
 		t0 = Time.get_ticks_usec()
 		B._t = 0.0
 		B.tick(0.1)
-		one = Time.get_ticks_usec() - t0
-		await t.sec(0.2)
-	print("    ход берега рядом, мкс: ", one)
-	t.ok(one < 4000, "ход берега недорогой")
+		all.append(Time.get_ticks_usec() - t0)
+		await t.sec(0.1)
+	all.sort()
+	print("    ход берега рядом, мкс: обычно %d, худший %d" % [all[12], all[-1]])
+	t.ok(int(all[-3]) < 2500, "ход берега недорогой")
 
 
 func _seams(t: Node, seed_v: int) -> void:

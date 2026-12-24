@@ -81,17 +81,26 @@ func run(t: Node, seed_v: int) -> void:
 			await Y._look(t, G.vec(last.plots[-1]) + Vector3(0, 1.4, 0), (G.vec(last.plots[-1]) - last.p).normalized() * -9.0 + Vector3(4, 4.5, 0), "ft_build")
 			var was: int = (last.queue as Array).size()
 			(last.crew as Crew).pile = 26.0
+			# В дождь артель не работает: ждём ясного утра.
+			G.sky.set_weather("clear", 9.0)
+			G.sky.rain = 0.0
+			G.sky.time = floorf(G.sky.time) + 0.40
+			for q in F.people:
+				if is_instance_valid(q) and q.village == last and q.role in ["builder", "smith", "hunter"]:
+					q._drop_steps()
 			for i in 60:
 				await t.sec(1.0)
 				if (last.queue as Array).size() < was - 1:
 					break
-			t.ok((last.queue as Array).size() < was, "артель кладёт дальше: %d -> %d" % [was, (last.queue as Array).size()])
+			print("    куча %.1f, стадия «%s», на первую деталь %.2f; люди: " % [(last.crew as Crew).pile, last.stage, Crew.cost(last.queue[0])], F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == last).map(func(q: Person) -> String: return "%s/%s/%s/%d" % [q.role, q.state, q._steps[0].do if not q._steps.is_empty() else "-", int(q._t)]))
+			t.ok((last.queue as Array).size() < left, "артель кладёт дальше: %d -> %d" % [left, (last.queue as Array).size()])
 	if only.contains("w"):
 		# Нужда: тесно - барак, судов много - мостки.
 		(v.queue as Array).clear()
 		v.pop = F.homes(v) * 3 + 2
 		v.erase("want")
 		Fate.press(v)
+		print("    людей ", v.pop, " домов ", F.homes(v), " сверх плана ", v.get("over", 0), " построек ", v.done.size(), " ebb ", v.get("ebb", {}), " empty ", v.get("empty", 0))
 		t.ok(v.get("want", "") in ["barrack", "loft"], "тесно: %s" % v.get("want", ""))
 		var w: String = v.want
 		t.ok(F._next_kind(v) == w and not v.has("want"), "очередь вняла нужде")
@@ -249,6 +258,9 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 	w.town = true
 	w.city = true
 	w.pop = 24
+	if Q.towns.has(w.id):
+		for i: int in Q.towns[w.id].real.keys():
+			Q._fold(Q.towns[w.id], i, true)
 	w.erase("lots")
 	w.asked_lots = 0
 	w.erase("masonry")
@@ -262,6 +274,13 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 	var n: int = w.lots.size()
 	print("    ", w.name, " домов ", n, " каменных ", w.lots.filter(func(l: Array) -> bool: return l[4][0] == "s").size(), " начатых ", w.lots.filter(func(l: Array) -> bool: return Ruins.stage(l[4]) == 8).size())
 	t.ok(n > 50, "город стоит")
+	for i in 60:
+		if Quarter._cooked(town):
+			break
+		await t.sec(0.3)
+	t.ok(Quarter._cooked(town) or Quarter._mesh.size() > 9, "модели домов вылеплены в стороне: %d, на очереди «%s», чисел %d и %d" % [Quarter._mesh.size(), Quarter._cooking, Quarter._arrays.size(), Quarter._mean.size()])
+	if only == "tk":
+		return
 	if only.contains("t"):
 		await _crowd(t, Y, w)
 	if only.contains("q"):
@@ -282,9 +301,9 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 			w.rot_at = G.sky.time
 			await t.put(c + Vector3(150, 2.0, 0))
 			town.aged = -9.0
-			for i in 60:
-				await t.sec(0.4)
-				if town.aged > 0.0 and town.real.is_empty():
+			for i in 150:
+				await t.sec(0.2)
+				if town.aged > 0.0 and town.real.is_empty() and not town.dirty:
 					break
 			var row := [0, 0, 0, 0]
 			for l: Array in w.lots:

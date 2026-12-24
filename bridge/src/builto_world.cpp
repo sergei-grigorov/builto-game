@@ -83,18 +83,23 @@ MeshData pick(const MeshData& m, const std::vector<bool>& keep, bool want) {
 
 /// Сетка для показа: отдельно сплошная трава (её рисует самый лёгкий шейдер), отдельно всё
 /// остальное, у каждой - две прореженные для дали. Последним идёт россыпь для столкновений.
-Array to_view(const MeshData& m) {
+/// wide - на сколько шагов сетки отступить от края травы: круглому краю дёрна нужен тот же шейдер,
+/// что земле.
+Array to_view(const MeshData& m, int wide) {
     Array out;
     if (m.idx.empty())
         return out;
-    std::vector<bool> grass(m.idx.size() / 3);
-    for (std::size_t t = 0; t < grass.size(); ++t) {
-        bool all = true;
-        for (std::size_t k = 0; k < 3; ++k) {
-            const auto v = static_cast<std::size_t>(m.idx[t * 3 + k]);
-            all = all && m.uv[v * 2] > 0.62F && m.nrm[v * 3 + 1] > 0.5F;
-        }
-        grass[t] = all;
+    std::vector<bool> lawn(m.pos.size() / 3), grass(m.idx.size() / 3);
+    for (std::size_t v = 0; v < lawn.size(); ++v)
+        lawn[v] = m.uv[v * 2] > (wide > 0 ? 0.97F : 0.62F) && m.nrm[v * 3 + 1] > 0.5F;
+    for (int i = 0; i <= wide; ++i) {
+        for (std::size_t t = 0; t < grass.size(); ++t)
+            grass[t] = lawn[static_cast<std::size_t>(m.idx[t * 3])] &&
+                       lawn[static_cast<std::size_t>(m.idx[t * 3 + 1])] &&
+                       lawn[static_cast<std::size_t>(m.idx[t * 3 + 2])];
+        for (std::size_t t = 0; i < wide && t < grass.size(); ++t)
+            for (std::size_t k = 0; !grass[t] && k < 3; ++k)
+                lawn[static_cast<std::size_t>(m.idx[t * 3 + k])] = false;
     }
     for (const bool want : {true, false}) {
         const MeshData part = pick(m, grass, want);
@@ -155,10 +160,10 @@ void BuiltoWorld::setup(int64_t seed, int version) {
     world_ = std::make_unique<World>(static_cast<std::uint32_t>(seed), version);
 }
 Array BuiltoWorld::build_chunk(Vector3i k) const {
-    return to_view(world_->build_chunk({k.x, k.y, k.z}));
+    return to_view(world_->build_chunk({k.x, k.y, k.z}), world_->soft() ? 1 : 0);
 }
 Array BuiltoWorld::build_part(Vector3i k) const {
-    return to_view(world_->build_part({k.x, k.y, k.z}));
+    return to_view(world_->build_part({k.x, k.y, k.z}), world_->soft() ? 4 : 0);
 }
 bool BuiltoWorld::split(Vector3i k) const {
     return world_->split({k.x, k.y, k.z});
@@ -215,6 +220,26 @@ Dictionary BuiltoWorld::paint(Vector3 p, double r, int mat) {
 }
 void BuiltoWorld::set_roads(int id, const PackedFloat32Array& data) {
     world_->set_roads(id, std::vector<float>(data.ptr(), data.ptr() + data.size()));
+}
+void BuiltoWorld::set_soft(bool on) {
+    world_->set_soft(on);
+}
+PackedFloat32Array BuiltoWorld::cobbles(int cx, int cz) const {
+    const std::vector<float> v = world_->cobbles(cx, cz);
+    PackedFloat32Array out;
+    out.resize(static_cast<int64_t>(v.size()));
+    std::copy(v.begin(), v.end(), out.ptrw());
+    return out;
+}
+PackedByteArray BuiltoWorld::lawn(int cx, int cz) const {
+    const std::vector<std::uint8_t> v = world_->lawn(cx, cz);
+    PackedByteArray out;
+    out.resize(static_cast<int64_t>(v.size()));
+    std::copy(v.begin(), v.end(), out.ptrw());
+    return out;
+}
+Array BuiltoWorld::rims(int cx, int cz) const {
+    return to_arrays(world_->rims(cx, cz));
 }
 double BuiltoWorld::road(double x, double z) const {
     return world_->road(f(x), f(z));
@@ -362,6 +387,10 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("pack", "p", "r"), &BuiltoWorld::pack);
     ClassDB::bind_method(D_METHOD("paint", "p", "r", "mat"), &BuiltoWorld::paint);
     ClassDB::bind_method(D_METHOD("set_roads", "id", "data"), &BuiltoWorld::set_roads);
+    ClassDB::bind_method(D_METHOD("set_soft", "on"), &BuiltoWorld::set_soft);
+    ClassDB::bind_method(D_METHOD("cobbles", "cx", "cz"), &BuiltoWorld::cobbles);
+    ClassDB::bind_method(D_METHOD("lawn", "cx", "cz"), &BuiltoWorld::lawn);
+    ClassDB::bind_method(D_METHOD("rims", "cx", "cz"), &BuiltoWorld::rims);
     ClassDB::bind_method(D_METHOD("road", "x", "z"), &BuiltoWorld::road);
     ClassDB::bind_method(D_METHOD("roof", "p"), &BuiltoWorld::roof);
     ClassDB::bind_method(D_METHOD("water_level", "x", "z"), &BuiltoWorld::water_level);

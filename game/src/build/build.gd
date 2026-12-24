@@ -117,7 +117,12 @@ func strip(p: Piece, at: Vector3) -> Piece:
 	return best
 
 
+var aloft := false  # ставим заведомо выше земли: не искать под деталью грунт, это дороже всего остального
+
+
 func _grounded(p: Piece) -> bool:
+	if aloft:
+		return false
 	if p.data.get("tree", false):
 		return true
 	if p.data.get("form", "") == "keel" and float(p.data.get("legs", 0.0)) > 0.0:

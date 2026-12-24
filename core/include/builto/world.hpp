@@ -17,6 +17,8 @@ constexpr float VOX = 0.5F;
 constexpr int CN = 32;
 constexpr int HN = CN / 2; // часть перекопанного куска
 constexpr float CHUNK = VOX * CN;
+constexpr int LAWN = 64; // точек карты дёрна на сторону плитки
+constexpr float LAWN_REACH = 1.2F; // метров в единице карты дёрна
 
 struct Vec3 {
     float x = 0, y = 0, z = 0;
@@ -99,6 +101,17 @@ public:
     void set_roads(int id, const std::vector<float>& v);
     /// Дорога ли здесь: 0 - нет, 0,5 - самый край, 1 - середина.
     [[nodiscard]] float road(float x, float z) const;
+    /// Камни на дорогах плитки земли: по 16 чисел на камень, как у травы (место и оттенок).
+    [[nodiscard]] std::vector<float> cobbles(std::int32_t cx, std::int32_t cz) const;
+    /// Карта дёрна плитки: LAWN x LAWN пар байт - насколько здесь трава (край на половине, до него
+    /// LAWN_REACH метров на единицу) и
+    /// высота уступа (0 - карты нет, 127 - ровно, 255 - полный).
+    [[nodiscard]] std::vector<std::uint8_t> lawn(std::int32_t cx, std::int32_t cz) const;
+    /// Дёрн, свисающий круглым валиком над краями ям этой плитки. Места - от угла плитки, высота мировая.
+    [[nodiscard]] MeshData rims(std::int32_t cx, std::int32_t cz) const;
+    /// Мягкий вид: края дорог плавные, камни на них кладут моделями, а не рисуют на земле.
+    void set_soft(bool on) { soft_ = on; }
+    [[nodiscard]] bool soft() const { return soft_; }
 
     [[nodiscard]] std::vector<ChunkKey> edited() const;
     [[nodiscard]] std::vector<std::uint8_t> save_chunk(ChunkKey k) const;
@@ -137,6 +150,11 @@ private:
         bool natural = true;
         void add(Mat m, float w);
     };
+    [[nodiscard]] float road_gap(float x, float z) const;
+    void clods(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const;
+    bool pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
+              std::vector<float>& drop) const;
+    [[nodiscard]] float road_share(float x, float z) const;
     void look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
               float ny) const;
     void mesh_fine(MeshData& out, ChunkKey part) const;
@@ -153,6 +171,7 @@ private:
     static constexpr float ROAD_CELL = 16.0F;
     mutable std::shared_mutex road_mutex_;
     std::atomic<bool> has_roads_{false};
+    std::atomic<bool> soft_{false};
     std::unordered_map<std::int64_t, std::vector<Road>> roads_; // по клеткам 16 м
     std::unordered_map<ChunkKey, std::unique_ptr<Edit>, KeyHash> edits_;
     std::unordered_set<ChunkKey, KeyHash> fine_; // части 8 м, построенные мелкой сеткой
