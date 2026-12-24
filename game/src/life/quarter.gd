@@ -91,6 +91,7 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
+	var brickwork := _joints(list) if foot != Vector2.ZERO and not windows else {}
 	for q: Array in list:
 		var d: Dictionary = Items.get_def(q[0])
 		var xf: Transform3D = q[1]
@@ -112,6 +113,8 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 		if m == null:
 			continue
 		var tint := _dye(q[3].paint, m, d.part.mesh) if q[3].has("paint") else Color.WHITE
+		if not brickwork.is_empty() and MASONRY.has(q[0]) and _stone(v, n, c, uv, brickwork, q, tint):
+			continue
 		_add(v, n, c, uv, m, xf * Transform3D(Basis.from_scale(size if not d.part.get("real", false) else Vector3.ONE), Vector3.ZERO if not d.part.get("real", false) else Vector3(0, -size.y * 0.5, 0)), xf.basis, tint)
 		if q[0] == "sailcloth" and q[3].has("awn") and G.has_mesh("p_awn0"):
 			var skin: Array = Build.clad(q[0], xf, size, q[3])
@@ -131,6 +134,52 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 				_add(v, n, c, uv, G.mesh("p_curb_l"), x, x.basis, Color.WHITE)
 		_nook(v, n, c, _eave(list))
 	return _done(v, n, c, uv)
+
+
+const MASONRY: Dictionary = {"block": "p_block_mid", "adobe": "p_adobe_mid", "brick": "p_brick_mid"}
+
+
+## Где в стенах дома сходятся соседние камни (там торцов не видно) и на каком удалении стоят сами стены.
+static func _joints(list: Array) -> Dictionary:
+	var out := {"far": Vector2.ZERO}
+	for q: Array in list:
+		var s: Vector3 = q[2]
+		if not MASONRY.has(q[0]) or s.y > 0.5 or s.z > 0.5:
+			continue
+		var t: Transform3D = q[1]
+		for e: float in [-0.5, 0.5]:
+			var k := (t.origin + t.basis.x * e * s.x).snapped(Vector3.ONE * 0.12)
+			out[k] = int(out.get(k, 0)) + 1
+		out.far = (out.far as Vector2).max(G.flat(t.origin.abs()))
+	return out
+
+
+## Камень стены в модели дома: пухлое лицо на улицу и торец на углу. Изнутри модель не видна, стыки прячет сам ряд.
+## Ложь - это не стена (труба, перегородка), пусть рисуется как все.
+static func _stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, joints: Dictionary, q: Array, tint: Color) -> bool:
+	var t: Transform3D = q[1]
+	var s: Vector3 = q[2]
+	if s.y > 0.5 or s.z > 0.5 or not G.has_mesh(MASONRY[q[0]]):
+		return false
+	var off := t.basis.z.dot(t.origin)
+	if absf(off) < 0.8 * absf(t.basis.z.dot(Vector3(joints.far.x, 0, joints.far.y).abs())):
+		return false
+	var m := G.mesh(MASONRY[q[0]])
+	if not _arrays.has(m):
+		_arrays[m] = m.surface_get_arrays(0)
+	var a: Array = _arrays[m]
+	var place := Transform3D(t.basis * Basis.from_scale(s * Vector3(1.01, 1.01, 1.0)), t.origin)
+	var sides: Array[int] = [102 if off > 0.0 else 72]  # с какой вершины грань в сетке, см. G._pillow
+	for e in 2:
+		if int(joints.get((t.origin + t.basis.x * (e - 0.5) * s.x).snapped(Vector3.ONE * 0.12), 0)) < 2:
+			sides.append(e * 30)
+	for from in sides:
+		for i in range(from, from + 30):
+			v.append(place * (a[Mesh.ARRAY_VERTEX][i] as Vector3))
+			n.append((place.basis * (a[Mesh.ARRAY_NORMAL][i] as Vector3)).normalized())
+			c.append((a[Mesh.ARRAY_COLOR][i] as Color) * tint)
+			uv.append(Vector2((a[Mesh.ARRAY_TEX_UV][i] as Vector2).x, 0))
+	return true
 
 
 ## Окно или дверь издали: светлый наличник, стекло, переплёт и цветные ставни с уличной стороны. flat - самое простое, картинками.
@@ -438,7 +487,7 @@ static func cook(key: String) -> bool:
 ## Известны ли числа всех деталей списка; нет - узнаём по две-три за раз.
 static func _ready_for(list: Array) -> bool:
 	var got := 0
-	for k: String in ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_shake_l", "p_shake_brown_l", "p_tile_l", "p_curb_l", "p_shake_r", "p_shake_brown_r", "p_tile_r"]:
+	for k: String in ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_shake_l", "p_shake_brown_l", "p_tile_l", "p_curb_l", "p_shake_r", "p_shake_brown_r", "p_tile_r", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 		got += int(_prime(G.mesh(k), k)) if G.has_mesh(k) else 0
 	if got > 0:
 		return false
@@ -484,7 +533,7 @@ static func warm(us: int) -> bool:
 				_cold.append([d.part.alt, d.part.alt])
 		for b: String in Throng.BODY:
 			_cold.append(["", b])
-		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_plank2"]:
+		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 			for e: String in ["", "0", "1", "_l", "_r"]:
 				_cold.append([k + e, k + e])
 	var until := Time.get_ticks_usec() + us

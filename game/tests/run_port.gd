@@ -162,7 +162,14 @@ func run(t: Node, seed_v: int) -> void:
 			await _see(t, Y, tr * Vector3(F._port_side(w) * 10.0, 0.6, -2.0), tr.basis * Vector3(F._port_side(w) * -9.0, 3.5, -10.0), "pt_wharf_" + m)
 	if only.contains("c"):
 		if w.has("lots"):
-			(w.lots as Array).clear()  # кварталы заняли бы все места
+			# Кварталы заняли бы все места. Раскрытые дома сперва сворачиваем: разметка под ними исчезнет.
+			var Q := G.folk.quarter
+			if Q.towns.has(w.id):
+				for h: int in Q.towns[w.id].real.keys():
+					Q._fold(Q.towns[w.id], h, true)
+				Q.towns[w.id].node.queue_free()
+				Q.towns.erase(w.id)
+			(w.lots as Array).clear()
 		for k: String in ["belfry", "stone2", "stone3"]:
 			w.erase("next")
 			F.force = k

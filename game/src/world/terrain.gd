@@ -23,6 +23,7 @@ var _center := Vector3i(99999, 0, 0)
 var _cols: Dictionary = {}  # Vector2i -> [минимум y, максимум y] кусков поверхности
 var _tiles: Dictionary = {}  # [размер, x, z] -> узел
 var _tile_wait: Dictionary = {}
+var _tiles_got: Array = []  # готовые дальние плитки: на границе их приходит целый ряд, ставим по одной за кадр
 var _near_rect := Vector4()
 var _mid_rect := Vector4()
 var _mat_mid: ShaderMaterial
@@ -291,7 +292,11 @@ func _process(dt: float) -> void:
 	_done = []
 	var got := _ripe
 	_ripe = []
+	var land: Array = _tiles_got.slice(0, 1 if G.player and G.player.active else 8)
+	_tiles_got = _tiles_got.slice(land.size())
 	_lock.unlock()
+	for q: Array in land:
+		_tile_done(q[0], q[1], q[2])
 	for b: Dictionary in raw:
 		_knead(b)
 	var n := 0
@@ -470,7 +475,9 @@ func _tiles_around(p: Vector3) -> void:
 			var w := G.world
 			G.job(func() -> void:
 				var a: Array = w.build_far(q[1] * q[0], q[2] * q[0], q[0], q[3])
-				_tile_done.call_deferred(k, q, a))
+				_lock.lock()
+				_tiles_got.append([k, q, a])
+				_lock.unlock())
 
 
 func _tile_done(k: String, q: Array, a: Array) -> void:

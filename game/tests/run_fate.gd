@@ -320,7 +320,7 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 				if town.real.has(4):
 					var up: int = town.real[4].ids.filter(func(id: int) -> bool: return G.build.parts.has(id)).size()
 					t.ok(up == town.real[4].ids.size(), "держится: %d из %d" % [up, town.real[4].ids.size()])
-		print("    домов по стадиям на 1.6, 7, 13, 22 день: ", share)
+		print("    домов по стадиям на 1.6, 7, 13, 22 день: ", share, " не дома: ", w.lots.filter(func(l: Array) -> bool: return int(l[6]) != 1 or Ruins.stage(l[4]) < 0))
 		t.ok(share[0][1] > 0 and share[1][2] + share[1][1] == n and share[3][3] > n * 0.6, "ветшает по порядку")
 		t.ok(G.world.road(c.x, c.z) < 0.1, "дороги заросли")
 		# Новые люди разбирают развалины.

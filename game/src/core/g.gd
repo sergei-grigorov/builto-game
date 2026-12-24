@@ -52,7 +52,7 @@ static func load_art() -> void:
 		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
 	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_ashlar", "p_plaster", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
 		if _models.has(n):
-			_models[n + "_far"] = _slab(_models[n])
+			_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0])
 	for n: String in PILLOW:
 		if _models.has(n):
 			_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
@@ -157,13 +157,14 @@ static func _prism(m: Mesh, sides: int) -> ArrayMesh:
 
 
 ## Та же деталь простым бруском: издали фаски и складки не видны, а треугольников в четыре раза меньше.
-static func _slab(m: Mesh, rows := false) -> ArrayMesh:
+## round - размер камня кладки: нормали по углам чуть завалены, и стена не выглядит листом; брусок чуть больше, без щелей.
+static func _slab(m: Mesh, rows := false, round := Vector3.ZERO) -> ArrayMesh:
 	var a := m.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-	var box := m.get_aabb()
+	var box := m.get_aabb() if round == Vector3.ZERO else AABB(Vector3.ONE * -0.504, Vector3.ONE * 1.008)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for axis in 3:
@@ -212,7 +213,7 @@ static func _slab(m: Mesh, rows := false) -> ArrayMesh:
 			if e < 0.0:
 				f.reverse()
 			for w: Vector3 in f:
-				st.set_normal(nn)
+				st.set_normal(nn if round == Vector3.ZERO else ((nn + (w.sign() - nn) * 0.42) / round).normalized())
 				st.set_color(Color(col.x, col.y, col.z))
 				st.set_uv(Vector2(kind, 0.0))
 				st.set_uv2(Flora.octa((w - box.get_center()).normalized()))

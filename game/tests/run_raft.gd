@@ -245,8 +245,7 @@ func _hut(t: Node) -> void:
 	for i in 4:
 		give("bough_fir", 10)
 		await t.aim(V.global_transform * ((ridge[0] as Build.Piece).xf * Vector3(-0.6 + (i % 2) * 0.9, -0.35, 0.3)))
-		if i == 0:
-			print("    ", t.names(), " ", P.acts._plan.get("bad", ""))
+		print("    ", t.names(), " ", P.acts._plan.get("bad", ""), " ", V.global_transform.affine_inverse() * (P.acts._plan.get("xf", Transform3D()) as Transform3D).origin, " перекладина ", (ridge[0] as Build.Piece).xf.origin, " я ", V.to_local(P.global_position))
 		await t.do("Поставить")
 	var top := V.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("camp", "") == "bough").size()
 	t.ok(top >= 3, "веток на скате: %d" % top)
