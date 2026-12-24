@@ -158,12 +158,15 @@ void fragment() {
 		vec3 q = textureLod(ground, vec3(uv * TILE, layer), layer == 2.0 ? max(near.x, 2.5) : lod).rgb;
 		// Лепное: скала - стена из пухлых валунов с темнотой в щелях, крутой склон земли - такие же наплывы, но крупнее и мягче.
 		float bank = rock ? 0.0 : st(0.80, 0.55, face.y) * st(0.4, 0.9, turf.w) * (1.0 - grass);
+		// Копаная земля - из мягких комьев: дно и стенки ямы бугристые, а не гладкая плита.
+		if (!rock && !sand) bank = max(bank, 0.75 * st(0.6, 0.3, turf.w) * st(0.0, 0.03, COLOR.a) * (1.0 - grass));
 		if (rock || bank > 0.02) {
 			// Три проекции сходятся плавно, иначе на поворотах стены видны швы.
 			vec3 w = pow(abs(face), vec3(5.0));
 			w /= w.x + w.y + w.z;
-			float size = rock ? STONE : 5.2;
-			float l = max(near.x - (rock ? 1.2 : 2.2), 0.0);
+			bool clod = !rock && turf.w < 0.5;
+			float size = rock ? STONE : clod ? 3.6 : 5.2;
+			float l = max(near.x - (rock ? 1.2 : clod ? 1.6 : 2.2), clod ? 2.6 : 0.0);
 			vec3 kx = w.x > 0.02 ? textureLod(lumps, vec2(place.z, -place.y) / size, l).rgb : vec3(0.5);
 			vec3 ky = w.y > 0.02 ? textureLod(lumps, place.xz / size, l).rgb : vec3(0.5);
 			vec3 kz = w.z > 0.02 ? textureLod(lumps, vec2(place.x, -place.y) / size + 0.37, l).rgb : vec3(0.5);
