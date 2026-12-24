@@ -14,16 +14,17 @@ func run(t: Node, seed_v: int) -> void:
 	# Берег рядом с этой водой.
 	var shore := Vector3.INF
 	var dir := Vector3.ZERO
+	var rise := 0.02  # пляжи широкие и пологие: берём место покруче
 	for i in 72:
 		var d := Vector3(cos(i * 0.0873), 0, sin(i * 0.0873))
 		for r in range(6, 400, 2):
 			var p := s + d * r
 			if G.world.water_level(p.x, p.z) < -900.0:
-				if shore == Vector3.INF or r < shore.distance_to(s):
-					var up := G.world.top(p.x + d.x * 6.0, p.z + d.z * 6.0)
-					if up > 0.4 and up < 2.6:
-						shore = p
-						dir = -d
+				var up := G.world.top(p.x + d.x * 6.0, p.z + d.z * 6.0)
+				if up > rise and up < 2.6:
+					rise = up
+					shore = p
+					dir = -d
 				break
 	t.ok(shore != Vector3.INF, "берег найден")
 	if shore == Vector3.INF:

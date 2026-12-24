@@ -76,17 +76,25 @@ func _near(p: Vector3) -> void:
 	await t.aim(p + Vector3(0, 0.15, 0))
 
 
+## Ровно ли вокруг: на косогоре положенный валун укатился бы вниз.
+func _level(p: Vector3) -> bool:
+	for a in 8:
+		if absf(G.world.height(p.x + cos(a * TAU / 8.0) * 3.0, p.z + sin(a * TAU / 8.0) * 3.0) - G.world.height(p.x, p.z)) > 0.35:
+			return false
+	return true
+
+
 func _rock() -> Dictionary:
 	for k: Vector2i in G.flora._near:
 		for it: Dictionary in G.flora._near[k].items:
-			if FloraDefs.LIST[it.k].m == "rock" and it.s < 1.05 and it.p.y > 0.5:
+			if FloraDefs.LIST[it.k].m == "rock" and it.s < 1.05 and it.p.y > 0.5 and _level(it.p):
 				return it
 	var o := G.player.global_position
 	for r in range(1, 14):
 		for a in 8:
 			var q := o + Vector3(cos(a * TAU / 8.0), 0, sin(a * TAU / 8.0)) * r * 16.0
 			for it: Dictionary in G.flora.items_of(Flora.cell(q)):
-				if FloraDefs.LIST[it.k].m == "rock" and it.s < 1.0 and it.p.y > 0.8:
+				if FloraDefs.LIST[it.k].m == "rock" and it.s < 1.0 and it.p.y > 0.8 and _level(it.p):
 					return it
 	return {}
 
