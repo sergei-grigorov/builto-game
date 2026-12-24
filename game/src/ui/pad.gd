@@ -585,8 +585,8 @@ func _panels() -> void:
 		if home[1] is String:
 			_c.draw_string(f, vr.position + Vector2(12, 44), home[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
 		else:
-			_c.draw_string(f, vr.position + Vector2(10, 45), "%+d" % home[1] if home[1] != 0 else "0", HORIZONTAL_ALIGNMENT_CENTER, 42, 15, Kit.BROWN)
-			var bar := Rect2(vr.position + Vector2(56, 28), Vector2(vw - 68.0, 21))
+			_c.draw_string(f, vr.position + Vector2(10, 43), "%+d" % home[1] if home[1] != 0 else "0", HORIZONTAL_ALIGNMENT_CENTER, 42, 15, Kit.BROWN)
+			var bar := Rect2(vr.position + Vector2(56, 26), Vector2(vw - 68.0, 21))
 			var pic := Kit.pic("hud_left")
 			_c.draw_texture_rect_region(pic, Rect2(bar.position, Vector2(12, 21)), Rect2(198, 184, 39, 68))
 			_c.draw_texture_rect_region(pic, Rect2(bar.position + Vector2(12, 0), Vector2(bar.size.x - 24.0, 21)), Rect2(237, 184, 442, 68))
