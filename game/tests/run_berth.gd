@@ -60,6 +60,7 @@ func run(t: Node, seed_v: int) -> void:
 		s._vessel_at = v.global_position
 		s.mates.clear()
 		O._hire(s, vil, 14)
+		print("    мест в трюме со всеми людьми: ", Hold.racks(v).size())
 		var left := 0
 		for it: Array in [["plank", 90], ["bread", 80], ["stone", 60], ["cloth", 60], ["rope", 40], ["stew", 40], ["gunpowder", 30], ["log", 6]]:
 			var no := Hold.stow(v, it[0], it[1])

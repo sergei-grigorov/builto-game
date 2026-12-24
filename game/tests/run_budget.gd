@@ -146,8 +146,43 @@ func _see(t: Node, Y: RefCounted, at: Vector3, off: Vector3, name: String) -> vo
 	await cut.call("огни", [G.fires])
 	out.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
 	print("МЕСТО %s: треуг %d, вызовов %d; тени %d, %d" % ([name] + all))
+	_heavy(t)
 	for q: Array in out:
 		if absi(q[0]) > 1500 or absi(q[1]) > 5:
 			print("      %7d %4d  %s" % q)
 	t.get_tree().paused = false
 	P.set_physics_process(true)
+
+
+## Какие сетки тяжелее всего среди видимых построек, кварталов, судов: без учёта ступеней и угла зрения, порядок величины.
+func _heavy(t: Node) -> void:
+	var cam := t.get_viewport().get_camera_3d()
+	var by := {}
+	for root: Node in [G.build, G.folk.quarter, G.game.vehicles, G.fires] if G.folk.quarter is Node else [G.build, G.game.vehicles, G.fires]:
+		for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
+			var g := n as GeometryInstance3D
+			if not g.is_visible_in_tree() or g.layers & 1 == 0:
+				continue
+			var box: AABB = g.global_transform * g.get_aabb()
+			if not cam.is_position_in_frustum(box.get_center()) and box.size.length() < 12.0:
+				continue
+			var m: Mesh = (g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D else (g as MeshInstance3D).mesh if g is MeshInstance3D else null
+			if m == null:
+				continue
+			var k := (g as MultiMeshInstance3D).multimesh.instance_count if g is MultiMeshInstance3D else 1
+			var tris := 0
+			for i in m.get_surface_count():
+				var c := (m as ArrayMesh).surface_get_array_index_len(i) if m is ArrayMesh else 0
+				tris += (c if c > 0 else (m as ArrayMesh).surface_get_array_len(i) if m is ArrayMesh else 0) / 3
+			var name := "%s/%d" % [root.name, tris]
+			if not by.has(name):
+				by[name] = [0, 0, 0]
+			by[name][0] += tris * k
+			by[name][1] += k
+			by[name][2] += 1
+	var ks := by.keys()
+	ks.sort_custom(func(a: String, b: String) -> bool: return by[a][0] > by[b][0])
+	var out := ""
+	for k: String in ks.slice(0, 10):
+		out += "%s x%d (%d выз.) = %d; " % [k, by[k][1], by[k][2], by[k][0]]
+	print("      тяжёлые: ", out)

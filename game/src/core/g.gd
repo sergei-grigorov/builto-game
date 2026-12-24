@@ -70,7 +70,8 @@ static func load_art() -> void:
 const PILLOW: Dictionary = {"p_block": [Vector3(0.9, 0.36, 0.34), 0.085], "p_adobe": [Vector3(1.1, 0.40, 0.36), 0.095], "p_brick": [Vector3(0.62, 0.24, 0.24), 0.055], "p_brick2": [Vector3(0.62, 0.24, 0.24), 0.055]}
 
 
-## Камень кладки в 44 грани: сама форма - брусок, а пухлым его делают наклон нормалей к рёбрам и тень в швах.
+## Камень кладки в 28 граней: сама форма - брусок, а пухлым его делают наклон нормалей к рёбрам и тень в швах.
+## Торцы закрыты соседями, поэтому валик по краю есть только с лица и изнутри.
 static func _pillow(m: Mesh, size: Vector3, r: float) -> ArrayMesh:
 	var a := m.surface_get_arrays(0)
 	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
@@ -98,9 +99,9 @@ static func _pillow(m: Mesh, size: Vector3, r: float) -> ArrayMesh:
 				if k < 4:
 					nn[u] = su * 0.75
 					nn[w] = sw * 0.75
-				var tone := sum * (0.60 if k < 4 and axis != 1 else 1.02)
+				var tone := sum * (0.60 if k < 4 and axis == 2 else 0.88 if axis == 0 else 1.02)
 				ring.append([p, (nn / size).normalized(), Color(tone.x, tone.y, tone.z)])
-			var idx := [0, 1, 2, 0, 2, 3] if axis == 1 else [4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
+			var idx := [0, 1, 2, 0, 2, 3] if axis != 2 else [4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
 			if e > 0.0:
 				idx.reverse()
 			for i: int in idx:

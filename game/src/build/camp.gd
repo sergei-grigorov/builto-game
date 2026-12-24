@@ -301,6 +301,9 @@ static func _bough(r: Build.Piece, hit: Dictionary) -> Dictionary:
 			# Снизу вверх, внахлёст: так вода стекает.
 			var at := (s[1] as Vector3).lerp(s[0], minf((row + 0.5) * 0.82 / len, 1.0 - 0.3 / len))
 			var d := at.distance_to(aim) + row * 0.35 + (4.0 if host and not _held(r, side, u) else 0.0)
+			# На плоту край ветки не висит над водой: предлагаем место, куда она ляжет целиком.
+			if host and not (host.has_floor(at + x * BOUGH.x * 0.5, 0.35) and host.has_floor(at - x * BOUGH.x * 0.5, 0.35)):
+				d += 8.0
 			if d < bd:
 				bd = d
 				var n: Vector3 = s[2]

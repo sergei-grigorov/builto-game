@@ -556,7 +556,10 @@ float World::cover(float x, float z, const Column& c, float slope) const {
 void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
                  float ny) const {
     const float slope = 1 - ny, inv = 1 / std::max(q.all, 1e-6F);
-    const bool skin = std::fabs(c.height - y) < 1.1F;
+    // На скалах порода бугрится: поверхность гуляет вокруг расчётной высоты на метры, но это всё
+    // ещё она.
+    const float under = c.height - y - (soft_ && q.natural ? 3.4F * c.rock : 0.0F);
+    const bool skin = soft_ && q.natural ? under < 1.1F : std::fabs(c.height - y) < 1.1F;
     const float top = (q.turf + q.mud) * inv, heap = q.heap * inv;
     float sand = (q.sand + 2 * q.snow) * inv, hard = q.hard * inv, grass = 0;
     // Трава красится отдельно от почвы, иначе на границе выходят грязные пятна.
@@ -645,7 +648,7 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
     // только у вырытого.
     float deep = (c.height - y) / 4;
     if (soft_ && q.natural)
-        deep *= smooth(1.0F, 5.0F, c.height - y); // устье пещеры темнеет плавно, а не с порога
+        deep *= smooth(1.0F, 5.0F, under); // устье пещеры темнеет плавно, а не с порога
     else if (soft_ && skin && gen_.density(x, y, z, c) < 0.12F)
         deep = 0;
     out.col.insert(out.col.end(), {clamp01(col.r / avg->r * 0.5F), clamp01(col.g / avg->g * 0.5F),
