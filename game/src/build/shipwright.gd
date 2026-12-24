@@ -197,7 +197,7 @@ static func parts(name: String, stage := 3) -> Array:
 		var pa := helm.xf * Vector3(0, -0.42, 0)
 		var pb := fin.xf * Vector3(-0.05, fin.size.y * 0.55, 0)
 		out.append(_piece("line", Transform3D(Basis.IDENTITY, (pa + pb) * 0.5), Vector3(pa.distance_to(pb), 0.04, 0.04), {"a": [helm.data.rid, 0, -0.42, 0], "b": [fin.data.rid, -0.05, fin.size.y * 0.55, 0], "ropes": 4}))
-	if L > 9.0:
+	if not s.masts.is_empty():
 		for p in s.masts:
 			for e: float in [-1.0, 1.0]:
 				var net := Yard.weave(p, e, s)
@@ -682,8 +682,9 @@ static func _mast(out: Array, s: Yard.Ship, x: float, l: float, yards: int, deck
 		for e: float in [-1.0, 1.0]:
 			var r := far if i % 2 == 0 else aft
 			line.call(yard, Vector3(yl * 0.48 * e, 0, 0), r, Vector3(0, r.size.y * 0.5 - 0.05, float(r.data.w) * e))
-	for e: float in [-1.0, 1.0]:
-		for r: Build.Piece in ([aft, far] if l > 9.0 else [aft]):
+	# Мачту держат ванты с выбленками; у высокой ещё и пара тросов на борт подальше в корму.
+	for e: float in [-1.0, 1.0] if l > 9.0 else []:
+		for r: Build.Piece in [aft, far]:
 			line.call(mast, Vector3(l * 0.5 - 0.5, 0, 0), r, Vector3(0, r.size.y * 0.5 - 0.02, float(r.data.w) * e))
 
 

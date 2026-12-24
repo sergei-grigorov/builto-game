@@ -1927,6 +1927,9 @@ static func trim(t: Build.Piece, lv: Dictionary) -> void:
 	touch()
 
 
+const SHELF := Vector2(0.27, 0.10)  # руслень: на сколько юферсы вынесены за борт и насколько они ниже его кромки
+
+
 ## Ванты с выбленками: сеть от двух соседних шпангоутов к верху мачты. По ней лезут, и мачту она держит за двоих.
 static func weave(mast: Build.Piece, side: float, s: Ship = null) -> Dictionary:
 	if s == null:
@@ -1946,7 +1949,9 @@ static func weave(mast: Build.Piece, side: float, s: Ship = null) -> Dictionary:
 		if p.data.form == "net" and float(p.data.side) == side and int(p.data.mast) == int(mast.data.get("rid", -1)):
 			return {"bad": Lang.t("С этого борта ванты уже есть")} if float(p.data.get("done", 1.0)) >= 1.0 else {"more": p}
 	var k := 1 if side > 0.0 else 0
-	var foot := func(r: Build.Piece) -> Vector3: return Vector3(float(r.data.x), Shaped.KEEL.x * 0.5 + float(r.data.top[k]), Shaped.breadth(r.data, float(r.data.top[k])) * side)
+	# Ванты садятся не в доски, а на руслень - полку снаружи борта под самым планширем.
+	var y := minf(float(a.data.top[k]), float(b.data.top[k])) - SHELF.y
+	var foot := func(r: Build.Piece) -> Vector3: return Vector3(float(r.data.x), Shaped.KEEL.x * 0.5 + y, (Shaped.breadth(r.data, y) + SHELF.x) * side)
 	var my := s.xf.affine_inverse() * (mast.xf if s.host == null or mast.v else s.host.global_transform * mast.xf).origin
 	var top := my.y + mast.size.x * 0.5 - 0.7
 	var c: Array[Vector3] = [foot.call(a), foot.call(b), Vector3(x - 0.16, top, 0.12 * side), Vector3(x + 0.16, top, 0.12 * side)]
@@ -1955,7 +1960,7 @@ static func weave(mast: Build.Piece, side: float, s: Ship = null) -> Dictionary:
 	for p: Vector3 in c:
 		q.append(G.arr(p - mid))
 	var h := top - mid.y
-	return {"xf": s.xf * Transform3D(Basis.IDENTITY, mid), "size": Vector3(0.3, h * 2.0, 0.6), "data": {"form": "net", "keel": s.rid, "side": int(side), "mast": 0, "q": q, "x": x}, "cost": clampi(ceili(c[0].distance_to(c[2]) * 0.8), 4, 14)}
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, mid), "size": Vector3(0.3, h * 2.0, 0.6), "data": {"form": "net", "keel": s.rid, "side": int(side), "mast": 0, "q": q, "x": x, "shelf": true}, "cost": clampi(ceili(c[0].distance_to(c[2]) * 0.8), 4, 14)}
 
 
 ## Вырезать в обшивке окно под люк: доски этих поясов укорачиваются до его краёв.

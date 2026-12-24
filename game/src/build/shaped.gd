@@ -1054,6 +1054,8 @@ static func _net(s: Soup, data: Dictionary) -> void:
 	var c := G.vec(q[2])
 	var d := G.vec(q[3])
 	var done := float(data.get("done", 1.0))
+	if data.has("shelf"):
+		_shelf(s, a, b, signf(a.z - c.z))
 	for i in 5:
 		if i >= ceili(5.0 * minf(1.0, done * 2.0)):
 			break
@@ -1073,6 +1075,33 @@ static func _net(s: Soup, data: Dictionary) -> void:
 		if t > clampf(done * 2.0 - 1.0, 0.0, 1.0):
 			break
 		_cord(s, a.lerp(c, t), b.lerp(d, t), 0.019)
+
+
+## Руслень: полка за бортом, на ней стоят нижние юферсы. Снизу кницы, а от юферсов вниз по борту - железные вант-путенсы.
+static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float) -> void:
+	var x := (b - a).normalized()
+	var from := a - x * 0.20
+	var to := b + x * 0.20
+	var into := Vector3(0, 0, -side)
+	var path := PackedVector3Array()
+	var wide := []
+	var thick := []
+	for i in 5:
+		path.append(from.lerp(to, i / 4.0) + into * 0.075 - Vector3(0, 0.02, 0))
+		wide.append(Vector3(0, 0, 0.145))
+		thick.append(Vector3(0, 0.032, 0))
+	tube(s, path, wide, thick, RAIL, 12.0, 8, 0.5, 0.8)
+	if s.far:
+		return
+	for i in 5:
+		var p := a.lerp(b, i / 4.0)
+		var foot := p + into * (SHELF_IN - 0.015) - Vector3(0, 0.46, 0)
+		_beam(s, PackedVector3Array([p + Vector3(0, 0.05, 0), p + into * 0.03 - Vector3(0, 0.09, 0), foot]), [x * 0.016, x * 0.016, x * 0.020], [into * 0.010, into * 0.010, into * 0.010], IRON, 0.0)
+		if i % 2 == 0:
+			_beam(s, PackedVector3Array([p + into * 0.02 - Vector3(0, 0.05, 0), p + into * (SHELF_IN - 0.02) - Vector3(0, 0.22, 0)]), [x * 0.035, x * 0.035], [Vector3(0, 0.030, 0), Vector3(0, 0.055, 0)], RAIL, 18.0)
+
+
+const SHELF_IN := 0.20  # от юферса до досок борта
 
 
 ## Юферс: круглая деревянная плашка, через которую набивают ванту.

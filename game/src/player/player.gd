@@ -44,6 +44,7 @@ var deck: Vehicle = null  # на чём стоим
 var mount: Creature = null
 var climbing := false
 var _let_go := 0.0
+var _held: Dictionary = {}  # за что держались в прошлом кадре, см. Climb
 var turn_rate := Vector2.ZERO
 var rest := ""  # sit - сидит, lie - лежит
 var _tip := 0.0
@@ -347,10 +348,14 @@ func _move(dt: float) -> void:
 	_let_go -= dt
 	var grip := {}
 	if _let_go <= 0.0:
-		grip = Climb.find(global_position + Vector3(0, 0.9, 0), not is_on_floor() or deck != null)
+		grip = Climb.next(global_position + Vector3(0, 0.9, 0), _held, stick, not is_on_floor() or deck != null, in_water)
 		# С земли или палубы - только если идём к опоре, иначе мимо неё не пройти.
 		if not grip.is_empty() and is_on_floor() and (dir.dot(-(grip.n as Vector3)) < 0.3 or grip.has("along")):
 			grip = {}
+		# Плывя мимо, за ванты не цепляются: тоже только если плыть прямо на них.
+		if in_water and _held.is_empty() and grip.get("net", false) and dir.dot(-(grip.n as Vector3)) < 0.3:
+			grip = {}
+	_held = grip
 	if not grip.is_empty():
 		climbing = true
 		_climb(grip, dir, s)
@@ -422,8 +427,10 @@ func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 	if float(g.t) > 0.94 and up > 0.2 and not g.get("net", false):
 		# Верх: переваливаемся через край.
 		velocity = Vector3(0, 2.6, 0) - n * 2.4
-	if float(g.t) < 0.04 and up < -0.2:
+	if float(g.t) < (0.12 if g.get("net", false) else 0.04) and up < -0.2:
 		_let_go = 0.4
+		if g.get("net", false):
+			velocity = n * 2.4 + Vector3(0, 1.8, 0)  # с руслени - шаг через планширь на палубу
 	energy = maxf(0.0, energy - absf(up) * 0.02)
 	if g.has("v"):
 		if deck != g.v:
