@@ -1124,12 +1124,13 @@ func _camp_step(q: Person) -> Array:
 	var c := _camp_next()
 	if c.is_empty() or camp.get("busy", false):
 		return []
-	camp.busy = true
+	var own := camp  # пока несут, лагерь могли снять или разбить в другом месте
+	own.busy = true
 	var p: Vector3 = c.at
 	p.y = G.world.top(p.x, p.z)
-	return [{"go": p + Vector3(0.9, 0, 0.9), "r": 1.8, "do": "build", "t": 6.0, "face": p, "carry": "", "undo": func() -> void: camp.busy = false, "fn": func() -> void:
-		camp.busy = false
-		if camp.is_empty():
+	return [{"go": p + Vector3(0.9, 0, 0.9), "r": 1.8, "do": "build", "t": 6.0, "face": p, "carry": "", "undo": func() -> void: own.busy = false, "fn": func() -> void:
+		own.busy = false
+		if not is_same(own, camp):
 			return
 		if c.what == "fire":
 			camp.fire = true
