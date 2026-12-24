@@ -1000,23 +1000,23 @@ class Plump(Soft):
 
 
 def log_mesh(cols, r=0.5, peeled=False, lod=0):
-    """Бревно единичного размера: длина 1 по x, диаметр 1. Тянется под нужную длину. Край у спила завален, кольца рисует лист."""
+    """Бревно единичного размера: длина 1 по x, диаметр 1. Тянется под нужную длину. Край у спила окатан тремя кольцами, годовые кольца рисует лист."""
     m = Soft(3)
-    n = (12, 6)[lod]
+    n = (16, 6)[lod]
     a, b, c = (hx(q) for q in cols)
-    X, R = ((-0.5, -0.4965, -0.488, 0.488, 0.4965, 0.5), (0.80, 0.94, 1.0, 1.0, 0.94, 0.80)) if lod == 0 else ((-0.5, 0.5), (1.0, 1.0))
+    X, R = ((-0.5, -0.4985, -0.4945, -0.487, 0.487, 0.4945, 0.4985, 0.5), (0.70, 0.86, 0.96, 1.0, 1.0, 0.96, 0.86, 0.70)) if lod == 0 else ((-0.5, 0.5), (1.0, 1.0))
 
     def col(k, i):
-        v = ss(-0.5, 0.5, n3((k * 0.6, i * 1.7, 2), 1))
+        v = ss(-0.5, 0.5, n3((k * 12 / n * 0.6, i * 1.7, 2), 1))
         q = a + (b - a) * v
-        return q if peeled else q + (c - q) * 0.22 * ss(0.0, 0.6, n3((k * 1.3, i * 0.9, 5), 1))
+        return q if peeled else q + (c - q) * 0.22 * ss(0.0, 0.6, n3((k * 12 / n * 1.3, i * 0.9, 5), 1))
 
     m.tube([[x, 0, 0] for x in X], [r * q for q in R], n, col, kind=12 if peeled else 17)
     N = m.N[0]
     N[:, 0] = 0
     N /= np.linalg.norm(N, axis=1, keepdims=True)
     if lod == 0:
-        for q, k in ((0, -1.1), (1, -0.45), (len(X) - 2, 0.45), (len(X) - 1, 1.1)):
+        for q, k in enumerate((-2.2, -1.1, -0.45, -0.04, 0.04, 0.45, 1.1, 2.2)):
             N[q * n:(q + 1) * n, 0] = k
         N /= np.linalg.norm(N, axis=1, keepdims=True)
     m.dark(0, 0.98)
@@ -1046,6 +1046,20 @@ def slab(size, col, seed=1, bev=0.10, var=0.03):
     m = Soft(seed).box([0, 0, 0], size, col, bev=bev, var=var)
     for P in m.P:
         P /= np.asarray(size, float)
+    return m
+
+
+def laid(size, col, r, kind=0, puff=0.16):
+    """Камень или кирпич: окатанный брусок, приведённый к единичному кубу. Растянется почти без искажений, если деталь близка к size."""
+    size = np.asarray(size, float)
+    m = Soft(1).rbox([0, 0, 0], size, col, r, k=puff, var=0, kind=kind)
+    P, h = m.P[0], size / 2
+    # Круглое только снаружи: в глубине стены рёбра сходятся вплотную, иначе на стыке четырёх камней её видно насквозь.
+    deep = (np.abs(P[:, 2]) < h[2] - min(r, h.min() * 0.98) + 1e-6) & (np.abs(P[:, :2]) > h[:2] - r + 1e-6).all(1)
+    P[deep, :2] = np.sign(P[deep, :2]) * h[:2]
+    P /= size
+    N = m.N[0] / size  # в шейдере нормаль тянется вместе с деталью
+    m.N[0] = N / np.linalg.norm(N, axis=1, keepdims=True)
     return m
 
 
@@ -1422,7 +1436,7 @@ def coat_low(cols, pitch, step, thick, seed, across=4, rows=2, whole=False):
         cut = [-W / 2, W / 2] if whole else [-W / 2 + pitch * i for i in range(across + 1)] if r % 2 == 0 else [-W / 2] + [-W / 2 + pitch * (i + 0.5) for i in range(across)] + [W / 2]
         z0, z1 = -D / 2 + r * step - 0.01, -D / 2 + (r + 1) * step + 0.07
         for x0, x1 in zip(cut[:-1], cut[1:]):
-            up, e = g.uniform(-0.006, 0.010), 0 if whole else 0.012
+            up, e = g.uniform(-0.006, 0.010), 0 if whole else -0.003  # встык: в зазоре издали блестит плита под кровлей
             a, b = x0 + e, x1 - e
             V = [[a, up - 0.03 + thick, z0], [b, up - 0.03 + thick, z0], [b, up + 0.03 + thick, z1], [a, up + 0.03 + thick, z1], [a, up + 0.03 + thick, z1], [b, up + 0.03 + thick, z1], [b, -0.02, z1 + 0.01], [a, -0.02, z1 + 0.01]]
             k = 0.0 if whole else 0.22
@@ -1517,14 +1531,20 @@ def gore():
 
 
 def curb_low(seed=1):
-    """Камни цоколя для дали: верх, лицо и бока."""
+    """Камни цоколя для дали: круглый верх, лицо и бока, как у ближних, только колец меньше - по 24 грани."""
     m = Soft(seed)
     x = -0.72
     for w in (0.50, 0.45, 0.49):
-        a, b, y, z = x + 0.02, x + w - 0.02, 0.0, 0.07
-        V = [[a, y, -0.30], [b, y, -0.30], [b, y, z - 0.05], [a, y, z - 0.05], [a, y - 0.10, z], [b, y - 0.10, z], [b, y - 0.42, z], [a, y - 0.42, z]]
-        N = np.array([[-0.3, 1, 0], [0.3, 1, 0], [0.4, 1, 0.7], [-0.4, 1, 0.7], [-0.5, 0.5, 1], [0.5, 0.5, 1], [0.5, -0.2, 1], [-0.5, -0.2, 1]], float)
-        m.add(V, [[0, 2, 1], [0, 3, 2], [3, 5, 2], [3, 4, 5], [4, 6, 5], [4, 7, 6]], hx(ROCKS[int(m.rng.integers(4))]) * m.rng.uniform(0.95, 1.05), N, kind=13)
+        c, h = x + w / 2, w / 2 - 0.003
+        V, N = [], []
+        for y, z, ny, nz, k in ((0.0, -0.32, 1.0, -0.1, 0.80), (0.0, -0.05, 1.0, 0.25, 0.80), (-0.045, 0.045, 0.75, 0.75, 0.93), (-0.13, 0.08, 0.20, 1.0, 1.0), (-0.42, 0.075, -0.1, 1.0, 1.0)):
+            for e, d in ((-1, 0.085), (-0.62, 0.0), (0.62, 0.0), (1, 0.085)):
+                side = abs(e) == 1
+                V.append([c + e * h * (k if side else 1.0), y - (d if ny > 0.5 else 0.0), z - (d if nz > 0.5 else 0.0)])
+                N.append([e * (1.0 if side else 0.30), ny * (0.6 if side else 1.0), nz * (0.6 if side else 1.0)])
+        F = [f for r in range(4) for q in range(3) for f in ([r * 4 + q, r * 4 + 4 + q, r * 4 + 5 + q], [r * 4 + q, r * 4 + 5 + q, r * 4 + 1 + q])]
+        N = np.array(N)
+        m.add(V, F, hx(ROCKS[int(m.rng.integers(4))]) * m.rng.uniform(0.95, 1.05), N / np.linalg.norm(N, axis=1, keepdims=True), kind=13)
         x += w
     return m
 
@@ -1729,16 +1749,12 @@ def parts():
         P = V / (np.abs(V) ** 4).sum(1, keepdims=True) ** 0.25
         P = P * (1 + 0.05 * np.sin(V @ [[5.0], [3.1], [4.2]] + v * 2)) * 0.5
         o[f"p_stone{v}"] = Soft(1).add(np.clip(P, -0.5, 0.5), F, hx((0xA59C91, 0xB0A79B, 0x999086)[v]) * (1 + 0.05 * V[:, 1:2]), kind=13)
-    # Камень кладки: окатанный брусок, растёт почти без искажений - в стене и колодце он примерно такой.
-    m = Soft(1).rbox([0, 0, 0], [0.80, 0.33, 0.32], 0xB9B2A6, 0.075, k=0.16, var=0, kind=13)
-    m.P[0] /= [0.80, 0.33, 0.32]
-    N = m.N[0] / [0.80, 0.33, 0.32]  # в шейдере нормаль тянется вместе с деталью
-    m.N[0] = N / np.linalg.norm(N, axis=1, keepdims=True)
-    o["p_block"] = m
-    o["p_brick"], o["p_brick2"] = slab([0.4, 0.2, 0.2], 0xC4643F, 1, 0.11), slab([0.4, 0.2, 0.2], 0xB3563A, 2, 0.11)
-    o["p_adobe"] = slab([0.4, 0.2, 0.2], 0xD0A46C, 1, 0.13)
-    o["p_ice"] = slab([0.5, 0.3, 0.3], 0xC6E2EE, bev=0.08)
-    o["p_ashlar"] = grained(slab([1.2, 0.6, 0.4], 0xC2B9AB, bev=0.05), 28)
+    # Кладка - окатанные бруски: в стене каждый выпирает и сам себя обрисовывает. Размер - обычный для такой стены.
+    o["p_block"] = laid([0.80, 0.33, 0.32], 0xB9B2A6, 0.100, kind=13, puff=0.32)
+    o["p_brick"], o["p_brick2"] = laid([0.60, 0.24, 0.24], 0xC4643F, 0.060), laid([0.60, 0.24, 0.24], 0xB3563A, 0.060)
+    o["p_adobe"] = laid([1.0, 0.40, 0.36], 0xD0A46C, 0.105, puff=0.26)
+    o["p_ice"] = laid([0.5, 0.3, 0.3], 0xC6E2EE, 0.075, puff=0.26)
+    o["p_ashlar"] = grained(laid([1.3, 0.42, 0.62], 0xC2B9AB, 0.085), 28)
     o["p_plaster"] = grained(slab([1.2, 0.6, 0.3], 0xF3E6CC, bev=0, var=0.0), 30)  # без фаски: соседние куски стены сходятся без щели
     # Кровля сама по себе - ровная плита с рисунком рядов; вблизи поверх неё ложатся лоскуты (coat), см. Build.coat.
     o["p_thatch"] = grained(slab([1, 0.14, 1], 0xDDA94E, bev=0.16, var=0.02), 29)
