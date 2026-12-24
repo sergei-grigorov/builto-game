@@ -1469,8 +1469,9 @@ def wares(no, wide=2.5, many=3):
     g = m.rng
     n = round(wide / 0.357)
     for i in range(n):
-        m.box([(i - (n - 1) / 2) * wide / n, -0.40, -0.385], [wide / n + 0.012, 0.86, 0.055], (0xCB935A, 0xD6A067, 0xC0874F)[(i * 2 + no) % 3], bev=0.2, kind=18)
-    m.box([0, 0.012, -0.372], [wide + 0.08, 0.085, 0.11], 0xB87C46, bev=0.3, kind=12)
+        m.rbox([(i - (n - 1) / 2) * wide / n, -0.40, -0.380], [wide / n - 0.004, 0.86, 0.085], (0xCB935A, 0xD6A067, 0xC0874F)[(i * 2 + no) % 3], 0.036, k=0.25, var=0.03, kind=18, skip=((2, 1), (1, 1), (1, -1)))
+    m.add([[-wide / 2, -0.83, -0.372], [wide / 2, -0.83, -0.372], [wide / 2, 0.0, -0.372], [-wide / 2, 0.0, -0.372]], [[0, 2, 1], [0, 3, 2]], hx(0x6E4526), np.tile([0, 0, -1.0], (4, 1)))
+    m.rbox([0, 0.014, -0.372], [wide + 0.10, 0.10, 0.14], 0xB87C46, 0.045, k=0.2, kind=12)
     rows = ((0x8CC04B, 0xF0913A, 0xE0483A), (0xF2CB3F, 0x8A5BA8, 0xA9C94E), (0xC99A5C, 0xEB8A2E, 0x74AE57))[no]
     for b in range(many):
         x = (b - (many - 1) / 2) * 0.80 + g.uniform(-0.03, 0.03)
@@ -1661,10 +1662,10 @@ def ovens():
     for r in range(3):
         k = 1.0 - 0.13 * (r + 1)
         masonry(m, [1.15 * k, 0.21, 1.15 * k], None, 0.80 + r * 0.21, 0.21)
-    m.box([0, 1.43, 0], [0.74, 0.05, 0.74], 0xC4BBAD, bev=0.14, kind=13)
+    m.rbox([0, 1.445, 0], [0.80, 0.10, 0.80], 0xC4BBAD, 0.048, k=0.2, kind=13)
     for x in (-0.59, 0.59):
         m.box([x, 0.30, 0.0], [0.05, 0.12, 0.12], 0x1C1412, bev=0)
-    m.box([0, 0.72, 0], [1.19, 0.05, 1.19], 0x5C6066, bev=0.1)
+    m.rbox([0, 0.72, 0], [1.20, 0.06, 1.20], 0x5C6066, 0.028, k=0.2, kind=16)
     o["oven_smelt"] = m
     # Колодец: круглая кладка, два столба, вал с ручкой и ведром, двускатная крыша.
     m = Soft(15)
@@ -1677,7 +1678,7 @@ def ovens():
             m.rbox([math.cos(a) * 0.86, 0.10 + r * 0.19, math.sin(a) * 0.86], [0.27, 0.196, 0.415], ROCKS[(q * 7 + r * 3) % 4], 0.078, R=R, k=0.18, var=0.06, kind=13, skip=(0, -1))
     for q in range(8):
         a = q * math.pi / 4
-        m.box([math.cos(a) * 0.86, 0.80, math.sin(a) * 0.86], [0.28, 0.06, 0.70], W1 if q % 2 else W0, R=rot([0, 1, 0], -math.degrees(a)), bev=0.1, kind=19)
+        m.rbox([math.cos(a) * 0.86, 0.80, math.sin(a) * 0.86], [0.29, 0.07, 0.71], W1 if q % 2 else W0, 0.033, R=rot([0, 1, 0], -math.degrees(a)), k=0.2, kind=19)
     for x in (-0.86, 0.86):
         m.tube([[x, 0.0, 0], [x, 2.02, 0]], 0.075, 8, bark, caps=CUT, flat=True, kind=10)
     m.tube([[-0.98, 1.42, 0], [1.02, 1.42, 0]], 0.075, 9, W1, caps=CUT, flat=True)
@@ -2208,7 +2209,7 @@ def stuff(o):
     m = Kit(2)
     for x, z, h in ((-0.022, 0.0, 4), (0.022, 0.018, 2), (0.012, -0.034, 1)):
         for i in range(h):
-            m.turned([x + 0.003 * (i % 2), i * 0.0135, z], [(0.031, 0.0), (0.034, 0.004), (0.034, 0.010), (0.031, 0.0135), (0.0, 0.0125)], hx(GOLD) * (1 - 0.05 * (i % 2)), 10, 16)
+            m.turned([x + 0.003 * (i % 2), i * 0.0135, z], [(0.031, 0.0), (0.034, 0.004), (0.034, 0.010), (0.031, 0.0135), (0.0, 0.0125)], hx(GOLD) * (1 - 0.05 * (i % 2)), 16, 16)
             m.dark(len(m.P) - 1, 0.7)
     n["coin"] = m.fit(o["coin"])
     for k in ("copper", "tin", "bronze", "iron", "steel", "gold"):
@@ -2375,11 +2376,11 @@ def homely(o, n):
     m.put(n["cauldron"], t=[0, 0.44, 0], s=1.22)
     f["tripod"] = m
     m = Kit(1)
-    m.turned([0, 0, 0], [(0.245, 0.0), (0.262, 0.04), (0.250, 0.24), (0.255, 0.43), (0.235, 0.475)], 0xB0713F, 12, 18)
-    m.turned([0, 0, 0], [(0.235, 0.475), (0.0, 0.480)], CUT, 12)
+    m.turned([0, 0, 0], [(0.245, 0.0), (0.262, 0.04), (0.250, 0.24), (0.255, 0.43), (0.235, 0.475)], 0xB0713F, 18, 18)
+    m.turned([0, 0, 0], [(0.235, 0.475), (0.0, 0.480)], CUT, 18)
     m.dark(1, 1.0)
     for y in (0.10, 0.37):
-        m.ring([0, y, 0], 0.255, 0.020, IRON, 12, 5, kind=16, k=0.7)
+        m.ring([0, y, 0], 0.255, 0.020, IRON, 18, 5, kind=16, k=0.7)
     m.rbox([0, 0.515, 0], [0.30, 0.08, 0.22], DK, 0.03, kind=16).rbox([0, 0.57, 0], [0.17, 0.10, 0.13], DK, 0.03, kind=16)
     m.rbox([0.02, 0.675, 0], [0.50, 0.15, 0.20], IRON, 0.04, kind=16)
     m.limbs([[-0.20, 0.700, 0], [-0.30, 0.705, 0], [-0.40, 0.725, 0], [-0.455, 0.740, 0]], [0.072, 0.062, 0.035, 0.012], IRON, 9, 16, 0.7)
@@ -2486,9 +2487,11 @@ def build():
     o.update({f"f_{k}": v for k, v in h.items()})
     import house  # берут отсюда построители, поэтому подключаются последними
     import joinery
+    import stonework
     import loot
 
     o.update(loot.build(o))
     o.update(house.build(o))
     o.update(joinery.build(o))
+    o.update(stonework.build())
     return dress(o)
