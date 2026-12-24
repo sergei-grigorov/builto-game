@@ -52,22 +52,42 @@ func update_around(p: Vector3) -> void:
 				if not _queue.has(k):
 					_queue.append(k)
 	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - c).length_squared() < (b - c).length_squared())
-	_grass_around(c)
-	_stones_around(c)
 	if _lawn == null:
 		_lawn = Lawn.new()
-	_lawn.around(c)
-	_far_around(p)
+	# В игре - по шагу за кадр: всё сразу было бы рывком на каждой новой клетке.
+	_steps = [_far_around.bind(p), _stones_around.bind(c), _grass_around.bind(c), _lawn.around.bind(c)]
+	if G.player == null or not G.player.active:
+		while not _steps.is_empty():
+			(_steps.pop_back() as Callable).call()
+
+
+var _steps: Array[Callable] = []
 
 
 func _process(dt: float) -> void:
+	var began := Time.get_ticks_usec()
 	if _lawn != null:
 		_lawn.flush()
 	var quota := 1 if G.player and G.player.active else 6
+	if not _half.is_empty():
+		var q := _half
+		_half = {}
+		if maxi(absi(q.k.x - _center.x), absi(q.k.y - _center.y)) <= G.terrain.radius:
+			_plant_cell(q)
+		else:
+			_half = q
+			_drop_half()
+		quota = 0
+	elif not _steps.is_empty():
+		(_steps.pop_back() as Callable).call()
+		quota = 0
 	while quota > 0 and not _queue.is_empty():
 		var k: Vector2i = _queue.pop_front()
 		if maxi(absi(k.x - _center.x), absi(k.y - _center.y)) <= G.terrain.radius:
-			_build_cell(k)
+			if G.player and G.player.active:
+				_half = _plan_cell(k)
+			else:
+				_build_cell(k)
 			quota -= 1
 	_fall(dt)
 	if not _fresh.is_empty():
@@ -90,6 +110,7 @@ func _process(dt: float) -> void:
 	if _crop_dirty:
 		_crop_dirty = false
 		_draw_crops()
+	G.spent(began)
 
 
 func _season_ok(d: Dictionary) -> bool:
@@ -148,9 +169,17 @@ func _lod_of(ring: int) -> int:
 	return ring if ring < 2 else 2
 
 
+var _half: Dictionary = {}  # клетка, в которой растения уже посчитаны, но ещё не расставлены: {k, ...}
+
+
 func _build_cell(k: Vector2i) -> void:
-	if _near.has(k):
-		_free_cell(k)
+	_plant_cell(_plan_cell(k))
+
+
+## Что и где растёт в клетке. Половина работы: вторая, _plant_cell, в игре идёт следующим кадром.
+func _plan_cell(k: Vector2i) -> Dictionary:
+	if _half.get("k") == k:
+		_drop_half()
 	var ring := maxi(absi(k.x - _center.x), absi(k.y - _center.y))
 	var lod := _lod_of(ring)
 	var items := items_of(k)
@@ -189,20 +218,37 @@ func _build_cell(k: Vector2i) -> void:
 				body.collision_layer = G.LAYER_TREE
 				body.collision_mask = 0
 				body.set_meta("ids", [])
-			var cs := CollisionShape3D.new()
 			if d.t == "rock" and not d.has("h"):
 				var sp := SphereShape3D.new()
 				sp.radius = d.r * it.s * (0.9 if d.r < 1.0 else 0.85)
-				cs.shape = sp
-				cs.position = it.p + Vector3(0, sp.radius * 0.35, 0)
+				_solid(body, sp, it.p + Vector3(0, sp.radius * 0.35, 0))
 			else:
 				var cy := CylinderShape3D.new()
 				cy.radius = d.r * it.s * 1.1
 				cy.height = float(d.h) * it.s + 0.6
-				cs.shape = cy
-				cs.position = it.p + Vector3(0, cy.height * 0.5 - 0.3, 0)
-			body.add_child(cs)
+				_solid(body, cy, it.p + Vector3(0, cy.height * 0.5 - 0.3, 0))
 			(body.get_meta("ids") as Array).append(it.id)
+	return {"k": k, "ring": ring, "lod": lod, "groups": groups, "body": body, "keep": keep}
+
+
+func _drop_half() -> void:
+	if _half.get("body") != null:
+		(_half.body as Node).free()
+	_half = {}
+
+
+func _exit_tree() -> void:
+	_drop_half()
+
+
+func _plant_cell(q: Dictionary) -> void:
+	var k: Vector2i = q.k
+	var ring: int = q.ring
+	var lod: int = q.lod
+	var groups: Dictionary = q.groups
+	var body: StaticBody3D = q.body
+	if _near.has(k):
+		_free_cell(k)
 	var nodes := []
 	for mn: String in groups:
 		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1", "pondweed", "lily0", "lily1"])))
@@ -222,17 +268,26 @@ func _build_cell(k: Vector2i) -> void:
 			body.collision_layer = G.LAYER_TREE
 			body.collision_mask = 0
 			body.set_meta("ids", [])
-		var cs := CollisionShape3D.new()
 		var cy := CylinderShape3D.new()
 		cy.radius = float(FloraDefs.LIST[s.it.k].r) * float(s.it.s) * 1.05
 		cy.height = float(s.y) * float(s.it.s) * 0.94 + 0.3
-		cs.shape = cy
-		cs.position = (s.it.p as Vector3) + Vector3(0, cy.height * 0.5 - 0.3, 0)
-		body.add_child(cs)
+		_solid(body, cy, (s.it.p as Vector3) + Vector3(0, cy.height * 0.5 - 0.3, 0))
 		(body.get_meta("ids") as Array).append("stump:" + id)
 	if body:
 		add_child(body)  # только когда собраны все формы: иначе тело пересчитывается на каждой
-	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
+	_near[k] = {"items": q.keep, "nodes": nodes, "body": body, "lod": lod}
+
+
+## Форма прямо в теле: узел на каждое дерево вышел бы в несколько раз дороже.
+static func _solid(body: StaticBody3D, s: Shape3D, at: Vector3) -> void:
+	var o := body.create_shape_owner(body)
+	body.shape_owner_set_transform(o, Transform3D(Basis.IDENTITY, at))
+	body.shape_owner_add_shape(o, s)
+
+
+static func _solid_at(body: Node, shape: int) -> Vector3:
+	var b := body as CollisionObject3D
+	return b.shape_owner_get_transform(b.shape_find_owner(shape)).origin
 
 
 func _ground(p: Vector3) -> float:
@@ -766,7 +821,7 @@ func by_body(body: Node, shape: int) -> Dictionary:
 	var id: String = (body.get_meta("ids") as Array)[shape]
 	if id.begins_with("stump:"):
 		return {"stump": id.trim_prefix("stump:"), "k": stumps[id.trim_prefix("stump:")].it.k, "id": id, "p": stumps[id.trim_prefix("stump:")].it.p}
-	for it: Dictionary in _near.get(cell((body.get_child(shape) as Node3D).position), {}).get("items", []):
+	for it: Dictionary in _near.get(cell(_solid_at(body, shape)), {}).get("items", []):
 		if it.id == id:
 			return it
 	return {}

@@ -41,6 +41,22 @@ static var _sails: ArrayMesh = null
 static var _nets: ArrayMesh = null
 
 
+## Слепить всё, из чего состоят лодки жителей, загодя в рабочем потоке: в главном это рывок на треть секунды.
+static func warm() -> void:
+	Dockside.trim_boat()
+	Squad.boat_mesh()
+	Squad.boat_far()
+	_figures(_benches())
+	_floats()
+	_mast()
+
+
+static func _benches() -> Array[Vector3]:
+	var s: Array = Rowing.seats(Rowing.base(), Dockside.trim_boat())
+	var a: Vector3 = ((s[0][0] as Vector3) + (s[1][0] as Vector3)) * 0.5
+	return [a - Vector3(0, 0.10, 0), Vector3(0, a.y - 0.10, 2.1)]
+
+
 func start() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var parts: Array = Rowing.base()
@@ -54,9 +70,7 @@ func start() -> void:
 	_oars = Rowing.hull(self, parts, turn)
 	for i in _oars.size():
 		_oars[i].visible = i == 0 and not sail
-	var s: Array = Rowing.seats(parts, turn)
-	var a: Vector3 = ((s[0][0] as Vector3) + (s[1][0] as Vector3)) * 0.5
-	_seats = [a - Vector3(0, 0.10, 0), Vector3(0, a.y - 0.10, 2.1)]
+	_seats = _benches()
 	_doll = _show(_figures(_seats))
 	_net = _show(_floats())
 	if sail:

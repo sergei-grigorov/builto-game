@@ -3,7 +3,7 @@
 // 10 кора, 11 береста, 13 камень, 14 ствол пальмы, 15 лист пальмы, 16 железо (тона уже в вершинах),
 // 12, 18 и 19 дерево волокнами вдоль x, y и z, 17 и 20 бревно и берёзовое бревно вдоль x, 21 плод,
 // 22 холст и верёвка, 23 глина, 24 кожа, тесто и плоды, 25 мелкое дерево вдоль y, 26 и 27 вода в ведре и в колодце,
-// 28 каменная кладка, 29 черепица (x - вниз по скату), 30 штукатурка.
+// 28 каменная кладка, 29 черепица (x - вниз по скату), 30 штукатурка, 31 булыжник издали.
 #include "toon.gdshaderinc"
 
 varying flat float kind;
@@ -75,7 +75,7 @@ vec3 marks(vec3 c) {
 	float lod = tone.y;
 	if (kind > 27.5) {
 		vec2 q = kind == 29.0 && n.x > 0.2 && n.y > 0.2 ? vec2(spot.z, spot.x * sign(face.x) * 1.17) : kind == 29.0 ? (n.y > 0.5 ? vec2(spot.z, spot.x) : vec2(spot.x + spot.z, spot.y * 0.3)) : n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
-		return c * mix(vec3(1.0), textureLod(ground, vec3(q * 0.4167, kind - 13.0), lod - 1.1).rgb * 2.0, kind > 29.5 ? 0.3 : 1.0); // штукатурка почти гладкая
+		return c * mix(vec3(1.0), textureLod(ground, vec3(q * 0.4167, kind - 13.0), lod - 1.1).rgb * 2.0, kind == 30.0 ? 0.3 : 1.0); // штукатурка почти гладкая
 	}
 	// У дерева - едва заметные волокна.
 	if (kind == 25.0) {
@@ -141,10 +141,10 @@ vec3 snow_on(vec3 c, float amount) {
 	float away = length(look); \
 	tone = vec4(dot(world_n, sun_dir.xyz) * 6.0 + 0.4, log2(away * 0.85 + 0.01), world_n.y, world.y); \
 	/* Травинки тонкие: свет на них такой же, как на земле под ними. */ \
-	vec3 form = kind == 4.0 || kind == 15.0 ? normalize(world_n + vec3(0.0, kind == 4.0 ? 1.6 : 0.7, 0.0)) : world_n; \
+	vec3 form = kind == 4.0 || kind == 15.0 ? normalize(world_n + vec3(0.0, kind == 4.0 ? 1.6 : UV.x < 15.1 ? 0.7 : 0.3, 0.0)) : world_n; \
 	dim = fill_at(form, COLOR.a); \
 	beam = beam_at(form); \
-	if (kind == 15.0) beam += beam_at(-world_n) * 0.55; /* парусина светится насквозь */ \
+	if (kind == 15.0) beam += beam_at(-world_n) * (UV.x > 15.1 ? 0.88 : 0.55); /* парусина светится насквозь */ \
 	gleam = kind == 4.0 ? vec3(0.0) : gleam_at(world_n, look / away, COLOR.a, kind == 16.0 || kind == 26.0 || kind == 27.0 ? 4.0 : 1.0); \
 	/* Плоские дальние стены и кровли (дробь у вида) не белеют всей плоскостью: у пухлых блестит только край. */ \
 	if (fract(UV.x + 0.5) > 0.65) gleam *= 0.22; \

@@ -22,7 +22,20 @@ func sec(t: float) -> void:
 	await get_tree().create_timer(t).timeout
 
 
+## Ждать, пока не сбудется, но не дольше limit секунд: на слабой машине кадр в секунду, и движение не успевает за часами.
+func till(f: Callable, limit := 6.0) -> bool:
+	var t := Time.get_ticks_msec()
+	while not f.call():
+		if Time.get_ticks_msec() - t > limit * 1000.0:
+			return false
+		await get_tree().process_frame
+	return true
+
+
 func shot(n: String, k := 1.0) -> void:
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame  # без отрисовки кадров много, а снимать нечего
+		return
 	await RenderingServer.frame_post_draw
 	var im := get_viewport().get_texture().get_image()
 	if k != 1.0:
@@ -105,6 +118,17 @@ func put(p: Vector3) -> void:
 	P.reset_physics_interpolation()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+
+
+## Перенести и дождаться, пока земля под ногами станет твёрдой: до этого можно уйти в неё.
+func stand(p: Vector3, limit := 40.0) -> bool:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < limit * 1000.0:
+		await put(p)
+		if not G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 2.5, 0), G.LAYER_TERRAIN).is_empty():
+			return true
+		await sec(0.2)
+	return false
 
 
 func names() -> String:

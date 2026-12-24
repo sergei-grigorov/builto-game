@@ -1,7 +1,7 @@
 shader_type spatial;
 // Земля рядом с игроком: рисованные слои, где что - в вершинах.
-// COLOR - оттенок породы (0,5 - как нарисовано), COLOR.a - глубина под дёрном, 1 = 4 м. CUSTOM0 - оттенок травы.
-// UV: трава, твёрдость (больше 1 - рудная жила, 2 - светящийся кристалл). UV2: песок (2 - снег), насыпь.
+// COLOR - оттенок породы (0,5 - как нарисовано), COLOR.a - глубина под дёрном, 1 = 4 м. CUSTOM0 - оттенок травы, CUSTOM0.a - земля нетронутая.
+// UV: трава, твёрдость (больше 1 - рудная жила, 2 - светящийся кристалл). UV2: песок (2 - снег), насыпь (меньше 0 - вечный снег поверх дёрна).
 render_mode unshaded, fog_disabled, cull_back;
 #include "toon.gdshaderinc"
 
@@ -22,7 +22,7 @@ const vec3 LOAM = vec3(1.32, 1.25, 1.17);
 
 varying vec3 place;
 varying vec3 face;
-varying vec3 turf; // оттенок травы
+varying vec4 turf; // оттенок травы, w - земля нетронутая
 varying vec3 dim; // свет неба и отсвет
 varying vec3 beam; // солнце по форме земли
 varying vec4 shade; // xy - место на картинке теней, z - туман, w - к солнцу или от него
@@ -33,7 +33,7 @@ void vertex() {
 	face = NORMAL;
 	dim = fill_at(NORMAL, 1.0);
 	beam = beam_at(NORMAL);
-	turf = CUSTOM0.rgb * vec3(1.84, 2.16, 1.90); // дёрн чуть свежее, чем в ядре
+	turf = CUSTOM0 * vec4(1.84, 2.16, 1.90, 1.0); // дёрн чуть свежее, чем в ядре
 	vec3 look = CAMERA_POSITION_WORLD - place;
 	float dist = length(look);
 	shade = vec4(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(dist), dot(NORMAL, sun_dir.xyz) * 3.0 + 0.1);
@@ -115,15 +115,15 @@ void fragment() {
 		}
 	}
 	float grass = clamp((g - 0.5) / px + 0.5, 0.0, 1.0);
-	float snowy = snow_lies(season_b.x, nz.y * 0.7 + near.w * 0.6 + min(face.y * 2.0 - 1.45 + nz.x * 0.4, 0.0) * 3.0, max(fwidth(nz.y) * 1.4, 0.03));
+	float snowy = snow_lies(max(season_b.x, -UV2.y), nz.y * 0.7 + near.w * 0.6 + min(face.y * 2.0 - 1.45 + nz.x * 0.4, 0.0) * 3.0, max(fwidth(nz.y) * 1.4, 0.03));
 	bool cap = UV.y < 1.01 && UV.y + UV2.x > 1.06; // снег на скале
 	vec3 white = snowy > 0.0 || melt || cap || UV2.x > 1.3 ? snow_look(ground, place.xz * TILE, lod, near.w, shade.w) : vec3(1.0);
 	vec3 c = vec3(0.0);
 	vec3 emit = vec3(0.0);
 	if (grass > 0.0) {
-		c = textureLod(ground, vec3(top_at * TILE, 0.0), lod).rgb * turf * LAWN * (1.0 + near.w * vec3(0.62, 0.45, 0.10) + nz.y * vec3(0.36, 0.26, 0.05));
+		c = textureLod(ground, vec3(top_at * TILE, 0.0), lod).rgb * turf.rgb * LAWN * (1.0 + near.w * vec3(0.62, 0.45, 0.10) + nz.y * vec3(0.36, 0.26, 0.05));
 		if (season_a.w > 0.01) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
-		if (season_b.x > 0.01) c = mix(c, white, snowy);
+		if (snowy > 0.0) c = mix(c, white, snowy);
 	}
 	if (grass < 1.0) {
 		// Что здесь вместо травы: чего больше среди остального.
@@ -132,20 +132,22 @@ void fragment() {
 		bool sand = melt || cap || UV2.x + nz.y * 0.18 + 0.6 * step(0.05, UV2.x) * step(COLOR.a, 0.03) > rest;
 		bool heap = UV2.y + nz.y * 0.10 > rest;
 		bool top = face.y + nz.y * 0.16 > 0.62;
-		float layer = rock ? 4.0 : sand ? 5.0 : heap ? 3.0 : top || COLOR.a < 0.02 ? 1.0 : 2.0; // слои почвы видны только на срезе ямы, склон холма - ровная земля
+		float layer = rock ? 4.0 : sand ? 5.0 : heap ? 3.0 : top || COLOR.a < 0.02 || turf.w > 0.5 ? 1.0 : 2.0; // слои почвы видны только на срезе ямы, склон холма - ровная земля
 		vec2 uv = place.xz;
 		if (face.y < 0.62) uv = abs(face.x) + nz.x * 0.35 > abs(face.z) ? vec2(place.z, -place.y) : vec2(place.x, -place.y);
 		vec3 q = textureLod(ground, vec3(uv * TILE, layer), layer == 2.0 ? max(near.x, 2.5) : lod).rgb;
-		if (rock) {
-			// Камень лепной: стена из пухлых валунов, в щелях темно.
+		// Лепное: скала - стена из пухлых валунов с темнотой в щелях, крутой склон земли - такие же наплывы, но крупнее и мягче.
+		float bank = rock ? 0.0 : st(0.80, 0.55, face.y) * st(0.4, 0.9, turf.w) * (1.0 - grass);
+		if (rock || bank > 0.02) {
 			// Три проекции сходятся плавно, иначе на поворотах стены видны швы.
 			vec3 w = pow(abs(face), vec3(5.0));
 			w /= w.x + w.y + w.z;
-			float l = max(near.x - 1.2, 0.0);
-			vec3 kx = w.x > 0.02 ? textureLod(lumps, vec2(place.z, -place.y) / 2.6, l).rgb : vec3(0.5);
-			vec3 ky = w.y > 0.02 ? textureLod(lumps, place.xz / 2.6, l).rgb : vec3(0.5);
-			vec3 kz = w.z > 0.02 ? textureLod(lumps, vec2(place.x, -place.y) / 2.6 + 0.37, l).rgb : vec3(0.5);
-			knob = clamp(1.3 - near.x * 0.22, 0.0, 1.0) * (COLOR.a > 0.06 ? 1.0 : 0.6);
+			float size = rock ? 2.6 : 5.2;
+			float l = max(near.x - (rock ? 1.2 : 2.2), 0.0);
+			vec3 kx = w.x > 0.02 ? textureLod(lumps, vec2(place.z, -place.y) / size, l).rgb : vec3(0.5);
+			vec3 ky = w.y > 0.02 ? textureLod(lumps, place.xz / size, l).rgb : vec3(0.5);
+			vec3 kz = w.z > 0.02 ? textureLod(lumps, vec2(place.x, -place.y) / size + 0.37, l).rgb : vec3(0.5);
+			knob = clamp(1.3 - near.x * 0.22, 0.0, 1.0) * (rock ? mix(0.85, 1.0, st(0.0, 0.12, COLOR.a)) : 0.62 * bank);
 			knob_ao = mix(1.0, dot(vec3(kx.z, ky.z, kz.z), w), knob);
 			kx = kx * 2.0 - 1.0;
 			ky = ky * 2.0 - 1.0;
@@ -167,11 +169,11 @@ void fragment() {
 			q *= mix(vec3(1.0), vec3(0.56, 0.49, 0.62), clamp(COLOR.a * 1.5 - 0.12, 0.0, 1.0));
 			q *= LOAM * (heap ? vec3(0.86, 0.80, 0.76) : vec3(1.0)) * (1.0 + nz.y * 0.4);
 			// Под козырьком дёрна стенка в мягкой тени.
-			if (face.y < 0.75 && COLOR.a > 0.004) q *= mix(vec3(0.46, 0.34, 0.36), vec3(1.0), st(0.02, 0.13, COLOR.a));
+			if (face.y < 0.75 && COLOR.a > 0.004 && turf.w < 0.5) q *= mix(vec3(0.46, 0.34, 0.36), vec3(1.0), st(0.02, 0.13, COLOR.a));
 		}
 		q *= tint;
 		q *= mix(vec3(0.42, 0.22, 0.24), vec3(1.0), ledge_shade);
-		if (season_b.x > 0.01) q = mix(q, white, snowy * clamp(UV2.x + UV.x + 0.1, 0.0, 1.0));
+		if (snowy > 0.0) q = mix(q, white, snowy * clamp(UV2.x + UV.x + 0.1, 0.0, 1.0));
 		if (UV.y > 1.5) emit = lin(q) * 0.9;
 		c = mix(q, c, grass);
 	}
@@ -194,7 +196,7 @@ void fragment() {
 	if (knob > 0.0) {
 		light = fill_at(out_n, knob_ao);
 		lit = beam_at(out_n) * mix(0.4, 1.0, knob_ao);
-		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), knob_ao, 0.5) * sun;
+		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), knob_ao, 0.5) * sun * clamp(knob * 1.6 - 0.3, 0.0, 1.0);
 	}
 	if (amb_light.w > 0.5) light += fires_on(place, out_n, knob_ao);
 	ALBEDO = shine_wet(c, light + lit * sun, wet, shade.z) + emit;

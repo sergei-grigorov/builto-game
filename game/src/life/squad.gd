@@ -1615,25 +1615,37 @@ func _boats(q: Person) -> Array:
 
 
 static var _boat_mesh: ArrayMesh
+static var _boat_far: ArrayMesh
 
 
-## Шлюпка целиком одной сеткой: на ней только сидят и гребут.
+## Шлюпка целиком одной сеткой: на ней только сидят и гребут. Дальше она сама рисуется попроще.
 static func boat_mesh() -> ArrayMesh:
 	if _boat_mesh == null:
-		var all := Shaped.Soup.new()
-		var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
-		for p: Build.Piece in Rowing.base():
-			if not Shaped.of(p.data) or p.data.form == "oars":
-				continue
-			var s := Shaped.soup(p.item, p.size, p.data, true)
-			var t := turn * p.xf
-			all.v.append_array(t * s.v)
-			all.n.append_array(Transform3D(t.basis, Vector3.ZERO) * s.n)
-			all.c.append_array(s.c)
-			all.uv.append_array(s.uv)
-			all.uv2.append_array(s.uv2)
-		_boat_mesh = Shaped.to_mesh(all)
+		_boat_mesh = Shaped.stepped(_boat(false))
 	return _boat_mesh
+
+
+## Она же для взгляда с двадцати шагов: без шпангоутов и фасок.
+static func boat_far() -> ArrayMesh:
+	if _boat_far == null:
+		_boat_far = Shaped.to_mesh(_boat(true))
+	return _boat_far
+
+
+static func _boat(far: bool) -> Shaped.Soup:
+	var all := Shaped.Soup.new()
+	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	for p: Build.Piece in Rowing.base():
+		if not Shaped.of(p.data) or p.data.form == "oars" or far and p.data.form in ["rib", "ballast", "bag"]:
+			continue
+		var s := Shaped.soup(p.item, p.size, p.data, true, far)
+		var t := turn * p.xf
+		all.v.append_array(t * s.v)
+		all.n.append_array(Transform3D(t.basis, Vector3.ZERO) * s.n)
+		all.c.append_array(s.c)
+		all.uv.append_array(s.uv)
+		all.uv2.append_array(s.uv2)
+	return all
 
 
 var _heading := Vector3.FORWARD

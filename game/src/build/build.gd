@@ -43,7 +43,10 @@ var _dirty: Dictionary = {}
 var _doom: Dictionary = {}  # id -> секунды до падения
 var _push: Dictionary = {}
 var _tick := 0.0
-var _rtick := 0.0
+var _todo: Dictionary = {}  # участки, которые пора перерисовать
+var _beat: Array = []  # участки, до которых в этом обходе ещё не дошли, см. _patrol
+var _step := 1
+var _asleep: Array = []  # кого в этом обходе пора разбудить: [расстояние, участок]
 var _waking: Array = []  # участки, что встают вдали: [место, номера, сколько уже]
 var _rousing := false
 var _slow: Dictionary = {}  # участок, который перерисовывается порциями
@@ -196,9 +199,15 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	return p.id
 
 
+## Участок изменился.
+func _soil(r: Dictionary) -> void:
+	r.dirty = true
+	_todo[r.k] = true
+
+
 ## Детали идут потоком (раскрывается или сворачивается дом квартала): участок перерисуем разом, когда поток кончится.
 func _hush(r: Dictionary) -> void:
-	r.dirty = true
+	_soil(r)
 	r.calm = true
 	r.hot = Engine.get_process_frames()
 
@@ -229,7 +238,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "dirty": false, "lod": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "dirty": false, "lod": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -351,7 +360,7 @@ func _embody(p: Piece, r: Dictionary) -> void:
 		p.node.visible = false  # покажется вместе со стеной, см. _finish
 		add_child(p.node)
 		(p.node as Fitted).setup(p)
-		r.dirty = true
+		_soil(r)
 		r.calm = false
 		return
 	var b: StaticBody3D = r.bodies[-1]
@@ -365,7 +374,7 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	for s in solids(p):
 		b.shape_owner_add_shape(p.owner_id, s)
 	b.get_meta("map")[p.owner_id] = p.id
-	r.dirty = true
+	_soil(r)
 	r.calm = false
 	if p.data.get("form", "") == "mech":
 		p.node = Machine.make(p)
@@ -404,8 +413,14 @@ static func coat(p: Piece) -> Array:
 
 ## Какой сеткой одеть деталь отсюда: вблизи каждая дощечка и камень пухлые, дальше те же гранёные, совсем вдали - рядами.
 static func wear(kind: String, full: bool, lod: int) -> String:
+	if kind == "p_arc":
+		return kind if G.has_mesh(kind) else ""  # круглая башня круглая и издали
+	if kind == "p_cobble" and (lod > 1 or not full):
+		return "p_cobble_r" if G.has_mesh("p_cobble_r") else ""
+	if kind == "p_cobble" and lod == 1 and G.has_mesh("p_cobble_l"):
+		return "p_cobble_l"
 	if full:
-		return "" if kind in ["p_cobble", "p_boards"] and lod > 1 or not G.has_mesh(kind) and not G.has_mesh(kind + "0") else kind
+		return "" if kind == "p_boards" and lod > 1 or not G.has_mesh(kind) and not G.has_mesh(kind + "0") else kind
 	if not PEEL.has(kind) or kind == "p_curb" and lod > 2:
 		return ""
 	var m := kind + ("_r" if lod > 2 else "_l")
@@ -449,22 +464,34 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 			for j in mz:
 				out.append(Transform3D(Basis(b.x * (s.x / mx / 1.8), b.y, b.z * (s.z / mz / 1.8)), xf.origin + b.x * ((i + 0.5) / mx - 0.5) * s.x + b.z * ((j + 0.5) / mz - 0.5) * s.z + b.y * s.y * 0.5))
 		return ["p_cobble", out]
-	if item == "plank" and s.y < 0.2 and s.x > 1.2 and s.z > 0.8 and b.y.y > 0.95:
-		# Большой настил: доски поштучно, вдоль длинной волны.
+	if data.has("arc"):
+		# Грань маяка: сверху выпуклая облицовка, и башня из восьми стенок выходит круглой. arc - от оси до середины стенки.
+		var r := float(data.arc)
+		var wide := (r + s.z * 0.5) / cos(PI / 8.0) + 0.01
+		return ["p_arc", [Transform3D(Basis(b.x * wide, b.y * s.y, b.z * wide), xf.origin - b.z * r)]]
+	if item == "plank" and data.has("wares"):
+		# Прилавок палатки: доски спереди и корзины с товаром.
+		return ["p_wares%d" % int(data.wares), [Transform3D(Basis(b.x * (s.x / (2.5 if int(data.wares) < 3 else 1.75)), b.y, b.z), xf.origin + b.y * s.y * 0.5)]]
+	if item == "plank" and s.y < 0.2 and s.x > 1.2 and s.z > 0.8 and (b.y.y > 0.95 or absf(b.y.y) < 0.2):
+		# Большой настил: доски поштучно, вдоль длинной волны. Стена из широких щитов - с обеих сторон.
 		var lx := maxi(1, roundi(s.x / 2.0))
 		var lz := maxi(1, roundi(s.z / 1.2))
-		for i in lx:
-			for j in lz:
-				out.append(Transform3D(Basis(b.x * (s.x / lx / 2.0), b.y, b.z * (s.z / lz / 1.2)), xf.origin + b.x * ((i + 0.5) / lx - 0.5) * s.x + b.z * ((j + 0.5) / lz - 0.5) * s.z + b.y * s.y * 0.5))
+		for e: float in [1.0] if b.y.y > 0.95 else [1.0, -1.0]:
+			for i in lx:
+				for j in lz:
+					out.append(Transform3D(Basis(b.x * (s.x / lx / 2.0), b.y * e, b.z * e * (s.z / lz / 1.2)), xf.origin + b.x * ((i + 0.5) / lx - 0.5) * s.x + b.z * ((j + 0.5) / lz - 0.5) * s.z + b.y * e * s.y * 0.5))
 		return ["p_boards", out]
-	if item == "ashlar" and s.z < 0.75 and s.x > 0.24 and s.y > 0.24 and b.y.y > 0.95:
+	if item == "ashlar" and s.z < (1.3 if data.has("out") else 0.75) and s.x > 0.24 and s.y > 0.24 and b.y.y > 0.95:
 		# Стена из тёсаного камня: пухлые камни рядами с уличной стороны, а где она, неизвестно - с обеих.
 		var side := float(data.get("out", 0.0))
 		var ry := maxi(1, roundi(s.y / 0.35))
 		var rx := maxi(1, roundi(s.x / 1.2))
 		for e: float in [side] if side != 0.0 else [-1.0, 1.0]:
 			for j in ry:
-				for i in rx:
+				if (1.0 - (j + 0.5) / ry) * s.y > float(data.get("deep", 1e9)):
+					continue  # ниже - вода или земля
+				for n in rx:
+					var i := (n + j) % rx if rx % 2 == 0 else n  # два рисунка ряда чередуются и вверх: швы не встают столбиком
 					out.append(Transform3D(Basis(b.x * e * (s.x / rx / 1.2), b.y * (s.y / ry / 0.35), b.z * e), xf.origin + b.x * ((i + 0.5) / rx - 0.5) * s.x + b.y * ((j + 0.5) / ry - 0.5) * s.y + b.z * e * s.z * 0.5))
 		return ["p_course", out]
 	if item in ["block", "ashlar"] and s.x > 1.4 and s.z > 1.4 and b.y.y > 0.95:
@@ -727,8 +754,10 @@ func remove(id: int, burnt := false) -> void:
 	if not lifting and p.data.has("lot"):
 		G.folk.quarter.hurt(p.data.lot)
 	var near := structure.neighbors(id)
-	for q in near:
-		_dirty[q] = true
+	# Свёрнутый дом уходит целиком: считать, держится ли его половина, незачем, да и рухнула бы она на глазах.
+	if not stream:
+		for q in near:
+			_dirty[q] = true
 	if burnt and not lifting:
 		Wall.check.call_deferred(p)
 	if not lifting and not near.is_empty() and G.player and G.player.active and p.xf.origin.distance_squared_to(G.player.global_position) < 1600.0 and _grounded(p):
@@ -744,7 +773,7 @@ func remove(id: int, burnt := false) -> void:
 			if stream and (r.get("calm", false) or not r.dirty):
 				_hush(r)
 			else:
-				r.dirty = true
+				_soil(r)
 				r.calm = false
 		if p.node:
 			p.node.queue_free()
@@ -775,7 +804,7 @@ func nail(p: Piece) -> void:
 
 func touch_region(p: Piece) -> void:
 	if p.v == null and _regions.has(p.rk):
-		_regions[p.rk].dirty = true
+		_soil(_regions[p.rk])
 		_regions[p.rk].calm = false
 
 
@@ -1160,6 +1189,52 @@ func stand_on(p: Piece) -> void:
 		_dirty[id] = true
 
 
+## Обойти участки: кому проснуться, кому уснуть, у кого сменить подробность. За кадр - двадцатая часть, полный круг меньше чем за полсекунды.
+func _patrol() -> void:
+	if _beat.is_empty():
+		_beat = _regions.keys()
+		_step = _beat.size() / 20 + 1
+	for i in _step if G.player.active else _beat.size():
+		if _beat.is_empty():
+			break
+		var k: Vector3i = _beat.pop_back()
+		var r: Dictionary = _regions[k]
+		if r.ids.is_empty() and not r.live:
+			continue
+		var d := _region_dist(k)
+		if not r.live:
+			if d < 5.0 * REGION:
+				_asleep.append([d, k])
+			continue
+		if d > 6.0 * REGION:
+			_sleep_region(k)
+			continue
+		if r.get("ready", false) and not r.get("seen", false):
+			_reveal(k)
+		var lod := 0 if d < 0.8 * REGION else 1 if d < 1.05 * REGION else 2 if d < 2.5 * REGION else 3
+		var clad := d < 1.8 * REGION  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
+		if r.lod != lod or r.get("clad", true) != clad:
+			r.lod = lod
+			r.clad = clad
+			if not r.dirty:
+				_soil(r)
+				r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
+	if not _beat.is_empty() or _asleep.is_empty():
+		return
+	# Ближние участки просыпаются первыми и без очереди, дальние - по одному за раз.
+	var asleep := _asleep
+	_asleep = []
+	asleep.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var until := Time.get_ticks_usec() + 3000
+	for i in asleep.size():
+		if i > 0 and float(asleep[i][0]) > 2.5 * REGION and Time.get_ticks_usec() > until:
+			break
+		_wake_region(asleep[i][1])
+		_regions[asleep[i][1]].calm = float(asleep[i][0]) > 2.5 * REGION
+		if i > 0 and Time.get_ticks_usec() > until + 5000:
+			break
+
+
 func _process(dt: float) -> void:
 	if G.player == null:
 		return
@@ -1184,52 +1259,17 @@ func _process(dt: float) -> void:
 	if _tick < 0.0 and not _dirty.is_empty():
 		_tick = 0.12
 		_solve()
-	_rtick -= dt
-	if _rtick < 0.0:
-		_rtick = 0.4
-		# Ближние участки просыпаются первыми и без очереди, дальние - по одному за раз.
-		var asleep := []
-		for k: Vector3i in _regions:
-			var r: Dictionary = _regions[k]
-			if not r.live and not r.ids.is_empty():
-				var d := _region_dist(k)
-				if d < 5.0 * REGION:
-					asleep.append([d, k])
-		if not asleep.is_empty():
-			asleep.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-			var until := Time.get_ticks_usec() + 3000
-			for i in asleep.size():
-				if i > 0 and float(asleep[i][0]) > 2.5 * REGION and Time.get_ticks_usec() > until:
-					break
-				_wake_region(asleep[i][1])
-				_regions[asleep[i][1]].calm = float(asleep[i][0]) > 2.5 * REGION
-				if i > 0 and Time.get_ticks_usec() > until + 5000:
-					break
-			_rtick = 0.1 if asleep.size() > 4 else 0.4
-		for k: Vector3i in _regions:
-			var r: Dictionary = _regions[k]
-			var d := _region_dist(k)
-			if r.ids.is_empty() and not r.live:
-				continue
-			if r.live and d > 6.0 * REGION:
-				_sleep_region(k)
-			elif r.live and r.get("ready", false) and not r.get("seen", false):
-				_reveal(k)
-			var lod := 0 if d < 0.8 * REGION else 1 if d < 1.05 * REGION else 2 if d < 2.5 * REGION else 3
-			var clad := d < 1.8 * REGION  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
-			if r.live and (r.lod != lod or r.get("clad", true) != clad):
-				r.lod = lod
-				r.clad = clad
-				if not r.dirty:
-					r.dirty = true
-					r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
-	_rouse(Time.get_ticks_usec() + 1200)
+	_patrol()
+	var began := Time.get_ticks_usec()
+	_rouse(began + G.spare(1200))
+	G.spent(began)
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
 	var next: Variant = null
 	var best := INF
-	for k: Vector3i in _regions:
+	for k: Vector3i in _todo.keys():
 		var r: Dictionary = _regions[k]
 		if not r.live or not r.dirty:
+			_todo.erase(k)
 			continue
 		if r.get("calm", false):
 			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
@@ -1239,6 +1279,9 @@ func _process(dt: float) -> void:
 					best = d
 					next = k
 			continue
+		if r.get("seen", false) and _region_dist(k) > 1.5 * REGION:
+			_hush(r)  # чинят или ломают поодаль: пара кадров там незаметна
+			continue
 		if not _slow.is_empty() and _slow.k == k:
 			_slow = {}
 		r.calm = false
@@ -1247,14 +1290,17 @@ func _process(dt: float) -> void:
 		_regions[next].calm = false
 		_slow = _begin(next)
 		_slow.ms = 1500 if best > 1.5 * REGION else 3000 if _regions[next].get("seen", false) else 5000
+		_slow.least = 700 if int(_slow.ms) < 5000 else 3000  # под боком ещё пусто: тут не до экономии
 	if not _slow.is_empty():
+		began = Time.get_ticks_usec()
 		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
 			_slow = {}
-		elif _gather(_slow, Time.get_ticks_usec() + int(_slow.ms)):
+		elif _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))):
 			var j := _slow
 			_slow = {}
 			j.now = false
 			_finish(j)
+		G.spent(began)
 
 
 func _solve() -> void:
@@ -1492,12 +1538,10 @@ func check(st: Dictionary, q: Dictionary) -> String:
 ## Ощупать отверстие в стене лучами: возвращает многоугольник в плоскости стены.
 func probe_hole(from: Vector3, dir: Vector3, door: bool) -> Dictionary:
 	var hit := G.ray(from, from + dir * 5.0, G.LAYER_BUILD)
-	var walls: Array[Piece] = []
-	var dist := 0.0
+	var seen: Array = []  # [место, куда смотрит грань, деталь]
 	# Стену ищем вокруг направления взгляда: смотрим ведь в дыру.
 	var side := dir.cross(Vector3.UP).normalized()
 	var upv := side.cross(dir).normalized()
-	var n_sum := Vector3.ZERO
 	for i in 24:
 		var a := i * TAU / 24.0
 		for k: float in [0.12, 0.24, 0.40]:
@@ -1505,13 +1549,21 @@ func probe_hole(from: Vector3, dir: Vector3, door: bool) -> Dictionary:
 			if not r.is_empty():
 				var p := piece_at(r.collider, r.shape)
 				if p and absf((r.normal as Vector3).y) < 0.5:
-					walls.append(p)
-					dist += (r.position - from).dot(dir)
-					n_sum += r.normal
+					seen.append([r.position, r.normal, p])
 				break
-	if walls.size() < 6:
+	# Сквозь дыру видно и то, что за стеной (стул, полка): стена - та плоскость, на которой лежит больше всего точек.
+	var wall: Array = []
+	for q: Array in seen:
+		var near := seen.filter(func(w: Array) -> bool: return absf(((w[0] as Vector3) - q[0]).dot(q[1])) < 0.45)
+		if near.size() > wall.size():
+			wall = near
+	if wall.size() < 6:
 		return {"bad": Lang.t("Наведись на проём в стене")}
-	dist /= walls.size()
+	var walls: Array[Piece] = []
+	var n_sum := Vector3.ZERO
+	for q: Array in wall:
+		walls.append(q[2])
+		n_sum += q[1]
 	var wb: Basis = walls[0].xf.basis
 	var nrm := n_sum.normalized()
 	var best := -1.0

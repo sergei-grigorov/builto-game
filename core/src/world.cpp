@@ -535,6 +535,24 @@ float World::road(float x, float z) const {
     return clamp01(0.5F + road_gap(x, z) / 1.1F);
 }
 
+namespace {
+/// Камень из-под дёрна: порог тот же, что у породы в генераторе, но с плавным переходом.
+float rocky(const Column& c) {
+    return clamp01(0.5F + (c.rock - 0.35F) * 4);
+}
+/// Вечный снег: край у него там же, где кончается тундра.
+float snowy(const Column& c) {
+    return c.biome == B_BEACH ? 0.0F : clamp01(0.5F + (-0.42F - c.temp) * 40);
+}
+} // namespace
+
+float World::cover(float x, float z, const Column& c, float slope) const {
+    if (c.height < -0.3F || c.lava > -900 || c.biome == B_DESERT)
+        return 0;
+    return smooth(0.48F, 0.20F, slope) *
+           std::min(1 - gen_.beach(x, z, c), std::max(1 - rocky(c), snowy(c)));
+}
+
 void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
                  float ny) const {
     const float slope = 1 - ny, inv = 1 / std::max(q.all, 1e-6F);
@@ -571,6 +589,23 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
         sand = std::min(sand, 1 - grass);
         if (c.rock > 0.2F)
             hard = std::max(hard, Generator::cliff(c, slope));
+    }
+    // Мягкий вид: дёрн и снег - одна пухлая подушка, под ней на горе сразу камень, без рыжей каймы.
+    float frost = 0;
+    if (soft_ && skin && c.height > -0.3F && c.biome != B_DESERT) {
+        if (q.natural) {
+            frost = snowy(c);
+            grass = cover(x, z, c, slope);
+            if (frost > 0)
+                sand = std::min(gen_.beach(x, z, c), 1 - grass);
+            hard = std::max({hard, rocky(c), c.rock > 0.2F ? Generator::cliff(c, slope) : 0.0F});
+        } else if (q.snow > 0) {
+            frost = q.snow / std::max(q.snow + q.turf + q.mud, 1e-6F);
+            grass =
+                std::max(grass, smooth(0.48F, 0.20F, slope) * smooth(0.34F, 0.16F, c.height - y) *
+                                    std::min(1.0F, (q.snow + q.turf + q.mud) * inv));
+            sand *= 1 - grass;
+        }
     }
     Rgb col = q.soil_w > 0 ? Rgb{q.soil.r / q.soil_w, q.soil.g / q.soil_w, q.soil.b / q.soil_w}
                            : material_color(M_DIRT);
@@ -609,15 +644,17 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
     // На нетронутом склоне глубины нет, как бы круто он ни шёл: тень под дёрном и слои почвы -
     // только у вырытого.
     float deep = (c.height - y) / 4;
-    if (soft_ && (q.natural ? skin : skin && gen_.density(x, y, z, c) < 0.12F))
+    if (soft_ && q.natural)
+        deep *= smooth(1.0F, 5.0F, c.height - y); // устье пещеры темнеет плавно, а не с порога
+    else if (soft_ && skin && gen_.density(x, y, z, c) < 0.12F)
         deep = 0;
     out.col.insert(out.col.end(), {clamp01(col.r / avg->r * 0.5F), clamp01(col.g / avg->g * 0.5F),
                                    clamp01(col.b / avg->b * 0.5F),
                                    clamp01(deep)}); // последнее - глубина под дёрном
     out.uv.insert(out.uv.end(), {grass, q.crystal * inv > 0.5F ? 2.0F : hard});
-    out.uv2.insert(out.uv2.end(), {sand, heap});
-    for (const float v :
-         {green.r / AVG_GRASS.r, green.g / AVG_GRASS.g, green.b / AVG_GRASS.b, 2.0F})
+    out.uv2.insert(out.uv2.end(), {sand, frost > 0.004F ? -frost : heap}); // меньше нуля - снег
+    for (const float v : {green.r / AVG_GRASS.r, green.g / AVG_GRASS.g, green.b / AVG_GRASS.b,
+                          q.natural ? 2.0F : 0.0F}) // последнее - земля нетронутая
         out.turf.push_back(static_cast<std::uint8_t>(clamp01(v * 0.5F) * 255));
 }
 
@@ -1499,7 +1536,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
 
 std::vector<std::uint8_t> World::lawn(std::int32_t cx, std::int32_t cz) const {
     std::vector<Column> cols(LN * LN);
-    std::vector<float> g(LN * LN), kept(LN * LN, 1.0F), drop(LN * LN);
+    std::vector<float> g(LN * LN), raw(LN * LN), kept(LN * LN, 1.0F), drop(LN * LN);
     const float x0 = fl(cx) * CHUNK + (0.5F - fl(LM)) * LSTEP,
                 z0 = fl(cz) * CHUNK + (0.5F - fl(LM)) * LSTEP;
     for (int j = 0; j < LN; ++j)
@@ -1517,11 +1554,20 @@ std::vector<std::uint8_t> World::lawn(std::int32_t cx, std::int32_t cz) const {
                             (cols[lid(i, e)].height - cols[lid(i, d)].height) / (fl(e - d) * LSTEP);
             const float x = x0 + fl(i) * LSTEP, z = z0 + fl(j) * LSTEP;
             const float slope = 1 - 1 / std::sqrt(1 + gx * gx + gz * gz);
-            float v = 0;
-            const Mat m = gen_.material(x, c.height - 0.2F, z, c);
-            if (c.height > -0.3F && c.lava <= -900 && c.biome != B_DESERT &&
-                (m == M_TURF || m == M_SAND || m == M_MUD))
-                v = smooth(0.48F, 0.20F, slope) * (1 - gen_.beach(x, z, c));
+            raw[lid(i, j)] = cover(x, z, c, slope);
+        }
+    // Шейдеру нужно расстояние до края: доля дёрна меняется то резко, то на многих метрах, а валик
+    // по краю везде одной ширины.
+    for (int j = 0; j < LN; ++j)
+        for (int i = 0; i < LN; ++i) {
+            const float x = x0 + fl(i) * LSTEP, z = z0 + fl(j) * LSTEP;
+            const int a = std::max(i - 1, 0), b = std::min(i + 1, LN - 1), d = std::max(j - 1, 0),
+                      e = std::min(j + 1, LN - 1);
+            const float rx = (raw[lid(b, j)] - raw[lid(a, j)]) / (fl(b - a) * LSTEP),
+                        rz = (raw[lid(i, e)] - raw[lid(i, d)]) / (fl(e - d) * LSTEP);
+            float v =
+                clamp01(0.5F + (raw[lid(i, j)] - 0.5F) /
+                                   (std::max(std::sqrt(rx * rx + rz * rz), 0.05F) * LAWN_REACH));
             if (v > 0)
                 v = std::min(v, clamp01(0.5F - (road_gap(x, z) + 0.05F) / LAWN_REACH));
             g[lid(i, j)] = std::min(v, kept[lid(i, j)]);

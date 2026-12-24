@@ -156,6 +156,9 @@ private:
     bool pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
               std::vector<float>& drop) const;
     [[nodiscard]] float road_share(float x, float z) const;
+    /// Лежит ли здесь дёрн или снег на нетронутой земле: 0,5 - край, у скал, пляжей и круч -
+    /// меньше.
+    [[nodiscard]] float cover(float x, float z, const Column& c, float slope) const;
     void look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
               float ny) const;
     void mesh_fine(MeshData& out, ChunkKey part) const;

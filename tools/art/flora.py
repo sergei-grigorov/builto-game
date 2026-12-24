@@ -721,6 +721,21 @@ def crop(kind, stage, seed=1):
     return m
 
 
+def pill(m, c, x, y, z, col, n=7):
+    """Лепёшка по трём полуосям: лепесток, бугорок."""
+    th = np.arange(n) * 2 * np.pi / n
+    rows = [(0.80, 0.60), (0.80, -0.60)]
+    U = np.vstack([[[0, 0, 1.0]], *[np.c_[np.cos(th) * r, np.sin(th) * r, np.full(n, h)] for r, h in rows], [[0, 0, -1.0]]])
+    A = np.stack([x, y, z])
+    e = 2 * n + 1
+    F = [f for i in range(n) for f in ([0, 1 + i, 1 + (i + 1) % n], [1 + i, 1 + i + n, 1 + (i + 1) % n + n], [1 + i, 1 + (i + 1) % n + n, 1 + (i + 1) % n], [e, 1 + (i + 1) % n + n, 1 + i + n])]
+    N = U @ np.linalg.inv(A).T
+    N /= np.linalg.norm(N, axis=1, keepdims=True)
+    if np.linalg.det(A) < 0:
+        F = [f[::-1] for f in F]
+    m.add(np.asarray(c, float) + U @ A, F, col, N, kind=4, sway=1)
+
+
 def flower(seed):
     m = Mesh(seed)
     g = m.rng
@@ -731,27 +746,16 @@ def flower(seed):
         h = g.uniform(0.20, 0.32)
         t = p + [math.cos(a) * 0.05, h, math.sin(a) * 0.05]
         m.tube([p - [0, 0.03, 0], t], [0.0095, 0.0075], 4, 0x6FA845, kind=4, sway=[0, 1])
-        R = g.uniform(0.070, 0.082)
-        # Пухлые лепестки одной подушкой, головка чуть наклонена.
-        n = 18 if seed % 4 == 0 else 12
-        ang = np.arange(n) * 2 * np.pi / n
-        big = np.arange(n) % 2 == 0
-        lobe = np.where(big, 1.0, 0.62)
-        tip = np.array([math.cos(a) * 0.35, 1.0, math.sin(a) * 0.35])
+        # Каждый лепесток - своя пухлая лепёшка, серединка бугорком, головка чуть наклонена.
+        n, L, W = (8, 0.040, 0.0225) if seed % 4 == 0 else (5, 0.036, 0.029)
+        tip = np.array([math.cos(a) * 0.40, 1.0, math.sin(a) * 0.40])
         _, ux, uz = frame(tip)
         up = tip / np.linalg.norm(tip)
-        put = lambda k, y: t + np.outer(np.cos(ang) * R * k * lobe, ux) + np.outer(np.sin(ang) * R * k * lobe, uz) + np.outer(y, up)
-        V = np.vstack([[t + up * 0.010], put(0.62, np.where(big, 0.015, 0.006)), put(1.0, np.full(n, 0.004)), [t - up * 0.007]])
-        F = []
         for i in range(n):
-            x, y = 1 + i, 1 + (i + 1) % n
-            F += [[0, x, y], [x, x + n, y + n], [x, y + n, y], [2 * n + 1, y + n, x + n]]
-        F = np.array(F)
-        fn = np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]])
-        F = F if fn @ up > 0 else F[:, ::-1]
-        m.add(V, F, np.clip(hx(c) * g.uniform(0.97, 1.03), 0, 1), kind=4, sway=1)
-        t = t + up * 0.004
-        m.ball(t + [0, 0.009, 0], [0.027, 0.018, 0.027], mid, k=1, kind=4, sway=1)
+            b = i * 2 * np.pi / n + q
+            d = ux * math.cos(b) + uz * math.sin(b)
+            pill(m, t + d * (L + 0.010) + up * 0.004, d * L + up * 0.007, np.cross(up, d) * W, up * 0.0095, np.clip(hx(c) * g.uniform(0.95, 1.03), 0, 1))
+        pill(m, t + up * 0.009, ux * 0.026, uz * 0.026, up * 0.018, hx(mid), 10)
     for q in range(5):
         blade(m, [0, -0.02, 0], q * 1.257 + 0.4, g.uniform(0.12, 0.20), 0.018, 0.75, 0x74AE46, 0xB0D862)
     return m

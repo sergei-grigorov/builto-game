@@ -13,16 +13,22 @@ varying vec4 kind; // трава, камень, туман, уровень ка�
 varying vec3 form; // свет по форме, как у земли под ногами: на стыке с ней цвет один
 varying vec3 wide; // большие пятна, снег и пятна помельче
 varying vec4 slope; // xyz - нормаль, w - расстояние
+varying float cold; // вечный снег или зима
+varying float sunk; // спрятана под подробной землёй: в устье пещеры сквозь неё видна только темнота
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	sunk = 0.0;
+	cold = max(season_b.x, -UV2.y);
 	if (place.x > hole.x && place.z > hole.y && place.x < hole.z && place.z < hole.w) {
 		// У самого края дальняя плитка только проседает - щели между плитками не видно.
 		float inside = min(min(place.x - hole.x, hole.z - place.x), min(place.z - hole.y, hole.w - place.z));
 		VERTEX.y -= inside < 5.0 ? 1.2 : 60.0;
+		VERTEX.xz -= NORMAL.xz * 2.4; // на круче просесть мало: прячем вглубь склона
+		sunk = inside < 5.0 ? 0.0 : 1.0;
 	}
 	vec3 snow = vec3(1.42, 1.38, 1.75);
-	paint = UV.x > 0.5 ? mix(CUSTOM0.rgb * vec3(1.84, 2.16, 1.90), snow, season_b.x) : COLOR.rgb * 2.0;
+	paint = UV.x > 0.5 ? mix(CUSTOM0.rgb * vec3(1.84, 2.16, 1.90), snow, max(season_b.x, -UV2.y)) : COLOR.rgb * 2.0;
 	vec3 look = CAMERA_POSITION_WORLD - place;
 	float dist = length(look);
 	kind = vec4(UV.x, UV.y, fog_at(dist), log2(dot_size(dist, abs(dot(look, NORMAL)) / dist, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y) * 96.0));
@@ -42,10 +48,10 @@ void fragment() {
 	if (layer == 1.0) c *= vec3(1.32, 1.25, 1.17);
 	if (layer > 0.5 && (melt || kind.y + wide.y > 1.06) && layer != 4.0) c = textureLod(ground, vec3(place.xz * 0.094, 11.0), kind.w).rgb * vec3(0.97, 0.98, 1.0);
 	// Там, где трава сходится со снегом или песком, оттенки складываются: ярче самой травы не бывает.
-	if (layer < 0.5) c *= min(1.0, mix(mix(0.56, 1.20, st(0.80, 0.99, kind.x)), 1.0, season_b.x) / max(dot(c, vec3(0.3, 0.6, 0.1)), 0.01));
+	if (layer < 0.5) c *= min(1.0, mix(mix(0.56, 1.20, st(0.80, 0.99, kind.x)), 1.0, cold) / max(dot(c, vec3(0.3, 0.6, 0.1)), 0.01));
 	if (season_a.w > 0.01 && layer < 0.5) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
 	// Снег ложится поверх пожухлой травы, а не желтеет вместе с ней.
-	if (season_b.x > 0.01 && layer < 0.5) c = mix(c, textureLod(ground, vec3(place.xz * 0.094, 11.0), kind.w).rgb, season_b.x * 0.96);
+	if (cold > 0.01 && layer < 0.5) c = mix(c, textureLod(ground, vec3(place.xz * 0.094, 11.0), kind.w).rgb, cold * 0.96);
 	// Холмы и горы лепные: свет мягко обнимает склон, вблизи - как у земли под ногами.
 	vec3 n = normalize(slope.xyz);
 	float far = clamp((slope.w - 60.0) * 0.008, 0.0, 1.0);
@@ -55,5 +61,5 @@ void fragment() {
 	float steep = clamp((0.78 - n.y + rag * 0.22) * 7.0 + 0.3, 0.0, 1.0) * far;
 	c = mix(c, vec3(0.62, 0.58, 0.60), steep * step(layer, 4.5));
 	c = mix(c, vec3(0.93, 0.96, 1.0), st(-6.0, 6.0, place.y - 62.0 + rag * 38.0) * far);
-	ALBEDO = shine(c, light, kind.z * 0.90);
+	ALBEDO = mix(shine(c, light, kind.z * 0.90), lin(vec3(0.17, 0.12, 0.12)), st(0.02, 0.3, sunk));
 }

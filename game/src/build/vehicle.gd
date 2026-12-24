@@ -27,6 +27,7 @@ var _mm: Dictionary = {}
 var _hewn: Dictionary = {}
 var _forms: Dictionary = {}
 var _look := 0.0
+var _guns := AABB()  # где стоят пушки большого судна
 var bilge := Bilge.new()
 var _dirty := true
 var _hull_dirty := true
@@ -836,7 +837,13 @@ func _process(dt: float) -> void:
 		_look = 0.25
 		var cam := get_viewport().get_camera_3d()
 		if cam:
-			Shaped.focus(_forms, global_transform.affine_inverse() * cam.global_position)
+			var eye := global_transform.affine_inverse() * cam.global_position
+			Shaped.focus(_forms, eye)
+			var over := _guns.grow(0.2).has_point(Vector3(eye.x, _guns.get_center().y, eye.z))
+			for m: String in _mm:
+				if m.contains("@"):
+					var n: MultiMeshInstance3D = _mm[m]
+					n.visible = not over or eye.y < n.get_aabb().end.y + 2.2
 	if _fin:
 		_fin.visible = _rudder != null
 		if _rudder:
@@ -863,11 +870,13 @@ func _redraw() -> void:
 		if Notch.of(p.data):
 			hewn[p] = p
 			continue
-		if not g.has(p.mesh):
-			g[p.mesh] = []
-			tints[p.mesh] = PackedColorArray()
-		g[p.mesh].append(G.build.visual_xf(p))
-		tints[p.mesh].append(Paint.tint(p, p.mesh))
+		# У большого судна каждая пушка сама по себе: ближняя подробная, дальние проще, а с верхней палубы нижних не видно вовсе.
+		var key := p.mesh + ("@%d" % p.get_instance_id() if p.fix == "cannon" and parts.size() > 600 else "")
+		if not g.has(key):
+			g[key] = []
+			tints[key] = PackedColorArray()
+		g[key].append(G.build.visual_xf(p))
+		tints[key].append(Paint.tint(p, p.mesh))
 	_hewn = Build.show_hewn(self, _hewn, hewn)
 	_forms = Shaped.show(self, _forms, forms)
 	if _tie:
@@ -882,13 +891,14 @@ func _redraw() -> void:
 	for m: String in _mm.keys():
 		_mm[m].queue_free()
 	_mm.clear()
+	_guns = AABB()
 	for m: String in g:
 		var n := MultiMeshInstance3D.new()
 		n.material_override = G.mat("multi")
 		Shade.cast(n, true)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = G.mesh(m)
+		mm.mesh = G.mesh(m.get_slice("@", 0))
 		mm.use_colors = (tints[m] as PackedColorArray).count(Color.WHITE) < g[m].size()
 		mm.instance_count = g[m].size()
 		for i in g[m].size():
@@ -898,6 +908,8 @@ func _redraw() -> void:
 		n.multimesh = mm
 		add_child(n)
 		_mm[m] = n
+		if m.contains("@"):
+			_guns = n.get_aabb() if _guns.size == Vector3.ZERO else _guns.merge(n.get_aabb())
 
 
 ## Перо руля рисуется само по себе: за штурвалом видно, как оно поворачивается.

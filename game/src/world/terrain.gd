@@ -11,12 +11,12 @@ var radius := 2
 var _chunks: Dictionary = {}  # Vector3i -> {mi, body, parts}, части - {mi, body} по номеру 8-метровой клетки
 var _flying: Dictionary = {}  # Vector3i -> сколько сборок куска целиком в работе
 var _part_ver: Dictionary = {}
-var _bodies: Array = []  # тела столкновений ставим по одному за кадр: физика строит их в главном потоке
 var _grass_dirty: Dictionary = {}
 var _grass_wait := 0.0
 var _want: Dictionary = {}  # Vector3i -> версия, которую ждём
 var _ver: Dictionary = {}
 var _done: Array = []
+var _ripe: Array = []  # куски, у которых готова и земля для столкновений
 var _lock := Mutex.new()
 var _running := 0
 var _center := Vector3i(99999, 0, 0)
@@ -30,6 +30,7 @@ var _mat_far: ShaderMaterial
 var _tick := 0.0
 var _again: Dictionary = {}  # куски, которым сменили одежду: перестроить, когда не до срочного
 var _under := false
+var _deep_done := false  # пещеры под загруженной землёй уже просмотрены
 var _lava: Dictionary = {}
 var magma: Magma
 var horizon: Horizon
@@ -90,6 +91,7 @@ func update_around(p: Vector3) -> void:
 	_under = under
 	_center = c
 	var need := _needed(c)
+	_deep_done = false
 	for k: Vector3i in _chunks.keys():
 		if not need.has(k) and (maxi(absi(k.x - c.x), absi(k.z - c.z)) > radius or absi(k.y - c.y) > 2):
 			_drop(k)
@@ -98,6 +100,7 @@ func update_around(p: Vector3) -> void:
 		if not _chunks.has(k):
 			_want[k] = need[k]
 	_tiles_around(p)
+	_tick = 0.0
 	if _cols.size() > 900:
 		_cols.clear()
 
@@ -188,39 +191,41 @@ func _build(items: Array, chunk: Variant = null) -> void:
 		G.job(func() -> void:
 			var a: Array = w.build_part(q[0]) if q[1] else w.build_chunk(q[0])
 			var mesh: ArrayMesh = null
-			var shape: Array[ConcavePolygonShape3D] = []
+			var land := PackedVector3Array()
 			var ore: ArrayMesh = null
 			if not a.is_empty():
 				mesh = _mesh(a)
-				shape = _shapes(a[2], CHUNK * (0.5 if q[1] else 1.0))
+				land = a[2]
 				ore = Ores.build(w, Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0), a)
 			_lock.lock()
-			batch.got.append([q[0], q[1], q[2], mesh, shape, ore])
+			batch.got.append([q[0], q[1], q[2], mesh, land, ore])
 			batch.left -= 1
 			if batch.left == 0:
 				_done.append(batch)
 			_lock.unlock())
 
 
-## Земля для столкновений четвертями куска: движок строит дерево граней при первом касании, и целый кусок разом - это рывок.
-static func _shapes(f: PackedVector3Array, side: float) -> Array[ConcavePolygonShape3D]:
-	var out: Array[ConcavePolygonShape3D] = []
-	var quarter: Array[PackedVector3Array] = [f]
-	if f.size() > 3000:
-		quarter = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
-		var half := side * 1.5
-		for i in range(0, f.size(), 3):
-			var q := quarter[(1 if f[i].x + f[i + 1].x + f[i + 2].x > half else 0) + (2 if f[i].z + f[i + 1].z + f[i + 2].z > half else 0)]
-			q.append(f[i])
-			q.append(f[i + 1])
-			q.append(f[i + 2])
-	for q in quarter:
-		if q.is_empty():
-			continue
-		var s := ConcavePolygonShape3D.new()
-		s.set_faces(q)
-		out.append(s)
-	return out
+## Земля для столкновений: формы заводит главный поток, лепит рабочий, и только потом кусок встаёт на место, см. G.ripen.
+func _knead(batch: Dictionary) -> void:
+	var all := []
+	for g: Array in batch.got:
+		var shape: Array[ConcavePolygonShape3D] = []
+		if not (g[4] as PackedVector3Array).is_empty():
+			var s := ConcavePolygonShape3D.new()
+			s.set_faces(g[4])
+			shape.append(s)
+			all.append(s)
+		g[4] = shape
+	if all.is_empty():
+		_lock.lock()
+		_ripe.append(batch)
+		_lock.unlock()
+		return
+	G.job(func() -> void:
+		G.ripen(all)
+		_lock.lock()
+		_ripe.append(batch)
+		_lock.unlock())
 
 
 ## С какого расстояния видна прореженная сетка: метров на точку экрана, около 18 и 36 метров от глаз.
@@ -267,6 +272,8 @@ func _process(dt: float) -> void:
 				bp = _want[k]
 				best = k
 		_start(best)
+	if _running == 0 and _want.is_empty() and not _deep_done:
+		_reach()
 	if _running < 2 and _want.is_empty() and not _again.is_empty():
 		var k := Vector3i.ZERO
 		var near := 1 << 30
@@ -280,21 +287,24 @@ func _process(dt: float) -> void:
 		else:
 			_again.erase(k)
 	_lock.lock()
-	var got := _done
+	var raw := _done
 	_done = []
+	var got := _ripe
+	_ripe = []
 	_lock.unlock()
+	for b: Dictionary in raw:
+		_knead(b)
 	var n := 0
+	var began := Time.get_ticks_usec()
 	for i in got.size():
-		if n >= 2 and G.player and G.player.active:
+		if (n >= 2 or n > 0 and Time.get_ticks_usec() - began > 2000) and G.player and G.player.active:
 			_lock.lock()
-			_done.append_array(got.slice(i))
+			_ripe = got.slice(i) + _ripe
 			_lock.unlock()
 			break
 		_running -= 1
 		n += 1 if _apply(got[i]) else 0
-	# За кадр - одна четверть земли; ближние куски ждать не могут и ставятся целиком в _place.
-	if not _bodies.is_empty() and _body(_bodies[0], true):
-		_bodies.pop_front()
+	G.spent(began)
 	if not _grass_dirty.is_empty():
 		_grass_wait -= dt
 		if _grass_wait < 0.0:
@@ -305,6 +315,34 @@ func _process(dt: float) -> void:
 		_tick = 0.25
 		_update_rects()
 		_show_tiles()
+
+
+## Пещера уходит под куски, которые видны с поверхности: без её продолжения в устье зияла бы дыра в пустоту.
+## Сетка упирается в грань куска - значит, за гранью есть что показать. Глубже двух кусков от поверхности уже темно.
+func _reach() -> void:
+	_deep_done = true
+	for k: Vector3i in _chunks:
+		var q: Dictionary = _chunks[k]
+		var r: Array = _column(Vector2i(k.x, k.z))
+		if k.y < r[0] - 1:
+			continue
+		var pieces: Array = [q]
+		pieces.append_array(q.parts.values())
+		for e: Dictionary in pieces:
+			if e.mi == null:
+				continue
+			var box: AABB = e.mi.mesh.get_aabb()
+			box.position += e.mi.position - Vector3(k) * CHUNK
+			for i in 5:
+				var d: Vector3i = [Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK][i]
+				var gap: float = [box.position.y, box.position.x, CHUNK - box.end.x, box.position.z, CHUNK - box.end.z][i]
+				var n := k + d
+				if gap > 0.05 or _chunks.has(n) or _flying.has(n) or _want.has(n) or maxi(absi(n.x - _center.x), absi(n.z - _center.z)) > radius or absi(n.y - _center.y) > 2:
+					continue
+				var to: Array = _column(Vector2i(n.x, n.z))
+				if n.y < to[0] and n.y >= to[0] - 2:
+					_want[n] = 6
+					_deep_done = false
 
 
 func _apply(batch: Dictionary) -> bool:
@@ -368,46 +406,23 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 	var mats: Array = mesh.get_meta("mats")
 	for i in mats.size():
 		q.mi.set_surface_override_material(i, G.mat(mats[i]))
-	if q.body == null and (G.player == null or not G.player.active or at.distance_squared_to(G.player.global_position) < 900.0):
-		_body([q, at, shape])  # рядом ждать нельзя: провалится под землю
-	else:
-		_bodies.append([q, at, shape])
+	_body(q, at, shape)
 
 
-## Поставить землю под ноги: [кусок, место, формы]. slow - по одной форме за вызов. Возвращает, всё ли готово.
-func _body(b: Array, slow := false) -> bool:
-	var q: Dictionary = b[0]
-	if q.mi == null:
-		return true
-	var shapes: Array = b[2]
+## Поставить землю под ноги: формы уже вылеплены, см. G.ripen.
+func _body(q: Dictionary, at: Vector3, shapes: Array[ConcavePolygonShape3D]) -> void:
 	if q.body == null:
 		q.body = StaticBody3D.new()
 		q.body.collision_layer = G.LAYER_TERRAIN
 		q.body.collision_mask = 0
-		q.body.position = b[1]
+		q.body.position = at
 		add_child(q.body)
-	var k: int = b[3] if b.size() > 3 else 0
-	while k < shapes.size():
-		var c: CollisionShape3D
-		if k < q.body.get_child_count():
-			c = q.body.get_child(k)
-			c.shape = shapes[k]
-		else:
-			c = CollisionShape3D.new()
-			c.shape = shapes[k]
-			q.body.add_child(c)
-		k += 1
-		if slow and k < shapes.size():
-			if b.size() > 3:
-				b[3] = k
-			else:
-				b.append(k)
-			return false
-	for i in range(q.body.get_child_count() - 1, shapes.size() - 1, -1):
-		var c: Node = q.body.get_child(i)
-		q.body.remove_child(c)
-		c.queue_free()
-	return true
+	# Без узлов CollisionShape3D: войдя в мир, такой узел заставляет лепить форму заново.
+	var b: StaticBody3D = q.body
+	for o in b.get_shape_owners():
+		b.remove_shape_owner(o)
+	for s in shapes:
+		b.shape_owner_add_shape(b.create_shape_owner(b), s)
 
 
 func _lava_at(k: Vector3i) -> void:
@@ -480,20 +495,29 @@ func _update_rects() -> void:
 	# Подробная область без недогруженных краёв: под ней дальние плитки прячутся.
 	var lo := Vector2i(_center.x - radius, _center.z - radius)
 	var hi := Vector2i(_center.x + radius, _center.z + radius)
-	for pass_i in radius + 1:
-		if lo.x > hi.x or lo.y > hi.y:
-			break
-		var bad := [false, false, false, false]
+	# Отрезаем по одной стороне - ту, где пустот больше: иначе из-за одной недогруженной полосы отступали бы сразу три.
+	while lo.x <= hi.x and lo.y <= hi.y:
+		var bad := [0, 0, 0, 0]
+		var inner := false
 		for x in range(lo.x, hi.x + 1):
-			bad[0] = bad[0] or not _col_ready(Vector2i(x, lo.y))
-			bad[1] = bad[1] or not _col_ready(Vector2i(x, hi.y))
-		for z in range(lo.y, hi.y + 1):
-			bad[2] = bad[2] or not _col_ready(Vector2i(lo.x, z))
-			bad[3] = bad[3] or not _col_ready(Vector2i(hi.x, z))
-		if not (bad[0] or bad[1] or bad[2] or bad[3]):
+			for z in range(lo.y, hi.y + 1):
+				if not _col_ready(Vector2i(x, z)):
+					inner = true
+					bad[0] += int(x == lo.x)
+					bad[1] += int(x == hi.x)
+					bad[2] += int(z == lo.y)
+					bad[3] += int(z == hi.y)
+		if not inner:
 			break
-		lo += Vector2i(int(bad[2]), int(bad[0]))
-		hi -= Vector2i(int(bad[3]), int(bad[1]))
+		var most: int = bad.max()
+		var side := bad.find(most)
+		if most == 0:  # пустота в середине: сжимаемся к игроку
+			side = 0 if _center.x - lo.x > hi.x - _center.x else 1
+		match side:
+			0: lo.x += 1
+			1: hi.x -= 1
+			2: lo.y += 1
+			3: hi.y -= 1
 	var r := Vector4(lo.x * CHUNK, lo.y * CHUNK, (hi.x + 1) * CHUNK, (hi.y + 1) * CHUNK)
 	if r != _near_rect:
 		_near_rect = r
@@ -520,13 +544,16 @@ func _update_rects() -> void:
 	G.water.set_hole("far", Vector4((cx - n) * 256.0, (cz - n) * 256.0, (cx + n + 1) * 256.0, (cz + n + 1) * 256.0))
 
 
-## Дальние плитки внутри подробной области не нужны, а под землёй не нужны вовсе: в пещере
-## они выглядели бы зелёной стеной.
+## Дальние плитки внутри подробной области не нужны, а глубоко под землёй не нужны вовсе. Но пещера в обрыве
+## выходит наружу: пока вокруг есть земля ниже нас, даль в устье видна.
 func _show_tiles() -> void:
 	var under := false
 	if G.player:
 		var p := G.player.global_position
 		under = p.y < G.world.height(p.x, p.z) - 6.0
+		for i in 16:
+			var q := G.flat(p) + Vector2.from_angle(i * TAU / 8.0) * (18.0 if i < 8 else 38.0)
+			under = under and p.y < G.world.height(q.x, q.y) - 3.0
 	horizon.visible = not under
 	for k: String in _tiles:
 		var mi: MeshInstance3D = _tiles[k]
@@ -534,7 +561,7 @@ func _show_tiles() -> void:
 		var r := _near_rect if s < 100.0 else _mid_rect
 		var x := mi.position.x
 		var z := mi.position.z
-		mi.visible = not under and not (x > r.x + 6.0 and z > r.y + 6.0 and x + s < r.z - 6.0 and z + s < r.w - 6.0)
+		mi.visible = not under and (s < 100.0 or not (x > r.x + 6.0 and z > r.y + 6.0 and x + s < r.z - 6.0 and z + s < r.w - 6.0))
 
 
 func _col_ready(c: Vector2i) -> bool:

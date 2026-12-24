@@ -53,6 +53,9 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(8.0)
 	await Y._look(t, pub * Vector3(0.6, 1.0, 0.6), pub.basis * Vector3(-0.9, 0.9, -3.0), "tv_pub")
 	await Y._look(t, pub * Vector3(-2.3, 0.95, -0.6), pub.basis * Vector3(2.6, 0.7, 0.9), "tv_table")
+	G.sky.time = floorf(G.sky.time) + 0.89
+	await t.sec(1.5)
+	await Y._look(t, pub * Vector3(-0.4, 1.35, 0.4), pub.basis * Vector3(2.9, 0.35, -2.7), "tv_lamp")
 	P.set_physics_process(true)
 	P.global_position = pub * Vector3(1.0, 0.3, 0.2)
 	P.reset_physics_interpolation()

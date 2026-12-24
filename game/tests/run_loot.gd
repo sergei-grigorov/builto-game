@@ -1,10 +1,10 @@
 extends RefCounted
-## Лут в мягком стиле: разложен на земле с высоты глаз и в руке. Арг: g - на земле, h - в руке, s - шалаш из веток.
+## Лут в мягком стиле: разложен на земле с высоты глаз и в руке. Арг: g - на земле, h - в руке, a - в руке подробно, f - огонь, b - рюкзак.
 
 const SETS: Array = [
 	["stick", "firewood", "dirt", "sand", "gravel", "clay", "mud", "snow", "stone", "flint", "charcoal", "pyrite", "crystal", "ore_iron", "fiber", "rope", "thread", "feather", "bone", "hide", "wool", "cloth", "leather", "bark", "nails", "wire", "resin", "wax", "rag", "limestone", "basalt", "rot"],
 	["berries", "mushroom", "carrot", "potato", "corn", "cabbage", "pumpkin", "melon", "banana", "coconut", "egg", "pie", "bread", "cheese", "egg_fried", "meat", "poultry", "fish_salmon", "soup", "stew", "porridge", "water_bowl", "jam", "salt", "flour", "grain", "tea", "herb"],
-	["book", "map", "paper", "compass", "spyglass", "waterskin", "medicine", "bandage", "candle", "lamp", "hook", "bullet", "coin", "gear", "pipe", "ingot_gold", "ingot_iron", "hat", "hat_fur", "shirt", "coat_leather", "coat_fur", "boots", "saddle", "pan", "pot", "bucket_water", "seed_wheat", "shell", "beads"],
+	["book", "map", "paper", "compass", "spyglass", "waterskin", "medicine", "bandage", "candle", "lamp", "fishhook", "bullet", "coin", "gear", "pipe", "ingot_gold", "ingot_iron", "hat", "hat_fur", "shirt", "coat_leather", "coat_fur", "boots", "saddle", "pan", "pot", "bucket_water", "seed_wheat", "shell", "beads"],
 	["axe_iron", "pick_iron", "shovel_iron", "knife_iron", "hammer_iron", "bow", "arrow", "musket", "paddle", "bellows", "sandbag", "bough", "bough_fir", "plank", "brick", "thatch", "torch", "lantern", "log", "crate", "bale", "pulley", "brush", "trestle"],
 ]
 
@@ -51,6 +51,28 @@ func run(t: Node, seed_v: int) -> void:
 			await t.sec(0.8)
 			await t.shot("lo_h%d" % i, 0.5)
 			i += 1
+	if only.contains("a"):
+		var i := 0
+		for id: String in ["stick", "firewood", "bough_fir", "log", "plank", "rope", "fiber", "bark", "hide", "leather", "cloth", "meat", "fish_salmon", "poultry", "bread", "egg", "mushroom", "pumpkin", "carrot", "flower_white", "dirt", "gravel", "clay", "brick", "axe_iron", "pick_stone", "shovel_iron", "hammer_iron", "knife_stone", "saw_iron", "sickle_iron", "spear_iron", "bow", "musket", "torch", "lantern", "bucket_water", "soup", "medicine", "book", "map", "spyglass", "brush", "pulley", "hook", "fishhook", "beads", "shell"]:
+			P.bag.slots[0] = {"id": id, "n": 1}
+			P.bag.sel = 0
+			P.bag.touch()
+			await t.aim(o + f * 9.0 + Vector3(0, 1.0, 0))
+			await t.sec(0.7)
+			await t.shot("lo_a%02d" % i, 0.5)
+			i += 1
+	if only.contains("b"):
+		var ids: Array = SETS[0] + SETS[1] + SETS[2] + SETS[3]
+		var n := P.bag.slots.size()
+		for k in 3:
+			for i in n:
+				P.bag.slots[i] = {"id": ids[(k * n + i) % ids.size()], "n": 1 + (i * 7) % 12}
+			P.bag.touch()
+			G.hud.open("bag")
+			await t.sec(0.5)
+			await t.shot("lo_b%d" % k)
+			G.hud.close()
+			await t.sec(0.3)
 	if only.contains("f"):
 		# Огонь пучком язычков: костёр, факел, свеча и лампа.
 		var c := o + f * 2.4

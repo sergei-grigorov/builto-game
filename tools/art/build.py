@@ -43,6 +43,11 @@ if only == "rigs":
     sys.exit()
 m = {**flora.build(), **items.build(), **ship.build(), **animals.build(), **fish.build(), **sea.build(), **human.arms()}
 safe(write, f"{out}/models.bin", m)
+if only == "models":
+    meta = json.load(open(f"{out}/meta.json")) | {"trunks": flora.TRUNKS}
+    json.dump(meta, open(f"{out}/meta.json", "w"))
+    print(len(m), "моделей,", sum(len(x.arrays()[4]) for x in m.values()), "треугольников")
+    sys.exit()
 r = {**human.rigs(), **animals.rigs()}
 safe(write_rigs, f"{out}/rigs.bin", r)
 json.dump({"animals": animals.META, "rig": human.RIG, "parent": human.PARENT, "trunks": flora.TRUNKS, "beast": BEAST, "beast_parent": BEAST_PARENT}, open(f"{out}/meta.json", "w"))

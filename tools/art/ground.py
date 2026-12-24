@@ -495,6 +495,32 @@ def plaster():
     return grey(c, field(99, 190) * 3 + b * 0.8, 0.14)
 
 
+def cobbles():
+    """Булыжник издали: вид сверху на ту же мостовую, что лежит вблизи (items.cobble), 1,8 на 1,8 м; u - вдоль x, v - вдоль z."""
+    import items
+    m = items.cobble(False)
+    k, h = S / 1.8, np.zeros((S, S), np.float32)
+    c = np.tile(np.array(items.hx(items.GROUT), np.float32) * 0.80, (S, S, 1))
+    for P, C in zip(m.P[:-1], m.C[:-1]):  # последняя часть - земля под камнями
+        ring = P[4:12][:, [0, 2]]
+        a = np.unwrap(np.arctan2(*(ring - ring.mean(0)).T[::-1]))
+        ring = ring[np.argsort(a)]
+        one = np.zeros((S * 3, S * 3), np.uint8)
+        cv2.fillPoly(one, [((ring + 0.9) * k + S).astype(np.int32)], 1)
+        one = (cv2.GaussianBlur(one.astype(np.float32), (0, 0), 0.034 * k) > 0.47).astype(np.uint8)  # окатанные углы
+        d = cv2.distanceTransform(one, cv2.DIST_L2, 5) / k
+        z = np.sqrt(np.clip(1 - (1 - np.clip(d / 0.17, 0, 1)) ** 2, 0, 1)).astype(np.float32)
+        for i in range(3):
+            for j in range(3):
+                q = z[i * S:i * S + S, j * S:j * S + S]
+                on = q > h
+                h = np.maximum(h, q)
+                c[on] = C[0]
+    c = c * 255 * (0.72 + 0.28 * np.clip(h * 1.25, 0, 1)[..., None])
+    a = moulded(c, h * 40, 0.26).astype(np.float32) / 255
+    return np.clip(a / np.mean([items.hx(q) for q in items.ROCKS], 0) * 128, 0, 255).astype(np.uint8)
+
+
 def lab(a):
     return cv2.cvtColor(a.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
 
@@ -553,7 +579,7 @@ def main(src, out):
     rows += [globals()[n]() for n in MARKS]
     ice = snow()
     ice = (ice * 0.45 + ice.reshape(-1, 3).mean(0) * 0.55).astype(np.uint8)
-    rows += [ice, weave(), clay(), soft(), ashlar(), shingles(), plaster()]
+    rows += [ice, weave(), clay(), soft(), ashlar(), shingles(), plaster(), cobbles()]
     os.makedirs(out, exist_ok=True)
     cv2.imwrite(f"{out}/ground.png", np.concatenate(rows)[..., ::-1])
     cv2.imwrite(f"{out}/lumps.png", lumps()[..., ::-1])

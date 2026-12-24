@@ -214,7 +214,7 @@ static func parts(name: String, stage := 3) -> Array:
 			var dk: float = top_deck.call(float(p.data.x))
 			var t := Rigging.tiers(p.xf.origin.y + p.size.x * 0.5 - dk)
 			out.append(_piece("nest", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x, dk + float(t[0][0]) + 0.62, 0)), Vector3(2.1, 1.0, 2.1), {"form": "nest", "keel": s.rid, "r": p.size.y * 0.5}))
-			out.append(_piece("plank", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x, p.xf.origin.y + p.size.x * 0.5 + 0.35, 0)), Vector3(1.6, 0.7, 0.05), {"form": "flag", "keel": s.rid, "long": true, "n": 1, "paint": "c94f3a"}))
+			out.append(_piece("plank", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x, p.xf.origin.y + p.size.x * 0.5 + 0.55, 0)), Vector3(2.5, 0.95, 0.05), {"form": "flag", "keel": s.rid, "long": true, "n": 1, "paint": str(c.get("flag", "4f8f8a")) if p == s.masts[mini(1, s.masts.size() - 1)] else "c94f3a"}))
 	if L > 12.0:
 		var st := s.stations[0]
 		var y := minf(float(st.top[0]), float(st.top[1])) + Shaped.KEEL.x * 0.5
@@ -229,17 +229,23 @@ static func parts(name: String, stage := 3) -> Array:
 
 ## Лодки и малые суда: борт из тёплого дерева, под планширем цветной пояс и светлая кромка.
 static func _small(out: Array, s: Yard.Ship) -> void:
-	var crown := {}  # верхний ряд на каждом пролёте: борт к носу и корме выше
+	# Пояс идёт по одним и тем же рядам от кормы до носа: считаем от самого низкого места борта, всё выше него - в цвет пояса.
+	var crown := {}
+	var stern := 0
 	for p: Build.Piece in out:
 		if p.data.get("form", "") == "skin" and int(p.data.row) < 1000:
-			var key := roundi(p.xf.origin.x * 0.7) if int(p.data.side) != 0 else 9999
-			crown[key] = maxi(int(crown.get(key, 0)), int(p.data.row))
+			if int(p.data.side) == 0:
+				stern = maxi(stern, int(p.data.row))
+			elif absf(p.xf.origin.x) < s.len() * 0.34:
+				var key := roundi((float(p.data.at[0]) + float(p.data.at[1])) * 5.0) * int(p.data.side)
+				crown[key] = maxi(int(crown.get(key, 0)), int(p.data.row))
+	var low: int = crown.values().min() if not crown.is_empty() else 0
 	var big := s.len() > 9.0
 	for p: Build.Piece in out:
 		match str(p.data.get("form", "")):
 			"skin":
 				var row := int(p.data.row)
-				var top := int(crown.get(roundi(p.xf.origin.x * 0.7) if int(p.data.side) != 0 else 9999, row))
+				var top := low if int(p.data.side) != 0 else maxi(low, stern - 1)
 				p.data.paint = "f1e3c6" if row == top and big else "4f8f8a" if row >= top - (2 if big else 0) else "a9693a"
 				p.data.lining = "c98a4b"
 			"cap", "keel", "rudder":
@@ -359,6 +365,7 @@ static func _galleries(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 			o.tall = float(levels[i + 1]) - y - 0.1
 			if float(c.l) > 20.0:
 				o.walls = [[m[a] - 0.1, m[b] + 0.1, "win"]]
+				_cabin(out, s, y, float(o.tall), i == levels.size() - 2)
 		_fit(out, s, Balcony.build(s, p, o))
 	# Перила поперёк, где кончается приподнятая палуба, и по верху борта юта.
 	var last := -1.0
@@ -373,6 +380,60 @@ static func _galleries(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 				q.data.gap = 0
 				_fit(out, s, q)
 		last = hi
+
+
+## Каюта капитана: транец у застеклённой галереи прорублен во всю середину, внутри стол с картой, кровать, сундук и фонари.
+static func _cabin(out: Array, s: Yard.Ship, y: float, tall: float, best: bool) -> void:
+	var st := s.stations[0]
+	var o := Shaped.KEEL.x * 0.5 + y
+	var w := minf(Shaped.breadth(st, y + tall * 0.5) - 0.7, 1.75)
+	if w < 0.8 or tall < 1.7:
+		return
+	for p: Build.Piece in s.skins.duplicate():
+		if int(p.data.side) != 0 or p.data.form != "skin" or int(p.data.row) >= 1000 or p.xf.origin.y < o + 0.04 or p.xf.origin.y > o + tall - 0.24:
+			continue
+		var e: Array = p.data.e
+		var n := e.size() / 6
+		for g: int in [0, n - 1]:
+			var ends := []
+			for k: int in [0, 3]:
+				var mid := p.xf * Vector3(e[n / 2 * 6 + k], e[n / 2 * 6 + k + 1], e[n / 2 * 6 + k + 2])
+				var tip := p.xf * Vector3(e[g * 6 + k], e[g * 6 + k + 1], e[g * 6 + k + 2])
+				var l := PackedVector3Array()
+				for c in 5:
+					l.append(mid.lerp(tip, lerpf(w / maxf(absf(tip.z), w + 0.05), 1.0, c / 4.0)))
+				ends.append(l)
+			var q := Yard._ribbon(s, ends[0], ends[1], Vector3(-1, 0, 0))
+			q.data.merge({"form": "skin", "at": [-1e5, 1e5], "side": 0, "row": int(p.data.row)})
+			_add(out, s, q, s.skins)
+		s.skins.erase(p)
+		out.erase(p)
+	# Косяки и притолока.
+	var back := func(h: float) -> float: return float(st.x) + Shaped.fore(st, y + h) - Shaped.RIB.x * 0.5
+	var up := Vector3((back.call(tall) as float) - (back.call(0.0) as float), tall, 0)
+	for e: float in [-1.0, 1.0]:
+		var x := up.normalized()
+		out.append(_piece("plank", Transform3D(Basis(x, x.cross(Vector3.BACK).normalized() * -1.0, Vector3.FORWARD), Vector3((back.call(tall * 0.5) as float) + 0.02, o + tall * 0.5 - 0.02, w * e)), Vector3(tall - 0.10, 0.17, 0.15), {"nail": true, "paint": "f1e3c6"}))
+	out.append(_piece("plank", Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3((back.call(tall - 0.22) as float) + 0.02, o + tall - 0.24, 0)), Vector3(w * 2.0 + 0.32, 0.16, 0.18), {"nail": true, "paint": "d99a35"}))
+	# Порог закрывает щель между палубой и полом галереи.
+	out.append(_piece("plank", Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3((back.call(0.0) as float) + 0.06, o - 0.025, 0)), Vector3(w * 2.0 + 0.10, 0.06, 0.52), {"nail": true, "paint": "c98a4b"}))
+	if not best:
+		return
+	var at := (back.call(0.0) as float) + 0.20
+	var half := Shaped.breadth(st, y) - 0.25
+	var put := func(item: String, x: float, h: float, z: float, turn: float, data := {}) -> void:
+		var size: Vector3 = Items.get_def(item).part.size
+		out.append(_piece(item, Transform3D(Basis(Vector3.UP, turn), Vector3(at + x, o + h + size.y * 0.5, z)), size, data))
+	put.call("rug", 2.0, 0.005, 0.0, PI * 0.5)
+	put.call("table", 2.0, 0.0, 0.0, PI * 0.5)
+	put.call("chair", 1.15, 0.0, 0.0, PI * 0.5)
+	put.call("bed", 2.3, 0.0, 0.62 - half, PI * 0.5)
+	put.call("chest", 1.2, 0.0, half - 0.45, PI)
+	put.call("barrel", 3.3, 0.0, half - 0.45, 0.0)
+	put.call("lamp", 2.0, 0.76, 0.46, 0.4)
+	out.append(_piece("plank", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(at + 2.0, o + 0.76, 0)), Vector3(1.0, 0.3, 0.6), {"form": "chart", "keel": s.rid}))
+	for e: float in [-1.0, 1.0]:
+		put.call("lantern_wall", 0.14, 1.25, (w + 0.02) * e, PI * 0.5)
 
 
 ## Перила по верху юта и бака: с бортов, поперёк уступа и по дуге передней стены.
@@ -540,7 +601,7 @@ static func _colors(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 			"rudder":
 				p.data.paint = set.belt
 			"":
-				if p.item == "plank" and p.data.get("nail", false):
+				if p.item == "plank" and p.data.get("nail", false) and not p.data.has("paint"):
 					p.data.paint = "d9a05a"  # переборки кают
 
 

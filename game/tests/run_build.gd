@@ -81,6 +81,8 @@ func run(t: Node, seed_v: int) -> void:
 	await t.aim(base * Vector3(0.0, 0.15 + 5 * 0.30, 2.1))
 	await t.sec(0.6)
 	print("    ", t.names())
+	if t.has_act("Вставить") < 0:
+		_why(base, P)
 	await t.do("Вставить")
 	await t.sec(0.3)
 	await t.shot("b_window")
@@ -138,6 +140,22 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(3.0)
 	t.ok(not B.parts.has(beam), "перегруженная балка сломалась")
 	t.ok(B.parts.has(a1), "опора устояла")
+
+
+## Что мешает раме: какие куски видны вокруг дыры и куда уходят лучи.
+func _why(base: Transform3D, P: Player) -> void:
+	var o := base * Vector3(0.0, 1.65, 2.1)
+	for id: int in G.build.parts:
+		var q: Build.Piece = G.build.parts[id]
+		var at := base.affine_inverse() * q.xf.origin
+		if absf(at.z - 2.1) < 0.4 and absf(at.y - 1.65) < 1.0:
+			print("      ", q.item, " ", at.snapped(Vector3.ONE * 0.01), " ", q.size.snapped(Vector3.ONE * 0.01), " ", q.body != null, " ", q.owner_id)
+	var s := PackedStringArray()
+	for i in 40:
+		var v := base.basis * Vector3(cos(i * TAU / 40.0), sin(i * TAU / 40.0), 0)
+		var r := G.ray(o, o + v * 2.4, G.LAYER_BUILD)
+		s.append("-" if r.is_empty() else "%.2f" % (r.position as Vector3).distance_to(o))
+	print("      ", " ".join(s), " глаз ", base.affine_inverse() * P.eye())
 
 
 func _flat(t: Node) -> Vector3:

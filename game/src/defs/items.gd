@@ -282,7 +282,7 @@ static func _gear() -> void:
 	_add("arrow", Lang.t("Стрелы"), 0.05, "gear", {"st": 50})
 	_add("musket", Lang.t("Ружьё"), 4.0, "gear", {"st": 1, "dur": 300.0, "tool": {"kind": "gun", "power": 1.0, "hard": 0.0, "dmg": 110.0}})
 	_add("rod", Lang.t("Удочка"), 0.7, "gear", {"st": 1, "dur": 90.0, "tool": {"kind": "rod", "power": 1.0, "hard": 0.0, "dmg": 2.0}})
-	_add("hook", Lang.t("Крючок"), 0.02, "gear")
+	_add("fishhook", Lang.t("Крючок"), 0.02, "gear")
 	_add("paddle", Lang.t("Весло"), 1.6, "gear", {"st": 1, "tool": {"kind": "paddle", "power": 1.0, "hard": 0.0, "dmg": 9.0}})
 	_add("bellows", Lang.t("Меха"), 1.6, "gear", {"st": 1, "tool": {"kind": "bellows", "power": 1.0, "hard": 0.0, "dmg": 2.0}})
 	_add("bucket", Lang.t("Ведро"), 1.2, "gear", {"st": 3, "tool": {"kind": "bucket", "power": 1.0, "hard": 0.0, "dmg": 4.0}})

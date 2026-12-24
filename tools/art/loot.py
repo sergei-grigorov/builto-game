@@ -4,24 +4,12 @@
 import math
 
 import numpy as np
-from items import CUT, Kit, boulder, rom
+from items import CUT, Kit, boulder, path, rom
 from lib import hx
 from rig import turn
 
 BARK_, HAFT, ROPE, GOLD, IRON = 0xA4703F, Kit.HAFT, Kit.ROPE, Kit.GOLD, Kit.IRON
 CLAY, STRAW, CREAM = 0xC9764A, 0xE6C463, 0xF4EAD6
-
-
-def path(pts, fine=4):
-    """Плавная линия через точки."""
-    p = np.asarray(pts, float)
-    q = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])
-    out = []
-    for i in range(1, len(q) - 2):
-        a, b, c, d = q[i - 1 : i + 3]
-        for t in np.arange(fine) / fine:
-            out.append(b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))))
-    return np.array([*out, p[-1]])
 
 
 def roll(m, pts, r, col, n=9, fine=3, wob=0.07, kind=0, seed=1, ends=None, sq=1.0, k=None):
@@ -61,7 +49,7 @@ def stalk(m, pts, r, col, n=5):
     return m.limbs(pts, r, col, n)
 
 
-def heap2(cols, r=0.19, h=0.15, n=11, seed=1, size=(0.36, 0.46), su=11, sv=7):
+def heap2(cols, r=0.19, h=0.15, n=11, seed=1, size=(0.36, 0.46), su=9, sv=6):
     """Горка мягких круглых комьев: внизу кольцо, на нём кольцо поменьше, сверху один-два. Каждый ком своего тона."""
     m = Kit(seed)
     g = np.random.default_rng(seed)
@@ -75,7 +63,7 @@ def heap2(cols, r=0.19, h=0.15, n=11, seed=1, size=(0.36, 0.46), su=11, sv=7):
         e = r * g.uniform(*size) * s
         c = hx(cols[int(g.integers(len(cols)))]) * g.uniform(0.93, 1.08)
         fine = i > low  # нижние комья видны только боком
-        boulder(m, [x * r, y * h + e * 0.78, z * r], [e * g.uniform(1.0, 1.16), e * g.uniform(0.80, 0.92), e * g.uniform(0.98, 1.10)], c, seed * 31 + i, su if fine else su - 1, sv if fine else sv - 1, 3, 0.8)
+        boulder(m, [x * r, y * h + e * 0.78, z * r], [e * g.uniform(1.0, 1.16), e * g.uniform(0.80, 0.92), e * g.uniform(0.98, 1.10)], c, seed * 31 + i, su, sv if fine else sv - 1, 3, 0.8)
     for i in range(4):
         a, e = g.uniform(0, 6.28), r * g.uniform(0.09, 0.15)
         boulder(m, [np.cos(a) * r * 1.12, e * 0.7, np.sin(a) * r * 1.12], [e * 1.1, e * 0.85, e], cols[i % len(cols)], i, 7, 5, 1, 0.9)
@@ -218,7 +206,7 @@ def earths(o):
         ("gravel", (0xB4ADA2, 0xC9C2B6, 0x9D978E, 0xBDB3A3), 15),
         ("mortar", (0xC9C4BA, 0xD6D1C7), 9),
     ):
-        n[k] = heap2(c, n=q, seed=len(k) + q, size=(0.36, 0.46) if q < 15 else (0.27, 0.37), su=11 if q < 15 else 9, sv=7 if q < 15 else 6).fit(o[k])
+        n[k] = heap2(c, n=q, seed=len(k) + q, size=(0.36, 0.46) if q < 15 else (0.27, 0.37), su=9, sv=6 if q < 15 else 5).fit(o[k])
     # Булыжник: окатанный, но с ясными мягкими сколами.
     n["stone"] = chunk(Kit(5), [0, 0, 0], [0.130, 0.100, 0.115], 0xBDB6AA, 21).fit(o["stone"])
     for k, c, base in (("copper", (0xE08A52, 0x5FAE94), 0xBDB6AA), ("tin", (0xC9CCD8, 0xDADDE6), 0xA9A39A), ("iron", (0xC06A48, 0x9AA7B5), 0xBDB6AA), ("gold", (GOLD, 0xF8D265), 0xBDB6AA), ("coal", (0x3B3840, 0x2E2B33), 0x8A8490), ("sulfur", (0xECDF55, 0xF4EA7C), 0xBDB6AA), ("saltpeter", (0xFAF5EA, 0xEFE7D6), 0xA9A39A)):
@@ -237,7 +225,7 @@ def earths(o):
     ):
         m = Kit(6)
         for q, (c, s, col, sd) in enumerate(parts):
-            boulder(m, c, s, col, sd, 12 if q == 0 else 9, 7 if q == 0 else 5, 5, 0.65)
+            boulder(m, c, s, col, sd, 14 if q == 0 else 11, 9 if q == 0 else 7, 5, 0.65)
         n[k] = m.fit(o[k])
     for k, c, g in (("ash", 0x9C9894, 0xB4B0AB), ("lime", 0xF1ECE0, None), ("salt", 0xF8F7F3, None), ("flour", 0xF7EEDC, None), ("gunpowder", 0x413E45, 0x57535C), ("grain", 0xE6BE5E, 0xF0CE78)):
         n[k] = powder(c, seed=len(k), grain=g).fit(o[k])
@@ -250,7 +238,7 @@ def earths(o):
         a, d = g.uniform(0, 6.28), math.sqrt(g.uniform(0.0, 0.85))
         y = lo[1] + h * float(np.interp(d, [0, 0.25, 0.45, 0.70, 0.95, 1.0], [1.0, 0.92, 0.74, 0.48, 0.20, 0.0]))
         boulder(m, [c[0] + math.cos(a) * r * d, y, c[2] + math.sin(a) * r * d], np.roll([0.020, 0.012, 0.012], 0 if q % 2 else 2), (0xF3D582, 0xD9AC48, 0xEBC767)[q % 3], q, 5, 4, 0, 0.9)
-    m = heap2((0x5F8A3E, 0x6E9A48, 0x4F7A34), 0.10, 0.07, 14, 7, (0.28, 0.36), 8, 6)
+    m = heap2((0x5F8A3E, 0x6E9A48, 0x4F7A34), 0.10, 0.07, 14, 7, (0.28, 0.36), 8, 5)
     n["tea"] = m.fit(o["tea"])
     return n
 
@@ -355,7 +343,7 @@ def food(o):
     for k, c, r in (("apple", 0xDC4B3B, 0.052), ("tomato", 0xE5552F, 0.052), ("orange", 0xF39C35, 0.052)):
         if k not in o:
             continue
-        m = Kit(2).turned([0, 0, 0], [(0.0, -r * 0.76), (r * 0.30, -r * 0.90), (r * 0.60, -r * 0.84), (r * 0.88, -r * 0.46), (r * 1.01, -r * 0.05), (r * 1.00, r * 0.32), (r * 0.84, r * 0.66), (r * 0.56, r * 0.86), (r * 0.30, r * 0.86), (r * 0.12, r * 0.74), (0.0, r * 0.64)], c, 20)
+        m = Kit(2).turned([0, 0, 0], path([(0.0, -r * 0.80), (r * 0.30, -r * 0.92), (r * 0.62, -r * 0.82), (r * 0.90, -r * 0.46), (r * 1.01, -r * 0.05), (r * 1.00, r * 0.32), (r * 0.84, r * 0.66), (r * 0.56, r * 0.86), (r * 0.30, r * 0.86), (r * 0.12, r * 0.74), (0.0, r * 0.64)], 2).clip([0, -1]), c, 20)
         m.dark(0, 0.8)
         if k == "apple":
             roll(m, [[0, r * 0.62, 0], [r * 0.06, r * 0.95, 0], [r * 0.20, r * 1.28, 0]], [0.0062, 0.0062, 0.0082], 0x7A5230, 7, 2, 0.0)
@@ -478,14 +466,14 @@ def food(o):
     n["pumpkin"] = m
     # Арбуз полосатый.
     m = Kit(1)
-    N, R_ = 24, 11
+    N, R_ = 36, 17
     a, b = np.arange(N) * 2 * math.pi / N, np.linspace(0, math.pi, R_)
     V = np.concatenate([np.stack([np.sin(q) * np.cos(a) * 0.118, 0.118 + np.sin(q) * np.sin(a) * 0.118, np.full(N, math.cos(q) * 0.150)], 1) for q in b])
     F = [f for i in range(R_ - 1) for j in range(N) for f in ([i * N + j, (i + 1) * N + j, (i + 1) * N + (j + 1) % N], [i * N + j, (i + 1) * N + (j + 1) % N, i * N + (j + 1) % N]) if len({tuple(np.round(V[q], 6)) for q in f}) == 3]
-    T = V[np.array(F[60])]
+    T = V[np.array(F[N * 6])]
     if np.cross(T[1] - T[0], T[2] - T[0]) @ (T.mean(0) - [0, 0.118, 0]) < 0:
         F = [f[::-1] for f in F]
-    m.add(V, F, np.array([hx(0x3F7D3A) if (j + (i % 2) * 0) % 4 in (0, 1) else hx(0x8FC257) for i in range(R_) for j in range(N)]))
+    m.add(V, F, np.array([hx(0x3F7D3A) if (j + (i % 4 == 1)) % 6 < 3 else hx(0x8FC257) for i in range(R_) for j in range(N)]))
     m.dark(0, 0.85)
     roll(m, [[0, 0.120, 0.146], [0.010, 0.135, 0.170], [0.024, 0.136, 0.182]], [0.008, 0.0075, 0.007], 0x8A9A4C, 6)
     n["melon"] = m
@@ -518,7 +506,7 @@ def food(o):
     m = Kit(1)
     for q, (x, z, a, t) in enumerate(((0, 0, 0, 74), (0.062, 0.020, 50, 80))):
         R = turn("y", a) @ turn("x", t)
-        m.turned([x, 0.0285, z], [(0.0, -0.034), (0.010, -0.0328), (0.0195, -0.0275), (0.0262, -0.0165), (0.0285, 0.0), (0.0258, 0.0155), (0.0190, 0.0285), (0.0100, 0.0372), (0.0, 0.040)], (0xF8EBD6, 0xEFD4B2)[q], 15, 0, R=R)
+        m.turned([x, 0.0285, z], path([(0.0, -0.034), (0.010, -0.0328), (0.0195, -0.0275), (0.0262, -0.0165), (0.0285, 0.0), (0.0258, 0.0155), (0.0190, 0.0285), (0.0100, 0.0372), (0.0, 0.040)], 2), (0xF8EBD6, 0xEFD4B2)[q], 15, 0, R=R)
     n["egg"] = m
     # Пирог: корзинка с защипами, начинка и решётка сверху.
     m = Kit(1)
@@ -611,7 +599,7 @@ def gear_(o):
     roll(m, [[0, 0.092, 0], [0, 0.050, 0], [0.004, 0.022, 0], [0.024, 0.008, 0], [0.046, 0.018, 0], [0.050, 0.042, 0]], [0.0068, 0.0068, 0.0070, 0.0070, 0.0062, 0.0022], 0xA9B4C0, 8, 3, 0.0, 16)
     m.ring([0, 0.104, 0], 0.0105, 0.0052, 0xA9B4C0, 10, 5, R=turn("x", 90), kind=16)
     m.plate(rom([[0.050, 0.046], [0.036, 0.026], [0.050, 0.030]], 1), 0.0085, 0xA9B4C0, 16)
-    n["hook"] = m
+    n["fishhook"] = m
     # Бурдюк.
     m = Kit(3)
     boulder(m, [0, 0.080, 0], [0.076, 0.084, 0.052], 0x9A6236, 3, 16, 10, 2, 0.75, 24)
@@ -783,7 +771,7 @@ def gear_(o):
     return n
 
 
-def scallop(m, at, s, col, rim, yaw=0.0, ribs=6, n=8, fine=1):
+def scallop(m, at, s, col, rim, yaw=0.0, ribs=6, n=9, fine=2):
     """Ракушка-гребешок: толстые колбаски веером от замка, у замка два ушка. s - половина ширины."""
     R, at = turn("y", yaw), np.asarray(at, float)
     for q in range(ribs):
@@ -834,11 +822,15 @@ def own(o):
     n["beads"] = m
     n["limestone"] = chunk(Kit(5), [0, 0, 0], [0.135, 0.095, 0.115], 0xEFE6D2, 33).fit(o["stone"])
     n["basalt"] = chunk(Kit(5), [0, 0, 0], [0.125, 0.105, 0.115], 0x5E6270, 45).fit(o["stone"])
-    n["rot"] = heap2((0x6E6A3C, 0x7F7A48, 0x57532F), 0.11, 0.07, 8, 4, (0.36, 0.46), 9, 6)
+    n["rot"] = heap2((0x6E6A3C, 0x7F7A48, 0x57532F), 0.11, 0.07, 8, 4, (0.36, 0.46), 9, 5)
     return n
 
 
 def build(o):
     """o - уже готовые предметы: от них берутся место и размер."""
-    n = {**woods(o), **earths(o), **soft_goods(o), **food(o), **gear_(o)}
-    return {**{k: v for k, v in n.items() if k in o}, **own(o)}
+    Kit.FINE = 1.45  # вещь держат у самых глаз: края круглых тел не должны распадаться на отрезки
+    try:
+        n = {**woods(o), **earths(o), **soft_goods(o), **food(o), **gear_(o)}
+        return {**{k: v for k, v in n.items() if k in o}, **own(o)}
+    finally:
+        Kit.FINE = 1.0

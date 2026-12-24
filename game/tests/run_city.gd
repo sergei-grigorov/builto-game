@@ -94,7 +94,7 @@ func run(t: Node, seed_v: int) -> void:
 						late += 1
 						if late < 4:
 							print("    опоздал дом %d: %.0f м, раскрыто %d, есть %s, осталось %d" % [i, d, town.real.size(), town.real.has(i), town.real[i].todo.size() if town.real.has(i) else -1])
-					if int(l[6]) == 1 and d < 54.0 and not town.mm.has(l[4] + "#0") and not town.real.has(i):
+					if int(l[6]) == 1 and d < 40.0 and not town.fine.has(i) and not (town.real.has(i) and town.real[i].get("seen", false)):
 						bad += 1
 				for id: String in _horizon()._homes:
 					for at: Vector3 in _horizon()._homes[id].spots:
@@ -102,7 +102,7 @@ func run(t: Node, seed_v: int) -> void:
 							flat += 1
 		print("    шагов ", steps, ", до площади ", G.flat(G.player.global_position).distance_to(G.flat(c)))
 		t.ok(late == 0, "дома ближе 14 м настоящие или заперты коробом: проскочить можно в %d" % late)
-		t.ok(bad == 0, "упрощённых домов ближе 54 м: %d" % bad)
+		t.ok(bad == 0, "упрощённых домов ближе 40 м: %d" % bad)
 		t.ok(flat == 0, "непроснувшихся построек ближе 70 м: %d" % flat)
 		if not blind:
 			await Y._look(t, c + Vector3(0, 1.0, 0), Vector3(14, 3.0, 14), "ci_walk")
@@ -148,8 +148,8 @@ func run(t: Node, seed_v: int) -> void:
 
 func _tris(town: Quarter.Town) -> int:
 	var n := 0
-	for k: String in town.mm:
-		var mm: MultiMesh = town.mm[k].multimesh
+	for k: String in town.mm.keys() + town.fine.keys().map(func(i: int) -> String: return "=%d" % i):
+		var mm: MultiMesh = (town.mm[k] if town.mm.has(k) else town.fine[int(k.substr(1))]).multimesh
 		if not k.begins_with("~") and mm.mesh.get_surface_count() > 0:
 			n += mm.instance_count * (mm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	return n

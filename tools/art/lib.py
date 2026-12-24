@@ -77,6 +77,8 @@ TIMBER = set()  # цвета дерева: у брусков такого цве
 
 
 class Mesh:
+    FINE = 1.0  # во сколько раз гуще грани у точёных и круглых тел: для мелочи, которую подносят к глазам
+
     def __init__(self, seed=1):
         self.P, self.N, self.C, self.U, self.F, self.n = [], [], [], [], [], 0
         self.rng = np.random.default_rng(seed)

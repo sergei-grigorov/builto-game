@@ -35,6 +35,8 @@ func _process(dt: float) -> void:
 	if _tick > 0.0 or piece.fix != "lamp":
 		return
 	_tick = 0.3 + randf() * 0.1
+	if piece.v and piece.data.get("on", true) and G.world.water_level(global_position.x, global_position.z) > global_position.y + 0.1 and (piece.v as Vehicle).sunk:
+		piece.data.on = false  # судно на дне: фонари залило
 	var on: bool = piece.data.get("on", true) and piece.data.get("left", 1.0) > 0.0
 	if on:
 		piece.data.left = float(piece.data.get("left", 1.0)) - 0.35 / float(Items.get_def(piece.item).get("burn", 3000.0))

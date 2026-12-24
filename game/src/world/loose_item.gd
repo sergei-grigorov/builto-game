@@ -75,7 +75,7 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		body_shape_entered.connect(_strike)
 	mi.set_instance_shader_parameter("lift", clampf(0.55 - size.y, 0.0, 0.5))
 	var real: bool = not str(d.m).begins_with("p_")
-	if real:
+	if real and mi.mesh:
 		var a := mi.mesh.get_aabb()
 		mi.position = -(a.position + a.size * 0.5) * mi.scale
 	if s.has("load"):

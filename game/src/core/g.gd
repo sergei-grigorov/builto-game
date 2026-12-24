@@ -45,6 +45,8 @@ static var _jobs: Array[int] = []
 static func load_art() -> void:
 	if not _models.is_empty():
 		return
+	_mold_id = PhysicsServer3D.space_create()
+	_mold = PhysicsServer3D.space_get_direct_state(_mold_id)
 	var lib: MeshLibrary = load("res://assets/models/models.res")
 	for i in lib.get_item_list():
 		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
@@ -179,6 +181,44 @@ static func job(fn: Callable, long := false) -> void:
 	_jobs.append(WorkerThreadPool.add_task(fn, long))
 
 
+static var _mold: PhysicsDirectSpaceState3D  # пустое пространство, в котором формы лепятся загодя
+static var _mold_id := RID()
+static var _mold_lock := Mutex.new()
+
+
+## Движок физики лепит сложную форму (дерево граней, выпуклую оболочку), когда её впервые о чём-то спросят, обычно посреди кадра.
+## Спрашиваем сами из рабочего потока, в стороне от мира: в кадре ей останется только встать на место.
+static func ripen(shapes: Array) -> void:
+	if _mold == null:
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 0
+	_mold_lock.lock()
+	for s: Shape3D in shapes:
+		q.shape = s
+		_mold.intersect_shape(q, 1)
+	_mold_lock.unlock()
+
+
+const SHARE := 5000  # мкс на кадр у всего, что терпит: перерисовка вдали, раскладка домов, сборка судов, лес
+static var _took := 0
+static var _took_at := -1
+
+
+## Сколько мкс можно занять в этом кадре работе, которая терпит. Соседи делят один запас, чтобы их порции не сложились в рывок.
+static func spare(most: int, least := 250) -> int:
+	if _took_at != Engine.get_process_frames():
+		_took_at = Engine.get_process_frames()
+		_took = 0
+	return clampi(SHARE - _took, least, most)
+
+
+## Столько заняли: since - когда начали.
+static func spent(since: int) -> void:
+	spare(0)
+	_took += Time.get_ticks_usec() - since
+
+
 static func finish_jobs() -> void:
 	for i in _jobs:
 		WorkerThreadPool.wait_for_task_completion(i)
@@ -207,6 +247,10 @@ static func clear() -> void:
 ## Перед выходом: шрифты и модели из общих полей должны уйти раньше движка.
 static func bye() -> void:
 	clear()
+	_mold = null
+	if _mold_id.is_valid():
+		PhysicsServer3D.free_rid(_mold_id)
+		_mold_id = RID()
 	_models.clear()
 	_people.clear()
 	_mats.clear()
@@ -240,6 +284,14 @@ static func bye() -> void:
 	Skiff._nets = null
 	Tavern._mug = null
 	Tavern._cowl = null
+	Props._all.clear()
+	Flora._pebble = null
+	Squad._boat_far = null
+	Berth._made.clear()
+	Beach._made.clear()
+	Berth._ghost = ["", null]
+	Quarter._cold.clear()
+	Ores._eggs.clear()
 	tree.quit()
 
 

@@ -27,7 +27,9 @@ void vertex() {
 	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	SETTLE
-	if (kind > 27.5) {
+	if (kind > 30.5) {
+		spot = (VERTEX + 0.9) * 1.3333; // булыжник издали: лист ложится ровно на лоскут, 1,8 м
+	} else if (kind > 27.5) {
 		// Кладка и черепица идут через соседние детали не обрываясь: рисунок привязан к месту, а не к детали.
 		vec3 ax = MODEL_MATRIX[0].xyz / length(MODEL_MATRIX[0].xyz);
 		vec3 az = MODEL_MATRIX[2].xyz / length(MODEL_MATRIX[2].xyz);

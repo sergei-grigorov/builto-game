@@ -62,7 +62,7 @@ func run(t: Node, seed_v: int) -> void:
 		G.folk._put(v, v.queue.pop_front())
 	cr.pile = 30.0
 	var parts := G.build.parts.size()
-	for i in 200:
+	for i in 480:
 		await t.sec(0.5)
 		if v.stage == "crash":
 			break

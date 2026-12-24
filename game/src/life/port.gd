@@ -233,11 +233,11 @@ static func fort(low: float, y: float, gate: float, side: float, paint: String) 
 		# Внешняя стена двумя кусками, внизу контрфорс-скос.
 		for k: float in [-1.0, 1.0]:
 			if back:
-				out.append([ "ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * (S * 0.25 + 0.65), low + h * 0.5, -S * 0.5 + 0.45)), Vector3(S * 0.5 - 1.3, h, 0.9), {}])
+				out.append([ "ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * (S * 0.25 + 0.65), low + h * 0.5, -S * 0.5 + 0.45)), Vector3(S * 0.5 - 1.3, h, 0.9), {"out": -1}])
 			else:
-				out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * S * 0.25, low + h * 0.5, -S * 0.5 + 0.45)), Vector3(S * 0.5, h, 0.9), {}])
-				out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * S * 0.25, low + h * 0.2, -S * 0.5 - 0.12)), Vector3(S * 0.5 + 0.1, h * 0.4, 0.5), {}])
-			out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * ((S * 0.5 - W) * 0.5 + (0.65 if back else 0.0)), low + (h - 0.3) * 0.5, -S * 0.5 + W - 0.2)), Vector3(S * 0.5 - W - (1.3 if back else 0.0), h - 0.3, 0.4), {}])
+				out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * S * 0.25, low + h * 0.5, -S * 0.5 + 0.45)), Vector3(S * 0.5, h, 0.9), {"out": -1}])
+				out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * S * 0.25, low + h * 0.2, -S * 0.5 - 0.12)), Vector3(S * 0.5 + 0.1, h * 0.4, 0.5), {"out": -1}])
+			out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * ((S * 0.5 - W) * 0.5 + (0.65 if back else 0.0)), low + (h - 0.3) * 0.5, -S * 0.5 + W - 0.2)), Vector3(S * 0.5 - W - (1.3 if back else 0.0), h - 0.3, 0.4), {"out": 1}])
 		if back:
 			# Ворота: над проёмом перемычка до самого верха.
 			for z: float in [-S * 0.5 + 0.45, -S * 0.5 + W - 0.2]:
@@ -257,8 +257,8 @@ static func fort(low: float, y: float, gate: float, side: float, paint: String) 
 	var ty := y + 4.2
 	for a in 4:
 		var t := Transform3D(Basis(Vector3.UP, a * PI * 0.5), c)
-		out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(0, (low + ty) * 0.5, -B * 0.5 + 0.3)), Vector3(B if a % 2 == 0 else B - 1.2, ty - low, 0.6), {}])
-		out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(0, ty - 0.1, -B * 0.5 - 0.05)), Vector3(B + 0.5, 0.4, 0.5), {}])
+		out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(0, (low + ty) * 0.5, -B * 0.5 + 0.3)), Vector3(B if a % 2 == 0 else B - 1.2, ty - low, 0.6), {"out": -1}])
+		out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(0, ty - 0.1, -B * 0.5 - 0.05)), Vector3(B + 0.5, 0.4, 0.5), {"out": -1}])
 		out.append_array(_move(_merlons(Vector3(-B * 0.5, ty + 0.1, -B * 0.5 + 0.1), Vector3(B * 0.5, ty + 0.1, -B * 0.5 + 0.1), 0.5), t))
 	out.append(_p("ashlar", c + Vector3(0, ty - 0.1, 0), Vector3(B - 0.6, 0.3, B - 0.6)))
 	out.append_array(_move(flag(Vector3(0, 0, 0), 4.6, paint), Transform3D(Basis.IDENTITY, c + Vector3(0, ty, 0))))
@@ -283,7 +283,7 @@ static func beacon() -> Array:
 		for i in N:
 			var a := i * TAU / N
 			var hole := k == 0 and i == 0
-			out.append(["plaster", Transform3D(Basis(Vector3.UP, -a + PI * 0.5), Vector3(cos(a) * r, y + 1.1, sin(a) * r)), Vector3(2.0 * (r + 0.15) * tan(PI / N), 2.2, 0.3), {"paint": "c8452f" if k % 2 else "f4ecdc"}] if not hole else ["ashlar", Transform3D(Basis(Vector3.UP, -a + PI * 0.5), Vector3(cos(a) * r, y + 2.05, sin(a) * r)), Vector3(2.0 * (r + 0.15) * tan(PI / N), 0.3, 0.34), {}])
+			out.append(["plaster", Transform3D(Basis(Vector3.UP, -a + PI * 0.5), Vector3(cos(a) * r, y + 1.1, sin(a) * r)), Vector3(2.0 * (r + 0.15) * tan(PI / N), 2.2, 0.3), {"paint": "c8452f" if k % 2 else "f4ecdc", "arc": r}] if not hole else ["ashlar", Transform3D(Basis(Vector3.UP, -a + PI * 0.5), Vector3(cos(a) * r, y + 2.05, sin(a) * r)), Vector3(2.0 * (r + 0.15) * tan(PI / N), 0.3, 0.34), {}])
 		y += 2.2
 	for a in 2:
 		out.append(_p("ashlar", Vector3(0, y + 0.12, 0), Vector3(3.4, 0.26, 3.4), a * PI * 0.25))
@@ -291,6 +291,8 @@ static func beacon() -> Array:
 		var a := (i + 0.5) * TAU / N
 		out.append(_up("beam", Vector3(cos(a) * 1.0, y + 0.25, sin(a) * 1.0), 1.7, 0.1, {"paint": "3e3a44"}))
 		out.append(_up("beam", Vector3(cos(a) * 1.75, y + 0.25, sin(a) * 1.75), 0.9, 0.07, {"paint": "3e3a44"}))
+		var b := a + PI / N
+		out.append(_p("beam", Vector3(cos(b) * 1.75 * cos(PI / N), y + 1.12, sin(b) * 1.75 * cos(PI / N)), Vector3(3.5 * sin(PI / N) + 0.06, 0.07, 0.07), PI * 0.5 - b, {"paint": "3e3a44"}))
 	out.append(_p("lantern_post", Vector3(0, y + 0.25 + 0.9, 0), Vector3(0.14, 1.8, 0.14), 0.0, {"on": true}))
 	out.append(_p("ashlar", Vector3(0, y + 2.02, 0), Vector3(2.5, 0.16, 2.5), PI * 0.125))
 	out.append_array(_spire(Vector3(0, y + 2.1, 0), 2.7, 1.4))
@@ -339,11 +341,11 @@ static func shed(low: float) -> Array:
 			out.append(_up("beam", Vector3(x, 0, z), 3.2, 0.2))
 	for s: float in [-1.0, 1.0]:
 		for k in 3:
-			out.append(["plank", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(s * 3.8, 0.52 + k * 1.02, 0)), Vector3(6.6, 0.07, 1.0), {}])
+			out.append(["plank", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(s * 3.8, 0.52 + k * 1.02, 0)), Vector3(6.6, 0.07, 1.02), {}])
 		out.append(_p("beam", Vector3(0, 3.1, s * 3.3), Vector3(W - 0.2, 0.2, 0.2)))
 	for k in 3:
 		for x: float in [-2.65, 2.65]:
-			out.append(["plank", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, 0.52 + k * 1.02, 3.3)), Vector3(2.4, 0.07, 1.0), {}])
+			out.append(["plank", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, 0.52 + k * 1.02, 3.3)), Vector3(2.4, 0.07, 1.02), {}])
 	out.append_array(gable(W, D, 3.2, 2.3, "plank"))
 	for i in 5:
 		out.append(_p("barrel", Vector3(-3.2 + (i % 3) * 0.75, 0.47, 1.9 - (i / 3) * 0.75), Vector3(0.66, 0.9, 0.66), i * 0.7))
@@ -595,7 +597,7 @@ static func _deck(f: Transform3D, l: float, ends: Array) -> Array:
 	for i in n:
 		var x := -l * 0.5 + (i + 0.5) * BAY
 		var low := minf(minf(_ground(f, x - 1.6, 0.2), _ground(f, x + 1.6, 0.2)), -TOP) - 0.8
-		out.append(_p("ashlar", Vector3(x, (low - 0.3) * 0.5, 0.45), Vector3(BAY, -0.3 - low, 0.9)))
+		out.append(_p("ashlar", Vector3(x, (low - 0.3) * 0.5, 0.45), Vector3(BAY, -0.3 - low, 0.9), 0.0, {"out": -1, "deep": 1.8}))
 		out.append(_p("block", Vector3(x, -0.15, 0.42), Vector3(BAY, 0.3, 1.1)))
 		out.append(_p("ashlar", Vector3(x, -0.15, 1.0 + (DEEP - 1.0) * 0.5), Vector3(BAY, 0.3, DEEP - 1.0)))
 		if i % 2 == 0:
@@ -605,7 +607,7 @@ static func _deck(f: Transform3D, l: float, ends: Array) -> Array:
 		var h := maxf(_ground(f, x, DEEP + 0.9), maxf(_ground(f, x - 1.5, DEEP + 0.9), _ground(f, x + 1.5, DEEP + 0.9)))
 		if h > 0.6:
 			h = minf(h + 0.35, 5.0)
-			out.append(_p("ashlar", Vector3(x, h * 0.5 - 0.4, DEEP + 0.2), Vector3(BAY, h + 0.8, 0.6)))
+			out.append(_p("ashlar", Vector3(x, h * 0.5 - 0.4, DEEP + 0.2), Vector3(BAY, h + 0.8, 0.6), 0.0, {"out": -1, "deep": h}))
 	for s: float in ends:
 		var low := minf(_ground(f, s * l * 0.5, 0.5), _ground(f, s * l * 0.5, 4.0)) - 0.8
 		out.append(_p("ashlar", Vector3(s * (l * 0.5 - 0.3), (low - 0.3) * 0.5, DEEP * 0.5 + 0.4), Vector3(DEEP - 0.8, -0.3 - low, 0.6), PI * 0.5))
@@ -637,7 +639,7 @@ static func _joint(a: Vector3, b: Vector3, z1: Vector3, z2: Vector3, side: float
 		var h := Transform3D(Basis(u, Vector3.UP, u.cross(Vector3.UP)), (a + b) * 0.5)
 		var low := minf(minf(_ground(h, -d.length() * 0.4, 0.0), _ground(h, d.length() * 0.4, 0.0)), -TOP) - 0.8
 		out.append_array(_move([
-			_p("ashlar", Vector3(0, (low - 0.34) * 0.5, 0.0), Vector3(d.length() + 0.7, -0.34 - low, 0.8)),
+			_p("ashlar", Vector3(0, (low - 0.34) * 0.5, 0.0), Vector3(d.length() + 0.7, -0.34 - low, 0.8), 0.0, {"out": -side, "deep": 1.8}),
 			_p("block", Vector3(0, -0.165, 0.0), Vector3(d.length() + 0.9, 0.3, 1.0)),
 		], h))
 	return out
@@ -664,11 +666,10 @@ static func stall(k: int) -> Array:
 	var out := []
 	for x: float in [-1.3, 1.3]:
 		for z: float in [-0.9, 0.9]:
-			out.append(_up("stick", Vector3(x, 0, z), 2.2 if z < 0.0 else 2.5, 0.1))
-	var c: String = ["c94f3a", "3f7fa6", "d9a441", "5b8f4a"][k % 4]
-	for i in 4:
-		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(-1.2 + i * 0.8, 2.4, 0)), Vector3(0.8, 0.05, 2.5), _tint(c if i % 2 else "f2e6cf")])
-	out.append(_p("plank", Vector3(0, 0.85, -0.7), Vector3(2.5, 0.08, 0.7)))
+			out.append(_up("log", Vector3(x, 0, z), 2.2 if z < 0.0 else 2.45, 0.12))
+	var c: String = ["c94f3a", "4f8f8a", "e0a93c"][k % 3]
+	out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.13), Vector3(0, 2.38, -0.06)), Vector3(3.1, 0.05, 2.5), {"paint": c, "awn": k % 3}])
+	out.append(_p("plank", Vector3(0, 0.85, -0.7), Vector3(2.5, 0.08, 0.7), 0.0, {"wares": k % 3}))
 	for x: float in [-1.0, 1.0]:
 		out.append(_p("plank", Vector3(x, 0.4, -0.7), Vector3(0.6, 0.8, 0.08), PI * 0.5))
 	return out

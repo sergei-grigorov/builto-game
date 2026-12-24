@@ -555,23 +555,18 @@ func _build() -> void:
 		return
 	var v: Vehicle = q.v
 	var u := Time.get_ticks_usec()
+	var most := G.spare(1500, 400)
 	while not (q.later as Array).is_empty():
 		v._shape((q.later as Array).pop_back())
-		if Time.get_ticks_usec() - u > 1500:
+		if Time.get_ticks_usec() - u > most:
 			return
-	# Физика лепит выпуклые формы, когда тело входит в мир: у брига их девятьсот, и кадр вставал. Лепим загодя горстями на пустом теле.
-	if not q.has("raw"):
-		q.raw = v.solids()
-	if not (q.raw as Array).is_empty():
-		var b := StaticBody3D.new()
-		b.collision_layer = 0
-		b.collision_mask = 0
-		b.position = v.position + Vector3(0, 300, 0)
-		var w := b.create_shape_owner(b)
-		for i in mini(20, (q.raw as Array).size()):
-			b.shape_owner_add_shape(w, (q.raw as Array).pop_back())
-		G.game.add_child(b)
-		b.queue_free()
+	if not q.has("ripe"):
+		q.ripe = false
+		var hull := v.solids()
+		G.job(func() -> void:
+			G.ripen(hull)
+			q.ripe = true)
+	if not q.ripe:
 		return
 	_laying = {}
 	v.lost = false
@@ -2061,14 +2056,20 @@ class Porter extends Brain:
 
 
 ## Базовая лодка в осях узла, у которого начало на 12 см ниже воды.
+static var _trim := Transform3D.IDENTITY
+
+
 static func trim_boat() -> Transform3D:
+	if _trim != Transform3D.IDENTITY:
+		return _trim
 	var parts: Array = Rowing.base()
 	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	var low := 0.0
 	for p: Build.Piece in parts:
 		if p.data.get("form", "") == "keel":
 			low = (turn * p.xf).origin.y - Shaped.KEEL.x * 0.5
-	return Transform3D(Basis.IDENTITY, Vector3(0, 0.12 - Rowing.draft(parts) - low, 0)) * turn
+	_trim = Transform3D(Basis.IDENTITY, Vector3(0, 0.12 - Rowing.draft(parts) - low, 0)) * turn
+	return _trim
 
 
 ## Где лодкам стоять: у рыбацких мостков, носом к набережной, а в деревне - носом в песок по сторонам от мостков. [место, поворот].
@@ -2265,6 +2266,7 @@ func shun(p: Vector3, but: Variant) -> Vector3:
 class Craft:
 	const REAL := 8.0
 	const DROP := 26.0
+	const NEAR := 20.0
 	var host: Dockside
 	var v: Dictionary
 	var d := 0.0
@@ -2273,6 +2275,9 @@ class Craft:
 	var _out := {}  # какие места пустуют: номер -> когда лодку увели
 	var _real := {}  # номер -> Vehicle
 	var _mm: MultiMeshInstance3D = null
+	var _mf: MultiMeshInstance3D = null  # они же простой сеткой
+	var _hid := {}  # чьё место пусто
+	var _close := {}  # какие под боком
 	var _was := ""
 	var _plan := {}  # разметку считает рабочий поток
 
@@ -2288,7 +2293,9 @@ class Craft:
 		_plan = q
 		var w := v
 		var used := Dockside.hulls_near(G.arr_xf(v.port.xf).origin if v.has("port") else Vector3(v.shore[0], 0, v.shore[1]))
-		G.job(func() -> void: q.spots = Dockside.moorings(w, used))
+		G.job(func() -> void:
+			Skiff.warm()
+			q.spots = Dockside.moorings(w, used))
 
 	func _key() -> String:
 		return "%s%s%d" % [v.has("port"), v.get("city", false), (v.get("port", {}).get("slips", []) as Array).size()]
@@ -2319,17 +2326,32 @@ class Craft:
 			_idle.append(spots.pop_at(rnd.randi() % spots.size()))
 		if _idle.is_empty():
 			return
-		_mm = MultiMeshInstance3D.new()
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = Squad.boat_mesh()
-		mm.instance_count = _idle.size()
-		_mm.multimesh = mm
-		_mm.material_override = G.mat("multi")
-		Shade.cast(_mm, true)
-		G.folk.add_child(_mm)
+		_mm = _row(Squad.boat_mesh())
+		_mf = _row(Squad.boat_far())
+		_draw()
+
+	func _row(m: ArrayMesh) -> MultiMeshInstance3D:
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = MultiMesh.new()
+		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		n.multimesh.mesh = m
+		n.material_override = G.mat("multi")
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		Shade.cast(n, true)
+		G.folk.add_child(n)
+		return n
+
+	## Подробной сеткой рисуются только лодки под боком, остальные - простой.
+	func _draw() -> void:
+		var sets := [[], []]
 		for i in _idle.size():
-			_show(i, true)
+			if not _hid.has(i):
+				(sets[0 if _close.has(i) else 1] as Array).append(_pose(i))
+		for k in 2:
+			var mm: MultiMesh = [_mm, _mf][k].multimesh
+			mm.instance_count = (sets[k] as Array).size()
+			for i in mm.instance_count:
+				mm.set_instance_transform(i, sets[k][i])
 
 	func _pose(i: int) -> Transform3D:
 		var q: Array = _idle[i]
@@ -2337,7 +2359,11 @@ class Craft:
 		return Transform3D(Basis(Vector3.UP, float(q[1])), p - Vector3(0, 0.12, 0)) * Transform3D(Basis.IDENTITY, Dockside.trim_boat().origin)
 
 	func _show(i: int, on: bool) -> void:
-		_mm.multimesh.set_instance_transform(i, _pose(i) if on else Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -900, 0)))
+		if on:
+			_hid.erase(i)
+		else:
+			_hid[i] = true
+		_draw()
 
 	func tick() -> void:
 		if _was != _key():
@@ -2352,6 +2378,13 @@ class Craft:
 		if _mm == null or d > 120.0:
 			return
 		var me := G.player.global_position
+		var close := {}
+		for i in _idle.size():
+			if G.flat(_idle[i][0]).distance_to(G.flat(me)) < (NEAR + 3.0 if _close.has(i) else NEAR):
+				close[i] = true
+		if close.keys() != _close.keys():
+			_close = close
+			_draw()
 		for i in _idle.size():
 			var at: Vector3 = _idle[i][0]
 			var far := G.flat(at).distance_to(G.flat(me))
@@ -2396,7 +2429,10 @@ class Craft:
 		boats.clear()
 		if _mm:
 			_mm.queue_free()
+			_mf.queue_free()
 			_mm = null
+		_hid.clear()
+		_close.clear()
 		for i: int in _real:
 			var s: Variant = _real[i]
 			if is_instance_valid(s) and G.player.deck != s and G.player.vehicle != s and G.flat((s as Vehicle).global_position).distance_to(G.flat(_idle[i][0])) < 3.0:

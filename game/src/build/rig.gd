@@ -294,6 +294,9 @@ const LINEN := "fbf4e4"  # парусина без краски
 
 var _ropes: Array[MultiMeshInstance3D] = []  # канаты, блоки, бухты
 var _sig := 0.0
+var _lag := 0.0  # сколько не двигали снасти
+var _fat := 1.0  # во сколько раз канаты толще настоящих, см. _strings
+var _away := 0.0
 var _tall: Array[Build.Piece] = []  # стоячие брёвна: мачты и их куски
 var _tall_of := -1  # из скольких деталей их выбирали
 
@@ -350,7 +353,7 @@ func _string_all() -> void:
 			n.multimesh = MultiMesh.new()
 			n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			n.multimesh.use_colors = true
-			n.multimesh.mesh = [_mesh_of("tube"), Props.mesh("pulley"), G.mesh("rope")][i]
+			n.multimesh.mesh = [_mesh_of("tube"), Props.mesh("block"), Shaped.lean(G.mesh("rope"), 1)][i]
 			n.material_override = G.mat("multi:built")
 			Shade.cast(n, i == 0)
 			add_child(n)
@@ -363,6 +366,7 @@ func _string_all() -> void:
 		var w := path(p)
 		for q: Array in w[0]:
 			var pts: Array = q[0]
+			var wide := float(q[1]) * _fat
 			for i in pts.size() - 1:
 				var a: Vector3 = pts[i]
 				var b: Vector3 = pts[i + 1]
@@ -370,7 +374,7 @@ func _string_all() -> void:
 				var len := maxf(x.length(), 0.01)
 				x /= len
 				var z := x.cross(Vector3.UP if absf(x.y) < 0.95 else Vector3.RIGHT).normalized()
-				tubes.append(Transform3D(Basis(x * len, z.cross(x) * float(q[1]), z * float(q[1])), (a + b) * 0.5))
+				tubes.append(Transform3D(Basis(x * len, z.cross(x) * wide, z * wide), (a + b) * 0.5))
 				tint.append(Color(0.42, 0.44, 0.48) if p.data.get("iron", false) else HEMP)
 		for at: Vector3 in w[1]:
 			blocks.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.62), at + Vector3(0, 0.05, 0)))
@@ -386,14 +390,22 @@ func _string_all() -> void:
 			m.set_instance_color(k, tint[k] if i == 0 else Color.WHITE)
 
 
-## Перерисовать канаты, только когда рея повернулась или поднялась.
-func _strings() -> void:
+## Перерисовать канаты, только когда рея повернулась или поднялась, или судно стало заметно дальше: издали канат толще, иначе он
+## тоньше точки на экране и рассыпается пунктиром. Блоков и бухт оттуда не видно вовсе.
+func _strings(away := _away) -> void:
+	_away = away
 	var g := float(lines.size()) * 7.0
 	for p in spars:
 		g += float(p.data.get("turn", 0.0)) * 3.1 + float(p.data.get("up", 0.0)) * 5.3 + (float(p.data.sail.h) if p.data.has("sail") else 0.0)
-	if absf(g - _sig) > 0.004:
+	# Порог с запасом: на самой границе канаты не мигают.
+	var slack := 0.92 if _fat > 1.0 else 1.0
+	var fat := 1.0 if away < 20.0 * slack else 1.5 if away < 34.0 * slack else 2.3 if away < 60.0 * slack else 3.4
+	if absf(g - _sig) > 0.004 or fat != _fat:
 		_sig = g
+		_fat = fat
 		_string_all()
+		for i in [1, 2]:
+			_ropes[i].visible = fat < 2.0
 
 
 ## Косой парус на штаге: галсовый угол у бушприта, верх под мачтой, шкотовый ходит под ветер.
@@ -567,15 +579,15 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 					# Каждая полоса полотна чуть надута сама по себе, на шве складка.
 					var u := fmod(s * P, 1.0)
 					var seam: bool = i % K == 0
-					nn = ((nn + Vector3(0, 0, 0.7) + dx.normalized() * (0.0 if seam else (u - 0.5) * 1.0)) * side + Vector3(0, 0.38, 0)).normalized()
+					nn = ((nn + Vector3(0, 0, 0.12) + dx.normalized() * (0.0 if seam else (u - 0.5) * 0.9)) * side + Vector3(0, 0.12, 0)).normalized()
 					q.z += 0.0 if seam else 0.022
 					v.append(q)
-					# Растяжение под рей снимает шейдер (kind 15): нормаль верна и у тугого, и у обвисшего паруса.
+					# Растяжение под рей снимает шейдер (kind 15, дробь 0.2 - парус, а не пальма): нормаль верна и у тугого, и у обвисшего паруса.
 					n.append((nn * real).normalized())
 					var edge: bool = i == 0 or i == M or j == 0 or j == N
 					var strip := 0.955 + 0.045 * fmod(floorf(minf(s * P, P - 0.01)) * 0.618, 1.0)
-					c.append(Color(0.96 * strip, 0.945 * strip, 0.92 * strip, (0.70 if edge else 0.72 if seam else 0.92)))
-					uv.append(Vector2(15.0, clampf(q.z, 0.0, 1.0) * 0.8))
+					c.append(Color(0.96 * strip, 0.945 * strip, 0.92 * strip, (0.66 if edge else 0.70 if seam else 0.92) * (0.82 + 0.18 * smoothstep(0.0, 0.25, t))))
+					uv.append(Vector2(15.2, clampf(q.z, 0.0, 1.0) * 0.8))
 			for j in N:
 				for i in M:
 					var a := base + j * (M + 1) + i
@@ -609,7 +621,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 				v.append((hem[i] as Vector3) + r / real)
 				n.append((r * real).normalized())
 				c.append(Color(0.80, 0.745, 0.63, 0.5))
-				uv.append(Vector2(15.0, clampf((hem[i] as Vector3).z, 0.0, 1.0) * 0.8))
+				uv.append(Vector2(15.2, clampf((hem[i] as Vector3).z, 0.0, 1.0) * 0.8))
 		for i in hem.size() - 1:
 			for g in 5:
 				var a := from + i * 6 + g
@@ -651,6 +663,12 @@ func _process(dt: float) -> void:
 	var far := here.distance_squared_to(G.player.global_position)
 	if far > 40000.0:
 		return
+	# Паруса чужих судов поодаль колышутся реже: на глаз то же, а пять судов в порту стоили бы по мачте на кадр.
+	_lag += dt
+	if _lag < (0.0 if far < 900.0 else 0.045 if far < 8100.0 else 0.12):
+		return
+	dt = _lag
+	_lag = 0.0
 	var w := _wind()
 	_flap += dt
 	for p in spars:
@@ -669,7 +687,7 @@ func _process(dt: float) -> void:
 			if p.data.has("sail"):
 				_swing_jib(p, w, dt)
 			_pose_jib(p, _views[p][0])
-	_strings()
+	_strings(sqrt(far))
 
 
 func _physics_process(dt: float) -> void:

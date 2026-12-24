@@ -19,6 +19,7 @@ varying vec3 beam;
 varying vec4 shade; // xy - место на картинке теней, z - туман, w - уровень картинки
 varying vec3 wet; // блик на валике дёрна у ямы
 varying vec3 up_n;
+varying float cold; // вечный снег
 varying vec3 flat_k; // снег: крутизна, большие пятна, к солнцу или от него
 
 void vertex() {
@@ -28,6 +29,7 @@ void vertex() {
 	dye = CUSTOM0.rgb * vec3(1.84, 2.16, 1.90) * (1.0 + (textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5) * vec3(0.62, 0.45, 0.10) + (textureLod(noise_map, place.xz * 0.055 + place.y * 0.035, 3.0).g - 0.5) * vec3(0.36, 0.26, 0.05));
 	float open = COLOR.a > 0.9 ? COLOR.r : 1.0;
 	up_n = NORMAL;
+	cold = max(season_b.x, -UV2.y);
 	dim = fill_at(NORMAL, open);
 	beam = beam_at(NORMAL) * mix(0.5, 1.0, open);
 	wet = COLOR.a > 0.9 ? gleam_at(NORMAL, look / dist, open, 0.35) * COLOR.b : vec3(0.0);
@@ -39,9 +41,9 @@ void vertex() {
 void fragment() {
 	vec3 c = textureLod(ground, vec3(place.xz * TILE, 0.0), max(shade.w, 5.2)).rgb * dye;
 	if (season_a.w > 0.01) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
-	if (season_b.x > 0.01) {
+	if (cold > 0.01) {
 		vec2 nz = texture(noise_map, place.xz * 0.11 + place.y * 0.07).rg - 0.5;
-		float lies = snow_lies(season_b.x, nz.y * 0.7 + flat_k.y * 0.6 + flat_k.x, max(fwidth(nz.y) * 1.4, 0.03));
+		float lies = snow_lies(cold, nz.y * 0.7 + flat_k.y * 0.6 + flat_k.x, max(fwidth(nz.y) * 1.4, 0.03));
 		if (lies > 0.0) c = mix(c, snow_look(ground, place.xz * TILE, shade.w, flat_k.y, flat_k.z), lies);
 	}
 	float sun = (shade.w < 3.4 ? sun_soft(shade_map, shade.xy, place.y, 0.1) : sun_at(shade_map, shade.xy, place.y, 0.1));

@@ -17,6 +17,7 @@ varying vec3 w;
 varying vec4 way; // глубина, метров до кромки, расстояние до глаз, туман
 varying float gone; // больше нуля - здесь уже рисует ближняя плитка
 varying float swell; // свет на склоне волны: больше единицы - гребень к солнцу
+varying float rim; // край ближней воды: здесь она становится такой же, как дальняя
 
 float wave(vec2 p, float t) {
 	return sin(p.x * 0.18 + t * 1.1) * 0.5 + sin(p.y * 0.23 - t * 0.9 + p.x * 0.07) * 0.35 + sin((p.x + p.y) * 0.41 + t * 1.7) * 0.15;
@@ -33,8 +34,10 @@ void vertex() {
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	gone = 0.0;
 	swell = 1.0;
+	rim = 0.0;
 	if (near_tile > 0.5) {
 		float edge = clamp(min(min(w.x - hole.x, hole.z - w.x), min(w.z - hole.y, hole.w - w.z)) / 14.0, 0.0, 1.0);
+		rim = 1.0 - edge;
 		VERTEX.y += wave(w.xz, sea.y) * sea.x * edge * clamp(UV.x * 0.55, 0.03, 1.0) * COLOR.g;
 		// Склон к солнцу светлее, от солнца гуще; гребень чуть просвечивает.
 		swell += (0.16 * wave(w.xz, sea.y) - dot(lean(w.xz, sea.y), sun_dir.xz) * 1.25) * edge * clamp(UV.x * 0.4, 0.0, 1.0) * COLOR.g * min(sea.x * 5.0, 1.0);
@@ -79,10 +82,11 @@ void fragment() {
 		vec3 deep = mix(vec3(0.185, 0.420, 0.610), vec3(0.04, 0.12, 0.34), sea.z);
 		c = mix(light, mid, st(0.1, 2.6, depth));
 		c = mix(c, deep, max(far * 0.85, st(1.5, 9.0, depth) * 0.72));
-		c *= 1.0 + (slow.r - 0.5) * 0.55;
+		c *= 1.0 + (slow.r - 0.5) * 0.30;
 		al = mix(0.60, 0.97, st(0.1, 3.0, depth));
+		al = mix(al, 1.0, max(rim, step(near_tile, 0.7)) * st(0.1, 0.8, depth)); // вдали дно другое: сквозь воду его не видно
 		// Широкие пухлые валы: гребень бирюзовый и светлый, ложбина гуще. Форму даёт сама волна, без выборок.
-		float top = (swell - 1.0) * 3.6 + (slow.g - 0.5) * 1.1;
+		float top = (swell - 1.0) * 3.6 + (slow.g - 0.5) * 0.7;
 		float open = clamp((shore - 0.9) * 0.35, 0.0, 1.0);
 		c = mix(c, light * vec3(0.86, 1.0, 1.0), 0.38 * st(0.05, 0.75, top) * open * (1.0 - far * 0.6));
 		c *= 1.0 - 0.15 * st(0.0, -0.8, top) * open;

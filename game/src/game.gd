@@ -147,7 +147,7 @@ func _process(dt: float) -> void:
 	if _load:
 		var k := G.terrain.progress()
 		_bar.value = k
-		if k >= 1.0 and G.flora._queue.is_empty():
+		if Quarter.warm(6000) and k >= 1.0 and G.flora._queue.is_empty():
 			_begin()
 		return
 	Options.tune(dt)
@@ -363,6 +363,7 @@ func dispose() -> void:
 		G.terrain._want.clear()
 		G.terrain._again.clear()
 		await get_tree().process_frame
+	G.terrain.set_process(false)  # иначе за оставшиеся кадры земля найдёт себе новую работу, и та доживёт до разобранного мира
 	G.finish_jobs()
 	await get_tree().process_frame
 	await get_tree().process_frame

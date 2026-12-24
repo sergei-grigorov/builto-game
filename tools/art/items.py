@@ -690,7 +690,7 @@ def items():
     m = vessel([(0, 0.05), (0.02, 0.075), (0.045, 0.06)], clay, fill=0xD9A640, fill_y=0.9)
     m.tube([[0.06, 0.035, 0], [0.105, 0.052, 0]], [0.018, 0.010], 6, clay, caps=DARK)
     o["lamp"] = m
-    o["hook"] = Plump(1).tube([[0, 0.10, 0], [0, 0.04, 0], [0.012, 0.015, 0], [0.035, 0.015, 0], [0.045, 0.04, 0]], [0.004, 0.004, 0.004, 0.0035, 0.001], 5, METAL["iron"])
+    o["fishhook"] = Plump(1).tube([[0, 0.10, 0], [0, 0.04, 0], [0.012, 0.015, 0], [0.035, 0.015, 0], [0.045, 0.04, 0]], [0.004, 0.004, 0.004, 0.0035, 0.001], 5, METAL["iron"])
     o["map"] = Plump(1).tube([[-0.13, 0.03, 0], [0.13, 0.03, 0]], 0.028, 10, 0xE9D9AE, caps=0xC9B586)
     lash(o["map"], [0, 0.03, 0], [1, 0, 0], 0.031, 0.02, 2)
     o["book"], o["book_red"] = book(0x3F6A8A), book(0x9A3A30)
@@ -808,6 +808,7 @@ class Soft(Mesh):
     def turned(self, at, prof, col, n=12, kind=0, R=None):
         """Точёное тело: prof - (радиус, высота) снизу вверх, нормали гладкие."""
         q = np.asarray(prof, float)
+        n = round(n * self.FINE)
         th = np.arange(n) * 2 * np.pi / n
         V = np.concatenate([np.stack([np.cos(th) * r, np.full(n, y), -np.sin(th) * r], 1) for r, y in q])
         F = [f for i in range(len(q) - 1) for j in range(n) for f in ([i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n], [i * n + j, (i + 1) * n + (j + 1) % n, (i + 1) * n + j])]
@@ -1393,7 +1394,8 @@ def coat(cols, pitch, step, thick, kind, seed, across=4, rows=2):
             V, N = [], []
             for z, lift, k, (ny, nz) in ((z0, -0.030, 1.0, (1.0, 0.0)), (z1 - 0.060, 0.030, 1.0, (1.0, 0.18)), (z1 - 0.014, 0.024, 0.80, (0.80, 0.75)), (z1, 0.012, 0.10, (0.18, 1.0))):
                 for x, h, nx in ((a, 0.16, -0.95), (a + e, 1.0, -0.34), (b - e, 1.0, 0.34), (b, 0.16, 0.95)):
-                    V.append([x + (0.014 if k < 0.5 else 0) * np.sign(-nx) * (abs(nx) > 0.5), up + lift + thick * h * k, z])
+                    # Бока и нижний край уходят в саму крышу: иначе у торца и свеса под дощечкой просвечивает небо.
+                    V.append([x + (0.014 if k < 0.5 else 0) * np.sign(-nx) * (abs(nx) > 0.5), up + lift + thick * h * k if h > 0.5 and k > 0.5 else -0.02, z])
                     N.append([nx * (0.6 if k < 0.5 else 1), ny * (0.5 if abs(nx) > 0.5 else 1), nz])
             F = [f for i in range(3) for j in range(3) for f in ([i * 4 + j, i * 4 + j + 5, i * 4 + j + 1], [i * 4 + j, i * 4 + j + 4, i * 4 + j + 5])]
             N = np.array(N) / np.linalg.norm(N, axis=1, keepdims=True)
@@ -1418,7 +1420,43 @@ def coat_low(cols, pitch, step, thick, seed, across=4, rows=2, whole=False):
             N = np.array([[-k, 1, 0], [k, 1, 0], [k, 1, 0.25], [-k, 1, 0.25], [-k, 0.35, 1], [k, 0.35, 1], [k, -0.1, 1], [-k, -0.1, 1]], float)
             c = hx(cols[int(g.integers(len(cols)))]) * g.uniform(0.92, 1.08)
             m.add(V, [[0, 2, 1], [0, 3, 2], [4, 6, 5], [4, 7, 6]], np.vstack([np.tile(c, (6, 1)), np.tile(c * 0.72, (2, 1))]), N, kind=0.3)  # 0,3 - плоское издали: блик слабее
+    # Бока лоскута закрыты: иначе с торца крыши под каждым рядом просвечивает небо, и край выходит гребёнкой.
+    c, y = hx(cols[0]) * 0.86, thick - 0.012
+    for x, k in ((-W / 2, -1), (W / 2, 1)):
+        m.add([[x, -0.02, -D / 2], [x, -0.02, D / 2 + 0.07], [x, y, D / 2 + 0.07], [x, y, -D / 2]], [[0, 1, 2], [0, 2, 3]] if k < 0 else [[0, 2, 1], [0, 3, 2]], c, np.tile([k, 0.3, 0.0], (4, 1)), kind=0.3)
     m.open = 0.9
+    return m
+
+
+def arc():
+    """Выпуклая облицовка грани маяка: восьмая часть круга радиусом 1 наверху и 1,08 внизу, высотой 1, лицом в +z. Начало - на оси башни."""
+    m = Soft(1)
+    a = np.linspace(-1, 1, 7) * np.pi / 8
+    V = np.vstack([np.stack([np.sin(a) * r, np.full(7, y), np.cos(a) * r], 1) for r, y in ((1.08, -0.5), (1.0, 0.5))])
+    N = np.tile(np.stack([np.sin(a), np.full(7, 0.05), np.cos(a)], 1), (2, 1))
+    m.add(V, [f for i in range(6) for f in ([i, i + 1, i + 8], [i, i + 8, i + 7])], hx(0xF3E6CC), N, kind=30)
+    m.open = 1.0
+    return m
+
+
+def wares(no, wide=2.5, many=3):
+    """Прилавок торговой палатки: доски спереди и корзины с товаром. Начало - середина верха прилавка wide на 0,7 м, покупатель с -z."""
+    m = Soft(31 + no)
+    g = m.rng
+    n = round(wide / 0.357)
+    for i in range(n):
+        m.box([(i - (n - 1) / 2) * wide / n, -0.40, -0.385], [wide / n + 0.012, 0.86, 0.055], (0xCB935A, 0xD6A067, 0xC0874F)[(i * 2 + no) % 3], bev=0.2, kind=18)
+    m.box([0, 0.012, -0.372], [wide + 0.08, 0.085, 0.11], 0xB87C46, bev=0.3, kind=12)
+    rows = ((0x8CC04B, 0xF0913A, 0xE0483A), (0xF2CB3F, 0x8A5BA8, 0xA9C94E), (0xC99A5C, 0xEB8A2E, 0x74AE57))[no]
+    for b in range(many):
+        x = (b - (many - 1) / 2) * 0.80 + g.uniform(-0.03, 0.03)
+        m.turned([x, 0.03, 0.02], [(0.0, 0.012), (0.20, 0.0), (0.275, 0.055), (0.315, 0.135), (0.300, 0.158), (0.275, 0.135), (0.0, 0.115)], 0xC08546, 14)
+        m.turned([x, 0.03, 0.02], [(0.300, 0.085), (0.318, 0.100), (0.312, 0.118)], 0x9C6733, 14)
+        for r, y, n, a0 in ((0.185, 0.185, 7, 0.0), (0.0, 0.200, 1, 0.0), (0.095, 0.290, 3, 0.5)):
+            for i in range(n):
+                a, q = a0 + i * 2 * np.pi / n, 0.078 * g.uniform(0.94, 1.08)
+                m.turned([x + math.cos(a) * r, y - q * 0.9, 0.02 + math.sin(a) * r], [(0.0, 0.0), (q * 0.75, q * 0.30), (q, q * 0.92), (q * 0.72, q * 1.58), (0.0, q * 1.78)], rows[b], 7)
+    m.open = 0.5
     return m
 
 
@@ -1484,8 +1522,11 @@ def course(seed):
     return m
 
 
-def cobble(seed=1):
-    """Булыжная мостовая: 1,8 на 1,8 м, пухлые камни вразбежку, верх в +y. Четырнадцать граней на камень."""
+GROUT = 0x94877A  # земля между булыжниками
+
+
+def cobble(fine=True, seed=1):
+    """Булыжная мостовая: 1,8 на 1,8 м, пухлые камни вразбежку, верх в +y. Вблизи камень окатанный, тридцать граней, дальше - четырнадцать."""
     m = Soft(seed)
     n, L = 4, 1.8
     c = L / n
@@ -1494,21 +1535,42 @@ def cobble(seed=1):
             x, z = -L / 2 + (j + 0.5 + 0.5 * (i % 2)) * c, -L / 2 + (i + 0.5) * c
             x = x - L if x > L / 2 - 0.02 else x
             x, z = x + m.rng.uniform(-0.015, 0.015), z + m.rng.uniform(-0.012, 0.012)
-            h, w, d, g, e = 0.082 + m.rng.uniform(-0.010, 0.014), c * m.rng.uniform(0.480, 0.498), c * 0.485, c * 0.25, c * 0.28
-            V, N = [], []
-            for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1)):
-                V.append([x + sx * (w - g), h, z + sz * (d - g)])
-                N.append([sx * 0.62, 1.0, sz * 0.62])
-            for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1)):
-                for dx, dz in (((0, e), (e, 0)) if sx != sz else ((e, 0), (0, e))):
-                    V.append([x + sx * (w - dx), 0.0, z + sz * (d - dz)])
-                    N.append([sx * (0.6 if dx else 1.0), 0.42, sz * (0.6 if dz else 1.0)])
-            F = [[0, 1, 2], [0, 2, 3]] + [[i_, 4 + i_ * 2, 5 + i_ * 2] for i_ in range(4)] + [f for i_ in range(4) for f in ([i_, 5 + i_ * 2, 4 + (i_ * 2 + 2) % 8], [i_, 4 + (i_ * 2 + 2) % 8, (i_ + 1) % 4])]
+            h, w, d, g, e = 0.082 + m.rng.uniform(-0.010, 0.014), c * m.rng.uniform(0.500, 0.520), c * 0.510, c * 0.25, c * 0.24
+            if fine:
+                K = 10
+                a = (np.arange(K) + 0.5) * 2 * np.pi / K
+                X, Z = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** 0.78, np.sign(np.sin(a)) * np.abs(np.sin(a)) ** 0.78  # между кругом и квадратом
+                O = np.stack([X / w, np.zeros(K), Z / d], 1)
+                O /= np.linalg.norm(O, axis=1, keepdims=True)
+                V = np.vstack([[[x, h, z]], np.stack([x + X * w * 0.70, np.full(K, h * 0.80), z + Z * d * 0.70], 1), np.stack([x + X * w * 1.02, np.zeros(K), z + Z * d * 1.02], 1)])
+                N = np.vstack([[[0, 1, 0]], O * 0.62 + [0, 1, 0], O + [0, 0.35, 0]])
+                F = [f for k in range(K) for f in ([0, 1 + (k + 1) % K, 1 + k], [1 + k, 1 + (k + 1) % K, 1 + K + (k + 1) % K], [1 + k, 1 + K + (k + 1) % K, 1 + K + k])]
+                tone = np.r_[[1.0], np.full(K, 1.0), np.full(K, 0.86)][:, None]
+            else:
+                V, N = [], []
+                for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1)):
+                    V.append([x + sx * (w - g), h, z + sz * (d - g)])
+                    N.append([sx * 0.62, 1.0, sz * 0.62])
+                for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1)):
+                    for dx, dz in (((0, e), (e, 0)) if sx != sz else ((e, 0), (0, e))):
+                        V.append([x + sx * (w - dx), 0.0, z + sz * (d - dz)])
+                        N.append([sx * (0.6 if dx else 1.0), 0.42, sz * (0.6 if dz else 1.0)])
+                F = [[0, 1, 2], [0, 2, 3]] + [[k, 4 + k * 2, 5 + k * 2] for k in range(4)] + [f for k in range(4) for f in ([k, 5 + k * 2, 4 + (k * 2 + 2) % 8], [k, 4 + (k * 2 + 2) % 8, (k + 1) % 4])]
+                tone = np.where(np.arange(12)[:, None] < 4, 1.0, 0.86)
             N = np.array(N)
-            m.add(V, F, np.where(np.arange(12)[:, None] < 4, 1.0, 0.86) * hx(ROCKS[int(m.rng.integers(4))]) * m.rng.uniform(0.94, 1.06), N / np.linalg.norm(N, axis=1, keepdims=True), kind=13)
+            m.add(V, F, tone * hx(ROCKS[int(m.rng.integers(4))]) * m.rng.uniform(0.94, 1.06), N / np.linalg.norm(N, axis=1, keepdims=True), kind=13)
     q = L / 2
-    m.add([[-q, 0.006, q], [q, 0.006, q], [q, 0.006, -q], [-q, 0.006, -q]], [[0, 1, 2], [0, 2, 3]], hx(0xB09E84), np.tile([0, 1.0, 0], (4, 1)), kind=13)
+    m.add([[-q, 0.006, q], [q, 0.006, q], [q, 0.006, -q], [-q, 0.006, -q]], [[0, 1, 2], [0, 2, 3]], hx(GROUT), np.tile([0, 1.0, 0], (4, 1)), kind=13)
     m.fade = (1, 0.010, 0.62)
+    return m
+
+
+def cobble_flat():
+    """Та же мостовая для дали: один лист с рисунком камней (ground.py, cobbles), камни стоят на тех же местах."""
+    m = Soft(1)
+    q = 0.9
+    m.add([[-q, 0.05, q], [q, 0.05, q], [q, 0.05, -q], [-q, 0.05, -q]], [[0, 1, 2], [0, 2, 3]], np.mean([hx(c) for c in ROCKS], 0), np.tile([0, 1.0, 0], (4, 1)), kind=31)
+    m.open = 1.0
     return m
 
 
@@ -1676,7 +1738,7 @@ def parts():
     o["p_adobe"] = slab([0.4, 0.2, 0.2], 0xD0A46C, 1, 0.13)
     o["p_ice"] = slab([0.5, 0.3, 0.3], 0xC6E2EE, bev=0.08)
     o["p_ashlar"] = grained(slab([1.2, 0.6, 0.4], 0xC2B9AB, bev=0.05), 28)
-    o["p_plaster"] = grained(slab([1.2, 0.6, 0.3], 0xF3E6CC, bev=0.03, var=0.0), 30)
+    o["p_plaster"] = grained(slab([1.2, 0.6, 0.3], 0xF3E6CC, bev=0, var=0.0), 30)  # без фаски: соседние куски стены сходятся без щели
     # Кровля сама по себе - ровная плита с рисунком рядов; вблизи поверх неё ложатся лоскуты (coat), см. Build.coat.
     o["p_thatch"] = grained(slab([1, 0.14, 1], 0xDDA94E, bev=0.16, var=0.02), 29)
     o["p_tiles"] = grained(slab([1, 0.12, 1], 0xD0603A, bev=0.16, var=0.02), 29)
@@ -1686,9 +1748,12 @@ def parts():
     for k, c, a, b in (("p_shake", (0xD9A24A, 0xE8B95F, 0xC98F3C, 0xE0AC50, 0xD59A42), 0.42, 0.095), ("p_shake_brown", (0xC98A4B, 0xDA9C5C, 0xB5763B, 0xD09250), 0.42, 0.095), ("p_tile", (0xD0603A, 0xDC7048, 0xC25432, 0xD5683F), 0.45, 0.115)):
         w = 0.45 if k == "p_tile" else 0.43
         o[k + "_l"], o[k + "_r"] = coat_low(c, w, a, b, 21), coat_low(c, w, a, b, 5, whole=True)
+    o["p_arc"] = arc()
+    o["p_wares0"], o["p_wares1"], o["p_wares2"] = wares(0), wares(1), wares(2)
+    o["p_wares3"], o["p_wares4"], o["p_wares5"] = wares(0, 1.75, 2), wares(1, 1.75, 2), wares(2, 1.75, 2)
     o["p_awn0"], o["p_awn1"], o["p_awn2"] = awning((0xC94F3A, 0xF1E3C6)), awning((0x4F8F8A, 0xF1E3C6)), awning((0xE0A93C, 0xF1E3C6))
     o["p_curb0"], o["p_curb1"], o["p_curb_l"] = curb(0), curb(1), curb_low()
-    o["p_course0"], o["p_course1"], o["p_cobble"], o["p_boards"] = course(0), course(1), cobble(), boards()
+    o["p_course0"], o["p_course1"], o["p_cobble"], o["p_cobble_l"], o["p_cobble_r"], o["p_boards"] = course(0), course(1), cobble(), cobble(False), cobble_flat(), boards()
     o["p_shingle"] = grained(slab([1, 0.10, 1], 0xC98A4B, bev=0.16, var=0.02), 29)
     o["p_cloth"] = slab([1, 0.03, 1], 0xEFE5CC, bev=0.3)
     o["p_metal"] = slab([1, 0.04, 1], 0x8A8F95, bev=0.3)
@@ -1871,7 +1936,9 @@ class Kit(Plump):
         d = np.stack([a[:, 1] + c[:, 1], -a[:, 0] - c[:, 0]], 1)
         d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
         b, n = th * bev, len(p)
-        ins = p - d * b
+        # У острия фаска не шире самого острия: иначе края перехлёстываются и кончик выходит обрубком.
+        away = np.where(d @ d.T < -0.2, np.linalg.norm(p[:, None] - p[None], axis=2), np.inf).min(1)
+        ins = p - d * np.minimum(b, away * 0.42)[:, None]
         V = np.vstack([np.c_[ins, np.full(n, th / 2)], np.c_[p, np.full(n, th / 2 - b)], np.c_[p, np.full(n, b - th / 2)], np.c_[ins, np.full(n, -th / 2)]])
         N = np.vstack([np.c_[d * 0.45, np.ones(n)], np.c_[d, np.full(n, 0.35)], np.c_[d, np.full(n, -0.35)], np.c_[d * 0.45, -np.ones(n)]])
         F = [f for r in range(3) for i in range(n) for f in ([r * n + i, (r + 1) * n + i, (r + 1) * n + (i + 1) % n], [r * n + i, (r + 1) * n + (i + 1) % n, r * n + (i + 1) % n])]
@@ -1889,6 +1956,7 @@ class Kit(Plump):
 
     def limbs(self, pts, rad, col, n=8, kind=0, k=None, sq=1.0):
         """Гладкая кишка по точкам, концы закрыты куполом: последнее кольцо сходится в точку."""
+        n = round(n * self.FINE) if n > 7 else n
         pts, rad = np.asarray(pts, float), list(np.broadcast_to(np.asarray(rad, float), (len(pts),)))
         a, b = pts[0] - pts[1], pts[-1] - pts[-2]
         pts = np.vstack([pts[0] + a / (np.linalg.norm(a) + 1e-9) * rad[0] * 0.35, pts, pts[-1] + b / (np.linalg.norm(b) + 1e-9) * rad[-1] * 0.35])
@@ -1899,6 +1967,7 @@ class Kit(Plump):
 
     def ring(self, c, r, th, col, n=12, m=5, R=None, k=None, kind=0):
         """Бублик вокруг y: виток обвязки, край, обруч."""
+        n = round(n * self.FINE)
         a, b = np.arange(n) * 2 * np.pi / n, np.arange(m) * 2 * np.pi / m
         O = np.stack([np.cos(a), a * 0, -np.sin(a)], 1)
         N = (O[:, None] * np.cos(b)[None, :, None] + np.array([0, 1.0, 0]) * np.sin(b)[None, :, None]).reshape(-1, 3)
@@ -1930,6 +1999,18 @@ class Kit(Plump):
             if c not in keep:
                 t[i] = 0.0
         return self.turn(np.eye(3), s, t)
+
+
+def path(pts, fine=4):
+    """Плавная линия через точки."""
+    p = np.asarray(pts, float)
+    q = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])
+    out = []
+    for i in range(1, len(q) - 2):
+        a, b, c, d = q[i - 1 : i + 3]
+        for t in np.arange(fine) / fine:
+            out.append(b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))))
+    return np.array([*out, p[-1]])
 
 
 def craft(kind, metal, old):
@@ -1991,8 +2072,8 @@ def craft(kind, metal, old):
         k.wrap(0.79, 3, 0.026, 0.010)
     elif kind == "sickle":
         k.limbs([[0, -0.13, 0], [0, -0.122, 0], [0, -0.06, 0], [0, 0.03, 0]], [0.017, 0.027, 0.023, 0.025], Kit.HAFT, 9, 25)
-        a = np.linspace(-0.15, 2.75, 9)
-        w = np.array([0.014, 0.019, 0.022, 0.024, 0.024, 0.021, 0.017, 0.011, 0.003])
+        a = np.linspace(-0.15, 2.75, 13)
+        w = np.interp(np.linspace(0, 1, 13), np.linspace(0, 1, 9), [0.014, 0.019, 0.022, 0.024, 0.024, 0.021, 0.017, 0.011, 0.002])
         O = np.c_[0.115 - 0.125 * np.cos(a), 0.05 + 0.155 * np.sin(a)]
         d = np.c_[-np.cos(a), np.sin(a)]
         k.plate(np.vstack([O + d * w[:, None] * 0.3, (O - d * w[:, None] * 1.7)[::-1]]), 0.022, e if metal != "stone" else c, g, 0.4)
@@ -2004,6 +2085,8 @@ def craft(kind, metal, old):
 
 def boulder(m, c, r, col, seed=1, n=10, rows=6, cuts=7, k=0.55, kind=0):
     """Валун набора: шар с мягко срезанными боками, гладкий."""
+    if n > 8:
+        n, rows = round(n * m.FINE), round(rows * m.FINE)
     g = np.random.default_rng(seed)
     D = g.normal(size=(cuts, 3))
     D /= np.linalg.norm(D, axis=1, keepdims=True)
@@ -2087,7 +2170,7 @@ def stuff(o):
     n["musket"] = m.turn(BACK).fit(o["musket"], "yz")
     # Факел: светлая рукоять, тёмная пакля под обвязкой.
     m = Kit(1).haft(-0.25, 0.22)
-    m.turned([0, 0.19, 0], [(0.026, 0.0), (0.052, 0.012), (0.058, 0.06), (0.054, 0.115), (0.030, 0.135), (0.0, 0.138)], 0x6B4A33, 10)
+    m.turned([0, 0.19, 0], path([(0.026, 0.0), (0.052, 0.012), (0.058, 0.06), (0.054, 0.108), (0.032, 0.134), (0.0, 0.140)], 2), 0x6B4A33, 13)
     m.wrap(0.205, 3, 0.056, 0.012, 0x8A6A48)
     n["torch"] = m.fit(o["torch"], "y")
     # Рулон ткани, бухта, слитки, монеты, кирпич, камни.
@@ -2192,16 +2275,16 @@ def stuff(o):
     for k, glow in (("lantern", 0xFFDF93),):
         m = Kit(2)
         BR = 0xB98A3E
-        m.turned([0, 0, 0], [(0.105, 0.0), (0.118, 0.012), (0.118, 0.034), (0.085, 0.052), (0.0, 0.052)], BR, 12, 16)
-        m.turned([0, 0, 0], [(0.045, 0.05), (0.088, 0.075), (0.100, 0.135), (0.088, 0.20), (0.050, 0.225)], glow, 12, 0)
+        m.turned([0, 0, 0], [(0.105, 0.0), (0.118, 0.012), (0.118, 0.034), (0.085, 0.052), (0.0, 0.052)], BR, 14, 16)
+        m.turned([0, 0, 0], path([(0.045, 0.05), (0.088, 0.075), (0.100, 0.135), (0.088, 0.20), (0.050, 0.225)], 2), glow, 14, 0)
         m.dark(len(m.P) - 1, 1.0)
-        m.turned([0, 0, 0], [(0.095, 0.215), (0.112, 0.222), (0.106, 0.245), (0.058, 0.285), (0.0, 0.302)], BR, 12, 16)
+        m.turned([0, 0, 0], [(0.095, 0.215), (0.112, 0.220), (0.114, 0.232), (0.105, 0.249), (0.084, 0.271), (0.056, 0.288), (0.028, 0.298), (0.0, 0.301)], BR, 14, 16)
         for i in range(4):
             a = math.pi * 0.25 + i * math.pi * 0.5
             q = [0.104 + 0.010 * math.sin((y - 0.03) / 0.20 * math.pi) for y in (0.03, 0.13, 0.23)]
-            m.tube([[math.cos(a) * r, y, math.sin(a) * r] for r, y in zip(q, (0.03, 0.13, 0.23))], 0.010, 5, BR, kind=16)
-        a = np.linspace(0, np.pi, 7)
-        m.tube(np.c_[np.cos(a) * 0.070, 0.285 + np.sin(a) * 0.085, a * 0], 0.009, 5, IRON, kind=16)
+            m.tube([[math.cos(a) * r, y, math.sin(a) * r] for r, y in zip(q, (0.03, 0.13, 0.23))], 0.010, 7, BR, kind=16)
+        a = np.linspace(0, np.pi, 11)
+        m.tube(np.c_[np.cos(a) * 0.070, 0.285 + np.sin(a) * 0.085, a * 0], 0.009, 7, IRON, kind=16)
         n[k] = m.fit(o[k])
     return n
 
@@ -2210,12 +2293,13 @@ def fishy(back, belly, fin, tall=1.0):
     """Рыба набора: вдоль x, голова слева, лежит на боку."""
     m = Kit(5)
     prof = [(0.030, -0.225), (0.062, -0.17), (0.086, -0.08), (0.082, 0.02), (0.055, 0.11), (0.028, 0.17), (0.022, 0.20)]
+    prof, n = path(prof, 2), 16
     b, c = hx(back), hx(belly)
-    j = np.arange(12) * 2 * np.pi / 12
-    V = np.vstack([[[-0.235, 0, 0]], *[np.c_[np.full(12, x), np.cos(j) * r * 0.62, np.sin(j) * r * tall] for r, x in prof], [[0.205, 0, 0]]])
+    j = np.arange(n) * 2 * np.pi / n
+    V = np.vstack([[[-0.235, 0, 0]], *[np.c_[np.full(n, x), np.cos(j) * r * 0.62, np.sin(j) * r * tall] for r, x in prof], [[0.205, 0, 0]]])
     e = len(V) - 1
-    F = [[0, 1 + q, 1 + (q + 1) % 12] for q in range(12)] + [[e, e - 12 + (q + 1) % 12, e - 12 + q] for q in range(12)]
-    F += [f for i in range(len(prof) - 1) for q in range(12) for f in ([1 + i * 12 + q, 13 + i * 12 + q, 13 + i * 12 + (q + 1) % 12], [1 + i * 12 + q, 13 + i * 12 + (q + 1) % 12, 1 + i * 12 + (q + 1) % 12])]
+    F = [[0, 1 + q, 1 + (q + 1) % n] for q in range(n)] + [[e, e - n + (q + 1) % n, e - n + q] for q in range(n)]
+    F += [f for i in range(len(prof) - 1) for q in range(n) for f in ([1 + i * n + q, 1 + n + i * n + q, 1 + n + i * n + (q + 1) % n], [1 + i * n + q, 1 + n + i * n + (q + 1) % n, 1 + i * n + (q + 1) % n])]
     T = V[np.array(F[20])]
     if np.cross(T[1] - T[0], T[2] - T[0]) @ (T.mean(0) - [T.mean(0)[0], 0, 0]) < 0:
         F = [f[::-1] for f in F]
@@ -2371,7 +2455,9 @@ def staves(m, prof, n, col, thick):
 
 def build():
     o = items()
+    Kit.FINE = 1.3  # инструмент и вещи в руке - у самых глаз
     n = stuff(o)
+    Kit.FINE = 1.0
     h = homely(o, n)
     o.update(n)
     o.update({k: h.pop(k) for k in list(h) if k in o})

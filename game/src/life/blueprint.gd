@@ -244,7 +244,7 @@ static func tall(mat: String, roof: String, w: float, d: float, h: float, floors
 
 ## От пола до пола.
 static func storey(mat: String, h: float) -> float:
-	return h + (0.12 if float(S[mat][2]) <= 0.0 else 0.0) + 0.20
+	return h + (0.12 if float((S.get(mat, S.log) as Array)[2]) <= 0.0 else 0.0) + 0.20  # чум и юрта в один этаж
 
 
 ## Барак: комнаты в ряд, у каждой семьи своя дверь.
@@ -300,13 +300,21 @@ static func pub(mat: String, roof: String) -> Array:
 	for x: float in [0.75, 2.0, 3.25]:
 		out.append(["beam", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(x, 0.56, 1.1)), Vector3(1.0, 0.12, 0.12), {}])
 	for i in 2:
-		out.append(["plank", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(2.0, 0.31 + i * 0.49, 1.01)), Vector3(2.7, 0.05, 0.47), {}])
+		out.append(["plank", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(2.0, 0.31 + i * 0.49, 1.01)), Vector3(2.7, 0.05, 0.5), {}])
 	out.append(_p("plank", Vector3(2.0, 1.09, 1.08), Vector3(2.86, 0.07, 0.56)))
 	for i in 4:
 		out.append(_p("barrel", Vector3(3.1 - i * 0.72, 0.51, 2.32), Vector3(0.66, 0.9, 0.66), i * 0.8))
 	for x: float in [2.74, 2.02]:
 		out.append(_p("barrel", Vector3(x, 1.41, 2.32), Vector3(0.66, 0.9, 0.66), x))
 	out.append(_p("lantern_wall", Vector3(0.4, 1.95, 2.9 - 0.29), Vector3(0.14, 0.4, 0.26), 0.0, 0.0, {"on": true}))
+	# Люстра: колесо со свечами на двух верёвках под матицей.
+	out.append(_p("beam", Vector3(-0.35, h - 0.12, 0), Vector3(5.6, 0.2, 0.2), PI * 0.5))
+	for s: float in [-1.0, 1.0]:
+		out.append(["beam", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(-0.35, h - 0.40, -0.3 + s * 0.30)), Vector3(0.52, 0.05, 0.05), {"paint": "c9ab74"}])
+	out.append(["wheel", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.35, h - 0.66, -0.3)), Vector3(0.94, 0.94, 0.14), {}])
+	for i in 4:
+		var a := i * PI * 0.5 + PI * 0.25
+		out.append(_p("candle", Vector3(-0.35 + cos(a) * 0.38, h - 0.66 + 0.07 + 0.065, -0.3 + sin(a) * 0.38), Vector3(0.08, 0.13, 0.08), 0.0, 0.0, {"on": true}))
 	out.append(_p("bench", Vector3(-2.4, 0.23, -3.42), Vector3(1.4, 0.46, 0.34)))
 	out.append(_p("barrel", Vector3(2.5, 0.45, -3.42), Vector3(0.66, 0.9, 0.66), 0.4))
 	return out
@@ -430,7 +438,9 @@ static func market() -> Array:
 				var h := 2.3 if z > 0.0 else 1.95
 				out.append(["stick", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(x + a, h * 0.5 - 0.15, z)), Vector3(h + 0.3, 0.10, 0.10), {}])
 		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.23), Vector3(x, 2.16, 0)), Vector3(2.2, 0.05, 1.9), {"paint": ["c94f3a", "e0a93c", "4f8f8a"][i], "awn": [0, 2, 1][i]}])
-		out.append(_p("table", Vector3(x, 0.38, -0.35), Vector3(1.3, 0.76, 0.8)))
+		out.append(_p("plank", Vector3(x, 0.85, -0.45), Vector3(1.75, 0.08, 0.7), 0.0, 0.0, {"wares": 3 + i}))
+		for a: float in [-0.7, 0.7]:
+			out.append(_p("plank", Vector3(x + a, 0.36, -0.45), Vector3(0.6, 0.9, 0.08), PI * 0.5))
 		out.append(_p("barrel" if i != 1 else "chest", Vector3(x + 0.5, 0.45 if i != 1 else 0.33, 0.55), Vector3(0.66, 0.9, 0.66) if i != 1 else Vector3(0.92, 0.66, 0.54)))
 	return out
 
