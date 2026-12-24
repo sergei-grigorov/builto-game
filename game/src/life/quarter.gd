@@ -1402,11 +1402,12 @@ func finished(v: Dictionary) -> void:
 	var ids := []
 	var back := xf(l).affine_inverse()
 	var s := size_of(l[4]) * 0.5
+	var front := s.y + (2.5 if (l[4] as String).ends_with("3") else 1.8)  # у дома в два этажа спереди ещё лестница с перилами
 	for id in G.build.structure.near(Vector3(l[0], float(l[1]) + 2.0, l[2]), 9.0):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.folk > 0 and not p.data.has("lot"):
 			var o := back * p.xf.origin
-			if absf(o.x) < s.x + 0.7 and absf(o.z) < s.y + 1.8:
+			if absf(o.x) < s.x + 0.7 and o.z < s.y + 1.8 and o.z > -front:
 				p.data.lot = "%s:%d" % [v.id, i]
 				ids.append(id)
 	t.real[i] = {"ids": ids, "todo": [], "done": true, "r": s.length() + 1.0}
