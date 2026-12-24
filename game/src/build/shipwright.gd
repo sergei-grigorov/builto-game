@@ -557,10 +557,16 @@ static func _colors(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 			side_top = maxi(side_top if side_top != rows else 0, int(p.data.row))
 	# Верхний ряд на каждом пролёте - светлая кромка.
 	var crown := {}
+	var span := func(p: Build.Piece) -> int: return Yard._segment(s, (float(p.data.at[0]) + float(p.data.at[1])) * 0.5) if int(p.data.side) != 0 else 9999
 	for p: Build.Piece in out:
 		if p.data.get("form", "") == "skin" and int(p.data.row) < 1000:
-			var key := roundi(p.xf.origin.x * 0.7) if int(p.data.side) != 0 else 9999
+			var key: int = span.call(p)
 			crown[key] = maxi(int(crown.get(key, 0)), int(p.data.row))
+	for i in s.stations.size() - 1:
+		# Косое начало бака или юта красят так же, как сам бак: пояс не меняет цвет на стыке.
+		var up := Yard._raise(s, i, 1) if Yard.even(s) else 0.0
+		if up != 0.0 and i != Yard.beak(s):
+			crown[i] = maxi(int(crown.get(i, 0)), int(crown.get(i + (1 if up > 0.0 else -1), 0)))
 	for p: Build.Piece in out:
 		match str(p.data.get("form", "")):
 			"skin":
@@ -568,7 +574,7 @@ static func _colors(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 				var back := int(p.data.side) == 0
 				var aft := back or p.xf.origin.x < -s.len() * 0.36
 				var paint: String = set.low
-				var top := int(crown.get(roundi(p.xf.origin.x * 0.7) if not back else 9999, 0))
+				var top := int(crown.get(span.call(p), 0)) if row < 1000 else 0
 				if row >= 1000:
 					# Полукруглая стенка бака: тёплое дерево и светлая кромка.
 					paint = set.edge if row - 1000 in [0, 1] else set.up
