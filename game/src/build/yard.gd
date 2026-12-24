@@ -84,7 +84,7 @@ static func mast_thick(l: float) -> float:
 
 static func default_data(st: Dictionary) -> Dictionary:
 	if st.id == "keel":
-		return {"form": "keel", "v": 3, "rise": clampf(float(st.get("l", 7.0)) * 0.15, 0.6, 2.6)} if float(st.get("l", 7.0)) > 6.6 else {"form": "keel", "v": 3, "low": true, "rise": 0.62}
+		return {"form": "keel", "v": 4, "rise": clampf(float(st.get("l", 7.0)) * 0.15, 0.6, 2.6)} if float(st.get("l", 7.0)) > 6.6 else {"form": "keel", "v": 4, "low": true, "rise": 0.62}
 	var k := float(st.get("k", 2))
 	return {"form": "rib", "w": rib_half(k), "h": rib_tall(k), "m": lines(9.0, rib_half(k), rib_tall(k), 0).mid, "top": [rib_tall(k), rib_tall(k)], "k": int(k)}
 
@@ -197,12 +197,14 @@ static func _stations(s: Ship) -> void:
 		var at := func(d: float) -> float: return maxf(w * scale * _round(1.0 - d / (L * 0.5), float(q.fore)), 0.12)
 		var up := minf(float(last.top[0]), float(last.top[1])) - float(last.h)
 		var top := [rise * 0.98 + up, rise * 0.98 + up]
-		if low:
-			# У шлюпки борт поднимается к носу ровной дугой, без уступа перед штевнем.
+		if low or even(s):
+			# Борт поднимается к носу ровной дугой, без уступа перед штевнем: иначе по всем поясам шла бы волна.
 			var h0 := float(s.keel.data.get("h", 0.7))
 			for k: Array in [[r, at.call(r), 0.35], [r * 0.40, at.call(r * 0.40), 0.80]]:
-				var h1 := float(design(s, L * 0.5 - float(k[0]), w, h0).h)
-				s.stations.append({"x": L * 0.5 - float(k[0]), "w": float(k[1]), "h": h1, "m": m, "rake": RAKE * float(k[2]), "curl": rise, "top": [h1 + up, h1 + up]})
+				var d := design(s, L * 0.5 - float(k[0]), w, h0)
+				var h1 := float(d.h)
+				# Обвод меняется к штевню постепенно, как у шпангоутов: сразу взятый носовой поджимал низ, и скула перед ним проваливалась.
+				s.stations.append({"x": L * 0.5 - float(k[0]), "w": float(k[1]), "h": h1, "m": d.m if even(s) else m, "rake": RAKE * float(k[2]), "curl": rise, "top": [h1 + up, h1 + up]})
 			s.stations.append({"x": L * 0.5, "w": 0.05, "h": rise, "m": 1.0, "rake": RAKE, "curl": rise, "top": far})
 			return
 		s.stations.append({"x": L * 0.5 - r, "w": at.call(r), "h": rise * 0.97, "m": m, "rake": RAKE * 0.35, "curl": rise, "top": top})
@@ -246,6 +248,11 @@ static func _lean(s: Ship, rise: float) -> void:
 ## Киль нового образца: подковы, круглый нос, транец у любого судна. Заложенные раньше достраиваются по-старому.
 static func modern(s: Ship) -> bool:
 	return int(s.keel.data.get("v", 1)) >= 2
+
+
+## Пояса идут одной линией от кормы до носа, а возвышения набраны поверх отдельными досками. Суда постарше достраиваются по-своему.
+static func even(s: Ship) -> bool:
+	return int(s.keel.data.get("v", 1)) >= 4
 
 
 ## Полуширина у носа долей от наибольшей: a - место от середины судна (0) до штевня (1). Кончается дугой, а не стрелкой.
