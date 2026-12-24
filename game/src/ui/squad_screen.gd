@@ -93,6 +93,8 @@ func _show() -> void:
 		_note.text = "%s. Рук %d, для полного хода нужно %d. %s" % [Hold.note(ship), _s.mates.size(), int(ship.hands()), _s.note()]
 	if not _s.goal.is_empty():
 		_note.text += ". Готовят: %s" % _s.goal_note()
+	if not _s.mine.is_empty():
+		_note.text += ". Шахта: %s" % Mine.note(_s.mine)
 	if _all:
 		_fleet_page()
 		return
@@ -119,6 +121,9 @@ func _show() -> void:
 			return
 		"big":
 			_big()
+			return
+		"mine":
+			_mining()
 			return
 		"bring", "carry":
 			_cargo(_page == "bring")
@@ -276,6 +281,9 @@ func _land_orders(ship: Vehicle) -> void:
 		_show()], ["Из брёвен...", func() -> void:
 		_page = "big"
 		_show()], ["Сажать лес", _order.bind("plant")]])
+	_rows("Шахта", [["Добывать руду...", func() -> void:
+		_page = "mine"
+		_show(), not _s.mine.is_empty()]])
 	_rows("Строить", [["Дом здесь", func() -> void: _lay(_s.lay_house(), "house")], ["Стапель...", func() -> void:
 		_page = "big"
 		_show()], ["Киль под судно...", func() -> void:
@@ -315,6 +323,29 @@ func _making() -> void:
 		go.custom_minimum_size = Vector2(170, 40)
 		h.add_child(go)
 		_box.add_child(h)
+	_back()
+
+
+## Шахта: какую руду и сколько.
+func _mining() -> void:
+	_box.add_child(Kit.wrap("Люди найдут ближайшую жилу, прокопают к ней наклонный ход и поставят крепи. Земля пойдёт в отвал у входа, камень и руда лягут рядом. Лучше искать у скал: железо глубже семи метров, золото глубже двадцати.", 16, Color(Kit.IV, 0.8)))
+	if not _s.mine.is_empty():
+		_box.add_child(Kit.wrap("Сейчас: " + Mine.note(_s.mine), 16))
+		_rows("", [["Бросить шахту", func() -> void:
+			_s.mine = {}
+			_s.order({}, "own" if not _s.camp.is_empty() else "stay", true)
+			_say("Шахту оставили, крепи стоят")]])
+	var n := int(_many.get("ore", 20))
+	var cnt := []
+	for k: int in [10, 20, 40, 80]:
+		cnt.append([str(k), func() -> void:
+			_many.ore = k
+			_show(), k == n])
+	_rows("Сколько руды", cnt)
+	var list := []
+	for id: String in Mine.ORES:
+		list.append([Mine.ORES[id], func() -> void: _say(Mine.start(_s, id, n))])
+	_rows("Что искать", list)
 	_back()
 
 

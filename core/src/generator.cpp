@@ -197,6 +197,12 @@ float Generator::land(float x, float z, float wx, float wz) const {
     const float cut = std::fabs(fbm2(wx / 4300 + 31, wz / 4300, 2, seed_ + 93));
     if (c > -0.30F)
         c = lerp(c, -0.30F, smooth(0.030F, 0.010F, cut) * smooth(1200, 2200, r));
+    // Берег не по линейке: бухточки, мыски и мелкая рябь кромки.
+    const float near = smooth(0.14F, 0.02F, std::fabs(c));
+    if (near > 0)
+        c += near * (0.024F * noise2(x / 135, z / 135, seed_ + 96) +
+                     0.012F * noise2(x / 41, z / 41, seed_ + 97) +
+                     0.0045F * noise2(x / 14, z / 14, seed_ + 98));
     return c;
 }
 
@@ -214,16 +220,23 @@ Column Generator::column(float x, float z) const {
         h = lerp(-38, -10, smooth(-0.60F, -0.12F, cont));
     else if (cont < 0.0F)
         h = lerp(-10, -1.6F, smooth(-0.12F, 0.0F, cont));
-    else if (cont < 0.05F)
+    else if (wide && cont < 0.11F) {
+        // Морской пляж: от воды песок поднимается полого, местами шире, местами уже.
+        const float back = 0.066F + 0.024F * noise2(x / 420, z / 420, seed_ + 99);
+        h = cont < 0.016F ? lerp(-1.6F, 0.12F, cont / 0.016F)
+            : cont < back ? lerp(0.12F, 1.35F, (cont - 0.016F) / (back - 0.016F))
+                          : lerp(1.35F, 3.3F, smooth(back, 0.11F, cont));
+    } else if (cont < 0.05F)
         h = lerp(-1.6F, 3.0F, smooth(0.0F, 0.05F, cont));
     else
-        h = 3.0F + 9.0F * smooth(0.05F, 0.55F, cont);
+        h = wide ? 3.3F + 8.7F * smooth(0.11F, 0.55F, cont)
+                 : 3.0F + 9.0F * smooth(0.05F, 0.55F, cont);
     if (wide && cont < -0.05F) {
         // Отмели: песчаные банки посреди моря, судну с глубоким килем там не пройти.
         const float bank = smooth(0.46F, 0.62F, noise2(wx / 480, wz / 480, seed_ + 94));
         h = lerp(h, -2.0F - 1.2F * noise2(x / 60, z / 60, seed_ + 95), bank);
     }
-    const float land = smooth(0.0F, 0.08F, cont);
+    const float land = wide ? smooth(0.075F, 0.16F, cont) : smooth(0.0F, 0.08F, cont);
     // Климат.
     c.temp = std::clamp(1.5F * fbm2(x / 1300 + 40, z / 1300, 3, seed_ + 5) + 0.05F, -1.0F, 1.0F);
     c.moist = std::clamp(1.5F * fbm2(x / 1100, z / 1100 + 70, 3, seed_ + 6), -1.0F, 1.0F);
@@ -639,6 +652,16 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     s *= std::clamp(deep / 3.2F, 0.75F, 2.1F);
                 if (k == K_PONDWEED)
                     s *= std::clamp((deep - 0.25F) / 1.9F, 0.55F, 1.7F);
+            } else if (version_ > 2 && (c.height < 0.5F || beach(x, z, c) > 0.5F)) {
+                // Пляж: прибой наносит ракушки, гальку, кремень и палки. У самой воды густо, выше реже.
+                const bool fresh = c.river > 0.05F;
+                const float wrack = smooth(1.0F, 0.15F, c.height), line = 0.7F + 0.6F * r(9);
+                pick({{fresh && c.height < 0.5F ? 0.09F : 0.0F, K_REED},
+                      {(fresh ? 0.03F : 0.045F + 0.13F * wrack) * line, K_SHELL},
+                      {(0.045F + 0.10F * wrack) * line, K_PEBBLE},
+                      {(0.020F + 0.035F * wrack) * line, K_FLINT},
+                      {(0.035F + 0.065F * wrack) * line, K_STICK},
+                      {c.temp > 0.15F && c.height > 0.7F ? 0.035F : 0.0F, K_PALM}});
             } else if (c.height < 0.5F ||
                        (version_ > 1 && c.biome != B_BEACH && beach(x, z, c) > 0.5F)) {
                 pick({{c.biome == B_BEACH ? 0.0F

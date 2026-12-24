@@ -537,7 +537,7 @@ func _wind() -> Vector3:
 	var h := get_parent() as Node3D
 	var w := Vehicle.wind_dir() * (2.0 + G.sky.wind * 5.5)
 	if h is Vehicle:
-		w -= (h as Vehicle).linear_velocity
+		w -= (h as Vehicle).linear_velocity * 0.4  # полный учёт хода не дал бы большому судну разогнаться по ветру
 	return h.global_basis.inverse() * w
 
 

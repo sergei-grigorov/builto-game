@@ -22,15 +22,19 @@ func crews() -> Array[Squad]:
 
 func of(v: Vehicle) -> Squad:
 	for s in crews():
-		if s.vessel == v and v != null:
+		if v != null and is_instance_valid(s.vessel) and s.vessel == v:
 			return s
 	return null
 
 
 ## Кто ведёт: судно, на котором игрок, иначе судно основной команды.
 func lead() -> Squad:
-	var me := of(G.player.vehicle if G.player.vehicle else G.player.deck)
-	return me if me else G.folk.crew
+	for v: Variant in [G.player.vehicle, G.player.deck]:
+		if is_instance_valid(v):
+			var me := of(v as Vehicle)
+			if me:
+				return me
+	return G.folk.crew
 
 
 func title(s: Squad) -> String:

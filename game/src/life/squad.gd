@@ -14,7 +14,7 @@ const TRADES: Dictionary = {"cook": "повар", "guard": "охранник", "
 const USE: Dictionary = {"sail": [["rope", "sailcloth", "fiber"], 1.5], "carp": [["plank", "log"], 1.0], "guard": [["arrow", "stick"], 1.0], "gun": [["stone", "gunpowder"], 2.0], "wood": [["stone", "flint"], 1.5], "mine": [["stick", "log"], 1.5], "build": [["plank", "log"], 1.5], "hunt": [["rope", "fiber"], 1.5]}
 # Моряк на берегу занят тем же, чем похожее сухопутное ремесло.
 const LIKE: Dictionary = {"cook": "cook", "carp": "build", "sail": "hunt", "guard": "guard", "gun": "mine", "look": "hunt", "helm": "hunt", "": "hunt"}
-const JOBS: Dictionary = {"follow": "идёт за тобой", "stay": "ждёт на месте", "log": "рубит лес", "plant": "сажает лес", "stone": "добывает камень", "food": "собирает еду", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы", "own": "занят своим ремеслом", "make": "готовит материал", "slip": "строит стапель", "boats": "готовит шлюпки", "load": "грузит судно", "strike": "снимает лагерь", "scrape": "чистит днище"}
+const JOBS: Dictionary = {"follow": "идёт за тобой", "stay": "ждёт на месте", "log": "рубит лес", "plant": "сажает лес", "stone": "добывает камень", "food": "собирает еду", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы", "own": "занят своим ремеслом", "make": "готовит материал", "slip": "строит стапель", "boats": "готовит шлюпки", "load": "грузит судно", "strike": "снимает лагерь", "scrape": "чистит днище", "mine": "копает шахту"}
 const EAT: Array[String] = ["bread", "stew", "meat_cooked", "fish_cooked", "meat_smoked", "fish_smoked", "berries", "carrot", "apple", "potato", "corn", "banana", "mushroom", "coconut"]
 # Что умеют готовить впрок: [из чего, сколько выходит]. Пусто - добывают.
 const CRAFT: Dictionary = {"log": [], "stone": [], "fiber": [], "food": [], "beam": [{"log": 1}, 1], "plank": [{"log": 1}, 6], "stick": [{"log": 1}, 12], "wedge": [{"stick": 1}, 6], "firewood": [{"log": 1}, 6], "rope": [{"fiber": 4}, 1], "cloth": [{"fiber": 6}, 1], "sailcloth": [{"cloth": 2, "rope": 1}, 2], "bale": [{"cloth": 2, "rope": 1}, 1], "arrow": [{"stick": 1, "stone": 1}, 8]}
@@ -30,6 +30,7 @@ var ashore := false  # команда на берегу
 var store: Dictionary = {}  # запас лагеря: вещь -> сколько
 var depot := Vector3.INF
 var site: Dictionary = {}  # стройка: {queue, at} или киль
+var mine: Dictionary = {}  # шахта: что добывают и где ход
 var goal: Dictionary = {}  # что готовят: {id, n, k, l}
 var camp: Dictionary = {}  # лагерь: {at, huts, beds, ids}
 var wedge := false  # шлюпки идут клином
@@ -483,6 +484,8 @@ func work(q: Person, job: String) -> Array:
 			return _loading(q) if vessel else []
 		"scrape":
 			return _scrape(q)
+		"mine":
+			return Mine.work(self, q)
 		"log":
 			return _logs(q)
 		"plant":
@@ -1133,7 +1136,15 @@ func lay_slip(l: float) -> String:
 			r += 2.0
 	if best == Vector3.ZERO:
 		return "До воды дальше семидесяти метров: стапель ставят у берега"
-	site = {"slip": {"at": at, "dir": best, "n": ceili(l * 0.85 / Fittings.SLIP.x) + ceili((far + 5.0) / Fittings.SLIP.x), "done": 0, "last": -1}}
+	# Полозья идут по дну до глубины, где судно всплывёт само.
+	var end := far
+	while end < far + 60.0:
+		var p := at + best * end
+		var w := G.world.water_level(p.x, p.z)
+		if w > -900.0 and w - G.world.top(p.x, p.z) > Fittings.deep_for(l):
+			break
+		end += 1.5
+	site = {"slip": {"at": at, "dir": best, "n": ceili(l * 0.45 / Fittings.SLIP.x) + ceili(end / Fittings.SLIP.x), "done": 0, "last": -1}}
 	depot = at + Vector3(-best.z, 0, best.x) * 4.5
 	depot.y = G.world.top(depot.x, depot.z)
 	return ""
@@ -1681,7 +1692,7 @@ func _to_slip() -> String:
 
 
 func save() -> Dictionary:
-	return {"name": name, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "goal": goal, "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire} if not camp.is_empty() else {}}
+	return {"name": name, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "goal": goal, "mine": mine, "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
@@ -1698,6 +1709,12 @@ func restore(d: Dictionary) -> void:
 	task = d.get("task", "")
 	ashore = d.get("ashore", false)
 	goal = d.get("goal", {})
+	mine = d.get("mine", {})
+	for k: String in ["busy", "prop"]:
+		mine.erase(k)
+	if mine.has("seek") and not mine.has("pts"):
+		mine = {}
+	mine.erase("seek")
 	var c: Dictionary = d.get("camp", {})
 	if not c.is_empty():
 		camp = {"at": G.vec(c.at), "huts": int(c.huts), "fire": c.fire, "ids": []}

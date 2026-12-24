@@ -84,7 +84,7 @@ func run(t: Node, seed_v: int) -> void:
 			if i == 2:
 				await t.sec(0.3)
 				await t.shot("se_pirate")
-			print("      далеко %.0f  скорость %.1f  вода у нас %.2f" % [q.v.global_position.distance_to(ship.global_position), q.v.linear_velocity.length(), ship.water])
+			print("      далеко %.0f  скорость %.1f  вода у нас %.2f  до залпа %.1f" % [q.v.global_position.distance_to(ship.global_position), q.v.linear_velocity.length(), ship.water, q._gun])
 		for r: Dictionary in q.v.bilge.rooms:
 			r.water = float(r.get("room", 60.0))
 		q.v.water = q.v._room

@@ -857,7 +857,9 @@ MeshData World::build_far(float x0, float z0, float size, int res) const {
             gx /= len;
             gz /= len;
             const float ny = 1 / len;
-            out.pos.insert(out.pos.end(), {fl(i) * step, c.height - 0.35F, fl(j) * step});
+            // Дальняя земля чуть ниже ближней, но у воды - вровень: на пологом пляже иначе уезжает кромка.
+            const float sink = 0.05F + 0.30F * smooth(0.8F, 2.6F, std::fabs(c.height));
+            out.pos.insert(out.pos.end(), {fl(i) * step, c.height - sink, fl(j) * step});
             out.nrm.insert(out.nrm.end(), {gx, ny, gz});
             const float x = x0 + fl(i) * step, z = z0 + fl(j) * step;
             Mix q;

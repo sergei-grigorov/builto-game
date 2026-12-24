@@ -36,7 +36,8 @@ func run(t: Node, seed_v: int) -> void:
 				F._finish(v)
 			v.stage = ""
 			F._start_next(v)
-			(v.crew as Crew).begin(v.done[-1])
+			if v.get("crew"):
+				(v.crew as Crew).begin(v.done[-1])
 			if v.done[-1] == kinds[i]:
 				break
 		t.ok(v.done[-1] == kinds[i], "заложили: %s, деталей %d" % [v.done[-1], v.queue.size()])

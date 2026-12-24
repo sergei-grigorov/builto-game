@@ -220,7 +220,7 @@ func _dock(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	G.hud.close()
 	var bad := crew.lay_slip(ship._len)
 	t.ok(bad == "", "стапель: " + bad)
-	crew.store.log = 90
+	crew.store.log = 160
 	crew.order({}, "slip", true)
 	Engine.time_scale = 4.0
 	for i in 60:
@@ -229,6 +229,24 @@ func _dock(t: Node, Y: RefCounted, v: Dictionary) -> void:
 			break
 	Engine.time_scale = 1.0
 	t.ok(crew.can_dock(), "стапель готов")
+	var hang := 0.0
+	var deep := 0.0
+	var tail := Vector3.ZERO
+	for p: Build.Piece in G.build.parts.values():
+		if p.data.get("form", "") == "slipway" and p.folk == 0:
+			for x: float in [-0.5, 0.0, 0.5]:
+				var q := p.xf * Vector3(p.size.x * x, -p.size.y * 0.5, 0)
+				hang = maxf(hang, q.y - G.world.top(q.x, q.z))
+				if -q.y > deep:
+					deep = -q.y
+					tail = q
+	t.ok(hang < 0.45, "полозья на дне: наибольший просвет %.2f м, глубина у конца %.1f м" % [hang, deep])
+	await Y._look(t, tail + Vector3(0, 0.6, 0), (tail - crew.depot).cross(Vector3.UP).normalized() * 7.0 + Vector3(0, 0.6, 0), "or_bed")
+	for p: Build.Piece in G.build.parts.values():
+		if p.data.get("form", "") == "slipway" and p.folk == 0:
+			var h := G.ray(p.xf.origin + Vector3(0, 4, 0), p.xf.origin - Vector3(0, 6, 0), G.LAYER_TERRAIN)
+			print("      секция y %.2f мир %.2f дно %.2f где %s" % [p.xf.origin.y, G.world.top(p.xf.origin.x, p.xf.origin.z), h.position.y if not h.is_empty() else -99.0, str(p.xf.origin.snapped(Vector3.ONE * 0.1))])
+	P.global_position = crew.depot + Vector3(0, 1, 0)
 	print("    ", crew.command("dock"))
 	Engine.time_scale = 2.0
 	for i in 70:

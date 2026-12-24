@@ -52,6 +52,23 @@ static func plan_figure(s: Yard.Ship, id: String) -> Dictionary:
 	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, tip + Vector3(0.10 * k, 0.05, 0)), "size": Vector3(0.9, 1.2, 0.4) * k, "data": {"form": "figure", "kind": id, "keel": s.rid, "k": snappedf(k, 0.01)}, "bad": "", "why": "Носовая фигура на форштевень"}
 
 
+## Дно или земля под точкой: берём нижнюю из соседних, чтобы бугорок не приподнимал полозья.
+static func bed(p: Vector3, from: float) -> float:
+	var y := G.world.surface(p.x, p.z, from)
+	for o: Vector3 in [Vector3(0.6, 0, 0), Vector3(-0.6, 0, 0), Vector3(0, 0, 0.6), Vector3(0, 0, -0.6)]:
+		y = minf(y, G.world.surface(p.x + o.x, p.z + o.z, from) + 0.12)
+	return y
+
+
+## Судно какой длины всплывёт на такой глубине.
+static func floats(deep: float) -> float:
+	return maxf(4.0, (deep - 0.45) / 0.085)
+
+
+static func deep_for(l: float) -> float:
+	return 0.45 + l * 0.085
+
+
 ## Секция стапеля ложится по склону; к готовой секции следующая встаёт торец в торец.
 static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float) -> Dictionary:
 	var at: Vector3 = hit.position
@@ -72,14 +89,18 @@ static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float) -> Dictionary
 		var edge := best.xf.origin + x * side * SLIP.x * 0.5
 		var flat := (x * side * Vector3(1, 0, 1)).normalized()
 		var far := edge + flat * SLIP.x
-		far.y = G.world.surface(far.x, far.z, edge.y + 1.5) + SLIP.y * 0.5 - 0.06
-		# Без ступеньки: наклон меняется плавно, иначе киль застрянет.
-		var was := (x * side).y / maxf(G.flat(x).length(), 0.1)
-		var now := clampf((far.y - edge.y) / SLIP.x, was - 0.14, was + 0.14)
+		far.y = bed(far, edge.y + 1.5) + SLIP.y * 0.5 - 0.06
+		# Дальний торец всегда на грунте, и на берегу, и под водой: секция ложится по дну, а не висит над ним.
+		var now := (far.y - edge.y) / SLIP.x
+		if absf(now) > 0.62:
+			return {"yard": true, "bad": "Дальше дно обрывается: слишком круто" if now < 0.0 else "Слишком круто для стапеля", "xf": Transform3D(Basis.IDENTITY, edge), "size": Vector3.ONE * 0.05}
 		var d := (flat + Vector3(0, now, 0)).normalized()
 		at = edge + d * SLIP.x * 0.5
 		x = d
 		why = "Продолжает стапель, наклон %d°" % int(rad_to_deg(asin(absf(d.y))))
+		var deep := G.water.level(far) - far.y if G.water.level(far) > -900.0 else 0.0
+		if deep > 0.5:
+			why += ". Глубина %s м, всплывёт судно до %d м" % [G.fmt(deep), int(floats(deep))]
 		for id in G.build.structure.near(at, 1.0):
 			var p: Build.Piece = G.build.parts.get(id)
 			if p and p.data.get("form", "") == "slipway" and p.xf.origin.distance_to(at) < 1.6:

@@ -620,7 +620,27 @@ func gather(it: Dictionary) -> void:
 		rebuild_at(it.p)
 	else:
 		give(it, it.p)
-		remove(it, d.get("grow", 4))
+		var days := int(d.get("grow", 4))
+		if d.m in TIDE and G.world.material(it.p - Vector3(0, 0.25, 0)) == 3:
+			# На пляже собранное скоро наносит заново.
+			days = 1 + G.rng.randi() % 2
+			_tide[it.id] = it.p
+		remove(it, days)
+
+
+const TIDE: Array[String] = ["shell", "pebble", "flint", "stick"]
+var _tide: Dictionary = {}  # собранное на пляже: что -> где
+
+
+## Шторм прошёл: берег снова усыпан всем, что принесло море.
+func tide_in() -> void:
+	for id: Variant in _tide:
+		if gone.has(id):
+			gone.erase(id)
+			rebuild_at(_tide[id])
+	if not _tide.is_empty():
+		G.say("Шторм нанёс на берег ракушек, камней и палок")
+	_tide.clear()
 
 
 func has_berries(it: Dictionary) -> bool:

@@ -203,6 +203,8 @@ func _pick_weather() -> void:
 	var c: Dictionary = G.world.column(G.player.global_position.x, G.player.global_position.z) if G.player else {"moist": 0.0, "temp": 0.0}
 	var wet := 0.30 + float(c.moist) * 0.28 + (0.10 if season() == 2 else 0.0)
 	var r := G.rng.randf()
+	if weather == "storm" and G.flora:
+		G.flora.tide_in()
 	if r < wet * 0.30:
 		weather = "storm"
 	elif r < wet:

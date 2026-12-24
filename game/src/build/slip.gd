@@ -24,12 +24,16 @@ static func survey(id: int) -> Dictionary:
 	var rails: Array[int] = []
 	var props: Array[int] = []
 	var ship := false
+	var ribs := 0
+	var keel := false
 	for i in ids:
 		var p: Build.Piece = b.parts.get(i)
 		if p == null or p.folk > 0 or p.data.has("poly"):
 			continue
 		if Shaped.of(p.data) and p.data.form != "slipway":
 			hull[i] = true
+			keel = keel or p.data.form == "keel"
+			ribs += 1 if p.data.form == "rib" else 0
 		elif rail(p):
 			rails.append(i)
 		elif b._grounded(p):
@@ -37,7 +41,8 @@ static func survey(id: int) -> Dictionary:
 		else:
 			hull[i] = true
 			ship = ship or p.fix == "helm"
-	if not ship:
+	# Спустить можно и недостроенное: хватит киля с тремя шпангоутами, остальное - на плаву.
+	if not ship and not (keel and ribs >= 3):
 		return {}
 	var touch := func(i: int) -> bool:
 		for q in b.structure.neighbors(i):

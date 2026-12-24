@@ -163,9 +163,8 @@ func _ship(t: Node, c: Vector3) -> void:
 	t.ok(h.size() == 1 and absf((kp.xf.affine_inverse() * (h[0] as Build.Piece).xf.origin).z) < 0.02, "штурвал по оси")
 	if h.is_empty():
 		return
-	Vehicle.launch(h[0])
+	var v: Vehicle = Y.lift(h[0])
 	await t.sec(1.0)
-	var v: Vehicle = G.game.vehicles.get_child(-1)
 	print("    катится ", v.hauling, " вода ", v.water_near(300.0), " осадка ", v.draft())
 	# К берегу поближе.
 	if not v.hauling:

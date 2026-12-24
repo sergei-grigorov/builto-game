@@ -214,7 +214,7 @@ func _take(p: Build.Piece, local: Transform3D) -> Build.Piece:
 func _init() -> void:
 	collision_layer = G.LAYER_VEHICLE
 	collision_mask = G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
-	linear_damp = 0.05
+	linear_damp = 0.05  # у судна с килем - ноль: воду считаем сами
 	angular_damp = 0.5
 	contact_monitor = true
 	max_contacts_reported = 6
@@ -658,6 +658,7 @@ func _measure() -> void:
 				_rudder = p
 			"keel":
 				_keeled = true
+				linear_damp = 0.0
 			"ballast":
 				_stones += w
 		if p.item == "ladder":

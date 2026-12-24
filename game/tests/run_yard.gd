@@ -131,7 +131,7 @@ func run(t: Node, seed_v: int) -> void:
 	for p: Build.Piece in G.build.parts.values():
 		if p.folk == 0:
 			parts += 1
-	Vehicle.launch(kp)
+	lift(kp)
 	await t.sec(1.0)
 	var v: Vehicle = G.game.vehicles.get_child(G.game.vehicles.get_child_count() - 1) if G.game.vehicles.get_child_count() else null
 	t.ok(v != null and v.parts.size() >= parts - 1, "судно собрано: деталей %d из %d" % [v.parts.size() if v else 0, parts])
@@ -247,7 +247,7 @@ func _flat(t: Node) -> Vector3:
 		for k in 12:
 			var e := q + Vector3(cos(k * TAU / 12.0), 0, sin(k * TAU / 12.0)) * 6.0
 			bad = maxf(bad, absf(G.world.height(e.x, e.z) - h))
-		if bad < 0.7:
+		if bad < 0.22:
 			home = Vector3(q.x, h, q.z)
 			break
 	await t.put(home + Vector3(0, 1.0, 0))
@@ -273,3 +273,11 @@ func _sea() -> Vector3:
 			if ok:
 				return Vector3(p.x, 0, p.z)
 	return Vector3.ZERO
+
+
+## Готовый корпус сразу в судно, без стапеля.
+func lift(q: Build.Piece) -> Vehicle:
+	var ids: Array[int] = []
+	for id in G.build.structure.cluster(q.id, 6000):
+		ids.append(id)
+	return Vehicle.from_pieces(ids, null)
