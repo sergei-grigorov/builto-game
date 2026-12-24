@@ -2873,3 +2873,52 @@ Drei Morde in einem Dorf oder eine Flucht nach einem Mord, und du wirst zum Tode
 In der Taverne einer Stadt kannst du trinken, essen, Neues hören, alle einladen und übernachten. Vier Krüge hintereinander, und du wachst in der Ausnüchterungszelle auf.
 Streifen
 Vergoldung
+Hecklaterne
+Ankerlaterne
+Deckslaterne
+Kajütenlampe
+Blechlaterne
+Ölschale
+Kerzenhalter
+Kerzenleuchter
+Wandleuchter
+Radleuchter
+Kronleuchter
+Straßenlaterne
+Feuerkorb
+Kürbislaterne
+Kette
+Zu niedrig: hier hängt nichts
+Aufhängen
+An den Haken hängen
+An den Ast hängen
+Befestigen
+An die Wand nageln
+Hängt unter Decke, Balken oder Rah
+Kommt an Wand oder Bordwand
+Steht auf ebenem Grund
+Anders: 
+Aufhängung: %s m
+Tiefer hängen braucht ein Seil oder eine Kette
+: ausgebrannt
+Nichts zu verbrennen: erst nachfüllen
+Tiefer
+Höher
+Anstoßen
+Bordwand-Erhöhung aus eigener Planke: Anfang schräg geschnitten, Ende auf dem Spant
+Leuchtet lange und trotzt dem Regen. Hängt an Wand, Balken, Rah und Ast.
+Die größte: weithin sichtbar. Kommt ans Heck oder an die Wand.
+Für den Ankerplatz. Hängt überall.
+Fenster aus Horn: unzerbrechlich. Hängt überall.
+Hängt im Ring und bleibt gerade, wie sehr das Schiff auch krängt.
+Kerze hinter Lochblech: kein Wind bläst sie aus.
+Ein Docht im Fett, einfacher geht es nicht.
+Steht auf dem Tisch.
+Drei Kerzen. Steht auf dem Tisch.
+Zwei Kerzen, wird an die Wand genagelt.
+Sechs Kerzen. Hängt unter Balken oder Decke.
+Sechs Kerzen an einer Kette unter die Decke.
+Steht auf der Straße.
+Ein Korb voll Glut. Brennt mit Holzkohle.
+Mit einer Kerze darin.
+Daran hängen Leuchter und Laternen tiefer.

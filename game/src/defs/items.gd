@@ -278,6 +278,7 @@ static func _gear() -> void:
 	_add("lantern", Lang.t("Фонарь"), 1.0, "gear", {"st": 3, "light": {"r": 13.0, "e": 2.6, "c": Color(1.0, 0.80, 0.50)}, "burn": 3000.0})
 	_add("candle", Lang.t("Свеча"), 0.1, "gear", {"light": {"r": 5.0, "e": 0.75, "c": Color(1.0, 0.80, 0.52)}, "burn": 900.0, "part": {"stuff": "cloth", "size": Vector3(0.08, 0.13, 0.08), "mesh": "candle", "fix": "lamp", "real": true}})
 	_add("lamp", Lang.t("Масляная лампа"), 0.6, "gear", {"st": 5, "light": {"r": 7.0, "e": 1.6, "c": Color(1.0, 0.76, 0.42)}, "burn": 1800.0, "part": {"stuff": "brick", "size": Vector3(0.18, 0.08, 0.16), "mesh": "lamp", "fix": "lamp", "real": true}})
+	Lamps.define()
 	_add("bow", Lang.t("Лук"), 0.9, "gear", {"st": 1, "dur": 180.0, "tool": {"kind": "bow", "power": 1.0, "hard": 0.0, "dmg": 34.0}})
 	_add("arrow", Lang.t("Стрелы"), 0.05, "gear", {"st": 50})
 	_add("musket", Lang.t("Ружьё"), 4.0, "gear", {"st": 1, "dur": 300.0, "tool": {"kind": "gun", "power": 1.0, "hard": 0.0, "dmg": 110.0}})

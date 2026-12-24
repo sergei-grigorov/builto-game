@@ -2873,3 +2873,52 @@ Tre omicidi in un villaggio, o una fuga dopo un omicidio, e sarai condannato a m
 Nella taverna di una città si può bere, mangiare, sentire le novità, offrire a tutti e passare la notte. Quattro boccali di fila e ti svegli nella cella per ubriachi.
 striscia
 doratura
+Fanale di poppa
+Lanterna d'ancora
+Lanterna di coperta
+Lampada di cabina
+Lanterna di latta
+Lucerna
+Candeliere
+Candelabro
+Applique a candele
+Lampadario a ruota
+Lampadario
+Lampione
+Braciere
+Lanterna di zucca
+Catena
+Troppo basso: non può pendere
+Appendere
+Appendere al gancio
+Appendere al ramo
+Fissare
+Inchiodare al muro
+Si appende al soffitto, a una trave o a un pennone
+Si fissa al muro o alla murata
+Si posa su un piano
+Altrimenti: 
+Sospensione: %s m
+Per appenderlo più in basso serve una corda o una catena
+: consumato
+Non c'è nulla che bruci: prima ricaricalo
+Più in basso
+Più in alto
+Far dondolare
+Rialzo della murata con tavola propria: inizio tagliato obliquo, fine sull'ordinata
+Fa luce a lungo e non teme la pioggia. Si appende al muro, a una trave, a un pennone o a un ramo.
+Il più grande: si vede da lontano. Si fissa a poppa o al muro.
+Per la sosta all'ancora. Si appende ovunque.
+Finestrelle di corno: non si rompono. Si appende ovunque.
+Sta in un anello e resta dritta comunque sbandi la nave.
+Una candela dietro latta forata: il vento non la spegne.
+Uno stoppino nel grasso: più semplice di così non si può.
+Si posa sul tavolo.
+Tre candele. Si posa sul tavolo.
+Due candele, si inchioda al muro.
+Sei candele. Si appende a una trave o al soffitto.
+Sei candele su una catena, al soffitto.
+Si mette per strada.
+Un cesto di braci. Va a carbone di legna.
+Dentro c'è una candela.
+Serve ad appendere più in basso lampadari e lanterne.

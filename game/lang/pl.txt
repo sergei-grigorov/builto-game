@@ -2873,3 +2873,52 @@ Trzy zabójstwa w jednej wiosce albo ucieczka po zabójstwie i skażą cię na �
 W miejskiej tawernie można się napić, zjeść, posłuchać nowin, postawić wszystkim i przenocować. Cztery kufle z rzędu i obudzisz się w izbie wytrzeźwień.
 pas
 złocenie
+Latarnia rufowa
+Latarnia kotwiczna
+Latarnia pokładowa
+Lampa kajutowa
+Latarnia blaszana
+Kaganek
+Świecznik
+Kandelabr
+Kinkiet
+Żyrandol z koła
+Żyrandol
+Latarnia uliczna
+Kosz z żarem
+Latarnia z dyni
+Łańcuch
+Za nisko: nie ma jak zawisnąć
+Zawiesić
+Powiesić na haku
+Powiesić na gałęzi
+Przymocować
+Przybić do ściany
+Wisi pod sufitem, belką lub reją
+Mocuje się do ściany lub burty
+Stawia się na równym
+Inaczej: 
+Zwis: %s m
+Niżej zawiśnie na linie albo łańcuchu
+: wypaliło się
+Nie ma co się palić: najpierw uzupełnij
+Niżej
+Wyżej
+Rozkołysać
+Podwyższenie burty z osobnej deski: początek ścięty ukośnie, koniec na wrędze
+Świeci długo i nie boi się deszczu. Wisi na ścianie, belce, rei i gałęzi.
+Największa: widać ją z daleka. Mocuje się na rufie lub ścianie.
+Na postój. Wisi gdziekolwiek.
+Szybki z rogu: nie tłuką się. Wisi gdziekolwiek.
+Wisi w pierścieniu i trzyma pion mimo przechyłów statku.
+Świeca za dziurkowaną blachą: wiatr jej nie zdmuchnie.
+Knot w tłuszczu, prościej się nie da.
+Stawia się na stole.
+Trzy świece. Stawia się na stole.
+Dwie świece, przybija się do ściany.
+Sześć świec. Wisi pod belką lub sufitem.
+Sześć świec na łańcuchu pod sufit.
+Stawia się na ulicy.
+Kosz z żarem. Pali się węglem drzewnym.
+W środku świeca.
+Na nim wiesza się niżej żyrandole i latarnie.

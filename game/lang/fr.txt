@@ -2873,3 +2873,52 @@ Trois meurtres dans un village, ou une évasion après un meurtre, et c'est la c
 Dans la taverne d'une ville, on peut boire, manger, entendre les nouvelles, offrir une tournée et passer la nuit. Quatre chopes d'affilée et tu te réveilles en cellule de dégrisement.
 bande
 dorure
+Fanal de poupe
+Lanterne de mouillage
+Lanterne de pont
+Lampe de cabine
+Lanterne en fer-blanc
+Coupelle à huile
+Bougeoir
+Candélabre
+Applique à bougies
+Lustre en roue
+Lustre
+Réverbère
+Brasero
+Lanterne citrouille
+Chaîne
+Trop bas ici : rien ne peut pendre
+Suspendre
+Accrocher au crochet
+Accrocher à la branche
+Fixer
+Clouer au mur
+Se suspend au plafond, à une poutre ou à une vergue
+Se fixe au mur ou au bordage
+Se pose sur une surface plane
+Autrement : 
+Suspension : %s m
+Pour l'accrocher plus bas, il faut une corde ou une chaîne
+: consumé
+Rien à brûler : recharge d'abord
+Plus bas
+Plus haut
+Balancer
+Rehausse du bord en planche séparée : début taillé en biais, fin sur le couple
+Éclaire longtemps et ne craint pas la pluie. S'accroche au mur, à une poutre, une vergue ou une branche.
+Le plus grand : visible de loin. Se fixe à la poupe ou au mur.
+Pour le mouillage. S'accroche partout.
+Vitres en corne : incassables. S'accroche partout.
+Suspendue dans un anneau, elle reste droite même quand le navire gîte.
+Une bougie derrière du fer-blanc percé : le vent ne l'éteint pas.
+Une mèche dans la graisse, on ne fait pas plus simple.
+Se pose sur la table.
+Trois bougies. Se pose sur la table.
+Deux bougies, se cloue au mur.
+Six bougies. Se suspend à une poutre ou au plafond.
+Six bougies sur une chaîne, au plafond.
+Se dresse dans la rue.
+Un panier de braises. Brûle du charbon de bois.
+Une bougie à l'intérieur.
+Sert à suspendre lustres et lanternes plus bas.

@@ -198,6 +198,7 @@ static func setup() -> void:
 	_r("lantern", 1, {"ingot_iron": 1, "glass": 1, "fat": 1}, "anvil", 5.0, {"tool": "hammer"})
 	_r("lantern_post", 1, {"lantern": 1, "stick": 3}, "workbench", 3.0)
 	_r("lantern_wall", 1, {"lantern": 1, "plank": 1}, "workbench", 2.0)
+	Lamps.recipes()
 	_r("cauldron", 1, {"ingot_iron": 2}, "anvil", 5.0, {"tool": "hammer"})
 	_r("pan", 1, {"ingot_iron": 1}, "anvil", 4.0, {"tool": "hammer"})
 	_r("tripod", 1, {"cauldron": 1, "stick": 4}, "workbench", 3.0)

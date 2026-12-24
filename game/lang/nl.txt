@@ -2873,3 +2873,52 @@ Drie moorden in één dorp, of een ontsnapping na een moord, en je wordt ter doo
 In een stadstaverne kun je drinken, eten, nieuws horen, iedereen trakteren en overnachten. Vier kroezen achter elkaar en je wordt wakker in de ontnuchteringscel.
 streep
 verguldsel
+Heklantaarn
+Ankerlantaarn
+Deklantaarn
+Hutlamp
+Blikken lantaarn
+Oliebakje
+Kandelaar
+Kandelaber
+Wandkandelaar
+Wielkroonluchter
+Kroonluchter
+Straatlantaarn
+Vuurkorf
+Pompoenlantaarn
+Ketting
+Te laag: hier kan niets hangen
+Ophangen
+Aan de haak hangen
+Aan de tak hangen
+Vastzetten
+Aan de muur spijkeren
+Hangt onder een plafond, balk of ra
+Komt aan een muur of scheepswand
+Staat op een vlakke plek
+Anders: 
+Ophanging: %s m
+Lager hangen vraagt een touw of ketting
+: opgebrand
+Niets te branden: vul eerst bij
+Lager
+Hoger
+Laten schommelen
+Verhoogd boord uit een eigen plank: begin schuin afgezaagd, eind op het spant
+Brandt lang en kan tegen regen. Hangt aan muur, balk, ra of tak.
+De grootste: van ver te zien. Komt op de achtersteven of een muur.
+Voor de ankerplaats. Hangt overal.
+Ruitjes van hoorn: onbreekbaar. Hangt overal.
+Hangt in een ring en blijft recht, hoe het schip ook helt.
+Een kaars achter geperforeerd blik: de wind blaast hem niet uit.
+Een pit in vet, eenvoudiger kan niet.
+Staat op tafel.
+Drie kaarsen. Staat op tafel.
+Twee kaarsen, wordt aan de muur gespijkerd.
+Zes kaarsen. Hangt onder een balk of plafond.
+Zes kaarsen aan een ketting onder het plafond.
+Staat op straat.
+Een mand met gloeiende kolen. Brandt op houtskool.
+Met een kaars erin.
+Hiermee hang je luchters en lantaarns lager.

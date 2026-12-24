@@ -2873,3 +2873,52 @@ Tři vraždy v jedné vesnici nebo útěk po vraždě a odsoudí tě k smrti. Vy
 V městské krčmě se můžeš napít, najíst, slyšet novinky, pozvat všechny a přenocovat. Čtyři korbele za sebou a probudíš se na záchytce.
 pruh
 zlacení
+Záďová lucerna
+Kotevní lucerna
+Palubní lucerna
+Kajutní lampa
+Plechová lucerna
+Olejová miska
+Svícen
+Trojramenný svícen
+Nástěnný svícen
+Kolový lustr
+Lustr
+Pouliční lucerna
+Ohnivý koš
+Dýňová lucerna
+Řetěz
+Tady je nízko, nemá kam viset
+Zavěsit
+Pověsit na hák
+Pověsit na větev
+Upevnit
+Přibít na zeď
+Věší se pod strop, trám nebo ráhno
+Upevňuje se na zeď nebo bok lodi
+Staví se na rovné místo
+Jinak: 
+Závěs: %s m
+Pověsit níž chce provaz nebo řetěz
+: dohořelo
+Nemá co hořet, nejdřív doplň
+Níž
+Výš
+Rozhoupat
+Zvýšení boku samostatným prknem: začátek seříznutý šikmo, konec na žebru
+Svítí dlouho a nebojí se deště. Věší se na zeď, pod trám, na ráhno i na větev.
+Největší, je vidět zdaleka. Upevňuje se na záď nebo na zeď.
+Pro kotvení. Věší se kamkoli.
+Okénka z rohoviny se nerozbijí. Věší se kamkoli.
+Visí v kruhu a zůstává rovně, ať se loď naklání jakkoli.
+Svíčka za děrovaným plechem: vítr ji nesfoukne.
+Knot v tuku, jednodušší to být nemůže.
+Staví se na stůl.
+Tři svíčky. Staví se na stůl.
+Dvě svíčky, přibíjí se na zeď.
+Šest svíček. Věší se pod trám nebo strop.
+Šest svíček na řetězu pod strop.
+Staví se na ulici.
+Koš se žhavým uhlím. Topí se dřevěným uhlím.
+Uvnitř je svíčka.
+Na ní visí lustry a lucerny níž.

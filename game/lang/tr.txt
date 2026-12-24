@@ -2873,3 +2873,52 @@ Bir köyde üç cinayet ya da cinayetten sonra kaçış, idam hükmü demektir. 
 Şehir meyhanesinde içebilir, yiyebilir, haber alabilir, herkese ısmarlayıp geceleyebilirsin. Üst üste dört kupa, ayılma odasında uyanırsın.
 şerit
 yaldız
+Kıç feneri
+Demir feneri
+Güverte feneri
+Kamara lambası
+Teneke fener
+Kandil
+Şamdan
+Kollu şamdan
+Duvar şamdanı
+Tekerlek avize
+Avize
+Sokak lambası
+Mangal
+Balkabağı feneri
+Zincir
+Burası alçak: asılamaz
+As
+Kancaya as
+Dala as
+Sabitle
+Duvara çak
+Tavana, kirişe ya da serene asılır
+Duvara ya da bordaya takılır
+Düz yere konur
+Başka türlü: 
+Askı: %s m
+Daha alçağa asmak için ip ya da zincir gerek
+: yanıp bitti
+Yanacak bir şey yok: önce doldur
+Alçalt
+Yükselt
+Salla
+Borda yükseltmesi ayrı tahtadan: başı eğik kesilir, sonu postada biter
+Uzun yanar, yağmurdan korkmaz. Duvara, kirişe, serene ve dala asılır.
+En büyüğü: uzaktan görünür. Kıça ya da duvara takılır.
+Demirlemek için. Her yere asılır.
+Boynuzdan camları kırılmaz. Her yere asılır.
+Halkada asılı durur, gemi ne kadar yatarsa yatsın dik kalır.
+Delikli tenekenin ardında mum: rüzgâr söndüremez.
+Yağda bir fitil, bundan basiti yok.
+Masaya konur.
+Üç mum. Masaya konur.
+İki mum, duvara çakılır.
+Altı mum. Kirişe ya da tavana asılır.
+Zincirle tavana asılan altı mum.
+Sokağa dikilir.
+Köz sepeti. Odun kömürüyle yanar.
+İçinde bir mum var.
+Avize ve fenerleri daha alçağa asmaya yarar.

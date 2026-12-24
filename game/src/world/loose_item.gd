@@ -78,6 +78,8 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	if real and mi.mesh:
 		var a := mi.mesh.get_aabb()
 		mi.position = -(a.position + a.size * 0.5) * mi.scale
+	if s.get("lit", false) and Lamps.has(s.id):
+		Lamps.Drop.on(self)
 	if s.has("load"):
 		refresh_mass()
 		Cargo.show(s, self, size.y * 0.5)

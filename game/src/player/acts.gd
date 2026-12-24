@@ -176,6 +176,7 @@ func _scan() -> void:
 	bar = -1.0
 	target = null
 	_ghost.visible = false
+	Lamps.hide_hint()
 	G.folk.harbor.hail(self)
 	if p.vehicle:
 		p.vehicle.options(self)
@@ -198,7 +199,13 @@ func _scan() -> void:
 		return
 	var h := p.bag.hand()
 	var id := hand_id()
+	var lit: bool = Lamps.has(id) and h.get("lit", false)
+	if not lit and Lamps.at_rig(self, from, dir, REACH):
+		Lamps.in_hand(self, h)
+		return
 	if _o_rig(from, dir, id):
+		if lit:
+			Lamps.at_rig(self, from, dir, REACH)
 		return
 	var def := Items.get_def(id)
 	var kind := hand_kind()
@@ -463,7 +470,9 @@ func _o_self(h: Dictionary, def: Dictionary) -> void:
 			if def.get("cure", false):
 				p.ill = 0.0
 			p.bag.use_hand()))
-	if def.has("light") and def.has("burn") and not def.has("part"):
+	if Lamps.has(h.id) and not str(def.part.mesh).begins_with("f_"):
+		Lamps.in_hand(self, h)
+	elif def.has("light") and def.has("burn") and not def.has("part"):
 		if h.get("lit", false):
 			list.append(act(Lang.t("Погасить"), h.id, "", 0.0, func() -> void:
 				h.lit = false
@@ -1816,7 +1825,7 @@ func _o_piece(q: Build.Piece) -> void:
 			q.data.tar = true
 			b.use_hand()
 			G.snd.at("step_mud1", at, -6.0)))
-	if id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
+	if id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and q.data.get("how", "") != "in" and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
 		list.append(act(Lang.t("Точно снять?") if q.data.get("form", "") in ["keel", "rib"] and _sure(q) else Lang.t("Снять"), "@hand", "take", 0.5, func() -> void: _dismantle(q)))
 	if (q.data.has("camp") or q.item == "trestle") and id == "":
 		var r := Camp.hut(q)
@@ -1995,6 +2004,9 @@ func _dismantle(q: Build.Piece) -> void:
 		Wall.check(q)
 	b.gain(st, q.xf.origin)
 
+	if q.fix == "lamp":
+		Lamps.take(q)
+		return
 
 func _o_fixture(q: Build.Piece) -> void:
 	var p := G.player
@@ -2032,17 +2044,7 @@ func _o_fixture(q: Build.Piece) -> void:
 		"sit":
 			list.append(act(Lang.t("Сесть"), q.item, "", 0.0, func() -> void: p.settle("sit", q.xf * Vector3(0, 0.46 - q.size.y * 0.5, 0))))
 		"lamp":
-			var left: float = q.data.get("left", 1.0)
-			if left <= 0.0:
-				label += Lang.t(": масло кончилось")
-			if left < 0.5 and b.count("fat") > 0:
-				list.append(act(Lang.t("Заправить"), "fat", "put", 0.5, func() -> void:
-					b.take("fat", 1)
-					q.data.left = 1.0
-					q.data.on = true))
-			list.append(act(Lang.t("Погасить") if q.data.get("on", true) else Lang.t("Зажечь"), q.item, "put", 0.3, func() -> void:
-				q.data.on = not q.data.get("on", true)
-				G.snd.at("ignite" if q.data.on else "hiss", q.xf.origin, -10.0)))
+			Lamps.options(self, q)
 		"sign":
 			var text: String = q.data.get("text", "")
 			label = text if text != "" else Lang.t("Пустая табличка")
@@ -2155,6 +2157,9 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	if def.has("fire"):
 		if Oven.built(def.fire) and n.y > 0.7 and not target is Fire:
 			list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
+	if Lamps.has(h.id):
+		Lamps.place(self, h)
+		return
 			var o := Oven.plan(def.fire, at, p.yaw + deg_to_rad(turn))
 			_show_ghost(def.m, o.xf, Vector3.ONE, o.bad == "")
 			label = o.bad if o.bad != "" else o.why

@@ -602,7 +602,7 @@ func _burn_lights(dt: float) -> void:
 		if s.is_empty() or not s.get("lit", false):
 			continue
 		var d := Items.get_def(s.id)
-		if d.get("light", {}).get("flame", false) and (underwater or in_water or G.sky.rain > 0.5 and not G.sky.sheltered() and G.rng.randf() < 0.03):
+		if underwater and Lamps.has(s.id) or d.get("light", {}).get("flame", false) and (underwater or in_water or G.sky.rain > 0.5 and not G.sky.sheltered() and G.rng.randf() < 0.03):
 			s.lit = false
 			if s.id == "brand":
 				s.id = "stick"

@@ -4,7 +4,7 @@ extends Node3D
 
 const REGION := 16.0
 const SHORT := 0.55  # короче - обрубок, в стене не держится
-const MID: Array[String] = ["f_ladder", "f_wheel", "f_lantern_wall", "f_wellhead", "f_shelf"]
+const MID: Array[String] = ["f_ladder", "f_wheel", "f_lantern_wall", "f_wellhead", "f_shelf", "sconce"]
 const TILTS: Array[float] = [0.0, 30.0, 45.0, 60.0, -30.0, -45.0]
 
 
@@ -98,6 +98,10 @@ func _press(p: Piece) -> float:
 
 ## Отдать деталь расчёту прочности.
 func _weigh(p: Piece) -> void:
+	if p.fix == "lamp" and (p.data.has("how") or p.data.has("hold")):
+		# Подвешенное держится за своё (Fixture) и само никого не подпирает.
+		structure.add(p.id, p.xf, Vector3.ONE * 0.04, _props(p), true, _press(p), false, false)
+		return
 	var thin := p.stuff == "wood" and p.fix == "" and Mason.sheet(p.size)
 	var pinned := thin and (p.nailed or p.data.has("pegs"))
 	# Клин достаёт до бревна и через щель: обшивка ложится на круглые брёвна не всей плоскостью.
@@ -136,7 +140,7 @@ var aloft := false  # ставим заведомо выше земли: не и
 func _grounded(p: Piece) -> bool:
 	if aloft:
 		return false
-	if p.data.get("tree", false):
+	if p.data.get("tree", false) or p.fix == "lamp" and (p.data.has("how") or p.data.has("hold")):
 		return true
 	if p.data.get("form", "") == "keel" and float(p.data.get("legs", 0.0)) > 0.0:
 		return true
@@ -582,7 +586,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 			p.looks_size = p.size
 			p.looks_mesh = p.mesh
 			p.looks_paint = str(p.data.get("paint", ""))
-		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"]:
+		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			continue
 		if Shaped.of(p.data):
 			var g := int(p.data.get("keel", p.data.get("rid", 0)))
@@ -864,6 +868,8 @@ func touch_region(p: Piece) -> void:
 
 
 func stack_of(p: Piece) -> Dictionary:
+	if p.fix == "lamp":
+		return Lamps.stack(p)
 	var st := {"id": p.item, "n": 1}
 	if Shaped.of(p.data):
 		if p.item == "keel":

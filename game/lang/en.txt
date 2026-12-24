@@ -2873,3 +2873,52 @@ Three killings in one village, or an escape after a killing, and you will be sen
 In a city tavern you can drink, eat, hear the news, treat people and stay the night. Four mugs in a row and you'll wake up in the drunk tank.
 stripe
 gilding
+Stern lantern
+Anchor lantern
+Deck lantern
+Cabin lamp
+Tin lantern
+Dish lamp
+Candlestick
+Candelabra
+Wall sconce
+Wheel chandelier
+Chandelier
+Street lamp
+Brazier
+Pumpkin lantern
+Chain
+Too low here: it cannot hang
+Hang
+Hang on a hook
+Hang on a twig
+Fix in place
+Nail to the wall
+Hangs under a ceiling, beam or yard
+Fixes to a wall or a ship's side
+Stands on a level spot
+Instead: 
+Drop: %s m
+Hanging it lower takes a rope or a chain
+: burned out
+Nothing to burn: refill it first
+Lower
+Higher
+Swing it
+Raised side from its own plank: the start is cut at a slant, the end sits on a frame
+Burns long and does not mind the rain. Hangs on a wall, a beam, a yard or a branch.
+The biggest one, seen from afar. Fixes to a stern or a wall.
+For lying at anchor. Hangs anywhere.
+Horn panes that never shatter. Hangs anywhere.
+Sits in a ring and stays level however the ship heels.
+A candle behind pierced tin: no wind will blow it out.
+A wick in fat, as simple as it gets.
+Stands on a table.
+Three candles. Stands on a table.
+Two candles, nailed to a wall.
+Six candles. Hangs under a beam or a ceiling.
+Six candles on a chain under the ceiling.
+Stands out in the street.
+A basket of embers. Burns charcoal.
+There is a candle inside.
+Hangs chandeliers and lanterns lower.

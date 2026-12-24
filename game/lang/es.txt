@@ -2873,3 +2873,52 @@ Tres muertes en una aldea, o huir después de matar, y te condenarán a muerte. 
 En la taberna de una ciudad puedes beber, comer, oír noticias, invitar a todos y pasar la noche. Cuatro jarras seguidas y despertarás en el calabozo para borrachos.
 franja
 dorado
+Farol de popa
+Farol de ancla
+Farol de cubierta
+Lámpara de camarote
+Farol de hojalata
+Candil
+Candelero
+Candelabro
+Aplique de velas
+Lámpara de rueda
+Araña de velas
+Farola
+Brasero
+Farol de calabaza
+Cadena
+Aquí es muy bajo: no puede colgar
+Colgar
+Colgar del gancho
+Colgar de la rama
+Fijar
+Clavar a la pared
+Se cuelga del techo, de una viga o de una verga
+Se fija a la pared o al costado
+Se pone en un sitio llano
+De otro modo: 
+Caída: %s m
+Para colgarlo más bajo hace falta cuerda o cadena
+: se consumió
+No hay nada que arda: recárgalo primero
+Más bajo
+Más alto
+Balancear
+Borda elevada con tabla propia: inicio cortado al sesgo, final en la cuaderna
+Alumbra mucho tiempo y no teme la lluvia. Se cuelga de la pared, una viga, una verga o una rama.
+El más grande: se ve de lejos. Se fija en la popa o en la pared.
+Para el fondeo. Se cuelga donde quieras.
+Ventanillas de cuerno: no se rompen. Se cuelga donde quieras.
+Cuelga en un aro y se mantiene recta por más que escore el barco.
+Una vela tras hojalata calada: el viento no la apaga.
+Una mecha en grasa: más simple, imposible.
+Se pone en la mesa.
+Tres velas. Se pone en la mesa.
+Dos velas, se clava a la pared.
+Seis velas. Se cuelga de una viga o del techo.
+Seis velas con cadena, para el techo.
+Se pone en la calle.
+Un cesto de brasas. Quema carbón vegetal.
+Lleva una vela dentro.
+Con ella se cuelgan más bajo lámparas y faroles.

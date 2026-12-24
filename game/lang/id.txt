@@ -2873,3 +2873,52 @@ Tiga pembunuhan di satu desa, atau kabur setelah membunuh, dan kamu dihukum mati
 Di kedai kota kamu bisa minum, makan, mendengar kabar, mentraktir semua, dan bermalam. Empat cangkir berturut-turut, dan kamu bangun di sel pemabuk.
 garis
 sepuhan emas
+Lentera buritan
+Lentera jangkar
+Lentera geladak
+Lampu kabin
+Lentera kaleng
+Pelita
+Tempat lilin
+Kandelabrum
+Lilin dinding
+Lampu gantung roda
+Lampu gantung
+Lampu jalan
+Anglo
+Lentera labu
+Rantai
+Terlalu rendah untuk digantung
+Gantung
+Gantung di kait
+Gantung di ranting
+Pasang
+Paku ke dinding
+Digantung di langit-langit, balok, atau andang
+Dipasang di dinding atau lambung
+Diletakkan di tempat rata
+Cara lain: 
+Gantungan: %s m
+Untuk menggantung lebih rendah perlu tali atau rantai
+: habis terbakar
+Tak ada bahan bakar: isi dulu
+Turunkan
+Naikkan
+Ayunkan
+Peninggian lambung dari papan sendiri: awal dipotong miring, ujung di gading
+Menyala lama dan tahan hujan. Digantung di dinding, balok, andang, atau dahan.
+Paling besar, terlihat dari jauh. Dipasang di buritan atau dinding.
+Untuk berlabuh. Bisa digantung di mana saja.
+Jendela dari tanduk, tidak pecah. Bisa digantung di mana saja.
+Tergantung dalam cincin dan tetap tegak meski kapal miring.
+Lilin di balik kaleng berlubang: tak padam oleh angin.
+Sumbu dalam lemak, paling sederhana.
+Diletakkan di meja.
+Tiga lilin. Diletakkan di meja.
+Dua lilin, dipaku ke dinding.
+Enam lilin. Digantung di balok atau langit-langit.
+Enam lilin dengan rantai di langit-langit.
+Dipasang di jalan.
+Keranjang bara. Memakai arang kayu.
+Ada lilin di dalamnya.
+Untuk menggantung lampu dan lentera lebih rendah.
