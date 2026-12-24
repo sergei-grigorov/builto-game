@@ -309,7 +309,7 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 					break
 			var row := [0, 0, 0, 0]
 			for l: Array in w.lots:
-				if Ruins.stage(l[4]) >= 0:
+				if Ruins.stage(l[4]) in [0, 1, 2, 3]:  # начатые дома (ступень 8) не ветшают
 					row[Ruins.stage(l[4])] += 1
 			share.append(row)
 			if age > 6.0:
@@ -381,7 +381,7 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 		for i in w.lots.size():
 			if log < 0 and w.lots[i][4][0] == "l" and int(w.lots[i][6]) == 1:
 				log = i
-		var s0: int = w.masonry
+		var s0: int = w.get("masonry", 0)
 		await t.put(Quarter.xf(w.lots[log]) * Vector3(0, 1.5, -9.0))
 		await t.sec(4.0)
 		w.cast = log
@@ -389,7 +389,7 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 			if Ruins.renew(Q, w) and not w.has("cast"):
 				break
 			await _near(t, Q, town, log)
-		t.ok(w.lots[log][4][0] == "s" and (w.get("tear", []) as Array).size() > 20 and int(w.masonry) == s0 + 1, "разбирают бревенчатый: деталей %d" % (w.get("tear", []) as Array).size())
+		t.ok(w.lots[log][4][0] == "s" and (w.get("tear", []) as Array).size() > 20 and int(w.get("masonry", 0)) == s0 + 1, "разбирают бревенчатый: деталей %d" % (w.get("tear", []) as Array).size())
 		for k in 6:
 			F._tear(w)
 		await t.sec(0.5)
