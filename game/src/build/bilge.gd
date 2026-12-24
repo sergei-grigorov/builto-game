@@ -122,7 +122,7 @@ func _bake_keel(s: Yard.Ship) -> void:
 	for p in s.ribs:
 		tall = maxf(tall, maxf(float(p.data.top[0]), float(p.data.top[1])))
 	tall += 0.3
-	var x0 := float(s.stations[0].x) - 0.02
+	var x0 := float(s.stations[0].x) - 0.02 + minf(0.0, Shaped.fore(s.stations[0], tall))
 	var x1 := float(s.stations[-1].x) + Shaped.fore(s.stations[-1], tall)
 	var im := Image.create_empty(W, H, false, Image.FORMAT_RGBAH)
 	# Обводы самих станций считаем один раз на строку.
@@ -141,8 +141,8 @@ func _bake_keel(s: Yard.Ship) -> void:
 					break
 			var a := s.stations[k]
 			var e := s.stations[k + 1]
-			var xa := float(a.x) + float(a.get("rake", 0.0)) * y
-			var xb := float(e.x) + float(e.get("rake", 0.0)) * y
+			var xa := float(a.x) + Shaped.fore(a, y)
+			var xb := float(e.x) + Shaped.fore(e, y)
 			var t := (x - xa) / maxf(xb - xa, 0.05)
 			var half := 0.0
 			if t >= 0.0 and t <= 1.0:

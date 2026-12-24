@@ -96,6 +96,9 @@ func set_hole(which: String, r: Vector4) -> void:
 		"near":
 			G.mat("water:near").set_shader_parameter("hole", r)
 			G.mat("water:mid").set_shader_parameter("hole", r)
+			# Большие сетки прорезаны по вершинам и только когда догрузилась вся даль: без этого море стояло бы и в трюме.
+			G.mat("water:far").set_shader_parameter("cut", r)
+			G.mat("water:sea").set_shader_parameter("cut", r)
 		"mid":
 			G.mat("water:far").set_shader_parameter("hole", r)
 		"far":

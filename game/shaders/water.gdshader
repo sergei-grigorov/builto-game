@@ -12,6 +12,7 @@ global uniform vec4 lamp;
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 uniform vec4 hole = vec4(0.0);
 uniform float near_tile = 0.0;
+uniform vec4 cut = vec4(0.0); // где уже лежит ближняя вода: дальняя там не рисуется, даже если даль ещё грузится
 
 varying vec3 w;
 varying vec4 way; // глубина, метров до кромки, расстояние до глаз, туман
@@ -53,6 +54,7 @@ void fragment() {
 	for (int i = 0; i < hulls; i++) {
 		if (hold(i, w)) discard;
 	}
+	if (w.x > cut.x && w.z > cut.y && w.x < cut.z && w.z < cut.w) discard;
 	vec3 e = w - CAMERA_POSITION_WORLD;
 	float dist = length(e);
 	vec3 v = e / dist;
