@@ -55,6 +55,8 @@ func _physics_process(dt: float) -> void:
 		vel *= 0.86
 		if a.y >= l:
 			Fx.splash(Vector3(b.x, l, b.z), 0.4)
+	if not is_instance_valid(who):
+		who = null  # стрелок мог уйти или погибнуть, пока стрела в воздухе
 	var skip: Array[RID] = []
 	if who is CollisionObject3D:
 		skip.append((who as CollisionObject3D).get_rid())
