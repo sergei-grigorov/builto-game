@@ -67,11 +67,11 @@ static func keel_len(n: float) -> float:
 
 
 static func rib_half(k: float) -> float:
-	return 0.6 + 0.40 * k
+	return 0.55 + 0.32 * k
 
 
 static func rib_tall(k: float) -> float:
-	return 0.55 + 0.32 * k
+	return 0.60 + 0.42 * k
 
 
 static func mast_len(n: float) -> float:
@@ -84,9 +84,9 @@ static func mast_thick(l: float) -> float:
 
 static func default_data(st: Dictionary) -> Dictionary:
 	if st.id == "keel":
-		return {"form": "keel", "rise": clampf(float(st.get("l", 7.0)) * 0.15, 0.6, 2.6)}
+		return {"form": "keel", "v": 2, "rise": clampf(float(st.get("l", 7.0)) * 0.15, 0.6, 2.6)}
 	var k := float(st.get("k", 2))
-	return {"form": "rib", "w": rib_half(k), "h": rib_tall(k), "m": 4.0, "top": [rib_tall(k), rib_tall(k)], "k": int(k)}
+	return {"form": "rib", "w": rib_half(k), "h": rib_tall(k), "m": lines(9.0, rib_half(k), rib_tall(k), 0).mid, "top": [rib_tall(k), rib_tall(k)], "k": int(k)}
 
 
 static func size_of(st: Dictionary) -> Vector3:
@@ -164,30 +164,125 @@ static func _stations(s: Ship) -> void:
 		return
 	var rise := float(s.keel.data.get("rise", 1.0))
 	var far := [1e6, 1e6]
-	if s.keel.data.get("bow", 0) == 1:
+	var full: bool = s.keel.data.get("bow", 0) == 1
+	if modern(s):
+		# Нос круглый и полный: перед штевнем борта ещё широкие и только у самого штевня сходятся.
+		var r := bluff(L)
+		var w := float(s.keel.data.get("w", 1.0))
+		var q := lines(L, w, float(s.keel.data.get("h", 1.0)), int(s.keel.data.get("hull", 0)))
+		var m: Array = q.bow
+		var f := clampf(float(q.fore) / 7.0, 0.45, 1.1)
+		var last := s.stations[-1]
+		var up := minf(float(last.top[0]), float(last.top[1])) - float(last.h)
+		var top := [rise * 0.98 + up, rise * 0.98 + up]
+		s.stations.append({"x": L * 0.5 - r, "w": w * (0.40 + 0.42 * f), "h": rise * 0.97, "m": m, "rake": RAKE * 0.35, "curl": rise, "top": top})
+		s.stations.append({"x": L * 0.5 - r * 0.40, "w": w * (0.20 + 0.34 * f), "h": rise * 0.99, "m": m, "rake": RAKE * 0.80, "curl": rise, "top": top})
+		s.stations.append({"x": L * 0.5, "w": 0.09, "h": rise, "m": 1.0, "rake": RAKE, "curl": rise, "top": far})
+		return
+	if full:
 		# Округлый нос: перед штевнем обводы ещё полные.
-		s.stations.append({"x": L * 0.5 - clampf(L * 0.045, 0.35, 0.9), "w": float(s.keel.data.get("w", 1.0)) * 0.44, "h": rise * 0.985, "m": 2.3, "rake": RAKE * 0.75, "top": s.stations[-1].top})
+		s.stations.append({"x": L * 0.5 - clampf(L * 0.045, 0.35, 0.9), "w": float(s.keel.data.get("w", 1.0)) * 0.44, "h": rise * 0.985, "m": 1.9, "rake": RAKE * 0.75, "top": s.stations[-1].top})
 	s.stations.append({"x": L * 0.5, "w": 0.06, "h": rise, "m": 1.0, "rake": RAKE, "top": far})
 	if L < BIG:
 		s.stations.push_front({"x": -L * 0.5, "w": 0.06, "h": rise, "m": 1.0, "rake": -0.10, "top": far})
 
 
+## Киль нового образца: подковы, круглый нос, транец у любого судна. Заложенные раньше достраиваются по-старому.
+static func modern(s: Ship) -> bool:
+	return int(s.keel.data.get("v", 1)) >= 2
+
+
+## Длина округлой части носа перед штевнем.
+static func bluff(L: float) -> float:
+	return clampf(L * 0.065, 0.62, 1.7)
+
+
+## Дальше этого места от середины шпангоуты к носу не ставят: там борта держит штевень.
+static func nose(s: Ship) -> float:
+	var L := s.len()
+	return L * 0.5 - bluff(L) - 0.45 if modern(s) else L * 0.5 - 0.35
+
+
 static func transom(s: Ship) -> bool:
-	return s.len() >= BIG and not s.ribs.is_empty() and float(s.stations[0].x) < -s.len() * 0.5 + 0.5
+	return (s.len() >= BIG or modern(s)) and not s.ribs.is_empty() and float(s.stations[0].x) < -s.len() * 0.5 + 0.5
 
 
-## Обвод в этом месте киля: шире всего у середины, к носу острее, к корме полнее.
+## Какие бывают обводы. 0 - сами, по размеру и пропорциям: у шлюпки круглая скула и борта наружу, у большого судна плоское
+## днище и борта внутрь, у высокого и узкого - ещё сильнее. Остальные выбирают на киле.
+const HULLS: Array[String] = ["по размеру", "торговые, полные", "быстроходные, острые", "флейт, грушей"]
+
+
+static func lines(L: float, w: float, h: float, hull: int) -> Dictionary:
+	# [подъём днища, крутизна скулы, завал борта, поджатость у киля, высота самого широкого места, завал надстройки]
+	var big := smoothstep(5.0, 15.0, L)
+	var mix := func(a: Array, b: Array) -> Array:
+		var o := []
+		for i in 6:
+			o.append(lerpf(a[i], b[i], big))
+		return o
+	var q := {
+		"mid": mix.call([0.20, 2.7, -0.08, 0.0, 0.90, 0.0], [0.10, 4.2, 0.10, 0.0, 0.55, 0.20]),
+		"bow": mix.call([0.42, 2.2, -0.12, 0.44, 0.90, 0.0], [0.34, 2.5, -0.01, 0.34, 0.80, 0.06]),
+		"stern": mix.call([0.50, 2.4, -0.04, 0.82, 0.86, 0.05], [0.50, 2.7, 0.12, 0.90, 0.70, 0.27]),
+		"fore": lerpf(3.9, 5.2, big), "aft": lerpf(0.30, 0.24, big), "sheer": lerpf(0.13, 0.09, big),
+	}
+	# Высокое для своей ширины судно заваливает борта сильнее: иначе верх его опрокинет.
+	var tall := clampf((h / maxf(0.4, w * 2.0) - 0.66) * 0.7, 0.0, 0.22) * big
+	for k: String in ["mid", "stern"]:
+		q[k][2] = float(q[k][2]) + tall
+		q[k][5] = float(q[k][5]) + tall * 0.6
+	match hull:
+		1:
+			q.mid[0] = float(q.mid[0]) * 0.5
+			q.mid[1] = float(q.mid[1]) + 1.0
+			q.bow[3] = 0.15
+			q.bow[1] = 3.0
+			q.fore = 7.5
+			q.aft = 0.16
+		2:
+			q.mid[0] = 0.30
+			q.mid[1] = 2.9
+			q.bow[3] = 0.62
+			q.fore = 2.9
+			q.aft = 0.34
+		3:
+			q.mid[2] = 0.30
+			q.mid[4] = 0.45
+			q.mid[5] = 0.30
+			q.stern[2] = 0.36
+			q.stern[4] = 0.55
+			q.bow[2] = 0.20
+			q.bow[4] = 0.55
+			q.bow[3] = 0.12
+			q.fore = 8.0
+			q.aft = 0.40
+	return q
+
+
+## Обвод в этом месте киля.
 static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 	var L := s.len()
 	var k := clampf(x / (L * 0.5), -1.0, 1.0)
 	var big := L >= BIG
 	var a := absf(k)
 	var round: bool = s.keel.data.get("bow", 0) == 1
-	var f := pow(1.0 - pow(a, 3.8), 0.55) if k > 0.0 and round else pow(1.0 - pow(a, 3.0), 0.62) if k > 0.0 else 1.0 - 0.22 * a * a if big else pow(1.0 - pow(a, 3.2), 0.6)
+	if modern(s):
+		# Вдоль судна меняются все черты разом. К корме низ поджимается, образуя две волны по сторонам старнпоста, а верх
+		# остаётся широким. К носу днище поднимается, скула округляется, борт перестаёт заваливаться внутрь.
+		var q := lines(L, w, h, int(s.keel.data.get("hull", 0)))
+		var mid: Array = q.mid
+		var end: Array = q.bow if k > 0.0 else q.stern
+		var e := pow(a, 4.0 if k > 0.0 else 3.2)
+		var m := []
+		for i in 6:
+			m.append(snappedf(lerpf(mid[i], end[i], e), 0.01))
+		var f := pow(1.0 - pow(a, float(q.fore)), 0.5) if k > 0.0 else 1.0 - float(q.aft) * pow(a, 2.6)
+		return {"w": snappedf(maxf(w * f, 0.16), 0.01), "h": snappedf(h * (1.0 + float(q.sheer) * (a * a + (1.1 if k > 0.0 else 0.8) * a * a * a)), 0.01), "m": m}
+	var f := pow(1.0 - pow(a, 3.8), 0.55) if k > 0.0 and round else pow(1.0 - pow(a, 2.4), 0.8) if k > 0.0 else 1.0 - 0.34 * a * a if big else pow(1.0 - pow(a, 2.8), 0.75)
 	return {
 		"w": snappedf(maxf(w * f, 0.12), 0.01),
 		"h": snappedf(h * (1.0 + 0.10 * a * a + (0.10 * a * a * a if k > 0.0 else 0.06 * a * a)), 0.01),
-		"m": snappedf(lerpf(4.0, 2.7 if k > 0.0 and round else 1.7 if k > 0.0 or not big else 2.9, pow(a, 2.2)), 0.05),
+		"m": snappedf(lerpf(2.7, 2.1 if k > 0.0 and round else 1.25 if k > 0.0 or not big else 1.8, pow(a, 1.6)), 0.05),
 	}
 
 
@@ -319,7 +414,7 @@ static func _plan_inner(s: Ship, q: Vector3) -> Dictionary:
 	var side := 1.0 if q.z >= 0.0 else -1.0
 	var t := clampf((q.x - float(a.x)) / maxf(float(b.x) - float(a.x), 0.05), 0.0, 1.0)
 	var rows := s.rows()
-	var order := range(rows + 14)
+	var order := range(rows + 60)
 	order.sort_custom(func(j: int, k: int) -> bool:
 		var c := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j + 0.5, rows))
 		var d := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, k + 0.5, rows))
@@ -341,7 +436,7 @@ static func _plan_trim(s: Ship, q: Vector3, me: Vector3) -> Dictionary:
 	var t := clampf((q.x - float(a.x)) / maxf(float(b.x) - float(a.x), 0.05), 0.0, 1.0)
 	var best := 1
 	var bd := 1e9
-	for j in range(1, rows + 14):
+	for j in range(1, rows + 60):
 		var c := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
 		var d := Vector2(c.y - q.y, c.z - absf(q.z)).length()
 		if d < bd:
@@ -605,7 +700,8 @@ static func _plan_rudder(s: Ship, _q: Vector3) -> Dictionary:
 		if p.data.form == "rudder":
 			return _no(s, "Руль уже навешен")
 	var h := float(s.keel.data.get("rise", 1.0))
-	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.20, h * 0.42, 0)), "size": Vector3(clampf(0.35 + h * 0.18, 0.5, 1.2), h * 0.92, 0.1), "data": {"form": "rudder", "keel": s.rid}, "why": "Руль на ахтерштевень. Проведи к нему канаты от штурвала"}
+	var low := Shaped.deep(s.keel.data, s.len())
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.20, h * 0.42 - low * 0.5, 0)), "size": Vector3(clampf(0.35 + h * 0.18, 0.5, 1.6), h * 0.92 + low, 0.1), "data": {"form": "rudder", "keel": s.rid}, "why": "Руль на ахтерштевень. Проведи к нему канаты от штурвала"}
 
 
 ## Сетка примерки не пересчитывается, пока место то же.
@@ -651,6 +747,7 @@ static func _plan_keel(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: flo
 		y = maxf(y, t.xf.origin.y + Mason.extent(t.xf.basis.orthonormalized(), t.size, Vector3.UP) + 0.01)
 	var data := default_data(st)
 	data.legs = snappedf(y - low, 0.05)
+	y += Shaped.deep(data, size.x)
 	var q := {"yard": true, "xf": Transform3D(b, Vector3(at.x, y + size.y * 0.5, at.z)), "size": size, "target": null, "data": data, "bad": "", "why": "Нос смотрит вправо. Киль %s м" % G.fmt(size.x)}
 	if top - low > 1.6 + size.x * 0.03:
 		q.bad = "Слишком неровно: выровняй место под киль"
@@ -664,7 +761,8 @@ static func _plan_rib(st: Dictionary, hit: Dictionary, s: Ship) -> Dictionary:
 	var L := s.len()
 	var q := s.xf.affine_inverse() * (hit.position as Vector3)
 	var x := clampf(snappedf(q.x, 0.05), -L * 0.5 + 0.35, L * 0.5 - 0.35)
-	if L >= BIG and x < -L * 0.5 + 0.8:
+	x = minf(x, nose(s))
+	if (L >= BIG or modern(s)) and x < -L * 0.5 + 0.8:
 		x = -L * 0.5 + 0.25
 	var bad := ""
 	var k := float(st.get("k", 2))
@@ -679,21 +777,22 @@ static func _plan_rib(st: Dictionary, hit: Dictionary, s: Ship) -> Dictionary:
 	for p in s.ribs:
 		if absf(float(p.data.x) - x) < GAP - 0.02:
 			bad = "Тесно: между шпангоутами нужно полметра"
-	if absf(x) > L * 0.5 - (clampf(L * 0.045, 0.35, 0.9) + 0.4 if s.keel.data.get("bow", 0) == 1 and x > 0.0 else 0.2):
+	if x > nose(s) + 0.02 and modern(s) or absf(x) > L * 0.5 - (clampf(L * 0.045, 0.35, 0.9) + 0.4 if s.keel.data.get("bow", 0) == 1 and x > 0.0 and not modern(s) else 0.2):
 		bad = "Здесь киль кончается"
 	var w := float(s.keel.data.get("w", rib_half(k)))
 	var h := float(s.keel.data.get("h", rib_tall(k)))
 	if s.ribs.is_empty():
 		w = rib_half(k)
 		h = rib_tall(k)
-	# Размер решают брёвна: из большего числа шпангоут и шире, и выше соседей, но к носу и корме всё равно сужается.
-	var d := design(s, x, w * rib_half(k) / rib_half(maxf(0.3, (h - 0.55) / 0.32)), rib_tall(k))
-	var top := maxf(0.4, float(d.h))
+	# Первый шпангоут задаёт ширину судна. У остальных брёвна решают высоту: лишние уходят в надстройку, и её борта
+	# заваливаются внутрь так, как положено этому месту судна.
+	var d := design(s, x, w, h)
+	var top := maxf(0.4, float(d.h) + rib_tall(k) - h)
 	var data := {"form": "rib", "keel": s.rid, "x": x, "w": d.w, "h": d.h, "m": d.m, "top": [top, top], "k": int(k)}
 	if s.ribs.is_empty():
 		data.base = [w, h]
 	var tall := maxf(top, 0.3)
-	var why := "Первый шпангоут задаёт обводы: ширина %s, борт %s м" % [G.fmt(w * 2.0), G.fmt(h)] if s.ribs.is_empty() else ("Больше первого: шире и выше" if rib_tall(k) > h + 0.1 else "Меньше первого: уже и ниже" if rib_tall(k) < h - 0.1 else "По обводам судна") + str(even.get("why", ""))
+	var why := "Первый шпангоут задаёт обводы: ширина %s, борт %s м" % [G.fmt(w * 2.0), G.fmt(h)] if s.ribs.is_empty() else ("Выше первого на %s м: ярус надстройки" % G.fmt(rib_tall(k) - h) if rib_tall(k) > h + 0.1 else "Ниже первого" if rib_tall(k) < h - 0.1 else "По обводам судна") + str(even.get("why", ""))
 	var out := {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + tall * 0.5, 0)), "size": Vector3(Shaped.RIB.x, tall, float(d.w) * 2.0), "target": s.keel if s.host == null else _copy(s, s.keel), "data": data, "bad": bad, "why": why}
 	_dress(out, st.id)
 	return out
@@ -702,7 +801,7 @@ static func _plan_rib(st: Dictionary, hit: Dictionary, s: Ship) -> Dictionary:
 ## Шаг шпангоутов под это судно: чем длиннее киль и шире корпус, тем он больше. Половина киля делится на 2, 4, 8 - поэтому
 ## шпангоуты, поставленные сначала по центру, потом посередине и снова посередине, сами попадают в этот шаг.
 static func step(L: float, w: float) -> float:
-	var half := L * 0.5 - 0.3
+	var half := L * 0.5 - 0.25
 	var want := clampf(0.70 + L * 0.02 + w * 0.10, 0.8, 2.4)
 	var g := half / pow(2.0, maxf(0.0, roundf(log(half / want) / log(2.0))))
 	return g if g < 2.3 else g * 0.5
@@ -719,7 +818,7 @@ static func _even(s: Ship, x: float, L: float, w := 1.0) -> Dictionary:
 	var best := {"x": x, "why": ""}
 	var bd := [1e9]
 	var put := func(at: float, why: String, bonus: float) -> void:
-		if absf(at) > L * 0.5 - 0.29:
+		if at > nose(s) + 0.01 or at < -L * 0.5 + 0.24:
 			return
 		for o in xs:
 			if absf(o - at) < GAP - 0.01:
@@ -729,10 +828,13 @@ static func _even(s: Ship, x: float, L: float, w := 1.0) -> Dictionary:
 			best.x = snappedf(at, 0.01)
 			best.why = why
 	var g := step(L, w)
-	var n := roundi((L * 0.5 - 0.3) / g)
+	var n := roundi((L * 0.5 - 0.25) / g)
 	for i in range(-n, n + 1):
 		put.call(i * g, ". По шагу %s м, место %d из %d" % [G.fmt(g), i + n + 1, n * 2 + 1], 0.0)
 	put.call(0.0, ". Ровно по центру киля", 0.12)
+	if modern(s):
+		put.call(-L * 0.5 + 0.25, ". Кормовой: по нему зашивают транец", 0.25)
+		put.call(nose(s), ". Носовой: дальше борта сходятся на штевень", 0.16)
 	var e: Array[float] = [-L * 0.5]
 	e.append_array(xs)
 	e.append(L * 0.5)
@@ -945,7 +1047,7 @@ static func _plan_skin(s: Ship, q: Vector3, n: Vector3, me: Vector3) -> Dictiona
 	var b := s.stations[i + 1]
 	var t := clampf((q.x - float(a.x)) / maxf(float(b.x) - float(a.x), 0.05), 0.0, 1.0)
 	var rows := s.rows()
-	var most := rows + 14
+	var most := rows + 60
 	var best := -1
 	var bd := 1e9
 	for j in most:
@@ -1008,7 +1110,7 @@ static func _plan_transom(s: Ship, q: Vector3) -> Dictionary:
 	var rows := s.rows()
 	var best := -1
 	var bd := 1e9
-	for j in rows + 14:
+	for j in rows + 60:
 		var lo := Shaped.spot(a, j, rows)
 		var hi := Shaped.spot(a, j + 1, rows)
 		if hi.y - Shaped.KEEL.x * 0.5 > minf(float(a.top[0]), float(a.top[1])) + 0.14:
@@ -1144,7 +1246,7 @@ static func gaps(s: Ship) -> Array:
 		for side: float in [-1.0, 1.0]:
 			var k := 1 if side > 0.0 else 0
 			var top := minf(float(a.top[k]), float(b.top[k]))
-			for j in rows + 16:
+			for j in rows + 60:
 				var lo := _bend(s, i, 0.5, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
 				var hi := _bend(s, i, 0.5, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j + 1, rows))
 				if hi.y - Shaped.KEEL.x * 0.5 > top + 0.2:
@@ -1163,9 +1265,9 @@ static func gaps(s: Ship) -> Array:
 						out.append([Vector3((from + q.x) * 0.5, c.y, c.z * side), (q.x - from) * wide])
 						miss += (q.x - from) * wide
 					from = maxf(from, q.y)
-	if s.len() >= BIG and not s.ribs.is_empty():
+	if (s.len() >= BIG or modern(s)) and not s.ribs.is_empty():
 		var a := s.stations[0]
-		for j in rows + 16:
+		for j in rows + 60:
 			var lo := Shaped.spot(a, j, rows)
 			var hi := Shaped.spot(a, j + 1, rows)
 			if hi.y - Shaped.KEEL.x * 0.5 > minf(float(a.top[0]), float(a.top[1])) + 0.2:
@@ -1222,7 +1324,7 @@ static func placed(item: String, data: Dictionary, t: Build.Piece) -> void:
 	var d: Dictionary = s.keel.data.duplicate(true)
 	d.w = w
 	d.h = h
-	d.n = clampi(roundi(Shaped.arc(w, h, 4.0) / BELT), 3, 60)
+	d.n = clampi(roundi(Shaped.arc(w, h, lines(s.len(), w, h, int(d.get("hull", 0))).mid if int(d.get("v", 1)) >= 2 else 2.7) / BELT), 3, 60)
 	d.rise = snappedf(float(design(s, s.len() * 0.5, w, h).h), 0.01)
 	replace(s.keel, s.host, d)
 	touch()

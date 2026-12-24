@@ -452,8 +452,8 @@ func next_part(s: Yard.Ship, what: String) -> Dictionary:
 	var h := float(s.keel.data.get("h", Yard.rib_tall(k)))
 	match what:
 		"ribs":
-			var a := -L * 0.5 + (0.25 if L >= Yard.BIG else 0.8)
-			var b := L * 0.5 - (1.6 if s.keel.data.get("bow", 0) == 1 else 0.8)
+			var a := -L * 0.5 + (0.25 if L >= Yard.BIG or Yard.modern(s) else 0.8)
+			var b := Yard.nose(s)
 			var n := maxi(3, roundi((b - a) / 1.25))
 			var order := range(n + 1)
 			order.sort_custom(func(i: int, j: int) -> bool: return absf(i - n * 0.5) < absf(j - n * 0.5))

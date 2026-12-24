@@ -123,7 +123,7 @@ func _bake_keel(s: Yard.Ship) -> void:
 		tall = maxf(tall, maxf(float(p.data.top[0]), float(p.data.top[1])))
 	tall += 0.3
 	var x0 := float(s.stations[0].x) - 0.02
-	var x1 := float(s.stations[-1].x) + float(s.stations[-1].get("rake", 0.0)) * tall
+	var x1 := float(s.stations[-1].x) + Shaped.fore(s.stations[-1], tall)
 	var im := Image.create_empty(W, H, false, Image.FORMAT_RGBAH)
 	# Обводы самих станций считаем один раз на строку.
 	for j in H:
@@ -136,7 +136,7 @@ func _bake_keel(s: Yard.Ship) -> void:
 			var x := lerpf(x0, x1, float(i) / (W - 1))
 			var k := s.stations.size() - 2
 			for q in s.stations.size() - 1:
-				if x < float(s.stations[q + 1].x) + float(s.stations[q + 1].get("rake", 0.0)) * y:
+				if x < float(s.stations[q + 1].x) + Shaped.fore(s.stations[q + 1], y):
 					k = q
 					break
 			var a := s.stations[k]

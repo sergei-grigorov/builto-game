@@ -4,12 +4,15 @@ class_name Shipwright
 ## masts - [место вдоль киля долей, высота, рей].
 
 const PLANS: Dictionary = {
+	"longboat": {"l": 9.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.6], "masts": [[0.10, 7.0, 1]]},
+	"fluyt": {"l": 22.0, "k": 8.0, "hull": 3, "bow": 0.6, "stern": 1.9, "decks": [1.4, 3.3], "round": 1, "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.0, 1]], "cabin": true},
+	"indiaman": {"l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [1.7, 3.9, 6.1, 8.2], "round": 1, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.30, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
 	"dinghy": {"l": 5.0, "k": 1.4, "bow": 0.0, "stern": 0.0, "decks": [0.42], "masts": []},
 	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.25, "stern": 0.3, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
 	"brig": {"l": 17.0, "k": 5.6, "bow": 0.8, "stern": 1.4, "decks": [1.6], "round": 1, "sprit": 5.0, "masts": [[0.22, 13.0, 2], [-0.16, 13.0, 2]], "cabin": true},
 	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
 	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.55, "stern": 0.9, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true, "sprit": 4.4},
-	"galleon": {"l": 24.0, "k": 9.0, "bow": 1.8, "stern": 3.4, "decks": [1.3, 3.4, 5.5], "round": 1, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.30, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
+	"galleon": {"l": 24.0, "k": 10.0, "bow": 1.8, "stern": 3.4, "decks": [1.3, 3.4, 5.5], "round": 1, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.30, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
 }
 
 
@@ -22,14 +25,14 @@ static func parts(name: String, stage := 3) -> Array:
 	var L := float(c.l)
 	var s := Yard.Ship.new()
 	s.rid = Rig.fresh()
-	s.keel = _piece("keel", Transform3D.IDENTITY, Vector3(L, Shaped.KEEL.x, Shaped.KEEL.y), {"form": "keel", "rid": s.rid, "w": w, "h": h, "n": clampi(roundi(Shaped.arc(w, h, 4.0) / Yard.BELT), 3, 60)})
+	s.keel = _piece("keel", Transform3D.IDENTITY, Vector3(L, Shaped.KEEL.x, Shaped.KEEL.y), {"form": "keel", "v": 2, "hull": int(c.get("hull", 0)), "rid": s.rid, "w": w, "h": h, "n": clampi(roundi(Shaped.arc(w, h, Yard.lines(L, w, h, int(c.get("hull", 0))).mid) / Yard.BELT), 3, 60)})
 	s.keel.data.rise = snappedf(float(Yard.design(s, L * 0.5, w, h).h), 0.01)
 	s.keel.data.prow = snappedf(float(s.keel.data.rise) + float(c.bow), 0.01)
 	s.keel.data.bow = int(c.get("round", 0))
 	out.append(s.keel)
 	var gap := 1.0 if L < 9.0 else 1.5
-	var a := -L * 0.5 + (0.25 if L >= Yard.BIG else 0.8)
-	var b := L * 0.5 - (1.5 if c.has("round") else 0.7)
+	var a := -L * 0.5 + 0.25
+	var b := Yard.nose(s)
 	var n := maxi(3, roundi((b - a) / gap))
 	for i in n + 1:
 		var x := snappedf(lerpf(a, b, float(i) / n), 0.05)
@@ -46,12 +49,12 @@ static func parts(name: String, stage := 3) -> Array:
 	if stage < 1:
 		return out
 	for side: float in [-1.0, 1.0]:
-		for j in s.rows() + 16:
+		for j in s.rows() + 60:
 			for i in s.stations.size() - 1:
 				_add(out, s, Yard.skin_at(s, i, side, j, (float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5), s.skins)
 	if Yard.transom(s):
-		for j in 40:
-			var q := Yard._plan_transom(s, Vector3(0, j * 0.25, 0))
+		for j in 90:
+			var q := Yard._plan_transom(s, Vector3(0, j * 0.2, 0))
 			if q.bad != "":
 				break
 			_add(out, s, q, s.skins)

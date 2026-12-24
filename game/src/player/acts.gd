@@ -1678,12 +1678,14 @@ func _o_ship_part(q: Build.Piece) -> void:
 	if form == "keel" and hand_id() == "" :
 		var sh := Yard.ship_of(q)
 		if sh and sh.skins.is_empty():
+			var hull := int(q.data.get("hull", 0))
 			var full: bool = q.data.get("bow", 0) == 1
-			label += ". Нос %s" % ("округлый" if full else "острый")
-			list.append(act("Нос острее" if full else "Нос полнее", "@turn", "", 0.0, func() -> void:
-				q.data.bow = 0 if full else 1
+			label += "\nОбводы: %s" % Yard.HULLS[hull]
+			list.append(act("Другие обводы", "@turn", "", 0.0, func() -> void:
+				q.data.hull = (hull + 1) % Yard.HULLS.size()
+				q.data.v = 2
 				Yard.touch()
-				G.say("Нос будет " + ("острым: судно ходче" if full else "округлым: больше места и плавучести"), "ok")))
+				G.say("Обводы: %s. %s" % [Yard.HULLS[q.data.hull], ["Шлюпке - круглая скула, большому судну - плоское днище", "Больше груза, медленнее ход", "Быстрее ход, меньше места", "Борта заваливаются внутрь: пузатый трюм и узкая палуба"][q.data.hull]], "ok")))
 	if form == "port" or q.data.get("door", false):
 		var open: bool = q.data.get("open", false)
 		list.append(act("Закрыть" if open else "Открыть", "@hand", "take", 0.3, func() -> void:

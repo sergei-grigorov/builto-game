@@ -491,7 +491,7 @@ func go_water(slip := false) -> void:
 	var low := 1e9
 	for p in parts:
 		if not Rig.soft(p) and p.fix != "rudder" and p.item != "rudder":
-			low = minf(low, p.xf.origin.y - (p.size.y * 0.5 if Shaped.of(p.data) else absf(p.xf.basis.x.y) * p.size.x * 0.5 + absf(p.xf.basis.y.y) * p.size.y * 0.5 + absf(p.xf.basis.z.y) * p.size.z * 0.5))
+			low = minf(low, p.xf.origin.y - (p.size.y * 0.5 + (Shaped.deep(p.data, p.size.x) if p.item == "keel" else 0.0) if Shaped.of(p.data) else absf(p.xf.basis.x.y) * p.size.x * 0.5 + absf(p.xf.basis.y.y) * p.size.y * 0.5 + absf(p.xf.basis.z.y) * p.size.z * 0.5))
 	var at := global_position
 	var fw := (-global_basis.z * Vector3(1, 0, 1)).normalized()
 	var sp := 0.0
@@ -564,7 +564,7 @@ func haul_out() -> void:
 	var low := 0.0
 	for p in parts:
 		if p.data.get("form", "") == "keel":
-			low = p.xf.origin.y - Shaped.KEEL.x * 0.5
+			low = p.xf.origin.y - Shaped.KEEL.x * 0.5 - Shaped.deep(p.data, p.size.x)
 		elif not _keeled and not Rig.soft(p):
 			low = minf(low, p.xf.origin.y - p.size.y * 0.5)
 	var up := 0.0

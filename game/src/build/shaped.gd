@@ -24,28 +24,38 @@ static func of(data: Dictionary) -> bool:
 # --- обводы
 
 
-## Обвод шпангоута: CUTS + 1 точка (к борту, вверх) через равные куски дуги. m = 1 - клин, 2 - дуга, 4 - плоское днище с
-## небольшим подъёмом, крутая скула и почти прямой борт с лёгким развалом наружу.
-static func curve(w: float, h: float, m: float) -> PackedVector2Array:
-	var key := Vector3(w, h, m)
+## Обвод шпангоута: CUTS + 1 точка (к борту, вверх) через равные куски дуги, доли поясов общие для всех станций.
+## m - число у судов старых миров (1 - клин, 3 - почти короб) или список [подъём днища, крутизна скулы, завал борта внутрь,
+## поджатость у киля, высота самого широкого места долей борта, завал надстройки]. Середина - подкова: почти плоское днище,
+## крутая скула, борт чуть внутрь. Нос - круглый и полный. Корма внизу поджата к старнпосту, а выше раскрыта в транец.
+static func curve(w: float, h: float, m: Variant) -> PackedVector2Array:
+	var key: Variant = Vector3(w, h, m) if not m is Array else [w, h, m]
 	if _curves.has(key):
 		return _curves[key]
 	var fine := PackedVector2Array()
 	var len := PackedFloat32Array([0.0])
-	for i in 97:
-		var a := i / 96.0 * PI * 0.5
-		var u := pow(sin(a), 2.0 / m)
-		var t := 1.0 - pow(maxf(cos(a), 0.0), 2.0 / m)
-		var full := clampf((m - 1.6) / 2.0, 0.0, 1.0)
-		t += 0.13 * full * u * (1.0 - t)  # килеватость: днище поднимается от киля к скуле
-		fine.append(Vector2(w * u * (1.0 - 0.07 * full * (1.0 - t)), h * t))
-		if i > 0:
-			len.append(len[-1] + fine[i].distance_to(fine[i - 1]))
+	if m is Array:
+		var hb := h * float(m[4])
+		for i in 81:
+			var a := i / 80.0 * PI * 0.5
+			var u := pow(sin(a), 2.0 / float(m[1]))
+			var t := 1.0 - pow(maxf(cos(a), 0.0), 2.0 / float(m[1]))
+			var y := t + float(m[0]) * u * (1.0 - t)
+			fine.append(Vector2(w * u * (1.0 - float(m[3]) * pow(1.0 - y, 1.5)), hb * y))
+		for i in range(1, 25):
+			var q := i / 24.0
+			fine.append(Vector2(w * (1.0 - float(m[2]) * pow(q, 1.7)), lerpf(hb, h, q)))
+	else:
+		for i in 97:
+			var a := i / 96.0 * PI * 0.5
+			fine.append(Vector2(w * pow(sin(a), 2.0 / m), h * (1.0 - pow(maxf(cos(a), 0.0), 2.0 / m))))
+	for i in range(1, fine.size()):
+		len.append(len[-1] + fine[i].distance_to(fine[i - 1]))
 	var out := PackedVector2Array()
 	var j := 0
 	for i in CUTS + 1:
 		var want := len[-1] * i / CUTS
-		while j < 95 and len[j + 1] < want:
+		while j < fine.size() - 2 and len[j + 1] < want:
 			j += 1
 		out.append(fine[j].lerp(fine[j + 1], clampf((want - len[j]) / maxf(len[j + 1] - len[j], 1e-6), 0.0, 1.0)))
 	if _curves.size() > 400:
@@ -54,7 +64,30 @@ static func curve(w: float, h: float, m: float) -> PackedVector2Array:
 	return out
 
 
-static func arc(w: float, h: float, m: float) -> float:
+## Насколько нос уходит вперёд на этой высоте. Форштевень гнутый: у киля круто идёт вперёд, выше встаёт почти отвесно.
+static func fore(st: Dictionary, y: float) -> float:
+	var k := float(st.get("rake", 0.0))
+	if not st.has("curl"):
+		return k * y
+	var h := float(st.curl)
+	return k * (h * 0.80 * (1.0 - pow(1.0 - clampf(y / h, 0.0, 1.0), 2.6)) + 0.10 * y)
+
+
+## Полуширина выше обвода: надстройка многоярусного судна сужается кверху, сильнее всего на корме.
+static func above(st: Dictionary, y: float) -> float:
+	var w := float(st.w)
+	if not st.m is Array or y <= float(st.h):
+		return w
+	var top := w * (1.0 - float(st.m[2]))
+	return maxf(top * 0.45, top * (1.0 - float(st.m[5]) * (y - float(st.h)) / maxf(float(st.h), 0.4)))
+
+
+## На сколько киль выступает вниз из-под обшивки. У старых судов не выступал.
+static func deep(data: Dictionary, len: float) -> float:
+	return snappedf(0.12 + len * 0.013, 0.01) if int(data.get("v", 1)) >= 2 else 0.0
+
+
+static func arc(w: float, h: float, m: Variant) -> float:
 	var c := curve(w, h, m)
 	var s := 0.0
 	for i in CUTS:
@@ -71,8 +104,9 @@ static func spot(st: Dictionary, v: float, n: int) -> Vector3:
 		var i := mini(int(f), CUTS - 1)
 		p = c[i].lerp(c[i + 1], f - i)
 	else:
-		p = Vector2(st.w, float(st.h) + (v - n) * Yard.BELT)
-	return Vector3(float(st.x) + float(st.get("rake", 0.0)) * p.y, p.y + KEEL.x * 0.5, p.x)
+		p.y = float(st.h) + (v - n) * Yard.BELT
+		p.x = above(st, p.y)
+	return Vector3(float(st.x) + fore(st, p.y), p.y + KEEL.x * 0.5, p.x)
 
 
 ## Полуширина на высоте y над килем.
@@ -81,7 +115,15 @@ static func breadth(st: Dictionary, y: float) -> float:
 	for i in CUTS:
 		if c[i + 1].y >= y:
 			return lerpf(c[i].x, c[i + 1].x, clampf((y - c[i].y) / maxf(c[i + 1].y - c[i].y, 1e-5), 0.0, 1.0))
-	return st.w
+	return above(st, y)
+
+
+## До какой высоты над этим местом (z от киля) борт ещё снаружи: выше он уже завалился внутрь.
+static func lid(st: Dictionary, z: float, top: float) -> float:
+	var y := top
+	while y > 0.3 and breadth(st, y) < z:
+		y -= 0.1
+	return y
 
 
 # --- сетка
@@ -140,8 +182,13 @@ static func stem(data: Dictionary, len: float) -> PackedVector3Array:
 	var bow := maxf(h, float(data.get("prow", 0.0)))
 	var p := PackedVector3Array([Vector3(-len * 0.5 - 0.10 * h, h + 0.12, 0), Vector3(-len * 0.5 - 0.05 * h, h * 0.5, 0), Vector3(-len * 0.5 - 0.02, 0.12, 0), Vector3(-len * 0.5 + 0.18, 0, 0)])
 	p.append_array([Vector3(len * 0.5 - 0.42, 0, 0), Vector3(len * 0.5 - 0.06, 0.09, 0)])
-	for k: float in [0.25, 0.5, 0.75, 1.0]:
-		p.append(Vector3(len * 0.5 + Yard.RAKE * bow * k + 0.02, bow * k + (0.22 if k == 1.0 else 0.0), 0))
+	var v2 := int(data.get("v", 1)) >= 2
+	var out := 0.10 + len * 0.007 if v2 else 0.0
+	var st := {"rake": Yard.RAKE}
+	if v2:
+		st.curl = h
+	for k: float in [0.12, 0.28, 0.5, 0.75, 1.0] if v2 else [0.25, 0.5, 0.75, 1.0]:
+		p.append(Vector3(len * 0.5 + fore(st, bow * k) + 0.02 + out, bow * k + (0.22 if k == 1.0 else 0.0), 0))
 	return p
 
 
@@ -152,8 +199,15 @@ static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> voi
 	for i in path.size():
 		var t := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
 		side.append(Vector3(0, 0, KEEL.y * 0.5))
-		up.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.5)
+		up.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.5 * (1.0 + (0.10 + size.x * 0.007) * 2.6 * smoothstep(4.0, 6.0, float(i)) if int(data.get("v", 1)) >= 2 else 1.0))
 	_beam(s, path, side, up, BARK.lerp(SAPWOOD, 0.45), 12.0)
+	var low := deep(data, size.x)
+	if low > 0.0:
+		var y := -KEEL.x * 0.5 - low * 0.5
+		var a := Vector3(-size.x * 0.5 - 0.06, y, 0)
+		var b := Vector3(size.x * 0.5 - 0.30, y, 0)
+		var c := Vector3(size.x * 0.5 + 0.16, y + low * 0.75 + 0.10, 0)
+		_beam(s, PackedVector3Array([a, b, c]), [Vector3(0, 0, KEEL.y * 0.42), Vector3(0, 0, KEEL.y * 0.42), Vector3(0, 0, KEEL.y * 0.42)], [Vector3(0, low * 0.5 + 0.02, 0), Vector3(0, low * 0.5 + 0.02, 0), Vector3(0, low * 0.35, 0)], BARK.lerp(SAPWOOD, 0.25), 12.0)
 	if afloat:
 		return
 	# Кильблоки: на берегу киль лежит на поперечных брусьях и никуда не заваливается.
@@ -164,7 +218,7 @@ static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> voi
 	var wide := maxf(0.5, float(data.get("w", 0.6)) * 0.8)
 	for i in n:
 		var x := (float(i) / (n - 1) - 0.5) * size.x * 0.84
-		var y := -KEEL.x * 0.5 - legs * 0.5 - 0.02
+		var y := -KEEL.x * 0.5 - low - legs * 0.5 - 0.02
 		_beam(s, PackedVector3Array([Vector3(x, y, -wide), Vector3(x, y, wide)]), [Vector3(0.13, 0, 0), Vector3(0.13, 0, 0)], [Vector3(0, legs * 0.5 + 0.06, 0), Vector3(0, legs * 0.5 + 0.06, 0)], BARK, 19.0)
 
 
@@ -181,7 +235,9 @@ static func arm(data: Dictionary, right: bool, top: float) -> PackedVector2Array
 			break
 		out.append(c[i])
 	if top > float(data.h) + 0.02:
-		out.append(Vector2(data.w, top))
+		for q: float in [0.5, 1.0] if data.m is Array else [1.0]:
+			var y := lerpf(float(data.h), top, q)
+			out.append(Vector2(above(data, y), y))
 	if not right:
 		for i in out.size():
 			out[i].x = -out[i].x
@@ -205,6 +261,8 @@ static func _rib(s: Soup, size: Vector3, data: Dictionary) -> void:
 		_beam(s, path, side, up, SAPWOOD.darkened(0.04 * k), 18.0)
 	# Флор: толстое основание над килем.
 	var f := minf(float(data.w) * 0.45, 0.55)
+	if data.m is Array:
+		f = clampf(breadth(data, 0.20) * 0.95, 0.12, 0.9)
 	_beam(s, PackedVector3Array([Vector3(0, 0.12 - size.y * 0.5, -f), Vector3(0, 0.12 - size.y * 0.5, f)]), [Vector3(RIB.x * 0.56, 0, 0), Vector3(RIB.x * 0.56, 0, 0)], [Vector3(0, 0.11, 0), Vector3(0, 0.11, 0)], SAPWOOD.darkened(0.10), 19.0)
 
 
@@ -366,6 +424,9 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 			if y0 > 0.05:
 				spans.append([y0, y0 + 0.12])
 		for q: Array in spans:
+			if q[1] - q[0] < 0.05:
+				continue
+			q[1] = minf(q[1], lid(data, absf(z), q[1]))
 			if q[1] - q[0] < 0.05:
 				continue
 			var tone := 0.90 + 0.14 * fmod(i * 0.61 + float(data.x), 1.0)
@@ -545,8 +606,12 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 	match str(p.data.form):
 		"keel":
 			var path := stem(p.data, p.size.x)
-			for i: Array in [[0, 2], [2, 3], [3, 4], [4, 6], [6, 9]]:
+			for i: Array in [[0, 2], [2, 3], [3, 4], [4, 6], [6, 8], [8, path.size() - 1]]:
 				out.append(_hull_of(path[i[0]], path[i[1]], Vector3(0, 0, KEEL.y * 0.5), Vector3(KEEL.x * 0.5, 0, 0) if absf(path[i[1]].y - path[i[0]].y) > 0.2 else Vector3(0, KEEL.x * 0.5, 0)))
+			var low := deep(p.data, p.size.x)
+			if low > 0.0:
+				var y := -KEEL.x * 0.5 - low * 0.5
+				out.append(_hull_of(Vector3(-p.size.x * 0.5, y, 0), Vector3(p.size.x * 0.5 - 0.2, y, 0), Vector3(0, 0, KEEL.y * 0.42), Vector3(0, low * 0.5, 0)))
 		"rib":
 			for k in 2:
 				var a := arm(p.data, k == 1, float(p.data.top[k]))
