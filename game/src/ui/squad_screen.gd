@@ -329,8 +329,15 @@ func _making() -> void:
 		var n := int(_many.get(id, q[1]))
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
-		var l := Kit.label("%s, есть %d" % ["Еда" if id == "food" else Items.title(id), _s._have(id)], 16)
-		l.custom_minimum_size = Vector2(280, 40)
+		var paint := id.begins_with("paint_")
+		if paint:
+			var c := ColorRect.new()
+			c.color = Color(id.trim_prefix("paint_"))
+			c.custom_minimum_size = Vector2(40, 32)
+			c.size_flags_vertical = SIZE_SHRINK_CENTER
+			h.add_child(c)
+		var l := Kit.label("%s, есть %d" % ["Еда" if id == "food" else Items.title(id).trim_prefix("Краска: ").capitalize() if paint else Items.title(id), _s._have(id)], 16)
+		l.custom_minimum_size = Vector2(232 if paint else 280, 40)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		h.add_child(l)
 		var step := int(q[1]) / 2

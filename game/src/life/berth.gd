@@ -182,6 +182,22 @@ static func quarters(v: Vehicle) -> Dictionary:
 
 ## Вся обстановка на столько людей: гамаки, лежанки и столы. Зависит только от самого судна, поэтому не скачет.
 static func plan(v: Vehicle, n: int) -> Dictionary:
+	var key := "%d:%d" % [v.get_instance_id(), n]
+	var was: Array = _plans.get(key, [])
+	if not was.is_empty() and int(was[0]) == v.parts.size():
+		return was[1]
+	var out := _plan(v, n)
+	if _plans.size() > 16:
+		_plans.clear()
+	_plans[key] = [v.parts.size(), out]
+	return out
+
+
+static var _plans: Dictionary = {}
+static var _seats: Dictionary = {}
+
+
+static func _plan(v: Vehicle, n: int) -> Dictionary:
 	var out := {"beds": [], "tables": []}
 	var l := quarters(v)
 	if l.is_empty() or n <= 0:
@@ -307,10 +323,21 @@ static func plan(v: Vehicle, n: int) -> Dictionary:
 
 
 static func _built(v: Vehicle, key: String) -> Build.Piece:
-	for p in v.parts:
-		if p.data.get("berth", "") == key:
-			return p
-	return null
+	var id := v.get_instance_id()
+	var was: Array = _made.get(id, [])
+	if was.is_empty() or int(was[0]) != v.parts.size():
+		var all := {}
+		for p in v.parts:
+			if p.data.has("berth"):
+				all[p.data.berth] = p
+		if _made.size() > 12:
+			_made.clear()
+		was = [v.parts.size(), all]
+		_made[id] = was
+	return (was[1] as Dictionary).get(key)
+
+
+static var _made: Dictionary = {}
 
 
 ## Чего ещё нет: {key, title, need, put}. Пусто - всё обжито.
@@ -339,6 +366,18 @@ static func missing(v: Vehicle, n: int) -> Dictionary:
 
 ## Место за столом: {at, yaw, bowl}. Пусто - столов нет.
 static func seat(v: Vehicle, k: int, n: int) -> Dictionary:
+	var key := "%d:%d" % [v.get_instance_id(), n]
+	var was: Array = _seats.get(key, [])
+	if was.is_empty() or int(was[0]) != v.parts.size():
+		if _seats.size() > 16:
+			_seats.clear()
+		was = [v.parts.size(), _all_seats(v, n)]
+		_seats[key] = was
+	var all: Array = was[1]
+	return all[k % all.size()] if not all.is_empty() else {}
+
+
+static func _all_seats(v: Vehicle, n: int) -> Array:
 	var p := plan(v, n)
 	var all := []
 	for i in p.tables.size():
@@ -349,7 +388,7 @@ static func seat(v: Vehicle, k: int, n: int) -> Dictionary:
 			for z: float in [0.0, -0.45, 0.45]:
 				# Сидят на лавке лицом к столу.
 				all.append({"at": t.at + Vector3(e * 0.66, 0.30, z), "yaw": PI * 0.5 * e, "bowl": t.at + Vector3(e * 0.22, 0.77, z)})
-	return all[k % all.size()] if not all.is_empty() else {}
+	return all
 
 
 ## Где спит: капитан - в каюте, остальные - по гамакам.

@@ -204,6 +204,9 @@ func _process(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 1.0
+	for i in range(people.size() - 1, -1, -1):
+		if not is_instance_valid(people[i]):
+			people.remove_at(i)
 	var p := G.player.global_position
 	G.game.explore()
 	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))

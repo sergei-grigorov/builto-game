@@ -246,6 +246,8 @@ func _target(q: Person, far: float) -> Node3D:
 			bd = d
 			best = c
 	for o in G.folk.people:
+		if not is_instance_valid(o):
+			continue
 		if o.brain is War.Warrior and (o.brain as War.Warrior).attack and not o.dead and not (o.brain as War.Warrior).retreat:
 			var d := o.global_position.distance_to(q.global_position)
 			if d < bd:
@@ -617,7 +619,13 @@ func _station() -> Dictionary:
 				var f := g.xf.basis.z
 				return {"at": g.xf.origin + f * 0.72 - Vector3(0, Galley.SIZE.y * 0.5 - 0.02, 0), "yaw": g.xf.basis.get_euler().y}
 			want = Vector3(-0.5, 0, ship._len * 0.16)
-	return {"at": on_deck(ship, want), "yaw": yaw}
+	var at_ := on_deck(ship, want)
+	# В чужую каюту матрос не встаёт: ближайшее место снаружи.
+	for i in 16:
+		if not Berth.private(ship, at_):
+			break
+		at_ = on_deck(ship, want + Vector3(0, 0, (i / 2 + 1) * (0.7 if i % 2 else -0.7)))
+	return {"at": at_, "yaw": yaw}
 
 
 ## Место на палубе под открытым небом рядом с этим: луч сверху вниз сквозь пустоту до первой доски.

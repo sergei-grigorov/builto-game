@@ -331,7 +331,7 @@ static func _builds() -> void:
 	_add("keg", "Бочонок", 7.0, "build", {"st": 2, "m": "f_barrel"})
 	for g: Array in Paint.GROUPS:
 		for q: Array in g[2]:
-			_add("paint_" + str(q[0]), "Краска: %s" % q[1], 0.5, "raw", {"m": "pot", "st": 20, "tone": q[0]})
+			_add("paint_" + str(q[0]), "Краска: %s" % q[1], 0.5, "raw", {"m": "pot", "st": 20, "liq": Color(str(q[0])), "liq_w": 0.62, "liq_h": 0.90})
 	for q: Array in [["galley_stone", "Камбуз из камня", 34.0, "stone"], ["galley_clay", "Камбуз из глины", 28.0, "stone"], ["galley_iron", "Железный камбуз", 30.0, "metal"]]:
 		_add(q[0], q[1], q[2], "home", {"st": 1, "part": {"stuff": q[3], "size": Galley.SIZE, "mesh": "p_plank", "ship": true}})
 	for id: String in Machine.KINDS:

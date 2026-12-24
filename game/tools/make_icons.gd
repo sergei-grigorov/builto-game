@@ -97,6 +97,14 @@ func _run() -> void:
 			if q:
 				q.resize(66, 66, Image.INTERPOLATE_LANCZOS)
 				im.blend_rect(q, Rect2i(0, 0, 66, 66), Vector2i(58, 58))
+		if id == "beads":
+			# Низка: ракушки дугой на нитке.
+			var one := im.duplicate() as Image
+			one.resize(34, 34, Image.INTERPOLATE_LANCZOS)
+			im.fill(Color(0, 0, 0, 0))
+			for i in 7:
+				var bend := PI * (0.02 + 0.96 * i / 6.0)
+				im.blend_rect(one, Rect2i(0, 0, 34, 34), Vector2i(int(47 + cos(bend) * 44), int(26 + sin(bend) * 62)))
 		im.save_png("res://assets/icons/%s.png" % id)
 		sheet.append(im)
 		root_n.free()

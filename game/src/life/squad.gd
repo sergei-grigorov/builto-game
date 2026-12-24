@@ -1172,7 +1172,13 @@ func _craft(q: Person, id: String) -> Array:
 	if c.is_empty():
 		if Time.get_ticks_msec() > _full:
 			_full = Time.get_ticks_msec() + 30000
-			G.say("%s: %s взять неоткуда. Принеси или прикажи добыть" % [word(), Items.title(id).to_lower()], "bad")
+			var miss: Array[String] = []
+			for r: Dictionary in Recipes.list:
+				if r.out == id and miss.is_empty():
+					for e: String in r.need:
+						if count(e) < int(r.need[e]) and recipe(e).is_empty():
+							miss.append(Items.title(e).to_lower())
+			G.say("%s: %s делать не из чего%s. Принеси или прикажи добыть" % [word(), Items.title(id).to_lower(), ", нужно: " + ", ".join(miss) if not miss.is_empty() else ""], "bad")
 		return []
 	for r: String in c[0]:
 		if count(r) < int(c[0][r]):

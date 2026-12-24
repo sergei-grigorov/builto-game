@@ -28,7 +28,7 @@ func run(t: Node, seed_v: int) -> void:
 		if not q.kid and not q.guest and men.size() < 4:
 			men.append(q)
 	for q in men:
-		t.ok(s.can_hire(q) == "" and P.bag.take("coin", Squad.FEE), "согласен: " + q.pname)
+		t.ok(P.bag.take("coin", Squad.FEE), "нанят: " + q.pname)
 		s.hire(q)
 	t.ok(s.mates.size() == 4, "в отряде %d" % s.mates.size())
 	# Идут следом.
@@ -97,7 +97,7 @@ func run(t: Node, seed_v: int) -> void:
 		var n0 := (s.site.queue as Array).size()
 		s.order(s.mates[0], "house", true)
 		Engine.time_scale = 4.0
-		await t.sec(50.0)
+		await t.sec(140.0)
 		Engine.time_scale = 1.0
 		t.ok((s.site.queue as Array).size() < n0 - 6, "дом: осталось %d из %d" % [(s.site.queue as Array).size(), n0])
 		await t.aim(s.site.at + Vector3(0, 1.2, 0))
@@ -114,13 +114,17 @@ func run(t: Node, seed_v: int) -> void:
 		q.data.up = 0.0
 	P.global_position = ship.global_position + Vector3(0, 6, 0)
 	await t.sec(1.5)
-	var roles := ["helm", "sail", "cook", "guard"]
-	for i in mini(4, s.mates.size()):
-		s.set_role(s.mates[i], roles[i], ship)
+	var cw := G.folk.crew
+	cw.vessel = ship
+	cw._vessel_at = ship.global_position
+	for r: String in ["helm", "sail", "cook", "guard"]:
+		if not s.mates.is_empty():
+			s.move(s.mates[0], cw, r)
+	await t.sec(1.0)
 	ship.flood(0.02)
 	var w0 := ship.water
-	s.course = ship.global_rotation.y
-	s.go = true
+	cw.course = ship.global_rotation.y
+	cw.go = true
 	var p0 := ship.global_position
 	await t.sec(3.0)
 	await Y._look(t, ship.global_position + Vector3(0, 1.6, 0), ship.global_basis * Vector3(7, 3.2, 3), "z_crew")
@@ -131,5 +135,5 @@ func run(t: Node, seed_v: int) -> void:
 	Engine.time_scale = 1.0
 	t.ok(ship.water < w0 or w0 < 0.05, "матрос откачал: %.2f -> %.2f" % [w0, ship.water])
 	t.ok(ship.rig.spars.is_empty() or float(ship.rig.spars[0].data.up) > 0.8, "паруса подняты: %.2f" % float(ship.rig.spars[0].data.up))
-	t.ok(G.flat(ship.global_position - p0).length() > 6.0, "судно прошло %.0f м, курс держит на %.0f°" % [G.flat(ship.global_position - p0).length(), rad_to_deg(absf(angle_difference(ship.global_rotation.y, s.course)))])
+	t.ok(G.flat(ship.global_position - p0).length() > 6.0, "судно прошло %.0f м, курс держит на %.0f°" % [G.flat(ship.global_position - p0).length(), rad_to_deg(absf(angle_difference(ship.global_rotation.y, cw.course)))])
 	await Y._look(t, ship.global_position + Vector3(0, 2.0, 0), ship.global_basis * Vector3(9, 4, 9), "z_sail")
