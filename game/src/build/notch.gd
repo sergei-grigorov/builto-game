@@ -3,7 +3,7 @@ class_name Notch
 ## Сетка строится по настоящим размерам детали, поэтому волокна и кора не тянутся.
 
 const ROUND: Array[String] = ["log", "log_clean", "log_birch", "bamboo", "yard", "boom", "stick"]
-const N := 14
+const N := 20
 const WOOD := Color(1.0, 0.82, 0.46)
 
 
@@ -19,6 +19,9 @@ static func make(item: String, size: Vector3, cuts: Array, tips: Array) -> Array
 		if float(tips[i]) > 0.0:
 			for q: float in [0.02, 0.35, 0.7, 1.0]:
 				xs.append((-half + taper * q) if i == 0 else (half - taper * q))
+		else:
+			for q: float in [0.10, 0.32]:
+				xs.append((-half + rad * q) if i == 0 else (half - rad * q))
 	for c: Array in cuts:
 		var w := _width(rad, c)
 		for q: float in [-1.0, -0.55, -0.12, 0.0, 0.12, 0.55, 1.0] if c[4] < 0.5 else [-1.0, -0.98, 0.98, 1.0]:
@@ -55,6 +58,11 @@ static func make(item: String, size: Vector3, cuts: Array, tips: Array) -> Array
 						var rag := 0.16 * sin(a * 3.0 + x * 7.0 + t) + 0.10 * sin(a * 5.0 + 2.0)
 						gone = maxf(gone, clampf((1.0 - e / taper) * (0.80 + rag) * float(tips[t]), 0.0, 0.93))
 			p *= 1.0 - gone
+			for t in 2:
+				# Целый торец окатан по краю, а не обрублен под прямым углом.
+				var e := ((x + half) if t == 0 else (half - x)) / rad
+				if float(tips[t]) <= 0.0 and e < 0.32:
+					p *= 1.0 - 0.22 * pow(1.0 - e / 0.32, 2.0)
 			ring.append(Vector3(x, p.x, p.y))
 			cutaway.append(gone)
 		rings.append(ring)
@@ -67,6 +75,16 @@ static func make(item: String, size: Vector3, cuts: Array, tips: Array) -> Array
 		n.append(nn)
 		col.append(WOOD if bare else src[0])
 		uv.append(Vector2(12.0 if bare else src[1], 0.0))
+	# Нормаль в точке - среднее по соседним граням: и кора, и затёс лепные, без гранёного скола.
+	var soft: Array[PackedVector3Array] = []
+	for j in rings.size():
+		var row := PackedVector3Array()
+		for i in N:
+			var to := rings[mini(j + 1, rings.size() - 1)][i] - rings[maxi(j - 1, 0)][i]
+			var nn := to.cross(rings[j][(i + 1) % N] - rings[j][(i + N - 1) % N])
+			var o := Vector3(0, rings[j][i].y, rings[j][i].z)
+			row.append((-nn if nn.dot(o) < 0.0 else nn).normalized() if nn.length_squared() > 1e-14 else o.normalized())
+		soft.append(row)
 	for j in rings.size() - 1:
 		for i in N:
 			var k := (i + 1) % N
@@ -79,13 +97,14 @@ static func make(item: String, size: Vector3, cuts: Array, tips: Array) -> Array
 			if flat.length_squared() < 1e-12:
 				continue
 			flat = flat.normalized()
-			var q := [a, b, c, a, c, e]
-			if flat.dot(Vector3(0, a.y + b.y + c.y + e.y, a.z + b.z + c.z + e.z)) < 0.0:
+			var out := Vector3(0, a.y + b.y + c.y + e.y, a.z + b.z + c.z + e.z)
+			if flat.dot(out) < 0.0:
 				flat = -flat
+			var q := [[a, soft[j][i]], [b, soft[j][k]], [c, soft[j + 1][k]], [a, soft[j][i]], [c, soft[j + 1][k]], [e, soft[j + 1][i]]]
 			if (b - a).cross(c - a).dot(flat) > 0.0:
-				q = [a, c, b, a, e, c]
-			for p: Vector3 in q:
-				add.call(p, flat if bare or not round_ else Vector3(0, p.y, p.z).normalized(), bare)
+				q = [q[0], q[2], q[1], q[0], q[5], q[2]]
+			for p: Array in q:
+				add.call(p[0], (flat * 0.25 + (p[1] as Vector3)).normalized() if round_ or bare else flat, bare)
 	for t in 2:
 		var ring := rings[0] if t == 0 else rings[-1]
 		var x := ring[0].x

@@ -5,7 +5,7 @@ extends RefCounted
 
 const CELL := 4.0
 const REACH := 11.0  # дальше объём незаметно сходит на нет, шейдер узнаёт число из rock_near
-const CAVE := 8.0  # под землёй камень со всех сторон, поэтому ближе
+const CAVE := 7.0  # под землёй камень со всех сторон, поэтому ближе
 const FINE := 4  # на сколько делится сторона треугольника в полметра; у перекопанной земли сетка и так вдвое мельче
 
 var _land: Terrain
@@ -40,7 +40,7 @@ static func prepare(w: BuiltoWorld, land: Array, mesh: ArrayMesh, at: Vector3, p
 	var cells: Array = w.rocky_cells(land, CELL)
 	if cells.is_empty():
 		return []
-	mesh.set_meta("rock", {"land": land, "cells": cells, "fine": FINE if not part else 3})
+	mesh.set_meta("rock", {"land": land, "cells": cells, "fine": FINE if not part else 2})
 	var close: Array = []
 	for c: Vector3i in cells:
 		if _far(at, c, eye) < 7.0:
