@@ -71,7 +71,8 @@ func _props(p: Piece) -> Vector4:
 		return Vector4(vol * float(s.rho) * 0.6, 1e8, 1e8, 40000.0 if p.data.get("step", "") == "keel" else 6000.0)
 	var h := maxf(minf(p.size.y, p.size.z), 0.05)
 	var b := maxf(p.size.y, p.size.z)
-	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (0.2 if p.data.has("sev") else 1.0) * (4.0 if p.nailed else 1.6 if p.data.has("pegs") else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
+	var firm := 4.0 if p.folk > 0 else 1.0  # жители подбирают прямослойное дерево: полы свайных домов не трещат
+	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h * firm, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (0.2 if p.data.has("sev") else 1.0) * (4.0 if p.nailed else 1.6 if p.data.has("pegs") else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
 
 
 ## Сколько килограммов держит метр опоры под деталью: подрубленную стену сомнёт её же вес.

@@ -521,6 +521,14 @@ static func hang_plan(hit: Dictionary, t: Build.Piece) -> Dictionary:
 	if t and t.v:
 		var inv := t.v.global_transform.affine_inverse()
 		var q := inv * at
+		if t.v.is_raft():
+			var w := _on_raft(t.v, q)
+			if not w.is_empty():
+				bad.xf = t.v.global_transform * (w.xf as Transform3D)
+				bad.data = {"ends": w.ends}
+				bad.bad = ""
+				bad.why = Lang.t("Гамак между стойками")
+			return bad
 		var l := level_at(t.v, q.y)
 		if l.is_empty() or float(l.above) > 1e8:
 			bad.bad = Lang.t("Под открытым небом гамак не вешают: спустись под палубу")
@@ -548,6 +556,33 @@ static func hang_plan(hit: Dictionary, t: Build.Piece) -> Dictionary:
 		bad.bad = ""
 		bad.why = Lang.t("Гамак между деревьями") if best.data.has("tree") else Lang.t("Гамак между стойками")
 	return bad
+
+
+## На плоту гамак вешают между козелками, мачтой и стойками. Всё в осях плота.
+static func _on_raft(v: Vehicle, at: Vector3) -> Dictionary:
+	var stand := []
+	for p in v.parts:
+		if p.item == "trestle":
+			stand.append(p.xf.origin + Vector3(0, p.size.y * 0.5, 0))
+		elif p.fix == "" and absf(p.xf.basis.x.y) > 0.95 and p.size.x > 1.2:
+			stand.append(p.xf.origin + Vector3(0, p.size.x * 0.5, 0))
+	var best := {}
+	for i in stand.size():
+		for j in i:
+			var a: Vector3 = stand[i]
+			var b: Vector3 = stand[j]
+			var d := G.flat(a - b).length()
+			var mid := (a + b) * 0.5
+			var floor_y := v.floor_at(Vector3(mid.x, minf(a.y, b.y), mid.z))
+			var top := minf(1.55, minf(a.y, b.y) - floor_y - 0.08)
+			if d < 2.0 or d > 4.6 or top < 0.85 or G.flat(mid - at).length() > 2.4:
+				continue
+			mid.y = floor_y + top - 0.58
+			if v.parts.any(func(o: Build.Piece) -> bool: return o.fix == "sling" and o.xf.origin.distance_to(mid) < 0.6):
+				continue
+			if best.is_empty() or mid.distance_to(at) < (best.xf as Transform3D).origin.distance_to(at):
+				best = {"xf": Transform3D(Basis(Vector3.UP, atan2((b - a).x, (b - a).z)), mid), "ends": [0.0, 0.58, snappedf(d * 0.5 - 0.10, 0.05)]}
+	return best
 
 
 ## Все места под гамак у этой точки: пары деревьев, столбов или козелков в двух-четырёх метрах друг от друга.

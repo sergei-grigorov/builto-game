@@ -63,12 +63,17 @@ func main_at() -> Vector2:
 	return Vector2(size.x - 158 - _safe.z, size.y - 160)
 
 
+## Вторая большая кнопка: следующее по важности действие, над главной.
+func second_at() -> Vector2:
+	return main_at() - Vector2(0, 160)
+
+
 func _jump_at() -> Vector2:
-	return main_at() + Vector2.from_angle(deg_to_rad(-101)) * 122.0
+	return main_at() + Vector2(-126, -92)
 
 
 func _crouch_at() -> Vector2:
-	return main_at() + Vector2.from_angle(deg_to_rad(-163)) * 122.0
+	return main_at() + Vector2(-126, 18)
 
 
 func _bag_at() -> Vector2:
@@ -103,8 +108,8 @@ func _slot_rect(i: int) -> Rect2:
 
 
 func _pill_rect(i: int, w: float) -> Rect2:
-	# Выше прыжка и ниже рюкзака, чтобы ни на что не наезжать.
-	return Rect2(size.x - 26 - _safe.z - w, size.y - 376 - i * 48, w, 42)
+	# Левее второй большой кнопки и выше прыжка, чтобы ни на что не наезжать.
+	return Rect2(second_at().x - 74 - w, second_at().y - 28 - i * 48, w, 42)
 
 
 func _pill_w(a: Dictionary) -> float:
@@ -114,6 +119,9 @@ func _pill_w(a: Dictionary) -> float:
 func _what(p: Vector2) -> String:
 	if p.distance_to(main_at()) < 78.0:
 		return "main"
+	var l := G.player.acts.list
+	if l.size() > 1 and p.distance_to(second_at()) < 66.0:
+		return "act1"
 	if p.distance_to(_jump_at()) < 46.0:
 		return "jump"
 	if p.distance_to(_crouch_at()) < 46.0:
@@ -127,9 +135,8 @@ func _what(p: Vector2) -> String:
 	for i in 7:
 		if _slot_rect(i).grow_individual(4, 10, 4, 20).has_point(p):
 			return "slot%d" % i
-	var l := G.player.acts.list
-	for i in range(1, mini(5, l.size())):
-		if _pill_rect(i - 1, _pill_w(l[i])).grow(4).has_point(p):
+	for i in range(2, mini(6, l.size())):
+		if _pill_rect(i - 2, _pill_w(l[i])).grow(4).has_point(p):
 			return "act%d" % i
 	return ""
 
@@ -147,7 +154,7 @@ func _input(e: InputEvent) -> void:
 		var d := e as InputEventScreenDrag
 		if d.index == _move_id:
 			_stick = (d.position - _move_at) / R
-		elif d.index == _look_id or _btn.get(d.index, "") in ["main", "jump", "crouch"]:
+		elif d.index == _look_id or _btn.get(d.index, "") in ["main", "act1", "jump", "crouch"]:
 			G.player.aim_by(d.relative)
 			if _tap.has(d.index):
 				_tap[d.index][2] += d.relative.length()
@@ -378,6 +385,7 @@ func _look_of(n: String) -> Array:
 			q.append(snappedf(clampf(_gauge.air[1] * 2.0, 0.0, 1.0), 0.1))
 			q.append(fmod(Time.get_ticks_msec() * 0.001, 0.8) < 0.4 if low else false)
 			q.append(_hold.has("bag"))
+			q.append(_village())
 			q.append(_has_men())
 			q.append(_hold.has("order"))
 			if p.bag.count("compass") > 0:
@@ -391,7 +399,7 @@ func _look_of(n: String) -> Array:
 			return [p.bag.left, p.bag.slots.slice(0, 6), p.bag.sel, snappedf(minf(_sel_t, 0.6), 0.05), _got.is_empty()]
 		"main":
 			var q: Array = [snappedf(_main_scale, 0.004), _hold.keys(), p.in_water]
-			for x: Dictionary in a.list.slice(0, 5):
+			for x: Dictionary in a.list.slice(0, 6):
 				q.append([x.n, x.ic])
 			return q
 		"talk":
@@ -528,6 +536,14 @@ func _note(n: Array, y: float) -> float:
 	return r.end.y + 5.0
 
 
+## Деревня, в которой стоит игрок: [имя, отношение, цвет].
+func _village() -> Array:
+	if G.folk == null:
+		return []
+	var v := G.folk.at(G.player.global_position, 70.0)
+	return [] if v.is_empty() else [str(v.name) + (Lang.t(", город") if v.get("town", false) else "")] + Folk.mood(v)
+
+
 func _panels() -> void:
 	var p := G.player
 	# Рюкзак и сердце: бегунок показывает, сколько несёшь и сколько здоровья.
@@ -556,6 +572,15 @@ func _panels() -> void:
 	_c.draw_string(f, r.position + Vector2(12, 44), date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
 	var tw := f.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	Kit.glyph(_c, ["bud", "sun", "leaf", "cold"][G.sky.season()], r.position + Vector2(12 + tw + 18, 19), 0.72, [Color("5a9a2a"), Color("d98a14"), Color("c8581c"), Color("4a86b8")][G.sky.season()])
+	var home := _village()
+	if not home.is_empty():
+		# В деревне: как она зовётся и как к тебе относятся.
+		var vw := maxf(f.get_string_size(home[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, f.get_string_size(home[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0) + 24.0
+		var vr := Rect2(c.x + 44.0, 86, vw, 44)
+		_c.draw_style_box(Kit.wood("plate", 0), vr)
+		_c.draw_string(f, vr.position + Vector2(12, 18), home[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Kit.BROWN)
+		_c.draw_circle(vr.position + Vector2(17, 31), 5.0, home[2], true, -1.0, true)
+		_c.draw_string(f, vr.position + Vector2(29, 35), home[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
 	if p.bag.count("compass") > 0:
 		var a := p.yaw
 		if p.vehicle:
@@ -667,10 +692,17 @@ func _main() -> void:
 		if G.player.in_water:
 			g = "up" if g == "jump" else "down"
 		Kit.glyph(_c, g, q[0] + Vector2(0, 1), 0.95, Kit.BROWN)
-	for i in range(1, mini(5, acts.list.size())):
+	if acts.list.size() > 1:
+		var s := second_at()
+		var q := acts.list[1]
+		var k := 0.93 if _hold.has("act1") else 1.0
+		Kit.put(_c, "round_on" if _hold.has("act1") else "round", s, 54.0 * k / 92.0, Color(1, 1, 1, 0.97))
+		Kit.icon(_c, q.ic, s + Vector2(0, -2), 62.0 * k, Kit.BROWN)
+		_text(q.n, s + Vector2(0, 54 + 24), 17, 0.5)
+	for i in range(2, mini(6, acts.list.size())):
 		var q := acts.list[i]
 		var w := _pill_w(q)
-		var rc := _pill_rect(i - 1, w)
+		var rc := _pill_rect(i - 2, w)
 		var on := _hold.has("act%d" % i)
 		_c.draw_style_box(Kit.wood("plate_on" if on else "plate", 0), rc)
 		Kit.icon(_c, q.ic, rc.position + Vector2(26, 20), 28.0, Kit.BROWN)

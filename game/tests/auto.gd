@@ -50,6 +50,10 @@ func begin(seed_v: int, dir := "") -> void:
 		get_tree().root.scaling_3d_scale = 0.35
 		G.sky._shade.setup(false, 512)
 	print("загрузка, с: ", (Time.get_ticks_msec() - t) / 1000.0)
+	# Соседние деревни достраиваются понемногу, пока игрок идёт. Проверкам нужен мир, где уже всё стоит.
+	for v in G.folk.around(P.global_position, 1):
+		if G.flat(v.p).distance_to(G.flat(P.global_position)) < 420.0:
+			Ages.hurry(v)
 	await sec(0.9)
 
 

@@ -154,6 +154,9 @@ func run(t: Node, seed_v: int) -> void:
 	for z: float in [1.6]:
 		give("trestle", 1, {"k": 2})
 		await t.aim(at(-0.9, z - 0.1))
+		if t.names() == " | ":
+			print("    пусто под прицелом: ", P.acts.hit, " на ", P.deck, " глаза ", V.global_transform.affine_inverse() * P.eye(), " мёртв ", P.dead)
+			await t.aim(at(-0.9, z - 0.1))
 		print("    ", t.names(), P.acts._plan.get("bad", ""))
 		await t.do("Поставить") if t.has_act("Поставить") >= 0 else await t.do("Строить")
 		await t.sec(0.3)
@@ -192,17 +195,35 @@ func run(t: Node, seed_v: int) -> void:
 ## Шалаш целиком: вторые козелки, перекладина, остов, ветки; внутрь можно забраться. Потом парус тянет плот, и всё переживает загрузку.
 func _hut(t: Node) -> void:
 	var P := G.player
+	for f in G.fires.aboard(V):
+		f.put_out()  # стоим рядом долго, а огонь жжётся
+		f.coals = 0.0
+	P.health = 100.0
 	P.set_physics_process(true)
 	for p: Build.Piece in V.parts.duplicate():
 		if p.item == "trestle":
 			V._free_part(p)
 	await stand(0.9, 0.0)
 	for z: float in [1.6, -0.6]:
-		give("trestle", 1, {"k": 3})
-		await t.aim(at(-0.55, z))
-		await t.do("Поставить")
-		await t.sec(0.3)
+		var n := has("trestle")
+		for i in 4:  # плот качает, прицел может соскочить
+			if has("trestle") > n:
+				break
+			give("trestle", 1, {"k": 3})
+			await t.aim(at(-0.55, z))
+			await t.do("Поставить")
+			await t.sec(0.3)
 	t.ok(has("trestle") == 2, "козелки: %d" % has("trestle"))
+	give("hammock")
+	await t.aim(at(-0.55, 0.5))
+	print("    ", t.names())
+	await t.do("Поставить")
+	await t.sec(0.4)
+	t.ok(has("hammock") == 1, "гамак между козелками")
+	await t.shot("r_hammock")
+	for p: Build.Piece in V.parts.duplicate():
+		if p.item == "hammock":
+			V._free_part(p)
 	give("stick", 20)
 	var tr: Build.Piece = V.parts.filter(func(p: Build.Piece) -> bool: return p.item == "trestle")[0]
 	await t.aim(V.global_transform * Camp.fork(tr))
