@@ -1,0 +1,2380 @@
+Her şeyin elle yapıldığı bir dünya
+Devam et: 
+Dünyalarım
+Yeni dünya
+Ayarlar
+Geri
+Çıkış
+%s\ngün %d, tohum %d
+Sil
+Emin misin?
+Ad
+Sakin Vadi
+Yeni Kıyı
+Uzak Diyar
+Yeşil Tepeler
+Eski Orman
+İlk Gün
+Tohum: bir sayı ya da herhangi bir kelime. Boş: rastgele dünya
+rastgele
+Başla
+Dünya
+düz
+torna
+çapraz
+kemer
+halat
+oymalı pano
+borda boyunca
+kavisli
+korkuluk
+pencere
+kapalı duvar
+Balkon kirişlere bağlanır: güverte yanındaki bordaya ya da enine kirişe nişan al
+Burada bordaları baş bodoslama tutuyor: balkon postaların arasına gelir
+Burada zaten balkon var
+Güverte hizasında balkon, korkuluk: %s
+Galerinin devamı: %s m bölme
+Korkuluk güverteye ya da bordaya konur
+Burada korkuluğun tutunacağı yer yok
+Burada zaten korkuluk var
+Borda boyunca korkuluk, %s
+Güverteyi enine kesen korkuluk. Geçit baktığın yerde kalır
+Postaların arasına kapı sığmaz
+Burada zaten kapı var
+Eksik: %s
+Korkuluk: %s
+Çıkıntı %s m
+Biçim: %s
+Korkuluk
+Balkon
+Kapat
+Aç
+\nBu bölme: %s
+Bölme: %s
+Hepsini pencereyle kapat
+Korkuluğu değiştir
+Kapı aç
+Kapı ileride
+Çatırdıyor: çok ağır. Destek koy
+Direğe nişan al: dik duran bir kütük
+Yer dolu
+Biraz kenara çekil
+Dayanacak bir şey yok
+Duvardaki boşluğa nişan al
+Boşluğa yaklaş
+Boşluk kapalı değil: her yanında kenar olmalı
+Çok dar: daha geniş kes
+Kapı için bir buçuk metreden büyük boşluk gerekir
+Önce sehpaların üstüne sırık koy
+Sehpa. Karşısına bir tane daha koy, üstüne sırık yerleştir
+İlkiyle aynı hizada: %s m
+Sehpalar yere ya da zemine konur
+İki sehpa üstünde sırık
+Sehpadan yere sırık
+İkinci sehpaya yetişmiyor: %s m uzunluk gerek
+Sırık zaten konmuş
+Gereken çubuk: %d
+İskelet: dallar bunun üstüne gelir
+İskelete dayanıyor
+Dalın altında çubuk yok: düşer
+Bu yan zaten örtülü
+Dal düştü: önce sırığa çubuk koy
+boş
+%s%s, %d kg
+ ve dahası
+Yiyecek
+Malzemeler
+Aletler ve donanım
+Kaldır: %s
+Kaldırıldı: %d. %s
+Daha fazlası sığmaz: sınır %d kg
+Hepsini al
+Sırt çantası dolu, kalanı yükte kaldı
+Yükle
+Sığmıyor: sınır %d kg ve %d çeşit eşya
+Boşalt
+Topla
+Güverteye ya da zemine bağlanabilir
+Gereken halat: %d
+ateşte yandı
+Ateş boğuldu: hava için aralık bırak
+Ateşin yanındaki ahşap için için yanıyor: ateşi uzaklaştır ya da taşla çevir
+Yandı
+Hazır: 
+Kazanda hazır: 
+Gemi yanıyor! Su dök
+Bina yanıyor! Su dök
+yıldırım çarptı
+Çanaklık yüksek bir direğe konur
+Direğin çevresinde platform: uzağı görür
+Çarmıhların üstünde: basamaklar platforma çıkar
+Zaten cıvadra var
+Çok uzun: cıvadra omurganın yarısından kısadır
+Cıvadra. Ondan direğe istralya gider, istralyada flok, altında bir seren daha olur
+Zaten baş figürü var
+Baş bodoslamada baş figürü
+Kızak parçası. Sonrakini ucuna ekle, suya doğru
+İleride dip birden iniyor: çok dik
+Kızak için çok dik
+Kızağın devamı, eğim %d°
+. Derinlik %s m, %d m'ye kadar gemi yüzer
+Burada zaten parça var
+\nKarina %d%% kirli, hız %d%% düşük
+. Karada, kızakta temizlenir
+Karinayı kazı
+Karina temiz: gemi yine tam hız gider
+Kuzine güverteye ya da zemine konur
+Mürettebat ocağı: aşçı yiyeceği ambardan alır, yemek buradan alınır
+%s\n%s, %d atımlık odun
+Hazır kâse: %d
+Hazır yemek yok
+Odun at
+Pişir
+Kuzine dolu
+Odun ya da kömür gerek
+Yemek al
+Balta ya da bıçak gerek
+Omurga yap
+%s m, baş ve kıç bodoslamalı
+Posta yap
+genişlik %s, yükseklik %s m
+Direk yap
+%s m
+Kızak parçası yap
+3 m ray, suya kadar uç uca diz
+Palet bağla
+%d kg'a kadar yük
+Seren yap
+Palet çak
+Sehpa bağla
+yükseklik %s m
+Gereken lif: %d
+Mataforayı bağla
+güverteye, bordanın yanına konur
+Çantada 3 halat gerek
+Dümen dolabı bağla
+güvertede istediğin yere konur
+2 halat gerek: çantada ya da yığında
+Eksik taş: %d
+filika
+Makara. Kanca as ya da başka makaraya halat çek
+Kancalı makara. Makaradan güverteye ya da direğe halat çek: oradan çekilir
+Palanga: %d %s, %d kg'a kadar
+makara
+makara
+makara
+\nKancada: %s, %d kg. Halat %s m
+\nHalat %s m
+Çekecek yer yok: makaradan güverteye halat çek
+Ağır: %d kg, makaralar %d çekiyor. Bir makara daha ekle
+filika
+ambar ızgarası
+Kanca as
+Makarayı çıkar
+Kancadan çıkar
+Kancaya tak: 
+İndir
+Sereni sola
+Sereni sağa
+Kancayı çıkar
+Makara: serene, kirişe ya da direğe nişan al
+Makara yeri: 
+Makara as
+Kaldırma platformu
+İnme kapı
+Asma köprü
+Teleferik ayağı
+Bocurgat
+Taş çapa
+Ahşap çapa
+Demir çapa
+Matafora
+Düz yere konur
+Bu kara içindir: gemide yük seren ve makarayla kaldırılır
+İnsan ve yük kaldırır. Sonra yükseltilebilir
+Duvar boşluğuna koy: ızgara inip kalkar
+Köprü baktığın yöne iner. Uzatılabilir
+İki ayak dik, aralarına halat çek
+Kütük, kaya ya da tekneyi halatla çeker
+Güverteye, bordanın yanına konur: filikayı sudan alır, kollarını kaldırıp güverteye bırakır
+Bordadaki kirişe asılır, başa yakın olması iyi. Emirle halatla dibe iner
+%s: yeri geminin bordasıdır
+Önce bordayı kapla
+Önce güverteyi döşe
+İnme kapının altında biri var
+Filika suda. Merdiven ona iner
+\nYükseklik %d m
+Yukarı
+Aşağı
+2 m yükselt
+Kapıyı kaldır
+Kapıyı indir
+\nUzunluk %d m
+Köprüyü kaldır
+Köprüyü indir
+Bir metre uzat
+\nSalınan halat: %d m
+\nGemiyi tutuyor
+\nBu gemi için hafif: rüzgârda sürüklenir, bir çapa daha gerek
+Demir al
+Demir at
+Dur
+Gerek: 
+\nİkinci ayağı en çok %d m uzağa koy
+\nÖteki ayak %d m uzakta
+Halat çek
+Halat tepeden geçer: ayakları daha yükseğe koy
+Teleferik hazır. Kabine bin ya da yük koy
+Hareket
+Kabini gönder
+Kabini çağır
+\nHalat takılı, yüke %d m
+Bocurgatı çevir
+\n30 metre içinde çekilecek bir şey yok
+Gemi
+Tak: %s, %d m
+\nFilikayı bordaya getir ve mataforaya as
+Filikayı as
+Filika güvertede
+Mataforadaki filika: %d%% kalktı
+Gemiye al
+Suya indir
+Konum: otomatik
+Yatık
+Kenarı üstünde
+Dik
+Dik, yan
+Eğime göre
+Sonraki sıra
+Sırayı sürdür
+Boyuna sürdür
+Boyuna
+Enine
+Yerine göre kesildi
+Bitişik
+Ocak
+ateşin çevresinde taş halka
+Küçük soba
+alçak, kısa bacalı. Pişirir ve köşeyi ısıtır
+Kuzine ocağı
+üstünde dört yer var, baca çatıdan çıkar
+Büyük fırın
+üstü yataklı: sıcacık uyunur, sabaha dek ısı tutar
+Döküm fırını
+en yüksek ısı: cevher ve çelik
+Fırın
+Boşlukta %s: kenarları kendi kapatır
+%s. Duvara yaslanması için %s × %s m boşluk aç
+Boşluk dar: en az %s m gerek
+Boşluk alçak: %s m'ye kadar aç
+Önce kestiğin parçaları boşluktan al
+Ot, yaprak ve çiçek
+saman
+aşı boyası
+koyu aşı boyası
+açık zeytin
+zeytin
+koyu zeytin
+kızıl
+kızıl turuncu
+sülüğen
+Kül ve kömür
+açık gri
+gri
+koyu gri
+siyah
+Toprak, kil ve balçık
+kil
+kahverengi
+siyah kahve
+toprak grisi
+Kireç
+beyaz
+güverte tahtası
+bitim
+destek
+parmaklık
+küpeşte
+korkuluk ayağı
+kemer
+halat
+oyma
+kenarlık
+kapak
+kapı tahtası
+menteşe
+tahta
+kiriş
+duvar tahtası
+cam
+pencere çerçevesi
+friz
+korniş
+çatı tahtası
+bez
+Fırçada boya yok: boya hazırla
+%s\nBoya: %s, %d yere yeter
+Fırçadaki boya bitti
+parça
+\nBaktığın parça: %s
+Boya: %s
+Hepsi aynı, %d
+Boya
+Tümünü boya
+Sırayı boya
+Çevresini boya
+Kandilisa
+Prasya
+Iskota
+Çarmıh
+Dümen donanımı
+Halat
+Kaldırma halatı
+İstralya
+: henüz yelken yok
+: yelken %d%% açık
+: seren %d° dönük
+: bumba %d° açık
+: direği tutuyor
+: direğe gerili. Flok bağla, yelken bezi: %d
+. Flok %s m², %d%% açık
+ demir çubuklu
+: yelken bezi bağla, %d
+. Kandilisa gerek: %s ile güverte arasında halat
+serenin ortası
+bumbanın dibi
+. Gerek: %s, uçtan güverteye halat
+prasya
+ıskota
+, yelken %s m²
+Yelkeni aç
+Yelkeni topla
+Kas
+Laşka et
+Iskotayı ayarla
+Bağla
+Gereken yelken bezi: %d
+Floku aç
+Floku topla
+Topla
+sol
+sağ
+Prasya 
+Çöz
+Yelken sığmıyor: daha yüksek direk gerek
+Yelkeni çıkar
+Çıkar
+Kır
+Yelkeni boya
+Boya az: yelkene en az 4 parçalık boya gerek
+İki uç da aynı yapıda olmalı
+Öteki uç başka parçaya bağlanmalı
+Halat için çok uzak
+Çarmıhlar, %s
+sancak
+iskele
+Sabit donanım
+var
+İkinci istralya
+Üçüncü istralya
+ cıvadraya
+ ön direğe
+Flok
+İkinci flok
+Kontraflok
+İstralya yelkeni
+İkinci istralya yelkeni
+Yelkenler
+önce %s
+alt
+ikinci
+üçüncü
+dördüncü
+Seren, %s
+Serenler ve yelkenler
+Yelken, seren: %s
+önce seren
+Mizana bumbası
+Mizana yelkeni
+önce bumba
+Hareketli donanım
+Çanaklık: direkte platform
+Diğer
+Direk tepesinde flama
+Kıçta bayrak
+Zaten var
+eksik: %s, gereken %d
+alt seren
+ikinci seren
+üçüncü seren
+dördüncü seren
+bumba
+Kandilisa: 
+Bumba ıskotası
+Prasya: %s, %s
+Oturaklar filikaya konur. “Filika” biçimi omurgada seçilir
+Oturaklar çok sık
+Buraya oturak sığmaz
+Oturak postalara dayanır: iki yana da koy
+Oturak: filikayı enine keser, bordaları tutar
+Iskarmozlar filikaya konur
+Önce kürekçiye oturak
+Bütün oturaklarda ıskarmoz var
+Iskarmoz için borda gerek
+İki borda için ıskarmoz, kısa kütükten
+Kürekler ıskarmozlara takılır
+Bütün ıskarmozlar dolu
+Bir çift kürek
+Payanda: çıkarırsan gemi suya iner
+Payanda: gemiyi tutar, toplam %d
+Kızak rayı. Kalan payanda: %d
+Payanda kalmadı: gemi suya iniyor. Kenara çekil!
+Omurga %s m: böyle gemi ancak kızaktan iner. Omurganın altına suya kadar parça döşe: 3 kütüklük yığından yapılır
+Yapı çok büyük: yakındaki bir şeye bağlanmış
+Hazır: dümene geç
+Dümen donanımı koptu: gemi söz dinlemiyor
+Filika güverteye bağlı. Aynı kancayla alınır
+doğuda
+güneydoğuda
+güneyde
+güneybatıda
+batıda
+kuzeybatıda
+kuzeyde
+kuzeydoğuda
+Gemi hazır ama su uzakta
+: %d m %s
+. %d m'den kayabilir
+Suya giden yol kapalı: %s ağaçları ve yapıları kaldır, su %d m uzakta
+Gemi suya iniyor
+Gemi kızakta. Onar ve yeniden indir
+Gemi ters dönmüş
+dümen yok
+dümen donanımı bağlı değil
+Hep birlikte, çek! Gemi kızağa çıkıyor
+Su alıyoruz! Kovayla boşalt, deliği tıka
+Su, arkasında posta olmayan tahtayı içeri göçertti
+Rüzgâr direği kırdı: onu çarmıhlar tutar, tepeden bordalara inen halatlar
+Direk çatırdıyor. Yelkeni topla ya da bordalara çarmıh çek
+Koşumu çöz
+Koş: %s
+Koşum için iki halat gerek
+Sığlıktan kurtulduk!
+Sığ! Omurganın altında %s m. Derine dön
+Oturduk. Dal ve kürekle omurganın altını kaz: gemi kendi yüzer
+Dalga bir tahtayı söktü: kaplamayı çivile
+Gemi battı. Burada kalacak
+Delik var! Tahtayla kapat ya da suyu boşalt
+çakıldın
+Dümen boşa dönüyor: %s
+Küreklerde. Kolu ileri it: çek, yana it: dön
+Arabayı çeken yok: at ya da inek koş
+Yelken yok: kürekle gidebilirsin
+Suya indir
+Kalk
+Kürek çek
+Demirle
+Normal hız
+Uzun sefer
+%d km/sa
+, rüzgâr: 
+arkadan
+önden
+yandan
+. Ambarda su: %d%%
+Duvar çatırdıyor: bir kütük daha kesilirse yıkılır
+Duvar yatıyor, çekil!
+taş
+çubuk
+tahta
+kütük
+Kuyu yap
+çukurun üstünde çıkrıklı bilezik
+Eksik: 
+Kaplama
+Top lombarı
+Süs tahtası
+Güverte
+Bölme perdesi
+Kapılı bölme perdesi
+İç kaplama
+Küpeşte tahtası
+Enine kiriş
+Borda boyunca kiriş
+Dikme
+Oturak
+Iskarmoz
+boyuta göre
+ticaret, dolgun
+hızlı, ince
+flüt, armut biçimli
+filika
+Posta omurgaya konur
+Gereken tahta: %d
+Eksik %d
+İçeriden postaların arası kaplanır
+Burası içeriden kaplanmış
+Burada zaten süs tahtası var
+Küpeşte tahtası postalara oturur: daha çok koy
+Bu bordada küpeşte tahtası var
+Bordanın üstünde kavisli ağaç, kıçtan başa
+Lombar postaların arasına açılır
+Postaların arasına lombar sığmaz
+Çok yüksek: lombar kenarın altına açılır
+Burada zaten lombar var
+Bordada lombar. Kapalıyken su almaz, suya yakın açıksa alır
+Bölme postaya oturur: postaya nişan al
+Buraya bölme sığmaz
+Kapı için iki metre yükseklik gerek, burada %s var
+Burada zaten bölme var
+Kapı için çok dar
+Bölme: ambarı kısımlara ayırır
+Kapılı bölme: kapalıyken suyu tutar
+Kirişler postalara bağlanır
+Iskarmoz kısa kütükten yapılır
+Kiriş borda kenarının üstüne bağlanmaz
+Enine, omurgadan %s m yukarıda. Güverte kirişlere oturur
+Boyuna yalnız iki posta arasında
+Borda boyunca: darbeye ve su basıncına dayanır
+Posta üstünde dikme, her yarım metrede
+Üst yapı dikmesi: güverteden postaya iner, güverteden %s m yukarı
+Üst yapı dikmesi: posta üstünde güverteye gömülü, yükseklik %s m
+Burada zaten dikme var
+Boyu kısa: %s m gerek, sende %s
+Çok dar
+Burada zaten kiriş var
+Postanın üstüne atılabilir
+Burada zaten bir şey asılı
+Borda merdiveni: sudan çıkmak için
+Halat at: ona tırmanılır
+Burada zaten safra var
+Omurgada safra: gemi daha derine oturur ve dengelenir
+Kenarda safra: gemi bu yana yatar
+Yakında delik yok
+Deliği tıka: %s m²
+Izgara güvertedeki açıklığa konur
+Ambar ağzı zaten kapalı
+Burada açık ambar ağzı yok
+Açıklık çok büyük: kenarlara güverte döşe
+Ambar ağzı ızgarası. Ağır: vinçle alınır
+Önce postaları koy
+Dümen zaten takılı
+Yekeli dümen: filikaya dolap gerekmez
+Kıç bodoslamada dümen. Dolaptan ona halat çek
+Baş sağa bakıyor. Omurga %s m
+Çok engebeli: omurganın altını düzle
+Omurga kıyıya konur
+Çok sık: postaların arası yarım metre olmalı
+Omurga burada bitiyor
+İlk posta biçimi belirler: genişlik %s, borda %s m
+İlkinden %s m yüksek: üst yapı katı
+İlkinden alçak
+Geminin hatlarına göre
+. Aralık %s m, yer %d / %d
+. Omurganın tam ortası
+. Kıçtaki: üstüne ayna kaplanır
+. Baştaki: ötesinde bordalar bodoslamada birleşir
+. Tam orta: %s, %s m
+kıç ile posta
+posta ile baş
+komşular
+. Aynı aralık, %s m
+Geminin ekseninde
+omurganın ortasında
+tam postaların üstünde
+Direk dik konur
+Direk
+Güvertede direk: sert rüzgârda devrilebilir
+. Postaların tam ortasında
+Yanında zaten direk var
+Omurganın üstünde
+, güvertelerden geçiyor
+Güvertede: zayıf durur, fırtınada devrilebilir. Çevirip omurgaya oturt
+Direk kısa: güverteden çıkmıyor
+Bir posta daha koy
+Burası kaplanmış. Yukarısı için daha yüksek posta gerek
+Baş kasaranın ön duvarı kaplanmış
+Baş kasaranın ön duvarı, %s. Önünde cıvadraya giden platform kalır
+düz
+Baş kasaranın yuvarlak kenarı
+Baş kasaradan baş platforma kapı
+Kaplama sırası %d / %d
+Parampet
+İçeriden: dış kaplama delinirse suyu tutar
+Süs tahtası: bordayı süsler ve güçlendirir
+Kıç zaten kapalı
+Ayna: düz kıç
+Güverte postalara oturur: bordada daha yukarı nişan al
+Burada zaten güverte var
+Güverte omurgadan %s m yukarıda. Bir şerit boş bırak, ambar ağzı olur
+komşuyla aynı hizada
+öteki yanla aynı hizada
+Çarmıhlar postalara bağlanır: direğin yanına koy
+Bu yanda zaten çarmıh var
+Ölçülüyor...
+olduğu gibi, %75
+netlik %100
+netlik %50
+yumuşatmasız
+arayüzsüz
+gölgesiz
+elsiz
+otsuz
+yakın ağaçsız
+uzak ormansız
+yakın zeminsiz
+uzak zeminsiz
+susuz
+göksüz
+zemin tek renk
+eşyalar tek renk
+her şey boş
+oyun hesapları olmadan
+yine olduğu gibi
+%s: %.1f ms (%+.1f), GPU %.1f, hesap %.1f, çıktı %.1f
+Ölçüm %d / %d: %s. Ekrana dokunma
+Builto ölçümü %s, %s, %dx%d, kalite %d, çağrı %d, üçgen %d bin\n
+\nSonuç kopyalandı: sohbete yapıştır. Ya da ekran görüntüsü gönder.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · netlik %d%% · %d bin üçgen · %d çağrı · %s
+Kaydedilemedi: yer yok
+Meşe
+Huş
+Ladin
+Çam
+Palmiye
+Seiba
+Akasya
+Kaktüs
+Söğüt
+Kuru ağaç
+Elma ağacı
+Çalı
+Yemişli çalı
+Eğrelti otu
+Kamış
+Kaya
+İri kaya
+Çakmak taşı
+Çubuk
+Mantar
+Çiçekler
+Keten
+Yabani buğday
+Yabani havuç
+Yabani patates
+Mısır
+Balkabağı
+Pamuk
+Şifalı ot
+Çakıl
+Agave
+Muz
+Su yosunu
+Mercan
+Deniz kabuğu
+Bambu
+Kayalık
+Deniz otu
+Denizyıldızı
+Su otu
+Nilüfer
+Buğday
+Havuç
+Patates
+Karpuz
+Lahana
+Pirinç
+Çay
+Odun
+Kabuk
+Lif
+Halat
+Papatya
+Düğün çiçeği
+Menekşe
+Karanfil
+Fırça
+Bez
+İplik
+Kumaş
+Yün
+Kürk
+Deri
+Tüy
+Kemik
+Yağ
+Balmumu
+Reçine
+Taş
+Kütük demeti
+Gövde et
+Kızarmış gövde et
+Pirit
+Kil
+Toprak
+Kum
+Çakıl taşı
+Balçık
+Kar
+Buz
+Kireçtaşı
+Kömür
+Odun kömürü
+Kül
+Bakır cevheri
+Kalay cevheri
+Demir cevheri
+Altın cevheri
+Kükürt
+Güherçile
+Kristal
+Bazalt
+Bakır külçe
+Kalay külçe
+Bronz külçe
+Demir külçe
+Çelik külçe
+Altın külçe
+Çiğ tuğla
+Çiğ çömlek
+Çiğ kâse
+Çiğ kiremit
+Harç
+Cam
+Çivi
+Kama
+Tel
+Kâğıt
+Barut
+Mermi
+Sikke
+Tuz
+Çürük
+Tohum
+Buğday tohumu
+Lahana tohumu
+Pirinç tohumu
+Çay tohumu
+Karpuz çekirdeği
+Palamut
+Huş tohumu
+Kozalak
+Elma fidanı
+Palmiye filizi
+Yemiş
+Elma
+Hindistan cevizi
+Portakal
+Kızarmış mantar
+Közde patates
+Közde mısır
+Közde balkabağı
+Tahıl
+Un
+Hamur
+Ekmek
+Çay yaprağı
+Yumurta
+Sahanda yumurta
+Peynir
+Bal
+Çiğ et
+Kızarmış et
+Yanmış et
+Füme et
+Çiğ kümes eti
+Kızarmış kümes eti
+Tatlı su levreği
+Somon
+Morina
+Kelebek balığı
+Kızarmış balık
+Füme balık
+Tuzlu balık
+Tuzlu et
+Bir kâse su
+Güveç
+Balık çorbası
+Et yahnisi
+Lapa
+Reçel
+Süt
+Mantar çorbası
+Yemişli turta
+Çiğ turta
+Etli börek
+Çiğ etli börek
+Yanan çubuk
+Meşale
+Fener
+Mum
+Yağ lambası
+Yay
+Oklar
+Tüfek
+Olta
+Olta iğnesi
+Kürek
+Körük
+Kova
+Su kovası
+Süt kovası
+Su tulumu
+Kâse
+Çömlek
+Kazan
+Tava
+Şişe
+İlaç
+Sargı
+Harita
+Kitap
+Pusula
+Dürbün
+Eyer
+Hasır şapka
+Kürk şapka
+Gömlek
+Deri ceket
+Kürk manto
+Çizme
+Kütük
+Huş kütüğü
+Soyulmuş kütük
+Kiriş
+Tahta
+Boyalı tahta
+Yontma taş
+Tuğla
+Kerpiç
+Buz bloğu
+Saman
+Ahşap kiremit
+Kiremit
+Demir levha
+Yelken bezi
+Seren
+Bumba
+Omurga
+Posta
+Direk
+Kum torbası
+Halat merdiven
+Dümen
+Sehpa
+Yapraklı dal
+Ladin dalları
+Makara
+Kanca
+Kızak parçası
+Çanaklık
+Baş figürü: ejderha
+Baş figürü: at
+Baş figürü: kartal
+Palet
+Balya
+Deniz kabuğu kolye
+Kasa
+Yol sandığı
+Küçük fıçı
+Boya: %s
+Taş kuzine
+Kil kuzine
+Demir kuzine
+Ambar ızgarası
+Yük
+Pişmiş kiremit
+Pencere
+Panjur
+Kapı
+Tezgâh
+Sandık
+Fıçı
+Raf
+Kilim
+Kuyu çıkrığı
+Yatak
+Yer yatağı
+Hamak
+Masa
+Sandalye
+Bank
+Örs
+Dokuma tezgâhı
+Kurutma askısı
+El değirmeni
+Yemlik
+Tabela
+Merdiven
+Korkuluk
+Arı kovanı
+Fener direği
+Duvar feneri
+Sütun
+Kuyu
+Şiş
+Kazanlı sacayağı
+Dişli
+Baca
+Dümen dolabı
+Direkte yelken
+Top
+Tekerlek
+Uyku yeri akılda. Henüz uykun yok
+Henüz uykun yok
+Yakında tehlike var, uyuyamazsın
+Uyku
+Sabah. 
+Gece soğuktu: ateş yak
+Burası artık senin kamaran: mürettebat girmez
+hamak asıyor
+yer yatağı seriyor
+masa yapıyor
+Hamak için aralarında iki üç adım olan iki kiriş, dikme ya da ağaç gerek
+Açık havada hamak asılmaz: güvertenin altına in
+Kirişler arasında hamak
+Ağaçlar arasında hamak
+Dikmeler arasında hamak
+, evcil
+
+
+, evcil
+öldüren: 
+Besle
+Sağ
+: bugün sağıldı
+Kırk
+: yünü henüz uzamadı
+Bin
+Eyerle
+: eyer gerek
+Vur
+%s sana güveniyor
+Bir yavru doğdu
+Gövde et: 
+Omza al
+. Bıçak ya da çakmak taşı gerek
+Yol
+Derisini yüz
+, et parçası: %d
+Parçala
+%s: kütüklerinle bir ev daha yapıyoruz. Sağ ol!
+%s: demirci alet yaptı, artık herkeste %s var
+bakır alet
+bronz alet
+demir alet
+çelik alet
+%s: çatı çatırdıyor!
+%s: çatı çöktü, kirişten kısmışlar. Kaldırıp daha sağlamını yapacaklar
+kaçıyor
+sana zarar veriyor
+Kov
+%s: peki, gidiyorum. Ama bunu unutmam
+Barış: %s ver
+%s: barış. Sana artık dokunmam
+\nBarışmak için eline yiyecek ya da 10 sikke al
+geminin bordası
+duvar örgüsü
+duvarın
+%s kırıyordu: %s! Kaçmadan yakala
+köpekbalığı parçaladı
+Şafak
+Martı
+Umut
+Fırtına Kuşu
+Kırlangıç
+Albatros
+Altın Kartal
+Kuzeyli
+Talih
+Kuyruklu Yıldız
+Bu geminin kaptanı zaten var
+O zaman eski gemide kimse kalmaz
+%s, “%s” gemisinin kaptanı. Ona adam aktar: tam hız için %d kişi gerek
+Filika gemide, yük yerinde. Devam ediyoruz
+Tek gemi var: ikincisine kaptan ata
+Düzen bozuldu, her gemi kendi başına
+Kama düzenine geçiyoruz, uçta sen varsın
+Arkanda sıraya giriyoruz
+Gemi yok
+Gemiler uzak: iki yüz metreden yakına gelin
+Filika meşgul
+“%s” ambarında bundan yok
+Gönderecek kimse yok: gemide yalnız dümenci var
+Filika yok: ambarda tahta (24) ve halat (2) ya da gemide filika gerek
+Filo, dur! Filika “%s” gemisine gidiyor: %s, %d
+Miron
+Ostap
+Luka
+Tihon
+Savva
+Bogdan
+Akim
+Jdan
+Rustam
+Amar
+Tao
+Kito
+Yuri
+Gavrila
+Lars
+Omar
+Agata
+Zlata
+Marfa
+Ustinya
+Lada
+Darina
+Ayşe
+Leyla
+Mey
+Naya
+Ulyana
+Vesta
+Ingrid
+Zoya
+Amina
+Tamara
+Huşköy
+Taşdere
+Irmakötesi
+Yüksekyar
+Ihlamurlu
+Kızılağaç
+Durgunsu
+Yediçam
+Kilocak
+Rüzgârlı
+Ayı Köşesi
+Tuzgeçit
+Kumluca
+Gündoğdu
+Uzakköy
+Etek
+Mavi Burun
+Sedirli
+Çayırköy
+Eski İskele
+tuğla pişirmeyi
+camlı pencere yapmayı
+demir eritmeyi
+gemi yapmayı
+kiremit döşemeyi
+fener yapmayı
+Resif Adası
+Kaplumbağa Adası
+Palmiye Adası
+Rüzgâr Adası
+Duman Adası
+Kabuk Adası
+Sis Adası
+Köpekbalığı Adası
+%s: burada insanlar yaşıyor
+%s: yapılmaya başlandı: %s
+ev
+yeni ev
+bahçe
+kuyu
+ağıl
+demirci
+atölye
+gözcü kulesi
+iskele
+yelkenli
+filika
+şalopa
+kotra
+keç
+brik
+eve ek
+eskisinin yerine yeni ev
+pazar
+belediye binası
+kentin çevresine sur
+bir şey
+%s: bir aile evsiz kaldı. Şimdilik kaldıkları yer: %s. Yıkıntı kalkacak, yenisi yapılacak
+hamaklar
+dal barınağı
+%s: yeni ev hazır, aile taşındı
+%s: bir çocuk daha büyüdü
+%s: boş eve bir aile yerleşti
+%s: bir çocuk doğdu
+%s büyüdü: artık bir kent
+%s: %s!
+kayık suya iniyor
+yelkenli suya iniyor
+filika suya iniyor
+şalopa suya iniyor
+kotra suya iniyor
+keç suya iniyor
+brik suya iniyor
+gemi suya iniyor
+%s: köylüler seni izleyip öğrendi: %s
+taze
+beklemiş
+bozulmak üzere
+Gemide kap yok: ambara balya, kasa ve küçük fıçı yükle
+Ambarda: 
+Ambara: 
+Ambar dolu, kalanı kampta kaldı
+“%s”: yük alındı, %s, %d
+yoldaş
+, erzak için karada
+, aç
+, bitti: %s
+dinleniyor
+uyuyor
+Görev ver
+%s grubunu bırakıyor
+%s çantadan alıyor: %s
+%s gidiyor: grubun yiyeceği yok
+%s: bir şeyler yesem iyi olur
+%s: %s, tamam
+Donanım bitti
+Donanım bitirilemiyor, %s
+kara
+%s: %s kara göründü!
+dosdoğru ileride
+sancakta
+iskelede
+%s: rüzgâr karşıdan, volta vuruyoruz
+%s deliği yamıyor
+%s: pişirecek şey yok, %s
+odun yok
+ambarda yiyecek yok
+%s: yemek hazır, kuzineden al
+%s: kuzine kur, sıcak yemek olur
+Demir
+Bakır
+Kalay
+Altın
+Kazacak kimse yok
+%s: damar arıyoruz, %s
+%s yakında yok. Bizi başka yere götür, kayalıklara yakın olsun
+Damara ulaşılmıyor: her yan su
+%s: bulduk, %s, %d m yerin altında. Yaklaşık %d metre tünel kazıyoruz
+damar arıyor
+%s: %d / %d, tünel %d m
+%s çıkarıldı: %d. Madenin yanında, toprak yığında
+Damar bitti. %s: %d / %d çıkardık
+%s: bu damar bitti, sonrakine kazıyoruz, %d m daha
+Ivan
+, kız
+, oğlan
+çiftçi
+yapı ustası
+tüccar
+demirci
+avcı
+balıkçı
+dokumacı
+köylü
+çiftçi
+tüccar
+avcı
+balıkçı
+dokumacı
+köylü
+köylülerce dövüldü
+Köylüler bunu unutmaz
+Balina
+Büyük köpekbalığı
+Yunus
+Orka
+Deniz kaplumbağası
+Vatoz
+Balina! Dokunmazsan uysaldır
+Balina kuyruğuyla vuruyor!
+Köpekbalığı! Çabuk sudan çık
+Yunuslar! Geminin yanında yüzüyorlar
+Orkalar! Meraklılar ama dokunmazlar
+gemide değilsin
+yakında kara var
+fırtına var
+ambarda su var
+Uzun sefer bitti: %s
+Kıyı gözden kayboldu. Emirlerdeki ya da dümendeki “Uzun sefer” denizde günleri hızlandırır
+ufukta korsanlar
+ileride yabancı gemi
+yakında yaralı: %s
+Uzun sefer gemiyle olur
+Kara yakın: açık denize çık
+Sırası değil: %s
+Uzun sefer: çevre deniz oldukça günler uçar. Kara ya da yabancı yelken görünce dururuz
+Normal hıza dönüldü
+Ufukta yelken!
+Yabancı yelken, kara bayrak! Korsanlar
+İleride suda enkaz var: yük toplanabilir
+Ticaret gemisi
+Korsanlar
+Ticaret gemisi. Ona bakıp seslen: durur ve alışveriş eder
+Korsanlar bordadan atlayıp yükü aldı: %s
+Korsanlar ambarı aradı, bir şey bulamayıp gitti
+Korsan gemisi batıyor! Su yüzüne çıkanı topla
+Yabancı gemi batıyor
+Geyik
+Karaca
+Yaban domuzu
+Tavşan
+Kurt
+Tilki
+Köpek
+Ayı
+Kutup ayısı
+Kaplan
+İnek
+Koyun
+Keçi
+At
+Deve
+Tavuk
+Maymun
+Timsah
+görevsiz
+dümenci
+tayfa
+gemi aşçısı
+marangoz
+nişancı
+topçu
+gözcü
+aşçı
+nöbetçi
+oduncu
+taşçı
+toplayıcı
+seni izliyor
+burada bekliyor
+ağaç kesiyor
+ağaç dikiyor
+taş çıkarıyor
+yiyecek topluyor
+lif topluyor
+tahta biçiyor
+ev yapıyor
+omurga koyuyor
+posta dikiyor
+gövdeyi kaplıyor
+güverte döşüyor
+nöbet tutuyor
+erzak hazırlıyor
+kendi zanaatıyla uğraşıyor
+malzeme hazırlıyor
+kızak yapıyor
+filikaları hazırlıyor
+gemiyi yüklüyor
+kampı topluyor
+karinayı kazıyor
+maden kazıyor
+Mürettebat
+Grup
+yok
+%s: %d kişiyiz, daha fazlasını doyuramayız
+Önce köye yardım et: sana güvenmemiz gerek
+Burada azız, kimseyi bırakamayız
+Evimi bırakamam. Yiyecek konusunda yardım etsen düşünürdüm
+Aile geçindiriyorum, yolculuğa vakit yok. Sofraya bir şey getir, konuşuruz
+Köyden ayrılmaya korkuyorum. Yine gel, belki karar veririm
+%s mürettebatta: %s%s
+. Gemi olana dek yanında kalırlar
+%s artık grubunda: %s
+Orada yer kalmadı
+%s evine dönüyor
+Gemi artık yok: mürettebat seni izliyor
+Mürettebat bitkin, yerlerimize dönüyoruz
+Erzak: 
+Burası ev için çok engebeli
+Burada su var
+Grup: ev hazır
+Grup omurgayı koydu. Sırada postalar var
+iskelet hazır, şimdi kaplama
+gövde kaplandı, şimdi güverte
+güverte döşendi. Direk, dümen ve suya indirme kaldı
+Grup: 
+Karina temiz. Neyin onarılacağını söyle ya da gemiyi indir
+%s: kamp kuruldu
+Burada su var, kamp kıyıya kurulur
+Zaten kamp var. Önce onu topla, sonra yenisini kur
+Kamp yok
+%s, %d %s ile: %d / %d
+kütük
+%s: %d / %d
+Yiyecek
+%s: hazır. %s
+%s: malzeme yok: %s%s. Getir ya da çıkarttır
+, gereken: 
+%s: yedek olarak yapıldı: %s
+\nBoş, kamp gitti
+Al
+Koy
+Su yetmiş metreden uzak: kızak kıyıya yapılır
+%s: kızak hazır, üstüne omurgayı koy
+%d filika gerek, %d var. Kamp kurup yapıyoruz
+Önce kampı toplayın
+Yakında su yok: bizi ırmağa ya da denize götür
+Filikalarla ardından geliyoruz: %d
+%s: filikalar hazır, %d. Kampı topla ve yol göster
+%s: bir filika hazır
+%s: karaya çıktık. Emrin ne?
+Yakında gemi yok
+Emir verecek kimse yok: köylerden mürettebat topla
+Önce herkes gemiye
+Dümenci gerek: dümene birini koy ya da kendin geç
+Tam yol ileri! Bütün yelkenleri açıyoruz
+Ağır yol ileri! Yelkenlerin yarısı
+Duruyoruz, yelkenleri topluyoruz
+Rotayı koru, baş üstüne! Yeni emre dek dümdüz
+Yeni rota: baktığın yere gidiyoruz
+İskele alabanda!
+Sancak alabanda!
+Rahat. Herkes yerine
+Dinlenmek gerek: daha soluklanamadık
+Herkes güverteye! Yelkenlere ve pompalara
+Toplara! Dolduruyoruz
+Uzun sefer iptal
+Demirliyiz
+Demir alındı
+Bütün yelkenleri açıyoruz
+Camadan vuruyoruz, yelkenlerin yarısı
+Yelkenleri topluyoruz
+İşi bırakın
+Direkleri donatıyoruz. Malzeme ambardan
+Mürettebat zaten gemide
+Yola hazırlanıyoruz: erzak filikalarla ambara gidiyor
+Yola hazırlanıyoruz: erzak gemiye taşınıyor
+Toparlanıyoruz: önce erzak filikalarla, sonra herkes gemiye. Bir daha emredersen bırakıp gideriz
+Önce karaya çıkıp kızak yapın
+Adam az: böyle gemiyi yaklaşık %d kişi çeker
+Filikalarla gemiye dönüp onu kızağa getiriyoruz. Seni kıyıda bekleriz
+Malzeme az: önce hazırlıyoruz, %s. Sonra yeniden emret
+Daha gerek: %s, %d
+Filika yapıldı, gemide duruyor: karaya çıkarken indiririz
+Filika su kıyısında yapılır: kıyıya yaklaş
+Filika hazır, kıyıda duruyor
+Mürettebat zaten karada
+Filikalar hâlâ yolda
+Önce gemiyi durdur
+Kıyı uzak: elli metreden yakına gel
+Gemide filika yok. Ambarda tahta (24) ve halat (2), mataforada filika ya da bordaya bitişik kıyı gerek
+Filikaları indiriyoruz: %d%s. Gemide: %s
+, yeni yapılan: %d
+kimse yok
+%d nöbetçi
+Herkes gemide
+Filikalara! Gemiye dönüyoruz
+Yakında kızak yok: bu gemi için yapılmasını emret
+Kızak kısa, %d m: %d m gemiye daha uzunu gerek
+Hepsi yüklendi
+Daha fazla sığmıyor
+bir günlük yiyecek
+bir öğünlük yiyecek
+yiyecek yok
+kiriş
+halat %d
+yelken bezi %d
+%d atımlık barut
+gülle için taş %d
+kuzine odunu az
+%s, %s: erzak bitiyor. Kalan: %s
+Ambar dolu: %s için yer yok
+Gemi zaten karada
+Kızağa ulaşılmıyor: her yan sığ. Suyun altında dibi kaz
+Sığlığın çevresinden gemiyi kızağa çekiyoruz. Halatlara asılın!
+%s: %s, %s köyüne konuk
+biri yola çıktı
+bir grup yola çıktı
+%s: %s köyünden konuklara kötü davrandılar
+konuklara kötü davrandılar
+%s, %s, %s köyüne
+gidiyor
+dönüyor
+Zaten çekiyoruz
+Çekecek kimse yok: adamlar kıyıda değil
+Yakında tekne yok %s
+suda
+kıyıda
+Adam az: bu tekneye %d gerek, burada %d var
+Kıyı her yerde dik, tekne çıkmaz: onu alçak bir yere götür
+Kıyı çok dik ya da uzak
+Yakında su yok
+Halatları bağlıyoruz. Tekneyi çekiyoruz: %s
+kıyıya
+suya
+Tekne kıyıda
+Tekne suda
+ormanı paylaşamıyorlar
+taş ve kili paylaşamıyorlar
+%s ile %s artık düşman: %s
+%s: baskın! %s köyünden geliyorlar
+%s ele geçirdi: %s
+%s dayandı. %s barış istiyor
+%s baskını püskürttü
+%s, %s, %s köyünden
+savaşçı
+savaşçı
+savaşta öldü
+Çim
+Kömür damarı
+Bakır damarı
+Kalay damarı
+Demir damarı
+Altın damarı
+Sürülmüş toprak
+Ana kaya
+Sıkı toprak
+Kristaller
+İn
+Kaldır
+Bak
+Haritayı aç
+Oku
+Eşya torbası
+Otur
+Uzan
+Dinleniyorsun
+Uzanıyorsun
+Uyu
+Halat bağla
+Şimdi öteki uca nişan al: borda, güverte ya da seren
+Buraya ger
+Boya hazırla
+Fırça: boya %s, %d yere yeter
+Boyasız fırça
+İç
+Ye
+Sar
+Söndür
+Yak
+Su iç
+Tulum: %d / 4
+Giy
+Karnın ağrıyor: yiyecek çiğ ya da bozuktu
+Deniz suyu
+Tatlı su
+Su al
+Doldur
+Bataklık suyu kötüdür: kaynatmak iyi olur
+Tuzlu! Daha da susatır
+Topla
+Kütük kökü
+Sök
+Tutuştur
+Kes
+Testerele
+Kopar
+Vur
+Dal kopar
+Kabuğunu soy
+: balta gerek
+Yar
+Yonga kopar
+: kazma ya da başka kaya gerek
+Kes
+Kır
+kaktüse batıp öldü
+Ladin dalı topla
+Dal topla
+Çok ağır: bir şey bırak
+Kemerde yer aç: kaya elde taşınır
+Eldeki parça: 
+Elde kaya
+Çatlat
+Senin kayan da çatladı
+At
+İri parça: %s
+Kaya bloğu: kazmayla kır
+Halatla bağla
+: vinçle kaldır
+Kütükleri bağla: %d
+ %s m
+Kes
+Biç
+Soy
+Yont
+, %s m
+: genişlik %s, yükseklik %s m
+, yükseklik %s m
+Hepsini topla
+Yığından yap
+Sırt çantası dolu
+Demet: %d %s
+kütük
+, çekiliyor
+Bırak
+Arkandan çek
+Kütüklere çık
+Küreksiz yalnız oturursun: kürek yap ya da çubukla it
+Çöz
+İki kama gerek
+Kama çakacak şey yok: çekiç ya da taş gerek
+Ek
+. Çapayla sürülmüş toprağa ekilir
+Ağaç dik
+Koru dik
+Dikilen ağaç: %d. Dört günde büyürler
+Sür
+Dök
+Dök
+Ateş yeri kur
+Ot yol
+Biç
+Sulandı: %d %s
+tarh
+tarh
+tarh
+Kayada %s%s
+, iri parça
+Çıkar
+: daha derine inilmez
+: kazma çok yumuşak
+: gerek: 
+kazma
+kürek
+Kaz
+Yontarak kaz
+: olgun
+Ürünü topla
+%s: %d%% büyüdü, %s
+toprak nemli
+sulama zamanı
+kuruyor!
+, soğuk
+Kamp ateşi
+: köz, ısı %d°, %s daha
+: ısı %d°, yakıt %s yeter
+, %d%% kapalı
+: odun dizildi, yakmak kaldı
+: odun yok
+: hazır, yanacak!
+: hazır
+, ısı az (%d° gerek)
+, ateşi taşla çevir
+\nKazan: 
+%s, porsiyon: %d
+boş, su koy
+pişiyor: 
+su
+\nBütün hayvan şişte pişer: şişi ateşin üstüne koy
+\nÖnce derisini yüz ya da tüyünü yol: yere koy
+\nŞiş için büyük: parçala
+\nŞiş dolu
+Şişe tak
+Hazır, parça: %d
+Şişte gövde et
+Şişten ye
+Bir parça kes
+Ateşten ye
+Kâseye koy
+. Kâse gerek
+Kazana dök
+Kazana
+Suyla söndür
+Kızart
+Ateşe
+\nGerek: 
+Koy
+Çubuk sürt
+Kıvılcım çak
+Çubuğu yak
+Meşaleyi yak
+At
+Odun at
+Körükle
+Söndür
+Sök
+%d dk
+%d sn
+Ateş yanıyor
+Odun ıslak: çatı altı daha iyi
+, çivili
+Boyayı sil
+Payandayı çıkar
+Bağlı: %s, %d kg
+Ambar ızgarası: ağır, vinçle alınır
+Ucu düzelt
+\n%s m yükseklikten kes%s
+Kısalt
+\nKomşulardan %s cm taşıyor
+Hizasına kes
+Değiştir
+Boşluk aç
+Kır...
+Sahiden sökülsün mü?
+Çivile
+Çivi çakacak şey yok
+Otur ve sür
+Katranla
+Sahiden çıkarılsın mı?
+İçine gir
+İç kaplama
+Çarmıhlar
+Merdiven
+Safra
+\nTekne biçimi: %s
+Başka biçim
+Biçim: %s. %s
+Filikaya yuvarlak, büyük gemiye düz karina
+Çok yük, az hız
+Çok hız, az yer
+Bordalar içe yatar: geniş ambar, dar güverte
+Alçak borda, yuvarlak karina, düz kıç: kürek için
+Kürekler
+Küreğe geç
+Baş kasara kapısı
+Direği donat
+Direk\nYakında: kütük %d, yelken bezi %d, halat %d
+Dümene çubuk çek
+Dümene halat çek
+. 4 halat ya da 3 boru ile bir dişli gerek
+Bütün gemi omurgaya dayanır: %d parça. Sahiden çıkarılsın mı? Bir daha bas
+Kaplama bu postaya dayanır: %d tahta. Sahiden çıkarılsın mı? Bir daha bas
+Masaya koy
+%s: ev sahipleri ikrama sevindi. Buradakiler artık seninle daha istekli gelir
+Mürettebat masası: %d kişilik yemek
+Çalış
+Yatağa gir
+: yağı bitti
+Yağ koy
+Boş tabela
+Yaz
+Dümene geç
+Demirle
+Yem koy
+yem var
+boş, yiyecek ya da ot koy
+Kuyu: altında su yok. Suya kadar kazılmış çukurun üstüne koy
+Kovayı doldur
+Kâseyi doldur
+Kovadan iç
+: su çok derinde
+Bal al
+arılar soktu
+Arılar sokar: meşale onları yatıştırır
+: bal daha birikiyor
+Ateşle
+Doldur
+: 2 barut ve bir taş gerek
+\nKızakta duruyor: payandaları çıkar, %d tane
+Suya indir
+. Kamp ateşine ya da ocağa konur
+Çevir
+: omurgalı gemi gerek
+Koy: 
+tuğla
+kerpiç
+taş
+buz bloğu
+Kapla
+Güverte döşe
+Lombar aç
+Üstüne at
+Tıka
+Yerleştir
+As
+Ekle
+Bütün sıra
+Bütün bölme
+Duvar: %s
+Kapı boşluğu: %s
+evet
+\nGidecek tahta: %d, kama: %d
+Hizalı
+Serbest
+Eğim %d°
+Eğim
+Yardımcı
+Komşulara göre
+Kama: %d, gidecek %d
+Kama yok, gidecek çivi: %d
+Gereken kama: %d
+Gereken kama: %d. Bıçak bir çubuktan altı tane keser
+Mod: 
+Kama bitti: bıçakla çubuktan kes
+Tahta yetmiyor
+Boşluk %s × %s m
+Tak
+Konuş
+Seslen
+Mızrak at
+. Ambarda su: %d %s
+kova
+kova
+kova
+Suyu boşalt
+Tulumla boşalt
+Kâseyle boşalt
+Bezle sil
+Demetten sal: %d %s
+Yine demet yap
+Suya it
+Yapıya çevir
+Kızağa çek
+Ok yok
+At
+Barut ve mermi gerek
+Dolduruluyor...
+Vurmasını bekle
+Misinayı sar
+Vurdu!
+Çek!
+Çek ama misinayı koparma
+Suya atman gerek
+Kaçtı: daha hızlı çek
+Misina koptu
+Kaçtı: misinayı gevşettin
+Yakalandı: 
+: kırıldı
+düşerek öldü
+boğuldu
+dondu
+açlıktan öldü
+susuzluktan öldü
+zehirlendi
+lavda yandı
+ yanıp bitti
+Tavan dökülüyor: destek koy
+Tavan çatırdıyor! Çık ya da destekle
+madende gömüldü
+ezildi
+vuruldu
+Sırt çantası
+Zanaat
+Nasıl yapılır
+Elde
+Ateş
+Üstünde
+Baş
+Gövde
+Ayak
+Cepler
+Düzenle
+Kemer ve sol el
+Eşya
+Ayrıntı için eşyaya dokun. Parmağınla sürükle: el altında olsun diye kemere, meşale ya da feneri sol ele.
+%s kg%s
+ (%d adet)
+Ele al
+Böl
+Bırak
+Hepsini bırak
+Hepsi
+Aletler
+Yapı
+Ev
+Donanım
+Ham madde
+Makine
+Henüz bir şey yok: çubuk, taş ve ot topla
+Ne yapmalı
+Parlak olanlar şimdi yapılabilir. Ötekiler neyin eksik olduğunu gösterir. Yeni ham madde buldukça yeni şeyler açılır.
+Tezgâhta, hızlı
+Elde. Tezgâhta üç kat hızlı
+%s. Sende: %d
+Alet: 
+balta
+testere
+bıçak
+çekiç
+Yanan ateşin yanında
+Deniz suyu gerek
+Yap
+Yapılıyor...
+Yap: 
+Bağla: 
+Öldün
+. Çantan öldüğün yerde kaldı, kemer hâlâ sende.
+Uyan
+İşaret
+battı
+çuval
+%d m
+Fırçayı batır
+%s: yok
+Renk seç. Ot sarı, zeytin ve kızıl verir; kül ve kömür gri ile siyah
+Boya %s, %d parçaya yeter
+Tohum: %d
+Devam et
+Kaydet
+Dünya kaydedildi
+Hız ölçümü
+Kaydet ve çık
+Direk donanımı
+Malzemenin yettiği her şey
+Yakında ve çantada: kütük %d, yelken bezi %d, halat %d, tahta %d. Eksikse malzemeyi direğin yanına bırak
+Hazır: %d
+%s %d / %d
+Kondu: %d
+Malzeme yetmiyor
+Kalite
+Hafif
+Orta
+Güzel
+Netlik
+Otomatik
+Ot
+Yok
+Az
+Sık
+Kare hızı
+Gölgeler
+Var
+Dış çizgiler
+Oyun içi veriler
+İpuçları
+Dünyaya dokunma
+Hiçbir şey
+Eylem
+Duyarlılık
+Sesler
+Müzik
+Gemi mürettebatı
+Filo
+%s. Kişi: %d, tam hız için: %d. %s
+. Hazırlanıyor: %s
+. Maden: %s
+Burada henüz kimse yok. Bir köye yardım et ve insanlarıyla konuş: gemi olmasa bile onları grubuna ya da mürettebata çağırabilirsin.
+Herkese
+kaptan
+gemide nöbetçi
+görev
+zanaat
+%d m gemiye kaptan yap
+Yakındaki boş gemiler
+“%s” gemisine
+%s, “%s” gemisine geçiyor: %s
+Aktar
+Kara grubuna
+Gemiye, mürettebata
+%s artık %s
+grupta
+mürettebatta, %s
+Gönder
+Yol
+Tam yol ileri
+Ağır yol ileri
+Dur ve sürüklen
+Rota
+Rotayı koru
+Baktığım yöne
+İskele alabanda
+Sancak alabanda
+Filikalar
+Filika yap
+Filikaları indir, karaya
+Yerlerinize
+Herkes güverteye
+Direkleri donat
+Hepsi
+Yarısı
+Gemiler arası yük, filikayla
+Başka gemiye götür...
+Başka gemiden getir...
+Savaş
+Rahat
+Toplara
+Ateş!
+Amiral gemisi bulunduğun gemidir: “%s”
+“%s”: %d kişi, %s
+gemi yok
+Düzen
+Sıra hâlinde
+Kama hâlinde
+Demir at ya da al
+Emirler
+Herkes karaya
+Herkes gemiye
+Filo salvosu: %d
+Bu yanda dolu top yok
+Nereden getirilsin
+Nereye götürülsün
+“%s” ambarı boş
+%s, var: %d
+Yürüyüş
+Yaya ardımdan gelin
+Burada bekleyin
+Filikalarla sıra hâlinde
+Filikalarla kama hâlinde
+Kamp
+Buraya kur
+Kampı topla
+Kampı topluyoruz, ardından geliyoruz
+Kamp kuruyoruz: ateş, barınak, yer yatağı
+Herkes kendi zanaatına
+Koru
+Hazırla ve buraya yığ
+Malzeme...
+Kütükten...
+Ağaç dik
+Maden
+Cevher çıkar...
+Yap
+Ev buraya
+Kızak...
+Gemi omurgası...
+Tekne
+Filika yap
+Kıyıya çek
+Suya it
+Kızakta gövde
+Postalar
+Karinayı kazı
+Erzak
+Kendime al
+Çantadan ver
+Yola hazırlan
+Gemi kızağa
+Gemi demirde
+Baktığın yere yığarlar. Yanında durunca bu malzemeyi kendin kullanırsın.
+Hazırla: %d
+%s: hazırlıyoruz, buraya yığıyoruz. %s
+En yakın damarı bulup eğimli tünel kazar, destek koyarlar. Toprak girişteki yığına, taş ve cevher yanına konur. Kayalıkların yanında ara: demir yedi metreden, altın yirmi metreden derindedir.
+Şimdi: 
+Madeni bırak
+Maden bırakıldı, destekler duruyor
+Ne kadar cevher
+Ne aransın
+Ağaç
+Taş, toprak
+Kumaş, donanım
+Yiyecek, silah, kap
+Boyalar
+Kaç kütükten
+Kaç tane
+%s: hazırlıyoruz. %s
+Omurga %s m
+Postalar, genişlik %s m
+Direkler %s m
+Serenler %s m
+Şalopa, 7 m
+Kotra, 10 m
+Keç, 13 m
+Brik, 17 m
+Kalyon, 24 m
+Doğu Hint gemisi, 34 m
+Gemi için kızak
+Omurgayı önüne koy
+
+
+
+
+
+
+
+
+
+
+Salvo: %d
+Topçu yok
+Sığdığı kadar aldın
+Çantadaki ham madde ve yiyecek artık erzakta
+Sağlık
+Tokluk
+Su
+Güç
+Isı
+%s / %d kg
+Hava %+d°
+, hastasın
+, donuyorsun: ateş, yiyecek, kürk
+Günaydın
+İyi günler
+İyi akşamlar
+%s. Artık %s köyüne haraç ödüyoruz. Zor ama yaşıyoruz.
+Burada istenmiyorsun. Çabuk söyle ve git.
+! Ne hava ama. Islanmadan çatının altına gel.
+, dostum! Sen olmasan bu kadarını yapamazdık.
+%s! Buraya yabancı pek gelmez.
+%s. İş çok ama konuşabiliriz.
+%s! Satacak bir şeyin varsa göster.
+%s! Görüyorsun, yapı var. Yakında daha geniş olacak.
+%s. Güz geldi: yiyecek ve odun biriktiriyoruz, sen de biriktir.
+%s! Hava soğuk. Kürksüz uzağa gidemezsin.
+Senin sikken: %d, köyün: %d
+Alışveriş
+Nasıl yardım edeyim?
+Öğret: %s
+Demek böyle! Sağ ol, artık biz de yaparız. Bunu anı olarak al.
+Mürettebata çağır
+Gruba çağır
+Evde iş bekliyor. Aileme %d sikke ver, seninle geleyim.
+Ne haber var?
+Hoşça kal
+Bize gereken: %s, %d adet. Ödeme: %d %s. Sende şimdi %d var.
+sikke
+sikke
+sikke
+Ver
+Bizi kurtardın! Şimdi iş hızlanır.
+Sonra
+Bir köy daha var, %s. Yön: %s, yaklaşık %d metre.
+Yön %s: orada %s başlar. Oralarda her şey başkadır.
+kumlar
+sık orman
+dağlar
+soğuk bozkır
+Demiri bakırdan derinde ara: kayadaki koyu damarlarda ve mağaralarda.
+Yerin çok altında lav akar. Oraya desteksiz ve susuz gitme.
+Ateşin çevresinde kömür ve taş olsun, fırın demiri bile eritir.
+Kurtlar ateşten korkar. Elinde meşale tut.
+Gövde katranlanır ve çivilenir, yoksa ilk fırtına onu tahta tahta söker.
+Fırtınadan önce hava kararır, rüzgâr çıkar. Kıyıda beklemek iyidir.
+Et saklanmaz, ama füme ve tuzlu et bütün kış dayanır.
+kuzey
+kuzeydoğu
+doğu
+güneydoğu
+güney
+güneybatı
+batı
+kuzeybatı
+Satın al
+Sat
+Sikke yetmiyor. Takas için bir şey getir.
+Sikkemiz bitti. Yarın gel.
+Bugün bir şey yok
+Çantada satılacak bir şey yok
+Bir şey yaz
+Tamam
+Çevrene bak: parmağını ekranın sağ yarısında gezdir
+Yürü: sol parmak seni hareket ettirir. Koşmak için sonuna dek it
+3 çubuk topla: otların üstünde ya da ağaçtan dal kopar
+Taş ve çakmak taşı al: gri çakıl ve keskin yongalar
+Boş elle ot yol, 8 lif. Ota nişan al ve düğmeyi basılı tut
+Çantayı aç, “Zanaat” sekmesinde halat bük
+Şimdi taş balta yap: çubuk, taş ve halat
+Baltayı eline al, ağaca yaklaş ve “Kes” düğmesini basılı tut
+Ağacı devir ve odun topla. Çatırdayınca çekil
+Odunu eline al ve yere ateş yeri kur
+Çubuk al ve tutuşana dek “Çubuk sürt” düğmesini basılı tut. Ya da çakmak taşı ve piritle kıvılcım çak
+Yiyecek bul: yemiş, mantar, elma, yabani sebze
+Yiyeceği ateşe koy. Gözün üstünde olsun: pişeni almazsan yanar
+Tezgâh yap: bir kütük, 4 çubuk ve 2 halat. Basit şeyler elde de olur ama tezgâhta üç kat hızlıdır
+Yapmak kolay: eline kütük ya da tahta al ve koy. Parçalar komşularına kendi oturur
+Eğitim bitti. Yakında bir köy var: tezgâhta harita yap ve ara
+İlk adımlar
+Büyük turuncu düğme en uygun işi yapar: baltayla ağaca bakarsan kesersin, yemişe bakarsan toplarsın. Yinelemek için basılı tut. Yanındaki sütunda burada yapılabilecek öteki şeyler var.
+Sağda dünyaya kısa dokunuş aynı işi görür.
+Saate dokun: ayarların olduğu duraklatma açılır. Çantalı tabela sırt çantasını açar.
+Koşma ve çömelme basılı tuttukça sürer. Çömelince hayvana sokulursun ve kenardan düşmezsin.
+Sol elde genelde meşale ya da fener olur. Sağ eldekiyle değiştirmek için avuçlu göze dokun.
+Ateş ve fırın
+Odundan ateş yeri ya da taştan ocak kur. Çubuk sürterek, kıvılcımla (çakmak taşı ile pirit ya da bıçak) veya meşaleyle yakılır.
+Yağmurda odun ıslaktır: çatı yap. Yağmur açık ateşi söndürür.
+Ateşi her yandan taş, tuğla ya da kerpiçle kapatıp hava aralığı bırakırsan ısı artar. Açık ateş yaklaşık 600°, kömürlü kapalı fırın 1250°'ye kadar verir.
+Bakır 850°, demir 1050°, çelik kapalı fırında 1150°'de erir. Tuğla ve çömlek 550°, kumdan cam 950° ister. Körük ısıyı artırır.
+Ateşin yanındaki ahşap tüter ve tutuşur. Yanan evi bir kova suyla söndür.
+Et, balık ve sebze hemen pişmez. Yazı ne kadar piştiğini gösterir; pişen yarım dakikada yanar, vaktinde al. Şiş daha çok alır.
+Kazanlı sacayağı: su koy, et, balık, sebze, tahıl ya da yemiş at ve bekle. Yemek ne koyduğuna bağlıdır. Kâseye koy.
+Yiyecek bozulur, sıcakta daha çabuk. Ateş yanındaki askıda füme yap ya da tuzla, erzak bahara dek dayanır. Tuz, ateşte uçurulan deniz suyundan kalır.
+Çiğ et ve çürük yiyecek karın ağrıtır.
+Küçük kaya iki elle kalkar: taşı, koy, at. Bir kayayla başka kaya kırılır, kazma şart değil.
+Atılan kaya hayvanı devirir, ince duvarı kırar ve yokuş aşağı yuvarlanır. Çantaya sığmaz: göz değiştirirsen yere düşer.
+Kayalık elle alınmaz. Onu kazma kırar, kaya da kırar ama daha yavaş.
+Ağaç senden öteye devrilir, bu yüzden hangi yandan keseceğini seç ve ardına bak. Başkasının kestiği ağacın altına girme.
+Yerdeki kütük istediğin yerden kesilir, soyulur, kiriş olarak yontulur, kamalarla tahtaya yarılır.
+Kamalar bıçakla çubuktan yapılır. Testere daha düzgün keser ve daha çok tahta verir.
+Parçayı al ve koyacağın yere nişan al: komşusuna yapışır. “Konum” tahtayı yatırır, kenarı üstüne ya da dik koyar, “Eğim” çatı içindir, “Çevir” döndürür.
+“Yardımcı” duvarı, zemini, çatıyı ve bordayı kendi sürdürür: son tahtaya nişan al ve basılı tut, sıra ilerler. Dikme, mertek ve postalarda tahtalar enine gelir. “Komşulara göre” yanaştırır, “Serbest” istediğin gibidir.
+Her parçanın ağırlığı ve dayanımı var. Desteksiz uzun açıklık eğilir, gıcırdar ve çöker: dikme koy. Alttaki duvarı kırarsan taşıdığı her şey düşer.
+Kütük evde kütükler köşede birbirine geçer: duvarları sırayla yükselt.
+Taş ve tuğla yük altında sağlamdır ama kiriş olmaz. Ağaç tam tersidir.
+Çivi birleşimi dört kat sağlam yapar.
+Taşan ucu baltayla kes: “Hizasına kes” komşu kütüğü izler. Bozulan kütük duvarda değişir: yenisini al ve “Değiştir” düğmesine bas.
+Pencere ve kapı
+Kütük duvarda balta ya da testereyle kes: her kütüğü iki yerden kesip ortasını çıkar. Boşluk her biçimde, hatta yamuk olabilir.
+Tuğla ve taşta kazmayla tek tek çıkar ya da baştan boş bırak.
+Pencere, panjur ya da kapı al, boşluğun içine nişan al ve “Tak” düğmesine bas: çerçeve boşluğun biçimini alır. Boşluk her yandan kapalı olsun yeter.
+Cam kapalı fırında kumdan eritilir, pencere tezgâhta cam ve tahtadan yapılır.
+Yumuşak toprak elle ve kürekle, kaya kazmayla alınır. Kazma ne kadar iyiyse o kadar sert kayayı alır: taş kazma demiri, demir kazma bazaltı.
+Çıkardığın çantaya gider, ağırlaşınca yanına yığılır. Yığını zıplayarak sıkıştırabilir, toprağı geri dökebilirsin.
+Desteksiz geniş tavan önce dökülür, sonra çatırdar ve çöker. Toprakta iki metre, taşta yedi metreye kadar güvenlidir. Tavana dek kütük destek koy.
+Yer altı su düzeyinin altında çukur dolar: kuyu böyle kazılır.
+Cevher ve metal
+Bakır ve kömür yüzeye yakın kayalarda, kalay ve demir daha derinde, altın neredeyse en diptedir. Lavın yanı sıcaktır ama cevher de çoktur.
+Cevher kayada köşeli parçalar hâlindedir. Kazma parçayı hemen çıkarır, çevresini kazarsan kendi düşer. İri parçayı ayrıca kırmak gerekir.
+Cevheri ateşe koy ve gereken ısıyı koru. Külçeler örste çekiçle dövülür. İlk örs bakırdan yapılır.
+Bronz: iki bakır, bir kalay külçe. Çelik: kapalı fırında kömürle tutulan demir.
+Yığından
+Kütük, çubuk, tahta ya da taşları bir araya at ve yığına nişan al: neye dönüşeceği görünür. Yığın büyüdükçe eşya büyür. Hazır olanı götürüp istediğin yere koyabilirsin. Düzgün istif de yığındır.
+Kütükten: omurga, posta, direk, seren, kızak parçası, palet. Çubuktan: barınak sehpası, dümen dolabı, matafora. Taştan: ocak ve fırınlar. Sulu çukurun yanındaki taş ve ağaç yığını kuyu olur.
+Barınak: iki sehpa, üstüne sırık, çubuklardan iskelet, sonra yapraklı ya da ladin dallar. İskeletsiz dallar düşer. İçine sürünerek girilir.
+Duvarda ocak genişliğinde boşluk varsa fırın duvara yaslanır. Baca çatıya dek kendi uzar.
+Sal ve tekne
+Kıyıda dokuza kadar kütüğü halatla bağla: bu demet ırmaktan aşağı yüzer. Üstüne çık, kürekle ya da çubukla it.
+Bağlı her ahşap yapı içinde hava tutarsa yüzer. Beş metreye kadar tekne kıyıdan iner, daha büyüğü yalnız kızaktan.
+Kürek ya da halat al, gövdeye nişan al ve “Suya indir” düğmesine bas. Sonra kürek çek ya da yelken koy.
+Kıyıdan, iskeleden, güverteden ve tekneden balık tutulur.
+Tersane
+Kızak parçalarını suya doğru uç uca diz, üstüne omurgayı koy. Omurgaya postalar gelir: ilki bordanın genişlik ve yüksekliğini belirler, ötekiler baş ve kıça doğru kendi daralır. Boş elle omurgada baş seçilir: ince ya da dolgun.
+Kaplama omurgadan yukarı sıra sıra gider, “Bütün sıra” hepsini döşer. “Mod” düğmesi değiştirir: dışarıda kaplama, top lombarı, süs tahtası; içeride güverte, bölme, kapılı bölme, iç kaplama.
+Baltayla posta komşularının hizasına kesilir. Kirişler bordayı güçlendirir ve zemini taşır, üst yapı dikmeleri yalnız postalara oturur.
+Direk güvertelerden geçip omurgaya oturur, güvertede zayıf durur. En başa nişan alırsan cıvadra olur.
+Dümen dolabı, kıçta dümen varsa ve ona donanım çekilmişse çalışır: dört halat ya da demir çubuklar.
+Üst yapılar ve süsler
+Kıçta ve bordalarda postalar arasına balkon ve galeri yapılır: dışarıdan “Balkon” modu. Bölme duvar, pencere ya da kapıyla kapatılır.
+Baş postaları kasaranın altına dek kes ve basamağı kapla: önünde cıvadraya giden platform oluşur.
+Küpeşte tahtası bordanın üstünü kapatır, süs tahtaları boyunca gider. Altı tür korkuluk var, halattan tornaya.
+Her aşamada suya indirebilirsin, delikli bile olsa: suyu boşaltmaya yetişirsen yüzerken bitirirsin.
+Direğin yanına yelken bezi, halat ve kütük bırak, direğe nişan al: konabileceklerin listesi açılır: kat kat serenler, istralya yelkenleri, floklar, mizana, çarmıhlar, çanaklık, bayrak.
+Seren kare yelken, bumba yan yelken taşır. Serene ortadan kandilisa, uçlardan prasya; bumbaya ıskota gerekir. Halat iki dokunuşla çekilir: bir uç, öteki uç.
+İstralya cıvadradan direğe giden halattır. Ona flok bağlanır. Cıvadranın altına bir seren daha asılabilir.
+Çarmıhlar direğin yanında halattan örülür: onlara tırmanılır ve fırtınada direği tutarlar. Tepeye çanaklık konur.
+Çapalar ve sığlıklar
+Taş çapa 14 tona, ahşap 24 tona kadar tutar, demir her gemiyi. Bordaya konur, başa yakın olması iyidir. Çapa azsa rüzgâr gemiyi sürükler.
+Büyük gemi derin su ister. Gözcü ve bir yazı sığlığı haber verir: dönmeye vakit olur. Oturduysan dal ve omurganın altını kaz.
+Karinayı kabuklar sarar, hız düşer. Karada, kızakta temizlenir: bıçak, balta, kürek ya da kazmayla.
+Ambarda su
+Su delikten girip kısmı doldurur. Kapısı kapalı bölme onu tutar, açık olan geçirir. Su alan gemi çöker, yatar ve dümeni zor dinler.
+Kova, tulum, kâse ya da bezle boşalt. Deliği tahtayla, daha hızlısı kum torbasıyla kapat. Suyun altında da olur.
+Kesilen posta tahtaları tutmaz: basınç onları söker. Omurgadaki taşlar safradır, tek yanda olursa gemiyi yatırır.
+Kızağın yanında halat al, gövdeye nişan al ve “Kızağa çek” düğmesine bas: karada onar.
+Vinç ve yük
+Serene, kirişe ya da direğe makara, ona da kanca as. Makaradan başka makaraya ya da güverteye halat çek: o uçtan çekilir. Her makara 260 kg ekler.
+Kancalı seren yükle birlikte döner. Kancayı palete, fıçıya, topa ya da tekneye indir ve “Kancaya tak” düğmesine bas.
+Palet 420 kg, balya 130 kg alır. Güvertede yük halatla bağlanır, yoksa dalgada kayar.
+Izgara ambar ağzını kapatır. Ağırdır: vinçle alınıp konur.
+Kaldırma ve düzenekler
+Matafora: yığına 12 çubuk at, yanında 3 halat olsun. Güverteye, bordanın yanına koy. Filikayı sudan alır, kollarını kaldırıp güverteye bırakır.
+Kaldırma platformu insan ve yük taşır. Elde kütükle 16 metreye dek yükseltilir.
+İnme kapı geçidi kapatır, asma köprü hendeğin üstüne iner. Elde tahtayla köprü uzatılır.
+Teleferik: aralarında en çok 160 metre olan iki ayak ve halat. Kabin bir kişi ve yük taşır, çağrılabilir.
+Bocurgat uzaktan kütük, kaya ya da tekne çeker: halatı tak ve çevir.
+Fırça çubuk ve liften yapılır. Eline al ve “Boya hazırla” düğmesine bas. Ot ve çiçek sarı, zeytin ve kızıl; kül ve kömür gri ve siyah; toprak ve kil kahverengi; kireç beyaz verir. Yandaki yığındakiler de olur.
+Bir tahtayı, korkuluk ayağını, lombar kenarını, bütün aynı parçaları, parçanın tümünü, sırayı ya da yelkeni boya. Bez boyayı siler.
+Çevrede ateş
+Çubuk ateşten tutuşturulup taşınabilir. Neredeyse her şey yanar: ağaç, saman, duvar, gemi. Ateş yandakine sıçrar.
+Kovayla söndür. Yağmur yardım eder, en çabuk yelken tutuşur.
+Köye yardım et ve konuş: gruba 8, mürettebata 24 kişiye kadar çağırabilirsin. Mürettebat gemisiz de toplanır.
+Herkes kabul etmez. Büyük köyde istekli çoktur. İyi ad ve evlerindeki masaya koyduğun yiyecek işe yarar.
+Bulutlu düğme emirleri açar: herkese ya da tek kişiye. Zanaat ve görev değişir, fazlalık gönderilir.
+“Kampı kur”: barınak, ateş ve yer yatağı yaparlar, aşçı pişirir, avcı avlanır. “Kampı topla”: yaya ya da filikayla, sıra ya da kama hâlinde seni izlerler.
+“Malzeme” ve “Kütükten”: kütük, tahta, halat, gereken boyda omurga ve posta baktığın yere yığılır. Yanında durunca bu malzemeyi kullanırsın.
+“Cevher çıkar”: en yakın damarı bulur, destekli eğimli tünel kazar, toprağı girişteki yığına döker, taş ve cevheri yanına dizerler.
+Erzak çoksa kendileri kasa, sandık ve küçük fıçı yapar, balya diker ve kampa koyarlar. Birine nişan al: içini görür, alır ya da koyarsın.
+Boya da emredilebilir: fırça hazır renkli kaplara batırılır.
+İnsanlar yer, dinlenir ve uyur. Aç olan daha kötü çalışır.
+Dümenci rotayı tutar, tayfa yelken açar, aşçı pişirir, marangoz onarır, topçu topları doldurur, gözcü karayı ilk görür. Adam azsa her şey yavaşlar.
+Denizde: tam ve ağır yol, rotayı koru, iskele ve sancak, demir. “Herkes güverteye” hepsini yelken ve pompalara koşturur ama uzun sürmez.
+Rüzgâra karşı yelkenle gidilmez: dümenci kendi volta vurur.
+“Karaya”: filikalar iner, mürettebatın dörtte biri nöbette kalır. Filika yoksa ambardaki 24 tahta ve 2 halattan yaparlar.
+Gemi kızağa karadan alınır: in, gereken uzunlukta kızak yaptır, sonra “Gemi kızağa” de. Mürettebat gemiye döner, sığlığı dolanır ve halatla çeker.
+Mürettebat ambarın üstüne kendi yerleşir: kirişler arasına hamak asar, yer yatağı serer, masa yapar ve kâseden yer. Masa için ambarda tahta gerek.
+Gemi demirde: kamp erzakı filikayla taşınır, onunla kaldırılır ve ambara konur. Fazlasını kendileri götürür, kalanını sen yükle ya da herkes gemiye deyince.
+Yiyecek, odun, kütük, kiriş, tahta, çubuk, halat ya da barut bitiyorsa mürettebat önceden uyarır.
+Filika gemi gibi yapılır: kısa omurgada “filika” biçimini seç, posta koy, kapla. İçeride “Oturak” modunda tahta oturak, “Iskarmoz” modunda kısa kütük ıskarmoz olur, kürekler ona takılır.
+Kendi teknelerinden herhangi birini güverteye ya da mataforaya al: mürettebat karaya onunla gider.
+Grup ya da mürettebat tekneyi halatla kıyıya çeker ya da suya indirir.
+Uyuduğun yataklı oda senin kamarandır. Filo kaptanı kendi gemisinde bir yatak alır. Tayfa kamaralara girmez ve oraya yük koymaz.
+Tayfa ambarda yükü bordalar boyunca dizer ve bağlar, geçidi ve kapıları açık bırakır.
+Erzakı ambarda tut: yiyecek, tahta, halat, barut. Taş, kil ya da demir kuzine bütün mürettebatı doyurur.
+İkinci gemiyi yaptın mı kaptan ata: geminin yanında mürettebattan birini seç. Sonra ona adam aktar.
+“Filo” sekmesinde emirler herkese gider. Düzen sıra ya da kamadır, amiral gemisi bulunduğun gemidir. Gemiler arayı kendi korur.
+“Götür” ve “Getir”: filo durur, tayfa yükü filikayla taşır ve herkes yola devam eder.
+Açık deniz
+Kıtaları, adaları ve boğazları denizler ayırır. Kıyı görünmez olunca “Uzun sefer” emret: kara, yelken ya da fırtına çıkana dek günler hızlanır.
+Tüccara seslenebilirsin: durur ve alışveriş açar. Kara bayraklı korsanlar yetişir, ateş eder ve yükü alır. Onları yenersen malları su yüzüne çıkar.
+Yunus ve orkalar geminin yanında yüzer, balinalar su püskürtür. Yaralamazsan uysaldırlar. Köpekbalığı sudaki için tehlikelidir.
+Uzak adalarda adalılar yaşar. Başta az şey bilirler ama seni izleyip öğrenirler.
+Araba
+Zemin ve dört tekerlek arabadır. Evcil at ya da ineği getir, iki halat al ve “Koş” düğmesine bas. Çiftler hâlinde dörde kadar.
+Otur ve sür. Araba palet, balya ve kütük taşır, yükü halatla bağla.
+Hayvanlar
+Çömelerek yaklaş. Geyik koşuyu uzaktan duyar. Gece kurt ve kaplan daha cesurdur ama ateşten korkar.
+Bıçakla hayvanın derisi yüzülür, sonra parçalanır. Uzun bırakma: et bozulur.
+Elden besle: inek, koyun ve keçiye ot ve tahıl, ata elma ve havuç, kurda et. Evciller sağılır, kırkılır, çiftle ürer ve eyerle binilir.
+Balık şafakta ve gün batımında oltayla, ayrıca mızrak ve okla avlanır.
+Bahçe
+Toprağı çapayla sür, tohum ek, kovayla sula. Yağmur kendi sular. Soğukta büyümez.
+Tohum, sürerken ve ot biçerken çıkar, köylerde de satılır.
+Korkuluk güzeldir ama çit, tarhları senin koşmandan korur.
+Hava ve mevsimler
+Bir gün yirmi dakika, bir mevsim yedi gün sürer. Kış soğuktur: ateş, sıcak yemek, kürk ve çatı gerekir.
+Islakken daha çabuk üşürsün. Çölde çok su içilir, şapka iyi gelir.
+Gece yatağa gir, sabah uyanırsın. Ölünce de orada uyanırsın.
+Köyler
+Köyün yanına kütük, tahta ya da taş bırak: köylüler alıp sırasız bir ev yapar. Boş ev varsa insan daha hızlı artar. Senin yaptığın ev sayılmaz: köylüler kendi evini yapar.
+Köylüler yapar, alışveriş eder ve öğrenir. Yardım et: istekler ödenir ve köy hızlı büyür.
+Bilmediklerini elinde göster, tuğla, cam, demir, dümen dolabı, ve öğret. Yakında bir şey yaparsan kendileri de izler.
+Köylüye vurursan unutmaz. Sen bakmazken o ya da ailesi duvarını keser, örgüyü kırar ya da bordayı deler. Suçüstü yakala, yetiş ve yiyecek ya da sikkeyle barış.
+Köyler birbirine konuk gider, orman ve taş için kavga eder, baskın yapar. İstediğin yanı tutabilirsin. Kazanan komşusunu buyruğuna alır.
+Sen birkaç zanaatı öğrenince büyük köy kent olur: köylüler senden önce hiçbir şey bilmez.
+Filikanın ıskarmozlarına takılır. Bir çift, bir kürekçi.
+Üç kabuktan kireç, altısından kolye olur.
+Köylüler takasta severek alır.
+Güverte altında iki kiriş, dikme ya da ağaç arasına asılır.
+Yük için, 240 kg'a kadar. Güverteye halatla bağlanır.
+Alet ve donanım için, 180 kg'a kadar.
+Yiyecek ve reçine için, 160 kg'a kadar.
+14 tona kadar tutar. Bordaya konur, başa yakın olması iyidir.
+Meşe, taş ağırlıklı, 24 tona kadar tutar.
+Güverteye bordanın yanına konur, filikayı sudan alır.
+Kütük, kaya ve tekneyi halatla çeker.
+İnsan ve yük kaldırır. Yükseltilebilir.
+Duvar boşluğuna konur.
+Hendek ya da dere üstüne iner. Tahtayla uzar.
+İki ayak ve aralarında halat gerek.
+Gemi ocağı. Aşçı balyalardaki yiyecekle pişirir.
+Gemi ocağı, odunu en az yakan.
+Sap, odun, payanda. Oduna sürterek ateş yakılır.
+Balta, ocak ve duvar için. Kama çakmaya da yarar.
+Keskindir. Piritle kıvılcım verir, hayvan parçalar.
+Çakmak taşıyla vur, kıvılcım saçar.
+Halat, saman ve kâğıt olur. Ateşi iyi tutuşturur.
+Alet, makine ve donanımı bağlar.
+Yapıştırır, tekneyi sızdırmaz yapar, meşalede yanar.
+Ağaç çivi: kütüğü kütüğe, tahtayı duvara tutturur. İki kama ve çekiç kütüğü tahtaya yarar.
+Tuğla, çömlek ve kiremit yap, ateşte pişir.
+Odundan daha sıcak yanar. Kapalı fırında odundan olur.
+En sıcak yakıt: onunla demir erir.
+Sağlam duvar için harç.
+Taş ocak: daha uzun yanar, ağaç yanında daha güvenli.
+Ateşin üstüne konur: bir seferde altı parça.
+Ateş üstünde kazan: çorba, lapa, reçel, çay.
+Ateşi körükler: ısı artar.
+Su taşımak, süt sağmak, ambarı boşaltmak için.
+Yanında dört yudum su.
+Bununla haritada henüz gitmediğin yakın köyler görünür.
+Yanındayken iğne saatin yanında görünür.
+Boş sayfalar: istediğini yaz.
+Uzağa bakmak için.
+Evcil ata ya da deveye takılır.
+Yapıyı gemiye ya da arabaya çevirir.
+Rüzgârı tutar. Yükseğe ve ortaya yakın koy.
+Dört tane gerek, her köşeye bir.
+Serene, kirişe ya da direğe asılır. Zincirdeki her makara güç ekler.
+Yükü tutar. Makaraya asılır.
+Yükü üstüne diz ve vinçle kaldır.
+Yük çuvalı.
+Ambar ağzını kapatır.
+Parçaları suya dek uç uca diz, üstüne omurga.
+Direkte platform: uzağı görür.
+Eline al ve boya hazırla.
+Suyu toplar, boyayı siler.
+Deliği çabuk tıkar.
+Bordaya asılır: sudan ona tutunup çıkılır.
+Kıça takılır. Dolaptan ona donanım çek.
+Geminin belkemiği. Suyun yanına koy.
+Omurgaya oturur ve kaplamayı tutar.
+Omurgaya oturur. En başta cıvadra olur.
+Geminin başını süsler.
+Barut ve taşla doldurulur.
+Boşluğa nişan al ve tak: çerçeve onun biçimini alır.
+En az bir buçuk metre yüksek boşluğa nişan al.
+Her biçimde boşluğu kapatır.
+Parçaları çivile: dört kat sağlam tutar.
+Hayvanlara yem koy.
+Birkaç günde bir bal ve balmumu verir.
+Sabaha dek uyku ve uyanacağın yer.
+Basit yatak.
+Metal dövmek için. Çekiç gerek.
+İplik, kumaş, giysi.
+Deri, füme, tuzlama, peynir.
+Tahıldan un.
+Ağaç işleri burada üç kat hızlı, zor olanlar yalnız burada yapılır.
+Yarayı ve hastalığı iyileştirir.
+Kanı durdurur.
+Köylerde geçer.
+Tüfek ve top için.
+Aydınlatır, kurtları ürkütür. Suda söner.
+Uzun süre yanar, yağmurdan korkmaz.
+Duvara koy ve tırman.
+İstediğini yaz.
+Kütük ev, sal ve destek için. Yerde kesilir, yontulur, yarılır.
+Zemin, kaplama, mobilya.
+Kiriş ve dikmeler.
+Hafif çatı. Kolay yanar.
+Ağır çatı: kirişi sık koy. Yanmaz.
+Yontma taş: düz ve sağlam duvar.
+Tek tek örülür. Ateşi çevirirsen fırın olur.
+Samanlı kil: ucuz ama tuğladan zayıf.
+Yere koy: 14 metre derinden su çeker.
+Yumurta kızartmak için gerek.
+Bahçede durur.
+Her gemiyi tutar. Bordaya konur.
+Kürek çek ya da salı suya it.
+Suya at ve bekle.
+Geriye kalan her şey.
+Artık dünya senin. İpuçları “Nasıl yapılır” sekmesinde
+Hazır boya. Fırçayı al ve batır: birkaç parçaya yeter.
+Ağaç ve yapı keser, kütük yontar.
+Kaya ve cevher çıkarır, tuğla söker.
+Toprağı hızlı kazar.
+Toprağı ekime sürer.
+Kama ve çivi çakar, yapıyı kayıpsız söker.
+Deri yüzer, kama keser, koyun kırkar.
+Düzgün keser: pencere açmaya uygundur.
+En uzağa erişir. Kurtlara karşı iyidir.
+Ot biçer ve ürün toplar.
+Durum: %d%%.
+Tokluk +%d%s.
+, su %+d
+Su +%d.
+Çiği tehlikeli: pişir.
+Dayanır: %s %s, şimdi: %s.
+gün
+gün
+gün
+Ateşte %d° üstünde olur: %s.
+Ekilebilir.
+Toprağa dik, ağaç büyür.
+Isı %+d.
+Sıcaktan korur.
+Yanar: %s.
+Zanaatta işe yarar.
+İstediğin yere konur.
+Fırtına kıyıya kabuk, taş ve çubuk attı
+ağaç altında ezildi
+Halat kaydı: demet geride kaldı
+Kalanı taşıyamazsın: çok ağır
+İlkbahar
+Yaz
+Sonbahar
+Kış
+%s, gün %d, yıl %d
+Taş balta
+Bakır balta
+Bronz balta
+Demir balta
+Çelik balta
+Taş kazma
+Bakır kazma
+Bronz kazma
+Demir kazma
+Çelik kazma
+Taş kürek
+Bakır kürek
+Bronz kürek
+Demir kürek
+Çelik kürek
+Taş çapa
+Bakır çapa
+Bronz çapa
+Demir çapa
+Çelik çapa
+Taş çekiç
+Bakır çekiç
+Bronz çekiç
+Demir çekiç
+Çelik çekiç
+Taş bıçak
+Bakır bıçak
+Bronz bıçak
+Demir bıçak
+Çelik bıçak
+Bakır testere
+Bronz testere
+Demir testere
+Çelik testere
+Taş mızrak
+Bakır mızrak
+Bronz mızrak
+Demir mızrak
+Çelik mızrak
+Taş orak
+Bakır orak
+Bronz orak
+Demir orak
+Çelik orak
+Dil
+Dil, oyunu kapatıp yeniden açınca değişir
