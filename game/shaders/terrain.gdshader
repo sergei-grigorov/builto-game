@@ -171,12 +171,14 @@ void fragment() {
 		float rest = max(1.0 - UV.x, 0.05) * 0.5;
 		bool rock = cap ? UV.y + nz.x * 0.95 > 0.5 : UV.y + nz.y * 0.16 > rest;
 		bool sand = melt || cap || UV2.x + nz.y * 0.18 + 0.6 * step(0.05, UV2.x) * step(COLOR.a, 0.03) > rest;
-		bool heap = UV2.y + nz.y * 0.10 > rest;
-		bool top = face.y + nz.y * 0.16 > 0.62;
-		float layer = rock ? 4.0 : sand ? 5.0 : heap ? 3.0 : top || COLOR.a < 0.02 || turf.w > 0.5 ? 1.0 : 2.0; // слои почвы видны только на срезе ямы, склон холма - ровная земля
+		// Насыпь, верхняя земля и слои почвы на срезе ямы переходят друг в друга плавно: по ясной границе их видно заплатами.
+		float heap = rock || sand ? 0.0 : st(-0.16, 0.16, UV2.y + nz.y * 0.10 - rest);
+		float strata = rock || sand ? 0.0 : st(0.78, 0.46, face.y + nz.y * 0.16) * st(0.01, 0.06, COLOR.a) * st(0.64, 0.36, turf.w) * (1.0 - heap);
 		vec2 uv = place.xz;
 		if (face.y < 0.62) uv = abs(face.x) + nz.x * 0.35 > abs(face.z) ? vec2(place.z, -place.y) : vec2(place.x, -place.y);
-		vec3 q = textureLod(ground, vec3(uv * TILE, layer), layer == 2.0 ? max(near.x, 2.5) : lod).rgb;
+		vec3 q = textureLod(ground, vec3(uv * TILE, rock ? 4.0 : sand ? 5.0 : 1.0), lod).rgb;
+		if (strata > 0.01) q = mix(q, textureLod(ground, vec3(uv * TILE, 2.0), max(near.x, 2.5)).rgb, strata);
+		if (heap > 0.01) q = mix(q, textureLod(ground, vec3(uv * TILE, 3.0), lod).rgb, heap);
 		// Лепное: скала - стена из пухлых валунов с темнотой в щелях, крутой склон земли - такие же наплывы, но крупнее и мягче.
 		float bank = rock ? 0.0 : st(0.80, 0.55, face.y) * st(0.4, 0.9, turf.w) * (1.0 - grass);
 		// Копаная земля - из мягких комьев: дно и стенки ямы бугристые, а не гладкая плита.
@@ -198,7 +200,7 @@ void fragment() {
 			kz = kz * 2.0 - 1.0;
 			out_n = normalize(face * 0.75 + (vec3(0.0, -kx.y, kx.x) * w.x + vec3(ky.x, 0.0, ky.y) * w.y + vec3(kz.x, -kz.y, 0.0) * w.z) * knob);
 		}
-		vec3 tint = heap && !rock && !sand || (melt || cap) && !rock ? vec3(1.0) : COLOR.rgb * 2.0;
+		vec3 tint = (melt || cap) && !rock ? vec3(1.0) : mix(COLOR.rgb * 2.0, vec3(1.0), heap);
 		if (rock && UV.y > 1.01) {
 			// Жила: от сглаженного цвета вершин отнимаем камень - остаётся чистая краска с ясным краем.
 			float vein = clamp((UV.y - 1.0) * 2.5, 0.0, 1.0) * step(UV.y, 1.5);
@@ -211,9 +213,10 @@ void fragment() {
 		} else if (!rock) {
 			// Глубже - темнее: дно ямы уходит в тень.
 			q *= mix(vec3(1.0), vec3(0.56, 0.49, 0.62), clamp(COLOR.a * 1.5 - 0.12, 0.0, 1.0));
-			q *= LOAM * (heap ? vec3(0.86, 0.80, 0.76) : vec3(1.0)) * (1.0 + nz.y * 0.4);
+			q *= LOAM * mix(vec3(1.0), vec3(0.86, 0.80, 0.76), heap) * (1.0 + nz.y * 0.4);
 			// Под козырьком дёрна стенка в мягкой тени.
-			if (face.y < 0.75 && COLOR.a > 0.004 && turf.w < 0.5) q *= mix(vec3(0.46, 0.34, 0.36), vec3(1.0), st(0.02, 0.13, COLOR.a));
+			float wall = st(0.84, 0.66, face.y) * st(0.0, 0.01, COLOR.a) * st(0.6, 0.4, turf.w);
+			if (wall > 0.0) q *= mix(vec3(1.0), vec3(0.46, 0.34, 0.36), wall * st(0.13, 0.02, COLOR.a));
 		}
 		q *= tint;
 		q *= mix(vec3(0.42, 0.22, 0.24), vec3(1.0), ledge_shade);
