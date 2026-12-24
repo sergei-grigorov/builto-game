@@ -200,6 +200,8 @@ func treat(v: Dictionary, t: Transform3D) -> void:
 	for q: Person in guests(t):
 		q.dine(14.0)
 	G.snd.ui("coin")
+	G.snd.ui("clink", -5.0, 0.7)
+	G.snd.at("cheer", t.origin + Vector3(0, 1.4, 0), -5.0, 0.0, 1.0)
 	G.say(Lang.t("Кружки вверх! О тебе здесь будут говорить хорошо. Репутация %d") % int(v.rep), "ok")
 
 
@@ -396,11 +398,11 @@ class Host extends Brain:
 				Larder.add(v, -0.6)
 				G.player.food = minf(100.0, G.player.food + 48.0)
 				G.player.fed_warm = 240.0
-				G.snd.ui("eat1", -4.0)
+				G.snd.ui("eat", -4.0)
 				G.say(Lang.t("Горячая похлёбка с хлебом. Сытно"), "ok"))))
 		a.list.append(Acts.act(Lang.t("Послушать разговоры"), "@talk", "", 0.0, func() -> void:
 			var all := TalkScreen.rumors(q, v)
-			G.snd.at("npc%d" % (1 + randi() % 3), q.global_position, -4.0)
+			G.snd.say(q, "talk", -2.0)
 			G.say(all[randi() % all.size()])))
 		var n := Tavern.guests(t).size()
 		if n > 0 and int(v.get("treat", -1)) != G.sky.day():

@@ -26,6 +26,7 @@ var _tool: MeshInstance3D
 var _angry := 0.0
 var _bite := 0.0
 var _talk := 0.0
+var _odd := false  # какой ногой ступил последний раз
 var _wave := 0.0
 var _meet := 0.0
 var kid := false
@@ -286,6 +287,7 @@ func _physics_process(dt: float) -> void:
 		if d < 6.0 and _meet < 0.0 and int(village.rep) > -20 and state != "sleep":
 			_meet = 60.0
 			_wave = 1.6
+			G.snd.say(self, "hi", -5.0)
 			_yaw = atan2(-(p.global_position.x - global_position.x), -(p.global_position.z - global_position.z))
 	if state == "sleep":
 		if not _lying:
@@ -694,7 +696,7 @@ func _arrive() -> void:
 
 func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 	hp -= dmg
-	G.snd.at("npc%d" % (1 + randi() % 3), global_position, 2.0, 0.4)
+	G.snd.say(self, "hurt", 2.0)
 	Fx.burst(global_position + Vector3(0, 1.2, 0), Color("a8332a"), 6, 1.6, 0.03)
 	if brain:
 		brain.hurt(self, who)
@@ -753,6 +755,9 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	var swing := lerpf(0.55, 0.95, run) * lerpf(0.6, 1.0, a)
 	_walk = fmod(_walk + Limbs.turn(sp * dt, leg, swing), TAU)
 	var s := sin(_walk)
+	if sp > 0.3 and dist < 14.0 and (s > 0.0) != _odd:
+		_odd = s > 0.0
+		G.snd.step(global_position, lerpf(-21.0, -16.0, run))
 	var look := sin(tm * 0.37) * 0.4
 	if dist < 7.0:
 		var to := G.player.global_position - global_position
@@ -883,4 +888,4 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 	_pose("armL", Vector3(1.0 + (up * 1.45 - hit * 0.2 if role == "farmer" else 0.0), 0, 0.16), k)
 	_pose("head", Vector3(-0.24 + up * 0.22, 0, 0), k)
 	if fmod(was, period) / period < 0.64 and u >= 0.64 and dist < 26.0:
-		G.snd.at({"chop": "chop2", "cut": "chop1", "dig": "pick1", "build": "nail"}.get(what, {"farmer": "dig1", "builder": "nail", "smith": "anvil1", "hunter": "chop2"}.get(role, "step_grass1")), global_position, -9.0)
+		G.snd.at({"chop": "chop", "cut": "chop", "dig": "pick", "build": "nail"}.get(what, {"farmer": "dig", "builder": "nail", "smith": "anvil", "hunter": "chop"}.get(role, "step_grass")), global_position, -9.0)

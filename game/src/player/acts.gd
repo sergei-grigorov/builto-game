@@ -521,7 +521,7 @@ func _eaten(h: Dictionary) -> void:
 	if d.has("warm"):
 		p.fed_warm = 240.0
 		p.warmth = minf(100.0, p.warmth + float(d.warm))
-	G.snd.ui("eat%d" % (1 + randi() % 2) if d.food.fill >= 3.0 else "drink", -4.0)
+	G.snd.ui("eat" if d.food.fill >= 3.0 else "drink", -4.0)
 	if d.get("raw", false) and G.rng.randf() < 0.45 or fr < 0.12 and G.rng.randf() < 0.6:
 		p.ill = 90.0
 		G.say(Lang.t("Живот скрутило: еда была сырая или испорченная"), "bad")
@@ -671,7 +671,7 @@ func _o_plant(it: Dictionary) -> void:
 				list.append(act(Lang.t("Срубить") if k in ["axe", "knife", "sickle"] else Lang.t("Обломать"), "stick" if not cactus else "fiber", "take" if k == "" else "chop", 0.7, func() -> void:
 					if cactus and k not in ["axe", "knife", "sickle"]:
 						p.hurt(6.0, Lang.t("искололся о кактус"))
-					G.snd.at("step_grass1", it.p, -2.0)
+					G.snd.at("step_leaves", it.p, -1.0)
 					Fx.burst(it.p + Vector3(0, 0.6, 0), Color("7f9a4c"), 10, 1.8)
 					G.flora.gather(it)))
 			elif d.t == "berry" and k in ["axe", "sickle"]:
@@ -694,7 +694,7 @@ func _o_bough(it: Dictionary, d: Dictionary) -> void:
 	list.append(act(Lang.t("Нарвать лапника") if fir else Lang.t("Нарвать веток"), "bough_fir" if fir else "bough", "take", 0.7, func() -> void:
 		G.flora.gone[key] = day * 10 + n + 1
 		G.snd.at("crack", it.p + Vector3(0, 1.5, 0), -9.0, 0.4)
-		G.snd.any("step_grass", 3, it.p, -4.0)
+		G.snd.at("step_leaves", it.p, -1.0)
 		Fx.burst(it.p + Vector3(0, 1.6, 0), Color("4f8a5a") if fir else Color("86a63c"), 9, 1.6, 0.05)
 		G.player.bag.gain({"id": "bough_fir" if fir else "bough", "n": 2}, it.p + Vector3(0, 1.2, 0)), true))
 

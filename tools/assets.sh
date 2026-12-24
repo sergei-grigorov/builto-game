@@ -49,10 +49,15 @@ models() {
 }
 
 audio() {
-    local oga=https://opengameart.org/sites/default/files file sum
-    while read -r file sum; do
-        take "$oga/$file" "$src/sound/$(basename "$file")" "$sum"
-        [[ "$file" != *.zip ]] || unzip -q -o "$src/sound/$(basename "$file")" -d "$src/sound/x_$(basename "$file" .zip)"
+    local url sum file
+    # Записей больше двухсот, поэтому качаем по восемь сразу; кусок, который не докачался, на место не встаёт.
+    while read -r url sum; do
+        [[ -f "$src/sound/$(basename "$url")" ]] || printf '%s\n%s\n' "$url" "$src/sound/$(basename "$url")"
+    done < "$root/tools/audio/sources.txt" | tr '\n' '\0' | xargs -0 -r -n 2 -P 8 sh -c 'curl -fsSL -g --retry 5 --retry-all-errors -o "$2.part" "$1" && mv "$2.part" "$2"' -
+    while read -r url sum; do
+        file="$src/sound/$(basename "$url")"
+        take "$url" "$file" "$sum"
+        [[ "$file" != *.zip ]] || unzip -q -o "$file" -d "$src/sound/x_$(basename "$file" .zip)"
     done < "$root/tools/audio/sources.txt"
     python3 "$root/tools/audio/build.py" "$src/sound" "$root/game/assets/audio"
 }

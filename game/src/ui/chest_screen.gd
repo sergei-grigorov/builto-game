@@ -16,6 +16,7 @@ func _items() -> Array:
 
 
 func _ready() -> void:
+	G.snd.ui("rummage", -10.0)
 	_had = _sum(piece.data.items)
 	var c := CenterContainer.new()
 	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)

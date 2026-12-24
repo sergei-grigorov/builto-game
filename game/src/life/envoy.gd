@@ -187,7 +187,7 @@ func drive(q: Person, dt: float) -> Array:
 		_met = true
 		_t = 0.0
 		q._wave = 1.6
-		G.snd.at("npc%d" % (1 + randi() % 3), q.global_position)
+		G.snd.say(q, "hi")
 		G.say(label(q).replace("\n", ": "), "ok")
 	elif _t > 70.0:
 		refuse(q.village, not offer(q.village).is_empty())

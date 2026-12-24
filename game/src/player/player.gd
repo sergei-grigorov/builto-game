@@ -452,30 +452,8 @@ func _stair(dt: float) -> void:
 
 func _foot(db: float) -> void:
 	var p := global_position
-	var n := "step_grass"
-	if in_water:
-		n = "splash"
-	elif deck:
-		n = "step_wood"
-	else:
-		var r := G.ray(p + Vector3(0, 0.3, 0), p - Vector3(0, 0.4, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
-		if not r.is_empty() and r.collider.collision_layer == G.LAYER_BUILD:
-			var q := G.build.piece_at(r.collider, r.shape)
-			n = "step_wood" if q and q.stuff in ["wood", "thatch", "cloth"] else "step_stone"
-		else:
-			var m := G.world.material(p - Vector3(0, 0.35, 0))
-			if m == 1:
-				n = "step_snow" if G.sky.snow_cover > 0.5 else "step_grass"
-			elif m in [7, 17]:
-				n = "step_snow"
-			elif m == 19:
-				n = "step_mud1"
-			elif m in [2, 3, 4, 18, 21]:
-				n = "step_dirt"
-			else:
-				n = "step_stone"
-	var cnt: int = {"step_wood": 3, "step_mud1": 0, "splash": 3}.get(n, 2)
-	G.snd.at(n if cnt == 0 else n + str(1 + randi() % cnt), p, -13.0 + db * 3.0 - _crouch * 8.0)
+	var n := "water" if in_water else "wood" if deck else Snd.ground(p)
+	G.snd.at("step_" + n, p, -14.0 + db * 3.0 - _crouch * 8.0)
 
 
 # --- вода
@@ -658,7 +636,7 @@ func hurt(dmg: float, why: String) -> void:
 		G.hud.flash(dmg)
 		if _hurt_say < Time.get_ticks_msec():
 			_hurt_say = Time.get_ticks_msec() + 500
-			G.snd.ui("hurt%d" % (1 + randi() % 2), -3.0)
+			G.snd.ui("hurt_m", -3.0)
 	if dmg > 2.0:
 		stand_up()
 	if asleep and dmg > 1.0:

@@ -32,6 +32,7 @@ var _fear := Vector3.ZERO
 var _stuck := 0.0
 var _rot := 0.0
 var _call := 5.0
+var _odd := false
 var _ride := Vector2.ZERO
 var _ride_yaw := 0.0
 var _ride_run := false
@@ -136,6 +137,13 @@ static func unseen(n: Node3D) -> bool:
 	return v.length_squared() > 9.0 and v.normalized().dot(-cam.basis.z) < 0.35
 
 
+## Подать голос. cry - громкий особый крик: ржание, вой, рёв оленя; у кого его нет, скажет обычным.
+func voice(db: float, cry := false, pitch := 0.0) -> void:
+	var n := str(d.get("cry", d.get("s", "")) if cry else d.get("s", ""))
+	if n != "":
+		G.snd.at(n, global_position + Vector3(0, 0.6, 0), db, pitch + float(d.get("tone", 0.0)) + 0.28 * (1.0 - grown))
+
+
 ## Дальний ход: по прямой, по верху земли, без лучей и тел.
 static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: float) -> float:
 	if sp <= 0.0:
@@ -169,8 +177,8 @@ func _physics_process(dt: float) -> void:
 	_call -= dt
 	if _call < 0.0:
 		_call = G.rng.randf_range(9.0, 26.0)
-		if d.has("s") and (d.mood != "wild" or state == "hunt"):
-			G.snd.at(d.s, global_position, -8.0, 0.25 * (1.0 - grown))
+		if (d.has("s") or d.has("cry")) and (d.mood != "wild" or state == "hunt"):
+			voice(-8.0, G.rng.randf() < float(d.get("rare", 0.12)))
 	if grown < 1.0:
 		grown = minf(1.0, grown + dt / Sky3D.DAY / 2.0)
 	_body.scale = Vector3.ONE * lerpf(0.5, 1.0, grown)
@@ -316,6 +324,9 @@ func _animate(dt: float, sp: float) -> void:
 	var swing := lerpf(0.42, 0.78, fast) * lerpf(0.5, 1.0, move) * (0.75 if low else 1.0)
 	# Скок длиннее шага ноги: зверь пролетает часть пути.
 	_walk = fmod(_walk + Limbs.turn(sp * dt, h * lerpf(1.0, 1.9, fast) * (1.6 if hop else 1.0), swing), TAU)
+	if dist < 14.0 and move > 0.3 and float(d.rad) > 0.3 and not low and (sin(_walk) > 0.0) != _odd:
+		_odd = not _odd
+		G.snd.step(global_position, lerpf(-23.0, -15.0, fast), 0.18)
 	var k := 1.0 - exp(-dt * 16.0)
 	var gait: Array[float] = GALLOP if fast > 0.45 or hop else TROT if fast > 0.05 else WALK
 	var two := kind == "chicken"
@@ -417,7 +428,7 @@ func _think(dt: float) -> void:
 			if dist < (20.0 if G.sky.is_night() else 13.0) * stealth and not p.dead and p.vehicle == null and (p.deck == null) and not (p.hands.lit() and p.acts.hand_id() == "torch"):
 				state = "hunt"
 				_foe = p
-				G.snd.at("howl" if kind == "wolf" else str(d.get("s", "growl")), global_position, 0.0)
+				voice(0.0, true)
 				return
 			if G.rng.randf() < dt * 0.05:
 				for q in G.fauna.list:
@@ -429,7 +440,7 @@ func _think(dt: float) -> void:
 			if dist < 4.5 * stealth and p.vehicle == null and not p.dead and not tame:
 				state = "hunt"
 				_foe = p
-				G.snd.at(d.get("s", "growl"), global_position)
+				voice(0.0)
 				return
 	if _t < 0.0:
 		if state == "idle" and not (G.sky.is_night() and d.mood != "wild" and G.rng.randf() < 0.8):
@@ -462,7 +473,7 @@ func _hunt(_dt: float) -> void:
 		return
 	if _foe.global_position.distance_to(global_position) < reach and _bite <= 0.0:
 		_bite = 1.15
-		G.snd.at(d.get("s", "growl"), global_position, 0.0, 0.1)
+		voice(0.0, false, 0.05)
 		if _foe == G.player:
 			G.player.hurt(float(d.dmg) * G.rng.randf_range(0.8, 1.2), Lang.t("убил ") + Lang.low(d.n))
 		else:
@@ -482,8 +493,7 @@ func hurt(dmg: float, from: Vector3, who: Node3D) -> void:
 		return
 	hp -= dmg
 	Fx.burst(global_position + Vector3(0, height() * 0.8, 0), Color("a8332a"), 7, 1.8, 0.035)
-	if d.has("s"):
-		G.snd.at(d.s, global_position, 2.0, 0.3)
+	voice(2.0, d.has("cry") and kind == "horse", 0.12)
 	if who == G.player and not tame and Gossip.theirs(global_position, "pen"):
 		G.folk.gossip.spoil(global_position, "steal", 8)
 	if hp <= 0.0:

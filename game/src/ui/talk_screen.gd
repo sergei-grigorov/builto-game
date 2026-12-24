@@ -12,7 +12,7 @@ var _coins: Label
 
 func _ready() -> void:
 	_v = who.village
-	G.snd.at("npc%d" % (1 + randi() % 3), who.global_position, -2.0, 0.15 if who.woman else -0.1)
+	G.snd.say(who, "hi", -1.0)
 	var p := PanelContainer.new()
 	p.anchor_top = 0.5
 	p.anchor_bottom = 0.5
@@ -135,7 +135,7 @@ func _quest(q: Dictionary) -> void:
 
 
 func _rumor() -> void:
-	G.snd.at("npc%d" % (1 + randi() % 3), who.global_position, -4.0)
+	G.snd.say(who, "talk", -2.0)
 	var out := rumors(who, _v)
 	_text.text = out[randi() % out.size()]
 
