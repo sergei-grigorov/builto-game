@@ -1686,6 +1686,9 @@ func _o_ship_part(q: Build.Piece) -> void:
 				q.data.v = 2
 				Yard.touch()
 				G.say("Обводы: %s. %s" % [Yard.HULLS[q.data.hull], ["Шлюпке - круглая скула, большому судну - плоское днище", "Больше груза, медленнее ход", "Быстрее ход, меньше места", "Борта заваливаются внутрь: пузатый трюм и узкая палуба"][q.data.hull]], "ok")))
+	if form == "balcony":
+		Balcony.options(self, q)
+		return
 	if form == "port" or q.data.get("door", false):
 		var open: bool = q.data.get("open", false)
 		list.append(act("Закрыть" if open else "Открыть", "@hand", "take", 0.3, func() -> void:
@@ -2021,7 +2024,7 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	elif real:
 		name = "Поставить"
 	if _plan.has("data"):
-		name = {"skin": "Обшить", "inner": "Обшить", "deck": "Настелить", "trim": "Прибить", "port": "Врезать люк", "hang": "Закинуть", "bag": "Заткнуть", "ballast": "Уложить", "rudder": "Навесить"}.get(_plan.data.get("form", ""), "Поставить")
+		name = {"skin": "Обшить", "inner": "Обшить", "deck": "Настелить", "trim": "Прибить", "port": "Врезать люк", "hang": "Закинуть", "bag": "Заткнуть", "ballast": "Уложить", "rudder": "Навесить", "balcony": "Пристроить"}.get(_plan.data.get("form", ""), "Поставить")
 	var a := act(name, h.id, "put", 0.34, _place, true)
 	if raw_use:
 		list.append(a)
@@ -2041,6 +2044,8 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	if _plan.has("yard"):
 		if h.id in ["plank", "plank_dark", "beam", "log", "log_clean", "log_birch"]:
 			_o_mode()
+			if Yard.mode_now() in ["balcony", "rail"] and Yard.place != "beam":
+				Balcony.modes(self, Yard.mode_now() == "rail")
 		if h.id in ["rib", "mast"]:
 			list.append(act("Ровно" if Yard.snap else "Свободно", "@free", "", 0.0, func() -> void: Yard.snap = not Yard.snap))
 		label = _plan_bad if _plan_bad != "" else Items.title(h.id) + "\n" + str(_plan.get("why", ""))
@@ -2104,6 +2109,8 @@ func _place() -> void:
 		data.left = clampf(float(h.x) / float(d.burn), 0.0, 1.0)
 	if d.part.get("fix", "") == "lamp":
 		data.on = true
+	for q: Build.Piece in _plan.get("swap", []):
+		Yard.drop(q, tg.v if tg else null)
 	if h.id in Rig.SOFT:
 		var host: Rig = tg.v.rig if tg.v else G.build.rig
 		data.mast = Rig.rid_of(tg.v._real(tg) if tg.v else tg)
@@ -2195,7 +2202,7 @@ func _place_run() -> void:
 ## Чем крепить: бревно на бревно - два клина, доска к чему угодно - один. На землю и на камень кладут так.
 func pegs_for(id: String) -> int:
 	if _plan.has("yard"):
-		return int(_plan.get("cost", 1)) if _plan.get("data", {}).get("form", "") in ["skin", "deck", "inner", "trim", "port", "bulk"] else 0
+		return int(_plan.get("cost", 1)) if _plan.get("data", {}).get("form", "") in ["skin", "deck", "inner", "trim", "port", "bulk", "balcony"] else 0
 	var d := Items.get_def(id)
 	var tg: Build.Piece = _plan.get("target")
 	if tg == null or tg.stuff != "wood" or not d.has("part") or d.part.stuff != "wood" or d.part.get("real", false) or id in Rig.SOFT:

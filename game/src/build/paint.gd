@@ -1,11 +1,16 @@
 class_name Paint
-## Краски: пигменты растирают и смешивают прямо на кисти. Цвет задают сами вещества: цветы, глина, листья, уголь, руда.
+## Краски, какими и правда красили корабли: охра и солома, олива, сурик, сажа и зола, известь. Трава даёт жёлтые, оливковые
+## и рыжие, зола с углём и земля - чёрные, серые и бурые. Красить можно деталь целиком или каждую её доску отдельно.
 
-const SOURCE: Dictionary = {
-	"flower_white": "f4f1ea", "lime": "f7f4ec", "flower_yellow": "f2c12e", "sulfur": "ecd93a", "flower_pink": "e8688c", "berries": "b3243c", "clay": "c0603a",
-	"ore_iron": "8f3d26", "flower_violet": "5a5fd0", "crystal": "8a5ad8", "ore_copper": "2f9c86", "herb": "5d9a34", "fiber": "8fae4a", "mud": "6b4d33", "charcoal": "2c2a2e", "coal": "232327", "ash": "9a9894"}
-const NAMES: Array = [["f4f1ea", "белая"], ["9a9894", "серая"], ["2c2a2e", "чёрная"], ["6b4d33", "коричневая"], ["b3243c", "красная"], ["d9702c", "оранжевая"], ["f2c12e", "жёлтая"], ["5d9a34", "зелёная"], ["2f9c86", "бирюзовая"], ["3d6fc8", "синяя"], ["6a48b8", "фиолетовая"], ["e8688c", "розовая"], ["c9ad7a", "песочная"]]
-const DROP := 14  # деталей на одну меру краски
+const GROUPS: Array = [
+	["Трава, листья и цветы", ["fiber", "herb", "leaves", "flower_yellow", "flower_white", "flower_pink", "flower_violet", "berries"], [
+		["f0d48a", "соломенная"], ["e6b84a", "охра"], ["c98a2e", "тёмная охра"], ["a3a05a", "светлая олива"], ["7a8045", "олива"], ["56603a", "тёмная олива"], ["d07a48", "рыжая"], ["b9502f", "красно-рыжая"], ["8a3626", "сурик"]]],
+	["Зола и уголь", ["ash", "charcoal", "coal"], [["b4b0a8", "светло-серая"], ["85827d", "серая"], ["55534f", "тёмно-серая"], ["2b292b", "чёрная"]]],
+	["Земля, глина и ил", ["dirt", "clay", "mud"], [["9a6a48", "глинистая"], ["6e4e38", "бурая"], ["45362c", "чёрно-бурая"], ["6f6b62", "землисто-серая"]]],
+	["Известь", ["lime"], [["f2ecdf", "белая"]]],
+]
+const DROP := 40  # сколько частей покроет одна мера краски
+const PART: Dictionary = {"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус"}
 
 static var _avg: Dictionary = {}
 
@@ -13,30 +18,14 @@ static var _avg: Dictionary = {}
 static func name_of(c: Color) -> String:
 	var best := ""
 	var bd := 1e9
-	for q: Array in NAMES:
-		var o := Color(str(q[0]))
-		var d := Vector3(c.r - o.r, c.g - o.g, c.b - o.b).length()
-		if d < bd:
-			bd = d
-			best = q[1]
+	for g: Array in GROUPS:
+		for q: Array in g[2]:
+			var o := Color(str(q[0]))
+			var d := Vector3(c.r - o.r, c.g - o.g, c.b - o.b).length()
+			if d < bd:
+				bd = d
+				best = q[1]
 	return best
-
-
-## Смесь как у настоящих красок: жёлтая с синей даёт зелёную, а не серую. drops - названия веществ с повторами.
-static func mix(drops: Array) -> Color:
-	if drops.is_empty():
-		return Color.WHITE
-	var lo := Vector3.ZERO
-	var mid := Vector3.ZERO
-	for id: String in drops:
-		var c := Color(str(SOURCE[id]))
-		var v := Vector3(c.r, c.g, c.b)
-		mid += v
-		lo += Vector3(log(maxf(v.x, 0.03)), log(maxf(v.y, 0.03)), log(maxf(v.z, 0.03)))
-	mid /= drops.size()
-	lo /= drops.size()
-	var g := Vector3(exp(lo.x), exp(lo.y), exp(lo.z)).lerp(mid, 0.35)
-	return Color(g.x, g.y, g.z)
 
 
 ## Множитель к рисунку дерева или камня, чтобы вышел нужный цвет.
@@ -65,12 +54,66 @@ static func over(c: Color, m: Mesh, key: String) -> Color:
 ## Окрасить деталь или смыть краску (c пусто).
 static func put(q: Build.Piece, c: String) -> bool:
 	var p: Build.Piece = q.v._real(q) if q.v else q
-	if p == null or str(p.data.get("paint", "")) == c:
+	if p == null or str(p.data.get("paint", "")) == c and not p.data.has("paints"):
 		return false
+	p.data.erase("paints")
 	if c == "":
 		p.data.erase("paint")
 	else:
 		p.data.paint = c
+	_fresh(q, p)
+	return true
+
+
+## Окрасить только эти части детали.
+static func dab(q: Build.Piece, keys: Array, c: String) -> int:
+	var p: Build.Piece = q.v._real(q) if q.v else q
+	if p == null:
+		return 0
+	var set: Dictionary = (p.data.get("paints", {}) as Dictionary).duplicate()
+	var n := 0
+	for k: String in keys:
+		if str(set.get(k, "")) != c:
+			set[k] = c
+			n += 1
+	if n > 0:
+		p.data.paints = set
+		_fresh(q, p)
+	return n
+
+
+## Части детали и та, на которую смотрят.
+static func parts(q: Build.Piece, at: Vector3) -> Dictionary:
+	if not Shaped.of(q.data):
+		return {}
+	var p: Build.Piece = q.v._real(q) if q.v else q
+	if p == null:
+		return {}
+	var s: Shaped.Soup = p.view
+	if s == null:
+		s = Shaped.soup(p.item, p.size, p.data, p.v != null)
+		p.view = s
+	var all := s.parts()
+	if all.size() < 2:
+		return {}
+	var o := q.xf.affine_inverse() * at
+	var best := ""
+	var bd := 1e9
+	for e: Dictionary in all:
+		for b: AABB in e.boxes:
+			var d := o.distance_to(o.clamp(b.position, b.end)) + b.size.length() * 0.004
+			if d < bd:
+				bd = d
+				best = e.k
+	var kind := best.get_slice(":", 0)
+	var like := []
+	for e: Dictionary in all:
+		if str(e.k).get_slice(":", 0) == kind:
+			like.append(e.k)
+	return {"k": best, "kind": kind, "like": like, "all": all.size()}
+
+
+static func _fresh(q: Build.Piece, p: Build.Piece) -> void:
 	if Shaped.of(p.data):
 		p.data.ver = int(p.data.get("ver", 0)) + 1
 		p.view = null
@@ -80,7 +123,6 @@ static func put(q: Build.Piece, c: String) -> bool:
 		(p.node as Fitted).tone()
 	else:
 		G.build.touch_region(p)
-	return true
 
 
 ## Что закрасится одним заходом: пояс обшивки, пролёт палубы или такие же детали вокруг.
@@ -122,13 +164,7 @@ static func options(a: Acts, q: Build.Piece) -> void:
 	var c: String = h.c
 	var left := int(h.get("x", 0))
 	a.label = "%s\nКраска %s, хватит на %d" % [Items.title(q.item), name_of(Color(c)), left]
-	var use := func(list: Array[Build.Piece]) -> void:
-		var n := 0
-		for p in list:
-			if p and n < int(h.x) and put(p, c):
-				n += 1
-		if n == 0:
-			return
+	var spend := func(n: int) -> void:
 		h.x = int(h.x) - n
 		if h.x <= 0:
 			h.erase("c")
@@ -138,5 +174,23 @@ static func options(a: Acts, q: Build.Piece) -> void:
 		G.snd.at("pour1", q.xf.origin, -8.0, 0.0, 0.2)
 		Fx.burst(a.hit.get("position", q.xf.origin), Color(c), 6, 1.2, 0.03)
 		G.hud.tips.did("paint")
-	a.list.append(Acts.act("Покрасить", "brush", "put", 0.35, func() -> void: use.call([q] as Array[Build.Piece]), true))
+	var use := func(list: Array[Build.Piece]) -> void:
+		var n := 0
+		for p in list:
+			if p and n < int(h.x) and put(p, c):
+				n += 1
+		if n > 0:
+			spend.call(n)
+	var e := parts(q, a.hit.get("position", q.xf.origin))
+	if not e.is_empty():
+		var who: String = PART.get(e.kind, "часть")
+		a.label += "\nСмотришь на часть: %s" % who
+		var part := func(keys: Array) -> void:
+			var n := mini(dab(q, keys.slice(0, maxi(1, int(h.x))), c), int(h.x))
+			if n > 0:
+				spend.call(n)
+		a.list.append(Acts.act("Красить: %s" % who, "brush", "put", 0.25, func() -> void: part.call([e.k]), true))
+		if (e.like as Array).size() > 1:
+			a.list.append(Acts.act("Все такие, %d шт." % (e.like as Array).size(), "brush", "put", 0.7, func() -> void: part.call(e.like)))
+	a.list.append(Acts.act("Покрасить" if e.is_empty() else "Красить целиком", "brush", "put", 0.35, func() -> void: use.call([q] as Array[Build.Piece]), e.is_empty()))
 	a.list.append(Acts.act("Красить ряд" if q.data.has("keel") else "Красить вокруг", "brush", "put", 0.9, func() -> void: use.call(same(q))))

@@ -245,3 +245,22 @@ TEST_CASE("Вдали земля рисуется реже, но край кус
     CHECK(second < first);
     CHECK(first * 2 < full);
 }
+
+TEST_CASE("Реки новых миров глубокие по всей длине, у старта есть и река, и море") {
+    for (const std::uint32_t seed : {1U, 7U, 12U, 2026U}) {
+        const Generator g(seed);
+        int river = 0, sea = 0;
+        for (int i = -90; i < 90; ++i)
+            for (int j = -90; j < 90; ++j) {
+                const Column c = g.column(static_cast<float>(i) * 20, static_cast<float>(j) * 20);
+                if (c.river > 0.9F) {
+                    ++river;
+                    CHECK(c.height < -1.4F);
+                } else if (c.height < -4)
+                    ++sea;
+            }
+        INFO("сид ", seed);
+        CHECK(river > 20);
+        CHECK(sea > 20);
+    }
+}

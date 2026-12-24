@@ -26,18 +26,17 @@ func run(t: Node, seed_v: int) -> void:
 		if str(q.get("id", "")).begins_with("flower_"):
 			got += int(q.n)
 	t.ok(got > 0, "цветы собраны: %d" % got)
-	t.ok(Paint.name_of(Paint.mix(["flower_yellow", "flower_violet"])) in ["зелёная", "серая", "коричневая", "песочная"], "жёлтая с фиалкой: " + Paint.name_of(Paint.mix(["flower_yellow", "flower_violet"])))
-	t.ok(Paint.name_of(Paint.mix(["flower_yellow", "ore_copper"])) == "зелёная", "жёлтая с медью: " + Paint.name_of(Paint.mix(["flower_yellow", "ore_copper"])))
 	# Экран.
 	t.hold("brush")
-	for id: String in ["berries", "clay", "lime", "charcoal", "flower_violet", "herb"]:
+	for id: String in ["fiber", "ash", "dirt"]:
 		t.give(id, 9)
 	await t.aim(P.eye() + Vector3(0, 0.3, -3))
 	await t.do("Развести краску")
 	await t.sec(0.3)
 	var s := G.hud.screen as PaintScreen
 	t.ok(s != null, "экран красок открыт")
-	s.drops.assign(["berries", "berries", "clay"])
+	s.pick = "7a8045"
+	s._group = 0
 	s._show()
 	await t.sec(0.3)
 	await t.shot("k_screen")

@@ -78,7 +78,8 @@ class Generator {
 public:
     /// version - правила мира: 1 - как в 1.0, 2 - пологие песчаные берега. Старым мирам нужны
     /// старые.
-    explicit Generator(std::uint32_t seed, int version = 2) : seed_(seed), version_(version) {}
+    /// 3 - материки, океаны, острова и реки от моря до моря.
+    explicit Generator(std::uint32_t seed, int version = 3);
     [[nodiscard]] std::uint32_t seed() const { return seed_; }
     [[nodiscard]] int version() const { return version_; }
     [[nodiscard]] Column column(float x, float z) const;
@@ -101,8 +102,12 @@ public:
 
 private:
     [[nodiscard]] float cave(float x, float y, float z, const Column& c) const;
+    [[nodiscard]] float stream(float x, float z, int family) const;
+    [[nodiscard]] float river_at(float x, float z, float& half) const;
+    [[nodiscard]] float land(float x, float z, float wx, float wz) const;
     std::uint32_t seed_;
     int version_;
+    float angle_ = 0, ca_ = 1, sa_ = 0, shift_a_ = 0, shift_b_ = 0;
 };
 
 [[nodiscard]] Rgb material_color(Mat m);

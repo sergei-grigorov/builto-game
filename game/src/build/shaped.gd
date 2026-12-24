@@ -136,6 +136,25 @@ class Soup:
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
+	var marks := []  # [название части, с какой вершины]: каждую доску можно красить отдельно
+
+	func mark(k: String) -> void:
+		marks.append([k, v.size()])
+
+	## Части детали: {k, a, b, box}. Одинаковые названия идут как одна часть.
+	func parts() -> Array:
+		var out := {}
+		for i in marks.size():
+			var a: int = marks[i][1]
+			var b: int = marks[i + 1][1] if i + 1 < marks.size() else v.size()
+			if b <= a:
+				continue
+			var box := AABB(v[a], Vector3.ZERO)
+			for j in range(a, b):
+				box = box.expand(v[j])
+			var q: Dictionary = out.get_or_add(marks[i][0], {"k": marks[i][0], "boxes": []})
+			q.boxes.append(box)
+		return out.values()
 
 	func tri(a: Vector3, b: Vector3, d: Vector3, nn: Vector3, col: Color, kind: float, mid: Vector3) -> void:
 		if (b - a).cross(d - a).dot(nn) > 0.0:
@@ -303,6 +322,8 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 	for r in rows:
 		var a0 := float(r) / rows + (0.012 if r > 0 else 0.004)
 		var a1 := float(r + 1) / rows - (0.012 if r < rows - 1 else 0.004)
+		if rows > 1:
+			s.mark("row:%d" % r)
 		var col := (DARK if dark else BOARD) * (0.88 + 0.18 * fmod(tone + r * 0.37, 1.0))
 		col.a = 1.0
 		for i in n - 1:
@@ -362,13 +383,30 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			Fittings.nest(s, data)
 		"figure":
 			Fittings.figure(s, data.kind, float(data.get("k", 1.0)))
+		"balcony":
+			Balcony.soup(s, data)
+	var bare := PackedColorArray()
 	if data.has("paint"):
 		# Краска ложится поверх рисунка дерева.
+		bare = s.c.duplicate()
 		var c := Color(str(data.paint))
 		for i in s.c.size():
-			var g := s.c[i].get_luminance() * 1.35
-			s.c[i] = Color(c.r * g, c.g * g, c.b * g).lerp(s.c[i], 0.12)
+			_coat(s, i, c)
+	if data.has("paints"):
+		var set: Dictionary = data.paints
+		for i in s.marks.size():
+			var c := str(set.get(s.marks[i][0], ""))
+			if c != "":
+				for j in range(int(s.marks[i][1]), int(s.marks[i + 1][1]) if i + 1 < s.marks.size() else s.v.size()):
+					if data.has("paint"):
+						s.c[j] = bare[j]
+					_coat(s, j, Color(c))
 	return s
+
+
+static func _coat(s: Soup, i: int, c: Color) -> void:
+	var g := s.c[i].get_luminance() * 1.35
+	s.c[i] = Color(c.r * g, c.g * g, c.b * g).lerp(s.c[i], 0.12)
 
 
 ## Пушечный люк: рама и крышка на петлях сверху.
@@ -390,9 +428,13 @@ static func _port(s: Soup, data: Dictionary) -> void:
 	var out := Vector3(0, 1, 0)
 	var x := (c - a).normalized()
 	var up := (b - a).normalized()
+	var fr := 0
 	for q: Array in [[a, c, up], [b, d, -up], [a, b, x], [c, d, -x]]:
 		var side: Vector3 = q[2]
+		s.mark("frame:%d" % fr)
+		fr += 1
 		_beam(s, PackedVector3Array([(q[0] as Vector3) + side * 0.035, (q[1] as Vector3) + side * 0.035]), [side * 0.05, side * 0.05], [out * 0.065, out * 0.065], SAPWOOD.darkened(0.25), 12.0)
+	s.mark("lid")
 	var hinge := b
 	var turn := Basis(x, (1.9 if data.get("open", false) else 0.0) * (1.0 if x.cross(up).dot(out) > 0.0 else -1.0))
 	var p := [a, c, d, b]
@@ -433,6 +475,7 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 	for i in n:
 		var z := -half + (i + 0.5) * w
 		var low := maxf(y0, maxf(rise_at(data, absf(z) + w * 0.4), 0.0))
+		s.mark("board:%d" % i)
 		var spans := [[low, y1]]
 		if door and absf(z) < DOOR.x * 0.5 + w * 0.3:
 			spans = [[y0 + DOOR.y + 0.12, y1]]
@@ -447,6 +490,7 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 			var tone := 0.90 + 0.14 * fmod(i * 0.61 + float(data.x), 1.0)
 			_beam(s, PackedVector3Array([Vector3(0, q[0] - mid, z), Vector3(0, q[1] - mid, z)]), [Vector3(0, 0, w * 0.5 - 0.006), Vector3(0, 0, w * 0.5 - 0.006)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
 	for y: float in [lerpf(y0, y1, 0.22), lerpf(y0, y1, 0.86)]:
+		s.mark("rail")
 		var b := breadth(data, y) - 0.10
 		for e: float in [-1.0, 1.0]:
 			var from := DOOR.x * 0.5 + 0.05 if door and y < y0 + DOOR.y + 0.12 else 0.0
@@ -457,9 +501,11 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 		var o := Vector3(0, y0 + 0.12 - mid, -DOOR.x * 0.5)
 		var turn := Basis(Vector3.UP, 1.75 if data.get("open", false) else 0.0)
 		for k in 4:
+			s.mark("door:%d" % k)
 			var z := (k + 0.5) * DOOR.x / 4.0
 			var p := o + turn * Vector3(0, 0, z)
 			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005), turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
+		s.mark("bar")
 		for y: float in [0.25, h - 0.25]:
 			_beam(s, PackedVector3Array([o + turn * Vector3(0.035, y, 0.04), o + turn * Vector3(0.035, y, DOOR.x - 0.05)]), [turn * Vector3(0.015, 0, 0), turn * Vector3(0.015, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
 
@@ -694,6 +740,8 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 				out.append(_hull_of(c, c + Vector3(0, DOOR.y, 0), turn * Vector3(0.03, 0, 0), turn * Vector3(0, 0, DOOR.x * 0.5)))
 		"nest":
 			out = Fittings.nest_shapes()
+		"balcony":
+			out = Balcony.shapes(p.data)
 		"net", "hang":
 			pass  # по ним лезут, а не упираются
 		"rudder", "ballast", "bag", "grate", "slipway", "figure":
@@ -747,4 +795,6 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return 0.12
 		"slipway":
 			return 0.7
+		"balcony":
+			return 0.02 * float(data.get("n", 4))
 	return size.x * size.z * THICK

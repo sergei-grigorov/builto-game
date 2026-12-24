@@ -33,10 +33,10 @@ class Ship:
 
 ## Что сейчас делают из досок и балок. Снаружи и изнутри свои наборы, кнопка листает их по кругу.
 const MODES: Dictionary = {
-	"out": ["skin", "port", "trim"], "in": ["deck", "bulk", "door", "inner"], "beam": ["cross", "along", "post"],
+	"out": ["skin", "port", "trim", "balcony", "rail"], "in": ["deck", "bulk", "door", "inner", "rail"], "beam": ["cross", "along", "post"],
 }
 const MODE_NAME: Dictionary = {
-	"skin": "Обшивка", "port": "Пушечный люк", "trim": "Накладная доска", "deck": "Палуба", "bulk": "Переборка", "door": "Переборка с дверью", "inner": "Обшивка изнутри",
+	"skin": "Обшивка", "port": "Пушечный люк", "trim": "Накладная доска", "deck": "Палуба", "bulk": "Переборка", "door": "Переборка с дверью", "inner": "Обшивка изнутри", "balcony": "Балкон", "rail": "Перила",
 	"cross": "Балка поперёк", "along": "Балка вдоль борта", "post": "Стойка",
 }
 const STEP := 0.35  # шаг балок по высоте
@@ -141,7 +141,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 					s.trims.append(p)
 				"bulk":
 					s.bulks.append(p)
-				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest":
+				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest", "balcony":
 					s.other.append(p)
 				"deck":
 					s.decks.append(p)
@@ -358,6 +358,10 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 			out = _plan_trim(s, q, me)
 		"port":
 			out = _plan_port(s, q, me)
+		"balcony":
+			return _finish(Balcony.plan(s, q), t, st)
+		"rail":
+			return _finish(Balcony.plan_rail(s, q, inside), t, st)
 		"bulk", "door":
 			return _finish(_plan_bulk(s, q, mode_now() == "door"), t, st)
 	if out.has("data"):
@@ -706,7 +710,7 @@ static func _plan_rudder(s: Ship, _q: Vector3) -> Dictionary:
 
 ## Сетка примерки не пересчитывается, пока место то же.
 static func _dress(q: Dictionary, item: String) -> void:
-	var key := "%s%s" % [item, hash([q.data.get("e", []), q.size, q.data.get("w", 0), q.data.get("top", 0), q.data.get("legs", 0), q.data.get("h", 0)])]
+	var key := "%s%s" % [item, hash([q.data.get("e", []), q.size, q.data.get("w", 0), q.data.get("top", 0), q.data.get("legs", 0), q.data.get("h", 0), q.data.get("o", 0), q.data.get("style", 0), q.data.get("tall", 0), q.data.get("gap", 0)])]
 	if _cache.key != key:
 		_cache = {"key": key, "mesh": Shaped.mesh(item, q.size, q.data)}
 	q.mesh = _cache.mesh
@@ -1302,6 +1306,11 @@ static func placed(item: String, data: Dictionary, t: Build.Piece) -> void:
 	touch()
 	if data.get("form", "") == "port":
 		clear(t, data)
+	if data.get("form", "") == "balcony":
+		var b := ship_of(t)
+		if b:
+			Balcony.placed(b, data)
+		return
 	if item != "rib" or t == null:
 		return
 	var s := ship_of(t)
@@ -1328,6 +1337,16 @@ static func placed(item: String, data: Dictionary, t: Build.Piece) -> void:
 	d.rise = snappedf(float(design(s, s.len() * 0.5, w, h).h), 0.01)
 	replace(s.keel, s.host, d)
 	touch()
+
+
+## Убрать деталь без обломков: её место займёт другая.
+static func drop(p: Build.Piece, host: Vehicle) -> void:
+	if host:
+		host._free_part(p, true)
+		return
+	G.build.lifting = true
+	G.build.remove(p.id)
+	G.build.lifting = false
 
 
 ## Та же деталь с другими данными: форма и столкновения строятся заново.
