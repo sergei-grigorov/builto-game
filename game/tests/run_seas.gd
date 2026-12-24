@@ -31,7 +31,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(4.0)
 	P.global_position = ship.global_transform * (Mate.on_deck(ship, Vector3(0.5, 0, 0.5)) + Vector3(0, 0.3, 0))
 	P.set_physics_process(true)
-	await t.sec(2.0)
+	await t.till(func() -> bool: return Seas.mine() == ship and S.open, 12.0)
 	t.ok(Seas.mine() == ship and S.open, "игрок на судне в открытом море: %s" % str(S.open))
 	var crew := G.folk.crew
 	var v: Dictionary = G.folk.around(P.global_position, 12)[0]

@@ -170,6 +170,7 @@ func run(t: Node, seed_v: int) -> void:
 				Q.towns[w.id].node.queue_free()
 				Q.towns.erase(w.id)
 			(w.lots as Array).clear()
+		w.asked_lots = 999
 		for k: String in ["belfry", "stone2", "stone3"]:
 			w.erase("next")
 			F.force = k

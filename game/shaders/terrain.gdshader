@@ -49,6 +49,7 @@ void fragment() {
 	// Снег рядом с травой: в сумме их больше единицы, у песка такого не бывает. Край снега рваный, а не по сетке.
 	bool melt = UV.x + UV2.x > 1.06;
 	float g = UV.x + nz.x * (melt ? 0.95 : 0.12);
+	if (turf.w < 0.5) g -= st(0.62, 0.50, face.y); // на стенках ямы трава не растёт
 	float px = max(fwidth(g), 0.0001);
 	// Дёрн - круглая подушка выше голой земли. Луч от глаз идёт сквозь слой, где она лежит, и мы ищем, где он в неё
 	// упрётся: сверху, в круглый бок или мимо, в землю. Сетку земли для этого не ломаем.
@@ -115,7 +116,7 @@ void fragment() {
 		}
 	}
 	float grass = clamp((g - 0.5) / px + 0.5, 0.0, 1.0);
-	float snowy = snow_lies(max(season_b.x, -UV2.y), nz.y * 0.7 + near.w * 0.6 + min(face.y * 2.0 - 1.45 + nz.x * 0.4, 0.0) * 3.0, max(fwidth(nz.y) * 1.4, 0.03));
+	float snowy = snow_lies(max(season_b.x, -UV2.y), nz.y * 0.7 + near.w * 0.6 + min(face.y * 2.0 - 1.45 + nz.x * 0.4, 0.0) * 3.0 * (1.0 - clamp(-UV2.y * 12.0, 0.0, 1.0)), max(fwidth(nz.y) * 1.4, 0.03));
 	bool cap = UV.y < 1.01 && UV.y + UV2.x > 1.06; // снег на скале
 	vec3 white = snowy > 0.0 || melt || cap || UV2.x > 1.3 ? snow_look(ground, place.xz * TILE, lod, near.w, shade.w) : vec3(1.0);
 	vec3 c = vec3(0.0);
@@ -173,7 +174,7 @@ void fragment() {
 		}
 		q *= tint;
 		q *= mix(vec3(0.42, 0.22, 0.24), vec3(1.0), ledge_shade);
-		if (snowy > 0.0) q = mix(q, white, snowy * clamp(UV2.x + UV.x + 0.1, 0.0, 1.0));
+		if (snowy > 0.0) q = mix(q, white, snowy * max(0.1, st(0.40, 0.56, UV2.x + UV.x + nz.x * 0.25))); // на голой земле снег кончается ясным краем
 		if (UV.y > 1.5) emit = lin(q) * 0.9;
 		c = mix(q, c, grass);
 	}

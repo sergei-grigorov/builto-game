@@ -1501,7 +1501,10 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                 for (int r = iu - 1; r <= iu + 1; ++r) {
                     w += spline(fl(r) - u) * spline(fl(q) - v) * live[vid(r, q)];
                     near = near || hit[vid(r, q)];
-                    most = std::max(most, sunk[vid(r, q)]);
+                    // Чуть осевший дёрн рядом с ямой цел: режем его только там, где земля и правда
+                    // ушла.
+                    if (live[vid(r, q)] < 0.5F)
+                        most = std::max(most, sunk[vid(r, q)]);
                 }
             if (!near)
                 continue;
@@ -1631,6 +1634,10 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
         if (fat < 0.02F || c.height < 0.3F)
             return ring[key] = -1;
         const Rgb g = gen_.grass_color(x, z, c);
+        const float frost = snowy(c);
+        // Наклон самой земли: на склоне валик освещён так же, как трава вокруг, и границы не видно.
+        const float gx = (gen_.height(x + 0.5F, z) - gen_.height(x - 0.5F, z)),
+                    gz = (gen_.height(x, z + 0.5F) - gen_.height(x, z - 0.5F));
         const float lump = 1 + 0.22F * noise2(x / 0.55F, z / 0.55F, gen_.seed() + 135);
         const float wide = 0.25F * fat * lump, tall = 0.165F * (0.35F + 0.65F * fat) * lump;
         const float y = c.height + 0.015F + 0.05F * fat - tall;
@@ -1645,15 +1652,17 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
                                        : k == 1 ? c.height + inner * 0.5F + 0.008F
                                                 : y + sn * tall,
                                        z - z0 + oz * off});
-            const float nx = k < 2 ? -0.06F : cs / std::max(wide, 0.02F),
-                        ny = k < 2 ? 1.0F : sn / tall, l = std::sqrt(nx * nx + ny * ny);
-            m.nrm.insert(m.nrm.end(), {ox * nx / l, ny / l, oz * nx / l});
+            const float nx = k < 2 ? 0.0F : cs / std::max(wide, 0.02F),
+                        ny = k < 2 ? 1.0F : sn / tall, up = std::max(ny, 0.0F),
+                        tx = ox * nx - gx * up, tz = oz * nx - gz * up,
+                        l = std::sqrt(tx * tx + ny * ny + tz * tz);
+            m.nrm.insert(m.nrm.end(), {tx / l, ny / l, tz / l});
             // Метка валика (последнее - единица), сколько неба видно (под козырьком темно) и где
             // блик.
             const float open = k < R - 3 ? 1.0F : k == R - 3 ? 0.85F : k == R - 2 ? 0.55F : 0.30F;
             m.col.insert(m.col.end(), {open, open, k < 2 ? 0.0F : k == 2 ? 0.35F : 1.0F, 1});
             m.uv.insert(m.uv.end(), {1, 0});
-            m.uv2.insert(m.uv2.end(), {0, 0});
+            m.uv2.insert(m.uv2.end(), {0, -frost});
             for (const float k : {g.r / AVG_GRASS.r, g.g / AVG_GRASS.g, g.b / AVG_GRASS.b, 2.0F})
                 m.turf.push_back(static_cast<std::uint8_t>(clamp01(k * 0.5F) * 255));
         }

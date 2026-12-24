@@ -33,10 +33,10 @@ func run(t: Node, seed_v: int) -> void:
 				await _see(t, Y, p + Vector3(0, 1.0, 0), Vector3(-6, 1.7, 6), "лес 2")
 				break
 	if only.contains("c"):
-		await _city(t, Y)
+		await _city(t, Y, only)
 
 
-func _city(t: Node, Y: RefCounted) -> void:
+func _city(t: Node, Y: RefCounted, only: String) -> void:
 	var F := G.folk
 	var Q := F.quarter
 	F.era = {"brick": true, "iron": true, "tiles": true, "ship": true, "hull1": true, "hull2": true, "hull3": true}
@@ -76,8 +76,9 @@ func _city(t: Node, Y: RefCounted) -> void:
 	var f := G.arr_xf(w.port.xf)
 	await t.put(c + Vector3(5, 1.0, 5))
 	await t.sec(25.0)
-	await _see(t, Y, c + Vector3(0, 1.0, 0), Vector3(9, 1.7, 9), "город, площадь")
-	await _see(t, Y, c + Vector3(0, 1.0, 0), Vector3(-9, 1.7, 7), "город, площадь 2")
+	if not only.contains("p"):
+		await _see(t, Y, c + Vector3(0, 1.0, 0), Vector3(9, 1.7, 9), "город, площадь")
+		await _see(t, Y, c + Vector3(0, 1.0, 0), Vector3(-9, 1.7, 7), "город, площадь 2")
 	await t.put(f * Vector3(0, 1.5, 6))
 	await t.sec(25.0)
 	await _see(t, Y, f * Vector3(0, 1.0, 0), f.basis * Vector3(-14, 2.0, 7), "порт вдоль набережной")
@@ -132,6 +133,15 @@ func _see(t: Node, Y: RefCounted, at: Vector3, off: Vector3, name: String) -> vo
 	await cut.call("толпа", [G.folk.throng.node])
 	await cut.call("суда", G.game.vehicles.get_children())
 	await cut.call("люди и всё у folk", G.folk.get_children())
+	var kin := {}
+	for n: Node in G.folk.get_children():
+		if not n in G.folk.people and n != G.folk.throng.node and n is Node3D:
+			var key := (n.get_script() as Script).resource_path.get_file() if n.get_script() else str(n.name).rstrip("0123456789")
+			if not kin.has(key):
+				kin[key] = []
+			kin[key].append(n)
+	for key: String in kin:
+		await cut.call("  у folk: %s (%d)" % [key, (kin[key] as Array).size()], kin[key])
 	var fl := G.flora
 	var near := []
 	for k: Vector2i in fl._near:
@@ -158,7 +168,9 @@ func _see(t: Node, Y: RefCounted, at: Vector3, off: Vector3, name: String) -> vo
 func _heavy(t: Node) -> void:
 	var cam := t.get_viewport().get_camera_3d()
 	var by := {}
-	for root: Node in [G.build, G.folk.quarter, G.game.vehicles, G.fires] if G.folk.quarter is Node else [G.build, G.game.vehicles, G.fires]:
+	var roots: Array = [G.build, G.game.vehicles, G.fires]
+	roots.append_array(G.folk.quarter.towns.values().map(func(q: Quarter.Town) -> Node: return q.node))
+	for root: Node in roots:
 		for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
 			var g := n as GeometryInstance3D
 			if not g.is_visible_in_tree() or g.layers & 1 == 0:

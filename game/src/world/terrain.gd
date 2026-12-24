@@ -399,6 +399,7 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 		Shade.cast(q.mi, false)
 		add_child(q.mi)
 	q.mi.mesh = mesh
+	q.mi.lod_bias = [0.6, 0.8, 1.0][clampi(G.opt.get("quality", 1), 0, 2)]
 	for n: Node in q.mi.get_children():
 		n.queue_free()
 	if ore:

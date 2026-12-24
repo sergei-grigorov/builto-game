@@ -130,8 +130,11 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 			for x: Transform3D in (Build.clad(q[0], xf, size, q[3]) + [[], []])[1]:
 				_add(v, n, c, uv, G.mesh(pm), x, x.basis, dye)
 	if not windows:
+		if float(brickwork.get("top", 0.0)) > 0.5:
+			# За кладкой - тёмный короб: щели над перемычками и окнами не светятся насквозь.
+			_walls(v, n, c, uv, 0.0, brickwork.top, brickwork.far.x * 2.0, brickwork.far.y * 2.0, Color("3a2a20"), 0.0)
 		if foot != Vector2.ZERO and G.has_mesh("p_curb_l"):
-			for x: Transform3D in Build.clad("block", Transform3D(Basis.IDENTITY, Vector3(0, -0.35, 0)), Vector3(foot.x, 0.7, foot.y), {})[1]:
+			for x: Transform3D in Build.clad("block", Transform3D(Basis.IDENTITY, Vector3(0, -0.85, 0)), Vector3(foot.x, 1.7, foot.y), {})[1]:  # три ряда: на склоне видно и нижние
 				_add(v, n, c, uv, G.mesh("p_curb_l"), x, x.basis, Color.WHITE)
 		_nook(v, n, c, _eave(list))
 	return _done(v, n, c, uv)
@@ -142,7 +145,7 @@ const MASONRY: Dictionary = {"block": "p_block_mid", "adobe": "p_adobe_mid", "br
 
 ## Где в стенах дома сходятся соседние камни (там торцов не видно) и на каком удалении стоят сами стены.
 static func _joints(list: Array) -> Dictionary:
-	var out := {"far": Vector2.ZERO}
+	var out := {"far": Vector2.ZERO, "top": 0.0}
 	for q: Array in list:
 		var s: Vector3 = q[2]
 		if not MASONRY.has(q[0]) or s.y > 0.5 or s.z > 0.5:
@@ -152,6 +155,8 @@ static func _joints(list: Array) -> Dictionary:
 			var k := (t.origin + t.basis.x * e * s.x).snapped(Vector3.ONE * 0.12)
 			out[k] = int(out.get(k, 0)) + 1
 		out.far = (out.far as Vector2).max(G.flat(t.origin.abs()))
+		if absf(t.basis.x.z) > 0.7:
+			out.top = maxf(out.top, t.origin.y + s.y * 0.5)  # боковые стены без фронтона
 	return out
 
 
@@ -1233,7 +1238,9 @@ func _draw(t: Town, me: Vector3) -> void:
 				t.fine[i] = _still(t, model(l[4])[0], f)
 			put.call("~" + l[4] + "#1", f)
 		else:
-			put.call(l[4] + ("#1" if G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)] else "#3"), f)
+			# По четвертям вокруг игрока: дома за спиной лежат отдельной кучей и не рисуются.
+			var side := (1 if float(l[0]) > me.x else 0) + (2 if float(l[2]) > me.z else 0)
+			put.call("%s#%d@%d" % [l[4], 1 if G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)] else 3, side], f)
 		if not bare(l[4]):
 			put.call("base_s" if (l[4] as String)[0] == "s" else "base_l", f * _base(l))
 		if t.lit and absi(hash([t.v.id, i])) % 10 < 7:
@@ -1252,7 +1259,7 @@ func _draw(t: Town, me: Vector3) -> void:
 			n = MultiMeshInstance3D.new()
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			var bare := name.trim_prefix("~")
+			var bare := name.trim_prefix("~").get_slice("@", 0)
 			mm.mesh = G.mesh(Build.far_mesh("ashlar", "p_ashlar")) if name == "base_s" else G.mesh(Build.far_mesh("block", "p_block")) if name == "base_l" else model(bare.get_slice("#", 0))[int(bare.get_slice("#", 1))]
 			n.multimesh = mm
 			n.material_override = G.mat("multi:plain" if name.begins_with("~") or name.ends_with("#2") else "multi:built")

@@ -91,7 +91,8 @@ func refresh() -> void:
 	for p in lines:
 		_view_line(p)
 	_sig = -1e6
-	_strings()
+	if not _ropes.is_empty() or G.player == null or not is_inside_tree():
+		_strings()  # у только что появившегося судна канаты ложатся в следующем кадре: вместе с парусами это рывок
 
 
 func _drop(p: Build.Piece) -> void:
@@ -656,7 +657,12 @@ func _wind() -> Vector3:
 
 func _process(dt: float) -> void:
 	if dirty:
+		var fresh := _ropes.is_empty()
 		refresh()
+		if fresh:
+			return
+	elif _ropes.is_empty() and not lines.is_empty():
+		_strings()
 	if spars.is_empty() and crane.pulleys.is_empty() and not lines.any(func(l: Build.Piece) -> bool: return l.data.role == "stay") or G.player == null:
 		return
 	var here := (get_parent() as Node3D).global_transform * (pivot(spars[0]) if not spars.is_empty() else crane.pulleys[0].xf.origin if not crane.pulleys.is_empty() else lines[0].xf.origin)

@@ -35,7 +35,7 @@ void vertex() {
 	wet = COLOR.a > 0.9 ? gleam_at(NORMAL, look / dist, open, 0.35) * COLOR.b : vec3(0.0);
 	float step_m = dot_size(dist, abs(dot(look, NORMAL)) / dist, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y);
 	shade = vec4(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(dist), log2(step_m * (TILE * 1024.0)));
-	flat_k = vec3(min(NORMAL.y * 2.0 - 1.45, 0.0) * 3.0, textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5, dot(NORMAL, sun_dir.xyz) * 3.0 + 0.1);
+	flat_k = vec3(min(NORMAL.y * 2.0 - 1.45, 0.0) * 3.0 * (1.0 - clamp(-UV2.y * 12.0, 0.0, 1.0)), textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5, dot(NORMAL, sun_dir.xyz) * 3.0 + 0.1);
 }
 
 void fragment() {

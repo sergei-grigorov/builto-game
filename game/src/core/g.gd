@@ -60,6 +60,8 @@ static func load_art() -> void:
 		if _models.has(n):
 			_models[n + "_far"] = _prism(_models[n], 7)
 	_models["p_mast"] = Rig._mesh_of("mast")
+	for k: String in ["spar", "tube", "square", "gaff", "slant"]:
+		Rig._mesh_of(k)  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
 	var pl: MeshLibrary = load("res://assets/models/people.res")
 	for i in pl.get_item_list():
 		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)

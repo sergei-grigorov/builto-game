@@ -129,7 +129,7 @@ func run(t: Node, seed_v: int) -> void:
 			break
 	t.ok(not town.real.has(no), "издалека снова модель: до дома %.0f м, раскрыто %d" % [G.flat(G.player.global_position).distance_to(Vector2(pick[0], pick[2])), town.real.size()])
 	var at: Vector3 = Quarter.xf(pick) * Vector3(0, 2.0, 0)
-	var from: Vector3 = Quarter.xf(pick) * Vector3(1.2, 2.2, -30.0)
+	var from: Vector3 = Quarter.xf(pick) * Vector3(1.2, 2.2, -10.0)  # издалека на пути мог оказаться чужой дом или дерево
 	var n0: int = G.build.parts.size()
 	Shot.fire(from, (Quarter.xf(pick) * Vector3(1.2, 2.2, 0) - from).normalized() * 60.0, "ball", 40.0, G.player)
 	for i in 20:
