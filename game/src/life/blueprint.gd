@@ -273,12 +273,31 @@ static func tall(mat: String, roof: String, w: float, d: float, h: float, floors
 		var low := base + 0.03 if f > 0 else -0.5
 		for x: float in [-w * 0.5 + 0.30, 0.0 if w > 5.0 else w * 0.25, w * 0.5 - 0.02]:
 			out.append(_post(x, low, y - 0.20, z1 + 0.10))
+		var row: Array = S[mat]
+		var girth := 0.20
+		var joists := 5
+		if float(row[2]) <= 0.0:
+			# Между срубами места больше - балки толще, и средней, на которую всё ложится, нет.
+			girth = 0.26
+			joists = 6
+			# У сруба верхняя стена стоит на нижней, а не на балках: между балками - коротыши, на боковых стенах - ещё полбревна.
+			var rows := maxi(1, roundi((step - h) / float(row[0])))
+			var high := (step - h) / rows
+			for z: float in [-d * 0.5, d * 0.5]:
+				for i in joists - 1:
+					for r in rows:
+						out.append(_p(mat, Vector3(-w * 0.5 + 0.30 + (w - 0.6) * (i + 0.5) / (joists - 1), base + h + high * (r + 0.5), z), Vector3((w - 0.6) / (joists - 1) - girth, high, row[1])))
+			var half := float(row[0]) * 0.5
+			var flank := half + roundi((h - half) / float(row[0])) * float(row[0])
+			for e: float in [-1.0, 1.0]:
+				out.append(_p(mat, Vector3(e * w * 0.5, base + (flank + step) * 0.5, 0), Vector3(d + 0.44, step - flank, row[1]), PI * 0.5))
 		# Перекрытие: балки поперёк дома, концами держат галерею.
-		for i in 5:
-			out.append(_p("beam", Vector3(-w * 0.5 + 0.30 + (w - 0.6) * i / 4.0, y - 0.10, -0.62), Vector3(d + 1.75, 0.20, 0.20), PI * 0.5, 0.0, N.duplicate()))
+		for i in joists:
+			out.append(_p("beam", Vector3(-w * 0.5 + 0.30 + (w - 0.6) * i / (joists - 1), y - girth * 0.5, -0.62), Vector3(d + 1.75, girth, girth), PI * 0.5, 0.0, N.duplicate()))
 		out.append(_p("beam", Vector3(0, y - 0.10, z1 + 0.10), Vector3(w + 0.1, 0.20, 0.16), 0.0, 0.0, N.duplicate()))
 		for i in 3:
 			out.append(_p("plank", Vector3(0, y + 0.03, z0 - 0.19 - i * 0.39), Vector3(w + 0.2, 0.06, 0.38), 0.0, 0.0, N.duplicate()))
+		out.append(_p("plank", Vector3(0, y + 0.03, z0 + 0.09), Vector3(w + 0.2, 0.06, 0.17), 0.0, 0.0, N.duplicate()))  # щель у порога
 		# Лестница вдоль галереи приходит на свою площадку. Вторая начинается с такой же, на высоте этажа.
 		var decks := [[top + 0.06, top + 0.74, y, base - 0.18 if f > 0 else -0.5]]
 		if f > 0:
