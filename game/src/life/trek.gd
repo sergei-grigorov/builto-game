@@ -42,7 +42,7 @@ func start(a: Dictionary, b: Dictionary) -> Dictionary:
 	var t := {"id": randi() & 0xffffff, "from": a.id, "to": b.id, "n": 1 + G.rng.randi() % 3, "way": len, "at": 14.0, "back": false, "stay": 0.0, "camp": false}
 	list.append(t)
 	if G.folk._live.has(a.id):
-		G.say("%s: %s в гости, в деревню %s" % [a.name, "пошёл человек" if t.n == 1 else "пошли люди", b.name])
+		G.say(Lang.t("%s: %s в гости, в деревню %s") % [a.name, Lang.t("пошёл человек") if t.n == 1 else Lang.t("пошли люди"), b.name])
 	return t
 
 
@@ -104,9 +104,9 @@ func _visit(t: Dictionary, a: Dictionary, b: Dictionary) -> void:
 	if G.rng.randf() < 0.22:
 		G.folk.war.shift(a, b, -28)
 		if b.seen or a.seen:
-			G.say("%s: гостей из деревни %s обидели" % [b.name, a.name], "bad")
+			G.say(Lang.t("%s: гостей из деревни %s обидели") % [b.name, a.name], "bad")
 		if G.folk.war.value(a, b) < -40:
-			G.folk.war.declare(a, b, "обидели гостей")
+			G.folk.war.declare(a, b, Lang.t("обидели гостей"))
 	else:
 		G.folk.war.shift(a, b, 9)
 		for k: String in a.knows:
@@ -214,7 +214,7 @@ class Walker extends Brain:
 	var i := 0
 
 	func label(q: Person) -> String:
-		return "%s, %s в деревню %s" % [q.pname, "идёт" if not trek.back else "возвращается", G.folk.villages[trek.from if trek.back else trek.to].name]
+		return Lang.t("%s, %s в деревню %s") % [q.pname, Lang.t("идёт") if not trek.back else Lang.t("возвращается"), G.folk.villages[trek.from if trek.back else trek.to].name]
 
 	func hurt(q: Person, who: Node3D) -> void:
 		if who == G.player:

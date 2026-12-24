@@ -6,7 +6,7 @@ var village: Dictionary
 var index := 0  # номер среди жителей: по нему узнают обиженного
 var brain: Brain = null
 var guest := false  # пришлый: воин, путник, вредитель
-var pname := "Иван"
+var pname := Lang.t("Иван")
 var role := "farmer"
 var woman := false
 var hp := 60.0
@@ -102,8 +102,8 @@ func flee(from: Vector3) -> void:
 
 func title() -> String:
 	if kid:
-		return pname + (", девочка" if woman else ", мальчик")
-	return "%s, %s" % [pname, {"farmer": "земледелец", "builder": "строитель", "trader": "торговец", "smith": "кузнец", "hunter": "охотник", "fisher": "рыбак", "weaver": "ткач"}.get(role, "житель") if not woman else {"farmer": "земледелица", "builder": "строитель", "trader": "торговка", "smith": "кузнец", "hunter": "охотница", "fisher": "рыбачка", "weaver": "ткачиха"}.get(role, "жительница")]
+		return pname + (Lang.t(", девочка") if woman else Lang.t(", мальчик"))
+	return "%s, %s" % [pname, {"farmer": Lang.t("земледелец"), "builder": Lang.t("строитель"), "trader": Lang.t("торговец"), "smith": Lang.t("кузнец"), "hunter": Lang.t("охотник"), "fisher": Lang.t("рыбак"), "weaver": Lang.t("ткач")}.get(role, Lang.t("житель")) if not woman else {"farmer": Lang.t("земледелица"), "builder": Lang.t("строитель"), "trader": Lang.t("торговка"), "smith": Lang.t("кузнец"), "hunter": Lang.t("охотница"), "fisher": Lang.t("рыбачка"), "weaver": Lang.t("ткачиха")}.get(role, Lang.t("жительница"))]
 
 
 func _want_tool() -> String:
@@ -192,7 +192,7 @@ func _physics_process(dt: float) -> void:
 		elif d < 1.9 and _bite < 0.0:
 			_bite = 1.2
 			_work = 0.0
-			p.hurt(10.0, "побили жители")
+			p.hurt(10.0, Lang.t("побили жители"))
 	elif _scare > 0.0:
 		_scare -= dt
 		dir = (_goal - global_position) * Vector3(1, 0, 1)
@@ -571,7 +571,7 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		for q in G.folk.people:
 			if q.village == village and q.global_position.distance_to(global_position) < 18.0:
 				q._angry = 12.0
-		G.say("Жители это запомнят", "bad")
+		G.say(Lang.t("Жители это запомнят"), "bad")
 	if hp <= 0.0:
 		dead = true
 		if not guest:

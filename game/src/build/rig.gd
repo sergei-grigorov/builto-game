@@ -6,7 +6,7 @@ extends Node3D
 ## разворачивает её; конец гика - палуба: шкот, не даёт гику уйти далеко; мачта - борт: ванта, держит мачту.
 
 const SOFT: Array[String] = ["yard", "boom", "line", "pulley"]  # без столкновений и без счёта нагрузок
-const ROLE: Dictionary = {"halyard": "Фал", "brace": "Брас", "sheet": "Шкот", "shroud": "Ванта", "steer": "Привод руля", "rope": "Канат", "fall": "Подъёмный канат", "stay": "Штаг"}
+static var ROLE: Dictionary = Lang.deep({"halyard": "Фал", "brace": "Брас", "sheet": "Шкот", "shroud": "Ванта", "steer": "Привод руля", "rope": "Канат", "fall": "Подъёмный канат", "stay": "Штаг"})
 const SWING := 0.96  # дальше реи мешают ванты
 const FREE := 1.45
 
@@ -695,29 +695,29 @@ func title(p: Build.Piece) -> String:
 		var name: String = ROLE[p.data.role]
 		match str(p.data.role):
 			"halyard":
-				return name + (": паруса ещё нет" if not s.data.has("sail") else ": парус поднят на %d%%" % int(float(s.data.get("up", 0.0)) * 100.0))
+				return name + (Lang.t(": паруса ещё нет") if not s.data.has("sail") else Lang.t(": парус поднят на %d%%") % int(float(s.data.get("up", 0.0)) * 100.0))
 			"brace":
-				return name + ": рея повёрнута на %d°" % int(absf(rad_to_deg(float(s.data.get("turn", 0.0)))))
+				return name + Lang.t(": рея повёрнута на %d°") % int(absf(rad_to_deg(float(s.data.get("turn", 0.0)))))
 			"sheet":
-				return name + ": гик пускает на %d°" % int(rad_to_deg(float(s.data.get("sheet", 0.6))))
+				return name + Lang.t(": гик пускает на %d°") % int(rad_to_deg(float(s.data.get("sheet", 0.6))))
 			"shroud":
-				return name + ": держит мачту"
+				return name + Lang.t(": держит мачту")
 			"fall":
 				var m: Build.Piece = crane.master(p)
 				return crane.title(m) if m else name
 			"stay":
-				return name + (": натянут к мачте. Пришнуруй кливер, парусины %d" % ceili(float(jib(p).area) * 0.5) if not p.data.has("sail") else ". Кливер %s м², поднят на %d%%" % [G.fmt(jib(p).area), int(float(p.data.get("up", 0.0)) * 100.0)])
+				return name + (Lang.t(": натянут к мачте. Пришнуруй кливер, парусины %d") % ceili(float(jib(p).area) * 0.5) if not p.data.has("sail") else Lang.t(". Кливер %s м², поднят на %d%%") % [G.fmt(jib(p).area), int(float(p.data.get("up", 0.0)) * 100.0)])
 			"steer":
-				return name + (" из железных тяг" if p.data.get("iron", false) else "")
+				return name + (Lang.t(" из железных тяг") if p.data.get("iron", false) else "")
 		return name
 	var t := Items.title(p.item)
 	if not p.data.has("sail"):
-		return t + ": пришнуруй парусину, %d шт." % int(measure(p).n)
+		return t + Lang.t(": пришнуруй парусину, %d шт.") % int(measure(p).n)
 	if not has_role(p, "halyard"):
-		return t + ". Нужен фал: канат от %s до палубы" % ("середины реи" if p.fix == "yard" else "основания гика")
+		return t + Lang.t(". Нужен фал: канат от %s до палубы") % (Lang.t("середины реи") if p.fix == "yard" else Lang.t("основания гика"))
 	if not has_role(p, "brace" if p.fix == "yard" else "sheet"):
-		return t + ". Нужен %s: канат от конца до палубы" % ("брас" if p.fix == "yard" else "шкот")
-	return t + ", парус %s м²" % G.fmt(area(p))
+		return t + Lang.t(". Нужен %s: канат от конца до палубы") % (Lang.t("брас") if p.fix == "yard" else Lang.t("шкот"))
+	return t + Lang.t(", парус %s м²") % G.fmt(area(p))
 
 
 ## Кнопки для каната, за который можно взяться. from_helm - коротко, с подписью, что именно делаем.
@@ -734,21 +734,21 @@ func line_acts(a: Acts, p: Build.Piece) -> void:
 			if s.data.has("sail"):
 				var up := float(s.data.get("up", 0.0))
 				if up < 0.99:
-					a.list.append(Acts.act("Поднять парус", "rope", "take", 0.45, func() -> void:
+					a.list.append(Acts.act(Lang.t("Поднять парус"), "rope", "take", 0.45, func() -> void:
 						hoist(s, 0.17)
 						a._tire(1.0), true))
 				if up > 0.01:
-					a.list.append(Acts.act("Убрать парус", "sailcloth", "take", 0.4, func() -> void: hoist(s, -0.25), true))
+					a.list.append(Acts.act(Lang.t("Убрать парус"), "sailcloth", "take", 0.4, func() -> void: hoist(s, -0.25), true))
 		"brace":
-			a.list.append(Acts.act("Тянуть", "rope", "take", 0.4, func() -> void:
+			a.list.append(Acts.act(Lang.t("Тянуть"), "rope", "take", 0.4, func() -> void:
 				pull(p, 0.14)
 				a._tire(0.7), true))
-			a.list.append(Acts.act("Потравить", "@turn", "take", 0.3, func() -> void: pull(p, -0.14), true))
+			a.list.append(Acts.act(Lang.t("Потравить"), "@turn", "take", 0.3, func() -> void: pull(p, -0.14), true))
 		"sheet":
-			a.list.append(Acts.act("Выбрать шкот", "rope", "take", 0.4, func() -> void:
+			a.list.append(Acts.act(Lang.t("Выбрать шкот"), "rope", "take", 0.4, func() -> void:
 				pull(p, 0.12)
 				a._tire(0.7), true))
-			a.list.append(Acts.act("Потравить", "@turn", "take", 0.3, func() -> void: pull(p, -0.14), true))
+			a.list.append(Acts.act(Lang.t("Потравить"), "@turn", "take", 0.3, func() -> void: pull(p, -0.14), true))
 
 
 ## Кливер: пришнуровать, поднять, подобрать.
@@ -757,9 +757,9 @@ func _stay_acts(a: Acts, p: Build.Piece) -> void:
 	if not p.data.has("sail"):
 		if a.hand_id() == "sailcloth":
 			var n := ceili(float(jib(p).area) * 0.5)
-			a.list.append(Acts.act("Пришнуровать", "sailcloth", "put", 1.0, func() -> void:
+			a.list.append(Acts.act(Lang.t("Пришнуровать"), "sailcloth", "put", 1.0, func() -> void:
 				if b.have("sailcloth") < n:
-					G.say("Нужно парусины: %d" % n, "bad")
+					G.say(Lang.t("Нужно парусины: %d") % n, "bad")
 					return
 				b.spend("sailcloth", n)
 				p.data.sail = {"n": n}
@@ -768,11 +768,11 @@ func _stay_acts(a: Acts, p: Build.Piece) -> void:
 		return
 	var up := float(p.data.get("up", 0.0))
 	if up < 0.99:
-		a.list.append(Acts.act("Поднять кливер", "rope", "take", 0.45, func() -> void: hoist(p, 0.2), true))
+		a.list.append(Acts.act(Lang.t("Поднять кливер"), "rope", "take", 0.45, func() -> void: hoist(p, 0.2), true))
 	if up > 0.01:
-		a.list.append(Acts.act("Убрать кливер", "sailcloth", "take", 0.4, func() -> void: hoist(p, -0.25), true))
-		a.list.append(Acts.act("Подобрать", "rope", "take", 0.35, func() -> void: p.data.sheet = clampf(float(p.data.get("sheet", 0.45)) - 0.1, 0.12, 1.2), true))
-		a.list.append(Acts.act("Потравить", "@turn", "take", 0.3, func() -> void: p.data.sheet = clampf(float(p.data.get("sheet", 0.45)) + 0.1, 0.12, 1.2), true))
+		a.list.append(Acts.act(Lang.t("Убрать кливер"), "sailcloth", "take", 0.4, func() -> void: hoist(p, -0.25), true))
+		a.list.append(Acts.act(Lang.t("Подобрать"), "rope", "take", 0.35, func() -> void: p.data.sheet = clampf(float(p.data.get("sheet", 0.45)) - 0.1, 0.12, 1.2), true))
+		a.list.append(Acts.act(Lang.t("Потравить"), "@turn", "take", 0.3, func() -> void: p.data.sheet = clampf(float(p.data.get("sheet", 0.45)) + 0.1, 0.12, 1.2), true))
 
 
 ## За штурвалом под рукой только те канаты, что закреплены рядом.
@@ -788,8 +788,8 @@ func helm_acts(a: Acts, at: Vector3) -> void:
 				if not seen.has(key):
 					line_acts(a, p)
 			"brace":
-				var side := "влево" if foot(p).x < at.x else "вправо"
-				a.list.append(Acts.act("Брас " + side, "rope", "", 0.0, func() -> void: pull(p, 0.10), true))
+				var side := Lang.t("влево") if foot(p).x < at.x else Lang.t("вправо")
+				a.list.append(Acts.act(Lang.t("Брас ") + side, "rope", "", 0.0, func() -> void: pull(p, 0.10), true))
 		seen[key] = true
 
 
@@ -807,7 +807,7 @@ func options(a: Acts, r: Dictionary) -> void:
 			return
 		line_acts(a, p)
 		if id == "" or a.hand_kind() in ["knife", "axe"]:
-			a.list.append(Acts.act("Отвязать", "rope", "take", 0.5, func() -> void:
+			a.list.append(Acts.act(Lang.t("Отвязать"), "rope", "take", 0.5, func() -> void:
 				b.gain({"id": "rope", "n": int(p.data.get("ropes", 1))}, G.player.eye())
 				_remove(p)
 				dirty = true))
@@ -818,11 +818,11 @@ func options(a: Acts, r: Dictionary) -> void:
 	if id == "sailcloth" and not p.data.has("sail"):
 		var m := measure(p)
 		if float(m.h) < 0.8:
-			a.label = "Парусу тесно: нужна мачта повыше"
+			a.label = Lang.t("Парусу тесно: нужна мачта повыше")
 			return
-		a.list.append(Acts.act("Пришнуровать", "sailcloth", "put", 1.0, func() -> void:
+		a.list.append(Acts.act(Lang.t("Пришнуровать"), "sailcloth", "put", 1.0, func() -> void:
 			if b.have("sailcloth") < int(m.n):
-				G.say("Нужно парусины: %d" % int(m.n), "bad")
+				G.say(Lang.t("Нужно парусины: %d") % int(m.n), "bad")
 				return
 			b.spend("sailcloth", int(m.n))
 			p.data.sail = {"h": snappedf(float(m.h), 0.01), "n": int(m.n)}
@@ -832,17 +832,17 @@ func options(a: Acts, r: Dictionary) -> void:
 			dirty = true))
 	elif id == "":
 		if p.data.has("sail") and float(p.data.get("up", 0.0)) < 0.05:
-			a.list.append(Acts.act("Снять парус", "sailcloth", "take", 0.8, func() -> void:
+			a.list.append(Acts.act(Lang.t("Снять парус"), "sailcloth", "take", 0.8, func() -> void:
 				b.gain({"id": "sailcloth", "n": int(p.data.sail.n)}, G.player.eye())
 				p.data.erase("sail")
 				dirty = true))
 		elif not p.data.has("sail"):
-			a.list.append(Acts.act("Снять", "@hand", "take", 0.6, func() -> void:
+			a.list.append(Acts.act(Lang.t("Снять"), "@hand", "take", 0.6, func() -> void:
 				b.gain({"id": p.item, "n": 1}, G.player.eye())
 				_remove(p)
 				dirty = true))
 	elif a.hand_kind() == "axe":
-		a.list.append(Acts.act("Сломать", id, "chop", 0.78, func() -> void:
+		a.list.append(Acts.act(Lang.t("Сломать"), id, "chop", 0.78, func() -> void:
 			b.wear_hand()
 			G.snd.any("chop", 3, G.player.global_position)
 			p.hp -= 30.0
@@ -853,9 +853,9 @@ func options(a: Acts, r: Dictionary) -> void:
 ## Парус красят целиком: дороже одной доски.
 func _paint_sail(a: Acts, p: Build.Piece) -> void:
 	var h := G.player.bag.hand()
-	a.list.append(Acts.act("Покрасить парус", "brush", "put", 0.9, func() -> void:
+	a.list.append(Acts.act(Lang.t("Покрасить парус"), "brush", "put", 0.9, func() -> void:
 		if int(h.get("x", 0)) < 4:
-			G.say("Краски мало: на парус нужно хотя бы на 4 детали", "bad")
+			G.say(Lang.t("Краски мало: на парус нужно хотя бы на 4 детали"), "bad")
 			return
 		p.data.sail.c = str(h.c)
 		h.x = int(h.x) - 4
@@ -881,17 +881,17 @@ static func grab(p: Build.Piece, rig: Rig, at_local: Vector3) -> Dictionary:
 static func tie(a: Dictionary, b: Dictionary) -> String:
 	var rig: Rig = a.rig
 	if rig != b.rig:
-		return "Оба конца должны быть на одной постройке"
+		return Lang.t("Оба конца должны быть на одной постройке")
 	if a.p == b.p:
-		return "Второй конец нужен на другой детали"
+		return Lang.t("Второй конец нужен на другой детали")
 	var pa: Vector3 = (now(a.p) if soft(a.p) else (a.p as Build.Piece).xf) * (a.e as Vector3)
 	var pb: Vector3 = (now(b.p) if soft(b.p) else (b.p as Build.Piece).xf) * (b.e as Vector3)
 	var len := pa.distance_to(pb)
 	var need := ceili(len / 5.0)
 	if len > 14.0:
-		return "Слишком далеко для каната"
+		return Lang.t("Слишком далеко для каната")
 	if G.player.bag.have("rope") < need:
-		return "Нужно верёвок: %d" % need
+		return Lang.t("Нужно верёвок: %d") % need
 	G.player.bag.spend("rope", need)
 	var data := {"a": [rid_of(a.p), a.e.x, a.e.y, a.e.z], "b": [rid_of(b.p), b.e.x, b.e.y, b.e.z], "ropes": need}
 	var xf := Transform3D(Basis.IDENTITY, (pa + pb) * 0.5)

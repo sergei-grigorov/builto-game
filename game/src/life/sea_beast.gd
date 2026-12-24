@@ -4,7 +4,7 @@ extends Node3D
 ## акула кружит возле судна, черепахи и скаты плывут своей дорогой.
 
 const HP: Dictionary = {"whale": 900.0, "shark": 160.0, "dolphin": 60.0, "orca": 240.0, "turtle": 80.0, "ray": 70.0}
-const NAMES: Dictionary = {"whale": "Кит", "shark": "Большая акула", "dolphin": "Дельфин", "orca": "Косатка", "turtle": "Морская черепаха", "ray": "Скат"}
+static var NAMES: Dictionary = Lang.deep({"whale": "Кит", "shark": "Большая акула", "dolphin": "Дельфин", "orca": "Косатка", "turtle": "Морская черепаха", "ray": "Скат"})
 const MEAT: Dictionary = {"shark": 8, "dolphin": 4, "orca": 10, "turtle": 3, "ray": 3}
 ## Звенья от головы: модель, размер, шаг до следующего.
 const BODY: Dictionary = {
@@ -132,7 +132,7 @@ func _circle(c: Vector3, r: float, sp: float, y: float, dt: float) -> void:
 func _whale(c: Vector3, sea: float, dt: float) -> void:
 	if not _said and c.distance_to(global_position) < 55.0:
 		_said = true
-		G.say("Кит! Он мирный, если его не трогать", "ok")
+		G.say(Lang.t("Кит! Он мирный, если его не трогать"), "ok")
 	var up := smoothstep(0.45, 0.9, sin(_t * 0.25))
 	_circle(c, 32.0, 3.0, sea + lerpf(-4.8, 0.45, up), dt)
 	_spout -= dt
@@ -147,7 +147,7 @@ func _whale(c: Vector3, sea: float, dt: float) -> void:
 			_hit = 12.0
 			angry = hp < HP.whale * 0.6
 			prey.apply_central_impulse((prey.global_position - global_position).normalized() * prey.mass * 1.2)
-			G.say("Кит бьёт хвостом!", "bad")
+			G.say(Lang.t("Кит бьёт хвостом!"), "bad")
 			G.snd.at("collapse", global_position, 2.0)
 
 
@@ -158,12 +158,12 @@ func _shark(c: Vector3, sea: float, dt: float) -> void:
 		# В воде человек - бросается.
 		if not _said:
 			_said = true
-			G.say("Акула! Из воды, быстро", "bad")
+			G.say(Lang.t("Акула! Из воды, быстро"), "bad")
 		_swim(p.global_position + Vector3(0, 0.6, 0), 5.0 if _hit < 0.0 else 2.0, dt)
 		if _hit < 0.0 and p.global_position.distance_to(global_position) < 2.4:
 			_hit = 3.0
 			_dive = 1.5
-			p.hurt(26.0, "растерзала акула")
+			p.hurt(26.0, Lang.t("растерзала акула"))
 		return
 	_circle(c, 9.0 + (prey._len * 0.5 if is_instance_valid(prey) else 0.0), 3.4, sea - 0.30, dt)
 
@@ -172,7 +172,7 @@ func _shark(c: Vector3, sea: float, dt: float) -> void:
 func _pod(c: Vector3, sea: float, dt: float) -> void:
 	if not _said and slot == 0 and c.distance_to(global_position) < 40.0:
 		_said = true
-		G.say("Дельфины! Идут рядом с судном" if kind == "dolphin" else "Косатки! Любопытные, но не тронут", "ok")
+		G.say(Lang.t("Дельфины! Идут рядом с судном") if kind == "dolphin" else Lang.t("Косатки! Любопытные, но не тронут"), "ok")
 	var big := kind == "orca"
 	if _leap >= 0.0:
 		_leap += dt

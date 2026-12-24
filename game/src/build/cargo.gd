@@ -20,11 +20,11 @@ static func weight(st: Dictionary) -> float:
 static func note(st: Dictionary) -> String:
 	var a: Array = st.get("load", [])
 	if a.is_empty():
-		return "пусто"
+		return Lang.t("пусто")
 	var names: Array[String] = []
 	for q: Dictionary in a.slice(-3):
-		names.append(Items.title(q.id).to_lower() + (" ×%d" % int(q.n) if int(q.n) > 1 else ""))
-	return "%s%s, %d кг" % [", ".join(names), " и другое" if a.size() > 3 else "", int(weight(st))]
+		names.append(Lang.low(Items.title(q.id)) + (" ×%d" % int(q.n) if int(q.n) > 1 else ""))
+	return Lang.t("%s%s, %d кг") % [", ".join(names), Lang.t(" и другое") if a.size() > 3 else "", int(weight(st))]
 
 
 const PLACES := 14  # разных вещей в тюке
@@ -43,7 +43,7 @@ static func size(id: String) -> Vector3:
 	return {"crate": Vector3(0.82, 0.62, 0.62), "trunk": Vector3(0.92, 0.66, 0.54), "keg": Vector3(0.62, 0.84, 0.62)}.get(id, Props.size(id) if Props.has(id) else Vector3.ONE)
 
 
-const SORTS: Array = [["Еду", ["food"]], ["Материалы", ["raw", "build"]], ["Инструмент и снаряжение", ["tool", "gear", "wear", "home", "machine"]]]
+static var SORTS: Array = Lang.deep([["Еду", ["food"]], ["Материалы", ["raw", "build"]], ["Инструмент и снаряжение", ["tool", "gear", "wear", "home", "machine"]]])
 
 
 ## Уложить стопку в груз. Возвращает, сколько не влезло.
@@ -95,20 +95,20 @@ static func pack_acts(a: Acts, st: Dictionary, at: Vector3, after: Callable) -> 
 			var c := bag.slots[i]
 			any = any or not c.is_empty() and Items.get_def(c.id).c in q[1] and not is_cargo(c.id)
 		if any:
-			a.list.append(Acts.act("Уложить: %s" % str(q[0]).to_lower(), st.id, "put", 0.8, func() -> void:
+			a.list.append(Acts.act(Lang.t("Уложить: %s") % Lang.low(q[0]), st.id, "put", 0.8, func() -> void:
 				var n := fill(st, q[1])
-				G.say("Уложено: %d. %s" % [n, note(st).capitalize()] if n > 0 else "Больше не влезает: предел %d кг" % int(KG[st.id]), "ok" if n > 0 else "bad")
+				G.say(Lang.t("Уложено: %d. %s") % [n, Lang.up(note(st))] if n > 0 else Lang.t("Больше не влезает: предел %d кг") % int(KG[st.id]), "ok" if n > 0 else "bad")
 				G.snd.at("place_wood2", at, -5.0)
 				after.call()))
 	if not (st.get("load", []) as Array).is_empty():
-		a.list.append(Acts.act("Забрать всё", "@hand", "take", 0.8, func() -> void:
+		a.list.append(Acts.act(Lang.t("Забрать всё"), "@hand", "take", 0.8, func() -> void:
 			var load: Array = st.load
 			while not load.is_empty():
 				var c: Dictionary = load[-1]
 				var one := Items.weight({"id": c.id, "n": 1})
 				var n := mini(int(c.get("n", 1)), mini(bag.room_for(c), int((Bag.LIMIT - bag.weight()) / maxf(one, 0.01))))
 				if n <= 0:
-					G.say("Рюкзак полон, остальное осталось в грузе")
+					G.say(Lang.t("Рюкзак полон, остальное осталось в грузе"))
 					break
 				var g := c.duplicate(true)
 				g.n = n
@@ -126,11 +126,11 @@ static func options(a: Acts, b: LooseItem) -> void:
 	a.label = "%s: %s" % [Items.title(st.id), note(st)]
 	var load: Array = st.get("load", [])
 	if id != "" and id != "rope" and not is_cargo(id) and id != "boulder":
-		a.list.append(Acts.act("Погрузить", id, "put", 0.4, func() -> void:
+		a.list.append(Acts.act(Lang.t("Погрузить"), id, "put", 0.4, func() -> void:
 			var h := bag.hand()
 			var left := pack(st, h)
 			if left == int(h.get("n", 1)):
-				G.say("Не влезает: предел %d кг и %d видов вещей" % [int(KG[st.id]), PLACES], "bad")
+				G.say(Lang.t("Не влезает: предел %d кг и %d видов вещей") % [int(KG[st.id]), PLACES], "bad")
 				return
 			if left <= 0:
 				bag.slots[bag.sel] = {}
@@ -141,7 +141,7 @@ static func options(a: Acts, b: LooseItem) -> void:
 			b.wake()
 			dress(b), true))
 	if not load.is_empty():
-		a.list.append(Acts.act("Выгрузить", str(load[-1].id), "take", 0.4, func() -> void:
+		a.list.append(Acts.act(Lang.t("Выгрузить"), str(load[-1].id), "take", 0.4, func() -> void:
 			var q: Dictionary = (st.load as Array).pop_back()
 			bag.gain(q, b.global_position + Vector3(0, 0.6, 0))
 			b.wake()
@@ -150,7 +150,7 @@ static func options(a: Acts, b: LooseItem) -> void:
 		b.wake()
 		dress(b))
 	if load.is_empty() and id == "":
-		a.list.append(Acts.act("Поднять", "@hand", "take", 0.5, func() -> void: a._take(b)))
+		a.list.append(Acts.act(Lang.t("Поднять"), "@hand", "take", 0.5, func() -> void: a._take(b)))
 
 
 ## Показать груз: каждая вещь своей моделью, рядами.
@@ -201,11 +201,11 @@ static func floor_of(b: LooseItem) -> Dictionary:
 static func lash(b: LooseItem) -> void:
 	var f := floor_of(b)
 	if f.is_empty():
-		G.say("Привязать можно к палубе или полу", "bad")
+		G.say(Lang.t("Привязать можно к палубе или полу"), "bad")
 		return
 	var need := maxi(1, ceili(weight(b.st) / 90.0))
 	if not G.player.bag.spend("rope", need):
-		G.say("Нужно верёвок: %d" % need, "bad")
+		G.say(Lang.t("Нужно верёвок: %d") % need, "bad")
 		return
 	var data := {"st": b.st.duplicate(true), "ropes": need}
 	var xf := b.global_transform.orthonormalized()

@@ -2,7 +2,7 @@ class_name Mine
 ## Шахта артели: ищут жилу, копают к ней наклонный ход от поверхности, ставят крепи из брёвен, чтобы свод не рухнул, выносят
 ## землю в отвал у входа, камень и руду складывают рядом. Кончилась жила - тянут ход к следующей.
 
-const ORES: Dictionary = {"ore_iron": "Железо", "ore_copper": "Медь", "ore_tin": "Олово", "coal": "Уголь", "ore_gold": "Золото", "sulfur": "Сера", "saltpeter": "Селитра"}
+static var ORES: Dictionary = Lang.deep({"ore_iron": "Железо", "ore_copper": "Медь", "ore_tin": "Олово", "coal": "Уголь", "ore_gold": "Золото", "sulfur": "Сера", "saltpeter": "Селитра"})
 const STEEP := 0.50  # уклон хода: по нему ещё можно ходить
 const BITE := 1.0  # на сколько метров продвигается забой за раз
 const FRAME := 2.3  # через сколько метров крепь
@@ -21,7 +21,7 @@ static func mat_of(id: String) -> int:
 ## Приказ: добыть n руды. Жилу ищут в рабочем потоке, это пара секунд.
 static func start(s: Squad, id: String, n: int) -> String:
 	if s.mates.is_empty():
-		return "Копать некому"
+		return Lang.t("Копать некому")
 	var near: Vector3 = G.player.global_position
 	var w := G.world
 	var m := mat_of(id)
@@ -36,7 +36,7 @@ static func start(s: Squad, id: String, n: int) -> String:
 	G.job(func() -> void:
 		var at := vein(w, near, m, SEEK)
 		_found.call_deferred(s, mine, at))
-	return "%s: ищем жилу, %s" % [s.word(), ORES[id].to_lower()]
+	return Lang.t("%s: ищем жилу, %s") % [s.word(), Lang.low(ORES[id])]
 
 
 ## Ближайшая жила: считаем и дорогу по земле, и глубину. Глубже грунтовых вод не лезут.
@@ -74,7 +74,7 @@ static func _found(s: Squad, mine: Dictionary, at: Vector3) -> void:
 		return
 	if at == Vector3.INF:
 		s.mine = {}
-		_done(s, "%s рядом нет. Отведи нас в другое место, лучше к скалам" % ORES[mine.id], "bad")
+		_done(s, Lang.t("%s рядом нет. Отведи нас в другое место, лучше к скалам") % ORES[mine.id], "bad")
 		return
 	# Вход выбирают так, чтобы ход шёл с пологим уклоном: ближе к лагерю и не в воду.
 	var best := {}
@@ -99,7 +99,7 @@ static func _found(s: Squad, mine: Dictionary, at: Vector3) -> void:
 			best = {"cost": cost, "p": Vector3(p.x, G.world.top(p.x, p.z), p.z), "d": d}
 	if best.is_empty():
 		s.mine = {}
-		_done(s, "К жиле не подобраться: кругом вода", "bad")
+		_done(s, Lang.t("К жиле не подобраться: кругом вода"), "bad")
 		return
 	var mouth: Vector3 = best.p
 	var out: Vector3 = best.d
@@ -112,7 +112,7 @@ static func _found(s: Squad, mine: Dictionary, at: Vector3) -> void:
 	mine.out = 0
 	s.depot = mouth + out * 5.0 - side * 3.5
 	s.depot.y = G.world.top(s.depot.x, s.depot.z)
-	G.say("%s: нашли, %s в %d м под землёй. Копаем ход, метров %d" % [s.word(), ORES[mine.id].to_lower(), int(G.world.height(at.x, at.z) - at.y), int(length(mine))], "ok")
+	G.say(Lang.t("%s: нашли, %s в %d м под землёй. Копаем ход, метров %d") % [s.word(), Lang.low(ORES[mine.id]), int(G.world.height(at.x, at.z) - at.y), int(length(mine))], "ok")
 
 
 static func _done(s: Squad, text: String, kind := "ok") -> void:
@@ -169,8 +169,8 @@ static func note(m: Dictionary) -> String:
 	if m.is_empty():
 		return ""
 	if m.has("seek"):
-		return "ищут жилу"
-	return "%s: %d из %d, ход %d м" % [ORES[m.id], int(m.got), int(m.n), int(m.k)]
+		return Lang.t("ищут жилу")
+	return Lang.t("%s: %d из %d, ход %d м") % [ORES[m.id], int(m.got), int(m.n), int(m.k)]
 
 
 ## Дело одному человеку: крепь, забой или руда.
@@ -181,7 +181,7 @@ static func work(s: Squad, q: Person) -> Array:
 	if int(m.got) >= int(m.n):
 		var got := int(m.got)
 		s.mine = {}
-		_done(s, "%s добыли: %d. Лежит у шахты, земля в отвале" % [ORES[m.id], got])
+		_done(s, Lang.t("%s добыли: %d. Лежит у шахты, земля в отвале") % [ORES[m.id], got])
 		return []
 	# Сначала крепь: без неё дальше не копают.
 	var at := next_frame(m) if not m.get("prop", false) else -1.0
@@ -280,10 +280,10 @@ static func _extend(s: Squad, m: Dictionary, at: Vector3) -> void:
 	if at == Vector3.INF:
 		var got := int(m.got)
 		s.mine = {}
-		_done(s, "Жила кончилась. %s: вынули %d из %d" % [ORES[m.id], got, int(m.n)], "bad")
+		_done(s, Lang.t("Жила кончилась. %s: вынули %d из %d") % [ORES[m.id], got, int(m.n)], "bad")
 		return
 	(m.pts as Array).append(G.arr(at - Vector3(0, 0.9, 0)))
-	G.say("%s: жила выбрана, тянем ход к следующей, ещё %d м" % [s.word(), int(length(m) - float(m.k))])
+	G.say(Lang.t("%s: жила выбрана, тянем ход к следующей, ещё %d м") % [s.word(), int(length(m) - float(m.k))])
 
 
 ## Вынести: землю в отвал, камень и руду к лагерю.

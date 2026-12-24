@@ -60,7 +60,7 @@ func save() -> void:
 	st.water = G.world.save_water()
 	var f := FileAccess.open(path + "/world.tmp", FileAccess.WRITE)
 	if f == null:
-		G.say("Не получилось сохранить: нет места", "bad")
+		G.say(Lang.t("Не получилось сохранить: нет места"), "bad")
 		return
 	var raw := var_to_bytes(st)
 	f.store_32(raw.size())

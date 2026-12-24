@@ -9,13 +9,13 @@ const NEST := 1.04  # радиус площадки
 ## Гнездо на мачте: площадка с перилами, снизу к ней выходят по вантам.
 static func plan_nest(hit: Dictionary, t: Build.Piece) -> Dictionary:
 	if t == null or absf(t.xf.basis.x.normalized().y) < 0.9 or t.size.x < 4.0 or maxf(t.size.y, t.size.z) > 0.6:
-		return {"yard": true, "bad": "Воронье гнездо вешают на высокую мачту", "xf": t.xf if t else Transform3D.IDENTITY, "size": Vector3.ONE * 0.05}
+		return {"yard": true, "bad": Lang.t("Воронье гнездо вешают на высокую мачту"), "xf": t.xf if t else Transform3D.IDENTITY, "size": Vector3.ONE * 0.05}
 	var low := t.xf.origin.y - t.size.x * 0.5
 	var top := t.xf.origin.y + t.size.x * 0.5
 	var y := clampf((hit.position as Vector3).y + 0.6, low + 3.0, top - 0.6)
 	var s := Yard.ship_of(t)
 	var b := Basis.IDENTITY
-	var why := "Площадка вокруг мачты: далеко видно"
+	var why := Lang.t("Площадка вокруг мачты: далеко видно")
 	if s:
 		b = s.xf.basis.orthonormalized()
 		for p in s.other:
@@ -23,7 +23,7 @@ static func plan_nest(hit: Dictionary, t: Build.Piece) -> Dictionary:
 				var h := s.xf * Vector3(float(p.data.x), 0, 0)
 				var up := s.xf.affine_inverse() * (p.xf if s.host == null else s.host.global_transform * p.xf).origin
 				y = (s.xf * Vector3(h.x, up.y + p.size.y * 0.5, 0)).y - 0.55
-				why = "Над вантами: к площадке ведут выбленки"
+				why = Lang.t("Над вантами: к площадке ведут выбленки")
 				break
 	return {"yard": true, "xf": Transform3D(b, Vector3(t.xf.origin.x, y, t.xf.origin.z)), "size": Vector3(NEST * 2.0, 1.0, NEST * 2.0), "data": {"form": "nest", "keel": s.rid if s else 0, "r": maxf(t.size.y, t.size.z) * 0.5}, "bad": "", "why": why}
 
@@ -33,23 +33,23 @@ static func plan_sprit(s: Yard.Ship, size: Vector3) -> Dictionary:
 	var tip := Shaped.stem(s.keel.data, s.len())[-1]
 	for p in s.masts:
 		if p.data.get("step", "") == "bow":
-			return {"yard": true, "bad": "Бушприт уже стоит", "xf": s.xf, "size": Vector3.ONE * 0.05}
+			return {"yard": true, "bad": Lang.t("Бушприт уже стоит"), "xf": s.xf, "size": Vector3.ONE * 0.05}
 	var len := size.x
 	if len > s.len() * 0.55:
-		return {"yard": true, "bad": "Длинноват: бушприт короче половины киля", "xf": s.xf, "size": Vector3.ONE * 0.05}
+		return {"yard": true, "bad": Lang.t("Длинноват: бушприт короче половины киля"), "xf": s.xf, "size": Vector3.ONE * 0.05}
 	var x := Vector3(cos(0.36), sin(0.36), 0)
 	var c := tip + Vector3(0, size.y * 0.5 + 0.03, 0) + x * len * 0.2
-	return {"yard": true, "xf": s.xf * Transform3D(Basis(x, Vector3(-x.y, x.x, 0), Vector3.BACK), c), "size": size, "target": Yard._copy(s, s.keel) if s.host else s.keel, "data": {"keel": s.rid, "x": snappedf(c.x, 0.01), "step": "bow"}, "bad": "", "why": "Бушприт. От него к мачте тянут штаг, на штаг идёт кливер, под него - ещё одна рея"}
+	return {"yard": true, "xf": s.xf * Transform3D(Basis(x, Vector3(-x.y, x.x, 0), Vector3.BACK), c), "size": size, "target": Yard._copy(s, s.keel) if s.host else s.keel, "data": {"keel": s.rid, "x": snappedf(c.x, 0.01), "step": "bow"}, "bad": "", "why": Lang.t("Бушприт. От него к мачте тянут штаг, на штаг идёт кливер, под него - ещё одна рея")}
 
 
 static func plan_figure(s: Yard.Ship, id: String) -> Dictionary:
 	for p in s.other:
 		if p.data.form == "figure":
-			return {"yard": true, "bad": "Носовая фигура уже есть", "xf": s.xf, "size": Vector3.ONE * 0.05}
+			return {"yard": true, "bad": Lang.t("Носовая фигура уже есть"), "xf": s.xf, "size": Vector3.ONE * 0.05}
 	var path := Shaped.stem(s.keel.data, s.len())
 	var tip := path[-1]
 	var k := clampf(s.len() / 14.0, 0.6, 1.5)
-	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, tip + Vector3(0.10 * k, 0.05, 0)), "size": Vector3(0.9, 1.2, 0.4) * k, "data": {"form": "figure", "kind": id, "keel": s.rid, "k": snappedf(k, 0.01)}, "bad": "", "why": "Носовая фигура на форштевень"}
+	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, tip + Vector3(0.10 * k, 0.05, 0)), "size": Vector3(0.9, 1.2, 0.4) * k, "data": {"form": "figure", "kind": id, "keel": s.rid, "k": snappedf(k, 0.01)}, "bad": "", "why": Lang.t("Носовая фигура на форштевень")}
 
 
 ## Дно или земля под точкой: берём нижнюю из соседних, чтобы бугорок не приподнимал полозья.
@@ -73,7 +73,7 @@ static func deep_for(l: float) -> float:
 static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float) -> Dictionary:
 	var at: Vector3 = hit.position
 	var dir := Vector3(sin(yaw), 0, cos(yaw))
-	var why := "Секция стапеля. Клади следующую к торцу, вниз к воде"
+	var why := Lang.t("Секция стапеля. Клади следующую к торцу, вниз к воде")
 	var best: Build.Piece = null
 	var bd := 3.2
 	for id in G.build.structure.near(at, 4.0):
@@ -93,18 +93,18 @@ static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float) -> Dictionary
 		# Дальний торец всегда на грунте, и на берегу, и под водой: секция ложится по дну, а не висит над ним.
 		var now := (far.y - edge.y) / SLIP.x
 		if absf(now) > 0.62:
-			return {"yard": true, "bad": "Дальше дно обрывается: слишком круто" if now < 0.0 else "Слишком круто для стапеля", "xf": Transform3D(Basis.IDENTITY, edge), "size": Vector3.ONE * 0.05}
+			return {"yard": true, "bad": Lang.t("Дальше дно обрывается: слишком круто") if now < 0.0 else Lang.t("Слишком круто для стапеля"), "xf": Transform3D(Basis.IDENTITY, edge), "size": Vector3.ONE * 0.05}
 		var d := (flat + Vector3(0, now, 0)).normalized()
 		at = edge + d * SLIP.x * 0.5
 		x = d
-		why = "Продолжает стапель, наклон %d°" % int(rad_to_deg(asin(absf(d.y))))
+		why = Lang.t("Продолжает стапель, наклон %d°") % int(rad_to_deg(asin(absf(d.y))))
 		var deep := G.water.level(far) - far.y if G.water.level(far) > -900.0 else 0.0
 		if deep > 0.5:
-			why += ". Глубина %s м, всплывёт судно до %d м" % [G.fmt(deep), int(floats(deep))]
+			why += Lang.t(". Глубина %s м, всплывёт судно до %d м") % [G.fmt(deep), int(floats(deep))]
 		for id in G.build.structure.near(at, 1.0):
 			var p: Build.Piece = G.build.parts.get(id)
 			if p and p.data.get("form", "") == "slipway" and p.xf.origin.distance_to(at) < 1.6:
-				return {"yard": true, "bad": "Здесь секция уже лежит", "xf": best.xf, "size": Vector3.ONE * 0.05}
+				return {"yard": true, "bad": Lang.t("Здесь секция уже лежит"), "xf": best.xf, "size": Vector3.ONE * 0.05}
 	else:
 		var a := at - dir * SLIP.x * 0.5
 		var b := at + dir * SLIP.x * 0.5
@@ -113,7 +113,7 @@ static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float) -> Dictionary
 		x = (dir * SLIP.x + Vector3(0, yb - ya, 0)).normalized()
 		at.y = (ya + yb) * 0.5 + SLIP.y * 0.5 - 0.06
 		if absf(yb - ya) > SLIP.x * 0.6:
-			return {"yard": true, "bad": "Слишком круто для стапеля", "xf": Transform3D(Basis.IDENTITY, at), "size": Vector3.ONE * 0.05}
+			return {"yard": true, "bad": Lang.t("Слишком круто для стапеля"), "xf": Transform3D(Basis.IDENTITY, at), "size": Vector3.ONE * 0.05}
 	var z := x.cross(Vector3.UP).normalized()
 	return {"yard": true, "xf": Transform3D(Basis(x, z.cross(x), z), at), "size": size, "target": null, "data": {"form": "slipway"}, "bad": "", "why": why}
 

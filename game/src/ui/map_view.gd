@@ -31,11 +31,11 @@ func _ready() -> void:
 			queue_redraw())
 		b.custom_minimum_size = Vector2(56, 56)
 		v.add_child(b)
-	var m := Kit.button("Метка", func() -> void:
+	var m := Kit.button(Lang.t("Метка"), func() -> void:
 		G.game.marks.append([_c.x, _c.y])
 		queue_redraw())
 	v.add_child(m)
-	var x := Kit.button("Убрать", func() -> void:
+	var x := Kit.button(Lang.t("Убрать"), func() -> void:
 		for q: Array in G.game.marks.duplicate():
 			if Vector2(q[0], q[1]).distance_to(_c) < 14.0 * _mpp:
 				G.game.marks.erase(q)
@@ -106,19 +106,19 @@ func _draw() -> void:
 	if G.player.home != Vector3.INF:
 		var p := _to(G.flat(G.player.home))
 		Kit.shape(self, p, 1.0, [[-10, 0], [0, -11], [10, 0], [7, 0], [7, 10], [-7, 10], [-7, 0]], Kit.AC)
-		_tag(f, p + Vector2(0, 28), "дом")
+		_tag(f, p + Vector2(0, 28), Lang.t("дом"))
 	for v: Node in G.game.vehicles.get_children():
 		if v is Vehicle and (v as Vehicle).parts.size() > 0:
 			var p := _to(G.flat((v as Vehicle).global_position))
 			Kit.shape(self, p, 0.9, [[-11, 2], [11, 2], [7, 9], [-7, 9]], Color("4a2f1c"))
 			Kit.shape(self, p, 0.9, [[0, 0], [0, -13], [8, -2]], Kit.IV)
 			if (v as Vehicle).sunk:
-				_tag(f, p + Vector2(0, 24), "затонуло")
+				_tag(f, p + Vector2(0, 24), Lang.t("затонуло"))
 	for q in G.game.sacks:
 		if is_instance_valid(q):
 			var p := _to(G.flat(q.global_position))
 			Kit.glyph(self, "bag", p, 0.6, Color("7a2a1a"))
-			_tag(f, p + Vector2(0, 26), "мешок")
+			_tag(f, p + Vector2(0, 26), Lang.t("мешок"))
 	for q: Array in G.game.marks:
 		var p := _to(Vector2(q[0], q[1]))
 		draw_circle(p, 8, Kit.RED, true, -1.0, true)
@@ -132,7 +132,7 @@ func _draw() -> void:
 	var bar := 100.0 if _mpp < 2.0 else 200.0 if _mpp < 5.0 else 500.0
 	var q := Vector2(size.x - 24 - bar / _mpp, size.y - 24)
 	draw_line(q, q + Vector2(bar / _mpp, 0), Kit.INK, 4.0)
-	draw_string(f, q - Vector2(0, 8), "%d м" % int(bar), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Kit.INK)
+	draw_string(f, q - Vector2(0, 8), Lang.t("%d м") % int(bar), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Kit.INK)
 
 
 ## Неизведанное закрыто пергаментом с мягким краем.

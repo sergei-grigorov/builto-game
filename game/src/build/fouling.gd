@@ -109,16 +109,16 @@ static func options(a: Acts, q: Build.Piece) -> void:
 	var foul := float(s.keel.data.get("foul", 0.0))
 	if foul < 0.02:
 		return
-	a.label += "\nДнище обросло на %d%%, ход слабее на %d%%" % [int(foul * 100.0), int(foul * 38.0)]
+	a.label += Lang.t("\nДнище обросло на %d%%, ход слабее на %d%%") % [int(foul * 100.0), int(foul * 38.0)]
 	if q.v and q.v._afloat:
-		a.label += ". Чистят посуху, на стапеле"
+		a.label += Lang.t(". Чистят посуху, на стапеле")
 		return
 	if a.hand_kind() in ["knife", "axe", "pick", "shovel"]:
-		a.list.push_front(Acts.act("Скоблить днище", a.hand_id(), "chop", 0.7, func() -> void:
+		a.list.push_front(Acts.act(Lang.t("Скоблить днище"), a.hand_id(), "chop", 0.7, func() -> void:
 			G.player.bag.wear_hand()
 			scrape(s, 0.05, a.hit.get("position", q.xf.origin))
 			if float(s.keel.data.foul) <= 0.0:
-				G.say("Днище чистое: судно снова пойдёт в полную силу", "ok"), true))
+				G.say(Lang.t("Днище чистое: судно снова пойдёт в полную силу"), "ok"), true))
 
 
 static func scrape(s: Yard.Ship, k: float, at: Vector3) -> void:

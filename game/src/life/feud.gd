@@ -145,27 +145,27 @@ class Spoiler extends Brain:
 		return is_instance_valid(ship) and not ship.lost if ship else part != null and G.build.parts.get(part.id) == part
 
 	func label(q: Person) -> String:
-		return "%s: %s" % [q.pname, "убегает" if run else "вредит тебе"]
+		return "%s: %s" % [q.pname, Lang.t("убегает") if run else Lang.t("вредит тебе")]
 
 	func options(a: Acts, q: Person) -> bool:
 		var b := G.player.bag
 		var h := b.hand()
-		a.list.append(Acts.act("Прогнать", "@hand", "", 0.0, func() -> void:
+		a.list.append(Acts.act(Lang.t("Прогнать"), "@hand", "", 0.0, func() -> void:
 			feud.lvl = maxi(0, int(feud.lvl) - 2)
 			feud.next = G.sky.time + 1.5
-			G.say("%s: ладно, ухожу. Но я этого не забуду" % q.pname)
+			G.say(Lang.t("%s: ладно, ухожу. Но я этого не забуду") % q.pname)
 			_flee(q)))
 		if h.has("id") and (Items.get_def(h.id).has("food") or h.id == "coin" and int(h.n) >= 10):
 			var n := 10 if h.id == "coin" else 1
-			a.list.append(Acts.act("Помириться: отдать %s" % Items.title(h.id).to_lower(), h.id, "put", 0.6, func() -> void:
+			a.list.append(Acts.act(Lang.t("Помириться: отдать %s") % Lang.low(Items.title(h.id)), h.id, "put", 0.6, func() -> void:
 				b.use_hand(n)
 				Feud.settle(q)
 				(q.village.feuds as Array).erase(feud)  # пришёл родственник - мир со всей семьёй
 				q.village.rep = int(q.village.rep) + 10
-				G.say("%s: мир. Больше не трону" % q.pname, "ok")
+				G.say(Lang.t("%s: мир. Больше не трону") % q.pname, "ok")
 				done = true))
 		else:
-			a.label += "\nВозьми в руки еду или 10 монет, чтобы помириться"
+			a.label += Lang.t("\nВозьми в руки еду или 10 монет, чтобы помириться")
 		return true
 
 	func hurt(q: Person, _who: Node3D) -> void:
@@ -178,8 +178,8 @@ class Spoiler extends Brain:
 		_life = 0.0
 		if not _said:
 			_said = true
-			var what := "борт судна" if ship else "кладку" if part and part.stuff != "wood" else "твою стену"
-			G.say("%s ломал %s! Догони, пока не ушёл" % [q.pname, what], "bad")
+			var what := Lang.t("борт судна") if ship else Lang.t("кладку") if part and part.stuff != "wood" else Lang.t("твою стену")
+			G.say(Lang.t("%s ломал %s! Догони, пока не ушёл") % [q.pname, what], "bad")
 
 	func drive(q: Person, dt: float) -> Array:
 		_life += dt

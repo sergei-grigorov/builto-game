@@ -359,7 +359,7 @@ func _move(dt: float) -> void:
 		if hit > 3.5:
 			_foot(2.0)
 		if hit > 11.5:
-			hurt((hit - 11.0) * 8.0, "разбился при падении")
+			hurt((hit - 11.0) * 8.0, Lang.t("разбился при падении"))
 			shake(0.8)
 		if hit > 3.0 and want_crouch == false:
 			acts.trample(global_position)
@@ -473,7 +473,7 @@ func _water(dt: float) -> void:
 			G.snd.at("bubble", e, -10.0)
 		if air <= 0.0:
 			air = 0.0
-			hurt(9.0 * dt, "захлебнулся")
+			hurt(9.0 * dt, Lang.t("захлебнулся"))
 	else:
 		air = minf(100.0, air + dt * 28.0)
 
@@ -543,21 +543,21 @@ func _needs(dt: float) -> void:
 	var dry := 88.0 * (1.0 + clampf((hot - 28.0) / 12.0, 0.0, 1.8))
 	thirst = maxf(0.0, thirst - d * dry * work)
 	if warmth <= 0.0:
-		hurt(1.1 * dt, "замёрз")
+		hurt(1.1 * dt, Lang.t("замёрз"))
 	if food <= 0.0:
-		hurt(0.5 * dt, "умер от голода")
+		hurt(0.5 * dt, Lang.t("умер от голода"))
 	if thirst <= 0.0:
-		hurt(0.8 * dt, "умер от жажды")
+		hurt(0.8 * dt, Lang.t("умер от жажды"))
 	if ill > 0.0:
 		ill = maxf(0.0, ill - dt)
 		thirst = maxf(0.0, thirst - dt * 0.15)
 		if G.rng.randf() < dt * 0.05:
-			hurt(3.0, "отравился")
+			hurt(3.0, Lang.t("отравился"))
 	var lava := G.world.column(global_position.x, global_position.z) if global_position.y < -38.0 or top > 60.0 else {}
 	if not lava.is_empty():
 		var lv := maxf(-44.0, lava.lava)
 		if global_position.y < lv + 0.1:
-			hurt(60.0 * dt, "сгорел в лаве")
+			hurt(60.0 * dt, Lang.t("сгорел в лаве"))
 			Fx.burst(Vector3(global_position.x, lv + 0.2, global_position.z), Color("ffa030"), 10, 2.4, 0.06, 1.6)
 			G.snd.at("hiss", global_position, -4.0)
 	if not hands.busy and ground_speed() < 4.5 and not in_water:
@@ -605,7 +605,7 @@ func _burn_lights(dt: float) -> void:
 			continue
 		s.x = float(s.get("x", d.burn)) - dt
 		if s.x <= 0.0:
-			G.say(Items.title(s.id) + " догорел")
+			G.say(Items.title(s.id) + Lang.t(" догорел"))
 			s.lit = false
 			if s.id in ["torch", "brand"]:
 				if s == bag.left:
@@ -733,7 +733,7 @@ func check_roof(p: Vector3, dt: float) -> void:
 	if load < 1.0:
 		if _drip < Time.get_ticks_msec():
 			_drip = Time.get_ticks_msec() + 9000
-			G.say("Свод сыплется: поставь подпорку")
+			G.say(Lang.t("Свод сыплется: поставь подпорку"))
 			G.snd.at("pour1", at, -4.0)
 		return
 	_roof_load += dt * (0.4 + (load - 1.0) * 2.0)
@@ -741,7 +741,7 @@ func check_roof(p: Vector3, dt: float) -> void:
 	if _roof_load < 1.6:
 		if _drip < Time.get_ticks_msec():
 			_drip = Time.get_ticks_msec() + 5000
-			G.say("Свод трещит! Уходи или подопри", "bad")
+			G.say(Lang.t("Свод трещит! Уходи или подопри"), "bad")
 		return
 	_roof_load = 0.0
 	collapse(at, span, r.floor, r.mat)
@@ -796,7 +796,7 @@ func crushed(dmg: float) -> void:
 	if Time.get_ticks_msec() < _crush_t:
 		return
 	_crush_t = Time.get_ticks_msec() + 450
-	hurt(clampf(dmg, 2.0, 30.0), "завалило в шахте" if deep > 1.0 else "придавило")
+	hurt(clampf(dmg, 2.0, 30.0), Lang.t("завалило в шахте") if deep > 1.0 else Lang.t("придавило"))
 
 
 func save() -> Dictionary:

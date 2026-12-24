@@ -21,9 +21,9 @@ func _ready() -> void:
 	p.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	top.add_child(Kit.label("Развести краску", 22, Kit.IV, true))
+	top.add_child(Kit.label(Lang.t("Развести краску"), 22, Kit.IV, true))
 	top.add_child(Kit.spacer())
-	var x := Kit.button("Закрыть", G.hud.close, true)
+	var x := Kit.button(Lang.t("Закрыть"), G.hud.close, true)
 	x.custom_minimum_size = Vector2(120, 42)
 	top.add_child(x)
 	var h := HBoxContainer.new()
@@ -43,7 +43,7 @@ func _ready() -> void:
 	_name = Kit.wrap("", 16)
 	r.add_child(_name)
 	r.add_child(Kit.spacer())
-	_ok = Kit.button("Набрать на кисть", _take, true)
+	_ok = Kit.button(Lang.t("Набрать на кисть"), _take, true)
 	r.add_child(_ok)
 	_show()
 
@@ -67,7 +67,7 @@ func _show() -> void:
 	for i in Paint.GROUPS.size():
 		var g: Array = Paint.GROUPS[i]
 		var n := stock(i)
-		_list.add_child(Kit.label("%s: %d" % [g[0], n] if n > 0 else "%s: нет" % g[0], 16, Kit.IV if n > 0 else Kit.IV.darkened(0.35)))
+		_list.add_child(Kit.label("%s: %d" % [g[0], n] if n > 0 else Lang.t("%s: нет") % g[0], 16, Kit.IV if n > 0 else Kit.IV.darkened(0.35)))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		_list.add_child(row)
@@ -97,7 +97,7 @@ func _show() -> void:
 				b.add_child(t)
 			row.add_child(b)
 	_mix.color = Color(pick) if pick != "" else Color(0.35, 0.27, 0.2)
-	_name.text = "Выбери цвет. Трава даёт жёлтые, оливковые и рыжие, зола и уголь - серые и чёрные" if pick == "" else "Краска %s, хватит на %d частей" % [Paint.name_of(_mix.color), measures() * Paint.DROP]
+	_name.text = Lang.t("Выбери цвет. Трава даёт жёлтые, оливковые и рыжие, зола и уголь - серые и чёрные") if pick == "" else Lang.t("Краска %s, хватит на %d частей") % [Paint.name_of(_mix.color), measures() * Paint.DROP]
 	_ok.disabled = pick == ""
 
 

@@ -310,7 +310,7 @@ func _process(dt: float) -> void:
 		_draw_wood()
 	_show(near)
 	if lit and G.player.global_position.distance_to(global_position + Vector3(0, 0.2, 0)) < 0.55:
-		G.player.hurt(5.0 * step, "обожгло огнём")
+		G.player.hurt(5.0 * step, Lang.t("обожгло огнём"))
 
 
 func _survey() -> void:
@@ -344,7 +344,7 @@ func _survey() -> void:
 	if lit and open == 0:
 		put_out()
 		if G.player.global_position.distance_to(global_position) < 8.0:
-			G.say("Огонь задохнулся: оставь щель для воздуха")
+			G.say(Lang.t("Огонь задохнулся: оставь щель для воздуха"))
 	if lit and G.sky.rain > 0.35 and G.fires._open_sky(global_position):
 		temp -= 160.0
 		if temp < 260.0 or G.sky.rain > 0.8 and G.rng.randf() < 0.4:
@@ -356,7 +356,7 @@ func _survey() -> void:
 				var ch: float = p.data.get("char", 0.0) + (0.12 if kind == "pile" else 0.05)
 				p.data.char = ch
 				if ch > 0.5 and ch < 0.63 and G.player.global_position.distance_to(global_position) < 10.0:
-					G.say("Дерево у огня тлеет: отодвинь костёр или обложи камнем", "bad")
+					G.say(Lang.t("Дерево у огня тлеет: отодвинь костёр или обложи камнем"), "bad")
 				if ch > 1.0:
 					G.fires.ignite_part(p)
 
@@ -375,7 +375,7 @@ func _work(dt: float) -> void:
 				redraw = true
 				Fx.dust(global_position + Vector3(0, 0.8, 0), 0.8, Color("3a3634"))
 				if G.player.global_position.distance_to(global_position) < 14.0:
-					G.say("Сгорело", "bad")
+					G.say(Lang.t("Сгорело"), "bad")
 				continue
 		if not d.has("heat"):
 			continue
@@ -398,13 +398,13 @@ func _work(dt: float) -> void:
 			redraw = true
 			G.snd.at("hiss", global_position, -12.0)
 			if G.player.global_position.distance_to(global_position) < 14.0:
-				G.say("Готово: " + Items.title(h.to).to_lower(), "ok")
+				G.say(Lang.t("Готово: ") + Lang.low(Items.title(h.to)), "ok")
 	if not pot.is_empty() and temp > 150.0 and not pot.get("ready", false) and pot.get("water", false):
 		pot.p += dt * clampf(temp / 620.0, 0.5, 1.4)
 		if pot.p > 26.0 + 5.0 * (pot.ing as Array).size():
 			pot.ready = true
 			pot.dish = Food.dish(pot.ing)
-			G.say("В котле готово: " + Items.title(pot.dish.id).to_lower(), "ok")
+			G.say(Lang.t("В котле готово: ") + Lang.low(Items.title(pot.dish.id)), "ok")
 	if redraw:
 		_draw_slots()
 

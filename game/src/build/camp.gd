@@ -72,7 +72,7 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 		return _ridge(st, t, turn)
 	var ridge := _ridge_of(t)
 	if ridge == null:
-		return {"yard": true, "xf": Transform3D(Basis.IDENTITY, hit.position), "size": Vector3.ONE * 0.05, "target": t, "bad": "Сначала положи на козелки перекладину"}
+		return {"yard": true, "xf": Transform3D(Basis.IDENTITY, hit.position), "size": Vector3.ONE * 0.05, "target": t, "bad": Lang.t("Сначала положи на козелки перекладину")}
 	if st.id.begins_with("bough"):
 		return _bough(ridge, hit)
 	return _rafter(st, ridge, hit)
@@ -92,16 +92,16 @@ static func _trestle(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float
 	var size := size_of(k)
 	var at: Vector3 = hit.position
 	var b := Basis(Vector3.UP, deg_to_rad(snappedf(rad_to_deg(yaw), 15.0)))
-	var why := "Козелки. Поставь вторые напротив и положи перекладину"
+	var why := Lang.t("Козелки. Поставь вторые напротив и положи перекладину")
 	for q in _near("trestle", at, 4.6):
 		# Вторые козелки встают в створ с первыми.
 		var d := at - q.xf.origin
 		b = q.xf.basis.orthonormalized()
 		at -= b.x * d.dot(b.x)
-		why = "В створ с первыми: %s м" % G.fmt(absf(d.dot(b.z)))
+		why = Lang.t("В створ с первыми: %s м") % G.fmt(absf(d.dot(b.z)))
 		break
 	at.y = G.world.surface(at.x, at.z, at.y + 1.0) if t == null else at.y
-	var bad := "" if (hit.normal as Vector3).y > 0.6 else "Козелки ставят на землю или на пол"
+	var bad := "" if (hit.normal as Vector3).y > 0.6 else Lang.t("Козелки ставят на землю или на пол")
 	return {"yard": true, "xf": Transform3D(b, at + Vector3(0, size.y * 0.5 - 0.05, 0)), "size": size, "target": t, "data": {"k": int(k)}, "bad": bad, "why": why}
 
 
@@ -125,7 +125,7 @@ static func _ridge(st: Dictionary, t: Build.Piece, turn: float) -> Dictionary:
 			bd = v.length()
 			other = q
 	var b: Vector3
-	var why := "Перекладина на двух козелках"
+	var why := Lang.t("Перекладина на двух козелках")
 	if other:
 		b = fork(other)
 	else:
@@ -135,23 +135,23 @@ static func _ridge(st: Dictionary, t: Build.Piece, turn: float) -> Dictionary:
 		var run := sqrt(maxf(far * far - h * h, 0.4))
 		b = a + n * run
 		b.y = G.world.surface(b.x, b.z, a.y + 0.5) + 0.05
-		why = "Перекладина с козелков на землю"
+		why = Lang.t("Перекладина с козелков на землю")
 	var len := a.distance_to(b) + (0.36 if other else 0.12)
 	var cost := 1
 	if st.id == "stick":
 		cost = maxi(1, ceili(len / 1.55))
 		size.x = len
 	elif size.x < len - 0.3:
-		return {"yard": true, "xf": Transform3D(Basis.IDENTITY, a), "size": size, "target": t, "bad": "Не достаёт до вторых козелков: нужна длина %s м" % G.fmt(len)}
+		return {"yard": true, "xf": Transform3D(Basis.IDENTITY, a), "size": size, "target": t, "bad": Lang.t("Не достаёт до вторых козелков: нужна длина %s м") % G.fmt(len)}
 	var x := (b - a).normalized()
 	var z := x.cross(Vector3.UP).normalized()
 	var up := z.cross(x)
 	var bad := ""
 	for q in _camp(a, "ridge"):
 		if q.xf.origin.distance_to((a + b) * 0.5) < 0.6:
-			bad = "Перекладина уже лежит"
+			bad = Lang.t("Перекладина уже лежит")
 	if cost > 1 and G.player.bag.count("stick") < cost:
-		bad = "Нужно палок: %d" % cost
+		bad = Lang.t("Нужно палок: %d") % cost
 	return {"yard": true, "xf": Transform3D(Basis(x, up, z), (a + b) * 0.5 + up * size.y * 0.5), "size": size, "target": t, "data": {"camp": "ridge", "rid": Rig.fresh(), "cost": cost}, "bad": bad, "why": why, "cost": cost}
 
 
@@ -222,8 +222,8 @@ static func _rafter(st: Dictionary, r: Build.Piece, hit: Dictionary) -> Dictiona
 	size.x = len
 	var y: Vector3 = s[2]
 	var x: Vector3 = ((s[1] as Vector3) - (s[0] as Vector3)).normalized()
-	var bad := "" if G.player.bag.count(st.id) >= cost else "Нужно палок: %d" % cost
-	return {"yard": true, "xf": Transform3D(Basis(x, y, x.cross(y)), ((s[0] as Vector3) + (s[1] as Vector3)) * 0.5 + y * 0.05), "size": size, "target": r, "data": {"camp": "rafter", "ridge": int(r.data.rid), "side": side, "u": u, "cost": cost}, "bad": bad, "why": "Остов: на него лягут ветки", "cost": cost}
+	var bad := "" if G.player.bag.count(st.id) >= cost else Lang.t("Нужно палок: %d") % cost
+	return {"yard": true, "xf": Transform3D(Basis(x, y, x.cross(y)), ((s[0] as Vector3) + (s[1] as Vector3)) * 0.5 + y * 0.05), "size": size, "target": r, "data": {"camp": "rafter", "ridge": int(r.data.rid), "side": side, "u": u, "cost": cost}, "bad": bad, "why": Lang.t("Остов: на него лягут ветки"), "cost": cost}
 
 
 static func _bough(r: Build.Piece, hit: Dictionary) -> Dictionary:
@@ -250,12 +250,12 @@ static func _bough(r: Build.Piece, hit: Dictionary) -> Dictionary:
 				var n: Vector3 = s[2]
 				var down := ((s[1] as Vector3) - (s[0] as Vector3)).normalized()
 				var tilt := (n + down * 0.10).normalized()
-				best = {"yard": true, "xf": Transform3D(Basis(x, tilt, x.cross(tilt).normalized()).orthonormalized(), at + n * (0.12 + 0.02 * row)), "size": BOUGH, "target": r, "data": {"camp": "bough", "ridge": int(r.data.rid), "side": side, "u": u, "col": c, "row": row}, "bad": "", "why": "Лёг на остов" if _held(r, side, u) else "Под веткой нет палок: провалится"}
+				best = {"yard": true, "xf": Transform3D(Basis(x, tilt, x.cross(tilt).normalized()).orthonormalized(), at + n * (0.12 + 0.02 * row)), "size": BOUGH, "target": r, "data": {"camp": "bough", "ridge": int(r.data.rid), "side": side, "u": u, "col": c, "row": row}, "bad": "", "why": Lang.t("Лёг на остов") if _held(r, side, u) else Lang.t("Под веткой нет палок: провалится")}
 				var z: Vector3 = (best.xf as Transform3D).basis.z
 				if z.dot(down) < 0.0:
 					best.xf = Transform3D(Basis(-x, tilt, -z).orthonormalized(), (best.xf as Transform3D).origin)
 	if best.is_empty():
-		return {"yard": true, "xf": r.xf, "size": Vector3.ONE * 0.05, "target": r, "bad": "Этот скат уже закрыт"}
+		return {"yard": true, "xf": r.xf, "size": Vector3.ONE * 0.05, "target": r, "bad": Lang.t("Этот скат уже закрыт")}
 	return best
 
 
@@ -297,4 +297,4 @@ static func placed(id: int, data: Dictionary) -> void:
 	if r and _held(r, float(data.side), float(data.u)):
 		return
 	G.build.doom(id, 0.7, Vector3.DOWN * 0.5)
-	G.say("Ветка провалилась: сначала положи на перекладину палки", "bad")
+	G.say(Lang.t("Ветка провалилась: сначала положи на перекладину палки"), "bad")

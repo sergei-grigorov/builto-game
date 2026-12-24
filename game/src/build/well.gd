@@ -3,7 +3,7 @@ class_name Well
 ## Его можно снять и переставить на другую яму.
 
 const NEED: Dictionary = {"rock": 14.0, "stick": 3.0, "plank": 3.0, "wood": 1.0}
-const NAMES: Dictionary = {"rock": "камней", "stick": "палок", "plank": "досок", "wood": "брёвен"}
+static var NAMES: Dictionary = Lang.deep({"rock": "камней", "stick": "палок", "plank": "досок", "wood": "брёвен"})
 const DEEP := 1.2
 
 
@@ -47,7 +47,7 @@ static func option(at: Vector3) -> Dictionary:
 			if left > 0.0:
 				use.append(q)
 				left -= float(q.st.get("n", 1)) * (q.size().x / 4.0 if k == "wood" else 1.0)
-	return {"n": "Сделать колодец", "st": {"id": "well", "n": 1}, "about": "сруб с воротом над ямой", "items": use, "no": "" if lack.is_empty() else "Не хватает: " + ", ".join(lack), "done": func() -> void: put(seat(c), G.player.yaw)}
+	return {"n": Lang.t("Сделать колодец"), "st": {"id": "well", "n": 1}, "about": Lang.t("сруб с воротом над ямой"), "items": use, "no": "" if lack.is_empty() else Lang.t("Не хватает: ") + ", ".join(lack), "done": func() -> void: put(seat(c), G.player.yaw)}
 
 
 static func put(at: Vector3, yaw: float) -> void:

@@ -65,24 +65,24 @@ static func all(q: Build.Piece) -> Array:
 	# Ванты: без них мачта трещит в шторм, и по ним лезут наверх.
 	for side: float in [1.0, -1.0]:
 		var w := Yard.weave(q, side)
-		var name := "Ванты, %s борт" % ("правый" if side > 0.0 else "левый")
+		var name := Lang.t("Ванты, %s борт") % (Lang.t("правый") if side > 0.0 else Lang.t("левый"))
 		if w.has("more"):
 			var net: Build.Piece = w.more
 			var need := int(net.data.cost) - int(net.data.get("n", 0))
-			out.append({"name": name, "sort": "Стоячий такелаж", "need": {"rope": need}, "done": false, "fn": func() -> void:
+			out.append({"name": name, "sort": Lang.t("Стоячий такелаж"), "need": {"rope": need}, "done": false, "fn": func() -> void:
 				var d: Dictionary = net.data.duplicate(true)
 				d.done = 1.0
 				d.n = int(net.data.cost)
 				Yard.replace(net, q.v, d)})
 		elif w.has("cost"):
-			out.append({"name": name, "sort": "Стоячий такелаж", "need": {"rope": int(w.cost)}, "done": false, "fn": func() -> void:
+			out.append({"name": name, "sort": Lang.t("Стоячий такелаж"), "need": {"rope": int(w.cost)}, "done": false, "fn": func() -> void:
 				w.data.merge({"mast": rid, "n": int(w.cost), "cost": int(w.cost), "done": 1.0}, true)
 				if q.v:
 					q.v.attach("rope", w.xf, w.size, w.data)
 				else:
 					G.build.add("rope", w.xf, w.size, w.data, true)})
 		else:
-			out.append({"name": name, "sort": "Стоячий такелаж", "need": {}, "done": str(w.get("bad", "")).contains("уже"), "no": w.get("bad", "")})
+			out.append({"name": name, "sort": Lang.t("Стоячий такелаж"), "need": {}, "done": Lang.like(str(w.get("bad", "")), "уже", true), "no": w.get("bad", "")})
 	# Штаги вперёд: к следующей мачте или к бушприту, на них паруса.
 	if k.fore:
 		var fore: Build.Piece = k.fore
@@ -93,10 +93,10 @@ static func all(q: Build.Piece) -> Array:
 			var b := {"p": fore, "e": Vector3(fore.size.x * (0.46 - 0.21 * i) if bow else -fore.size.x * 0.5 + _above(k, fore) + 1.6 + i * (float(k.top) - float(k.deck)) * 0.26, fore.size.y * 0.5, 0)}
 			var have := _stay(rig, rid, Rig.rid_of(fore), i)
 			var cost := ceili(_len(a, b) / 5.0)
-			var nm := ["Штаг", "Второй штаг", "Третий штаг"][i] as String
-			out.append({"name": nm + (" к бушприту" if bow else " к передней мачте"), "sort": "Стоячий такелаж", "need": {"rope": cost}, "done": have != null, "fn": func() -> void: _line(rig, a, b, cost, {"stay": i})})
+			var nm := [Lang.t("Штаг"), Lang.t("Второй штаг"), Lang.t("Третий штаг")][i] as String
+			out.append({"name": nm + (Lang.t(" к бушприту") if bow else Lang.t(" к передней мачте")), "sort": Lang.t("Стоячий такелаж"), "need": {"rope": cost}, "done": have != null, "fn": func() -> void: _line(rig, a, b, cost, {"stay": i})})
 			var area := _len(a, b) * _len(a, b) * 0.17
-			out.append({"name": ["Кливер", "Второй кливер", "Летучий кливер"][i] if bow else ["Стаксель", "Второй стаксель"][i], "sort": "Паруса", "need": {"sailcloth": maxi(2, ceili(area * SAIL_K)), "rope": 1}, "done": have != null and have.data.has("sail"), "no": "" if have else "сначала %s" % nm.to_lower(), "fn": func() -> void:
+			out.append({"name": [Lang.t("Кливер"), Lang.t("Второй кливер"), Lang.t("Летучий кливер")][i] if bow else [Lang.t("Стаксель"), Lang.t("Второй стаксель")][i], "sort": Lang.t("Паруса"), "need": {"sailcloth": maxi(2, ceili(area * SAIL_K)), "rope": 1}, "done": have != null and have.data.has("sail"), "no": "" if have else Lang.t("сначала %s") % nm.to_lower(), "fn": func() -> void:
 				have.data.sail = {"n": maxi(2, ceili(area * SAIL_K))}
 				have.data.up = 0.0
 				rig.dirty = true})
@@ -107,12 +107,12 @@ static func all(q: Build.Piece) -> Array:
 		var y := float(k.deck) + float(e[0])
 		var p := _spar(rig, sx, rid, y, float(k.top) - float(k.deck))
 		var L := snappedf(yard_long(k, e), 0.1)
-		var row := ["нижняя", "вторая", "третья", "четвёртая"][i] as String
-		out.append({"name": "Рея, %s" % row, "sort": "Реи и паруса", "need": {"log": maxi(1, ceili(L / 4.2)), "rope": 1}, "done": p != null, "fn": func() -> void:
+		var row := [Lang.t("нижняя"), Lang.t("вторая"), Lang.t("третья"), Lang.t("четвёртая")][i] as String
+		out.append({"name": Lang.t("Рея, %s") % row, "sort": Lang.t("Реи и паруса"), "need": {"log": maxi(1, ceili(L / 4.2)), "rope": 1}, "done": p != null, "fn": func() -> void:
 			var at := sx * Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(x + float(k.th) * 0.5 + 0.09, y, 0))
 			rig.put("yard", at, Vector3(L, 0.12 + L * 0.008, 0.12 + L * 0.008), {"mast": rid, "rid": Rig.fresh(), "up": 0.0, "lift": 0.0, "tier": i})})
 		var h := float(e[1])
-		out.append({"name": "Парус, %s рея" % row, "sort": "Реи и паруса", "need": {"sailcloth": maxi(1, ceili(L * h * SAIL_K)), "rope": 1}, "done": p != null and p.data.has("sail"), "no": "" if p else "сначала рея", "fn": func() -> void:
+		out.append({"name": Lang.t("Парус, %s рея") % row, "sort": Lang.t("Реи и паруса"), "need": {"sailcloth": maxi(1, ceili(L * h * SAIL_K)), "rope": 1}, "done": p != null and p.data.has("sail"), "no": "" if p else Lang.t("сначала рея"), "fn": func() -> void:
 			p.data.sail = {"h": snappedf(h, 0.01), "n": maxi(1, ceili(L * h * SAIL_K))}
 			rig.dirty = true})
 	# Бизань: гик и гафель позади последней мачты.
@@ -125,15 +125,15 @@ static func all(q: Build.Piece) -> Array:
 		for o in rig.spars:
 			if o.fix == "boom" and int(o.data.get("mast", -1)) == rid:
 				p = o
-		out.append({"name": "Гик бизани", "sort": "Реи и паруса", "need": {"log": maxi(1, ceili(L / 4.2)), "rope": 1}, "done": p != null, "fn": func() -> void:
+		out.append({"name": Lang.t("Гик бизани"), "sort": Lang.t("Реи и паруса"), "need": {"log": maxi(1, ceili(L / 4.2)), "rope": 1}, "done": p != null, "fn": func() -> void:
 			var at := sx * Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - float(k.th) * 0.5 - 0.05 - L * 0.5, by, 0))
 			rig.put("boom", at, Vector3(L, 0.13, 0.13), {"mast": rid, "rid": Rig.fresh(), "up": 0.0})})
-		out.append({"name": "Бизань с гафелем", "sort": "Паруса", "need": {"sailcloth": maxi(2, ceili(L * h * 0.8 * SAIL_K)), "log": 1, "rope": 1}, "done": p != null and p.data.has("sail"), "no": "" if p else "сначала гик", "fn": func() -> void:
+		out.append({"name": Lang.t("Бизань с гафелем"), "sort": Lang.t("Паруса"), "need": {"sailcloth": maxi(2, ceili(L * h * 0.8 * SAIL_K)), "log": 1, "rope": 1}, "done": p != null and p.data.has("sail"), "no": "" if p else Lang.t("сначала гик"), "fn": func() -> void:
 			p.data.sail = {"h": snappedf(h, 0.01), "n": maxi(2, ceili(L * h * 0.8 * SAIL_K)), "gaff": true}
 			rig.dirty = true})
 	# Бегучий такелаж к тому, что уже висит.
 	for r: Dictionary in running(q):
-		out.append({"name": r.name, "sort": "Бегучий такелаж", "need": {"rope": int(r.cost)}, "done": false, "fn": func() -> void: _line(rig, r.a, r.b, int(r.cost), {})})
+		out.append({"name": r.name, "sort": Lang.t("Бегучий такелаж"), "need": {"rope": int(r.cost)}, "done": false, "fn": func() -> void: _line(rig, r.a, r.b, int(r.cost), {})})
 	# Марс и вымпел.
 	var nest := false
 	var flag := false
@@ -143,13 +143,13 @@ static func all(q: Build.Piece) -> Array:
 			flag = flag or o.data.form == "flag"
 	if float(k.top) - float(k.deck) > 5.0:
 		var y := float(k.deck) + float(t[0][0]) + 0.62 if t.size() > 1 else float(k.top) - 1.2
-		out.append({"name": "Марс - площадка на мачте", "sort": "Прочее", "need": {"plank": 6, "rope": 2}, "done": nest, "fn": func() -> void: _fix(q, "nest", s.xf * Transform3D(Basis.IDENTITY, Vector3(x, y, 0)), Vector3(2.1, 1.0, 2.1), {"form": "nest", "keel": s.rid, "r": float(k.th) * 0.5})})
-	out.append({"name": "Вымпел на верх мачты", "sort": "Прочее", "need": {"cloth": 1, "stick": 1}, "done": flag, "fn": func() -> void: _fix(q, "plank", s.xf * Transform3D(Basis.IDENTITY, Vector3(x, float(k.top) + 0.35, 0)), Vector3(1.6, 0.7, 0.05), {"form": "flag", "keel": s.rid, "long": true, "n": 1, "paint": "b9502f"})})
+		out.append({"name": Lang.t("Марс - площадка на мачте"), "sort": Lang.t("Прочее"), "need": {"plank": 6, "rope": 2}, "done": nest, "fn": func() -> void: _fix(q, "nest", s.xf * Transform3D(Basis.IDENTITY, Vector3(x, y, 0)), Vector3(2.1, 1.0, 2.1), {"form": "nest", "keel": s.rid, "r": float(k.th) * 0.5})})
+	out.append({"name": Lang.t("Вымпел на верх мачты"), "sort": Lang.t("Прочее"), "need": {"cloth": 1, "stick": 1}, "done": flag, "fn": func() -> void: _fix(q, "plank", s.xf * Transform3D(Basis.IDENTITY, Vector3(x, float(k.top) + 0.35, 0)), Vector3(1.6, 0.7, 0.05), {"form": "flag", "keel": s.rid, "long": true, "n": 1, "paint": "b9502f"})})
 	if k.last:
 		var st := s.stations[0]
 		var y := minf(float(st.top[0]), float(st.top[1])) + Shaped.KEEL.x * 0.5
 		var had := s.other.any(func(o: Build.Piece) -> bool: return o.data.form == "flag" and not o.data.get("long", false))
-		out.append({"name": "Флаг на корме", "sort": "Прочее", "need": {"cloth": 3, "stick": 2}, "done": had, "fn": func() -> void: _fix(q, "plank", s.xf * Transform3D(Basis.IDENTITY, Vector3(float(st.x) + Shaped.fore(st, y) - 0.05, y + 1.2, 0)), Vector3(2.2, 2.4, 0.05), {"form": "flag", "keel": s.rid, "n": 1, "paint": "7a8045"})})
+		out.append({"name": Lang.t("Флаг на корме"), "sort": Lang.t("Прочее"), "need": {"cloth": 3, "stick": 2}, "done": had, "fn": func() -> void: _fix(q, "plank", s.xf * Transform3D(Basis.IDENTITY, Vector3(float(st.x) + Shaped.fore(st, y) - 0.05, y + 1.2, 0)), Vector3(2.2, 2.4, 0.05), {"form": "flag", "keel": s.rid, "n": 1, "paint": "7a8045"})})
 	return out
 
 
@@ -204,14 +204,14 @@ static func _line(rig: Rig, a: Dictionary, c: Dictionary, cost: int, more: Dicti
 ## Сделать пункт: материал берётся по mat (по умолчанию из кучи у мачты и рюкзака). Пустая строка - готово.
 static func make(e: Dictionary, have := Callable(), spend := Callable()) -> String:
 	if e.done:
-		return "Уже есть"
+		return Lang.t("Уже есть")
 	if str(e.get("no", "")) != "":
 		return str(e.no)
 	var b := G.player.bag
 	for id: String in e.need:
 		var n := int(have.call(id)) if have.is_valid() else b.have(id)
 		if n < int(e.need[id]):
-			return "не хватает: %s, нужно %d" % [Items.title(id).to_lower(), int(e.need[id])]
+			return Lang.t("не хватает: %s, нужно %d") % [Lang.low(Items.title(id)), int(e.need[id])]
 	for id: String in e.need:
 		if spend.is_valid():
 			spend.call(id, int(e.need[id]))
@@ -246,16 +246,16 @@ static func running(q: Build.Piece) -> Array:
 	for p in rig.spars:
 		if int(p.data.get("mast", -1)) != rid:
 			continue
-		var tier := ["нижней реи", "второй реи", "третьей реи", "четвёртой реи"][clampi(int(p.data.get("tier", 0)), 0, 3)] as String if p.fix == "yard" else "гика"
+		var tier := [Lang.t("нижней реи"), Lang.t("второй реи"), Lang.t("третьей реи"), Lang.t("четвёртой реи")][clampi(int(p.data.get("tier", 0)), 0, 3)] as String if p.fix == "yard" else Lang.t("гика")
 		if not rig.has_role(p, "halyard"):
 			var deck := _deck(s, sx, x - 0.5)
 			if not deck.is_empty():
-				out.append(_make("Фал " + tier, {"p": p, "e": Vector3(0 if p.fix == "yard" else -p.size.x * 0.5 + 0.1, 0, 0)}, deck))
+				out.append(_make(Lang.t("Фал ") + tier, {"p": p, "e": Vector3(0 if p.fix == "yard" else -p.size.x * 0.5 + 0.1, 0, 0)}, deck))
 		if p.fix == "boom":
 			if not rig.has_role(p, "sheet"):
 				var deck := _deck(s, sx, x - p.size.x * 0.8)
 				if not deck.is_empty():
-					out.append(_make("Шкот гика", {"p": p, "e": Vector3(p.size.x * 0.44, 0, 0)}, deck))
+					out.append(_make(Lang.t("Шкот гика"), {"p": p, "e": Vector3(p.size.x * 0.44, 0, 0)}, deck))
 			continue
 		for e: float in [-1.0, 1.0]:
 			var have := false
@@ -271,7 +271,7 @@ static func running(q: Build.Piece) -> Array:
 			if r == null:
 				continue
 			var g := 1 if z > 0.0 else 0
-			out.append(_make("Брас %s, %s" % [tier, "правый" if z > 0.0 else "левый"], tip, {"p": r, "e": Vector3(0, float(r.data.top[g]) - r.size.y * 0.5 - 0.03, Shaped.breadth(r.data, float(r.data.top[g])) * z)}))
+			out.append(_make(Lang.t("Брас %s, %s") % [tier, Lang.t("правый") if z > 0.0 else Lang.t("левый")], tip, {"p": r, "e": Vector3(0, float(r.data.top[g]) - r.size.y * 0.5 - 0.03, Shaped.breadth(r.data, float(r.data.top[g])) * z)}))
 	return out
 
 

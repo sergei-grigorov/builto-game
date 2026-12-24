@@ -230,18 +230,18 @@ func sleep(q: Build.Piece) -> void:
 		p.home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
 	var h := G.sky.hour()
 	if h > 5.5 and h < 18.5 and p.energy > 70.0:
-		G.say("Место для сна запомнено. Спать пока не хочется" if q else "Спать пока не хочется", "ok")
+		G.say(Lang.t("Место для сна запомнено. Спать пока не хочется") if q else Lang.t("Спать пока не хочется"), "ok")
 		return
 	for c in G.fauna.list:
 		if not c.dead and c.state == "hunt" and c.global_position.distance_to(p.global_position) < 25.0:
-			G.say("Рядом опасно, не уснуть", "bad")
+			G.say(Lang.t("Рядом опасно, не уснуть"), "bad")
 			return
 	p.asleep = true
 	var hours := fposmod(7.0 - h, 24.0) if h > 18.5 or h < 5.5 else 3.0
 	if q == null:
 		p.settle("lie", p.global_position)
 	var warm := (0.0 if q else -4.0) + G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
-	G.hud.fade("Сон", func() -> void:
+	G.hud.fade(Lang.t("Сон"), func() -> void:
 		G.sky.skip(hours)
 		G.flora.skip(hours / 24.0)
 		p.bag.age(hours / 24.0 * Sky3D.DAY, p.global_position)
@@ -256,7 +256,7 @@ func sleep(q: Build.Piece) -> void:
 			f.fuel = maxf(0.0, f.fuel - hours * 60.0)
 		p.asleep = false
 		G.saver.save()
-		G.say("Утро. " + G.sky.date_text() if warm else "Ночь была холодной: разведи огонь", "ok" if warm else "bad"))
+		G.say(Lang.t("Утро. ") + G.sky.date_text() if warm else Lang.t("Ночь была холодной: разведи огонь"), "ok" if warm else "bad"))
 
 
 ## Открывать карту вокруг себя: на суше шагов на сто пятьдесят, с палубы и с высоты дальше.

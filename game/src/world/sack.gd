@@ -31,4 +31,4 @@ func take() -> void:
 		G.game.sacks.erase(self)
 		queue_free()
 	else:
-		G.say("Остальное не унести: слишком тяжело")
+		G.say(Lang.t("Остальное не унести: слишком тяжело"))

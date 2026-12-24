@@ -152,7 +152,7 @@ func _given() -> Array:
 				if float(v.gift) >= Folk.GIFT and not v.get("extra", false):
 					v.extra = true
 					v.rep = int(v.rep) + 8
-					G.say("%s: из твоих брёвен строим ещё один дом. Спасибо!" % v.name, "ok")}]
+					G.say(Lang.t("%s: из твоих брёвен строим ещё один дом. Спасибо!") % v.name, "ok")}]
 	return []
 
 
@@ -205,7 +205,7 @@ func _forging(q: Person) -> Array:
 				v.forge = 0
 				v.tier = Folk.tier(v) + 1
 				v.stock_day = -1
-				G.say("%s: кузнец сделал инструмент, теперь у всех %s" % [v.name, {"copper": "медный", "bronze": "бронзовый", "iron": "железный", "steel": "стальной"}[metal]], "ok")}]
+				G.say(Lang.t("%s: кузнец сделал инструмент, теперь у всех %s") % [v.name, {"copper": Lang.t("медный"), "bronze": Lang.t("бронзовый"), "iron": Lang.t("железный"), "steel": Lang.t("стальной")}[metal]], "ok")}]
 
 
 func _fetching(q: Person) -> Array:
@@ -368,7 +368,7 @@ func done() -> void:
 				G.build.structure.set_extra(id, 300.0)  # вылезли на крышу всей артелью
 			G.build._dirty[id] = true
 		if G.player.global_position.distance_to(v.site) < 45.0:
-			G.say("%s: крыша трещит!" % v.name, "bad")
+			G.say(Lang.t("%s: крыша трещит!") % v.name, "bad")
 		for q in G.folk.people:
 			if q.village == v and q.global_position.distance_to(v.site) < 9.0:
 				q.flee(v.site)
@@ -414,7 +414,7 @@ func _after_crash() -> void:
 		if b is LooseItem and b.global_position.distance_to(v.site) < 9.0:
 			b.set_meta("rubble", true)
 	if G.player.global_position.distance_to(v.site) < 60.0:
-		G.say("%s: крыша рухнула, балок пожалели. Разберут и сделают крепче" % v.name)
+		G.say(Lang.t("%s: крыша рухнула, балок пожалели. Разберут и сделают крепче") % v.name)
 
 
 func _clearing() -> Array:

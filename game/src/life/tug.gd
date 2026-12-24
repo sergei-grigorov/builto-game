@@ -34,23 +34,23 @@ static func find(at: Vector3, out_: bool) -> Vehicle:
 
 static func start(q: Squad, out_: bool) -> String:
 	if is_instance_valid(q.tug):
-		return "Уже тянем"
+		return Lang.t("Уже тянем")
 	var men := q.mates.filter(func(m: Dictionary) -> bool: return q.person(m) != null and not q._aboard(q.person(m)))
 	if men.is_empty():
-		return "Тянуть некому: люди не на берегу"
+		return Lang.t("Тянуть некому: люди не на берегу")
 	var at := G.player.global_position
 	var b := find(at, out_)
 	if b == null:
-		return "Рядом нет лодки %s" % ("на воде" if out_ else "на берегу")
+		return Lang.t("Рядом нет лодки %s") % (Lang.t("на воде") if out_ else Lang.t("на берегу"))
 	if men.size() < need(b):
-		return "Рук мало: для этой лодки нужно %d, а здесь %d" % [need(b), men.size()]
+		return Lang.t("Рук мало: для этой лодки нужно %d, а здесь %d") % [need(b), men.size()]
 	var w := Squad.bank_of(b.global_position, 40.0) if not out_ else Vector3.INF
 	var to := Vector3.INF
 	var legs := []
 	if out_:
 		var best := ramp(b)
 		if best.is_empty():
-			return "Берег кругом крутой, лодку не вытащить: отведи её к пологому месту"
+			return Lang.t("Берег кругом крутой, лодку не вытащить: отведи её к пологому месту")
 		to = best[-1]
 		legs = best
 	elif w != Vector3.INF:
@@ -63,7 +63,7 @@ static func start(q: Squad, out_: bool) -> String:
 			if l > -900.0 and l - G.world.height(p.x, p.z) > 0.9:
 				break
 	if to == Vector3.INF:
-		return "Берег слишком крутой или далеко" if out_ else "Воды рядом нет"
+		return Lang.t("Берег слишком крутой или далеко") if out_ else Lang.t("Воды рядом нет")
 	var t := Tug.new()
 	t.s = q
 	t.v = b
@@ -77,7 +77,7 @@ static func start(q: Squad, out_: bool) -> String:
 	b.moored = false
 	b.freeze = true
 	b.held = true
-	return "Заводим канаты. Тянем лодку %s" % ("на берег" if out_ else "в воду")
+	return Lang.t("Заводим канаты. Тянем лодку %s") % (Lang.t("на берег") if out_ else Lang.t("в воду"))
 
 
 ## Пологий выход на берег: [точка у кромки воды, место на суше]. Крутой склон не годится.
@@ -165,7 +165,7 @@ func _physics_process(dt: float) -> void:
 	if _want != Vector3.ZERO:
 		_dir = _dir.slerp(_want, 1.0 - exp(-dt * 1.2)).normalized()
 	if d.length() < 0.25:
-		_end("Лодка на берегу" if out else "Лодка на воде")
+		_end(Lang.t("Лодка на берегу") if out else Lang.t("Лодка на воде"))
 		return
 	# Рывками: раз-два, взяли.
 	var beat := maxf(0.0, sin(_t * 3.0))

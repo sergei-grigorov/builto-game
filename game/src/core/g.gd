@@ -28,7 +28,7 @@ static var snd: Snd
 static var saver: Saver
 static var seed_value: int = 1
 static var rules: int = Saver.NEW_WORLD  # по каким правилам построен рельеф
-static var world_name: String = "Мир"
+static var world_name: String = Lang.t("Мир")
 static var rng := RandomNumberGenerator.new()
 static var opt: Dictionary = {}
 
@@ -406,15 +406,7 @@ static func fmt(v: float) -> String:
 
 
 static func plural(n: int, one: String, few: String, many: String) -> String:
-	var a := absi(n) % 100
-	var b := a % 10
-	if a > 10 and a < 20:
-		return many
-	if b == 1:
-		return one
-	if b > 1 and b < 5:
-		return few
-	return many
+	return Lang.plural(n, one, few, many)
 
 
 static func flat(v: Vector3) -> Vector2:

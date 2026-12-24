@@ -97,7 +97,7 @@ static func of(s: Yard.Ship, form: String) -> Array:
 
 static func plan_thwart(s: Yard.Ship, q: Vector3) -> Dictionary:
 	if not small(s):
-		return Yard._no(s, "Банки ставят на шлюпку. Обводы «шлюпка» выбирают на киле")
+		return Yard._no(s, Lang.t("Банки ставят на шлюпку. Обводы «шлюпка» выбирают на киле"))
 	var x := snappedf(q.x, 0.05)
 	for p: Build.Piece in of(s, "thwart"):
 		if absf(float(p.data.x) - x) < GAP:
@@ -105,13 +105,13 @@ static func plan_thwart(s: Yard.Ship, q: Vector3) -> Dictionary:
 			x = snappedf(float(p.data.x) + d * GAP, 0.05)
 	for p: Build.Piece in of(s, "thwart"):
 		if absf(float(p.data.x) - x) < GAP - 0.03:
-			return Yard._no(s, "Банки стоят тесно")
+			return Yard._no(s, Lang.t("Банки стоят тесно"))
 	if absf(x) > s.len() * 0.5 - 0.5:
-		return Yard._no(s, "Здесь банке не поместиться")
+		return Yard._no(s, Lang.t("Здесь банке не поместиться"))
 	var o := spot(s, x)
 	if o.is_empty():
-		return Yard._no(s, "Банка опирается на шпангоуты: поставь их по обе стороны")
-	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + float(o.seat), 0)), "size": Vector3(0.24, 0.045, float(o["in"]) * 2.0), "data": {"form": "thwart", "keel": s.rid, "x": x, "half": snappedf(o["in"], 0.01)}, "cost": 1, "why": "Банка: сиденье поперёк шлюпки, держит борта"}
+		return Yard._no(s, Lang.t("Банка опирается на шпангоуты: поставь их по обе стороны"))
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + float(o.seat), 0)), "size": Vector3(0.24, 0.045, float(o["in"]) * 2.0), "data": {"form": "thwart", "keel": s.rid, "x": x, "half": snappedf(o["in"], 0.01)}, "cost": 1, "why": Lang.t("Банка: сиденье поперёк шлюпки, держит борта")}
 
 
 ## Ближняя банка, у которой этой детали ещё нет.
@@ -127,15 +127,15 @@ static func _bench(s: Yard.Ship, x: float, form: String) -> Build.Piece:
 
 static func plan_lock(s: Yard.Ship, q: Vector3) -> Dictionary:
 	if not small(s):
-		return Yard._no(s, "Уключины ставят на шлюпку")
+		return Yard._no(s, Lang.t("Уключины ставят на шлюпку"))
 	var b := _bench(s, q.x, "lock")
 	if b == null:
-		return Yard._no(s, "Сначала банка для гребца" if of(s, "thwart").is_empty() else "У каждой банки уключины уже есть")
+		return Yard._no(s, Lang.t("Сначала банка для гребца") if of(s, "thwart").is_empty() else Lang.t("У каждой банки уключины уже есть"))
 	var x := float(b.data.x) - 0.32
 	var o := spot(s, x)
 	if o.is_empty():
-		return Yard._no(s, "Уключинам нужен борт")
-	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + float(o.top), 0)), "size": Vector3(0.24, 0.16, float(o.gun) * 2.0), "data": {"form": "lock", "keel": s.rid, "at": b.data.x, "half": snappedf(float(o.gun) - 0.03, 0.01)}, "cost": 1, "why": "Уключины на оба борта из короткого бревна"}
+		return Yard._no(s, Lang.t("Уключинам нужен борт"))
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + float(o.top), 0)), "size": Vector3(0.24, 0.16, float(o.gun) * 2.0), "data": {"form": "lock", "keel": s.rid, "at": b.data.x, "half": snappedf(float(o.gun) - 0.03, 0.01)}, "cost": 1, "why": Lang.t("Уключины на оба борта из короткого бревна")}
 
 
 static func plan_oars(s: Yard.Ship, q: Vector3) -> Dictionary:
@@ -147,8 +147,8 @@ static func plan_oars(s: Yard.Ship, q: Vector3) -> Dictionary:
 		if best == null or absf(x - q.x) < absf((s.xf.affine_inverse() * (best.xf if s.host == null else s.host.global_transform * best.xf)).origin.x - q.x):
 			best = p
 	if best == null:
-		return Yard._no(s, "Вёсла вставляют в уключины" if of(s, "lock").is_empty() else "Все уключины заняты")
-	return {"xf": best.xf if s.host == null else s.host.global_transform * best.xf, "size": Vector3(0.3, 0.12, float(best.data.half) * 2.0), "data": {"form": "oars", "keel": s.rid, "at": best.data.at, "half": best.data.half}, "cost": 1, "why": "Пара вёсел"}
+		return Yard._no(s, Lang.t("Вёсла вставляют в уключины") if of(s, "lock").is_empty() else Lang.t("Все уключины заняты"))
+	return {"xf": best.xf if s.host == null else s.host.global_transform * best.xf, "size": Vector3(0.3, 0.12, float(best.data.half) * 2.0), "data": {"form": "oars", "keel": s.rid, "at": best.data.at, "half": best.data.half}, "cost": 1, "why": Lang.t("Пара вёсел")}
 
 
 # --- вид

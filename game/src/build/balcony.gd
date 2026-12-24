@@ -3,12 +3,12 @@ class_name Balcony
 ## скруглён, соседние пролёты срастаются в одну галерею. Всё считается по контуру судна на этой высоте: путь идёт от носа
 ## правым бортом к корме, по транцу и левым бортом обратно к носу.
 
-const STYLES: Array[String] = ["прямые", "точёные", "крест-накрест", "арки", "верёвочные", "резной щит"]
-const SHAPES: Array[String] = ["по борту", "дугой"]
+static var STYLES: Array[String] = Lang.list(["прямые", "точёные", "крест-накрест", "арки", "верёвочные", "резной щит"])
+static var SHAPES: Array[String] = Lang.list(["по борту", "дугой"])
 const DEPS: Array[float] = [0.8, 1.1, 1.5, 0.55]
 const HIGH := 0.96  # высота перил
 const ROOM := 2.05  # высота закрытой галереи без яруса над ней
-const WALL: Dictionary = {"": "перила", "win": "окно", "wall": "глухая стена"}
+static var WALL: Dictionary = Lang.deep({"": "перила", "win": "окно", "wall": "глухая стена"})
 const DOOR := Vector2(0.80, 1.84)
 
 static var style := 1
@@ -245,7 +245,7 @@ static func _all(s: Yard.Ship) -> Array[Build.Piece]:
 static func plan(s: Yard.Ship, q: Vector3) -> Dictionary:
 	var y := _level(s, q.y - Shaped.KEEL.x * 0.5)
 	if y < 0.4:
-		return Yard._no(s, "Балкон крепят к балкам: наведись на борт у палубы или поперечной балки")
+		return Yard._no(s, Lang.t("Балкон крепят к балкам: наведись на борт у палубы или поперечной балки"))
 	var c := path(s, y)
 	var u := near(c, q)
 	var m: PackedFloat32Array = c.marks
@@ -257,7 +257,7 @@ static func plan(s: Yard.Ship, q: Vector3) -> Dictionary:
 			bd = d
 			i = k
 	if i < 0:
-		return Yard._no(s, "Здесь борта держит штевень: балкон крепят между шпангоутами")
+		return Yard._no(s, Lang.t("Здесь борта держит штевень: балкон крепят между шпангоутами"))
 	# Смотришь на готовый балкон - продолжаем его в ближнюю сторону.
 	for p in _all(s):
 		if p.data.get("only", false) or absf(float(p.data.y) - y) > 0.3 or m[i] < float(p.data.a) - 0.05 or m[i + 1] > float(p.data.b) + 0.05:
@@ -279,7 +279,7 @@ static func plan(s: Yard.Ship, q: Vector3) -> Dictionary:
 		if p.data.get("only", false) or absf(float(p.data.y) - y) > 0.3:
 			continue
 		if a > float(p.data.a) - 0.05 and b < float(p.data.b) + 0.05:
-			return Yard._no(s, "Балкон здесь уже есть")
+			return Yard._no(s, Lang.t("Балкон здесь уже есть"))
 		if absf(float(p.data.b) - a) < 0.3 or absf(float(p.data.a) - b) < 0.3:
 			swap.append(p)
 	var had := 0
@@ -296,7 +296,7 @@ static func plan(s: Yard.Ship, q: Vector3) -> Dictionary:
 	var r := build(s, c, o)
 	r.cost = maxi(1, int(r.cost) - had)
 	r.swap = swap
-	r.why = "Балкон на уровне палубы, перила %s" % STYLES[int(o.style)] if swap.is_empty() else "Продолжение галереи: пролёт %s м" % G.fmt(b - a)
+	r.why = Lang.t("Балкон на уровне палубы, перила %s") % STYLES[int(o.style)] if swap.is_empty() else Lang.t("Продолжение галереи: пролёт %s м") % G.fmt(b - a)
 	return r
 
 
@@ -312,7 +312,7 @@ static func plan_rail(s: Yard.Ship, q: Vector3, inside: bool) -> Dictionary:
 			if absf(float(p.data.y) - y) < 0.3:
 				lv = float(p.data.y)
 		if lv < 0.0:
-			return Yard._no(s, "Перила ставят на палубу или на борт")
+			return Yard._no(s, Lang.t("Перила ставят на палубу или на борт"))
 		var st := a
 		for z in s.stations:
 			if z.has("p") and absf(float(z.x) - q.x) < absf(float(st.x) - q.x):
@@ -323,7 +323,7 @@ static func plan_rail(s: Yard.Ship, q: Vector3, inside: bool) -> Dictionary:
 		if absf(float(z.data.x) - q.x) < 1.2:
 			top = minf(top, minf(float(z.data.top[0]), float(z.data.top[1])))
 	if top > 1e8:
-		return Yard._no(s, "Перила ставят на палубу или на борт")
+		return Yard._no(s, Lang.t("Перила ставят на палубу или на борт"))
 	var c := path(s, top)
 	var u := near(c, q)
 	var m: PackedFloat32Array = c.marks
@@ -332,7 +332,7 @@ static func plan_rail(s: Yard.Ship, q: Vector3, inside: bool) -> Dictionary:
 		if u >= m[n] and u <= m[n + 1] and m[n + 1] - m[n] > 0.2:
 			k = n
 	if k < 0:
-		return Yard._no(s, "Здесь перилам не на чем стоять")
+		return Yard._no(s, Lang.t("Здесь перилам не на чем стоять"))
 	# Высота такая, чтобы вместе с бортом вышло по пояс.
 	var deck := 0.0
 	for p in s.decks:
@@ -345,7 +345,7 @@ static func plan_rail(s: Yard.Ship, q: Vector3, inside: bool) -> Dictionary:
 		if not p.data.get("only", false) or p.data.has("x") or absf(float(p.data.y) - top) > 0.12:
 			continue
 		if m[k] > float(p.data.a) - 0.05 and m[k + 1] < float(p.data.b) + 0.05:
-			return Yard._no(s, "Перила здесь уже есть")
+			return Yard._no(s, Lang.t("Перила здесь уже есть"))
 		if absf(float(p.data.b) - m[k]) < 0.3 or absf(float(p.data.a) - m[k + 1]) < 0.3:
 			swap.append(p)
 			o.a = minf(o.a, p.data.a)
@@ -358,7 +358,7 @@ static func plan_rail(s: Yard.Ship, q: Vector3, inside: bool) -> Dictionary:
 	var r := build(s, c, o)
 	r.cost = maxi(1, int(r.cost) - had)
 	r.swap = swap
-	r.why = "Перила по борту, %s" % STYLES[int(o.style)]
+	r.why = Lang.t("Перила по борту, %s") % STYLES[int(o.style)]
 	return r
 
 
@@ -369,7 +369,7 @@ static func cross(s: Yard.Ship, x: float, y: float, z: float) -> Dictionary:
 			st = q
 	for p in _all(s):
 		if p.data.has("x") and absf(float(p.data.x) - x) < 0.3 and absf(float(p.data.y) - y) < 0.3:
-			return Yard._no(s, "Перила здесь уже есть")
+			return Yard._no(s, Lang.t("Перила здесь уже есть"))
 	var w := Shaped.breadth(st, y) - 0.06
 	var c := {"p": PackedVector3Array([Vector3(x, 0, w), Vector3(x, 0, -w)]), "u": PackedFloat32Array([0.0, w * 2.0]), "marks": PackedFloat32Array()}
 	var n := maxi(1, roundi(w * 2.0 / 1.3))
@@ -379,7 +379,7 @@ static func cross(s: Yard.Ship, x: float, y: float, z: float) -> Dictionary:
 	r.data.x = x
 	r.data.gap = clampi(int((w - z) / (w * 2.0) * n), 0, n - 1) if n > 1 else -1
 	r.swap = [] as Array[Build.Piece]
-	r.why = "Перила поперёк палубы. Проход - там, куда смотришь"
+	r.why = Lang.t("Перила поперёк палубы. Проход - там, куда смотришь")
 	return r
 
 
@@ -440,12 +440,12 @@ static func door(s: Yard.Ship, p: Build.Piece, q: Vector3) -> void:
 		if best < 0.0 or absf(x - u) < absf(best - u):
 			best = x
 	if best < 0.0:
-		G.say("Между шпангоутами тесно для двери", "bad")
+		G.say(Lang.t("Между шпангоутами тесно для двери"), "bad")
 		return
 	var all: Array = (p.data.doors as Array).duplicate(true)
 	for d: Dictionary in all:
 		if absf(float(d.u) - best) < 0.3:
-			G.say("Дверь здесь уже есть", "bad")
+			G.say(Lang.t("Дверь здесь уже есть"), "bad")
 			return
 	var o := at(c, best)
 	var x := (at(c, best + 0.2) - at(c, best - 0.2)).normalized()
@@ -965,7 +965,7 @@ static func close_bay(s: Yard.Ship, p: Build.Piece, bays: Array, what: String) -
 			if b.have(id) < int(need[id]):
 				no = id
 		if no != "":
-			G.say("Не хватает: %s" % Items.title(no).to_lower(), "bad")
+			G.say(Lang.t("Не хватает: %s") % Lang.low(Items.title(no)), "bad")
 			break
 		for id: String in need:
 			b.spend(id, int(need[id]))
@@ -981,10 +981,10 @@ static func close_bay(s: Yard.Ship, p: Build.Piece, bays: Array, what: String) -
 
 ## Настройки того, что держишь в руках: листаются до установки.
 static func modes(a: Acts, rail: bool) -> void:
-	a.list.append(Acts.act("Перила: %s" % STYLES[style], "@turn", "", 0.0, func() -> void: style = (style + 1) % STYLES.size()))
+	a.list.append(Acts.act(Lang.t("Перила: %s") % STYLES[style], "@turn", "", 0.0, func() -> void: style = (style + 1) % STYLES.size()))
 	if not rail:
-		a.list.append(Acts.act("Вынос %s м" % G.fmt(DEPS[dep]), "@tilt", "", 0.0, func() -> void: dep = (dep + 1) % DEPS.size()))
-		a.list.append(Acts.act("Форма: %s" % SHAPES[shape], "@tilt", "", 0.0, func() -> void: shape = (shape + 1) % SHAPES.size()))
+		a.list.append(Acts.act(Lang.t("Вынос %s м") % G.fmt(DEPS[dep]), "@tilt", "", 0.0, func() -> void: dep = (dep + 1) % DEPS.size()))
+		a.list.append(Acts.act(Lang.t("Форма: %s") % SHAPES[shape], "@tilt", "", 0.0, func() -> void: shape = (shape + 1) % SHAPES.size()))
 
 
 ## Готовый балкон: поменять перила и вынос, прорубить дверь, открыть её.
@@ -995,13 +995,13 @@ static func options(a: Acts, q: Build.Piece) -> void:
 	var p: Build.Piece = q.v._real(q) if q.v else q
 	var hit: Vector3 = s.xf.affine_inverse() * (a.hit.position as Vector3)
 	var only: bool = p.data.get("only", false)
-	a.label = "%s, %s" % ["Перила" if only else "Балкон", STYLES[int(p.data.style)]]
+	a.label = "%s, %s" % [Lang.t("Перила") if only else Lang.t("Балкон"), STYLES[int(p.data.style)]]
 	var me := q.xf.affine_inverse() * (a.hit.position as Vector3)
 	for i in (p.data.get("doors", []) as Array).size():
 		var d: Dictionary = p.data.doors[i]
 		if Vector2(me.x - float(d.p[0]), me.z - float(d.p[1])).length() < 1.0 and me.y > 0.06:
 			var open: bool = d.get("open", false)
-			a.list.append(Acts.act("Закрыть" if open else "Открыть", "@hand", "take", 0.3, func() -> void:
+			a.list.append(Acts.act(Lang.t("Закрыть") if open else Lang.t("Открыть"), "@hand", "take", 0.3, func() -> void:
 				var o: Dictionary = p.data.duplicate(true)
 				o.doors[i].open = not open
 				Yard.replace(p, s.host, o)
@@ -1011,13 +1011,13 @@ static func options(a: Acts, q: Build.Piece) -> void:
 		var bay := bay_at(p.data, me)
 		var cur: String = str(p.data.walls[bay][2]) if _shut(p.data, bay) else ""
 		var next: String = ["", "win", "wall"][(["", "win", "wall"].find(cur) + 1) % 3]
-		a.label += "\nЭтот пролёт: %s" % WALL[cur]
-		a.list.append(Acts.act("Пролёт: %s" % WALL[next], "window" if next == "win" else "plank", "put", 0.6, func() -> void: close_bay(s, p, [bay], next)))
+		a.label += Lang.t("\nЭтот пролёт: %s") % WALL[cur]
+		a.list.append(Acts.act(Lang.t("Пролёт: %s") % WALL[next], "window" if next == "win" else "plank", "put", 0.6, func() -> void: close_bay(s, p, [bay], next)))
 		if a.hand_id() in ["plank", "window", "glass"] and next == "win":
-			a.list.append(Acts.act("Закрыть всю окнами", "window", "put", 1.4, func() -> void: close_bay(s, p, range((p.data.posts as Array).size() - 1), "win")))
+			a.list.append(Acts.act(Lang.t("Закрыть всю окнами"), "window", "put", 1.4, func() -> void: close_bay(s, p, range((p.data.posts as Array).size() - 1), "win")))
 	if a.hand_kind() in ["axe", "saw", "hammer"]:
-		a.list.append(Acts.act("Сменить перила", "@turn", "", 0.4, func() -> void: remake(s, p, {"style": (int(p.data.style) + 1) % STYLES.size()})))
+		a.list.append(Acts.act(Lang.t("Сменить перила"), "@turn", "", 0.4, func() -> void: remake(s, p, {"style": (int(p.data.style) + 1) % STYLES.size()})))
 		if not only:
-			a.list.append(Acts.act("Прорубить дверь", a.hand_id(), "strike", 1.0, func() -> void: door(s, p, hit)))
+			a.list.append(Acts.act(Lang.t("Прорубить дверь"), a.hand_id(), "strike", 1.0, func() -> void: door(s, p, hit)))
 	elif p.data.has("gap"):
-		a.list.append(Acts.act("Проход дальше", "@turn", "", 0.3, func() -> void: remake(s, p, {"gap": (int(p.data.gap) + 1) % ((p.data.posts as Array).size() - 1)})))
+		a.list.append(Acts.act(Lang.t("Проход дальше"), "@turn", "", 0.3, func() -> void: remake(s, p, {"gap": (int(p.data.gap) + 1) % ((p.data.posts as Array).size() - 1)})))

@@ -2,7 +2,7 @@ class_name Options
 ## Настройки игрока: хранение и применение. Чёткость «Сама» подстраивается под частоту кадров.
 
 const PATH := "user://options.json"
-const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false, "auto60": 0}
+const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false, "auto60": 0, "lang": ""}
 
 ## Чем жертвовать, когда телефон не успевает. Замер на Adreno 619 (24.12): чёткость ниже 75% почти ничего не даёт,
 ## только портит картинку, поэтому дальше уходит густота травы вдали, а тени - в самом конце.
@@ -131,4 +131,4 @@ static func stats() -> String:
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
 	var draw := RenderingServer.viewport_get_measured_render_time_cpu(rid)
 	var logic := (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
-	return "%d к/с · видеочип %.1f мс · процессор %.1f + %.1f мс · чёткость %d%% · %d тыс. треугольников · %d вызовов · %s" % [Engine.get_frames_per_second(), gpu, logic, draw, roundi(G.tree.root.scaling_3d_scale * 100.0), tris / 1000, calls, RenderingServer.get_video_adapter_name()]
+	return Lang.t("%d к/с · видеочип %.1f мс · процессор %.1f + %.1f мс · чёткость %d%% · %d тыс. треугольников · %d вызовов · %s") % [Engine.get_frames_per_second(), gpu, logic, draw, roundi(G.tree.root.scaling_3d_scale * 100.0), tris / 1000, calls, RenderingServer.get_video_adapter_name()]

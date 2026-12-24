@@ -103,14 +103,14 @@ func death(why: String) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	c.add_child(v)
-	var t := Kit.label("Ты погиб", 46, Kit.IV, true)
+	var t := Kit.label(Lang.t("Ты погиб"), 46, Kit.IV, true)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var s := Kit.label(why.capitalize().left(1) + why.substr(1) + ". Рюкзак остался на месте гибели, пояс при тебе.", 18, Color(Kit.IV, 0.8))
+	var s := Kit.label(Lang.up(why) + Lang.t(". Рюкзак остался на месте гибели, пояс при тебе."), 18, Color(Kit.IV, 0.8))
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(s)
 	v.add_child(Kit.spacer(8))
-	var b := Kit.button("Очнуться", func() -> void:
+	var b := Kit.button(Lang.t("Очнуться"), func() -> void:
 		G.player.respawn()
 		close(), true)
 	b.custom_minimum_size = Vector2(280, 60)

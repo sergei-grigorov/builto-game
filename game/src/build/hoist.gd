@@ -147,7 +147,7 @@ static func load_weight(n: Node) -> float:
 
 
 static func load_name(n: Node) -> String:
-	return Items.title((n as LooseItem).st.id).to_lower() if n is LooseItem else "лодка"
+	return Lang.low(Items.title((n as LooseItem).st.id)) if n is LooseItem else Lang.t("лодка")
 
 
 func held(p: Build.Piece) -> Node3D:
@@ -159,26 +159,26 @@ func held(p: Build.Piece) -> Node3D:
 
 func title(p: Build.Piece) -> String:
 	if not p.data.has("len"):
-		return "Блок. Подвесь гак или натяни канат к другому блоку"
+		return Lang.t("Блок. Подвесь гак или натяни канат к другому блоку")
 	var c := chain(p)
 	if not c.tail:
-		return "Блок с гаком. Проведи канат от блока к палубе или столбу: за него и тянут"
+		return Lang.t("Блок с гаком. Проведи канат от блока к палубе или столбу: за него и тянут")
 	var n := held(p)
-	var t := "Подъём: %d %s, до %d кг" % [(c.all as Array).size(), G.plural((c.all as Array).size(), "блок", "блока", "блоков"), int(c.force)]
-	return t + ("\nНа гаке: %s, %d кг. Канат %s м" % [load_name(n), int(load_weight(n)), G.fmt(p.data.len)] if n else "\nКанат %s м" % G.fmt(p.data.len))
+	var t := Lang.t("Подъём: %d %s, до %d кг") % [(c.all as Array).size(), G.plural((c.all as Array).size(), Lang.t("блок"), Lang.t("блока"), Lang.t("блоков")), int(c.force)]
+	return t + (Lang.t("\nНа гаке: %s, %d кг. Канат %s м") % [load_name(n), int(load_weight(n)), G.fmt(p.data.len)] if n else Lang.t("\nКанат %s м") % G.fmt(p.data.len))
 
 
 ## Выбрать канат (k > 0) или потравить.
 func haul(p: Build.Piece, k: float) -> void:
 	var c := chain(p)
 	if not c.tail:
-		G.say("Некому тянуть: проведи канат от блока к палубе", "bad")
+		G.say(Lang.t("Некому тянуть: проведи канат от блока к палубе"), "bad")
 		return
 	var n := held(p)
 	if n and k > 0.0:
 		var w := load_weight(n)
 		if w > float(c.force):
-			G.say("Тяжело: %d кг, а блоки тянут %d. Добавь блок в цепь" % [int(w), int(c.force)], "bad")
+			G.say(Lang.t("Тяжело: %d кг, а блоки тянут %d. Добавь блок в цепь") % [int(w), int(c.force)], "bad")
 			return
 		k *= clampf(1.25 - w / float(c.force) * 0.75, 0.4, 1.0)
 	var len := float(p.data.len) - k
@@ -229,7 +229,7 @@ func near(p: Build.Piece) -> Dictionary:
 		var d := maxf(absf(q.x) - v._wide * 0.5, maxf(absf(q.z) - v._len * 0.5, absf(q.y) - 0.8))
 		if d < minf(bd, 0.9):
 			bd = d
-			best = {"n": v, "name": "лодку"}
+			best = {"n": v, "name": Lang.t("лодку")}
 	var ps := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
 	ball.radius = 0.9
@@ -243,7 +243,7 @@ func near(p: Build.Piece) -> Dictionary:
 		var d := q.xf.origin.distance_to(at) - 0.8
 		if d < bd:
 			bd = d
-			best = {"q": q, "name": "сетку люка" if q.data.get("form", "") == "grate" else Items.title(q.data.st.id if q.fix == "lashed" else q.item).to_lower()}
+			best = {"q": q, "name": Lang.t("сетку люка") if q.data.get("form", "") == "grate" else Lang.low(Items.title(q.data.st.id if q.fix == "lashed" else q.item))}
 	return best
 
 
@@ -341,33 +341,33 @@ func options(a: Acts, p: Build.Piece) -> void:
 	a.label = title(p)
 	if not p.data.has("len"):
 		if id == "hook":
-			a.list.append(Acts.act("Подвесить гак", "hook", "put", 0.5, func() -> void:
+			a.list.append(Acts.act(Lang.t("Подвесить гак"), "hook", "put", 0.5, func() -> void:
 				b.use_hand()
 				p.data.len = 1.0
 				rig.dirty = true
 				G.snd.at("metal", host().global_transform * p.xf.origin, -6.0)))
 		elif id == "":
-			a.list.append(Acts.act("Снять блок", "@hand", "take", 0.5, func() -> void:
+			a.list.append(Acts.act(Lang.t("Снять блок"), "@hand", "take", 0.5, func() -> void:
 				b.gain({"id": "pulley", "n": 1}, G.player.eye())
 				rig._remove(p)
 				rig.dirty = true))
 		return
 	var n := held(p)
 	if n:
-		a.list.append(Acts.act("Отцепить", "hook", "take", 0.4, func() -> void: release(p)))
+		a.list.append(Acts.act(Lang.t("Отцепить"), "hook", "take", 0.4, func() -> void: release(p)))
 	else:
 		var g := near(p)
 		if not g.is_empty():
-			a.list.append(Acts.act("Зацепить: " + str(g.name), "hook", "take", 0.5, func() -> void: hook(p)))
-	a.list.append(Acts.act("Поднять", "rope", "take", 0.32, func() -> void:
+			a.list.append(Acts.act(Lang.t("Зацепить: ") + str(g.name), "hook", "take", 0.5, func() -> void: hook(p)))
+	a.list.append(Acts.act(Lang.t("Поднять"), "rope", "take", 0.32, func() -> void:
 		haul(p, 0.38)
 		a._tire(0.6), true))
-	a.list.append(Acts.act("Опустить", "@down", "take", 0.25, func() -> void: haul(p, -0.42), true))
+	a.list.append(Acts.act(Lang.t("Опустить"), "@down", "take", 0.25, func() -> void: haul(p, -0.42), true))
 	if spar(p):
-		a.list.append(Acts.act("Рею влево", "@turn", "take", 0.25, func() -> void: swing(p, 0.13), true))
-		a.list.append(Acts.act("Рею вправо", "@turn", "take", 0.25, func() -> void: swing(p, -0.13), true))
+		a.list.append(Acts.act(Lang.t("Рею влево"), "@turn", "take", 0.25, func() -> void: swing(p, 0.13), true))
+		a.list.append(Acts.act(Lang.t("Рею вправо"), "@turn", "take", 0.25, func() -> void: swing(p, -0.13), true))
 	if id == "" and n == null:
-		a.list.append(Acts.act("Снять гак", "@hand", "take", 0.5, func() -> void:
+		a.list.append(Acts.act(Lang.t("Снять гак"), "@hand", "take", 0.5, func() -> void:
 			b.gain({"id": "hook", "n": 1}, G.player.eye())
 			p.data.erase("len")
 			rig.dirty = true))
@@ -387,10 +387,10 @@ static func hang(a: Acts, from: Vector3, r: Dictionary) -> bool:
 			var n: Vector3 = a.hit.normal
 			spot = Rig.grab(real, v.rig if v else G.build.rig, base.global_transform.affine_inverse() * ((a.hit.position as Vector3) + Vector3(n.x, 0, n.z) * 0.12))
 	if spot.is_empty():
-		a.label = "Блок: наведись на рею, балку или столб"
+		a.label = Lang.t("Блок: наведись на рею, балку или столб")
 		return false
-	a.label = "Блок на: " + Items.title((spot.p as Build.Piece).item).to_lower()
-	a.list.append(Acts.act("Повесить блок", "pulley", "put", 0.5, func() -> void:
+	a.label = Lang.t("Блок на: ") + Lang.low(Items.title((spot.p as Build.Piece).item))
+	a.list.append(Acts.act(Lang.t("Повесить блок"), "pulley", "put", 0.5, func() -> void:
 		var e: Vector3 = spot.e
 		var rg: Rig = spot.rig
 		G.player.bag.use_hand()

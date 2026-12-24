@@ -10,23 +10,47 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 6)
 	var top := HBoxContainer.new()
 	add_child(top)
-	top.add_child(Kit.label("Настройки", 22, Kit.IV, true))
+	top.add_child(Kit.label(Lang.t("Настройки"), 22, Kit.IV, true))
 	top.add_child(Kit.spacer())
 	_stats = Kit.label("", 12, Color(Kit.IV, 0.75))
 	_stats.size_flags_vertical = SIZE_SHRINK_CENTER
 	top.add_child(_stats)
-	_pick("Качество", "quality", [["Легко", 0], ["Средне", 1], ["Красиво", 2]])
-	_pick("Чёткость", "scale", [["Сама", 0.0], ["75%", 0.75], ["90%", 0.9], ["100%", 1.0]])
-	_pick("Трава", "grass", [["Нет", 0], ["Мало", 1], ["Средне", 2], ["Густо", 3]])
-	_pick("Кадры", "fps", [["30", 30], ["60", 60]])
-	_pick("Тени", "shadows", [["Нет", false], ["Есть", true]])
-	_pick("Контуры", "ink", [["Нет", false], ["Есть", true]])
-	_pick("Показатели в игре", "stats", [["Нет", false], ["Есть", true]])
-	_pick("Подсказки", "tips", [["Нет", false], ["Есть", true]])
-	_pick("Касание мира", "tap", [["Ничего", false], ["Действие", true]])
-	_slide("Чувствительность", "sens", 0.4, 2.2)
-	_slide("Звуки", "sound", 0.0, 1.0)
-	_slide("Музыка", "music", 0.0, 1.0)
+	_pick(Lang.t("Качество"), "quality", [[Lang.t("Легко"), 0], [Lang.t("Средне"), 1], [Lang.t("Красиво"), 2]])
+	_pick(Lang.t("Чёткость"), "scale", [[Lang.t("Сама"), 0.0], ["75%", 0.75], ["90%", 0.9], ["100%", 1.0]])
+	_pick(Lang.t("Трава"), "grass", [[Lang.t("Нет"), 0], [Lang.t("Мало"), 1], [Lang.t("Средне"), 2], [Lang.t("Густо"), 3]])
+	_pick(Lang.t("Кадры"), "fps", [["30", 30], ["60", 60]])
+	_pick(Lang.t("Тени"), "shadows", [[Lang.t("Нет"), false], [Lang.t("Есть"), true]])
+	_pick(Lang.t("Контуры"), "ink", [[Lang.t("Нет"), false], [Lang.t("Есть"), true]])
+	_pick(Lang.t("Показатели в игре"), "stats", [[Lang.t("Нет"), false], [Lang.t("Есть"), true]])
+	_pick(Lang.t("Подсказки"), "tips", [[Lang.t("Нет"), false], [Lang.t("Есть"), true]])
+	_pick(Lang.t("Касание мира"), "tap", [[Lang.t("Ничего"), false], [Lang.t("Действие"), true]])
+	_slide(Lang.t("Чувствительность"), "sens", 0.4, 2.2)
+	_slide(Lang.t("Звуки"), "sound", 0.0, 1.0)
+	_slide(Lang.t("Музыка"), "music", 0.0, 1.0)
+	_langs()
+
+
+## Язык: надписи читаются при запуске, поэтому новый включится в следующий раз.
+func _langs() -> void:
+	var h := _row(Lang.t("Язык") + ("" if Lang.code == "en" else " · Language"))
+	var f := HFlowContainer.new()
+	f.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.add_child(f)
+	var bs: Array[Button] = []
+	var all := Lang.all()
+	var note := Kit.wrap("", 15, Kit.AC)
+	for q: Array in all:
+		var b := Kit.button(q[1], func() -> void:
+			G.opt.lang = q[0]
+			Options.save()
+			note.text = Lang.t("Язык сменится, когда закроешь игру и откроешь снова") if q[0] != Lang.code else ""
+			for i in bs.size():
+				_mark(bs[i], all[i][0] == q[0]))
+		b.custom_minimum_size = Vector2(0, 40)
+		_mark(b, q[0] == (G.opt.lang if str(G.opt.get("lang", "")) != "" else Lang.code))
+		bs.append(b)
+		f.add_child(b)
+	add_child(note)
 
 
 func _process(dt: float) -> void:

@@ -36,7 +36,7 @@ func launch(at: Vector3, foe: Vehicle) -> void:
 				p.data.paint = "3a322c" if p.data.form == "skin" else "8a3626"
 	var near := G.folk.around(at, 6)
 	var style: String = near[0].style if not near.is_empty() else "wood"
-	village = {"id": "sea%d" % (randi() & 0xffff), "p": at, "style": style, "name": "Торговое судно" if kind == "trader" else "Пираты", "pop": 9, "done": ["fire", "house", "smith"], "plots": [], "knows": {"iron": true, "glass": true, "ship": true}, "rep": 12 if kind == "trader" else -60, "born": true, "work": 0.0, "last": G.sky.time, "queue": [], "fire": at, "seen": true, "stock": {}, "coins": 160 + randi() % 200, "quest": {}, "stock_day": -1, "a0": 0.0}
+	village = {"id": "sea%d" % (randi() & 0xffff), "p": at, "style": style, "name": Lang.t("Торговое судно") if kind == "trader" else Lang.t("Пираты"), "pop": 9, "done": ["fire", "house", "smith"], "plots": [], "knows": {"iron": true, "glass": true, "ship": true}, "rep": 12 if kind == "trader" else -60, "born": true, "work": 0.0, "last": G.sky.time, "queue": [], "fire": at, "seen": true, "stock": {}, "coins": 160 + randi() % 200, "quest": {}, "stock_day": -1, "a0": 0.0}
 	for i in 4:
 		var b := Deckhand.new()
 		b.ship = v
@@ -71,7 +71,7 @@ func _physics_process(dt: float) -> void:
 			sp = 0.0
 		if far < 85.0 and not _said:
 			_said = true
-			G.say("Торговое судно. Посмотри на него и окликни: остановятся и поторгуют", "ok")
+			G.say(Lang.t("Торговое судно. Посмотри на него и окликни: остановятся и поторгуют"), "ok")
 	else:
 		way = _hunt(foe, to, far, dt)
 		if far < 24.0:
@@ -157,7 +157,7 @@ func _rob(foe: Vehicle) -> void:
 			got = Cargo.note(st)
 			st.load = []
 			break
-	G.say("Пираты перемахнули через борт и унесли груз: %s" % got if got != "" else "Пираты обшарили трюм, ничего не нашли и отошли", "bad")
+	G.say(Lang.t("Пираты перемахнули через борт и унесли груз: %s") % got if got != "" else Lang.t("Пираты обшарили трюм, ничего не нашли и отошли"), "bad")
 	kind = "trader"
 	_said = true
 	_wait = 0.0
@@ -178,7 +178,7 @@ func _lost() -> void:
 	if gone:
 		return
 	gone = true
-	G.say("Судно пиратов идёт ко дну! Собирай, что всплыло" if kind == "pirate" else "Чужое судно тонет", "ok" if kind == "pirate" else "bad")
+	G.say(Lang.t("Судно пиратов идёт ко дну! Собирай, что всплыло") if kind == "pirate" else Lang.t("Чужое судно тонет"), "ok" if kind == "pirate" else "bad")
 	for i in 3:
 		G.loose.drop(Seas.loot(), v.global_position + Vector3(G.rng.randf_range(-4, 4), 1.2, G.rng.randf_range(-4, 4)))
 	_men_off()

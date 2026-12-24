@@ -21,8 +21,8 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float) ->
 	var at: Vector3 = hit.position
 	var bad := ""
 	if (hit.normal as Vector3).y < 0.7:
-		bad = "Камбуз ставят на палубу или на пол"
-	return {"yard": true, "xf": Transform3D(b, at + Vector3(0, SIZE.y * 0.5, 0)), "size": SIZE, "data": {"form": "galley", "keel": s.rid if s else 0, "kind": st.id, "fuel": 0, "meals": {}}, "bad": bad, "target": t, "cost": 1, "why": "Печь для кубрика: кок готовит из тюков, готовое берут здесь же"}
+		bad = Lang.t("Камбуз ставят на палубу или на пол")
+	return {"yard": true, "xf": Transform3D(b, at + Vector3(0, SIZE.y * 0.5, 0)), "size": SIZE, "data": {"form": "galley", "keel": s.rid if s else 0, "kind": st.id, "fuel": 0, "meals": {}}, "bad": bad, "target": t, "cost": 1, "why": Lang.t("Печь для кубрика: кок готовит из тюков, готовое берут здесь же")}
 
 
 static func soup(s: Shaped.Soup, data: Dictionary) -> void:
@@ -155,19 +155,19 @@ static func options(a: Acts, q: Build.Piece) -> void:
 	var b := G.player.bag
 	var id := a.hand_id()
 	var n := count(p)
-	a.label = "%s\n%s, топлива на %d закладок" % [Items.title(p.data.kind), "Готовых мисок: %d" % n if n > 0 else "Готовой еды нет", int(p.data.fuel)]
+	a.label = Lang.t("%s\n%s, топлива на %d закладок") % [Items.title(p.data.kind), Lang.t("Готовых мисок: %d") % n if n > 0 else Lang.t("Готовой еды нет"), int(p.data.fuel)]
 	if FUEL.has(id):
-		a.list.append(Acts.act("Подложить", id, "put", 0.4, func() -> void:
+		a.list.append(Acts.act(Lang.t("Подложить"), id, "put", 0.4, func() -> void:
 			p.data.fuel = int(p.data.fuel) + int(FUEL[id])
 			b.use_hand()
 			touch(p)
 			G.snd.at("place_wood2", q.xf.origin), true))
 	elif Hold.RAW.has(id):
-		a.list.append(Acts.act("Готовить", id, "put", 0.8, func() -> void:
+		a.list.append(Acts.act(Lang.t("Готовить"), id, "put", 0.8, func() -> void:
 			if not cook(p, func(i: String) -> int: return b.count(i) if i == id or FUEL.has(i) or i in ["carrot", "potato", "cabbage", "mushroom"] else 0, func(i: String) -> void: b.take(i, 1)):
-				G.say("Плита полна" if count(p) >= MOST else "Нужны дрова или уголь", "bad"), true))
+				G.say(Lang.t("Плита полна") if count(p) >= MOST else Lang.t("Нужны дрова или уголь"), "bad"), true))
 	if n > 0:
-		a.list.append(Acts.act("Взять обед", "bowl", "take", 0.4, func() -> void:
+		a.list.append(Acts.act(Lang.t("Взять обед"), "bowl", "take", 0.4, func() -> void:
 			var m := serve(p)
 			if m != "":
 				b.gain({"id": m, "n": 1}), true))

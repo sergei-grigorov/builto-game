@@ -3,11 +3,11 @@ class_name Ores
 ## Обнажился при копке - видно, выкопали вокруг - вывалился. Крупный кусок приходится колоть киркой.
 
 const CELL := 0.52
-const KIND: Dictionary = {
+static var KIND: Dictionary = Lang.deep({
 	8: ["coal", Color("35353c"), Color("5a5b68"), "Уголь"], 9: ["ore_copper", Color("45b08e"), Color("e58a4a"), "Медная руда"],
 	10: ["ore_tin", Color("b9bdd0"), Color("e6e8f4"), "Оловянная руда"], 11: ["ore_iron", Color("a8593a"), Color("d8a27c"), "Железная руда"],
 	12: ["ore_gold", Color("f2b52c"), Color("ffe27a"), "Золотая руда"], 13: ["sulfur", Color("e8d83c"), Color("fff48c"), "Сера"],
-	14: ["saltpeter", Color("dcd3c2"), Color("fbf7ea"), "Селитра"], 22: ["crystal", Color("9a6be6"), Color("d9b8ff"), "Кристалл"]}
+	14: ["saltpeter", Color("dcd3c2"), Color("fbf7ea"), "Селитра"], 22: ["crystal", Color("9a6be6"), Color("d9b8ff"), "Кристалл"]})
 
 const IDS: Array[String] = ["coal", "ore_copper", "ore_tin", "ore_iron", "ore_gold", "sulfur", "saltpeter", "crystal"]
 

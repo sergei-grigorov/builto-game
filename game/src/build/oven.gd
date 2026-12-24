@@ -3,14 +3,14 @@ class_name Oven
 
 ## stones - сколько камней, hot - прибавка жара, slots - сколько готовит разом, keep - во сколько раз дольше держит угли,
 ## warm - насколько греет дом, body - размеры топки, pipe - где выходит труба (x, z) или нет её.
-const LIST: Array[Dictionary] = [
+static var LIST: Array[Dictionary] = Lang.rows([
 	{"id": "hearth", "n": "Очаг", "stones": 6, "about": "кольцо камней вокруг костра", "slots": 3, "hot": 0.0, "keep": 1.0, "warm": 1.0},
 	{"id": "oven_small", "n": "Печурка", "stones": 12, "about": "низкая, с короткой трубой. Печёт и греет угол", "slots": 2, "hot": 0.0, "keep": 1.4, "warm": 1.2, "body": Vector3(0.80, 0.70, 0.80), "pipe": Vector2(0.14, 0.18), "fire": Vector3(0, 0.12, -0.30)},
 	{"id": "oven_range", "n": "Печь с плитой", "stones": 20, "about": "четыре места на плите, труба через крышу", "slots": 4, "hot": 60.0, "keep": 1.8, "warm": 1.6, "body": Vector3(1.10, 0.92, 0.95), "pipe": Vector2(0.30, 0.22), "fire": Vector3(-0.12, 0.14, -0.38)},
 	{"id": "oven_big", "n": "Большая печь", "stones": 34, "about": "с лежанкой: сверху тепло спать, жар держит до утра", "slots": 6, "hot": 60.0, "keep": 4.0, "warm": 2.4, "body": Vector3(1.70, 1.25, 1.50), "pipe": Vector2(0.52, 0.42), "fire": Vector3(-0.28, 0.34, -0.62)},
 	{"id": "oven_smelt", "n": "Плавильня", "stones": 28, "about": "самый сильный жар: руда и сталь", "slots": 4, "hot": 260.0, "keep": 1.2, "warm": 1.2, "body": Vector3(1.15, 1.45, 1.15), "pipe": Vector2(0.0, 0.10), "fire": Vector3(0, 0.16, -0.46)},
 	{"id": "stove", "n": "Печь", "stones": 0, "about": "", "slots": 4, "hot": 0.0, "keep": 1.0, "warm": 1.0},
-]
+])
 
 
 const SINK := 0.10  # насколько спина выступает наружу сверх толщины стены
@@ -58,7 +58,7 @@ static func plan(kind: String, at: Vector3, yaw: float) -> Dictionary:
 		o.y = at.y
 		out.xf = Transform3D(facing, o)
 		out.hole = hole
-		out.why = "%s в проёме: края заложит сама" % d.n
+		out.why = Lang.t("%s в проёме: края заложит сама") % d.n
 		return out
 	if not h.is_empty() and (h.normal as Vector3).dot(back) < -0.5:
 		# Глухая стена: отступаем, чтобы не занялась.
@@ -66,7 +66,7 @@ static func plan(kind: String, at: Vector3, yaw: float) -> Dictionary:
 		var need := body.z * 0.5 + 0.28
 		if gap < need:
 			out.xf = Transform3D(facing, at - back * (need - gap))
-			out.why = "%s. Вплотную к стене - только если прорубить проём %s × %s м" % [d.n, G.fmt(body.x), G.fmt(body.y)]
+			out.why = Lang.t("%s. Вплотную к стене - только если прорубить проём %s × %s м") % [d.n, G.fmt(body.x), G.fmt(body.y)]
 	return out
 
 
@@ -117,13 +117,13 @@ static func opening(at: Vector3, back: Vector3, body: Vector3) -> Dictionary:
 	var shift := (r2 - l) * 0.5
 	mid += side * shift
 	if l + r2 < body.x * 0.72:
-		return {"bad": "Проём узкий: нужно хотя бы %s м" % G.fmt(body.x * 0.75)}
+		return {"bad": Lang.t("Проём узкий: нужно хотя бы %s м") % G.fmt(body.x * 0.75)}
 	if up < body.y * 0.72:
-		return {"bad": "Проём низкий: прорубь до %s м" % G.fmt(body.y * 0.8)}
+		return {"bad": Lang.t("Проём низкий: прорубь до %s м") % G.fmt(body.y * 0.8)}
 	for q: Node in G.loose.get_children():
 		var e := q as LooseItem
 		if e and absf((e.global_position - mid).dot(out)) < 0.7 and absf((e.global_position - mid).dot(side)) < body.x * 0.5 and e.size().x > 0.5 and absf(e.global_position.y - mid.y) < body.y:
-			return {"bad": "Сначала вытащи вырубленное из проёма"}
+			return {"bad": Lang.t("Сначала вытащи вырубленное из проёма")}
 	# Луч мог уйти в щель между брёвнами: край проёма не дальше, чем у соседних рядов.
 	for k in 2:
 		var all := prof.map(func(q: Array) -> float: return q[k])

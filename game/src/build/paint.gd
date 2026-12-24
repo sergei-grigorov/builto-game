@@ -2,15 +2,15 @@ class_name Paint
 ## Краски, какими и правда красили корабли: охра и солома, олива, сурик, сажа и зола, известь. Трава даёт жёлтые, оливковые
 ## и рыжие, зола с углём и земля - чёрные, серые и бурые. Красить можно деталь целиком или каждую её доску отдельно.
 
-const GROUPS: Array = [
+static var GROUPS: Array = Lang.deep([
 	["Трава, листья и цветы", ["fiber", "herb", "leaves", "flower_yellow", "flower_white", "flower_pink", "flower_violet", "berries"], [
 		["f0d48a", "соломенная"], ["e6b84a", "охра"], ["c98a2e", "тёмная охра"], ["a3a05a", "светлая олива"], ["7a8045", "олива"], ["56603a", "тёмная олива"], ["d07a48", "рыжая"], ["b9502f", "красно-рыжая"], ["8a3626", "сурик"]]],
 	["Зола и уголь", ["ash", "charcoal", "coal"], [["b4b0a8", "светло-серая"], ["85827d", "серая"], ["55534f", "тёмно-серая"], ["2b292b", "чёрная"]]],
 	["Земля, глина и ил", ["dirt", "clay", "mud"], [["9a6a48", "глинистая"], ["6e4e38", "бурая"], ["45362c", "чёрно-бурая"], ["6f6b62", "землисто-серая"]]],
 	["Известь", ["lime"], [["f2ecdf", "белая"]]],
-]
+])
 const DROP := 40  # сколько частей покроет одна мера краски
-const PART: Dictionary = {"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "cloth": "полотнище"}
+static var PART: Dictionary = Lang.deep({"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "cloth": "полотнище"})
 
 static var _avg: Dictionary = {}
 
@@ -161,17 +161,17 @@ static func options(a: Acts, q: Build.Piece) -> void:
 	var b := G.player.bag
 	var h := b.hand()
 	if not h.has("c"):
-		a.label = "На кисти нет краски: разведи её"
+		a.label = Lang.t("На кисти нет краски: разведи её")
 		return
 	var c: String = h.c
 	var left := int(h.get("x", 0))
-	a.label = "%s\nКраска %s, хватит на %d" % [Items.title(q.item), name_of(Color(c)), left]
+	a.label = Lang.t("%s\nКраска %s, хватит на %d") % [Items.title(q.item), name_of(Color(c)), left]
 	var spend := func(n: int) -> void:
 		h.x = int(h.x) - n
 		if h.x <= 0:
 			h.erase("c")
 			h.erase("x")
-			G.say("Краска на кисти кончилась")
+			G.say(Lang.t("Краска на кисти кончилась"))
 		b.touch()
 		G.snd.at("pour1", q.xf.origin, -8.0, 0.0, 0.2)
 		Fx.burst(a.hit.get("position", q.xf.origin), Color(c), 6, 1.2, 0.03)
@@ -185,14 +185,14 @@ static func options(a: Acts, q: Build.Piece) -> void:
 			spend.call(n)
 	var e := parts(q, a.hit.get("position", q.xf.origin))
 	if not e.is_empty():
-		var who: String = PART.get(e.kind, "часть")
-		a.label += "\nСмотришь на часть: %s" % who
+		var who: String = PART.get(e.kind, Lang.t("часть"))
+		a.label += Lang.t("\nСмотришь на часть: %s") % who
 		var part := func(keys: Array) -> void:
 			var n := mini(dab(q, keys.slice(0, maxi(1, int(h.x))), c), int(h.x))
 			if n > 0:
 				spend.call(n)
-		a.list.append(Acts.act("Красить: %s" % who, "brush", "put", 0.25, func() -> void: part.call([e.k]), true))
+		a.list.append(Acts.act(Lang.t("Красить: %s") % who, "brush", "put", 0.25, func() -> void: part.call([e.k]), true))
 		if (e.like as Array).size() > 1:
-			a.list.append(Acts.act("Все такие, %d шт." % (e.like as Array).size(), "brush", "put", 0.7, func() -> void: part.call(e.like)))
-	a.list.append(Acts.act("Покрасить" if e.is_empty() else "Красить целиком", "brush", "put", 0.35, func() -> void: use.call([q] as Array[Build.Piece]), e.is_empty()))
-	a.list.append(Acts.act("Красить ряд" if q.data.has("keel") else "Красить вокруг", "brush", "put", 0.9, func() -> void: use.call(same(q))))
+			a.list.append(Acts.act(Lang.t("Все такие, %d шт.") % (e.like as Array).size(), "brush", "put", 0.7, func() -> void: part.call(e.like)))
+	a.list.append(Acts.act(Lang.t("Покрасить") if e.is_empty() else Lang.t("Красить целиком"), "brush", "put", 0.35, func() -> void: use.call([q] as Array[Build.Piece]), e.is_empty()))
+	a.list.append(Acts.act(Lang.t("Красить ряд") if q.data.has("keel") else Lang.t("Красить вокруг"), "brush", "put", 0.9, func() -> void: use.call(same(q))))

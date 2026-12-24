@@ -204,7 +204,7 @@ func _drag(dt: float) -> void:
 	var to := p - nose
 	var l := to.length()
 	if l > 16.0:
-		G.say("Верёвка выскользнула: связка осталась позади", "bad")
+		G.say(Lang.t("Верёвка выскользнула: связка осталась позади"), "bad")
 		let_go()
 		return
 	if is_instance_valid(_line) and l > 0.2:

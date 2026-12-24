@@ -86,7 +86,7 @@ func crossed(a: Vector3, b: Vector3) -> bool:
 func title() -> String:
 	var n: String = d.n
 	if tame:
-		n += ", ручная" if n.ends_with("а") or n.ends_with("ь") and kind == "horse" else ", ручной"
+		n += Lang.t(", ручная") if n.ends_with(Lang.t("а")) or n.ends_with(Lang.t("ь")) and kind == "horse" else Lang.t(", ручной")
 	return n
 
 
@@ -458,7 +458,7 @@ func _hunt(_dt: float) -> void:
 		_bite = 1.15
 		G.snd.at(d.get("s", "growl"), global_position, 0.0, 0.1)
 		if _foe == G.player:
-			G.player.hurt(float(d.dmg) * G.rng.randf_range(0.8, 1.2), "убил " + str(d.n).to_lower())
+			G.player.hurt(float(d.dmg) * G.rng.randf_range(0.8, 1.2), Lang.t("убил ") + Lang.low(d.n))
 		else:
 			_foe.hurt(float(d.get("dmg", 8)) * 1.5, global_position, self)
 
@@ -546,40 +546,40 @@ func options(a: Acts) -> void:
 	if hp < float(d.hp):
 		a.bar = hp / float(d.hp)
 	if d.has("feed") and (d.feed as Array).has(id):
-		a.list.append(Acts.act("Покормить", id, "put", 0.5, func() -> void: _feed(id)))
+		a.list.append(Acts.act(Lang.t("Покормить"), id, "put", 0.5, func() -> void: _feed(id)))
 	if tame and grown >= 1.0:
 		if kind in ["cow", "goat"] and id == "bucket":
 			if milk_day != G.sky.day():
-				a.list.append(Acts.act("Подоить", "bucket_milk", "take", 1.2, func() -> void:
+				a.list.append(Acts.act(Lang.t("Подоить"), "bucket_milk", "take", 1.2, func() -> void:
 					milk_day = G.sky.day()
 					b.use_hand()
 					b.gain({"id": "bucket_milk", "n": 1})
 					G.snd.at("splash1", global_position, -10.0)))
 			else:
-				a.label += ": сегодня уже доили"
+				a.label += Lang.t(": сегодня уже доили")
 		if d.has("wool") and a.hand_kind() == "knife":
 			if G.sky.day() - wool_day >= 2:
-				a.list.append(Acts.act("Остричь", "wool", "stab", 1.2, func() -> void:
+				a.list.append(Acts.act(Lang.t("Остричь"), "wool", "stab", 1.2, func() -> void:
 					wool_day = G.sky.day()
 					b.wear_hand()
 					b.gain({"id": "wool", "n": int(d.wool)}, global_position)))
 			else:
-				a.label += ": шерсть ещё не отросла"
+				a.label += Lang.t(": шерсть ещё не отросла")
 		if d.get("ride", false):
 			if saddled:
-				a.list.append(Acts.act("Сесть верхом", "saddle", "", 0.0, func() -> void:
+				a.list.append(Acts.act(Lang.t("Сесть верхом"), "saddle", "", 0.0, func() -> void:
 					rider = true
 					p.mount = self
 					G.hud.tips.did("ride")))
 			elif id == "saddle":
-				a.list.append(Acts.act("Оседлать", "saddle", "put", 0.8, func() -> void:
+				a.list.append(Acts.act(Lang.t("Оседлать"), "saddle", "put", 0.8, func() -> void:
 					saddled = true
 					b.use_hand()
 					G.snd.at("equip", global_position)))
 			else:
-				a.label += ": нужно седло"
+				a.label += Lang.t(": нужно седло")
 	var k := a.hand_kind()
-	var hit := Acts.act("Ударить", id if id != "" else "@hand", "stab" if k in ["spear", "knife"] else "chop", 0.62, func() -> void: a.strike(self), true)
+	var hit := Acts.act(Lang.t("Ударить"), id if id != "" else "@hand", "stab" if k in ["spear", "knife"] else "chop", 0.62, func() -> void: a.strike(self), true)
 	if a.list.is_empty() or not tame and k in ["spear", "axe", "knife"]:
 		if tame:
 			a.list.append(hit)
@@ -596,7 +596,7 @@ func _feed(id: String) -> void:
 	trust += 1.0
 	if not tame and trust >= float(d.tame):
 		tame = true
-		G.say("%s тебе доверяет" % d.n, "ok")
+		G.say(Lang.t("%s тебе доверяет") % d.n, "ok")
 		G.hud.tips.did("tame")
 		if d.has("to"):
 			G.fauna.turn_into(self, d.to)
@@ -615,7 +615,7 @@ func _breed() -> void:
 			c.tame = true
 			c.trust = 9.0
 			c.grown = 0.0
-			G.say("Родился детёныш", "ok")
+			G.say(Lang.t("Родился детёныш"), "ok")
 			return
 
 
@@ -648,17 +648,17 @@ func shoulder() -> void:
 
 func _carcass(a: Acts) -> void:
 	var b := G.player.bag
-	a.label = "Туша: " + str(d.n).to_lower()
+	a.label = Lang.t("Туша: ") + Lang.low(d.n)
 	if meat_left > 0 and _rot > 0.8:
-		a.list.append(Acts.act("Взвалить", "carcass", "take", 0.6, shoulder))
+		a.list.append(Acts.act(Lang.t("Взвалить"), "carcass", "take", 0.6, shoulder))
 	var knife := a.hand_kind() in ["knife", "axe"] or a.hand_id() == "flint"
 	var have := knife or not b.tool_of("knife").is_empty()
 	if not have:
-		a.label += ". Нужен нож или кремень"
+		a.label += Lang.t(". Нужен нож или кремень")
 		return
 	var clean := 1.0 if not b.tool_of("knife").is_empty() else 0.6
 	if not skinned:
-		a.list.append(Acts.act("Ощипать" if d.has("feather") else "Снять шкуру", "feather" if d.has("feather") else "hide", "stab", 1.6, func() -> void:
+		a.list.append(Acts.act(Lang.t("Ощипать") if d.has("feather") else Lang.t("Снять шкуру"), "feather" if d.has("feather") else "hide", "stab", 1.6, func() -> void:
 			skinned = true
 			G.snd.at("knife", global_position)
 			for n: Node in _body.find_children("*", "MeshInstance3D", true, false):
@@ -670,8 +670,8 @@ func _carcass(a: Acts) -> void:
 				b.gain({"id": "hide", "n": h}, global_position)
 			G.hud.tips.did("skin")))
 	elif meat_left > 0:
-		a.label += ", кусков мяса: %d" % meat_left
-		a.list.append(Acts.act("Разделать", "poultry" if d.has("poultry") else "meat", "stab", 0.9, func() -> void:
+		a.label += Lang.t(", кусков мяса: %d") % meat_left
+		a.list.append(Acts.act(Lang.t("Разделать"), "poultry" if d.has("poultry") else "meat", "stab", 0.9, func() -> void:
 			meat_left -= 1
 			G.snd.at("knife", global_position, -3.0)
 			Fx.burst(global_position + Vector3(0, 0.4, 0), Color("b03a30"), 5, 1.0, 0.03)

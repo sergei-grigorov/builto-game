@@ -813,7 +813,7 @@ func _solve() -> void:
 				G.snd.any("creak", 3, parts[id].xf.origin, -2.0)
 				Fx.dust(parts[id].xf.origin - Vector3(0, 0.2, 0), 0.4)
 				if G.player.global_position.distance_to(parts[id].xf.origin) < 9.0:
-					G.say("Скрипит: перегружено. Поставь опору")
+					G.say(Lang.t("Скрипит: перегружено. Поставь опору"))
 				break
 
 
@@ -953,7 +953,7 @@ func _plan_spar(id: String, size: Vector3, pos: Vector3, n: Vector3, target: Pie
 		var on := target.xf.origin + ax * clampf((pos - target.xf.origin).dot(ax), 0.0, target.size.x * 0.44)
 		return {"xf": Transform3D(Basis(s2, Vector3.UP, s2.cross(Vector3.UP)), on - Vector3(0, target.size.y * 0.5 + size.y * 0.5 + 0.05, 0)), "size": size, "target": target}
 	if target == null or not Rig.upright(target):
-		return {"xf": Transform3D(Basis.IDENTITY, pos + n * 0.2), "size": size, "target": target, "bad": "Наведись на мачту: бревно, поставленное торчком"}
+		return {"xf": Transform3D(Basis.IDENTITY, pos + n * 0.2), "size": size, "target": target, "bad": Lang.t("Наведись на мачту: бревно, поставленное торчком")}
 	var o := target.xf.origin
 	var out := Vector3(n.x, 0, n.z)
 	if out.length() < 0.3:
@@ -989,7 +989,7 @@ func check(st: Dictionary, q: Dictionary) -> String:
 	sp.transform = xf
 	sp.collision_mask = G.LAYER_BUILD | G.LAYER_BODY | G.LAYER_TREE
 	for h: Dictionary in G.game.get_world_3d().direct_space_state.intersect_shape(sp, 4):
-		return "Здесь занято" if not h.collider is Player else "Отойди чуть дальше"
+		return Lang.t("Здесь занято") if not h.collider is Player else Lang.t("Отойди чуть дальше")
 	var p := Piece.new()
 	p.xf = xf
 	p.size = size
@@ -998,7 +998,7 @@ func check(st: Dictionary, q: Dictionary) -> String:
 	b.size = size + Vector3.ONE * 0.07
 	sp.collision_mask = G.LAYER_BUILD | G.LAYER_VEHICLE
 	if G.game.get_world_3d().direct_space_state.intersect_shape(sp, 2).is_empty():
-		return "Не на что опереть"
+		return Lang.t("Не на что опереть")
 	return ""
 
 
@@ -1026,7 +1026,7 @@ func probe_hole(from: Vector3, dir: Vector3, door: bool) -> Dictionary:
 					n_sum += r.normal
 				break
 	if walls.size() < 6:
-		return {"bad": "Наведись на проём в стене"}
+		return {"bad": Lang.t("Наведись на проём в стене")}
 	dist /= walls.size()
 	var wb: Basis = walls[0].xf.basis
 	var nrm := n_sum.normalized()
@@ -1043,7 +1043,7 @@ func probe_hole(from: Vector3, dir: Vector3, door: bool) -> Dictionary:
 	var plane := Plane(wn, wn.dot(mid))
 	var c: Variant = plane.intersects_ray(from, dir)
 	if c == null or (c as Vector3).distance_to(from) > 5.5:
-		return {"bad": "Подойди к проёму"}
+		return {"bad": Lang.t("Подойди к проёму")}
 	var o: Vector3 = c
 	var rx := Vector3.UP.cross(wn).normalized()
 	var poly := PackedVector2Array()
@@ -1058,7 +1058,7 @@ func probe_hole(from: Vector3, dir: Vector3, door: bool) -> Dictionary:
 		else:
 			poly.append(Vector2(cos(a), sin(a)) * maxf(0.05, ((r.position as Vector3) - o).length()))
 	if miss > 6 or not hit.is_empty() and hit.position.distance_to(from) < o.distance_to(from) - 0.3:
-		return {"bad": "Проём не замкнут: нужен край со всех сторон"}
+		return {"bad": Lang.t("Проём не замкнут: нужен край со всех сторон")}
 	# Углы: лучи по кругу срезают их, поэтому добираем вершины по соседним граням.
 	poly = _sharpen(poly)
 	var lo := Vector2.INF
@@ -1067,9 +1067,9 @@ func probe_hole(from: Vector3, dir: Vector3, door: bool) -> Dictionary:
 		lo = lo.min(q)
 		hi = hi.max(q)
 	if (hi - lo).x < 0.25 or (hi - lo).y < 0.25:
-		return {"bad": "Слишком тесно: прорежь пошире"}
+		return {"bad": Lang.t("Слишком тесно: прорежь пошире")}
 	if door and (hi - lo).y < 1.5:
-		return {"bad": "Для двери нужен проём выше полутора метров"}
+		return {"bad": Lang.t("Для двери нужен проём выше полутора метров")}
 	return {"poly": poly, "xf": Transform3D(Basis(rx, Vector3.UP, wn), o), "lo": lo, "hi": hi}
 
 

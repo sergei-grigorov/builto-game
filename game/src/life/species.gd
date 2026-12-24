@@ -2,7 +2,7 @@ class_name Species
 ## Звери: где живут, как себя ведут, что с них взять.
 ## b биомы, hp, w и r скорости шага и бега, mood: flee убегает, wild нападает, calm мирный, feed чем кормить.
 
-const ALL: Dictionary = {
+static var ALL: Dictionary = Lang.deep({
 	"deer": {"n": "Олень", "b": [2, 3], "hp": 60, "w": 1.3, "r": 8.2, "mood": "flee", "herd": 4, "meat": 7, "hide": 2, "bone": 3, "fat": 1, "rad": 0.34},
 	"doe": {"n": "Косуля", "b": [2, 3, 4], "hp": 45, "w": 1.3, "r": 8.0, "mood": "flee", "herd": 5, "meat": 5, "hide": 2, "bone": 2, "fat": 1, "rad": 0.32},
 	"boar": {"n": "Кабан", "b": [3, 10, 8], "hp": 75, "w": 1.1, "r": 6.2, "mood": "angry", "dmg": 13, "herd": 3, "meat": 7, "hide": 2, "bone": 2, "fat": 4, "rad": 0.36, "s": "grunt"},
@@ -21,7 +21,7 @@ const ALL: Dictionary = {
 	"chicken": {"n": "Курица", "b": [2, 8], "hp": 7, "w": 0.8, "r": 3.8, "mood": "calm", "herd": 4, "poultry": 1, "feather": 4, "rad": 0.14, "s": "chicken", "feed": ["grain", "rice", "corn", "seeds"], "tame": 1},
 	"monkey": {"n": "Обезьяна", "b": [8], "hp": 24, "w": 1.6, "r": 6.6, "mood": "flee", "herd": 4, "meat": 2, "hide": 1, "bone": 1, "rad": 0.22, "s": "squeal"},
 	"croc": {"n": "Крокодил", "b": [10, 8], "hp": 120, "w": 0.7, "r": 4.6, "mood": "wild", "dmg": 28, "herd": 1, "meat": 7, "hide": 4, "bone": 2, "rad": 0.40, "s": "growl"},
-}
+})
 
 
 static func pick(biome: int, night: bool) -> String:

@@ -2,7 +2,7 @@ class_name FloraDefs
 ## Что растёт и лежит в мире. Порядок совпадает с перечнем Kind в core/src/generator.cpp.
 ## t: tree дерево, bush куст, pick подобрать рукой, rock валун, crop культура, deco просто красота.
 
-const LIST: Array[Dictionary] = [
+static var LIST: Array[Dictionary] = Lang.rows([
 	{"n": "Дуб", "t": "tree", "m": "oak", "v": 2, "r": 0.27, "h": 2.7, "len": 5.0, "hp": 1.25, "log": "log", "sap": "sap_oak", "branch": 5, "resin": 0.0},
 	{"n": "Берёза", "t": "tree", "m": "birch", "v": 2, "r": 0.16, "h": 3.6, "len": 6.0, "hp": 0.75, "log": "log_birch", "sap": "sap_birch", "branch": 4, "resin": 0.0},
 	{"n": "Ель", "t": "tree", "m": "fir", "v": 2, "r": 0.22, "h": 3.6, "len": 7.0, "hp": 0.9, "log": "log", "sap": "sap_fir", "branch": 6, "resin": 0.8},
@@ -45,9 +45,9 @@ const LIST: Array[Dictionary] = [
 	{"n": "Морская звезда", "t": "deco", "m": "starfish", "v": 2},
 	{"n": "Рдест", "t": "pick", "m": "pondweed", "give": {"fiber": 3}, "grow": 2},
 	{"n": "Кувшинка", "t": "deco", "m": "lily", "v": 2, "float": true},
-]
+])
 ## Посевы: сколько дней растёт, что даёт, в каких сезонах растёт.
-const CROPS: Dictionary = {
+static var CROPS: Dictionary = Lang.deep({
 	"wheat": {"n": "Пшеница", "days": 3.0, "give": {"grain": 5, "fiber": 3, "seed_wheat": 1}, "cold": 4.0},
 	"carrot": {"n": "Морковь", "days": 2.5, "give": {"carrot": 4}, "cold": 3.0},
 	"potato": {"n": "Картофель", "days": 3.0, "give": {"potato": 5}, "cold": 5.0},
@@ -60,5 +60,5 @@ const CROPS: Dictionary = {
 	"cabbage": {"n": "Капуста", "days": 3.0, "give": {"cabbage": 2, "seed_cabbage": 2}, "cold": 3.0},
 	"rice": {"n": "Рис", "days": 3.0, "give": {"rice": 6, "seed_rice": 1}, "cold": 14.0},
 	"tea": {"n": "Чай", "days": 4.0, "give": {"tea": 4, "seed_tea": 1}, "cold": 10.0},
-}
+})
 const TREE_KIND: Dictionary = {"oak": 0, "birch": 1, "fir": 2, "palm": 4, "apple": 10}

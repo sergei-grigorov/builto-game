@@ -45,17 +45,17 @@ func _process(dt: float) -> void:
 	if long:
 		var why := ""
 		if v == null:
-			why = "ты не на судне"
+			why = Lang.t("ты не на судне")
 		elif not open:
-			why = "рядом земля"
+			why = Lang.t("рядом земля")
 		elif not _threat().is_empty():
 			why = _threat()
 		elif G.sky.wind > 0.86:
-			why = "шторм"
+			why = Lang.t("шторм")
 		elif v.water > v._room * 0.12:
-			why = "в трюме вода"
+			why = Lang.t("в трюме вода")
 		if why != "":
-			slow("Дальний ход окончен: %s" % why)
+			slow(Lang.t("Дальний ход окончен: %s") % why)
 	G.sky.speed = FAST if long and v and v.linear_velocity.length() > 0.8 else 1.0
 	for s: Skipper in ships.duplicate():
 		if not is_instance_valid(s) or s.gone:
@@ -72,7 +72,7 @@ func _process(dt: float) -> void:
 		return
 	if not _asked and v.linear_velocity.length() > 1.5 and v._len > 6.0:
 		_asked = true
-		G.say("Берег пропал из виду. «Дальний ход» в приказах или у штурвала ускорит дни, пока идём морем")
+		G.say(Lang.t("Берег пропал из виду. «Дальний ход» в приказах или у штурвала ускорит дни, пока идём морем"))
 	_next -= 1.0 * (1.6 if long else 1.0) if ships.is_empty() and beasts.is_empty() else 0.0
 	if _next <= 0.0:
 		_next = G.rng.randf_range(110.0, 240.0)
@@ -82,28 +82,28 @@ func _process(dt: float) -> void:
 func _threat() -> String:
 	for s in ships:
 		if is_instance_valid(s) and not s.gone and is_instance_valid(s.v) and s.v.global_position.distance_to(G.player.global_position) < 170.0:
-			return "пираты на горизонте" if s.kind == "pirate" else "впереди чужое судно"
+			return Lang.t("пираты на горизонте") if s.kind == "pirate" else Lang.t("впереди чужое судно")
 	for b in beasts:
 		if is_instance_valid(b) and b.angry and b.global_position.distance_to(G.player.global_position) < 90.0:
-			return "раненый %s рядом" % b.title().to_lower()
+			return Lang.t("раненый %s рядом") % Lang.low(b.title())
 	return ""
 
 
 func start() -> String:
 	var v := mine()
 	if v == null:
-		return "Дальний ход - на судне"
+		return Lang.t("Дальний ход - на судне")
 	if not open:
-		return "Земля рядом: выйди в открытое море"
+		return Lang.t("Земля рядом: выйди в открытое море")
 	if _threat() != "":
-		return "Не время: %s" % _threat()
+		return Lang.t("Не время: %s") % _threat()
 	long = true
-	return "Дальний ход: дни полетят быстрее, пока вокруг море. Увидим землю или чужой парус - остановимся"
+	return Lang.t("Дальний ход: дни полетят быстрее, пока вокруг море. Увидим землю или чужой парус - остановимся")
 
 
 func toggle() -> void:
 	if long:
-		slow("Идём обычным ходом")
+		slow(Lang.t("Идём обычным ходом"))
 	else:
 		G.say(start())
 
@@ -130,12 +130,12 @@ func meet(v: Vehicle, what := "") -> void:
 			add_child(s)
 			s.launch(at, v)
 			ships.append(s)
-			G.say("Парус на горизонте!" if what == "trader" else "Чужой парус, чёрный флаг! Пираты", "ok" if what == "trader" else "bad")
+			G.say(Lang.t("Парус на горизонте!") if what == "trader" else Lang.t("Чужой парус, чёрный флаг! Пираты"), "ok" if what == "trader" else "bad")
 		"wreck":
 			var at := _spot(v, 60.0)
 			if at == Vector3.INF:
 				return
-			G.say("Впереди в воде обломки: можно подобрать груз")
+			G.say(Lang.t("Впереди в воде обломки: можно подобрать груз"))
 			for i in 3 + G.rng.randi() % 3:
 				var p := at + Vector3(G.rng.randf_range(-8, 8), 0.3, G.rng.randf_range(-8, 8))
 				G.loose.drop({"id": "plank", "n": 3 + G.rng.randi() % 5} if i % 2 else loot(), p)

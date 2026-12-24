@@ -296,7 +296,7 @@ func _stow_freight() -> void:
 	for q: Array in freight:
 		var left := Hold.stow(s.vessel, q[0], int(q[1]))
 		if left < int(q[1]):
-			names.append("%s %d" % [Items.title(q[0]).to_lower(), int(q[1]) - left])
+			names.append("%s %d" % [Lang.low(Items.title(q[0])), int(q[1]) - left])
 		if left > 0:
 			s.add(q[0], left)
 			kept += left
@@ -304,10 +304,10 @@ func _stow_freight() -> void:
 	_show_pile()
 	G.snd.at("place_wood2", global_position, -4.0)
 	if not names.is_empty():
-		G.say("В трюм: " + ", ".join(names), "ok")
+		G.say(Lang.t("В трюм: ") + ", ".join(names), "ok")
 	if kept > 0:
 		s.hold_full = true
-		G.say("Трюм полон, остальное осталось в лагере", "bad")
+		G.say(Lang.t("Трюм полон, остальное осталось в лагере"), "bad")
 
 
 func _out() -> void:
@@ -335,7 +335,7 @@ func _unload(to: Squad) -> void:
 	var left := Hold.stow(to.vessel, errand.id, int(errand.n))
 	if left > 0:
 		to.add(errand.id, left)
-	G.say("«%s»: приняли груз, %s, %d" % [G.folk.fleet.title(to), Items.title(errand.id).to_lower(), int(errand.n)], "ok")
+	G.say(Lang.t("«%s»: приняли груз, %s, %d") % [G.folk.fleet.title(to), Lang.low(Items.title(errand.id)), int(errand.n)], "ok")
 	errand.n = 0
 
 

@@ -49,7 +49,7 @@ func _process(dt: float) -> void:
 		_bite -= dt
 		if d < 2.0 and _bite < 0.0:
 			_bite = 1.6
-			p.hurt(24.0, "растерзала акула")
+			p.hurt(24.0, Lang.t("растерзала акула"))
 	elif not shark and d < 3.0:
 		_goal = global_position + (global_position - p.global_position)
 		sp = 3.6

@@ -4,7 +4,7 @@ extends RefCounted
 ## рядом, и по приказу встают, чтобы переправить груз шлюпкой.
 
 const GAP := 22.0  # чистая вода между судами, м
-const NAMES: Array[String] = ["Заря", "Чайка", "Надежда", "Буревестник", "Ласточка", "Альбатрос", "Беркут", "Северянка", "Удача", "Комета"]
+static var NAMES: Array[String] = Lang.list(["Заря", "Чайка", "Надежда", "Буревестник", "Ласточка", "Альбатрос", "Беркут", "Северянка", "Удача", "Комета"])
 
 var others: Array[Squad] = []  # команды остальных судов
 var line := false  # идём строем
@@ -67,9 +67,9 @@ static func _wet(v: Vehicle) -> bool:
 ## Капитан принимает судно: у него теперь своя команда.
 func appoint(m: Dictionary, from: Squad, v: Vehicle) -> String:
 	if of(v):
-		return "У этого судна уже есть капитан"
+		return Lang.t("У этого судна уже есть капитан")
 	if from.vessel and from.mates.size() < 2:
-		return "Тогда на прежнем судне никого не останется"
+		return Lang.t("Тогда на прежнем судне никого не останется")
 	var s := Squad.new(true)
 	s.vessel = v
 	s._vessel_at = v.global_position
@@ -78,7 +78,7 @@ func appoint(m: Dictionary, from: Squad, v: Vehicle) -> String:
 	from.move(m, s, "helm")
 	m.cap = true
 	s.set_role(m, "helm", v)
-	return "%s - капитан судна «%s». Переведи к нему людей: для полного хода нужно %d" % [m.name, title(s), int(v.hands())]
+	return Lang.t("%s - капитан судна «%s». Переведи к нему людей: для полного хода нужно %d") % [m.name, title(s), int(v.hands())]
 
 
 func tick(dt: float) -> void:
@@ -121,7 +121,7 @@ func _resume() -> void:
 		if s.vessel:
 			s.go = true
 	_was.clear()
-	G.say("Шлюпка поднята, груз на месте. Идём дальше", "ok")
+	G.say(Lang.t("Шлюпка поднята, груз на месте. Идём дальше"), "ok")
 
 
 ## Физика строя: шаг каждого ведомого.
@@ -238,7 +238,7 @@ func command(what: String) -> String:
 	match what:
 		"line", "wedge":
 			if others.is_empty():
-				return "Судно одно: назначь капитана на второе"
+				return Lang.t("Судно одно: назначь капитана на второе")
 			var same := line and wedge == (what == "wedge")
 			line = not same
 			wedge = what == "wedge"
@@ -246,7 +246,7 @@ func command(what: String) -> String:
 				s.go = false
 				if s.vessel:
 					s.vessel.led = false
-			return "Строй распущен, каждое судно само по себе" if not line else "Строимся клином, ты на острие" if wedge else "Строимся в колонну за тобой"
+			return Lang.t("Строй распущен, каждое судно само по себе") if not line else Lang.t("Строимся клином, ты на острие") if wedge else Lang.t("Строимся в колонну за тобой")
 		"go", "slow", "stop", "moor", "hold", "course", "long", "full", "half", "furl", "left", "right":
 			if line or what == "long":
 				out = me.command(what)
@@ -275,21 +275,21 @@ func fire() -> int:
 ## Переправить груз между судами шлюпкой. fetch - привезти к себе.
 func deliver(s: Squad, to: Squad, id: String, n: int, fetch: bool) -> String:
 	if s.vessel == null or to.vessel == null:
-		return "Нет судна"
+		return Lang.t("Нет судна")
 	if s.vessel.global_position.distance_to(to.vessel.global_position) > 220.0:
-		return "Суда далеко друг от друга: сойдитесь ближе двухсот метров"
+		return Lang.t("Суда далеко друг от друга: сойдитесь ближе двухсот метров")
 	if s.ashore or not s.boats.is_empty():
-		return "Шлюпка занята"
+		return Lang.t("Шлюпка занята")
 	var from := to if fetch else s
 	n = mini(n, Hold.count(from.vessel, id))
 	if n <= 0:
-		return "В трюме «%s» этого нет" % title(from)
+		return Lang.t("В трюме «%s» этого нет") % title(from)
 	var men := s.mates.filter(func(m: Dictionary) -> bool: return m.role != "helm" and s._aboard(s.person(m)))
 	if men.is_empty():
-		return "Послать некого: на судне только рулевой"
+		return Lang.t("Послать некого: на судне только рулевой")
 	var own := s.boat_for(1)
 	if own.is_empty():
-		return "Шлюпки нет: нужны доски (24) и верёвки (2) в трюме или шлюпка на борту"
+		return Lang.t("Шлюпки нет: нужны доски (24) и верёвки (2) в трюме или шлюпка на борту")
 	halt()
 	if not fetch:
 		n -= Hold.take_many(s.vessel, id, n)
@@ -305,7 +305,7 @@ func deliver(s: Squad, to: Squad, id: String, n: int, fetch: bool) -> String:
 	l.errand = {"to": to, "id": id, "n": n, "fetch": fetch}
 	l._step = "wait"
 	s.boats.append(l)
-	return "Эскадра, в дрейф! Шлюпка идёт на «%s»: %s, %d" % [title(to), Items.title(id).to_lower(), n]
+	return Lang.t("Эскадра, в дрейф! Шлюпка идёт на «%s»: %s, %d") % [title(to), Lang.low(Items.title(id)), n]
 
 
 func save() -> Dictionary:

@@ -66,7 +66,7 @@ func _life(a: Dictionary, b: Dictionary, dt: float) -> void:
 		k -= 3
 	shift(a, b, k)
 	if value(a, b) < -55 and not at_war(a, b) and int(a.pop) > 3 and int(b.pop) > 3 and G.sky.time > 3.0:
-		declare(a, b, "делят лес" if a.style in ["wood", "tent"] else "делят камень и глину")
+		declare(a, b, Lang.t("делят лес") if a.style in ["wood", "tent"] else Lang.t("делят камень и глину"))
 
 
 func declare(a: Dictionary, b: Dictionary, why: String) -> void:
@@ -75,7 +75,7 @@ func declare(a: Dictionary, b: Dictionary, why: String) -> void:
 	wars.append({"a": a.id, "b": b.id, "next": G.sky.time + RAID * 0.5, "since": G.sky.time, "why": why})
 	rel[key(a, b)] = -80
 	if a.seen or b.seen:
-		G.say("%s и %s теперь враждуют: %s" % [a.name, b.name, why], "bad")
+		G.say(Lang.t("%s и %s теперь враждуют: %s") % [a.name, b.name, why], "bad")
 
 
 func peace(a: Dictionary, b: Dictionary, k := 0) -> void:
@@ -123,7 +123,7 @@ func strike(a: Dictionary, b: Dictionary) -> void:
 			q.brain = w
 			foes.append(q)
 	raid = {"a": a, "b": b, "men": men, "foes": foes, "t": 0.0, "hold": 0.0, "n": men.size(), "m": foes.size()}
-	G.say("%s: набег! Идут из деревни %s" % [b.name, a.name], "bad")
+	G.say(Lang.t("%s: набег! Идут из деревни %s") % [b.name, a.name], "bad")
 	G.snd.ui("ui_no")
 
 
@@ -178,15 +178,15 @@ func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> 
 		b.erase("feuds")
 		peace(a, b, 5)
 		if known:
-			G.say("%s захватила %s" % [a.name, b.name], "bad")
+			G.say(Lang.t("%s захватила %s") % [a.name, b.name], "bad")
 	else:
 		b.tired = G.sky.time
 		if G.rng.randf() < 0.45 or int(a.pop) < 4:
 			peace(a, b, -20)
 			if known:
-				G.say("%s отбилась. %s просит мира" % [b.name, a.name], "ok")
+				G.say(Lang.t("%s отбилась. %s просит мира") % [b.name, a.name], "ok")
 		elif known:
-			G.say("%s отбила набег" % b.name, "ok")
+			G.say(Lang.t("%s отбила набег") % b.name, "ok")
 	G.folk._forget(b)
 
 
@@ -233,7 +233,7 @@ class Warrior extends Brain:
 		tool = "musket" if gun else "bow" if bow else Folk.arm(v, "spear" if i % 2 == 0 else "axe")
 
 	func label(q: Person) -> String:
-		return "%s, %s деревни %s" % [q.pname, "воин" if not q.woman else "воительница", own.name]
+		return Lang.t("%s, %s деревни %s") % [q.pname, Lang.t("воин") if not q.woman else Lang.t("воительница"), own.name]
 
 	func hurt(q: Person, who: Node3D) -> void:
 		if who == G.player:
@@ -299,7 +299,7 @@ class Warrior extends Brain:
 			q._work = 0.0
 			G.snd.any("chop", 3, q.global_position + Vector3(0, 1, 0), -2.0)
 			if goal == G.player:
-				G.player.hurt(dmg * 0.8, "убили в бою")
+				G.player.hurt(dmg * 0.8, Lang.t("убили в бою"))
 			else:
 				(goal as Person).hurt(dmg * G.rng.randf_range(0.7, 1.3), q.global_position, q)
 		return [Vector3.ZERO, 0.0]

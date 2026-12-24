@@ -128,7 +128,7 @@ static func claim(q: Build.Piece) -> void:
 			p.data.erase("own")
 	if q.data.get("own", "") != "me":
 		q.data.own = "me"
-		G.say("Теперь это твоя каюта: команда сюда не заходит", "ok")
+		G.say(Lang.t("Теперь это твоя каюта: команда сюда не заходит"), "ok")
 
 
 ## Кровать капитана: первая свободная от игрока.
@@ -347,7 +347,7 @@ static func missing(v: Vehicle, n: int) -> Dictionary:
 	for i in p.beds.size():
 		var b: Dictionary = p.beds[i]
 		if _built(v, "b%d" % i) == null:
-			return {"title": "вешает гамак" if b.kind == "hammock" else "стелет лежанку", "at": b.xf.origin, "need": {}, "put": func() -> void:
+			return {"title": Lang.t("вешает гамак") if b.kind == "hammock" else Lang.t("стелет лежанку"), "at": b.xf.origin, "need": {}, "put": func() -> void:
 				if not is_instance_valid(v):
 					return
 				var data := {"berth": "b%d" % i}
@@ -357,7 +357,7 @@ static func missing(v: Vehicle, n: int) -> Dictionary:
 	for i in p.tables.size():
 		var t: Dictionary = p.tables[i]
 		if _built(v, "t%d" % i) == null:
-			return {"title": "сколачивает стол", "at": t.at, "need": {"plank": 6}, "put": func() -> void:
+			return {"title": Lang.t("сколачивает стол"), "at": t.at, "need": {"plank": 6}, "put": func() -> void:
 				if not is_instance_valid(v):
 					return
 				var b := Basis(Vector3.UP, PI * 0.5)
@@ -517,13 +517,13 @@ static func try_hang(hit: Dictionary, t: Build.Piece) -> Dictionary:
 
 static func hang_plan(hit: Dictionary, t: Build.Piece) -> Dictionary:
 	var at: Vector3 = hit.position
-	var bad := {"yard": true, "xf": Transform3D(Basis.IDENTITY, at + Vector3(0, 1.0, 0)), "size": Items.get_def("hammock").part.size, "data": {"ends": [0.0, 0.55, 1.35]}, "bad": "Гамаку нужны два бруса, стойки или дерева в двух-трёх шагах друг от друга", "target": t, "cost": 1, "why": ""}
+	var bad := {"yard": true, "xf": Transform3D(Basis.IDENTITY, at + Vector3(0, 1.0, 0)), "size": Items.get_def("hammock").part.size, "data": {"ends": [0.0, 0.55, 1.35]}, "bad": Lang.t("Гамаку нужны два бруса, стойки или дерева в двух-трёх шагах друг от друга"), "target": t, "cost": 1, "why": ""}
 	if t and t.v:
 		var inv := t.v.global_transform.affine_inverse()
 		var q := inv * at
 		var l := level_at(t.v, q.y)
 		if l.is_empty() or float(l.above) > 1e8:
-			bad.bad = "Под открытым небом гамак не вешают: спустись под палубу"
+			bad.bad = Lang.t("Под открытым небом гамак не вешают: спустись под палубу")
 			return bad
 		var best := {}
 		for b: Dictionary in plan(t.v, 60).beds:
@@ -535,7 +535,7 @@ static func hang_plan(hit: Dictionary, t: Build.Piece) -> Dictionary:
 		bad.xf = t.v.global_transform * (best.xf as Transform3D)
 		bad.data = {"ends": best.ends}
 		bad.bad = ""
-		bad.why = "Гамак между брусьями"
+		bad.why = Lang.t("Гамак между брусьями")
 		return bad
 	var best := {}
 	for q: Dictionary in pairs(at, 4.6):
@@ -546,7 +546,7 @@ static func hang_plan(hit: Dictionary, t: Build.Piece) -> Dictionary:
 		bad.size = best.size
 		bad.data = best.data
 		bad.bad = ""
-		bad.why = "Гамак между деревьями" if best.data.has("tree") else "Гамак между стойками"
+		bad.why = Lang.t("Гамак между деревьями") if best.data.has("tree") else Lang.t("Гамак между стойками")
 	return bad
 
 

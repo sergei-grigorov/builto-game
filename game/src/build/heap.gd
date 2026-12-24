@@ -97,26 +97,26 @@ static func options_at(id: String, at: Vector3) -> Array[Dictionary]:
 			var n := floorf(float(g.n) + 0.12)
 			if n >= 1.0:
 				var axe := bag.tool_of("axe").is_empty() and bag.tool_of("knife").is_empty()
-				var no := "Нужен топор или нож" if axe else ""
+				var no := Lang.t("Нужен топор или нож") if axe else ""
 				var l := Yard.keel_len(n)
-				out.append(_opt("Сделать киль", {"id": "keel", "n": 1, "l": l}, "%s м, со штевнями" % G.fmt(l), g, no))
+				out.append(_opt(Lang.t("Сделать киль"), {"id": "keel", "n": 1, "l": l}, Lang.t("%s м, со штевнями") % G.fmt(l), g, no))
 				var k := n
-				out.append(_opt("Сделать шпангоут", {"id": "rib", "n": 1, "k": int(k)}, "ширина %s, высота %s м" % [G.fmt(Yard.rib_half(k) * 2.0), G.fmt(Yard.rib_tall(k))], g, no))
+				out.append(_opt(Lang.t("Сделать шпангоут"), {"id": "rib", "n": 1, "k": int(k)}, Lang.t("ширина %s, высота %s м") % [G.fmt(Yard.rib_half(k) * 2.0), G.fmt(Yard.rib_tall(k))], g, no))
 				var m := Yard.mast_len(n)
-				out.append(_opt("Сделать мачту", {"id": "mast", "n": 1, "l": m}, "%s м" % G.fmt(m), g, no))
+				out.append(_opt(Lang.t("Сделать мачту"), {"id": "mast", "n": 1, "l": m}, Lang.t("%s м") % G.fmt(m), g, no))
 				if n >= 3.0:
-					var sl := _opt("Сделать секцию стапеля", {"id": "slipway", "n": 1}, "3 м полозьев, клади их торец к торцу до воды", g, no)
+					var sl := _opt(Lang.t("Сделать секцию стапеля"), {"id": "slipway", "n": 1}, Lang.t("3 м полозьев, клади их торец к торцу до воды"), g, no)
 					sl.count = 3
 					out.append(sl)
-				var pal := _opt("Связать палету", {"id": "pallet", "n": 1}, "до %d кг груза" % int(Cargo.KG.pallet), g, no)
+				var pal := _opt(Lang.t("Связать палету"), {"id": "pallet", "n": 1}, Lang.t("до %d кг груза") % int(Cargo.KG.pallet), g, no)
 				pal.count = 1
 				out.append(pal)
 				var y := 2.6 + n * 1.4
-				out.append(_opt("Сделать рею", {"id": "yard", "n": 1, "l": y}, "%s м" % G.fmt(y), g, no))
+				out.append(_opt(Lang.t("Сделать рею"), {"id": "yard", "n": 1, "l": y}, Lang.t("%s м") % G.fmt(y), g, no))
 		"plank":
 			var g := gather(at, "plank")
 			if g.n >= 4:
-				var o := _opt("Сколотить палету", {"id": "pallet", "n": 1}, "до %d кг груза" % int(Cargo.KG.pallet), g, "")
+				var o := _opt(Lang.t("Сколотить палету"), {"id": "pallet", "n": 1}, Lang.t("до %d кг груза") % int(Cargo.KG.pallet), g, "")
 				o.count = 4
 				out.append(o)
 		"stick":
@@ -125,11 +125,11 @@ static func options_at(id: String, at: Vector3) -> Array[Dictionary]:
 			if n >= 2.0:
 				var need := ceili(n * 0.5)
 				var rope := bag.count("rope") > 0
-				var o := _opt("Связать козелки", {"id": "trestle", "n": 1, "k": int(n)}, "высота %s м" % G.fmt(Camp.tall(n)), g, "" if rope or bag.count("fiber") >= need else "Нужно волокон: %d" % need)
+				var o := _opt(Lang.t("Связать козелки"), {"id": "trestle", "n": 1, "k": int(n)}, Lang.t("высота %s м") % G.fmt(Camp.tall(n)), g, "" if rope or bag.count("fiber") >= need else Lang.t("Нужно волокон: %d") % need)
 				o.take = {"rope": 1} if bag.count("fiber") < need else {"fiber": need}
 				out.append(o)
 			if g.n >= 12:
-				var lift := _opt("Связать подъёмник для шлюпки", {"id": "davit", "n": 1}, "ставится на палубу у борта", g, "" if bag.count("rope") >= 3 else "Нужны 3 верёвки в рюкзаке")
+				var lift := _opt(Lang.t("Связать подъёмник для шлюпки"), {"id": "davit", "n": 1}, Lang.t("ставится на палубу у борта"), g, "" if bag.count("rope") >= 3 else Lang.t("Нужны 3 верёвки в рюкзаке"))
 				lift.count = 12
 				lift.take = {"rope": 3}
 				out.append(lift)
@@ -139,7 +139,7 @@ static func options_at(id: String, at: Vector3) -> Array[Dictionary]:
 				for c: Node in G.loose.get_children():
 					if c is LooseItem and (c as LooseItem).st.id == "rope" and (c as LooseItem).global_position.distance_to(at) < 4.0 and near.size() < 2:
 						near.append(c)
-				var o := _opt("Связать штурвал", {"id": "helm", "n": 1}, "ставится где угодно на палубе", g, "" if ropes + near.size() >= 2 else "Нужны 2 верёвки: в рюкзаке или в куче")
+				var o := _opt(Lang.t("Связать штурвал"), {"id": "helm", "n": 1}, Lang.t("ставится где угодно на палубе"), g, "" if ropes + near.size() >= 2 else Lang.t("Нужны 2 верёвки: в рюкзаке или в куче"))
 				o.count = 8
 				if near.size() < 2:
 					o.take = {"rope": 2 - near.size()}
@@ -150,7 +150,7 @@ static func options_at(id: String, at: Vector3) -> Array[Dictionary]:
 			for q: Dictionary in Oven.LIST:
 				if int(q.stones) == 0:
 					continue
-				var no := "" if g.n >= int(q.stones) else "Не хватает камней: %d" % (int(q.stones) - int(g.n))
+				var no := "" if g.n >= int(q.stones) else Lang.t("Не хватает камней: %d") % (int(q.stones) - int(g.n))
 				var o := _opt(q.n, {"id": q.id, "n": 1}, q.about, g, no)
 				o.count = int(q.stones)
 				out.append(o)

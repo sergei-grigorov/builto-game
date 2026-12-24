@@ -20,12 +20,12 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	v.add_child(top)
-	top.add_child(Kit.label("Оснастка мачты", 24, Kit.IV, true))
+	top.add_child(Kit.label(Lang.t("Оснастка мачты"), 24, Kit.IV, true))
 	top.add_child(Kit.spacer())
-	var go := Kit.button("Всё, на что хватит", _everything)
+	var go := Kit.button(Lang.t("Всё, на что хватит"), _everything)
 	go.custom_minimum_size = Vector2(230, 42)
 	top.add_child(go)
-	var x := Kit.button("Закрыть", G.hud.close, true)
+	var x := Kit.button(Lang.t("Закрыть"), G.hud.close, true)
 	x.custom_minimum_size = Vector2(120, 42)
 	top.add_child(x)
 	_note = Kit.wrap("", 15, Color(Kit.IV, 0.8))
@@ -41,11 +41,11 @@ func _ready() -> void:
 
 func _show() -> void:
 	var b := G.player.bag
-	_note.text = "Рядом и в рюкзаке: брёвен %d, парусины %d, верёвок %d, досок %d. Свали материал у мачты, если не хватает" % [b.have("log"), b.have("sailcloth"), b.have("rope"), b.have("plank")]
+	_note.text = Lang.t("Рядом и в рюкзаке: брёвен %d, парусины %d, верёвок %d, досок %d. Свали материал у мачты, если не хватает") % [b.have("log"), b.have("sailcloth"), b.have("rope"), b.have("plank")]
 	Kit.clear(_box)
 	var all := Rigging.all(mast)
 	var ready := 0
-	for sort: String in ["Стоячий такелаж", "Реи и паруса", "Паруса", "Бегучий такелаж", "Прочее"]:
+	for sort: String in [Lang.t("Стоячий такелаж"), Lang.t("Реи и паруса"), Lang.t("Паруса"), Lang.t("Бегучий такелаж"), Lang.t("Прочее")]:
 		var list := all.filter(func(e: Dictionary) -> bool: return e.sort == sort and not e.done)
 		ready += all.filter(func(e: Dictionary) -> bool: return e.sort == sort and e.done).size()
 		if list.is_empty():
@@ -54,7 +54,7 @@ func _show() -> void:
 		for e: Dictionary in list:
 			_box.add_child(_row(e))
 	if ready > 0:
-		_box.add_child(Kit.label("Готово: %d" % ready, 15, Color(Kit.IV, 0.6)))
+		_box.add_child(Kit.label(Lang.t("Готово: %d") % ready, 15, Color(Kit.IV, 0.6)))
 
 
 func _row(e: Dictionary) -> Control:
@@ -70,12 +70,12 @@ func _row(e: Dictionary) -> Control:
 	for id: String in e.need:
 		var have := b.have(id)
 		ok = ok and have >= int(e.need[id])
-		parts.append("%s %d из %d" % [Items.title(id).to_lower(), mini(have, int(e.need[id])), int(e.need[id])])
+		parts.append(Lang.t("%s %d из %d") % [Lang.low(Items.title(id)), mini(have, int(e.need[id])), int(e.need[id])])
 	var t := Kit.label(", ".join(parts) if str(e.get("no", "")) == "" else str(e.no), 14, Color(Kit.IV, 0.8 if ok else 0.55))
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(t)
-	var go := Kit.button("Сделать", func() -> void:
+	var go := Kit.button(Lang.t("Сделать"), func() -> void:
 		var bad := Rigging.make(e)
 		if bad != "":
 			G.say(bad, "bad")
@@ -109,7 +109,7 @@ func _everything() -> void:
 			break
 		var rig: Rig = mast.v.rig if mast.v else G.build.rig
 		rig.refresh()
-	G.say("Поставлено: %d" % n if n > 0 else "Не хватает материала", "ok" if n > 0 else "bad")
+	G.say(Lang.t("Поставлено: %d") % n if n > 0 else Lang.t("Не хватает материала"), "ok" if n > 0 else "bad")
 	if n > 0:
 		G.hud.tips.did("rig")
 	_again()

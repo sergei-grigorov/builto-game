@@ -70,7 +70,7 @@ static func check(p: Build.Piece, at := Vector3.INF) -> void:
 		if seam.size() == enough - 1:
 			G.snd.any("creak", 3, at, 5.0)
 			Fx.dust(at, 0.8)
-			G.say("Стена трещит: ещё одно бревно - и рухнет", "bad")
+			G.say(Lang.t("Стена трещит: ещё одно бревно - и рухнет"), "bad")
 	# Смотрим ряд, из которого рубили: фронтоны и проёмы, задуманные строителем, не в счёт.
 	var bad := -1
 	var mine := roundi((o.y - lo) / rh)
@@ -130,4 +130,4 @@ static func _topple(wall: Array[Build.Piece], from: float, o: Vector3, n: Vector
 	G.snd.at("collapse", o, 5.0)
 	Fx.dust(o, 1.4)
 	G.player.shake(clampf(7.0 / maxf(2.0, o.distance_to(G.player.global_position)), 0.0, 0.8))
-	G.say("Стену ведёт, отойди!", "bad")
+	G.say(Lang.t("Стену ведёт, отойди!"), "bad")

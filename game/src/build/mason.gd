@@ -3,7 +3,7 @@ class_name Mason
 ## Доски ложатся в ряд с такими же, на стойки, стропила и шпангоуты - поперёк, вплотную друг к другу.
 
 enum { AUTO, FLAT, EDGE, UPRIGHT, SIDE, SLOPE }
-const POSE: Dictionary = {AUTO: "Положение: само", FLAT: "Плашмя", EDGE: "На ребре", UPRIGHT: "Стоймя", SIDE: "Стоймя боком", SLOPE: "По склону"}
+static var POSE: Dictionary = Lang.deep({AUTO: "Положение: само", FLAT: "Плашмя", EDGE: "На ребре", UPRIGHT: "Стоймя", SIDE: "Стоймя боком", SLOPE: "По склону"})
 const FAR := 6.0
 const CHAIN := 24
 
@@ -76,7 +76,7 @@ static func _row(size: Vector3, hit: Dictionary, t: Build.Piece) -> Dictionary:
 		var q := busy(Transform3D(b, at), size)
 		if q == null:
 			var up := absf(dir.y) > 0.6
-			return {"xf": Transform3D(b, at), "size": size, "target": t, "why": ("Следующий ряд" if up else "Дальше в ряд") if side != 0 else "Продолжить в длину"}
+			return {"xf": Transform3D(b, at), "size": size, "target": t, "why": (Lang.t("Следующий ряд") if up else Lang.t("Дальше в ряд")) if side != 0 else Lang.t("Продолжить в длину")}
 		if q.item != t.item or absf(q.xf.basis.orthonormalized()[thin].dot(ax[thin])) < 0.97:
 			return {}
 		at += dir * mine[side]
@@ -118,7 +118,7 @@ static func _across(size: Vector3, hit: Dictionary, t: Build.Piece, turn: int) -
 		var on: Vector3 = t.xf.origin + face * (ts[fi] + deep) * 0.5 + along * want
 		if busy(Transform3D(b, on), Vector3(0.16, size.y, size.z)) != null:
 			return {}
-		return {"xf": Transform3D(b, t.xf.origin + face * (ts[fi] + deep) * 0.5 + along * clampf(want, -free, free)), "size": size, "target": t, "why": "Вдоль"}
+		return {"xf": Transform3D(b, t.xf.origin + face * (ts[fi] + deep) * 0.5 + along * clampf(want, -free, free)), "size": size, "target": t, "why": Lang.t("Вдоль")}
 	var shift: float = extent(b, size, cross) - ts[3 - fi - li] * 0.5
 	var base: Vector3 = t.xf.origin + face * (ts[fi] + deep) * 0.5
 	if turn > 1:
@@ -126,7 +126,7 @@ static func _across(size: Vector3, hit: Dictionary, t: Build.Piece, turn: int) -
 	for i in CHAIN:
 		var at: Vector3 = base + along * (from + (slot + 0.5) * wide)
 		if busy(Transform3D(b, at), size) == null:
-			return {"xf": Transform3D(b, at), "size": size, "target": t, "why": "Поперёк"}
+			return {"xf": Transform3D(b, at), "size": size, "target": t, "why": Lang.t("Поперёк")}
 		slot += 1.0 if want >= from + (slot + 0.5) * wide else -1.0
 		if slot < 0.0 or slot > ts[li] / wide:
 			return {}
@@ -201,5 +201,5 @@ static func _slide(q: Dictionary, aim: Vector3, axis: int, near: float) -> Dicti
 	out.size = cut
 	out.xf = Transform3D(xf.basis, xf.origin + x * move)
 	if absf(move) > 0.01 or len < size[axis] - 0.02:
-		out.why = "Подрезано по месту" if len < size[axis] - 0.02 else "Вплотную"
+		out.why = Lang.t("Подрезано по месту") if len < size[axis] - 0.02 else Lang.t("Вплотную")
 	return out

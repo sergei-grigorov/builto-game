@@ -75,7 +75,7 @@ func _physics_process(dt: float) -> void:
 		if c is Creature and h.position.y > (c as Creature).global_position.y + (c as Creature).height() * 0.95:
 			k = 1.6
 		if c is Player:
-			(c as Player).hurt(dmg, "подстрелили")
+			(c as Player).hurt(dmg, Lang.t("подстрелили"))
 		else:
 			c.hurt(dmg * k, a, who)
 		queue_free()

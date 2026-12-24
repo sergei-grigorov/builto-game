@@ -86,9 +86,9 @@ static func hint(p: Build.Piece) -> String:
 		return ""
 	if p.id in d.props:
 		var n: int = (d.props as Array).size()
-		return "Подпорка: выбьешь - судно пойдёт в воду" if n <= 2 else "Подпорка: держит судно, всего их %d" % n
+		return Lang.t("Подпорка: выбьешь - судно пойдёт в воду") if n <= 2 else Lang.t("Подпорка: держит судно, всего их %d") % n
 	if p.id in d.rails:
-		return "Полоз стапеля. Подпорок осталось: %d" % (d.props as Array).size()
+		return Lang.t("Полоз стапеля. Подпорок осталось: %d") % (d.props as Array).size()
 	return ""
 
 
@@ -142,7 +142,7 @@ static func released(near: PackedInt32Array) -> bool:
 		G.folk.saw_ship(v)
 		G.snd.any("creak", 3, v.global_position, 5.0)
 		G.snd.at("crack", v.global_position, 2.0)
-		G.say("Подпорок больше нет: судно пошло на воду. Отойди с дороги!", "ok")
+		G.say(Lang.t("Подпорок больше нет: судно пошло на воду. Отойди с дороги!"), "ok")
 		G.hud.tips.did("launch")
 		G.game.taught("ship", "helm", v.global_position)
 		return true

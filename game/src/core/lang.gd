@@ -1,4 +1,4 @@
-class_name L
+class_name Lang
 ## Языки. Исходные надписи - русские, в lang/ru.txt по одной на строку; в lang/<код>.txt на той же строке перевод.
 ## Нет перевода - надпись останется русской. Язык берётся из настроек, а без них - с телефона.
 
@@ -69,6 +69,18 @@ static func list(v: Array) -> Array[String]:
 	return out
 
 
+static func rows(v: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.assign(v.map(func(x: Variant) -> Variant: return deep(x)))
+	return out
+
+
+static func table(v: Array) -> Array[Array]:
+	var out: Array[Array] = []
+	out.assign(v.map(func(x: Variant) -> Variant: return deep(x)))
+	return out
+
+
 ## Начинается ли готовая надпись так же, как русская с этим началом. any - ищем в любом месте.
 static func like(text: String, ru: String, any := false) -> bool:
 	if text.contains(ru) if any else text.begins_with(ru):
@@ -84,6 +96,11 @@ static func like(text: String, ru: String, any := false) -> bool:
 ## Название посреди фразы: со строчной, кроме немецкого, где существительные всегда с прописной.
 static func low(s: String) -> String:
 	return s if code == "de" else s.to_lower()
+
+
+## С прописной только первая буква.
+static func up(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
 
 
 static func plural(n: int, one: String, few: String, many: String) -> String:

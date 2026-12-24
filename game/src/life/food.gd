@@ -29,7 +29,7 @@ static func note(st: Dictionary) -> String:
 	if not d.has("food"):
 		return ""
 	var f := fresh(st)
-	return "свежее" if f > 0.6 else "полежало" if f > 0.25 else "почти испортилось"
+	return Lang.t("свежее") if f > 0.6 else Lang.t("полежало") if f > 0.25 else Lang.t("почти испортилось")
 
 
 const VEG: Array[String] = ["carrot", "potato", "cabbage", "corn", "pumpkin", "mushroom"]

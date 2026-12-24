@@ -3,7 +3,7 @@ extends RefCounted
 ## Подсказки по ходу игры и справочник. Подсказка исчезает, как только дело сделано.
 
 ## [ключ, текст, что считать сделанным]
-const STEPS: Array[Array] = [
+static var STEPS: Array[Array] = Lang.table([
 	["look", "Осмотрись: веди пальцем по правой половине экрана"],
 	["walk", "Иди: левый палец двигает тебя. Веди вперёд до упора - побежишь"],
 	["stick", "Собери 3 палки: лежат на траве, или отломи ветку от дерева"],
@@ -20,8 +20,8 @@ const STEPS: Array[Array] = [
 	["bench", "Сделай верстак: бревно, 4 палки и 2 верёвки. Простое получится и в руках, но на нём втрое быстрее"],
 	["place", "Строить просто: возьми бревно или доску в руку и клади. Детали сами прилегают к соседям"],
 	["village", "Обучение закончено. Где-то рядом есть деревня: сделай карту на верстаке и поищи"],
-]
-const GUIDE: Array[Array] = [
+])
+static var GUIDE: Array[Array] = Lang.table([
 	["Первые шаги", [
 		"Большая оранжевая кнопка делает самое подходящее: смотришь на дерево с топором - рубишь, на ягоды - собираешь. Держи её, чтобы повторять. Рядом столбиком - остальное, что тут можно сделать.",
 		"Короткое касание мира справа делает то же самое.",
@@ -208,8 +208,8 @@ const GUIDE: Array[Array] = [
 		"Деревни ходят друг к другу в гости, ссорятся из-за леса и камня, идут набегом. Можно вступиться за любую сторону. Победитель берёт соседей под себя.",
 		"Большая деревня станет городом, когда ты сам освоишь несколько ремёсел: раньше тебя жители не умеют ничего.",
 	]],
-]
-const ABOUT: Dictionary = {
+])
+static var ABOUT: Dictionary = Lang.deep({
 	"oars": "Вставляются в уключины шлюпки. Одна пара - один гребец.",
 	"shell": "Три ракушки дают известь, из шести выходит ожерелье.", "beads": "Жители охотно берут на обмен.",
 	"hammock": "Вешается между двумя брусьями под палубой, между стойками или деревьями.",
@@ -233,7 +233,7 @@ const ABOUT: Dictionary = {
 	"lantern": "Светит долго и не боится дождя.", "ladder": "Ставь на стену и лезь.", "sign": "Напиши что угодно.", "log": "Для сруба, плота, подпорок. На земле его можно перерубить, обтесать, расколоть.", "plank": "Пол, обшивка, мебель.", "beam": "Балки и столбы.",
 	"thatch": "Лёгкая крыша. Легко горит.", "tiles": "Тяжёлая крыша: ставь балки чаще. Не горит.", "block": "Тёсаный камень: ровная прочная стена.", "brick": "Кладка по одному. Обложи огонь - выйдет печь.", "adobe": "Глина с соломой: дёшево, но слабее кирпича.",
 	"pump": "Поставь на землю: качает воду с глубины до 14 метров.", "pan": "Нужна, чтобы жарить яйца.", "scarecrow": "Стоит на огороде.", "anchor": "Держит любое судно. Ставится на борт.", "paddle": "Греби или столкни плот на воду.", "rod": "Забрось в воду и жди.", "ash": "Всё, что осталось.",
-}
+})
 
 var step := 0
 var _done: Dictionary = {}
@@ -278,7 +278,7 @@ func watch() -> void:
 		step += 1
 		G.snd.ui("ui_ok", -12.0)
 		if step == STEPS.size():
-			G.say("Дальше мир твой. Подсказки остались во вкладке «Как это делать»", "ok")
+			G.say(Lang.t("Дальше мир твой. Подсказки остались во вкладке «Как это делать»"), "ok")
 
 
 func text() -> String:
@@ -331,36 +331,36 @@ static func about(st: Dictionary) -> String:
 	var d := Items.get_def(st.id)
 	var out := PackedStringArray()
 	if (st.id as String).begins_with("paint_"):
-		out.append("Готовая краска. Возьми кисть и разведи: хватит на несколько частей.")
+		out.append(Lang.t("Готовая краска. Возьми кисть и разведи: хватит на несколько частей."))
 	if ABOUT.has(st.id):
 		out.append(ABOUT[st.id])
 	if d.has("tool") and d.tool.has("metal"):
-		out.append({"axe": "Рубит деревья и постройки, обтёсывает брёвна.", "pick": "Берёт породу и руду, выбивает кирпичи.", "shovel": "Быстро роет землю.", "hoe": "Пашет землю под посев.", "hammer": "Забивает клинья и гвозди, разбирает постройки без потерь.", "knife": "Снимает шкуру, режет клинья, стрижёт овец.", "saw": "Пилит ровно: удобно прорезать окна.", "spear": "Бьёт дальше всего. Хорошо против волков.", "sickle": "Косит траву и убирает урожай."}[d.tool.kind])
+		out.append({"axe": Lang.t("Рубит деревья и постройки, обтёсывает брёвна."), "pick": Lang.t("Берёт породу и руду, выбивает кирпичи."), "shovel": Lang.t("Быстро роет землю."), "hoe": Lang.t("Пашет землю под посев."), "hammer": Lang.t("Забивает клинья и гвозди, разбирает постройки без потерь."), "knife": Lang.t("Снимает шкуру, режет клинья, стрижёт овец."), "saw": Lang.t("Пилит ровно: удобно прорезать окна."), "spear": Lang.t("Бьёт дальше всего. Хорошо против волков."), "sickle": Lang.t("Косит траву и убирает урожай.")}[d.tool.kind])
 		if st.has("d"):
-			out.append("Целость: %d%%." % int(100.0 * float(st.d) / float(d.dur)))
+			out.append(Lang.t("Целость: %d%%.") % int(100.0 * float(st.d) / float(d.dur)))
 	if d.has("food"):
 		var f: Dictionary = d.food
 		if float(f.fill) > 0.0:
-			out.append("Сытость +%d%s." % [int(f.fill), ", вода %+d" % int(f.water) if absf(f.water) > 0.5 else ""])
+			out.append(Lang.t("Сытость +%d%s.") % [int(f.fill), Lang.t(", вода %+d") % int(f.water) if absf(f.water) > 0.5 else ""])
 		elif float(f.water) > 0.0:
-			out.append("Вода +%d." % int(f.water))
+			out.append(Lang.t("Вода +%d.") % int(f.water))
 		if d.get("raw", false):
-			out.append("Сырое опасно: пожарь.")
+			out.append(Lang.t("Сырое опасно: пожарь."))
 		if float(f.days) < 100.0:
-			out.append("Хранится %s %s, сейчас %s." % [G.fmt(f.days).trim_suffix(",0"), G.plural(int(ceilf(f.days)), "день", "дня", "дней"), Food.note(st)])
+			out.append(Lang.t("Хранится %s %s, сейчас %s.") % [G.fmt(f.days).trim_suffix(",0"), G.plural(int(ceilf(f.days)), Lang.t("день"), Lang.t("дня"), Lang.t("дней")), Food.note(st)])
 	if d.has("heat"):
 		var h: Dictionary = d.heat[0]
-		out.append("В огне от %d° станет: %s." % [int(h.at), Items.title(h.to).to_lower()])
+		out.append(Lang.t("В огне от %d° станет: %s.") % [int(h.at), Lang.low(Items.title(h.to))])
 	if d.has("plant"):
-		out.append("Можно посеять.")
+		out.append(Lang.t("Можно посеять."))
 	if d.has("tree"):
-		out.append("Посади в землю - вырастет дерево.")
+		out.append(Lang.t("Посади в землю - вырастет дерево."))
 	if d.has("wear"):
-		out.append("Тепло %+d." % int(d.wear.warm) if d.wear.warm > 0 else "Спасает от жары.")
+		out.append(Lang.t("Тепло %+d.") % int(d.wear.warm) if d.wear.warm > 0 else Lang.t("Спасает от жары."))
 	if d.has("fuel") and not d.has("food"):
-		out.append("Горит %s." % Acts._span(d.fuel))
+		out.append(Lang.t("Горит %s.") % Acts._span(d.fuel))
 	if out.is_empty():
-		out.append("Пригодится в ремесле." if d.c in ["raw", "machine"] else "Ставится, где удобно.")
+		out.append(Lang.t("Пригодится в ремесле.") if d.c in ["raw", "machine"] else Lang.t("Ставится, где удобно."))
 	return " ".join(out)
 
 

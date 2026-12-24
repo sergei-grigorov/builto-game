@@ -16,9 +16,9 @@ func _ready() -> void:
 	p.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	top.add_child(Kit.label("Сделать из кучи", 22, Kit.IV, true))
+	top.add_child(Kit.label(Lang.t("Сделать из кучи"), 22, Kit.IV, true))
 	top.add_child(Kit.spacer())
-	var x := Kit.button("Закрыть", G.hud.close, true)
+	var x := Kit.button(Lang.t("Закрыть"), G.hud.close, true)
 	x.custom_minimum_size = Vector2(120, 42)
 	top.add_child(x)
 	for o in options:
@@ -48,7 +48,7 @@ func _row(o: Dictionary) -> Control:
 	w.alignment = BoxContainer.ALIGNMENT_CENTER
 	w.add_theme_constant_override("separation", 0)
 	h.add_child(w)
-	var name := str(o.n).trim_prefix("Сделать ").trim_prefix("Связать ")
+	var name := str(o.n).trim_prefix(Lang.t("Сделать ")).trim_prefix(Lang.t("Связать "))
 	w.add_child(Kit.label(name.left(1).to_upper() + name.substr(1), 19, Kit.BROWN, true))
 	w.add_child(Kit.label(o.no if o.no != "" else str(o.about), 15, Color("a02a14") if o.no != "" else Color(Kit.BROWN, 0.85)))
 	for n: Node in [w] + w.get_children():

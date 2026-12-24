@@ -217,10 +217,10 @@ static func note(v: Vehicle) -> String:
 			all[q.id] = int(all.get(q.id, 0)) + int(q.get("n", 1))
 	var a: Array[String] = []
 	for id: String in all:
-		a.append("%s %d" % [Items.title(id).to_lower(), all[id]])
+		a.append("%s %d" % [Lang.low(Items.title(id)), all[id]])
 	if boxes(v).is_empty():
-		return "Тары на борту нет: погрузи тюки, ящики и бочонки в трюм"
-	return "В трюме: " + (", ".join(a) if not a.is_empty() else "пусто")
+		return Lang.t("Тары на борту нет: погрузи тюки, ящики и бочонки в трюм")
+	return Lang.t("В трюме: ") + (", ".join(a) if not a.is_empty() else Lang.t("пусто"))
 
 
 ## Взять до n штук; возвращает, сколько не хватило.

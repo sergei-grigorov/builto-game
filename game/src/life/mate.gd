@@ -23,29 +23,29 @@ var shore := false  # сошёл на берег за припасами
 
 
 func label(q: Person) -> String:
-	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), "спутник"), Squad.JOBS.get(m.job, "")]
+	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), Lang.t("спутник")), Squad.JOBS.get(m.job, "")]
 	if s.sea:
-		t = Squad.ROLES[m.role] + (", на берегу за припасами" if shore else "")
+		t = Squad.ROLES[m.role] + (Lang.t(", на берегу за припасами") if shore else "")
 	if m.get("weak", false):
-		t += ", голоден"
+		t += Lang.t(", голоден")
 	elif str(m.get("lack", "")) != "":
-		t += ", кончилось: %s" % Items.title(m.lack).to_lower()
+		t += Lang.t(", кончилось: %s") % Lang.low(Items.title(m.lack))
 	if _rest > 0.0:
-		t = "отдыхает"
+		t = Lang.t("отдыхает")
 	if q.state == "sleep":
-		t = "спит"
+		t = Lang.t("спит")
 	return "%s, %s" % [m.name, t]
 
 
 func options(a: Acts, q: Person) -> bool:
-	a.list.append(Acts.act("Поручить", "@talk", "", 0.0, func() -> void: G.hud.open("squad", q)))
+	a.list.append(Acts.act(Lang.t("Поручить"), "@talk", "", 0.0, func() -> void: G.hud.open("squad", q)))
 	return true
 
 
 func hurt(q: Person, who: Node3D) -> void:
 	if who == G.player:
 		s.mates.erase(m)
-		G.say("%s бросает твой отряд" % m.name, "bad")
+		G.say(Lang.t("%s бросает твой отряд") % m.name, "bad")
 		q.village.pop = int(q.village.pop) + 1
 		leave = true
 
@@ -189,13 +189,13 @@ func _eat(q: Person) -> void:
 			G.player.bag.take(id, 1)
 			m.fed = G.sky.time
 			_rest = 9.0
-			G.say("%s берёт из рюкзака: %s" % [m.name, Items.title(id).to_lower()])
+			G.say(Lang.t("%s берёт из рюкзака: %s") % [m.name, Lang.low(Items.title(id))])
 			return
 	if not s.sea and G.sky.time - float(m.fed) > Squad.MEAL * 4.0:
-		G.say("%s уходит: в отряде нечего есть" % m.name, "bad")
+		G.say(Lang.t("%s уходит: в отряде нечего есть") % m.name, "bad")
 		s.dismiss(q)
 	elif G.rng.randf() < 0.002:
-		G.say("%s: я бы поел" % m.name)
+		G.say(Lang.t("%s: я бы поел") % m.name)
 
 
 ## Ночь: спят у костра рядом с игроком или у места работы.
@@ -368,11 +368,11 @@ func _common(q: Person, dt: float, can: Array) -> bool:
 					if bad == "":
 						ship.rig.refresh()
 						G.snd.any("creak", 3, ship.global_position, -6.0)
-						G.say("%s: %s - готово" % [m.name, str(e.name).to_lower()])
+						G.say(Lang.t("%s: %s - готово") % [m.name, Lang.low(e.name)])
 						return true
 					miss = bad if miss == "" else miss
 			s.task = ""
-			G.say("Оснастка закончена" if miss == "" else "Оснастку не закончить, %s" % miss, "ok" if miss == "" else "bad")
+			G.say(Lang.t("Оснастка закончена") if miss == "" else Lang.t("Оснастку не закончить, %s") % miss, "ok" if miss == "" else "bad")
 	return true
 
 
@@ -431,9 +431,9 @@ func _lookout(q: Person, dt: float) -> void:
 		for r: float in [120.0, 220.0, 340.0]:
 			var p := ship.global_position + d * r
 			if G.world.water_level(p.x, p.z) < -900.0:
-				if _said != "земля":
-					_said = "земля"
-					G.say("%s: земля %s!" % [m.name, "прямо по курсу" if absi(i - 4) < 2 else "справа" if i < 4 else "слева"], "ok")
+				if _said != Lang.t("земля"):
+					_said = Lang.t("земля")
+					G.say(Lang.t("%s: земля %s!") % [m.name, Lang.t("прямо по курсу") if absi(i - 4) < 2 else Lang.t("справа") if i < 4 else Lang.t("слева")], "ok")
 				return
 	_said = ""
 
@@ -681,7 +681,7 @@ func _tack(dt: float) -> float:
 	if _board_t < 0.0:
 		_board = signf(d + 0.01)
 		_board_t = 38.0
-		G.say("%s: ветер в лоб, идём галсами" % m.name)
+		G.say(Lang.t("%s: ветер в лоб, идём галсами") % m.name)
 	_board_t -= dt
 	if _board_t <= 0.0:
 		_board = -_board
@@ -786,7 +786,7 @@ func _plug() -> void:
 	ship.attach("plank", p.xf, p.size, p.data)
 	Yard.touch()
 	G.snd.at("nail", (p.xf as Transform3D).origin)
-	G.say("%s заделывает пробоину" % m.name, "ok")
+	G.say(Lang.t("%s заделывает пробоину") % m.name, "ok")
 
 
 ## Кок: сырое превращает в обед для всей команды.
@@ -804,12 +804,12 @@ func _cook(q: Person, dt: float) -> void:
 		if not Galley.cook(g, func(id: String) -> int: return Hold.count(ship, id) + s.count(id), func(id: String) -> void:
 				if not Hold.take(ship, id):
 					s.store[id] = s.count(id) - 1) and Galley.count(g) == 0 and G.rng.randf() < 0.12:
-			G.say("%s: готовить не из чего, %s" % [m.name, "нет дров" if int(g.data.fuel) <= 0 and Hold.food(ship) > 0 else "в тюках нет еды"], "bad")
+			G.say(Lang.t("%s: готовить не из чего, %s") % [m.name, Lang.t("нет дров") if int(g.data.fuel) <= 0 and Hold.food(ship) > 0 else Lang.t("в тюках нет еды")], "bad")
 		if mine and G.player.food < 45.0 and Galley.count(g) > 0 and G.rng.randf() < 0.3:
-			G.say("%s: обед готов, бери в кубрике" % m.name)
+			G.say(Lang.t("%s: обед готов, бери в кубрике") % m.name)
 		return
 	if G.rng.randf() < 0.05:
-		G.say("%s: поставь камбуз, тогда будет горячее" % m.name)
+		G.say(Lang.t("%s: поставь камбуз, тогда будет горячее") % m.name)
 
 
 ## Артиллерист заряжает и бьёт по приказу или по налётчикам на берегу.

@@ -51,15 +51,15 @@ func stop() -> void:
 func options(a: Acts) -> void:
 	match state:
 		"wait":
-			a.label = "Жди поклёвки"
-			a.list.append(Acts.act("Смотать", "rod", "", 0.0, stop))
+			a.label = Lang.t("Жди поклёвки")
+			a.list.append(Acts.act(Lang.t("Смотать"), "rod", "", 0.0, stop))
 		"bite":
-			a.label = "Клюёт!"
-			a.list.append(Acts.act("Подсекай!", "rod", "cast", 0.25, hook))
+			a.label = Lang.t("Клюёт!")
+			a.list.append(Acts.act(Lang.t("Подсекай!"), "rod", "cast", 0.25, hook))
 		"fight":
-			a.label = "Тяни, но не порви леску"
+			a.label = Lang.t("Тяни, но не порви леску")
 			a.bar = _tension
-			var q := Acts.act("Тянуть", _kind, "", 0.0, func() -> void: _pull = true)
+			var q := Acts.act(Lang.t("Тянуть"), _kind, "", 0.0, func() -> void: _pull = true)
 			q.pull = false
 			a.list.append(q)
 			_pull = a.held
@@ -95,7 +95,7 @@ func _process(dt: float) -> void:
 				Fx.splash(_pos, 0.3)
 			elif _pos.y < G.world.surface(_pos.x, _pos.z, _pos.y + 1.0):
 				stop()
-				G.say("Нужно забросить в воду")
+				G.say(Lang.t("Нужно забросить в воду"))
 				return
 		"wait", "bite":
 			_pos.y = G.water.level(_pos) + sin(Time.get_ticks_msec() * 0.003) * 0.015
@@ -105,7 +105,7 @@ func _process(dt: float) -> void:
 				if _t < 0.0:
 					state = "wait"
 					_t = _bite_time()
-					G.say("Сорвалась: подсекай быстрее")
+					G.say(Lang.t("Сорвалась: подсекай быстрее"))
 			elif _t < 0.0:
 				state = "bite"
 				_t = 1.5
@@ -132,19 +132,19 @@ func _process(dt: float) -> void:
 			if G.rng.randf() < dt * 3.0:
 				Fx.splash(_pos, 0.35)
 			if _tension >= 1.0:
-				G.say("Леска лопнула", "bad")
+				G.say(Lang.t("Леска лопнула"), "bad")
 				G.snd.ui("ui_no")
 				p.bag.wear_hand(6.0)
 				stop()
 				return
 			if _tension < -0.35:
-				G.say("Сорвалась: ослабил леску")
+				G.say(Lang.t("Сорвалась: ослабил леску"))
 				stop()
 				return
 			if _far < 2.0:
 				p.bag.gain({"id": _kind, "n": 1}, p.global_position)
 				p.bag.wear_hand()
-				G.say("Поймал: " + Items.title(_kind).to_lower(), "ok")
+				G.say(Lang.t("Поймал: ") + Lang.low(Items.title(_kind)), "ok")
 				G.snd.ui("ui_ok")
 				G.hud.tips.did("fish")
 				stop()

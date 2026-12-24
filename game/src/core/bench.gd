@@ -32,7 +32,7 @@ func _ready() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 20
 	add_child(_layer)
-	_label = Kit.label("Замер...", 17, Kit.IV, true)
+	_label = Kit.label(Lang.t("Замер..."), 17, Kit.IV, true)
 	_label.position = Vector2(40, 200)
 	_layer.add_child(_label)
 	Engine.max_fps = 0
@@ -46,36 +46,36 @@ func _ready() -> void:
 	_was_scale = get_viewport().scaling_3d_scale
 	get_viewport().scaling_3d_scale = 0.75
 	_steps = [
-		["как есть, 75%", func() -> Callable: return Callable()],
-		["чёткость 100%", func() -> Callable: return _scale(1.0)],
-		["чёткость 50%", func() -> Callable: return _scale(0.5)],
-		["без сглаживания", func() -> Callable:
+		[Lang.t("как есть, 75%"), func() -> Callable: return Callable()],
+		[Lang.t("чёткость 100%"), func() -> Callable: return _scale(1.0)],
+		[Lang.t("чёткость 50%"), func() -> Callable: return _scale(0.5)],
+		[Lang.t("без сглаживания"), func() -> Callable:
 			var was := get_viewport().msaa_3d
 			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 			return func() -> void: get_viewport().msaa_3d = was],
-		["без интерфейса", func() -> Callable: return _hide([G.hud.pad])],
-		["без теней", func() -> Callable:
+		[Lang.t("без интерфейса"), func() -> Callable: return _hide([G.hud.pad])],
+		[Lang.t("без теней"), func() -> Callable:
 			G.sky._shade.setup(false, 512)
 			return func() -> void: G.sky.apply_quality()],
-		["без рук", func() -> Callable: return _hide([G.player.hands])],
-		["без травы", func() -> Callable: return _hide(G.flora._grass.values())],
-		["без ближних деревьев", func() -> Callable: return _hide(_plants())],
-		["без дальнего леса", func() -> Callable: return _hide(G.flora._far.values())],
-		["без ближней земли", func() -> Callable: return _hide(_chunks())],
-		["без дальней земли", func() -> Callable: return _hide(G.terrain._tiles.values())],
-		["без воды", func() -> Callable: return _hide(_water())],
-		["без неба", func() -> Callable: return _hide([G.sky._dome])],
-		["земля одним цветом", func() -> Callable: return _flat(["turf", "terrain", "terrain_far:mid", "terrain_far:far"])],
-		["предметы одним цветом", func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "solid", "solid:skin", "person"])],
-		["совсем пусто", func() -> Callable: return _hide(G.flora._grass.values() + _plants() + G.flora._far.values() + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.hud.pad])],
-		["без расчётов игры", func() -> Callable:
+		[Lang.t("без рук"), func() -> Callable: return _hide([G.player.hands])],
+		[Lang.t("без травы"), func() -> Callable: return _hide(G.flora._grass.values())],
+		[Lang.t("без ближних деревьев"), func() -> Callable: return _hide(_plants())],
+		[Lang.t("без дальнего леса"), func() -> Callable: return _hide(G.flora._far.values())],
+		[Lang.t("без ближней земли"), func() -> Callable: return _hide(_chunks())],
+		[Lang.t("без дальней земли"), func() -> Callable: return _hide(G.terrain._tiles.values())],
+		[Lang.t("без воды"), func() -> Callable: return _hide(_water())],
+		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
+		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(["turf", "terrain", "terrain_far:mid", "terrain_far:far"])],
+		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "solid", "solid:skin", "person"])],
+		[Lang.t("совсем пусто"), func() -> Callable: return _hide(G.flora._grass.values() + _plants() + G.flora._far.values() + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.hud.pad])],
+		[Lang.t("без расчётов игры"), func() -> Callable:
 			var list: Array = [G.folk, G.fauna, G.build, G.flora, G.terrain, G.water, G.fires, G.player, G.loose, G.hud, G.snd]
 			for n: Node in list:
 				n.process_mode = Node.PROCESS_MODE_DISABLED
 			return func() -> void:
 				for n: Node in list:
 					n.process_mode = Node.PROCESS_MODE_INHERIT],
-		["снова как есть", func() -> Callable: return Callable()],
+		[Lang.t("снова как есть"), func() -> Callable: return Callable()],
 	]
 
 
@@ -161,7 +161,7 @@ func _process(dt: float) -> void:
 		var ms := (_t - SETTLE) * 1000.0 / maxi(1, _n)
 		if _i == 0:
 			_base = ms
-		_rows.append("%s: %.1f мс (%+.1f), видеочип %.1f, расчёты %.1f, вывод %.1f" % [_steps[_i][0], ms, ms - _base, _gpu / maxi(1, _n), _logic / maxi(1, _n) / 1000.0, _draw / maxi(1, _n) / 1000.0])
+		_rows.append(Lang.t("%s: %.1f мс (%+.1f), видеочип %.1f, расчёты %.1f, вывод %.1f") % [_steps[_i][0], ms, ms - _base, _gpu / maxi(1, _n), _logic / maxi(1, _n) / 1000.0, _draw / maxi(1, _n) / 1000.0])
 		if _undo.is_valid():
 			_undo.call()
 	_i += 1
@@ -173,14 +173,14 @@ func _process(dt: float) -> void:
 	if _i >= _steps.size():
 		_finish()
 		return
-	_label.text = "Замер %d из %d: %s. Не трогай экран" % [_i + 1, _steps.size(), _steps[_i][0]]
+	_label.text = Lang.t("Замер %d из %d: %s. Не трогай экран") % [_i + 1, _steps.size(), _steps[_i][0]]
 	_undo = _steps[_i][1].call()
 
 
 func _finish() -> void:
 	set_process(false)
 	var win := DisplayServer.window_get_size()
-	var text := "Замер Builto %s, %s, %dx%d, качество %d, вызовов %d, треугольников %d тыс.\n" % [ProjectSettings.get_setting("application/config/version"), RenderingServer.get_video_adapter_name(), win.x, win.y, int(G.opt.quality), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
+	var text := Lang.t("Замер Builto %s, %s, %dx%d, качество %d, вызовов %d, треугольников %d тыс.\n") % [ProjectSettings.get_setting("application/config/version"), RenderingServer.get_video_adapter_name(), win.x, win.y, int(G.opt.quality), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
 	text += "\n".join(_rows)
 	print(text)
 	DisplayServer.clipboard_set(text)
@@ -195,6 +195,6 @@ func _finish() -> void:
 	var v := VBoxContainer.new()
 	p.add_child(v)
 	_label.visible = false
-	var l := Kit.label(text + "\nИтог скопирован: вставь его в чат. Или пришли снимок экрана.", 13)
+	var l := Kit.label(text + Lang.t("\nИтог скопирован: вставь его в чат. Или пришли снимок экрана."), 13)
 	v.add_child(l)
-	v.add_child(Kit.button("Закрыть", queue_free, true))
+	v.add_child(Kit.button(Lang.t("Закрыть"), queue_free, true))

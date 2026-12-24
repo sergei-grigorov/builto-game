@@ -639,7 +639,7 @@ func tide_in() -> void:
 			gone.erase(id)
 			rebuild_at(_tide[id])
 	if not _tide.is_empty():
-		G.say("Шторм нанёс на берег ракушек, камней и палок")
+		G.say(Lang.t("Шторм нанёс на берег ракушек, камней и палок"))
 	_tide.clear()
 
 
@@ -920,7 +920,7 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 		if _seg(q.global_position, base, base + line * L) < 0.8:
 			q.hurt(70.0, base, null)
 	if _seg(G.player.global_position, base + line * 1.2, base + line * L) < 0.8:
-		G.player.hurt(38.0, "придавило деревом")
+		G.player.hurt(38.0, Lang.t("придавило деревом"))
 	if float(d.len) > 0.0:
 		var ln: float = snappedf(float(d.len) * it.s, 0.1)
 		# Бревно ложится по склону: оба конца над землёй.

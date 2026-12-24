@@ -96,7 +96,7 @@ func gain(st: Dictionary, at := Vector3.INF) -> void:
 	if st.n > 0:
 		var p := at if at != Vector3.INF else G.player.eye() + G.player.look() * 0.8
 		G.loose.drop(st, p + Vector3(0, 0.3, 0))
-		G.say("Рюкзак полон", "bad")
+		G.say(Lang.t("Рюкзак полон"), "bad")
 	if was > st.n:
 		G.hud.got(st.id, was - int(st.n))
 		G.game.learn_item(st.id)
@@ -215,7 +215,7 @@ func wear_hand(k := 1.0) -> void:
 		return
 	s.d = float(s.get("d", d.dur)) - k
 	if s.d <= 0.0:
-		G.say(Items.title(s.id) + ": сломалось", "bad")
+		G.say(Items.title(s.id) + Lang.t(": сломалось"), "bad")
 		G.snd.ui("crack")
 		slots[sel] = {}
 	touch()

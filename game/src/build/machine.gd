@@ -3,7 +3,7 @@ extends Node3D
 ## Механизмы на верёвках и блоках: подъёмная платформа, решётка ворот, подъёмный мост, канатная дорога, ворот и шлюпбалки.
 ## Стоячая часть - обычная деталь постройки, а ходит этот узел: платформа, решётка, настил, люлька или шлюпка на талях.
 
-const KINDS: Dictionary = {
+static var KINDS: Dictionary = Lang.deep({
 	"mech_lift": {"name": "Подъёмная платформа", "size": Vector3(2.8, 0.3, 2.8), "h": 4.0, "most": 16.0, "step": 2.0, "need": {"log": 2, "rope": 1}, "speed": 1.1},
 	"mech_gate": {"name": "Решётка ворот", "size": Vector3(3.6, 0.3, 0.5), "h": 3.0, "most": 3.0, "step": 0.0, "need": {}, "speed": 0.8},
 	"mech_bridge": {"name": "Подъёмный мост", "size": Vector3(3.0, 0.3, 0.6), "h": 4.0, "most": 10.0, "step": 1.0, "need": {"plank": 3, "rope": 1}, "speed": 0.35},
@@ -13,7 +13,7 @@ const KINDS: Dictionary = {
 	"anchor_wood": {"name": "Деревянный якорь", "size": Vector3(1.2, 0.3, 0.3), "h": 1.0, "most": 1.0, "step": 0.0, "need": {}, "speed": 3.0, "hold": 24000.0},
 	"anchor": {"name": "Железный якорь", "size": Vector3(1.2, 0.3, 0.3), "h": 1.0, "most": 1.0, "step": 0.0, "need": {}, "speed": 3.0, "hold": 90000.0},
 	"davit": {"name": "Подъёмник для шлюпки", "size": Vector3(3.4, 0.3, 0.3), "h": 2.7, "most": 2.7, "step": 0.0, "need": {}, "speed": 0.5},
-}
+})
 const WOOD := Color(0.66, 0.47, 0.29)
 const FAR := 160.0  # самый длинный пролёт канатной дороги
 
@@ -61,25 +61,25 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float) ->
 	var s := Yard.ship_of(t)
 	var bad := ""
 	if (hit.normal as Vector3).y < 0.7:
-		bad = "Ставят на ровное место"
+		bad = Lang.t("Ставят на ровное место")
 	elif s and st.id != "mech_winch":
-		bad = "Это для берега, на судне для груза есть рея с блоками"
-	var why: String = {"mech_lift": "Поднимает людей и груз. Потом можно надстроить выше", "mech_gate": "Поставь в проём стены: решётка ходит вверх и вниз", "mech_bridge": "Настил ложится туда, куда смотришь. Можно удлинить", "mech_rope": "Поставь две опоры и протяни канат от одной к другой", "mech_winch": "Подтащит канатом бревно, валун или лодку"}[st.id]
+		bad = Lang.t("Это для берега, на судне для груза есть рея с блоками")
+	var why: String = {"mech_lift": Lang.t("Поднимает людей и груз. Потом можно надстроить выше"), "mech_gate": Lang.t("Поставь в проём стены: решётка ходит вверх и вниз"), "mech_bridge": Lang.t("Настил ложится туда, куда смотришь. Можно удлинить"), "mech_rope": Lang.t("Поставь две опоры и протяни канат от одной к другой"), "mech_winch": Lang.t("Подтащит канатом бревно, валун или лодку")}[st.id]
 	return {"yard": true, "xf": Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, 0.15, 0)), "size": q.size, "data": {"form": "mech", "keel": s.rid if s else 0, "kind": st.id, "h": q.h, "k": 0.0}, "bad": bad, "target": t, "cost": 1, "why": why}
 
 
 ## Шлюпбалки встают на верх борта: две стойки, между ними висит шлюпка.
 static func _plan_davit(hit: Dictionary, t: Build.Piece, id := "davit") -> Dictionary:
 	var s := Yard.ship_of(t)
-	var out := {"yard": true, "xf": Transform3D(Basis.IDENTITY, hit.position), "size": KINDS[id].size, "data": {"form": "mech", "keel": s.rid if s else 0, "kind": id, "h": KINDS[id].h, "k": 0.0}, "bad": "", "target": t, "cost": 1, "why": "Стоит на палубе у борта: поднимает шлюпку из воды и, задирая стрелы, ставит на палубу" if id == "davit" else "Висит на балке у борта, лучше ближе к носу. По приказу уходит на дно на канате"}
+	var out := {"yard": true, "xf": Transform3D(Basis.IDENTITY, hit.position), "size": KINDS[id].size, "data": {"form": "mech", "keel": s.rid if s else 0, "kind": id, "h": KINDS[id].h, "k": 0.0}, "bad": "", "target": t, "cost": 1, "why": Lang.t("Стоит на палубе у борта: поднимает шлюпку из воды и, задирая стрелы, ставит на палубу") if id == "davit" else Lang.t("Висит на балке у борта, лучше ближе к носу. По приказу уходит на дно на канате")}
 	if s == null or s.ribs.size() < 3:
-		out.bad = "%s: место на борту судна" % KINDS[id].name
+		out.bad = Lang.t("%s: место на борту судна") % KINDS[id].name
 		return out
 	var o: Vector3 = s.xf.affine_inverse() * (hit.position as Vector3)
 	var side := 1.0 if o.z >= 0.0 else -1.0
 	var top := edge(s.host.parts if s.host else Balcony._all(s), s, o.x, side)
 	if top.y == -INF:
-		out.bad = "Сначала обшей борт"
+		out.bad = Lang.t("Сначала обшей борт")
 		return out
 	if id == "davit":
 		# Ставят на палубу у борта: стойки достают до настила.
@@ -94,7 +94,7 @@ static func _plan_davit(hit: Dictionary, t: Build.Piece, id := "davit") -> Dicti
 				bd = d
 				deck = w.y + 0.05
 		if bd > 90.0:
-			out.bad = "Сначала настели палубу"
+			out.bad = Lang.t("Сначала настели палубу")
 			return out
 		out.data.foot = snappedf(clampf(top.y - deck, 0.15, 2.4), 0.01)
 	else:
@@ -606,7 +606,7 @@ func _physics_process(dt: float) -> void:
 	var was := _body.global_transform
 	if kind == "mech_gate" and to < t and _blocked():
 		want = -1.0
-		G.say("Под решёткой кто-то стоит", "bad")
+		G.say(Lang.t("Под решёткой кто-то стоит"), "bad")
 		return
 	piece.data.k = to
 	_place()
@@ -735,7 +735,7 @@ func _let_go() -> void:
 	b.moored = true
 	b.linear_velocity = ship().linear_velocity
 	_strings()
-	G.say("Шлюпка на воде. Трап спустит тебя к ней", "ok")
+	G.say(Lang.t("Шлюпка на воде. Трап спустит тебя к ней"), "ok")
 
 
 ## Ближайшая шлюпка под балками.
@@ -781,15 +781,15 @@ static func options(a: Acts, q: Build.Piece) -> void:
 	a.label = KINDS[kind].name
 	match kind:
 		"mech_lift":
-			a.label += "\nВысота %d м" % int(m.h())
-			m._go(a, "Вверх", "Вниз")
-			m._extend(a, "Надстроить на 2 м")
+			a.label += Lang.t("\nВысота %d м") % int(m.h())
+			m._go(a, Lang.t("Вверх"), Lang.t("Вниз"))
+			m._extend(a, Lang.t("Надстроить на 2 м"))
 		"mech_gate":
-			m._go(a, "Поднять решётку", "Опустить решётку")
+			m._go(a, Lang.t("Поднять решётку"), Lang.t("Опустить решётку"))
 		"mech_bridge":
-			a.label += "\nДлина %d м" % int(m.h())
-			m._go(a, "Поднять мост", "Опустить мост")
-			m._extend(a, "Удлинить на метр")
+			a.label += Lang.t("\nДлина %d м") % int(m.h())
+			m._go(a, Lang.t("Поднять мост"), Lang.t("Опустить мост"))
+			m._extend(a, Lang.t("Удлинить на метр"))
 		"mech_rope":
 			m._o_rope(a)
 		"mech_winch":
@@ -799,8 +799,8 @@ static func options(a: Acts, q: Build.Piece) -> void:
 		"anchor", "anchor_wood", "anchor_stone":
 			var v := m.ship()
 			if v:
-				a.label += "\nКанат вытравлен на %d м" % int(m._low) if m._low > 1.0 else ("\nДержит судно" if grip(v) >= 1.0 else "\nСудну тяжёл: в ветер поползёт, нужен ещё якорь")
-				a.list.append(Acts.act("Поднять якорь" if v.moored else "Отдать якорь", "anchor", "saw", 0.6, func() -> void:
+				a.label += Lang.t("\nКанат вытравлен на %d м") % int(m._low) if m._low > 1.0 else (Lang.t("\nДержит судно") if grip(v) >= 1.0 else Lang.t("\nСудну тяжёл: в ветер поползёт, нужен ещё якорь"))
+				a.list.append(Acts.act(Lang.t("Поднять якорь") if v.moored else Lang.t("Отдать якорь"), "anchor", "saw", 0.6, func() -> void:
 					v.moored = not v.moored
 					if v.moored:
 						v.driven = false))
@@ -808,7 +808,7 @@ static func options(a: Acts, q: Build.Piece) -> void:
 
 func _go(a: Acts, up: String, down: String) -> void:
 	if want >= 0.0:
-		a.list.append(Acts.act("Стой", "@wait", "", 0.0, func() -> void: want = -1.0))
+		a.list.append(Acts.act(Lang.t("Стой"), "@wait", "", 0.0, func() -> void: want = -1.0))
 		return
 	if k() < 0.999:
 		a.list.append(Acts.act(up, "@up", "", 0.0, func() -> void: want = 1.0))
@@ -826,7 +826,7 @@ func _extend(a: Acts, n: String) -> void:
 	if a.hand_id() in need:
 		a.list.append(Acts.act(n, a.hand_id(), "put", 1.0, func() -> void:
 			if not bad.is_empty():
-				G.say("Нужно: " + ", ".join(need.keys().map(func(id: String) -> String: return "%s %d" % [Items.title(id).to_lower(), int(need[id])])), "bad")
+				G.say(Lang.t("Нужно: ") + ", ".join(need.keys().map(func(id: String) -> String: return "%s %d" % [Lang.low(Items.title(id)), int(need[id])])), "bad")
 				return
 			for id: String in need:
 				bag.spend(id, int(need[id]))
@@ -858,46 +858,46 @@ func _o_rope(a: Acts) -> void:
 	if o == null:
 		var t := _towers()
 		if t == null:
-			a.label += "\nПоставь вторую опору не дальше %d м" % int(FAR)
+			a.label += Lang.t("\nПоставь вторую опору не дальше %d м") % int(FAR)
 			return
 		var far := t.xf.origin.distance_to(global_position)
 		var need := ceili(far / 6.0)
-		a.label += "\nДругая опора в %d м" % int(far)
-		a.list.append(Acts.act("Протянуть канат", "rope", "put", 2.0, func() -> void:
+		a.label += Lang.t("\nДругая опора в %d м") % int(far)
+		a.list.append(Acts.act(Lang.t("Протянуть канат"), "rope", "put", 2.0, func() -> void:
 			var c := curve(global_transform * Vector3(1.25, h() + 0.5, 0), t.xf * Vector3(1.25, float(t.data.h) + 0.5, 0))
 			for p in c:
 				if G.world.top(p.x, p.z) > p.y - 2.5:
-					G.say("Канат пройдёт сквозь холм: поставь опоры выше", "bad")
+					G.say(Lang.t("Канат пройдёт сквозь холм: поставь опоры выше"), "bad")
 					return
 			if not G.player.bag.spend("rope", need):
-				G.say("Нужно верёвок: %d" % need, "bad")
+				G.say(Lang.t("Нужно верёвок: %d") % need, "bad")
 				return
 			piece.data.to = t.id
 			t.data.from = piece.id
 			piece.data.k = 0.0
 			_sag = []
 			_place(true)
-			G.say("Дорога готова. Садись в люльку или клади в неё груз", "ok")))
+			G.say(Lang.t("Дорога готова. Садись в люльку или клади в неё груз"), "ok")))
 		return
 	if main.want >= 0.0:
-		a.list.append(Acts.act("Стой", "@wait", "", 0.0, func() -> void: main.want = -1.0))
+		a.list.append(Acts.act(Lang.t("Стой"), "@wait", "", 0.0, func() -> void: main.want = -1.0))
 		return
 	# В люльке - ехать, у опоры - ехать или подозвать.
 	var riding := main._body.to_local(G.player.global_position).length() < 1.3
 	var here := 0.0 if main == self else 1.0
 	if riding or absf(main.k() - here) < 0.02:
-		a.list.append(Acts.act("Поехали" if riding else "Отправить люльку", "@forward" if riding else "rope", "", 0.0, func() -> void: main.want = 0.0 if main.k() > 0.5 else 1.0))
+		a.list.append(Acts.act(Lang.t("Поехали") if riding else Lang.t("Отправить люльку"), "@forward" if riding else "rope", "", 0.0, func() -> void: main.want = 0.0 if main.k() > 0.5 else 1.0))
 	else:
-		a.list.append(Acts.act("Подозвать люльку", "rope", "", 0.0, func() -> void: main.want = here))
+		a.list.append(Acts.act(Lang.t("Подозвать люльку"), "rope", "", 0.0, func() -> void: main.want = here))
 
 
 func _o_winch(a: Acts) -> void:
 	if is_instance_valid(_load):
 		var far := _load.global_position.distance_to(global_position)
-		a.label += "\nКанат заведён, до груза %d м" % int(far)
+		a.label += Lang.t("\nКанат заведён, до груза %d м") % int(far)
 		if far > 2.2:
-			a.list.append(Acts.act("Крутить ворот", "rope", "saw", 0.5, _reel, true))
-		a.list.append(Acts.act("Отцепить", "@away", "", 0.0, func() -> void:
+			a.list.append(Acts.act(Lang.t("Крутить ворот"), "rope", "saw", 0.5, _reel, true))
+		a.list.append(Acts.act(Lang.t("Отцепить"), "@away", "", 0.0, func() -> void:
 			_load = null
 			_strings()))
 		return
@@ -912,10 +912,10 @@ func _o_winch(a: Acts) -> void:
 			seen.append(v)
 	seen.sort_custom(func(x: Node3D, y: Node3D) -> bool: return x.global_position.distance_to(global_position) < y.global_position.distance_to(global_position))
 	if seen.is_empty():
-		a.label += "\nВ 30 метрах нечего тянуть"
+		a.label += Lang.t("\nВ 30 метрах нечего тянуть")
 	for n: Node3D in seen.slice(0, 3):
-		var what: String = "Судно" if n is Vehicle else Items.title(str((n as LooseItem).st.id))
-		a.list.append(Acts.act("Завести на: %s, %d м" % [what.to_lower(), int(n.global_position.distance_to(global_position))], "rope", "put", 0.6, func() -> void:
+		var what: String = Lang.t("Судно") if n is Vehicle else Items.title(str((n as LooseItem).st.id))
+		a.list.append(Acts.act(Lang.t("Завести на: %s, %d м") % [Lang.low(what), int(n.global_position.distance_to(global_position))], "rope", "put", 0.6, func() -> void:
 			_load = n
 			_strings()))
 
@@ -944,17 +944,17 @@ func _o_davit(a: Acts) -> void:
 	if _boat == null:
 		var b := _near_boat()
 		if b == null:
-			a.label += "\nПодведи шлюпку к борту и подвесь её на тали"
+			a.label += Lang.t("\nПодведи шлюпку к борту и подвесь её на тали")
 			return
-		a.list.append(Acts.act("Подвесить шлюпку", "rope", "put", 1.0, func() -> void: hang_boat(b)))
+		a.list.append(Acts.act(Lang.t("Подвесить шлюпку"), "rope", "put", 1.0, func() -> void: hang_boat(b)))
 		return
 	var t := k()
-	a.label += "\n" + ("Шлюпка на палубе" if t < 0.02 else "Шлюпка на талях: поднята на %d%%" % int((1.0 - t) * 100.0))
+	a.label += "\n" + (Lang.t("Шлюпка на палубе") if t < 0.02 else Lang.t("Шлюпка на талях: поднята на %d%%") % int((1.0 - t) * 100.0))
 	if t > 0.02:
-		a.list.append(Acts.act("Поднимать на борт", "@up", "saw", 0.4, func() -> void:
+		a.list.append(Acts.act(Lang.t("Поднимать на борт"), "@up", "saw", 0.4, func() -> void:
 			G.player.acts._tire(0.6)
 			lower(-0.09), true))
-	a.list.append(Acts.act("Спускать на воду", "@down", "saw", 0.35, func() -> void: lower(0.12), true))
+	a.list.append(Acts.act(Lang.t("Спускать на воду"), "@down", "saw", 0.35, func() -> void: lower(0.12), true))
 
 
 ## Маленькая модель для рук и значка.

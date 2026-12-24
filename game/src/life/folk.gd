@@ -4,9 +4,9 @@ extends Node3D
 
 const CELL := 380.0
 const GROWN := 3.0  # за сколько дней ребёнок вырастает
-const NAMES_M: Array[String] = ["Мирон", "Остап", "Лука", "Тихон", "Савва", "Богдан", "Аким", "Ждан", "Рустам", "Амар", "Тао", "Кито", "Юрий", "Гаврила", "Ларс", "Омар"]
-const NAMES_F: Array[String] = ["Агата", "Злата", "Марфа", "Устинья", "Лада", "Дарина", "Аиша", "Лейла", "Мэй", "Найя", "Ульяна", "Веста", "Ингрид", "Зоя", "Амина", "Тамара"]
-const PLACES: Array[String] = ["Берёзовка", "Каменка", "Заречье", "Высокий Яр", "Липки", "Ольховка", "Тихая Заводь", "Семь Сосен", "Глинище", "Ветреная", "Медвежий Угол", "Соляной Брод", "Песчанка", "Рассвет", "Дальняя", "Подгорье", "Синий Мыс", "Кедровка", "Луговая", "Старая Пристань"]
+static var NAMES_M: Array[String] = Lang.list(["Мирон", "Остап", "Лука", "Тихон", "Савва", "Богдан", "Аким", "Ждан", "Рустам", "Амар", "Тао", "Кито", "Юрий", "Гаврила", "Ларс", "Омар"])
+static var NAMES_F: Array[String] = Lang.list(["Агата", "Злата", "Марфа", "Устинья", "Лада", "Дарина", "Аиша", "Лейла", "Мэй", "Найя", "Ульяна", "Веста", "Ингрид", "Зоя", "Амина", "Тамара"])
+static var PLACES: Array[String] = Lang.list(["Берёзовка", "Каменка", "Заречье", "Высокий Яр", "Липки", "Ольховка", "Тихая Заводь", "Семь Сосен", "Глинище", "Ветреная", "Медвежий Угол", "Соляной Брод", "Песчанка", "Рассвет", "Дальняя", "Подгорье", "Синий Мыс", "Кедровка", "Луговая", "Старая Пристань"])
 const STYLE: Dictionary = {
 	"wood": {"wall": "log", "roof": "thatch", "cloth": [Color("b04a3a"), Color("d8c9a4"), Color("5c7048"), Color("46627e"), Color("8a6a4a")], "skin": Color(1.0, 0.97, 0.94), "crop": ["wheat", "cabbage", "carrot"], "sell": ["plank", "log", "honey", "hide", "bread", "rope"], "buy": ["ingot_iron", "salt", "glass"], "pet": "sheep"},
 	"stone": {"wall": "block", "roof": "tiles", "cloth": [Color("6c5a8a"), Color("c7b288"), Color("7a3f3a"), Color("4d5a66"), Color("9a8a5a")], "skin": Color(0.97, 0.90, 0.84), "crop": ["wheat", "potato", "flax"], "sell": ["block", "coal", "ore_iron", "cheese", "wool", "mortar"], "buy": ["plank", "meat_smoked", "cloth"], "pet": "goat"},
@@ -15,7 +15,7 @@ const STYLE: Dictionary = {
 	"tent": {"wall": "tent", "roof": "", "cloth": [Color("8a6a4c"), Color("c9b08a"), Color("6a5444"), Color("a4553a"), Color("d8d0c0")], "skin": Color(0.90, 0.76, 0.64), "crop": ["cabbage"], "sell": ["hide", "coat_fur", "meat_smoked", "bone", "fat", "hat_fur"], "buy": ["firewood", "grain", "tea"], "pet": "dog"},
 }
 const PRICE: Dictionary = {"shell": 1, "beads": 12, "log": 4, "plank": 1, "hide": 5, "leather": 9, "honey": 8, "bread": 5, "rope": 2, "salt": 4, "glass": 7, "block": 2, "coal": 3, "ore_iron": 6, "ore_copper": 4, "ore_tin": 5, "ore_gold": 22, "cheese": 9, "wool": 4, "mortar": 2, "cloth": 9, "adobe": 1, "brick": 1, "cotton": 3, "melon": 5, "sand": 1, "pot": 4, "bamboo": 1, "rice": 2, "tea": 4, "banana": 2, "medicine": 30, "coat_fur": 60, "hat_fur": 18, "bone": 2, "fat": 3, "firewood": 1, "grain": 1, "ingot_iron": 14, "ingot_copper": 9, "ingot_bronze": 13, "ingot_tin": 9, "ingot_steel": 34, "ingot_gold": 60, "crystal": 18, "map": 15, "book": 14, "lantern": 34, "musket": 190, "gunpowder": 5, "bullet": 1, "arrow": 1, "bow": 20, "compass": 40, "spyglass": 60, "saddle": 48, "nails": 1, "stick": 0, "stone": 0, "dirt": 0, "fiber": 0, "gravel": 0, "clay": 1, "feather": 1, "meat": 4, "meat_cooked": 6, "meat_smoked": 6, "fish_smoked": 6, "bucket_water": 3, "window": 20, "door": 9, "brick_raw": 0, "berries": 1, "coin": 1}
-const KNOW: Dictionary = {"brick": "обжигать кирпич", "glass": "делать окна со стеклом", "iron": "плавить железо", "ship": "строить корабли", "tiles": "крыть черепицей", "lamp": "делать фонари"}
+static var KNOW: Dictionary = Lang.deep({"brick": "обжигать кирпич", "glass": "делать окна со стеклом", "iron": "плавить железо", "ship": "строить корабли", "tiles": "крыть черепицей", "lamp": "делать фонари"})
 
 var villages: Dictionary = {}  # "x,z" -> данные
 var people: Array[Person] = []
@@ -121,7 +121,7 @@ func site(c: Vector2i, second := false) -> Dictionary:
 	if near and G.flat(v.p).length() > 1500.0 and _islet(v.p):
 		# Дикий остров: люди живут просто и ничего не слышали о большой земле, пока не подсмотрят у игрока.
 		v.wild = true
-		v.name = ["Остров Рифов", "Остров Черепах", "Остров Пальм", "Остров Ветров", "Дымный остров", "Остров Раковин", "Остров Туманов", "Акулий остров"][r.randi() % 8]
+		v.name = [Lang.t("Остров Рифов"), Lang.t("Остров Черепах"), Lang.t("Остров Пальм"), Lang.t("Остров Ветров"), Lang.t("Дымный остров"), Lang.t("Остров Раковин"), Lang.t("Остров Туманов"), Lang.t("Акулий остров")][r.randi() % 8]
 		v.style = "stilt" if best.b in [7, 8, 6, 1] else "tent"
 		v.pop = 4 + r.randi() % 4
 	villages[k] = v
@@ -226,7 +226,7 @@ func _process(dt: float) -> void:
 			_leave(v)
 		if d < 40.0 and not v.seen:
 			v.seen = true
-			G.say("%s: здесь живут люди" % v.name, "ok")
+			G.say(Lang.t("%s: здесь живут люди") % v.name, "ok")
 			G.snd.ui("learn")
 			G.hud.tips.did("village")
 	for k: String in _live:
@@ -310,7 +310,7 @@ func _grow(v: Dictionary) -> void:
 		if v.get("crew") and not (v.queue as Array).is_empty():
 			(v.crew as Crew).begin(v.done[-1])
 		if not (v.queue as Array).is_empty() and _live.has(v.id):
-			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку", "sailboat": "парусник", "dinghy": "шлюпку", "sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "annex": "пристройку к дому", "rebuild": "новый дом на месте старого", "market": "рынок", "hall": "ратушу", "wall": "ограду вокруг города"}.get(v.done[-1], "что-то")])
+			G.say(Lang.t("%s: начали строить %s") % [v.name, {"house": Lang.t("дом"), "rich": Lang.t("новый дом"), "field": Lang.t("огород"), "well": Lang.t("колодец"), "pen": Lang.t("загон"), "smith": Lang.t("кузницу"), "craft": Lang.t("мастерскую"), "tower": Lang.t("вышку"), "pier": Lang.t("пристань"), "boat": Lang.t("лодку"), "sailboat": Lang.t("парусник"), "dinghy": Lang.t("шлюпку"), "sloop": Lang.t("шлюп"), "cutter": Lang.t("тендер"), "ketch": Lang.t("кеч"), "brig": Lang.t("бриг"), "annex": Lang.t("пристройку к дому"), "rebuild": Lang.t("новый дом на месте старого"), "market": Lang.t("рынок"), "hall": Lang.t("ратушу"), "wall": Lang.t("ограду вокруг города")}.get(v.done[-1], Lang.t("что-то"))])
 	if v.stock_day != G.sky.day():
 		_restock(v)
 	var fires := 0
@@ -372,7 +372,7 @@ func _ruins(v: Dictionary) -> void:
 				q._get_up()
 				if q.state == "sleep":
 					q.state = "idle"
-		G.say("%s: семья осталась без дома. Пока живут в %s, развалины разберут и построят новый" % [v.name, "гамаках" if r.kind == "hammock" else "шалаше"], "bad")
+		G.say(Lang.t("%s: семья осталась без дома. Пока живут в %s, развалины разберут и построят новый") % [v.name, Lang.t("гамаках") if r.kind == "hammock" else Lang.t("шалаше")], "bad")
 		return
 
 
@@ -432,7 +432,7 @@ func _moved_in(v: Dictionary) -> void:
 			q.home = G.vec(v.plots[i]) + Vector3(0, 0.4, 0)
 			q._get_up()
 	if _live.has(v.id):
-		G.say("%s: новый дом готов, семья въехала" % v.name, "ok")
+		G.say(Lang.t("%s: новый дом готов, семья въехала") % v.name, "ok")
 
 
 func _close(v: Dictionary) -> void:
@@ -464,7 +464,7 @@ func _kin(v: Dictionary, dt: float) -> void:
 			v.pop = int(v.pop) + 1
 			_forget(v)
 			if _live.has(v.id):
-				G.say("%s: ещё один ребёнок вырос" % v.name)
+				G.say(Lang.t("%s: ещё один ребёнок вырос") % v.name)
 	if int(v.pop) + kids.size() < mini(homes(v) * 3, 26) and int(v.pop) > 1:
 		# Чем больше пустых домов, тем охотнее заводят детей, а в совсем просторную деревню перебираются и чужие семьи.
 		var free := mini(homes(v) * 3, 26) - int(v.pop) - kids.size()
@@ -475,13 +475,13 @@ func _kin(v: Dictionary, dt: float) -> void:
 				v.moved = 0.0
 				v.pop = int(v.pop) + 2
 				if _live.has(v.id):
-					G.say("%s: в пустой дом въехала семья" % v.name, "ok")
+					G.say(Lang.t("%s: в пустой дом въехала семья") % v.name, "ok")
 					_people(v)
 		if float(v.cradle) > 0.9:
 			v.cradle = 0.0
 			kids.append(G.sky.time)
 			if _live.has(v.id):
-				G.say("%s: родился ребёнок" % v.name, "ok")
+				G.say(Lang.t("%s: родился ребёнок") % v.name, "ok")
 				_people(v)
 
 
@@ -585,7 +585,7 @@ func _town(v: Dictionary, i: int) -> String:
 		return ""
 	if not v.get("town", false):
 		v.town = true
-		G.say("%s разрослась: теперь это город" % v.name, "ok")
+		G.say(Lang.t("%s разрослась: теперь это город") % v.name, "ok")
 	var k := TOWN[i]
 	if k in ["annex", "rebuild"] and (v.style in ["tent", "stilt"] or _old_house(v, k) < 0):
 		k = "house" if v.style in ["tent", "stilt"] else "rich"
@@ -1106,7 +1106,7 @@ func launch(v: Dictionary, seen: bool) -> void:
 		G.snd.any("creak", 3, ship.global_position, 4.0)
 		G.snd.at("crack", ship.global_position, 1.0)
 		if G.player.global_position.distance_to(c) < 70.0:
-			G.say("%s: %s на воду!" % [v.name, {"boat": "спускают лодку", "sailboat": "спускают парусник", "dinghy": "спускают шлюпку", "sloop": "спускают шлюп", "cutter": "спускают тендер", "ketch": "спускают кеч", "brig": "спускают бриг"}.get(v.done[-1], "спускают судно")], "ok")
+			G.say(Lang.t("%s: %s на воду!") % [v.name, {"boat": Lang.t("спускают лодку"), "sailboat": Lang.t("спускают парусник"), "dinghy": Lang.t("спускают шлюпку"), "sloop": Lang.t("спускают шлюп"), "cutter": Lang.t("спускают тендер"), "ketch": Lang.t("спускают кеч"), "brig": Lang.t("спускают бриг")}.get(v.done[-1], Lang.t("спускают судно"))], "ok")
 	else:
 		ship.global_position = spot
 		ship.moored = true
@@ -1328,7 +1328,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 	var k := "ship" if kind == "ship" else lesson(item)
 	if k != "" and not v.knows.has(k):
 		teach(v, k)
-		G.say("%s: жители подсмотрели, как %s" % [v.name, KNOW[k]], "ok")
+		G.say(Lang.t("%s: жители подсмотрели, как %s") % [v.name, KNOW[k]], "ok")
 
 
 func save() -> Dictionary:

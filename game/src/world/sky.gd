@@ -4,7 +4,7 @@ extends Node3D
 
 const DAY := 1200.0
 const SEASON_DAYS := 7
-const SEASONS: Array[String] = ["Весна", "Лето", "Осень", "Зима"]
+static var SEASONS: Array[String] = Lang.list(["Весна", "Лето", "Осень", "Зима"])
 
 var time := 0.33  # в сутках от начала мира
 var speed := 1.0
@@ -152,7 +152,7 @@ func year() -> int:
 
 
 func date_text() -> String:
-	return "%s, день %d, год %d" % [SEASONS[season()], day() % SEASON_DAYS + 1, year()]
+	return Lang.t("%s, день %d, год %d") % [SEASONS[season()], day() % SEASON_DAYS + 1, year()]
 
 
 func clock_text() -> String:

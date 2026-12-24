@@ -109,7 +109,7 @@ func ignite_vehicle(p: Build.Piece, v: Vehicle) -> void:
 	wild[p] = {"t": clampf(Shaped.volume(p.size, p.data) * 160.0 if Shaped.of(p.data) else p.size.x * p.size.y * p.size.z * 160.0, 16.0, 55.0), "node": _flame(v, pts, 1.2), "kind": "v", "ref": v}
 	G.snd.at("ignite", at)
 	if G.player.deck == v or G.player.vehicle == v:
-		G.say("Судно горит! Заливай водой", "bad")
+		G.say(Lang.t("Судно горит! Заливай водой"), "bad")
 
 
 func ignite_plant(it: Dictionary) -> void:
@@ -269,7 +269,7 @@ func ignite_part(p: Build.Piece) -> void:
 	burning[p.id] = {"t": clampf(p.size.x * p.size.y * p.size.z * 160.0, 14.0, 60.0), "node": n}
 	G.snd.at("ignite", p.xf.origin)
 	if burning.size() == 1:
-		G.say("Горит постройка! Лей воду", "bad")
+		G.say(Lang.t("Горит постройка! Лей воду"), "bad")
 
 
 func part_gone(id: int) -> void:
@@ -307,7 +307,7 @@ func strike(p: Vector3) -> void:
 		if G.build.parts.has(id):
 			ignite_part(G.build.parts[id])
 	if G.player.global_position.distance_to(p) < 3.0:
-		G.player.hurt(45.0, "ударило молнией")
+		G.player.hurt(45.0, Lang.t("ударило молнией"))
 
 
 func save() -> Array:
