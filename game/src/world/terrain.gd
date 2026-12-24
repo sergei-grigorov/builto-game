@@ -124,8 +124,13 @@ func _free_piece(q: Dictionary) -> void:
 	q.body = null
 
 
+## Встала ли земля там, где точка. Выше рельефа кусков нет: на третьем этаже и на мачте отвечает верхний кусок столба.
 func loaded(p: Vector3) -> bool:
-	return _chunks.has(key_at(p))
+	var k := key_at(p)
+	if _chunks.has(k):
+		return true
+	var r: Array = _cols.get(Vector2i(k.x, k.z), [])
+	return not r.is_empty() and k.y > int(r[1]) and _chunks.has(Vector3i(k.x, int(r[1]), k.z))
 
 
 ## Доля готового вокруг точки, для экрана загрузки.
@@ -191,6 +196,7 @@ func _build(items: Array, chunk: Variant = null) -> void:
 	var batch := {"left": items.size(), "got": [], "chunk": chunk, "ver": _ver.get(chunk, 0) if chunk != null else 0}
 	var eye := G.player.global_position + Vector3(0, 1.2, 0) if G.player else Vector3.ZERO
 	var rocks := Bumps.on()
+	var feet := bumps.foot.list
 	for q: Array in items:
 		G.job(func() -> void:
 			var a: Array = w.build_part(q[0]) if q[1] else w.build_chunk(q[0])
@@ -204,7 +210,7 @@ func _build(items: Array, chunk: Variant = null) -> void:
 				land = a[2]
 				ore = Ores.build(w, at, a)
 				if rocks:
-					stones = Bumps.prepare(w, a[1], mesh, at, q[1], eye)
+					stones = Bumps.prepare(w, a, mesh, at, q[1], eye, feet)
 			_lock.lock()
 			batch.got.append([q[0], q[1], q[2], mesh, land, ore, stones])
 			batch.left -= 1

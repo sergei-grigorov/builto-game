@@ -1,14 +1,20 @@
 class_name Bumps
 extends RefCounted
-## Каменистая земля у самых ног выпуклая по-настоящему: поверх куска ложится мелкая сетка, и её вершины поднимает шейдер
-## по той же карте валунов, что рисует камень вдали. Сама земля под ней опущена, поэтому стыков и щелей не видно.
+## Земля у самых ног выпуклая по-настоящему: поверх куска ложится мелкая сетка, и её вершины поднимает шейдер
+## по той же карте валунов, что рисует их вдали: камни, комья, бугры дороги и песка. Сама земля под ней опущена, поэтому стыков
+## и щелей не видно. Ровной траве хватает своей сетки, кроме полосы у стен, где земля подступает к дому, см. Footing.
 
 const CELL := 4.0
 const REACH := 11.0  # дальше объём незаметно сходит на нет, шейдер узнаёт число из rock_near
 const CAVE := 7.0  # под землёй камень со всех сторон, поэтому ближе
-const FINE := 4  # на сколько делится сторона треугольника в полметра; у перекопанной земли сетка и так вдвое мельче
+const FINE := 4  # на сколько делится сторона каменистого треугольника в полметра; у перекопанной земли сетка и так вдвое мельче
+const SOFT := 3  # то же для земли и песка: бугры у них крупнее
+const RIM := 8  # и у стены дома, где земля загибается к подошве
+const NEW := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT  # складка у стены
 
+var foot := Footing.new()
 var _land: Terrain
+var _wait := 0.0
 var _reach := -2.0
 var _flying: Dictionary = {}  # [номер сетки, клетка]
 var _done: Array = []
@@ -32,25 +38,29 @@ static func _far(at: Vector3, cell: Vector3i, eye: Vector3) -> float:
 	return eye.distance_to(eye.clamp(lo, lo + Vector3.ONE * CELL))
 
 
-## Запомнить в сетке куска, где в ней камень. Зовётся в рабочем потоке; near - сразу и клетки у ног, чтобы яма от лопаты
-## появилась уже с камнями, а не гладкой.
-static func prepare(w: BuiltoWorld, land: Array, mesh: ArrayMesh, at: Vector3, part: bool, eye: Vector3) -> Array:
-	if land.is_empty():
-		return []
-	var cells: Array = w.rocky_cells(land, CELL)
-	if cells.is_empty():
-		return []
-	mesh.set_meta("rock", {"land": land, "cells": cells, "fine": FINE if not part else 2})
-	var close: Array = []
-	for c: Vector3i in cells:
-		if _far(at, c, eye) < 7.0:
-			close.append(c)
-	return bake(w, mesh.get_meta("rock"), close)
-
-
-static func bake(w: BuiltoWorld, rock: Dictionary, cells: Array) -> Array:
+## Запомнить в сетке куска, где в ней что. Зовётся в рабочем потоке и отдаёт сразу клетки у ног, чтобы яма от лопаты
+## появилась уже с комьями, а не гладкой. parts - сплошная трава и всё остальное.
+static func prepare(w: BuiltoWorld, parts: Array, mesh: ArrayMesh, at: Vector3, part: bool, eye: Vector3, feet: Array) -> Array:
 	var out := []
-	var got: Array = w.relief(rock.land, cells, CELL, rock.fine) if not cells.is_empty() else []
+	for i in 2:
+		var land: Array = parts[i]
+		if land.is_empty():
+			continue
+		var cells: Array = w.ground_cells(land, CELL)
+		var name := "lawn" if i == 0 else "rock"
+		mesh.set_meta(name, {"land": land, "cells": cells, "fine": Vector3i(0, 0, RIM) if i == 0 else Vector3i(2, 2, RIM / 2) if part else Vector3i(FINE, SOFT, RIM), "name": name, "at": at, "bare": {}})
+		for c: Vector3i in cells:
+			if _far(at, c, eye) > 7.0:
+				continue
+			var walls := Footing.near(feet, at + Vector3(c) * CELL, CELL)
+			if i == 1 or not walls.is_empty():
+				out.append_array(bake(w, mesh.get_meta(name), [c], walls))
+	return out
+
+
+static func bake(w: BuiltoWorld, rock: Dictionary, cells: Array, walls: PackedFloat32Array) -> Array:
+	var out := []
+	var got: Array = w.relief(rock.land, cells, CELL, rock.fine, rock.at, walls) if not cells.is_empty() else []
 	for i in got.size():
 		var a: Array = got[i]
 		if a.is_empty():
@@ -63,23 +73,31 @@ static func bake(w: BuiltoWorld, rock: Dictionary, cells: Array) -> Array:
 		arr[Mesh.ARRAY_TEX_UV] = a[3]
 		arr[Mesh.ARRAY_TEX_UV2] = a[5]
 		arr[Mesh.ARRAY_CUSTOM0] = a[6]
+		arr[Mesh.ARRAY_CUSTOM1] = a[7]
 		arr[Mesh.ARRAY_INDEX] = a[4]
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Terrain.TURF)
-		out.append([cells[i], m])
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Terrain.TURF | NEW)
+		out.append([cells[i], m, rock.name, hash(walls)])
 	return out
+
+
+static func _key(name: String, c: Vector3i) -> String:
+	return "%s%d_%d_%d" % [name, c.x, c.y, c.z]
 
 
 ## Поставить готовые клетки под кусок.
 static func lay(mi: MeshInstance3D, tiles: Array) -> void:
 	for t: Array in tiles:
-		var key := "rock%d_%d_%d" % [t[0].x, t[0].y, t[0].z]
+		var key := _key(t[2], t[0])
 		if mi.has_node(key):
-			continue
+			var old := mi.get_node(key)
+			mi.remove_child(old)
+			old.queue_free()
 		var o := MeshInstance3D.new()
 		o.name = key
 		o.mesh = t[1]
 		o.set_meta("cell", t[0])
+		o.set_meta("walls", t[3])
 		o.material_override = G.mat("terrain:rock")
 		o.sorting_offset = 40.0  # сначала камни, потом земля под ними: закрытое не красится дважды
 		Shade.cast(o, false)
@@ -88,6 +106,10 @@ static func lay(mi: MeshInstance3D, tiles: Array) -> void:
 
 ## Раз в четверть секунды: каким клеткам появиться, каким исчезнуть.
 func tick(eye: Vector3) -> void:
+	_wait -= 0.25
+	if _wait < 0.0 and on():
+		_wait = 1.0
+		foot.tick(eye)
 	_lock.lock()
 	var got := _done
 	_done = []
@@ -109,31 +131,39 @@ func tick(eye: Vector3) -> void:
 
 func _around(q: Dictionary, eye: Vector3, r: float) -> void:
 	var mi: MeshInstance3D = q.mi
-	if mi == null or mi.mesh == null or not mi.mesh.has_meta("rock"):
+	if mi == null or mi.mesh == null:
 		return
 	var box := mi.mesh.get_aabb()
 	box.position += mi.position
 	if eye.distance_to(eye.clamp(box.position, box.end)) > r + 4.0 and mi.get_child_count() == 0:
 		return
-	var rock: Dictionary = mi.mesh.get_meta("rock")
-	var id := mi.mesh.get_instance_id()
 	for n: Node in mi.get_children():
 		if n.has_meta("cell") and _far(mi.position, n.get_meta("cell"), eye) > r + 2.5:
 			n.queue_free()
 			mi.remove_child(n)
-	var need: Array = []
+	for name: String in ["rock", "lawn"]:
+		if mi.mesh.has_meta(name):
+			_grow(mi, mi.mesh.get_meta(name), eye, r)
+
+
+func _grow(mi: MeshInstance3D, rock: Dictionary, eye: Vector3, r: float) -> void:
+	var id := mi.mesh.get_instance_id()
 	for c: Vector3i in rock.cells:
-		if _far(mi.position, c, eye) < r and not _flying.has([id, c]) and not mi.has_node("rock%d_%d_%d" % [c.x, c.y, c.z]):
-			need.append(c)
-	if need.is_empty():
-		return
-	for c: Vector3i in need:
-		var key := [id, c]
+		if _far(mi.position, c, eye) >= r or _flying.has([id, rock.name, c]):
+			continue
+		# Клетка переделывается, когда рядом поставили или снесли дом.
+		var walls := Footing.near(foot.list, mi.position + Vector3(c) * CELL, CELL)
+		var o := mi.get_node_or_null(_key(rock.name, c))
+		if o == null and rock.name == "lawn" and (walls.is_empty() or rock.bare.get(c) == hash(walls)) or o != null and o.get_meta("walls") == hash(walls):
+			continue
+		var key := [id, rock.name, c]
 		_flying[key] = true
 		var w := G.world
 		var node := mi.get_instance_id()
 		G.job(func() -> void:
-			var t := bake(w, rock, [c])
+			var t := bake(w, rock, [c], walls)
 			_lock.lock()
+			if t.is_empty():
+				rock.bare[c] = hash(walls)  # у стены здесь травы нет
 			_done.append([key, node, t])
 			_lock.unlock())

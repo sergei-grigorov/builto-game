@@ -202,19 +202,33 @@ Array BuiltoWorld::build_chunk(Vector3i k) const {
 Array BuiltoWorld::build_part(Vector3i k) const {
     return to_view(world_->build_part({k.x, k.y, k.z}), world_->soft() ? 4 : 0);
 }
-Array BuiltoWorld::rocky_cells(const Array& land, double cell) const {
+Array BuiltoWorld::ground_cells(const Array& land, double cell) const {
     Array out;
-    for (const ChunkKey& k : builto::rocky_cells(from_arrays(land), f(cell)))
+    for (const ChunkKey& k : builto::ground_cells(from_arrays(land), f(cell)))
         out.push_back(Vector3i(k.x, k.y, k.z));
     return out;
 }
-Array BuiltoWorld::relief(const Array& land, const Array& cells, double cell, int n) const {
+Array BuiltoWorld::relief(const Array& land, const Array& cells, double cell, Vector3i fine,
+                          Vector3 at, const PackedFloat32Array& walls) const {
     const MeshData m = from_arrays(land);
+    std::vector<builto::Wall> w;
+    for (int64_t i = 0; i + 9 < walls.size(); i += 10)
+        w.push_back({walls[i], walls[i + 1], walls[i + 2], walls[i + 3], walls[i + 4], walls[i + 5],
+                     walls[i + 6], walls[i + 7], walls[i + 8], walls[i + 9]});
     Array out;
     for (int64_t i = 0; i < cells.size(); ++i) {
         const Vector3 lo = Vector3(static_cast<Vector3i>(cells[i])) * f(cell);
         const Vector3 hi = lo + Vector3(f(cell), f(cell), f(cell));
-        out.push_back(to_arrays(builto::relief(m, v3(lo), v3(hi), n)));
+        const builto::Relief r =
+            builto::relief(m, v3(lo), v3(hi), {fine.x, fine.y, fine.z}, v3(at), w);
+        Array a = to_arrays(r.mesh);
+        if (!a.is_empty()) {
+            PackedByteArray nook;
+            nook.resize(static_cast<int64_t>(r.nook.size()));
+            std::memcpy(nook.ptrw(), r.nook.data(), r.nook.size());
+            a.push_back(nook);
+        }
+        out.push_back(a);
     }
     return out;
 }
@@ -425,8 +439,9 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("setup", "seed", "version"), &BuiltoWorld::setup);
     ClassDB::bind_method(D_METHOD("build_chunk", "key"), &BuiltoWorld::build_chunk);
     ClassDB::bind_method(D_METHOD("build_part", "key"), &BuiltoWorld::build_part);
-    ClassDB::bind_method(D_METHOD("rocky_cells", "land", "cell"), &BuiltoWorld::rocky_cells);
-    ClassDB::bind_method(D_METHOD("relief", "land", "cells", "cell", "n"), &BuiltoWorld::relief);
+    ClassDB::bind_method(D_METHOD("ground_cells", "land", "cell"), &BuiltoWorld::ground_cells);
+    ClassDB::bind_method(D_METHOD("relief", "land", "cells", "cell", "fine", "at", "walls"),
+                         &BuiltoWorld::relief);
     ClassDB::bind_method(D_METHOD("split", "key"), &BuiltoWorld::split);
     ClassDB::bind_method(D_METHOD("build_far", "x", "z", "size", "res"), &BuiltoWorld::build_far);
     ClassDB::bind_method(D_METHOD("column", "x", "z"), &BuiltoWorld::column);

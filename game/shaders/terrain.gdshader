@@ -1,6 +1,6 @@
 shader_type spatial;
 // Земля рядом с игроком: рисованные слои, где что - в вершинах.
-// COLOR - оттенок породы (0,5 - как нарисовано), COLOR.a - глубина под дёрном, 1 = 4 м. CUSTOM0 - оттенок травы, CUSTOM0.a - земля нетронутая.
+// COLOR - оттенок породы (0,5 - как нарисовано), COLOR.a - глубина под дёрном, 1 = 4 м. CUSTOM0 - оттенок травы, CUSTOM0.a - земля нетронутая. CUSTOM1.x у мелкой сетки - складка у стены дома.
 // UV: трава, твёрдость (больше 1 - рудная жила, 2 - светящийся кристалл). UV2: песок (2 - снег), насыпь (меньше 0 - вечный снег поверх дёрна).
 render_mode unshaded, fog_disabled, cull_back;
 #include "toon.gdshaderinc"
@@ -10,7 +10,7 @@ uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 uniform sampler2D lumps : repeat_enable, filter_linear_mipmap; // пухлые валуны: x, y - наклон, z - насколько точка открыта
 uniform sampler2D shade_map : repeat_disable, filter_linear; // тени: вид на всё, что её бросает, со стороны солнца
 uniform sampler2D lawn_map : repeat_enable, filter_linear; // карта дёрна вокруг игрока - Lawn; x - трава, y - высота уступа (0 - карты нет, 0,5 - ровно, 1 - полный)
-uniform float fine = 0.0; // 1 - мелкая сетка камней у ног (Bumps), 0 - сама земля
+uniform float fine = 0.0; // 1 - мелкая сетка земли у ног (Bumps), 0 - сама земля
 global uniform float rock_near; // до скольких метров камни подняты; 0 - нигде
 global uniform vec4 shade_x; // место в мире -> место на картинке теней
 global uniform vec4 shade_y;
@@ -22,6 +22,8 @@ const float REACH = 1.2; // метров в единице карты дёрна
 const float STONE = 2.6; // метров в карте валунов
 const float RISE = 0.17; // от щели до макушки валуна, метров
 const float SINK = 0.115; // насколько щель ниже ровной земли
+const float LOOSE = 0.12; // то же для бугров дороги и песка
+const float CLOD = 0.17; // и для комьев и наплывов на откосе
 const vec3 LAWN = vec3(1.0);
 const vec3 LOAM = vec3(1.32, 1.25, 1.17);
 
@@ -31,7 +33,18 @@ varying vec4 turf; // оттенок травы, w - земля нетронут
 varying vec3 dim; // свет неба и отсвет
 varying vec3 beam; // солнце по форме земли
 varying vec4 shade; // xy - место на картинке теней, z - туман, w - к солнцу или от него
+varying float nook; // насколько близко складка у стены дома: в ней тень
 varying vec4 near; // x - уровень картинки, y - верить ли карте дёрна, z - насколько видна кромка дёрна, w - большие пятна
+
+/// Высота карты валунов со всех трёх сторон: at - место, n - куда смотрит земля, size - метров в карте.
+float pile(vec3 at, vec3 n, float size, float lod) {
+	vec3 w = pow(abs(n), vec3(5.0));
+	w /= w.x + w.y + w.z;
+	float h = w.y > 0.02 ? w.y * textureLod(lumps, at.xz / size, lod).a : 0.0;
+	if (w.x > 0.02) h += w.x * textureLod(lumps, vec2(at.z, -at.y) / size, lod).a;
+	if (w.z > 0.02) h += w.z * textureLod(lumps, vec2(at.x, -at.y) / size + 0.37, lod).a;
+	return h;
+}
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -42,18 +55,26 @@ void vertex() {
 	vec3 look = CAMERA_POSITION_WORLD - place;
 	float dist = length(look);
 	shade = vec4(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(dist), dot(NORMAL, sun_dir.xyz) * 3.0 + 0.1);
-	// Камень у ног поднят по-настоящему: мелкую сетку ведёт карта валунов, а землю под ней опускаем.
-	float bulge = rock_near > 1.0 ? st(0.34, 0.66, UV.y) * st(0.66, 0.36, UV.x) * st(rock_near, rock_near * 0.72, dist) : 0.0;
-	if (bulge > 0.001) {
+	// Земля у ног поднята по-настоящему: мелкую сетку ведёт карта валунов, а саму землю под ней опускаем.
+	float close = rock_near > 1.0 ? st(rock_near, rock_near * 0.72, dist) : 0.0;
+	nook = 0.0;
+	if (close > 0.001) {
+		float hard = st(0.34, 0.66, UV.y) * st(0.66, 0.36, UV.x);
+		float loose = (1.0 - st(0.34, 0.66, UV.y)) * st(0.70, 0.40, UV.x);
+		// На откосе и в яме бугры со всех сторон, на ровном - только вверх. Те же доли, что в рисунке ниже.
+		float bank = clamp(max(st(0.80, 0.55, NORMAL.y) * st(0.4, 0.9, turf.w), st(0.6, 0.3, turf.w) * st(0.0, 0.03, COLOR.a)) * 3.0, 0.0, 1.0);
 		if (fine > 0.5) {
-			vec3 w = pow(abs(NORMAL), vec3(5.0));
-			w /= w.x + w.y + w.z;
-			float h = w.y > 0.02 ? w.y * textureLod(lumps, place.xz / STONE, 3.0).a : 0.0;
-			if (w.x > 0.02) h += w.x * textureLod(lumps, vec2(place.z, -place.y) / STONE, 3.0).a;
-			if (w.z > 0.02) h += w.z * textureLod(lumps, vec2(place.x, -place.y) / STONE + 0.37, 3.0).a;
-			VERTEX += NORMAL * (((h - 0.1) / 0.9) * RISE - SINK) * bulge;
+			float up = 0.012;
+			if (hard > 0.001) up += (mix(0.0, RISE, (pile(place, NORMAL, STONE, 3.0) - 0.1) / 0.9) - SINK) * hard;
+			float h = textureLod(lumps, (place.xz * 1.15 + 3.7) / 3.3, 3.6).a;
+			if (loose > 0.001) {
+				up += (h - 0.90) * LOOSE * loose * (1.0 - bank);
+				if (bank > 0.01) up += (pile(place, NORMAL, turf.w < 0.5 ? 3.6 : 5.2, 3.4) - 0.90) * CLOD * loose * bank;
+			}
+			VERTEX += NORMAL * up * close * (1.0 - 0.7 * CUSTOM1.x);
+			nook = CUSTOM1.x * close;
 		} else {
-			VERTEX -= NORMAL * (SINK + 0.05) * bulge;
+			VERTEX -= NORMAL * (hard * (SINK + 0.05) + loose * mix(LOOSE, CLOD, bank)) * close;
 		}
 	}
 	// Уровень картинки считаем сами: на стыке слоёв у движка он скачет, и по краю бежит кайма.
@@ -215,6 +236,12 @@ void fragment() {
 		light = fill_at(clay.xyz, clay.w);
 		lit = beam_at(clay.xyz);
 	}
+	if (grass <= 0.5 && knob <= 0.0 && face.y > 0.45) {
+		// Утоптанная земля и песок тоже не плита: пологие бугры и вмятины.
+		vec4 clay = dented(lumps, place.xz * 1.15 + 3.7, normalize(face), near.x - 8.45, UV2.x > 0.5 ? 0.60 : 0.85);
+		light = fill_at(clay.xyz, clay.w);
+		lit = beam_at(clay.xyz) * mix(0.75, 1.0, clay.w);
+	}
 	if (puff > 0.0) {
 		float ao = mix(0.72, 1.0, st(0.0, 0.8, low));
 		light = fill_at(out_n, ao);
@@ -226,6 +253,7 @@ void fragment() {
 		lit = beam_at(out_n) * mix(0.4, 1.0, knob_ao);
 		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), knob_ao, 0.5) * sun * clamp(knob * 1.6 - 0.3, 0.0, 1.0);
 	}
+	if (nook > 0.0) c *= mix(vec3(1.0), vec3(0.42, 0.30, 0.34), nook);
 	if (amb_light.w > 0.5) light += fires_on(place, out_n, knob_ao);
 	ALBEDO = shine_wet(c, light + lit * sun, wet, shade.z) + emit;
 }

@@ -500,7 +500,7 @@ TEST_CASE("Мягкий вид: в тундре снег лежит подушк
     CHECK(bare > 0);
 }
 
-TEST_CASE("Мелкая сетка камня: та же поверхность, площадь цела, вне камня пусто") {
+TEST_CASE("Мелкая сетка земли: та же поверхность, площадь цела, камень мельче прочего") {
     MeshData m;
     // Плита 2 на 2 м: левая половина - камень, правая - трава.
     for (int x = 0; x <= 2; ++x)
@@ -513,10 +513,10 @@ TEST_CASE("Мелкая сетка камня: та же поверхность,
             m.turf.insert(m.turf.end(), {128, 128, 128, 255});
         }
     m.idx = {0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5};
-    const auto cells = rocky_cells(m, 4);
+    const auto cells = ground_cells(m, 4);
     REQUIRE(cells.size() == 1);
     CHECK(cells[0] == ChunkKey{0, 0, 0});
-    const MeshData fine = relief(m, {0, 0, 0}, {4, 4, 4}, 4);
+    const MeshData fine = relief(m, {0, 0, 0}, {4, 4, 4}, {4, 0, 0}).mesh;
     CHECK(fine.idx.size() == 2 * 16 * 3); // два каменистых треугольника, каждый на 16
     CHECK(fine.pos.size() == 2 * 15 * 3);
     CHECK(fine.uv.size() == 2 * 15 * 2);
@@ -534,5 +534,69 @@ TEST_CASE("Мелкая сетка камня: та же поверхность,
         area -= s;
     }
     CHECK(area == doctest::Approx(2.0F));
-    CHECK(relief(m, {4, 0, 0}, {8, 4, 4}, 4).idx.empty());
+    CHECK(relief(m, {4, 0, 0}, {8, 4, 4}, {4, 3, 8}).mesh.idx.empty());
+    CHECK(relief(m, {0, 0, 0}, {4, 4, 4}, {4, 3, 8}).mesh.idx.size() == (2 * 16 + 2 * 9) * 3);
+}
+
+TEST_CASE("У стены дома земля поднимается валиком и заворачивается вниз") {
+    MeshData m;
+    // Ровная плита 6 на 6 м на высоте метра, шаг полметра.
+    const int n = 13;
+    for (int z = 0; z < n; ++z)
+        for (int x = 0; x < n; ++x) {
+            const float fx = static_cast<float>(x) / 2, fz = static_cast<float>(z) / 2;
+            m.pos.insert(m.pos.end(), {fx, 1.0F, fz});
+            m.nrm.insert(m.nrm.end(), {0, 1, 0});
+            m.col.insert(m.col.end(), {0.5F, 0.5F, 0.5F, 0});
+            m.uv.insert(m.uv.end(), {1, 0});
+            m.uv2.insert(m.uv2.end(), {0, 0});
+            m.turf.insert(m.turf.end(), {128, 128, 128, 255});
+            if (x + 1 < n && z + 1 < n) {
+                const int a = z * n + x;
+                m.idx.insert(m.idx.end(), {a, a + 1, a + n, a + n, a + 1, a + n + 1});
+            }
+        }
+    // Дом занимает x < 2, верх подошвы на 40 см выше земли.
+    const std::vector<Wall> walls{{0, 3, 1, 0, 2, 5, 1.4F, 0.2F}};
+    const Relief got = relief(m, {0, 0, 0}, {6, 6, 6}, {0, 0, 8}, {}, walls);
+    REQUIRE(!got.mesh.idx.empty());
+    REQUIRE(got.nook.size() == got.mesh.pos.size() / 3 * 4);
+    float top = 0, seam = 0, away = 0;
+    for (std::size_t v = 0; v < got.mesh.pos.size() / 3; ++v) {
+        const float x = got.mesh.pos[v * 3], y = got.mesh.pos[v * 3 + 1] - 1;
+        CHECK(y > -0.001F);
+        CHECK(y < 0.31F); // камни подошвы видны
+        if (x > 2.35F && x < 2.55F)
+            top = std::max(top, y);
+        if (x > 1.9F && x < 2.03F)
+            seam = std::max(seam, y);
+        if (x > 3.6F)
+            away = std::max(away, y);
+    }
+    CHECK(top > 0.09F);
+    CHECK(seam < 0.01F);
+    CHECK(away < 0.01F);
+    // У ствола валик кругом и меньше.
+    const std::vector<Wall> trunk{{4, 3, 1, 0, 0, 0, 2.0F, 0.9F, 0.4F, 0.6F}};
+    const Relief ring = relief(m, {0, 0, 0}, {6, 6, 6}, {0, 0, 8}, {}, trunk);
+    for (int side = 0; side < 4; ++side) {
+        float crest = 0;
+        for (std::size_t v = 0; v < ring.mesh.pos.size() / 3; ++v) {
+            const float x = ring.mesh.pos[v * 3] - 4, z = ring.mesh.pos[v * 3 + 2] - 3;
+            const float r = std::sqrt(x * x + z * z), y = ring.mesh.pos[v * 3 + 1] - 1;
+            const float to = side == 0 ? x : side == 1 ? -x : side == 2 ? z : -z;
+            if (r > 0.55F && r < 0.8F && to > 0.5F)
+                crest = std::max(crest, y);
+            if (r < 0.4F || r > 1.3F)
+                CHECK(y < 0.001F);
+        }
+        CHECK(crest > 0.05F);
+        CHECK(crest < 0.17F);
+    }
+    // Подошва вровень с землёй: насыпать некуда.
+    const std::vector<Wall> low{{0, 3, 1, 0, 2, 5, 1.05F, 0.2F}};
+    for (std::size_t v = 0;
+         const float q : relief(m, {0, 0, 0}, {6, 6, 6}, {0, 0, 8}, {}, low).mesh.pos)
+        if (v++ % 3 == 1)
+            CHECK(q == doctest::Approx(1.0F));
 }
