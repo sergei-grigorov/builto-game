@@ -338,7 +338,9 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 		w.erase("ruin")
 		w.erase("gone")
 		w.erase("tear")
-		t.ok(Quarter.want(w) > 0 and Ruins.alive(w) == 0, "хотят %d домов, целых нет" % Quarter.want(w))
+		# Дом, который игрок задел сам (встал на крышу, сломал доску), живёт отдельно и не ветшает: такие не в счёт.
+		var kept: int = w.lots.filter(func(l: Array) -> bool: return int(l[6]) == 2).size()
+		t.ok(kept < 3 and Quarter.want(w) > 0 and Ruins.alive(w) == kept, "хотят %d домов, целых нет" % Quarter.want(w))
 		for i in 30:
 			w.lot_at = 0.0
 			if Ruins.renew(Q, w) and not w.has("cast"):
@@ -349,7 +351,7 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 		t.ok(Q.build_next(w), "ставят дом: %s, деталей %d" % [w.lots[int(w.lot)][4], w.queue.size()])
 		F._finish(w)
 		F.built(w)
-		t.ok(Ruins.alive(w) == 1, "первый дом стоит")
+		t.ok(Ruins.alive(w) == kept + 1, "первый дом стоит")
 	if only.contains("m"):
 		var site: Array = w.lots.filter(func(l: Array) -> bool: return Ruins.stage(l[4]) == 8)
 		t.ok(not site.is_empty(), "начатых домов %d" % site.size())
