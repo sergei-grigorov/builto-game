@@ -31,7 +31,8 @@ func run(t: Node, seed_v: int) -> void:
 		var from := Time.get_ticks_usec()
 		_tap(k[1])
 		await t.get_tree().process_frame
-		await RenderingServer.frame_post_draw
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw  # без отрисовки этого сигнала не бывает
 		worst = maxi(worst, (Time.get_ticks_usec() - from) / 1000)
 		t.ok(Lang.code == k[0] and G.opt.lang == k[0] and (k[0] == "ru" or Items.title("axe_stone") != "Каменный топор") and (k[0] == "ru" or Squad.ROLES.look != "вперёдсмотрящий"), "язык %s: %s, %s" % [k[1], Items.title("axe_stone"), Squad.ROLES.look])
 	print("    самое долгое переключение, мс: ", worst)
