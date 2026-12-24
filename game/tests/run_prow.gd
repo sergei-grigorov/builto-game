@@ -54,7 +54,7 @@ func run(t: Node, seed_v: int) -> void:
 	for i in 3:
 		P.bag.slots[0] = {"id": "slipway", "n": 1}
 		P.bag.touch()
-		await t.put(c + Vector3(2.6, 0.3, 2.6 * i))
+		await t.stand(c + Vector3(2.6, 0.3, 2.6 * i))
 		P.yaw = 0.0
 		await t.aim(c + Vector3(0, 0.0, 2.6 * i + 0.3))
 		print("    ", t.names())

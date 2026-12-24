@@ -89,7 +89,7 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", t.names())
 	v.bilge.holes.clear()
 	var w0 := v.water
-	await t.do("Вычерпать", 3)
+	await t.do("Вычерпать", 4)
 	t.ok(v.water < w0 - 0.1, "вычерпали %.2f м3" % (w0 - v.water))
 	v.flood(0.0)
 	# Балласт с борта - крен.
