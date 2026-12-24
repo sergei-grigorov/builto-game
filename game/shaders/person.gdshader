@@ -22,6 +22,8 @@ void vertex() {
 	float away = distance(w, CAMERA_POSITION_WORLD);
 	vec3 light = fill_at(world_n, COLOR.a) + beam_at(world_n);
 	if (amb_light.w > 0.5) light += fires_on(w, world_n, COLOR.a);
+	// Кожа в тени не чернеет: свет проходит вглубь и возвращается тёплым. Одежде достаётся отсвет слабее.
+	light += (amb_light.rgb * 0.7 + sun_light.rgb * 0.3) * (kind == 8.0 ? vec3(0.40, 0.33, 0.27) : vec3(0.09)) * COLOR.a;
 	paint = film(lin(COLOR.rgb) * dye * light + gleam_at(world_n, normalize(CAMERA_POSITION_WORLD - w), COLOR.a, UV.y < -0.5 ? GLOSS * 0.12 : GLOSS));
 	rib = vec2(UV.y, clamp(1.5 - away * 0.22, 0.0, 1.0) * (kind == 10.0 ? 0.80 : 0.30));
 	far = vec2(fog_at(away), w.y);
