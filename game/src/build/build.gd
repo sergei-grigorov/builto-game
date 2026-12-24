@@ -488,6 +488,9 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 	if item == "plank" and data.has("wares"):
 		# Прилавок палатки: доски спереди и корзины с товаром.
 		return ["p_wares%d" % int(data.wares), [Transform3D(Basis(b.x * (s.x / (2.5 if int(data.wares) < 3 else 1.75)), b.y, b.z), xf.origin + b.y * s.y * 0.5)]]
+	if item == "plank" and data.has("bar"):
+		# Таверна: 0 - стойка в пухлой облицовке с кружками и бочонком, 1 - полка с бутылками.
+		return ["p_bar%d" % int(data.bar), [Transform3D(b, xf.origin + b.y * s.y * 0.5)]]
 	if item == "plank" and s.y < 0.2 and s.x > 1.2 and s.z > 0.8 and (b.y.y > 0.95 or absf(b.y.y) < 0.2):
 		# Большой настил: доски поштучно, вдоль длинной волны. Стена из широких щитов - с обеих сторон.
 		var lx := maxi(1, roundi(s.x / 2.0))

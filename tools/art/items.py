@@ -1607,24 +1607,6 @@ def cobble_flat():
     return m
 
 
-def boards():
-    """Настил в метрах: 2,0 вдоль x на 1,2, четыре доски со стыком вразбежку, края круглые, в щелях тень. Шесть граней на кусок."""
-    m = Soft(7)
-    for i, cut in enumerate((0.35, -0.55, 0.62, -0.20)):
-        z0, z1 = -0.6 + i * 0.3 + 0.007, -0.3 + i * 0.3 - 0.007
-        for a, b in ((-1.0, cut - 0.006), (cut + 0.006, 1.0)):
-            V, N = [], []
-            for z, y, n in ((z0, 0.0, (0.35, -1.0)), (z0 + 0.026, 0.024, (1.0, -0.30)), (z1 - 0.026, 0.024, (1.0, 0.30)), (z1, 0.0, (0.35, 1.0))):
-                for x, e in ((a, -1), (b, 1)):
-                    V.append([x, y, z])
-                    N.append([0.12 * e, n[0], n[1]])
-            F = [f for k in range(3) for f in ([k * 2, k * 2 + 3, k * 2 + 1], [k * 2, k * 2 + 2, k * 2 + 3])]
-            N = np.array(N) / np.linalg.norm(N, axis=1, keepdims=True)
-            m.add(V, F, hx((0xD6A366, 0xCC985A, 0xDFAE72, 0xC69052)[int(m.rng.integers(4))]) * m.rng.uniform(0.96, 1.04), N, kind=12.3)
-    m.fade = (1, 0.012, 0.50)
-    return m
-
-
 def curb(seed):
     """Три камня цоколя в метрах, как у набора: кубы по 0,45 м со скруглением 0,12, вдоль x, лицом в +z. Верх на нуле."""
     m = Soft(seed)
@@ -1740,20 +1722,6 @@ def parts():
     PE = (WOOD[0], WOOD[1], WOOD[2])
     o = {"p_log": log_mesh(BARK), "p_log1": log_mesh(BARK, lod=1), "p_peeled": log_mesh(PE, peeled=True), "p_peeled1": log_mesh(PE, peeled=True, lod=1), "p_birch": log_mesh((0xE6DFD2, 0xF2EDE2, 0xD8D0C2))}
     grained(o["p_birch"], 20)
-    o["p_beam"] = slab([2.0, 0.2, 0.2], WOOD[1])
-    o["p_plank"], o["p_plank2"] = slab([2.0, 0.05, 0.25], WOOD[1], 2), slab([2.0, 0.05, 0.25], WOOD[0], 5)
-    o["p_plank_dark"] = slab([2.0, 0.05, 0.25], 0x7A5638, 5)
-    # Палка и жердь: гладкая сосиска со скруглёнными концами.
-    m = Soft(1)
-    X, R = (-0.5, -0.494, -0.478, -0.18, 0.16, 0.478, 0.494, 0.5), (0.14, 0.38, 0.52, 0.50, 0.49, 0.46, 0.33, 0.12)
-    m.tube([[x, y, z] for x, y, z in zip(X, (-0.10, -0.10, -0.10, 0.13, -0.05, 0.11, 0.11, 0.11), (0.0, 0.0, 0.0, -0.07, 0.09, -0.04, -0.04, -0.04))], R, 9, 0xC98A4B)
-    N = m.N[0]
-    N[:, 0] = np.repeat([-0.9, -0.22, -0.02, 0.0, 0.0, 0.02, 0.22, 0.9], 9)
-    N /= np.linalg.norm(N, axis=1, keepdims=True)
-    for sg in (-1, 1):
-        V = np.vstack([m.P[0][:9] if sg < 0 else m.P[0][-9:], [[sg * 0.5, 0, 0]]])
-        m.add(V, [[q, (q + 1) % 9, 9] if sg > 0 else [(q + 1) % 9, q, 9] for q in range(9)], hx(0xC98A4B), np.tile([float(sg), 0, 0], (10, 1)))
-    o["p_stick"] = m
     o["p_bamboo"] = Soft(1).tube([[-0.5 + i / 8, 0, 0] for i in range(9)], [0.5 if i % 2 else 0.44 for i in range(9)], 8, lambda k, i: hx(0xB9A45A) if i % 2 else hx(0xC9B66C), caps=0xE0D090)
     for v in range(3):
         # Обкатанный валун: шар, прижатый к кубу, без единого ребра.
@@ -1786,7 +1754,7 @@ def parts():
     o["p_wares3"], o["p_wares4"], o["p_wares5"] = wares(0, 1.75, 2), wares(1, 1.75, 2), wares(2, 1.75, 2)
     o["p_awn0"], o["p_awn1"], o["p_awn2"] = awning((0xC94F3A, 0xF1E3C6)), awning((0x4F8F8A, 0xF1E3C6)), awning((0xE0A93C, 0xF1E3C6))
     o["p_curb0"], o["p_curb1"], o["p_curb_l"] = curb(0), curb(1), curb_low()
-    o["p_course0"], o["p_course1"], o["p_cobble"], o["p_cobble_l"], o["p_cobble_r"], o["p_boards"] = course(0), course(1), cobble(), cobble(False), cobble_flat(), boards()
+    o["p_course0"], o["p_course1"], o["p_cobble"], o["p_cobble_l"], o["p_cobble_r"] = course(0), course(1), cobble(), cobble(False), cobble_flat()
     o["p_shingle"] = grained(slab([1, 0.10, 1], 0xC98A4B, bev=0.16, var=0.02), 29)
     o["p_gore"] = gore()
     o["p_cloth"] = slab([1, 0.03, 1], 0xEFE5CC, bev=0.3)
@@ -2501,8 +2469,10 @@ def build():
     o["sandbag"] = sandbag()
     o.update({f"f_{k}": v for k, v in h.items()})
     import house  # берут отсюда построители, поэтому подключаются последними
+    import joinery
     import loot
 
     o.update(loot.build(o))
     o.update(house.build(o))
+    o.update(joinery.build(o))
     return dress(o)
