@@ -341,13 +341,9 @@ static func boat(L: float, w: float, sail: bool) -> Array:
 	return out
 
 
-## Судно для деревни: гребная лодка, парусник или пароход с винтом.
+## Судно для деревни: гребная лодка или парусник.
 static func vessel(kind: String, L: float, w: float) -> Array:
 	var out := boat(L, w, kind == "sailboat")
-	if kind == "steamer":
-		var need: Dictionary = Items.get_def("frame_steam").needs
-		out.append(_p("frame_steam", Vector3(0, 0.50, 0.25), Vector3(1.3, 0.8, 0.6), 0.0, 0.0, {"got": need.duplicate(), "fuel": 300.0}))
-		out.append(_p("propeller", Vector3(0, 0.02, L * 0.5 - 0.26), Vector3(0.8, 0.2, 0.2)))
 	return out
 
 

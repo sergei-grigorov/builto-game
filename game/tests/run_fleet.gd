@@ -27,12 +27,10 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(6.0)
 	G.sky.time = floorf(G.sky.time) + 0.36
 	F.era["ship"] = true
-	var kinds := ["boat", "sailboat", "steamer"]
-	for i in 3:
+	var kinds := ["boat", "sailboat"]
+	for i in 2:
 		if i == 1:
 			F.era["sail"] = true
-		if i == 2:
-			F.era["engine"] = true
 		for n in 4:
 			if not (v.queue as Array).is_empty():
 				F._finish(v)
@@ -89,4 +87,4 @@ func run(t: Node, seed_v: int) -> void:
 		await t.aim(ship.global_position + Vector3(0, 0.5, 0))
 		await t.sec(1.0)
 		await t.shot("f_water%d" % i)
-		t.ok(ship._afloat and ship.moored and ship.global_basis.y.y > 0.85, "%s на плаву и на якоре: наклон %.2f, вода %.2f, моторов %d, парусов %d" % [kinds[i], ship.global_basis.y.y, ship.water, ship._engines.size(), ship.rig.spars.size()])
+		t.ok(ship._afloat and ship.moored and ship.global_basis.y.y > 0.85, "%s на плаву и на якоре: наклон %.2f, вода %.2f, парусов %d" % [kinds[i], ship.global_basis.y.y, ship.water, ship.rig.spars.size()])

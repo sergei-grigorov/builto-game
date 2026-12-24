@@ -130,15 +130,32 @@ func _land(t: Node) -> void:
 				G.flora.gone[it.id] = 0
 	G.flora.refresh_season()
 	await t.sec(2.0)
-	# Повозка: пол, четыре колеса, паровая машина, штурвал.
-	var parts := [["plank", Vector3(0, 0, 0), Vector3(3.4, 0.10, 1.8), PI * 0.5], ["helm", Vector3(0, 0.75, -1.1), Vector3(0.5, 1.4, 0.3), 0.0], ["frame_steam", Vector3(0, 0.45, 0.8), Vector3(1.3, 0.8, 0.6), 0.0]]
+	# Повозка: пол, четыре колеса, две лошади.
+	var parts := [["plank", Vector3(0, 0, 0), Vector3(3.4, 0.10, 1.8), PI * 0.5], ["helm", Vector3(0, 0.75, -1.1), Vector3(0.5, 1.4, 0.3), 0.0]]
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.2, 1.2]:
 			parts.append(["wheel", Vector3(x * 0.98, -0.1, z), Vector3(0.94, 0.94, 0.14), PI * 0.5])
 	var car := _make(parts, f + Vector3(3, 1.4, 0))
-	_fuel(car, "frame_steam")
 	await t.sec(2.5)
 	print("    повозка y ", snappedf(car.global_position.y - G.world.top(car.global_position.x, car.global_position.z), 0.01), " наклон ", snappedf(car.global_basis.y.y, 0.01))
+	for i in 2:
+		var h := Creature.new()
+		h.setup("horse")
+		h.tame = true
+		G.fauna.add_child(h)
+		h.global_position = car.global_position + Vector3(i * 2.0 - 1.0, 0.3, -5.0)
+	t.hold("rope", 9)
+	await t.put(car.global_position + Vector3(2.4, 0.3, 0))
+	await t.aim(car.global_position)
+	for i in 2:
+		await t.aim(car.global_position)
+		var nm: String = t.names()
+		print("    ", nm)
+		for n: String in nm.split(", "):
+			if n.begins_with("Запрячь"):
+				await t.do(n)
+				break
+	t.ok(car.team.size() == 2, "лошадей в упряжке: %d" % car.team.size())
 	_board(car, "helm")
 	_clear(car.global_position, Vector3(0, 0, -20))
 	P.stick = Vector2(0, -1)

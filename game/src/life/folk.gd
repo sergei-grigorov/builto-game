@@ -15,7 +15,7 @@ const STYLE: Dictionary = {
 	"tent": {"wall": "tent", "roof": "", "cloth": [Color("8a6a4c"), Color("c9b08a"), Color("6a5444"), Color("a4553a"), Color("d8d0c0")], "skin": Color(0.90, 0.76, 0.64), "crop": ["cabbage"], "sell": ["hide", "coat_fur", "meat_smoked", "bone", "fat", "hat_fur"], "buy": ["firewood", "grain", "tea"], "pet": "dog"},
 }
 const PRICE: Dictionary = {"log": 4, "plank": 1, "hide": 5, "leather": 9, "honey": 8, "bread": 5, "rope": 2, "salt": 4, "glass": 7, "block": 2, "coal": 3, "ore_iron": 6, "ore_copper": 4, "ore_tin": 5, "ore_gold": 22, "cheese": 9, "wool": 4, "mortar": 2, "cloth": 9, "adobe": 1, "brick": 1, "cotton": 3, "melon": 5, "sand": 1, "pot": 4, "bamboo": 1, "rice": 2, "tea": 4, "banana": 2, "medicine": 30, "coat_fur": 60, "hat_fur": 18, "bone": 2, "fat": 3, "firewood": 1, "grain": 1, "ingot_iron": 14, "ingot_copper": 9, "ingot_bronze": 13, "ingot_tin": 9, "ingot_steel": 34, "ingot_gold": 60, "crystal": 18, "map": 15, "book": 14, "lantern": 34, "musket": 190, "gunpowder": 5, "bullet": 1, "arrow": 1, "bow": 20, "compass": 40, "spyglass": 60, "saddle": 48, "nails": 1, "stick": 0, "stone": 0, "dirt": 0, "fiber": 0, "gravel": 0, "clay": 1, "feather": 1, "meat": 4, "meat_cooked": 6, "meat_smoked": 6, "fish_smoked": 6, "bucket_water": 3, "window": 20, "door": 9, "brick_raw": 0, "berries": 1, "coin": 1}
-const KNOW: Dictionary = {"brick": "обжигать кирпич", "glass": "делать окна со стеклом", "iron": "плавить железо", "ship": "строить корабли", "engine": "собирать машины", "tiles": "крыть черепицей", "lamp": "делать фонари"}
+const KNOW: Dictionary = {"brick": "обжигать кирпич", "glass": "делать окна со стеклом", "iron": "плавить железо", "ship": "строить корабли", "tiles": "крыть черепицей", "lamp": "делать фонари"}
 
 var villages: Dictionary = {}  # "x,z" -> данные
 var people: Array[Person] = []
@@ -246,7 +246,7 @@ func _grow(v: Dictionary) -> void:
 		if v.get("crew") and not (v.queue as Array).is_empty():
 			(v.crew as Crew).begin(v.done[-1])
 		if not (v.queue as Array).is_empty() and _live.has(v.id):
-			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку", "sailboat": "парусник", "steamer": "пароход", "dinghy": "шлюпку", "sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "annex": "пристройку к дому", "rebuild": "новый дом на месте старого", "market": "рынок", "hall": "ратушу", "wall": "ограду вокруг города"}.get(v.done[-1], "что-то")])
+			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку", "sailboat": "парусник", "dinghy": "шлюпку", "sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "annex": "пристройку к дому", "rebuild": "новый дом на месте старого", "market": "рынок", "hall": "ратушу", "wall": "ограду вокруг города"}.get(v.done[-1], "что-то")])
 	if v.stock_day != G.sky.day():
 		_restock(v)
 	var fires := 0
@@ -347,8 +347,8 @@ func _next_kind(v: Dictionary) -> String:
 
 
 ## Флот растёт следом за игроком: он спустил судно - у соседей появляются лодки, поднял парус - парусники,
-## завёл паровую машину - пароходы. Раньше него не умеет никто.
-const FLEET: Dictionary = {"boat": "ship", "dinghy": "hull1", "sailboat": "sail", "sloop": "hull1", "steamer": "engine", "cutter": "hull2", "ketch": "hull2", "brig": "hull3"}
+## построил судно на киле - такие же. Раньше него не умеет никто.
+const FLEET: Dictionary = {"boat": "ship", "dinghy": "hull1", "sailboat": "sail", "sloop": "hull1", "cutter": "hull2", "ketch": "hull2", "brig": "hull3"}
 
 
 ## Игрок спустил судно: деревни теперь знают, какие бывают. Лодка, малое, среднее и большое судно - четыре ступени.
@@ -807,7 +807,7 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 	var kind := k
 	var hull := Shipwright.PLANS.has(k)
 	var many: int = (v.done as Array).count("boat")
-	var size: Vector2 = Vector2(float(Shipwright.PLANS[k].l), Yard.rib_half(float(Shipwright.PLANS[k].k)) * 1.3) if hull else {"boat": [Vector2(4.6, 1.6), Vector2(3.8, 1.4), Vector2(5.4, 1.8)][many % 3], "sailboat": Vector2(5.6, 1.9), "steamer": Vector2(6.4, 2.2)}[k]
+	var size: Vector2 = Vector2(float(Shipwright.PLANS[k].l), Yard.rib_half(float(Shipwright.PLANS[k].k)) * 1.3) if hull else {"boat": [Vector2(4.6, 1.6), Vector2(3.8, 1.4), Vector2(5.4, 1.8)][many % 3], "sailboat": Vector2(5.6, 1.9)}[k]
 	var at := func(p: Vector3) -> Vector3: return Vector3(p.x, G.world.height(p.x, p.z), p.z)
 	var list := []
 	if not v.get("rails", false):
@@ -899,7 +899,7 @@ func launch(v: Dictionary, seen: bool) -> void:
 		G.snd.any("creak", 3, ship.global_position, 4.0)
 		G.snd.at("crack", ship.global_position, 1.0)
 		if G.player.global_position.distance_to(c) < 70.0:
-			G.say("%s: %s на воду!" % [v.name, {"boat": "спускают лодку", "sailboat": "спускают парусник", "steamer": "спускают пароход", "dinghy": "спускают шлюпку", "sloop": "спускают шлюп", "cutter": "спускают тендер", "ketch": "спускают кеч", "brig": "спускают бриг"}.get(v.done[-1], "спускают судно")], "ok")
+			G.say("%s: %s на воду!" % [v.name, {"boat": "спускают лодку", "sailboat": "спускают парусник", "dinghy": "спускают шлюпку", "sloop": "спускают шлюп", "cutter": "спускают тендер", "ketch": "спускают кеч", "brig": "спускают бриг"}.get(v.done[-1], "спускают судно")], "ok")
 	else:
 		ship.global_position = spot
 		ship.moored = true
@@ -1094,8 +1094,6 @@ static func lesson(id: String) -> String:
 		return "iron"
 	if id in ["helm", "sail", "paddle"]:
 		return "ship"
-	if id in ["frame_steam", "boiler", "gear"]:
-		return "engine"
 	if id in ["tiles", "tile"]:
 		return "tiles"
 	if id in ["lantern", "lantern_wall", "lantern_post"]:
@@ -1104,7 +1102,7 @@ static func lesson(id: String) -> String:
 
 
 func teach(v: Dictionary, k: String) -> void:
-	if not k in ["ship", "engine"]:
+	if k != "ship":
 		era[k] = true
 	v.knows[k] = true
 	v.rep = int(v.rep) + 15
@@ -1114,7 +1112,7 @@ func teach(v: Dictionary, k: String) -> void:
 
 ## Игрок что-то построил рядом - жители подсмотрели.
 func watched(kind: String, item: String, p: Vector3) -> void:
-	var own: String = kind if kind in ["ship", "sail", "engine"] else lesson(item)
+	var own: String = kind if kind in ["ship", "sail"] else lesson(item)
 	if own != "":
 		era[own] = true
 	var v := at(p, 60.0)

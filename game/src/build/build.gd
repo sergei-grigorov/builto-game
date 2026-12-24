@@ -4,7 +4,7 @@ extends Node3D
 
 const REGION := 16.0
 const SHORT := 0.55  # короче - обрубок, в стене не держится
-const MID: Array[String] = ["f_ladder", "f_wheel", "f_propeller", "f_paddlewheel", "f_lantern_wall", "f_wellhead", "f_shelf"]
+const MID: Array[String] = ["f_ladder", "f_wheel", "f_lantern_wall", "f_wellhead", "f_shelf"]
 const TILTS: Array[float] = [0.0, 30.0, 45.0, 60.0, -30.0, -45.0]
 
 
@@ -256,7 +256,7 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	b.shape_owner_set_transform(p.owner_id, p.xf)
 	r.map[p.owner_id] = p.id
 	r.dirty = true
-	if p.fix in ["lamp", "engine", "lashed"]:
+	if p.fix in ["lamp", "lashed"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
 

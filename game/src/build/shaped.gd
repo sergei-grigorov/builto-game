@@ -66,7 +66,12 @@ static func curve(w: float, h: float, m: Variant) -> PackedVector2Array:
 
 
 ## Насколько нос уходит вперёд на этой высоте. Форштевень гнутый: у киля круто идёт вперёд, выше встаёт почти отвесно.
+## Корма у нового киля откинута назад: старнпост чуть-чуть, а выше него - подзор и ярусы, нависающие над рулём.
 static func fore(st: Dictionary, y: float) -> float:
+	if st.has("lean"):
+		var l: Array = st.lean
+		var d := maxf(0.0, y - float(l[1]))
+		return -(float(l[0]) * maxf(y, 0.0) + float(l[2]) * d + float(l[3]) * (1.0 - exp(-d * 1.5)))
 	var k := float(st.get("rake", 0.0))
 	if not st.has("curl"):
 		return k * y
@@ -277,7 +282,7 @@ static func _rib(s: Soup, size: Vector3, data: Dictionary) -> void:
 			# Брус лежит внутри обвода: снаружи к нему прижмётся доска.
 			var nin := Vector2(-t.y, t.x) * (1.0 if k == 1 else -1.0)
 			var c := pts[i] + nin * RIB.y * g * 0.5
-			path.append(Vector3(0, c.y - size.y * 0.5, c.x))
+			path.append(Vector3(fore(data, c.y) if data.has("lean") else 0.0, c.y - size.y * 0.5, c.x))
 			side.append(Vector3(RIB.x * g * 0.5, 0, 0))
 			up.append(Vector3(0, nin.y, nin.x) * RIB.y * g * 0.5)
 		_beam(s, path, side, up, SAPWOOD.darkened(0.04 * k), 18.0)
@@ -712,7 +717,8 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 					var t := (b - a[i]).normalized()
 					var nin := Vector2(-t.y, t.x) * (1.0 if k == 1 else -1.0)
 					var o := Vector3(0, nin.y, nin.x) * RIB.y * 0.5
-					out.append(_hull_of(Vector3(0, a[i].y - p.size.y * 0.5, a[i].x) + o, Vector3(0, b.y - p.size.y * 0.5, b.x) + o, Vector3(RIB.x * 0.5, 0, 0), o))
+					var tilt: bool = p.data.has("lean")
+					out.append(_hull_of(Vector3(fore(p.data, a[i].y) if tilt else 0.0, a[i].y - p.size.y * 0.5, a[i].x) + o, Vector3(fore(p.data, b.y) if tilt else 0.0, b.y - p.size.y * 0.5, b.x) + o, Vector3(RIB.x * 0.5, 0, 0), o))
 		"bulk":
 			var half := p.size.z * 0.5
 			var mid := (float(p.data.y0) + float(p.data.y1)) * 0.5

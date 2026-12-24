@@ -10,7 +10,6 @@ var water := 0.0  # кубометры в трюме
 var moored := false
 var _aground := 0.0
 var berth := Vector3.INF  # деревенское: сойдёт на воду - его подтянут сюда, к причалу, и поставят на якорь
-var _ran := false
 var sunk := false
 var lost := false
 var driven := false
@@ -27,9 +26,9 @@ var _hull_dirty := true
 var _area := 0.0
 var _room := 0.0
 var _sail := 0.0
-var _props: Array[Build.Piece] = []
 var _wheels: Array[Build.Piece] = []
-var _engines: Array[Build.Piece] = []
+var team: Array[Creature] = []  # запряжённые звери
+var _team_say := 0
 var _anchor := false
 var _steer := 0.0
 var _paddle := 0.0
@@ -40,8 +39,6 @@ var _forward := Vector3(0, 0, -1)
 var _len := 2.0
 var _wide := 1.0
 var _speed_in := Vector3.ZERO
-var _hum: AudioStreamPlayer3D
-var _spin := 0.0
 var _afloat := false
 var _calm := 0.0
 var _had := 0.0  # сколько воздуха вмещал целый корпус
@@ -618,9 +615,7 @@ func _measure() -> void:
 	var m := 0.0
 	_solid.clear()
 	_sail = 0.0
-	_props.clear()
 	_wheels.clear()
-	_engines.clear()
 	_anchor = false
 	climbs.clear()
 	_rudder = null
@@ -673,14 +668,10 @@ func _measure() -> void:
 		match p.item:
 			"sail":
 				_sail += 9.0
-			"propeller", "paddlewheel":
-				_props.append(p)
 			"wheel":
 				_wheels.append(p)
 			"anchor":
 				_anchor = true
-		if p.fix == "engine":
-			_engines.append(p)
 	for k: Vector3i in cells:
 		var a: Array = cells[k]
 		var o: Vector3 = a[0] / maxf(a[1], 0.0001)
@@ -737,22 +728,6 @@ func _process(dt: float) -> void:
 		_fin.visible = _rudder != null
 		if _rudder:
 			_fin.transform = _rudder.xf * Transform3D(Basis(Vector3.UP, _steer * 0.55 if helm_link() == "" else 0.25), Vector3.ZERO)
-	if not _props.is_empty():
-		_spin += dt * (throttle * 26.0 + 0.01)
-		for m: String in ["f_propeller", "f_paddlewheel"]:
-			if _mm.has(m):
-				_turn(m)
-	if _hum:
-		_hum.pitch_scale = 0.7 + absf(throttle) * 0.7
-
-
-func _turn(m: String) -> void:
-	var i := 0
-	for p in _props:
-		if p.mesh == m:
-			var ax := Vector3(0, 0, 1) if m == "f_propeller" else Vector3(1, 0, 0)
-			(_mm[m] as MultiMeshInstance3D).multimesh.set_instance_transform(i, G.build.visual_xf(p) * Transform3D(Basis(ax, _spin * (1.0 if m == "f_propeller" else -0.25)), Vector3.ZERO))
-			i += 1
 
 
 func _redraw() -> void:
@@ -891,7 +866,6 @@ func _physics_process(dt: float) -> void:
 		angular_velocity.y *= 1.0 - dt * 3.0
 	if not _wheels.is_empty() and not _afloat:
 		_rolling(dt)
-	_thrust(dt)
 	if not driven:
 		throttle = move_toward(throttle, 0.0, dt * 0.4)
 		_steer = 0.0
@@ -1087,62 +1061,51 @@ func _mast_strain() -> void:
 			G.say("Мачта трещит. Убери парус или натяни ванты к бортам", "bad")
 
 
+## Сила упряжки: повозку тянут запряжённые звери, по две верёвки на каждого.
 func _power() -> float:
 	var f := 0.0
-	for e in _engines:
-		var need: Dictionary = Items.get_def(e.item).needs
-		var got: Dictionary = e.data.get("got", {})
-		var ok := true
-		for g: String in need:
-			ok = ok and int(got.get(g, 0)) >= int(need[g])
-		if ok and float(e.data.get("fuel", 0.0)) > 0.0:
-			f += float(Items.get_def(e.item).force)
+	for c: Creature in team.duplicate():
+		if not is_instance_valid(c) or c.dead or c.yoke != self:
+			team.erase(c)
+			continue
+		f += 1500.0 + 900.0 * c.height()
 	return f
 
 
-func _burn(dt: float) -> void:
-	for e in _engines:
-		if float(e.data.get("fuel", 0.0)) > 0.0:
-			e.data.fuel = maxf(0.0, float(e.data.fuel) - dt * absf(throttle))
-			if e.item == "frame_steam" and G.rng.randf() < dt * 5.0:
-				Fx.dust(global_transform * (e.xf.origin + Vector3(0, 0.9, 0)), 0.9, Color("b9b9b9"))
+## Где идёт зверь номер i: парами перед повозкой.
+func shaft(i: int) -> Vector3:
+	var row := i / 2
+	var x := 0.0 if team.size() == 1 else (-0.75 if i % 2 == 0 else 0.75)
+	return global_transform * Vector3(x, 0, -_len * 0.5 - 1.5 - row * 2.4)
 
 
-func _thrust(dt: float) -> void:
-	var pw := _power()
-	var on := pw > 0.0 and absf(throttle) > 0.02
-	if on and _hum == null:
-		_hum = AudioStreamPlayer3D.new()
-		_hum.stream = G.snd.stream("loop_engine")
-		(_hum.stream as AudioStreamOggVorbis).loop = true
-		_hum.unit_size = 6.0
-		_hum.max_distance = 80.0
-		_hum.bus = "World"
-		add_child(_hum)
-		_hum.play()
-	elif not on and _hum:
-		_hum.queue_free()
-		_hum = null
-	if not on:
+## Запрячь или распрячь ближнего прирученного зверя.
+func _harness(a: Acts) -> void:
+	if _wheels.is_empty() or _afloat:
 		return
-	_burn(dt)
-	if driven and not _ran:
-		# Игрок пошёл своим ходом: теперь машины освоят и деревни.
-		_ran = true
-		G.game.taught("engine", _engines[0].item, global_position)
-	var fw := -global_basis.z
-	for p in _props:
-		var at := global_transform * p.xf.origin
-		var l := G.water.level(at)
-		var under := l > -900.0 and at.y < l + 0.5
-		var k := 0.0
-		if p.item == "paddlewheel":
-			k = 0.55 if under else 0.0
-		elif under:
-			k = 0.6
-		apply_central_force(fw * pw * throttle * k / _props.size())
-		if under and G.rng.randf() < dt * 6.0:
-			Fx.burst(Vector3(at.x, l, at.z), Color("d9ecf2"), 6, 1.8)
+	if not team.is_empty():
+		a.list.append(Acts.act("Распрячь", "rope", "take", 0.8, func() -> void:
+			for c in team:
+				if is_instance_valid(c):
+					c.yoke = null
+					G.player.bag.gain({"id": "rope", "n": 2}, c.global_position)
+			team.clear()))
+	if team.size() >= 4:
+		return
+	for c: Node in G.fauna.get_children():
+		var q := c as Creature
+		if q == null or not q.tame or q.dead or q.grown < 1.0 or q.yoke != null or not q.kind in ["horse", "cow", "camel", "deer"] or q.global_position.distance_to(global_position) > _len * 0.5 + 6.0:
+			continue
+		a.list.append(Acts.act("Запрячь: %s" % q.title().to_lower().get_slice(",", 0), "rope", "put", 1.0, func() -> void:
+			if not G.player.bag.spend("rope", 2):
+				G.say("На упряжь нужны две верёвки", "bad")
+				return
+			team.append(q)
+			q.yoke = self
+			freeze = false
+			sleeping = false
+			G.snd.at("equip", q.global_position)))
+		return
 
 
 func _rolling(dt: float) -> void:
@@ -1173,10 +1136,10 @@ func _rolling(dt: float) -> void:
 	if driven and touch > 1:
 		var sp := linear_velocity.dot(fw)
 		angular_velocity.y = lerpf(angular_velocity.y, -_steer * clampf(sp / 4.0, -1.0, 1.0) * 1.1, dt * 5.0)
-		if _props.is_empty() and sp < 13.0:
-			apply_central_force(fw * _power() * throttle * 0.6)
-			if throttle != 0.0 and _power() > 0.0:
-				_burn(dt)
+		# Звери тянут, пока не разогнались до рыси.
+		var pw := _power()
+		if pw > 0.0 and sp < 7.5:
+			apply_central_force(fw * minf(pw, mass * 6.0) * throttle)
 
 
 func _storm() -> void:
@@ -1268,9 +1231,12 @@ func board(q: Build.Piece) -> void:
 	var seat := Transform3D(Basis.IDENTITY, local.origin + Vector3(0, -q.size.y * 0.5, 0) + Vector3(0, 0.0, 0.72))
 	G.player.sit(self, seat)
 	G.snd.ui("equip")
-	if _power() > 0.0 or _sail > 0.0 or not _props.is_empty() or not rig.spars.is_empty():
+	if _power() > 0.0 or _sail > 0.0 or not rig.spars.is_empty():
 		return
-	G.say("Нет ни паруса, ни машины: можно грести веслом")
+	if not _wheels.is_empty() and not _afloat:
+		G.say("Повозку некому тянуть: запряги лошадь или корову")
+		return
+	G.say("Паруса нет: можно грести веслом")
 
 
 func release() -> void:
@@ -1307,11 +1273,6 @@ func options(a: Acts) -> void:
 		var d := -global_basis.z
 		var k := d.dot(wind_dir())
 		s += ", ветер " + ("попутный" if k > 0.5 else "встречный" if k < -0.5 else "боковой")
-	if not _engines.is_empty():
-		var fuel := 0.0
-		for e in _engines:
-			fuel += float(e.data.get("fuel", 0.0))
-		s += ", топлива на " + Acts._span(fuel)
 	if water > 0.02:
 		s += ". В трюме вода: %d%%" % int(water / maxf(_room, 0.01) * 100.0)
 	a.label = s

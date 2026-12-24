@@ -51,7 +51,7 @@ static func path(s: Yard.Ship, y: float) -> Dictionary:
 	for q: Array in half:
 		put.call(q[0], q[1])
 	if Yard.transom(s):
-		var x := float(s.stations[0].x) - Shaped.RIB.x * 0.5 - out
+		var x := float(s.stations[0].x) + Shaped.fore(s.stations[0], y) - Shaped.RIB.x * 0.5 - out
 		var w: float = (half[-1][0] as Vector3).z
 		var n := maxi(1, roundi(w * 2.0 / 1.5))
 		for c in n * 4 + 1:

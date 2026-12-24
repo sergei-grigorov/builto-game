@@ -84,7 +84,7 @@ static func mast_thick(l: float) -> float:
 
 static func default_data(st: Dictionary) -> Dictionary:
 	if st.id == "keel":
-		return {"form": "keel", "v": 2, "rise": clampf(float(st.get("l", 7.0)) * 0.15, 0.6, 2.6)}
+		return {"form": "keel", "v": 3, "rise": clampf(float(st.get("l", 7.0)) * 0.15, 0.6, 2.6)}
 	var k := float(st.get("k", 2))
 	return {"form": "rib", "w": rib_half(k), "h": rib_tall(k), "m": lines(9.0, rib_half(k), rib_tall(k), 0).mid, "top": [rib_tall(k), rib_tall(k)], "k": int(k)}
 
@@ -164,6 +164,8 @@ static func _stations(s: Ship) -> void:
 		return
 	var rise := float(s.keel.data.get("rise", 1.0))
 	var far := [1e6, 1e6]
+	if int(s.keel.data.get("v", 1)) >= 3:
+		_lean(s, rise)
 	var full: bool = s.keel.data.get("bow", 0) == 1
 	if modern(s):
 		# Нос круглый и полный: перед штевнем борта ещё широкие и только у самого штевня сходятся.
@@ -185,6 +187,31 @@ static func _stations(s: Ship) -> void:
 	s.stations.append({"x": L * 0.5, "w": 0.06, "h": rise, "m": 1.0, "rake": RAKE, "top": far})
 	if L < BIG:
 		s.stations.push_front({"x": -L * 0.5, "w": 0.06, "h": rise, "m": 1.0, "rake": -0.10, "top": far})
+
+
+## Последний шпангоут держит транец и вместе с ним откинут назад. Поставили корму дальше - прежний выпрямляется.
+static func _lean(s: Ship, rise: float) -> void:
+	var L := s.len()
+	var big := smoothstep(6.0, 18.0, L)
+	for i in s.stations.size():
+		var st := s.stations[i]
+		var p: Build.Piece = st.p
+		var want: Array = [snappedf(lerpf(0.15, 0.07, big), 0.001), snappedf(rise * 0.86, 0.01), snappedf(0.26 * big, 0.001), snappedf(0.42 * big, 0.001)] if i == 0 and float(st.x) < -L * 0.5 + 0.5 else []
+		if want.is_empty():
+			if not p.data.has("lean"):
+				continue
+			p.data.erase("lean")
+		else:
+			st.lean = want
+			if p.data.get("lean", []) == want:
+				continue
+			p.data.lean = want
+		p.data.ver = int(p.data.get("ver", 0)) + 1
+		p.view = null
+		if p.v:
+			p.v._dirty = true
+		elif G.build and G.build.parts.get(p.id) == p:
+			G.build.touch_region(p)
 
 
 ## Киль нового образца: подковы, круглый нос, транец у любого судна. Заложенные раньше достраиваются по-старому.
@@ -1134,8 +1161,8 @@ static func _plan_transom(s: Ship, q: Vector3) -> Dictionary:
 	var x := float(a.x) - Shaped.RIB.x * 0.5
 	for c in 5:
 		var k := c / 2.0 - 1.0
-		l.append(Vector3(x, p.y, (p.z + 0.05) * k))
-		h.append(Vector3(x, r.y, (r.z + 0.05) * k))
+		l.append(Vector3(x + p.x - float(a.x), p.y, (p.z + 0.05) * k))
+		h.append(Vector3(x + r.x - float(a.x), r.y, (r.z + 0.05) * k))
 	var out := _ribbon(s, l, h, Vector3(-1, 0, 0))
 	out.data.merge({"form": "skin", "at": [-1e5, 1e5], "side": 0, "row": best})
 	out.why = "Транец - срезанная корма"
@@ -1203,6 +1230,8 @@ static func deck_at(s: Ship, i: int, y: float, j: int, m: int, x: float) -> Dict
 		var px := lerpf(span.x, span.y, c / 4.0)
 		var w := maxf(0.05, _bend(s, i, (px - float(a.x)) / dx, func(st: Dictionary) -> Vector3: return Vector3(0, 0, Shaped.breadth(st, y))).z - 0.02)
 		var over := float(b.get("rake", 0.0)) * y * (px - float(a.x)) / dx
+		if a.has("lean"):
+			over = Shaped.fore(a, y) * (1.0 - (px - float(a.x)) / dx)
 		lo.append(Vector3(px + over, y + Shaped.KEEL.x * 0.5 - Shaped.THICK, w * (2.0 * j / m - 1.0)))
 		hi.append(Vector3(px + over, y + Shaped.KEEL.x * 0.5 - Shaped.THICK, w * (2.0 * (j + 1) / m - 1.0)))
 	var out := _ribbon(s, lo, hi, Vector3.UP)

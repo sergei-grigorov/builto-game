@@ -11,6 +11,7 @@ var trust := 0.0
 var grown := 1.0
 var rider := false
 var saddled := false
+var yoke: Vehicle = null  # повозка, в которую запряжён
 var milk_day := -9
 var wool_day := -9
 var love := -9
@@ -174,6 +175,9 @@ func _physics_process(dt: float) -> void:
 			G.loose.drop({"id": "egg", "n": 1}, global_position + Vector3(0, 0.2, 0), Vector3(0, 0.1, 0))
 	if rider:
 		_ridden(dt)
+		return
+	if yoke:
+		_pull(dt)
 		return
 	_think(dt)
 	var dir := Vector3.ZERO
@@ -702,6 +706,29 @@ func _ridden(dt: float) -> void:
 		_step(Vector3.ZERO, 0.0, dt)
 	else:
 		_step(dir.normalized(), sp, dt)
+
+
+## В упряжке: идёт на своём месте перед повозкой.
+func _pull(dt: float) -> void:
+	if not is_instance_valid(yoke) or yoke.lost:
+		yoke = null
+		return
+	var i := yoke.team.find(self)
+	if i < 0:
+		yoke = null
+		return
+	var to := yoke.shaft(i)
+	to.y = G.world.surface(to.x, to.z, to.y + 1.5)
+	var d2 := to - global_position
+	if d2.length() > 9.0:
+		yoke.team.erase(self)
+		yoke = null
+		return
+	_yaw = lerp_angle(_yaw, yoke.global_rotation.y, 1.0 - exp(-dt * 6.0))
+	global_position = global_position.lerp(to, 1.0 - exp(-dt * 9.0))
+	rotation.y = _yaw
+	velocity = Vector3.ZERO
+	_animate(dt, absf(yoke.linear_velocity.dot(-yoke.global_basis.z)))
 
 
 func save() -> Dictionary:

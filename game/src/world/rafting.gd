@@ -47,6 +47,44 @@ static func untie(r: LooseItem) -> void:
 	G.player.bag.gain({"id": "rope", "n": 1}, r.global_position)
 
 
+## Залезть на связку: брёвна становятся плотом, на нём стоят и гребут веслом или толкаются шестом.
+static func board(r: LooseItem) -> Vehicle:
+	var logs: Array = r.st.logs
+	var out := []
+	for i in logs.size():
+		var st: Dictionary = logs[i]
+		var part: Dictionary = Items.get_def(st.id).part
+		var s := Vector3(float(st.get("l", part.size.x)), part.size.y, part.size.z)
+		out.append([st.id, G.xf_arr(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3((i - (logs.size() - 1) * 0.5) * 0.33, 0, 0))), G.arr(s), {"nail": true, "raft": st.duplicate()}, 200.0])
+	var t := Transform3D(Basis(Vector3.UP, r.global_rotation.y - PI * 0.5), r.global_position)
+	if r.towed:
+		r.let_go()
+	r.queue_free()
+	Vehicle.restore({"xf": G.xf_arr(t), "parts": out, "water": 0.0, "moored": false, "sunk": false, "on": []})
+	var v := G.game.vehicles.get_child(-1) as Vehicle
+	v.freeze = false
+	G.player.global_position = t.origin + Vector3(0, 0.35, 0)
+	G.player.velocity = Vector3.ZERO
+	G.player.reset_physics_interpolation()
+	G.snd.any("splash", 3, t.origin, -6.0)
+	return v
+
+
+## Плот снова становится связкой: её можно тянуть и развязать.
+static func loosen(v: Vehicle) -> void:
+	var logs := []
+	var kg := 0.0
+	for p in v.parts:
+		if p.data.has("raft"):
+			logs.append(p.data.raft)
+			kg += Items.weight(p.data.raft)
+	var t := v.global_transform
+	v.lost = true
+	v.queue_free()
+	var r := G.loose.spawn({"id": "lograft", "n": 1, "logs": logs, "mass": kg}, t * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 0.05, 0)), Vector3.ZERO)
+	r.wake()
+
+
 static func size_of(st: Dictionary) -> Vector3:
 	var l := 1.0
 	for q: Dictionary in st.logs:

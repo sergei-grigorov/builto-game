@@ -919,6 +919,11 @@ func _o_raft(b: LooseItem) -> void:
 		list.append(act("Отпустить", "rope", "take", 0.3, b.let_go))
 	else:
 		list.append(act("Тянуть за собой", "rope", "take", 0.5, b.tow))
+	if b._wet:
+		list.push_front(act("Залезть на брёвна", "paddle", "", 0.0, func() -> void:
+			Rafting.board(b)
+			if G.player.bag.count("paddle") == 0:
+				G.say("Без весла только сидеть: сделай его или толкайся палкой")))
 	list.append(act("Развязать", "@hand", "take", 0.8, func() -> void: Rafting.untie(b)))
 
 
@@ -1643,6 +1648,10 @@ func _o_piece(q: Build.Piece) -> void:
 			b.use_hand(2)
 			G.build.nail(q)
 			G.snd.at("nail", at)))
+	if q.v and not q.v._wheels.is_empty():
+		q.v._harness(self)
+		if not q.v.team.is_empty() and q.fix != "helm" and id == "":
+			list.append(act("Сесть и править", "helm", "", 0.0, func() -> void: q.v.board(q)))
 	if id == "resin" and q.v != null and q.data.get("tar", false) == false:
 		list.push_front(act("Просмолить", "resin", "put", 0.6, func() -> void:
 			q.data.tar = true
@@ -1683,7 +1692,7 @@ func _o_ship_part(q: Build.Piece) -> void:
 			label += "\nОбводы: %s" % Yard.HULLS[hull]
 			list.append(act("Другие обводы", "@turn", "", 0.0, func() -> void:
 				q.data.hull = (hull + 1) % Yard.HULLS.size()
-				q.data.v = 2
+				q.data.v = 3
 				Yard.touch()
 				G.say("Обводы: %s. %s" % [Yard.HULLS[q.data.hull], ["Шлюпке - круглая скула, большому судну - плоское днище", "Больше груза, медленнее ход", "Быстрее ход, меньше места", "Борта заваливаются внутрь: пузатый трюм и узкая палуба"][q.data.hull]], "ok")))
 	if form == "balcony":
@@ -1793,9 +1802,6 @@ func _dismantle(q: Build.Piece) -> void:
 	if q.data.has("poly") and q.item == "window" and G.rng.randf() < 0.0:
 		st = {}
 	G.build.spill(q)
-	if q.fix == "engine":
-		for g: String in q.data.get("got", {}):
-			b.gain({"id": g, "n": int(q.data.got[g])})
 	G.build.remove_piece(q)
 	if q.data.has("pegs"):
 		b.gain({"id": "wedge", "n": int(q.data.pegs)}, q.xf.origin)
@@ -1846,8 +1852,6 @@ func _o_fixture(q: Build.Piece) -> void:
 					list.append(act("Поставить на якорь" if not q.v.moored else "Поднять якорь", "anchor", "", 0.0, func() -> void:
 						q.v.moored = not q.v.moored
 						G.snd.at("metal", q.xf.origin)))
-		"engine":
-			_o_engine(q)
 		"trough":
 			if Items.get_def(id).has("food") or id == "fiber":
 				list.append(act("Насыпать корм", id, "put", 0.4, func() -> void:
@@ -1927,39 +1931,6 @@ func _o_launch(q: Build.Piece) -> void:
 		label += "\nСтоит на стапеле: выбей подпорки, их %d" % (d.props as Array).size()
 		return
 	list.append(act("Спустить", "helm" if q.item == "helm" else hand_id(), "put", 0.8, func() -> void: Vehicle.launch(q)))
-
-
-func _o_engine(q: Build.Piece) -> void:
-	var b := G.player.bag
-	var need: Dictionary = Items.get_def(q.item).needs
-	var got: Dictionary = q.data.get("got", {})
-	var miss := PackedStringArray()
-	var next := ""
-	for g: String in need:
-		var k := int(need[g]) - int(got.get(g, 0))
-		if k > 0:
-			miss.append("%s ×%d" % [Items.title(g).to_lower(), k])
-			if next == "" and b.count(g) > 0:
-				next = g
-	if not miss.is_empty():
-		label += "\nНе хватает: " + ", ".join(miss)
-		if next != "":
-			list.append(act("Установить", next, "put", 0.8, func() -> void:
-				b.take(next, 1)
-				got[next] = int(got.get(next, 0)) + 1
-				q.data.got = got
-				G.snd.at("metal", q.xf.origin)))
-		return
-	var fuel: float = q.data.get("fuel", 0.0)
-	label += ": собрана, топлива на " + _span(fuel)
-	var h := hand_id()
-	if h in ["coal", "charcoal", "firewood"]:
-		list.append(act("Заправить", h, "put", 0.5, func() -> void:
-			q.data.fuel = float(q.data.get("fuel", 0.0)) + {"coal": 150.0, "charcoal": 100.0, "firewood": 60.0}[h]
-			b.use_hand()
-			G.snd.at("metal", q.xf.origin, -6.0), true))
-	elif fuel <= 0.0:
-		label += ". Нужен уголь или дрова"
 
 
 # --- примерка и установка
@@ -2275,7 +2246,10 @@ func _o_vehicle(v: Vehicle) -> void:
 				v.bail(tool[hand_id()][0])
 				_tire(0.8)
 				G.snd.any("splash", 3, G.player.global_position, -5.0), true))
-	if hand_kind() == "paddle" and not v.lost:
+	if q and q.data.has("raft"):
+		label = "Плот из связки: %d %s" % [v.parts.size(), G.plural(v.parts.size(), "бревно", "бревна", "брёвен")]
+		list.append(act("Снова связка", "rope", "", 0.0, func() -> void: Rafting.loosen(v)))
+	if (hand_kind() == "paddle" or hand_id() == "stick" and q and q.data.has("raft")) and not v.lost:
 		list.push_front(act("Грести", hand_id(), "paddle", 0.9, func() -> void: v.paddle(G.player.look()), true))
 	if not v._afloat and not v.hauling and v._wheels.is_empty() and not v.lost and not v.sunk and v.stowed == null and list.size() < 5 and (v._len < Vehicle.BOAT + 1.5 or v.near_slip()):
 		list.append(act("Столкнуть на воду", "@hand", "put", 0.9, func() -> void: v.go_water(v.near_slip() != null)))
