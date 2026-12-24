@@ -1711,6 +1711,70 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
 }
 
 /// Комья на кучах: земля - круглыми комками, щебень и отбитая порода - камешками.
+/// Камешки, вросшие в нетронутую землю, как на разбитой дороге: на скалах густо, на дёрне и песке
+/// кучками, на снегу - ещё и смёрзшиеся комья.
+void World::pebbles(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const {
+    const std::uint64_t sd = gen_.seed() + 137;
+    constexpr int N = 21;
+    const float step = CHUNK / static_cast<float>(N);
+    for (int i = 0; i < N * N; ++i) {
+        const float lot = hash01(cx, cz, i * 7, sd);
+        if (lot > 0.78F)
+            continue; // гуще не бывает нигде: дальше можно не считать
+        const float a = hash01(cx, cz, i * 7 + 1, sd), b = hash01(cx, cz, i * 7 + 2, sd);
+        const float x = fl(cx) * CHUNK + (fl(i % N) + 0.1F + 0.8F * a) * step,
+                    z = fl(cz) * CHUNK + (fl(i / N) + 0.1F + 0.8F * b) * step;
+        const Column c = gen_.column(x, z);
+        if (c.height < 0.25F || c.lava > -900)
+            continue;
+        const float stone = rocky(c), cold = snowy(c);
+        // Кучками: где-то густо, где-то голо.
+        const float heap = smooth(-0.30F, 0.70F, noise2(x / 2.9F, z / 2.9F, gen_.seed() + 138));
+        const bool sandy = c.biome == B_DESERT || gen_.beach(x, z, c) > 0.5F;
+        const float thick = stone > 0.5F  ? 0.16F + 0.62F * heap
+                            : cold > 0.5F ? 0.06F + 0.60F * heap
+                            : sandy       ? 0.02F + 0.30F * heap * heap
+                                          : 0.04F + 0.46F * heap;
+        if (lot > thick || (has_roads_ && road_gap(x, z) > -0.35F))
+            continue;
+        const float y = surface_nl(x, z, c.height + 5.0F);
+        if (std::fabs(y - c.height) > (stone > 0.2F ? 3.6F : 0.12F))
+            continue; // здесь копали или насыпали
+        const float dx = surface_nl(x + 0.3F, z, y + 1.2F) - y,
+                    dz = surface_nl(x, z + 0.3F, y + 1.2F) - y;
+        if (std::fabs(dx) > 0.42F || std::fabs(dz) > 0.42F)
+            continue;
+        const float r = hash01(cx, cz, i * 7 + 3, sd), t = hash01(cx, cz, i * 7 + 4, sd),
+                    q = hash01(cx, cz, i * 7 + 5, sd);
+        const float turn = 6.2831853F * hash01(cx, cz, i * 7 + 6, sd);
+        const bool clod = cold > 0.5F && q < 0.72F;
+        const float half = stone > 0.5F ? 0.05F + 0.20F * r * r * r + 0.06F * r
+                           : clod       ? 0.06F + 0.20F * r * r
+                                        : 0.045F + 0.13F * r * r * r + 0.045F * r;
+        const float w = half * (0.72F + 0.3F * t), h = half * (0.50F + 0.24F * t);
+        // Камень лежит по склону, а не торчит из него ступенькой.
+        const float len = std::sqrt(dx * dx + dz * dz + 0.09F), ux = -dx / len, uy = 0.3F / len,
+                    uz = -dz / len;
+        const float cs = std::cos(turn), sn = std::sin(turn);
+        const float fy = (ux * cs + uz * sn) / -uy; // вдоль камня, но в плоскости склона
+        const float fl_ = std::sqrt(1 + fy * fy), fx = cs / fl_, fz = sn / fl_, fv = fy / fl_;
+        const float gx = uy * fz - uz * fv, gy = uz * fx - ux * fz, gz = ux * fv - uy * fx;
+        const float g = 0.86F + 0.28F * t;
+        Rgb k{g * (1.0F + 0.05F * a), g, g * (1.0F + 0.06F * b)};
+        if (clod) {
+            k = {1.36F * g, 1.46F * g, 1.62F * g};
+        } else if (stone > 0.2F) {
+            const Rgb base = gen_.rock_color(x, z, c);
+            const float mild = 0.35F + 0.65F * stone;
+            k = {k.r * lerp(1, base.r / AVG_ROCK.r, mild), k.g * lerp(1, base.g / AVG_ROCK.g, mild),
+                 k.b * lerp(1, base.b / AVG_ROCK.b, mild)};
+        }
+        const float lift = h * (clod ? 0.02F : 0.12F);
+        out.insert(out.end(),
+                   {fx * half, ux * h, -gx * w, x + ux * lift, fv * half, uy * h, -gy * w,
+                    y + uy * lift, fz * half, uz * h, -gz * w, z + uz * lift, k.r, k.g, k.b, 1});
+    }
+}
 void World::clods(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const {
     bool touched = false;
     for (const auto& [k, e] : edits_)
@@ -1754,6 +1818,8 @@ std::vector<float> World::cobbles(std::int32_t cx, std::int32_t cz) const {
     const std::shared_lock lock(mutex_);
     const std::uint64_t sd = gen_.seed() + 134;
     clods(cx, cz, out);
+    if (soft_)
+        pebbles(cx, cz, out);
     if (!has_roads_)
         return out;
     constexpr int N =

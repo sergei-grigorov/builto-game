@@ -6,6 +6,7 @@ render_mode unshaded, fog_disabled, cull_back;
 
 uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
+uniform sampler2D lumps : repeat_enable, filter_linear_mipmap;
 uniform sampler2D shade_map : repeat_disable, filter_linear;
 global uniform vec4 shade_x;
 global uniform vec4 shade_y;
@@ -48,6 +49,12 @@ void fragment() {
 	}
 	float sun = (shade.w < 3.4 ? sun_soft(shade_map, shade.xy, place.y, 0.1) : sun_at(shade_map, shade.xy, place.y, 0.1));
 	vec3 light = dim + beam * sun;
+	vec4 clay = dented(lumps, place.xz, normalize(up_n), shade.w - 8.45, mix(0.55, 0.75, min(cold, 1.0)));
+	if (clay.w < 1.0) {
+		// Вмятины считаем поверх света вершины: у валика над ямой он свой.
+		vec3 was = fill_at(up_n, 1.0) + beam_at(up_n) * sun;
+		light *= (fill_at(clay.xyz, clay.w) + beam_at(clay.xyz) * sun) / max(was, vec3(0.02));
+	}
 	if (amb_light.w > 0.5) light += fires_on(place, up_n, 1.0);
 	ALBEDO = shine_wet(c, light, wet * sun, shade.z);
 }

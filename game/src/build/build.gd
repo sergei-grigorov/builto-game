@@ -205,6 +205,12 @@ func _soil(r: Dictionary) -> void:
 	_todo[r.k] = true
 
 
+## Перерисовать участок, где стоит деталь.
+func fresh(p: Piece) -> void:
+	if _regions.has(p.rk):
+		_hush(_regions[p.rk])
+
+
 ## Детали идут потоком (раскрывается или сворачивается дом квартала): участок перерисуем разом, когда поток кончится.
 func _hush(r: Dictionary) -> void:
 	_soil(r)
@@ -543,6 +549,14 @@ func _gather(j: Dictionary, until: float) -> bool:
 			continue
 		if p.node != null:
 			j.nodes.append(p.node)
+			if p.node is Fitted:
+				# Окна и двери поодаль - простыми моделями, все одинаковые на участке разом: у города это сотни вызовов.
+				var far: Array = (p.node as Fitted).afar() if j.lod > 1 else []
+				(p.node as Fitted).lean = not far.is_empty()
+				if not far.is_empty():
+					if not groups.has(far[0]):
+						groups[far[0]] = PackedFloat32Array()
+					groups[far[0]].append_array(_pack([far[1]], painted, Color.WHITE))
 		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != str(p.data.get("paint", "")):
 			p.looks.clear()
 			p.looks_xf = p.xf
@@ -647,7 +661,7 @@ func _finish(j: Dictionary) -> void:
 	if r.get("seen", false):
 		for n: Variant in j.nodes:
 			if is_instance_valid(n):
-				(n as Node3D).visible = true
+				(n as Node3D).visible = not (n is Fitted and (n as Fitted).lean)
 	elif j.get("now", true) or r.get("solo", false) and _towns_only(r):
 		_veil(j.k, true)
 	else:
@@ -673,7 +687,7 @@ func _veil(k: Vector3i, on: bool) -> void:
 	for id: int in r.ids:
 		var p: Piece = parts[id]
 		if p.node:
-			p.node.visible = on
+			p.node.visible = on and not (p.node is Fitted and (p.node as Fitted).lean)
 
 
 ## На участке только детали домов города. Склад или мостки по соседству моделью не подменены: им соседей ждать надо,

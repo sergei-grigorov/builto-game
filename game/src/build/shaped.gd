@@ -1212,8 +1212,9 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 					q.n[g][3].transform = base
 				if pics[g].size() > 4:
 					_refine(q.n[g][0], pics[g][4])
+					_refine(q.n[g][1], pics[g][6], true)
 					if pics[g][5]:
-						_refine(q.n[g][3], pics[g][5])
+						_refine(q.n[g][3], pics[g][5], true)
 			# Маленькая лодка упрощается раньше большого судна.
 			var box := AABB()
 			for g: float in q.n:
@@ -1278,7 +1279,7 @@ static func _tiers(list: Array, base: Transform3D) -> Dictionary:
 
 
 ## Сетки судна по ярусам: ярус -> [подробная, простая, метка, средняя у частей борта большого судна]. had - метки того, что уже слеплено
-## и не изменилось. weld - сразу срастить общие вершины: в потоке это можно, а посреди кадра нет, тогда в конце лежат заготовки.
+## и не изменилось. weld - сразу срастить общие вершины: в потоке это можно, а посреди кадра нет, тогда в конце лежат заготовки. Простая и средняя - со ступенями для дали.
 static func _press(list: Array, base: Transform3D, ready := {}, had := {}, weld := true) -> Dictionary:
 	var by := _tiers(list, base)
 	# Под обшивкой и палубой шпангоутов издали не видно.
@@ -1293,8 +1294,8 @@ static func _press(list: Array, base: Transform3D, ready := {}, had := {}, weld 
 		if had.get(g, 0) != sign_:
 			var near := _gather(by[g], base, 0, ready)
 			var mid: Soup = _gather(by[g], base, 2, ready) if g < SHELL else null
-			var away := to_mesh(_gather(by[g], base, 1, ready, clad))
-			out[g] = [_welded(near), away, sign_, _welded(mid) if mid else null] if weld else [to_mesh(near), away, sign_, to_mesh(mid) if mid else null, near, mid]
+			var away := _gather(by[g], base, 1, ready, clad)
+			out[g] = [_welded(near), stepped(away), sign_, stepped(mid) if mid else null] if weld else [to_mesh(near), to_mesh(away), sign_, to_mesh(mid) if mid else null, near, mid, away]
 	return out
 
 
@@ -1308,14 +1309,14 @@ static func _welded(s: Soup) -> ArrayMesh:
 	return st.commit()
 
 
-## Поправленная посреди игры часть срастается в потоке, чтобы удар молотка не ронял кадр.
-static func _refine(n: MeshInstance3D, s: Soup) -> void:
+## Поправленная посреди игры часть срастается в потоке, чтобы удар молотка не ронял кадр. steps - с упрощёнными ступенями для дали.
+static func _refine(n: MeshInstance3D, s: Soup, steps := false) -> void:
 	if s.v.size() < 600:
 		return
 	var id := n.get_instance_id()
 	var was := n.mesh
 	G.job(func() -> void:
-		var m := _welded(s)
+		var m := stepped(s) if steps else _welded(s)
 		(func() -> void:
 			var q: Variant = instance_from_id(id)
 			if q != null and (q as MeshInstance3D).mesh == was:

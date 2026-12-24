@@ -227,6 +227,16 @@ static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 				_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(s * (size.x * 0.75 + 0.11), 0, 0.02)), size.x * 0.48, size.y + 0.1, shut, 18.0)
 
 
+## Одно окно или дверь простой моделью, см. Fitted.afar.
+static func lone(item: String, data: Dictionary) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	_pane(v, n, c, uv, [item, Transform3D.IDENTITY, Vector3(Fitted.LONE.x, Fitted.LONE.y, 0.3), data])
+	return _done(v, n, c, uv)
+
+
 ## Где кончается стена и начинается свес крыши.
 static func _eave(list: Array) -> float:
 	var y := 99.0
@@ -892,7 +902,7 @@ func _look(me: Vector3) -> void:
 			_frame(t)
 			if v.has("lots") and not (v.lots as Array).is_empty():
 				G.flora.cleared(t.box)
-	_moved = _eye == Vector3.INF or _eye.distance_to(me) > 7.0
+	_moved = _eye == Vector3.INF or _eye.distance_to(me) > 5.0
 	if _moved:
 		_eye = me
 	_due = towns.keys()
@@ -1083,6 +1093,9 @@ func _fold(t: Town, i: int, quick := false) -> void:
 	t.drop.append_array(r.ids)
 	if quick:
 		_clear(t, 1e9)
+	elif not t.fine.has(i) and _mesh.has(t.v.lots[i][4]):
+		# Модель - сразу: до ближайшей перерисовки вместо дома зияло бы пустое место.
+		t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]))
 	t.real.erase(i)
 	t.dirty = true
 

@@ -148,7 +148,7 @@ void fragment() {
 			vec3 kx = w.x > 0.02 ? textureLod(lumps, vec2(place.z, -place.y) / size, l).rgb : vec3(0.5);
 			vec3 ky = w.y > 0.02 ? textureLod(lumps, place.xz / size, l).rgb : vec3(0.5);
 			vec3 kz = w.z > 0.02 ? textureLod(lumps, vec2(place.x, -place.y) / size + 0.37, l).rgb : vec3(0.5);
-			knob = clamp(1.3 - near.x * 0.22, 0.0, 1.0) * (rock ? mix(0.85, 1.0, st(0.0, 0.12, COLOR.a)) : 0.62 * bank);
+			knob = clamp(1.55 - near.x * 0.22, 0.0, 1.15) * (rock ? mix(0.85, 1.0, st(0.0, 0.12, COLOR.a)) : 0.62 * bank);
 			knob_ao = mix(1.0, dot(vec3(kx.z, ky.z, kz.z), w), knob);
 			kx = kx * 2.0 - 1.0;
 			ky = ky * 2.0 - 1.0;
@@ -188,6 +188,11 @@ void fragment() {
 	vec3 light = dim;
 	vec3 lit = beam;
 	vec3 wet = vec3(0.0);
+	if (grass > 0.5 && puff <= 0.0) {
+		vec4 clay = dented(lumps, place.xz, normalize(face), near.x - 8.45, mix(0.55, 0.75, clamp(max(season_b.x, -UV2.y), 0.0, 1.0)));
+		light = fill_at(clay.xyz, clay.w);
+		lit = beam_at(clay.xyz);
+	}
 	if (puff > 0.0) {
 		float ao = mix(0.72, 1.0, st(0.0, 0.8, low));
 		light = fill_at(out_n, ao);

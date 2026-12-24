@@ -461,7 +461,7 @@ func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = G.mat("multi")
-	n.visibility_range_end = 56.0
+	n.visibility_range_end = 46.0
 	Shade.cast(n, false)
 	add_child(n)
 	_stones[k] = n

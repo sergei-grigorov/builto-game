@@ -354,6 +354,11 @@ static func mesh(name: String) -> Mesh:
 	return _models.get(name)
 
 
+## Сетка, слепленная по ходу игры, под своим именем.
+static func keep_mesh(name: String, m: Mesh) -> void:
+	_models[name] = m
+
+
 static func has_mesh(name: String) -> bool:
 	return _models.has(name)
 
@@ -364,7 +369,7 @@ static func people(name: String) -> Mesh:
 
 const PAINTS: Dictionary = {
 	"terrain": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
-	"turf": {"ground": "ground", "noise_map": "noise"},
+	"turf": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise"},
 	"bilge": {"noise_map": "noise"},

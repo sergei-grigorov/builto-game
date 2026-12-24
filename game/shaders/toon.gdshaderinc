@@ -159,3 +159,14 @@ vec3 snow_look(sampler2DArray pics, vec2 at, float lod, float big, float lit) {
 float snow_lies(float amount, float rag, float soft) {
 	return amount < 0.01 ? 0.0 : clamp((amount * 1.7 - 0.62 + rag) / soft + 0.5, 0.0, 1.0);
 }
+
+/// Дёрн и снег вылеплены рукой: мягкие вмятины и бугорки. at - место на земле, метры, step_l - log2 метров на точку.
+/// Возвращает нормаль, в w - насколько точка открыта.
+vec4 dented(sampler2D pics, vec2 at, vec3 n, float step_l, float deep) {
+	float fade = clamp(-0.55 * step_l - 2.4, 0.0, 1.0) * deep;
+	if (fade < 0.02) return vec4(n, 1.0);
+	vec3 a = textureLod(pics, at / 3.3, max(step_l + 7.6, 3.4)).rgb;
+	vec3 b = textureLod(pics, at.yx / 1.27 + 0.31, max(step_l + 9.0, 3.6)).rgb;
+	vec2 k = (a.xy * 2.0 - 1.0) + (b.yx * 2.0 - 1.0) * 0.55;
+	return vec4(normalize(n + vec3(k.x, 0.0, k.y) * fade), mix(1.0, 0.55 + 0.5 * a.z * (0.6 + 0.4 * b.z), min(fade, 1.0)));
+}

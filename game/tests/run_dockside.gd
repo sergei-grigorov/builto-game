@@ -201,7 +201,7 @@ func _work(w: Dictionary) -> void:
 	var steps := {}
 	var carried := 0
 	var left_at := {}
-	for i in 150:
+	for i in 340:  # четверо носят по тюку: на трёх судах работы на четверть часа
 		await T.sec(2.0)
 		for id: int in seen:
 			if seen[id][0].leg in ["cast", "out", "dock"] or seen[id][0].to != w.id or not seen[id][0] in G.folk.harbor.trips:

@@ -69,6 +69,36 @@ func setup(p: Build.Piece) -> void:
 		_leaf.rotation.y = _angle
 
 
+var lean := false  # поодаль вместо окна стоит его простая модель, общая на участок
+
+
+## Простая модель закрытого окна или двери прямой формы: [имя, место]. Пусто - издали рисовать нужно само окно.
+func afar() -> Array:
+	var d := piece.data
+	if d.has("paint") or d.get("open", false) or absf(_angle) > 0.02 or (d.poly as Array).size() != 4:
+		return []
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for q: Array in d.poly:
+		lo = lo.min(Vector2(q[0], q[1]))
+		hi = hi.max(Vector2(q[0], q[1]))
+	for q: Array in d.poly:
+		if minf(absf(float(q[0]) - lo.x), absf(float(q[0]) - hi.x)) > 0.03 or minf(absf(float(q[1]) - lo.y), absf(float(q[1]) - hi.y)) > 0.03:
+			return []
+	var side := signf(float(d.get("out", 0)))
+	var name := "fit_%s_%d_%d" % [piece.item, int(side), int(d.shut) % SHUT.size() if d.has("shut") else -1]
+	if not G.has_mesh(name):
+		var like := {"out": side}
+		if d.has("shut"):
+			like.shut = d.shut
+		G.keep_mesh(name, Quarter.lone(piece.item, like))
+	var mid := (lo + hi) * 0.5
+	return [name, piece.xf * Transform3D(Basis.from_scale(Vector3((hi.x - lo.x) / LONE.x, (hi.y - lo.y) / LONE.y, 1.0)), Vector3(mid.x, mid.y, 0.0))]
+
+
+const LONE := Vector2(0.95, 1.1)  # размер, под который лепится простая модель: потом она тянется под своё окно
+
+
 static var _wait: Dictionary = {}  # что сейчас лепит рабочий поток: вид -> кому отдать
 var raw := false  # сетки ещё нет
 
@@ -319,6 +349,8 @@ static func _bar3(st: SurfaceTool, a: Vector2, b: Vector2, w: float, d: float, c
 
 func toggle() -> void:
 	piece.data.open = not piece.data.get("open", false)
+	if lean:
+		G.build.fresh(piece)
 	G.snd.at("door_open" if piece.data.open else "door_close", global_position)
 
 
