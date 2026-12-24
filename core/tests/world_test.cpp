@@ -491,6 +491,9 @@ TEST_CASE("Мягкий вид: в тундре снег лежит подушк
             }
             CHECK(bare > 0);
             CHECK(soil * 20 < bare);
+            // Копнули голую скалу - дёрну свисать неоткуда.
+            w.dig({x, c.height, z}, 1.2F, 1.0F, 1.0F);
+            CHECK(w.rims(k.x, k.z).idx.empty());
         }
     }
     CHECK(snow > 0);

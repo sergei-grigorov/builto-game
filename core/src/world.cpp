@@ -1628,7 +1628,7 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
         // Чем глубже обрыв впереди, тем толще валик; у мелкого края он сходит на нет.
         const float deep = std::max(at(drop, u + ox * 1.6F, v + oz * 1.6F),
                                     at(drop, u + ox * 2.6F, v + oz * 2.6F));
-        const float fat = smooth(0.05F, 0.36F, deep);
+        float fat = smooth(0.05F, 0.36F, deep);
         const float x = x0 + (u - fl(LM) + 0.5F) * LSTEP, z = z0 + (v - fl(LM) + 0.5F) * LSTEP;
         const Column c = gen_.column(x, z);
         if (fat < 0.02F || c.height < 0.3F)
@@ -1638,6 +1638,11 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
         // Наклон самой земли: на склоне валик освещён так же, как трава вокруг, и границы не видно.
         const float gx = (gen_.height(x + 0.5F, z) - gen_.height(x - 0.5F, z)),
                     gz = (gen_.height(x, z + 0.5F) - gen_.height(x, z - 0.5F));
+        // Свисать может только то, что здесь растёт: на голой скале, песке и дороге валика нет.
+        const float slope = 1 - 1 / std::sqrt(1 + gx * gx + gz * gz);
+        fat *= smooth(0.45F, 0.70F, cover(x - ox * 0.3F, z - oz * 0.3F, c, slope));
+        if (fat < 0.02F || road_gap(x, z) > -0.08F)
+            return ring[key] = -1;
         const float lump = 1 + 0.22F * noise2(x / 0.55F, z / 0.55F, gen_.seed() + 135);
         const float wide = 0.25F * fat * lump, tall = 0.165F * (0.35F + 0.65F * fat) * lump;
         const float y = c.height + 0.015F + 0.05F * fat - tall;
