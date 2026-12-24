@@ -1,0 +1,2380 @@
+Dunia yang semuanya dibuat dengan tangan
+Lanjutkan: 
+Duniaku
+Dunia baru
+Pengaturan
+Kembali
+Keluar
+%s\nhari %d, seed %d
+Hapus
+Yakin?
+Nama
+Lembah Sunyi
+Pantai Baru
+Negeri Jauh
+Bukit Hijau
+Hutan Tua
+Hari Pertama
+Seed: angka atau kata apa saja. Kosong: dunia acak
+acak
+Mulai
+Dunia
+lurus
+bubutan
+silang
+lengkung
+tali
+panel ukir
+sepanjang lambung
+melengkung
+pagar
+jendela
+dinding rapat
+Balkon dipasang pada balok: bidik sisi kapal dekat geladak atau balok melintang
+Di sini linggi menahan sisi kapal: balkon dipasang di antara gading
+Di sini sudah ada balkon
+Balkon setinggi geladak, pagar: %s
+Lanjutan galeri: bentang %s m
+Pagar dipasang di geladak atau sisi kapal
+Di sini pagar tidak punya pegangan
+Di sini sudah ada pagar
+Pagar sepanjang sisi, %s
+Pagar melintang geladak. Celah tersisa di tempat kamu melihat
+Pintu tidak muat di antara gading
+Di sini sudah ada pintu
+Kurang: %s
+Pagar: %s
+Tonjolan %s m
+Bentuk: %s
+Pagar
+Balkon
+Tutup
+Buka
+\nBentang ini: %s
+Bentang: %s
+Tutup semua dengan jendela
+Ganti pagar
+Buat pintu
+Pintu lebih jauh
+Berderit: terlalu berat. Pasang penyangga
+Bidik tiang: batang kayu yang berdiri tegak
+Tempat sudah terisi
+Menyingkir sedikit
+Tidak ada tumpuan
+Bidik lubang di dinding
+Mendekatlah ke lubang
+Lubang belum tertutup: harus ada tepi di semua sisi
+Terlalu sempit: potong lebih lebar
+Pintu butuh lubang lebih dari satu setengah meter
+Letakkan dulu galah di atas kuda-kuda
+Kuda-kuda. Pasang satu lagi di seberang dan taruh galah di atasnya
+Sejajar dengan yang pertama: %s m
+Kuda-kuda dipasang di tanah atau lantai
+Galah di atas dua kuda-kuda
+Galah dari kuda-kuda ke tanah
+Tidak sampai ke kuda-kuda kedua: perlu panjang %s m
+Galah sudah terpasang
+Ranting yang perlu: %d
+Rangka: dahan diletakkan di atasnya
+Bertumpu pada rangka
+Tidak ada ranting di bawah dahan: akan jatuh
+Sisi ini sudah tertutup
+Dahan jatuh: letakkan dulu ranting pada galah
+kosong
+%s%s, %d kg
+ dan lagi
+Makanan
+Bahan
+Alat dan perlengkapan
+Simpan: %s
+Disimpan: %d. %s
+Tidak muat lagi: batasnya %d kg
+Ambil semua
+Ransel penuh, sisanya tetap di muatan
+Muat
+Tidak muat: batasnya %d kg dan %d jenis barang
+Bongkar
+Kemas
+Bisa diikat ke geladak atau lantai
+Tali yang perlu: %d
+terbakar api
+Api kehabisan udara: sisakan celah
+Kayu dekat api membara: jauhkan api unggun atau kelilingi dengan batu
+Hangus
+Siap: 
+Siap di kuali: 
+Kapal terbakar! Siram dengan air
+Bangunan terbakar! Siram dengan air
+tersambar petir
+Sarang gagak dipasang di tiang tinggi
+Panggung di sekeliling tiang: pandangan jauh
+Di atas temberang: anak tangga menuju panggung
+Sudah ada cucur
+Terlalu panjang: cucur lebih pendek dari setengah lunas
+Cucur. Darinya stag menuju tiang, di stag ada layar jib, di bawahnya satu andang lagi
+Sudah ada patung haluan
+Patung haluan di linggi
+Bagian galangan. Pasang berikutnya menyambung, turun ke air
+Di depan dasar menukik: terlalu curam
+Terlalu curam untuk galangan
+Menyambung galangan, kemiringan %d°
+. Kedalaman %s m, kapal sampai %d m bisa mengapung
+Di sini sudah ada bagian
+\nDasar kapal kotor %d%%, laju turun %d%%
+. Dibersihkan di darat, di galangan
+Kerok dasar kapal
+Dasar kapal bersih: kapal melaju penuh lagi
+Dapur kapal dipasang di geladak atau lantai
+Tungku untuk awak: juru masak mengambil makanan dari palka, makanannya diambil di sini
+%s\n%s, kayu untuk %d kali
+Mangkuk siap: %d
+Tidak ada makanan siap
+Tambah kayu
+Masak
+Dapur penuh
+Perlu kayu bakar atau batu bara
+Ambil makanan
+Perlu kapak atau pisau
+Buat lunas
+%s m, dengan linggi depan dan belakang
+Buat gading
+lebar %s, tinggi %s m
+Buat tiang
+%s m
+Buat bagian galangan
+Rel 3 m, sambung terus sampai air
+Ikat palet
+muatan sampai %d kg
+Buat andang
+Paku palet
+Ikat kuda-kuda
+tinggi %s m
+Serat yang perlu: %d
+Ikat dewi-dewi
+dipasang di geladak dekat sisi kapal
+Perlu 3 tali di ransel
+Ikat roda kemudi
+dipasang di mana saja di geladak
+Perlu 2 tali: di ransel atau di tumpukan
+Kurang batu: %d
+sekoci
+Katrol. Gantung kait atau bentangkan tali ke katrol lain
+Katrol berkait. Bentangkan tali dari katrol ke geladak atau tiang: dari situ ditarik
+Takal: %d %s, sampai %d kg
+katrol
+katrol
+katrol
+\nDi kait: %s, %d kg. Tali %s m
+\nTali %s m
+Tidak ada yang bisa ditarik: bentangkan tali dari katrol ke geladak
+Berat: %d kg, katrol menarik %d. Tambah satu katrol
+sekoci
+kisi palka
+Gantung kait
+Lepas katrol
+Lepas kait
+Kaitkan: 
+Turunkan
+Andang ke kiri
+Andang ke kanan
+Lepas kait
+Katrol: bidik andang, balok, atau tiang
+Katrol di: 
+Gantung katrol
+Panggung angkat
+Gerbang jeruji
+Jembatan angkat
+Menara kereta gantung
+Kerekan putar
+Jangkar batu
+Jangkar kayu
+Jangkar besi
+Dewi-dewi
+Dipasang di tempat rata
+Ini untuk di darat: di kapal, muatan diangkat dengan andang dan katrol
+Mengangkat orang dan muatan. Nanti bisa ditinggikan
+Pasang di lubang dinding: jeruji naik turun
+Jembatan turun ke arah pandanganmu. Bisa diperpanjang
+Pasang dua menara dan bentangkan tali di antaranya
+Menarik batang kayu, batu besar, atau perahu dengan tali
+Dipasang di geladak dekat sisi: mengangkat sekoci dari air dan menaruhnya di geladak
+Digantung pada balok di sisi kapal, sebaiknya dekat haluan. Atas perintah turun ke dasar dengan tali
+%s: tempatnya di sisi kapal
+Pasang dulu papan sisi
+Pasang dulu geladak
+Ada orang di bawah gerbang
+Sekoci ada di air. Tangga menuju ke sana
+\nTinggi %d m
+Naik
+Turun
+Tinggikan 2 m
+Angkat gerbang
+Turunkan gerbang
+\nPanjang %d m
+Angkat jembatan
+Turunkan jembatan
+Perpanjang satu meter
+\nTali terulur: %d m
+\nMenahan kapal
+\nTerlalu ringan untuk kapal ini: akan terseret angin, perlu satu jangkar lagi
+Angkat jangkar
+Turunkan jangkar
+Berhenti
+Perlu: 
+\nPasang menara kedua paling jauh %d m
+\nMenara lain berjarak %d m
+Bentangkan tali
+Tali akan menembus bukit: pasang menara lebih tinggi
+Kereta gantung siap. Naiklah atau taruh muatan
+Jalan
+Kirim kabin
+Panggil kabin
+\nTali terkait, %d m ke muatan
+Putar kerekan
+\nTidak ada yang bisa ditarik dalam 30 meter
+Kapal
+Kaitkan ke: %s, %d m
+\nBawa sekoci ke sisi kapal dan gantung di dewi-dewi
+Gantung sekoci
+Sekoci ada di geladak
+Sekoci di dewi-dewi: terangkat %d%%
+Naikkan ke kapal
+Turunkan ke air
+Posisi: otomatis
+Rebah
+Miring pada sisi
+Tegak
+Tegak, menyamping
+Mengikuti kemiringan
+Baris berikutnya
+Teruskan baris
+Teruskan memanjang
+Memanjang
+Melintang
+Dipotong pas
+Rapat
+Perapian
+lingkaran batu di sekitar api unggun
+Tungku kecil
+rendah, cerobong pendek. Memanggang dan menghangatkan sudut
+Kompor pelat
+empat tempat di pelat, cerobong menembus atap
+Tungku besar
+dengan dipan: hangat untuk tidur di atasnya, panasnya tahan sampai pagi
+Tungku lebur
+panas terkuat: bijih dan baja
+Tungku
+%s di lubang: tepinya tertutup sendiri
+%s. Bisa rapat ke dinding hanya jika dibuat lubang %s × %s m
+Lubang terlalu sempit: perlu minimal %s m
+Lubang terlalu rendah: buat sampai %s m
+Singkirkan dulu potongan dari lubang
+Rumput, daun, dan bunga
+jerami
+oker
+oker tua
+zaitun muda
+zaitun
+zaitun tua
+cokelat merah
+jingga merah
+meni
+Abu dan arang
+abu-abu muda
+abu-abu
+abu-abu tua
+hitam
+Tanah, lempung, dan lumpur
+lempung
+cokelat
+cokelat hitam
+abu-abu tanah
+Kapur
+putih
+papan geladak
+hiasan
+penopang
+jeruji pagar
+pegangan
+kaki pagar
+lengkung
+tali
+ukiran
+bingkai
+tutup
+papan pintu
+engsel
+papan
+balok
+papan dinding
+kaca
+bingkai jendela
+frieze
+lis atap
+papan atap
+kain
+Kuas tidak bercat: buat cat dulu
+%s\nCat: %s, cukup untuk %d
+Cat di kuas habis
+bagian
+\nKamu melihat bagian: %s
+Cat: %s
+Semua yang sama, %d
+Cat
+Cat seluruhnya
+Cat sebaris
+Cat sekelilingnya
+Tali angkat layar
+Tali andang
+Tali kelat
+Temberang
+Penggerak kemudi
+Tali
+Tali angkat
+Stag
+: belum ada layar
+: layar naik %d%%
+: andang berputar %d°
+: gig terbuka %d°
+: menahan tiang
+: terbentang ke tiang. Pasang jib, kain layar: %d
+. Jib %s m², naik %d%%
+ dari batang besi
+: pasang kain layar, %d
+. Perlu tali angkat layar: tali dari %s ke geladak
+tengah andang
+pangkal gig
+. Perlu %s: tali dari ujung ke geladak
+tali andang
+tali kelat
+, layar %s m²
+Naikkan layar
+Turunkan layar
+Kencangkan
+Kendurkan
+Atur tali kelat
+Ikat
+Kain layar yang perlu: %d
+Naikkan jib
+Turunkan jib
+Tarik
+kiri
+kanan
+Tali andang 
+Lepaskan ikatan
+Layar tidak muat: perlu tiang lebih tinggi
+Lepas layar
+Lepas
+Hancurkan
+Cat layar
+Cat kurang: layar perlu cat minimal untuk 4 bagian
+Kedua ujung harus di bangunan yang sama
+Ujung lain harus di bagian lain
+Terlalu jauh untuk tali
+Temberang, %s
+lambung kanan
+lambung kiri
+Tali tetap
+sudah ada
+Stag kedua
+Stag ketiga
+ ke cucur
+ ke tiang depan
+Jib
+Jib kedua
+Jib luar
+Layar stag
+Layar stag kedua
+Layar
+pasang dulu %s
+bawah
+kedua
+ketiga
+keempat
+Andang %s
+Andang dan layar
+Layar, andang %s
+andang dulu
+Gig buritan
+Layar buritan
+gig dulu
+Tali gerak
+Sarang gagak: panggung di tiang
+Lainnya
+Panji di puncak tiang
+Bendera di buritan
+Sudah terpasang
+kurang: %s, perlu %d
+andang bawah
+andang kedua
+andang ketiga
+andang keempat
+gig
+Tali angkat: 
+Tali kelat gig
+Tali andang: %s, %s
+Bangku dayung dipasang di sekoci. Bentuk “sekoci” dipilih di lunas
+Bangku terlalu rapat
+Bangku tidak muat di sini
+Bangku bertumpu pada gading: pasang di kedua sisi
+Bangku dayung: tempat duduk melintang, menahan sisi sekoci
+Keleti dipasang di sekoci
+Pasang dulu bangku untuk pendayung
+Semua bangku sudah punya keleti
+Keleti butuh sisi kapal
+Keleti untuk kedua sisi, dari batang pendek
+Dayung dimasukkan ke keleti
+Semua keleti terisi
+Sepasang dayung
+Penyangga: kalau dilepas, kapal meluncur ke air
+Penyangga: menahan kapal, semuanya %d
+Rel galangan. Penyangga tersisa: %d
+Penyangga habis: kapal meluncur ke air. Minggir!
+Lunas %s m: kapal seperti ini hanya turun dari galangan. Pasang bagian di bawah lunas sampai air: dibuat dari tumpukan 3 batang kayu
+Bangunan terlalu besar: menyambung dengan sesuatu di dekatnya
+Siap: pegang kemudi
+Penggerak kemudi putus: kapal tidak menurut
+Sekoci terikat di geladak. Dilepas dengan kait yang sama
+ke timur
+ke tenggara
+ke selatan
+ke barat daya
+ke barat
+ke barat laut
+ke utara
+ke timur laut
+Kapal siap, tetapi air terlalu jauh
+: %d m %s
+. Bisa meluncur dari %d m
+Jalan ke air terhalang: singkirkan pohon dan bangunan %s, air berjarak %d m
+Kapal meluncur ke air
+Kapal ada di galangan. Perbaiki lalu turunkan lagi
+Kapal terbalik
+tidak ada kemudi
+penggerak kemudi belum tersambung
+Satu, dua, tarik! Kapal naik ke galangan
+Bocor! Timba airnya dan sumbat lubangnya
+Air menjebol papan yang tidak punya gading di belakangnya
+Angin mematahkan tiang: temberang yang menahannya, tali dari puncak ke sisi kapal
+Tiang berderit. Turunkan layar atau pasang temberang ke sisi kapal
+Lepas dari kereta
+Pasang ke kereta: %s
+Perlu dua tali untuk memasangnya
+Lepas dari beting!
+Dangkal! %s m di bawah lunas. Belok ke air dalam
+Kandas. Selam dan gali di bawah lunas dengan sekop: kapal akan mengapung sendiri
+Ombak melepas sebuah papan: paku papan lambungnya
+Kapal tenggelam. Akan tetap di sini
+Ada lubang! Tutup dengan papan atau timba airnya
+kamu jatuh hancur
+Roda kemudi berputar sia-sia: %s
+Mendayung. Tuas maju untuk mendayung, ke samping untuk berbelok
+Tidak ada yang menarik gerobak: pasang kuda atau sapi
+Tidak ada layar: bisa mendayung
+Luncurkan
+Berdiri
+Mendayung
+Buang jangkar
+Laju biasa
+Pelayaran jauh
+%d km/jam
+, angin 
+dari belakang
+dari depan
+dari samping
+. Air di palka: %d%%
+Dinding retak: satu batang lagi dan akan roboh
+Dinding miring, menjauh!
+batu
+ranting
+papan
+batang kayu
+Buat sumur
+bangunan dengan kerekan di atas lubang
+Kurang: 
+Papan lambung
+Lubang meriam
+Papan hias
+Geladak
+Sekat
+Sekat berpintu
+Lapisan dalam
+Bibir lambung
+Balok melintang
+Balok sepanjang sisi
+Tiang
+Bangku dayung
+Keleti
+sesuai ukuran
+niaga, gemuk
+cepat, ramping
+flute, seperti buah pir
+sekoci
+Gading dipasang di lunas
+Papan yang perlu: %d
+Kurang %d
+Di dalam, papan dipasang di antara gading
+Bagian dalam di sini sudah dilapisi
+Di sini sudah ada papan hias
+Bibir lambung bertumpu pada gading: tambah lagi
+Sisi ini sudah punya bibir lambung
+Kayu lengkung di atas sisi, dari buritan ke haluan
+Lubang meriam dibuat di antara gading
+Lubang meriam tidak muat di antara gading
+Terlalu tinggi: lubang dibuat di bawah tepi
+Di sini sudah ada lubang meriam
+Lubang meriam di sisi kapal. Tertutup kedap air, terbuka dekat air tidak
+Sekat dipasang di gading: bidik gadingnya
+Sekat tidak muat di sini
+Pintu butuh tinggi dua meter, di sini hanya %s
+Di sini sudah ada sekat
+Terlalu sempit untuk pintu
+Sekat: membagi palka menjadi ruang-ruang
+Sekat berpintu: menahan air saat tertutup
+Balok dipasang pada gading
+Keleti dibuat dari batang pendek
+Balok tidak bisa dipasang di atas tepi sisi
+Melintang, %s m di atas lunas. Geladak diletakkan di atas balok
+Memanjang hanya di antara dua gading
+Sepanjang sisi: tahan benturan dan tekanan air
+Tiang di gading, setiap setengah meter
+Tiang bangunan atas: menembus geladak ke gading, %s m di atas geladak
+Tiang bangunan atas: tertanam di geladak di atas gading, tinggi %s m
+Di sini sudah ada tiang
+Kurang panjang: perlu %s m, kamu punya %s
+Terlalu sempit
+Di sini sudah ada balok
+Bisa dilempar ke atas gading
+Sudah ada yang tergantung di sini
+Tangga di sisi kapal: untuk naik dari air
+Lempar tali: bisa dipanjat
+Di sini sudah ada tolak bara
+Tolak bara di lunas: kapal lebih dalam dan stabil
+Tolak bara di tepi: kapal miring ke sini
+Tidak ada lubang di dekat sini
+Sumbat lubang: %s m²
+Kisi dipasang di atas bukaan geladak
+Palka sudah tertutup
+Di sini tidak ada palka terbuka
+Bukaan terlalu besar: pasang geladak di tepinya
+Kisi palka. Berat: diangkat dengan derek
+Pasang dulu gading
+Kemudi sudah terpasang
+Kemudi bertangkai: sekoci tidak perlu roda
+Kemudi di linggi belakang. Bentangkan tali dari roda kemudi
+Haluan mengarah ke kanan. Lunas %s m
+Terlalu tidak rata: ratakan tempat di bawah lunas
+Lunas diletakkan di tepi air
+Terlalu rapat: antar gading perlu setengah meter
+Lunas berakhir di sini
+Gading pertama menentukan bentuk: lebar %s, sisi %s m
+%s m lebih tinggi dari yang pertama: satu tingkat bangunan atas
+Lebih rendah dari yang pertama
+Mengikuti garis kapal
+. Jarak %s m, tempat %d dari %d
+. Tepat di tengah lunas
+. Paling belakang: papan buritan dipasang di sini
+. Paling depan: setelah ini kedua sisi bertemu di linggi
+. Di tengah antara %s, masing-masing %s m
+buritan dan gading
+gading dan haluan
+tetangganya
+. Jarak yang sama, %s m
+Di sumbu kapal
+di tengah lunas
+tepat di gading
+Tiang dipasang tegak
+Tiang
+Tiang di geladak: bisa roboh saat angin kencang
+. Di tengah antara gading
+Sudah ada tiang di sebelahnya
+Di atas lunas
+, menembus geladak
+Di geladak: kurang kuat, bisa roboh saat badai. Putar agar berdiri di lunas
+Tiang terlalu pendek: tidak melewati geladak
+Pasang satu gading lagi
+Di sini sudah dipapani. Lebih tinggi perlu gading lebih tinggi
+Dinding depan akil sudah dipapani
+Dinding depan akil, %s. Di depannya tersisa panggung menuju cucur
+lurus
+Tepi bulat akil
+Pintu dari akil ke panggung haluan
+Lajur %d dari %d
+Kubu-kubu
+Dari dalam: menahan air bila papan luar jebol
+Papan hias: memperindah dan memperkuat sisi
+Buritan sudah tertutup
+Papan buritan: buritan rata
+Geladak bertumpu pada gading: bidik lebih tinggi di sisi kapal
+Di sini sudah ada geladak
+Geladak %s m di atas lunas. Sisakan satu jalur kosong untuk palka
+rata dengan sebelahnya
+rata dengan sisi lain
+Temberang dipasang pada gading: pasang gading di dekat tiang
+Sisi ini sudah punya temberang
+Mengukur...
+apa adanya, 75%
+ketajaman 100%
+ketajaman 50%
+tanpa penghalusan
+tanpa antarmuka
+tanpa bayangan
+tanpa tangan
+tanpa rumput
+tanpa pohon dekat
+tanpa hutan jauh
+tanpa tanah dekat
+tanpa tanah jauh
+tanpa air
+tanpa langit
+tanah satu warna
+benda satu warna
+semua kosong
+tanpa hitungan permainan
+apa adanya lagi
+%s: %.1f ms (%+.1f), GPU %.1f, hitungan %.1f, keluaran %.1f
+Uji %d dari %d: %s. Jangan sentuh layar
+Uji Builto %s, %s, %dx%d, kualitas %d, panggilan %d, segitiga %d ribu\n
+\nHasil sudah disalin: tempelkan di obrolan. Atau kirim tangkapan layar.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · ketajaman %d%% · %d ribu segitiga · %d panggilan · %s
+Gagal menyimpan: ruang habis
+Ek
+Birch
+Cemara
+Pinus
+Palem
+Kapuk
+Akasia
+Kaktus
+Dedalu
+Pohon mati
+Pohon apel
+Semak
+Semak beri
+Pakis
+Gelagah
+Batu besar
+Bongkah
+Batu api
+Ranting
+Jamur
+Bunga
+Rami
+Gandum liar
+Wortel liar
+Kentang liar
+Jagung
+Labu
+Kapas
+Tanaman obat
+Kerikil
+Agave
+Pisang
+Rumput laut
+Karang
+Kerang
+Bambu
+Tebing
+Lamun
+Bintang laut
+Tanaman air
+Teratai
+Gandum
+Wortel
+Kentang
+Semangka
+Kubis
+Padi
+Teh
+Kayu bakar
+Kulit kayu
+Serat
+Tali
+Aster
+Buttercup
+Violet
+Anyelir
+Kuas
+Lap
+Benang
+Kain
+Wol
+Bulu
+Kulit
+Bulu burung
+Tulang
+Lemak
+Lilin lebah
+Getah
+Batu
+Ikatan batang kayu
+Buruan utuh
+Panggang utuh
+Pirit
+Lempung
+Tanah
+Pasir
+Kerikil halus
+Lumpur
+Salju
+Es
+Batu kapur
+Batu bara
+Arang
+Abu
+Bijih tembaga
+Bijih timah
+Bijih besi
+Bijih emas
+Belerang
+Sendawa
+Kristal
+Basal
+Batangan tembaga
+Batangan timah
+Batangan perunggu
+Batangan besi
+Batangan baja
+Batangan emas
+Bata mentah
+Kendi mentah
+Mangkuk mentah
+Genting mentah
+Adukan
+Kaca
+Paku
+Baji
+Kawat
+Kertas
+Mesiu
+Peluru
+Koin
+Garam
+Busuk
+Benih
+Benih gandum
+Benih kubis
+Benih padi
+Benih teh
+Benih semangka
+Biji ek
+Benih birch
+Buah pinus
+Bibit apel
+Tunas palem
+Beri
+Apel
+Kelapa
+Jeruk
+Jamur goreng
+Kentang bakar
+Jagung bakar
+Labu bakar
+Biji-bijian
+Tepung
+Adonan
+Roti
+Daun teh
+Telur
+Telur goreng
+Keju
+Madu
+Daging mentah
+Daging panggang
+Daging gosong
+Daging asap
+Unggas mentah
+Unggas panggang
+Ikan perch
+Salmon
+Kod
+Ikan kupu-kupu
+Ikan goreng
+Ikan asap
+Ikan asin
+Daging asin
+Semangkuk air
+Semur
+Sup ikan
+Semur daging
+Bubur
+Selai
+Susu
+Sup jamur
+Pai beri
+Pai mentah
+Pai daging
+Pai daging mentah
+Ranting menyala
+Obor
+Lentera
+Lilin
+Lampu minyak
+Busur
+Anak panah
+Senapan
+Joran
+Mata kail
+Dayung
+Ubub
+Ember
+Seember air
+Seember susu
+Kantong air
+Mangkuk
+Kendi
+Kuali
+Wajan
+Botol
+Obat
+Perban
+Peta
+Buku
+Kompas
+Teropong
+Pelana
+Topi jerami
+Topi bulu
+Kemeja
+Jaket kulit
+Mantel bulu
+Sepatu bot
+Batang kayu
+Batang birch
+Batang kupas
+Balok
+Papan
+Papan berwarna
+Batu pahat
+Bata
+Bata lumpur
+Balok es
+Jerami
+Sirap
+Genting
+Lembaran besi
+Kain layar
+Andang
+Gig
+Lunas
+Gading
+Tiang layar
+Karung pasir
+Tangga tali
+Kemudi
+Kuda-kuda
+Dahan berdaun
+Dahan cemara
+Katrol
+Kait
+Bagian galangan
+Sarang gagak
+Patung haluan: naga
+Patung haluan: kuda
+Patung haluan: elang
+Palet
+Bal
+Kalung kerang
+Peti kayu
+Peti perjalanan
+Tong kecil
+Cat: %s
+Dapur kapal dari batu
+Dapur kapal dari lempung
+Dapur kapal besi
+Kisi palka
+Muatan
+Genting bakar
+Jendela
+Daun jendela
+Pintu
+Meja kerja
+Peti
+Tong
+Rak
+Permadani
+Kerekan sumur
+Tempat tidur
+Alas tidur
+Buaian
+Meja
+Kursi
+Bangku
+Paron
+Alat tenun
+Rak pengering
+Gilingan tangan
+Palungan
+Papan tanda
+Tangga
+Orang-orangan sawah
+Sarang lebah
+Tiang lampu
+Lentera dinding
+Pilar
+Sumur
+Tusuk panggang
+Kaki tiga dengan kuali
+Roda gigi
+Cerobong
+Roda kemudi
+Layar di tiang
+Meriam
+Roda
+Tempat tidur diingat. Kamu belum mengantuk
+Kamu belum mengantuk
+Ada bahaya di dekat sini, tidak bisa tidur
+Tidur
+Pagi. 
+Malam tadi dingin: nyalakan api
+Sekarang ini kabinmu: awak tidak akan masuk
+menggantung buaian
+menggelar alas tidur
+membuat meja
+Buaian butuh dua balok, tiang, atau pohon berjarak dua tiga langkah
+Buaian tidak digantung di udara terbuka: turunlah ke bawah geladak
+Buaian di antara balok
+Buaian di antara pohon
+Buaian di antara tiang
+, jinak
+
+
+, jinak
+dibunuh oleh 
+Beri makan
+Perah
+: hari ini sudah diperah
+Cukur
+: bulunya belum tumbuh lagi
+Tunggangi
+Pasang pelana
+: perlu pelana
+Pukul
+%s percaya padamu
+Seekor anak lahir
+Buruan: 
+Pikul
+. Perlu pisau atau batu api
+Cabuti bulu
+Kuliti
+, potongan daging: %d
+Potong-potong
+%s: dari kayumu kami membangun satu rumah lagi. Terima kasih!
+%s: pandai besi membuat alat, sekarang semua punya %s
+alat tembaga
+alat perunggu
+alat besi
+alat baja
+%s: atapnya retak!
+%s: atap runtuh, baloknya kurang. Akan dibongkar dan dibuat lebih kuat
+lari
+mengganggumu
+Usir
+%s: baiklah, aku pergi. Tapi aku tidak akan lupa
+Berdamai: beri %s
+%s: damai. Aku tidak akan mengganggumu lagi
+\nPegang makanan atau 10 koin untuk berdamai
+sisi kapal
+tembok batu
+dindingmu
+%s merusak %s! Kejar sebelum kabur
+diterkam hiu
+Fajar
+Camar
+Harapan
+Petrel
+Walet
+Albatros
+Rajawali
+Putri Utara
+Untung
+Komet
+Kapal ini sudah punya kapten
+Nanti tidak ada orang di kapal lama
+%s kapten “%s”. Pindahkan orang ke sana: laju penuh perlu %d
+Sekoci sudah naik, muatan di tempatnya. Lanjut
+Hanya ada satu kapal: tunjuk kapten untuk kapal kedua
+Formasi bubar, tiap kapal jalan sendiri
+Membentuk baji, kamu di ujungnya
+Membentuk barisan di belakangmu
+Tidak ada kapal
+Kapal berjauhan: mendekatlah sampai dua ratus meter
+Sekoci sedang dipakai
+Di palka “%s” tidak ada barang ini
+Tidak ada yang bisa dikirim: di kapal hanya ada juru mudi
+Tidak ada sekoci: perlu papan (24) dan tali (2) di palka, atau sekoci di kapal
+Armada, berhenti! Sekoci menuju “%s”: %s, %d
+Miron
+Ostap
+Luka
+Tikhon
+Savva
+Bogdan
+Akim
+Zhdan
+Rustam
+Amar
+Tao
+Kito
+Yuri
+Gavrila
+Lars
+Omar
+Agata
+Zlata
+Marfa
+Ustinya
+Lada
+Darina
+Aisha
+Leila
+Mei
+Naya
+Ulyana
+Vesta
+Ingrid
+Zoya
+Amina
+Tamara
+Desa Birch
+Kali Batu
+Seberang Sungai
+Tebing Tinggi
+Desa Linden
+Desa Alder
+Teluk Tenang
+Tujuh Pinus
+Galian Lempung
+Desa Angin
+Sudut Beruang
+Arungan Garam
+Desa Pasir
+Desa Fajar
+Desa Jauh
+Kaki Gunung
+Tanjung Biru
+Desa Cedar
+Padang Rumput
+Dermaga Tua
+membakar bata
+membuat jendela kaca
+melebur besi
+membangun kapal
+memasang atap genting
+membuat lentera
+Pulau Karang
+Pulau Penyu
+Pulau Palem
+Pulau Angin
+Pulau Asap
+Pulau Kerang
+Pulau Kabut
+Pulau Hiu
+%s: ada orang tinggal di sini
+%s: mulai membangun %s
+rumah
+rumah baru
+kebun
+sumur
+kandang
+bengkel besi
+bengkel
+menara jaga
+dermaga
+perahu layar
+sekoci
+sloop
+kuter
+keci
+brig
+tambahan rumah
+rumah baru pengganti yang lama
+pasar
+balai kota
+tembok keliling kota
+sesuatu
+%s: satu keluarga kehilangan rumah. Sementara tinggal di %s, puing akan dibongkar dan dibangun yang baru
+buaian
+gubuk dahan
+%s: rumah baru selesai, keluarganya sudah pindah
+%s: satu anak lagi sudah besar
+%s: sebuah keluarga menempati rumah kosong
+%s: seorang anak lahir
+%s berkembang: sekarang jadi kota
+%s: %s!
+perahu diluncurkan
+perahu layar diluncurkan
+sekoci diluncurkan
+sloop diluncurkan
+kuter diluncurkan
+keci diluncurkan
+brig diluncurkan
+kapal diluncurkan
+%s: warga melihatmu dan belajar %s
+segar
+agak lama
+hampir busuk
+Tidak ada wadah di kapal: muat bal, peti kayu, dan tong kecil ke palka
+Di palka: 
+Ke palka: 
+Palka penuh, sisanya tetap di kemah
+“%s”: muatan diterima, %s, %d
+teman
+, di darat mencari bekal
+, lapar
+, habis: %s
+istirahat
+tidur
+Beri tugas
+%s meninggalkan kelompokmu
+%s mengambil dari ransel: %s
+%s pergi: kelompok tidak punya makanan
+%s: aku ingin makan
+%s: %s, selesai
+Tali-temali selesai
+Tali-temali tidak bisa diselesaikan, %s
+daratan
+%s: daratan %s!
+tepat di depan
+di kanan
+di kiri
+%s: angin dari depan, kita berlayar zig-zag
+%s menambal kebocoran
+%s: tidak bisa memasak, %s
+tidak ada kayu bakar
+tidak ada makanan di palka
+%s: makanan siap, ambil di dapur kapal
+%s: pasang dapur kapal, nanti ada makanan hangat
+Besi
+Tembaga
+Timah
+Emas
+Tidak ada yang menggali
+%s: mencari urat, %s
+%s tidak ada di dekat sini. Bawa kami ke tempat lain, sebaiknya dekat tebing
+Urat tidak terjangkau: sekelilingnya air
+%s: ketemu, %s di kedalaman %d m. Kami menggali terowongan sekitar %d meter
+mencari urat
+%s: %d dari %d, terowongan %d m
+%s ditambang: %d. Ada di dekat tambang, tanahnya di timbunan
+Urat habis. %s: dapat %d dari %d
+%s: urat ini habis, menggali ke berikutnya, %d m lagi
+Ivan
+, anak perempuan
+, anak laki-laki
+petani
+tukang bangunan
+pedagang
+pandai besi
+pemburu
+nelayan
+penenun
+warga
+petani
+pedagang
+pemburu
+nelayan
+penenun
+warga
+dipukuli warga
+Warga akan mengingat ini
+Paus
+Hiu besar
+Lumba-lumba
+Orca
+Penyu
+Pari
+Paus! Ia tenang kalau tidak diganggu
+Paus memukul dengan ekornya!
+Hiu! Cepat keluar dari air
+Lumba-lumba! Mereka berenang di samping kapal
+Orca! Penasaran, tapi tidak menyakiti
+kamu tidak di kapal
+daratan dekat
+ada badai
+ada air di palka
+Pelayaran jauh selesai: %s
+Pantai tidak terlihat lagi. “Pelayaran jauh” di perintah atau di kemudi mempercepat hari selama di laut
+bajak laut di cakrawala
+kapal asing di depan
+ada yang terluka di dekat sini: %s
+Pelayaran jauh perlu kapal
+Daratan dekat: keluarlah ke laut lepas
+Belum saatnya: %s
+Pelayaran jauh: hari berlalu cepat selama sekeliling hanya laut. Kalau terlihat daratan atau layar asing, kita berhenti
+Kembali ke laju biasa
+Ada layar di cakrawala!
+Layar asing, bendera hitam! Bajak laut
+Ada puing di air di depan: muatannya bisa diambil
+Kapal dagang
+Bajak laut
+Kapal dagang. Lihat dan panggil: mereka akan berhenti dan berdagang
+Bajak laut melompat naik dan mengambil muatan: %s
+Bajak laut menggeledah palka, tidak menemukan apa-apa, lalu pergi
+Kapal bajak laut tenggelam! Kumpulkan yang mengapung
+Kapal asing itu tenggelam
+Rusa
+Kijang
+Babi hutan
+Kelinci
+Serigala
+Rubah
+Anjing
+Beruang
+Beruang kutub
+Harimau
+Sapi
+Domba
+Kambing
+Kuda
+Unta
+Ayam
+Monyet
+Buaya
+tanpa pos
+juru mudi
+pelaut
+juru masak kapal
+tukang kayu
+penembak
+penembak meriam
+pengintai
+juru masak
+penjaga
+penebang kayu
+pemecah batu
+pengumpul
+mengikutimu
+menunggu di sini
+menebang kayu
+menanam pohon
+menambang batu
+mengumpulkan makanan
+mengumpulkan serat
+menggergaji papan
+membangun rumah
+memasang lunas
+memasang gading
+memasang papan lambung
+memasang geladak
+berjaga
+menyiapkan bekal
+sibuk dengan keahliannya
+menyiapkan bahan
+membangun galangan
+menyiapkan sekoci
+memuat kapal
+membongkar kemah
+mengerok dasar kapal
+menggali tambang
+Awak
+Kelompok
+tidak ada
+%s: %d orang, tidak bisa memberi makan lebih banyak
+Bantu desa dulu: kami harus percaya padamu
+Kami sedikit di sini, tidak bisa melepas orang
+Aku tidak bisa meninggalkan rumah. Kalau kamu bantu kami soal makanan, akan kupikirkan
+Aku harus memberi makan keluarga, tidak sempat bepergian. Bawa sesuatu ke meja, baru kita bicara
+Aku takut meninggalkan desa. Datanglah lagi, mungkin aku berani
+%s jadi awak kapal: %s%s
+. Selama belum ada kapal, mereka ikut kamu
+%s sekarang di kelompokmu: %s
+Di sana sudah penuh
+%s pulang ke rumah
+Kapal sudah tidak ada: awak mengikutimu
+Awak kelelahan, kembali ke pos masing-masing
+Bekal: 
+Tanah di sini terlalu tidak rata untuk rumah
+Di sini ada air
+Kelompok: rumah selesai
+Kelompok memasang lunas. Berikutnya gading
+rangka siap, sekarang papan lambung
+lambung sudah dipapani, sekarang geladak
+geladak terpasang. Tinggal tiang, kemudi, dan peluncuran
+Kelompok: 
+Dasar kapal bersih. Perintahkan apa yang diperbaiki atau luncurkan kapal
+%s: kemah sudah berdiri
+Di sini ada air, kemah didirikan di darat
+Sudah ada kemah. Bongkar dulu, lalu dirikan yang baru
+Tidak ada kemah
+%s dari %d %s: %d dari %d
+batang kayu
+%s: %d dari %d
+Makanan
+%s: selesai. %s
+%s: tidak ada bahan untuk %s%s. Bawakan atau perintahkan mencari
+, perlu: 
+%s: membuat %s untuk persediaan
+\nKosong, kemah sudah pindah
+Ambil
+Taruh
+Air lebih dari tujuh puluh meter: galangan dibangun di tepi air
+%s: galangan siap, letakkan lunas di atasnya
+Perlu %d sekoci, ada %d. Kami berkemah dan membuatnya
+Bongkar dulu kemahnya
+Tidak ada air di dekat sini: bawa kami ke sungai atau laut
+Kami mengikutimu dengan sekoci: %d
+%s: sekoci siap, %d. Bongkar kemah dan pimpin kami
+%s: sebuah sekoci siap
+%s: kami sudah mendarat. Apa perintahmu?
+Tidak ada kapal di dekat sini
+Tidak ada yang bisa diperintah: kumpulkan awak di desa-desa
+Semua naik ke kapal dulu
+Perlu juru mudi: tempatkan orang di kemudi atau pegang sendiri
+Maju penuh! Semua layar dinaikkan
+Maju pelan! Setengah layar
+Kapal berhenti, layar diturunkan
+Pertahankan haluan! Lurus sampai ada perintah lain
+Haluan baru: ke arah pandanganmu
+Kemudi kiri!
+Kemudi kanan!
+Bubar. Semua kembali ke pos
+Perlu istirahat: awak belum pulih
+Semua ke geladak! Ke layar dan pompa
+Ke meriam! Mengisi
+Pelayaran jauh dibatalkan
+Kapal berlabuh
+Jangkar diangkat
+Semua layar dinaikkan
+Layar dikecilkan, setengah layar
+Layar diturunkan
+Hentikan pekerjaan
+Memasang tali-temali tiang. Bahan dari palka
+Awak sudah di kapal
+Bersiap berlayar: bekal dibawa sekoci ke palka
+Bersiap berlayar: bekal dipindahkan ke kapal
+Berkemas: bekal dulu dengan sekoci, lalu semua naik. Perintahkan sekali lagi, semuanya ditinggal dan kita pergi
+Turun dulu ke darat dan bangun galangan
+Tenaga kurang: kapal seperti ini perlu sekitar %d orang
+Kami kembali ke kapal dengan sekoci dan membawanya ke galangan. Kami tunggu kamu di pantai
+Bahan kurang: disiapkan dulu, %s. Lalu perintahkan lagi
+Masih perlu: %s, %d
+Sekoci selesai dibuat, disimpan di kapal: diturunkan saat ke darat
+Sekoci dibuat di dekat air: mendekatlah ke tepi
+Sekoci siap, ada di tepi air
+Awak sudah di darat
+Sekoci masih di jalan
+Hentikan kapal dulu
+Pantai jauh: mendekat sampai lima puluh meter
+Tidak ada sekoci di kapal. Perlu papan (24) dan tali (2) di palka, sekoci di dewi-dewi, atau pantai tepat di sisi kapal
+Menurunkan sekoci: %d%s. Di kapal: %s
+, baru dibuat: %d
+tidak ada orang
+penjaga, %d orang
+Semua di kapal
+Ke sekoci! Kembali ke kapal
+Tidak ada galangan di dekat sini: perintahkan membangun untuk kapal ini
+Galangan terlalu pendek, %d m: kapal %d m perlu yang lebih panjang
+Semua sudah dimuat
+Tidak muat lagi
+makanan untuk sehari
+makanan untuk sekali makan
+tidak ada makanan
+balok
+tali %d
+kain layar %d
+mesiu untuk %d tembakan
+batu peluru %d
+kayu bakar dapur sedikit
+%s, %s: bekal hampir habis. Sisa: %s
+Palka penuh: tidak ada tempat untuk %s
+Kapal sudah di darat
+Galangan tak terjangkau: sekelilingnya dangkal. Gali dasarnya di bawah air
+Membawa kapal ke galangan memutari beting. Tarik dengan tali!
+%s: %s berkunjung ke desa %s
+seseorang pergi
+beberapa orang pergi
+%s: tamu dari desa %s diperlakukan buruk
+memperlakukan tamu dengan buruk
+%s, %s ke desa %s
+pergi
+kembali
+Sudah ditarik
+Tidak ada yang menarik: orang-orang tidak di tepi air
+Tidak ada perahu %s di dekat sini
+di air
+di darat
+Tenaga kurang: perahu ini perlu %d, di sini ada %d
+Tepinya curam di mana-mana, perahu tak bisa ditarik: bawa ke tempat landai
+Tepi terlalu curam atau jauh
+Tidak ada air di dekat sini
+Memasang tali. Menarik perahu %s
+ke darat
+ke air
+Perahu di darat
+Perahu di air
+berebut hutan
+berebut batu dan lempung
+%s dan %s sekarang bermusuhan: %s
+%s: serangan! Mereka datang dari desa %s
+%s merebut %s
+%s bertahan. %s meminta damai
+%s memukul mundur serangan
+%s, %s dari desa %s
+prajurit
+prajurit
+gugur dalam pertempuran
+Tanah berumput
+Lapisan batu bara
+Urat tembaga
+Urat timah
+Urat besi
+Urat emas
+Tanah garapan
+Batuan dasar
+Tanah padat
+Kristal
+Turun
+Simpan
+Lihat
+Buka peta
+Baca
+Kantong barang
+Duduk
+Berbaring
+Kamu beristirahat
+Kamu berbaring
+Tidur
+Ikat tali
+Sekarang bidik ujung lain: sisi kapal, geladak, atau andang
+Bentangkan ke sini
+Buat cat
+Kuas: cat %s, cukup untuk %d
+Kuas tanpa cat
+Minum
+Makan
+Balut
+Padamkan
+Nyalakan
+Minum
+Kantong air: %d dari 4
+Pakai
+Perut melilit: makanannya mentah atau busuk
+Air laut
+Air tawar
+Ciduk
+Isi
+Air rawa tidak baik: lebih baik direbus
+Asin! Malah tambah haus
+Kumpulkan
+Tunggul
+Bongkar
+Bakar
+Tebang
+Gergaji
+Petik
+Pukul
+Patahkan dahan
+Kupas kulit kayu
+: perlu kapak
+Belah
+Ambil serpihan
+: perlu beliung atau batu besar lain
+Tebang
+Patahkan
+tertusuk kaktus
+Ambil dahan cemara
+Ambil dahan
+Terlalu berat: taruh sesuatu
+Kosongkan satu tempat di sabuk: batu besar dibawa dengan tangan
+Potongan di tangan: 
+Batu besar di tangan
+Pecahkan
+Batumu juga pecah
+Lempar
+Potongan besar: %s
+Bongkah batuan: pecahkan dengan beliung
+Ikat dengan tali
+: angkat dengan derek
+Ikat batang kayu: %d
+ %s m
+Potong
+Gergaji
+Kupas
+Pahat
+, %s m
+: lebar %s, tinggi %s m
+, tinggi %s m
+Kumpulkan semua
+Buat dari tumpukan
+Ransel penuh
+Ikatan: %d %s
+batang kayu
+, ditarik
+Lepaskan
+Tarik
+Naik ke batang kayu
+Tanpa dayung hanya bisa duduk: buat dayung atau dorong dengan ranting
+Lepas ikatan
+Perlu dua baji
+Tidak ada alat memukul baji: perlu palu atau batu
+Tanam benih
+. Ditanam di tanah yang digarap cangkul
+Tanam pohon
+Tanam hutan kecil
+Pohon ditanam: %d. Tumbuh dalam empat hari
+Garap
+Tuang
+Taburkan
+Susun api unggun
+Cabut rumput
+Sabit
+Disiram: %d %s
+petak
+petak
+petak
+%s di batuan%s
+, potongan besar
+Keluarkan
+: tidak bisa lebih dalam
+: beliungnya terlalu lunak
+: perlu 
+beliung
+sekop
+Gali
+Pahat
+: matang
+Panen
+%s: tumbuh %d%%, %s
+tanahnya lembap
+waktunya menyiram
+mengering!
+, terlalu dingin
+Api unggun
+: bara, panas %d°, %s lagi
+: panas %d°, bahan bakar untuk %s
+, tertutup %d%%
+: kayu sudah disusun, tinggal dinyalakan
+: tidak ada kayu bakar
+: siap, sebentar lagi gosong!
+: siap
+, kurang panas (perlu %d°)
+, kelilingi api dengan batu
+\nKuali: 
+%s, porsi: %d
+kosong, tuang air
+memasak: 
+air
+\nBuruan utuh dipanggang di tusuk: pasang di atas api
+\nKuliti atau cabuti bulunya dulu: letakkan di tanah
+\nTerlalu besar untuk tusuk: potong-potong
+\nTusuk sedang dipakai
+Pasang di tusuk
+Siap, potongan: %d
+Buruan di tusuk
+Makan dari tusuk
+Iris sepotong
+Makan langsung dari api
+Tuang ke mangkuk
+. Perlu mangkuk
+Tuang ke kuali
+Ke kuali
+Siram
+Panggang
+Ke api
+\nPerlu 
+Pasang
+Gosok ranting
+Buat percikan
+Nyalakan ranting
+Nyalakan obor
+Tambah
+Tambah kayu
+Tiup api
+Padamkan
+Bongkar
+%d mnt
+%d dtk
+Api menyala
+Kayunya basah: lebih baik di bawah atap
+, dipaku
+Hapus cat
+Lepas penyangga
+Terikat: %s, %d kg
+Kisi palka: berat, diangkat dengan derek
+Ratakan ujung
+\nPotong di ketinggian %s m%s
+Potong pendek
+\nMenonjol %s cm dari sebelahnya
+Potong rata
+Ganti
+Buat lubang
+Hancurkan...
+Yakin mau dibongkar?
+Paku
+Tidak ada alat memaku
+Duduk dan kendarai
+Lapisi getah
+Yakin mau dilepas?
+Masuk ke dalam
+Lapisan dalam
+Temberang
+Tangga
+Tolak bara
+\nBentuk lambung: %s
+Bentuk lain
+Bentuk lambung: %s. %s
+Lengkung bulat untuk sekoci, dasar rata untuk kapal besar
+Muatan lebih banyak, lebih lambat
+Lebih cepat, lebih sempit
+Sisi condong ke dalam: palka gembung, geladak sempit
+Sisi rendah, lengkung bulat, buritan rata: untuk didayung
+Dayung
+Mendayung
+Pintu akil
+Pasang tali-temali tiang
+Tiang\nDi dekat sini: batang %d, kain layar %d, tali %d
+Pasang batang ke kemudi
+Pasang tali ke kemudi
+. Perlu 4 tali, atau 3 pipa dan roda gigi
+Seluruh kapal bertumpu pada lunas: %d bagian. Yakin mau dilepas? Tekan lagi
+Papan lambung bertumpu pada gading ini: %d papan. Yakin mau dilepas? Tekan lagi
+Taruh di meja
+%s: tuan rumah senang dengan pemberianmu. Orang di sini lebih mau ikut denganmu
+Meja awak: makanan untuk %d
+Bekerja
+Pergi tidur
+: minyak habis
+Isi minyak
+Papan kosong
+Tulis
+Pegang kemudi
+Buang jangkar
+Isi pakan
+ada pakan
+kosong, taruh makanan atau rumput
+Sumur: tidak ada air di bawahnya. Pasang di atas lubang yang digali sampai air
+Isi ember
+Isi mangkuk
+Minum dari ember
+: airnya terlalu dalam
+Ambil madu
+disengat lebah
+Lebah menyengat: obor menenangkan mereka
+: madu masih terkumpul
+Tembak
+Isi
+: perlu 2 mesiu dan sebuah batu
+\nAda di galangan: lepas penyangganya, ada %d
+Luncurkan
+. Dipasang di api unggun atau perapian
+Putar
+: perlu kapal berlunas
+Letakkan 
+bata
+bata lumpur
+batu
+balok es
+Pasang papan
+Pasang geladak
+Buat lubang meriam
+Lempar
+Sumbat
+Susun
+Gantung
+Sambung
+Seluruh lajur
+Seluruh bentang
+Dinding: %s
+Lubang pintu: %s
+ya
+\nPapan terpakai: %d, baji: %d
+Sejajar
+Bebas
+Kemiringan %d°
+Kemiringan
+Pembantu
+Ikut sebelah
+Baji: %d, terpakai %d
+Tidak ada baji, paku terpakai: %d
+Baji yang perlu: %d
+Baji yang perlu: %d. Pisau membuat enam dari satu ranting
+Mode: 
+Baji habis: buat dari ranting dengan pisau
+Papan kurang
+Lubang %s × %s m
+Masukkan
+Bicara
+Panggil
+Lempar tombak
+. Air di palka: %d %s
+ember
+ember
+ember
+Timba
+Timba dengan kantong air
+Timba dengan mangkuk
+Serap dengan lap
+Rakit dari ikatan: %d %s
+Jadikan ikatan lagi
+Dorong ke air
+Jadikan bangunan
+Tarik ke galangan
+Tidak ada anak panah
+Tembak
+Perlu mesiu dan peluru
+Mengisi ulang...
+Tunggu umpan dimakan
+Gulung
+Umpan dimakan!
+Sentak!
+Tarik, tapi jangan sampai senarnya putus
+Lempar ke air
+Lepas: sentak lebih cepat
+Senarnya putus
+Lepas: senarnya kendur
+Dapat: 
+: rusak
+mati terjatuh
+tenggelam
+mati kedinginan
+mati kelaparan
+mati kehausan
+keracunan
+terbakar di lava
+ habis terbakar
+Langit-langit rontok: pasang penyangga
+Langit-langit retak! Pergi atau sangga
+tertimbun di tambang
+tertimpa
+tertembak
+Ransel
+Kerajinan
+Cara melakukannya
+Di tangan
+Api
+Dipakai
+Kepala
+Badan
+Kaki
+Kantong
+Rapikan
+Sabuk dan tangan kiri
+Barang
+Sentuh barang untuk tahu lebih banyak. Seret dengan jari: ke sabuk agar mudah diambil, ke tangan kiri untuk obor atau lentera.
+%s kg%s
+ (%d buah)
+Ke tangan
+Bagi
+Buang
+Buang semua
+Semua
+Alat
+Bangunan
+Rumah
+Perlengkapan
+Bahan mentah
+Mesin
+Belum ada apa-apa: kumpulkan ranting, batu, dan rumput
+Mau buat apa
+Yang terang bisa dibuat sekarang. Yang lain menunjukkan apa yang kurang. Barang baru terbuka saat kamu menemukan bahan baru.
+Di meja kerja, cepat
+Dengan tangan. Di meja kerja tiga kali lebih cepat
+%s. Kamu punya: %d
+Alat: 
+kapak
+gergaji
+pisau
+palu
+Di dekat api yang menyala
+Perlu air laut
+Buat
+Membuat...
+Buat 
+Ikat 
+Kamu mati
+. Ransel tertinggal di tempat kematianmu, sabuk tetap bersamamu.
+Bangun
+Tanda
+tenggelam
+karung
+%d m
+Celupkan kuas
+%s: tidak ada
+Pilih warna. Rumput memberi kuning, zaitun, dan cokelat merah; abu dan arang memberi abu-abu dan hitam
+Cat %s, cukup untuk %d bagian
+Seed: %d
+Lanjutkan
+Simpan
+Dunia tersimpan
+Uji kecepatan
+Simpan dan keluar
+Tali-temali tiang
+Semua yang cukup bahannya
+Di dekat sini dan di ransel: batang %d, kain layar %d, tali %d, papan %d. Kalau kurang, taruh bahan di dekat tiang
+Selesai: %d
+%s %d dari %d
+Terpasang: %d
+Bahan kurang
+Kualitas
+Ringan
+Sedang
+Indah
+Ketajaman
+Otomatis
+Rumput
+Tidak
+Sedikit
+Lebat
+Bingkai/dtk
+Bayangan
+Ya
+Garis tepi
+Data dalam permainan
+Petunjuk
+Sentuhan pada dunia
+Tidak ada
+Aksi
+Kepekaan
+Suara
+Musik
+Awak kapal
+Armada
+%s. Orang: %d, untuk laju penuh: %d. %s
+. Menyiapkan: %s
+. Tambang: %s
+Belum ada siapa-siapa. Bantu sebuah desa dan bicaralah dengan warganya: mereka bisa diajak ke kelompok atau awak kapal, walau belum ada kapal.
+Untuk semua
+kapten
+penjaga di kapal
+pos
+keahlian
+Jadikan kapten kapal %d m
+Kapal kosong di dekat sini
+Ke “%s”
+%s pindah ke “%s”: %s
+Pindahkan
+Ke kelompok darat
+Ke kapal, jadi awak
+%s sekarang %s
+di kelompok
+di awak kapal, %s
+Lepaskan
+Laju
+Maju penuh
+Maju pelan
+Berhenti
+Haluan
+Pertahankan haluan
+Haluan ke arah pandangan
+Kemudi kiri
+Kemudi kanan
+Sekoci
+Buat sekoci
+Turunkan sekoci, ke darat
+Ke pos masing-masing
+Semua ke geladak
+Pasang tali-temali
+Semua
+Setengah
+Muatan antar kapal, dengan sekoci
+Bawa ke kapal lain...
+Ambil dari kapal lain...
+Pertempuran
+Bubar
+Ke meriam
+Tembak!
+Kapal utama adalah kapal tempatmu berada: “%s”
+“%s”: %d orang, %s
+tidak ada kapal
+Formasi
+Berbaris
+Baji
+Turunkan atau angkat jangkar
+Perintah
+Semua ke darat
+Semua ke kapal
+Tembakan serentak armada: %d
+Tidak ada meriam terisi di sisi ini
+Ambil dari mana
+Bawa ke mana
+Palka “%s” kosong
+%s, ada %d
+Jalan
+Ikuti aku berjalan kaki
+Tunggu di sini
+Naik sekoci berbaris
+Naik sekoci formasi baji
+Kemah
+Dirikan di sini
+Bongkar kemah
+Kami bongkar kemah dan mengikutimu
+Kami mendirikan kemah: api unggun, gubuk, alas tidur
+Masing-masing sesuai keahlian
+Jaga
+Siapkan dan tumpuk di sini
+Bahan...
+Dari batang kayu...
+Tanam pohon
+Tambang
+Tambang bijih...
+Bangun
+Rumah di sini
+Galangan...
+Lunas untuk kapal...
+Perahu
+Buat sekoci
+Tarik ke darat
+Dorong ke air
+Lambung di galangan
+Gading
+Kerok dasar kapal
+Bekal
+Ambil untukku
+Beri dari ransel
+Bersiap berlayar
+Kapal ke galangan
+Kapal berlabuh
+Mereka menumpuknya di tempat yang kamu lihat. Kamu memakai bahan ini sendiri saat berdiri di dekatnya.
+Siapkan %d
+%s: menyiapkan, ditumpuk di sini. %s
+Mereka mencari urat terdekat, menggali terowongan miring, dan memasang penyangga. Tanah ditimbun di pintu masuk, batu dan bijih di sebelahnya. Carilah dekat tebing: besi di bawah tujuh meter, emas di bawah dua puluh.
+Sekarang: 
+Tinggalkan tambang
+Tambang ditinggalkan, penyangganya tetap berdiri
+Berapa banyak bijih
+Cari apa
+Kayu
+Batu, tanah
+Kain, tali-temali
+Makanan, senjata, wadah
+Cat
+Dari berapa batang kayu
+Berapa buah
+%s: menyiapkan. %s
+Lunas %s m
+Gading, lebar %s m
+Tiang %s m
+Andang %s m
+Sloop, 7 m
+Kuter, 10 m
+Keci, 13 m
+Brig, 17 m
+Galiung, 24 m
+Kapal Hindia, 34 m
+Galangan untuk kapal
+Pasang lunas di depanmu
+
+
+
+
+
+
+
+
+
+
+Tembakan serentak: %d
+Tidak ada penembak meriam
+Kamu mengambil sebanyak yang muat
+Bahan mentah dan makanan dari ransel sekarang jadi bekal
+Kesehatan
+Kenyang
+Air
+Tenaga
+Kehangatan
+%s dari %d kg
+Udara %+d°
+, kamu sakit
+, kamu kedinginan: perlu api, makanan, mantel bulu
+Selamat pagi
+Selamat siang
+Selamat malam
+%s. Sekarang kami membayar upeti ke desa %s. Berat, tapi kami bertahan.
+Kamu tidak disambut di sini. Bicara cepat lalu pergi.
+! Cuaca buruk sekali. Berteduhlah sebelum basah kuyup.
+, sobat! Tanpamu kami tidak akan membangun sebanyak ini.
+%s! Jarang ada orang asing ke sini.
+%s. Pekerjaan banyak, tapi kita bisa mengobrol.
+%s! Kalau ada barang dagangan, perlihatkan.
+%s! Lihat, kami sedang membangun. Sebentar lagi lebih lapang.
+%s. Musim gugur: kami menyimpan makanan dan kayu, kamu juga sebaiknya begitu.
+%s! Dingin. Tanpa mantel bulu kamu tidak akan jauh.
+Koinmu: %d, koin desa: %d
+Berdagang
+Apa yang bisa kubantu?
+Ajari %s
+Oh, begitu caranya! Terima kasih, sekarang kami juga bisa. Terimalah ini sebagai kenangan.
+Ajak jadi awak kapal
+Ajak ke kelompok
+Di rumah ada pekerjaan menunggu. Beri keluargaku %d koin, aku ikut.
+Ada kabar apa?
+Sampai jumpa
+Kami perlu: %s, %d buah. Kami bayar %d %s. Kamu punya %d sekarang.
+koin
+koin
+koin
+Berikan
+Kamu penyelamat! Sekarang akan lebih cepat.
+Nanti saja
+Ada desa lain, %s. Pergi ke %s, sekitar %d meter.
+Ke %s mulai %s. Di sana semuanya berbeda.
+gurun pasir
+hutan rimba
+pegunungan
+tanah dingin
+Cari besi lebih dalam dari tembaga: di urat gelap pada tebing dan di gua.
+Jauh di bawah tanah mengalir lava. Jangan ke sana tanpa penyangga dan air.
+Batu bara dan batu di sekeliling api, tungku bahkan melebur besi.
+Serigala takut api. Pegang obor di tangan.
+Lambung harus dilapisi getah dan dipaku, kalau tidak badai pertama akan membongkarnya papan demi papan.
+Sebelum badai langit gelap dan angin naik. Lebih baik menunggu di tepi pantai.
+Daging tidak tahan lama, tapi yang diasap dan diasinkan awet sepanjang musim dingin.
+utara
+timur laut
+timur
+tenggara
+selatan
+barat daya
+barat
+barat laut
+Beli
+Jual
+Koin kurang. Bawa sesuatu untuk ditukar.
+Koin kami habis. Datang lagi besok.
+Hari ini tidak ada
+Tidak ada yang bisa dijual di ransel
+Tulis sesuatu
+Selesai
+Lihat sekeliling: geser jari di separuh kanan layar
+Jalan: jari kiri menggerakkanmu. Dorong sampai habis untuk berlari
+Kumpulkan 3 ranting: ada di rumput, atau patahkan dahan pohon
+Ambil batu dan batu api: kerikil abu-abu dan serpihan tajam
+Cabut rumput dengan tangan kosong untuk 8 serat. Bidik rumput dan tahan tombol
+Buka ransel, tab “Kerajinan”, dan pilin tali
+Sekarang buat kapak batu: ranting, batu, dan tali
+Pegang kapak, dekati pohon, dan tahan “Tebang”
+Tumbangkan pohon dan kumpulkan kayu bakar. Menjauh saat mulai berderak
+Pegang kayu bakar dan susun api unggun di tanah
+Ambil ranting dan tahan “Gosok ranting” sampai menyala. Atau buat percikan dengan batu api dan pirit
+Cari makanan: beri, jamur, apel, sayuran liar
+Taruh makanan di api. Awasi: yang matang gosong kalau tidak diangkat
+Buat meja kerja: satu batang kayu, 4 ranting, dan 2 tali. Yang sederhana bisa dengan tangan, tapi di meja kerja tiga kali lebih cepat
+Membangun itu mudah: pegang batang atau papan lalu letakkan. Bagian menempel sendiri ke sebelahnya
+Pelajaran selesai. Ada desa di dekat sini: buat peta di meja kerja lalu cari
+Langkah pertama
+Tombol jingga besar melakukan yang paling cocok: melihat pohon dengan kapak berarti menebang, melihat beri berarti memetik. Tahan untuk mengulang. Di kolom sebelahnya ada hal lain yang bisa dilakukan di sini.
+Sentuhan singkat pada dunia di sebelah kanan sama saja.
+Sentuh jam untuk jeda dan pengaturan. Papan bergambar ransel membuka ransel.
+Lari dan jongkok bekerja selama ditahan. Saat jongkok kamu bisa mendekati hewan dan tidak jatuh dari tepi.
+Tangan kiri biasanya memegang obor atau lentera. Sentuh kotak bergambar telapak untuk menukarnya dengan tangan kanan.
+Api dan tungku
+Susun api unggun dari kayu atau buat perapian dari batu. Nyalakan dengan menggosok ranting, percikan (batu api dan pirit atau pisau), atau obor.
+Saat hujan kayu basah: buat atap. Hujan memadamkan api terbuka.
+Panas naik kalau api ditutup batu, bata, atau bata lumpur di semua sisi dengan celah udara. Api terbuka sekitar 600°, tungku tertutup dengan batu bara sampai 1250°.
+Tembaga meleleh pada 850°, besi 1050°, baja 1150° di tungku tertutup. Bata dan tembikar 550°, kaca dari pasir 950°. Ubub menambah panas.
+Kayu di dekat api unggun berasap lalu terbakar. Padamkan rumah terbakar dengan seember air.
+Daging, ikan, dan sayur perlu waktu. Tulisan menunjukkan kematangan; yang matang gosong dalam setengah menit, jadi angkat tepat waktu. Tusuk panggang memuat lebih banyak.
+Kaki tiga dengan kuali: tuang air, masukkan daging, ikan, sayur, biji-bijian, atau beri, lalu tunggu. Masakan tergantung isinya. Sajikan di mangkuk.
+Makanan membusuk, lebih cepat saat hangat. Asapi di rak dekat api atau garami, bekal tahan sampai musim semi. Garam didapat dari air laut yang diuapkan di api.
+Daging mentah dan makanan busuk membuat sakit perut.
+Batu yang tidak besar bisa diangkat dua tangan: bawa, taruh, lempar. Satu batu bisa memecahkan batu lain, tak harus pakai beliung.
+Batu yang dilempar menjatuhkan hewan, menjebol dinding tipis, dan menggelinding ke bawah. Tidak muat di ransel: ganti kotak dan batunya jatuh.
+Tebing tidak bisa diambil dengan tangan. Beliung memecahkannya, batu juga bisa tapi lebih lambat.
+Pohon tumbang menjauh darimu, jadi pilih sisi menebang dan lihat apa di belakangnya. Jangan berdiri di bawah pohon tebangan orang lain.
+Batang kayu di tanah bisa dipotong di mana saja, dikupas, dipahat jadi balok, atau dibelah jadi papan dengan baji.
+Baji dibuat dari ranting dengan pisau. Gergaji memotong lebih rapi dan menghasilkan lebih banyak papan.
+Pegang bagian dan bidik tempatnya: ia menempel ke sebelahnya. “Posisi” merebahkan papan, memiringkan, atau menegakkannya, “Kemiringan” untuk atap, “Putar” memutarnya.
+“Pembantu” meneruskan dinding, lantai, atap, dan sisi kapal sendiri: bidik papan terakhir dan tahan tombol. Pada tiang, kasau, dan gading, papan dipasang melintang. “Ikut sebelah” sekadar menempel, “Bebas” sesukamu.
+Setiap bagian punya berat dan kekuatan. Bentang panjang tanpa penyangga melengkung, berderit, dan runtuh: pasang tiang. Kalau dinding bawah hancur, semua yang ditopangnya jatuh.
+Batang di rumah kayu saling mengunci di sudut: naikkan dinding bergantian.
+Batu dan bata kuat menahan beban, tapi tidak bisa jadi balok. Kayu sebaliknya.
+Paku membuat sambungan empat kali lebih kuat.
+Potong ujung yang menonjol dengan kapak: “Potong rata” mengikuti batang sebelahnya. Batang rusak bisa diganti langsung di dinding: ambil yang baru dan tekan “Ganti”.
+Jendela dan pintu
+Di dinding batang kayu, potong dengan kapak atau gergaji: setiap batang di dua tempat, lalu keluarkan tengahnya. Bentuk lubang bebas, miring pun boleh.
+Pada bata dan batu, keluarkan satu per satu dengan beliung, atau biarkan kosong sejak awal.
+Ambil jendela, daun jendela, atau pintu, bidik ke dalam lubang, dan tekan “Masukkan”: bingkainya pas mengikuti bentuk lubang. Yang penting lubangnya tertutup di semua sisi.
+Kaca dilebur dari pasir di tungku tertutup, jendela dirakit di meja kerja dari kaca dan papan.
+Tanah lunak diambil dengan tangan dan sekop, batuan dengan beliung. Makin kuat beliung, makin keras batuan yang bisa diambil: batu untuk bijih besi, besi untuk basal.
+Hasil galian masuk ransel, dan kalau berat jatuh menumpuk di sebelahmu. Tumpukan bisa dipadatkan dengan melompat, tanah bisa diurug kembali.
+Langit-langit lebar tanpa penyangga mula-mula rontok, lalu retak dan runtuh. Di tanah aman dua meter, di batu sampai tujuh. Pasang penyangga batang kayu sampai langit-langit.
+Di bawah permukaan air tanah, lubang terisi air: begitulah sumur digali.
+Bijih dan logam
+Tembaga dan batu bara ada dekat permukaan di tebing, timah dan besi lebih dalam, emas hampir di dasar. Dekat lava panas, tapi bijihnya lebih banyak.
+Bijih tertanam di batuan sebagai potongan bersudut. Beliung mengeluarkannya sekaligus, dan kalau sekelilingnya digali ia jatuh sendiri. Potongan besar masih harus dipecah.
+Taruh bijih langsung di api dan jaga panasnya. Batangan ditempa di paron dengan palu. Paron pertama dibuat dari tembaga.
+Perunggu: dua batangan tembaga dan satu timah. Baja: besi yang ditahan di tungku tertutup dengan batu bara.
+Dari tumpukan
+Lempar batang kayu, ranting, papan, atau batu ke satu tempat dan bidik tumpukannya: akan terlihat bisa jadi apa. Makin besar tumpukan, makin besar barangnya. Yang sudah jadi bisa dibawa dan dipasang di tempat lain. Tumpukan rapi juga dihitung.
+Dari batang kayu: lunas, gading, tiang, andang, bagian galangan, palet. Dari ranting: kuda-kuda gubuk, roda kemudi, dewi-dewi. Dari batu: perapian dan tungku. Di dekat lubang berair, tumpukan batu dan kayu jadi sumur.
+Gubuk: dua kuda-kuda, galah di atasnya, ranting sebagai rangka, lalu dahan berdaun atau dahan cemara. Tanpa rangka dahannya jatuh. Masuknya merangkak.
+Tungku merapat ke dinding kalau ada lubang selebar tungkunya. Cerobongnya naik sendiri sampai atap.
+Rakit dan perahu
+Ikat sampai sembilan batang kayu di tepi air: ikatan ini bisa dihanyutkan di sungai. Berdirilah di atasnya dan dayung atau dorong dengan ranting.
+Bangunan kayu yang tersambung akan mengapung kalau menahan udara. Perahu sampai lima meter diluncurkan dari tepi, kapal lebih besar hanya dari galangan.
+Ambil dayung atau tali, bidik lambung, dan tekan “Luncurkan”. Lalu mendayung atau pasang layar.
+Memancing bisa dari tepi, dermaga, geladak, dan perahu.
+Galangan kapal
+Pasang bagian galangan ujung ke ujung turun ke air, lunas di atasnya. Di lunas pasang gading: yang pertama menentukan lebar dan tinggi sisi, yang lain menyempit sendiri ke haluan dan buritan. Dengan tangan kosong pada lunas, pilih haluan: runcing atau penuh.
+Papan lambung naik per lajur dari lunas, “Seluruh lajur” memasang satu baris penuh. Tombol “Mode” mengganti: di luar papan lambung, lubang meriam, papan hias; di dalam geladak, sekat, sekat berpintu, lapisan dalam.
+Dengan kapak gading dipotong rata dengan sebelahnya. Balok memperkuat sisi dan menahan lantai, tiang bangunan atas hanya berdiri di gading.
+Tiang layar berdiri di lunas menembus geladak; di geladak kurang kuat. Bidik ujung haluan dan ia jadi cucur.
+Roda kemudi berfungsi kalau ada kemudi di buritan dan tersambung: empat tali atau batang besi.
+Bangunan atas dan hiasan
+Di antara gading buritan dan sisi kapal bisa dibangun balkon dan galeri: mode “Balkon” dari luar. Bentangnya bisa ditutup dinding, jendela, atau pintu.
+Potong gading haluan di bawah akil dan papani undakannya: di depannya muncul panggung menuju cucur.
+Bibir lambung menutup atas sisi, papan hias berjalan sepanjangnya. Ada enam jenis pagar, dari tali sampai bubutan.
+Kapal bisa diluncurkan kapan saja, bahkan masih berlubang: selesaikan sambil mengapung kalau sempat menimba.
+Taruh kain layar, tali, dan batang kayu di dekat tiang lalu bidik tiangnya: muncul daftar yang bisa dipasang: andang bertingkat, layar stag, jib, layar buritan, temberang, sarang gagak, bendera.
+Andang membawa layar persegi, gig membawa layar buritan. Andang perlu tali angkat di tengah dan tali andang di ujungnya, gig perlu tali kelat. Tali dibentangkan dengan dua sentuhan: satu ujung, lalu ujung lain.
+Stag adalah tali dari cucur ke tiang. Jib dipasang padanya. Di bawah cucur bisa digantung satu andang lagi.
+Temberang dianyam dari tali di dekat tiang: bisa dipanjat dan menahan tiang saat badai. Di atasnya dipasang sarang gagak.
+Jangkar dan beting
+Jangkar batu menahan sampai 14 ton, kayu sampai 24, besi kapal apa pun. Dipasang di sisi, sebaiknya dekat haluan. Kalau kurang, kapal terseret angin.
+Kapal besar perlu air dalam. Pengintai dan tulisan memperingatkan air dangkal: masih sempat berbelok. Kalau kandas, selam dan gali di bawah lunas.
+Dasar kapal ditumbuhi kerang dan lajunya turun. Dibersihkan di darat, di galangan: dengan pisau, kapak, sekop, atau beliung.
+Air di palka
+Air masuk lewat lubang dan memenuhi ruang. Sekat dengan pintu tertutup menahannya, yang terbuka meloloskannya. Kapal berisi air turun, miring, dan sulit dikemudikan.
+Timba dengan ember, kantong air, mangkuk, atau lap. Tutup lubang dengan papan, atau lebih cepat dengan karung pasir. Di bawah air pun bisa.
+Gading yang terpotong tidak menahan papan: tekanan air menjebolnya. Batu di lunas adalah tolak bara; kalau di satu sisi saja kapal miring.
+Di dekat galangan, ambil tali, bidik lambung, dan tekan “Tarik ke galangan”: perbaiki di darat.
+Derek dan muatan
+Gantung katrol pada andang, balok, atau tiang, lalu kait di bawahnya. Bentangkan tali dari katrol ke katrol lain atau langsung ke geladak: ujung itu yang ditarik. Tiap katrol menambah 260 kg.
+Andang berkait berputar bersama muatannya. Turunkan kait ke palet, tong, meriam, atau perahu dan tekan “Kaitkan”.
+Palet memuat 420 kg, bal 130 kg. Di geladak muatan diikat tali, kalau tidak akan bergeser saat berombak.
+Kisi menutup palka. Berat: diangkat dan dipasang dengan derek.
+Alat angkat dan mekanisme
+Dewi-dewi: tumpuk 12 ranting dan bawa 3 tali. Pasang di geladak dekat sisi. Ia mengangkat sekoci dari air dan menaruhnya di geladak.
+Panggung angkat membawa orang dan muatan. Dengan batang kayu di tangan bisa ditinggikan sampai 16 meter.
+Gerbang jeruji menutup pintu gerbang, jembatan angkat melintasi parit. Dengan papan di tangan jembatan diperpanjang.
+Kereta gantung: dua menara paling jauh 160 meter, tali di antaranya. Kabinnya membawa satu orang dan muatan, dan bisa dipanggil.
+Kerekan putar menarik batang kayu, batu besar, atau perahu dari jauh: kaitkan tali dan putar.
+Kuas dibuat dari ranting dan serat. Pegang dan tekan “Buat cat”. Rumput dan bunga memberi kuning, zaitun, dan cokelat merah; abu dan arang abu-abu dan hitam; tanah dan lempung cokelat; kapur putih. Yang ada di tumpukan dekat juga bisa.
+Cat satu papan, kaki pagar, bingkai lubang meriam, semua bagian yang sama, seluruh bagian, sebaris, atau layar. Lap menghapus cat.
+Api di sekitar
+Ranting bisa dinyalakan dari api unggun untuk membawa api. Hampir semuanya terbakar: pohon, jerami, dinding, kapal. Api menjalar ke sebelahnya.
+Padamkan dengan ember. Hujan membantu, dan layar paling cepat terbakar.
+Bantu desa dan bicaralah dengan warga: ajak ke kelompok sampai 8 orang, atau jadi awak sampai 24. Awak bisa dikumpulkan tanpa kapal.
+Tidak semua mau. Di desa besar lebih banyak yang mau. Nama baik dan makanan yang kamu taruh di meja rumah mereka membantu.
+Tombol bergambar awan membuka perintah: untuk semua atau satu orang. Keahlian dan pos bisa diganti, yang berlebih bisa dilepas.
+“Dirikan kemah”: mereka membuat gubuk, api, dan alas tidur, juru masak memasak, pemburu berburu. “Bongkar kemah”: mereka mengikutimu berjalan atau naik sekoci, berbaris atau baji.
+“Bahan” dan “Dari batang kayu”: batang, papan, tali, lunas, dan gading ukuran yang kamu mau ditumpuk di tempat yang kamu lihat. Kamu memakainya saat berdiri di dekatnya.
+“Tambang bijih”: mereka mencari urat terdekat, menggali terowongan miring berpenyangga, menimbun tanah di pintu masuk, dan menumpuk batu serta bijih di sebelahnya.
+Kalau bekal banyak, mereka sendiri membuat peti kayu, peti, dan tong kecil, menjahit bal, dan menaruhnya di kemah. Bidik salah satunya: isinya terlihat dan bisa diambil atau diisi.
+Cat juga bisa dipesan: kuas dicelupkan ke pot warna yang sudah jadi.
+Orang makan, istirahat, dan tidur. Yang lapar bekerja lebih buruk.
+Juru mudi menjaga haluan, pelaut memasang layar, juru masak memasak, tukang kayu memperbaiki, penembak mengisi meriam, pengintai melihat daratan lebih dulu. Makin sedikit orang, makin lambat.
+Di laut: laju penuh dan pelan, pertahankan haluan, kemudi kiri dan kanan, jangkar. “Semua ke geladak” mengirim semua ke layar dan pompa, tapi tidak bisa lama.
+Berlayar tidak bisa melawan angin: juru mudi akan zig-zag sendiri.
+“Ke darat”: sekoci diturunkan, seperempat awak tinggal berjaga. Kalau tak ada sekoci, dibuat dari 24 papan dan 2 tali di palka.
+Kapal dinaikkan ke galangan dari darat: turun, perintahkan membangun galangan yang cukup panjang, lalu “Kapal ke galangan”. Awak kembali ke kapal, memutari beting, dan menariknya dengan tali.
+Awak menata sendiri ruang di atas palka: menggantung buaian di antara balok, menggelar alas tidur, membuat meja, dan makan dari mangkuk. Untuk meja perlu papan di palka.
+Kapal berlabuh: bekal kemah dibawa sekoci, diangkat bersama sekocinya, dan disimpan di palka. Yang lebih dibawa sendiri, sisanya saat kamu memerintahkan memuat atau semua naik.
+Kalau makanan, kayu bakar, batang, balok, papan, ranting, tali, atau mesiu hampir habis, awak memberi tahu lebih dulu.
+Sekoci dibuat seperti kapal: di lunas pendek pilih bentuk “sekoci”, pasang gading, papani. Di dalam, papan pada mode “Bangku dayung” jadi tempat duduk, batang pendek pada mode “Keleti” jadi keleti tempat dayung.
+Naikkan perahumu sendiri ke geladak atau dewi-dewi: awak memakainya untuk ke darat.
+Kelompok atau awak menarik perahu dengan tali ke darat atau ke air.
+Ruangan dengan tempat tidur yang kamu pakai adalah kabinmu. Kapten armada memakai tempat tidur di kapalnya. Pelaut tidak masuk kabin dan tidak menaruh muatan di sana.
+Di palka pelaut menyusun muatan berbaris di sisi kapal dan mengikatnya, lorong dan pintu tetap bebas.
+Simpan bekal di palka: makanan, papan, tali, mesiu. Dapur kapal dari batu, lempung, atau besi memberi makan seluruh awak.
+Punya kapal kedua? Tunjuk kapten: pilih seorang awak sambil berdiri di dekat kapal. Lalu pindahkan orang ke sana.
+Di tab “Armada” perintah berlaku untuk semua. Formasinya barisan atau baji, kapal utama adalah kapal tempatmu berada. Kapal menjaga jarak sendiri.
+“Bawa” dan “Ambil”: armada berhenti, pelaut memindahkan muatan dengan sekoci, lalu semua lanjut.
+Laut lepas
+Benua, pulau, dan selat dipisahkan laut. Saat pantai tak terlihat, perintahkan “Pelayaran jauh”: hari berjalan lebih cepat sampai tampak daratan, layar, atau badai.
+Kapal dagang bisa dipanggil: ia berhenti dan berdagang. Bajak laut berbendera hitam mengejar, menembak, dan merampas muatan. Kalahkan mereka, hartanya akan mengapung.
+Lumba-lumba dan orca berenang di samping kapal, paus menyemburkan air. Mereka tenang selama tidak dilukai. Hiu berbahaya bagi yang ada di air.
+Di pulau jauh tinggal penduduk pulau. Awalnya mereka belum banyak bisa, tapi mengamati dan belajar darimu.
+Gerobak
+Lantai dan empat roda sudah jadi gerobak. Bawa kuda atau sapi jinak, ambil dua tali, dan tekan “Pasang ke kereta”. Sampai empat ekor, berpasangan.
+Duduk dan kendarai. Gerobak membawa palet, bal, dan batang kayu, ikat muatannya dengan tali.
+Hewan
+Mendekatlah sambil jongkok. Rusa mendengar lari dari jauh. Malam hari serigala dan harimau lebih berani, tapi takut api.
+Dengan pisau buruan dikuliti lalu dipotong-potong. Jangan ditinggal lama: dagingnya membusuk.
+Beri makan dengan tangan: sapi, domba, dan kambing rumput dan biji-bijian, kuda apel dan wortel, serigala daging. Yang jinak bisa diperah, dicukur, dibiakkan berpasangan, dan ditunggangi dengan pelana.
+Ikan dipancing saat fajar dan senja, atau dengan tombak dan panah.
+Kebun
+Garap tanah dengan cangkul, tanam benih, siram dengan ember. Hujan menyiram sendiri. Saat dingin tidak tumbuh.
+Benih didapat saat menggarap dan menyabit rumput, dan dijual di desa.
+Orang-orangan sawah itu cantik, tapi pagarlah yang melindungi petak dari injakanmu sendiri.
+Cuaca dan musim
+Sehari dua puluh menit, semusim tujuh hari. Musim dingin butuh api, makanan hangat, mantel bulu, dan atap.
+Basah membuatmu lebih cepat kedinginan. Di gurun kamu lebih banyak minum, topi membantu.
+Tidurlah di tempat tidur pada malam hari, bangun di pagi hari. Di sana juga kamu bangun setelah mati.
+Desa
+Bawa batang kayu, papan, atau batu dan taruh di dekat desa: warga memakainya untuk rumah tanpa antre. Selama ada rumah kosong, warga bertambah lebih cepat. Rumah buatanmu tidak dihitung: warga membangun sendiri.
+Warga membangun, berdagang, dan belajar. Bantu mereka: permintaan dibayar dan desa tumbuh lebih cepat.
+Tunjukkan di tangan apa yang belum mereka bisa: bata, kaca, besi, roda kemudi, lalu ajarkan. Mereka juga mengamati kalau kamu membangun di dekatnya.
+Memukul warga akan diingat. Saat kamu tak melihat, ia atau keluarganya memotong dinding, memecah tembok, atau melubangi kapal. Pergoki, kejar, dan berdamailah dengan makanan atau koin.
+Desa saling berkunjung, bertengkar soal hutan dan batu, dan saling menyerang. Kamu bisa membela pihak mana pun. Pemenangnya menguasai tetangganya.
+Desa besar jadi kota setelah kamu sendiri menguasai beberapa keahlian: warga tidak bisa apa pun sebelum kamu.
+Dimasukkan ke keleti sekoci. Sepasang untuk satu pendayung.
+Tiga kerang jadi kapur, enam jadi kalung.
+Warga senang menukarnya.
+Digantung di antara dua balok di bawah geladak, tiang, atau pohon.
+Untuk muatan, sampai 240 kg. Diikat ke geladak dengan tali.
+Untuk alat dan perlengkapan, sampai 180 kg.
+Untuk makanan dan getah, sampai 160 kg.
+Menahan sampai 14 ton. Dipasang di sisi, sebaiknya dekat haluan.
+Kayu ek berpemberat batu, menahan sampai 24 ton.
+Dipasang di geladak dekat sisi, mengangkat sekoci dari air.
+Menarik batang kayu, batu besar, dan perahu dengan tali.
+Mengangkat orang dan muatan. Bisa ditinggikan.
+Dipasang di lubang dinding.
+Melintasi parit atau kali. Diperpanjang dengan papan.
+Perlu dua menara dan tali di antaranya.
+Tungku kapal. Juru masak memakai makanan dari bal.
+Tungku kapal, paling hemat kayu.
+Untuk gagang, kayu bakar, penyangga. Digosok pada kayu menghasilkan api.
+Untuk kapak, perapian, dan tembok. Juga untuk memukul baji.
+Tajam. Memberi percikan pada pirit dan bisa memotong buruan.
+Pukul dengan batu api, percikannya beterbangan.
+Jadi tali, jerami, dan kertas. Mudah menyalakan api.
+Mengikat alat, mesin, dan tali-temali.
+Merekatkan, melapisi perahu, terbakar di obor.
+Paku kayu: mengikat batang pada batang dan papan pada dinding. Dua baji dan palu membelah batang jadi papan.
+Bentuk bata, tembikar, dan genting, lalu bakar di api.
+Terbakar lebih panas dari kayu. Dibuat dari kayu di tungku tertutup.
+Bahan bakar terpanas: untuk melebur besi.
+Adukan untuk tembok yang kuat.
+Perapian batu: menyala lebih lama, lebih aman di dekat kayu.
+Dipasang di atas api: enam potong sekaligus.
+Kuali di atas api: sup, bubur, selai, teh.
+Meniup api: lebih panas.
+Untuk membawa air, memerah, dan menimba palka.
+Empat teguk air untuk dibawa.
+Dengannya peta menunjukkan desa sekitar yang belum kamu datangi.
+Selama dibawa, jarumnya terlihat di dekat jam.
+Halaman kosong: tulis apa saja.
+Untuk melihat jauh.
+Dipasang pada kuda atau unta jinak.
+Mengubah bangunan jadi kapal atau gerobak.
+Menangkap angin. Pasang tinggi dan dekat tengah.
+Perlu empat, satu di tiap sudut.
+Digantung pada andang, balok, atau tiang. Tiap katrol menambah tenaga.
+Mengait muatan. Digantung pada katrol.
+Susun muatan di atasnya dan angkat dengan derek.
+Karung untuk muatan.
+Menutup palka.
+Sambung bagian sampai air, lunas di atasnya.
+Panggung di tiang: pandangan jauh.
+Pegang dan buat cat.
+Menyerap air dan menghapus cat.
+Cepat menyumbat kebocoran.
+Digantung di sisi kapal: untuk naik dari air.
+Dipasang di buritan. Sambungkan dengan roda kemudi.
+Tulang punggung kapal. Letakkan di tepi air.
+Dipasang di lunas dan menahan papan lambung.
+Dipasang di lunas. Di ujung haluan jadi cucur.
+Menghias haluan kapal.
+Diisi mesiu dan batu.
+Bidik lubang dan masukkan: bingkainya mengikuti bentuknya.
+Bidik lubang setinggi minimal satu setengah meter.
+Menutup lubang bentuk apa pun.
+Paku bagian-bagiannya: empat kali lebih kuat.
+Taruh pakan untuk ternak.
+Setiap beberapa hari memberi madu dan lilin lebah.
+Tidur sampai pagi dan tempat kamu terbangun.
+Tempat tidur sederhana.
+Untuk menempa logam. Perlu palu.
+Benang, kain, pakaian.
+Kulit, pengasapan, pengasinan, keju.
+Tepung dari biji-bijian.
+Barang kayu dibuat tiga kali lebih cepat di sini, yang rumit hanya di sini.
+Menyembuhkan luka dan penyakit.
+Menghentikan darah.
+Diterima di desa-desa.
+Untuk senapan dan meriam.
+Menerangi dan menakuti serigala. Padam di air.
+Menyala lama dan tahan hujan.
+Pasang di dinding dan panjat.
+Tulis apa saja.
+Untuk rumah kayu, rakit, penyangga. Di tanah bisa dipotong, dipahat, dibelah.
+Lantai, papan lambung, perabot.
+Balok dan tiang.
+Atap ringan. Mudah terbakar.
+Atap berat: rapatkan baloknya. Tidak terbakar.
+Batu pahat: dinding rata dan kuat.
+Dipasang satu per satu. Kelilingi api, jadilah tungku.
+Lempung dengan jerami: murah, tapi lebih lemah dari bata.
+Pasang di tanah: memompa air dari kedalaman sampai 14 meter.
+Perlu untuk menggoreng telur.
+Berdiri di kebun.
+Menahan kapal apa pun. Dipasang di sisi.
+Mendayung atau mendorong rakit ke air.
+Lempar ke air dan tunggu.
+Semua yang tersisa.
+Sekarang dunia ini milikmu. Petunjuk ada di tab “Cara melakukannya”
+Cat jadi. Ambil kuas dan celupkan: cukup untuk beberapa bagian.
+Menebang pohon dan bangunan, memahat batang kayu.
+Mengambil batuan dan bijih, melepas bata.
+Menggali tanah dengan cepat.
+Menggarap tanah untuk ditanami.
+Memukul baji dan paku, membongkar bangunan tanpa kerugian.
+Menguliti, membuat baji, mencukur domba.
+Memotong rapi: cocok untuk membuat lubang jendela.
+Jangkauannya paling jauh. Bagus melawan serigala.
+Menyabit rumput dan memanen.
+Keadaan: %d%%.
+Kenyang +%d%s.
+, air %+d
+Air +%d.
+Mentah berbahaya: panggang dulu.
+Tahan %s %s, sekarang %s.
+hari
+hari
+hari
+Di api mulai %d° menjadi: %s.
+Bisa ditanam.
+Tanam di tanah, akan tumbuh pohon.
+Kehangatan %+d.
+Melindungi dari panas.
+Menyala %s.
+Berguna untuk kerajinan.
+Dipasang di mana saja.
+Badai membawa kerang, batu, dan ranting ke pantai
+tertimpa pohon
+Talinya lepas: ikatannya tertinggal
+Sisanya tidak terbawa: terlalu berat
+Musim semi
+Musim panas
+Musim gugur
+Musim dingin
+%s, hari %d, tahun %d
+Kapak batu
+Kapak tembaga
+Kapak perunggu
+Kapak besi
+Kapak baja
+Beliung batu
+Beliung tembaga
+Beliung perunggu
+Beliung besi
+Beliung baja
+Sekop batu
+Sekop tembaga
+Sekop perunggu
+Sekop besi
+Sekop baja
+Cangkul batu
+Cangkul tembaga
+Cangkul perunggu
+Cangkul besi
+Cangkul baja
+Palu batu
+Palu tembaga
+Palu perunggu
+Palu besi
+Palu baja
+Pisau batu
+Pisau tembaga
+Pisau perunggu
+Pisau besi
+Pisau baja
+Gergaji tembaga
+Gergaji perunggu
+Gergaji besi
+Gergaji baja
+Tombak batu
+Tombak tembaga
+Tombak perunggu
+Tombak besi
+Tombak baja
+Sabit batu
+Sabit tembaga
+Sabit perunggu
+Sabit besi
+Sabit baja
+Bahasa
+Bahasa berganti setelah permainan ditutup dan dibuka lagi

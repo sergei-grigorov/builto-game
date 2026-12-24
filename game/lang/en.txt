@@ -1,0 +1,2380 @@
+A world where everything is made by hand
+Continue: 
+My worlds
+New world
+Settings
+Back
+Quit
+%s\nday %d, seed %d
+Delete
+Sure?
+Name
+Quiet Valley
+New Shore
+Far Land
+Green Hills
+Old Forest
+First Day
+Seed: a number or any word. Leave empty for a random world
+random
+Start
+World
+straight
+turned
+criss-cross
+arches
+rope
+carved panel
+along the side
+curved
+railing
+window
+solid wall
+A balcony is fixed to beams: aim at the side near the deck or at a cross beam
+Here the sides are held by the stem: fix the balcony between the ribs
+There is already a balcony here
+Balcony at deck level, railing %s
+Gallery continues: section %s m
+Railings go on a deck or on the side
+There is nothing for the railing to stand on
+There is already a railing here
+Railing along the side, %s
+Railing across the deck. The gap is where you look
+Too narrow for a door between the ribs
+There is already a door here
+Missing: %s
+Railing: %s
+Overhang %s m
+Shape: %s
+Railing
+Balcony
+Close
+Open
+\nThis section: %s
+Section: %s
+Close all with windows
+Change railing
+Cut a doorway
+Doorway further on
+It creaks: overloaded. Add a support
+Aim at the mast: a log standing upright
+The spot is taken
+Step back a little
+Nothing to rest it on
+Aim at an opening in the wall
+Come closer to the opening
+The opening is not closed: it needs an edge on every side
+Too tight: cut it wider
+A door needs an opening higher than one and a half meters
+First lay a crossbar on the trestles
+Trestle. Put a second one opposite and lay a crossbar
+In line with the first: %s m
+Trestles stand on the ground or on a floor
+Crossbar on two trestles
+Crossbar from the trestle to the ground
+It doesn't reach the second trestle: length needed %s m
+The crossbar is already there
+Sticks needed: %d
+Frame: branches will rest on it
+Rests on the frame
+No sticks under the branch: it will fall through
+This slope is already covered
+The branch fell through: first lay sticks on the crossbar
+empty
+%s%s, %d kg
+ and more
+Food
+Materials
+Tools and gear
+Pack: %s
+Packed: %d. %s
+No more room: the limit is %d kg
+Take everything
+The backpack is full, the rest stayed in the cargo
+Load
+Doesn't fit: the limit is %d kg and %d kinds of things
+Unload
+Pick up
+It can be tied to a deck or a floor
+Ropes needed: %d
+burned by fire
+The fire choked: leave a gap for air
+The wood by the fire is smoldering: move the fire away or ring it with stones
+Burned down
+Done: 
+Ready in the pot: 
+The ship is on fire! Pour water on it
+The building is on fire! Pour water
+struck by lightning
+A crow's nest goes on a tall mast
+Platform around the mast: you can see far
+Above the shrouds: the ratlines lead to the platform
+There is already a bowsprit
+Too long: a bowsprit is shorter than half the keel
+Bowsprit. A stay runs from it to the mast, a jib goes on the stay, one more yard goes below
+There is already a figurehead
+Figurehead on the stem
+Slipway section. Lay the next one end to end, down toward the water
+The bottom drops off further on: too steep
+Too steep for a slipway
+Continues the slipway, slope %d°
+. Depth %s m, will float a ship up to %d m
+There is already a section here
+\nThe bottom is %d%% overgrown, speed is down %d%%
+. Cleaned on dry land, on a slipway
+Scrape the bottom
+The bottom is clean: the ship will run at full speed again
+The galley stands on a deck or a floor
+A stove for the crew: the cook takes food from the hold, ready meals are taken here
+%s\n%s, fuel for %d loads
+Ready bowls: %d
+No ready food
+Add fuel
+Cook
+The stove is full
+Firewood or coal needed
+Take a meal
+An axe or a knife is needed
+Make a keel
+%s m, with stem and sternpost
+Make a rib
+width %s, height %s m
+Make a mast
+%s m
+Make a slipway section
+3 m of runners, lay them end to end down to the water
+Tie a pallet
+up to %d kg of cargo
+Make a yard
+Build a pallet
+Tie a trestle
+height %s m
+Fiber needed: %d
+Tie a boat lift
+stands on the deck by the side
+3 ropes needed in the backpack
+Tie a ship's wheel
+stands anywhere on the deck
+2 ropes needed: in the backpack or in the heap
+Stones missing: %d
+boat
+Block. Hang a hook or run a rope to another block
+Block with a hook. Run a rope from the block to the deck or a post: that's what you pull
+Lifting: %d %s, up to %d kg
+block
+blocks
+blocks
+\nOn the hook: %s, %d kg. Rope %s m
+\nRope %s m
+Nobody can pull: run a rope from the block to the deck
+Heavy: %d kg, and the blocks pull %d. Add a block to the chain
+boat
+hatch grating
+Hang a hook
+Remove the block
+Unhook
+Hook up: 
+Lower
+Swing the yard left
+Swing the yard right
+Remove the hook
+Block: aim at a yard, a beam or a post
+Block on: 
+Hang a block
+Lifting platform
+Portcullis
+Drawbridge
+Cableway tower
+Capstan
+Stone anchor
+Wooden anchor
+Iron anchor
+Boat lift
+Stands on level ground
+This is for the shore, a ship lifts cargo with a yard and blocks
+Lifts people and cargo. It can be built higher later
+Put it in a wall opening: the grate moves up and down
+The bridge falls where you look. It can be extended
+Put up two towers and stretch a rope between them
+Pulls a log, a boulder or a boat with a rope
+Stands on the deck by the side: lifts a boat out of the water, raises its arms and sets it on the deck
+Hangs from a beam by the side, best near the bow. On command it goes down to the bottom on a rope
+%s: its place is on a ship's side
+First plank the side
+First lay the deck
+Someone is standing under the grate
+The boat is in the water. The ladder will take you down to it
+\nHeight %d m
+Up
+Down
+Build 2 m higher
+Raise the grate
+Lower the grate
+\nLength %d m
+Raise the bridge
+Lower the bridge
+Extend by a meter
+\n%d m of rope is out
+\nHolds the ship
+\nToo light for this ship: it will drag in the wind, one more anchor is needed
+Raise the anchor
+Drop the anchor
+Stop
+Needed: 
+\nPut the second tower no further than %d m away
+\nThe other tower is %d m away
+Stretch the rope
+The rope would go through a hill: put the towers higher
+The cableway is ready. Get into the cradle or put cargo in it
+Let's go
+Send the cradle
+Call the cradle
+\nThe rope is hitched, %d m to the load
+Turn the capstan
+\nNothing to pull within 30 meters
+Ship
+Hitch to: %s, %d m
+\nBring a boat to the side and hang it on the lift
+Hang the boat
+The boat is on the deck
+Boat on the lift: raised %d%%
+Lift aboard
+Lower to the water
+Position: auto
+Flat
+On edge
+Upright
+Upright sideways
+Along the slope
+Next row
+Further along the row
+Continue lengthwise
+Along
+Across
+Trimmed to fit
+Flush
+Hearth
+a ring of stones around a fire
+Small stove
+low, with a short chimney. Bakes and warms a corner
+Cooking stove
+four spots on the plate, the chimney goes through the roof
+Big stove
+with a ledge: warm to sleep on top, keeps heat till morning
+Smelter
+the strongest heat: ore and steel
+Stove
+%s in the opening: it will fill the edges itself
+%s. Flush to the wall only if you cut an opening %s × %s m
+The opening is narrow: at least %s m needed
+The opening is low: cut it up to %s m
+First take the cut piece out of the opening
+Grass, leaves and flowers
+straw
+ochre
+dark ochre
+light olive
+olive
+dark olive
+ginger
+reddish ginger
+red lead
+Ash and coal
+light gray
+gray
+dark gray
+black
+Earth, clay and silt
+clay
+brown
+blackish brown
+earthy gray
+Lime
+white
+floor board
+rim
+bracket
+baluster
+handrail
+railing leg
+arch
+rope
+carving
+edging
+lid
+door board
+hinges
+board
+beam
+wall board
+glass
+window frame
+frieze
+cornice
+roof board
+cloth
+The brush has no paint: mix some first
+%s\nPaint %s, enough for %d
+The brush ran out of paint
+part
+\nLooking at: %s
+Paint: %s
+All like this, %d pcs.
+Paint
+Paint the whole thing
+Paint the row
+Paint around
+Halyard
+Brace
+Sheet
+Shroud
+Steering line
+Rope
+Lifting rope
+Stay
+: no sail yet
+: sail raised %d%%
+: yard turned %d°
+: boom eased to %d°
+: holds the mast
+: stretched to the mast. Lace a jib on, sailcloth %d
+. Jib %s m², raised %d%%
+ of iron rods
+: lace the sailcloth on, %d pcs.
+. A halyard is needed: a rope from %s to the deck
+the middle of the yard
+the base of the boom
+. A %s is needed: a rope from the end to the deck
+brace
+sheet
+, sail %s m²
+Raise the sail
+Lower the sail
+Haul in
+Ease
+Trim the sheet
+Lace on
+Sailcloth needed: %d
+Raise the jib
+Lower the jib
+Take in
+left
+right
+Brace 
+Untie
+Too tight for the sail: a taller mast is needed
+Take the sail off
+Remove
+Break
+Paint the sail
+Not enough paint: a sail takes at least 4 parts
+Both ends must be on the same structure
+The other end must be on another part
+Too far for a rope
+Shrouds, %s side
+starboard
+port
+Standing rigging
+already
+Second stay
+Third stay
+ to the bowsprit
+ to the foremast
+Jib
+Second jib
+Flying jib
+Staysail
+Second staysail
+Sails
+first %s
+lower
+second
+third
+fourth
+Yard, %s
+Yards and sails
+Sail, %s yard
+first the yard
+Mizzen boom
+Gaff mizzen
+first the boom
+Running rigging
+Top - a platform on the mast
+Other
+Pennant on the masthead
+Flag at the stern
+Already there
+missing: %s, %d needed
+lower yard
+second yard
+third yard
+fourth yard
+boom
+Halyard 
+Boom sheet
+Brace %s, %s
+Thwarts go into a boat. Choose the “boat” hull shape on the keel
+The thwarts are too close
+A thwart won't fit here
+A thwart rests on ribs: put them on both sides of it
+Thwart: a seat across the boat, holds the sides together
+Rowlocks go on a boat
+First a thwart for the rower
+Every thwart already has rowlocks
+Rowlocks need a side
+Rowlocks for both sides from a short log
+Oars go into rowlocks
+All rowlocks are taken
+Pair of oars
+Shore: knock it out and the ship goes into the water
+Shore: holds the ship, %d in total
+Slipway runner. Shores left: %d
+No shores left: the ship is on its way to the water. Clear the way!
+Keel %s m: a ship like this is launched only from a slipway. Lay sections under the keel down to the water: they are made from a heap of 3 logs
+The structure is too big: it has joined something nearby
+Ready: take the wheel
+The steering line is cut: the ship doesn't obey
+The boat is secured on the deck. The same hook can take it off
+to the east
+to the southeast
+to the south
+to the southwest
+to the west
+to the northwest
+to the north
+to the northeast
+The ship is ready, but the water is far
+: %d m %s
+. It can be rolled down from %d m
+The way to the water is blocked: clear trees and buildings %s, the water is %d m away
+The ship is on its way to the water
+The ship is on the slipway. Repair it and launch it again
+The ship is lying on its side
+no rudder
+the rudder has no steering line
+Heave-ho! The ship is going up the slipway
+A leak! Bail with a bucket and patch the hole
+The water pushed in a board that had no rib behind it
+The wind broke the mast: it is held by shrouds, ropes from the top to the sides
+The mast is cracking. Lower the sail or stretch shrouds to the sides
+Unharness
+Harness: %s
+A harness takes two ropes
+We are off the shoal!
+Shallow! %s m under the keel. Turn to deep water
+Aground. Dive and dig away the ground under the keel with a shovel, and the ship will float by itself
+A wave tore off a board: fasten the planking with nails
+The ship went to the bottom. It will stay lying here
+A hole! Patch it with a board or bail the water out
+crashed
+The wheel spins freely: %s
+At the oars. Stick forward to row, sideways to turn
+Nobody to pull the cart: harness a horse or a cow
+No sail: you can row with a paddle
+Cast
+Stand up
+Row
+Drop anchor
+Normal speed
+Long voyage
+%d km/h
+, wind 
+astern
+ahead
+abeam
+. Water in the hold: %d%%
+The wall is cracking: one more log and it will fall
+The wall is leaning, get away!
+stones
+sticks
+boards
+logs
+Make a well
+a frame with a windlass over the pit
+Missing: 
+Planking
+Gunport
+Trim board
+Deck
+Bulkhead
+Bulkhead with a door
+Inner planking
+Gunwale
+Cross beam
+Side beam
+Post
+Thwart
+Rowlocks
+by size
+merchant, full
+fast, sharp
+fluyt, pear-shaped
+boat
+A rib stands on the keel
+Boards needed: %d
+%d more needed
+The inside is planked between the ribs
+The inside is already planked here
+There is already a trim board here
+The gunwale runs along the tops of the ribs: put up more of them
+This side already has a gunwale
+A bent beam along the top of the side, from stern to bow
+A gunport goes between the ribs
+Too narrow for a gunport between the ribs
+Too high: a gunport is cut below the edge of the side
+There is already a gunport here
+A gunport in the side. Closed, it keeps water out; open at the waterline, it lets water in
+A bulkhead stands on a rib: aim at one
+A bulkhead won't fit here
+A door needs two meters of height, here it is %s
+There is already a bulkhead here
+Too narrow for a door
+Bulkhead: divides the hold into compartments
+Bulkhead with a door: closed, it holds water
+Beams are fixed to ribs
+Rowlocks are cut from a short log
+A beam can't be fixed above the side
+Across, %s m above the keel. The deck will lie on the beams
+Along the side only between two ribs
+Along the side: takes blows and water pressure
+A post on a rib, half a meter apart
+Superstructure post: through the deck to the rib, %s m above the deck
+Superstructure post: set into the deck above the rib, height %s m
+There is already a post here
+Not long enough: %s m needed, %s in hand
+Too narrow
+There is already a beam here
+It can be thrown over a rib
+Something already hangs here
+Ladder over the side: for climbing out of the water
+Throw a rope: you can climb up it
+There is already ballast here
+Ballast by the keel: the ship will sit deeper and steadier
+Ballast at the edge: the ship will list this way
+No hole nearby
+Plug the hole: %s m²
+A grating goes over an opening in the deck
+The hatch is already closed
+There is no open hatch here
+The opening is too big: lay the deck around the edges
+Grating for the hold hatch. Heavy: a crane takes it off
+First put up the ribs
+The rudder is already hung
+Rudder with a tiller: a boat needs no wheel
+Rudder on the sternpost. Run ropes to it from the wheel
+The bow points right. Keel %s m
+Too uneven: level the ground under the keel
+A keel is laid on the shore
+Too close: ribs need half a meter between them
+The keel ends here
+The first rib sets the shape: width %s, side %s m
+%s m higher than the first: a tier of the superstructure
+Lower than the first
+Follows the ship's lines
+. Spacing %s m, place %d of %d
+. Exactly at the middle of the keel
+. Stern rib: the transom is planked on it
+. Bow rib: further on the sides meet at the stem
+. Halfway between %s, %s m each
+the stern and a rib
+a rib and the bow
+its neighbors
+. Same spacing, %s m
+On the ship's axis
+at the middle of the keel
+exactly by the ribs
+A mast is set upright
+Post
+Mast on the deck: a strong wind may bring it down
+. Halfway between the ribs
+There is already a mast nearby
+On the keel
+, through the decks
+On the deck: it holds poorly and may fall in a storm. Turn to set it on the keel
+The mast is short: it won't rise above the deck
+Put up one more rib
+Already planked here. Going higher takes a taller rib
+The front wall of the forecastle is already planked
+Front wall of the forecastle, %s. A platform to the bowsprit will remain in front of it
+straight
+Rounded edge of the forecastle deck
+Door from the forecastle to the bow platform
+Strake %d of %d
+Bulwark
+From the inside: holds water if the outer planking is pierced
+Trim board: decorates and strengthens the side
+The stern is already planked
+Transom: a flat stern
+A deck is laid across the ribs: aim higher on the side
+There is already a deck here
+Deck %s m above the keel. Leave out one strip to get a hatch
+level with its neighbor
+level with the other side
+Shrouds are fixed to ribs: put them up near the mast
+There are already shrouds on this side
+Measuring...
+as is, 75%
+resolution 100%
+resolution 50%
+no antialiasing
+no interface
+no shadows
+no hands
+no grass
+no nearby trees
+no distant forest
+no nearby ground
+no distant ground
+no water
+no sky
+ground in one color
+objects in one color
+completely empty
+no game logic
+as is again
+%s: %.1f ms (%+.1f), GPU %.1f, logic %.1f, output %.1f
+Test %d of %d: %s. Don't touch the screen
+Builto test %s, %s, %dx%d, quality %d, calls %d, triangles %d k\n
+\nThe result is copied: paste it into the chat. Or send a screenshot.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · resolution %d%% · %d k triangles · %d calls · %s
+Couldn't save: no space left
+Oak
+Birch
+Fir
+Pine
+Palm
+Kapok
+Acacia
+Cactus
+Willow
+Dead tree
+Apple tree
+Bush
+Berry bush
+Fern
+Reeds
+Boulder
+Rock
+Flint
+Stick
+Mushroom
+Flowers
+Flax
+Wild wheat
+Wild carrot
+Wild potato
+Corn
+Pumpkin
+Cotton
+Healing herb
+Pebbles
+Agave
+Banana
+Seaweed
+Coral
+Shell
+Bamboo
+Sea stack
+Seagrass
+Starfish
+Pondweed
+Water lily
+Wheat
+Carrot
+Potato
+Watermelon
+Cabbage
+Rice
+Tea
+Firewood
+Bark
+Fiber
+Rope
+Daisy
+Buttercup
+Violet
+Carnation
+Brush
+Rag
+Thread
+Cloth
+Wool
+Hide
+Leather
+Feather
+Bone
+Fat
+Wax
+Resin
+Stone
+Bundle of logs
+Carcass
+Roasted carcass
+Pyrite
+Clay
+Dirt
+Sand
+Gravel
+Silt
+Snow
+Ice
+Limestone
+Coal
+Charcoal
+Ash
+Copper ore
+Tin ore
+Iron ore
+Gold ore
+Sulfur
+Saltpeter
+Crystal
+Basalt
+Copper ingot
+Tin ingot
+Bronze ingot
+Iron ingot
+Steel ingot
+Gold ingot
+Raw brick
+Raw pot
+Raw bowl
+Raw tile
+Mortar
+Glass
+Nails
+Wedge
+Wire
+Paper
+Gunpowder
+Bullets
+Coins
+Salt
+Rot
+Seeds
+Wheat seeds
+Cabbage seeds
+Rice seeds
+Tea seeds
+Watermelon seeds
+Acorn
+Birch seeds
+Cone
+Apple sapling
+Palm sprout
+Berries
+Apple
+Coconut
+Orange
+Fried mushrooms
+Baked potato
+Roasted corn
+Baked pumpkin
+Grain
+Flour
+Dough
+Bread
+Tea leaf
+Egg
+Fried egg
+Cheese
+Honey
+Raw meat
+Roasted meat
+Burnt meat
+Smoked meat
+Raw poultry
+Roasted poultry
+Perch
+Salmon
+Cod
+Butterflyfish
+Fried fish
+Smoked fish
+Salted fish
+Salted meat
+Bowl of water
+Stew
+Fish soup
+Meat ragout
+Porridge
+Jam
+Milk
+Mushroom soup
+Berry pie
+Raw pie
+Meat pie
+Raw meat pie
+Burning stick
+Torch
+Lantern
+Candle
+Oil lamp
+Bow
+Arrows
+Musket
+Fishing rod
+Hook
+Paddle
+Bellows
+Bucket
+Bucket of water
+Bucket of milk
+Waterskin
+Bowl
+Pot
+Cauldron
+Frying pan
+Flask
+Medicine
+Bandage
+Map
+Book
+Compass
+Spyglass
+Saddle
+Straw hat
+Fur hat
+Shirt
+Leather jacket
+Fur coat
+Boots
+Log
+Birch log
+Peeled log
+Beam
+Board
+Stained board
+Hewn stone
+Brick
+Adobe
+Ice block
+Thatch
+Shingles
+Tiles
+Iron sheet
+Sailcloth
+Yard
+Boom
+Keel
+Rib
+Mast
+Sandbag
+Rope ladder
+Rudder
+Trestle
+Leafy branch
+Fir boughs
+Block
+Hook
+Slipway section
+Crow's nest
+Figurehead: dragon
+Figurehead: horse
+Figurehead: eagle
+Pallet
+Bale
+Shell necklace
+Crate
+Travel chest
+Keg
+Paint: %s
+Stone galley
+Clay galley
+Iron galley
+Hatch grating
+Cargo
+Fired tiles
+Window
+Shutters
+Door
+Workbench
+Chest
+Barrel
+Shelf
+Rug
+Well windlass
+Bed
+Bedroll
+Hammock
+Table
+Chair
+Bench
+Anvil
+Loom
+Drying rack
+Quern
+Trough
+Sign
+Ladder
+Scarecrow
+Beehive
+Lamp post
+Wall lantern
+Pillar
+Well
+Spit
+Tripod with a cauldron
+Gear
+Chimney
+Ship's wheel
+Sail on a mast
+Cannon
+Wheel
+Sleeping place remembered. You are not sleepy yet
+You are not sleepy yet
+It's dangerous nearby, you can't sleep
+Sleep
+Morning. 
+The night was cold: light a fire
+This is your cabin now: the crew won't come in
+is hanging a hammock
+is laying out a bedroll
+is building a table
+A hammock needs two beams, posts or trees two or three steps apart
+A hammock isn't hung under the open sky: go below deck
+Hammock between beams
+Hammock between trees
+Hammock between posts
+, tame
+
+
+, tame
+killed by 
+Feed
+Milk
+: already milked today
+Shear
+: the wool hasn't grown back yet
+Ride
+Saddle up
+: a saddle is needed
+Hit
+%s trusts you
+A baby animal was born
+Carcass: 
+Shoulder it
+. A knife or flint is needed
+Pluck
+Skin it
+, pieces of meat: %d
+Butcher
+%s: we are building one more house from your logs. Thank you!
+%s: the smith made tools, now everyone has %s
+copper ones
+bronze ones
+iron ones
+steel ones
+%s: the roof is cracking!
+%s: the roof collapsed, they spared the beams. They will clear it and build it stronger
+is running away
+is making trouble for you
+Drive off
+%s: fine, I'm leaving. But I won't forget this
+Make peace: give %s
+%s: peace. I won't bother you again
+\nTake food or 10 coins in your hand to make peace
+the ship's side
+the masonry
+your wall
+%s was breaking %s! Catch them before they get away
+torn by a shark
+Dawn
+Seagull
+Hope
+Petrel
+Swallow
+Albatross
+Golden Eagle
+Northerner
+Fortune
+Comet
+This ship already has a captain
+Then nobody will be left on the old ship
+%s is the captain of “%s”. Transfer people to them: full speed takes %d
+The boat is aboard, the cargo is in place. Moving on
+There is only one ship: appoint a captain for a second one
+Formation dissolved, every ship is on its own
+Forming a wedge, you are at the tip
+Forming a line behind you
+No ship
+The ships are far apart: come closer than two hundred meters
+The boat is busy
+The hold of “%s” has none of this
+Nobody to send: there is only a helmsman on the ship
+No boat: boards (24) and ropes (2) are needed in the hold, or a boat aboard
+Squadron, heave to! A boat is going to “%s”: %s, %d
+Miron
+Ostap
+Luka
+Tikhon
+Savva
+Bogdan
+Akim
+Zhdan
+Rustam
+Amar
+Tao
+Kito
+Yuri
+Gavrila
+Lars
+Omar
+Agata
+Zlata
+Marfa
+Ustinya
+Lada
+Darina
+Aisha
+Leila
+May
+Naya
+Ulyana
+Vesta
+Ingrid
+Zoya
+Amina
+Tamara
+Birchwood
+Stonebrook
+Overriver
+High Bank
+Lindens
+Alderbrook
+Quiet Backwater
+Seven Pines
+Claypit
+Windy
+Bear Corner
+Salt Ford
+Sandy
+Daybreak
+Faraway
+Foothill
+Blue Cape
+Cedarwood
+Meadow
+Old Pier
+fire bricks
+make windows with glass
+smelt iron
+build ships
+roof with tiles
+make lanterns
+Reef Island
+Turtle Island
+Palm Island
+Wind Island
+Smoky Island
+Shell Island
+Fog Island
+Shark Island
+%s: people live here
+%s: they started building %s
+a house
+a new house
+a garden
+a well
+a pen
+a smithy
+a workshop
+a watchtower
+a pier
+a sailboat
+a rowboat
+a sloop
+a cutter
+a ketch
+a brig
+an annex to a house
+a new house in place of the old one
+a market
+a town hall
+a wall around the town
+something
+%s: a family lost its home. For now they live in %s, the ruins will be cleared and a new house built
+hammocks
+a branch hut
+%s: the new house is ready, the family moved in
+%s: one more child has grown up
+%s: a family moved into an empty house
+%s: a child was born
+%s has grown: it is a town now
+%s: %s!
+a boat is being launched
+a sailboat is being launched
+a rowboat is being launched
+a sloop is being launched
+a cutter is being launched
+a ketch is being launched
+a brig is being launched
+a ship is being launched
+%s: the villagers watched you and learned to %s
+fresh
+not so fresh
+almost spoiled
+Nothing to store in aboard: load bales, crates and kegs into the hold
+In the hold: 
+Into the hold: 
+The hold is full, the rest stayed in the camp
+“%s”: cargo received, %s, %d
+companion
+, ashore for supplies
+, hungry
+, out of: %s
+resting
+sleeping
+Assign
+%s leaves your party
+%s takes from the backpack: %s
+%s is leaving: the party has nothing to eat
+%s: I could use a meal
+%s: %s, done
+The rigging is finished
+Can't finish the rigging, %s
+land
+%s: land %s!
+dead ahead
+to starboard
+to port
+%s: headwind, we are tacking
+%s is patching the hole
+%s: nothing to cook with, %s
+no firewood
+no food in the hold
+%s: lunch is ready, take it in the galley
+%s: put up a galley and there will be hot food
+Iron
+Copper
+Tin
+Gold
+Nobody to dig
+%s: looking for a vein, %s
+%s isn't found nearby. Take us somewhere else, closer to rocks
+The vein can't be reached: water all around
+%s: found it, %s %d m underground. Digging a tunnel, %d meters
+looking for a vein
+%s: %d of %d, tunnel %d m
+%s mined: %d. It lies by the mine, the dirt is in the spoil heap
+The vein has run out. %s: got %d of %d
+%s: this vein is done, digging on to the next one, %d m more
+Ivan
+, girl
+, boy
+farmer
+builder
+trader
+smith
+hunter
+fisher
+weaver
+villager
+farmer
+trader
+hunter
+fisher
+weaver
+villager
+beaten by villagers
+The villagers will remember this
+Whale
+Great shark
+Dolphin
+Orca
+Sea turtle
+Ray
+A whale! It's peaceful if you leave it alone
+The whale strikes with its tail!
+Shark! Out of the water, quick
+Dolphins! They are swimming along with the ship
+Orcas! Curious, but they won't hurt you
+you are not on a ship
+land is near
+storm
+water in the hold
+The long voyage is over: %s
+The shore is out of sight. “Long voyage” in the orders or at the wheel makes the days pass faster at sea
+pirates on the horizon
+a strange ship ahead
+a wounded %s nearby
+A long voyage takes a ship
+Land is near: go out to the open sea
+Not the time: %s
+Long voyage: the days will fly while there is only sea around. When we see land or a strange sail, we stop
+Back to normal speed
+A sail on the horizon!
+A strange sail, a black flag! Pirates
+Wreckage in the water ahead: there is cargo to pick up
+Merchant ship
+Pirates
+A merchant ship. Look at it and hail it: they will stop and trade
+Pirates came over the side and took cargo: %s
+Pirates searched the hold, found nothing and left
+The pirate ship is going down! Gather what floats up
+The strange ship is sinking
+Deer
+Roe deer
+Boar
+Hare
+Wolf
+Fox
+Dog
+Bear
+Polar bear
+Tiger
+Cow
+Sheep
+Goat
+Horse
+Camel
+Chicken
+Monkey
+Crocodile
+no post
+helmsman
+sailor
+ship's cook
+carpenter
+marksman
+gunner
+lookout
+cook
+guard
+woodcutter
+stonecutter
+gatherer
+following you
+waiting here
+cutting wood
+planting trees
+quarrying stone
+gathering food
+gathering fiber
+sawing boards
+building a house
+laying a keel
+putting up ribs
+planking the hull
+laying the deck
+guarding
+stocking up
+minding their own trade
+preparing materials
+building a slipway
+preparing the boats
+loading the ship
+striking the camp
+scraping the bottom
+digging a mine
+Crew
+Party
+none
+%s: %d people, no way to feed more
+Help the village first: we need to trust you
+There are few of us here, we can't let people go
+I can't leave my home. If you helped us with food, I'd think about it
+I have a family to feed, no time for journeys. Bring something to the table and we'll talk
+I'm afraid to leave the village. Come again, maybe I'll make up my mind
+%s joined the crew: %s%s
+. Until there is a ship, the people stay with you
+%s is now in your party: %s
+No room left there
+%s is going home
+The ship is gone: the crew follows you
+The crew is worn out, back to our posts
+Supplies: 
+The ground is too uneven for a house here
+There is water here
+Party: the house is ready
+The party has laid the keel. Next come the ribs
+the frame is ready, now the planking
+the hull is planked, now the deck
+the deck is laid. The mast, the rudder and the launch remain
+Party: 
+The bottom is clean. Tell us what to repair, or launch the ship
+%s: the camp is set up
+There is water here, a camp is set up on the shore
+There is already a camp. Strike it, then set up a new one
+There is no camp
+%s from %d %s: %d of %d
+logs
+%s: %d of %d
+Food
+%s: done. %s
+%s: %s can't be made, no materials%s. Bring them or order them mined
+, needed: 
+%s: made %s for supplies
+\nEmpty, the camp has moved on
+Take
+Put in
+The water is more than seventy meters away: a slipway is built by the shore
+%s: the slipway is ready, lay a keel on it
+%d boats needed, %d available. We are making camp and building
+First strike the camp
+No water nearby: lead us to a river or the sea
+We follow you in boats: %d
+%s: the boats are ready, %d. Strike the camp and lead on
+%s: a boat is ready
+%s: we have landed. What are your orders?
+No ship nearby
+Nobody to give orders to: recruit a crew in the villages
+First everyone aboard
+A helmsman is needed: put someone at the wheel or take it yourself
+Full ahead, aye! Setting all sails
+Slow ahead, aye! Half the sails up
+Heaving to, taking in the sails
+Holding course, aye! Straight on until you say otherwise
+New course set: going where you look
+Hard to port, aye!
+Hard to starboard, aye!
+Stand down. Everyone to their posts
+We need rest: the crew hasn't caught its breath yet
+All hands on deck! To the sails and pumps
+To the guns! Loading the cannons
+Long voyage cancelled
+At anchor
+Anchor raised
+Setting all sails
+Reefing, half the sails
+Taking in the sails
+Stop the work
+Rigging the masts. Taking materials from the hold
+The crew is aboard already
+Getting ready to sail: taking supplies to the hold by boat
+Getting ready to sail: carrying supplies to the ship
+Packing up: first we take the supplies out by boat, then everyone aboard. Order it again and we leave them and go
+First go ashore and build a slipway
+Not enough hands: a ship like this takes about %d people
+Going back to the ship by boat and taking it to the slipway. We'll wait for you on the shore
+Not enough materials: first we prepare them, %s. Then give the order again
+More needed: %s, %d
+A boat is built and stowed aboard: we'll lower it when we go ashore
+A boat is built by the water: come to the shore
+The boat is ready, it's by the shore
+The crew is already ashore
+The boats are still on their way
+First stop the ship
+The shore is far: come closer than fifty meters
+No boats aboard. Boards (24) and ropes (2) in the hold are needed, or a boat on the lift, or a shore right by the side
+Lowering the boats: %d%s. On the ship: %s
+, newly built: %d
+nobody
+guards, %d
+Everyone is aboard
+To the boats! Going back to the ship
+No slipway nearby: order one built for this ship
+The slipway is short, %d m: a ship %d m long needs a longer one
+Everything is loaded
+No more room
+food for a day
+food for one meal
+no food
+beams
+ropes %d
+sailcloth %d
+gunpowder for %d shots
+stones for shot %d
+little firewood for the galley
+%s, %s: supplies are running out. Left: %s
+The hold is full: no room for %s
+The ship is on land already
+No way to the slipway: shoals all around. Dig out the bottom underwater
+Bringing the ship to the slipway, around the shoals. Pulling with ropes!
+%s: %s to visit the village of %s
+someone has set out
+people have set out
+%s: guests from %s were mistreated
+mistreated guests
+%s, %s to the village of %s
+going
+returning
+We are pulling already
+Nobody to pull: the people are not on the shore
+There is no boat %s nearby
+in the water
+on the shore
+Not enough hands: this boat takes %d, there are %d here
+The shore is steep all around, the boat can't be pulled out: take it to a gentle slope
+The shore is too steep or far away
+No water nearby
+Hitching the ropes. Pulling the boat %s
+ashore
+into the water
+The boat is on the shore
+The boat is in the water
+they can't share the forest
+they can't share stone and clay
+%s and %s are now enemies: %s
+%s: a raid! They are coming from %s
+%s captured %s
+%s fought them off. %s asks for peace
+%s repelled the raid
+%s, %s from the village of %s
+warrior
+warrior
+killed in battle
+Turf
+Coal seam
+Copper vein
+Tin vein
+Iron vein
+Gold vein
+Plowed soil
+Bedrock
+Dense soil
+Crystals
+Get off
+Put away
+Look
+Open the map
+Read
+Bag of belongings
+Sit
+Lie down
+You are resting
+You are lying down
+Sleep
+Tie a rope
+Now aim at the other end: a side, a deck or a yard
+Stretch it here
+Mix paint
+Brush: paint %s, enough for %d
+Brush without paint
+Drink
+Eat
+Bandage up
+Put out
+Light
+Drink some
+Waterskin: %d of 4
+Put on
+Your stomach cramps: the food was raw or spoiled
+Sea water
+Fresh water
+Scoop up
+Fill
+Swamp water is bad: better boil it
+Salty! It only makes things worse
+Gather
+Stump
+Grub out
+Set on fire
+Chop
+Saw
+Pick
+Hit
+Break off a branch
+Strip the bark
+: an axe is needed
+Split
+Knock off a flake
+: a pickaxe or another boulder is needed
+Cut down
+Break
+pricked to death by a cactus
+Gather fir boughs
+Gather branches
+Too heavy: put something down
+Free a slot on the belt: a boulder is carried in the hands
+Piece in hand: 
+Boulder in hand
+Crack
+Your boulder cracked too
+Throw
+Large piece: %s
+A block of rock: crack it with a pickaxe
+Secure with a rope
+: lift it with a crane
+Tie the logs: %d
+ %s m
+Cut through
+Saw up
+Peel
+Hew
+, %s m
+: width %s, height %s m
+, height %s m
+Gather all
+Make from the heap
+The backpack is full
+Bundle: %d %s
+log
+, in tow
+Let go
+Pull along
+Climb onto the logs
+Without a paddle you can only sit: make one or push off with a stick
+Untie the bundle
+Two wedges needed
+Nothing to drive the wedges with: a hammer or a stone is needed
+Sow
+. Sown into soil plowed with a hoe
+Plant a tree
+Plant a grove
+Trees planted: %d. They will grow in four days
+Plow
+Pour out
+Pour
+Build a campfire
+Pull some grass
+Mow
+Watered: %d %s
+bed
+beds
+beds
+%s in the rock%s
+, large piece
+Knock out
+: no way deeper
+: the pickaxe is too soft
+: needed: 
+pickaxe
+shovel
+Dig
+Chip away
+: ripe
+Harvest
+%s: grown %d%%, %s
+the soil is moist
+time to water
+drying out!
+, cold
+Campfire
+: embers, heat %d°, %s more
+: heat %d°, fuel for %s
+, closed %d%%
+: the wood is stacked, just light it
+: no firewood
+: ready, about to burn!
+: ready
+, not enough heat (%d° needed)
+, ring the fire with stones
+\nCauldron: 
+%s, servings: %d
+empty, pour in water
+cooking: 
+water
+\nA carcass is roasted on a spit: put one over the fire
+\nFirst skin or pluck the carcass: lay it on the ground
+\nToo big for the spit: butcher it
+\nThe spit is taken
+Put on the spit
+Ready, pieces: %d
+Carcass on the spit
+Eat from the spit
+Cut a piece
+Eat right off the fire
+Pour into a bowl
+. A bowl is needed
+Pour into the cauldron
+Into the cauldron
+Douse
+Roast
+Into the fire
+\nNeeded: 
+Place
+Rub sticks
+Strike a spark
+Light the stick
+Light the torch
+Add
+Add firewood
+Fan
+Extinguish
+Take apart
+%d min
+%d s
+The fire is burning
+The wood is wet: better under a roof
+, nailed
+Wash off the paint
+Knock out the shore
+Tied down: %s, %d kg
+Hatch grating: heavy, a crane takes it off
+Even the end
+\nCut at a height of %s m%s
+Cut
+\nSticks out past its neighbors by %s cm
+Trim level
+Replace
+Cut an opening
+Break...
+Really take apart?
+Nail
+Nothing to drive nails with
+Sit and drive
+Tar
+Really remove?
+Climb inside
+Inner planking
+Shrouds
+Ladder
+Ballast
+\nHull shape: %s
+Another hull shape
+Hull shape: %s. %s
+Round bilge for a boat, flat bottom for a large ship
+More cargo, slower
+Faster, less room
+The sides lean inward: a round hold and a narrow deck
+Low sides, round bilge, flat stern: made for oars
+Oars
+Take the oars
+Forecastle door
+Rig the mast
+Mast\nNearby: logs %d, sailcloth %d, ropes %d
+Run rods to the rudder
+Run ropes to the rudder
+. 4 ropes, or 3 pipes and a gear are needed
+The whole ship rests on the keel: %d parts. Really remove it? Press again
+The planking rests on this rib: %d boards. Really remove it? Press again
+Put on the table
+%s: the hosts are glad of the treat. People here will be more willing to go with you
+Mess table: meals for %d
+Work
+Go to sleep
+: out of oil
+Refill
+Blank sign
+Write
+Take the wheel
+Drop anchor
+Fill with feed
+there is feed
+empty, put in food or grass
+Well: no water under it. Put it over a pit dug down to water
+Fill a bucket
+Fill a bowl
+Drink from the bucket
+: the water is too deep
+Take honey
+stung by bees
+Bees sting: a torch calms them
+: honey is still building up
+Fire
+Load
+: 2 gunpowder and a stone are needed
+\nIt stands on a slipway: knock out the shores, %d of them
+Launch
+. Goes on a campfire or a hearth
+Turn
+: a ship on a keel is needed
+Lay 
+a brick
+an adobe brick
+a stone
+an ice block
+Plank
+Lay the deck
+Cut in a gunport
+Throw over
+Plug
+Stow
+Hang
+Attach
+Whole strake
+Whole span
+Wall: %s
+Doorway: %s
+yes
+\nTakes boards: %d, wedges: %d
+Aligned
+Free
+Slope %d°
+Slope
+Helper
+By neighbors
+Wedges: %d, will take %d
+No wedges, will take nails: %d
+Wedges needed: %d
+Wedges needed: %d. A knife cuts them from a stick, six at a time
+Mode: 
+Out of wedges: a knife cuts them from a stick
+Not enough boards
+Opening %s × %s m
+Insert
+Talk
+Hail
+Throw the spear
+. Water in the hold: %d %s
+bucket
+buckets
+buckets
+Bail out
+Bail with the waterskin
+Bail with a bowl
+Mop up with a rag
+Raft from a bundle: %d %s
+Back to a bundle
+Push into the water
+Turn into a building
+Pull onto the slipway
+No arrows
+Shoot
+Gunpowder and bullets needed
+Reloading...
+Wait for a bite
+Reel in
+A bite!
+Strike!
+Pull, but don't snap the line
+Cast it into water
+It got away: strike faster
+The line snapped
+It got away: you slackened the line
+Caught: 
+: broken
+fell to death
+drowned
+froze to death
+starved
+died of thirst
+poisoned
+burned in lava
+ burned out
+The ceiling is crumbling: put up a prop
+The ceiling is cracking! Leave or prop it up
+buried in a mine
+crushed
+shot
+Backpack
+Crafting
+How it's done
+In hand
+Fire
+Worn
+Head
+Body
+Feet
+Pockets
+Sort
+Belt and left hand
+Item
+Tap an item to learn more about it. Drag it with your finger: to the belt to keep it handy, to the left hand for a torch or a lantern.
+%s kg%s
+ (%d pcs.)
+To hand
+Split
+Drop
+Drop all
+All
+Tools
+Building
+Home
+Gear
+Raw materials
+Machines
+Nothing yet: gather sticks, stones and grass
+What to make
+Bright items can be made now. The others show what is missing. New things open up when you find new raw materials.
+At a workbench, quick
+By hand. Three times faster at a workbench
+%s. You have: %d
+Tool: 
+axe
+saw
+knife
+hammer
+Next to a burning fire
+Sea water needed
+Make
+Making...
+Make 
+Tie 
+You died
+. The backpack stayed where you died, the belt is still with you.
+Wake up
+Mark
+sunk
+bag
+%d m
+Load the brush
+%s: none
+Choose a color. Grass gives yellows, olives and gingers, ash and coal give grays and blacks
+Paint %s, enough for %d parts
+Seed: %d
+Continue
+Save
+World saved
+Speed test
+Save and quit
+Mast rigging
+Everything there is material for
+Nearby and in the backpack: logs %d, sailcloth %d, ropes %d, boards %d. Drop materials by the mast if something is missing
+Done: %d
+%s %d of %d
+Installed: %d
+Not enough materials
+Quality
+Light
+Medium
+Beautiful
+Sharpness
+Auto
+Grass
+None
+Little
+Thick
+Frames
+Shadows
+On
+Outlines
+Stats in the game
+Hints
+Tapping the world
+Nothing
+Action
+Sensitivity
+Sounds
+Music
+Ship's crew
+Squadron
+%s. Hands: %d, needed for full speed: %d. %s
+. Preparing: %s
+. Mine: %s
+Nobody here yet. Help a village and talk to its people: you can invite them to your party or to a ship's crew, even if there is no ship yet.
+To everyone
+captain
+guard on the ship
+post
+trade
+Captain of the ship, %d m
+Free ships nearby
+To “%s”
+%s moves to “%s”: %s
+Transfer
+To the land party
+To the ship, into the crew
+%s is now %s
+in the party
+in the crew, %s
+Dismiss
+Speed
+Full ahead
+Slow ahead
+Heave to
+Course
+Hold course
+Course where I look
+Hard to port
+Hard to starboard
+Boats
+Build a boat
+Lower the boats, go ashore
+To your posts
+All hands on deck
+Rig the masts
+All
+Half
+Cargo between ships, by boat
+Take to another ship...
+Bring from another ship...
+Battle
+Stand down
+To the guns
+Fire!
+The flagship is the ship you are on: “%s”
+“%s”: %d people, %s
+no ship
+Formation
+In a line
+In a wedge
+Drop or raise anchor
+Commands
+Everyone ashore
+Everyone aboard
+Squadron broadside: %d
+There are no loaded cannons on this side
+Bring from
+Take to
+The hold of “%s” is empty
+%s, have %d
+Move
+Follow me on foot
+Wait here
+By boat in a line
+By boat in a wedge
+Camp
+Set up here
+Strike the camp
+Striking the camp, we follow you
+Setting up a camp: fire, huts, bedrolls
+Everyone to their own trade
+Guard
+Prepare and stack here
+Materials...
+From logs...
+Plant trees
+Mine
+Mine ore...
+Build
+House here
+Slipway...
+Keel for a ship...
+Boat
+Build a boat
+Pull ashore
+Push into the water
+Hull on the slipway
+Ribs
+Scrape the bottom
+Supplies
+Take for myself
+Give from the backpack
+Get ready to sail
+Ship to the slipway
+Ship at anchor
+They will stack it where you look. You use materials from these supplies yourself when you stand nearby.
+Prepare %d
+%s: preparing, stacking it here. %s
+They will find the nearest vein, dig a sloping tunnel to it and set up props. The dirt goes to a spoil heap by the entrance, stone and ore are laid beside it. Better search near rocks: iron is deeper than seven meters, gold deeper than twenty.
+Now: 
+Abandon the mine
+The mine is abandoned, the props still stand
+How much ore
+What to look for
+Wood
+Stone, earth
+Cloth, rigging
+Food, weapons, containers
+Paints
+From how many logs
+How many pieces
+%s: preparing. %s
+Keel %s m
+Ribs, width %s m
+Masts %s m
+Yards %s m
+Sloop, 7 m
+Cutter, 10 m
+Ketch, 13 m
+Brig, 17 m
+Galleon, 24 m
+East Indiaman, 34 m
+Slipway for a ship
+Lay a keel in front of you
+
+
+
+
+
+
+
+
+
+
+Broadside: %d
+No gunner
+Took as much as would fit
+Raw materials and food from the backpack are now in the supplies
+Health
+Food
+Water
+Energy
+Warmth
+%s of %d kg
+Air %+d°
+, you are ill
+, you are freezing: fire, food, a fur coat
+Good morning
+Good afternoon
+Good evening
+%s. We pay tribute to the village of %s now. It's hard, but we live.
+You are not welcome here. Say it quickly and go.
+! What weather. Come under the roof before you get soaked.
+, friend! Without you we wouldn't have built this much.
+%s! Strangers rarely come here.
+%s. There's plenty of work, but we can talk.
+%s! If you have something to trade, show me.
+%s! You see, we are building. Soon there will be more room.
+%s. It's autumn: we are storing food and firewood, and you should too.
+%s! It's cold. You won't get far without a fur coat.
+Your coins: %d, the village's: %d
+Trade
+How can I help?
+Teach them to %s
+So that's how it's done! Thank you, now we can do it too. Take this to remember us.
+Invite to the ship's crew
+Invite to the party
+There is work waiting for me at home. Give my family %d coins and I'm with you.
+What's the news?
+Bye
+We need: %s, %d pcs. We'll pay %d %s. You have %d now.
+coin
+coins
+coins
+Give
+You saved us! Now things will go faster.
+Later
+There is another village, %s. Go %s, about %d meters.
+To the %s you'll find %s. Everything is different there.
+sands
+jungle
+mountains
+cold wastes
+Look for iron deeper than copper: in dark veins on rocks and in caves.
+Lava flows deep underground. Don't go there without props and water.
+Coal and stone around the fire, and a furnace will melt even iron.
+Wolves are afraid of fire. Keep a torch in your hand.
+A hull is tarred and nailed, or the first storm will take it apart board by board.
+Before a storm it gets dark and the wind rises. Better wait it out by the shore.
+Meat doesn't keep, but smoked and salted meat lasts all winter.
+north
+northeast
+east
+southeast
+south
+southwest
+west
+northwest
+Buy
+Sell
+Not enough coins. Bring something to trade.
+We are out of coins. Come back tomorrow.
+Nothing today
+There is nothing to sell in your backpack
+Write something
+Done
+Look around: move your finger across the right half of the screen
+Walk: your left finger moves you. Push all the way forward to run
+Gather 3 sticks: they lie on the grass, or break a branch off a tree
+Pick up a stone and a flint: gray pebbles and sharp shards
+Pull grass with bare hands for 8 fibers. Aim at the grass and hold the button
+Open the backpack, the “Crafting” tab, and twist a rope
+Now make a stone axe: a stick, a stone and a rope
+Take the axe in your hand, walk up to a tree and hold “Chop”
+Fell the tree and gather firewood. Step away when it starts to crack
+Take firewood in your hand and build a campfire on the ground
+Take a stick and hold “Rub sticks” until it catches. Or strike a spark with flint and pyrite
+Find food: berries, mushrooms, apples, wild vegetables
+Put food on the fire. Watch it: ready food burns if you don't take it off
+Make a workbench: a log, 4 sticks and 2 ropes. Simple things can be made by hand, but a workbench is three times faster
+Building is simple: take a log or a board in your hand and place it. Parts snap to their neighbors
+The tutorial is over. There is a village somewhere nearby: make a map at a workbench and look for it
+First steps
+The big orange button does the most fitting thing: look at a tree with an axe and you chop, look at berries and you gather. Hold it to repeat. Everything else you can do here is in the column next to it.
+A short tap on the world on the right does the same.
+Tap the clock to open the pause menu with settings. The board with the backpack opens the backpack.
+Running and crouching work while you hold the button. Crouched, you can sneak up on animals and won't fall off an edge.
+The item in the left hand is usually a torch or a lantern. Tap the slot with the palm to swap it with the one in your right hand.
+Fire and stove
+Build a campfire from firewood or set a hearth of stones. Light it by rubbing sticks, with a spark (flint and pyrite or a knife) or with a torch.
+In the rain firewood is wet: build a shelter. Rain puts out an open fire.
+The heat grows if you close the fire with stone, brick or adobe on all sides but leave a gap for air. An open campfire gives about 600°, a closed coal furnace up to 1250°.
+Copper melts at 850°, iron at 1050°, steel at 1150° in a closed furnace. Bricks and pottery take 550°, glass from sand 950°. Bellows add heat.
+Wood next to a campfire smolders and catches fire. Put out a burning house with a bucket of water.
+Meat, fish and vegetables take time to roast. The label shows how ready they are; ready food burns in half a minute, so take it off in time. A spit holds more.
+Tripod with a cauldron: pour in water, add meat, fish, vegetables, grain or berries and wait. The dish depends on what you put in. Pour it into a bowl.
+Food spoils, faster in the warmth. Smoke it on a rack by the fire or salt it, and your supplies will last till spring. Salt comes from sea water boiled away on a fire.
+Raw meat and rotten food give you a stomach ache.
+You can lift a small boulder with both hands: carry it, put it down, throw it. One boulder can crack another, you don't need a pickaxe for that.
+A thrown boulder knocks down an animal, breaks a light wall and rolls downhill. It doesn't fit in the backpack: switch slots and it drops to the ground.
+You can't take a rock with your hands. A pickaxe cracks it, a boulder does it slower.
+A tree falls away from you, so choose which side to chop from and check what is behind it. Don't stand under someone else's trunk.
+A log on the ground can be cut anywhere, peeled, hewn into a beam or split into boards with wedges.
+Wedges are cut from sticks with a knife. A saw cuts cleaner and gives more boards.
+Take a part and aim where to put it: it snaps to its neighbor. “Position” lays a board flat, on its long edge or upright, “Slope” is for rafters, “Turn” rotates it.
+“Helper” continues a wall, a floor, a roof or a ship's side for you: aim at the last board and hold the button, and the row goes on. On posts, rafters and ribs boards are laid across. “By neighbors” is simple snapping, “Free” is any way you like.
+Every part has weight and strength. A long span without support sags, creaks and collapses: put up posts. Break a lower wall and everything it held will fall.
+Logs in a log wall interlock crosswise: lay the walls in turn.
+Stone and brick are strong under load, but you can't make a beam of them. Wood is the opposite.
+Nails make a joint four times stronger.
+Cut off a sticking end with an axe: “Trim level” follows the neighboring log. A spoiled log is changed right in the wall: take a new one and press “Replace”.
+Windows and doors
+In a log wall, cut with an axe or a saw: cut each log in two places and knock out the middle. The opening can be any shape, even crooked.
+In brick and stone, knock out one at a time with a pickaxe, or simply leave a gap.
+Take a window, shutters or a door, aim inside the opening and press “Insert”: the frame takes the exact shape of the hole. The opening just has to be closed on all sides.
+Glass is melted from sand in a closed furnace, a window is assembled at a workbench from glass and boards.
+Soft ground is taken by hand and shovel, rock with a pickaxe. The stronger the pickaxe, the harder the rock it takes: stone takes iron ore, iron takes basalt.
+What you dig goes to the backpack, and when it gets heavy it spills in a heap nearby. You can stamp a heap down by jumping, and pour dirt back.
+A wide ceiling without supports first crumbles, then cracks and collapses. In dirt a span of a couple of meters is safe, in stone up to seven. Put log props right under the ceiling.
+Below the groundwater level a pit fills with water: that's how a well is dug.
+Ore and metal
+Copper and coal are found near the surface in rocks, tin and iron deeper, gold almost at the bottom. It's hot near lava, but there is more ore too.
+Ore sits in rock as faceted pieces. A pickaxe knocks a piece out at once, and if you dig around it, it falls out by itself. A large piece still has to be cracked.
+Put ore right in the fire and keep the heat it needs. Ingots are forged on an anvil with a hammer. The first anvil is made of copper.
+Bronze is two copper ingots and one tin ingot. Steel is iron kept in a closed coal furnace.
+From a heap
+Throw logs, sticks, boards or stones together and aim at the heap: you'll see what can be made of it. The bigger the heap, the larger the thing. The finished thing can be carried and put where you need it. A neat stack counts as a heap too.
+From logs: a keel, a rib, a mast, a yard, a slipway section, a pallet. From sticks: a trestle for a hut, a ship's wheel, a boat lift. From stones: a hearth and stoves. Next to a pit with water, a heap of stones and wood becomes a well.
+Branch hut: two trestles, a pole on top, a frame of sticks, then leafy branches or fir boughs. Without a frame the branches fall through. You crawl inside.
+A stove stands flush to a wall if there is an opening cut in it as wide as the firebox. The chimney reaches the roof by itself.
+Raft and boat
+Tie up to nine logs with a rope on the shore: a bundle like that can be floated down a river. Stand on it and row with a paddle or a stick.
+Any joined wooden structure floats if it holds air. A boat up to five meters is launched right from the shore, a larger ship only from a slipway.
+Take a paddle or a rope, aim at the hull and press “Launch”. Then row with a paddle or put up a sail.
+You can fish from the shore, a pier, a deck and a boat.
+Shipyard
+Lay slipway sections end to end down to the water and a keel on top. Ribs go on the keel: the first one sets the width and height of the side, the others narrow toward the bow and stern by themselves. With an empty hand on the keel you choose the bow: sharp or full.
+Planking goes in strakes from the keel up, “Whole strake” lays a full row. The “Mode” button switches: outside it is planking, a gunport, a trim board; inside it is a deck, a bulkhead, a bulkhead with a door, a second planking.
+An axe trims a rib level with its neighbors. Beams strengthen the side and hold the floor, superstructure posts stand only on ribs.
+A mast stands on the keel through the decks, on a deck it holds poorly. Aim at the very bow and you get a bowsprit.
+The wheel works when a rudder hangs at the stern and is linked to it: four ropes or iron rods.
+Superstructures and decoration
+Balconies and galleries are built between the ribs at the stern and along the sides: “Balcony” mode from the outside. A section can be closed with a wall, windows or a door.
+Cut the bow ribs below the forecastle and plank the step: a bow platform to the bowsprit will stand in front of it.
+A gunwale covers the top of the side, wales run in belts along it. Railings come in six kinds, from rope to turned ones.
+You can launch at any stage, even with holes: finish afloat if you can keep up with bailing.
+Drop sailcloth, ropes and logs by the mast and aim at it: a list opens with everything you can put up: tiers of yards, staysails, jibs, a mizzen, shrouds, a top, a flag.
+A yard carries a square sail, a boom a fore-and-aft one. A yard needs a halyard from its middle and braces from its ends, a boom needs a sheet. A rope is run with two taps: first end, second end.
+A stay is a rope from the bowsprit to the mast. A jib is laced onto it. One more yard can hang under the bowsprit.
+Shrouds are woven with a rope by the mast: you climb them, and they hold the mast in a storm. A crow's nest goes on top.
+Anchors and shoals
+A stone anchor holds up to 14 tons, a wooden one up to 24, an iron one any ship. Put it on the side, best near the bow. With too few anchors the ship drags in the wind.
+A large ship needs depth. The lookout and a message will warn you that it's shallow under the keel: there is time to turn away. If you run aground, dive and dig away the ground under the keel.
+Shells grow on the bottom and the ship slows down. It is cleaned on dry land, on a slipway: with a knife, an axe, a shovel or a pickaxe.
+Water in the hold
+Water comes in through a hole and fills a compartment. A bulkhead with a closed door holds it, an open one lets it through. Water makes a ship sit lower, list and obey the rudder poorly.
+Bail with a bucket, a waterskin, a bowl or a rag. Close the hole with a board, or quickly with a sandbag. You can patch underwater too.
+A cut rib doesn't hold the boards: the pressure will push them in. Stones by the keel are ballast, on one side they make the ship list.
+By a slipway, take a rope, aim at the hull and press “Pull onto the slipway”: repair on dry land.
+Crane and cargo
+Hang a block on a yard, a beam or a post, and a hook on the block. Run a rope from the block to another block or straight to the deck: that end is the one you pull. Every block adds 260 kg.
+A yard with a hook turns together with the load. Lower the hook to a pallet, a barrel, a cannon or a boat and press “Hook up”.
+A pallet takes up to 420 kg, a bale 130. On a deck cargo is tied down with a rope, or it will slide in the swell.
+A grating closes the hold hatch. It is heavy: a crane takes it off and puts it back.
+Lifts and machines
+Boat lift: throw 12 sticks in a heap and keep 3 ropes on you. Put it on the deck by the side. It pulls a boat out of the water, raises its arms and sets it on the deck.
+A lifting platform carries people and cargo. With a log in your hand you can build it higher, up to 16 meters.
+A portcullis closes a gateway, a drawbridge falls across a moat. With a board in your hand you can extend the bridge.
+Cableway: two towers no further than 160 meters apart with a rope between them. The cradle carries a person and cargo, and you can call it.
+A capstan pulls a log, a boulder or a boat from far away: hitch the rope and turn.
+A brush is made of a stick and fiber. Take it in your hand and press “Mix paint”. Grass and flowers give yellow, olive and ginger paints, ash and coal gray and black ones, earth and clay brown ones, lime a white one. Things lying in a heap nearby work too.
+Paint one board, a railing leg, a hatch edging, all such parts at once, a whole piece, a whole row or a sail. A rag washes paint off.
+Fire around you
+You can light a stick from a campfire and carry the fire on. Almost everything burns: a tree, a haystack, a wall, a ship. Fire spreads to its neighbors.
+Put it out with a bucket. Rain helps, and sails catch fire the fastest.
+Help a village and talk to its people: you can invite up to 8 of them to your party, or up to 24 to a ship's crew. A crew can be recruited without a ship.
+Not everyone will agree. A large village has more volunteers. A good name helps, and so does food you put on the table in their home.
+The button with a cloud opens the orders: to everyone at once or to one person. You can change a trade or a post, and dismiss anyone.
+“Set up here”: people put up huts, a fire and bedrolls, the cook cooks, the hunter hunts. “Strike the camp”: they follow you as a group, on foot or by boat, in a line or a wedge.
+“Materials” and “From logs”: logs, boards, ropes, a keel and ribs of the size you need will be stacked where you look. You use materials from these supplies when you stand nearby.
+“Mine ore”: they find the nearest vein, dig a sloping tunnel with props to it, pour the dirt in a spoil heap by the entrance and lay stone and ore beside it.
+When there are many supplies, people make crates, chests and kegs, sew bales and put them by the camp. Aim at one: you'll see what's inside and can take it or add to it.
+You can order paints too: a brush takes ready color from the pots.
+People eat, rest and sleep. Hungry ones work worse.
+The helmsman holds the course, sailors set the sails, the cook cooks, the carpenter repairs, the gunner loads the cannons, the lookout is the first to see land. The fewer the hands, the slower everything goes.
+At sea: full and slow ahead, hold course, hard to port and starboard, anchor. “All hands on deck” sends everyone to the sails and pumps, but they can't keep it up for long.
+You can't sail straight into the wind: the helmsman will tack by himself.
+“Go ashore”: boats are lowered from the side, a quarter of the crew stays on guard. If there are no boats, they build them from 24 boards and 2 ropes from the hold.
+A ship is taken to a slipway from the shore: land, order a slipway of the right length, then “Ship to the slipway”. The crew goes back aboard, leads it around the shoals and pulls it out with ropes.
+The crew makes itself at home on the deck above the hold: hangs hammocks between the beams, lays out bedrolls, builds tables and eats from bowls. A table takes boards from the hold.
+A ship at anchor offshore: camp supplies go by boat, the boats are lifted with their cargo and it is stowed in the hold. The surplus they take on their own, the rest when you order loading or everyone aboard.
+When food, firewood, logs, beams, boards, sticks, ropes or gunpowder run low, the crew warns you in advance.
+A boat is built like a ship: choose the “boat” hull shape on a short keel, put up ribs, plank them. Inside, boards in “Thwart” mode make seats, a short log in “Rowlocks” mode makes rowlocks, and oars go into them.
+Lift any boat of yours onto the deck or a boat lift: the crew will use it to go ashore.
+A party or a crew can pull a boat ashore with ropes or push it into the water.
+The room with a bed where you slept is your cabin. A squadron captain takes a bed on his own ship. Sailors don't enter cabins or put cargo there.
+Sailors stow cargo in the hold in rows along the sides and tie it with ropes, leaving the passage and the doors clear.
+Keep supplies in the hold: food, boards, ropes, gunpowder. A galley of stone, clay or iron feeds the whole crew.
+Built a second ship? Appoint a captain for it: choose someone from the crew while standing near the ship. Then transfer people to them.
+In the “Squadron” tab orders go to everyone at once. The formation is a line or a wedge, the flagship is the one you are on. Ships keep their distance and give way by themselves.
+“Take” and “Bring”: the squadron heaves to, sailors move the cargo by boat, and everyone sails on.
+Open sea
+Continents, islands and straits are divided by seas. When the shore is out of sight, order a “Long voyage”: the days go faster until land or a sail appears or a storm begins.
+You can hail a merchant: he heaves to and opens trade. Pirates under a black flag chase you, fire broadsides and take your cargo. Fight them off and their goods will float up.
+Dolphins and orcas swim along with a ship, whales spout. They are peaceful until you hurt them. A shark is dangerous to anyone in the water.
+Islanders live on distant islands. At first they know little, but they watch you and learn.
+Cart
+A floor and four wheels make a cart. Bring a tame horse or cow, take two ropes and press “Harness”. Up to four, in pairs.
+Sit and drive. A cart carries pallets, bales and logs, tie the load down with a rope.
+Animals
+Sneak up crouching. A deer hears running from far away. Wolves and tigers are bolder at night but afraid of fire.
+A carcass is skinned with a knife and then butchered into pieces. Don't leave it for long: meat spoils.
+Feed animals by hand: a cow, a sheep and a goat with grass and grain, a horse with apples and carrots, a wolf with meat. Tame ones can be milked, sheared, bred in pairs and ridden with a saddle.
+Fish are caught with a rod at dawn and dusk, or hit with a spear or an arrow.
+Garden
+Plow the soil with a hoe, sow seeds, water them with a bucket. Rain waters them too. Nothing grows in the cold.
+You find seeds when you plow and mow grass, and villages sell them.
+A scarecrow is pretty, but a fence saves the beds from you running over them.
+Weather and seasons
+A day lasts twenty minutes, a season seven days. Winter is cold: you need fire, hot food, a fur coat and a roof overhead.
+You freeze faster when wet. In a desert you drink more, and a hat helps.
+Lie down in a bed at night and you wake up in the morning. You also come to there after dying.
+Villages
+Bring logs, boards or stone and drop them by a village: the villagers pick them up and build a house ahead of the queue. While there are free houses, their number grows faster. A house you built doesn't count: villagers build their own.
+Villagers build, trade and learn. Help them: they pay for favors, and the village grows faster.
+Hold up something they can't make, like brick, glass, iron or a ship's wheel, and teach them. They also watch you when you build nearby.
+Hit a villager and they will remember it. While you aren't looking, they or their family will cut your wall, smash your masonry or pierce your ship's side. Catch them in the act and make peace with food or coins.
+Villages visit each other, quarrel over forest and stone, and go on raids. You can stand up for either side. The winner takes the neighbors under its rule.
+A large village becomes a town once you have mastered a few crafts yourself: villagers can't do anything before you do.
+They go into a boat's rowlocks. One pair, one rower.
+Three shells give lime, six make a necklace.
+Villagers gladly take it in trade.
+Hangs between two beams below deck, between posts or trees.
+For cargo, up to 240 kg. Tied to the deck with a rope.
+For tools and gear, up to 180 kg.
+For food and resin, up to 160 kg.
+Holds up to 14 tons. Goes on the side, best near the bow.
+Oak with a stone weight, holds up to 24 tons.
+Stands on the deck by the side, lifts a boat out of the water.
+Pulls logs, boulders and boats with a rope.
+Lifts people and cargo. Can be built higher.
+Goes into a wall opening.
+Falls across a moat or a stream. Extended with boards.
+Needs two towers and ropes between them.
+A stove for a ship. The cook makes food on it from the hold.
+A stove for a ship, the thriftiest with firewood.
+A handle, firewood, a prop. Rub it on wood to make fire.
+For an axe, a hearth and masonry. You can also drive wedges with it.
+Sharp. Gives a spark on pyrite and is good for butchering.
+Strike it on flint and sparks fly.
+Rope, thatch and paper are made of it. Good for starting a fire.
+Ties tools, frames and rigging.
+Glues, tars boats, burns in a torch.
+A wooden nail: fixes a log to a log and a board to a wall. Two wedges and a hammer split a log into boards.
+Shape bricks, pottery and tiles, then fire them.
+Burns hotter than firewood. Made from firewood in a closed furnace.
+The hottest fuel: iron is smelted with it.
+Mortar for strong masonry.
+A stone hearth: burns longer, safer near wood.
+Goes over a fire: six pieces at once.
+A cauldron over a fire: soups, porridge, jam, tea.
+Fans the fire: more heat.
+Carry water, milk animals, bail out the hold.
+Four sips of water to carry with you.
+With it the map shows nearby villages you haven't visited yet.
+While you carry it, the needle is shown next to the clock.
+Blank pages: write whatever you want.
+For looking far away.
+Goes on a tame horse or camel.
+Turns a building into a ship or a cart.
+Catches the wind. Put it higher and closer to the middle.
+Four are needed, one at each corner.
+Hangs on a yard, a beam or a post. Every block in the chain adds strength.
+Hooks a load. Hangs on a block.
+Put cargo on it and lift it with a crane.
+A sack for cargo.
+Closes the hold hatch.
+Lay the sections end to end down to the water, a keel on top.
+A platform on the mast: you can see far.
+Take it in your hand and mix paint.
+Soaks up water and washes off paint.
+Quickly plugs a hole.
+Hangs over the side: for climbing out of the water.
+Hangs at the stern. Link it to the wheel.
+The backbone of a ship. Lay it by the water.
+Stands on the keel and holds the planking.
+Stands on the keel. At the very bow it becomes a bowsprit.
+Decorates the bow of a ship.
+Loaded with gunpowder and a stone.
+Aim at an opening and insert it: the frame takes its shape.
+Aim at an opening at least one and a half meters high.
+Close an opening of any shape.
+Nail parts down: they hold four times stronger.
+Put in feed for livestock.
+Gives honey and wax every couple of days.
+Sleep till morning, and the place where you wake up.
+A simple bed.
+For forging metal. Needs a hammer.
+Thread, cloth, clothes.
+Leather, smoking, salting, cheese.
+Flour from grain.
+Wooden things are made three times faster with it, and complex ones only on it.
+Heals wounds and illness.
+Stops bleeding.
+Accepted in villages.
+For a musket and a cannon.
+Gives light and scares wolves. Goes out in water.
+Burns for long and isn't afraid of rain.
+Put it against a wall and climb.
+Write anything.
+For log walls, rafts and props. On the ground it can be cut, hewn and split.
+Floors, planking, furniture.
+Beams and posts.
+A light roof. Burns easily.
+A heavy roof: place beams more often. Doesn't burn.
+Hewn stone: a smooth strong wall.
+Laid one at a time. Surround a fire with it and you get a furnace.
+Clay with straw: cheap, but weaker than brick.
+Put it on the ground: pumps water from up to 14 meters deep.
+Needed to fry eggs.
+Stands in a garden.
+Holds any ship. Goes on the side.
+Row with it or push a raft into the water.
+Cast it into water and wait.
+Everything that is left.
+From here the world is yours. The hints are still in the “How it's done” tab
+Ready paint. Take a brush and mix it: enough for several parts.
+Chops trees and buildings, hews logs.
+Takes rock and ore, knocks out bricks.
+Digs soil quickly.
+Plows soil for sowing.
+Drives wedges and nails, takes buildings apart without losses.
+Skins animals, cuts wedges, shears sheep.
+Saws cleanly: handy for cutting windows.
+Reaches the farthest. Good against wolves.
+Mows grass and harvests crops.
+Condition: %d%%.
+Food +%d%s.
+, water %+d
+Water +%d.
+Dangerous raw: roast it.
+Keeps for %s %s, now %s.
+day
+days
+days
+In a fire from %d° it becomes: %s.
+Can be sown.
+Plant it in the ground and a tree will grow.
+Warmth %+d.
+Protects from the heat.
+Burns for %s.
+Useful for crafting.
+Goes wherever you like.
+The storm washed shells, stones and sticks ashore
+crushed by a tree
+The rope slipped: the bundle was left behind
+The rest is too heavy to carry
+Spring
+Summer
+Autumn
+Winter
+%s, day %d, year %d
+Stone axe
+Copper axe
+Bronze axe
+Iron axe
+Steel axe
+Stone pickaxe
+Copper pickaxe
+Bronze pickaxe
+Iron pickaxe
+Steel pickaxe
+Stone shovel
+Copper shovel
+Bronze shovel
+Iron shovel
+Steel shovel
+Stone hoe
+Copper hoe
+Bronze hoe
+Iron hoe
+Steel hoe
+Stone hammer
+Copper hammer
+Bronze hammer
+Iron hammer
+Steel hammer
+Stone knife
+Copper knife
+Bronze knife
+Iron knife
+Steel knife
+Copper saw
+Bronze saw
+Iron saw
+Steel saw
+Stone spear
+Copper spear
+Bronze spear
+Iron spear
+Steel spear
+Stone sickle
+Copper sickle
+Bronze sickle
+Iron sickle
+Steel sickle
+Language
+The language will change when you close the game and open it again

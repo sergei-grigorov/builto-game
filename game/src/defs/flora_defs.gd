@@ -2,7 +2,7 @@ class_name FloraDefs
 ## Что растёт и лежит в мире. Порядок совпадает с перечнем Kind в core/src/generator.cpp.
 ## t: tree дерево, bush куст, pick подобрать рукой, rock валун, crop культура, deco просто красота.
 
-const LIST: Array[Dictionary] = [
+static var LIST: Array[Dictionary] = Lang.rows([
 	{"n": "Дуб", "t": "tree", "m": "oak", "v": 2, "r": 0.27, "h": 2.7, "len": 5.0, "hp": 1.25, "log": "log", "sap": "sap_oak", "branch": 5, "resin": 0.0},
 	{"n": "Берёза", "t": "tree", "m": "birch", "v": 2, "r": 0.16, "h": 3.6, "len": 6.0, "hp": 0.75, "log": "log_birch", "sap": "sap_birch", "branch": 4, "resin": 0.0},
 	{"n": "Ель", "t": "tree", "m": "fir", "v": 2, "r": 0.22, "h": 3.6, "len": 7.0, "hp": 0.9, "log": "log", "sap": "sap_fir", "branch": 6, "resin": 0.8},
@@ -23,7 +23,7 @@ const LIST: Array[Dictionary] = [
 	{"n": "Кремень", "t": "pick", "m": "flint", "give": {"flint": 1}, "grow": 6},
 	{"n": "Палка", "t": "pick", "m": "stick", "give": {"stick": 1}, "grow": 2},
 	{"n": "Гриб", "t": "pick", "m": "mushroom", "give": {"mushroom": 1}, "grow": 3, "season": [0, 1, 2]},
-	{"n": "Цветы", "t": "deco", "m": "flower", "v": 4, "season": [0, 1]},
+	{"n": "Цветы", "t": "pick", "m": "flower", "v": 4, "season": [0, 1], "give": {}, "grow": 2},
 	{"n": "Лён", "t": "pick", "m": "crop_flax3", "give": {"flax": 2}, "grow": 4, "season": [1, 2]},
 	{"n": "Дикая пшеница", "t": "pick", "m": "crop_wheat3", "give": {"grain": 3}, "grow": 4, "season": [1, 2]},
 	{"n": "Дикая морковь", "t": "pick", "m": "crop_carrot3", "give": {"carrot": 1}, "grow": 4, "season": [1, 2]},
@@ -37,15 +37,17 @@ const LIST: Array[Dictionary] = [
 	{"n": "Банан", "t": "tree", "m": "banana", "v": 1, "r": 0.17, "h": 1.7, "len": 0.0, "hp": 0.3, "log": "", "sap": "", "branch": 1, "resin": 0.0, "fruit": "banana", "fruit_n": 5},
 	{"n": "Водоросли", "t": "pick", "m": "kelp", "give": {"fiber": 2, "salt": 1}, "grow": 2},
 	{"n": "Коралл", "t": "deco", "m": "coral", "v": 2},
-	{"n": "Ракушка", "t": "pick", "m": "shell", "give": {"lime": 1}, "grow": 4},
+	{"n": "Ракушка", "t": "pick", "m": "shell", "give": {"shell": 1}, "grow": 4},
 	{"n": "Бамбук", "t": "tree", "m": "bamboo", "v": 1, "r": 0.4, "h": 4.0, "len": 0.0, "hp": 0.35, "log": "", "sap": "", "branch": 0, "resin": 0.0, "give": {"bamboo": 4}},
 	{"n": "Морская скала", "t": "rock", "m": "stack", "v": 2, "lod": true, "r": 2.6, "h": 8.5, "hp": 5.0, "give": {"stone": 26, "flint": 4}},
 	{"n": "Морская трава", "t": "pick", "m": "seagrass", "v": 2, "give": {"fiber": 1}, "grow": 2},
 	{"n": "Коралл", "t": "deco", "m": "reef", "v": 3},
 	{"n": "Морская звезда", "t": "deco", "m": "starfish", "v": 2},
-]
+	{"n": "Рдест", "t": "pick", "m": "pondweed", "give": {"fiber": 3}, "grow": 2},
+	{"n": "Кувшинка", "t": "deco", "m": "lily", "v": 2, "float": true},
+])
 ## Посевы: сколько дней растёт, что даёт, в каких сезонах растёт.
-const CROPS: Dictionary = {
+static var CROPS: Dictionary = Lang.deep({
 	"wheat": {"n": "Пшеница", "days": 3.0, "give": {"grain": 5, "fiber": 3, "seed_wheat": 1}, "cold": 4.0},
 	"carrot": {"n": "Морковь", "days": 2.5, "give": {"carrot": 4}, "cold": 3.0},
 	"potato": {"n": "Картофель", "days": 3.0, "give": {"potato": 5}, "cold": 5.0},
@@ -58,5 +60,5 @@ const CROPS: Dictionary = {
 	"cabbage": {"n": "Капуста", "days": 3.0, "give": {"cabbage": 2, "seed_cabbage": 2}, "cold": 3.0},
 	"rice": {"n": "Рис", "days": 3.0, "give": {"rice": 6, "seed_rice": 1}, "cold": 14.0},
 	"tea": {"n": "Чай", "days": 4.0, "give": {"tea": 4, "seed_tea": 1}, "cold": 10.0},
-}
+})
 const TREE_KIND: Dictionary = {"oak": 0, "birch": 1, "fir": 2, "palm": 4, "apple": 10}

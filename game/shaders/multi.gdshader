@@ -15,7 +15,7 @@ varying float sun;
 void vertex() {
 	kind = floor(UV.x + 0.5);
 	vec4 col = COLOR;
-	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME);
+	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME, CAMERA_POSITION_WORLD);
 	vec3 base = MODEL_MATRIX[3].xyz;
 	if (kind == 4.0) {
 		// Трава вырастает плавно по мере приближения, без скачка.
@@ -38,9 +38,9 @@ void vertex() {
 
 void fragment() {
 	if (for_shade(CAMERA_VISIBLE_LAYERS)) {
-		ALBEDO = stamp(high);
+		ALBEDO = stamp(tone.w);
 	} else {
-		vec3 c = snow_on(paint_thing(COLOR.rgb, world_n), season_b.x);
+		vec3 c = snow_on(paint_thing(COLOR.rgb), season_b.x);
 		ALBEDO = shine(c, sun, lit.rgb, lit.w);
 	}
 }

@@ -1,6 +1,6 @@
 class_name Fixture
 extends Node3D
-## Светильники и моторы, стоящие в постройке: то, что живёт своей жизнью.
+## Светильники, стоящие в постройке: то, что живёт своей жизнью.
 
 var piece: Build.Piece
 var _light: Glow
@@ -11,6 +11,10 @@ static func make(p: Build.Piece) -> Fixture:
 	var f := Fixture.new()
 	f.piece = p
 	f.transform = p.xf
+	if p.fix == "lashed":
+		Cargo.lashed_view(p, f)
+	elif p.fix == "sling":
+		Berth.view(p, f)
 	return f
 
 

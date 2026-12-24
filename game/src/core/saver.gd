@@ -4,7 +4,7 @@ extends RefCounted
 
 const DIR := "user://worlds"
 
-const NEW_WORLD := 2  # правила рельефа у новых миров: 1 - как в 1.0, 2 - пологие песчаные берега
+const NEW_WORLD := 3  # правила рельефа у новых миров: 1 - как в 1.0, 2 - пологие песчаные берега, 3 - материки, океаны и реки от моря до моря
 
 var path := ""
 
@@ -56,10 +56,11 @@ func save() -> void:
 	for k: Vector3i in G.world.edited():
 		chunks[k] = G.world.save_chunk(k)
 	st.chunks = chunks
+	st.ores = Ores.store()
 	st.water = G.world.save_water()
 	var f := FileAccess.open(path + "/world.tmp", FileAccess.WRITE)
 	if f == null:
-		G.say("Не получилось сохранить: нет места", "bad")
+		G.say(Lang.t("Не получилось сохранить: нет места"), "bad")
 		return
 	var raw := var_to_bytes(st)
 	f.store_32(raw.size())

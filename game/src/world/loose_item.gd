@@ -9,6 +9,8 @@ var _density := 1.0
 var _wet := false
 var _probe := 0.0
 var notch: Dictionary = {}
+var _mi: MeshInstance3D
+var _cut: Dictionary = {}
 var _was := Vector3.ZERO  # скорость до удара
 
 
@@ -20,6 +22,8 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	var d: Dictionary = Items.get_def(s.id)
 	var w := maxf(0.2, Items.weight({"id": s.id, "n": 1, "l": s.l} if s.has("l") else {"id": s.id, "n": 1}))
 	mass = clampf(w * (3.0 if s.has("l") else 1.0), 0.3, 220.0)
+	if s.has("mass"):
+		mass = clampf(float(s.mass), 5.0, 900.0)
 	var stuff: String = d.part.stuff if d.has("part") else ("wood" if d.has("fuel") or d.has("food") else "stone")
 	_density = float(Items.STUFF[stuff].rho) / 1000.0 if stuff != "cloth" else 0.6
 	if d.c == "food" or s.id in ["bucket", "paddle", "torch"]:
@@ -36,14 +40,32 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		b.size = size
 		cs.shape = b
 	add_child(cs)
+	if d.get("shape", false):
+		# Шпангоут и киль лежат своей формой, а не коробкой.
+		var q := Build.Piece.new()
+		q.size = size
+		q.data = Yard.default_data(s)
+		var all := Shaped.shapes(q)
+		cs.shape = all[0]
+		for i in range(1, all.size()):
+			var c := CollisionShape3D.new()
+			c.shape = all[i]
+			add_child(c)
 	var mi := G.item_model(s, self)
+	_mi = mi
+	if s.has("tips"):
+		mi.mesh = Notch.make(s.id, size, [], s.tips)
+		mi.scale = Vector3.ONE
 	if d.get("heavy", false):
 		# Валун катится и бьёт: форма по самой модели, задевает и живых.
 		var c := mi.mesh.get_aabb()
 		var hull := mi.mesh.create_convex_shape(true, true)
 		var pts := hull.points
+		var k := big()
+		mi.scale = Vector3.ONE * k
+		mass = clampf(w * k * k * k, 2.0, 320.0)
 		for i in pts.size():
-			pts[i] -= c.position + c.size * 0.5
+			pts[i] = (pts[i] - c.position - c.size * 0.5) * k
 		hull.points = pts
 		cs.shape = hull
 		collision_mask |= G.LAYER_BODY
@@ -53,7 +75,10 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	var real: bool = not str(d.m).begins_with("p_")
 	if real:
 		var a := mi.mesh.get_aabb()
-		mi.position = -(a.position + a.size * 0.5)
+		mi.position = -(a.position + a.size * 0.5) * mi.scale
+	if s.has("load"):
+		refresh_mass()
+		Cargo.show(s, self, size.y * 0.5)
 	continuous_cd = true
 	linear_damp = 0.15
 	angular_damp = 1.2
@@ -61,6 +86,21 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	max_contacts_reported = 2 if mass > 12.0 else 0
 	if mass > 12.0:
 		body_entered.connect(_bump)
+
+
+## Во сколько раз глыба больше обычного валуна.
+func _ready() -> void:
+	if st.id == "carcass" and st.has("kind"):
+		_lay.call_deferred()
+
+
+func _lay() -> void:
+	G.fauna.lay(st, global_position)
+	queue_free()
+
+
+func big() -> float:
+	return float(st.get("s", 1.0))
 
 
 ## Валун налетел на что-то: камень колет, зверя сбивает, лёгкую стенку проламывает.
@@ -89,11 +129,31 @@ func crack(power: float, at: Vector3) -> bool:
 	notch.w = float(notch.get("w", 0.0)) + power
 	G.snd.any("pick", 3, at)
 	Fx.burst(at, Color("a5a09c"), 9, 2.4, 0.05)
-	if notch.w < 4.0 or is_queued_for_deletion():
+	var k := big()
+	if st.has("ore"):
+		if notch.w < 2.6 or is_queued_for_deletion():
+			return false
+		G.flora.rubble(global_position, {st.ore: Ores.worth(0.5), "stone": 1})
+		queue_free()
+		return true
+	if notch.w < 4.0 * maxf(1.0, k * k * 0.7) or is_queued_for_deletion():
 		return false
-	G.flora.rubble(global_position, {"stone": 3, "flint": 1})
+	if k > 1.3:
+		# Большая глыба раскалывается на те, что уже можно унести.
+		for i in 2:
+			G.loose.drop({"id": "boulder", "n": 1, "s": maxf(0.8, k * (0.62 - 0.08 * i))}, global_position + Vector3(0.3 - 0.6 * i, 0.1, 0) * k)
+	G.flora.rubble(global_position, {"stone": 3, "flint": 1} if k > 0.7 else {"stone": 1})
 	queue_free()
 	return true
+
+
+## Показать зарубку на лежащем бревне.
+func hew(at: Vector3, saw: bool, k: float) -> void:
+	Notch.chop(_cut, _size, global_transform.affine_inverse() * at, k, saw)
+	_cut.cuts = [_cut.cuts[-1]]
+	_cut.cuts[0][1] = minf(0.98, float(notch.k))
+	_mi.mesh = Notch.make(st.id, _size, _cut.cuts, st.get("tips", [0.0, 0.0]))
+	_mi.scale = Vector3.ONE
 
 
 func _bump(_b: Node) -> void:
@@ -102,11 +162,69 @@ func _bump(_b: Node) -> void:
 		G.snd.at("thud", global_position, clampf(-12.0 + v * 2.0, -12.0, 3.0))
 
 
+func refresh_mass() -> void:
+	mass = clampf(Cargo.weight(st), 0.3, 320.0)
+
+
 func size() -> Vector3:
 	return _size
 
 
+## На буксире: верёвка в руке игрока. Идёт он, плывёт или правит лодкой - связка тянется следом.
+var towed := false
+var _line: MeshInstance3D
+
+
+func tow() -> void:
+	for c: Node in G.loose.get_children():
+		if c is LooseItem and (c as LooseItem).towed:
+			(c as LooseItem).let_go()
+	towed = true
+	wake()
+	add_collision_exception_with(G.player)
+	_line = MeshInstance3D.new()
+	_line.mesh = G.mesh("p_peeled1")
+	_line.material_override = G.mat("solid")
+	_line.top_level = true
+	Shade.cast(_line, false)
+	add_child(_line)
+
+
+func let_go() -> void:
+	towed = false
+	remove_collision_exception_with(G.player)
+	if is_instance_valid(_line):
+		_line.queue_free()
+	_line = null
+
+
+func _drag(dt: float) -> void:
+	var p := G.player.global_position + Vector3(0, 0.9, 0)
+	var nose := global_transform * Vector3(_size.x * 0.5 * signf((p - global_position).dot(global_basis.x) + 0.001), 0.1, 0)
+	var to := p - nose
+	var l := to.length()
+	if l > 16.0:
+		G.say(Lang.t("Верёвка выскользнула: связка осталась позади"), "bad")
+		let_go()
+		return
+	if is_instance_valid(_line) and l > 0.2:
+		var x := to / l
+		var z := x.cross(Vector3.UP).normalized()
+		_line.global_transform = Transform3D(Basis(x * l, z.cross(x) * 0.035, z * 0.035), (p + nose) * 0.5)
+	if l < 2.6:
+		return
+	wake()
+	# По воде идёт легко, по земле - еле-еле: только вытащить на берег.
+	var d := (to * Vector3(1, 0, 1)).normalized()
+	var top := minf(9.0, 1.2 + (l - 2.6) * 2.2) if _wet else clampf(14.0 / float((st.logs as Array).size()) * 0.12, 0.35, 1.1)
+	linear_velocity = Vector3(lerpf(linear_velocity.x, d.x * top, dt * 3.0), linear_velocity.y, lerpf(linear_velocity.z, d.z * top, dt * 3.0))
+	var f := global_basis.x * Vector3(1, 0, 1) * signf(global_basis.x.dot(d) + 0.001)
+	angular_velocity.y = lerpf(angular_velocity.y, f.signed_angle_to(d, Vector3.UP) * 1.8, dt * 4.0)
+
+
 func _physics_process(dt: float) -> void:
+	if towed:
+		_drag(dt)
 	if freeze:
 		return
 	_was = linear_velocity
@@ -132,7 +250,7 @@ func _physics_process(dt: float) -> void:
 	_wet = false
 	var v := linear_velocity.length()
 	if mass > 9.0 and v > 4.5 and G.player.global_position.distance_to(global_position) < maxf(0.9, _size.x * 0.4):
-		G.player.hurt(clampf(mass * v * 0.05, 4.0, 45.0), "придавило")
+		G.player.crushed(sqrt(mass) * v * 0.33)
 		linear_velocity *= 0.3
 	if v < 0.08:
 		_calm += dt
@@ -167,8 +285,11 @@ func split(at: Vector3) -> void:
 	var x := clampf((global_transform.affine_inverse() * at).x, -_size.x * 0.5 + 0.3, _size.x * 0.5 - 0.3)
 	var a := _size.x * 0.5 + x
 	var b := _size.x - a
+	var tips: Array = st.get("tips", [0.0, 0.0])
+	var sharp := 0.0 if not _cut.is_empty() and _cut.cuts[0][4] > 0.5 else 1.0
 	for q: Array in [[a, -_size.x * 0.5 + a * 0.5, -1.0], [b, _size.x * 0.5 - b * 0.5, 1.0]]:
 		var s := st.duplicate()
+		s.tips = [tips[0], sharp] if q[2] < 0.0 else [sharp, tips[1]]
 		s.l = snappedf(q[0], 0.05)
 		G.loose.spawn(s, global_transform * Transform3D(Basis.IDENTITY, Vector3(q[1], 0.03, 0)), global_basis.x * float(q[2]) * 0.5 + Vector3(0, 0.6, 0))
 	queue_free()

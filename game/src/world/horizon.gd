@@ -1,0 +1,147 @@
+class_name Horizon
+extends Node3D
+## То, что видно у края земли: рощи силуэтами и деревни с дымом из труб, ночью - огоньки в окнах.
+
+const TILE := 256.0
+const FAR_VILLAGE := 900.0
+
+var _woods: Dictionary = {}  # Vector2i -> узел
+var _wait: Dictionary = {}
+var _homes: Dictionary = {}  # деревня -> {node, spots, mm, lights}
+var _t := 0.0
+
+
+func _process(dt: float) -> void:
+	if G.world == null or G.player == null or not visible:
+		return
+	_t -= dt
+	if _t > 0.0:
+		return
+	_t = 0.5
+	var p := G.player.global_position
+	_woods_around(p)
+	_villages(p)
+
+
+func _woods_around(p: Vector3) -> void:
+	var c := Vector2i(floori(p.x / TILE), floori(p.z / TILE))
+	var r: int = [2, 3, 3][clampi(G.opt.get("quality", 1), 0, 2)]
+	for k: Vector2i in _woods.keys():
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r:
+			_woods[k].queue_free()
+			_woods.erase(k)
+	for dx in range(-r, r + 1):
+		for dz in range(-r, r + 1):
+			var k := c + Vector2i(dx, dz)
+			if not _woods.has(k) and not _wait.has(k):
+				_wait[k] = true
+				var w := G.world
+				G.job(func() -> void: _done.call_deferred(k, w.groves(k.x, k.y, TILE)))
+	# Там, где уже стоят настоящие деревья, силуэты не нужны.
+	var fc := Vector2i(floori(p.x / Flora.FAR), floori(p.z / Flora.FAR))
+	var n := Flora.far_rings()
+	for dx: int in [-n, n]:
+		for dz: int in [-n, n]:
+			if not G.flora._far.has(fc + Vector2i(dx, dz)):
+				return
+	Scape.mat("groves").set_shader_parameter("hole", Vector4(fc.x - n, fc.y - n, fc.x + n + 1, fc.y + n + 1) * Flora.FAR)
+
+
+func _done(k: Vector2i, b: PackedFloat32Array) -> void:
+	_wait.erase(k)
+	if G.world == null or _woods.has(k):
+		return
+	var out := PackedFloat32Array()
+	Scape._load()
+	for i in b.size() / 6:
+		var o := i * 6
+		var p := Vector3(b[o], b[o + 1] - 0.4, b[o + 2])
+		var g := int(b[o + 5])
+		var rnd := fmod(b[o + 4], 1.0)
+		if g == 3:
+			Scape.push(out, "oak0" if rnd < 0.6 else "birch0", p, b[o + 3], rnd, Scape.LEAF)
+		else:
+			# Сплошной лес - полоса из десятка деревьев, вперемешку с лиственными и хвойными.
+			Scape.push(out, ["grove0" if rnd < 0.7 else "grove3", "grove1", "grove2"][g], p, b[o + 3], rnd, Scape.CONIFER if g > 0 else Scape.LEAF)
+	var root := Scape.node(out, "groves") if not out.is_empty() else MultiMeshInstance3D.new()
+	add_child(root)
+	_woods[k] = root
+
+
+## Одна деревня за раз: чья очередь - ту и сверяем.
+func _villages(p: Vector3) -> void:
+	var near := {}
+	for v: Dictionary in G.folk.around(p, 2):
+		if G.flat(v.p).distance_to(G.flat(p)) < FAR_VILLAGE:
+			near[v.id] = v
+	for id: String in _homes.keys():
+		if not near.has(id):
+			_homes[id].node.queue_free()
+			_homes.erase(id)
+	for id: String in near:
+		var v: Dictionary = near[id]
+		if not _homes.has(id) or _homes[id].n != (v.plots as Array).size():
+			if _homes.has(id):
+				_homes[id].node.queue_free()
+			_homes[id] = _settle(v)
+		var h: Dictionary = _homes[id]
+		# Как только рядом поднялись настоящие стены, картинка уступает им место.
+		var seen := PackedFloat32Array()
+		for i in (h.spots as Array).size():
+			var at: Vector3 = h.spots[i]
+			if not G.build.shown(at + Vector3(0, 1.0, 0)):
+				seen.append(i)
+		var key := hash([seen, G.sky.night > 0.45])
+		if key != h.key:
+			h.key = key
+			_draw(v, h, seen)
+
+
+func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array) -> void:
+	for n: Node in h.node.get_children():
+		n.queue_free()
+	if seen.is_empty():
+		return
+	var b := PackedFloat32Array()
+	var lamps: Array = []
+	var pic: String = {"wood": "home0", "stone": "home1", "adobe": "home2", "stilt": "home3", "tent": "home3"}[v.style]
+	for q in seen:
+		var i := int(q)
+		var at: Vector3 = h.spots[i]
+		Scape.push(b, pic, at - Vector3(0, 0.3, 0), 0.8 if v.style == "tent" else 1.0, fmod(i * 0.37, 1.0), Scape.HOME)
+		if i % 2 == 0 and v.style != "adobe":
+			Scape.push(b, "smoke", at + Vector3(0.5, 4.2, 0), 1.0, fmod(i * 0.37, 1.0), Scape.SMOKE)
+		for s: float in [-1.3, 1.5]:
+			lamps.append(Transform3D(Basis(), at + Vector3(s, 1.5, s)))
+	h.node.add_child(Scape.node(b, "homes"))
+	if G.sky.night > 0.45:
+		var lights := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var box := BoxMesh.new()
+		box.size = Vector3(0.7, 0.8, 0.7)
+		mm.mesh = box
+		mm.instance_count = lamps.size()
+		for i in lamps.size():
+			mm.set_instance_transform(i, lamps[i])
+		lights.multimesh = mm
+		lights.material_override = Fx._flat(Color("ffc86a"), 1.0)
+		Shade.cast(lights, false)
+		h.node.add_child(lights)
+
+
+func _settle(v: Dictionary) -> Dictionary:
+	var spots: Array = []
+	for i in mini((v.plots as Array).size(), (v.done as Array).size()):
+		if v.done[i] in ["house", "rich", "craft", "smith"] and v.plots[i] is Array:
+			spots.append(G.vec(v.plots[i]))
+	if spots.is_empty():
+		# Сюда ещё никто не доходил: дворы стоят вокруг костра.
+		for i in 5:
+			var a := float(v.a0) + i * 1.2566
+			var q: Vector3 = v.p + Vector3(cos(a), 0, sin(a)) * (13.0 + 2.5 * (i % 3))
+			q.y = G.world.height(q.x, q.z)
+			spots.append(q)
+	var root := Node3D.new()
+	add_child(root)
+	return {"node": root, "spots": spots, "key": -1, "n": (v.plots as Array).size()}

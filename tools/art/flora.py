@@ -395,7 +395,7 @@ def bush(seed, lod, berries=None):
     return m
 
 
-def leafy(seed, n, h, w, spread, lo=0x1C5A56, hi=0xA9B638, seg=4):
+def leafy(seed, n, h, w, spread, lo=0x1C5A56, hi=0xA9B638, seg=4, kind=4):
     """Кустик заострённых листьев: у земли тёмно-бирюзовые, к кончику жёлто-зелёные."""
     m = Mesh(seed)
     g = np.random.default_rng(seed)
@@ -422,8 +422,8 @@ def leafy(seed, n, h, w, spread, lo=0x1C5A56, hi=0xA9B638, seg=4):
             b = i * 2
             F += [[b, b + 1, b + 3], [b, b + 3, b + 2]]
         F = np.array(F)
-        m.add(V, F, np.array(C), kind=4, sway=np.array(S))
-        m.add(V, F[:, ::-1], np.array(C) * 0.92, kind=4, sway=np.array(S))
+        m.add(V, F, np.array(C), kind=kind, sway=np.array(S))
+        m.add(V, F[:, ::-1], np.array(C) * 0.92, kind=kind, sway=np.array(S))
     return m
 
 
@@ -455,85 +455,175 @@ def tuft(seed, n=6, h=0.30, w=0.045, spread=0.10):
     return leafy(seed, n, h, w, spread, 0x3F7A4C, 0xC2CC52, 3)
 
 
+def leaf(m, p, la, L, w, rise, droop, lo, hi, cup=0.25, seg=4, wave=0.0, tip=0.25, kind=15, vein=True):
+    """Толстый мясистый лист лодочкой: две половинки по обе стороны жилки, видны обе стороны.
+    rise - насколько поднимается, droop - насколько свисает конец, tip - ширина у кончика (0 - острый)."""
+    lo, hi = np.array(hx(lo)), np.array(hx(hi))
+    d, sd = np.array([math.cos(la), 0, math.sin(la)]), np.array([-math.sin(la), 0, math.cos(la)])
+    V, C, S = [], [], []
+    for i in range(seg + 1):
+        t = i / seg
+        c = np.asarray(p) + d * L * t + np.array([0, rise * math.sin(t * math.pi * 0.5) - droop * t * t, 0])
+        ww = w * max(math.sin(math.pi * min(1.0, 0.12 + t * 0.88)) ** 0.7, tip if i else 0.3)
+        up = np.array([0, cup * ww + wave * math.sin(i * 2.6 + la * 3), 0])
+        col = lo + (hi - lo) * ss(0.0, 0.9, t)
+        V += [c - sd * ww + up, c, c + sd * ww + up] if vein else [c - sd * ww, c + sd * ww]
+        C += [col * 1.04, col * 0.86, col] if vein else [col * 1.04, col * 0.94]
+        S += [t * 0.6] * (3 if vein else 2)
+    F, w3 = [], 3 if vein else 2
+    for i in range(seg):
+        for k in range(w3 - 1):
+            b = i * w3 + k
+            F += [[b, b + 1, b + w3 + 1], [b, b + w3 + 1, b + w3]]
+    F = np.array(F)
+    m.add(V, F, np.array(C), kind=kind, sway=np.array(S))
+    m.add(V, F[:, ::-1], np.array(C) * 0.86, kind=kind, sway=np.array(S))
+
+
+def ear(m, a, d, L, r, col, tip, n=5, lean=0.0):
+    """Пухлый колос: зёрна рядами, у каждого ряда свой выступ, поэтому силуэт зубчатый."""
+    d = np.asarray(d, float) / np.linalg.norm(d)
+    P, R, K = [], [], []
+    lo, hi = np.array(hx(col)), np.array(hx(tip))
+    for i in range(n):
+        for t, k in ((i / n, 0.62), ((i + 0.62) / n, 1.0)):
+            b = math.sin(math.pi * (0.16 + 0.74 * t)) ** 0.7
+            P.append(np.asarray(a) + d * L * t + np.array([lean * t * t, -abs(lean) * 0.9 * t * t, 0]))
+            R.append(r * b * k)
+            K.append(tuple(lo * (0.86 if k < 1 else 1.0) + (hi - lo) * t))
+    P.append(np.asarray(a) + d * L * 1.12 + np.array([lean * 1.2, -abs(lean) * 1.1, 0]))
+    R.append(r * 0.10)
+    K.append(tuple(hi))
+    m.tube(P, R, 6, K, sway=1.0)
+
+
 def reed(seed):
-    m = Mesh(seed)
+    """Рогоз: широкие листья фонтаном, между ними толстые початки на стеблях."""
+    m = leafy(seed, 9, 1.05, 0.060, 0.13, 0x2C6B4E, 0xB4C452, 4, 15)
     g = m.rng
-    for q in range(9):
-        a, r = g.uniform(0, 6.28), g.uniform(0, 0.22)
+    for q in range(4):
+        a, r = q * 1.75 + 0.4, 0.05 + 0.045 * q
         p = np.array([math.cos(a) * r, -0.1, math.sin(a) * r])
-        h = g.uniform(0.9, 1.5)
-        t = p + [g.uniform(-0.1, 0.1), h, g.uniform(-0.1, 0.1)]
-        m.tube([p, t], [0.016, 0.011], 4, 0x6FA83A, kind=4, sway=[0, 1])
-        if q % 2 == 0:
-            m.tube([t - [0, 0.03, 0], t + [0, 0.01, 0], t + [0, 0.20, 0], t + [0, 0.235, 0]], [0.014, 0.046, 0.043, 0.012], 7, 0x8A5530, kind=0, sway=1)
-        else:
-            leaf_blade(m, p, g.uniform(0, 6.28), h * 0.95, 0.030, 0.28, hx(0x5F9A35), hx(0xA6D65A), seg=3)
+        h = 0.98 + 0.17 * ((q * 2) % 5)
+        t = p + [math.cos(a) * 0.07, h, math.sin(a) * 0.07]
+        m.tube([p, t], [0.021, 0.016], 5, [0x4F8A48, 0x8DAE4C], kind=15, sway=[0, 1])
+        L = 0.24 + 0.03 * (q % 2)
+        m.tube([t - [0, 0.02, 0], t + [0, 0.02, 0], t + [0, L * 0.5, 0], t + [0, L - 0.02, 0], t + [0, L + 0.02, 0]], [0.018, 0.052, 0.058, 0.050, 0.016], 7, [0x6E4029, 0x7C4A2E, 0x935C38, 0xA06A42, 0x8A5735], sway=1)
+        m.tube([t + [0, L, 0], t + [0, L + 0.11, 0]], [0.013, 0.004], 4, 0xB99A5A, sway=1)
     return m
 
 
 def crop(kind, stage, seed=1):
-    """Посевы: stage 0..3, на третьей - урожай."""
+    """Посевы: stage 0..3, на третьей - урожай. Крупные простые формы: немного толстых стеблей и листьев, а не щетина."""
     m = Mesh(seed + stage)
     g = m.rng
-    t = (0.22, 0.5, 0.8, 1.0)[stage]
-    if kind == "wheat":
-        for q in range(16):
-            p = np.array([g.uniform(-0.2, 0.2), 0, g.uniform(-0.2, 0.2)])
-            h = g.uniform(0.6, 0.85) * t
-            top = p + [g.uniform(-0.08, 0.08), h, g.uniform(-0.08, 0.08)]
-            m.tube([p, top], [0.007, 0.005], 3, (0x7C9A45, 0x8BA548, 0xA9AC50, 0xD9B45A)[stage], kind=4, sway=[0, 1])
+    t = (0.24, 0.52, 0.82, 1.0)[stage]
+    ripe = (0.0, 0.0, 0.35, 1.0)[stage]
+
+    def tint(a, b, k=ripe):
+        return tuple(np.array(hx(a)) * (1 - k) + np.array(hx(b)) * k)
+
+    if kind in ("wheat", "rice"):
+        H = 0.80 if kind == "wheat" else 0.66
+        for q in range(9 if stage > 1 else 6):
+            a, r = q * 2.4, 0.085 * math.sqrt(q + 0.3)
+            p = np.array([math.cos(a) * r, -0.03, math.sin(a) * r])
+            h = H * t * (0.88 + 0.05 * (q % 4))
+            out = 0.05 * r / 0.2
+            top = p + [math.cos(a) * out, h, math.sin(a) * out]
+            m.tube([p, top], [0.014, 0.010], 4, [tint(0x4F8A45, 0xB08A3C), tint(0x9DBB4E, 0xE3BC5C)], kind=15, sway=[0, 1])
+            if stage < 3 or q % 2 == 0:
+                leaf(m, p + [0, h * 0.18, 0], a + 0.8, 0.22 * t + 0.03, 0.030, 0.26 * t, 0.06 * t, tint(0x4F8A45, 0xA88A3E), tint(0xB4C856, 0xE6C566), cup=0.3, seg=3, tip=0.0)
             if stage > 1:
-                m.tube([top, top + [0, 0.05, 0], top + [0.01, 0.13, 0]], [0.008, 0.02, 0.003], 4, (0, 0, 0xA9AC50, 0xE6BE62)[stage], kind=4, sway=1)
-    elif kind in ("carrot", "potato", "herb", "cabbage", "tea"):
-        c = {"carrot": 0x5F9A3C, "potato": 0x4F7F38, "herb": 0x6FA05A, "cabbage": 0x86B25C, "tea": 0x4E7A3A}[kind]
-        for q in range(13):
-            a = q * 2.4
-            L = g.uniform(0.18, 0.30) * t + 0.03
-            r = 0.10 if kind == "carrot" else 0.18
-            m.blade([0, 0, 0], [math.cos(a) * r * (0.6 + t), L * (1.2 if kind != "cabbage" else 0.8), math.sin(a) * r * (0.6 + t)], (0.05, 0.10)[kind != "carrot"] * (0.6 + t), c, 0x9CC05A, seg=2, bend=0.03)
-            m.blade([0, 0.002, 0], [math.cos(a) * r * (0.6 + t), L * (1.2 if kind != "cabbage" else 0.8), math.sin(a) * r * (0.6 + t)], (0.05, 0.10)[kind != "carrot"] * (0.6 + t), c, 0x86AC4E, seg=2, bend=0.03, up=[0, -1, 0])
+                k = 0.75 if stage == 2 else 1.0
+                ear(m, top - [0, 0.01, 0], [math.cos(a) * 0.25, 1, math.sin(a) * 0.25], 0.24 * k, 0.044 * k, tint(0x9FB650, 0xD79A3C), tint(0xC9CF66, 0xF6D77C), n=4, lean=0.0 if kind == "wheat" else 0.10 * math.cos(a))
+    elif kind == "cabbage":
+        R = 0.10 + 0.22 * t
+        for ring, (n, k, rise) in enumerate(((6, 1.0, 0.10), (5, 0.74, 0.20))):
+            if stage < 1 and ring:
+                break
+            for q in range(n):
+                a = q * 6.2832 / n + ring * 0.6
+                leaf(m, [math.cos(a) * 0.02, 0.01 + ring * 0.02, math.sin(a) * 0.02], a, R * k, R * 0.50 * k, rise * t + 0.03, 0.05 * t * (1 - ring), 0x5B9A56 if ring == 0 else 0x7FB661, 0xB9D878 if ring == 0 else 0xCDE490, cup=0.42, seg=4, wave=0.012 * t, tip=0.62)
+        if stage > 1:
+            r = 0.085 if stage == 2 else 0.135
+            m.ball([0, r * 0.92, 0], [r, r * 0.90, r], 0xBBDD86, k=2, bump=0.05, top=0xE2F0B0)
+            for q in range(4):
+                a = q * 1.571 + 0.3
+                leaf(m, [math.cos(a) * r * 0.80, r * 0.35, math.sin(a) * r * 0.80], a + 2.6, r * 1.15, r * 0.62, r * 1.30, 0.0, 0x9CCB72, 0xD9EDA2, cup=-0.35, seg=4, tip=0.5)
+    elif kind in ("carrot", "potato", "herb", "tea"):
+        n, L, w, rise, lo, hi = {"carrot": (8, 0.20, 0.050, 0.34, 0x3F8A48, 0xA9CB56), "potato": (9, 0.24, 0.085, 0.24, 0x3A7A48, 0x92BE58), "herb": (8, 0.19, 0.060, 0.24, 0x4A8F62, 0xA8CF7C), "tea": (12, 0.20, 0.080, 0.40, 0x2F6E48, 0x9CC85A)}[kind]
+        for q in range(n):
+            a, up = q * 2.4, 1.0 - 0.55 * (q / n)
+            leaf(m, [0, 0.0 if kind != "tea" else 0.10 * t * (q % 3), 0], a, (L * (0.55 + 0.5 * q / n)) * (0.45 + 0.55 * t), w * (0.5 + 0.5 * t), rise * up * t + 0.03, 0.06 * t, lo, hi, cup=0.35, seg=4, tip=0.0 if kind == "carrot" else 0.2)
         if stage == 3:
             if kind == "carrot":
-                m.ball([0, 0.02, 0], [0.035, 0.03, 0.035], 0xE07B2E, k=1)
+                m.tube([[0, -0.06, 0], [0, 0.03, 0], [0, 0.065, 0]], [0.050, 0.056, 0.022], 8, [0xD96A26, 0xEE8A3A, 0xE07B2E])
             if kind == "potato":
                 for q in range(3):
-                    m.ball([math.cos(q * 2.1) * 0.12, 0.02, math.sin(q * 2.1) * 0.12], [0.05, 0.035, 0.04], 0xC39A60, k=1)
+                    m.ball([math.cos(q * 2.1) * 0.15, 0.025, math.sin(q * 2.1) * 0.15], [0.068, 0.050, 0.055], 0xC9A06A, k=1, bump=0.12, top=0xE0BC86)
+                for q in range(3):
+                    m.ball([math.cos(q * 2.1 + 1) * 0.07, 0.29, math.sin(q * 2.1 + 1) * 0.07], 0.030, 0xF3EEF4, k=1, sway=1)
             if kind == "herb":
-                for q in range(6):
-                    m.ball([math.cos(q) * 0.1, 0.33 + 0.02 * (q % 2), math.sin(q) * 0.1], 0.028, 0xB79AD8, k=0, kind=4, sway=1)
-            if kind == "cabbage":
-                m.ball([0, 0.13, 0], 0.13, 0xA9CC74, k=1, bump=0.1)
-    elif kind in ("corn", "cotton", "flax", "rice"):
-        h = {"corn": 1.6, "cotton": 0.8, "flax": 0.7, "rice": 0.6}[kind] * t
-        for q in range({"corn": 1, "cotton": 3, "flax": 11, "rice": 12}[kind]):
-            p = np.array([g.uniform(-0.12, 0.12), 0, g.uniform(-0.12, 0.12)]) if kind != "corn" else np.zeros(3)
-            top = p + [g.uniform(-0.05, 0.05), h * g.uniform(0.85, 1), g.uniform(-0.05, 0.05)]
-            m.tube([p, top], [0.022 if kind == "corn" else 0.008, 0.008 if kind == "corn" else 0.004], 5 if kind == "corn" else 3, 0x6F9A45 if kind != "rice" or stage < 3 else 0xCDB25A, kind=4, sway=[0, 1])
-            if kind == "corn":
-                for j in range(7):
-                    a, y = j * 2.4, h * (0.15 + 0.11 * j)
-                    m.blade([0, y, 0], [math.cos(a) * 0.45 * t, y + 0.25 * t, math.sin(a) * 0.45 * t], 0.08, 0x5E8F3C, 0x93B552, seg=3, bend=0.18)
-                    m.blade([0, y - 0.002, 0], [math.cos(a) * 0.45 * t, y + 0.25 * t, math.sin(a) * 0.45 * t], 0.08, 0x5E8F3C, 0x86A84C, seg=3, bend=0.18, up=[0, -1, 0])
-                if stage == 3:
-                    for s in (-1, 1):
-                        m.tube([[s * 0.05, h * 0.5, 0], [s * 0.09, h * 0.5 + 0.10, 0], [s * 0.11, h * 0.5 + 0.22, 0]], [0.02, 0.042, 0.012], 7, 0xF0C545, kind=4, sway=0.5)
-            elif stage == 3 and kind == "cotton":
-                for j in range(4):
-                    m.ball(top - [g.uniform(-0.1, 0.1), j * 0.13, g.uniform(-0.1, 0.1)], 0.045, 0xF4F1EA, k=1, bump=0.2, kind=4, sway=0.8)
-            elif stage == 3 and kind == "flax":
-                m.ball(top, 0.022, 0x7F9BE0, k=0, kind=4, sway=1)
-            elif stage > 1 and kind == "rice":
-                m.tube([top, top + [0.05, -0.02, 0], top + [0.09, -0.1, 0]], [0.004, 0.012, 0.004], 3, 0xE0C470, kind=4, sway=1)
+                for q in range(5):
+                    a = q * 1.257
+                    p = np.array([math.cos(a) * 0.08, 0.02, math.sin(a) * 0.08])
+                    top = p + [math.cos(a) * 0.04, 0.34 + 0.05 * (q % 2), math.sin(a) * 0.04]
+                    m.tube([p, top], [0.012, 0.009], 4, 0x6FA05A, kind=15, sway=[0, 1])
+                    ear(m, top - [0, 0.02, 0], [0, 1, 0], 0.13, 0.034, 0x8E6CC4, 0xCDB4F0, n=3)
+    elif kind == "corn":
+        h = 1.6 * t
+        m.tube([[0, -0.03, 0], [0.02, h, 0.01]], [0.036, 0.018], 6, [0x4F8A45, 0x93B552], kind=15, sway=[0, 1])
+        for j in range(7):
+            a, y = j * 2.4, h * (0.10 + 0.115 * j)
+            leaf(m, [0, y, 0], a, 0.46 * t * (1 - 0.05 * j), 0.062 * (0.5 + 0.5 * t), 0.30 * t, 0.26 * t, 0x4A8A48, 0xA9C858, cup=0.35, seg=5, tip=0.0)
+        if stage == 3:
+            for s in (-1, 1):
+                a = np.array([s * 0.045, h * (0.44 + 0.07 * s), 0.0])
+                ear(m, a, [s * 0.55, 1, 0.1], 0.27, 0.058, 0xE8AE34, 0xFFDC6A, n=5)
+                for q in (0, 1):
+                    leaf(m, a, (0 if s > 0 else math.pi) + (q - 0.5) * 2.2, 0.10, 0.050, 0.20, 0.0, 0x6FA84E, 0xBCD870, cup=0.5, seg=3, tip=0.0)
+            for q in range(5):
+                leaf(m, [0.02, h - 0.02, 0.01], q * 1.257, 0.12, 0.016, 0.20, 0.05, 0xB99A4A, 0xEBCF80, seg=3, tip=0.0)
+    elif kind == "cotton":
+        for q in range(3):
+            a = q * 2.1
+            p = np.array([math.cos(a) * 0.07, -0.02, math.sin(a) * 0.07])
+            top = p + [math.cos(a) * 0.14 * t, 0.78 * t * (0.85 + 0.1 * q), math.sin(a) * 0.14 * t]
+            m.tube([p, top], [0.022, 0.012], 5, [0x7A5A3C, 0x7E9A4C], kind=15, sway=[0, 1])
+            for j in range(4):
+                b = a + j * 2.4
+                leaf(m, p + (top - p) * (0.25 + 0.2 * j), b, 0.17 * t + 0.02, 0.070 * t + 0.01, 0.07, 0.05, 0x477F48, 0x9CC25A, seg=3, tip=0.3)
+            if stage == 3:
+                for j in range(3):
+                    b = a + j * 2.1 + 0.5
+                    c = p + (top - p) * (0.62 + 0.19 * j) + [math.cos(b) * 0.06, 0.02, math.sin(b) * 0.06]
+                    m.ball(c, [0.068, 0.058, 0.068], 0xE9E4EA, k=1, bump=0.22, top=0xFFFFFF, sway=0.8)
+    elif kind == "flax":
+        for q in range(7):
+            a, r = q * 2.4, 0.07 * math.sqrt(q)
+            p = np.array([math.cos(a) * r, -0.03, math.sin(a) * r])
+            h = 0.68 * t * (0.85 + 0.06 * (q % 4))
+            top = p + [math.cos(a) * 0.07, h, math.sin(a) * 0.07]
+            m.tube([p, top], [0.015, 0.011], 4, [0x3F8058, 0x93BE6A], kind=15, sway=[0, 1])
+            for j in range(2):
+                leaf(m, p + (top - p) * (0.3 + 0.3 * j), a + 1.5 + j * 2.6, 0.13 * t + 0.02, 0.024, 0.11 * t, 0.0, 0x4A8F62, 0xA8CF7C, seg=3, tip=0.0)
+            if stage == 3:
+                for j in range(5):
+                    leaf(m, top, j * 1.257 + a, 0.062, 0.036, 0.030, 0.012, 0x5F7FD6, 0xA9BEF6, cup=0.2, seg=2, tip=0.7)
+                m.ball(top + [0, 0.018, 0], 0.018, 0xF4D86A, k=0, sway=1)
     elif kind in ("pumpkin", "melon"):
-        for q in range(8):
-            a = q * 0.785
-            r = 0.38 * t + 0.05
-            m.blade([math.cos(a) * r * 0.3, 0.03, math.sin(a) * r * 0.3], [math.cos(a) * r, 0.13, math.sin(a) * r], 0.17 * t + 0.03, 0x4F7F38, 0x82A84A, seg=2, bend=0.04)
+        for q in range(6):
+            a = q * 1.047 + 0.2
+            r = 0.30 * t + 0.05
+            p = np.array([math.cos(a) * r * 0.35, 0.0, math.sin(a) * r * 0.35])
+            m.tube([p, p + [math.cos(a) * r * 0.3, 0.12 * t, math.sin(a) * r * 0.3]], [0.014, 0.012], 4, 0x5F9348, kind=15, sway=[0, 0.4])
+            leaf(m, p + [math.cos(a) * r * 0.3, 0.12 * t, math.sin(a) * r * 0.3], a, 0.26 * t + 0.03, 0.15 * t + 0.02, 0.05 * t, 0.07 * t, 0x3F7F48, 0x9CC25A, cup=0.30, seg=4, wave=0.012 * t, tip=0.45)
         if stage > 1:
             R = 0.12 if stage == 2 else 0.21
-            c, d = (hx(0xD8782B), hx(0xEE9A3E)) if kind == "pumpkin" else (hx(0x4E8A3E), hx(0x8DB85A))
+            c, d = (hx(0xD8782B), hx(0xEE9A3E)) if kind == "pumpkin" else (hx(0x3F8A48), hx(0xB4D97C))
             m.tube([[0, 0, 0], [0, R * 0.25, 0], [0, R * 0.8, 0], [0, R * 1.35, 0], [0, R * 1.5, 0]], [R * 0.4, R * 0.95, R * 1.1, R * 0.8, R * 0.2], 12, lambda k, i: d if k % 2 else c, ridge=0.05)
-            m.tube([[0, R * 1.45, 0], [0.02, R * 1.45 + 0.07, 0]], [0.022, 0.014], 5, 0x6B7A3C, caps=0x8A9A50)
+            m.tube([[0, R * 1.45, 0], [0.02, R * 1.45 + 0.07, 0]], [0.026, 0.017], 5, 0x6B7A3C, caps=0x8A9A50)
     return m
 
 
@@ -629,30 +719,48 @@ def reef(seed):
 
 
 def seagrass(seed):
-    """Низкая морская трава: узкие гибкие ленты кустиком."""
-    m = Mesh(seed + 60)
+    """Трава на дне: широкие ленты кустом, те же листья, что на берегу, только в тон воде."""
+    return leafy(seed + 60, (13, 10)[seed], (0.62, 0.86)[seed], (0.058, 0.075)[seed], (0.17, 0.13)[seed], (0x1F5F58, 0x25566A)[seed], (0xA6CC62, 0x86C49A)[seed], 5, 15)
+
+
+def pondweed(seed):
+    """Рдест: гибкие стебли до самой поверхности, на них парами круглые листья."""
+    m = Mesh(seed + 90)
     g = m.rng
-    lo, hi = (np.array(hx(c)) for c in ((0x2F6E58, 0x8FBE5E), (0x35706A, 0x7FB88A))[seed])
-    for q in range(11):
-        a, d = q * 2.4, 0.07 * math.sqrt(q)
-        x, z, f = math.cos(a) * d, math.sin(a) * d, a + g.uniform(-0.8, 0.8)
-        h, w = g.uniform(0.28, 0.68), g.uniform(0.016, 0.026)
-        sd, dr = np.array([-math.sin(f), 0, math.cos(f)]), np.array([math.cos(f), 0, math.sin(f)])
-        V, C, S, seg = [], [], [], 4
-        for i in range(seg + 1):
-            t = i / seg
-            c = np.array([x, h * t - 0.02, z]) + dr * (0.20 * h * t * t + 0.02 * math.sin(t * 6 + q))
-            ww = w * (1.0 - 0.75 * t * t)
-            V += [c - sd * ww, c + sd * ww]
-            C += [lo + (hi - lo) * t] * 2
-            S += [t * t] * 2
+    for q in range(5):
+        a, r = q * 2.4, 0.10 * math.sqrt(q)
+        p = np.array([math.cos(a) * r, -0.05, math.sin(a) * r])
+        h = 1.0 + 0.22 * ((q * 3) % 5)
+        P = [p + [0.10 * math.sin(i * 1.3 + q) * i / 5, h * i / 5, 0.10 * math.cos(i * 1.1 + q) * i / 5] for i in range(6)]
+        m.tube(P, [0.020 - 0.0016 * i for i in range(6)], 3, [0x2F6A50, 0x3D7A54, 0x4D8A58, 0x5F985A, 0x74A65C, 0x8AB45E], kind=15, sway=[i / 5 for i in range(6)])
+        for i in range(1, 6):
+            for k in range(2):
+                leaf(m, P[i], a + i * 1.4 + k * 3.14, 0.20 - 0.012 * i, 0.062, 0.07, 0.03, (0x2F7A58, 0x7A5A3E)[(q + i) % 4 == 0], (0xA8CF6A, 0xC98A54)[(q + i) % 4 == 0], cup=0.25, seg=2, tip=0.35, vein=False)
+    return m
+
+
+def lily(seed):
+    """Кувшинка: круглые листья с вырезом лежат на воде, на одном цветок. Ноль - уровень воды."""
+    m = Mesh(seed + 95)
+    for q, (x, z, r) in enumerate(((0.0, 0.0, 0.36), (0.52, 0.22, 0.27), (-0.22, 0.50, 0.30), (0.30, -0.46, 0.22))[: 4 - seed]):
+        n, cut = 14, q * 1.9 + 0.5
+        lo, hi = np.array(hx(0x4E9152)), np.array(hx(0x93C062))
+        V, C = [[x, 0.012, z]], [lo * 0.9]
+        for i in range(n + 1):
+            a = cut + 0.28 + (6.2832 - 0.56) * i / n
+            V += [[x + math.cos(a) * r * 0.86, 0.016, z + math.sin(a) * r * 0.86], [x + math.cos(a) * r, 0.040, z + math.sin(a) * r]]
+            C += [hi if i % 2 else hi * 0.94, lo]
         F = []
-        for i in range(seg):
-            k = i * 2
-            F += [[k, k + 2, k + 1], [k + 1, k + 2, k + 3]]
-        N = np.tile([0, 1.0, 0], (len(V), 1))
-        m.add(V, F, np.array(C), N, kind=15, sway=np.array(S))
-        m.add(V, [x[::-1] for x in F], np.array(C) * 0.9, N, kind=15, sway=np.array(S))
+        for i in range(n):
+            b = 1 + i * 2
+            F += [[0, b + 2, b], [b, b + 2, b + 3], [b, b + 3, b + 1]]
+        F = np.array(F)
+        m.add(V, F, np.array(C))
+        m.add(V, F[:, ::-1], np.array(C) * 0.7)
+    for ring, (n, L, up, lo, hi) in enumerate(((8, 0.15, 0.05, 0xE58FB4, 0xFFE6F0), (6, 0.11, 0.11, 0xF0A8C6, 0xFFF4F8))):
+        for q in range(n):
+            leaf(m, [0.06, 0.03, 0.04], q * 6.2832 / n + ring * 0.5, L, 0.045, up, 0.0, lo, hi, cup=0.3, seg=3, tip=0.0, kind=0)
+    m.ball([0.06, 0.08, 0.04], 0.034, 0xF6CF52, k=1)
     return m
 
 
@@ -825,5 +933,6 @@ def build():
     for v in range(3):
         out[f"reef{v}"] = reef(v)
     for v in range(2):
-        out[f"seagrass{v}"], out[f"starfish{v}"] = seagrass(v), starfish(v)
+        out[f"seagrass{v}"], out[f"starfish{v}"], out[f"lily{v}"] = seagrass(v), starfish(v), lily(v)
+    out["pondweed"] = pondweed(1)
     return out

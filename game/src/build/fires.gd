@@ -5,6 +5,9 @@ extends Node3D
 var list: Array[Fire] = []
 var burning: Dictionary = {}  # id детали -> {t, node}
 var _tick := 0.0
+## Горит не только постройка: детали судов, деревья, кусты и вещи на земле. Ключ - сама деталь, вещь или номер растения.
+var wild: Dictionary = {}  # ключ -> {t, node, kind, ref, p}
+const WILD := 26
 
 
 func make(p: Vector3, kind: String, yaw := 0.0) -> Fire:
@@ -38,8 +41,8 @@ func warmth(p: Vector3) -> float:
 	var t := 0.0
 	for f in list:
 		if f.lit:
-			t += clampf(1.0 - f.global_position.distance_to(p) / 6.5, 0.0, 1.0) * (f.temp / 620.0) * 26.0
-	return minf(t, 34.0)
+			t += clampf(1.0 - f.global_position.distance_to(p) / 6.5, 0.0, 1.0) * (f.temp / 620.0) * 26.0 * float(Oven.of(f.kind).get("warm", 1.0))
+	return minf(t, 38.0)
 
 
 func _process(dt: float) -> void:
@@ -64,10 +67,183 @@ func _process(dt: float) -> void:
 				var np: Build.Piece = G.build.parts.get(nb)
 				if np and Items.STUFF[np.stuff].burn and G.rng.randf() < 0.4:
 					ignite_part(np)
+			if G.rng.randf() < 0.25:
+				_around(p.xf.origin, 1.6)
 		if q.t <= 0.0:
 			G.build.spill(p)
-			G.build.remove(id)
+			G.build.remove(id, true)
 			Fx.dust(p.xf.origin, 0.9, Color("4a4644"))
+
+
+	for key: Variant in wild.keys():
+		_wild_step(key)
+
+
+static func burns(id: String) -> bool:
+	var d := Items.get_def(id)
+	return d.has("fuel") or d.has("tinder") or d.has("part") and Items.STUFF[d.part.stuff].burn or id in ["pallet", "bale", "cloth", "rope", "sailcloth", "stick"]
+
+
+func _flame(parent: Node3D, at: Array, k: float) -> Node3D:
+	var n := Node3D.new()
+	parent.add_child(n)
+	for p: Vector3 in at:
+		var f := G.model("flame", n, false)
+		f.position = p
+		f.scale = Vector3.ONE * k
+	if wild.size() < 4:
+		Glow.make(n, Color(1.0, 0.68, 0.40), 8.0, 2.4)
+	return n
+
+
+func ignite_vehicle(p: Build.Piece, v: Vehicle) -> void:
+	if p == null or wild.has(p) or not Items.STUFF[p.stuff].burn or wild.size() >= WILD:
+		return
+	var at: Vector3 = v.global_transform * p.xf.origin
+	if G.water.level(at) > at.y + 0.1 and not v.keeps_dry(at):
+		return
+	var pts := []
+	var k := clampi(int(p.size.x / 0.9), 1, 3)
+	for i in k:
+		pts.append(p.xf * Vector3(((i + 0.5) / k - 0.5) * p.size.x, p.size.y * 0.3, 0))
+	wild[p] = {"t": clampf(Shaped.volume(p.size, p.data) * 160.0 if Shaped.of(p.data) else p.size.x * p.size.y * p.size.z * 160.0, 16.0, 55.0), "node": _flame(v, pts, 1.2), "kind": "v", "ref": v}
+	G.snd.at("ignite", at)
+	if G.player.deck == v or G.player.vehicle == v:
+		G.say(Lang.t("Судно горит! Заливай водой"), "bad")
+
+
+func ignite_plant(it: Dictionary) -> void:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	if wild.has(it.id) or wild.size() >= WILD or G.sky.rain > 0.3 or d.t not in ["tree", "bush", "berry"]:
+		return
+	var p: Vector3 = it.p
+	var s: float = it.get("s", 1.0)
+	var pts := []
+	if d.t == "tree":
+		var h := float(d.h) * s
+		pts = [Vector3(0.3, 0.3, 0), Vector3(-0.2, h * 0.5, 0.2), Vector3(0.7, h + 0.3, 0.3), Vector3(-0.6, h + 0.9, -0.4), Vector3(0.1, h + 1.6, 0.1)]
+	else:
+		pts = [Vector3(0.1, 0.1, 0), Vector3(-0.2, 0.3, 0.2)]
+	var n := _flame(self, pts, 2.4 if d.t == "tree" else 1.4)
+	n.global_position = p
+	wild[it.id] = {"t": 26.0 if d.t == "tree" else 9.0, "node": n, "kind": "plant", "ref": it, "p": p}
+	G.snd.at("ignite", p)
+
+
+func ignite_loose(b: LooseItem) -> void:
+	if wild.has(b) or wild.size() >= WILD or not burns(b.st.id):
+		return
+	var k := clampi(int(b.size().x / 0.9), 1, 3)
+	var pts := []
+	for i in k:
+		pts.append(Vector3(((i + 0.5) / k - 0.5) * b.size().x, 0, 0))
+	wild[b] = {"t": clampf(Items.weight(b.st) * 1.4, 6.0, 40.0), "node": _flame(b, pts, 1.0), "kind": "loose", "ref": b}
+	G.snd.at("ignite", b.global_position)
+
+
+func _wild_out(key: Variant) -> void:
+	var q: Dictionary = wild[key]
+	wild.erase(key)
+	if is_instance_valid(q.node):
+		q.node.queue_free()
+
+
+## Секунда жизни одного очага: гаснет в дожде и воде, перекидывается на соседей, догорает.
+func _wild_step(key: Variant) -> void:
+	var q: Dictionary = wild[key]
+	if not is_instance_valid(q.ref) and q.kind != "plant" or q.kind != "plant" and (q.ref as Node).is_queued_for_deletion() or not is_instance_valid(q.node):
+		wild.erase(key)
+		return
+	q.t -= 1.0
+	var rng := G.rng
+	match str(q.kind):
+		"v":
+			var v: Vehicle = q.ref
+			var p: Build.Piece = key
+			if not p in v.parts:
+				_wild_out(key)
+				return
+			var at: Vector3 = v.global_transform * p.xf.origin
+			if G.water.level(at) > at.y and not v.keeps_dry(at) or G.sky.rain > 0.3 and rng.randf() < 0.25:
+				_wild_out(key)
+				G.snd.at("hiss", at)
+				return
+			if rng.randf() < 0.16:
+				# Огонь лезет вверх и по ветру, поэтому паруса занимаются быстро.
+				var near: Array[Build.Piece] = []
+				for o in v.parts:
+					if o != p and not wild.has(o) and not Rig.soft(o) and o.xf.origin.distance_to(p.xf.origin + Vector3(0, 0.3, 0)) < 1.3 + o.size.x * 0.2:
+						near.append(o)
+				if not near.is_empty():
+					ignite_vehicle(near[rng.randi() % near.size()], v)
+				for s in v.rig.spars + v.rig.lines:
+					if s.data.has("sail") and s.xf.origin.distance_to(p.xf.origin) < 4.0 and rng.randf() < 0.5:
+						s.data.erase("sail")
+						v.rig.dirty = true
+						Fx.burst(at + Vector3(0, 2, 0), Color("ffb347"), 26, 3.0, 0.09)
+						G.snd.at("ignite", at, 3.0)
+			if q.t <= 0.0:
+				_wild_out(key)
+				v._free_part(p)
+				Fx.dust(at, 0.9, Color("4a4644"))
+		"loose":
+			var b: LooseItem = q.ref
+			var at := b.global_position
+			if b._wet or G.sky.rain > 0.3 and rng.randf() < 0.3:
+				_wild_out(key)
+				return
+			if rng.randf() < 0.15:
+				_around(at, 1.1)
+			if q.t <= 0.0:
+				_wild_out(key)
+				Fx.dust(at, 0.7, Color("4a4644"))
+				if Items.weight(b.st) > 6.0:
+					G.loose.drop({"id": "charcoal", "n": 1 + rng.randi() % 3}, at)
+				b.queue_free()
+		"plant":
+			var it: Dictionary = q.ref
+			var at: Vector3 = q.p
+			if G.sky.rain > 0.3 and rng.randf() < 0.3:
+				_wild_out(key)
+				return
+			if rng.randf() < 0.035 * (1.0 + G.sky.wind):
+				_around(at + Vector3(0, 0.5, 0), 3.4)
+			if q.t <= 0.0:
+				_wild_out(key)
+				var tree: bool = FloraDefs.LIST[it.k].t == "tree"
+				Fx.dust(at + Vector3(0, 1.5 if tree else 0.3, 0), 2.6 if tree else 0.9, Color("4a4644"))
+				G.flora.remove(it, 8 if tree else 4)
+				if tree:
+					G.snd.at("crack", at, 2.0)
+					for i in 2:
+						G.loose.drop({"id": "charcoal", "n": 2}, at + Vector3(0, 1.0 + i, 0))
+
+
+## Поджечь что-нибудь одно рядом.
+func _around(at: Vector3, r: float) -> void:
+	var c := G.flora.cell(at)
+	var may := []
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for it: Dictionary in G.flora._near.get(c + Vector2i(dx, dz), {}).get("items", []):
+				if FloraDefs.LIST[it.k].t in ["tree", "bush", "berry"] and not wild.has(it.id) and (it.p as Vector3).distance_to(at) < r:
+					may.append(it)
+	for id in G.build.structure.near(at, r):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and Items.STUFF[p.stuff].burn and not burning.has(id):
+			may.append(p)
+	for n: Node in G.loose.get_children():
+		if n is LooseItem and not wild.has(n) and (n as LooseItem).global_position.distance_to(at) < r and burns((n as LooseItem).st.id):
+			may.append(n)
+	if may.is_empty():
+		return
+	var x: Variant = may[G.rng.randi() % may.size()]
+	if x is Dictionary:
+		ignite_plant(x)
+	elif x is LooseItem:
+		ignite_loose(x)
+	else:
+		ignite_part(x)
 
 
 func _open_sky(p: Vector3) -> bool:
@@ -75,6 +251,9 @@ func _open_sky(p: Vector3) -> bool:
 
 
 func ignite_part(p: Build.Piece) -> void:
+	if p.v:
+		ignite_vehicle(p.v._real(p) if p.owner_id >= 0 else p, p.v)
+		return
 	if burning.has(p.id) or not Items.STUFF[p.stuff].burn or burning.size() > 40:
 		return
 	var n := Node3D.new()
@@ -90,7 +269,7 @@ func ignite_part(p: Build.Piece) -> void:
 	burning[p.id] = {"t": clampf(p.size.x * p.size.y * p.size.z * 160.0, 14.0, 60.0), "node": n}
 	G.snd.at("ignite", p.xf.origin)
 	if burning.size() == 1:
-		G.say("Горит постройка! Лей воду", "bad")
+		G.say(Lang.t("Горит постройка! Лей воду"), "bad")
 
 
 func part_gone(id: int) -> void:
@@ -104,6 +283,11 @@ func douse(p: Vector3, r: float) -> bool:
 	for id: int in burning.keys():
 		if (burning[id].node as Node3D).global_position.distance_to(p) < r + 1.0:
 			part_gone(id)
+			any = true
+	for key: Variant in wild.keys():
+		var q: Dictionary = wild[key]
+		if is_instance_valid(q.node) and (q.node.get_child(0) as Node3D).global_position.distance_to(p) < r + 1.6:
+			_wild_out(key)
 			any = true
 	for f in list:
 		if f.lit and f.global_position.distance_to(p) < r:
@@ -123,7 +307,7 @@ func strike(p: Vector3) -> void:
 		if G.build.parts.has(id):
 			ignite_part(G.build.parts[id])
 	if G.player.global_position.distance_to(p) < 3.0:
-		G.player.hurt(45.0, "ударило молнией")
+		G.player.hurt(45.0, Lang.t("ударило молнией"))
 
 
 func save() -> Array:

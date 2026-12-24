@@ -51,52 +51,66 @@ func _ready() -> void:
 func _hello() -> String:
 	var r := int(_v.rep)
 	var h := G.sky.hour()
-	var t := "Доброе утро" if h > 4 and h < 11 else "Добрый день" if h < 18 else "Добрый вечер"
+	var t := Lang.t("Доброе утро") if h > 4 and h < 11 else Lang.t("Добрый день") if h < 18 else Lang.t("Добрый вечер")
+	if _v.has("lord") and G.folk.villages.has(_v.lord) and G.rng.randf() < 0.5:
+		return Lang.t("%s. Теперь мы платим дань деревне %s. Тяжело, но живём.") % [t, G.folk.villages[_v.lord].name]
 	if r < -20:
-		return "Тебе тут не рады. Говори быстро и уходи."
+		return Lang.t("Тебе тут не рады. Говори быстро и уходи.")
 	if G.sky.rain > 0.5:
-		return t + "! Ну и погода. Заходи под крышу, пока не промок."
+		return t + Lang.t("! Ну и погода. Заходи под крышу, пока не промок.")
 	if r > 40:
-		return t + ", друг! Без тебя мы бы столько не построили."
-	var a := ["%s! Нечасто к нам заходят чужие." % t, "%s. Работы хватает, но поговорить можно." % t, "%s! Если есть чем торговать, показывай." % t]
+		return t + Lang.t(", друг! Без тебя мы бы столько не построили.")
+	var a := [Lang.t("%s! Нечасто к нам заходят чужие.") % t, Lang.t("%s. Работы хватает, но поговорить можно.") % t, Lang.t("%s! Если есть чем торговать, показывай.") % t]
 	if not (_v.queue as Array).is_empty():
-		a.append("%s! Видишь, строимся. Скоро будет ещё просторнее." % t)
+		a.append(Lang.t("%s! Видишь, строимся. Скоро будет ещё просторнее.") % t)
 	if G.sky.season() == 2:
-		a.append("%s. Осень: запасаемся едой и дровами, и тебе советую." % t)
+		a.append(Lang.t("%s. Осень: запасаемся едой и дровами, и тебе советую.") % t)
 	if G.sky.season() == 3:
-		a.append("%s! Холодно. Без шубы далеко не уйдёшь." % t)
+		a.append(Lang.t("%s! Холодно. Без шубы далеко не уйдёшь.") % t)
 	return a[(who.seed_v + G.sky.day()) % a.size()]
 
 
 func _menu() -> void:
 	Kit.clear(_acts)
-	_coins.text = "Монет у тебя: %d, у деревни: %d" % [G.player.bag.count("coin"), int(_v.coins)]
+	_coins.text = Lang.t("Монет у тебя: %d, у деревни: %d") % [G.player.bag.count("coin"), int(_v.coins)]
 	if int(_v.rep) >= -20:
-		_acts.add_child(Kit.button("Торговать", _trade, true))
+		_acts.add_child(Kit.button(Lang.t("Торговать"), _trade, true))
 		var q := G.folk.quest_of(_v)
-		_acts.add_child(Kit.button("Чем помочь?", _quest.bind(q)))
+		_acts.add_child(Kit.button(Lang.t("Чем помочь?"), _quest.bind(q)))
 	var id := G.player.acts.hand_id()
 	var k := Folk.lesson(id)
 	if k != "" and not _v.knows.has(k):
-		_acts.add_child(Kit.button("Научить %s" % Folk.KNOW[k], func() -> void:
+		_acts.add_child(Kit.button(Lang.t("Научить %s") % Folk.KNOW[k], func() -> void:
 			G.folk.teach(_v, k)
-			_text.text = "Вот оно как! Спасибо, теперь и мы сумеем. Возьми на память."
+			_text.text = Lang.t("Вот оно как! Спасибо, теперь и мы сумеем. Возьми на память.")
 			G.player.bag.gain({"id": "coin", "n": 18})
 			_menu()))
-	_acts.add_child(Kit.button("Что слышно вокруг?", _rumor))
-	_acts.add_child(Kit.button("Пока", G.hud.close))
+	if not who.kid and not who.guest and int(_v.rep) >= -20:
+		for sea: bool in [false, true]:
+			_acts.add_child(Kit.button(Lang.t("Позвать в команду судна") if sea else Lang.t("Позвать в отряд"), func() -> void:
+				var no := (G.folk.crew if sea else G.folk.squad).can_hire(who)
+				if no != "":
+					_text.text = no + "."
+					return
+				if not G.player.bag.take("coin", Squad.FEE):
+					_text.text = Lang.t("Дома меня ждёт работа. Дай %d монет семье - и я с тобой.") % Squad.FEE
+					return
+				(G.folk.crew if sea else G.folk.squad).hire(who)
+				G.hud.close()))
+	_acts.add_child(Kit.button(Lang.t("Что слышно вокруг?"), _rumor))
+	_acts.add_child(Kit.button(Lang.t("Пока"), G.hud.close))
 
 
 func _quest(q: Dictionary) -> void:
 	var have := G.player.bag.count(q.id)
-	_text.text = "Нам нужно: %s, %d шт. Заплатим %d %s. У тебя сейчас %d." % [Items.title(q.id).to_lower(), int(q.n), int(q.pay), G.plural(int(q.pay), "монету", "монеты", "монет"), have]
+	_text.text = Lang.t("Нам нужно: %s, %d шт. Заплатим %d %s. У тебя сейчас %d.") % [Lang.low(Items.title(q.id)), int(q.n), int(q.pay), G.plural(int(q.pay), Lang.t("монету"), Lang.t("монеты"), Lang.t("монет")), have]
 	Kit.clear(_acts)
 	if have >= int(q.n):
-		_acts.add_child(Kit.button("Отдать", func() -> void:
+		_acts.add_child(Kit.button(Lang.t("Отдать"), func() -> void:
 			if G.folk.do_quest(_v):
-				_text.text = "Выручил! С этим дело пойдёт быстрее."
+				_text.text = Lang.t("Выручил! С этим дело пойдёт быстрее.")
 			_menu(), true))
-	_acts.add_child(Kit.button("Позже", func() -> void:
+	_acts.add_child(Kit.button(Lang.t("Позже"), func() -> void:
 		_text.text = _hello()
 		_menu()))
 
@@ -108,7 +122,7 @@ func _rumor() -> void:
 	for v in a:
 		if v != _v and not v.seen:
 			var d: Vector3 = v.p - who.global_position
-			out.append("Есть ещё одна деревня, %s. Иди на %s, метров %d." % [v.name, side(d), int(d.length() / 10.0) * 10])
+			out.append(Lang.t("Есть ещё одна деревня, %s. Иди на %s, метров %d.") % [v.name, side(d), int(d.length() / 10.0) * 10])
 			break
 	for i in 14:
 		var an := i * 0.9
@@ -116,15 +130,15 @@ func _rumor() -> void:
 		var p := who.global_position + Vector3(cos(an), 0, sin(an)) * r
 		var b := G.world.biome(p.x, p.z)
 		if b in [6, 8, 9, 5] and b != G.world.biome(who.global_position.x, who.global_position.z):
-			out.append("На %s начинаются %s. Там всё другое." % [side(p - who.global_position), {6: "пески", 8: "джунгли", 9: "горы", 5: "холодные пустоши"}[b]])
+			out.append(Lang.t("На %s начинаются %s. Там всё другое.") % [side(p - who.global_position), {6: Lang.t("пески"), 8: Lang.t("джунгли"), 9: Lang.t("горы"), 5: Lang.t("холодные пустоши")}[b]])
 			break
-	out.append(["Железо ищи глубже меди: в тёмных прожилках на скалах и в пещерах.", "Глубоко под землёй течёт лава. Туда без опор и воды не ходи.", "Угольный дым и камень вокруг огня - и печь плавит даже железо.", "Волки боятся огня. Держи факел в руке.", "Корпус смолят и прибивают гвоздями, иначе первый же шторм разберёт его по доскам.", "Перед штормом темнеет и поднимается ветер. Лучше переждать у берега.", "Мясо не хранится, а копчёное и солёное лежит всю зиму."][(who.seed_v + int(G.sky.time * 6.0)) % 7])
+	out.append([Lang.t("Железо ищи глубже меди: в тёмных прожилках на скалах и в пещерах."), Lang.t("Глубоко под землёй течёт лава. Туда без опор и воды не ходи."), Lang.t("Угольный дым и камень вокруг огня - и печь плавит даже железо."), Lang.t("Волки боятся огня. Держи факел в руке."), Lang.t("Корпус смолят и прибивают гвоздями, иначе первый же шторм разберёт его по доскам."), Lang.t("Перед штормом темнеет и поднимается ветер. Лучше переждать у берега."), Lang.t("Мясо не хранится, а копчёное и солёное лежит всю зиму.")][(who.seed_v + int(G.sky.time * 6.0)) % 7])
 	_text.text = out[randi() % out.size()]
 
 
 static func side(d: Vector3) -> String:
 	var a := fposmod(atan2(d.x, -d.z), TAU) / TAU * 8.0
-	return ["север", "северо-восток", "восток", "юго-восток", "юг", "юго-запад", "запад", "северо-запад"][int(round(a)) % 8]
+	return [Lang.t("север"), Lang.t("северо-восток"), Lang.t("восток"), Lang.t("юго-восток"), Lang.t("юг"), Lang.t("юго-запад"), Lang.t("запад"), Lang.t("северо-запад")][int(round(a)) % 8]
 
 
 func _trade() -> void:
@@ -140,7 +154,7 @@ func _trade() -> void:
 		v.size_flags_horizontal = SIZE_EXPAND_FILL
 		v.add_theme_constant_override("separation", 8)
 		h.add_child(v)
-		v.add_child(Kit.label("Купить" if s == 0 else "Продать", 20, Kit.IV, true))
+		v.add_child(Kit.label(Lang.t("Купить") if s == 0 else Lang.t("Продать"), 20, Kit.IV, true))
 		var sc := Kit.scroll()
 		v.add_child(sc)
 		var l := VBoxContainer.new()
@@ -162,7 +176,7 @@ func _trade() -> void:
 			var r := Kit.button("", func() -> void:
 				if s == 0:
 					if not b.take("coin", cost):
-						_text.text = "Не хватает монет. Принеси что-нибудь на обмен."
+						_text.text = Lang.t("Не хватает монет. Принеси что-нибудь на обмен.")
 						G.snd.ui("ui_no", -6.0)
 						return
 					_v.stock[id] = int(_v.stock[id]) - 1
@@ -170,7 +184,7 @@ func _trade() -> void:
 					b.gain({"id": id, "n": 1})
 				else:
 					if int(_v.coins) < cost:
-						_text.text = "Монеты у нас кончились. Загляни завтра."
+						_text.text = Lang.t("Монеты у нас кончились. Загляни завтра.")
 						G.snd.ui("ui_no", -6.0)
 						return
 					b.take(id, 1)
@@ -204,7 +218,7 @@ func _trade() -> void:
 			row.add_child(Kit.label(str(cost), 18, Color("a3541a"), true))
 			l.add_child(r)
 		if ids.is_empty():
-			l.add_child(Kit.wrap("Сегодня пусто" if s == 0 else "В рюкзаке нет ничего на продажу", 15, Color(Kit.IV, 0.6)))
+			l.add_child(Kit.wrap(Lang.t("Сегодня пусто") if s == 0 else Lang.t("В рюкзаке нет ничего на продажу"), 15, Color(Kit.IV, 0.6)))
 
 
 func _process(_dt: float) -> void:

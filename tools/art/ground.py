@@ -129,45 +129,81 @@ def grass():
     return p.array()
 
 
-def rock():
-    """Скол камня: грани разного тона, у каждой светлый верхний край и тёмный нижний, поверх - мазки."""
-    g = np.random.default_rng(11)
-    base = (158, 151, 153)
-    P = np.array(scatter(g, 15, 190))
-    y, x = np.mgrid[0:S, 0:S].astype(np.float32)
-    # Границы чуть волнистые, иначе видно линейку.
-    wx = x + 7 * np.sin(y * 6.2832 * 3 / S + 1) + 4 * np.sin(y * 6.2832 * 7 / S)
-    wy = y + 7 * np.sin(x * 6.2832 * 3 / S + 2) + 4 * np.sin(x * 6.2832 * 8 / S)
-    D = np.stack([np.hypot((wx - px + S / 2) % S - S / 2, ((wy - py + S / 2) % S - S / 2) * 1.55) for px, py in P])
-    order = np.argsort(D, 0)[:2]
-    a, b = np.take_along_axis(D, order[:1], 0)[0], np.take_along_axis(D, order[1:2], 0)[0]
-    tones = np.array([mix(base, (182, 176, 173), k) if k > 0 else mix(base, (133, 126, 135), -k) for k in g.uniform(-1, 1, len(P))])
-    im = tones[order[0]]
-    edge = b - a
-    # Откуда соседняя грань: сверху - светлый кант, снизу - тёмный.
-    q = P[order[1]] - P[order[0]]
-    above = ((q[..., 1] + S / 2) % S - S / 2) < 0
-    thick = 7 + 4 * np.sin(x * 6.2832 * 2 / S + y * 6.2832 * 3 / S)
-    k = np.clip((thick - edge) / 2.5, 0, 1)[..., None]
-    im = im * (1 - k * 0.75) + np.where(above[..., None], np.array([203, 197, 191]), np.array([106, 99, 112])) * k * 0.75
-    p = Pad(base)
-    p.c.set_source_surface(cairo.ImageSurface.create_for_data(bytearray(np.dstack([np.clip(im, 0, 255).astype(np.uint8)[..., ::-1], np.full((S, S), 255, np.uint8)]).tobytes()), cairo.FORMAT_ARGB32, S, S))
-    p.c.paint()
-    for q in scatter(g, 22, 130):
-        L, w, b2, t = g.uniform(45, 120), g.uniform(2.5, 4.5), g.uniform(-12, 12), g.uniform(-0.6, 0.6)
+def crack(p, g, x, y, turn, n, w):
+    """Трещина: ломаный мазок, который к концу сходит на нет, под ним - светлый скол."""
+    P, d = [(0.0, 0.0)], turn
+    for _ in range(n):
+        L = g.uniform(38, 85)
+        d += g.uniform(-0.75, 0.75)
+        P.append((P[-1][0] + math.cos(d) * L, P[-1][1] + math.sin(d) * L * 0.8))
+        d = d * 0.5 + turn * 0.5
+    P = np.array(P)
+    T = np.gradient(P, axis=0)
+    N = np.stack([-T[:, 1], T[:, 0]], 1) / np.linalg.norm(T, axis=1, keepdims=True)
+    k = np.sin(np.linspace(0.12, 1, len(P)) * math.pi)[:, None] ** 0.8 * w
+    k[-1] = 0
 
-        def f(c, L=L, w=w, b=b2, t=t):
-            c.rotate(t)
-            c.save()
-            c.translate(0, -w * 1.5)
-            stroke(c, L * 0.92, w * 0.8, b)
-            c.set_source_rgba(*hexf((203, 197, 191)), 0.55)
+    def f(c):
+        for off, col, al in ((np.array([1.5, w * 1.25]), (190, 183, 178), 0.85), (np.zeros(2), (104, 96, 110), 0.85)):
+            Q = np.concatenate([P + N * k + off, (P - N * k + off)[::-1]])
+            c.new_path()
+            for q in Q:
+                c.line_to(*q)
+            c.close_path()
+            c.set_source_rgba(*hexf(col), al)
             c.fill()
-            c.restore()
-            stroke(c, L, w, b)
-            c.set_source_rgba(*hexf((106, 99, 112)), 0.65)
+    p.put(x, y, 420, f)
+
+
+def chip(p, g, x, y, r):
+    """Вросший обломок: угловатый, верх светлый, низ в тени - как валуны на лугу."""
+    n = 6
+    A = np.sort(np.arange(n) * 6.283 / n + g.uniform(-0.3, 0.3, n))
+    V = np.stack([np.cos(A) * r * g.uniform(0.85, 1.15, n), np.sin(A) * r * 0.62 * g.uniform(0.85, 1.15, n)], 1)
+    c0 = V.mean(0) + [g.uniform(-0.12, 0.12) * r, -0.10 * r]
+
+    def f(c):
+        c.new_path()
+        for q in V:
+            c.line_to(q[0] + 2, q[1] + r * 0.12)
+        c.close_path()
+        c.set_source_rgba(*hexf((104, 96, 110)), 0.75)
+        c.fill()
+        for i in range(n):
+            a, b = V[i], V[(i + 1) % n]
+            up = -(a[1] + b[1]) / 2 / (r * 0.62)
+            col = mix((158, 151, 153), (194, 187, 181), up) if up > 0 else mix((158, 151, 153), (128, 120, 131), -up)
+            c.new_path()
+            c.move_to(*c0)
+            c.line_to(*a)
+            c.line_to(*b)
+            c.close_path()
+            c.set_source_rgb(*hexf(col))
+            c.fill_preserve()
+            c.set_line_width(1.2)
+            c.stroke()
+    p.put(x, y, r * 1.6, f)
+
+
+def rock():
+    """Скала: спокойная заливка с большими пятнами, редкие трещины и вросшие обломки. Грани даёт сама форма земли."""
+    g = np.random.default_rng(12)
+    p = Pad((158, 151, 153))
+    for q in scatter(g, 13, 210):
+        col, s, x, y, t = ((143, 135, 142), (170, 163, 161))[int(g.random() < 0.5)], np.random.default_rng(int(q[0] * 7)), g.uniform(120, 250), g.uniform(55, 115), g.uniform(-0.25, 0.25)
+
+        def f(c, col=col, s=s, x=x, y=y, t=t):
+            blob(c, s, x, y, t, 11, 0.20)
+            c.set_source_rgba(*hexf(col), 0.62)
             c.fill()
-        p.put(*q, 160, f)
+        p.put(*q, 330, f)
+    for i, q in enumerate(scatter(g, 7, 300)):
+        crack(p, g, *q, (0.25, -0.5, 1.2, 0.1, 2.6, -0.2, 0.7)[i % 7], 3 + i % 3, g.uniform(3.5, 6.0))
+    for q in scatter(g, 9, 220):
+        chip(p, g, *q, g.uniform(20, 52))
+    for q in scatter(g, 16, 150):
+        L, w, b2 = g.uniform(28, 70), g.uniform(2.0, 3.4), g.uniform(-6, 6)
+        marks(p, q, L, w, b2, g.uniform(-0.5, 0.5), (112, 104, 117), 0.6)
     return p.array()
 
 

@@ -1,0 +1,2380 @@
+Svět, kde se všechno dělá vlastníma rukama
+Pokračovat: 
+Moje světy
+Nový svět
+Nastavení
+Zpět
+Konec
+%s\nden %d, semínko %d
+Smazat
+Opravdu?
+Název
+Tiché údolí
+Nové pobřeží
+Daleký kraj
+Zelené kopce
+Starý les
+První den
+Semínko: číslo nebo libovolné slovo. Prázdné: náhodný svět
+náhodné
+Začít
+Svět
+rovné
+soustružené
+do kříže
+oblouky
+lanové
+vyřezávaný panel
+podél boku
+obloukový
+zábradlí
+okno
+plná stěna
+Balkon se upevňuje k trámům: zamiř na bok u paluby nebo na příčný trám
+Tady boky drží přední vaz: balkon patří mezi žebra
+Tady už balkon je
+Balkon v úrovni paluby, zábradlí: %s
+Pokračování galerie: pole %s m
+Zábradlí patří na palubu nebo na bok
+Tady se zábradlí nemá čeho držet
+Tady už zábradlí je
+Zábradlí podél boku, %s
+Zábradlí napříč palubou. Průchod zůstane tam, kam se díváš
+Mezi žebra se dveře nevejdou
+Tady už dveře jsou
+Chybí: %s
+Zábradlí: %s
+Přesah %s m
+Tvar: %s
+Zábradlí
+Balkon
+Zavřít
+Otevřít
+\nToto pole: %s
+Pole: %s
+Uzavřít vše okny
+Změnit zábradlí
+Vyříznout dveře
+Dveře dál
+Praská to: moc těžké. Dej podpěru
+Zamiř na stěžeň: kládu postavenou nastojato
+Místo je obsazené
+Ustup kousek stranou
+Není se o co opřít
+Zamiř na otvor ve zdi
+Jdi blíž k otvoru
+Otvor není uzavřený: potřebuje okraj ze všech stran
+Moc úzké: vyřízni šířeji
+Dveře potřebují otvor přes metr a půl
+Nejdřív polož tyč na kozy
+Koza. Postav druhou naproti a polož přes ně tyč
+V jedné řadě s první: %s m
+Kozy se staví na zem nebo na podlahu
+Tyč na dvou kozách
+Tyč od kozy k zemi
+Nedosáhne k druhé koze: je potřeba délka %s m
+Tyč už tam leží
+Potřebné klacky: %d
+Kostra: na ni přijdou větve
+Leží na kostře
+Pod větví nejsou klacky: propadne se
+Tahle strana už je zakrytá
+Větev se propadla: nejdřív polož klacky na tyč
+prázdno
+%s%s, %d kg
+ a další
+Jídlo
+Materiál
+Nářadí a výbava
+Uložit: %s
+Uloženo: %d. %s
+Víc se nevejde: nejvýš %d kg
+Vzít vše
+Batoh je plný, zbytek zůstal v nákladu
+Naložit
+Nevejde se: nejvýš %d kg a %d druhů věcí
+Vyložit
+Sbalit
+Dá se přivázat k palubě nebo podlaze
+Potřebná lana: %d
+uhořel v ohni
+Oheň se udusil: nech škvíru pro vzduch
+Dřevo u ohně doutná: odsuň ohniště nebo ho oblož kameny
+Shořelo
+Hotovo: 
+Hotovo v kotlíku: 
+Loď hoří! Polévej vodou
+Stavba hoří! Polévej vodou
+zasažen bleskem
+Strážní koš patří na vysoký stěžeň
+Plošina kolem stěžně: je vidět daleko
+Nad úpony: příčky vedou na plošinu
+Čelen už tu je
+Moc dlouhý: čelen je kratší než půl kýlu
+Čelen. Od něj vede stěh ke stěžni, na stěhu kosatka a pod ním další ráhno
+Příďová figura už tu je
+Příďová figura na předním vazu
+Díl skluzu. Další polož za něj, dolů k vodě
+Dál dno prudce klesá: moc strmé
+Na skluz je to moc strmé
+Pokračuje skluz, sklon %d°
+. Hloubka %s m, vyplave loď do %d m
+Tady už díl je
+\nDno je zarostlé z %d%%, rychlost nižší o %d%%
+. Čistí se na suchu, na skluzu
+Oškrábat dno
+Dno je čisté: loď zase pluje naplno
+Lodní kuchyně patří na palubu nebo na podlahu
+Pec pro posádku: kuchař bere jídlo z podpalubí, oběd se bere tady
+%s\n%s, dřeva na %d várek
+Hotové misky: %d
+Hotové jídlo není
+Přiložit dřevo
+Vařit
+Kuchyně je plná
+Je potřeba dřevo nebo uhlí
+Vzít oběd
+Je potřeba sekera nebo nůž
+Udělat kýl
+%s m, s předním a zadním vazem
+Udělat žebro
+šířka %s, výška %s m
+Udělat stěžeň
+%s m
+Udělat díl skluzu
+3 m kolejnic, klaď je za sebou až k vodě
+Svázat paletu
+do %d kg nákladu
+Udělat ráhno
+Sbít paletu
+Svázat kozu
+výška %s m
+Potřebná vlákna: %d
+Svázat člunový jeřáb
+patří na palubu k boku
+V batohu jsou potřeba 3 lana
+Svázat kormidelní kolo
+patří kamkoli na palubu
+Jsou potřeba 2 lana: v batohu nebo v hromadě
+Chybí kameny: %d
+člun
+Kladka. Pověs na ni hák nebo natáhni lano k jiné kladce
+Kladka s hákem. Natáhni lano od kladky k palubě nebo sloupu: za ně se táhne
+Kladkostroj: %d %s, do %d kg
+kladka
+kladky
+kladek
+\nNa háku: %s, %d kg. Lano %s m
+\nLano %s m
+Není za co táhnout: natáhni lano od kladky k palubě
+Těžké: %d kg, kladky utáhnou %d. Přidej kladku
+člun
+mříž poklopu
+Pověsit hák
+Sundat kladku
+Odháknout
+Zaháknout: 
+Spustit
+Ráhno doleva
+Ráhno doprava
+Sundat hák
+Kladka: zamiř na ráhno, trám nebo sloup
+Kladka na: 
+Pověsit kladku
+Zdvihací plošina
+Padací mříž
+Padací most
+Stožár lanovky
+Vrátek
+Kamenná kotva
+Dřevěná kotva
+Železná kotva
+Člunový jeřáb
+Patří na rovné místo
+Tohle je na pevninu: na lodi se náklad zvedá ráhnem a kladkami
+Zvedá lidi i náklad. Později se dá zvýšit
+Postav ji do otvoru ve zdi: mříž jezdí nahoru a dolů
+Most padá tam, kam se díváš. Dá se prodloužit
+Postav dva stožáry a natáhni mezi ně lano
+Přitáhne lanem kládu, balvan nebo loďku
+Patří na palubu k boku: vytáhne člun z vody, zvedne ramena a postaví ho na palubu
+Visí na trámu u boku, nejlépe blíž k přídi. Na rozkaz jde na laně ke dnu
+%s: patří na bok lodi
+Nejdřív obšij bok
+Nejdřív polož palubu
+Pod mříží někdo stojí
+Člun je na vodě. Žebřík vede k němu
+\nVýška %d m
+Nahoru
+Dolů
+Zvýšit o 2 m
+Zvednout mříž
+Spustit mříž
+\nDélka %d m
+Zvednout most
+Spustit most
+Prodloužit o metr
+\nPopuštěno lana: %d m
+\nDrží loď
+\nNa tuhle loď moc lehká: ve větru se bude vléct, chce to ještě jednu kotvu
+Zvednout kotvu
+Spustit kotvu
+Stop
+Potřeba: 
+\nDruhý stožár postav nejvýš %d m daleko
+\nDruhý stožár je %d m daleko
+Natáhnout lano
+Lano by vedlo skrz kopec: postav stožáry výš
+Lanovka je hotová. Nastup do kabiny nebo do ní dej náklad
+Jedeme
+Poslat kabinu
+Přivolat kabinu
+\nLano je zaháknuté, k nákladu %d m
+Točit vrátkem
+\nDo 30 metrů není co táhnout
+Loď
+Zaháknout: %s, %d m
+\nPřiveď člun k boku a pověs ho na jeřáb
+Pověsit člun
+Člun stojí na palubě
+Člun na jeřábu: zvednuto na %d%%
+Zvednout na palubu
+Spustit na vodu
+Poloha: sama
+Naplocho
+Na hranu
+Nastojato
+Nastojato, bokem
+Podle sklonu
+Další řada
+Pokračovat v řadě
+Pokračovat podél
+Podél
+Napříč
+Uříznuto na místě
+Na doraz
+Ohniště
+kruh kamenů kolem ohně
+Malá pec
+nízká, s krátkým komínem. Peče a hřeje kout
+Sporák s plotnou
+čtyři místa na plotně, komín střechou
+Velká pec
+s lehátkem: nahoře se spí v teple, drží žár do rána
+Tavicí pec
+nejsilnější žár: ruda a ocel
+Pec
+%s v otvoru: okraje uzavře sama
+%s. Na doraz ke zdi jen s vyříznutým otvorem %s × %s m
+Otvor je úzký: je potřeba aspoň %s m
+Otvor je nízký: vyřízni do %s m
+Nejdřív z otvoru ukliď, co jsi vyřízl
+Tráva, listí a květy
+slámová
+okrová
+tmavě okrová
+světle olivová
+olivová
+tmavě olivová
+ryšavá
+ryšavě oranžová
+suříková
+Popel a uhlí
+světle šedá
+šedá
+tmavě šedá
+černá
+Hlína, jíl a bahno
+jílová
+hnědá
+černohnědá
+zemitě šedá
+Vápno
+bílá
+prkno paluby
+zdobení
+podpěra
+sloupek
+madlo
+noha zábradlí
+oblouk
+lano
+řezba
+lem
+víko
+prkno dveří
+panty
+prkno
+trám
+prkno stěny
+sklo
+rám okna
+vlys
+římsa
+prkno střechy
+plátno
+Na štětci není barva: namíchej ji
+%s\nBarva %s, vystačí na %d
+Barva na štětci došla
+část
+\nDíváš se na část: %s
+Natřít: %s
+Všechny stejné, %d
+Natřít
+Natřít celé
+Natřít řadu
+Natřít dokola
+Zdvih
+Otěž ráhna
+Otěž
+Úpon
+Převod kormidla
+Lano
+Zvedací lano
+Stěh
+: zatím bez plachty
+: plachta vytažená na %d%%
+: ráhno otočené o %d°
+: vratiráhno vychýlené o %d°
+: drží stěžeň
+: natažený ke stěžni. Přivaž kosatku, plátna: %d
+. Kosatka %s m², vytažená na %d%%
+ ze železných tyčí
+: přivaž plátno, %d ks
+. Chybí zdvih: lano od %s k palubě
+středu ráhna
+paty vratiráhna
+. Potřeba: %s, lano od konce k palubě
+otěž ráhna
+otěž
+, plachta %s m²
+Vytáhnout plachtu
+Svinout plachtu
+Přitáhnout
+Povolit
+Upravit otěž
+Přivázat
+Potřebné plátno: %d
+Vytáhnout kosatku
+Svinout kosatku
+Přitáhnout
+doleva
+doprava
+Otěž ráhna 
+Odvázat
+Plachta se nevejde: chce to vyšší stěžeň
+Sundat plachtu
+Sundat
+Zničit
+Natřít plachtu
+Málo barvy: na plachtu je potřeba aspoň na 4 části
+Oba konce musí být na jedné stavbě
+Druhý konec dej na jiný díl
+Na lano moc daleko
+Úpony, bok: %s
+pravý
+levý
+Pevné lanoví
+už je
+Druhý stěh
+Třetí stěh
+ k čelenu
+ k přednímu stěžni
+Kosatka
+Druhá kosatka
+Letka
+Stěhová plachta
+Druhá stěhová plachta
+Plachty
+nejdřív %s
+dolní
+druhé
+třetí
+čtvrté
+Ráhno, %s
+Ráhna a plachty
+Plachta, ráhno: %s
+nejdřív ráhno
+Vratiráhno na zádi
+Zadní plachta
+nejdřív vratiráhno
+Pohyblivé lanoví
+Strážní koš: plošina na stěžni
+Ostatní
+Vlajka na vrcholu stěžně
+Vlajka na zádi
+Už stojí
+chybí: %s, potřeba %d
+dolní ráhno
+druhé ráhno
+třetí ráhno
+čtvrté ráhno
+vratiráhno
+Zdvih: 
+Otěž vratiráhna
+Otěž ráhna: %s, %s
+Lavice patří do člunu. Tvar „člun“ se vybírá na kýlu
+Lavice jsou moc blízko
+Tady se lavice nevejde
+Lavice leží na žebrech: postav je po obou stranách
+Lavice: sedátko napříč člunem, drží boky
+Havlinky patří na člun
+Nejdřív lavici pro veslaře
+Všechny lavice už havlinky mají
+Havlinky potřebují bok
+Havlinky na oba boky, z krátké klády
+Vesla se vkládají do havlinek
+Všechny havlinky jsou obsazené
+Pár vesel
+Podpěra: když ji odstraníš, loď sjede do vody
+Podpěra: drží loď, celkem jich je %d
+Kolejnice skluzu. Zbývá podpěr: %d
+Podpěry došly: loď sjíždí do vody. Stranou!
+Kýl %s m: taková loď se spouští jen ze skluzu. Polož pod kýl díly až k vodě: dělají se z hromady 3 klád
+Stavba je moc velká: spojila se s něčím vedle
+Hotovo: jdi ke kormidlu
+Převod kormidla je přerušený: loď neposlouchá
+Člun je upevněný na palubě. Sundá se stejným hákem
+na východ
+na jihovýchod
+na jih
+na jihozápad
+na západ
+na severozápad
+na sever
+na severovýchod
+Loď je hotová, ale voda je daleko
+: %d m %s
+. Klouzat jde od %d m
+Cesta k vodě je zavřená: ukliď stromy a stavby %s, voda je za %d m
+Loď sjíždí do vody
+Loď je na skluzu. Oprav ji a znovu spusť
+Loď je dnem vzhůru
+není kormidlo
+převod kormidla není připojený
+Raz, dva, táhni! Loď jede na skluz
+Díra! Vylévej kbelíkem a ucpi ji
+Voda promáčkla prkno, za kterým nebylo žebro
+Vítr zlomil stěžeň: drží ho úpony, lana od vrcholu k bokům
+Stěžeň praská. Sviň plachtu nebo natáhni úpony k bokům
+Vypřáhnout
+Zapřáhnout: %s
+K zapřažení jsou potřeba dvě lana
+Jsme z mělčiny!
+Mělko! Pod kýlem %s m. Zatoč do hloubky
+Uvízli jsme. Potop se a kopej lopatou pod kýlem: loď sama vyplave
+Vlna utrhla prkno: přibij obšívku hřebíky
+Loď se potopila. Zůstane tady
+Díra! Zavři ji prknem nebo vylévej vodu
+rozbil ses
+Kormidelní kolo se točí naprázdno: %s
+U vesel. Páka dopředu je veslování, do stran zatáčení
+Vůz nikdo netáhne: zapřáhni koně nebo krávu
+Plachta není: můžeš pádlovat
+Spustit
+Vstát
+Veslovat
+Zakotvit
+Běžná rychlost
+Dlouhá plavba
+%d km/h
+, vítr 
+v zádech
+proti
+z boku
+. Voda v podpalubí: %d%%
+Stěna praská: ještě jedna kláda a spadne
+Stěna se naklání, uteč!
+kameny
+klacky
+prkna
+klády
+Udělat studnu
+roubení s rumpálem nad jámou
+Chybí: 
+Obšívka
+Dělová střílna
+Ozdobné prkno
+Paluba
+Přepážka
+Přepážka s dveřmi
+Vnitřní obšívka
+Obrubník boku
+Příčný trám
+Trám podél boku
+Sloup
+Lavice
+Havlinky
+podle velikosti
+obchodní, plný
+rychlý, štíhlý
+flétna, hruškovitý
+člun
+Žebro patří na kýl
+Potřebná prkna: %d
+Chybí %d
+Zevnitř se obšívá mezi žebry
+Zevnitř už je tu obšito
+Tady už ozdobné prkno je
+Obrubník leží na žebrech: přidej další
+Tenhle bok už obrubník má
+Ohnutý trám na horní hraně boku, od zádi k přídi
+Střílna patří mezi žebra
+Mezi žebra se střílna nevejde
+Moc vysoko: střílna se řeže pod okrajem
+Tady už střílna je
+Střílna v boku. Zavřená vodu nepustí, otevřená u hladiny ano
+Přepážka stojí na žebru: zamiř na něj
+Tady se přepážka nevejde
+Dveře potřebují dva metry výšky, tady je %s
+Tady už přepážka je
+Na dveře moc úzké
+Přepážka: dělí podpalubí na oddíly
+Přepážka s dveřmi: zavřená zadrží vodu
+Trámy se upevňují k žebrům
+Havlinky se dělají z krátké klády
+Nad okrajem boku se trám neupevní
+Napříč, %s m nad kýlem. Na trámy přijde paluba
+Podél jen mezi dvěma žebry
+Podél boku: vydrží nárazy i tlak vody
+Sloup na žebru, po půl metru
+Sloup nástavby: skrz palubu na žebro, %s m nad palubou
+Sloup nástavby: zapuštěný do paluby nad žebrem, výška %s m
+Tady už sloup je
+Krátké: je potřeba %s m, máš %s
+Moc úzké
+Tady už trám je
+Dá se přehodit přes žebro
+Tady už něco visí
+Žebřík na boku: na vylezení z vody
+Hodit lano: dá se po něm lézt
+Tady už zátěž je
+Zátěž u kýlu: loď sedne hlouběji a stabilněji
+Zátěž u kraje: loď se nakloní sem
+Poblízku není díra
+Ucpat díru: %s m²
+Mříž patří na otvor v palubě
+Poklop už je zavřený
+Tady není otevřený poklop
+Otvor je moc velký: polož palubu u okrajů
+Mříž na poklop. Těžká: sundává se jeřábem
+Nejdřív postav žebra
+Kormidlo už tu je
+Kormidlo s pákou: člun kolo nepotřebuje
+Kormidlo na zadním vazu. Natáhni k němu lana od kola
+Příď míří doprava. Kýl %s m
+Moc nerovné: srovnej místo pod kýlem
+Kýl se klade na břehu
+Moc hustě: mezi žebry má být půl metru
+Tady kýl končí
+První žebro určuje tvar: šířka %s, bok %s m
+O %s m vyšší než první: patro nástavby
+Nižší než první
+Podle linií lodi
+. Rozestup %s m, místo %d z %d
+. Přesně uprostřed kýlu
+. Zadní: na něj přijde zrcadlo zádi
+. Přední: dál se boky sbíhají na vazu
+. V půli, kde na obou stranách jsou %s, po %s m
+záď a žebro
+žebro a příď
+sousední žebra
+. Stejný rozestup, %s m
+V ose lodi
+uprostřed kýlu
+přesně na žebrech
+Stěžeň se staví nastojato
+Sloup
+Stěžeň na palubě: v silném větru může spadnout
+. V půli mezi žebry
+Vedle už stěžeň stojí
+Na kýlu
+, skrz paluby
+Na palubě: drží slabě, v bouři může spadnout. Otoč ho, ať stojí na kýlu
+Stěžeň je krátký: nevyčnívá nad palubu
+Postav další žebro
+Tady už je obšito. Výš je potřeba vyšší žebro
+Přední stěna příďové nástavby už je obšitá
+Přední stěna příďové nástavby, %s. Před ní zůstane plošina k čelenu
+rovná
+Zaoblený okraj příďové nástavby
+Dveře z nástavby na příďovou plošinu
+Pás %d z %d
+Hrazení
+Zevnitř: zadrží vodu, když se prorazí vnější obšívka
+Ozdobné prkno: zdobí a zpevňuje bok
+Záď už je zavřená
+Zrcadlo: rovná záď
+Paluba leží na žebrech: zamiř na boku výš
+Tady už paluba je
+Paluba %s m nad kýlem. Nech pruh prázdný a bude z něj poklop
+zároveň se sousední
+zároveň s druhým bokem
+Úpony se upevňují k žebrům: postav je u stěžně
+Tenhle bok už úpony má
+Měřím...
+jak je, 75%
+ostrost 100%
+ostrost 50%
+bez vyhlazení
+bez ovládání
+bez stínů
+bez rukou
+bez trávy
+bez blízkých stromů
+bez vzdáleného lesa
+bez blízké země
+bez vzdálené země
+bez vody
+bez oblohy
+země jednou barvou
+věci jednou barvou
+všechno prázdné
+bez výpočtů hry
+znovu jak je
+%s: %.1f ms (%+.1f), GPU %.1f, výpočty %.1f, výstup %.1f
+Měření %d z %d: %s. Nedotýkej se obrazovky
+Měření Builto %s, %s, %dx%d, kvalita %d, volání %d, trojúhelníků %d tis.\n
+\nVýsledek je zkopírovaný: vlož ho do chatu. Nebo pošli snímek obrazovky.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · ostrost %d%% · %d tis. trojúhelníků · %d volání · %s
+Uložení se nepovedlo: není místo
+Dub
+Bříza
+Smrk
+Borovice
+Palma
+Vlnovec
+Akácie
+Kaktus
+Vrba
+Suchý strom
+Jabloň
+Keř
+Keř s bobulemi
+Kapradina
+Rákos
+Balvan
+Velký kámen
+Pazourek
+Klacek
+Houba
+Květiny
+Len
+Divoká pšenice
+Divoká mrkev
+Divoká brambora
+Kukuřice
+Dýně
+Bavlna
+Léčivá bylina
+Oblázky
+Agáve
+Banán
+Řasy
+Korál
+Mušle
+Bambus
+Skála
+Mořská tráva
+Hvězdice
+Rdest
+Leknín
+Pšenice
+Mrkev
+Brambora
+Meloun
+Zelí
+Rýže
+Čaj
+Palivové dřevo
+Kůra
+Vlákno
+Lano
+Kopretina
+Pryskyřník
+Fialka
+Karafiát
+Štětec
+Hadr
+Nit
+Látka
+Vlna
+Kožešina
+Kůže
+Pero
+Kost
+Tuk
+Vosk
+Pryskyřice
+Kámen
+Svazek klád
+Úlovek
+Pečený úlovek
+Pyrit
+Jíl
+Hlína
+Písek
+Štěrk
+Bahno
+Sníh
+Led
+Vápenec
+Uhlí
+Dřevěné uhlí
+Popel
+Měděná ruda
+Cínová ruda
+Železná ruda
+Zlatá ruda
+Síra
+Ledek
+Krystal
+Čedič
+Měděný ingot
+Cínový ingot
+Bronzový ingot
+Železný ingot
+Ocelový ingot
+Zlatý ingot
+Syrová cihla
+Syrový hrnec
+Syrová miska
+Syrová taška
+Malta
+Sklo
+Hřebíky
+Klín
+Drát
+Papír
+Střelný prach
+Kulky
+Mince
+Sůl
+Shnilé
+Semena
+Semena pšenice
+Semena zelí
+Semena rýže
+Semena čaje
+Semena melounu
+Žalud
+Semena břízy
+Šiška
+Sazenice jabloně
+Výhonek palmy
+Bobule
+Jablko
+Kokos
+Pomeranč
+Smažené houby
+Pečená brambora
+Pečená kukuřice
+Pečená dýně
+Zrní
+Mouka
+Těsto
+Chléb
+Čajový list
+Vejce
+Volské oko
+Sýr
+Med
+Syrové maso
+Pečené maso
+Spálené maso
+Uzené maso
+Syrová drůbež
+Pečená drůbež
+Okoun
+Losos
+Treska
+Motýlí ryba
+Smažená ryba
+Uzená ryba
+Solená ryba
+Solené maso
+Miska vody
+Dušené jídlo
+Rybí polévka
+Masový guláš
+Kaše
+Marmeláda
+Mléko
+Houbová polévka
+Bobulový koláč
+Syrový koláč
+Masový koláč
+Syrový masový koláč
+Hořící klacek
+Pochodeň
+Lucerna
+Svíčka
+Olejová lampa
+Luk
+Šípy
+Mušketa
+Prut
+Háček
+Pádlo
+Měch
+Kbelík
+Kbelík vody
+Kbelík mléka
+Měch na vodu
+Miska
+Hrnec
+Kotlík
+Pánev
+Lahvička
+Lék
+Obvaz
+Mapa
+Kniha
+Kompas
+Dalekohled
+Sedlo
+Slaměný klobouk
+Kožešinová čepice
+Košile
+Kožená bunda
+Kožich
+Boty
+Kláda
+Březová kláda
+Oloupaná kláda
+Trám
+Prkno
+Barvené prkno
+Tesaný kámen
+Cihla
+Nepálená cihla
+Ledový blok
+Sláma
+Šindele
+Tašky
+Železný plech
+Plachtovina
+Ráhno
+Vratiráhno
+Kýl
+Žebro
+Stěžeň
+Pytel s pískem
+Lanový žebřík
+Kormidlo
+Koza
+Větev s listím
+Smrkové větve
+Kladka
+Hák
+Díl skluzu
+Strážní koš
+Příďová figura: drak
+Příďová figura: kůň
+Příďová figura: orel
+Paleta
+Balík
+Náhrdelník z mušlí
+Bedna
+Cestovní truhla
+Soudek
+Barva: %s
+Kamenná lodní kuchyně
+Hliněná lodní kuchyně
+Železná lodní kuchyně
+Mříž na poklop
+Náklad
+Pálené tašky
+Okno
+Okenice
+Dveře
+Pracovní stůl
+Truhla
+Sud
+Police
+Koberec
+Studniční rumpál
+Postel
+Lehátko
+Houpací síť
+Stůl
+Židle
+Lavička
+Kovadlina
+Tkalcovský stav
+Sušák
+Mlýnek
+Krmítko
+Cedule
+Žebřík
+Strašák
+Úl
+Pouliční lampa
+Nástěnná lucerna
+Pilíř
+Studna
+Rožeň
+Trojnožka s kotlíkem
+Ozubené kolo
+Komín
+Kormidelní kolo
+Plachta na stěžni
+Dělo
+Kolo
+Místo na spaní zapamatováno. Ještě se ti nechce spát
+Ještě se ti nechce spát
+Poblízku je nebezpečí, neusneš
+Spánek
+Ráno. 
+Noc byla studená: rozdělej oheň
+Teď je to tvoje kajuta: posádka sem nechodí
+věší houpací síť
+stele lehátko
+stlouká stůl
+Síť potřebuje dva trámy, sloupy nebo stromy dva tři kroky od sebe
+Pod širým nebem se síť nevěší: jdi do podpalubí
+Síť mezi trámy
+Síť mezi stromy
+Síť mezi sloupy
+, ochočené
+
+
+, ochočené
+zabil ho 
+Nakrmit
+Podojit
+: dnes už podojeno
+Ostříhat
+: vlna ještě nedorostla
+Nasednout
+Osedlat
+: je potřeba sedlo
+Udeřit
+%s ti důvěřuje
+Narodilo se mládě
+Úlovek: 
+Vzít na rameno
+. Je potřeba nůž nebo pazourek
+Oškubat
+Stáhnout kůži
+, kusů masa: %d
+Rozporcovat
+%s: z tvých klád stavíme další dům. Děkujeme!
+%s: kovář vyrobil nářadí, teď mají všichni %s
+měděné
+bronzové
+železné
+ocelové
+%s: střecha praská!
+%s: střecha spadla, šetřili na trámech. Uklidí to a udělají pevnější
+utíká
+škodí ti
+Zahnat
+%s: dobře, jdu. Ale tohle nezapomenu
+Usmířit se: dát %s
+%s: mír. Už na tebe nesáhnu
+\nVezmi do ruky jídlo nebo 10 mincí, ať se usmíříte
+bok lodi
+zdivo
+tvoje stěna
+%s tu něco ničí: %s! Dožeň viníka, než uteče
+roztrhán žralokem
+Zora
+Racek
+Naděje
+Buřňák
+Vlaštovka
+Albatros
+Orel Skalní
+Severka
+Štěstěna
+Kometa
+Tahle loď už kapitána má
+Pak na staré lodi nikdo nezůstane
+%s velí lodi „%s“. Přesuň tam lidi: na plnou rychlost je potřeba %d
+Člun je nahoře, náklad na místě. Plujeme dál
+Loď je jen jedna: jmenuj kapitána druhé
+Šik rozpuštěn, každá loď pluje sama
+Řadíme se do klínu, ty jsi na špici
+Řadíme se do zástupu za tebou
+Loď tu není
+Lodě jsou daleko od sebe: sejděte se na méně než dvě stě metrů
+Člun je zaneprázdněný
+V podpalubí „%s“ tohle není
+Není koho poslat: na lodi je jen kormidelník
+Člun není: jsou potřeba prkna (24) a lana (2) v podpalubí nebo člun na palubě
+Eskadro, zastavit! Člun míří k „%s“: %s, %d
+Miron
+Ostap
+Luka
+Tichon
+Savva
+Bogdan
+Akim
+Ždan
+Rustam
+Amar
+Tao
+Kito
+Jurij
+Gavrila
+Lars
+Omar
+Agata
+Zlata
+Marfa
+Ustiňja
+Lada
+Darina
+Ajša
+Lejla
+Mej
+Najja
+Uljana
+Vesta
+Ingrid
+Zoja
+Amina
+Tamara
+Březovka
+Kamenka
+Zářečí
+Vysoký Břeh
+Lipky
+Olšovka
+Tichá Zátoka
+Sedm Borovic
+Hliniště
+Větrná
+Medvědí Kout
+Solný Brod
+Písečná
+Úsvit
+Daleká
+Podhůří
+Modrý Mys
+Cedrovka
+Luční
+Staré Molo
+pálit cihly
+dělat okna se sklem
+tavit železo
+stavět lodě
+krýt taškami
+dělat lucerny
+Ostrov Útesů
+Ostrov Želv
+Ostrov Palem
+Ostrov Větrů
+Kouřový ostrov
+Ostrov Mušlí
+Ostrov Mlh
+Žraločí ostrov
+%s: tady žijí lidé
+%s: začíná se stavět: %s
+dům
+nový dům
+zahrada
+studna
+ohrada
+kovárna
+dílna
+strážní věž
+molo
+plachetnice
+člun
+šalupa
+kutr
+keč
+briga
+přístavba domu
+nový dům na místě starého
+trh
+radnice
+hradba kolem města
+něco
+%s: rodina přišla o dům. Zatím bydlí v %s, trosky uklidí a postaví nový
+houpacích sítích
+chýši z větví
+%s: nový dům je hotový, rodina se nastěhovala
+%s: další dítě vyrostlo
+%s: do prázdného domu se nastěhovala rodina
+%s: narodilo se dítě
+%s se rozrostla: teď je to město
+%s: %s!
+spouští loďku na vodu
+spouští plachetnici na vodu
+spouští člun na vodu
+spouští šalupu na vodu
+spouští kutr na vodu
+spouští keč na vodu
+spouští brigu na vodu
+spouští loď na vodu
+%s: vesničané odkoukali, jak %s
+čerstvé
+odleželé
+skoro zkažené
+Na lodi není do čeho ukládat: nalož balíky, bedny a soudky do podpalubí
+V podpalubí: 
+Do podpalubí: 
+Podpalubí je plné, zbytek zůstal v táboře
+„%s“: náklad přijat, %s, %d
+společník
+, na břehu pro zásoby
+, má hlad
+, došlo: %s
+odpočívá
+spí
+Zadat práci
+%s opouští tvou skupinu
+%s bere z batohu: %s
+%s odchází: skupina nemá co jíst
+%s: něco bych snědl
+%s: %s, hotovo
+Lanoví je hotové
+Lanoví nejde dokončit, %s
+země
+%s: země %s!
+přímo vpředu
+vpravo
+vlevo
+%s: vítr proti, křižujeme
+%s zadělává díru
+%s: není z čeho vařit, %s
+není dřevo
+v podpalubí není jídlo
+%s: oběd je hotový, vezmi si ho v kuchyni
+%s: postav lodní kuchyni a bude teplé jídlo
+Železo
+Měď
+Cín
+Zlato
+Není, kdo by kopal
+%s: hledáme žílu, %s
+%s tu poblízku není. Zaveď nás jinam, nejlépe ke skalám
+K žíle se nedostaneme: kolem je voda
+%s: máme to, %s %d m pod zemí. Kopeme chodbu, asi %d metrů
+hledají žílu
+%s: %d z %d, chodba %d m
+%s vytěženo: %d. Leží u dolu, hlína je na haldě
+Žíla došla. %s: vytěženo %d z %d
+%s: tahle žíla je vybraná, kopeme k další, ještě %d m
+Ivan
+, dívka
+, chlapec
+rolník
+stavitel
+obchodník
+kovář
+lovec
+rybář
+tkadlec
+vesničan
+rolnice
+obchodnice
+lovkyně
+rybářka
+tkadlena
+vesničanka
+utlučen vesničany
+Vesničané si to budou pamatovat
+Velryba
+Velký žralok
+Delfín
+Kosatka dravá
+Mořská želva
+Rejnok
+Velryba! Je klidná, když ji necháš být
+Velryba bije ocasem!
+Žralok! Rychle z vody
+Delfíni! Plavou vedle lodi
+Kosatky! Zvědavé, ale nic ti neudělají
+nejsi na lodi
+poblízku je země
+je bouře
+v podpalubí je voda
+Dlouhá plavba skončila: %s
+Pobřeží zmizelo z dohledu. „Dlouhá plavba“ v rozkazech nebo u kormidla zrychlí dny, dokud plujeme po moři
+piráti na obzoru
+vpředu je cizí loď
+poblízku je raněný: %s
+Dlouhá plavba jde jen na lodi
+Země je blízko: vypluj na otevřené moře
+Teď ne: %s
+Dlouhá plavba: dny poletí rychleji, dokud je kolem jen moře. Jak uvidíme zemi nebo cizí plachtu, zastavíme
+Zpět na běžnou rychlost
+Plachta na obzoru!
+Cizí plachta, černá vlajka! Piráti
+Vpředu ve vodě jsou trosky: dá se posbírat náklad
+Obchodní loď
+Piráti
+Obchodní loď. Podívej se na ni a zavolej: zastaví a bude obchodovat
+Piráti přeskočili bok a vzali náklad: %s
+Piráti prohledali podpalubí, nic nenašli a odpluli
+Pirátská loď jde ke dnu! Sbírej, co vyplave
+Cizí loď se potápí
+Jelen
+Srnec
+Divočák
+Zajíc
+Vlk
+Liška
+Pes
+Medvěd
+Lední medvěd
+Tygr
+Kráva
+Ovce
+Koza
+Kůň
+Velbloud
+Slepice
+Opice
+Krokodýl
+bez funkce
+kormidelník
+námořník
+lodní kuchař
+tesař
+střelec
+dělostřelec
+hlídka
+kuchař
+strážný
+dřevorubec
+kameník
+sběrač
+jde za tebou
+čeká na místě
+kácí les
+sází les
+těží kámen
+sbírá jídlo
+sbírá vlákno
+řeže prkna
+staví dům
+klade kýl
+staví žebra
+obšívá trup
+klade palubu
+hlídá
+dělá zásoby
+věnuje se svému řemeslu
+chystá materiál
+staví skluz
+chystá čluny
+nakládá loď
+balí tábor
+škrábe dno
+kope důl
+Posádka
+Skupina
+není
+%s: je nás %d, víc jich neuživíme
+Nejdřív pomoz vesnici: musíme ti věřit
+Je nás tu málo, nikoho pustit nemůžeme
+Nemůžu opustit dům. Kdybys nám pomáhal s jídlem, rozmyslel bych si to
+Musím živit rodinu, na cesty není čas. Přines něco na stůl a promluvíme si
+Bojím se odejít z vesnice. Přijď zas, třeba se odhodlám
+%s je v posádce: %s%s
+. Dokud není loď, zůstanou lidé s tebou
+%s je teď ve tvé skupině: %s
+Tam už není místo
+%s jde domů
+Loď už není: posádka jde za tebou
+Posádka je vyčerpaná, vracíme se na místa
+Zásoby: 
+Na dům je tu moc nerovno
+Tady je voda
+Skupina: dům je hotový
+Skupina položila kýl. Teď žebra
+kostra je hotová, teď obšívka
+trup je obšitý, teď paluba
+paluba leží. Zbývá stěžeň, kormidlo a spuštění na vodu
+Skupina: 
+Dno je čisté. Řekni, co opravit, nebo spusť loď
+%s: tábor stojí
+Tady je voda, tábor se staví na břehu
+Tábor už stojí. Sbal ho a pak postav nový
+Tábor není
+%s z %d %s: %d z %d
+klád
+%s: %d z %d
+Jídlo
+%s: hotovo. %s
+%s: na %s není materiál%s. Přines ho nebo nech vytěžit
+, potřeba: 
+%s: udělali jsme do zásoby %s
+\nPrázdno, tábor odešel
+Vzít
+Vložit
+K vodě je víc než sedmdesát metrů: skluz se staví u břehu
+%s: skluz je hotový, polož na něj kýl
+Člunů je potřeba %d, máme %d. Rozbíjíme tábor a stavíme
+Nejdřív sbalte tábor
+Poblízku není voda: veď nás k řece nebo k moři
+Plujeme za tebou na člunech: %d
+%s: čluny jsou hotové, %d. Sbal tábor a veď
+%s: člun je hotový
+%s: jsme na břehu. Co poručíš?
+Poblízku není loď
+Není komu velet: najmi posádku ve vesnicích
+Nejdřív všichni na palubu
+Je potřeba kormidelník: postav někoho ke kolu nebo tam jdi sám
+Plnou vpřed! Vytahujeme všechny plachty
+Pomalu vpřed! Neseme polovinu plachet
+Zastavujeme, svinujeme plachty
+Držíme kurz! Rovně, dokud neřekneš jinak
+Nový kurz: plujeme tam, kam se díváš
+Ostře vlevo!
+Ostře vpravo!
+Pohov. Všichni na místa
+Chce to odpočinek: lidé ještě popadají dech
+Všichni na palubu! K plachtám a pumpám
+K dělům! Nabíjíme
+Dlouhá plavba zrušena
+Stojíme na kotvě
+Kotva je nahoře
+Vytahujeme všechny plachty
+Zkracujeme, polovina plachet
+Svinujeme plachty
+Nechte práce
+Vystrojujeme stěžně. Materiál bereme z podpalubí
+Posádka už je na palubě
+Chystáme se vyplout: vezeme zásoby na člunech do podpalubí
+Chystáme se vyplout: nosíme zásoby na loď
+Balíme: nejdřív odvezeme zásoby na člunech, pak všichni na palubu. Poruč ještě jednou a necháme je tu a jdeme
+Nejdřív jděte na břeh a postavte skluz
+Málo rukou: takovou loď vytáhne asi %d lidí
+Vracíme se na člunech k lodi a vedeme ji ke skluzu. Počkáme na tebe na břehu
+Málo materiálu: nejdřív ho nachystáme, %s. Pak poruč znovu
+Ještě je potřeba: %s, %d
+Člun je sbitý a leží na palubě: spustíme ho, až půjdeme na břeh
+Člun se staví u vody: jdi ke břehu
+Člun je hotový, stojí u břehu
+Posádka už je na břehu
+Čluny jsou ještě na cestě
+Nejdřív zastav loď
+Břeh je daleko: přibliž se na méně než padesát metrů
+Na palubě nejsou čluny. Jsou potřeba prkna (24) a lana (2) v podpalubí, člun na jeřábu nebo břeh hned u boku
+Spouštíme čluny: %d%s. Na lodi: %s
+, z toho nové: %d
+nikdo
+hlídka, %d
+Všichni jsou na palubě
+Do člunů! Vracíme se na loď
+Poblízku není skluz: nech ho pro tuhle loď postavit
+Skluz je krátký, %d m: loď dlouhá %d m potřebuje delší
+Všechno je naložené
+Víc se nevejde
+jídla na den
+jídla na jeden oběd
+žádné jídlo
+trámy
+lana: %d
+plachtovina: %d
+prach na %d ran
+kameny na koule: %d
+málo dřeva do kuchyně
+%s, %s: zásoby docházejí. Zbývá: %s
+Podpalubí je plné: není místo na %s
+Loď už je na souši
+Ke skluzu se nedá: kolem je mělčina. Prohlub dno pod vodou
+Vedeme loď na skluz, obeplouváme mělčinu. Táhneme lany!
+%s: %s na návštěvu do vesnice %s
+někdo vyrazil
+lidé vyrazili
+%s: hosty z vesnice %s někdo urazil
+urazili hosty
+%s, %s do vesnice %s
+jde tam
+vrací se
+Už táhneme
+Není, kdo by táhl: lidé nejsou na břehu
+Poblízku není loďka %s
+na vodě
+na břehu
+Málo rukou: na tuhle loďku je potřeba %d, tady je %d
+Břeh je všude strmý, loďku nevytáhneme: doveď ji na pozvolné místo
+Břeh je moc strmý nebo daleko
+Poblízku není voda
+Uvazujeme lana. Táhneme loďku %s
+na břeh
+do vody
+Loďka je na břehu
+Loďka je na vodě
+přou se o les
+přou se o kámen a jíl
+%s a %s jsou teď nepřátelé: %s
+%s: nájezd! Jdou z vesnice %s
+%s dobyla %s
+%s se ubránila. %s žádá o mír
+%s odrazila nájezd
+%s, %s z vesnice %s
+bojovník
+bojovnice
+padl v boji
+Drn
+Uhelná sloj
+Měděná žíla
+Cínová žíla
+Železná žíla
+Zlatá žíla
+Orná půda
+Skalní podloží
+Ztvrdlá zem
+Krystaly
+Slézt
+Odložit
+Dívat se
+Otevřít mapu
+Číst
+Pytel s věcmi
+Sednout si
+Lehnout si
+Odpočíváš
+Ležíš
+Vyspat se
+Přivázat lano
+Teď zamiř na druhý konec: bok, palubu nebo ráhno
+Natáhnout sem
+Namíchat barvu
+Štětec: barva %s, vystačí na %d
+Štětec bez barvy
+Vypít
+Sníst
+Obvázat
+Zhasnout
+Zapálit
+Napít se
+Měch na vodu: %d ze 4
+Obléct
+Bolí tě břicho: jídlo bylo syrové nebo zkažené
+Mořská voda
+Sladká voda
+Nabrat
+Naplnit
+Voda z bažiny je špatná: radši ji převař
+Slaná! Je po ní jen hůř
+Sebrat
+Pařez
+Vykopat
+Podpálit
+Kácet
+Řezat
+Utrhnout
+Bouchat
+Ulomit větev
+Sloupnout kůru
+: je potřeba sekera
+Štípat
+Odštípnout úlomek
+: je potřeba krumpáč nebo jiný balvan
+Useknout
+Ulomit
+popíchán kaktusem
+Nalámat smrkové větve
+Nalámat větve
+Moc těžké: něco odlož
+Uvolni místo na opasku: balvan se nosí v rukou
+Kus v ruce: 
+Balvan v rukou
+Rozbít
+Tvůj balvan taky praskl
+Hodit
+Velký kus: %s
+Kus skály: rozbij ho krumpáčem
+Připevnit lanem
+: zvedni jeřábem
+Svázat klády: %d
+ %s m
+Přeseknout
+Rozříznout
+Oloupat
+Otesat
+, %s m
+: šířka %s, výška %s m
+, výška %s m
+Sebrat vše
+Vyrobit z hromady
+Batoh je plný
+Svazek: %d %s
+kláda
+, ve vleku
+Pustit
+Táhnout za sebou
+Vylézt na klády
+Bez pádla můžeš jen sedět: vyrob si ho nebo se odstrkuj klackem
+Rozvázat
+Jsou potřeba dva klíny
+Klíny není čím zatlouct: je potřeba kladivo nebo kámen
+Zasít
+. Seje se do země zorané motykou
+Zasadit strom
+Zasadit hájek
+Zasazeno stromů: %d. Vyrostou za čtyři dny
+Zorat
+Vylít
+Nasypat
+Postavit ohniště
+Natrhat trávu
+Sekat trávu
+Zalito: %d %s
+záhon
+záhony
+záhonů
+%s ve skále%s
+, velký kus
+Vyrazit
+: hlouběji to nejde
+: krumpáč je moc měkký
+: potřeba: 
+krumpáč
+lopata
+Kopat
+Tesat
+: zralé
+Sklidit
+%s: vyrostlo na %d%%, %s
+půda je vlhká
+je čas zalít
+usychá!
+, je zima
+Ohniště
+: žhavé uhlíky, žár %d°, ještě %s
+: žár %d°, palivo na %s
+, uzavřeno z %d%%
+: dřevo je složené, stačí zapálit
+: není dřevo
+: hotovo, za chvíli shoří!
+: hotovo
+, málo žáru (potřeba %d°)
+, oblož oheň kameny
+\nKotlík: 
+%s, porcí: %d
+prázdno, nalij vodu
+vaří se: 
+voda
+\nCelý úlovek se peče na rožni: postav ho nad oheň
+\nNejdřív stáhni kůži nebo oškubej: polož úlovek na zem
+\nNa rožeň moc velké: rozporcuj to
+\nRožeň je obsazený
+Napíchnout na rožeň
+Hotovo, kusů: %d
+Úlovek na rožni
+Jíst z rožně
+Uříznout kus
+Sníst rovnou z ohně
+Nalít do misky
+. Je potřeba miska
+Nalít do kotlíku
+Do kotlíku
+Zalít vodou
+Péct
+Do ohně
+\nPotřeba: 
+Postavit
+Třít klacky
+Vykřesat jiskru
+Zapálit klacek
+Zapálit pochodeň
+Přidat
+Přiložit dřevo
+Rozdmýchat
+Uhasit
+Rozebrat
+%d min
+%d s
+Oheň hoří
+Dřevo je mokré: lepší pod střechou
+, přibité
+Smýt barvu
+Vyrazit podpěru
+Přivázáno: %s, %d kg
+Mříž poklopu: těžká, sundává se jeřábem
+Zarovnat konec
+\nZkrátit ve výšce %s m%s
+Zkrátit
+\nČouhá přes sousedy o %s cm
+Uříznout zarovno
+Vyměnit
+Proříznout
+Rozbít...
+Opravdu rozebrat?
+Přibít
+Není čím zatlouct hřebíky
+Sednout a řídit
+Natřít pryskyřicí
+Opravdu sundat?
+Vlézt dovnitř
+Vnitřní obšívka
+Úpony
+Žebřík
+Zátěž
+\nTvar: %s
+Jiný tvar
+Tvar: %s. %s
+Člunu kulaté dno, velké lodi ploché
+Víc nákladu, pomalejší
+Rychlejší, míň místa
+Boky se sklánějí dovnitř: břichaté podpalubí a úzká paluba
+Nízký bok, kulaté dno, rovná záď: na veslování
+Vesla
+K veslům
+Dveře příďové nástavby
+Vystrojit stěžeň
+Stěžeň\nPoblízku: klád %d, plachtoviny %d, lan %d
+Vést tyče ke kormidlu
+Vést lana ke kormidlu
+. Jsou potřeba 4 lana, nebo 3 trubky a ozubené kolo
+Na kýlu drží celá loď: dílů %d. Opravdu sundat? Stiskni ještě jednou
+Na žebru drží obšívka: prken %d. Opravdu sundat? Stiskni ještě jednou
+Položit na stůl
+%s: hostitelé mají z jídla radost. Lidé odsud s tebou půjdou raději
+Stůl posádky: oběd pro %d
+Pracovat
+Jít spát
+: došel olej
+Doplnit
+Prázdná cedule
+Napsat
+Ke kolu
+Zakotvit
+Nasypat krmivo
+krmivo je
+prázdno, dej sem jídlo nebo trávu
+Studna: není pod ní voda. Postav ji nad jámu vykopanou až k vodě
+Naplnit kbelík
+Naplnit misku
+Napít se z kbelíku
+: voda je moc hluboko
+Vzít med
+poštípán včelami
+Včely štípou: s pochodní se uklidní
+: med se ještě sbírá
+Vystřelit
+Nabít
+: jsou potřeba 2 prachy a kámen
+\nStojí na skluzu: vyraz podpěry, je jich %d
+Spustit
+. Staví se na oheň nebo ohniště
+Otočit
+: je potřeba loď s kýlem
+Položit: 
+cihla
+nepálená cihla
+kámen
+led
+Obšít
+Položit palubu
+Vyříznout střílnu
+Přehodit
+Ucpat
+Uložit
+Zavěsit
+Připojit
+Celý pás
+Celé pole
+Stěna: %s
+Otvor pro dveře: %s
+ano
+\nSpotřeba prken: %d, klínů: %d
+Zarovnaně
+Volně
+Sklon %d°
+Sklon
+Pomocník
+Podle sousedů
+Klínů: %d, spotřeba %d
+Klíny nejsou, spotřeba hřebíků: %d
+Potřebné klíny: %d
+Potřebné klíny: %d. Nůž jich z klacku nařeže šest
+Režim: 
+Klíny došly: nařež je nožem z klacku
+Málo prken
+Otvor %s × %s m
+Vsadit
+Promluvit
+Zavolat
+Hodit kopí
+. Voda v podpalubí: %d %s
+kbelík
+kbelíky
+kbelíků
+Vylévat vodu
+Vylévat měchem
+Vylévat miskou
+Vytřít hadrem
+Vor ze svazku: %d %s
+Zpět na svazek
+Strčit do vody
+Změnit na stavbu
+Vytáhnout na skluz
+Nejsou šípy
+Střílet
+Je potřeba prach a kulky
+Nabíjím...
+Čekej na záběr
+Navinout
+Bere!
+Zasekni!
+Táhni, ale nepřetrhni vlasec
+Musíš hodit do vody
+Utekla: zasekávej rychleji
+Vlasec praskl
+Utekla: vlasec byl povolený
+Chyceno: 
+: rozbilo se
+zabil se pádem
+utopil se
+umrzl
+umřel hlady
+umřel žízní
+otrávil se
+shořel v lávě
+ dohořelo
+Strop se drolí: postav podpěru
+Strop praská! Uteč nebo ho podepři
+zasypán v dole
+rozdrcen
+zastřelen
+Batoh
+Řemeslo
+Jak na to
+V ruce
+Oheň
+Na sobě
+Hlava
+Tělo
+Nohy
+Kapsy
+Srovnat
+Opasek a levá ruka
+Věc
+Klepni na věc a dozvíš se víc. Přetahuj prstem: na opasek, ať je po ruce, do levé ruky pochodeň nebo lucernu.
+%s kg%s
+ (%d ks)
+Do ruky
+Rozdělit
+Odložit
+Odložit vše
+Vše
+Nářadí
+Stavba
+Domov
+Výbava
+Suroviny
+Stroje
+Zatím nic: nasbírej klacky, kameny a trávu
+Co vyrobit
+Jasné jde vyrobit hned. U ostatního uvidíš, co chybí. Nové věci se odemknou, když najdeš nové suroviny.
+Na pracovním stole, rychle
+V ruce. Na pracovním stole třikrát rychleji
+%s. Máš: %d
+Nářadí: 
+sekera
+pila
+nůž
+kladivo
+Vedle hořícího ohně
+Je potřeba mořská voda
+Vyrobit
+Vyrábím...
+Vyrobit: 
+Svázat: 
+Zemřel jsi
+. Batoh zůstal na místě smrti, opasek máš u sebe.
+Probrat se
+Značka
+potopeno
+pytel
+%d m
+Namočit štětec
+%s: není
+Vyber barvu. Tráva dává žluté, olivové a ryšavé, popel a uhlí šedé a černé
+Barva %s, vystačí na %d částí
+Semínko: %d
+Pokračovat
+Uložit
+Svět uložen
+Měření rychlosti
+Uložit a skončit
+Lanoví stěžně
+Vše, na co je materiál
+Poblízku a v batohu: klád %d, plachtoviny %d, lan %d, prken %d. Když něco chybí, slož materiál ke stěžni
+Hotovo: %d
+%s %d z %d
+Postaveno: %d
+Málo materiálu
+Kvalita
+Lehká
+Střední
+Krásná
+Ostrost
+Sama
+Tráva
+Ne
+Málo
+Hustě
+Snímky
+Stíny
+Ano
+Obrysy
+Údaje ve hře
+Rady
+Klepnutí na svět
+Nic
+Akce
+Citlivost
+Zvuky
+Hudba
+Posádka lodi
+Eskadra
+%s. Lidí %d, na plnou rychlost je potřeba %d. %s
+. Chystají: %s
+. Důl: %s
+Zatím tu nikdo není. Pomoz vesnici a promluv s lidmi: můžeš je pozvat do skupiny nebo do posádky, i když loď ještě není.
+Všem
+kapitán
+stráž na lodi
+funkce
+řemeslo
+Kapitánem lodi %d m
+Volné lodě poblízku
+Na „%s“
+%s přechází na „%s“: %s
+Přesunout
+Do skupiny na souši
+Na loď, do posádky
+%s je teď %s
+ve skupině
+v posádce, %s
+Propustit
+Rychlost
+Plnou vpřed
+Pomalu vpřed
+Zastavit
+Kurz
+Držet kurz
+Kurz, kam se dívám
+Ostře vlevo
+Ostře vpravo
+Čluny
+Sbít člun
+Spustit čluny, na břeh
+Na místa
+Všichni na palubu
+Vystrojit stěžně
+Všechny
+Polovina
+Náklad mezi loděmi, člunem
+Odvézt na jinou loď...
+Přivézt z jiné lodi...
+Boj
+Pohov
+K dělům
+Pal!
+Vlajková loď je ta, na které jsi: „%s“
+„%s“: %d lidí, %s
+loď není
+Šik
+V zástupu
+V klínu
+Spustit nebo zvednout kotvu
+Rozkazy
+Všichni na břeh
+Všichni na palubu
+Salva eskadry: %d
+Na tomhle boku nejsou nabitá děla
+Odkud přivézt
+Kam odvézt
+V podpalubí „%s“ je prázdno
+%s, je tu %d
+Pochod
+Za mnou pěšky
+Čekat tady
+Na člunech v zástupu
+Na člunech v klínu
+Tábor
+Postavit tady
+Sbalit tábor
+Balíme tábor, jdeme za tebou
+Stavíme tábor: oheň, chýše, lehátka
+Každý po svém řemesle
+Hlídat
+Chystat a skládat tady
+Materiál...
+Z klád...
+Sázet les
+Důl
+Těžit rudu...
+Stavět
+Dům tady
+Skluz...
+Kýl pro loď...
+Loďka
+Postavit člun
+Vytáhnout na břeh
+Spustit na vodu
+Trup na skluzu
+Žebra
+Oškrábat dno
+Zásoby
+Vzít si
+Dát z batohu
+Chystat se vyplout
+Loď na skluz
+Loď na kotvě
+Složí to tam, kam se díváš. Tenhle materiál používáš sám, když stojíš poblízku.
+Nachystat %d
+%s: chystáme, skládáme sem. %s
+Lidé najdou nejbližší žílu, prokopou k ní šikmou chodbu a dají podpěry. Hlína půjde na haldu u vchodu, kámen a ruda vedle. Hledej radši u skal: železo je hlouběji než sedm metrů, zlato hlouběji než dvacet.
+Teď: 
+Opustit důl
+Důl je opuštěný, podpěry stojí
+Kolik rudy
+Co hledat
+Dřevo
+Kámen, hlína
+Látka, lanoví
+Jídlo, zbraně, nádoby
+Barvy
+Z kolika klád
+Kolik kusů
+%s: chystáme. %s
+Kýl %s m
+Žebra, šířka %s m
+Stěžně %s m
+Ráhna %s m
+Šalupa, 7 m
+Kutr, 10 m
+Keč, 13 m
+Briga, 17 m
+Galeona, 24 m
+Východoindická loď, 34 m
+Skluz pro loď
+Položit kýl před sebe
+
+
+
+
+
+
+
+
+
+
+Salva: %d
+Není dělostřelec
+Vzal sis, kolik se vešlo
+Suroviny a jídlo z batohu jsou teď v zásobách
+Zdraví
+Sytost
+Voda
+Síla
+Teplo
+%s z %d kg
+Vzduch %+d°
+, jsi nemocný
+, mrzneš: oheň, jídlo, kožich
+Dobré ráno
+Dobrý den
+Dobrý večer
+%s. Teď platíme daň vesnici %s. Je to těžké, ale žijeme.
+Nejsi tu vítaný. Řekni to rychle a jdi.
+! To je počasí. Pojď pod střechu, než zmokneš.
+, příteli! Bez tebe bychom toho tolik nepostavili.
+%s! Cizí k nám moc nechodí.
+%s. Práce je dost, ale popovídat si můžeme.
+%s! Máš-li co na výměnu, ukaž.
+%s! Vidíš, stavíme. Brzy tu bude víc místa.
+%s. Je podzim: chystáme jídlo a dřevo, dělej to taky.
+%s! Je zima. Bez kožichu daleko nedojdeš.
+Tvoje mince: %d, vesnice: %d
+Obchodovat
+Jak můžu pomoct?
+Naučit: %s
+Tak takhle se to dělá! Děkujeme, teď to taky svedeme. Vezmi si tohle na památku.
+Pozvat do posádky
+Pozvat do skupiny
+Doma mě čeká práce. Dej mé rodině %d mincí a jdu s tebou.
+Co je nového?
+Ahoj
+Potřebujeme: %s, %d ks. Zaplatíme %d %s. Teď máš %d.
+minci
+mince
+mincí
+Dát
+Zachránil jsi nás! Teď to půjde rychleji.
+Později
+Je tu ještě jedna vesnice, %s. Směr %s, asi %d metrů.
+Směr %s: tam začínají %s. Všechno je tam jiné.
+písky
+džungle
+hory
+studené pustiny
+Železo hledej hlouběji než měď: v tmavých žilách na skalách a v jeskyních.
+Hluboko pod zemí teče láva. Nechoď tam bez podpěr a vody.
+Uhlí a kámen kolem ohně a pec roztaví i železo.
+Vlci se bojí ohně. Drž v ruce pochodeň.
+Trup se natírá pryskyřicí a přibíjí hřebíky, jinak ho první bouře rozebere na prkna.
+Před bouří se setmí a zvedne vítr. Lepší je počkat u břehu.
+Maso nevydrží, ale uzené a solené přečká celou zimu.
+sever
+severovýchod
+východ
+jihovýchod
+jih
+jihozápad
+západ
+severozápad
+Koupit
+Prodat
+Málo mincí. Přines něco na výměnu.
+Mince nám došly. Přijď zítra.
+Dnes nic
+V batohu není nic na prodej
+Něco napiš
+Hotovo
+Rozhlédni se: jezdi prstem po pravé půlce obrazovky
+Jdi: levý prst tě pohybuje. Zatlač až na doraz a poběžíš
+Nasbírej 3 klacky: leží v trávě, nebo ulom větev ze stromu
+Seber kámen a pazourek: šedé oblázky a ostré úlomky
+Natrhej holýma rukama trávu, 8 vláken. Zamiř na trávu a drž tlačítko
+Otevři batoh, záložku „Řemeslo“, a upleť lano
+Teď vyrob kamennou sekeru: klacek, kámen a lano
+Vezmi sekeru do ruky, jdi ke stromu a drž „Kácet“
+Poraz strom a seber dřevo. Ustup, až zapraská
+Vezmi dřevo do ruky a postav na zemi ohniště
+Vezmi klacek a drž „Třít klacky“, dokud nechytne. Nebo vykřesej jiskru pazourkem a pyritem
+Najdi jídlo: bobule, houby, jablka, divokou zeleninu
+Polož jídlo na oheň. Hlídej ho: hotové shoří, když ho nesundáš
+Vyrob pracovní stůl: kláda, 4 klacky a 2 lana. Jednoduché věci jdou i v ruce, ale na něm třikrát rychleji
+Stavět je snadné: vezmi kládu nebo prkno a polož je. Díly samy přiléhají k sousedům
+Výuka je u konce. Někde blízko je vesnice: vyrob na pracovním stole mapu a najdi ji
+První kroky
+Velké oranžové tlačítko dělá to nejvhodnější: díváš se se sekerou na strom, kácíš, na bobule, sbíráš. Drž ho a akce se opakuje. Ve sloupci vedle je všechno ostatní, co se tu dá dělat.
+Krátké klepnutí na svět vpravo dělá totéž.
+Klepni na hodiny a otevře se pauza s nastavením. Destička s batohem otevře batoh.
+Běh a přikrčení fungují, dokud držíš. Přikrčený se připlížíš ke zvířeti a nespadneš z okraje.
+V levé ruce bývá pochodeň nebo lucerna. Klepni na políčko s dlaní a prohodíš ji s tím, co máš v pravé.
+Oheň a pec
+Postav ohniště ze dřeva nebo z kamenů. Zapálíš je třením klacku, jiskrou (pazourek a pyrit nebo nůž) nebo pochodní.
+V dešti je dřevo mokré: postav přístřešek. Déšť hasí otevřený oheň.
+Žár roste, když oheň uzavřeš ze všech stran kamenem, cihlami nebo hlínou a necháš škvíru pro vzduch. Otevřený oheň dává asi 600°, uzavřená pec na uhlí až 1250°.
+Měď se taví při 850°, železo při 1050°, ocel při 1150° v uzavřené peci. Cihly a nádobí při 550°, sklo z písku při 950°. Měch přidá žár.
+Dřevo u ohniště doutná a vzplane. Hořící dům has kbelíkem vody.
+Maso, ryby a zelenina se nepečou hned. Nápis ukazuje, jak jsou daleko; hotové za půl minuty shoří, tak to sundej včas. Na rožeň se vejde víc.
+Trojnožka s kotlíkem: nalij vodu, hoď tam maso, rybu, zeleninu, zrní nebo bobule a čekej. Jídlo záleží na tom, co tam dáš. Nalévej do misky.
+Jídlo se kazí, v teple rychleji. Uď ho na sušáku u ohně nebo sol a zásoby vydrží do jara. Sůl zbude z mořské vody, když ji odpaříš na ohni.
+Po syrovém mase a shnilém jídle bolí břicho.
+Menší balvan zvedneš oběma rukama: odnes ho, polož, hoď. Jedním balvanem rozbiješ druhý, krumpáč k tomu není nutný.
+Hozený balvan srazí zvíře, prorazí lehkou stěnu a kutálí se z kopce. Do batohu se nevejde: změníš políčko a spadne na zem.
+Skálu rukama nevezmeš. Rozbije ji krumpáč, pomaleji i balvan.
+Strom padá od tebe, tak si vyber, z které strany kácet, a podívej se, co je za ním. Pod cizí kmen nelez.
+Ležící kládu můžeš kdekoli přeseknout, oloupat, otesat na trám a klíny rozštípat na prkna.
+Klíny se řežou nožem z klacků. Pila řeže rovněji a dá víc prken.
+Vezmi díl a zamiř, kam ho dát: přilne k sousednímu. „Poloha“ dá prkno naplocho, na hranu nebo nastojato, „Sklon“ je na střechu, „Otočit“ otáčí.
+„Pomocník“ sám vede stěnu, podlahu, střechu i bok: zamiř na poslední prkno a drž tlačítko, řada jde dál. Na sloupy, krokve a žebra přijdou prkna napříč. „Podle sousedů“ jen přiloží, „Volně“ je, jak chceš.
+Každý díl má váhu a pevnost. Dlouhé pole bez podpěry se prohne, zapraská a spadne: stav sloupy. Zboříš dolní stěnu a spadne vše, co držela.
+Klády ve srubu se zakusují do kříže: stav stěny střídavě.
+Kámen a cihla unesou hodně, ale trám z nich neuděláš. U dřeva je to naopak.
+Hřebíky udělají spoj čtyřikrát pevnější.
+Čouhající konec usekni sekerou: „Uříznout zarovno“ vede řez podle sousední klády. Zkažená kláda se mění přímo ve stěně: vezmi novou a stiskni „Vyměnit“.
+Okna a dveře
+Ve srubu prořezávej sekerou nebo pilou: každou kládu na dvou místech a prostředek vyraz. Otvor může být jakýkoli, třeba i křivý.
+Z cihel a kamene vyrážej po jednom krumpáčem, nebo tam rovnou nech mezeru.
+Vezmi okno, okenice nebo dveře, zamiř dovnitř otvoru a stiskni „Vsadit“: rám přesně přijme jeho tvar. Otvor jen musí být uzavřený ze všech stran.
+Sklo se taví z písku v uzavřené peci, okno se skládá na pracovním stole ze skla a prken.
+Měkkou zem bereš rukama a lopatou, skálu krumpáčem. Čím pevnější krumpáč, tím tvrdší skála: železo vezme kamenný, čedič železný.
+Vykopané jde do batohu, a když je to těžké, sype se na hromadu vedle. Hromadu udusáš skákáním, hlínu můžeš nasypat zpět.
+Široký strop bez podpěr se nejdřív drolí, pak praská a spadne. V hlíně jsou bezpečné dva metry, v kameni až sedm. Stav podpěry z klád až pod strop.
+Pod hladinou spodní vody se jáma naplní: tak se kope studna.
+Ruda a kov
+Měď a uhlí jsou mělko ve skalách, cín a železo hlouběji, zlato skoro na dně. U lávy je horko, ale i rudy je víc.
+Ruda sedí ve skále v hranatých kusech. Krumpáč vyrazí kus hned, a když ho obkopeš, vypadne sám. Velký kus je potřeba ještě rozbít.
+Rudu dávej rovnou do ohně a drž správný žár. Ingoty se kovou na kovadlině kladivem. První kovadlinu uděláš z mědi.
+Bronz jsou dva měděné ingoty a jeden cínový. Ocel je železo, které vydrželo v uzavřené peci na uhlí.
+Z hromady
+Naházej k sobě klády, klacky, prkna nebo kameny a zamiř na hromadu: uvidíš, co z ní bude. Čím větší hromada, tím větší věc. Hotové můžeš odnést a postavit, kam potřebuješ. Úhledně složený stoh je taky hromada.
+Z klád: kýl, žebro, stěžeň, ráhno, díl skluzu, paleta. Z klacků: kozy na chýši, kormidelní kolo, člunový jeřáb. Z kamenů: ohniště a pece. U jámy s vodou se z hromady kamení a dřeva stane studna.
+Chýše: dvě kozy, přes ně tyč, klacky jako kostra a pak větve s listím nebo smrkové. Bez kostry se větve propadnou. Dovnitř se leze.
+Pec přilehne ke zdi, když je v ní otvor široký jako topeniště. Komín sám dosáhne až ke střeše.
+Vor a loďka
+Svaž na břehu lanem až devět klád: takový svazek můžeš poslat po řece. Stoupni si na něj a pádluj nebo se odstrkuj klackem.
+Každá spojená dřevěná stavba plave, když drží vzduch. Loďka do pěti metrů se spouští rovnou z břehu, větší loď jen ze skluzu.
+Vezmi pádlo nebo lano, zamiř na trup a stiskni „Spustit“. Pak pádluj nebo dej plachtu.
+Rybařit jde ze břehu, mola, paluby i z loďky.
+Loděnice
+Klaď díly skluzu za sebou dolů k vodě a na ně kýl. Na kýl žebra: první určí šířku a výšku boku, ostatní se samy zužují k přídi a zádi. Prázdnou rukou na kýlu se vybírá příď: ostrá nebo plná.
+Obšívka jde v pásech od kýlu nahoru, „Celý pás“ položí celou řadu. Tlačítko „Režim“ přepíná: zvenku obšívka, dělová střílna, ozdobné prkno; zevnitř paluba, přepážka, přepážka s dveřmi, vnitřní obšívka.
+Sekerou se žebro zkrátí zarovno se sousedy. Trámy zpevňují bok a drží podlahu, sloupy nástavby stojí jen na žebrech.
+Stěžeň stojí na kýlu skrz paluby, na palubě drží slabě. Zamiř na samou příď a bude z něj čelen.
+Kormidelní kolo poslouchá, když je na zádi kormidlo a vede k němu převod: čtyři lana nebo železné tyče.
+Nástavby a ozdoby
+Mezi žebry na zádi a po bocích se staví balkony a galerie: režim „Balkon“ zvenku. Pole můžeš uzavřít stěnou, okny nebo dveřmi.
+Zkrať příďová žebra pod nástavbu a obšij schod: před ním vznikne plošina k čelenu.
+Obrubník uzavírá horní hranu boku, ozdobná prkna běží podél. Zábradlí je šest druhů, od lanového po soustružené.
+Spustit loď můžeš v kterékoli fázi, i s dírami: dostavíš ji na vodě, když stihneš vylévat.
+Slož u stěžně plachtovinu, lana a klády a zamiř na něj: ukáže se seznam, co jde postavit: ráhna v patrech, stěhové plachty, kosatky, zadní plachta, úpony, strážní koš, vlajka.
+Ráhno nese příčnou plachtu, vratiráhno podélnou. Ráhno potřebuje zdvih uprostřed a otěže na koncích, vratiráhno otěž. Lano se natahuje dvěma klepnutími: jeden konec, druhý konec.
+Stěh je lano od čelenu ke stěžni. Váže se na něj kosatka. Pod čelen můžeš zavěsit ještě jedno ráhno.
+Úpony se pletou z lana u stěžně: leze se po nich a drží stěžeň v bouři. Nahoru přijde strážní koš.
+Kotvy a mělčiny
+Kamenná kotva udrží 14 tun, dřevěná 24, železná jakoukoli loď. Dávají se na bok, nejlépe blíž k přídi. Když je kotev málo, vítr loď odvleče.
+Velká loď potřebuje hloubku. Hlídka a nápis varují před mělčinou: je čas zatočit. Uvízl jsi? Potop se a kopej pod kýlem.
+Dno obrůstá mušlemi a rychlost klesá. Čistí se na suchu, na skluzu: nožem, sekerou, lopatou nebo krumpáčem.
+Voda v podpalubí
+Voda jde dírou a plní oddíl. Přepážka se zavřenými dveřmi ji zadrží, otevřená pustí dál. Loď s vodou klesá, naklání se a hůř poslouchá kormidlo.
+Vylévej kbelíkem, měchem, miskou nebo hadrem. Díru zavři prknem, rychleji pytlem s pískem. Jde to i pod vodou.
+Přeseknuté žebro prkna neudrží: tlak je vylomí. Kameny u kýlu jsou zátěž, jen na jedné straně loď nakloní.
+U skluzu vezmi lano, zamiř na trup a stiskni „Vytáhnout na skluz“: opravuj na suchu.
+Jeřáb a náklad
+Pověs kladku na ráhno, trám nebo sloup a na ni hák. Od kladky natáhni lano k další kladce nebo rovnou k palubě: za ten konec se táhne. Každá kladka přidá 260 kg.
+Ráhno s hákem se otáčí i s nákladem. Spusť hák k paletě, sudu, dělu nebo loďce a stiskni „Zaháknout“.
+Na paletu se vejde 420 kg, do balíku 130. Na palubě se náklad přivazuje lanem, jinak na vlnách ujede.
+Mříž uzavírá poklop podpalubí. Je těžká: sundává ji a pokládá jeřáb.
+Zdvihadla a mechanismy
+Člunový jeřáb: hoď na hromadu 12 klacků a měj u sebe 3 lana. Postav ho na palubu k boku. Vytáhne člun z vody, zvedne ramena a postaví ho na palubu.
+Zdvihací plošina vozí lidi i náklad. S kládou v ruce ji zvýšíš až na 16 metrů.
+Mříž uzavírá bránu, padací most vede přes příkop. S prknem v ruce most prodloužíš.
+Lanovka: dva stožáry nejvýš 160 metrů od sebe a mezi nimi lano. Kabina veze člověka i náklad a dá se přivolat.
+Vrátek přitáhne zdaleka kládu, balvan nebo loďku: uvaž lano a toč.
+Štětec se dělá z klacku a vlákna. Vezmi ho do ruky a stiskni „Namíchat barvu“. Tráva a květy dávají žluté, olivové a ryšavé barvy, popel a uhlí šedé a černé, hlína a jíl hnědé, vápno bílou. Počítá se i to, co leží na hromadě vedle.
+Natírej jedno prkno, nohu zábradlí, lem střílny, všechny stejné části, celý díl, celou řadu nebo plachtu. Hadr barvu smyje.
+Oheň kolem
+Klacek zapálíš od ohniště a oheň můžeš nést dál. Hoří skoro všechno: strom, stoh, stěna, loď. Oheň přeskakuje na sousedy.
+Has kbelíkem. Déšť pomáhá a plachty chytají nejrychleji.
+Pomoz vesnici a promluv s lidmi: do skupiny můžeš pozvat až 8 lidí, do posádky až 24. Posádka se nabírá i bez lodi.
+Nepůjde každý. Ve velké vesnici je zájemců víc. Pomáhá dobré jméno a jídlo, které jim dáš doma na stůl.
+Tlačítko s obláčkem otevře rozkazy: všem najednou nebo jednomu. Řemeslo nebo funkci můžeš změnit, přebytečného propustit.
+„Postavit tábor“: lidé postaví chýše, oheň a lehátka, kuchař vaří, lovec loví. „Sbalit tábor“: půjdou za tebou ve skupině, pěšky nebo na člunech, v zástupu nebo v klínu.
+„Materiál“ a „Z klád“: klády, prkna, lana, kýl a žebra potřebné velikosti složí tam, kam se díváš. Z těch zásob bereš materiál, když stojíš poblízku.
+„Těžit rudu“: najdou nejbližší žílu, prokopou k ní šikmou chodbu s podpěrami, hlínu vysypou na haldu u vchodu, kámen a rudu složí vedle.
+Když je zásob hodně, lidé sami stlučou bedny, truhly a soudky, sešijí balíky a dají je k táboru. Zamiř na ně: uvidíš, co je uvnitř, a můžeš brát nebo vkládat.
+I barvy si můžeš objednat: štětec se namáčí do hrníčků s hotovou barvou.
+Lidé jedí, odpočívají a spí. Hladoví pracují hůř.
+Kormidelník drží kurz, námořníci vytahují plachty, kuchař vaří, tesař opravuje, dělostřelec nabíjí děla, hlídka první vidí zemi. Čím míň rukou, tím je všechno pomalejší.
+Na moři: plnou a pomalu vpřed, držet kurz, ostře vlevo a vpravo, kotva. „Všichni na palubu“ pošle všechny k plachtám a pumpám, ale dlouho to nevydrží.
+Proti větru se s plachtami plout nedá: kormidelník sám křižuje.
+„Na břeh“: čluny se spustí, čtvrtina posádky zůstane na stráži. Když čluny nejsou, sbijí jeden z 24 prken a 2 lan z podpalubí.
+Na skluz se loď dává z břehu: vystup, nech postavit dost dlouhý skluz a pak „Loď na skluz“. Posádka se vrátí na palubu, obepluje mělčinu a vytáhne ji lany.
+Posádka se sama zabydlí nad podpalubím: věší sítě mezi trámy, stele lehátka, stlouká stoly a jí z misek. Na stůl jsou potřeba prkna v podpalubí.
+Loď na kotvě: zásoby z tábora se vozí na člunech, zvedají se i s nimi a ukládají do podpalubí. Přebytek odvezou sami, zbytek, až poručíš nakládat nebo všem na palubu.
+Když dochází jídlo, palivo, klády, trámy, prkna, klacky, lana nebo prach, posádka tě včas varuje.
+Člun se staví jako loď: na krátkém kýlu vyber tvar „člun“, stav žebra, obšívej. Uvnitř prkna v režimu „Lavice“ dají sedátka, krátká kláda v režimu „Havlinky“ havlinky, do nich se dávají vesla.
+Kteroukoli svou loďku zvedni na palubu nebo na jeřáb: posádka s ní bude jezdit na břeh.
+Skupina nebo posádka vytáhne loďku lany na břeh nebo ji stáhne do vody.
+Místnost s postelí, kde ses vyspal, je tvoje kajuta. Kapitán eskadry si bere postel na své lodi. Námořníci do kajut nechodí a náklad tam nedávají.
+Náklad v podpalubí staví námořníci v řadách podél boků a přivazují lany, průchod a dveře nechávají volné.
+Zásoby drž v podpalubí: jídlo, prkna, lana, prach. Kuchyně z kamene, hlíny nebo železa nakrmí celou posádku.
+Máš druhou loď? Jmenuj kapitána: vyber někoho z posádky, když stojíš u lodi. Pak tam přesuň lidi.
+V záložce „Eskadra“ jdou rozkazy všem. Šik je zástup nebo klín, vlajková je loď, na které jsi. Lodě samy drží odstup.
+„Odvézt“ a „Přivézt“: eskadra zastaví, námořníci převezou náklad člunem a všichni plují dál.
+Otevřené moře
+Pevniny, ostrovy a průlivy oddělují moře. Když břeh zmizí z dohledu, poruč „Dlouhá plavba“: dny půjdou rychleji, dokud se neukáže země, plachta nebo nezačne bouře.
+Na obchodníka můžeš zavolat: zastaví a začne obchod. Piráti pod černou vlajkou doženou, střílejí a berou náklad. Ubraň se a jejich zboží vyplave.
+Delfíni a kosatky plavou vedle lodi, velryby stříkají vodu. Jsou klidní, dokud je nezraníš. Žralok je nebezpečný tomu, kdo je ve vodě.
+Na vzdálených ostrovech žijí ostrované. Zpočátku toho moc neumějí, ale dívají se na tebe a učí se.
+Vůz
+Podlaha a čtyři kola už jsou vůz. Přiveď ochočeného koně nebo krávu, vezmi dvě lana a stiskni „Zapřáhnout“. Až čtyři, po párech.
+Sedni si a řiď. Vůz veze palety, balíky a klády, náklad přivaž lanem.
+Zvířata
+Plíž se přikrčený. Jelen slyší běh zdaleka. V noci jsou vlci a tygři smělejší, ale bojí se ohně.
+Z úlovku se nožem stáhne kůže a pak se porcuje. Nenechávej ho dlouho: maso se kazí.
+Krm z ruky: krávu, ovci a kozu trávou a zrním, koně jablky a mrkví, vlka masem. Ochočená můžeš dojit, stříhat, množit po párech a jezdit na nich se sedlem.
+Ryby se chytají prutem za svítání a soumraku, loví se i kopím a šípem.
+Zahrada
+Zorej zem motykou, zasej semena, zalévej kbelíkem. Déšť zalije sám. V zimě nic neroste.
+Semena najdeš při orání a sečení trávy, prodávají je i ve vesnicích.
+Strašák je hezký, ale plot zachrání záhony před tím, že přes ně sám proběhneš.
+Počasí a roční období
+Den trvá dvacet minut, roční období sedm dní. V zimě je chladno: chce to oheň, teplé jídlo, kožich a střechu nad hlavou.
+Mokrý mrzneš rychleji. V poušti víc piješ, pomáhá klobouk.
+Lehni si v noci do postele a ráno se probudíš. Tam se probereš i po smrti.
+Vesnice
+Přines klády, prkna nebo kámen a nech je u vesnice: lidé z nich postaví dům mimo pořadí. Když jsou volné domy, lidí přibývá rychleji. Dům, který postavíš ty, se nepočítá: staví si vlastní.
+Vesničané stavějí, obchodují a učí se. Pomáhej jim: za prosby platí a vesnice roste rychleji.
+Ukaž jim v ruce, co neumějí, cihlu, sklo, železo, kormidelní kolo, a nauč je to. Sami taky odkoukávají, když stavíš poblízku.
+Udeříš vesničana a on si to zapamatuje. Když se nedíváš, on nebo jeho rodina ti nasekne stěnu, rozbije zdivo nebo prorazí bok. Přistihni ho, dožeň a usmiř se jídlem nebo mincemi.
+Vesnice se navštěvují, hádají o les a kámen a podnikají nájezdy. Můžeš se postavit na kteroukoli stranu. Vítěz si podrobí sousedy.
+Z velké vesnice bude město, až sám zvládneš několik řemesel: dřív než ty vesničané neumějí nic.
+Dávají se do havlinek člunu. Jeden pár, jeden veslař.
+Tři mušle dají vápno, z šesti je náhrdelník.
+Vesničané je rádi berou na výměnu.
+Věší se mezi dva trámy v podpalubí, mezi sloupy nebo stromy.
+Na náklad, do 240 kg. Přivazuje se k palubě lanem.
+Na nářadí a výbavu, do 180 kg.
+Na jídlo a pryskyřici, do 160 kg.
+Udrží 14 tun. Dává se na bok, nejlépe blíž k přídi.
+Dubová s kamenným závažím, udrží 24 tun.
+Staví se na palubu k boku, vytahuje člun z vody.
+Přitahuje lanem klády, balvany a loďky.
+Zvedá lidi i náklad. Dá se zvýšit.
+Staví se do otvoru ve zdi.
+Vede přes příkop nebo potok. Prodlužuje se prkny.
+Jsou potřeba dva stožáry a lana mezi nimi.
+Pec na loď. Kuchař na ní vaří ze zásob v balících.
+Pec na loď, nejúspornější na dřevo.
+Násada, palivo, podpěra. Třením o dřevo se rozdělává oheň.
+Na sekeru, ohniště a zdivo. Dají se jím i zatloukat klíny.
+Ostrý. S pyritem dá jiskru a hodí se na porcování.
+Udeř pazourkem a létají jiskry.
+Je z něj lano, sláma a papír. Dobře se jím zapaluje.
+Váže nářadí, stroje a lanoví.
+Lepí, utěsní loďky, hoří v pochodni.
+Dřevěný hřebík: drží kládu na kládě a prkno na stěně. Dva klíny a kladivo rozštípnou kládu na prkna.
+Tvaruj cihly, nádobí a tašky a vypal je v ohni.
+Hoří žhavěji než dřevo. Vzniká ze dřeva v uzavřené peci.
+Nejžhavější palivo: taví se s ním železo.
+Malta na pevné zdivo.
+Kamenné ohniště: hoří déle, u dřeva je bezpečnější.
+Staví se nad oheň: šest kusů najednou.
+Kotlík nad ohněm: polévky, kaše, marmeláda, čaj.
+Rozdmýchá oheň: víc žáru.
+Na nošení vody, dojení a vylévání podpalubí.
+Čtyři doušky vody s sebou.
+S ní jsou na mapě vidět okolní vesnice, kde jsi ještě nebyl.
+Dokud ho máš u sebe, je střelka vidět vedle hodin.
+Prázdné stránky: piš, co chceš.
+Na koukání do dálky.
+Dává se na ochočeného koně nebo velblouda.
+Změní stavbu na loď nebo vůz.
+Chytá vítr. Dej ji vysoko a blízko středu.
+Jsou potřeba čtyři, v rozích.
+Věší se na ráhno, trám nebo sloup. Každá kladka v řetězu přidá sílu.
+Chytí náklad. Věší se na kladku.
+Slož na ni náklad a zvedej jeřábem.
+Pytel na náklad.
+Uzavírá poklop podpalubí.
+Klaď díly za sebou až k vodě, navrch kýl.
+Plošina na stěžni: je vidět daleko.
+Vezmi do ruky a namíchej barvu.
+Vysává vodu a smývá barvu.
+Rychle ucpe díru.
+Věší se na bok: leze se po něm z vody.
+Věší se na záď. Spoj ho převodem s kormidelním kolem.
+Páteř lodi. Polož ho u vody.
+Stojí na kýlu a drží obšívku.
+Stojí na kýlu. Na samé přídi z něj bude čelen.
+Zdobí příď lodi.
+Nabíjí se prachem a kamenem.
+Zamiř do otvoru a vsaď: rám přijme jeho tvar.
+Zamiř do otvoru vysokého aspoň metr a půl.
+Uzavřou otvor jakéhokoli tvaru.
+Přibíjej díly: drží čtyřikrát pevněji.
+Dej krmivo pro dobytek.
+Jednou za pár dní dá med a vosk.
+Spánek do rána a místo, kde se probereš.
+Prosté lůžko.
+Kove se na ní kov. Je potřeba kladivo.
+Nit, látka, oblečení.
+Kůže, uzení, solení, sýr.
+Mouka ze zrní.
+Na něm se dřevěné věci dělají třikrát rychleji a složité jen na něm.
+Léčí rány i nemoc.
+Zastaví krvácení.
+Berou je ve vesnicích.
+Do muškety a děla.
+Svítí a plaší vlky. Ve vodě zhasne.
+Svítí dlouho a nevadí jí déšť.
+Postav ho ke stěně a lez.
+Napiš, co chceš.
+Na srub, vor, podpěry. Na zemi ji můžeš přeseknout, otesat, rozštípnout.
+Podlaha, obšívka, nábytek.
+Trámy a sloupy.
+Lehká střecha. Snadno hoří.
+Těžká střecha: dávej trámy hustěji. Nehoří.
+Tesaný kámen: rovná pevná stěna.
+Zdí se po jedné. Oblož oheň a máš pec.
+Hlína se slámou: levné, ale slabší než cihla.
+Postav na zem: čerpá vodu z hloubky až 14 metrů.
+Je potřeba na smažení vajec.
+Stojí na zahradě.
+Udrží jakoukoli loď. Dává se na bok.
+Pádluj nebo strč vor do vody.
+Hoď do vody a čekej.
+Vše, co zbylo.
+Teď je svět tvůj. Rady najdeš v záložce „Jak na to“
+Hotová barva. Vezmi štětec a namoč ho: vystačí na několik částí.
+Kácí stromy a stavby, otesává klády.
+Bere skálu a rudu, vyráží cihly.
+Rychle kope hlínu.
+Oře zem pro setí.
+Zatlouká klíny a hřebíky, rozebírá stavby beze ztrát.
+Stahuje kůži, řeže klíny, stříhá ovce.
+Řeže rovně: hodí se na okna.
+Dosáhne nejdál. Dobré proti vlkům.
+Seká trávu a sklízí úrodu.
+Stav: %d%%.
+Sytost +%d%s.
+, voda %+d
+Voda +%d.
+Syrové je nebezpečné: upeč to.
+Vydrží %s %s, teď: %s.
+den
+dny
+dní
+V ohni od %d° z toho bude: %s.
+Dá se zasít.
+Zasaď do země a vyroste strom.
+Teplo %+d.
+Chrání před horkem.
+Hoří %s.
+Hodí se do výroby.
+Postav, kam se ti hodí.
+Bouře vyplavila na břeh mušle, kameny a klacky
+rozdrcen stromem
+Lano vyklouzlo: svazek zůstal vzadu
+Zbytek neuneseš: je moc těžký
+Jaro
+Léto
+Podzim
+Zima
+%s, den %d, rok %d
+Kamenná sekera
+Měděná sekera
+Bronzová sekera
+Železná sekera
+Ocelová sekera
+Kamenný krumpáč
+Měděný krumpáč
+Bronzový krumpáč
+Železný krumpáč
+Ocelový krumpáč
+Kamenná lopata
+Měděná lopata
+Bronzová lopata
+Železná lopata
+Ocelová lopata
+Kamenná motyka
+Měděná motyka
+Bronzová motyka
+Železná motyka
+Ocelová motyka
+Kamenné kladivo
+Měděné kladivo
+Bronzové kladivo
+Železné kladivo
+Ocelové kladivo
+Kamenný nůž
+Měděný nůž
+Bronzový nůž
+Železný nůž
+Ocelový nůž
+Měděná pila
+Bronzová pila
+Železná pila
+Ocelová pila
+Kamenné kopí
+Měděné kopí
+Bronzové kopí
+Železné kopí
+Ocelové kopí
+Kamenný srp
+Měděný srp
+Bronzový srp
+Železný srp
+Ocelový srp
+Jazyk
+Jazyk se změní, až hru zavřeš a znovu otevřeš

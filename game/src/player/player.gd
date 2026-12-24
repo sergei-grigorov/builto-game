@@ -41,12 +41,18 @@ var vehicle: Vehicle = null  # чем управляем
 var deck: Vehicle = null  # на чём стоим
 var mount: Creature = null
 var climbing := false
+var _let_go := 0.0
 var turn_rate := Vector2.ZERO
+var rest := ""  # sit - сидит, lie - лежит
+var _tip := 0.0
 var home := Vector3.INF
 
 var _shape: CollisionShape3D
 var _cap: CapsuleShape3D
 var _crouch := 0.0
+var _crawl := 0.0  # ползком: в шалаш и под низкое
+var _crawl_t := 0.0
+var _low := false
 var _shake := 0.0
 var _vy_was := 0.0
 var _step := 0.0
@@ -113,6 +119,55 @@ func aim_by(d: Vector2) -> void:
 	turn_rate = turn_rate.lerp(d, 0.5)
 
 
+## Сесть или лечь: p - место на поверхности. Годится всё, что держит: земля, бревно, стул, кровать, палуба.
+func settle(how: String, p: Vector3) -> void:
+	rest = how
+	velocity = Vector3.ZERO
+	global_position = p
+	reset_physics_interpolation()
+	G.snd.ui("take", -10.0, 0.0, 0.7)
+	if how == "lie":
+		pitch = maxf(pitch, 0.25)  # лёжа смотрят вверх
+
+
+func stand_up() -> void:
+	if rest == "":
+		return
+	rest = ""
+	global_position.y += 0.12
+	if Camp.low_near(global_position):
+		# Из шалаша выползают.
+		want_crouch = true
+		_crouch = 1.0
+		_crawl = 1.0
+		_low = true
+		_cap.radius = 0.18
+		_cap.height = 0.58
+		_shape.position.y = 0.29
+	reset_physics_interpolation()
+
+
+func _supported() -> bool:
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), global_position - Vector3(0, 0.35, 0), G.SOLID | G.LAYER_LOOSE, [get_rid()])
+	q.hit_from_inside = true  # спинка стула и край кровати
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Отдых: силы возвращаются быстрее, а у огня и под крышей ещё и подлечивает. Шагнул или прыгнул - встал.
+func _resting(dt: float) -> void:
+	velocity = Vector3.ZERO
+	if stick.length() > 0.35 or want_jump:
+		want_jump = false
+		stand_up()
+		return
+	if deck == null and not _supported():
+		stand_up()  # опору выбили
+		return
+	energy = minf(100.0, energy + dt * (4.0 if rest == "sit" else 7.0))
+	if food > 25.0 and thirst > 25.0:
+		health = minf(100.0, health + dt * (0.25 if rest == "sit" else 0.45))
+
+
 func shake(k: float) -> void:
 	_shake = maxf(_shake, k)
 
@@ -121,12 +176,15 @@ func _process(dt: float) -> void:
 	turn_rate = turn_rate.lerp(Vector2.ZERO, 1.0 - exp(-dt * 8.0))
 	_shake = move_toward(_shake, 0.0, dt * 1.6)
 	var o := get_global_transform_interpolated().origin
-	var eye_want := 1.62 - _crouch * 0.72
+	var eye_want := 1.62 - _crouch * 0.72 - _crawl * 0.38
+	if rest != "":
+		eye_want = 0.80 if rest == "sit" else 0.30
 	_eye = lerpf(_eye, eye_want, 1.0 - exp(-dt * 12.0))
 	var sp := ground_speed()
 	_bob += dt * sp * 2.1
 	var bob := sin(_bob * 2.0) * clampf(sp / 6.0, 0, 1) * 0.022
-	var roll := 0.0
+	_tip = lerpf(_tip, 0.10 if rest == "lie" else 0.0, 1.0 - exp(-dt * 5.0))
+	var roll := _tip
 	var base_yaw := 0.0
 	var base := Basis.IDENTITY
 	if vehicle and is_instance_valid(vehicle):
@@ -139,7 +197,7 @@ func _process(dt: float) -> void:
 	elif deck and is_instance_valid(deck):
 		# На палубе видно, как качает.
 		var up := deck.global_basis.y
-		roll = up.dot(camera.global_basis.x) * -0.35
+		roll += up.dot(camera.global_basis.x) * -0.35
 	var b := base * Basis.from_euler(Vector3(pitch, yaw + base_yaw, 0)) * Basis(Vector3.BACK, roll)
 	if _shake > 0.0:
 		var q := Time.get_ticks_msec() * 0.03
@@ -165,7 +223,7 @@ func _physics_process(dt: float) -> void:
 		else:
 			global_position = (vehicle.global_transform * _seat).origin
 			velocity = vehicle.linear_velocity
-			vehicle.drive(stick, want_jump, want_crouch, dt)
+			vehicle.drive(stick, dt)
 		return
 	if mount:
 		if not is_instance_valid(mount) or mount.dead:
@@ -180,6 +238,9 @@ func _physics_process(dt: float) -> void:
 	if not G.terrain.loaded(global_position):
 		return
 	_ride_deck()
+	if rest != "":
+		_resting(dt)
+		return
 	_move(dt)
 	_unbury()
 	_roof_t -= dt
@@ -228,9 +289,15 @@ func _find_deck() -> void:
 func _move(dt: float) -> void:
 	var can_stand := true
 	if _crouch > 0.3 and not want_crouch:
-		can_stand = not test_move(global_transform, Vector3(0, 0.62, 0))
+		can_stand = not test_move(global_transform, Vector3(0, 1.72 - _cap.height, 0))
 	_crouch = move_toward(_crouch, 1.0 if want_crouch and not in_water or not can_stand else 0.0, dt * 6.0)
-	_cap.height = 1.76 - _crouch * 0.66
+	_crawl_t -= dt
+	if _crawl_t < 0.0:
+		_crawl_t = 0.25
+		_low = _crouch > 0.5 and Camp.low_near(global_position)
+	_crawl = move_toward(_crawl, 1.0 if _low and _crouch > 0.5 else 0.0, dt * 6.0)
+	_cap.radius = 0.30 - _crawl * 0.12
+	_cap.height = 1.76 - _crouch * 0.66 - _crawl * 0.52
 	_shape.position.y = _cap.height * 0.5
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
 	var s := Vector3(cos(yaw), 0, -sin(yaw))
@@ -240,26 +307,31 @@ func _move(dt: float) -> void:
 	var over := clampf((bag.weight() - Bag.COMFORT) / (Bag.LIMIT - Bag.COMFORT), 0.0, 1.0)
 	if acts.hand_id() == "boulder":
 		over = maxf(over, 0.5)
-	var run := want_run and energy > 3.0 and stick.y < -0.4 and _crouch < 0.3
+	var loaded := Hands.on_shoulder(bag.hand())
+	for c: Node in G.loose.get_children() if in_water else []:
+		if c is LooseItem and (c as LooseItem).towed:
+			over = maxf(over, 0.12)
+	if loaded:
+		over = maxf(over, 0.28)
+	var run := not loaded and want_run and energy > 3.0 and stick.y < -0.4 and _crouch < 0.3
 	var sp := (RUN if run else WALK) * (1.0 - over * 0.65)
 	sp = lerpf(sp, CROUCH, _crouch)
 	if food < 5.0 or thirst < 5.0:
 		sp *= 0.7
 	# Лестница.
 	climbing = false
-	var c := global_position + Vector3(0, 0.6, 0)
-	for id in G.build.structure.near(c, 0.75):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.item == "ladder" and G.flat(p.xf.origin - c).length() < 0.62:
-			climbing = true
-			break
-	if in_water:
+	_let_go -= dt
+	var grip := {}
+	if _let_go <= 0.0:
+		grip = Climb.find(global_position + Vector3(0, 0.9, 0), not is_on_floor() or deck != null)
+		# С земли или палубы - только если идём к опоре, иначе мимо неё не пройти.
+		if not grip.is_empty() and is_on_floor() and (dir.dot(-(grip.n as Vector3)) < 0.3 or grip.has("along")):
+			grip = {}
+	if not grip.is_empty():
+		climbing = true
+		_climb(grip, dir, s)
+	elif in_water:
 		_swim(dir, dt, over)
-	elif climbing and (dir.length() > 0.1 or not is_on_floor()):
-		var up := -stick.y * (1.0 if pitch > -0.5 else -1.0)
-		velocity = dir * 1.2 + Vector3(0, up * 2.4 if not want_jump else 2.6, 0)
-		if want_crouch:
-			velocity.y = -2.2
 	else:
 		var acc := 22.0 if is_on_floor() else 5.0
 		var ice := is_on_floor() and G.world.material(global_position - Vector3(0, 0.3, 0)) == 17
@@ -269,6 +341,9 @@ func _move(dt: float) -> void:
 		velocity.x = v.x
 		velocity.z = v.z
 		velocity.y -= G9 * dt
+		if G.terrain.magma and G.terrain.magma.visible and Magma.covers(global_position + Vector3(0, 0.3, 0)):
+			# В лаве вязнут, но выбраться можно.
+			velocity = Vector3(velocity.x, 0, velocity.z).limit_length(1.1) + Vector3(0, 1.4 if want_jump else maxf(velocity.y, -0.5), 0)
 		if is_on_floor() and want_jump and over < 0.95 and _crouch < 0.5:
 			velocity.y = JUMP * (1.0 - over * 0.3)
 			energy -= 1.5
@@ -284,7 +359,7 @@ func _move(dt: float) -> void:
 		if hit > 3.5:
 			_foot(2.0)
 		if hit > 11.5:
-			hurt((hit - 11.0) * 8.0, "разбился при падении")
+			hurt((hit - 11.0) * 8.0, Lang.t("разбился при падении"))
 			shake(0.8)
 		if hit > 3.0 and want_crouch == false:
 			acts.trample(global_position)
@@ -295,6 +370,40 @@ func _move(dt: float) -> void:
 			_foot(0.0)
 	if global_position.y < -90.0:
 		global_position.y = G.world.top(global_position.x, global_position.z) + 1.0
+
+
+## Лезем: вверх и вниз по опоре, вбок по сети или вдоль реи. Прыжок - отпустить.
+func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
+	var c := global_position + Vector3(0, 0.9, 0)
+	var n: Vector3 = g.n
+	var hold: Vector3 = (g.at as Vector3) + n * 0.34 - c
+	if want_jump:
+		want_jump = false
+		_let_go = 0.55
+		velocity = n * 2.2 + Vector3(0, 3.2, 0)
+		return
+	if g.has("along"):
+		var al: Vector3 = g.along
+		velocity = al * dir.dot(al) * 1.7 + hold * 6.0
+		if want_crouch:
+			_let_go = 0.4
+		return
+	var up := -stick.y * (1.0 if pitch > -0.6 else -1.0)
+	if want_crouch:
+		up = -1.0
+	velocity = (g.up as Vector3) * up * 2.3 + (hold - (g.up as Vector3) * hold.dot(g.up)) * 7.0
+	if g.get("net", false):
+		velocity += side * stick.x * 1.2
+	if float(g.t) > 0.94 and up > 0.2 and not g.get("net", false):
+		# Верх: переваливаемся через край.
+		velocity = Vector3(0, 2.6, 0) - n * 2.4
+	if float(g.t) < 0.04 and up < -0.2:
+		_let_go = 0.4
+	energy = maxf(0.0, energy - absf(up) * 0.02)
+	if g.has("v"):
+		if deck != g.v:
+			deck = g.v
+			_was_deck = deck.global_transform
 
 
 ## Кирпич и порог не должны останавливать: поднимаемся на ступень до полуметра.
@@ -364,7 +473,7 @@ func _water(dt: float) -> void:
 			G.snd.at("bubble", e, -10.0)
 		if air <= 0.0:
 			air = 0.0
-			hurt(9.0 * dt, "захлебнулся")
+			hurt(9.0 * dt, Lang.t("захлебнулся"))
 	else:
 		air = minf(100.0, air + dt * 28.0)
 
@@ -434,21 +543,23 @@ func _needs(dt: float) -> void:
 	var dry := 88.0 * (1.0 + clampf((hot - 28.0) / 12.0, 0.0, 1.8))
 	thirst = maxf(0.0, thirst - d * dry * work)
 	if warmth <= 0.0:
-		hurt(1.1 * dt, "замёрз")
+		hurt(1.1 * dt, Lang.t("замёрз"))
 	if food <= 0.0:
-		hurt(0.5 * dt, "умер от голода")
+		hurt(0.5 * dt, Lang.t("умер от голода"))
 	if thirst <= 0.0:
-		hurt(0.8 * dt, "умер от жажды")
+		hurt(0.8 * dt, Lang.t("умер от жажды"))
 	if ill > 0.0:
 		ill = maxf(0.0, ill - dt)
 		thirst = maxf(0.0, thirst - dt * 0.15)
 		if G.rng.randf() < dt * 0.05:
-			hurt(3.0, "отравился")
+			hurt(3.0, Lang.t("отравился"))
 	var lava := G.world.column(global_position.x, global_position.z) if global_position.y < -38.0 or top > 60.0 else {}
 	if not lava.is_empty():
 		var lv := maxf(-44.0, lava.lava)
 		if global_position.y < lv + 0.1:
-			hurt(60.0 * dt, "сгорел в лаве")
+			hurt(60.0 * dt, Lang.t("сгорел в лаве"))
+			Fx.burst(Vector3(global_position.x, lv + 0.2, global_position.z), Color("ffa030"), 10, 2.4, 0.06, 1.6)
+			G.snd.at("hiss", global_position, -4.0)
 	if not hands.busy and ground_speed() < 4.5 and not in_water:
 		energy = minf(100.0, energy + dt * (7.0 if food > 20.0 and thirst > 20.0 else 2.5))
 	if health < 100.0 and food > 40.0 and thirst > 40.0 and ill <= 0.0 and warmth > 20.0:
@@ -484,14 +595,19 @@ func _burn_lights(dt: float) -> void:
 		var d := Items.get_def(s.id)
 		if d.get("light", {}).get("flame", false) and (underwater or in_water or G.sky.rain > 0.5 and not G.sky.sheltered() and G.rng.randf() < 0.03):
 			s.lit = false
+			if s.id == "brand":
+				s.id = "stick"
+				s.erase("x")
+				s.erase("lit")
+				bag.touch()
 			G.snd.ui("hiss", -8.0)
 			hands.redraw()
 			continue
 		s.x = float(s.get("x", d.burn)) - dt
 		if s.x <= 0.0:
-			G.say(Items.title(s.id) + " догорел")
+			G.say(Items.title(s.id) + Lang.t(" догорел"))
 			s.lit = false
-			if s.id == "torch":
+			if s.id in ["torch", "brand"]:
 				if s == bag.left:
 					bag.left = {}
 				else:
@@ -515,6 +631,8 @@ func hurt(dmg: float, why: String) -> void:
 		if _hurt_say < Time.get_ticks_msec():
 			_hurt_say = Time.get_ticks_msec() + 500
 			G.snd.ui("hurt%d" % (1 + randi() % 2), -3.0)
+	if dmg > 2.0:
+		stand_up()
 	if asleep and dmg > 1.0:
 		asleep = false
 	if health <= 0.0:
@@ -524,6 +642,7 @@ func hurt(dmg: float, why: String) -> void:
 func _die(why: String) -> void:
 	health = 0.0
 	dead = true
+	rest = ""
 	leave_vehicle()
 	mount = null
 	# Вещи остаются на месте гибели в мешке.
@@ -540,6 +659,7 @@ func _die(why: String) -> void:
 
 
 func respawn() -> void:
+	rest = ""
 	var p: Vector3 = home if home != Vector3.INF else G.game.spawn
 	global_position = p + Vector3(0, 0.6, 0)
 	reset_physics_interpolation()
@@ -613,7 +733,7 @@ func check_roof(p: Vector3, dt: float) -> void:
 	if load < 1.0:
 		if _drip < Time.get_ticks_msec():
 			_drip = Time.get_ticks_msec() + 9000
-			G.say("Свод сыплется: поставь подпорку")
+			G.say(Lang.t("Свод сыплется: поставь подпорку"))
 			G.snd.at("pour1", at, -4.0)
 		return
 	_roof_load += dt * (0.4 + (load - 1.0) * 2.0)
@@ -621,12 +741,13 @@ func check_roof(p: Vector3, dt: float) -> void:
 	if _roof_load < 1.6:
 		if _drip < Time.get_ticks_msec():
 			_drip = Time.get_ticks_msec() + 5000
-			G.say("Свод трещит! Уходи или подопри", "bad")
+			G.say(Lang.t("Свод трещит! Уходи или подопри"), "bad")
 		return
 	_roof_load = 0.0
 	collapse(at, span, r.floor, r.mat)
 
 
+## Свод рухнул. Земля и песок сыплются кучей, а скала ломается на глыбы: они падают, катятся и лежат, пока не расколешь.
 func collapse(at: Vector3, span: float, floor_y: float, m: int) -> void:
 	var rr := clampf(span * 0.42, 0.9, 2.6)
 	G.snd.at("collapse", at, 6.0)
@@ -636,15 +757,46 @@ func collapse(at: Vector3, span: float, floor_y: float, m: int) -> void:
 	var vol := 0.0
 	for v: float in d.removed:
 		vol += v
-	var soft := BuiltoWorld.material_hardness(m) < 0.35
+	Fx.burst(at, BuiltoWorld.material_color(m), 40, 3.0, 0.10)
+	Fx.dust(Vector3(at.x, floor_y + 1.0, at.z), 3.0)
+	if BuiltoWorld.material_hardness(m) >= 0.35:
+		_boulders(at, rr, vol)
+		return
 	for i in 3:
 		var a := G.rng.randf() * TAU
-		var q := Vector3(at.x + cos(a) * rr * 0.4, floor_y + 0.3, at.z + sin(a) * rr * 0.4)
-		G.terrain.pour(q, minf(vol, 9.0) * 0.38, m if soft else 5)
-	Fx.dust(Vector3(at.x, floor_y + 1.0, at.z), 3.0)
-	Fx.burst(at, BuiltoWorld.material_color(m), 40, 3.0, 0.10)
+		G.terrain.pour(Vector3(at.x + cos(a) * rr * 0.4, floor_y + 0.3, at.z + sin(a) * rr * 0.4), minf(vol, 9.0) * 0.38, m)
+	# Горсть земли только пугает, засыпает по-настоящему большой обвал.
 	if G.flat(global_position - at).length() < rr and global_position.y < at.y:
-		hurt(42.0, "завалило в шахте")
+		crushed(minf(vol, 9.0) * 3.2)
+
+
+func _boulders(at: Vector3, rr: float, vol: float) -> void:
+	var left := vol * 0.55
+	var n := 0
+	while left > 0.03 and n < 9:
+		var s := clampf(pow(left / 0.11, 0.34) * G.rng.randf_range(0.45, 0.95), 0.55, 2.4)
+		left -= 0.11 * s * s * s
+		n += 1
+		var a := G.rng.randf() * TAU
+		var r := G.rng.randf() * maxf(0.1, rr - s * 0.35)
+		var p := at + Vector3(cos(a) * r, G.rng.randf_range(-0.1, 0.35) * rr, sin(a) * r)
+		G.tree.create_timer(G.rng.randf() * 0.5).timeout.connect(func() -> void:
+			if G.game:
+				var b := G.loose.spawn({"id": "boulder", "n": 1, "s": snappedf(s, 0.01)}, Transform3D(Basis.from_euler(Vector3(G.rng.randf(), G.rng.randf(), G.rng.randf()) * TAU), p), Vector3(0, -1.5, 0))
+				b.angular_velocity = Vector3(G.rng.randf_range(-2, 2), 0, G.rng.randf_range(-2, 2)))
+	for i in clampi(int(vol * 2.0), 2, 8):
+		G.loose.drop({"id": "stone", "n": 1}, at + Vector3(G.rng.randf_range(-0.5, 0.5) * rr, 0, G.rng.randf_range(-0.5, 0.5) * rr), Vector3(0, -1, 0))
+
+
+var _crush_t := 0
+
+
+## Придавило: глыбы бьют по очереди, а не все в одну долю секунды.
+func crushed(dmg: float) -> void:
+	if Time.get_ticks_msec() < _crush_t:
+		return
+	_crush_t = Time.get_ticks_msec() + 450
+	hurt(clampf(dmg, 2.0, 30.0), Lang.t("завалило в шахте") if deep > 1.0 else Lang.t("придавило"))
 
 
 func save() -> Dictionary:

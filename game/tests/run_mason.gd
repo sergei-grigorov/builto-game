@@ -19,6 +19,7 @@ func run(tt: Node, seed_v: int) -> void:
 	await t.sec(1.5)
 	# Доска на длинном узком ребре прямо на земле.
 	t.hold("plank", 20)
+	t.give("wedge", 60)
 	P.acts.pose = Mason.EDGE
 	await t.aim(t.ground(o.x, o.z))
 	print("    ", t.names())

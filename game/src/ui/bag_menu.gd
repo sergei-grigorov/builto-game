@@ -2,8 +2,8 @@ class_name BagMenu
 extends Control
 ## Рюкзак, ремесло, карта и подсказки - одно окно с вкладками.
 
-const TABS: Dictionary = {"bag": "Рюкзак", "craft": "Ремесло", "map": "Карта", "guide": "Как это делать"}
-const PLACE: Dictionary = {"": "В руках", "workbench": "Верстак", "loom": "Ткацкий станок", "rack": "Сушильня", "quern": "Жернова", "anvil": "Наковальня", "fire": "Огонь"}
+static var TABS: Dictionary = Lang.deep({"bag": "Рюкзак", "craft": "Ремесло", "map": "Карта", "guide": "Как это делать"})
+static var PLACE: Dictionary = Lang.deep({"": "В руках", "workbench": "Верстак", "loom": "Ткацкий станок", "rack": "Сушильня", "quern": "Жернова", "anvil": "Наковальня", "fire": "Огонь"})
 
 var tab := "bag"
 var station := ""
@@ -55,7 +55,7 @@ func _show(t: String) -> void:
 		b.custom_minimum_size = Vector2(150, 48)
 		_tabs.add_child(b)
 	_tabs.add_child(Kit.spacer())
-	var x := Kit.button("Закрыть", G.hud.close)
+	var x := Kit.button(Lang.t("Закрыть"), G.hud.close)
 	x.custom_minimum_size = Vector2(130, 48)
 	_tabs.add_child(x)
 	Kit.clear(_body)
@@ -75,7 +75,7 @@ func _show(t: String) -> void:
 
 
 static func _has_map() -> bool:
-	return G.player.bag.count("map") > 0
+	return true
 
 
 func _panel(l: float, r: float) -> PanelContainer:
@@ -98,11 +98,11 @@ func _bag() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
-	v.add_child(Kit.label("На себе", 18, Kit.IV, true))
+	v.add_child(Kit.label(Lang.t("На себе"), 18, Kit.IV, true))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	v.add_child(h)
-	for q: Array in [["head", "Голова", "hat"], ["body", "Тело", "shirt"], ["feet", "Ноги", "boots"]]:
+	for q: Array in [["head", Lang.t("Голова"), "hat"], ["body", Lang.t("Тело"), "shirt"], ["feet", Lang.t("Ноги"), "boots"]]:
 		var k: String = q[0]
 		var s := Slot.make(func() -> Dictionary: return b.wear[k], func(x: Dictionary) -> void: b.wear[k] = x, 80)
 		s.allow = func(x: Dictionary) -> bool: return x.is_empty() or Items.get_def(x.id).get("wear", {}).get("slot", "") == k
@@ -119,9 +119,9 @@ func _bag() -> void:
 	mid.add_child(mv)
 	var top := HBoxContainer.new()
 	mv.add_child(top)
-	top.add_child(Kit.label("Карманы", 18, Kit.IV, true))
+	top.add_child(Kit.label(Lang.t("Карманы"), 18, Kit.IV, true))
 	top.add_child(Kit.spacer())
-	var sort := Kit.button("Разложить", _sort)
+	var sort := Kit.button(Lang.t("Разложить"), _sort)
 	sort.custom_minimum_size = Vector2(120, 40)
 	top.add_child(sort)
 	var g := GridContainer.new()
@@ -131,7 +131,7 @@ func _bag() -> void:
 	mv.add_child(g)
 	for i in range(Bag.BELT, Bag.SIZE):
 		g.add_child(_cell(i))
-	mv.add_child(Kit.label("Пояс и левая рука", 15, Color(Kit.IV, 0.7), true))
+	mv.add_child(Kit.label(Lang.t("Пояс и левая рука"), 15, Color(Kit.IV, 0.7), true))
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 9)
 	mv.add_child(bh)
@@ -200,8 +200,8 @@ func _sort() -> void:
 func _describe() -> void:
 	Kit.clear(_info)
 	if _sel == null or _sel.st().is_empty():
-		_info.add_child(Kit.label("Вещь", 18, Kit.IV, true))
-		_info.add_child(Kit.wrap("Коснись вещи, чтобы узнать о ней больше. Перетаскивай пальцем: на пояс - чтобы была под рукой, в левую руку - факел или фонарь.", 16, Color(Kit.IV, 0.7)))
+		_info.add_child(Kit.label(Lang.t("Вещь"), 18, Kit.IV, true))
+		_info.add_child(Kit.wrap(Lang.t("Коснись вещи, чтобы узнать о ней больше. Перетаскивай пальцем: на пояс - чтобы была под рукой, в левую руку - факел или фонарь."), 16, Color(Kit.IV, 0.7)))
 		return
 	var st := _sel.st()
 	var d := Items.get_def(st.id)
@@ -219,7 +219,7 @@ func _describe() -> void:
 	var n := Kit.wrap(d.n, 21)
 	n.add_theme_font_override("font", Kit.font())
 	v.add_child(n)
-	v.add_child(Kit.label("%s кг%s" % [G.fmt(Items.weight(st)), " (%d шт.)" % int(st.n) if int(st.n) > 1 else ""], 15, Color(Kit.IV, 0.65)))
+	v.add_child(Kit.label(Lang.t("%s кг%s") % [G.fmt(Items.weight(st)), Lang.t(" (%d шт.)") % int(st.n) if int(st.n) > 1 else ""], 15, Color(Kit.IV, 0.65)))
 	_info.add_child(Kit.wrap(Tips.about(st), 16, Color(Kit.IV, 0.86)))
 	_info.add_child(Kit.spacer())
 	var g := GridContainer.new()
@@ -236,7 +236,7 @@ func _describe() -> void:
 		q.size_flags_horizontal = SIZE_EXPAND_FILL
 		g.add_child(q)
 	var sl := _sel
-	add.call("В руку", func() -> void:
+	add.call(Lang.t("В руку"), func() -> void:
 		var i := b.sel
 		if sl.st() == b.slots[i]:
 			return
@@ -244,13 +244,13 @@ func _describe() -> void:
 		b.slots[i] = sl.st()
 		sl.set_st.call(x), true)
 	if d.has("wear"):
-		add.call("Надеть", func() -> void:
+		add.call(Lang.t("Надеть"), func() -> void:
 			var k: String = d.wear.slot
 			var x: Dictionary = b.wear[k]
 			b.wear[k] = sl.st()
 			sl.set_st.call(x))
 	if int(st.n) > 1:
-		add.call("Разделить", func() -> void:
+		add.call(Lang.t("Разделить"), func() -> void:
 			for i in Bag.SIZE:
 				if b.slots[i].is_empty():
 					var x := st.duplicate()
@@ -258,7 +258,7 @@ func _describe() -> void:
 					st.n = int(st.n) - int(x.n)
 					b.slots[i] = x
 					return)
-	add.call("Выбросить" if int(st.n) < 2 else "Выбросить всё", func() -> void:
+	add.call(Lang.t("Выбросить") if int(st.n) < 2 else Lang.t("Выбросить всё"), func() -> void:
 		sl.set_st.call({})
 		var p := G.player
 		var f := Vector3(-sin(p.yaw), 0, -cos(p.yaw))
@@ -330,10 +330,11 @@ func _craft() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	left.add_child(v)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
+	var h := HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 6)
+	h.add_theme_constant_override("v_separation", 6)
 	v.add_child(h)
-	for q: Array in [["", "Всё"], ["tool", "Инструмент"], ["build", "Стройка"], ["home", "Дом"], ["food", "Еда"], ["gear", "Снаряжение"], ["raw", "Сырьё"], ["machine", "Техника"]]:
+	for q: Array in [["", Lang.t("Всё")], ["tool", Lang.t("Инструмент")], ["build", Lang.t("Стройка")], ["home", Lang.t("Дом")], ["food", Lang.t("Еда")], ["gear", Lang.t("Снаряжение")], ["raw", Lang.t("Сырьё")], ["machine", Lang.t("Техника")]]:
 		var b := Kit.button(q[1], func() -> void:
 			_group = q[0]
 			_show("craft"), _group == q[0])
@@ -367,7 +368,7 @@ func _fill() -> void:
 			c = "gear"
 		if _group != "" and c != _group:
 			continue
-		if station != "" and r.at != station and _group == "":
+		if station != "" and r.at != station and not (station == "workbench" and r.has("bench")) and _group == "":
 			continue
 		var miss := _missing(r, near)
 		var have := false
@@ -395,14 +396,14 @@ func _fill() -> void:
 			_recipe_info())
 		_list.add_child(b)
 	if rows.is_empty():
-		_list.add_child(Kit.label("Пока ничего: собери палки, камни, траву", 16, Color(Kit.IV, 0.7)))
+		_list.add_child(Kit.label(Lang.t("Пока ничего: собери палки, камни, траву"), 16, Color(Kit.IV, 0.7)))
 
 
 func _recipe_info() -> void:
 	Kit.clear(_info)
 	if _recipe.is_empty():
-		_info.add_child(Kit.label("Что сделать", 18, Kit.IV, true))
-		_info.add_child(Kit.wrap("Ярким отмечено то, что можно сделать сейчас. Остальное подскажет, чего не хватает. Новые вещи открываются, когда находишь новое сырьё.", 16, Color(Kit.IV, 0.7)))
+		_info.add_child(Kit.label(Lang.t("Что сделать"), 18, Kit.IV, true))
+		_info.add_child(Kit.wrap(Lang.t("Ярким отмечено то, что можно сделать сейчас. Остальное подскажет, чего не хватает. Новые вещи открываются, когда находишь новое сырьё."), 16, Color(Kit.IV, 0.7)))
 		return
 	var r := _recipe
 	var d := Items.get_def(r.out)
@@ -421,7 +422,10 @@ func _recipe_info() -> void:
 	var n := Kit.wrap(str(d.n) + (" ×%d" % int(r.n) if int(r.n) > 1 else ""), 21)
 	n.add_theme_font_override("font", Kit.font())
 	v.add_child(n)
-	v.add_child(Kit.label("%s, есть: %d" % [PLACE[r.at], G.player.bag.count(r.out)], 15, Kit.GREEN if near.has(r.at) else Kit.BAD))
+	var place: String = PLACE[r.at]
+	if r.has("bench"):
+		place = Lang.t("На верстаке, быстро") if near.has("workbench") else Lang.t("В руках. На верстаке втрое быстрее")
+	v.add_child(Kit.wrap(Lang.t("%s. Есть: %d") % [place, G.player.bag.count(r.out)], 15, Kit.GREEN if near.has(r.at) else Kit.BAD))
 	_info.add_child(Kit.wrap(Tips.about({"id": r.out, "n": 1}), 15, Color(Kit.IV, 0.8)))
 	for k: String in r.need:
 		var c := G.player.bag.count(k)
@@ -440,11 +444,11 @@ func _recipe_info() -> void:
 		row.add_child(Kit.label("%d / %d" % [c, need], 17, Kit.GREEN if c >= need else Kit.BAD, true))
 	if r.has("tool"):
 		var ok := not G.player.bag.tool_of(r.tool).is_empty()
-		_info.add_child(Kit.label("Инструмент: " + {"axe": "топор", "saw": "пила", "knife": "нож", "pick": "кирка", "hammer": "молоток"}.get(r.tool, r.tool), 16, Kit.GREEN if ok else Kit.BAD))
+		_info.add_child(Kit.label(Lang.t("Инструмент: ") + {"axe": Lang.t("топор"), "saw": Lang.t("пила"), "knife": Lang.t("нож"), "pick": Lang.t("кирка"), "hammer": Lang.t("молоток")}.get(r.tool, r.tool), 16, Kit.GREEN if ok else Kit.BAD))
 	if r.get("near_fire", false):
-		_info.add_child(Kit.label("Рядом с горящим огнём", 16, Kit.GREEN if near.has("fire") else Kit.BAD))
+		_info.add_child(Kit.label(Lang.t("Рядом с горящим огнём"), 16, Kit.GREEN if near.has("fire") else Kit.BAD))
 	if r.get("sea", false):
-		_info.add_child(Kit.label("Вода нужна морская", 16, Kit.GREEN if _sea_water() else Kit.BAD))
+		_info.add_child(Kit.label(Lang.t("Вода нужна морская"), 16, Kit.GREEN if _sea_water() else Kit.BAD))
 	_info.add_child(Kit.spacer())
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
@@ -453,7 +457,7 @@ func _recipe_info() -> void:
 	_bar.add_theme_stylebox_override("background", Kit.box(Kit.DARK, 4, 0))
 	_bar.add_theme_stylebox_override("fill", Kit.box(Kit.AC, 4, 0))
 	_info.add_child(_bar)
-	_go = Kit.button("Сделать", _start, true)
+	_go = Kit.button(Lang.t("Сделать"), _start, true)
 	_go.custom_minimum_size = Vector2(0, 62)
 	_go.disabled = _missing(r, near) > 0
 	_info.add_child(_go)
@@ -463,8 +467,10 @@ func _start() -> void:
 	if _busy > 0.0 or _missing(_recipe, _at_hand()) > 0:
 		return
 	_busy_max = float(_recipe.t) * 0.55
+	if _recipe.has("bench") and not _at_hand().has("workbench"):
+		_busy_max *= Recipes.BENCH
 	_busy = _busy_max
-	_go.text = "Делаю..."
+	_go.text = Lang.t("Делаю...")
 	var s: String = {"workbench": "saw", "anvil": "anvil1", "loom": "bag", "quern": "rub", "rack": "bag"}.get(_recipe.at, "rub")
 	G.snd.ui(s, -6.0)
 	if _busy_max > 1.5:

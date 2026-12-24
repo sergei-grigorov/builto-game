@@ -3,7 +3,7 @@ extends Node3D
 ## Растения, валуны и то, что лежит на земле. Рядом - живые предметы, вдали - лёгкие силуэты.
 
 const CELL := 16.0
-const FAR := 64.0
+const FAR := 48.0
 
 var gone: Dictionary = {}  # id -> день, когда отрастёт (0 - никогда)
 var planted: Dictionary = {}  # id -> {k, p, day}
@@ -20,11 +20,12 @@ var _falling: Array[Dictionary] = []
 var _crop_nodes: Dictionary = {}
 var _crop_dirty := true
 var _tick := 0.0
+var _look := 0.0
 var _queue: Array[Vector2i] = []
 
 
 func set_hole(r: Vector4) -> void:
-	G.mat("multi:far").set_shader_parameter("hole", r)
+	Scape.mat("trees").set_shader_parameter("hole", r)
 
 
 static func cell(p: Vector3) -> Vector2i:
@@ -60,6 +61,19 @@ func _process(dt: float) -> void:
 			_build_cell(k)
 			quota -= 1
 	_fall(dt)
+	if not _fresh.is_empty():
+		_fresh_t -= dt
+		if _fresh_t < 0.0:
+			var k: Vector2i = _fresh.keys()[0]
+			_fresh.erase(k)
+			if _near.has(k) and not k in _queue:
+				_queue.append(k)
+			if _grass.has(k):
+				_ask_grass(k)
+	_look -= dt
+	if _look < 0.0:
+		_look = 0.12
+		_regrass()
 	_tick -= dt
 	if _tick < 0.0:
 		_tick = 2.0
@@ -131,6 +145,7 @@ func _build_cell(k: Vector2i) -> void:
 	var ring := maxi(absi(k.x - _center.x), absi(k.y - _center.y))
 	var lod := _lod_of(ring)
 	var items := items_of(k)
+	var floors := _floors(k)
 	var groups := {}
 	var body: StaticBody3D = null
 	var keep := []
@@ -139,10 +154,16 @@ func _build_cell(k: Vector2i) -> void:
 		if d.t != "tree" and d.t != "berry" and not _season_ok(d):
 			continue
 		# Земля под предметом могла измениться.
-		if d.t != "tree":
+		if d.has("float"):
+			it.p.y = G.world.water_level(it.p.x, it.p.z) + 0.02
+			if it.p.y < -900.0:
+				continue
+		elif d.t != "tree":
 			it.p.y = _ground(it.p)
 			if it.p.y < -900:
 				continue
+		if _covered(Vector2(it.p.x, it.p.z), floors, float(WIDE.get(d.t, 0.0)) * float(it.s)):
+			continue  # на полу дома, на фундаменте и вплотную к стене ничего не растёт
 		keep.append(it)
 		if not chops.has(it.id):
 			var small: bool = d.t in ["pick", "deco"]
@@ -176,7 +197,32 @@ func _build_cell(k: Vector2i) -> void:
 			(body.get_meta("ids") as Array).append(it.id)
 	var nodes := []
 	for mn: String in groups:
-		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1"])))
+		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1", "pondweed", "lily0", "lily1"])))
+	for id: String in _stump_cells.get(k, []):
+		var s: Dictionary = stumps[id]
+		if ring > 2:
+			break
+		var n := MeshInstance3D.new()
+		n.mesh = _trunk_mesh(s.it, {"cut": s.cut, "y": s.y}, -0.30, s.y)
+		n.material_override = G.mat("solid")
+		n.transform = item_xf(s.it)
+		Shade.cast(n, lod < 1)
+		add_child(n)
+		nodes.append(n)
+		if body == null:
+			body = StaticBody3D.new()
+			body.collision_layer = G.LAYER_TREE
+			body.collision_mask = 0
+			body.set_meta("ids", [])
+			add_child(body)
+		var cs := CollisionShape3D.new()
+		var cy := CylinderShape3D.new()
+		cy.radius = float(FloraDefs.LIST[s.it.k].r) * float(s.it.s) * 1.05
+		cy.height = float(s.y) * float(s.it.s) * 0.94 + 0.3
+		cs.shape = cy
+		cs.position = (s.it.p as Vector3) + Vector3(0, cy.height * 0.5 - 0.3, 0)
+		body.add_child(cs)
+		(body.get_meta("ids") as Array).append("stump:" + id)
 	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
 
 
@@ -195,8 +241,19 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = m
-	Shade.cast(n, shadow)
+	Shade.cast(n, false)
 	add_child(n)
+	if shadow:
+		# Тень рисует модель попроще и без контура: силуэт тот же, а граней втрое меньше.
+		var low := mesh_name.replace("_l0", "_l1")
+		var s := MultiMeshInstance3D.new()
+		s.multimesh = mm
+		if low != mesh_name and G.has_mesh(low):
+			s.multimesh = mm.duplicate()
+			s.multimesh.mesh = G.mesh(low)
+		s.material_override = G.mat("multi:plain")
+		Shade.cast(s, true, true)
+		n.add_child(s)
 	return n
 
 
@@ -238,8 +295,15 @@ func _ask_grass(k: Vector2i) -> void:
 	_grass_wait[k] = 1
 	var w := G.world
 	var n: int = [0, 360, 560, 900][clampi(G.opt.get("grass", 1), 0, 3)]
+	var floors := _floors(k)
 	G.job(func() -> void:
 		var b := w.grass(k.x, k.y, n)
+		if not floors.is_empty():
+			var out := PackedFloat32Array()
+			for i in range(0, b.size(), 16):
+				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
+					out.append_array(b.slice(i, i + 16))
+			b = out
 		_grass_done.call_deferred(k, b))
 
 
@@ -258,8 +322,9 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = G.mesh("tuft0")
+	mm.mesh = G.mesh(_tuft(k))
 	mm.instance_count = b.size() / 16
+	mm.set_instance_transform(0, Transform3D())  # движок заводит копию у себя: без неё смена сетки читает видеопамять
 	mm.buffer = b
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
@@ -267,6 +332,63 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	Shade.cast(n, false)
 	add_child(n)
 	_grass[k] = n
+
+
+## На сколько куст, ствол и валун шире своей середины: ближе к стене они лезли бы сквозь брёвна.
+const WIDE: Dictionary = {"bush": 0.75, "berry": 0.75, "tree": 0.45, "rock": 0.6}
+
+
+## Полы и фундаменты у земли на этой плитке: [обратное место, половина длины, половина ширины].
+func _floors(k: Vector2i) -> Array:
+	var out: Array = []
+	if G.build == null:
+		return out
+	var c := Vector3((k.x + 0.5) * CELL, 0, (k.y + 0.5) * CELL)
+	c.y = G.world.height(c.x, c.z)
+	for id in G.build.structure.near(c, CELL * 0.85):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and low(p):
+			out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
+	return out
+
+
+## Лежит ли деталь полом у самой земли.
+static func low(p: Build.Piece) -> bool:
+	return p.fix == "" and p.size.x * p.size.z > 0.2 and p.xf.basis.y.y > 0.9 and p.xf.origin.y - p.size.y * 0.5 < G.world.height(p.xf.origin.x, p.xf.origin.z) + 0.7
+
+
+static func _covered(p: Vector2, floors: Array, wide := 0.0) -> bool:
+	for f: Array in floors:
+		var q: Vector3 = (f[0] as Transform3D) * Vector3(p.x, f[3], p.y)
+		if absf(q.x) < float(f[1]) + wide and absf(q.z) < float(f[2]) + wide:
+			return true
+	return false
+
+
+var _fresh: Dictionary = {}  # плитки, где только что постелили пол
+var _fresh_t := 0.0
+
+
+func floor_laid(p: Vector3) -> void:
+	_fresh[cell(p)] = true
+	_fresh_t = 0.6
+
+
+## Какая сетка у пучков на этой плитке: чем дальше ближний её край, тем проще травинка.
+func _tuft(k: Vector2i) -> String:
+	var p := G.player.global_position if G.player else Vector3.ZERO
+	var d := Vector2(maxf(absf(p.x - (k.x + 0.5) * CELL) - CELL * 0.5, 0.0), maxf(absf(p.z - (k.y + 0.5) * CELL) - CELL * 0.5, 0.0)).length()
+	return "tuft0" if d < 4.0 else "tuft0_1" if d < 11.0 else "tuft0_2"
+
+
+## Одна плитка за раз: идём - дальние пучки постепенно становятся подробнее.
+func _regrass() -> void:
+	for k: Vector2i in _grass:
+		var mm: MultiMesh = _grass[k].multimesh
+		var m := G.mesh(_tuft(k))
+		if mm.mesh != m:
+			mm.mesh = m
+			return
 
 
 func refresh_grass(keys: Array) -> void:
@@ -292,7 +414,7 @@ func reset_grass() -> void:
 
 func _far_around(p: Vector3) -> void:
 	var c := Vector2i(floori(p.x / FAR), floori(p.z / FAR))
-	var r: int = [2, 3, 4][clampi(G.opt.get("quality", 1), 0, 2)]
+	var r := far_rings()
 	for k: Vector2i in _far.keys():
 		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r:
 			_far[k].queue_free()
@@ -304,45 +426,40 @@ func _far_around(p: Vector3) -> void:
 				_far_wait[k] = true
 				var w := G.world
 				var g := gone.duplicate()
-				G.job(func() -> void:
-					var out := {}
-					for i in 4:
-						for j in 4:
-							var raw := w.scatter(k.x * 4 + i, k.y * 4 + j, CELL)
-							for q in raw.size() / 8:
-								var o := q * 8
-								var d: Dictionary = FloraDefs.LIST[int(raw[o + 6])]
-								if (d.t != "tree" and d.get("r", 0.0) < 1.0) or g.has("%d" % int(raw[o + 7])):
-									continue
-								var mn := "%s%d_l2" % [d.m, int(raw[o + 5] * 0.999 * int(d.get("v", 1)))]
-								if not out.has(mn):
-									out[mn] = PackedFloat32Array()
-								var s := raw[o + 3] * 1.05
-								var cs := cos(raw[o + 4]) * s
-								var sn := sin(raw[o + 4]) * s
-								(out[mn] as PackedFloat32Array).append_array([cs, 0, sn, raw[o], 0, s, 0, raw[o + 1], -sn, 0, cs, raw[o + 2]])
-					_far_done.call_deferred(k, out))
+				Scape._load()
+				G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g)))
 
 
-func _far_done(k: Vector2i, groups: Dictionary) -> void:
+## На сколько плиток вокруг стоят отдельные деревья; дальше - рощи (Horizon).
+static func far_rings() -> int:
+	return [2, 3, 3][clampi(G.opt.get("quality", 1), 0, 2)]
+
+
+## Считается в стороннем потоке: ничего, кроме переданного, не трогает.
+static func _far_make(w: BuiltoWorld, k: Vector2i, skip: Dictionary) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var n := int(FAR / CELL)
+	for i in n:
+		for j in n:
+			var raw := w.scatter(k.x * n + i, k.y * n + j, CELL)
+			for q in raw.size() / 8:
+				var o := q * 8
+				var d: Dictionary = FloraDefs.LIST[int(raw[o + 6])]
+				if d.t != "tree" or skip.has("%d" % int(raw[o + 7])):
+					continue
+				var mn := "%s%d" % [d.m, int(raw[o + 5] * 0.999 * int(d.get("v", 1)))]
+				if Scape.has(mn):
+					Scape.push(out, mn, Vector3(raw[o], raw[o + 1] - 0.1, raw[o + 2]), raw[o + 3], raw[o + 5], Scape.CONIFER if d.m in ["fir", "pine", "palm", "banana", "bamboo", "dead", "jungle"] else Scape.LEAF)
+	return out
+
+
+func _far_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	_far_wait.erase(k)
 	if G.world == null or _far.has(k):
 		return
-	var root := Node3D.new()
-	add_child(root)
-	for mn: String in groups:
-		var b: PackedFloat32Array = groups[mn]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = G.mesh(mn)
-		mm.instance_count = b.size() / 12
-		mm.buffer = b
-		var n := MultiMeshInstance3D.new()
-		n.multimesh = mm
-		n.material_override = G.mat("multi:far")
-		Shade.cast(n, false)
-		root.add_child(n)
-	_far[k] = root
+	var n := Scape.node(b, "trees") if not b.is_empty() else MultiMeshInstance3D.new()
+	add_child(n)
+	_far[k] = n
 
 
 # --- поиск и сбор
@@ -398,14 +515,81 @@ func rubble(p: Vector3, give: Dictionary) -> void:
 			G.loose.drop({"id": id, "n": 1}, p + Vector3(G.rng.randf_range(-0.6, 0.6), 0.5 + i * 0.15, G.rng.randf_range(-0.6, 0.6)))
 
 
+## Пни остаются там, где рубили: id дерева -> {it, cut, y}.
+var stumps: Dictionary = {}
+var _stump_cells: Dictionary = {}
+
+
+func _stump(it: Dictionary, cut: PackedFloat32Array, y: float) -> void:
+	if stumps.has(it.id):
+		return
+	stumps[it.id] = {"it": {"k": it.k, "id": it.id, "p": it.p, "s": it.s, "a": it.a, "t": it.t}, "cut": cut, "y": y}
+	var k := cell(it.p)
+	if not _stump_cells.has(k):
+		_stump_cells[k] = []
+	_stump_cells[k].append(it.id)
+
+
+func grub(id: String) -> void:
+	if not stumps.has(id):
+		return
+	var p: Vector3 = stumps[id].it.p
+	(_stump_cells[cell(p)] as Array).erase(id)
+	stumps.erase(id)
+	rebuild_at(p)
+
+
 func by_body(body: Node, shape: int) -> Dictionary:
 	if not body.has_meta("ids"):
 		return {}
 	var id: String = (body.get_meta("ids") as Array)[shape]
+	if id.begins_with("stump:"):
+		return {"stump": id.trim_prefix("stump:"), "k": stumps[id.trim_prefix("stump:")].it.k, "id": id, "p": stumps[id.trim_prefix("stump:")].it.p}
 	for it: Dictionary in _near.get(cell((body.get_child(shape) as Node3D).position), {}).get("items", []):
 		if it.id == id:
 			return it
 	return {}
+
+
+## Живые деревья дальше тех, что нарисованы: по нескольку клеток за вызов, чтобы не запинаться. s - память поиска:
+## {c - откуда ищем, i - сколько клеток прошли, best}. Готово, когда s.done.
+func scout(s: Dictionary, taken: Dictionary, steps := 5, far := 170.0) -> void:
+	var c: Vector3 = s.c
+	var k0 := cell(c)
+	var rings := int(far / CELL)
+	var n := (rings * 2 + 1) * (rings * 2 + 1)
+	for step in steps:
+		if int(s.i) >= n:
+			s.done = true
+			return
+		# Клетки по спирали: сперва ближние.
+		var r := ceili((sqrt(float(s.i) + 1.0) - 1.0) * 0.5)
+		var o := int(s.i) - (2 * r - 1) * (2 * r - 1) if r > 0 else 0
+		var e := maxi(1, 2 * r)
+		var a := o % e
+		var k: Vector2i = k0 + ([Vector2i(-r + a, -r), Vector2i(r, -r + a), Vector2i(r - a, r), Vector2i(-r, r - a)][(o / e) % 4] if r > 0 else Vector2i.ZERO)
+		s.i = int(s.i) + 1
+		if r > int(s.get("stop", 9999)):
+			s.done = true
+			return
+		for it: Dictionary in items_of(k):
+			var d: Dictionary = FloraDefs.LIST[it.k]
+			if d.t != "tree" or float(d.len) <= 0.0 or d.log == "" or taken.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - c.y) > 24.0:
+				continue
+			var l := (it.p as Vector3).distance_to(c)
+			if (s.best as Dictionary).is_empty() or l < (s.best.p as Vector3).distance_to(c):
+				s.best = it
+				s.stop = r + 1
+
+
+## Дерево далеко от игрока, его клетка не нарисована: рубят без зарубок, оно просто пропадёт.
+func fell_far(it: Dictionary) -> void:
+	if not _near.has(cell(it.p)):
+		var cut := PackedFloat32Array()
+		for i in 20:
+			cut.append(clampf(0.9 + 0.3 * cos(i * TAU / 20.0), 0.0, 1.3))
+		_stump(it, cut, 0.8)
+		remove(it, 0)
 
 
 func remove(it: Dictionary, days: int) -> void:
@@ -418,6 +602,8 @@ func remove(it: Dictionary, days: int) -> void:
 
 func give(it: Dictionary, at: Vector3) -> void:
 	var d: Dictionary = FloraDefs.LIST[it.k]
+	if d.m == "flower":
+		G.player.bag.gain({"id": "flower_" + ["white", "yellow", "violet", "pink"][int(it.t * 0.999 * 4)], "n": 2}, at)
 	for q: String in d.get("give", {}):
 		G.player.bag.gain({"id": q, "n": int(d.give[q])}, at)
 	if d.has("drink") and G.player.thirst < 90.0:
@@ -434,7 +620,27 @@ func gather(it: Dictionary) -> void:
 		rebuild_at(it.p)
 	else:
 		give(it, it.p)
-		remove(it, d.get("grow", 4))
+		var days := int(d.get("grow", 4))
+		if d.m in TIDE and G.world.material(it.p - Vector3(0, 0.25, 0)) == 3:
+			# На пляже собранное скоро наносит заново.
+			days = 1 + G.rng.randi() % 2
+			_tide[it.id] = it.p
+		remove(it, days)
+
+
+const TIDE: Array[String] = ["shell", "pebble", "flint", "stick"]
+var _tide: Dictionary = {}  # собранное на пляже: что -> где
+
+
+## Шторм прошёл: берег снова усыпан всем, что принесло море.
+func tide_in() -> void:
+	for id: Variant in _tide:
+		if gone.has(id):
+			gone.erase(id)
+			rebuild_at(_tide[id])
+	if not _tide.is_empty():
+		G.say(Lang.t("Шторм нанёс на берег ракушек, камней и палок"))
+	_tide.clear()
 
 
 func has_berries(it: Dictionary) -> bool:
@@ -660,18 +866,16 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
 		G.model(cn, inner)
-	remove(it, 0)
 	if not uproot and float(d.len) > 0.0:
-		var stump := MeshInstance3D.new()
-		stump.mesh = _trunk_mesh(it, q, -0.30, q.y)
-		stump.material_override = G.mat("solid")
-		stump.transform = item_xf(it)
-		Shade.cast(stump, true)
-		add_child(stump)
-		G.tree.create_timer(240.0).timeout.connect(stump.queue_free)
+		_stump(it, q.cut, q.y)
+	remove(it, 0)
 	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0})
 	G.snd.at("crack", it.p, 4.0)
 	G.snd.at("treefall", it.p, 4.0, 0.0, 0.5)
+
+
+func falling() -> bool:
+	return not _falling.is_empty()
 
 
 func _fall(dt: float) -> void:
@@ -716,7 +920,7 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 		if _seg(q.global_position, base, base + line * L) < 0.8:
 			q.hurt(70.0, base, null)
 	if _seg(G.player.global_position, base + line * 1.2, base + line * L) < 0.8:
-		G.player.hurt(38.0, "придавило деревом")
+		G.player.hurt(38.0, Lang.t("придавило деревом"))
 	if float(d.len) > 0.0:
 		var ln: float = snappedf(float(d.len) * it.s, 0.1)
 		# Бревно ложится по склону: оба конца над землёй.
@@ -860,11 +1064,20 @@ func save() -> Dictionary:
 	var cr := []
 	for k: String in crops:
 		cr.append([crops[k].k, G.arr(crops[k].p), crops[k].g, crops[k].w])
-	return {"gone": gone, "planted": pl, "crops": cr}
+	var st := []
+	for id: String in stumps:
+		var s: Dictionary = stumps[id]
+		var c := []
+		for v: float in s.cut:
+			c.append(snappedf(v, 0.05))
+		st.append([id, s.it.k, G.arr(s.it.p), snappedf(s.it.s, 0.001), snappedf(s.it.a, 0.001), snappedf(s.it.t, 0.001), c, snappedf(s.y, 0.01)])
+	return {"gone": gone, "planted": pl, "crops": cr, "stumps": st}
 
 
 func restore(d: Dictionary) -> void:
 	gone = d.get("gone", {})
+	for q: Array in d.get("stumps", []):
+		_stump({"k": int(q[1]), "id": q[0], "p": G.vec(q[2]), "s": q[3], "a": q[4], "t": q[5]}, PackedFloat32Array(q[6]), q[7])
 	for q: Array in d.get("planted", []):
 		planted[q[0]] = {"k": int(q[1]), "p": G.vec(q[2]), "day": q[3]}
 	for q: Array in d.get("crops", []):

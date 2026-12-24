@@ -30,10 +30,17 @@ var _mat_far: ShaderMaterial
 var _tick := 0.0
 var _under := false
 var _lava: Dictionary = {}
+var magma: Magma
+var horizon: Horizon
 var far_range := 1
 
 
 func _ready() -> void:
+	magma = Magma.new()
+	magma.visible = false
+	add_child(magma)
+	horizon = Horizon.new()
+	add_child(horizon)
 	_mat_mid = G.mat("terrain_far:mid")
 	_mat_far = G.mat("terrain_far:far")
 
@@ -172,30 +179,49 @@ func _build(items: Array, chunk: Variant = null) -> void:
 			var a: Array = w.build_part(q[0]) if q[1] else w.build_chunk(q[0])
 			var mesh: ArrayMesh = null
 			var shape: ConcavePolygonShape3D = null
+			var ore: ArrayMesh = null
 			if not a.is_empty():
 				mesh = _mesh(a)
 				shape = ConcavePolygonShape3D.new()
-				shape.set_faces(a[7])
+				shape.set_faces(a[2])
+				ore = Ores.build(w, Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0), a)
 			_lock.lock()
-			batch.got.append([q[0], q[1], q[2], mesh, shape])
+			batch.got.append([q[0], q[1], q[2], mesh, shape, ore])
 			batch.left -= 1
 			if batch.left == 0:
 				_done.append(batch)
 			_lock.unlock())
 
 
-static func _mesh(a: Array) -> ArrayMesh:
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = a[0]
-	arr[Mesh.ARRAY_NORMAL] = a[1]
-	arr[Mesh.ARRAY_COLOR] = a[2]
-	arr[Mesh.ARRAY_TEX_UV] = a[3]
-	arr[Mesh.ARRAY_TEX_UV2] = a[5]
-	arr[Mesh.ARRAY_CUSTOM0] = a[6]
-	arr[Mesh.ARRAY_INDEX] = a[4]
+## С какого расстояния видна прореженная сетка: метров на точку экрана, около 18 и 36 метров от глаз.
+const THIN: Array[float] = [0.025, 0.05]
+
+
+## Из одной сетки ядра - до двух поверхностей: чистая трава и всё остальное. Имена материалов лежат в метке.
+static func _mesh(parts: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, TURF)
+	var mats: Array[String] = []
+	for i in 2:
+		var a: Array = parts[i]
+		if a.is_empty():
+			continue
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = a[0]
+		arr[Mesh.ARRAY_NORMAL] = a[1]
+		arr[Mesh.ARRAY_COLOR] = a[2]
+		arr[Mesh.ARRAY_TEX_UV] = a[3]
+		arr[Mesh.ARRAY_TEX_UV2] = a[5]
+		arr[Mesh.ARRAY_CUSTOM0] = a[6]
+		arr[Mesh.ARRAY_INDEX] = a[4]
+		var far := {}
+		if a.size() > 7:
+			for k in (a[7] as Array).size():
+				if (a[7][k] as PackedInt32Array).size() < (a[4] as PackedInt32Array).size():
+					far[THIN[k]] = a[7][k]
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF)
+		mats.append(["turf", "terrain"][i])
+	m.set_meta("mats", mats)
 	return m
 
 
@@ -261,7 +287,7 @@ func _apply(batch: Dictionary) -> bool:
 			if not q.parts.has(k):
 				q.parts[k] = {"mi": null, "body": null}
 			q = q.parts[k]
-		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4])
+		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4], g[5])
 		any = any or g[3] != null
 	# Пока не готовы все восемь частей, видна прежняя целая сетка.
 	for g: Array in batch.got:
@@ -277,17 +303,28 @@ func _apply(batch: Dictionary) -> bool:
 	return any
 
 
-func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: ConcavePolygonShape3D) -> void:
+func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: ConcavePolygonShape3D, ore: ArrayMesh = null) -> void:
 	if mesh == null:
 		_free_piece(q)
 		return
 	if q.mi == null:
 		q.mi = MeshInstance3D.new()
 		q.mi.position = at
-		q.mi.material_override = G.mat("terrain")
 		Shade.cast(q.mi, false)
 		add_child(q.mi)
 	q.mi.mesh = mesh
+	for n: Node in q.mi.get_children():
+		n.queue_free()
+	if ore:
+		var o := MeshInstance3D.new()
+		o.mesh = ore
+		o.material_override = G.mat("solid")
+		o.visibility_range_end = 46.0
+		Shade.cast(o, false)
+		q.mi.add_child(o)
+	var mats: Array = mesh.get_meta("mats")
+	for i in mats.size():
+		q.mi.set_surface_override_material(i, G.mat(mats[i]))
 	if q.body == null and (G.player == null or not G.player.active or at.distance_squared_to(G.player.global_position) < 900.0):
 		_body([q, at, shape])  # рядом ждать нельзя: провалится под землю
 	else:
@@ -320,6 +357,8 @@ func _lava_at(k: Vector3i) -> void:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(CHUNK, CHUNK)
+	pm.subdivide_width = 11
+	pm.subdivide_depth = 11
 	mi.mesh = pm
 	mi.material_override = G.mat("lava")
 	mi.position = Vector3((k.x + 0.5) * CHUNK, level, (k.z + 0.5) * CHUNK)
@@ -358,7 +397,7 @@ func _tile_done(k: String, q: Array, a: Array) -> void:
 	_tile_wait.erase(k)
 	if G.world == null or _tiles.has(k):
 		return
-	var m := _mesh(a)
+	var m := _mesh([[], a])
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.position = Vector3(q[1] * q[0], 0, q[2] * q[0])
@@ -423,6 +462,7 @@ func _show_tiles() -> void:
 	if G.player:
 		var p := G.player.global_position
 		under = p.y < G.world.height(p.x, p.z) - 6.0
+	horizon.visible = not under
 	for k: String in _tiles:
 		var mi: MeshInstance3D = _tiles[k]
 		var s := float(k.get_slice(",", 0))
@@ -444,8 +484,13 @@ func _col_ready(c: Vector2i) -> bool:
 
 
 func dig(p: Vector3, r: float, hard: float, squash := 1.0) -> Dictionary:
+	var ores := Ores.around(G.world, p, r + 0.35)
 	var d: Dictionary = G.world.dig(p, r, hard, squash)
 	if not (d.chunks as Array).is_empty():
+		# Кусок, вокруг которого не осталось породы, вываливается.
+		for q in ores:
+			if G.world.density(q.p) < -float(q.s) * 0.3:
+				Ores.drop(q, G.player.eye() if G.player else p)
 		refresh(d)
 		G.build.ground_changed(p, r + 1.5)
 		G.water.flood(p, r + 1.0)

@@ -4,21 +4,27 @@ extends Node
 var _ui: CanvasLayer
 var _root: Control
 var _game: Game
+var _ready_art := false
 
 
 func _ready() -> void:
 	G.tree = get_tree()
 	get_tree().quit_on_go_back = false
 	Options.load_all()
+	var a := OS.get_cmdline_user_args()
+	if not a.has("--auto"):
+		# Сперва показать меню, потом читать модели: иначе после запуска экран стоит пустым.
+		_menu()
+		await get_tree().process_frame
+		await get_tree().process_frame
 	Items.setup()
 	Recipes.setup()
 	G.load_art()
 	Options.apply()
-	var a := OS.get_cmdline_user_args()
+	_ready_art = true
 	if a.has("--auto"):
 		add_child((load("res://tests/auto.gd") as GDScript).new())
 		return
-	_menu()
 	if a.has("--menu"):
 		add_child((load("res://tests/menu.gd") as GDScript).new())
 
@@ -69,29 +75,29 @@ func _home() -> void:
 	var m := _page()
 	var v := _panel(m, 430)
 	v.add_child(Kit.label("Builto", 64, Kit.IV, true))
-	v.add_child(Kit.wrap("Мир, в котором всё сделано руками", 17, Color(Kit.IV, 0.75)))
+	v.add_child(Kit.wrap(Lang.t("Мир, в котором всё сделано руками"), 17, Color(Kit.IV, 0.75)))
 	v.add_child(Kit.spacer())
 	var ws := Saver.worlds()
 	if not ws.is_empty():
-		v.add_child(Kit.button("Продолжить: " + str(ws[0].name), func() -> void: _play(ws[0]), true))
-		v.add_child(Kit.button("Мои миры", _worlds))
-	v.add_child(Kit.button("Новый мир", _new, ws.is_empty()))
-	v.add_child(Kit.button("Настройки", func() -> void:
+		v.add_child(Kit.button(Lang.t("Продолжить: ") + str(ws[0].name), func() -> void: _play(ws[0]), true))
+		v.add_child(Kit.button(Lang.t("Мои миры"), _worlds))
+	v.add_child(Kit.button(Lang.t("Новый мир"), _new, ws.is_empty()))
+	v.add_child(Kit.button(Lang.t("Настройки"), func() -> void:
 		var q := _page()
 		var s := _panel(q, 660)
 		s.add_child(SettingsBox.new())
 		s.add_child(Kit.spacer())
-		s.add_child(Kit.button("Назад", _home))))
-	v.add_child(Kit.button("Выйти", func() -> void:
+		s.add_child(Kit.button(Lang.t("Назад"), _home))))
+	v.add_child(Kit.button(Lang.t("Выйти"), func() -> void:
 		_page()
 		_ui.queue_free()
 		G.bye()))
-	v.add_child(Kit.label(str(ProjectSettings.get_setting("application/config/version")), 14, Color(Kit.IV, 0.45)))
+	v.add_child(Kit.label(str(ProjectSettings.get_setting("application/config/version")), 18, Color(Kit.IV, 0.45)))
 
 
 func _worlds() -> void:
 	var v := _panel(_page(), 760)
-	v.add_child(Kit.label("Мои миры", 28, Kit.IV, true))
+	v.add_child(Kit.label(Lang.t("Мои миры"), 28, Kit.IV, true))
 	var s := Kit.scroll()
 	v.add_child(s)
 	var l := VBoxContainer.new()
@@ -112,57 +118,68 @@ func _worlds() -> void:
 			if im:
 				t.texture = ImageTexture.create_from_image(im)
 		h.add_child(t)
-		var b := Kit.button("%s\nдень %d, сид %d" % [w.name, int(w.get("day", 1)), int(w.seed)], _play.bind(w))
+		var b := Kit.button(Lang.t("%s\nдень %d, сид %d") % [w.name, int(w.get("day", 1)), int(w.seed)], _play.bind(w))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 74)
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		h.add_child(b)
-		var x := Kit.button("Удалить", func() -> void: pass)
+		var x := Kit.button(Lang.t("Удалить"), func() -> void: pass)
 		x.pressed.connect(func() -> void:
-			if x.text == "Точно?":
+			if x.text == Lang.t("Точно?"):
 				Saver.erase(w.dir)
 				_worlds()
 			else:
-				x.text = "Точно?")
+				x.text = Lang.t("Точно?"))
 		x.custom_minimum_size = Vector2(120, 74)
 		h.add_child(x)
-	v.add_child(Kit.button("Назад", _home))
+	v.add_child(Kit.button(Lang.t("Назад"), _home))
 
 
 func _new() -> void:
 	var v := _panel(_page(), 560)
-	v.add_child(Kit.label("Новый мир", 28, Kit.IV, true))
-	v.add_child(Kit.label("Название", 16, Color(Kit.IV, 0.7)))
+	v.add_child(Kit.label(Lang.t("Новый мир"), 28, Kit.IV, true))
+	v.add_child(Kit.label(Lang.t("Название"), 16, Color(Kit.IV, 0.7)))
 	var n := LineEdit.new()
-	n.text = ["Тихая долина", "Новый берег", "Дальний край", "Зелёные холмы", "Старый лес", "Первый день"][randi() % 6]
+	n.text = [Lang.t("Тихая долина"), Lang.t("Новый берег"), Lang.t("Дальний край"), Lang.t("Зелёные холмы"), Lang.t("Старый лес"), Lang.t("Первый день")][randi() % 6]
 	n.max_length = 24
 	n.custom_minimum_size = Vector2(0, 56)
 	v.add_child(n)
-	v.add_child(Kit.label("Сид: число или любое слово. Пусто - случайный мир", 16, Color(Kit.IV, 0.7)))
+	v.add_child(Kit.label(Lang.t("Сид: число или любое слово. Пусто - случайный мир"), 16, Color(Kit.IV, 0.7)))
 	var s := LineEdit.new()
-	s.placeholder_text = "случайный"
+	s.placeholder_text = Lang.t("случайный")
 	s.max_length = 24
 	s.custom_minimum_size = Vector2(0, 56)
 	v.add_child(s)
 	v.add_child(Kit.spacer())
-	v.add_child(Kit.button("Начать", func() -> void:
+	v.add_child(Kit.button(Lang.t("Начать"), func() -> void:
 		var t := s.text.strip_edges()
 		var seed_v := randi() % 1000000000 if t == "" else t.to_int() if t.is_valid_int() else absi(t.hash()) % 1000000000
 		seed_v = absi(seed_v) % 2000000000
-		var nm := n.text.strip_edges() if n.text.strip_edges() != "" else "Мир"
+		var nm := n.text.strip_edges() if n.text.strip_edges() != "" else Lang.t("Мир")
 		var d := Saver.create(nm, seed_v)
 		_play({"dir": d, "name": nm, "seed": seed_v, "v": Saver.NEW_WORLD}), true))
-	v.add_child(Kit.button("Назад", _home))
+	v.add_child(Kit.button(Lang.t("Назад"), _home))
 
 
 func _play(w: Dictionary) -> void:
+	# Экран загрузки - сразу под палец: мир начинает строиться только со следующего кадра.
+	var cover := CanvasLayer.new()
+	cover.layer = 25
+	cover.add_child(Kit.loading(w.name))
+	add_child(cover)
 	_ui.queue_free()
 	_ui = null
+	while not _ready_art:
+		await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_game = Game.new()
 	add_child(_game)
 	_game.left.connect(_back)
 	_game.start(w.dir, w.name, int(w.seed), int(w.get("v", 1)))
+	await get_tree().process_frame
+	cover.queue_free()
 
 
 func _back() -> void:

@@ -87,7 +87,10 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 	var door := [-0.55, 0.45, 0.0, 2.05]
 	var win := [0.95, 1.75, 1.0, 1.75] if w > 4.2 else [9.0, 9.1, 0.0, 0.1]
 	var ov := 0.22 if float(q[2]) <= 0.0 else float(q[1]) * 0.5
-	out.append(_p("plank", Vector3(0, 0.03, 0), Vector3(w - 0.2, 0.06, d - 0.2)))
+	var boards := roundi((d - 0.2) / 0.5)
+	for i in boards:
+		var bw := (d - 0.2) / boards
+		out.append(_p("plank", Vector3(0, 0.03, -d * 0.5 + 0.1 + (i + 0.5) * bw), Vector3(w - 0.2, 0.06, bw - 0.006)))
 	out.append_array(_move(_wall(mat, w + ov * 2.0, h, [door, win], 0.0), Transform3D(Basis.IDENTITY, Vector3(0, 0, -d * 0.5))))
 	out.append_array(_move(_wall(mat, w + ov * 2.0, h, [], 0.0), Transform3D(Basis.IDENTITY, Vector3(0, 0, d * 0.5))))
 	var side := d + ov * 2.0 if float(q[2]) <= 0.0 else d - float(q[1])
@@ -96,7 +99,8 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 	if half > 0.0:
 		for s: float in [-1.0, 1.0]:
 			out.append(_p(mat, Vector3(s * w * 0.5, half * 0.5, 0), Vector3(side, half, float(q[1])), PI * 0.5))
-	var g := "window" if rich > 0 else "shutter"
+	# Стекло в окнах у тех, кто живёт у леса и в горах; на юге хватает ставен.
+	var g := "window" if rich > 0 or mat in ["log", "block", "brick"] else "shutter"
 	out.append(_fit("door", -0.05, 1.02, -d * 0.5, 0.98, 2.02, 0.0))
 	if w > 4.2:
 		out.append(_fit(g, 1.35, 1.375, -d * 0.5, 0.80, 0.75, 0.0))
@@ -132,13 +136,74 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 					var px := s * u * cos(ang)
 					var py := top + rise + 0.13 - u * sin(ang)
 					out.append(_p(roof, Vector3(px, py, -(d + 0.9) * 0.5 + (d + 0.9) * (j + 0.5) / n), Vector3(len / 2.0 + 0.06, 0.13, (d + 0.9) / n + 0.02), 0.0, -s * ang))
-	# Обстановка.
-	out.append(_p("bed" if rich > 0 else "bedroll", Vector3(-w * 0.5 + 0.85, 0.06 + (0.26 if rich > 0 else 0.07), d * 0.5 - 1.3), Vector3(0.98, 0.52, 2.0) if rich > 0 else Vector3(0.8, 0.14, 1.8)))
-	out.append(_p("chest", Vector3(w * 0.5 - 0.85, 0.06 + 0.33, d * 0.5 - 0.62), Vector3(0.92, 0.66, 0.54), PI))
-	if w > 4.2:
-		out.append(_p("table", Vector3(w * 0.5 - 1.15, 0.06 + 0.38, -0.7), Vector3(1.3, 0.76, 0.8), PI * 0.5))
+	out.append_array(interior(w, d, rich, float(q[1])))
 	if rich > 0:
 		out.append(_p("lantern_wall", Vector3(-0.95, 1.95, -d * 0.5 - float(q[1]) * 0.5 - 0.12), Vector3(0.14, 0.4, 0.26), 0.0, 0.0, {"on": true}))
+	return out
+
+
+## Обстановка избы: кровать у дальней стены, стол под окном со свечой, полка с посудой, бочка с припасами, половик.
+## Печь ставится отдельно (Folk): это огонь, а не деталь постройки. Пол - на высоте 0,06.
+## th - толщина стены: полки висят на ней, а не в воздухе.
+static func interior(w: float, d: float, rich: int, th := 0.32) -> Array:
+	var out := []
+	var f := 0.06
+	var x := w * 0.5
+	var z := d * 0.5
+	out.append(_p("bed", Vector3(-x + 0.74, f + 0.26, z - 1.24), Vector3(0.98, 0.52, 2.0)))
+	out.append(_p("chest", Vector3(-x + 0.52, f + 0.33, z - 2.80), Vector3(0.92, 0.66, 0.54), -PI * 0.5))
+	out.append(_p("barrel", Vector3(-x + 0.58, f + 0.45, -z + 0.56), Vector3(0.66, 0.9, 0.66), 0.4))
+	out.append(_p("shelf", Vector3(0.12, 1.45, z - th * 0.5 - 0.15), Vector3(1.2, 0.8, 0.28), PI))
+	out.append(_p("table", Vector3(x - 0.72, f + 0.38, -0.62), Vector3(1.3, 0.76, 0.8), PI * 0.5))
+	out.append(_p("candle", Vector3(x - 0.78, f + 0.76 + 0.065, -0.50), Vector3(0.08, 0.13, 0.08), 0.0, 0.0, {"on": true}))
+	out.append(_p("chair", Vector3(x - 1.42, f + 0.45, -0.62), Vector3(0.44, 0.9, 0.46), PI * 0.5))
+	out.append(_p("rug", Vector3(-0.15, f + 0.015, 0.15), Vector3(1.62, 0.03, 1.0)))
+	if rich > 0:
+		out.append(_p("barrel", Vector3(-x + 0.58, f + 0.45, -z + 1.30), Vector3(0.66, 0.9, 0.66), 1.1))
+		out.append(_p("bedroll", Vector3(-x + 1.82, f + 0.07, z - 1.15), Vector3(0.8, 0.14, 1.8)))
+		out.append(_p("shelf", Vector3(x - th * 0.5 - 0.15, 1.45, 0.72), Vector3(1.2, 0.8, 0.28), PI * 1.5))
+	return out
+
+
+## Место печи в избе: дальний правый угол, топкой в комнату.
+static func stove_at(w: float, d: float) -> Vector3:
+	return Vector3(w * 0.5 - 0.72, 0.06, d * 0.5 - 0.72)
+
+
+## Пристройка сзади дома: сарай с односкатной крышей. w - ширина дома, d - глубина.
+static func annex(mat: String, w: float, d: float) -> Array:
+	var out := []
+	var q: Array = S[mat]
+	var ww := w - 0.7
+	var deep := 2.1
+	var h := 1.8 if float(q[2]) <= 0.0 else 1.84
+	var z0 := d * 0.5 + 0.18
+	out.append_array(_move(_wall(mat, ww, h, [[-0.5, 0.45, 0.0, 1.7]], 0.0), Transform3D(Basis.IDENTITY, Vector3(0, 0, z0 + deep))))
+	for s: float in [-1.0, 1.0]:
+		out.append_array(_move(_wall(mat, deep - 0.1, h, [], 0.0), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(s * (ww * 0.5 - 0.2), 0, z0 + deep * 0.5))))
+	out.append(_p("beam", Vector3(0, h + 0.08, z0 + deep), Vector3(ww + 0.3, 0.16, 0.16)))
+	out.append(_p("beam", Vector3(0, h + 0.52, z0 + 0.12), Vector3(ww + 0.3, 0.16, 0.16)))
+	var ang := atan2(0.44, deep - 0.12)
+	var n := 3
+	for i in n:
+		out.append(["plank", Transform3D(Basis(Vector3.UP, -PI * 0.5) * Basis(Vector3(0, 0, 1), -ang), Vector3((i - 1) * (ww + 0.2) / n, h + 0.41, z0 + deep * 0.5 + 0.06)), Vector3(deep + 0.6, 0.07, (ww + 0.2) / n), {}])
+	out.append(_p("barrel", Vector3(-ww * 0.5 + 0.7, 0.45, z0 + 0.6), Vector3(0.66, 0.9, 0.66), 0.7))
+	out.append(_p("chest", Vector3(ww * 0.5 - 0.8, 0.33, z0 + 0.6), Vector3(0.92, 0.66, 0.54)))
+	return out
+
+
+## Рынок: три прилавка под полотняными навесами.
+static func market() -> Array:
+	var out := []
+	for i in 3:
+		var x := (i - 1) * 2.5
+		for a: float in [-0.95, 0.95]:
+			for z: float in [-0.75, 0.75]:
+				var h := 2.3 if z > 0.0 else 1.95
+				out.append(["stick", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(x + a, h * 0.5 - 0.15, z)), Vector3(h + 0.3, 0.10, 0.10), {}])
+		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.23), Vector3(x, 2.16, 0)), Vector3(2.2, 0.05, 1.9), {"paint": ["b5463a", "e8dcc0", "3f6f8f"][i]}])
+		out.append(_p("table", Vector3(x, 0.38, -0.35), Vector3(1.3, 0.76, 0.8)))
+		out.append(_p("barrel" if i != 1 else "chest", Vector3(x + 0.5, 0.45 if i != 1 else 0.33, 0.55), Vector3(0.66, 0.9, 0.66) if i != 1 else Vector3(0.92, 0.66, 0.54)))
 	return out
 
 
@@ -187,6 +252,7 @@ static func well() -> Array:
 	out.append(_p("beam", Vector3(0, 2.05, 0), Vector3(2.7, 0.13, 0.13)))
 	for s: float in [-1.0, 1.0]:
 		out.append([ "shingle", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3(0, 0, 1), s * 0.55), Vector3(0, 1.96, s * 0.42)), Vector3(1.1, 0.08, 2.7), {}])
+	out.append(_p("wellhead", Vector3(0, 1.42, 0), Vector3(2.2, 0.26, 0.26)))
 	return out
 
 
@@ -271,5 +337,36 @@ static func boat(L: float, w: float, sail: bool) -> Array:
 	out.append(_p("beam", Vector3(0, 0.07, 0), Vector3(L - 1.0, 0.08, 0.12), PI * 0.5))
 	out.append(_p("helm", Vector3(0, 0.73, L * 0.5 - 0.85), Vector3(0.5, 1.4, 0.3)))
 	if sail:
-		out.append(_p("sail", Vector3(0, 0.11 + 2.25, -L * 0.12), Vector3(0.18, 4.5, 0.18)))
+		_rigging(out, L, w, h)
 	return out
+
+
+## Судно для деревни: гребная лодка или парусник.
+static func vessel(kind: String, L: float, w: float) -> Array:
+	var out := boat(L, w, kind == "sailboat")
+	return out
+
+
+## Мачта из бревна, рея с прямым парусом и канаты: фал к мачте, брасы к штурвалу, ванты к бортам.
+static func _rigging(out: Array, L: float, w: float, h: float) -> void:
+	var z := -L * 0.12
+	var top := 4.7
+	var mast := ["log_clean", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(0, 0.06 + top * 0.5, z)), Vector3(top, 0.17, 0.17), {}]
+	var yard := ["yard", Transform3D(Basis.IDENTITY, Vector3(0, 1.25, z - 0.15)), Vector3(w * 1.55, 0.11, 0.11), {}]
+	mast[3].rid = Rig.fresh()
+	yard[3] = {"rid": Rig.fresh(), "mast": mast[3].rid, "up": 0.0, "turn": 0.0, "rise": 3.26, "sail": {"h": snappedf(minf(w * 1.6, 2.9), 0.01), "n": 5}}
+	out.append(mast)
+	out.append(yard)
+	var side: Array = [out[2], out[4]]  # верхние доски бортов: левый, правый
+	var line := func(p: Array, a: Vector3, q: Array, b: Vector3) -> void:
+		for k: Array in [p, q]:
+			if not k[3].has("rid"):
+				k[3].rid = Rig.fresh()
+		var ea: Vector3 = (p[1] as Transform3D).affine_inverse() * a
+		var eb: Vector3 = (q[1] as Transform3D).affine_inverse() * b
+		out.append(["line", Transform3D(Basis.IDENTITY, (a + b) * 0.5), Vector3(a.distance_to(b), 0.04, 0.04), {"a": [p[3].rid, ea.x, ea.y, ea.z], "b": [q[3].rid, eb.x, eb.y, eb.z], "ropes": 1}])
+	line.call(yard, yard[1].origin, mast, Vector3(0, 0.75, z + 0.09))
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		line.call(yard, yard[1] * Vector3(s * w * 0.75, 0, 0), side[i], Vector3(s * w * 0.5, h, L * 0.5 - 0.75))
+		line.call(mast, Vector3(s * 0.05, top - 0.25, z), side[i], Vector3(s * w * 0.5, h, z + 0.55))

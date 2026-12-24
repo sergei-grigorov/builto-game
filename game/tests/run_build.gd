@@ -45,6 +45,9 @@ func run(t: Node, seed_v: int) -> void:
 	# Прорубить окно в глухой стене сруба: два реза на каждом бревне.
 	await t.put(base.origin + Vector3(-0.2, 0.2, 4.0))
 	t.hold("axe_steel")
+	for id: int in B.parts.keys():
+		if B.parts[id].item == "shelf":
+			B.remove(id)  # полка висит как раз там, где рубим
 	var n0 := B.parts.size()
 	for row in [4, 5, 6]:
 		for x: float in [-0.5, 0.45 if row != 5 else 0.62]:

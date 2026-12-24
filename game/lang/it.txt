@@ -1,0 +1,2380 @@
+Un mondo dove tutto si fa a mano
+Continua: 
+I miei mondi
+Nuovo mondo
+Impostazioni
+Indietro
+Esci
+%s\ngiorno %d, seme %d
+Elimina
+Sicuro?
+Nome
+Valle Quieta
+Costa Nuova
+Terra Lontana
+Colline Verdi
+Bosco Antico
+Primo Giorno
+Seme: un numero o una parola qualsiasi. Vuoto: mondo a caso
+a caso
+Inizia
+Mondo
+dritti
+torniti
+a croce
+archi
+di corda
+pannello intagliato
+lungo la murata
+curvo
+ringhiera
+finestra
+parete piena
+Il balcone si fissa alle travi: mira alla murata vicino al ponte o a una trave trasversale
+Qui le murate sono tenute dalla ruota di prua: il balcone va tra le ordinate
+Qui c'è già un balcone
+Balcone a livello del ponte, ringhiera: %s
+Prosegue la galleria: campata di %s m
+La ringhiera va sul ponte o sulla murata
+Qui la ringhiera non ha appigli
+Qui c'è già una ringhiera
+Ringhiera lungo la murata, %s
+Ringhiera di traverso al ponte. Il passaggio resta dove guardi
+Tra le ordinate non entra una porta
+Qui c'è già una porta
+Manca: %s
+Ringhiera: %s
+Sporgenza %s m
+Forma: %s
+Ringhiera
+Balcone
+Chiudi
+Apri
+\nQuesta campata: %s
+Campata: %s
+Chiudi tutto con finestre
+Cambia ringhiera
+Apri una porta
+Porta più in là
+Scricchiola: troppo peso. Metti un sostegno
+Mira all'albero: un tronco messo in piedi
+Il posto è occupato
+Spostati un po'
+Non c'è dove appoggiarlo
+Mira all'apertura nel muro
+Avvicinati all'apertura
+L'apertura non è chiusa: serve un bordo su ogni lato
+Troppo stretta: taglia più largo
+Una porta vuole un'apertura di oltre un metro e mezzo
+Prima metti una pertica sui cavalletti
+Cavalletto. Mettine un altro di fronte e posa sopra una pertica
+In linea con il primo: %s m
+I cavalletti vanno a terra o su un pavimento
+Pertica su due cavalletti
+Pertica dal cavalletto a terra
+Non arriva al secondo cavalletto: servono %s m di lunghezza
+La pertica c'è già
+Bastoni necessari: %d
+Intelaiatura: sopra andranno i rami
+Poggia sull'intelaiatura
+Sotto il ramo non ci sono bastoni: cadrà
+Questo lato è già coperto
+Il ramo è caduto: prima metti i bastoni sulla pertica
+vuoto
+%s%s, %d kg
+ e altro
+Cibo
+Materiali
+Attrezzi ed equipaggiamento
+Riponi: %s
+Riposto: %d. %s
+Non ci sta altro: il limite è %d kg
+Prendi tutto
+Lo zaino è pieno, il resto è rimasto nel carico
+Carica
+Non ci sta: limite di %d kg e %d tipi di oggetti
+Scarica
+Raccogli
+Si può legare al ponte o al pavimento
+Corde necessarie: %d
+bruciato nel fuoco
+Il fuoco è soffocato: lascia una fessura per l'aria
+Il legno vicino al fuoco sta bruciando: sposta il falò o circondalo di pietre
+Bruciato
+Pronto: 
+Pronto nel calderone: 
+La nave brucia! Buttaci acqua
+L'edificio brucia! Buttaci acqua
+colpito da un fulmine
+La coffa va su un albero alto
+Piattaforma intorno all'albero: si vede lontano
+Sopra le sartie: le griselle portano alla piattaforma
+C'è già un bompresso
+Troppo lungo: il bompresso è più corto di mezza chiglia
+Bompresso. Da qui parte uno straglio verso l'albero, sullo straglio un fiocco e sotto un altro pennone
+C'è già una polena
+Polena sulla ruota di prua
+Tratto di scalo. Metti il prossimo di seguito, scendendo verso l'acqua
+Più avanti il fondo sprofonda: troppo ripido
+Troppo ripido per uno scalo
+Prosegue lo scalo, pendenza %d°
+. Profondità %s m, galleggerà una nave fino a %d m
+Qui c'è già un tratto
+\nLo scafo è sporco al %d%%, velocità ridotta del %d%%
+. Si pulisce all'asciutto, sullo scalo
+Raschia lo scafo
+Lo scafo è pulito: la nave torna a piena velocità
+La cucina di bordo va sul ponte o su un pavimento
+Cucina per l'equipaggio: il cuoco usa il cibo della stiva, il pasto si prende qui
+%s\n%s, legna per %d volte
+Ciotole pronte: %d
+Nessun pasto pronto
+Aggiungi legna
+Cucina
+La cucina è piena
+Serve legna o carbone
+Prendi il pasto
+Serve un'ascia o un coltello
+Fai una chiglia
+%s m, con ruota di prua e dritto di poppa
+Fai un'ordinata
+larghezza %s, altezza %s m
+Fai un albero
+%s m
+Fai un tratto di scalo
+3 m di guide, mettili uno dopo l'altro fino all'acqua
+Lega un pallet
+fino a %d kg di carico
+Fai un pennone
+Inchioda un pallet
+Lega un cavalletto
+altezza %s m
+Fibre necessarie: %d
+Lega una gru per scialuppe
+va sul ponte vicino alla murata
+Servono 3 corde nello zaino
+Lega un timone a ruota
+va dovunque sul ponte
+Servono 2 corde: nello zaino o nel mucchio
+Pietre mancanti: %d
+scialuppa
+Carrucola. Appendi un gancio o tendi una corda a un'altra carrucola
+Carrucola con gancio. Tendi una corda dalla carrucola al ponte o a un palo: è da lì che si tira
+Paranco: %d %s, fino a %d kg
+carrucola
+carrucole
+carrucole
+\nAl gancio: %s, %d kg. Corda %s m
+\nCorda %s m
+Non c'è dove tirare: tendi una corda dalla carrucola al ponte
+Pesa: %d kg, le carrucole ne tirano %d. Aggiungi una carrucola
+scialuppa
+grata del boccaporto
+Appendi un gancio
+Togli la carrucola
+Sgancia
+Aggancia: 
+Cala
+Pennone a sinistra
+Pennone a destra
+Togli il gancio
+Carrucola: mira a un pennone, una trave o un palo
+Carrucola su: 
+Appendi una carrucola
+Montacarichi
+Saracinesca
+Ponte levatoio
+Pilone di teleferica
+Argano
+Ancora di pietra
+Ancora di legno
+Ancora di ferro
+Gru per scialuppe
+Va su un posto piano
+Questo è per la terraferma: su una nave si solleva con pennone e carrucole
+Solleva persone e carico. Poi si può alzare di più
+Mettila nell'apertura di un muro: la grata sale e scende
+Il ponte cala dove guardi. Si può allungare
+Metti due piloni e tendi una corda tra loro
+Trascina con la corda un tronco, un masso o una barca
+Va sul ponte vicino alla murata: toglie la scialuppa dall'acqua, alza i bracci e la posa sul ponte
+Pende da una trave vicino alla murata, meglio verso prua. All'ordine scende sul fondo con una corda
+%s: il suo posto è la murata di una nave
+Prima rivesti la murata
+Prima posa il ponte
+C'è qualcuno sotto la saracinesca
+La scialuppa è in acqua. La scaletta porta giù
+\nAltezza %d m
+Su
+Giù
+Alza di 2 m
+Alza la saracinesca
+Abbassa la saracinesca
+\nLunghezza %d m
+Alza il ponte
+Abbassa il ponte
+Allunga di un metro
+\nCorda calata: %d m
+\nTiene la nave
+\nTroppo leggera per questa nave: col vento andrà alla deriva, serve un'altra ancora
+Salpa l'ancora
+Getta l'ancora
+Fermo
+Serve: 
+\nMetti il secondo pilone entro %d m
+\nL'altro pilone è a %d m
+Tendi la corda
+La corda passerebbe nella collina: metti i piloni più in alto
+La teleferica è pronta. Sali in cabina o mettici un carico
+Si parte
+Manda la cabina
+Chiama la cabina
+\nLa corda è agganciata, %d m fino al carico
+Gira l'argano
+\nNiente da trascinare entro 30 metri
+Nave
+Aggancia a: %s, %d m
+\nPorta una scialuppa alla murata e appendila alla gru
+Appendi la scialuppa
+La scialuppa è sul ponte
+Scialuppa alla gru: alzata al %d%%
+Issa a bordo
+Cala in acqua
+Posizione: automatica
+Piatta
+Di taglio
+In piedi
+In piedi, di lato
+Secondo la pendenza
+Fila successiva
+Continua la fila
+Continua in lunghezza
+Per lungo
+Di traverso
+Tagliato su misura
+A contatto
+Focolare
+un cerchio di pietre intorno al falò
+Stufa piccola
+bassa, col camino corto. Cuoce e scalda un angolo
+Cucina a piastra
+quattro posti sulla piastra, il camino esce dal tetto
+Stufa grande
+con giaciglio: sopra si dorme al caldo, tiene il calore fino al mattino
+Fornace
+il calore più forte: minerale e acciaio
+Forno
+%s nell'apertura: chiuderà i bordi da sé
+%s. A contatto col muro solo se apri un varco di %s × %s m
+L'apertura è stretta: servono almeno %s m
+L'apertura è bassa: tagliala fino a %s m
+Prima togli dall'apertura ciò che hai tagliato
+Erba, foglie e fiori
+paglia
+ocra
+ocra scuro
+oliva chiaro
+oliva
+oliva scuro
+fulvo
+arancio fulvo
+minio
+Cenere e carbone
+grigio chiaro
+grigio
+grigio scuro
+nero
+Terra, argilla e limo
+argilla
+bruno
+bruno nerastro
+grigio terra
+Calce
+bianco
+tavola del ponte
+finitura
+sostegno
+balaustro
+corrimano
+piede della ringhiera
+arco
+corda
+intaglio
+bordo
+coperchio
+tavola della porta
+cerniere
+tavola
+trave
+tavola del muro
+vetro
+telaio della finestra
+fregio
+cornicione
+tavola del tetto
+tela
+Sul pennello non c'è colore: preparalo
+%s\nColore %s, basta per %d
+Il colore sul pennello è finito
+parte
+\nGuardi la parte: %s
+Dipingi: %s
+Tutte uguali, %d
+Dipingi
+Dipingi tutto
+Dipingi la fila
+Dipingi intorno
+Drizza
+Braccio
+Scotta
+Sartia
+Comando del timone
+Corda
+Corda di sollevamento
+Straglio
+: ancora senza vela
+: vela issata al %d%%
+: pennone girato di %d°
+: boma aperto di %d°
+: tiene l'albero
+: teso fino all'albero. Lega un fiocco, tela: %d
+. Fiocco di %s m², issato al %d%%
+ con aste di ferro
+: lega la tela, %d
+. Serve una drizza: una corda da %s al ponte
+centro del pennone
+base del boma
+. Serve %s: una corda dall'estremità al ponte
+un braccio
+una scotta
+, vela di %s m²
+Issa la vela
+Ammaina la vela
+Cazza
+Lasca
+Regola la scotta
+Lega
+Tela necessaria: %d
+Issa il fiocco
+Ammaina il fiocco
+Recupera
+sinistra
+destra
+Braccio 
+Slega
+La vela non ci sta: serve un albero più alto
+Togli la vela
+Togli
+Rompi
+Dipingi la vela
+Poco colore: per una vela ne serve per almeno 4 parti
+I due capi devono stare sulla stessa costruzione
+L'altro capo va su un altro pezzo
+Troppo lontano per una corda
+Sartie, lato di %s
+dritta
+sinistra
+Manovre fisse
+già
+Secondo straglio
+Terzo straglio
+ al bompresso
+ all'albero di prua
+Fiocco
+Secondo fiocco
+Controfiocco
+Vela di straglio
+Seconda vela di straglio
+Vele
+prima %s
+basso
+secondo
+terzo
+quarto
+Pennone %s
+Pennoni e vele
+Vela, pennone %s
+prima il pennone
+Boma di mezzana
+Randa di mezzana
+prima il boma
+Manovre correnti
+Coffa: piattaforma sull'albero
+Altro
+Fiamma in testa all'albero
+Bandiera a poppa
+Già montato
+manca: %s, ne servono %d
+il pennone basso
+il secondo pennone
+il terzo pennone
+il quarto pennone
+il boma
+Drizza: 
+Scotta del boma
+Braccio: %s, %s
+I banchi vanno in una scialuppa. La forma “scialuppa” si sceglie sulla chiglia
+I banchi sono troppo fitti
+Qui non ci sta un banco
+Il banco poggia sulle ordinate: mettile su entrambi i lati
+Banco: sedile di traverso alla scialuppa, tiene le murate
+Gli scalmi vanno su una scialuppa
+Prima un banco per il rematore
+Tutti i banchi hanno già gli scalmi
+Gli scalmi vogliono una murata
+Scalmi per le due murate, da un tronco corto
+I remi vanno negli scalmi
+Tutti gli scalmi sono occupati
+Coppia di remi
+Puntello: se lo togli la nave scende in acqua
+Puntello: tiene la nave, in tutto sono %d
+Guida dello scalo. Puntelli rimasti: %d
+Puntelli finiti: la nave scende in acqua. Togliti!
+Chiglia di %s m: una nave così si vara solo da uno scalo. Metti tratti sotto la chiglia fino all'acqua: si fanno da un mucchio di 3 tronchi
+La costruzione è troppo grande: si è unita a qualcosa lì vicino
+Fatto: vai al timone
+Il comando del timone è rotto: la nave non risponde
+La scialuppa è fissata sul ponte. Si toglie con lo stesso gancio
+a est
+a sud-est
+a sud
+a sud-ovest
+a ovest
+a nord-ovest
+a nord
+a nord-est
+La nave è pronta, ma l'acqua è lontana
+: %d m %s
+. Si può scivolare da %d m
+La via verso l'acqua è chiusa: togli alberi ed edifici %s, l'acqua è a %d m
+La nave scende in acqua
+La nave è sullo scalo. Riparala e varala di nuovo
+La nave è capovolta
+manca il timone
+il comando del timone non è collegato
+Oh issa! La nave sale sullo scalo
+Una falla! Svuota col secchio e tappa il buco
+L'acqua ha sfondato una tavola senza ordinata dietro
+Il vento ha spezzato l'albero: lo tengono le sartie, corde dalla cima alle murate
+L'albero scricchiola. Ammaina la vela o tendi sartie alle murate
+Stacca
+Attacca: %s
+Per attaccare servono due corde
+Siamo fuori dalla secca!
+Acqua bassa! %s m sotto la chiglia. Vira al largo
+Incagliati. Tuffati e scava con la pala sotto la chiglia: la nave galleggerà da sola
+Un'onda ha strappato una tavola: inchioda il fasciame
+La nave è affondata. Resterà qui
+Un buco! Chiudilo con una tavola o svuota l'acqua
+ti sei schiantato
+La ruota gira a vuoto: %s
+Ai remi. Leva avanti per remare, di lato per girare
+Nessuno tira il carro: attacca un cavallo o una mucca
+Senza vela: puoi pagaiare
+Vara
+Alzati
+Rema
+Dai fondo
+Velocità normale
+Lunga traversata
+%d km/h
+, vento 
+in poppa
+contrario
+di lato
+. Acqua in stiva: %d%%
+Il muro scricchiola: ancora un tronco e cade
+Il muro si inclina, spostati!
+pietre
+bastoni
+tavole
+tronchi
+Fai un pozzo
+vera con verricello sopra la buca
+Manca: 
+Fasciame
+Portello di cannone
+Tavola decorativa
+Ponte
+Paratia
+Paratia con porta
+Fasciame interno
+Capo di banda
+Trave trasversale
+Trave lungo la murata
+Palo
+Banco
+Scalmi
+secondo la misura
+mercantile, piena
+veloce, affilata
+fluyt, a pera
+scialuppa
+L'ordinata va sulla chiglia
+Tavole necessarie: %d
+Ne mancano %d
+Dentro si riveste tra le ordinate
+Dentro qui è già rivestito
+Qui c'è già una tavola decorativa
+Il capo di banda poggia sulle ordinate: aggiungine
+Questa murata ha già il capo di banda
+Legno curvo in cima alla murata, da poppa a prua
+Il portello va tra le ordinate
+Tra le ordinate non entra un portello
+Troppo in alto: il portello si taglia sotto il bordo
+Qui c'è già un portello
+Portello nella murata. Chiuso non fa entrare acqua; aperto vicino all'acqua sì
+La paratia va su un'ordinata: mirala
+Qui non ci sta una paratia
+Una porta vuole due metri di altezza, qui ce ne sono %s
+Qui c'è già una paratia
+Troppo stretto per una porta
+Paratia: divide la stiva in compartimenti
+Paratia con porta: chiusa trattiene l'acqua
+Le travi si fissano alle ordinate
+Gli scalmi si ricavano da un tronco corto
+La trave non si fissa sopra il bordo
+Di traverso, %s m sopra la chiglia. Sulle travi andrà il ponte
+Per lungo solo tra due ordinate
+Lungo la murata: regge urti e pressione dell'acqua
+Palo su un'ordinata, ogni mezzo metro
+Palo della sovrastruttura: attraversa il ponte fino all'ordinata, %s m sopra il ponte
+Palo della sovrastruttura: incassato nel ponte sopra l'ordinata, altezza %s m
+Qui c'è già un palo
+Troppo corto: servono %s m, ne hai %s
+Troppo stretto
+Qui c'è già una trave
+Si può gettare su un'ordinata
+Qui c'è già qualcosa appeso
+Scaletta lungo la murata: per risalire dall'acqua
+Getta una corda: ci si può arrampicare
+Qui c'è già zavorra
+Zavorra vicino alla chiglia: la nave pescherà di più e sarà più stabile
+Zavorra sul bordo: la nave si inclinerà da questa parte
+Nessun buco qui vicino
+Tappa il buco: %s m²
+La grata va su un'apertura del ponte
+Il boccaporto è già chiuso
+Qui non c'è un boccaporto aperto
+L'apertura è troppo grande: posa il ponte sui bordi
+Grata per il boccaporto. Pesante: si toglie con la gru
+Prima metti le ordinate
+Il timone c'è già
+Timone a barra: una scialuppa non ha bisogno della ruota
+Timone sul dritto di poppa. Tendi le corde dalla ruota
+La prua punta a destra. Chiglia di %s m
+Troppo irregolare: spiana il posto sotto la chiglia
+La chiglia si posa sulla riva
+Troppo fitte: tra le ordinate serve mezzo metro
+Qui finisce la chiglia
+La prima ordinata dà la forma: larghezza %s, murata %s m
+%s m più alta della prima: un piano di sovrastruttura
+Più bassa della prima
+Secondo le linee della nave
+. Passo %s m, posto %d di %d
+. Proprio a metà chiglia
+. Di poppa: su questa va lo specchio
+. Di prua: oltre, le murate si uniscono sulla ruota
+. A metà tra %s, a %s m
+la poppa e un'ordinata
+un'ordinata e la prua
+le vicine
+. Lo stesso passo, %s m
+Sull'asse della nave
+a metà chiglia
+proprio sulle ordinate
+L'albero si mette in piedi
+Palo
+Albero sul ponte: con vento forte può cadere
+. A metà tra le ordinate
+C'è già un albero accanto
+Sulla chiglia
+, attraverso i ponti
+Sul ponte: tiene male, può cadere in tempesta. Gira per metterlo sulla chiglia
+L'albero è corto: non spunta dal ponte
+Metti un'altra ordinata
+Qui è già rivestito. Più in alto serve un'ordinata più alta
+La parete davanti del castello è già rivestita
+Parete davanti del castello, %s. Davanti resterà una piattaforma verso il bompresso
+dritta
+Bordo arrotondato del castello di prua
+Porta dal castello alla piattaforma di prua
+Corso %d di %d
+Impavesata
+Dall'interno: trattiene l'acqua se cede il fasciame esterno
+Tavola decorativa: abbellisce e rinforza la murata
+La poppa è già chiusa
+Specchio: poppa piatta
+Il ponte poggia sulle ordinate: mira più in alto sulla murata
+Qui c'è già il ponte
+Ponte a %s m sopra la chiglia. Lascia una striscia vuota e sarà un boccaporto
+a filo col vicino
+a filo con l'altra murata
+Le sartie si fissano alle ordinate: mettile vicino all'albero
+Questa murata ha già le sartie
+Misuro...
+così com'è, 75%
+nitidezza 100%
+nitidezza 50%
+senza smussatura
+senza interfaccia
+senza ombre
+senza mani
+senza erba
+senza alberi vicini
+senza bosco lontano
+senza terreno vicino
+senza terreno lontano
+senza acqua
+senza cielo
+terreno a tinta unita
+oggetti a tinta unita
+tutto vuoto
+senza calcoli di gioco
+di nuovo così com'è
+%s: %.1f ms (%+.1f), GPU %.1f, calcoli %.1f, uscita %.1f
+Test %d di %d: %s. Non toccare lo schermo
+Test Builto %s, %s, %dx%d, qualità %d, chiamate %d, triangoli %d mila\n
+\nRisultato copiato: incollalo nella chat. Oppure manda uno screenshot.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · nitidezza %d%% · %d mila triangoli · %d chiamate · %s
+Salvataggio non riuscito: spazio esaurito
+Quercia
+Betulla
+Abete
+Pino
+Palma
+Kapok
+Acacia
+Cactus
+Salice
+Albero secco
+Melo
+Cespuglio
+Cespuglio di bacche
+Felce
+Canne
+Masso
+Macigno
+Selce
+Bastone
+Fungo
+Fiori
+Lino
+Grano selvatico
+Carota selvatica
+Patata selvatica
+Mais
+Zucca
+Cotone
+Erba medicinale
+Ciottoli
+Agave
+Banana
+Alghe
+Corallo
+Conchiglia
+Bambù
+Rupe
+Erba marina
+Stella marina
+Brasca
+Ninfea
+Grano
+Carota
+Patata
+Anguria
+Cavolo
+Riso
+Tè
+Legna
+Corteccia
+Fibra
+Corda
+Margherita
+Ranuncolo
+Violetta
+Garofano
+Pennello
+Straccio
+Filo
+Stoffa
+Lana
+Pelliccia
+Cuoio
+Piuma
+Osso
+Grasso
+Cera
+Resina
+Pietra
+Fascio di tronchi
+Carcassa
+Carcassa arrostita
+Pirite
+Argilla
+Terra
+Sabbia
+Ghiaia
+Limo
+Neve
+Ghiaccio
+Calcare
+Carbone
+Carbonella
+Cenere
+Minerale di rame
+Minerale di stagno
+Minerale di ferro
+Minerale d'oro
+Zolfo
+Salnitro
+Cristallo
+Basalto
+Lingotto di rame
+Lingotto di stagno
+Lingotto di bronzo
+Lingotto di ferro
+Lingotto d'acciaio
+Lingotto d'oro
+Mattone crudo
+Vaso crudo
+Ciotola cruda
+Tegola cruda
+Malta
+Vetro
+Chiodi
+Cuneo
+Filo di ferro
+Carta
+Polvere da sparo
+Pallottole
+Monete
+Sale
+Marciume
+Semi
+Semi di grano
+Semi di cavolo
+Semi di riso
+Semi di tè
+Semi d'anguria
+Ghianda
+Semi di betulla
+Pigna
+Piantina di melo
+Germoglio di palma
+Bacche
+Mela
+Cocco
+Arancia
+Funghi fritti
+Patata al forno
+Mais arrostito
+Zucca al forno
+Chicchi
+Farina
+Impasto
+Pane
+Foglia di tè
+Uovo
+Uovo fritto
+Formaggio
+Miele
+Carne cruda
+Carne arrosto
+Carne bruciata
+Carne affumicata
+Pollame crudo
+Pollame arrosto
+Persico
+Salmone
+Merluzzo
+Pesce farfalla
+Pesce fritto
+Pesce affumicato
+Pesce salato
+Carne salata
+Ciotola d'acqua
+Stufato
+Zuppa di pesce
+Spezzatino
+Pappa
+Marmellata
+Latte
+Zuppa di funghi
+Torta di bacche
+Torta cruda
+Pasticcio di carne
+Pasticcio di carne crudo
+Bastone acceso
+Torcia
+Lanterna
+Candela
+Lampada a olio
+Arco
+Frecce
+Moschetto
+Canna da pesca
+Amo
+Pagaia
+Mantice
+Secchio
+Secchio d'acqua
+Secchio di latte
+Otre
+Ciotola
+Vaso
+Calderone
+Padella
+Boccetta
+Medicina
+Benda
+Mappa
+Libro
+Bussola
+Cannocchiale
+Sella
+Cappello di paglia
+Berretto di pelliccia
+Camicia
+Giacca di cuoio
+Pelliccia lunga
+Stivali
+Tronco
+Tronco di betulla
+Tronco scortecciato
+Trave
+Tavola
+Tavola tinta
+Pietra squadrata
+Mattone
+Adobe
+Blocco di ghiaccio
+Paglia
+Scandole
+Tegole
+Lamiera di ferro
+Tela da vele
+Pennone
+Boma
+Chiglia
+Ordinata
+Albero di nave
+Sacco di sabbia
+Scala di corda
+Timone
+Cavalletto
+Ramo frondoso
+Rami d'abete
+Carrucola
+Gancio
+Tratto di scalo
+Coffa
+Polena: drago
+Polena: cavallo
+Polena: aquila
+Pallet
+Balla
+Collana di conchiglie
+Cassa
+Baule da viaggio
+Barilotto
+Colore: %s
+Cucina di bordo in pietra
+Cucina di bordo in argilla
+Cucina di bordo in ferro
+Grata per boccaporto
+Carico
+Tegole cotte
+Finestra
+Persiane
+Porta
+Banco da lavoro
+Forziere
+Barile
+Mensola
+Tappeto
+Verricello da pozzo
+Letto
+Giaciglio
+Amaca
+Tavolo
+Sedia
+Panca
+Incudine
+Telaio
+Essiccatoio
+Macina
+Mangiatoia
+Cartello
+Scala
+Spaventapasseri
+Alveare
+Lampione
+Lanterna da muro
+Colonna
+Pozzo
+Spiedo
+Treppiede con calderone
+Ingranaggio
+Camino
+Ruota del timone
+Vela sull'albero
+Cannone
+Ruota
+Posto per dormire ricordato. Non hai ancora sonno
+Non hai ancora sonno
+C'è pericolo qui vicino, non si può dormire
+Sonno
+Mattina. 
+La notte è stata fredda: accendi un fuoco
+Ora questa è la tua cabina: l'equipaggio non entrerà
+appende un'amaca
+stende un giaciglio
+costruisce un tavolo
+Per un'amaca servono due travi, pali o alberi a due o tre passi l'uno dall'altro
+All'aperto non si appende un'amaca: scendi sotto coperta
+Amaca tra le travi
+Amaca tra gli alberi
+Amaca tra i pali
+, domestico
+
+
+, domestico
+ucciso da 
+Dai da mangiare
+Mungi
+: oggi già munta
+Tosa
+: la lana non è ancora ricresciuta
+Monta
+Sella
+: serve una sella
+Colpisci
+%s si fida di te
+È nato un cucciolo
+Carcassa: 
+Metti in spalla
+. Serve un coltello o una selce
+Spenna
+Togli la pelle
+, pezzi di carne: %d
+Macella
+%s: con i tuoi tronchi costruiamo un'altra casa. Grazie!
+%s: il fabbro ha fatto gli attrezzi, ora tutti ne hanno %s
+di rame
+di bronzo
+di ferro
+d'acciaio
+%s: il tetto scricchiola!
+%s: il tetto è crollato, hanno risparmiato sulle travi. Sgombereranno e lo faranno più robusto
+scappa
+ti fa dispetti
+Scaccia
+%s: va bene, me ne vado. Ma non lo dimenticherò
+Fai pace: dai %s
+%s: pace. Non ti darò più fastidio
+\nPrendi in mano del cibo o 10 monete per fare pace
+la murata della nave
+la muratura
+il tuo muro
+%s stava rompendo %s! Raggiungi il colpevole prima che scappi
+sbranato da uno squalo
+Aurora
+Gabbiano
+Speranza
+Procellaria
+Rondine
+Albatro
+Aquila Reale
+Nordica
+Fortuna
+Cometa
+Questa nave ha già un capitano
+Allora sulla vecchia nave non resterà nessuno
+%s comanda “%s”. Trasferisci lì della gente: per la piena velocità ne servono %d
+La scialuppa è a bordo, il carico al suo posto. Si prosegue
+C'è una sola nave: nomina un capitano per la seconda
+Formazione sciolta, ogni nave per conto suo
+Ci mettiamo a cuneo, tu sei in punta
+Ci mettiamo in colonna dietro di te
+Nessuna nave
+Le navi sono lontane: avvicinatevi a meno di duecento metri
+La scialuppa è occupata
+Nella stiva di “%s” non ce n'è
+Nessuno da mandare: sulla nave c'è solo il timoniere
+Niente scialuppa: servono tavole (24) e corde (2) in stiva, o una scialuppa a bordo
+Squadra, alla cappa! Una scialuppa va verso “%s”: %s, %d
+Miron
+Ostap
+Luka
+Tichon
+Savva
+Bogdan
+Akim
+Zhdan
+Rustam
+Amar
+Tao
+Kito
+Jurij
+Gavrila
+Lars
+Omar
+Agata
+Zlata
+Marfa
+Ustinya
+Lada
+Darina
+Aisha
+Leila
+Mei
+Naya
+Uljana
+Vesta
+Ingrid
+Zoja
+Amina
+Tamara
+Betulleto
+Rio Pietroso
+Oltrefiume
+Riva Alta
+I Tigli
+Ontaneta
+Ansa Quieta
+Sette Pini
+Cava d'Argilla
+Ventosa
+Angolo dell'Orso
+Guado del Sale
+Sabbiosa
+Alba
+Lontana
+Pedemonte
+Capo Azzurro
+Cedreto
+Prateria
+Molo Vecchio
+cuocere mattoni
+fare finestre con vetro
+fondere il ferro
+costruire navi
+coprire con tegole
+fare lanterne
+Isola degli Scogli
+Isola delle Tartarughe
+Isola delle Palme
+Isola dei Venti
+Isola del Fumo
+Isola delle Conchiglie
+Isola delle Nebbie
+Isola degli Squali
+%s: qui vive gente
+%s: si comincia a costruire %s
+una casa
+una casa nuova
+un orto
+un pozzo
+un recinto
+una fucina
+un'officina
+una torre di guardia
+un molo
+una barca a vela
+una scialuppa
+uno sloop
+un cutter
+un ketch
+un brigantino
+un'aggiunta a una casa
+una casa nuova al posto della vecchia
+un mercato
+un municipio
+un muro intorno alla città
+qualcosa
+%s: una famiglia è rimasta senza casa. Per ora vive in %s; toglieranno le macerie e ne faranno una nuova
+amache
+una capanna di rami
+%s: la casa nuova è pronta, la famiglia è entrata
+%s: un altro bambino è cresciuto
+%s: una famiglia è andata nella casa vuota
+%s: è nato un bambino
+%s è cresciuta: ora è una città
+%s: %s!
+si vara una barca
+si vara una barca a vela
+si vara una scialuppa
+si vara uno sloop
+si vara un cutter
+si vara un ketch
+si vara un brigantino
+si vara una nave
+%s: gli abitanti ti hanno osservato e hanno imparato a %s
+fresco
+non più fresco
+quasi andato a male
+A bordo non ci sono contenitori: carica balle, casse e barilotti in stiva
+In stiva: 
+Nella stiva: 
+La stiva è piena, il resto è rimasto al campo
+“%s”: carico ricevuto, %s, %d
+compagno
+, a terra per le provviste
+, ha fame
+, finito: %s
+riposa
+dorme
+Affida un compito
+%s lascia il tuo gruppo
+%s prende dallo zaino: %s
+%s se ne va: il gruppo non ha niente da mangiare
+%s: mangerei qualcosa
+%s: %s, fatto
+Le manovre sono finite
+Non si possono finire le manovre, %s
+terra
+%s: terra %s!
+dritto a prua
+a dritta
+a sinistra
+%s: vento contrario, bordeggiamo
+%s tappa la falla
+%s: niente con cui cucinare, %s
+manca la legna
+manca il cibo in stiva
+%s: il pranzo è pronto, prendilo in cucina
+%s: metti una cucina di bordo e ci sarà cibo caldo
+Ferro
+Rame
+Stagno
+Oro
+Non c'è chi scavi
+%s: cerchiamo una vena, %s
+%s: qui vicino non ce n'è. Portaci altrove, meglio verso le rocce
+La vena non si raggiunge: c'è acqua tutt'intorno
+%s: trovato, %s a %d m sottoterra. Scaviamo una galleria di circa %d metri
+cercano una vena
+%s: %d di %d, galleria di %d m
+Estratto, %s: %d. È vicino alla miniera, la terra è nel cumulo
+La vena è finita. %s: estratti %d di %d
+%s: questa vena è finita, scaviamo verso la prossima, altri %d m
+Ivan
+, bambina
+, bambino
+contadino
+costruttore
+mercante
+fabbro
+cacciatore
+pescatore
+tessitore
+abitante
+contadina
+mercante
+cacciatrice
+pescatrice
+tessitrice
+abitante
+picchiato dagli abitanti
+Gli abitanti se ne ricorderanno
+Balena
+Grande squalo
+Delfino
+Orca
+Tartaruga marina
+Razza
+Una balena! È tranquilla se non la disturbi
+La balena colpisce con la coda!
+Uno squalo! Fuori dall'acqua, presto
+Delfini! Nuotano accanto alla nave
+Orche! Curiose, ma non ti faranno niente
+non sei su una nave
+c'è terra vicina
+c'è tempesta
+c'è acqua in stiva
+La lunga traversata è finita: %s
+La costa è sparita. “Lunga traversata”, negli ordini o al timone, fa passare più in fretta i giorni in mare
+pirati all'orizzonte
+una nave sconosciuta davanti
+%s: ferito qui vicino
+La lunga traversata si fa su una nave
+C'è terra vicina: vai in mare aperto
+Non è il momento: %s
+Lunga traversata: i giorni voleranno finché intorno c'è solo mare. Se vediamo terra o una vela sconosciuta ci fermiamo
+Si torna alla velocità normale
+Una vela all'orizzonte!
+Una vela sconosciuta, bandiera nera! Pirati
+Rottami in acqua davanti: c'è un carico da recuperare
+Nave mercantile
+Pirati
+Una nave mercantile. Guardala e chiamala: si fermerà a commerciare
+I pirati sono saltati a bordo e hanno preso: %s
+I pirati hanno frugato la stiva, non hanno trovato niente e se ne sono andati
+La nave pirata affonda! Raccogli ciò che viene a galla
+La nave sconosciuta affonda
+Cervo
+Capriolo
+Cinghiale
+Lepre
+Lupo
+Volpe
+Cane
+Orso
+Orso polare
+Tigre
+Mucca
+Pecora
+Capra
+Cavallo
+Cammello
+Gallina
+Scimmia
+Coccodrillo
+senza incarico
+timoniere
+marinaio
+cuoco di bordo
+carpentiere
+tiratore
+artigliere
+vedetta
+cuoco
+guardia
+taglialegna
+cavapietre
+raccoglitore
+ti segue
+aspetta qui
+taglia legna
+pianta alberi
+cava pietra
+raccoglie cibo
+raccoglie fibra
+sega tavole
+costruisce una casa
+posa la chiglia
+mette le ordinate
+riveste lo scafo
+posa il ponte
+fa la guardia
+fa provviste
+occupato nel suo mestiere
+prepara il materiale
+costruisce lo scalo
+prepara le scialuppe
+carica la nave
+smonta il campo
+raschia lo scafo
+scava una miniera
+Equipaggio
+Gruppo
+non ce n'è
+%s: siamo %d, non possiamo sfamarne altri
+Prima aiuta il villaggio: dobbiamo fidarci di te
+Qui siamo pochi, non possiamo lasciar andare nessuno
+Non posso lasciare casa. Se ci aiutassi col cibo ci penserei
+Devo sfamare la famiglia, niente viaggi. Porta qualcosa in tavola e ne parliamo
+Ho paura di lasciare il villaggio. Torna ancora, forse mi decido
+%s entra nell'equipaggio: %s%s
+. Finché non c'è una nave, stanno con te
+%s è ora nel tuo gruppo: %s
+Lì non c'è più posto
+%s torna a casa
+La nave non c'è più: l'equipaggio ti segue
+L'equipaggio è sfinito, si torna ai posti
+Provviste: 
+Il terreno è troppo irregolare per una casa
+Qui c'è acqua
+Gruppo: la casa è pronta
+Il gruppo ha posato la chiglia. Ora le ordinate
+l'ossatura è pronta, ora il fasciame
+lo scafo è rivestito, ora il ponte
+il ponte è posato. Mancano albero, timone e varo
+Gruppo: 
+Lo scafo è pulito. Di' cosa riparare o vara la nave
+%s: il campo è montato
+Qui c'è acqua, il campo si monta sulla riva
+C'è già un campo. Smontalo, poi montane un altro
+Non c'è nessun campo
+%s da %d %s: %d di %d
+tronchi
+%s: %d di %d
+Cibo
+%s: fatto. %s
+%s: manca il materiale per %s%s. Portalo o ordina di cercarlo
+, servono: 
+%s: fatto di scorta: %s
+\nVuoto, il campo se n'è andato
+Prendi
+Metti
+L'acqua è a più di settanta metri: lo scalo si fa sulla riva
+%s: lo scalo è pronto, posaci sopra la chiglia
+Servono %d scialuppe, ce ne sono %d. Montiamo il campo e costruiamo
+Prima smontate il campo
+Non c'è acqua vicino: portaci a un fiume o al mare
+Ti seguiamo in scialuppa: %d
+%s: le scialuppe sono pronte, %d. Smonta il campo e guidaci
+%s: una scialuppa è pronta
+%s: siamo sbarcati. Cosa ordini?
+Nessuna nave vicina
+Nessuno a cui dare ordini: raccogli un equipaggio nei villaggi
+Prima tutti a bordo
+Serve un timoniere: metti qualcuno al timone o vacci tu
+Avanti tutta! Issiamo tutte le vele
+Avanti adagio! Metà vele
+Ci mettiamo alla cappa, ammainiamo le vele
+Rotta mantenuta! Dritti fino a nuovo ordine
+Nuova rotta: andiamo dove guardi
+Tutta a sinistra!
+Tutta a dritta!
+Riposo. Tutti ai posti
+Serve riposo: l'equipaggio non ha ancora ripreso fiato
+Tutti in coperta! Alle vele e alle pompe
+Ai cannoni! Si carica
+Lunga traversata annullata
+Siamo all'ancora
+Ancora salpata
+Issiamo tutte le vele
+Prendiamo i terzaroli, metà vele
+Ammainiamo le vele
+Fermate i lavori
+Attrezziamo gli alberi. Il materiale viene dalla stiva
+L'equipaggio è già a bordo
+Ci prepariamo a salpare: le provviste vanno in stiva con le scialuppe
+Ci prepariamo a salpare: portiamo le provviste sulla nave
+Si smonta: prima le provviste in scialuppa, poi tutti a bordo. Ripeti l'ordine e lasciamo tutto
+Prima scendete a terra e costruite uno scalo
+Poche braccia: una nave così la tirano circa %d persone
+Torniamo alla nave in scialuppa e la portiamo allo scalo. Ti aspettiamo sulla riva
+Poco materiale: prima lo prepariamo, %s. Poi ripeti l'ordine
+Serve ancora: %s, %d
+La scialuppa è fatta e riposta a bordo: la caleremo andando a terra
+Una scialuppa si costruisce vicino all'acqua: vai verso la riva
+La scialuppa è pronta, è sulla riva
+L'equipaggio è già a terra
+Le scialuppe sono ancora in viaggio
+Prima ferma la nave
+La riva è lontana: avvicinati a meno di cinquanta metri
+Niente scialuppe a bordo. Servono tavole (24) e corde (2) in stiva, una scialuppa alla gru o la riva accanto alla murata
+Caliamo le scialuppe: %d%s. Sulla nave: %s
+, nuove: %d
+nessuno
+guardia, %d
+Tutti a bordo
+Alle scialuppe! Si torna alla nave
+Nessuno scalo vicino: fanne costruire uno per questa nave
+Lo scalo è corto, %d m: una nave di %d m ne vuole uno più lungo
+Tutto caricato
+Non ci sta altro
+cibo per un giorno
+cibo per un pasto
+niente cibo
+travi
+corde: %d
+tela: %d
+polvere per %d colpi
+pietre per palle: %d
+poca legna per la cucina
+%s, %s: le provviste stanno finendo. Restano: %s
+La stiva è piena: non c'è posto per %s
+La nave è già a terra
+Allo scalo non si arriva: secche tutt'intorno. Scava il fondo sott'acqua
+Portiamo la nave allo scalo aggirando le secche. Tirate le corde!
+%s: %s in visita al villaggio di %s
+qualcuno va
+un gruppo va
+%s: gli ospiti di %s sono stati trattati male
+hanno trattato male gli ospiti
+%s, %s verso il villaggio di %s
+in viaggio
+sulla via del ritorno
+Stiamo già tirando
+Nessuno per tirare: la gente non è sulla riva
+Nessuna barca %s qui vicino
+in acqua
+sulla riva
+Poche braccia: per questa barca ne servono %d, qui sono %d
+La riva è ripida dappertutto, la barca non esce: portala dove il pendio è dolce
+La riva è troppo ripida o lontana
+Non c'è acqua vicino
+Leghiamo le corde. Tiriamo la barca %s
+sulla riva
+in acqua
+La barca è sulla riva
+La barca è in acqua
+si contendono il bosco
+si contendono pietra e argilla
+%s e %s ora sono nemiche: %s
+%s: un assalto! Vengono dal villaggio di %s
+%s ha conquistato %s
+%s ha resistito. %s chiede pace
+%s ha respinto l'assalto
+%s, %s del villaggio di %s
+guerriero
+guerriera
+caduto in battaglia
+Zolla erbosa
+Giacimento di carbone
+Vena di rame
+Vena di stagno
+Vena di ferro
+Vena d'oro
+Terra arata
+Roccia madre
+Terra compatta
+Cristalli
+Scendi
+Riponi
+Guarda
+Apri la mappa
+Leggi
+Sacco delle cose
+Siediti
+Sdraiati
+Stai riposando
+Sei sdraiato
+Dormi
+Lega una corda
+Ora mira all'altro capo: murata, ponte o pennone
+Tendi fin qui
+Prepara il colore
+Pennello: colore %s, basta per %d
+Pennello senza colore
+Bevi
+Mangia
+Fascia
+Spegni
+Accendi
+Bevi
+Otre: %d di 4
+Indossa
+Mal di pancia: il cibo era crudo o andato a male
+Acqua di mare
+Acqua dolce
+Attingi
+Riempi
+L'acqua di palude è cattiva: meglio bollirla
+Salata! Peggiora solo la sete
+Raccogli
+Ceppo
+Sradica
+Dai fuoco
+Taglia
+Sega
+Cogli
+Colpisci
+Spezza un ramo
+Togli la corteccia
+: serve un'ascia
+Spacca
+Stacca una scheggia
+: serve un piccone o un altro masso
+Taglia
+Spezza
+punto da un cactus
+Raccogli rami d'abete
+Raccogli rami
+Troppo peso: posa qualcosa
+Libera un posto alla cintura: un masso si porta con le mani
+Pezzo in mano: 
+Masso tra le mani
+Spacca
+Si è spaccato anche il tuo masso
+Lancia
+Pezzo grande: %s
+Blocco di roccia: spaccalo col piccone
+Fissa con una corda
+: sollevalo con la gru
+Lega i tronchi: %d
+ %s m
+Taglia in due
+Sega
+Scorteccia
+Squadra
+, %s m
+: larghezza %s, altezza %s m
+, altezza %s m
+Raccogli tutto
+Fai dal mucchio
+Lo zaino è pieno
+Fascio: %d %s
+tronco
+, a rimorchio
+Lascia
+Trascina con te
+Sali sui tronchi
+Senza pagaia puoi solo star seduto: fanne una o spingi con un bastone
+Slega
+Servono due cunei
+Niente per battere i cunei: serve un martello o una pietra
+Semina
+. Si semina in terra arata con la zappa
+Pianta un albero
+Pianta un boschetto
+Alberi piantati: %d. Cresceranno in quattro giorni
+Ara
+Svuota
+Versa
+Prepara un falò
+Strappa erba
+Falcia
+Annaffiato: %d %s
+aiuola
+aiuole
+aiuole
+%s nella roccia%s
+, pezzo grande
+Stacca
+: più in basso non si va
+: il piccone è troppo tenero
+: serve 
+piccone
+pala
+Scava
+Scalpella
+: maturo
+Raccogli i frutti
+%s: cresciuto al %d%%, %s
+la terra è umida
+è ora di annaffiare
+si secca!
+, troppo freddo
+Falò
+: braci, calore %d°, ancora %s
+: calore %d°, legna per %s
+, chiuso al %d%%
+: la legna è pronta, resta da accendere
+: senza legna
+: pronto, sta per bruciare!
+: pronto
+, poco calore (servono %d°)
+, circonda il fuoco di pietre
+\nCalderone: 
+%s, porzioni: %d
+vuoto, versa acqua
+cuoce: 
+acqua
+\nUna carcassa si arrostisce allo spiedo: mettilo sul fuoco
+\nPrima togli la pelle o le piume: posa la carcassa a terra
+\nTroppo grande per lo spiedo: fai a pezzi
+\nLo spiedo è occupato
+Metti allo spiedo
+Pronto, pezzi: %d
+Carcassa allo spiedo
+Mangia dallo spiedo
+Taglia un pezzo
+Mangia direttamente dal fuoco
+Versa nella ciotola
+. Serve una ciotola
+Versa nel calderone
+Nel calderone
+Spegni con acqua
+Arrostisci
+Nel fuoco
+\nServe 
+Metti
+Strofina i bastoni
+Fai una scintilla
+Accendi il bastone
+Accendi la torcia
+Aggiungi
+Aggiungi legna
+Ravviva
+Spegni
+Smonta
+%d min
+%d s
+Il fuoco è acceso
+La legna è bagnata: meglio sotto un tetto
+, inchiodato
+Lava via il colore
+Togli il puntello
+Legato: %s, %d kg
+Grata del boccaporto: pesante, si toglie con la gru
+Pareggia la punta
+\nTaglia a %s m di altezza%s
+Accorcia
+\nSporge di %s cm rispetto ai vicini
+Taglia a filo
+Sostituisci
+Apri un varco
+Rompi...
+Vuoi davvero smontare?
+Inchioda
+Niente per piantare i chiodi
+Siediti e guida
+Impermeabilizza
+Vuoi davvero togliere?
+Entra dentro
+Fasciame interno
+Sartie
+Scaletta
+Zavorra
+\nForma: %s
+Altra forma
+Forma: %s. %s
+Fondo tondo per una scialuppa, piatto per una nave grande
+Più carico, più lenta
+Più veloce, meno spazio
+Le murate rientrano: stiva panciuta e ponte stretto
+Murata bassa, fondo tondo, poppa piatta: fatta per i remi
+Remi
+Ai remi
+Porta del castello
+Attrezza l'albero
+Albero\nVicino: tronchi %d, tela %d, corde %d
+Porta le aste al timone
+Porta le corde al timone
+. Servono 4 corde, oppure 3 tubi e un ingranaggio
+Tutta la nave poggia sulla chiglia: %d parti. Vuoi davvero toglierla? Premi ancora
+Il fasciame poggia su questa ordinata: %d tavole. Vuoi davvero toglierla? Premi ancora
+Metti in tavola
+%s: i padroni di casa sono contenti del cibo. La gente di qui verrà più volentieri con te
+Tavolo dell'equipaggio: pranzo per %d
+Lavora
+Vai a dormire
+: olio finito
+Ricarica
+Cartello vuoto
+Scrivi
+Al timone
+Dai fondo
+Metti il mangime
+c'è mangime
+vuoto, metti cibo o erba
+Pozzo: sotto non c'è acqua. Mettilo su una buca scavata fino all'acqua
+Riempi il secchio
+Riempi la ciotola
+Bevi dal secchio
+: l'acqua è troppo profonda
+Prendi il miele
+punto dalle api
+Le api pungono: con una torcia si calmano
+: il miele si sta ancora formando
+Spara
+Carica
+: servono 2 di polvere e una pietra
+\nÈ sullo scalo: togli i puntelli, sono %d
+Vara
+. Va su un falò o un focolare
+Gira
+: serve una nave con chiglia
+Posa 
+un mattone
+un adobe
+una pietra
+un blocco di ghiaccio
+Rivesti
+Posa il ponte
+Apri un portello
+Getta
+Tappa
+Sistema
+Appendi
+Aggiungi
+Corso intero
+Campata intera
+Muro: %s
+Vano per porta: %s
+sì
+\nTavole usate: %d, cunei: %d
+Allineato
+Libero
+Pendenza %d°
+Pendenza
+Aiutante
+Secondo i vicini
+Cunei: %d, ne servono %d
+Niente cunei, chiodi usati: %d
+Cunei necessari: %d
+Cunei necessari: %d. Con un coltello se ne fanno sei da un bastone
+Modo: 
+Cunei finiti: si fanno da un bastone col coltello
+Mancano tavole
+Apertura %s × %s m
+Inserisci
+Parla
+Chiama
+Lancia la lancia
+. Acqua in stiva: %d %s
+secchio
+secchi
+secchi
+Svuota l'acqua
+Svuota con l'otre
+Svuota con la ciotola
+Asciuga con uno straccio
+Zattera da un fascio: %d %s
+Di nuovo fascio
+Spingi in acqua
+Trasforma in costruzione
+Tira sullo scalo
+Frecce finite
+Tira
+Servono polvere e pallottole
+Ricarico...
+Aspetta che abbocchi
+Riavvolgi
+Abbocca!
+Ferra!
+Tira, ma non spezzare la lenza
+Va lanciata in acqua
+Scappato: ferra più in fretta
+La lenza si è spezzata
+Scappato: hai allentato la lenza
+Pescato: 
+: rotto
+morto cadendo
+annegato
+morto di freddo
+morto di fame
+morto di sete
+avvelenato
+bruciato nella lava
+ si è consumato
+La volta si sgretola: metti un puntello
+La volta scricchiola! Esci o puntellala
+sepolto in una miniera
+schiacciato
+colpito da uno sparo
+Zaino
+Mestieri
+Come si fa
+In mano
+Fuoco
+Addosso
+Testa
+Corpo
+Piedi
+Tasche
+Ordina
+Cintura e mano sinistra
+Oggetto
+Tocca un oggetto per saperne di più. Trascinalo col dito: alla cintura per averlo pronto, nella mano sinistra una torcia o una lanterna.
+%s kg%s
+ (%d pz.)
+In mano
+Dividi
+Getta
+Getta tutto
+Tutto
+Attrezzi
+Costruzione
+Casa
+Equipaggiamento
+Materie prime
+Macchine
+Ancora niente: raccogli bastoni, pietre ed erba
+Cosa fare
+Quello che è vivace si può fare ora. Il resto dice cosa manca. Trovando nuove materie prime si scoprono cose nuove.
+Al banco da lavoro, veloce
+A mano. Al banco da lavoro tre volte più veloce
+%s. Ne hai: %d
+Attrezzo: 
+ascia
+sega
+coltello
+martello
+Vicino a un fuoco acceso
+Serve acqua di mare
+Fai
+In corso...
+Fai 
+Lega 
+Sei morto
+. Lo zaino è rimasto dove sei morto, la cintura è ancora con te.
+Risvegliati
+Segno
+affondato
+sacco
+%d m
+Intingi il pennello
+%s: nessuno
+Scegli un colore. L'erba dà gialli, oliva e fulvi; cenere e carbone grigi e neri
+Colore %s, basta per %d parti
+Seme: %d
+Continua
+Salva
+Mondo salvato
+Test di velocità
+Salva ed esci
+Manovre dell'albero
+Tutto ciò che si può
+Vicino e nello zaino: tronchi %d, tela %d, corde %d, tavole %d. Se manca materiale, lascialo vicino all'albero
+Fatto: %d
+%s %d di %d
+Montati: %d
+Materiale insufficiente
+Qualità
+Leggera
+Media
+Bella
+Nitidezza
+Auto
+Erba
+No
+Poca
+Fitta
+Fotogrammi
+Ombre
+Sì
+Contorni
+Dati in gioco
+Consigli
+Tocco sul mondo
+Niente
+Azione
+Sensibilità
+Suoni
+Musica
+Equipaggio
+Squadra
+%s. Braccia: %d, per la piena velocità: %d. %s
+. Preparano: %s
+. Miniera: %s
+Qui non c'è ancora nessuno. Aiuta un villaggio e parla con gli abitanti: puoi invitarli nel gruppo o nell'equipaggio, anche senza una nave.
+A tutti
+capitano
+guardia sulla nave
+incarico
+mestiere
+Capitano della nave di %d m
+Navi libere vicine
+Su “%s”
+%s passa su “%s”: %s
+Trasferisci
+Nel gruppo a terra
+Sulla nave, nell'equipaggio
+%s ora è %s
+nel gruppo
+nell'equipaggio, %s
+Congeda
+Andatura
+Avanti tutta
+Avanti adagio
+Alla cappa
+Rotta
+Mantieni la rotta
+Rotta dove guardo
+Tutta a sinistra
+Tutta a dritta
+Scialuppe
+Costruisci una scialuppa
+Cala le scialuppe, a terra
+Ai posti
+Tutti in coperta
+Attrezza gli alberi
+Tutte
+Metà
+Carico tra navi, in scialuppa
+Porta su un'altra nave...
+Prendi da un'altra nave...
+Battaglia
+Riposo
+Ai cannoni
+Fuoco!
+La nave ammiraglia è quella dove sei: “%s”
+“%s”: %d persone, %s
+nessuna nave
+Formazione
+In colonna
+A cuneo
+Getta o salpa l'ancora
+Ordini
+Tutti a terra
+Tutti a bordo
+Bordata della squadra: %d
+Da questo lato non ci sono cannoni carichi
+Da dove prendere
+Dove portare
+La stiva di “%s” è vuota
+%s, ce ne sono %d
+Marcia
+Seguitemi a piedi
+Aspettate qui
+In scialuppa, in colonna
+In scialuppa, a cuneo
+Campo
+Monta qui
+Smonta il campo
+Smontiamo il campo e ti seguiamo
+Montiamo il campo: falò, capanne, giacigli
+Ognuno al suo mestiere
+Fate la guardia
+Preparate e accatastate qui
+Materiali...
+Dai tronchi...
+Piantate alberi
+Miniera
+Estrai minerale...
+Costruisci
+Casa qui
+Scalo...
+Chiglia per una nave...
+Barca
+Costruisci una scialuppa
+Tira sulla riva
+Spingi in acqua
+Scafo sullo scalo
+Ordinate
+Raschia lo scafo
+Provviste
+Prendi per me
+Dai dallo zaino
+Prepararsi a salpare
+Nave sullo scalo
+Nave all'ancora
+Accatasteranno dove guardi. Il materiale di queste provviste lo usi tu quando ci stai accanto.
+Prepara %d
+%s: prepariamo e accatastiamo qui. %s
+Troveranno la vena più vicina, scaveranno una galleria in pendenza e metteranno i puntelli. La terra andrà nel cumulo all'ingresso, pietra e minerale accanto. Meglio cercare vicino alle rocce: il ferro è oltre i sette metri, l'oro oltre i venti.
+Ora: 
+Abbandona la miniera
+La miniera è abbandonata, i puntelli restano
+Quanto minerale
+Cosa cercare
+Legno
+Pietra e terra
+Stoffa e manovre
+Cibo, armi, contenitori
+Colori
+Da quanti tronchi
+Quanti pezzi
+%s: prepariamo. %s
+Chiglia di %s m
+Ordinate larghe %s m
+Alberi di %s m
+Pennoni di %s m
+Sloop, 7 m
+Cutter, 10 m
+Ketch, 13 m
+Brigantino, 17 m
+Galeone, 24 m
+Nave delle Indie, 34 m
+Scalo per una nave
+Posa la chiglia davanti a te
+
+
+
+
+
+
+
+
+
+
+Bordata: %d
+Manca un artigliere
+Hai preso tutto quello che ci stava
+Materie prime e cibo dello zaino sono ora nelle provviste
+Salute
+Sazietà
+Acqua
+Energia
+Calore
+%s di %d kg
+Aria %+d°
+, sei malato
+, stai gelando: fuoco, cibo, pelliccia
+Buongiorno
+Buon pomeriggio
+Buonasera
+%s. Ora paghiamo un tributo al villaggio di %s. È dura, ma si vive.
+Qui non sei il benvenuto. Parla in fretta e vattene.
+! Che tempo. Vieni sotto il tetto prima di bagnarti.
+, amico! Senza di te non avremmo costruito così tanto.
+%s! È raro vedere forestieri qui.
+%s. Il lavoro non manca, ma si può parlare.
+%s! Se hai qualcosa da scambiare, fammi vedere.
+%s! Vedi, stiamo costruendo. Presto ci sarà più spazio.
+%s. È autunno: mettiamo via cibo e legna, e te lo consiglio.
+%s! Fa freddo. Senza pelliccia non vai lontano.
+Le tue monete: %d, del villaggio: %d
+Commercia
+Come posso aiutare?
+Insegna a %s
+Ecco come si fa! Grazie, adesso ne siamo capaci anche noi. Prendi questo per ricordo.
+Invita nell'equipaggio
+Invita nel gruppo
+A casa ho del lavoro. Dai %d monete alla mia famiglia e vengo con te.
+Che si dice in giro?
+Ciao
+Ci serve: %s, %d pz. Paghiamo %d %s. Ora ne hai %d.
+moneta
+monete
+monete
+Dai
+Ci hai salvati! Ora andremo più veloci.
+Dopo
+C'è un altro villaggio, %s. Vai a %s, circa %d metri.
+A %s cominciano %s. Lì è tutto diverso.
+le sabbie
+le giungle
+le montagne
+le lande fredde
+Cerca il ferro più in basso del rame: nelle vene scure delle rocce e nelle grotte.
+Molto in profondità scorre la lava. Non andarci senza puntelli e acqua.
+Carbone e pietra intorno al fuoco, e il forno fonderà perfino il ferro.
+I lupi temono il fuoco. Tieni una torcia in mano.
+Lo scafo si impermeabilizza e si inchioda, o la prima tempesta lo smonterà tavola per tavola.
+Prima di una tempesta si fa buio e sale il vento. Meglio aspettare vicino alla riva.
+La carne non si conserva, ma affumicata o salata dura tutto l'inverno.
+nord
+nord-est
+est
+sud-est
+sud
+sud-ovest
+ovest
+nord-ovest
+Compra
+Vendi
+Poche monete. Porta qualcosa da scambiare.
+Abbiamo finito le monete. Passa domani.
+Oggi niente
+Nello zaino non c'è niente da vendere
+Scrivi qualcosa
+Fatto
+Guardati intorno: muovi il dito sulla metà destra dello schermo
+Cammina: il dito sinistro ti muove. Spingi fino in fondo per correre
+Raccogli 3 bastoni: sono nell'erba, o spezza un ramo da un albero
+Prendi una pietra e una selce: ciottoli grigi e schegge affilate
+Strappa erba a mani nude, 8 fibre. Mira all'erba e tieni premuto il pulsante
+Apri lo zaino, scheda “Mestieri”, e intreccia una corda
+Ora fai un'ascia di pietra: bastone, pietra e corda
+Prendi l'ascia, vai vicino a un albero e tieni premuto “Taglia”
+Abbatti l'albero e raccogli la legna. Spostati quando scricchiola
+Prendi la legna in mano e prepara un falò a terra
+Prendi un bastone e tieni premuto “Strofina i bastoni” finché prende. O fai una scintilla con selce e pirite
+Trova del cibo: bacche, funghi, mele, verdure selvatiche
+Metti il cibo sul fuoco. Attento: se non lo togli quando è pronto, brucia
+Fai un banco da lavoro: un tronco, 4 bastoni e 2 corde. Le cose semplici si fanno a mano, ma lì è tre volte più veloce
+Costruire è semplice: prendi un tronco o una tavola e posali. I pezzi si accostano da soli ai vicini
+Il tutorial è finito. C'è un villaggio qui vicino: fai una mappa al banco da lavoro e cercalo
+Primi passi
+Il grande pulsante arancione fa la cosa più adatta: se guardi un albero con l'ascia tagli, se guardi le bacche raccogli. Tienilo premuto per ripetere. Nella colonna accanto c'è tutto il resto che si può fare qui.
+Un tocco breve sul mondo a destra fa lo stesso.
+Tocca l'orologio per aprire la pausa con le impostazioni. La tavoletta con lo zaino apre lo zaino.
+Corsa e posizione bassa durano finché tieni premuto. Accovacciato ti avvicini agli animali e non cadi dai bordi.
+Nella mano sinistra di solito c'è una torcia o una lanterna. Tocca la casella col palmo per scambiarla con quella di destra.
+Fuoco e forno
+Prepara un falò di legna o un focolare di pietre. Si accende strofinando i bastoni, con una scintilla (selce e pirite o coltello) o con una torcia.
+Con la pioggia la legna è bagnata: fai una tettoia. La pioggia spegne il fuoco scoperto.
+Il calore sale se chiudi il fuoco su ogni lato con pietra, mattoni o adobe, lasciando una fessura per l'aria. Un falò aperto dà circa 600°, un forno chiuso a carbone fino a 1250°.
+Il rame fonde a 850°, il ferro a 1050°, l'acciaio a 1150° in forno chiuso. Mattoni e stoviglie a 550°, vetro dalla sabbia a 950°. Il mantice aggiunge calore.
+Il legno vicino al falò fuma e prende fuoco. Spegni una casa in fiamme con un secchio d'acqua.
+Carne, pesce e verdure ci mettono un po'. La scritta mostra la cottura; ciò che è pronto brucia in mezzo minuto, quindi toglilo in tempo. Sullo spiedo ci sta di più.
+Treppiede con calderone: versa acqua, aggiungi carne, pesce, verdure, chicchi o bacche e aspetta. Il piatto dipende da cosa metti. Versalo in una ciotola.
+Il cibo va a male, più in fretta al caldo. Affumicalo sull'essiccatoio vicino al fuoco o salalo, e le provviste dureranno fino a primavera. Il sale resta dall'acqua di mare fatta evaporare.
+Carne cruda e cibo marcio fanno venire mal di pancia.
+Un masso piccolo si alza con due mani: portalo, posalo, lancialo. Con un masso se ne può spaccare un altro, il piccone non è indispensabile.
+Un masso lanciato abbatte un animale, sfonda un muro leggero e rotola in discesa. Nello zaino non entra: se cambi casella cade a terra.
+Una rupe non si prende con le mani. La spacca il piccone o, più lentamente, un masso.
+L'albero cade lontano da te: scegli da che lato tagliare e guarda cosa c'è dietro. Non metterti sotto il tronco di un altro.
+Un tronco a terra si può tagliare ovunque, scortecciare, squadrare in trave e spaccare in tavole con i cunei.
+I cunei si fanno dai bastoni col coltello. La sega taglia più dritto e dà più tavole.
+Prendi un pezzo e mira dove metterlo: si accosta al vicino. “Posizione” mette la tavola piatta, di taglio o in piedi, “Pendenza” serve per il tetto, “Gira” la ruota.
+“Aiutante” continua da solo muro, pavimento, tetto e murata: mira all'ultima tavola e tieni premuto, la fila prosegue. Su pali, travetti e ordinate le tavole vanno di traverso. “Secondo i vicini” accosta e basta, “Libero” come vuoi.
+Ogni pezzo ha peso e resistenza. Una campata lunga senza sostegno si piega, scricchiola e crolla: metti dei pali. Se rompi un muro in basso, cade tutto ciò che reggeva.
+I tronchi di una parete si incastrano a croce: alza le pareti a turno.
+Pietra e mattoni reggono bene il peso, ma non fanno da trave. Il legno è il contrario.
+I chiodi rendono la giunzione quattro volte più forte.
+Taglia con l'ascia la punta che sporge: “Taglia a filo” segue il tronco vicino. Un tronco rovinato si cambia direttamente nel muro: prendine uno nuovo e premi “Sostituisci”.
+Finestre e porte
+In una parete di tronchi taglia con ascia o sega: ogni tronco in due punti, poi togli il centro. L'apertura può avere qualsiasi forma, anche storta.
+In mattoni e pietra toglili uno a uno col piccone, o lascia il vuoto fin dall'inizio.
+Prendi una finestra, le persiane o una porta, mira dentro l'apertura e premi “Inserisci”: il telaio prende la forma esatta. L'apertura deve solo essere chiusa su ogni lato.
+Il vetro si fonde dalla sabbia in un forno chiuso, la finestra si monta al banco da lavoro con vetro e tavole.
+La terra morbida si prende con le mani e la pala, la roccia col piccone. Più è robusto il piccone, più dura la roccia: quello di pietra prende il ferro, quello di ferro il basalto.
+Ciò che scavi va nello zaino e, quando pesa, cade in un mucchio accanto. Il mucchio si schiaccia saltandoci sopra, la terra si può rimettere.
+Una volta larga senza puntelli prima si sgretola, poi scricchiola e crolla. Nella terra sono sicuri due metri, nella pietra fino a sette. Metti puntelli di tronco fino al soffitto.
+Sotto il livello della falda la buca si riempie: così si scava un pozzo.
+Minerali e metalli
+Rame e carbone sono vicino alla superficie nelle rocce, stagno e ferro più in basso, l'oro quasi sul fondo. Vicino alla lava fa caldo, ma c'è più minerale.
+Il minerale sta nella roccia in pezzi sfaccettati. Il piccone ne stacca uno subito, e se scavi intorno cade da solo. Un pezzo grande va ancora spaccato.
+Metti il minerale direttamente nel fuoco e tieni il calore giusto. I lingotti si forgiano sull'incudine col martello. La prima incudine si fa di rame.
+Bronzo: due lingotti di rame e uno di stagno. Acciaio: ferro tenuto in un forno chiuso a carbone.
+Dal mucchio
+Butta vicini tronchi, bastoni, tavole o pietre e mira al mucchio: vedrai cosa ne esce. Più grande il mucchio, più grande la cosa. Quella pronta si può portare via e mettere dove serve. Anche una catasta ordinata è un mucchio.
+Dai tronchi: chiglia, ordinata, albero, pennone, tratto di scalo, pallet. Dai bastoni: cavalletti per la capanna, ruota del timone, gru per scialuppe. Dalle pietre: focolare e forni. Vicino a una buca con acqua un mucchio di pietre e legno diventa un pozzo.
+Capanna: due cavalletti, una pertica sopra, bastoni come intelaiatura, poi rami frondosi o d'abete. Senza intelaiatura i rami cadono. Si entra strisciando.
+Un forno si accosta al muro se c'è un varco largo quanto il focolare. Il camino arriva da sé al tetto.
+Zattera e barca
+Lega con una corda fino a nove tronchi sulla riva: il fascio può scendere il fiume. Salici sopra e pagaia o spingi con un bastone.
+Ogni costruzione di legno unita galleggia se trattiene l'aria. Una barca fino a cinque metri si vara dalla riva, una nave più grande solo da uno scalo.
+Prendi una pagaia o una corda, mira allo scafo e premi “Vara”. Poi pagaia o metti una vela.
+Si può pescare dalla riva, dal molo, dal ponte e dalla barca.
+Cantiere navale
+Metti i tratti di scalo uno dopo l'altro scendendo verso l'acqua, sopra la chiglia. Sulla chiglia le ordinate: la prima dà larghezza e altezza della murata, le altre si stringono da sole verso prua e poppa. A mano vuota sulla chiglia si sceglie la prua: affilata o piena.
+Il fasciame sale a corsi dalla chiglia, “Corso intero” posa tutta la fila. Il pulsante “Modo” cambia: fuori fasciame, portello di cannone, tavola decorativa; dentro ponte, paratia, paratia con porta, fasciame interno.
+Con l'ascia l'ordinata si taglia a filo delle vicine. Le travi rinforzano la murata e reggono il pavimento, i pali della sovrastruttura stanno solo sulle ordinate.
+L'albero va sulla chiglia attraverso i ponti, sul ponte tiene male. Mira proprio alla prua e diventa bompresso.
+La ruota risponde quando a poppa c'è un timone e gli arriva il comando: quattro corde o aste di ferro.
+Sovrastrutture e decorazioni
+Tra le ordinate di poppa e delle murate si costruiscono balconi e gallerie: modo “Balcone” dall'esterno. La campata si chiude con parete, finestre o porta.
+Taglia le ordinate di prua sotto il castello e rivesti il gradino: davanti si forma una piattaforma verso il bompresso.
+Il capo di banda chiude la cima della murata, le tavole decorative la seguono. Ci sono sei tipi di ringhiera, da quella di corda a quella tornita.
+Si può varare in qualsiasi momento, anche con i buchi: finirai galleggiando, se riesci a svuotare in tempo.
+Lascia tela, corde e tronchi vicino all'albero e miralo: si apre l'elenco di ciò che si può montare: pennoni a più livelli, vele di straglio, fiocchi, mezzana, sartie, coffa, bandiera.
+Il pennone porta una vela quadra, il boma una randa. Al pennone servono una drizza dal centro e i bracci dalle estremità, al boma una scotta. La corda si tende con due tocchi: un capo, l'altro capo.
+Lo straglio è una corda dal bompresso all'albero. Ci si lega il fiocco. Sotto il bompresso si può appendere un altro pennone.
+Le sartie si intrecciano con la corda vicino all'albero: ci si arrampica e tengono l'albero in tempesta. In cima va la coffa.
+Ancore e secche
+L'ancora di pietra tiene fino a 14 tonnellate, quella di legno fino a 24, quella di ferro qualsiasi nave. Vanno sulla murata, meglio verso prua. Con poche ancore il vento trascina la nave.
+Una nave grande vuole acqua profonda. La vedetta e un avviso dicono che il fondale è basso: c'è tempo per virare. Se ti incagli, tuffati e scava sotto la chiglia.
+Lo scafo si copre di conchiglie e la velocità cala. Si pulisce all'asciutto, sullo scalo: con coltello, ascia, pala o piccone.
+Acqua in stiva
+L'acqua entra dalla falla e riempie il compartimento. Una paratia con la porta chiusa la ferma, aperta la lascia passare. Con l'acqua la nave si abbassa, si inclina e risponde peggio.
+Svuota con secchio, otre, ciotola o straccio. Chiudi il buco con una tavola o, più in fretta, con un sacco di sabbia. Si può fare anche sott'acqua.
+Un'ordinata tagliata non regge le tavole: la pressione le strapperà. Le pietre vicino alla chiglia sono zavorra; da un solo lato inclinano la nave.
+Vicino allo scalo prendi una corda, mira allo scafo e premi “Tira sullo scalo”: ripara all'asciutto.
+Gru e carico
+Appendi una carrucola a un pennone, una trave o un palo, e sotto un gancio. Porta una corda dalla carrucola a un'altra o direttamente al ponte: è quel capo che si tira. Ogni carrucola aggiunge 260 kg.
+Il pennone col gancio gira insieme al carico. Cala il gancio su un pallet, un barile, un cannone o una barca e premi “Aggancia”.
+Un pallet regge 420 kg, una balla 130. Sul ponte il carico si lega con la corda, altrimenti col rollio scivola.
+La grata chiude il boccaporto della stiva. È pesante: la gru la toglie e la rimette.
+Sollevatori e meccanismi
+Gru per scialuppe: butta 12 bastoni in un mucchio e tieni con te 3 corde. Mettila sul ponte vicino alla murata. Toglie la scialuppa dall'acqua, alza i bracci e la posa sul ponte.
+Il montacarichi porta persone e carico. Con un tronco in mano lo alzi fino a 16 metri.
+La saracinesca chiude un portone, il ponte levatoio passa sopra il fossato. Con una tavola in mano il ponte si allunga.
+Teleferica: due piloni a non più di 160 metri, tra loro una corda. La cabina porta una persona e un carico e si può chiamare.
+L'argano trascina da lontano un tronco, un masso o una barca: aggancia la corda e gira.
+Il pennello si fa con bastone e fibra. Prendilo in mano e premi “Prepara il colore”. Erba e fiori danno gialli, oliva e fulvi; cenere e carbone grigi e neri; terra e argilla bruni; la calce il bianco. Vale anche ciò che sta in un mucchio vicino.
+Dipingi una tavola, un piede della ringhiera, il bordo di un portello, tutte le parti uguali, il pezzo intero, una fila o una vela. Lo straccio lava via il colore.
+Il fuoco intorno
+Un bastone si accende al falò e porta il fuoco altrove. Brucia quasi tutto: alberi, pagliai, muri, navi. Il fuoco passa ai vicini.
+Spegni col secchio. La pioggia aiuta, e le vele prendono fuoco per prime.
+Aiuta un villaggio e parla con gli abitanti: puoi invitarne fino a 8 nel gruppo o fino a 24 nell'equipaggio. L'equipaggio si raccoglie anche senza nave.
+Non tutti accetteranno. In un villaggio grande i volontari sono di più. Aiutano il buon nome e il cibo che hai messo sulla loro tavola.
+Il pulsante con la nuvoletta apre gli ordini: a tutti o a una persona. Mestiere e incarico si possono cambiare, chi è di troppo si congeda.
+“Monta il campo”: faranno capanne, falò e giacigli, il cuoco cucinerà, il cacciatore caccerà. “Smonta il campo”: ti seguiranno in gruppo, a piedi o in scialuppa, in colonna o a cuneo.
+“Materiali” e “Dai tronchi”: tronchi, tavole, corde, chiglia e ordinate della misura giusta saranno accatastati dove guardi. Usi questo materiale quando ci stai accanto.
+“Estrai minerale”: trovano la vena più vicina, scavano una galleria in pendenza con puntelli, buttano la terra nel cumulo all'ingresso e accatastano accanto pietra e minerale.
+Se le provviste sono tante, fanno da soli casse, forzieri e barilotti, cuciono balle e li mettono al campo. Mira a uno: vedrai cosa contiene e potrai prendere o mettere.
+Si possono ordinare anche i colori: il pennello si intinge nei vasetti di colore pronto.
+La gente mangia, riposa e dorme. Chi ha fame lavora peggio.
+Il timoniere tiene la rotta, i marinai issano le vele, il cuoco cucina, il carpentiere ripara, l'artigliere carica i cannoni, la vedetta vede la terra per prima. Meno braccia ci sono, più tutto è lento.
+In mare: avanti tutta e adagio, mantieni la rotta, tutta a sinistra e a dritta, ancora. “Tutti in coperta” manda tutti alle vele e alle pompe, ma non si regge a lungo.
+A vela non si va controvento: il timoniere bordeggia da solo.
+“A terra”: si calano le scialuppe e un quarto dell'equipaggio resta di guardia. Senza scialuppe, ne fanno una con 24 tavole e 2 corde della stiva.
+La nave si mette sullo scalo da terra: scendi, fai costruire uno scalo abbastanza lungo, poi “Nave sullo scalo”. L'equipaggio torna a bordo, aggira le secche e la tira su con le corde.
+L'equipaggio si sistema da solo sopra la stiva: appende amache tra le travi, stende giacigli, fa tavoli e mangia dalle ciotole. Per un tavolo servono tavole in stiva.
+Nave all'ancora: le provviste del campo viaggiano in scialuppa, si issano con lei e finiscono in stiva. Il di più lo portano da soli, il resto quando ordini di caricare o tutti a bordo.
+Se stanno finendo cibo, legna, tronchi, travi, tavole, bastoni, corde o polvere, l'equipaggio avvisa in anticipo.
+La scialuppa si costruisce come una nave: su una chiglia corta scegli la forma “scialuppa”, metti le ordinate, rivesti. Dentro, le tavole in modo “Banco” danno i sedili, un tronco corto in modo “Scalmi” dà gli scalmi, dove vanno i remi.
+Issa qualsiasi tua barca sul ponte o alla gru: l'equipaggio la userà per andare a terra.
+Il gruppo o l'equipaggio tira una barca sulla riva o in acqua con le corde.
+La stanza col letto dove hai dormito è la tua cabina. Il capitano della squadra occupa un letto sulla sua nave. I marinai non entrano nelle cabine e non ci mettono carico.
+In stiva i marinai mettono il carico in file lungo le murate e lo legano, lasciando liberi il passaggio e le porte.
+Tieni le provviste in stiva: cibo, tavole, corde, polvere. Una cucina di pietra, argilla o ferro sfama tutto l'equipaggio.
+Hai una seconda nave? Nomina un capitano: scegli qualcuno dell'equipaggio stando vicino alla nave. Poi trasferisci lì della gente.
+Nella scheda “Squadra” gli ordini valgono per tutti. La formazione è in colonna o a cuneo, l'ammiraglia è la nave dove sei. Le navi tengono da sole le distanze.
+“Porta” e “Prendi”: la squadra si mette alla cappa, i marinai spostano il carico in scialuppa e tutti proseguono.
+Mare aperto
+Continenti, isole e stretti sono divisi dai mari. Quando la costa sparisce, ordina “Lunga traversata”: i giorni passano più in fretta finché non appare terra, una vela o una tempesta.
+Un mercante si può chiamare: si ferma e commercia. I pirati con la bandiera nera inseguono, sparano e prendono il carico. Respingili e la loro roba verrà a galla.
+Delfini e orche nuotano accanto alla nave, le balene soffiano. Sono pacifici se non li ferisci. Lo squalo è pericoloso per chi è in acqua.
+Sulle isole lontane vivono isolani. All'inizio sanno fare poco, ma ti osservano e imparano.
+Carro
+Un pavimento e quattro ruote sono già un carro. Porta un cavallo o una mucca domestici, prendi due corde e premi “Attacca”. Fino a quattro, a coppie.
+Siediti e guida. Il carro porta pallet, balle e tronchi, lega il carico con una corda.
+Animali
+Avvicinati accovacciato. Il cervo sente correre da lontano. Di notte lupi e tigri sono più audaci, ma temono il fuoco.
+Col coltello si toglie la pelle alla carcassa, poi si fa a pezzi. Non lasciarla a lungo: la carne va a male.
+Dai da mangiare con la mano: a mucca, pecora e capra erba e chicchi, al cavallo mele e carote, al lupo carne. Quelli domestici si mungono, tosano, allevano a coppie e cavalcano con la sella.
+Il pesce si prende con la canna all'alba e al tramonto, o con lancia e freccia.
+Orto
+Ara la terra con la zappa, semina, annaffia col secchio. La pioggia annaffia da sola. Col freddo non cresce.
+I semi si trovano arando e falciando l'erba, e si vendono nei villaggi.
+Lo spaventapasseri è bello, ma è il recinto che salva le aiuole dalle tue stesse corse.
+Tempo e stagioni
+Un giorno dura venti minuti, una stagione sette giorni. D'inverno fa freddo: servono fuoco, cibo caldo, pelliccia e un tetto.
+Da bagnato ti raffreddi prima. Nel deserto bevi di più, un cappello aiuta.
+Vai a letto di notte e ti svegli al mattino. È lì che ti risvegli anche se muori.
+Villaggi
+Porta tronchi, tavole o pietra e lasciali vicino al villaggio: gli abitanti li useranno per una casa fuori turno. Se ci sono case libere la gente aumenta più in fretta. La casa fatta da te non conta: loro costruiscono le proprie.
+Gli abitanti costruiscono, commerciano e imparano. Aiutali: le richieste sono pagate e il villaggio cresce più in fretta.
+Mostra in mano ciò che non sanno fare, mattone, vetro, ferro, ruota del timone, e insegnalo. Imparano anche guardando, se costruisci lì vicino.
+Se colpisci un abitante se ne ricorderà. Quando non guardi, lui o la sua famiglia taglieranno un muro, romperanno la muratura o bucheranno la murata. Coglilo sul fatto, raggiungilo e fai pace con cibo o monete.
+I villaggi si fanno visita, litigano per bosco e pietra e si assaltano. Puoi difendere chi vuoi. Il vincitore sottomette i vicini.
+Un grande villaggio diventa città quando tu stesso conosci vari mestieri: gli abitanti non sanno niente prima di te.
+Vanno negli scalmi di una scialuppa. Una coppia, un rematore.
+Tre conchiglie danno calce, da sei esce una collana.
+Gli abitanti le scambiano volentieri.
+Si appende tra due travi sotto coperta, tra pali o alberi.
+Per il carico, fino a 240 kg. Si lega al ponte con una corda.
+Per attrezzi ed equipaggiamento, fino a 180 kg.
+Per cibo e resina, fino a 160 kg.
+Tiene fino a 14 tonnellate. Va sulla murata, meglio verso prua.
+Di quercia con un peso di pietra, tiene fino a 24 tonnellate.
+Va sul ponte vicino alla murata, toglie la scialuppa dall'acqua.
+Trascina con la corda tronchi, massi e barche.
+Solleva persone e carico. Si può alzare di più.
+Va nell'apertura di un muro.
+Passa sopra un fossato o un ruscello. Si allunga con le tavole.
+Servono due piloni e corde tra loro.
+Cucina per nave. Il cuoco usa il cibo delle balle.
+Cucina per nave, quella che consuma meno legna.
+Manico, legna, puntello. Strofinandolo sulla legna si fa il fuoco.
+Per ascia, focolare e muratura. Serve anche a battere i cunei.
+Affilata. Fa scintille con la pirite e serve a macellare.
+Colpiscila con la selce e saltano scintille.
+Dà corda, paglia e carta. Prende fuoco bene.
+Lega attrezzi, macchine e manovre.
+Incolla, impermeabilizza le barche, brucia nella torcia.
+Chiodo di legno: fissa tronco su tronco e tavola al muro. Due cunei e un martello spaccano un tronco in tavole.
+Modella mattoni, stoviglie e tegole e cuocili nel fuoco.
+Brucia più caldo della legna. Si ottiene dalla legna in un forno chiuso.
+Il combustibile più caldo: con questo si fonde il ferro.
+Malta per una muratura robusta.
+Focolare di pietra: dura di più, più sicuro vicino al legno.
+Va sul fuoco: sei pezzi alla volta.
+Calderone sul fuoco: zuppe, pappe, marmellata, tè.
+Ravviva il fuoco: più calore.
+Per portare acqua, mungere e svuotare la stiva.
+Quattro sorsi d'acqua con te.
+Con questa vedi sulla mappa i villaggi vicini dove non sei ancora stato.
+Finché è con te, l'ago si vede accanto all'orologio.
+Pagine bianche: scrivi quello che vuoi.
+Per guardare lontano.
+Si mette a un cavallo o cammello domestico.
+Trasforma una costruzione in nave o carro.
+Prende il vento. Mettila in alto e vicino al centro.
+Ne servono quattro, una per angolo.
+Si appende a pennone, trave o palo. Ogni carrucola della catena aggiunge forza.
+Aggancia il carico. Si appende a una carrucola.
+Accatasta il carico sopra e sollevalo con la gru.
+Sacco per il carico.
+Chiude il boccaporto della stiva.
+Metti i tratti uno dopo l'altro fino all'acqua, sopra la chiglia.
+Piattaforma sull'albero: si vede lontano.
+Prendilo in mano e prepara il colore.
+Raccoglie l'acqua e lava via il colore.
+Tappa in fretta una falla.
+Si appende alla murata: ci si risale dall'acqua.
+Va a poppa. Collegalo alla ruota del timone.
+La spina dorsale della nave. Posala vicino all'acqua.
+Va sulla chiglia e regge il fasciame.
+Va sulla chiglia. All'estrema prua diventa bompresso.
+Abbellisce la prua.
+Si carica con polvere e pietra.
+Mira all'apertura e inserisci: il telaio ne prende la forma.
+Mira a un'apertura alta almeno un metro e mezzo.
+Chiudono un'apertura di qualsiasi forma.
+Inchioda i pezzi: tengono quattro volte di più.
+Metti il mangime per il bestiame.
+Ogni paio di giorni dà miele e cera.
+Il sonno fino al mattino e il posto dove ti risvegli.
+Un letto semplice.
+Per forgiare il metallo. Serve un martello.
+Filo, stoffa, vestiti.
+Cuoio, affumicatura, salatura, formaggio.
+Farina dai chicchi.
+Con questo gli oggetti di legno si fanno tre volte più in fretta, e quelli complessi solo qui.
+Cura ferite e malattie.
+Ferma il sangue.
+Le accettano nei villaggi.
+Per il moschetto e il cannone.
+Fa luce e spaventa i lupi. Si spegne in acqua.
+Fa luce a lungo e non teme la pioggia.
+Mettila al muro e sali.
+Scrivi quello che vuoi.
+Per pareti, zattere e puntelli. A terra si può tagliare, squadrare, spaccare.
+Pavimento, fasciame, mobili.
+Travi e pali.
+Tetto leggero. Brucia facilmente.
+Tetto pesante: metti più travi. Non brucia.
+Pietra squadrata: un muro dritto e robusto.
+Si posano uno a uno. Circonda il fuoco e avrai un forno.
+Argilla con paglia: costa poco, ma è più debole del mattone.
+Mettila a terra: pompa acqua da 14 metri di profondità.
+Serve per friggere le uova.
+Sta nell'orto.
+Tiene qualsiasi nave. Va sulla murata.
+Pagaia o spingi la zattera in acqua.
+Lancia in acqua e aspetta.
+Tutto ciò che è rimasto.
+Ora il mondo è tuo. I consigli restano nella scheda “Come si fa”
+Colore pronto. Prendi il pennello e intingilo: basta per varie parti.
+Taglia alberi ed edifici, squadra i tronchi.
+Prende roccia e minerale, stacca i mattoni.
+Scava la terra in fretta.
+Ara la terra per la semina.
+Batte cunei e chiodi, smonta le costruzioni senza perdite.
+Toglie la pelle, fa i cunei, tosa le pecore.
+Sega dritto: comoda per aprire finestre.
+Arriva più lontano di tutte. Buona contro i lupi.
+Falcia l'erba e fa il raccolto.
+Stato: %d%%.
+Sazietà +%d%s.
+, acqua %+d
+Acqua +%d.
+Crudo è pericoloso: arrostiscilo.
+Si conserva %s %s, ora: %s.
+giorno
+giorni
+giorni
+Nel fuoco, da %d°, diventa: %s.
+Si può seminare.
+Piantalo a terra e crescerà un albero.
+Calore %+d.
+Protegge dal caldo.
+Brucia %s.
+Servirà per costruire oggetti.
+Si mette dove fa comodo.
+La tempesta ha portato a riva conchiglie, pietre e bastoni
+schiacciato da un albero
+La corda è scivolata: il fascio è rimasto indietro
+Il resto non si può portare: troppo pesante
+Primavera
+Estate
+Autunno
+Inverno
+%s, giorno %d, anno %d
+Ascia di pietra
+Ascia di rame
+Ascia di bronzo
+Ascia di ferro
+Ascia d'acciaio
+Piccone di pietra
+Piccone di rame
+Piccone di bronzo
+Piccone di ferro
+Piccone d'acciaio
+Pala di pietra
+Pala di rame
+Pala di bronzo
+Pala di ferro
+Pala d'acciaio
+Zappa di pietra
+Zappa di rame
+Zappa di bronzo
+Zappa di ferro
+Zappa d'acciaio
+Martello di pietra
+Martello di rame
+Martello di bronzo
+Martello di ferro
+Martello d'acciaio
+Coltello di pietra
+Coltello di rame
+Coltello di bronzo
+Coltello di ferro
+Coltello d'acciaio
+Sega di rame
+Sega di bronzo
+Sega di ferro
+Sega d'acciaio
+Lancia di pietra
+Lancia di rame
+Lancia di bronzo
+Lancia di ferro
+Lancia d'acciaio
+Falcetto di pietra
+Falcetto di rame
+Falcetto di bronzo
+Falcetto di ferro
+Falcetto d'acciaio
+Lingua
+La lingua cambierà quando chiuderai il gioco e lo riaprirai

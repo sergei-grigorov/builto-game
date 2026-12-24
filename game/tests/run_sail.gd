@@ -1,5 +1,5 @@
 extends RefCounted
-## Суда: плот, лодка держит воду, пробоина топит, парус тянет, повозка едет, самолёт взлетает.
+## Суда: плот, лодка держит воду, пробоина топит, парус тянет, повозка едет.
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -39,6 +39,16 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(boat._room > 1.0, "корпус вмещает воздух")
 	t.ok(boat.water < 0.05 and boat.global_basis.y.y > 0.9, "лодка сухая и ровная")
 	boat.moored = false
+	await t.shot("v_rig0")
+	t.ok(boat.rig.spars.size() == 1 and boat.rig.lines.size() == 5, "у лодки рея и пять канатов: %d, %d" % [boat.rig.spars.size(), boat.rig.lines.size()])
+	var yard: Build.Piece = boat.rig.spars[0]
+	var roles := {}
+	for q in boat.rig.lines:
+		roles[q.data.role] = int(roles.get(q.data.role, 0)) + 1
+	t.ok(roles.get("halyard", 0) == 1 and roles.get("brace", 0) == 2 and roles.get("shroud", 0) == 2, "фал, два браса, две ванты: %s" % roles)
+	for i in 6:
+		boat.rig.hoist(yard, 0.17)
+	t.ok(float(yard.data.up) > 0.99, "парус поднят")
 	var helm: Build.Piece = null
 	for q in boat.parts:
 		if q.item == "helm":
@@ -57,6 +67,16 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", t.names())
 	t.ok(boat.global_position.distance_to(a) > 6.0, "под парусом прошла %.1f м за 8 с" % boat.global_position.distance_to(a))
 	t.ok(boat.global_basis.y.y > 0.75, "не перевернулась: %.2f" % boat.global_basis.y.y)
+	var turn := float(yard.data.turn)
+	for q in boat.rig.lines:
+		if q.data.role == "brace":
+			for i in 4:
+				boat.rig.pull(q, 0.14)
+			break
+	t.ok(absf(float(yard.data.turn) - turn) > 0.4, "брас развернул рею на %.2f рад" % absf(float(yard.data.turn) - turn))
+	await t.sec(1.0)
+	await t.shot("v_brace")
+	yard.data.turn = 0.0
 	var yaw := boat.global_basis.get_euler().y
 	P.stick = Vector2(1, -1)
 	await t.sec(5.0)
@@ -74,7 +94,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.water.amp = 0.2
 	G.sky.wind = 0.3
 	await t.sec(3.0)
-	boat.water = 0.0
+	boat.flood(0.0)
 	# Пробоина: вышибаем доску днища.
 	for q in boat.parts.duplicate():
 		if q.item == "plank" and absf(q.xf.origin.y - boat.parts[0].xf.origin.y) < 0.1 and q.size.x > 3.0:
@@ -110,15 +130,32 @@ func _land(t: Node) -> void:
 				G.flora.gone[it.id] = 0
 	G.flora.refresh_season()
 	await t.sec(2.0)
-	# Повозка: пол, четыре колеса, паровая машина, штурвал.
-	var parts := [["plank", Vector3(0, 0, 0), Vector3(3.4, 0.10, 1.8), PI * 0.5], ["helm", Vector3(0, 0.75, -1.1), Vector3(0.5, 1.4, 0.3), 0.0], ["frame_steam", Vector3(0, 0.45, 0.8), Vector3(1.3, 0.8, 0.6), 0.0]]
+	# Повозка: пол, четыре колеса, две лошади.
+	var parts := [["plank", Vector3(0, 0, 0), Vector3(3.4, 0.10, 1.8), PI * 0.5], ["helm", Vector3(0, 0.75, -1.1), Vector3(0.5, 1.4, 0.3), 0.0]]
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.2, 1.2]:
 			parts.append(["wheel", Vector3(x * 0.98, -0.1, z), Vector3(0.94, 0.94, 0.14), PI * 0.5])
 	var car := _make(parts, f + Vector3(3, 1.4, 0))
-	_fuel(car, "frame_steam")
 	await t.sec(2.5)
 	print("    повозка y ", snappedf(car.global_position.y - G.world.top(car.global_position.x, car.global_position.z), 0.01), " наклон ", snappedf(car.global_basis.y.y, 0.01))
+	for i in 2:
+		var h := Creature.new()
+		h.setup("horse")
+		h.tame = true
+		G.fauna.add_child(h)
+		h.global_position = car.global_position + Vector3(i * 2.0 - 1.0, 0.3, -5.0)
+	t.hold("rope", 9)
+	await t.put(car.global_position + Vector3(2.4, 0.3, 0))
+	await t.aim(car.global_position)
+	for i in 2:
+		await t.aim(car.global_position)
+		var nm: String = t.names()
+		print("    ", nm)
+		for n: String in nm.split(", "):
+			if n.begins_with("Запрячь"):
+				await t.do(n)
+				break
+	t.ok(car.team.size() == 2, "лошадей в упряжке: %d" % car.team.size())
 	_board(car, "helm")
 	_clear(car.global_position, Vector3(0, 0, -20))
 	P.stick = Vector2(0, -1)
@@ -129,44 +166,9 @@ func _land(t: Node) -> void:
 	t.ok(car.global_basis.y.y > 0.7, "повозка не опрокинулась")
 	P.stick = Vector2.ZERO
 	P.leave_vehicle()
-	# Самолёт.
-	var g := f + Vector3(-6, 1.6, 0)
-	await t.put(g + Vector3(0, 1, 3))
-	await t.sec(1.5)
-	parts = [["beam", Vector3(0, 0, 0.6), Vector3(5.6, 0.24, 0.24), PI * 0.5], ["seat", Vector3(0, 0.62, 0.0), Vector3(0.56, 1.0, 0.96), 0.0], ["frame_fuel", Vector3(0, 0.48, -1.5), Vector3(0.9, 0.72, 0.42), 0.0], ["propeller", Vector3(0, 0.45, -2.35), Vector3(1.8, 0.24, 0.2), 0.0],
-		["plank", Vector3(0, 0.05, -2.2), Vector3(0.3, 0.9, 0.05), 0.0], ["wing", Vector3(0, 0.35, 3.0), Vector3(2.4, 0.12, 0.8), 0.0]]
-	for s: float in [-1.0, 1.0]:
-		parts.append(["wing", Vector3(s * 1.35, 0.12, -0.45), Vector3(2.0, 0.16, 1.5), 0.0])
-		parts.append(["wing", Vector3(s * 3.2, 0.12, -0.45), Vector3(1.8, 0.16, 1.5), 0.0])
-		parts.append(["wheel", Vector3(s * 0.75, -0.35, -0.9), Vector3(0.94, 0.94, 0.14), PI * 0.5])
-	parts.append(["wheel", Vector3(0, -0.2, 2.6), Vector3(0.6, 0.6, 0.14), PI * 0.5])
-	var air := _make(parts, g)
-	_fuel(air, "frame_fuel")
-	await t.sec(2.0)
-	print("    самолёт масса ", int(air.mass), " крыло ", air._wing, " наклон ", snappedf(air.global_basis.y.y, 0.01))
-	_board(air, "seat")
-	_clear(air.global_position, Vector3(0, 0, -20))
-	P.want_jump = true
-	var top := 0.0
-	var v := 0.0
-	for i in 28:
-		await t.sec(0.5)
-		v = maxf(v, air.linear_velocity.length())
-		P.stick = Vector2(0, 0.7) if air.linear_velocity.length() > 14.0 else Vector2.ZERO
-		if air.lost:
-			break
-		_clear(air.global_position, air.linear_velocity)
-		var h := air.global_position.y - maxf(0.0, G.world.top(air.global_position.x, air.global_position.z))
-		if h > 14.0 and top <= 14.0:
-			await t.shot("v_fly")
-		top = maxf(top, h)
-	print("    ", t.names())
-	print("    скорость до ", snappedf(v, 0.1), " высота до ", snappedf(top, 0.1), " наклон ", snappedf(air.global_basis.y.y, 0.01))
-	t.ok(top > 8.0, "самолёт взлетел")
-	await t.shot("v_fly2")
 
 
-## Деревья на пути самолёта убираем: проверяем полёт, а не лес.
+## Деревья на пути повозки убираем: проверяем езду, а не лес.
 func _clear(p: Vector3, v: Vector3) -> void:
 	for i in 12:
 		var q := p + v.normalized() * i * 14.0
@@ -234,7 +236,7 @@ func _field() -> Vector3:
 	return best
 
 
-## Рядом нет деревни: на крыше самолёт не разбежится.
+## Рядом нет деревни: по крышам не разъездишься.
 func _empty(p: Vector3) -> bool:
 	for v: Dictionary in G.folk.around(p, 1):
 		if Vector2(v.p.x - p.x, v.p.z - p.z + 60.0).length() < 150.0:

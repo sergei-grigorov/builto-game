@@ -96,11 +96,67 @@ func gain(st: Dictionary, at := Vector3.INF) -> void:
 	if st.n > 0:
 		var p := at if at != Vector3.INF else G.player.eye() + G.player.look() * 0.8
 		G.loose.drop(st, p + Vector3(0, 0.3, 0))
-		G.say("Рюкзак полон", "bad")
+		G.say(Lang.t("Рюкзак полон"), "bad")
 	if was > st.n:
 		G.hud.got(st.id, was - int(st.n))
 		G.game.learn_item(st.id)
 	touch()
+
+
+const NEAR := 7.0
+
+
+## Сколько есть под рукой: в рюкзаке и в кучах рядом. Стройка и оснастка берут материал прямо с земли.
+func have(id: String, camp := true) -> int:
+	var n := count(id)
+	for q in _around(id):
+		n += int(q.st.get("n", 1))
+	if camp:
+		for s in _camps():
+			n += s.count(id)
+	return n
+
+
+## Лагеря отряда и команды, у запаса которых стоит игрок: материал оттуда можно брать в дело.
+func _camps() -> Array[Squad]:
+	var out: Array[Squad] = []
+	if G.folk == null:
+		return out
+	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
+		if s.depot != Vector3.INF and s.depot.distance_squared_to(G.player.global_position) < 100.0:
+			out.append(s)
+	return out
+
+
+func _around(id: String) -> Array[LooseItem]:
+	var out: Array[LooseItem] = []
+	var p := G.player.global_position
+	for c: Node in G.loose.get_children():
+		var q := c as LooseItem
+		if q and q.st.id == id and not q.is_queued_for_deletion() and not q.st.has("l") and q.global_position.distance_squared_to(p) < NEAR * NEAR:
+			out.append(q)
+	return out
+
+
+## Взять n штук: сперва из кучи, потом из рюкзака.
+func spend(id: String, n: int, camp := true) -> bool:
+	if have(id, camp) < n:
+		return false
+	for q in _around(id):
+		if n <= 0:
+			break
+		var k := mini(n, int(q.st.get("n", 1)))
+		q.st.n = int(q.st.get("n", 1)) - k
+		n -= k
+		if int(q.st.n) <= 0:
+			q.queue_free()
+	if camp:
+		for s in _camps():
+			var k := mini(n, s.count(id))
+			if k > 0:
+				s.store[id] = s.count(id) - k
+				n -= k
+	return n <= 0 or take(id, n)
 
 
 func count(id: String) -> int:
@@ -159,7 +215,7 @@ func wear_hand(k := 1.0) -> void:
 		return
 	s.d = float(s.get("d", d.dur)) - k
 	if s.d <= 0.0:
-		G.say(Items.title(s.id) + ": сломалось", "bad")
+		G.say(Items.title(s.id) + Lang.t(": сломалось"), "bad")
 		G.snd.ui("crack")
 		slots[sel] = {}
 	touch()
@@ -211,7 +267,9 @@ func restore(d: Dictionary) -> void:
 	left = d.left
 	wear = d.wear
 	sel = d.sel
-	for s: Dictionary in slots + [left]:
+	for s: Dictionary in slots + [left] + wear.values():
 		if s.has("n"):
 			s.n = int(s.n)
+		if s.has("id") and not Items.has(s.id):
+			s.clear()  # вещь прежней версии
 	touch()

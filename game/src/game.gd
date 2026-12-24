@@ -8,10 +8,15 @@ var vehicles: Node3D
 var sacks: Array[Sack] = []
 var known: Dictionary = {}  # какие вещи уже держал в руках
 var marks: Array = []
+const CELL := 48.0  # клетка исследованной земли на карте, м
+var seen: Dictionary = {}  # где побывал: Vector2i -> true
+var _seen_at := Vector2.INF
 var spawn := Vector3.ZERO
 var auto := false  # автопрогон
 var _load: ColorRect
-var _bar: ProgressBar
+var _bar: Fence
+var _figures: Label
+var _figures_t := 0.0
 var _save_t := 90.0
 var _upd := 0.0
 var _data: Dictionary = {}
@@ -28,6 +33,7 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	G.world = BuiltoWorld.new()
 	G.rules = rules
 	G.world.setup(seed_v, rules)
+	Ores.restore(_data.get("ores", []))
 	if _data.has("chunks"):
 		for k: Vector3i in _data.chunks:
 			G.world.load_chunk(k, _data.chunks[k])
@@ -118,35 +124,8 @@ func _nice_yaw(p: Vector3) -> float:
 
 
 func _loading() -> void:
-	_load = ColorRect.new()
-	_load.color = Color("5a3a20")
-	_load.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_load.theme = Kit.theme()
-	var back := Panel.new()
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	back.add_theme_stylebox_override("panel", Kit.wood("panel"))
-	_load.add_child(back)
-	var c := CenterContainer.new()
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_load.add_child(c)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 16)
-	c.add_child(v)
-	var l := Kit.label(G.world_name, 34, Kit.IV, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(l)
-	_bar = ProgressBar.new()
-	_bar.max_value = 1.0
-	_bar.show_percentage = false
-	_bar.custom_minimum_size = Vector2(420, 10)
-	_bar.add_theme_stylebox_override("background", Kit.box(Kit.DARK, 5, 0))
-	_bar.add_theme_stylebox_override("fill", Kit.box(Kit.AC, 5, 0))
-	v.add_child(_bar)
-	var q: Array = Tips.GUIDE[randi() % Tips.GUIDE.size()]
-	var t := Kit.wrap(q[1][randi() % (q[1] as Array).size()], 17, Color(Kit.IV, 0.7))
-	t.custom_minimum_size = Vector2(620, 80)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
+	_load = Kit.loading(G.world_name)
+	_bar = _load.get_meta("bar")
 	var cl := CanvasLayer.new()
 	cl.layer = 20
 	cl.add_child(_load)
@@ -170,12 +149,36 @@ func _process(dt: float) -> void:
 			_begin()
 		return
 	Options.tune(dt)
+	_show_stats(dt)
 	if not G.player.active:
 		return
 	_save_t -= dt
 	if _save_t < 0.0 and not G.player.dead:
 		_save_t = 120.0
 		G.saver.save()
+
+
+## Показатели прямо в игре: по ним видно, кто тормозит - видеочип или процессор.
+func _show_stats(dt: float) -> void:
+	if not bool(G.opt.get("stats", false)):
+		if _figures:
+			_figures.get_parent().queue_free()
+			_figures = null
+		return
+	if _figures == null:
+		var cl := CanvasLayer.new()
+		cl.layer = 15
+		_figures = Kit.label("", 13, Color(Kit.IV, 0.9))
+		_figures.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_figures.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_figures.offset_top = 4
+		_figures.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cl.add_child(_figures)
+		add_child(cl)
+	_figures_t -= dt
+	if _figures_t < 0.0:
+		_figures_t = 0.5
+		_figures.text = Options.stats()
 
 
 func _begin() -> void:
@@ -219,25 +222,31 @@ func drop_sack(p: Vector3, items: Array) -> void:
 	sacks.append(s)
 
 
+## Поспать. q - кровать или лежанка; без неё спят прямо на земле: мёрзнут сильнее и встают не такими бодрыми.
 func sleep(q: Build.Piece) -> void:
 	var p := G.player
-	p.home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
+	if q:
+		Berth.claim(q)
+		p.home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
 	var h := G.sky.hour()
 	if h > 5.5 and h < 18.5 and p.energy > 70.0:
-		G.say("Место для сна запомнено. Спать пока не хочется", "ok")
+		G.say(Lang.t("Место для сна запомнено. Спать пока не хочется") if q else Lang.t("Спать пока не хочется"), "ok")
 		return
 	for c in G.fauna.list:
 		if not c.dead and c.state == "hunt" and c.global_position.distance_to(p.global_position) < 25.0:
-			G.say("Рядом опасно, не уснуть", "bad")
+			G.say(Lang.t("Рядом опасно, не уснуть"), "bad")
 			return
 	p.asleep = true
 	var hours := fposmod(7.0 - h, 24.0) if h > 18.5 or h < 5.5 else 3.0
-	var warm := G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
-	G.hud.fade("Сон", func() -> void:
+	if q == null:
+		p.settle("lie", p.global_position)
+	var warm := (0.0 if q else -4.0) + G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
+	G.hud.fade(Lang.t("Сон"), func() -> void:
 		G.sky.skip(hours)
 		G.flora.skip(hours / 24.0)
 		p.bag.age(hours / 24.0 * Sky3D.DAY, p.global_position)
-		p.energy = 100.0
+		p.energy = 100.0 if q else 78.0
+		p.stand_up()
 		p.food = maxf(8.0, p.food - hours * 1.8)
 		p.thirst = maxf(8.0, p.thirst - hours * 2.2)
 		p.health = minf(100.0, p.health + hours * 5.0)
@@ -247,7 +256,37 @@ func sleep(q: Build.Piece) -> void:
 			f.fuel = maxf(0.0, f.fuel - hours * 60.0)
 		p.asleep = false
 		G.saver.save()
-		G.say("Утро. " + G.sky.date_text() if warm else "Ночь была холодной: разведи огонь", "ok" if warm else "bad"))
+		G.say(Lang.t("Утро. ") + G.sky.date_text() if warm else Lang.t("Ночь была холодной: разведи огонь"), "ok" if warm else "bad"))
+
+
+## Открывать карту вокруг себя: на суше шагов на сто пятьдесят, с палубы и с высоты дальше.
+func explore() -> void:
+	var p := G.flat(G.player.global_position)
+	if p.distance_to(_seen_at) < 16.0:
+		return
+	_seen_at = p
+	var r := 150.0
+	if G.player.deck or G.player.vehicle:
+		r = 230.0
+	r += clampf(G.player.global_position.y - 6.0, 0.0, 60.0) * 2.0
+	var c := Vector2i((p / CELL).floor())
+	var n := ceili(r / CELL)
+	for x in range(-n, n + 1):
+		for y in range(-n, n + 1):
+			if Vector2(x, y).length() * CELL < r:
+				seen[c + Vector2i(x, y)] = true
+
+
+func been(p: Vector2) -> bool:
+	return seen.has(Vector2i((p / CELL).floor()))
+
+
+func _pack_seen() -> Array:
+	var out := []
+	for k: Vector2i in seen:
+		out.append(k.x)
+		out.append(k.y)
+	return out
 
 
 func save() -> Dictionary:
@@ -259,7 +298,7 @@ func save() -> Dictionary:
 	for q in sacks:
 		if is_instance_valid(q):
 			s.append([G.arr(q.global_position), q.items])
-	return {"known": known, "marks": marks, "vehicles": v, "sacks": s, "spawn": G.arr(spawn)}
+	return {"known": known, "marks": marks, "seen": _pack_seen(), "vehicles": v, "sacks": s, "spawn": G.arr(spawn)}
 
 
 func _restore() -> void:
@@ -267,15 +306,25 @@ func _restore() -> void:
 	G.sky.restore(d.sky)
 	known = d.game.known
 	marks = d.game.marks
+	var sv: Array = d.game.get("seen", [])
+	for i in range(0, sv.size() - 1, 2):
+		seen[Vector2i(int(sv[i]), int(sv[i + 1]))] = true
 	spawn = G.vec(d.game.spawn)
 	G.flora.restore(d.flora)
 	G.folk.restore(d.folk)
 	G.build.restore(d.build)
 	G.fires.restore(d.fires)
+	Trek.clean()
 	G.loose.restore(d.loose)
 	G.fauna.restore(d.fauna)
 	for q: Dictionary in d.game.vehicles:
 		Vehicle.restore(q)
+	for i in (d.game.vehicles as Array).size():
+		var on: Array = d.game.vehicles[i].get("on", [])
+		if not on.is_empty() and int(on[0]) < vehicles.get_child_count():
+			var v := vehicles.get_child(i) as Vehicle
+			v.stow(vehicles.get_child(int(on[0])))
+			v._berth = G.arr_xf(on[1])
 	for q: Array in d.game.sacks:
 		drop_sack(G.vec(q[0]), q[1])
 	G.hud.tips.restore(d.tips)

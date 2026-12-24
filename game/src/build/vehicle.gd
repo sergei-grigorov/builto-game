@@ -1,6 +1,6 @@
 class_name Vehicle
 extends RigidBody3D
-## Судно, повозка или самолёт, собранные из обычных деталей. Держится на воде по настоящему объёму корпуса,
+## Судно или повозка, собранные из обычных деталей. Держится на воде по настоящему объёму корпуса,
 ## набирает воду через пробоины и тонет; затонувшее остаётся лежать на дне.
 
 const CELL := 0.4
@@ -8,7 +8,15 @@ const CELL := 0.4
 var parts: Array[Build.Piece] = []  # xf - местное положение
 var water := 0.0  # кубометры в трюме
 var moored := false
+var led := false  # идёт в строю эскадры
+var _grip := 1.0  # держат ли якоря
+var _aground := 0.0
+var berth := Vector3.INF  # деревенское: сойдёт на воду - его подтянут сюда, к причалу, и поставят на якорь
 var sunk := false
+var folk := ""  # чьё судно: номер деревни, пусто - игрока
+var tow: Array = []  # путь, по которому судно ведут канатами
+var tow_slip := -1
+var foul := 0.0  # как обросло днище, от 0 до 1
 var lost := false
 var driven := false
 var throttle := 0.0
@@ -16,18 +24,22 @@ var _cols := PackedFloat32Array()
 var _solid: Array[Vector4] = []  # x, y, z, объём
 var _owner: Dictionary = {}  # владелец формы -> деталь
 var _mm: Dictionary = {}
+var _hewn: Dictionary = {}
+var _forms: Dictionary = {}
+var bilge := Bilge.new()
 var _dirty := true
 var _hull_dirty := true
 var _area := 0.0
 var _room := 0.0
 var _sail := 0.0
-var _wing := 0.0
-var _props: Array[Build.Piece] = []
 var _wheels: Array[Build.Piece] = []
-var _engines: Array[Build.Piece] = []
+var team: Array[Creature] = []  # запряжённые звери
+var _team_say := 0
 var _anchor := false
 var _steer := 0.0
-var _lift := 0.0
+var rows: Array[Rowing] = []  # пары вёсел
+var held := false  # вытащили на берег
+var row_power := 0.0  # -1..1: как гребут сейчас
 var _paddle := 0.0
 var _paddle_dir := Vector3.ZERO
 var _tick := 0.0
@@ -36,25 +48,42 @@ var _forward := Vector3(0, 0, -1)
 var _len := 2.0
 var _wide := 1.0
 var _speed_in := Vector3.ZERO
-var _hum: AudioStreamPlayer3D
-var _spin := 0.0
 var _afloat := false
 var _calm := 0.0
 var _had := 0.0  # сколько воздуха вмещал целый корпус
 var _soak := 0.0  # насколько набухло дерево
+var rig := Rig.new()
+var _strain := 0.0
+var _stones := 0.0
+var _slip := 0.0
+var _slip_dir := Vector3.ZERO
+var _hurt_t := 0
+var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
+var _rudder: Build.Piece = null
+var _fin: MeshInstance3D
+var _keeled := false
 
 
 static func launch(q: Build.Piece) -> void:
-	var ids := G.build.structure.cluster(q.id, 900)
-	if ids.size() >= 900:
-		G.say("Слишком большая постройка: она срослась с чем-то рядом", "bad")
+	var rails := Slip.survey(q.id)
+	var slip: bool = not rails.is_empty() and not (rails.rails as Array).is_empty()
+	var keel := 0.0
+	var ids := G.build.structure.cluster(q.id, 6000)
+	for id in ids:
+		if (G.build.parts[id] as Build.Piece).data.get("form", "") == "keel":
+			keel = maxf(keel, (G.build.parts[id] as Build.Piece).size.x)
+	if keel > BOAT and not slip:
+		G.say(Lang.t("Киль %s м: такое судно спускают только со стапеля. Уложи секции под киль до самой воды: они делаются из кучи в 3 бревна") % G.fmt(keel), "bad")
+		return
+	if ids.size() >= 6000:
+		G.say(Lang.t("Слишком большая постройка: она срослась с чем-то рядом"), "bad")
 		return
 	# Стапели остаются на берегу: это опоры на земле, без которых корпус не теряет объёма.
 	var up: Array[int] = []
 	var down: Array[int] = []
 	for id in ids:
 		var p: Build.Piece = G.build.parts[id]
-		if G.build._grounded(p) and p.item != q.item:
+		if G.build._grounded(p) and p.item != q.item and (not Shaped.of(p.data) or p.data.form == "slipway"):
 			down.append(id)
 		else:
 			up.append(id)
@@ -64,46 +93,86 @@ static func launch(q: Build.Piece) -> void:
 		var top := _volume(up)
 		if all > 0.05 and top > all * 0.92:
 			use = up
+	var v := from_pieces(use, q)
+	if v == null:
+		return
+	var c := v.global_position
+	G.snd.any("creak", 3, c, 2.0)
+	G.folk.saw_ship(v)
+	if v._wheels.is_empty():
+		v.go_water(slip)
+	else:
+		G.say(Lang.t("Готово: садись за штурвал"), "ok")
+	G.game.taught("ship", q.item, c)
+	G.hud.tips.did("launch")
+
+
+## Собрать судно из деталей постройки: они уходят из неё целиком. q - штурвал, если он известен.
+static func from_pieces(use: Array[int], q: Build.Piece) -> Vehicle:
 	var c := Vector3.ZERO
 	var m := 0.0
 	for id in use:
 		var p: Build.Piece = G.build.parts[id]
 		if p.data.has("poly") or p.folk > 0:
 			continue
+		if p.data.get("form", "") == "keel":
+			var sh := G.build.get_node_or_null("Shells%d" % int(p.data.get("rid", 0)))
+			if sh:
+				sh.queue_free()
 		var w := G.build._props(p).x
 		c += p.xf.origin * w
 		m += w
 	if m <= 0.0:
-		return
+		return null
 	c /= m
 	var v := Vehicle.new()
-	var yaw := q.xf.basis.get_euler().y if q.fix == "helm" else _long_yaw(use)
+	for id in use:
+		if G.build.parts[id].fix == "helm":
+			q = G.build.parts[id]
+	var yaw := q.xf.basis.get_euler().y if q and q.fix == "helm" else _long_yaw(use)
 	var base := Transform3D(Basis(Vector3.UP, yaw), c)
 	var inv := base.affine_inverse()
 	var list: Array[Build.Piece] = []
+	# Реи и канаты уходят вместе с теми деталями, к которым привязаны.
+	var rids := {}
 	for id in use:
 		var p: Build.Piece = G.build.parts[id]
 		if p.data.has("poly") or p.folk > 0:
 			continue
 		list.append(p)
+		if p.data.has("rid"):
+			rids[int(p.data.rid)] = true
+	for p in G.build.rig.spars:
+		if rids.has(int(p.data.mast)):
+			list.append(p)
+			rids[int(p.data.get("rid", 0))] = true
+	for p in G.build.rig.lines:
+		if rids.has(int(p.data.a[0])) and rids.has(int(p.data.b[0])):
+			list.append(p)
+	G.build.lifting = true
 	for p in list:
 		G.build.remove(p.id)
 		var n := v._take(p, inv * p.xf)
 		v.parts.append(n)
+	G.build.lifting = false
 	G.game.vehicles.add_child(v)
 	v.global_transform = base
 	v.reset_physics_interpolation()
 	v._setup()
-	G.snd.any("creak", 3, c, 2.0)
-	G.say("Готово к плаванию: столкни на воду" if v._wheels.is_empty() else "Готово: садись за штурвал", "ok")
-	# Лёгкий толчок к воде, если она рядом.
-	for i in 16:
-		var d := Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0))
-		if G.world.water_level(c.x + d.x * (v._len * 0.5 + 2.0), c.z + d.z * (v._len * 0.5 + 2.0)) > -900.0:
-			v.linear_velocity = d * 1.6 + Vector3(0, 0.8, 0)
-			break
-	G.game.taught("ship", q.item, c)
-	G.hud.tips.did("launch")
+	return v
+
+
+## Съезд со стапеля: дерево по дереву, полозья скользкие. Как поплыло - трение обычное.
+func slide(down: Vector3) -> void:
+	_slip = 40.0
+	var m := PhysicsMaterial.new()
+	m.friction = 0.03
+	m.rough = false
+	physics_material_override = m
+	global_position.y += 0.04
+	reset_physics_interpolation()
+	linear_velocity = down * 0.5
+	_slip_dir = down
 
 
 static func _volume(ids: Array[int]) -> float:
@@ -122,7 +191,7 @@ static func _volume(ids: Array[int]) -> float:
 
 
 static func _planky(p: Build.Piece) -> bool:
-	return p.fix == "" and p.stuff != "thatch"
+	return p.fix == "" and p.stuff != "thatch" and p.item not in ["mast", "trestle"] and p.data.get("form", "skin") in ["skin", "deck", "inner", "keel", "port", "bulk"]
 
 
 static func _long_yaw(ids: Array[int]) -> float:
@@ -148,12 +217,13 @@ func _take(p: Build.Piece, local: Transform3D) -> Build.Piece:
 func _init() -> void:
 	collision_layer = G.LAYER_VEHICLE
 	collision_mask = G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
-	linear_damp = 0.05
+	linear_damp = 0.05  # у судна с килем - ноль: воду считаем сами
 	angular_damp = 0.5
 	contact_monitor = true
 	max_contacts_reported = 6
 	can_sleep = true
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	add_child(rig)
 
 
 func _setup() -> void:
@@ -163,11 +233,22 @@ func _setup() -> void:
 
 
 func _shape(p: Build.Piece) -> void:
+	if Rig.soft(p):
+		rig.dirty = true
+		return
 	p.owner_id = create_shape_owner(self)
-	shape_owner_add_shape(p.owner_id, G.build._shape(p.size))
+	for s in G.build.solids(p):
+		shape_owner_add_shape(p.owner_id, s)
 	shape_owner_set_transform(p.owner_id, p.xf)
 	_owner[p.owner_id] = p
-	if p.fix == "lamp":
+	if p.data.get("form", "") == "mech":
+		p.node = Machine.make(p)
+		add_child(p.node)
+	elif p.data.get("form", "") == "oars":
+		p.node = Rowing.make(p)
+		add_child(p.node)
+		rows.append(p.node)
+	if p.fix in ["lamp", "lashed", "sling"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
 
@@ -215,16 +296,20 @@ func _burst(p: Build.Piece) -> void:
 		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
 
 
-func _free_part(p: Build.Piece) -> void:
+## keep - деталь тут же вернут в другом виде, судно не пропадёт.
+func _free_part(p: Build.Piece, keep := false) -> void:
 	G.build.spill(_world(p))
 	parts.erase(p)
-	_owner.erase(p.owner_id)
-	remove_shape_owner(p.owner_id)
+	if p.data.has("rid") or Rig.soft(p):
+		rig.dirty = true
+	if p.owner_id >= 0:
+		_owner.erase(p.owner_id)
+		remove_shape_owner(p.owner_id)
 	if p.node:
 		p.node.queue_free()
 	_dirty = true
 	_hull_dirty = true
-	if parts.is_empty():
+	if parts.is_empty() and not keep:
 		lost = true
 		queue_free()
 
@@ -254,6 +339,8 @@ func attach(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> v
 	p.mesh = d.part.mesh + ("0" if d.part.has("vary") else "")
 	p.fix = d.part.get("fix", "")
 	p.data = data
+	if data.get("form", "") == "keel" and not data.has("rid"):
+		data.rid = Rig.fresh()
 	p.nailed = data.get("nail", false)
 	p.hp = clampf(size.x * size.y * size.z * float(Items.STUFF[p.stuff].rho) * 0.9, 18.0, 260.0)
 	parts.append(p)
@@ -266,20 +353,24 @@ func cut(q: Build.Piece, at: Vector3) -> void:
 	var p := _real(q)
 	if p == null:
 		return
+	if Shaped.of(p.data):
+		Yard.breach(p, self, at, 0.16)
+		return
 	var x := clampf((q.xf.affine_inverse() * at).x, -p.size.x * 0.5, p.size.x * 0.5)
-	var a := p.size.x * 0.5 + x
 	var old := q.xf
-	var size := p.size
+	var two := Notch.halves(p.data, x, p.size)
 	_free_part(p)
-	for w: Array in [[a, -size.x * 0.5 + a * 0.5], [size.x - a, size.x * 0.5 - (size.x - a) * 0.5]]:
-		if w[0] > 0.16:
-			attach(q.item, old * Transform3D(Basis.IDENTITY, Vector3(w[1], 0, 0)), Vector3(w[0] - 0.012, size.y, size.z), {"nail": p.nailed})
+	for h: Dictionary in two:
+		if h.len > 0.16:
+			h.data.nail = p.nailed
+			attach(q.item, old * Transform3D(Basis.IDENTITY, Vector3(h.mid, 0, 0)), Vector3(h.len - 0.012, p.size.y, p.size.z), h.data)
 
 
 func smash(shape: int, dmg: float, at: Vector3) -> void:
+	breach(at, clampf(dmg / 420.0, 0.2, 0.75))
 	for p in parts.duplicate():
 		var d: float = (global_transform * p.xf.origin).distance_to(at)
-		if d < 1.3:
+		if d < 1.3 and p.data.get("form", "") != "skin":
 			p.hp -= dmg * (1.2 - d / 1.3)
 			if p.hp <= 0.0 and not lost:
 				_burst(p)
@@ -287,24 +378,261 @@ func smash(shape: int, dmg: float, at: Vector3) -> void:
 		return
 
 
-func bail(v: float) -> void:
-	water = maxf(0.0, water - v)
+## Проломить обшивку и палубу вокруг точки.
+func breach(at: Vector3, r: float) -> bool:
+	var any := false
+	for p in parts.duplicate():
+		if p.data.get("form", "") in ["skin", "deck"] and (global_transform * p.xf.origin).distance_to(at) < p.size.x * 0.5 + r:
+			any = Yard.breach(p, self, at, r) or any
+	for q in rig.lines.duplicate():
+		if q.data.get("role", "") != "steer" or q.data.get("iron", false) and r < 0.5:
+			continue
+		var a := global_transform * rig.end(q, "a")
+		var b := global_transform * rig.end(q, "b")
+		if Geometry3D.get_closest_point_to_segment(at, a, b).distance_to(at) < r + 0.35:
+			rig._remove(q)
+			rig.dirty = true
+			if G.player.deck == self or G.player.vehicle == self:
+				G.say(Lang.t("Перебило привод руля: судно не слушается"), "bad")
+	if any:
+		G.snd.at("crack", at, 4.0)
+		Fx.burst(at, Color("d7a868"), 22, 3.4, 0.07)
+	return any
+
+
+## Вычерпать v кубометров из того отсека, где стоят.
+func bail(v: float, at := Vector3.INF) -> void:
+	var r := bilge.room_of(self, G.player.global_position if at == Vector3.INF else at)
+	if r.is_empty():
+		water = maxf(0.0, water - v)
+		return
+	r.water = maxf(0.0, float(r.water) - v)
+	bilge.total(self)
+
+
+## Сразу задать, сколько воды в трюме: поровну по отсекам.
+func flood(k: float) -> void:
+	for r in bilge.rooms:
+		r.water = float(r.room) * k
+	bilge.total(self)
+
+
+## Шлюпка на палубе большого судна: стоит на своём месте и едет вместе с ним.
+var stowed: Vehicle = null
+var _berth := Transform3D.IDENTITY
+
+
+func stow(on: Vehicle, quiet := false) -> void:
+	if on == null:
+		if stowed:
+			remove_collision_exception_with(stowed)
+			stowed = null
+			freeze = false
+		return
+	stowed = on
+	_berth = on.global_transform.affine_inverse() * global_transform
+	add_collision_exception_with(on)
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = true
+	if not quiet:
+		G.say(Lang.t("Лодка закреплена на палубе. Снять её можно тем же гаком"), "ok")
 
 
 func still() -> bool:
 	return linear_velocity.length() < 1.2
 
 
+const BOAT := 9.0  # до такой длины киля корпус скатывают руками, дальше - только стапель
+const HAUL := 45.0  # дальше этого судно по берегу не катят
+var hauling := false
+
+
+## Осадка: сколько воды нужно под килем, чтобы судно всплыло.
+func draft() -> float:
+	return clampf(mass / 1000.0 / maxf(1.0, _len * _wide * 0.55), 0.25, 3.0) + 0.25
+
+
+## Ближайшая вода, где судно всплывёт: {d - направление, r - метров, clear - путь свободен}. Пусто - воды рядом нет.
+func water_near(reach: float) -> Dictionary:
+	var c := global_position
+	var need := draft()
+	var best := {}
+	for i in 48:
+		var d := Vector3(cos(i * TAU / 48.0), 0, sin(i * TAU / 48.0))
+		var r := 0.0
+		while r < reach:
+			r += 1.5
+			var p := c + d * r
+			var l := G.world.water_level(p.x, p.z)
+			if l < -900.0 or l - G.world.surface(p.x, p.z, l + 0.5) < need:
+				continue
+			# Нужна вода и дальше: лужа не годится.
+			var q := c + d * (r + _len * 0.45)
+			if G.world.water_level(q.x, q.z) < -900.0:
+				continue
+			var clear := true
+			var side := d.cross(Vector3.UP) * _wide * 0.42
+			for k: float in [-1.0, 0.0, 1.0]:
+				var h := G.ray(c + side * k + Vector3(0, 0.8, 0), p + side * k + Vector3(0, 0.8 + maxf(0.0, l - c.y), 0), G.LAYER_BUILD | G.LAYER_TREE, [get_rid()])
+				if not h.is_empty() and (h.position as Vector3).distance_to(c) > 1.0:
+					clear = false
+					break
+			if best.is_empty() or clear and not best.clear or clear == best.clear and r < float(best.r):
+				best = {"d": d, "r": r, "clear": clear, "y": l}
+			break
+	return best
+
+
+static func side_of(d: Vector3) -> String:
+	return [Lang.t("на восток"), Lang.t("на юго-восток"), Lang.t("на юг"), Lang.t("на юго-запад"), Lang.t("на запад"), Lang.t("на северо-запад"), Lang.t("на север"), Lang.t("на северо-восток")][posmod(roundi(atan2(d.z, d.x) / (PI * 0.25)), 8)]
+
+
+## Скатить судно в воду, где бы оно ни стояло: едет по земле само, как по каткам, пока не всплывёт.
+func go_water(slip := false) -> void:
+	held = false
+	if hauling or _afloat:
+		return
+	var w := water_near(HAUL + _len * 0.5)
+	if w.is_empty():
+		var far := water_near(240.0)
+		G.say(Lang.t("Судно готово, но вода далеко") + ("" if far.is_empty() else Lang.t(": %d м %s") % [int(far.r), side_of(far.d)]) + Lang.t(". Скатить его можно с %d м") % int(HAUL), "bad")
+		return
+	if not w.clear and not slip:
+		G.say(Lang.t("Путь к воде закрыт: убери деревья и постройки %s, воды там %d м") % [side_of(w.d), int(w.r)], "bad")
+		return
+	G.say(Lang.t("Судно пошло на воду"), "ok")
+	hauling = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	set_physics_process(false)
+	freeze = true
+	moored = false
+	var d: Vector3 = w.d
+	var low := 1e9
+	for p in parts:
+		if not Rig.soft(p) and p.fix != "rudder" and p.item != "rudder":
+			low = minf(low, p.xf.origin.y - (p.size.y * 0.5 + (Shaped.deep(p.data, p.size.x) if p.item == "keel" else 0.0) if Shaped.of(p.data) else absf(p.xf.basis.x.y) * p.size.x * 0.5 + absf(p.xf.basis.y.y) * p.size.y * 0.5 + absf(p.xf.basis.z.y) * p.size.z * 0.5))
+	var at := global_position
+	var fw := (-global_basis.z * Vector3(1, 0, 1)).normalized()
+	var sp := 0.0
+	var gone := 0.0
+	var tick := 0.0
+	var tilt := global_basis
+	while gone < float(w.r) + _len:
+		await get_tree().physics_frame
+		if not is_instance_valid(self) or lost:
+			return
+		var dt := get_physics_process_delta_time()
+		sp = move_toward(sp, 1.4 + minf(2.2, gone * 0.12), dt * 1.2)
+		gone += sp * dt
+		at += d * sp * dt
+		# Земля под килем: по ней и высота, и наклон.
+		var ys: Array[float] = []
+		for i in 5:
+			var p := at + fw * _len * (i / 4.0 - 0.5) * 0.8
+			ys.append(G.world.surface(p.x, p.z, at.y + 3.0))
+		var slope := clampf((ys[4] - ys[0]) / (_len * 0.8), -0.45, 0.45)
+		var y := -1e9
+		for i in 5:
+			y = maxf(y, ys[i] - slope * _len * (i / 4.0 - 0.5) * 0.8)
+		var f := (fw + Vector3(0, slope, 0)).normalized()
+		tilt = tilt.slerp(Basis.looking_at(f, Vector3.UP), 1.0 - exp(-dt * 2.5)).orthonormalized()
+		var want := y - low + 0.08
+		var l := G.world.water_level(at.x, at.z)
+		if l > -900.0:
+			want = maxf(want, l - draft() + 0.2 - low)
+		at.y = lerpf(at.y, want, 1.0 - exp(-dt * 5.0))
+		global_transform = Transform3D(tilt, at)
+		tick -= dt
+		if tick < 0.0:
+			tick = 0.8
+			G.snd.any("creak", 3, at, 3.0)
+			if l < -900.0:
+				Fx.dust(at + d * _len * 0.3 - Vector3(0, 0.3, 0), 1.2, Color("cdbb9d"))
+			else:
+				G.snd.any("splash", 3, at, -2.0)
+		if l > -900.0 and y - l < -draft():
+			break
+	hauling = false
+	set_physics_process(true)
+	freeze = false
+	reset_physics_interpolation()
+	linear_velocity = d * minf(sp, 2.0)
+	G.hud.tips.did("launch")
+
+
+## Секция стапеля рядом, на которую можно вытянуть судно.
+func near_slip() -> Build.Piece:
+	var best: Build.Piece = null
+	for id in G.build.structure.near(global_position, _len * 0.5 + 9.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.data.get("form", "") == "slipway" and (best == null or p.xf.origin.y > best.xf.origin.y):
+			best = p
+	return best
+
+
+## Вытянуть из воды на стапель: судно едет по полозьям кормой или носом вверх и становится постройкой.
+func haul_out() -> void:
+	held = false
+	var s := near_slip()
+	if s == null:
+		return
+	var x := s.xf.basis.x * Vector3(1, 0, 1)
+	x = x.normalized()
+	var fw := -global_basis.z
+	if x.dot(fw) < 0.0:
+		x = -x
+	var low := 0.0
+	for p in parts:
+		if p.data.get("form", "") == "keel":
+			low = p.xf.origin.y - Shaped.KEEL.x * 0.5 - Shaped.deep(p.data, p.size.x)
+		elif not _keeled and not Rig.soft(p):
+			low = minf(low, p.xf.origin.y - p.size.y * 0.5)
+	var up := 0.0
+	for id in G.build.structure.near(s.xf.origin, _len * 0.5 + 3.0):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.data.get("form", "") == "slipway" and G.flat(p.xf.origin - s.xf.origin).length() < _len * 0.5 + 1.5:
+			up = maxf(up, p.xf.origin.y + absf(p.xf.basis.x.y) * p.size.x * 0.5 + 0.23)
+	var from := global_transform
+	var to := Transform3D(Basis.looking_at(x, Vector3.UP), Vector3(s.xf.origin.x, up - low, s.xf.origin.z))
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	set_physics_process(false)
+	freeze = true
+	moored = false
+	for i in 90:
+		await get_tree().physics_frame
+		if not is_instance_valid(self):
+			return
+		var k := smoothstep(0.0, 1.0, (i + 1) / 90.0)
+		global_transform = Transform3D(from.basis.slerp(to.basis, k), from.origin.lerp(to.origin, k))
+		if i % 22 == 0:
+			G.snd.any("creak", 3, global_position, 4.0)
+	for r in bilge.rooms:
+		r.water = 0.0
+	for p in parts:
+		if p.data.get("form", "") == "keel":
+			p.data.legs = maxf(0.3, up - G.world.top(to.origin.x, to.origin.z))
+	dock()
+	G.say(Lang.t("Судно на стапеле. Починишь - снова спускай"), "ok")
+
+
 ## Снова сделать неподвижной постройкой - на верфи так удобнее чинить.
 func dock() -> void:
+	held = false
 	if absf(global_basis.y.y) < 0.9:
-		G.say("Судно лежит на боку", "bad")
+		G.say(Lang.t("Судно лежит на боку"), "bad")
 		return
 	var t := global_transform
 	if G.player.deck == self:
 		G.player.deck = null
+	var keel := -1
 	for p in parts:
-		G.build.add(p.item, t * p.xf, p.size, p.data, true)
+		var id := G.build.add(p.item, t * p.xf, p.size, p.data, true)
+		if p.data.get("form", "") == "keel":
+			keel = id
+	if keel >= 0:
+		Yard.touch()
+		Fouling.ashore(G.build.parts[keel])
+	docked = true
 	lost = true
 	queue_free()
 
@@ -318,11 +646,12 @@ func _measure() -> void:
 	var m := 0.0
 	_solid.clear()
 	_sail = 0.0
-	_wing = 0.0
-	_props.clear()
 	_wheels.clear()
-	_engines.clear()
 	_anchor = false
+	climbs.clear()
+	_rudder = null
+	_keeled = false
+	_stones = 0.0
 	var xf: Array[Transform3D] = []
 	var sz := PackedVector3Array()
 	var cells := {}
@@ -332,10 +661,24 @@ func _measure() -> void:
 		var w := G.build._props(p).x
 		c += p.xf.origin * w
 		m += w
+		match str(p.data.get("form", "")):
+			"net", "hang":
+				climbs.append(p)
+			"rudder":
+				_rudder = p
+			"keel":
+				_keeled = true
+				linear_damp = 0.0
+			"ballast":
+				_stones += w
+		if p.item == "ladder":
+			climbs.append(p)
 		var d := Items.get_def(p.item)
-		var vol: float = p.size.x * p.size.y * p.size.z
+		var vol: float = p.size.x * p.size.y * p.size.z if not p.data.has("st") and p.fix != "pulley" else 0.0
 		if d.part.get("real", false):
 			vol = w / 700.0
+		elif Shaped.of(p.data):
+			vol = Shaped.volume(p.size, p.data) * (0.4 if p.data.form == "keel" else 0.0 if p.data.form in ["ballast", "bag"] else 1.0)  # камни не плавают
 		vol *= float(d.part.get("fill", 1.0))
 		var k := Vector3i((p.xf.origin / 1.1).floor())
 		if p.size.x > 1.6:
@@ -351,21 +694,16 @@ func _measure() -> void:
 		if _planky(p):
 			xf.append(p.xf)
 			sz.append(p.size)
-		lo = lo.min(p.xf.origin)
-		hi = hi.max(p.xf.origin)
+		if not Rig.soft(p):
+			lo = lo.min(p.xf.origin)
+			hi = hi.max(p.xf.origin)
 		match p.item:
 			"sail":
 				_sail += 9.0
-			"wing":
-				_wing += p.size.x * p.size.z
-			"propeller", "paddlewheel":
-				_props.append(p)
 			"wheel":
 				_wheels.append(p)
 			"anchor":
 				_anchor = true
-		if p.fix == "engine":
-			_engines.append(p)
 	for k: Vector3i in cells:
 		var a: Array = cells[k]
 		var o: Vector3 = a[0] / maxf(a[1], 0.0001)
@@ -376,14 +714,32 @@ func _measure() -> void:
 	_len = maxf(1.5, hi.z - lo.z)
 	_wide = maxf(1.0, hi.x - lo.x)
 	inertia = Vector3(mass * (_len * _len + 2.0) / 12.0, mass * (_len * _len + _wide * _wide) / 12.0, mass * (_wide * _wide + 2.0) / 9.0)
-	_cols = BuiltoStructure.scan_hull(xf, sz, CELL)
+	_cols = bilge.columns(self)
+	if _cols.is_empty():
+		_cols = BuiltoStructure.scan_hull(xf, sz, CELL)
 	_area = 0.0
 	_room = 0.0
 	for i in _cols.size() / 5:
 		_area += _cols[i * 5 + 4]
 		_room += maxf(0.0, _cols[i * 5 + 3] - _cols[i * 5 + 2]) * _cols[i * 5 + 4]
-	water = minf(water, _room)
+	_load_ballast(c)
+	bilge.measure(self)
 	_had = maxf(_had, _room)
+
+
+## Судно на киле сидит в воде по-настоящему: камни в трюме весят под стать объёму. С пробоиной они и тянут на дно.
+func _load_ballast(c: Vector3) -> void:
+	for p in parts:
+		if p.data.get("form", "") != "keel":
+			continue
+		var b := maxf(float(p.data.get("ballast", 0.0)), 200.0 * _room - (mass - _stones))
+		p.data.ballast = snappedf(b, 1.0)
+		if b > 0.0:
+			var low := p.xf.origin + Vector3(0, 0.35, 0)
+			center_of_mass = (c * mass + low * b) / (mass + b)
+			mass += b
+			inertia = Vector3(mass * (_len * _len + 2.0) / 12.0, mass * (_len * _len + _wide * _wide) / 12.0, mass * (_wide * _wide + 2.0) / 9.0)
+		return
 
 
 ## Сухо ли в этой точке: внутри корпуса выше воды в трюме.
@@ -399,30 +755,40 @@ func _process(dt: float) -> void:
 	if _dirty:
 		_dirty = false
 		_redraw()
-	if not _props.is_empty():
-		_spin += dt * (throttle * 26.0 + 0.01)
-		for m: String in ["f_propeller", "f_paddlewheel"]:
-			if _mm.has(m):
-				_turn(m)
-	if _hum:
-		_hum.pitch_scale = 0.7 + absf(throttle) * 0.7
-
-
-func _turn(m: String) -> void:
-	var i := 0
-	for p in _props:
-		if p.mesh == m:
-			var ax := Vector3(0, 0, 1) if m == "f_propeller" else Vector3(1, 0, 0)
-			(_mm[m] as MultiMeshInstance3D).multimesh.set_instance_transform(i, G.build.visual_xf(p) * Transform3D(Basis(ax, _spin * (1.0 if m == "f_propeller" else -0.25)), Vector3.ZERO))
-			i += 1
+	bilge.show(self, dt)
+	if _fin:
+		_fin.visible = _rudder != null
+		if _rudder:
+			_fin.transform = _rudder.xf * Transform3D(Basis(Vector3.UP, _steer * 0.55 if helm_link() == "" else 0.25), Vector3.ZERO)
 
 
 func _redraw() -> void:
 	var g := {}
+	var tints := {}
+	var hewn := {}
+	var forms := {}
 	for p in parts:
+		if Rig.soft(p) or p.fix in ["lashed", "sling"]:
+			continue
+		if Shaped.of(p.data):
+			if p.data.form == "rudder":
+				_draw_rudder(p)
+				continue
+			var k := int(p.data.get("keel", p.data.get("rid", 0)))
+			if not forms.has(k):
+				forms[k] = []
+			forms[k].append(p)
+			continue
+		if Notch.of(p.data):
+			hewn[p] = p
+			continue
 		if not g.has(p.mesh):
 			g[p.mesh] = []
+			tints[p.mesh] = PackedColorArray()
 		g[p.mesh].append(G.build.visual_xf(p))
+		tints[p.mesh].append(Paint.tint(p, p.mesh))
+	_hewn = Build.show_hewn(self, _hewn, hewn)
+	_forms = Shaped.show(self, _forms, forms)
 	for m: String in _mm.keys():
 		_mm[m].queue_free()
 	_mm.clear()
@@ -433,12 +799,55 @@ func _redraw() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = G.mesh(m)
+		mm.use_colors = (tints[m] as PackedColorArray).count(Color.WHITE) < g[m].size()
 		mm.instance_count = g[m].size()
 		for i in g[m].size():
 			mm.set_instance_transform(i, g[m][i])
+			if mm.use_colors:
+				mm.set_instance_color(i, tints[m][i])
 		n.multimesh = mm
 		add_child(n)
 		_mm[m] = n
+
+
+## Перо руля рисуется само по себе: за штурвалом видно, как оно поворачивается.
+func _draw_rudder(p: Build.Piece) -> void:
+	if _fin == null:
+		_fin = MeshInstance3D.new()
+		_fin.material_override = G.mat("solid")
+		Shade.cast(_fin, true)
+		add_child(_fin)
+	_fin.mesh = Shaped.mesh(p.item, p.size, p.data)
+	_fin.transform = p.xf
+
+
+## Привод от штурвала к рулю: два каната или железные тяги.
+func link_rudder(q: Build.Piece, iron: bool) -> void:
+	var helm := _real(q)
+	if helm == null or _rudder == null:
+		return
+	var a := Vector3(0, -q.size.y * 0.3, 0)
+	var b := Vector3(-0.05, _rudder.size.y * 0.55, 0)
+	var pa := helm.xf * a
+	var pb := _rudder.xf * b
+	rig.put("line", Transform3D(Basis.IDENTITY, (pa + pb) * 0.5), Vector3(pa.distance_to(pb), 0.04, 0.04), {"a": [Rig.rid_of(helm), a.x, a.y, a.z], "b": [Rig.rid_of(_rudder), b.x, b.y, b.z], "ropes": 0 if iron else 4, "iron": iron})
+	G.snd.at("metal" if iron else "place_wood2", global_transform * pa)
+
+
+## Слушается ли судно штурвала. Маленькой лодке хватает весла, судну на киле нужны руль и целый привод к нему.
+func helm_link() -> String:
+	if not _keeled:
+		return ""
+	if _rudder != null and _rudder.data.get("tiller", false):
+		return ""
+	if _rudder == null and not rows.is_empty():
+		return ""
+	if _rudder == null:
+		return Lang.t("нет руля")
+	for q in rig.lines:
+		if q.data.get("role", "") == "steer":
+			return ""
+	return Lang.t("привод руля не проведён")
 
 
 # --- физика
@@ -454,8 +863,22 @@ func _physics_process(dt: float) -> void:
 		return
 	if _hull_dirty:
 		_measure()
+	if stowed:
+		if is_instance_valid(stowed) and not stowed.lost and not stowed.sunk:
+			global_transform = stowed.global_transform * _berth
+			linear_velocity = stowed.linear_velocity
+			return
+		stowed = null
+		freeze = false
 	if not G.terrain.loaded(global_position):
 		freeze = true
+		if not tow.is_empty():
+			_slide_in(dt)
+		return
+	if held:
+		# Вытащена на берег: стоит ровно на подпорках, пока не потянут в воду.
+		freeze = true
+		_afloat = false
 		return
 	if freeze and not sunk:
 		freeze = false
@@ -463,25 +886,36 @@ func _physics_process(dt: float) -> void:
 	var up := global_basis.y
 	var sub_k := _buoy(dt)
 	_afloat = sub_k > 0.02
+	if _slip > 0.0:
+		_slip -= dt
+		if sub_k > 0.25 or _slip <= 0.0:
+			_slip = 0.0
+			physics_material_override = null
+		elif linear_velocity.length() < 0.6 and _slip > 25.0:
+			apply_central_force(_slip_dir * mass * 1.6)  # первые секунды подталкивает собственный вес, осевший на полозья
+	if not rows.is_empty():
+		_rowing(dt)
 	if _paddle > 0.0:
 		_paddle -= dt
 		if _afloat:
 			apply_central_force(_paddle_dir * 420.0)
 			var turn := global_basis.x.dot(_paddle_dir)
 			apply_torque(Vector3.UP * -turn * 260.0 * _len)
-	if _afloat and _sail > 0.0 and not moored:
-		_sailing()
+	if _afloat and not moored:
+		if _sail > 0.0:
+			_sailing()
+		if not rig.spars.is_empty():
+			_under_canvas()
 	if moored:
-		linear_velocity *= 1.0 - dt * 3.0
+		linear_velocity *= 1.0 - dt * 3.0 * maxf(0.12, _grip)
 		angular_velocity.y *= 1.0 - dt * 3.0
+		if _grip < 1.0 and _afloat:
+			apply_central_force(wind_dir() * (0.3 + G.sky.wind) * mass * 0.35 * (1.0 - _grip))
 	if not _wheels.is_empty() and not _afloat:
 		_rolling(dt)
-	_fly(dt)
-	_thrust(dt)
 	if not driven:
 		throttle = move_toward(throttle, 0.0, dt * 0.4)
 		_steer = 0.0
-		_lift = 0.0
 	# Разбитый корпус набухает и через минуту уходит на дно; плот из цельных брёвен - нет.
 	if _had > 0.3 and _afloat and (_room < _had * 0.2 or water > _room * 0.9):
 		_soak = minf(1.0, _soak + dt / 45.0)
@@ -491,9 +925,83 @@ func _physics_process(dt: float) -> void:
 	if _tick < 0.0:
 		_tick = 1.0
 		_storm()
+		_shoal()
+		_grip = Machine.grip(self)
+		Fouling.grow(self, 1.0)
+		_mast_strain()
+		_pressure()
 		_check_sunk()
+	if not tow.is_empty():
+		_warp_in(dt)
+	if berth != Vector3.INF and (_afloat or _aground > 0.0):
+		var to := (berth - global_position) * Vector3(1, 0, 1)
+		if to.length() < 1.2 or driven:
+			berth = Vector3.INF
+			moored = not driven
+		else:
+			apply_central_force((to.normalized() * 1.5 - linear_velocity * Vector3(1, 0, 1)) * mass * 0.9)
+			# Село на мель у берега: артель сталкивает его на глубину.
+			_aground = _aground + dt if linear_velocity.length() < 0.25 else 0.0
+			if _aground > 2.5:
+				global_position += to.normalized() * dt * 1.1
+				global_position.y = maxf(global_position.y, berth.y - 0.1)
+				linear_velocity.y = 0.0
+				# Упёрлось в причал уже на воде - тут и стоять.
+				if _aground > 8.0 and _afloat and G.water.level(global_position) > -900.0:
+					berth = Vector3.INF
+					moored = true
 	if up.y < 0.2 and _afloat and water < _room and _room > 0.05:
-		water = minf(_room, water + dt * 0.8)
+		for r in bilge.rooms:
+			r.water += dt * 0.8 * float(r.room) / _room
+		bilge.total(self)
+
+
+## Стапель далеко от игрока: там мир не считается, судно просто скользит по тому же пути.
+func _slide_in(dt: float) -> void:
+	var to := ((tow[0] as Vector3) - global_position) * Vector3(1, 0, 1)
+	if to.length() < 1.5:
+		tow.pop_front()
+		if tow.is_empty():
+			haul_out()
+		return
+	var d := to.normalized()
+	global_position += d * 2.0 * dt
+	global_rotation = Vector3(0, lerp_angle(global_rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * 0.6)), 0)
+
+
+## Команда тянет судно канатами по фарватеру, а у стапеля - на полозья.
+func _warp_in(dt: float) -> void:
+	var to := ((tow[0] as Vector3) - global_position) * Vector3(1, 0, 1)
+	if to.length() < 3.0:
+		tow.pop_front()
+		if tow.is_empty():
+			G.say(Lang.t("Раз-два, взяли! Судно пошло на стапель"), "ok")
+			haul_out()
+		return
+	var d := to.normalized()
+	moored = false
+	driven = false
+	apply_central_force((d * 2.4 - linear_velocity * Vector3(1, 0, 1)) * mass * 1.2)
+	# Днище цепляет дно: артель проволакивает судно.
+	_drag = _drag + dt if linear_velocity.length() < 0.35 else maxf(0.0, _drag - dt)
+	if _drag > 2.0:
+		global_position += d * dt * 1.4
+		if _drag > 14.0 or tow.size() == 1 and to.length() < _len * 0.5 + 4.0:
+			_drag = 0.0
+			tow.clear()
+			G.say(Lang.t("Раз-два, взяли! Судно пошло на стапель"), "ok")
+			haul_out()
+			return
+	var turn := (-global_basis.z * Vector3(1, 0, 1)).normalized().signed_angle_to(d, Vector3.UP)
+	angular_velocity.y = lerpf(angular_velocity.y, clampf(turn, -1.0, 1.0) * 0.5, dt * 2.0)
+	_creak -= dt
+	if _creak < 0.0:
+		_creak = 2.4
+		G.snd.any("creak", 3, global_position, -2.0)
+
+
+var _creak := 0.0
+var _drag := 0.0
 
 
 ## Выталкивание по столбикам корпуса и по самому дереву. Возвращает долю погружения.
@@ -519,35 +1027,41 @@ func _buoy(dt: float) -> float:
 			f += q
 			tq += (p - com).cross(q)
 			wet += s.w * k
-	var inflow := 0.0
-	var n := _cols.size() / 5
-	if n > 0 and _area > 0.0:
-		var fill := water / _area
-		var step := maxi(1, n / 70)
-		for i in range(0, n, step):
+	# Столбики корпуса: снаружи давит море, изнутри - вода отсека, у каждого свой уровень. Отсюда сами выходят и осадка,
+	# и крен к затопленному борту, и то, как вода в трюме раскачивает судно.
+	bilge.flow(self, dt)
+	for r in bilge.rooms:
+		var cols: PackedInt32Array = r.cols
+		var step := maxi(1, cols.size() / maxi(12, 70 / bilge.rooms.size())) | 1  # нечётный: столбики идут парами по бортам
+		var inner: float = r.level
+		for q in range(0, cols.size(), step):
+			var i := cols[q]
 			var p := t * Vector3(_cols[i * 5], _cols[i * 5 + 2], _cols[i * 5 + 1])
 			var l := G.water.level(p)
-			if l < -900.0:
-				continue
-			var depth := l - p.y
-			if depth <= 0.0:
-				continue
 			var side: float = _cols[i * 5 + 3] - _cols[i * 5 + 2]
 			var a: float = _cols[i * 5 + 4] * step
-			var h := minf(depth, side)
-			var q := Vector3(0, 9800.0 * a * maxf(0.0, h - fill), 0)
-			f += q
-			tq += (p - com).cross(q)
+			var depth := l - p.y if l > -900.0 else 0.0
+			var h := clampf(depth, 0.0, side)
+			var fill := clampf(inner - p.y, 0.0, side)
+			if h <= 0.0 and fill <= 0.0:
+				continue
+			var up := Vector3(0, 9800.0 * a * (h - fill), 0)
+			f += up
+			# Середина столба воды выше его дна: при крене она уходит вбок и держит высокое судно.
+			var mid := t.basis.y * (h + fill) * 0.5
+			tq += (p + mid - com).cross(up)
 			wet += a * h
-			if depth > side:
-				inflow += a * sqrt(depth - side) * 0.55
-	if inflow > 0.0 and water < _room:
-		water = minf(_room, water + inflow * dt)
-		if _leak_say < Time.get_ticks_msec() and G.player.deck == self or G.player.vehicle == self and _leak_say < Time.get_ticks_msec():
-			_leak_say = Time.get_ticks_msec() + 9000
-			G.say("Течь! Черпай ведром и заделывай дыру", "bad")
-			G.snd.at("river" if false else "bubble", o)
+			if depth > side and float(r.water) < float(r.room):
+				r.water += a * sqrt(depth - side) * 0.55 * dt
+				bilge.leaking = 1.0
+	if bilge.leaking > 0.0 and water < _room * 0.98 and _leak_say < Time.get_ticks_msec() and (G.player.deck == self or G.player.vehicle == self):
+		_leak_say = Time.get_ticks_msec() + 9000
+		G.say(Lang.t("Течь! Черпай ведром и заделывай дыру"), "bad")
+		G.snd.at("bubble", o)
 	if wet > 0.0:
+		if bilge.keel:
+			# Запас остойчивости: сухое судно без лишних камней валкое, но само на борт не ложится. Вода в трюме его съедает.
+			tq += t.basis.y.cross(Vector3.UP) * mass * 9.8 * _wide * 0.34 * (1.0 - clampf(water / maxf(0.1, _room * 0.3), 0.0, 1.0))
 		apply_central_force(f)
 		apply_torque(tq)
 		# Вода тормозит: поперёк сильно, вдоль слабо.
@@ -556,11 +1070,17 @@ func _buoy(dt: float) -> float:
 		var side_v := t.basis.x * v.dot(t.basis.x)
 		var fwd_v := fw * v.dot(fw)
 		var k := clampf(wet / maxf(0.2, mass / 1000.0), 0.0, 1.4)
-		apply_central_force(-side_v * mass * 1.5 * k - fwd_v * (mass * 0.10 + absf(v.dot(fw)) * 26.0 * _wide) * k - Vector3(0, v.y, 0) * mass * 1.9 * k)
+		apply_central_force(-side_v * mass * 1.5 * k - fwd_v * (mass * 0.10 * sqrt(4000.0 / maxf(mass, 4000.0)) + absf(v.dot(fw)) * 26.0 * _wide) * k - Vector3(0, v.y, 0) * mass * 1.9 * k)
 		angular_velocity *= 1.0 - minf(0.9, dt * 1.3 * k)
+		# Полный трюм: судно тяжелее на ходу и хуже слушается руля.
+		var heavy := clampf(water * 1000.0 / maxf(mass, 1.0), 0.0, 2.0)
+		apply_central_force(-fwd_v * mass * 0.10 * heavy * k)
+		if stuck:
+			linear_velocity *= 1.0 - minf(0.9, dt * 5.0)
+			angular_velocity.y *= 1.0 - minf(0.9, dt * 5.0)
 		if driven and not moored:
 			var sp := v.dot(fw)
-			apply_torque(Vector3.UP * -_steer * mass * _len * (0.10 + clampf(absf(sp), 0.0, 6.0) * 0.12) * signf(sp + 0.3))
+			apply_torque(Vector3.UP * -_steer * mass * _len * (0.10 + clampf(absf(sp), 0.0, 6.0) * 0.12) * signf(sp + 0.3) / (1.0 + heavy) * (1.0 if helm_link() == "" else 0.08))
 	return wet / maxf(total, 0.01)
 
 
@@ -575,60 +1095,132 @@ func _sailing() -> void:
 	apply_torque(global_basis.z * w.dot(global_basis.x) * _sail * -9.0)
 
 
+## Настоящие паруса: сила со всех полотен, крен и то, как держится мачта.
+func _under_canvas() -> void:
+	var q := rig.force()
+	var f: Vector3 = q[0]
+	# Мало людей - паруса стоят хуже, обросло днище - вязнет ход.
+	if led:
+		return  # ход держит капитан в строю
+	var c := G.folk.fleet.of(self)
+	var k := (lerpf(0.45, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
+	# У больших судов полотна тянут сильнее: иначе тридцать тонн под всеми парусами еле ползут.
+	k *= lerpf(1.0, 2.1, smoothstep(3000.0, 30000.0, mass))
+	apply_central_force(Vector3(f.x, 0, f.z) * k)
+	apply_torque(global_basis.z * -float(q[1]) * 0.55)
+
+
+## Вода давит на борт. Доску держат шпангоуты с обоих концов: перерубили один - она трещит и вдавливается внутрь.
+func _pressure() -> void:
+	var s := bilge.ship
+	if s == null or not _afloat or not bilge.keel:
+		return
+	var xs: Array[float] = [-s.len() * 0.5, s.len() * 0.5]
+	for p in parts:
+		if p.data.get("form", "") == "rib":
+			xs.append(float(p.data.x))
+	for st in s.stations:
+		if not st.has("p"):
+			xs.append(float(st.x))  # полный нос держит сам штевень
+	for p: Build.Piece in parts.duplicate():
+		if p.data.get("form", "") != "skin" or int(p.data.side) == 0:
+			continue
+		var at: Vector3 = global_transform * p.xf.origin
+		var deep: float = G.water.level(at) - at.y
+		if deep < 0.15 or deep > 900.0:
+			continue
+		var hold := 0
+		for x in xs:
+			if x > float(p.data.at[0]) - 0.2 and x < float(p.data.at[1]) + 0.2:
+				hold += 1
+		# Обломок у пробоины держится одним концом - так и задумано, его срывает не сразу.
+		if hold >= 2 or hold == 1 and p.size.x < 0.8:
+			continue
+		p.hp -= (2.0 + deep * 9.0) * (2 - hold)
+		if G.rng.randf() < 0.3:
+			G.snd.any("creak", 3, at, 2.0)
+		if p.hp <= 0.0:
+			if breach(at, 0.34) and (G.player.deck == self or G.player.vehicle == self):
+				G.say(Lang.t("Доску без шпангоута выдавило водой"), "bad")
+			return
+
+
+## Крепкий ветер ломает мачту, если её не держат ванты: по одной с каждого борта хватает в любой шторм.
+func _mast_strain() -> void:
+	for p in rig.spars:
+		var pull: float = p.data.get("load", 0.0)
+		p.data.load = 0.0
+		var mast := rig.mast_of(p)
+		if mast == null or pull < 1100.0:
+			continue
+		var stays := rig.shrouds(mast)
+		var step := {"keel": 1.7, "deck": 0.42}.get(mast.data.get("step", ""), 1.0) as float
+		var hold := 1450.0 * step * (1.0 + stays * 1.6) * clampf(maxf(mast.size.y, mast.size.z) / 0.2, 0.5, 2.0)
+		if pull < hold:
+			continue
+		mast.hp -= (pull / hold - 0.8) * 40.0
+		G.snd.any("creak", 3, global_transform * mast.xf.origin, 3.0)
+		if mast.hp <= 0.0:
+			_burst(mast)
+			if G.player.deck == self or G.player.vehicle == self:
+				G.player.shake(0.5)
+				G.say(Lang.t("Мачту сломало ветром: её держат ванты - канаты от верха к бортам"), "bad")
+			return
+		if (G.player.deck == self or G.player.vehicle == self) and _strain < Time.get_ticks_msec():
+			_strain = Time.get_ticks_msec() + 12000.0
+			G.say(Lang.t("Мачта трещит. Убери парус или натяни ванты к бортам"), "bad")
+
+
+## Сколько рук нужно, чтобы судно шло в полную силу.
+func hands() -> float:
+	return 1.0 if _len < 10.0 else ceilf((_len - 5.0) / 2.6)
+
+
+## Сила упряжки: повозку тянут запряжённые звери, по две верёвки на каждого.
 func _power() -> float:
 	var f := 0.0
-	for e in _engines:
-		var need: Dictionary = Items.get_def(e.item).needs
-		var got: Dictionary = e.data.get("got", {})
-		var ok := true
-		for g: String in need:
-			ok = ok and int(got.get(g, 0)) >= int(need[g])
-		if ok and float(e.data.get("fuel", 0.0)) > 0.0:
-			f += float(Items.get_def(e.item).force)
+	for c: Creature in team.duplicate():
+		if not is_instance_valid(c) or c.dead or c.yoke != self:
+			team.erase(c)
+			continue
+		f += 1500.0 + 900.0 * c.height()
 	return f
 
 
-func _burn(dt: float) -> void:
-	for e in _engines:
-		if float(e.data.get("fuel", 0.0)) > 0.0:
-			e.data.fuel = maxf(0.0, float(e.data.fuel) - dt * absf(throttle))
-			if e.item == "frame_steam" and G.rng.randf() < dt * 5.0:
-				Fx.dust(global_transform * (e.xf.origin + Vector3(0, 0.9, 0)), 0.9, Color("b9b9b9"))
+## Где идёт зверь номер i: парами перед повозкой.
+func shaft(i: int) -> Vector3:
+	var row := i / 2
+	var x := 0.0 if team.size() == 1 else (-0.75 if i % 2 == 0 else 0.75)
+	return global_transform * Vector3(x, 0, -_len * 0.5 - 1.5 - row * 2.4)
 
 
-func _thrust(dt: float) -> void:
-	var pw := _power()
-	var on := pw > 0.0 and absf(throttle) > 0.02
-	if on and _hum == null:
-		_hum = AudioStreamPlayer3D.new()
-		_hum.stream = G.snd.stream("loop_engine")
-		(_hum.stream as AudioStreamOggVorbis).loop = true
-		_hum.unit_size = 6.0
-		_hum.max_distance = 80.0
-		_hum.bus = "World"
-		add_child(_hum)
-		_hum.play()
-	elif not on and _hum:
-		_hum.queue_free()
-		_hum = null
-	if not on:
+## Запрячь или распрячь ближнего прирученного зверя.
+func _harness(a: Acts) -> void:
+	if _wheels.is_empty() or _afloat:
 		return
-	_burn(dt)
-	var fw := -global_basis.z
-	for p in _props:
-		var at := global_transform * p.xf.origin
-		var l := G.water.level(at)
-		var under := l > -900.0 and at.y < l + 0.5
-		var k := 0.0
-		if p.item == "paddlewheel":
-			k = 0.55 if under else 0.0
-		elif under:
-			k = 0.6
-		else:
-			k = 0.42 * clampf(1.0 - linear_velocity.dot(fw) / 48.0, 0.0, 1.0)  # воздушный винт
-		apply_central_force(fw * pw * throttle * k / _props.size())
-		if under and G.rng.randf() < dt * 6.0:
-			Fx.burst(Vector3(at.x, l, at.z), Color("d9ecf2"), 6, 1.8)
+	if not team.is_empty():
+		a.list.append(Acts.act(Lang.t("Распрячь"), "rope", "take", 0.8, func() -> void:
+			for c in team:
+				if is_instance_valid(c):
+					c.yoke = null
+					G.player.bag.gain({"id": "rope", "n": 2}, c.global_position)
+			team.clear()))
+	if team.size() >= 4:
+		return
+	for c: Node in G.fauna.get_children():
+		var q := c as Creature
+		if q == null or not q.tame or q.dead or q.grown < 1.0 or q.yoke != null or not q.kind in ["horse", "cow", "camel", "deer"] or q.global_position.distance_to(global_position) > _len * 0.5 + 6.0:
+			continue
+		a.list.append(Acts.act(Lang.t("Запрячь: %s") % Lang.low(q.title()).get_slice(",", 0), "rope", "put", 1.0, func() -> void:
+			if not G.player.bag.spend("rope", 2):
+				G.say(Lang.t("На упряжь нужны две верёвки"), "bad")
+				return
+			team.append(q)
+			q.yoke = self
+			freeze = false
+			sleeping = false
+			G.snd.at("equip", q.global_position)))
+		return
 
 
 func _rolling(dt: float) -> void:
@@ -655,42 +1247,51 @@ func _rolling(dt: float) -> void:
 	var drag := 0.25 if driven and absf(throttle) > 0.05 else 1.3
 	if moored:
 		drag = 8.0
-	apply_central_force(-fw * linear_velocity.dot(fw) * mass * drag * (0.3 if _wing > 0.0 else 1.0))
+	apply_central_force(-fw * linear_velocity.dot(fw) * mass * drag)
 	if driven and touch > 1:
 		var sp := linear_velocity.dot(fw)
 		angular_velocity.y = lerpf(angular_velocity.y, -_steer * clampf(sp / 4.0, -1.0, 1.0) * 1.1, dt * 5.0)
-		if _props.is_empty() and sp < 13.0:
-			apply_central_force(fw * _power() * throttle * 0.6)
-			if throttle != 0.0 and _power() > 0.0:
-				_burn(dt)
+		# Звери тянут, пока не разогнались до рыси.
+		var pw := _power()
+		if pw > 0.0 and sp < 7.5:
+			apply_central_force(fw * minf(pw, mass * 6.0) * throttle)
 
 
-func _fly(dt: float) -> void:
-	if _wing <= 0.0:
+var docked := false  # поставлено на стапель: это не гибель
+var stuck := false  # сидит на мели
+var _shallow := 0.0
+
+
+## Мель: у большого судна запас воды под килем считаем сами. Мелеет - предупреждаем, и есть время отвернуть; потом киль садится
+## в грунт, и ход пропадает, пока дно не подкопать.
+func _shoal() -> void:
+	if not _afloat or _len < 10.0 or bilge.keel_piece == null or hauling or not tow.is_empty():
+		stuck = false
 		return
-	var fw := -global_basis.z
-	var up := global_basis.y
-	var sp := linear_velocity.dot(fw)
-	if sp < 3.0:
+	var k := bilge.keel_piece
+	var low := (global_transform * k.xf * Vector3(0, -Shaped.KEEL.x * 0.5 - Shaped.deep(k.data, k.size.x), 0)).y
+	var room := 99.0
+	for x: float in [-0.42, -0.2, 0.0, 0.2, 0.42]:
+		var p := global_transform * k.xf * Vector3(k.size.x * x, 0, 0)
+		room = minf(room, low - (G.world.surface(p.x, p.z, low + 3.0) if G.terrain.loaded(p) else G.world.height(p.x, p.z)))
+	var mine := G.player.deck == self or G.player.vehicle == self
+	if room > 0.9:
+		_shallow = 0.0
+		if stuck:
+			stuck = false
+			G.say(Lang.t("Снялись с мели!"), "ok")
 		return
-	var vup := linear_velocity.dot(up)
-	var aoa := clampf(-vup / maxf(sp, 1.0) + 0.10, -0.3, 0.32)
-	var lift := 1.45 * sp * sp * _wing * aoa * 6.0
-	apply_central_force(up * clampf(lift, -mass * 12.0, mass * 26.0))
-	apply_central_force(-fw * sp * sp * (0.10 * _wing + 0.6))
-	apply_central_force(-global_basis.x * linear_velocity.dot(global_basis.x) * mass * 1.1)
-	# Палец задаёт угол, а не скорость поворота: так самолёт не сорвётся в штопор от резкого движения.
-	var auth := clampf(sp / 12.0, 0.0, 1.3)
-	var pitch := asin(clampf(fw.y, -1.0, 1.0))
-	var roll := asin(clampf(-global_basis.x.y, -1.0, 1.0))
-	var slow := clampf((sp - 9.0) / 5.0, 0.0, 1.0)
-	var want_p := _lift * 0.42 * slow - (1.0 - slow) * 0.10
-	var want_r := _steer * 0.75 * slow
-	var want := global_basis.x * (want_p - pitch) * 2.2 + fw * (want_r - roll) * 2.6 + Vector3.UP * -roll * 0.85
-	var on_ground := not _wheels.is_empty() and linear_velocity.y < 0.5 and not G.ray(global_position, global_position - Vector3(0, 1.8, 0), G.LAYER_TERRAIN).is_empty()
-	if on_ground:
-		want = global_basis.x * maxf(0.0, want_p - pitch) * 2.2 + Vector3.UP * -_steer * 0.7
-	angular_velocity = angular_velocity.lerp(want, minf(1.0, dt * 4.0 * auth))
+	if room > 0.12 and stuck:
+		stuck = false
+		G.say(Lang.t("Снялись с мели!"), "ok")
+	if _shallow == 0.0 and mine and not moored:
+		G.say(Lang.t("Мелко! Под килем %s м. Отворачивай на глубину") % G.fmt(maxf(0.0, room)), "bad")
+		G.snd.any("creak", 3, global_position, 2.0)
+	_shallow += 1.0
+	if room < 0.05 and _shallow > 9.0 and not stuck and not moored:
+		stuck = true
+		if mine:
+			G.say(Lang.t("Сели на мель. Нырни и подкопай грунт под килем лопатой, судно всплывёт само"), "bad")
 
 
 func _storm() -> void:
@@ -707,19 +1308,20 @@ func _storm() -> void:
 				if p.hp <= 0.0:
 					_burst(p)
 					if G.player.deck == self or G.player.vehicle == self:
-						G.say("Волной сорвало доску: прибивай обшивку гвоздями", "bad")
+						G.say(Lang.t("Волной сорвало доску: прибивай обшивку гвоздями"), "bad")
 					return
 
 
 func _check_sunk() -> void:
 	var o := global_position
 	var l := G.water.level(o)
-	var under := l > -900.0 and o.y + 1.2 < l and _room > 0.05 and water >= _room * 0.95 or l > -900.0 and o.y + 3.0 < l
+	var tall := maxf(3.0, 1.0 / maxf(bilge.box.w, 0.01)) if bilge.keel else 3.0
+	var under := l > -900.0 and o.y + 1.2 < l and _room > 0.05 and water >= _room * 0.95 or l > -900.0 and o.y + tall < l
 	if under and not sunk:
 		sunk = true
 		if G.player.vehicle == self:
 			G.player.leave_vehicle()
-			G.say("Судно пошло ко дну. Оно останется лежать здесь", "bad")
+			G.say(Lang.t("Судно пошло ко дну. Оно останется лежать здесь"), "bad")
 	elif not under and sunk:
 		sunk = false
 	if linear_velocity.length() < 0.05 and angular_velocity.length() < 0.05 and not driven:
@@ -736,22 +1338,33 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 		var v := -_speed_in.dot(n)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
-			_crash.call_deferred(sh, v)
+			_crash.call_deferred(sh, v, s.get_contact_local_position(i))
 			break
 
 
-func _crash(shape: int, v: float) -> void:
+func _crash(shape: int, v: float, where: Vector3) -> void:
 	if lost or shape >= get_shape_owners().size() * 2:
 		return
 	var p: Build.Piece = _owner.get(shape_find_owner(shape))
 	if p == null:
+		return
+	if p.data.get("form", "") in ["skin", "rib", "keel"]:
+		# О камни и мель: борт проламывает там, где ударило, и тем шире, чем быстрее шли.
+		if _hurt_t > Time.get_ticks_msec():
+			return
+		_hurt_t = Time.get_ticks_msec() + 700
+		G.snd.at("thud", where, 5.0)
+		if G.player.deck == self or G.player.vehicle == self:
+			G.player.shake(clampf(v * 0.12, 0.2, 1.0))
+		if breach(where, clampf(0.12 + (v - 3.4) * 0.10, 0.15, 1.2)) and (G.player.deck == self or G.player.vehicle == self):
+			G.say(Lang.t("Пробоина! Заделай доской или вычерпывай воду"), "bad")
 		return
 	var at := global_transform * p.xf.origin
 	p.hp -= (v - 2.6) * 34.0 * (0.6 if p.nailed else 1.0)
 	G.snd.at("thud", at, 3.0)
 	G.player.shake(clampf(v * 0.1, 0.1, 0.9) if G.player.deck == self or G.player.vehicle == self else 0.0)
 	if v > 11.0 and G.player.vehicle == self:
-		G.player.hurt((v - 10.0) * 7.0, "разбился")
+		G.player.hurt((v - 10.0) * 7.0, Lang.t("разбился"))
 	if p.hp <= 0.0:
 		_burst(p)
 
@@ -760,29 +1373,59 @@ func _crash(shape: int, v: float) -> void:
 
 
 func board(q: Build.Piece) -> void:
+	held = false
 	driven = true
 	freeze = false
+	var link := helm_link()
+	if link != "":
+		G.say(Lang.t("Штурвал крутится впустую: %s") % link, "bad")
 	sleeping = false
 	var local := global_transform.affine_inverse() * q.xf
-	var seat := Transform3D(Basis.IDENTITY, local.origin + Vector3(0, -q.size.y * 0.5, 0) + (Vector3(0, -0.62, 0.0) if q.item == "seat" else Vector3(0, 0.0, 0.72)))
+	var seat := Transform3D(Basis.IDENTITY, local.origin + Vector3(0, -q.size.y * 0.5, 0) + Vector3(0, 0.0, 0.72))
 	G.player.sit(self, seat)
 	G.snd.ui("equip")
-	if _power() > 0.0 or _sail > 0.0 or not _props.is_empty():
+	if _power() > 0.0 or _sail > 0.0 or not rig.spars.is_empty():
 		return
-	G.say("Нет ни паруса, ни мотора: можно грести веслом")
+	if not rows.is_empty():
+		G.say(Lang.t("За вёслами. Стик вперёд - грести, в стороны - поворот"))
+		return
+	if not _wheels.is_empty() and not _afloat:
+		G.say(Lang.t("Повозку некому тянуть: запряги лошадь или корову"))
+		return
+	G.say(Lang.t("Паруса нет: можно грести веслом"))
 
 
 func release() -> void:
 	driven = false
 
 
-func drive(stick: Vector2, up: bool, down: bool, dt: float) -> void:
+func drive(stick: Vector2, dt: float) -> void:
 	_steer = move_toward(_steer, stick.x, dt * 3.0)
-	if _wing > 0.0:
-		_lift = move_toward(_lift, stick.y, dt * 3.0)
-		throttle = clampf(throttle + (dt * 0.7 if up else 0.0) - (dt * 0.9 if down else 0.0), 0.0, 1.0)
-	else:
-		throttle = move_toward(throttle, clampf(-stick.y, -0.5, 1.0), dt * 0.8)
+	throttle = move_toward(throttle, clampf(-stick.y, -0.5, 1.0), dt * 0.8)
+
+
+## Гребут: игрок за вёслами толкает лодку своей парой, поворачивает разной силой бортов и румпелем.
+func _rowing(dt: float) -> void:
+	rows = rows.filter(func(o: Rowing) -> bool: return is_instance_valid(o) and not o.is_queued_for_deletion())
+	var on := driven and _afloat and not moored and G.player.vehicle == self and G.player.energy > 1.0
+	row_power = move_toward(row_power, throttle if on else 0.0, dt * 2.0)
+	var turning := absf(_steer) > 0.15 and on
+	for i in rows.size():
+		rows[i].active = (absf(row_power) > 0.08 or turning) and i == 0
+	if not on:
+		return
+	if absf(row_power) > 0.05 or turning:
+		G.player.energy = maxf(0.0, G.player.energy - dt * 0.35)
+		var beat := 0.55 + 0.9 * maxf(0.0, -cos(Rowing.phase()))
+		apply_central_force(-global_basis.z * row_power * (250.0 + mass * 0.42) * beat)
+		apply_torque(Vector3.UP * -_steer * (mass * _len * 0.55 + 160.0) * beat)
+		if sin(Rowing.phase()) > 0.97 and _splash <= 0.0:
+			_splash = 1.0
+			G.snd.any("splash", 3, global_position, -13.0)
+		_splash -= dt
+
+
+var _splash := 0.0
 
 
 func paddle(dir: Vector3) -> void:
@@ -793,26 +1436,27 @@ func paddle(dir: Vector3) -> void:
 
 
 func options(a: Acts) -> void:
-	a.list.append(Acts.act("Встать", "@up", "", 0.0, G.player.leave_vehicle))
+	if a.angler.busy():
+		a.angler.options(a)
+		return
+	if a.hand_kind() == "rod":
+		a.list.append(Acts.act(Lang.t("Забросить"), "rod", "cast", 0.7, func() -> void: a.angler.cast()))
+	a.list.append(Acts.act(Lang.t("Встать"), "@up", "", 0.0, G.player.leave_vehicle))
 	if a.hand_kind() == "paddle" and _afloat:
-		a.list.push_front(Acts.act("Грести", a.hand_id(), "paddle", 0.9, func() -> void: paddle(-global_basis.z), true))
-	a.list.append(Acts.act("На якорь" if not moored else "Поднять якорь", "anchor", "", 0.0, func() -> void:
+		a.list.push_front(Acts.act(Lang.t("Грести"), a.hand_id(), "paddle", 0.9, func() -> void: paddle(-global_basis.z), true))
+	rig.helm_acts(a, global_transform.affine_inverse() * G.player.global_position)
+	a.list.append(Acts.act(Lang.t("На якорь") if not moored else Lang.t("Поднять якорь"), "anchor", "", 0.0, func() -> void:
 		moored = not moored
 		G.snd.at("metal", global_position)))
-	var s := "%d км/ч" % int(linear_velocity.length() * 3.6)
-	if _wing > 0.0:
-		s += ", высота %d м, газ %d%%" % [int(maxf(0.0, global_position.y - maxf(0.0, G.world.top(global_position.x, global_position.z)))), int(throttle * 100)]
-	if _sail > 0.0:
+	if G.folk.seas.open:
+		a.list.append(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle()))
+	var s := Lang.t("%d км/ч") % int(linear_velocity.length() * 3.6)
+	if _sail > 0.0 or not rig.spars.is_empty():
 		var d := -global_basis.z
 		var k := d.dot(wind_dir())
-		s += ", ветер " + ("попутный" if k > 0.5 else "встречный" if k < -0.5 else "боковой")
-	if not _engines.is_empty():
-		var fuel := 0.0
-		for e in _engines:
-			fuel += float(e.data.get("fuel", 0.0))
-		s += ", топлива на " + Acts._span(fuel)
+		s += Lang.t(", ветер ") + (Lang.t("попутный") if k > 0.5 else Lang.t("встречный") if k < -0.5 else Lang.t("боковой"))
 	if water > 0.02:
-		s += ". В трюме вода: %d%%" % int(water / maxf(_room, 0.01) * 100.0)
+		s += Lang.t(". В трюме вода: %d%%") % int(water / maxf(_room, 0.01) * 100.0)
 	a.label = s
 
 
@@ -823,7 +1467,7 @@ func save() -> Dictionary:
 		if p.nailed:
 			x.nail = true
 		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1)])
-	return {"xf": G.xf_arr(global_transform), "water": water, "moored": moored, "sunk": sunk, "parts": out}
+	return {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "held": held, "sunk": sunk, "folk": folk,  "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
 
 
 static func restore(d: Dictionary) -> void:
@@ -833,9 +1477,17 @@ static func restore(d: Dictionary) -> void:
 	v.reset_physics_interpolation()
 	v.freeze = true
 	for q: Array in d.parts:
+		if not Items.has(q[0]):
+			continue  # деталь прежней версии, которой в игре больше нет
 		v.attach(q[0], v.global_transform * G.arr_xf(q[1]), G.vec(q[2]), q[3])
 		v.parts[-1].hp = q[4]
 	v._measure()
 	v.water = d.water
+	var wet: Array = d.get("rooms", [])
+	for i in v.bilge.rooms.size():
+		v.bilge.rooms[i].water = float(wet[i]) if i < wet.size() else float(d.water) * float(v.bilge.rooms[i].room) / maxf(v._room, 0.01) if wet.is_empty() else 0.0
+	v.bilge.total(v)
 	v.moored = d.moored
+	v.held = d.get("held", false)
 	v.sunk = d.sunk
+	v.folk = d.get("folk", "")

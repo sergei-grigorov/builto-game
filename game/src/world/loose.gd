@@ -11,16 +11,25 @@ var _tick := 0.0
 
 func size_of(st: Dictionary) -> Vector3:
 	var d: Dictionary = Items.get_def(st.id)
+	if st.id in ["keel", "rib", "mast"]:
+		return Yard.size_of(st)
+	if st.id == "lograft":
+		return Rafting.size_of(st)
+	if Props.has(st.id):
+		var z := Props.size(st.id)
+		return Vector3(float(st.g[0]), z.y, float(st.g[1])) if st.has("g") else z
+	if st.id == "trestle":
+		return Camp.size_of(float(st.get("k", 2)))
 	if d.has("part") and not d.part.get("real", false) and str(d.m).begins_with("p_"):
 		var s: Vector3 = d.part.size
 		if st.has("l"):
 			s.x = st.l
 		return s
-	var m := G.mesh(d.get("m", st.id))
+	var m: Mesh = Ores.piece(st.id) if Ores.IDS.has(st.id) else G.mesh(d.get("m", st.id))
 	if m == null:
 		return Vector3.ONE * 0.15
 	var a := m.get_aabb().size
-	return Vector3(maxf(a.x, 0.09), maxf(a.y, 0.07), maxf(a.z, 0.09))
+	return Vector3(maxf(a.x, 0.09), maxf(a.y, 0.07), maxf(a.z, 0.09)) * float(st.get("s", 1.0))
 
 
 func spawn(st: Dictionary, xf: Transform3D, vel: Vector3) -> LooseItem:
@@ -96,4 +105,5 @@ func save() -> Array:
 
 func restore(a: Array) -> void:
 	for q: Array in a:
-		_far.append({"st": q[0], "xf": G.arr_xf(q[1])})
+		if Items.has(q[0].id):
+			_far.append({"st": q[0], "xf": G.arr_xf(q[1])})

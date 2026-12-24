@@ -11,6 +11,7 @@ var _al: MeshInstance3D
 var _ri: Node3D
 var _li: Node3D
 var _rid := "-"
+var _rc := ""
 var _lid := "-"
 var _kind := ""
 var _t := 0.0
@@ -25,6 +26,7 @@ var _two := false
 var _tool := ""
 var _join := 0.0
 var _light: Glow
+var _top: Node3D  # плечо
 var _both: Node3D  # то, что держат двумя руками перед собой
 var pull := 0.0  # натяжение лука 0..1
 var busy: bool:
@@ -59,6 +61,8 @@ func _ready() -> void:
 	_al = _arm(_l)
 	_both = Node3D.new()
 	add_child(_both)
+	_top = Node3D.new()
+	add_child(_top)
 	_light = Glow.make(self, Color.WHITE, 6.0, 1.0)
 	_light.visible = false
 
@@ -86,15 +90,18 @@ func refresh() -> void:
 	shirt(c)
 	var r := b.hand()
 	var id: String = "" if r.is_empty() else r.id
-	if id != _rid:
+	if id + str(r.get("c", "")) != _rid + _rc:
 		_rid = id
+		_rc = str(r.get("c", ""))
 		_equip = 1.0
 		if _ri:
 			_ri.queue_free()
 			_ri = null
 		_two = false
+		if on_shoulder(r):
+			_tool = ""
 		if id != "":
-			_ri = _hold(r, _both if Items.get_def(id).get("heavy", false) else _r)
+			_ri = _load(r) if on_shoulder(r) else _hold(r, _both if Items.get_def(id).get("heavy", false) else _r)
 			G.snd.ui("equip", -18.0)
 	id = "" if b.left.is_empty() else b.left.id
 	if id != _lid:
@@ -126,6 +133,47 @@ func _lamp() -> void:
 
 func lit() -> bool:
 	return _light.visible
+
+
+## Носят на плече: длинное дерево и туши.
+static func on_shoulder(st: Dictionary) -> bool:
+	if st.is_empty():
+		return false
+	if st.id == "carcass":
+		return true
+	var d := Items.get_def(st.id)
+	if not d.has("part") or d.part.stuff != "wood":
+		return false
+	if st.id in ["keel", "mast", "yard", "boom", "rib"]:
+		return true
+	return d.part.get("round", false) and d.part.size.y > 0.15 and float(st.get("l", d.part.size.x)) > 1.2 or st.id == "beam" and float(st.get("l", d.part.size.x)) > 1.6
+
+
+## Ноша на правом плече в свою величину: у бревна видно конец впереди, туша свисает вдоль плеча.
+func _load(st: Dictionary) -> Node3D:
+	var n := Node3D.new()
+	_top.add_child(n)
+	if st.id == "carcass":
+		var q := Creature.prop(st.kind, st.get("bare", false))
+		n.add_child(q)
+		var m: Dictionary = G.meta.animals[st.kind]
+		var k := minf(1.0, 0.95 / float(m.len)) * float(st.get("grown", 1.0))
+		q.scale = Vector3.ONE * k
+		# Брюхом на плече, ноги свисают по бокам, морда вперёд.
+		q.rotation = Vector3(0.10, 0.12, -0.25)
+		q.position = Vector3(0.24, -float(m.h) * k * 0.95, -0.16)
+		return n
+	for i in mini(int(st.get("n", 1)), 3):
+		var m := G.item_model(st, n, false)
+		var s := m.scale
+		var a := m.mesh.get_aabb()
+		var size := a.size * s
+		m.rotation.y = PI * 0.5
+		m.position = Vector3([0.0, size.z * 0.95, size.z * 0.48][i], [0.0, 0.0, size.y * 0.82][i], 0) - Basis(Vector3.UP, PI * 0.5) * ((a.position + a.size * 0.5) * s) - Vector3(0, 0, size.x * 0.06)
+	for q: Node in n.find_children("*", "MeshInstance3D", true, false):
+		if (q as MeshInstance3D).material_override == G.mat("solid"):
+			(q as MeshInstance3D).material_override = G.mat("solid:hand")
+	return n
 
 
 func _hold(st: Dictionary, parent: Node3D) -> Node3D:
@@ -322,6 +370,13 @@ func _process(dt: float) -> void:
 		lp = at + Vector3(-0.265, -0.05, 0.03)
 		rr = ROT_R + Vector3(-0.25, -0.25, 0.10)
 		lr = ROT_L + Vector3(-0.25, 0.25, -0.10)
+	if _ri and _ri.get_parent() == _top:
+		# Рука придерживает ношу снизу, на шаге она качается вместе с плечом.
+		var at := Vector3(0.47, -0.27 - _equip * 0.4, -0.30) + b * 1.6
+		_top.position = at + Vector3(-_sway.x, _sway.y, 0) * 0.5
+		_top.rotation = Vector3(0.035 + sin(_bob) * amp * 0.5, 0.10, sin(_bob) * amp * 0.8)
+		rp = at + Vector3(-0.03, -0.15, -0.36)
+		rr = Vector3(0.75, 0.30, 0.55)
 	rp += Vector3(-_sway.x, _sway.y, 0)
 	lp += Vector3(-_sway.x, _sway.y, 0)
 	_r.position = rp
@@ -339,4 +394,4 @@ func _process(dt: float) -> void:
 	_light.position = lp + Vector3(0.1, 0.4, -0.3)
 	if _light.visible:
 		_light.power *= 1.0 + sin(Time.get_ticks_msec() * 0.021) * 0.004
-	visible = p.active and not p.asleep and (p.vehicle == null or p.acts.hand_kind() == "paddle" and p.vehicle._wing <= 0.0)
+	visible = p.active and not p.asleep and (p.vehicle == null or p.acts.hand_kind() == "paddle")

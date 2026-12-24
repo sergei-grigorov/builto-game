@@ -1,0 +1,2380 @@
+Um mundo onde tudo se faz à mão
+Continuar: 
+Meus mundos
+Novo mundo
+Opções
+Voltar
+Sair
+%s\ndia %d, semente %d
+Apagar
+Tem certeza?
+Nome
+Vale Tranquilo
+Costa Nova
+Terra Distante
+Colinas Verdes
+Floresta Velha
+Primeiro Dia
+Semente: um número ou qualquer palavra. Vazio: mundo aleatório
+aleatória
+Começar
+Mundo
+retos
+torneados
+em cruz
+arcos
+de corda
+painel entalhado
+pela amurada
+em curva
+corrimão
+janela
+parede fechada
+A sacada se prende às vigas: aponte para o costado junto ao convés ou para uma viga transversal
+Aqui a roda de proa segura os costados: a sacada vai entre cavernas
+Aqui já há uma sacada
+Sacada na altura do convés, corrimão %s
+Continuação da galeria: vão de %s m
+O corrimão vai no convés ou na amurada
+Aqui o corrimão não tem onde se apoiar
+Aqui já há um corrimão
+Corrimão pela amurada, %s
+Corrimão atravessando o convés. A passagem fica onde você olha
+Entre as cavernas não cabe uma porta
+Aqui já há uma porta
+Falta: %s
+Corrimão: %s
+Avanço %s m
+Forma: %s
+Corrimão
+Sacada
+Fechar
+Abrir
+\nEste vão: %s
+Vão: %s
+Fechar tudo com janelas
+Trocar o corrimão
+Abrir uma porta
+Porta mais adiante
+Está rangendo: pesado demais. Ponha um apoio
+Aponte para o mastro: um tronco colocado em pé
+O lugar está ocupado
+Afaste-se um pouco
+Não há onde apoiar
+Aponte para um vão na parede
+Chegue mais perto do vão
+O vão não está fechado: precisa de borda em todos os lados
+Estreito demais: corte mais largo
+Uma porta precisa de um vão de mais de um metro e meio
+Primeiro ponha uma vara sobre os cavaletes
+Cavalete. Ponha outro em frente e uma vara por cima
+Alinhado com o primeiro: %s m
+Os cavaletes vão no chão ou num piso
+Vara sobre dois cavaletes
+Vara do cavalete até o chão
+Não alcança o segundo cavalete: o comprimento deve ser %s m
+A vara já está posta
+Gravetos necessários: %d
+Armação: os ramos vão sobre ela
+Apoia-se na armação
+Não há gravetos sob o ramo: vai afundar
+Este lado já está coberto
+O ramo afundou: primeiro ponha gravetos sobre a vara
+vazio
+%s%s, %d kg
+ e mais
+Comida
+Materiais
+Ferramentas e equipamento
+Guardar: %s
+Guardado: %d. %s
+Não cabe mais: o limite é %d kg
+Pegar tudo
+A mochila está cheia, o resto ficou na carga
+Carregar
+Não cabe: o limite é %d kg e %d tipos de coisas
+Descarregar
+Recolher
+Dá para amarrar a um convés ou piso
+Cordas necessárias: %d
+queimado no fogo
+O fogo sufocou: deixe uma fresta para o ar
+A madeira perto do fogo está ardendo: afaste a fogueira ou cerque com pedras
+Queimou
+Pronto: 
+Pronto no caldeirão: 
+O navio está pegando fogo! Jogue água
+A construção está pegando fogo! Jogue água
+atingido por um raio
+O cesto da gávea vai num mastro alto
+Plataforma em volta do mastro: dá para ver longe
+Sobre os ovéns: os degraus levam até a plataforma
+Já há um gurupés
+Comprido demais: o gurupés é menor que meia quilha
+Gurupés. Dele sai um estai até o mastro, no estai vai uma bujarrona e embaixo outra verga
+Já há uma figura de proa
+Figura de proa na roda
+Trecho de rampa. Ponha o próximo em seguida, descendo até a água
+Mais adiante o fundo despenca: íngreme demais
+Íngreme demais para uma rampa
+Continua a rampa, inclinação %d°
+. Profundidade %s m, um navio de até %d m flutua
+Aqui já há um trecho
+\nO fundo está sujo em %d%%, a velocidade caiu %d%%
+. Limpa-se em seco, na rampa
+Raspar o casco
+O casco está limpo: o navio volta à velocidade total
+A cozinha de bordo vai no convés ou num piso
+Cozinha para a tripulação: o cozinheiro usa a comida do porão e o almoço se pega aqui
+%s\n%s, lenha para %d vezes
+Tigelas prontas: %d
+Não há comida pronta
+Pôr lenha
+Cozinhar
+A cozinha está cheia
+Precisa de lenha ou carvão
+Pegar o almoço
+Precisa de um machado ou uma faca
+Fazer uma quilha
+%s m, com roda de proa e cadaste
+Fazer uma caverna
+largura %s, altura %s m
+Fazer um mastro
+%s m
+Fazer um trecho de rampa
+3 m de trilhos, ponha um após o outro até a água
+Amarrar um palete
+até %d kg de carga
+Fazer uma verga
+Pregar um palete
+Amarrar um cavalete
+altura %s m
+Fibras necessárias: %d
+Amarrar um turco para botes
+vai no convés junto à amurada
+São necessárias 3 cordas na mochila
+Amarrar um leme de roda
+vai em qualquer lugar do convés
+São necessárias 2 cordas: na mochila ou no monte
+Pedras faltando: %d
+bote
+Roldana. Pendure um gancho ou estique uma corda até outra roldana
+Roldana com gancho. Estique uma corda da roldana até o convés ou um poste: por ela se puxa
+Talha: %d %s, até %d kg
+roldana
+roldanas
+roldanas
+\nNo gancho: %s, %d kg. Corda %s m
+\nCorda %s m
+Não há onde puxar: estique uma corda da roldana até o convés
+Pesado: %d kg, e as roldanas puxam %d. Acrescente uma roldana
+bote
+grade da escotilha
+Pendurar um gancho
+Tirar a roldana
+Desenganchar
+Enganchar: 
+Descer
+Verga à esquerda
+Verga à direita
+Tirar o gancho
+Roldana: aponte para uma verga, viga ou poste
+Roldana em: 
+Pendurar uma roldana
+Plataforma elevatória
+Grade do portão
+Ponte levadiça
+Torre de teleférico
+Cabrestante
+Âncora de pedra
+Âncora de madeira
+Âncora de ferro
+Turco para botes
+Vai num lugar plano
+Isto é para a terra; no navio a carga sobe com uma verga e roldanas
+Leva pessoas e carga. Depois dá para aumentar a altura
+Ponha no vão de uma parede: a grade sobe e desce
+A ponte cai para onde você olha. Dá para alongar
+Ponha duas torres e estique uma corda entre elas
+Arrasta com corda um tronco, uma rocha ou um bote
+Vai no convés junto à amurada: tira o bote da água, ergue os braços e o põe no convés
+Pende de uma viga junto à amurada, melhor perto da proa. À ordem, desce ao fundo numa corda
+%s: o lugar dela é na amurada de um navio
+Primeiro feche o costado
+Primeiro ponha o convés
+Há alguém embaixo da grade
+O bote está na água. A escada leva até ele
+\nAltura %d m
+Subir
+Descer
+Aumentar 2 m
+Levantar a grade
+Baixar a grade
+\nComprimento %d m
+Levantar a ponte
+Baixar a ponte
+Alongar um metro
+\nCorda solta: %d m
+\nSegura o navio
+\nLeve demais para este navio: com vento ele vai arrastar, precisa de mais uma âncora
+Levantar âncora
+Lançar âncora
+Parar
+Falta: 
+\nPonha a segunda torre a no máximo %d m
+\nA outra torre está a %d m
+Esticar a corda
+A corda atravessaria uma colina: ponha as torres mais alto
+O teleférico está pronto. Entre na cabine ou ponha carga nela
+Vamos
+Enviar a cabine
+Chamar a cabine
+\nA corda está presa, %d m até a carga
+Girar o cabrestante
+\nNão há nada para arrastar em 30 metros
+Navio
+Prender em: %s, %d m
+\nTraga um bote até a amurada e pendure-o no turco
+Pendurar o bote
+O bote está no convés
+Bote no turco: subiu %d%%
+Subir a bordo
+Baixar até a água
+Posição: automática
+Deitada
+De lado
+Em pé
+Em pé, de lado
+Pela inclinação
+Próxima fileira
+Seguir a fileira
+Seguir ao longo
+Ao longo
+Atravessado
+Cortado na medida
+Ajustado
+Lareira de pedras
+um círculo de pedras em volta da fogueira
+Fogão pequeno
+baixo, com chaminé curta. Assa e aquece um canto
+Fogão com chapa
+quatro lugares na chapa, a chaminé sai pelo telhado
+Forno grande
+com prateleira: em cima se dorme no quente, guarda calor até de manhã
+Fornalha de fundição
+o calor mais forte: minério e aço
+Forno
+%s no vão: ele fecha as bordas sozinho
+%s. Encosta na parede só se você abrir um vão de %s × %s m
+O vão é estreito: precisa de pelo menos %s m
+O vão é baixo: abra até %s m
+Primeiro tire do vão o que você cortou
+Capim, folhas e flores
+palha
+ocre
+ocre escuro
+oliva claro
+oliva
+oliva escuro
+ruivo
+laranja ruivo
+zarcão
+Cinza e carvão
+cinza claro
+cinza
+cinza escuro
+preto
+Terra, argila e limo
+argila
+marrom
+marrom enegrecido
+cinza terroso
+Cal
+branco
+tábua do convés
+remate
+suporte
+balaústre
+corrimão de cima
+pé do corrimão
+arco
+corda
+entalhe
+borda
+tampa
+tábua da porta
+dobradiças
+tábua
+viga
+tábua da parede
+vidro
+moldura da janela
+friso
+cornija
+tábua do telhado
+lona
+Não há tinta no pincel: prepare
+%s\nTinta %s, dá para %d
+Acabou a tinta do pincel
+parte
+\nVocê olha para a parte: %s
+Pintar: %s
+Todas iguais, %d
+Pintar
+Pintar inteiro
+Pintar a fileira
+Pintar em volta
+Adriça
+Braço
+Escota
+Ovém
+Comando do leme
+Corda
+Corda de içar
+Estai
+: ainda sem vela
+: vela içada em %d%%
+: verga girada %d°
+: retranca aberta %d°
+: segura o mastro
+: esticado até o mastro. Amarre uma bujarrona, lona: %d
+. Bujarrona de %s m², içada em %d%%
+ de barras de ferro
+: amarre a lona, %d
+. Falta uma adriça: uma corda de %s até o convés
+o meio da verga
+a base da retranca
+. Falta %s: uma corda da ponta até o convés
+um braço
+uma escota
+, vela de %s m²
+Içar a vela
+Baixar a vela
+Caçar
+Folgar
+Ajustar a escota
+Amarrar
+Lona necessária: %d
+Içar a bujarrona
+Baixar a bujarrona
+Recolher
+esquerda
+direita
+Braço 
+Desamarrar
+A vela não cabe: precisa de um mastro mais alto
+Tirar a vela
+Tirar
+Quebrar
+Pintar a vela
+Pouca tinta: uma vela precisa de tinta para pelo menos 4 partes
+As duas pontas devem estar na mesma construção
+A outra ponta deve ir em outra peça
+Longe demais para uma corda
+Ovéns, lado de %s
+estibordo
+bombordo
+Cordame fixo
+já
+Segundo estai
+Terceiro estai
+ ao gurupés
+ ao mastro da frente
+Bujarrona
+Segunda bujarrona
+Giba
+Vela de estai
+Segunda vela de estai
+Velas
+primeiro %s
+de baixo
+segunda
+terceira
+quarta
+Verga %s
+Vergas e velas
+Vela, verga %s
+primeiro a verga
+Retranca da mezena
+Vela de mezena
+primeiro a retranca
+Cordame móvel
+Cesto da gávea: plataforma no mastro
+Outros
+Flâmula no topo do mastro
+Bandeira na popa
+Já posto
+falta: %s, precisa de %d
+a verga de baixo
+a segunda verga
+a terceira verga
+a quarta verga
+a retranca
+Adriça de 
+Escota da retranca
+Braço de %s, %s
+As bancadas vão num bote. A forma “bote” se escolhe na quilha
+As bancadas estão muito juntas
+Aqui não cabe uma bancada
+A bancada se apoia nas cavernas: ponha-as dos dois lados
+Bancada: assento que atravessa o bote e segura os costados
+As forquetas vão num bote
+Primeiro uma bancada para o remador
+Todas as bancadas já têm forquetas
+As forquetas precisam de um costado
+Forquetas para os dois lados, de um tronco curto
+Os remos vão nas forquetas
+Todas as forquetas estão ocupadas
+Par de remos
+Escora: se tirar, o navio desce para a água
+Escora: segura o navio, são %d no total
+Trilho da rampa. Escoras restantes: %d
+Não há mais escoras: o navio vai para a água. Afaste-se!
+Quilha de %s m: um navio assim só desce de uma rampa. Ponha trechos sob a quilha até a água: são feitos de um monte de 3 troncos
+A construção é grande demais: grudou em algo por perto
+Pronto: vá para o leme
+O comando do leme quebrou: o navio não obedece
+O bote está preso no convés. Tira-se com o mesmo gancho
+a leste
+a sudeste
+ao sul
+a sudoeste
+a oeste
+a noroeste
+ao norte
+a nordeste
+O navio está pronto, mas a água está longe
+: %d m %s
+. Dá para deslizar de %d m
+O caminho até a água está fechado: tire árvores e construções %s, a água está a %d m
+O navio vai para a água
+O navio está na rampa. Conserte e lance de novo
+O navio está virado
+não há leme
+o comando do leme não está ligado
+Um, dois, puxem! O navio sobe a rampa
+Um rombo! Tire a água com um balde e tape o buraco
+A água arrebentou uma tábua sem caverna atrás
+O vento quebrou o mastro: quem o segura são os ovéns, cordas do topo às amuradas
+O mastro está rangendo. Baixe a vela ou estique ovéns até as amuradas
+Desatrelar
+Atrelar: %s
+Os arreios precisam de duas cordas
+Saímos do banco de areia!
+Raso! %s m sob a quilha. Vire para o fundo
+Encalhamos. Mergulhe e cave sob a quilha com uma pá: o navio flutua sozinho
+Uma onda arrancou uma tábua: pregue o casco com pregos
+O navio afundou. Vai ficar aqui
+Um buraco! Tape com uma tábua ou tire a água
+você se espatifou
+O leme de roda gira à toa: %s
+Nos remos. Alavanca para frente para remar, para os lados para virar
+Ninguém puxa a carroça: atrele um cavalo ou uma vaca
+Sem vela: dá para remar com um remo
+Lançar
+Levantar
+Remar
+Ancorar
+Velocidade normal
+Viagem longa
+%d km/h
+, vento 
+de popa
+de proa
+de lado
+. Água no porão: %d%%
+A parede está rangendo: mais um tronco e ela cai
+A parede está inclinando, afaste-se!
+pedras
+gravetos
+tábuas
+troncos
+Fazer um poço
+estrutura com sarilho sobre o buraco
+Falta: 
+Casco
+Portinhola de canhão
+Tábua decorativa
+Convés
+Antepara
+Antepara com porta
+Forro interno
+Alcatrate
+Viga transversal
+Viga ao longo do costado
+Poste
+Bancada
+Forquetas
+pelo tamanho
+mercante, cheia
+rápida, fina
+urca, em forma de pera
+bote
+A caverna vai sobre a quilha
+Tábuas necessárias: %d
+Faltam %d
+Por dentro se forra entre as cavernas
+Por dentro aqui já está forrado
+Aqui já há uma tábua decorativa
+O alcatrate vai sobre as cavernas: ponha mais
+Este costado já tem alcatrate
+Madeira curva no alto do costado, da popa à proa
+A portinhola vai entre cavernas
+Entre as cavernas não cabe uma portinhola
+Alto demais: a portinhola se corta abaixo da borda
+Aqui já há uma portinhola
+Portinhola no costado. Fechada não deixa entrar água; aberta rente à água, deixa
+A antepara vai numa caverna: aponte para uma
+Aqui não cabe uma antepara
+Uma porta precisa de dois metros de altura, e aqui há %s
+Aqui já há uma antepara
+Estreito demais para uma porta
+Antepara: divide o porão em compartimentos
+Antepara com porta: fechada segura a água
+As vigas se prendem às cavernas
+As forquetas são feitas de um tronco curto
+A viga não pode ser presa acima da borda
+Atravessada, %s m acima da quilha. O convés vai sobre as vigas
+Ao longo, só entre duas cavernas
+Ao longo do costado: aguenta batidas e a pressão da água
+Poste sobre uma caverna, a cada meio metro
+Poste da superestrutura: atravessa o convés até a caverna, %s m acima do convés
+Poste da superestrutura: encaixado no convés sobre a caverna, altura %s m
+Aqui já há um poste
+Falta comprimento: precisa de %s m, você tem %s
+Estreito demais
+Aqui já há uma viga
+Dá para lançar sobre uma caverna
+Aqui já há algo pendurado
+Escada no costado: para subir da água
+Lançar uma corda: dá para subir por ela
+Aqui já há lastro
+Lastro junto à quilha: o navio fica mais fundo e mais estável
+Lastro na beira: o navio vai inclinar para cá
+Não há buraco por perto
+Tapar o buraco: %s m²
+A grade vai sobre um vão no convés
+A escotilha já está fechada
+Aqui não há escotilha aberta
+O vão é grande demais: ponha convés nas beiras
+Grade para a escotilha. Pesada: tira-se com guindaste
+Primeiro ponha as cavernas
+O leme já está posto
+Leme com cana: bote não precisa de roda
+Leme no cadaste. Estique cordas até ele desde a roda
+A proa aponta para a direita. Quilha de %s m
+Irregular demais: nivele o lugar sob a quilha
+A quilha se põe na margem
+Muito juntas: entre cavernas precisa de meio metro
+Aqui a quilha acaba
+A primeira caverna dá a forma: largura %s, costado %s m
+%s m mais alta que a primeira: um andar de superestrutura
+Mais baixa que a primeira
+Pelas linhas do navio
+. Passo de %s m, lugar %d de %d
+. Bem no meio da quilha
+. De popa: sobre ela se fecha o painel de popa
+. De proa: adiante os costados se unem na roda
+. A meio caminho entre %s, a %s m
+a popa e uma caverna
+uma caverna e a proa
+as vizinhas
+. O mesmo passo, %s m
+No eixo do navio
+no meio da quilha
+bem pelas cavernas
+O mastro se põe em pé
+Poste
+Mastro no convés: com vento forte pode cair
+. A meio caminho entre cavernas
+Já há um mastro ao lado
+Sobre a quilha
+, através dos conveses
+No convés: segura mal, pode cair numa tempestade. Vire para pô-lo na quilha
+O mastro é curto: não passa acima do convés
+Ponha mais uma caverna
+Aqui já está fechado. Mais acima precisa de uma caverna mais alta
+A parede da frente do castelo já está fechada
+Parede da frente do castelo, %s. Na frente ficará uma plataforma até o gurupés
+reta
+Borda arredondada do castelo de proa
+Porta do castelo para a plataforma de proa
+Fiada %d de %d
+Amurada
+Por dentro: segura a água se o casco de fora furar
+Tábua decorativa: enfeita e reforça o costado
+A popa já está fechada
+Painel de popa: popa reta
+O convés vai sobre as cavernas: aponte mais alto no costado
+Aqui já há convés
+Convés a %s m da quilha. Deixe uma faixa vazia e terá uma escotilha
+nivelado com o vizinho
+nivelado com o outro lado
+Os ovéns se prendem às cavernas: ponha-as junto ao mastro
+Este lado já tem ovéns
+Medindo...
+como está, 75%
+nitidez 100%
+nitidez 50%
+sem suavização
+sem interface
+sem sombras
+sem mãos
+sem capim
+sem árvores próximas
+sem floresta distante
+sem chão próximo
+sem chão distante
+sem água
+sem céu
+chão de uma cor
+objetos de uma cor
+tudo vazio
+sem cálculos do jogo
+de novo como está
+%s: %.1f ms (%+.1f), GPU %.1f, cálculos %.1f, saída %.1f
+Teste %d de %d: %s. Não toque na tela
+Teste do Builto %s, %s, %dx%d, qualidade %d, chamadas %d, triângulos %d mil\n
+\nO resultado foi copiado: cole no chat. Ou envie uma captura.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · nitidez %d%% · %d mil triângulos · %d chamadas · %s
+Não foi possível salvar: sem espaço
+Carvalho
+Bétula
+Abeto
+Pinheiro
+Palmeira
+Sumaúma
+Acácia
+Cacto
+Salgueiro
+Árvore seca
+Macieira
+Arbusto
+Arbusto de frutinhas
+Samambaia
+Juncos
+Rocha
+Pedregulho
+Sílex
+Graveto
+Cogumelo
+Flores
+Linho
+Trigo silvestre
+Cenoura silvestre
+Batata silvestre
+Milho
+Abóbora
+Algodão
+Erva curativa
+Seixos
+Agave
+Banana
+Algas
+Coral
+Concha
+Bambu
+Penhasco
+Grama marinha
+Estrela-do-mar
+Erva aquática
+Vitória-régia
+Trigo
+Cenoura
+Batata
+Melancia
+Repolho
+Arroz
+Chá
+Lenha
+Casca
+Fibra
+Corda
+Margarida
+Botão-de-ouro
+Violeta
+Cravo
+Pincel
+Trapo
+Linha
+Tecido
+Lã
+Pele
+Couro
+Pena
+Osso
+Banha
+Cera
+Resina
+Pedra
+Feixe de troncos
+Carcaça
+Carcaça assada
+Pirita
+Argila
+Terra
+Areia
+Cascalho
+Limo
+Neve
+Gelo
+Calcário
+Carvão
+Carvão vegetal
+Cinza
+Minério de cobre
+Minério de estanho
+Minério de ferro
+Minério de ouro
+Enxofre
+Salitre
+Cristal
+Basalto
+Lingote de cobre
+Lingote de estanho
+Lingote de bronze
+Lingote de ferro
+Lingote de aço
+Lingote de ouro
+Tijolo cru
+Panela crua
+Tigela crua
+Telha crua
+Argamassa
+Vidro
+Pregos
+Cunha
+Arame
+Papel
+Pólvora
+Balas
+Moedas
+Sal
+Podridão
+Sementes
+Sementes de trigo
+Sementes de repolho
+Sementes de arroz
+Sementes de chá
+Sementes de melancia
+Bolota
+Sementes de bétula
+Pinha
+Muda de macieira
+Broto de palmeira
+Frutinhas
+Maçã
+Coco
+Laranja
+Cogumelos fritos
+Batata assada
+Milho assado
+Abóbora assada
+Grão
+Farinha
+Massa
+Pão
+Folha de chá
+Ovo
+Ovo frito
+Queijo
+Mel
+Carne crua
+Carne assada
+Carne queimada
+Carne defumada
+Ave crua
+Ave assada
+Perca
+Salmão
+Bacalhau
+Peixe-borboleta
+Peixe frito
+Peixe defumado
+Peixe salgado
+Carne salgada
+Tigela de água
+Ensopado
+Sopa de peixe
+Cozido de carne
+Mingau
+Geleia
+Leite
+Sopa de cogumelos
+Torta de frutinhas
+Torta crua
+Torta de carne
+Torta de carne crua
+Graveto em chamas
+Tocha
+Lampião
+Vela
+Lamparina a óleo
+Arco
+Flechas
+Mosquete
+Vara de pescar
+Anzol
+Remo de mão
+Fole
+Balde
+Balde de água
+Balde de leite
+Odre
+Tigela
+Panela
+Caldeirão
+Frigideira
+Frasco
+Remédio
+Atadura
+Mapa
+Livro
+Bússola
+Luneta
+Sela
+Chapéu de palha
+Gorro de pele
+Camisa
+Jaqueta de couro
+Casaco de pele
+Botas
+Tronco
+Tronco de bétula
+Tronco descascado
+Viga
+Tábua
+Tábua tingida
+Pedra lavrada
+Tijolo
+Adobe
+Bloco de gelo
+Palha
+Telhas de madeira
+Telhas
+Chapa de ferro
+Lona
+Verga
+Retranca
+Quilha
+Caverna
+Mastro
+Saco de areia
+Escada de corda
+Leme
+Cavalete
+Ramo com folhas
+Ramos de abeto
+Roldana
+Gancho
+Trecho de rampa
+Cesto da gávea
+Figura de proa: dragão
+Figura de proa: cavalo
+Figura de proa: águia
+Palete
+Fardo
+Colar de conchas
+Caixote
+Baú de viagem
+Barrilete
+Tinta: %s
+Cozinha de bordo de pedra
+Cozinha de bordo de barro
+Cozinha de bordo de ferro
+Grade de escotilha
+Carga
+Telhas cozidas
+Janela
+Venezianas
+Porta
+Bancada de trabalho
+Baú
+Barril
+Prateleira
+Tapete
+Sarilho de poço
+Cama
+Colchonete
+Rede
+Mesa
+Cadeira
+Banco
+Bigorna
+Tear
+Secador
+Moinho de mão
+Comedouro
+Placa
+Escada
+Espantalho
+Colmeia
+Poste de luz
+Lampião de parede
+Coluna
+Poço
+Espeto
+Tripé com caldeirão
+Engrenagem
+Chaminé
+Leme de roda
+Vela no mastro
+Canhão
+Roda
+Lugar de dormir lembrado. Você ainda não está com sono
+Você ainda não está com sono
+Há perigo por perto, não dá para dormir
+Sono
+Manhã. 
+A noite foi fria: acenda um fogo
+Agora esta é a sua cabine: a tripulação não entra
+pendura uma rede
+estende um colchonete
+monta uma mesa
+Uma rede precisa de duas vigas, postes ou árvores a dois ou três passos uma da outra
+Não se pendura rede a céu aberto: desça para baixo do convés
+Rede entre vigas
+Rede entre árvores
+Rede entre postes
+, manso
+
+
+, manso
+morto por: 
+Dar comida
+Ordenhar
+: hoje já foi ordenhada
+Tosquiar
+: a lã ainda não cresceu
+Montar
+Selar
+: precisa de uma sela
+Bater
+%s confia em você
+Nasceu um filhote
+Carcaça: 
+Pôr no ombro
+. Precisa de uma faca ou sílex
+Depenar
+Tirar a pele
+, pedaços de carne: %d
+Cortar em pedaços
+%s: com os seus troncos construímos mais uma casa. Obrigado!
+%s: o ferreiro fez ferramentas, agora todos têm %s
+de cobre
+de bronze
+de ferro
+de aço
+%s: o telhado está rangendo!
+%s: o telhado caiu, economizaram vigas. Vão tirar tudo e fazer mais forte
+foge
+apronta contra você
+Espantar
+%s: tudo bem, vou embora. Mas não vou esquecer
+Fazer as pazes: dar %s
+%s: paz. Não vou mais mexer com você
+\nPegue comida ou 10 moedas na mão para fazer as pazes
+o costado do navio
+a alvenaria
+a sua parede
+%s estava quebrando %s! Alcance antes que fuja
+despedaçado por um tubarão
+Aurora
+Gaivota
+Esperança
+Petrel
+Andorinha
+Albatroz
+Águia Real
+Nortenha
+Fortuna
+Cometa
+Este navio já tem capitão
+Assim não sobra ninguém no navio antigo
+%s é capitão do “%s”. Passe gente para lá: para velocidade total são precisos %d
+O bote está a bordo, a carga no lugar. Seguimos
+Só há um navio: nomeie um capitão para o segundo
+Formação desfeita, cada navio por si
+Formamos em cunha, você na ponta
+Formamos em coluna atrás de você
+Não há navio
+Os navios estão longe: cheguem a menos de duzentos metros
+O bote está ocupado
+No porão do “%s” não há disso
+Não há quem enviar: no navio só está o timoneiro
+Não há bote: são precisas tábuas (24) e cordas (2) no porão, ou um bote a bordo
+Esquadra, parar! Um bote vai até o “%s”: %s, %d
+Miron
+Ostap
+Luka
+Tikhon
+Savva
+Bogdan
+Akim
+Zhdan
+Rustam
+Amar
+Tao
+Kito
+Yuri
+Gavrila
+Lars
+Omar
+Ágata
+Zlata
+Marfa
+Ustinya
+Lada
+Darina
+Aisha
+Leila
+May
+Naia
+Uliana
+Vesta
+Ingrid
+Zoia
+Amina
+Tamara
+Vila das Bétulas
+Ribeirão das Pedras
+Além do Rio
+Barranco Alto
+Tílias
+Amieiros
+Remanso Quieto
+Sete Pinheiros
+Barreiro
+Ventosa
+Canto do Urso
+Vau do Sal
+Areal
+Alvorada
+Longínqua
+Pé da Serra
+Cabo Azul
+Cedral
+Campina
+Cais Velho
+queimar tijolos
+fazer janelas com vidro
+fundir ferro
+construir navios
+cobrir com telhas
+fazer lampiões
+Ilha dos Recifes
+Ilha das Tartarugas
+Ilha das Palmeiras
+Ilha dos Ventos
+Ilha da Fumaça
+Ilha das Conchas
+Ilha das Névoas
+Ilha dos Tubarões
+%s: aqui mora gente
+%s: começaram a construir %s
+uma casa
+uma casa nova
+uma horta
+um poço
+um curral
+uma ferraria
+uma oficina
+uma torre de vigia
+um cais
+um veleiro
+um bote
+uma chalupa
+um cúter
+um queche
+um brigue
+um anexo a uma casa
+uma casa nova no lugar da velha
+um mercado
+uma prefeitura
+um muro em volta da cidade
+alguma coisa
+%s: uma família ficou sem casa. Por enquanto mora em %s; vão tirar as ruínas e fazer uma nova
+redes
+uma cabana de ramos
+%s: a casa nova está pronta, a família se mudou
+%s: mais uma criança cresceu
+%s: uma família foi morar numa casa vazia
+%s: nasceu uma criança
+%s cresceu: agora é uma cidade
+%s: %s!
+lançam uma canoa à água
+lançam um veleiro à água
+lançam um bote à água
+lançam uma chalupa à água
+lançam um cúter à água
+lançam um queche à água
+lançam um brigue à água
+lançam um navio à água
+%s: os moradores olharam você e aprenderam a %s
+fresco
+menos fresco
+quase estragado
+Não há onde guardar a bordo: ponha fardos, caixotes e barriletes no porão
+No porão: 
+Para o porão: 
+O porão está cheio, o resto ficou no acampamento
+“%s”: carga recebida, %s, %d
+companheiro
+, em terra buscando mantimentos
+, com fome
+, acabou: %s
+descansa
+dorme
+Encarregar
+%s deixa o seu grupo
+%s pega da mochila: %s
+%s vai embora: o grupo não tem o que comer
+%s: eu comeria alguma coisa
+%s: %s, pronto
+A armação das velas está pronta
+Não dá para terminar as velas, %s
+terra
+%s: terra %s!
+bem à frente
+a estibordo
+a bombordo
+%s: vento de proa, vamos em ziguezague
+%s tapa o rombo
+%s: não há com que cozinhar, %s
+não há lenha
+não há comida no porão
+%s: o almoço está pronto, pegue na cozinha
+%s: ponha uma cozinha de bordo e haverá comida quente
+Ferro
+Cobre
+Estanho
+Ouro
+Não há quem cave
+%s: procuramos um veio, %s
+Não há %s por perto. Leve-nos a outro lugar, melhor perto das rochas
+Não dá para chegar ao veio: há água em volta
+%s: achamos, %s a %d m no subsolo. Cavamos um túnel de uns %d metros
+procuram um veio
+%s: %d de %d, túnel de %d m
+Extraído, %s: %d. Está junto à mina, a terra no entulho
+O veio acabou. %s: tiramos %d de %d
+%s: este veio acabou, seguimos para o próximo, mais %d m
+Ivan
+, menina
+, menino
+lavrador
+construtor
+comerciante
+ferreiro
+caçador
+pescador
+tecelão
+morador
+lavradora
+comerciante
+caçadora
+pescadora
+tecelã
+moradora
+espancado pelos moradores
+Os moradores vão se lembrar disso
+Baleia
+Tubarão grande
+Golfinho
+Orca
+Tartaruga marinha
+Arraia
+Uma baleia! É mansa se você não mexer com ela
+A baleia bate com a cauda!
+Tubarão! Saia da água, rápido
+Golfinhos! Nadam junto ao navio
+Orcas! Curiosas, mas não fazem mal
+você não está num navio
+há terra perto
+há tempestade
+há água no porão
+A viagem longa terminou: %s
+A costa sumiu de vista. “Viagem longa”, nas ordens ou no leme, acelera os dias enquanto estamos no mar
+piratas no horizonte
+há um navio estranho à frente
+%s ferido por perto
+Viagem longa só num navio
+Há terra perto: vá para o mar aberto
+Não é hora: %s
+Viagem longa: os dias vão voar enquanto só houver mar em volta. Se virmos terra ou uma vela estranha, paramos
+Voltamos à velocidade normal
+Uma vela no horizonte!
+Uma vela estranha, bandeira negra! Piratas
+Destroços na água à frente: há carga para recolher
+Navio mercante
+Piratas
+Um navio mercante. Olhe para ele e chame: vai parar e negociar
+Os piratas pularam a bordo e levaram carga: %s
+Os piratas reviraram o porão, não acharam nada e foram embora
+O navio pirata está afundando! Recolha o que boiar
+O navio estranho está afundando
+Cervo
+Corça
+Javali
+Lebre
+Lobo
+Raposa
+Cachorro
+Urso
+Urso-polar
+Tigre
+Vaca
+Ovelha
+Cabra
+Cavalo
+Camelo
+Galinha
+Macaco
+Crocodilo
+sem posto
+timoneiro
+marinheiro
+cozinheiro de bordo
+carpinteiro
+atirador
+artilheiro
+vigia
+cozinheiro
+guarda
+lenhador
+canteiro
+coletor
+segue você
+espera aqui
+corta lenha
+planta árvores
+tira pedra
+junta comida
+junta fibra
+serra tábuas
+constrói uma casa
+põe a quilha
+põe cavernas
+fecha o casco
+põe o convés
+vigia
+faz mantimentos
+ocupado com seu ofício
+prepara material
+constrói a rampa
+prepara os botes
+carrega o navio
+desmonta o acampamento
+raspa o casco
+cava uma mina
+Tripulação
+Grupo
+não há
+%s: somos %d, não dá para alimentar mais
+Primeiro ajude a aldeia: precisamos confiar em você
+Somos poucos aqui, não podemos liberar ninguém
+Não posso deixar minha casa. Se você nos ajudasse com comida, eu pensaria
+Tenho família para alimentar, não dá para viajar. Traga algo para a mesa e conversamos
+Tenho medo de sair da aldeia. Volte outro dia, quem sabe eu me decida
+%s entrou na tripulação: %s%s
+. Enquanto não há navio, a gente fica com você
+%s agora está no seu grupo: %s
+Lá não há mais lugar
+%s volta para casa
+O navio não existe mais: a tripulação segue você
+A tripulação está exausta, de volta aos postos
+Mantimentos: 
+O terreno é irregular demais para uma casa
+Aqui há água
+Grupo: a casa está pronta
+O grupo pôs a quilha. Agora, as cavernas
+o esqueleto está pronto, agora o casco
+o casco está fechado, agora o convés
+o convés está posto. Faltam o mastro, o leme e o lançamento
+Grupo: 
+O casco está limpo. Diga o que consertar ou lance o navio
+%s: o acampamento está montado
+Aqui há água, o acampamento se monta na margem
+Já há um acampamento. Desmonte-o e depois monte outro
+Não há acampamento
+%s de %d %s: %d de %d
+troncos
+%s: %d de %d
+Comida
+%s: pronto. %s
+%s: não há com que fazer %s%s. Traga ou mande buscar
+, precisa: 
+%s: fizemos %s de reserva
+\nVazio, o acampamento foi embora
+Pegar
+Pôr
+A água está a mais de setenta metros: a rampa se faz junto à margem
+%s: a rampa está pronta, ponha a quilha nela
+São precisos %d botes, há %d. Montamos acampamento e construímos
+Primeiro desmontem o acampamento
+Não há água perto: leve-nos a um rio ou ao mar
+Seguimos você em botes: %d
+%s: os botes estão prontos, %d. Desmonte o acampamento e guie
+%s: um bote está pronto
+%s: desembarcamos. O que você manda?
+Não há navio perto
+Não há quem comandar: junte uma tripulação nas aldeias
+Primeiro todos a bordo
+Falta um timoneiro: ponha alguém no leme ou vá você
+A toda vela! Içamos todas as velas
+Devagar à frente! Meia vela
+Paramos à deriva, recolhemos as velas
+Mantendo o rumo! Em frente até nova ordem
+Rumo novo: vamos para onde você olha
+Leme a bombordo!
+Leme a estibordo!
+Descansar. Todos aos postos
+Precisamos descansar: a turma ainda não recuperou o fôlego
+Todos ao convés! Às velas e às bombas
+Aos canhões! Carregando
+Viagem longa cancelada
+Estamos ancorados
+Âncora levantada
+Içamos todas as velas
+Rizamos, meia vela
+Recolhemos as velas
+Parar os trabalhos
+Armamos os mastros. O material sai do porão
+A tripulação já está a bordo
+Preparando a partida: levamos os mantimentos em botes para o porão
+Preparando a partida: levamos os mantimentos para o navio
+Recolhendo: primeiro tiramos os mantimentos em botes, depois todos a bordo. Mande de novo e largamos tudo
+Primeiro desçam em terra e façam uma rampa
+Faltam braços: um navio assim precisa de umas %d pessoas
+Voltamos ao navio em botes e o levamos até a rampa. Esperamos você na margem
+Falta material: primeiro preparamos, %s. Depois mande de novo
+Precisa de mais: %s, %d
+Bote pronto e guardado a bordo: descemos quando formos a terra
+Bote se constrói perto da água: chegue à margem
+O bote está pronto, na margem
+A tripulação já está em terra
+Os botes ainda estão a caminho
+Primeiro pare o navio
+A margem está longe: chegue a menos de cinquenta metros
+Não há botes a bordo. São precisas tábuas (24) e cordas (2) no porão, um bote no turco ou a margem junto ao costado
+Descemos os botes: %d%s. No navio: %s
+, feitos agora: %d
+ninguém
+guarda, %d
+Todos a bordo
+Aos botes! Voltamos ao navio
+Não há rampa perto: mande construir uma para este navio
+A rampa é curta, %d m: um navio de %d m precisa de uma mais longa
+Tudo está carregado
+Não cabe mais
+comida para um dia
+comida para uma refeição
+não há comida
+vigas
+cordas: %d
+lona: %d
+pólvora para %d tiros
+pedra para balas: %d
+pouca lenha para a cozinha
+%s, %s: os mantimentos estão acabando. Resta: %s
+O porão está cheio: não há lugar para %s
+O navio já está em terra
+Não dá para chegar à rampa: há bancos de areia em volta. Cave o fundo debaixo da água
+Levamos o navio até a rampa contornando os bancos de areia. Puxamos com cordas!
+%s: %s em visita à aldeia %s
+vai uma pessoa
+vai gente
+%s: maltrataram as visitas da aldeia %s
+maltrataram as visitas
+%s, %s para a aldeia %s
+vai
+volta
+Já estamos puxando
+Não há quem puxe: a gente não está na margem
+Não há um bote %s por perto
+na água
+na margem
+Faltam braços: este bote precisa de %d, e aqui há %d
+A margem é íngreme em toda parte, não dá para tirar o bote: leve-o a um lugar suave
+A margem é íngreme demais ou está longe
+Não há água perto
+Prendemos as cordas. Levamos o bote %s
+para a margem
+para a água
+O bote está na margem
+O bote está na água
+disputam a floresta
+disputam pedra e argila
+%s e %s agora são inimigas: %s
+%s: um ataque! Vêm da aldeia %s
+%s conquistou %s
+%s resistiu. %s pede paz
+%s repeliu o ataque
+%s, %s da aldeia %s
+guerreiro
+guerreira
+morto em combate
+Relva
+Veio de carvão
+Veio de cobre
+Veio de estanho
+Veio de ferro
+Veio de ouro
+Terra arada
+Rocha-mãe
+Terra compacta
+Cristais
+Descer
+Guardar
+Olhar
+Abrir o mapa
+Ler
+Saco de pertences
+Sentar
+Deitar
+Você está descansando
+Você está deitado
+Dormir
+Amarrar uma corda
+Agora aponte para a outra ponta: amurada, convés ou verga
+Esticar até aqui
+Preparar tinta
+Pincel: tinta %s, dá para %d
+Pincel sem tinta
+Beber
+Comer
+Pôr atadura
+Apagar
+Acender
+Beber
+Odre: %d de 4
+Vestir
+Dor de barriga: a comida estava crua ou estragada
+Água do mar
+Água doce
+Pegar água
+Encher
+Água de pântano é ruim: melhor ferver
+Salgada! Só piora a sede
+Colher
+Toco
+Arrancar
+Pôr fogo
+Cortar
+Serrar
+Colher
+Bater
+Quebrar um ramo
+Tirar a casca
+: precisa de um machado
+Rachar
+Tirar uma lasca
+: precisa de uma picareta ou outra rocha
+Derrubar
+Quebrar
+espetado por um cacto
+Colher ramos de abeto
+Colher ramos
+Pesado demais: deixe alguma coisa
+Libere um espaço no cinto: uma rocha se leva nas mãos
+Pedaço na mão: 
+Rocha nas mãos
+Rachar
+A sua rocha também rachou
+Lançar
+Pedaço grande: %s
+Bloco de rocha: rache com uma picareta
+Prender com corda
+: levante com um guindaste
+Amarrar os troncos: %d
+ %s m
+Cortar
+Serrar
+Descascar
+Lavrar
+, %s m
+: largura %s, altura %s m
+, altura %s m
+Recolher tudo
+Fazer do monte
+A mochila está cheia
+Feixe: %d %s
+tronco
+, a reboque
+Soltar
+Rebocar
+Subir nos troncos
+Sem remo só dá para ficar sentado: faça um ou empurre com um graveto
+Desamarrar
+São precisas duas cunhas
+Não há com que bater as cunhas: precisa de um martelo ou uma pedra
+Semear
+. Semeia-se em terra arada com enxada
+Plantar uma árvore
+Plantar um bosque
+Árvores plantadas: %d. Crescem em quatro dias
+Arar
+Despejar
+Jogar
+Montar uma fogueira
+Arrancar capim
+Ceifar
+Regado: %d %s
+canteiro
+canteiros
+canteiros
+%s na rocha%s
+, pedaço grande
+Tirar
+: não dá para cavar mais fundo
+: a picareta é fraca demais
+: precisa de 
+picareta
+pá
+Cavar
+Picar
+: maduro
+Colher
+%s: cresceu %d%%, %s
+a terra está úmida
+hora de regar
+está secando!
+, está frio
+Fogueira
+: brasas, calor %d°, mais %s
+: calor %d°, lenha para %s
+, fechada em %d%%
+: a lenha está pronta, falta acender
+: sem lenha
+: pronto, vai queimar!
+: pronto
+, pouco calor (precisa de %d°)
+, cerque o fogo com pedras
+\nCaldeirão: 
+%s, porções: %d
+vazio, ponha água
+cozinhando: 
+água
+\nCarcaça se assa no espeto: ponha um sobre o fogo
+\nPrimeiro tire a pele ou depene: ponha a carcaça no chão
+\nGrande demais para o espeto: corte em pedaços
+\nO espeto está ocupado
+Pôr no espeto
+Pronto, pedaços: %d
+Carcaça no espeto
+Comer do espeto
+Cortar um pedaço
+Comer direto do fogo
+Servir na tigela
+. Precisa de uma tigela
+Pôr no caldeirão
+No caldeirão
+Apagar com água
+Assar
+No fogo
+\nPrecisa de 
+Pôr
+Esfregar gravetos
+Tirar faísca
+Acender o graveto
+Acender a tocha
+Acrescentar
+Pôr lenha
+Avivar
+Apagar
+Desmontar
+%d min
+%d s
+O fogo está aceso
+A lenha está molhada: melhor sob um telhado
+, pregado
+Tirar a tinta
+Tirar a escora
+Amarrado: %s, %d kg
+Grade da escotilha: pesada, tira-se com guindaste
+Acertar a ponta
+\nCortar na altura de %s m%s
+Cortar
+\nSobra %s cm além dos vizinhos
+Cortar rente
+Trocar
+Abrir um vão
+Quebrar...
+Quer mesmo desmontar?
+Pregar
+Não há com que pregar
+Sentar e dirigir
+Passar resina
+Quer mesmo tirar?
+Entrar
+Forro interno
+Ovéns
+Escada
+Lastro
+\nForma: %s
+Outra forma
+Forma: %s. %s
+Fundo redondo para um bote, fundo chato para um navio grande
+Mais carga, mais lento
+Mais rápido, menos espaço
+Os costados fecham para dentro: porão bojudo e convés estreito
+Costado baixo, fundo redondo, popa reta: feito para remos
+Remos
+Aos remos
+Porta do castelo de proa
+Armar o mastro
+Mastro\nPerto: troncos %d, lona %d, cordas %d
+Levar barras até o leme
+Levar cordas até o leme
+. São precisas 4 cordas ou 3 tubos e uma engrenagem
+Todo o navio se apoia na quilha: %d partes. Quer mesmo tirar? Toque de novo
+Nesta caverna se apoia o casco: %d tábuas. Quer mesmo tirar? Toque de novo
+Pôr na mesa
+%s: os donos da casa agradecem a comida. A gente daqui irá com você de melhor vontade
+Mesa da tripulação: almoço para %d
+Trabalhar
+Ir dormir
+: acabou o óleo
+Reabastecer
+Placa vazia
+Escrever
+Ao leme
+Ancorar
+Pôr ração
+há ração
+vazio, ponha comida ou capim
+Poço: não há água embaixo. Ponha sobre um buraco cavado até a água
+Encher o balde
+Encher a tigela
+Beber do balde
+: a água está funda demais
+Pegar mel
+picado por abelhas
+As abelhas picam: com uma tocha ficam calmas
+: o mel ainda está se juntando
+Disparar
+Carregar
+: precisa de 2 de pólvora e uma pedra
+\nEstá na rampa: tire as escoras, são %d
+Lançar à água
+. Vai sobre uma fogueira ou lareira de pedras
+Girar
+: precisa de um navio com quilha
+Pôr 
+um tijolo
+um adobe
+uma pedra
+um bloco de gelo
+Pregar no casco
+Pôr convés
+Abrir uma portinhola
+Lançar
+Tapar
+Arrumar
+Pendurar
+Acrescentar
+Fiada inteira
+Vão inteiro
+Parede: %s
+Vão para porta: %s
+sim
+\nTábuas gastas: %d, cunhas: %d
+Alinhado
+Livre
+Inclinação %d°
+Inclinação
+Ajudante
+Pelos vizinhos
+Cunhas: %d, serão gastas %d
+Sem cunhas, pregos gastos: %d
+Cunhas necessárias: %d
+Cunhas necessárias: %d. Uma faca faz seis de um graveto
+Modo: 
+Acabaram as cunhas: faça-as de um graveto com a faca
+Faltam tábuas
+Vão de %s × %s m
+Encaixar
+Falar
+Chamar
+Atirar a lança
+. Água no porão: %d %s
+balde
+baldes
+baldes
+Tirar água
+Tirar água com o odre
+Tirar água com a tigela
+Secar com um trapo
+Balsa de um feixe: %d %s
+Voltar a ser feixe
+Empurrar para a água
+Virar construção
+Puxar para a rampa
+Sem flechas
+Atirar
+Precisa de pólvora e balas
+Carregando...
+Espere a fisgada
+Recolher a linha
+Fisgou!
+Puxe agora!
+Puxe, mas não arrebente a linha
+Lance na água
+Escapou: puxe mais rápido
+A linha arrebentou
+Escapou: você afrouxou a linha
+Pescado: 
+: quebrou
+morto numa queda
+afogado
+morto de frio
+morto de fome
+morto de sede
+envenenado
+queimado na lava
+ apagou
+O teto está esfarelando: ponha uma escora
+O teto está rangendo! Saia ou escore
+soterrado numa mina
+esmagado
+morto a tiro
+Mochila
+Fabricação
+Como se faz
+Na mão
+Fogo
+Vestido
+Cabeça
+Corpo
+Pés
+Bolsos
+Arrumar
+Cinto e mão esquerda
+Objeto
+Toque num objeto para saber mais. Arraste com o dedo: para o cinto, para ficar à mão; para a mão esquerda, uma tocha ou um lampião.
+%s kg%s
+ (%d un.)
+Para a mão
+Dividir
+Largar
+Largar tudo
+Tudo
+Ferramentas
+Construção
+Casa
+Equipamento
+Matérias-primas
+Máquinas
+Nada ainda: junte gravetos, pedras e capim
+O que fazer
+O que está claro já pode ser feito. O resto mostra o que falta. Coisas novas aparecem quando você acha matérias-primas novas.
+Na bancada, rápido
+Na mão. Na bancada, três vezes mais rápido
+%s. Você tem: %d
+Ferramenta: 
+machado
+serra
+faca
+martelo
+Perto de um fogo aceso
+Precisa de água do mar
+Fazer
+Fazendo...
+Fazer 
+Amarrar 
+Você morreu
+. A mochila ficou onde você morreu, o cinto continua com você.
+Acordar
+Marca
+afundado
+saco
+%d m
+Molhar o pincel
+%s: não há
+Escolha uma cor. O capim dá amarelos, olivas e ruivos; a cinza e o carvão, cinzas e pretos
+Tinta %s, dá para %d partes
+Semente: %d
+Continuar
+Salvar
+Mundo salvo
+Teste de velocidade
+Salvar e sair
+Armação do mastro
+Tudo o que der
+Perto e na mochila: troncos %d, lona %d, cordas %d, tábuas %d. Se faltar material, deixe junto ao mastro
+Pronto: %d
+%s %d de %d
+Colocado: %d
+Falta material
+Qualidade
+Leve
+Média
+Bonita
+Nitidez
+Auto
+Capim
+Não
+Pouco
+Denso
+Quadros
+Sombras
+Sim
+Contornos
+Dados na tela
+Dicas
+Toque no mundo
+Nada
+Ação
+Sensibilidade
+Sons
+Música
+Tripulação
+Esquadra
+%s. Gente: %d; para velocidade total: %d. %s
+. Preparam: %s
+. Mina: %s
+Ainda não há ninguém. Ajude uma aldeia e converse com os moradores: dá para chamar para o grupo ou para a tripulação, mesmo sem navio.
+A todos
+capitão
+guarda no navio
+posto
+ofício
+Capitão do navio de %d m
+Navios livres perto
+Para o “%s”
+%s passa para o “%s”: %s
+Transferir
+Para o grupo em terra
+Para o navio, na tripulação
+%s agora é %s
+no grupo
+na tripulação, %s
+Dispensar
+Velocidade
+A toda vela
+Devagar à frente
+Parar à deriva
+Rumo
+Manter o rumo
+Rumo para onde olho
+A bombordo
+A estibordo
+Botes
+Construir um bote
+Descer os botes, a terra
+Aos postos
+Todos ao convés
+Armar os mastros
+Todas
+Metade
+Carga entre navios, de bote
+Levar a outro navio...
+Trazer de outro navio...
+Combate
+Parar
+Aos canhões
+Fogo!
+A nau capitânia é o navio onde você está: “%s”
+“%s”: %d pessoas, %s
+não há navio
+Formação
+Em coluna
+Em cunha
+Lançar ou levantar a âncora
+Ordens
+Todos a terra
+Todos a bordo
+Salva da esquadra: %d
+Não há canhões carregados deste lado
+De onde trazer
+Para onde levar
+O porão do “%s” está vazio
+%s, há %d
+Marcha
+Sigam-me a pé
+Esperem aqui
+Em botes, em coluna
+Em botes, em cunha
+Acampamento
+Montar aqui
+Desmontar o acampamento
+Desmontamos o acampamento e seguimos você
+Montamos o acampamento: fogueira, cabanas, colchonetes
+Cada um no seu ofício
+Vigiar
+Preparar e empilhar aqui
+Materiais...
+De troncos...
+Plantar árvores
+Mina
+Extrair minério...
+Construir
+Casa aqui
+Rampa...
+Quilha para navio...
+Bote
+Construir um bote
+Puxar para a margem
+Empurrar para a água
+Casco na rampa
+Cavernas
+Raspar o casco
+Mantimentos
+Pegar para mim
+Dar da mochila
+Preparar a partida
+Navio para a rampa
+Navio ancorado
+Vão empilhar onde você olha. Você usa esse material quando está perto.
+Preparar %d
+%s: preparamos e empilhamos aqui. %s
+A gente acha o veio mais próximo, cava um túnel inclinado e põe escoras. A terra vai para o entulho na entrada; a pedra e o minério ficam ao lado. Melhor procurar perto de rochas: o ferro fica abaixo de sete metros, o ouro abaixo de vinte.
+Agora: 
+Abandonar a mina
+A mina foi abandonada, as escoras continuam de pé
+Quanto minério
+O que procurar
+Madeira
+Pedra e terra
+Tecido e cordame
+Comida, armas, recipientes
+Tintas
+De quantos troncos
+Quantas peças
+%s: preparamos. %s
+Quilha de %s m
+Cavernas de %s m de largura
+Mastros de %s m
+Vergas de %s m
+Chalupa, 7 m
+Cúter, 10 m
+Queche, 13 m
+Brigue, 17 m
+Galeão, 24 m
+Nau das Índias, 34 m
+Rampa para um navio
+Pôr a quilha à sua frente
+
+
+
+
+
+
+
+
+
+
+Salva: %d
+Não há artilheiro
+Você pegou o que coube
+As matérias-primas e a comida da mochila agora estão nos mantimentos
+Saúde
+Saciedade
+Água
+Energia
+Calor
+%s de %d kg
+Ar %+d°
+, você está doente
+, você está congelando: fogo, comida, casaco
+Bom dia
+Boa tarde
+Boa noite
+%s. Agora pagamos tributo à aldeia %s. É duro, mas vivemos.
+Você não é bem-vindo aqui. Fale rápido e vá embora.
+! Que tempo. Venha para baixo do telhado antes que se molhe.
+, amigo! Sem você não teríamos construído tanto.
+%s! Quase nunca vem gente de fora.
+%s. Trabalho não falta, mas dá para conversar.
+%s! Se tem algo para trocar, mostre.
+%s! Veja, estamos construindo. Logo haverá mais espaço.
+%s. É outono: guardamos comida e lenha, faça o mesmo.
+%s! Está frio. Sem casaco você não vai longe.
+Suas moedas: %d, da aldeia: %d
+Negociar
+Como posso ajudar?
+Ensinar a %s
+Então é assim! Obrigado, agora nós também sabemos. Leve isto de lembrança.
+Chamar para a tripulação
+Chamar para o grupo
+Tenho trabalho em casa. Dê %d moedas à minha família e vou com você.
+Quais são as novidades?
+Tchau
+Precisamos de: %s, %d un. Pagamos %d %s. Você tem %d agora.
+moeda
+moedas
+moedas
+Dar
+Você nos salvou! Agora vai mais rápido.
+Depois
+Há outra aldeia, %s. Vá para %s, uns %d metros.
+Para %s começam %s. Lá tudo é diferente.
+as areias
+as selvas
+as montanhas
+os ermos frios
+Procure ferro mais fundo que cobre: em veios escuros nas rochas e em cavernas.
+Bem fundo corre a lava. Não vá lá sem escoras e água.
+Carvão e pedra em volta do fogo, e o forno derrete até ferro.
+Os lobos têm medo do fogo. Leve uma tocha na mão.
+O casco leva resina e pregos, ou a primeira tempestade o desmancha tábua por tábua.
+Antes da tempestade escurece e o vento aumenta. Melhor esperar perto da margem.
+Carne não dura, mas defumada ou salgada aguenta o inverno todo.
+norte
+nordeste
+leste
+sudeste
+sul
+sudoeste
+oeste
+noroeste
+Comprar
+Vender
+Faltam moedas. Traga algo para trocar.
+Nossas moedas acabaram. Volte amanhã.
+Hoje não há nada
+Não há nada para vender na mochila
+Escreva algo
+Pronto
+Olhe em volta: mova o dedo pela metade direita da tela
+Ande: o dedo esquerdo move você. Empurre até o fim para correr
+Junte 3 gravetos: estão no capim, ou quebre um ramo de uma árvore
+Pegue uma pedra e um sílex: seixos cinzentos e lascas afiadas
+Arranque capim com as mãos vazias: 8 fibras. Aponte para o capim e segure o botão
+Abra a mochila, aba “Fabricação”, e trance uma corda
+Agora faça um machado de pedra: graveto, pedra e corda
+Pegue o machado, chegue a uma árvore e segure “Cortar”
+Derrube a árvore e junte lenha. Afaste-se quando ela estalar
+Pegue lenha na mão e monte uma fogueira no chão
+Pegue um graveto e segure “Esfregar gravetos” até acender. Ou tire uma faísca com sílex e pirita
+Ache comida: frutinhas, cogumelos, maçãs, legumes silvestres
+Ponha comida no fogo. Fique de olho: se não tirar, ela queima
+Faça uma bancada de trabalho: um tronco, 4 gravetos e 2 cordas. Coisas simples saem na mão, mas nela é três vezes mais rápido
+Construir é fácil: pegue um tronco ou uma tábua e coloque. As peças se encaixam nas vizinhas
+O tutorial acabou. Há uma aldeia por perto: faça um mapa na bancada e procure
+Primeiros passos
+O botão laranja grande faz o mais adequado: olhou para uma árvore com o machado, corta; olhou para frutinhas, colhe. Segure para repetir. Na coluna ao lado está tudo o mais que dá para fazer aqui.
+Um toque curto no mundo, à direita, faz o mesmo.
+Toque no relógio para abrir a pausa com as opções. A plaquinha com a mochila abre a mochila.
+Correr e agachar funcionam enquanto você segura. Agachado, você chega perto dos animais e não cai das beiras.
+Na mão esquerda costuma ir uma tocha ou um lampião. Toque no espaço com a palma para trocá-lo com o da direita.
+Fogo e forno
+Monte uma fogueira de lenha ou uma lareira de pedras. Acende-se esfregando gravetos, com faísca (sílex e pirita ou faca) ou com uma tocha.
+Na chuva a lenha fica molhada: faça uma cobertura. A chuva apaga o fogo aberto.
+O calor sobe se você fechar o fogo com pedra, tijolo ou adobe por todos os lados, deixando uma fresta para o ar. Uma fogueira aberta dá uns 600°, um forno fechado a carvão até 1250°.
+O cobre derrete a 850°, o ferro a 1050°, o aço a 1150° em forno fechado. Tijolo e louça, a 550°; vidro de areia, a 950°. O fole dá mais calor.
+Madeira perto da fogueira fumega e pega fogo. Apague uma casa em chamas com um balde de água.
+Carne, peixe e legumes demoram para assar. O rótulo mostra quanto falta; o que está pronto queima em meio minuto, então tire a tempo. No espeto cabe mais.
+Tripé com caldeirão: ponha água, carne, peixe, legumes, grão ou frutinhas e espere. O prato depende do que você pôs. Sirva na tigela.
+A comida estraga, mais rápido no calor. Defume no secador perto do fogo ou salgue, e ela dura até a primavera. O sal vem da água do mar fervida no fogo.
+Carne crua e comida podre dão dor de barriga.
+Uma rocha pequena se levanta com as duas mãos: leve, ponha, lance. Com uma rocha se racha outra, nem precisa de picareta.
+Uma rocha lançada derruba um animal, quebra uma parede leve e rola morro abaixo. Ela não cabe na mochila: se trocar de espaço, cai no chão.
+Um penhasco não se pega com as mãos. Quem racha é a picareta ou, mais devagar, uma rocha.
+A árvore cai para longe de você: escolha de que lado cortar e veja o que há atrás. Não fique embaixo do tronco dos outros.
+Um tronco no chão pode ser cortado em qualquer ponto, descascado, lavrado em viga e rachado em tábuas com cunhas.
+As cunhas se fazem de gravetos com a faca. A serra corta mais reto e dá mais tábuas.
+Pegue uma peça e aponte onde pôr: ela encosta na vizinha. “Posição” põe a tábua deitada, de lado ou em pé, “Inclinação” é para o telhado, “Girar” gira.
+O “Ajudante” continua sozinho a parede, o piso, o telhado e o costado: aponte para a última tábua e segure o botão, e a fileira segue. Sobre postes, caibros e cavernas as tábuas vão atravessadas. “Pelos vizinhos” só encosta, “Livre” é como quiser.
+Cada peça tem peso e resistência. Um vão longo sem apoio entorta, range e cai: ponha postes. Se quebrar uma parede de baixo, cai tudo o que ela segurava.
+Os troncos de uma parede se encaixam em cruz: levante as paredes alternando.
+Pedra e tijolo aguentam muito peso, mas não servem de viga. A madeira é o contrário.
+Pregos deixam a junta quatro vezes mais forte.
+Corte com o machado a ponta que sobra: “Cortar rente” segue o tronco vizinho. Um tronco estragado se troca na própria parede: pegue um novo e toque em “Trocar”.
+Janelas e portas
+Numa parede de troncos, corte com machado ou serra: cada tronco em dois pontos, e tire o meio. O vão pode ter qualquer forma, até torta.
+Em tijolo e pedra, tire um por um com a picareta ou deixe o vão desde o começo.
+Pegue uma janela, venezianas ou uma porta, aponte dentro do vão e toque em “Encaixar”: a moldura toma a forma exata. O vão só precisa estar fechado por todos os lados.
+O vidro se derrete de areia num forno fechado, e a janela se monta na bancada com vidro e tábuas.
+Terra macia se tira com as mãos e a pá, rocha com a picareta. Quanto melhor a picareta, mais dura a rocha: a de pedra tira ferro, a de ferro tira basalto.
+O que você tira vai para a mochila e, quando pesa, cai num monte ao lado. Dá para socar o monte pulando e jogar a terra de volta.
+Um teto largo sem escoras primeiro esfarela, depois range e desaba. Na terra é seguro um vão de dois metros, na pedra até sete. Ponha escoras de tronco até o teto.
+Abaixo do lençol de água o buraco se enche: assim se cava um poço.
+Minério e metal
+Cobre e carvão ficam perto da superfície, nas rochas; estanho e ferro, mais fundo; ouro, quase no fundo. Perto da lava faz calor, mas há mais minério.
+O minério fica na rocha em pedaços facetados. A picareta tira o pedaço de uma vez, e se você cavar em volta ele cai sozinho. Um pedaço grande ainda precisa ser rachado.
+Ponha o minério direto no fogo e mantenha o calor certo. Os lingotes se forjam na bigorna com martelo. A primeira bigorna é de cobre.
+Bronze: dois lingotes de cobre e um de estanho. Aço: ferro mantido num forno fechado a carvão.
+Do monte
+Jogue perto troncos, gravetos, tábuas ou pedras e aponte para o monte: aparece o que sai dele. Quanto maior o monte, maior a coisa. O que ficou pronto dá para levar e pôr onde precisar. Uma pilha arrumada também é um monte.
+De troncos: quilha, caverna, mastro, verga, trecho de rampa, palete. De gravetos: cavaletes para cabana, leme de roda, turco para botes. De pedras: lareira e fornos. Junto a um buraco com água, um monte de pedras e madeira vira poço.
+Cabana: dois cavaletes, uma vara por cima, gravetos como armação e depois ramos com folhas ou de abeto. Sem armação os ramos afundam. Entra-se engatinhando.
+O forno encosta na parede se nela houver um vão da largura da fornalha. A chaminé vai sozinha até o telhado.
+Balsa e bote
+Amarre com corda até nove troncos na margem: o feixe pode descer o rio. Suba nele e reme com um remo ou empurre com um graveto.
+Qualquer construção de madeira unida flutua se segurar ar. Um bote de até cinco metros se lança da margem; um navio maior, só da rampa.
+Pegue um remo ou uma corda, aponte para o casco e toque em “Lançar à água”. Depois reme ou ponha uma vela.
+Dá para pescar da margem, do cais, do convés e do bote.
+Estaleiro
+Ponha os trechos da rampa um após o outro descendo até a água, e a quilha em cima. Na quilha vão as cavernas: a primeira dá a largura e a altura do costado, as outras se estreitam sozinhas para a proa e a popa. Com a mão vazia na quilha se escolhe a proa: fina ou cheia.
+O casco sobe em fiadas a partir da quilha; “Fiada inteira” põe a fileira toda. O botão “Modo” troca: por fora casco, portinhola de canhão, tábua decorativa; por dentro convés, antepara, antepara com porta, forro interno.
+Com o machado a caverna se corta rente às vizinhas. As vigas reforçam o costado e seguram o piso; os postes da superestrutura vão só sobre cavernas.
+O mastro vai na quilha atravessando os conveses; no convés segura mal. Aponte bem para a proa e ele vira gurupés.
+O leme de roda obedece quando há um leme na popa e um comando até ele: quatro cordas ou barras de ferro.
+Superestruturas e enfeites
+Entre as cavernas da popa e dos costados se fazem sacadas e galerias: modo “Sacada”, por fora. O vão se fecha com parede, janelas ou porta.
+Corte as cavernas da proa abaixo do castelo e feche o degrau: na frente fica uma plataforma até o gurupés.
+O alcatrate fecha o alto do costado, as tábuas decorativas vão ao longo dele. Há seis tipos de corrimão, de corda a torneado.
+Dá para lançar à água em qualquer fase, até com buracos: termine flutuando, se der tempo de tirar a água.
+Deixe lona, cordas e troncos junto ao mastro e aponte para ele: abre uma lista do que dá para pôr: vergas em andares, velas de estai, bujarronas, mezena, ovéns, cesto da gávea, bandeira.
+A verga leva uma vela quadrada; a retranca, uma vela de mezena. A verga precisa de uma adriça no meio e braços nas pontas; a retranca, de uma escota. A corda se estica com dois toques: uma ponta, a outra ponta.
+O estai é uma corda do gurupés ao mastro. Nele se amarra a bujarrona. Sob o gurupés dá para pendurar mais uma verga.
+Os ovéns se trançam com corda junto ao mastro: por eles se sobe, e eles seguram o mastro na tempestade. No alto vai o cesto da gávea.
+Âncoras e bancos de areia
+A âncora de pedra segura até 14 toneladas, a de madeira até 24, a de ferro qualquer navio. Vão na amurada, melhor perto da proa. Com poucas âncoras o vento arrasta o navio.
+Um navio grande precisa de fundo. O vigia e um aviso dizem quando está raso: dá tempo de virar. Encalhou, mergulhe e cave sob a quilha.
+O fundo se cobre de cracas e o navio fica lento. Limpa-se em seco, na rampa: com faca, machado, pá ou picareta.
+Água no porão
+A água entra pelo rombo e enche o compartimento. A antepara com a porta fechada segura; aberta, deixa passar. Com água o navio afunda, inclina e obedece pior.
+Tire a água com balde, odre, tigela ou trapo. Feche o buraco com uma tábua ou, mais rápido, com um saco de areia. Dá para tapar até debaixo da água.
+Uma caverna cortada não segura as tábuas: a pressão vai arrancá-las. Pedras junto à quilha são lastro; de um lado só, inclinam o navio.
+Junto à rampa, pegue uma corda, aponte para o casco e toque em “Puxar para a rampa”: conserte em seco.
+Guindaste e carga
+Pendure uma roldana numa verga, viga ou poste, e nela um gancho. Leve uma corda da roldana até outra roldana ou direto ao convés: por essa ponta se puxa. Cada roldana soma 260 kg.
+A verga com gancho gira com a carga. Desça o gancho até um palete, barril, canhão ou bote e toque em “Enganchar”.
+No palete cabem 420 kg, no fardo 130. No convés a carga se amarra com corda, ou vai escorregar no balanço.
+A grade fecha a escotilha do porão. É pesada: tira-se e põe-se com guindaste.
+Elevadores e mecanismos
+Turco para botes: jogue 12 gravetos num monte e tenha 3 cordas com você. Ponha no convés junto à amurada. Ele tira o bote da água, ergue os braços e o põe no convés.
+A plataforma elevatória leva gente e carga. Com um tronco na mão se aumenta a altura, até 16 metros.
+A grade fecha um portão, a ponte levadiça passa por cima do fosso. Com uma tábua na mão a ponte se alonga.
+Teleférico: duas torres a no máximo 160 metros com uma corda entre elas. A cabine leva uma pessoa e carga, e dá para chamá-la.
+O cabrestante arrasta de longe um tronco, uma rocha ou um bote: prenda a corda e gire.
+O pincel se faz de graveto e fibra. Pegue-o e toque em “Preparar tinta”. Capim e flores dão amarelos, olivas e ruivos; cinza e carvão, cinzas e pretos; terra e argila, marrons; cal, branco. Também serve o que está num monte por perto.
+Pinte uma tábua, um pé do corrimão, a borda de uma portinhola, todas as partes iguais, a peça inteira, uma fileira ou uma vela. O trapo tira a tinta.
+Fogo em volta
+Um graveto se acende na fogueira e leva o fogo adiante. Quase tudo queima: árvore, palheiro, parede, navio. O fogo passa para o que está do lado.
+Apague com balde. A chuva ajuda, e as velas são o que pega fogo mais rápido.
+Ajude uma aldeia e converse com os moradores: dá para chamar para o grupo, até 8 pessoas, ou para a tripulação, até 24. A tripulação se junta mesmo sem navio.
+Nem todos aceitam. Numa aldeia grande há mais voluntários. Ajudam o bom nome e a comida que você deixou na mesa da casa deles.
+O botão da nuvem abre as ordens: a todos ou a uma pessoa. O ofício ou o posto dá para trocar, e quem sobra, dispensar.
+“Montar acampamento”: farão cabanas, fogueira e colchonetes; o cozinheiro cozinha e o caçador traz caça. “Desmontar o acampamento”: seguem você em grupo, a pé ou em botes, em coluna ou em cunha.
+“Materiais” e “De troncos”: troncos, tábuas, cordas, quilha e cavernas do tamanho certo são empilhados onde você olha. Você usa esse material quando está perto.
+“Extrair minério”: acham o veio mais próximo, cavam um túnel inclinado com escoras, jogam a terra no entulho da entrada e empilham ao lado pedra e minério.
+Se há muitos mantimentos, a gente faz caixotes, baús e barriletes, costura fardos e põe junto ao acampamento. Aponte para um: você vê o que há dentro e pode pegar ou pôr.
+Tintas também dá para encomendar: o pincel se molha nos potinhos de cor pronta.
+A gente come, descansa e dorme. Com fome trabalha pior.
+O timoneiro mantém o rumo, os marinheiros içam velas, o cozinheiro cozinha, o carpinteiro conserta, o artilheiro carrega os canhões e o vigia vê terra primeiro. Quanto menos braços, mais devagar.
+No mar: a toda vela e devagar, manter o rumo, bombordo e estibordo, âncora. “Todos ao convés” joga todos nas velas e nas bombas, mas não dá para aguentar muito tempo.
+À vela não se vai contra o vento: o timoneiro vai em ziguezague sozinho.
+“A terra”: os botes descem, e um quarto da tripulação fica de guarda. Sem botes, fazem um com 24 tábuas e 2 cordas do porão.
+O navio vai para a rampa a partir da terra: desça, mande construir uma rampa do comprimento certo e depois “Navio para a rampa”. A tripulação volta a bordo, contorna os bancos de areia e puxa com cordas.
+A tripulação se instala sozinha acima do porão: pendura redes entre vigas, estende colchonetes, faz mesas e come em tigelas. Para a mesa são precisas tábuas no porão.
+Navio ancorado: os mantimentos do acampamento vão em botes, sobem com eles e são guardados no porão. O que sobra levam sozinhos; o resto, quando você mandar carregar ou todos a bordo.
+Se acabam comida, lenha, troncos, vigas, tábuas, gravetos, cordas ou pólvora, a tripulação avisa antes.
+O bote se constrói como um navio: numa quilha curta escolha a forma “bote”, ponha cavernas e feche. Dentro, as tábuas no modo “Bancada” dão assentos, e um tronco curto no modo “Forquetas” dá forquetas, onde vão os remos.
+Suba qualquer bote seu ao convés ou ao turco: a tripulação vai usá-lo para ir a terra.
+O grupo ou a tripulação puxa um bote para a margem ou o leva à água com cordas.
+O quarto com cama onde você dormiu é a sua cabine. O capitão da esquadra ocupa uma cama no navio dele. Os marinheiros não entram nas cabines nem põem carga lá.
+No porão os marinheiros arrumam a carga em fileiras junto aos costados e amarram, deixando livres a passagem e as portas.
+Guarde mantimentos no porão: comida, tábuas, cordas, pólvora. Uma cozinha de pedra, barro ou ferro alimenta toda a tripulação.
+Construiu um segundo navio? Nomeie um capitão: escolha alguém da tripulação ao lado do navio. Depois passe gente para lá.
+Na aba “Esquadra” as ordens vão a todos. A formação é em coluna ou em cunha, e a capitânia é o navio onde você está. Os navios guardam distância sozinhos.
+“Levar” e “Trazer”: a esquadra para, os marinheiros passam a carga de bote, e todos seguem.
+Mar aberto
+Continentes, ilhas e estreitos são separados por mares. Quando a costa sumir de vista, mande “Viagem longa”: os dias passam mais rápido até aparecer terra, uma vela ou uma tempestade.
+Dá para chamar um mercador: ele para e abre a troca. Piratas de bandeira negra alcançam você, atiram e levam a carga. Vença-os, e os bens deles vão boiar.
+Golfinhos e orcas nadam junto ao navio, baleias soltam jatos. São mansos se você não os ferir. O tubarão é perigoso para quem está na água.
+Nas ilhas distantes vivem ilhéus. No começo sabem pouco, mas olham você e aprendem.
+Carroça
+Um piso e quatro rodas já são uma carroça. Traga um cavalo ou uma vaca mansos, pegue duas cordas e toque em “Atrelar”. Até quatro, em pares.
+Sente e dirija. A carroça leva paletes, fardos e troncos; amarre a carga com corda.
+Animais
+Chegue agachado. O cervo ouve a corrida de longe. De noite lobos e tigres são mais ousados, mas têm medo do fogo.
+Com a faca se tira a pele da carcaça e depois se corta em pedaços. Não deixe por muito tempo: a carne estraga.
+Dê comida na mão: à vaca, ovelha e cabra, capim e grão; ao cavalo, maçãs e cenouras; ao lobo, carne. Os mansos dá para ordenhar, tosquiar, criar aos pares e montar com sela.
+Peixe se pega com vara ao amanhecer e ao entardecer, ou com lança e flecha.
+Horta
+Are a terra com a enxada, semeie e regue com balde. A chuva rega sozinha. No frio não cresce.
+As sementes aparecem quando você ara e ceifa capim, e são vendidas nas aldeias.
+O espantalho é bonito, mas uma cerca salva os canteiros das suas próprias corridas.
+Tempo e estações
+Um dia dura vinte minutos, uma estação sete dias. No inverno faz frio: são precisos fogo, comida quente, casaco e telhado.
+Molhado você esfria mais rápido. No deserto bebe mais; um chapéu ajuda.
+Deite numa cama à noite e acorde de manhã. É lá também que você acorda se morrer.
+Aldeias
+Traga troncos, tábuas ou pedra e deixe perto da aldeia: os moradores usam para uma casa fora da fila. Com casas livres a gente chega mais rápido. Casa construída por você não conta: eles fazem as deles.
+Os moradores constroem, negociam e aprendem. Ajude: os pedidos são pagos e a aldeia cresce mais rápido.
+Mostre na mão o que eles não sabem fazer, como tijolo, vidro, ferro, leme de roda, e ensine. Eles também aprendem olhando quando você constrói perto.
+Se bater num morador, ele se lembra. Quando você não olha, ele ou a família cortam uma parede, quebram a alvenaria ou furam o costado. Pegue no flagra, alcance e faça as pazes com comida ou moedas.
+As aldeias se visitam, brigam por floresta e pedra e se atacam. Dá para defender qualquer lado. Quem vence domina os vizinhos.
+Uma aldeia grande vira cidade quando você domina vários ofícios: os moradores não sabem nada antes de você.
+Vão nas forquetas de um bote. Um par, um remador.
+Três conchas dão cal, seis viram um colar.
+Os moradores aceitam com gosto na troca.
+Pende entre duas vigas sob o convés, entre postes ou árvores.
+Para carga, até 240 kg. Amarra-se ao convés com corda.
+Para ferramentas e equipamento, até 180 kg.
+Para comida e resina, até 160 kg.
+Segura até 14 toneladas. Vai na amurada, melhor perto da proa.
+De carvalho com peso de pedra, segura até 24 toneladas.
+Vai no convés junto à amurada, tira o bote da água.
+Arrasta com corda troncos, rochas e botes.
+Leva gente e carga. Dá para aumentar a altura.
+Vai no vão de uma parede.
+Passa por cima de um fosso ou riacho. Alonga-se com tábuas.
+Precisa de duas torres e cordas entre elas.
+Cozinha para navio. O cozinheiro usa a comida dos fardos.
+Cozinha para navio, a que menos gasta lenha.
+Cabo, lenha, escora. Esfregando na lenha se faz fogo.
+Para machado, lareira e alvenaria. Também serve para bater cunhas.
+Afiado. Dá faísca com pirita e serve para cortar uma carcaça.
+Bata com sílex e saltam faíscas.
+Dá corda, palha e papel. Pega fogo bem.
+Une ferramentas, máquinas e cordame.
+Cola, veda botes, queima na tocha.
+Prego de madeira: prende tronco em tronco e tábua na parede. Duas cunhas e um martelo racham um tronco em tábuas.
+Molde tijolos, louça e telhas e queime no fogo.
+Queima mais quente que a lenha. Vem da lenha num forno fechado.
+O combustível mais quente: com ele se derrete ferro.
+Argamassa para uma alvenaria firme.
+Lareira de pedras: queima mais tempo e é mais segura perto de madeira.
+Vai sobre o fogo: seis pedaços de uma vez.
+Caldeirão sobre o fogo: sopas, mingaus, geleia, chá.
+Aviva o fogo: mais calor.
+Para levar água, ordenhar e tirar água do porão.
+Quatro goles de água com você.
+Com ele aparecem no mapa as aldeias próximas onde você ainda não esteve.
+Se estiver com você, a agulha aparece junto ao relógio.
+Páginas em branco: escreva o que quiser.
+Para olhar longe.
+Vai num cavalo ou camelo manso.
+Transforma uma construção em navio ou carroça.
+Pega o vento. Ponha alto e perto do meio.
+São precisas quatro, uma em cada canto.
+Pende de uma verga, viga ou poste. Cada roldana da cadeia soma força.
+Engancha a carga. Pende de uma roldana.
+Empilhe a carga nele e levante com o guindaste.
+Saco para carga.
+Fecha a escotilha do porão.
+Ponha os trechos um após o outro até a água, a quilha em cima.
+Plataforma no mastro: dá para ver longe.
+Pegue na mão e prepare a tinta.
+Recolhe água e tira tinta.
+Tapa rápido um rombo.
+Pende da amurada: por ela se sobe da água.
+Vai na popa. Ligue-o ao leme de roda.
+A espinha do navio. Ponha perto da água.
+Vai na quilha e segura o casco.
+Vai na quilha. Bem na proa vira gurupés.
+Enfeita a proa.
+Carrega-se com pólvora e pedra.
+Aponte para o vão e encaixe: a moldura toma a forma dele.
+Aponte para um vão de pelo menos um metro e meio de altura.
+Fecham um vão de qualquer forma.
+Pregue as peças: aguentam quatro vezes mais.
+Ponha ração para o gado.
+A cada dois dias dá mel e cera.
+Dormir até de manhã e o lugar onde você acorda.
+Uma cama simples.
+Para forjar metal. Precisa de um martelo.
+Linha, tecido, roupa.
+Couro, defumados, salga, queijo.
+Farinha de grão.
+Com ela as coisas de madeira saem três vezes mais rápido, e as complicadas só nela.
+Cura feridas e doenças.
+Estanca o sangue.
+Aceitas nas aldeias.
+Para o mosquete e o canhão.
+Ilumina e espanta os lobos. Apaga na água.
+Ilumina por muito tempo e não teme a chuva.
+Ponha na parede e suba.
+Escreva o que quiser.
+Para paredes, balsas e escoras. No chão dá para cortar, lavrar e rachar.
+Piso, casco, móveis.
+Vigas e postes.
+Telhado leve. Pega fogo fácil.
+Telhado pesado: ponha mais vigas. Não queima.
+Pedra lavrada: parede reta e firme.
+Assenta-se um por um. Cerque o fogo e sai um forno.
+Argila com palha: barato, mas mais fraco que tijolo.
+Ponha no chão: puxa água de até 14 metros de fundo.
+Precisa dela para fritar ovos.
+Fica na horta.
+Segura qualquer navio. Vai na amurada.
+Reme ou empurre a balsa para a água.
+Lance na água e espere.
+Tudo o que restou.
+Agora o mundo é seu. As dicas ficam na aba “Como se faz”
+Tinta pronta. Pegue o pincel e molhe: dá para várias partes.
+Corta árvores e construções, lavra troncos.
+Tira rocha e minério, arranca tijolos.
+Cava a terra rápido.
+Ara a terra para semear.
+Bate cunhas e pregos, desmonta construções sem perdas.
+Tira peles, faz cunhas, tosquia ovelhas.
+Serra reto: boa para abrir janelas.
+É a que alcança mais longe. Boa contra lobos.
+Ceifa capim e faz a colheita.
+Estado: %d%%.
+Saciedade +%d%s.
+, água %+d
+Água +%d.
+Cru é perigoso: asse.
+Dura %s %s, agora %s.
+dia
+dias
+dias
+No fogo, a partir de %d°, vira: %s.
+Dá para semear.
+Plante na terra e cresce uma árvore.
+Calor %+d.
+Protege do calor.
+Queima %s.
+Vai servir para fabricar.
+Ponha onde for melhor.
+A tempestade trouxe conchas, pedras e gravetos para a praia
+esmagado por uma árvore
+A corda escapou: o feixe ficou para trás
+Não dá para levar o resto: pesado demais
+Primavera
+Verão
+Outono
+Inverno
+%s, dia %d, ano %d
+Machado de pedra
+Machado de cobre
+Machado de bronze
+Machado de ferro
+Machado de aço
+Picareta de pedra
+Picareta de cobre
+Picareta de bronze
+Picareta de ferro
+Picareta de aço
+Pá de pedra
+Pá de cobre
+Pá de bronze
+Pá de ferro
+Pá de aço
+Enxada de pedra
+Enxada de cobre
+Enxada de bronze
+Enxada de ferro
+Enxada de aço
+Martelo de pedra
+Martelo de cobre
+Martelo de bronze
+Martelo de ferro
+Martelo de aço
+Faca de pedra
+Faca de cobre
+Faca de bronze
+Faca de ferro
+Faca de aço
+Serra de cobre
+Serra de bronze
+Serra de ferro
+Serra de aço
+Lança de pedra
+Lança de cobre
+Lança de bronze
+Lança de ferro
+Lança de aço
+Foice de pedra
+Foice de cobre
+Foice de bronze
+Foice de ferro
+Foice de aço
+Idioma
+O idioma muda quando você fechar o jogo e abrir de novo

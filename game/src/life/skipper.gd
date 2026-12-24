@@ -1,0 +1,217 @@
+class_name Skipper
+extends Node
+## Чужое судно в море: торговец идёт своей дорогой и останавливается, если окликнуть; пират гонится, встаёт бортом и палит.
+
+const SPEED: Dictionary = {"trader": 3.4, "pirate": 5.0}
+
+var kind := "trader"
+var home: Seas
+var v: Vehicle
+var gone := false
+var men: Array[Person] = []
+var village: Dictionary = {}
+var _way := Vector3.FORWARD
+var _t := 0.0
+var _gun := 9.0
+var _wait := 0.0
+var _said := false
+var _close := 0.0
+var _life := 420.0
+
+
+func launch(at: Vector3, foe: Vehicle) -> void:
+	var to := (foe.global_position - at) * Vector3(1, 0, 1)
+	_way = to.normalized().rotated(Vector3.UP, 0.7 if kind == "trader" else 0.1)
+	var plan := "cutter" if foe._len < 14.0 else "ketch" if kind == "trader" or foe._len < 20.0 else "brig"
+	v = Shipwright.spawn(plan, Transform3D(Basis.looking_at(_way, Vector3.UP), at + Vector3(0, 0.1, 0)))
+	v.folk = "sea"
+	if kind == "pirate":
+		for p in v.parts:
+			if p.data.get("form", "") == "flag" or p.data.has("sail"):
+				if p.data.has("sail"):
+					p.data.sail.c = "4a4544"
+				else:
+					p.data.paint = "232124"
+			elif p.data.get("form", "") in ["skin", "cap"]:
+				p.data.paint = "3a322c" if p.data.form == "skin" else "8a3626"
+	var near := G.folk.around(at, 6)
+	var style: String = near[0].style if not near.is_empty() else "wood"
+	village = {"id": "sea%d" % (randi() & 0xffff), "p": at, "style": style, "name": Lang.t("Торговое судно") if kind == "trader" else Lang.t("Пираты"), "pop": 9, "done": ["fire", "house", "smith"], "plots": [], "knows": {"iron": true, "glass": true, "ship": true}, "rep": 12 if kind == "trader" else -60, "born": true, "work": 0.0, "last": G.sky.time, "queue": [], "fire": at, "seen": true, "stock": {}, "coins": 160 + randi() % 200, "quest": {}, "stock_day": -1, "a0": 0.0}
+	for i in 4:
+		var b := Deckhand.new()
+		b.ship = v
+		b.at = Mate.on_deck(v, Vector3([0.0, 0.8, -0.8, 0.5][i], 0, [0.36, 0.06, -0.10, -0.26][i] * v._len))
+		b.helm = i == 0
+		var q := Brain.spawn(village, i, "trader" if kind == "trader" else "hunter", at, b)
+		men.append(q)
+
+
+func _physics_process(dt: float) -> void:
+	if gone or not is_instance_valid(v):
+		gone = true
+		return
+	_life -= dt
+	var foe := Seas.mine()
+	var me: Vector3 = foe.global_position if foe else G.player.global_position
+	var to := (me - v.global_position) * Vector3(1, 0, 1)
+	var far := to.length()
+	if far > 330.0 or _life < 0.0 and far > 150.0:
+		_leave()
+		return
+	if v.sunk or v.lost or v.water > v._room * 0.75 or v.global_basis.y.y < 0.3:
+		_lost()
+		return
+	village.p = v.global_position
+	village.fire = v.global_position
+	var sp: float = SPEED[kind]
+	var way := _way
+	if kind == "trader":
+		if _wait > 0.0:
+			_wait -= dt
+			sp = 0.0
+		if far < 85.0 and not _said:
+			_said = true
+			G.say(Lang.t("Торговое судно. Посмотри на него и окликни: остановятся и поторгуют"), "ok")
+	else:
+		way = _hunt(foe, to, far, dt)
+		if far < 24.0:
+			sp = clampf(foe.linear_velocity.length() if foe else 0.0, 1.0, 4.5)
+	# Мель и берег впереди: отворачивает.
+	var ahead := v.global_position + way * (v._len * 0.5 + 26.0)
+	if G.world.height(ahead.x, ahead.z) > -3.5:
+		for a: float in [0.6, -0.6, 1.3, -1.3, 2.2]:
+			var w := way.rotated(Vector3.UP, a)
+			var p := v.global_position + w * (v._len * 0.5 + 26.0)
+			if G.world.height(p.x, p.z) < -3.5:
+				way = w
+				if kind == "trader":
+					_way = w
+				break
+	_steer(way, sp, dt)
+
+
+func _steer(way: Vector3, sp: float, dt: float) -> void:
+	var fw := (-v.global_basis.z * Vector3(1, 0, 1)).normalized()
+	var turn := clampf(fw.signed_angle_to(way, Vector3.UP), -1.0, 1.0)
+	if not G.terrain.loaded(v.global_position) or v.freeze:
+		# За краем подгруженного мира судно просто скользит по воде.
+		v.global_rotation.y += turn * 0.25 * dt
+		v.global_position += fw * sp * dt
+		return
+	v.moored = false
+	v.angular_velocity.y = lerpf(v.angular_velocity.y, turn * 0.34, dt * 1.5)
+	var want := fw * sp * (1.0 - 0.4 * absf(turn))
+	v.apply_central_force((want - v.linear_velocity * Vector3(1, 0, 1)) * v.mass * 0.7)
+
+
+## Пират: догоняет, встаёт бортом и бьёт залпами, вплотную тащит груз.
+func _hunt(foe: Vehicle, to: Vector3, far: float, dt: float) -> Vector3:
+	if foe == null:
+		return _way
+	var d := to.normalized()
+	var way := d
+	if far < 34.0:
+		# Параллельным курсом.
+		way = (-foe.global_basis.z * Vector3(1, 0, 1)).normalized()
+		way = (way + d * clampf((far - 20.0) * 0.05, -0.8, 0.8)).normalized()
+	_gun -= dt
+	if far < 60.0 and _gun < 0.0:
+		var side := v.global_basis.x
+		if absf(side.dot(d)) > 0.75:
+			_gun = 11.0
+			_volley(signf(side.dot(d)), foe, far)
+	if far < 15.0 + foe._wide * 0.5:
+		_close += dt
+		if _close > 14.0:
+			_rob(foe)
+	else:
+		_close = maxf(0.0, _close - dt)
+	return way
+
+
+func _volley(side: float, foe: Vehicle, far: float) -> void:
+	var y := 1.6
+	for p in v.parts:
+		if p.data.get("form", "") == "deck":
+			y = maxf(y, p.xf.origin.y + 0.5)
+	for i in 2 if v._len < 14.0 else 3:
+		var x := (i - 1) * v._len * 0.18
+		var from := v.global_transform * Vector3(side * (v._wide * 0.5 + 0.7), y, x)
+		var to := foe.global_position + foe.global_basis.z * G.rng.randf_range(-0.35, 0.35) * foe._len + Vector3(0, G.rng.randf_range(0.2, 2.4), 0)
+		var fly := far / 46.0
+		var vel := (to - from) / fly + Vector3(0, 4.9 * fly, 0) + foe.linear_velocity
+		vel += Vector3(G.rng.randf_range(-1, 1), G.rng.randf_range(-0.6, 0.6), G.rng.randf_range(-1, 1)) * 2.0
+		get_tree().create_timer(0.35 * i).timeout.connect(func() -> void:
+			if is_instance_valid(v):
+				Shot.fire(from, vel, "ball", 200.0, v)
+				G.snd.at("boom", from, 4.0)
+				Fx.dust(from, 2.2, Color("d8d4cc")))
+
+
+## Абордаж: утащили тюк и ушли.
+func _rob(foe: Vehicle) -> void:
+	var got := ""
+	for st: Dictionary in Hold.boxes(foe):
+		var load: Array = st.get("load", [])
+		if not load.is_empty():
+			got = Cargo.note(st)
+			st.load = []
+			break
+	G.say(Lang.t("Пираты перемахнули через борт и унесли груз: %s") % got if got != "" else Lang.t("Пираты обшарили трюм, ничего не нашли и отошли"), "bad")
+	kind = "trader"
+	_said = true
+	_wait = 0.0
+	_way = -(foe.global_position - v.global_position).normalized() * Vector3(1, 0, 1)
+	_life = 20.0
+
+
+## Окликнули: торговец ложится в дрейф и говорит с игроком.
+func talk() -> void:
+	_wait = 120.0
+	for q in men:
+		if is_instance_valid(q) and not q.dead:
+			G.hud.open("talk", q)
+			return
+
+
+func _lost() -> void:
+	if gone:
+		return
+	gone = true
+	G.say(Lang.t("Судно пиратов идёт ко дну! Собирай, что всплыло") if kind == "pirate" else Lang.t("Чужое судно тонет"), "ok" if kind == "pirate" else "bad")
+	for i in 3:
+		G.loose.drop(Seas.loot(), v.global_position + Vector3(G.rng.randf_range(-4, 4), 1.2, G.rng.randf_range(-4, 4)))
+	_men_off()
+
+
+func _leave() -> void:
+	gone = true
+	_men_off()
+	v.lost = true
+	v.queue_free()
+
+
+func _men_off() -> void:
+	for q in men:
+		if is_instance_valid(q) and q.brain:
+			q.brain.done = true
+			q.brain.ghost = true
+
+
+## Человек на чужой палубе.
+class Deckhand:
+	extends Brain
+	var ship: Vehicle
+	var at := Vector3.ZERO
+	var helm := false
+
+	func drive(q: Person, _dt: float) -> Array:
+		if not is_instance_valid(ship) or ship.lost:
+			done = true
+			return [Vector3.ZERO, 0.0]
+		q.global_position = ship.global_transform * at
+		q._yaw = ship.global_rotation.y
+		q.velocity = Vector3.ZERO
+		q.state = "work" if helm else "idle"
+		task = "helm" if helm else ""
+		return [Vector3.ZERO, 0.0]

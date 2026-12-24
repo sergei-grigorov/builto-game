@@ -15,8 +15,11 @@ struct Part {
     float bend = 1;  // сколько кг выдержит на пролёте 1 м
     float crush = 1; // сколько кг выдержит сверху
     float joint = 0; // сколько кг держит связь с соседом сбоку: клин, гвоздь, раствор
-    float extra = 0; // груз сверху: снег, вещи
+    float press = 1e6F; // сколько кг держит метр опоры под деталью
+    float extra = 0;    // груз сверху: снег, вещи
     bool grounded = false;
+    bool roof = false; // кровля: держится только на стропилах и стенах, не на соседнем куске кровли
+    bool pinned = false; // доска, прибитая к стене: висит на своих клиньях, соседнюю снизу не давит
 };
 
 struct Verdict {
@@ -52,6 +55,7 @@ private:
         int axis;
         std::vector<Link> links;
     };
+    void topple(const std::vector<std::int32_t>& held, std::vector<std::int32_t>& fall) const;
     static ChunkKey bucket(Vec3 p);
     std::unordered_map<std::int32_t, Node> parts_;
     std::unordered_map<ChunkKey, std::vector<std::int32_t>, KeyHash> grid_;

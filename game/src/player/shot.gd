@@ -55,6 +55,11 @@ func _physics_process(dt: float) -> void:
 				G.loose.drop({"id": "arrow", "n": 1}, q.global_position + Vector3(0, 0.6, 0))
 			queue_free()
 			return
+	for sb in G.folk.seas.beasts:
+		if is_instance_valid(sb) and sb.crossed(a, b):
+			sb.gored(dmg)
+			queue_free()
+			return
 	if h.is_empty():
 		var fish := G.fauna.fish_hit(a, b)
 		if fish and kind == "arrow":
@@ -70,7 +75,7 @@ func _physics_process(dt: float) -> void:
 		if c is Creature and h.position.y > (c as Creature).global_position.y + (c as Creature).height() * 0.95:
 			k = 1.6
 		if c is Player:
-			(c as Player).hurt(dmg, "подстрелили")
+			(c as Player).hurt(dmg, Lang.t("подстрелили"))
 		else:
 			c.hurt(dmg * k, a, who)
 		queue_free()

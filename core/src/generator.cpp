@@ -136,23 +136,108 @@ float material_span(Mat m) {
     }
 }
 
+Generator::Generator(std::uint32_t seed, int version) : seed_(seed), version_(version) {
+    if (version_ > 2) {
+        // Одна из рек проходит недалеко от начала мира.
+        angle_ = 6.28318F * hash01(3, 5, 7, seed_ + 80);
+        ca_ = std::cos(angle_);
+        sa_ = std::sin(angle_);
+        shift_a_ = 150.0F - stream(0, 0, 0);
+        shift_b_ = 900.0F - stream(0, 0, 1);
+    }
+}
+
+/// Реки третьего поколения - извилистые линии без концов: каждая пересекает сушу от моря до моря.
+/// Возвращает координату поперёк русел.
+float Generator::stream(float x, float z, int family) const {
+    const float a = x * ca_ + z * sa_, b = z * ca_ - x * sa_;
+    const float u = family == 0 ? a : b, v = family == 0 ? b : a;
+    const auto s = seed_ + 81U + static_cast<std::uint32_t>(family) * 3U;
+    return u + 520 * fbm2(v / 1500, u / 2800, 2, s) + 46 * noise2(v / 230, u / 460, s + 2);
+}
+
+/// Расстояние до ближайшего русла и его полуширина, м.
+float Generator::river_at(float x, float z, float& half) const {
+    float best = 1e9F;
+    half = 12;
+    for (int f = 0; f < 2; ++f) {
+        const float w = f == 0 ? 1700.0F : 2500.0F;
+        const float s = stream(x, z, f) + (f == 0 ? shift_a_ : shift_b_);
+        const float n = std::round(s / w);
+        float d = std::fabs(s - n * w);
+        if (d < 260) {
+            // Поперечная координата растянута на изгибах: приводим к настоящим метрам.
+            const float e = 6;
+            const float gx = (stream(x + e, z, f) - stream(x - e, z, f)) / (2 * e),
+                        gz = (stream(x, z + e, f) - stream(x, z - e, f)) / (2 * e);
+            d /= std::max(0.6F, std::sqrt(gx * gx + gz * gz));
+        }
+        const float hw = (f == 0 ? 11.0F : 8.5F) + 6.0F * noise2(x / 420, z / 420, seed_ + 88);
+        if (d - hw < best - half) {
+            best = d;
+            half = hw;
+        }
+    }
+    return best;
+}
+
+/// Суша и море третьего поколения: материки на несколько километров, между ними океаны, проливы,
+/// острова всех размеров и отмели.
+float Generator::land(float x, float z, float wx, float wz) const {
+    const float r = std::sqrt(x * x + z * z);
+    float c =
+        2.6F * fbm2(wx / 7600, wz / 7600, 5, seed_ + 3) - 0.14F + 0.75F * smooth(1700, 250, r);
+    // Архипелаги: крупные острова и мелкая россыпь, местами густо, местами пусто.
+    const float many = smooth(-0.15F, 0.40F, fbm2(x / 4100, z / 4100, 2, seed_ + 90));
+    const float big = fbm2(wx / 1250, wz / 1250, 3, seed_ + 91),
+                small = fbm2(wx / 330, wz / 330, 3, seed_ + 92);
+    const float isle =
+        std::max((big - 0.40F + 0.16F * many) * 1.5F, (small - 0.52F + 0.22F * many) * 0.8F);
+    c = std::max(c, std::min(isle, 0.30F));
+    // Проливы режут материки поперёк.
+    const float cut = std::fabs(fbm2(wx / 4300 + 31, wz / 4300, 2, seed_ + 93));
+    if (c > -0.30F)
+        c = lerp(c, -0.30F, smooth(0.030F, 0.010F, cut) * smooth(1200, 2200, r));
+    // Берег не по линейке: бухточки, мыски и мелкая рябь кромки.
+    const float near = smooth(0.14F, 0.02F, std::fabs(c));
+    if (near > 0)
+        c += near * (0.024F * noise2(x / 135, z / 135, seed_ + 96) +
+                     0.012F * noise2(x / 41, z / 41, seed_ + 97) +
+                     0.0045F * noise2(x / 14, z / 14, seed_ + 98));
+    return c;
+}
+
 Column Generator::column(float x, float z) const {
     Column c;
+    const bool wide = version_ > 2;
     const float wx = x + 60 * noise2(x / 310, z / 310, seed_ + 1),
                 wz = z + 60 * noise2(x / 310, z / 310, seed_ + 2);
     // Материк: у начала мира всегда суша.
     const float home = 0.30F * smooth(900, 150, std::sqrt(x * x + z * z));
-    const float cont = fbm2(wx / 1500, wz / 1500, 4, seed_ + 3) + 0.10F + home;
+    const float cont =
+        wide ? land(x, z, wx, wz) : fbm2(wx / 1500, wz / 1500, 4, seed_ + 3) + 0.10F + home;
     float h;
     if (cont < -0.12F)
         h = lerp(-38, -10, smooth(-0.60F, -0.12F, cont));
     else if (cont < 0.0F)
         h = lerp(-10, -1.6F, smooth(-0.12F, 0.0F, cont));
-    else if (cont < 0.05F)
+    else if (wide && cont < 0.11F) {
+        // Морской пляж: от воды песок поднимается полого, местами шире, местами уже.
+        const float back = 0.066F + 0.024F * noise2(x / 420, z / 420, seed_ + 99);
+        h = cont < 0.016F ? lerp(-1.6F, 0.12F, cont / 0.016F)
+            : cont < back ? lerp(0.12F, 1.35F, (cont - 0.016F) / (back - 0.016F))
+                          : lerp(1.35F, 3.3F, smooth(back, 0.11F, cont));
+    } else if (cont < 0.05F)
         h = lerp(-1.6F, 3.0F, smooth(0.0F, 0.05F, cont));
     else
-        h = 3.0F + 9.0F * smooth(0.05F, 0.55F, cont);
-    const float land = smooth(0.0F, 0.08F, cont);
+        h = wide ? 3.3F + 8.7F * smooth(0.11F, 0.55F, cont)
+                 : 3.0F + 9.0F * smooth(0.05F, 0.55F, cont);
+    if (wide && cont < -0.05F) {
+        // Отмели: песчаные банки посреди моря, судну с глубоким килем там не пройти.
+        const float bank = smooth(0.46F, 0.62F, noise2(wx / 480, wz / 480, seed_ + 94));
+        h = lerp(h, -2.0F - 1.2F * noise2(x / 60, z / 60, seed_ + 95), bank);
+    }
+    const float land = wide ? smooth(0.075F, 0.16F, cont) : smooth(0.0F, 0.08F, cont);
     // Климат.
     c.temp = std::clamp(1.5F * fbm2(x / 1300 + 40, z / 1300, 3, seed_ + 5) + 0.05F, -1.0F, 1.0F);
     c.moist = std::clamp(1.5F * fbm2(x / 1100, z / 1100 + 70, 3, seed_ + 6), -1.0F, 1.0F);
@@ -184,9 +269,21 @@ Column Generator::column(float x, float z) const {
     if (bog > 0)
         h = lerp(h, 0.55F + 0.9F * noise2(x / 13, z / 13, seed_ + 14), bog * 0.9F);
     // Реки прорезают сушу до уровня моря, поэтому по ним можно доплыть до океана.
-    const float rn = std::fabs(fbm2(wx / 760, wz / 760, 3, seed_ + 15));
     const bool soft = version_ > 1;
-    if (cont > -0.02F) {
+    if (wide) {
+        if (cont > -0.06F) {
+            float half = 0;
+            const float d = river_at(x, z, half);
+            const float valley = smooth(half + 105, half + 8, d);
+            const float low = std::min(h, 1.2F + 0.06F * h);
+            h = lerp(h, low, valley * (1 - 0.35F * mm));
+            c.river = smooth(half + 5, half - 4, d);
+            const float bed = -3.0F - 1.9F * smooth(half, half * 0.35F, d) -
+                              0.7F * noise2(x / 20, z / 20, seed_ + 16);
+            h = lerp(h, std::min(h, bed), c.river);
+        }
+    } else if (cont > -0.02F) {
+        const float rn = std::fabs(fbm2(wx / 760, wz / 760, 3, seed_ + 15));
         const float valley = soft ? smooth(0.19F, 0.045F, rn) : smooth(0.17F, 0.035F, rn);
         const float low = std::min(h, 1.2F + 0.06F * h);
         h = lerp(h, low, valley * (1 - 0.55F * mm));
@@ -214,7 +311,9 @@ Column Generator::column(float x, float z) const {
                     vz = (static_cast<float>(gz) + 0.25F + 0.5F * hash01(gx, gz, 3, seed_ + 18)) *
                          cell;
         const float d = std::sqrt((x - vx) * (x - vx) + (z - vz) * (z - vz));
-        if (vx * vx + vz * vz > 640000 && d < 230) {
+        float vh = 0;
+        // Вулкан не вырастает поперёк реки.
+        if (vx * vx + vz * vz > 640000 && d < 230 && (!wide || river_at(vx, vz, vh) - vh > 245)) {
             const float n = 10 * noise2(x / 26, z / 26, seed_ + 19);
             const float cone = 92 * std::pow(clamp01(1 - (d + n) / 230), 1.35F);
             const float base = std::max(h, 1.0F);
@@ -246,7 +345,7 @@ Column Generator::column(float x, float z) const {
     else if (t > 0.26F)
         c.biome = c.moist > 0.10F ? B_JUNGLE : B_SAVANNA;
     else
-        c.biome = c.moist > 0.06F ? B_FOREST : B_MEADOW;
+        c.biome = c.moist > (wide ? -0.10F : 0.06F) ? B_FOREST : B_MEADOW;
     c.temp = t;
     c.table = std::max(0.0F, h * 0.55F - 3.0F - (c.biome == B_DESERT ? 7.0F : 0.0F));
     if (h - c.table < 3.5F)
@@ -426,8 +525,65 @@ enum Kind : std::int32_t {
     K_STACK,
     K_SEAGRASS,
     K_REEF,
-    K_STARFISH
+    K_STARFISH,
+    K_PONDWEED,
+    K_LILY
 };
+
+std::vector<Scatter> Generator::groves(std::int32_t cx, std::int32_t cz, float size) const {
+    std::vector<Scatter> out;
+    const int n = static_cast<int>(size / 25.6F);
+    const float step = size / static_cast<float>(n);
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const std::int32_t gx = cx * n + i, gz = cz * n + j;
+            auto r = [&](int k) { return hash01(gx, gz, 200 + k, seed_ + 65); };
+            const float x = (static_cast<float>(gx) + 0.15F + 0.7F * r(0)) * step;
+            const float z = (static_cast<float>(gz) + 0.15F + 0.7F * r(1)) * step;
+            const Column c = column(x, z);
+            if (c.height < 0.8F || c.river > 0.2F || c.lava > -900)
+                continue;
+            const float grove = noise2(x / 38, z / 38, seed_ + 62);
+            float p = 0;
+            std::int32_t k = 0;
+            switch (c.biome) {
+            case B_FOREST:
+                p = grove > -0.15F ? 0.95F : 0.40F;
+                k = r(2) < 0.22F ? 1 : 0;
+                break;
+            case B_TAIGA:
+                p = grove > -0.25F ? 0.95F : 0.40F;
+                k = 1;
+                break;
+            case B_JUNGLE:
+                p = 0.85F;
+                k = 2;
+                break;
+            case B_MEADOW:
+                p = version_ > 2 ? (grove > 0.0F ? 0.75F : 0.22F) : grove > 0.30F ? 0.60F : 0.05F;
+                k = grove > (version_ > 2 ? 0.0F : 0.30F) ? 0 : 3;
+                break;
+            case B_SAVANNA:
+            case B_SWAMP:
+                p = 0.22F;
+                k = 3;
+                break;
+            case B_TUNDRA:
+                p = grove > 0.25F ? 0.35F : 0.0F;
+                k = 1;
+                break;
+            case B_MOUNTAIN:
+                p = c.height < 75 && std::fabs(height(x + 4, z) - c.height) < 3.0F ? 0.30F : 0.0F;
+                k = 1;
+                break;
+            default:
+                break;
+            }
+            if (r(3) < p)
+                out.push_back({x, c.height, z, 0.85F + 0.4F * r(4), 6.28318F * r(5), r(6), k, 1U});
+        }
+    return out;
+}
 
 std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float size) const {
     std::vector<Scatter> out;
@@ -475,9 +631,16 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                 const bool fresh = c.river > 0.05F, warm = c.temp > 0.10F && !fresh;
                 const float weed = smooth(-0.05F, 0.30F, patch),
                             reef = warm ? smooth(0.0F, -0.30F, patch) : 0.0F;
+                // В реке дно заросшее почти сплошь, у поверхности в тихих местах - кувшинки.
+                const bool calm =
+                    fresh && deep < 3.2F && noise2(x / 19, z / 19, seed_ + 64) > 0.18F;
                 if (deep < 26)
-                    pick({{0.05F + 0.40F * weed * smooth(0.6F, 1.4F, deep), K_SEAGRASS},
-                          {deep > 2.0F && !fresh ? 0.03F + 0.26F * weed : 0.0F, K_KELP},
+                    pick({{calm ? 0.20F : 0.0F, K_LILY},
+                          {fresh ? 0.26F + 0.26F * weed
+                                 : 0.10F + 0.42F * weed * smooth(0.6F, 1.4F, deep),
+                           K_SEAGRASS},
+                          {fresh && deep > 1.3F ? 0.10F + 0.22F * weed : 0.0F, K_PONDWEED},
+                          {deep > 2.0F && !fresh ? 0.05F + 0.28F * weed : 0.0F, K_KELP},
                           {deep > 1.2F ? 0.24F * reef : 0.0F, K_REEF},
                           {deep > 1.2F ? 0.20F * reef : 0.0F, K_CORAL},
                           {0.045F, K_ROCK},
@@ -487,6 +650,19 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {fresh ? 0.0F : 0.030F, K_STARFISH}});
                 if (k == K_KELP)
                     s *= std::clamp(deep / 3.2F, 0.75F, 2.1F);
+                if (k == K_PONDWEED)
+                    s *= std::clamp((deep - 0.25F) / 1.9F, 0.55F, 1.7F);
+            } else if (version_ > 2 && (c.height < 0.5F || beach(x, z, c) > 0.5F)) {
+                // Пляж: прибой наносит ракушки, гальку, кремень и палки. У самой воды густо, выше
+                // реже.
+                const bool fresh = c.river > 0.05F;
+                const float wrack = smooth(1.0F, 0.15F, c.height), line = 0.7F + 0.6F * r(9);
+                pick({{fresh && c.height < 0.5F ? 0.09F : 0.0F, K_REED},
+                      {(fresh ? 0.03F : 0.045F + 0.13F * wrack) * line, K_SHELL},
+                      {(0.045F + 0.10F * wrack) * line, K_PEBBLE},
+                      {(0.020F + 0.035F * wrack) * line, K_FLINT},
+                      {(0.035F + 0.065F * wrack) * line, K_STICK},
+                      {c.temp > 0.15F && c.height > 0.7F ? 0.035F : 0.0F, K_PALM}});
             } else if (c.height < 0.5F ||
                        (version_ > 1 && c.biome != B_BEACH && beach(x, z, c) > 0.5F)) {
                 pick({{c.biome == B_BEACH ? 0.0F
@@ -506,7 +682,10 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {0.02F, K_FLINT}});
                     break;
                 case B_MEADOW: {
-                    const float t = grove > 0.30F ? 0.10F : 0.006F;
+                    // На равнинах рощи и перелески, между ними поляны.
+                    const float t = version_ > 2    ? (grove > 0.0F ? 0.13F : 0.022F)
+                                    : grove > 0.30F ? 0.10F
+                                                    : 0.006F;
                     pick({{t * 0.6F, K_OAK},
                           {t * 0.3F, K_BIRCH},
                           {t * 0.12F, K_APPLE},
@@ -630,6 +809,18 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
             if (k == K_ROCK || k == K_ROCK_BIG)
                 s *= 0.6F + 0.9F * q;
             out.push_back({x, c.height, z, s, 6.28318F * r(5), r(6), k, h | 1U});
+            if (k == K_SEAGRASS || k == K_PONDWEED) {
+                // Трава на дне растёт куртинами, а не по кустику.
+                const int extra = 1 + static_cast<int>(r(7) * (c.river > 0.05F ? 2.99F : 1.99F));
+                for (int e = 0; e < extra; ++e) {
+                    const float a = 6.28318F * r(10 + e), d = 0.35F + 0.75F * r(14 + e);
+                    const float ex = x + d * std::cos(a), ez = z + d * std::sin(a);
+                    out.push_back({ex, height(ex, ez), ez, s * (0.55F + 0.45F * r(18 + e)),
+                                   6.28318F * r(22 + e), r(26 + e),
+                                   e == 1 ? static_cast<std::int32_t>(K_SEAGRASS) : k,
+                                   hash3(gx, gz, 30 + e, seed_ + 60) | 1U});
+                }
+            }
             if (version_ > 1 && k == K_PALM) {
                 // У подножия пальмы - кустики и камень.
                 const int extra = 1 + static_cast<int>(r(7) * 2.99F);

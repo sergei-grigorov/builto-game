@@ -52,14 +52,14 @@ func _run() -> void:
 		vp.add_child(root_n)
 		var d: Dictionary = Items.get_def(id)
 		var mn: String = d.get("m", id)
-		if G.mesh(mn) == null:
+		if not Props.has(id) and G.mesh(mn) == null:
 			print("нет модели ", id, " ", mn)
 			root_n.free()
 			continue
 		var mi: MeshInstance3D = G.item_model({"id": id, "n": 1}, root_n) if id != "flame" else G.model("flame", root_n)
 		var kind: String = d.get("tool", {}).get("kind", "")
 		var b := Basis.from_euler(Vector3(0, 0.62, 0))
-		if kind in ["axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "sickle", "spear", "paddle", "rod"] or id == "torch":
+		if kind in ["axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "sickle", "spear", "paddle", "rod"] or id in ["torch", "brush", "brand"]:
 			b = Basis(Vector3(0, 0, 1), -0.72) * Basis(Vector3.UP, 1.25)
 		elif kind in ["gun", "bow"]:
 			b = Basis(Vector3(0, 0, 1), 0.6) * Basis(Vector3.UP, 1.35)
@@ -97,6 +97,14 @@ func _run() -> void:
 			if q:
 				q.resize(66, 66, Image.INTERPOLATE_LANCZOS)
 				im.blend_rect(q, Rect2i(0, 0, 66, 66), Vector2i(58, 58))
+		if id == "beads":
+			# Низка: ракушки дугой на нитке.
+			var one := im.duplicate() as Image
+			one.resize(34, 34, Image.INTERPOLATE_LANCZOS)
+			im.fill(Color(0, 0, 0, 0))
+			for i in 7:
+				var bend := PI * (0.02 + 0.96 * i / 6.0)
+				im.blend_rect(one, Rect2i(0, 0, 34, 34), Vector2i(int(47 + cos(bend) * 44), int(26 + sin(bend) * 62)))
 		im.save_png("res://assets/icons/%s.png" % id)
 		sheet.append(im)
 		root_n.free()

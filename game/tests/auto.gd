@@ -87,12 +87,12 @@ func hold(id: String, n := 1) -> void:
 
 func aim(p: Vector3) -> void:
 	await get_tree().physics_frame
-	var d := p - (P.global_position + Vector3(0, P._eye, 0))
-	P.yaw = atan2(-d.x, -d.z)
-	P.pitch = asin(clampf(d.normalized().y, -1, 1))
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await sec(0.12)
+	# Игрок мог ещё падать после переноса: наводим дважды.
+	for i in 2:
+		var d := p - (P.global_position + Vector3(0, P._eye, 0))
+		P.yaw = atan2(-d.x, -d.z)
+		P.pitch = asin(clampf(d.normalized().y, -1, 1))
+		await sec(0.35 if i == 0 else 0.12)
 
 
 func put(p: Vector3) -> void:
@@ -112,7 +112,7 @@ func names() -> String:
 
 func has_act(n: String) -> int:
 	for i in P.acts.list.size():
-		if (P.acts.list[i].n as String).begins_with(n):
+		if (P.acts.list[i].n as String).begins_with(Lang.t(n)):
 			return i
 	return -1
 

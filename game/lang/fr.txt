@@ -1,0 +1,2380 @@
+Un monde où tout se fait à la main
+Continuer : 
+Mes mondes
+Nouveau monde
+Réglages
+Retour
+Quitter
+%s\njour %d, graine %d
+Supprimer
+Sûr ?
+Nom
+Vallée Paisible
+Nouveau Rivage
+Terre Lointaine
+Collines Vertes
+Vieille Forêt
+Premier Jour
+Graine : un nombre ou un mot. Vide : monde au hasard
+au hasard
+Commencer
+Monde
+droits
+tournés
+en croix
+arcs
+en corde
+panneau sculpté
+le long du bord
+courbe
+garde-corps
+fenêtre
+mur plein
+Le balcon se fixe aux poutres : vise le bord près du pont ou une poutre transversale
+Ici l'étrave tient les bords : le balcon va entre les couples
+Il y a déjà un balcon ici
+Balcon au niveau du pont, garde-corps : %s
+Suite de la galerie : travée de %s m
+Le garde-corps va sur le pont ou sur le bord
+Ici le garde-corps ne tient sur rien
+Il y a déjà un garde-corps ici
+Garde-corps le long du bord, %s
+Garde-corps en travers du pont. Le passage reste là où tu regardes
+Une porte ne passe pas entre les couples
+Il y a déjà une porte ici
+Il manque : %s
+Garde-corps : %s
+Avancée %s m
+Forme : %s
+Garde-corps
+Balcon
+Fermer
+Ouvrir
+\nCette travée : %s
+Travée : %s
+Tout fermer avec des fenêtres
+Changer le garde-corps
+Ouvrir une porte
+Porte plus loin
+Ça grince : trop lourd. Mets un support
+Vise le mât : un rondin dressé
+La place est prise
+Écarte-toi un peu
+Rien pour le soutenir
+Vise une ouverture dans le mur
+Approche-toi de l'ouverture
+L'ouverture n'est pas fermée : il lui faut un bord de tous les côtés
+Trop étroit : coupe plus large
+Une porte demande une ouverture de plus d'un mètre et demi
+Pose d'abord une perche sur les tréteaux
+Tréteau. Mets-en un autre en face et pose une perche dessus
+Aligné avec le premier : %s m
+Les tréteaux vont au sol ou sur un plancher
+Perche sur deux tréteaux
+Perche du tréteau au sol
+N'atteint pas le second tréteau : il faut %s m de long
+La perche est déjà posée
+Bâtons nécessaires : %d
+Ossature : les branches iront dessus
+Repose sur l'ossature
+Pas de bâtons sous la branche : elle va s'enfoncer
+Ce côté est déjà couvert
+La branche s'est enfoncée : pose d'abord des bâtons sur la perche
+vide
+%s%s, %d kg
+ et plus
+Nourriture
+Matériaux
+Outils et équipement
+Ranger : %s
+Rangé : %d. %s
+Plus de place : la limite est de %d kg
+Tout prendre
+Le sac est plein, le reste est resté dans la cargaison
+Charger
+Ça ne rentre pas : limite de %d kg et %d sortes d'objets
+Décharger
+Ramasser
+Peut s'attacher à un pont ou à un plancher
+Cordes nécessaires : %d
+brûlé par le feu
+Le feu s'est étouffé : laisse une fente pour l'air
+Le bois près du feu se consume : éloigne le feu de camp ou entoure-le de pierres
+Brûlé
+Prêt : 
+Prêt dans le chaudron : 
+Le navire brûle ! Arrose-le
+Le bâtiment brûle ! Arrose-le
+frappé par la foudre
+Le nid-de-pie va sur un grand mât
+Plateforme autour du mât : on voit loin
+Au-dessus des haubans : les enfléchures mènent à la plateforme
+Il y a déjà un beaupré
+Trop long : le beaupré fait moins de la moitié de la quille
+Beaupré. Un étai le relie au mât, l'étai porte un foc, et dessous une autre vergue
+Il y a déjà une figure de proue
+Figure de proue sur l'étrave
+Section de cale. Pose la suivante à la suite, en descendant vers l'eau
+Plus loin le fond plonge : trop raide
+Trop raide pour une cale
+Continue la cale, pente %d°
+. Profondeur %s m, un navire jusqu'à %d m flottera
+Il y a déjà une section ici
+\nLa coque est sale à %d%%, la vitesse baisse de %d%%
+. Se nettoie au sec, sur la cale
+Gratter la coque
+La coque est propre : le navire reprend toute sa vitesse
+La cuisine de bord va sur le pont ou un plancher
+Fourneau pour l'équipage : le cuisinier prend la nourriture en cale, et le repas se prend ici
+%s\n%s, bois pour %d fournées
+Bols prêts : %d
+Pas de repas prêt
+Mettre du bois
+Cuisiner
+La cuisine est pleine
+Il faut du bois ou du charbon
+Prendre le repas
+Il faut une hache ou un couteau
+Faire une quille
+%s m, avec étrave et étambot
+Faire un couple
+largeur %s, hauteur %s m
+Faire un mât
+%s m
+Faire une section de cale
+3 m de glissière, pose-les bout à bout jusqu'à l'eau
+Lier une palette
+jusqu'à %d kg de charge
+Faire une vergue
+Clouer une palette
+Lier un tréteau
+hauteur %s m
+Fibres nécessaires : %d
+Lier un bossoir
+va sur le pont près du bord
+Il faut 3 cordes dans le sac
+Lier une barre à roue
+va n'importe où sur le pont
+Il faut 2 cordes : dans le sac ou dans le tas
+Pierres manquantes : %d
+canot
+Poulie. Accroche un crochet ou tends une corde vers une autre poulie
+Poulie avec crochet. Tends une corde de la poulie au pont ou à un poteau : c'est là qu'on tire
+Palan : %d %s, jusqu'à %d kg
+poulie
+poulies
+poulies
+\nAu crochet : %s, %d kg. Corde %s m
+\nCorde %s m
+Rien à tirer : tends une corde de la poulie au pont
+Lourd : %d kg, et les poulies tirent %d. Ajoute une poulie
+canot
+caillebotis
+Accrocher un crochet
+Enlever la poulie
+Décrocher
+Accrocher : 
+Descendre
+Vergue à gauche
+Vergue à droite
+Enlever le crochet
+Poulie : vise une vergue, une poutre ou un poteau
+Poulie sur : 
+Accrocher une poulie
+Plateforme élévatrice
+Herse
+Pont-levis
+Pylône de téléphérique
+Cabestan
+Ancre de pierre
+Ancre de bois
+Ancre de fer
+Bossoir
+Va sur un endroit plat
+C'est pour la terre : sur un navire, on lève avec une vergue et des poulies
+Lève les gens et la charge. On peut ensuite la rehausser
+Mets-la dans l'ouverture d'un mur : la grille monte et descend
+Le pont tombe là où tu regardes. On peut le rallonger
+Pose deux pylônes et tends une corde entre eux
+Tire à la corde un rondin, un rocher ou un canot
+Va sur le pont près du bord : sort le canot de l'eau, lève les bras et le pose sur le pont
+Pend d'une poutre près du bord, plutôt vers la proue. À l'ordre, elle descend au fond sur une corde
+%s : sa place est au bord d'un navire
+Borde d'abord le flanc
+Pose d'abord le pont
+Quelqu'un est sous la herse
+Le canot est à l'eau. L'échelle y descend
+\nHauteur %d m
+Monter
+Descendre
+Rehausser de 2 m
+Lever la herse
+Baisser la herse
+\nLongueur %d m
+Lever le pont
+Baisser le pont
+Rallonger d'un mètre
+\nCorde lâchée : %d m
+\nRetient le navire
+\nTrop légère pour ce navire : au vent il dérivera, il faut une autre ancre
+Lever l'ancre
+Jeter l'ancre
+Stop
+Il faut : 
+\nPose le second pylône à %d m au plus
+\nL'autre pylône est à %d m
+Tendre la corde
+La corde traverserait une colline : pose les pylônes plus haut
+Le téléphérique est prêt. Monte dans la cabine ou mets-y une charge
+En route
+Envoyer la cabine
+Appeler la cabine
+\nLa corde est accrochée, %d m jusqu'à la charge
+Tourner le cabestan
+\nRien à tirer à moins de 30 mètres
+Navire
+Accrocher à : %s, %d m
+\nAmène un canot au bord et accroche-le au bossoir
+Accrocher le canot
+Le canot est sur le pont
+Canot au bossoir : levé à %d%%
+Hisser à bord
+Mettre à l'eau
+Position : auto
+À plat
+Sur chant
+Debout
+Debout, de côté
+Selon la pente
+Rangée suivante
+Suivre la rangée
+Suivre dans la longueur
+En long
+En travers
+Coupé sur mesure
+Ajusté
+Foyer
+un cercle de pierres autour du feu
+Petit poêle
+bas, à cheminée courte. Cuit et chauffe un coin
+Cuisinière à plaque
+quatre places sur la plaque, la cheminée passe par le toit
+Grand four
+avec couchette : en haut on dort au chaud, garde la chaleur jusqu'au matin
+Haut fourneau
+la plus forte chaleur : minerai et acier
+Four
+%s dans l'ouverture : fermera les bords tout seul
+%s. Contre le mur seulement si tu ouvres un passage de %s × %s m
+L'ouverture est étroite : il faut au moins %s m
+L'ouverture est basse : ouvre jusqu'à %s m
+Retire d'abord ce que tu as coupé
+Herbe, feuilles et fleurs
+paille
+ocre
+ocre foncé
+olive clair
+olive
+olive foncé
+roux
+orange roux
+minium
+Cendre et charbon
+gris clair
+gris
+gris foncé
+noir
+Terre, argile et vase
+argile
+brun
+brun noir
+gris terre
+Chaux
+blanc
+planche de pont
+finition
+support
+balustre
+main courante
+pied de garde-corps
+arc
+corde
+sculpture
+bordure
+couvercle
+planche de porte
+charnières
+planche
+poutre
+planche de mur
+verre
+cadre de fenêtre
+frise
+corniche
+planche de toit
+toile
+Pas de peinture sur le pinceau : prépares-en
+%s\nPeinture : %s, assez pour %d
+Plus de peinture sur le pinceau
+partie
+\nTu regardes la partie : %s
+Peindre : %s
+Toutes pareilles, %d
+Peindre
+Tout peindre
+Peindre la rangée
+Peindre autour
+Drisse
+Bras
+Écoute
+Hauban
+Drosse de gouvernail
+Corde
+Corde de levage
+Étai
+ : pas encore de voile
+ : voile hissée à %d%%
+ : vergue tournée de %d°
+ : bôme écartée de %d°
+ : tient le mât
+ : tendu jusqu'au mât. Attache un foc, toile : %d
+. Foc de %s m², hissé à %d%%
+ en tiges de fer
+ : attache la toile, %d
+. Il faut une drisse : une corde de %s au pont
+milieu de vergue
+pied de bôme
+. Il manque %s : une corde du bout au pont
+un bras
+une écoute
+, voile de %s m²
+Hisser la voile
+Amener la voile
+Border
+Choquer
+Régler l'écoute
+Attacher
+Toile nécessaire : %d
+Hisser le foc
+Amener le foc
+Ramener
+gauche
+droite
+Bras 
+Détacher
+La voile ne tient pas : il faut un mât plus haut
+Enlever la voile
+Enlever
+Casser
+Peindre la voile
+Trop peu de peinture : une voile en demande pour au moins 4 parties
+Les deux bouts doivent être sur la même construction
+L'autre bout doit aller sur une autre pièce
+Trop loin pour une corde
+Haubans, côté %s
+tribord
+bâbord
+Gréement dormant
+déjà
+Deuxième étai
+Troisième étai
+ vers le beaupré
+ vers le mât avant
+Foc
+Deuxième foc
+Clinfoc
+Voile d'étai
+Deuxième voile d'étai
+Voiles
+d'abord %s
+basse
+deuxième
+troisième
+quatrième
+Vergue %s
+Vergues et voiles
+Voile, vergue %s
+d'abord la vergue
+Bôme d'artimon
+Brigantine
+d'abord la bôme
+Gréement courant
+Nid-de-pie : plateforme sur le mât
+Autres
+Flamme en tête de mât
+Pavillon à la poupe
+Déjà posé
+il manque : %s, il en faut %d
+la vergue basse
+la deuxième vergue
+la troisième vergue
+la quatrième vergue
+la bôme
+Drisse : 
+Écoute de la bôme
+Bras : %s, %s
+Les bancs de nage vont dans un canot. La forme « canot » se choisit sur la quille
+Les bancs sont trop serrés
+Pas de place pour un banc ici
+Le banc repose sur les couples : mets-en des deux côtés
+Banc de nage : siège en travers du canot, il tient les bords
+Les tolets vont sur un canot
+D'abord un banc pour le rameur
+Tous les bancs ont déjà des tolets
+Les tolets demandent un bord
+Tolets pour les deux bords, dans un rondin court
+Les avirons vont dans les tolets
+Tous les tolets sont pris
+Une paire d'avirons
+Étai : si tu l'enlèves, le navire ira à l'eau
+Étai : retient le navire, il y en a %d
+Glissière de la cale. Étais restants : %d
+Plus d'étais : le navire va à l'eau. Écarte-toi !
+Quille de %s m : un tel navire ne part que d'une cale. Pose des sections sous la quille jusqu'à l'eau : elles se font d'un tas de 3 rondins
+La construction est trop grande : elle s'est liée à quelque chose à côté
+Prêt : va à la barre
+La drosse est rompue : le navire n'obéit plus
+Le canot est fixé sur le pont. Le même crochet l'enlève
+à l'est
+au sud-est
+au sud
+au sud-ouest
+à l'ouest
+au nord-ouest
+au nord
+au nord-est
+Le navire est prêt, mais l'eau est loin
+ : %d m %s
+. On peut glisser à partir de %d m
+Le chemin vers l'eau est barré : enlève arbres et bâtiments %s, l'eau est à %d m
+Le navire va à l'eau
+Le navire est sur la cale. Répare-le et relance-le
+Le navire est retourné
+pas de gouvernail
+la drosse n'est pas reliée
+Oh hisse ! Le navire monte sur la cale
+Une voie d'eau ! Écope au seau et bouche le trou
+L'eau a enfoncé une planche sans couple derrière
+Le vent a brisé le mât : les haubans le tiennent, des cordes du sommet aux bords
+Le mât grince. Amène la voile ou tends des haubans vers les bords
+Dételer
+Atteler : %s
+Il faut deux cordes pour l'attelage
+Nous sommes sortis du haut-fond !
+Haut-fond ! %s m sous la quille. Vire vers le large
+Échoués. Plonge et creuse sous la quille à la pelle : le navire flottera seul
+Une vague a arraché une planche : cloue le bordage
+Le navire a coulé. Il restera ici
+Un trou ! Ferme-le d'une planche ou écope
+tu t'es écrasé
+La roue tourne dans le vide : %s
+Aux avirons. Levier en avant pour ramer, sur les côtés pour tourner
+Personne ne tire la charrette : attelle un cheval ou une vache
+Pas de voile : tu peux pagayer
+Lancer
+Se lever
+Ramer
+Mouiller l'ancre
+Vitesse normale
+Long voyage
+%d km/h
+, vent 
+arrière
+debout
+de travers
+. Eau en cale : %d%%
+Le mur craque : encore un rondin et il tombe
+Le mur penche, écarte-toi !
+pierres
+bâtons
+planches
+rondins
+Faire un puits
+coffrage avec treuil au-dessus du trou
+Il manque : 
+Bordage
+Sabord
+Planche décorative
+Pont
+Cloison
+Cloison avec porte
+Vaigrage
+Plat-bord
+Poutre transversale
+Poutre le long du bord
+Poteau
+Banc de nage
+Tolets
+selon la taille
+marchand, plein
+rapide, fin
+flûte, en poire
+canot
+Le couple va sur la quille
+Planches nécessaires : %d
+Il manque %d
+À l'intérieur, on borde entre les couples
+L'intérieur est déjà bordé ici
+Il y a déjà une planche décorative ici
+Le plat-bord repose sur les couples : ajoutes-en
+Ce bord a déjà un plat-bord
+Bois courbé en haut du bord, de la poupe à la proue
+Le sabord va entre les couples
+Un sabord ne passe pas entre les couples
+Trop haut : le sabord se coupe sous le bord
+Il y a déjà un sabord ici
+Sabord dans le bord. Fermé il est étanche ; ouvert près de l'eau, non
+La cloison va sur un couple : vise-le
+Pas de place pour une cloison ici
+Une porte demande deux mètres de haut, ici il y en a %s
+Il y a déjà une cloison ici
+Trop étroit pour une porte
+Cloison : divise la cale en compartiments
+Cloison avec porte : fermée, elle retient l'eau
+Les poutres se fixent aux couples
+Les tolets se taillent dans un rondin court
+La poutre ne tient pas au-dessus du bord
+En travers, %s m au-dessus de la quille. Le pont ira sur les poutres
+En long, seulement entre deux couples
+Le long du bord : résiste aux chocs et à la pression de l'eau
+Poteau sur un couple, tous les demi-mètres
+Poteau de superstructure : traverse le pont jusqu'au couple, %s m au-dessus du pont
+Poteau de superstructure : encastré dans le pont au-dessus du couple, hauteur %s m
+Il y a déjà un poteau ici
+Trop court : il faut %s m, tu as %s
+Trop étroit
+Il y a déjà une poutre ici
+Peut se jeter sur un couple
+Quelque chose pend déjà ici
+Échelle le long du bord : pour remonter de l'eau
+Jeter une corde : on peut y grimper
+Il y a déjà du lest ici
+Lest près de la quille : le navire sera plus bas et plus stable
+Lest au bord : le navire penchera par ici
+Pas de trou à proximité
+Boucher le trou : %s m²
+Le caillebotis va sur une ouverture du pont
+L'écoutille est déjà fermée
+Il n'y a pas d'écoutille ouverte ici
+L'ouverture est trop grande : pose du pont sur les bords
+Caillebotis pour l'écoutille. Lourd : s'enlève à la grue
+Pose d'abord des couples
+Le gouvernail est déjà posé
+Gouvernail à barre franche : un canot n'a pas besoin de roue
+Gouvernail à l'étambot. Tends-y des cordes depuis la roue
+La proue pointe à droite. Quille de %s m
+Trop inégal : aplanis le sol sous la quille
+La quille se pose sur le rivage
+Trop serrés : il faut un demi-mètre entre les couples
+Ici s'arrête la quille
+Le premier couple donne la forme : largeur %s, bord %s m
+%s m plus haut que le premier : un étage de superstructure
+Plus bas que le premier
+Selon les lignes du navire
+. Pas de %s m, place %d sur %d
+. Juste au milieu de la quille
+. Le dernier : on y borde le tableau
+. Le premier : devant, les bords se rejoignent sur l'étrave
+. À mi-chemin entre %s, à %s m
+la poupe et un couple
+un couple et la proue
+ses voisins
+. Même pas, %s m
+Dans l'axe du navire
+au milieu de la quille
+juste sur les couples
+Le mât se pose debout
+Poteau
+Mât sur le pont : par grand vent, il peut tomber
+. À mi-chemin entre les couples
+Il y a déjà un mât à côté
+Sur la quille
+, à travers les ponts
+Sur le pont : tient mal, peut tomber dans une tempête. Tourne pour le poser sur la quille
+Le mât est trop court : il ne dépasse pas le pont
+Pose encore un couple
+C'est déjà bordé ici. Plus haut, il faut un couple plus grand
+Le mur avant du gaillard est déjà bordé
+Mur avant du gaillard, %s. Devant restera une plateforme vers le beaupré
+droite
+Bord arrondi du gaillard d'avant
+Porte du gaillard vers la plateforme de proue
+Virure %d sur %d
+Pavois
+À l'intérieur : retient l'eau si le bordage extérieur cède
+Planche décorative : orne et renforce le bord
+La poupe est déjà fermée
+Tableau : poupe droite
+Le pont repose sur les couples : vise plus haut sur le bord
+Il y a déjà du pont ici
+Pont à %s m au-dessus de la quille. Laisse une bande vide, ce sera une écoutille
+au niveau du voisin
+au niveau de l'autre bord
+Les haubans se fixent aux couples : mets-en près du mât
+Ce bord a déjà des haubans
+Mesure en cours...
+tel quel, 75%
+netteté 100%
+netteté 50%
+sans lissage
+sans interface
+sans ombres
+sans mains
+sans herbe
+sans arbres proches
+sans forêt lointaine
+sans sol proche
+sans sol lointain
+sans eau
+sans ciel
+sol d'une couleur
+objets d'une couleur
+tout vide
+sans calculs du jeu
+encore tel quel
+%s : %.1f ms (%+.1f), GPU %.1f, calculs %.1f, sortie %.1f
+Mesure %d sur %d : %s. Ne touche pas l'écran
+Mesure Builto %s, %s, %dx%d, qualité %d, appels %d, triangles %d mille\n
+\nLe résultat est copié : colle-le dans la discussion. Ou envoie une capture.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · netteté %d%% · %d mille triangles · %d appels · %s
+Échec de la sauvegarde : plus de place
+Chêne
+Bouleau
+Sapin
+Pin
+Palmier
+Kapokier
+Acacia
+Cactus
+Saule
+Arbre mort
+Pommier
+Buisson
+Buisson à baies
+Fougère
+Roseaux
+Rocher
+Gros bloc
+Silex
+Bâton
+Champignon
+Fleurs
+Lin
+Blé sauvage
+Carotte sauvage
+Pomme de terre sauvage
+Maïs
+Citrouille
+Coton
+Herbe médicinale
+Galets
+Agave
+Banane
+Algues
+Corail
+Coquillage
+Bambou
+Falaise
+Herbe marine
+Étoile de mer
+Potamot
+Nénuphar
+Blé
+Carotte
+Pomme de terre
+Pastèque
+Chou
+Riz
+Thé
+Bois de chauffage
+Écorce
+Fibre
+Corde
+Marguerite
+Bouton d'or
+Violette
+Œillet
+Pinceau
+Chiffon
+Fil
+Tissu
+Laine
+Fourrure
+Cuir
+Plume
+Os
+Graisse
+Cire
+Résine
+Pierre
+Fagot de rondins
+Carcasse
+Carcasse rôtie
+Pyrite
+Argile
+Terre
+Sable
+Gravier
+Vase
+Neige
+Glace
+Calcaire
+Charbon
+Charbon de bois
+Cendre
+Minerai de cuivre
+Minerai d'étain
+Minerai de fer
+Minerai d'or
+Soufre
+Salpêtre
+Cristal
+Basalte
+Lingot de cuivre
+Lingot d'étain
+Lingot de bronze
+Lingot de fer
+Lingot d'acier
+Lingot d'or
+Brique crue
+Pot cru
+Bol cru
+Tuile crue
+Mortier
+Verre
+Clous
+Coin
+Fil de fer
+Papier
+Poudre à canon
+Balles
+Pièces
+Sel
+Pourriture
+Graines
+Graines de blé
+Graines de chou
+Graines de riz
+Graines de thé
+Graines de pastèque
+Gland
+Graines de bouleau
+Pomme de pin
+Plant de pommier
+Pousse de palmier
+Baies
+Pomme
+Noix de coco
+Orange
+Champignons frits
+Pomme de terre cuite
+Maïs grillé
+Citrouille cuite
+Grain
+Farine
+Pâte
+Pain
+Feuille de thé
+Œuf
+Œuf au plat
+Fromage
+Miel
+Viande crue
+Viande rôtie
+Viande brûlée
+Viande fumée
+Volaille crue
+Volaille rôtie
+Perche
+Saumon
+Morue
+Poisson-papillon
+Poisson grillé
+Poisson fumé
+Poisson salé
+Viande salée
+Bol d'eau
+Ragoût
+Soupe de poisson
+Ragoût de viande
+Bouillie
+Confiture
+Lait
+Soupe de champignons
+Tarte aux baies
+Tarte crue
+Tourte à la viande
+Tourte crue à la viande
+Bâton enflammé
+Torche
+Lanterne
+Bougie
+Lampe à huile
+Arc
+Flèches
+Mousquet
+Canne à pêche
+Hameçon
+Pagaie
+Soufflet
+Seau
+Seau d'eau
+Seau de lait
+Outre
+Bol
+Pot
+Chaudron
+Poêle
+Flacon
+Remède
+Bandage
+Carte
+Livre
+Boussole
+Longue-vue
+Selle
+Chapeau de paille
+Bonnet de fourrure
+Chemise
+Veste de cuir
+Manteau de fourrure
+Bottes
+Rondin
+Rondin de bouleau
+Rondin écorcé
+Poutre
+Planche
+Planche teintée
+Pierre taillée
+Brique
+Adobe
+Bloc de glace
+Paille
+Bardeaux
+Tuiles
+Tôle de fer
+Toile
+Vergue
+Bôme
+Quille
+Couple
+Mât
+Sac de sable
+Échelle de corde
+Gouvernail
+Tréteau
+Branche feuillue
+Branches de sapin
+Poulie
+Crochet
+Section de cale
+Nid-de-pie
+Figure de proue : dragon
+Figure de proue : cheval
+Figure de proue : aigle
+Palette
+Ballot
+Collier de coquillages
+Caisse
+Malle de voyage
+Tonnelet
+Peinture : %s
+Cuisine de bord en pierre
+Cuisine de bord en argile
+Cuisine de bord en fer
+Caillebotis d'écoutille
+Cargaison
+Tuiles cuites
+Fenêtre
+Volets
+Porte
+Établi
+Coffre
+Tonneau
+Étagère
+Tapis
+Treuil de puits
+Lit
+Paillasse
+Hamac
+Table
+Chaise
+Banc
+Enclume
+Métier à tisser
+Séchoir
+Moulin à main
+Mangeoire
+Panneau
+Échelle
+Épouvantail
+Ruche
+Réverbère
+Lanterne murale
+Colonne
+Puits
+Broche
+Trépied avec chaudron
+Engrenage
+Cheminée
+Barre à roue
+Voile au mât
+Canon
+Roue
+Lieu de sommeil retenu. Tu n'as pas encore sommeil
+Tu n'as pas encore sommeil
+Il y a du danger tout près, impossible de dormir
+Sommeil
+Matin. 
+La nuit a été froide : fais un feu
+C'est ta cabine maintenant : l'équipage n'y entrera pas
+accroche un hamac
+étend une paillasse
+fabrique une table
+Un hamac demande deux poutres, poteaux ou arbres à deux ou trois pas l'un de l'autre
+On n'accroche pas de hamac à ciel ouvert : descends sous le pont
+Hamac entre des poutres
+Hamac entre des arbres
+Hamac entre des poteaux
+, apprivoisé
+
+
+, apprivoisé
+tué par : 
+Nourrir
+Traire
+ : déjà fait aujourd'hui
+Tondre
+ : la laine n'a pas encore repoussé
+Monter
+Seller
+ : il faut une selle
+Frapper
+%s te fait confiance
+Un petit est né
+Carcasse : 
+Porter sur l'épaule
+. Il faut un couteau ou un silex
+Plumer
+Ôter la peau
+, morceaux de viande : %d
+Découper
+%s : avec tes rondins, nous bâtissons une maison de plus. Merci !
+%s : le forgeron a fait des outils, maintenant tous ont %s
+du cuivre
+du bronze
+du fer
+de l'acier
+%s : le toit craque !
+%s : le toit s'est effondré, ils ont lésiné sur les poutres. Ils déblaieront et feront plus solide
+s'enfuit
+te fait des misères
+Chasser
+%s : bon, je pars. Mais je n'oublierai pas
+Faire la paix : donner %s
+%s : la paix. Je ne t'embêterai plus
+\nPrends de la nourriture ou 10 pièces en main pour faire la paix
+le bord du navire
+la maçonnerie
+ton mur
+%s cassait %s ! Rattrape le coupable avant qu'il file
+déchiqueté par un requin
+Aurore
+Mouette
+Espoir
+Pétrel
+Hirondelle
+Albatros
+Aigle Royal
+Nordique
+Fortune
+Comète
+Ce navire a déjà un capitaine
+Alors il ne restera personne sur l'ancien navire
+%s commande « %s ». Transfère-lui du monde : il faut %d personnes pour aller à pleine vitesse
+Le canot est à bord, la cargaison en place. On repart
+Il n'y a qu'un navire : nomme un capitaine pour le second
+Formation rompue, chaque navire va de son côté
+On se met en coin, tu es à la pointe
+On se met en colonne derrière toi
+Pas de navire
+Les navires sont trop loin : rapprochez-vous à moins de deux cents mètres
+Le canot est occupé
+La cale de « %s » n'en contient pas
+Personne à envoyer : il n'y a qu'un timonier à bord
+Pas de canot : il faut des planches (24) et des cordes (2) en cale, ou un canot à bord
+Escadre, en panne ! Un canot va vers « %s » : %s, %d
+Miron
+Ostap
+Luka
+Tikhone
+Savva
+Bogdan
+Akim
+Jdan
+Roustam
+Amar
+Tao
+Kito
+Iouri
+Gavrila
+Lars
+Omar
+Agathe
+Zlata
+Marfa
+Oustinia
+Lada
+Darina
+Aïcha
+Leïla
+May
+Naïa
+Ouliana
+Vesta
+Ingrid
+Zoïa
+Amina
+Tamara
+Boulaie
+Ruisseau Pierreux
+Outre-Rivière
+Haute Rive
+Les Tilleuls
+L'Aulnaie
+Eau Dormante
+Sept Pins
+La Glaisière
+Venteuse
+Coin de l'Ours
+Gué du Sel
+La Sablière
+Point du Jour
+Lointaine
+Piémont
+Cap Bleu
+La Cédraie
+La Prairie
+Vieux Quai
+cuire des briques
+faire des fenêtres vitrées
+fondre le fer
+construire des navires
+couvrir de tuiles
+faire des lanternes
+Île aux Récifs
+Île aux Tortues
+Île aux Palmiers
+Île aux Vents
+Île Fumante
+Île aux Coquillages
+Île aux Brumes
+Île aux Requins
+%s : des gens vivent ici
+%s : on commence à construire %s
+une maison
+une maison neuve
+un potager
+un puits
+un enclos
+une forge
+un atelier
+une tour de guet
+un quai
+un voilier
+un canot
+un sloop
+un cotre
+un ketch
+un brick
+une annexe de maison
+une maison neuve à la place de l'ancienne
+un marché
+une mairie
+un rempart autour de la ville
+quelque chose
+%s : une famille a perdu sa maison. Elle dort dans %s, on déblaiera les ruines pour en bâtir une neuve
+des hamacs
+une hutte de branches
+%s : la nouvelle maison est prête, la famille s'y installe
+%s : un enfant de plus a grandi
+%s : une famille s'installe dans une maison vide
+%s : un enfant est né
+%s a grandi : c'est une ville maintenant
+%s : %s !
+on met une barque à l'eau
+on met un voilier à l'eau
+on met un canot à l'eau
+on met un sloop à l'eau
+on met un cotre à l'eau
+on met un ketch à l'eau
+on met un brick à l'eau
+on met un navire à l'eau
+%s : les habitants t'ont observé et ont appris à %s
+frais
+moins frais
+presque gâté
+Rien pour ranger à bord : charge des ballots, caisses et tonnelets en cale
+En cale : 
+Vers la cale : 
+La cale est pleine, le reste est resté au camp
+« %s » : cargaison reçue, %s, %d
+compagnon
+, à terre pour les vivres
+, a faim
+, épuisé : %s
+se repose
+dort
+Confier une tâche
+%s quitte ton groupe
+%s prend dans le sac : %s
+%s s'en va : le groupe n'a rien à manger
+%s : je mangerais bien quelque chose
+%s : %s, c'est fait
+Le gréement est terminé
+Impossible de finir le gréement, %s
+terre
+%s : terre %s !
+droit devant
+à tribord
+à bâbord
+%s : vent debout, on louvoie
+%s bouche la voie d'eau
+%s : rien pour cuisiner, %s
+pas de bois
+pas de nourriture en cale
+%s : le repas est prêt, sers-toi à la cuisine
+%s : installe une cuisine de bord et il y aura du chaud
+Fer
+Cuivre
+Étain
+Or
+Personne pour creuser
+%s : on cherche un filon, %s
+%s : rien par ici. Mène-nous ailleurs, plutôt vers les rochers
+Impossible d'atteindre le filon : il y a de l'eau tout autour
+%s : trouvé, %s à %d m sous terre. On creuse une galerie d'environ %d mètres
+cherchent un filon
+%s : %d sur %d, galerie de %d m
+Extrait, %s : %d. C'est près de la mine, la terre est au déblai
+Le filon est épuisé. %s : %d sur %d extraits
+%s : ce filon est vide, on continue vers le suivant, encore %d m
+Ivan
+, fille
+, garçon
+fermier
+bâtisseur
+marchand
+forgeron
+chasseur
+pêcheur
+tisserand
+habitant
+fermière
+marchande
+chasseuse
+pêcheuse
+tisserande
+habitante
+battu par les habitants
+Les habitants s'en souviendront
+Baleine
+Grand requin
+Dauphin
+Orque
+Tortue de mer
+Raie
+Une baleine ! Elle est paisible si on la laisse tranquille
+La baleine frappe de la queue !
+Un requin ! Sors de l'eau, vite
+Des dauphins ! Ils nagent avec le navire
+Des orques ! Curieuses, mais sans danger pour toi
+tu n'es pas sur un navire
+la terre est proche
+c'est la tempête
+il y a de l'eau en cale
+Le long voyage est fini : %s
+La côte a disparu. « Long voyage », dans les ordres ou à la barre, accélère les jours tant qu'on est en mer
+pirates à l'horizon
+navire inconnu devant
+%s : blessé tout près
+Un long voyage se fait sur un navire
+La terre est proche : gagne le large
+Ce n'est pas le moment : %s
+Long voyage : les jours fileront tant qu'il n'y a que la mer. Si on voit une terre ou une voile inconnue, on s'arrête
+Retour à la vitesse normale
+Une voile à l'horizon !
+Une voile inconnue, pavillon noir ! Des pirates
+Des débris dans l'eau devant : il y a une cargaison à repêcher
+Navire marchand
+Pirates
+Un navire marchand. Regarde-le et hèle-le : il s'arrêtera pour commercer
+Les pirates ont sauté à bord et volé : %s
+Les pirates ont fouillé la cale, n'ont rien trouvé et sont partis
+Le navire pirate coule ! Ramasse ce qui remonte
+Le navire inconnu coule
+Cerf
+Chevreuil
+Sanglier
+Lièvre
+Loup
+Renard
+Chien
+Ours
+Ours polaire
+Tigre
+Vache
+Mouton
+Chèvre
+Cheval
+Chameau
+Poule
+Singe
+Crocodile
+sans poste
+timonier
+matelot
+coq
+charpentier
+tireur
+canonnier
+vigie
+cuisinier
+garde
+bûcheron
+carrier
+glaneur
+te suit
+attend ici
+coupe du bois
+plante des arbres
+extrait de la pierre
+récolte à manger
+récolte des fibres
+scie des planches
+bâtit une maison
+pose la quille
+pose des couples
+borde la coque
+pose le pont
+monte la garde
+fait des réserves
+occupé à son métier
+prépare les matériaux
+construit la cale de lancement
+prépare les canots
+charge le navire
+lève le camp
+gratte la coque
+creuse une mine
+Équipage
+Groupe
+il n'y en a pas
+%s : %d personnes, impossible d'en nourrir plus
+Aide d'abord le village : il faut qu'on te fasse confiance
+Nous sommes peu ici, nous ne pouvons laisser partir personne
+Je ne peux pas quitter ma maison. Si tu nous aidais pour la nourriture, j'y penserais
+J'ai une famille à nourrir, pas le temps de voyager. Apporte quelque chose à table et on en parle
+J'ai peur de quitter le village. Reviens, je me déciderai peut-être
+%s rejoint l'équipage : %s%s
+. Tant qu'il n'y a pas de navire, ils restent avec toi
+%s est maintenant dans ton groupe : %s
+Il n'y a plus de place là-bas
+%s rentre à la maison
+Le navire n'existe plus : l'équipage te suit
+L'équipage est épuisé, retour aux postes
+Réserves : 
+Le terrain est trop inégal pour une maison
+Il y a de l'eau ici
+Groupe : la maison est prête
+Le groupe a posé la quille. Ensuite, les couples
+l'ossature est prête, au tour du bordage
+la coque est bordée, au tour du pont
+le pont est posé. Restent le mât, le gouvernail et la mise à l'eau
+Groupe : 
+La coque est propre. Dis quoi réparer ou mets le navire à l'eau
+%s : le camp est dressé
+Il y a de l'eau ici, le camp se dresse sur le rivage
+Il y a déjà un camp. Lève-le, puis dresses-en un autre
+Il n'y a pas de camp
+%s avec %d %s : %d sur %d
+rondins
+%s : %d sur %d
+Nourriture
+%s : prêt. %s
+%s : rien pour faire %s%s. Apporte-le ou fais-le chercher
+, il faut : 
+%s : fait en réserve, %s
+\nVide, le camp est parti
+Prendre
+Déposer
+L'eau est à plus de soixante-dix mètres : une cale se construit au rivage
+%s : la cale est prête, pose la quille dessus
+Il faut %d canots, il y en a %d. On dresse le camp et on construit
+Levez d'abord le camp
+Pas d'eau tout près : mène-nous à une rivière ou à la mer
+On te suit en canot : %d
+%s : les canots sont prêts, %d. Lève le camp et guide-nous
+%s : un canot est prêt
+%s : nous avons débarqué. Quels sont tes ordres ?
+Pas de navire à proximité
+Personne à commander : recrute un équipage dans les villages
+D'abord, tout le monde à bord
+Il faut un timonier : mets quelqu'un à la barre ou prends-la
+En avant toute ! On hisse toutes les voiles
+En avant doucement ! La moitié des voiles
+On met en panne, on rentre les voiles
+Cap maintenu ! Tout droit jusqu'à nouvel ordre
+Nouveau cap : on va là où tu regardes
+La barre à bâbord !
+La barre à tribord !
+Repos. Chacun à son poste
+Il faut du repos : l'équipage n'a pas repris son souffle
+Tout le monde sur le pont ! Aux voiles et aux pompes
+Aux canons ! On charge
+Long voyage annulé
+On est au mouillage
+Ancre levée
+On hisse toutes les voiles
+On prend des ris, la moitié des voiles
+On rentre les voiles
+Arrêtez le travail
+On grée les mâts. Le matériel vient de la cale
+L'équipage est déjà à bord
+On se prépare à partir : les réserves vont en cale par canot
+On se prépare à partir : les réserves vont au navire
+On plie bagage : d'abord les réserves en canot, puis tous à bord. Redonne l'ordre et on laisse tout
+Descendez d'abord à terre et bâtissez une cale
+Pas assez de bras : un tel navire demande environ %d personnes
+On retourne au navire en canot et on l'amène à la cale. On t'attend sur le rivage
+Pas assez de matériaux : on prépare d'abord, %s. Puis redonne l'ordre
+Il en faut encore : %s, %d
+Un canot est construit et rangé à bord : on le mettra à l'eau pour aller à terre
+Un canot se construit près de l'eau : approche du rivage
+Le canot est prêt, au bord de l'eau
+L'équipage est déjà à terre
+Les canots sont encore en route
+Arrête d'abord le navire
+Le rivage est loin : approche à moins de cinquante mètres
+Pas de canot à bord. Il faut des planches (24) et des cordes (2) en cale, un canot au bossoir ou le rivage contre le bord
+On met les canots à l'eau : %d%s. À bord : %s
+, tout neufs : %d
+personne
+garde, %d
+Tout le monde est à bord
+Aux canots ! On retourne au navire
+Pas de cale de lancement tout près : fais-en construire une pour ce navire
+La cale est courte, %d m : un navire de %d m en demande une plus longue
+Tout est chargé
+Il n'y a plus de place
+à manger pour un jour
+à manger pour un repas
+rien à manger
+poutres
+cordes : %d
+toile : %d
+poudre pour %d tirs
+pierre pour boulets : %d
+peu de bois pour la cuisine
+%s, %s : les réserves s'épuisent. Il reste : %s
+La cale est pleine : plus de place pour %s
+Le navire est déjà à terre
+Impossible d'atteindre la cale : des hauts-fonds partout. Creuse le fond sous l'eau
+On amène le navire à la cale en contournant les hauts-fonds. Tirez sur les cordes !
+%s : %s en visite au village de %s
+quelqu'un va
+des gens vont
+%s : des visiteurs de %s ont été maltraités
+ils ont maltraité des visiteurs
+%s, %s vers le village de %s
+en route
+sur le retour
+On tire déjà
+Personne pour tirer : l'équipe n'est pas au rivage
+Pas de canot %s à proximité
+à l'eau
+sur le rivage
+Pas assez de bras : ce canot en demande %d, ici il y en a %d
+Le rivage est raide partout, impossible de sortir le canot : mène-le vers une pente douce
+Le rivage est trop raide ou trop loin
+Pas d'eau à proximité
+On attache les cordes. On tire le canot %s
+sur le rivage
+à l'eau
+Le canot est sur le rivage
+Le canot est à l'eau
+ils se disputent la forêt
+ils se disputent la pierre et l'argile
+%s et %s sont maintenant ennemis : %s
+%s : une attaque ! Ils viennent de %s
+%s a conquis %s
+%s a tenu bon. %s demande la paix
+%s a repoussé l'attaque
+%s, %s du village de %s
+guerrier
+guerrière
+mort au combat
+Gazon
+Veine de charbon
+Filon de cuivre
+Filon d'étain
+Filon de fer
+Filon d'or
+Terre labourée
+Roche-mère
+Terre compacte
+Cristaux
+Descendre
+Ranger
+Regarder
+Ouvrir la carte
+Lire
+Sac d'affaires
+S'asseoir
+S'allonger
+Tu te reposes
+Tu es allongé
+Dormir
+Attacher une corde
+Vise maintenant l'autre bout : bord, pont ou vergue
+Tendre jusqu'ici
+Préparer de la peinture
+Pinceau : peinture %s, assez pour %d
+Pinceau sans peinture
+Boire
+Manger
+Panser
+Éteindre
+Allumer
+Boire
+Outre : %d sur 4
+Enfiler
+Mal au ventre : la nourriture était crue ou gâtée
+Eau de mer
+Eau douce
+Puiser
+Remplir
+L'eau de marais est mauvaise : mieux vaut la faire bouillir
+Salée ! Ça ne fait qu'empirer
+Ramasser
+Souche
+Dessoucher
+Mettre le feu
+Abattre
+Scier
+Cueillir
+Frapper
+Casser une branche
+Ôter l'écorce
+ : il faut une hache
+Fendre
+Détacher un éclat
+ : il faut une pioche ou un autre rocher
+Couper
+Casser
+piqué par un cactus
+Cueillir des branches de sapin
+Cueillir des branches
+Trop lourd : pose quelque chose
+Libère une case à la ceinture : un rocher se porte à deux mains
+Morceau en main : 
+Rocher en mains
+Fendre
+Ton rocher s'est fendu aussi
+Lancer
+Gros morceau : %s
+Bloc de roche : fends-le à la pioche
+Fixer avec une corde
+ : lève-le à la grue
+Lier les rondins : %d
+ %s m
+Trancher
+Scier
+Écorcer
+Équarrir
+, %s m
+ : largeur %s, hauteur %s m
+, hauteur %s m
+Tout ramasser
+Faire avec le tas
+Le sac est plein
+Fagot : %d %s
+rondin
+, en remorque
+Lâcher
+Remorquer
+Monter sur les rondins
+Sans pagaie tu ne peux que t'asseoir : fais-en une ou pousse avec un bâton
+Délier
+Il faut deux coins
+Rien pour enfoncer les coins : il faut un marteau ou une pierre
+Semer
+. On sème dans une terre labourée à la houe
+Planter un arbre
+Planter un bosquet
+Arbres plantés : %d. Ils pousseront en quatre jours
+Labourer
+Vider
+Verser
+Monter un feu de camp
+Arracher de l'herbe
+Faucher
+Arrosé : %d %s
+planche de culture
+planches de culture
+planches de culture
+%s dans la roche%s
+, gros morceau
+Extraire
+ : impossible d'aller plus bas
+ : la pioche est trop tendre
+ : il faut 
+pioche
+pelle
+Creuser
+Piocher
+ : mûr
+Récolter
+%s : poussé à %d%%, %s
+la terre est humide
+il faut arroser
+ça sèche !
+, trop froid
+Feu de camp
+ : braises, chaleur %d°, encore %s
+ : chaleur %d°, combustible pour %s
+, fermé à %d%%
+ : le bois est prêt, il reste à allumer
+ : pas de bois
+ : prêt, ça va brûler !
+ : prêt
+, pas assez chaud (il faut %d°)
+, entoure le feu de pierres
+\nChaudron : 
+%s, portions : %d
+vide, verse de l'eau
+en cuisson : 
+eau
+\nUne carcasse se rôtit à la broche : mets-en une sur le feu
+\nÔte d'abord la peau ou les plumes : pose la carcasse au sol
+\nTrop grosse pour la broche : découpe-la
+\nLa broche est prise
+Mettre à la broche
+Prêt, morceaux : %d
+Carcasse à la broche
+Manger à la broche
+Couper un morceau
+Manger à même le feu
+Servir dans un bol
+. Il faut un bol
+Verser dans le chaudron
+Dans le chaudron
+Éteindre à l'eau
+Rôtir
+Au feu
+\nIl faut 
+Poser
+Frotter des bâtons
+Faire une étincelle
+Allumer le bâton
+Allumer la torche
+Ajouter
+Remettre du bois
+Attiser
+Éteindre
+Démonter
+%d min
+%d s
+Le feu brûle
+Le bois est mouillé : mieux vaut un toit
+, cloué
+Laver la peinture
+Retirer l'étai
+Attaché : %s, %d kg
+Caillebotis : lourd, s'enlève à la grue
+Égaliser le bout
+\nCouper à %s m de haut%s
+Couper
+\nDépasse des voisins de %s cm
+Couper à ras
+Remplacer
+Ouvrir un passage
+Casser...
+Vraiment démonter ?
+Clouer
+Rien pour enfoncer les clous
+S'asseoir et conduire
+Goudronner
+Vraiment enlever ?
+Se glisser dedans
+Vaigrage
+Haubans
+Échelle
+Lest
+\nForme : %s
+Autre forme
+Forme : %s. %s
+Bouchain rond pour un canot, fond plat pour un grand navire
+Plus de cargaison, moins vite
+Plus vite, moins de place
+Les bords rentrent vers l'intérieur : cale ventrue et pont étroit
+Bord bas, bouchain rond, poupe droite : fait pour les avirons
+Avirons
+Aux avirons
+Porte du gaillard
+Gréer le mât
+Mât\nÀ côté : rondins %d, toile %d, cordes %d
+Mener des tiges au gouvernail
+Mener des cordes au gouvernail
+. Il faut 4 cordes, ou 3 tubes et un engrenage
+Tout le navire repose sur la quille : %d pièces. Vraiment l'enlever ? Appuie encore
+Le bordage repose sur ce couple : %d planches. Vraiment l'enlever ? Appuie encore
+Poser sur la table
+%s : tes hôtes sont ravis du repas. Les gens d'ici te suivront plus volontiers
+Table de l'équipage : repas pour %d
+Travailler
+Aller dormir
+ : plus d'huile
+Remplir
+Panneau vide
+Écrire
+À la barre
+Mouiller l'ancre
+Mettre du fourrage
+il y a du fourrage
+vide, mets de la nourriture ou de l'herbe
+Puits : pas d'eau dessous. Mets-le sur un trou creusé jusqu'à l'eau
+Remplir le seau
+Remplir le bol
+Boire au seau
+ : l'eau est trop profonde
+Prendre du miel
+piqué par les abeilles
+Les abeilles piquent : une torche les calme
+ : le miel se fait encore
+Tirer
+Charger
+ : il faut 2 poudres et une pierre
+\nIl est sur la cale : retire les étais, il y en a %d
+Mettre à l'eau
+. Va sur un feu de camp ou un foyer
+Tourner
+ : il faut un navire à quille
+Poser 
+une brique
+une adobe
+une pierre
+un bloc de glace
+Border
+Poser le pont
+Percer un sabord
+Jeter
+Boucher
+Ranger
+Accrocher
+Ajouter
+Virure entière
+Travée entière
+Mur : %s
+Passage de porte : %s
+oui
+\nPlanches utilisées : %d, coins : %d
+Aligné
+Libre
+Pente %d°
+Pente
+Assistant
+Selon les voisins
+Coins : %d, il en faudra %d
+Pas de coins, clous utilisés : %d
+Coins nécessaires : %d
+Coins nécessaires : %d. Un couteau en taille six dans un bâton
+Mode : 
+Plus de coins : taille-les dans un bâton au couteau
+Pas assez de planches
+Ouverture %s × %s m
+Insérer
+Parler
+Héler
+Lancer la lance
+. Eau en cale : %d %s
+seau
+seaux
+seaux
+Écoper
+Écoper avec l'outre
+Écoper avec le bol
+Éponger au chiffon
+Radeau d'un fagot : %d %s
+Redevenir fagot
+Pousser à l'eau
+Changer en construction
+Tirer sur la cale
+Pas de flèches
+Tirer
+Il faut de la poudre et des balles
+Je recharge...
+Attends que ça morde
+Ramener la ligne
+Ça mord !
+Ferre !
+Tire, mais ne casse pas la ligne
+Lance dans l'eau
+Raté : ferre plus vite
+La ligne a cassé
+Raté : tu as relâché la ligne
+Pêché : 
+ : cassé
+mort d'une chute
+noyé
+mort de froid
+mort de faim
+mort de soif
+empoisonné
+brûlé dans la lave
+ s'est consumé
+Le plafond s'effrite : mets un étai
+Le plafond craque ! Sors ou étaie-le
+enseveli dans une mine
+écrasé
+abattu
+Sac à dos
+Fabrication
+Comment faire
+En main
+Feu
+Porté
+Tête
+Corps
+Pieds
+Poches
+Trier
+Ceinture et main gauche
+Objet
+Touche un objet pour en savoir plus. Fais-le glisser du doigt : à la ceinture pour l'avoir sous la main, dans la main gauche pour une torche ou une lanterne.
+%s kg%s
+ (%d pcs)
+En main
+Diviser
+Jeter
+Tout jeter
+Tout
+Outils
+Construction
+Maison
+Équipement
+Matières premières
+Machines
+Rien pour l'instant : ramasse bâtons, pierres et herbe
+Que faire
+Ce qui est vif peut se faire maintenant. Le reste indique ce qui manque. De nouvelles choses apparaissent quand tu trouves de nouvelles matières.
+À l'établi, rapide
+À la main. Trois fois plus vite à l'établi
+%s. Tu as : %d
+Outil : 
+hache
+scie
+couteau
+marteau
+Près d'un feu allumé
+Il faut de l'eau de mer
+Fabriquer
+En cours...
+Fabriquer 
+Lier 
+Tu es mort
+. Le sac est resté là où tu es mort, la ceinture est toujours avec toi.
+Se réveiller
+Repère
+coulé
+sac
+%d m
+Tremper le pinceau
+%s : aucun
+Choisis une couleur. L'herbe donne des jaunes, olives et roux ; la cendre et le charbon, des gris et des noirs
+Peinture %s, assez pour %d parties
+Graine : %d
+Continuer
+Sauvegarder
+Monde sauvegardé
+Test de vitesse
+Sauvegarder et quitter
+Gréement du mât
+Tout ce qui est possible
+À côté et dans le sac : rondins %d, toile %d, cordes %d, planches %d. S'il manque du matériel, dépose-le près du mât
+Prêt : %d
+%s %d sur %d
+Posé : %d
+Pas assez de matériaux
+Qualité
+Légère
+Moyenne
+Belle
+Netteté
+Auto
+Herbe
+Non
+Peu
+Dense
+Images/s
+Ombres
+Oui
+Contours
+Données en jeu
+Conseils
+Toucher le monde
+Rien
+Action
+Sensibilité
+Sons
+Musique
+Équipage du navire
+Escadre
+%s. Bras : %d ; pour la pleine vitesse : %d. %s
+. En préparation : %s
+. Mine : %s
+Personne ici pour l'instant. Aide un village et parle à ses habitants : tu peux les inviter dans ton groupe ou dans un équipage, même sans navire.
+À tous
+capitaine
+garde à bord
+poste
+métier
+Capitaine du navire de %d m
+Navires libres à proximité
+Vers « %s »
+%s passe sur « %s » : %s
+Transférer
+Dans le groupe à terre
+Sur le navire, dans l'équipage
+%s est maintenant %s
+dans le groupe
+dans l'équipage, %s
+Renvoyer
+Allure
+En avant toute
+En avant doucement
+Mettre en panne
+Cap
+Tenir le cap
+Cap là où je regarde
+À bâbord toute
+À tribord toute
+Canots
+Construire un canot
+Mettre les canots à l'eau, à terre
+Aux postes
+Tout le monde sur le pont
+Gréer les mâts
+Toutes
+Moitié
+Cargaison entre navires, par canot
+Porter à un autre navire...
+Rapporter d'un autre navire...
+Combat
+Repos
+Aux canons
+Feu !
+Le navire amiral est celui où tu te trouves : « %s »
+« %s » : %d personnes, %s
+pas de navire
+Formation
+En colonne
+En coin
+Jeter ou lever l'ancre
+Ordres
+Tous à terre
+Tous à bord
+Bordée de l'escadre : %d
+Aucun canon chargé de ce côté
+D'où rapporter
+Où porter
+La cale de « %s » est vide
+%s, il y en a %d
+Marche
+Suivez-moi à pied
+Attendez ici
+En canot, en colonne
+En canot, en coin
+Camp
+Dresser ici
+Lever le camp
+On lève le camp et on te suit
+On dresse le camp : feu, huttes, paillasses
+Chacun à son métier
+Garder
+Préparer et empiler ici
+Matériaux...
+À partir de rondins...
+Planter des arbres
+Mine
+Extraire du minerai...
+Construire
+Maison ici
+Cale...
+Quille pour un navire...
+Canot
+Construire un canot
+Tirer sur le rivage
+Pousser à l'eau
+Coque sur la cale
+Couples
+Gratter la coque
+Réserves
+Prendre pour moi
+Donner du sac
+Préparer le départ
+Navire sur la cale
+Navire au mouillage
+Ils l'empileront là où tu regardes. Tu utilises ce matériel quand tu es à côté.
+Préparer %d
+%s : on prépare et on empile ici. %s
+Ils trouveront le filon le plus proche, creuseront une galerie en pente et poseront des étais. La terre ira au déblai près de l'entrée, la pierre et le minerai à côté. Cherche plutôt près des rochers : le fer est à plus de sept mètres, l'or à plus de vingt.
+Maintenant : 
+Abandonner la mine
+La mine est abandonnée, les étais restent en place
+Combien de minerai
+Quoi chercher
+Bois
+Pierre et terre
+Tissu et gréement
+Nourriture, armes, contenants
+Peintures
+De combien de rondins
+Combien de pièces
+%s : on prépare. %s
+Quille de %s m
+Couples de %s m de large
+Mâts de %s m
+Vergues de %s m
+Sloop, 7 m
+Cotre, 10 m
+Ketch, 13 m
+Brick, 17 m
+Galion, 24 m
+Navire des Indes, 34 m
+Cale pour un navire
+Poser la quille devant toi
+
+
+
+
+
+
+
+
+
+
+Bordée : %d
+Pas de canonnier
+Tu as pris tout ce qui rentrait
+Les matières et la nourriture du sac sont maintenant dans les réserves
+Santé
+Satiété
+Eau
+Énergie
+Chaleur
+%s sur %d kg
+Air %+d°
+, tu es malade
+, tu gèles : feu, nourriture, manteau
+Bonjour
+Bon après-midi
+Bonsoir
+%s. Nous payons maintenant tribut au village de %s. C'est dur, mais on vit.
+Tu n'es pas le bienvenu ici. Parle vite et va-t'en.
+ ! Quel temps. Viens sous le toit avant d'être trempé.
+, mon ami ! Sans toi, nous n'aurions pas tant bâti.
+%s ! On voit rarement des étrangers ici.
+%s. Le travail ne manque pas, mais on peut parler.
+%s ! Si tu as de quoi échanger, montre-moi.
+%s ! Tu vois, on construit. Bientôt il y aura plus de place.
+%s. C'est l'automne : on stocke nourriture et bois, fais-en autant.
+%s ! Il fait froid. Sans manteau tu n'iras pas loin.
+Tes pièces : %d, celles du village : %d
+Commercer
+Comment aider ?
+Apprendre à %s
+C'est donc comme ça ! Merci, maintenant nous saurons aussi. Prends ceci en souvenir.
+Inviter dans l'équipage
+Inviter dans le groupe
+Du travail m'attend chez moi. Donne %d pièces à ma famille et je te suis.
+Quelles nouvelles ?
+Au revoir
+Il nous faut : %s, %d pcs. On paie %d %s. Tu en as %d pour l'instant.
+pièce
+pièces
+pièces
+Donner
+Tu nous sauves ! Ça va aller plus vite.
+Plus tard
+Il y a un autre village, %s. Direction : %s, environ %d mètres.
+Direction %s, il y a %s. Là-bas, tout est différent.
+des déserts de sable
+la jungle
+les montagnes
+des étendues froides
+Cherche le fer plus bas que le cuivre : dans les veines sombres des rochers et dans les grottes.
+Loin sous terre coule la lave. N'y va pas sans étais ni eau.
+Du charbon et de la pierre autour du feu, et le four fondra même le fer.
+Les loups craignent le feu. Garde une torche en main.
+Une coque se goudronne et se cloue, sinon la première tempête la défera planche par planche.
+Avant une tempête, il fait sombre et le vent se lève. Mieux vaut attendre près du rivage.
+La viande ne se garde pas, mais fumée ou salée elle tient tout l'hiver.
+nord
+nord-est
+est
+sud-est
+sud
+sud-ouest
+ouest
+nord-ouest
+Acheter
+Vendre
+Pas assez de pièces. Apporte quelque chose à échanger.
+Nous n'avons plus de pièces. Reviens demain.
+Rien aujourd'hui
+Rien à vendre dans le sac
+Écris quelque chose
+Terminé
+Regarde autour : glisse le doigt sur la moitié droite de l'écran
+Marche : le doigt gauche te déplace. Pousse à fond pour courir
+Ramasse 3 bâtons : il y en a dans l'herbe, ou casse une branche d'arbre
+Ramasse une pierre et un silex : galets gris et éclats tranchants
+Arrache de l'herbe à mains nues : 8 fibres. Vise l'herbe et maintiens le bouton
+Ouvre le sac, onglet « Fabrication », et tresse une corde
+Fais maintenant une hache de pierre : un bâton, une pierre et une corde
+Prends la hache, approche d'un arbre et maintiens « Abattre »
+Abats l'arbre et ramasse le bois. Écarte-toi quand ça craque
+Prends du bois en main et monte un feu de camp au sol
+Prends un bâton et maintiens « Frotter des bâtons » jusqu'à ce que ça prenne. Ou fais une étincelle avec silex et pyrite
+Trouve à manger : baies, champignons, pommes, légumes sauvages
+Mets la nourriture sur le feu. Surveille : ce qui est prêt brûle si tu ne l'enlèves pas
+Fais un établi : un rondin, 4 bâtons et 2 cordes. Le simple se fait à la main, mais trois fois plus vite dessus
+Bâtir est simple : prends un rondin ou une planche et pose-le. Les pièces s'ajustent aux voisines
+Le tutoriel est fini. Il y a un village par ici : fais une carte à l'établi et cherche-le
+Premiers pas
+Le gros bouton orange fait ce qui convient : tu regardes un arbre avec une hache, tu abats ; des baies, tu cueilles. Maintiens-le pour répéter. La colonne à côté montre tout ce qu'on peut faire d'autre ici.
+Un bref appui sur le monde, à droite, fait la même chose.
+Touche l'horloge pour ouvrir la pause et les réglages. Le panneau au sac ouvre le sac.
+Courir et s'accroupir marchent tant que tu maintiens. Accroupi, tu approches les animaux et ne tombes pas des bords.
+Dans la main gauche, c'est souvent une torche ou une lanterne. Touche la case à la paume pour l'échanger avec la main droite.
+Feu et four
+Monte un feu de bois ou un foyer de pierres. On l'allume en frottant des bâtons, avec une étincelle (silex et pyrite ou couteau) ou une torche.
+Sous la pluie le bois est mouillé : fais un abri. La pluie éteint un feu découvert.
+La chaleur monte si tu fermes le feu de tous côtés avec pierre, brique ou adobe, en laissant une fente pour l'air. Un feu ouvert donne environ 600°, un four fermé au charbon jusqu'à 1250°.
+Le cuivre fond à 850°, le fer à 1050°, l'acier à 1150° en four fermé. Briques et poteries : 550°, verre de sable : 950°. Le soufflet ajoute de la chaleur.
+Le bois près d'un feu fume puis s'enflamme. Éteins une maison en feu avec un seau d'eau.
+Viande, poisson et légumes prennent du temps. L'étiquette montre la cuisson ; ce qui est prêt brûle en une demi-minute, enlève-le à temps. La broche en tient plus.
+Trépied avec chaudron : verse de l'eau, ajoute viande, poisson, légumes, grain ou baies et attends. Le plat dépend de ce que tu mets. Sers dans un bol.
+La nourriture se gâte, plus vite à la chaleur. Fume-la au séchoir près du feu ou sale-la, et elle tiendra jusqu'au printemps. Le sel reste quand l'eau de mer s'évapore au feu.
+La viande crue et la pourriture donnent mal au ventre.
+Un petit rocher se lève à deux mains : porte-le, pose-le, lance-le. Un rocher peut en fendre un autre, même sans pioche.
+Un rocher lancé renverse un animal, perce un mur léger et roule dans la pente. Il ne rentre pas dans le sac : change de case et il tombe au sol.
+Une falaise ne se prend pas à la main. La pioche la fend, un rocher aussi, mais plus lentement.
+Un arbre tombe à l'opposé de toi : choisis le côté et regarde ce qu'il y a derrière. Ne te mets pas sous le tronc d'un autre.
+Un rondin au sol peut être tranché n'importe où, écorcé, équarri en poutre ou fendu en planches avec des coins.
+Les coins se taillent dans des bâtons au couteau. La scie coupe plus net et donne plus de planches.
+Prends une pièce et vise où la poser : elle se colle à la voisine. « Position » met la planche à plat, sur chant ou debout, « Pente » sert au toit, « Tourner » la fait tourner.
+« Assistant » continue seul un mur, un plancher, un toit ou un bord : vise la dernière planche et maintiens le bouton, la rangée avance. Sur poteaux, chevrons et couples, les planches vont en travers. « Selon les voisins » ajuste, « Libre » c'est comme tu veux.
+Chaque pièce a un poids et une solidité. Une longue travée sans support plie, grince et tombe : mets des poteaux. Casse un mur du bas, et tout ce qu'il portait tombera.
+Les rondins d'un mur s'emboîtent en croix : monte les murs à tour de rôle.
+Pierre et brique tiennent bien la charge, mais on n'en fait pas de poutres. Le bois, c'est l'inverse.
+Les clous rendent un joint quatre fois plus solide.
+Coupe à la hache un bout qui dépasse : « Couper à ras » suit le rondin voisin. Un rondin abîmé se change dans le mur même : prends-en un neuf et appuie sur « Remplacer ».
+Fenêtres et portes
+Dans un mur de rondins, coupe à la hache ou à la scie : chaque rondin en deux endroits, puis fais sauter le milieu. L'ouverture peut avoir n'importe quelle forme, même de travers.
+Dans la brique et la pierre, retire-les une à une à la pioche, ou laisse un trou dès le début.
+Prends une fenêtre, des volets ou une porte, vise l'ouverture et appuie sur « Insérer » : le cadre en prend la forme exacte. Il suffit que l'ouverture soit fermée de tous les côtés.
+Le verre se fond avec du sable dans un four fermé, la fenêtre s'assemble à l'établi avec verre et planches.
+La terre molle se prend à la main ou à la pelle, la roche à la pioche. Plus la pioche est solide, plus la roche peut être dure : la pierre prend le fer, le fer prend le basalte.
+Ce que tu creuses va dans le sac et, si c'est lourd, tombe en tas à côté. On tasse un tas en sautant, et la terre se remet en place.
+Un plafond large sans étais s'effrite, craque, puis s'effondre. Dans la terre, deux mètres sont sûrs ; dans la pierre, jusqu'à sept. Mets des étais en rondin jusqu'au plafond.
+Sous le niveau de la nappe, le trou se remplit d'eau : c'est ainsi qu'on creuse un puits.
+Minerai et métal
+Cuivre et charbon affleurent dans les rochers, étain et fer sont plus bas, l'or presque au fond. Près de la lave il fait chaud, mais il y a plus de minerai.
+Le minerai est dans la roche en morceaux à facettes. La pioche les sort d'un coup, et si tu creuses autour ils tombent seuls. Un gros morceau doit encore être fendu.
+Mets le minerai dans le feu et garde la bonne chaleur. Les lingots se forgent au marteau sur une enclume. La première enclume se fait en cuivre.
+Bronze : deux lingots de cuivre et un d'étain. Acier : du fer gardé dans un four fermé au charbon.
+À partir d'un tas
+Jette ensemble rondins, bâtons, planches ou pierres et vise le tas : tu verras ce qu'on peut en faire. Plus le tas est gros, plus la chose est grande. Une fois faite, on peut l'emporter et la poser ailleurs. Une pile bien rangée est aussi un tas.
+Avec des rondins : quille, couple, mât, vergue, section de cale, palette. Avec des bâtons : tréteaux de hutte, barre à roue, bossoir. Avec des pierres : foyer et fours. Près d'un trou plein d'eau, un tas de pierre et de bois devient un puits.
+Hutte : deux tréteaux, une perche dessus, des bâtons pour l'ossature, puis des branches feuillues ou de sapin. Sans ossature, les branches s'enfoncent. On y entre en rampant.
+Un four se colle au mur s'il y a une ouverture de la largeur du foyer. La cheminée monte seule jusqu'au toit.
+Radeau et canot
+Lie à la corde jusqu'à neuf rondins sur le rivage : ce fagot peut descendre la rivière. Monte dessus et pagaie ou pousse avec un bâton.
+Toute construction de bois assemblée flotte si elle garde l'air. Un canot jusqu'à cinq mètres part du rivage, un navire plus grand seulement d'une cale.
+Prends une pagaie ou une corde, vise la coque et appuie sur « Mettre à l'eau ». Ensuite pagaie ou mets une voile.
+On peut pêcher du rivage, d'un quai, du pont ou d'un canot.
+Chantier naval
+Pose les sections de cale bout à bout jusqu'à l'eau, et la quille dessus. Sur la quille vont les couples : le premier donne la largeur et la hauteur du bord, les autres s'affinent seuls vers la proue et la poupe. À main nue sur la quille, choisis la proue : fine ou pleine.
+Le bordage monte en virures depuis la quille ; « Virure entière » pose toute la rangée. Le bouton « Mode » change : dehors bordage, sabord, planche décorative ; dedans pont, cloison, cloison avec porte, vaigrage.
+À la hache, un couple se coupe à ras des voisins. Les poutres renforcent le bord et portent le plancher, les poteaux de superstructure vont seulement sur des couples.
+Le mât se pose sur la quille à travers les ponts ; sur le pont il tient mal. Vise tout à l'avant et il devient beaupré.
+La roue répond quand il y a un gouvernail à la poupe et une drosse jusqu'à lui : quatre cordes ou des tiges de fer.
+Superstructures et ornements
+Entre les couples de la poupe et des bords, on fait balcons et galeries : mode « Balcon », de l'extérieur. Une travée se ferme par un mur, des fenêtres ou une porte.
+Coupe les couples de proue sous le gaillard et borde la marche : devant apparaît une plateforme vers le beaupré.
+Le plat-bord ferme le haut du bord, les planches décoratives le longent. Il y a six sortes de garde-corps, de la corde au bois tourné.
+On peut mettre à l'eau à tout moment, même avec des trous : finis à flot, si tu écopes assez vite.
+Dépose toile, cordes et rondins près du mât et vise-le : une liste montre ce qu'on peut poser : vergues par étages, voiles d'étai, focs, artimon, haubans, nid-de-pie, pavillon.
+La vergue porte une voile carrée, la bôme une brigantine. Il faut à la vergue une drisse au milieu et des bras aux bouts, à la bôme une écoute. Une corde se tend en deux appuis : un bout, puis l'autre.
+L'étai est une corde du beaupré au mât. On y attache le foc. Sous le beaupré, on peut mettre une autre vergue.
+Les haubans se tressent à la corde près du mât : on y grimpe, et ils tiennent le mât dans la tempête. En haut va le nid-de-pie.
+Ancres et hauts-fonds
+L'ancre de pierre retient jusqu'à 14 tonnes, celle de bois jusqu'à 24, celle de fer n'importe quel navire. Elles vont au bord, plutôt vers la proue. Avec trop peu d'ancres, le vent entraîne le navire.
+Un grand navire a besoin de fond. La vigie et un message préviennent des hauts-fonds : il reste le temps de virer. Échoué ? Plonge et creuse sous la quille.
+La coque se couvre de coquillages et ralentit. Elle se nettoie au sec, sur la cale : couteau, hache, pelle ou pioche.
+Eau en cale
+L'eau entre par la voie d'eau et remplit le compartiment. Une cloison à porte fermée la retient, ouverte elle la laisse passer. Avec de l'eau, le navire s'enfonce, penche et obéit moins bien.
+Écope avec seau, outre, bol ou chiffon. Ferme le trou avec une planche ou, plus vite, un sac de sable. Ça marche même sous l'eau.
+Un couple coupé ne tient plus les planches : la pression les arrachera. Les pierres près de la quille sont du lest ; d'un seul côté, elles font pencher le navire.
+Près de la cale, prends une corde, vise la coque et appuie sur « Tirer sur la cale » : répare au sec.
+Grue et cargaison
+Accroche une poulie à une vergue, une poutre ou un poteau, et un crochet dessous. Mène une corde de la poulie à une autre poulie ou au pont : c'est ce bout qu'on tire. Chaque poulie ajoute 260 kg.
+La vergue au crochet tourne avec sa charge. Descends le crochet vers une palette, un tonneau, un canon ou un canot et appuie sur « Accrocher ».
+Une palette tient 420 kg, un ballot 130. Sur le pont, la charge s'attache à la corde, sinon elle glisse au roulis.
+Le caillebotis ferme l'écoutille de la cale. Il est lourd : on l'enlève et on le remet à la grue.
+Levage et mécanismes
+Bossoir : jette 12 bâtons en tas et garde 3 cordes sur toi. Pose-le sur le pont près du bord. Il sort le canot de l'eau, lève les bras et le pose sur le pont.
+La plateforme élévatrice porte gens et charges. Avec un rondin en main, on la rehausse jusqu'à 16 mètres.
+La herse ferme une porte, le pont-levis franchit un fossé. Avec une planche en main, le pont s'allonge.
+Téléphérique : deux pylônes à 160 mètres au plus, une corde entre eux. La cabine porte une personne et une charge, et on peut l'appeler.
+Le cabestan tire de loin un rondin, un rocher ou un canot : accroche la corde et tourne.
+Le pinceau se fait d'un bâton et de fibre. Prends-le et appuie sur « Préparer de la peinture ». Herbe et fleurs donnent jaunes, olives et roux ; cendre et charbon, gris et noirs ; terre et argile, bruns ; la chaux, le blanc. Ce qui est dans un tas voisin compte aussi.
+Peins une planche, un pied de garde-corps, le bord d'un sabord, toutes les parties pareilles, la pièce entière, une rangée ou une voile. Un chiffon enlève la peinture.
+Le feu autour
+Un bâton s'allume au feu de camp et porte le feu plus loin. Presque tout brûle : arbre, meule, mur, navire. Le feu saute aux voisins.
+Éteins au seau. La pluie aide, et les voiles prennent feu le plus vite.
+Aide un village et parle aux habitants : invite-les dans ton groupe, jusqu'à 8, ou dans un équipage, jusqu'à 24. L'équipage se recrute même sans navire.
+Tous n'accepteront pas. Dans un grand village, il y a plus de volontaires. Une bonne réputation aide, et la nourriture posée sur leur table aussi.
+Le bouton au nuage ouvre les ordres : à tous ou à une personne. On peut changer un métier ou un poste, et renvoyer quelqu'un.
+« Dresser le camp » : ils font huttes, feu et paillasses ; le cuisinier cuisine, le chasseur chasse. « Lever le camp » : ils te suivent en groupe, à pied ou en canot, en colonne ou en coin.
+« Matériaux » et « À partir de rondins » : rondins, planches, cordes, quille et couples de la bonne taille seront empilés là où tu regardes. Tu utilises ce matériel quand tu es à côté.
+« Extraire du minerai » : ils trouvent le filon le plus proche, creusent une galerie en pente avec des étais, jettent la terre au déblai à l'entrée et empilent pierre et minerai à côté.
+Si les réserves sont grandes, les gens font eux-mêmes caisses, coffres et tonnelets, cousent des ballots et les mettent au camp. Vise-en un : tu vois le contenu et peux prendre ou déposer.
+On peut aussi commander des peintures : le pinceau se trempe dans les petits pots de couleur prête.
+Les gens mangent, se reposent et dorment. Affamés, ils travaillent moins bien.
+Le timonier tient le cap, les matelots hissent les voiles, le coq cuisine, le charpentier répare, le canonnier charge les canons, la vigie voit la terre la première. Moins il y a de bras, plus tout est lent.
+En mer : en avant toute ou doucement, tenir le cap, bâbord et tribord, ancre. « Tout le monde sur le pont » envoie chacun aux voiles et aux pompes, mais on ne tient pas longtemps ainsi.
+On ne peut pas remonter droit au vent : le timonier louvoie de lui-même.
+« À terre » : les canots descendent, un quart de l'équipage reste de garde. Sans canot, ils en font un avec 24 planches et 2 cordes de la cale.
+Le navire monte sur la cale depuis la terre : débarque, fais construire une cale assez longue, puis « Navire sur la cale ». L'équipage remonte à bord, contourne les hauts-fonds et le tire avec des cordes.
+L'équipage s'installe seul au-dessus de la cale : il accroche des hamacs entre les poutres, étend des paillasses, fait des tables et mange dans des bols. Pour une table, il faut des planches en cale.
+Navire au mouillage : les réserves du camp partent en canot, sont hissées avec lui et rangées en cale. Le surplus part tout seul ; le reste, quand tu ordonnes de charger ou tous à bord.
+Si nourriture, bois, rondins, poutres, planches, bâtons, cordes ou poudre s'épuisent, l'équipage prévient à l'avance.
+Un canot se construit comme un navire : sur une quille courte, choisis la forme « canot », pose des couples et borde. Dedans, les planches en mode « Banc de nage » font des sièges, un rondin court en mode « Tolets » fait des tolets où vont les avirons.
+Hisse n'importe lequel de tes canots sur le pont ou au bossoir : l'équipage s'en servira pour aller à terre.
+Le groupe ou l'équipage tire un canot sur le rivage ou à l'eau avec des cordes.
+La pièce avec le lit où tu as dormi est ta cabine. Un capitaine de l'escadre prend un lit sur son navire. Les matelots n'entrent pas dans les cabines et n'y mettent pas de cargaison.
+En cale, les matelots rangent la cargaison le long des bords et l'attachent, en laissant libres le passage et les portes.
+Garde des réserves en cale : nourriture, planches, cordes, poudre. Une cuisine de pierre, d'argile ou de fer nourrit tout l'équipage.
+Un deuxième navire ? Nomme un capitaine : choisis quelqu'un de l'équipage près du navire. Puis transfère-lui du monde.
+Dans l'onglet « Escadre », les ordres vont à tous. La formation est en colonne ou en coin, le navire amiral est celui où tu es. Les navires gardent seuls leurs distances.
+« Porter » et « Rapporter » : l'escadre met en panne, les matelots passent la cargaison en canot, et tous repartent.
+Haute mer
+Les mers séparent continents, îles et détroits. Quand la côte disparaît, ordonne « Long voyage » : les jours vont plus vite jusqu'à une terre, une voile ou une tempête.
+On peut héler un marchand : il met en panne et commerce. Les pirates au pavillon noir te rattrapent, tirent et prennent la cargaison. Repousse-les et leur butin flottera.
+Dauphins et orques nagent près du navire, les baleines soufflent. Ils sont paisibles si tu ne les blesses pas. Le requin est dangereux pour qui est dans l'eau.
+Sur les îles lointaines vivent des insulaires. Au début ils savent peu de choses, mais ils t'observent et apprennent.
+Charrette
+Un plancher et quatre roues, c'est déjà une charrette. Amène un cheval ou une vache apprivoisés, prends deux cordes et appuie sur « Atteler ». Jusqu'à quatre bêtes, par paires.
+Assieds-toi et conduis. La charrette porte palettes, ballots et rondins ; attache la charge à la corde.
+Animaux
+Approche accroupi. Un cerf entend courir de loin. La nuit, loups et tigres sont plus hardis, mais ils craignent le feu.
+Au couteau on ôte la peau de la carcasse, puis on la découpe. Ne la laisse pas longtemps : la viande se gâte.
+Nourris à la main : vache, mouton et chèvre avec herbe et grain, cheval avec pommes et carottes, loup avec viande. Les bêtes apprivoisées se traient, se tondent, se reproduisent par paires et se montent avec une selle.
+Le poisson se pêche à la canne à l'aube et au crépuscule, ou à la lance et à la flèche.
+Potager
+Laboure à la houe, sème et arrose au seau. La pluie arrose toute seule. Au froid, rien ne pousse.
+On trouve des graines en labourant et en fauchant l'herbe, et les villages en vendent.
+L'épouvantail est joli, mais une clôture protège les cultures de tes propres courses.
+Temps et saisons
+Un jour dure vingt minutes, une saison sept jours. L'hiver est froid : il faut du feu, un repas chaud, un manteau et un toit.
+Mouillé, on gèle plus vite. Au désert on boit plus ; un chapeau aide.
+Couche-toi dans un lit la nuit et tu te réveilleras le matin. C'est aussi là que tu reviens si tu meurs.
+Villages
+Apporte rondins, planches ou pierre et dépose-les près du village : les habitants en feront une maison sans attendre. S'il y a des maisons libres, les gens arrivent plus vite. Une maison bâtie par toi ne compte pas : ils font les leurs.
+Les habitants bâtissent, commercent et apprennent. Aide-les : les demandes sont payées et le village grandit plus vite.
+Montre en main ce qu'ils ne savent pas faire, brique, verre, fer, barre à roue, et apprends-leur. Ils t'observent aussi si tu bâtis à côté.
+Frappe un habitant et il s'en souviendra. Quand tu ne regardes pas, lui ou sa famille entailleront un mur, casseront la maçonnerie ou perceront le bord. Surprends-le, rattrape-le et fais la paix avec de la nourriture ou des pièces.
+Les villages se rendent visite, se disputent la forêt et la pierre, et s'attaquent. Tu peux défendre n'importe quel camp. Le vainqueur soumet ses voisins.
+Un grand village devient une ville quand tu maîtrises toi-même plusieurs métiers : les habitants ne savent rien avant toi.
+Vont dans les tolets d'un canot. Une paire, un rameur.
+Trois coquillages donnent de la chaux, six font un collier.
+Les habitants l'échangent volontiers.
+S'accroche entre deux poutres sous le pont, entre des poteaux ou des arbres.
+Pour la cargaison, jusqu'à 240 kg. S'attache au pont avec une corde.
+Pour outils et équipement, jusqu'à 180 kg.
+Pour nourriture et résine, jusqu'à 160 kg.
+Retient jusqu'à 14 tonnes. Va au bord, plutôt vers la proue.
+En chêne lestée de pierre, retient jusqu'à 24 tonnes.
+Va sur le pont près du bord, sort le canot de l'eau.
+Tire à la corde rondins, rochers et canots.
+Lève gens et charges. Peut être rehaussée.
+Va dans l'ouverture d'un mur.
+Franchit un fossé ou un ruisseau. S'allonge avec des planches.
+Il faut deux pylônes et des cordes entre eux.
+Fourneau de navire. Le coq y cuisine avec les ballots.
+Fourneau de navire, le plus économe en bois.
+Manche, bois, étai. En le frottant sur du bois, on fait du feu.
+Pour hache, foyer et maçonnerie. Sert aussi à enfoncer des coins.
+Tranchant. Fait une étincelle avec la pyrite et découpe une carcasse.
+Frappe-la au silex : des étincelles jaillissent.
+Donne corde, paille et papier. Allume bien le feu.
+Assemble outils, machines et gréement.
+Colle, goudronne les canots, brûle dans la torche.
+Clou de bois : fixe rondin sur rondin et planche au mur. Deux coins et un marteau fendent un rondin en planches.
+Façonne briques, poteries et tuiles, et cuis-les au feu.
+Brûle plus chaud que le bois. S'obtient de bois en four fermé.
+Le combustible le plus chaud : il fait fondre le fer.
+Mortier pour une maçonnerie solide.
+Foyer de pierre : brûle plus longtemps, plus sûr près du bois.
+Va sur le feu : six morceaux à la fois.
+Chaudron sur le feu : soupes, bouillies, confiture, thé.
+Attise le feu : plus de chaleur.
+Pour porter l'eau, traire et écoper la cale.
+Quatre gorgées d'eau sur toi.
+Avec elle, on voit les villages proches que tu n'as pas encore visités.
+Tant que tu l'as, l'aiguille s'affiche près de l'horloge.
+Pages vierges : écris ce que tu veux.
+Pour regarder au loin.
+Se met sur un cheval ou un chameau apprivoisé.
+Change une construction en navire ou en charrette.
+Prend le vent. Mets-la haut et près du milieu.
+Il en faut quatre, une à chaque coin.
+S'accroche à une vergue, une poutre ou un poteau. Chaque poulie ajoute de la force.
+Prend la charge. S'accroche à une poulie.
+Empile la charge dessus et lève-la à la grue.
+Sac pour la cargaison.
+Ferme l'écoutille de la cale.
+Pose les sections bout à bout jusqu'à l'eau, la quille dessus.
+Plateforme sur le mât : on voit loin.
+Prends-le en main et prépare la peinture.
+Éponge l'eau et enlève la peinture.
+Bouche vite une voie d'eau.
+Pend au bord : on y remonte de l'eau.
+Va à la poupe. Relie-le à la barre à roue.
+L'épine du navire. Pose-la près de l'eau.
+Va sur la quille et tient le bordage.
+Va sur la quille. Tout à l'avant, il devient beaupré.
+Orne la proue.
+Se charge de poudre et de pierre.
+Vise l'ouverture et insère : le cadre en prend la forme.
+Vise une ouverture d'au moins un mètre et demi de haut.
+Ferment une ouverture de toute forme.
+Cloue les pièces : elles tiennent quatre fois mieux.
+Mets du fourrage pour le bétail.
+Donne miel et cire tous les deux ou trois jours.
+Dormir jusqu'au matin, et l'endroit où tu te réveilles.
+Un lit simple.
+Pour forger le métal. Il faut un marteau.
+Fil, tissu, vêtements.
+Cuir, fumage, salaison, fromage.
+Farine de grain.
+Les objets de bois s'y font trois fois plus vite, et les compliqués seulement ici.
+Soigne blessures et maladie.
+Arrête le sang.
+Acceptées dans les villages.
+Pour le mousquet et le canon.
+Éclaire et chasse les loups. S'éteint dans l'eau.
+Éclaire longtemps et ne craint pas la pluie.
+Pose-la au mur et grimpe.
+Écris ce que tu veux.
+Pour murs, radeaux et étais. Au sol, on peut le trancher, l'équarrir, le fendre.
+Plancher, bordage, meubles.
+Poutres et poteaux.
+Toit léger. Brûle facilement.
+Toit lourd : mets plus de poutres. Ne brûle pas.
+Pierre taillée : un mur droit et solide.
+Se pose une à une. Entoure le feu et tu as un four.
+Argile et paille : bon marché, mais moins solide que la brique.
+Pose-la au sol : elle pompe l'eau jusqu'à 14 mètres de fond.
+Il la faut pour cuire des œufs.
+Se tient au potager.
+Retient n'importe quel navire. Va au bord.
+Pagaie ou pousse le radeau à l'eau.
+Lance-la à l'eau et attends.
+Tout ce qu'il en reste.
+Le monde est à toi. Les conseils restent dans l'onglet « Comment faire »
+Peinture prête. Prends le pinceau et trempe-le : assez pour plusieurs parties.
+Abat arbres et bâtiments, équarrit les rondins.
+Prend roche et minerai, fait sauter les briques.
+Creuse vite la terre.
+Laboure la terre pour semer.
+Enfonce coins et clous, démonte sans pertes.
+Ôte les peaux, taille des coins, tond les moutons.
+Scie droit : pratique pour percer des fenêtres.
+Porte le plus loin. Bonne contre les loups.
+Fauche l'herbe et fait la récolte.
+État : %d%%.
+Satiété +%d%s.
+, eau %+d
+Eau +%d.
+Cru, c'est dangereux : fais-le cuire.
+Se garde %s %s, état : %s.
+jour
+jours
+jours
+Au feu, dès %d°, devient : %s.
+Peut se semer.
+Mets-le en terre et un arbre poussera.
+Chaleur %+d.
+Protège de la chaleur.
+Brûle %s.
+Servira à fabriquer.
+Se pose où tu veux.
+La tempête a jeté sur le rivage coquillages, pierres et bâtons
+écrasé par un arbre
+La corde a glissé : le fagot est resté derrière
+Impossible d'emporter le reste : trop lourd
+Printemps
+Été
+Automne
+Hiver
+%s, jour %d, an %d
+Hache en pierre
+Hache en cuivre
+Hache en bronze
+Hache en fer
+Hache en acier
+Pioche en pierre
+Pioche en cuivre
+Pioche en bronze
+Pioche en fer
+Pioche en acier
+Pelle en pierre
+Pelle en cuivre
+Pelle en bronze
+Pelle en fer
+Pelle en acier
+Houe en pierre
+Houe en cuivre
+Houe en bronze
+Houe en fer
+Houe en acier
+Marteau en pierre
+Marteau en cuivre
+Marteau en bronze
+Marteau en fer
+Marteau en acier
+Couteau en pierre
+Couteau en cuivre
+Couteau en bronze
+Couteau en fer
+Couteau en acier
+Scie en cuivre
+Scie en bronze
+Scie en fer
+Scie en acier
+Lance en pierre
+Lance en cuivre
+Lance en bronze
+Lance en fer
+Lance en acier
+Faucille en pierre
+Faucille en cuivre
+Faucille en bronze
+Faucille en fer
+Faucille en acier
+Langue
+La langue changera quand tu fermeras le jeu et le rouvriras

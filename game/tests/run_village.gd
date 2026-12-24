@@ -62,7 +62,11 @@ func run(t: Node, seed_v: int) -> void:
 	var parts0 := G.build.parts.size()
 	v.work = 3.0
 	G.sky.time = floorf(G.sky.time) + 0.4
-	await t.sec(12.0)
+	for i in 14:  # до леса и обратно бывает далеко, а в дождь не работают
+		await t.sec(20.0)
+		G.sky.rain = 0.0
+		if i > 3 and G.build.parts.size() > parts0:
+			break
 	t.ok(v.done.size() > n0, "начали строить: %s" % str(v.done[-1]))
 	t.ok(G.build.parts.size() > parts0, "кладут по детали: +%d" % (G.build.parts.size() - parts0))
 	if v.has("site"):

@@ -4,7 +4,7 @@ extends Node3D
 
 const DAY := 1200.0
 const SEASON_DAYS := 7
-const SEASONS: Array[String] = ["Весна", "Лето", "Осень", "Зима"]
+static var SEASONS: Array[String] = Lang.list(["Весна", "Лето", "Осень", "Зима"])
 
 var time := 0.33  # в сутках от начала мира
 var speed := 1.0
@@ -21,7 +21,7 @@ var sun_from := Vector3.UP  # откуда светит
 var _shade: Shade
 var dive: Dive
 var _dive_was := 0.0
-var _dark := 0.0
+var _room := 0.0  # сколько света ещё может добавить костёр
 var _amb := Vector4(0.5, 0.5, 0.5, 0.0)
 var _dome: MeshInstance3D
 var _mat: ShaderMaterial
@@ -44,12 +44,7 @@ func _ready() -> void:
 	_mat = G.mat("sky")
 	_mat.render_priority = Material.RENDER_PRIORITY_MIN  # после всего плотного, но под водой и облачками дыма
 	_dome = MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 10.0
-	ball.height = 20.0
-	ball.radial_segments = 32
-	ball.rings = 16
-	_dome.mesh = ball
+	_dome.mesh = _ball()
 	_dome.material_override = _mat
 	Shade.cast(_dome, false)
 	_dome.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
@@ -68,6 +63,37 @@ func _ready() -> void:
 	_flakes = _rainfall(true)
 	apply_quality()
 	_apply()
+
+
+## Купол неба: у горизонта, где цвет меняется быстро, кольца чаще. Развёртка: доля круга.
+static func _ball() -> ArrayMesh:
+	const N := 48
+	var ys: Array[float] = [-1.0, -0.6, -0.2, 0.0]
+	for i in 12:
+		ys.append(0.02 * (i + 1))
+	for i in 18:
+		ys.append(0.27 + 0.034 * i)
+	ys.append_array([0.91, 0.96, 1.0])
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for j in ys.size():
+		var r := sqrt(maxf(0.0, 1.0 - ys[j] * ys[j]))
+		for i in N + 1:
+			var a := TAU * i / N
+			v.append(Vector3(sin(a) * r, ys[j], cos(a) * r))
+			uv.append(Vector2(float(i) / N, 0.0))
+			if i < N and j + 1 < ys.size():
+				var k := j * (N + 1) + i
+				idx.append_array([k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 func apply_quality() -> void:
@@ -126,7 +152,7 @@ func year() -> int:
 
 
 func date_text() -> String:
-	return "%s, день %d, год %d" % [SEASONS[season()], day() % SEASON_DAYS + 1, year()]
+	return Lang.t("%s, день %d, год %d") % [SEASONS[season()], day() % SEASON_DAYS + 1, year()]
 
 
 func clock_text() -> String:
@@ -177,6 +203,8 @@ func _pick_weather() -> void:
 	var c: Dictionary = G.world.column(G.player.global_position.x, G.player.global_position.z) if G.player else {"moist": 0.0, "temp": 0.0}
 	var wet := 0.30 + float(c.moist) * 0.28 + (0.10 if season() == 2 else 0.0)
 	var r := G.rng.randf()
+	if weather == "storm" and G.flora:
+		G.flora.tide_in()
 	if r < wet * 0.30:
 		weather = "storm"
 	elif r < wet:
@@ -220,7 +248,7 @@ func _process(dt: float) -> void:
 		var cold := _local_temp < 0.5
 		snow_cover = move_toward(snow_cover, 1.0 if cold and (rain > 0.1 or season() == 3 or _local_temp < -4.0) else (0.0 if _local_temp > 1.5 else snow_cover), 0.2 * 0.02 * speed)
 		ice = move_toward(ice, 1.0 if _local_temp < -7.0 else 0.0, 0.2 * 0.012 * speed)
-		var head := G.player.global_position + Vector3(0, 1.8, 0)
+		var head := G.player.global_position + Vector3(0, 0.7, 0)  # в низком шалаше тоже сухо
 		_shelter = not G.ray(head, head + Vector3(0, 14, 0), G.LAYER_BUILD | G.LAYER_TERRAIN | G.LAYER_VEHICLE).is_empty()
 		_drops.emitting = rain > 0.08 and not cold and not _shelter
 		_flakes.emitting = rain > 0.08 and cold and not _shelter
@@ -232,7 +260,7 @@ func _process(dt: float) -> void:
 		_apply()
 	_dome.global_position = cam
 	_shade.follow(cam, sun_from)
-	_amb.w = Glow.push(cam, _dark)
+	_amb.w = Glow.push(cam, _room)
 	RenderingServer.global_shader_parameter_set("amb_light", _amb)
 	_drops.global_position = cam + Vector3(0, 8, 0)
 	_flakes.global_position = cam + Vector3(0, 6, 0)
@@ -319,7 +347,7 @@ func _apply() -> void:
 	else:
 		_cave = 0.0
 	_amb = Vector4(shade.x, shade.y, shade.z, _amb.w)
-	_dark = clampf(1.15 - (shade.y + sun.y) * 1.1, 0.0, 1.0)
+	_room = clampf(1.06 - (shade.y + sun.y * 0.7) * 1.15, 0.18, 1.0)
 	sun += Vector3.ONE * _flash * 1.5
 	RenderingServer.global_shader_parameter_set("sun_light", Vector4(sun.x, sun.y, sun.z, 0.0))
 	var fl := fog_c.srgb_to_linear()

@@ -22,6 +22,23 @@ func add(kind: String, p: Vector3) -> Creature:
 	return c
 
 
+## Тушу сняли с плеча: снова лежит на земле.
+func lay(st: Dictionary, p: Vector3) -> void:
+	var c := add(st.kind, p)
+	c.dead = true
+	c.hp = 0.0
+	c.state = "dead"
+	c.collision_mask = G.LAYER_TERRAIN | G.LAYER_BUILD
+	c.skinned = st.get("bare", false)
+	c.meat_left = int(st.get("meat", 1))
+	c.grown = float(st.get("grown", 1.0))
+	c._t = float(st.get("age", 2.0))
+	c._rot = 1.0
+	if c.skinned:
+		for n: Node in c._body.find_children("*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+
+
 func turn_into(c: Creature, kind: String) -> void:
 	var n := add(kind, c.global_position)
 	n.tame = true
@@ -63,9 +80,10 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
-	_t = 1.6
+	_t = 0.8
 	var p := G.player.global_position
 	var wild := 0
+	var close := 0  # только те, что рядом: убежавшие места не занимают
 	for i in range(list.size() - 1, -1, -1):
 		var c := list[i]
 		if not is_instance_valid(c):
@@ -77,19 +95,49 @@ func _process(dt: float) -> void:
 				_pets.append(c.save())
 			list.remove_at(i)
 			c.queue_free()
+		elif not c.tame and not c.dead and built(c.global_position, 0.7):
+			_evict(c)
 		elif not c.tame and not c.dead:
 			wild += 1
+			close += 1 if d < 56.0 else 0
 	for i in range(_pets.size() - 1, -1, -1):
 		var q: Vector3 = G.vec(_pets[i].p)
 		if q.distance_to(p) < FAR - 15.0 and G.terrain.loaded(q):
 			var c := add(_pets[i].k, q + Vector3(0, 0.4, 0))
 			c.restore(_pets[i])
 			_pets.remove_at(i)
-	var cap: int = [6, 9, 12][clampi(G.opt.get("quality", 1), 0, 2)]
-	if wild < cap and G.player.deep < 6.0:
+	var q := clampi(G.opt.get("quality", 1), 0, 2)
+	if close < [8, 12, 15][q] and wild < [16, 24, 30][q] and G.player.deep < 6.0:
 		_spawn(p)
 	_fishes(p)
 	_birds(p)
+
+
+## Есть ли над этим местом или вплотную постройка. Спрашиваем расчёт прочности, а не тела столкновений:
+## у домов поодаль тел нет, и зверь появлялся прямо в избе.
+static func built(p: Vector3, r: float) -> bool:
+	for up: float in [0.6, 2.2, 3.8]:
+		for id in G.build.structure.near(p + Vector3(0, up, 0), r):
+			var q: Build.Piece = G.build.parts.get(id)
+			if q and (r > 1.0 or q.xf.origin.y > p.y + 1.3):
+				return true
+	return false
+
+
+## Дикий зверь под крышей: не на глазах - его тут и не было, на глазах - выбегает прочь.
+func _evict(c: Creature) -> void:
+	if Creature.unseen(c) or c.global_position.distance_to(G.player.global_position) > 25.0:
+		list.erase(c)
+		c.queue_free()
+		return
+	var mid := Vector3.ZERO
+	var n := 0
+	for id in G.build.structure.near(c.global_position + Vector3(0, 1.5, 0), 4.0):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q:
+			mid += q.xf.origin
+			n += 1
+	c.scare(mid / maxi(1, n))
 
 
 func _spawn(p: Vector3) -> void:
@@ -109,14 +157,15 @@ func _spawn(p: Vector3) -> void:
 		return
 	if Species.ALL[k].mood == "wild" and G.sky.day() < 1 and not G.sky.is_night():
 		return
-	var n := 1 + G.rng.randi() % int(Species.ALL[k].herd)
+	var h := int(Species.ALL[k].herd)
+	var n := maxi(1, h / 2) + G.rng.randi() % (h / 2 + 1)
 	for i in n:
 		var w := q + Vector3(G.rng.randf_range(-3, 3), 0, G.rng.randf_range(-3, 3))
 		w.y = G.world.top(w.x, w.z) + 0.3
 		var l := G.world.water_level(w.x, w.z)
 		if l > w.y + 0.3 or not G.terrain.loaded(w):
 			continue
-		if not G.ray(w + Vector3(0, 6, 0), w, G.LAYER_BUILD).is_empty():
+		if built(w, 3.0):
 			continue
 		add(k, w)
 

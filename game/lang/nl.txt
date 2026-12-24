@@ -1,0 +1,2380 @@
+Een wereld waar je alles met de hand maakt
+Verder: 
+Mijn werelden
+Nieuwe wereld
+Instellingen
+Terug
+Afsluiten
+%s\ndag %d, seed %d
+Verwijderen
+Zeker weten?
+Naam
+Stille Vallei
+Nieuwe Kust
+Ver Land
+Groene Heuvels
+Oud Bos
+Eerste Dag
+Seed: een getal of een woord. Leeg: willekeurige wereld
+willekeurig
+Beginnen
+Wereld
+recht
+gedraaid
+kruis
+bogen
+van touw
+gesneden paneel
+langs het boord
+gebogen
+reling
+raam
+dichte wand
+Een balkon zet je vast aan balken: richt op het boord bij het dek of op een dwarsbalk
+Hier houdt de voorsteven de boorden vast: een balkon komt tussen spanten
+Hier zit al een balkon
+Balkon op dekhoogte, reling: %s
+Vervolg van de galerij: vak van %s m
+Een reling komt op het dek of op het boord
+Hier heeft de reling geen houvast
+Hier staat al een reling
+Reling langs het boord, %s
+Reling dwars over het dek. De doorgang blijft waar je kijkt
+Tussen de spanten past geen deur
+Hier zit al een deur
+Tekort: %s
+Reling: %s
+Uitsteek %s m
+Vorm: %s
+Reling
+Balkon
+Sluiten
+Openen
+\nDit vak: %s
+Vak: %s
+Alles met ramen dichtmaken
+Reling veranderen
+Deur uitzagen
+Deur verderop
+Het kraakt: te zwaar. Zet er een steun onder
+Richt op de mast: een stam die rechtop staat
+De plek is bezet
+Ga een stukje opzij
+Geen houvast
+Richt op een opening in de muur
+Ga dichter bij de opening staan
+De opening is niet dicht: er moet aan alle kanten een rand zijn
+Te smal: zaag het breder uit
+Een deur vraagt een opening van meer dan anderhalve meter
+Leg eerst een paal op de schragen
+Schraag. Zet er een tegenover en leg er een paal op
+In lijn met de eerste: %s m
+Schragen staan op de grond of op een vloer
+Paal op twee schragen
+Paal van de schraag naar de grond
+Reikt niet tot de tweede schraag: %s m lengte nodig
+De paal ligt er al
+Stokken nodig: %d
+Geraamte: hierop komen de takken
+Rust op het geraamte
+Onder de tak liggen geen stokken: hij valt erdoor
+Deze kant is al bedekt
+De tak viel erdoor: leg eerst stokken op de paal
+leeg
+%s%s, %d kg
+ en meer
+Eten
+Materiaal
+Gereedschap en uitrusting
+Opbergen: %s
+Opgeborgen: %d. %s
+Er past niets meer bij: maximaal %d kg
+Alles pakken
+De rugzak is vol, de rest bleef bij de lading
+Laden
+Past niet: maximaal %d kg en %d soorten spullen
+Lossen
+Inpakken
+Kan aan een dek of vloer worden vastgebonden
+Touwen nodig: %d
+verbrand in het vuur
+Het vuur is gestikt: laat een kier voor lucht
+Hout bij het vuur smeult: zet het kampvuur verder weg of leg er stenen omheen
+Verbrand
+Klaar: 
+Klaar in de ketel: 
+Het schip brandt! Blus met water
+Het gebouw brandt! Blus met water
+door de bliksem getroffen
+Een kraaiennest komt in een hoge mast
+Platform rond de mast: je kijkt ver
+Boven het want: de weeflijnen leiden naar het platform
+Er is al een boegspriet
+Te lang: een boegspriet is korter dan de halve kiel
+Boegspriet. Hiervandaan loopt een stag naar de mast, aan de stag een fok en eronder nog een ra
+Er is al een boegbeeld
+Boegbeeld op de voorsteven
+Stuk helling. Leg het volgende erachter, omlaag naar het water
+Verderop valt de bodem weg: te steil
+Te steil voor een helling
+Verlengt de helling, helling %d°
+. Diepte %s m, een schip tot %d m drijft
+Hier ligt al een stuk
+\nDe romp is %d%% vuil, snelheid %d%% lager
+. Schoonmaken doe je droog, op de helling
+Romp schrapen
+De romp is schoon: het schip vaart weer op volle snelheid
+De kombuis komt op het dek of op een vloer
+Fornuis voor de bemanning: de kok pakt eten uit het ruim, het maal haal je hier
+%s\n%s, hout voor %d keer
+Volle kommen: %d
+Geen eten klaar
+Hout erbij
+Koken
+De kombuis is vol
+Brandhout of kool nodig
+Eten pakken
+Bijl of mes nodig
+Kiel maken
+%s m, met voor- en achtersteven
+Spant maken
+breedte %s, hoogte %s m
+Mast maken
+%s m
+Stuk helling maken
+3 m glijbaan, leg ze achter elkaar tot het water
+Pallet binden
+tot %d kg lading
+Ra maken
+Pallet timmeren
+Schraag binden
+hoogte %s m
+Vezels nodig: %d
+Davit binden
+komt op het dek bij het boord
+3 touwen in de rugzak nodig
+Stuurrad binden
+komt ergens op het dek
+2 touwen nodig: in de rugzak of in de hoop
+Stenen tekort: %d
+sloep
+Katrol. Hang er een haak aan of span een touw naar een andere katrol
+Katrol met haak. Span een touw van de katrol naar het dek of een paal: daaraan wordt getrokken
+Takel: %d %s, tot %d kg
+katrol
+katrollen
+katrollen
+\nAan de haak: %s, %d kg. Touw %s m
+\nTouw %s m
+Niets om aan te trekken: span een touw van de katrol naar het dek
+Zwaar: %d kg, de katrollen trekken %d. Voeg een katrol toe
+sloep
+luikrooster
+Haak ophangen
+Katrol weghalen
+Loshaken
+Aanhaken: 
+Laten zakken
+Ra naar links
+Ra naar rechts
+Haak weghalen
+Katrol: richt op een ra, balk of paal
+Katrol aan: 
+Katrol ophangen
+Hefplatform
+Valhek
+Ophaalbrug
+Kabelbaanmast
+Windas
+Stenen anker
+Houten anker
+IJzeren anker
+Davit
+Komt op een vlakke plek
+Dit is voor op het land: op een schip hijs je lading met een ra en katrollen
+Hijst mensen en lading. Later kun je hem hoger maken
+Zet hem in een muuropening: het hek gaat op en neer
+De brug valt waar je kijkt. Hij kan langer worden
+Zet twee masten neer en span er een touw tussen
+Trekt een stam, rotsblok of boot aan een touw naar zich toe
+Komt op het dek bij het boord: haalt de sloep uit het water, tilt de armen op en zet hem op het dek
+Hangt aan een balk bij het boord, het liefst dicht bij de boeg. Op bevel zakt het aan een touw naar de bodem
+%s: hoort op het boord van een schip
+Beplank eerst het boord
+Leg eerst het dek
+Er staat iemand onder het hek
+De sloep ligt in het water. De ladder leidt erheen
+\nHoogte %d m
+Omhoog
+Omlaag
+2 m hoger maken
+Hek ophalen
+Hek laten zakken
+\nLengte %d m
+Brug ophalen
+Brug laten zakken
+Een meter langer maken
+\nTouw gevierd: %d m
+\nHoudt het schip vast
+\nTe licht voor dit schip: bij wind krabt het, er is nog een anker nodig
+Anker lichten
+Anker uitgooien
+Stop
+Nodig: 
+\nZet de tweede mast hooguit %d m verderop
+\nDe andere mast staat op %d m
+Touw spannen
+Het touw zou door een heuvel gaan: zet de masten hoger
+De kabelbaan is klaar. Stap in de cabine of leg er lading in
+Vertrekken
+Cabine sturen
+Cabine roepen
+\nHet touw zit vast, %d m tot de lading
+Windas draaien
+\nBinnen 30 meter valt er niets te trekken
+Schip
+Vastmaken aan: %s, %d m
+\nBreng een sloep langszij en hang hem aan de davit
+Sloep ophangen
+De sloep staat op het dek
+Sloep aan de davit: %d%% gehesen
+Aan boord hijsen
+Te water laten
+Ligging: vanzelf
+Plat
+Op zijn kant
+Rechtop
+Rechtop, zijwaarts
+Volgens de schuinte
+Volgende rij
+Rij vervolgen
+In de lengte verder
+In de lengte
+Dwars
+Op maat gezaagd
+Aansluitend
+Haard
+een ring van stenen om het kampvuur
+Kleine oven
+laag, met korte schoorsteen. Bakt en verwarmt een hoek
+Fornuis met plaat
+vier plekken op de plaat, de schoorsteen gaat door het dak
+Grote oven
+met slaapplek: bovenop slaap je warm, hij houdt warmte tot de ochtend
+Smeltoven
+de sterkste hitte: erts en staal
+Oven
+%s in de opening: de randen sluiten vanzelf
+%s. Tegen de muur kan alleen met een opening van %s × %s m
+De opening is te smal: minstens %s m nodig
+De opening is te laag: zaag uit tot %s m
+Haal eerst weg wat je hebt uitgezaagd
+Gras, bladeren en bloemen
+stro
+oker
+donkere oker
+licht olijf
+olijf
+donker olijf
+rossig
+rossig oranje
+menie
+As en kool
+lichtgrijs
+grijs
+donkergrijs
+zwart
+Aarde, klei en slib
+klei
+bruin
+zwartbruin
+aardgrijs
+Kalk
+wit
+dekplank
+afwerking
+steun
+spijl
+handrail
+relingvoet
+boog
+touw
+snijwerk
+omlijsting
+deksel
+deurplank
+scharnieren
+plank
+balk
+wandplank
+glas
+raamkozijn
+fries
+kroonlijst
+dakplank
+doek
+Geen verf op de kwast: meng die eerst
+%s\nVerf %s, genoeg voor %d
+De verf op de kwast is op
+deel
+\nJe kijkt naar het deel: %s
+Verven: %s
+Alle gelijke, %d
+Verven
+Helemaal verven
+Rij verven
+Rondom verven
+Val
+Bras
+Schoot
+Want
+Stuurleiding
+Touw
+Hijstouw
+Stag
+: nog geen zeil
+: zeil %d%% gehesen
+: ra %d° gedraaid
+: giek %d° uitgevierd
+: houdt de mast vast
+: gespannen tot de mast. Bind er een fok aan, zeildoek: %d
+. Fok %s m², %d%% gehesen
+ van ijzeren stangen
+: bind er zeildoek aan, %d
+. Er is een val nodig: een touw van %s naar het dek
+het midden van de ra
+de voet van de giek
+. Nodig: %s, een touw van het uiteinde naar het dek
+een bras
+een schoot
+, zeil %s m²
+Zeil hijsen
+Zeil strijken
+Aantrekken
+Vieren
+Schoot bijstellen
+Vastbinden
+Zeildoek nodig: %d
+Fok hijsen
+Fok strijken
+Inhalen
+links
+rechts
+Bras 
+Losmaken
+Het zeil past niet: er is een hogere mast nodig
+Zeil weghalen
+Weghalen
+Breken
+Zeil verven
+Te weinig verf: een zeil vraagt verf voor minstens 4 delen
+Beide uiteinden moeten op hetzelfde bouwwerk zitten
+Het andere uiteinde hoort op een ander deel
+Te ver voor een touw
+Want, %s
+stuurboord
+bakboord
+Staand want
+is er al
+Tweede stag
+Derde stag
+ naar de boegspriet
+ naar de voorste mast
+Fok
+Tweede fok
+Kluiver
+Stagzeil
+Tweede stagzeil
+Zeilen
+eerst %s
+onderste
+tweede
+derde
+vierde
+Ra, %s
+Ra's en zeilen
+Zeil, ra: %s
+eerst de ra
+Bezaansgiek
+Bezaan
+eerst de giek
+Lopend want
+Kraaiennest: platform in de mast
+Overig
+Wimpel in de masttop
+Vlag op de achtersteven
+Staat er al
+tekort: %s, nodig %d
+de onderste ra
+de tweede ra
+de derde ra
+de vierde ra
+de giek
+Val: 
+Schoot van de giek
+Bras: %s, %s
+Roeibanken horen in een sloep. De vorm “sloep” kies je op de kiel
+De banken staan te dicht op elkaar
+Hier past geen bank
+Een bank rust op spanten: zet ze aan beide kanten
+Roeibank: zitplaats dwars in de sloep, houdt de boorden vast
+Dollen horen op een sloep
+Eerst een bank voor de roeier
+Alle banken hebben al dollen
+Dollen hebben een boord nodig
+Dollen voor beide kanten, uit een korte stam
+Riemen gaan in de dollen
+Alle dollen zijn bezet
+Een paar riemen
+Stut: haal je hem weg, dan glijdt het schip het water in
+Stut: houdt het schip tegen, in totaal %d
+Glijbaan van de helling. Stutten over: %d
+Geen stutten meer: het schip glijdt het water in. Opzij!
+Kiel van %s m: zo'n schip gaat alleen van een helling. Leg stukken onder de kiel tot aan het water: ze komen uit een hoop van 3 stammen
+Het bouwwerk is te groot: het zit vast aan iets ernaast
+Klaar: ga naar het roer
+De stuurleiding is gebroken: het schip luistert niet
+De sloep staat vast op het dek. Je haalt hem los met dezelfde haak
+in het oosten
+in het zuidoosten
+in het zuiden
+in het zuidwesten
+in het westen
+in het noordwesten
+in het noorden
+in het noordoosten
+Het schip is klaar, maar het water is ver weg
+: %d m %s
+. Glijden kan vanaf %d m
+De weg naar het water is versperd: ruim bomen en gebouwen op %s, het water is op %d m
+Het schip glijdt het water in
+Het schip staat op de helling. Repareer het en laat het weer te water
+Het schip ligt ondersteboven
+geen roer
+de stuurleiding is niet aangesloten
+Eén, twee, trek! Het schip gaat de helling op
+Een lek! Hoos met de emmer en stop het gat
+Het water drukte een plank in waar geen spant achter zat
+De wind brak de mast: het want houdt hem vast, touwen van de top naar de boorden
+De mast kraakt. Strijk het zeil of span want naar de boorden
+Uitspannen
+Inspannen: %s
+Inspannen vraagt twee touwen
+We zijn van de zandbank af!
+Ondiep! %s m onder de kiel. Draai naar dieper water
+Vastgelopen. Duik en graaf met de schop onder de kiel: het schip komt vanzelf vlot
+Een golf rukte een plank los: spijker de huid vast
+Het schip is gezonken. Het blijft hier
+Een gat! Maak het dicht met een plank of hoos het water eruit
+je bent te pletter gevallen
+Het stuurrad draait voor niets: %s
+Aan de riemen. Hendel naar voren is roeien, opzij is draaien
+Niemand trekt de kar: span een paard of koe in
+Geen zeil: je kunt peddelen
+Te water laten
+Opstaan
+Roeien
+Ankeren
+Gewone snelheid
+Lange tocht
+%d km/u
+, wind 
+mee
+tegen
+van opzij
+. Water in het ruim: %d%%
+De muur kraakt: nog één stam en hij valt
+De muur helt over, weg daar!
+stenen
+stokken
+planken
+stammen
+Put maken
+putrand met windas boven de kuil
+Tekort: 
+Huid
+Geschutspoort
+Sierplank
+Dek
+Schot
+Schot met deur
+Binnenhuid
+Dolboord
+Dwarsbalk
+Balk langs het boord
+Paal
+Roeibank
+Dollen
+naar grootte
+koopvaarder, vol
+snel, slank
+fluit, peervormig
+sloep
+Een spant komt op de kiel
+Planken nodig: %d
+Nog %d nodig
+Binnen beplank je tussen de spanten
+Binnen is het hier al beplankt
+Hier zit al een sierplank
+Het dolboord rust op spanten: zet er meer
+Dit boord heeft al een dolboord
+Gebogen hout boven op het boord, van achter naar voor
+Een poort komt tussen spanten
+Tussen de spanten past geen poort
+Te hoog: een poort zit onder de rand
+Hier zit al een poort
+Poort in het boord. Dicht laat hij geen water door, open vlak bij het water wel
+Een schot staat op een spant: richt daarop
+Hier past geen schot
+Een deur vraagt twee meter hoogte, hier is het %s
+Hier staat al een schot
+Te smal voor een deur
+Schot: verdeelt het ruim in vakken
+Schot met deur: dicht houdt het water tegen
+Balken zitten vast aan spanten
+Dollen maak je uit een korte stam
+Boven de rand van het boord houdt een balk niet
+Dwars, %s m boven de kiel. Op de balken komt het dek
+In de lengte alleen tussen twee spanten
+Langs het boord: weerstaat stoten en waterdruk
+Paal op een spant, om de halve meter
+Paal van de opbouw: door het dek op het spant, %s m boven het dek
+Paal van de opbouw: ingelaten in het dek boven het spant, hoogte %s m
+Hier staat al een paal
+Te kort: %s m nodig, je hebt %s
+Te smal
+Hier ligt al een balk
+Kan over een spant worden gegooid
+Hier hangt al iets
+Ladder langs het boord: om uit het water te klimmen
+Touw gooien: je kunt erin klimmen
+Hier ligt al ballast
+Ballast bij de kiel: het schip ligt dieper en stabieler
+Ballast aan de rand: het schip helt deze kant op
+Geen gat in de buurt
+Gat dichten: %s m²
+Het rooster komt over een opening in het dek
+Het luik is al dicht
+Hier is geen open luik
+De opening is te groot: leg dek aan de randen
+Rooster voor het luik. Zwaar: gaat eraf met een kraan
+Zet eerst spanten
+Het roer zit er al
+Roer met helmstok: een sloep heeft geen stuurrad nodig
+Roer aan de achtersteven. Span er touwen naartoe vanaf het stuurrad
+De boeg wijst naar rechts. Kiel van %s m
+Te oneffen: maak de plek onder de kiel vlak
+Een kiel leg je aan de oever
+Te dicht: tussen spanten hoort een halve meter
+Hier eindigt de kiel
+Het eerste spant bepaalt de vorm: breedte %s, boord %s m
+%s m hoger dan het eerste: een verdieping opbouw
+Lager dan het eerste
+Volgens de lijnen van het schip
+. Afstand %s m, plek %d van %d
+. Precies in het midden van de kiel
+. Achterste: hierop komt de spiegel
+. Voorste: daarvoor komen de boorden samen op de steven
+. Halverwege %s, telkens %s m
+de achtersteven en een spant
+een spant en de boeg
+de buren
+. Dezelfde afstand, %s m
+Op de as van het schip
+in het midden van de kiel
+precies op de spanten
+Een mast zet je rechtop
+Paal
+Mast op het dek: bij harde wind kan hij omvallen
+. Halverwege tussen spanten
+Er staat al een mast naast
+Op de kiel
+, door de dekken heen
+Op het dek: staat zwak en kan in een storm vallen. Draai om hem op de kiel te zetten
+De mast is te kort: hij steekt niet boven het dek uit
+Zet nog een spant
+Hier is al beplankt. Hogerop is een hoger spant nodig
+De voorwand van de bak is al beplankt
+Voorwand van de bak, %s. Ervoor blijft een platform naar de boegspriet
+recht
+Ronde rand van de bak
+Deur van de bak naar het boegplatform
+Gang %d van %d
+Verschansing
+Van binnen: houdt water tegen als de buitenhuid breekt
+Sierplank: versiert en versterkt het boord
+De achterkant is al dicht
+Spiegel: platte achterkant
+Het dek rust op spanten: richt hoger op het boord
+Hier ligt al dek
+Dek op %s m boven de kiel. Laat een strook open, dan wordt het een luik
+gelijk met de buur
+gelijk met de andere kant
+Want zit vast aan spanten: zet ze naast de mast
+Deze kant heeft al want
+Meten...
+zoals het is, 75%
+scherpte 100%
+scherpte 50%
+zonder gladmaken
+zonder schermtekst
+zonder schaduw
+zonder handen
+zonder gras
+zonder bomen dichtbij
+zonder bos in de verte
+zonder grond dichtbij
+zonder grond in de verte
+zonder water
+zonder lucht
+grond in één kleur
+dingen in één kleur
+alles leeg
+zonder spelberekening
+weer zoals het is
+%s: %.1f ms (%+.1f), GPU %.1f, berekening %.1f, uitvoer %.1f
+Meting %d van %d: %s. Raak het scherm niet aan
+Builto-meting %s, %s, %dx%d, kwaliteit %d, aanroepen %d, driehoeken %d duizend\n
+\nHet resultaat is gekopieerd: plak het in de chat. Of stuur een schermafdruk.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · scherpte %d%% · %d duizend driehoeken · %d aanroepen · %s
+Opslaan mislukt: geen ruimte
+Eik
+Berk
+Spar
+Den
+Palm
+Kapokboom
+Acacia
+Cactus
+Wilg
+Dode boom
+Appelboom
+Struik
+Bessenstruik
+Varen
+Riet
+Rotsblok
+Grote kei
+Vuursteen
+Stok
+Paddenstoel
+Bloemen
+Vlas
+Wilde tarwe
+Wilde wortel
+Wilde aardappel
+Mais
+Pompoen
+Katoen
+Geneeskruid
+Kiezels
+Agave
+Banaan
+Algen
+Koraal
+Schelp
+Bamboe
+Rotswand
+Zeegras
+Zeester
+Fonteinkruid
+Waterlelie
+Tarwe
+Wortel
+Aardappel
+Watermeloen
+Kool
+Rijst
+Thee
+Brandhout
+Schors
+Vezel
+Touw
+Madeliefje
+Boterbloem
+Viooltje
+Anjer
+Kwast
+Lap
+Draad
+Stof
+Wol
+Bont
+Leer
+Veer
+Bot
+Vet
+Was
+Hars
+Steen
+Bundel stammen
+Karkas
+Gebraden dier
+Pyriet
+Klei
+Aarde
+Zand
+Grind
+Slib
+Sneeuw
+IJs
+Kalksteen
+Steenkool
+Houtskool
+As
+Kopererts
+Tinerts
+IJzererts
+Gouderts
+Zwavel
+Salpeter
+Kristal
+Basalt
+Koperstaaf
+Tinstaaf
+Bronsstaaf
+IJzerstaaf
+Staalstaaf
+Goudstaaf
+Ongebakken baksteen
+Ongebakken pot
+Ongebakken kom
+Ongebakken dakpan
+Mortel
+Glas
+Spijkers
+Wig
+IJzerdraad
+Papier
+Buskruit
+Kogels
+Munten
+Zout
+Bederf
+Zaden
+Tarwezaad
+Koolzaad
+Rijstzaad
+Theezaad
+Watermeloenzaad
+Eikel
+Berkenzaad
+Dennenappel
+Appelboompje
+Palmscheut
+Bessen
+Appel
+Kokosnoot
+Sinaasappel
+Gebakken paddenstoelen
+Gepofte aardappel
+Geroosterde mais
+Geroosterde pompoen
+Graan
+Meel
+Deeg
+Brood
+Theeblad
+Ei
+Gebakken ei
+Kaas
+Honing
+Rauw vlees
+Gebraden vlees
+Verbrand vlees
+Gerookt vlees
+Rauw gevogelte
+Gebraden gevogelte
+Baars
+Zalm
+Kabeljauw
+Vlindervis
+Gebakken vis
+Gerookte vis
+Gezouten vis
+Gezouten vlees
+Kom water
+Stoofpot
+Vissoep
+Vleesstoofpot
+Pap
+Jam
+Melk
+Paddenstoelensoep
+Bessentaart
+Rauwe taart
+Vleespastei
+Rauwe vleespastei
+Brandende stok
+Fakkel
+Lantaarn
+Kaars
+Olielamp
+Boog
+Pijlen
+Musket
+Hengel
+Vishaak
+Peddel
+Blaasbalg
+Emmer
+Emmer water
+Emmer melk
+Waterzak
+Kom
+Pot
+Ketel
+Koekenpan
+Flesje
+Medicijn
+Verband
+Kaart
+Boek
+Kompas
+Verrekijker
+Zadel
+Strohoed
+Bontmuts
+Hemd
+Leren jas
+Bontjas
+Laarzen
+Stam
+Berkenstam
+Geschilde stam
+Balk
+Plank
+Geverfde plank
+Gehouwen steen
+Baksteen
+Leemsteen
+IJsblok
+Stro
+Houten dakspanen
+Dakpannen
+IJzeren plaat
+Zeildoek
+Ra
+Giek
+Kiel
+Spant
+Mast
+Zandzak
+Touwladder
+Roer
+Schraag
+Bladertak
+Sparrentakken
+Katrol
+Haak
+Stuk helling
+Kraaiennest
+Boegbeeld: draak
+Boegbeeld: paard
+Boegbeeld: adelaar
+Pallet
+Baal
+Schelpenketting
+Krat
+Reiskist
+Vaatje
+Verf: %s
+Stenen kombuis
+Kleien kombuis
+IJzeren kombuis
+Rooster voor luik
+Lading
+Gebakken dakpannen
+Raam
+Luiken
+Deur
+Werkbank
+Kist
+Ton
+Plank aan de muur
+Kleed
+Putwindas
+Bed
+Slaapmat
+Hangmat
+Tafel
+Stoel
+Bank
+Aambeeld
+Weefgetouw
+Droogrek
+Handmolen
+Voerbak
+Bordje
+Ladder
+Vogelverschrikker
+Bijenkorf
+Lantaarnpaal
+Muurlantaarn
+Zuil
+Put
+Spit
+Driepoot met ketel
+Tandwiel
+Schoorsteen
+Stuurrad
+Zeil aan de mast
+Kanon
+Wiel
+Slaapplek onthouden. Je hebt nog geen slaap
+Je hebt nog geen slaap
+Er is gevaar in de buurt, je kunt niet slapen
+Slaap
+Ochtend. 
+De nacht was koud: maak een vuur
+Dit is nu jouw hut: de bemanning komt hier niet
+hangt een hangmat op
+legt een slaapmat neer
+timmert een tafel
+Een hangmat vraagt twee balken, palen of bomen op twee, drie stappen van elkaar
+In de open lucht hang je geen hangmat op: ga benedendeks
+Hangmat tussen balken
+Hangmat tussen bomen
+Hangmat tussen palen
+, tam
+
+
+, tam
+gedood door 
+Voeren
+Melken
+: vandaag al gemolken
+Scheren
+: de wol is nog niet aangegroeid
+Opstijgen
+Zadelen
+: er is een zadel nodig
+Slaan
+%s vertrouwt je
+Er is een jong geboren
+Karkas: 
+Op de schouder nemen
+. Mes of vuursteen nodig
+Plukken
+Villen
+, stukken vlees: %d
+In stukken snijden
+%s: van jouw stammen bouwen we nog een huis. Dank je!
+%s: de smid maakte gereedschap, nu heeft iedereen %s
+koperen gereedschap
+bronzen gereedschap
+ijzeren gereedschap
+stalen gereedschap
+%s: het dak kraakt!
+%s: het dak is ingestort, er is op balken bespaard. Ze ruimen op en bouwen het sterker
+vlucht
+zit je dwars
+Wegjagen
+%s: goed, ik ga. Maar ik vergeet dit niet
+Vrede sluiten: %s geven
+%s: vrede. Ik laat je met rust
+\nNeem eten of 10 munten in je hand om vrede te sluiten
+het boord van het schip
+het metselwerk
+je muur
+%s was bezig met slopen: %s! Haal de dader in voor die ontsnapt
+verscheurd door een haai
+Dageraad
+Meeuw
+Hoop
+Stormvogel
+Zwaluw
+Albatros
+Steenarend
+Noorderling
+Fortuin
+Komeet
+Dit schip heeft al een kapitein
+Dan blijft er niemand op het oude schip
+%s is kapitein van “%s”. Plaats er mensen over: voor volle vaart zijn er %d nodig
+De sloep is aan boord, de lading staat goed. We varen verder
+Er is maar één schip: benoem een kapitein voor het tweede
+Formatie opgeheven, elk schip vaart voor zich
+We vormen een wig, jij vaart voorop
+We vormen een rij achter je
+Geen schip
+De schepen liggen ver uit elkaar: kom binnen tweehonderd meter
+De sloep is bezig
+In het ruim van “%s” is dit er niet
+Niemand om te sturen: er is alleen een roerganger aan boord
+Geen sloep: planken (24) en touwen (2) in het ruim nodig, of een sloep aan boord
+Eskader, bijdraaien! Een sloep vaart naar “%s”: %s, %d
+Miron
+Ostap
+Luka
+Tichon
+Savva
+Bogdan
+Akim
+Zjdan
+Roestam
+Amar
+Tao
+Kito
+Joeri
+Gavrila
+Lars
+Omar
+Agata
+Zlata
+Marfa
+Oestinja
+Lada
+Darina
+Aïsja
+Leila
+Mei
+Naja
+Oeljana
+Vesta
+Ingrid
+Zoja
+Amina
+Tamara
+Berkendorp
+Steenbeek
+Overrivier
+Hoogoever
+Lindenhof
+Elzenbeek
+Stilwater
+Zevendennen
+Kleikuil
+Winderig
+Berenhoek
+Zoutvoorde
+Zandhoek
+Zonsopgang
+Verweg
+Heuvelvoet
+Blauwe Kaap
+Cederdal
+Weidedorp
+Oude Steiger
+bakstenen bakken
+glazen ramen maken
+ijzer smelten
+schepen bouwen
+daken met pannen leggen
+lantaarns maken
+Rifeiland
+Schildpaddeneiland
+Palmeiland
+Windeiland
+Rookeiland
+Schelpeneiland
+Misteiland
+Haaieneiland
+%s: hier wonen mensen
+%s: begonnen met bouwen: %s
+een huis
+een nieuw huis
+een tuin
+een put
+een kraal
+een smederij
+een werkplaats
+een wachttoren
+een steiger
+een zeilboot
+een sloep
+een sloepschip
+een kotter
+een kits
+een brik
+een aanbouw
+een nieuw huis op de plek van het oude
+een markt
+een stadhuis
+een muur om de stad
+iets
+%s: een gezin is zijn huis kwijt. Ze wonen nu in %s, het puin wordt geruimd en er komt een nieuw huis
+hangmatten
+een takkenhut
+%s: het nieuwe huis is klaar, het gezin is erin getrokken
+%s: er is weer een kind groot geworden
+%s: een gezin is in het lege huis getrokken
+%s: er is een kind geboren
+%s is gegroeid: het is nu een stad
+%s: %s!
+er gaat een boot te water
+er gaat een zeilboot te water
+er gaat een sloep te water
+er gaat een sloepschip te water
+er gaat een kotter te water
+er gaat een kits te water
+er gaat een brik te water
+er gaat een schip te water
+%s: de bewoners keken naar je en leerden %s
+vers
+niet meer zo vers
+bijna bedorven
+Aan boord is niets om in op te bergen: laad balen, kratten en vaatjes in het ruim
+In het ruim: 
+Naar het ruim: 
+Het ruim is vol, de rest bleef in het kamp
+“%s”: lading ontvangen, %s, %d
+metgezel
+, aan land voor voorraad
+, heeft honger
+, op: %s
+rust uit
+slaapt
+Taak geven
+%s verlaat je groep
+%s pakt uit de rugzak: %s
+%s vertrekt: de groep heeft niets te eten
+%s: ik lust wel wat
+%s: %s, klaar
+Het tuig is klaar
+Het tuig kan niet af, %s
+land
+%s: land %s!
+recht vooruit
+aan stuurboord
+aan bakboord
+%s: wind tegen, we laveren
+%s dicht het lek
+%s: niets om mee te koken, %s
+geen brandhout
+geen eten in het ruim
+%s: het eten is klaar, haal het in de kombuis
+%s: zet een kombuis neer, dan is er warm eten
+IJzer
+Koper
+Tin
+Goud
+Niemand om te graven
+%s: we zoeken een ader, %s
+%s is hier niet in de buurt. Breng ons ergens anders, liefst bij rotsen
+De ader is onbereikbaar: overal water
+%s: gevonden, %s op %d m diepte. We graven een gang van ongeveer %d meter
+zoeken een ader
+%s: %d van %d, gang van %d m
+%s gewonnen: %d. Het ligt bij de mijn, de aarde op de hoop
+De ader is op. %s: %d van %d gewonnen
+%s: deze ader is leeg, we graven door naar de volgende, nog %d m
+Ivan
+, meisje
+, jongen
+boer
+bouwer
+handelaar
+smid
+jager
+visser
+wever
+bewoner
+boerin
+handelaarster
+jageres
+visster
+weefster
+bewoonster
+in elkaar geslagen door bewoners
+De bewoners zullen dit onthouden
+Walvis
+Grote haai
+Dolfijn
+Orka
+Zeeschildpad
+Rog
+Een walvis! Hij is vredig als je hem met rust laat
+De walvis slaat met zijn staart!
+Een haai! Snel uit het water
+Dolfijnen! Ze zwemmen met het schip mee
+Orka's! Nieuwsgierig, maar ze doen je niets
+je bent niet op een schip
+er is land dichtbij
+het stormt
+er staat water in het ruim
+De lange tocht is voorbij: %s
+De kust is uit zicht. “Lange tocht”, bij de bevelen of aan het roer, laat de dagen op zee sneller gaan
+piraten aan de horizon
+een vreemd schip vooruit
+gewond in de buurt: %s
+Een lange tocht maak je met een schip
+Er is land dichtbij: vaar naar open zee
+Niet nu: %s
+Lange tocht: de dagen vliegen zolang er alleen zee is. Zien we land of een vreemd zeil, dan stoppen we
+Weer op gewone snelheid
+Een zeil aan de horizon!
+Een vreemd zeil, zwarte vlag! Piraten
+Wrakstukken in het water vooruit: er is lading op te pikken
+Koopvaardijschip
+Piraten
+Een koopvaardijschip. Kijk ernaar en roep het aan: het stopt en handelt
+Piraten sprongen aan boord en namen lading mee: %s
+Piraten doorzochten het ruim, vonden niets en vertrokken
+Het piratenschip zinkt! Raap op wat boven komt
+Het vreemde schip zinkt
+Hert
+Ree
+Wild zwijn
+Haas
+Wolf
+Vos
+Hond
+Beer
+IJsbeer
+Tijger
+Koe
+Schaap
+Geit
+Paard
+Kameel
+Kip
+Aap
+Krokodil
+zonder post
+roerganger
+matroos
+scheepskok
+timmerman
+schutter
+kanonnier
+uitkijk
+kok
+bewaker
+houthakker
+steenhouwer
+verzamelaar
+volgt je
+wacht hier
+hakt hout
+plant bomen
+wint steen
+verzamelt eten
+verzamelt vezels
+zaagt planken
+bouwt een huis
+legt een kiel
+zet spanten
+beplankt de romp
+legt het dek
+houdt de wacht
+legt voorraad aan
+bezig met het eigen vak
+maakt materiaal klaar
+bouwt een helling
+maakt de sloepen klaar
+laadt het schip
+breekt het kamp op
+schraapt de romp
+graaft een mijn
+Bemanning
+Groep
+geen
+%s: %d mensen, meer kunnen we niet voeden
+Help eerst het dorp: we moeten je kunnen vertrouwen
+We zijn hier met weinig, we kunnen niemand missen
+Ik kan mijn huis niet achterlaten. Als je ons met eten hielp, zou ik erover nadenken
+Ik moet mijn gezin voeden, geen tijd voor reizen. Breng iets voor op tafel, dan praten we
+Ik durf het dorp niet uit. Kom nog eens langs, misschien waag ik het
+%s hoort bij de bemanning: %s%s
+. Zolang er geen schip is, blijven ze bij jou
+%s hoort nu bij je groep: %s
+Daar is geen plek meer
+%s gaat naar huis
+Het schip is er niet meer: de bemanning volgt je
+De bemanning is uitgeput, terug naar de posten
+Voorraad: 
+Hier is het te oneffen voor een huis
+Hier is water
+Groep: het huis is klaar
+De groep heeft de kiel gelegd. Nu de spanten
+het geraamte is klaar, nu de huid
+de romp is beplankt, nu het dek
+het dek ligt. Nog de mast, het roer en de tewaterlating
+Groep: 
+De romp is schoon. Zeg wat er gerepareerd moet worden of laat het schip te water
+%s: het kamp staat
+Hier is water, een kamp zet je op de oever
+Er is al een kamp. Breek het op en zet dan een nieuw op
+Er is geen kamp
+%s van %d %s: %d van %d
+stammen
+%s: %d van %d
+Eten
+%s: klaar. %s
+%s: geen materiaal voor %s%s. Breng het of laat het halen
+, nodig: 
+%s: gemaakt voor de voorraad: %s
+\nLeeg, het kamp is vertrokken
+Pakken
+Erin leggen
+Het water is meer dan zeventig meter weg: een helling bouw je aan de oever
+%s: de helling is klaar, leg er de kiel op
+%d sloepen nodig, %d aanwezig. We slaan een kamp op en bouwen
+Breek eerst het kamp op
+Geen water in de buurt: breng ons naar een rivier of de zee
+We volgen je met sloepen: %d
+%s: de sloepen zijn klaar, %d. Breek het kamp op en ga voor
+%s: er is een sloep klaar
+%s: we zijn aan land. Wat beveel je?
+Geen schip in de buurt
+Niemand om bevelen te geven: werf een bemanning in de dorpen
+Eerst iedereen aan boord
+Er is een roerganger nodig: zet iemand aan het roer of ga zelf
+Volle kracht vooruit! We hijsen alle zeilen
+Langzaam vooruit! De helft van de zeilen
+We draaien bij en strijken de zeilen
+Koers houden! Rechtdoor tot je iets anders zegt
+Nieuwe koers: we varen waar je kijkt
+Hard bakboord!
+Hard stuurboord!
+Rust. Iedereen op zijn post
+We hebben rust nodig: de mensen zijn nog buiten adem
+Alle hens aan dek! Naar de zeilen en pompen
+Naar de kanonnen! We laden
+Lange tocht afgeblazen
+We liggen voor anker
+Anker gelicht
+We hijsen alle zeilen
+We reven, de helft van de zeilen
+We strijken de zeilen
+Stop met werken
+We tuigen de masten op. Materiaal komt uit het ruim
+De bemanning is al aan boord
+Klaarmaken voor vertrek: de voorraad gaat met sloepen naar het ruim
+Klaarmaken voor vertrek: de voorraad gaat naar het schip
+We breken op: eerst de voorraad met sloepen, dan iedereen aan boord. Beveel het nog eens en we laten alles liggen
+Ga eerst aan land en bouw een helling
+Te weinig handen: zo'n schip trekken ongeveer %d mensen op het droge
+We gaan met sloepen terug naar het schip en brengen het naar de helling. We wachten op de oever op je
+Te weinig materiaal: eerst maken we het klaar, %s. Geef het bevel daarna opnieuw
+Nog nodig: %s, %d
+Er is een sloep gebouwd en aan boord gezet: we laten hem zakken als we aan land gaan
+Een sloep bouw je bij het water: ga naar de oever
+De sloep is klaar en ligt aan de oever
+De bemanning is al aan land
+De sloepen zijn nog onderweg
+Leg eerst het schip stil
+De oever is ver: kom binnen vijftig meter
+Geen sloepen aan boord. Nodig: planken (24) en touwen (2) in het ruim, een sloep aan de davit of de oever vlak langs het boord
+We laten sloepen zakken: %d%s. Aan boord: %s
+, nieuw gebouwd: %d
+niemand
+wacht, %d
+Iedereen is aan boord
+Naar de sloepen! Terug naar het schip
+Geen helling in de buurt: laat er een bouwen voor dit schip
+De helling is te kort, %d m: een schip van %d m heeft een langere nodig
+Alles is geladen
+Er past niets meer bij
+eten voor een dag
+eten voor één maal
+geen eten
+balken
+touwen: %d
+zeildoek: %d
+kruit voor %d schoten
+stenen voor kogels: %d
+weinig hout voor de kombuis
+%s, %s: de voorraad raakt op. Over: %s
+Het ruim is vol: geen plek voor %s
+Het schip staat al op het droge
+Geen weg naar de helling: overal ondiepten. Graaf de bodem onder water uit
+We brengen het schip om de ondiepten heen naar de helling. Trek aan de touwen!
+%s: %s op bezoek in het dorp %s
+er gaat iemand
+er gaan mensen
+%s: gasten uit het dorp %s zijn slecht behandeld
+ze behandelden gasten slecht
+%s, %s naar het dorp %s
+onderweg
+op de terugweg
+We trekken al
+Niemand om te trekken: de mensen zijn niet op de oever
+Geen boot %s in de buurt
+in het water
+op de oever
+Te weinig handen: deze boot vraagt er %d, hier zijn er %d
+De oever is overal steil, de boot komt er niet uit: breng hem naar een vlakke plek
+De oever is te steil of te ver
+Geen water in de buurt
+We leggen touwen aan. We trekken de boot %s
+op de oever
+het water in
+De boot ligt op de oever
+De boot ligt in het water
+ruzie om het bos
+ruzie om steen en klei
+%s en %s zijn nu vijanden: %s
+%s: een overval! Ze komen uit het dorp %s
+%s heeft %s veroverd
+%s hield stand. %s vraagt om vrede
+%s sloeg de overval af
+%s, %s uit het dorp %s
+krijger
+krijgster
+gesneuveld in de strijd
+Grasland
+Kolenlaag
+Koperader
+Tinader
+IJzerader
+Goudader
+Akkergrond
+Vast gesteente
+Harde grond
+Kristallen
+Afstijgen
+Wegbergen
+Bekijken
+Kaart openen
+Lezen
+Zak met spullen
+Gaan zitten
+Gaan liggen
+Je rust uit
+Je ligt
+Slapen
+Touw vastbinden
+Richt nu op het andere uiteinde: boord, dek of ra
+Hierheen spannen
+Verf mengen
+Kwast: verf %s, genoeg voor %d
+Kwast zonder verf
+Opdrinken
+Opeten
+Verbinden
+Doven
+Aansteken
+Drinken
+Waterzak: %d van 4
+Aantrekken
+Buikkramp: het eten was rauw of bedorven
+Zeewater
+Zoet water
+Scheppen
+Vullen
+Moeraswater is slecht: kook het liever
+Zout! Daar krijg je alleen maar dorst van
+Verzamelen
+Stronk
+Uitgraven
+In brand steken
+Hakken
+Zagen
+Plukken
+Slaan
+Tak afbreken
+Schors afhalen
+: er is een bijl nodig
+Splijten
+Scherf afslaan
+: houweel of ander rotsblok nodig
+Omhakken
+Afbreken
+door een cactus geprikt
+Sparrentakken plukken
+Takken plukken
+Te zwaar: leg iets neer
+Maak een vak aan je riem vrij: een rotsblok draag je in je handen
+Stuk in de hand: 
+Rotsblok in de handen
+Kapotslaan
+Je eigen rotsblok is ook gebarsten
+Gooien
+Groot stuk: %s
+Blok gesteente: sla het stuk met een houweel
+Met touw vastzetten
+: hijs het met een kraan
+Stammen binden: %d
+ %s m
+Doorhakken
+Doorzagen
+Schillen
+Behouwen
+, %s m
+: breedte %s, hoogte %s m
+, hoogte %s m
+Alles oprapen
+Van de hoop maken
+De rugzak is vol
+Bundel: %d %s
+stam
+, op sleeptouw
+Loslaten
+Meetrekken
+Op de stammen klimmen
+Zonder peddel kun je alleen zitten: maak er een of duw af met een stok
+Losmaken
+Twee wiggen nodig
+Niets om wiggen mee te slaan: hamer of steen nodig
+Zaaien
+. Zaaien doe je in grond die met een schoffel is geploegd
+Boom planten
+Bosje planten
+Bomen geplant: %d. Ze groeien in vier dagen
+Ploegen
+Uitgieten
+Opstorten
+Kampvuur maken
+Gras plukken
+Maaien
+Bewaterd: %d %s
+bed
+bedden
+bedden
+%s in het gesteente%s
+, groot stuk
+Loshakken
+: dieper kan niet
+: het houweel is te zacht
+: nodig: 
+houweel
+schop
+Graven
+Hakken
+: rijp
+Oogsten
+%s: %d%% gegroeid, %s
+de grond is vochtig
+tijd om water te geven
+droogt uit!
+, te koud
+Kampvuur
+: gloeiende kolen, hitte %d°, nog %s
+: hitte %d°, brandstof voor %s
+, %d%% afgesloten
+: het hout ligt klaar, alleen nog aansteken
+: geen brandhout
+: klaar, het verbrandt zo!
+: klaar
+, te weinig hitte (%d° nodig)
+, leg stenen om het vuur
+\nKetel: 
+%s, porties: %d
+leeg, giet er water in
+kookt: 
+water
+\nEen heel dier braad je aan het spit: zet het boven het vuur
+\nVil of pluk het karkas eerst: leg het op de grond
+\nTe groot voor het spit: snijd het in stukken
+\nHet spit is bezet
+Aan het spit rijgen
+Klaar, stukken: %d
+Dier aan het spit
+Van het spit eten
+Stuk afsnijden
+Zo van het vuur eten
+In een kom scheppen
+. Er is een kom nodig
+In de ketel gieten
+In de ketel
+Blussen
+Braden
+In het vuur
+\nNodig: 
+Neerzetten
+Stokken wrijven
+Vonk slaan
+Stok aansteken
+Fakkel aansteken
+Erbij
+Hout erbij
+Aanwakkeren
+Doven
+Afbreken
+%d min
+%d s
+Het vuur brandt
+Het hout is nat: beter onder een dak
+, gespijkerd
+Verf eraf wassen
+Stut weghalen
+Vastgebonden: %s, %d kg
+Luikrooster: zwaar, gaat eraf met een kraan
+Uiteinde gelijkmaken
+\nInkorten op %s m hoogte%s
+Inkorten
+\nSteekt %s cm voorbij de buren
+Gelijk afzagen
+Vervangen
+Opening maken
+Slopen...
+Echt afbreken?
+Spijkeren
+Niets om mee te spijkeren
+Gaan zitten en rijden
+Teren
+Echt weghalen?
+Naar binnen kruipen
+Binnenhuid
+Want
+Ladder
+Ballast
+\nRompvorm: %s
+Andere rompvorm
+Rompvorm: %s. %s
+Ronde kim voor een sloep, platte bodem voor een groot schip
+Meer lading, langzamer
+Sneller, minder ruimte
+De boorden hellen naar binnen: een bol ruim en een smal dek
+Laag boord, ronde kim, platte achterkant: om te roeien
+Riemen
+Aan de riemen
+Deur van de bak
+Mast optuigen
+Mast\nIn de buurt: stammen %d, zeildoek %d, touwen %d
+Stangen naar het roer leggen
+Touwen naar het roer leggen
+. 4 touwen, of 3 buizen en een tandwiel nodig
+Het hele schip rust op de kiel: %d delen. Echt weghalen? Druk nog een keer
+De huid rust op dit spant: %d planken. Echt weghalen? Druk nog een keer
+Op tafel zetten
+%s: de gastheren zijn blij met het eten. De mensen hier gaan nu liever met je mee
+Bemanningstafel: eten voor %d
+Werken
+Gaan slapen
+: de olie is op
+Bijvullen
+Leeg bordje
+Schrijven
+Naar het roer
+Ankeren
+Voer erin doen
+er is voer
+leeg, leg er eten of gras in
+Put: er zit geen water onder. Zet hem boven een kuil die tot het water reikt
+Emmer vullen
+Kom vullen
+Uit de emmer drinken
+: het water zit te diep
+Honing pakken
+door bijen gestoken
+Bijen steken: met een fakkel worden ze rustig
+: de honing is nog niet klaar
+Schieten
+Laden
+: 2 kruit en een steen nodig
+\nStaat op de helling: haal de stutten weg, het zijn er %d
+Te water laten
+. Komt op een kampvuur of haard
+Draaien
+: er is een schip met een kiel nodig
+Leggen: 
+een baksteen
+een leemsteen
+een steen
+een ijsblok
+Beplanken
+Dek leggen
+Poort uitzagen
+Overheen gooien
+Dichtstoppen
+Stuwen
+Ophangen
+Aanzetten
+Hele gang
+Heel vak
+Muur: %s
+Deuropening: %s
+ja
+\nPlanken nodig: %d, wiggen: %d
+Uitgelijnd
+Vrij
+Helling %d°
+Helling
+Hulp
+Volgens buren
+Wiggen: %d, gebruikt %d
+Geen wiggen, spijkers gebruikt: %d
+Wiggen nodig: %d
+Wiggen nodig: %d. Een mes snijdt er zes uit een stok
+Modus: 
+De wiggen zijn op: snijd ze met een mes uit een stok
+Te weinig planken
+Opening %s × %s m
+Inzetten
+Praten
+Aanroepen
+Speer gooien
+. Water in het ruim: %d %s
+emmer
+emmers
+emmers
+Hozen
+Hozen met de waterzak
+Hozen met de kom
+Opdweilen met een lap
+Vlot van een bundel: %d %s
+Weer een bundel
+Het water in duwen
+In een bouwwerk veranderen
+Op de helling trekken
+Geen pijlen
+Schieten
+Kruit en kogels nodig
+Laden...
+Wacht op beet
+Inhalen
+Beet!
+Sla aan!
+Trek, maar breek de lijn niet
+Gooi in het water
+Ontsnapt: sla sneller aan
+De lijn is gebroken
+Ontsnapt: de lijn was te slap
+Gevangen: 
+: kapot
+doodgevallen
+verdronken
+doodgevroren
+verhongerd
+verdorst
+vergiftigd
+verbrand in lava
+ is opgebrand
+Het plafond brokkelt af: zet een stut
+Het plafond kraakt! Ga weg of stut het
+bedolven in een mijn
+verpletterd
+doodgeschoten
+Rugzak
+Maken
+Hoe het moet
+In de hand
+Vuur
+Aan het lijf
+Hoofd
+Lichaam
+Voeten
+Zakken
+Sorteren
+Riem en linkerhand
+Ding
+Tik op een ding om er meer over te lezen. Sleep het met je vinger: naar de riem om het bij de hand te hebben, naar de linkerhand voor een fakkel of lantaarn.
+%s kg%s
+ (%d st.)
+In de hand
+Splitsen
+Neerleggen
+Alles neerleggen
+Alles
+Gereedschap
+Bouwen
+Huis
+Uitrusting
+Grondstoffen
+Machines
+Nog niets: verzamel stokken, stenen en gras
+Wat maken
+Wat helder is, kun je nu maken. Bij de rest staat wat er ontbreekt. Nieuwe dingen verschijnen als je nieuwe grondstoffen vindt.
+Aan de werkbank, snel
+Met de hand. Aan de werkbank drie keer zo snel
+%s. Je hebt: %d
+Gereedschap: 
+bijl
+zaag
+mes
+hamer
+Naast een brandend vuur
+Zeewater nodig
+Maken
+Bezig...
+Maken: 
+Binden: 
+Je bent dood
+. De rugzak bleef achter waar je stierf, de riem heb je nog.
+Bijkomen
+Markering
+gezonken
+zak
+%d m
+Kwast indopen
+%s: geen
+Kies een kleur. Gras geeft geel, olijf en rossig, as en kool geven grijs en zwart
+Verf %s, genoeg voor %d delen
+Seed: %d
+Verder
+Opslaan
+Wereld opgeslagen
+Snelheid meten
+Opslaan en afsluiten
+Tuig van de mast
+Alles waar genoeg voor is
+In de buurt en in de rugzak: stammen %d, zeildoek %d, touwen %d, planken %d. Leg materiaal bij de mast als er iets ontbreekt
+Klaar: %d
+%s %d van %d
+Geplaatst: %d
+Te weinig materiaal
+Kwaliteit
+Licht
+Gemiddeld
+Mooi
+Scherpte
+Auto
+Gras
+Nee
+Weinig
+Dicht
+Beelden/s
+Schaduw
+Ja
+Contouren
+Gegevens in het spel
+Tips
+Tikken op de wereld
+Niets
+Actie
+Gevoeligheid
+Geluiden
+Muziek
+Scheepsbemanning
+Eskader
+%s. Handen: %d, nodig voor volle vaart: %d. %s
+. In de maak: %s
+. Mijn: %s
+Hier is nog niemand. Help een dorp en praat met de bewoners: je kunt ze vragen voor je groep of voor een bemanning, ook als er nog geen schip is.
+Aan iedereen
+kapitein
+wacht op het schip
+post
+vak
+Kapitein van het schip van %d m
+Vrije schepen in de buurt
+Naar “%s”
+%s gaat naar “%s”: %s
+Overplaatsen
+Naar de groep aan land
+Naar het schip, bij de bemanning
+%s is nu %s
+in de groep
+in de bemanning, %s
+Wegsturen
+Vaart
+Volle kracht vooruit
+Langzaam vooruit
+Bijdraaien
+Koers
+Koers houden
+Koers waar ik kijk
+Hard bakboord
+Hard stuurboord
+Sloepen
+Sloep timmeren
+Sloepen laten zakken, aan land
+Op je post
+Alle hens aan dek
+Masten optuigen
+Alle
+De helft
+Lading tussen schepen, per sloep
+Naar een ander schip brengen...
+Van een ander schip halen...
+Strijd
+Rust
+Naar de kanonnen
+Vuur!
+Het vlaggenschip is het schip waarop je bent: “%s”
+“%s”: %d mensen, %s
+geen schip
+Formatie
+In een rij
+In een wig
+Anker uitgooien of lichten
+Bevelen
+Iedereen aan land
+Iedereen aan boord
+Salvo van het eskader: %d
+Aan deze kant zijn geen geladen kanonnen
+Waar vandaan
+Waarheen
+Het ruim van “%s” is leeg
+%s, aanwezig: %d
+Op pad
+Volg me te voet
+Hier wachten
+Met sloepen in een rij
+Met sloepen in een wig
+Kamp
+Hier opslaan
+Kamp opbreken
+We breken het kamp op en volgen je
+We slaan het kamp op: vuur, hutten, slaapmatten
+Ieder zijn eigen vak
+Bewaken
+Klaarmaken en hier stapelen
+Materiaal...
+Van stammen...
+Bomen planten
+Mijn
+Erts winnen...
+Bouwen
+Huis hier
+Helling...
+Kiel voor een schip...
+Boot
+Sloep bouwen
+Op de oever trekken
+Het water in duwen
+Romp op de helling
+Spanten
+Romp schrapen
+Voorraad
+Voor mezelf pakken
+Uit de rugzak geven
+Klaarmaken voor vertrek
+Schip op de helling
+Schip voor anker
+Ze stapelen het waar je kijkt. Je gebruikt dit materiaal zelf als je ernaast staat.
+%d klaarmaken
+%s: we maken het klaar en stapelen het hier. %s
+De mensen zoeken de dichtstbijzijnde ader, graven er een schuine gang naartoe en zetten stutten. De aarde gaat op een hoop bij de ingang, steen en erts komen ernaast. Zoek liefst bij rotsen: ijzer zit dieper dan zeven meter, goud dieper dan twintig.
+Nu: 
+Mijn verlaten
+De mijn is verlaten, de stutten staan nog
+Hoeveel erts
+Wat zoeken
+Hout
+Steen, aarde
+Stof, touwwerk
+Eten, wapens, kratten
+Verf
+Van hoeveel stammen
+Hoeveel stuks
+%s: we maken het klaar. %s
+Kiel van %s m
+Spanten, breedte %s m
+Masten van %s m
+Ra's van %s m
+Sloepschip, 7 m
+Kotter, 10 m
+Kits, 13 m
+Brik, 17 m
+Galjoen, 24 m
+Oost-Indiëvaarder, 34 m
+Helling voor een schip
+Kiel voor je neerleggen
+
+
+
+
+
+
+
+
+
+
+Salvo: %d
+Geen kanonnier
+Je pakte zoveel als er paste
+Grondstoffen en eten uit de rugzak liggen nu in de voorraad
+Gezondheid
+Verzadiging
+Water
+Kracht
+Warmte
+%s van %d kg
+Lucht %+d°
+, je bent ziek
+, je bevriest: vuur, eten, bontjas
+Goedemorgen
+Goedemiddag
+Goedenavond
+%s. We betalen nu schatting aan het dorp %s. Het is zwaar, maar we leven.
+Je bent hier niet welkom. Zeg het snel en ga.
+! Wat een weer. Kom onder het dak voor je nat wordt.
+, vriend! Zonder jou hadden we nooit zoveel gebouwd.
+%s! Er komen hier zelden vreemden.
+%s. Werk genoeg, maar praten kan wel.
+%s! Heb je iets te ruilen, laat maar zien.
+%s! Je ziet het, we bouwen. Straks is er meer ruimte.
+%s. Het is herfst: we slaan eten en hout op, doe jij dat ook maar.
+%s! Koud, hè. Zonder bontjas kom je niet ver.
+Jouw munten: %d, die van het dorp: %d
+Handelen
+Hoe kan ik helpen?
+Leren: %s
+Dus zo gaat dat! Dank je, nu kunnen wij het ook. Neem dit als aandenken.
+Vragen voor de bemanning
+Vragen voor de groep
+Thuis wacht er werk. Geef mijn gezin %d munten, dan ga ik mee.
+Is er nog nieuws?
+Tot ziens
+We hebben nodig: %s, %d st. We betalen %d %s. Je hebt er nu %d.
+munt
+munten
+munten
+Geven
+Je redt ons! Nu gaat het sneller.
+Later
+Er is nog een dorp, %s. Ga naar het %s, ongeveer %d meter.
+In het %s beginnen %s. Daar is alles anders.
+zandvlaktes
+oerwouden
+bergen
+koude vlaktes
+Zoek ijzer dieper dan koper: in donkere aders op rotsen en in grotten.
+Diep onder de grond stroomt lava. Ga daar niet heen zonder stutten en water.
+Kool en steen rond het vuur, en de oven smelt zelfs ijzer.
+Wolven zijn bang voor vuur. Houd een fakkel in je hand.
+Een romp teer je en spijker je vast, anders haalt de eerste storm hem plank voor plank uit elkaar.
+Voor een storm wordt het donker en steekt de wind op. Wacht liever bij de oever.
+Vlees blijft niet goed, maar gerookt en gezouten haalt het de hele winter.
+noorden
+noordoosten
+oosten
+zuidoosten
+zuiden
+zuidwesten
+westen
+noordwesten
+Kopen
+Verkopen
+Te weinig munten. Breng iets om te ruilen.
+Onze munten zijn op. Kom morgen terug.
+Vandaag niets
+Er zit niets te koop in je rugzak
+Schrijf iets
+Klaar
+Kijk rond: beweeg je vinger over de rechterhelft van het scherm
+Loop: je linkervinger beweegt je. Duw helemaal door om te rennen
+Verzamel 3 stokken: ze liggen in het gras, of breek een tak van een boom
+Raap een steen en een vuursteen op: grijze kiezels en scherpe scherven
+Pluk gras met blote handen, 8 vezels. Richt op het gras en houd de knop vast
+Open de rugzak, tabblad “Maken”, en draai een touw
+Maak nu een stenen bijl: stok, steen en touw
+Neem de bijl in je hand, ga naar een boom en houd “Hakken” vast
+Vel de boom en verzamel brandhout. Ga opzij als hij kraakt
+Neem brandhout in je hand en maak een kampvuur op de grond
+Neem een stok en houd “Stokken wrijven” vast tot hij brandt. Of sla een vonk met vuursteen en pyriet
+Zoek eten: bessen, paddenstoelen, appels, wilde groenten
+Leg eten op het vuur. Let op: wat klaar is verbrandt als je het niet weghaalt
+Maak een werkbank: een stam, 4 stokken en 2 touwen. Eenvoudige dingen lukken met de hand, maar hieraan drie keer zo snel
+Bouwen is eenvoudig: neem een stam of plank en leg hem neer. Delen sluiten vanzelf op hun buren aan
+De uitleg is klaar. Er is een dorp in de buurt: maak een kaart aan de werkbank en ga zoeken
+Eerste stappen
+De grote oranje knop doet wat het beste past: kijk met een bijl naar een boom en je hakt, kijk naar bessen en je plukt. Houd hem vast om te herhalen. In de kolom ernaast staat wat er hier nog meer kan.
+Kort tikken op de wereld rechts doet hetzelfde.
+Tik op de klok voor de pauze met instellingen. Het bordje met de rugzak opent de rugzak.
+Rennen en hurken werken zolang je vasthoudt. Gehurkt besluip je dieren en val je niet van een rand.
+In je linkerhand zit meestal een fakkel of lantaarn. Tik op het vak met de handpalm om hem te ruilen met wat je rechts hebt.
+Vuur en oven
+Maak een kampvuur van hout of een haard van stenen. Aansteken kan door stokken te wrijven, met een vonk (vuursteen en pyriet of mes) of met een fakkel.
+Bij regen is hout nat: maak een afdak. Regen dooft een open vuur.
+De hitte stijgt als je het vuur aan alle kanten sluit met steen, baksteen of leem en een kier voor lucht laat. Een open vuur geeft zo'n 600°, een gesloten oven op kool tot 1250°.
+Koper smelt bij 850°, ijzer bij 1050°, staal bij 1150° in een gesloten oven. Baksteen en vaatwerk bij 550°, glas van zand bij 950°. Een blaasbalg geeft meer hitte.
+Hout naast een kampvuur smeult en vat vlam. Blus een brandend huis met een emmer water.
+Vlees, vis en groente hebben tijd nodig. Het opschrift toont hoe ver het is; wat klaar is verbrandt na een halve minuut, dus haal het op tijd weg. Aan een spit past meer.
+Driepoot met ketel: giet er water in, doe er vlees, vis, groente, graan of bessen bij en wacht. Het gerecht hangt af van wat erin zit. Schep het in een kom.
+Eten bederft, bij warmte sneller. Rook het op het droogrek bij het vuur of zout het, dan haalt het de lente. Zout blijft over als je zeewater inkookt.
+Van rauw vlees en bedorven eten krijg je buikpijn.
+Een klein rotsblok til je met twee handen: draag het, zet het neer, gooi het. Met een rotsblok breek je een ander, een houweel hoeft niet.
+Een gegooid rotsblok velt een dier, breekt door een lichte muur en rolt de heuvel af. In de rugzak past het niet: wissel je van vak, dan valt het op de grond.
+Een rotswand krijg je niet met je handen los. Een houweel breekt hem, een rotsblok ook, maar langzamer.
+Een boom valt van je af: kies aan welke kant je hakt en kijk wat erachter staat. Ga niet onder andermans boom staan.
+Een liggende stam kun je overal doorhakken, schillen, tot balk behouwen en met wiggen tot planken splijten.
+Wiggen snijd je met een mes uit stokken. Een zaag zaagt rechter en geeft meer planken.
+Neem een deel en richt waar het moet komen: het sluit aan op de buur. “Ligging” legt een plank plat, op zijn kant of rechtop, “Helling” is voor het dak, “Draaien” draait hem.
+“Hulp” zet een muur, vloer, dak of boord vanzelf voort: richt op de laatste plank en houd de knop vast. Op palen, spanten en dakbalken liggen planken dwars. “Volgens buren” sluit alleen aan, “Vrij” is zoals jij wilt.
+Elk deel heeft gewicht en sterkte. Een lange overspanning zonder steun buigt door, kraakt en stort in: zet palen. Breek je een muur beneden, dan valt alles wat erop rustte.
+Stammen in een blokhut grijpen kruiselings in elkaar: leg de muren om en om.
+Steen en baksteen dragen veel, maar je maakt er geen balk van. Bij hout is het andersom.
+Spijkers maken een verbinding vier keer zo sterk.
+Hak een uitstekend eind af met een bijl: “Gelijk afzagen” volgt de stam ernaast. Een kapotte stam wissel je gewoon in de muur: neem een nieuwe en druk op “Vervangen”.
+Ramen en deuren
+In een blokwand maak je openingen met bijl of zaag: elke stam op twee plekken door en het midden eruit. De opening mag elke vorm hebben, ook scheef.
+In baksteen en steen haal je ze een voor een weg met een houweel, of je laat meteen een gat.
+Neem een raam, luiken of een deur, richt in de opening en druk op “Inzetten”: het kozijn neemt precies de vorm aan. De opening moet alleen aan alle kanten dicht zijn.
+Glas smelt je van zand in een gesloten oven, een raam maak je aan de werkbank van glas en planken.
+Zachte grond pak je met je handen en een schop, gesteente met een houweel. Hoe sterker het houweel, hoe harder het gesteente: steen pakt ijzererts, ijzer pakt basalt.
+Wat je uitgraaft gaat in de rugzak en valt bij te veel gewicht op een hoop ernaast. Een hoop stamp je aan door te springen, aarde kun je terugstorten.
+Een breed plafond zonder stutten brokkelt eerst af, kraakt dan en stort in. In aarde is twee meter veilig, in steen tot zeven. Zet stutten van stammen tot aan het plafond.
+Onder de grondwaterstand loopt een kuil vol: zo graaf je een put.
+Erts en metaal
+Koper en kool zitten vlak onder het oppervlak in rotsen, tin en ijzer dieper, goud bijna onderaan. Bij lava is het heet, maar er is ook meer erts.
+Erts zit als hoekige stukken in het gesteente. Een houweel slaat een stuk er meteen uit, en graaf je eromheen, dan valt het vanzelf. Een groot stuk moet je nog breken.
+Leg erts zo in het vuur en houd de juiste hitte. Staven smeed je met een hamer op het aambeeld. Het eerste aambeeld maak je van koper.
+Brons: twee koperstaven en een tinstaaf. Staal: ijzer dat in een gesloten oven op kool blijft.
+Van de hoop
+Gooi stammen, stokken, planken of stenen bij elkaar en richt op de hoop: je ziet wat ervan te maken is. Hoe groter de hoop, hoe groter het ding. Wat klaar is kun je wegdragen en neerzetten. Een nette stapel is ook een hoop.
+Van stammen: kiel, spant, mast, ra, stuk helling, pallet. Van stokken: schragen voor een hut, stuurrad, davit. Van stenen: haard en ovens. Bij een kuil met water wordt een hoop stenen en hout een put.
+Hut: twee schragen, een paal erop, stokken als geraamte en dan bladertakken of sparrentakken. Zonder geraamte vallen de takken erdoor. Je kruipt naar binnen.
+Een oven sluit aan op de muur als daar een opening zo breed als de stookplaats in zit. De schoorsteen gaat vanzelf tot het dak.
+Vlot en boot
+Bind aan de oever tot negen stammen met touw samen: zo'n bundel drijft de rivier af. Ga erop staan en peddel of duw met een stok.
+Elk verbonden houten bouwwerk drijft als het lucht vasthoudt. Een boot tot vijf meter gaat zo van de oever, een groter schip alleen van een helling.
+Neem een peddel of touw, richt op de romp en druk op “Te water laten”. Peddel daarna of zet een zeil.
+Vissen kan vanaf de oever, een steiger, het dek en een boot.
+Scheepswerf
+Leg stukken helling achter elkaar omlaag naar het water, met de kiel erop. Op de kiel komen spanten: het eerste bepaalt breedte en hoogte, de rest wordt vanzelf smaller naar boeg en achtersteven. Met een lege hand op de kiel kies je de boeg: scherp of vol.
+De huid gaat in gangen van de kiel omhoog, “Hele gang” legt de hele rij. De knop “Modus” wisselt: buiten huid, geschutspoort, sierplank; binnen dek, schot, schot met deur, binnenhuid.
+Met een bijl kort je een spant in tot de hoogte van de buren. Balken versterken het boord en dragen de vloer, palen van de opbouw staan alleen op spanten.
+Een mast staat op de kiel, door de dekken heen; op het dek staat hij zwak. Richt helemaal op de boeg en het wordt een boegspriet.
+Het stuurrad werkt als er achter een roer hangt en er een leiding naartoe loopt: vier touwen of ijzeren stangen.
+Opbouw en versiering
+Tussen de spanten achteraan en langs de boorden bouw je balkons en galerijen: modus “Balkon”, van buitenaf. Een vak sluit je met wand, ramen of een deur.
+Kort de boegspanten in tot onder de bak en beplank de trede: ervoor komt een platform naar de boegspriet.
+Het dolboord sluit de bovenkant van het boord af, sierplanken lopen erlangs. Er zijn zes soorten reling, van touw tot gedraaid.
+Te water laten kan in elk stadium, zelfs met gaten: bouw drijvend verder als je snel genoeg hoost.
+Leg zeildoek, touwen en stammen bij de mast en richt erop: een lijst toont wat er kan: ra's boven elkaar, stagzeilen, fokken, bezaan, want, kraaiennest, vlag.
+Een ra draagt een vierkant zeil, een giek een bezaan. Een ra heeft een val in het midden en brassen aan de uiteinden nodig, een giek een schoot. Een touw span je met twee tikken: het ene eind, het andere eind.
+Een stag is een touw van de boegspriet naar de mast. Daaraan bind je de fok. Onder de boegspriet kan nog een ra hangen.
+Het want knoop je van touw bij de mast: je klimt erin en het houdt de mast vast in een storm. Bovenin komt het kraaiennest.
+Ankers en ondiepten
+Een stenen anker houdt tot 14 ton, een houten tot 24, een ijzeren elk schip. Ze komen op het boord, liefst bij de boeg. Met te weinig ankers drijft het schip weg in de wind.
+Een groot schip heeft diepte nodig. De uitkijk en een melding waarschuwen voor ondiepten: er is tijd om te draaien. Vastgelopen? Duik en graaf onder de kiel.
+Op de romp groeien schelpen en de vaart neemt af. Schoonmaken doe je droog op de helling: met mes, bijl, schop of houweel.
+Water in het ruim
+Water komt door het lek en vult het vak. Een schot met een dichte deur houdt het tegen, een open deur laat het door. Met water ligt het schip diep, helt het en stuurt het slechter.
+Hoos met emmer, waterzak, kom of lap. Maak het gat dicht met een plank of sneller met een zandzak. Onder water kan het ook.
+Een doorgehakt spant houdt geen planken vast: de druk breekt ze eruit. Stenen bij de kiel zijn ballast, aan één kant laten ze het schip hellen.
+Neem bij de helling een touw, richt op de romp en druk op “Op de helling trekken”: repareer op het droge.
+Kraan en lading
+Hang een katrol aan een ra, balk of paal en daaraan een haak. Leid een touw van de katrol naar een andere katrol of recht naar het dek: aan dat eind wordt getrokken. Elke katrol geeft 260 kg extra.
+Een ra met haak draait met de lading mee. Laat de haak zakken naar een pallet, ton, kanon of boot en druk op “Aanhaken”.
+Op een pallet past 420 kg, in een baal 130. Op het dek bind je lading vast met touw, anders schuift ze weg in de golven.
+Het rooster sluit het ruimluik. Het is zwaar: een kraan haalt het weg en legt het terug.
+Hijswerk en machines
+Davit: gooi 12 stokken op een hoop en houd 3 touwen bij je. Zet hem op het dek bij het boord. Hij haalt de sloep uit het water, tilt de armen op en zet hem op het dek.
+Het hefplatform vervoert mensen en lading. Met een stam in je hand maak je het hoger, tot 16 meter.
+Het valhek sluit een poort, de ophaalbrug gaat over een gracht. Met een plank in je hand maak je de brug langer.
+Kabelbaan: twee masten hooguit 160 meter uit elkaar met een touw ertussen. De cabine vervoert iemand met lading en je kunt haar roepen.
+De windas trekt een stam, rotsblok of boot van ver naar zich toe: maak het touw vast en draai.
+Een kwast maak je van stok en vezel. Neem hem en druk op “Verf mengen”. Gras en bloemen geven geel, olijf en rossig, as en kool grijs en zwart, aarde en klei bruin, kalk wit. Wat op een hoop ernaast ligt telt ook mee.
+Verf één plank, een relingvoet, de omlijsting van een poort, alle gelijke delen, een heel deel, een rij of een zeil. Met een lap was je verf eraf.
+Vuur om je heen
+Een stok steek je aan bij het kampvuur en zo draag je vuur verder. Bijna alles brandt: boom, hooiberg, muur, schip. Vuur slaat over op de buren.
+Blus met een emmer. Regen helpt, en zeilen vatten het snelst vlam.
+Help een dorp en praat met de bewoners: vraag er tot 8 voor je groep of tot 24 voor een bemanning. Een bemanning werf je ook zonder schip.
+Niet iedereen zegt ja. In een groot dorp zijn meer vrijwilligers. Een goede naam helpt, en eten dat je bij hen op tafel zet.
+De knop met het wolkje opent bevelen: aan iedereen of aan één persoon. Vak of post kun je veranderen, wie te veel is stuur je weg.
+“Kamp opslaan”: ze bouwen hutten, vuur en slaapmatten, de kok kookt, de jager jaagt. “Kamp opbreken”: ze volgen je als groep, te voet of met sloepen, in een rij of wig.
+“Materiaal” en “Van stammen”: stammen, planken, touwen, kiel en spanten op maat stapelen ze waar je kijkt. Je gebruikt dit materiaal als je ernaast staat.
+“Erts winnen”: ze vinden de dichtstbijzijnde ader, graven een schuine gang met stutten, storten de aarde op een hoop bij de ingang en stapelen steen en erts ernaast.
+Is er veel voorraad, dan timmeren ze zelf kratten, kisten en vaatjes, naaien balen en zetten die bij het kamp. Richt erop: je ziet wat erin zit en kunt pakken of erin leggen.
+Verf kun je ook laten maken: de kwast doop je in potjes kant-en-klare kleur.
+Mensen eten, rusten en slapen. Met honger werken ze slechter.
+De roerganger houdt koers, matrozen hijsen zeilen, de kok kookt, de timmerman repareert, de kanonnier laadt de kanonnen, de uitkijk ziet land als eerste. Hoe minder handen, hoe langzamer alles gaat.
+Op zee: volle kracht en langzaam, koers houden, bakboord en stuurboord, anker. “Alle hens aan dek” stuurt iedereen naar zeilen en pompen, maar dat houden ze niet lang vol.
+Recht tegen de wind in kun je niet zeilen: de roerganger laveert vanzelf.
+“Aan land”: de sloepen zakken, een kwart van de bemanning blijft als wacht. Zijn er geen sloepen, dan timmeren ze er een van 24 planken en 2 touwen uit het ruim.
+Een schip gaat vanaf het land op de helling: stap uit, laat een helling van de juiste lengte bouwen en beveel “Schip op de helling”. De bemanning gaat aan boord, vaart om ondiepten heen en trekt het met touwen omhoog.
+De bemanning richt het dek boven het ruim zelf in: hangt hangmatten tussen balken, legt slaapmatten neer, timmert tafels en eet uit kommen. Voor een tafel zijn planken in het ruim nodig.
+Schip voor anker: kampvoorraad gaat met sloepen, wordt met sloep en al gehesen en in het ruim gezet. Het teveel brengen ze zelf, de rest als je beveelt te laden of iedereen aan boord roept.
+Raken eten, brandhout, stammen, balken, planken, stokken, touwen of kruit op, dan waarschuwt de bemanning op tijd.
+Een sloep bouw je als een schip: kies op een korte kiel de vorm “sloep”, zet spanten, beplank. Binnen geven planken in de modus “Roeibank” zitplaatsen en een korte stam in de modus “Dollen” dollen, waar de riemen in gaan.
+Hijs elke eigen boot op het dek of aan de davit: de bemanning vaart ermee naar land.
+De groep of bemanning trekt een boot met touwen op de oever of het water in.
+De kamer met het bed waar je sliep is jouw hut. Een kapitein van het eskader neemt een bed op zijn eigen schip. Matrozen komen niet in hutten en zetten er geen lading neer.
+In het ruim zetten matrozen de lading in rijen langs de boorden en binden die vast, gangpad en deuren blijven vrij.
+Bewaar voorraad in het ruim: eten, planken, touwen, kruit. Een kombuis van steen, klei of ijzer voedt de hele bemanning.
+Tweede schip gebouwd? Benoem een kapitein: kies iemand uit de bemanning terwijl je bij het schip staat. Plaats er daarna mensen over.
+Op het tabblad “Eskader” gelden bevelen voor iedereen. De formatie is een rij of een wig, het vlaggenschip is waar jij bent. De schepen houden zelf afstand.
+“Brengen” en “Halen”: het eskader draait bij, matrozen varen de lading met een sloep over en iedereen gaat verder.
+Open zee
+Zeeën scheiden werelddelen, eilanden en zeestraten. Is de kust uit zicht, beveel dan “Lange tocht”: de dagen gaan sneller tot er land, een zeil of een storm opduikt.
+Een koopman kun je aanroepen: hij draait bij en handelt. Piraten onder zwarte vlag halen je in, schieten en roven lading. Sla ze af, dan drijft hun buit boven.
+Dolfijnen en orka's zwemmen met het schip mee, walvissen spuiten water. Ze zijn vredig zolang je ze niet verwondt. Een haai is gevaarlijk voor wie in het water is.
+Op verre eilanden wonen eilanders. Eerst kunnen ze weinig, maar ze kijken naar je en leren.
+Kar
+Een vloer en vier wielen zijn al een kar. Breng een tam paard of een tamme koe, neem twee touwen en druk op “Inspannen”. Tot vier dieren, per twee.
+Ga zitten en rij. Een kar vervoert pallets, balen en stammen, bind de lading vast met touw.
+Dieren
+Sluip gehurkt dichterbij. Een hert hoort rennen van ver. 's Nachts zijn wolven en tijgers brutaler, maar ze zijn bang voor vuur.
+Met een mes vil je het karkas en daarna snijd je het in stukken. Laat het niet lang liggen: vlees bederft.
+Voer uit de hand: koe, schaap en geit gras en graan, een paard appels en wortels, een wolf vlees. Tamme dieren kun je melken, scheren, per paar fokken en met een zadel berijden.
+Vis vang je bij zonsopgang en zonsondergang met een hengel, of met speer en pijl.
+Moestuin
+Ploeg de grond met een schoffel, zaai en geef water met een emmer. Regen geeft vanzelf water. Bij kou groeit er niets.
+Zaden vind je bij het ploegen en maaien, en dorpen verkopen ze.
+Een vogelverschrikker is mooi, maar een hek behoedt de bedden voor jouw eigen voeten.
+Weer en seizoenen
+Een dag duurt twintig minuten, een seizoen zeven dagen. 's Winters is het koud: je hebt vuur, warm eten, een bontjas en een dak nodig.
+Nat krijg je het sneller koud. In de woestijn drink je meer, een hoed helpt.
+Ga 's nachts in een bed liggen en je wordt 's ochtends wakker. Daar kom je ook bij na je dood.
+Dorpen
+Breng stammen, planken of steen en leg ze bij het dorp: de bewoners bouwen er buiten de beurt een huis van. Zijn er lege huizen, dan komen er sneller mensen. Een huis van jou telt niet: ze bouwen hun eigen.
+Bewoners bouwen, handelen en leren. Help ze: verzoeken worden betaald en het dorp groeit sneller.
+Laat in je hand zien wat ze niet kunnen, baksteen, glas, ijzer, stuurrad, en leer het ze. Ze kijken het ook zelf af als je ernaast bouwt.
+Sla je een bewoner, dan onthoudt die dat. Als je niet kijkt, hakt hij of zijn familie in een muur, breekt metselwerk of slaat een gat in het boord. Betrap de dader, haal hem in en sluit vrede met eten of munten.
+Dorpen gaan bij elkaar op bezoek, maken ruzie om bos en steen en overvallen elkaar. Je mag elke kant helpen. De winnaar onderwerpt de buren.
+Een groot dorp wordt een stad als jij zelf een paar vakken beheerst: voor jou kunnen de bewoners niets.
+Gaan in de dollen van een sloep. Eén paar, één roeier.
+Drie schelpen geven kalk, van zes maak je een ketting.
+Bewoners ruilen er graag voor.
+Hangt tussen twee balken benedendeks, tussen palen of bomen.
+Voor lading, tot 240 kg. Bind je met touw aan het dek.
+Voor gereedschap en uitrusting, tot 180 kg.
+Voor eten en hars, tot 160 kg.
+Houdt tot 14 ton. Komt op het boord, liefst bij de boeg.
+Van eik met een stenen gewicht, houdt tot 24 ton.
+Komt op het dek bij het boord, haalt de sloep uit het water.
+Trekt stammen, rotsblokken en boten aan een touw.
+Hijst mensen en lading. Kan hoger worden gemaakt.
+Komt in een muuropening.
+Gaat over een gracht of beek. Wordt langer met planken.
+Vraagt twee masten en touwen ertussen.
+Fornuis voor een schip. De kok kookt met eten uit de balen.
+Fornuis voor een schip, het zuinigst met hout.
+Steel, brandhout, stut. Door wrijven op hout maak je vuur.
+Voor bijl, haard en metselwerk. Je slaat er ook wiggen mee in.
+Scherp. Geeft een vonk op pyriet en snijdt een karkas.
+Sla erop met vuursteen en de vonken vliegen ervan af.
+Geeft touw, stro en papier. Vat goed vlam.
+Bindt gereedschap, machines en tuig.
+Lijmt, maakt boten dicht, brandt in de fakkel.
+Houten spijker: zet stam op stam en plank aan muur vast. Twee wiggen en een hamer splijten een stam tot planken.
+Vorm bakstenen, vaatwerk en dakpannen en bak ze in het vuur.
+Brandt heter dan hout. Ontstaat uit hout in een gesloten oven.
+De heetste brandstof: hiermee smelt je ijzer.
+Mortel voor stevig metselwerk.
+Stenen haard: brandt langer en is veiliger bij hout.
+Komt boven het vuur: zes stukken tegelijk.
+Ketel boven het vuur: soep, pap, jam, thee.
+Wakkert het vuur aan: meer hitte.
+Om water te dragen, te melken en het ruim leeg te hozen.
+Vier slokken water om mee te nemen.
+Hiermee toont de kaart dorpen in de buurt waar je nog niet was.
+Zolang je hem bij je hebt, zie je de naald naast de klok.
+Lege bladzijden: schrijf wat je wilt.
+Om in de verte te kijken.
+Voor een tam paard of een tamme kameel.
+Maakt van een bouwwerk een schip of kar.
+Vangt de wind. Zet het hoog en dicht bij het midden.
+Je hebt er vier nodig, een op elke hoek.
+Hangt aan een ra, balk of paal. Elke katrol in de ketting geeft meer kracht.
+Pakt de lading. Hangt aan een katrol.
+Stapel er lading op en hijs hem met een kraan.
+Zak voor lading.
+Sluit het ruimluik.
+Leg de stukken achter elkaar tot het water, de kiel erop.
+Platform in de mast: je kijkt ver.
+Neem hem in je hand en meng verf.
+Neemt water op en wast verf af.
+Dicht snel een lek.
+Hangt aan het boord: zo klim je uit het water.
+Hangt achteraan. Verbind het met het stuurrad.
+De ruggengraat van het schip. Leg hem bij het water.
+Staat op de kiel en draagt de huid.
+Staat op de kiel. Helemaal voorop wordt het een boegspriet.
+Versiert de boeg.
+Laad je met kruit en steen.
+Richt in de opening en zet het in: het kozijn neemt de vorm aan.
+Richt in een opening van minstens anderhalve meter hoog.
+Sluiten een opening van elke vorm.
+Spijker delen vast: ze houden vier keer zo goed.
+Leg er voer voor het vee in.
+Geeft om de paar dagen honing en was.
+Slapen tot de ochtend, en de plek waar je bijkomt.
+Een eenvoudig bed.
+Om metaal te smeden. Er is een hamer nodig.
+Draad, stof, kleding.
+Leer, roken, zouten, kaas.
+Meel van graan.
+Hieraan maak je houten dingen drie keer zo snel, en moeilijke alleen hier.
+Geneest wonden en ziekte.
+Stelpt het bloed.
+Dorpen nemen ze aan.
+Voor musket en kanon.
+Geeft licht en verjaagt wolven. Dooft in water.
+Geeft lang licht en kan tegen regen.
+Zet hem tegen de muur en klim.
+Schrijf wat je wilt.
+Voor blokhut, vlot en stutten. Op de grond kun je hem doorhakken, behouwen, splijten.
+Vloer, huid, meubels.
+Balken en palen.
+Licht dak. Brandt snel.
+Zwaar dak: zet meer balken. Brandt niet.
+Gehouwen steen: een rechte, stevige muur.
+Metsel je een voor een. Leg ze om het vuur en je hebt een oven.
+Klei met stro: goedkoop, maar zwakker dan baksteen.
+Zet hem op de grond: pompt water op van tot 14 meter diep.
+Nodig om eieren te bakken.
+Staat in de moestuin.
+Houdt elk schip. Komt op het boord.
+Peddel of duw het vlot het water in.
+Gooi hem in het water en wacht.
+Alles wat er over is.
+De wereld is nu van jou. De tips staan op het tabblad “Hoe het moet”
+Kant-en-klare verf. Neem de kwast en doop hem in: genoeg voor een paar delen.
+Hakt bomen en bouwwerken, behouwt stammen.
+Wint gesteente en erts, slaat bakstenen los.
+Graaft snel in aarde.
+Ploegt grond om te zaaien.
+Slaat wiggen en spijkers, breekt bouwwerken zonder verlies af.
+Vilt dieren, snijdt wiggen, scheert schapen.
+Zaagt recht: handig om ramen uit te zagen.
+Reikt het verst. Goed tegen wolven.
+Maait gras en oogst.
+Staat: %d%%.
+Verzadiging +%d%s.
+, water %+d
+Water +%d.
+Rauw is gevaarlijk: braad het.
+Blijft %s %s goed, nu: %s.
+dag
+dagen
+dagen
+In vuur vanaf %d° wordt het: %s.
+Kun je zaaien.
+Plant het in de grond en er groeit een boom.
+Warmte %+d.
+Beschermt tegen hitte.
+Brandt %s.
+Handig om iets van te maken.
+Zet je neer waar het uitkomt.
+De storm spoelde schelpen, stenen en stokken aan
+verpletterd door een boom
+Het touw glipte weg: de bundel bleef achter
+De rest is te zwaar om te dragen
+Lente
+Zomer
+Herfst
+Winter
+%s, dag %d, jaar %d
+Stenen bijl
+Koperen bijl
+Bronzen bijl
+IJzeren bijl
+Stalen bijl
+Stenen houweel
+Koperen houweel
+Bronzen houweel
+IJzeren houweel
+Stalen houweel
+Stenen schop
+Koperen schop
+Bronzen schop
+IJzeren schop
+Stalen schop
+Stenen schoffel
+Koperen schoffel
+Bronzen schoffel
+IJzeren schoffel
+Stalen schoffel
+Stenen hamer
+Koperen hamer
+Bronzen hamer
+IJzeren hamer
+Stalen hamer
+Stenen mes
+Koperen mes
+Bronzen mes
+IJzeren mes
+Stalen mes
+Koperen zaag
+Bronzen zaag
+IJzeren zaag
+Stalen zaag
+Stenen speer
+Koperen speer
+Bronzen speer
+IJzeren speer
+Stalen speer
+Stenen sikkel
+Koperen sikkel
+Bronzen sikkel
+IJzeren sikkel
+Stalen sikkel
+Taal
+De taal verandert als je het spel sluit en weer opent

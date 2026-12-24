@@ -45,6 +45,12 @@ float fog_at(float dist) {
 	return clamp((dist - fog_tint.w) * fog_span.x, 0.0, 1.0) * fog_span.y;
 }
 
+/// Каким уровнем рисунка светить точку: то же, что даёт видеочип по соседним точкам, но в вершинах.
+/// m - метров на точку экрана, bend - насколько прямо смотрим на поверхность.
+float dot_size(float dist, float bend, float zoom, float rows) {
+	return dist * 2.0 / (abs(zoom) * rows * max(bend, 0.12)) /* zoom у Vulkan с минусом */;
+}
+
 float fall(vec4 f, vec3 p) {
 	vec3 d = p - f.xyz;
 	float x = max(1.0 - dot(d, d) * f.w, 0.0);

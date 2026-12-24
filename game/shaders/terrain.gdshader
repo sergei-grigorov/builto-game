@@ -16,73 +16,86 @@ const float TILE = 0.34; // картинок на метр
 varying vec3 place;
 varying vec3 face;
 varying vec3 turf;
-varying vec3 shade; // xy - место на картинке теней, z - туман
+varying vec4 shade; // xy - место на картинке теней, z - туман, w - к солнцу или от него
+varying vec4 near; // x - уровень картинки, y - толщина канта в точках, z - сила канта, w - большие пятна
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	face = NORMAL;
 	turf = CUSTOM0.rgb * 2.0;
-	shade = vec3(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(distance(place, CAMERA_POSITION_WORLD)));
+	vec3 look = CAMERA_POSITION_WORLD - place;
+	float dist = length(look);
+	shade = vec4(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(dist), dot(NORMAL, sun_dir.xyz) * 3.0 + 0.1);
+	// Уровень картинки считаем сами: на стыке слоёв у движка он скачет, и по краю бежит кайма.
+	float step_m = dot_size(dist, abs(dot(look, NORMAL)) / dist, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y);
+	near = vec4(log2(step_m * (TILE * 1024.0)), 0.009 / max(step_m, 0.0005), clamp(1.6 - dist * 0.03, 0.0, 1.0), textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5);
 }
 
 void fragment() {
 	vec2 nz = texture(noise_map, place.xz * 0.11 + place.y * 0.07).rg - 0.5;
-	float wide = texture(noise_map, place.xz * 0.013).r - 0.5;
-	// Уровень картинки считаем сами: на стыке слоёв у движка он скачет, и по краю бежит кайма.
-	float step_m = max(length(dFdx(place)), length(dFdy(place))); // метров на точку экрана
-	float lod = log2(step_m * (TILE * 1024.0));
-	float g = UV.x + nz.x * 0.10;
+	float lod = near.x;
+	// Снег рядом с травой: в сумме их больше единицы, у песка такого не бывает. Край снега рваный, а не по сетке.
+	bool melt = UV.x + UV2.x > 1.06;
+	float g = UV.x + nz.x * (melt ? 0.95 : 0.10);
 	float px = max(fwidth(g), 0.0001);
 	float grass = clamp((g - 0.5) / px + 0.5, 0.0, 1.0);
-	float snowy = season_b.x * clamp((face.y + nz.x * 0.3 - 0.45) * 6.0, 0.0, 1.0);
+	float snowy = season_b.x < 0.01 ? 0.0 : season_b.x * clamp((face.y + nz.x * 0.3 - 0.45) * 6.0, 0.0, 1.0);
 	vec3 c = vec3(0.0);
 	vec3 emit = vec3(0.0);
 	if (grass > 0.0) {
-		c = textureLod(ground, vec3(place.xz * TILE, 0.0), lod).rgb * turf * (1.0 + wide * 0.45);
-		c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
-		c = mix(c, vec3(0.94, 0.97, 1.0), snowy);
+		c = textureLod(ground, vec3(place.xz * TILE, 0.0), lod).rgb * turf * (1.0 + near.w * 0.45);
+		if (season_a.w > 0.01) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
+		if (season_b.x > 0.01) c = mix(c, vec3(0.94, 0.97, 1.0), snowy);
 	}
 	if (grass < 1.0) {
 		// Что здесь вместо травы: чего больше среди остального.
 		float rest = max(1.0 - UV.x, 0.05) * 0.5;
-		bool rock = UV.y + nz.y * 0.16 > rest;
-		bool sand = UV2.x + nz.y * 0.18 + 0.6 * step(0.05, UV2.x) * step(COLOR.a, 0.03) > rest;
+		bool cap = UV.y < 1.01 && UV.y + UV2.x > 1.06; // снег на скале
+		bool rock = cap ? UV.y + nz.x * 0.95 > 0.5 : UV.y + nz.y * 0.16 > rest;
+		bool sand = melt || cap || UV2.x + nz.y * 0.18 + 0.6 * step(0.05, UV2.x) * step(COLOR.a, 0.03) > rest;
 		bool heap = UV2.y + nz.y * 0.10 > rest;
 		bool top = face.y + nz.y * 0.16 > 0.62;
 		float layer = rock ? 4.0 : sand ? 5.0 : heap ? 3.0 : top ? 1.0 : 2.0;
 		vec2 uv = place.xz;
 		if (face.y < 0.62) uv = abs(face.x) + nz.x * 0.35 > abs(face.z) ? vec2(place.z, -place.y) : vec2(place.x, -place.y);
 		vec3 q = textureLod(ground, vec3(uv * TILE, layer), lod).rgb;
-		vec3 tint = heap && !rock && !sand ? vec3(1.0) : COLOR.rgb * 2.0;
-		if (rock) {
+		vec3 tint = heap && !rock && !sand || (melt || cap) && !rock ? vec3(1.0) : COLOR.rgb * 2.0;
+		if (rock && UV.y > 1.01) {
 			// Жила: от сглаженного цвета вершин отнимаем камень - остаётся чистая краска с ясным краем.
 			float vein = clamp((UV.y - 1.0) * 2.5, 0.0, 1.0) * step(UV.y, 1.5);
 			float ore = vein + nz.x * 0.9 - 0.40;
 			vec3 pure = clamp(vec3(1.0) + (tint - 1.0) / max(vein, 0.40), 0.0, 2.6);
-			tint = vein > 0.04 ? mix(vec3(1.0), pure, clamp(ore / max(fwidth(ore), 0.0001) + 0.5, 0.0, 1.0)) : tint;
-		} else if (sand) {
-			if (UV2.x > 1.3) q = mix(vec3(0.93, 0.96, 1.0), vec3(0.82, 0.88, 0.97), clamp((0.86 - q.g) * 4.0, 0.0, 1.0));
-		} else {
+			// Сама руда сидит кусками, а порода вокруг лишь чуть подкрашена ею.
+			tint = vein > 0.04 ? mix(vec3(1.0), pure, 0.16 * clamp(ore / max(fwidth(ore), 0.0001) + 0.5, 0.0, 1.0)) : tint;
+		} else if (sand && !rock) {
+			if (melt || cap || UV2.x > 1.3) q = mix(vec3(0.93, 0.96, 1.0), vec3(0.82, 0.88, 0.97), clamp((0.86 - q.g) * 4.0, 0.0, 1.0));
+		} else if (!rock) {
 			// Глубже - темнее: дно ямы уходит в тень.
 			q *= mix(vec3(1.0), vec3(0.56, 0.49, 0.62), clamp(COLOR.a * 1.5 - 0.12, 0.0, 1.0));
 		}
 		q *= tint;
 		// Сторона от солнца - вторым тоном.
-		q *= mix(vec3(0.80, 0.76, 0.86), vec3(1.04), clamp(dot(face, sun_dir.xyz) * 3.0 + 0.1, 0.0, 1.0));
+		float lit = clamp(shade.w, 0.0, 1.0);
+		if (rock) {
+			// Скала гранёная, как валуны: у каждого треугольника свой тон.
+			vec3 flat_n = mat3(INV_VIEW_MATRIX) * normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+			lit = clamp(dot(flat_n, sun_dir.xyz) * 0.75 + flat_n.y * 0.35 + 0.22, 0.0, 1.0);
+			lit = mix(lit, floor(lit * 4.0 + 0.5) * 0.25, 0.6);
+		}
+		q *= mix(rock ? vec3(0.66, 0.62, 0.76) : vec3(0.80, 0.76, 0.86), vec3(1.04), lit);
 		// Дёрн свисает в яму короткой бахромой, у кучи его нет: там просто земля.
-		if (!heap) {
-			float hang = (face.y > 0.62 ? 0.07 : 0.17) * clamp(UV.x * 12.0, 0.0, 1.0) * clamp(1.5 - UV2.x * 5.0, 0.0, 1.0);
+		if (!heap && !melt && UV.x > 0.0) {
+			float hang = (face.y > 0.62 ? 0.07 : 0.17) * clamp(1.6 - UV2.y * 5.0, 0.0, 1.0) * clamp(UV.x * 12.0, 0.0, 1.0) * clamp(1.5 - UV2.x * 5.0, 0.0, 1.0);
 			float lip = clamp((g - 0.5 + hang) / px + 0.5, 0.0, 1.0);
 			q = mix(q, vec3(0.330, 0.435, 0.235) * mix(vec3(1.0), turf, 0.6), lip * step(0.01, hang));
 		}
-		q = mix(q, vec3(0.93, 0.96, 1.0), snowy * clamp(UV2.x + UV.x + 0.1, 0.0, 1.0));
+		if (season_b.x > 0.01) q = mix(q, vec3(0.93, 0.96, 1.0), snowy * clamp(UV2.x + UV.x + 0.1, 0.0, 1.0));
 		if (UV.y > 1.5) emit = lin(q) * 0.9;
 		c = mix(q, c, grass);
 	}
 	// Кант: тонкий мазок по краю травы, где толще, где тоньше.
-	float w = px * (0.45 + nz.y + 0.009 / max(step_m, 0.0005));
-	float line = clamp((w - abs(g - 0.5)) / px + 0.5, 0.0, 1.0) * step(0.02, UV.x) * step(UV.x, 0.995);
-	c *= mix(vec3(1.0), vec3(0.60, 0.46, 0.40), line * (1.0 - snowy) * clamp(1.6 - length(VERTEX) * 0.03, 0.0, 1.0));
+	float w = 0.95 + nz.y + near.y - abs(g - 0.5) / px;
+	if (w > 0.0 && !melt && UV.x > 0.02 && UV.x < 0.995) c *= mix(vec3(1.0), vec3(0.60, 0.46, 0.40), min(w, 1.0) * (1.0 - snowy) * near.z);
 	// Под водой по дну бегут светлые прожилки.
 	if (place.y < -0.15 && COLOR.a < 0.02) {
 		float a = texture(noise_map, place.xz * 0.27 + vec2(TIME * 0.018, TIME * 0.011)).g;

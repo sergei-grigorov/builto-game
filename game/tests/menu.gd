@@ -16,6 +16,7 @@ func shot(n: String) -> void:
 
 
 func find(text: String, n: Node = null) -> Button:
+	text = Lang.t(text)  # меню говорит на языке телефона
 	for c in (n if n else get_tree().root).find_children("*", "Button", true, false):
 		if (c as Button).text.begins_with(text) and (c as Button).is_visible_in_tree():
 			return c
