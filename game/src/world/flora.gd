@@ -258,8 +258,13 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 		var s := MultiMeshInstance3D.new()
 		s.multimesh = mm
 		if low != mesh_name and G.has_mesh(low):
-			s.multimesh = mm.duplicate()
-			s.multimesh.mesh = G.mesh(low)
+			var sm := MultiMesh.new()
+			sm.transform_format = MultiMesh.TRANSFORM_3D
+			sm.mesh = G.mesh(low)
+			sm.instance_count = list.size()
+			for i in list.size():
+				sm.set_instance_transform(i, list[i])
+			s.multimesh = sm
 		s.material_override = G.mat("multi:plain")
 		Shade.cast(s, true, true)
 		n.add_child(s)

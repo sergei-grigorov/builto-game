@@ -81,7 +81,7 @@ static func tall_of(key: String) -> float:
 
 
 ## Собрать дом в одну сетку: у дерева направление волокон переносим в вид материала, цвет краски - в вершины.
-static func bake(list: Array, windows := false) -> ArrayMesh:
+static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -108,7 +108,18 @@ static func bake(list: Array, windows := false) -> ArrayMesh:
 			continue
 		var tint := _dye(q[3].paint, m, d.part.mesh) if q[3].has("paint") else Color.WHITE
 		_add(v, n, c, uv, m, xf * Transform3D(Basis.from_scale(size if not d.part.get("real", false) else Vector3.ONE), Vector3.ZERO if not d.part.get("real", false) else Vector3(0, -size.y * 0.5, 0)), xf.basis, tint)
+		if q[0] == "sailcloth" and q[3].has("awn") and G.has_mesh("p_awn0"):
+			for x: Transform3D in Build.clad(q[0], xf, size, q[3])[1]:
+				_add(v, n, c, uv, G.mesh("p_awn0"), x, x.basis, Color.WHITE)
+		if Build.PATCH.has(q[0]) and G.has_mesh("p_shake_l"):
+			var pm := "%s_l" % Build.PATCH[q[0]][0]
+			var dye := _dye(q[3].paint, G.mesh(pm), pm) if q[3].has("paint") else Color.WHITE
+			for x: Transform3D in (Build.clad(q[0], xf, size, q[3]) + [[], []])[1]:
+				_add(v, n, c, uv, G.mesh(pm), x, x.basis, dye)
 	if not windows:
+		if foot != Vector2.ZERO and G.has_mesh("p_curb_l"):
+			for x: Transform3D in Build.clad("block", Transform3D(Basis.IDENTITY, Vector3(0, -0.35, 0)), Vector3(foot.x, 0.7, foot.y), {})[1]:
+				_add(v, n, c, uv, G.mesh("p_curb_l"), x, x.basis, Color.WHITE)
 		_nook(v, n, c, _eave(list))
 	return _done(v, n, c, uv)
 
@@ -172,6 +183,38 @@ static func _walls(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 			_quad(v, n, c, uv, Transform3D(f, f.z * (d if s % 2 == 0 else w) * 0.5 + Vector3(0, (cuts[i] + cuts[i + 1]) * 0.5, 0)), wide, cuts[i + 1] - cuts[i], col, 19.0 if s % 2 == 1 and kind == 12.0 else kind)
 
 
+## Сруб издали: венец - выпуклая полоса из трёх граней со светлыми торцами по углам, фронтоны - такими же полосами.
+static func _crowns(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, h: float, w: float, d: float, rise: float) -> void:
+	var rows := roundi(h / 0.30)
+	var rh := h / rows
+	for s in 4:
+		var f := Basis(Vector3.UP, PI * 0.5 * s)
+		var long := (w if s % 2 == 0 else d) + 0.44
+		var out := (d if s % 2 == 0 else w) * 0.5
+		for i in rows:
+			var at := Transform3D(f, f.z * out + Vector3(0, (i + 0.5) * rh, 0))
+			_crown(v, n, c, uv, at, long, rh, s * 31 + i)
+			for e: float in [-1.0, 1.0]:
+				_quad(v, n, c, uv, at * Transform3D(Basis(Vector3.UP, e * PI * 0.5), Vector3(e * long * 0.5, 0, 0)), 0.27, rh * 0.94, Color("ecc68c"), 0.0)
+		if s % 2 == 0:
+			var y := 0.0
+			while y < rise - 0.2:
+				_crown(v, n, c, uv, Transform3D(f, f.z * out + Vector3(0, h + y + 0.15, 0)), maxf(0.3, (w + 0.1) * (1.0 - (y + 0.15) / rise)), 0.30, s * 17 + int(y * 10.0))
+				y += 0.30
+
+
+static func _crown(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, t: Transform3D, long: float, h: float, no: int) -> void:
+	var col := Color("b0713f") * (0.93 + 0.14 * float(absi(hash(no)) % 100) / 100.0)
+	var cut := [[-0.5, 0.0, -0.85, 0.5], [-0.27, 0.15, -0.35, 1.0], [0.27, 0.15, 0.40, 1.0], [0.5, 0.0, 0.85, 0.6]]
+	for i in 3:
+		for p: Vector2i in [Vector2i(-1, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(1, 1)]:
+			var q: Array = cut[i + p.y]
+			v.append(t * Vector3(p.x * long * 0.5, float(q[0]) * h, float(q[1])))
+			n.append(t.basis * Vector3(0, q[2], sqrt(1.0 - float(q[2]) * float(q[2]))))
+			c.append(Color(col.r, col.g, col.b, q[3]))
+			uv.append(Vector2.ZERO)
+
+
 ## Простая модель для дальних домов: стены коробками, крыша двумя скатами, окна тёмными пятнами.
 static func shell(key: String, list: Array) -> ArrayMesh:
 	var v := PackedVector3Array()
@@ -181,6 +224,12 @@ static func shell(key: String, list: Array) -> ArrayMesh:
 	var s := size_of(key)
 	for q: Array in list:
 		if q[0] in ["tiles", "thatch", "shingle", "hide", "sailcloth"] and (q[2] as Vector3).x * (q[2] as Vector3).z > 0.8:
+			if Build.PATCH.has(q[0]) and G.has_mesh("p_shake_r"):
+				var pm := "%s_r" % Build.PATCH[q[0]][0]
+				var dye := _dye(q[3].paint, G.mesh(pm), pm) if q[3].has("paint") else Color.WHITE
+				for x: Transform3D in (Build.clad(q[0], q[1], q[2], q[3]) + [[], []])[1]:
+					_add(v, n, c, uv, G.mesh(pm), x, x.basis, dye)
+				continue
 			var m: Mesh = G.mesh(Build.far_mesh(q[0], Items.get_def(q[0]).part.mesh))
 			_add(v, n, c, uv, m, (q[1] as Transform3D) * Transform3D(Basis.from_scale(q[2]), Vector3.ZERO), (q[1] as Transform3D).basis, _dye(q[3].paint, m, q[0]) if q[3].has("paint") else Color.WHITE)
 		elif q[0] in ["window", "door"]:
@@ -204,8 +253,11 @@ static func shell(key: String, list: Array) -> ArrayMesh:
 		if key.ends_with("3"):
 			h += Blueprint.storey(wall_, h)
 		h += 0.12 if wood else 0.0
-		_walls(v, n, c, uv, 0.0, h, w + 0.1, d + 0.1, col, k)
-		_roof_ends(v, n, c, uv, w, d, h, w * 0.42, col, k)
+		if wood:
+			_crowns(v, n, c, uv, h, w, d, w * 0.42)
+		else:
+			_walls(v, n, c, uv, 0.0, h, w + 0.1, d + 0.1, col, k)
+			_roof_ends(v, n, c, uv, w, d, h, w * 0.42, col, k)
 	else:
 		for q: Array in list:
 			if q[0] in ["log", "beam", "plank", "bamboo"] and (q[2] as Vector3).x > 1.6:
@@ -315,7 +367,7 @@ static func _make(key: String, list: Array) -> Array:
 	var n := Ruins.stage(key)
 	if n == 0:
 		return [model(Ruins.plain(key))[0], model(Ruins.plain(key))[1], _nothing()]
-	return [bake(list), shell(key, list), bake(list, true)] if n < 0 else [bake(list), _heap(list), _nothing()]
+	return [bake(list, false, _foot(key) if key[0] != "s" and not style_of(key) in ["tent", "stilt"] else Vector2.ZERO), shell(key, list), bake(list, true)] if n < 0 else [bake(list), _heap(list), _nothing()]
 
 
 static var _cooking := ""  # какую модель сейчас лепит рабочий поток
@@ -349,6 +401,10 @@ static func cook(key: String) -> bool:
 ## Известны ли числа всех деталей списка; нет - узнаём по две-три за раз.
 static func _ready_for(list: Array) -> bool:
 	var got := 0
+	for k: String in ["p_awn0", "p_shake_l", "p_shake_brown_l", "p_tile_l", "p_curb_l", "p_shake_r", "p_shake_brown_r", "p_tile_r"]:
+		got += int(_prime(G.mesh(k), k)) if G.has_mesh(k) else 0
+	if got > 0:
+		return false
 	for q: Array in list:
 		var d: Dictionary = Items.get_def(q[0])
 		if d.has("part"):
@@ -742,11 +798,18 @@ func _open(t: Town, i: int) -> void:
 
 ## Цоколь: под домом и на полтора шага перед ним, так что из соседних складывается тротуар ступенями.
 static func _base(l: Array) -> Transform3D:
-	var s := size_of(l[4])
 	var h := float(l[5]) + 0.05
 	var stone: bool = (l[4] as String)[0] == "s"
 	var walk := 1.5 if stone else 0.0
-	return Transform3D(Basis.from_scale(Vector3(s.x + 0.5, h, s.y + walk + 0.2)), Vector3(0, -h * 0.5 - 0.0, -walk * 0.5))
+	var s := _foot(l[4])
+	return Transform3D(Basis.from_scale(Vector3(s.x, h, s.y + walk)), Vector3(0, -h * 0.5 - 0.0, -walk * 0.5))
+
+
+## Цоколь: у сруба и мазанки камни стоят прямо под стенами.
+static func _foot(key: String) -> Vector2:
+	if key[0] == "s" or style_of(key) in ["tent", "stilt"]:
+		return size_of(key) + Vector2(0.5, 0.2)
+	return Vector2(6.48, 5.08) if Ruins.plain(key).ends_with("3") else Vector2(float([4.6, 5.2, 5.8][int(key.right(1)) % 3]) + 0.48, 4.68)
 
 
 func _work(t: Town, me: Vector3) -> void:

@@ -103,9 +103,9 @@ def crown(m, balls, col, kind, lod, seed, squash=0.88, sway=1.0, fine=1.0, amp=0
     for q, (c, r) in enumerate(zip(C, R)):
         big = math.sqrt(r / R.max())
         # Вблизи край шапки гладкий, проще её делает import_models._steps - по размеру на экране.
-        su = max((14, 7, 5)[lod], round((18, 11, 5)[lod] * big * fine))
-        sv = max((8, 5, 3)[lod], round((11, 7, 3)[lod] * big * fine))
-        V, F = knob(c, np.array([1.0, squash, 1.0]) * r, su, sv, seed * 3 + q, amp * (0.9, 0.5, 0.0)[lod])
+        su = max((14, 12, 5)[lod], round((18, 16, 5)[lod] * big * fine))
+        sv = max((8, 7, 3)[lod], round((11, 9, 3)[lod] * big * fine))
+        V, F = knob(c, np.array([1.0, squash, 1.0]) * r, su, sv, seed * 3 + q, amp * (0.9, 0.8, 0.0)[lod])
         # Шапка внутри соседей не видна.
         hid = np.zeros(len(V), bool)
         for k in range(len(C)):
@@ -207,7 +207,7 @@ def fir(seed, lod, wood=True, leaves=True, pine=False):
         u = q / 4
         yb, ht, R = 0.75 + 3.45 * u, 2.05 - 0.60 * u, 1.55 - 1.03 * u
         n = 9 - q
-        M = (n * 4, (6 - q // 2) * 3, max(6, 9 - q))[lod]
+        M = (n * 4, n * 3, max(6, 9 - q))[lod]
         ph = g.uniform(0, 6.28)
         a = np.arange(M) * 2 * np.pi / M + ph
         w = np.abs(np.sin((a - ph) * n / 2)) ** 0.6 if lod == 0 else np.where(np.arange(M) % 3 == 0, 0.0, 0.93) if lod == 1 else np.full(M, 0.62)
@@ -1020,8 +1020,8 @@ def build():
         out[f"bamboo0_l{lod}"] = bamboo(5, lod)
         for v in range(2):
             out["boulder"] = stone(3, [0, 0.14, 0], [0.34, 0.25, 0.29], 230)
-            out[f"rock{v}_l{lod}"] = stone(v + 3, [0, 0.12, 0], ([0.60, 0.42, 0.50], [0.52, 0.38, 0.58])[v], (260, 110, 24)[lod])
-        out[f"rock_big0_l{lod}"] = stone(9, [0, 0.55, 0], [1.75, 1.35, 1.45], (440, 190, 40)[lod], 0.85).put(stone(10, [1.35, 0.2, 0.7], [0.85, 0.62, 0.72], (200, 80, 18)[lod]))
+            out[f"rock{v}_l{lod}"] = stone(v + 3, [0, 0.12, 0], ([0.60, 0.42, 0.50], [0.52, 0.38, 0.58])[v], (260, 220, 24)[lod])
+        out[f"rock_big0_l{lod}"] = stone(9, [0, 0.55, 0], [1.75, 1.35, 1.45], (440, 360, 40)[lod], 0.85).put(stone(10, [1.35, 0.2, 0.7], [0.85, 0.62, 0.72], (200, 160, 18)[lod]))
         for v in range(2):
             out[f"stack{v}_l{lod}"] = stack(21 + v * 3, lod)
     out["berry0_l0"] = bush(4, 0, 0xD8402F)
@@ -1053,7 +1053,7 @@ def build():
     out["pondweed"] = pondweed(1)
     for name, m in out.items():
         # Густота теней как у моделей набора: кроны, хвоя, кора, камень, грибы.
-        m.dim = {1: 0.90, 2: 0.76, 3: 0.86, 10: 0.45, 11: 0.55, 13: 0.60, 14: 0.55, 15: 0.82 if name.startswith(("crop", "pondweed", "fern", "seagrass", "kelp")) else 0.62} | ({0: 0.45} if name.startswith("mushroom") else {})
+        m.dim = {1: 0.90, 2: 0.76, 3: 0.86, 10: 0.45, 11: 0.55, 13: 0.60, 14: 0.55, 15: 0.82} | ({0: 0.45} if name.startswith("mushroom") else {})
         if name.startswith("stack"):
             m.dim[13] = 0.95
     return out

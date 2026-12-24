@@ -697,7 +697,7 @@ static func gun_at(s: Ship, port: Build.Piece) -> Dictionary:
 	return {"xf": s.xf * Transform3D(Basis(Vector3.UP, PI if side > 0.0 else 0.0), Vector3(c.x, y + 0.03 + size.y * 0.5, c.z - side * 0.62)), "size": size, "data": {}, "why": Lang.t("Пушка к люку: катки на палубе, дуло наружу")}
 
 
-## До 1.4.0 из люков торчали обрезки стволов без станка: ставим туда настоящие пушки.
+## До 1.5.0 из люков торчали обрезки стволов без станка: ставим туда настоящие пушки.
 static func rearm(v: Vehicle) -> void:
 	var old := v.parts.filter(func(p: Build.Piece) -> bool: return p.data.has("gun"))
 	if old.is_empty():

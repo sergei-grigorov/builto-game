@@ -131,13 +131,13 @@ static func setup() -> void:
 static func _raw() -> void:
 	_add("stick", Lang.t("Палка"), 0.5, "raw", {"fuel": 60, "part": {"stuff": "wood", "size": Vector3(1.6, 0.08, 0.08), "mesh": "p_stick"}, "tool": {"kind": "stick", "power": 0.5, "hard": 0.0, "dmg": 4.0}})
 	_add("firewood", Lang.t("Дрова"), 2.0, "raw", {"fuel": 240, "heat": [{"at": 380, "t": 60, "to": "charcoal", "closed": true}]})
-	_add("bark", Lang.t("Кора"), 0.2, "raw", {"m": "leather", "fuel": 40})
+	_add("bark", Lang.t("Кора"), 0.2, "raw", {"m": "bark", "fuel": 40})
 	_add("fiber", Lang.t("Волокно"), 0.1, "raw", {"st": 50, "fuel": 10, "tinder": true})
 	_add("rope", Lang.t("Верёвка"), 0.3, "raw", {"part": {"stuff": "cloth", "size": Vector3(1.0, 0.04, 0.04), "mesh": "p_peeled1", "ship": true}})
 	for q: Array in [["white", Lang.t("Ромашка")], ["yellow", Lang.t("Лютик")], ["violet", Lang.t("Фиалка")], ["pink", Lang.t("Гвоздика")]]:
 		_add("flower_" + str(q[0]), q[1], 0.05, "raw", {"m": "flower%d" % ["white", "yellow", "violet", "pink"].find(q[0]), "st": 50})
 	_add("brush", Lang.t("Кисть"), 0.2, "tool", {"st": 5, "tool": {"kind": "brush", "power": 0.1, "hard": 0.0, "dmg": 1.0}})
-	_add("rag", Lang.t("Тряпка"), 0.2, "raw", {"m": "cloth"})
+	_add("rag", Lang.t("Тряпка"), 0.2, "raw", {"m": "rag"})
 	_add("thread", Lang.t("Нить"), 0.05, "raw", {"st": 50})
 	_add("cloth", Lang.t("Ткань"), 0.4, "raw")
 	_add("wool", Lang.t("Шерсть"), 0.4, "raw", {"tinder": true, "fuel": 15})
@@ -165,7 +165,7 @@ static func _raw() -> void:
 	_add("mud", Lang.t("Ил"), 3.0, "raw", {"pour": 19})
 	_add("snow", Lang.t("Снег"), 1.0, "raw", {"pour": 7, "heat": [{"at": 60, "t": 8, "to": "water_bowl", "need": "bowl"}]})
 	_add("ice", Lang.t("Лёд"), 3.0, "raw")
-	_add("limestone", Lang.t("Известняк"), 6.0, "raw", {"m": "stone", "heat": [{"at": 700, "t": 60, "to": "lime"}], "part": {"stuff": "stone", "size": Vector3(0.5, 0.3, 0.3), "mesh": "p_block"}})
+	_add("limestone", Lang.t("Известняк"), 6.0, "raw", {"m": "limestone", "heat": [{"at": 700, "t": 60, "to": "lime"}], "part": {"stuff": "stone", "size": Vector3(0.5, 0.3, 0.3), "mesh": "p_block"}})
 	_add("lime", Lang.t("Известь"), 1.5, "raw")
 	_add("coal", Lang.t("Уголь"), 1.5, "raw", {"m": "ore_coal", "fuel": 420, "hot": 1250})
 	_add("charcoal", Lang.t("Древесный уголь"), 0.6, "raw", {"fuel": 260, "hot": 1180})
@@ -175,7 +175,7 @@ static func _raw() -> void:
 	_add("sulfur", Lang.t("Сера"), 1.0, "raw", {"m": "ore_sulfur"})
 	_add("saltpeter", Lang.t("Селитра"), 1.0, "raw", {"m": "ore_saltpeter"})
 	_add("crystal", Lang.t("Кристалл"), 1.0, "raw", {"light": {"r": 5.0, "e": 0.8, "c": Color(0.7, 0.55, 1.0)}})
-	_add("basalt", Lang.t("Базальт"), 7.0, "raw", {"m": "stone", "part": {"stuff": "stone", "size": Vector3(0.42, 0.26, 0.32), "mesh": "p_stone", "vary": 3}})
+	_add("basalt", Lang.t("Базальт"), 7.0, "raw", {"m": "basalt", "part": {"stuff": "stone", "size": Vector3(0.42, 0.26, 0.32), "mesh": "p_stone", "vary": 3}})
 	for q: Array in [["copper", Lang.t("Слиток меди")], ["tin", Lang.t("Слиток олова")], ["bronze", Lang.t("Слиток бронзы")], ["iron", Lang.t("Железный слиток")], ["steel", Lang.t("Стальной слиток")], ["gold", Lang.t("Слиток золота")]]:
 		_add("ingot_" + str(q[0]), q[1], 2.0, "raw")
 	all.ingot_iron.heat = [{"at": 1150, "t": 120, "to": "ingot_steel", "closed": true}]
@@ -193,7 +193,7 @@ static func _raw() -> void:
 	_add("bullet", Lang.t("Пули"), 0.05, "raw", {"st": 60})
 	_add("coin", Lang.t("Монеты"), 0.01, "raw", {"st": 999})
 	_add("salt", Lang.t("Соль"), 0.3, "raw", {"st": 50})
-	_add("rot", Lang.t("Гниль"), 0.2, "raw", {"m": "mud", "st": 50})
+	_add("rot", Lang.t("Гниль"), 0.2, "raw", {"m": "rot", "st": 50})
 	_add("seeds", Lang.t("Семена"), 0.05, "raw", {"st": 50})
 	for q: Array in [["wheat", Lang.t("Семена пшеницы")], ["cabbage", Lang.t("Семена капусты")], ["rice", Lang.t("Семена риса")], ["tea", Lang.t("Семена чая")], ["melon", Lang.t("Семена арбуза")]]:
 		_add("seed_" + str(q[0]), q[1], 0.05, "raw", {"m": "seeds", "st": 50, "plant": q[0]})
@@ -240,7 +240,7 @@ static func _foods() -> void:
 	_food("herb", Lang.t("Лечебная трава"), 0.05, 1.0, 1.0, 6.0, {"st": 50, "plant": "herb", "heal": 5.0})
 	_food("tea", Lang.t("Чайный лист"), 0.05, 0.0, 0.0, 40.0, {"st": 50})
 	_food("egg", Lang.t("Яйцо"), 0.1, 6.0, 2.0, 7.0, {"heat": [{"at": 100, "t": 14, "to": "egg_fried", "over": 16, "bad": "ash", "need": "pan"}]})
-	_food("egg_fried", Lang.t("Яичница"), 0.1, 17.0, 0.0, 1.5, {"m": "egg"})
+	_food("egg_fried", Lang.t("Яичница"), 0.1, 17.0, 0.0, 1.5, {"m": "egg_fried"})
 	_food("cheese", Lang.t("Сыр"), 0.5, 24.0, 0.0, 18.0)
 	_food("honey", Lang.t("Мёд"), 0.4, 18.0, 0.0, 400.0, {"m": "wax", "heal": 3.0})
 	_food("meat", Lang.t("Сырое мясо"), 0.8, 9.0, 0.0, 1.6, {"raw": true, "heat": [{"at": 120, "t": 36, "to": "meat_cooked", "over": 34, "bad": "meat_burnt"}], "smoke": "meat_smoked"})

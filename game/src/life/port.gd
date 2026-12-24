@@ -121,7 +121,7 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false)
 	out.append(_p("lantern_wall", Vector3(-0.85, 2.3, -d * 0.5 - 0.13), Vector3(0.14, 0.4, 0.26), 0.0, {"on": true}))
 	if shop:
 		# Навес над прилавком.
-		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.34), Vector3(w * 0.3, 2.35, -d * 0.5 - 0.62)), Vector3(1.9, 0.05, 1.3), {"paint": "b9502f"}])
+		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.34), Vector3(w * 0.3, 2.35, -d * 0.5 - 0.62)), Vector3(1.9, 0.05, 1.3), {"paint": "c94f3a", "awn": 0}])
 		out.append(_p("table", Vector3(w * 0.3, 0.38, -d * 0.5 - 0.75), Vector3(1.3, 0.76, 0.7)))
 	else:
 		out.append_array(_move(Blueprint.interior(w, d, 0, T), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0))))

@@ -369,12 +369,17 @@ func detach(q: Build.Piece) -> void:
 
 
 func attach(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> void:
+	_shape(_join(item, (global_transform.affine_inverse() * xf).orthonormalized(), size, data))
+
+
+## Записать деталь за судном, пока без формы для столкновений. xf - в осях судна.
+func _join(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> Build.Piece:
 	var d := Items.get_def(item)
 	var p := Build.Piece.new()
 	p.id = -1
 	p.v = self
 	p.item = item
-	p.xf = (global_transform.affine_inverse() * xf).orthonormalized()
+	p.xf = xf
 	p.size = size
 	p.stuff = d.part.stuff
 	p.mesh = d.part.mesh + ("0" if d.part.has("vary") else "")
@@ -385,9 +390,25 @@ func attach(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> v
 	p.nailed = data.get("nail", false)
 	p.hp = clampf(size.x * size.y * size.z * float(Items.STUFF[p.stuff].rho) * 0.9, 18.0, 260.0)
 	parts.append(p)
-	_shape(p)
 	_dirty = true
 	_hull_dirty = true
+	return p
+
+
+## Собрать судно в рабочем потоке, пока его нет в мире: детали, формы и обмер трюма. list - Shipwright.parts, turn - из осей киля
+## в оси судна. Возвращает детали, чьи формы и узлы (мачты, якоря, фонари) надо доделать в главном потоке через _shape.
+func assemble(list: Array, turn: Transform3D) -> Array[Build.Piece]:
+	var later: Array[Build.Piece] = []
+	for q: Build.Piece in list:
+		var p := _join(q.item, (turn * q.xf).orthonormalized(), q.size, q.data)
+		if Rig.soft(p):
+			rig.dirty = true
+		elif Shaped.of(p.data) and not p.data.form in ["mech", "oars"] and not p.fix in ["lamp", "lashed", "sling"]:
+			_shape(p)
+		else:
+			later.append(p)
+	_measure()
+	return later
 
 
 func cut(q: Build.Piece, at: Vector3) -> void:
@@ -1524,16 +1545,16 @@ func save() -> Dictionary:
 
 static func restore(d: Dictionary) -> void:
 	var v := Vehicle.new()
-	G.game.vehicles.add_child(v)
-	v.global_transform = G.arr_xf(d.xf)
-	v.reset_physics_interpolation()
+	v.transform = G.arr_xf(d.xf)
 	v.freeze = true
 	for q: Array in d.parts:
 		if not Items.has(q[0]):
 			continue  # деталь прежней версии, которой в игре больше нет
 		var at := Items.refit(q[0], G.arr_xf(q[1]), G.vec(q[2]))
-		v.attach(q[0], v.global_transform * (at[0] as Transform3D), at[1], q[3])
+		v._shape(v._join(q[0], at[0], at[1], q[3]))
 		v.parts[-1].hp = q[4]
+	G.game.vehicles.add_child(v)
+	v.reset_physics_interpolation()
 	Yard.rearm(v)
 	v._measure()
 	v.water = d.water

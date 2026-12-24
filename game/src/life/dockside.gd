@@ -527,44 +527,38 @@ static func _pose(spot: Dictionary, plan: String) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, float(spot.yaw)), _on_water(G.vec(spot.at), plan))
 
 
-## Большое судно - сотни деталей. Собираем по нескольку десятков за кадр, пока его не видно.
+## Большое судно - сотни деталей: чертёж, корпус и обмер готовит рабочий поток, а в мир оно встаёт уже целым.
 func _lay(plan: String, at: Transform3D, fn: Callable) -> void:
 	var v := Vehicle.new()
 	v.lost = true  # пока не готово, для мира его нет
-	G.game.vehicles.add_child(v)
-	v.visible = false
-	v.set_process(false)
-	v.set_physics_process(false)
 	v.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	v.freeze = true
-	v.global_transform = at
-	_laying = {"v": v, "parts": null, "i": 0, "at": at, "fn": fn, "plan": plan}
+	v.transform = at
+	var q := {"v": v, "later": null, "fn": fn, "plan": plan}
+	_laying = q
+	G.job(func() -> void:
+		var later := v.assemble(Shipwright.parts(plan, 3), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
+		(func() -> void:
+			if not is_same(_laying, q):
+				v.free()  # пока строили, мир уже другой
+			q.later = later).call_deferred(), true)
 
 
 func _build() -> void:
 	if _laying.is_empty():
 		return
 	var q := _laying
-	if not is_instance_valid(q.v):
-		_laying = {}
-		return
-	if q.parts == null:
-		q.parts = Shipwright.parts(q.plan, 3)
+	if q.later == null:
 		return
 	var v: Vehicle = q.v
-	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	var u := Time.get_ticks_usec()
-	while int(q.i) < (q.parts as Array).size() and Time.get_ticks_usec() - u < 2500:
-		var p: Build.Piece = q.parts[q.i]
-		v.attach(p.item, (q.at as Transform3D) * turn * p.xf, p.size, p.data)
-		q.i = int(q.i) + 1
-	if int(q.i) < (q.parts as Array).size():
-		return
+	while not (q.later as Array).is_empty():
+		v._shape((q.later as Array).pop_back())
+		if Time.get_ticks_usec() - u > 1500:
+			return
 	_laying = {}
-	v._measure()
 	v.lost = false
-	v.visible = true
-	v.set_process(true)
+	G.game.vehicles.add_child(v)
 	v.set_meta("plan", q.plan)
 	still(v)
 	(q.fn as Callable).call(v)

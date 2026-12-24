@@ -4,6 +4,7 @@ render_mode unshaded, fog_disabled, cull_back;
 #include "thing.gdshaderinc"
 
 instance uniform vec4 tint : source_color = vec4(1.0);
+instance uniform float lift = 0.0; // мелочь на земле: тень считаем от точки повыше, иначе она слишком низкая, чтобы её бросить
 uniform float plain = 0.0; // 1 - только цвет tint, без рисунка
 uniform float gloss = 1.0; // во сколько раз ярче блик: у зверей, как у людей, он лепной
 
@@ -20,7 +21,7 @@ void vertex() {
 
 void fragment() {
 	if (for_shade(CAMERA_VISIBLE_LAYERS)) {
-		ALBEDO = stamp(tone.w);
+		ALBEDO = stamp(tone.w + lift);
 	} else if (kind == 5.0) {
 		ALBEDO = lin(flame(tone.x));
 	} else {

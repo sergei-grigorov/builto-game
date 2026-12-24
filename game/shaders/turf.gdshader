@@ -18,6 +18,7 @@ varying vec3 dim;
 varying vec3 beam;
 varying vec4 shade; // xy - место на картинке теней, z - туман, w - уровень картинки
 varying vec3 wet; // блик на валике дёрна у ямы
+varying vec3 up_n;
 varying vec3 flat_k; // снег: крутизна, большие пятна, к солнцу или от него
 
 void vertex() {
@@ -26,9 +27,10 @@ void vertex() {
 	float dist = length(look);
 	dye = CUSTOM0.rgb * vec3(1.84, 2.16, 1.90) * (1.0 + (textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5) * vec3(0.62, 0.45, 0.10) + (textureLod(noise_map, place.xz * 0.055 + place.y * 0.035, 3.0).g - 0.5) * vec3(0.36, 0.26, 0.05));
 	float open = COLOR.a > 0.9 ? COLOR.r : 1.0;
+	up_n = NORMAL;
 	dim = fill_at(NORMAL, open);
 	beam = beam_at(NORMAL) * mix(0.5, 1.0, open);
-	wet = COLOR.a > 0.9 ? gleam_at(NORMAL, look / dist, open, 1.6) * COLOR.b : vec3(0.0);
+	wet = COLOR.a > 0.9 ? gleam_at(NORMAL, look / dist, open, 0.35) * COLOR.b : vec3(0.0);
 	float step_m = dot_size(dist, abs(dot(look, NORMAL)) / dist, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y);
 	shade = vec4(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(dist), log2(step_m * (TILE * 1024.0)));
 	flat_k = vec3(min(NORMAL.y * 2.0 - 1.45, 0.0) * 3.0, textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5, dot(NORMAL, sun_dir.xyz) * 3.0 + 0.1);
@@ -44,6 +46,6 @@ void fragment() {
 	}
 	float sun = (shade.w < 3.4 ? sun_soft(shade_map, shade.xy, place.y, 0.1) : sun_at(shade_map, shade.xy, place.y, 0.1));
 	vec3 light = dim + beam * sun;
-	if (amb_light.w > 0.5) light += fires(place);
+	if (amb_light.w > 0.5) light += fires_on(place, up_n, 1.0);
 	ALBEDO = shine_wet(c, light, wet * sun, shade.z);
 }

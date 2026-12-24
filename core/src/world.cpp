@@ -992,7 +992,8 @@ void World::settle(std::int32_t ix, std::int32_t iz, std::int32_t iy0, std::int3
     std::int32_t e = b;
     while (e < b + 24 && point_d(ix, e, iz, &c) > 0 && loose(point_m(ix, e, iz, &c)))
         ++e;
-    const Mat was = point_m(ix, b, iz, &c), m = was == M_TURF ? M_DIRT : was; // упавший дёрн - уже земля
+    const Mat was = point_m(ix, b, iz, &c),
+              m = was == M_TURF ? M_DIRT : was; // упавший дёрн - уже земля
     const std::int32_t run = e - b;
     for (std::int32_t y = a + 1; y < e; ++y) {
         const float inside = fl(a + run - y) + 0.5F;
@@ -1400,7 +1401,8 @@ void blur(std::vector<float>& g) {
 }
 } // namespace
 
-/// Где копали и насыпали: kept - сколько дёрна осталось (край на половине), drop - на сколько земля ушла вниз.
+/// Где копали и насыпали: kept - сколько дёрна осталось (край на половине), drop - на сколько земля
+/// ушла вниз.
 bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                  std::vector<float>& drop) const {
     const std::shared_lock lock(mutex_);
@@ -1425,8 +1427,8 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             const float h = cols[vid(i, j)].height, y = surface_nl(x, z, h + 4);
             const Mat top = point_m(bx + i, near_point(y - 0.15F), bz + j, &cols[vid(i, j)]);
             if (std::fabs(y - h) < 0.12F &&
-                (top == M_TURF || top == gen_.material(x, fl(near_point(y - 0.15F)) * VOX, z,
-                                                       cols[vid(i, j)])))
+                (top == M_TURF ||
+                 top == gen_.material(x, fl(near_point(y - 0.15F)) * VOX, z, cols[vid(i, j)])))
                 continue;
             hit[vid(i, j)] = any = true;
             sunk[vid(i, j)] = h - y;
@@ -1461,8 +1463,8 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             const float fu = clamp01(u - fl(a)), fv = clamp01(v - fl(c));
             float h = 0;
             for (int k = 0; k < 4; ++k)
-                h += cols[vid(a + (k & 1), c + (k >> 1))].height *
-                     ((k & 1) != 0 ? fu : 1 - fu) * ((k >> 1) != 0 ? fv : 1 - fv);
+                h += cols[vid(a + (k & 1), c + (k >> 1))].height * ((k & 1) != 0 ? fu : 1 - fu) *
+                     ((k >> 1) != 0 ? fv : 1 - fv);
             float prev = -1, down = 1.5F;
             for (std::int32_t iy = near_point(h) + 2; fl(iy) * VOX > h - 1.5F; --iy) {
                 float d = 0;
@@ -1477,7 +1479,8 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                 prev = std::min(d, -0.001F);
             }
             drop[lid(i, j)] = down;
-            // У глубокой ямы край там, где земля сорвалась вниз, у мелкого среза - посередине между столбиками.
+            // У глубокой ямы край там, где земля сорвалась вниз, у мелкого среза - посередине между
+            // столбиками.
             const float edge = std::clamp(most * 0.35F, 0.03F, 0.13F);
             kept[lid(i, j)] =
                 most > 0.05F ? clamp01(0.5F + (edge - down) / std::clamp(most * 1.2F, 0.12F, 0.5F))
@@ -1545,7 +1548,8 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
         return lerp(lerp(f[lid(i, j)], f[lid(i + 1, j)], a),
                     lerp(f[lid(i, j + 1)], f[lid(i + 1, j + 1)], a), b);
     };
-    // Сечение валика: полого поднимается из травы (два первых места), круглый бок, низ под козырьком.
+    // Сечение валика: полого поднимается из травы (два первых места), круглый бок, низ под
+    // козырьком.
     constexpr int R = 9;
     constexpr float TURN[R] = {0, 0, 1.75F, 1.25F, 0.80F, 0.35F, -0.15F, -0.70F, -1.35F};
     std::unordered_map<int, std::int32_t> ring; // ребро сетки -> первое кольцо, -1 - валика нет
@@ -1578,9 +1582,7 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
         const auto base = static_cast<std::int32_t>(m.pos.size() / 3);
         for (int k = 0; k < R; ++k) {
             const float cs = std::cos(TURN[k]), sn = std::sin(TURN[k]);
-            const float off = k == 0   ? -back
-                              : k == 1 ? -back * 0.5F
-                                       : cs * wide + 0.02F;
+            const float off = k == 0 ? -back : k == 1 ? -back * 0.5F : cs * wide + 0.02F;
             m.pos.insert(m.pos.end(), {x - x0 + ox * off,
                                        k == 0   ? c.height + inner - 0.03F
                                        : k == 1 ? c.height + inner * 0.5F + 0.008F
@@ -1589,7 +1591,8 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
             const float nx = k < 2 ? -0.06F : cs / std::max(wide, 0.02F),
                         ny = k < 2 ? 1.0F : sn / tall, l = std::sqrt(nx * nx + ny * ny);
             m.nrm.insert(m.nrm.end(), {ox * nx / l, ny / l, oz * nx / l});
-            // Метка валика (последнее - единица), сколько неба видно (под козырьком темно) и где блик.
+            // Метка валика (последнее - единица), сколько неба видно (под козырьком темно) и где
+            // блик.
             const float open = k < R - 3 ? 1.0F : k == R - 3 ? 0.85F : k == R - 2 ? 0.55F : 0.30F;
             m.col.insert(m.col.end(), {open, open, k < 2 ? 0.0F : k == 2 ? 0.35F : 1.0F, 1});
             m.uv.insert(m.uv.end(), {1, 0});
@@ -1605,7 +1608,8 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
                        c = kept[lid(i + 1, j + 1)] > 0.5F, d = kept[lid(i, j + 1)] > 0.5F;
             if (a == b && b == c && c == d)
                 continue;
-            // Рёбра клетки по кругу: верх, право, низ, лево; край входит в одно и выходит из другого.
+            // Рёбра клетки по кругу: верх, право, низ, лево; край входит в одно и выходит из
+            // другого.
             const bool cut[4] = {a != b, b != c, c != d, d != a};
             std::int32_t ends[4];
             int n = 0;
@@ -1620,7 +1624,8 @@ MeshData World::rims(std::int32_t cx, std::int32_t cz) const {
                 if (p < 0 || q < 0)
                     continue;
                 for (int k = 0; k + 1 < R; ++k)
-                    m.idx.insert(m.idx.end(), {p + k, p + k + 1, q + k, q + k, p + k + 1, q + k + 1});
+                    m.idx.insert(m.idx.end(),
+                                 {p + k, p + k + 1, q + k, q + k, p + k + 1, q + k + 1});
             }
         }
     // Все грани наружу: у куска края направление обхода бывает любым.
@@ -1647,7 +1652,7 @@ void World::clods(std::int32_t cx, std::int32_t cz, std::vector<float>& out) con
     if (!touched)
         return;
     const std::uint64_t sd = gen_.seed() + 136;
-    constexpr int N = 40;
+    constexpr int N = 48;
     const float step = CHUNK / static_cast<float>(N);
     for (int i = 0; i < N * N; ++i) {
         const float a = hash01(cx, cz, i * 6, sd), b = hash01(cx, cz, i * 6 + 1, sd);
@@ -1658,18 +1663,21 @@ void World::clods(std::int32_t cx, std::int32_t cz, std::vector<float>& out) con
         const bool soil = m == M_LOOSE, scree = m == M_GRAVEL;
         if (!soil && !scree)
             continue;
-        if (hash01(cx, cz, i * 6 + 2, sd) > (soil ? 0.62F : 0.85F))
+        if (hash01(cx, cz, i * 6 + 2, sd) > (soil ? 0.66F : 0.88F))
             continue;
         const float r = hash01(cx, cz, i * 6 + 3, sd), t = hash01(cx, cz, i * 6 + 4, sd),
                     turn = 6.2831853F * hash01(cx, cz, i * 6 + 5, sd);
-        const float half = soil ? 0.07F + 0.15F * r * r : 0.05F + 0.11F * r * r;
-        // Ближе к поверхности сетки, а не к узлу породы: место между столбиками сглажено.
-        const float h4 = 0.25F * (surface_nl(x + 0.25F, z, y + 1) + surface_nl(x - 0.25F, z, y + 1) +
-                                  surface_nl(x, z + 0.25F, y + 1) + surface_nl(x, z - 0.25F, y + 1));
+        const float half = soil ? 0.055F + 0.11F * r * r : 0.05F + 0.10F * r * r;
+        // Высота между столбиками породы - плавная, как у самой сетки.
+        const float u = x / VOX, v = z / VOX, u0 = std::floor(u), v0 = std::floor(v);
+        float h4 = 0;
+        for (int k = 0; k < 4; ++k)
+            h4 += surface_nl((u0 + fl(k & 1)) * VOX, (v0 + fl(k >> 1)) * VOX, y + 0.8F) *
+                  ((k & 1) != 0 ? u - u0 : 1 - u + u0) * ((k >> 1) != 0 ? v - v0 : 1 - v + v0);
         const float cs = std::cos(turn), sn = std::sin(turn);
         const float w = half * (0.78F + 0.25F * t), h = half * (0.72F + 0.25F * t);
         const float g = 0.88F + 0.24F * t;
-        const Rgb c = soil ? Rgb{0.80F * g, 0.54F * g, 0.36F * g} : Rgb{0.98F * g, 0.96F * g, g};
+        const Rgb c = soil ? Rgb{1.02F * g, 0.71F * g, 0.49F * g} : Rgb{0.98F * g, 0.96F * g, g};
         out.insert(out.end(), {cs * half, 0, sn * w, x, 0, h, 0, h4 + h * 0.10F, -sn * half, 0,
                                cs * w, z, c.r, c.g, c.b, 1});
     }

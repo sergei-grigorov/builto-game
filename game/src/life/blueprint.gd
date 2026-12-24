@@ -429,7 +429,7 @@ static func market() -> Array:
 			for z: float in [-0.75, 0.75]:
 				var h := 2.3 if z > 0.0 else 1.95
 				out.append(["stick", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(x + a, h * 0.5 - 0.15, z)), Vector3(h + 0.3, 0.10, 0.10), {}])
-		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.23), Vector3(x, 2.16, 0)), Vector3(2.2, 0.05, 1.9), {"paint": ["b5463a", "e8dcc0", "3f6f8f"][i]}])
+		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.23), Vector3(x, 2.16, 0)), Vector3(2.2, 0.05, 1.9), {"paint": ["c94f3a", "e0a93c", "4f8f8a"][i], "awn": [0, 2, 1][i]}])
 		out.append(_p("table", Vector3(x, 0.38, -0.35), Vector3(1.3, 0.76, 0.8)))
 		out.append(_p("barrel" if i != 1 else "chest", Vector3(x + 0.5, 0.45 if i != 1 else 0.33, 0.55), Vector3(0.66, 0.9, 0.66) if i != 1 else Vector3(0.92, 0.66, 0.54)))
 	return out

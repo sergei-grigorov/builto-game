@@ -99,6 +99,8 @@ void fragment() {
 		c = lin(c);
 		// Днём вода берёт краску общего света: на закате теплеет, в пасмурный день сереет. Ночь уже учтена в самих красках.
 		c *= mix((sun_light.rgb + amb_light.rgb) / vec3(1.03, 1.0, 0.96), vec3(1.0), sea.z);
+		float gold = (1.0 - st(0.18, 0.42, sun_dir.y)) * (1.0 - sea.z);
+		c = mix(c, vec3(1.0, 0.49, 0.46) * dot(c, vec3(0.45, 0.90, 0.45)) * 0.66, gold * 0.80); // закат: та же волна, но сиреневая с медью
 		// Небо отражается под острым углом.
 		float fr = clamp(1.0 + v.y, 0.0, 1.0);
 		fr *= fr;
@@ -109,7 +111,7 @@ void fragment() {
 		// Дорожка солнца на закате.
 		if (sun_dir.y < 0.74) {
 			float low = (1.0 - st(0.28, 0.75, sun_dir.y)) * sun_dir.w;
-			float gl = clamp((dot(v.xz, sun_dir.xz) - 0.86 * length(sun_dir.xz)) * 9.0, 0.0, 1.0) * st(0.36, 0.68, slow.r) * low;
+			float gl = clamp((dot(v.xz, sun_dir.xz) - 0.86 * length(sun_dir.xz)) * 9.0, 0.0, 1.0) * st(0.36, 0.72, slow.r) * low;
 			c = mix(c, vec3(1.0, 0.86, 0.55), gl * 0.75);
 		}
 		if (near_tile > 0.1 && shore < 2.2) {

@@ -170,8 +170,8 @@ void fragment() {
 		float ao = mix(0.72, 1.0, st(0.0, 0.8, low));
 		light = fill_at(out_n, ao);
 		lit = beam_at(out_n) * mix(0.6, 1.0, ao);
-		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), ao, 1.5) * sun * puff;
+		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), ao, 0.30) * sun * puff;
 	}
-	if (amb_light.w > 0.5) light += fires(place);
+	if (amb_light.w > 0.5) light += fires_on(place, out_n, 1.0);
 	ALBEDO = shine_wet(c, light + lit * sun, wet, shade.z) + emit;
 }

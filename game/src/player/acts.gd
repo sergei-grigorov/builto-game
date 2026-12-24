@@ -1174,7 +1174,7 @@ func _spill(at: Vector3) -> void:
 func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
 	var k := hand_kind()
 	var hard := BuiltoWorld.material_hardness(m)
-	if Ores.is_ore(m):
+	if Ores.is_ore(m) or hard > 0.3:  # кусок у края жилы торчит уже из камня
 		var q := Ores.aimed(G.world, at)
 		if not q.is_empty():
 			label = Lang.t("%s в породе%s") % [Ores.KIND[q.m][3], Lang.t(", крупный кусок") if float(q.s) > 0.35 else ""]

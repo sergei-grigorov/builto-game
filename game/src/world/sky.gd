@@ -319,8 +319,8 @@ func _apply() -> void:
 	shade += Vector3.ONE * _flash * 0.8
 	var cam_low := 0.0
 	var hor := Color("dcebef").lerp(Color("ffd08a"), low * 0.9).lerp(Color("b9c6d0"), over * 0.85).lerp(Color("3d4d86"), night)
-	var mid := Color("a9d2ea").lerp(Color("f2b48e"), low * 0.55).lerp(Color("9fb0bd"), over * 0.85).lerp(Color("22305f"), night)
-	var zen := Color("4f9bd6").lerp(Color("6f9ad0"), low * 0.6).lerp(Color("7f92a2"), over * 0.85).lerp(Color("101a40"), night)
+	var mid := Color("a9d2ea").lerp(Color("deb09a"), low * 0.85).lerp(Color("9fb0bd"), over * 0.85).lerp(Color("22305f"), night)
+	var zen := Color("4f9bd6").lerp(Color("a488bc"), low * 0.90).lerp(Color("7f92a2"), over * 0.85).lerp(Color("101a40"), night)
 	var fog_c := hor.lerp(mid, 0.50)
 	var begin := lerpf(46.0, 3.0, fog)
 	var end := lerpf([330.0, 460.0, 620.0][clampi(G.opt.get("quality", 1), 0, 2)], 80.0, fog)
@@ -371,6 +371,7 @@ func _apply() -> void:
 	var au := autumn()
 	RenderingServer.global_shader_parameter_set("season_a", Vector4(0.80, 0.42, 0.14, au))
 	RenderingServer.global_shader_parameter_set("season_b", Vector4(snow_cover, bare(), wind, night))
+	Fx.light(1.0 - night)
 	RenderingServer.global_shader_parameter_set("sun_dir", Vector4(dir.x, dir.y, dir.z, (1.0 - over) * (0.35 if moon else 1.0)))
 	RenderingServer.global_shader_parameter_set("sky_low", hor.lerp(mid, 0.4))
 	var gr: float = [0.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] * Options.grass_fit

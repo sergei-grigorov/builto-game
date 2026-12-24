@@ -49,6 +49,23 @@ static func burst(p: Vector3, c: Color, n := 10, power := 2.0, size := 0.05, glo
 	G.tree.create_timer(1.6).timeout.connect(q.queue_free)
 
 
+static var _puffs: Dictionary = {}  # клубы и их дневной цвет
+static var _day := 1.0
+
+
+## Клубы рисуются без света движка: ночью темнеют вместе с миром. k - 1 днём, 0 ночью.
+static func light(k: float) -> void:
+	if absf(k - _day) < 0.02:
+		return
+	_day = k
+	for m: StandardMaterial3D in _puffs:
+		m.albedo_color = _dim(_puffs[m])
+
+
+static func _dim(c: Color) -> Color:
+	return c * Color(lerpf(0.26, 1.0, _day), lerpf(0.30, 1.0, _day), lerpf(0.42, 1.0, _day))
+
+
 ## Мультяшный клуб: круглая картинка со светлым верхом, всегда лицом к игроку.
 static func puff(c: Color) -> StandardMaterial3D:
 	var k := "p" + c.to_html()
@@ -57,15 +74,19 @@ static func puff(c: Color) -> StandardMaterial3D:
 		for y in 64:
 			for x in 64:
 				var p := Vector2(x - 31.5, y - 31.5) / 31.5
-				var bump := 0.86 + 0.07 * sin(atan2(p.y, p.x) * 5.0 + 0.6)
-				var a := clampf((bump - p.length()) * 9.0, 0.0, 1.0)
-				var lit := 1.0 if (p - Vector2(-0.16, -0.20)).length() < 0.60 else 0.84
-				im.set_pixel(x, y, Color(lit, lit, lit, a))
+				# Пластилиновый комок: круглый, со светом сверху слева и мягкой тенью снизу.
+				var r2 := p.length_squared() / 0.81
+				var a := clampf((0.9 - p.length()) * 14.0, 0.0, 1.0)
+				var n := Vector3(p.x / 0.9, -p.y / 0.9, sqrt(maxf(1.0 - r2, 0.0)))
+				var lit := smoothstep(-0.35, 1.0, n.dot(Vector3(-0.42, 0.72, 0.55)))
+				lit = lerpf(0.66, 1.0, lit) + 0.10 * pow(maxf(n.dot(Vector3(-0.30, 0.52, 0.80)), 0.0), 14.0)
+				im.set_pixel(x, y, Color(minf(lit, 1.0), minf(lit, 1.0), minf(lit * 1.01, 1.0), a))
 		im.generate_mipmaps()
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.albedo_texture = ImageTexture.create_from_image(im)
-		m.albedo_color = c
+		_puffs[m] = c
+		m.albedo_color = _dim(c)
 		m.vertex_color_use_as_albedo = true
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -76,8 +97,8 @@ static func puff(c: Color) -> StandardMaterial3D:
 
 static func _fade(top: float) -> Gradient:
 	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.12, 0.55, 1.0])
-	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, top), Color(1, 1, 1, top * 0.8), Color(1, 1, 1, 0)])
+	g.offsets = PackedFloat32Array([0.0, 0.06, 0.9, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, top), Color(1, 1, 1, top), Color(1, 1, 1, top * 0.6)])
 	return g
 
 
@@ -105,9 +126,7 @@ static func dust(p: Vector3, size := 1.0, c := Color("b9a68a")) -> void:
 	q.scale_amount_curve = cv
 	q.scale_amount_min = 0.7 * size
 	q.scale_amount_max = 1.3 * size
-	q.color_ramp = _fade(0.85)
-	q.angle_min = 0.0
-	q.angle_max = 360.0
+	q.color_ramp = _fade(1.0)
 	var m := QuadMesh.new()
 	m.size = Vector2(0.62, 0.62)
 	m.material = puff(c)
@@ -127,8 +146,8 @@ static func splash(p: Vector3, size := 1.0) -> void:
 ## Постоянный дым над огнём.
 static func smoke(parent: Node3D, at: Vector3) -> CPUParticles3D:
 	var q := CPUParticles3D.new()
-	q.amount = 12
-	q.lifetime = 3.2
+	q.amount = 16
+	q.lifetime = 4.8
 	q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	q.emission_sphere_radius = 0.10
 	q.direction = Vector3.UP
@@ -137,16 +156,17 @@ static func smoke(parent: Node3D, at: Vector3) -> CPUParticles3D:
 	q.initial_velocity_max = 1.1
 	q.gravity = Vector3(0.12, 0.10, 0.05)
 	var cv := Curve.new()
-	cv.add_point(Vector2(0, 0.25))
-	cv.add_point(Vector2(0.55, 1.0))
+	cv.add_point(Vector2(0, 0.30))
+	cv.add_point(Vector2(0.5, 1.0))
+	cv.add_point(Vector2(0.9, 0.72))
 	cv.add_point(Vector2(1, 0.0))
 	q.scale_amount_curve = cv
-	q.color_ramp = _fade(0.55)
-	q.angle_min = 0.0
-	q.angle_max = 360.0
+	q.scale_amount_min = 0.75
+	q.scale_amount_max = 1.25
+	q.color_ramp = _fade(1.0)
 	var m := QuadMesh.new()
-	m.size = Vector2(0.50, 0.50)
-	m.material = puff(Color("d9d6d2"))
+	m.size = Vector2(0.86, 0.86)
+	m.material = puff(Color("f1f0ee"))
 	q.mesh = m
 	q.position = at
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

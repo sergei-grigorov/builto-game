@@ -3,7 +3,7 @@ extends RefCounted
 ## s - за делами, вечером и ночью, d - своё тело.
 
 
-const ALL: Array[String] = ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "guard", "captain"]
+const ALL: Array[String] = ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "guard", "captain", "boy", "girl"]
 const BEASTS: Array = [["horse", Vector3(-2.75, 0, 1.55), 0.75, -0.35], ["cow", Vector3(1.95, 0, 1.35), -0.70, 0.35], ["sheep", Vector3(-0.35, 0, 0.55), 0.35, -0.15], ["sheep", Vector3(-1.45, 0, -0.55), 1.25, 0.0], ["boar", Vector3(1.10, 0, -0.95), -0.65, 0.3], ["dog", Vector3(-0.35, 0, -1.40), 0.45, 0.0], ["chicken", Vector3(2.55, 0, -1.25), 0.9, 0.0], ["chicken", Vector3(-2.35, 0, -1.55), -0.7, 0.0], ["chicken", Vector3(2.05, 0, -1.95), 0.3, 0.0], ["deer", Vector3(12.9, 0, 0.95), 0.75, -0.45], ["bear", Vector3(16.75, 0, 1.15), -0.45, 0.2], ["wolf", Vector3(14.55, 0, -0.25), 0.35, -0.25], ["rabbit", Vector3(15.75, 0, -1.55), -0.35, 0.0], ["rabbit", Vector3(13.65, 0, -1.65), 0.8, 0.0], ["fox", Vector3(17.2, 0, -0.9), -0.5, 0.0]]
 
 
@@ -87,7 +87,7 @@ func run(t: Node, seed_v: int) -> void:
 			cam.make_current()
 			await t.sec(0.6)
 			await t.shot(name)
-		var cast := [["man2", "efe4cf", "35557f", "5b3a25", "f0b98d"], ["woman0", "4f8f8a", "4f8f8a", "a35a2c", "f4c6a0"], ["smith", "b9835a", "4a4038", "2f2622", "e2a273"], ["woman1", "d9a24a", "b5583f", "8e8b88", "f0b98d"], ["sailor", "c94f3a", "35557f", "2f2622", "c98457"], ["guard", "35557f", "5c4a3c", "a35a2c", "f0b98d"], ["captain", "a63f35", "e9dcc2", "8e8b88", "e2a273"], ["man0", "c94f3a", "4a4038", "5b3a25", "f0b98d"], ["man1", "4f8f8a", "35557f", "c9a05a", "f4c6a0"]]
+		var cast := [["man2", "efe4cf", "35557f", "5b3a25", "f0b98d"], ["woman0", "4f8f8a", "4f8f8a", "a35a2c", "f4c6a0"], ["smith", "b9835a", "4a4038", "2f2622", "e2a273"], ["woman1", "d9a24a", "b5583f", "8e8b88", "f0b98d"], ["sailor", "c94f3a", "35557f", "2f2622", "c98457"], ["guard", "35557f", "5c4a3c", "a35a2c", "f0b98d"], ["captain", "a63f35", "e9dcc2", "8e8b88", "e2a273"], ["man0", "c94f3a", "4a4038", "5b3a25", "f0b98d"], ["man1", "4f8f8a", "35557f", "c9a05a", "f4c6a0"], ["boy", "d9a441", "6b7f4a", "c9a05a", "f4c6a0"], ["girl", "c96a7a", "c96a7a", "5b3a25", "e2a273"]]
 		var K := 1.10
 		if only.contains("p"):
 			for i in cast.size():
@@ -96,7 +96,9 @@ func run(t: Node, seed_v: int) -> void:
 				var tone := Color(q[4]).srgb_to_linear() / Color("f4c6a0").srgb_to_linear()
 				tone.a = 1.0
 				l.mi.set_instance_shader_parameter("skin", tone.linear_to_srgb())
-			for q: Array in [["a", Vector3(-1.55, 1.05, -4.0), Vector3(-1.55, 0.78, 0), 40.0], ["b", Vector3(1.95, 1.05, -4.0), Vector3(1.95, 0.78, 0), 40.0], ["c", Vector3(-2.0, 1.45, -1.6), Vector3(-2.0, 1.28, 0), 42.0], ["e", Vector3(1.0, 1.45, -1.6), Vector3(1.0, 1.28, 0), 42.0], ["d", Vector3(-3.2, 1.0, 3.6), Vector3(-0.6, 0.78, 0), 44.0]]:
+				if i > 8:
+					l.scale *= 0.67
+			for q: Array in [["a", Vector3(-1.55, 1.05, -4.0), Vector3(-1.55, 0.78, 0), 40.0], ["b", Vector3(1.95, 1.05, -4.0), Vector3(1.95, 0.78, 0), 40.0], ["c", Vector3(-2.0, 1.45, -1.6), Vector3(-2.0, 1.28, 0), 42.0], ["e", Vector3(1.0, 1.45, -1.6), Vector3(1.0, 1.28, 0), 42.0], ["k", Vector3(4.2, 0.95, -2.6), Vector3(4.2, 0.60, 0), 42.0], ["d", Vector3(-3.2, 1.0, 3.6), Vector3(-0.6, 0.78, 0), 44.0]]:
 				await film.call(q[1] * K, q[2] * K, q[3], "fr_" + str(q[0]))
 			clean.call()
 		if only.contains("b"):

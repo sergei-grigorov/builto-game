@@ -4,7 +4,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, cull_back;
 #include "toon.gdshaderinc"
 
-const float GLOSS = 7.7; // блик лепных фигур - как у набора-образца: 0,10 против 0,235 у рассеянного света, то есть 0,43 от солнца
+const float GLOSS = 1.0; // блик лепных фигур
 
 uniform float pace = 7.2; // радиан в секунду: шаг в шаг со скоростью
 instance uniform vec4 skin : source_color = vec4(1.0);
@@ -30,7 +30,7 @@ void vertex() {
 	vec3 world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 light = fill_at(world_n, COLOR.a) + beam_at(world_n);
-	if (amb_light.w > 0.5) light += fires(w + world_n * 0.35);
+	if (amb_light.w > 0.5) light += fires_on(w, world_n, COLOR.a);
 	paint = film(lin(COLOR.rgb) * dye * light + gleam_at(world_n, normalize(CAMERA_POSITION_WORLD - w), COLOR.a, GLOSS));
 	far = vec2(fog_at(distance(w, CAMERA_POSITION_WORLD)), w.y);
 }

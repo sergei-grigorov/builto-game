@@ -26,6 +26,11 @@ class Piece:
 	var v: Vehicle = null  # судно, к которому прикручена
 	var view: RefCounted = null  # готовая сетка детали своей формы (Shaped)
 	var away: RefCounted = null  # она же издали, попроще
+	var looks: Dictionary = {}  # готовый вид для MultiMesh: подробность -> [[модель, числа]]
+	var looks_xf: Transform3D
+	var looks_size: Vector3
+	var looks_mesh := ""
+	var looks_paint := ""
 
 
 var parts: Dictionary = {}  # id -> Piece
@@ -38,6 +43,7 @@ var _doom: Dictionary = {}  # id -> секунды до падения
 var _push: Dictionary = {}
 var _tick := 0.0
 var _rtick := 0.0
+var _slow: Dictionary = {}  # участок, который перерисовывается порциями
 var _creak := 0.0
 var _under := -1
 var rig := Rig.new()
@@ -296,13 +302,29 @@ const PATCH: Dictionary = {"thatch": ["p_shake", 1.72, 0.84], "shingle": ["p_sha
 ## Чем деталь одета вблизи: кровля - пухлыми дощечками ряд за рядом вниз по скату, широкий каменный цоколь - валунами по краю.
 ## Это только вид: деталь остаётся одна. Возвращает [сетка, места] или пусто.
 static func coat(p: Piece) -> Array:
-	var b := p.xf.basis
-	var s := p.size
+	return clad(p.item, p.xf, p.size, p.data)
+
+
+## Какой сеткой одеть деталь отсюда: вблизи каждая дощечка и камень пухлые, дальше те же гранёные, совсем вдали - рядами.
+static func wear(kind: String, full: bool, lod: int) -> String:
+	if full:
+		return "" if kind == "p_cobble" and lod > 1 or not G.has_mesh(kind) and not G.has_mesh(kind + "0") else kind
+	if not PEEL.has(kind) or kind == "p_curb" and lod > 2:
+		return ""
+	var m := kind + ("_r" if lod > 2 else "_l")
+	return m if G.has_mesh(m) else ""
+
+
+const PEEL: Array[String] = ["p_shake", "p_shake_brown", "p_tile", "p_curb"]
+
+
+static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) -> Array:
+	var b := xf.basis
 	var out: Array[Transform3D] = []
-	if PATCH.has(p.item):
+	if PATCH.has(item):
 		if s.x * s.z < 0.45 or s.y > 0.4:
 			return []
-		var q: Array = PATCH[p.item]
+		var q: Array = PATCH[item]
 		var up := b.y if b.y.y >= 0.0 else -b.y
 		var by_x := absf(b.x.y) > absf(b.z.y)
 		var down := b.x if by_x else b.z
@@ -316,27 +338,31 @@ static func coat(p: Piece) -> Array:
 		var f := Basis(side * (wide / nx / float(q[1])), up, down * (run / nz / float(q[2])))
 		for i in nx:
 			for j in nz:
-				out.append(Transform3D(f, p.xf.origin + side * ((i + 0.5) / nx - 0.5) * wide + down * ((j + 0.5) / nz - 0.5) * run + up * s.y * 0.5))
+				out.append(Transform3D(f, xf.origin + side * ((i + 0.5) / nx - 0.5) * wide + down * ((j + 0.5) / nz - 0.5) * run + up * s.y * 0.5))
 		return [q[0], out]
-	if p.item == "ashlar" and s.x > 1.4 and s.z > 1.4 and s.y < 0.36 and b.y.y > 0.95:
+	if item == "sailcloth" and data.has("awn"):
+		# Навес лавки: полосы с фестонами по нижнему краю. down - куда он наклонён.
+		var low := b.z if b.z.y < 0.0 else -b.z
+		return ["p_awn%d" % int(data.awn), [Transform3D(Basis(b.y.cross(low) * (s.x / 2.2), b.y, low * (s.z / 1.9)), xf.origin + b.y * s.y * 0.5)]]
+	if item == "ashlar" and s.x > 1.4 and s.z > 1.4 and s.y < 0.36 and b.y.y > 0.95:
 		# Мостовая и причал: булыжник поштучно.
 		var mx := maxi(1, roundi(s.x / 1.8))
 		var mz := maxi(1, roundi(s.z / 1.8))
 		for i in mx:
 			for j in mz:
-				out.append(Transform3D(Basis(b.x * (s.x / mx / 1.8), b.y, b.z * (s.z / mz / 1.8)), p.xf.origin + b.x * ((i + 0.5) / mx - 0.5) * s.x + b.z * ((j + 0.5) / mz - 0.5) * s.z + b.y * s.y * 0.5))
+				out.append(Transform3D(Basis(b.x * (s.x / mx / 1.8), b.y, b.z * (s.z / mz / 1.8)), xf.origin + b.x * ((i + 0.5) / mx - 0.5) * s.x + b.z * ((j + 0.5) / mz - 0.5) * s.z + b.y * s.y * 0.5))
 		return ["p_cobble", out]
-	if p.item == "ashlar" and s.z < 0.75 and s.x > 0.24 and s.y > 0.24 and b.y.y > 0.95:
+	if item == "ashlar" and s.z < 0.75 and s.x > 0.24 and s.y > 0.24 and b.y.y > 0.95:
 		# Стена из тёсаного камня: пухлые камни рядами с уличной стороны, а где она, неизвестно - с обеих.
-		var side := float(p.data.get("out", 0.0))
+		var side := float(data.get("out", 0.0))
 		var ry := maxi(1, roundi(s.y / 0.35))
 		var rx := maxi(1, roundi(s.x / 1.2))
 		for e: float in [side] if side != 0.0 else [-1.0, 1.0]:
 			for j in ry:
 				for i in rx:
-					out.append(Transform3D(Basis(b.x * e * (s.x / rx / 1.2), b.y * (s.y / ry / 0.35), b.z * e), p.xf.origin + b.x * ((i + 0.5) / rx - 0.5) * s.x + b.y * ((j + 0.5) / ry - 0.5) * s.y + b.z * e * s.z * 0.5))
+					out.append(Transform3D(Basis(b.x * e * (s.x / rx / 1.2), b.y * (s.y / ry / 0.35), b.z * e), xf.origin + b.x * ((i + 0.5) / rx - 0.5) * s.x + b.y * ((j + 0.5) / ry - 0.5) * s.y + b.z * e * s.z * 0.5))
 		return ["p_course", out]
-	if p.item in ["block", "ashlar"] and s.x > 1.4 and s.z > 1.4 and b.y.y > 0.95:
+	if item in ["block", "ashlar"] and s.x > 1.4 and s.z > 1.4 and b.y.y > 0.95:
 		var rows := clampi(ceili((s.y - 0.55) / 0.4), 1, 3)  # низ всё равно в земле
 		for e in 4:
 			var along := b.x if e % 2 == 0 else b.z
@@ -346,90 +372,140 @@ static func coat(p: Piece) -> Array:
 			var n := maxi(1, roundi(l / 1.44))
 			for r in rows:
 				for i in n:
-					out.append(Transform3D(Basis(p.xf.basis.y.cross(face) * (l / n / 1.44), b.y, face), p.xf.origin + along * ((i + 0.5) / n - 0.5) * l + face * half + b.y * (s.y * 0.5 + 0.03 - r * 0.40)))
+					out.append(Transform3D(Basis(b.y.cross(face) * (l / n / 1.44), b.y, face), xf.origin + along * ((i + 0.5) / n - 0.5) * l + face * half + b.y * (s.y * 0.5 + 0.03 - r * 0.40)))
 		return ["p_curb", out]
 	return []
 
 
+## Перерисовать участок. Детали помнят свой готовый вид (Piece.looks), поэтому второй раз участок просто склеивается.
 func _redraw(k: Vector3i) -> void:
+	var j := _begin(k)
+	_gather(j, INF)
+	_finish(j)
+
+
+func _begin(k: Vector3i) -> Dictionary:
 	var r: Dictionary = _regions[k]
 	r.dirty = false
-	var groups := {}
-	var tints := {}
 	var painted := false
-	var hewn := {}
-	var forms := {}
 	for id: int in r.ids:
-		var p: Piece = parts[id]
+		if (parts[id] as Piece).data.has("paint"):
+			painted = true
+			break
+	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
+
+
+## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
+func _gather(j: Dictionary, until: float) -> bool:
+	var groups: Dictionary = j.groups
+	var ids: Array = j.ids
+	var painted: bool = j.painted
+	var kind := int(j.lod) * 4 + (2 if j.clad else 0) + (1 if painted else 0)
+	var i: int = j.i
+	while i < ids.size():
+		if i % 16 == 15 and Time.get_ticks_usec() > until:
+			break
+		var p: Piece = parts.get(ids[i])
+		i += 1
+		if p == null:
+			continue
+		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != str(p.data.get("paint", "")):
+			p.looks.clear()
+			p.looks_xf = p.xf
+			p.looks_size = p.size
+			p.looks_mesh = p.mesh
+			p.looks_paint = str(p.data.get("paint", ""))
 		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"]:
 			continue
 		if Shaped.of(p.data):
 			var g := int(p.data.get("keel", p.data.get("rid", 0)))
-			if not forms.has(g):
-				forms[g] = []
-			forms[g].append(p)
+			if not j.forms.has(g):
+				j.forms[g] = []
+			j.forms[g].append(p)
 			continue
 		if Notch.of(p.data):
-			hewn[id] = p
+			j.hewn[p.id] = p
 			continue
-		var m := p.mesh
-		if r.lod > 1 or r.lod == 1 and p.stuff != "wood" and p.stuff != "thatch":
-			m = far_mesh(p.item, m)
-		if p.data.get("full", false) and p.item == "trough":
-			m = "f_trough_full"
-		if not groups.has(m):
-			groups[m] = []
-			tints[m] = PackedColorArray()
-		groups[m].append(visual_xf(p))
-		painted = painted or p.data.has("paint")
-		tints[m].append(Paint.tint(p, m))
-		if r.get("clad", true):
-			var skin := Build.coat(p)
-			if not skin.is_empty() and (r.lod < 2 or skin[0] != "p_cobble"):
-				var n := 0
-				for x: Transform3D in skin[1]:
-					var sm: String = skin[0] if not skin[0] in ["p_curb", "p_course"] else "%s%d" % [skin[0], n % 2]
-					n += 1
-					if not groups.has(sm):
-						groups[sm] = []
-						tints[sm] = PackedColorArray()
-					groups[sm].append(x)
-					tints[sm].append(Paint.tint(p, sm))
-		if r.lod < 3:
-			# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше.
-			var far := "~" + far_mesh(p.item, p.mesh)
-			if not groups.has(far):
-				groups[far] = []
-			groups[far].append(visual_xf(p))
-	r.hewn = Build.show_hewn(self, r.get("hewn", {}), hewn)
-	r.forms = Shaped.show(self, r.get("forms", {}), forms)
+		var look: Array = p.looks.get(kind, [])
+		if look.is_empty():
+			look = _look(p, j.lod, j.clad, painted)
+			p.looks[kind] = look
+		for q: Array in look:
+			if groups.has(q[0]):
+				groups[q[0]].append_array(q[1])  # без приведения типа: оно дописывало бы в копию
+			else:
+				groups[q[0]] = (q[1] as PackedFloat32Array).duplicate()
+	j.i = i
+	return i >= ids.size()
+
+
+## Из каких моделей складывается вид детали: [имя, числа для MultiMesh]. С «~» - то, что рисует только тень.
+func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
+	var out := []
+	var m := p.mesh
+	if lod > 1 or lod == 1 and p.stuff != "wood" and p.stuff != "thatch":
+		m = far_mesh(p.item, m)
+	if p.data.get("full", false) and p.item == "trough":
+		m = "f_trough_full"
+	out.append([m, _pack([visual_xf(p)], painted, Paint.tint(p, m) if painted else Color.WHITE)])
+	var skin := Build.coat(p)
+	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
+	if sm in ["p_curb", "p_course"]:
+		for e in 2:
+			var half: Array = []
+			for n in range(e, (skin[1] as Array).size(), 2):
+				half.append(skin[1][n])
+			if not half.is_empty():
+				out.append(["%s%d" % [sm, e], _pack(half, painted, Paint.tint(p, "%s%d" % [sm, e]) if painted else Color.WHITE)])
+	elif sm != "":
+		out.append([sm, _pack(skin[1], painted, Paint.tint(p, sm) if painted else Color.WHITE)])
+	if lod < 3:
+		# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше.
+		out.append(["~" + far_mesh(p.item, p.mesh), _pack([visual_xf(p)], false, Color.WHITE)])
+	return out
+
+
+static func _pack(list: Array, tinted: bool, c: Color) -> PackedFloat32Array:
+	var f := PackedFloat32Array()
+	for t: Transform3D in list:
+		var b := t.basis
+		var o := t.origin
+		f.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z])
+		if tinted:
+			f.append_array([c.r, c.g, c.b, c.a])
+	return f
+
+
+func _finish(j: Dictionary) -> void:
+	var r: Dictionary = _regions[j.k]
+	var groups: Dictionary = j.groups
+	r.hewn = Build.show_hewn(self, r.get("hewn", {}), j.hewn)
+	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
 	for m: String in r.mm.keys():
 		if not groups.has(m):
 			r.mm[m].queue_free()
 			r.mm.erase(m)
 	for m: String in groups:
+		var shade := m.begins_with("~")
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
 			n = MultiMeshInstance3D.new()
-			n.material_override = G.mat("multi:built" if not m.begins_with("~") else "multi:plain")
+			n.material_override = G.mat("multi:built" if not shade else "multi:plain")
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = painted and not m.begins_with("~")
+			mm.use_colors = j.painted and not shade
 			mm.mesh = G.mesh(m.trim_prefix("~"))
 			n.multimesh = mm
 			add_child(n)
 			r.mm[m] = n
-		Shade.cast(n, m.begins_with("~"), m.begins_with("~"))
-		var list: Array = groups[m]
-		if painted and not m.begins_with("~") and not n.multimesh.use_colors:
+			Shade.cast(n, shade, shade)
+		var tinted: bool = j.painted and not shade
+		if n.multimesh.use_colors != tinted:
 			n.multimesh.instance_count = 0
-			n.multimesh.use_colors = true
-		n.multimesh.instance_count = list.size()
-		for i in list.size():
-			n.multimesh.set_instance_transform(i, list[i])
-		if n.multimesh.use_colors:
-			for i in list.size():
-				n.multimesh.set_instance_color(i, tints[m][i])
+			n.multimesh.use_colors = tinted
+		var f: PackedFloat32Array = groups[m]
+		n.multimesh.instance_count = f.size() / (16 if tinted else 12)
+		n.multimesh.buffer = f
 
 
 ## Рубленые детали рисуются каждая своей сеткой. was - прежние узлы: номер -> [узел, метка состояния].
@@ -972,17 +1048,28 @@ func _process(dt: float) -> void:
 					r.dirty = true
 					r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
-	var turn := 1
+	var turn := _slow.is_empty()
 	for k: Vector3i in _regions:
 		var r: Dictionary = _regions[k]
 		if not r.live or not r.dirty:
 			continue
 		if r.get("calm", false):
-			if turn == 0:
-				continue
-			turn -= 1
+			if turn:
+				turn = false
+				r.calm = false
+				_slow = _begin(k)
+			continue
+		if not _slow.is_empty() and _slow.k == k:
+			_slow = {}
 		r.calm = false
 		_redraw(k)
+	if not _slow.is_empty():
+		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
+			_slow = {}
+		elif _gather(_slow, Time.get_ticks_usec() + 1500):
+			var j := _slow
+			_slow = {}
+			_finish(j)
 
 
 func _solve() -> void:

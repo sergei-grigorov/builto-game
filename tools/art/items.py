@@ -1386,6 +1386,62 @@ def coat(cols, pitch, step, thick, kind, seed, across=4, rows=2):
     return m
 
 
+def coat_low(cols, pitch, step, thick, seed, across=4, rows=2, whole=False):
+    """Тот же лоскут кровли для дали: у дощечки только верх и торец, а при whole весь ряд - одна доска."""
+    m = Soft(seed)
+    g = m.rng
+    W, D = pitch * across, step * rows
+    for r in range(rows):
+        cut = [-W / 2, W / 2] if whole else [-W / 2 + pitch * i for i in range(across + 1)] if r % 2 == 0 else [-W / 2] + [-W / 2 + pitch * (i + 0.5) for i in range(across)] + [W / 2]
+        z0, z1 = -D / 2 + r * step - 0.01, -D / 2 + (r + 1) * step + 0.07
+        for x0, x1 in zip(cut[:-1], cut[1:]):
+            up, e = g.uniform(-0.006, 0.010), 0 if whole else 0.012
+            a, b = x0 + e, x1 - e
+            V = [[a, up - 0.03 + thick, z0], [b, up - 0.03 + thick, z0], [b, up + 0.03 + thick, z1], [a, up + 0.03 + thick, z1], [a, up + 0.03 + thick, z1], [b, up + 0.03 + thick, z1], [b, -0.02, z1 + 0.01], [a, -0.02, z1 + 0.01]]
+            k = 0.0 if whole else 0.22
+            N = np.array([[-k, 1, 0], [k, 1, 0], [k, 1, 0.25], [-k, 1, 0.25], [-k, 0.35, 1], [k, 0.35, 1], [k, -0.1, 1], [-k, -0.1, 1]], float)
+            c = hx(cols[int(g.integers(len(cols)))]) * g.uniform(0.92, 1.08)
+            m.add(V, [[0, 2, 1], [0, 3, 2], [4, 6, 5], [4, 7, 6]], np.vstack([np.tile(c, (6, 1)), np.tile(c * 0.72, (2, 1))]), N, kind=0)
+    m.open = 0.9
+    return m
+
+
+def awning(cols):
+    """Полосатый навес набора, 2,2 на 1,9 м: полосы вниз по скату +z чуть провисают, по краю - фестоны."""
+    m = Kit(3)
+    n, W, D = 8, 2.2, 1.9
+    w = W / n
+    for i in range(n):
+        a, b, c = -W / 2 + i * w, -W / 2 + (i + 1) * w, hx(cols[i % 2])
+        V, N = [], []
+        for z, y in ((-D / 2, 0.03), (-D / 6, 0.012), (D / 6, 0.012), (D / 2 - 0.06, 0.03), (D / 2, 0.01)):
+            for x, e, nx in ((a, 0.0, -0.45), (a + w / 2, 0.022, 0.0), (b, 0.0, 0.45)):
+                V.append([x, y + e, z])
+                N.append([nx, 1.0, 0.9 if z == D / 2 else 0.0])
+        F = [f for r in range(4) for j in range(2) for f in ([r * 3 + j, r * 3 + 3 + j, r * 3 + 4 + j], [r * 3 + j, r * 3 + 4 + j, r * 3 + 1 + j])]
+        m.add(V, F, c, np.array(N))
+        t = np.linspace(0, np.pi, 7)
+        rim = np.c_[a + w / 2 - np.cos(t) * w / 2, 0.035 - np.sin(t) * 0.20, np.full(7, D / 2 + 0.012)]
+        V = np.vstack([rim, [[a + w / 2, -0.05, D / 2 + 0.045]]])
+        N = np.vstack([np.c_[-np.cos(t) * 0.7, -np.sin(t) * 0.5, np.ones(7)], [[0, 0.1, 1]]])
+        m.add(np.vstack([V, V - [0, 0, 0.02]]), [[j, j + 1, 7] for j in range(6)] + [[0, 7, 6]] + [[j + 9, j + 8, 15] for j in range(6)] + [[14, 15, 8]], c, np.vstack([N, N * [1, 1, -1]]))
+    m.open = 0.8
+    return m
+
+
+def curb_low(seed=1):
+    """Камни цоколя для дали: верх, лицо и бока."""
+    m = Soft(seed)
+    x = -0.72
+    for w in (0.50, 0.45, 0.49):
+        a, b, y, z = x + 0.02, x + w - 0.02, 0.0, 0.07
+        V = [[a, y, -0.30], [b, y, -0.30], [b, y, z - 0.05], [a, y, z - 0.05], [a, y - 0.10, z], [b, y - 0.10, z], [b, y - 0.42, z], [a, y - 0.42, z]]
+        N = np.array([[-0.3, 1, 0], [0.3, 1, 0], [0.4, 1, 0.7], [-0.4, 1, 0.7], [-0.5, 0.5, 1], [0.5, 0.5, 1], [0.5, -0.2, 1], [-0.5, -0.2, 1]], float)
+        m.add(V, [[0, 2, 1], [0, 3, 2], [3, 5, 2], [3, 4, 5], [4, 6, 5], [4, 7, 6]], hx(ROCKS[int(m.rng.integers(4))]) * m.rng.uniform(0.95, 1.05), N, kind=13)
+        x += w
+    return m
+
+
 def course(seed):
     """Ряд кладки в метрах: 1,2 вдоль x, 0,35 вверх, лицом в +z. У каждого камня только лицо и скруглённые края - четырнадцать граней."""
     m = Soft(seed)
@@ -1593,7 +1649,11 @@ def parts():
     o["p_shake"] = coat((0xD9A24A, 0xE8B95F, 0xC98F3C, 0xE0AC50, 0xD59A42), 0.43, 0.42, 0.095, 19, 21)
     o["p_shake_brown"] = coat((0xC98A4B, 0xDA9C5C, 0xB5763B, 0xD09250), 0.43, 0.42, 0.095, 19, 22)
     o["p_tile"] = coat((0xD0603A, 0xDC7048, 0xC25432, 0xD5683F), 0.45, 0.45, 0.115, 0, 23)
-    o["p_curb0"], o["p_curb1"] = curb(0), curb(1)
+    for k, c, a, b in (("p_shake", (0xD9A24A, 0xE8B95F, 0xC98F3C, 0xE0AC50, 0xD59A42), 0.42, 0.095), ("p_shake_brown", (0xC98A4B, 0xDA9C5C, 0xB5763B, 0xD09250), 0.42, 0.095), ("p_tile", (0xD0603A, 0xDC7048, 0xC25432, 0xD5683F), 0.45, 0.115)):
+        w = 0.45 if k == "p_tile" else 0.43
+        o[k + "_l"], o[k + "_r"] = coat_low(c, w, a, b, 21), coat_low(c, w, a, b, 5, whole=True)
+    o["p_awn0"], o["p_awn1"], o["p_awn2"] = awning((0xC94F3A, 0xF1E3C6)), awning((0x4F8F8A, 0xF1E3C6)), awning((0xE0A93C, 0xF1E3C6))
+    o["p_curb0"], o["p_curb1"], o["p_curb_l"] = curb(0), curb(1), curb_low()
     o["p_course0"], o["p_course1"], o["p_cobble"] = course(0), course(1), cobble()
     o["p_shingle"] = grained(slab([1, 0.10, 1], 0xC98A4B, bev=0.16, var=0.02), 29)
     o["p_cloth"] = slab([1, 0.03, 1], 0xEFE5CC, bev=0.3)
@@ -1927,6 +1987,33 @@ def boulder(m, c, r, col, seed=1, n=10, rows=6, cuts=7, k=0.55, kind=0):
     return m.dark(i, k)
 
 
+def heap(cols, r=0.19, h=0.15, n=11, seed=1, size=(0.36, 0.46), kind=0):
+    """Горка мягких круглых комьев: внизу кольцо, на нём кольцо поменьше, сверху один-два. Каждый ком своего тона."""
+    m = Kit(seed)
+    g = np.random.default_rng(seed)
+    cols = cols if isinstance(cols, (list, tuple)) else (cols,)
+    low, mid = round(n * 0.55), round(n * 0.30)
+    spot = [(0, 0, 0.10, 1.35)]  # середина горки, чтобы не было дыры
+    for k, count, rad, y, s in ((0, low, 0.66, 0.0, 1.0), (1, mid, 0.34, 0.42, 0.95), (2, n - low - mid, 0.09, 0.78, 0.86)):
+        for i in range(count):
+            a = (i + g.uniform(-0.18, 0.18)) * 2 * np.pi / count + k * 0.9
+            spot.append((np.cos(a) * rad * g.uniform(0.92, 1.08), np.sin(a) * rad * g.uniform(0.92, 1.08), y, s))
+    for i, (x, z, y, s) in enumerate(spot):
+        e = r * g.uniform(*size) * s
+        c = hx(cols[int(g.integers(len(cols)))]) * g.uniform(0.90, 1.10)
+        boulder(m, [x * r, y * h + e * 0.78, z * r], [e * g.uniform(1.0, 1.14), e * g.uniform(0.80, 0.90), e * g.uniform(0.98, 1.10)], c, seed * 31 + i, 8, 5, 2, 0.8, kind)
+    return m
+
+
+def mound(col, r=0.19, h=0.13, seed=1):
+    """Мука, соль, порох: мягкий холмик с парой комочков."""
+    m = Kit(seed).turned([0, 0, 0], [(r * 1.0, 0.0), (r * 0.98, h * 0.10), (r * 0.80, h * 0.40), (r * 0.50, h * 0.76), (r * 0.20, h * 0.97), (0.0, h)], col, 14)
+    m.dark(0, 0.9)
+    for x, z, e in ((0.86, 0.35, 0.20), (-0.55, 0.80, 0.16), (-0.80, -0.45, 0.13)):
+        boulder(m, [x * r, e * r * 0.7, z * r], [e * r * 1.1, e * r * 0.85, e * r], col, 3, 8, 5, 1, 0.85)
+    return m
+
+
 def stuff(o):
     """Мелкие вещи один в один с рендерами набора; место и размер - от прежних моделей."""
     n = {}
@@ -1999,7 +2086,7 @@ def stuff(o):
         n[f"ingot_{k}"] = m.fit(o[f"ingot_{k}"])
     for k, c in (("brick", 0xC9583C), ("brick_raw", 0xA8744F), ("adobe", 0xD0A46C)):
         n[k] = Kit(1).rbox([0, 0, 0], [0.25, 0.105, 0.125], c, 0.026).fit(o[k])
-    n["stone"] = boulder(Kit(5), [0, 0, 0], [0.13, 0.10, 0.115], 0xB9B2A6, 5, 14, 8, 9, kind=13).fit(o["stone"])
+    n["stone"] = boulder(Kit(5), [0, 0, 0], [0.13, 0.10, 0.115], 0xB9B2A6, 3, 14, 9, 5, 0.85, 13).fit(o["stone"])
     m = boulder(Kit(6), [0, 0.03, 0], [0.055, 0.037, 0.045], 0xB9B2A6, 3, 8, 5)
     n["pebble"] = boulder(m, [0.08, 0.022, 0.05], [0.035, 0.025, 0.03], 0xA9A39A, 4, 7, 5)
     n["flint"] = boulder(boulder(Kit(6), [0, 0.05, 0], [0.075, 0.05, 0.055], 0x5A5F66, 8, 9, 6), [0.09, 0.03, 0.04], [0.045, 0.028, 0.03], 0x70767E, 9, 7, 5)
@@ -2009,6 +2096,12 @@ def stuff(o):
         for q, (d, e) in enumerate((((0.55, 0.62, 0.42), 0.052), ((-0.62, 0.40, 0.55), 0.044), ((0.05, 0.50, -0.80), 0.048), ((-0.25, 0.92, -0.05), 0.040), ((0.90, -0.05, -0.30), 0.040))):
             boulder(m, np.array(d) * [0.108, 0.086, 0.094], [e, e * 0.86, e], c[q % 3], q + 2, 8, 5, 4, 0.7, 16 if k in ("copper", "gold", "tin") else 0)
         n[f"ore_{k}"] = m.fit(o[f"ore_{k}"])
+    # Россыпи: комья пластилина, у каждого свой тон.
+    for k, c in (("dirt", (0x8F5E3D, 0x9A6844, 0x855636)), ("mud", (0x6E4B34, 0x7A553B, 0x644430)), ("clay", (0xB9744C, 0xC58058, 0xAE6A44)), ("sand", (0xE2C487, 0xEBCF97, 0xD9B977)), ("snow", (0xF2F6FB, 0xFFFFFF, 0xE8EFF8)), ("mortar", (0xB4ADA0, 0xBFB8AB))):
+        n[k] = heap(c, seed=len(k) + ord(k[0]) % 7).fit(o[k])
+    n["gravel"] = heap(ROCKS + (0x9A938A,), n=17, size=(0.22, 0.34), seed=4, kind=13).fit(o["gravel"])
+    for k, c in (("ash", 0x9C9893), ("lime", 0xF0EADC), ("flour", 0xF8F1E2), ("gunpowder", 0x46423F), ("salt", 0xFAF8F4), ("grain", 0xE2BA5E), ("tea", 0x5E7F3E)):
+        n[k] = mound(c, seed=len(k)).fit(o[k])
     # Кристаллы: пухлые шестигранники с белёсой макушкой.
     m = Kit(3)
     for q, (d, h, r) in enumerate((((0, 1, 0), 0.19, 0.032), ((0.55, 1, 0.1), 0.15, 0.027), ((-0.5, 1, 0.3), 0.14, 0.026), ((-0.1, 1, -0.6), 0.135, 0.025), ((0.15, 1, 0.65), 0.11, 0.023))):
@@ -2169,6 +2262,28 @@ def homely(o, n):
         m.ball([s * 0.055, 1.60, -0.135], [0.022, 0.026, 0.014], 0x3A2A22, k=1)
     m.put(cloth_item("hat", 0xE2BE62, 0xC94F3A), t=[0, 1.67, 0], s=1.2)
     f["scarecrow"] = m
+    # Печь: пухлый кирпич, плита, труба из серых камней вперевязку с крышкой, как у домов набора.
+    m = Kit(4)
+    BR = (0xC9694A, 0xBC5E42, 0xD67A58)
+    m.box([0, 0.44, 0], [0.80, 0.86, 0.80], 0x9A8E7E, bev=0.02, kind=13).box([0, 0.33, -0.405], [0.30, 0.44, 0.02], 0x2A1C18, bev=0)
+    for q in range(4):
+        for i in range(12):
+            side, k = i // 3, i % 3
+            if side == 0 and k == 1 and q < 3:
+                continue
+            u = -0.31 + k * 0.31 + (0.05 if q % 2 else -0.05)
+            c = {0: [u, 0, -0.42], 1: [0.42, 0, u], 2: [u, 0, 0.42], 3: [-0.42, 0, u]}[side]
+            c[1] = 0.12 + q * 0.215
+            m.pad(c, [0.30, 0.205, 0.12] if side % 2 == 0 else [0.12, 0.205, 0.30], BR[(i * 5 + q * 3) % 3], 0.040, k=0.25, var=0.05)
+    m.pad([0, 0.60, -0.46], [0.46, 0.09, 0.12], ROCKS[1], 0.035, k=0.2, kind=13).pad([0, 0.03, -0.52], [0.48, 0.07, 0.24], ROCKS[0], 0.030, k=0.2, kind=13)
+    m.rbox([0, 0.905, 0], [1.0, 0.09, 1.0], ROCKS[3], 0.040, kind=13)
+    m.turned([-0.14, 0.948, -0.12], [(0.16, 0.0), (0.155, 0.010), (0.0, 0.012)], 0x4C5058, 14, 16)
+    for q in range(11):
+        for e in (-1, 1):
+            c = [0.18 + (0 if q % 2 else e * 0.098), 1.06 + q * 0.25, 0.20 + (e * 0.098 if q % 2 else 0)]
+            m.pad(c, [0.39 if q % 2 else 0.192, 0.246, 0.192 if q % 2 else 0.39], ROCKS[(q * 3 + e) % 4], 0.055, R=turn("y", (q * 37 % 7) - 3), k=0.28, var=0.06, kind=13)
+    m.rbox([0.18, 3.71, 0.20], [0.54, 0.11, 0.54], ROCKS[1], 0.045, kind=13)
+    f["stove"] = m
     L = n["lantern"]
     f["lantern_post"] = Kit(1).limb([0, 0.02, 0], [0, 2.1, 0], 0.075, 0.058, W0, 10).limb([0, 1.93, 0], [0, 2.07, -0.38], 0.034, 0.030, W2, 8).put(L, t=[0, 1.78, -0.36], s=1.0)
     f["lantern_wall"] = Kit(1).puff([0, 0.0, 0.02], [0.10, 0.24, 0.045], W0, bev=0.2, k=0.2).limb([0, 0.08, 0.02], [0, 0.12, -0.16], 0.016, 0.014, IRON, 6).put(L, t=[0, -0.15, -0.16])
@@ -2231,4 +2346,7 @@ def build():
     o.update(camp())
     o["sandbag"] = sandbag()
     o.update({f"f_{k}": v for k, v in h.items()})
+    import loot  # берёт отсюда построители, поэтому подключается последним
+
+    o.update(loot.build(o))
     return dress(o)

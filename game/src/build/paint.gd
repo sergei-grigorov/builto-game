@@ -30,7 +30,7 @@ static func name_of(c: Color) -> String:
 
 ## Множитель к рисунку дерева или камня, чтобы вышел нужный цвет.
 static func tint(p: Build.Piece, mesh: String) -> Color:
-	if not p.data.has("paint"):
+	if not p.data.has("paint") or mesh.begins_with("p_awn"):  # у навеса полосы уже в модели
 		return Color.WHITE
 	return over(Color(str(p.data.paint)), G.mesh(mesh.trim_prefix("~")), mesh)
 

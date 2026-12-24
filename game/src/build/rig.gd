@@ -541,7 +541,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 			q.y += (0.09 if kind == "square" else 0.07) * sin(PI * s) * smoothstep(0.7, 1.0, t)
 			return q
 		# Сетка растягивается под рей: по ширине метров на шесть, по высоте на четыре, пузо - метра полтора.
-		var real := Vector3(6.0, 4.0, 1.5)
+		var real := Vector3(6.0, 4.0, 1.1)
 		for side: float in [1.0, -1.0]:
 			var base := v.size()
 			for j in N + 1:
@@ -559,14 +559,14 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 					# Каждая полоса полотна чуть надута сама по себе, на шве складка.
 					var u := fmod(s * P, 1.0)
 					var seam: bool = i % K == 0
-					nn = (nn + dx.normalized() * (0.0 if seam else (u - 0.5) * 1.1)).normalized() * side
+					nn = (nn + Vector3(0, 0.38, 0.7) + dx.normalized() * (0.0 if seam else (u - 0.5) * 1.0)).normalized() * side
 					q.z += 0.0 if seam else 0.022
 					v.append(q)
 					# Шейдер крутит нормаль той же матрицей, что и точки, поэтому растяжение снимаем заранее.
 					n.append((nn / real).normalized())
 					var edge: bool = i == 0 or i == M or j == 0 or j == N
 					var strip := 0.955 + 0.045 * fmod(floorf(minf(s * P, P - 0.01)) * 0.618, 1.0)
-					c.append(Color(0.77 * strip, 0.745 * strip, 0.695 * strip, (0.70 if edge else 0.72 if seam else 0.92)))
+					c.append(Color(0.96 * strip, 0.945 * strip, 0.92 * strip, (0.70 if edge else 0.72 if seam else 0.92)))
 					uv.append(Vector2(15.0, clampf(q.z, 0.0, 1.0) * 0.8))
 			for j in N:
 				for i in M:

@@ -64,8 +64,9 @@ static func around(w: BuiltoWorld, p: Vector3, r: float) -> Array[Dictionary]:
 static func aimed(w: BuiltoWorld, at: Vector3) -> Dictionary:
 	var best := {}
 	var bd := 1e9
-	for q in around(w, at, 0.4):
-		var d := (q.p as Vector3).distance_to(at) - float(q.s) * 0.75
+	for q in around(w, at, 0.6):
+		# Глубокий кусок рисуется выдвинутым к поверхности (build), поэтому и взять его можно там, где он виден.
+		var d := (q.p as Vector3).distance_to(at) - float(q.s) * 0.75 - clampf(w.density(q.p), 0.0, 0.5) * 0.8
 		if d < minf(bd, 0.05):
 			bd = d
 			best = q

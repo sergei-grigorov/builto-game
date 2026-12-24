@@ -169,12 +169,13 @@ static func _slab(m: Mesh, rows := false) -> ArrayMesh:
 
 
 ## Работа в фоновом потоке. Законченные задачи надо забирать, иначе движок хранит их вечно.
-static func job(fn: Callable) -> void:
+## long - долгое дело (судно целиком): идёт своей очередью и не держит землю с травой.
+static func job(fn: Callable, long := false) -> void:
 	for i in range(_jobs.size() - 1, -1, -1):
 		if WorkerThreadPool.is_task_completed(_jobs[i]):
 			WorkerThreadPool.wait_for_task_completion(_jobs[i])
 			_jobs.remove_at(i)
-	_jobs.append(WorkerThreadPool.add_task(fn))
+	_jobs.append(WorkerThreadPool.add_task(fn, long))
 
 
 static func finish_jobs() -> void:
@@ -215,7 +216,10 @@ static func bye() -> void:
 	Kit._pics.clear()
 	MapView._cache.clear()
 	Fx._mats.clear()
+	Fx._puffs.clear()
 	Quarter._mesh.clear()
+	Shaped._moulds.clear()
+	Shaped._baked.clear()
 	Throng._figure.clear()
 	Quarter._arrays.clear()
 	Ruins._kept.clear()
@@ -278,7 +282,7 @@ static func mat(name: String) -> ShaderMaterial:
 			"solid:liq":
 				m.set_shader_parameter("plain", 1.0)
 			"solid:skin":
-				m.set_shader_parameter("gloss", 7.7)
+				m.set_shader_parameter("gloss", 1.0)
 			"ink:skin":
 				m.set_shader_parameter("own_normal", 1.0)
 				m.set_shader_parameter("reach", 34.0)

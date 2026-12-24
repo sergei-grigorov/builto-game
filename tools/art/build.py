@@ -17,24 +17,33 @@ import flora
 import human
 import items
 import sea
+import ship
 from lib import write
 from rig import BEAST, BEAST_PARENT, write_rigs
 
 out = sys.argv[1]
+
+
+def safe(fn, path, data):
+    """Файл появляется целиком или не появляется: прерванная сборка не портит прошлую."""
+    fn(path + ".part", data)
+    os.replace(path + ".part", path)
+
+
 only = sys.argv[2] if len(sys.argv) > 2 else ""
 bpy.ops.wm.read_factory_settings(use_empty=True)
 os.makedirs(out, exist_ok=True)
 if only == "rigs":
     r = {**human.rigs(), **animals.rigs()}
-    write_rigs(f"{out}/rigs.bin", r)
+    safe(write_rigs, f"{out}/rigs.bin", r)
     meta = json.load(open(f"{out}/meta.json"))
     meta |= {"animals": animals.META, "rig": human.RIG, "parent": human.PARENT, "beast": BEAST, "beast_parent": BEAST_PARENT}
     json.dump(meta, open(f"{out}/meta.json", "w"))
     print(len(r), "тел с костями,", sum(len(q[4]) for q in r.values()), "треугольников")
     sys.exit()
-m = {**flora.build(), **items.build(), **animals.build(), **fish.build(), **sea.build(), **human.arms()}
-write(f"{out}/models.bin", m)
+m = {**flora.build(), **items.build(), **ship.build(), **animals.build(), **fish.build(), **sea.build(), **human.arms()}
+safe(write, f"{out}/models.bin", m)
 r = {**human.rigs(), **animals.rigs()}
-write_rigs(f"{out}/rigs.bin", r)
+safe(write_rigs, f"{out}/rigs.bin", r)
 json.dump({"animals": animals.META, "rig": human.RIG, "parent": human.PARENT, "trunks": flora.TRUNKS, "beast": BEAST, "beast_parent": BEAST_PARENT}, open(f"{out}/meta.json", "w"))
 print(len(m), "моделей,", sum(len(x.arrays()[4]) for x in m.values()), "треугольников;", len(r), "тел с костями,", sum(len(q[4]) for q in r.values()))

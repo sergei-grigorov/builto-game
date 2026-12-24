@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, cull_back;
 #include "toon.gdshaderinc"
 
-const float GLOSS = 7.7; // блик лепных фигур - как у набора-образца: 0,10 против 0,235 у рассеянного света, то есть 0,43 от солнца
+const float GLOSS = 1.0; // блик лепных фигур
 
 instance uniform vec4 shirt : source_color = vec4(0.50, 0.54, 0.27, 1.0);
 instance uniform vec4 pants : source_color = vec4(0.38, 0.29, 0.22, 1.0);
@@ -21,7 +21,7 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float away = distance(w, CAMERA_POSITION_WORLD);
 	vec3 light = fill_at(world_n, COLOR.a) + beam_at(world_n);
-	if (amb_light.w > 0.5) light += fires(w + world_n * 0.35);
+	if (amb_light.w > 0.5) light += fires_on(w, world_n, COLOR.a);
 	paint = film(lin(COLOR.rgb) * dye * light + gleam_at(world_n, normalize(CAMERA_POSITION_WORLD - w), COLOR.a, UV.y < -0.5 ? GLOSS * 0.12 : GLOSS));
 	rib = vec2(UV.y, clamp(1.5 - away * 0.22, 0.0, 1.0) * (kind == 10.0 ? 0.80 : 0.30));
 	far = vec2(fog_at(away), w.y);

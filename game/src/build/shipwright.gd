@@ -612,12 +612,11 @@ static func _mast(out: Array, s: Yard.Ship, x: float, l: float, yards: int, deck
 static func spawn(name: String, at: Transform3D, stage := 3) -> Vehicle:
 	var list := parts(name, stage)
 	var v := Vehicle.new()
+	v.transform = at
+	# У судна вперёд -z, у киля x: поворачиваем все детали. В мир судно встаёт уже целым: по одной форме за раз мир физики
+	# пересчитывал бы всё судно на каждой доске.
+	for p in v.assemble(list, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)):
+		v._shape(p)
 	G.game.vehicles.add_child(v)
-	# У судна вперёд -z, у киля x: поворачиваем все детали.
-	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
-	v.global_transform = at
 	v.reset_physics_interpolation()
-	for p: Build.Piece in list:
-		v.attach(p.item, at * turn * p.xf, p.size, p.data)
-	v._measure()
 	return v
