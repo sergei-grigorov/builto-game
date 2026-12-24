@@ -1005,7 +1005,7 @@ func _skyline(t: Town) -> void:
 				x += 8.0
 	for k: Vector3i in t.rim:
 		var r: Dictionary = B._regions.get(k, {})
-		var need: bool = not r.is_empty() and (not r.live or r.dirty and r.mm.is_empty()) and not (r.ids as Array).is_empty()
+		var need: bool = not r.is_empty() and (not r.live or not r.get("seen", false)) and not (r.ids as Array).is_empty()
 		var q: Dictionary = t.far.get(k, {})
 		if need and _cooking == "" and int(q.get("n", -1)) != (r.ids as Array).size():
 			var at := Vector3(k) * Build.REGION

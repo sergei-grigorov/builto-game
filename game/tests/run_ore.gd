@@ -29,12 +29,23 @@ func run(t: Node, seed_v: int) -> void:
 			break
 		n += 1
 		var c: Vector3 = found[m]
+		# Сперва дождаться самой земли: иначе игрок проваливается сквозь неё, и в стене ничего не видно.
+		P.set_physics_process(false)
+		P.global_position = c + Vector3(0, -0.6, 0)
+		P.reset_physics_interpolation()
+		for i in 120:
+			await t.sec(0.25)
+			if i > 4 and G.terrain.loaded(P.global_position) and G.terrain._running == 0:
+				break
 		for a in 8:
 			G.terrain.dig(c + Vector3(cos(a * 0.785), 0.3, sin(a * 0.785)) * 0.9, 1.15, 1.0)
 		G.terrain.dig(c + Vector3(0, 0.6, 0), 1.3, 1.0)
-		P.global_position = c + Vector3(0, -0.6, 0)
-		P.reset_physics_interpolation()
-		await t.sec(2.5)
+		for i in 60:
+			await t.sec(0.25)
+			if i > 6 and G.terrain._running == 0:
+				break
+		P.set_physics_process(true)
+		await t.sec(1.5)
 		var loose := 0
 		for q: Node in G.loose.get_children():
 			if q is LooseItem and (q as LooseItem).global_position.distance_to(c) < 4.0:
@@ -76,6 +87,7 @@ func run(t: Node, seed_v: int) -> void:
 			t.ok(G.loose.get_child_count() > was, "кусок вывалился: +%d" % (G.loose.get_child_count() - was))
 			await t.shot("o_out")
 	# Крупный кусок.
+	print("    стоит на земле: ", P.is_on_floor(), ", глубина ", P.deep)
 	var b := G.loose.spawn({"id": "boulder", "n": 1, "s": 0.95, "ore": "ore_iron"}, Transform3D(Basis.IDENTITY, P.eye() + P.look() * 0.8), Vector3.ZERO)
 	await t.sec(1.5)
 	await t.aim(b.global_position)

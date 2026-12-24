@@ -4,7 +4,7 @@ extends Node3D
 
 const TILE := 256.0
 const FAR_VILLAGE := 900.0
-const FLAT := 95.0  # ближе плоских картинок домов не бывает
+const FLAT := 95.0  # ближе картинка дома стоит, только пока настоящий ещё не нарисован
 
 var _woods: Dictionary = {}  # Vector2i -> узел
 var _wait: Dictionary = {}
@@ -90,7 +90,8 @@ func _villages(p: Vector3) -> void:
 		var seen := PackedFloat32Array()
 		for i in (h.spots as Array).size():
 			var at: Vector3 = h.spots[i]
-			if G.flat(at).distance_to(G.flat(p)) > FLAT and not G.build.shown(at + Vector3(0, 1.0, 0)):
+			var d := G.flat(at).distance_to(G.flat(p))
+			if not G.build.shown(at + Vector3(0, 1.0, 0)) and (d > FLAT or d > 20.0 and G.build.waits(at + Vector3(0, 1.0, 0))):
 				seen.append(i)
 		var key := hash([seen, G.sky.night > 0.45])
 		if key != h.key:

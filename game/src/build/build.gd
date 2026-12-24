@@ -178,6 +178,8 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	p.rk = region_of(p.xf.origin)
 	var r := _region(p.rk)
 	r.ids.append(p.id)
+	if data.has("lot"):
+		r.solo = true
 	if Rig.soft(p):
 		rig.dirty = true
 		return p.id
@@ -208,7 +210,7 @@ func drawn(ids: Array) -> bool:
 		if parts.has(id):
 			seen[(parts[id] as Piece).rk] = true
 	for k: Vector3i in seen:
-		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k):
+		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k or not _regions[k].get("seen", false)):
 			return false
 	return true
 
@@ -216,7 +218,13 @@ func drawn(ids: Array) -> bool:
 ## Нарисованы ли сейчас постройки в этом месте.
 func shown(p: Vector3) -> bool:
 	var r: Variant = _regions.get(region_of(p))
-	return r != null and r.live and not (r.dirty and r.mm.is_empty())
+	return r != null and r.live and r.get("seen", false)
+
+
+## Стоят ли здесь постройки, которых ещё не видно: картинка дома постоит, пока они не готовы.
+func waits(p: Vector3) -> bool:
+	var r: Variant = _regions.get(region_of(p))
+	return r != null and not r.ids.is_empty() and not r.get("seen", false)
 
 
 func _region(k: Vector3i) -> Dictionary:
@@ -240,6 +248,7 @@ func _wake_region(k: Vector3i) -> void:
 	if _region_dist(k) > 2.5 * REGION and r.ids.size() > 40 and G.player.active:
 		# Далеко, спешить некуда: встаёт по частям, см. _rouse.
 		_waking.append([k, (r.ids as Array).duplicate(), 0])
+		r.waking = true
 		_hush(r)
 	else:
 		for id: int in r.ids:
@@ -270,6 +279,7 @@ func _rouse(until: int) -> void:
 		var r: Dictionary = _regions.get(q[0], {})
 		if r.is_empty() or not r.live or int(q[2]) >= (q[1] as Array).size():
 			_waking.pop_front()
+			r.erase("waking")
 			continue
 		var n := 0
 		var from: int = r.bodies.size()
@@ -300,6 +310,8 @@ func _sleep_region(k: Vector3i) -> void:
 			b.free()
 	r.bodies.clear()
 	r.body = null
+	r.seen = false
+	r.ready = false
 	for m: String in r.mm:
 		r.mm[m].queue_free()
 	r.mm.clear()
@@ -336,8 +348,11 @@ func _embody(p: Piece, r: Dictionary) -> void:
 		return
 	if p.data.has("poly"):
 		p.node = Fitted.new()
+		p.node.visible = false  # покажется вместе со стеной, см. _finish
 		add_child(p.node)
 		(p.node as Fitted).setup(p)
+		r.dirty = true
+		r.calm = false
 		return
 	var b: StaticBody3D = r.bodies[-1]
 	if (b.get_meta("map") as Dictionary).size() >= SLAB:
@@ -361,6 +376,8 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	if p.fix in ["lamp", "lashed", "sling"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
+	if p.node:
+		p.node.visible = false
 
 
 func visual_xf(p: Piece) -> Transform3D:
@@ -480,7 +497,7 @@ func _begin(k: Vector3i) -> Dictionary:
 		if (parts[id] as Piece).data.has("paint"):
 			painted = true
 			break
-	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
+	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
 
 
 ## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
@@ -497,6 +514,8 @@ func _gather(j: Dictionary, until: float) -> bool:
 		i += 1
 		if p == null:
 			continue
+		if p.node != null:
+			j.nodes.append(p.node)
 		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != str(p.data.get("paint", "")):
 			p.looks.clear()
 			p.looks_xf = p.xf
@@ -564,6 +583,7 @@ static func _pack(list: Array, tinted: bool, c: Color) -> PackedFloat32Array:
 	return f
 
 
+## Участок показывается разом: и стены, и окна с дверями. До этого стоит прежний вид, а у нового участка - ничего.
 func _finish(j: Dictionary) -> void:
 	var r: Dictionary = _regions[j.k]
 	var groups: Dictionary = j.groups
@@ -594,6 +614,68 @@ func _finish(j: Dictionary) -> void:
 		var f: PackedFloat32Array = groups[m]
 		n.multimesh.instance_count = f.size() / (16 if tinted else 12)
 		n.multimesh.buffer = f
+	r.ready = true
+	if r.get("seen", false):
+		for n: Variant in j.nodes:
+			if is_instance_valid(n):
+				(n as Node3D).visible = true
+	elif j.get("now", true) or r.get("solo", false):
+		_veil(j.k, true)
+	else:
+		_veil(j.k, false)
+		_reveal(j.k)
+
+
+## Показать или скрыть всё, что нарисовано на участке.
+func _veil(k: Vector3i, on: bool) -> void:
+	var r: Dictionary = _regions[k]
+	r.seen = on
+	if on:
+		r.erase("since")
+	for m: String in r.mm:
+		(r.mm[m] as Node3D).visible = on
+	for q: Array in (r.get("hewn", {}) as Dictionary).values():
+		(q[0] as Node3D).visible = on
+	for q: Dictionary in (r.get("forms", {}) as Dictionary).values():
+		for list: Array in (q.n as Dictionary).values():
+			for n: Node3D in list:
+				n.visible = on
+	for id: int in r.ids:
+		var p: Piece = parts[id]
+		if p.node:
+			p.node.visible = on
+
+
+## Дом часто стоит на двух-трёх участках: ещё не виденные соседи показываются вместе, когда готовы все.
+## Дома города ждать соседей не должны: до готовности там стоит модель (solo).
+func _reveal(k: Vector3i) -> void:
+	var mine: Dictionary = _regions[k]
+	if not mine.has("since"):
+		mine.since = Time.get_ticks_msec()
+	var patient := Time.get_ticks_msec() - int(mine.since) < 4000
+	var group: Array[Vector3i] = [k]
+	var been := {k: true}
+	var i := 0
+	while i < group.size() and group.size() < 60:
+		var at := group[i]
+		i += 1
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				for z in range(-1, 2):
+					var q := at + Vector3i(x, y, z)
+					if been.has(q) or not _regions.has(q):
+						continue
+					been[q] = true
+					var r: Dictionary = _regions[q]
+					if not r.live or r.get("seen", false) or r.ids.is_empty() or r.get("solo", false):
+						continue
+					if not r.get("ready", false):
+						if patient:
+							return
+						continue
+					group.append(q)
+	for q in group:
+		_veil(q, true)
 
 
 ## Рубленые детали рисуются каждая своей сеткой. was - прежние узлы: номер -> [узел, метка состояния].
@@ -1131,6 +1213,8 @@ func _process(dt: float) -> void:
 				continue
 			if r.live and d > 6.0 * REGION:
 				_sleep_region(k)
+			elif r.live and r.get("ready", false) and not r.get("seen", false):
+				_reveal(k)
 			var lod := 0 if d < 0.8 * REGION else 1 if d < 1.05 * REGION else 2 if d < 2.5 * REGION else 3
 			var clad := d < 1.8 * REGION  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
 			if r.live and (r.lod != lod or r.get("clad", true) != clad):
@@ -1149,7 +1233,7 @@ func _process(dt: float) -> void:
 			continue
 		if r.get("calm", false):
 			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
-			if _slow.is_empty() and Engine.get_process_frames() - int(r.get("hot", -9)) > 2:
+			if _slow.is_empty() and not r.has("waking") and Engine.get_process_frames() - int(r.get("hot", -9)) > 2:
 				var d := _region_dist(k)
 				if d < best:
 					best = d
@@ -1162,13 +1246,14 @@ func _process(dt: float) -> void:
 	if next != null and _slow.is_empty():
 		_regions[next].calm = false
 		_slow = _begin(next)
-		_slow.near = best < 1.5 * REGION
+		_slow.ms = 1500 if best > 1.5 * REGION else 3000 if _regions[next].get("seen", false) else 5000
 	if not _slow.is_empty():
 		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
 			_slow = {}
-		elif _gather(_slow, Time.get_ticks_usec() + (3000 if _slow.get("near", false) else 1500)):
+		elif _gather(_slow, Time.get_ticks_usec() + int(_slow.ms)):
 			var j := _slow
 			_slow = {}
+			j.now = false
 			_finish(j)
 
 
