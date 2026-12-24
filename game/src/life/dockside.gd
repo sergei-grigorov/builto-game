@@ -1404,6 +1404,9 @@ class Tender extends Node3D:
 	var _seats: Array = []
 	var _wake := 0.0
 	var _hop := 0.0
+	var _legs := 0  # на каком отрезке пути, как близко подошли к его концу и сколько уже топчутся
+	var _near := 0.0
+	var _vain := 0.0
 
 	func start() -> void:
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -1597,7 +1600,14 @@ class Tender extends Node3D:
 		if d.length() < (0.8 if _way.size() < 2 else 2.4):
 			_way.pop_front()
 			return
-		var v := (d.normalized() + host.shun(global_position, ship)).normalized() * ROW * (0.6 + 0.4 * absf(sin(_t * 1.25)))
+		# У самой лестницы может стоять чужое судно: потолкались - и протискиваются вдоль его борта.
+		if _way.size() != _legs or d.length() < _near - 0.3:
+			_vain = maxf(0.0, _vain - dt * 0.3) if _way.size() == _legs else 0.0
+			_legs = _way.size()
+			_near = d.length()
+		else:
+			_vain += dt
+		var v := (d.normalized() + host.shun(global_position, ship) * clampf(2.0 - _vain * 0.25, 0.0, 1.0)).normalized() * ROW * (0.6 + 0.4 * absf(sin(_t * 1.25)))
 		var p := global_position + v * dt
 		var l := G.world.water_level(p.x, p.z)
 		p.y = (l if l > -900.0 else p.y) - 0.12 + sin(_t * 1.7) * 0.02
