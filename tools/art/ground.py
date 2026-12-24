@@ -536,7 +536,7 @@ def tone(a, want, keep, chroma=1.0):
 
 
 def lumps(n=512, tile=2.6):
-    """Каменная стена из пухлых валунов: в красном и зелёном - наклон, в синем - насколько точка открыта (щели тёмные)."""
+    """Каменная стена из пухлых валунов: в красном и зелёном - наклон, в синем - насколько точка открыта (щели тёмные), в прозрачности - высота: по ней камни у ног поднимаются по-настоящему."""
     rng = np.random.default_rng(11)
     y, x = np.mgrid[0:n, 0:n] * (tile / n)
     h = np.full((n, n), -1.0)
@@ -566,7 +566,8 @@ def lumps(n=512, tile=2.6):
     gy = (np.roll(soft_h, -1, 0) - np.roll(soft_h, 1, 0)) / (2 * tile / n)
     ao = np.clip(0.5 + (soft_h - cut(cv2.GaussianBlur(pad(h).astype(np.float32), (0, 0), 16))) * 6.5, 0, 1)
     k = np.sqrt(gx * gx + gy * gy + 1)
-    pic = np.stack([-gx / k * 0.5 + 0.5, -gy / k * 0.5 + 0.5, ao], -1)
+    high = 0.1 + 0.9 * np.clip((soft_h + 0.04) / 0.36, 0, 1)  # не меньше 0.1: у прозрачных точек импорт портит цвет
+    pic = np.stack([-gx / k * 0.5 + 0.5, -gy / k * 0.5 + 0.5, ao, high], -1)
     return np.clip(pic * 255, 0, 255).astype(np.uint8)
 
 
@@ -582,7 +583,7 @@ def main(src, out):
     rows += [ice, weave(), clay(), soft(), ashlar(), shingles(), plaster(), cobbles()]
     os.makedirs(out, exist_ok=True)
     cv2.imwrite(f"{out}/ground.png", np.concatenate(rows)[..., ::-1])
-    cv2.imwrite(f"{out}/lumps.png", lumps()[..., ::-1])
+    cv2.imwrite(f"{out}/lumps.png", lumps()[..., [2, 1, 0, 3]])
 
 
 if __name__ == "__main__":

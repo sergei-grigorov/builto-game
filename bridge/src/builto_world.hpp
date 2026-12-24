@@ -16,6 +16,9 @@ public:
     void setup(int64_t seed, int version);
     [[nodiscard]] godot::Array build_chunk(godot::Vector3i key) const;
     [[nodiscard]] godot::Array build_part(godot::Vector3i key) const;
+    [[nodiscard]] godot::Array rocky_cells(const godot::Array& land, double cell) const;
+    [[nodiscard]] godot::Array relief(const godot::Array& land, const godot::Array& cells,
+                                      double cell, int n) const;
     [[nodiscard]] bool split(godot::Vector3i key) const;
     [[nodiscard]] godot::Array build_far(double x, double z, double size, int res) const;
     [[nodiscard]] godot::Dictionary column(double x, double z) const;

@@ -33,6 +33,7 @@ var _again: Dictionary = {}  # куски, которым сменили оде�
 var _under := false
 var _deep_done := false  # пещеры под загруженной землёй уже просмотрены
 var _lava: Dictionary = {}
+var bumps := Bumps.new(self)
 var magma: Magma
 var horizon: Horizon
 var far_range := 1
@@ -188,18 +189,24 @@ func _build(items: Array, chunk: Variant = null) -> void:
 	_running += 1
 	var w := G.world
 	var batch := {"left": items.size(), "got": [], "chunk": chunk, "ver": _ver.get(chunk, 0) if chunk != null else 0}
+	var eye := G.player.global_position + Vector3(0, 1.2, 0) if G.player else Vector3.ZERO
+	var rocks := Bumps.on()
 	for q: Array in items:
 		G.job(func() -> void:
 			var a: Array = w.build_part(q[0]) if q[1] else w.build_chunk(q[0])
 			var mesh: ArrayMesh = null
 			var land := PackedVector3Array()
 			var ore: ArrayMesh = null
+			var stones: Array = []
 			if not a.is_empty():
+				var at := Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0)
 				mesh = _mesh(a)
 				land = a[2]
-				ore = Ores.build(w, Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0), a)
+				ore = Ores.build(w, at, a)
+				if rocks:
+					stones = Bumps.prepare(w, a[1], mesh, at, q[1], eye)
 			_lock.lock()
-			batch.got.append([q[0], q[1], q[2], mesh, land, ore])
+			batch.got.append([q[0], q[1], q[2], mesh, land, ore, stones])
 			batch.left -= 1
 			if batch.left == 0:
 				_done.append(batch)
@@ -318,6 +325,7 @@ func _process(dt: float) -> void:
 	_tick -= dt
 	if _tick < 0.0:
 		_tick = 0.25
+		bumps.tick(G.player.camera.global_position if G.player and G.player.camera else Vector3.ZERO)
 		_update_rects()
 		_show_tiles()
 
@@ -373,7 +381,7 @@ func _apply(batch: Dictionary) -> bool:
 			if not q.parts.has(k):
 				q.parts[k] = {"mi": null, "body": null}
 			q = q.parts[k]
-		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4], g[5])
+		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4], g[5], g[6])
 		any = any or g[3] != null
 	# Пока не готовы все восемь частей, видна прежняя целая сетка.
 	for g: Array in batch.got:
@@ -389,7 +397,7 @@ func _apply(batch: Dictionary) -> bool:
 	return any
 
 
-func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePolygonShape3D], ore: ArrayMesh = null) -> void:
+func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePolygonShape3D], ore: ArrayMesh = null, stones: Array = []) -> void:
 	if mesh == null:
 		_free_piece(q)
 		return
@@ -401,7 +409,9 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 	q.mi.mesh = mesh
 	q.mi.lod_bias = [0.6, 0.8, 1.0][clampi(G.opt.get("quality", 1), 0, 2)]
 	for n: Node in q.mi.get_children():
+		q.mi.remove_child(n)
 		n.queue_free()
+	Bumps.lay(q.mi, stones)
 	if ore:
 		var o := MeshInstance3D.new()
 		o.mesh = ore

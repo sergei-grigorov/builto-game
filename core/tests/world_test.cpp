@@ -1,3 +1,4 @@
+#include "builto/relief.hpp"
 #include "builto/thin.hpp"
 #include "builto/world.hpp"
 
@@ -494,4 +495,41 @@ TEST_CASE("Мягкий вид: в тундре снег лежит подушк
     }
     CHECK(snow > 0);
     CHECK(bare > 0);
+}
+
+TEST_CASE("Мелкая сетка камня: та же поверхность, площадь цела, вне камня пусто") {
+    MeshData m;
+    // Плита 2 на 2 м: левая половина - камень, правая - трава.
+    for (int x = 0; x <= 2; ++x)
+        for (int z = 0; z <= 1; ++z) {
+            m.pos.insert(m.pos.end(), {static_cast<float>(x), 1.0F, static_cast<float>(z) * 2});
+            m.nrm.insert(m.nrm.end(), {0, 1, 0});
+            m.col.insert(m.col.end(), {0.5F, 0.5F, 0.5F, 0});
+            m.uv.insert(m.uv.end(), {x == 2 ? 1.0F : 0.0F, x == 0 ? 1.0F : 0.0F});
+            m.uv2.insert(m.uv2.end(), {0, 0});
+            m.turf.insert(m.turf.end(), {128, 128, 128, 255});
+        }
+    m.idx = {0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5};
+    const auto cells = rocky_cells(m, 4);
+    REQUIRE(cells.size() == 1);
+    CHECK(cells[0] == ChunkKey{0, 0, 0});
+    const MeshData fine = relief(m, {0, 0, 0}, {4, 4, 4}, 4);
+    CHECK(fine.idx.size() == 2 * 16 * 3); // два каменистых треугольника, каждый на 16
+    CHECK(fine.pos.size() == 2 * 15 * 3);
+    CHECK(fine.uv.size() == 2 * 15 * 2);
+    CHECK(fine.turf.size() == 2 * 15 * 4);
+    float area = 0;
+    for (std::size_t t = 0; t < fine.idx.size(); t += 3) {
+        auto p = [&](std::size_t k) {
+            const auto v = static_cast<std::size_t>(fine.idx[t + k]) * 3;
+            return Vec3{fine.pos[v], fine.pos[v + 1], fine.pos[v + 2]};
+        };
+        const Vec3 a = p(0), b = p(1), c = p(2);
+        // Обход тот же, что у исходной сетки: знак площади у всех один.
+        const float s = ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2;
+        CHECK(s < 0);
+        area -= s;
+    }
+    CHECK(area == doctest::Approx(2.0F));
+    CHECK(relief(m, {4, 0, 0}, {8, 4, 4}, 4).idx.empty());
 }

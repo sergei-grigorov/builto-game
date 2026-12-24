@@ -33,7 +33,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_cam.make_current()
-	for m in ["terrain", "turf", "multi:built"]:
+	for m: String in ["terrain", "terrain:rock", "turf", "multi:built"]:
 		G.mat(m).set_shader_parameter("shade_map", get_texture())
 
 

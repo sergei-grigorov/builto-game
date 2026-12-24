@@ -10,6 +10,8 @@ uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 uniform sampler2D lumps : repeat_enable, filter_linear_mipmap; // пухлые валуны: x, y - наклон, z - насколько точка открыта
 uniform sampler2D shade_map : repeat_disable, filter_linear; // тени: вид на всё, что её бросает, со стороны солнца
 uniform sampler2D lawn_map : repeat_enable, filter_linear; // карта дёрна вокруг игрока - Lawn; x - трава, y - высота уступа (0 - карты нет, 0,5 - ровно, 1 - полный)
+uniform float fine = 0.0; // 1 - мелкая сетка камней у ног (Bumps), 0 - сама земля
+global uniform float rock_near; // до скольких метров камни подняты; 0 - нигде
 global uniform vec4 shade_x; // место в мире -> место на картинке теней
 global uniform vec4 shade_y;
 
@@ -17,6 +19,9 @@ const float TILE = 0.34; // картинок на метр
 const float LEDGE = 0.20; // на сколько дёрн выше голой земли, метров
 const float ROUND = 0.26; // ширина скруглённого края дёрна
 const float REACH = 1.2; // метров в единице карты дёрна
+const float STONE = 2.6; // метров в карте валунов
+const float RISE = 0.17; // от щели до макушки валуна, метров
+const float SINK = 0.115; // насколько щель ниже ровной земли
 const vec3 LAWN = vec3(1.0);
 const vec3 LOAM = vec3(1.32, 1.25, 1.17);
 
@@ -37,6 +42,20 @@ void vertex() {
 	vec3 look = CAMERA_POSITION_WORLD - place;
 	float dist = length(look);
 	shade = vec4(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(dist), dot(NORMAL, sun_dir.xyz) * 3.0 + 0.1);
+	// Камень у ног поднят по-настоящему: мелкую сетку ведёт карта валунов, а землю под ней опускаем.
+	float bulge = rock_near > 1.0 ? st(0.34, 0.66, UV.y) * st(0.66, 0.36, UV.x) * st(rock_near, rock_near * 0.72, dist) : 0.0;
+	if (bulge > 0.001) {
+		if (fine > 0.5) {
+			vec3 w = pow(abs(NORMAL), vec3(5.0));
+			w /= w.x + w.y + w.z;
+			float h = w.y > 0.02 ? w.y * textureLod(lumps, place.xz / STONE, 3.0).a : 0.0;
+			if (w.x > 0.02) h += w.x * textureLod(lumps, vec2(place.z, -place.y) / STONE, 3.0).a;
+			if (w.z > 0.02) h += w.z * textureLod(lumps, vec2(place.x, -place.y) / STONE + 0.37, 3.0).a;
+			VERTEX += NORMAL * (((h - 0.1) / 0.9) * RISE - SINK) * bulge;
+		} else {
+			VERTEX -= NORMAL * (SINK + 0.05) * bulge;
+		}
+	}
 	// Уровень картинки считаем сами: на стыке слоёв у движка он скачет, и по краю бежит кайма.
 	float step_m = dot_size(dist, abs(dot(look, NORMAL)) / dist, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y);
 	near = vec4(log2(step_m * (TILE * 1024.0)), clamp((44.0 - length(look.xz)) * 0.12, 0.0, 1.0), clamp(1.6 - dist * 0.025, 0.0, 1.0), textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5);
@@ -143,7 +162,7 @@ void fragment() {
 			// Три проекции сходятся плавно, иначе на поворотах стены видны швы.
 			vec3 w = pow(abs(face), vec3(5.0));
 			w /= w.x + w.y + w.z;
-			float size = rock ? 2.6 : 5.2;
+			float size = rock ? STONE : 5.2;
 			float l = max(near.x - (rock ? 1.2 : 2.2), 0.0);
 			vec3 kx = w.x > 0.02 ? textureLod(lumps, vec2(place.z, -place.y) / size, l).rgb : vec3(0.5);
 			vec3 ky = w.y > 0.02 ? textureLod(lumps, place.xz / size, l).rgb : vec3(0.5);
