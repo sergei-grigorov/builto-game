@@ -626,7 +626,7 @@ func _breed() -> void:
 
 
 ## Тело зверя без жизни: на плече, на вертеле. Длина и высота - из G.meta.
-static func prop(k: String, bare: bool) -> Node3D:
+static func prop(k: String, bare: bool, left := 1.0) -> Node3D:
 	var n := Node3D.new()
 	var sk := Limbs.new()
 	n.add_child(sk)
@@ -637,6 +637,8 @@ static func prop(k: String, bare: bool) -> Node3D:
 	sk.pose("neck", Vector3(-0.35, 0, 0), 1.0)
 	if bare:
 		sk.mi.set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+	if left < 0.99:
+		sk.ready.connect(func() -> void: Remains.dress(sk, left))
 	return n
 
 
@@ -654,6 +656,13 @@ func shoulder() -> void:
 
 func _carcass(a: Acts) -> void:
 	var b := G.player.bag
+	if skinned and meat_left <= 0:
+		a.label = Lang.t("Кости: ") + Lang.low(d.n)
+		a.list.append(Acts.act(Lang.t("Собрать кости"), "bone", "take", 0.6, func() -> void:
+			b.gain({"id": "bone", "n": int(d.bone)}, global_position)
+			G.fauna.list.erase(self)
+			queue_free()))
+		return
 	a.label = Lang.t("Туша: ") + Lang.low(d.n)
 	if meat_left > 0 and _rot > 0.8:
 		a.list.append(Acts.act(Lang.t("Взвалить"), "carcass", "take", 0.6, shoulder))
@@ -682,15 +691,15 @@ func _carcass(a: Acts) -> void:
 			G.snd.at("knife", global_position, -3.0)
 			Fx.burst(global_position + Vector3(0, 0.4, 0), Color("b03a30"), 5, 1.0, 0.03)
 			b.gain({"id": "poultry" if d.has("poultry") else "meat", "n": 1, "f": clampf(1.0 - _t / Sky3D.DAY, 0.15, 1.0)}, global_position)
-			var k := float(meat_left) / maxf(1.0, float(int(d.get("meat", 0)) + int(d.get("poultry", 0))))
-			_body.scale = Vector3(lerpf(0.55, 1.0, k), 1.0, 1.0) * lerpf(0.5, 1.0, grown)
 			if meat_left <= 0:
 				if d.has("fat"):
 					b.gain({"id": "fat", "n": int(d.fat)}, global_position)
-				if d.has("bone"):
-					b.gain({"id": "bone", "n": int(d.bone)}, global_position)
-				G.fauna.list.erase(self)
-				queue_free(), true))
+				_t = 0.0
+				if int(d.get("bone", 0)) <= 0:
+					G.fauna.list.erase(self)
+					queue_free()
+					return
+			Remains.dress(_sk, float(meat_left) / Remains.full(kind)), true))
 
 
 # --- верхом

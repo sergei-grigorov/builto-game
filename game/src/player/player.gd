@@ -14,6 +14,7 @@ var asleep := false
 var dead := false
 var bag := Bag.new()
 var hands: Hands
+var body: Body
 var acts: Acts
 var camera: Camera3D
 var yaw := 0.0
@@ -59,7 +60,9 @@ var _step := 0.0
 var _slow := 0.0
 var _roof_t := 0.0
 var _roof_load := 0.0
+const SIT := 1.10  # глаза сидящего над тем, на чём он сидит
 var _eye := 1.62
+var _sit_eye := SIT
 var _seat := Transform3D.IDENTITY
 var _was_deck := Transform3D.IDENTITY
 var _hurt_say := 0.0
@@ -93,6 +96,8 @@ func _ready() -> void:
 	camera.current = true
 	hands = Hands.new()
 	camera.add_child(hands)
+	body = Body.new()
+	add_child(body)
 	acts = Acts.new()
 	add_child(acts)
 	bag.changed.connect(func() -> void:
@@ -120,10 +125,17 @@ func aim_by(d: Vector2) -> void:
 
 
 ## Сесть или лечь: p - место на поверхности. Годится всё, что держит: земля, бревно, стул, кровать, палуба.
-func settle(how: String, p: Vector3) -> void:
+## to - куда лежать ногами (угол), если место само это задаёт.
+func settle(how: String, p: Vector3, to := INF) -> void:
 	rest = how
 	velocity = Vector3.ZERO
 	global_position = p
+	# Глаза сидящего вровень с другими сидящими, а в шалаше - ниже перекладины.
+	var top := G.ray(p + Vector3(0, 0.25, 0), p + Vector3(0, 1.35, 0), G.SOLID, [get_rid()])
+	_sit_eye = SIT if top.is_empty() else clampf((top.position as Vector3).y - p.y - 0.14, 0.55, SIT)
+	if to != INF:
+		yaw = to
+	body.face(yaw)
 	reset_physics_interpolation()
 	G.snd.ui("take", -10.0, 0.0, 0.7)
 	if how == "lie":
@@ -178,7 +190,7 @@ func _process(dt: float) -> void:
 	var o := get_global_transform_interpolated().origin
 	var eye_want := 1.62 - _crouch * 0.72 - _crawl * 0.38
 	if rest != "":
-		eye_want = 0.80 if rest == "sit" else 0.30
+		eye_want = _sit_eye if rest == "sit" else 0.44
 	_eye = lerpf(_eye, eye_want, 1.0 - exp(-dt * 12.0))
 	var sp := ground_speed()
 	_bob += dt * sp * 2.1
@@ -203,6 +215,7 @@ func _process(dt: float) -> void:
 		var q := Time.get_ticks_msec() * 0.03
 		b = b * Basis.from_euler(Vector3(sin(q * 1.7), sin(q * 2.3), sin(q * 1.3)) * _shake * 0.035)
 	camera.global_transform = Transform3D(b.orthonormalized(), o + Vector3(0, _eye + bob, 0))
+	body.follow(self, o, _eye, dt)
 	var z := 72.0 + (6.0 if want_run and sp > 4.5 else 0.0)
 	z = acts.zoom(z)
 	_zoom = lerpf(_zoom, z, 1.0 - exp(-dt * 8.0))

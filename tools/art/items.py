@@ -192,6 +192,57 @@ def vessel(prof, col, n=14, rim=None, inner=0x4A3226, fill=None, fill_y=0.8):
     return m
 
 
+def coop(m, prof, n=12, thick=0.03, hoops=(), at=(0, 0, 0), fill=None, fill_y=0.8, big=False):
+    """Бочка или ведро из клёпок: у каждой свой тон, между ними щель, стянуто обручами из лозы. prof - (y, r)."""
+    at = np.asarray(at, float)
+    for q in range(n):
+        a0, a1 = (q + 0.035) * 2 * math.pi / n, (q + 0.965) * 2 * math.pi / n
+        col = np.array(hx((0xD09A5E, 0xBE8450, 0xDDAE6E, 0xC68F54)[(q * 7) % 4]))
+        V, C = [], []
+        for y, r in prof:
+            for rr in (r, r - thick):
+                V += [at + [math.cos(a) * rr, y, math.sin(a) * rr] for a in (a0, a1)]
+                C += [col * (1.0 if rr == r else 0.72)] * 2
+        F = []
+        for i in range(len(prof) - 1):
+            b = i * 4
+            F += [[b, b + 4, b + 5], [b, b + 5, b + 1], [b + 2, b + 7, b + 6], [b + 2, b + 3, b + 7]]
+        t = (len(prof) - 1) * 4
+        F += [[t, t + 2, t + 3], [t, t + 3, t + 1]]
+        m.add(V, F, np.array(C), flat=True, kind=18 if big else 25)
+    y0, r0 = prof[0]
+    m.tube([at + [0, y0, 0], at + [0, y0 + thick * 0.8, 0]], r0 - thick * 0.3, n, 0xA06C3E, caps=(0x8A5A34, 0xA06C3E), kind=25, flat=True)
+    # Чтобы сквозь щели не было видно насквозь: тонкая тёмная стенка за клёпками.
+    m.tube([at + [0, y, 0] for y, _ in prof[:-1]] + [at + [0, prof[-1][0] - thick * 0.6, 0]], [r - thick * 0.5 for _, r in prof], n, 0x6E4628)
+    m.tube([at + [0, y, 0] for y, _ in prof[:-1]] + [at + [0, prof[-1][0] - thick * 0.6, 0]], [r - thick * 0.6 for _, r in prof], n, 0x5C3A22, inside=True)
+    for y in hoops:
+        r = float(np.interp(y, [p[0] for p in prof], [p[1] for p in prof]))
+        w = 0.35 * thick + 0.004
+        for k, c in ((-1, 0x9A6A3A), (1, 0x855528)):
+            m.tube([at + [0, y + k * w - w * 0.92, 0], at + [0, y + k * w, 0], at + [0, y + k * w + w * 0.92, 0]], [r + 0.001, r + thick * 0.34, r + 0.001], n + 4, c, flat=True)
+        m.box(at + [0, y, r + thick * 0.32], [w * 3.4, w * 4.6, thick * 0.5], 0xD6BC84, bev=0.3)
+    if fill is not None:
+        y = prof[0][0] + (prof[-1][0] - prof[0][0]) * fill_y
+        r = float(np.interp(y, [p[0] for p in prof], [p[1] for p in prof])) - thick * 0.5
+        pond(m, at + [0, y, 0], r, n, fill, 26 if fill == WATER else 0)
+    return m
+
+
+WATER = 0x4FB4CC
+
+
+def pond(m, c, r, n=14, col=WATER, kind=26):
+    """Гладь в ведре или колодце: у стенок темнее, круги и блики рисует шейдер. Радиус лежит в качании."""
+    c = np.asarray(c, float)
+    V, C = [c], [hx(col) * 1.08 if kind == 0 else hx(col)]
+    for q in range(n):
+        a = q * 2 * math.pi / n
+        V.append(c + [math.cos(a) * r, 0, math.sin(a) * r])
+        C.append(hx(col) * 0.80)
+    F = [[0, 1 + (q + 1) % n, 1 + q] for q in range(n)]
+    return m.add(V, F, np.array(C), flat=True, kind=kind)
+
+
 def lump(col, s=(0.09, 0.075, 0.085), seed=1, spots=None, k=1, cuts=9):
     m = Mesh(seed).rock([0, s[1], 0], s, col, k=k, cuts=cuts, seed=seed)
     if spots is not None:
@@ -545,12 +596,11 @@ def items():
     m = vessel([(0, 0.12), (0.035, 0.14)], 0x4A4C50)
     m.tube([[0.13, 0.03, 0], [0.34, 0.05, 0]], [0.012, 0.014], 6, wood, caps=CUT, flat=True)
     o["pan"] = m
-    staves = lambda k, i: hx(WOOD[k % 3])
-    for k, f in (("bucket", None), ("bucket_water", 0x6FAFC0), ("bucket_milk", 0xF6F2EA)):
-        m = vessel([(0, 0.09), (0.10, 0.105), (0.20, 0.12)], staves, 12, fill=f)
-        for y, r in ((0.04, 0.099), (0.15, 0.115)):
-            m.tube([[0, y, 0], [0, y + 0.018, 0]], r + 0.003, 12, 0x7C8186, flat=True)
-        m.tube([[0.12 * math.cos(a), 0.20 + 0.11 * math.sin(a), 0] for a in np.linspace(0, math.pi, 9)], 0.006, 4, ROPE[1])
+    for k, f in (("bucket", None), ("bucket_water", WATER), ("bucket_milk", 0xF6F2EA)):
+        m = coop(Mesh(2), [(0, 0.092), (0.10, 0.106), (0.205, 0.122)], 11, 0.014, (0.045, 0.155), fill=f)
+        for x in (-1, 1):
+            m.box([x * 0.122, 0.222, 0], [0.018, 0.075, 0.040], WOOD[2], bev=0.12)
+        m.tube([[0.122 * math.cos(a), 0.235 + 0.105 * math.sin(a), 0] for a in np.linspace(0, math.pi, 11)], 0.0075, 5, lambda k, i: hx(ROPE[(k + i) % 2]), kind=22)
         o[k] = m
     m = Mesh(3).ball([0, 0.09, 0], [0.075, 0.095, 0.05], 0x8A5A34, k=2, bump=0.1).tube([[0.03, 0.17, 0], [0.045, 0.215, 0]], [0.018, 0.015], 7, 0xE6D8BC, caps=0x6A4428)
     m.tube([[-0.05, 0.15, 0], [-0.02, 0.24, 0], [0.03, 0.20, 0]], 0.005, 4, ROPE[0])
@@ -671,31 +721,13 @@ def furniture():
     for x in (-0.55, 0.55):
         m.box([x, 0.2, 0], [0.09, 0.4, 0.28], W0)
     o["bench"] = m
-    # Бочка из отдельных клёпок: у каждой свой тон, между ними тёмная щель, поверх узкие железные обручи.
-    m = Mesh(1)
-    prof = [(0.0, 0.255), (0.16, 0.300), (0.45, 0.330), (0.74, 0.300), (0.90, 0.255)]
-    n = 12
-    for q in range(n):
-        a0, a1 = (q + 0.05) * 2 * math.pi / n, (q + 0.95) * 2 * math.pi / n
-        col = np.array(hx((0xC48A52, 0xB67C46, 0xCF9A60, 0xBE8450)[(q * 7) % 4]))
-        V, C = [], []
-        for i, (y, r) in enumerate(prof):
-            for rr in (r, r - 0.030):
-                V += [[math.cos(a0) * rr, y, math.sin(a0) * rr], [math.cos(a1) * rr, y, math.sin(a1) * rr]]
-                C += [col * (1.0 if rr == r else 0.62)] * 2
-        F = []
-        for i in range(len(prof) - 1):
-            b = i * 4
-            F += [[b, b + 4, b + 5], [b, b + 5, b + 1], [b + 2, b + 7, b + 6], [b + 2, b + 3, b + 7]]
-        t = (len(prof) - 1) * 4
-        F += [[t, t + 2, t + 3], [t, t + 3, t + 1]]
-        m.add(V, F, np.array(C), flat=True, kind=18)
-    m.tube([[0, 0.0, 0], [0, 0.90, 0]], [0.245, 0.245], n, 0x3A2A20)
-    m.tube([[0, 0.845, 0], [0, 0.86, 0]], [0.236, 0.234], n, 0xB98450, caps=(None, 0xC08C56), flat=True)
-    for x in (-0.13, 0.0, 0.13):
-        m.box([x, 0.8625, 0], [0.008, 0.004, 0.42], 0x5A3F2A, bev=0)
-    for y, r in ((0.10, 0.288), (0.30, 0.322), (0.60, 0.322), (0.80, 0.288)):
-        m.tube([[0, y - 0.018, 0], [0, y + 0.018, 0]], r + 0.004, 16, 0x5C6066, flat=True)
+    # Бочка из отдельных клёпок, крышка из трёх досок, обручи из лозы.
+    prof = [(0.0, 0.258), (0.16, 0.302), (0.45, 0.332), (0.74, 0.302), (0.90, 0.258)]
+    m = coop(Mesh(1), prof, 13, 0.030, (0.09, 0.27, 0.63, 0.81), big=True)
+    for q, x in enumerate((-0.155, 0.0, 0.155)):
+        L = 2 * math.sqrt(0.232 ** 2 - (abs(x) + 0.05 if x else 0.0) ** 2)
+        m.box([x, 0.862, 0], [0.147, 0.028, L], (0xCF9A60, 0xC08A50, 0xD9A869)[q], bev=0.1, kind=19)
+    m.tube([[0.03, 0.872, 0.11], [0.03, 0.902, 0.11]], [0.026, 0.021], 8, 0x9A6A3A, caps=CUT, flat=True)
     o["barrel"] = m
     # Печь: кирпичный куб с топкой, плитой и трубой сквозь крышу.
     m = Mesh(4)
@@ -747,9 +779,9 @@ def furniture():
     for q in range(7):
         m.tube([[-0.16 + q * 0.045, 0, 0], [-0.125 + q * 0.045, 0, 0]], 0.102, 10, (0xCDB681, 0xB99F68)[q % 2], flat=True)
     m.tube([[0, -0.08, 0.09], [0, -0.72, 0.09]], 0.014, 5, 0xCDB681)
-    m.put(vessel([(0, 0.13), (0.12, 0.155), (0.27, 0.175)], lambda k, i: hx(WOOD[k % 3]), 12), t=[0, -1.12, 0.09])
+    coop(m, [(0, 0.135), (0.13, 0.155), (0.27, 0.178)], 12, 0.018, (0.06, 0.20), at=[0, -1.12, 0.09])
     m.tube([[-0.17, -0.86, 0.09], [-0.10, -0.73, 0.09], [0.10, -0.73, 0.09], [0.17, -0.86, 0.09]], 0.010, 5, 0x55585C)
-    m.tube([[0, -1.04, 0], [0, -1.02, 0]], 0.80, 20, 0x3E93A8, caps=(None, 0x4FA9BC)).tube([[0, -1.018, 0], [0, -1.016, 0]], [0.55, 0.50], 20, 0x7CC6D2, caps=(None, 0x57B2C4))
+    pond(m, [0, -1.02, 0], 0.80, 24, WATER, 27)
     o["wellhead"] = m
     m = Mesh(1).box([0, 0.24, 0], [0.42, 0.48, 0.42], W2).box([0, 0.52, 0], [0.24, 0.10, 0.20], 0x55585C).box([0, 0.66, 0], [0.52, 0.16, 0.18], 0x74787E, bev=0.06)
     m.tube([[-0.25, 0.70, 0], [-0.46, 0.725, 0]], [0.075, 0.01], 8, 0x74787E, flat=True)
@@ -1022,9 +1054,8 @@ def ovens():
     m.tube([[-0.16, 1.42, 0], [0.16, 1.42, 0]], 0.105, 9, 0xCDB681, flat=True, caps=0xB59A62)
     m.box([1.04, 1.32, 0], [0.05, 0.26, 0.05], W2).tube([[1.05, 1.21, 0], [1.24, 1.21, 0]], 0.028, 7, W0, caps=CUT, flat=True)
     m.tube([[0.10, 1.40, 0], [0.10, 1.02, 0]], 0.014, 5, 0xCDB681)
-    m.tube([[0.10, 0.74, 0], [0.10, 1.00, 0]], [0.12, 0.155], 12, 0xB67C46, caps=(0x7E5638, 0x3A2A20), flat=True)
-    for y in (0.80, 0.94):
-        m.tube([[0.10, y - 0.012, 0], [0.10, y + 0.012, 0]], 0.150 if y > 0.9 else 0.137, 12, 0x5C6066, flat=True)
+    coop(m, [(0, 0.122), (0.13, 0.140), (0.26, 0.158)], 11, 0.018, (0.06, 0.20), at=[0.10, 0.74, 0])
+    pond(m, [0, 0.42, 0], 0.76, 24, WATER, 27)
     for sz in (-1, 1):
         R = rot([1, 0, 0], 38 * sz)
         for q in range(7):
@@ -1119,5 +1150,28 @@ def parts():
     return {k: v.bake(12, 0.3, 0.35) for k, v in o.items()}
 
 
+# Чем покрыт предмет: 22 холст и верёвка, 23 глина, 24 кожа, тесто, плоды. Дерево узнаём по цвету.
+CLOTHY = "rope thread cloth rag bandage shirt sack seeds wool cotton line ropeladder bale sandbag hat p_cloth f_rug f_hammock f_bedroll f_bed fiber flax"
+CLAYEY = "clay bowl bowl_raw pot pot_raw soup stew porridge tea_cup milk jam water_bowl lamp f_vase p_brick p_adobe p_tiles brick_raw tile_raw brick adobe tile tiles"
+SOFT = "leather hide waterskin boots coat_leather coat_fur hat_fur saddle bread dough cheese potato pumpkin melon orange coconut apple mushroom cabbage meat poultry fat wax book book_red sap f_beehive pie meat_pie"
+OF = {k: n for n, line in ((22, CLOTHY), (23, CLAYEY), (24, SOFT)) for k in line.split()}
+
+
+def dress(o):
+    """У предмета без рисунка появляется свой: по названию или, для дерева, по цвету и длинной стороне детали."""
+    wood = np.array([hx(c) for c in (*WOOD, *BARK, 0xD09A5E, 0xC08A50)])
+    for k, m in o.items():
+        own = OF.get(k, next((n for key, n in OF.items() if len(key) > 3 and k.startswith(key + "_")), 0))
+        for P, C, U in zip(m.P, m.C, m.U):
+            if U[:, 0].any() or not len(P):
+                continue
+            near = np.abs(C[:, None] - wood[None]).max(2).min(1)
+            if (own == 0 or k.startswith("f_")) and np.median(near) < 0.035:
+                U[:, 0] = (12, 25, 19)[int(np.argmax(np.ptp(P, axis=0)))] if np.ptp(P, axis=0).max() < 0.9 else (12, 18, 19)[int(np.argmax(np.ptp(P, axis=0)))]
+            elif own and not (own == 23 and C.mean() > 0.80):
+                U[:, 0] = own
+    return o
+
+
 def build():
-    return {**items(), **{f"f_{k}": v for k, v in {**furniture(), **ovens()}.items()}, **parts(), **camp(), "sandbag": sandbag()}
+    return dress({**items(), **{f"f_{k}": v for k, v in {**furniture(), **ovens()}.items()}, **parts(), **camp(), "sandbag": sandbag()})

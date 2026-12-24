@@ -7,11 +7,11 @@ extends Node3D
 const TRIP := 6.0  # сколько запаса даёт одна ходка
 const ROOM := 26.0  # больше у стройки не складывают
 const SAW := 0.45
+const STEP := 1.6  # одна видимая штука в куче
 
 var v: Dictionary
 var pile := 0.0
-var _heap: MultiMeshInstance3D
-var _heap_n := -1
+var heap: SitePile
 var _taken: Dictionary = {}  # деревья и вещи, за которые уже взялись
 var _logs: Array[LooseItem] = []
 var _crash := 0.0
@@ -20,12 +20,8 @@ var _crash := 0.0
 func setup(village: Dictionary) -> void:
 	v = village
 	pile = float(v.get("pile", 0.0))
-	_heap = MultiMeshInstance3D.new()
-	_heap.multimesh = MultiMesh.new()
-	_heap.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	_heap.material_override = G.mat("multi:built")
-	Shade.cast(_heap, true)
-	add_child(_heap)
+	heap = SitePile.new(self)
+	add_child(heap)
 
 
 func raw() -> String:
@@ -61,7 +57,7 @@ func _process(dt: float) -> void:
 	if not _seek.is_empty() and not _seek.has("done"):
 		G.flora.scout(_seek, _taken)
 	v.pile = pile
-	_draw_heap()
+	heap.show_pile(raw(), pile)
 	if _crash > 0.0:
 		_crash -= dt
 		if _crash <= 0.0:
@@ -73,32 +69,19 @@ func _process(dt: float) -> void:
 				_after_crash()
 
 
-func _draw_heap() -> void:
-	var n := clampi(ceili(pile / 1.6), 0, 15)
-	if n == _heap_n:
-		return
-	_heap_n = n
-	var at := store()
-	var m := raw()
-	var mm := _heap.multimesh
-	mm.instance_count = 0
-	mm.mesh = G.mesh({"log": "p_log1", "block": "p_block", "adobe": "p_adobe", "bamboo": "p_bamboo"}[m])
-	mm.instance_count = n
-	var size := Vector3(3.0, 0.27, 0.27) if m == "log" else Vector3(3.0, 0.12, 0.12) if m == "bamboo" else Vector3(0.52, 0.28, 0.32)
-	var row := 0
-	var i := 0
-	var per := 5
-	while i < n:
-		for k in mini(per - row, n - i):
-			var x := (k - (per - row - 1) * 0.5) * size.z * 1.04
-			var p := Vector3(0, (row + 0.5) * size.y * 0.9, x)
-			if m in ["block", "adobe"]:
-				p = Vector3((k - 2) * size.x * 1.03, (row + 0.5) * size.y, 0.0)
-			mm.set_instance_transform(i, Transform3D(Basis.from_scale(size), at + p))
-			i += 1
-		row += 1
-		if row >= per:
-			break
+## Подарок игрока: бревно легло в кучу, и артель пустит его на дом сверх своих планов.
+func gift(st: Dictionary) -> void:
+	var worth := float(WORTH.get(st.id, 0.0)) * int(st.get("n", 1))
+	pile = minf(ROOM, pile + worth * STEP)
+	_owe(worth)
+
+
+func _owe(worth: float) -> void:
+	v.gift = float(v.get("gift", 0.0)) + worth
+	if float(v.gift) >= Folk.GIFT and not v.get("extra", false):
+		v.extra = true
+		v.rep = int(v.rep) + 8
+		G.say(Lang.t("%s: из твоих брёвен строим ещё один дом. Спасибо!") % v.name, "ok")
 
 
 # --- кому что делать
@@ -155,15 +138,11 @@ func _given() -> Array:
 		return [{"go": b.global_position, "r": 1.3, "do": "lift", "t": 0.8, "face": b.global_position, "carry": "", "undo": func() -> void: _taken.erase(id), "fn": func() -> void:
 				_taken.erase(id)
 				if is_instance_valid(b) and not b.is_queued_for_deletion():
-					v.gift = float(v.get("gift", 0.0)) + worth * int(b.st.get("n", 1))
+					_owe(worth * int(b.st.get("n", 1)))
 					b.queue_free()},
 			{"go": to, "r": 1.8, "do": "drop", "t": 0.6, "face": to, "carry": "log", "fn": func() -> void:
 				pile += 1.5
-				G.snd.at("place_wood", to, -5.0)
-				if float(v.gift) >= Folk.GIFT and not v.get("extra", false):
-					v.extra = true
-					v.rep = int(v.rep) + 8
-					G.say(Lang.t("%s: из твоих брёвен строим ещё один дом. Спасибо!") % v.name, "ok")}]
+				G.snd.at("place_wood", to, -5.0)}]
 	return []
 
 

@@ -18,6 +18,9 @@ static func long_(size: Vector3) -> bool:
 
 ## Куда ляжет: {xf, size, still}. still - лежит надёжно и с места не сойдёт.
 static func plan(st: Dictionary, hit: Dictionary, yaw: float, turn: float) -> Dictionary:
+	var heap := hit.get("collider") as SitePile
+	if heap and heap.takes(st.id):
+		return heap.plan(st)
 	host = hit.get("collider") as Vehicle
 	if host == null:
 		return _plan(st, hit, yaw, turn)
@@ -154,6 +157,10 @@ static func put(st: Dictionary, q: Dictionary, on: Vehicle = null) -> LooseItem:
 	if on:
 		on.attach("lashed", q.xf, q.size, {"st": st, "ropes": 0})
 		return null
+	if q.has("heap"):
+		if is_instance_valid(q.heap):
+			(q.heap as SitePile).crew.gift(st)
+			return null
 	var b := G.loose.spawn(st, q.xf, Vector3.ZERO)
 	if q.still:
 		b.freeze = true
@@ -170,6 +177,9 @@ static func heap_spots(n: int) -> PackedVector3Array:
 
 
 static func heap_size(st: Dictionary) -> Vector3:
+	if st.id == "carcass" and st.has("kind"):
+		var m: Dictionary = G.meta.animals[st.kind]
+		return Vector3(float(m.len) * 1.9, float(m.h) * 0.55, float(m.h) * 0.9) * float(st.get("grown", 1.0))
 	var s := G.loose.size_of(st)
 	match heap_spots(int(st.get("n", 1))).size():
 		1:
@@ -191,6 +201,12 @@ static func load_plan(st: Dictionary, hit: Dictionary, yaw: float, turn: float) 
 
 
 static func show_heap(st: Dictionary, parent: Node3D) -> void:
+	if st.id == "carcass" and st.has("kind"):
+		var q := Creature.prop(st.kind, st.get("bare", false), float(st.get("meat", 1)) / Remains.full(st.kind))
+		q.scale = Vector3.ONE * float(st.get("grown", 1.0))
+		q.rotation = Vector3(0, PI * 0.5, PI * 0.5)
+		parent.add_child(q)
+		return
 	var s := G.loose.size_of(st)
 	var i := 0
 	for o in heap_spots(int(st.get("n", 1))):

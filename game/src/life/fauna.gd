@@ -23,8 +23,11 @@ func add(kind: String, p: Vector3) -> Creature:
 
 
 ## Тушу сняли с плеча: снова лежит на земле.
-func lay(st: Dictionary, p: Vector3) -> void:
+func lay(st: Dictionary, p: Vector3, yaw := INF) -> void:
 	var c := add(st.kind, p)
+	if yaw != INF:
+		c._yaw = yaw
+		c.rotation.y = yaw
 	c.dead = true
 	c.hp = 0.0
 	c.state = "dead"
@@ -37,6 +40,7 @@ func lay(st: Dictionary, p: Vector3) -> void:
 	if c.skinned:
 		for n: Node in c._body.find_children("*", "MeshInstance3D", true, false):
 			(n as MeshInstance3D).set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+		Remains.dress(c._sk, float(c.meat_left) / Remains.full(st.kind))
 
 
 func turn_into(c: Creature, kind: String) -> void:

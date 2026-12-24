@@ -30,7 +30,7 @@ void vertex() {
 	sun = 1.0;
 	if (roofed > 0.5) {
 		// У каждой доски и бревна свой кусок рисунка.
-		if (kind >= 12.0) spot += fract(dot(base, vec3(0.37, 0.71, 0.53))) * (kind >= 17.0 ? vec3(abs(NORMAL.x) > 0.8 ? 0.0 : 3.1, 0.0, 0.0) : vec3(3.1, 1.7, 2.3));
+		if (kind >= 12.0 && kind < 25.5) spot += fract(dot(base, vec3(0.37, 0.71, 0.53))) * (kind >= 17.0 ? vec3(abs(NORMAL.x) > 0.8 ? 0.0 : 3.1, 0.0, 0.0) : vec3(3.1, 1.7, 2.3));
 		vec4 q = vec4(world, 1.0);
 		sun = sun_at(shade_map, vec2(dot(q, shade_x), dot(q, shade_y)), q.y, 0.7);
 	}

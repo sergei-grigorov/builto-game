@@ -254,6 +254,8 @@ func _scan() -> void:
 		elif c is Sack:
 			label = Lang.t("Мешок с вещами")
 			list.append(act(Lang.t("Забрать"), "@bag", "take", 0.35, (c as Sack).take))
+		elif c is SitePile:
+			label = Lang.t("Куча стройки: %s") % (c as SitePile).crew.v.name
 		elif c is Vehicle:
 			_o_vehicle(c)
 		elif c.collision_layer & G.LAYER_TREE:
@@ -273,6 +275,8 @@ func _scan() -> void:
 	elif target is LooseItem and def.has("part") and can_lay(def) and Lay.long_(G.loose.size_of(h)) and Lay.long_((target as LooseItem).size()):
 		# С бревном в руках смотришь на лежащее бревно: значит, складываешь штабель.
 		_o_lay(h, def, false)
+	if id == "carcass" and h.has("kind") and not hit.is_empty() and (hit.normal as Vector3).y > 0.5 and (target is StaticBody3D and not target is Fire):
+		_o_carcass(h)
 	if not hit.is_empty() and hit.collider is Vehicle and not h.is_empty() and not laying and (hit.normal as Vector3).y > 0.6:
 		_o_load(h, def)
 	list.append_array(_heap_more)
@@ -316,7 +320,23 @@ func _o_settle(id: String) -> void:
 		return
 	if not list.any(func(o: Dictionary) -> bool: return o.n == Lang.t("Сесть")):
 		list.append(act(Lang.t("Сесть"), "chair", "", 0.0, func() -> void: p.settle("sit", at)))
-	list.append(act(Lang.t("Лечь"), "bedroll", "", 0.0, func() -> void: p.settle("lie", at)))
+	var along := _bunk(q) if q and q.fix in ["bed", "sling"] else []
+	list.append(act(Lang.t("Лечь"), "bedroll", "", 0.0, func() -> void:
+		if along.is_empty():
+			p.settle("lie", at)
+		else:
+			p.settle("lie", along[0], along[1])))
+
+
+## На кровати и в гамаке ложатся вдоль: голова у того края, что ближе. [где голова, куда ноги].
+func _bunk(q: Build.Piece) -> Array:
+	var b := q.xf.basis.orthonormalized()
+	var long := b.z if q.fix == "sling" or q.size.z >= q.size.x else b.x
+	var half := (0.95 if q.fix == "sling" else maxf(q.size.x, q.size.z) * 0.5) - 0.28
+	if (G.player.global_position - q.xf.origin).dot(long) < 0.0:
+		long = -long
+	var top := q.xf.origin + Vector3(0, -0.10 if q.fix == "sling" else q.size.y * 0.5, 0)
+	return [top + long * half, atan2(long.x, long.z)]
 
 
 static func _round_top(q: Build.Piece) -> bool:
@@ -1381,11 +1401,15 @@ func _o_fire(f: Fire) -> void:
 			var part := "poultry_cooked" if Species.ALL[s.kind].has("poultry") else "meat_cooked"
 			var bite := func() -> void:
 				s.meat = int(s.meat) - 1
-				if int(s.meat) <= 0:
-					f.take(0)
-					b.gain({"id": "bone", "n": maxi(1, int(Species.ALL[s.kind].get("bone", 1)))}, f.global_position + Vector3(0, 0.6, 0))
-				else:
-					f._draw_slots()
+				f._draw_slots()
+			if int(s.meat) <= 0:
+				# Остов сам не исчезнет: пока он на вертеле, новое не насадишь.
+				label = label.split("\n")[0] + "\n" + Lang.t("На вертеле одни кости")
+				list.append(act(Lang.t("Снять кости"), "bone", "take", 0.5, func() -> void:
+					if not f.slots.is_empty() and f.slots[0].st.has("kind"):
+						var n := maxi(1, int(Species.ALL[f.take(0).kind].get("bone", 1)))
+						b.gain({"id": "bone", "n": n}, f.global_position + Vector3(0, 0.6, 0))))
+				return
 			list.append(act(Lang.t("Есть с вертела"), part, "eat", 1.2, func() -> void:
 				_eaten({"id": part, "n": 1})
 				bite.call(), true))
@@ -1629,7 +1653,7 @@ func _o_piece(q: Build.Piece) -> void:
 					return
 				if Cargo.is_cargo(held.id):
 					Cargo.untie(q)
-				elif not Lay.long_(G.loose.size_of(held)):
+				elif not Hands.on_shoulder(held) and not Lay.long_(G.loose.size_of(held)):
 					q.v.detach(q)
 					b.gain(held, q.xf.origin)
 				elif shoulder(held):
@@ -2198,6 +2222,23 @@ static func can_lay(def: Dictionary) -> bool:
 	return not def.part.get("real", false) and not def.get("shape", false) and not def.part.get("ship", false)
 
 
+## Тушу кладут на землю или на пол бережно, там её и разделывают.
+func _o_carcass(h: Dictionary) -> void:
+	var at: Vector3 = hit.position
+	var yaw := G.player.yaw + PI * 0.5 + deg_to_rad(turn)
+	var size := Lay.heap_size(h)
+	_show_ghost("p_beam", Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), at + Vector3(0, size.y * 0.5, 0)), size, true)
+	list.push_front(act(Lang.t("Положить"), "carcass", "put", 0.5, func() -> void:
+		var bag := G.player.bag
+		if bag.hand().get("id", "") != "carcass":
+			return
+		G.fauna.lay(bag.hand(), at + Vector3(0, 0.05, 0), yaw)
+		bag.slots[bag.sel] = {}
+		bag.touch()
+		G.snd.at("thud", at, -8.0)))
+	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
+
+
 ## На плот и на палубу ставят что угодно - руду, глину, бочонок, инструмент: стопка из руки ложится кучкой и едет вместе с судном.
 func _o_load(h: Dictionary, def: Dictionary) -> void:
 	if def.has("part") and can_lay(def) or h.id == "boulder":
@@ -2243,9 +2284,10 @@ func _o_lay(h: Dictionary, def: Dictionary, raw_use: bool) -> void:
 	else:
 		list.push_front(a)
 	if not target is LooseItem:
-		list.append(act(Lang.t("Строить"), "hammer_stone", "", 0.0, func() -> void: laying = false))
+		if not target is SitePile:
+			list.append(act(Lang.t("Строить"), "hammer_stone", "", 0.0, func() -> void: laying = false))
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
-	label = Items.title(h.id) + "\n" + Lang.t("Ляжет свободно, без клиньев")
+	label = Items.title(h.id) + "\n" + (Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Ляжет свободно, без клиньев"))
 
 
 func _show_ghost(m: String, xf: Transform3D, s: Vector3, ok: bool) -> void:

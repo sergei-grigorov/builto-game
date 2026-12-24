@@ -496,8 +496,6 @@ static func soup(s: Shaped.Soup, ends: Array) -> void:
 			Props.bar(s, Vector3(ex * 0.4 + t, 0.19, len * e), tie, 0.012, 0.012, Shaped.ROPE)
 		# Петля вокруг бруса.
 		Props.bar(s, tie - Vector3(0.07, 0, 0), tie + Vector3(0.07, 0, 0), 0.03, 0.03, Shaped.ROPE)
-	# Свёрнутое одеяло в изголовье.
-	Props.bar(s, Vector3(-0.2, -0.02, -len * 0.62), Vector3(0.2, -0.02, -len * 0.62), 0.09, 0.07, Color("a4523f"))
 
 
 ## Повесить гамак руками: на судне - к ближним брусьям, на суше - между двумя стойками или деревьями.

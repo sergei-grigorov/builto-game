@@ -222,12 +222,12 @@ var _beast: Node3D
 
 ## Туша на вертеле: насажена вдоль, медленно поворачивается, по мере еды худеет.
 func _draw_beast(st: Dictionary) -> void:
-	_beast = Creature.prop(st.kind, true)
+	var left := float(st.meat) / maxf(1.0, float(Remains.full(st.kind)))
+	_beast = Creature.prop(st.kind, true, left)
 	add_child(_beast)
 	var m: Dictionary = G.meta.animals[st.kind]
 	var k := minf(1.0, 0.98 / float(m.len)) * float(st.get("grown", 1.0))
-	var left := float(st.meat) / maxf(1.0, float(st.get("full", st.meat)))
-	_beast.scale = Vector3(k * lerpf(0.45, 1.0, left), k * lerpf(0.6, 1.0, left), k)
+	_beast.scale = Vector3.ONE * k
 	_beast.position = Vector3(0, 1.0, 0)
 	var sk := _beast.get_child(0) as Node3D
 	sk.position = Vector3(0, -float(m.h) * 0.78, 0)

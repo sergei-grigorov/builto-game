@@ -1,10 +1,12 @@
 // Всё, что сделано из моделей: цвет в вершинах, вид материала в UV.x, качание на ветру в UV.y.
 // 0 обычное, 1 листва, 2 хвоя, 3 вечнозелёное, 4 трава и посевы, 5 огонь, 6-9 одежда, кожа, волосы,
 // 10 кора, 11 береста, 13 камень, 14 ствол пальмы, 15 лист пальмы, 16 железо (тона уже в вершинах),
-// 12, 18 и 19 дерево волокнами вдоль x, y и z, 17 и 20 бревно и берёзовое бревно вдоль x, 21 плод.
+// 12, 18 и 19 дерево волокнами вдоль x, y и z, 17 и 20 бревно и берёзовое бревно вдоль x, 21 плод,
+// 22 холст и верёвка, 23 глина, 24 кожа, тесто и плоды, 25 мелкое дерево вдоль y, 26 и 27 вода в ведре и в колодце.
 #include "toon.gdshaderinc"
 
 varying flat float kind;
+varying flat float tick; // секунды: в fragment() включаемых файлов TIME не виден
 varying vec3 spot; // место на модели в метрах
 varying vec3 face;
 varying vec4 lit; // rgb - свет огней, w - туман
@@ -70,6 +72,13 @@ vec3 marks(vec3 c) {
 		vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
 		return c * textureLod(ground, vec3(q * 0.30, 4.0), lod - 1.0).rgb * 1.66;
 	}
+	if (kind > 21.5) {
+		// Мелкие вещи держат в руках: рисунок у них чаще, чем у стен.
+		vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? spot.zy : spot.xy;
+		if (kind == 25.0) return c * textureLod(ground, vec3(q.y * 2.2, q.x * 3.0, 9.0), lod + 1.4).rgb * 2.0;
+		float k = kind == 22.0 ? 4.2 : 3.2;
+		return c * textureLod(ground, vec3(q * k, kind - 10.0), lod + 1.9).rgb * 2.0;
+	}
 	vec3 at;
 	if (kind == 17.0 || kind == 20.0) at = n.x > 0.8 ? vec3(spot.yz + 0.5, 10.0) : vec3(turn_of(spot.yz), spot.x * 0.9, kind == 17.0 ? 6.0 : 7.0);
 	else if (kind == 12.0) at = n.x > 0.8 ? vec3(spot.yz * 2.0, 10.0) : vec3(spot.x * 0.6, (n.y > 0.7 ? spot.z : spot.y) * 0.9, 9.0);
@@ -79,7 +88,21 @@ vec3 marks(vec3 c) {
 	return c * textureLod(ground, at, lod).rgb * 2.0;
 }
 
+/// Вода в ведре и колодце: два кольца расходятся от середины, в стороне белый блик мазком.
+vec3 pool(vec3 c) {
+	float big = kind == 27.0 ? 1.25 : 9.0;
+	vec2 q = spot.xz * big;
+	float r = length(q);
+	float t = tick;
+	float ring = max(1.0 - abs(r - fract(t * 0.16)) * 22.0, 1.0 - abs(r - fract(t * 0.16 + 0.5)) * 22.0) * (1.0 - r);
+	c = mix(c, vec3(0.62, 0.89, 0.93), 0.75 * clamp(ring * 2.0, 0.0, 1.0));
+	vec2 g = q - vec2(-0.28, 0.36 + 0.02 * sin(t));
+	float shine = max(1.0 - length(g * vec2(3.4, 13.0)), 1.0 - length((g + vec2(-0.16, 0.16)) * vec2(6.0, 18.0)));
+	return mix(c, vec3(0.93, 0.98, 0.98), clamp(shine * 9.0, 0.0, 1.0));
+}
+
 vec3 paint_thing(vec3 c) {
+	if (kind > 25.5) return pool(c) * mix(vec3(0.74, 0.71, 0.84), vec3(1.0), clamp(tone.x, 0.0, 1.0));
 	if (kind == 4.0 || kind == 15.0 || kind == 16.0) return c;
 	if (kind >= 1.0 && kind <= 3.0) {
 		// Крона в три тона: жёлто-зелёный верх, свой цвет, бирюзовый низ.
@@ -87,7 +110,7 @@ vec3 paint_thing(vec3 c) {
 		return mix(c, vec3(0.72, 0.75, 0.33), 0.55 * clamp(tone.x * 3.8 - 1.37, 0.0, 1.0));
 	}
 	// Мелкий рисунок вдали не виден, и считать его незачем.
-	if (kind >= 10.0 && kind < 21.0 && tone.y < 5.67) c = marks(c);
+	if (kind >= 10.0 && kind != 21.0 && tone.y < 5.67) c = marks(c);
 	return c * mix(vec3(0.74, 0.71, 0.84), vec3(1.0), clamp(tone.x, 0.0, 1.0));
 }
 
@@ -107,6 +130,7 @@ vec3 snow_on(vec3 c, float amount) {
 /// Общий конец vertex(): тона, туман и свет огней. Макрос, потому что varying в функции менять нельзя.
 #define SETTLE \
 	face = NORMAL; \
+	tick = TIME; \
 	vec3 world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); \
 	if ((kind == 17.0 || kind == 20.0) && abs(NORMAL.x) > 0.8) spot = VERTEX; \
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; \

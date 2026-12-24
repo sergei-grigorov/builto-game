@@ -5,7 +5,7 @@
 
 Срез, пол и насыпь - рисованные картинки 0.4.0, здесь они приводятся к общей палитре.
 Трава, камень и песок рисуются кодом в том же духе: спокойная заливка, пятна в два-три тона, мазки.
-На выходе одна высокая картинка: слои идут сверху вниз в порядке LAYERS, за ними MARKS и последним снег.
+На выходе одна высокая картинка: слои идут сверху вниз в порядке LAYERS, за ними MARKS, снег (11), холст (12), глина (13) и мягкое (14).
 """
 
 import math
@@ -461,6 +461,71 @@ def snow():
     return p.array()
 
 
+def weave():
+    """Холст: нити крест-накрест короткими мазками, кое-где складка и узелок."""
+    g = np.random.default_rng(71)
+    p = Pad(GREY)
+    n, step = 26, S / 26
+    for i in range(n):
+        for j in range(n):
+            up = (i + j) % 2 == 0
+            k = g.uniform(-9, 9)
+
+            def f(c, up=up, k=k):
+                c.rotate(0 if up else math.pi / 2)
+                for dy, col, a in ((step * 0.20, INK, 0.30), (0, (150 + k, 147 + k, 142 + k) if up else (124 + k, 121 + k, 117 + k), 1.0), (-step * 0.14, GLINT, 0.28)):
+                    c.save()
+                    c.translate(0, dy)
+                    stroke(c, step * 1.02, step * (0.34 if a > 0.9 else 0.10), 0)
+                    c.set_source_rgba(*hexf(tuple(min(255, v) for v in col)), a)
+                    c.fill()
+                    c.restore()
+            p.put((i + 0.5) * step, (j + 0.5) * step, step, f)
+    for q in scatter(g, 9, 220):
+        marks(p, q, g.uniform(220, 430), g.uniform(7, 13), g.uniform(-26, 26), g.uniform(0.9, 1.5), a=0.30)
+    return p.array()
+
+
+def clay():
+    """Глина с круга: пологие кольца, светлый блик мазком, крапины и сколы."""
+    g = np.random.default_rng(73)
+    p = Pad(GREY)
+    patches(p, g, 12, 220, (150, 280), (24, 46), 0.34)
+    for q in scatter(g, 26, 120):
+        marks(p, q, g.uniform(260, 620), g.uniform(4, 8), g.uniform(-10, 10), g.uniform(-0.04, 0.04), a=0.40)
+    for q in scatter(g, 60, 70):
+        r = g.uniform(5, 13)
+        dark = g.random() < 0.65
+
+        def f(c, r=r, dark=dark, s=int(q[0])):
+            blob(c, np.random.default_rng(s), r * 1.3, r, 0.3, 6)
+            c.set_source_rgba(*hexf(INK if dark else GLINT), 0.42 if dark else 0.55)
+            c.fill()
+        p.put(*q, 24, f)
+    return p.array()
+
+
+def soft():
+    """Кожа, тесто, мешки, плоды: мягкие пятна, короткие штрихи и точки."""
+    g = np.random.default_rng(79)
+    p = Pad(GREY)
+    patches(p, g, 16, 200, (90, 170), (60, 110), 0.40)
+    for q in scatter(g, 40, 104):
+        n, t = int(g.integers(2, 4)), g.uniform(-0.7, 0.3)
+        for j in range(n):
+            marks(p, (q[0] + j * 6, q[1] + j * g.uniform(18, 26)), g.uniform(46, 100), g.uniform(3.5, 6), g.uniform(-8, 8), t, a=0.40, glint=j == 0)
+    for q in scatter(g, 50, 74):
+        r = g.uniform(4, 8)
+
+        def f(c, r=r):
+            c.new_path()
+            c.arc(0, 0, r, 0, 6.2832)
+            c.set_source_rgba(*hexf(INK), 0.34)
+            c.fill()
+        p.put(*q, 14, f)
+    return p.array()
+
+
 def lab(a):
     return cv2.cvtColor(a.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
 
@@ -482,7 +547,7 @@ def main(src, out):
     keep = {"grass": (1.0, 1.0), "floor": (0.95, 0.8), "wall": (0.92, 0.75), "heap": (0.80, 0.7), "rock": (1.0, 1.0), "sand": (1.0, 1.0)}
     rows = [tone(pic[n], TONE[n], *keep[n]) for n in LAYERS]
     rows += [globals()[n]() for n in MARKS]
-    rows.append(snow())
+    rows += [snow(), weave(), clay(), soft()]
     os.makedirs(out, exist_ok=True)
     cv2.imwrite(f"{out}/ground.png", np.concatenate(rows)[..., ::-1])
 

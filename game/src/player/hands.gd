@@ -79,6 +79,8 @@ func _arm(p: Node3D) -> MeshInstance3D:
 func shirt(c: Color) -> void:
 	_ar.set_instance_shader_parameter("shirt", c)
 	_al.set_instance_shader_parameter("shirt", c)
+	if G.player and G.player.body:
+		G.player.body.shirt(c)
 
 
 ## Взять в руки то, что лежит в петле.
@@ -154,7 +156,7 @@ func _load(st: Dictionary) -> Node3D:
 	var n := Node3D.new()
 	_top.add_child(n)
 	if st.id == "carcass":
-		var q := Creature.prop(st.kind, st.get("bare", false))
+		var q := Creature.prop(st.kind, st.get("bare", false), float(st.get("meat", 1)) / Remains.full(st.kind))
 		n.add_child(q)
 		var m: Dictionary = G.meta.animals[st.kind]
 		var k := minf(1.0, 0.95 / float(m.len)) * float(st.get("grown", 1.0))
