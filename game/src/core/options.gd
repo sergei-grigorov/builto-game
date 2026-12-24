@@ -6,8 +6,8 @@ const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "sh
 
 ## Чем жертвовать, когда телефон не успевает. Замер на Adreno 619 (24.12): чёткость ниже 75% почти ничего не даёт,
 ## только портит картинку, поэтому дальше уходит густота травы вдали, а тени - в самом конце.
-## Чёткость, доля травы, тени.
-const LADDER: Array = [[1.00, 1.0, true], [0.92, 1.0, true], [0.85, 1.0, true], [0.80, 1.0, true], [0.75, 1.0, true], [0.75, 0.7, true], [0.75, 0.5, false]]
+## Чёткость, доля травы, тени, сглаживание краёв.
+const LADDER: Array = [[1.00, 1.0, true, true], [0.92, 1.0, true, true], [0.85, 1.0, true, true], [0.80, 1.0, true, true], [0.75, 1.0, true, true], [0.75, 0.7, true, true], [0.75, 0.6, true, false], [0.75, 0.5, false, false], [0.68, 0.4, false, false]]
 const START := 3
 
 static var shadows_fit := true
@@ -48,7 +48,6 @@ static func apply() -> void:
 	_fit(s <= 0.0)
 	if s > 0.0:
 		vp.scaling_3d_scale = s
-	vp.msaa_3d = Viewport.MSAA_2X if int(G.opt.quality) > 0 else Viewport.MSAA_DISABLED
 	vp.mesh_lod_threshold = 1.0
 	if G.snd:
 		G.snd.apply_volume()
@@ -71,6 +70,7 @@ static func _fit(auto: bool) -> void:
 	var was := shadows_fit
 	grass_fit = q[1]
 	shadows_fit = q[2]
+	G.tree.root.msaa_3d = Viewport.MSAA_2X if int(G.opt.quality) > 0 and q[3] else Viewport.MSAA_DISABLED
 	G.ink(bool(G.opt.get("ink", false)))
 	if was != shadows_fit and G.sky:
 		G.sky.apply_quality()
