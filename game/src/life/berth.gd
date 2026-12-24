@@ -348,6 +348,8 @@ static func missing(v: Vehicle, n: int) -> Dictionary:
 		var b: Dictionary = p.beds[i]
 		if _built(v, "b%d" % i) == null:
 			return {"title": "вешает гамак" if b.kind == "hammock" else "стелет лежанку", "at": b.xf.origin, "need": {}, "put": func() -> void:
+				if not is_instance_valid(v):
+					return
 				var data := {"berth": "b%d" % i}
 				if b.has("ends"):
 					data.ends = b.ends
@@ -356,6 +358,8 @@ static func missing(v: Vehicle, n: int) -> Dictionary:
 		var t: Dictionary = p.tables[i]
 		if _built(v, "t%d" % i) == null:
 			return {"title": "сколачивает стол", "at": t.at, "need": {"plank": 6}, "put": func() -> void:
+				if not is_instance_valid(v):
+					return
 				var b := Basis(Vector3.UP, PI * 0.5)
 				var s: Vector3 = Items.get_def("table").part.size
 				v.attach("table", v.global_transform * Transform3D(b, t.at + Vector3(0, s.y * 0.5, 0)), s, {"berth": "t%d" % i})

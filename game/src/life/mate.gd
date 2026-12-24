@@ -485,6 +485,8 @@ func _home_life(q: Person, dt: float) -> bool:
 			_meal = Berth.DAY_MEAL
 			return true
 	# Обживают палубу: гамак, лежанка, стол с лавками. Своё у каждого с собой, на стол нужны доски.
+	if s.setup.has("on") and s.setup.on != ship.get_instance_id():
+		s.setup = {}  # перешли на другое судно
 	if s.setup.is_empty() and not held and not night and m.role != "helm" and not _captain(m):
 		_setup -= dt
 		if _setup <= 0.0:
@@ -496,6 +498,7 @@ func _home_life(q: Person, dt: float) -> bool:
 					short = short or Hold.count(ship, id) + (s.count(id) if s.depot != Vector3.INF and s.depot.distance_to(ship.global_position) < 40.0 else 0) < int(w.need[id])
 				if not short:
 					w.who = m
+					w.on = ship.get_instance_id()
 					w.t = 5.0
 					s.setup = w
 	if not s.setup.is_empty() and is_same(s.setup.get("who"), m):

@@ -250,6 +250,11 @@ def gauges():
         strip[..., 3] = capsule(strip.shape[0], 112, strip.shape[0] / 2 - 1)
         save(f"{OUT}/f_{k}.png", strip)
         save(f"{OUT}/g_{k}.png", flame_icon() if poly is None else cutout(src, poly))
+    # Тёмное пятно внизу слева на рисунке закрашиваем соседним деревом.
+    spot = (np.clip(base[285:315, 60:110, :3], 0, 1) * 255).astype(np.uint8)
+    lum = spot.astype(int).sum(2)
+    mask = cv2.dilate((lum < np.median(lum) - 60).astype(np.uint8) * 255, np.ones((5, 5), np.uint8))
+    base[285:315, 60:110, :3] = cv2.inpaint(spot, mask, 5, cv2.INPAINT_TELEA) / 255.0
     save(f"{OUT}/hud_right.png", base)
 
 
