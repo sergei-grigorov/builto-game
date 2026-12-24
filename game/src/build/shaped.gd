@@ -656,8 +656,13 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 				# За десяток шагов пухлость держится на одних нормалях.
 				var w0 := (p[0] - p[3] as Vector3).normalized()
 				var w1 := (p[1] - p[2] as Vector3).normalized()
-				var c0: Vector3 = ((p[0] as Vector3) + p[3]) * 0.5 + u0 + z0 * plump * 0.6
-				var c1: Vector3 = ((p[1] as Vector3) + p[2]) * 0.5 + u1 + z1 * plump * 0.6
+				# Концы чуть ниже и чуть заходят на соседнюю доску: на стыке мягкая ложбинка, а не щель и не рябь двух граней.
+				var l0 := (hi[0] - hi[1]).normalized() * 0.012 if i == 0 else Vector3.ZERO
+				var l1 := (hi[n - 1] - hi[n - 2]).normalized() * 0.012 if i == n - 2 else Vector3.ZERO
+				for g in 4:
+					p[g] += l0 if g in [0, 3] else l1
+				var c0: Vector3 = ((p[0] as Vector3) + p[3]) * 0.5 + u0 + z0 * plump * (0.6 if i > 0 else 0.36)
+				var c1: Vector3 = ((p[1] as Vector3) + p[2]) * 0.5 + u1 + z1 * plump * (0.6 if i < n - 2 else 0.36)
 				var k0 := (z0 + w0 * 1.1).normalized()
 				var k1 := (z1 + w1 * 1.1).normalized()
 				var j0 := (z0 - w0 * 1.1).normalized()
@@ -670,21 +675,23 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 					s.safe.append([m0, s.v.size()])
 				continue
 			# Доска вылеплена: посередине пухлая, к краям круто уходит вниз, в стыке между поясами мягкая тень.
+			# Всё считается по своему сечению: иначе соседние куски одной доски расходятся на волос, и в щель светит точками.
 			var out: Vector3 = p[0] - p[3]
 			var wide := out.length()
+			var wid1 := (p[1] as Vector3).distance_to(p[2])
 			var bev := clampf(0.040 / maxf(wide, 0.03), 0.08, 0.28)
+			var bev1 := clampf(0.040 / maxf(wid1, 0.03), 0.08, 0.28)
 			var x0 := out.normalized()
 			var x1: Vector3 = ((p[1] as Vector3) - (p[2] as Vector3)).normalized()
-			var fat := clampf(wide * 0.10, 0.004, plump)  # насколько середина выше кромки
 			var s0 := 0.86 if i == 0 else 1.0
 			var s1 := 0.86 if i == n - 2 else 1.0
-			var e0 := fat * (0.6 if i == 0 else 1.0)
-			var e1 := fat * (0.6 if i == n - 2 else 1.0)
+			var e0 := clampf(wide * 0.10, 0.004, plump) * (0.6 if i == 0 else 1.0)  # насколько середина выше кромки
+			var e1 := clampf(wid1 * 0.10, 0.004, plump) * (0.6 if i == n - 2 else 1.0)
 			# Кромки чуть заходят на соседей: в стыках не просвечивает море.
 			var along0 := (hi[0] - hi[1]).normalized() * 0.034 if i == 0 else Vector3.ZERO
 			var along1 := (hi[n - 1] - hi[n - 2]).normalized() * 0.034 if i == n - 2 else Vector3.ZERO
 			var g0 := [(p[0] as Vector3) + u0 * 0.10 + x0 * 0.015 + along0, (p[0] as Vector3).lerp(p[3], bev) + u0 + z0 * e0 * 0.55 + along0 * 0.6, ((p[0] as Vector3) + p[3]) * 0.5 + u0 + z0 * e0 + along0 * 0.6, (p[3] as Vector3).lerp(p[0], bev) + u0 + z0 * e0 * 0.55 + along0 * 0.6, (p[3] as Vector3) + u0 * 0.10 - x0 * 0.015 + along0]
-			var g1 := [(p[1] as Vector3) + u1 * 0.10 + x1 * 0.015 + along1, (p[1] as Vector3).lerp(p[2], bev) + u1 + z1 * e1 * 0.55 + along1 * 0.6, ((p[1] as Vector3) + p[2]) * 0.5 + u1 + z1 * e1 + along1 * 0.6, (p[2] as Vector3).lerp(p[1], bev) + u1 + z1 * e1 * 0.55 + along1 * 0.6, (p[2] as Vector3) + u1 * 0.10 - x1 * 0.015 + along1]
+			var g1 := [(p[1] as Vector3) + u1 * 0.10 + x1 * 0.015 + along1, (p[1] as Vector3).lerp(p[2], bev1) + u1 + z1 * e1 * 0.55 + along1 * 0.6, ((p[1] as Vector3) + p[2]) * 0.5 + u1 + z1 * e1 + along1 * 0.6, (p[2] as Vector3).lerp(p[1], bev1) + u1 + z1 * e1 * 0.55 + along1 * 0.6, (p[2] as Vector3) + u1 * 0.10 - x1 * 0.015 + along1]
 			if flat:
 				# Палубной доске хватает плоской середины с мягкими краями.
 				for k in 3:
@@ -712,11 +719,11 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 				s.quad(p[3] + u0 * 0.10, p[2] + u1 * 0.10, p[2] - u1, p[3] - u0, -out, Color(col, 0.30), 12.0, mid)
 			# Торец повторяет пухлый профиль: квадратный торчал бы чёрными уголками на каждом стыке.
 			if i == 0:
-				s.quad(g0[0], g0[1], g0[3], g0[4], lo[0] - lo[1], Color(col, 0.35), 12.0, mid)
-				s.quad(g0[0], g0[4], p[3] - u0 + along0, p[0] - u0 + along0, lo[0] - lo[1], Color(col, 0.35), 12.0, mid)
+				s.quad(g0[0], g0[1], g0[3], g0[4], lo[0] - lo[1], Color(col, 0.60), 12.0, mid)
+				s.quad(g0[0], g0[4], p[3] - u0 + along0, p[0] - u0 + along0, lo[0] - lo[1], Color(col, 0.60), 12.0, mid)
 			if i == n - 2:
-				s.quad(g1[0], g1[1], g1[3], g1[4], lo[-1] - lo[-2], Color(col, 0.35), 12.0, mid)
-				s.quad(g1[0], g1[4], p[2] - u1 + along1, p[1] - u1 + along1, lo[-1] - lo[-2], Color(col, 0.35), 12.0, mid)
+				s.quad(g1[0], g1[1], g1[3], g1[4], lo[-1] - lo[-2], Color(col, 0.60), 12.0, mid)
+				s.quad(g1[0], g1[4], p[2] - u1 + along1, p[1] - u1 + along1, lo[-1] - lo[-2], Color(col, 0.60), 12.0, mid)
 
 
 ## Кромка почти прямая: по трём точкам её не отличить.

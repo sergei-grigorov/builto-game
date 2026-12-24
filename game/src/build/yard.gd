@@ -1604,7 +1604,7 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 			r += Vector3(0, -off.y, off.x)
 		lo.append(Vector3(p.x, p.y, maxf(p.z, 0.03) * side))
 		hi.append(Vector3(r.x, r.y, maxf(r.z, 0.03) * side))
-	if modern(s) and i + 4 > s.stations.size() and i > 0 and span.x < float(a.x) + 0.02:
+	if modern(s) and not even(s) and i + 4 > s.stations.size() and i > 0 and span.x < float(a.x) + 0.02:
 		# На крутом завороте доски встречаются под углом: внахлёст, чтобы между ними не светило.
 		lo[0] -= (lo[1] - lo[0]).normalized() * 0.05
 		hi[0] -= (hi[1] - hi[0]).normalized() * 0.05
