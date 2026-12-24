@@ -29,7 +29,7 @@ func run(t: Node, seed_v: int) -> void:
 			deer = c
 	# Поляна без деревьев и воды: иначе итог зависит от того, что выросло рядом.
 	var glade := _glade(o)
-	await t.put(glade + Vector3(0, 0.3, 0))
+	await t.stand(glade + Vector3(0, 0.3, 0))  # пока земля не встала, можно провалиться и погибнуть
 	deer.global_position = t.ground(glade.x + 4.0, glade.z) + Vector3(0, 0.3, 0)
 	await t.sec(0.3)
 	deer.tame = false
