@@ -1,6 +1,6 @@
 class_name Shipwright
 ## Чертежи судов на киле: от шлюпки до галеона. Собираются из тех же деталей, что кладёт игрок, и теми же правилами.
-## l - киль, k - брёвен в шпангоуте, bow и stern - на сколько выше борт на баке и юте, decks - палубы над килем,
+## l - киль, k - брёвен в шпангоуте, bow и stern - на сколько выше борт на баке и юте (целыми поясами по Yard.BELT), decks - палубы над килем,
 ## masts - [место вдоль киля долей, высота, рей].
 
 const PLANS: Dictionary = {
@@ -8,10 +8,10 @@ const PLANS: Dictionary = {
 	"fluyt": {"l": 22.0, "k": 8.0, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.45, true], [9.0, 0.0, false]], "decks": [1.4, 3.3, 5.3], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.0, 1]], "cabin": true},
 	"indiaman": {"name": "indiaman", "zones": [[-0.20, 8.36, true], [0.17, 7.05, false], [0.355, 8.36, true], [9.0, 6.9, false]], "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [1.7, 3.9, 6.1, 8.2], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
 	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 3},
-	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.25, "stern": 0.3, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
-	"brig": {"l": 17.0, "k": 5.6, "bow": 0.3, "stern": 0.5, "decks": [0.45, 2.15], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.0, 2], [-0.16, 13.0, 2]], "cabin": true},
+	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.28, "stern": 0.28, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
+	"brig": {"l": 17.0, "k": 5.6, "bow": 0.28, "stern": 0.56, "decks": [0.45, 2.15], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.0, 2], [-0.16, 13.0, 2]], "cabin": true},
 	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
-	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.35, "stern": 0.6, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true, "sprit": 4.4},
+	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.28, "stern": 0.56, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true, "sprit": 4.4},
 	"galleon": {"name": "galleon", "zones": [[-0.36, 7.75, true], [-0.15, 5.72, true], [0.12, 0.0, false], [0.33, 5.72, true], [9.0, 4.35, false]], "beak": 0.33, "l": 24.0, "k": 10.0, "bow": 2.45, "stern": 3.4, "decks": [1.3, 3.4, 5.5, 7.6], "round": 1, "gallery": [3, 3], "guns": 2, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.235, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
 }
 

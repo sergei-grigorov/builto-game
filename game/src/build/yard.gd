@@ -7,6 +7,7 @@ const BELT := 0.28  # ширина пояса обшивки
 const RAKE := 0.38  # наклон форштевня: метров вперёд на метр вверх
 const BIG := 9.0  # с такой длины корма срезана и зашивается транцем
 const GAP := 0.6  # ближе шпангоуты не ставят
+const SLIVER := BELT * 0.42  # уже такой полоски доску не кладут: на неё шире соседняя
 
 
 class Ship:
@@ -563,14 +564,49 @@ static func _brim(s: Ship, i: int, k: int, t: float) -> float:
 	if tb > 1e5:
 		tb = ta
 	var h := absf(ta - tb)
+	var gap := maxf(0.1, float(s.stations[i + 1].x) - float(s.stations[i].x))
+	if even(s):
+		return _notch(s, i, k, t, ta, tb, gap)
 	if h < 0.7:
 		return lerpf(ta, tb, t)
 	if i == beak(s):
 		return minf(ta, tb)  # перед баком уступ закрывает своя стена
 	# Плавный изгиб: у высокого борта круто вниз, к низкому сходит на нет.
-	var gap := maxf(0.1, float(s.stations[i + 1].x) - float(s.stations[i].x))
 	var u := (t if ta > tb else 1.0 - t) / clampf(h * 1.05 / gap, 0.45, 1.0)
 	return minf(ta, tb) + (h * (1.0 - sqrt(maxf(0.0, 1.0 - (1.0 - u) * (1.0 - u)))) if u < 1.0 else 0.0)
+
+
+## Насколько в этом пролёте борт поднят над общей линией поясов с одного конца против другого. 0 - возвышения здесь нет.
+static func _raise(s: Ship, i: int, k: int) -> float:
+	var a := s.stations[i]
+	var b := s.stations[i + 1]
+	if float(a.top[k]) > 1e5 or float(b.top[k]) > 1e5:
+		return 0.0
+	var d := (float(b.top[k]) - float(b.h)) - (float(a.top[k]) - float(a.h))
+	return d if absf(d) > 0.12 and absf(float(b.top[k]) - float(a.top[k])) > 0.12 else 0.0
+
+
+## Кромка борта: идёт вдоль поясов, а возвышение начинается косой выемкой, как от топора, и приходит полной высотой точно на шпангоут.
+static func _notch(s: Ship, i: int, k: int, t: float, ta: float, tb: float, gap: float) -> float:
+	if absf(ta - tb) < 0.02:
+		return lerpf(ta, tb, t)
+	var run := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Vector3(0, float(st.h), 0)).y
+	var a := s.stations[i]
+	var b := s.stations[i + 1]
+	var d := _raise(s, i, k)
+	if d == 0.0:
+		return run + lerpf(ta - float(a.h), tb - float(b.h), t) if float(b.top[k]) < 1e5 and float(a.top[k]) < 1e5 else lerpf(ta, tb, t)
+	if i == beak(s):
+		return minf(ta, tb)
+	# Низкая сторона: вдоль поясов, а если борт там выведен по уровню - по уровню.
+	var j := i + 1 if d < 0.0 else i
+	var o := clampi(j + (1 if d < 0.0 else -1), 0, s.stations.size() - 1)
+	var y0 := minf(ta, tb)
+	var level := o != j and absf(float(s.stations[o].top[k]) - y0) < 0.02
+	var low := y0 if level else run + y0 - float(s.stations[j].h)
+	var h := maxf(ta, tb) - low
+	var u := (t if d < 0.0 else 1.0 - t) * gap / clampf(absf(d) * (1.45 if absf(d) < 0.7 else 1.15), minf(0.45, gap), gap)
+	return low + (h * pow(1.0 - u, 1.7) if u < 1.0 else 0.0)
 
 
 ## Гнутый брус вдоль всего борта: по кромке - планширь, по шву пояса - вельс.
@@ -579,7 +615,7 @@ static func cap(s: Ship, side: float, row := -1) -> Dictionary:
 	var k := 1 if side > 0.0 else 0
 	var rows := s.rows()
 	for i in s.stations.size() - 1:
-		var many := 18 if row < 0 and absf(_brim(s, i, k, 0.0) - _brim(s, i, k, 1.0)) > 0.7 else 10 if _along_bow(s, i, 0.5) != 0.5 else 5
+		var many := 18 if row < 0 and absf(_brim(s, i, k, 0.0) - _brim(s, i, k, 1.0)) > (0.15 if even(s) else 0.7) else 10 if _along_bow(s, i, 0.5) != 0.5 else 5
 		for c in many + 1:
 			if c == many and i < s.stations.size() - 2 and not (row < 0 and absf(_brim(s, i, k, 1.0) - _brim(s, i + 1, k, 0.0)) > 0.3):
 				continue
@@ -593,6 +629,23 @@ static func cap(s: Ship, side: float, row := -1) -> Dictionary:
 				p = _bend(s, i, t, func(st: Dictionary) -> Vector3: return Vector3(float(st.x) + Shaped.fore(st, y), y + Shaped.KEEL.x * 0.5, Shaped.breadth(st, y)))
 			pts.append(Vector3(p.x, p.y, maxf(p.z, 0.02) * side))
 	var slim := row < 0 and boat(s.keel.data, s.len()) and not pts.is_empty()
+	var post := PackedVector3Array()
+	if row < 0 and not slim and even(s) and transom(s) and not pts.is_empty():
+		# Угол кормы закрыт стоячим брусом, а у малых судов планширь огибает и транец.
+		var st := s.stations[0]
+		var back := float(st.x) - Shaped.RIB.x * 0.5 - 0.02
+		for c in 9:
+			var v := lerpf(0.4, float(rows), c / 8.0)
+			var p := Shaped.spot(st, v, rows)
+			if p.y > pts[0].y - 0.05:
+				break
+			post.append(Vector3(back + p.x - float(st.x), p.y, (p.z + 0.03) * side))
+		post.append(Vector3(pts[0].x - Shaped.RIB.x * 0.5 - 0.02, pts[0].y, (absf(pts[0].z) + 0.03) * side))
+		if s.len() < 16.0:
+			var c := pts[0]
+			pts.insert(0, Vector3(c.x - 0.10, c.y, c.z))
+			pts.insert(0, Vector3(c.x - 0.15, c.y, c.z - 0.06 * side))
+			pts.insert(0, Vector3(c.x - 0.15, c.y, 0))
 	if slim:
 		# Брус обходит и транец: углы кормы закрыты.
 		var c := pts[0]
@@ -617,6 +670,10 @@ static func cap(s: Ship, side: float, row := -1) -> Dictionary:
 		d.row = row
 	if slim:
 		d.slim = true
+	if not post.is_empty():
+		d.post = []
+		for p in post:
+			d.post.append_array([snappedf(p.x - mid.x, 0.001), snappedf(p.y - mid.y, 0.001), snappedf(p.z - mid.z, 0.001)])
 	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, mid), "size": (hi - lo).max(Vector3.ONE * 0.1), "data": d, "bad": "", "cost": maxi(1, ceili(len / 2.2)), "len": len}
 
 
@@ -1333,6 +1390,12 @@ static func _plan_skin(s: Ship, q: Vector3, n: Vector3, me: Vector3) -> Dictiona
 			continue
 		var r := skin_at(s, i, side, j, q.x)
 		if not r.is_empty():
+			if even(s) and j >= rows:
+				# Возвышение набирают поверх готового борта: сначала пояса под ним.
+				for u in range(maxi(0, rows - 2), j):
+					var under := skin_at(s, i, side, u, q.x)
+					if not under.is_empty():
+						return under
 			return r
 	return {"yard": true, "bad": Lang.t("Здесь уже обшито. Выше - нужен шпангоут повыше"), "xf": s.xf, "size": Vector3.ONE * 0.05, "target": null}
 
@@ -1472,6 +1535,15 @@ static func _beak_leaf(s: Ship, i: int) -> Dictionary:
 	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, at), "size": Vector3(0.15, BEAK_DOOR.y, BEAK_DOOR.x), "data": {"form": "leaf", "keel": s.rid, "p": [0.0, 0.0], "x": [0.0, 1.0], "lean": 0.0, "open": false}, "bad": "", "cost": 3, "why": Lang.t("Дверь из бака на носовую площадку")}
 
 
+## Сколько метров борта остаётся в этом пролёте над нижней кромкой пояса j, где он выше всего.
+static func _spare(s: Ship, i: int, k: int, j: int) -> float:
+	var rows := s.rows()
+	var best := -1e9
+	for c in 5:
+		best = maxf(best, _brim(s, i, k, c / 4.0) + Shaped.KEEL.x * 0.5 - _bend(s, i, c / 4.0, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows)).y)
+	return best
+
+
 static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "skin") -> Dictionary:
 	var a := s.stations[i]
 	var b := s.stations[i + 1]
@@ -1487,14 +1559,16 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 	for q: Array in [[a, minf(ta, tb)], [b, minf(ta, tb)]]:
 		if q[1] < 1e5 and Shaped.spot(q[0], j + 1, rows).y - Shaped.KEEL.x * 0.5 > float(q[1]) + (0.02 if fresh else 0.14):
 			cut = true
+	# Узкую полоску под самой кромкой отдельной доской не зашивают: до кромки достаёт предыдущая.
+	var crown := even(s) and kind != "trim" and minf(ta, tb) < 1e5 and _spare(s, i, k, j + 1) < SLIVER and _spare(s, i, k, j + 1) > 0.012
 	if cut:
-		if not fresh:
+		if not fresh or even(s) and _spare(s, i, k, j) < SLIVER:
 			return {}
 		from = 2.0
 		to = -1.0
 		for c in 25:
 			var t := c / 24.0
-			if Shaped.spot(a, j, rows).lerp(Shaped.spot(b, j, rows), t).y - Shaped.KEEL.x * 0.5 < _brim(s, i, k, t) - 0.012:
+			if (_bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows)) if even(s) else Shaped.spot(a, j, rows).lerp(Shaped.spot(b, j, rows), t)).y - Shaped.KEEL.x * 0.5 < _brim(s, i, k, t) - 0.012:
 				from = minf(from, t)
 				to = maxf(to, t)
 		if to - from < 0.04:
@@ -1511,14 +1585,14 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 		if span.y - span.x < 0.05:
 			return {}
 	var tip := _along_bow(s, i, 0.5) != 0.5
-	var many := 13 if cut else 9 if tip else 5
+	var many := 13 if cut or crown and _raise(s, i, k) != 0.0 else 9 if tip else 5
 	for c in many:
 		var t := (lerpf(span.x, span.y, _along_bow(s, i, c / (many - 1.0))) - float(a.x)) / dx
 		var p := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
 		var r := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j + 1, rows))
-		if cut:
+		if cut or crown:
 			var top := _brim(s, i, k, t) + Shaped.KEEL.x * 0.5
-			r = p.lerp(r, clampf((top - p.y) / maxf(r.y - p.y, 0.02), 0.012, 1.0))
+			r = p.lerp(r, clampf((top - p.y) / maxf(r.y - p.y, 0.02), 0.012, 1.0 + SLIVER * 1.2 / BELT if crown else 1.0))
 		if kind == "trim":
 			# Узкая планка вдоль шва поясов.
 			var w := (r - p) * 0.24
@@ -1536,7 +1610,9 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 		hi[0] -= (hi[1] - hi[0]).normalized() * 0.05
 	var out := _ribbon(s, lo, hi, Vector3(0, -0.35, side))
 	out.data.merge({"form": kind, "at": [snappedf(span.x, 0.01), snappedf(span.y, 0.01)], "side": int(side), "row": j})
-	out.why = Lang.t("Пояс %d из %d") % [j + 1, rows] if j < rows else Lang.t("Фальшборт")
+	if cut and even(s):
+		out.data.cut = true
+	out.why = Lang.t("Пояс %d из %d") % [j + 1, rows] if j < rows else Lang.t("Возвышение борта отдельной доской: начало срезано косо, конец на шпангоуте") if _raise(s, i, k) != 0.0 else Lang.t("Фальшборт")
 	if kind != "skin":
 		out.why = {"inner": Lang.t("Изнутри: держит воду, если пробьёт наружную"), "trim": Lang.t("Накладная доска: украшает и крепит борт")}[kind]
 	return out
@@ -1694,7 +1770,7 @@ static func gaps(s: Ship) -> Array:
 			for j in rows + 60:
 				var lo := _bend(s, i, 0.5, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
 				var hi := _bend(s, i, 0.5, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j + 1, rows))
-				if hi.y - Shaped.KEEL.x * 0.5 > top + 0.2:
+				if hi.y - Shaped.KEEL.x * 0.5 > top + 0.2 or even(s) and lo.y - Shaped.KEEL.x * 0.5 > top - SLIVER:
 					break
 				var wide := lo.distance_to(hi)
 				var len := maxf(xb - xa, 0.05)

@@ -100,10 +100,10 @@ static func fore(st: Dictionary, y: float) -> float:
 ## Полуширина выше обвода: надстройка многоярусного судна сужается кверху, сильнее всего на корме.
 static func above(st: Dictionary, y: float) -> float:
 	var w := float(st.w)
-	if not st.m is Array or y <= float(st.h):
+	if not st.m is Array:
 		return w
 	var top := w * (1.0 - float(st.m[2]))
-	return maxf(top * 0.45, top * (1.0 - float(st.m[5]) * (y - float(st.h)) / maxf(float(st.h), 0.4)))
+	return maxf(top * 0.45, top * (1.0 - float(st.m[5]) * maxf(0.0, y - float(st.h)) / maxf(float(st.h), 0.4)))
 
 
 ## На сколько киль выступает вниз из-под обшивки. У старых судов не выступал.
@@ -606,6 +606,8 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 	if n > 3 and (s.far or s.mid or _straight(lo) and _straight(hi)):
 		# Издали и у прямой доски хватает начала, середины и конца.
 		var keep: Array[int] = [0, n / 2, n - 1]
+		if data.has("cut") and not s.far:
+			keep = [0, n / 4, n / 2, n * 3 / 4, n - 1]  # выемка у начала возвышения видна и отсюда
 		var l2 := PackedVector3Array()
 		var h2 := PackedVector3Array()
 		var u2 := PackedVector3Array()
@@ -616,7 +618,7 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 		lo = l2
 		hi = h2
 		up = u2
-		n = 3
+		n = keep.size()
 	for r in rows:
 		# Щель между досками - миллиметры, какой бы широкой ни была деталь.
 		var slit := 0.0 if s.far else 0.006 / whole
@@ -799,6 +801,15 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 				Balcony.strip(s, p, Vector3(0, 0.006, 0), 0.106, 0.062, RAIL, 12.0, 0.95)
 			else:
 				Balcony.strip(s, p, Vector3(0, 0.02, 0), 0.135, 0.078, RAIL, 12.0, 0.95)
+			if data.has("post"):
+				var at := PackedVector3Array()
+				var wide := []
+				var deep_ := []
+				for i in data.post.size() / 3:
+					at.append(Vector3(data.post[i * 3], data.post[i * 3 + 1], data.post[i * 3 + 2]))
+					wide.append(Vector3(0, 0, 0.085))
+					deep_.append(Vector3(0.085, 0, 0))
+				tube(s, at, wide, deep_, RAIL, 19.0, 8, 0.7, 0.5)
 		"leaf":
 			Balcony._door(s, data)
 		"chart":
