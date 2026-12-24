@@ -19,18 +19,23 @@ static func gather(at: Vector3, kind: String, reach := 0.0) -> Dictionary:
 	var all := []
 	for c: Node in G.loose.get_children():
 		var q := c as LooseItem
-		if q and not q.is_queued_for_deletion() and kind_of(q.st.id) == kind and q.global_position.distance_to(at) < 30.0:
+		if q and not q.is_queued_for_deletion() and kind_of(q.st.id) == kind and q.global_position.distance_to(at) < 90.0:
 			all.append([q, q.global_position, float(q.st.get("n", 1)) * (q.size().x / 4.0 if kind == "wood" else 1.0)])
-	for id in G.build.structure.near(at, 14.0):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and kind_of(p.item) == kind and laid(p):
-			all.append([p, p.xf.origin, p.size.x / 4.0 if kind == "wood" else 1.0])
 	# Куча - всё, что лежит рядом друг с другом, какой бы длинной она ни была.
 	var front: Array[Vector3] = [at]
-	while not front.is_empty() and not all.is_empty():
+	var seen := {}
+	while not front.is_empty():
 		var c: Vector3 = front.pop_back()
+		var far := r if out.is_empty() or reach > 0.0 else r * 0.8
+		for id in G.build.structure.near(c, far):
+			if seen.has(id):
+				continue
+			seen[id] = true
+			var p: Build.Piece = G.build.parts.get(id)
+			if p and kind_of(p.item) == kind and laid(p):
+				all.append([p, p.xf.origin, p.size.x / 4.0 if kind == "wood" else 1.0])
 		for i in range(all.size() - 1, -1, -1):
-			if (all[i][1] as Vector3).distance_to(c) < (r if out.is_empty() or reach > 0.0 else r * 0.8):
+			if (all[i][1] as Vector3).distance_to(c) < far:
 				out.append(all[i][0])
 				n += float(all[i][2])
 				if reach == 0.0:
@@ -52,8 +57,8 @@ static func laid(p: Build.Piece) -> bool:
 	if _laid.d.has(p.id):
 		return _laid.d[p.id]
 	var kind := kind_of(p.item)
-	var ids := G.build.structure.cluster(p.id, 60)
-	var ok := ids.size() < 60
+	var ids := G.build.structure.cluster(p.id, 200)
+	var ok := ids.size() < 200
 	var c := Vector3.ZERO
 	for i in ids:
 		var q: Build.Piece = G.build.parts.get(i)

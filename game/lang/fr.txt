@@ -2378,3 +2378,14 @@ Faucille en fer
 Faucille en acier
 Langue
 La langue changera quand tu fermeras le jeu et le rouvriras
+Canon au sabord : roues sur le pont, bouche dehors
+Casser en planches
+Casser en planches...
+Image
+Jeu
+Son
+Ta longueur de navire, m
+Cale, %d m
+Quille, %d m
+Mauvaise taille ? Casse la quille ou le couple à la hache ou au marteau : il reste des planches et des bâtons. Rien ne limite la longueur et la largeur du navire, sauf le nombre de rondins.
+Roule un canon vers un sabord ouvert : il se place sur ses roues, bouche dehors. Un tir demande 2 poudres et une pierre.

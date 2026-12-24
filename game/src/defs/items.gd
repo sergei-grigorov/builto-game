@@ -23,6 +23,8 @@ const STUFF: Dictionary = {
 	"ice": {"rho": 900.0, "press": 3000.0, "bend": 15000.0, "crush": 120000.0, "joint": 60.0, "burn": false},
 }
 
+const DRAG := 24.0
+
 static var all: Dictionary = {}
 
 
@@ -46,6 +48,8 @@ static func weight(st: Dictionary) -> float:
 	if d.has("part") and st.has("l"):
 		w = w * float(st.l) / float(d.part.size.x)
 	w *= float(st.get("k", 1))
+	if st.id in ["keel", "rib", "mast", "yard"]:
+		w = minf(w, DRAG)  # крупное тащат волоком и катят, поэтому нести можно хоть киль в сто метров
 	return w * float(st.n)
 
 
@@ -91,6 +95,25 @@ static func _fix(id: String, n: String, w: float, size: Vector3, x: Dictionary =
 		d.part.mesh = x.mesh
 		d.m = x.mesh
 	_add(id, n, w, "home", d)
+
+
+## Обстановка из старого мира, у которой с тех пор сменился размер, остаётся стоять на том же полу.
+static func refit(id: String, xf: Transform3D, size: Vector3) -> Array:
+	if id != "cannon" or size.y > 0.7:
+		return [xf, size]
+	var now: Vector3 = get_def(id).part.size
+	return [xf.translated_local(Vector3(0, (now.y - size.y) * 0.5, 0)), now]
+
+
+## Язык сменился: у тех же предметов новые названия.
+static func rename() -> void:
+	var was := all
+	all = {}
+	setup()
+	for id: String in all:
+		if was.has(id):
+			was[id].n = all[id].n
+	all = was
 
 
 static func setup() -> void:
@@ -386,5 +409,5 @@ static func _machines() -> void:
 	_fix("helm", Lang.t("Штурвал"), 7.0, Vector3(0.5, 1.4, 0.3))
 	_fix("sail", Lang.t("Парус на мачте"), 9.0, Vector3(0.18, 4.5, 0.18))
 	_fix("anchor", Lang.t("Железный якорь"), 20.0, Vector3(0.5, 0.65, 0.12), {"stuff": "metal"})
-	_fix("cannon", Lang.t("Пушка"), 60.0, Vector3(0.56, 0.6, 1.0), {"stuff": "metal"})
+	_fix("cannon", Lang.t("Пушка"), 60.0, Vector3(0.87, 0.9, 1.7), {"stuff": "metal"})
 	_fix("wheel", Lang.t("Колесо"), 6.0, Vector3(0.94, 0.94, 0.14))

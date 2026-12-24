@@ -838,6 +838,23 @@ func _gunner(q: Person, dt: float) -> void:
 			return
 
 
+const MOUTH := Vector3(0, 0.17, -1.05)  # дуло пушки в её осях
+
+
+## Залп идёт раскатом: пушки бьют одна за другой, а не разом.
+static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
+	if wait > 0.0:
+		await G.tree.create_timer(wait).timeout
+	if not is_instance_valid(v) or not p in v.parts:
+		return
+	var t := v.global_transform * p.xf
+	var f := -t.basis.z
+	G.snd.at("boom", t.origin, 6.0)
+	Fx.dust(t * MOUTH, 2.2, Color("d8d4cc"))
+	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)
+	v.apply_central_impulse(-f * 900.0)
+
+
 func fire_all() -> int:
 	var n := 0
 	for p in ship.parts:
@@ -849,8 +866,5 @@ func fire_all() -> int:
 			continue  # этот борт смотрит в другую сторону
 		p.data.load = false
 		n += 1
-		G.snd.at("boom", t.origin, 6.0)
-		Fx.dust(t.origin + f * 0.9, 2.2, Color("d8d4cc"))
-		Shot.fire(t.origin + f * 0.9 + Vector3(0, 0.25, 0), (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)
-		ship.apply_central_impulse(-f * 900.0)
+		_bang(ship, p, n * 0.09)
 	return n

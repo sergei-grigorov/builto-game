@@ -2378,3 +2378,14 @@ IJzeren sikkel
 Stalen sikkel
 Taal
 De taal verandert als je het spel sluit en weer opent
+Kanon naar de poort: wielen op dek, monding naar buiten
+In planken breken
+In planken breken...
+Beeld
+Spel
+Geluid
+Eigen scheepslengte, m
+Helling, %d m
+Kiel, %d m
+Verkeerde maat? Breek de kiel of het spant met bijl of hamer: er blijven planken en stokken over. Alleen het aantal stammen beperkt de lengte en breedte van een schip.
+Rol een kanon naar een open poort: het staat dan op zijn wielen, monding naar buiten. Eén schot kost 2 buskruit en een steen.

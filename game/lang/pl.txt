@@ -2378,3 +2378,14 @@ Brązowy sierp
 Stalowy sierp
 Język
 Język zmieni się, gdy zamkniesz grę i otworzysz ją ponownie
+Armata do furty: koła na pokładzie, lufa na zewnątrz
+Rozbij na deski
+Rozbij na deski...
+Obraz
+Gra
+Dźwięk
+Własna długość statku, m
+Pochylnia, %d m
+Stępka, %d m
+Zły rozmiar? Rozbij stępkę lub wręgę siekierą albo młotkiem: zostaną deski i patyki. Długości i szerokości statku nie ogranicza nic poza liczbą kłód.
+Podtocz armatę do otwartej furty: stanie na kołach, lufą na zewnątrz. Jeden strzał to 2 prochy i kamień.

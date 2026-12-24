@@ -79,7 +79,7 @@ static func mast_len(n: float) -> float:
 
 
 static func mast_thick(l: float) -> float:
-	return clampf(0.17 + l * 0.016, 0.2, 0.7)
+	return maxf(0.17 + l * 0.016, 0.2) if l < 33.0 else 0.7 + (l - 33.0) * 0.008
 
 
 static func default_data(st: Dictionary) -> Dictionary:
@@ -122,10 +122,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 	if t.v:
 		all = t.v.parts
 	else:
-		for id in G.build.structure.near(t.xf.origin, 34.0):
-			var p: Build.Piece = G.build.parts.get(id)
-			if p and (int(p.data.get("keel", 0)) == rid or int(p.data.get("rid", 0)) == rid):
-				all.append(p)
+		all = _kin(t.xf.origin, rid)
 	for p in all:
 		if int(p.data.get("rid", 0)) == rid and p.data.get("form", "") == "keel":
 			s.keel = p
@@ -153,6 +150,25 @@ static func ship_of(t: Build.Piece) -> Ship:
 	_stations(s)
 	_seen = {"rid": rid, "t": now + 400, "ship": s}
 	return s
+
+
+## Все детали судна, что строится на берегу. Длина его не ограничена, поэтому круг растёт, пока не накроет весь киль.
+static func _kin(at: Vector3, rid: int) -> Array[Build.Piece]:
+	var out: Array[Build.Piece] = []
+	var r := 34.0
+	while true:
+		out.clear()
+		var need := r * 3.0
+		for id in G.build.structure.near(at, r):
+			var p: Build.Piece = G.build.parts.get(id)
+			if p and (int(p.data.get("keel", 0)) == rid or int(p.data.get("rid", 0)) == rid):
+				out.append(p)
+				if p.item == "keel":
+					need = p.xf.origin.distance_to(at) + p.size.x * 0.5 + 14.0
+		if need <= r or r > 900.0:
+			break
+		r = need
+	return out
 
 
 static func _stations(s: Ship) -> void:
@@ -350,7 +366,7 @@ static func helps(id: String, t: Build.Piece) -> bool:
 	# К стойке надстройки доски и балки ложатся как в доме: стеной, обвязкой, крышей.
 	if t.data.get("beam", "") == "post" and not id in ["rib", "mast"]:
 		return false
-	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "sandbag", "ropeladder", "hatchnet", "oars"] or id in Fittings.FIGURES or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
+	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "cannon", "sandbag", "ropeladder", "hatchnet", "oars"] or id in Fittings.FIGURES or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
 
 
 static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:
@@ -394,6 +410,9 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 			return _finish(plan_grate(s, q), t, st)
 		"oars":
 			return _finish(Rowing.plan_oars(s, q), t, st)
+		"cannon":
+			var g := _near_gun(s, q)
+			return _finish(g, t, st) if not g.is_empty() else {}
 		"sandbag":
 			return _finish(_plan_bag(s, q), t, st)
 		"rope", "ropeladder":
@@ -646,6 +665,59 @@ static func _plan_port(s: Ship, q: Vector3, me: Vector3) -> Dictionary:
 	out.data.merge({"form": "port", "at": [snappedf(mid - wide * 0.5, 0.01), snappedf(mid + wide * 0.5, 0.01)], "side": int(side), "row": best, "rows": 2, "open": false})
 	out.why = Lang.t("Люк в борту. Закрытый не пускает воду, открытый у воды - пускает")
 	return out
+
+
+const GUN_AXIS := 0.62  # высота ствола над палубой
+
+
+## Место пушки у этого люка: катки на палубе, дуло наружу. Пусто - палуба слишком низко, высоко или её нет.
+static func gun_at(s: Ship, port: Build.Piece) -> Dictionary:
+	var e: Array = port.data.e
+	var c := Vector3.ZERO
+	for i in range(0, e.size(), 3):
+		c += Vector3(e[i], e[i + 1], e[i + 2])
+	c = s.keel.xf.affine_inverse() * port.xf * (c * 3.0 / e.size())  # детали и киль в одних осях: судна или мира
+	var side := signf(float(port.data.side))
+	var y := -1.0
+	for p in s.decks:
+		if float(p.data.at[0]) <= c.x and float(p.data.at[1]) >= c.x and float(p.data.y) + Shaped.KEEL.x * 0.5 < c.y:
+			y = maxf(y, float(p.data.y) + Shaped.KEEL.x * 0.5)
+	if y < 0.0 or absf(c.y - y - 0.03 - GUN_AXIS) > 0.24:
+		return {}
+	var size: Vector3 = Items.get_def("cannon").part.size
+	return {"xf": s.xf * Transform3D(Basis(Vector3.UP, PI if side > 0.0 else 0.0), Vector3(c.x, y + 0.03 + size.y * 0.5, c.z - side * 0.62)), "size": size, "data": {}, "why": Lang.t("Пушка к люку: катки на палубе, дуло наружу")}
+
+
+## До 1.3.1 из люков торчали обрезки стволов без станка: ставим туда настоящие пушки.
+static func rearm(v: Vehicle) -> void:
+	var old := v.parts.filter(func(p: Build.Piece) -> bool: return p.data.has("gun"))
+	if old.is_empty():
+		return
+	touch()
+	for p: Build.Piece in old:
+		p.data.erase("gun")
+		p.data.armed = true
+		var s := ship_of(p)
+		var g := gun_at(s, p) if s else {}
+		if not g.is_empty():
+			v.attach("cannon", g.xf, g.size, g.data)
+
+
+## Ближний свободный люк, к которому подкатится пушка.
+static func _near_gun(s: Ship, q: Vector3) -> Dictionary:
+	var best := {}
+	var bd := 1.7
+	for p in s.skins:
+		if p.data.form != "port":
+			continue
+		var g := gun_at(s, p)
+		if g.is_empty():
+			continue
+		var o := s.xf.affine_inverse() * (g.xf as Transform3D).origin
+		if o.distance_to(q) < bd:
+			bd = o.distance_to(q)
+			best = g
+	return best
 
 
 ## Переборка у шпангоута: от настила под ногами до следующей палубы или до верха борта.
@@ -1591,7 +1663,7 @@ static func gaps(s: Ship) -> Array:
 				var wide := lo.distance_to(hi)
 				var len := maxf(xb - xa, 0.05)
 				whole += wide * len
-				var shut := func(d: Dictionary) -> bool: return covers(d, j) and d.side != 0 and signf(float(d.side)) == side and (not d.get("open", false) or d.has("gun"))
+				var shut := func(d: Dictionary) -> bool: return covers(d, j) and d.side != 0 and signf(float(d.side)) == side and (not d.get("open", false) or d.has("armed"))
 				var taken := _taken(s.skins, xa, xb, shut)
 				taken.append_array(_taken(s.inner, xa, xb, shut))
 				taken.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
@@ -1666,7 +1738,7 @@ static func placed(item: String, data: Dictionary, t: Build.Piece) -> void:
 	var d: Dictionary = s.keel.data.duplicate(true)
 	d.w = w
 	d.h = h
-	d.n = clampi(roundi(Shaped.arc(w, h, lines(s.len(), w, h, int(d.get("hull", 0))).mid if int(d.get("v", 1)) >= 2 else 2.7) / BELT), 3, 60)
+	d.n = clampi(roundi(Shaped.arc(w, h, lines(s.len(), w, h, int(d.get("hull", 0))).mid if int(d.get("v", 1)) >= 2 else 2.7) / BELT), 3, 400)
 	d.rise = snappedf(float(design(s, s.len() * 0.5, w, h).h), 0.01)
 	replace(s.keel, s.host, d)
 	touch()

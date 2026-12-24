@@ -1,7 +1,7 @@
 class_name Options
 ## Настройки игрока: хранение и применение. Чёткость «Сама» подстраивается под частоту кадров.
 
-const PATH := "user://options.json"
+const PATH := Lang.SAVED
 const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false, "auto60": 0, "lang": ""}
 
 ## Чем жертвовать, когда телефон не успевает. Замер на Adreno 619 (24.12): чёткость ниже 75% почти ничего не даёт,
@@ -39,6 +39,15 @@ static func save() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(G.opt))
+
+
+## Выбран язык: запомнить и сразу заговорить на нём.
+static func speak(k: String) -> void:
+	G.opt.lang = k
+	save()
+	Lang.pick(k)
+	Items.rename()
+	Kit.refont()
 
 
 static func apply() -> void:

@@ -2378,3 +2378,14 @@ Demir orak
 Çelik orak
 Dil
 Dil, oyunu kapatıp yeniden açınca değişir
+Top lombara: tekerlekler güvertede, namlu dışarıda
+Tahtalara ayır
+Tahtalara ayır...
+Görüntü
+Oyun
+Ses
+Kendi gemi boyun, m
+Kızak, %d m
+Omurga, %d m
+Boyu uymadı mı? Omurgayı ya da postayı balta veya çekiçle parçala: tahta ve çubuk kalır. Geminin boyunu ve enini kütük sayısından başka hiçbir şey sınırlamaz.
+Topu açık bir lombara yanaştır: tekerlekleri üstünde, namlusu dışarıda durur. Bir atış 2 barut ve bir taş ister.

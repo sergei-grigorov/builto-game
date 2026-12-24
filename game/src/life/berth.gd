@@ -63,7 +63,7 @@ static func levels(v: Vehicle) -> Array:
 			if p.data.get("form", "") == "bulk":
 				if o.y - p.size.y * 0.5 < float(l.y) + 0.8 and o.y + p.size.y * 0.5 > float(l.y) + 0.8:
 					l.walls.append(o.z)
-			elif (p.item == "cannon" or p.data.has("gun")) and absf(o.y - float(l.y) - 0.5) < 1.0:
+			elif p.item == "cannon" and absf(o.y - float(l.y) - 0.5) < 1.0:
 				l.guns = int(l.guns) + 1
 			elif p.fix == "" and p.item in ["plank", "plank_dark"] and p.data.get("form", "") == "" and absf(p.xf.basis.y.z) > 0.9 and o.y > float(l.y) + 0.2 and o.y < float(l.y) + 2.4:
 				var k := roundi(o.z / 0.2)

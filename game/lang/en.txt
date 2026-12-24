@@ -2378,3 +2378,14 @@ Iron sickle
 Steel sickle
 Language
 The language will change when you close the game and open it again
+Cannon to the port: wheels on the deck, muzzle outside
+Break into planks
+Break into planks...
+Picture
+Game
+Sound
+Your own ship length, m
+Slipway, %d m
+Keel, %d m
+Wrong size? Break the keel or rib with an axe or hammer: planks and sticks remain. Nothing limits a ship's length and width except the number of logs.
+Roll a cannon up to an open port: it will stand on its wheels, muzzle outside. One shot takes 2 gunpowder and a stone.

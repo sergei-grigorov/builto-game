@@ -819,6 +819,11 @@ func _o_loose(b: LooseItem) -> void:
 		if b.notch.has("k"):
 			bar = 1.0 - b.notch.k
 		return
+	if st.id in ["keel", "rib"] and k in ["axe", "hammer"]:
+		list.append(act(Lang.t("Разбить на доски"), hand_id(), "chop" if k == "axe" else "strike", 0.8, func() -> void:
+			if _work(b, 0.34 * float(hand_tool().power), "chop1" if k == "axe" else "nail", Color("e3b878")):
+				_scrap(b.st, b.global_transform)
+				b.queue_free(), true))
 	if st.id == "keel":
 		label += Lang.t(", %s м") % G.fmt(b.size().x)
 	elif st.id == "rib":
@@ -1612,7 +1617,9 @@ func _o_piece(q: Build.Piece) -> void:
 				_tire(2.0)
 				G.build.swap(q, {"id": id})
 				G.snd.at("place_wood", at)))
-	if k == "axe" and wood:
+	if k in ["axe", "hammer"] and q.data.get("form", "") in ["keel", "rib"]:
+		list.append(act(Lang.t("Разбить на доски") if _sure(q) else Lang.t("Разбить на доски..."), id, "chop" if k == "axe" else "strike", 0.78, func() -> void: _smash(q, float(t.power)), true))
+	if k == "axe" and wood and not q.data.get("form", "") in ["keel", "rib"]:
 		if plain and q.size.x > 0.3 and not q.data.has("poly"):
 			list.append(act(Lang.t("Прорубить"), id, "chop", 0.78, func() -> void:
 				_tire(1.3)
@@ -1622,11 +1629,7 @@ func _o_piece(q: Build.Piece) -> void:
 				if G.build.chew(q, at, float(t.power) * 0.22):
 					G.hud.tips.did("cut"), true))
 		else:
-			list.append(act(Lang.t("Сломать") if _sure(q) or not q.data.get("form", "") in ["keel", "rib"] else Lang.t("Сломать..."), id, "chop", 0.78, func() -> void:
-				if not _sure(q):
-					_warn(q)
-					return
-				_ask.t = Time.get_ticks_msec() + 5000
+			list.append(act(Lang.t("Сломать"), id, "chop", 0.78, func() -> void:
 				b.wear_hand()
 				G.snd.any("chop", 3, at)
 				G.build.hit_piece(q, 26.0 * float(t.power)), true))
@@ -1764,19 +1767,61 @@ func _sure(q: Build.Piece) -> bool:
 	return int(_ask.id) == q.data.get("rid", 0) * 1000 + roundi(float(q.data.get("x", 0.0)) * 20.0) and Time.get_ticks_msec() < int(_ask.t)
 
 
-func _warn(q: Build.Piece) -> void:
+## Предупредить, сколько на детали держится. Голый шпангоут или киль разбирают сразу: тогда ответ - нет.
+func _warn(q: Build.Piece) -> bool:
 	_ask = {"id": q.data.get("rid", 0) * 1000 + roundi(float(q.data.get("x", 0.0)) * 20.0), "t": Time.get_ticks_msec() + 5000}
 	var s := Yard.ship_of(q)
 	var n := 0
 	if s:
 		n = s.ribs.size() + s.skins.size() + s.decks.size() + s.inner.size() if q.item == "keel" else s.skins.filter(func(p: Build.Piece) -> bool: return absf(p.data.at[0] - q.data.x) < 0.1 or absf(p.data.at[1] - q.data.x) < 0.1).size()
+	if n == 0:
+		return false
 	G.say((Lang.t("На киле держится всё судно: деталей %d. Точно снять? Нажми ещё раз") if q.item == "keel" else Lang.t("На шпангоуте держится обшивка: досок %d. Точно снять? Нажми ещё раз")) % n, "bad")
 	dirty = true
+	return true
+
+
+## Неподходящий киль или шпангоут разбивают прямо на месте: доски и палки ложатся рядом.
+func _smash(q: Build.Piece, power: float) -> void:
+	if not _sure(q) and _warn(q):
+		return
+	_ask.t = Time.get_ticks_msec() + 5000
+	_tire(1.4)
+	G.player.bag.wear_hand()
+	var at: Vector3 = hit.get("position", q.xf.origin)
+	G.snd.any("chop", 3, at)
+	Fx.burst(at, Color("e3b878"), 10, 2.2)
+	q.data.smash = float(q.data.get("smash", 0.0)) + 0.34 * power
+	bar = 1.0 - float(q.data.smash)
+	if float(q.data.smash) < 1.0:
+		return
+	var st := G.build.stack_of(q)
+	var xf := q.xf
+	G.build.spill(q)
+	G.build.remove_piece(q)
+	if q.v == null:
+		Wall.check(q)
+	_scrap(st, xf)
+
+
+## Что остаётся от киля или шпангоута: с каждого бревна четыре доски и три палки, разложенные по длине.
+static func _scrap(st: Dictionary, xf: Transform3D) -> void:
+	var logs := maxi(1, int(st.get("k", 1)) if st.id == "rib" else roundi((float(st.get("l", 4.0)) - 4.0) / 3.0) + 1)
+	var size := G.loose.size_of(st)
+	var along := xf.basis.orthonormalized().x if st.id == "keel" else xf.basis.orthonormalized().z
+	var span := (size.x if st.id == "keel" else size.z) * 0.8
+	G.snd.at("crack", xf.origin)
+	Heap.cloud(xf.origin, clampf(span * 0.3, 1.2, 3.4), "place_wood")
+	for q: Array in [["plank", logs * 4, 12], ["stick", logs * 3, 6]]:
+		var piles := mini(int(q[1]), int(q[2]))
+		for i in piles:
+			var n := (int(q[1]) + i) / piles
+			var o := xf.origin + along * span * ((i + 0.5) / piles - 0.5) + Vector3(G.rng.randf_range(-0.4, 0.4), 0.25 + 0.05 * (i % 3), G.rng.randf_range(-0.4, 0.4))
+			G.loose.spawn({"id": q[0], "n": n}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), o), Vector3(0, 0.6, 0))
 
 
 func _dismantle(q: Build.Piece) -> void:
-	if not _sure(q):
-		_warn(q)
+	if not _sure(q) and _warn(q):
 		return
 	var b := G.player.bag
 	q = G.build.strip(q, hit.get("position", q.xf.origin))
@@ -1913,8 +1958,9 @@ func _o_fixture(q: Build.Piece) -> void:
 					var f := -q.xf.basis.z
 					G.snd.at("boom", q.xf.origin, 6.0)
 					p.shake(0.8)
-					Fx.dust(q.xf.origin + f * 0.9, 2.2, Color("d8d4cc"))
-					Shot.fire(q.xf.origin + f * 0.9 + Vector3(0, 0.25, 0), (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)))
+					var mouth := q.xf * Mate.MOUTH
+					Fx.dust(mouth, 2.2, Color("d8d4cc"))
+					Shot.fire(mouth, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)))
 			elif b.count("gunpowder") >= 2 and b.count("stone") >= 1:
 				list.append(act(Lang.t("Зарядить"), "gunpowder", "put", 1.0, func() -> void:
 					b.take("gunpowder", 2)

@@ -68,14 +68,14 @@ static func launch(q: Build.Piece) -> void:
 	var rails := Slip.survey(q.id)
 	var slip: bool = not rails.is_empty() and not (rails.rails as Array).is_empty()
 	var keel := 0.0
-	var ids := G.build.structure.cluster(q.id, 6000)
+	var ids := G.build.structure.cluster(q.id, Slip.LIMIT)
 	for id in ids:
 		if (G.build.parts[id] as Build.Piece).data.get("form", "") == "keel":
 			keel = maxf(keel, (G.build.parts[id] as Build.Piece).size.x)
 	if keel > BOAT and not slip:
 		G.say(Lang.t("Киль %s м: такое судно спускают только со стапеля. Уложи секции под киль до самой воды: они делаются из кучи в 3 бревна") % G.fmt(keel), "bad")
 		return
-	if ids.size() >= 6000:
+	if ids.size() >= Slip.LIMIT:
 		G.say(Lang.t("Слишком большая постройка: она срослась с чем-то рядом"), "bad")
 		return
 	# Стапели остаются на берегу: это опоры на земле, без которых корпус не теряет объёма.
@@ -1479,8 +1479,10 @@ static func restore(d: Dictionary) -> void:
 	for q: Array in d.parts:
 		if not Items.has(q[0]):
 			continue  # деталь прежней версии, которой в игре больше нет
-		v.attach(q[0], v.global_transform * G.arr_xf(q[1]), G.vec(q[2]), q[3])
+		var at := Items.refit(q[0], G.arr_xf(q[1]), G.vec(q[2]))
+		v.attach(q[0], v.global_transform * (at[0] as Transform3D), at[1], q[3])
 		v.parts[-1].hp = q[4]
+	Yard.rearm(v)
 	v._measure()
 	v.water = d.water
 	var wet: Array = d.get("rooms", [])

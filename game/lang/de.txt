@@ -2378,3 +2378,14 @@ Eisensichel
 Stahlsichel
 Sprache
 Die Sprache wechselt, wenn du das Spiel schließt und neu öffnest
+Kanone an die Pforte: Räder an Deck, Mündung nach außen
+In Bretter zerlegen
+In Bretter zerlegen...
+Bild
+Spiel
+Ton
+Eigene Schiffslänge, m
+Helling, %d m
+Kiel, %d m
+Falsche Größe? Zerschlage Kiel oder Spant mit Axt oder Hammer: Bretter und Stöcke bleiben übrig. Länge und Breite des Schiffs begrenzt nur die Zahl der Stämme.
+Rolle eine Kanone an eine offene Pforte: Sie steht dann auf Rädern, Mündung nach außen. Ein Schuss braucht 2 Schießpulver und einen Stein.

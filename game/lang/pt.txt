@@ -2378,3 +2378,14 @@ Foice de ferro
 Foice de aço
 Idioma
 O idioma muda quando você fechar o jogo e abrir de novo
+Canhão à portinhola: rodas no convés, boca para fora
+Quebrar em tábuas
+Quebrar em tábuas...
+Imagem
+Jogo
+Som
+Comprimento do navio, m
+Rampa, %d m
+Quilha, %d m
+Tamanho errado? Quebre a quilha ou a caverna com machado ou martelo: sobram tábuas e gravetos. Nada limita o comprimento e a largura do navio, só o número de troncos.
+Leve um canhão até uma portinhola aberta: ele fica sobre as rodas, com a boca para fora. Um tiro pede 2 de pólvora e uma pedra.

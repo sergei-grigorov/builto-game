@@ -392,30 +392,33 @@ var _goods := 0
 ## Крупное из брёвен и верфь под судно нужного размера.
 func _big() -> void:
 	var k := int(_many.get("logs", 6))
-	var pick := []
-	for n: int in [2, 4, 6, 8, 10, 13]:
-		pick.append([str(n), func() -> void:
-			_many.logs = n
-			_show(), n == k])
-	_rows(Lang.t("Из скольких брёвен"), pick)
+	_count(Lang.t("Из скольких брёвен"), "logs", k, 5)
 	var many := int(_many.get("count", 1))
-	var cnt := []
-	for n: int in [1, 4, 8, 12, 16]:
-		cnt.append([str(n), func() -> void:
-			_many.count = n
-			_show(), n == many])
-	_rows(Lang.t("Сколько штук"), cnt)
+	_count(Lang.t("Сколько штук"), "count", many, 4)
 	var make := func(id: String, n: int) -> void:
 		_s.prepare({"id": id, "n": n, "k": k}, _s.spot(3.0))
 		_say(Lang.t("%s: готовим. %s") % [_s.word(), _s.goal_note()])
 	_rows(Lang.t("Сделать"), [[Lang.t("Киль %s м") % G.fmt(Yard.keel_len(k)), make.bind("keel", 1)], [Lang.t("Шпангоуты, ширина %s м") % G.fmt(Yard.rib_half(k) * 2.0), make.bind("rib", many)]])
 	_rows("", [[Lang.t("Мачты %s м") % G.fmt(Yard.mast_len(k)), make.bind("mast", many)], [Lang.t("Реи %s м") % G.fmt(2.6 + k * 1.4), make.bind("yard", many)]])
+	var long := int(_many.get("long", 17))
+	_count(Lang.t("Своя длина судна, м"), "long", long, 5, 5)
+	_rows("", [[Lang.t("Стапель, %d м") % long, func() -> void: _lay(_s.lay_slip(long), "slip")], [Lang.t("Киль, %d м") % long, func() -> void: _lay(_s.lay_keel(long), "keel")]])
 	for what: String in ["slip", "keel"]:
 		var list := []
 		for q: Array in [[Lang.t("Шлюп, 7 м"), 7.0], [Lang.t("Тендер, 10 м"), 10.0], [Lang.t("Кеч, 13 м"), 13.0], [Lang.t("Бриг, 17 м"), 17.0], [Lang.t("Галеон, 24 м"), 24.0], [Lang.t("Ост-индский, 34 м"), 34.0]]:
 			list.append([q[0], func() -> void: _lay(_s.lay_slip(q[1]) if what == "slip" else _s.lay_keel(q[1]), what)])
 		_rows(Lang.t("Стапель под судно") if what == "slip" else Lang.t("Заложить киль перед собой"), list)
 	_back()
+
+
+## Число с шагами по одному и крупно. Сверху не ограничено.
+func _count(name: String, key: String, now: int, big: int, low := 1) -> void:
+	var list := []
+	for d: int in [-big, -1, 0, 1, big]:
+		list.append([str(now) if d == 0 else "−%d" % -d if d < 0 else "+%d" % d, func() -> void:
+			_many[key] = maxi(low, now + d)
+			_show(), d == 0])
+	_rows(name, list)
 
 
 func _back() -> void:

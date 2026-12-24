@@ -386,8 +386,6 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			_board(s, data, item == "plank_dark")
 		"port":
 			_port(s, data)
-			if data.has("gun"):
-				_muzzle(s, data)
 		"bulk":
 			_bulk(s, size, data)
 		"net":
@@ -443,7 +441,7 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			_coat(s, i, c)
 		for i in s.marks.size():
 			# Стекло и петли остаются как есть, их красят только отдельно.
-			if str(s.marks[i][0]).get_slice(":", 0) in ["glass", "bar", "gun"]:
+			if str(s.marks[i][0]).get_slice(":", 0) in ["glass", "bar"]:
 				for j in range(int(s.marks[i][1]), int(s.marks[i + 1][1]) if i + 1 < s.marks.size() else s.v.size()):
 					s.c[j] = bare[j]
 	if data.has("paints"):
@@ -456,28 +454,6 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 						s.c[j] = bare[j]
 					_coat(s, j, Color(c))
 	return s
-
-
-## Ствол пушки, выглядывающий из открытого люка.
-static func _muzzle(s: Soup, data: Dictionary) -> void:
-	var e: Array = data.e
-	var n := e.size() / 6
-	var c := Vector3.ZERO
-	for i: int in [0, n - 1]:
-		c += (Vector3(e[i * 6], e[i * 6 + 1], e[i * 6 + 2]) + Vector3(e[i * 6 + 3], e[i * 6 + 4], e[i * 6 + 5])) * 0.25
-	s.mark("gun")
-	var col := Color(0.17, 0.17, 0.19)
-	var form := [[-0.5, 0.115], [0.42, 0.095], [0.44, 0.13], [0.52, 0.13], [0.54, 0.10], [0.60, 0.115]]
-	for i in 8:
-		var a := i * TAU / 8.0
-		var b := (i + 1) * TAU / 8.0
-		for j in form.size() - 1:
-			var p := c + Vector3(cos(a) * form[j][1], form[j][0], sin(a) * form[j][1])
-			var q := c + Vector3(cos(b) * form[j][1], form[j][0], sin(b) * form[j][1])
-			var u := c + Vector3(cos(b) * form[j + 1][1], form[j + 1][0], sin(b) * form[j + 1][1])
-			var v := c + Vector3(cos(a) * form[j + 1][1], form[j + 1][0], sin(a) * form[j + 1][1])
-			s.quad(p, q, u, v, Vector3(cos(a), 0.0, sin(a)), col, 0.0, c)
-		s.tri(c + Vector3(0, 0.595, 0), c + Vector3(cos(a) * 0.115, 0.60, sin(a) * 0.115), c + Vector3(cos(b) * 0.115, 0.60, sin(b) * 0.115), Vector3.UP, Color(0.05, 0.05, 0.06), 0.0, c)
 
 
 static func _coat(s: Soup, i: int, c: Color) -> void:

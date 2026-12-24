@@ -33,4 +33,6 @@ func _ready() -> void:
 	var s := PanelContainer.new()
 	s.custom_minimum_size = Vector2(620, 560)
 	h.add_child(s)
-	s.add_child(SettingsBox.new())
+	var box := SettingsBox.new()
+	box.relang.connect(func() -> void: G.hud.open("pause"))
+	s.add_child(box)

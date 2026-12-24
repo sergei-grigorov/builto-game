@@ -2,6 +2,7 @@
 # Собирает всё, что не хранится в репозитории: модели, картинки, звуки, шрифт, значки, заставку.
 # Звуки и шрифт открытые (CC0 и OFL), их контрольные суммы закреплены. Остальное строит код из tools/art.
 #   tools/assets.sh models   модели, картинки мира и интерфейса (нужны python bpy, numpy, scipy, scikit-image, opencv, cairocffi, fonttools, brotli)
+#   tools/assets.sh fonts    только шрифты (модели собирают и их; нужны fonttools, brotli)
 #   tools/assets.sh audio    звуки (нужен ffmpeg)
 #   tools/assets.sh pictures значки и заставка (нужны собранная связка для Linux, xvfb и Vulkan)
 set -euo pipefail
@@ -21,12 +22,24 @@ screen() { # Godot с настоящей картинкой: программн�
     xvfb-run -a -s '-screen 0 1600x720x24' timeout 600 "$godot" --path "$root/game" --audio-driver Dummy --resolution 1600x720 "$@"
 }
 
+fonts() { # шрифты зависят от переводов: в них только те иероглифы, что есть в игре
+    local k pack sum
+    take 'https://registry.npmjs.org/@fontsource/monocraft/-/monocraft-5.2.2.tgz' "$src/monocraft.tgz" 8e8985481773b49b2bdbefb24342a5c5
+    while read -r k pack sum; do
+        take "https://registry.npmjs.org/@fontsource/fusion-pixel-12px-proportional-$pack/-/fusion-pixel-12px-proportional-$pack-5.3.1.tgz" "$src/cjk-$k.tgz" "$sum"
+    done <<< 'zh sc ef9a73c822aeab19d2cb08a64b02c113
+ja jp af265c4a7cd638815e827ccb52704a1f
+ko kr 423e65caf423934afbc585372dc79b82'
+    for k in monocraft cjk-zh cjk-ja cjk-ko; do
+        mkdir -p "$src/$k"
+        tar -xzf "$src/$k.tgz" -C "$src/$k" --strip-components=1
+    done
+    python3 "$root/tools/art/font.py" "$src" "$root/game/assets/fonts" "$root/game/lang"
+}
+
 models() {
     take 'https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf' "$root/game/assets/fonts/Montserrat.ttf" ef2306ad45ba56fcc5c30ea7d9f0ddab
-    take 'https://registry.npmjs.org/@fontsource/monocraft/-/monocraft-5.2.2.tgz' "$src/monocraft.tgz" 8e8985481773b49b2bdbefb24342a5c5
-    mkdir -p "$src/monocraft"
-    tar -xzf "$src/monocraft.tgz" -C "$src/monocraft" --strip-components=1
-    python3 "$root/tools/art/font.py" "$src/monocraft" "$root/game/assets/fonts"
+    fonts
     python3 "$root/tools/art/build.py" "$src/models"
     python3 "$root/tools/art/paint.py" "$root/game/assets/tex"
     python3 "$root/tools/art/ground.py" "$root/art/pictures" "$root/game/assets/tex"
@@ -56,4 +69,4 @@ pictures() {
     python3 -c 'import cv2, sys; cv2.imwrite(sys.argv[2], cv2.resize(cv2.imread(sys.argv[1]), (1600, 720), interpolation=cv2.INTER_AREA))' "$src/title.jpg" "$root/game/assets/splash.png"
 }
 
-"${1:?models, audio или pictures}"
+"${1:?models, fonts, audio или pictures}"

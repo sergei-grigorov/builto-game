@@ -20,18 +20,31 @@ static var _pics: Dictionary = {}
 ## Пиксельный шрифт в духе Minecraft: переделан из Monocraft (OFL), буквы разной ширины. Чего в нём нет, берётся из Montserrat.
 static func font(bold := true) -> Font:
 	if _font == null:
-		var rest: Font = load("res://assets/fonts/Montserrat.ttf")
 		var both: Array[FontFile] = []
 		for n: String in ["Regular", "Bold"]:
 			var f: FontFile = load("res://assets/fonts/BuiltoPixel-%s.ttf" % n)
 			f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 			f.hinting = TextServer.HINTING_NONE
 			f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-			f.fallbacks = [rest]
 			both.append(f)
 		_font = both[0]
 		_bold = both[1]
+		refont()
 	return _bold if bold else _font
+
+
+## Чего нет в пиксельном шрифте: иероглифы своего языка из Fusion Pixel (OFL), остальное из Montserrat. Без своих
+## иероглифов телефон искал бы их в системных шрифтах, а это пара секунд простоя.
+static func refont() -> void:
+	if _font == null:
+		return
+	var k := Lang.code if Lang.code in ["zh", "ja", "ko"] else "zh"
+	var far: FontFile = load("res://assets/fonts/BuiltoCJK-%s.ttf" % k)
+	far.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	far.hinting = TextServer.HINTING_NONE
+	far.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	for f: Font in [_font, _bold]:
+		f.fallbacks = [far, load("res://assets/fonts/Montserrat.ttf")]
 
 
 ## Размер, при котором точки буквы ложатся на точки экрана: в букве их девять по высоте.

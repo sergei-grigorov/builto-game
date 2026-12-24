@@ -2378,3 +2378,14 @@ Hoz de hierro
 Hoz de acero
 Idioma
 El idioma cambiará cuando cierres el juego y lo abras de nuevo
+Cañón a la porta: ruedas en cubierta, boca hacia fuera
+Romper en tablas
+Romper en tablas...
+Imagen
+Juego
+Sonido
+Tu propia eslora, m
+Grada, %d m
+Quilla, %d m
+¿Tamaño equivocado? Rompe la quilla o la cuaderna con hacha o martillo: quedarán tablas y palos. Nada limita el largo y el ancho del barco, salvo el número de troncos.
+Acerca un cañón a una porta abierta: quedará sobre sus ruedas, con la boca hacia fuera. Un disparo pide 2 de pólvora y una piedra.

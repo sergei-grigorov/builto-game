@@ -808,7 +808,7 @@ func lay_keel(l := 9.0) -> String:
 ## Ближайший к месту сбора остов на киле.
 func ship() -> Yard.Ship:
 	var best: Build.Piece = null
-	for id in G.build.structure.near(depot, 30.0):
+	for id in G.build.structure.near(depot, 90.0):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.data.get("form", "") == "keel" and (best == null or p.xf.origin.distance_to(depot) < best.xf.origin.distance_to(depot)):
 			best = p
@@ -819,7 +819,7 @@ func ship() -> Yard.Ship:
 ## Следующая деталь корпуса: {item, xf, size, data, need}. Пусто - этот этап закончен.
 func next_part(s: Yard.Ship, what: String) -> Dictionary:
 	var L := s.len()
-	var k := clampf(L / 3.2, 2.0, 7.0)
+	var k := maxf(L / 3.2, 2.0)
 	var w := float(s.keel.data.get("w", minf(Yard.rib_half(k), L * 0.24)))
 	var h := float(s.keel.data.get("h", Yard.rib_tall(k)))
 	match what:
@@ -838,7 +838,7 @@ func next_part(s: Yard.Ship, what: String) -> Dictionary:
 				var data := {"form": "rib", "keel": s.rid, "x": x, "w": d.w, "h": d.h, "m": d.m, "top": [top, top], "k": int(k)}
 				if s.ribs.is_empty():
 					data.base = [w, h]
-				return {"item": "rib", "xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + top * 0.5, 0)), "size": Vector3(Shaped.RIB.x, top, float(d.w) * 2.0), "data": data, "need": {"log": 2}}
+				return {"item": "rib", "xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + top * 0.5, 0)), "size": Vector3(Shaped.RIB.x, top, float(d.w) * 2.0), "data": data, "need": {"log": maxi(2, int(k / 2.0))}}
 		"skin":
 			for j in s.rows() + 4:
 				for side: float in [-1.0, 1.0]:

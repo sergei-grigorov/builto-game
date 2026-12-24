@@ -2378,3 +2378,14 @@ Sabit besi
 Sabit baja
 Bahasa
 Bahasa berganti setelah permainan ditutup dan dibuka lagi
+Meriam ke lubang: roda di geladak, moncong ke luar
+Pecah jadi papan
+Pecah jadi papan...
+Gambar
+Permainan
+Suara
+Panjang kapal sendiri, m
+Galangan, %d m
+Lunas, %d m
+Ukurannya salah? Pecahkan lunas atau gading dengan kapak atau palu: tersisa papan dan ranting. Panjang dan lebar kapal hanya dibatasi jumlah batang kayu.
+Dorong meriam ke lubang yang terbuka: ia berdiri di atas rodanya, moncong ke luar. Sekali tembak butuh 2 mesiu dan satu batu.

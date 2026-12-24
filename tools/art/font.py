@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Пиксельный шрифт игры: Monocraft (OFL) с буквами разной ширины, под своим именем, как требует лицензия.
 
-  font.py <распакованный пакет @fontsource/monocraft> <game/assets/fonts>
+  font.py <папка с распакованными пакетами> <game/assets/fonts> <game/lang>
+
+В папке: monocraft и cjk-zh, cjk-ja, cjk-ko (@fontsource/fusion-pixel-12px-proportional-sc, -jp, -kr).
 """
 
+import pathlib
 import shutil
 import sys
+
+from fontTools import subset
 
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.transformPen import TransformPen
@@ -59,7 +64,33 @@ def convert(src, dst, name, style):
     f.save(dst)
 
 
-src, out = sys.argv[1], sys.argv[2]
+def cjk(src, dst, name, text):
+    """Иероглифы перевода: только те, что встречаются в игре, иначе шрифт весит мегабайты."""
+    f = TTFont(next(pathlib.Path(src, "files").glob("*.woff2")))
+    f.flavor = None
+    o = subset.Options()
+    o.layout_features = []
+    o.name_IDs = ["*"]
+    o.notdef_outline = True
+    s = subset.Subsetter(o)
+    s.populate(unicodes={ord(c) for c in text if ord(c) > 0x2000})
+    s.subset(f)
+    for r in f["name"].names:
+        if r.nameID in (1, 16):
+            r.string = name
+        elif r.nameID in (3, 4):
+            r.string = f"{name} Regular"
+        elif r.nameID == 6:
+            r.string = name.replace(" ", "")
+    f.save(dst)
+
+
+root, out, lang = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
+src = f"{root}/monocraft"
 for weight, style in ((400, "Regular"), (700, "Bold")):
     convert(f"{src}/files/monocraft-latin-{weight}-normal.woff2", f"{out}/BuiltoPixel-{style}.ttf", "Builto Pixel", style)
 shutil.copy(f"{src}/LICENSE", f"{out}/BuiltoPixel-OFL.txt")
+for code in ("zh", "ja", "ko"):
+    # Названия языков в списке видны при любом языке.
+    cjk(f"{root}/cjk-{code}", f"{out}/BuiltoCJK-{code}.ttf", f"Builto CJK {code}", (lang / f"{code}.txt").read_text() + "中文日本語한국어")
+shutil.copy(f"{root}/cjk-zh/LICENSE", f"{out}/BuiltoCJK-OFL.txt")

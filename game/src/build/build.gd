@@ -1133,7 +1133,8 @@ func restore(a: Array) -> Dictionary:
 	for q: Array in a:
 		if not Items.has(q[0]):
 			continue
-		var id := add(q[0], G.arr_xf(q[1]), G.vec(q[2]), q[3], true)
+		var at := Items.refit(q[0], G.arr_xf(q[1]), G.vec(q[2]))
+		var id := add(q[0], at[0], at[1], q[3], true)
 		parts[id].hp = q[4]
 		if q.size() > 5:
 			remap[int(q[5])] = id

@@ -888,7 +888,7 @@ static func tie(a: Dictionary, b: Dictionary) -> String:
 	var pb: Vector3 = (now(b.p) if soft(b.p) else (b.p as Build.Piece).xf) * (b.e as Vector3)
 	var len := pa.distance_to(pb)
 	var need := ceili(len / 5.0)
-	if len > 14.0:
+	if len > 80.0:
 		return Lang.t("Слишком далеко для каната")
 	if G.player.bag.have("rope") < need:
 		return Lang.t("Нужно верёвок: %d") % need

@@ -2378,3 +2378,14 @@ Bronzový srp
 Ocelový srp
 Jazyk
 Jazyk se změní, až hru zavřeš a znovu otevřeš
+Dělo ke střílně: kola na palubě, ústí ven
+Rozbít na prkna
+Rozbít na prkna...
+Obraz
+Hra
+Zvuk
+Vlastní délka lodi, m
+Skluz, %d m
+Kýl, %d m
+Špatná velikost? Rozbij kýl nebo žebro sekerou či kladivem: zbudou prkna a klacky. Délku a šířku lodi neomezuje nic než počet klád.
+Přikul dělo k otevřené střílně: postaví se na kola, ústím ven. Jeden výstřel stojí 2 střelné prachy a kámen.

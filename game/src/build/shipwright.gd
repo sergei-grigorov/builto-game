@@ -16,16 +16,19 @@ const PLANS: Dictionary = {
 }
 
 
+static var drafts: Dictionary = {}  # чертежи сверх готовых: предельные размеры проверяются прогонами
+
+
 ## Детали судна в осях киля, вперёд - x. stage: 0 - киль и шпангоуты, 1 - обшивка, 2 - палубы, 3 - всё с парусами.
 static func parts(name: String, stage := 3) -> Array:
-	var c: Dictionary = PLANS[name]
+	var c: Dictionary = PLANS[name] if PLANS.has(name) else drafts[name]
 	var out := []
 	var w := Yard.rib_half(c.k)
 	var h := 0.44 + 0.20 * float(c.k) if int(c.get("hull", 0)) == 4 else Yard.rib_tall(c.k)
 	var L := float(c.l)
 	var s := Yard.Ship.new()
 	s.rid = Rig.fresh()
-	s.keel = _piece("keel", Transform3D.IDENTITY, Vector3(L, Shaped.KEEL.x, Shaped.KEEL.y), {"form": "keel", "v": 3, "hull": int(c.get("hull", 0)), "rid": s.rid, "w": w, "h": h, "n": clampi(roundi(Shaped.arc(w, h, Yard.lines(L, w, h, int(c.get("hull", 0))).mid) / Yard.BELT), 3, 60)})
+	s.keel = _piece("keel", Transform3D.IDENTITY, Vector3(L, Shaped.KEEL.x, Shaped.KEEL.y), {"form": "keel", "v": 3, "hull": int(c.get("hull", 0)), "rid": s.rid, "w": w, "h": h, "n": clampi(roundi(Shaped.arc(w, h, Yard.lines(L, w, h, int(c.get("hull", 0))).mid) / Yard.BELT), 3, 400)})
 	s.keel.data.rise = snappedf(float(Yard.design(s, L * 0.5, w, h).h), 0.01)
 	s.keel.data.prow = snappedf(float(s.keel.data.rise) + (0.35 if c.has("beak") else float(c.bow)), 0.01)
 	s.keel.data.bow = int(c.get("round", 0))
@@ -60,7 +63,7 @@ static func parts(name: String, stage := 3) -> Array:
 	var mid := Yard._segment(s, 0.0)
 	var belts: Array[int] = []
 	for g in maxi(1, int(c.get("guns", 0))):
-		var y := float(c.decks[mini(g, (c.decks as Array).size() - 1)]) + 0.55
+		var y := float(c.decks[mini(g, (c.decks as Array).size() - 1)]) + Yard.GUN_AXIS
 		var best := 1
 		for j in s.rows() + 10:
 			if absf(Shaped.spot(s.stations[mid], j + 1, s.rows()).y - Shaped.KEEL.x * 0.5 - y) < absf(Shaped.spot(s.stations[mid], best + 1, s.rows()).y - Shaped.KEEL.x * 0.5 - y):
@@ -73,7 +76,7 @@ static func parts(name: String, stage := 3) -> Array:
 			for e: float in [-1.0, 1.0]:
 				var q := Yard._plan_port(s, Vector3(x, at.y, 2.0 * e), Vector3(0, 0, e))
 				if q.bad == "":
-					q.data.merge({"n": 2, "pegs": 2, "open": true, "gun": true}, true)
+					q.data.merge({"n": 2, "pegs": 2, "open": true}, true)
 					var p := _piece("plank", q.xf, q.size, q.data)
 					s.skins.append(p)
 					out.append(p)
@@ -128,6 +131,14 @@ static func parts(name: String, stage := 3) -> Array:
 				_add(out, s, Yard.deck_at(s, i, y, j, m, x), here)
 			floor_.append_array(here)
 		s.decks = floor_
+	for p in s.skins:
+		# У каждого открытого люка своя пушка на катках. Где палуба не на той высоте, люк просто закрыт.
+		if p.data.form == "port":
+			var g := Yard.gun_at(s, p)
+			p.data.open = not g.is_empty()
+			if not g.is_empty():
+				p.data.armed = true
+				out.append(_piece("cannon", g.xf, g.size, g.data))
 	if Yard.beak(s) >= 0:
 		_beak(out, s, c)
 	if c.get("cabin", false):

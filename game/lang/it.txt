@@ -2378,3 +2378,14 @@ Falcetto di ferro
 Falcetto d'acciaio
 Lingua
 La lingua cambierà quando chiuderai il gioco e lo riaprirai
+Cannone al portello: ruote sul ponte, bocca fuori
+Rompi in assi
+Rompi in assi...
+Immagine
+Gioco
+Suono
+Lunghezza della nave, m
+Scalo, %d m
+Chiglia, %d m
+Misura sbagliata? Rompi la chiglia o l'ordinata con ascia o martello: restano assi e bastoni. Nulla limita lunghezza e larghezza della nave, tranne il numero di tronchi.
+Avvicina un cannone a un portello aperto: starà sulle ruote, con la bocca fuori. Un colpo richiede 2 polveri da sparo e una pietra.
