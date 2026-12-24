@@ -236,6 +236,7 @@ static func _lean(s: Ship, rise: float) -> void:
 			p.data.lean = want
 		p.data.ver = int(p.data.get("ver", 0)) + 1
 		p.view = null
+		p.away = null
 		if p.v:
 			p.v._dirty = true
 		elif G.build and G.build.parts.get(p.id) == p:

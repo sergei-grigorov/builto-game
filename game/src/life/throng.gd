@@ -8,7 +8,7 @@ const REAL: Array[int] = [2, 4, 6]  # сколько из них рядом с �
 const SEE := 130.0
 const NEAR := 12.0
 const AWAY := 18.0
-const BODY: Array[String] = ["man0", "man1", "man2", "woman0", "woman1"]
+const BODY: Array[String] = ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor"]
 const TRADE: Array[String] = ["trader", "builder", "weaver", "fisher", "hunter", "smith", "farmer"]
 
 static var _figure: Dictionary = {}  # тело -> сетка для множества
@@ -132,12 +132,11 @@ static func dress(w: Walker, v: Dictionary, i: int) -> void:
 	w.role = TRADE[i % TRADE.size()]
 	var s := hash([v.id, i])
 	var woman := s % 2 == 0
-	w.body = [3, 4, 3][(s / 23) % 3] if woman else 2 if w.role == "farmer" else (s / 23) % 3
+	w.body = [3, 4, 3][(s / 23) % 3] if woman else {"farmer": 2, "smith": 5, "fisher": 6}.get(w.role, (s / 23) % 3)
 	var pal: Array = Folk.STYLE[v.style].cloth
-	var hair: Array = [Color("7a4a2a"), Color("3a2a24"), Color("c07838"), Color("e8b858"), Color("c9c4bc")]
-	if (Folk.STYLE[v.style].skin as Color).r < 0.85:
-		hair = [Color("3a2a24"), Color("2a1e1c"), Color("4a3226")]
-	w.dress = Color(float(absi(s) % 100) / 100.0, _pack(pal[(s / 11) % pal.size()]), _pack((pal[(s / 13 + 2) % pal.size()] as Color).lerp(Color("5a4638"), 0.45)), _pack(hair[(s / 17) % hair.size()]))
+	var look := BODY[w.body]
+	var suit: Array = Person.UNIFORM.get(look, [])
+	w.dress = Color(float(absi(s) % 100) / 100.0, _pack(Color(suit[0]) if suit else Person.top(s, look, pal)), _pack(Color(suit[1]) if suit else Person.legwear(s, woman)), _pack(Person.mane(s, v)))
 	w.size = lerpf(0.94, 1.04, float((s / 19) % 100) / 100.0)
 
 

@@ -10,7 +10,7 @@ static var GROUPS: Array = Lang.deep([
 	["Известь", ["lime"], [["f2ecdf", "белая"]]],
 ])
 const DROP := 40  # сколько частей покроет одна мера краски
-static var PART: Dictionary = Lang.deep({"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "cloth": "полотнище"})
+static var PART: Dictionary = Lang.deep({"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "cloth": "полотнище", "stripe": "полоса", "gilt": "позолота"})
 
 static var _avg: Dictionary = {}
 
@@ -119,6 +119,7 @@ static func _fresh(q: Build.Piece, p: Build.Piece) -> void:
 	if Shaped.of(p.data):
 		p.data.ver = int(p.data.get("ver", 0)) + 1
 		p.view = null
+		p.away = null
 	if p.node is Machine:
 		(p.node as Machine).repaint()
 	if q.v:

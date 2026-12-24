@@ -7,7 +7,7 @@ extends RefCounted
 const BAY := 3.5
 const TOP := 1.5  # мостовая над водой
 const DEEP := 7.0  # ширина мостовой
-const FACADE: Array[String] = ["f3e6cc", "e9c98f", "e7b48a", "f1ddd0", "cfdcd6", "eed79a"]
+const FACADE: Array[String] = ["f1e3c6", "f0cf9a", "e8a98a", "e7c2a8", "bcd3c4", "ecd27c"]
 
 
 static func _p(item: String, pos: Vector3, size: Vector3, yaw := 0.0, data: Dictionary = {}) -> Array:
@@ -99,24 +99,20 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false)
 		out.append_array(_move(wall(mat, w, H, T, holes.slice(0, 2), c), Transform3D(Basis.IDENTITY, Vector3(0, y, d * 0.5 - T * 0.5))))
 		for s: float in [-1.0, 1.0]:
 			out.append_array(_move(wall(mat, d - T * 2.0, H, T, [[-0.42, 0.42, 0.95, 2.15]], c), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(s * (w * 0.5 - T * 0.5), y, 0))))
-			out.append(_fit("window", Vector3(s * (w * 0.5 - 0.08), y + 1.55, 0), 0.84, 1.2, PI * 0.5))
+			out.append(Blueprint._out(_fit("window", Vector3(s * (w * 0.5 - 0.08), y + 1.55, 0), 0.84, 1.2, PI * 0.5), int(s)))
 		for o: Array in holes:
 			var x := (float(o[0]) + float(o[1])) * 0.5
 			if o[2] < 0.1:
-				out.append(_fit("door", Vector3(x, 1.1, -d * 0.5 + 0.1), 1.1, 2.2))
+				out.append(Blueprint._out(_fit("door", Vector3(x, 1.1, -d * 0.5 + 0.1), 1.1, 2.2), -1))
 			else:
-				out.append(_fit("window", Vector3(x, y + 1.55, -d * 0.5 + 0.08), 0.84, 1.2))
+				out.append(Blueprint._out(_fit("window", Vector3(x, y + 1.55, -d * 0.5 + 0.08), 0.84, 1.2), -1))
 				if o in holes.slice(0, 2):
-					out.append(_fit("window", Vector3(x, y + 1.55, d * 0.5 - 0.08), 0.84, 1.2))
-				# Ставни по бокам окна.
-				if f > 0:
-					for s: float in [-1.0, 1.0]:
-						out.append(["plank", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x + s * 0.62, y + 1.55, -d * 0.5 - 0.03)), Vector3(1.24, 0.38, 0.05), {"paint": "5e7f78"}])
+					out.append(Blueprint._out(_fit("window", Vector3(x, y + 1.55, d * 0.5 - 0.08), 0.84, 1.2), 1))
 		# Перекрытие с лазом для лестницы и каменный поясок по фасаду.
 		if f > 0:
 			out.append(_p("plank", Vector3(-0.55, y + 0.02, 0), Vector3(w - 1.1 - T * 2.0, 0.1, d - T * 2.0)))
 			out.append(_p("plank", Vector3(w * 0.5 - T - 0.52, y + 0.02, -0.55), Vector3(1.04, 0.1, d - T * 2.0 - 1.1)))
-			out.append(_p("ashlar", Vector3(0, y - 0.06, -d * 0.5 - 0.02), Vector3(w + 0.16, 0.2, 0.2)))
+			out.append(_p("beam", Vector3(0, y - 0.06, -d * 0.5 - 0.02), Vector3(w + 0.16, 0.2, 0.2)))
 			for k in 3:
 				out.append(_p("ladder", Vector3(w * 0.5 - T - 0.5, y - H + 0.5 + k * 0.98, d * 0.5 - T - 0.1), Vector3(0.56, 1.0, 0.08)))
 	var top := floors * H

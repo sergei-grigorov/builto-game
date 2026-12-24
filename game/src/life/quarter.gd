@@ -62,7 +62,7 @@ static func pieces(key: String) -> Array:
 				out = Blueprint.stilt(4.4, 3.8)
 			_:
 				out = Blueprint.tall(st.wall, st.roof, 6.0, 4.6, {"adobe": 2.4, "block": 2.52}.get(st.wall, 2.4), 2, 0) if i == 3 else Blueprint.house(st.wall, st.roof, [4.6, 5.2, 5.8][i % 3], 4.2, 2.4, 0)
-	return out.filter(func(q: Array) -> bool: return q[0] != "chest")
+	return Blueprint.shutters(out.filter(func(q: Array) -> bool: return q[0] != "chest"), i)
 
 
 static func size_of(key: String) -> Vector2:
@@ -94,11 +94,10 @@ static func bake(list: Array, windows := false) -> ArrayMesh:
 					_quad(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI), Vector3(0, 0, s * 0.075)), size.x * 0.86, size.y * 0.88, Color("ffcf73"), 5.0)
 			elif not windows:
 				if q[0] == "window":
-					_box(v, n, c, uv, xf, Vector3(size.x, size.y, 0.05), Color("5d7f92"), 16.0)
-					_box(v, n, c, uv, xf, Vector3(size.x, 0.06, 0.1), Color("8a5a34"), 12.0)
-					_box(v, n, c, uv, xf, Vector3(0.06, size.y, 0.1), Color("8a5a34"), 18.0)
+					_pane(v, n, c, uv, q)
 				else:
-					_box(v, n, c, uv, xf, Vector3(size.x, size.y, 0.09), Color("9a6638"), 18.0)
+					_box(v, n, c, uv, xf, Vector3(size.x + 0.22, size.y + 0.22, 0.30), Color("c27d45"), 18.0)
+					_box(v, n, c, uv, xf, Vector3(size.x, size.y, 0.33), Color("cc864a"), 18.0)
 			continue
 		if windows or not d.has("part") or d.part.get("fix", "") != "" and q[0] != "barrel":
 			continue
@@ -107,7 +106,68 @@ static func bake(list: Array, windows := false) -> ArrayMesh:
 			continue
 		var tint := _dye(q[3].paint, m, d.part.mesh) if q[3].has("paint") else Color.WHITE
 		_add(v, n, c, uv, m, xf * Transform3D(Basis.from_scale(size if not d.part.get("real", false) else Vector3.ONE), Vector3.ZERO if not d.part.get("real", false) else Vector3(0, -size.y * 0.5, 0)), xf.basis, tint)
+	if not windows:
+		_nook(v, n, c, _eave(list))
 	return _done(v, n, c, uv)
+
+
+## Окно или дверь издали: светлый наличник, стекло, переплёт и цветные ставни с уличной стороны. flat - самое простое, картинками.
+static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, q: Array, flat := false) -> void:
+	var xf: Transform3D = q[1]
+	var size: Vector3 = q[2]
+	var win: bool = q[0] == "window"
+	var side := float((q[3] as Dictionary).get("out", 0))
+	var rim := Color("f1e3c6") if win else Color("c27d45")
+	var fill := Color("7fb6c9") if win else Color("cc864a")
+	var shut: Variant = Fitted.SHUT[int(q[3].shut) % Fitted.SHUT.size()] if win and (q[3] as Dictionary).has("shut") else null
+	if not flat:
+		_box(v, n, c, uv, xf, Vector3(size.x + 0.24, size.y + 0.24, 0.34), rim, 0.0)
+		_box(v, n, c, uv, xf, Vector3(size.x, size.y, 0.37), fill, 16.0)
+		_box(v, n, c, uv, xf, Vector3(0.05, size.y, 0.40), rim, 0.0)
+		_box(v, n, c, uv, xf * Transform3D(Basis.IDENTITY, Vector3(0, size.y * 0.1, 0)), Vector3(size.x, 0.05, 0.40), rim, 0.0)
+		if shut != null and side != 0.0:
+			for s: float in [-1.0, 1.0]:
+				_box(v, n, c, uv, xf * Transform3D(Basis.IDENTITY, Vector3(s * (size.x * 0.75 + 0.11), 0, side * 0.21)), Vector3(size.x * 0.48, size.y + 0.1, 0.06), shut, 18.0)
+		return
+	for e: float in [side] if side != 0.0 else [-1.0, 1.0]:
+		var f := xf * Transform3D(Basis(Vector3.UP, 0.0 if e > 0.0 else PI), Vector3(0, 0, e * 0.19))
+		_quad(v, n, c, uv, f, size.x + 0.24, size.y + 0.24, rim, 0.0)
+		_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.03)), size.x, size.y, fill, 16.0)
+		if shut != null:
+			for s: float in [-1.0, 1.0]:
+				_quad(v, n, c, uv, f * Transform3D(Basis.IDENTITY, Vector3(s * (size.x * 0.75 + 0.11), 0, 0.02)), size.x * 0.48, size.y + 0.1, shut, 18.0)
+
+
+## Где кончается стена и начинается свес крыши.
+static func _eave(list: Array) -> float:
+	var y := 99.0
+	for q: Array in list:
+		if q[0] in Ruins.COVER and (q[2] as Vector3).x * (q[2] as Vector3).z > 0.3:
+			var t: Transform3D = q[1]
+			var s: Vector3 = q[2]
+			y = minf(y, t.origin.y - absf(t.basis.x.y) * s.x * 0.5 - absf(t.basis.z.y) * s.z * 0.5)
+	return y
+
+
+## Мягкие тени там, куда не заглядывает небо: у земли, под свесом крыши и снизу. Лежат в альфе цвета, как у остальных моделей.
+static func _nook(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, eave: float) -> void:
+	for i in v.size():
+		var k := 1.0
+		if n[i].y < -0.5:
+			k = 0.45
+		elif absf(n[i].y) < 0.6:
+			k = lerpf(0.60, 1.0, smoothstep(-0.05, 0.85, v[i].y)) * lerpf(1.0, 0.55, smoothstep(eave - 0.75, eave + 0.05, v[i].y) if v[i].y < eave + 0.6 else 0.0)
+		c[i].a *= k
+
+
+## Стены дома поясами: у земли и под крышей темнее, середина ровная.
+static func _walls(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, y0: float, y1: float, w: float, d: float, col: Color, kind: float) -> void:
+	var cuts := PackedFloat32Array([y0, y0 + 0.8, y1 - 0.8, y1] if y0 < 0.1 and y1 - y0 > 2.0 else [y0, y1 - 0.8, y1] if y1 - y0 > 1.2 else [y0, y1])
+	for s in 4:
+		var f := Basis(Vector3.UP, PI * 0.5 * s)
+		var wide := w if s % 2 == 0 else d
+		for i in cuts.size() - 1:
+			_quad(v, n, c, uv, Transform3D(f, f.z * (d if s % 2 == 0 else w) * 0.5 + Vector3(0, (cuts[i] + cuts[i + 1]) * 0.5, 0)), wide, cuts[i + 1] - cuts[i], col, 19.0 if s % 2 == 1 and kind == 12.0 else kind)
 
 
 ## Простая модель для дальних домов: стены коробками, крыша двумя скатами, окна тёмными пятнами.
@@ -122,28 +182,33 @@ static func shell(key: String, list: Array) -> ArrayMesh:
 			var m: Mesh = G.mesh(Build.far_mesh(q[0], Items.get_def(q[0]).part.mesh))
 			_add(v, n, c, uv, m, (q[1] as Transform3D) * Transform3D(Basis.from_scale(q[2]), Vector3.ZERO), (q[1] as Transform3D).basis, _dye(q[3].paint, m, q[0]) if q[3].has("paint") else Color.WHITE)
 		elif q[0] in ["window", "door"]:
-			_box(v, n, c, uv, q[1], Vector3((q[2] as Vector3).x, (q[2] as Vector3).y, 0.2), Color("4d6473") if q[0] == "window" else Color("8a5a34"), 16.0)
+			_pane(v, n, c, uv, q, true)
 	if key[0] == "s":
 		var p: Array = STONE[int(key.right(1))]
 		var w: float = p[0]
-		_box(v, n, c, uv, Transform3D(Basis.IDENTITY, Vector3(0, 1.4, 0)), Vector3(w - 0.05, 2.8, DEPTH - 0.05), Color("b5ac9e"), 28.0)
+		_walls(v, n, c, uv, 0.0, 2.8, w - 0.05, DEPTH - 0.05, Color("c2b9ab"), 28.0)
 		var h := 2.8 * (int(p[1]) - 1)
 		var wall := Color(Port.FACADE[p[2]])
-		_box(v, n, c, uv, Transform3D(Basis.IDENTITY, Vector3(0, 2.8 + h * 0.5, 0)), Vector3(w - 0.05, h, DEPTH - 0.05), wall, 30.0)
+		_walls(v, n, c, uv, 2.8, 2.8 + h, w - 0.05, DEPTH - 0.05, wall, 30.0)
 		_roof_ends(v, n, c, uv, w, DEPTH - 0.1, 2.8 + h, w * 0.36, wall, 30.0)
 	elif not style_of(key) in ["tent", "stilt"]:
 		var wood := style_of(key) == "wood"
-		var col: Color = {"wood": Color("8a5a3a"), "stone": Color("a59d92"), "adobe": Color("c79a64")}.get(style_of(key), Color("8a5a3a"))
+		var col: Color = {"wood": Color("a86d40"), "stone": Color("b9b1a4"), "adobe": Color("d0a46c")}.get(style_of(key), Color("a86d40"))
 		var k := 12.0 if wood else 28.0 if style_of(key) == "stone" else 30.0
 		var w: float = 6.0 if key.ends_with("3") else [4.6, 5.2, 5.8][int(key.right(1)) % 3]
 		var d := 4.6 if key.ends_with("3") else 4.2
-		var h := 4.8 if key.ends_with("3") else 2.4
-		_box(v, n, c, uv, Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0)), Vector3(w + 0.1, h, d + 0.1), col, k)
+		var wall_: String = "log" if wood else "block" if style_of(key) == "stone" else "adobe"
+		var h := 2.52 if wall_ == "block" else 2.4
+		if key.ends_with("3"):
+			h += Blueprint.storey(wall_, h)
+		h += 0.12 if wood else 0.0
+		_walls(v, n, c, uv, 0.0, h, w + 0.1, d + 0.1, col, k)
 		_roof_ends(v, n, c, uv, w, d, h, w * 0.42, col, k)
 	else:
 		for q: Array in list:
 			if q[0] in ["log", "beam", "plank", "bamboo"] and (q[2] as Vector3).x > 1.6:
 				_box(v, n, c, uv, q[1], q[2], Color("a97b4c"), 12.0)
+	_nook(v, n, c, _eave(list))
 	return _done(v, n, c, uv)
 
 
@@ -157,9 +222,10 @@ static func _heap(list: Array) -> ArrayMesh:
 		var s: Vector3 = q[2]
 		if q[0] in ["window", "door", "shutter"] or Items.get_def(q[0]).get("part", {}).get("fix", "") != "" or maxf(s.x, maxf(s.y, s.z)) < 0.75 or s.x * s.y * s.z < 0.05:
 			continue
-		var col: Color = {"ashlar": Color("b5ac9e"), "plaster": Color("e6d3b8"), "block": Color("a59d92"), "adobe": Color("c79a64"), "brick": Color("b06a4c"), "tiles": Color("c9583a"), "thatch": Color("c9a24e"), "shingle": Color("8d6a48")}.get(q[0], Color("8a5a3a"))
+		var col: Color = {"ashlar": Color("c2b9ab"), "plaster": Color("ecdcc0"), "block": Color("b9b1a4"), "adobe": Color("d0a46c"), "brick": Color("c4643f"), "tiles": Color("d0643d"), "thatch": Color("dbb45a"), "shingle": Color("a57a4e")}.get(q[0], Color("a06a40"))
 		var k: float = {"ashlar": 28.0, "block": 28.0, "brick": 28.0, "plaster": 30.0, "adobe": 30.0}.get(q[0], 12.0)
 		_box(v, n, c, uv, q[1], s, Color(str(q[3].paint)) if (q[3] as Dictionary).has("paint") else col, k)
+	_nook(v, n, c, 99.0)
 	return _done(v, n, c, uv)
 
 

@@ -4,12 +4,13 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, cull_back;
 #include "toon.gdshaderinc"
 
+const float GLOSS = 7.7; // блик лепных фигур - как у набора-образца: 0,10 против 0,235 у рассеянного света, то есть 0,43 от солнца
+
 uniform float pace = 7.2; // радиан в секунду: шаг в шаг со скоростью
 instance uniform vec4 skin : source_color = vec4(1.0);
 
-varying flat vec3 dye;
-varying vec4 lit;
-varying vec2 tone;
+varying vec3 paint; // готовая краска: вдали хватает счёта в вершинах
+varying vec2 far; // туман и высота в мире
 
 vec3 unpack(float v) {
 	return lin(vec3(floor(v / 65536.0), floor(mod(v, 65536.0) / 256.0), mod(v, 256.0)) / 255.0);
@@ -25,15 +26,16 @@ void vertex() {
 	VERTEX = vec3(p.x, p.y * cs - p.z * sn + UV2.y - go * 0.05 * s * s, p.y * sn + p.z * cs);
 	NORMAL = vec3(NORMAL.x, NORMAL.y * cs - NORMAL.z * sn, NORMAL.y * sn + NORMAL.z * cs);
 	float kind = floor(UV.x + 0.5);
-	dye = kind == 6.0 ? unpack(INSTANCE_CUSTOM.y) : kind == 7.0 ? unpack(INSTANCE_CUSTOM.z) : kind == 8.0 ? skin.rgb : kind == 9.0 ? unpack(INSTANCE_CUSTOM.w) : vec3(1.0);
+	vec3 dye = kind == 6.0 ? unpack(INSTANCE_CUSTOM.y) : kind == 7.0 ? unpack(INSTANCE_CUSTOM.z) : kind == 8.0 ? skin.rgb : kind == 9.0 ? unpack(INSTANCE_CUSTOM.w) : vec3(1.0);
 	vec3 world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	tone = vec2(dot(world_n, sun_dir.xyz) * 6.0 + 0.4, w.y);
-	lit = vec4(0.0, 0.0, 0.0, fog_at(distance(w, CAMERA_POSITION_WORLD)));
-	if (amb_light.w > 0.5) lit.rgb = fires(w + world_n * 0.35);
+	vec3 light = fill_at(world_n, COLOR.a) + beam_at(world_n);
+	if (amb_light.w > 0.5) light += fires(w + world_n * 0.35);
+	paint = film(lin(COLOR.rgb) * dye * light + gleam_at(world_n, normalize(CAMERA_POSITION_WORLD - w), COLOR.a, GLOSS));
+	far = vec2(fog_at(distance(w, CAMERA_POSITION_WORLD)), w.y);
 }
 
 void fragment() {
-	if (for_shade(CAMERA_VISIBLE_LAYERS)) ALBEDO = stamp(tone.y);
-	else ALBEDO = mix(lin(COLOR.rgb * mix(vec3(0.74, 0.71, 0.84), vec3(1.0), clamp(tone.x, 0.0, 1.0))) * dye * (amb_light.rgb + sun_light.rgb + lit.rgb), fog_tint.rgb, lit.w);
+	if (for_shade(CAMERA_VISIBLE_LAYERS)) ALBEDO = stamp(far.y);
+	else ALBEDO = mix(paint, fog_tint.rgb, far.x);
 }

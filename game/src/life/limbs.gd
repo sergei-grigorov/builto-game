@@ -52,6 +52,12 @@ func shift(b: String, v: Vector3, k: float) -> void:
 	set_bone_pose_position(i, get_bone_pose_position(i).lerp(rest, k))
 
 
+## Другое тело на тех же костях.
+func become(name: String) -> void:
+	_name = name
+	mi.mesh = G.people(_name + ("_far" if _far else ""))
+
+
 func near(on: bool) -> void:
 	if on == _far:
 		_far = not on

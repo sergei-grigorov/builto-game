@@ -6,17 +6,17 @@ import numpy as np
 
 from scipy.spatial import ConvexHull
 
-from lib import Mesh, hx, n3, ss
+from lib import BVHTree, Mesh, Vector, frame, hx, n3, ss
 from sdf import Shape, cells, ell, smax, smin, surface
 
 BARK = {
-    "oak": 0xB47955, "birch": 0xF9F5EC, "fir": 0x9D694D, "pine": 0xC68861, "palm": 0xD1835A, "jungle": 0x8D7657,
-    "acacia": 0x9F7E59, "willow": 0x89774F, "dead": 0xACA090,
+    "oak": 0x8F5E3C, "birch": 0xF3ECE0, "fir": 0x85573A, "pine": 0xC07A4A, "palm": 0xB98A58, "jungle": 0x8A6A48,
+    "acacia": 0x9A7450, "willow": 0x86704A, "dead": 0xACA090,
 }
 # Средний тон листвы; тень и свет из него делает шейдер.
 LEAF = {
-    "oak": 0x79A34C, "birch": 0x9BB352, "apple": 0x85AB4F, "con": 0x4A8661, "pine": 0x5A925F, "palm": 0x66AD4C,
-    "jungle": 0x57985C, "acacia": 0x9BAB51, "willow": 0x9BB159, "bush": 0x78A14D,
+    "oak": 0x76AD43, "birch": 0xA6C04F, "apple": 0x80B14A, "con": 0x4F9464, "pine": 0x5D9D5C, "palm": 0x66AD4C,
+    "jungle": 0x57A050, "acacia": 0x9BB84E, "willow": 0x98BC52, "bush": 0x6FA845,
 }
 
 
@@ -70,35 +70,75 @@ def limbs(m, kind, top, ends, r, lod):
                 m.tube([b, b + d * 0.8], [r * 0.24, r * 0.06], 4, BARK[kind], kind=bark_kind(kind))
 
 
-def crown(m, balls, col, kind, lod, seed, tris=(1100, 380, 120), cell=0.5, lump=0.20, squash=1.0, sway=1.0, res=0.10):
-    """Крона из гладких крупных шапок. Рисунка листьев нет: светлый верх и тёмный низ каждой шапки кладёт шейдер."""
-    C, R = np.array([b[0] for b in balls], float), np.array([b[1] for b in balls], float) * 1.06
+def knob(c, r, su, sv, seed, amp=0.15, freq=2.5):
+    """Пухлая шапка: шар с пологими буграми. Возвращает точки и грани, полюса - по одной точке."""
+    c, r = np.asarray(c, float), np.asarray(r, float) * np.ones(3)
+    ph = seed * 7.31
+    V = [[0, 1.0, 0]]
+    for i in range(1, sv):
+        a = math.pi * i / sv
+        for j in range(su):
+            b = 2 * math.pi * (j + 0.5 * (i % 2)) / su + seed
+            V.append([math.sin(a) * math.cos(b), math.cos(a), math.sin(a) * math.sin(b)])
+    V.append([0, -1.0, 0])
+    V = np.array(V)
+    V = V * (1 + amp * np.array([n3(v, freq, ph) for v in V]))[:, None] if amp else V
+    F, last = [], len(V) - 1
+    ring = lambda i, j: 1 + (i - 1) * su + j % su
+    for j in range(su):
+        F += [[0, ring(1, j + 1), ring(1, j)], [last, ring(sv - 1, j), ring(sv - 1, j + 1)]]
+        for i in range(1, sv - 1):
+            a, b, d, e = ring(i, j), ring(i, j + 1), ring(i + 1, j), ring(i + 1, j + 1)
+            F += [[a, b, e], [a, e, d]] if i % 2 else [[a, b, d], [b, e, d]]
+    return c + V * r, np.array(F)
 
-    def f(p):
-        d = None
-        for c, r in zip(C, R):
-            e = np.linalg.norm((p - c) * [1, 1 / squash, 1], axis=1) - r
-            d = e if d is None else smin(d, e, 0.07)
-        return d * 0.8
 
-    pad = 0.2
-    V, F, N = surface(f, (C - R[:, None] - pad).min(0), (C + R[:, None] + pad).max(0), res * (1, 1.3, 2.0)[lod], min(tris[lod], (1100, 380, 120)[lod]))
-    cc = np.average(C, axis=0, weights=R ** 3)
-    out = V - cc
-    out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9
-    m.add(V, F, hx(col), N * 0.8 + out * 0.3, kind=kind, sway=sway * np.clip((V[:, 1] - C[:, 1].min() + 1) / 3, 0.2, 1))
-    return cc
+def crown(m, balls, col, kind, lod, seed, squash=0.88, sway=1.0, fine=1.0, amp=0.15, tone=0.045):
+    """Крона из отдельных пухлых шапок, как в наборе soft/nature.gd: шапки не слиты, в складках между ними лежит запечённая тень.
+    То, что спрятано внутри соседних шапок, выброшено. fine - подробность."""
+    C, R = np.array([b[0] for b in balls], float), np.array([b[1] for b in balls], float)
+    mid, g = C.mean(0), np.random.default_rng(seed + 50)
+    low = C[:, 1].min()
+    m.reach = 0.30 * float((C + R[:, None]).max() - (C - R[:, None]).min()) if lod < 2 else 0.5
+    for q, (c, r) in enumerate(zip(C, R)):
+        big = math.sqrt(r / R.max())
+        # Вблизи край шапки гладкий, проще её делает import_models._steps - по размеру на экране.
+        su = max((14, 7, 5)[lod], round((18, 11, 5)[lod] * big * fine))
+        sv = max((8, 5, 3)[lod], round((11, 7, 3)[lod] * big * fine))
+        V, F = knob(c, np.array([1.0, squash, 1.0]) * r, su, sv, seed * 3 + q, amp * (0.9, 0.5, 0.0)[lod])
+        # Шапка внутри соседей не видна.
+        hid = np.zeros(len(V), bool)
+        for k in range(len(C)):
+            if k != q:
+                hid |= np.linalg.norm((V - C[k]) / [1.0, squash, 1.0], axis=1) < R[k] * (0.90, 0.95, 0.98)[lod]
+        F = F[~hid[F].all(1)]
+        if not len(F):
+            continue
+        N = np.zeros_like(V)
+        fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+        for k in range(3):
+            np.add.at(N, F[:, k], fn)
+        lone = np.linalg.norm(N, axis=1) < 1e-12
+        N[lone] = (V - c)[lone]
+        N /= np.linalg.norm(N, axis=1, keepdims=True)
+        out = V - mid
+        out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9
+        used = np.unique(F)
+        to = np.full(len(V), -1)
+        to[used] = np.arange(len(used))
+        m.add(V[used], to[F], np.clip(hx(col) * g.uniform(1 - tone, 1 + tone), 0, 1), (N * 0.78 + out * 0.30)[used], kind=kind, sway=(sway * np.clip((V[:, 1] - low + 1) / 3, 0.2, 1))[used])
+    return mid
 
 
 def oak_balls(g, c, s=1.0):
-    B = [((0, 0.35, 0), 1.05)]
     ph = g.uniform(0, 6.28)
+    B = [((0, 1.55, 0), 1.18)]
     for i in range(6):
-        a, w = ph + i * 1.047, g.uniform(1.0, 1.25)
-        B.append(((math.cos(a) * w, g.uniform(-0.45, 0.0), math.sin(a) * w), g.uniform(0.70, 0.88)))
+        a, w = ph + i * 1.047, g.uniform(1.05, 1.35)
+        B.append(((math.cos(a) * w, g.uniform(0.35, 0.85), math.sin(a) * w), g.uniform(0.74, 0.95)))
     for i in range(3):
         a = ph + 0.5 + i * 2.09
-        B.append(((math.cos(a) * 0.62, 0.95 + g.uniform(-0.1, 0.15), math.sin(a) * 0.62), g.uniform(0.62, 0.75)))
+        B.append(((math.cos(a) * 0.62, 2.05 + g.uniform(-0.1, 0.2), math.sin(a) * 0.62), g.uniform(0.66, 0.82)))
     return [(np.asarray(c) + np.array(p) * s, r * s) for p, r in B]
 
 
@@ -107,12 +147,12 @@ def oak(seed, lod, wood=True, leaves=True, s=1.0, kind="oak", bark="oak", h=2.7,
     g = np.random.default_rng(seed)
     lean = g.uniform(-0.12, 0.12, 2)
     top = np.array([lean[0], h, lean[1]])
-    B = oak_balls(g, top + [0, 0.92 * s, 0], s)
+    B = oak_balls(g, top, s)
     if wood:
         trunk(m, bark, h + 0.5 * s, r, lean, lod)
         limbs(m, bark, top + [0, 0.35 * s, 0], [b[0] for b in B[1:7:2 if lod else 1]], r, lod)
     if leaves:
-        crown(m, B, LEAF[kind], 1, lod, seed, cell=0.5 * s, res=0.10 * s)
+        crown(m, B, LEAF[kind], 1, lod, seed)
     return m
 
 
@@ -121,19 +161,19 @@ def birch(seed, lod, wood=True, leaves=True):
     g = np.random.default_rng(seed)
     lean = g.uniform(-0.12, 0.12, 2)
     ph = g.uniform(0, 6.28)
-    B = [((0, 3.3, 0), 0.75), ((0, 4.3, 0), 0.68), ((0.05, 5.1, 0), 0.46)]
+    B = [((0, 3.45, 0), 0.82), ((0, 4.4, 0), 0.76), ((0.05, 5.25, 0), 0.52)]
     for i in range(5):
         a = ph + i * 1.257
-        B.append(((math.cos(a) * 0.58, 2.75 + g.uniform(0, 0.5), math.sin(a) * 0.58), g.uniform(0.42, 0.55)))
+        B.append(((math.cos(a) * 0.66, 2.80 + g.uniform(0, 0.5), math.sin(a) * 0.66), g.uniform(0.46, 0.60)))
     for i in range(4):
         a = ph + 0.4 + i * 1.571
-        B.append(((math.cos(a) * 0.45, 3.9 + g.uniform(0, 0.4), math.sin(a) * 0.45), g.uniform(0.40, 0.50)))
+        B.append(((math.cos(a) * 0.50, 4.0 + g.uniform(0, 0.4), math.sin(a) * 0.50), g.uniform(0.42, 0.54)))
     B = [(np.array(p) + [lean[0], 0.25, lean[1]], r) for p, r in B]
     if wood:
         trunk(m, "birch", 4.3, 0.155, lean, lod)
         limbs(m, "birch", np.array([lean[0], 3.2, lean[1]]), [b[0] for b in B[3:9:2 if lod else 1]], 0.12, lod)
     if leaves:
-        crown(m, B, LEAF["birch"], 1, lod, seed, tris=(1500, 460, 130), cell=0.40, lump=0.17)
+        crown(m, B, LEAF["birch"], 1, lod, seed, squash=1.0, fine=0.86)
     return m
 
 
@@ -145,98 +185,78 @@ def fir(seed, lod, wood=True, leaves=True, pine=False):
         B = []
         for q in range(7):
             t, a = q / 6, q * 2.4 + seed
-            w = 0.95 * (1 - 0.8 * t)
-            B.append((np.array([math.cos(a) * w, 4.4 + 2.9 * t, math.sin(a) * w]), 0.86 - 0.32 * t))
+            w = 1.15 * (1 - 0.75 * t)
+            B.append((np.array([math.cos(a) * w, 4.6 + 2.7 * t, math.sin(a) * w]), 0.98 - 0.30 * t))
         if wood:
             trunk(m, "pine", H + 0.8, 0.22, g.uniform(-0.08, 0.08, 2), lod)
             limbs(m, "pine", np.array([0, 4.9, 0]), [b[0] for b in B[:5]], 0.13, lod)
         if leaves:
-            crown(m, B, LEAF["pine"], 2, lod, seed, tris=(1500, 460, 130), cell=0.46, lump=0.18, squash=0.62, sway=0.7)
+            crown(m, B, LEAF["pine"], 2, lod, seed, squash=0.60, sway=0.7, amp=0.18)
         return m
     H = 5.6
     if wood:
         trunk(m, "fir", 3.6, 0.21, g.uniform(-0.05, 0.05, 2), lod)
     if not leaves:
         return m
-    T, k = ((6, 9), (6, 7), (4, 5))[lod]
-    col = hx(LEAF["con"])
-    for q in range(T):
-        u = q / (T - 1)
-        yb, ht = H * (0.15 + 0.66 * u), H * (0.38 - 0.13 * u)
-        R = 1.62 * (1 - 0.80 * u)
-        n = (k - q if lod < 2 else k)
-        n = max(4, n)
-        M = n * (4 if lod == 0 else 2)
-        a = np.arange(M) * 2 * np.pi / M + q * 0.9 + seed
-        w = np.abs(np.sin((a - a[0]) * n / 2)) if lod == 0 else (np.arange(M) % 2).astype(float)
-        rim = R * (0.93 + 0.13 * w)
-        # Юбка лапника: верх, перегиб, волнистый край и подворот.
-        rows = [(0.02, np.full(M, yb + ht)), (0.42 * R, np.full(M, yb + ht * 0.50)), (0.80 * R, np.full(M, yb + ht * 0.13)), (rim, yb - 0.02 - 0.13 * R * w), (rim * 0.90, yb + 0.03 - 0.10 * R * w), (0.35 * R, np.full(M, yb + ht * 0.10))]
-        if lod == 2:
-            rows = [rows[0], rows[3], rows[5]]
-        P = np.concatenate([np.stack([np.cos(a) * rr, y, np.sin(a) * rr], 1) for rr, y in rows])
-        i, j = np.arange(len(rows) - 1)[:, None] * M, np.arange(M)[None]
+    # Пять пухлых юбок, профиль из набора: крутой колокол, толстый край с подворотом, под ним тень следующего яруса.
+    col, g = hx(LEAF["con"]), np.random.default_rng(seed + 9)
+    prof = [(0.02, 1.0, 0), (0.16, 0.93, 0), (0.42, 0.60, 0.2), (0.72, 0.28, 0.6), (0.95, 0.06, 1), (1.0, -0.05, 1), (0.93, -0.13, 1), (0.70, -0.08, 0.7), (0.28, 0.10, 0.2)]
+    keep = ((0, 1, 2, 3, 4, 5, 6, 8), (0, 2, 3, 4, 5, 6, 8), (0, 3, 5, 8))[lod]
+    m.reach = 1.2
+    for q in range(5):
+        u = q / 4
+        yb, ht, R = 0.75 + 3.45 * u, 2.05 - 0.60 * u, 1.55 - 1.03 * u
+        n = 9 - q
+        M = (n * 4, (6 - q // 2) * 3, max(6, 9 - q))[lod]
+        ph = g.uniform(0, 6.28)
+        a = np.arange(M) * 2 * np.pi / M + ph
+        w = np.abs(np.sin((a - ph) * n / 2)) ** 0.6 if lod == 0 else np.where(np.arange(M) % 3 == 0, 0.0, 0.93) if lod == 1 else np.full(M, 0.62)
+        P = []
+        for i in keep:
+            r, y, h = prof[i]
+            rr = R * r * (1 + h * (0.17 * w - 0.13))
+            P.append(np.stack([np.cos(a) * rr, yb + ht * y - R * 0.16 * h * w, np.sin(a) * rr], 1))
+        k = len(P)
+        P = np.concatenate(P)
+        i, j = np.arange(k - 1)[:, None] * M, np.arange(M)[None]
         j2 = (j + 1) % M
         F = np.concatenate([np.stack([i + j, i + j2, i + M + j2], -1).reshape(-1, 3), np.stack([i + j, i + M + j2, i + M + j], -1).reshape(-1, 3)])
-        sl = [0.9, 0.55, 0.45, 0.25, -0.8, -1.0] if lod < 2 else [0.9, 0.3, -1.0]
-        N = np.concatenate([np.stack([np.cos(a) * math.sqrt(1 - min(1, abs(e)) ** 2 + 0.05), np.full(M, e), np.sin(a) * math.sqrt(1 - min(1, abs(e)) ** 2 + 0.05)], 1) for e in sl])
-        tone = [1.0, 1.0, 1.02, 1.12, 0.72, 0.55] if lod < 2 else [1.0, 1.06, 0.6]
-        C = np.concatenate([np.tile(col * t * (0.97 + 0.06 * (q % 2)), (M, 1)) for t in tone])
-        sw = np.concatenate([np.full(M, v) for v in ([0, 0.2, 0.5, 0.8, 0.8, 0.2] if lod < 2 else [0, 0.8, 0.2])]) * (0.4 + 0.6 * u)
-        m.add(P, F, C, N, kind=2, sway=sw)
+        N = np.zeros_like(P)
+        fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+        for c in range(3):
+            np.add.at(N, F[:, c], fn)
+        N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
+        N[:M] = [0, 1, 0]
+        N += np.clip(N[:, 1:2], 0, 1) * [0, 0.55, 0]  # склон чуть раскрыт к небу: светлее, и снег ложится до макушки
+        N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
+        sw = np.repeat([(0, 0.1, 0.3, 0.6, 0.8, 0.8, 0.7, 0.4, 0.1)[z] for z in keep], M) * (0.4 + 0.6 * u)
+        m.add(P, F, np.clip(col * g.uniform(0.95, 1.05), 0, 1), N, kind=2, sway=sw)
     return m
 
 
-def frond(m, top, a, L, up, drop, W, cuts, lod):
-    """Лист пальмы: дуга, с которой по обе стороны свисает полотно. Вдоль хребта светлая полоса, край разрезан на острые зубцы, все смотрят к концу листа."""
+def frond(m, top, a, L, up, W, col, lod):
+    """Вайя набора: широкая мягкая лодка дугой, края чуть волной, снизу своя тёмная сторона."""
     d, sd = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)])
-    hi, mid, lo, tip = (np.array(hx(c)) for c in (0xC6C740, 0x7FA03C, 0x1C565F, 0xA3B23E))
-    rib = lambda t: top + d * L * (t - 0.16 * t * t) + np.array([0, up * math.sin(min(1.0, t * 1.15) * math.pi * 0.62) - drop * t ** 2.4, 0])
-    wide = lambda t: W * math.sin(math.pi * min(1, 0.10 + 0.90 * min(t, 1))) ** 0.62 if t < 0.999 else 0.0
-    top_c = lambda t: hi + (tip - hi) * t
-    low_c = lambda t: lo + (tip - lo) * max(0.0, min(1.0, t) * 1.4 - 0.80)
-    step = (5, 3, 1)[lod]
-    n = max(1, cuts)
-    # Последний зубец и есть кончик листа, иначе по бокам торчат усики.
-    edge = [(q / n) ** 0.92 for q in range(n)] + [1.0]
-    inner = 0.40
-    for s in (-1, 1):
-        side = sd * s * 0.62 - np.array([0, 0.78, 0]) + d * 0.18
-        V, F, C, S = [], [], [], []
-
-        def quad(rows):
-            """rows: столбцы вдоль листа, в каждом одинаковое число точек (место, цвет, t)."""
-            k, b0 = len(rows[0]), len(V)
-            for row in rows:
-                for p, c, t in row:
-                    V.append(p), C.append(c), S.append(min(t, 1.0))
-            for x in range(len(rows) - 1):
-                for y in range(k - 1):
-                    b = b0 + x * k + y
-                    F.extend([[b, b + 1, b + k + 1], [b, b + k + 1, b + k]])
-
-        for q in range(len(edge) - 1):
-            t0, t1 = edge[q], edge[q + 1]
-            last = q == len(edge) - 2
-            m_ = step * (1 if cuts else 4)
-            strip, tooth = [], []
-            for x in range(m_ + 1):
-                u = x / m_
-                t = t0 + (t1 - t0) * u
-                w = wide(t)
-                p = rib(t)
-                strip.append([(p, top_c(t), t), (p + side * w * inner * 0.86, top_c(t) * 0.8 + mid * 0.2, t), (p + side * w * inner * 1.08, mid * 0.25 + low_c(t) * 0.75, t)])
-                # Внешний край зубца уходит вперёд, к концу листа.
-                te = t if last or not cuts else t + 0.075 * (1.0 - 0.6 * t1) * u ** 1.6
-                we = wide(min(te, 0.97)) * (1.0 if not cuts else 0.50 + 0.54 * math.sin(u * 1.5708) if not last else 0.50 + 0.50 * math.sin(min(1.0, u * 1.8) * 1.5708)) if t < 0.999 else 0.0
-                tooth.append([(p + side * w * inner * 1.08, mid * 0.25 + low_c(t) * 0.75, t), (rib(te) + side * we, low_c(te), te)])
-            quad(strip)
-            quad(tooth)
-        F, V, C = np.array(F), np.array(V), np.clip(np.array(C), 0, 1)
-        if s > 0:
-            F = F[:, ::-1]
-        m.add(V, F, C, kind=15, sway=np.array(S))
-        m.add(V, F[:, ::-1], C * [0.70, 0.84, 0.94], kind=15, sway=np.array(S))
+    rows, span = ((8, (-1, -0.5, 0.5, 1)), (5, (-1, 0, 1)), (3, (-1, 0, 1)))[lod]
+    V, U, S, w4 = [], [], [], len(span)
+    for q in range(rows):
+        t = q / (rows - 1)
+        c = top + d * L * t + np.array([0, up * t * 1.25 - (up + 1.35) * t * t, 0])
+        w = W * math.sin(min(1.0, t * 0.94 + 0.06) * math.pi) ** 0.75 * (1 + 0.10 * (q % 2)) if q < rows - 1 else 0.05
+        for e in span:
+            V.append(c + sd * w * e + np.array([0, -0.60 * w * abs(e) + 0.05 * (1 - abs(e)), 0]))
+            U.append(V[-1] - [0, 0.05, 0]), S.append(t)
+    F = []
+    for q in range(rows - 1):
+        for k in range(w4 - 1):
+            b = q * w4 + k
+            F += [[b, b + 1, b + w4 + 1], [b, b + w4 + 1, b + w4]]
+    F = np.array(F)
+    V = np.array(V)
+    if np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]])[1] < 0:
+        F = F[:, ::-1]
+    m.add(V, F, hx(col), kind=15, sway=np.array(S))
+    m.add(np.array(U), F[:, ::-1], hx(0x4F8A3A), kind=15, sway=np.array(S))
 
 
 def palm(seed, lod, wood=True, leaves=True, banana=False):
@@ -251,18 +271,29 @@ def palm(seed, lod, wood=True, leaves=True, banana=False):
         TRUNKS[_now] = {"h": H, "r": r0, "lean": [float(bend), 0.0], "kind": 14, "col": hx(BARK["palm"]).round(3).tolist()}
     if wood:
         a = np.linspace(0, 1, n + 1)
-        m.tube(pts, trunk_radius(r0, H, 1.2, np.maximum(0, a * H)), (14, 8, 5)[lod], BARK["palm"], kind=14)
+        if lod == 0:
+            # Ствол из пухлых звеньев, одно вставлено в другое.
+            P, R = [], []
+            N = 9 if not banana else 4
+            at = lambda t: np.array([bend * t * t, -0.25 + (H + 0.25) * t, 0])
+            for i in range(N):
+                r = trunk_radius(r0, H, 1.2, max(0.22, i / N * H))
+                for f, k in ((0.0, 0.90), (0.30, 1.10), (0.78, 1.12), (0.99, 0.88)):
+                    P.append(at((i + f) / N)), R.append(float(r) * k)
+            m.tube(P, R, 11, BARK["palm"], kind=14)
+        else:
+            m.tube(pts, trunk_radius(r0, H, 1.2, np.maximum(0, a * H)), (14, 8, 5)[lod], BARK["palm"], kind=14)
     if leaves:
         top = np.array(pts[-1]) + [0, 0.05, 0]
-        cnt = 8 if not banana else 7
-        for q in range(cnt):
-            a = q * 6.283 / cnt + g.uniform(-0.15, 0.15)
-            high = q % 2 == 0
-            frond(m, top, a, g.uniform(2.5, 2.9) * (0.72 if banana else 1), g.uniform(0.95, 1.25) if high else g.uniform(0.35, 0.55), g.uniform(1.7, 2.1) if high else g.uniform(2.3, 2.7), 0.60 if banana else 0.78, 0 if banana else 5, lod)
+        for ring in range(2):
+            n = (7, 6, 5)[lod]
+            for q in range(n):
+                a = (q + ring * 0.5) * 2 * math.pi / n + 0.2 + g.uniform(-0.08, 0.08)
+                frond(m, top, a, (2.9 - ring * 0.7) * (0.78 if banana else 1), 0.85 + ring * 0.75, 0.46 if not banana else 0.40, 0x6FAE3F if ring else 0x5A9A3C, lod)
         if lod < 2 and not banana:
             for q in range(4):
                 a = q * 1.57 + 0.4
-                m.ball(top + [math.cos(a) * 0.20, -0.20, math.sin(a) * 0.20], 0.13, 0x7A5A36, k=1)
+                m.ball(top + [math.cos(a) * 0.24, -0.16, math.sin(a) * 0.24], [0.17, 0.19, 0.17], 0x7A4A2C, k=1)
         if banana and lod < 2:
             for q in range(7):
                 a = q * 0.9
@@ -291,7 +322,7 @@ def jungle(seed, lod, wood=True, leaves=True):
                 x, z = math.cos(a) * 1.3 + lean[0], math.sin(a) * 1.3 + lean[1]
                 m.tube([[x, H + 0.4, z], [x * 1.05, H - 1.6, z * 1.02], [x, H - 3.1, z]], [0.035, 0.030, 0.022], 5, 0x5C8A34, kind=3, sway=[0, 0.5, 1])
     if leaves:
-        crown(m, B, LEAF["jungle"], 3, lod, seed, tris=(1900, 560, 170), cell=0.62, lump=0.22, squash=0.80, res=0.12)
+        crown(m, B, LEAF["jungle"], 3, lod, seed, squash=0.80)
     return m
 
 
@@ -309,7 +340,7 @@ def acacia(seed, lod, wood=True, leaves=True):
         trunk(m, "acacia", 3.0, 0.21, lean, lod)
         limbs(m, "acacia", top + [0, 0.2, 0], [b[0] for b in B[1::2 if lod else 1]], 0.22, lod)
     if leaves:
-        crown(m, B, LEAF["acacia"], 3, lod, seed, tris=(1400, 460, 140), cell=0.5, lump=0.16, squash=0.42)
+        crown(m, B, LEAF["acacia"], 3, lod, seed, squash=0.42)
     return m
 
 
@@ -329,7 +360,7 @@ def willow(seed, lod, wood=True, leaves=True):
         trunk(m, "willow", 3.2, 0.32, lean, lod)
         limbs(m, "willow", top + [0, 0.4, 0], [top + [math.cos(i * 1.257) * 1.0, 1.0, math.sin(i * 1.257) * 1.0] for i in range(5)], 0.30, lod)
     if leaves:
-        crown(m, B, LEAF["willow"], 1, lod, seed, tris=(1900, 620, 170), cell=0.42, lump=0.16)
+        crown(m, B, LEAF["willow"], 1, lod, seed, fine=0.80)
     return m
 
 
@@ -342,7 +373,12 @@ def dead(seed, lod, wood=True, leaves=True):
 
     def br(a, d, l, r, dep):
         b = a + d * l
-        m.tube([a, b], [r, r * 0.55], (6, 5, 4)[lod], BARK["dead"], kind=10)
+        side = np.array([-d[2], 0.35, d[0]]) * l * 0.10
+        if lod < 2:
+            # Сук чуть изогнут, конец круглый.
+            m.tube([a, (a + b) / 2 + side, b, b + d * r * 0.60], [r * 1.12, r * 0.90, r * 0.66, r * 0.12], (7, 5)[lod] if dep else (5, 4)[lod], BARK["dead"], kind=10)
+        else:
+            m.tube([a, b], [r, r * 0.55], 4, BARK["dead"], kind=10)
         if dep > 0:
             for _ in range(2):
                 q = d + g.normal(0, 0.6, 3)
@@ -377,58 +413,102 @@ def cactus(seed, lod, wood=True, leaves=True):
 def bush(seed, lod, berries=None):
     m = Mesh(seed)
     g = m.rng
-    B = [(np.array([0, 0.34, 0]), 0.40)]
+    B = [(np.array([0, 0.42, 0]), 0.46)]
     for q in range(5):
         a = q * 1.257 + seed
-        B.append((np.array([math.cos(a) * 0.36, 0.24 + g.uniform(-0.03, 0.10), math.sin(a) * 0.36]), g.uniform(0.26, 0.33)))
-    crown(m, B, LEAF["bush"], 1, lod, seed, tris=(620, 220, 80), cell=0.26, lump=0.16, sway=0.5, res=0.045)
+        B.append((np.array([math.cos(a) * 0.42, 0.28 + g.uniform(-0.02, 0.10), math.sin(a) * 0.42]), g.uniform(0.29, 0.37)))
+    crown(m, B, LEAF["bush"], 1, lod, seed, sway=0.5, fine=0.92)
     if berries and lod == 0:
-        # Ягоды сажаем на саму крону: берём её вершину в нужную сторону.
-        P, N = m.arrays()[:2]
-        o = np.array([0, 0.28, 0])
-        U = (P - o) / (np.linalg.norm(P - o, axis=1, keepdims=True) + 1e-9)
+        # Ягоды сажаем на саму крону: луч из середины куста до листвы.
+        P, N, _, _, F = m.arrays()
+        o = np.array([0, 0.22, 0])
+        tree = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(int(i) for i in f) for f in F])
         for q in range(20):
             a, y = q * 2.4, 0.05 + 0.80 * ((q * 0.618) % 1)
             w = math.sqrt(1 - y * y)
-            i = int((U @ np.array([math.cos(a) * w, y, math.sin(a) * w])).argmax())
-            m.ball(P[i] + N[i] * 0.012, 0.038, berries, k=1)
+            d = np.array([math.cos(a) * w, y, math.sin(a) * w])
+            hit = tree.ray_cast(Vector(o + d * 1.5), Vector(-d))[0]
+            if hit is not None:
+                m.ball(np.array(hit) + d * 0.012, 0.047, berries, k=1)
     return m
 
 
-def leafy(seed, n, h, w, spread, lo=0x1C5A56, hi=0xA9B638, seg=4, kind=4):
-    """Кустик заострённых листьев: у земли тёмно-бирюзовые, к кончику жёлто-зелёные."""
-    m = Mesh(seed)
-    g = np.random.default_rng(seed)
-    lo, hi = np.array(hx(lo)), np.array(hx(hi))
-    for q in range(n):
-        a = q * 2.4 + g.uniform(-0.2, 0.2)
-        k = (q + 0.5) / n
-        p = np.array([math.cos(a), 0, math.sin(a)]) * spread * math.sqrt(k)
-        H = h * (1.15 - 0.55 * k) * g.uniform(0.85, 1.12)
-        out = np.array([math.cos(a), 0, math.sin(a)]) * (0.10 + 0.75 * k)
-        f = a + g.uniform(-0.6, 0.6)
-        sd = np.array([-math.sin(f), 0, math.cos(f)])
-        V, C, S = [], [], []
-        for i in range(seg + 1):
-            t = i / seg
-            c = p + np.array([0, H * t - 0.03, 0]) + out * H * t * t
-            ww = w * (h and H / h) * math.sin(math.pi * min(1.0, 0.16 + t * 0.84)) ** 0.8 if i < seg else 0.0
-            col = lo + (hi - lo) * ss(0.05, 0.95, t)
-            V += [c - sd * ww, c + sd * ww]
-            C += [col * 0.93, col]
-            S += [t, t]
+def blade(m, p, a, H, w, curl, lo, hi, rows=(0.0, 0.55), kind=4, width=(1.0, 0.92), keel=0.75, drop=0.0, flat=False):
+    """Толстая изогнутая травинка: в разрезе треугольник с килем снизу, кончик тупой. rows - где лежат кольца (0..1), дальше кончик.
+    curl - насколько уводит вбок, drop - насколько конец свисает; flat - два треугольника для самой дали."""
+    lo, hi, p = np.array(hx(lo)), np.array(hx(hi)), np.asarray(p, float)
+    d, sd = np.array([math.cos(a), 0, math.sin(a)]), np.array([math.sin(a), 0, -math.cos(a)])
+    at = lambda t: p + d * H * curl * t ** 1.7 + np.array([0, H * (t - drop * t ** 2.4), 0])
+    V, N, C, S = [], [], [], []
+    for t, k in zip(rows, width):
+        c, e = at(t), at(t + 0.02) - at(max(t - 0.02, 0.0))
+        n = np.cross(e / np.linalg.norm(e), sd)
+        ww, col = w * k, lo + (hi - lo) * ss(0.0, 0.9, t)
+        V += [c + sd * ww, c - sd * ww, c - n * ww * keel]
+        N += [n * 0.55 + sd, n * 0.55 - sd, -n]
+        C += [col, col, col * 0.90]
+        S += [t] * 3
+    e = at(1.0) - at(0.94)
+    V.append(at(1.0)), N.append(np.cross(e / np.linalg.norm(e), sd) + e / np.linalg.norm(e)), C.append(hi), S.append(1.0)
+    k = len(rows)
+    if flat:
+        F = [[3 * k - 3, 3 * k - 2, 3 * k], [3 * k - 2, 3 * k - 3, 3 * k]]
+        for i in range(0, 3 * k - 3, 3):
+            for x, y in ((0, 1), (1, 0)):
+                F += [[i + x, i + y, i + 3 + y], [i + x, i + 3 + y, i + 3 + x]]
+    else:
         F = []
-        for i in range(seg):
-            b = i * 2
-            F += [[b, b + 1, b + 3], [b, b + 3, b + 2]]
-        F = np.array(F)
-        m.add(V, F, np.array(C), kind=kind, sway=np.array(S))
-        m.add(V, F[:, ::-1], np.array(C) * 0.92, kind=kind, sway=np.array(S))
-    return m
+        for i in range(k - 1):
+            for x, y in ((0, 1), (1, 2), (2, 0)):
+                F += [[i * 3 + x, i * 3 + y, i * 3 + 3 + y], [i * 3 + x, i * 3 + 3 + y, i * 3 + 3 + x]]
+        F += [[3 * k - 3 + x, 3 * k - 3 + y, 3 * k] for x, y in ((0, 1), (1, 2), (2, 0))]
+    m.add(np.array(V), F, np.array(C), np.array(N), kind=kind, sway=np.array(S))
 
 
 def fern(seed):
-    return leafy(seed, 15, 0.86, 0.125, 0.30, 0x174F55, 0xA9B638)
+    """Папоротник: вайи фонтаном, по бокам пухлые листочки внахлёст."""
+    m = Mesh(seed)
+    g = m.rng
+    for q in range(6):
+        a = q * 1.047 + g.uniform(-0.2, 0.2)
+        d, sd = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)])
+        l = g.uniform(0.70, 0.95)
+        rib = lambda t: d * l * t * (0.55 + 0.45 * t) + np.array([0, l * (1.25 * t - 0.95 * t * t) - 0.02, 0])
+        col = hx(0x4F9A48) * g.uniform(0.90, 1.06)
+        m.tube([rib(0), rib(0.45), rib(1.0)], [0.017, 0.014, 0.004], 3, col, kind=15, sway=[0, 0.4, 1])
+        V, F, C, S = [], [], [], []
+        for i in range(6):
+            t = 0.20 + i * 0.148
+            w = 0.25 * l * math.sin(math.pi * min(1.0, 0.26 + t * 0.70))
+            for e in (-1, 1):
+                p, b = rib(t), len(V)
+                out = sd * e + d * 0.40 - np.array([0, 0.28, 0])
+                x = (rib(t + 0.02) - rib(t - 0.02)) / np.linalg.norm(rib(t + 0.02) - rib(t - 0.02)) * (0.052 + 0.10 * w)
+                # Листочек овальный, середина приподнята.
+                V += [p, p + out * w * 0.34 + x * 0.95, p + out * w * 0.76 + x * 0.72, p + out * w * 1.02, p + out * w * 0.70 - x * 0.72, p + out * w * 0.30 - x * 0.95, p + out * w * 0.50 + np.array([0, 0.034, 0])]
+                C += [col * 0.78, col, col * 1.05, col * 1.12, col * 1.02, col * 0.96, col * 1.10]
+                S += [t] * 7
+                f = [[k, (k + 1) % 6, 6] for k in range(6)] + [[0, 5, 1], [1, 5, 4], [1, 4, 2], [2, 4, 3]]
+                F += [[b + z for z in (k[::-1] if e > 0 else k)] for k in f]
+        # Нормаль верха: от грани и вверх. Низ того же листочка светится чуть слабее - он в тени кроны.
+        m.add(np.array(V), F, np.clip(np.array(C), 0, 1), fern_normals(np.array(V), F), kind=15, sway=np.array(S))
+    return m
+
+
+def fern_normals(V, F):
+    N = np.zeros_like(V)
+    for f in F:
+        n = np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]])
+        n = n if n[1] > 0 else -n
+        for i in f:
+            N[i] += n / (np.linalg.norm(n) + 1e-9)
+    # Края отогнуты наружу: листочек выглядит подушечкой.
+    for b in range(0, len(V), 7):
+        c = V[b + 6]
+        for i in range(6):
+            o = V[b + i] - c
+            N[b + i] = N[b + i] / (np.linalg.norm(N[b + i]) + 1e-9) + o / (np.linalg.norm(o) + 1e-9) * 0.7
+    return N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
 
 
 def leaf_blade(m, p, la, h, w, bend, c0, c1, kind=4, seg=3):
@@ -451,8 +531,19 @@ def leaf_blade(m, p, la, h, w, bend, c0, c1, kind=4, seg=3):
     m.add(V, F, np.array(C), np.tile([0, 1.0, 0], (len(V), 1)), kind=kind, sway=np.array(S))
 
 
-def tuft(seed, n=6, h=0.30, w=0.045, spread=0.10):
-    return leafy(seed, n, h, w, spread, 0x3F7A4C, 0xC2CC52, 3)
+def tuft(seed, n=6, h=0.40, w=0.032, lod=0):
+    """Кустик травы: несколько толстых изогнутых травинок. Вдали те же травинки проще."""
+    m = Mesh(seed)
+    g = np.random.default_rng(seed)
+    for q in range(n):
+        a, k = q * 2.4 + g.uniform(-0.25, 0.25), (q + 0.5) / n
+        H, turn = h * (1.18 - 0.50 * k) * g.uniform(0.88, 1.12), 0.22 + 0.62 * k
+        if lod and q >= 6 - lod:
+            continue
+        p = [math.cos(a) * 0.035 * (1 + k), -0.03, math.sin(a) * 0.035 * (1 + k)]
+        rows, width = (((0.0, 0.34, 0.70), (0.86, 1.0, 0.72)), ((0.0, 0.50), (0.95, 0.95)), ((0.0,), (1.0,)))[lod]
+        blade(m, p, a, H, w * (1.0, 1.15, 1.5)[lod], turn, 0x5F9638, 0x98D257, rows, 4, width, 0.8, 0.14, lod > 0)
+    return m
 
 
 def leaf(m, p, la, L, w, rise, droop, lo, hi, cup=0.25, seg=4, wave=0.0, tip=0.25, kind=15, vein=True):
@@ -499,8 +590,11 @@ def ear(m, a, d, L, r, col, tip, n=5, lean=0.0):
 
 def reed(seed):
     """Рогоз: широкие листья фонтаном, между ними толстые початки на стеблях."""
-    m = leafy(seed, 9, 1.05, 0.060, 0.13, 0x2C6B4E, 0xB4C452, 4, 15)
+    m = Mesh(seed)
     g = m.rng
+    for q in range(8):
+        a, k = q * 2.4 + g.uniform(-0.2, 0.2), (q + 0.5) / 8
+        blade(m, [math.cos(a) * 0.11 * k, -0.08, math.sin(a) * 0.11 * k], a, 1.16 * (1.15 - 0.45 * k), 0.046, 0.10 + 0.50 * k, 0x4F9350, 0xA9CF62, (0.0, 0.34, 0.68), 15, (0.80, 1.0, 0.86), 0.7, 0.14 * k)
     for q in range(4):
         a, r = q * 1.75 + 0.4, 0.05 + 0.045 * q
         p = np.array([math.cos(a) * r, -0.1, math.sin(a) * r])
@@ -630,97 +724,113 @@ def crop(kind, stage, seed=1):
 def flower(seed):
     m = Mesh(seed)
     g = m.rng
-    c, mid = ((0xFFFFFF, 0xFFC93A), (0xFFD23C, 0xF09A1C), (0xBE92F4, 0xFFC93A), (0xFF8FA8, 0xFFE27A))[seed % 4]
+    c, mid = ((0xFDF8EE, 0xF2B632), (0xF6CF45, 0xE59A2C), (0x9C8FDC, 0xF3E6A0), (0xF29AA8, 0xFFE27A))[seed % 4]
     for q in range(3):
         a = q * 2.1 + seed
         p = np.array([math.cos(a) * 0.10, 0, math.sin(a) * 0.10])
         h = g.uniform(0.20, 0.32)
         t = p + [math.cos(a) * 0.05, h, math.sin(a) * 0.05]
-        m.tube([p - [0, 0.03, 0], t], [0.0075, 0.006], 4, 0x6FAE34, kind=4, sway=[0, 1])
-        R = g.uniform(0.050, 0.062)
-        ang = np.arange(10) * np.pi / 5
-        rr = np.where(np.arange(10) % 2 == 0, R, R * 0.52)
-        V = np.vstack([[t + [0, 0.004, 0]], t + np.stack([np.cos(ang) * rr, np.where(np.arange(10) % 2 == 0, 0.010, 0), np.sin(ang) * rr], 1)])
-        m.add(V, [[0, (i + 1) % 10 + 1, i + 1] for i in range(10)], np.tile(hx(c), (11, 1)), np.tile([0, 1.0, 0], (11, 1)), kind=4, sway=1)
-        m.ball(t + [0, 0.008, 0], [0.019, 0.013, 0.019], mid, k=1, kind=4, sway=1)
+        m.tube([p - [0, 0.03, 0], t], [0.0095, 0.0075], 4, 0x6FA845, kind=4, sway=[0, 1])
+        R = g.uniform(0.070, 0.082)
+        # Пухлые лепестки одной подушкой, головка чуть наклонена.
+        n = 18 if seed % 4 == 0 else 12
+        ang = np.arange(n) * 2 * np.pi / n
+        big = np.arange(n) % 2 == 0
+        lobe = np.where(big, 1.0, 0.62)
+        tip = np.array([math.cos(a) * 0.35, 1.0, math.sin(a) * 0.35])
+        _, ux, uz = frame(tip)
+        up = tip / np.linalg.norm(tip)
+        put = lambda k, y: t + np.outer(np.cos(ang) * R * k * lobe, ux) + np.outer(np.sin(ang) * R * k * lobe, uz) + np.outer(y, up)
+        V = np.vstack([[t + up * 0.010], put(0.62, np.where(big, 0.015, 0.006)), put(1.0, np.full(n, 0.004)), [t - up * 0.007]])
+        F = []
+        for i in range(n):
+            x, y = 1 + i, 1 + (i + 1) % n
+            F += [[0, x, y], [x, x + n, y + n], [x, y + n, y], [2 * n + 1, y + n, x + n]]
+        F = np.array(F)
+        fn = np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]])
+        F = F if fn @ up > 0 else F[:, ::-1]
+        m.add(V, F, np.clip(hx(c) * g.uniform(0.97, 1.03), 0, 1), kind=4, sway=1)
+        t = t + up * 0.004
+        m.ball(t + [0, 0.009, 0], [0.027, 0.018, 0.027], mid, k=1, kind=4, sway=1)
     for q in range(5):
-        leaf_blade(m, [0, -0.02, 0], q * 1.257 + 0.4, g.uniform(0.12, 0.20), 0.020, 0.7, hx(0x79BC2C), hx(0xB6E458), seg=2)
+        blade(m, [0, -0.02, 0], q * 1.257 + 0.4, g.uniform(0.12, 0.20), 0.018, 0.75, 0x74AE46, 0xB0D862)
     return m
 
 
 def mushroom(seed):
+    """Мухомор и боровик набора: толстая ножка, шляпка подушкой."""
     m = Mesh(seed)
-    c = (0xE4572E, 0xC98A4A)[seed % 2]
-    for q, (x, z, s) in enumerate(((0, 0, 1.25), (0.13, 0.06, 0.75), (-0.08, 0.11, 0.55))):
-        m.tube([[x, -0.02, z], [x + 0.006, 0.05 * s, z], [x + 0.012 * s, 0.105 * s, z]], [0.030 * s, 0.024 * s, 0.022 * s], 9, 0xFDF0DC)
-        y = 0.10 * s
-        m.tube([[x + 0.012 * s, y + 0.004, z], [x + 0.012 * s, y, z], [x + 0.012 * s, y + 0.022 * s, z], [x + 0.012 * s, y + 0.048 * s, z], [x + 0.012 * s, y + 0.058 * s, z]], [0.02 * s, 0.076 * s, 0.078 * s, 0.045 * s, 0.006], 14, [0xF3DEC0, c, c, c, c])
+    g = m.rng
+    cap = (0xC9422F, 0xA9683A)[seed % 2]
+    for q, (x, z, s) in enumerate(((0, 0, 0.92), (0.15, 0.06, 0.58), (-0.10, 0.13, 0.40))):
+        n = (12, 9, 8)[q]
+        tilt = np.array([g.uniform(-0.12, 0.12), 1, g.uniform(-0.12, 0.12)])
+        at = lambda y: np.array([x, 0, z]) + tilt * y * s
+        m.tube([at(-0.03), at(0.02), at(0.10), at(0.19)], [0.055 * s, 0.060 * s, 0.044 * s, 0.040 * s], n - 3, 0xF4E9D2)
+        m.tube([at(0.19), at(0.17), at(0.18), at(0.202), at(0.245), at(0.288), at(0.312)], [0.01 * s, 0.09 * s, 0.150 * s, 0.158 * s, 0.142 * s, 0.095 * s, 0.006], n, [0xE9DCC4, 0xE9DCC4, cap, cap, cap, cap, cap])
         if seed % 2 == 0 and q < 2:
             for k in range(6):
-                a, r = k * 1.05, (0.050 if k else 0.004) * s
-                m.ball([x + 0.012 * s + math.cos(a) * r, y + (0.044 if k else 0.058) * s, z + math.sin(a) * r], [0.013 * s, 0.007 * s, 0.013 * s], 0xFFF6E8, k=1)
+                a, r = k * 2.4, 0.03 + 0.105 * math.sqrt((k + 0.3) / 6)
+                m.ball(at(0.17 + 0.145 - 0.118 * (r / 0.150) ** 2) + [math.cos(a) * r * s, 0, math.sin(a) * r * s], [0.021 * s, 0.015 * s, 0.021 * s], 0xFDF6E8, k=0)
     return m
 
 
 def coral(seed):
+    """Ветвистый коралл набора: толстые отростки с круглыми концами."""
     m = Mesh(seed)
     g = m.rng
-    c = (0xE8785A, 0xD85A8A, 0xE8B04A)[seed % 3]
-
-    def br(a, d, l, r, k):
-        b = a + d * l
-        m.tube([a, b], [r, r * 0.8], 5, c, caps=(None, 0xF6D0B8))
-        if k:
-            for _ in range(3):
-                q = d + g.normal(0, 0.55, 3)
-                q[1] = abs(q[1]) + 0.2
-                br(b, q / np.linalg.norm(q), l * 0.72, r * 0.75, k - 1)
-
-    br(np.array([0, -0.05, 0.0]), np.array([0, 1.0, 0]), 0.16, 0.05, 2)
+    c, s = (0xE0705A, 0xD85A8A, 0xE8A04A)[seed % 3], 0.52
+    for i in range(6):
+        a = 2 * math.pi * i / 6 + g.uniform(0, 1)
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        mid = d * s * 0.30 + [0, s * 0.45, 0]
+        e = d * s * 0.42 + [0, s * g.uniform(0.7, 1.15), 0]
+        col = hx(c) * g.uniform(0.94, 1.06)
+        up = (e - mid) / np.linalg.norm(e - mid)
+        m.tube([[0, -0.05, 0], mid, e, e + up * s * 0.06, e + up * s * 0.085], [s * 0.13, s * 0.10, s * 0.085, s * 0.062, 0.004], 7, col)
+        f = mid + (d * 0.45 + np.array([-d[2], 0, d[0]]) * 0.4) * s * 0.6 + [0, s * 0.38, 0]
+        up = (f - mid) / np.linalg.norm(f - mid)
+        m.tube([mid, f, f + up * s * 0.05, f + up * s * 0.07], [s * 0.085, s * 0.07, s * 0.05, 0.004], 6, col)
     return m
 
 
 def reef(seed):
-    """Кораллы рифа: 0 - трубки, 1 - веер, 2 - бугристый шар."""
+    """Кораллы рифа: 0 - трубки, 1 - веер, 2 - мозговик."""
     m = Mesh(seed)
     g = m.rng
     if seed == 0:
-        for q in range(8):
-            a, d = q * 2.4, 0.075 * math.sqrt(q)
-            p = np.array([math.cos(a) * d, -0.04, math.sin(a) * d])
-            h, r = g.uniform(0.22, 0.52) * (1.15 - 0.10 * math.sqrt(q)), g.uniform(0.032, 0.050)
-            t = p + [p[0] * 0.9, h, p[2] * 0.9]
-            c = (0xE2A24E, 0xD98A5A)[q % 2]
-            m.tube([p, p * 0.5 + t * 0.5, t], [r * 0.85, r, r * 1.25], 7, c)
-            m.tube([t, t - [0, 0.03, 0]], [r * 1.25, r * 0.75], 7, 0xF6DDA8)
-            m.tube([t - [0, 0.03, 0], t - [0, 0.032, 0]], [r * 0.75, 0.002], 7, 0x8A4E3C)
+        s = 0.55
+        for i in range(6):
+            a = 2 * math.pi * i / 6
+            o = np.array([math.cos(a), 0, math.sin(a)]) * s * 0.24
+            h, col = s * g.uniform(0.5, 1.1), hx(0xD9A03E) * g.uniform(0.94, 1.06)
+            up = np.array([0.12 * math.cos(a), 1, 0.12 * math.sin(a)])
+            m.tube([o - [0, 0.04, 0], o + up * h * 0.6, o + up * h * 0.95, o + up * h, o + up * h * 0.97, o + up * h * 0.70, o + up * h * 0.68], [s * 0.10, s * 0.12, s * 0.15, s * 0.145, s * 0.10, s * 0.08, 0.002], 8, [col, col, col, col, col * 0.9, col * 0.55, col * 0.5])
     elif seed == 1:
-        c0, c1 = np.array(hx(0xA85A9A)), np.array(hx(0xE79AC4))
-        for q in range(3):
-            f = q * 1.05 + 0.3
-            u = np.array([math.cos(f), 0, math.sin(f)])
-            R, n = g.uniform(0.34, 0.50), 9
-            V, C = [[0, -0.03, 0]], [c0]
-            for i in range(n):
-                a = math.radians(28 + 124 * i / (n - 1))
-                r = R * (0.86 + 0.14 * (i % 2)) * (0.85 + 0.3 * math.sin(a) ** 2)
-                V.append(u * math.cos(a) * r + [0, math.sin(a) * r, 0] + np.array([-u[2], 0, u[0]]) * 0.03 * math.sin(i * 1.3))
-                C.append(c1 if i % 2 else c1 * 0.88)
-            F = [[0, i + 1, i + 2] for i in range(n - 1)]
-            N = np.tile([-u[2], 0.3, u[0]], (len(V), 1))
-            m.add(V, F, np.array(C), N, kind=15, sway=[0] + [0.5] * n)
-            m.add(V, [x[::-1] for x in F], np.array(C) * 0.86, -N, kind=15, sway=[0] + [0.5] * n)
-            for i in range(1, n - 1, 2):
-                m.tube([[0, 0, 0], np.array(V[i + 1]) * 0.94], [0.012, 0.005], 4, 0x8E4683)
+        s, c = 0.50, hx(0x9A6FC0)
+        for i in range(9):
+            a = -1.05 + 2.1 * i / 8
+            e = np.array([math.sin(a) * s, math.cos(a) * s * 1.15, 0.10 * math.sin(i * 2.0)])
+            m.tube([[0, -0.04, 0], e * 0.5 + [math.sin(a) * s * 0.10, 0, 0], e, e * 1.06], [s * 0.07, s * 0.075, s * 0.10, s * 0.02], 5, c * g.uniform(0.95, 1.05), kind=15, sway=[0, 0.2, 0.5, 0.5])
+        for q in (0.45, 0.72, 0.95):
+            m.tube([[math.sin(a) * s * q, math.cos(a) * s * 1.15 * q, 0.03] for a in np.linspace(-1.02, 1.02, 9)], s * 0.045, 4, c, kind=15, sway=0.4 * q)
     else:
-        for q, (x, z, r) in enumerate(((0, 0, 0.24), (0.24, 0.10, 0.15), (-0.12, 0.22, 0.13))):
-            m.ball([x, r * 0.45, z], [r, r * 0.86, r], (0x8DB06A, 0x7AA58A, 0xC9A65A)[q], k=2, bump=0.16, f=7.0 / (r * 6))
+        for q, (x, z, r) in enumerate(((0, 0, 0.34), (0.36, 0.14, 0.20), (-0.16, 0.32, 0.17))):
+            V, F = knob([x, r * 0.35, z], [r, r * 0.75, r], (16, 11, 10)[q], (10, 7, 6)[q], q + 3, 0.12, 5.0)
+            m.add(V, F, hx((0xD87A9A, 0xE8A04A, 0x5AA8A0)[q]))
     return m
 
 
 def seagrass(seed):
     """Трава на дне: широкие ленты кустом, те же листья, что на берегу, только в тон воде."""
-    return leafy(seed + 60, (13, 10)[seed], (0.62, 0.86)[seed], (0.058, 0.075)[seed], (0.17, 0.13)[seed], (0x1F5F58, 0x25566A)[seed], (0xA6CC62, 0x86C49A)[seed], 5, 15)
+    m = Mesh(seed + 60)
+    g = m.rng
+    n, h = (11, 9)[seed], (0.62, 0.86)[seed]
+    for q in range(n):
+        a, k = q * 2.4 + g.uniform(-0.2, 0.2), (q + 0.5) / n
+        r = (0.17, 0.13)[seed] * math.sqrt(k)
+        blade(m, [math.cos(a) * r, -0.04, math.sin(a) * r], a, h * (1.15 - 0.45 * k) * g.uniform(0.88, 1.1), (0.045, 0.058)[seed], 0.10 + 0.55 * k, (0x3F9A78, 0x479AA4)[seed], (0xB6DA74, 0x98D4AC)[seed], (0.0, 0.36, 0.72), 15, (0.75, 1.0, 0.80), 0.6, 0.12 * k)
+    return m
 
 
 def pondweed(seed):
@@ -781,32 +891,31 @@ def starfish(seed):
 
 
 def kelp(seed):
-    """Морская капуста: пучок длинных волнистых лент с заострёнными концами."""
+    """Морская капуста набора: четыре-пять пухлых волнистых лент."""
     m = Mesh(seed)
     g = m.rng
-    lo, hi = np.array(hx(0x1F5F5C)), np.array(hx(0x9BB347))
-    for q in range(7):
-        a = q * 2.4 + g.uniform(-0.3, 0.3)
-        x, z = math.cos(a) * 0.09 * math.sqrt(q), math.sin(a) * 0.09 * math.sqrt(q)
-        h, w, f = g.uniform(1.1, 2.3), g.uniform(0.07, 0.10), a + g.uniform(-0.7, 0.7)
-        sd, d = np.array([-math.sin(f), 0, math.cos(f)]), np.array([math.cos(f), 0, math.sin(f)])
-        V, C, S, seg = [], [], [], 9
-        for i in range(seg + 1):
-            t = i / seg
-            c = np.array([x, h * t - 0.03, z]) + d * (0.13 * math.sin(t * 7.0 + q) * t + 0.18 * t * t) + sd * 0.05 * math.sin(t * 5.0 + q * 2)
-            ww = w * (0.55 + 0.45 * math.sin(math.pi * min(1.0, 0.1 + t))) * (1.0 if i < seg else 0.0)
-            col = lo + (hi - lo) * ss(0.0, 0.95, t)
-            V += [c - sd * ww, c, c + sd * ww]
-            C += [col * 0.92, col * 1.08, col * 0.92]
-            S += [t, t, t]
+    for i in range(5):
+        ph, h = i * 1.7 + seed, 2.3 * (0.55 + 0.45 * ((i * 0.37 + seed * 0.21) % 1.0))
+        o = np.array([math.cos(i * 1.9) * 0.18, -0.04, math.sin(i * 1.9) * 0.18])
+        V, S, seg, col = [], [], 9, hx(0x6FAE3F if i % 2 else 0x4F9A5A) * g.uniform(0.93, 1.07)
+        for q in range(seg):
+            t = q / (seg - 1)
+            c = o + [math.sin(t * 4.2 + ph) * 0.28 * t * h * 0.35, h * t, math.cos(t * 3.4 + ph) * 0.12]
+            w = 0.15 * math.sin(min(1.0, t * 0.93 + 0.05) * math.pi) ** 0.6
+            d = np.array([math.cos(t * 2.0 + ph), 0, math.sin(t * 2.0 + ph)])
+            n = np.cross(d, [0, 1, 0])
+            V += [c + d * w, c + n * 0.035, c - d * w, c - n * 0.035]
+            S += [t] * 4
         F = []
-        for i in range(seg):
-            for k in range(2):
-                b = i * 3 + k
-                F += [[b, b + 1, b + 4], [b, b + 4, b + 3]]
-        F = np.array(F)
-        m.add(V, F, np.array(C), kind=4, sway=np.array(S))
-        m.add(V, F[:, ::-1], np.array(C) * 0.92, kind=4, sway=np.array(S))
+        for q in range(seg - 1):
+            for k in range(4):
+                a, b = q * 4 + k, q * 4 + (k + 1) % 4
+                F += [[a, b, b + 4], [a, b + 4, a + 4]]
+        V, F = np.array(V), np.array(F)
+        f0 = np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]])
+        if f0 @ (V[F[0]].mean(0) - V[:4].mean(0)) < 0:
+            F = F[:, ::-1]
+        m.add(V, F, np.clip(col, 0, 1), kind=4, sway=np.array(S))
     return m
 
 
@@ -829,42 +938,49 @@ def bamboo(seed, lod):
     return m
 
 
-def planes(m, P, light=0xCDB9B2, mid=0xA8969B, dark=0x6A6680):
-    """Камень из нескольких ровных граней: каждая своего тона, книзу чуть темнее."""
+def lumps(m, P, tris, r=0.09, light=0xC2BCB2, mid=0xAAA49B, dark=0x8E8A86, moss=0.0):
+    """Камень-голыш: тот же многогранник, но с толстыми скруглениями, книзу чуть темнее. r - скругление в долях размера."""
     P = np.asarray(P, float)
     h = ConvexHull(P)
-    n = h.equations[:, :3]
-    # Соседние треугольники почти одной грани красим одинаково.
-    k = n @ np.array([-0.45, 0.80, 0.40])
+    n, d = h.equations[:, :3], h.equations[:, 3]
+    size = float(np.ptp(P, axis=0).min())
+    k = r * size
+
+    def f(p):
+        # Сглаженный максимум расстояний до граней - многогранник с пухлыми рёбрами.
+        q = p @ n.T + d
+        top = q.max(1)
+        return top + k * np.log(np.exp((q - top[:, None]) / k).sum(1)) - k * 1.1
+
+    lo, hi = P.min(0) - k * 0.4, P.max(0) + k * 0.4
+    V, F, N = surface(f, lo, hi, max(size / 11, float((hi - lo).max()) / 34), tris)
     a, b, c = (np.array(hx(q)) for q in (dark, mid, light))
-    F = h.simplices.copy()
-    T = P[F]
-    fn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
-    bad = np.einsum("ij,ij->i", fn, n) < 0
-    F[bad] = F[bad][:, ::-1]
-    y0, y1 = P[:, 1].min(), P[:, 1].max()
-    for i, f in enumerate(F):
-        t = round(float(k[i]) * 4) / 4
-        col = a + (b - a) * ss(-0.75, 0.05, t) if t < 0.05 else b + (c - b) * ss(0.05, 0.85, t)
-        C = np.array([col * (0.88 + 0.16 * (P[v][1] - y0) / (y1 - y0 + 1e-6)) for v in f])
-        m.add(P[f], [[0, 1, 2]], np.clip(C, 0, 1), np.tile(n[i], (3, 1)), kind=13)
+    t = N @ np.array([-0.45, 0.80, 0.40])
+    y = (V[:, 1] - lo[1]) / (hi[1] - lo[1])
+    col = np.where((t < 0.05)[:, None], a + (b - a) * ss(-0.85, 0.05, t)[:, None], b + (c - b) * ss(0.05, 0.95, t)[:, None]) * (0.86 + 0.16 * y)[:, None]
+    if moss:
+        w = np.array([n3(q, 2.2 / size, 3.0) for q in V])
+        col += (np.array(hx(0x8FAE58)) - col) * (ss(0.55, 0.85, N[:, 1] + w * 0.35) * moss)[:, None]
+    m.add(V, F, np.clip(col, 0, 1), N, kind=13)
     return m
 
 
-def stone(seed, c, r, tris, cell=0.62):
-    """Валун: полтора десятка точек, плоское дно."""
-    g = np.random.default_rng(seed)
-    cnt = 13 if tris > 200 else 10 if tris > 70 else 7
-    P = []
-    for q in range(cnt):
-        y = 1 - 1.55 * (q + 0.5) / cnt
-        a, w = q * 2.4 + g.uniform(-0.3, 0.3), math.sqrt(max(0.05, 1 - y * y))
-        P.append(np.array([math.cos(a) * w, y, math.sin(a) * w]) * g.uniform(0.90, 1.06) * np.asarray(r) + np.asarray(c))
-    return planes(Mesh(seed), P)
+def stone(seed, c, r, tris, moss=0.0):
+    """Валун набора: пухлый голыш с пологими буграми; сверху может лежать мох."""
+    m = Mesh(seed)
+    sv = max(3, round(math.sqrt(tris / 3.4)))
+    V, F = knob(c, r, max(5, round(tris / 2 / max(1, sv - 1))), sv, seed, 0.24 if tris > 30 else 0.10, 0.95)
+    V[:, 1] = np.maximum(V[:, 1], c[1] - r[1] * 0.80)
+    m.add(V, F, hx(0xAAA49B) * m.rng.uniform(0.95, 1.05), kind=13)
+    if moss:
+        N = m.N[0]
+        k = ss(0.72, 0.95, N[:, 1] + 0.18 * np.sin(V[:, 0] * 7.0 + V[:, 2] * 5.0)) * moss
+        m.C[0] = m.C[0] + (hx(0x86AB4C) - m.C[0]) * k[:, None]
+    return m
 
 
 def stack(seed, lod):
-    """Морская скала: широкая наклонная плита в несколько ровных граней, у подножия валуны."""
+    """Морская скала: широкая наклонная глыба, у подножия валуны."""
     m = Mesh(seed)
     g = np.random.default_rng(seed)
     sd = 1 if seed % 2 else -1
@@ -873,11 +989,11 @@ def stack(seed, lod):
     jit = g.uniform(0.94, 1.06, n)
     ang = np.array([q * 6.283 / n + 0.35 + seed for q in range(n)]) + g.uniform(-0.12, 0.12, n)
     ring = lambda y, w, cut=0.0: [[math.cos(a) * 2.7 * w * k + lean * max(0, y), y + cut * math.cos(a) * sd, math.sin(a) * 1.6 * w * k] for a, k in zip(ang, jit)]
-    # Одна цельная плита: пласты на ней нарисованы мазками, а не вырезаны.
-    planes(m, ring(-2.5, 1.12) + ring(top * 0.45, 0.97) + ring(top * 0.94, 0.70, 0.7) + ring(top, 0.58, 0.9))
+    # Одна цельная глыба с пухлыми рёбрами.
+    lumps(m, ring(-2.5, 1.12) + ring(top * 0.45, 0.97) + ring(top * 0.94, 0.70, 0.7) + ring(top, 0.58, 0.9), (260, 100, 44)[lod], 0.10)
     for q in range(4):
         a = g.uniform(0, 6.28)
-        m.put(stone(seed + 5 + q, [math.cos(a) * 3.0, g.uniform(-0.6, 0.1), math.sin(a) * 2.2], [g.uniform(0.9, 1.6), g.uniform(0.7, 1.1), g.uniform(0.8, 1.2)], (220, 80, 30)[lod]))
+        m.put(stone(seed + 5 + q, [math.cos(a) * 3.0, g.uniform(-0.6, 0.1), math.sin(a) * 2.2], [g.uniform(0.9, 1.6), g.uniform(0.7, 1.1), g.uniform(0.8, 1.2)], (90, 36, 16)[lod]))
     return m
 
 
@@ -903,18 +1019,18 @@ def build():
         out[f"bush0_l{lod}"] = bush(3, lod)
         out[f"bamboo0_l{lod}"] = bamboo(5, lod)
         for v in range(2):
-            out["boulder"] = stone(3, [0, 0.14, 0], [0.34, 0.25, 0.29], 420)
-            out[f"rock{v}_l{lod}"] = stone(v + 3, [0, 0.12, 0], ([0.60, 0.42, 0.50], [0.52, 0.38, 0.58])[v], (420, 150, 50)[lod])
-        out[f"rock_big0_l{lod}"] = stone(9, [0, 0.55, 0], [1.75, 1.35, 1.45], (900, 320, 90)[lod], 0.55).put(stone(10, [1.35, 0.2, 0.7], [0.85, 0.62, 0.72], (300, 120, 40)[lod]))
+            out["boulder"] = stone(3, [0, 0.14, 0], [0.34, 0.25, 0.29], 230)
+            out[f"rock{v}_l{lod}"] = stone(v + 3, [0, 0.12, 0], ([0.60, 0.42, 0.50], [0.52, 0.38, 0.58])[v], (260, 110, 24)[lod])
+        out[f"rock_big0_l{lod}"] = stone(9, [0, 0.55, 0], [1.75, 1.35, 1.45], (440, 190, 40)[lod], 0.85).put(stone(10, [1.35, 0.2, 0.7], [0.85, 0.62, 0.72], (200, 80, 18)[lod]))
         for v in range(2):
             out[f"stack{v}_l{lod}"] = stack(21 + v * 3, lod)
-    out["berry0_l0"] = bush(4, 0, 0xE0344A)
+    out["berry0_l0"] = bush(4, 0, 0xD8402F)
     out["berry0_l1"] = bush(4, 1)
     out["berry0_l2"] = bush(4, 2)
     out["bush_bare"] = bush(4, 0)
     out["fern"] = fern(2)
     out["reed"] = reed(2)
-    out["tuft0"], out["tuft1"], out["tuft2"] = tuft(1), tuft(2, 8, 0.38), tuft(3, 5, 0.24)
+    out["tuft0"], out["tuft0_1"], out["tuft0_2"] = tuft(1), tuft(1, lod=1), tuft(1, lod=2)
     out["mushroom"], out["mushroom2"] = mushroom(0).bake(12, 0.2), mushroom(1).bake(12, 0.2)
     for v in range(4):
         out[f"flower{v}"] = flower(v)
@@ -935,4 +1051,9 @@ def build():
     for v in range(2):
         out[f"seagrass{v}"], out[f"starfish{v}"], out[f"lily{v}"] = seagrass(v), starfish(v), lily(v)
     out["pondweed"] = pondweed(1)
+    for name, m in out.items():
+        # Густота теней как у моделей набора: кроны, хвоя, кора, камень, грибы.
+        m.dim = {1: 0.90, 2: 0.76, 3: 0.86, 10: 0.45, 11: 0.55, 13: 0.60, 14: 0.55, 15: 0.82 if name.startswith(("crop", "pondweed", "fern", "seagrass", "kelp")) else 0.62} | ({0: 0.45} if name.startswith("mushroom") else {})
+        if name.startswith("stack"):
+            m.dim[13] = 0.95
     return out

@@ -152,16 +152,33 @@ static func nest(s: Shaped.Soup, data: Dictionary) -> void:
 			var x := e * (0.40 + i * 0.18)
 			var half := sqrt(maxf(0.01, NEST * NEST - x * x)) + 0.04
 			Props.bar(s, Vector3(x, -0.46, -half), Vector3(x, -0.46, half), 0.084, 0.025, Shaped.BOARD * (0.92 + 0.05 * i), 19.0)
+		if s.far:
+			continue
 		Props.bar(s, Vector3(-NEST, -0.52, e * (r + 0.05)), Vector3(NEST, -0.52, e * (r + 0.05)), 0.04, 0.04, Shaped.DARK, 12.0)
-	var n := 10
-	for i in n:
-		var a := TAU * (i + 0.5) / n
-		var b := TAU * (i + 1.5) / n
-		var p := Vector3(cos(a), 0, sin(a)) * NEST
-		var q := Vector3(cos(b), 0, sin(b)) * NEST
-		Props.bar(s, p + Vector3(0, -0.52, 0), p + Vector3(0, 0.46, 0), 0.03, 0.03, Shaped.SAPWOOD, 18.0)
-		Props.bar(s, p + Vector3(0, 0.46, 0), q + Vector3(0, 0.46, 0), 0.035, 0.03, Shaped.BOARD, 12.0)
-		Props.bar(s, p + Vector3(0, 0.05, 0), q + Vector3(0, 0.05, 0), 0.018, 0.018, Shaped.ROPE)
+	# Стенка - пухлая чаша, сверху толстый поручень.
+	var ring := 10 if s.far else 18
+	var row := func(y: float, w: float) -> PackedVector3Array:
+		var p := PackedVector3Array()
+		for i in ring + 1:
+			p.append(Vector3(cos(TAU * i / ring) * w, y, sin(TAU * i / ring) * w))
+		return p
+	var form := [[-0.60, NEST * 0.86, 0.35], [-0.50, NEST * 0.99, 0.55], [-0.05, NEST * 1.06, 0.72], [0.42, NEST * 1.03, 0.60]]
+	for e: float in [1.0, -1.0]:
+		for i in form.size() - 1:
+			var a: PackedVector3Array = row.call(form[i][0], form[i][1] - (0.0 if e > 0.0 else 0.07))
+			var b: PackedVector3Array = row.call(form[i + 1][0], form[i + 1][1] - (0.0 if e > 0.0 else 0.07))
+			for j in ring:
+				var o0 := (a[j] * Vector3(1, 0, 1)).normalized() * e
+				var o1 := (a[j + 1] * Vector3(1, 0, 1)).normalized() * e
+				s.band([a[j], a[j + 1], b[j + 1], b[j]], [o0, o1, o1, o0], [form[i][2], form[i][2], form[i + 1][2], form[i + 1][2]], Shaped.OAK, 18.0, a[j])
+	for q: Array in [[0.46, 0.075, 0.060, NEST * 1.0], [-0.52, 0.05, 0.075, NEST * 0.96]]:
+		var c: PackedVector3Array = row.call(q[0], q[3])
+		var sd := []
+		var up := []
+		for i in c.size():
+			sd.append((c[i] * Vector3(1, 0, 1)).normalized() * float(q[1]))
+			up.append(Vector3(0, float(q[2]), 0))
+		Shaped.tube(s, c, sd, up, Shaped.RAIL, 12.0, 6, 0.9, 0.0)
 
 
 static func nest_shapes() -> Array[Shape3D]:
@@ -188,41 +205,58 @@ static func _box(c: Vector3, size: Vector3) -> ConvexPolygonShape3D:
 	return s
 
 
-## Резная фигура: шея дугой, голова, у каждой свои приметы.
+## Резная фигура, вылепленная из пластилина: круглая шея дугой, голова, у каждой свои приметы.
 static func figure(s: Shaped.Soup, kind: String, k: float) -> void:
-	var c := Shaped.SAPWOOD.darkened(0.12)
-	var d := Shaped.DARK
-	var seg := func(a: Vector3, b: Vector3, w: float, h: float, col: Color) -> void: Props.bar(s, a * k, b * k, w * k, h * k, col, 0.0)
+	var g := Shaped.GOLD
+	var red := Shaped.RED
+	# Колбаска по точкам: r - радиусы, flat - насколько приплюснута с боков.
+	var neck := func(pts: Array, r: Array, col: Color, flat := 1.0, tint := 16.0, n := 10) -> void:
+		var path := PackedVector3Array()
+		var a := []
+		var b := []
+		for i in pts.size():
+			path.append((pts[i] as Vector3) * k)
+		for i in pts.size():
+			var x := (path[mini(i + 1, pts.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
+			var u := x.cross(Vector3.BACK).normalized() if absf(x.z) < 0.9 else Vector3.UP
+			a.append(u * float(r[i]) * k)
+			b.append(x.cross(u) * float(r[i]) * k * flat)
+		Shaped.tube(s, path, a, b, col, tint, n, 1.0, 0.8)
+	var egg := func(at: Vector3, x: Vector3, y: Vector3, z: Vector3, col: Color, tint := 16.0, n := 10) -> void:
+		Shaped.ball(s, at * k, x * k, y * k, z * k, col, tint, n)
 	match kind:
 		"figure_dragon":
-			var p := [Vector3(-0.12, -0.35, 0), Vector3(0.10, 0.05, 0), Vector3(0.16, 0.42, 0), Vector3(0.06, 0.76, 0), Vector3(0.20, 0.98, 0)]
-			for i in 4:
-				seg.call(p[i], p[i + 1], 0.13 - i * 0.012, 0.15 - i * 0.015, c)
-				seg.call((p[i] + p[i + 1]) * 0.5 + Vector3(-0.15, 0.04, 0), (p[i] + p[i + 1]) * 0.5 + Vector3(-0.26, 0.14, 0), 0.025, 0.05, d)
-			seg.call(Vector3(0.12, 0.98, 0), Vector3(0.52, 0.94, 0), 0.11, 0.09, c)
-			seg.call(Vector3(0.20, 0.84, 0), Vector3(0.48, 0.76, 0), 0.085, 0.035, c)
+			neck.call([Vector3(-0.14, -0.36, 0), Vector3(0.06, -0.05, 0), Vector3(0.18, 0.28, 0), Vector3(0.10, 0.62, 0), Vector3(0.12, 0.90, 0)], [0.15, 0.20, 0.19, 0.15, 0.13], g)
+			egg.call(Vector3(0.20, 1.00, 0), Vector3(0.24, 0.02, 0), Vector3(0, 0.17, 0), Vector3(0, 0, 0.16), g, 16.0, 12)
+			neck.call([Vector3(0.24, 1.00, 0), Vector3(0.44, 0.96, 0), Vector3(0.60, 0.95, 0)], [0.13, 0.105, 0.09], g)
+			neck.call([Vector3(0.24, 0.88, 0), Vector3(0.42, 0.80, 0), Vector3(0.53, 0.77, 0)], [0.07, 0.06, 0.05], g)
+			neck.call([Vector3(0.40, 0.875, 0), Vector3(0.56, 0.86, 0)], [0.045, 0.03], red, 1.3, 0.0, 8)
 			for e: float in [-1.0, 1.0]:
-				seg.call(Vector3(0.12, 1.05, 0.07 * e), Vector3(-0.14, 1.26, 0.12 * e), 0.03, 0.03, d)
-				seg.call(Vector3(0.28, 1.05, 0.085 * e), Vector3(0.34, 1.05, 0.085 * e), 0.03, 0.03, Color(0.95, 0.80, 0.25))
-				seg.call(Vector3(0.46, 0.86, 0.05 * e), Vector3(0.46, 0.79, 0.05 * e), 0.014, 0.014, Color(0.96, 0.94, 0.86))
-		"figure_horse":
-			var p := [Vector3(-0.14, -0.35, 0), Vector3(0.08, 0.10, 0), Vector3(0.12, 0.52, 0), Vector3(0.16, 0.80, 0)]
-			for i in 3:
-				seg.call(p[i], p[i + 1], 0.12 - i * 0.01, 0.19 - i * 0.035, c)
-			seg.call(Vector3(0.08, 0.84, 0), Vector3(0.34, 0.70, 0), 0.095, 0.11, c)
-			seg.call(Vector3(0.32, 0.71, 0), Vector3(0.52, 0.58, 0), 0.075, 0.075, c)
+				neck.call([Vector3(0.12, 1.10, 0.08 * e), Vector3(-0.02, 1.24, 0.13 * e), Vector3(-0.16, 1.27, 0.15 * e)], [0.050, 0.040, 0.018], Shaped.CREAM, 1.0, 0.0, 8)
+				egg.call(Vector3(0.30, 1.09, 0.125 * e), Vector3(0.050, 0, 0), Vector3(0, 0.058, 0), Vector3(0, 0, 0.030), Shaped.CREAM, 0.0, 8)
+				egg.call(Vector3(0.325, 1.09, 0.150 * e), Vector3(0.026, 0, 0), Vector3(0, 0.034, 0), Vector3(0, 0, 0.018), Color("33231c"), 16.0, 8)
+				egg.call(Vector3(0.60, 0.99, 0.045 * e), Vector3(0.022, 0, 0), Vector3(0, 0.022, 0), Vector3(0, 0, 0.022), Color("8a5a2a"), 0.0, 6)
 			for i in 6:
-				var y := 0.0 + i * 0.16
-				seg.call(Vector3(-0.10 + i * 0.03, y, 0), Vector3(-0.22 + i * 0.03, y + 0.10, 0), 0.03, 0.07, d)
+				var t := i / 5.0
+				var p := Vector3(-0.12, -0.06, 0).lerp(Vector3(0.0, 1.02, 0), t) + Vector3(0.10 * sin(t * PI), 0, 0)
+				neck.call([p, p + Vector3(-0.10, 0.07, 0), p + Vector3(-0.17, 0.15, 0)], [0.075, 0.055, 0.015], Shaped.TEAL, 0.6, 0.0, 8)
+		"figure_horse":
+			neck.call([Vector3(-0.22, -0.38, 0), Vector3(0.06, -0.08, 0), Vector3(0.14, 0.30, 0), Vector3(0.18, 0.62, 0)], [0.17, 0.24, 0.20, 0.165], g, 0.9)
+			egg.call(Vector3(0.24, 0.72, 0), Vector3(0.20, -0.10, 0), Vector3(0.07, 0.15, 0), Vector3(0, 0, 0.155), g, 16.0, 12)
+			neck.call([Vector3(0.30, 0.70, 0), Vector3(0.46, 0.54, 0), Vector3(0.55, 0.42, 0)], [0.130, 0.105, 0.100], g)
 			for e: float in [-1.0, 1.0]:
-				seg.call(Vector3(0.08, 0.92, 0.06 * e), Vector3(0.05, 1.06, 0.075 * e), 0.025, 0.03, c)
-				seg.call(Vector3(0.24, 0.80, 0.09 * e), Vector3(0.28, 0.79, 0.09 * e), 0.02, 0.022, Color(0.12, 0.10, 0.10))
+				egg.call(Vector3(0.36, 0.80, 0.130 * e), Vector3(0.038, 0, 0), Vector3(0, 0.046, 0), Vector3(0, 0, 0.026), Color("33231c"), 16.0, 8)
+				egg.call(Vector3(0.60, 0.42, 0.055 * e), Vector3(0.02, 0, 0), Vector3(0, 0.02, 0), Vector3(0, 0, 0.022), Color("8a5a2a"), 0.0, 6)
+				neck.call([Vector3(0.20, 0.86, 0.075 * e), Vector3(0.18, 0.98, 0.105 * e), Vector3(0.21, 1.06, 0.11 * e)], [0.050, 0.043, 0.012], g, 1.0, 16.0, 8)
+			for i in 7:
+				var t := i / 6.0
+				var p := Vector3(-0.10, 0.02, 0).lerp(Vector3(0.20, 0.92, 0), t) + Vector3(-0.04 * sin(t * PI), 0, 0)
+				neck.call([p + Vector3(0.10, 0.03, 0), p + Vector3(-0.06, 0.05, 0), p + Vector3(-0.17, -0.07, 0)], [0.066, 0.080, 0.022], red, 0.9, 0.0, 8)
 		_:
-			seg.call(Vector3(-0.10, -0.30, 0), Vector3(0.12, 0.30, 0), 0.15, 0.19, c)
-			seg.call(Vector3(0.10, 0.28, 0), Vector3(0.20, 0.62, 0), 0.12, 0.14, c)
-			seg.call(Vector3(0.12, 0.70, 0), Vector3(0.34, 0.70, 0), 0.10, 0.11, Color(0.94, 0.92, 0.86))
-			seg.call(Vector3(0.33, 0.70, 0), Vector3(0.48, 0.63, 0), 0.045, 0.045, Color(0.95, 0.74, 0.24))
+			neck.call([Vector3(-0.14, -0.34, 0), Vector3(0.08, 0.02, 0), Vector3(0.16, 0.34, 0), Vector3(0.20, 0.62, 0)], [0.17, 0.23, 0.18, 0.135], g)
+			egg.call(Vector3(0.24, 0.72, 0), Vector3(0.17, 0, 0), Vector3(0, 0.15, 0), Vector3(0, 0, 0.14), Shaped.CREAM, 0.0, 12)
+			neck.call([Vector3(0.34, 0.72, 0), Vector3(0.48, 0.68, 0), Vector3(0.54, 0.58, 0)], [0.070, 0.055, 0.016], g)
 			for e: float in [-1.0, 1.0]:
 				for i in 4:
-					seg.call(Vector3(0.02 - i * 0.02, 0.30 - i * 0.10, 0.14 * e), Vector3(-0.52 + i * 0.05, 0.42 - i * 0.20, 0.27 * e), 0.02, 0.055, d if i % 2 else c)
-				seg.call(Vector3(0.24, 0.75, 0.10 * e), Vector3(0.28, 0.75, 0.10 * e), 0.018, 0.02, Color(0.12, 0.10, 0.10))
+					neck.call([Vector3(0.04 - i * 0.02, 0.26 - i * 0.11, 0.17 * e), Vector3(-0.24 + i * 0.02, 0.34 - i * 0.15, 0.25 * e), Vector3(-0.54 + i * 0.05, 0.42 - i * 0.20, 0.28 * e)], [0.075, 0.070, 0.025], Shaped.TEAL if i % 2 else g, 0.6, 0.0, 8)
+				egg.call(Vector3(0.32, 0.77, 0.115 * e), Vector3(0.030, 0, 0), Vector3(0, 0.036, 0), Vector3(0, 0, 0.022), Color("33231c"), 16.0, 8)

@@ -50,6 +50,6 @@ void fragment() {
 		ALBEDO = stamp(tone.w);
 	} else {
 		vec3 c = snow_on(paint_thing(COLOR.rgb), season_b.x);
-		ALBEDO = shine(c, sun, lit.rgb, lit.w);
+		ALBEDO = shine_wet(c, dim + beam * sun, gleam * sun, lit.w);
 	}
 }

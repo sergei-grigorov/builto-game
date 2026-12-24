@@ -122,15 +122,10 @@ static func _bale(s: Shaped.Soup) -> void:
 
 ## Блок: две щёчки, между ними колесо. Подвешен за верх.
 static func _pulley(s: Shaped.Soup) -> void:
-	for x: float in [-0.055, 0.055]:
-		Shaped._beam(s, PackedVector3Array([Vector3(x, -0.12, 0), Vector3(x, -0.04, 0), Vector3(x, 0.04, 0), Vector3(x, 0.12, 0)]), [Vector3(0.02, 0, 0), Vector3(0.02, 0, 0), Vector3(0.02, 0, 0), Vector3(0.02, 0, 0)], [Vector3(0, 0, 0.05), Vector3(0, 0, 0.09), Vector3(0, 0, 0.09), Vector3(0, 0, 0.05)], Shaped.BOARD * 0.92, 18.0)
-	var n := 8
-	for i in n:
-		var a := TAU * i / n
-		var b := TAU * (i + 1) / n
-		bar(s, Vector3(0, sin(a), cos(a)) * 0.075, Vector3(0, sin(b), cos(b)) * 0.075, 0.03, 0.02, Shaped.DARK)
-	bar(s, Vector3(-0.09, 0, 0), Vector3(0.09, 0, 0), 0.016, 0.016, IRON)
-	bar(s, Vector3(0, 0.10, 0), Vector3(0, 0.17, 0), 0.02, 0.02, Shaped.ROPE)
+	# Блок - гладкое деревянное яйцо с тёмной канавкой и верёвочной петлёй.
+	Shaped.ball(s, Vector3(0, -0.02, 0), Vector3(0, 0.135, 0), Vector3(0.105, 0, 0), Vector3(0, 0, 0.070), Shaped.HONEY, 0.0, 8)
+	Shaped.tube(s, PackedVector3Array([Vector3(0, -0.10, 0), Vector3(0, 0.08, 0)]), [Vector3(0.112, 0, 0), Vector3(0.108, 0, 0)], [Vector3(0, 0, 0.018), Vector3(0, 0, 0.018)], Color("6a4630"), 0.0, 6, 0.8, 0.0)
+	Shaped.tube(s, PackedVector3Array([Vector3(-0.03, 0.09, 0), Vector3(-0.045, 0.16, 0), Vector3(0, 0.20, 0), Vector3(0.045, 0.16, 0), Vector3(0.03, 0.09, 0)]), [Vector3(0, 0, 0.018), Vector3(0, 0, 0.018), Vector3(0, 0, 0.018), Vector3(0, 0, 0.018), Vector3(0, 0, 0.018)], [Vector3(0.018, 0, 0), Vector3(0.018, 0.012, 0), Vector3(0, 0.018, 0), Vector3(-0.018, 0.012, 0), Vector3(-0.018, 0, 0)], Shaped.ROPE, 0.0, 5, 1.0, -1.0)
 
 
 static func _hook(s: Shaped.Soup) -> void:

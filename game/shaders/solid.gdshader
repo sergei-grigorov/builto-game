@@ -5,6 +5,7 @@ render_mode unshaded, fog_disabled, cull_back;
 
 instance uniform vec4 tint : source_color = vec4(1.0);
 uniform float plain = 0.0; // 1 - только цвет tint, без рисунка
+uniform float gloss = 1.0; // во сколько раз ярче блик: у зверей, как у людей, он лепной
 
 void vertex() {
 	kind = floor(UV.x + 0.5);
@@ -14,6 +15,7 @@ void vertex() {
 	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	SETTLE
+	gleam *= gloss;
 }
 
 void fragment() {
@@ -24,6 +26,6 @@ void fragment() {
 	} else {
 		vec3 c = plain > 0.5 ? vec3(1.0) : paint_thing(COLOR.rgb);
 		c = snow_on(c, season_b.x * step(0.5, tint.a));
-		ALBEDO = mix(lin(c) * tint.rgb * (amb_light.rgb + sun_light.rgb + lit.rgb), fog_tint.rgb, lit.w);
+		ALBEDO = mix(film(lin(c) * tint.rgb * (dim + beam) + gleam), fog_tint.rgb, lit.w);
 	}
 }

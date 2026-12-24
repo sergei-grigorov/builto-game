@@ -152,6 +152,8 @@ func refresh(d: Dictionary) -> void:
 		_start(c)
 	for k: Vector3i in d.chunks:
 		_grass_dirty[k] = true
+	if G.flora != null:
+		G.flora.dug(d.chunks)
 	_grass_wait = 0.4
 
 
@@ -265,7 +267,7 @@ func _process(dt: float) -> void:
 				bp = _want[k]
 				best = k
 		_start(best)
-	if _running == 0 and not _again.is_empty():
+	if _running < 2 and _want.is_empty() and not _again.is_empty():
 		var k: Vector3i = _again.keys()[0]
 		if _chunks.has(k):
 			_start(k)

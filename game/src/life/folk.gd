@@ -8,8 +8,8 @@ static var NAMES_M: Array[String] = Lang.list(["Мирон", "Остап", "Лу
 static var NAMES_F: Array[String] = Lang.list(["Агата", "Злата", "Марфа", "Устинья", "Лада", "Дарина", "Аиша", "Лейла", "Мэй", "Найя", "Ульяна", "Веста", "Ингрид", "Зоя", "Амина", "Тамара"])
 static var PLACES: Array[String] = Lang.list(["Берёзовка", "Каменка", "Заречье", "Высокий Яр", "Липки", "Ольховка", "Тихая Заводь", "Семь Сосен", "Глинище", "Ветреная", "Медвежий Угол", "Соляной Брод", "Песчанка", "Рассвет", "Дальняя", "Подгорье", "Синий Мыс", "Кедровка", "Луговая", "Старая Пристань"])
 const STYLE: Dictionary = {
-	"wood": {"wall": "log", "roof": "thatch", "cloth": [Color("b04a3a"), Color("d8c9a4"), Color("5c7048"), Color("46627e"), Color("8a6a4a")], "skin": Color(1.0, 0.97, 0.94), "crop": ["wheat", "cabbage", "carrot"], "sell": ["plank", "log", "honey", "hide", "bread", "rope"], "buy": ["ingot_iron", "salt", "glass"], "pet": "sheep"},
-	"stone": {"wall": "block", "roof": "tiles", "cloth": [Color("6c5a8a"), Color("c7b288"), Color("7a3f3a"), Color("4d5a66"), Color("9a8a5a")], "skin": Color(0.97, 0.90, 0.84), "crop": ["wheat", "potato", "flax"], "sell": ["block", "coal", "ore_iron", "cheese", "wool", "mortar"], "buy": ["plank", "meat_smoked", "cloth"], "pet": "goat"},
+	"wood": {"wall": "log", "roof": "thatch", "cloth": [Color("c94f3a"), Color("efe4cf"), Color("6b7f4a"), Color("4f8f8a"), Color("d9a441")], "skin": Color(1.0, 0.97, 0.94), "crop": ["wheat", "cabbage", "carrot"], "sell": ["plank", "log", "honey", "hide", "bread", "rope"], "buy": ["ingot_iron", "salt", "glass"], "pet": "sheep"},
+	"stone": {"wall": "block", "roof": "tiles", "cloth": [Color("7a6296"), Color("efe4cf"), Color("a63f35"), Color("35557f"), Color("b9835a")], "skin": Color(0.97, 0.90, 0.84), "crop": ["wheat", "potato", "flax"], "sell": ["block", "coal", "ore_iron", "cheese", "wool", "mortar"], "buy": ["plank", "meat_smoked", "cloth"], "pet": "goat"},
 	"adobe": {"wall": "adobe", "roof": "flat", "cloth": [Color("e8dcc0"), Color("c9763a"), Color("4a7d86"), Color("b9402f"), Color("d9b44a")], "skin": Color(0.72, 0.55, 0.42), "crop": ["corn", "melon", "cotton"], "sell": ["adobe", "cotton", "melon", "salt", "sand", "pot"], "buy": ["plank", "bucket_water", "ingot_copper"], "pet": "camel"},
 	"stilt": {"wall": "bamboo", "roof": "thatch", "cloth": [Color("d9653a"), Color("3f8a6a"), Color("e2c15a"), Color("8a3a5a"), Color("4a6a9a")], "skin": Color(0.80, 0.63, 0.48), "crop": ["rice", "tea", "corn"], "sell": ["bamboo", "rice", "tea", "banana", "fish_smoked", "medicine"], "buy": ["ingot_iron", "salt", "glass"], "pet": "chicken"},
 	"tent": {"wall": "tent", "roof": "", "cloth": [Color("8a6a4c"), Color("c9b08a"), Color("6a5444"), Color("a4553a"), Color("d8d0c0")], "skin": Color(0.90, 0.76, 0.64), "crop": ["cabbage"], "sell": ["hide", "coat_fur", "meat_smoked", "bone", "fat", "hat_fur"], "buy": ["firewood", "grain", "tea"], "pet": "dog"},
@@ -1152,7 +1152,7 @@ func _start_next(v: Dictionary) -> void:
 		"field":
 			_field(v, best)
 			return
-	var y := s.y + (0.06 if plinth else 0.0)
+	var y := s.y + (0.16 if plinth else 0.0)
 	if not plinth and k != "tower":
 		y = (s.x + s.y) * 0.5
 	if k == "tower":
@@ -1161,8 +1161,9 @@ func _start_next(v: Dictionary) -> void:
 	if plinth:
 		var h := s.y - s.x + 0.7
 		var w := 10.2 if k == "barrack" else 8.8 if big else 6.9 if k == "rich" else 5.9
-		list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(w, h, w - 1.1)))
-		list.append(Blueprint._p("block", Vector3(-0.05, -h * 0.5 - 0.14, -w * 0.5 + 0.2), Vector3(1.4, h, 0.9)))
+		var base := Blueprint.foot(list, Vector2(w, w - 1.1))
+		list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(base.x, h, base.y)))
+		list.append(Blueprint._p("block", Vector3(-0.05, -h * 0.5 - 0.14, -base.y * 0.5 - 0.35), Vector3(1.4, h, 0.9)))
 	for q: Array in list:
 		q[1] = t * (q[1] as Transform3D)
 	if k == "jail":
@@ -1181,7 +1182,7 @@ func _start_next(v: Dictionary) -> void:
 		G.terrain.dig(Vector3(best.x, y - 0.4, best.z), 0.75, 0.9)
 		for d in 5:
 			G.terrain.dig(Vector3(best.x, y - 1.0 - d * 0.8, best.z), 0.75, 0.9)
-	v.queue = list
+	v.queue = Blueprint.shutters(list, (v.plots as Array).size())
 	v.site = t.origin
 	if k in ["house", "rich"] and not v.style in ["tent", "stilt"]:
 		_stove(t, 6.2 if k == "rich" else 4.6 if i % 2 else 5.2, 5.0 if k == "rich" else 4.2)

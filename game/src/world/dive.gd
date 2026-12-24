@@ -31,6 +31,9 @@ func _ready() -> void:
 	_motes.initial_velocity_min = 0.05
 	_motes.initial_velocity_max = 0.22
 	_bubbles = _specks(34, 1.3, 0.055, Color(0.90, 1.0, 1.0, 0.85))
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://shaders/bubble.gdshader")
+	(_bubbles.mesh as QuadMesh).material = skin
 	_bubbles.one_shot = true
 	_bubbles.explosiveness = 0.75
 	_bubbles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE

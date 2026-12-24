@@ -37,6 +37,29 @@ var _load: MeshInstance3D
 var _scare := 0.0
 
 
+## Одежда по ремеслу: [рубаха, штаны]. Цвета - из рендеров-образцов.
+const UNIFORM: Dictionary = {"smith": ["b9835a", "4a4038"], "guard": ["35557f", "5c4a3c"], "captain": ["a63f35", "e9dcc2"], "sailor": ["c94f3a", "35557f"]}
+const LEGS: Array[String] = ["35557f", "5c4a3c", "4a4038", "6b7f4a"]
+const SKIRTS: Array[String] = ["b5583f", "4f8f8a", "35557f", "6b7f4a"]
+const HAIR: Array[String] = ["5b3a25", "2f2622", "a35a2c", "c9a05a", "8e8b88"]
+
+var wear := ""  # особая одежда: стражник, матрос, капитан
+
+
+## Рубаха; у молодой женщины этой краской идёт юбка, а светлая слилась бы с передником.
+static func top(s: int, body: String, pal: Array) -> Color:
+	return legwear(s, true) if body == "woman0" else pal[(s / 11) % pal.size()]
+
+
+static func legwear(s: int, lady: bool) -> Color:
+	var list := SKIRTS if lady else LEGS
+	return Color(list[(s / 13) % list.size()])
+
+
+static func mane(s: int, v: Dictionary) -> Color:
+	return Color(HAIR[(s / 17) % (2 if (Folk.STYLE[v.style].skin as Color).r < 0.85 else HAIR.size())])
+
+
 ## Имя жителя номер i, когда самого человека ещё нет.
 static func name_of(v: Dictionary, i: int) -> String:
 	var s := hash([v.id, i])
@@ -67,18 +90,15 @@ func setup(v: Dictionary, i: int) -> void:
 	add_child(_sk)
 	var look: Array = ["woman0", "woman1", "woman0"] if woman else ["man0", "man1", "man2"]
 	var body: String = look[(seed_v / 23) % 3]
-	if role == "farmer" and not woman:
-		body = "man2"
+	if not woman:
+		body = wear if wear != "" else {"farmer": "man2", "smith": "smith", "fisher": "sailor"}.get(role, body)
 	_sk.setup(body, G.meta.rig, G.meta.parent, "person")
 	var pal: Array = Folk.STYLE[v.style].cloth
 	var mi := _sk.mi
-	mi.set_instance_shader_parameter("shirt", pal[(seed_v / 11) % pal.size()])
-	mi.set_instance_shader_parameter("pants", (pal[(seed_v / 13 + 2) % pal.size()] as Color).lerp(Color("5a4638"), 0.45))
+	mi.set_instance_shader_parameter("shirt", Color(UNIFORM[body][0]) if UNIFORM.has(body) else top(seed_v, body, pal))
+	mi.set_instance_shader_parameter("pants", Color(UNIFORM[body][1]) if UNIFORM.has(body) else legwear(seed_v, woman))
 	mi.set_instance_shader_parameter("skin", Folk.STYLE[v.style].skin * lerpf(0.92, 1.0, float(seed_v % 100) / 100.0))
-	var hair: Array = [Color("7a4a2a"), Color("3a2a24"), Color("c07838"), Color("e8b858"), Color("c9c4bc")]
-	if (Folk.STYLE[v.style].skin as Color).r < 0.85:
-		hair = [Color("3a2a24"), Color("2a1e1c"), Color("4a3226")]
-	mi.set_instance_shader_parameter("hair", hair[(seed_v / 17) % hair.size()])
+	mi.set_instance_shader_parameter("hair", mane(seed_v, v))
 	scale = Vector3.ONE * lerpf(0.94, 1.04, float((seed_v / 19) % 100) / 100.0)
 	var at := BoneAttachment3D.new()
 	_sk.add_child(at)
@@ -133,6 +153,9 @@ func make_kid(k: float) -> void:
 	kid = true
 	role = "child"
 	scale *= lerpf(0.50, 0.85, k)
+	_sk.become("girl" if woman else "boy")
+	if woman:
+		_sk.mi.set_instance_shader_parameter("shirt", top(seed_v, "woman0", []))
 
 
 func flee(from: Vector3) -> void:

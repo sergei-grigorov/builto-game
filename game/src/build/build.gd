@@ -25,6 +25,7 @@ class Piece:
 	var folk := 0  # чьей деревни
 	var v: Vehicle = null  # судно, к которому прикручена
 	var view: RefCounted = null  # готовая сетка детали своей формы (Shaped)
+	var away: RefCounted = null  # она же издали, попроще
 
 
 var parts: Dictionary = {}  # id -> Piece
@@ -284,6 +285,67 @@ static func far_mesh(item: String, m: String) -> String:
 	return f + "_far" if G.has_mesh(f + "_far") else f
 
 
+const PATCH: Dictionary = {"thatch": ["p_shake", 1.72, 0.84], "shingle": ["p_shake_brown", 1.72, 0.84], "tiles": ["p_tile", 1.80, 0.90]}
+
+
+## Чем деталь одета вблизи: кровля - пухлыми дощечками ряд за рядом вниз по скату, широкий каменный цоколь - валунами по краю.
+## Это только вид: деталь остаётся одна. Возвращает [сетка, места] или пусто.
+static func coat(p: Piece) -> Array:
+	var b := p.xf.basis
+	var s := p.size
+	var out: Array[Transform3D] = []
+	if PATCH.has(p.item):
+		if s.x * s.z < 0.45 or s.y > 0.4:
+			return []
+		var q: Array = PATCH[p.item]
+		var up := b.y if b.y.y >= 0.0 else -b.y
+		var by_x := absf(b.x.y) > absf(b.z.y)
+		var down := b.x if by_x else b.z
+		if down.y > 0.0:
+			down = -down
+		var side := up.cross(down)
+		var run := s.x if by_x else s.z
+		var wide := s.z if by_x else s.x
+		var nx := maxi(1, roundi(wide / float(q[1])))
+		var nz := maxi(1, roundi(run / float(q[2])))
+		var f := Basis(side * (wide / nx / float(q[1])), up, down * (run / nz / float(q[2])))
+		for i in nx:
+			for j in nz:
+				out.append(Transform3D(f, p.xf.origin + side * ((i + 0.5) / nx - 0.5) * wide + down * ((j + 0.5) / nz - 0.5) * run + up * s.y * 0.5))
+		return [q[0], out]
+	if p.item == "ashlar" and s.x > 1.4 and s.z > 1.4 and s.y < 0.36 and b.y.y > 0.95:
+		# Мостовая и причал: булыжник поштучно.
+		var mx := maxi(1, roundi(s.x / 1.8))
+		var mz := maxi(1, roundi(s.z / 1.8))
+		for i in mx:
+			for j in mz:
+				out.append(Transform3D(Basis(b.x * (s.x / mx / 1.8), b.y, b.z * (s.z / mz / 1.8)), p.xf.origin + b.x * ((i + 0.5) / mx - 0.5) * s.x + b.z * ((j + 0.5) / mz - 0.5) * s.z + b.y * s.y * 0.5))
+		return ["p_cobble", out]
+	if p.item == "ashlar" and s.z < 0.75 and s.x > 0.24 and s.y > 0.24 and b.y.y > 0.95:
+		# Стена из тёсаного камня: пухлые камни рядами с уличной стороны, а где она, неизвестно - с обеих.
+		var side := float(p.data.get("out", 0.0))
+		var ry := maxi(1, roundi(s.y / 0.35))
+		var rx := maxi(1, roundi(s.x / 1.2))
+		for e: float in [side] if side != 0.0 else [-1.0, 1.0]:
+			for j in ry:
+				for i in rx:
+					out.append(Transform3D(Basis(b.x * e * (s.x / rx / 1.2), b.y * (s.y / ry / 0.35), b.z * e), p.xf.origin + b.x * ((i + 0.5) / rx - 0.5) * s.x + b.y * ((j + 0.5) / ry - 0.5) * s.y + b.z * e * s.z * 0.5))
+		return ["p_course", out]
+	if p.item in ["block", "ashlar"] and s.x > 1.4 and s.z > 1.4 and b.y.y > 0.95:
+		var rows := clampi(ceili((s.y - 0.55) / 0.4), 1, 3)  # низ всё равно в земле
+		for e in 4:
+			var along := b.x if e % 2 == 0 else b.z
+			var face := (b.z if e % 2 == 0 else -b.x) * (1.0 if e < 2 else -1.0)
+			var l := (s.x if e % 2 == 0 else s.z) + 0.06
+			var half := (s.z if e % 2 == 0 else s.x) * 0.5
+			var n := maxi(1, roundi(l / 1.44))
+			for r in rows:
+				for i in n:
+					out.append(Transform3D(Basis(p.xf.basis.y.cross(face) * (l / n / 1.44), b.y, face), p.xf.origin + along * ((i + 0.5) / n - 0.5) * l + face * half + b.y * (s.y * 0.5 + 0.03 - r * 0.40)))
+		return ["p_curb", out]
+	return []
+
+
 func _redraw(k: Vector3i) -> void:
 	var r: Dictionary = _regions[k]
 	r.dirty = false
@@ -316,6 +378,18 @@ func _redraw(k: Vector3i) -> void:
 		groups[m].append(visual_xf(p))
 		painted = painted or p.data.has("paint")
 		tints[m].append(Paint.tint(p, m))
+		if r.get("clad", true):
+			var skin := Build.coat(p)
+			if not skin.is_empty() and (r.lod < 2 or skin[0] != "p_cobble"):
+				var n := 0
+				for x: Transform3D in skin[1]:
+					var sm: String = skin[0] if not skin[0] in ["p_curb", "p_course"] else "%s%d" % [skin[0], n % 2]
+					n += 1
+					if not groups.has(sm):
+						groups[sm] = []
+						tints[sm] = PackedColorArray()
+					groups[sm].append(x)
+					tints[sm].append(Paint.tint(p, sm))
 		if r.lod < 3:
 			# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше.
 			var far := "~" + far_mesh(p.item, p.mesh)
@@ -885,8 +959,10 @@ func _process(dt: float) -> void:
 			if r.live and d > 6.0 * REGION:
 				_sleep_region(k)
 			var lod := 0 if d < 0.8 * REGION else 1 if d < 1.05 * REGION else 2 if d < 2.5 * REGION else 3
-			if r.live and r.lod != lod:
+			var clad := d < 1.8 * REGION  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
+			if r.live and (r.lod != lod or r.get("clad", true) != clad):
 				r.lod = lod
+				r.clad = clad
 				if not r.dirty:
 					r.dirty = true
 					r.calm = true  # изменилась только подробность: можно и подождать кадр-другой

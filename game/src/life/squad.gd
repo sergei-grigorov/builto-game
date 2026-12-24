@@ -867,8 +867,8 @@ func lay_house() -> String:
 	var yaw := atan2(c.x - p.global_position.x, c.z - p.global_position.z)
 	var list := Blueprint.house("log", "thatch", 4.6, 4.2, 2.4, 0)
 	var h := s.y - s.x + 0.7
-	list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(5.9, h, 4.8)))
-	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, s.y + 0.06, c.z))
+	list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(5.08, h, 4.68)))
+	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, s.y + 0.16, c.z))
 	var queue := []
 	for q: Array in list:
 		if q[0] in ["chest", "bed", "table", "chair", "shelf", "barrel", "rug", "candle", "lamp", "lantern_wall", "bedroll"]:

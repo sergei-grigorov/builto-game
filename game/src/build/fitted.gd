@@ -32,21 +32,27 @@ func setup(p: Build.Piece) -> void:
 	_leaf.position.x = hinge if door else 0.0
 	add_child(_leaf)
 	var off := Vector3(-_leaf.position.x, 0, 0)
-	# Рама по контуру.
+	# Рама: у прямого проёма - пухлый наличник, у кривого - планки по контуру.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := poly.size()
-	var wood := Color("b98a58")
-	for i in n:
-		_bar(st, poly[i], poly[(i + 1) % n], 0.075, 0.12, wood if i % 2 else wood * 0.94)
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for q in poly:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var plain := n == 4 and (hi - lo).x > 0.3
+	for q in poly:
+		plain = plain and minf(absf(q.x - lo.x), absf(q.x - hi.x)) < 0.03 and minf(absf(q.y - lo.y), absf(q.y - hi.y)) < 0.03
+	var wood := Color("c27d45") if door else Color("f1e3c6")
+	if plain:
+		_casing(st, lo, hi, door, wood, int(p.data.get("out", 0)), SHUT[int(p.data.shut) % SHUT.size()] if p.data.has("shut") else Color(0, 0, 0, 0))
+	else:
+		for i in n:
+			_bar(st, poly[i], poly[(i + 1) % n], 0.075, 0.12, wood if i % 2 else wood * 0.94)
 	var frame := MeshInstance3D.new()
 	Shade.cast(frame, true)
-	if not door:
-		var lo := Vector2.INF
-		var hi := -Vector2.INF
-		for q in poly:
-			lo = lo.min(q)
-			hi = hi.max(q)
+	if not door and not plain:
 		# Переплёт.
 		_bar(st, Vector2(0, lo.y), Vector2(0, hi.y), 0.045, 0.06, wood * 0.9)
 		if hi.y - lo.y > 0.6:
@@ -70,7 +76,11 @@ func setup(p: Build.Piece) -> void:
 				pane.set_uv(Vector2.ZERO)
 				pane.set_normal(Vector3(0, 0, s))
 				pane.add_vertex(Vector3(v.x, v.y, s * t * 0.5) + off)
-	if door:
+	if door and plain:
+		pane = SurfaceTool.new()
+		pane.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_leaf_of(pane, lo, hi, off, p.item == "shutter")
+	elif door:
 		_planks(pane, poly, off, t)
 	var mi := MeshInstance3D.new()
 	mi.mesh = pane.commit()
@@ -79,7 +89,7 @@ func setup(p: Build.Piece) -> void:
 		Shade.cast(mi, true)
 	else:
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.75, 0.90, 0.93, 0.28)
+		m.albedo_color = Color(0.50, 0.72, 0.79, 0.46)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mi.material_override = m
@@ -102,6 +112,100 @@ func setup(p: Build.Piece) -> void:
 	if p.data.get("open", false):
 		_angle = 1.7
 		_leaf.rotation.y = _angle
+
+
+const SHUT: Array[Color] = [Color("4f8f8a"), Color("c94f3a"), Color("d9a83a"), Color("6d8f5a"), Color("4a6f9a")]
+
+
+## Пухлый брусок: фаска по рёбрам, нормали расходятся от середины грани - свет обтекает его, как игрушку. kind - рисунок материала.
+static func puff(st: SurfaceTool, t: Transform3D, size: Vector3, c: Color, kind := 0.0, bev := 0.035, k := 0.35) -> void:
+	var h := size * 0.5
+	var m := minf(bev, minf(h.x, minf(h.y, h.z)) * 0.6)
+	var at := func(s: Vector3, a: int) -> Array:
+		var e := h - Vector3.ONE * m
+		e[a] = h[a]
+		var n := s * k
+		n[a] = s[a] * (1.0 + k)
+		return [t * (s * e), (t.basis * n).normalized()]
+	var put := func(q: Array) -> void:
+		# Порядок обхода выбираем по нормали.
+		var f: Vector3 = ((q[2][0] as Vector3) - (q[0][0] as Vector3)).cross((q[1][0] as Vector3) - (q[0][0] as Vector3))
+		for i: int in ([0, 1, 2] if f.dot(q[0][1] + q[1][1] + q[2][1]) > 0.0 else [0, 2, 1]):
+			st.set_color(c)
+			st.set_uv(Vector2(kind, 0.0))
+			st.set_normal(q[i][1])
+			st.add_vertex(q[i][0])
+	for a in 3:
+		var u := (a + 1) % 3
+		var w := (a + 2) % 3
+		for s: float in [-1.0, 1.0]:
+			var q := []
+			for e: Array in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+				var g := Vector3.ZERO
+				g[a] = s
+				g[u] = e[0]
+				g[w] = e[1]
+				q.append(at.call(g, a))
+			put.call([q[0], q[1], q[2]])
+			put.call([q[0], q[2], q[3]])
+			# Фаска между гранями a и u вдоль w.
+			for s2: float in [-1.0, 1.0]:
+				var g0 := Vector3.ZERO
+				g0[a] = s
+				g0[u] = s2
+				var g1 := g0
+				g0[w] = -1.0
+				g1[w] = 1.0
+				put.call([at.call(g0, a), at.call(g1, a), at.call(g1, u)])
+				put.call([at.call(g0, a), at.call(g1, u), at.call(g0, u)])
+	for x: float in [-1.0, 1.0]:
+		for y: float in [-1.0, 1.0]:
+			for z: float in [-1.0, 1.0]:
+				var g := Vector3(x, y, z)
+				put.call([at.call(g, 0), at.call(g, 1), at.call(g, 2)])
+
+
+## Наличник: толстая светлая рама, подоконник, переплёт; у дома с окном на улицу - ставни. out - с какой стороны улица.
+static func _casing(st: SurfaceTool, lo: Vector2, hi: Vector2, door: bool, c: Color, out: int, shut: Color) -> void:
+	var w := hi.x - lo.x
+	var h := hi.y - lo.y
+	var m := (lo + hi) * 0.5
+	var b := 0.11 if not door else 0.13
+	var d := 0.42  # толще бревна: иначе изнутри из наличника торчат круглые бока венцов
+	var side := float(out)
+	var z := side * 0.02
+	puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x, hi.y + b * 0.30, z)), Vector3(w + b * 2.2, b * 1.15, d), c, 12.0)
+	for s: float in [-1.0, 1.0]:
+		puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x + s * (w * 0.5 + b * 0.25), m.y, z)), Vector3(b, h + 0.02, d - 0.04), Color(c.r, c.g, c.b, 0.93), 18.0)
+	if door:
+		return
+	puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x, lo.y - b * 0.30, z + side * 0.04)), Vector3(w + b * 2.6, b, d + 0.08), c, 12.0)
+	puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x, m.y, 0)), Vector3(0.05, h, 0.07), c, 0.0, 0.02)
+	if h > 0.5:
+		puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x, m.y + h * 0.10, 0)), Vector3(w, 0.05, 0.07), c, 0.0, 0.02)
+	if out == 0 or shut.a < 0.5:
+		return
+	for s: float in [-1.0, 1.0]:
+		var t := Transform3D(Basis(Vector3.UP, -s * side * 0.10), Vector3(m.x + s * (w * 0.5 + b + w * 0.25), m.y, side * 0.235))
+		puff(st, t, Vector3(w * 0.48, h + 0.10, 0.06), shut, 18.0, 0.026)
+		for y: float in [-0.28, 0.28]:
+			puff(st, t * Transform3D(Basis.IDENTITY, Vector3(0, y * h, side * 0.035)), Vector3(w * 0.40, 0.07, 0.035), shut.darkened(0.12), 0.0, 0.015)
+
+
+## Полотно двери или ставня: пухлые доски стоймя, две перекладины, ручка.
+static func _leaf_of(st: SurfaceTool, lo: Vector2, hi: Vector2, off: Vector3, small: bool) -> void:
+	var w := hi.x - lo.x
+	var h := hi.y - lo.y
+	var n := maxi(2, roundi(w / 0.25))
+	for i in n:
+		var c := Color("d08a4c") if i % 3 == 0 else Color("c98046") if i % 3 == 1 else Color("d6945a")
+		puff(st, Transform3D(Basis.IDENTITY, Vector3(lo.x + (i + 0.5) * w / n, (lo.y + hi.y) * 0.5, 0) + off), Vector3(w / n - 0.008, h - 0.02, 0.075), c, 18.0, 0.026)
+	for y: float in [0.20, 0.80]:
+		for s: float in [-1.0, 1.0]:
+			puff(st, Transform3D(Basis.IDENTITY, Vector3((lo.x + hi.x) * 0.5, lerpf(lo.y, hi.y, y), s * 0.050) + off), Vector3(w - 0.06, 0.14 if not small else 0.08, 0.05), Color("a9683a"), 12.0, 0.022)
+	if not small:
+		for s: float in [-1.0, 1.0]:
+			puff(st, Transform3D(Basis.IDENTITY, Vector3(hi.x - 0.14, lerpf(lo.y, hi.y, 0.48), s * 0.075) + off), Vector3(0.075, 0.075, 0.075), Color("e0b13e"), 16.0, 0.03, 0.6)
 
 
 static func _bar(st: SurfaceTool, a: Vector2, b: Vector2, w: float, d: float, c: Color) -> void:

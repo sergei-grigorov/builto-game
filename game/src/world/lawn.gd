@@ -1,0 +1,59 @@
+class_name Lawn
+extends RefCounted
+## Карта дёрна вокруг игрока: где кончается трава, с шагом 25 см. По ней шейдер земли рисует дёрн круглой подушкой выше дороги.
+## Картинка 128 x 128 м замкнута сама на себя: плитка мира (x, z) лежит в клетке (x mod 8, z mod 8).
+
+const SIDE := 8  # плиток на сторону
+const REACH := 3  # плиток вокруг игрока
+
+var _pic: Image
+var _tex: ImageTexture
+var _have := {}
+var _dirty := false
+
+
+func _init() -> void:
+	var n := SIDE * 64
+	_pic = Image.create(n, n, false, Image.FORMAT_RG8)
+	_tex = ImageTexture.create_from_image(_pic)
+	G.mat("terrain").set_shader_parameter("lawn_map", _tex)
+
+
+func around(c: Vector2i) -> void:
+	for k: Vector2i in _have.keys():
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > REACH:
+			_have.erase(k)
+	for r in REACH + 1:
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1):
+				var k := Vector2i(c.x + dx, c.y + dz)
+				if maxi(absi(dx), absi(dz)) == r and not _have.has(k):
+					ask(k)
+
+
+## Земля или дорога на плитке изменилась.
+func ask(k: Vector2i) -> void:
+	_have[k] = int(_have.get(k, 0)) + 1
+	var ver: int = _have[k]
+	var w := G.world
+	G.job(func() -> void:
+		var b := w.lawn(k.x, k.y)
+		_done.call_deferred(k, ver, b))
+
+
+func has(k: Vector2i) -> bool:
+	return _have.has(k)
+
+
+func _done(k: Vector2i, ver: int, b: PackedByteArray) -> void:
+	if G.world == null or _have.get(k, -1) != ver or b.size() != 8192:
+		return
+	_pic.blit_rect(Image.create_from_data(64, 64, false, Image.FORMAT_RG8, b), Rect2i(0, 0, 64, 64), Vector2i(posmod(k.x, SIDE), posmod(k.y, SIDE)) * 64)
+	_dirty = true
+
+
+## Раз за кадр: всё пришедшее уходит в видеопамять одной отправкой.
+func flush() -> void:
+	if _dirty:
+		_dirty = false
+		_tex.update(_pic)

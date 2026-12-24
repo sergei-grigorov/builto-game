@@ -33,6 +33,7 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	G.world = BuiltoWorld.new()
 	G.rules = rules
 	G.world.setup(seed_v, rules)
+	G.world.set_soft(true)
 	Ores.restore(_data.get("ores", []))
 	if _data.has("chunks"):
 		for k: Vector3i in _data.chunks:

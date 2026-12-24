@@ -12,8 +12,10 @@ varying vec3 spot; // место на модели в метрах
 varying vec3 face;
 varying vec4 lit; // rgb - свет огней, w - туман
 // x - к солнцу или от него (у листвы - к небу), y - уровень рисунка, z - к небу, w - высота в мире для карты теней.
-// Всё это линейно по нормали, поэтому в вершинах точно то же, что в точке, а стоит в десятки раз меньше.
 varying vec4 tone;
+varying vec3 dim; // свет неба, земли и огней вместе с запечёнными углами
+varying vec3 beam; // солнце по форме, без падающих теней
+varying vec3 gleam; // блик поверх краски
 
 /// Ветки расступаются перед глазами: в крону можно зайти, и вокруг не стены из листвы, а просвет.
 void part(inout vec3 v, mat4 mm, vec3 eye) {
@@ -67,30 +69,28 @@ uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои
 
 /// Рисунок материала с нарисованного листа: кора, береста, рубцы пальмы, волокна, спил, сколы камня.
 vec3 marks(vec3 c) {
-	float lod = tone.y;
+	// Объём даёт сама форма, поэтому камень, лист, железо, лежачее бревно, глина, кожа и холст - чистая краска: и на видеочипе дешевле.
 	vec3 n = abs(face);
-	if (kind == 13.0) {
-		vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
-		return c * textureLod(ground, vec3(q * 0.30, 4.0), lod - 1.0).rgb * 1.66;
-	}
+	if (kind == 13.0 || kind == 15.0 || kind == 16.0 || kind == 17.0 && n.x < 0.8 || kind > 21.5 && kind < 24.5) return c;
+	float lod = tone.y;
 	if (kind > 27.5) {
 		vec2 q = kind == 29.0 && n.x > 0.2 && n.y > 0.2 ? vec2(spot.z, spot.x * sign(face.x) * 1.17) : kind == 29.0 ? (n.y > 0.5 ? vec2(spot.z, spot.x) : vec2(spot.x + spot.z, spot.y * 0.3)) : n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
-		return c * textureLod(ground, vec3(q * 0.4167, kind - 13.0), lod - 1.1).rgb * 2.0;
+		return c * mix(vec3(1.0), textureLod(ground, vec3(q * 0.4167, kind - 13.0), lod - 1.1).rgb * 2.0, kind > 29.5 ? 0.3 : 1.0); // штукатурка почти гладкая
 	}
-	if (kind > 21.5) {
-		// Мелкие вещи держат в руках: рисунок у них чаще, чем у стен.
+	// У дерева - едва заметные волокна.
+	if (kind == 25.0) {
 		vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? spot.zy : spot.xy;
-		if (kind == 25.0) return c * textureLod(ground, vec3(q.y * 2.2, q.x * 3.0, 9.0), lod + 1.4).rgb * 2.0;
-		float k = kind == 22.0 ? 4.2 : 3.2;
-		return c * textureLod(ground, vec3(q * k, kind - 10.0), lod + 1.9).rgb * 2.0;
+		return c * mix(vec3(1.0), textureLod(ground, vec3(q.y * 2.2, q.x * 3.0, 9.0), lod + 1.4).rgb * 2.0, 0.35);
 	}
 	vec3 at;
-	if (kind == 17.0 || kind == 20.0) at = n.x > 0.8 ? vec3(spot.yz + 0.5, 10.0) : vec3(turn_of(spot.yz), spot.x * 0.9, kind == 17.0 ? 6.0 : 7.0);
+	float k = 1.0;
+	if (kind == 17.0 || kind == 20.0) at = n.x > 0.8 ? vec3(spot.yz + 0.5, 10.0) : vec3(turn_of(spot.yz), spot.x * 0.9, 7.0);
 	else if (kind == 12.0) at = n.x > 0.8 ? vec3(spot.yz * 2.0, 10.0) : vec3(spot.x * 0.6, (n.y > 0.7 ? spot.z : spot.y) * 0.9, 9.0);
 	else if (kind == 18.0) at = vec3(spot.y * 0.6, (n.x > 0.7 ? spot.z : spot.x) * 0.9, 9.0);
 	else if (kind == 19.0) at = vec3(spot.z * 0.6, (n.y > 0.7 ? spot.x : spot.y) * 0.9, 9.0);
 	else at = vec3(turn_of(spot.xz), spot.y * (kind == 14.0 ? 0.42 : 0.62), kind == 14.0 ? 8.0 : kind - 4.0);
-	return c * textureLod(ground, at, lod).rgb * 2.0;
+	if (kind == 12.0 || kind == 18.0 || kind == 19.0 || n.x > 0.8 && (kind == 17.0 || kind == 20.0)) k = 0.35; // и кольца на спиле чуть видны
+	return c * mix(vec3(1.0), textureLod(ground, at, lod).rgb * 2.0, k);
 }
 
 /// Вода в ведре и колодце: два кольца расходятся от середины, в стороне белый блик мазком.
@@ -107,16 +107,13 @@ vec3 pool(vec3 c) {
 }
 
 vec3 paint_thing(vec3 c) {
-	if (kind == 26.0 || kind == 27.0) return pool(c) * mix(vec3(0.74, 0.71, 0.84), vec3(1.0), clamp(tone.x, 0.0, 1.0));
-	if (kind == 4.0 || kind == 15.0 || kind == 16.0) return c;
+	if (kind == 26.0 || kind == 27.0) return pool(c);
 	if (kind >= 1.0 && kind <= 3.0) {
-		// Крона в три тона: жёлто-зелёный верх, свой цвет, бирюзовый низ.
-		c *= mix(vec3(0.48, 0.71, 0.99), vec3(1.0), clamp(tone.x * 3.1 + 1.05, 0.0, 1.0));
-		return mix(c, vec3(0.72, 0.75, 0.33), 0.55 * clamp(tone.x * 3.8 - 1.37, 0.0, 1.0));
+		return c;
 	}
 	// Мелкий рисунок вдали не виден, и считать его незачем.
 	if (kind >= 10.0 && kind != 21.0 && tone.y < 5.67) c = marks(c);
-	return c * mix(vec3(0.74, 0.71, 0.84), vec3(1.0), clamp(tone.x, 0.0, 1.0));
+	return c;
 }
 
 /// Язык пламени: чем прямее смотрим, тем ближе к жару.
@@ -142,7 +139,11 @@ vec3 snow_on(vec3 c, float amount) {
 	vec3 look = CAMERA_POSITION_WORLD - world; \
 	float away = length(look); \
 	tone = vec4(dot(world_n, sun_dir.xyz) * 6.0 + 0.4, log2(away * 0.85 + 0.01), world_n.y, world.y); \
-	if (kind >= 1.0 && kind <= 3.0) tone.x = world_n.y * 0.86 + dot(world_n.xz, sun_dir.xz) * 0.42; \
+	/* Травинки тонкие: свет на них такой же, как на земле под ними. */ \
+	vec3 form = kind == 4.0 ? normalize(world_n + vec3(0.0, 1.6, 0.0)) : world_n; \
+	dim = fill_at(form, COLOR.a); \
+	beam = beam_at(form); \
+	gleam = kind == 4.0 ? vec3(0.0) : gleam_at(world_n, look / away, COLOR.a, kind == 16.0 || kind == 26.0 || kind == 27.0 ? 4.0 : 1.0); \
 	if (kind == 5.0) tone.x = dot(world_n, look) / away; \
 	lit = vec4(0.0, 0.0, 0.0, fog_at(away)); \
-	if (amb_light.w > 0.5) lit.rgb = fires(world + world_n * 0.35);
+	if (amb_light.w > 0.5) dim += fires_on(world, world_n, COLOR.a);

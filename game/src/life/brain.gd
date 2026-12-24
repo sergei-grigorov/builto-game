@@ -38,10 +38,21 @@ static func seen(p: Vector3, far := 60.0) -> bool:
 	return G.ray(cam.origin, p, G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty() or v.length() < 2.0 or G.ray(cam.origin, p - v.normalized() * 1.2, G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty()
 
 
+## Во что одет: стража в кирасах, на судах матросы, у штурвала большого судна капитан.
+static func _wear(b: Brain) -> String:
+	if b is Jail.Watch or b is Jail.Taker or b is Jail.Keeper:
+		return "guard"
+	var ship: Variant = b.get("ship")
+	if ship is Vehicle:
+		return "captain" if b.get("helm") == true and (ship as Vehicle)._len > 9.0 else "sailor"
+	return ""
+
+
 ## Поставить жителя на землю в этом месте.
 static func spawn(v: Dictionary, i: int, role: String, p: Vector3, b: Brain) -> Person:
 	var q := Person.new()
 	q.role = role
+	q.wear = _wear(b)
 	q.setup(v, i)
 	q.guest = true
 	q.home = p

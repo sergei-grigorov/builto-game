@@ -249,7 +249,8 @@ func measure(p: Build.Piece) -> Dictionary:
 
 func _view_spar(p: Build.Piece) -> void:
 	if not _views.has(p):
-		var s := G.model("p_peeled1", self)
+		var s := G.model("", self)
+		s.mesh = _mesh_of("spar")
 		var c := G.model("", self)
 		var r := G.model("", self)
 		r.mesh = _mesh_of("tube")
@@ -258,7 +259,8 @@ func _view_spar(p: Build.Piece) -> void:
 		_views[p] = [s, c, r]
 	(_views[p][1] as MeshInstance3D).mesh = _mesh_of("square" if p.fix == "yard" else "gaff" if p.data.get("sail", {}).has("gaff") else "slant")
 	if p.data.get("sail", {}).has("gaff") and _views[p].size() == 3:
-		var g := G.model("p_peeled1", self)
+		var g := G.model("", self)
+		g.mesh = _mesh_of("spar")
 		Shade.cast(g, true)
 		_views[p].append(g)
 	var tint := Color(str(p.data.sail.get("c", "f1e6cb"))) if p.data.has("sail") else Color.WHITE
@@ -282,7 +284,7 @@ func _view_line(p: Build.Piece) -> void:
 	(_views[p][0] as MeshInstance3D).set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", "f1e6cb"))))
 
 
-const HEMP := Color("b99a63")
+const HEMP := Color("c9a876")
 
 var _ropes: Array[MultiMeshInstance3D] = []  # канаты, блоки, бухты
 var _sig := 0.0
@@ -303,19 +305,19 @@ func path(p: Build.Piece) -> Array:
 			var y := now(s) * Vector3(-s.size.x * 0.5 if s.fix == "boom" else 0.0, 0.05, 0)
 			if s.fix == "boom" and s.data.has("sail"):
 				y.y += float(s.data.sail.h) * float(s.data.get("up", 0.0))
-			return [[[[lo, top, y], 0.022]], [top, y], [lo]]
+			return [[[[lo, top, y], 0.032]], [top, y], [lo]]
 		"brace", "sheet":
 			var o := pivot(s)
 			var inn := ((o - lo) * Vector3(1, 0, 1)).normalized()
 			var q: Build.Piece = _by.get(int(p.data.b[0] if lo == b else p.data.a[0]))
 			var pin := lo + inn * 0.85 + Vector3(0, 0.02, 0) if q and q.data.get("form", "") == "deck" else lo + inn * 0.30 - Vector3(0, 0.55, 0)
-			return [[[[hi, lo, pin], 0.020]], [hi, lo], [pin]]
+			return [[[[hi, lo, pin], 0.030]], [hi, lo], [pin]]
 		"shroud":
 			var x := (hi - lo).normalized()
-			return [[[[lo + x * 0.55, hi], 0.026], [[lo, lo + x * 0.55], 0.012]], [lo + x * 0.12, lo + x * 0.55], []]
+			return [[[[lo + x * 0.55, hi], 0.040], [[lo, lo + x * 0.55], 0.018]], [lo + x * 0.12, lo + x * 0.55], []]
 		"stay":
 			var x := (hi - lo).normalized()
-			return [[[[lo, hi], 0.030]], [lo + x * 0.25, hi - x * 0.2], []]
+			return [[[[lo, hi], 0.045]], [lo + x * 0.25, hi - x * 0.2], []]
 		"steer":
 			if p.data.get("iron", false):
 				return [[[[a, b], 0.030]], [], []]
@@ -326,11 +328,11 @@ func path(p: Build.Piece) -> Array:
 			for e: float in [-1.0, 1.0]:
 				var q0 := a + z * 0.55 * e
 				var q1 := Vector3(b.x, lerpf(a.y, b.y, 0.6), b.z) + z * 0.50 * e - v * 0.45
-				out.append([[a, q0, q1, b], 0.018])
+				out.append([[a, q0, q1, b], 0.028])
 				bl.append(q0)
 				bl.append(q1)
 			return [out, bl, []]
-	return [[[[a, b], 0.028]], [], []]
+	return [[[[a, b], 0.040]], [], []]
 
 
 func _string_all() -> void:
@@ -477,45 +479,133 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 				var a := i * TAU / 6.0
 				v.append(Vector3(e - 0.5, cos(a) * 0.5, sin(a) * 0.5))
 				n.append(Vector3(0, cos(a), sin(a)))
-				c.append(Color(0.96, 0.96, 0.96).lerp(Color(0.80, 0.78, 0.76), 0.5 - 0.5 * cos(a)))
+				c.append(Color(1.0, 1.0, 1.0, 0.6))
 				uv.append(Vector2.ZERO)
 		for i in 6:
-			idx.append_array([i, i + 1, i + 7, i + 1, i + 8, i + 7])
+			idx.append_array([i, i + 7, i + 1, i + 1, i + 7, i + 8])
+	elif kind in ["mast", "spar"]:
+		# Рангоут - пластилиновая колбаска единичной длины: к концам тоньше, у мачты ещё и тёмные бугели.
+		var form := [[-0.5, 0.0], [-0.5, 0.36], [-0.494, 0.46], [-0.2, 0.52], [0.0, 0.54], [0.2, 0.52], [0.494, 0.46], [0.5, 0.36], [0.5, 0.0]]
+		if kind == "spar":
+			form = [[-0.5, 0.0], [-0.5, 0.18], [-0.488, 0.27], [-0.3, 0.44], [-0.1, 0.55], [0.1, 0.55], [0.3, 0.44], [0.488, 0.27], [0.5, 0.18], [0.5, 0.0]]
+		var ring := func(rows: Array, col: Color, k: float) -> void:
+			var from := v.size()
+			for i in rows.size():
+				for g in 13:
+					var w := g * TAU / 12.0
+					v.append(Vector3(rows[i][0], cos(w) * rows[i][1], sin(w) * rows[i][1]))
+					var e: float = -1.5 if i < 2 else 1.5 if i >= rows.size() - 2 else 0.0
+					n.append(Vector3(e, cos(w), sin(w)).normalized())
+					c.append(Color(col.r, col.g, col.b, 0.62))
+					uv.append(Vector2(k, 0.0))
+			for i in rows.size() - 1:
+				for g in 12:
+					var a := from + i * 13 + g
+					idx.append_array([a, a + 13, a + 1, a + 1, a + 13, a + 14])
+		ring.call(form, Shaped.HONEY if kind == "mast" else Shaped.OAK, 12.0)
+		if kind == "mast":
+			for x: float in [-0.30, -0.14, 0.02, 0.18]:
+				ring.call([[x - 0.0075, 0.42], [x - 0.0070, 0.56], [x - 0.0045, 0.62], [x + 0.0045, 0.62], [x + 0.0070, 0.56], [x + 0.0075, 0.42]], Color("6a4630"), 0.0)
+	elif kind == "furl":
+		# Убранный парус - пухлый валик, перехваченный верёвками.
+		for e in 9:
+			for i in 7:
+				var a := i * TAU / 6.0
+				var fat := 0.30 if e in [0, 8] else 0.56 if e % 2 else 0.40
+				v.append(Vector3(e / 8.0 - 0.5, cos(a) * fat, sin(a) * fat))
+				n.append(Vector3(-0.35 if e in [0, 8] else 0.0, cos(a), sin(a)).normalized())
+				c.append(Color(0.93, 0.905, 0.855, 0.60 if e % 2 else 0.34))
+				uv.append(Vector2.ZERO)
+		for e in 8:
+			for i in 6:
+				var o := e * 7 + i
+				idx.append_array([o, o + 7, o + 1, o + 1, o + 7, o + 8])
 	else:
+		# Полотнище из пяти сшитых полос: полоса пухлая, на швах мягкая тень. Нормали считаются из самого изгиба.
 		const N := 8
+		const P := 7  # полос
+		const K := 3  # граней на полосу
+		const M := P * K
+		var at := func(s: float, t: float) -> Vector3:
+			var belly := sin(PI * s) * sin(PI * minf(0.12 + t * 0.88, 1.0))
+			var q := Vector3(s - 0.5, -t, belly)
+			if kind == "slant":
+				return Vector3(s * (1.0 - t), t, sin(PI * s) * (1.0 - t) * (0.35 + 0.65 * minf(1.0, t * 3.0 + 0.3)))
+			if kind == "gaff":
+				# Четырёхугольник: у мачты ниже, к концу гафеля выше, задняя шкаторина чуть внутрь.
+				return Vector3(s * lerpf(1.0, 0.74, t), t * (0.70 + 0.30 * s), belly * 0.8)
+			if kind == "square":
+				# Низ шире верха, боковые шкаторины чуть внутрь, пузо ближе к низу.
+				q.x *= (0.90 + 0.20 * t) * (1.0 - 0.07 * sin(PI * t))
+			# Нижняя кромка дугой.
+			q.y += (0.09 if kind == "square" else 0.07) * sin(PI * s) * smoothstep(0.7, 1.0, t)
+			return q
+		# Сетка растягивается под рей: по ширине метров на шесть, по высоте на четыре, пузо - метра полтора.
+		var real := Vector3(6.0, 4.0, 1.5)
 		for side: float in [1.0, -1.0]:
 			var base := v.size()
 			for j in N + 1:
-				for i in N + 1:
-					var s := float(i) / N
+				for i in M + 1:
+					var s := float(i) / M
 					var t := float(j) / N
-					var belly := sin(PI * s) * sin(PI * minf(0.12 + t * 0.88, 1.0))
-					var q := Vector3(s - 0.5, -t, belly)
-					if kind == "slant":
-						belly = sin(PI * s) * (1.0 - t) * (0.35 + 0.65 * minf(1.0, t * 3.0 + 0.3))
-						q = Vector3(s * (1.0 - t), t, belly)
-					elif kind == "gaff":
-						# Четырёхугольник: у мачты ниже, к концу гафеля выше, задняя шкаторина чуть внутрь.
-						q = Vector3(s * lerpf(1.0, 0.74, t), t * (0.70 + 0.30 * s), belly * 0.8)
-					elif kind == "square":
-						# Низ шире верха, боковые шкаторины чуть внутрь, пузо ближе к низу.
-						q.x *= (0.90 + 0.20 * t) * (1.0 - 0.07 * sin(PI * t))
-						if j == N:
-							q.y += 0.09 * sin(PI * s)
-					elif j == N:
-						q.y += 0.07 * sin(PI * s)  # нижняя кромка дугой
+					var q: Vector3 = at.call(s, t)
+					var dx: Vector3 = (at.call(minf(s + 0.02, 1.0), t) - at.call(maxf(s - 0.02, 0.0), t)) * real
+					var dy: Vector3 = (at.call(s, minf(t + 0.02, 1.0)) - at.call(s, maxf(t - 0.02, 0.0))) * real
+					if dx.length_squared() < 1e-6:
+						dx = Vector3.RIGHT
+					var nn := dx.cross(dy).normalized()
+					if nn.z < 0.0:
+						nn = -nn
+					# Каждая полоса полотна чуть надута сама по себе, на шве складка.
+					var u := fmod(s * P, 1.0)
+					var seam: bool = i % K == 0
+					nn = (nn + dx.normalized() * (0.0 if seam else (u - 0.5) * 1.1)).normalized() * side
+					q.z += 0.0 if seam else 0.022
 					v.append(q)
-					n.append(Vector3(0, 0, side))
-					var k := (1.0 if i % 2 == 0 else 0.94) * (1.0 - 0.10 * belly) * (1.0 if side > 0.0 else 0.92)
-					c.append(Color(k, k, k))
-					uv.append(Vector2(15.0, belly * 0.8))
+					# Шейдер крутит нормаль той же матрицей, что и точки, поэтому растяжение снимаем заранее.
+					n.append((nn / real).normalized())
+					var edge: bool = i == 0 or i == M or j == 0 or j == N
+					var strip := 0.955 + 0.045 * fmod(floorf(minf(s * P, P - 0.01)) * 0.618, 1.0)
+					c.append(Color(0.77 * strip, 0.745 * strip, 0.695 * strip, (0.70 if edge else 0.72 if seam else 0.92)))
+					uv.append(Vector2(15.0, clampf(q.z, 0.0, 1.0) * 0.8))
 			for j in N:
-				for i in N:
-					var a := base + j * (N + 1) + i
-					var quad := [a, a + 1, a + N + 2, a, a + N + 2, a + N + 1]
+				for i in M:
+					var a := base + j * (M + 1) + i
+					var quad := [a, a + 1, a + M + 2, a, a + M + 2, a + M + 1]
 					if (side < 0.0) != (kind in ["slant", "gaff"]):
 						quad.reverse()
 					idx.append_array(quad)
+		# Ликтрос: по кромкам толстый канат.
+		var hem := []
+		for j in N + 1:
+			hem.append(at.call(0.0, float(j) / N))
+		for i in range(1, 11):
+			if kind == "square" or kind == "":
+				hem.append(at.call(i / 10.0, 1.0))
+		if kind in ["slant", "gaff"]:
+			hem.reverse()
+			for i in range(1, 11):
+				hem.append(at.call(i / 10.0, 0.0))
+			for j in range(1, N + 1):
+				hem.append(at.call(1.0, float(j) / N))
+		else:
+			for j in range(N - 1, -1, -1):
+				hem.append(at.call(1.0, float(j) / N))
+		var from := v.size()
+		for i in hem.size():
+			var x: Vector3 = (((hem[mini(i + 1, hem.size() - 1)] as Vector3) - hem[maxi(i - 1, 0)]) * real).normalized()
+			var o: Vector3 = x.cross(Vector3.BACK).normalized()
+			for g in 6:
+				var w := g * TAU / 5.0
+				var r: Vector3 = (o * cos(w) + Vector3.BACK * sin(w)) * 0.055
+				v.append((hem[i] as Vector3) + r / real)
+				n.append((r / real).normalized())
+				c.append(Color(0.80, 0.745, 0.63, 0.5))
+				uv.append(Vector2(15.0, clampf((hem[i] as Vector3).z, 0.0, 1.0) * 0.8))
+		for i in hem.size() - 1:
+			for g in 5:
+				var a := from + i * 6 + g
+				idx.append_array([a, a + 1, a + 6, a + 1, a + 7, a + 6])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
@@ -523,8 +613,11 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 	arr[Mesh.ARRAY_COLOR] = c
 	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if kind in ["square", "slant", "gaff"]:
+		im.generate_lods(60.0, -1.0, [])
+	var m := im.get_mesh()
 	_meshes[kind] = m
 	return m
 

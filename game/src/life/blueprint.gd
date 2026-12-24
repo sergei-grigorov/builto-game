@@ -66,6 +66,21 @@ static func _wall(mat: String, w: float, h: float, holes: Array, y0: float) -> A
 	return out
 
 
+## Цоколь по осям нижних венцов: камни стоят прямо под стенами. was - запасной размер, если стен в чертеже нет.
+static func foot(list: Array, was: Vector2) -> Vector2:
+	var half := Vector2.ZERO
+	for q: Array in list:
+		var t: Transform3D = q[1]
+		var l: Vector3 = q[2]
+		if not S.has(q[0]) or t.origin.y > 0.6 or l.x < 0.4 or absf(t.basis.x.y) > 0.1:
+			continue
+		if absf(t.basis.x.x) > 0.7:
+			half.y = maxf(half.y, absf(t.origin.z))
+		else:
+			half.x = maxf(half.x, absf(t.origin.x))
+	return half * 2.0 + Vector2(0.48, 0.48) if half.x > 0.8 and half.y > 0.8 else was
+
+
 static func _move(list: Array, t: Transform3D) -> Array:
 	for q: Array in list:
 		q[1] = t * (q[1] as Transform3D)
@@ -76,6 +91,31 @@ static func _fit(item: String, x: float, y: float, z: float, w: float, h: float,
 	var a := w * 0.5
 	var b := h * 0.5
 	return [item, Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y, z)), Vector3(w, h, 0.09), {"poly": [[-a, -b], [a, -b], [a, b], [-a, b]], "open": false}]
+
+
+## С какой стороны проёма улица (по местной z) - туда смотрят подоконник и ставни.
+static func _out(q: Array, side: int) -> Array:
+	q[3].out = side
+	return q
+
+
+## Раскрасить ставни дома: у каждого двора свой цвет.
+static func shutters(list: Array, no: int) -> Array:
+	for q: Array in list:
+		if q[0] == "window" and (q[3] as Dictionary).has("out"):
+			q[3].shut = no
+	# Каменным стенам - где улица: вблизи камни кладки лепятся только с этой стороны.
+	var mid := Vector3.ZERO
+	var n := 0
+	for q: Array in list:
+		if q[0] == "ashlar" and (q[2] as Vector3).z < 0.75:
+			mid += (q[1] as Transform3D).origin
+			n += 1
+	for q: Array in list:
+		if n > 7 and q[0] == "ashlar" and (q[2] as Vector3).z < 0.75 and (q[2] as Vector3).y > 0.24:
+			var t: Transform3D = q[1]
+			q[3].out = 1 if t.basis.z.dot(t.origin - mid / n) > 0.0 else -1
+	return list
 
 
 ## Дом: материал стен, кровля, размеры.
@@ -101,13 +141,14 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 			out.append(_p(mat, Vector3(s * w * 0.5, half * 0.5, 0), Vector3(side, half, float(q[1])), PI * 0.5))
 	# Стекло в окнах у тех, кто живёт у леса и в горах; на юге хватает ставен.
 	var g := "window" if rich > 0 or mat in ["log", "block", "brick"] else "shutter"
-	out.append(_fit("door", -0.05, 1.02, -d * 0.5, 0.98, 2.02, 0.0))
+	out.append(_out(_fit("door", -0.05, 1.02, -d * 0.5, 0.98, 2.02, 0.0), -1))
 	if w > 4.2:
-		out.append(_fit(g, 1.35, 1.375, -d * 0.5, 0.80, 0.75, 0.0))
-	out.append(_fit(g, w * 0.5, 1.375, 0, 0.88, 0.75, PI * 0.5))
+		out.append(_out(_fit(g, 1.35, 1.375, -d * 0.5, 0.80, 0.75, 0.0), -1))
+	out.append(_out(_fit(g, w * 0.5, 1.375, 0, 0.88, 0.75, PI * 0.5), 1))
 	if rich > 0:
-		out.append(_fit(g, -w * 0.5, 1.375, 0, 0.88, 0.75, PI * 0.5))
+		out.append(_out(_fit(g, -w * 0.5, 1.375, 0, 0.88, 0.75, PI * 0.5), -1))
 	var top := h + (0.12 if half > 0.0 else 0.0)
+	var ridge := []
 	if roof == "none":
 		pass  # сверху встанет следующий этаж
 	elif roof == "flat":
@@ -126,6 +167,8 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 					out.append(_p(mat if mat != "bamboo" else "log_birch", Vector3(0, y + 0.15, z), Vector3(l, 0.30, 0.26)))
 				y += 0.30
 		out.append(_p("beam", Vector3(0, top + rise - 0.06, 0), Vector3(d + 0.9, 0.18, 0.18), PI * 0.5))
+		if roof != "tiles":
+			ridge = _p("log", Vector3(0, top + rise + 0.27, 0), Vector3(d + 1.14, 0.25, 0.25), PI * 0.5)  # конёк - толстое бревно поверх дранки
 		for s: float in [-1.0, 1.0]:
 			out.append(_p("beam", Vector3(s * w * 0.27, top + rise * 0.46 - 0.06, 0), Vector3(d + 0.9, 0.16, 0.16), PI * 0.5))
 		var ang := atan2(rise, w * 0.5)
@@ -138,6 +181,8 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 					var px := s * u * cos(ang)
 					var py := top + rise + 0.13 - u * sin(ang)
 					out.append(_p(roof, Vector3(px, py, -(d + 0.9) * 0.5 + (d + 0.9) * (j + 0.5) / n), Vector3(len / 2.0 + 0.06, 0.13, (d + 0.9) / n + 0.02), 0.0, -s * ang))
+		if not ridge.is_empty():
+			out.append(ridge)
 	out.append_array(interior(w, d, rich, float(q[1])))
 	if rich > 0:
 		out.append(_p("lantern_wall", Vector3(-0.95, 1.95, -d * 0.5 - float(q[1]) * 0.5 - 0.12), Vector3(0.14, 0.4, 0.26), 0.0, 0.0, {"on": true}))
@@ -447,9 +492,10 @@ static func pen(w: float, d: float) -> Array:
 		var n := 3
 		for k in n + 1:
 			var q := o + Vector3(L * (float(k) / n - 0.5), 0, 0).rotated(Vector3.UP, i * PI * 0.5)
-			out.append(["beam", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), q + Vector3(0, 0.45, 0)), Vector3(1.6, 0.13, 0.13), {}])
-		for y: float in [0.5, 0.95]:
-			out.append(_p("stick", o + Vector3(0, y, 0), Vector3(L, 0.09, 0.09), i * PI * 0.5))
+			out.append(["log", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), q + Vector3(0, 0.45, 0)), Vector3(1.6, 0.20, 0.20), {}])
+		for y: float in [0.45, 0.95]:
+			for k in n:  # от столба к столбу: у каждой жерди свой изгиб
+				out.append(_p("stick", o + Vector3(0, y + 0.03 * ((k + i) % 2) - 0.015, 0) + Vector3(L * ((k + 0.5) / n - 0.5), 0, 0).rotated(Vector3.UP, i * PI * 0.5), Vector3(L / n + 0.24, 0.14, 0.14), i * PI * 0.5 + (PI if k % 2 else 0.0)))
 	out.append(_p("trough", Vector3(0, 0.19, 0.6), Vector3(1.32, 0.38, 0.46), 0.0, 0.0, {"full": true}))
 	return out
 

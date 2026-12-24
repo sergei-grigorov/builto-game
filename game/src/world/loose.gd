@@ -25,7 +25,7 @@ func size_of(st: Dictionary) -> Vector3:
 		if st.has("l"):
 			s.x = st.l
 		return s
-	var m: Mesh = Ores.piece(st.id) if Ores.IDS.has(st.id) else G.mesh(d.get("m", st.id))
+	var m: Mesh = G.mesh(d.get("m", st.id))
 	if m == null:
 		return Vector3.ONE * 0.15
 	var a := m.get_aabb().size

@@ -89,6 +89,7 @@ static func of(v: Vehicle) -> Build.Piece:
 static func touch(p: Build.Piece) -> void:
 	p.data.ver = int(p.data.get("ver", 0)) + 1
 	p.view = null
+	p.away = null
 	if p.v:
 		p.v._dirty = true
 	else:

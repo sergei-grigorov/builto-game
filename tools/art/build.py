@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Собирает все модели игры в двоичный пакет для import_models.gd.
 
-  build.py <папка вывода>
+  build.py <папка вывода>          всё
+  build.py <папка вывода> rigs     только люди и звери: остальное остаётся от прошлой сборки
 """
 
 import json
@@ -11,6 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import animals
 import bpy
+import fish
 import flora
 import human
 import items
@@ -19,9 +21,18 @@ from lib import write
 from rig import BEAST, BEAST_PARENT, write_rigs
 
 out = sys.argv[1]
+only = sys.argv[2] if len(sys.argv) > 2 else ""
 bpy.ops.wm.read_factory_settings(use_empty=True)
 os.makedirs(out, exist_ok=True)
-m = {**flora.build(), **items.build(), **animals.build(), **sea.build(), **human.arms()}
+if only == "rigs":
+    r = {**human.rigs(), **animals.rigs()}
+    write_rigs(f"{out}/rigs.bin", r)
+    meta = json.load(open(f"{out}/meta.json"))
+    meta |= {"animals": animals.META, "rig": human.RIG, "parent": human.PARENT, "beast": BEAST, "beast_parent": BEAST_PARENT}
+    json.dump(meta, open(f"{out}/meta.json", "w"))
+    print(len(r), "тел с костями,", sum(len(q[4]) for q in r.values()), "треугольников")
+    sys.exit()
+m = {**flora.build(), **items.build(), **animals.build(), **fish.build(), **sea.build(), **human.arms()}
 write(f"{out}/models.bin", m)
 r = {**human.rigs(), **animals.rigs()}
 write_rigs(f"{out}/rigs.bin", r)

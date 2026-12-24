@@ -36,12 +36,13 @@ void vertex() {
 		float a = st(INSTANCE_CUSTOM.z * 0.5, INSTANCE_CUSTOM.z * 0.5 + 0.5, season_a.w);
 		tint *= mix(vec3(1.0), mix(vec3(1.75, 0.78, 0.30), vec3(1.55, 1.02, 0.36), fract(INSTANCE_CUSTOM.z * 7.3)), a);
 	}
-	tint = mix(tint, tint * vec3(1.35, 1.32, 1.55), season_b.x * step(leaf, 2.5) * 0.7);
 	mist = fog_at(dist) * haze;
 }
 
 void fragment() {
 	vec4 c = texture(sheet, UV);
-	if (c.a < 0.45) discard;
+	if (c.a < 0.40) discard;
+	// Снег лежит там же, где на настоящем дереве: это место помечено на листе прозрачностью.
+	if (season_b.x > 0.01 && leaf < 2.5) c.rgb = mix(c.rgb, vec3(0.92, 0.95, 1.0), st(0.80, 0.94, c.a) * season_b.x);
 	ALBEDO = mix(lin(c.rgb) * tint, fog_tint.rgb, mist);
 }

@@ -15,6 +15,9 @@ var _far: Dictionary = {}  # Vector2i -> узел
 var _far_wait: Dictionary = {}
 var _grass: Dictionary = {}
 var _grass_wait: Dictionary = {}
+var _lawn: Lawn = null
+var _rims: Dictionary = {}  # валики дёрна над ямами: плитка -> узел или null
+var _stones: Dictionary = {}  # камни на дорогах: плитка -> узел (null - дорог тут нет)
 var _center := Vector2i(99999, 0)
 var _falling: Array[Dictionary] = []
 var _crop_nodes: Dictionary = {}
@@ -50,10 +53,16 @@ func update_around(p: Vector3) -> void:
 					_queue.append(k)
 	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - c).length_squared() < (b - c).length_squared())
 	_grass_around(c)
+	_stones_around(c)
+	if _lawn == null:
+		_lawn = Lawn.new()
+	_lawn.around(c)
 	_far_around(p)
 
 
 func _process(dt: float) -> void:
+	if _lawn != null:
+		_lawn.flush()
 	var quota := 1 if G.player and G.player.active else 6
 	while quota > 0 and not _queue.is_empty():
 		var k: Vector2i = _queue.pop_front()
@@ -288,6 +297,160 @@ func _grass_around(c: Vector2i) -> void:
 				_ask_grass(k)
 
 
+## Камни на разбитых дорогах: настоящие, вдавленные в землю.
+func _stones_around(c: Vector2i) -> void:
+	for k: Vector2i in _stones.keys():
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > 3:
+			if _stones[k] != null:
+				_stones[k].queue_free()
+			if _rims.get(k) != null:
+				_rims[k].queue_free()
+			_stones.erase(k)
+			_rims.erase(k)
+			_rims_ver.erase(k)
+	for dx in range(-2, 3):
+		for dz in range(-2, 3):
+			var k := Vector2i(c.x + dx, c.y + dz)
+			if not _stones.has(k):
+				_stones[k] = null
+				_rims[k] = null
+				_ask_stones(k)
+				_ask_rims(k)
+
+
+## Дёрн свисает над краем ямы круглым валиком. Строится сразу после каждой копки.
+func _ask_rims(k: Vector2i) -> void:
+	_rims_ver[k] = int(_rims_ver.get(k, 0)) + 1
+	var ver: int = _rims_ver[k]
+	var w := G.world
+	G.job(func() -> void:
+		var a: Array = w.rims(k.x, k.y)
+		var m: ArrayMesh = null
+		if not a.is_empty():
+			m = Terrain._mesh([a, []])
+		_rims_done.call_deferred(k, ver, m))
+
+
+var _rims_ver: Dictionary = {}
+
+
+func _rims_done(k: Vector2i, ver: int, m: ArrayMesh) -> void:
+	if G.world == null or not _rims.has(k) or _rims_ver.get(k, 0) != ver:
+		return
+	if m == null:
+		if _rims[k] != null:
+			_rims[k].queue_free()
+			_rims[k] = null
+		return
+	if _rims[k] == null:
+		var n := MeshInstance3D.new()
+		n.position = Vector3(k.x * CELL, 0, k.y * CELL)
+		n.material_override = G.mat("turf")
+		n.visibility_range_end = 70.0
+		add_child(n)
+		_rims[k] = n
+	_rims[k].mesh = m
+	Shade.cast(_rims[k], false)
+
+
+## Земля изменилась: край дёрна должен поспеть за лопатой, а трава и камни подождут.
+func dug(chunks: Array) -> void:
+	var seen := {}
+	for q: Vector3i in chunks:
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var k := Vector2i(q.x + dx, q.z + dz)
+				if not seen.has(k) and _rims.has(k):
+					seen[k] = true
+					if (dx == 0 and dz == 0) or _rims[k] != null:
+						_ask_rims(k)
+						if _lawn != null and _lawn.has(k):
+							_lawn.ask(k)
+						if dx == 0 and dz == 0 and _stones.has(k):
+							_ask_stones(k)
+
+
+func _ask_stones(k: Vector2i) -> void:
+	var w := G.world
+	var floors := _floors(k)
+	G.job(func() -> void:
+		var b := w.cobbles(k.x, k.y)
+		if not floors.is_empty():
+			var out := PackedFloat32Array()
+			for i in range(0, b.size(), 16):
+				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
+					out.append_array(b.slice(i, i + 16))
+			b = out
+		_stones_done.call_deferred(k, b))
+
+
+func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
+	if G.world == null or not _stones.has(k):
+		return
+	if _stones[k] != null:
+		_stones[k].queue_free()
+		_stones[k] = null
+	if b.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _cobble()
+	mm.instance_count = b.size() / 16
+	mm.buffer = b
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = G.mat("multi")
+	n.visibility_range_end = 56.0
+	Shade.cast(n, false)
+	add_child(n)
+	_stones[k] = n
+
+
+static var _pebble: ArrayMesh = null
+
+
+## Галька: верх приплюснутого шара с мягкими вмятинами. Низ в земле, его нет; у земли - тень.
+static func _cobble() -> ArrayMesh:
+	if _pebble != null:
+		return _pebble
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	const S := 11
+	const R := 5
+	for i in R:
+		var t := lerpf(-0.38, PI * 0.5, float(i) / (R - 1))
+		for j in S + 1:
+			var q := TAU * (j % S) / S
+			var d := Vector3(cos(q) * cos(t), sin(t), sin(q) * cos(t))
+			var k := 1.0 + 0.07 * sin(q * 2.0 + 0.7) + 0.05 * sin(q * 3.0 + 2.0)
+			# Бока круче, верх плоский, как у обкатанного камня.
+			v.append(Vector3(d.x * k, signf(d.y) * pow(absf(d.y), 0.8), d.z * k))
+			n.append(Vector3(d.x, d.y * 1.25, d.z).normalized())
+			c.append(Color(0.70, 0.67, 0.64, lerpf(0.30, 1.0, clampf(d.y * 1.6 + 0.3, 0.0, 1.0))))
+			uv.append(Vector2(13.0, 0.0))
+	for i in R - 1:
+		for j in S:
+			var p := i * (S + 1) + j
+			idx.append_array([p, p + 1, p + S + 1, p + 1, p + S + 2, p + S + 1])
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = uv
+	a[Mesh.ARRAY_INDEX] = idx
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
+	im.generate_lods(60.0, -1.0, [])
+	_pebble = im.get_mesh()
+	return _pebble
+
+
 func _ask_grass(k: Vector2i) -> void:
 	if _grass_wait.has(k):
 		_grass_wait[k] = 2
@@ -417,6 +580,12 @@ func refresh_grass(keys: Array) -> void:
 		if _grass.has(k) and not seen.has(k):
 			seen[k] = true
 			_ask_grass(k)
+		if _lawn != null and _lawn.has(k) and not seen.has(q):
+			seen[q] = true
+			_lawn.ask(k)
+		if _stones.has(k) and not seen.has(Vector2(k)):
+			seen[Vector2(k)] = true
+			_ask_stones(k)
 
 
 func reset_grass() -> void:

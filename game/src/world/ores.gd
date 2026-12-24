@@ -1,13 +1,13 @@
 class_name Ores
-## Руда вкраплениями: в жиле сидят гранёные куски. Где они и какие - решает место, поэтому хранить нужно только вынутые.
+## Руда вкраплениями: в жиле сидят гладкие камешки, кристаллы торчат столбиками. Где они и какие - решает место, поэтому хранить нужно только вынутые.
 ## Обнажился при копке - видно, выкопали вокруг - вывалился. Крупный кусок приходится колоть киркой.
 
 const CELL := 0.52
 static var KIND: Dictionary = Lang.deep({
-	8: ["coal", Color("35353c"), Color("5a5b68"), "Уголь"], 9: ["ore_copper", Color("45b08e"), Color("e58a4a"), "Медная руда"],
-	10: ["ore_tin", Color("b9bdd0"), Color("e6e8f4"), "Оловянная руда"], 11: ["ore_iron", Color("a8593a"), Color("d8a27c"), "Железная руда"],
-	12: ["ore_gold", Color("f2b52c"), Color("ffe27a"), "Золотая руда"], 13: ["sulfur", Color("e8d83c"), Color("fff48c"), "Сера"],
-	14: ["saltpeter", Color("dcd3c2"), Color("fbf7ea"), "Селитра"], 22: ["crystal", Color("9a6be6"), Color("d9b8ff"), "Кристалл"]})
+	8: ["coal", Color("33313a"), Color("4d4a55"), "Уголь"], 9: ["ore_copper", Color("5fae94"), Color("e0803f"), "Медная руда"],
+	10: ["ore_tin", Color("bfc4d6"), Color("e2e5f0"), "Оловянная руда"], 11: ["ore_iron", Color("b4583a"), Color("c9714a"), "Железная руда"],
+	12: ["ore_gold", Color("eab02f"), Color("f3c84c"), "Золотая руда"], 13: ["sulfur", Color("e6d33e"), Color("f6ea72"), "Сера"],
+	14: ["saltpeter", Color("dcd3c2"), Color("fbf7ea"), "Селитра"], 22: ["crystal", Color("8f6fe0"), Color("b99cf4"), "Кристалл"]})
 
 const IDS: Array[String] = ["coal", "ore_copper", "ore_tin", "ore_iron", "ore_gold", "sulfur", "saltpeter", "crystal"]
 
@@ -103,53 +103,95 @@ static func build(w: BuiltoWorld, org: Vector3, a: Array) -> ArrayMesh:
 			var out := n[i] * clampf(d, 0.0, 0.5) * 0.8
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash(c)
-			shard(st, rng, p + out, q.s, q.m)
+			shard(st, rng, p + out, q.s, q.m, n[i], true)
 			var side := n[i].cross(Vector3(0.31, 0.77, 0.55)).normalized()
 			for k in 2 + rng.randi() % 3:
 				var o := side.rotated(n[i], rng.randf() * TAU) * float(q.s) * rng.randf_range(0.7, 1.2)
-				shard(st, rng, p + out * 0.9 + o, float(q.s) * rng.randf_range(0.28, 0.55), q.m)
+				shard(st, rng, p + out * 0.9 + o, float(q.s) * rng.randf_range(0.34, 0.60), q.m, n[i])
 	return st.commit() if st else null
 
 
-## Один гранёный кусок неправильной формы.
-static func shard(st: SurfaceTool, rng: RandomNumberGenerator, at: Vector3, s: float, m: int) -> void:
+## Один гладкий камешек: два-три неровных кольца и макушки, нормали общие - свет скругляет его сам. up - куда торчит из породы,
+## big - главный в грозди: у него колец больше. Кристаллы - пучок гранёных столбиков.
+static func shard(st: SurfaceTool, rng: RandomNumberGenerator, at: Vector3, s: float, m: int, up := Vector3.UP, big := false, rock := false) -> void:
 	var col: Array = KIND[m]
-	var b := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU)
-	var tall := 1.7 if m == 22 else 1.0
+	if m == 22 and not rock:
+		for i in 3 if big else 1:
+			_prism(st, rng, at, (up + Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.4, 0.7), rng.randf_range(-0.7, 0.7)) * (0.35 + 0.35 * i)).normalized(), s * rng.randf_range(0.9, 1.25), s * rng.randf_range(0.17, 0.24), col)
+		return
+	var tilt := up.cross(Vector3(0.31, 0.77, 0.55)).normalized()
+	var b := Basis(tilt, up, tilt.cross(up)) * Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
+	# Гладкий валунчик, как у набора: шар, у которого мягко срезаны два-три бока.
+	var rows := 3 if big else 2
+	var k := 9 if big else 7
+	var c := (col[1] as Color).lerp(col[2], 1.0 if rng.randf() < 0.62 else 0.0) if m == 9 else (col[1] as Color).lerp(col[2], rng.randf())
+	if rock:
+		c = Color("b9b2a6")
+	var form := Vector3(rng.randf_range(0.50, 0.60), rng.randf_range(0.42, 0.50), rng.randf_range(0.46, 0.54))
 	var pts := PackedVector3Array()
-	# Два кольца со срезами: сверху и снизу плоские грани, по поясу острые.
-	var k := 5 + rng.randi() % 2
-	for ring in 2:
+	for r in rows:
+		var a := PI * (r + 1.0) / (rows + 1.0)
 		for i in k:
-			var g := TAU * (i + ring * 0.5) / k + rng.randf_range(-0.22, 0.22)
-			var r := rng.randf_range(0.40, 0.55)
-			pts.append(Vector3(cos(g) * r, (0.16 if ring else -0.16) * tall + rng.randf_range(-0.07, 0.07), sin(g) * r))
-	pts.append(Vector3(rng.randf_range(-0.12, 0.12), 0.46 * tall, rng.randf_range(-0.12, 0.12)))
-	pts.append(Vector3(rng.randf_range(-0.12, 0.12), -0.46 * tall, rng.randf_range(-0.12, 0.12)))
-	for i in pts.size():
-		pts[i] = b * pts[i] * s
+			var g := TAU * (i + 0.5 * (r % 2)) / k
+			pts.append(Vector3(cos(g) * sin(a), -cos(a), sin(g) * sin(a)))
+	pts.append(Vector3.UP)
+	pts.append(Vector3.DOWN)
+	for q in 3 if big else 1:
+		var d := Vector3(rng.randfn(), rng.randfn() + 0.4, rng.randfn()).normalized()
+		var h := rng.randf_range(0.70, 0.90)
+		for i in pts.size():
+			var x := pts[i].dot(d) - h
+			if x > -0.16:
+				pts[i] -= d * ((x + 0.16) * (x + 0.16) / 0.64 if x < 0.16 else x)
 	var tri := PackedInt32Array()
+	for r in rows - 1:
+		for i in k:
+			var j := (i + 1) % k
+			if r % 2 == 0:
+				tri.append_array([r * k + i, r * k + k + i, r * k + j, r * k + j, r * k + k + i, r * k + k + j])
+			else:
+				tri.append_array([r * k + i, r * k + k + i, r * k + k + j, r * k + i, r * k + k + j, r * k + j])
 	for i in k:
 		var j := (i + 1) % k
-		tri.append_array([i, k + i, j, j, k + i, k + j, k + i, k * 2, k + j, i, j, k * 2 + 1])
-	for i in tri.size() / 3:
-		var p0 := pts[tri[i * 3]]
-		var p1 := pts[tri[i * 3 + 1]]
-		var p2 := pts[tri[i * 3 + 2]]
-		var nn := (p2 - p0).cross(p1 - p0).normalized()
-		if nn.dot(p0 + p1 + p2) < 0.0:
-			nn = -nn
-			var t := p1
-			p1 = p2
-			p2 = t
-		var c: Color = (col[1] as Color).lerp(col[2], rng.randf() * rng.randf())
-		c = c.lightened(0.10) if i % 3 == 0 else c.darkened(0.08) if i % 3 == 1 else c
-		for p: Vector3 in [p0, p1, p2]:
-			st.set_normal(nn)
-			st.set_color(c)
-			st.set_uv(Vector2.ZERO)
-			st.set_uv2(Flora.octa(p.normalized()))
-			st.add_vertex(at + p)
+		tri.append_array([(rows - 1) * k + i, rows * k, (rows - 1) * k + j, i, j, rows * k + 1])
+	tri.reverse()  # лицом наружу: у движка лицо - по часовой
+	for i in tri:
+		var p := pts[i] * form
+		var o := (pts[i] / form).normalized()
+		_put(st, at + b * p * s, b * o, c, smoothstep(-0.7, 0.5, o.y))
+
+
+## Шестигранный столбик с притуплённой макушкой.
+static func _prism(st: SurfaceTool, rng: RandomNumberGenerator, at: Vector3, d: Vector3, h: float, r: float, col: Array) -> void:
+	var u := d.cross(Vector3(0.31, 0.77, 0.55)).normalized()
+	var w := u.cross(d)
+	var c := (col[1] as Color).lerp(col[2], rng.randf())
+	var a0 := rng.randf()
+	for i in 6:
+		var g0 := a0 + TAU * i / 6.0
+		var g1 := a0 + TAU * (i + 1) / 6.0
+		var o0 := u * cos(g0) + w * sin(g0)
+		var o1 := u * cos(g1) + w * sin(g1)
+		var f := (o0 + o1).normalized()
+		# Нормали между гранью и ребром: грани читаются, рёбра мягкие.
+		var n0 := (f * 1.5 + o0).normalized()
+		var n1 := (f * 1.5 + o1).normalized()
+		var top := at + d * h * 0.62
+		var tip := at + d * h
+		for q: Array in [[at - d * h * 0.15 + o0 * r * 0.85, n0, 0.0], [top + o0 * r, n0, 0.7], [top + o1 * r, n1, 0.7], [at - d * h * 0.15 + o0 * r * 0.85, n0, 0.0], [top + o1 * r, n1, 0.7], [at - d * h * 0.15 + o1 * r * 0.85, n1, 0.0], [top + o0 * r, (n0 + d * 0.8).normalized(), 0.8], [tip, (f * 0.5 + d).normalized(), 1.0], [top + o1 * r, (n1 + d * 0.8).normalized(), 0.8]]:
+			_put(st, q[0], q[1], c.lerp(Color(0.95, 0.90, 1.0), 0.45 * float(q[2]) * float(q[2])), 0.35 + 0.65 * float(q[2]))
+
+
+## Вершина: блик сверху лежит в цвете, тень у породы - в его альфе.
+static func _put(st: SurfaceTool, p: Vector3, n: Vector3, c: Color, open: float) -> void:
+	var k := pow(maxf(n.dot(Vector3(-0.45, 0.78, 0.43)), 0.0), 6.0) * 0.16
+	var q := c.lerp(Color.WHITE, k)
+	q.a = lerpf(0.45, 1.0, open)
+	st.set_normal(n)
+	st.set_color(q)
+	st.set_uv(Vector2.ZERO)
+	st.set_uv2(Flora.octa(n))
+	st.add_vertex(p)
 
 
 static var _lumps: Dictionary = {}
@@ -166,30 +208,13 @@ static func lump(id: String) -> ArrayMesh:
 		for q: int in KIND:
 			if KIND[q][0] == id:
 				m = q
-		shard(st, rng, Vector3.ZERO, 0.52, m)
-		for i in 4:
-			shard(st, rng, Vector3(0.24, 0, 0).rotated(Vector3.UP, i * 1.6) + Vector3(0, rng.randf_range(-0.1, 0.12), 0), rng.randf_range(0.2, 0.3), m)
+		shard(st, rng, Vector3.ZERO, 0.60, m, Vector3.UP, true, true)
+		for i in 9:  # комки руды наполовину торчат из серого валуна
+			var h := 0.85 - i * 0.17
+			var d := Vector3(sqrt(maxf(0.0, 1.0 - h * h)), h, 0.0).rotated(Vector3.UP, i * 2.4)
+			shard(st, rng, d * Vector3(0.29, 0.24, 0.27), rng.randf_range(0.18, 0.27), m, d, true)
 		_lumps[id] = st.commit()
 	return _lumps[id]
-
-
-## Одна вынутая руда: небольшой гранёный кусок.
-static func piece(id: String) -> ArrayMesh:
-	var key := id + "/1"
-	if not _lumps.has(key):
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(id) + 5
-		var m := 11
-		for q: int in KIND:
-			if KIND[q][0] == id:
-				m = q
-		shard(st, rng, Vector3.ZERO, 0.20, m)
-		shard(st, rng, Vector3(0.07, -0.02, 0.03), 0.12, m)
-		shard(st, rng, Vector3(-0.05, 0.01, -0.07), 0.10, m)
-		_lumps[key] = st.commit()
-	return _lumps[key]
 
 
 ## Вывалить кусок: мелкий - рудой, крупный - глыбой, которую ещё колоть.
