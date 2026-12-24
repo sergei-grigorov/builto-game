@@ -7,7 +7,7 @@ extends RefCounted
 const BAY := 3.5
 const TOP := 1.5  # мостовая над водой
 const DEEP := 7.0  # ширина мостовой
-const FACADE: Array[String] = ["f1e3c6", "f0cf9a", "e8a98a", "e7c2a8", "bcd3c4", "ecd27c"]
+const FACADE: Array[String] = ["f1e3c6", "f0cf9a", "f3bb9b", "f0cdb4", "bcd3c4", "ecd27c"]
 
 
 static func _p(item: String, pos: Vector3, size: Vector3, yaw := 0.0, data: Dictionary = {}) -> Array:
@@ -56,10 +56,10 @@ static func wall(mat: String, w: float, h: float, th: float, holes: Array, paint
 
 
 ## Двускатная крыша: два ската цельной черепицей, конёк, прогоны и ступенчатые фронтоны.
-static func gable(w: float, d: float, y: float, rise: float, mat: String, paint := "") -> Array:
+static func gable(w: float, d: float, y: float, rise: float, mat: String, paint := "", eave := 0.5) -> Array:
 	var out := []
 	var rows := maxi(2, roundi(rise / 0.42))
-	for z: float in [-d * 0.5 + 0.17, d * 0.5 - 0.17]:
+	for z: float in [-d * 0.5 + 0.16, d * 0.5 - 0.16]:  # вровень со стеной: иначе по стыку изнутри идёт тёмный пунктир
 		for i in rows:
 			var l := w * (1.0 - (i + 0.35) / rows)
 			if l > 0.3:
@@ -68,7 +68,7 @@ static func gable(w: float, d: float, y: float, rise: float, mat: String, paint 
 	for s: float in [-1.0, 1.0]:
 		out.append(_p("beam", Vector3(s * w * 0.26, y + rise * 0.48 - 0.10, 0), Vector3(d + 0.7, 0.16, 0.16), PI * 0.5))
 	var ang := atan2(rise, w * 0.5)
-	var len := sqrt(rise * rise + w * w * 0.25) + 0.5
+	var len := sqrt(rise * rise + w * w * 0.25) + eave
 	for s: float in [-1.0, 1.0]:
 		var u := len * 0.5
 		out.append(["tiles", Transform3D(Basis(Vector3(0, 0, 1), -s * ang), Vector3(s * u * cos(ang), y + rise + 0.08 - u * sin(ang), 0)), Vector3(len, 0.14, d + 0.8), {}])
@@ -83,8 +83,7 @@ static func _fit(item: String, at: Vector3, w: float, h: float, yaw := 0.0) -> A
 ## Фахверк: тёмные брусья по светлой штукатурке - стойки у углов и между окнами, пояс под окнами и раскосы на боковых стенах.
 ## frame - с какой стороны бруса улица: издали рисуется одна эта грань, см. Quarter.shell.
 static func timbers(w: float, d: float, y: float, h: float) -> Array:
-	const DARK := "8f5a34"
-	const BAR := Vector3(0.15, 0.15, 0.12)
+	const BAR := Vector3(0.21, 0.21, 0.19)
 	var out := []
 	var side := func(xf: Transform3D, l: float, posts: Array, braces: bool) -> void:
 		var bar := func(at: Vector3, long: float, tilt: float) -> void:
@@ -96,11 +95,55 @@ static func timbers(w: float, d: float, y: float, h: float) -> Array:
 		if braces:
 			for s: float in [-1.0, 1.0]:
 				bar.call(Vector3(s * (l * 0.5 - 0.72), 1.76, 0), 2.05, s * 1.10)
-	var edge := w * 0.5 - 0.08
-	var mid := w * 0.15
+	var edge := w * 0.5 - 0.09
+	var mid := w * 0.14
 	side.call(Transform3D(Basis.IDENTITY, Vector3(0, y, -d * 0.5 - 0.03)), w, [-edge, -mid, mid, edge] if w > 5.6 else [-edge, edge], false)
 	for s: float in [-1.0, 1.0]:
-		side.call(Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(s * (w * 0.5 + 0.03), y, 0)), d, [-d * 0.5 + 0.08, -1.25, 1.25, d * 0.5 - 0.08], true)
+		side.call(Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(s * (w * 0.5 + 0.03), y, 0)), d, [-d * 0.5 + 0.09, -1.25, 1.25, d * 0.5 - 0.09], true)
+	return out
+
+
+const DARK := "8f5a34"  # морёный брус фахверка
+
+
+## Фронтон фахверка: бабка, затяжка и два подкоса, спереди и сзади.
+static func truss(w: float, d: float, y: float, rise: float) -> Array:
+	var out := []
+	for e: float in [-1.0, 1.0]:
+		var bar := func(x: float, h: float, long: float, tilt: float) -> void:
+			out.append(["beam", Transform3D(Basis(Vector3.UP, 0.0 if e < 0.0 else PI) * Basis(Vector3.BACK, tilt), Vector3(x, y + h, e * (d * 0.5 + 0.02))), Vector3(long, 0.19, 0.17), {"paint": DARK, "frame": -1}])
+		bar.call(0.0, rise * 0.44, rise * 0.80, PI * 0.5)
+		bar.call(0.0, rise * 0.46, w * 0.40, 0.0)
+		for s: float in [-1.0, 1.0]:
+			bar.call(s * w * 0.155, rise * 0.24, sqrt(pow(w * 0.17, 2) + pow(rise * 0.40, 2)), s * -e * -atan2(rise * 0.40, w * 0.17))
+	return out
+
+
+## Пояс дома на высоте y со всех четырёх сторон: у каменного - из светлых камней, у фахверка - толстый брус на концах балок.
+static func girdle(w: float, d: float, y: float, wood: bool) -> Array:
+	var out := []
+	for k in 4:
+		var l := (w if k % 2 == 0 else d) + 0.24
+		var t := Transform3D(Basis(Vector3.UP, k * PI * 0.5), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, y, (d if k % 2 == 0 else w) * 0.5 + (0.03 if wood else 0.06)))
+		if wood:
+			out.append(["beam", t, Vector3(l, 0.25, 0.26), {"paint": DARK, "frame": 1}])
+		else:
+			out.append(["ashlar", t, Vector3(l, 0.22, 0.24), {"belt": 1, "nail": true}])
+	if wood:
+		var n := roundi(w / 1.1)
+		for i in n:
+			out.append(_p("beam", Vector3(((i + 0.5) / n - 0.5) * w, y - 0.20, -d * 0.5 - 0.04), Vector3(0.52, 0.17, 0.18), PI * 0.5, {"paint": DARK}))
+	return out
+
+
+## Угловые камни вперевязку на высоту этажа. off - на сколько они дальше обычного: у каменной стены камни и сами выпирают.
+static func quoins(w: float, d: float, y: float, h: float, off := 0.0) -> Array:
+	var out := []
+	var inn := 0.28 - off * 2.0
+	for k in 4:
+		var c := Vector3(w if k in [0, 1] else -w, 0, d if k in [0, 3] else -d) * 0.5
+		var b := Basis(Vector3.UP, k * PI * 0.5)
+		out.append(["ashlar", Transform3D(b, c * (Vector3.ONE - Vector3(inn / w, 0, inn / d)) + Vector3(0, y + h * 0.5, 0)), Vector3(0.34, h, 0.34), {"quoin": 1}])
 	return out
 
 
@@ -136,15 +179,26 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false)
 		if f > 0:
 			out.append(_p("plank", Vector3(-0.55, y + 0.02, 0), Vector3(w - 1.1 - T * 2.0, 0.1, d - T * 2.0)))
 			out.append(_p("plank", Vector3(w * 0.5 - T - 0.52, y + 0.02, -0.55), Vector3(1.04, 0.1, d - T * 2.0 - 1.1)))
-			out.append(_p("beam", Vector3(0, y - 0.06, -d * 0.5 - 0.02), Vector3(w + 0.16, 0.2, 0.2)))
+			out.append_array(girdle(w, d, y - 0.06, paint == FACADE[0]))
 			if paint == FACADE[0]:
 				out.append_array(timbers(w, d, y, H))
+			else:
+				out.append_array(quoins(w, d, y + 0.05, H - 0.17 if f < floors - 1 else H - 0.05))
 			for k in 3:
 				out.append(_p("ladder", Vector3(w * 0.5 - T - 0.5, y - H + 0.5 + k * 0.98, d * 0.5 - T - 0.1), Vector3(0.56, 1.0, 0.08)))
 			out.append_array(Blueprint.rail(Vector3(w * 0.5 - T - 1.04, y + 0.07, d * 0.5 - T - 1.17), Vector3(w * 0.5 - T - 0.08, y + 0.07, d * 0.5 - T - 1.17), 1))
+	out.append_array(quoins(w, d, 0.0, H - 0.17, 0.04))
 	var top := floors * H
-	out.append_array(gable(w, d, top, w * 0.36, "plaster", paint))
-	out.append(_p("ashlar", Vector3(w * 0.27, top + w * 0.36 * 0.75, d * 0.2), Vector3(0.6, 1.7, 0.6)))
+	out.append_array(gable(w, d, top, w * 0.36, "plaster", paint, 0.24))  # дома стоят вплотную: широкий свес прошёл бы сквозь стену соседа
+	if paint == FACADE[0]:
+		out.append_array(truss(w, d, top, w * 0.36))
+	else:
+		# Карниз под фронтоном: по нему и глазу видно, где кончается стена.
+		for e: float in [-1.0, 1.0]:
+			out.append(_p("ashlar", Vector3(0, top - 0.02, e * (d * 0.5 + 0.06)), Vector3(w + 0.1, 0.22, 0.24), 0.0, {"belt": int(e), "nail": true}))
+	var pipe := Vector3(w * 0.27, top + w * 0.36 * 0.75, d * 0.2)
+	out.append(_p("ashlar", pipe, Vector3(0.6, 1.7, 0.6), 0.0, {"pipe": true}))
+	out.append(_p("ashlar", pipe + Vector3(0, 0.93, 0), Vector3(0.80, 0.18, 0.80)))
 	if shop:
 		out.append(Lamps.seat("lamp_anchor", "hook", Vector3(-0.85, 2.42, -d * 0.5), Vector3.FORWARD, 0.0, {"on": true, "watch": true}))
 	else:
@@ -220,7 +274,9 @@ static func _merlons(a: Vector3, b: Vector3, th: float) -> Array:
 	var n := maxi(2, roundi(l / 2.0))
 	var yaw := atan2(-(b - a).z, (b - a).x)
 	for i in n:
-		out.append(_p("ashlar", a.lerp(b, (i + 0.5) / n) + Vector3(0, 0.55, 0), Vector3(1.05, 1.1, th), yaw))
+		var at := a.lerp(b, (i + 0.5) / n)
+		out.append(_p("ashlar", at + Vector3(0, 0.50, 0), Vector3(1.05, 1.0, th), yaw, {"pipe": true}))
+		out.append(_p("ashlar", at + Vector3(0, 1.07, 0), Vector3(1.23, 0.18, th + 0.18), yaw))  # накрывной камень
 	return out
 
 
@@ -242,6 +298,7 @@ static func fort(low: float, y: float, gate: float, side: float, paint: String) 
 				out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * S * 0.25, low + h * 0.5, -S * 0.5 + 0.45)), Vector3(S * 0.5, h, 0.9), {"out": -1}])
 				out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * S * 0.25, low + h * 0.2, -S * 0.5 - 0.12)), Vector3(S * 0.5 + 0.1, h * 0.4, 0.5), {"out": -1}])
 			out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * ((S * 0.5 - W) * 0.5 + (0.65 if back else 0.0)), low + (h - 0.3) * 0.5, -S * 0.5 + W - 0.2)), Vector3(S * 0.5 - W - (1.3 if back else 0.0), h - 0.3, 0.4), {"out": 1}])
+			out.append(["ashlar", t * Transform3D(Basis.IDENTITY, Vector3(k * ((S * 0.5 - W) * 0.5 + (0.65 if back else 0.0)), y - 0.10, -S * 0.5 + W + 0.06)), Vector3(S * 0.5 - W - (1.3 if back else 0.0), 0.22, 0.24), {"belt": 1, "nail": true}])
 		if back:
 			# Ворота: над проёмом перемычка до самого верха.
 			for z: float in [-S * 0.5 + 0.45, -S * 0.5 + W - 0.2]:
@@ -279,7 +336,7 @@ static func beacon() -> Array:
 	var out := []
 	for y: float in [-0.3, 0.3]:
 		for a in 2:
-			out.append(_p("ashlar", Vector3(0, y, 0), Vector3(5.6 - y, 0.6, 5.6 - y), a * PI * 0.25))
+			out.append(_p("ashlar", Vector3(0, y, 0), Vector3(5.6 - y, 0.6, 5.6 - y), a * PI * 0.25, {"tier": true}))
 	const N := 8
 	var y := 0.6
 	for k in 5:

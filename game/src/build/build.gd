@@ -435,10 +435,14 @@ static func coat(p: Piece) -> Array:
 static func wear(kind: String, full: bool, lod: int) -> String:
 	if kind == "p_arc":
 		return kind if G.has_mesh(kind) else ""  # круглая башня круглая и издали
-	if kind == "p_cobble" and (lod > 1 or not full):
-		return "p_cobble_r" if G.has_mesh("p_cobble_r") else ""
-	if kind == "p_cobble" and lod == 1 and G.has_mesh("p_cobble_l"):
-		return "p_cobble_l"
+	if kind == "p_ring":
+		return kind if lod < 3 and G.has_mesh(kind) else ""
+	if kind in FINE:
+		# Мостовая, плиты, углы и пояса: под ногами круглые, дальше те же камни проще, совсем вдали - лист с рисунком или сама деталь.
+		var m := kind if lod == 0 else kind + "_l" if full else "p_cobble_r" if kind == "p_cobble" else ""
+		return m if G.has_mesh(m) else ""
+	if kind == "p_curb" and lod == 2:
+		return "p_curb_l"  # втрое меньше граней и одна куча вместо двух
 	if full:
 		return "" if kind == "p_boards" and lod > 1 or not G.has_mesh(kind) and not G.has_mesh(kind + "0") else kind
 	if not PEEL.has(kind) or kind == "p_curb" and lod > 2:
@@ -448,6 +452,58 @@ static func wear(kind: String, full: bool, lod: int) -> String:
 
 
 const PEEL: Array[String] = ["p_shake", "p_shake_brown", "p_tile", "p_curb"]
+const FINE: Array[String] = ["p_cobble", "p_flag", "p_quoin", "p_belt"]
+
+
+## Каменная терраса у дома: сверху плиты рядами вразбежку, по краю их держат камни цоколя.
+static func flags(p: Piece) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var s := p.size
+	var b := p.xf.basis
+	if p.item != "ashlar" or p.v != null or s.x < 1.4 or s.z < 1.4 or s.y < 0.36 or b.y.y < 0.95 or p.data.has("tier"):
+		return out
+	var long := s.x >= s.z
+	var x := b.x if long else b.z
+	var z := b.z if long else -b.x
+	var l := maxf(s.x, s.z) - 0.74
+	var rows := maxi(1, roundi((minf(s.x, s.z) - 0.74) / 0.45))
+	var deep := (minf(s.x, s.z) - 0.74) / rows
+	for j in rows:
+		# В соседних рядах разное число лоскутов, и швы нигде не встают в линию.
+		var n := maxi(1, floori(l / 1.5) + j % 2)
+		for i in n:
+			var e := 1.0 if absi(hash(j * 131 + i * 17)) % 2 == 0 else -1.0
+			out.append(Transform3D(Basis(x * e * (l / n / 1.5), b.y, z * e * (deep / 0.45)), p.xf.origin + x * ((i + 0.5) / n - 0.5) * l + z * (j + 0.5 - rows * 0.5) * deep + b.y * (s.y * 0.5 - FLAG)))
+	return out
+
+
+const FLAG := 0.046  # толщина плиты: на столько опущен сам камень под ней
+
+
+## Изнутри скат обшит досками вдоль уклона: снизу видно их, а не рисунок черепицы.
+static func lining(p: Piece) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var s := p.size
+	var b := p.xf.basis
+	if not PATCH.has(p.item) or p.v != null or s.x * s.z < 2.0 or absf(b.y.y) > 0.97:
+		return out
+	var by_x := absf(b.x.y) > absf(b.z.y)
+	var run := b.x if by_x else b.z
+	var under := b.y if b.y.y < 0.0 else -b.y
+	var side := run.cross(under)
+	var long := (s.x if by_x else s.z) - 0.05
+	var wide := (s.z if by_x else s.x) - 0.03
+	var nx := maxi(1, roundi(long / 2.0))
+	var nz := maxi(1, roundi(wide / 1.2))
+	for i in nx:
+		for j in nz:
+			out.append(Transform3D(Basis(run * (long / nx / 2.0), under, side * (wide / nz / 1.2)), p.xf.origin + run * ((i + 0.5) / nx - 0.5) * long + side * ((j + 0.5) / nz - 0.5) * wide + under * (s.y * 0.5 + 0.004)))
+	return out
+
+
+## Штукатурка: соседние куски заходят друг на друга на волос, иначе на стыке разных кусков просвечивает пунктир.
+static func snug(item: String, size: Vector3) -> Vector3:
+	return size + Vector3(0.008, 0.008, 0.0) if item == "plaster" else size
 
 
 static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) -> Array:
@@ -484,6 +540,19 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 			for j in mz:
 				out.append(Transform3D(Basis(b.x * (s.x / mx / 1.8), b.y, b.z * (s.z / mz / 1.8)), xf.origin + b.x * ((i + 0.5) / mx - 0.5) * s.x + b.z * ((j + 0.5) / mz - 0.5) * s.z + b.y * s.y * 0.5))
 		return ["p_cobble", out]
+	if data.has("quoin"):
+		var nq := maxi(1, roundi(s.y / 1.6))
+		for i in nq:
+			out.append(Transform3D(Basis(b.x, b.y * (s.y / nq / 1.6), b.z), xf.origin + b.y * (float(i) / nq - 0.5) * s.y))
+		return ["p_quoin", out]
+	if data.has("ring"):
+		return ["p_ring", [Transform3D(Basis(b.x, b.y * (s.y / 0.27), b.z), xf.origin)]]
+	if data.has("belt"):
+		var face := float(data.belt)
+		var nb := maxi(1, roundi(s.x / 1.4))
+		for i in nb:
+			out.append(Transform3D(Basis(b.x * face * (s.x / nb / 1.4), b.y * (s.y / 0.22), b.z * face), xf.origin + b.x * ((i + 0.5) / nb - 0.5) * s.x))
+		return ["p_belt", out]
 	if data.has("arc"):
 		# Грань маяка: сверху выпуклая облицовка, и башня из восьми стенок выходит круглой. arc - от оси до середины стенки.
 		var r := float(data.arc)
@@ -516,6 +585,9 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 				for n in rx:
 					var i := (n + j) % rx if rx % 2 == 0 else n  # два рисунка ряда чередуются и вверх: швы не встают столбиком
 					out.append(Transform3D(Basis(b.x * e * (s.x / rx / 1.2), b.y * (s.y / ry / 0.35), b.z * e), xf.origin + b.x * ((i + 0.5) / rx - 0.5) * s.x + b.y * ((j + 0.5) / ry - 0.5) * s.y + b.z * e * s.z * 0.5))
+				if data.has("pipe"):
+					# Труба: камни со всех четырёх сторон.
+					out.append(Transform3D(Basis(b.z * -e * (s.z / 1.2), b.y * (s.y / ry / 0.35), b.x * e), xf.origin + b.y * ((j + 0.5) / ry - 0.5) * s.y + b.x * e * s.x * 0.5))
 		return ["p_course", out]
 	if item in ["block", "ashlar"] and s.x > 2.0 and s.y < 0.45 and s.z > 0.75 and s.z <= 1.4 and b.y.y > 0.95:
 		# Кромка набережной: окатанные плиты одна за другой, а не один длинный брусок.
@@ -523,7 +595,7 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 		for i in nk:
 			out.append(Transform3D(Basis(b.x * (s.x / nk - 0.012), b.y * (s.y + 0.04), b.z * (s.z + 0.05)), xf.origin + b.x * ((i + 0.5) / nk - 0.5) * s.x))
 		return ["p_step", out]
-	if item in ["block", "ashlar"] and s.x > 1.4 and s.z > 1.4 and b.y.y > 0.95:
+	if item in ["block", "ashlar"] and s.x > 1.4 and s.z > 1.4 and b.y.y > 0.95 or item == "block" and s.x > 1.3 and s.z > 0.85 and s.y > 0.45 and b.y.y > 0.95:
 		var rows := clampi(ceili((s.y - 0.55) / 0.4), 1, 5)  # низ всё равно в земле
 		for e in 4:
 			var along := b.x if e % 2 == 0 else b.z
@@ -623,17 +695,38 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 	elif p.data.has("gore") and G.has_mesh("p_gore"):
 		m = "p_gore"
 	var at := visual_xf(p)
-	if p.size.y < 0.6 and p.size.z < 0.6 and G.has_mesh(p.mesh + "_grout"):
+	if p.item == "plaster":
+		at = Transform3D(p.xf.basis * Basis.from_scale(snug(p.item, p.size)), p.xf.origin)
+	var top := Build.flags(p)
+	var tm := "" if top.is_empty() else Build.wear("p_flag", clad, lod)
+	if tm != "":
+		at = Transform3D(p.xf.basis * Basis.from_scale(p.size - Vector3(0, FLAG, 0)), p.xf.origin - p.xf.basis.y * FLAG * 0.5)
+		out.append([tm, _pack(top, painted, Color.WHITE)])
+	if lod < 2 or lod == 2 and clad:
+		var roof := Build.lining(p)
+		if not roof.is_empty() and lod < 2:
+			out.append(["p_boards", _pack(roof, painted, Color.WHITE)])
+		elif not roof.is_empty():
+			var under := p.xf.basis.y * -signf(p.xf.basis.y.y)
+			out.append(["p_plank_far", _pack([Transform3D(p.xf.basis * Basis.from_scale(p.size * Vector3(1, 0, 1) + Vector3(-0.05, 0.03, -0.03)), p.xf.origin + under * p.size.y * 0.5)], painted, Color.WHITE)])
+		if p.item == "ashlar" and p.data.has("out") and p.size.z < 0.42 and p.size.y > 0.24:
+			# Каменный дом изнутри оштукатурен: голая кладка выглядела бы рисунком на ровной стене.
+			var inn := p.xf.basis.z * -float(p.data.out)
+			out.append(["p_plaster_far", _pack([Transform3D(p.xf.basis * Basis.from_scale(snug("plaster", Vector3(p.size.x, p.size.y, 0.05))), p.xf.origin + inn * (p.size.z * 0.5 - 0.005))], painted, Color.WHITE)])
+	if p.size.y < 0.6 and p.size.z < 0.6 and not p.data.has("ring") and G.has_mesh(p.mesh + "_grout"):
 		# Кладка: вблизи в швах виден раствор, дальше камни сходятся вплотную.
 		var over := Basis.from_scale(Vector3(1.0 + 0.016 / p.size.x, 1.0 + 0.012 / p.size.y, 1.0))
 		if m == p.mesh:
 			out.append([m + "_grout", _pack([Transform3D(at.basis * over * Basis.from_scale(Vector3(1, 1, 0.5)), at.origin)], painted, Paint.tint(p, m) if painted else Color.WHITE)])
 		else:
 			at.basis = at.basis * over
-	out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
-	if sm in ["p_curb", "p_course"]:
+	if not sm.begins_with("p_belt") and sm != "p_ring":
+		out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
+	if sm == "p_course" and lod > 1:
+		out.append(["p_course0", _pack(skin[1], painted, Paint.tint(p, "p_course0") if painted else Color.WHITE)])
+	elif sm in ["p_curb", "p_course"]:
 		for e in 2:
 			var half: Array = []
 			for n in range(e, (skin[1] as Array).size(), 2):

@@ -13,7 +13,7 @@ const AWAY := 56.0
 const DEPTH := 6.0
 
 ## Каменные дома: ширина, этажи, цвет верха, лавка внизу.
-const STONE: Array = [[6.4, 2, 0, false], [7.2, 2, 1, true], [6.4, 3, 2, false], [8.0, 2, 3, false], [7.2, 3, 0, true], [6.4, 2, 4, false], [8.0, 3, 1, false], [7.2, 2, 5, false], [6.4, 3, 3, true], [7.2, 2, 2, false]]
+const STONE: Array = [[6.4, 2, 0, false], [7.2, 2, 1, true], [6.4, 3, 2, false], [7.6, 2, 3, false], [7.2, 3, 0, true], [6.4, 2, 4, false], [7.6, 3, 1, false], [7.2, 2, 5, false], [6.4, 3, 3, true], [7.2, 2, 2, false]]
 
 var towns := {}  # деревня -> Town
 var _t := 0.0
@@ -115,6 +115,14 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 		if m == null:
 			continue
 		var tint := _dye(q[3].paint, m, d.part.mesh) if q[3].has("paint") else Color.WHITE
+		if (q[3].has("belt") or q[3].has("quoin")) and G.has_mesh("p_belt_l"):
+			# Пояс и углы дома: светлые камни, у углов за ними ещё сам столбик.
+			var skin: Array = Build.clad(q[0], xf, size, q[3])
+			for x: Transform3D in skin[1]:
+				_add(v, n, c, uv, G.mesh(skin[0] + "_l"), x, x.basis, Color.WHITE)
+			if q[3].has("belt"):
+				continue
+		size = Build.snug(q[0], size)
 		if not brickwork.is_empty() and MASONRY.has(q[0]) and _stone(v, n, c, uv, brickwork, q, tint):
 			continue
 		_add(v, n, c, uv, m, xf * Transform3D(Basis.from_scale(size if not d.part.get("real", false) else Vector3.ONE), Vector3.ZERO if not d.part.get("real", false) else Vector3(0, -size.y * 0.5, 0)), xf.basis, tint)
@@ -172,6 +180,7 @@ static func _slice(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 		v[b] = pb
 
 
+const PALE := Color("cdc4b4")  # угловые камни и пояса издали
 const MASONRY: Dictionary = {"block": "p_block_mid", "adobe": "p_adobe_mid", "brick": "p_brick_mid"}
 
 
@@ -378,7 +387,12 @@ static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
 		elif (q[3] as Dictionary).has("frame") and not bare_:
 			# Фахверк издали: одна грань наружу.
 			var k: int = q[3].frame
-			_quad(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, 0.0 if k > 0 else PI), Vector3(0, 0, k * 0.07)), (q[2] as Vector3).x, (q[2] as Vector3).y, Color(str(q[3].paint)), 0.0)
+			_quad(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, 0.0 if k > 0 else PI), Vector3(0, 0, k * (q[2] as Vector3).z * 0.5)), (q[2] as Vector3).x, (q[2] as Vector3).y, Color(str(q[3].paint)), 0.0)
+		elif (q[3] as Dictionary).has("belt") and not bare_:
+			_quad(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, 0.0 if int(q[3].belt) > 0 else PI), Vector3(0, 0, int(q[3].belt) * 0.12)), (q[2] as Vector3).x, (q[2] as Vector3).y, PALE, 0.0)
+		elif (q[3] as Dictionary).has("quoin") and not bare_:
+			for e in 2:
+				_quad(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, e * PI * 0.5), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(-0.06 if e == 0 else 0.06, 0, 0.20)), 0.52, (q[2] as Vector3).y, PALE, 0.0)
 	if key[0] == "s":
 		var p: Array = STONE[int(key.right(1))]
 		var w: float = p[0]
@@ -604,7 +618,7 @@ static func warm(us: int) -> bool:
 				_cold.append([d.part.alt, d.part.alt])
 		for b: String in Throng.BODY:
 			_cold.append(["", b])
-		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
+		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_belt", "p_quoin", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 			for e: String in ["", "0", "1", "_l", "_r"]:
 				_cold.append([k + e, k + e])
 	var until := Time.get_ticks_usec() + us
@@ -1052,6 +1066,7 @@ func _open(t: Town, i: int) -> void:
 	for q: Array in pieces(l[4]):
 		todo.append([q[0], f * (q[1] as Transform3D), q[2], q[3]])
 	t.real[i] = {"ids": [], "todo": todo, "done": false, "r": s.length() * 0.5 + 1.0}
+	t.dirty = true
 
 
 ## Цоколь: под домом и на полтора шага перед ним, так что из соседних складывается тротуар ступенями.
@@ -1309,7 +1324,8 @@ func _draw(t: Town, me: Vector3) -> void:
 			var side := (1 if float(l[0]) > me.x else 0) + (2 if float(l[2]) > me.z else 0)
 			put.call("%s#%d@%d" % [l[4], 1 if G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)] else 3, side], f)
 		if not bare(l[4]):
-			put.call("base_s" if (l[4] as String)[0] == "s" else "base_l", f * _base(l))
+			# Детали уже раскладываются: общий камень уходит под плиты террасы, иначе рябит сквозь них.
+			put.call("base_s" if (l[4] as String)[0] == "s" else "base_l", Transform3D(Basis.IDENTITY, Vector3(0, -0.06 if t.real.has(i) else 0.0, 0)) * f * _base(l))
 		if t.lit and absi(hash([t.v.id, i])) % 10 < 7:
 			put.call(l[4] + "#2", f)
 	for i: int in t.fine.keys():
