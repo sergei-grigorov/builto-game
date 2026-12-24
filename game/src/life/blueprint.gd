@@ -193,56 +193,113 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 	return out
 
 
+## Брус стоймя, держится гвоздями.
+static func _post(x: float, y0: float, y1: float, z: float, th := 0.16) -> Array:
+	return ["beam", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x, (y0 + y1) * 0.5, z)), Vector3(y1 - y0, th, th), {"nail": true}]
+
+
+## Перила от a до b: точки - где стоят столбики, поручень идёт над ними, по лестнице - с её наклоном.
+## at - места столбиков долями пути (пусто - расставить самим), ends: 1 - крайний столб в начале, 2 - в конце.
+static func rail(a: Vector3, b: Vector3, ends := 3, at: Array = []) -> Array:
+	var out := []
+	var d := b - a
+	var x := d.normalized()
+	var side := x.cross(Vector3.UP).normalized()
+	const HIGH := 0.95
+	for e in 2:
+		if ends & (e + 1):
+			var p := a if e == 0 else b
+			out.append(_post(p.x, p.y - (0.06 if d.y < 0.1 else 0.45), p.y + HIGH + 0.11, p.z, 0.13))  # у лестницы столб доходит до нижних ступеней
+	var n := maxi(1, roundi(Vector2(d.x, d.z).length() / 0.46))
+	for k: float in at if not at.is_empty() else range(1, n).map(func(i: int) -> float: return float(i) / n):
+		out.append(["stick", Transform3D(Basis(Vector3.BACK, PI * 0.5), a + d * k + Vector3(0, HIGH * 0.5 - 0.03, 0)), Vector3(HIGH + 0.04, 0.075, 0.075), {"nail": true}])
+	out.append(["stick", Transform3D(Basis(x, side.cross(x), side), (a + b) * 0.5 + Vector3(0, HIGH, 0)), Vector3(d.length() + 0.10, 0.10, 0.10), {"nail": true}])
+	return out
+
+
+## Лестница: косоуры, ступени со скруглённым краем и перила по обе стороны. foot - середина нижнего края, top - верхнего.
+## stubs - где у перил нужны крайние столбы: по одному набору на каждую сторону, см. rail. deep - сколько ступеней уходит ниже foot:
+## дом стоит на цоколе, и до земли от его пола бывает полметра.
+static func stairs(foot: Vector3, top: Vector3, wide: float, stubs: Array = [3, 3], deep := 0) -> Array:
+	var out := []
+	var d := top - foot
+	var flat := Vector3(d.x, 0, d.z)
+	var x := flat.normalized()
+	var z := x.cross(Vector3.UP).normalized()
+	var turn := atan2(-z.z, z.x)
+	var n := maxi(2, roundi(d.y / 0.27))
+	var rise := d.y / n
+	var run := flat.length() / n
+	var along := d.normalized()
+	var low := foot - d * (float(deep) / n)
+	for s: float in [-1.0, 1.0]:
+		out.append(["beam", Transform3D(Basis(along, z.cross(along), z), (low + top) * 0.5 + z * s * (wide * 0.5 - 0.13) - Vector3(0, 0.12, 0)), Vector3(low.distance_to(top), 0.20, 0.09), {"nail": true}])
+	for i in range(-deep, n):
+		out.append(_p("plank", foot + x * run * (i + 0.5) + Vector3(0, rise * (i + 1.0) - 0.025, 0), Vector3(wide, 0.07, run + 0.07), turn, 0.0, {"nail": true}))
+	var at := range(1, n - 1, 2).map(func(i: int) -> float: return (i + 0.5) / n)
+	var up := Vector3(0, rise * 0.5 + 0.01, 0)
+	for e in 2:
+		var o := z * (e * 2.0 - 1.0) * (wide * 0.5 - 0.06)
+		out.append_array(rail(foot + o + up, top + o + up, stubs[e], at))
+	return out
+
+
 ## Дом в несколько этажей: на каждом своя семья, вход с галереи вдоль фасада, туда ведёт лестница перед ней.
+## Следующая лестница стоит ровно над предыдущей, поэтому головой в неё никто не упирается.
 static func tall(mat: String, roof: String, w: float, d: float, h: float, floors: int, rich: int) -> Array:
 	var out := []
 	var step := storey(mat, h)
 	var N := {"nail": true}
-	var post := func(x: float, y0: float, y1: float, z: float) -> Array:
-		return ["beam", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x, (y0 + y1) * 0.5, z)), Vector3(y1 - y0, 0.16, 0.16), N.duplicate()]
+	const WIDE := 1.22
 	var z0 := -d * 0.5 - 0.30  # от стены начинается галерея
 	var z1 := z0 - 1.16  # её край
+	var mid := z1 - 0.04 - WIDE * 0.5  # середина лестницы
+	var far := z1 - 0.12 - WIDE  # столбы с улицы, вне ступеней
+	var top := w * 0.5 - 0.95
+	var foot := top - step * 0.98
+	var right := top + 0.80  # перила за площадкой и по торцу галереи
+	var left := -w * 0.5 - 0.02
 	for f in floors:
 		var last := f == floors - 1
 		out.append_array(_move(house(mat, roof if last else "none", w, d, h, rich), Transform3D(Basis.IDENTITY, Vector3(0, f * step, 0))))
 		if last:
 			break
 		var y := (f + 1) * step
-		var low := f * step + 0.03 if f > 0 else -0.5
-		for x: float in [-w * 0.5 + 0.30, 0.0 if w > 5.0 else w * 0.25, w * 0.5 - 0.30]:
-			out.append(post.call(x, low, y - 0.20, z1 + 0.10))
+		var base := f * step
+		var low := base + 0.03 if f > 0 else -0.5
+		for x: float in [-w * 0.5 + 0.30, 0.0 if w > 5.0 else w * 0.25, w * 0.5 - 0.02]:
+			out.append(_post(x, low, y - 0.20, z1 + 0.10))
 		# Перекрытие: балки поперёк дома, концами держат галерею.
 		for i in 5:
 			out.append(_p("beam", Vector3(-w * 0.5 + 0.30 + (w - 0.6) * i / 4.0, y - 0.10, -0.62), Vector3(d + 1.75, 0.20, 0.20), PI * 0.5, 0.0, N.duplicate()))
 		out.append(_p("beam", Vector3(0, y - 0.10, z1 + 0.10), Vector3(w + 0.1, 0.20, 0.16), 0.0, 0.0, N.duplicate()))
 		for i in 3:
 			out.append(_p("plank", Vector3(0, y + 0.03, z0 - 0.19 - i * 0.39), Vector3(w + 0.2, 0.06, 0.38), 0.0, 0.0, N.duplicate()))
-		# Лестница вдоль галереи: приходит к её краю. Этажи чередуют сторону, а низ второй стоит на своей площадке.
-		var e := 1.0 if f % 2 == 0 else -1.0
-		var run := step * 0.98
-		var top := e * (w * 0.5 - 0.95)
-		var foot := top - e * run
-		var ang := e * atan2(step, run)
-		var base := f * step
+		# Лестница вдоль галереи приходит на свою площадку. Вторая начинается с такой же, на высоте этажа.
+		var decks := [[top + 0.06, top + 0.74, y, base - 0.18 if f > 0 else -0.5]]
 		if f > 0:
-			for x: float in [foot - e * 0.85, foot + e * 0.15]:
-				for z: float in [z1 - 0.10, z1 - 1.0]:
-					out.append(post.call(x, -0.5, base - 0.03, z))
+			decks.append([foot - 0.88, foot - 0.32, base, -0.5])  # ближе к ступеням нельзя: идущий по нижней лестнице заденет балку головой
 			for i in 3:
-				out.append(_p("plank", Vector3(foot - e * 0.35, base + 0.03, z1 - 0.22 - i * 0.37), Vector3(1.3, 0.06, 0.36), 0.0, 0.0, N.duplicate()))
-		for z: float in [z1 - 0.12, z1 - 0.98]:
-			out.append(post.call(top + e * 0.10, low if f > 0 else -0.5, y - 0.14, z))
-			out.append(_p("beam", Vector3((top + foot) * 0.5, base + step * 0.5 - 0.10, z), Vector3(sqrt(run * run + step * step), 0.20, 0.08), 0.0, ang, N.duplicate()))
-		var n := roundi(step / 0.27)
-		for i in n:
-			out.append(_p("plank", Vector3(foot + e * (i + 0.5) * run / n, base + (i + 1.0) * step / n - 0.02, z1 - 0.55), Vector3(run / n + 0.06, 0.06, 1.0), 0.0, 0.0, N.duplicate()))
-		out.append(_p("plank", Vector3(top + e * 0.42, y + 0.03, z1 - 0.52), Vector3(0.86, 0.06, 1.04), 0.0, 0.0, N.duplicate()))
-		# Перила: проём оставлен там, где с лестницы шагают на галерею.
-		var a := -e * w * 0.5 + e * 0.05
-		var b := top - e * 0.05
-		for i in 4:
-			out.append(["stick", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(lerpf(a, b, i / 3.0), y + 0.53, z1 + 0.06)), Vector3(0.94, 0.09, 0.09), N.duplicate()])
-		out.append(_p("beam", Vector3((a + b) * 0.5, y + 1.02, z1 + 0.06), Vector3(absf(b - a) + 0.1, 0.09, 0.09), 0.0, 0.0, N.duplicate()))
+				out.append(_p("plank", Vector3(foot - 0.49, base + 0.03, z1 - 0.24 - i * 0.405), Vector3(1.04, 0.06, 0.395), 0.0, 0.0, N.duplicate()))
+			out.append_array(rail(Vector3(foot - 0.95, base + 0.06, z1 + 0.06), Vector3(foot - 0.95, base + 0.06, mid - WIDE * 0.5 + 0.06), 2))
+			out.append_array(rail(Vector3(foot - 0.95, base + 0.06, mid - WIDE * 0.5 + 0.06), Vector3(foot, base + 0.06, mid - WIDE * 0.5 + 0.06), 0))
+		for q: Array in decks:
+			for i in 2:
+				out.append(_post(q[i], q[3], float(q[2]) - 0.18, far))
+				out.append(_p("beam", Vector3(q[i], float(q[2]) - 0.10, (z1 + 0.10 + far) * 0.5), Vector3(z1 + 0.26 - far, 0.18, 0.14), PI * 0.5, 0.0, N.duplicate()))
+		for i in 3:
+			out.append(_p("plank", Vector3(top + 0.145 + i * 0.29, y + 0.03, mid), Vector3(WIDE + 0.02, 0.06, 0.285), PI * 0.5, 0.0, N.duplicate()))
+		out.append_array(stairs(Vector3(foot, base, mid), Vector3(top, y, mid), WIDE, [1, 1], 2 if f == 0 else 0))
+		# Перила: проём оставлен там, где с площадки шагают на галерею, а этажом выше - ещё и там, где с неё сходят на лестницу.
+		var edge := y + 0.06
+		out.append_array(rail(Vector3(top, edge, mid - WIDE * 0.5 + 0.06), Vector3(right, edge, mid - WIDE * 0.5 + 0.06)))
+		out.append_array(rail(Vector3(right, edge, mid - WIDE * 0.5 + 0.06), Vector3(right, edge, z0 + 0.06), 2))
+		out.append_array(rail(Vector3(left, edge, z1 + 0.06), Vector3(left, edge, z0 + 0.06)))
+		if f < floors - 2:
+			out.append_array(rail(Vector3(left, edge, z1 + 0.06), Vector3(foot - 0.95, edge, z1 + 0.06), 2))
+			out.append_array(rail(Vector3(foot - 0.04, edge, z1 + 0.06), Vector3(top - 0.05, edge, z1 + 0.06)))
+		else:
+			out.append_array(rail(Vector3(left, edge, z1 + 0.06), Vector3(top - 0.05, edge, z1 + 0.06), 2))
 	return out
 
 
@@ -300,16 +357,19 @@ static func pub(mat: String, roof: String) -> Array:
 		out.append(_p("candle", c + Vector3(0.05, 0.76 + 0.065, 0.02), Vector3(0.08, 0.13, 0.08), 0.0, 0.0, {"on": true}))
 		for s: float in [-1.0, 1.0]:
 			out.append(_p("bench", c + Vector3(0, 0.23, s * 0.74), Vector3(1.4, 0.46, 0.34)))
-	# Стойка: доски стоймя и столешница.
+	# Стойка: каркас из бруса и досок, поверх него - пухлая облицовка и всё, что на ней стоит (Build.clad, "bar").
 	for x: float in [0.75, 2.0, 3.25]:
 		out.append(["beam", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(x, 0.56, 1.1)), Vector3(1.0, 0.12, 0.12), {}])
 	for i in 2:
 		out.append(["plank", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(2.0, 0.31 + i * 0.49, 1.01)), Vector3(2.7, 0.05, 0.5), {}])
-	out.append(_p("plank", Vector3(2.0, 1.09, 1.08), Vector3(2.86, 0.07, 0.56)))
+	out.append(_p("plank", Vector3(2.0, 1.09, 1.08), Vector3(2.86, 0.07, 0.56), 0.0, 0.0, {"bar": 0}))
+	out.append(_p("candle", Vector3(3.27, 1.165 + 0.065, 1.16), Vector3(0.08, 0.13, 0.08), 0.0, 0.0, {"on": true}))
 	for i in 4:
 		out.append(_p("barrel", Vector3(3.1 - i * 0.72, 0.51, 2.32), Vector3(0.66, 0.9, 0.66), i * 0.8))
 	for x: float in [2.74, 2.02]:
 		out.append(_p("barrel", Vector3(x, 1.41, 2.32), Vector3(0.66, 0.9, 0.66), x))
+	# За стойкой на стене полка с бутылками и кружками.
+	out.append(_p("plank", Vector3(2.35, 2.11, 2.58), Vector3(2.0, 0.05, 0.27), 0.0, 0.0, {"bar": 1, "nail": true}))
 	out.append(_p("lantern_wall", Vector3(0.4, 1.95, 2.9 - 0.29), Vector3(0.14, 0.4, 0.26), 0.0, 0.0, {"on": true}))
 	# Люстра: колесо со свечами на двух верёвках под матицей.
 	out.append(_p("beam", Vector3(-0.35, h - 0.12, 0), Vector3(5.6, 0.2, 0.2), PI * 0.5))
@@ -463,7 +523,8 @@ static func stilt(w: float, d: float) -> Array:
 	var h := house("bamboo", "thatch", w, d, 2.21, 0)
 	_move(h, Transform3D(Basis.IDENTITY, Vector3(0, base + 0.14, 0)))
 	out.append_array(h)
-	out.append(_p("plank", Vector3(-0.05, base * 0.5 + 0.05, -d * 0.5 - 0.95), Vector3(2.1, 0.08, 0.7), PI * 0.5, 0.72))
+	# Лестница к двери: нижняя ступень уходит в землю - участок бывает и покатый.
+	out.append_array(stairs(Vector3(-0.05, -0.32, -d * 0.5 - 2.10), Vector3(-0.05, base + 0.16, -d * 0.5 - 0.20), 1.06))
 	return out
 
 
@@ -543,7 +604,13 @@ static func tower() -> Array:
 		for z: float in [-1.0, 1.0]:
 			out.append(_p("beam", Vector3(0, y, z), Vector3(2.4, 0.15, 0.15)))
 			out.append(_p("beam", Vector3(z, y + 0.15, 0), Vector3(2.4, 0.15, 0.15), PI * 0.5))
-	out.append(_p("plank", Vector3(0, 3.76, 0), Vector3(2.5, 0.08, 2.5)))
+	for i in 5:
+		out.append(_p("plank", Vector3(0, 3.76, -1.0 + i * 0.5), Vector3(2.5, 0.08, 0.485)))
+	# Перила между угловыми брёвнами, со стороны лестницы - лаз посередине.
+	for s: float in [-1.0, 1.0]:
+		out.append_array(rail(Vector3(s, 3.80, -1.0), Vector3(s, 3.80, 1.0), 0))
+		out.append_array(rail(Vector3(s, 3.80, -1.0), Vector3(s * 0.36, 3.80, -1.0), 2))
+	out.append_array(rail(Vector3(-1.0, 3.80, 1.0), Vector3(1.0, 3.80, 1.0), 0))
 	out.append_array(_move([_p("thatch", Vector3(0, 5.4, 0), Vector3(3.0, 0.14, 3.0))], Transform3D.IDENTITY))
 	for i in 4:
 		out.append(_p("ladder", Vector3(0, 0.5 + i, -1.22), Vector3(0.56, 1.0, 0.08)))

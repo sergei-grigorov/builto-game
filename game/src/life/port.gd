@@ -141,6 +141,7 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false)
 				out.append_array(timbers(w, d, y, H))
 			for k in 3:
 				out.append(_p("ladder", Vector3(w * 0.5 - T - 0.5, y - H + 0.5 + k * 0.98, d * 0.5 - T - 0.1), Vector3(0.56, 1.0, 0.08)))
+			out.append_array(Blueprint.rail(Vector3(w * 0.5 - T - 1.04, y + 0.07, d * 0.5 - T - 1.17), Vector3(w * 0.5 - T - 0.08, y + 0.07, d * 0.5 - T - 1.17), 1))
 	var top := floors * H
 	out.append_array(gable(w, d, top, w * 0.36, "plaster", paint))
 	out.append(_p("ashlar", Vector3(w * 0.27, top + w * 0.36 * 0.75, d * 0.2), Vector3(0.6, 1.7, 0.6)))

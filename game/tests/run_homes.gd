@@ -36,6 +36,9 @@ func run(t: Node, seed_v: int) -> void:
 		var yaw := atan2(at.x - v.p.x, at.z - v.p.z)
 		var out := Basis(Vector3.UP, yaw) * Vector3(4.5, 5.0, -11.0)
 		await Y._look(t, at + Vector3(0, 2.6, 0), out, "ho_" + k)
+		if k in ["tall", "tower3"]:
+			var up: float = await climb(t, Transform3D(Basis(Vector3.UP, yaw), at), 6.0, 4.6, Blueprint.storey(F._mat(v, k), F._tall(v, k)), 3 if k == "tower3" else 2)
+			t.ok(up > 0.9, "%s: по лестницам поднялся на %.0f%% высоты" % [k, up * 100.0])
 	# Порт у прибрежной деревни.
 	var w: Dictionary = {}
 	for q in F.around(v.p, 4):
@@ -62,6 +65,37 @@ func run(t: Node, seed_v: int) -> void:
 	var c := G.vec(w.site)
 	await Y._look(t, c + Vector3(cos(s[2]), 0, sin(s[2])) * 5.0, Vector3(cos(s[2]), 0.45, sin(s[2])) * 20.0, "ho_port")
 	print("    жильё: ", F.dwellings(v).size(), " мест")
+
+
+## Пройти ногами с земли на верхнюю галерею: перила не мешают и вторая лестница не бьёт по голове. Доля пройденной высоты.
+static func climb(t: Node, f: Transform3D, w: float, d: float, step: float, floors: int) -> float:
+	var P := G.player
+	var z1 := -d * 0.5 - 1.46
+	var mid := z1 - 0.65
+	var top := w * 0.5 - 0.95
+	var foot := top - step * 0.98
+	var way: Array[Vector2] = [Vector2(foot - 0.7, mid)]
+	for i in floors - 1:
+		if i > 0:
+			way.append_array([Vector2(top + 0.35, z1 + 0.6), Vector2(foot - 0.5, z1 + 0.6), Vector2(foot - 0.5, mid)])
+		way.append(Vector2(top + 0.35, mid))
+	way.append(Vector2(top + 0.35, z1 + 0.6))
+	var a := f * Vector3(foot - 2.2, 0, mid)
+	await t.put(Vector3(a.x, G.world.top(a.x, a.z) + 0.3, a.z))
+	P.set_physics_process(true)
+	var low := P.global_position.y
+	for q in way:
+		var to := f * Vector3(q.x, 0, q.y)
+		for i in 160:
+			var go := G.flat(to - P.global_position)
+			if go.length() < 0.22:
+				break
+			P.yaw = atan2(-go.x, -go.y)
+			P.stick = Vector2(0, -0.6)
+			await t.sec(0.1)
+	P.stick = Vector2.ZERO
+	await t.sec(0.3)
+	return (P.global_position.y - low) / ((floors - 1) * step)
 
 
 func _start(F: Node, v: Dictionary, k: String) -> void:
