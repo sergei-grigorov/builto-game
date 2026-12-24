@@ -648,7 +648,7 @@ func _finish(j: Dictionary) -> void:
 		for n: Variant in j.nodes:
 			if is_instance_valid(n):
 				(n as Node3D).visible = true
-	elif j.get("now", true) or r.get("solo", false):
+	elif j.get("now", true) or r.get("solo", false) and _towns_only(r):
 		_veil(j.k, true)
 	else:
 		_veil(j.k, false)
@@ -675,6 +675,15 @@ func _veil(k: Vector3i, on: bool) -> void:
 			p.node.visible = on
 
 
+## На участке только детали домов города. Склад или мостки по соседству моделью не подменены: им соседей ждать надо,
+## иначе на набережной сперва появлялась одна стена склада.
+func _towns_only(r: Dictionary) -> bool:
+	for id: int in r.ids:
+		if not (parts[id] as Piece).data.has("lot"):
+			return false
+	return true
+
+
 ## Дом часто стоит на двух-трёх участках: ещё не виденные соседи показываются вместе, когда готовы все.
 ## Дома города ждать соседей не должны: до готовности там стоит модель (solo).
 func _reveal(k: Vector3i) -> void:
@@ -696,7 +705,7 @@ func _reveal(k: Vector3i) -> void:
 						continue
 					been[q] = true
 					var r: Dictionary = _regions[q]
-					if not r.live or r.get("seen", false) or r.ids.is_empty() or r.get("solo", false):
+					if not r.live or r.get("seen", false) or r.ids.is_empty() or r.get("solo", false) and _towns_only(r):
 						continue
 					if not r.get("ready", false):
 						if patient:
