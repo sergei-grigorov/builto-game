@@ -6,7 +6,7 @@ class_name Ruins
 
 const SITE := 8
 const RATE := 0.05  # какую долю домов большого города перекладывают в камень за сутки
-const LOOSE: Array[String] = ["window", "door", "shutter", "lantern_wall", "lantern_post", "candle", "lamp", "cloth", "sailcloth", "rug", "chair", "table", "shelf", "barrel", "sign", "bed", "hammock", "chest", "stove", "bowl"]
+const LOOSE: Array[String] = ["window", "door", "shutter", "lantern_wall", "lantern_post", "candle", "lamp", "lamp_street", "lamp_tin", "lamp_deck", "lamp_anchor", "lamp_dish", "candlestick", "sconce", "chandelier_wheel", "brazier", "cloth", "sailcloth", "rug", "chair", "table", "shelf", "barrel", "sign", "bed", "hammock", "chest", "stove", "bowl"]
 const COVER: Array[String] = ["thatch", "shingle", "tiles", "sheet", "bough", "bough_fir", "hide"]
 const STONY: Array[String] = ["ashlar", "plaster", "brick", "block", "adobe"]
 

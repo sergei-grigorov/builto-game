@@ -224,6 +224,7 @@ static func parts(name: String, stage := 3) -> Array:
 		_colors(out, s, c)
 	else:
 		_small(out, s)
+	Lamps.fit_out(out, s, c, top_deck)
 	return out
 
 
@@ -432,10 +433,15 @@ static func _cabin(out: Array, s: Yard.Ship, y: float, tall: float, best: bool) 
 	put.call("bed", 2.3, 0.0, 0.62 - half, PI * 0.5)
 	put.call("chest", 1.2, 0.0, half - 0.45, PI)
 	put.call("barrel", 3.3, 0.0, half - 0.45, 0.0)
-	put.call("lamp", 2.0, 0.76, 0.46, 0.4)
+	put.call("candlestick", 2.0, 0.76, 0.46, 0.4)
 	out.append(_piece("plank", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(at + 2.0, o + 0.76, 0)), Vector3(1.0, 0.3, 0.6), {"form": "chart", "keel": s.rid}))
+	# Над столом - лампа в кольце, что не кренится с судном, на косяках окна - свечи.
+	var lights := [Lamps.seat("lamp_cabin", "hang", Vector3(at + 2.0, o + tall, 0), Vector3.LEFT, 0.12)]
 	for e: float in [-1.0, 1.0]:
-		put.call("lantern_wall", 0.14, 1.25, (w + 0.02) * e, PI * 0.5)
+		lights.append(Lamps.seat("sconce", "wall", Vector3((back.call(1.35) as float) + 0.10, o + 1.35, w * e), Vector3.RIGHT))
+	for q: Array in lights:
+		(q[3] as Dictionary).merge({"on": false, "watch": true, "firm": true, "inner": true})
+		out.append(_piece(q[0], q[1], q[2], q[3]))
 
 
 ## Перила по верху юта и бака: с бортов, поперёк уступа и по дуге передней стены.

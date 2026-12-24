@@ -871,7 +871,7 @@ func lay_house() -> String:
 	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, s.y + 0.16, c.z))
 	var queue := []
 	for q: Array in list:
-		if q[0] in ["chest", "bed", "table", "chair", "shelf", "barrel", "rug", "candle", "lamp", "lantern_wall", "bedroll"]:
+		if q[0] in ["chest", "bed", "table", "chair", "shelf", "barrel", "rug", "candle", "candlestick", "lamp", "lamp_tin", "sconce", "lantern_wall", "bedroll"]:
 			continue  # обстановку хозяин ставит сам
 		q[1] = t * (q[1] as Transform3D)
 		queue.append(q)

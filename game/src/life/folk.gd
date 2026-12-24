@@ -14,7 +14,7 @@ const STYLE: Dictionary = {
 	"stilt": {"wall": "bamboo", "roof": "thatch", "cloth": [Color("d9653a"), Color("3f8a6a"), Color("e2c15a"), Color("8a3a5a"), Color("4a6a9a")], "skin": Color(0.80, 0.63, 0.48), "crop": ["rice", "tea", "corn"], "sell": ["bamboo", "rice", "tea", "banana", "fish_smoked", "medicine"], "buy": ["ingot_iron", "salt", "glass"], "pet": "chicken"},
 	"tent": {"wall": "tent", "roof": "", "cloth": [Color("8a6a4c"), Color("c9b08a"), Color("6a5444"), Color("a4553a"), Color("d8d0c0")], "skin": Color(0.90, 0.76, 0.64), "crop": ["cabbage"], "sell": ["hide", "coat_fur", "meat_smoked", "bone", "fat", "hat_fur"], "buy": ["firewood", "grain", "tea"], "pet": "dog"},
 }
-const PRICE: Dictionary = {"shell": 1, "beads": 12, "log": 4, "plank": 1, "hide": 5, "leather": 9, "honey": 8, "bread": 5, "rope": 2, "salt": 4, "glass": 7, "block": 2, "coal": 3, "ore_iron": 6, "ore_copper": 4, "ore_tin": 5, "ore_gold": 22, "cheese": 9, "wool": 4, "mortar": 2, "cloth": 9, "adobe": 1, "brick": 1, "cotton": 3, "melon": 5, "sand": 1, "pot": 4, "bamboo": 1, "rice": 2, "tea": 4, "banana": 2, "medicine": 30, "coat_fur": 60, "hat_fur": 18, "bone": 2, "fat": 3, "firewood": 1, "grain": 1, "ingot_iron": 14, "ingot_copper": 9, "ingot_bronze": 13, "ingot_tin": 9, "ingot_steel": 34, "ingot_gold": 60, "crystal": 18, "map": 15, "book": 14, "lantern": 34, "musket": 190, "gunpowder": 5, "bullet": 1, "arrow": 1, "bow": 20, "compass": 40, "spyglass": 60, "saddle": 48, "nails": 1, "stick": 0, "stone": 0, "dirt": 0, "fiber": 0, "gravel": 0, "clay": 1, "feather": 1, "meat": 4, "meat_cooked": 6, "meat_smoked": 6, "fish_smoked": 6, "bucket_water": 3, "window": 20, "door": 9, "brick_raw": 0, "berries": 1, "coin": 1}
+const PRICE: Dictionary = {"candle": 2, "lamp": 5, "lamp_dish": 3, "candlestick": 12, "candelabra": 30, "sconce": 18, "lantern_wall": 36, "lantern_post": 38, "lamp_tin": 20, "lamp_deck": 22, "lamp_anchor": 44, "lamp_cabin": 50, "lamp_stern": 110, "lamp_street": 50, "chandelier_wheel": 40, "chandelier": 90, "brazier": 36, "pumpkin_lamp": 6, "chain": 8, "shell": 1, "beads": 12, "log": 4, "plank": 1, "hide": 5, "leather": 9, "honey": 8, "bread": 5, "rope": 2, "salt": 4, "glass": 7, "block": 2, "coal": 3, "ore_iron": 6, "ore_copper": 4, "ore_tin": 5, "ore_gold": 22, "cheese": 9, "wool": 4, "mortar": 2, "cloth": 9, "adobe": 1, "brick": 1, "cotton": 3, "melon": 5, "sand": 1, "pot": 4, "bamboo": 1, "rice": 2, "tea": 4, "banana": 2, "medicine": 30, "coat_fur": 60, "hat_fur": 18, "bone": 2, "fat": 3, "firewood": 1, "grain": 1, "ingot_iron": 14, "ingot_copper": 9, "ingot_bronze": 13, "ingot_tin": 9, "ingot_steel": 34, "ingot_gold": 60, "crystal": 18, "map": 15, "book": 14, "lantern": 34, "musket": 190, "gunpowder": 5, "bullet": 1, "arrow": 1, "bow": 20, "compass": 40, "spyglass": 60, "saddle": 48, "nails": 1, "stick": 0, "stone": 0, "dirt": 0, "fiber": 0, "gravel": 0, "clay": 1, "feather": 1, "meat": 4, "meat_cooked": 6, "meat_smoked": 6, "fish_smoked": 6, "bucket_water": 3, "window": 20, "door": 9, "brick_raw": 0, "berries": 1, "coin": 1}
 static var KNOW: Dictionary = Lang.deep({"brick": "обжигать кирпич", "glass": "делать окна со стеклом", "iron": "плавить железо", "ship": "строить корабли", "tiles": "крыть черепицей", "lamp": "делать фонари"})
 
 var villages: Dictionary = {}  # "x,z" -> данные
@@ -1762,8 +1762,14 @@ func _restock(v: Dictionary) -> void:
 		s["ingot_" + metal] = 1 + G.rng.randi() % 3
 	if tier(v) > 2 and v.done.has("smith"):
 		s["nails"] = 12
+	for id: String in ["candle", "lamp_dish", "candlestick"]:
+		if G.rng.randf() < 0.5:
+			s[id] = 1 + G.rng.randi() % 4
 	if v.knows.has("lamp"):
 		s["lantern"] = 1
+		for id: String in ["lamp_tin", "lamp_deck", "lamp_anchor", "lamp_cabin", "sconce", "candelabra", "chandelier_wheel", "lamp_street", "lamp_stern", "chandelier", "brazier"]:
+			if G.rng.randf() < 0.3:
+				s[id] = 1 + G.rng.randi() % 2
 	if v.knows.has("glass"):
 		s["window"] = 2
 	s.erase("seeds")
@@ -1832,7 +1838,7 @@ static func lesson(id: String) -> String:
 		return "ship"
 	if id in ["tiles", "tile"]:
 		return "tiles"
-	if id in ["lantern", "lantern_wall", "lantern_post"]:
+	if Lamps.has(id) and not id in ["candle", "lamp", "lamp_dish", "pumpkin_lamp"]:
 		return "lamp"
 	return ""
 

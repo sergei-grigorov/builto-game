@@ -11,7 +11,7 @@ static var WHY: Dictionary = Lang.deep({"trade": "торговля ушла в �
 ## Что из построек новосёлы ставят заново целиком. Остальное чинят: возвращают на место то, что отвалилось.
 const REDO: Array[String] = ["house", "rich", "hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "craft", "smith", "tower", "barn", "store", "market"]
 const KEEP: Array[String] = ["fire", "pier", "port", "wharf", "field", "well", "pen", "wall", "ring", "mend", "annex", "loft", "rebuild"]
-const TRIM: Array[String] = ["window", "door", "shutter", "lantern_wall", "lantern_post", "candle", "lamp", "cloth", "chair", "sign"]
+const TRIM: Array[String] = ["window", "door", "shutter", "lantern_wall", "lantern_post", "candle", "lamp", "lamp_street", "lamp_tin", "lamp_deck", "lamp_anchor", "lamp_dish", "candlestick", "sconce", "chandelier_wheel", "brazier", "cloth", "chair", "sign"]
 const ROOF: Array[String] = ["thatch", "shingle", "tiles", "sheet", "bough", "bough_fir"]
 
 static var _work: Dictionary = {}  # деревня -> очередь ветшания: что отвалится следующим

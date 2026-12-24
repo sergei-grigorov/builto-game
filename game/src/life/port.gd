@@ -145,7 +145,10 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false)
 	var top := floors * H
 	out.append_array(gable(w, d, top, w * 0.36, "plaster", paint))
 	out.append(_p("ashlar", Vector3(w * 0.27, top + w * 0.36 * 0.75, d * 0.2), Vector3(0.6, 1.7, 0.6)))
-	out.append(_p("lantern_wall", Vector3(-0.85, 2.3, -d * 0.5 - 0.13), Vector3(0.14, 0.4, 0.26), 0.0, {"on": true}))
+	if shop:
+		out.append(Lamps.seat("lamp_anchor", "hook", Vector3(-0.85, 2.42, -d * 0.5), Vector3.FORWARD, 0.0, {"on": true, "watch": true}))
+	else:
+		out.append(_p("lantern_wall", Vector3(-0.85, 2.3, -d * 0.5 - 0.13), Vector3(0.14, 0.4, 0.26), 0.0, {"on": true, "watch": true}))
 	if shop:
 		# Навес над прилавком.
 		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.34), Vector3(w * 0.3, 2.35, -d * 0.5 - 0.62)), Vector3(1.9, 0.05, 1.3), {"paint": "c94f3a", "awn": 0}])
@@ -294,7 +297,7 @@ static func beacon() -> Array:
 		out.append(_up("beam", Vector3(cos(a) * 1.75, y + 0.25, sin(a) * 1.75), 0.9, 0.07, {"paint": "3e3a44"}))
 		var b := a + PI / N
 		out.append(_p("beam", Vector3(cos(b) * 1.75 * cos(PI / N), y + 1.12, sin(b) * 1.75 * cos(PI / N)), Vector3(3.5 * sin(PI / N) + 0.06, 0.07, 0.07), PI * 0.5 - b, {"paint": "3e3a44"}))
-	out.append(_p("lantern_post", Vector3(0, y + 0.25 + 0.9, 0), Vector3(0.14, 1.8, 0.14), 0.0, {"on": true}))
+	out.append(Lamps.seat("brazier", "stand", Vector3(0, y + 0.25, 0), Vector3.FORWARD, 0.0, {"on": true, "watch": true}))
 	out.append(_p("ashlar", Vector3(0, y + 2.02, 0), Vector3(2.5, 0.16, 2.5), PI * 0.125))
 	out.append_array(_spire(Vector3(0, y + 2.1, 0), 2.7, 1.4))
 	return out
@@ -604,7 +607,7 @@ static func _deck(f: Transform3D, l: float, ends: Array) -> Array:
 		if i % 2 == 0:
 			out.append(_up("log", Vector3(x + BAY * 0.5, 0.0, 0.55), 0.62, 0.26, {"nail": true}))
 		if i % 3 == 1:
-			out.append(_p("lantern_post", Vector3(x, 1.05, 1.5), Vector3(0.14, 2.1, 0.14), 0.0, {"on": true}))
+			out.append(Lamps.seat("lamp_street", "stand", Vector3(x, 0.0, 1.5), Vector3.FORWARD, 0.0, {"on": true, "watch": true}))
 		var h := maxf(_ground(f, x, DEEP + 0.9), maxf(_ground(f, x - 1.5, DEEP + 0.9), _ground(f, x + 1.5, DEEP + 0.9)))
 		if h > 0.6:
 			h = minf(h + 0.35, 5.0)

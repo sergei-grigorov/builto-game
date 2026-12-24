@@ -189,7 +189,11 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 			out.append(ridge)
 	out.append_array(interior(w, d, rich, float(q[1])))
 	if rich > 0:
-		out.append(_p("lantern_wall", Vector3(-0.95, 1.95, -d * 0.5 - float(q[1]) * 0.5 - 0.12), Vector3(0.14, 0.4, 0.26), 0.0, 0.0, {"on": true}))
+		# У сруба над крыльцом жестяной фонарь на крюке, у каменного дома - кованый на стене.
+		if float(q[2]) <= 0.0:
+			out.append(Lamps.seat("lamp_tin", "hook", Vector3(-0.95, 2.12, -d * 0.5 - float(q[1]) * 0.5), Vector3.FORWARD, 0.0, {"on": true}))
+		else:
+			out.append(_p("lantern_wall", Vector3(-0.95, 1.95, -d * 0.5 - float(q[1]) * 0.5 - 0.12), Vector3(0.14, 0.4, 0.26), 0.0, 0.0, {"on": true}))
 	return out
 
 
@@ -319,7 +323,7 @@ static func barrack(mat: String, roof: String, rooms: int) -> Array:
 
 ## Сарай: сруб без окон, внутри бочки, ящики и дрова.
 static func barn(mat: String, roof: String) -> Array:
-	var out := house(mat, roof, 4.0, 3.6, 2.4, 0).filter(func(q: Array) -> bool: return not q[0] in ["bed", "table", "chair", "candle", "rug", "shelf", "chest", "shutter", "window"])
+	var out := house(mat, roof, 4.0, 3.6, 2.4, 0).filter(func(q: Array) -> bool: return not q[0] in ["bed", "table", "chair", "candle", "candlestick", "sconce", "rug", "shelf", "chest", "shutter", "window"])
 	for i in 3:
 		out.append(_p("barrel", Vector3(1.35 - i * 0.75, 0.51, 1.25), Vector3(0.66, 0.9, 0.66), i * 0.8))
 	out.append(_p("chest", Vector3(1.3, 0.39, 0.1), Vector3(0.92, 0.66, 0.54), PI * 0.5))
@@ -331,7 +335,7 @@ const TALLER: Dictionary = {"log": 2.72, "block": 2.88, "adobe": 2.8, "brick": 2
 
 ## Стены и крыша без жилой обстановки.
 static func _shell(mat: String, roof: String, w: float, d: float, h: float, rich: int) -> Array:
-	return house(mat, roof, w, d, h, rich).filter(func(q: Array) -> bool: return not q[0] in ["bed", "bedroll", "table", "chair", "candle", "rug", "shelf", "chest", "barrel"])
+	return house(mat, roof, w, d, h, rich).filter(func(q: Array) -> bool: return not q[0] in ["bed", "bedroll", "table", "chair", "candle", "candlestick", "sconce", "rug", "shelf", "chest", "barrel"])
 
 
 ## Вывеска над дверью: доска, на ней рисунок из дощечек [x, y, ширина, высота, краска].
@@ -354,7 +358,7 @@ static func pub(mat: String, roof: String) -> Array:
 	out.append_array(_sign(-3.14, "6e3b2a", [[-0.03, -0.03, 0.24, 0.28, "e0a83c"], [-0.03, 0.13, 0.28, 0.08, "f6efdc"], [0.14, -0.03, 0.06, 0.16, "e0a83c"]]))
 	for c in TABLES:
 		out.append(_p("table", c + Vector3(0, 0.38, 0), Vector3(1.3, 0.76, 0.8)))
-		out.append(_p("candle", c + Vector3(0.05, 0.76 + 0.065, 0.02), Vector3(0.08, 0.13, 0.08), 0.0, 0.0, {"on": true}))
+		out.append(Lamps.seat("candlestick" if c.x < 0.0 else "lamp_dish", "stand", c + Vector3(0.05, 0.76, 0.02), Vector3.FORWARD, 0.0, {"on": true}))
 		for s: float in [-1.0, 1.0]:
 			out.append(_p("bench", c + Vector3(0, 0.23, s * 0.74), Vector3(1.4, 0.46, 0.34)))
 	# Стойка: каркас из бруса и досок, поверх него - пухлая облицовка и всё, что на ней стоит (Build.clad, "bar").
@@ -371,14 +375,13 @@ static func pub(mat: String, roof: String) -> Array:
 	# За стойкой на стене полка с бутылками и кружками.
 	out.append(_p("plank", Vector3(2.35, 2.11, 2.58), Vector3(2.0, 0.05, 0.27), 0.0, 0.0, {"bar": 1, "nail": true}))
 	out.append(_p("lantern_wall", Vector3(0.4, 1.95, 2.9 - 0.29), Vector3(0.14, 0.4, 0.26), 0.0, 0.0, {"on": true}))
-	# Люстра: колесо со свечами на двух верёвках под матицей.
+	# По стенам между окнами - парные свечи.
+	var face := 3.8 - float((S.get(mat, S.log) as Array)[1]) * 0.5
+	for q: Array in [[-face, -1.35], [-face, 1.45], [face, -1.35]]:
+		out.append(Lamps.seat("sconce", "wall", Vector3(q[0], 1.72, q[1]), Vector3(-signf(q[0]), 0, 0), 0.0, {"on": true}))
+	# Люстра-колесо на цепи под матицей.
 	out.append(_p("beam", Vector3(-0.35, h - 0.12, 0), Vector3(5.6, 0.2, 0.2), PI * 0.5))
-	for s: float in [-1.0, 1.0]:
-		out.append(["beam", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(-0.35, h - 0.40, -0.3 + s * 0.30)), Vector3(0.52, 0.05, 0.05), {"paint": "c9ab74"}])
-	out.append(["wheel", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.35, h - 0.66, -0.3)), Vector3(0.94, 0.94, 0.14), {}])
-	for i in 4:
-		var a := i * PI * 0.5 + PI * 0.25
-		out.append(_p("candle", Vector3(-0.35 + cos(a) * 0.38, h - 0.66 + 0.07 + 0.065, -0.3 + sin(a) * 0.38), Vector3(0.08, 0.13, 0.08), 0.0, 0.0, {"on": true}))
+	out.append(Lamps.seat("chandelier_wheel", "hang", Vector3(-0.35, h - 0.22, -0.3), Vector3.FORWARD, 0.06, {"on": true}))
 	out.append(_p("bench", Vector3(-2.4, 0.23, -3.42), Vector3(1.4, 0.46, 0.34)))
 	out.append(_p("barrel", Vector3(2.5, 0.45, -3.42), Vector3(0.66, 0.9, 0.66), 0.4))
 	return out
@@ -394,7 +397,7 @@ static func sober(mat: String, roof: String) -> Array:
 		out.append(_p("bedroll", c + Vector3(0, 0.17, 0), Vector3(0.8, 0.14, 1.8)))
 	out.append(_p("barrel", Vector3(-1.95, 0.51, -1.45), Vector3(0.66, 0.9, 0.66), 0.5))
 	out.append(_p("table", Vector3(1.75, 0.44, -1.3), Vector3(1.0, 0.76, 0.7)))
-	out.append(_p("candle", Vector3(1.9, 0.88, -1.3), Vector3(0.08, 0.13, 0.08), 0.0, 0.0, {"on": true}))
+	out.append(Lamps.seat("lamp_dish", "stand", Vector3(1.9, 0.82, -1.3), Vector3.FORWARD, 0.0, {"on": true}))
 	return out
 
 
@@ -455,7 +458,7 @@ static func interior(w: float, d: float, rich: int, th := 0.32) -> Array:
 	out.append(_p("barrel", Vector3(-x + 0.58, f + 0.45, -z + 0.56), Vector3(0.66, 0.9, 0.66), 0.4))
 	out.append(_p("shelf", Vector3(0.12, 1.45, z - th * 0.5 - 0.15), Vector3(1.2, 0.8, 0.28), PI))
 	out.append(_p("table", Vector3(x - 0.72, f + 0.38, -0.62), Vector3(1.3, 0.76, 0.8), PI * 0.5))
-	out.append(_p("candle", Vector3(x - 0.78, f + 0.76 + 0.065, -0.50), Vector3(0.08, 0.13, 0.08), 0.0, 0.0, {"on": true}))
+	out.append(Lamps.seat("candlestick" if rich > 0 else "candle", "stand", Vector3(x - 0.78, f + 0.76, -0.50), Vector3.FORWARD, 0.0, {"on": true}))
 	out.append(_p("chair", Vector3(x - 1.42, f + 0.45, -0.62), Vector3(0.44, 0.9, 0.46), PI * 0.5))
 	out.append(_p("rug", Vector3(-0.15, f + 0.015, 0.15), Vector3(1.62, 0.03, 1.0)))
 	if rich > 0:
@@ -556,6 +559,7 @@ static func well() -> Array:
 	for s: float in [-1.0, 1.0]:
 		out.append([ "shingle", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3(0, 0, 1), s * 0.55), Vector3(0, 1.96, s * 0.42)), Vector3(1.1, 0.08, 2.7), {}])
 	out.append(_p("wellhead", Vector3(0, 1.42, 0), Vector3(2.2, 0.26, 0.26)))
+	out.append(Lamps.seat("lamp_deck", "hook", Vector3(-1.18, 1.62, -0.07), Vector3.FORWARD, 0.0, {"on": true, "watch": true}))
 	return out
 
 
@@ -614,7 +618,7 @@ static func tower() -> Array:
 	out.append_array(_move([_p("thatch", Vector3(0, 5.4, 0), Vector3(3.0, 0.14, 3.0))], Transform3D.IDENTITY))
 	for i in 4:
 		out.append(_p("ladder", Vector3(0, 0.5 + i, -1.22), Vector3(0.56, 1.0, 0.08)))
-	out.append(_p("lantern_post", Vector3(0.7, 4.85, 0.7), Vector3(0.14, 2.1, 0.14), 0.0, 0.0, {"on": true}))
+	out.append(Lamps.seat("lamp_deck", "hang", Vector3(0, 5.33, 0), Vector3.FORWARD, 0.35, {"on": true, "watch": true}))
 	return out
 
 
@@ -676,7 +680,7 @@ static func port(edge: Array, side: float, mat := "plank") -> Array:
 
 ## Каменный склад у порта.
 static func store() -> Array:
-	var out := house("block", "tiles", 6.0, 4.4, 2.52, 0).filter(func(q: Array) -> bool: return not q[0] in ["bed", "table", "chair", "candle", "rug", "shelf", "chest"])
+	var out := house("block", "tiles", 6.0, 4.4, 2.52, 0).filter(func(q: Array) -> bool: return not q[0] in ["bed", "table", "chair", "candle", "candlestick", "sconce", "rug", "shelf", "chest"])
 	for i in 6:
 		out.append(_p("barrel", Vector3(2.3 - (i % 5) * 0.8, 0.51, 1.55 if i < 5 else 0.7), Vector3(0.66, 0.9, 0.66), i * 0.8))
 	return out
