@@ -323,6 +323,8 @@ static func _builds() -> void:
 		_add("figure_" + str(q[0]), q[1], 12.0, "build", {"st": 1, "part": {"stuff": "wood", "size": Vector3(0.9, 1.2, 0.4), "mesh": "p_beam", "ship": true}})
 	_add("pallet", "Палета", 16.0, "build", {"st": 2})
 	_add("bale", "Тюк", 2.0, "build", {"st": 3})
+	for q: Array in [["galley_stone", "Камбуз из камня", 34.0, "stone"], ["galley_clay", "Камбуз из глины", 28.0, "stone"], ["galley_iron", "Железный камбуз", 30.0, "metal"]]:
+		_add(q[0], q[1], q[2], "home", {"st": 1, "part": {"stuff": q[3], "size": Galley.SIZE, "mesh": "p_plank", "ship": true}})
 	_add("hatchnet", "Сетка на люк", 24.0, "build", {"st": 1, "part": {"stuff": "cloth", "size": Vector3(1.4, 0.16, 1.2), "mesh": "p_beam", "ship": true}})
 	_part("lashed", "Груз", "wood", Vector3(1, 1, 1), "p_beam", {"hidden": true, "p": {"fix": "lashed", "real": true}})
 	_add("tile", "Обожжённая черепица", 1.2, "raw", {"st": 40})

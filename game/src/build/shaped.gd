@@ -390,6 +390,12 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			Fittings.figure(s, data.kind, float(data.get("k", 1.0)))
 		"balcony":
 			Balcony.soup(s, data)
+		"galley":
+			Galley.soup(s, data)
+		"flag":
+			_flag(s, size, data)
+		"leaf":
+			Balcony._door(s, data)
 	var bare := PackedColorArray()
 	if data.has("paint"):
 		# Краска ложится поверх рисунка дерева.
@@ -397,6 +403,11 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 		var c := Color(str(data.paint))
 		for i in s.c.size():
 			_coat(s, i, c)
+		for i in s.marks.size():
+			# Стекло и петли остаются как есть, их красят только отдельно.
+			if str(s.marks[i][0]).get_slice(":", 0) in ["glass", "bar"]:
+				for j in range(int(s.marks[i][1]), int(s.marks[i + 1][1]) if i + 1 < s.marks.size() else s.v.size()):
+					s.c[j] = bare[j]
 	if data.has("paints"):
 		var set: Dictionary = data.paints
 		for i in s.marks.size():
@@ -513,6 +524,31 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 		s.mark("bar")
 		for y: float in [0.25, h - 0.25]:
 			_beam(s, PackedVector3Array([o + turn * Vector3(0.035, y, 0.04), o + turn * Vector3(0.035, y, DOOR.x - 0.05)]), [turn * Vector3(0.015, 0, 0), turn * Vector3(0.015, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
+
+
+## Флаг на древке или узкий вымпел на верхушке мачты: волнится к корме.
+static func _flag(s: Soup, size: Vector3, data: Dictionary) -> void:
+	var long: bool = data.get("long", false)
+	_beam(s, PackedVector3Array([Vector3(0, -size.y * 0.5 - (0.4 if long else 0.2), 0), Vector3(0, size.y * 0.5, 0)]), [Vector3(0.02, 0, 0), Vector3(0.02, 0, 0)], [Vector3(0, 0, 0.02), Vector3(0, 0, 0.02)], DARK, 0.0)
+	s.mark("cloth")
+	var n := 12
+	var h := size.y * (0.42 if long else 0.52)
+	for i in n:
+		var a := float(i) / n
+		var b := float(i + 1) / n
+		var p := []
+		for k: float in [a, b]:
+			var tall := h * (1.0 - 0.72 * k) if long else h
+			var z := sin(k * 9.0) * 0.13 * minf(1.0, k * 3.0) * size.x * 0.5
+			var y := size.y * 0.5 - 0.03 - k * 0.12
+			p.append(Vector3(-size.x * k, y, z))
+			p.append(Vector3(-size.x * k, y - tall if not long else y - h * 0.5 - tall * 0.5, z))
+			if long:
+				p[-2].y = y - h * 0.5 + tall * 0.5
+		var mid: Vector3 = (p[0] + p[3]) * 0.5
+		var c := Color(0.86, 0.82, 0.74)
+		for e: float in [-1.0, 1.0]:
+			s.quad(p[0], p[2], p[3], p[1], Vector3(0, 0, e), c, 0.0, mid)
 
 
 const ROPE := Color(0.80, 0.68, 0.45)
@@ -748,9 +784,11 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out = Fittings.nest_shapes()
 		"balcony":
 			out = Balcony.shapes(p.data)
-		"net", "hang":
+		"leaf":
+			out.append(Balcony.leaf(p.data))
+		"net", "hang", "flag":
 			pass  # по ним лезут, а не упираются
-		"rudder", "ballast", "bag", "grate", "slipway", "figure":
+		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley":
 			var b := BoxShape3D.new()
 			b.size = p.size
 			if p.data.form == "rudder":
@@ -762,6 +800,21 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 		"skin", "deck", "inner", "trim", "port":
 			var e: Array = p.data.e
 			if p.data.get("open", false):
+				return out
+			if p.data.has("arc"):
+				# Гнутая дугой: выпуклая оболочка целиком закрыла бы место за ней, поэтому кусками.
+				var n := e.size() / 6
+				for i in range(0, n - 1, 2):
+					var k := mini(i + 2, n - 1)
+					var v := PackedVector3Array()
+					for j: int in [i, mini(i + 1, n - 1), k]:
+						for h in 2:
+							var q := Vector3(e[j * 6 + h * 3], e[j * 6 + h * 3 + 1], e[j * 6 + h * 3 + 2])
+							v.append(q + Vector3(0, THICK * 0.5, 0))
+							v.append(q - Vector3(0, THICK * 0.5, 0))
+					var c := ConvexPolygonShape3D.new()
+					c.points = v
+					out.append(c)
 				return out
 			var pts := PackedVector3Array()
 			for i in e.size() / 3:
@@ -787,7 +840,7 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return (size.x + float(data.get("rise", 1.0)) * 2.2) * KEEL.x * KEEL.y
 		"rib":
 			return (float(data.w) * 2.0 + float(data.top[0]) + float(data.top[1])) * RIB.x * RIB.y
-		"net", "hang":
+		"net", "hang", "flag":
 			return 0.01
 		"bulk":
 			return size.y * size.z * 0.75 * THICK
@@ -801,6 +854,8 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return 0.12
 		"slipway":
 			return 0.7
+		"galley", "leaf":
+			return 0.12
 		"balcony":
 			return 0.02 * float(data.get("n", 4))
 	return size.x * size.z * THICK

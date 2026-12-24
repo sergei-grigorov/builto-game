@@ -16,7 +16,7 @@ func run(t: Node, seed_v: int) -> void:
 	var only: String = a[3] if a.size() > 3 else "bhp"
 	var c: Vector3 = await Y._flat(t)
 	if only.contains("b"):
-		for name: String in ["brig", "galleon"]:
+		for name: String in ["galleon"]:
 			var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.6), c + Vector3(0, 1.0, 0)), 3)
 			v.freeze = true
 			var L := float(Shipwright.PLANS[name].l)
@@ -27,6 +27,9 @@ func run(t: Node, seed_v: int) -> void:
 			await Y._look(t, stern, back * 7.0 + side * 6.0 + Vector3(0, 1.2, 0), "bl_%s_stern" % name)
 			await Y._look(t, stern, back * 2.6 + side * 2.6 + Vector3(0, 1.4, 0), "bl_%s_near" % name)
 			await Y._look(t, v.global_position + Vector3(0, L * 0.12, 0), side * L * 0.9 + Vector3(0, L * 0.15, 0), "bl_%s_side" % name)
+			var bow := v.global_position - back * L * 0.40 + Vector3(0, L * 0.29, 0)
+			await Y._look(t, bow, -back * 10.0 + side * 6.0 + Vector3(0, 3.5, 0), "bl_%s_bow" % name)
+			await Y._look(t, bow + Vector3(0, -1.0, 0), -back * 5.0 + side * 2.2 + Vector3(0, 2.4, 0), "bl_%s_beak" % name)
 			P.set_physics_process(false)
 			v.lost = true
 			v.queue_free()
@@ -106,6 +109,14 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", t.names(), " | ", P.acts.label)
 	t.ok(await t.do("Открыть"), "дверь открывается")
 	await t.shot("bl_open")
+	# Закрыть галерею окнами.
+	t.give("glass", 12)
+	t.give("plank", 40)
+	Balcony.close_bay(Yard.ship_of(q), v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "balcony")[0], [0, 1, 2], "win")
+	Balcony.close_bay(Yard.ship_of(q), v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "balcony")[0], [3], "wall")
+	await t.sec(0.3)
+	await Y._look(t, mid, s.xf.basis * Vector3(-5.0, 1.8, 3.0), "bl_win")
+	P.set_physics_process(false)
 	# Покраска одной балясины.
 	t.hold("brush")
 	var h := P.bag.hand()
@@ -113,7 +124,8 @@ func run(t: Node, seed_v: int) -> void:
 	h.x = 40
 	var pb: Build.Piece = v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "balcony")[0]
 	var pt := Balcony._pts(pb.data.o)
-	await t.aim(s.host.global_transform * pb.xf * (pt[pt.size() / 2 + 2] + Vector3(0, 0.5, 0)))
+	P.global_position = s.host.global_transform * pb.xf * (pt[4] * 1.0 + (pt[4] - pt[5]).cross(Vector3.UP).normalized() * -1.6) - Vector3(0, 0.6, 0)
+	await t.aim(s.host.global_transform * pb.xf * (pt[4] + Vector3(0, 0.5, 0)))
 	print("    ", t.names(), " | ", P.acts.label)
 	await t.shot("bl_paint0")
 	var nm: String = t.names()

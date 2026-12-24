@@ -141,7 +141,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 					s.trims.append(p)
 				"bulk":
 					s.bulks.append(p)
-				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest", "balcony":
+				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest", "balcony", "galley", "flag", "leaf":
 					s.other.append(p)
 				"deck":
 					s.decks.append(p)
@@ -317,7 +317,7 @@ static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 
 
 static func helps(id: String, t: Build.Piece) -> bool:
-	if id in ["keel", "slipway", "nest"]:
+	if id in ["keel", "slipway", "nest"] or Galley.KINDS.has(id):
 		return true
 	if t == null or not (t.data.has("keel") or t.data.get("form", "") == "keel"):
 		return id in ["rib", "mast"]
@@ -332,6 +332,8 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 		return _plan_keel(st, hit, t, yaw + deg_to_rad(turn))
 	if st.id == "slipway":
 		return Fittings_dress(Fittings.plan_slip(hit, t, yaw + deg_to_rad(turn)), st.id)
+	if Galley.KINDS.has(st.id):
+		return Fittings_dress(Galley.plan(st, hit, t, yaw + deg_to_rad(turn)), st.id)
 	var s := ship_of(t)
 	if st.id == "nest":
 		var o := Fittings.plan_nest(hit, t)
@@ -390,6 +392,10 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 		"rail":
 			return _finish(Balcony.plan_rail(s, q, inside), t, st)
 		"bulk", "door":
+			if now == "door" and beak(s) >= 0 and absf(q.x - float(s.stations[beak(s)].x) - beak_out(s, beak(s), true) * 0.5) < 2.2:
+				var d := _beak_leaf(s, beak(s))
+				if not d.is_empty():
+					return _finish(d, t, st)
 			return _finish(_plan_bulk(s, q, mode_now() == "door"), t, st)
 	if out.has("data"):
 		out.target = t
@@ -1072,6 +1078,13 @@ static func _plan_skin(s: Ship, q: Vector3, n: Vector3, me: Vector3) -> Dictiona
 		return {"yard": true, "bad": "Поставь ещё шпангоут", "xf": s.xf, "size": Vector3.ONE * 0.05, "target": null}
 	if transom(s) and me.x < float(s.stations[0].x) and (n.x < -0.5 or q.x < float(s.stations[0].x) + 0.12):
 		return _plan_transom(s, q)
+	var bk := beak(s)
+	if bk >= 0:
+		# Уступ бака: носовые шпангоуты подрублены, и если смотреть с носа, обшивается передняя стена.
+		var st := s.stations[bk]
+		var low := float(beak_low(s, bk))
+		if q.y - Shaped.KEEL.x * 0.5 > low - 0.1 and q.x > float(st.x) - 0.5 and q.x < float(st.x) + 3.0 and me.x > float(st.x) + 0.2 and (n.x > 0.35 or absf(q.z) < Shaped.breadth(st, low) - 0.15):
+			return _plan_beak(s, bk, q)
 	var i := _segment(s, q.x)
 	var side := 1.0 if (q.z if absf(q.z) > 0.12 else me.z) >= 0.0 else -1.0
 	var a := s.stations[i]
@@ -1096,6 +1109,141 @@ static func _plan_skin(s: Ship, q: Vector3, n: Vector3, me: Vector3) -> Dictiona
 		if not r.is_empty():
 			return r
 	return {"yard": true, "bad": "Здесь уже обшито. Выше - нужен шпангоут повыше", "xf": s.xf, "size": Vector3.ONE * 0.05, "target": null}
+
+
+static var beak_round := true  # передняя стена бака дугой или прямая
+static var beak_door := true  # оставить посередине проём для двери
+const BEAK_DOOR := Vector2(0.92, 1.92)
+
+
+## Уступ бака: последний высокий шпангоут, перед которым носовые подрублены хотя бы на 0,7 м. -1 - уступа нет.
+static func beak(s: Ship) -> int:
+	for i in range(s.stations.size() - 2, 0, -1):
+		var a := s.stations[i]
+		var b := s.stations[i + 1]
+		if not a.has("p") or not b.has("p"):
+			continue
+		if float(a.x) < s.len() * 0.12:
+			break
+		if minf(float(a.top[0]), float(a.top[1])) - maxf(float(b.top[0]), float(b.top[1])) > 0.7:
+			return i
+	return -1
+
+
+static func beak_low(s: Ship, i: int) -> float:
+	var b := s.stations[i + 1]
+	var top := minf(float(b.top[0]), float(b.top[1]))
+	for p in s.skins:
+		if p.data.has("low"):
+			return float(p.data.low)
+	# Стена встаёт на палубу площадки, если та уже настелена.
+	var y := top
+	for p in s.decks:
+		if float(p.data.y) < top + 0.12 and float(p.data.y) > top - 1.35 and float(p.data.at[1]) > float(b.x) - 0.1:
+			y = float(p.data.y) if y == top else maxf(y, float(p.data.y))
+	return y
+
+
+## Насколько стена выступает вперёд.
+static func beak_out(s: Ship, i: int, round: bool) -> float:
+	var a := s.stations[i]
+	return clampf(Shaped.breadth(a, beak_low(s, i)) * 0.62, 0.5, 2.4) if round else 0.0
+
+
+## Точка передней стены: k от -1 (левый борт) до 1 (правый), y - над килем.
+static func beak_at(s: Ship, i: int, k: float, y: float, r: float) -> Vector3:
+	var a := s.stations[i]
+	var w := Shaped.breadth(a, y) + 0.03
+	var x := float(a.x) + Shaped.RIB.x * 0.5 + r * pow(maxf(0.0, 1.0 - pow(absf(k), 2.3)), 0.62)
+	var b := s.stations[i + 1]
+	if y < minf(float(b.top[0]), float(b.top[1])):
+		# Ниже кромки борта стена стоит внутри корпуса.
+		var g := _segment(s, x)
+		var c := s.stations[g]
+		var d := s.stations[mini(g + 1, s.stations.size() - 1)]
+		var t := clampf((x - float(c.x)) / maxf(float(d.x) - float(c.x), 0.05), 0.0, 1.0)
+		w = minf(w, maxf(lerpf(Shaped.breadth(c, y), Shaped.breadth(d, y), t) - 0.03, absf(k) * 0.2) / maxf(absf(k), 0.05))
+	return Vector3(x, y + Shaped.KEEL.x * 0.5, w * k)
+
+
+## Пояс передней стены бака. С проёмом для двери низ собирается из двух половин.
+static func _plan_beak(s: Ship, i: int, q: Vector3) -> Dictionary:
+	var a := s.stations[i]
+	var low := beak_low(s, i)
+	var top := minf(float(a.top[0]), float(a.top[1]))
+	var r := beak_out(s, i, beak_round)
+	var had := s.skins.filter(func(p: Build.Piece) -> bool: return int(p.data.get("row", 0)) >= 1000)
+	if not had.is_empty():
+		# Стену ведём так, как начали.
+		r = float(had[0].data.get("arc", 0.0))
+	var best := {}
+	var bd := 1e9
+	for j in ceili((top - low - 0.06) / BELT):
+		var y := low + j * BELT
+		var open := beak_door and y < low + BEAK_DOOR.y
+		var g := BEAK_DOOR.x * 0.5 / maxf(0.6, Shaped.breadth(a, y))
+		for e: Vector2 in [Vector2(-1, -g), Vector2(g, 1)] if open else [Vector2(-1, 1)]:
+			if not _taken(s.skins, e.x + 0.02, e.y - 0.02, func(d: Dictionary) -> bool: return d.side == 0 and int(d.row) == 1000 + j).is_empty():
+				continue
+			var mid := beak_at(s, i, (e.x + e.y) * 0.5, y + BELT * 0.5, r)
+			var d := absf(mid.y - q.y) * 2.0 + (absf(mid.z - q.z) if open else 0.0)
+			if d < bd:
+				bd = d
+				best = {"j": j, "y": y, "e": e}
+	if best.is_empty():
+		return _no(s, "Передняя стена бака уже обшита")
+	var lo := PackedVector3Array()
+	var hi := PackedVector3Array()
+	var y1 := minf(float(best.y) + BELT, top + 0.05)
+	var n := 13 if r > 0.0 else 3
+	for c in n:
+		var t := lerpf((best.e as Vector2).x, (best.e as Vector2).y, float(c) / (n - 1))
+		t = sin(t * PI * 0.5) if r > 0.0 else t  # у бортов точки чаще
+		lo.append(beak_at(s, i, t, best.y, r))
+		hi.append(beak_at(s, i, t, y1, r))
+	var out := _ribbon(s, lo, hi, Vector3(1, 0, 0))
+	out.data.merge({"form": "skin", "at": [snappedf((best.e as Vector2).x, 0.01), snappedf((best.e as Vector2).y, 0.01)], "side": 0, "row": 1000 + int(best.j), "low": snappedf(low, 0.01), "arc": snappedf(r, 0.01)})
+	out.beak = true
+	out.why = "Передняя стена бака, %s. Перед ней останется площадка к бушприту" % ("дугой" if r > 0.0 else "прямая")
+	return out
+
+
+## Полукруглый край верхней палубы над передней стеной бака.
+static func _beak_deck(s: Ship, i: int, y: float) -> Dictionary:
+	for p in s.decks:
+		if p.data.has("arc") and absf(float(p.data.y) - y) < 0.2:
+			return {}
+	var r := 0.0
+	for p in s.skins:
+		if int(p.data.get("row", 0)) >= 1000:
+			r = maxf(r, float(p.data.get("arc", 0.0)))
+	if r < 0.1 or y < beak_low(s, i) + 1.0:
+		return {}
+	var a := s.stations[i]
+	var lo := PackedVector3Array()
+	var hi := PackedVector3Array()
+	for c in 13:
+		var k := sin((c / 6.0 - 1.0) * PI * 0.5) * 0.97
+		var p := beak_at(s, i, k, y, r) - Vector3(0.04, Shaped.THICK, 0)
+		lo.append(Vector3(float(a.x) - 0.02, p.y, p.z))
+		hi.append(p)
+	var out := _ribbon(s, lo, hi, Vector3.UP)
+	out.data.merge({"form": "deck", "at": [snappedf(float(a.x), 0.01), snappedf(float(a.x) + r, 0.01)], "y": y, "strip": -7, "arc": r, "k": maxi(2, roundi(r / 0.26))})
+	out.why = "Скруглённый край палубы бака"
+	return out
+
+
+## Дверь в проём передней стены.
+static func _beak_leaf(s: Ship, i: int) -> Dictionary:
+	var r := -1.0
+	for p in s.skins:
+		if int(p.data.get("row", 0)) == 1000 and float(p.data.at[0]) * float(p.data.at[1]) > 0.0:
+			r = float(p.data.get("arc", 0.0))
+	if r < 0.0 or s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "leaf"):
+		return {}
+	var low := beak_low(s, i)
+	var at := beak_at(s, i, 0.0, low, r)
+	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, at), "size": Vector3(0.15, BEAK_DOOR.y, BEAK_DOOR.x), "data": {"form": "leaf", "keel": s.rid, "p": [0.0, 0.0], "x": [0.0, 1.0], "lean": 0.0, "open": false}, "bad": "", "cost": 3, "why": "Дверь из бака на носовую площадку"}
 
 
 static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "skin") -> Dictionary:
@@ -1181,6 +1329,11 @@ static func _plan_deck(s: Ship, q: Vector3, me: Vector3) -> Dictionary:
 	var look := s.xf.basis.inverse() * G.player.look()
 	var i := _segment(s, clampf(q.x, float(s.stations[0].x) + 0.01, float(s.stations[-1].x) - 0.01))
 	var m := strips(s)
+	var bk := beak(s)
+	if bk >= 0 and q.x > float(s.stations[bk].x) - 0.5 and me.x > float(s.stations[bk].x) - 1.6:
+		var e := _beak_deck(s, bk, y)
+		if not e.is_empty() and look.x > 0.0:
+			return e
 	var r := _deck_free(s, i, y, m, q)
 	if r.is_empty():
 		# Этот пролёт готов: дальше по взгляду.

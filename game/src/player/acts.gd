@@ -1540,6 +1540,9 @@ func _o_piece(q: Build.Piece) -> void:
 	if q.fix == "lashed":
 		label = "Привязано: %s, %d кг" % [Items.title(q.data.st.id).to_lower(), int(Cargo.weight(q.data.st))]
 		list.append(act("Отвязать", "rope", "take", 0.6, func() -> void: Cargo.untie(q)))
+		if Cargo.is_cargo(q.data.st.id):
+			label += "\n" + Cargo.note(q.data.st)
+			Cargo.pack_acts(self, q.data.st, q.xf.origin, func() -> void: q.data.ver = int(q.data.get("ver", 0)) + 1)
 		return
 	if q.data.get("form", "") == "grate":
 		label = "Сетка люка: тяжёлая, снимается краном"
@@ -1695,10 +1698,15 @@ func _o_ship_part(q: Build.Piece) -> void:
 				q.data.v = 3
 				Yard.touch()
 				G.say("Обводы: %s. %s" % [Yard.HULLS[q.data.hull], ["Шлюпке - круглая скула, большому судну - плоское днище", "Больше груза, медленнее ход", "Быстрее ход, меньше места", "Борта заваливаются внутрь: пузатый трюм и узкая палуба"][q.data.hull]], "ok")))
+	if form == "galley":
+		Galley.options(self, q)
+		return
 	if form == "balcony":
 		Balcony.options(self, q)
 		return
-	if form == "port" or q.data.get("door", false):
+	if form == "leaf":
+		label = "Дверь бака"
+	if form in ["port", "leaf"] or q.data.get("door", false):
 		var open: bool = q.data.get("open", false)
 		list.append(act("Закрыть" if open else "Открыть", "@hand", "take", 0.3, func() -> void:
 			var real: Build.Piece = q.v._real(q) if q.v else q
@@ -1709,54 +1717,12 @@ func _o_ship_part(q: Build.Piece) -> void:
 			Yard.replace(real, q.v, d)
 			Yard.touch()
 			G.snd.at("door_close" if open else "door_open", q.xf.origin)))
-	if q.item == "mast" and hand_id() == "rope" and q.data.has("keel"):
-		var side := 1.0
-		var s := Yard.ship_of(q)
-		if s:
-			side = 1.0 if (s.xf.affine_inverse() * G.player.global_position).z >= 0.0 else -1.0
-		var w := Yard.weave(q, side)
-		var real: Build.Piece = q.v._real(q) if q.v else q
-		var got := b.have("rope")
-		if w.has("more"):
-			# Начатые ванты доплетают, сколько хватит верёвок.
-			var net: Build.Piece = w.more
-			var need := int(net.data.cost)
-			var done := roundi(float(net.data.done) * need)
-			label += "\nВанты: %d из %d верёвок" % [done, need]
-			list.append(act("Доплести ванты", "rope", "put", 1.0, func() -> void:
-				var k := mini(b.have("rope"), need - done)
-				if k <= 0 or not b.spend("rope", k):
-					return
-				var d: Dictionary = net.data.duplicate(true)
-				d.done = float(done + k) / need
-				d.n = done + k
-				Yard.replace(net, q.v, d)
-				Yard.touch()
-				G.snd.at("place_wood2", G.player.global_position)
-				G.say("Ванты готовы: по ним можно лезть" if d.done >= 1.0 else "Ещё верёвок: %d" % (need - done - k), "ok"), true))
-		elif not w.has("bad"):
-			label += "\nНа ванты уйдёт верёвок: %d, рядом и в рюкзаке %d" % [int(w.cost), got]
-			list.append(act("Сплести ванты", "rope", "put", 1.2, func() -> void:
-				var k := mini(b.have("rope"), int(w.cost))
-				if k <= 0 or not b.spend("rope", k):
-					return
-				w.data.mast = Rig.rid_of(real)
-				w.data.n = k
-				w.data.cost = int(w.cost)
-				w.data.done = float(k) / float(w.cost)
-				if q.v:
-					q.v.attach("rope", w.xf, w.size, w.data)
-				else:
-					G.build.add("rope", w.xf, w.size, w.data, true)
-				Yard.touch()
-				G.snd.at("place_wood2", G.player.global_position)
-				if k < int(w.cost):
-					G.say("Сплетено %d из %d: навали у мачты ещё верёвок и доплети" % [k, int(w.cost)])
-				G.hud.tips.did("yard")))
-		var nx := Rigging.next(q)
-		if not nx.is_empty():
-			list.append(act("Оснастить: %s" % nx.name, "rope", "put", 1.0, func() -> void: Rigging.fit(q)))
-			label += "\nДальше по порядку: %s, верёвок %d" % [nx.name, int(nx.cost)]
+	if q.item == "mast" and q.data.has("keel") and q.data.get("step", "") != "bow":
+		# Навалил у мачты парусину, верёвки и брёвна - выбирай, что делать.
+		list.append(act("Оснастить мачту", "rope", "", 0.0, func() -> void: G.hud.open("rig", q)))
+		if hand_id() in ["rope", "sailcloth", "cloth"]:
+			list.push_front(list.pop_back())
+		label = "Мачта\nРядом: брёвен %d, парусины %d, верёвок %d" % [b.have("log"), b.have("sailcloth"), b.have("rope")]
 	if q.item == "helm" and q.v and q.v._keeled:
 		var link := q.v.helm_link()
 		if link != "":
@@ -1815,6 +1781,13 @@ func _o_fixture(q: Build.Piece) -> void:
 	var b := p.bag
 	var id := hand_id()
 	match q.fix:
+		"table" when q.v and Galley.of(q.v) != null and Galley.count(Galley.of(q.v)) > 0:
+			var g := Galley.of(q.v)
+			label = "Стол в кубрике: обед на %d" % Galley.count(g)
+			list.append(act("Взять обед", "bowl", "take", 0.4, func() -> void:
+				var m := Galley.serve(g)
+				if m != "":
+					b.gain({"id": m, "n": 1}), true))
 		"chest", "barrel":
 			list.append(act("Открыть", "chest", "take", 0.3, func() -> void:
 				if not q.data.has("items"):
@@ -2006,6 +1979,9 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		if not (skin and int(_plan.data.side) == 0):
 			list.append(act("Весь пояс" if skin else "Весь пролёт", h.id, "put", 0.8, _place_run))
 		_o_mode()
+		if _plan.has("beak"):
+			list.append(act("Стена: %s" % ("дугой" if Yard.beak_round else "прямая"), "@tilt", "", 0.0, func() -> void: Yard.beak_round = not Yard.beak_round))
+			list.append(act("Проём для двери: %s" % ("да" if Yard.beak_door else "нет"), "@tilt", "", 0.0, func() -> void: Yard.beak_door = not Yard.beak_door))
 		label = Items.title(h.id) + "\n" + str(_plan.why) + "\nУйдёт досок: %d, клиньев: %d" % [int(_plan.cost), int(_plan.cost)]
 		return
 	if h.id in Rig.SOFT:

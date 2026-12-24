@@ -70,7 +70,9 @@ func refresh() -> void:
 		if not _by.has(int(p.data.get("mast", -1))):
 			_drop(p)
 	for p in spars:
-		if p.fix == "yard":
+		if p.data.has("lift"):
+			p.data.rise = float(p.data.lift)
+		elif p.fix == "yard":
 			p.data.rise = snappedf(maxf(0.0, _top(p) - pivot(p).y - 0.25), 0.01)
 	crane.refresh()
 	for p in lines.duplicate():
@@ -136,7 +138,7 @@ func end(p: Build.Piece, which: String) -> Vector3:
 
 
 static func upright(p: Build.Piece) -> bool:
-	return p.fix == "" and absf(p.xf.basis.x.y) > 0.9 and maxf(p.size.y, p.size.z) < 0.55 and p.size.x > 0.8
+	return p.fix == "" and absf(p.xf.basis.x.y) > 0.9 and maxf(p.size.y, p.size.z) < 0.75 and p.size.x > 0.8
 
 
 func _role(p: Build.Piece) -> String:
@@ -156,6 +158,8 @@ func _role(p: Build.Piece) -> String:
 	for i in 2:
 		if q[i].data.get("step", "") == "bow" and upright(q[1 - i]):
 			return "stay"
+	if upright(q[0]) and upright(q[1]) and minf(q[0].size.x, q[1].size.x) > 3.0 and G.flat(q[0].xf.origin - q[1].xf.origin).length() > 1.0:
+		return "stay"  # между мачтами: на нём ходит стаксель
 	for i in 2:
 		var a := end(p, ["a", "b"][i])
 		var b := end(p, ["b", "a"][i])
@@ -204,7 +208,7 @@ func mast_of(spar: Build.Piece) -> Build.Piece:
 static func area(p: Build.Piece) -> float:
 	if not p.data.has("sail"):
 		return 0.0
-	return p.size.x * float(p.data.sail.h) * (0.92 if p.fix == "yard" else 0.5)
+	return p.size.x * float(p.data.sail.h) * (0.92 if p.fix == "yard" else 0.8 if p.data.sail.has("gaff") else 0.5)
 
 
 ## Верх мачты, на которой висит рея: брёвна могут стоять одно на другом.
@@ -248,11 +252,15 @@ func _view_spar(p: Build.Piece) -> void:
 		var s := G.model("p_peeled1", self)
 		var c := G.model("", self)
 		var r := G.model("", self)
-		c.mesh = _mesh_of("square" if p.fix == "yard" else "slant")
 		r.mesh = _mesh_of("tube")
 		for n: MeshInstance3D in [s, c, r]:
 			Shade.cast(n, true)
 		_views[p] = [s, c, r]
+	(_views[p][1] as MeshInstance3D).mesh = _mesh_of("square" if p.fix == "yard" else "gaff" if p.data.get("sail", {}).has("gaff") else "slant")
+	if p.data.get("sail", {}).has("gaff") and _views[p].size() == 3:
+		var g := G.model("p_peeled1", self)
+		Shade.cast(g, true)
+		_views[p].append(g)
 	var tint := Color(str(p.data.sail.get("c", "f1e6cb"))) if p.data.has("sail") else Color.WHITE
 	for n: MeshInstance3D in [_views[p][1], _views[p][2]]:
 		n.set_instance_shader_parameter("tint", tint)
@@ -448,6 +456,10 @@ func _pose_spar(p: Build.Piece, blow: float) -> void:
 	else:
 		(v[1] as MeshInstance3D).transform = Transform3D(Basis(d * L * 0.94, Vector3.UP * h * up, out * blow), pivot(p) + d * 0.10 + Vector3(0, p.size.y * 0.5, 0))
 		_stretch(v[2], t * Vector3(-L * 0.42, 0.12, 0), t * Vector3(L * 0.44, 0.12, 0), r)
+		if v.size() > 3:
+			# Гафель держит верх паруса и поднимается вместе с ним.
+			var o := pivot(p) + d * 0.10 + Vector3(0, p.size.y * 0.5, 0)
+			_stretch(v[3], o + Vector3.UP * h * up * 0.70 + Vector3(0, 0.06, 0), o + d * L * 0.70 + Vector3.UP * h * up + Vector3(0, 0.10, 0), 0.10)
 
 
 ## Полотнища: ткань с изгибом, который растягивается по z - насколько надул ветер.
@@ -482,6 +494,9 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 					if kind == "slant":
 						belly = sin(PI * s) * (1.0 - t) * (0.35 + 0.65 * minf(1.0, t * 3.0 + 0.3))
 						q = Vector3(s * (1.0 - t), t, belly)
+					elif kind == "gaff":
+						# Четырёхугольник: у мачты ниже, к концу гафеля выше, задняя шкаторина чуть внутрь.
+						q = Vector3(s * lerpf(1.0, 0.74, t), t * (0.70 + 0.30 * s), belly * 0.8)
 					elif j == N:
 						q.y += 0.07 * sin(PI * s)  # нижняя кромка дугой
 					v.append(q)
@@ -493,7 +508,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 				for i in N:
 					var a := base + j * (N + 1) + i
 					var quad := [a, a + 1, a + N + 2, a, a + N + 2, a + N + 1]
-					if (side < 0.0) != (kind == "slant"):
+					if (side < 0.0) != (kind in ["slant", "gaff"]):
 						quad.reverse()
 					idx.append_array(quad)
 	var arr := []

@@ -7,6 +7,8 @@ const STYLES: Array[String] = ["прямые", "точёные", "крест-н�
 const SHAPES: Array[String] = ["по борту", "дугой"]
 const DEPS: Array[float] = [0.8, 1.1, 1.5, 0.55]
 const HIGH := 0.96  # высота перил
+const ROOM := 2.05  # высота закрытой галереи без яруса над ней
+const WALL: Dictionary = {"": "перила", "win": "окно", "wall": "глухая стена"}
 const DOOR := Vector2(0.80, 1.84)
 
 static var style := 1
@@ -167,6 +169,26 @@ static func build(s: Yard.Ship, c: Dictionary, o: Dictionary) -> Dictionary:
 		data.only = true
 	if float(o.get("tall", 0.0)) > 0.0:
 		data.tall = snappedf(float(o.tall), 0.01)
+	if not only:
+		# Стены и столбы повторяют наклон борта: куда уходит верх каждой точки края.
+		var H := float(data.get("tall", ROOM))
+		var top := path(s, y + H)
+		var lean := PackedVector3Array()
+		for k in us.size():
+			var q := at(top, near(top, ins[k])) - ins[k]
+			lean.append(mid + (q if q.length() < 1.6 else Vector3.ZERO))
+		data.t = pack.call(lean)
+	if o.has("walls"):
+		# Пролётов могло стать больше: сверяем по месту на контуре.
+		var w := []
+		for k in stops.size() - 1:
+			var c0 := (stops[k] + stops[k + 1]) * 0.5
+			var got := ""
+			for q: Array in o.walls:
+				if c0 > float(q[0]) and c0 < float(q[1]):
+					got = q[2]
+			w.append([snappedf(stops[k], 0.01), snappedf(stops[k + 1], 0.01), got])
+		data.walls = w
 	for k: String in ["paint", "paints", "pegs", "nail"]:
 		if o.has(k):
 			data[k] = o[k]
@@ -228,8 +250,11 @@ static func plan(s: Yard.Ship, q: Vector3) -> Dictionary:
 	var u := near(c, q)
 	var m: PackedFloat32Array = c.marks
 	var i := -1
+	var bd := 0.4  # на самом углу кормы взгляд попадает между пролётами
 	for k in m.size() - 1:
-		if u >= m[k] and u <= m[k + 1] and m[k + 1] - m[k] > 0.2:
+		var d := maxf(0.0, maxf(m[k] - u, u - m[k + 1]))
+		if m[k + 1] - m[k] > 0.2 and d < bd:
+			bd = d
 			i = k
 	if i < 0:
 		return Yard._no(s, "Здесь борта держит штевень: балкон крепят между шпангоутами")
@@ -262,9 +287,9 @@ static func plan(s: Yard.Ship, q: Vector3) -> Dictionary:
 	for p in swap:
 		ab = Vector2(minf(ab.x, p.data.a), maxf(ab.y, p.data.b))
 		had += int(p.data.n)
-		for k: String in ["dep", "shape", "style", "paint", "paints", "doors", "pegs", "nail"]:
+		for k: String in ["dep", "shape", "style", "paint", "paints", "doors", "walls", "pegs", "nail"]:
 			if p.data.has(k):
-				o[k] = p.data[k] if k != "doors" else (o.get("doors", []) as Array) + (p.data[k] as Array).duplicate(true)
+				o[k] = p.data[k] if not k in ["doors", "walls"] else (o.get(k, []) as Array) + (p.data[k] as Array).duplicate(true)
 	o.a = ab.x
 	o.b = ab.y
 	o.tall = _above(s, y, ab)
@@ -489,6 +514,8 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 	for q: Dictionary in data.get("doors", []):
 		_door(s, q)
 	_rail(s, data, outs if not only else _mid(ins, outs), n)
+	if data.has("walls"):
+		_walls(s, data, ins, outs)
 
 
 static func _mid(a: PackedVector3Array, b: PackedVector3Array) -> PackedVector3Array:
@@ -605,6 +632,17 @@ static func _rail(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, n: in
 		var x := (p[mini(int(posts[i]) + 1, n - 1)] - p[maxi(int(posts[i]) - 1, 0)]).normalized()
 		s.mark("post:%d" % i)
 		var free: bool = data.get("only", false) or at.distance_to(ins[int(posts[i])]) > 0.2
+		var shut := _shut(data, i) or _shut(data, i - 1)
+		if data.has("t") and free and (shut or tall > 0.0):
+			# Столб галереи до потолка, с наклоном борта и капителью.
+			var H := tall if tall > 0.0 else ROOM
+			var to := at + Vector3(data.t[int(posts[i]) * 2], H, data.t[int(posts[i]) * 2 + 1])
+			var z := Vector3(-x.z, 0, x.x)
+			var k2 := (to - at).normalized()
+			Shaped._beam(s, PackedVector3Array([at, to]), [x * 0.06, x * 0.06], [z * 0.06, z * 0.06], Shaped.SAPWOOD.darkened(0.06), 18.0)
+			Shaped._beam(s, PackedVector3Array([at, at + k2 * 0.12]), [x * 0.085, x * 0.085], [z * 0.085, z * 0.085], Shaped.DARK.lightened(0.06), 18.0)
+			Shaped._beam(s, PackedVector3Array([to - k2 * 0.20, to - k2 * 0.10, to]), [x * 0.06, x * 0.075, x * 0.12], [z * 0.06, z * 0.075, z * 0.12], Shaped.DARK.lightened(0.06), 18.0)
+			continue
 		var hh := tall if tall > 0.0 and free else h + 0.05
 		turned(s, at, x, 0.0, hh, PLAIN, 0.055, Shaped.SAPWOOD.darkened(0.06))
 		turned(s, at, x, 0.0, 0.10, PLAIN, 0.075, Shaped.DARK.lightened(0.06))
@@ -614,7 +652,7 @@ static func _rail(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, n: in
 		else:
 			turned(s, at, x, hh, hh + 0.15, [Vector2(0, 0.7), Vector2(0.2, 0.7), Vector2(0.55, 1.25), Vector2(0.85, 0.8), Vector2(1.0, 0.1)], 0.055, Shaped.DARK.lightened(0.12))
 	for i in posts.size() - 1:
-		if i == gap:
+		if i == gap or _shut(data, i):
 			continue
 		var a := far[int(posts[i])]
 		var b := far[int(posts[i + 1])]
@@ -702,6 +740,93 @@ static func _rail(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, n: in
 							s.tri(c + o * 1.5, v[i2], v[(i2 + 1) % 4], (z * e + ((v[i2] + v[(i2 + 1) % 4]) * 0.5 - c).normalized() * 0.35).normalized(), Shaped.DARK.lightened(0.10), 0.0, c)
 
 
+static func _shut(data: Dictionary, i: int) -> bool:
+	return data.has("walls") and i >= 0 and i < (data.walls as Array).size() and str(data.walls[i][2]) != ""
+
+
+## Полоса стены между высотами y0 и y1 по гнутому краю, со своей толщиной.
+static func _band(s: Shaped.Soup, p: PackedVector3Array, t: PackedVector3Array, H: float, y0: float, y1: float, w: float, col: Color, kind: float) -> void:
+	for i in p.size() - 1:
+		var x := (p[i + 1] - p[i]).normalized()
+		var z := Vector3(-x.z, 0, x.x) * w
+		var a := p[i] + t[i] * (y0 / H) + Vector3(0, y0, 0)
+		var b := p[i + 1] + t[i + 1] * (y0 / H) + Vector3(0, y0, 0)
+		var c := p[i + 1] + t[i + 1] * (y1 / H) + Vector3(0, y1, 0)
+		var d := p[i] + t[i] * (y1 / H) + Vector3(0, y1, 0)
+		var mid := (a + c) * 0.5
+		s.quad(a + z, b + z, c + z, d + z, z, col, kind, mid)
+		s.quad(a - z, b - z, c - z, d - z, -z, col.darkened(0.06), kind, mid)
+		s.quad(d + z, c + z, c - z, d - z, Vector3.UP, col.darkened(0.10), kind, mid)
+		s.quad(a + z, b + z, b - z, a - z, Vector3.DOWN, col.darkened(0.16), kind, mid)
+
+
+## Закрытая галерея: панель, окно в переплёте, фриз и скат крыши, если выше нет яруса.
+static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, outs: PackedVector3Array) -> void:
+	var lean := _pts(data.t)
+	var H := float(data.get("tall", ROOM))
+	var posts: Array = data.posts
+	for i in posts.size() - 1:
+		if not _shut(data, i):
+			continue
+		var p := PackedVector3Array()
+		var t := PackedVector3Array()
+		var q := PackedVector3Array()
+		for j in range(int(posts[i]), int(posts[i + 1]) + 1):
+			p.append(outs[j])
+			q.append(ins[j])
+			t.append(lean[j])
+		var win: bool = data.walls[i][2] == "win"
+		var lo := 0.72 if win else H
+		var n := 3 if win else 8
+		for r in n:
+			s.mark("wall:%d" % (i * 20 + r))
+			var col := Shaped.BOARD * (0.90 + 0.12 * fmod(r * 0.37 + i * 0.21, 1.0))
+			col.a = 1.0
+			_band(s, p, t, H, 0.01 + (lo - 0.01) * r / n + 0.004, 0.01 + (lo - 0.01) * (r + 1) / n - 0.004, 0.028, col, 12.0)
+		if win:
+			var hi := H - 0.34
+			s.mark("glass:%d" % i)
+			_band(s, p, t, H, lo, hi, 0.008, Color(0.62, 0.82, 0.88), 0.0)
+			s.mark("sash:%d" % i)
+			var c := Shaped.DARK.lightened(0.10)
+			_band(s, p, t, H, lo - 0.02, lo + 0.05, 0.055, c, 12.0)
+			_band(s, p, t, H, hi - 0.05, hi + 0.02, 0.055, c, 12.0)
+			_band(s, p, t, H, (lo + hi) * 0.5 - 0.016, (lo + hi) * 0.5 + 0.016, 0.024, c, 12.0)
+			var far := PackedFloat32Array([0.0])
+			for j in range(1, p.size()):
+				far.append(far[-1] + p[j].distance_to(p[j - 1]))
+			var m := maxi(2, roundi(far[-1] / 0.30))
+			for j in m + 1:
+				var g := _go(p, far, far[-1] * j / m)
+				var k := clampi(roundi(float(j) / m * (p.size() - 1)), 0, p.size() - 1)
+				var x: Vector3 = g[1]
+				var z := Vector3(-x.z, 0, x.x)
+				var w := 0.035 if j in [0, m] else 0.015
+				Shaped._beam(s, PackedVector3Array([(g[0] as Vector3) + t[k] * (lo / H) + Vector3(0, lo, 0), (g[0] as Vector3) + t[k] * (hi / H) + Vector3(0, hi, 0)]), [x * w, x * w], [z * 0.026, z * 0.026], c, 18.0)
+			s.mark("frieze:%d" % i)
+			_band(s, p, t, H, hi + 0.02, H - 0.01, 0.034, Shaped.SAPWOOD, 12.0)
+		s.mark("cornice")
+		_band(s, p, t, H, H - 0.08, H, 0.075, Shaped.DARK.lightened(0.08), 12.0)
+		if data.has("tall"):
+			continue
+		# Крыша скатом от борта.
+		for r in 4:
+			s.mark("roof:%d" % r)
+			for j in p.size() - 1:
+				var v := []
+				for k: int in [j, j + 1]:
+					var o := p[k] + t[k] + (p[k] - q[k]).normalized() * 0.14 + Vector3(0, H - 0.02, 0)
+					var u := q[k] + t[k] + Vector3(0, H + 0.42, 0)
+					v.append(o.lerp(u, r / 4.0) + Vector3(0, 0.03 * r, 0))
+					v.append(o.lerp(u, (r + 1.08) / 4.0) + Vector3(0, 0.03 * r, 0))
+				var col := Shaped.DARK.lightened(0.05 + 0.05 * (r % 2))
+				var mid: Vector3 = (v[0] + v[3]) * 0.5
+				s.quad(v[0], v[2], v[3], v[1], Vector3.UP, col, 12.0, mid)
+				var dn := Vector3(0, -0.045, 0)
+				s.quad(v[0] + dn, v[2] + dn, v[3] + dn, v[1] + dn, Vector3.DOWN, col.darkened(0.2), 12.0, mid)
+				s.quad(v[0], v[2], v[2] + dn, v[0] + dn, (p[j] - q[j]).normalized(), col.darkened(0.12), 12.0, mid)
+
+
 static func _door(s: Shaped.Soup, q: Dictionary) -> void:
 	var p := Vector3(q.p[0], 0, q.p[1])
 	var x := Vector3(q.x[0], 0, q.x[1])
@@ -751,18 +876,43 @@ static func shapes(data: Dictionary) -> Array[Shape3D]:
 		if not open and (only or outs[i].distance_to(ins[i]) > 0.2 or outs[j].distance_to(ins[j]) > 0.2):
 			var a := outs[i] if not only else (ins[i] + outs[i]) * 0.5
 			var b := outs[j] if not only else (ins[j] + outs[j]) * 0.5
-			out.append(_wall(a, b, h))
+			var bay := 0
+			for k in posts.size() - 1:
+				if i >= int(posts[k]) and j <= int(posts[k + 1]):
+					bay = k
+			if _shut(data, bay):
+				var H := float(data.get("tall", ROOM))
+				var c := _wall(a, b, H)
+				var pts := c.points
+				var ta := Vector3(data.t[i * 2], 0, data.t[i * 2 + 1])
+				var tb := Vector3(data.t[j * 2], 0, data.t[j * 2 + 1])
+				for k in 4:
+					pts[4 + k] += ta if k < 2 else tb
+				c.points = pts
+				out.append(c)
+				if not data.has("tall"):
+					var roof := ConvexPolygonShape3D.new()
+					var u := Vector3(0, H + 0.42, 0)
+					var v := Vector3(0, H, 0)
+					roof.points = PackedVector3Array([ins[i] + ta + u, ins[j] + tb + u, a + ta + v, b + tb + v, ins[i] + ta + u - Vector3(0, 0.06, 0), ins[j] + tb + u - Vector3(0, 0.06, 0), a + ta + v - Vector3(0, 0.06, 0), b + tb + v - Vector3(0, 0.06, 0)])
+					out.append(roof)
+			else:
+				out.append(_wall(a, b, h))
 		i = j
 	for q: Dictionary in data.get("doors", []):
-		var p := Vector3(q.p[0], 0, q.p[1])
-		var x := Vector3(q.x[0], 0, q.x[1])
-		var nn := Vector3(x.z, 0, -x.x)
-		var up := (Vector3(0, DOOR.y, 0) + nn * float(q.lean)).normalized()
-		var turn := Basis(up, -1.85 if q.get("open", false) else 0.0)
-		var o := p - x * DOOR.x * 0.5
-		var c := o + turn * x * DOOR.x * 0.5
-		out.append(Shaped._hull_of(c, c + up * DOOR.y, turn * x * DOOR.x * 0.5, turn * nn * 0.03))
+		out.append(leaf(q))
 	return out
+
+
+static func leaf(q: Dictionary) -> ConvexPolygonShape3D:
+	var p := Vector3(q.p[0], 0, q.p[1])
+	var x := Vector3(q.x[0], 0, q.x[1])
+	var nn := Vector3(x.z, 0, -x.x)
+	var up := (Vector3(0, DOOR.y, 0) + nn * float(q.lean)).normalized()
+	var turn := Basis(up, -1.85 if q.get("open", false) else 0.0)
+	var o := p - x * DOOR.x * 0.5
+	var c := o + turn * x * DOOR.x * 0.5
+	return Shaped._hull_of(c, c + up * DOOR.y, turn * x * DOOR.x * 0.5, turn * nn * 0.03)
 
 
 static func _wall(a: Vector3, b: Vector3, h: float) -> ConvexPolygonShape3D:
@@ -774,6 +924,59 @@ static func _wall(a: Vector3, b: Vector3, h: float) -> ConvexPolygonShape3D:
 
 
 # --- кнопки
+
+
+static func bay_at(data: Dictionary, q: Vector3) -> int:
+	var outs := _pts(data.o)
+	var best := 0
+	var bd := 1e9
+	for i in outs.size():
+		var d := Vector2(outs[i].x - q.x, outs[i].z - q.z).length()
+		if d < bd:
+			bd = d
+			best = i
+	for k in (data.posts as Array).size() - 1:
+		if best <= int(data.posts[k + 1]):
+			return k
+	return 0
+
+
+## Поставить в пролёты окна или стены, либо вернуть перила. Окно - две доски и стекло, стена - три доски.
+static func close_bay(s: Yard.Ship, p: Build.Piece, bays: Array, what: String) -> void:
+	var b := G.player.bag
+	var w: Array = p.data.get("walls", []).duplicate(true)
+	if w.is_empty():
+		var n := (p.data.posts as Array).size() - 1
+		var c := path(s, float(p.data.y))
+		var stops := PackedFloat32Array([float(p.data.a)])
+		for m: float in c.marks:
+			if m > float(p.data.a) + 0.12 and m < float(p.data.b) - 0.12:
+				stops.append(m)
+		stops.append(float(p.data.b))
+		for i in n:
+			w.append([stops[mini(i, stops.size() - 2)], stops[mini(i + 1, stops.size() - 1)], ""])
+	var done := 0
+	for i: int in bays:
+		if i >= w.size() or str(w[i][2]) == what:
+			continue
+		var need: Dictionary = {"win": {"plank": 2, "glass": 1}, "wall": {"plank": 3}}.get(what, {})
+		var no := ""
+		for id: String in need:
+			if b.have(id) < int(need[id]):
+				no = id
+		if no != "":
+			G.say("Не хватает: %s" % Items.title(no).to_lower(), "bad")
+			break
+		for id: String in need:
+			b.spend(id, int(need[id]))
+		if what == "":
+			b.gain({"id": "plank", "n": 2})
+		w[i][2] = what
+		done += 1
+	if done == 0:
+		return
+	remake(s, p, {"walls": w})
+	G.snd.at("nail", G.player.global_position)
 
 
 ## Настройки того, что держишь в руках: листаются до установки.
@@ -804,6 +1007,14 @@ static func options(a: Acts, q: Build.Piece) -> void:
 				Yard.replace(p, s.host, o)
 				Yard.touch()
 				G.snd.at("door_close" if open else "door_open", q.xf.origin), true))
+	if not only:
+		var bay := bay_at(p.data, me)
+		var cur: String = str(p.data.walls[bay][2]) if _shut(p.data, bay) else ""
+		var next: String = ["", "win", "wall"][(["", "win", "wall"].find(cur) + 1) % 3]
+		a.label += "\nЭтот пролёт: %s" % WALL[cur]
+		a.list.append(Acts.act("Пролёт: %s" % WALL[next], "window" if next == "win" else "plank", "put", 0.6, func() -> void: close_bay(s, p, [bay], next)))
+		if a.hand_id() in ["plank", "window", "glass"] and next == "win":
+			a.list.append(Acts.act("Закрыть всю окнами", "window", "put", 1.4, func() -> void: close_bay(s, p, range((p.data.posts as Array).size() - 1), "win")))
 	if a.hand_kind() in ["axe", "saw", "hammer"]:
 		a.list.append(Acts.act("Сменить перила", "@turn", "", 0.4, func() -> void: remake(s, p, {"style": (int(p.data.style) + 1) % STYLES.size()})))
 		if not only:

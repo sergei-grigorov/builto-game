@@ -26,6 +26,84 @@ static func note(st: Dictionary) -> String:
 	return "%s%s, %d кг" % [", ".join(names), " и другое" if a.size() > 3 else "", int(weight(st))]
 
 
+const PLACES := 14  # разных вещей в тюке
+
+const SORTS: Array = [["Еду", ["food"]], ["Материалы", ["raw", "build"]], ["Инструмент и снаряжение", ["tool", "gear", "wear", "home", "machine"]]]
+
+
+## Уложить стопку в груз. Возвращает, сколько не влезло.
+static func pack(st: Dictionary, q: Dictionary) -> int:
+	var one := Items.weight({"id": q.id, "n": 1})
+	var n := mini(int(q.get("n", 1)), int((KG[st.id] - weight(st)) / maxf(one, 0.01)))
+	var left := int(q.get("n", 1)) - maxi(n, 0)
+	if n <= 0:
+		return left
+	var load: Array = st.get("load", [])
+	st.load = load
+	if q.size() == 2:
+		for o: Dictionary in load:
+			if o.id == q.id and o.size() == 2:
+				o.n = int(o.n) + n
+				return left
+	if load.size() >= PLACES:
+		return int(q.get("n", 1))
+	var c := q.duplicate(true)
+	c.n = n
+	load.append(c)
+	return left
+
+
+## Сложить из рюкзака всё этого рода. Пояс с инструментом в руках не трогаем.
+static func fill(st: Dictionary, sorts: Array) -> int:
+	var b := G.player.bag
+	var done := 0
+	for i in range(Bag.BELT, Bag.SIZE):
+		var q := b.slots[i]
+		if q.is_empty() or not Items.get_def(q.id).c in sorts or is_cargo(q.id):
+			continue
+		var left := pack(st, q)
+		done += int(q.get("n", 1)) - left
+		if left <= 0:
+			b.slots[i] = {}
+		else:
+			q.n = left
+	b.touch()
+	return done
+
+
+## Кнопки груза: одинаковы для лежащего, привязанного и висящего на гаке.
+static func pack_acts(a: Acts, st: Dictionary, at: Vector3, after: Callable) -> void:
+	var bag := G.player.bag
+	for q: Array in SORTS:
+		var any := false
+		for i in range(Bag.BELT, Bag.SIZE):
+			var c := bag.slots[i]
+			any = any or not c.is_empty() and Items.get_def(c.id).c in q[1] and not is_cargo(c.id)
+		if any:
+			a.list.append(Acts.act("Уложить: %s" % str(q[0]).to_lower(), st.id, "put", 0.8, func() -> void:
+				var n := fill(st, q[1])
+				G.say("Уложено: %d. %s" % [n, note(st).capitalize()] if n > 0 else "Больше не влезает: предел %d кг" % int(KG[st.id]), "ok" if n > 0 else "bad")
+				G.snd.at("place_wood2", at, -5.0)
+				after.call()))
+	if not (st.get("load", []) as Array).is_empty():
+		a.list.append(Acts.act("Забрать всё", "@hand", "take", 0.8, func() -> void:
+			var load: Array = st.load
+			while not load.is_empty():
+				var c: Dictionary = load[-1]
+				var one := Items.weight({"id": c.id, "n": 1})
+				var n := mini(int(c.get("n", 1)), mini(bag.room_for(c), int((Bag.LIMIT - bag.weight()) / maxf(one, 0.01))))
+				if n <= 0:
+					G.say("Рюкзак полон, остальное осталось в грузе")
+					break
+				var g := c.duplicate(true)
+				g.n = n
+				bag.gain(g, at)
+				c.n = int(c.get("n", 1)) - n
+				if int(c.n) <= 0:
+					load.pop_back()
+			after.call()))
+
+
 static func options(a: Acts, b: LooseItem) -> void:
 	var st := b.st
 	var id := a.hand_id()
@@ -35,16 +113,14 @@ static func options(a: Acts, b: LooseItem) -> void:
 	if id != "" and id != "rope" and not is_cargo(id) and id != "boulder":
 		a.list.append(Acts.act("Погрузить", id, "put", 0.4, func() -> void:
 			var h := bag.hand()
-			var all: Array = st.get("load", [])
-			if weight(st) + Items.weight(h) > KG[st.id]:
-				G.say("Больше %d кг сюда не положить" % int(KG[st.id]), "bad")
+			var left := pack(st, h)
+			if left == int(h.get("n", 1)):
+				G.say("Не влезает: предел %d кг и %d видов вещей" % [int(KG[st.id]), PLACES], "bad")
 				return
-			if all.size() >= 9:
-				G.say("Места больше нет", "bad")
-				return
-			all.append(h.duplicate(true))
-			st.load = all
-			bag.slots[bag.sel] = {}
+			if left <= 0:
+				bag.slots[bag.sel] = {}
+			else:
+				h.n = left
 			bag.touch()
 			G.snd.at("place_wood", b.global_position, -3.0)
 			b.wake()
@@ -55,7 +131,10 @@ static func options(a: Acts, b: LooseItem) -> void:
 			bag.gain(q, b.global_position + Vector3(0, 0.6, 0))
 			b.wake()
 			dress(b), true))
-	elif id == "":
+	pack_acts(a, st, b.global_position, func() -> void:
+		b.wake()
+		dress(b))
+	if load.is_empty() and id == "":
 		a.list.append(Acts.act("Поднять", "@hand", "take", 0.5, func() -> void: a._take(b)))
 
 

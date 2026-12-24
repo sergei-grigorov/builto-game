@@ -65,6 +65,9 @@ func open(what: String, arg: Variant = null) -> void:
 			(screen as SquadScreen).who = arg
 		"paint":
 			screen = PaintScreen.new()
+		"rig":
+			screen = RigScreen.new()
+			(screen as RigScreen).mast = arg
 		"heap":
 			screen = HeapScreen.new()
 			(screen as HeapScreen).options.assign(arg)
