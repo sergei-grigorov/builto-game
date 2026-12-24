@@ -27,7 +27,7 @@ static func parts(name: String, stage := 3) -> Array:
 	s.rid = Rig.fresh()
 	s.keel = _piece("keel", Transform3D.IDENTITY, Vector3(L, Shaped.KEEL.x, Shaped.KEEL.y), {"form": "keel", "v": 3, "hull": int(c.get("hull", 0)), "rid": s.rid, "w": w, "h": h, "n": clampi(roundi(Shaped.arc(w, h, Yard.lines(L, w, h, int(c.get("hull", 0))).mid) / Yard.BELT), 3, 60)})
 	s.keel.data.rise = snappedf(float(Yard.design(s, L * 0.5, w, h).h), 0.01)
-	s.keel.data.prow = snappedf(float(s.keel.data.rise) + float(c.bow), 0.01)
+	s.keel.data.prow = snappedf(float(s.keel.data.rise) + (0.35 if c.has("beak") else float(c.bow)), 0.01)
 	s.keel.data.bow = int(c.get("round", 0))
 	out.append(s.keel)
 	var gap := 1.0 if L < 9.0 else 1.5
@@ -50,15 +50,24 @@ static func parts(name: String, stage := 3) -> Array:
 	Yard._stations(s)
 	if stage < 1:
 		return out
-	# Пушечные люки через пролёт, по обоим бортам друг против друга.
+	# Пушечные люки через пролёт, по обоим бортам друг против друга. Ряд идёт по одному поясу и повторяет изгиб борта.
+	var mid := Yard._segment(s, 0.0)
+	var belts: Array[int] = []
+	for g in maxi(1, int(c.get("guns", 0))):
+		var y := float(c.decks[mini(g, (c.decks as Array).size() - 1)]) + 0.55
+		var best := 1
+		for j in s.rows() + 10:
+			if absf(Shaped.spot(s.stations[mid], j + 1, s.rows()).y - Shaped.KEEL.x * 0.5 - y) < absf(Shaped.spot(s.stations[mid], best + 1, s.rows()).y - Shaped.KEEL.x * 0.5 - y):
+				best = j
+		belts.append(best)
 	for g in int(c.get("guns", 0)):
 		for i in range(1 + g, s.stations.size() - 3, 2):
-			var y := float(c.decks[g]) + 0.62 + Shaped.KEEL.x * 0.5
+			var x := (float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5
+			var at := Yard._bend(s, i, 0.5, func(st: Dictionary) -> Vector3: return Shaped.spot(st, belts[g] + 1, s.rows()))
 			for e: float in [-1.0, 1.0]:
-				var q := Yard._plan_port(s, Vector3((float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5, y, 2.0 * e), Vector3(0, 0, e))
+				var q := Yard._plan_port(s, Vector3(x, at.y, 2.0 * e), Vector3(0, 0, e))
 				if q.bad == "":
-					q.data.n = 2
-					q.data.pegs = 2
+					q.data.merge({"n": 2, "pegs": 2, "open": true, "gun": true}, true)
 					var p := _piece("plank", q.xf, q.size, q.data)
 					s.skins.append(p)
 					out.append(p)
@@ -88,6 +97,13 @@ static func parts(name: String, stage := 3) -> Array:
 			_add(out, s, q, s.skins)
 	all.append_array(s.skins)
 	s.skins = all
+	for e: float in [-1.0, 1.0]:
+		_fit(out, s, Yard.cap(s, e))
+		if L > 16.0:
+			for r in belts:
+				_fit(out, s, Yard.cap(s, e, r - 1))
+				_fit(out, s, Yard.cap(s, e, r + 3))
+	s.keel.data.belts = belts
 	if stage < 2:
 		return out
 	var m := Yard.strips(s)
@@ -304,27 +320,34 @@ static func _spanker(out: Array, s: Yard.Ship, p: Build.Piece, deck: Callable) -
 			break
 
 
-## Окраска больших судов: чёрное дно, полосы охры вдоль пушечных палуб между чёрными поясами.
+## Окраска больших судов: тёмное дно, полосы охры вдоль пушечных палуб между тёмными поясами, крышки люков красные.
 static func _colors(out: Array, s: Yard.Ship, c: Dictionary) -> void:
-	var set: Array = {"galleon": ["2b292b", "e6b84a", "8a3626"], "indiaman": ["2b292b", "e6b84a", "2b292b"]}.get(c.get("name", ""), ["45362c", "c98a2e", "56603a"])
+	# [дно, полоса, между полосами, пояса и поручни]
+	var set: Array = {"galleon": ["45362c", "c98a2e", "7a5238", "3a2c24"], "indiaman": ["2b292b", "e6b84a", "2b292b", "2b292b"]}.get(c.get("name", ""), ["45362c", "", "56603a", "3a2c24"])
+	var belts: Array = s.keel.data.belts
 	for p: Build.Piece in out:
-		var f: String = p.data.get("form", "")
-		if f == "skin":
-			var y := p.xf.origin.y - Shaped.KEEL.x * 0.5
-			var paint: String = set[0]
-			if y > float(c.decks[0]) + 0.1:
-				paint = set[2]
-				for d: float in c.decks:
-					if y > d + 0.18 and y < d + 1.18:
+		match str(p.data.get("form", "")):
+			"skin":
+				var row := int(p.data.row)
+				var paint: String = set[2] if row >= int(belts[0]) - 1 else set[0]
+				for g: int in belts:
+					if row >= g - 1 and row < g + 3 and set[1] != "":
 						paint = set[1]
-			p.data.paint = paint
-		elif f == "port":
-			p.data.paints = {"lid": "8a3626", "frame:0": set[0], "frame:1": set[0], "frame:2": set[0], "frame:3": set[0]}
-		elif f == "balcony":
-			p.data.paints = {"hand": set[0], "rim": set[0], "cornice": set[0]}
-			p.data.paint = set[1]
-		elif f == "keel":
-			p.data.paint = set[0]
+				if row >= 1000:
+					paint = set[1] if row - 1000 in [2, 3, 4, 5] else set[2]
+				if paint != "":
+					p.data.paint = paint
+			"port":
+				p.data.paints = {"lid": "a83a28", "frame:0": set[3], "frame:1": set[3], "frame:2": set[3], "frame:3": set[3]}
+			"cap":
+				p.data.paint = set[3]
+			"balcony":
+				p.data.paints = {"hand": set[3], "rim": set[3], "cornice": set[3]}
+				p.data.paint = set[1] if set[1] != "" else "c98a2e"
+			"keel":
+				p.data.paint = set[0]
+			"rudder":
+				p.data.paint = set[0]
 
 
 ## Переборки кают под баком и ютом: доски стоймя, посередине проход.

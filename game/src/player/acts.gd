@@ -1968,7 +1968,7 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	elif real:
 		name = "Поставить"
 	if _plan.has("data"):
-		name = {"skin": "Обшить", "inner": "Обшить", "deck": "Настелить", "trim": "Прибить", "port": "Врезать люк", "hang": "Закинуть", "bag": "Заткнуть", "ballast": "Уложить", "rudder": "Навесить", "balcony": "Пристроить"}.get(_plan.data.get("form", ""), "Поставить")
+		name = {"skin": "Обшить", "inner": "Обшить", "deck": "Настелить", "trim": "Прибить", "port": "Врезать люк", "hang": "Закинуть", "bag": "Заткнуть", "ballast": "Уложить", "rudder": "Навесить", "balcony": "Пристроить", "cap": "Прибить"}.get(_plan.data.get("form", ""), "Поставить")
 	var a := act(name, h.id, "put", 0.34, _place, true)
 	if raw_use:
 		list.append(a)
@@ -2149,7 +2149,7 @@ func _place_run() -> void:
 ## Чем крепить: бревно на бревно - два клина, доска к чему угодно - один. На землю и на камень кладут так.
 func pegs_for(id: String) -> int:
 	if _plan.has("yard"):
-		return int(_plan.get("cost", 1)) if _plan.get("data", {}).get("form", "") in ["skin", "deck", "inner", "trim", "port", "bulk", "balcony"] else 0
+		return int(_plan.get("cost", 1)) if _plan.get("data", {}).get("form", "") in ["skin", "deck", "inner", "trim", "port", "bulk", "balcony", "cap"] else 0
 	var d := Items.get_def(id)
 	var tg: Build.Piece = _plan.get("target")
 	if tg == null or tg.stuff != "wood" or not d.has("part") or d.part.stuff != "wood" or d.part.get("real", false) or id in Rig.SOFT:

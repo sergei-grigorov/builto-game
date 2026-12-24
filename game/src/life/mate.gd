@@ -12,12 +12,18 @@ var _rest := 0.0
 var _think := 0.0
 var _shot := 0.0
 var _fix := 0.0
+var _job := 0.0
+var shore := false  # сошёл на берег за припасами
 
 
 func label(q: Person) -> String:
-	var t: String = Squad.JOBS.get(m.job, "")
-	if is_instance_valid(ship):
-		t = Squad.ROLES[m.role]
+	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), "спутник"), Squad.JOBS.get(m.job, "")]
+	if m.get("team", "land") == "sea":
+		t = Squad.ROLES[m.role] + (", на берегу за припасами" if shore else "")
+	if m.get("weak", false):
+		t += ", голоден"
+	elif str(m.get("lack", "")) != "":
+		t += ", кончилось: %s" % Items.title(m.lack).to_lower()
 	if _rest > 0.0:
 		t = "отдыхает"
 	if q.state == "sleep":
@@ -48,25 +54,26 @@ func drive(q: Person, dt: float) -> Array:
 			ghost = true
 			done = true
 		return [v.normalized(), 1.8]
-	if m.role != "" and is_instance_valid(ship) and not ship.lost and not ship.sunk:
+	if m.role != "" and not shore and is_instance_valid(ship) and not ship.lost and not ship.sunk:
 		return _aboard(q, dt)
 	ship = null
+	var job: String = Squad.FETCH.get(m.role, "food") if shore else str(m.job)
 	if G.sky.time - float(m.fed) > Squad.MEAL:
 		_eat(q)
 	var h := G.sky.hour()
-	if (h > 22.0 or h < 5.4) and m.job != "guard":
+	if (h > 22.0 or h < 5.4) and job != "guard":
 		return _night(q)
 	if _rest > 0.0:
 		_rest -= dt
 		q.state = "sit"
 		return [Vector3.ZERO, 0.0]
-	if m.job == "follow":
+	if job == "follow":
 		return _follow(q)
-	if m.job == "stay":
+	if job == "stay":
 		var v := Brain.to(q, G.vec(m.post))
 		q.state = "walk" if v.length() > 1.5 else "idle"
 		return [v.normalized(), 1.8 if v.length() > 1.5 else 0.0]
-	if m.job == "guard":
+	if job == "guard" or job == "own" and m.get("trade", "") == "guard":
 		return _guard(q, dt)
 	if G.sky.rain > 0.6:
 		return [Vector3.ZERO, 0.0]
@@ -79,7 +86,7 @@ func drive(q: Person, dt: float) -> Array:
 				_rest = 14.0  # присел передохнуть
 				return [Vector3.ZERO, 0.0]
 			_wait = 2.5
-			q._steps = s.work(q, m.job)
+			q._steps = s.work(q, job)
 			q._on = false
 			q._left = 0.0
 		return [Vector3.ZERO, 0.0]
@@ -106,8 +113,19 @@ func _follow(q: Person) -> Array:
 
 ## Поесть: из запаса отряда, потом из рюкзака игрока.
 func _eat(q: Person) -> void:
+	var sea: Vehicle = s.vessel if m.get("team", "land") == "sea" else null
+	if sea:
+		# Сначала горячее с камбуза, потом что есть в тюках.
+		var g := Galley.of(sea)
+		if g and Galley.serve(g) != "":
+			m.fed = G.sky.time
+			return
+		for id in Squad.EAT:
+			if Hold.take(sea, id):
+				m.fed = G.sky.time
+				return
 	for id in Squad.EAT:
-		if s.count(id) > 0:
+		if sea == null and s.count(id) > 0:
 			s.store[id] = s.count(id) - 1
 			m.fed = G.sky.time
 			_rest = 9.0
@@ -119,7 +137,7 @@ func _eat(q: Person) -> void:
 			_rest = 9.0
 			G.say("%s берёт из рюкзака: %s" % [m.name, Items.title(id).to_lower()])
 			return
-	if G.sky.time - float(m.fed) > Squad.MEAL * 3.0:
+	if sea == null and G.sky.time - float(m.fed) > Squad.MEAL * 4.0:
 		G.say("%s уходит: в отряде нечего есть" % m.name, "bad")
 		s.dismiss(q)
 	elif G.rng.randf() < 0.002:
@@ -221,6 +239,10 @@ func _aboard(q: Person, dt: float) -> Array:
 			_sailor(q, dt)
 		"cook":
 			_cook(q, dt)
+		"carp":
+			_carpenter(q, dt)
+		"look":
+			_lookout(q, dt)
 		"guard":
 			if not _shoot(q, dt, 34.0):
 				q.state = "idle"
@@ -229,29 +251,165 @@ func _aboard(q: Person, dt: float) -> Array:
 	return [Vector3.ZERO, 0.0]
 
 
+## Общее дело команды: матросы оснащают мачты, плотники шьют корпус, на берегу все скребут днище.
+func _common(q: Person, dt: float, can: Array) -> bool:
+	if not s.task in can:
+		return false
+	q.state = "work"
+	task = "bail"
+	_job -= dt * s.pace(ship)
+	if _job > 0.0:
+		return true
+	_job = 7.0
+	var b := G.player.bag
+	var near := G.player.deck == ship or G.player.vehicle == ship
+	var have := func(id: String) -> int: return Hold.count(ship, id) + s.count(id) + (b.have(id) if near else 0)
+	var spend := func(id: String, n: int) -> void:
+		var k := mini(n, Hold.count(ship, id))
+		if k > 0:
+			Hold.take(ship, id, k)
+		var j := mini(n - k, s.count(id))
+		s.store[id] = s.count(id) - j
+		if n - k - j > 0:
+			b.spend(id, n - k - j)
+	match s.task:
+		"rig":
+			var miss := ""
+			for p: Build.Piece in ship.parts.duplicate():
+				if p.item != "mast" or p.owner_id < 0 or p.data.get("step", "") == "bow":
+					continue
+				for e: Dictionary in Rigging.all(ship.piece_at(ship.shape_owner_get_shape_index(p.owner_id, 0))):
+					if e.done or str(e.get("no", "")) != "":
+						continue
+					var bad := Rigging.make(e, have, spend)
+					if bad == "":
+						ship.rig.refresh()
+						G.snd.any("creak", 3, ship.global_position, -6.0)
+						G.say("%s: %s - готово" % [m.name, str(e.name).to_lower()])
+						return true
+					miss = bad if miss == "" else miss
+			s.task = ""
+			G.say("Оснастка закончена" if miss == "" else "Оснастку не закончить, %s" % miss, "ok" if miss == "" else "bad")
+		"hull":
+			var y := _yard()
+			for what: String in ["skin", "deck"]:
+				var p := s.next_part(y, what) if y else {}
+				if p.is_empty():
+					continue
+				var n := int(p.need.get("plank", 1))
+				if int(have.call("plank")) < n:
+					s.task = ""
+					G.say("Достройка встала: нужны доски", "bad")
+					return true
+				spend.call("plank", n)
+				ship.attach("plank", p.xf, p.size, p.data)
+				Yard.touch()
+				_job = 3.0
+				G.snd.at("nail", (p.xf as Transform3D).origin)
+				return true
+			s.task = ""
+			G.say("Корпус обшит, палуба настелена", "ok")
+		"scrape":
+			ship.foul = maxf(0.0, ship.foul - 0.06)
+			ship._dirty = true
+			G.snd.at("dig_stone1", ship.global_position, -8.0)
+			if ship.foul <= 0.0:
+				s.task = ""
+				G.say("Днище чистое", "ok")
+	return true
+
+
+func _yard() -> Yard.Ship:
+	return Yard.ship_of(ship.piece_at(ship.shape_owner_get_shape_index(ship.bilge.keel_piece.owner_id, 0))) if ship.bilge.keel_piece else null
+
+
+## Плотник: заделывает пробоины, откачивает воду, ведёт достройку.
+func _carpenter(q: Person, dt: float) -> void:
+	q.state = "idle"
+	_fix -= dt * s.pace(ship)
+	if _fix < 0.0:
+		_fix = 6.0
+		_plug()
+	if ship.water > 0.03:
+		_bail(q, dt)
+	else:
+		_common(q, dt, ["hull", "scrape", "rig"])
+
+
+func _bail(q: Person, dt: float) -> void:
+	q.state = "work"
+	task = "bail"
+	var room := {}
+	for o in ship.bilge.rooms:
+		if room.is_empty() or float(o.water) > float(room.water):
+			room = o
+	if not room.is_empty():
+		room.water = maxf(0.0, float(room.water) - dt * 0.05)
+		ship.bilge.total(ship)
+
+
+## Вперёдсмотрящий: землю, мель и чужое судно видит раньше всех.
+func _lookout(q: Person, dt: float) -> void:
+	q.state = "idle"
+	_job -= dt
+	if _job > 0.0:
+		return
+	_job = 6.0
+	var fw := -ship.global_basis.z
+	for i in 9:
+		var d := fw.rotated(Vector3.UP, (i - 4) * 0.28)
+		for r: float in [120.0, 220.0, 340.0]:
+			var p := ship.global_position + d * r
+			if G.world.water_level(p.x, p.z) < -900.0:
+				if _said != "земля":
+					_said = "земля"
+					G.say("%s: земля %s!" % [m.name, "прямо по курсу" if absi(i - 4) < 2 else "справа" if i < 4 else "слева"], "ok")
+				return
+	_said = ""
+
+
+var _said := ""
+
+
 ## Пост на судне: у штурвала, у мачты, у пушки, на носу. Выбираем палубу под открытым небом.
 func _station() -> Dictionary:
 	var at := Vector3.ZERO
 	var yaw := 0.0
 	var want := Vector3(0, 0, 0)
-	var n := s.mates.find(m)
+	var same := s.crew().filter(func(o: Dictionary) -> bool: return o.role == m.role)
+	var n := maxi(0, same.find(m))
 	match str(m.role):
 		"helm":
 			for p in ship.parts:
 				if p.item == "helm":
 					want = p.xf.origin + Vector3(0, 0, 0.75)
 		"sail":
-			for p in ship.parts:
-				if p.item == "mast" and p.data.get("step", "") != "bow":
-					want = p.xf.origin + Vector3(0.7 if n % 2 else -0.7, 0, 0.6)
+			var masts := ship.parts.filter(func(p: Build.Piece) -> bool: return p.item == "mast" and p.data.get("step", "") != "bow")
+			if not masts.is_empty():
+				var p: Build.Piece = masts[n % masts.size()]
+				var k := n / masts.size()
+				want = p.xf.origin + Vector3((0.7 + 0.5 * (k / 2)) * (1.0 if k % 2 else -1.0), 0, 0.6 + 0.4 * (k / 2))
 		"gun":
-			for p in ship.parts:
-				if p.item == "cannon":
-					want = p.xf.origin + p.xf.basis.z * 1.1
-					yaw = p.xf.basis.get_euler().y
+			var guns := ship.parts.filter(func(p: Build.Piece) -> bool: return p.item == "cannon")
+			if not guns.is_empty():
+				var p: Build.Piece = guns[n % guns.size()]
+				want = p.xf.origin + p.xf.basis.z * 1.1
+				yaw = p.xf.basis.get_euler().y
+				return {"at": want - Vector3(0, p.size.y * 0.5 - 0.02, 0), "yaw": yaw}
 		"guard":
-			want = Vector3(0.4, 0, -ship._len * 0.28)
+			want = Vector3(0.7 if n % 2 else -0.7, 0, -ship._len * (0.28 - 0.12 * (n / 2)))
+		"carp":
+			want = Vector3(0.5 if n % 2 else -0.5, 0, ship._len * (0.04 + 0.08 * (n / 2)))
+		"look":
+			for p in ship.parts:
+				if p.data.get("form", "") == "nest":
+					return {"at": p.xf.origin + Vector3(0.55, -0.42, 0.3), "yaw": 0.0}
+			want = Vector3(0, 0, -ship._len * 0.36)
 		"cook":
+			var g := Galley.of(ship)
+			if g:
+				var f := g.xf.basis.z
+				return {"at": g.xf.origin + f * 0.72 - Vector3(0, Galley.SIZE.y * 0.5 - 0.02, 0), "yaw": g.xf.basis.get_euler().y}
 			want = Vector3(-0.5, 0, ship._len * 0.16)
 	want.z = clampf(want.z, -ship._len * 0.42, ship._len * 0.42)
 	# Ноги на палубе: луч сверху вниз сквозь пустоту до первой доски.
@@ -297,7 +455,7 @@ func _steer(q: Person, dt: float) -> void:
 		if l < -900.0 or l - G.world.top(p.x, p.z) < 1.0:
 			off += -1.4 if a >= 0.0 else 1.4
 			break
-	ship._steer = move_toward(ship._steer, clampf(-off * 1.6, -1.0, 1.0), dt * 2.0)
+	ship._steer = move_toward(ship._steer, clampf(-off * 1.6, -1.0, 1.0), dt * 2.0 * s.pace(ship))
 	ship.throttle = move_toward(ship.throttle, 0.8, dt * 0.5)
 
 
@@ -308,24 +466,21 @@ func _sailor(q: Person, dt: float) -> void:
 	var w := r._wind()
 	var fw := Vector3(0, 0, -1)
 	if ship.water > 0.03:
-		q.state = "work"
-		task = "bail"
-		var room := {}
-		for o in ship.bilge.rooms:
-			if room.is_empty() or float(o.water) > float(room.water):
-				room = o
-		if not room.is_empty():
-			room.water = maxf(0.0, float(room.water) - dt * 0.05)
-			ship.bilge.total(ship)
+		_bail(q, dt)
 	_fix -= dt
 	if _fix < 0.0:
-		_fix = 7.0
-		_plug()
+		_fix = 9.0
+		if not s.crew().any(func(o: Dictionary) -> bool: return o.role == "carp"):
+			_plug()
+	if _common(q, dt, ["rig", "scrape"]):
+		return
+	# Чем меньше рук, тем дольше тянут снасти.
+	dt *= s.pace(ship)
 	for p: Build.Piece in r.spars + r.lines.filter(func(l: Build.Piece) -> bool: return l.data.role == "stay"):
 		if not p.data.has("sail"):
 			continue
 		var up := float(p.data.get("up", 0.0))
-		var want := 1.0 if s.go and G.sky.wind < 0.85 else 0.35 if s.go else 0.0
+		var want := (s.canvas if G.sky.wind < 0.85 else minf(s.canvas, 0.35)) if s.go else 0.0
 		if absf(up - want) > 0.02:
 			p.data.up = move_toward(up, want, dt * 0.12)
 			task = "bail"
@@ -351,7 +506,7 @@ func _sailor(q: Person, dt: float) -> void:
 func _plug() -> void:
 	if ship.bilge.holes.is_empty() or ship.bilge.ship == null:
 		return
-	var have := s.count("plank") > 0 or G.player.bag.count("plank") > 0
+	var have := Hold.count(ship, "plank") > 0 or s.count("plank") > 0 or G.player.bag.count("plank") > 0
 	if not have:
 		return
 	var y := Yard.ship_of(ship.piece_at(ship.shape_owner_get_shape_index(ship.bilge.keel_piece.owner_id, 0))) if ship.bilge.keel_piece else null
@@ -360,7 +515,9 @@ func _plug() -> void:
 	var p := s.next_part(y, "skin")
 	if p.is_empty():
 		return
-	if s.count("plank") > 0:
+	if Hold.take(ship, "plank"):
+		pass
+	elif s.count("plank") > 0:
 		s.store.plank = s.count("plank") - 1
 	else:
 		G.player.bag.take("plank", 1)
@@ -377,19 +534,20 @@ func _cook(q: Person, dt: float) -> void:
 	_fix -= dt
 	if _fix > 0.0:
 		return
-	_fix = 60.0
-	for raw: String in ["meat", "fish_cod", "fish_trout", "fish_carp", "potato", "carrot", "cabbage", "mushroom", "grain", "corn"]:
-		var from_bag := s.count(raw) == 0 and G.player.bag.count(raw) > 0
-		if s.count(raw) > 0 or from_bag:
-			if from_bag:
-				G.player.bag.take(raw, 1)
-			else:
-				s.store[raw] = s.count(raw) - 1
-			s.add("bread" if raw == "grain" else "meat_cooked" if raw == "meat" else "fish_cooked" if raw.begins_with("fish") else raw, 1)
-			if G.player.food < 70.0 and G.player.deck == ship:
-				G.player.food = minf(100.0, G.player.food + 24.0)
-				G.say("%s: обед готов, ешь горячим" % m.name, "ok")
-			return
+	_fix = 14.0 / s.pace(ship)
+	var b := G.player.bag
+	var mine := G.player.deck == ship
+	var g := Galley.of(ship)
+	if g:
+		if not Galley.cook(g, func(id: String) -> int: return Hold.count(ship, id) + s.count(id), func(id: String) -> void:
+				if not Hold.take(ship, id):
+					s.store[id] = s.count(id) - 1) and Galley.count(g) == 0 and G.rng.randf() < 0.12:
+			G.say("%s: готовить не из чего, %s" % [m.name, "нет дров" if int(g.data.fuel) <= 0 and Hold.food(ship) > 0 else "в тюках нет еды"], "bad")
+		if mine and G.player.food < 45.0 and Galley.count(g) > 0 and G.rng.randf() < 0.3:
+			G.say("%s: обед готов, бери в кубрике" % m.name)
+		return
+	if G.rng.randf() < 0.05:
+		G.say("%s: поставь камбуз, тогда будет горячее" % m.name)
 
 
 ## Артиллерист заряжает и бьёт по приказу или по налётчикам на берегу.
@@ -402,9 +560,13 @@ func _gunner(q: Person, dt: float) -> void:
 			continue
 		if not p.data.get("load", false):
 			if _fix < 0.0:
-				_fix = 5.0
+				_fix = 5.0 / s.pace(ship)
 				var b := G.player.bag
-				if s.count("gunpowder") >= 2 and s.count("stone") >= 1:
+				if Hold.count(ship, "gunpowder") >= 2 and Hold.count(ship, "stone") >= 1:
+					Hold.take(ship, "gunpowder", 2)
+					Hold.take(ship, "stone")
+					p.data.load = true
+				elif s.count("gunpowder") >= 2 and s.count("stone") >= 1:
 					s.spend({"gunpowder": 2, "stone": 1})
 					p.data.load = true
 				elif b.count("gunpowder") >= 2 and b.count("stone") >= 1:

@@ -135,6 +135,12 @@ static func lid(st: Dictionary, z: float, top: float) -> float:
 # --- сетка
 
 
+## Каким рисунком дерева волокна лягут вдоль этого направления.
+static func along(d: Vector3) -> float:
+	var a := d.abs()
+	return 12.0 if a.x >= a.y and a.x >= a.z else 18.0 if a.y >= a.z else 19.0
+
+
 class Soup:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -180,6 +186,8 @@ class Soup:
 		nn = nn.normalized()
 		if nn.dot(out) < 0.0:
 			nn = -nn
+		if kind == 12.0 or kind == 18.0 or kind == 19.0:
+			kind = Shaped.along(b - a)  # волокна идут вдоль доски, куда бы она ни гнулась
 		tri(a, b, d, nn, col, kind, mid)
 		tri(a, d, e, nn, col, kind, mid)
 
@@ -368,6 +376,8 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			_board(s, data, item == "plank_dark")
 		"port":
 			_port(s, data)
+			if data.has("gun"):
+				_muzzle(s, data)
 		"bulk":
 			_bulk(s, size, data)
 		"net":
@@ -394,6 +404,15 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			Galley.soup(s, data)
 		"flag":
 			_flag(s, size, data)
+		"cap":
+			var p := PackedVector3Array()
+			for i in data.e.size() / 3:
+				p.append(Vector3(data.e[i * 3], data.e[i * 3 + 1], data.e[i * 3 + 2]))
+			if data.has("row"):
+				Balcony.strip(s, p, Vector3.ZERO, 0.045, 0.075, DARK, 12.0)
+			else:
+				Balcony.strip(s, p, Vector3(0, 0.02, 0), 0.115, 0.035, DARK, 12.0)
+				Balcony.strip(s, p, Vector3(0, -0.05, 0), 0.075, 0.035, DARK.darkened(0.12), 12.0)
 		"leaf":
 			Balcony._door(s, data)
 	var bare := PackedColorArray()
@@ -405,7 +424,7 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 			_coat(s, i, c)
 		for i in s.marks.size():
 			# Стекло и петли остаются как есть, их красят только отдельно.
-			if str(s.marks[i][0]).get_slice(":", 0) in ["glass", "bar"]:
+			if str(s.marks[i][0]).get_slice(":", 0) in ["glass", "bar", "gun"]:
 				for j in range(int(s.marks[i][1]), int(s.marks[i + 1][1]) if i + 1 < s.marks.size() else s.v.size()):
 					s.c[j] = bare[j]
 	if data.has("paints"):
@@ -418,6 +437,28 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false)
 						s.c[j] = bare[j]
 					_coat(s, j, Color(c))
 	return s
+
+
+## Ствол пушки, выглядывающий из открытого люка.
+static func _muzzle(s: Soup, data: Dictionary) -> void:
+	var e: Array = data.e
+	var n := e.size() / 6
+	var c := Vector3.ZERO
+	for i: int in [0, n - 1]:
+		c += (Vector3(e[i * 6], e[i * 6 + 1], e[i * 6 + 2]) + Vector3(e[i * 6 + 3], e[i * 6 + 4], e[i * 6 + 5])) * 0.25
+	s.mark("gun")
+	var col := Color(0.17, 0.17, 0.19)
+	var form := [[-0.5, 0.115], [0.42, 0.095], [0.44, 0.13], [0.52, 0.13], [0.54, 0.10], [0.60, 0.115]]
+	for i in 8:
+		var a := i * TAU / 8.0
+		var b := (i + 1) * TAU / 8.0
+		for j in form.size() - 1:
+			var p := c + Vector3(cos(a) * form[j][1], form[j][0], sin(a) * form[j][1])
+			var q := c + Vector3(cos(b) * form[j][1], form[j][0], sin(b) * form[j][1])
+			var u := c + Vector3(cos(b) * form[j + 1][1], form[j + 1][0], sin(b) * form[j + 1][1])
+			var v := c + Vector3(cos(a) * form[j + 1][1], form[j + 1][0], sin(a) * form[j + 1][1])
+			s.quad(p, q, u, v, Vector3(cos(a), 0.0, sin(a)), col, 0.0, c)
+		s.tri(c + Vector3(0, 0.595, 0), c + Vector3(cos(a) * 0.115, 0.60, sin(a) * 0.115), c + Vector3(cos(b) * 0.115, 0.60, sin(b) * 0.115), Vector3.UP, Color(0.05, 0.05, 0.06), 0.0, c)
 
 
 static func _coat(s: Soup, i: int, c: Color) -> void:
@@ -707,7 +748,16 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 				all.v.append_array(t * s.v)
 				all.n.append_array(s.n if turned else Transform3D(t.basis, Vector3.ZERO) * s.n)
 				all.c.append_array(s.c)
-				all.uv.append_array(s.uv)
+				if turned:
+					all.uv.append_array(s.uv)
+				else:
+					# Деталь повёрнута относительно киля - вместе с ней поворачиваются и волокна.
+					var u := s.uv.duplicate()
+					var to := {12.0: along(t.basis.x), 18.0: along(t.basis.y), 19.0: along(t.basis.z)}
+					for i in u.size():
+						if to.has(u[i].x):
+							u[i].x = to[u[i].x]
+					all.uv.append_array(u)
 				all.uv2.append_array(s.uv2 if turned else _turned(s.uv2, t.basis))
 			q[0].mesh = to_mesh(all)
 			q[0].transform = base
@@ -786,7 +836,7 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out = Balcony.shapes(p.data)
 		"leaf":
 			out.append(Balcony.leaf(p.data))
-		"net", "hang", "flag":
+		"net", "hang", "flag", "cap":
 			pass  # по ним лезут, а не упираются
 		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley":
 			var b := BoxShape3D.new()
@@ -840,7 +890,7 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return (size.x + float(data.get("rise", 1.0)) * 2.2) * KEEL.x * KEEL.y
 		"rib":
 			return (float(data.w) * 2.0 + float(data.top[0]) + float(data.top[1])) * RIB.x * RIB.y
-		"net", "hang", "flag":
+		"net", "hang", "flag", "cap":
 			return 0.01
 		"bulk":
 			return size.y * size.z * 0.75 * THICK

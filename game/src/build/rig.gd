@@ -497,6 +497,11 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 					elif kind == "gaff":
 						# Четырёхугольник: у мачты ниже, к концу гафеля выше, задняя шкаторина чуть внутрь.
 						q = Vector3(s * lerpf(1.0, 0.74, t), t * (0.70 + 0.30 * s), belly * 0.8)
+					elif kind == "square":
+						# Низ шире верха, боковые шкаторины чуть внутрь, пузо ближе к низу.
+						q.x *= (0.90 + 0.20 * t) * (1.0 - 0.07 * sin(PI * t))
+						if j == N:
+							q.y += 0.09 * sin(PI * s)
 					elif j == N:
 						q.y += 0.07 * sin(PI * s)  # нижняя кромка дугой
 					v.append(q)
@@ -552,9 +557,10 @@ func _process(dt: float) -> void:
 			_swing_boom(p, w, dt)
 		var d := now(p).basis.x
 		var push := w.dot(d.cross(Vector3.UP).normalized())
-		var full := clampf(absf(push) * 0.16, 0.0, 1.0) * minf(p.size.x, 3.5) * 0.26
+		var full := clampf(absf(push) * 0.16, 0.0, 1.0) * minf(p.size.x, 9.0) * 0.20
 		var loose := 0.05 * sin(_flap * 9.0 + p.size.x) * clampf(2.5 - absf(push), 0.0, 1.0) * clampf(w.length() * 0.3, 0.0, 1.0)
-		p.data.blow = lerpf(float(p.data.get("blow", 0.0)), full * signf(push) + loose, 1.0 - exp(-dt * 4.0))
+		full = maxf(full, minf(p.size.x, 9.0) * 0.05 * clampf(w.length(), 0.0, 1.0))  # полотно никогда не висит доской
+		p.data.blow = lerpf(float(p.data.get("blow", 0.0)), full * signf(push + 0.001) + loose, 1.0 - exp(-dt * 4.0))
 		_pose_spar(p, float(p.data.blow) if absf(float(p.data.blow)) > 0.02 else 0.02)
 	crane.pose(dt)
 	for p in lines:

@@ -881,6 +881,7 @@ func launch(v: Dictionary, seen: bool) -> void:
 	var ship := Vehicle.from_pieces(hull, null)
 	if ship == null:
 		return
+	ship.folk = str(v.id)
 	var n: int = 0
 	for q: String in v.done:
 		n += 1 if FLEET.has(q) else 0
@@ -911,7 +912,7 @@ func spawn_boat(t: Transform3D, L: float, w: float, sail: bool) -> void:
 	for q: Array in Blueprint.boat(L, w, sail):
 		q[3].nail = true
 		parts.append([q[0], G.xf_arr(q[1]), G.arr(q[2]), q[3], 120.0])
-	Vehicle.restore({"xf": G.xf_arr(t), "water": 0.0, "moored": true, "sunk": false, "parts": parts})
+	Vehicle.restore({"xf": G.xf_arr(t), "water": 0.0, "moored": true, "sunk": false, "folk": str(at(t.origin, 200.0).get("id", "")), "parts": parts})
 
 
 func _finish(v: Dictionary) -> void:

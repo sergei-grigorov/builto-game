@@ -11,6 +11,8 @@ var moored := false
 var _aground := 0.0
 var berth := Vector3.INF  # деревенское: сойдёт на воду - его подтянут сюда, к причалу, и поставят на якорь
 var sunk := false
+var folk := ""  # чьё судно: номер деревни, пусто - игрока
+var foul := 0.0  # как обросло днище, от 0 до 1
 var lost := false
 var driven := false
 var throttle := 0.0
@@ -996,7 +998,9 @@ func _sailing() -> void:
 func _under_canvas() -> void:
 	var q := rig.force()
 	var f: Vector3 = q[0]
-	apply_central_force(Vector3(f.x, 0, f.z))
+	# Мало людей - паруса стоят хуже, обросло днище - вязнет ход.
+	var k := (lerpf(0.45, 1.0, G.folk.squad.pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
+	apply_central_force(Vector3(f.x, 0, f.z) * k)
 	apply_torque(global_basis.z * -float(q[1]) * 0.55)
 
 
@@ -1059,6 +1063,11 @@ func _mast_strain() -> void:
 		if (G.player.deck == self or G.player.vehicle == self) and _strain < Time.get_ticks_msec():
 			_strain = Time.get_ticks_msec() + 12000.0
 			G.say("Мачта трещит. Убери парус или натяни ванты к бортам", "bad")
+
+
+## Сколько рук нужно, чтобы судно шло в полную силу.
+func hands() -> float:
+	return 1.0 if _len < 10.0 else ceilf((_len - 5.0) / 2.6)
 
 
 ## Сила упряжки: повозку тянут запряжённые звери, по две верёвки на каждого.
@@ -1285,7 +1294,7 @@ func save() -> Dictionary:
 		if p.nailed:
 			x.nail = true
 		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1)])
-	return {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "sunk": sunk, "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
+	return {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "sunk": sunk, "folk": folk, "foul": snappedf(foul, 0.001), "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
 
 
 static func restore(d: Dictionary) -> void:
@@ -1307,3 +1316,5 @@ static func restore(d: Dictionary) -> void:
 	v.bilge.total(v)
 	v.moored = d.moored
 	v.sunk = d.sunk
+	v.folk = d.get("folk", "")
+	v.foul = float(d.get("foul", 0.0))
