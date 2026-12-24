@@ -57,7 +57,12 @@ func refresh() -> void:
 	spars.clear()
 	lines.clear()
 	crane.pulleys.clear()
+	_floors.clear()
+	_deep.clear()
 	for p: Build.Piece in _pieces():
+		if p.data.get("form", "") == "deck":
+			var k := [int(p.data.keel), snappedf(float(p.data.at[0]), 0.1), snappedf(float(p.data.at[1]), 0.1), float(p.data.y)]
+			_floors[k] = k
 		if p.data.has("rid"):
 			_by[int(p.data.rid)] = p
 		if p.fix == "line":
@@ -365,6 +370,8 @@ func path(p: Build.Piece) -> Array:
 	return [[[[a, b], 0.040]], [], []]
 
 
+var _floors: Dictionary = {}  # пролёты палуб: [киль, от, до, высота]
+var _deep: Dictionary = {}  # [шпангоут, борт] -> насколько палуба ниже кромки борта
 var _mounts: Array = []  # куда канаты приходят: [вид, место]; кладутся сами, вместе с канатами
 var _slots: Dictionary = {}  # сколько канатов уже пришло на эту планку
 
@@ -381,11 +388,19 @@ func _rail(q: Build.Piece, lo: Vector3) -> Dictionary:
 	var key := [q.data.get("rid", 0), e]
 	var n := int(_slots.get(key, 0))
 	_slots[key] = n + 1
-	var big := float(q.data.w) > 2.8
+	# Планку вешают изнутри на высокий фальшборт; где палуба почти вровень с бортом, нагели стоят поверху.
+	var deep: float = _deep.get(key, -1.0)
+	if deep < 0.0:
+		deep = 9.0
+		for k: Array in _floors:
+			if k[0] == int(q.data.get("keel", 0)) and float(q.data.x) > k[1] - 0.1 and float(q.data.x) < k[2] + 0.1 and k[3] < top + 0.05:
+				deep = minf(deep, maxf(0.0, top - k[3]))
+		_deep[key] = deep
+	var big := float(q.data.w) > 2.8 and deep > 0.62
 	if n == 0:
 		_mounts.append(["pinrail", Transform3D(Basis(x, up, x.cross(up)), at - out * 0.23 - up * 0.58 if big else at)])
 	at += x * [0.17, -0.17, 0.0][n % 3]  # мимо головы шпангоута
-	return {"block": at + up * (0.10 if big else 0.34), "over": at - out * 0.22 + up * 0.05, "pin": at - out * 0.27 - up * (0.34 if big else 0.22)}
+	return {"block": at + up * (0.10 if big else 0.34), "over": at - out * 0.22 + up * 0.05, "pin": at - out * 0.27 - up * (0.34 if big else minf(0.22, deep))}
 
 
 ## Нагель на кофель-планке за мачтой. o - ось мачты на высоте рея, lo - где канат привязали к палубе.
