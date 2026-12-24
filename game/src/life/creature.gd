@@ -40,6 +40,12 @@ var _eggs := 0.0
 var _sink := 0.0
 
 
+## Съеденная или разделанная туша исчезает сама: из общего списка её убирают тут же, пока по нему не прошёлся охотник.
+func _exit_tree() -> void:
+	if G.fauna and is_instance_valid(G.fauna):
+		G.fauna.list.erase(self)
+
+
 func setup(k: String) -> void:
 	kind = k
 	d = Species.ALL[k]
