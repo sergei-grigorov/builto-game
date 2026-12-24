@@ -1,0 +1,2380 @@
+Eine Welt, in der alles von Hand entsteht
+Fortsetzen: 
+Meine Welten
+Neue Welt
+Einstellungen
+Zurück
+Beenden
+%s\nTag %d, Seed %d
+Löschen
+Sicher?
+Name
+Stilles Tal
+Neue Küste
+Fernes Land
+Grüne Hügel
+Alter Wald
+Erster Tag
+Seed: eine Zahl oder ein Wort. Leer: zufällige Welt
+zufällig
+Starten
+Welt
+gerade
+gedrechselt
+Kreuzform
+Bögen
+aus Seil
+geschnitzte Tafel
+an der Bordwand
+gebogen
+Geländer
+Fenster
+feste Wand
+Der Balkon wird an Balken befestigt: Ziele auf die Bordwand am Deck oder auf einen Querbalken
+Hier hält der Vorsteven die Bordwände: Der Balkon kommt zwischen Spanten
+Hier ist schon ein Balkon
+Balkon auf Deckhöhe, Geländer %s
+Fortsetzung der Galerie: Abschnitt %s m
+Das Geländer kommt aufs Deck oder auf die Bordwand
+Hier hat das Geländer keinen Halt
+Hier ist schon ein Geländer
+Geländer an der Bordwand, %s
+Geländer quer über das Deck. Der Durchgang bleibt dort, wohin du schaust
+Zwischen die Spanten passt keine Tür
+Hier ist schon eine Tür
+Es fehlt: %s
+Geländer: %s
+Überstand %s m
+Form: %s
+Geländer
+Balkon
+Schließen
+Öffnen
+\nDieser Abschnitt: %s
+Abschnitt: %s
+Alles mit Fenstern schließen
+Geländer ändern
+Tür einschneiden
+Tür weiter hinten
+Es knarrt: zu schwer. Setze eine Stütze
+Ziele auf den Mast: einen aufrecht gestellten Stamm
+Der Platz ist besetzt
+Geh ein Stück zur Seite
+Kein Halt für das Teil
+Ziele auf eine Öffnung in der Wand
+Geh näher an die Öffnung
+Die Öffnung ist nicht geschlossen: Sie braucht ringsum einen Rand
+Zu schmal: breiter ausschneiden
+Eine Tür braucht eine Öffnung von über anderthalb Metern
+Lege zuerst eine Stange auf die Böcke
+Bock. Stelle einen zweiten gegenüber auf und lege eine Stange darüber
+In einer Linie mit dem ersten: %s m
+Böcke stehen auf dem Boden
+Stange auf zwei Böcken
+Stange vom Bock zum Boden
+Reicht nicht bis zum zweiten Bock: Länge %s m nötig
+Die Stange liegt schon
+Stöcke nötig: %d
+Gerippe: Darauf kommen die Zweige
+Liegt auf dem Gerippe
+Unter dem Zweig sind keine Stöcke: Er fällt durch
+Diese Seite ist schon gedeckt
+Der Zweig ist durchgefallen: Lege zuerst Stöcke auf die Stange
+leer
+%s%s, %d kg
+ und mehr
+Essen
+Material
+Werkzeug und Ausrüstung
+Einlagern: %s
+Eingelagert: %d. %s
+Mehr passt nicht hinein: höchstens %d kg
+Alles nehmen
+Der Rucksack ist voll, der Rest blieb in der Ladung
+Beladen
+Passt nicht: höchstens %d kg und %d Arten von Dingen
+Entladen
+Zusammenpacken
+Lässt sich an Deck oder Boden festbinden
+Seile nötig: %d
+im Feuer verbrannt
+Das Feuer ist erstickt: Lass einen Spalt für Luft
+Holz am Feuer verkohlt: Rücke das Lagerfeuer weg oder umgib es mit Steinen
+Verbrannt
+Fertig: 
+Fertig im Kessel: 
+Das Schiff brennt! Lösche mit Wasser
+Das Gebäude brennt! Lösche mit Wasser
+vom Blitz getroffen
+Das Krähennest kommt auf einen hohen Mast
+Plattform um den Mast: weite Sicht
+Über den Wanten: Die Webleinen führen zur Plattform
+Es gibt schon einen Bugspriet
+Zu lang: Der Bugspriet ist kürzer als der halbe Kiel
+Bugspriet. Von ihm geht ein Stag zum Mast, am Stag ein Klüver, darunter noch eine Rah
+Es gibt schon eine Galionsfigur
+Galionsfigur am Vorsteven
+Abschnitt der Helling. Setze den nächsten daran, hinunter zum Wasser
+Dahinter bricht der Grund ab: zu steil
+Zu steil für eine Helling
+Setzt die Helling fort, Neigung %d°
+. Tiefe %s m, ein Schiff bis %d m schwimmt auf
+Hier liegt schon ein Abschnitt
+\nDer Boden ist zu %d%% bewachsen, Tempo %d%% geringer
+. Wird im Trockenen gereinigt, auf der Helling
+Boden abkratzen
+Der Boden ist sauber: Das Schiff läuft wieder mit vollem Tempo
+Die Kombüse kommt aufs Deck oder auf einen Boden
+Herd für die Mannschaft: Der Koch nimmt Essen aus dem Laderaum, die Mahlzeit holt man hier
+%s\n%s, Brennholz für %d Ladungen
+Fertige Schüsseln: %d
+Kein fertiges Essen
+Holz nachlegen
+Kochen
+Die Kombüse ist voll
+Brennholz oder Kohle nötig
+Essen nehmen
+Axt oder Messer nötig
+Kiel bauen
+%s m, mit Vor- und Achtersteven
+Spant bauen
+Breite %s, Höhe %s m
+Mast bauen
+%s m
+Hellingabschnitt bauen
+3 m Gleitbahn, lege sie aneinander bis zum Wasser
+Palette binden
+bis %d kg Last
+Rah bauen
+Palette nageln
+Bock binden
+Höhe %s m
+Fasern nötig: %d
+Davit binden
+kommt aufs Deck an die Bordwand
+3 Seile im Rucksack nötig
+Steuerrad binden
+kommt irgendwo aufs Deck
+2 Seile nötig: im Rucksack oder im Haufen
+Es fehlen Steine: %d
+Boot
+Rolle. Hänge einen Haken daran oder spanne ein Seil zu einer anderen Rolle
+Rolle mit Haken. Spanne ein Seil von der Rolle zum Deck oder zu einem Pfosten: Daran wird gezogen
+Flaschenzug: %d %s, bis %d kg
+Rolle
+Rollen
+Rollen
+\nAm Haken: %s, %d kg. Seil %s m
+\nSeil %s m
+Nichts zum Ziehen: Spanne ein Seil von der Rolle zum Deck
+Schwer: %d kg, die Rollen ziehen %d. Füge eine Rolle hinzu
+Boot
+Lukengitter
+Haken anhängen
+Rolle abnehmen
+Aushaken
+Einhaken: 
+Ablassen
+Rah nach links
+Rah nach rechts
+Haken abnehmen
+Rolle: Ziele auf Rah, Balken oder Pfosten
+Rolle an: 
+Rolle anhängen
+Hebebühne
+Fallgitter
+Zugbrücke
+Seilbahnstütze
+Winde
+Steinanker
+Holzanker
+Eisenanker
+Davit
+Kommt auf eine ebene Stelle
+Das ist für Land: Auf dem Schiff hebt man Last mit Rah und Rollen
+Hebt Leute und Last. Später kann sie höher werden
+Setze es in eine Wandöffnung: Das Gitter fährt auf und ab
+Die Brücke klappt dorthin, wohin du schaust. Sie lässt sich verlängern
+Stelle zwei Stützen auf und spanne ein Seil dazwischen
+Zieht Stamm, Felsbrocken oder Boot am Seil heran
+Kommt aufs Deck an die Bordwand: hebt das Boot aus dem Wasser und setzt es an Deck
+Hängt an einem Balken an der Bordwand, am besten am Bug. Auf Befehl sinkt er am Seil auf den Grund
+%s: gehört an die Bordwand eines Schiffs
+Beplanke zuerst die Bordwand
+Lege zuerst das Deck
+Unter dem Gitter steht jemand
+Das Boot ist im Wasser. Die Leiter führt hinunter
+\nHöhe %d m
+Hinauf
+Hinunter
+2 m höher bauen
+Gitter hochziehen
+Gitter herunterlassen
+\nLänge %d m
+Brücke hochziehen
+Brücke herunterlassen
+Einen Meter verlängern
+\nSeil ausgelassen: %d m
+\nHält das Schiff
+\nZu leicht für dieses Schiff: Bei Wind treibt es ab, ein weiterer Anker ist nötig
+Anker lichten
+Anker werfen
+Halt
+Nötig: 
+\nStelle die zweite Stütze höchstens %d m entfernt auf
+\nDie andere Stütze ist %d m entfernt
+Seil spannen
+Das Seil würde durch einen Hügel gehen: Setze die Stützen höher
+Die Seilbahn ist fertig. Steig in die Gondel oder lade etwas hinein
+Losfahren
+Gondel schicken
+Gondel rufen
+\nDas Seil ist eingehakt, %d m bis zur Last
+Winde drehen
+\nIn 30 Metern gibt es nichts zu ziehen
+Schiff
+Einhaken: %s, %d m
+\nBring ein Boot an die Bordwand und hänge es an den Davit
+Boot anhängen
+Das Boot steht an Deck
+Boot am Davit: zu %d%% gehoben
+An Bord heben
+Zu Wasser lassen
+Lage: von selbst
+Flach
+Hochkant
+Aufrecht
+Aufrecht, seitlich
+Der Schräge nach
+Nächste Reihe
+Reihe fortsetzen
+Der Länge nach weiter
+Längs
+Quer
+Auf Maß geschnitten
+Anliegend
+Feuerstelle
+ein Steinring um das Lagerfeuer
+Kleiner Ofen
+niedrig, kurzer Schornstein. Bäckt und wärmt eine Ecke
+Herd mit Platte
+vier Plätze auf der Platte, der Schornstein geht durchs Dach
+Großer Ofen
+mit Liegeplatz: Oben schläft man warm, die Wärme hält bis zum Morgen
+Schmelzofen
+die stärkste Hitze: Erz und Stahl
+Ofen
+%s in der Öffnung: schließt die Ränder von selbst
+%s. Direkt an die Wand geht es nur mit einer Öffnung von %s × %s m
+Die Öffnung ist zu schmal: mindestens %s m nötig
+Die Öffnung ist zu niedrig: schneide sie bis %s m
+Nimm zuerst das Ausgeschnittene aus der Öffnung
+Gras, Blätter und Blumen
+Stroh
+Ocker
+dunkler Ocker
+helles Oliv
+Oliv
+dunkles Oliv
+fuchsrot
+rötlich orange
+Mennige
+Asche und Kohle
+hellgrau
+grau
+dunkelgrau
+schwarz
+Erde, Ton und Schlamm
+Ton
+braun
+schwarzbraun
+erdgrau
+Kalk
+weiß
+Decksplanke
+Abschluss
+Stütze
+Baluster
+Handlauf
+Geländerfuß
+Bogen
+Seil
+Schnitzerei
+Einfassung
+Deckel
+Türbrett
+Scharniere
+Brett
+Balken
+Wandbrett
+Glas
+Fensterrahmen
+Fries
+Gesims
+Dachbrett
+Segeltuch
+Keine Farbe am Pinsel: rühre welche an
+%s\nFarbe %s, reicht für %d
+Die Farbe am Pinsel ist alle
+Teil
+\nDu schaust auf: %s
+Streichen: %s
+Alle gleichen, %d
+Streichen
+Ganz streichen
+Reihe streichen
+Rundum streichen
+Fall
+Brasse
+Schot
+Want
+Steuerleitung
+Seil
+Hebeseil
+Stag
+: noch kein Segel
+: Segel zu %d%% gesetzt
+: Rah um %d° gedreht
+: Baum um %d° ausgestellt
+: hält den Mast
+: bis zum Mast gespannt. Binde einen Klüver an, Segeltuch: %d
+. Klüver %s m², zu %d%% gesetzt
+ aus Eisenstangen
+: Segeltuch anbinden, %d
+. Es fehlt ein Fall: ein Seil von %s zum Deck
+der Mitte der Rah
+dem Fuß des Baums
+. Es fehlt: %s, ein Seil vom Ende zum Deck
+eine Brasse
+eine Schot
+, Segel %s m²
+Segel setzen
+Segel bergen
+Anziehen
+Fieren
+Schot trimmen
+Anbinden
+Segeltuch nötig: %d
+Klüver setzen
+Klüver bergen
+Holen
+links
+rechts
+Brasse 
+Losbinden
+Das Segel passt nicht: ein höherer Mast ist nötig
+Segel abnehmen
+Abnehmen
+Zerbrechen
+Segel streichen
+Zu wenig Farbe: Ein Segel braucht Farbe für mindestens 4 Teile
+Beide Enden müssen am selben Bau sein
+Das andere Ende gehört an ein anderes Teil
+Zu weit für ein Seil
+Wanten, Seite %s
+Steuerbord
+Backbord
+Stehendes Gut
+schon da
+Zweites Stag
+Drittes Stag
+ zum Bugspriet
+ zum vorderen Mast
+Klüver
+Zweiter Klüver
+Außenklüver
+Stagsegel
+Zweites Stagsegel
+Segel
+zuerst %s
+untere
+zweite
+dritte
+vierte
+Rah, %s
+Rahen und Segel
+Segel, Rah: %s
+zuerst die Rah
+Besanbaum
+Besansegel
+zuerst der Baum
+Laufendes Gut
+Krähennest: Plattform am Mast
+Sonstiges
+Wimpel an der Mastspitze
+Flagge am Heck
+Steht schon
+es fehlt: %s, nötig %d
+die untere Rah
+die zweite Rah
+die dritte Rah
+die vierte Rah
+der Baum
+Fall: 
+Schot des Baums
+Brasse: %s, %s
+Ruderbänke gehören in ein Boot. Die Form „Boot“ wählst du am Kiel
+Die Bänke stehen zu dicht
+Hier passt keine Bank hin
+Eine Bank liegt auf Spanten: Setze sie auf beiden Seiten
+Ruderbank: Sitz quer im Boot, hält die Bordwände
+Dollen gehören an ein Boot
+Zuerst eine Bank für den Ruderer
+Alle Bänke haben schon Dollen
+Dollen brauchen eine Bordwand
+Dollen für beide Seiten, aus einem kurzen Stamm
+Riemen kommen in die Dollen
+Alle Dollen sind besetzt
+Ein Paar Riemen
+Stütze: Nimmst du sie weg, gleitet das Schiff ins Wasser
+Stütze: hält das Schiff, insgesamt %d
+Gleitbahn der Helling. Stützen übrig: %d
+Keine Stützen mehr: Das Schiff gleitet ins Wasser. Zur Seite!
+Kiel %s m: So ein Schiff läuft nur von einer Helling. Lege Abschnitte unter den Kiel bis zum Wasser: Sie entstehen aus einem Haufen von 3 Stämmen
+Der Bau ist zu groß: Er hängt an etwas in der Nähe
+Fertig: Geh ans Ruder
+Die Steuerleitung ist gebrochen: Das Schiff gehorcht nicht
+Das Boot ist an Deck festgemacht. Es wird mit demselben Haken gelöst
+im Osten
+im Südosten
+im Süden
+im Südwesten
+im Westen
+im Nordwesten
+im Norden
+im Nordosten
+Das Schiff ist fertig, aber das Wasser ist weit weg
+: %d m %s
+. Gleiten geht ab %d m
+Der Weg zum Wasser ist versperrt: Räume Bäume und Bauten weg, %s, Wasser in %d m
+Das Schiff gleitet ins Wasser
+Das Schiff steht auf der Helling. Repariere es und lass es wieder zu Wasser
+Das Schiff liegt kieloben
+kein Ruder
+die Steuerleitung fehlt
+Hau ruck! Das Schiff fährt auf die Helling
+Ein Leck! Schöpfe mit dem Eimer und stopfe das Loch
+Das Wasser hat eine Planke ohne Spant eingedrückt
+Der Wind hat den Mast gebrochen: Wanten halten ihn, Seile von der Spitze zu den Bordwänden
+Der Mast knarrt. Birg das Segel oder spanne Wanten zu den Bordwänden
+Ausspannen
+Anspannen: %s
+Ein Gespann braucht zwei Seile
+Wir sind frei von der Untiefe!
+Flach! %s m unter dem Kiel. Dreh ins Tiefe ab
+Aufgelaufen. Tauche und grabe mit der Schaufel unter dem Kiel: Das Schiff kommt frei
+Eine Welle hat eine Planke abgerissen: Nagle die Beplankung fest
+Das Schiff ist gesunken. Es bleibt hier
+Ein Loch! Schließ es mit einem Brett oder schöpfe das Wasser aus
+du bist zerschellt
+Das Steuerrad dreht leer: %s
+An den Riemen. Hebel nach vorn: rudern, zur Seite: drehen
+Niemand zieht den Wagen: Spanne ein Pferd oder eine Kuh an
+Kein Segel: Du kannst paddeln
+Abstoßen
+Aufstehen
+Rudern
+Ankern
+Normales Tempo
+Lange Fahrt
+%d km/h
+, Wind 
+von hinten
+von vorn
+von der Seite
+. Wasser im Laderaum: %d%%
+Die Wand knackt: noch ein Stamm und sie fällt
+Die Wand neigt sich, weg da!
+Steine
+Stöcke
+Bretter
+Stämme
+Brunnen bauen
+Fassung mit Winde über der Grube
+Es fehlt: 
+Beplankung
+Stückpforte
+Zierplanke
+Deck
+Schott
+Schott mit Tür
+Innenbeplankung
+Schandeck
+Querbalken
+Balken an der Bordwand
+Pfosten
+Ruderbank
+Dollen
+nach Größe
+Handel, bauchig
+schnell, schlank
+Fleute, birnenförmig
+Boot
+Der Spant kommt auf den Kiel
+Bretter nötig: %d
+Es fehlen %d
+Innen wird zwischen den Spanten beplankt
+Innen ist hier schon beplankt
+Hier ist schon eine Zierplanke
+Das Schandeck liegt auf Spanten: Setze mehr
+Diese Seite hat schon ein Schandeck
+Gebogenes Holz oben auf der Bordwand, vom Heck zum Bug
+Die Pforte kommt zwischen Spanten
+Zwischen die Spanten passt keine Pforte
+Zu hoch: Die Pforte sitzt unter der Kante
+Hier ist schon eine Pforte
+Pforte in der Bordwand. Geschlossen hält sie dicht, offen am Wasser nicht
+Ein Schott steht auf einem Spant: Ziele darauf
+Hier passt kein Schott hin
+Eine Tür braucht zwei Meter Höhe, hier sind es %s
+Hier ist schon ein Schott
+Zu schmal für eine Tür
+Schott: teilt den Laderaum in Abteilungen
+Schott mit Tür: Geschlossen hält es Wasser auf
+Balken werden an Spanten befestigt
+Dollen entstehen aus einem kurzen Stamm
+Über der Bordkante hält der Balken nicht
+Quer, %s m über dem Kiel. Auf die Balken kommt das Deck
+Längs nur zwischen zwei Spanten
+An der Bordwand entlang: hält Stöße und Wasserdruck aus
+Pfosten auf einem Spant, alle halben Meter
+Pfosten für den Aufbau: durch das Deck auf den Spant, %s m über Deck
+Pfosten für den Aufbau: ins Deck über dem Spant eingelassen, Höhe %s m
+Hier steht schon ein Pfosten
+Zu kurz: %s m nötig, du hast %s
+Zu schmal
+Hier liegt schon ein Balken
+Lässt sich über einen Spant werfen
+Hier hängt schon etwas
+Leiter an der Bordwand: um aus dem Wasser zu klettern
+Seil werfen: Man kann daran klettern
+Hier liegt schon Ballast
+Ballast am Kiel: Das Schiff liegt tiefer und ruhiger
+Ballast am Rand: Das Schiff neigt sich hierher
+Kein Loch in der Nähe
+Loch stopfen: %s m²
+Das Gitter kommt über eine Öffnung im Deck
+Die Luke ist schon zu
+Hier ist keine offene Luke
+Die Öffnung ist zu groß: Lege an den Rändern Deck
+Lukengitter. Schwer: wird mit dem Kran abgenommen
+Setze zuerst Spanten
+Das Ruder hängt schon
+Ruder mit Pinne: Ein Boot braucht kein Steuerrad
+Ruder am Achtersteven. Spanne Seile vom Steuerrad dorthin
+Der Bug zeigt nach rechts. Kiel %s m
+Zu uneben: Ebne den Platz unter dem Kiel
+Der Kiel wird am Ufer gelegt
+Zu dicht: Zwischen Spanten braucht es einen halben Meter
+Hier endet der Kiel
+Der erste Spant gibt die Form vor: Breite %s, Bordwand %s m
+%s m höher als der erste: ein Stockwerk Aufbau
+Niedriger als der erste
+Nach der Schiffslinie
+. Abstand %s m, Platz %d von %d
+. Genau in der Mitte des Kiels
+. Hinterster: Darauf kommt der Spiegel
+. Vorderster: Davor laufen die Bordwände am Steven zusammen
+. In der Mitte zwischen %s, je %s m
+dem Heck und einem Spant
+einem Spant und dem Bug
+den Nachbarn
+. Gleicher Abstand, %s m
+Auf der Schiffsachse
+in der Mitte des Kiels
+genau auf den Spanten
+Der Mast wird aufrecht gestellt
+Pfosten
+Mast auf dem Deck: Bei starkem Wind kann er fallen
+. In der Mitte zwischen Spanten
+Daneben steht schon ein Mast
+Auf dem Kiel
+, durch die Decks
+Auf dem Deck: hält schlecht und kann im Sturm fallen. Drehe, um ihn auf den Kiel zu setzen
+Der Mast ist zu kurz: Er ragt nicht übers Deck
+Setze noch einen Spant
+Hier ist schon beplankt. Höher braucht es einen höheren Spant
+Die Vorderwand der Back ist schon beplankt
+Vorderwand der Back, %s. Davor bleibt eine Plattform zum Bugspriet
+gerade
+Runder Rand der Back
+Tür von der Back zur Bugplattform
+Plankengang %d von %d
+Schanzkleid
+Von innen: hält Wasser auf, wenn die äußere Beplankung bricht
+Zierplanke: schmückt und verstärkt die Bordwand
+Das Heck ist schon geschlossen
+Spiegel: gerades Heck
+Das Deck liegt auf Spanten: Ziele höher an die Bordwand
+Hier ist schon Deck
+Deck %s m über dem Kiel. Lass einen Streifen frei, dann entsteht eine Luke
+bündig mit dem Nachbarn
+bündig mit der anderen Seite
+Wanten werden an Spanten befestigt: Setze sie neben den Mast
+Diese Seite hat schon Wanten
+Messe...
+wie es ist, 75%
+Schärfe 100%
+Schärfe 50%
+ohne Glättung
+ohne Oberfläche
+ohne Schatten
+ohne Hände
+ohne Gras
+ohne nahe Bäume
+ohne fernen Wald
+ohne nahen Boden
+ohne fernen Boden
+ohne Wasser
+ohne Himmel
+Boden einfarbig
+Dinge einfarbig
+alles leer
+ohne Spielberechnung
+noch einmal wie es ist
+%s: %.1f ms (%+.1f), GPU %.1f, Berechnung %.1f, Ausgabe %.1f
+Messung %d von %d: %s. Bildschirm nicht berühren
+Builto-Messung %s, %s, %dx%d, Qualität %d, Aufrufe %d, Dreiecke %d Tsd.\n
+\nDas Ergebnis ist kopiert: Füge es in den Chat ein. Oder schicke einen Screenshot.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · Schärfe %d%% · %d Tsd. Dreiecke · %d Aufrufe · %s
+Speichern fehlgeschlagen: kein Platz
+Eiche
+Birke
+Fichte
+Kiefer
+Palme
+Kapokbaum
+Akazie
+Kaktus
+Weide
+Toter Baum
+Apfelbaum
+Busch
+Beerenstrauch
+Farn
+Schilf
+Felsbrocken
+Großer Stein
+Feuerstein
+Stock
+Pilz
+Blumen
+Flachs
+Wilder Weizen
+Wilde Möhre
+Wilde Kartoffel
+Mais
+Kürbis
+Baumwolle
+Heilkraut
+Kiesel
+Agave
+Banane
+Algen
+Koralle
+Muschel
+Bambus
+Felsen
+Seegras
+Seestern
+Laichkraut
+Seerose
+Weizen
+Möhre
+Kartoffel
+Wassermelone
+Kohl
+Reis
+Tee
+Brennholz
+Rinde
+Faser
+Seil
+Gänseblümchen
+Butterblume
+Veilchen
+Nelke
+Pinsel
+Lappen
+Faden
+Stoff
+Wolle
+Fell
+Leder
+Feder
+Knochen
+Fett
+Wachs
+Harz
+Stein
+Stammbündel
+Tierkörper
+Gebratenes Tier
+Pyrit
+Ton
+Erde
+Sand
+Kies
+Schlamm
+Schnee
+Eis
+Kalkstein
+Kohle
+Holzkohle
+Asche
+Kupfererz
+Zinnerz
+Eisenerz
+Golderz
+Schwefel
+Salpeter
+Kristall
+Basalt
+Kupferbarren
+Zinnbarren
+Bronzebarren
+Eisenbarren
+Stahlbarren
+Goldbarren
+Rohziegel
+Roher Topf
+Rohe Schüssel
+Roher Dachziegel
+Mörtel
+Glas
+Nägel
+Keil
+Draht
+Papier
+Schießpulver
+Kugeln
+Münzen
+Salz
+Verdorbenes
+Samen
+Weizensamen
+Kohlsamen
+Reissamen
+Teesamen
+Melonenkerne
+Eichel
+Birkensamen
+Zapfen
+Apfelsetzling
+Palmspross
+Beeren
+Apfel
+Kokosnuss
+Orange
+Gebratene Pilze
+Ofenkartoffel
+Gebackener Mais
+Gebackener Kürbis
+Korn
+Mehl
+Teig
+Brot
+Teeblatt
+Ei
+Spiegelei
+Käse
+Honig
+Rohes Fleisch
+Gebratenes Fleisch
+Verkohltes Fleisch
+Rauchfleisch
+Rohes Geflügel
+Gebratenes Geflügel
+Barsch
+Lachs
+Kabeljau
+Falterfisch
+Gebratener Fisch
+Räucherfisch
+Salzfisch
+Pökelfleisch
+Schüssel Wasser
+Eintopf
+Fischsuppe
+Fleischeintopf
+Brei
+Marmelade
+Milch
+Pilzsuppe
+Beerenkuchen
+Roher Kuchen
+Fleischpastete
+Rohe Fleischpastete
+Brennender Stock
+Fackel
+Laterne
+Kerze
+Öllampe
+Bogen
+Pfeile
+Muskete
+Angel
+Angelhaken
+Paddel
+Blasebalg
+Eimer
+Eimer Wasser
+Eimer Milch
+Wasserschlauch
+Schüssel
+Topf
+Kessel
+Pfanne
+Flasche
+Medizin
+Verband
+Karte
+Buch
+Kompass
+Fernrohr
+Sattel
+Strohhut
+Pelzmütze
+Hemd
+Lederjacke
+Pelzmantel
+Stiefel
+Stamm
+Birkenstamm
+Geschälter Stamm
+Balken
+Brett
+Gefärbtes Brett
+Behauener Stein
+Ziegel
+Lehmziegel
+Eisblock
+Stroh
+Schindeln
+Dachziegel
+Eisenblech
+Segeltuch
+Rah
+Segelbaum
+Kiel
+Spant
+Mast
+Sandsack
+Strickleiter
+Ruder
+Bock
+Belaubter Zweig
+Fichtenzweige
+Rolle
+Haken
+Hellingabschnitt
+Krähennest
+Galionsfigur: Drache
+Galionsfigur: Pferd
+Galionsfigur: Adler
+Palette
+Ballen
+Muschelkette
+Kiste
+Reisetruhe
+Fässchen
+Farbe: %s
+Kombüse aus Stein
+Kombüse aus Ton
+Eiserne Kombüse
+Lukengitter
+Ladung
+Gebrannte Dachziegel
+Fenster
+Fensterläden
+Tür
+Werkbank
+Truhe
+Fass
+Regal
+Teppich
+Brunnenwinde
+Bett
+Schlafmatte
+Hängematte
+Tisch
+Stuhl
+Bank
+Amboss
+Webstuhl
+Trockengestell
+Handmühle
+Futtertrog
+Schild
+Leiter
+Vogelscheuche
+Bienenstock
+Laternenpfahl
+Wandlaterne
+Säule
+Brunnen
+Bratspieß
+Dreibein mit Kessel
+Zahnrad
+Schornstein
+Steuerrad
+Segel am Mast
+Kanone
+Rad
+Schlafplatz gemerkt. Du bist noch nicht müde
+Du bist noch nicht müde
+In der Nähe ist Gefahr, du kannst nicht schlafen
+Schlaf
+Morgen. 
+Die Nacht war kalt: Mach ein Feuer
+Das ist jetzt deine Kajüte: Die Mannschaft kommt nicht herein
+hängt eine Hängematte auf
+legt eine Schlafmatte aus
+baut einen Tisch
+Eine Hängematte braucht zwei Balken, Pfosten oder Bäume im Abstand von zwei, drei Schritten
+Unter freiem Himmel hängt an Bord keine Hängematte: Geh unter Deck
+Hängematte zwischen Balken
+Hängematte zwischen Bäumen
+Hängematte zwischen Pfosten
+, zahm
+
+
+, zahm
+getötet von: 
+Füttern
+Melken
+: heute schon gemolken
+Scheren
+: die Wolle ist noch nicht nachgewachsen
+Aufsitzen
+Satteln
+: ein Sattel ist nötig
+Schlagen
+%s vertraut dir
+Ein Jungtier ist geboren
+Tierkörper: 
+Schultern
+. Messer oder Feuerstein nötig
+Rupfen
+Fell abziehen
+, Fleischstücke: %d
+Zerlegen
+%s: Aus deinen Stämmen bauen wir noch ein Haus. Danke!
+%s: Der Schmied hat Werkzeug gemacht, jetzt haben alle %s
+Kupferwerkzeug
+Bronzewerkzeug
+Eisenwerkzeug
+Stahlwerkzeug
+%s: Das Dach kracht!
+%s: Das Dach ist eingestürzt, an Balken wurde gespart. Sie räumen auf und bauen es fester
+läuft weg
+schadet dir
+Verjagen
+%s: Gut, ich gehe. Aber das vergesse ich nicht
+Versöhnen: %s geben
+%s: Frieden. Ich lasse dich in Ruhe
+\nNimm Essen oder 10 Münzen in die Hand, um dich zu versöhnen
+die Bordwand
+das Mauerwerk
+deine Wand
+Schaden durch %s an: %s! Fang den Täter, bevor er entkommt
+von einem Hai zerrissen
+Morgenröte
+Möwe
+Hoffnung
+Sturmvogel
+Schwalbe
+Albatros
+Steinadler
+Nordländerin
+Fortuna
+Komet
+Dieses Schiff hat schon einen Kapitän
+Dann bleibt auf dem alten Schiff niemand zurück
+%s führt jetzt das Schiff „%s“. Schick Leute hinüber: Volles Tempo braucht %d
+Das Boot ist an Bord, die Ladung am Platz. Weiter geht's
+Es gibt nur ein Schiff: Ernenne einen Kapitän für ein zweites
+Formation aufgelöst, jedes Schiff fährt für sich
+Wir bilden einen Keil, du bist die Spitze
+Wir bilden eine Linie hinter dir
+Kein Schiff
+Die Schiffe sind zu weit auseinander: Kommt auf zweihundert Meter heran
+Das Boot ist unterwegs
+Im Laderaum der „%s“ gibt es das nicht
+Niemand zu schicken: Auf dem Schiff ist nur ein Steuermann
+Kein Boot: Bretter (24) und Seile (2) im Laderaum nötig oder ein Boot an Bord
+Geschwader, beidrehen! Ein Boot fährt zur „%s“: %s, %d
+Miron
+Ostap
+Luka
+Tichon
+Sawwa
+Bogdan
+Akim
+Schdan
+Rustam
+Amar
+Tao
+Kito
+Juri
+Gawrila
+Lars
+Omar
+Agata
+Slata
+Marfa
+Ustinja
+Lada
+Darina
+Aisha
+Leila
+May
+Naja
+Uljana
+Westa
+Ingrid
+Soja
+Amina
+Tamara
+Birkendorf
+Steinbach
+Überfluss
+Hochufer
+Lindenau
+Erlenbach
+Stillwasser
+Siebenkiefern
+Tongrube
+Windheim
+Bärenwinkel
+Salzfurt
+Sandau
+Sonnenaufgang
+Fernau
+Unterberg
+Blaukap
+Zedernau
+Wiesental
+Altenhafen
+Ziegel brennen
+Fenster mit Glas bauen
+Eisen schmelzen
+Schiffe bauen
+mit Ziegeln decken
+Laternen bauen
+Riffinsel
+Schildkröteninsel
+Palmeninsel
+Windinsel
+Rauchinsel
+Muschelinsel
+Nebelinsel
+Haiinsel
+%s: Hier leben Menschen
+%s: Baubeginn: %s
+ein Haus
+ein neues Haus
+ein Garten
+ein Brunnen
+ein Pferch
+eine Schmiede
+eine Werkstatt
+ein Wachturm
+ein Anleger
+ein Segelboot
+ein Boot
+eine Schaluppe
+ein Kutter
+eine Ketsch
+eine Brigg
+ein Anbau
+ein neues Haus anstelle des alten
+ein Markt
+ein Rathaus
+eine Mauer um die Stadt
+etwas
+%s: Eine Familie hat ihr Haus verloren. Vorerst wohnt sie in %s, die Trümmer kommen weg und ein neues Haus entsteht
+Hängematten
+einer Laubhütte
+%s: Das neue Haus ist fertig, die Familie ist eingezogen
+%s: Wieder ist ein Kind groß geworden
+%s: In das leere Haus ist eine Familie gezogen
+%s: Ein Kind wurde geboren
+%s ist gewachsen: jetzt eine Stadt
+%s: %s!
+Ein Kahn läuft vom Stapel
+Ein Segelboot läuft vom Stapel
+Ein Boot läuft vom Stapel
+Eine Schaluppe läuft vom Stapel
+Ein Kutter läuft vom Stapel
+Eine Ketsch läuft vom Stapel
+Eine Brigg läuft vom Stapel
+Ein Schiff läuft vom Stapel
+%s: Die Leute haben dir zugeschaut und können jetzt %s
+frisch
+nicht mehr ganz frisch
+fast verdorben
+An Bord gibt es keine Behälter: Lade Ballen, Kisten und Fässchen in den Laderaum
+Im Laderaum: 
+In den Laderaum: 
+Der Laderaum ist voll, der Rest blieb im Lager
+„%s“: Ladung übernommen, %s, %d
+Begleiter
+, an Land für Vorräte
+, hungrig
+, aufgebraucht: %s
+ruht sich aus
+schläft
+Beauftragen
+%s verlässt deine Gruppe
+%s nimmt aus dem Rucksack: %s
+%s geht: Die Gruppe hat nichts zu essen
+%s: Ich könnte etwas essen
+%s: %s, fertig
+Die Takelage ist fertig
+Die Takelage lässt sich nicht beenden, %s
+Land
+%s: Land %s!
+voraus
+an Steuerbord
+an Backbord
+%s: Gegenwind, wir kreuzen
+%s dichtet das Leck ab
+%s: Nichts zum Kochen, %s
+kein Brennholz
+kein Essen im Laderaum
+%s: Das Essen ist fertig, hol es in der Kombüse
+%s: Stell eine Kombüse auf, dann gibt es Warmes
+Eisen
+Kupfer
+Zinn
+Gold
+Niemand zum Graben
+%s: Wir suchen eine Ader, %s
+%s gibt es hier nicht. Führ uns woandershin, am besten zu Felsen
+An die Ader kommen wir nicht heran: ringsum Wasser
+%s: Gefunden, %s in %d m Tiefe. Wir graben einen Stollen, etwa %d Meter
+suchen eine Ader
+%s: %d von %d, Stollen %d m
+%s abgebaut: %d. Liegt am Bergwerk, die Erde auf der Halde
+Die Ader ist erschöpft. %s: %d von %d geholt
+%s: Diese Ader ist leer, wir graben weiter zur nächsten, noch %d m
+Iwan
+, Mädchen
+, Junge
+Bauer
+Baumeister
+Händler
+Schmied
+Jäger
+Fischer
+Weber
+Bewohner
+Bäuerin
+Händlerin
+Jägerin
+Fischerin
+Weberin
+Bewohnerin
+von Bewohnern verprügelt
+Das merken sich die Bewohner
+Wal
+Großer Hai
+Delfin
+Schwertwal
+Meeresschildkröte
+Rochen
+Ein Wal! Er ist friedlich, solange du ihn in Ruhe lässt
+Der Wal schlägt mit dem Schwanz!
+Ein Hai! Schnell aus dem Wasser
+Delfine! Sie schwimmen neben dem Schiff
+Schwertwale! Neugierig, aber sie tun dir nichts
+du bist nicht auf einem Schiff
+Land ist nah
+es stürmt
+Wasser im Laderaum
+Die lange Fahrt ist zu Ende: %s
+Die Küste ist außer Sicht. „Lange Fahrt“ in den Befehlen oder am Steuerrad lässt die Tage auf See schneller vergehen
+Piraten am Horizont
+ein fremdes Schiff voraus
+verletzt in der Nähe: %s
+Lange Fahrt geht nur auf einem Schiff
+Land ist nah: Fahr aufs offene Meer
+Nicht jetzt: %s
+Lange Fahrt: Die Tage fliegen, solange ringsum nur Meer ist. Sehen wir Land oder ein fremdes Segel, halten wir an
+Wieder normales Tempo
+Ein Segel am Horizont!
+Ein fremdes Segel, schwarze Flagge! Piraten
+Trümmer im Wasser voraus: Dort gibt es Ladung zu bergen
+Handelsschiff
+Piraten
+Ein Handelsschiff. Schau es an und ruf es an: Es hält an und handelt
+Piraten sind an Bord gesprungen und haben Ladung geraubt: %s
+Piraten haben den Laderaum durchsucht, nichts gefunden und sind abgezogen
+Das Piratenschiff sinkt! Sammle ein, was auftaucht
+Das fremde Schiff sinkt
+Hirsch
+Reh
+Wildschwein
+Hase
+Wolf
+Fuchs
+Hund
+Bär
+Eisbär
+Tiger
+Kuh
+Schaf
+Ziege
+Pferd
+Kamel
+Huhn
+Affe
+Krokodil
+ohne Posten
+Steuermann
+Matrose
+Schiffskoch
+Zimmermann
+Schütze
+Kanonier
+Ausguck
+Koch
+Wache
+Holzfäller
+Steinhauer
+Sammler
+folgt dir
+wartet hier
+fällt Bäume
+pflanzt Bäume
+bricht Steine
+sammelt Essen
+sammelt Fasern
+sägt Bretter
+baut ein Haus
+legt einen Kiel
+setzt Spanten
+beplankt den Rumpf
+legt das Deck
+hält Wache
+legt Vorräte an
+geht seinem Handwerk nach
+bereitet Material vor
+baut eine Helling
+macht die Boote klar
+belädt das Schiff
+bricht das Lager ab
+kratzt den Boden ab
+gräbt ein Bergwerk
+Mannschaft
+Gruppe
+gibt es nicht
+%s: %d Leute, mehr lassen sich nicht ernähren
+Hilf erst dem Dorf: Wir müssen dir vertrauen können
+Wir sind hier wenige, wir können niemanden gehen lassen
+Ich kann mein Haus nicht verlassen. Würdest du uns mit Essen helfen, würde ich es mir überlegen
+Ich muss meine Familie ernähren, da ist keine Zeit für Reisen. Bring etwas auf den Tisch, dann reden wir
+Ich habe Angst, das Dorf zu verlassen. Komm wieder, vielleicht traue ich mich dann
+%s ist in der Mannschaft: %s%s
+. Bis es ein Schiff gibt, bleiben die Leute bei dir
+%s ist jetzt in deiner Gruppe: %s
+Dort ist kein Platz mehr
+%s geht nach Hause
+Das Schiff gibt es nicht mehr: Die Mannschaft folgt dir
+Die Mannschaft ist erschöpft, zurück auf die Posten
+Vorräte: 
+Der Boden ist zu uneben für ein Haus
+Hier ist Wasser
+Gruppe: Das Haus ist fertig
+Die Gruppe hat den Kiel gelegt. Als Nächstes die Spanten
+das Gerippe ist fertig, jetzt die Beplankung
+der Rumpf ist beplankt, jetzt das Deck
+das Deck liegt. Es fehlen Mast, Ruder und Stapellauf
+Gruppe: 
+Der Boden ist sauber. Sag, was zu reparieren ist, oder lass das Schiff zu Wasser
+%s: Das Lager steht
+Hier ist Wasser, das Lager kommt ans Ufer
+Es gibt schon ein Lager. Brich es ab und stell dann ein neues auf
+Es gibt kein Lager
+%s aus %d %s: %d von %d
+Stämmen
+%s: %d von %d
+Essen
+%s: fertig. %s
+%s: Für %s fehlt Material%s. Bring es oder lass es holen
+, nötig: 
+%s: auf Vorrat gemacht: %s
+\nLeer, das Lager ist weitergezogen
+Nehmen
+Hineinlegen
+Das Wasser ist über siebzig Meter weg: Eine Helling baut man am Ufer
+%s: Die Helling ist fertig, leg den Kiel darauf
+%d Boote nötig, %d vorhanden. Wir schlagen ein Lager auf und bauen
+Brecht zuerst das Lager ab
+Kein Wasser in der Nähe: Führ uns zum Fluss oder zum Meer
+Wir folgen dir mit Booten: %d
+%s: Die Boote sind fertig, %d. Brich das Lager ab und führ uns
+%s: Ein Boot ist fertig
+%s: Wir sind an Land. Was befiehlst du?
+Kein Schiff in der Nähe
+Niemand da für Befehle: Wirb in den Dörfern eine Mannschaft an
+Zuerst alle an Bord
+Ein Steuermann fehlt: Stell jemanden ans Steuerrad oder geh selbst
+Volle Fahrt! Wir setzen alle Segel
+Langsame Fahrt! Halbe Segel
+Wir drehen bei und bergen die Segel
+Kurs halten, aye! Geradeaus, bis du etwas anderes sagst
+Neuer Kurs: dorthin, wohin du schaust
+Hart Backbord, aye!
+Hart Steuerbord, aye!
+Entwarnung. Alle auf ihre Posten
+Wir brauchen eine Pause: Die Leute sind noch außer Atem
+Alle Mann an Deck! An die Segel und Pumpen
+An die Geschütze! Wir laden
+Lange Fahrt abgebrochen
+Wir liegen vor Anker
+Anker gelichtet
+Wir setzen alle Segel
+Wir reffen, halbe Segel
+Wir bergen die Segel
+Arbeit einstellen
+Wir takeln die Masten auf. Material kommt aus dem Laderaum
+Die Mannschaft ist schon an Bord
+Wir machen uns zur Abfahrt bereit: Die Vorräte kommen mit Booten in den Laderaum
+Wir machen uns zur Abfahrt bereit: Die Vorräte kommen aufs Schiff
+Wir packen: Erst bringen wir die Vorräte mit Booten weg, dann alle an Bord. Befiehl es noch einmal, dann lassen wir alles liegen
+Geht zuerst an Land und baut eine Helling
+Zu wenig Leute: So ein Schiff ziehen etwa %d heraus
+Wir fahren mit den Booten zum Schiff und bringen es zur Helling. Wir erwarten dich am Ufer
+Zu wenig Material: Erst bereiten wir es vor, %s. Dann befiehl es noch einmal
+Noch nötig: %s, %d
+Ein Boot ist gebaut und an Bord verstaut: Wir lassen es beim Landgang zu Wasser
+Boote baut man am Wasser: Geh ans Ufer
+Das Boot ist fertig, es liegt am Ufer
+Die Mannschaft ist schon an Land
+Die Boote sind noch unterwegs
+Halte zuerst das Schiff an
+Das Ufer ist weit: Komm auf fünfzig Meter heran
+Keine Boote an Bord. Nötig sind Bretter (24) und Seile (2) im Laderaum, ein Boot am Davit oder das Ufer direkt an der Bordwand
+Wir lassen Boote zu Wasser: %d%s. Auf dem Schiff: %s
+, neu gebaut: %d
+niemand
+Wache, %d
+Alle sind an Bord
+In die Boote! Zurück zum Schiff
+Keine Helling in der Nähe: Lass eine für dieses Schiff bauen
+Die Helling ist zu kurz, %d m: Ein Schiff von %d m braucht eine längere
+Alles ist verladen
+Mehr passt nicht hinein
+Essen für einen Tag
+Essen für eine Mahlzeit
+kein Essen
+Balken
+Seile: %d
+Segeltuch: %d
+Pulver für %d Schuss
+Steine für Kugeln: %d
+wenig Holz für die Kombüse
+%s, %s: Die Vorräte gehen zu Ende. Übrig: %s
+Der Laderaum ist voll: kein Platz für %s
+Das Schiff ist schon an Land
+Kein Weg zur Helling: ringsum Untiefen. Grabe den Grund unter Wasser ab
+Wir bringen das Schiff um die Untiefen herum zur Helling. Zieht an den Seilen!
+%s: %s zu Besuch ins Dorf %s
+jemand geht
+Leute gehen
+%s: Gäste aus dem Dorf %s wurden schlecht behandelt
+sie haben Gäste schlecht behandelt
+%s, %s ins Dorf %s
+unterwegs
+auf dem Rückweg
+Wir ziehen schon
+Niemand zum Ziehen: Die Leute sind nicht am Ufer
+Kein Boot %s in der Nähe
+im Wasser
+am Ufer
+Zu wenig Leute: Dieses Boot braucht %d, hier sind %d
+Das Ufer ist überall steil, das Boot kommt nicht heraus: Bring es an eine flache Stelle
+Das Ufer ist zu steil oder zu weit weg
+Kein Wasser in der Nähe
+Wir legen Seile an. Das Boot kommt %s
+ans Ufer
+ins Wasser
+Das Boot liegt am Ufer
+Das Boot liegt im Wasser
+Streit um den Wald
+Streit um Stein und Ton
+%s und %s sind jetzt verfeindet: %s
+%s: Ein Überfall! Sie kommen aus dem Dorf %s
+%s hat %s erobert
+%s hat standgehalten. %s bittet um Frieden
+%s hat den Überfall abgewehrt
+%s, %s aus dem Dorf %s
+Krieger
+Kriegerin
+im Kampf gefallen
+Rasen
+Kohleflöz
+Kupferader
+Zinnader
+Eisenader
+Goldader
+Ackerboden
+Urgestein
+Fester Boden
+Kristalle
+Absteigen
+Wegstecken
+Ansehen
+Karte öffnen
+Lesen
+Beutel mit Sachen
+Hinsetzen
+Hinlegen
+Du ruhst dich aus
+Du liegst
+Schlafen
+Seil anbinden
+Ziele jetzt auf das andere Ende: Bordwand, Deck oder Rah
+Hierher spannen
+Farbe anrühren
+Pinsel: Farbe %s, reicht für %d
+Pinsel ohne Farbe
+Trinken
+Essen
+Verbinden
+Löschen
+Anzünden
+Trinken
+Wasserschlauch: %d von 4
+Anziehen
+Bauchkrämpfe: Das Essen war roh oder verdorben
+Meerwasser
+Süßwasser
+Schöpfen
+Füllen
+Sumpfwasser ist schlecht: lieber abkochen
+Salzig! Davon wird es nur schlimmer
+Sammeln
+Baumstumpf
+Roden
+Anzünden
+Fällen
+Sägen
+Pflücken
+Schlagen
+Zweig abbrechen
+Rinde abziehen
+: eine Axt ist nötig
+Spalten
+Splitter abschlagen
+: Spitzhacke oder ein anderer Felsbrocken nötig
+Fällen
+Abbrechen
+an einem Kaktus gestorben
+Fichtenzweige sammeln
+Zweige sammeln
+Zu schwer: Leg etwas ab
+Mach einen Platz am Gürtel frei: Einen Felsbrocken trägt man in den Händen
+Stück in der Hand: 
+Felsbrocken in den Händen
+Zerschlagen
+Dein Felsbrocken ist auch zerbrochen
+Werfen
+Großes Stück: %s
+Gesteinsblock: Zerschlag ihn mit der Spitzhacke
+Mit Seil sichern
+: mit dem Kran heben
+Stämme binden: %d
+ %s m
+Durchhauen
+Zersägen
+Schälen
+Behauen
+, %s m
+: Breite %s, Höhe %s m
+, Höhe %s m
+Alles aufsammeln
+Aus dem Haufen bauen
+Der Rucksack ist voll
+Bündel: %d %s
+Stamm
+, im Schlepp
+Loslassen
+Hinter sich herziehen
+Auf die Stämme steigen
+Ohne Paddel kannst du nur sitzen: Bau eins oder stoß dich mit einem Stock ab
+Losbinden
+Zwei Keile nötig
+Nichts zum Einschlagen der Keile: Hammer oder Stein nötig
+Säen
+. Gesät wird in Boden, der mit der Hacke gepflügt ist
+Baum pflanzen
+Wäldchen pflanzen
+Bäume gepflanzt: %d. Sie wachsen in vier Tagen
+Pflügen
+Ausgießen
+Aufschütten
+Lagerfeuer bauen
+Gras rupfen
+Mähen
+Gegossen: %d %s
+Beet
+Beete
+Beete
+%s im Gestein%s
+, großes Stück
+Herausschlagen
+: tiefer geht es nicht
+: die Spitzhacke ist zu weich
+: nötig: 
+Spitzhacke
+Schaufel
+Graben
+Hauen
+: reif
+Ernten
+%s: zu %d%% gewachsen, %s
+der Boden ist feucht
+Zeit zu gießen
+vertrocknet!
+, zu kalt
+Lagerfeuer
+: Glut, Hitze %d°, noch %s
+: Hitze %d°, Brennstoff für %s
+, zu %d%% geschlossen
+: Das Holz ist geschichtet, nur noch anzünden
+: kein Brennholz
+: fertig, brennt gleich an!
+: fertig
+, zu wenig Hitze (%d° nötig)
+, umgib das Feuer mit Steinen
+\nKessel: 
+%s, Portionen: %d
+leer, gieß Wasser hinein
+es kocht: 
+Wasser
+\nGanze Tiere brät man am Spieß: Stell ihn übers Feuer
+\nZieh dem Tier erst das Fell ab oder rupfe es: Leg es auf den Boden
+\nZu groß für den Spieß: Zerleg es
+\nDer Spieß ist besetzt
+Auf den Spieß stecken
+Fertig, Stücke: %d
+Tier am Spieß
+Vom Spieß essen
+Ein Stück abschneiden
+Direkt vom Feuer essen
+In die Schüssel füllen
+. Eine Schüssel ist nötig
+In den Kessel gießen
+In den Kessel
+Löschen
+Braten
+Ins Feuer
+\nNötig: 
+Hinstellen
+Stöcke reiben
+Funken schlagen
+Stock anzünden
+Fackel anzünden
+Nachlegen
+Holz nachlegen
+Anfachen
+Löschen
+Abbauen
+%d Min.
+%d s
+Das Feuer brennt
+Das Holz ist nass: besser unter einem Dach
+, genagelt
+Farbe abwaschen
+Stütze wegschlagen
+Festgebunden: %s, %d kg
+Lukengitter: schwer, wird mit dem Kran abgenommen
+Ende begradigen
+\nAuf %s m Höhe kürzen%s
+Kürzen
+\nSteht %s cm über die Nachbarn hinaus
+Bündig abschneiden
+Ersetzen
+Durchbrechen
+Zerstören...
+Wirklich abbauen?
+Festnageln
+Nichts zum Nageln
+Hinsetzen und lenken
+Teeren
+Wirklich abnehmen?
+Hineinklettern
+Innenbeplankung
+Wanten
+Leiter
+Ballast
+\nRumpfform: %s
+Andere Rumpfform
+Rumpfform: %s. %s
+Runde Kimm für ein Boot, flacher Boden für ein großes Schiff
+Mehr Ladung, langsamer
+Schneller, weniger Platz
+Die Bordwände neigen sich nach innen: bauchiger Laderaum, schmales Deck
+Niedrige Bordwand, runde Kimm, gerades Heck: zum Rudern
+Riemen
+An die Riemen
+Tür der Back
+Mast auftakeln
+Mast\nIn der Nähe: Stämme %d, Segeltuch %d, Seile %d
+Gestänge zum Ruder legen
+Seile zum Ruder legen
+. 4 Seile oder 3 Rohre und ein Zahnrad nötig
+Das ganze Schiff ruht auf dem Kiel: %d Teile. Wirklich abnehmen? Tippe noch einmal
+Auf dem Spant ruht die Beplankung: %d Bretter. Wirklich abnehmen? Tippe noch einmal
+Auf den Tisch stellen
+%s: Die Gastgeber freuen sich über das Essen. Die Leute hier kommen nun lieber mit dir
+Messetisch: Essen für %d
+Arbeiten
+Schlafen gehen
+: das Öl ist alle
+Nachfüllen
+Leeres Schild
+Schreiben
+Ans Steuerrad
+Ankern
+Futter einfüllen
+Futter ist da
+leer, leg Essen oder Gras hinein
+Brunnen: Darunter ist kein Wasser. Stell ihn über eine Grube, die bis zum Wasser reicht
+Eimer füllen
+Schüssel füllen
+Aus dem Eimer trinken
+: das Wasser ist zu tief
+Honig nehmen
+von Bienen zerstochen
+Bienen stechen: Eine Fackel beruhigt sie
+: der Honig sammelt sich noch
+Abfeuern
+Laden
+: 2 Pulver und ein Stein nötig
+\nSteht auf der Helling: Schlag die Stützen weg, es sind %d
+Zu Wasser lassen
+. Kommt auf ein Lagerfeuer oder eine Feuerstelle
+Drehen
+: ein Schiff mit Kiel ist nötig
+Setzen: 
+Ziegel
+Lehmziegel
+Stein
+Eisblock
+Beplanken
+Deck legen
+Pforte einschneiden
+Hinüberwerfen
+Stopfen
+Verstauen
+Aufhängen
+Anbauen
+Ganzer Gang
+Ganzer Abschnitt
+Wand: %s
+Türöffnung: %s
+ja
+\nVerbraucht Bretter: %d, Keile: %d
+Ausgerichtet
+Frei
+Neigung %d°
+Neigung
+Helfer
+Nach Nachbarn
+Keile: %d, verbraucht %d
+Keine Keile, verbraucht Nägel: %d
+Keile nötig: %d
+Keile nötig: %d. Ein Messer schneidet sechs aus einem Stock
+Modus: 
+Keile sind alle: Schneide sie mit dem Messer aus einem Stock
+Zu wenig Bretter
+Öffnung %s × %s m
+Einsetzen
+Reden
+Anrufen
+Speer werfen
+. Wasser im Laderaum: %d %s
+Eimer
+Eimer
+Eimer
+Ausschöpfen
+Mit dem Schlauch schöpfen
+Mit der Schüssel schöpfen
+Mit dem Lappen aufwischen
+Floß aus einem Bündel: %d %s
+Wieder Bündel
+Ins Wasser schieben
+In einen Bau verwandeln
+Auf die Helling ziehen
+Keine Pfeile
+Schießen
+Pulver und Kugeln nötig
+Lade nach...
+Warte auf den Biss
+Einholen
+Es beißt!
+Anschlagen!
+Zieh, aber zerreiß die Schnur nicht
+Wirf die Angel ins Wasser
+Entwischt: Schlag schneller an
+Die Schnur ist gerissen
+Entwischt: Die Schnur war zu locker
+Gefangen: 
+: kaputt
+zu Tode gestürzt
+ertrunken
+erfroren
+verhungert
+verdurstet
+vergiftet
+in der Lava verbrannt
+ ist heruntergebrannt
+Die Decke bröckelt: Setz eine Stütze
+Die Decke kracht! Geh weg oder stütz sie ab
+im Bergwerk verschüttet
+erdrückt
+erschossen
+Rucksack
+Handwerk
+So geht's
+In der Hand
+Feuer
+Angezogen
+Kopf
+Körper
+Füße
+Taschen
+Sortieren
+Gürtel und linke Hand
+Ding
+Tippe auf ein Ding, um mehr zu erfahren. Zieh es mit dem Finger: an den Gürtel, um es griffbereit zu haben, in die linke Hand eine Fackel oder Laterne.
+%s kg%s
+ (%d Stk.)
+In die Hand
+Teilen
+Ablegen
+Alles ablegen
+Alles
+Werkzeug
+Bauen
+Haus
+Ausrüstung
+Rohstoffe
+Technik
+Noch nichts: Sammle Stöcke, Steine und Gras
+Was machen
+Hell ist, was du jetzt herstellen kannst. Beim Rest steht, was fehlt. Neue Dinge kommen dazu, wenn du neue Rohstoffe findest.
+An der Werkbank, schnell
+Von Hand. An der Werkbank dreimal so schnell
+%s. Du hast: %d
+Werkzeug: 
+Axt
+Säge
+Messer
+Hammer
+Neben einem brennenden Feuer
+Meerwasser nötig
+Herstellen
+Wird gemacht...
+Herstellen: 
+Binden: 
+Du bist gestorben
+. Der Rucksack blieb am Todesort, der Gürtel ist noch bei dir.
+Aufwachen
+Markierung
+gesunken
+Beutel
+%d m
+Pinsel eintauchen
+%s: keine
+Wähle eine Farbe. Gras gibt Gelb-, Oliv- und Rottöne, Asche und Kohle Grau und Schwarz
+Farbe %s, reicht für %d Teile
+Seed: %d
+Weiter
+Speichern
+Welt gespeichert
+Tempo messen
+Speichern und beenden
+Mast auftakeln
+Alles, wofür es reicht
+In der Nähe und im Rucksack: Stämme %d, Segeltuch %d, Seile %d, Bretter %d. Leg fehlendes Material an den Mast
+Fertig: %d
+%s %d von %d
+Gesetzt: %d
+Zu wenig Material
+Qualität
+Leicht
+Mittel
+Schön
+Schärfe
+Auto
+Gras
+Nein
+Wenig
+Dicht
+Bilder/s
+Schatten
+Ja
+Konturen
+Werte im Spiel
+Hinweise
+Welt antippen
+Nichts
+Aktion
+Empfindlichkeit
+Geräusche
+Musik
+Schiffsmannschaft
+Geschwader
+%s. Leute: %d, für volles Tempo nötig: %d. %s
+. In Arbeit: %s
+. Bergwerk: %s
+Noch ist niemand da. Hilf einem Dorf und rede mit den Leuten: Du kannst sie in die Gruppe oder in eine Schiffsmannschaft holen, auch wenn es noch kein Schiff gibt.
+An alle
+Kapitän
+Wache auf dem Schiff
+Posten
+Handwerk
+Kapitän des Schiffs, %d m
+Freie Schiffe in der Nähe
+Auf die „%s“
+%s wechselt auf die „%s“: %s
+Versetzen
+In die Landgruppe
+Aufs Schiff, in die Mannschaft
+%s ist jetzt %s
+in der Gruppe
+in der Mannschaft, %s
+Entlassen
+Fahrt
+Volle Fahrt
+Langsame Fahrt
+Beidrehen
+Kurs
+Kurs halten
+Kurs nach Blick
+Hart Backbord
+Hart Steuerbord
+Boote
+Boot bauen
+Boote zu Wasser, an Land
+Auf die Posten
+Alle Mann an Deck
+Masten auftakeln
+Alle
+Halbe
+Fracht zwischen Schiffen, per Boot
+Auf ein anderes Schiff...
+Von einem anderen Schiff...
+Gefecht
+Entwarnung
+An die Geschütze
+Feuer!
+Das Flaggschiff ist das Schiff, auf dem du bist: „%s“
+„%s“: %d Leute, %s
+kein Schiff
+Formation
+In Linie
+Im Keil
+Anker werfen oder lichten
+Befehle
+Alle an Land
+Alle an Bord
+Breitseite des Geschwaders: %d
+Auf dieser Seite sind keine Kanonen geladen
+Woher holen
+Wohin bringen
+Der Laderaum der „%s“ ist leer
+%s, vorhanden: %d
+Marsch
+Folgt mir zu Fuß
+Hier warten
+Mit Booten in Linie
+Mit Booten im Keil
+Lager
+Hier aufschlagen
+Lager abbrechen
+Wir brechen das Lager ab und folgen dir
+Wir schlagen das Lager auf: Feuer, Hütten, Schlafmatten
+Jeder an sein Handwerk
+Bewachen
+Vorbereiten und hier stapeln
+Material...
+Aus Stämmen...
+Bäume pflanzen
+Bergwerk
+Erz abbauen...
+Bauen
+Haus hier
+Helling...
+Kiel für ein Schiff...
+Boot
+Boot bauen
+Ans Ufer ziehen
+Ins Wasser lassen
+Rumpf auf der Helling
+Spanten
+Boden abkratzen
+Vorräte
+Für mich nehmen
+Aus dem Rucksack geben
+Abfahrt vorbereiten
+Schiff auf die Helling
+Schiff vor Anker
+Sie stapeln es dort, wohin du schaust. Du verwendest das Material, wenn du daneben stehst.
+Vorbereiten: %d
+%s: Wir bereiten vor und stapeln hier. %s
+Die Leute finden die nächste Ader, graben einen schrägen Stollen und setzen Stützen. Die Erde kommt auf die Halde am Eingang, Stein und Erz daneben. Such besser bei Felsen: Eisen liegt tiefer als sieben Meter, Gold tiefer als zwanzig.
+Jetzt: 
+Bergwerk aufgeben
+Das Bergwerk ist aufgegeben, die Stützen stehen noch
+Wie viel Erz
+Wonach suchen
+Holz
+Stein und Erde
+Stoff und Takelage
+Essen, Waffen, Behälter
+Farben
+Aus wie vielen Stämmen
+Wie viele Stück
+%s: Wir bereiten vor. %s
+Kiel %s m
+Spanten, %s m breit
+Masten %s m
+Rahen %s m
+Schaluppe, 7 m
+Kutter, 10 m
+Ketsch, 13 m
+Brigg, 17 m
+Galeone, 24 m
+Ostindienfahrer, 34 m
+Helling für ein Schiff
+Kiel vor dir legen
+
+
+
+
+
+
+
+
+
+
+Breitseite: %d
+Kein Kanonier
+Du hast genommen, was hineinpasste
+Rohstoffe und Essen aus dem Rucksack sind jetzt bei den Vorräten
+Gesundheit
+Sättigung
+Wasser
+Kraft
+Wärme
+%s von %d kg
+Luft %+d°
+, du bist krank
+, du frierst: Feuer, Essen, Pelzmantel
+Guten Morgen
+Guten Tag
+Guten Abend
+%s. Wir zahlen jetzt Tribut an das Dorf %s. Es ist schwer, aber wir leben.
+Du bist hier nicht willkommen. Sag es schnell und geh.
+! So ein Wetter. Komm unters Dach, bevor du nass wirst.
+, mein Freund! Ohne dich hätten wir nicht so viel gebaut.
+%s! Fremde kommen selten zu uns.
+%s. Arbeit gibt es genug, aber reden können wir.
+%s! Hast du etwas zum Tauschen, zeig es her.
+%s! Du siehst, wir bauen. Bald gibt es mehr Platz.
+%s. Es ist Herbst: Wir lagern Essen und Holz ein, mach du das auch.
+%s! Es ist kalt. Ohne Pelzmantel kommst du nicht weit.
+Deine Münzen: %d, die des Dorfs: %d
+Handeln
+Wie kann ich helfen?
+Beibringen: %s
+So geht das also! Danke, jetzt können wir es auch. Nimm das als Andenken.
+In die Mannschaft holen
+In die Gruppe holen
+Zu Hause wartet Arbeit. Gib meiner Familie %d Münzen, dann komme ich mit.
+Was gibt es Neues?
+Tschüss
+Wir brauchen: %s, %d Stk. Wir zahlen %d %s. Du hast gerade %d.
+Münze
+Münzen
+Münzen
+Geben
+Du hast uns gerettet! Jetzt geht es schneller.
+Später
+Es gibt noch ein Dorf, %s. Geh nach %s, etwa %d Meter.
+Nach %s beginnen %s. Dort ist alles anders.
+Sandwüsten
+Dschungel
+Berge
+kalte Einöden
+Such Eisen tiefer als Kupfer: in dunklen Adern an Felsen und in Höhlen.
+Tief unter der Erde fließt Lava. Geh dort nicht ohne Stützen und Wasser hin.
+Kohle und Stein ums Feuer, und der Ofen schmilzt sogar Eisen.
+Wölfe fürchten Feuer. Halte eine Fackel in der Hand.
+Einen Rumpf teert und nagelt man, sonst zerlegt ihn der erste Sturm Brett für Brett.
+Vor einem Sturm wird es dunkel und windig. Warte ihn besser am Ufer ab.
+Fleisch hält sich nicht, aber geräuchert oder gesalzen reicht es den ganzen Winter.
+Norden
+Nordosten
+Osten
+Südosten
+Süden
+Südwesten
+Westen
+Nordwesten
+Kaufen
+Verkaufen
+Zu wenig Münzen. Bring etwas zum Tauschen.
+Wir haben keine Münzen mehr. Komm morgen wieder.
+Heute gibt es nichts
+Im Rucksack ist nichts zu verkaufen
+Schreib etwas
+Fertig
+Schau dich um: Bewege den Finger über die rechte Bildschirmhälfte
+Geh: Der linke Finger bewegt dich. Schieb ganz nach vorn, um zu rennen
+Sammle 3 Stöcke: Sie liegen im Gras, oder brich einen Zweig vom Baum
+Heb einen Stein und einen Feuerstein auf: graue Kiesel und scharfe Splitter
+Rupfe Gras mit leeren Händen: 8 Fasern. Ziele aufs Gras und halte die Taste
+Öffne im Rucksack „Handwerk“ und drehe ein Seil
+Mach jetzt eine Steinaxt: Stock, Stein und Seil
+Nimm die Axt, geh zu einem Baum und halte „Fällen“
+Fäll den Baum und sammle Brennholz. Geh weg, wenn es kracht
+Nimm Brennholz in die Hand und baue ein Lagerfeuer
+Nimm einen Stock und halte „Stöcke reiben“, bis es brennt. Oder schlag mit Feuerstein und Pyrit Funken
+Finde Essen: Beeren, Pilze, Äpfel, wildes Gemüse
+Leg Essen aufs Feuer. Pass auf: Fertiges verbrennt, wenn du es nicht herunternimmst
+Bau eine Werkbank: ein Stamm, 4 Stöcke und 2 Seile. Einfaches geht auch von Hand, an ihr aber dreimal so schnell
+Bauen ist einfach: Nimm einen Stamm oder ein Brett und leg es hin. Teile rasten an Nachbarn ein
+Das Tutorial ist zu Ende. In der Nähe gibt es ein Dorf: Mach an der Werkbank eine Karte und such es
+Erste Schritte
+Die große orange Taste tut das Passende: Schaust du mit der Axt auf einen Baum, fällst du ihn, bei Beeren sammelst du. Halte sie zum Wiederholen. Daneben steht alles andere, was hier möglich ist.
+Ein kurzes Tippen auf die Welt rechts tut dasselbe.
+Tippe auf die Uhr für die Pause mit den Einstellungen. Das Schild mit dem Rucksack öffnet den Rucksack.
+Rennen und Ducken wirken, solange du hältst. Geduckt schleichst du dich an Tiere an und fällst nicht von Kanten.
+In der linken Hand ist meist eine Fackel oder Laterne. Tippe auf das Feld mit der Hand, um sie mit der rechten zu tauschen.
+Feuer und Ofen
+Bau ein Lagerfeuer aus Holz oder eine Feuerstelle aus Steinen. Anzünden geht durch Stöckereiben, Funken (Feuerstein und Pyrit oder Messer) oder eine Fackel.
+Bei Regen ist Holz nass: Bau ein Dach. Regen löscht offenes Feuer.
+Die Hitze steigt, wenn du das Feuer ringsum mit Stein, Ziegel oder Lehm schließt und einen Luftspalt lässt. Offenes Feuer gibt etwa 600°, ein geschlossener Ofen mit Kohle bis 1250°.
+Kupfer schmilzt bei 850°, Eisen bei 1050°, Stahl bei 1150° im geschlossenen Ofen. Ziegel und Geschirr brauchen 550°, Glas aus Sand 950°. Ein Blasebalg bringt mehr Hitze.
+Holz am Lagerfeuer glimmt und fängt Feuer. Lösche ein brennendes Haus mit einem Eimer Wasser.
+Fleisch, Fisch und Gemüse brauchen Zeit. Die Beschriftung zeigt, wie weit sie sind; Fertiges verbrennt nach einer halben Minute, nimm es also rechtzeitig. Auf den Spieß passt mehr.
+Dreibein mit Kessel: Gieß Wasser hinein, gib Fleisch, Fisch, Gemüse, Korn oder Beeren dazu und warte. Das Gericht hängt von den Zutaten ab. Füll es in eine Schüssel.
+Essen verdirbt, in der Wärme schneller. Räuchere es am Feuer auf dem Trockengestell oder salze es, dann hält es bis zum Frühling. Salz bleibt übrig, wenn Meerwasser verkocht.
+Von rohem Fleisch und Verdorbenem gibt es Bauchweh.
+Einen kleinen Felsbrocken hebst du mit beiden Händen: trag ihn, stell ihn ab, wirf ihn. Mit einem Brocken lässt sich ein anderer spalten, ganz ohne Spitzhacke.
+Ein geworfener Brocken wirft ein Tier um, durchbricht eine leichte Wand und rollt bergab. In den Rucksack passt er nicht: Wechselst du das Feld, fällt er zu Boden.
+Einen Felsen bekommst du mit den Händen nicht. Die Spitzhacke spaltet ihn, ein Brocken auch, nur langsamer.
+Ein Baum fällt von dir weg: Such dir die Seite aus und schau, was dahinter ist. Stell dich nie unter einen fremden Stamm.
+Einen liegenden Stamm kannst du überall durchhauen, schälen, zum Balken behauen und mit Keilen zu Brettern spalten.
+Keile schneidet man mit dem Messer aus Stöcken. Eine Säge schneidet sauberer und gibt mehr Bretter.
+Nimm ein Teil und ziele, wohin es soll: Es legt sich an den Nachbarn an. „Lage“ legt ein Brett flach, hochkant oder aufrecht, „Neigung“ ist fürs Dach, „Drehen“ dreht es.
+Der „Helfer“ führt Wand, Boden, Dach und Bordwand von selbst weiter: Ziele auf das letzte Brett und halte die Taste. Auf Pfosten, Sparren und Spanten liegen Bretter quer. „Nach Nachbarn“ legt nur an, „Frei“ geht, wie du willst.
+Jedes Teil hat Gewicht und Festigkeit. Eine lange Spanne ohne Stütze biegt sich, knarrt und stürzt ein: Setz Pfosten. Bricht unten eine Wand, fällt alles, was sie trug.
+In einer Blockwand greifen die Stämme über Kreuz ineinander: Leg die Wände abwechselnd.
+Stein und Ziegel tragen viel, taugen aber nicht als Balken. Bei Holz ist es umgekehrt.
+Nägel machen eine Verbindung viermal so fest.
+Schneide ein überstehendes Ende mit der Axt ab: „Bündig abschneiden“ folgt dem Nachbarstamm. Ein beschädigter Stamm wird direkt in der Wand getauscht: Nimm einen neuen und tippe auf „Ersetzen“.
+Fenster und Türen
+In einer Blockwand schneidest du mit Axt oder Säge: jeden Stamm an zwei Stellen, dann die Mitte heraus. Die Öffnung darf jede Form haben, auch eine schiefe.
+Aus Ziegel und Stein schlägst du einzelne mit der Spitzhacke heraus, oder du lässt gleich eine Lücke.
+Nimm Fenster, Fensterläden oder Tür, ziele in die Öffnung und tippe auf „Einsetzen“: Der Rahmen nimmt genau ihre Form an. Die Öffnung muss nur ringsum geschlossen sein.
+Glas schmilzt man aus Sand im geschlossenen Ofen, ein Fenster baut man an der Werkbank aus Glas und Brettern.
+Weichen Boden nimmst du mit Hand und Schaufel, Gestein mit der Spitzhacke. Je besser die Hacke, desto härter das Gestein: Stein schafft Eisenerz, Eisen schafft Basalt.
+Ausgegrabenes kommt in den Rucksack, und wenn es schwer wird, fällt es als Haufen daneben. Haufen kannst du festspringen, Erde wieder aufschütten.
+Eine breite Decke ohne Stützen bröckelt erst, kracht dann und stürzt ein. In Erde sind zwei Meter sicher, in Stein bis sieben. Setz Stützen aus Stämmen bis unter die Decke.
+Unter dem Grundwasserspiegel füllt sich eine Grube: So gräbt man einen Brunnen.
+Erz und Metall
+Kupfer und Kohle liegen dicht unter der Oberfläche in Felsen, Zinn und Eisen tiefer, Gold fast ganz unten. An der Lava ist es heiß, dafür gibt es mehr Erz.
+Erz steckt als kantiges Stück im Gestein. Die Spitzhacke schlägt es sofort heraus, und gräbst du ringsum, fällt es von selbst. Ein großes Stück muss noch zerschlagen werden.
+Leg Erz direkt ins Feuer und halte die nötige Hitze. Barren schmiedet man mit dem Hammer auf dem Amboss. Der erste Amboss ist aus Kupfer.
+Bronze: zwei Kupferbarren und ein Zinnbarren. Stahl: Eisen, das im geschlossenen Ofen auf Kohle bleibt.
+Aus dem Haufen
+Wirf Stämme, Stöcke, Bretter oder Steine zusammen und ziele auf den Haufen: Es erscheint, was daraus wird. Je größer der Haufen, desto größer das Ding. Fertiges kannst du wegtragen und aufstellen. Ein ordentlicher Stapel ist auch ein Haufen.
+Aus Stämmen: Kiel, Spant, Mast, Rah, Hellingabschnitt, Palette. Aus Stöcken: Böcke für eine Hütte, Steuerrad, Davit. Aus Steinen: Feuerstelle und Öfen. An einer Grube mit Wasser wird ein Haufen aus Stein und Holz zum Brunnen.
+Hütte: zwei Böcke, eine Stange darüber, Stöcke als Gerippe, dann belaubte Zweige oder Fichtenzweige. Ohne Gerippe fallen die Zweige durch. Hinein geht es kriechend.
+Ein Ofen rückt an die Wand, wenn darin eine Öffnung so breit wie der Feuerraum ist. Der Schornstein reicht von selbst bis zum Dach.
+Floß und Boot
+Binde am Ufer bis zu neun Stämme mit Seil zusammen: So ein Bündel treibt den Fluss hinab. Stell dich darauf und paddle oder stoß dich mit einem Stock ab.
+Jeder verbundene Holzbau schwimmt, wenn er Luft hält. Ein Boot bis fünf Meter lässt man vom Ufer zu Wasser, ein größeres Schiff nur von einer Helling.
+Nimm Paddel oder Seil, ziele auf den Rumpf und tippe auf „Zu Wasser lassen“. Dann paddle oder setz ein Segel.
+Angeln geht vom Ufer, Anleger, Deck und Boot aus.
+Werft
+Leg Hellingabschnitte aneinander hinunter zum Wasser und den Kiel darauf. Auf den Kiel kommen Spanten: Der erste gibt Breite und Höhe der Bordwand vor, die anderen werden zu Bug und Heck von selbst schmaler. Mit leerer Hand am Kiel wählst du den Bug: spitz oder voll.
+Die Beplankung geht in Gängen vom Kiel nach oben, „Ganzer Gang“ legt die ganze Reihe. Die Taste „Modus“ wechselt: außen Beplankung, Stückpforte, Zierplanke, innen Deck, Schott, Schott mit Tür, Innenbeplankung.
+Mit der Axt wird ein Spant bündig zu den Nachbarn gekürzt. Balken stärken die Bordwand und tragen den Boden, Pfosten für Aufbauten stehen nur auf Spanten.
+Der Mast steht auf dem Kiel, durch die Decks hindurch; auf dem Deck hält er schlecht. Ziele ganz vorn auf den Bug, dann wird er zum Bugspriet.
+Das Steuerrad wirkt, wenn am Heck ein Ruder hängt und eine Leitung dorthin führt: vier Seile oder Eisenstangen.
+Aufbauten und Schmuck
+Zwischen den Spanten am Heck und an den Seiten baust du Balkone und Galerien: Modus „Balkon“ von außen. Ein Abschnitt lässt sich mit Wand, Fenstern oder Tür schließen.
+Kürze die Bugspanten unter die Back und beplanke die Stufe: Davor entsteht eine Plattform zum Bugspriet.
+Das Schandeck schließt die Bordwand oben ab, Zierplanken laufen an ihr entlang. Es gibt sechs Arten Geländer, vom Seil bis zum gedrechselten.
+Zu Wasser geht es in jedem Zustand, sogar mit Löchern: Bau schwimmend weiter, wenn du mit dem Schöpfen nachkommst.
+Leg Segeltuch, Seile und Stämme an den Mast und ziele darauf: Eine Liste zeigt, was geht: Rahen in Etagen, Stagsegel, Klüver, Besan, Wanten, Krähennest, Flagge.
+Eine Rah trägt ein Rahsegel, ein Baum ein Besansegel. Die Rah braucht ein Fall an der Mitte und Brassen an den Enden, der Baum eine Schot. Ein Seil spannst du mit zweimal Tippen: ein Ende, anderes Ende.
+Ein Stag ist ein Seil vom Bugspriet zum Mast. Daran kommt der Klüver. Unter den Bugspriet passt noch eine Rah.
+Wanten knüpft man mit Seil am Mast: Man klettert daran, und sie halten den Mast im Sturm. Oben kommt das Krähennest hin.
+Anker und Untiefen
+Ein Steinanker hält bis 14 Tonnen, ein Holzanker bis 24, ein Eisenanker jedes Schiff. Sie kommen an die Bordwand, am besten am Bug. Mit zu wenig Ankern treibt das Schiff bei Wind ab.
+Ein großes Schiff braucht Tiefe. Der Ausguck und ein Hinweis warnen vor flachem Wasser: Es bleibt Zeit zum Abdrehen. Aufgelaufen? Tauche und grabe unter dem Kiel.
+Der Boden setzt Muscheln an, und die Fahrt sinkt. Gereinigt wird er im Trockenen auf der Helling: mit Messer, Axt, Schaufel oder Spitzhacke.
+Wasser im Laderaum
+Wasser dringt durchs Leck und füllt die Abteilung. Ein Schott mit geschlossener Tür hält es auf, ein offenes lässt es durch. Mit Wasser liegt das Schiff tief, neigt sich und gehorcht schlechter.
+Schöpfe mit Eimer, Schlauch, Schüssel oder Lappen. Schließ das Loch mit einem Brett, oder schneller mit einem Sandsack. Das geht auch unter Wasser.
+Ein durchgehauener Spant hält keine Planken: Der Druck bricht sie heraus. Steine am Kiel sind Ballast, nur auf einer Seite neigen sie das Schiff.
+Neben der Helling nimmst du ein Seil, zielst auf den Rumpf und tippst auf „Auf die Helling ziehen“: Repariere im Trockenen.
+Kran und Ladung
+Häng eine Rolle an Rah, Balken oder Pfosten und daran einen Haken. Führ ein Seil von der Rolle zu einer anderen Rolle oder direkt zum Deck: An diesem Ende wird gezogen. Jede Rolle bringt 260 kg mehr.
+Eine Rah mit Haken dreht sich samt Last. Lass den Haken zu Palette, Fass, Kanone oder Boot hinunter und tippe auf „Einhaken“.
+Auf eine Palette passen 420 kg, in einen Ballen 130. An Deck bindet man Ladung mit Seil fest, sonst rutscht sie im Seegang.
+Das Gitter schließt die Ladeluke. Es ist schwer: Ein Kran hebt es ab und legt es auf.
+Hebezeuge und Mechanik
+Davit: Wirf 12 Stöcke auf einen Haufen und hab 3 Seile dabei. Stell ihn an Deck an die Bordwand. Er zieht das Boot aus dem Wasser, hebt die Arme und setzt es an Deck.
+Die Hebebühne trägt Leute und Last. Mit einem Stamm in der Hand wird sie höher, bis 16 Meter.
+Das Fallgitter schließt ein Tor, die Zugbrücke liegt über dem Graben. Mit einem Brett in der Hand wird die Brücke länger.
+Seilbahn: zwei Stützen höchstens 160 Meter auseinander, dazwischen ein Seil. Die Gondel trägt eine Person und Ladung und lässt sich rufen.
+Die Winde zieht Stämme, Felsbrocken oder Boote von weit heran: Leg das Seil an und dreh.
+Ein Pinsel entsteht aus Stock und Faser. Nimm ihn und tippe auf „Farbe anrühren“. Gras und Blumen geben Gelb-, Oliv- und Rottöne, Asche und Kohle Grau und Schwarz, Erde und Ton Braun, Kalk Weiß. Auch was in einem Haufen daneben liegt, zählt.
+Streiche ein Brett, einen Geländerfuß, die Einfassung einer Pforte, alle gleichen Teile, ein ganzes Teil, eine Reihe oder ein Segel. Ein Lappen wäscht Farbe ab.
+Feuer ringsum
+Ein Stock lässt sich am Lagerfeuer anzünden und trägt das Feuer weiter. Fast alles brennt: Baum, Heuhaufen, Wand, Schiff. Feuer springt auf Nachbarn über.
+Lösche mit dem Eimer. Regen hilft, und Segel fangen am schnellsten Feuer.
+Hilf einem Dorf und rede mit den Leuten: Du kannst bis zu 8 in die Gruppe holen oder bis zu 24 in eine Schiffsmannschaft. Eine Mannschaft geht auch ohne Schiff.
+Nicht alle sagen zu. In einem großen Dorf gibt es mehr Freiwillige. Ein guter Ruf hilft und Essen, das du bei ihnen auf den Tisch stellst.
+Die Taste mit der Wolke öffnet Befehle: an alle oder an eine Person. Handwerk oder Posten kannst du ändern, Überzählige entlassen.
+„Lager aufschlagen“: Die Leute bauen Hütten, Feuer und Schlafmatten, der Koch kocht, der Jäger jagt. „Lager abbrechen“: Sie folgen dir als Gruppe, zu Fuß oder mit Booten, in Linie oder im Keil.
+„Material“ und „Aus Stämmen“: Stämme, Bretter, Seile, Kiel und Spanten in der nötigen Größe stapeln sie dort, wohin du schaust. Du verwendest das Material, wenn du daneben stehst.
+„Erz abbauen“: Sie finden die nächste Ader, graben einen schrägen Stollen mit Stützen, werfen die Erde auf die Halde am Eingang und stapeln Stein und Erz daneben.
+Sind viele Vorräte da, bauen die Leute selbst Kisten, Truhen und Fässchen, nähen Ballen und stellen sie ans Lager. Ziele darauf: Du siehst den Inhalt und kannst etwas nehmen oder hineinlegen.
+Auch Farben kannst du bestellen: Der Pinsel nimmt sie aus Töpfchen mit fertiger Farbe.
+Die Leute essen, ruhen und schlafen. Hungrig arbeiten sie schlechter.
+Der Steuermann hält den Kurs, Matrosen setzen Segel, der Koch kocht, der Zimmermann repariert, der Kanonier lädt die Kanonen, der Ausguck sieht Land zuerst. Je weniger Leute, desto langsamer geht alles.
+Auf See: volle und langsame Fahrt, Kurs halten, Backbord und Steuerbord, Anker. „Alle Mann an Deck“ schickt alle an Segel und Pumpen, aber lange hält das niemand durch.
+Gegen den Wind kann man nicht segeln: Der Steuermann kreuzt von selbst.
+„An Land“: Die Boote gehen zu Wasser, ein Viertel der Mannschaft bleibt als Wache. Fehlen Boote, bauen sie eins aus 24 Brettern und 2 Seilen aus dem Laderaum.
+Auf die Helling kommt ein Schiff vom Land aus: Steig aus, lass eine Helling der nötigen Länge bauen und befiehl „Schiff auf die Helling“. Die Mannschaft geht an Bord, führt es um Untiefen herum und zieht es mit Seilen hinauf.
+Die Mannschaft richtet sich über dem Laderaum selbst ein: hängt Hängematten zwischen Balken, legt Schlafmatten aus, baut Tische und isst aus Schüsseln. Für einen Tisch braucht es Bretter im Laderaum.
+Schiff vor Anker: Lagervorräte fahren mit Booten hinüber, werden mit ihnen hochgezogen und in den Laderaum gebracht. Überschuss holen sie selbst, den Rest, wenn du Verladen oder alle an Bord befiehlst.
+Gehen Essen, Brennholz, Stämme, Balken, Bretter, Stöcke, Seile oder Pulver aus, warnt die Mannschaft rechtzeitig.
+Ein Boot baut man wie ein Schiff: Wähle am kurzen Kiel die Form „Boot“, setz Spanten, beplanke es. Innen geben Bretter im Modus „Ruderbank“ Sitze, ein kurzer Stamm im Modus „Dollen“ gibt Dollen, dort hinein kommen die Riemen.
+Heb dein eigenes Boot aufs Deck oder an den Davit: Die Mannschaft fährt damit an Land.
+Gruppe oder Mannschaft ziehen ein Boot mit Seilen ans Ufer oder ins Wasser.
+Ein Raum mit Bett, in dem du geschlafen hast, ist deine Kajüte. Ein Kapitän des Geschwaders nimmt ein Bett auf seinem Schiff. Matrosen betreten Kajüten nicht und stellen dort keine Ladung ab.
+Im Laderaum stellen Matrosen die Ladung in Reihen an die Bordwände und binden sie fest, Gang und Türen bleiben frei.
+Bewahre Vorräte im Laderaum auf: Essen, Bretter, Seile, Pulver. Eine Kombüse aus Stein, Ton oder Eisen ernährt die ganze Mannschaft.
+Hast du ein zweites Schiff gebaut, ernenne einen Kapitän: Wähle neben dem Schiff jemanden aus der Mannschaft. Dann schick Leute hinüber.
+Im Reiter „Geschwader“ gelten Befehle für alle. Die Formation ist Linie oder Keil, Flaggschiff ist das, auf dem du bist. Die Schiffe halten selbst Abstand.
+„Bringen“ und „Holen“: Das Geschwader dreht bei, Matrosen fahren die Fracht mit dem Boot hinüber, und alle segeln weiter.
+Offenes Meer
+Meere trennen Kontinente, Inseln und Meerengen. Ist die Küste außer Sicht, befiehl „Lange Fahrt“: Die Tage vergehen schneller, bis Land, ein Segel oder ein Sturm auftaucht.
+Einen Händler kannst du anrufen: Er dreht bei und handelt. Piraten unter schwarzer Flagge holen dich ein, schießen und rauben Ladung. Wehr sie ab, dann treibt ihre Beute auf.
+Delfine und Schwertwale schwimmen neben dem Schiff, Wale blasen Fontänen. Sie sind friedlich, solange du sie nicht verletzt. Der Hai ist gefährlich für alle im Wasser.
+Auf fernen Inseln leben Inselbewohner. Anfangs können sie wenig, aber sie schauen dir zu und lernen.
+Wagen
+Ein Boden und vier Räder sind schon ein Wagen. Führ ein zahmes Pferd oder eine Kuh heran, nimm zwei Seile und tippe auf „Anspannen“. Bis zu vier Tiere, paarweise.
+Setz dich und lenke. Der Wagen trägt Paletten, Ballen und Stämme, binde die Ladung mit Seil fest.
+Tiere
+Schleich dich geduckt an. Ein Hirsch hört Rennen von weitem. Nachts sind Wölfe und Tiger mutiger, aber sie fürchten Feuer.
+Mit dem Messer zieht man dem Tier das Fell ab und zerlegt es dann. Lass es nicht lange liegen: Fleisch verdirbt.
+Füttere aus der Hand: Kuh, Schaf und Ziege mit Gras und Korn, das Pferd mit Äpfeln und Möhren, den Wolf mit Fleisch. Zahme Tiere kannst du melken, scheren, paarweise züchten und mit Sattel reiten.
+Fische fängt man morgens und abends mit der Angel oder mit Speer und Pfeil.
+Garten
+Pflüge den Boden mit der Hacke, säe und gieße mit dem Eimer. Regen gießt von selbst. In der Kälte wächst nichts.
+Samen findest du beim Pflügen und Mähen, Dörfer verkaufen sie auch.
+Die Vogelscheuche ist hübsch, aber ein Zaun schützt die Beete davor, dass du selbst darüber rennst.
+Wetter und Jahreszeiten
+Ein Tag dauert zwanzig Minuten, eine Jahreszeit sieben Tage. Im Winter ist es kalt: Du brauchst Feuer, warmes Essen, einen Pelzmantel und ein Dach.
+Nass frierst du schneller. In der Wüste trinkst du mehr, ein Hut hilft.
+Leg dich nachts ins Bett, dann wachst du morgens auf. Dort wachst du auch auf, wenn du stirbst.
+Dörfer
+Bring Stämme, Bretter oder Stein und leg sie ans Dorf: Die Leute bauen damit außer der Reihe ein Haus. Gibt es freie Häuser, kommen schneller neue Leute. Ein Haus von dir zählt nicht: Sie bauen ihre selbst.
+Die Bewohner bauen, handeln und lernen. Hilf ihnen: Bitten werden bezahlt, und das Dorf wächst schneller.
+Zeig ihnen in der Hand, was sie nicht können: Ziegel, Glas, Eisen, Steuerrad, und bring es ihnen bei. Sie schauen es sich auch selbst ab, wenn du nebenan baust.
+Schlägst du einen Bewohner, merkt er sich das. Wenn du nicht hinsiehst, hackt er oder seine Familie eine Wand an, zerschlägt Mauerwerk oder die Bordwand. Ertapp ihn, hol ihn ein und versöhn dich mit Essen oder Münzen.
+Dörfer besuchen sich, streiten um Wald und Stein und überfallen einander. Du kannst jeder Seite beistehen. Der Sieger unterwirft die Nachbarn.
+Ein großes Dorf wird zur Stadt, wenn du selbst mehrere Handwerke beherrschst: Vor dir können die Bewohner nichts.
+Kommen in die Dollen eines Boots. Ein Paar, ein Ruderer.
+Drei Muscheln geben Kalk, aus sechs wird eine Kette.
+Die Bewohner nehmen sie gern zum Tausch.
+Hängt zwischen zwei Balken unter Deck, zwischen Pfosten oder Bäumen.
+Für Ladung, bis 240 kg. Wird mit Seil an Deck festgebunden.
+Für Werkzeug und Ausrüstung, bis 180 kg.
+Für Essen und Harz, bis 160 kg.
+Hält bis 14 Tonnen. Kommt an die Bordwand, am besten am Bug.
+Aus Eiche mit Steingewicht, hält bis 24 Tonnen.
+Kommt an Deck an die Bordwand, hebt das Boot aus dem Wasser.
+Zieht Stämme, Felsbrocken und Boote am Seil heran.
+Hebt Leute und Last. Lässt sich höher bauen.
+Kommt in eine Wandöffnung.
+Liegt über Graben oder Bach. Wird mit Brettern länger.
+Braucht zwei Stützen und Seile dazwischen.
+Herd fürs Schiff. Der Koch nimmt Essen aus den Ballen.
+Herd fürs Schiff, der sparsamste beim Holz.
+Griff, Brennholz, Stütze. Durch Reiben auf Holz macht man Feuer.
+Für Axt, Feuerstelle und Mauerwerk. Schlägt auch Keile ein.
+Scharf. Gibt Funken an Pyrit und zerlegt Tiere.
+Schlag mit Feuerstein darauf, und Funken fliegen.
+Gibt Seil, Stroh und Papier. Brennt leicht an.
+Verbindet Werkzeug, Maschinen und Takelage.
+Klebt, dichtet Boote ab, brennt in der Fackel.
+Holznagel: hält Stamm auf Stamm und Brett an der Wand. Zwei Keile und ein Hammer spalten einen Stamm zu Brettern.
+Forme Ziegel, Geschirr und Dachziegel und brenne sie im Feuer.
+Brennt heißer als Holz. Entsteht aus Holz im geschlossenen Ofen.
+Der heißeste Brennstoff: Damit schmilzt Eisen.
+Mörtel für festes Mauerwerk.
+Feuerstelle aus Stein: brennt länger, sicherer neben Holz.
+Kommt übers Feuer: sechs Stücke auf einmal.
+Kessel überm Feuer: Suppen, Brei, Marmelade, Tee.
+Facht das Feuer an: mehr Hitze.
+Zum Wassertragen, Melken und Schöpfen aus dem Laderaum.
+Vier Schluck Wasser zum Mitnehmen.
+Damit zeigt die Karte nahe Dörfer, in denen du noch nicht warst.
+Solange du ihn dabeihast, siehst du die Nadel neben der Uhr.
+Leere Seiten: Schreib, was du willst.
+Um in die Ferne zu schauen.
+Für ein zahmes Pferd oder Kamel.
+Macht aus einem Bau ein Schiff oder einen Wagen.
+Fängt den Wind. Setz es hoch und nah an die Mitte.
+Vier nötig, an jeder Ecke eins.
+Hängt an Rah, Balken oder Pfosten. Jede Rolle in der Kette bringt mehr Kraft.
+Greift die Last. Hängt an einer Rolle.
+Leg Last darauf und heb sie mit dem Kran.
+Sack für Ladung.
+Schließt die Ladeluke.
+Leg die Abschnitte aneinander bis zum Wasser, den Kiel darauf.
+Plattform am Mast: weite Sicht.
+Nimm ihn in die Hand und rühr Farbe an.
+Nimmt Wasser auf und wäscht Farbe ab.
+Stopft schnell ein Leck.
+Hängt an der Bordwand: So klettert man aus dem Wasser.
+Hängt am Heck. Verbinde es mit dem Steuerrad.
+Das Rückgrat des Schiffs. Leg ihn am Wasser.
+Steht auf dem Kiel und hält die Beplankung.
+Steht auf dem Kiel. Ganz am Bug wird er zum Bugspriet.
+Schmückt den Bug.
+Wird mit Pulver und Stein geladen.
+Ziele in die Öffnung und setz es ein: Der Rahmen nimmt ihre Form an.
+Ziele in eine Öffnung ab anderthalb Metern Höhe.
+Schließen eine Öffnung jeder Form.
+Nagle Teile fest: Sie halten viermal so gut.
+Leg Futter für das Vieh hinein.
+Gibt alle paar Tage Honig und Wachs.
+Schlaf bis zum Morgen und der Ort, an dem du aufwachst.
+Ein einfaches Bett.
+Zum Schmieden von Metall. Ein Hammer ist nötig.
+Faden, Stoff, Kleidung.
+Leder, Räuchern, Salzen, Käse.
+Mehl aus Korn.
+Hier entstehen Holzsachen dreimal so schnell, schwierige nur hier.
+Heilt Wunden und Krankheit.
+Stillt Blutungen.
+Dörfer nehmen sie an.
+Für Muskete und Kanone.
+Leuchtet und vertreibt Wölfe. Erlischt im Wasser.
+Leuchtet lange und verträgt Regen.
+Stell sie an die Wand und klettere.
+Schreib, was du willst.
+Für Blockwand, Floß und Stützen. Am Boden kannst du ihn durchhauen, behauen, spalten.
+Boden, Beplankung, Möbel.
+Balken und Pfosten.
+Leichtes Dach. Brennt leicht.
+Schweres Dach: Setz mehr Balken. Brennt nicht.
+Behauener Stein: eine gerade, feste Wand.
+Einzeln gemauert. Ums Feuer gesetzt wird daraus ein Ofen.
+Ton mit Stroh: billig, aber schwächer als Ziegel.
+Stell sie auf den Boden: Sie pumpt Wasser aus bis zu 14 Metern Tiefe.
+Nötig zum Eierbraten.
+Steht im Garten.
+Hält jedes Schiff. Kommt an die Bordwand.
+Paddle oder schieb das Floß ins Wasser.
+Wirf sie ins Wasser und warte.
+Alles, was übrig ist.
+Jetzt gehört die Welt dir. Die Hinweise stehen im Reiter „So geht's“
+Fertige Farbe. Nimm den Pinsel und tauch ein: reicht für mehrere Teile.
+Fällt Bäume und Bauten, behaut Stämme.
+Bricht Gestein und Erz, schlägt Ziegel heraus.
+Gräbt Erde schnell.
+Pflügt den Boden für die Saat.
+Schlägt Keile und Nägel ein, baut ohne Verlust ab.
+Zieht Felle ab, schneidet Keile, schert Schafe.
+Sägt gerade: gut für Fensteröffnungen.
+Reicht am weitesten. Gut gegen Wölfe.
+Mäht Gras und erntet.
+Zustand: %d%%.
+Sättigung +%d%s.
+, Wasser %+d
+Wasser +%d.
+Roh ist es gefährlich: brate es.
+Haltbar %s %s, jetzt %s.
+Tag
+Tage
+Tage
+Im Feuer wird es ab %d° zu: %s.
+Kann gesät werden.
+Pflanz es ein, dann wächst ein Baum.
+Wärme %+d.
+Schützt vor Hitze.
+Brennt %s.
+Nützlich fürs Handwerk.
+Lässt sich überall aufstellen.
+Der Sturm hat Muscheln, Steine und Stöcke ans Ufer gespült
+von einem Baum erschlagen
+Das Seil ist weggerutscht: Das Bündel blieb zurück
+Der Rest ist zu schwer zum Tragen
+Frühling
+Sommer
+Herbst
+Winter
+%s, Tag %d, Jahr %d
+Steinaxt
+Kupferaxt
+Bronzeaxt
+Eisenaxt
+Stahlaxt
+Steinspitzhacke
+Kupferspitzhacke
+Bronzespitzhacke
+Eisenspitzhacke
+Stahlspitzhacke
+Steinschaufel
+Kupferschaufel
+Bronzeschaufel
+Eisenschaufel
+Stahlschaufel
+Steinhacke
+Kupferhacke
+Bronzehacke
+Eisenhacke
+Stahlhacke
+Steinhammer
+Kupferhammer
+Bronzehammer
+Eisenhammer
+Stahlhammer
+Steinmesser
+Kupfermesser
+Bronzemesser
+Eisenmesser
+Stahlmesser
+Kupfersäge
+Bronzesäge
+Eisensäge
+Stahlsäge
+Steinspeer
+Kupferspeer
+Bronzespeer
+Eisenspeer
+Stahlspeer
+Steinsichel
+Kupfersichel
+Bronzesichel
+Eisensichel
+Stahlsichel
+Sprache
+Die Sprache wechselt, wenn du das Spiel schließt und neu öffnest

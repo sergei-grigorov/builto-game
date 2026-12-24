@@ -1969,7 +1969,7 @@ Não há artilheiro
 Você pegou o que coube
 As matérias-primas e a comida da mochila agora estão nos mantimentos
 Saúde
-Fome
+Saciedade
 Água
 Energia
 Calor
