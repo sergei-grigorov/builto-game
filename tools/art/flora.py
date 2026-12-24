@@ -46,8 +46,13 @@ def trunk(m, kind, h, r, lean, lod):
         t = max(0.0, y / h)
         R = trunk_radius(r, h, a, max(y, 0))
         V.append(np.stack([np.cos(a) * R + lean[0] * t * t, np.full(n, y), np.sin(a) * R + lean[1] * t * t], 1))
+    if lod < 2:
+        # Верхушка круглая: сучья выходят из купола, а не из спила.
+        for up, k in ((0.45, 0.84), (0.75, 0.52), (0.90, 0.04)):
+            V.append((V[len(ys) - 1] - [lean[0], h, lean[1]]) * [k, 0, k] + [lean[0], h + up * R.mean(), lean[1]])
+    rows = len(V)
     V = np.concatenate(V)
-    q, i = np.arange(n)[None], np.arange(len(ys) - 1)[:, None] * n
+    q, i = np.arange(n)[None], np.arange(rows - 1)[:, None] * n
     q2 = (q + 1) % n
     F = np.concatenate([np.stack([i + q, i + n + q2, i + q2], -1).reshape(-1, 3), np.stack([i + q, i + n + q, i + n + q2], -1).reshape(-1, 3)])
     m.add(V, F, hx(BARK[kind]), kind=bark_kind(kind))
@@ -63,7 +68,11 @@ def limbs(m, kind, top, ends, r, lod):
         a = top - [0, 0.45 * (1 + 0.6 * g.uniform()), 0]
         e = np.asarray(e, float)
         b = a + (e - a) * 0.5 + [0, -0.10, 0]
-        m.tube([a, b, e], [r * 0.55, r * 0.40, r * 0.16], (7, 5)[lod], BARK[kind], kind=bark_kind(kind))
+        if lod == 0:
+            # Сук расширяется к стволу и отходит от него плавно, без ступеньки.
+            m.tube([a - [0, 0.34, 0] - (e - a) * [0.02, 0, 0.02], a + (e - a) * [0.10, 0.02, 0.10], a + (e - a) * [0.27, 0.20, 0.27], b, e], [r * 0.60, r * 0.62, r * 0.50, r * 0.38, r * 0.16], 9, BARK[kind], kind=bark_kind(kind))
+        else:
+            m.tube([a, b, e], [r * 0.55, r * 0.40, r * 0.16], 5, BARK[kind], kind=bark_kind(kind))
         if lod == 0:
             for _ in range(2):
                 d = (e - b) + g.normal(0, 0.35, 3)
@@ -103,8 +112,8 @@ def crown(m, balls, col, kind, lod, seed, squash=0.88, sway=1.0, fine=1.0, amp=0
     for q, (c, r) in enumerate(zip(C, R)):
         big = math.sqrt(r / R.max())
         # Вблизи край шапки гладкий, проще её делает import_models._steps - по размеру на экране.
-        su = max((14, 12, 5)[lod], round((18, 16, 5)[lod] * big * fine))
-        sv = max((8, 7, 3)[lod], round((11, 9, 3)[lod] * big * fine))
+        su = max((18, 12, 5)[lod], round((24, 16, 5)[lod] * big * fine))
+        sv = max((10, 7, 3)[lod], round((14, 9, 3)[lod] * big * fine))
         V, F = knob(c, np.array([1.0, squash, 1.0]) * r, su, sv, seed * 3 + q, amp * (0.9, 0.8, 0.0)[lod])
         # Шапка внутри соседей не видна.
         hid = np.zeros(len(V), bool)
