@@ -29,54 +29,62 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 	var k: Dictionary = KINDS[data.kind]
 	var h := SIZE * 0.5
 	var iron: bool = data.kind == "galley_iron"
-	var box := func(c: Vector3, e: Vector3, col: Color, kind: float) -> void:
-		Shaped._beam(s, PackedVector3Array([c - Vector3(e.x, 0, 0), c + Vector3(e.x, 0, 0)]), [Vector3(0, 0, e.z), Vector3(0, 0, e.z)], [Vector3(0, e.y, 0), Vector3(0, e.y, 0)], col, kind)
+	var black := Color(0.27, 0.28, 0.32)
 	# Поддон с песком: огонь не касается палубы.
-	box.call(Vector3(0, -h.y + 0.04, 0), Vector3(h.x, 0.04, h.z), Shaped.DARK, 12.0)
+	Props.plate(s, Vector3(0, -h.y + 0.045, 0), Vector3(h.x, 0.045, h.z), Shaped.DARK, 12.0)
+	var front := h.z - 0.05  # где лицо печи
 	if iron:
-		for x: float in [-0.42, 0.42]:
-			for z: float in [-0.24, 0.24]:
-				box.call(Vector3(x, -h.y + 0.14, z), Vector3(0.03, 0.08, 0.03), k.top, 0.0)
-		box.call(Vector3(0, -0.02, 0), Vector3(h.x - 0.06, 0.24, h.z - 0.08), k.body, 0.0)
+		# Чугунная бочка на гнутых ножках, вокруг обручи.
+		for x: float in [-0.33, 0.33]:
+			for z: float in [-0.20, 0.20]:
+				Shaped.tube(s, PackedVector3Array([Vector3(x, -0.10, z * 0.9), Vector3(x * 1.10, -0.24, z * 1.20), Vector3(x * 1.06, -h.y + 0.11, z * 1.05), Vector3(x * 1.20, -h.y + 0.085, z * 1.28)]), [Vector3(0.045, 0, 0), Vector3(0.040, 0, 0), Vector3(0.032, 0, 0), Vector3(0.040, 0, 0)], [Vector3(0, 0, 0.045), Vector3(0, 0, 0.040), Vector3(0, 0, 0.032), Vector3(0, 0.026, 0)], k.top, 16.0, 8, 0.9, 0.5)
+		var path := PackedVector3Array()
+		var up := []
+		var side := []
+		for q: Vector2 in [Vector2(-0.47, 0.62), Vector2(-0.44, 0.86), Vector2(-0.36, 1.0), Vector2(0.36, 1.0), Vector2(0.44, 0.86), Vector2(0.47, 0.62)]:
+			path.append(Vector3(q.x, 0.02, 0))
+			up.append(Vector3(0, 0.245 * q.y, 0))
+			side.append(Vector3(0, 0, 0.295 * q.y))
+		Shaped.tube(s, path, up, side, k.body, 16.0, 16, 0.78, 0.0)
+		front = 0.285
 	else:
-		# Кладка рядами со сдвигом.
+		# Кладка рядами со сдвигом: пухлые камни вокруг тёмной середины, в щелях не просвечивает.
+		Props.bar(s, Vector3(-h.x + 0.10, -0.03, 0), Vector3(h.x - 0.10, -0.03, 0), h.z - 0.11, 0.33, (k.body as Color) * 0.55, 13.0)
 		for r in 4:
-			var y := -h.y + 0.15 + r * 0.155
-			for i in 4:
-				var w := (h.x * 2.0 - 0.10) / 4.0
-				var x := -h.x + 0.05 + w * (i + 0.5) + (0.05 if r % 2 else -0.02)
-				var c: Color = (k.body as Color) * (0.90 + 0.13 * fmod(i * 0.61 + r * 0.37, 1.0))
+			var y := -h.y + 0.165 + r * 0.152
+			var cut: Array = [-0.48, -0.20, 0.10, 0.48] if r % 2 else [-0.48, -0.30, 0.0, 0.24, 0.48]
+			for i in cut.size() - 1:
+				var c: Color = (k.body as Color) * (0.92 + 0.13 * fmod(i * 0.61 + r * 0.37, 1.0))
 				c.a = 1.0
-				box.call(Vector3(clampf(x, -h.x + w * 0.5, h.x - w * 0.5), y, 0), Vector3(w * 0.5 - 0.008, 0.074, h.z - 0.05 - 0.01 * (i % 2)), c, 13.0)
-	box.call(Vector3(0, h.y - 0.17, 0), Vector3(h.x, 0.035, h.z), k.top, 0.0 if iron else 13.0)
+				var x0: float = cut[i] + 0.006
+				var x1: float = cut[i + 1] - 0.006
+				Shaped.tube(s, PackedVector3Array([Vector3(x0, y, 0), Vector3(x1, y, 0)]), [Vector3(0, 0.080, 0), Vector3(0, 0.080, 0)], [Vector3(0, 0, h.z - 0.045), Vector3(0, 0, h.z - 0.045)], c, 13.0, 12, 0.5, 0.9)
+	Props.plate(s, Vector3(0, h.y - 0.165, 0), Vector3(h.x - 0.01, 0.045, h.z - 0.01), k.top, 16.0 if iron else 13.0)
 	# Топка с дверцей и отсветом.
 	var hot: bool = int(data.get("fuel", 0)) > 0
-	box.call(Vector3(0.16, -0.10, h.z - 0.06), Vector3(0.17, 0.12, 0.03), Color(0.13, 0.11, 0.11), 0.0)
-	box.call(Vector3(0.16, -0.12, h.z - 0.035), Vector3(0.12, 0.06, 0.012), Color(1.0, 0.58, 0.18) if hot else Color(0.25, 0.20, 0.19), 0.0)
-	# Котёл и труба.
-	var pot := Vector3(0.18, h.y - 0.02, -0.02)
-	for i in 8:
-		var a := i * TAU / 8.0
-		var q := (i + 1) * TAU / 8.0
-		var ring := [[0.13, -0.11], [0.20, -0.03], [0.21, 0.08], [0.18, 0.13]]
-		for j in 3:
-			var pa := pot + Vector3(cos(a) * ring[j][0], ring[j][1], sin(a) * ring[j][0])
-			var pb := pot + Vector3(cos(q) * ring[j][0], ring[j][1], sin(q) * ring[j][0])
-			var pc := pot + Vector3(cos(q) * ring[j + 1][0], ring[j + 1][1], sin(q) * ring[j + 1][0])
-			var pd := pot + Vector3(cos(a) * ring[j + 1][0], ring[j + 1][1], sin(a) * ring[j + 1][0])
-			s.quad(pa, pb, pc, pd, Vector3(cos(a), 0, sin(a)), Color(0.24, 0.24, 0.27), 0.0, pot)
-		s.tri(pot + Vector3(0, 0.10, 0), pot + Vector3(cos(a) * 0.18, 0.10, sin(a) * 0.18), pot + Vector3(cos(q) * 0.18, 0.10, sin(q) * 0.18), Vector3.UP, Color(0.66, 0.40, 0.22), 0.0, pot)
-	Shaped._beam(s, PackedVector3Array([Vector3(-0.36, h.y - 0.14, -0.20), Vector3(-0.36, h.y + 0.72, -0.20)]), [Vector3(0.075, 0, 0), Vector3(0.075, 0, 0)], [Vector3(0, 0, 0.075), Vector3(0, 0, 0.075)], k.top, 0.0 if iron else 13.0)
+	Shaped.tube(s, PackedVector3Array([Vector3(0.14, -0.05, front - 0.04), Vector3(0.14, -0.05, front + 0.035)]), [Vector3(0.175, 0, 0), Vector3(0.175, 0, 0)], [Vector3(0, 0.125, 0), Vector3(0, 0.125, 0)], black, 16.0, 14, 0.55, 0.5)
+	Shaped.tube(s, PackedVector3Array([Vector3(0.14, -0.06, front + 0.02), Vector3(0.14, -0.06, front + 0.046)]), [Vector3(0.120, 0, 0), Vector3(0.120, 0, 0)], [Vector3(0, 0.070, 0), Vector3(0, 0.070, 0)], Color(1.0, 0.58, 0.18) if hot else Color(0.25, 0.20, 0.19), 0.0, 12, 0.6, 0.4)
+	Shaped.ball(s, Vector3(0.275, 0.02, front + 0.05), Vector3(0.022, 0, 0), Vector3(0, 0.022, 0), Vector3(0, 0, 0.022), Color(0.88, 0.69, 0.24), 16.0, 8)
+	# Котёл с ушками и труба с колпаком.
+	var pot := Vector3(0.18, h.y - 0.115, -0.02)
+	Shaped.lathe(s, pot, Vector3.UP, [[0.10, 0.0], [0.165, 0.02], [0.205, 0.075], [0.210, 0.14], [0.190, 0.18], [0.205, 0.198], [0.200, 0.215], [0.172, 0.212], [0.165, 0.185]], black, 16.0, 18)
+	Shaped.lathe(s, pot, Vector3.UP, [[0.168, 0.185], [0.150, 0.192], [0.02, 0.196]], Color(0.76, 0.47, 0.25), 0.0, 14)
+	for e: float in [-1.0, 1.0]:
+		Shaped.tube(s, PackedVector3Array([pot + Vector3(0.195 * e, 0.16, -0.05), pot + Vector3(0.255 * e, 0.17, -0.035), pot + Vector3(0.255 * e, 0.17, 0.035), pot + Vector3(0.195 * e, 0.16, 0.05)]), [Vector3(0, 0.017, 0), Vector3(0, 0.017, 0), Vector3(0, 0.017, 0), Vector3(0, 0.017, 0)], [Vector3(0, 0, 0.017), Vector3(0.017, 0, 0), Vector3(0.017, 0, 0), Vector3(0, 0, 0.017)], black * 1.15, 16.0, 7, 1.0, 0.0)
+	Shaped.lathe(s, Vector3(-0.36, h.y - 0.14, -0.20), Vector3.UP, [[0.098, 0.0], [0.100, 0.05], [0.078, 0.07], [0.076, 0.42], [0.090, 0.44], [0.090, 0.47], [0.076, 0.49], [0.074, 0.78], [0.105, 0.80], [0.110, 0.83], [0.080, 0.87], [0.02, 0.88]], k.top, 16.0 if iron else 13.0, 14)
 	# Леер вокруг плиты, чтобы посуда не съезжала в качку.
-	for z: float in [-h.z + 0.02, h.z - 0.02]:
-		box.call(Vector3(0, h.y - 0.05, z), Vector3(h.x - 0.02, 0.012, 0.012), Color(0.5, 0.42, 0.26), 0.0)
+	var brass := Color(0.72, 0.56, 0.28)
+	for z: float in [-h.z + 0.045, h.z - 0.045]:
+		for x: float in [-h.x + 0.05, h.x - 0.05]:
+			Props.bar(s, Vector3(x, h.y - 0.13, z), Vector3(x, h.y - 0.03, z), 0.016, 0.016, brass, 16.0)
+		Shaped.tube(s, PackedVector3Array([Vector3(-h.x + 0.03, h.y - 0.045, z), Vector3(h.x - 0.03, h.y - 0.045, z)]), [Vector3(0, 0.014, 0), Vector3(0, 0.014, 0)], [Vector3(0, 0, 0.014), Vector3(0, 0, 0.014)], brass, 16.0, 7, 1.0, 0.8)
 	var n := 0
 	for id: String in data.get("meals", {}):
 		n += int(data.meals[id])
 	for i in mini(n, 6):
-		var c := Vector3(-0.38 + 0.17 * (i % 2), h.y - 0.10, 0.02 + 0.13 * (i / 2) - 0.02)
-		box.call(c, Vector3(0.06, 0.035, 0.055), Color(0.72, 0.52, 0.33), 0.0)
-		box.call(c + Vector3(0, 0.034, 0), Vector3(0.045, 0.006, 0.04), Color(0.70, 0.36, 0.16), 0.0)
+		var c := Vector3(-0.38 + 0.17 * (i % 2), h.y - 0.12, -0.02 + 0.13 * (i / 2))
+		Shaped.lathe(s, c, Vector3.UP, [[0.030, 0.0], [0.055, 0.018], [0.068, 0.050], [0.066, 0.060], [0.055, 0.054]], Color(0.78, 0.56, 0.35), 23.0, 12)
+		Shaped.lathe(s, c, Vector3.UP, [[0.056, 0.046], [0.01, 0.052]], Color(0.76, 0.40, 0.18), 0.0, 10)
 
 
 static func of(v: Vehicle) -> Build.Piece:

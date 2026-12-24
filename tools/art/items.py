@@ -762,6 +762,8 @@ class Soft(Mesh):
     def pad(self, c, size, col, r, R=None, kind=0, k=0.18, var=0.03):
         """Брусок со скруглением r в метрах, как box() набора: печь, полка, крышка сундука."""
         size = np.asarray(size, float)
+        if size.min() > 0.3:
+            return self.rbox(c, size, col, r, R=R, kind=kind, k=k, var=var)  # у крупного скошенный угол виден, поэтому в две ступени
         i = len(self.P)
         self.puff(c, size, col, R=R, bev=0.2, k=k, kind=kind, var=var)
         h = size / 2
@@ -2498,7 +2500,9 @@ def build():
     o.update(camp())
     o["sandbag"] = sandbag()
     o.update({f"f_{k}": v for k, v in h.items()})
-    import loot  # берёт отсюда построители, поэтому подключается последним
+    import house  # берут отсюда построители, поэтому подключаются последними
+    import loot
 
     o.update(loot.build(o))
+    o.update(house.build(o))
     return dress(o)

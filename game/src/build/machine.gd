@@ -171,10 +171,9 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 			for e: float in [-0.42, 0.42]:
 				Props.bar(s, Vector3(e, -0.6, -0.35), Vector3(e, 0.95, 0), 0.07, 0.07, WOOD, 12.0)
 				Props.bar(s, Vector3(e, -0.6, 0.35), Vector3(e, 0.95, 0), 0.07, 0.07, WOOD, 12.0)
-			Props.bar(s, Vector3(-0.40, 0.86, 0), Vector3(0.40, 0.86, 0), 0.17, 0.17, WOOD * 0.8, 18.0)
+			Shaped.lathe(s, Vector3(0, 0.86, 0), Vector3.RIGHT, [[0.13, -0.41], [0.165, -0.38], [0.165, 0.38], [0.13, 0.41]], Color(WOOD * 0.8, 1.0), 12.0, 14)
 			for i in 7:
-				var x := -0.27 + i * 0.09
-				Props.bar(s, Vector3(x, 0.86, 0), Vector3(x + 0.06, 0.86, 0), 0.20, 0.20, Color(0.78, 0.66, 0.42))
+				Props.hoop(s, Vector3(-0.27 + i * 0.09, 0.86, 0), Vector3.RIGHT, 0.165, 0.044, Color(0.78, 0.66, 0.42) * (0.95 + 0.05 * (i % 2)), 22.0, 16)
 			_wheel(s, Vector3(0.60, 0.86, 0), Vector3.RIGHT, 0.46)
 		"anchor", "anchor_wood", "anchor_stone":
 			# Крамбол: короткая балка наружу с блоком на конце и вьюшка с канатом у борта.
@@ -200,13 +199,10 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 static func _wheel(s: Shaped.Soup, c: Vector3, axis: Vector3, r: float) -> void:
 	var u := axis.cross(Vector3.UP).normalized()
 	var v := u.cross(axis).normalized()
-	for i in 8:
-		var a := i * TAU / 8.0
-		var b := (i + 1) * TAU / 8.0
-		var p := c + (u * cos(a) + v * sin(a)) * r
-		Props.bar(s, p, c + (u * cos(b) + v * sin(b)) * r, 0.035, 0.035, WOOD * 0.75, 12.0)
-		if i % 2 == 0:
-			Props.bar(s, c, p + (p - c) * 0.22, 0.026, 0.026, WOOD * 0.95, 12.0)
+	Props.hoop(s, c, axis, r, 0.040, WOOD * 0.75, 12.0)
+	for i in 4:
+		var a := i * TAU / 4.0
+		Props.bar(s, c, c + (u * cos(a) + v * sin(a)) * r * 1.24, 0.030, 0.030, WOOD * 0.95, 12.0)
 	Props.bar(s, c - axis * 0.12, c + axis * 0.05, 0.06, 0.06, Props.IRON)
 
 
@@ -383,10 +379,7 @@ static func _anchor(s: Shaped.Soup, kind: String, g: float) -> void:
 				Shaped._beam(s, p, [Vector3(0, 0.06, 0), Vector3(-0.03 * e, 0.05, 0), Vector3(-0.045 * e, 0.03, 0), Vector3(-0.02 * e, 0.0, 0)], [Vector3(0, 0, 0.055), Vector3(0, 0, 0.05), Vector3(0, 0, 0.04), Vector3(0, 0, 0.02)], Props.IRON, 0.0)
 				Shaped._beam(s, PackedVector3Array([Vector3(0.42 * e, -1.10, 0), Vector3(0.50 * e, -0.80, 0)]), [Vector3(0, 0, 0.15), Vector3(0, 0, 0.03)], [Vector3(0.02, 0, 0), Vector3(0.012, 0, 0)], Props.IRON * 1.1, 0.0)
 			Shaped._beam(s, PackedVector3Array([Vector3(0, -0.22, -0.66), Vector3(0, -0.22, 0), Vector3(0, -0.22, 0.66)]), [Vector3(0.045, 0, 0), Vector3(0.085, 0, 0), Vector3(0.045, 0, 0)], [Vector3(0, 0.045, 0), Vector3(0, 0.085, 0), Vector3(0, 0.045, 0)], WOOD * 0.7, 12.0)
-			for i in 8:
-				var a := i * TAU / 8.0
-				var b := (i + 1) * TAU / 8.0
-				Props.bar(s, Vector3(cos(a) * 0.10, 0.02 + sin(a) * 0.10, 0), Vector3(cos(b) * 0.10, 0.02 + sin(b) * 0.10, 0), 0.02, 0.02, Props.IRON)
+			Props.hoop(s, Vector3(0, 0.02, 0), Vector3.BACK, 0.10, 0.022, Props.IRON, 0.0, 14)
 	for i in range(from, s.v.size()):
 		s.v[i] *= g
 

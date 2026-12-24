@@ -71,7 +71,16 @@ static func mesh(id: String) -> ArrayMesh:
 			"oars":
 				for e: float in [-1.0, 1.0]:
 					bar(s, Vector3(0.09 * e, 0, -1.15), Vector3(0.07 * e, 0, 0.5), 0.026, 0.026, Shaped.SAPWOOD, 12.0)
-					bar(s, Vector3(0.07 * e, 0, 0.5), Vector3(0.09 * e, 0, 1.15), 0.075, 0.018, Shaped.SAPWOOD * 1.05, 12.0)
+					var c := Shaped.SAPWOOD * 1.05
+					c.a = 1.0
+					var at := PackedVector3Array()
+					var wide := []
+					var thick := []
+					for q: Vector2 in [Vector2(0.42, 0.024), Vector2(0.54, 0.055), Vector2(0.72, 0.078), Vector2(0.96, 0.080), Vector2(1.09, 0.062), Vector2(1.15, 0.030)]:
+						at.append(Vector3(lerpf(0.07, 0.09, (q.x - 0.5) / 0.65) * e, 0, q.x))
+						wide.append(Vector3(q.y, 0, 0))
+						thick.append(Vector3(0, 0.022 if q.x < 0.6 else 0.018, 0))
+					Shaped.tube(s, at, wide, thick, c, 12.0, 10, 0.9, 0.5)
 			"hammock":
 				Berth.soup(s, [0.0, 0.42, 1.25])
 			"crate":
@@ -99,6 +108,38 @@ static func bar(s: Shaped.Soup, a: Vector3, b: Vector3, w: float, h: float, col:
 	var side := x.cross(Vector3.UP if absf(x.y) < 0.9 else Vector3.RIGHT).normalized()
 	var up := side.cross(x)
 	Shaped._beam(s, PackedVector3Array([a, b]), [side * w, side * w], [up * h, up * h], col, kind)
+
+
+## Плита со скруглёнными углами и заваленной кромкой: e - половины размеров, y - толщина.
+static func plate(s: Shaped.Soup, c: Vector3, e: Vector3, col: Color, kind := 0.0) -> void:
+	col.a = 1.0
+	var r := minf(e.y * 0.7, 0.03)
+	var path := PackedVector3Array()
+	var a := []
+	var b := []
+	for q: Vector2 in [Vector2(-e.y, r), Vector2(-e.y + r * 0.8, 0.0), Vector2(e.y - r * 0.8, 0.0), Vector2(e.y, r)]:
+		path.append(c + Vector3(0, q.x, 0))
+		a.append(Vector3(e.x - q.y, 0, 0))
+		b.append(Vector3(0, 0, e.z - q.y))
+	Shaped.tube(s, path, a, b, col, kind, 16, 0.26, 0.0)
+
+
+## Обод вокруг оси: два полукруга, чтобы издали он оставался круглым.
+static func hoop(s: Shaped.Soup, c: Vector3, axis: Vector3, r: float, th: float, col: Color, kind := 0.0, n := 20) -> void:
+	col.a = 1.0
+	var u := axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.RIGHT).normalized()
+	var v := u.cross(axis).normalized()
+	for h in 2:
+		var path := PackedVector3Array()
+		var a := []
+		var b := []
+		for i in n / 2 + 1:
+			var d := (h + i * 2.0 / n) * PI
+			var o := u * cos(d) + v * sin(d)
+			path.append(c + o * r)
+			a.append(o * th)
+			b.append(axis.normalized() * th)
+		Shaped.tube(s, path, a, b, col, kind, 7, 1.0, -1.0)
 
 
 ## Ящик: рамы из брусков, между ними доски со щелями.
