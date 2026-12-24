@@ -153,7 +153,7 @@ func do(n: String, times := 1) -> bool:
 		var k := has_act(n)
 		if k < 0:
 			var scr := G.hud.screen as Node
-			print("    нет действия ", n, " среди: ", names(), " [экран ", scr.name if scr else "-", ", умер ", P.dead, ", спит ", P.asleep, ", сидит ", P.rest, ", едет ", P.vehicle != null, ", в прицеле ", P.acts.hit.has("position"), ", кадров ", int(Engine.get_frames_per_second()), "]")
+			print("    нет действия ", n, " среди: ", names(), " [экран ", scr.name if scr else "-", ", умер ", ", ".join(scr.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)) if P.dead and scr else P.dead, ", спит ", P.asleep, ", сидит ", P.rest, ", едет ", P.vehicle != null, ", в прицеле ", P.acts.hit.has("position"), ", кадров ", int(Engine.get_frames_per_second()), "]")
 			return false
 		P.acts.press(k)
 		P.acts.release()
