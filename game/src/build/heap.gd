@@ -128,6 +128,11 @@ static func options_at(id: String, at: Vector3) -> Array[Dictionary]:
 				var o := _opt("Связать козелки", {"id": "trestle", "n": 1, "k": int(n)}, "высота %s м" % G.fmt(Camp.tall(n)), g, "" if rope or bag.count("fiber") >= need else "Нужно волокон: %d" % need)
 				o.take = {"rope": 1} if bag.count("fiber") < need else {"fiber": need}
 				out.append(o)
+			if g.n >= 12:
+				var lift := _opt("Связать подъёмник для шлюпки", {"id": "davit", "n": 1}, "ставится на палубу у борта", g, "" if bag.count("rope") >= 3 else "Нужны 3 верёвки в рюкзаке")
+				lift.count = 12
+				lift.take = {"rope": 3}
+				out.append(lift)
 			if g.n >= 8:
 				var ropes := bag.count("rope")
 				var near: Array[LooseItem] = []

@@ -12,10 +12,9 @@ const KINDS: Dictionary = {
 	"anchor_stone": {"name": "Каменный якорь", "size": Vector3(1.2, 0.3, 0.3), "h": 1.0, "most": 1.0, "step": 0.0, "need": {}, "speed": 3.0, "hold": 14000.0},
 	"anchor_wood": {"name": "Деревянный якорь", "size": Vector3(1.2, 0.3, 0.3), "h": 1.0, "most": 1.0, "step": 0.0, "need": {}, "speed": 3.0, "hold": 24000.0},
 	"anchor": {"name": "Железный якорь", "size": Vector3(1.2, 0.3, 0.3), "h": 1.0, "most": 1.0, "step": 0.0, "need": {}, "speed": 3.0, "hold": 90000.0},
-	"davit": {"name": "Шлюпбалки", "size": Vector3(3.4, 0.3, 0.3), "h": 2.7, "most": 2.7, "step": 0.0, "need": {}, "speed": 0.5},
+	"davit": {"name": "Подъёмник для шлюпки", "size": Vector3(3.4, 0.3, 0.3), "h": 2.7, "most": 2.7, "step": 0.0, "need": {}, "speed": 0.5},
 }
 const WOOD := Color(0.66, 0.47, 0.29)
-const LEAN := 0.62  # наклон шлюпбалок внутрь и наружу
 const FAR := 160.0  # самый длинный пролёт канатной дороги
 
 var piece: Build.Piece
@@ -72,7 +71,7 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float) ->
 ## Шлюпбалки встают на верх борта: две стойки, между ними висит шлюпка.
 static func _plan_davit(hit: Dictionary, t: Build.Piece, id := "davit") -> Dictionary:
 	var s := Yard.ship_of(t)
-	var out := {"yard": true, "xf": Transform3D(Basis.IDENTITY, hit.position), "size": KINDS[id].size, "data": {"form": "mech", "keel": s.rid if s else 0, "kind": id, "h": KINDS[id].h, "k": 0.0}, "bad": "", "target": t, "cost": 1, "why": "Пара гнутых балок: шлюпка висит на талях, валится на палубу или за борт" if id == "davit" else "Висит на балке у борта, лучше ближе к носу. По приказу уходит на дно на канате"}
+	var out := {"yard": true, "xf": Transform3D(Basis.IDENTITY, hit.position), "size": KINDS[id].size, "data": {"form": "mech", "keel": s.rid if s else 0, "kind": id, "h": KINDS[id].h, "k": 0.0}, "bad": "", "target": t, "cost": 1, "why": "Стоит на палубе у борта: поднимает шлюпку из воды и, задирая стрелы, ставит на палубу" if id == "davit" else "Висит на балке у борта, лучше ближе к носу. По приказу уходит на дно на канате"}
 	if s == null or s.ribs.size() < 3:
 		out.bad = "%s: место на борту судна" % KINDS[id].name
 		return out
@@ -82,7 +81,23 @@ static func _plan_davit(hit: Dictionary, t: Build.Piece, id := "davit") -> Dicti
 	if top.y == -INF:
 		out.bad = "Сначала обшей борт"
 		return out
-	if id != "davit":
+	if id == "davit":
+		# Ставят на палубу у борта: стойки достают до настила.
+		var deck := top.y - 1.1
+		var bd := 1e9
+		for p: Build.Piece in s.host.parts if s.host else Balcony._all(s):
+			if p.data.get("form", "") != "deck" or int(p.data.get("keel", 0)) != s.rid:
+				continue
+			var w: Vector3 = s.xf.affine_inverse() * ((p.xf if s.host == null else s.host.global_transform * p.xf) * Vector3.ZERO)
+			var d := absf(w.x - o.x) + absf(w.y - (top.y - 0.9)) * 1.5
+			if d < bd and w.y < top.y + 0.1:
+				bd = d
+				deck = w.y + 0.05
+		if bd > 90.0:
+			out.bad = "Сначала настели палубу"
+			return out
+		out.data.foot = snappedf(clampf(top.y - deck, 0.15, 2.4), 0.01)
+	else:
 		out.data.big = snappedf(clampf(s.len() / 15.0, 0.7, 1.9), 0.05)
 	# Ось поворота вдоль судна, наружу - z балки.
 	var b := s.xf.basis * Basis(Vector3(side, 0, 0), Vector3.UP, Vector3(0, 0, side))
@@ -172,9 +187,13 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 				Props.bar(s, Vector3(x, -0.35, -0.55), Vector3(x + 0.09, -0.35, -0.55), 0.17, 0.17, Color(0.78, 0.66, 0.42))
 			Props.bar(s, Vector3(-0.42, -0.35, -0.55), Vector3(0.50, -0.35, -0.55), 0.05, 0.05, WOOD * 0.7, 12.0)
 		"davit":
+			# Стойки от палубы до планширя, на них качаются стрелы.
+			var foot := float(data.get("foot", 1.0))
 			for x: float in [-1.3, 1.3]:
-				Props.bar(s, Vector3(x, -0.55, -0.10), Vector3(x, 0.10, -0.10), 0.12, 0.10, Shaped.DARK, 12.0)
-				Props.bar(s, Vector3(x - 0.18, 0.06, -0.06), Vector3(x + 0.18, 0.06, -0.06), 0.13, 0.07, Props.IRON)
+				Props.bar(s, Vector3(x, -foot, -0.22), Vector3(x, 0.08, -0.12), 0.09, 0.09, WOOD * 0.8, 12.0)
+				Props.bar(s, Vector3(x, -foot + 0.05, -0.95), Vector3(x, -0.05, -0.18), 0.055, 0.055, WOOD * 0.72, 12.0)
+				Props.bar(s, Vector3(x - 0.17, 0.05, -0.05), Vector3(x + 0.17, 0.05, -0.05), 0.10, 0.06, Color(0.78, 0.66, 0.42))
+			Props.bar(s, Vector3(-1.4, -foot + 0.04, -0.60), Vector3(1.4, -foot + 0.04, -0.60), 0.06, 0.05, WOOD * 0.75, 12.0)
 
 
 ## Колесо с ручками, которое крутят, чтобы выбрать канат.
@@ -223,7 +242,7 @@ static func shapes(data: Dictionary) -> Array[Shape3D]:
 			out.append(Shaped._hull_of(Vector3(0, 0.12, -0.7), Vector3(0, 0.22, 0.7), Vector3(0.10, 0, 0), Vector3(0, 0.10, 0)))
 		"davit":
 			for x: float in [-1.3, 1.3]:
-				post.call(x, -0.1, -0.4, 0.5, 0.14)
+				post.call(x, -0.18, -minf(1.6, float(data.get("foot", 1.0))), 0.1, 0.10)
 	return out
 
 
@@ -418,17 +437,22 @@ func _drop_anchor(dt: float) -> void:
 ## Пара гнутых балок с блоками на концах.
 func _davits(s: Shaped.Soup) -> void:
 	for x: float in [-1.3, 1.3]:
-		var p := PackedVector3Array()
-		var side := []
-		var up := []
-		for i in 7:
-			var a := i / 6.0
-			p.append(Vector3(x, 2.45 * sin(minf(a * 1.25, 1.0) * PI * 0.5), 0.75 * a * a * a))
-			var w := lerpf(0.10, 0.065, a)
-			side.append(Vector3(w, 0, 0))
-			up.append(Vector3(0, 0, w) if i < 4 else Vector3(0, w * 0.8, -w * 0.6))
-		Shaped._beam(s, p, side, up, WOOD * 0.9, 12.0)
-		Props.bar(s, Vector3(x, 2.45, 0.70), Vector3(x, 2.22, 0.70), 0.05, 0.08, WOOD * 0.6, 12.0)
+		# Каждая стрела - две жерди, связанные верёвкой, с загнутым концом.
+		for e: float in [-0.055, 0.055]:
+			var p := PackedVector3Array()
+			var side := []
+			var up := []
+			for i in 7:
+				var a := i / 6.0
+				p.append(Vector3(x + e * (1.0 - a * 0.5), 0.02 + 2.52 * sin(minf(a * 1.2, 1.0) * PI * 0.5), 0.62 * a * a * a))
+				var w := lerpf(0.055, 0.042, a)
+				side.append(Vector3(w, 0, 0))
+				up.append(Vector3(0, 0, w) if i < 4 else Vector3(0, w * 0.8, -w * 0.6))
+			Shaped._beam(s, p, side, up, WOOD * (1.05 if e > 0.0 else 0.92), 12.0)
+		for y: float in [0.35, 0.95, 1.55]:
+			Props.bar(s, Vector3(x - 0.13, y, 0.02), Vector3(x + 0.13, y, 0.02), 0.075, 0.045, Color(0.78, 0.66, 0.42))
+		Props.bar(s, Vector3(x, 2.50, 0.55), Vector3(x, 2.28, 0.55), 0.055, 0.09, WOOD * 0.6, 12.0)
+	Props.bar(s, Vector3(-1.3, 1.25, 0.02), Vector3(1.3, 1.25, 0.02), 0.04, 0.04, WOOD * 0.85, 12.0)
 
 
 ## Где висит тело механизма при таком ходе.
@@ -535,12 +559,18 @@ func _strings() -> void:
 			if is_instance_valid(_load):
 				cord.call(Vector3(0, 0.80, 0), to_local(_load.global_position + Vector3(0, 0.2, 0)), 0.018)
 		"davit":
-			if _boat:
-				var up := _arms.transform
-				var inv := global_transform.affine_inverse()
-				for x: float in [-1.3, 1.3]:
-					var tip := up * Vector3(x, 2.2, 0.70)
-					cord.call(tip, inv * (_boat.global_transform * Vector3(0, 0.45, x * _boat._len * 0.26 * signf((inv.basis * _boat.global_basis.z).x + 0.001))), 0.022)
+			var up := _arms.transform
+			var inv := global_transform.affine_inverse()
+			for x: float in [-1.3, 1.3]:
+				var tip := up * (TIP + Vector3(x, 0, 0))
+				# Топенант держит стрелу с палубы.
+				cord.call(tip, Vector3(x, 0.1 - float(piece.data.get("foot", 1.0)) * 0.6, -1.15), 0.016)
+				if _boat:
+					var s2 := signf((inv.basis * _boat.global_basis.z).x + 0.001)
+					for e: float in [-0.10, 0.10]:
+						cord.call(tip + Vector3(e, 0, 0), inv * (_boat.global_transform * Vector3(0, 0.42, x * _boat._len * 0.26 * s2)), 0.014)
+				else:
+					cord.call(tip, tip + global_basis.inverse() * Vector3(0, -0.7, 0), 0.016)
 	_ropes.mesh = Shaped.to_mesh(s) if not s.v.is_empty() else null
 
 
@@ -641,30 +671,71 @@ func _find_boat() -> void:
 			return
 
 
-## Куда должна встать шлюпка: под концами балок, вдоль судна.
+## Весь ход подъёма: 1 - шлюпка на воде и стрелы опущены за борт; тали выбирают, стрелы сами задираются, проходят стоймя и
+## заваливаются внутрь; 0 - шлюпка стоит на палубе.
+func _davit_angle(t: float) -> float:
+	return lerpf(-0.66, 1.18, smoothstep(0.10, 0.78, t))
+
+
+func _davit_rope(t: float) -> float:
+	var tip := piece.xf * (Basis(Vector3.RIGHT, _davit_angle(t)) * TIP)
+	var short := 0.35
+	if t < 0.10:
+		# На палубу: осталось потравить до настила.
+		return lerpf(maxf(short, tip.y - (piece.xf.origin.y - float(piece.data.get("foot", 1.0))) - 0.95), short, t / 0.10)
+	if t > 0.55:
+		var w := ship().global_transform * tip
+		var l := G.water.level(w)
+		return lerpf(short, maxf(short, w.y - (l if l > -900.0 else w.y - 3.0) - 0.50), smoothstep(0.55, 1.0, t))
+	return short
+
+
+const TIP := Vector3(0, 2.45, 0.55)
+
+
+## Куда должна встать шлюпка: под концами стрел, вдоль судна.
 func _berth_now() -> Transform3D:
-	var tip := piece.xf * (_arms.transform * Vector3(0, 2.2, 0.70))
-	var lie := Basis.looking_at(Vector3.FORWARD, Vector3.UP)
-	return Transform3D(lie, tip - Vector3(0, float(piece.data.get("len", 0.6)) + 0.55, 0))
+	var tip := piece.xf * (_arms.transform * TIP)
+	return Transform3D(Basis.IDENTITY, tip - Vector3(0, _davit_rope(k()) + 0.55, 0))
 
 
 func _davit(dt: float) -> void:
 	var t := k()
 	if want >= 0.0:
-		piece.data.k = move_toward(t, want, dt * 0.45)
+		piece.data.k = move_toward(t, want, dt * 0.16)
 		if piece.data.k == want:
 			want = -1.0
-	# 0 - завалены на палубу, 1 - вывалены за борт.
-	_arms.transform = Transform3D(Basis(Vector3.RIGHT, lerpf(-LEAN, LEAN, k())), Vector3.ZERO)
+	_arms.transform = Transform3D(Basis(Vector3.RIGHT, _davit_angle(k())), Vector3.ZERO)
 	if _boat and (not is_instance_valid(_boat) or _boat.stowed != ship()):
 		_boat = null
 		piece.data.hung = false
 		_strings()
 	if _boat == null:
+		if want >= 0.0 or absf(t - _drawn) > 0.005:
+			_drawn = t
+			_strings()
 		return
-	_boat_at = _boat_at.interpolate_with(_berth_now(), 1.0 - exp(-dt * 2.6))
+	_boat_at = _boat_at.interpolate_with(_berth_now(), 1.0 - exp(-dt * 3.0))
 	_boat._berth = _boat_at
 	_strings()
+	if k() >= 0.999 and want < 0.0 and _boat_at.origin.distance_to(_berth_now().origin) < 0.3:
+		_let_go()
+
+
+## Коснулась воды - отцепляется.
+func _let_go() -> void:
+	var b := _boat
+	var l := G.water.level(b.global_position)
+	if l < -900.0:
+		return
+	_boat = null
+	piece.data.hung = false
+	b.global_position.y = l + 0.1
+	b.stow(null)
+	b.moored = true
+	b.linear_velocity = ship().linear_velocity
+	_strings()
+	G.say("Шлюпка на воде. Трап спустит тебя к ней", "ok")
 
 
 ## Ближайшая шлюпка под балками.
@@ -682,30 +753,16 @@ func _near_boat() -> Vehicle:
 func hang_boat(b: Vehicle) -> void:
 	_boat = b
 	piece.data.hung = true
-	piece.data.k = 1.0
 	b.stow(ship(), true)
 	_boat_at = b._berth
-	piece.data.len = clampf((piece.xf * (Basis(Vector3.RIGHT, LEAN) * Vector3(0, 2.2, 0.70))).y - _boat_at.origin.y - 0.55, 0.6, 14.0)
+	want = -1.0
+	piece.data.k = 0.97
 
 
-## Травить или выбирать тали. На воде шлюпка отцепляется сама.
+## Выбирать или травить тали: k прибавляют за одно усилие.
 func lower(m: float) -> void:
-	piece.data.len = clampf(float(piece.data.get("len", 0.6)) + m, 0.6, 16.0)
-	G.snd.any("rope", 2, global_position, -10.0)
-	if m > 0.0 and _boat:
-		var at := ship().global_transform * _berth_now()
-		var l := G.water.level(at.origin)
-		if l > -900.0 and at.origin.y < l + 0.12 and G.water.covers(at.origin):
-			var b := _boat
-			_boat = null
-			piece.data.hung = false
-			piece.data.len = 0.6
-			b.global_position.y = l + 0.1
-			b.stow(null)
-			b.moored = true
-			b.linear_velocity = ship().linear_velocity
-			_strings()
-			G.say("Шлюпка на воде. Трап спустит тебя к ней", "ok")
+	want = clampf((want if want >= 0.0 else k()) + m, 0.0, 1.0)
+	G.snd.any("creak", 3, global_position, -10.0)
 
 
 # --- кнопки
@@ -891,18 +948,13 @@ func _o_davit(a: Acts) -> void:
 			return
 		a.list.append(Acts.act("Подвесить шлюпку", "rope", "put", 1.0, func() -> void: hang_boat(b)))
 		return
-	var n := float(piece.data.get("len", 0.6))
-	if k() < 0.5 and want < 0.0:
-		a.list.append(Acts.act("Вывалить за борт", "@away", "", 0.0, func() -> void:
-			if n > 0.7:
-				piece.data.len = 0.6
-			want = 1.0))
-	else:
-		a.list.append(Acts.act("Травить тали", "rope", "saw", 0.45, func() -> void: lower(0.6), true))
-		if n > 0.7:
-			a.list.append(Acts.act("Поднять", "@up", "saw", 0.45, func() -> void: lower(-0.6), true))
-		else:
-			a.list.append(Acts.act("Завалить на палубу", "@down", "", 0.0, func() -> void: want = 0.0))
+	var t := k()
+	a.label += "\n" + ("Шлюпка на палубе" if t < 0.02 else "Шлюпка на талях: поднята на %d%%" % int((1.0 - t) * 100.0))
+	if t > 0.02:
+		a.list.append(Acts.act("Поднимать на борт", "@up", "saw", 0.4, func() -> void:
+			G.player.acts._tire(0.6)
+			lower(-0.09), true))
+	a.list.append(Acts.act("Спускать на воду", "@down", "saw", 0.35, func() -> void: lower(0.12), true))
 
 
 ## Маленькая модель для рук и значка.

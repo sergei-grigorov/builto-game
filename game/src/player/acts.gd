@@ -2225,7 +2225,7 @@ func strike(c: Creature) -> void:
 		c.hurt(dmg, G.player.global_position, G.player)
 
 
-## В открытом море: окликнуть торговца или метнуть копьё в морского гада.
+## В открытом море: окликнуть торговца или метнуть копьё в морского зверя.
 func _o_sea() -> void:
 	var s := G.folk.seas.hail()
 	if s and s.v != G.player.deck:

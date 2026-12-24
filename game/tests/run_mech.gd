@@ -98,22 +98,19 @@ func run(t: Node, seed_v: int) -> void:
 		var m := p.node as Machine
 		t.ok(m._near_boat() == boat, "шлюпка у борта, %.1f м" % boat.global_position.distance_to(m.global_position))
 		m.hang_boat(boat)
-		await t.sec(0.5)
-		for i in 12:
-			m.lower(-0.6)
-			await t.sec(0.3)
 		await t.sec(1.0)
-		var off := ship.global_basis * Vector3(9 * signf(plan.xf.basis.z.dot(ship.global_basis.x)), 3, -7)
-		await Y._look(t, m.global_position + Vector3(0, 0.8, 0), off, "me_davit")
-		m.want = 0.0
-		await t.sec(4.0)
-		await Y._look(t, m.global_position + Vector3(0, 0.8, 0), off, "me_davit2")
-		t.ok(boat.stowed == ship, "шлюпка на палубе")
+		var off := ship.global_basis * Vector3(9 * signf(plan.xf.basis.z.dot(ship.global_basis.x)), 3.5, -7)
+		var i := 0
+		for goal: float in [0.75, 0.45, 0.22, 0.0]:
+			m.want = goal
+			while m.want >= 0.0:
+				await t.sec(0.2)
+			await t.sec(0.8)
+			await Y._look(t, m.global_position + Vector3(0, 0.6, 0), off, "me_davit%d" % i)
+			i += 1
+		t.ok(boat.stowed == ship, "шлюпка на палубе, над настилом %.2f м" % ((ship.global_transform.affine_inverse() * boat.global_position).y - (m.piece.xf.origin.y - float(m.piece.data.foot))))
 		m.want = 1.0
-		await t.sec(3.5)
-		for i in 16:
-			m.lower(0.6)
-			await t.sec(0.3)
-		await t.sec(2.0)
+		while m.want >= 0.0:
+			await t.sec(0.2)
+		await t.sec(3.0)
 		t.ok(boat.stowed == null and boat._afloat, "шлюпка спущена на воду")
-		await Y._look(t, m.global_position + Vector3(0, 0.0, 0), off, "me_davit3")

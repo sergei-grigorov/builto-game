@@ -92,7 +92,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(2.0)
 		t.ok(q == null or not is_instance_valid(q) or q.gone, "пираты потоплены, вода у нас была %.2f стала %.2f" % [holes, ship.water])
 	if only.contains("b"):
-		for k: String in ["whale", "serpent", "kraken", "shark"]:
+		for k: String in ["whale", "dolphin", "orca", "shark", "turtle", "ray"]:
 			for b in S.beasts:
 				b.queue_free()
 			S.beasts.clear()
@@ -101,8 +101,6 @@ func run(t: Node, seed_v: int) -> void:
 			b.global_position = ship.global_position + ship.global_basis.x * 14.0 + Vector3(0, -1, 0)
 			if k == "whale":
 				b._t = 4.0
-			if k == "serpent":
-				b._t = 12.0
 			await t.sec(6.5)
 			await Y._look(t, (b.global_position + ship.global_position) * 0.5 + Vector3(0, 1, 0), ship.global_basis * Vector3(17, 8, 9), "se_" + k)
 			P.set_physics_process(false)

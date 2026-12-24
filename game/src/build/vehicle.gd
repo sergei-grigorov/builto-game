@@ -857,6 +857,8 @@ func _physics_process(dt: float) -> void:
 		freeze = false
 	if not G.terrain.loaded(global_position):
 		freeze = true
+		if not tow.is_empty():
+			_slide_in(dt)
 		return
 	if freeze and not sunk:
 		freeze = false
@@ -930,6 +932,19 @@ func _physics_process(dt: float) -> void:
 		for r in bilge.rooms:
 			r.water += dt * 0.8 * float(r.room) / _room
 		bilge.total(self)
+
+
+## Стапель далеко от игрока: там мир не считается, судно просто скользит по тому же пути.
+func _slide_in(dt: float) -> void:
+	var to := ((tow[0] as Vector3) - global_position) * Vector3(1, 0, 1)
+	if to.length() < 1.5:
+		tow.pop_front()
+		if tow.is_empty():
+			haul_out()
+		return
+	var d := to.normalized()
+	global_position += d * 2.0 * dt
+	global_rotation = Vector3(0, lerp_angle(global_rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * 0.6)), 0)
 
 
 ## Команда тянет судно канатами по фарватеру, а у стапеля - на полозья.

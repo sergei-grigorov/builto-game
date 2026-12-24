@@ -461,7 +461,7 @@ func note() -> String:
 	var a: Array[String] = []
 	for id: String in store:
 		if count(id) > 0:
-			a.append("%s %d" % [Items.title(id).to_lower(), count(id)])
+			a.append("%s %d" % ["шлюпка" if id == "boat" else Items.title(id).to_lower(), count(id)])
 	return "Запас: " + (", ".join(a) if not a.is_empty() else "пусто")
 
 

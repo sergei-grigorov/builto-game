@@ -14,13 +14,14 @@ import bpy
 import flora
 import human
 import items
+import sea
 from lib import write
 from rig import BEAST, BEAST_PARENT, write_rigs
 
 out = sys.argv[1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 os.makedirs(out, exist_ok=True)
-m = {**flora.build(), **items.build(), **animals.build(), **human.arms()}
+m = {**flora.build(), **items.build(), **animals.build(), **sea.build(), **human.arms()}
 write(f"{out}/models.bin", m)
 r = {**human.rigs(), **animals.rigs()}
 write_rigs(f"{out}/rigs.bin", r)

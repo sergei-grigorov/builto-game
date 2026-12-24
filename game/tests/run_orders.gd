@@ -240,7 +240,7 @@ func _dock(t: Node, Y: RefCounted, v: Dictionary) -> void:
 			break
 		if i % 8 == 0:
 			print("      шлюпок %d %s  на борту %d  путь %d  до стапеля %.0f" % [crew.boats.size(), str(crew.boats.map(func(b: Lighter) -> String: return b._step)), crew.mates.filter(func(m: Dictionary) -> bool: return crew._aboard(crew.person(m))).size(), ship.tow.size(), ship.global_position.distance_to(crew.depot)])
-			print("      v ", ship.linear_velocity, " заморожено ", ship.freeze, " цель ", ship.tow, " где ", ship.global_position, " тянет ", ship._drag, " физика ", ship.is_physics_processing(), " на плаву ", ship._afloat, " сон ", ship.sleeping)
+			print("      v ", ship.linear_velocity, " заморожено ", ship.freeze, " цель ", ship.tow, " где ", ship.global_position, " тянет ", ship._drag, " физика ", ship.is_physics_processing(), " на плаву ", ship._afloat, " сон ", ship.sleeping, " утонуло ", ship.sunk, " земля ", G.terrain.loaded(ship.global_position), " игрок ", P.global_position)
 	Engine.time_scale = 1.0
 	t.ok(not is_instance_valid(ship) or ship.docked, "судно на стапеле")
 	await t.sec(2.0)

@@ -1,6 +1,6 @@
 class_name Seas
 extends Node3D
-## Открытое море: дальний ход, встречные торговцы и пираты, морские гады, обломки чужих крушений. Живёт, пока игрок на судне
+## Открытое море: дальний ход, встречные торговцы и пираты, киты, дельфины и акулы, обломки чужих крушений. Живёт, пока игрок на судне
 ## далеко от берега.
 
 const FAST := 6.0  # во столько раз быстрее идут дни на дальнем ходу
@@ -84,8 +84,8 @@ func _threat() -> String:
 		if is_instance_valid(s) and not s.gone and is_instance_valid(s.v) and s.v.global_position.distance_to(G.player.global_position) < 170.0:
 			return "пираты на горизонте" if s.kind == "pirate" else "впереди чужое судно"
 	for b in beasts:
-		if is_instance_valid(b) and b.global_position.distance_to(G.player.global_position) < 90.0:
-			return "в воде что-то большое"
+		if is_instance_valid(b) and b.angry and b.global_position.distance_to(G.player.global_position) < 90.0:
+			return "раненый %s рядом" % b.title().to_lower()
 	return ""
 
 
@@ -114,7 +114,7 @@ func slow(why: String) -> void:
 	G.say(why)
 
 
-## Кто встретится: торговец, пираты, морской гад или обломки.
+## Кто встретится: торговец, пираты, морские звери или обломки.
 func meet(v: Vehicle, what := "") -> void:
 	var r := G.rng.randf()
 	if what == "":
@@ -143,14 +143,17 @@ func meet(v: Vehicle, what := "") -> void:
 			var at := _spot(v, 55.0)
 			if at == Vector3.INF:
 				return
-			var b := SeaBeast.new()
-			b.kind = ["whale", "whale", "serpent", "kraken", "shark"][G.rng.randi() % 5] if what == "beast" else what
-			if b.kind == "kraken" and v._len < 9.0:
-				b.kind = "whale"
-			b.prey = v
-			add_child(b)
-			b.global_position = at + Vector3(0, -3.0, 0)
-			beasts.append(b)
+			if what == "beast":
+				what = ["dolphin", "dolphin", "dolphin", "whale", "whale", "orca", "shark", "shark", "turtle", "ray"][G.rng.randi() % 10]
+			var n: int = {"dolphin": 4 + G.rng.randi() % 4, "orca": 2 + G.rng.randi() % 3, "turtle": 1 + G.rng.randi() % 2, "ray": 1 + G.rng.randi() % 3}.get(what, 1)
+			for i in n:
+				var b := SeaBeast.new()
+				b.kind = what
+				b.slot = i
+				b.prey = v
+				add_child(b)
+				b.global_position = at + Vector3((i % 3) * 3.0, -3.0, (i / 3) * 3.5)
+				beasts.append(b)
 
 
 ## Тюк с добром.

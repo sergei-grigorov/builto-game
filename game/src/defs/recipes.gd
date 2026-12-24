@@ -40,7 +40,7 @@ static func setup() -> void:
 	_r("mech_rope", 1, {"log": 5, "plank": 3, "rope": 2, "pulley": 2}, "", 9.0)
 	_r("anchor_stone", 1, {"stone": 8, "stick": 4, "rope": 3}, "", 5.0)
 	_r("anchor_wood", 1, {"log": 2, "stone": 6, "rope": 3}, "", 7.0)
-	_r("davit", 1, {"beam": 2, "rope": 4, "pulley": 2}, "", 7.0)
+	_r("davit", 1, {"stick": 12, "rope": 3}, "", 7.0)
 	_r("hatchnet", 1, {"rope": 6, "stick": 6}, "", 4.0)
 	_r("nest", 1, {"plank": 6, "stick": 8, "rope": 3}, "", 5.0)
 	_r("figure_dragon", 1, {"log": 1, "wedge": 2}, "", 6.0, {"tool": "knife"})
