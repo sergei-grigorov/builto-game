@@ -1,6 +1,6 @@
 extends SceneTree
 ## Рисует значки предметов из их же моделей.
-## xvfb-run godot --path game --script res://tools/make_icons.gd
+## xvfb-run godot --path game --script res://tools/make_icons.gd [-- только эти предметы]
 
 const N := 128
 
@@ -47,6 +47,9 @@ func _run() -> void:
 	# Мешочки рисуются последними: на них кладётся готовый значок урожая.
 	var bags := ids.filter(func(id: String) -> bool: return id.begins_with("seed_") or id.begins_with("sap_"))
 	ids = ids.filter(func(id: String) -> bool: return id not in bags) + bags
+	var only := OS.get_cmdline_user_args()
+	if not only.is_empty():
+		ids = ids.filter(func(id: String) -> bool: return id in only)
 	var sheet: Array[Image] = []
 	for id: String in ids:
 		var root_n := Node3D.new()
@@ -60,7 +63,11 @@ func _run() -> void:
 		var mi: MeshInstance3D = G.item_model({"id": id, "n": 1}, root_n) if id != "flame" else G.model("flame", root_n)
 		var kind: String = d.get("tool", {}).get("kind", "")
 		var b := Basis.from_euler(Vector3(0, 0.62, 0))
-		if kind in ["axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "sickle", "spear", "paddle", "rod"] or id in ["torch", "brush", "brand"]:
+		if Lamps.has(id) and not str(d.m).begins_with("f_"):
+			Lamps.flames(id, mi)
+			if id in ["pumpkin_lamp", "sconce"]:
+				b = Basis.from_euler(Vector3(0, PI + 0.45, 0))
+		if kind in ["axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "sickle", "spear", "paddle", "rod"] or id in ["torch", "brush", "brand", "chain"]:
 			b = Basis(Vector3(0, 0, 1), -0.72) * Basis(Vector3.UP, 1.25)
 		elif kind in ["gun", "bow"]:
 			b = Basis(Vector3(0, 0, 1), 0.6) * Basis(Vector3.UP, 1.35)
@@ -76,10 +83,11 @@ func _run() -> void:
 		# Точный охват по вершинам, чтобы значок занимал всю ячейку.
 		var lo := Vector3.INF
 		var hi := -Vector3.INF
-		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			var q := view.inverse() * (mi.global_transform * v)
-			lo = lo.min(q)
-			hi = hi.max(q)
+		for part: Array in _parts(mi):
+			for v: Vector3 in (part[0] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var q := view.inverse() * ((part[1] as Transform3D) * v)
+				lo = lo.min(q)
+				hi = hi.max(q)
 		var c := (lo + hi) * 0.5
 		cam.size = maxf(hi.x - lo.x, hi.y - lo.y) * 1.08
 		cam.global_transform = Transform3D(view, view * Vector3(c.x, c.y, hi.z + 3.0))
@@ -109,6 +117,19 @@ func _run() -> void:
 	big.save_png("/tmp/icons.png")
 	print("значков ", sheet.size())
 	quit()
+
+
+## Модель со всем, что на ней: [сетка, место].
+func _parts(mi: MeshInstance3D) -> Array:
+	var out := [[mi.mesh, mi.global_transform]]
+	for c in mi.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+			out.append([(c as MeshInstance3D).mesh, (c as MeshInstance3D).global_transform])
+		elif c is MultiMeshInstance3D:
+			var mm := (c as MultiMeshInstance3D).multimesh
+			for i in mm.instance_count:
+				out.append([mm.mesh, (c as MultiMeshInstance3D).global_transform * mm.get_instance_transform(i)])
+	return out
 
 
 ## Тонкая тёплая тень по краю: значок читается и на светлом дереве ячейки.

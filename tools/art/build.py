@@ -16,6 +16,7 @@ import fish
 import flora
 import human
 import items
+import lamps
 import sea
 import ship
 from lib import write
@@ -41,7 +42,8 @@ if only == "rigs":
     json.dump(meta, open(f"{out}/meta.json", "w"))
     print(len(r), "тел с костями,", sum(len(q[4]) for q in r.values()), "треугольников")
     sys.exit()
-m = {**flora.build(), **items.build(), **ship.build(), **animals.build(), **fish.build(), **sea.build(), **human.arms()}
+things = items.build()
+m = {**flora.build(), **things, **lamps.build(things), **ship.build(), **animals.build(), **fish.build(), **sea.build(), **human.arms()}
 safe(write, f"{out}/models.bin", m)
 if only == "models":
     meta = json.load(open(f"{out}/meta.json")) | {"trunks": flora.TRUNKS}
