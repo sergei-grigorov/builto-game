@@ -536,14 +536,14 @@ func _note(n: Array, y: float) -> float:
 	return r.end.y + 5.0
 
 
-## Деревня, в которой стоит игрок: [имя, отношение, цвет].
+## Деревня, в которой стоит игрок: [имя, очки доброго имени]. У брошенной вместо очков слова.
 func _village() -> Array:
 	if G.folk == null:
 		return []
 	var v := G.folk.at(G.player.global_position, 70.0, true)
 	if v.has("empty"):
-		return [str(v.name) + Lang.t(", брошено"), Lang.t("никто не живёт"), Color("a89878")]
-	return [] if v.is_empty() else [str(v.name) + (Lang.t(", большой город") if v.get("city", false) else Lang.t(", город") if v.get("town", false) else "")] + Folk.mood(v)
+		return [str(v.name) + Lang.t(", брошено"), Lang.t("никто не живёт")]
+	return [] if v.is_empty() else [str(v.name) + (Lang.t(", большой город") if v.get("city", false) else Lang.t(", город") if v.get("town", false) else ""), int(v.get("rep", 0))]
 
 
 func _panels() -> void:
@@ -576,13 +576,22 @@ func _panels() -> void:
 	Kit.glyph(_c, ["bud", "sun", "leaf", "cold"][G.sky.season()], r.position + Vector2(12 + tw + 18, 19), 0.72, [Color("5a9a2a"), Color("d98a14"), Color("c8581c"), Color("4a86b8")][G.sky.season()])
 	var home := _village()
 	if not home.is_empty():
-		# В деревне: как она зовётся и как к тебе относятся.
-		var vw := maxf(f.get_string_size(home[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, f.get_string_size(home[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0) + 24.0
-		var vr := Rect2(c.x + 44.0, 86, vw, 44)
+		# В деревне: как она зовётся и как к тебе относятся - очки и та же шкала, что у здоровья. Посередине - чужак.
+		var vw := maxf(f.get_string_size(home[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 24.0, 206.0)
+		var vr := Rect2(r.end.x + 8.0, 24, vw, 56)
+		_gap.x = vr.end.x + 14.0
 		_c.draw_style_box(Kit.wood("plate", 0), vr)
-		_c.draw_string(f, vr.position + Vector2(12, 18), home[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Kit.BROWN)
-		_c.draw_circle(vr.position + Vector2(17, 31), 5.0, home[2], true, -1.0, true)
-		_c.draw_string(f, vr.position + Vector2(29, 35), home[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
+		_c.draw_string(f, vr.position + Vector2(12, 20), home[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Kit.BROWN)
+		if home[1] is String:
+			_c.draw_string(f, vr.position + Vector2(12, 44), home[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
+		else:
+			_c.draw_string(f, vr.position + Vector2(10, 45), "%+d" % home[1] if home[1] != 0 else "0", HORIZONTAL_ALIGNMENT_CENTER, 42, 15, Kit.BROWN)
+			var bar := Rect2(vr.position + Vector2(56, 28), Vector2(vw - 68.0, 21))
+			var pic := Kit.pic("hud_left")
+			_c.draw_texture_rect_region(pic, Rect2(bar.position, Vector2(12, 21)), Rect2(198, 184, 39, 68))
+			_c.draw_texture_rect_region(pic, Rect2(bar.position + Vector2(12, 0), Vector2(bar.size.x - 24.0, 21)), Rect2(237, 184, 442, 68))
+			_c.draw_texture_rect_region(pic, Rect2(Vector2(bar.end.x - 12.0, bar.position.y), Vector2(12, 21)), Rect2(679, 184, 39, 68))
+			Kit.put(_c, "marker", bar.position + Vector2(lerpf(9.0, bar.size.x - 9.0, clampf(home[1] / 200.0 + 0.5, 0.0, 1.0)), 10.5), 0.30)
 	if p.bag.count("compass") > 0:
 		var a := p.yaw
 		if p.vehicle:

@@ -65,13 +65,6 @@ static func tier(v: Dictionary) -> int:
 	return int(v.get("tier", 0))
 
 
-## Как здесь относятся к игроку: [словами, цвет]. Доброе имя зарабатывают просьбами, подарками и наукой.
-static func mood(v: Dictionary) -> Array:
-	var r := int(v.get("rep", 0))
-	var word := Lang.t("враги") if r <= -30 else Lang.t("сердятся") if r < -5 else Lang.t("присматриваются") if r < 10 else Lang.t("знают тебя") if r < 35 else Lang.t("друзья") if r < 80 else Lang.t("родная деревня")
-	return ["%s, %s%d" % [word, "+" if r > 0 else "", r], Color("c0392b") if r <= -30 else Color("d9782d") if r < -5 else Color("a89878") if r < 10 else Color("8fae3c") if r < 35 else Color("4f9a2e")]
-
-
 ## Инструмент этой деревни.
 static func arm(v: Dictionary, kind: String) -> String:
 	if kind == "":
