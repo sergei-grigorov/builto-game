@@ -300,7 +300,7 @@ func _rouse(until: int) -> void:
 			if p and p.owner_id < 0 and p.node == null and p.rk == q[0]:
 				_embody(p, r)
 				n += 1
-			if n % 8 == 7 and Time.get_ticks_usec() > until:
+			if (n % 8 == 7 or p and p.node) and Time.get_ticks_usec() > until:
 				break
 		_rousing = false
 		for i in range(from, r.bodies.size()):
@@ -578,9 +578,11 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 	var out := []
 	var m := p.mesh
 	if lod > 1 or lod == 1 and p.stuff != "wood" and p.stuff != "thatch":
-		m = far_mesh(p.item, m)
+		m = m + "_mid" if lod < 3 and G.has_mesh(m + "_mid") else far_mesh(p.item, m)
 	if p.data.get("full", false) and p.item == "trough":
 		m = "f_trough_full"
+	elif p.data.has("gore") and G.has_mesh("p_gore"):
+		m = "p_gore"
 	out.append([m, _pack([visual_xf(p)], painted, Paint.tint(p, m) if painted else Color.WHITE)])
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
@@ -1295,7 +1297,7 @@ func _process(dt: float) -> void:
 		began = Time.get_ticks_usec()
 		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
 			_slow = {}
-		elif _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))):
+		elif _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))) and not (_slow.nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			var j := _slow
 			_slow = {}
 			j.now = false

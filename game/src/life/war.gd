@@ -307,6 +307,8 @@ class Warrior extends Brain:
 	var _aim := 0.0
 	var _near: Person = null
 	var _look := 0.0
+	var _vain := 0  # стрелы подряд, от которых цели ничего не сделалось
+	var _was := 0.0  # здоровье цели при прошлом выстреле
 
 	func setup(v: Dictionary, i: int) -> void:
 		var t := Folk.tier(v)
@@ -325,6 +327,7 @@ class Warrior extends Brain:
 
 	func _seek(q: Person) -> void:
 		_look = 0.6
+		var old := _near.get_instance_id() if is_instance_valid(_near) else 0
 		_near = null
 		var bd := 70.0
 		for o in G.folk.people:
@@ -334,6 +337,9 @@ class Warrior extends Brain:
 			if d < bd:
 				bd = d
 				_near = o
+		if old != (_near.get_instance_id() if _near else 0):
+			_vain = 0
+			_was = 0.0
 
 	func drive(q: Person, dt: float) -> Array:
 		_hit -= dt
@@ -357,11 +363,15 @@ class Warrior extends Brain:
 		var d := v.length()
 		q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), 1.0 - exp(-dt * 8.0)) if d < 24.0 else q._yaw
 		if bow:
-			if d < 22.0:
+			# Дерево или угол дома на пути: три стрелы мимо - подходит ближе.
+			if d < (22.0 if _vain < 3 else 7.0):
 				task = "aim"
 				_aim += dt
 				if _aim > (3.4 if gun else 1.9):
 					_aim = 0.0
+					var hp: float = (goal as Person).hp if goal is Person else 0.0
+					_vain = _vain + 1 if goal is Person and hp >= _was and _was > 0.0 else 0
+					_was = hp
 					var from := q.global_position + Vector3(0, 1.35, 0) + v.normalized() * 0.6
 					var to := goal.global_position + Vector3(0, 1.0, 0)
 					var sp := 120.0 if gun else 27.0

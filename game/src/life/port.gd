@@ -625,10 +625,19 @@ static func _joint(a: Vector3, b: Vector3, z1: Vector3, z2: Vector3, side: float
 	var spread := maxf(0.0, ((z2 - z1) * DEEP).dot(x) * side)  # в бухте тылы участков расходятся
 	var step := absf(d.dot(back)) * 0.5
 	var out := []
-	var w := along + spread + 0.5
-	var deep := DEEP * z1.dot(back) + step - 0.4
-	out.append(_p("ashlar", Vector3(0, -0.18, step + 0.3 + deep * 0.5), Vector3(w, 0.3, deep)))
-	out = _move(out, g)
+	if spread < 0.5:
+		var deep := DEEP * z1.dot(back) + step - 0.4
+		out = _move([_p("ashlar", Vector3(0, -0.18, step + 0.3 + deep * 0.5), Vector3(along + 0.5, 0.3, deep))], g)
+	else:
+		# В бухте клин раскрывается к суше: спереди одна плита, сзади - веер из узких, иначе углы торчат над землёй.
+		var half := DEEP * 0.5
+		out.append(["ashlar", Transform3D(g.basis, g.origin + back * (half * 0.5 + 0.2) + Vector3(0, -0.18, 0)), Vector3((a + z1 * half).distance_to(b + z2 * half) + 0.2, 0.3, half + 0.1), {}])
+		var wide := (a + z1 * DEEP).distance_to(b + z2 * DEEP)
+		var n := clampi(roundi(wide / 2.0), 1, 4)
+		for i in n:
+			var k := (i + 0.5) / n
+			var to := z1.lerp(z2, k).normalized()
+			out.append(["ashlar", Transform3D(Basis(Vector3.UP.cross(to), Vector3.UP, to), a.lerp(b, k) + to * half * 1.5 + Vector3(0, -0.18 - 0.012 * (i % 2), 0)), Vector3(maxf(wide / n + 0.2, 1.45), 0.3, half), {}])
 	# Под мостовой угла - опора, чтобы плита не висела над водой.
 	for z: float in [1.6, DEEP - 1.0]:
 		var c := g * Vector3(0, 0, step + z)

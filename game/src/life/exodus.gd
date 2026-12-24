@@ -276,7 +276,8 @@ func _step(b: Dictionary, dt: float) -> void:
 	var h := G.sky.hour()
 	var night := h > 19.5 or h < 5.6
 	var p := G.vec(b.at)
-	var near := G.flat(p).distance_to(G.flat(G.player.global_position)) < SHOW
+	# Скрываются чуть дальше, чем показываются: иначе на самой границе ватага топчется, то появляясь, то исчезая.
+	var near := G.flat(p).distance_to(G.flat(G.player.global_position)) < (SHOW + 14.0 if _men.has(b.id) else SHOW)
 	if near and not _men.has(b.id):
 		_show(b, p)
 	elif not near and _men.has(b.id):

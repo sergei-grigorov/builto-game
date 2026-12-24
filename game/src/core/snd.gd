@@ -19,6 +19,21 @@ func _ready() -> void:
 	_music.bus = "Music"
 	add_child(_music)
 	apply_volume()
+	_warm(get_instance_id())
+
+
+## Читаем звуки загодя в рабочем потоке: первый удар топора или крик чайки иначе стоил бы рывка.
+static func _warm(id: int) -> void:
+	var names := ResourceLoader.list_directory("res://assets/audio/")
+	G.job(func() -> void:
+		var got := {}
+		for f in names:
+			if f.ends_with(".ogg"):
+				got[f.get_basename()] = load("res://assets/audio/" + f)
+		(func() -> void:
+			var s: Variant = instance_from_id(id)
+			if s != null:
+				(s as Snd)._cache.merge(got)).call_deferred(), true)
 
 
 func apply_volume() -> void:

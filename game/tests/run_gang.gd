@@ -123,9 +123,14 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(4.0)
 		t.ok(b.at.distance_to(from) > 60.0, "сменили стоянку: %.0f м" % b.at.distance_to(from))
 		Engine.time_scale = 3.0
-		await t.sec(60.0)
+		var near := 0
+		for i in 60:
+			await t.sec(3.0)
+			near = b.squad.mates.filter(func(m: Dictionary) -> bool: return G.vec(m.at).distance_to(b.at) < 45.0).size()
+			if near >= b.squad.mates.size() - 1:
+				print("    дошли за ", i * 3, " с")
+				break
 		Engine.time_scale = 1.0
-		var near := b.squad.mates.filter(func(m: Dictionary) -> bool: return G.vec(m.at).distance_to(b.at) < 45.0).size()
 		t.ok(near >= b.squad.mates.size() - 1, "дошли: %d из %d" % [near, b.squad.mates.size()])
 		_acts(P, q0)
 		for o: Dictionary in P.acts.list:

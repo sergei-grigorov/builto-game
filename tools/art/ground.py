@@ -500,7 +500,7 @@ def cobbles():
     import items
     m = items.cobble(False)
     k, h = S / 1.8, np.zeros((S, S), np.float32)
-    c = np.tile(np.array(items.hx(items.GROUT), np.float32) * 0.80, (S, S, 1))
+    c = np.tile(np.array(items.hx(items.GROUT), np.float32), (S, S, 1))
     for P, C in zip(m.P[:-1], m.C[:-1]):  # последняя часть - земля под камнями
         ring = P[4:12][:, [0, 2]]
         a = np.unwrap(np.arctan2(*(ring - ring.mean(0)).T[::-1]))
@@ -516,7 +516,7 @@ def cobbles():
                 on = q > h
                 h = np.maximum(h, q)
                 c[on] = C[0]
-    c = c * 255 * (0.72 + 0.28 * np.clip(h * 1.25, 0, 1)[..., None])
+    c = c * 255 * (0.84 + 0.16 * np.clip(h * 1.25, 0, 1)[..., None])
     a = moulded(c, h * 40, 0.26).astype(np.float32) / 255
     return np.clip(a / np.mean([items.hx(q) for q in items.ROCKS], 0) * 128, 0, 255).astype(np.uint8)
 

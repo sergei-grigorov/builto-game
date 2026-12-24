@@ -1400,8 +1400,15 @@ def coat(cols, pitch, step, thick, kind, seed, across=4, rows=2):
             F = [f for i in range(3) for j in range(3) for f in ([i * 4 + j, i * 4 + j + 5, i * 4 + j + 1], [i * 4 + j, i * 4 + j + 4, i * 4 + j + 5])]
             N = np.array(N) / np.linalg.norm(N, axis=1, keepdims=True)
             m.add(V, F, hx(cols[int(g.integers(len(cols)))]) * g.uniform(0.92, 1.08), N, kind=kind)
+    eave(m, W, D, 0.085, hx(cols[0]) * 0.80, kind)
     m.open = 0.9  # скат смотрит в небо: в щелях тень есть, а сами дощечки светлые
     return m
+
+
+def eave(m, W, D, out, c, kind):
+    """Низ свеса: нижний ряд выступает за край крыши, и снизу без этой полоски в него было бы видно небо."""
+    a, b = D / 2 - 0.03, D / 2 + out
+    m.add([[-W / 2, -0.019, a], [W / 2, -0.019, a], [W / 2, -0.019, b], [-W / 2, -0.019, b]], [[0, 1, 2], [0, 2, 3]], c, np.tile([0, -1.0, 0], (4, 1)), kind=kind)
 
 
 def coat_low(cols, pitch, step, thick, seed, across=4, rows=2, whole=False):
@@ -1420,6 +1427,7 @@ def coat_low(cols, pitch, step, thick, seed, across=4, rows=2, whole=False):
             N = np.array([[-k, 1, 0], [k, 1, 0], [k, 1, 0.25], [-k, 1, 0.25], [-k, 0.35, 1], [k, 0.35, 1], [k, -0.1, 1], [-k, -0.1, 1]], float)
             c = hx(cols[int(g.integers(len(cols)))]) * g.uniform(0.92, 1.08)
             m.add(V, [[0, 2, 1], [0, 3, 2], [4, 6, 5], [4, 7, 6]], np.vstack([np.tile(c, (6, 1)), np.tile(c * 0.72, (2, 1))]), N, kind=0.3)  # 0,3 - плоское издали: блик слабее
+    eave(m, W, D, 0.08, hx(cols[0]) * 0.72, 0.3)
     # Бока лоскута закрыты: иначе с торца крыши под каждым рядом просвечивает небо, и край выходит гребёнкой.
     c, y = hx(cols[0]) * 0.86, thick - 0.012
     for x, k in ((-W / 2, -1), (W / 2, 1)):
@@ -1480,6 +1488,29 @@ def awning(cols):
         N = np.vstack([np.c_[-np.cos(t) * 0.7, -np.sin(t) * 0.5, np.ones(7)], [[0, 0.1, 1]]])
         m.add(np.vstack([V, V - [0, 0, 0.02]]), [[j, j + 1, 7] for j in range(6)] + [[0, 7, 6]] + [[j + 9, j + 8, 15] for j in range(6)] + [[14, 15, 8]], c, np.vstack([N, N * [1, 1, -1]]))
     m.open = 0.8
+    return m
+
+
+def gore():
+    """Полотнище чума: клин от земли к макушке, между жердями выпирает, края подвёрнуты толстым валиком. Верх - к +x."""
+    m, S = Soft(4), np.array([2.7, 0.05, 1.32])
+    skin, hem = hx(0xE6CFA2), hx(0xB98350)
+    T = np.linspace(0, 1, 8)
+    wide = lambda t: 0.985 + (0.105 - 0.985) * t
+    at = lambda t, v: [-1.40 + 2.74 * t, 0.02 + 0.10 * math.sin(math.pi * min(t * 1.15 + 0.05, 1)) * (1 - v * v), v * wide(t)]
+    V = np.array([at(t, v) for t in T for v in (-1, -0.55, 0, 0.55, 1)])
+    N = np.array([[0.10 * (0.5 - t), 1.0, 0.42 * v * math.sin(math.pi * min(t + 0.1, 1))] for t in T for v in (-1, -0.55, 0, 0.55, 1)])
+    F = [f for i in range(7) for j in range(4) for f in ([i * 5 + j, i * 5 + j + 1, i * 5 + j + 6], [i * 5 + j, i * 5 + j + 6, i * 5 + j + 5])]
+    C = np.array([skin * (0.90 + 0.10 * (1 - abs(v)) + 0.05 * math.sin(t * 9)) for t in T for v in (-1, -0.55, 0, 0.55, 1)])
+    m.add(V, F, C, N)
+    m.add(V - [0, 0.03, 0], [f[::-1] for f in F], C * 0.80, -N)
+    for v in (-1, 1):
+        m.tube([at(t, v) for t in (0, 0.35, 0.7, 1)], [0.045, 0.042, 0.036, 0.026], 6, hem)
+    m.tube([np.array(at(0, v)) + [0, 0.005, 0] for v in (-1, -0.5, 0, 0.5, 1)], 0.052, 6, hem)
+    for i, (P, U) in enumerate(zip(m.P, m.N)):
+        m.P[i] = P / S
+        U = U / S
+        m.N[i] = U / np.linalg.norm(U, axis=1, keepdims=True)
     return m
 
 
@@ -1755,6 +1786,7 @@ def parts():
     o["p_curb0"], o["p_curb1"], o["p_curb_l"] = curb(0), curb(1), curb_low()
     o["p_course0"], o["p_course1"], o["p_cobble"], o["p_cobble_l"], o["p_cobble_r"], o["p_boards"] = course(0), course(1), cobble(), cobble(False), cobble_flat(), boards()
     o["p_shingle"] = grained(slab([1, 0.10, 1], 0xC98A4B, bev=0.16, var=0.02), 29)
+    o["p_gore"] = gore()
     o["p_cloth"] = slab([1, 0.03, 1], 0xEFE5CC, bev=0.3)
     o["p_metal"] = slab([1, 0.04, 1], 0x8A8F95, bev=0.3)
     o["p_glass"] = slab([1, 1, 0.03], 0xB9DDE4, bev=0.1)

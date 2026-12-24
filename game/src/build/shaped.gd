@@ -619,8 +619,9 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 		n = 3
 	for r in rows:
 		# Щель между досками - миллиметры, какой бы широкой ни была деталь.
-		var a0 := float(r) / rows + 0.006 / whole
-		var a1 := float(r + 1) / rows - 0.006 / whole
+		var slit := 0.0 if s.far else 0.006 / whole
+		var a0 := float(r) / rows + slit
+		var a1 := float(r + 1) / rows - slit
 		if rows > 1:
 			s.mark("row:%d" % r)
 		var col := (DARK if dark else PLANK if data.form == "deck" else BOARD) * (0.88 + 0.18 * fmod(tone + r * 0.37, 1.0))
@@ -678,8 +679,8 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 			var e0 := fat * (0.6 if i == 0 else 1.0)
 			var e1 := fat * (0.6 if i == n - 2 else 1.0)
 			# Кромки чуть заходят на соседей: в стыках не просвечивает море.
-			var along0 := (hi[0] - hi[1]).normalized() * 0.022 if i == 0 else Vector3.ZERO
-			var along1 := (hi[n - 1] - hi[n - 2]).normalized() * 0.022 if i == n - 2 else Vector3.ZERO
+			var along0 := (hi[0] - hi[1]).normalized() * 0.034 if i == 0 else Vector3.ZERO
+			var along1 := (hi[n - 1] - hi[n - 2]).normalized() * 0.034 if i == n - 2 else Vector3.ZERO
 			var g0 := [(p[0] as Vector3) + u0 * 0.10 + x0 * 0.015 + along0, (p[0] as Vector3).lerp(p[3], bev) + u0 + z0 * e0 * 0.55 + along0 * 0.6, ((p[0] as Vector3) + p[3]) * 0.5 + u0 + z0 * e0 + along0 * 0.6, (p[3] as Vector3).lerp(p[0], bev) + u0 + z0 * e0 * 0.55 + along0 * 0.6, (p[3] as Vector3) + u0 * 0.10 - x0 * 0.015 + along0]
 			var g1 := [(p[1] as Vector3) + u1 * 0.10 + x1 * 0.015 + along1, (p[1] as Vector3).lerp(p[2], bev) + u1 + z1 * e1 * 0.55 + along1 * 0.6, ((p[1] as Vector3) + p[2]) * 0.5 + u1 + z1 * e1 + along1 * 0.6, (p[2] as Vector3).lerp(p[1], bev) + u1 + z1 * e1 * 0.55 + along1 * 0.6, (p[2] as Vector3) + u1 * 0.10 - x1 * 0.015 + along1]
 			if flat:
@@ -707,10 +708,13 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 				s.quad(p[0] + u0 * 0.10, p[1] + u1 * 0.10, p[1] - u1, p[0] - u0, out, Color(col, 0.30), 12.0, mid)
 			if r == rows - 1:
 				s.quad(p[3] + u0 * 0.10, p[2] + u1 * 0.10, p[2] - u1, p[3] - u0, -out, Color(col, 0.30), 12.0, mid)
+			# Торец повторяет пухлый профиль: квадратный торчал бы чёрными уголками на каждом стыке.
 			if i == 0:
-				s.quad(p[0] + u0, p[3] + u0, p[3] - u0, p[0] - u0, lo[0] - lo[1], Color(col, 0.35), 12.0, mid)
+				s.quad(g0[0], g0[1], g0[3], g0[4], lo[0] - lo[1], Color(col, 0.35), 12.0, mid)
+				s.quad(g0[0], g0[4], p[3] - u0 + along0, p[0] - u0 + along0, lo[0] - lo[1], Color(col, 0.35), 12.0, mid)
 			if i == n - 2:
-				s.quad(p[1] + u1, p[2] + u1, p[2] - u1, p[1] - u1, lo[-1] - lo[-2], Color(col, 0.35), 12.0, mid)
+				s.quad(g1[0], g1[1], g1[3], g1[4], lo[-1] - lo[-2], Color(col, 0.35), 12.0, mid)
+				s.quad(g1[0], g1[4], p[2] - u1 + along1, p[1] - u1 + along1, lo[-1] - lo[-2], Color(col, 0.35), 12.0, mid)
 
 
 ## Кромка почти прямая: по трём точкам её не отличить.
@@ -792,7 +796,7 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 					s.mark("gilt")
 					Balcony.strip(s, p.slice(from - 1), Vector3.ZERO, 0.075, 0.090, GOLD, 16.0, 1.0)
 			elif data.has("slim"):
-				Balcony.strip(s, p, Vector3(0, 0.0, 0), 0.088, 0.050, RAIL, 12.0, 0.95)
+				Balcony.strip(s, p, Vector3(0, 0.006, 0), 0.106, 0.062, RAIL, 12.0, 0.95)
 			else:
 				Balcony.strip(s, p, Vector3(0, 0.02, 0), 0.135, 0.078, RAIL, 12.0, 0.95)
 		"leaf":

@@ -26,6 +26,18 @@ static func fire(from: Vector3, v: Vector3, k: String, damage: float, shooter: N
 		m.scale = Vector3.ONE * 0.2
 
 
+var _held := 0.0  # сколько ещё ждём, пока дом впереди станет твёрдым
+
+
+## Есть ли у построек вокруг точки тела для столкновений.
+func _solid(p: Vector3) -> bool:
+	for id in G.build.structure.near(p, 4.0):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.body and q.body.is_inside_tree():
+			return true
+	return false
+
+
 func _physics_process(dt: float) -> void:
 	_life -= dt
 	if _life < 0.0:
@@ -46,8 +58,15 @@ func _physics_process(dt: float) -> void:
 	var skip: Array[RID] = []
 	if who is CollisionObject3D:
 		skip.append((who as CollisionObject3D).get_rid())
-	if kind == "ball":
-		G.folk.quarter.strike(a, b)
+	if kind == "ball" and (G.folk.quarter.strike(a, b) or _held > 0.0):
+		# Дом только что разложили на детали: у дальнего тела появляются не в тот же миг, и ядро пролетело бы насквозь.
+		if _held <= 0.0 and G.build._regions.has(Build.region_of(b)):
+			G.build._wake_region(Build.region_of(b))
+		_held = _held - dt if _held > 0.0 else 1.5
+		if _held > 0.0 and not _solid(b):
+			vel.y += 9.8 * dt
+			return
+		_held = 0.0
 	var h := G.ray(a, b, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
 	var far: float = (h.position as Vector3).distance_to(a) if not h.is_empty() else 1e9
 	for q in G.fauna.list:

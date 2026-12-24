@@ -1409,11 +1409,8 @@ class Tender extends Node3D:
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var parts: Array = Rowing.base()
 		var turn := Dockside.trim_boat()
-		var m := MeshInstance3D.new()
-		m.mesh = Squad.boat_mesh()
-		m.material_override = G.mat("solid")
+		var m := Squad.boat_node()
 		m.transform = Transform3D(Basis.IDENTITY, turn.origin)
-		Shade.cast(m, true)
 		add_child(m)
 		_oars = Rowing.hull(self, parts, turn)
 		_seats = Rowing.seats(parts, turn)
@@ -2266,7 +2263,6 @@ func shun(p: Vector3, but: Variant) -> Vector3:
 class Craft:
 	const REAL := 8.0
 	const DROP := 26.0
-	const NEAR := 20.0
 	var host: Dockside
 	var v: Dictionary
 	var d := 0.0
@@ -2276,6 +2272,7 @@ class Craft:
 	var _real := {}  # номер -> Vehicle
 	var _mm: MultiMeshInstance3D = null
 	var _mf: MultiMeshInstance3D = null  # они же простой сеткой
+	var _ms: MultiMeshInstance3D = null  # их тени
 	var _hid := {}  # чьё место пусто
 	var _close := {}  # какие под боком
 	var _was := ""
@@ -2326,18 +2323,19 @@ class Craft:
 			_idle.append(spots.pop_at(rnd.randi() % spots.size()))
 		if _idle.is_empty():
 			return
-		_mm = _row(Squad.boat_mesh())
-		_mf = _row(Squad.boat_far())
+		_mm = _row(Squad.boat_mesh(), false)
+		_mf = _row(Squad.boat_far(), false)
+		_ms = _row(Squad.boat_far(), true)
 		_draw()
 
-	func _row(m: ArrayMesh) -> MultiMeshInstance3D:
+	func _row(m: ArrayMesh, shade: bool) -> MultiMeshInstance3D:
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = MultiMesh.new()
 		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		n.multimesh.mesh = m
 		n.material_override = G.mat("multi")
 		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		Shade.cast(n, true)
+		Shade.cast(n, shade, shade)
 		G.folk.add_child(n)
 		return n
 
@@ -2347,8 +2345,9 @@ class Craft:
 		for i in _idle.size():
 			if not _hid.has(i):
 				(sets[0 if _close.has(i) else 1] as Array).append(_pose(i))
-		for k in 2:
-			var mm: MultiMesh = [_mm, _mf][k].multimesh
+		sets.append(sets[0] + sets[1])
+		for k in 3:
+			var mm: MultiMesh = [_mm, _mf, _ms][k].multimesh
 			mm.instance_count = (sets[k] as Array).size()
 			for i in mm.instance_count:
 				mm.set_instance_transform(i, sets[k][i])
@@ -2380,7 +2379,7 @@ class Craft:
 		var me := G.player.global_position
 		var close := {}
 		for i in _idle.size():
-			if G.flat(_idle[i][0]).distance_to(G.flat(me)) < (NEAR + 3.0 if _close.has(i) else NEAR):
+			if G.flat(_idle[i][0]).distance_to(G.flat(me)) < (Squad.BOAT + 2.0 if _close.has(i) else Squad.BOAT):
 				close[i] = true
 		if close.keys() != _close.keys():
 			_close = close
@@ -2430,6 +2429,7 @@ class Craft:
 		if _mm:
 			_mm.queue_free()
 			_mf.queue_free()
+			_ms.queue_free()
 			_mm = null
 		_hid.clear()
 		_close.clear()

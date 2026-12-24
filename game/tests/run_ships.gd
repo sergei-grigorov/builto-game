@@ -41,7 +41,7 @@ func run(t: Node, seed_v: int) -> void:
 		if not only.contains({"sloop": "s", "ketch": "k", "galleon": "g"}[name]):
 			continue
 		var t0 := Time.get_ticks_msec()
-		var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.5), s + Vector3(0, 0.2, 0)))
+		var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.5), s - Vector3(0, float(Shipwright.PLANS[name].k) * 0.13, 0)))  # сразу по осадке: с высоты тяжёлое судно ныряет и черпает бортом
 		print(name, ": деталей ", v.parts.size(), " собрано за ", Time.get_ticks_msec() - t0, " мс, объём ", snappedf(v._room, 0.1), " масса ", int(v.mass))
 		await ready(t, v)
 		await t.sec(8.0)

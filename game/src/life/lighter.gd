@@ -69,11 +69,8 @@ func _dress(own: Vehicle) -> void:
 	if own:
 		Rowing.copy(own, body)
 	else:
-		var m := MeshInstance3D.new()
-		m.mesh = Squad.boat_mesh()
-		m.material_override = G.mat("solid")
+		var m := Squad.boat_node()
 		m.transform = turn.affine_inverse() * Transform3D(Basis.IDENTITY, turn.origin)
-		Shade.cast(m, true)
 		body.add_child(m)
 	_oars = Rowing.hull(self, parts, turn)
 	_seats = Rowing.seats(parts, turn)

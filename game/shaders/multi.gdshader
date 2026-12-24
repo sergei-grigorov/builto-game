@@ -10,7 +10,7 @@ global uniform vec4 shade_x;
 global uniform vec4 shade_y;
 uniform vec4 hole = vec4(0.0); // дальние деревья прячутся там, где уже стоят ближние
 
-varying float sun;
+varying vec3 sun; // x - сколько солнца дошло, yz - место на карте теней: у широких стен тень свеса считаем в точке
 
 void vertex() {
 	kind = floor(UV.x + 0.5);
@@ -38,12 +38,13 @@ void vertex() {
 		spot += fract(vec3(dot(base, ax), dot(base, ay), dot(base, az)) * 0.4167) * 2.4;
 		if (kind == 29.0 && ax.y > 0.0) spot.x = -spot.x;
 	}
-	sun = 1.0;
+	sun = vec3(1.0, 0.0, 0.0);
 	if (roofed > 0.5) {
 		// У каждой доски и бревна свой кусок рисунка.
 		if (kind >= 12.0 && kind < 25.5) spot += fract(dot(base, vec3(0.37, 0.71, 0.53))) * (kind >= 17.0 ? vec3(abs(NORMAL.x) > 0.8 ? 0.0 : 3.1, 0.0, 0.0) : vec3(3.1, 1.7, 2.3));
 		vec4 q = vec4(world, 1.0);
-		sun = sun_at(shade_map, vec2(dot(q, shade_x), dot(q, shade_y)), q.y, 0.7);
+		sun.yz = vec2(dot(q, shade_x), dot(q, shade_y));
+		sun.x = sun_at(shade_map, sun.yz, q.y, 0.7);
 	}
 }
 
@@ -52,6 +53,8 @@ void fragment() {
 		ALBEDO = stamp(tone.w);
 	} else {
 		vec3 c = snow_on(paint_thing(COLOR.rgb), season_b.x);
-		ALBEDO = shine_wet(c, dim + beam * sun, gleam * sun, lit.w);
+		float s = sun.x;
+		if ((kind == 28.0 || kind == 30.0) && roofed > 0.5) s = sun_at(shade_map, sun.yz, tone.w, 0.7);
+		ALBEDO = shine_wet(c, dim + beam * s, gleam * s, lit.w);
 	}
 }

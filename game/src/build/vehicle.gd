@@ -871,7 +871,8 @@ func _redraw() -> void:
 			hewn[p] = p
 			continue
 		# У большого судна каждая пушка сама по себе: ближняя подробная, дальние проще, а с верхней палубы нижних не видно вовсе.
-		var key := p.mesh + ("@%d" % p.get_instance_id() if p.fix == "cannon" and parts.size() > 600 else "")
+		# Обстановка каюты видна только изнутри и в окна кормы.
+		var key := p.mesh + ("@%d" % p.get_instance_id() if p.fix == "cannon" and parts.size() > 600 else "#" if p.data.get("cabin", false) else "")
 		if not g.has(key):
 			g[key] = []
 			tints[key] = PackedColorArray()
@@ -892,13 +893,19 @@ func _redraw() -> void:
 		_mm[m].queue_free()
 	_mm.clear()
 	_guns = AABB()
+	var high := -INF  # где верхний ряд пушек: только он под открытым небом и отбрасывает тень
+	for m: String in g:
+		if m.contains("@"):
+			high = maxf(high, (g[m][0] as Transform3D).origin.y)
 	for m: String in g:
 		var n := MultiMeshInstance3D.new()
 		n.material_override = G.mat("multi")
-		Shade.cast(n, true)
+		Shade.cast(n, not m.ends_with("#") and (not m.contains("@") or (g[m][0] as Transform3D).origin.y > high - 1.0))
+		if m.ends_with("#"):
+			n.visibility_range_end = 18.0
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = G.mesh(m.get_slice("@", 0))
+		mm.mesh = G.mesh(m.get_slice("@", 0).trim_suffix("#"))
 		mm.use_colors = (tints[m] as PackedColorArray).count(Color.WHITE) < g[m].size()
 		mm.instance_count = g[m].size()
 		for i in g[m].size():

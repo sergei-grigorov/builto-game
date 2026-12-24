@@ -76,7 +76,7 @@ func _step(t: Dictionary, dt: float) -> void:
 	var h := G.sky.hour()
 	var night := h > 19.0 or h < 6.0
 	var p := place(t)
-	var near := G.flat(p).distance_to(G.flat(G.player.global_position)) < SHOW
+	var near := G.flat(p).distance_to(G.flat(G.player.global_position)) < (SHOW + 14.0 if _men.has(t.id) or _camps.has(t.id) else SHOW)
 	if float(t.stay) > 0.0:
 		t.stay -= dt / Sky3D.DAY
 		if t.stay <= 0.0 and not night:

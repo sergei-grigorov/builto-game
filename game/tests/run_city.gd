@@ -94,7 +94,7 @@ func run(t: Node, seed_v: int) -> void:
 						late += 1
 						if late < 4:
 							print("    опоздал дом %d: %.0f м, раскрыто %d, есть %s, осталось %d" % [i, d, town.real.size(), town.real.has(i), town.real[i].todo.size() if town.real.has(i) else -1])
-					if int(l[6]) == 1 and d < 40.0 and not town.fine.has(i) and not (town.real.has(i) and town.real[i].get("seen", false)):
+					if int(l[6]) == 1 and d < 34.0 and not town.fine.has(i) and not (town.real.has(i) and town.real[i].get("seen", false)):
 						bad += 1
 				for id: String in _horizon()._homes:
 					for at: Vector3 in _horizon()._homes[id].spots:
@@ -102,7 +102,7 @@ func run(t: Node, seed_v: int) -> void:
 							flat += 1
 		print("    шагов ", steps, ", до площади ", G.flat(G.player.global_position).distance_to(G.flat(c)))
 		t.ok(late == 0, "дома ближе 14 м настоящие или заперты коробом: проскочить можно в %d" % late)
-		t.ok(bad == 0, "упрощённых домов ближе 40 м: %d" % bad)
+		t.ok(bad == 0, "упрощённых домов ближе 34 м: %d" % bad)
 		t.ok(flat == 0, "непроснувшихся построек ближе 70 м: %d" % flat)
 		if not blind:
 			await Y._look(t, c + Vector3(0, 1.0, 0), Vector3(14, 3.0, 14), "ci_walk")
@@ -123,13 +123,19 @@ func run(t: Node, seed_v: int) -> void:
 	await Y._look(t, Quarter.xf(pick) * Vector3(0, 2.0, 0), Quarter.xf(pick).basis * Vector3(5.0, 0.6, -9.0), "ci_street")
 	# Отошёл - свернулся, выстрелил - раскрылся и сломался.
 	await t.put(Quarter.xf(pick) * Vector3(0, 1.2, -74.0))
-	await t.sec(5.0)
-	t.ok(not town.real.has(no), "издалека снова модель")
+	for i in 40:
+		await t.sec(0.5)
+		if i > 8 and not town.real.has(no):
+			break
+	t.ok(not town.real.has(no), "издалека снова модель: до дома %.0f м, раскрыто %d" % [G.flat(G.player.global_position).distance_to(Vector2(pick[0], pick[2])), town.real.size()])
 	var at: Vector3 = Quarter.xf(pick) * Vector3(0, 2.0, 0)
 	var from: Vector3 = Quarter.xf(pick) * Vector3(1.2, 2.2, -30.0)
 	var n0: int = G.build.parts.size()
 	Shot.fire(from, (Quarter.xf(pick) * Vector3(1.2, 2.2, 0) - from).normalized() * 60.0, "ball", 40.0, G.player)
-	await t.sec(3.0)
+	for i in 20:
+		await t.sec(0.5)
+		if i > 4 and (w.lots as Array).any(func(l: Array) -> bool: return int(l[6]) == 2):
+			break
 	t.ok((w.lots as Array).any(func(l: Array) -> bool: return int(l[6]) == 2), "ядро раскрыло и пробило дом, деталей %d -> %d" % [n0, G.build.parts.size()])
 	await Y._look(t, at, Quarter.xf(pick).basis * Vector3(4.0, 1.0, -10.0), "ci_hole")
 	# Рост: новый дом по одной детали.

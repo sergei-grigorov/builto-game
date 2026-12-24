@@ -210,6 +210,7 @@ func _idle(t: Node, v: Dictionary) -> void:
 	var home: Vector3 = v.p + Vector3(60, 0, 0)
 	for m: Dictionary in s.mates:
 		m.at = G.arr(home)
+		m.job = "stay"  # без лагеря и приказа люди сами держатся игрока
 	s.mates[0].job = "follow"
 	s._stale_at = G.sky.time
 	await t.put(v.p + Vector3(-120, 1, 0))

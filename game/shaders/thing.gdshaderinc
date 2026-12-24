@@ -147,7 +147,7 @@ vec3 snow_on(vec3 c, float amount) {
 	if (kind == 15.0) beam += beam_at(-world_n) * (UV.x > 15.1 ? 0.88 : 0.55); /* парусина светится насквозь */ \
 	gleam = kind == 4.0 ? vec3(0.0) : gleam_at(world_n, look / away, COLOR.a, kind == 16.0 || kind == 26.0 || kind == 27.0 ? 4.0 : 1.0); \
 	/* Плоские дальние стены и кровли (дробь у вида) не белеют всей плоскостью: у пухлых блестит только край. */ \
-	if (fract(UV.x + 0.5) > 0.65) gleam *= 0.22; \
+	if (fract(UV.x + 0.5) > 0.65 || kind == 30.0) gleam *= 0.22; \
 	/* Листва и хвоя матовее, и блик на них своего цвета: пятно светло-зелёное, а не белое. */ \
 	if (kind > 0.5 && kind < 3.5 || kind == 15.0) gleam *= 0.45 * (0.35 + COLOR.rgb); \
 	if (kind == 5.0) tone.x = dot(world_n, look) / away; \

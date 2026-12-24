@@ -32,14 +32,12 @@ func setup(p: Build.Piece) -> void:
 	_leaf.position.x = hinge if door else 0.0
 	add_child(_leaf)
 	var off := Vector3(-_leaf.position.x, 0, 0)
-	var made := _pair(p, poly, door, off)
 	var frame := MeshInstance3D.new()
 	Shade.cast(frame, true)
-	frame.mesh = made[0]
 	frame.material_override = G.mat("solid")
 	add_child(frame)
 	var mi := MeshInstance3D.new()
-	mi.mesh = made[1]
+	_dress(p, poly, door, off, frame, mi)
 	if door:
 		mi.material_override = G.mat("solid")
 		Shade.cast(mi, true)
@@ -71,15 +69,60 @@ func setup(p: Build.Piece) -> void:
 		_leaf.rotation.y = _angle
 
 
+static var _wait: Dictionary = {}  # что сейчас лепит рабочий поток: вид -> кому отдать
+var raw := false  # сетки ещё нет
+
+
+## Надеть сетки. Новый вид окна лепит рабочий поток: десяток миллисекунд посреди кадра - это рывок.
+func _dress(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vector3, frame: MeshInstance3D, pane: MeshInstance3D) -> void:
+	var key := _key(p, poly)
+	if _made.has(key) or G.player == null or not G.player.active:
+		var got := _pair(p, poly, door, off)
+		frame.mesh = got[0]
+		pane.mesh = got[1]
+		return
+	raw = true
+	var give := func(got: Array) -> void:
+		frame.mesh = got[0]
+		pane.mesh = got[1]
+		raw = false
+		if piece.data.has("paint"):
+			tone()
+	if _wait.has(key):
+		(_wait[key] as Array).append([get_instance_id(), give])
+		return
+	_wait[key] = [[get_instance_id(), give]]
+	var data := p.data.duplicate(true)
+	var item := p.item
+	G.job(func() -> void:
+		var got := _mold(item, data, poly, door, off)
+		(func() -> void:
+			_made[key] = got
+			for q: Array in _wait.get(key, []):
+				if is_instance_id_valid(q[0]):
+					(q[1] as Callable).call(got)
+			_wait.erase(key)).call_deferred())
+
+
 static var _made: Dictionary = {}  # одинаковых окон и дверей в городе сотни: лепим каждый вид один раз
 static var _glass: StandardMaterial3D = null
 
 
 ## Готовые сетки проёма: [рама, полотно или стекло].
 static func _pair(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vector3) -> Array:
-	var key := hash([p.item, poly, int(p.data.get("out", 0)), int(p.data.shut) % SHUT.size() if p.data.has("shut") else -1])
-	if _made.has(key):
-		return _made[key]
+	var key := _key(p, poly)
+	if not _made.has(key):
+		if _made.size() > 400:
+			_made.clear()
+		_made[key] = _mold(p.item, p.data, poly, door, off)
+	return _made[key]
+
+
+static func _key(p: Build.Piece, poly: PackedVector2Array) -> int:
+	return hash([p.item, poly, int(p.data.get("out", 0)), int(p.data.shut) % SHUT.size() if p.data.has("shut") else -1, float(p.data.get("thick", 0.42))])
+
+
+static func _mold(item: String, data: Dictionary, poly: PackedVector2Array, door: bool, off: Vector3) -> Array:
 	# Рама: у прямого проёма - пухлый наличник, у кривого - планки по контуру.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -94,7 +137,7 @@ static func _pair(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vec
 		plain = plain and minf(absf(q.x - lo.x), absf(q.x - hi.x)) < 0.03 and minf(absf(q.y - lo.y), absf(q.y - hi.y)) < 0.03
 	var wood := Color("c27d45") if door else Color("f1e3c6")
 	if plain:
-		_casing(st, lo, hi, door, wood, int(p.data.get("out", 0)), SHUT[int(p.data.shut) % SHUT.size()] if p.data.has("shut") else Color(0, 0, 0, 0))
+		_casing(st, lo, hi, door, wood, int(data.get("out", 0)), SHUT[int(data.shut) % SHUT.size()] if data.has("shut") else Color(0, 0, 0, 0), float(data.get("thick", 0.42)))
 	else:
 		for i in n:
 			_bar(st, poly[i], poly[(i + 1) % n], 0.075, 0.12, wood if i % 2 else wood * 0.94)
@@ -122,13 +165,10 @@ static func _pair(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vec
 	if door and plain:
 		pane = SurfaceTool.new()
 		pane.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_leaf_of(pane, lo, hi, off, p.item == "shutter")
+		_leaf_of(pane, lo, hi, off, item == "shutter")
 	elif door:
 		_planks(pane, poly, off, t)
-	if _made.size() > 400:
-		_made.clear()
-	_made[key] = [_stepped(st), _stepped(pane)]
-	return _made[key]
+	return [_stepped(st), _stepped(pane)]
 
 
 ## Сетка с упрощёнными ступенями: у города сотни окон, и вдали они обходятся десятком граней.
@@ -195,12 +235,12 @@ static func puff(st: SurfaceTool, t: Transform3D, size: Vector3, c: Color, kind 
 
 
 ## Наличник: толстая светлая рама, подоконник, переплёт; у дома с окном на улицу - ставни. out - с какой стороны улица.
-static func _casing(st: SurfaceTool, lo: Vector2, hi: Vector2, door: bool, c: Color, out: int, shut: Color) -> void:
+static func _casing(st: SurfaceTool, lo: Vector2, hi: Vector2, door: bool, c: Color, out: int, shut: Color, d := 0.42) -> void:
 	var w := hi.x - lo.x
 	var h := hi.y - lo.y
 	var m := (lo + hi) * 0.5
 	var b := 0.11 if not door else 0.13
-	var d := 0.42  # толще бревна: иначе изнутри из наличника торчат круглые бока венцов
+	# d - глубина наличника: у сруба он толще бревна, иначе из него торчат круглые бока венцов.
 	var side := float(out)
 	var z := side * 0.02
 	puff(st, Transform3D(Basis.IDENTITY, Vector3(m.x, hi.y + b * 0.30, z)), Vector3(w + b * 2.2, b * 1.15, d), c, 12.0)

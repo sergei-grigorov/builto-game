@@ -373,11 +373,8 @@ static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
 					show(st, node)
 				else:
 					# Без брёвен - шлюпка.
-					var m := MeshInstance3D.new()
-					m.mesh = Squad.boat_mesh()
-					m.material_override = G.mat("solid")
+					var m := Squad.boat_node()
 					m.rotation.y = -PI * 0.5
-					Shade.cast(m, true)
 					node.add_child(m)
 				box.n = node
 				G.snd.any("splash", 3, a, -4.0)

@@ -61,11 +61,8 @@ func start() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var parts: Array = Rowing.base()
 	var turn := Dockside.trim_boat()
-	var m := MeshInstance3D.new()
-	m.mesh = Squad.boat_mesh()
-	m.material_override = G.mat("solid")
+	var m := Squad.boat_node()
 	m.position = turn.origin
-	Shade.cast(m, true)
 	add_child(m)
 	_oars = Rowing.hull(self, parts, turn)
 	for i in _oars.size():

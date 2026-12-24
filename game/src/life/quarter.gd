@@ -6,7 +6,7 @@ extends RefCounted
 ## Участок: [x, y, z, поворот, вид, насколько уходит вниз цоколь, состояние]. Состояния: 0 - только место, 1 - стоит, 2 - свой, из деталей.
 
 const SHOW := 460.0
-const FINE: Array[float] = [36.0, 48.0, 66.0]  # ближе - подробная модель, дальше - простая; по качеству картинки
+const FINE: Array[float] = [34.0, 42.0, 62.0]  # ближе - подробная модель, дальше - простая; по качеству картинки
 const NEAR := 34.0
 const AWAY := 56.0
 const DEPTH := 6.0
@@ -108,7 +108,7 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 			continue
 		if windows or not d.has("part") or d.part.get("fix", "") != "" and q[0] != "barrel":
 			continue
-		var m: Mesh = G.mesh(Build.far_mesh(q[0], d.part.mesh))
+		var m: Mesh = G.mesh("p_gore" if (q[3] as Dictionary).has("gore") and G.has_mesh("p_gore") else Build.far_mesh(q[0], d.part.mesh))
 		if m == null:
 			continue
 		var tint := _dye(q[3].paint, m, d.part.mesh) if q[3].has("paint") else Color.WHITE
@@ -142,6 +142,18 @@ static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 	var rim := Color("f1e3c6") if win else Color("c27d45")
 	var fill := Color("7fb6c9") if win else Color("cc864a")
 	var shut: Variant = Fitted.SHUT[int(q[3].shut) % Fitted.SHUT.size()] if win and (q[3] as Dictionary).has("shut") else null
+	if not flat and side != 0.0:
+		# Изнутри на модель не смотрят: только то, что торчит на улицу.
+		var f := xf * Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3.ZERO)
+		var at := func(x: float, y: float, z: float) -> Transform3D: return f * Transform3D(Basis.IDENTITY, Vector3(x, y, z))
+		_lid(v, n, c, uv, f, Vector3(size.x + 0.24, size.y + 0.24, 0.17), rim, 0.0)
+		_quad(v, n, c, uv, at.call(0.0, 0.0, 0.185), size.x, size.y, fill, 16.0)
+		_quad(v, n, c, uv, at.call(0.0, 0.0, 0.20), 0.05, size.y, rim, 0.0)
+		_quad(v, n, c, uv, at.call(0.0, size.y * 0.1, 0.202), size.x, 0.05, rim, 0.0)
+		if shut != null:
+			for s: float in [-1.0, 1.0]:
+				_lid(v, n, c, uv, at.call(s * (size.x * 0.75 + 0.11), 0.0, 0.18), Vector3(size.x * 0.48, size.y + 0.1, 0.06), shut, 18.0)
+		return
 	if not flat:
 		_box(v, n, c, uv, xf, Vector3(size.x + 0.24, size.y + 0.24, 0.34), rim, 0.0)
 		_box(v, n, c, uv, xf, Vector3(size.x, size.y, 0.37), fill, 16.0)
@@ -332,6 +344,16 @@ static func _box(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 		_quad(v, n, c, uv, t * Transform3D(f, f.z * s.dot(z) * 0.5), s.dot(x), s.dot(y), col, 19.0 if side and kind == 12.0 else kind)
 
 
+## Накладка на стену: коробка без задней грани, от z = 0 наружу.
+static func _lid(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, t: Transform3D, s: Vector3, col: Color, kind: float) -> void:
+	_quad(v, n, c, uv, t * Transform3D(Basis.IDENTITY, Vector3(0, 0, s.z)), s.x, s.y, col, kind)
+	for i in 4:
+		var f := Basis(Vector3.BACK, PI * 0.5 * i) * Basis(Vector3.RIGHT, PI * 0.5)  # грань смотрит вниз, вбок, вверх, вбок
+		var wide := s.x if i % 2 == 0 else s.y
+		var out := s.y * 0.5 if i % 2 == 0 else s.x * 0.5
+		_quad(v, n, c, uv, t * Transform3D(f, f.z * out + Vector3(0, 0, s.z * 0.5)), wide, s.z, col, kind)
+
+
 ## Треугольники фронтонов.
 static func _roof_ends(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, w: float, d: float, y: float, rise: float, col: Color, kind: float) -> void:
 	for s: float in [-1.0, 1.0]:
@@ -380,7 +402,9 @@ static func _make(key: String, list: Array) -> Array:
 	var n := Ruins.stage(key)
 	if n == 0:
 		return [model(Ruins.plain(key))[0], model(Ruins.plain(key))[1], _nothing()]
-	return [bake(list, false, _foot(key) if key[0] != "s" and not style_of(key) in ["tent", "stilt"] else Vector2.ZERO), shell(key, list), bake(list, true)] if n < 0 else [bake(list), _heap(list), _nothing()]
+	# Обстановки и бочек внутри снаружи не видно.
+	list = list.filter(func(q: Array) -> bool: return q[0] != "barrel") if n < 0 else list
+	return [bake(list, false, _foot(key) if key[0] != "s" and not bare(key) else Vector2.ZERO), shell(key, list), bake(list, true)] if n < 0 else [bake(list), _heap(list), _nothing()]
 
 
 static var _cooking := ""  # какую модель сейчас лепит рабочий поток
@@ -446,6 +470,7 @@ static var _warm := false
 static func warm(us: int) -> bool:
 	if not _warm:
 		_warm = true
+		Fx.cloud()
 		for id: String in Items.all:
 			var d: Dictionary = Items.all[id]
 			if not d.has("part"):
@@ -494,7 +519,27 @@ static func _cooked(t: Town) -> bool:
 
 
 static func xf(l: Array) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, l[3]), Vector3(l[0], l[1], l[2]))
+	return Transform3D(Basis(Vector3.UP, l[3]), Vector3(l[0], _seat(l) if bare(l[4]) else float(l[1]), l[2]))
+
+
+## Чум и дом на сваях стоят прямо на земле: ни цоколя, ни плиты под ними нет.
+static func bare(key: String) -> bool:
+	return key[0] != "s" and style_of(key) in ["tent", "stilt"]
+
+
+## Высота такого дома: середина по его следу, чум - чуть глубже, чтобы полог доставал до земли и ниже по склону.
+static func _seat(l: Array) -> float:
+	var tent := style_of(l[4]) == "tent"
+	var reach := 1.6 if tent else 2.1
+	var turn := Basis(Vector3.UP, l[3])
+	var sum := 0.0
+	var low := 1e9
+	for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(0, 0), Vector2(-1, 1), Vector2(1, 1)]:
+		var o := turn * Vector3(q.x * reach, 0, q.y * reach)
+		var h := G.world.height(float(l[0]) + o.x, float(l[2]) + o.z)
+		sum += h * 0.2
+		low = minf(low, h)
+	return lerpf(low, sum, 0.6) - 0.02 if tent else sum + 0.05
 
 
 ## Сколько домов у этого места должно стоять сейчас.
@@ -882,7 +927,8 @@ func _open(t: Town, i: int) -> void:
 	var f := xf(l)
 	var todo := []
 	var s := size_of(l[4])
-	todo.append(["ashlar" if (l[4] as String)[0] == "s" else "block", f * Transform3D(Basis.IDENTITY, _base(l).origin), _base(l).basis.get_scale(), {}])
+	if not bare(l[4]):
+		todo.append(["ashlar" if (l[4] as String)[0] == "s" else "block", f * Transform3D(Basis.IDENTITY, _base(l).origin), _base(l).basis.get_scale(), {}])
 	for q: Array in pieces(l[4]):
 		todo.append([q[0], f * (q[1] as Transform3D), q[2], q[3]])
 	t.real[i] = {"ids": [], "todo": todo, "done": false, "r": s.length() * 0.5 + 1.0}
@@ -899,7 +945,7 @@ static func _base(l: Array) -> Transform3D:
 
 ## Цоколь: у сруба и мазанки камни стоят прямо под стенами.
 static func _foot(key: String) -> Vector2:
-	if key[0] == "s" or style_of(key) in ["tent", "stilt"]:
+	if key[0] == "s":
 		return size_of(key) + Vector2(0.5, 0.2)
 	return Vector2(6.48, 5.08) if Ruins.plain(key).ends_with("3") else Vector2(float([4.6, 5.2, 5.8][int(key.right(1)) % 3]) + 0.48, 4.68)
 
@@ -1132,7 +1178,8 @@ func _draw(t: Town, me: Vector3) -> void:
 			put.call("~" + l[4] + "#1", f)
 		else:
 			put.call(l[4] + "#1", f)
-		put.call("base_s" if (l[4] as String)[0] == "s" else "base_l", f * _base(l))
+		if not bare(l[4]):
+			put.call("base_s" if (l[4] as String)[0] == "s" else "base_l", f * _base(l))
 		if t.lit and absi(hash([t.v.id, i])) % 10 < 7:
 			put.call(l[4] + "#2", f)
 	for i: int in t.fine.keys():
@@ -1187,7 +1234,9 @@ func build_next(v: Dictionary) -> bool:
 	var l: Array = lots[pick]
 	var f := xf(l)
 	var b := _base(l)
-	var list := [["ashlar" if (l[4] as String)[0] == "s" else "block", f * Transform3D(Basis.IDENTITY, b.origin), b.basis.get_scale(), {}]]
+	var list := []
+	if not bare(l[4]):
+		list.append(["ashlar" if (l[4] as String)[0] == "s" else "block", f * Transform3D(Basis.IDENTITY, b.origin), b.basis.get_scale(), {}])
 	for q: Array in pieces(l[4]):
 		list.append([q[0], f * (q[1] as Transform3D), q[2], q[3]])
 	v.queue = list

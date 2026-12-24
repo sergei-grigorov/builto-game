@@ -1625,7 +1625,26 @@ static func boat_mesh() -> ArrayMesh:
 	return _boat_mesh
 
 
-## Она же для взгляда с двадцати шагов: без шпангоутов и фасок.
+const BOAT := 13.0  # дальше шлюпка рисуется простой сеткой
+
+
+## Шлюпка узлом: вблизи подробная, поодаль простая, тень всегда от простой.
+static func boat_node() -> Node3D:
+	var out := Node3D.new()
+	for i in 3:
+		var m := MeshInstance3D.new()
+		m.mesh = boat_mesh() if i == 0 else boat_far()
+		m.material_override = G.mat("solid")
+		Shade.cast(m, i == 2, i == 2)
+		if i == 0:
+			m.visibility_range_end = BOAT
+		elif i == 1:
+			m.visibility_range_begin = BOAT
+		out.add_child(m)
+	return out
+
+
+## Она же для взгляда издали: без шпангоутов и фасок.
 static func boat_far() -> ArrayMesh:
 	if _boat_far == null:
 		_boat_far = Shaped.to_mesh(_boat(true))
@@ -1658,11 +1677,7 @@ func _flotilla() -> void:
 	while _fleet.size() < n:
 		var b: Node3D
 		if _fleet.size() < count("boat"):
-			var m := MeshInstance3D.new()
-			m.mesh = boat_mesh()
-			m.material_override = G.mat("solid")
-			Shade.cast(m, true)
-			b = m
+			b = boat_node()
 		else:
 			b = Rafting.craft(Rafting.bundle())
 			b.set_meta("raft", true)

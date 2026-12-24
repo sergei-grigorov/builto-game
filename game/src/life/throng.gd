@@ -539,7 +539,8 @@ func _fold(w: Walker) -> void:
 	if w.q and is_instance_valid(w.q) and w.q.brain == w.mind:
 		w.at = w.q.global_position
 		w.yaw = w.q._yaw
-		G.folk.people.erase(w.q)
+		if G.folk:
+			G.folk.people.erase(w.q)
 		w.q.queue_free()
 	w.q = null
 	w.mind = null

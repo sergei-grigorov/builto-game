@@ -66,38 +66,49 @@ static func _dim(c: Color) -> Color:
 	return c * Color(lerpf(0.26, 1.0, _day), lerpf(0.30, 1.0, _day), lerpf(0.42, 1.0, _day))
 
 
+static var _cloud: ImageTexture = null
+
+
+## Картинка клуба: слипшийся ком. Одна на все цвета; рисуется на экране загрузки, в игре это был бы рывок.
+static func cloud() -> ImageTexture:
+	if _cloud:
+		return _cloud
+	# Ком из нескольких пластилиновых шаров: свет сверху слева, в складках тень.
+	var im := Image.create_empty(96, 96, true, Image.FORMAT_RGBA8)
+	var balls: Array[Vector4] = [Vector4(0.0, 0.02, 0.0, 0.62), Vector4(-0.36, 0.14, 0.10, 0.42), Vector4(0.36, 0.20, 0.06, 0.45), Vector4(0.10, -0.36, 0.12, 0.44), Vector4(-0.20, 0.42, 0.04, 0.36)]
+	for y in 96:
+		for x in 96:
+			var p := Vector2(x - 47.5, y - 47.5) / 47.5
+			var top := -9.0
+			var n := Vector3(0, 0, 1)
+			var out := 9.0
+			var gap := 9.0
+			for b in balls:
+				var d := p - Vector2(b.x, b.y)
+				var l := d.length()
+				out = minf(out, l - b.w)
+				if l < b.w:
+					var z := b.z + sqrt(b.w * b.w - l * l)
+					gap = minf(gap, absf(z - top)) if top > -9.0 else gap
+					if z > top:
+						top = z
+						n = Vector3(d.x, -d.y, z - b.z) / b.w
+			var lit := smoothstep(-0.35, 1.0, n.dot(Vector3(-0.42, 0.72, 0.55)))
+			lit = lerpf(0.68, 1.0, lit) + 0.08 * pow(maxf(n.dot(Vector3(-0.30, 0.52, 0.80)), 0.0), 14.0)
+			lit *= lerpf(0.86, 1.0, clampf(gap * 7.0, 0.0, 1.0))
+			im.set_pixel(x, y, Color(minf(lit, 1.0), minf(lit, 1.0), minf(lit * 1.01, 1.0), clampf(-out * 42.0, 0.0, 1.0)))
+	im.generate_mipmaps()
+	_cloud = ImageTexture.create_from_image(im)
+	return _cloud
+
+
 ## Мультяшный клуб: круглая картинка со светлым верхом, всегда лицом к игроку.
 static func puff(c: Color) -> StandardMaterial3D:
 	var k := "p" + c.to_html()
 	if not _mats.has(k):
-		# Слипшийся ком из нескольких пластилиновых шаров: свет сверху слева, в складках тень.
-		var im := Image.create_empty(96, 96, true, Image.FORMAT_RGBA8)
-		var balls: Array[Vector4] = [Vector4(0.0, 0.02, 0.0, 0.62), Vector4(-0.36, 0.14, 0.10, 0.42), Vector4(0.36, 0.20, 0.06, 0.45), Vector4(0.10, -0.36, 0.12, 0.44), Vector4(-0.20, 0.42, 0.04, 0.36)]
-		for y in 96:
-			for x in 96:
-				var p := Vector2(x - 47.5, y - 47.5) / 47.5
-				var top := -9.0
-				var n := Vector3(0, 0, 1)
-				var out := 9.0
-				var gap := 9.0
-				for b in balls:
-					var d := p - Vector2(b.x, b.y)
-					var l := d.length()
-					out = minf(out, l - b.w)
-					if l < b.w:
-						var z := b.z + sqrt(b.w * b.w - l * l)
-						gap = minf(gap, absf(z - top)) if top > -9.0 else gap
-						if z > top:
-							top = z
-							n = Vector3(d.x, -d.y, z - b.z) / b.w
-				var lit := smoothstep(-0.35, 1.0, n.dot(Vector3(-0.42, 0.72, 0.55)))
-				lit = lerpf(0.68, 1.0, lit) + 0.08 * pow(maxf(n.dot(Vector3(-0.30, 0.52, 0.80)), 0.0), 14.0)
-				lit *= lerpf(0.86, 1.0, clampf(gap * 7.0, 0.0, 1.0))
-				im.set_pixel(x, y, Color(minf(lit, 1.0), minf(lit, 1.0), minf(lit * 1.01, 1.0), clampf(-out * 42.0, 0.0, 1.0)))
-		im.generate_mipmaps()
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_texture = ImageTexture.create_from_image(im)
+		m.albedo_texture = cloud()
 		_puffs[m] = c
 		m.albedo_color = _dim(c)
 		m.vertex_color_use_as_albedo = true

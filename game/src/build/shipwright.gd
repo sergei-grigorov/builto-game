@@ -421,8 +421,10 @@ static func _cabin(out: Array, s: Yard.Ship, y: float, tall: float, best: bool) 
 		return
 	var at := (back.call(0.0) as float) + 0.20
 	var half := Shaped.breadth(st, y) - 0.25
-	var put := func(item: String, x: float, h: float, z: float, turn: float, data := {}) -> void:
+	var put := func(item: String, x: float, h: float, z: float, turn: float) -> void:
+		var data := {}
 		var size: Vector3 = Items.get_def(item).part.size
+		data.cabin = true
 		out.append(_piece(item, Transform3D(Basis(Vector3.UP, turn), Vector3(at + x, o + h + size.y * 0.5, z)), size, data))
 	put.call("rug", 2.0, 0.005, 0.0, PI * 0.5)
 	put.call("table", 2.0, 0.0, 0.0, PI * 0.5)

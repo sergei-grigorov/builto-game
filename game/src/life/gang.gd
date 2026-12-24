@@ -31,6 +31,7 @@ class Band:
 	var slack := 0  # сколько раз отказался от дела
 	var job: Dictionary = {}  # {what, got, need, part}
 	var ask := ""  # вожак предлагает шахту и ждёт ответа
+	var shy := 0.0  # до этого часа о шахте не заговорит: только что отказали
 	var move := 0.0  # когда снимаются с места
 	var meal := 0.0
 	var hull: Dictionary = {}  # {kind, got, need, stage, to, shore, props}
@@ -93,6 +94,7 @@ class Band:
 			a.list.append(Acts.act(Lang.t("Пойти в шахту"), "pick_stone", "", 0.0, func() -> void: dig()))
 			a.list.append(Acts.act(Lang.t("Не по мне, дай другое дело"), "@hand", "", 0.0, func() -> void:
 				ask = ""
+				shy = G.sky.time + 2.0
 				refuse(q)))
 			return true
 		var have := haul()
@@ -173,7 +175,7 @@ class Band:
 	## Следующее дело: не то же самое, что было. Путники иногда зовут в шахту.
 	func give_job(q: Person) -> void:
 		var was: String = job.get("what", "")
-		if kind == "wander" and squad.mine.is_empty() and trust > 0 and was != "ask" and G.rng.randf() < 0.4 and squad.mates.size() >= 4:
+		if kind == "wander" and squad.mine.is_empty() and trust > 0 and G.sky.time > shy and G.rng.randf() < 0.4 and squad.mates.size() >= 4:
 			ask = "mine"
 			job = {}
 			G.say(Lang.t("%s: хотим копнуть руду. Одни бьют породу, другие ставят подпорки и таскают землю. Пойдёшь?") % q.pname)

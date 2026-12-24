@@ -53,6 +53,9 @@ static func load_art() -> void:
 	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_ashlar", "p_plaster", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
 		if _models.has(n):
 			_models[n + "_far"] = _slab(_models[n])
+	for n: String in PILLOW:
+		if _models.has(n):
+			_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
 	for n: String in ["p_log1", "p_peeled1", "p_bamboo", "p_stick"]:
 		if _models.has(n):
 			_models[n + "_far"] = _prism(_models[n], 7)
@@ -61,6 +64,52 @@ static func load_art() -> void:
 	for i in pl.get_item_list():
 		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)
 	meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json"))
+
+
+## Кладка с десятка метров: размер обычного камня и скругление, метры.
+const PILLOW: Dictionary = {"p_block": [Vector3(0.9, 0.36, 0.34), 0.085], "p_adobe": [Vector3(1.1, 0.40, 0.36), 0.095], "p_brick": [Vector3(0.62, 0.24, 0.24), 0.055], "p_brick2": [Vector3(0.62, 0.24, 0.24), 0.055]}
+
+
+## Камень кладки в 44 грани: сама форма - брусок, а пухлым его делают наклон нормалей к рёбрам и тень в швах.
+static func _pillow(m: Mesh, size: Vector3, r: float) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var sum := Vector3.ZERO
+	for q in c:
+		sum += Vector3(q.r, q.g, q.b)
+	sum /= c.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var w := (axis + 2) % 3
+		for e: float in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[axis] = e
+			var ring: Array = []  # сначала рёбра, потом ровная середина
+			for k in 8:
+				var su: float = [-1.0, 1.0, 1.0, -1.0][k % 4]
+				var sw: float = [-1.0, -1.0, 1.0, 1.0][k % 4]
+				var p := n * 0.504
+				var nn := n
+				p[u] = su * (0.504 if k < 4 else 0.5 - r / size[u])
+				p[w] = sw * (0.504 if k < 4 else 0.5 - r / size[w])
+				if k < 4:
+					nn[u] = su * 0.75
+					nn[w] = sw * 0.75
+				var tone := sum * (0.60 if k < 4 and axis != 1 else 1.02)
+				ring.append([p, (nn / size).normalized(), Color(tone.x, tone.y, tone.z)])
+			var idx := [0, 1, 2, 0, 2, 3] if axis == 1 else [4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
+			if e > 0.0:
+				idx.reverse()
+			for i: int in idx:
+				st.set_normal(ring[i][1])
+				st.set_color(ring[i][2])
+				st.set_uv(Vector2(uv[0].x, 0.0))
+				st.set_uv2(Flora.octa((ring[i][0] as Vector3).normalized()))
+				st.add_vertex(ring[i][0])
+	return st.commit()
 
 
 ## Бревно семигранной призмой: издали и для тени этого достаточно.
@@ -262,8 +311,10 @@ static func bye() -> void:
 	MapView._cache.clear()
 	Fx._mats.clear()
 	Fx._puffs.clear()
+	Fx._cloud = null
 	Quarter._mesh.clear()
 	Fitted._made.clear()
+	Fitted._wait.clear()
 	Fitted._glass = null
 	LooseItem._flat = null
 	Shaped._moulds.clear()

@@ -804,7 +804,8 @@ static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 		if win:
 			var hi := H - 0.34
 			s.mark("glass:%d" % i)
-			_band(s, p, t, H, lo, hi, 0.008, Color("86bccb"), 16.0)
+			if s.far:
+				_band(s, p, t, H, lo, hi, 0.008, Color("86bccb"), 16.0)
 			s.mark("sash:%d" % i)
 			# Переплёт толстый и светлый: рама, перекладина и стойки.
 			var c := Shaped.CREAM
@@ -816,6 +817,18 @@ static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 			for j in range(1, p.size()):
 				far.append(far[-1] + p[j].distance_to(p[j - 1]))
 			var m := 1 if s.far else maxi(2, roundi(far[-1] / 0.36))
+			# Вблизи стекло прозрачное: видно и море из каюты, и каюту снаружи. Само стекло выдают косые блики.
+			s.mark("glass:%d" % i)
+			for j in 0 if s.far else m:
+				for e: Array in [[0.24, 0.52, 0.10], [0.44, 0.66, 0.045]]:
+					var v := []
+					for g: Array in [[e[0], 0.12], [e[0] + e[2], 0.12], [e[1] + e[2], 0.50], [e[1], 0.50]]:
+						var w := far[-1] * (j + float(g[0])) / m
+						var y := lerpf(lo, hi, float(g[1]) if e[2] > 0.05 else float(g[1]) + 0.06)
+						var k := clampi(roundi(w / far[-1] * (p.size() - 1)), 0, p.size() - 1)
+						v.append((_go(p, far, w)[0] as Vector3) + t[k] * (y / H) + Vector3(0, y, 0))
+					s.quad(v[0], v[1], v[2], v[3], p[0] - q[0], Color("d9eef0"), 0.0, (v[0] + v[2]) * 0.5, 0.0)
+			s.mark("sash:%d" % i)
 			for j in m + 1:
 				var g := _go(p, far, far[-1] * j / m)
 				var k := clampi(roundi(float(j) / m * (p.size() - 1)), 0, p.size() - 1)
