@@ -186,6 +186,9 @@ var _acc := 0.0
 var _dodge := 0.0
 var _hand := 1.0
 var _look_t := 0.0
+var _aimed := Vector3.INF  # к какой цели шёл и как близко к ней подходил
+var _best := 0.0
+var _vain := 0.0
 var _trod := 0.0  # сколько прошёл с прошлой отметки на тропе
 
 
@@ -219,6 +222,11 @@ func _physics_process(dt: float) -> void:
 	var sp := 0.0
 	var p := G.player
 	var d := global_position.distance_to(p.global_position)
+	if not _way.is_empty():
+		if brain == null and not dead:
+			_tread(dt, d)
+			return
+		_way.clear()
 	if _talk > 0.0:
 		dir = p.global_position - global_position
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), dt * 5.0)
@@ -298,8 +306,16 @@ func _physics_process(dt: float) -> void:
 		return
 	if _lying:
 		_get_up()
+	if sp > 0.0 and brain == null:
+		dir = _doorway(dir)
+		if not _way.is_empty():
+			return
 	if off:
+		var y := global_position.y
+		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt)
+		if up:
+			global_position.y = y  # под ногами пол, а не земля под домом
 		_animate(dt, sp, d)
 		return
 	if Creature.rests(self, sp):
@@ -337,7 +353,18 @@ func _physics_process(dt: float) -> void:
 		_trod = 0.0
 		if is_on_floor():
 			G.trails.step(global_position)
-	if sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.3:
+	# Топчется в тупике: шагает, а к цели не ближе.
+	if sp <= 0.0 or _goal != _aimed or dir.length() < _best - 0.4:
+		_aimed = _goal
+		_best = dir.length()
+		_vain = 0.0
+	else:
+		_vain += dt
+	if sp > 0.0 and _vain > 6.0 and d <= 25.0:
+		_vain = 0.0
+		_hand = -_hand
+		_goal = global_position + dir.normalized().rotated(Vector3.UP, _hand * G.rng.randf_range(1.2, 2.2)) * G.rng.randf_range(5.0, 9.0)
+	elif sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.3:
 		_stuck += dt
 		if _stuck > 2.5:
 			_stuck = 0.0
@@ -351,6 +378,96 @@ func _physics_process(dt: float) -> void:
 	else:
 		_stuck = maxf(0.0, _stuck - dt)
 	_animate(dt, 0.0 if sp <= 0.0 and state == "sit" else was.distance_to(global_position) / dt, d)
+
+
+var _gate: Dictionary = {}  # дорога из своей комнаты на улицу, см. Doorway
+var _gate_t := 0.0
+var _way := PackedVector3Array()  # отрезок через дверь и по лестнице: идёт по точкам
+var _held := false  # дверь открыл сам - сам и закроет
+var _pause := 0.0
+
+
+## Из своей комнаты на улицу и обратно - через дверь, а с верхнего этажа ещё и по лестнице. Возвращает, куда идти сейчас.
+func _doorway(dir: Vector3) -> Vector3:
+	var me := G.flat(global_position - home).length()
+	var aim := global_position + dir
+	var own := G.flat(_goal - aim).length() < 0.5  # идёт к месту, а не гонится и не убегает
+	if me > 9.0 and (not own or G.flat(_goal - home).length() > 4.0):
+		return dir
+	if _gate_t < Ages.now() or _gate_home != home:
+		_gate_t = Ages.now() + 0.01
+		_gate_home = home
+		_gate = Doorway.of(village, home)
+	if _gate.is_empty():
+		return dir
+	aim.y = _goal.y if own else global_position.y
+	var here := Doorway.inside(_gate, global_position)
+	var there := Doorway.inside(_gate, aim)
+	if here and there:
+		return dir
+	if there:
+		var foot: Vector3 = _gate.way[-1]
+		if G.flat(foot - global_position).length() > 0.8:
+			return (foot - global_position) * Vector3(1, 0, 1)
+		_way = Doorway.back(_gate)
+	else:
+		_way = Doorway.out(_gate, global_position)
+	_pause = 0.0
+	return dir
+
+
+var _gate_home := Vector3.INF
+
+
+## Шаг по дорожке через дверь: дверь открывает и закрывает за собой, игрока не толкает, а ждёт.
+func _tread(dt: float, d: float) -> void:
+	state = "walk"
+	var to := _way[0] - global_position
+	var flat := G.flat(to)
+	var near := (G.player.global_position - global_position)
+	_pause += dt
+	if _talk > 0.0 or d < 0.9 and near.dot(to) > 0.0 and _pause < 5.0:
+		_yaw = lerp_angle(_yaw, atan2(-near.x, -near.z), 1.0 - exp(-dt * 5.0))
+		rotation.y = _yaw
+		_animate(dt, 0.0, d)
+		return
+	var door: Vector3 = (_gate.f as Transform3D).origin if not _gate.is_empty() else Vector3.INF
+	var by := door.distance_to(global_position)
+	if by < 1.5 and not _held and _through(door):
+		_held = Doorway.swing(_gate.door, true)
+	elif by > 1.3 and _held and not _through(door):
+		_shut()
+	var sp := (0.8 if flat.length() < absf(to.y) * 0.3 else 3.0 if _angry > 0.0 or _scare > 0.0 else 1.35) * dt
+	if flat.length() > 0.12:
+		_yaw = lerp_angle(_yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 9.0))
+	rotation.y = _yaw
+	velocity = Vector3.ZERO
+	if to.length() > sp:
+		global_position += to.normalized() * sp
+	else:
+		global_position = _way[0]
+		_way.remove_at(0)
+		if _way.is_empty() and _goal == home:
+			_t = 0.0  # пришёл домой: дальше по распорядку
+		if _way.is_empty() and _held:
+			get_tree().create_timer(0.6).timeout.connect(_shut)
+	_animate(dt, sp / dt, d)
+
+
+## Впереди ли ещё порог.
+func _through(door: Vector3) -> bool:
+	var a := global_position
+	for q in _way:
+		if Geometry3D.get_closest_point_to_segment(door, a, q).distance_to(door) < 0.4:
+			return true
+		a = q
+	return false
+
+
+func _shut() -> void:
+	if _held and not _gate.is_empty():
+		Doorway.swing(_gate.door, false)
+	_held = false
 
 
 ## Загон обходят стороной, а не тычутся в жерди. Кому надо внутрь или наружу, перелезает.
@@ -585,12 +702,12 @@ func _at_home() -> Dictionary:
 	var floor_y := home.y - 0.34
 	if me == 1:
 		for f in G.fires.list:
-			if f.kind == "stove" and f.global_position.distance_to(home) < 4.5:
+			if f.kind == "stove" and f.global_position.distance_to(home) < 4.5 and absf(f.global_position.y - home.y) < 1.7:
 				var out := -f.global_basis.z
 				return {"p": Vector3(f.global_position.x, f.global_position.y + 0.02, f.global_position.z) + out * 1.05, "yaw": atan2(out.x, out.z), "do": "work"}
 	for id in G.build.structure.near(home, 4.0):
 		var q: Build.Piece = G.build.parts.get(id)
-		if q == null:
+		if q == null or absf(q.xf.origin.y - home.y) > 1.7:
 			continue
 		if me == 0 and q.item == "chair":
 			var f := q.xf.basis.z
@@ -629,7 +746,11 @@ func _bunk() -> Transform3D:
 		if q == null:
 			continue
 		if q.fix == "bed":
-			beds.append(q)
+			# Кровать своего этажа: у соседей снизу и сверху такая же и на том же месте.
+			if beds.is_empty() or absf(q.xf.origin.y - home.y) < absf(beds[0].xf.origin.y - home.y) - 0.5:
+				beds.assign([q])
+			elif absf(q.xf.origin.y - beds[0].xf.origin.y) < 0.5:
+				beds.append(q)
 		elif q.xf.origin.y > home.y + 0.6:
 			walls += 1
 	var me := 0
@@ -647,7 +768,7 @@ func _bunk() -> Transform3D:
 		var b := beds[0].xf
 		if me == 0:
 			return Transform3D(Basis(Vector3.UP, b.basis.get_euler().y), b.origin + Vector3(0, beds[0].size.y * 0.5, 0))
-		return Transform3D(Basis(Vector3.UP, b.basis.get_euler().y), Vector3(b.origin.x, home.y - 0.32, b.origin.z) + b.basis.x.normalized() * 1.0 * me)
+		return Transform3D(Basis(Vector3.UP, b.basis.get_euler().y), Vector3(b.origin.x, b.origin.y - beds[0].size.y * 0.5, b.origin.z) + b.basis.x.normalized() * 1.0 * me)
 	return Transform3D(Basis(Vector3.UP, float(seed_v % 6)), home + Vector3(0.7 * me, -0.3, 0))
 
 
