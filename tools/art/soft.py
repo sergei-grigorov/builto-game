@@ -147,7 +147,7 @@ class Body:
         p, r = cubic(pts, rad, fine)
         e0, e1 = p[0] - p[1], p[-1] - p[-2]
         e0, e1 = e0 / np.linalg.norm(e0), e1 / np.linalg.norm(e1)
-        cap = {0: [], 1: [0.72], 2: [0.5, 0.87]}
+        cap = {0: [], 1: [0.72], 2: [0.5, 0.87], 3: [0.383, 0.707, 0.924], 4: [0.309, 0.588, 0.809, 0.951]}
         P = [p[0] + e0 * r[0]] + [p[0] + e0 * r[0] * math.sqrt(1 - k * k) for k in cap[ends[0]]] + list(p) + [p[-1] + e1 * r[-1] * math.sqrt(1 - k * k) for k in cap[ends[1]][::-1]] + [p[-1] + e1 * r[-1]]
         Q = [0.0] + [r[0] * k for k in cap[ends[0]]] + list(r) + [r[-1] * k for k in cap[ends[1]][::-1]] + [0.0]
         P = np.array(P)

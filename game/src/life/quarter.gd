@@ -175,12 +175,12 @@ static func _stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 		_arrays[m] = m.surface_get_arrays(0)
 	var a: Array = _arrays[m]
 	var place := Transform3D(t.basis * Basis.from_scale(s * Vector3(1.01, 1.01, 1.0)), t.origin)
-	var sides: Array[int] = [54 if off > 0.0 else 24]  # с какой вершины грань в сетке, см. G._pillow: торцы по 6, верх и низ, лица по 30
+	var sides: Array[int] = [78 if off > 0.0 else 24]  # с какой вершины грань в сетке, см. G._pillow: торцы по 6, верх и низ, лица по 54
 	for e in 2:
 		if int(joints.get((t.origin + t.basis.x * (e - 0.5) * s.x).snapped(Vector3.ONE * 0.12), 0)) < 2:
 			sides.append(e * 6)
 	for from in sides:
-		for i in range(from, from + (6 if from < 24 else 30)):
+		for i in range(from, from + (6 if from < 24 else 54)):
 			v.append(place * (a[Mesh.ARRAY_VERTEX][i] as Vector3))
 			n.append((place.basis * (a[Mesh.ARRAY_NORMAL][i] as Vector3)).normalized())
 			c.append((a[Mesh.ARRAY_COLOR][i] as Color) * tint)

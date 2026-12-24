@@ -105,39 +105,27 @@ class Man(Body):
             self.ball([x + s * 0.012, 0.070, -0.050], [0.084, 0.070, 0.138], boots, 0, b, 5 if self.far else 16, 3 if self.far else 10, R)
 
     def arms(self, col, kind, cuff, ribs=0, bare=False):
-        """Руки висят чуть согнутыми, ладонь внутрь - в ней держат инструмент."""
+        """Руки висят чуть согнутыми: инструмент проходит сквозь круглый конец."""
         for s, q in SIDES:
             b = "arm" + q
             a, k, e = np.array([s * 0.146, HIP + 0.352, 0]), np.array([s * 0.246, HIP + 0.170, 0.012]), np.array([s * 0.268, HIP - 0.012, -0.030])
             t = (e - k) / np.linalg.norm(e - k)
             if self.far:
                 self.tube([a, k, e], [0.086, 0.072, 0.064], col, kind, b, 4, ends=(0, 0))
-                self.ball(e + t * 0.05, [0.050, 0.064, 0.042], SKIN, 8, b, 4, 2)
+                self.ball(e + t * 0.06, [0.058, 0.074, 0.058], SKIN, 8, b, 5, 3)
                 continue
             if bare:
-                self.tube([k + (a - k) * 0.2, (k + e) / 2, e], [0.052, 0.054, 0.042], SKIN, 8, b, 12, fine=2, ends=(0, 0))
+                self.tube([k + (a - k) * 0.2, (k + e) / 2, e], [0.056, 0.058, 0.057], SKIN, 8, b, 14, fine=2, ends=(0, 0))
                 self.tube([a, (a + k) / 2, k + (a - k) * 0.12], [0.082, 0.078, 0.072], col, kind, b, 14, fine=1, ribs=ribs, ends=(2, 1))
                 self.tube([k + (a - k) * 0.16, k + (a - k) * 0.04], [0.079, 0.079], [0.93] * 3, kind, b, 14, ends=(1, 1))
             else:
                 self.tube([a, a + (k - a) * 0.55, k, (k + e) / 2, e], [0.084, 0.078, 0.068, 0.066, 0.063], col, kind, b, 14, fine=1, ribs=ribs, ends=(2, 0))
                 self.tube([e - t * 0.018, e + t * 0.010], [0.074, 0.073], cuff if cuff is not None else [0.86] * 3, kind if cuff is None else 0, b, 14, ends=(1, 1))
-            self.hand(e, t, s, b)
+            self.hand(e, t, b)
 
-    def hand(self, e, t, s, b, grip=0.55):
-        p = np.array([-s, 0, -0.25])
-        p -= t * (p @ t)
-        p /= np.linalg.norm(p)
-        x = np.cross(t, p)
-        h = e + t * 0.058
-        R = np.stack([x, t, p], 1)
-        # Ладонь-подушка, четыре гладкие сосиски и большой палец отдельно.
-        self.ball(h + t * 0.008, [0.052, 0.054, 0.036], SKIN, 8, b, 14, 9, R)
-        for i in range(4):
-            o = h + x * (i - 1.5) * 0.0262 + t * (0.038 - abs(i - 1.4) * 0.004)
-            d1, d2 = t * math.cos(grip) + p * math.sin(grip), t * math.cos(grip * 2.6) + p * math.sin(grip * 2.6)
-            self.tube([o - t * 0.012, o + d1 * 0.022, o + d1 * 0.026 + d2 * 0.022], [0.0165, 0.0165, 0.0155], SKIN, 8, b, 7, fine=1, ends=(0, 2))
-        th = x if x[2] < 0 else -x
-        self.tube([h + th * 0.030, h + th * 0.055 + t * 0.018 + p * 0.010, h + th * 0.057 + t * 0.042 + p * 0.026], [0.0195, 0.0190, 0.0175], SKIN, 8, b, 7, fine=1, ends=(0, 2))
+    def hand(self, e, t, b):
+        """Рука - колбаска: без ладони и пальцев, конец круглый и тупой."""
+        self.tube([e - t * 0.004, e + t * 0.040, e + t * 0.078], [0.058, 0.061, 0.060], SKIN, 8, b, 14, ends=(0, 3))
 
     def head(self, woman, beard, stache, mood=0.5, hair=True, iris=IRIS[0], openm=False, stubble=False):
         c, far = HEAD, self.far
@@ -519,7 +507,7 @@ def rigs():
 
 
 def player_arm(side):
-    """Рука от первого лица: рукав с рубчиком, манжета и кулак. Ноль - место, где в нём зажато древко; само древко идёт вдоль y."""
+    """Рука от первого лица: рукав с рубчиком, манжета и круглый конец без пальцев. Ноль - место, где сквозь него проходит древко; само древко идёт вдоль y."""
     f = Man()
     d = np.array([-0.62, -0.62, 0.40 * side])
     d /= np.linalg.norm(d)
@@ -528,24 +516,10 @@ def player_arm(side):
     # В осях старой модели (x - вперёд) сустав смотрел так; переводим в оси игры.
     g = lambda p: np.array([p[2], p[1], -p[0]])
     d = g(d)
-    # Кулак: пальцы лежат вокруг древка столбиком, большой палец накрывает их сверху.
-    up = np.array([0, 1.0, 0])
-    fw = -(d - up * (d @ up))
-    fw /= np.linalg.norm(fw)
-    rt = np.cross(fw, up) * -side  # к середине экрана
-    M = np.stack([np.cross(up, fw), up, fw], 1)
-    f.ball(d * 0.050 - rt * 0.010 + up * 0.002, [0.058, 0.078, 0.052], SKIN, 8, "handR", 22, 14, M)
-    for i in range(4):
-        # Гладкая сосиска дугой вокруг древка: от ладони вперёд, к середине экрана и назад, круглым кончиком к ладони.
-        y = 0.0555 - i * 0.0370
-        k = [0.96, 1.0, 1.0, 0.92][i]
-        arc = [up * y + (-rt * math.cos(q) + fw * math.sin(q)) * 0.0415 for q in np.radians([-15, 25, 65, 105, 145, 180])]
-        f.tube(arc, [0.0215 * k] * 6, SKIN, 8, "handR", 14, fine=2, ends=(1, 2))
-    f.tube([-fw * 0.034 + rt * 0.018 + up * 0.030, -fw * 0.006 + rt * 0.050 + up * 0.068, fw * 0.030 + rt * 0.038 + up * 0.084], [0.0265, 0.0255, 0.0235], SKIN, 8, "handR", 14, fine=3, ends=(1, 2))
-    f.tube([up * -0.058, up * 0.060], [0.026, 0.026], SKIN, 8, "handR", 10, ends=(1, 1))  # пустой кулак сомкнут, без дырки
-    f.tube([d * 0.05, d * 0.11, d * 0.18, d * 0.30], [0.046, 0.041, 0.042, 0.048], SKIN, 8, "handR", 20, fine=1, ends=(1, 0))
-    f.tube([d * 0.262, d * 0.274, d * 0.300], [0.068, 0.072, 0.070], [0.88] * 3, 6, "handR", 24, ribs=16, ends=(2, 2))
-    f.tube([d * 0.29, d * 0.42, d * 0.62, d * 0.85, d * 1.24], [0.061, 0.064, 0.068, 0.074, 0.082], WHITE, 6, "handR", 24, fine=0, ribs=16, ends=(0, 1))
+    # Колбаска без пальцев: ровная, с тупым круглым концом чуть дальше древка.
+    f.tube([d * 0.016, d * 0.075, d * 0.15, d * 0.30], [0.066, 0.067, 0.064, 0.062], SKIN, 8, "handR", 28, fine=1, ends=(4, 0))
+    f.tube([d * 0.262, d * 0.274, d * 0.300], [0.075, 0.079, 0.077], [0.88] * 3, 6, "handR", 24, ribs=16, ends=(2, 2))
+    f.tube([d * 0.29, d * 0.42, d * 0.62, d * 0.85, d * 1.24], [0.069, 0.070, 0.072, 0.076, 0.084], WHITE, 6, "handR", 24, fine=0, ribs=16, ends=(0, 1))
     V, N, C, K, F, _, _ = f.build(0.10, 0.8)
     m = Mesh(1)
     m.dim = {6: 0.42, 8: 0.42}  # тень та же, что у тел

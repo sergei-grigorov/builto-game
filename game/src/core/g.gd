@@ -72,7 +72,7 @@ static func load_art() -> void:
 const PILLOW: Dictionary = {"p_block": [Vector3(0.9, 0.36, 0.34), 0.085], "p_adobe": [Vector3(1.1, 0.40, 0.36), 0.095], "p_brick": [Vector3(0.62, 0.24, 0.24), 0.055], "p_brick2": [Vector3(0.62, 0.24, 0.24), 0.055]}
 
 
-## Камень кладки в 28 граней: сама форма - брусок, а пухлым его делают наклон нормалей к рёбрам и тень в швах.
+## Камень кладки в 44 грани: лицо выпуклое, края уходят вглубь к шву, поэтому стена бугристая и сбоку, а не только по рисунку.
 ## Торцы закрыты соседями, поэтому валик по краю есть только с лица и изнутри.
 static func _pillow(m: Mesh, size: Vector3, r: float) -> ArrayMesh:
 	var a := m.surface_get_arrays(0)
@@ -82,6 +82,9 @@ static func _pillow(m: Mesh, size: Vector3, r: float) -> ArrayMesh:
 	for q in c:
 		sum += Vector3(q.r, q.g, q.b)
 	sum /= c.size()
+	# Лицо - три кольца от шва к середине: [доля скругления вбок, вглубь, наклон нормали, тон].
+	var rings := [[0.0, 0.80, 1.05, 0.62], [0.36, 0.20, 0.62, 0.90], [1.0, 0.0, 0.10, 1.03]]
+	var sunk := 0.504 - r * 0.80 / size.z
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for axis in 3:
@@ -90,20 +93,29 @@ static func _pillow(m: Mesh, size: Vector3, r: float) -> ArrayMesh:
 		for e: float in [-1.0, 1.0]:
 			var n := Vector3.ZERO
 			n[axis] = e
-			var ring: Array = []  # сначала рёбра, потом ровная середина
-			for k in 8:
+			var ring: Array = []
+			for k in 12 if axis == 2 else 4:
 				var su: float = [-1.0, 1.0, 1.0, -1.0][k % 4]
 				var sw: float = [-1.0, -1.0, 1.0, 1.0][k % 4]
+				var q: Array = rings[k / 4]
 				var p := n * 0.504
 				var nn := n
-				p[u] = su * (0.504 if k < 4 else 0.5 - r / size[u])
-				p[w] = sw * (0.504 if k < 4 else 0.5 - r / size[w])
-				if k < 4:
-					nn[u] = su * 0.75
-					nn[w] = sw * 0.75
-				var tone := sum * (0.60 if k < 4 and axis == 2 else 0.88 if axis == 0 else 1.02)
+				var tone := sum * (float(q[3]) if axis == 2 else 0.80)
+				p[u] = su * (0.504 - float(q[0]) * r / size[u])
+				p[w] = sw * (0.504 - float(q[0]) * r / size[w])
+				if axis == 2:
+					p.z = e * (0.504 - float(q[1]) * r / size.z)
+					nn[u] = su * float(q[2])
+					nn[w] = sw * float(q[2])
+				else:
+					p.z = signf(p.z) * sunk
 				ring.append([p, (nn / size).normalized(), Color(tone.x, tone.y, tone.z)])
-			var idx := [0, 1, 2, 0, 2, 3] if axis != 2 else [4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
+			var idx: Array = [0, 1, 2, 0, 2, 3]
+			if axis == 2:
+				idx = [8, 9, 10, 8, 10, 11]
+				for o in [0, 4]:
+					for k in 4:
+						idx.append_array([o + k, o + (k + 1) % 4, o + 4 + (k + 1) % 4, o + k, o + 4 + (k + 1) % 4, o + 4 + k])
 			if e > 0.0:
 				idx.reverse()
 			for i: int in idx:
@@ -395,6 +407,8 @@ static func mat(name: String) -> ShaderMaterial:
 		match name:
 			"multi:built":
 				m.set_shader_parameter("roofed", 1.0)
+			"terrain:rock":
+				m.set_shader_parameter("fine", 1.0)
 			"solid:liq":
 				m.set_shader_parameter("plain", 1.0)
 			"solid:skin":
