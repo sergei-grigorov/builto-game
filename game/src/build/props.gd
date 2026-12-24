@@ -110,14 +110,37 @@ static func _pallet(s: Shaped.Soup) -> void:
 
 static func _bale(s: Shaped.Soup) -> void:
 	var c := Color(0.82, 0.71, 0.51)
-	var y := Vector3(0, 0.29, 0)
-	var z := Vector3(0, 0, 0.29)
-	Shaped._beam(s, PackedVector3Array([Vector3(-0.44, 0, 0), Vector3(-0.32, 0, 0), Vector3(0.32, 0, 0), Vector3(0.44, 0, 0)]), [z * 0.78, z, z, z * 0.78], [y * 0.78, y, y, y * 0.78], c, 0.0)
-	for x: float in [-0.22, 0.22]:
-		var p := [Vector3(x, 0.30, -0.30), Vector3(x, 0.30, 0.30), Vector3(x, -0.30, 0.30), Vector3(x, -0.30, -0.30)]
-		for i in 4:
-			bar(s, p[i], p[(i + 1) % 4], 0.02, 0.02, Shaped.ROPE)
-	bar(s, Vector3(-0.45, 0.30, 0), Vector3(0.45, 0.30, 0), 0.02, 0.02, Shaped.ROPE)
+	# Тугой тюк: под верёвками ткань втянута, между ними пухнет.
+	var p := PackedVector3Array()
+	var y := []
+	var z := []
+	for q: Array in [[-0.44, 0.60], [-0.40, 0.84], [-0.31, 0.97], [-0.21, 0.90], [-0.10, 1.01], [0.0, 1.04], [0.10, 1.01], [0.21, 0.90], [0.31, 0.97], [0.40, 0.84], [0.44, 0.60]]:
+		p.append(Vector3(q[0], 0, 0))
+		y.append(Vector3(0, 0.30 * q[1], 0))
+		z.append(Vector3(0, 0, 0.30 * q[1]))
+	Shaped.tube(s, p, z, y, c, 22.0, 12, 0.62, 0.5)
+	for x: float in [-0.21, 0.21]:
+		var r := PackedVector3Array()
+		for i in 13:
+			var a := TAU * i / 12.0 + PI * 0.25
+			var k := 0.292 / pow(pow(absf(cos(a)), 3.4) + pow(absf(sin(a)), 3.4), 1.0 / 3.4)
+			r.append(Vector3(x, sin(a) * k, cos(a) * k))
+		cord(s, r, 0.024, Shaped.ROPE)
+	cord(s, PackedVector3Array([Vector3(-0.44, 0.20, 0), Vector3(-0.38, 0.27, 0), Vector3(-0.21, 0.295, 0), Vector3(0, 0.325, 0), Vector3(0.21, 0.295, 0), Vector3(0.38, 0.27, 0), Vector3(0.44, 0.20, 0)]), 0.024, Shaped.ROPE)
+	Shaped.ball(s, Vector3(0.21, 0.315, 0), Vector3(0.05, 0, 0), Vector3(0, 0.036, 0), Vector3(0, 0, 0.045), Shaped.ROPE, 0.0, 8)
+
+
+## Круглая верёвка (или гнутый прут) по точкам.
+static func cord(s: Shaped.Soup, p: PackedVector3Array, r: float, col: Color, kind := 0.0, thin := 1.0) -> void:
+	var a := []
+	var b := []
+	for i in p.size():
+		var t := (p[mini(i + 1, p.size() - 1)] - p[maxi(i - 1, 0)]).normalized()
+		var n := t.cross(Vector3.RIGHT if absf(t.x) < 0.8 else Vector3.BACK).normalized()
+		var k := r * lerpf(1.0, thin, maxf(0.0, float(i) / (p.size() - 1) * 2.0 - 1.0))
+		a.append(n * k)
+		b.append(t.cross(n) * k)
+	Shaped.tube(s, p, a, b, col, kind, 7, 1.0, 0.6)
 
 
 ## Блок: две щёчки, между ними колесо. Подвешен за верх.
@@ -129,13 +152,17 @@ static func _pulley(s: Shaped.Soup) -> void:
 
 
 static func _hook(s: Shaped.Soup) -> void:
-	var p := PackedVector3Array([Vector3(0, 0.17, 0), Vector3(0, 0.02, 0)])
-	for i in 6:
-		var a := PI * 0.5 - i * 0.80
-		p.append(Vector3(0.0 + cos(a) * 0.075, -0.075 + sin(a) * 0.085, 0))
-	for i in p.size() - 1:
-		var w := 0.026 if i < 5 else 0.018
-		bar(s, p[i], p[i + 1], w, w, IRON * (1.0 if i % 2 else 1.12))
+	# Гак - одна толстая гнутая колбаска: сверху ушко, к острию тоньше.
+	var ring := PackedVector3Array()
+	for i in 9:
+		var a := -PI * 0.5 + TAU * i / 8.0
+		ring.append(Vector3(cos(a) * 0.038, 0.128 + sin(a) * 0.038, 0))
+	cord(s, ring, 0.017, IRON * 1.1, 16.0)
+	var p := PackedVector3Array([Vector3(0, 0.088, 0), Vector3(0, 0.03, 0)])
+	for i in 9:
+		var a := PI * 0.5 - i * 0.50
+		p.append(Vector3(cos(a) * 0.068, -0.075 + sin(a) * 0.075, 0))
+	cord(s, p, 0.025, IRON * 1.12, 16.0, 0.55)
 
 
 ## Свёрнутая сетка люка: моток каната на раме.

@@ -56,8 +56,8 @@ static func legwear(s: int, lady: bool) -> Color:
 	return Color(list[(s / 13) % list.size()])
 
 
-static func mane(s: int, v: Dictionary) -> Color:
-	return Color(HAIR[(s / 17) % (2 if (Folk.STYLE[v.style].skin as Color).r < 0.85 else HAIR.size())])
+static func mane(s: int, v: Dictionary, young := false) -> Color:
+	return Color(HAIR[(s / 17) % (2 if (Folk.STYLE[v.style].skin as Color).r < 0.85 else HAIR.size() - int(young))])  # седых детей не бывает
 
 
 ## Имя жителя номер i, когда самого человека ещё нет.
@@ -71,7 +71,7 @@ func setup(v: Dictionary, i: int) -> void:
 	village = v
 	index = i
 	seed_v = hash([v.id, i])
-	woman = seed_v % 2 == 0
+	woman = seed_v % 2 == 0 and wear == ""
 	var names: Array = Folk.NAMES_F if woman else Folk.NAMES_M
 	pname = names[(seed_v / 7) % names.size()]
 	collision_layer = G.LAYER_BODY
@@ -154,6 +154,7 @@ func make_kid(k: float) -> void:
 	role = "child"
 	scale *= lerpf(0.50, 0.85, k)
 	_sk.become("girl" if woman else "boy")
+	_sk.mi.set_instance_shader_parameter("hair", mane(seed_v, village, true))
 	if woman:
 		_sk.mi.set_instance_shader_parameter("shirt", top(seed_v, "woman0", []))
 

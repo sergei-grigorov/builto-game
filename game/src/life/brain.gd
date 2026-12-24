@@ -45,7 +45,7 @@ static func _wear(b: Brain) -> String:
 	var ship: Variant = b.get("ship")
 	if ship is Vehicle:
 		return "captain" if b.get("helm") == true and (ship as Vehicle)._len > 9.0 else "sailor"
-	return ""
+	return "sailor" if b is Dockside.Oarsman or b is Skiff.Boatman else ""
 
 
 ## Поставить жителя на землю в этом месте.

@@ -538,9 +538,12 @@ func _lay(plan: String, at: Transform3D, fn: Callable) -> void:
 	_laying = q
 	G.job(func() -> void:
 		var later := v.assemble(Shipwright.parts(plan, 3), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
+		var pics := Shaped.prepare(v)
 		(func() -> void:
 			if not is_same(_laying, q):
 				v.free()  # пока строили, мир уже другой
+				return
+			Shaped._baked.merge(pics, true)
 			q.later = later).call_deferred(), true)
 
 
@@ -556,6 +559,20 @@ func _build() -> void:
 		v._shape((q.later as Array).pop_back())
 		if Time.get_ticks_usec() - u > 1500:
 			return
+	# Физика лепит выпуклые формы, когда тело входит в мир: у брига их девятьсот, и кадр вставал. Лепим загодя горстями на пустом теле.
+	if not q.has("raw"):
+		q.raw = v.solids()
+	if not (q.raw as Array).is_empty():
+		var b := StaticBody3D.new()
+		b.collision_layer = 0
+		b.collision_mask = 0
+		b.position = v.position + Vector3(0, 300, 0)
+		var w := b.create_shape_owner(b)
+		for i in mini(20, (q.raw as Array).size()):
+			b.shape_owner_add_shape(w, (q.raw as Array).pop_back())
+		G.game.add_child(b)
+		b.queue_free()
+		return
 	_laying = {}
 	v.lost = false
 	G.game.vehicles.add_child(v)

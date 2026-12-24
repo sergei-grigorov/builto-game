@@ -26,6 +26,7 @@ var _owner: Dictionary = {}  # владелец формы -> деталь
 var _mm: Dictionary = {}
 var _hewn: Dictionary = {}
 var _forms: Dictionary = {}
+var _look := 0.0
 var bilge := Bilge.new()
 var _dirty := true
 var _hull_dirty := true
@@ -393,6 +394,16 @@ func _join(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> Bu
 	_dirty = true
 	_hull_dirty = true
 	return p
+
+
+## Все выпуклые формы судна.
+func solids() -> Array[Shape3D]:
+	var out: Array[Shape3D] = []
+	for o in get_shape_owners():
+		for i in shape_owner_get_shape_count(o):
+			if shape_owner_get_shape(o, i) is ConvexPolygonShape3D:
+				out.append(shape_owner_get_shape(o, i))
+	return out
 
 
 ## Собрать судно в рабочем потоке, пока его нет в мире: детали, формы и обмер трюма. list - Shipwright.parts, turn - из осей киля
@@ -820,6 +831,12 @@ func _process(dt: float) -> void:
 		_dirty = false
 		_redraw()
 	bilge.show(self, dt)
+	_look -= dt
+	if _look < 0.0 and not _forms.is_empty():
+		_look = 0.25
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			Shaped.focus(_forms, global_transform.affine_inverse() * cam.global_position)
 	if _fin:
 		_fin.visible = _rudder != null
 		if _rudder:

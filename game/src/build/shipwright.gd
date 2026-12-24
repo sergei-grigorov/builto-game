@@ -229,15 +229,17 @@ static func parts(name: String, stage := 3) -> Array:
 
 ## Лодки и малые суда: борт из тёплого дерева, под планширем цветной пояс и светлая кромка.
 static func _small(out: Array, s: Yard.Ship) -> void:
-	var top := 0
+	var crown := {}  # верхний ряд на каждом пролёте: борт к носу и корме выше
 	for p: Build.Piece in out:
-		if p.data.get("form", "") == "skin" and int(p.data.side) != 0 and int(p.data.row) < 1000:
-			top = maxi(top, int(p.data.row))
+		if p.data.get("form", "") == "skin" and int(p.data.row) < 1000:
+			var key := roundi(p.xf.origin.x * 0.7) if int(p.data.side) != 0 else 9999
+			crown[key] = maxi(int(crown.get(key, 0)), int(p.data.row))
 	var big := s.len() > 9.0
 	for p: Build.Piece in out:
 		match str(p.data.get("form", "")):
 			"skin":
 				var row := int(p.data.row)
+				var top := int(crown.get(roundi(p.xf.origin.x * 0.7) if int(p.data.side) != 0 else 9999, row))
 				p.data.paint = "f1e3c6" if row == top and big else "4f8f8a" if row >= top - (2 if big else 0) else "a9693a"
 				p.data.lining = "c98a4b"
 			"cap", "keel", "rudder":
@@ -258,7 +260,7 @@ static func _crest(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 		var h := tall * (1.0 - q * q)
 		e.append_array([snappedf(-0.2 * h, 0.001), snappedf(h, 0.001), snappedf(q * w, 0.001)])
 	var at := Vector3(float(st.x) + Shaped.fore(st, y) - 0.22, y + Shaped.KEEL.x * 0.5 + 0.12, 0)
-	out.append(_piece("plank", Transform3D(Basis.IDENTITY, at), Vector3(0.3, tall + 0.4, w * 2.0), {"form": "cap", "keel": s.rid, "side": 0, "row": -1, "crest": true, "e": e, "n": 2}))
+	out.append(_piece("plank", Transform3D(Basis.IDENTITY, at), Vector3(0.3, tall + 0.4, w * 2.0), {"form": "cap", "keel": s.rid, "side": 0, "row": -1, "crest": true, "e": e, "n": 2, "paint": str((DRESS.get(c.get("name", ""), DRESS[""]) as Dictionary).poop)}))
 
 
 ## Гребная шлюпка: банки, уключины, вёсла, решётка в носу и руль с румпелем. Штурвала нет.
@@ -466,6 +468,14 @@ const DRESS: Dictionary = {
 }
 
 
+## Приподнятая часть (ют, бак): борт там кончается у палубы, под ней каюты.
+static func _roofed(s: Yard.Ship, c: Dictionary, x: float) -> bool:
+	for z: Array in c.get("zones", []):
+		if x < float(z[0]) * s.len():
+			return z[2]
+	return false
+
+
 static func _colors(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 	var set: Dictionary = DRESS.get(c.get("name", ""), DRESS[""])
 	var belts: Array = s.keel.data.belts
@@ -514,7 +524,7 @@ static func _colors(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 				p.data.paint = paint
 				if row < 1000:
 					# Изнутри: у фальшборта красный, в трюме и каютах тёплое дерево.
-					p.data.lining = set["in"] if row >= side_top - 4 and not back else "c98a4b"
+					p.data.lining = set["in"] if row >= side_top - 4 and not back and not _roofed(s, c, p.xf.origin.x) else "c98a4b"
 			"port":
 				p.data.paints = {"lid": set.lid, "frame": set.belt}
 			"cap":

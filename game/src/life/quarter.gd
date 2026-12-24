@@ -17,6 +17,7 @@ const STONE: Array = [[6.4, 2, 0, false], [7.2, 2, 1, true], [6.4, 3, 2, false],
 var towns := {}  # деревня -> Town
 var _t := 0.0
 var _eye := Vector3.INF
+const DULL := 0.3  # дробь у вида материала: большая плоскость издали почти не блестит
 static var _arrays := {}
 static var _mean := {}
 static var _mesh := {}  # вид -> [подробная, простая, окна]
@@ -34,6 +35,7 @@ class Town:
 	var baked := -1  # сколько видов домов было готово, когда рисовали неполный город
 	var aged := -9.0  # когда ветшание смотрели в последний раз, см. Ruins
 	var stony := 0
+	var ward: Dictionary = {}  # дом рядом, который ещё модель, -> короб, сквозь который не пройти
 	var drop: Array = []  # детали свёрнутых домов, которые ещё не убрали
 	var rim := {}  # участки построек, которые занимает порт
 	var far := {}  # участок -> {node, n}: порт издалека одной сеткой
@@ -180,7 +182,7 @@ static func _walls(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 		var f := Basis(Vector3.UP, PI * 0.5 * s)
 		var wide := w if s % 2 == 0 else d
 		for i in cuts.size() - 1:
-			_quad(v, n, c, uv, Transform3D(f, f.z * (d if s % 2 == 0 else w) * 0.5 + Vector3(0, (cuts[i] + cuts[i + 1]) * 0.5, 0)), wide, cuts[i + 1] - cuts[i], col, 19.0 if s % 2 == 1 and kind == 12.0 else kind)
+			_quad(v, n, c, uv, Transform3D(f, f.z * (d if s % 2 == 0 else w) * 0.5 + Vector3(0, (cuts[i] + cuts[i + 1]) * 0.5, 0)), wide, cuts[i + 1] - cuts[i], col, (19.0 if s % 2 == 1 and kind == 12.0 else kind) + DULL)
 
 
 ## Сруб издали: венец - выпуклая полоса из трёх граней со светлыми торцами по углам, фронтоны - такими же полосами.
@@ -234,10 +236,14 @@ static func shell(key: String, list: Array) -> ArrayMesh:
 			_add(v, n, c, uv, m, (q[1] as Transform3D) * Transform3D(Basis.from_scale(q[2]), Vector3.ZERO), (q[1] as Transform3D).basis, _dye(q[3].paint, m, q[0]) if q[3].has("paint") else Color.WHITE)
 		elif q[0] in ["window", "door"]:
 			_pane(v, n, c, uv, q, true)
+		elif (q[3] as Dictionary).has("frame"):
+			# Фахверк издали: одна грань наружу.
+			var k: int = q[3].frame
+			_quad(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, 0.0 if k > 0 else PI), Vector3(0, 0, k * 0.07)), (q[2] as Vector3).x, (q[2] as Vector3).y, Color(str(q[3].paint)), 0.0)
 	if key[0] == "s":
 		var p: Array = STONE[int(key.right(1))]
 		var w: float = p[0]
-		_walls(v, n, c, uv, 0.0, 2.8, w - 0.05, DEPTH - 0.05, Color("c2b9ab"), 28.0)
+		_walls(v, n, c, uv, 0.0, 2.8, w - 0.05, DEPTH - 0.05, Color("dcd4c8"), 28.0)
 		var h := 2.8 * (int(p[1]) - 1)
 		var wall := Color(Port.FACADE[p[2]])
 		_walls(v, n, c, uv, 2.8, 2.8 + h, w - 0.05, DEPTH - 0.05, wall, 30.0)
@@ -329,7 +335,7 @@ static func _roof_ends(v: PackedVector3Array, n: PackedVector3Array, c: PackedCo
 			v.append(p)
 			n.append(Vector3(0, 0, s))
 			c.append(col)
-			uv.append(Vector2(kind, 0))
+			uv.append(Vector2(kind + DULL, 0))
 
 
 static func _add(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, m: Mesh, t: Transform3D, turn: Basis, tint: Color) -> void:
@@ -740,6 +746,7 @@ func _look(me: Vector3) -> void:
 				_fold(t, i, true)
 			_clear(t, 1e9)
 			t.node.queue_free()
+			t.ward.clear()
 			towns.erase(id)
 			continue
 		var lots: Array = t.v.get("lots", [])
@@ -762,6 +769,7 @@ func _look(me: Vector3) -> void:
 			if int(l[6]) != 1:
 				continue
 			var q := G.flat(me).distance_to(Vector2(l[0], l[2]))
+			_ward(t, i, l, q, me)
 			if t.real.has(i):
 				if q > AWAY and i != int(t.v.get("cast", -1)):
 					_fold(t, i)
@@ -782,6 +790,33 @@ func _look(me: Vector3) -> void:
 					break
 				_fold(t, far)
 			_open(t, q[1])
+
+
+## Пока дом рядом ещё не разложен на детали, вместо стен стоит простой короб: на бегу сквозь дом не проскочить.
+func _ward(t: Town, i: int, l: Array, q: float, me: Vector3) -> void:
+	var need: bool = q < 30.0 and not (t.real.has(i) and t.real[i].done)
+	if t.ward.has(i) == need:
+		return
+	if not need:
+		(t.ward[i] as Node).queue_free()
+		t.ward.erase(i)
+		return
+	var s := size_of(l[4])
+	var o := xf(l).affine_inverse() * me
+	if absf(o.x) < s.x * 0.5 + 0.5 and absf(o.z) < s.y * 0.5 + 0.5:
+		return  # игрок внутри: запирать его нельзя
+	var h := tall_of(l[4]) * 0.8
+	var b := StaticBody3D.new()
+	b.collision_layer = G.LAYER_WARD
+	b.collision_mask = 0
+	var c := CollisionShape3D.new()
+	var x := BoxShape3D.new()
+	x.size = Vector3(s.x, h, s.y)
+	c.shape = x
+	b.add_child(c)
+	b.transform = xf(l) * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, 0))
+	t.node.add_child(b)
+	t.ward[i] = b
 
 
 ## Разложить дом на детали.
@@ -822,12 +857,14 @@ func _work(t: Town, me: Vector3) -> void:
 			# Какие дома уже вылеплены, те и показываем, а не ждём все.
 			t.baked = _mesh.size()
 			_draw(t, me)
-	_clear(t, 700.0)
-	var until := Time.get_ticks_usec() + 1400
-	# Ближний дом раскладываем первым.
+	# Ближний дом раскладываем первым. У самого дома торопимся, а впрок хватает и миллисекунды на кадр.
 	var order := t.real.keys().filter(func(i: int) -> bool: return not t.real[i].done)
 	if order.size() > 1:
 		order.sort_custom(func(a: int, b: int) -> bool: return _off(t, a, me) < _off(t, b, me))
+	var rush: bool = not order.is_empty() and _off(t, order[0], me) < 420.0
+	if not rush:
+		_clear(t, 500.0)
+	var until := Time.get_ticks_usec() + (2200 if rush else 1000)
 	for i: int in order:
 		var r: Dictionary = t.real[i]
 		while not (r.todo as Array).is_empty():
@@ -835,7 +872,12 @@ func _work(t: Town, me: Vector3) -> void:
 			if Time.get_ticks_usec() > until:
 				return
 		r.done = true
-		t.dirty = true
+	# Модель уходит, только когда детали уже нарисованы: иначе дом мигал бы.
+	for i: int in t.real:
+		var r: Dictionary = t.real[i]
+		if r.done and not r.get("seen", false) and G.build.drawn(r.ids):
+			r.seen = true
+			t.dirty = true
 
 
 ## Поставить одну деталь дома. Всё, что выше пола, земли не касается: участок ровняли по самой высокой точке.
@@ -887,11 +929,13 @@ func _clear(t: Town, us: float) -> void:
 		return
 	var until := Time.get_ticks_usec() + us
 	G.build.lifting = true
+	G.build.stream = true
 	while not t.drop.is_empty() and Time.get_ticks_usec() < until:
 		var id: int = t.drop.pop_back()
 		if G.build.parts.has(id):
 			G.build.remove(id)
 	G.build.lifting = false
+	G.build.stream = false
 
 
 ## Дом теперь сам по себе: детали сохраняются, модель больше не нужна.
@@ -961,7 +1005,7 @@ func _skyline(t: Town) -> void:
 				x += 8.0
 	for k: Vector3i in t.rim:
 		var r: Dictionary = B._regions.get(k, {})
-		var need: bool = not r.is_empty() and not r.live and not (r.ids as Array).is_empty()
+		var need: bool = not r.is_empty() and (not r.live or r.dirty and r.mm.is_empty()) and not (r.ids as Array).is_empty()
 		var q: Dictionary = t.far.get(k, {})
 		if need and _cooking == "" and int(q.get("n", -1)) != (r.ids as Array).size():
 			var at := Vector3(k) * Build.REGION
@@ -1016,7 +1060,7 @@ func _draw(t: Town, me: Vector3) -> void:
 	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
 	for i in lots.size():
 		var l: Array = lots[i]
-		if int(l[6]) != 1 or not _mesh.has(l[4]) or t.real.has(i) and t.real[i].done:
+		if int(l[6]) != 1 or not _mesh.has(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
 			continue
 		var f := xf(l)
 		var fine := G.flat(me).distance_to(Vector2(l[0], l[2])) < reach

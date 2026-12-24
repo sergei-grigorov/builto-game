@@ -20,6 +20,7 @@ class Piece:
 	var hp := 100.0
 	var rk: Vector3i
 	var owner_id := -1
+	var body: StaticBody3D = null  # тело участка, в котором лежит её форма
 	var node: Node3D = null
 	var nailed := false
 	var folk := 0  # чьей деревни
@@ -36,18 +37,21 @@ class Piece:
 var parts: Dictionary = {}  # id -> Piece
 var structure := BuiltoStructure.new()
 var _next := 1
-var _regions: Dictionary = {}  # Vector3i -> {body, ids, mm, dirty, map}
+var _regions: Dictionary = {}  # Vector3i -> {body, bodies, ids, mm, dirty}
 var _shapes: Dictionary = {}
 var _dirty: Dictionary = {}
 var _doom: Dictionary = {}  # id -> секунды до падения
 var _push: Dictionary = {}
 var _tick := 0.0
 var _rtick := 0.0
+var _waking: Array = []  # участки, что встают вдали: [место, номера, сколько уже]
+var _rousing := false
 var _slow: Dictionary = {}  # участок, который перерисовывается порциями
 var _creak := 0.0
 var _under := -1
 var rig := Rig.new()
 var lifting := false  # корпус целиком переходит в судно
+var stream := false  # сворачивается дом квартала: детали уходят потоком
 var _loosed := PackedInt32Array()  # соседи выбитых подпорок
 
 
@@ -179,7 +183,10 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 		return p.id
 	_weigh(p)
 	if r.live:
+		var urgent: bool = r.dirty and not r.get("calm", false)
 		_embody(p, r)
+		if calm and not urgent:
+			_hush(r)
 	if not calm:
 		_dirty[p.id] = true
 	if G.flora and G.player and G.player.active and Flora.low(p):
@@ -187,15 +194,34 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	return p.id
 
 
+## Детали идут потоком (раскрывается или сворачивается дом квартала): участок перерисуем разом, когда поток кончится.
+func _hush(r: Dictionary) -> void:
+	r.dirty = true
+	r.calm = true
+	r.hot = Engine.get_process_frames()
+
+
+## Все ли эти детали уже видны.
+func drawn(ids: Array) -> bool:
+	var seen := {}
+	for id: int in ids:
+		if parts.has(id):
+			seen[(parts[id] as Piece).rk] = true
+	for k: Vector3i in seen:
+		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k):
+			return false
+	return true
+
+
 ## Нарисованы ли сейчас постройки в этом месте.
 func shown(p: Vector3) -> bool:
 	var r: Variant = _regions.get(region_of(p))
-	return r != null and r.live
+	return r != null and r.live and not (r.dirty and r.mm.is_empty())
 
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"ids": [], "live": false, "body": null, "map": {}, "mm": {}, "dirty": false, "lod": 0}
+		_regions[k] = {"ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "dirty": false, "lod": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -210,22 +236,70 @@ func _wake_region(k: Vector3i) -> void:
 	if r.live:
 		return
 	r.live = true
+	r.body = _slab(r, k)
+	if _region_dist(k) > 2.5 * REGION and r.ids.size() > 40 and G.player.active:
+		# Далеко, спешить некуда: встаёт по частям, см. _rouse.
+		_waking.append([k, (r.ids as Array).duplicate(), 0])
+		_hush(r)
+	else:
+		for id: int in r.ids:
+			_embody(parts[id], r)
+	for b: StaticBody3D in r.bodies:
+		if not b.is_inside_tree():
+			add_child(b)  # со всеми формами сразу: по одной тело пересчитывалось бы на каждой
+
+
+const SLAB := 48  # форм в одном теле: физика при каждой новой форме пересчитывает тело целиком
+
+
+## Новое тело участка. Их несколько: одно большое пришлось бы пересобирать на каждой детали.
+func _slab(r: Dictionary, k: Vector3i) -> StaticBody3D:
 	var b := StaticBody3D.new()
 	b.collision_layer = G.LAYER_BUILD
 	b.collision_mask = 0
 	b.set_meta("region", k)
-	r.body = b
-	for id: int in r.ids:
-		_embody(parts[id], r)
-	add_child(b)  # со всеми формами сразу: по одной тело пересчитывалось бы сотни раз
+	b.set_meta("map", {})
+	(r.bodies as Array).append(b)
+	return b
+
+
+## Просыпающиеся вдали участки: понемногу за кадр.
+func _rouse(until: int) -> void:
+	while not _waking.is_empty() and Time.get_ticks_usec() < until:
+		var q: Array = _waking[0]
+		var r: Dictionary = _regions.get(q[0], {})
+		if r.is_empty() or not r.live or int(q[2]) >= (q[1] as Array).size():
+			_waking.pop_front()
+			continue
+		var n := 0
+		var from: int = r.bodies.size()
+		_rousing = true
+		_slab(r, q[0])
+		while n < SLAB and int(q[2]) < (q[1] as Array).size():
+			var p: Piece = parts.get(q[1][q[2]])
+			q[2] = int(q[2]) + 1
+			if p and p.owner_id < 0 and p.node == null and p.rk == q[0]:
+				_embody(p, r)
+				n += 1
+			if n % 8 == 7 and Time.get_ticks_usec() > until:
+				break
+		_rousing = false
+		for i in range(from, r.bodies.size()):
+			if not (r.bodies[i] as Node).is_inside_tree():
+				add_child(r.bodies[i])
+		_hush(r)
 
 
 func _sleep_region(k: Vector3i) -> void:
 	var r: Dictionary = _regions[k]
 	r.live = false
-	r.body.queue_free()
+	for b: Node in r.bodies:
+		if b.is_inside_tree():
+			b.queue_free()
+		else:
+			b.free()
+	r.bodies.clear()
 	r.body = null
-	r.map.clear()
 	for m: String in r.mm:
 		r.mm[m].queue_free()
 	r.mm.clear()
@@ -234,6 +308,7 @@ func _sleep_region(k: Vector3i) -> void:
 	for id: int in r.ids:
 		var p: Piece = parts[id]
 		p.owner_id = -1
+		p.body = null
 		if p.node:
 			p.node.queue_free()
 			p.node = null
@@ -264,12 +339,17 @@ func _embody(p: Piece, r: Dictionary) -> void:
 		add_child(p.node)
 		(p.node as Fitted).setup(p)
 		return
-	var b: StaticBody3D = r.body
+	var b: StaticBody3D = r.bodies[-1]
+	if (b.get_meta("map") as Dictionary).size() >= SLAB:
+		b = _slab(r, p.rk)
+		if (r.body as Node).is_inside_tree() and not _rousing:
+			add_child(b)
+	p.body = b
 	p.owner_id = b.create_shape_owner(b)
+	b.shape_owner_set_transform(p.owner_id, p.xf)
 	for s in solids(p):
 		b.shape_owner_add_shape(p.owner_id, s)
-	b.shape_owner_set_transform(p.owner_id, p.xf)
-	r.map[p.owner_id] = p.id
+	b.get_meta("map")[p.owner_id] = p.id
 	r.dirty = true
 	r.calm = false
 	if p.data.get("form", "") == "mech":
@@ -543,7 +623,7 @@ func piece_at(body: Object, shape: int) -> Piece:
 		var r: Dictionary = _regions.get((body as Node).get_meta("region"), {})
 		if r.is_empty():
 			return null
-		var id: int = r.map.get((body as StaticBody3D).shape_find_owner(shape), -1)
+		var id: int = (body.get_meta("map") as Dictionary).get((body as StaticBody3D).shape_find_owner(shape), -1)
 		return parts.get(id)
 	if body is Node and (body as Node).has_meta("pid"):
 		return parts.get((body as Node).get_meta("pid"))
@@ -568,10 +648,14 @@ func remove(id: int, burnt := false) -> void:
 	r.ids.erase(id)
 	if r.live:
 		if p.owner_id >= 0:
-			(r.body as StaticBody3D).remove_shape_owner(p.owner_id)
-			r.map.erase(p.owner_id)
-			r.dirty = true
-			r.calm = false
+			p.body.remove_shape_owner(p.owner_id)
+			(p.body.get_meta("map") as Dictionary).erase(p.owner_id)
+			p.owner_id = -1
+			if stream and (r.get("calm", false) or not r.dirty):
+				_hush(r)
+			else:
+				r.dirty = true
+				r.calm = false
 		if p.node:
 			p.node.queue_free()
 	parts.erase(id)
@@ -1047,6 +1131,7 @@ func _process(dt: float) -> void:
 				if not r.dirty:
 					r.dirty = true
 					r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
+	_rouse(Time.get_ticks_usec() + 1200)
 	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
 	var turn := _slow.is_empty()
 	for k: Vector3i in _regions:
@@ -1054,7 +1139,7 @@ func _process(dt: float) -> void:
 		if not r.live or not r.dirty:
 			continue
 		if r.get("calm", false):
-			if turn:
+			if turn and Engine.get_process_frames() - int(r.get("hot", -9)) > 2:
 				turn = false
 				r.calm = false
 				_slow = _begin(k)

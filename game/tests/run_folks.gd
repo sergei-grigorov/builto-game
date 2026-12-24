@@ -162,6 +162,33 @@ func run(t: Node, seed_v: int) -> void:
 			await t.shot("fo_self_" + str(q[0]))
 		P.rest = ""
 		P.pitch = 0.0
+	if only.contains("g"):
+		# Особая одежда у живых: стражник у острога и моряки на судне.
+		var v: Dictionary = {}
+		for q in G.folk.around(G.player.global_position, 3):
+			if v.is_empty() and q.style != "tent":
+				v = q
+		await t.put(v.p + Vector3(6, 1.0, 6))
+		await t.sec(7.0)
+		v.pop = 8
+		G.folk.gossip.bad(v, "kill", 40)
+		var J := G.folk.jail
+		J._catch = 0.0
+		for i in 60:
+			await t.sec(1.0)
+			if not J.on.is_empty() and is_instance_valid(J.guard):
+				break
+		var g: Person = J.guard if is_instance_valid(J.guard) else null
+		t.ok(g != null and g.wear == "guard" and g._sk._name.begins_with("guard"), "стражник в кирасе: %s" % (g.pname if g else "нет"))
+		if g:
+			await Y._look(t, g.global_position + Vector3(0, 1.0, 0), -g.global_transform.basis.z * 2.6 + Vector3(0.8, 0.4, 0), "fo_guard")
+		var ship := Vehicle.new()
+		for q: Array in [[Harbor.Hand.new(), false, "sailor"], [Dockside.Sailor.new(), true, "captain"]]:
+			q[0].ship = ship
+			q[0].helm = q[1]
+			ship._len = 16.0
+			t.ok(Brain._wear(q[0]) == q[2], "на судне: %s" % q[2])
+		ship.free()
 	if only.contains("s"):
 		var w: Dictionary = {}
 		for q in G.folk.around(G.player.global_position, 6):

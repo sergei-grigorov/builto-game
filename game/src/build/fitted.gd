@@ -32,6 +32,54 @@ func setup(p: Build.Piece) -> void:
 	_leaf.position.x = hinge if door else 0.0
 	add_child(_leaf)
 	var off := Vector3(-_leaf.position.x, 0, 0)
+	var made := _pair(p, poly, door, off)
+	var frame := MeshInstance3D.new()
+	Shade.cast(frame, true)
+	frame.mesh = made[0]
+	frame.material_override = G.mat("solid")
+	add_child(frame)
+	var mi := MeshInstance3D.new()
+	mi.mesh = made[1]
+	if door:
+		mi.material_override = G.mat("solid")
+		Shade.cast(mi, true)
+	else:
+		if _glass == null:
+			_glass = StandardMaterial3D.new()
+			_glass.albedo_color = Color(0.50, 0.72, 0.79, 0.46)
+			_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mi.material_override = _glass
+		Shade.cast(mi, false)
+	_leaf.add_child(mi)
+	_body = StaticBody3D.new()
+	_body.collision_layer = G.LAYER_BUILD
+	_body.collision_mask = 0
+	_body.set_meta("pid", p.id)
+	var cs := CollisionShape3D.new()
+	var cv := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
+	for q in poly:
+		pts.append(Vector3(q.x, q.y, 0.04) + off)
+		pts.append(Vector3(q.x, q.y, -0.04) + off)
+	cv.points = pts
+	cs.shape = cv
+	_body.add_child(cs)
+	_leaf.add_child(_body)
+	if p.data.get("open", false):
+		_angle = 1.7
+		_leaf.rotation.y = _angle
+
+
+static var _made: Dictionary = {}  # одинаковых окон и дверей в городе сотни: лепим каждый вид один раз
+static var _glass: StandardMaterial3D = null
+
+
+## Готовые сетки проёма: [рама, полотно или стекло].
+static func _pair(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vector3) -> Array:
+	var key := hash([p.item, poly, int(p.data.get("out", 0)), int(p.data.shut) % SHUT.size() if p.data.has("shut") else -1])
+	if _made.has(key):
+		return _made[key]
 	# Рама: у прямого проёма - пухлый наличник, у кривого - планки по контуру.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -50,16 +98,11 @@ func setup(p: Build.Piece) -> void:
 	else:
 		for i in n:
 			_bar(st, poly[i], poly[(i + 1) % n], 0.075, 0.12, wood if i % 2 else wood * 0.94)
-	var frame := MeshInstance3D.new()
-	Shade.cast(frame, true)
 	if not door and not plain:
 		# Переплёт.
 		_bar(st, Vector2(0, lo.y), Vector2(0, hi.y), 0.045, 0.06, wood * 0.9)
 		if hi.y - lo.y > 0.6:
 			_bar(st, Vector2(lo.x, 0), Vector2(hi.x, 0), 0.045, 0.06, wood * 0.9)
-	frame.mesh = st.commit()
-	frame.material_override = G.mat("solid")
-	add_child(frame)
 	var tri := Geometry2D.triangulate_polygon(poly)
 	var pane := SurfaceTool.new()
 	pane.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -82,36 +125,22 @@ func setup(p: Build.Piece) -> void:
 		_leaf_of(pane, lo, hi, off, p.item == "shutter")
 	elif door:
 		_planks(pane, poly, off, t)
-	var mi := MeshInstance3D.new()
-	mi.mesh = pane.commit()
-	if door:
-		mi.material_override = G.mat("solid")
-		Shade.cast(mi, true)
-	else:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.50, 0.72, 0.79, 0.46)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mi.material_override = m
-		Shade.cast(mi, false)
-	_leaf.add_child(mi)
-	_body = StaticBody3D.new()
-	_body.collision_layer = G.LAYER_BUILD
-	_body.collision_mask = 0
-	_body.set_meta("pid", p.id)
-	var cs := CollisionShape3D.new()
-	var cv := ConvexPolygonShape3D.new()
-	var pts := PackedVector3Array()
-	for q in poly:
-		pts.append(Vector3(q.x, q.y, 0.04) + off)
-		pts.append(Vector3(q.x, q.y, -0.04) + off)
-	cv.points = pts
-	cs.shape = cv
-	_body.add_child(cs)
-	_leaf.add_child(_body)
-	if p.data.get("open", false):
-		_angle = 1.7
-		_leaf.rotation.y = _angle
+	if _made.size() > 400:
+		_made.clear()
+	_made[key] = [_stepped(st), _stepped(pane)]
+	return _made[key]
+
+
+## Сетка с упрощёнными ступенями: у города сотни окон, и вдали они обходятся десятком граней.
+static func _stepped(st: SurfaceTool) -> Mesh:
+	var a := st.commit_to_arrays()
+	if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null:
+		return ArrayMesh.new()
+	st.index()
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+	im.generate_lods(60.0, -1.0, [])
+	return im.get_mesh()
 
 
 const SHUT: Array[Color] = [Color("4f8f8a"), Color("c94f3a"), Color("d9a83a"), Color("6d8f5a"), Color("4a6f9a")]

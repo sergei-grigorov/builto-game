@@ -98,7 +98,10 @@ func _process(dt: float) -> void:
 		var p: Vector3 = (q.xf as Transform3D).origin
 		if p.distance_to(pp) < FAR - 8.0 and G.terrain.loaded(p):
 			_far.remove_at(i)
-			spawn(q.st, q.xf, Vector3.ZERO).freeze = q.get("still", false)
+			var b := spawn(q.st, q.xf, Vector3.ZERO)
+			b.freeze = q.get("still", false)
+			if b.freeze:
+				b._settle.call_deferred()
 			n += 1
 			if n > 5:
 				break

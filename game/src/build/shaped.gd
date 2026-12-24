@@ -9,8 +9,8 @@ const THICK := 0.055
 const RIB := Vector2(0.17, 0.20)  # вдоль киля и вглубь борта
 const KEEL := Vector2(0.30, 0.24)  # высота и ширина
 const CUTS := 24
-const SAPWOOD := Color(0.850, 0.660, 0.410)
-const BOARD := Color(0.930, 0.725, 0.450)
+const SAPWOOD := Color("d9a062")
+const BOARD := Color("dfa562")
 const DARK := Color(0.541, 0.380, 0.248)
 const BARK := Color(0.557, 0.364, 0.214)
 # Цвета корабля-образца (soft/ship_kit.gd).
@@ -646,8 +646,8 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 			# Кромки чуть заходят на соседей: в стыках не просвечивает море.
 			var along0 := (hi[0] - hi[1]).normalized() * 0.022 if i == 0 else Vector3.ZERO
 			var along1 := (hi[n - 1] - hi[n - 2]).normalized() * 0.022 if i == n - 2 else Vector3.ZERO
-			var g0 := [(p[0] as Vector3) + u0 * 0.10 + x0 * 0.009 + along0, (p[0] as Vector3).lerp(p[3], bev) + u0 + z0 * e0 * 0.55 + along0 * 0.6, ((p[0] as Vector3) + p[3]) * 0.5 + u0 + z0 * e0 + along0 * 0.6, (p[3] as Vector3).lerp(p[0], bev) + u0 + z0 * e0 * 0.55 + along0 * 0.6, (p[3] as Vector3) + u0 * 0.10 - x0 * 0.009 + along0]
-			var g1 := [(p[1] as Vector3) + u1 * 0.10 + x1 * 0.009 + along1, (p[1] as Vector3).lerp(p[2], bev) + u1 + z1 * e1 * 0.55 + along1 * 0.6, ((p[1] as Vector3) + p[2]) * 0.5 + u1 + z1 * e1 + along1 * 0.6, (p[2] as Vector3).lerp(p[1], bev) + u1 + z1 * e1 * 0.55 + along1 * 0.6, (p[2] as Vector3) + u1 * 0.10 - x1 * 0.009 + along1]
+			var g0 := [(p[0] as Vector3) + u0 * 0.10 + x0 * 0.015 + along0, (p[0] as Vector3).lerp(p[3], bev) + u0 + z0 * e0 * 0.55 + along0 * 0.6, ((p[0] as Vector3) + p[3]) * 0.5 + u0 + z0 * e0 + along0 * 0.6, (p[3] as Vector3).lerp(p[0], bev) + u0 + z0 * e0 * 0.55 + along0 * 0.6, (p[3] as Vector3) + u0 * 0.10 - x0 * 0.015 + along0]
+			var g1 := [(p[1] as Vector3) + u1 * 0.10 + x1 * 0.015 + along1, (p[1] as Vector3).lerp(p[2], bev) + u1 + z1 * e1 * 0.55 + along1 * 0.6, ((p[1] as Vector3) + p[2]) * 0.5 + u1 + z1 * e1 + along1 * 0.6, (p[2] as Vector3).lerp(p[1], bev) + u1 + z1 * e1 * 0.55 + along1 * 0.6, (p[2] as Vector3) + u1 * 0.10 - x1 * 0.015 + along1]
 			if flat:
 				# Палубной доске хватает плоской середины с мягкими краями.
 				for k in 3:
@@ -663,9 +663,9 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 				var hb: float = SHADE[k + 1]
 				s.band([g0[k], g1[k], g1[k + 1], g0[k + 1]], [(z0 + x0 * ka).normalized(), (z1 + x1 * ka).normalized(), (z1 + x1 * kb).normalized(), (z0 + x0 * kb).normalized()], [ha * s0, ha * s1, hb * s1, hb * s0], col, 12.0, mid)
 			var from := s.v.size()
-			var b0 := x0 * (0.007 if rows > 1 else 0.0)
-			var b1 := x1 * (0.007 if rows > 1 else 0.0)
-			s.quad(p[0] - u0 + b0, p[1] - u1 + b1, p[2] - u1 - b1, p[3] - u0 - b0, -u0, Color(back, 0.62), 12.0, mid, 0.40)
+			var b0 := x0 * 0.013
+			var b1 := x1 * 0.013
+			s.quad(p[0] - u0 + b0 + along0, p[1] - u1 + b1 + along1, p[2] - u1 - b1 + along1, p[3] - u0 - b0 + along0, -u0, Color(back, 0.62), 12.0, mid, 0.40)
 			if data.has("lining"):
 				s.safe.append([from, s.v.size()])
 			# Боковины соседних досок одной детали не видны никогда.
@@ -1095,53 +1095,95 @@ const AWAY := 55.0  # с какого расстояния судно рисуе
 
 
 ## Свои части судна рисуются одной сеткой на киль: сотня досок - один вызов. Рядом подробная, издали простая.
-## was: номер киля -> [узел, метка, дальний узел].
+## Палубы большого судна лежат отдельно, см. focus. was: номер киля -> {sign, reach, n: {ярус: [ближний узел, дальний]}}.
 static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Dictionary:
 	var out := {}
 	for k: int in groups:
 		var list: Array = groups[k]
 		if list.is_empty():
 			continue
-		var base: Transform3D = (list[0] as Build.Piece).xf
-		var ids := []
-		for p: Build.Piece in list:
-			if p.data.form == "keel" or p.data.form == "rib" and base == (list[0] as Build.Piece).xf:
-				base = p.xf
-			ids.append([p.get_instance_id(), p.data.get("ver", 0)])
-		var sign_ := hash(ids)
-		var q: Array = was.get(k, [])
-		if q.is_empty() or q[1] != sign_:
+		var h := _head(list)
+		var base: Transform3D = h[0]
+		var sign_: int = h[1]
+		var q: Dictionary = was.get(k, {})
+		if q.is_empty() or q.sign != sign_:
 			if _knead(parent, k, list, base, sign_, q.is_empty()):
 				if not q.is_empty():
 					out[k] = q  # пока лепится новое, стоит прежнее
 				continue
-		if q.is_empty():
-			q = [null, 0, null]
-			for i: int in [0, 2]:
-				var n := MeshInstance3D.new()
-				n.material_override = G.mat("solid")
-				Shade.cast(n, i == 2)
-				parent.add_child(n)
-				q[i] = n
-		if q[1] != sign_:
-			q[1] = sign_
 			var key := [parent.get_instance_id(), k]
 			var made: Array = _baked.get(key, [])
 			_baked.erase(key)
-			var fit: bool = made.size() == 3 and made[0] == sign_
-			q[0].mesh = made[1] if fit else _gather(list, base, false)
-			q[2].mesh = made[2] if fit else _gather(list, base, true)
-			q[0].transform = base
-			q[2].transform = base
+			var pics: Dictionary = made[1] if made.size() == 2 and made[0] == sign_ else _press(list, base)
+			if q.is_empty():
+				q = {"n": {}}
+			q.sign = sign_
+			q.base = base
 			# Маленькая лодка упрощается раньше большого судна.
-			var reach := clampf(q[2].get_aabb().size.length() * 1.6, 18.0, AWAY)
-			q[0].visibility_range_end = reach
-			q[2].visibility_range_begin = reach
+			q.reach = clampf((pics[SHELL][1] as ArrayMesh).get_aabb().size.length() * 1.6, 18.0, AWAY)
+			for g: float in q.n.keys():
+				if not pics.has(g):
+					for n: Node in q.n[g]:
+						n.queue_free()
+					q.n.erase(g)
+			for g: float in pics:
+				if not q.n.has(g):
+					q.n[g] = []
+					for i in 2:
+						var n := MeshInstance3D.new()
+						n.material_override = G.mat("solid")
+						Shade.cast(n, i == 1)
+						parent.add_child(n)
+						q.n[g].append(n)
+				for i in 2:
+					var n: MeshInstance3D = q.n[g][i]
+					n.mesh = pics[g][i]
+					n.transform = base
+				q.n[g][0].visibility_range_end = q.reach
+				q.n[g][1].visibility_range_begin = q.reach
 		out[k] = q
 	for k: int in was:
 		if not out.has(k):
-			was[k][0].queue_free()
-			was[k][2].queue_free()
+			for g: float in was[k].n:
+				for n: Node in was[k].n[g]:
+					n.queue_free()
+	return out
+
+
+## Подробно лежит только та палуба, на которой стоим, которая под ней видна в люк, и та, что над головой. Остальные - простые.
+## eye - глаза в осях хозяина.
+static func focus(was: Dictionary, eye: Vector3) -> void:
+	for k: int in was:
+		var q: Dictionary = was[k]
+		if q.n.size() < 2:
+			continue
+		var y: float = ((q.base as Transform3D).affine_inverse() * eye).y
+		for g: float in q.n:
+			if g == SHELL:
+				continue
+			var n: MeshInstance3D = q.n[g][0]
+			var box := n.get_aabb()  # ось киля не всегда на его высоте, поэтому меряем по самой палубе
+			var near := y > box.position.y - 2.8 and y < box.end.y + 4.8
+			if n.visible != near:
+				n.visible = near
+				q.n[g][1].visibility_range_begin = q.reach if near else 0.0
+
+
+const SHELL := -99.0  # всё, кроме палуб
+
+
+## Сетки судна по ярусам: ярус -> [подробная, простая].
+static func _press(list: Array, base: Transform3D, ready := {}) -> Dictionary:
+	var by := {SHELL: []}
+	var decks := list.filter(func(p: Build.Piece) -> bool: return p.data.form == "deck").size()
+	for p: Build.Piece in list:
+		var g: float = snappedf(float(p.data.get("y", 0.0)), 0.5) if decks > 60 and p.data.form == "deck" else SHELL
+		if not by.has(g):
+			by[g] = []
+		by[g].append(p)
+	var out := {}
+	for g: float in by:
+		out[g] = [_gather(by[g], base, false, ready), _gather(by[g], base, true, ready)]
 	return out
 
 
@@ -1177,7 +1219,7 @@ static func _mould(key: int) -> Array:
 	return had if had != null else []
 
 
-static var _baked: Dictionary = {}  # слепленное в потоке: [метка, подробная, простая]
+static var _baked: Dictionary = {}  # слепленное в потоке: [метка, сетки по ярусам]
 static var _kneading: Dictionary = {}  # какие кили сейчас лепятся в потоке
 
 
@@ -1212,14 +1254,13 @@ static func _knead(parent: Node3D, k: int, list: Array, base: Transform3D, sign_
 			var two := _cast(q[1], q[2], q[3], q[4])
 			got.append(two)
 			ready[q[0]] = two
-		var near := _gather(all, base, false, ready)
-		var away := _gather(all, base, true, ready)
+		var pics := _press(all, base, ready)
 		(func() -> void:
 			_kneading.erase(key)
 			var n: Variant = instance_from_id(id)
 			if n == null:
 				return  # судна уже нет
-			_baked[key] = [sign_, near, away]
+			_baked[key] = [sign_, pics]
 			for i in need.size():
 				var p: Build.Piece = need[i][0]
 				# Пока лепили, деталь могли перекрасить или подрубить.
@@ -1234,6 +1275,36 @@ static func _knead(parent: Node3D, k: int, list: Array, base: Transform3D, sign_
 			elif n is Build:
 				(n as Build).touch_region(need[0][0])).call_deferred())
 	return true
+
+
+## Слепить всё судно заранее, пока его нет в мире (в рабочем потоке): show возьмёт готовое. Возвращает, что положить в _baked.
+static func prepare(v: Vehicle) -> Dictionary:
+	var groups := {}
+	for p in v.parts:
+		if Rig.soft(p) or p.fix in ["lashed", "sling"] or not of(p.data) or p.data.form == "rudder":
+			continue
+		(groups.get_or_add(int(p.data.get("keel", p.data.get("rid", 0))), []) as Array).append(p)
+	var out := {}
+	for k: int in groups:
+		var list: Array = groups[k]
+		for p: Build.Piece in list:
+			var two := _cast(p.item, p.size, p.data, true)
+			p.view = two[0]
+			p.away = two[1]
+		var h := _head(list)
+		out[[v.get_instance_id(), k]] = [h[1], _press(list, h[0])]
+	return out
+
+
+## Оси киля этой кучи деталей и метка её состояния.
+static func _head(list: Array) -> Array:
+	var base: Transform3D = (list[0] as Build.Piece).xf
+	var ids := []
+	for p: Build.Piece in list:
+		if p.data.form == "keel" or p.data.form == "rib" and base == (list[0] as Build.Piece).xf:
+			base = p.xf
+		ids.append([p.get_instance_id(), p.data.get("ver", 0)])
+	return [base, hash(ids)]
 
 
 static func _gather(list: Array, base: Transform3D, far: bool, ready := {}) -> ArrayMesh:

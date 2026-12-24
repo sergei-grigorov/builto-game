@@ -90,7 +90,7 @@ func run(t: Node, seed_v: int) -> void:
 				for i in w.lots.size():
 					var l: Array = w.lots[i]
 					var d := G.flat(q).distance_to(Vector2(l[0], l[2]))
-					if int(l[6]) == 1 and d < 14.0 and not (town.real.has(i) and town.real[i].done):
+					if int(l[6]) == 1 and d < 14.0 and not (town.real.has(i) and town.real[i].done) and not town.ward.has(i):
 						late += 1
 						if late < 4:
 							print("    опоздал дом %d: %.0f м, раскрыто %d, есть %s, осталось %d" % [i, d, town.real.size(), town.real.has(i), town.real[i].todo.size() if town.real.has(i) else -1])
@@ -101,7 +101,7 @@ func run(t: Node, seed_v: int) -> void:
 						if G.flat(at).distance_to(G.flat(q)) < 70.0 and not G.build.shown(at + Vector3(0, 1.0, 0)):
 							flat += 1
 		print("    шагов ", steps, ", до площади ", G.flat(G.player.global_position).distance_to(G.flat(c)))
-		t.ok(late == 0, "дома ближе 14 м все настоящие: опоздали %d" % late)
+		t.ok(late == 0, "дома ближе 14 м настоящие или заперты коробом: проскочить можно в %d" % late)
 		t.ok(bad == 0, "упрощённых домов ближе 54 м: %d" % bad)
 		t.ok(flat == 0, "непроснувшихся построек ближе 70 м: %d" % flat)
 		if not blind:

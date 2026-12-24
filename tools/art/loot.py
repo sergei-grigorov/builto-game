@@ -180,12 +180,22 @@ def woods(o):
             t = q / (rows - 1)
             z = -0.36 + 0.68 * t
             l = (0.44 if kind == 1 else 0.50) * (1 - 0.48 * t)
-            w = (0.088 if kind == 1 else 0.050) * (1 - 0.30 * t)
+            w = (0.088 if kind == 1 else 0.056) * (1 - 0.30 * t)
             for e in (-1, 1):
                 a = np.array([e * 0.012, 0.012 + 0.012 * ((q + (e > 0)) % 2), z + 0.02 * e])
                 d = np.array([e * 0.90, -0.05, 0.52])
                 d /= np.linalg.norm(d)
                 m.limbs([a + d * l * 0.05, a + d * l * 0.36, a + d * l * 0.72, a + d * l * 0.97], [w * (0.30 if kind == 1 else 0.50), w * 1.02, w * 0.98, w * (0.42 if kind == 1 else 0.62)], cols[(q * 2 + (e > 0)) % 3], 5 if kind == 2 else 6, kind, k=0.9, sq=1.0 if kind == 2 else 0.5)
+        # Изнанка: ряд потемнее в промежутках, чтобы скат из веток не просвечивал.
+        for q in range(rows - 1):
+            t = (q + 0.5) / (rows - 1)
+            l = (0.47 if kind == 1 else 0.50) * (1 - 0.48 * t)
+            w = (0.094 if kind == 1 else 0.056) * (1 - 0.30 * t)
+            for e in (-1, 1):
+                a = np.array([e * 0.010, -0.020, -0.36 + 0.68 * t])
+                d = np.array([e * 0.94, -0.03, 0.42])
+                d /= np.linalg.norm(d)
+                m.limbs([a + d * l * 0.05, a + d * l * 0.40, a + d * l * 0.96], [w * 0.40, w * 1.05, w * 0.55], hx(cols[(q + (e > 0)) % 3]) * 0.86, 5, kind, k=0.8, sq=0.5)
         m.limbs([[0, 0.008, 0.30], [0, 0.004, 0.38], [0, 0, 0.475]], [0.020, 0.052 if kind == 1 else 0.034, 0.016], cols[1], 6, kind, k=0.9)
         for i in range(len(m.P)):
             P, N = m.P[i], m.N[i]
@@ -773,6 +783,23 @@ def gear_(o):
     return n
 
 
+def scallop(m, at, s, col, rim, yaw=0.0, ribs=6, n=8, fine=1):
+    """Ракушка-гребешок: толстые колбаски веером от замка, у замка два ушка. s - половина ширины."""
+    R, at = turn("y", yaw), np.asarray(at, float)
+    for q in range(ribs):
+        t = (q / (ribs - 1) * 2 - 1)
+        b, L = t * 0.88, s * (1.66 - 0.30 * t * t)
+        d = np.array([math.cos(b), 0, -math.sin(b)])
+        up = 1 - 0.45 * t * t
+        pts = [np.array([-0.86 * s, h * s, 0]) + d * L * k for k, h in ((0.0, 0.16), (0.36, 0.16 + 0.34 * up), (0.72, 0.14 + 0.32 * up), (1.0, 0.17))]
+        w = s * 6.0 / (ribs - 1)
+        roll(m, [at + R @ p for p in pts], [0.08 * w, 0.17 * w, 0.27 * w, 0.27 * w], hx(col) * (1 - 0.5 * (q % 2)) + hx(rim) * 0.5 * (q % 2), n, fine, 0.0, seed=q)
+        m.dark(len(m.P) - 1, 0.8)
+    for q in (-1, 1):
+        boulder(m, at + R @ (np.array([-0.84, 0.15, 0.20 * q]) * s), [0.16 * s, 0.13 * s, 0.24 * s], hx(col) * 0.95, 3, 7, 5, 0, 0.8)
+    return m
+
+
 def own(o):
     """Свои модели тому, что раньше занимало чужие: кора, тряпка, яичница, известняк, базальт, гниль."""
     n = {}
@@ -796,6 +823,15 @@ def own(o):
     m.plate(np.c_[np.cos(a) * r, np.sin(a) * r], 0.024, 0xFDF9EE, bev=0.45, R=turn("x", -90), t=[0, 0.012, 0])
     m.turned([0.012, 0.022, -0.006], [(0.043, 0.0), (0.040, 0.013), (0.026, 0.024), (0.010, 0.029), (0.0, 0.030)], 0xF8B62D, 16, 16)
     n["egg_fried"] = m
+    n["shell"] = scallop(Kit(1), [0, 0, 0], 0.075, 0xE79A84, 0xFBE7D8, 24)
+    m = Kit(1)
+    line = [[math.cos(a) * 0.105 * (1 + 0.05 * math.sin(3 * a)), 0.012, -math.sin(a) * 0.092] for a in np.arange(26) * 2 * np.pi / 26 - 1.4]
+    m.limbs(line, 0.0055, ROPE, 5)
+    for q, p in enumerate(line[4:-3:2]):
+        boulder(m, p, [0.0135, 0.0125, 0.0135], (0xF4EAD6, 0x6FB3AE, 0xE79A84)[q % 3], q, 7, 5, 0, 0.9)
+    for x, z, s, y, c in ((0.018, 0.100, 0.040, -90, 0xE79A84), (-0.052, 0.082, 0.030, -122, 0xF0C79A), (0.082, 0.070, 0.030, -58, 0xD98AA0)):
+        scallop(m, [x, 0.006, z], s, c, 0xF8E6D8, y, 5, 6, 1)
+    n["beads"] = m
     n["limestone"] = chunk(Kit(5), [0, 0, 0], [0.135, 0.095, 0.115], 0xEFE6D2, 33).fit(o["stone"])
     n["basalt"] = chunk(Kit(5), [0, 0, 0], [0.125, 0.105, 0.115], 0x5E6270, 45).fit(o["stone"])
     n["rot"] = heap2((0x6E6A3C, 0x7F7A48, 0x57532F), 0.11, 0.07, 8, 4, (0.36, 0.46), 9, 6)

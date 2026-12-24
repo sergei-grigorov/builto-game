@@ -52,6 +52,7 @@ func _pieces() -> Array:
 
 func refresh() -> void:
 	dirty = false
+	_tall_of = -1
 	_by.clear()
 	spars.clear()
 	lines.clear()
@@ -215,8 +216,12 @@ static func area(p: Build.Piece) -> float:
 func _top(p: Build.Piece) -> float:
 	var c := pivot(p)
 	var top := c.y
-	for q: Build.Piece in _pieces():
-		if upright(q) and G.flat(q.xf.origin - c).length() < 0.45:
+	var list := _pieces()
+	if _tall_of != list.size():
+		_tall_of = list.size()
+		_tall.assign(list.filter(func(q: Build.Piece) -> bool: return upright(q)))
+	for q in _tall:
+		if G.flat(q.xf.origin - c).length() < 0.45:
 			top = maxf(top, q.xf.origin.y + q.size.x * 0.5)
 	return top
 
@@ -263,7 +268,7 @@ func _view_spar(p: Build.Piece) -> void:
 		g.mesh = _mesh_of("spar")
 		Shade.cast(g, true)
 		_views[p].append(g)
-	var tint := Color(str(p.data.sail.get("c", "f1e6cb"))) if p.data.has("sail") else Color.WHITE
+	var tint := Color(str(p.data.sail.get("c", LINEN))) if p.data.has("sail") else Color.WHITE
 	for n: MeshInstance3D in [_views[p][1], _views[p][2]]:
 		n.set_instance_shader_parameter("tint", tint)
 	_pose_spar(p, 0.0)
@@ -281,13 +286,16 @@ func _view_line(p: Build.Piece) -> void:
 		n.mesh = _mesh_of("slant")
 		Shade.cast(n, true)
 		_views[p] = [n]
-	(_views[p][0] as MeshInstance3D).set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", "f1e6cb"))))
+	(_views[p][0] as MeshInstance3D).set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", LINEN))))
 
 
 const HEMP := Color("c9a876")
+const LINEN := "fbf4e4"  # парусина без краски
 
 var _ropes: Array[MultiMeshInstance3D] = []  # канаты, блоки, бухты
 var _sig := 0.0
+var _tall: Array[Build.Piece] = []  # стоячие брёвна: мачты и их куски
+var _tall_of := -1  # из скольких деталей их выбирали
 
 
 ## Как канат идёт на самом деле: не напрямую в борт, а через блоки, до нагеля, где лежит бухтой.
@@ -559,11 +567,11 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 					# Каждая полоса полотна чуть надута сама по себе, на шве складка.
 					var u := fmod(s * P, 1.0)
 					var seam: bool = i % K == 0
-					nn = (nn + Vector3(0, 0.38, 0.7) + dx.normalized() * (0.0 if seam else (u - 0.5) * 1.0)).normalized() * side
+					nn = ((nn + Vector3(0, 0, 0.7) + dx.normalized() * (0.0 if seam else (u - 0.5) * 1.0)) * side + Vector3(0, 0.38, 0)).normalized()
 					q.z += 0.0 if seam else 0.022
 					v.append(q)
-					# Шейдер крутит нормаль той же матрицей, что и точки, поэтому растяжение снимаем заранее.
-					n.append((nn / real).normalized())
+					# Растяжение под рей снимает шейдер (kind 15): нормаль верна и у тугого, и у обвисшего паруса.
+					n.append((nn * real).normalized())
 					var edge: bool = i == 0 or i == M or j == 0 or j == N
 					var strip := 0.955 + 0.045 * fmod(floorf(minf(s * P, P - 0.01)) * 0.618, 1.0)
 					c.append(Color(0.96 * strip, 0.945 * strip, 0.92 * strip, (0.70 if edge else 0.72 if seam else 0.92)))
@@ -599,7 +607,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 				var w := g * TAU / 5.0
 				var r: Vector3 = (o * cos(w) + Vector3.BACK * sin(w)) * 0.055
 				v.append((hem[i] as Vector3) + r / real)
-				n.append((r / real).normalized())
+				n.append((r * real).normalized())
 				c.append(Color(0.80, 0.745, 0.63, 0.5))
 				uv.append(Vector2(15.0, clampf((hem[i] as Vector3).z, 0.0, 1.0) * 0.8))
 		for i in hem.size() - 1:

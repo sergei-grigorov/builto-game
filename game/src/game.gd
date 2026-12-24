@@ -357,9 +357,11 @@ func dispose() -> void:
 		if n != G.terrain:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 	G.terrain._want.clear()
+	G.terrain._again.clear()
 	while G.terrain._running > 0:
 		G.terrain._process(0.0)
 		G.terrain._want.clear()
+		G.terrain._again.clear()
 		await get_tree().process_frame
 	G.finish_jobs()
 	await get_tree().process_frame

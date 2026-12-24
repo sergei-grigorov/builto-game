@@ -1401,7 +1401,7 @@ def coat_low(cols, pitch, step, thick, seed, across=4, rows=2, whole=False):
             k = 0.0 if whole else 0.22
             N = np.array([[-k, 1, 0], [k, 1, 0], [k, 1, 0.25], [-k, 1, 0.25], [-k, 0.35, 1], [k, 0.35, 1], [k, -0.1, 1], [-k, -0.1, 1]], float)
             c = hx(cols[int(g.integers(len(cols)))]) * g.uniform(0.92, 1.08)
-            m.add(V, [[0, 2, 1], [0, 3, 2], [4, 6, 5], [4, 7, 6]], np.vstack([np.tile(c, (6, 1)), np.tile(c * 0.72, (2, 1))]), N, kind=0)
+            m.add(V, [[0, 2, 1], [0, 3, 2], [4, 6, 5], [4, 7, 6]], np.vstack([np.tile(c, (6, 1)), np.tile(c * 0.72, (2, 1))]), N, kind=0.3)  # 0,3 - плоское издали: блик слабее
     m.open = 0.9
     return m
 
@@ -1463,8 +1463,8 @@ def course(seed):
         N = np.array(N) / np.linalg.norm(N, axis=1, keepdims=True)
         m.add(V, F, np.where(np.arange(12)[:, None] < 4, 1.0, 0.86) * hx(ROCKS[int(m.rng.integers(4))]) * m.rng.uniform(0.95, 1.05), N, kind=13)
         x += w
-    m.add([[-0.6, -0.175, 0.004], [0.6, -0.175, 0.004], [0.6, 0.175, 0.004], [-0.6, 0.175, 0.004]], [[0, 1, 2], [0, 2, 3]], hx(0x857868), np.tile([0, 0, 1.0], (4, 1)), kind=13)
-    m.fade = (2, 0.02, 0.50)  # у стены - густая тень шва
+    m.add([[-0.6, -0.175, 0.004], [0.6, -0.175, 0.004], [0.6, 0.175, 0.004], [-0.6, 0.175, 0.004]], [[0, 1, 2], [0, 2, 3]], hx(0xA39884), np.tile([0, 0, 1.0], (4, 1)), kind=13)
+    m.fade = (2, 0.02, 0.60)  # у стены - густая тень шва
     return m
 
 
@@ -1491,8 +1491,8 @@ def cobble(seed=1):
             N = np.array(N)
             m.add(V, F, np.where(np.arange(12)[:, None] < 4, 1.0, 0.86) * hx(ROCKS[int(m.rng.integers(4))]) * m.rng.uniform(0.94, 1.06), N / np.linalg.norm(N, axis=1, keepdims=True), kind=13)
     q = L / 2
-    m.add([[-q, 0.006, q], [q, 0.006, q], [q, 0.006, -q], [-q, 0.006, -q]], [[0, 1, 2], [0, 2, 3]], hx(0x857868), np.tile([0, 1.0, 0], (4, 1)), kind=13)
-    m.fade = (1, 0.010, 0.45)
+    m.add([[-q, 0.006, q], [q, 0.006, q], [q, 0.006, -q], [-q, 0.006, -q]], [[0, 1, 2], [0, 2, 3]], hx(0xB09E84), np.tile([0, 1.0, 0], (4, 1)), kind=13)
+    m.fade = (1, 0.010, 0.62)
     return m
 
 

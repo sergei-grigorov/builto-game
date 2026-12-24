@@ -12,6 +12,7 @@ var notch: Dictionary = {}
 var _mi: MeshInstance3D
 var _cut: Dictionary = {}
 var _was := Vector3.ZERO  # скорость до удара
+var _smudge: MeshInstance3D = null  # тень вплотную под лежащей вещью
 
 
 func setup(s: Dictionary, size: Vector3) -> void:
@@ -257,6 +258,7 @@ func _physics_process(dt: float) -> void:
 		_calm += dt
 		if _calm > 1.5:
 			freeze = true
+			_settle()
 	else:
 		_calm = 0.0
 
@@ -280,7 +282,53 @@ func _exit_tree() -> void:
 		G.loose.stir.call_deferred(global_position if is_inside_tree() else position, _size.length() * 0.5)
 
 
+## Легла - под ней появляется мягкое тёмное пятно по её размеру.
+func _settle() -> void:
+	if _smudge != null or _size.y > 0.9 or _mi == null or _mi.mesh == null or _size.x > 2.2:
+		return
+	var box := _mi.mesh.get_aabb()
+	var t := _mi.global_transform
+	var x := (global_basis.x * Vector3(1, 0, 1))
+	x = (x if x.length() > 0.4 else global_basis.z * Vector3(1, 0, 1)).normalized()
+	var z := x.cross(Vector3.UP)
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for i in 8:
+		var p := t * box.get_endpoint(i)
+		var q := Vector3(p.dot(x), p.y, p.dot(z))
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var c := (lo + hi) * 0.5
+	var at := x * c.x + z * c.z + Vector3(0, lo.y, 0)
+	var up := Vector3.UP
+	if absf(G.world.surface(at.x, at.z, at.y + 0.5) - at.y) < 0.2:
+		up = G.terrain.normal(at)
+	_smudge = MeshInstance3D.new()
+	_smudge.mesh = _spot()
+	_smudge.material_override = G.mat("smudge")
+	_smudge.top_level = true
+	_smudge.visibility_range_end = 17.0
+	Shade.cast(_smudge, false)
+	add_child(_smudge)
+	x = (x - up * x.dot(up)).normalized()
+	_smudge.global_transform = Transform3D(Basis(x * ((hi.x - lo.x) * 1.12 + 0.10), up, x.cross(up) * ((hi.z - lo.z) * 1.12 + 0.10)), at + up * clampf((hi.y - lo.y) * 0.25, 0.004, 0.025))
+	_smudge.reset_physics_interpolation()
+
+
+static var _flat: PlaneMesh = null
+
+
+static func _spot() -> PlaneMesh:
+	if _flat == null:
+		_flat = PlaneMesh.new()
+		_flat.size = Vector2.ONE
+	return _flat
+
+
 func wake() -> void:
+	if _smudge != null:
+		_smudge.queue_free()
+		_smudge = null
 	freeze = false
 	sleeping = false
 	_calm = 0.0

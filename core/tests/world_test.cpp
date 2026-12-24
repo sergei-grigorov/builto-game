@@ -380,3 +380,74 @@ TEST_CASE("На береговых обрывчиках песок не беле
     CHECK(coast > 500);
     CHECK(white == 0);
 }
+
+namespace {
+/// Ровное место с дёрном не у самой воды.
+Vec3 meadow(const World& w) {
+    for (int i = 0; i < 4000; ++i) {
+        const float r = 6.0F * std::sqrt(static_cast<float>(i)), a = 2.4F * static_cast<float>(i),
+                    x = r * std::cos(a), z = r * std::sin(a), h = w.gen().height(x, z);
+        if (h < 3 || w.material(x, h - 0.15F, z) != M_TURF)
+            continue;
+        float most = 0;
+        for (int k = 0; k < 8; ++k) {
+            const float t = 0.785F * static_cast<float>(k);
+            most = std::max(
+                most, std::fabs(w.gen().height(x + 3 * std::cos(t), z + 3 * std::sin(t)) - h));
+        }
+        if (most < 0.35F)
+            return {x, h, z};
+    }
+    return {};
+}
+} // namespace
+
+TEST_CASE("Дёрн срезается с первого удара: под лопатой сразу земля, а вокруг трава цела") {
+    World w(7);
+    const Vec3 p = meadow(w);
+    REQUIRE(p.y > 0);
+    w.dig({p.x, p.y - 0.22F, p.z}, 0.52F, 0.3F, 1.0F);
+    const float y = w.top(p.x, p.z);
+    CHECK(y < p.y - 0.1F);
+    CHECK(w.material(p.x, y - 0.12F, p.z) != M_TURF);
+    CHECK(w.material(p.x + 2.5F, w.top(p.x + 2.5F, p.z) - 0.12F, p.z) == M_TURF);
+}
+
+TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {
+    World w(7);
+    w.set_soft(true);
+    const Vec3 p = meadow(w);
+    const auto cx = static_cast<std::int32_t>(std::floor(p.x / CHUNK)),
+               cz = static_cast<std::int32_t>(std::floor(p.z / CHUNK));
+    const auto at = [&](const std::vector<std::uint8_t>& m, float x, float z) {
+        const auto i = static_cast<std::size_t>((x / CHUNK - static_cast<float>(cx)) * LAWN),
+                   j = static_cast<std::size_t>((z / CHUNK - static_cast<float>(cz)) * LAWN);
+        return static_cast<int>(m[(j * LAWN + i) * 2]);
+    };
+    auto m = w.lawn(cx, cz);
+    REQUIRE(m.size() == static_cast<std::size_t>(LAWN * LAWN * 2));
+    CHECK(at(m, p.x, p.z) > 200);
+    CHECK(w.rims(cx, cz).idx.empty());
+    CHECK(w.cobbles(cx, cz).empty());
+    w.set_roads(3, {p.x - 6, p.z, p.x + 6, p.z, 1.6F});
+    CHECK(at(w.lawn(cx, cz), p.x, p.z) < 60);
+    CHECK(!w.cobbles(cx, cz).empty());
+    w.set_roads(3, {});
+    for (int i = 0; i < 4; ++i)
+        w.dig({p.x, p.y - 0.25F * static_cast<float>(i), p.z}, 0.8F, 0.3F, 1.0F);
+    m = w.lawn(cx, cz);
+    CHECK(at(m, p.x, p.z) < 60);
+    const MeshData lip = w.rims(cx, cz);
+    REQUIRE(!lip.idx.empty());
+    float low = 1e9F, high = -1e9F;
+    for (std::size_t i = 1; i < lip.pos.size(); i += 3) {
+        low = std::min(low, lip.pos[i]);
+        high = std::max(high, lip.pos[i]);
+    }
+    CHECK(high < p.y + 0.6F);
+    CHECK(low > p.y - 1.2F);
+    // Насыпная земля лежит комьями.
+    for (int i = 0; i < 12; ++i)
+        w.pour({p.x, p.y + 0.6F, p.z}, 0.4F, M_DIRT);
+    CHECK(!w.cobbles(cx, cz).empty());
+}

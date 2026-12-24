@@ -509,6 +509,41 @@ def tone(a, want, keep, chroma=1.0):
     return o.astype(np.uint8)
 
 
+def lumps(n=512, tile=2.6):
+    """Каменная стена из пухлых валунов: в красном и зелёном - наклон, в синем - насколько точка открыта (щели тёмные)."""
+    rng = np.random.default_rng(11)
+    y, x = np.mgrid[0:n, 0:n] * (tile / n)
+    h = np.full((n, n), -1.0)
+    spots = []
+    for r0, count in ((0.42, 9), (0.30, 26), (0.20, 60), (0.12, 90)):
+        for _ in range(count * 30):
+            if count == 0:
+                break
+            p, r = rng.random(2) * tile, r0 * rng.uniform(0.85, 1.12)
+            if all(math.hypot(*[min(abs(a - b), tile - abs(a - b)) for a, b in zip(p, q)]) > (r + s) * 0.80 for q, s in spots):
+                spots.append((p, r))
+                count -= 1
+    for p, r in spots:
+        a, e, lift = rng.uniform(0, math.pi), rng.uniform(0.78, 1.0), rng.uniform(-0.03, 0.05)
+        dx = (x - p[0] + tile / 2) % tile - tile / 2
+        dy = (y - p[1] + tile / 2) % tile - tile / 2
+        u, v = dx * math.cos(a) + dy * math.sin(a), (dy * math.cos(a) - dx * math.sin(a)) / e
+        d = np.sqrt(u * u + v * v) / r
+        d = np.clip(d * (1 + 0.05 * np.sin(np.arctan2(v, u) * 3 + p[0] * 9)), 0, None)
+        cap = np.where(d < 1.06, r * 0.75 * np.sqrt(np.clip(1.06 - d ** 2.4, 0, None)) + lift, -1.0)
+        h = np.maximum(h, cap)
+    h = np.maximum(h, -0.02 + 0.02 * np.sin(x * 2 * math.pi / tile * 3) * np.sin(y * 2 * math.pi / tile * 2))
+    pad = lambda a: np.pad(a, 24, mode="wrap")
+    cut = lambda a: a[24:-24, 24:-24]
+    soft_h = cut(cv2.GaussianBlur(pad(h).astype(np.float32), (0, 0), 2.6))
+    gx = (np.roll(soft_h, -1, 1) - np.roll(soft_h, 1, 1)) / (2 * tile / n)
+    gy = (np.roll(soft_h, -1, 0) - np.roll(soft_h, 1, 0)) / (2 * tile / n)
+    ao = np.clip(0.5 + (soft_h - cut(cv2.GaussianBlur(pad(h).astype(np.float32), (0, 0), 16))) * 6.5, 0, 1)
+    k = np.sqrt(gx * gx + gy * gy + 1)
+    pic = np.stack([-gx / k * 0.5 + 0.5, -gy / k * 0.5 + 0.5, ao], -1)
+    return np.clip(pic * 255, 0, 255).astype(np.uint8)
+
+
 def main(src, out):
     pic = {"grass": grass(), "rock": rock(), "sand": sand()}
     pic |= {"floor": floor(), "wall": wall(), "heap": heap()}
@@ -521,6 +556,7 @@ def main(src, out):
     rows += [ice, weave(), clay(), soft(), ashlar(), shingles(), plaster()]
     os.makedirs(out, exist_ok=True)
     cv2.imwrite(f"{out}/ground.png", np.concatenate(rows)[..., ::-1])
+    cv2.imwrite(f"{out}/lumps.png", lumps()[..., ::-1])
 
 
 if __name__ == "__main__":

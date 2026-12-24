@@ -118,8 +118,8 @@ vec3 paint_thing(vec3 c) {
 
 /// Язык пламени: чем прямее смотрим, тем ближе к жару.
 vec3 flame(float facing) {
-	vec3 c = mix(vec3(1.0, 0.42, 0.08), vec3(1.0, 0.75, 0.17), clamp(facing * 12.0 - 4.6, 0.0, 1.0));
-	return mix(c, vec3(1.0, 0.94, 0.62), clamp(facing * 16.0 - 13.5, 0.0, 1.0));
+	vec3 c = mix(vec3(1.0, 0.52, 0.12), vec3(1.0, 0.78, 0.24), st(0.10, 0.72, facing));
+	return mix(c, vec3(1.0, 0.94, 0.64), st(0.62, 1.0, facing) * 0.9);
 }
 
 vec3 snow_on(vec3 c, float amount) {
@@ -133,17 +133,23 @@ vec3 snow_on(vec3 c, float amount) {
 #define SETTLE \
 	face = NORMAL; \
 	tick = TIME; \
-	vec3 world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); \
+	/* Полотно тянут под рей неравномерно: нормаль делим на квадрат растяжения. */ \
+	vec3 world_n = normalize((MODEL_MATRIX * vec4(kind == 15.0 ? NORMAL / vec3(dot(MODEL_MATRIX[0], MODEL_MATRIX[0]), dot(MODEL_MATRIX[1], MODEL_MATRIX[1]), max(dot(MODEL_MATRIX[2], MODEL_MATRIX[2]), 1e-5)) : NORMAL, 0.0)).xyz); \
 	if ((kind == 17.0 || kind == 20.0) && abs(NORMAL.x) > 0.8) spot = VERTEX; \
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; \
 	vec3 look = CAMERA_POSITION_WORLD - world; \
 	float away = length(look); \
 	tone = vec4(dot(world_n, sun_dir.xyz) * 6.0 + 0.4, log2(away * 0.85 + 0.01), world_n.y, world.y); \
 	/* Травинки тонкие: свет на них такой же, как на земле под ними. */ \
-	vec3 form = kind == 4.0 ? normalize(world_n + vec3(0.0, 1.6, 0.0)) : world_n; \
+	vec3 form = kind == 4.0 || kind == 15.0 ? normalize(world_n + vec3(0.0, kind == 4.0 ? 1.6 : 0.7, 0.0)) : world_n; \
 	dim = fill_at(form, COLOR.a); \
 	beam = beam_at(form); \
+	if (kind == 15.0) beam += beam_at(-world_n) * 0.55; /* парусина светится насквозь */ \
 	gleam = kind == 4.0 ? vec3(0.0) : gleam_at(world_n, look / away, COLOR.a, kind == 16.0 || kind == 26.0 || kind == 27.0 ? 4.0 : 1.0); \
+	/* Плоские дальние стены и кровли (дробь у вида) не белеют всей плоскостью: у пухлых блестит только край. */ \
+	if (fract(UV.x + 0.5) > 0.65) gleam *= 0.22; \
+	/* Листва и хвоя матовее, и блик на них своего цвета: пятно светло-зелёное, а не белое. */ \
+	if (kind > 0.5 && kind < 3.5 || kind == 15.0) gleam *= 0.45 * (0.35 + COLOR.rgb); \
 	if (kind == 5.0) tone.x = dot(world_n, look) / away; \
 	lit = vec4(0.0, 0.0, 0.0, fog_at(away)); \
 	if (amb_light.w > 0.5) dim += fires_on(world, world_n, COLOR.a);

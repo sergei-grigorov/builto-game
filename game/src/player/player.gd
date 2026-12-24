@@ -74,7 +74,7 @@ var _bob := 0.0
 
 func _ready() -> void:
 	collision_layer = G.LAYER_BODY
-	collision_mask = G.SOLID
+	collision_mask = G.SOLID | G.LAYER_WARD
 	_cap = CapsuleShape3D.new()
 	_cap.radius = 0.30
 	_cap.height = 1.76

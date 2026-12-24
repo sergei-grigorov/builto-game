@@ -36,15 +36,16 @@ void fragment() {
 	float rag = texture(noise_map, place.xz * 0.011 + place.y * 0.02).g - 0.5;
 	// Снег у травы: рваный край вместо зубцов по сетке, и без жёлтой каймы.
 	bool melt = kind.x + wide.y > 1.06;
-	float layer = kind.x + wide.x * 0.2 + (melt ? rag * 1.5 : 0.0) > 0.5 ? 0.0 : kind.y + (kind.y + wide.y > 1.06 ? rag * 1.5 : 0.0) > 0.5 ? 4.0 : wide.y > (1.0 - kind.x) * 0.4 ? 5.0 : 1.0; // последнее - голая земля: улицы и тропы
+	float layer = kind.x + wide.x * 0.2 + rag * (melt ? 1.5 : 1.1) * (1.0 - abs(kind.x * 2.0 - 1.0) * 0.5) > 0.5 ? 0.0 : kind.y + (kind.y + wide.y > 1.06 ? rag * 1.5 : 0.0) > 0.5 ? 4.0 : wide.y > (1.0 - kind.x) * 0.4 ? 5.0 : 1.0; // последнее - голая земля: улицы и тропы
 	vec3 c = textureLod(ground, vec3(place.xz * 0.094, layer), kind.w).rgb * paint;
 	if (layer < 0.5) c *= 1.0 + wide.x * vec3(0.62, 0.45, 0.10) + wide.z * vec3(0.36, 0.26, 0.05); // пятна только на траве, как вблизи
 	if (layer == 1.0) c *= vec3(1.32, 1.25, 1.17);
 	if (layer > 0.5 && (melt || kind.y + wide.y > 1.06) && layer != 4.0) c = textureLod(ground, vec3(place.xz * 0.094, 11.0), kind.w).rgb * vec3(0.97, 0.98, 1.0);
 	// Там, где трава сходится со снегом или песком, оттенки складываются: ярче самой травы не бывает.
 	if (layer < 0.5) c *= min(1.0, mix(mix(0.56, 1.20, st(0.80, 0.99, kind.x)), 1.0, season_b.x) / max(dot(c, vec3(0.3, 0.6, 0.1)), 0.01));
-	if (season_b.x > 0.01 && layer < 0.5) c = mix(c, textureLod(ground, vec3(place.xz * 0.094, 11.0), kind.w).rgb, season_b.x * 0.85);
 	if (season_a.w > 0.01 && layer < 0.5) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
+	// Снег ложится поверх пожухлой травы, а не желтеет вместе с ней.
+	if (season_b.x > 0.01 && layer < 0.5) c = mix(c, textureLod(ground, vec3(place.xz * 0.094, 11.0), kind.w).rgb, season_b.x * 0.96);
 	// Холмы и горы лепные: свет мягко обнимает склон, вблизи - как у земли под ногами.
 	vec3 n = normalize(slope.xyz);
 	float far = clamp((slope.w - 60.0) * 0.008, 0.0, 1.0);

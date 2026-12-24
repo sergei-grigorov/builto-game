@@ -8,6 +8,7 @@ const LAYER_BODY := 8  # звери, люди, игрок
 const LAYER_LOOSE := 16  # вещи и обломки
 const LAYER_VEHICLE := 32
 const LAYER_AREA := 64
+const LAYER_WARD := 128  # короб сложенного дома: игрока не пускает, а выстрелы и взгляд проходят
 const SOLID := LAYER_TERRAIN | LAYER_BUILD | LAYER_TREE | LAYER_VEHICLE
 
 static var tree: SceneTree
@@ -218,6 +219,9 @@ static func bye() -> void:
 	Fx._mats.clear()
 	Fx._puffs.clear()
 	Quarter._mesh.clear()
+	Fitted._made.clear()
+	Fitted._glass = null
+	LooseItem._flat = null
 	Shaped._moulds.clear()
 	Shaped._baked.clear()
 	Throng._figure.clear()
@@ -252,7 +256,7 @@ static func people(name: String) -> Mesh:
 
 
 const PAINTS: Dictionary = {
-	"terrain": {"ground": "ground", "noise_map": "noise"},
+	"terrain": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
 	"turf": {"ground": "ground", "noise_map": "noise"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise"},

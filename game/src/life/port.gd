@@ -80,6 +80,30 @@ static func _fit(item: String, at: Vector3, w: float, h: float, yaw := 0.0) -> A
 	return Blueprint._fit(item, at.x, at.y, at.z, w, h, yaw)
 
 
+## Фахверк: тёмные брусья по светлой штукатурке - стойки у углов и между окнами, пояс под окнами и раскосы на боковых стенах.
+## frame - с какой стороны бруса улица: издали рисуется одна эта грань, см. Quarter.shell.
+static func timbers(w: float, d: float, y: float, h: float) -> Array:
+	const DARK := "8f5a34"
+	const BAR := Vector3(0.15, 0.15, 0.12)
+	var out := []
+	var side := func(xf: Transform3D, l: float, posts: Array, braces: bool) -> void:
+		var bar := func(at: Vector3, long: float, tilt: float) -> void:
+			out.append(["beam", xf * Transform3D(Basis(Vector3.BACK, tilt), at), Vector3(long, BAR.y, BAR.z), {"paint": DARK, "frame": -1}])
+		for x: float in posts:
+			bar.call(Vector3(x, h * 0.5 + 0.02, 0), h - 0.18, PI * 0.5)
+		bar.call(Vector3(0, 0.80, 0), l - 0.1, 0.0)
+		bar.call(Vector3(0, h - 0.04, 0), l + 0.1, 0.0)
+		if braces:
+			for s: float in [-1.0, 1.0]:
+				bar.call(Vector3(s * (l * 0.5 - 0.72), 1.76, 0), 2.05, s * 1.10)
+	var edge := w * 0.5 - 0.08
+	var mid := w * 0.15
+	side.call(Transform3D(Basis.IDENTITY, Vector3(0, y, -d * 0.5 - 0.03)), w, [-edge, -mid, mid, edge] if w > 5.6 else [-edge, edge], false)
+	for s: float in [-1.0, 1.0]:
+		side.call(Transform3D(Basis(Vector3.UP, -s * PI * 0.5), Vector3(s * (w * 0.5 + 0.03), y, 0)), d, [-d * 0.5 + 0.08, -1.25, 1.25, d * 0.5 - 0.08], true)
+	return out
+
+
 ## Городской дом: каменный низ, штукатуреный верх, черепица. front смотрит в -z.
 static func house(w: float, d: float, floors: int, paint: String, shop := false) -> Array:
 	const H := 2.8
@@ -113,6 +137,8 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false)
 			out.append(_p("plank", Vector3(-0.55, y + 0.02, 0), Vector3(w - 1.1 - T * 2.0, 0.1, d - T * 2.0)))
 			out.append(_p("plank", Vector3(w * 0.5 - T - 0.52, y + 0.02, -0.55), Vector3(1.04, 0.1, d - T * 2.0 - 1.1)))
 			out.append(_p("beam", Vector3(0, y - 0.06, -d * 0.5 - 0.02), Vector3(w + 0.16, 0.2, 0.2)))
+			if paint == FACADE[0]:
+				out.append_array(timbers(w, d, y, H))
 			for k in 3:
 				out.append(_p("ladder", Vector3(w * 0.5 - T - 0.5, y - H + 0.5 + k * 0.98, d * 0.5 - T - 0.1), Vector3(0.56, 1.0, 0.08)))
 	var top := floors * H

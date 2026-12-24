@@ -36,6 +36,8 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", t.names())
 	t.ok(await t.do("Заменить"), "бревно заменено")
 	await t.sec(1.0)
-	var n := G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.item in ["log", "log_birch"]).size()
-	t.ok(n == 6 and G.build.parts.values().any(func(p: Build.Piece) -> bool: return p.item == "log_birch"), "стена цела, в ней берёза: %d" % n)
+	# Свои брёвна - рядом: неподалёку может стоять целая деревня.
+	var mine: Array = G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.item in ["log", "log_birch"] and p.xf.origin.distance_to(c) < 4.0)
+	var n := mine.size()
+	t.ok(n == 6 and mine.any(func(p: Build.Piece) -> bool: return p.item == "log_birch"), "стена цела, в ней берёза: %d" % n)
 	await t.shot("w_birch")

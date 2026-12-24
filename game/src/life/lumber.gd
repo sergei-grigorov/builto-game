@@ -12,6 +12,7 @@ var list: Array = []  # {id, v, at, n, logs, stop, stage, a, b, last, t}
 var _men: Dictionary = {}
 var _heaps: Dictionary = {}
 var _tick := 10.0
+var _seek := false  # лес для вылазки сейчас ищет рабочий поток
 
 
 func tick(dt: float) -> void:
@@ -21,16 +22,25 @@ func tick(dt: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 15.0
-	if list.size() > 2 or G.sky.hour() < 6.5 or G.sky.hour() > 13.0:
+	if _seek or list.size() > 2 or G.sky.hour() < 6.5 or G.sky.hour() > 13.0:
 		return
 	for v in G.folk.around(G.player.global_position, 1, true):
 		if v.born and v.style in ["wood", "stone"] and int(v.pop) > 4 and not v.has("cut") and G.sky.time - float(v.get("cut_at", -99.0)) > EVERY and float(v.get("pile", 0.0)) < 14.0 and (v.get("bare", false) or G.rng.randf() < 0.05):
-			start(v)
+			# Лес ищет рабочий поток: полсотни мест с дорогой по воде от каждого - это заметный рывок.
+			_seek = true
+			v.cut_at = G.sky.time
+			var full := _camps()
+			G.job(func() -> void:
+				var f := forest(v, full)
+				(func() -> void:
+					_seek = false
+					if not v.has("cut"):
+						_depart(v, f)).call_deferred())
 			return
 
 
-## Куда пойдут: в лес, лучше к воде, по которой брёвна сплавляют домой.
-static func forest(v: Dictionary) -> Dictionary:
+## Куда пойдут: в лес, лучше к воде, по которой брёвна сплавляют домой. full - занятые места: [точка, радиус].
+static func forest(v: Dictionary, full: Array = _camps()) -> Dictionary:
 	var best := {}
 	var bs := 1e9
 	for i in 48:
@@ -40,7 +50,7 @@ static func forest(v: Dictionary) -> Dictionary:
 		if not Exodus.land(p.x, p.z) or not G.world.biome(p.x, p.z) in [2, 3, 4]:
 			continue
 		var s := G.folk._slope(p, 5.0)
-		if s.y - s.x > 2.6 or _busy(p):
+		if s.y - s.x > 2.6 or full.any(func(q: Array) -> bool: return (q[0] as Vector2).distance_to(G.flat(p)) < float(q[1])):
 			continue
 		p.y = G.world.top(p.x, p.z)
 		var way := Rafting.route(p, v.p)
@@ -53,18 +63,25 @@ static func forest(v: Dictionary) -> Dictionary:
 	return best
 
 
-## Здесь уже стоит чей-то лагерь или его остатки: шалаш в шалаш не ставят.
-static func _busy(p: Vector3) -> bool:
+## Где уже стоит чей-то лагерь или его остатки: шалаш в шалаш не ставят.
+static func _camps() -> Array:
+	var out := []
 	var camp: Dictionary = G.folk.squad.camp
-	if not camp.is_empty() and G.flat(camp.at).distance_to(G.flat(p)) < 22.0:
-		return true
-	return G.folk.exodus.stops.any(func(s: Dictionary) -> bool: return int(s.huts) > 0 and G.flat(G.vec(s.at)).distance_to(G.flat(p)) < 16.0)
+	if not camp.is_empty():
+		out.append([G.flat(camp.at), 22.0])
+	for s: Dictionary in G.folk.exodus.stops:
+		if int(s.huts) > 0:
+			out.append([G.flat(G.vec(s.at)), 16.0])
+	return out
 
 
 func start(v: Dictionary) -> Dictionary:
+	return _depart(v, forest(v))
+
+
+func _depart(v: Dictionary, f: Dictionary) -> Dictionary:
 	v.cut_at = G.sky.time
 	v.erase("bare")
-	var f := forest(v)
 	if f.is_empty():
 		return {}
 	var n := clampi(int(v.pop) / 4 + 1, 2, 3)

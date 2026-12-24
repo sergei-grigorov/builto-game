@@ -10,6 +10,7 @@ uniform vec4 hole = vec4(0.0); // где уже стоят настоящие
 uniform float haze = 0.86; // даль не тонет в дымке целиком
 
 varying vec3 tint;
+varying vec3 rust; // во что осенью перекрашивается листва
 varying float mist;
 varying flat float leaf;
 
@@ -32,9 +33,10 @@ void vertex() {
 	UV = c.xy + vec2(INSTANCE_CUSTOM.y > 0.5 ? 1.0 - UV.x : UV.x, UV.y) * c.zw;
 	// Лист снят при дневном свете: переводим его в нынешний.
 	tint = (sun_light.rgb + amb_light.rgb) / vec3(1.03, 1.0, 0.96);
+	rust = vec3(1.0);
 	if (leaf < 0.5) {
 		float a = st(INSTANCE_CUSTOM.z * 0.5, INSTANCE_CUSTOM.z * 0.5 + 0.5, season_a.w);
-		tint *= mix(vec3(1.0), mix(vec3(1.75, 0.78, 0.30), vec3(1.55, 1.02, 0.36), fract(INSTANCE_CUSTOM.z * 7.3)), a);
+		rust = mix(vec3(1.0), mix(vec3(1.75, 0.78, 0.30), vec3(1.55, 1.02, 0.36), fract(INSTANCE_CUSTOM.z * 7.3)), a);
 	}
 	mist = fog_at(dist) * haze;
 }
@@ -42,7 +44,13 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(sheet, UV);
 	if (c.a < 0.40) discard;
+	// Желтеет только листва: у стволов красного больше зелёного, у хвои синего больше красного.
+	float yellow = st(0.0, 0.05, c.g - c.r) * st(0.0, 0.05, c.r - c.b);
 	// Снег лежит там же, где на настоящем дереве: это место помечено на листе прозрачностью.
-	if (season_b.x > 0.01 && leaf < 2.5) c.rgb = mix(c.rgb, vec3(0.92, 0.95, 1.0), st(0.80, 0.94, c.a) * season_b.x);
-	ALBEDO = mix(lin(c.rgb) * tint, fog_tint.rgb, mist);
+	if (season_b.x > 0.01 && leaf < 2.5) {
+		float white = st(0.80, 0.94, c.a) * season_b.x;
+		c.rgb = mix(c.rgb, vec3(0.92, 0.95, 1.0), white);
+		yellow *= 1.0 - white;
+	}
+	ALBEDO = mix(lin(c.rgb) * tint * mix(vec3(1.0), rust, yellow), fog_tint.rgb, mist);
 }

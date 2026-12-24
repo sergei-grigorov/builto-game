@@ -558,7 +558,10 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
     } else if (skin && q.snow <= 0 && top + (q.natural ? q.sand * inv : 0.0F) > 0.02F) {
         // У нетронутой земли граница песка и травы - плавная линия по высоте над водой.
         const float b = gen_.beach(x, z, c), share = q.natural ? 1.0F : top;
-        const float flat = smooth(0.48F, 0.20F, slope);
+        float flat = smooth(0.48F, 0.20F, slope);
+        // Ниже прежней земли дёрна не бывает: недокопанный клочок в яме - уже земля.
+        if (soft_ && !q.natural)
+            flat *= smooth(0.34F, 0.16F, c.height - y);
         grass = flat * std::min(share, 1 - b);
         // Обрывчик у пляжа - тоже песок, а не полоса голой земли.
         sand = std::max(
@@ -603,9 +606,14 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
             }
         }
     }
+    // На нетронутом склоне глубины нет, как бы круто он ни шёл: тень под дёрном и слои почвы -
+    // только у вырытого.
+    float deep = (c.height - y) / 4;
+    if (soft_ && (q.natural ? skin : skin && gen_.density(x, y, z, c) < 0.12F))
+        deep = 0;
     out.col.insert(out.col.end(), {clamp01(col.r / avg->r * 0.5F), clamp01(col.g / avg->g * 0.5F),
                                    clamp01(col.b / avg->b * 0.5F),
-                                   clamp01((c.height - y) / 4)}); // последнее - глубина под дёрном
+                                   clamp01(deep)}); // последнее - глубина под дёрном
     out.uv.insert(out.uv.end(), {grass, q.crystal * inv > 0.5F ? 2.0F : hard});
     out.uv2.insert(out.uv2.end(), {sand, heap});
     for (const float v :
@@ -1432,7 +1440,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                 continue;
             hit[vid(i, j)] = any = true;
             sunk[vid(i, j)] = h - y;
-            if (top != M_TURF)
+            if (top != M_TURF || h - y > 0.25F)
                 live[vid(i, j)] = 0;
         }
     if (!any)

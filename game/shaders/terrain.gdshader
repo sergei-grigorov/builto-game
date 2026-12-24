@@ -7,6 +7,7 @@ render_mode unshaded, fog_disabled, cull_back;
 
 uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
+uniform sampler2D lumps : repeat_enable, filter_linear_mipmap; // пухлые валуны: x, y - наклон, z - насколько точка открыта
 uniform sampler2D shade_map : repeat_disable, filter_linear; // тени: вид на всё, что её бросает, со стороны солнца
 uniform sampler2D lawn_map : repeat_enable, filter_linear; // карта дёрна вокруг игрока - Lawn; x - трава, y - высота уступа (0 - карты нет, 0,5 - ровно, 1 - полный)
 global uniform vec4 shade_x; // место в мире -> место на картинке теней
@@ -54,12 +55,14 @@ void fragment() {
 	vec3 out_n = face;
 	vec2 top_at = place.xz;
 	float puff = 0.0; // насколько близко круглый край
+	float knob = 0.0; // каменная стена из валунов
+	float knob_ao = 1.0;
 	float low = 1.0; // высота на боку: у земли 0
 	float ledge_shade = 1.0;
 	float round_in = near.y;
-	if (round_in > 0.0 && !melt && face.y > 0.55) {
+	if (round_in > 0.0 && !melt && face.y > (COLOR.a < 0.02 ? 0.25 : 0.55)) {
 		vec2 here = textureLod(lawn_map, place.xz / 128.0, 0.0).rg;
-		round_in *= clamp(here.y * 4.0 - 1.0, 0.0, 1.0);
+		round_in *= clamp(here.y * 4.0 - 1.0, 0.0, 1.0) * step(COLOR.a, 0.16); // под землёй своя трава не растёт
 		if (round_in > 0.02) {
 			vec3 ray = place - CAMERA_POSITION_WORLD;
 			float tall = LEDGE * round_in * clamp(here.y * 2.0 - 1.0, 0.0, 1.0);
@@ -129,10 +132,26 @@ void fragment() {
 		bool sand = melt || cap || UV2.x + nz.y * 0.18 + 0.6 * step(0.05, UV2.x) * step(COLOR.a, 0.03) > rest;
 		bool heap = UV2.y + nz.y * 0.10 > rest;
 		bool top = face.y + nz.y * 0.16 > 0.62;
-		float layer = rock ? 4.0 : sand ? 5.0 : heap ? 3.0 : top ? 1.0 : 2.0;
+		float layer = rock ? 4.0 : sand ? 5.0 : heap ? 3.0 : top || COLOR.a < 0.02 ? 1.0 : 2.0; // слои почвы видны только на срезе ямы, склон холма - ровная земля
 		vec2 uv = place.xz;
 		if (face.y < 0.62) uv = abs(face.x) + nz.x * 0.35 > abs(face.z) ? vec2(place.z, -place.y) : vec2(place.x, -place.y);
 		vec3 q = textureLod(ground, vec3(uv * TILE, layer), layer == 2.0 ? max(near.x, 2.5) : lod).rgb;
+		if (rock) {
+			// Камень лепной: стена из пухлых валунов, в щелях темно.
+			// Три проекции сходятся плавно, иначе на поворотах стены видны швы.
+			vec3 w = pow(abs(face), vec3(5.0));
+			w /= w.x + w.y + w.z;
+			float l = max(near.x - 1.2, 0.0);
+			vec3 kx = w.x > 0.02 ? textureLod(lumps, vec2(place.z, -place.y) / 2.6, l).rgb : vec3(0.5);
+			vec3 ky = w.y > 0.02 ? textureLod(lumps, place.xz / 2.6, l).rgb : vec3(0.5);
+			vec3 kz = w.z > 0.02 ? textureLod(lumps, vec2(place.x, -place.y) / 2.6 + 0.37, l).rgb : vec3(0.5);
+			knob = clamp(1.3 - near.x * 0.22, 0.0, 1.0) * (COLOR.a > 0.06 ? 1.0 : 0.6);
+			knob_ao = mix(1.0, dot(vec3(kx.z, ky.z, kz.z), w), knob);
+			kx = kx * 2.0 - 1.0;
+			ky = ky * 2.0 - 1.0;
+			kz = kz * 2.0 - 1.0;
+			out_n = normalize(face * 0.75 + (vec3(0.0, -kx.y, kx.x) * w.x + vec3(ky.x, 0.0, ky.y) * w.y + vec3(kz.x, -kz.y, 0.0) * w.z) * knob);
+		}
 		vec3 tint = heap && !rock && !sand || (melt || cap) && !rock ? vec3(1.0) : COLOR.rgb * 2.0;
 		if (rock && UV.y > 1.01) {
 			// Жила: от сглаженного цвета вершин отнимаем камень - остаётся чистая краска с ясным краем.
@@ -172,6 +191,11 @@ void fragment() {
 		lit = beam_at(out_n) * mix(0.6, 1.0, ao);
 		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), ao, 0.30) * sun * puff;
 	}
-	if (amb_light.w > 0.5) light += fires_on(place, out_n, 1.0);
+	if (knob > 0.0) {
+		light = fill_at(out_n, knob_ao);
+		lit = beam_at(out_n) * mix(0.4, 1.0, knob_ao);
+		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), knob_ao, 0.5) * sun;
+	}
+	if (amb_light.w > 0.5) light += fires_on(place, out_n, knob_ao);
 	ALBEDO = shine_wet(c, light + lit * sun, wet, shade.z) + emit;
 }
