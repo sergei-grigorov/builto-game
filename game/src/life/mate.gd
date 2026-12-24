@@ -30,6 +30,10 @@ func label(q: Person) -> String:
 		t = Lang.t("выгнан, ждёт землю")
 	if Exodus.is_sore(m):
 		t += Lang.t(", обижен")
+	elif float(m.get("stale", 0.0)) >= 0.45:
+		t += Lang.t(", недоволен")
+	if m.get("away", false):
+		t = Lang.t("идёт в деревню рассказать, что видел")
 	if m.get("weak", false):
 		t += Lang.t(", голоден")
 	elif str(m.get("lack", "")) != "":
@@ -42,6 +46,12 @@ func label(q: Person) -> String:
 
 
 func options(a: Acts, q: Person) -> bool:
+	if m.has("tell"):
+		a.list.append(Acts.act(Lang.t("Уговорить молчать: 15 монет"), "coin", "put", 0.6, func() -> void:
+			if G.player.bag.take("coin", 15):
+				G.folk.gossip.hush(m, q)
+			else:
+				G.say(Lang.t("Не хватает монет: нужно %d") % 15, "bad")))
 	a.list.append(Acts.act(Lang.t("Поручить"), "@talk", "", 0.0, func() -> void: G.hud.open("squad", q)))
 	return true
 
@@ -111,6 +121,13 @@ func drive(q: Person, dt: float) -> Array:
 		return [f, 2.1 if f != Vector3.ZERO else 0.0]
 	if G.sky.time - float(m.fed) > Squad.MEAL:
 		_eat(q)
+	if job == "follow" and not q._steps.is_empty():
+		var go := q._follow(dt)
+		return [go, 2.6 if go != Vector3.ZERO else 0.0]
+	if job == "follow" and _rest <= 0.0 and G.sky.time - float(m.fed) > Squad.MEAL * 1.4 and G.sky.hour() > 6.0 and G.sky.hour() < 20.0 and _alone():
+		q._steps = s.forage(q)
+		q._on = false
+		q._left = 0.0
 	var h := G.sky.hour()
 	if (h > 22.0 or h < 5.4) and job != "guard":
 		return _night(q)
@@ -149,8 +166,15 @@ func drive(q: Person, dt: float) -> Array:
 			q._left = 0.0
 		return [Vector3.ZERO, 0.0]
 	# Обиженный за своих работает вполсилы.
-	var d := q._follow(dt * (0.62 if Exodus.is_sore(m) else 1.0))
+	var d := q._follow(dt * Squad.zeal(m))
 	return [d, (1.4 if q._load.visible else 2.1) if d != Vector3.ZERO else 0.0]
+
+
+## За добычей ходят по одному, остальные ждут.
+func _alone() -> bool:
+	return not s.mates.any(func(o: Dictionary) -> bool:
+		var p := s.person(o)
+		return p != null and not is_same(o, m) and not p._steps.is_empty())
 
 
 func busy(q: Person) -> bool:
@@ -187,13 +211,15 @@ func _eat(q: Person) -> void:
 		if sea == null and s.count(id) > 0:
 			s.store[id] = s.count(id) - 1
 			m.fed = G.sky.time
-			_rest = 9.0
+			_rest = 11.0
+			q.dine(11.0)
 			return
 	for id in Squad.EAT:
 		if G.player.bag.count(id) > 0 and q.global_position.distance_to(G.player.global_position) < 20.0:
 			G.player.bag.take(id, 1)
 			m.fed = G.sky.time
-			_rest = 9.0
+			_rest = 11.0
+			q.dine(11.0)
 			G.say(Lang.t("%s берёт из рюкзака: %s") % [m.name, Lang.low(Items.title(id))])
 			return
 	if not s.sea and G.sky.time - float(m.fed) > Squad.MEAL * 4.0:

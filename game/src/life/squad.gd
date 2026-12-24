@@ -233,7 +233,7 @@ func pace(v: Vehicle) -> float:
 		for m: Dictionary in mates:
 			if m.get("out", false):
 				continue
-			n += (0.7 if Exodus.is_sore(m) else 1.0) * (0.45 if m.get("weak", false) else 0.8 if str(m.get("lack", "")) != "" else 1.0)
+			n += zeal(m) * (0.45 if m.get("weak", false) else 0.8 if str(m.get("lack", "")) != "" else 1.0)
 	return clampf(n / need, 0.30, 1.0) * (1.3 if v == vessel and alert == "all" else 1.0)
 
 
@@ -318,7 +318,7 @@ func tick(dt: float) -> void:
 		if m.job == "follow" or q.global_position.distance_to(G.player.global_position) < 110.0:
 			m.near = G.sky.time
 		# Отстал: догоняет незаметно, как и питомцы.
-		if m.job == "follow" and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat:
+		if m.job == "follow" and not m.get("away", false) and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat:
 			_warp(q)
 	if afloat:
 		_flotilla()
@@ -327,6 +327,7 @@ func tick(dt: float) -> void:
 
 ## Кто остался не у дел и давно не видел игрока, тот решает, что его бросили. Моряки при судне ждут: у них есть дом и служба.
 func _wait_out() -> void:
+	_envy()
 	if sea and is_instance_valid(vessel):
 		return
 	var gone := []
@@ -347,6 +348,43 @@ func _wait_out() -> void:
 		G.say(Lang.t("Твои люди в лагере давно тебя не видели и поговаривают, что ты их бросил"), "bad")
 	elif ago < 0.5:
 		_told.erase("wait")
+
+
+## Кого раз за разом не берут в вылазки, тот копит недовольство: ворчит, работает хуже и однажды уходит к другим людям.
+## Берут с собой - отходит. m.stale: 0 доволен, 0.45 ворчит, 0.7 работает вполсилы, 1 готов уйти.
+func _envy() -> void:
+	var day := (G.sky.time - _stale_at) if _stale_at >= 0.0 else 0.0
+	_stale_at = G.sky.time
+	if day <= 0.0 or day > 30.0:
+		return
+	# Вылазка - это когда игрок ушёл далеко и с ним кто-то из своих.
+	var me := G.player.global_position
+	var out: bool = ([G.folk.squad] as Array).any(func(s: Squad) -> bool: return s.mates.any(func(m: Dictionary) -> bool: return m.job == "follow")) or G.player.deck != null and G.folk.fleet.of(G.player.deck) != null
+	var ready := []
+	for m: Dictionary in mates:
+		var was := float(m.get("stale", 0.0))
+		var home: Vector3 = vessel.global_position if sea and is_instance_valid(vessel) else G.vec(m.at)
+		if not sea and m.job == "follow" or sea and not ashore:
+			m.stale = maxf(0.0, was - day * 0.7)
+		elif out and G.flat(home).distance_to(G.flat(me)) > 110.0:
+			m.stale = minf(1.3, was + day * 0.2)
+		else:
+			m.stale = maxf(0.0, was - day * 0.05)
+		if was < 0.45 and float(m.stale) >= 0.45:
+			G.say(Lang.t("%s: другие ходят с тобой, а я всё в лагере сижу. Возьми и меня") % m.name, "bad")
+		if float(m.stale) >= 1.0 and not m.get("cap", false):
+			ready.append(m)
+	if not ready.is_empty() and G.rng.randf() < 1.0 - pow(0.6, day):
+		ready.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.stale) > float(b.stale))
+		G.folk.exodus.stray(self, ready.slice(0, 1 + G.rng.randi() % 3))
+
+
+var _stale_at := -1.0
+
+
+## Насколько споро работает человек: обида за своих и сидение в лагере тянут вниз.
+static func zeal(m: Dictionary) -> float:
+	return (0.62 if Exodus.is_sore(m) else 1.0) * (0.7 if float(m.get("stale", 0.0)) >= 0.7 else 1.0)
 
 
 func _watch_vessel() -> void:
@@ -599,6 +637,18 @@ func _own(q: Person) -> Array:
 		"cook":
 			for raw: String in Hold.RAW:
 				if raw != str(Hold.RAW[raw]) and count(raw) > 0 and (count("log") > 0 or count("stick") > 0 or count("firewood") > 0):
+					var hot: Dictionary = (Items.get_def(raw).get("heat", [{}]) as Array)[0]
+					var own: Vector3 = depot if camp.is_empty() else camp.at
+					if hot.get("to", "") == Hold.RAW[raw] and not hot.has("need") and not hot.get("closed", false):
+						var n := mini(count(raw), 3)
+						var trip := Kitchen.cook(q, own, 14.0, raw, n, func(f: Fire) -> bool: return not f.folk, func(got: int) -> void:
+							got = mini(got, count(raw))
+							spend({raw: got})
+							add(Hold.RAW[raw], got)
+							if G.rng.randf() < 0.3:
+								spend({"log": 1}))
+						if not trip.is_empty():
+							return trip
 					return [{"go": _by_depot(q), "r": 1.6, "do": "cook", "t": 7.0, "face": depot, "carry": "", "fn": func() -> void:
 						if spend({raw: 1}):
 							var veg := ""
@@ -648,6 +698,22 @@ func _hunt(q: Person) -> Array:
 			if is_instance_valid(it) and it.dead:
 				store["meat"] = count("meat") + maxi(1, int(it.d.meat) / 2)
 				it.queue_free()}, _put_step(q, "food_", 0, "block")]
+
+
+## В пути есть нечего: добывают сами - бьют зверя поблизости и делят на всех, а нет его - ищут ягоды и коренья.
+func forage(q: Person) -> Array:
+	var m := (q.brain as Mate).m
+	var trip := Larder.hunt(q, q.global_position, 38.0, func(_n: float) -> void:
+		G.say(Lang.t("%s добывает дичь: отряд сыт") % m.name, "ok")
+		for o: Dictionary in mates:
+			var p := person(o)
+			if o == m or p and p.global_position.distance_to(q.global_position) < 40.0:
+				o.fed = G.sky.time)
+	if not trip.is_empty():
+		return trip
+	var a := G.rng.randf() * TAU
+	var at := q.global_position + Vector3(cos(a), 0, sin(a)) * 7.0
+	return [{"go": at, "r": 1.4, "do": "lift", "t": 6.0, "carry": "", "wait": 8.0, "fn": func() -> void: m.fed = G.sky.time - MEAL * 0.5}]
 
 
 func _food() -> int:

@@ -78,6 +78,7 @@ func gift(st: Dictionary) -> void:
 
 func _owe(worth: float) -> void:
 	v.gift = float(v.get("gift", 0.0)) + worth
+	G.folk.thanks(v, worth * 0.8)
 	if float(v.gift) >= Folk.GIFT and not v.get("extra", false):
 		v.extra = true
 		v.rep = int(v.rep) + 8
@@ -98,6 +99,13 @@ func next(q: Person) -> Array:
 		return _clearing()
 	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6:
 		return _forging(q)
+	if q.role == "hunter" and not _taken.has("hunt") and Larder.want(v):
+		var trip := Larder.hunt(q, v.fire, 75.0, func(n: float) -> void:
+			Larder.add(v, n * 0.8)
+			v.stock["hide"] = int(v.stock.get("hide", 0)) + 1
+			G.snd.at("thud", v.fire, -6.0))
+		if not trip.is_empty():
+			return trip
 	var given := _given()
 	if not given.is_empty():
 		return given

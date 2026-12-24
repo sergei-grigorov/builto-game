@@ -1,0 +1,245 @@
+class_name Gossip
+extends RefCounted
+## Молва о проступках игрока. В дальние деревни слух доходит через столько суток, сколько до них идти, а по соседству с игроком
+## его приносят только люди: сходили в гости и рассказали. С каждым пересказом он слабеет, через месяц его забывают.
+
+const SPEED := 240.0  # м в сутки
+const NEAR := 900.0  # ближе к игроку новости носят ногами
+const OLD := 28.0  # суток помнят
+const FADE := 0.62  # что остаётся от слуха после пересказа
+const WALK := 520.0  # ближе этого свои сами сходят и сдадут
+const EYES := 45.0  # с такого расстояния видят, что творится
+static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих"})
+
+# Свои видели: [насколько портится настроение, с какой вероятностью уходит].
+const SHOCK: Dictionary = {"steal": [0.14, 0.03], "break": [0.14, 0.03], "hit": [0.28, 0.12], "fire": [0.38, 0.20], "kill": [0.60, 0.42]}
+
+var acts: Array = []  # {id, t, v, at: [x, z], k, what}
+var _calm: Dictionary = {}  # деревня и проступок -> когда следующий раз считать
+var _tick := 3.0
+
+
+## Игрок набедокурил у деревни v. k - насколько упадёт там его имя. known - уже вычли, осталось пустить слух.
+func bad(v: Dictionary, what: String, k: int, known := false) -> void:
+	if v.is_empty() or not G.folk.villages.has(v.get("id", "")):
+		return
+	var key := str(v.id) + what
+	if not known:
+		if float(_calm.get(key, -1.0)) > G.sky.time:
+			return
+		_calm[key] = G.sky.time + 0.012
+		v.rep = int(v.rep) - k
+		G.say(Lang.t("%s: это видели. Репутация %d") % [v.name, int(v.rep)], "bad")
+	_note(v, what, k, true)
+	_mates(v, what)
+
+
+## Запомнить проступок. here - в самой деревне о нём уже знают.
+func _note(v: Dictionary, what: String, k: int, here: bool) -> void:
+	# Одинаковые выходки подряд - один слух, только громче.
+	for a: Dictionary in acts:
+		if a.v == v.id and a.what == what and G.sky.time - float(a.t) < 0.5:
+			a.k = mini(int(a.k) + k, 60)
+			return
+	var id := "%x" % (randi() & 0xffffff)
+	acts.append({"id": id, "t": snappedf(G.sky.time, 0.01), "v": v.id, "at": [roundf(v.p.x), roundf(v.p.z)], "k": k, "what": what})
+	if here:
+		(v.get_or_add("told", {}) as Dictionary)[id] = 1.0
+
+
+## Кто из отряда это видел: настроение падает, а кто-то собирает вещи. Ушедший расскажет там, где осядет.
+func _mates(v: Dictionary, what: String) -> bool:
+	if not SHOCK.has(what):
+		return false
+	var me := G.player.global_position
+	var out := []
+	var saw := 0
+	var from: Squad = null
+	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q == null or q.state == "sleep" or q.global_position.distance_to(me) > EYES:
+				continue
+			saw += 1
+			(m.get_or_add("saw", {}) as Dictionary)[what] = G.sky.time
+			var own := 2.0 if m.village == v.id else 1.0
+			m.stale = clampf(float(m.get("stale", 0.0)) + float(SHOCK[what][0]) * minf(own, 1.6), 0.0, 1.3)
+			if what in ["hit", "fire", "kill"]:
+				m.sore = maxf(float(m.get("sore", 0.0)), G.sky.time + 2.0)
+			if G.rng.randf() < float(SHOCK[what][1]) * own and (from == null or from == s) and out.size() < 3 and not m.get("cap", false) and not s._aboard(q):
+				out.append(m)
+				from = s
+	if saw > 0 and out.is_empty() and float(_calm.get("mates" + what, -1.0)) < G.sky.time:
+		_calm["mates" + what] = G.sky.time + 0.03
+		G.say(Lang.t("Свои видели, как ты это сделал. Отряд помрачнел"), "bad")
+	if not out.is_empty():
+		var names := ", ".join(out.map(func(m: Dictionary) -> String: return m.name))
+		for m: Dictionary in out:
+			from.mates.erase(m)
+		G.folk.exodus.depart(out, me, "bored", from.known.keys().filter(func(id: String) -> bool: return id != v.id)).t = 0.0
+		G.say(Lang.t("%s: на такое мы не подписывались. Уходим") % names, "bad")
+	return saw > 0
+
+
+## Чужую вещь тронули: считается, только если это видел кто-то из жителей.
+func spoil(p: Vector3, what: String, k: int) -> void:
+	var v := G.folk.at(p, 60.0)
+	if v.is_empty():
+		return
+	if seen_by(v, p):
+		bad(v, what, k)
+	elif float(_calm.get("own" + what, -1.0)) < G.sky.time:
+		_calm["own" + what] = G.sky.time + 0.012
+		if _mates(v, what):
+			_note(v, what, k, false)  # деревня узнает потом, через своих
+			_send(v, acts.filter(func(a: Dictionary) -> bool: return a.v == v.id and a.what == what)[-1])
+
+
+## Стоит ли это на земле деревни: её огород или загон.
+static func theirs(p: Vector3, kind: String) -> bool:
+	var v := G.folk.at(p, 60.0)
+	if v.is_empty():
+		return false
+	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
+		if v.done[i] == kind and G.flat(G.vec(v.plots[i])).distance_to(G.flat(p)) < 4.6:
+			return true
+	return false
+
+
+static func seen_by(v: Dictionary, p: Vector3) -> bool:
+	return G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and q.state != "sleep" and q.global_position.distance_to(p) < EYES)
+
+
+## Деревня узнала. loud - какой доли слух дошёл.
+func hear(v: Dictionary, a: Dictionary, loud: float, from := "") -> void:
+	(v.get_or_add("told", {}) as Dictionary)[a.id] = loud
+	var k := roundi(int(a.k) * loud)
+	if k <= 0:
+		return
+	v.rep = int(v.rep) - k
+	v.rumor = {"what": a.what, "t": G.sky.time}
+	if v.get("seen", false):
+		G.say(Lang.t("%s: гости из деревни %s рассказали, что ты %s") % [v.name, from, WHAT[a.what]] if from != "" else Lang.t("%s: сюда дошли слухи, что ты %s") % [v.name, WHAT[a.what]], "bad")
+
+
+## Люди из a пришли в b: каждый рассказывает, чего другой не слышал.
+func visit(a: Dictionary, b: Dictionary) -> void:
+	for q: Array in [[a, b], [b, a]]:
+		var told: Dictionary = q[0].get("told", {})
+		for act: Dictionary in acts:
+			if told.has(act.id) and not (q[1].get("told", {}) as Dictionary).has(act.id):
+				hear(q[1], act, float(told[act.id]) * FADE, q[0].name)
+
+
+## Есть ли у a свежая новость для b: тогда к ним и пойдут в гости.
+func fresh(a: Dictionary, b: Dictionary) -> bool:
+	var told: Dictionary = a.get("told", {})
+	return acts.any(func(q: Dictionary) -> bool: return told.has(q.id) and not (b.get("told", {}) as Dictionary).has(q.id))
+
+
+## Один-двое из видевших решают сходить в деревню и сдать.
+func _send(v: Dictionary, a: Dictionary) -> void:
+	var men := []
+	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
+		for m: Dictionary in s.mates:
+			if m.has("saw") and (m.saw as Dictionary).has(a.what) and not m.has("tell") and s.person(m) and not s._aboard(s.person(m)):
+				men.append(m)
+	men.shuffle()
+	for m: Dictionary in men.slice(0, 1 + G.rng.randi() % 2):
+		m.tell = {"a": a.id, "v": v.id, "t": G.sky.time + G.rng.randf_range(0.015, 0.06)}
+
+
+## Созрел: отделяется от отряда, идёт к огню деревни, рассказывает и возвращается.
+func _walkers() -> void:
+	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
+		for m: Dictionary in s.mates:
+			if not m.has("tell") or G.sky.time < float(m.tell.t):
+				continue
+			var q := s.person(m)
+			var v: Dictionary = G.folk.villages.get(m.tell.v, {})
+			var list := acts.filter(func(a: Dictionary) -> bool: return a.id == m.tell.a)
+			if v.is_empty() or list.is_empty() or (v.get("told", {}) as Dictionary).has(m.tell.a):
+				m.erase("tell")
+				continue
+			if q == null or q.state == "sleep" or s._aboard(q) or not q._steps.is_empty() or G.flat(v.p).distance_to(G.flat(q.global_position)) > WALK:
+				continue
+			var a: Dictionary = list[0]
+			q._get_up()
+			q._on = false
+			q._left = 0.0
+			m.away = true
+			var back := func() -> void: m.erase("away")
+			q._steps = [{"go": v.fire, "r": 7.0, "do": "idle", "t": 4.0, "face": v.fire, "carry": "", "wait": 900.0, "undo": back, "fn": func() -> void:
+				back.call()
+				m.erase("tell")
+				if not (v.get("told", {}) as Dictionary).has(a.id):
+					hear(v, a, 1.0)
+					G.say(Lang.t("%s сходил в деревню %s и сдал тебя") % [m.name, v.name], "bad")}]
+			if q.global_position.distance_to(G.player.global_position) < 30.0:
+				G.say(Lang.t("%s куда-то засобирался") % m.name)
+
+
+## Отговорить того, кто идёт сдавать: замолчит, но осадок останется.
+func hush(m: Dictionary, q: Person) -> void:
+	m.erase("tell")
+	m.erase("saw")
+	q._drop_steps()
+	G.say(Lang.t("%s: ладно, я ничего не видел") % m.name, "ok")
+
+
+## Свои проболтались: кто видел, тот расскажет местным, как только разговорится с ними. И там, где это было, и дальше по пути.
+func _chatter() -> void:
+	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
+		for m: Dictionary in s.mates:
+			if not m.has("saw"):
+				continue
+			var q := s.person(m)
+			if q == null or q.state == "sleep":
+				continue
+			var v := G.folk.at(q.global_position, 60.0)
+			if v.is_empty() or not G.folk.people.any(func(o: Person) -> bool: return is_instance_valid(o) and o.village == v and not o.guest and o.state != "sleep" and o.global_position.distance_to(q.global_position) < 16.0):
+				continue
+			for a: Dictionary in acts:
+				if not (m.saw as Dictionary).has(a.what) or G.sky.time - float(a.t) < 0.03 or (v.get("told", {}) as Dictionary).has(a.id) or G.rng.randf() > 0.3:
+					continue
+				hear(v, a, 0.9 if a.v == v.id else FADE)
+				if v.get("seen", false):
+					G.say(Lang.t("%s разговорился с местными и всё про тебя рассказал") % m.name, "bad")
+				return
+
+
+## Дошёл ли слух сам, без гостей: только туда, где игрока рядом нет или давно не было.
+func catch_up(v: Dictionary) -> void:
+	var told: Dictionary = v.get_or_add("told", {})
+	for a: Dictionary in acts:
+		if told.has(a.id):
+			continue
+		var d := G.flat(v.p).distance_to(Vector2(a.at[0], a.at[1]))
+		var late := d / SPEED + 0.5
+		if d < NEAR and G.flat(v.p).distance_to(G.flat(G.player.global_position)) < NEAR:
+			late = maxf(late * 4.0, 4.0)  # рядом ждём гостей, но не вечно
+		if G.sky.time - float(a.t) >= late:
+			hear(v, a, maxf(0.15, pow(FADE, 1.0 + d / 700.0)))
+
+
+func tick(dt: float) -> void:
+	_tick -= dt
+	if _tick > 0.0 or acts.is_empty():
+		return
+	_tick = 6.0
+	for a: Dictionary in acts.duplicate():
+		if G.sky.time - float(a.t) > OLD:
+			acts.erase(a)
+	_walkers()
+	_chatter()
+	for v in G.folk.around(G.player.global_position, 1):
+		if v.born:
+			catch_up(v)
+
+
+func save() -> Array:
+	return acts
+
+
+func restore(a: Array) -> void:
+	acts = a

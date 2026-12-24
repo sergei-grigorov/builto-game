@@ -26,6 +26,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _house(t, v)
 	if only.contains("a"):
 		await _left(t, Y, O, v)
+	if only.contains("i"):
+		await _idle(t, v)
 	if only.contains("f"):
 		await _far(t, Y, O, v)
 	if only.contains("u") or only.contains("c"):
@@ -189,6 +191,35 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 		q.t = G.sky.time - 9.0
 	await t.sec(2.5)
 	t.ok(ex.stops.is_empty() and ex._seen.is_empty(), "стоянок не осталось")
+
+
+## Одних берут в вылазки, другие сидят: недовольство копится и кончается уходом.
+func _idle(t: Node, v: Dictionary) -> void:
+	var s := G.folk.squad
+	s.mates.clear()
+	s.camp = {}
+	_hire(s, v, 5)
+	var home: Vector3 = v.p + Vector3(60, 0, 0)
+	for m: Dictionary in s.mates:
+		m.at = G.arr(home)
+	s.mates[0].job = "follow"
+	s._stale_at = G.sky.time
+	await t.put(v.p + Vector3(-120, 1, 0))
+	await t.sec(1.0)
+	var left := -1
+	for i in 40:
+		G.sky.time += 0.25
+		s._envy()
+		if i == 11:
+			t.ok(float(s.mates[1].stale) > 0.45 and float(s.mates[0].get("stale", 0.0)) < 0.05 and s.mates.size() == 5, "через 3 дня ворчат: %.2f, а кто в вылазке - нет" % float(s.mates[1].stale))
+		if i == 15:
+			t.ok(Squad.zeal(s.mates[1]) < 0.75, "работает хуже: %.2f" % Squad.zeal(s.mates[1]))
+		if s.mates.size() < 5:
+			left = i
+			break
+	t.ok(left > 18, "ушли сами на %.1f день: осталось %d" % [left * 0.25, s.mates.size()])
+	t.ok(G.folk.exodus.bands.size() == 1 and G.folk.exodus.bands[0].kind == "bored", "идут к людям: %s" % G.folk.exodus.bands[0].to)
+	G.folk.exodus.bands.clear()
 
 
 ## Далеко от всех знакомых: своя деревня.

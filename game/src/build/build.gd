@@ -259,6 +259,7 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	b.shape_owner_set_transform(p.owner_id, p.xf)
 	r.map[p.owner_id] = p.id
 	r.dirty = true
+	r.calm = false
 	if p.data.get("form", "") == "mech":
 		p.node = Machine.make(p)
 		add_child(p.node)
@@ -413,6 +414,7 @@ func remove(id: int, burnt := false) -> void:
 			(r.body as StaticBody3D).remove_shape_owner(p.owner_id)
 			r.map.erase(p.owner_id)
 			r.dirty = true
+			r.calm = false
 		if p.node:
 			p.node.queue_free()
 	parts.erase(id)
@@ -443,6 +445,7 @@ func nail(p: Piece) -> void:
 func touch_region(p: Piece) -> void:
 	if p.v == null and _regions.has(p.rk):
 		_regions[p.rk].dirty = true
+		_regions[p.rk].calm = false
 
 
 func stack_of(p: Piece) -> Dictionary:
@@ -772,16 +775,28 @@ func _process(dt: float) -> void:
 				continue
 			if not r.live and d < 5.0 * REGION:
 				_wake_region(k)
+				r.calm = true
 				break
 			if r.live and d > 6.0 * REGION:
 				_sleep_region(k)
 			var lod := 0 if d < 0.8 * REGION else 1 if d < 1.05 * REGION else 2 if d < 2.5 * REGION else 3
 			if r.live and r.lod != lod:
 				r.lod = lod
-				r.dirty = true
+				if not r.dirty:
+					r.dirty = true
+					r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
+	# Смену подробности разносим по кадрам: у деревни разом меняется десяток участков, и кадр вставал колом.
+	var turn := 1
 	for k: Vector3i in _regions:
-		if _regions[k].live and _regions[k].dirty:
-			_redraw(k)
+		var r: Dictionary = _regions[k]
+		if not r.live or not r.dirty:
+			continue
+		if r.get("calm", false):
+			if turn == 0:
+				continue
+			turn -= 1
+		r.calm = false
+		_redraw(k)
 
 
 func _solve() -> void:

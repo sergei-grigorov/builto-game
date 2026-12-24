@@ -60,6 +60,10 @@ func _hello() -> String:
 		return Lang.t("Мы ждали тебя в лагере, а ты не пришёл. Говори, чего надо.") if who.index < (_v.get("folks", []) as Array).size() else Lang.t("Слышали мы, как ты своих бросил. Чего надо?")
 	if r < -20:
 		return Lang.t("Тебе тут не рады. Говори быстро и уходи.")
+	if _v.has("rumor") and G.sky.time - float(_v.rumor.t) < 6.0 and r < 30:
+		return Lang.t("Слышали мы, что ты %s. Смотри, у нас без этого.") % Gossip.WHAT[_v.rumor.what]
+	if Larder.hungry(_v):
+		return t + Lang.t(". Голодно у нас: припасы кончились. Принесёшь еды - не забудем.")
 	if G.sky.rain > 0.5:
 		return t + Lang.t("! Ну и погода. Заходи под крышу, пока не промок.")
 	if r > 40:
@@ -205,6 +209,7 @@ func _trade() -> void:
 					b.take(id, 1)
 					_v.coins = int(_v.coins) - cost
 					_v.stock[id] = int(_v.stock.get(id, 0)) + 1
+					G.folk.feed(_v, id, 1, true)
 					b.gain({"id": "coin", "n": cost})
 				G.snd.ui("coin", -6.0)
 				_menu()

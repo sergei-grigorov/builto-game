@@ -231,6 +231,8 @@ func _state(m: Dictionary, s: Squad) -> String:
 		what = Lang.t("гр. %d") % int(m.team) + ", " + what
 	if Exodus.is_sore(m):
 		what += Lang.t(", обижен")
+	elif float(m.get("stale", 0.0)) >= 0.45:
+		what += Lang.t(", недоволен")
 	if m.get("weak", false):
 		what += Lang.t(", голоден")
 	return what

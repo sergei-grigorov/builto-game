@@ -401,7 +401,7 @@ func _work(dt: float) -> void:
 				q.p = 0.0
 				redraw = true
 				Fx.dust(global_position + Vector3(0, 0.8, 0), 0.8, Color("3a3634"))
-				if G.player.global_position.distance_to(global_position) < 14.0:
+				if G.player.global_position.distance_to(global_position) < 14.0 and not q.has("who"):
 					G.say(Lang.t("Сгорело"), "bad")
 				continue
 		if not d.has("heat"):
@@ -424,7 +424,7 @@ func _work(dt: float) -> void:
 				q.over = h.over
 			redraw = true
 			G.snd.at("hiss", global_position, -12.0)
-			if G.player.global_position.distance_to(global_position) < 14.0:
+			if G.player.global_position.distance_to(global_position) < 14.0 and not q.has("who"):
 				G.say(Lang.t("Готово: ") + Lang.low(Items.title(h.to)), "ok")
 	if not pot.is_empty() and temp > 150.0 and not pot.get("ready", false) and pot.get("water", false):
 		pot.p += dt * clampf(temp / 620.0, 0.5, 1.4)

@@ -30,6 +30,7 @@ var feud := Feud.new()
 var war := War.new()
 var trek := Trek.new()
 var exodus := Exodus.new()
+var gossip := Gossip.new()
 var deeds := Deed.new()
 var squad := Squad.new()
 var crew := Squad.new(true)
@@ -237,6 +238,8 @@ func _process(dt: float) -> void:
 	trek.tick(dt)
 	exodus.tick(dt)
 	deeds.tick(dt)
+	Envoy.watch(dt)
+	gossip.tick(dt)
 	squad.tick(dt)
 	crew.tick(dt)
 	fleet.tick(dt)
@@ -353,7 +356,7 @@ func _leave(v: Dictionary) -> void:
 func _grow(v: Dictionary) -> void:
 	var dt: float = G.sky.time - float(v.last)
 	v.last = G.sky.time
-	v.work += dt * 1.6  # рядом с игроком живее: есть у кого учиться и кому показать
+	v.work += dt * (0.9 if Larder.hungry(v) else 1.6)  # рядом с игроком живее: есть у кого учиться и кому показать
 	_kin(v, dt)
 	if v.has("tear"):
 		_tear(v)
@@ -522,6 +525,7 @@ func homes(v: Dictionary) -> int:
 
 ## Семьи: есть место в домах - рождаются дети, вырастают и берутся за дело.
 func _kin(v: Dictionary, dt: float) -> void:
+	Larder.live(v, dt, _live.has(v.id))
 	var kids: Array = v.get_or_add("kids", [])
 	for i in range(kids.size() - 1, -1, -1):
 		if Ages.now() - float(kids[i]) > GROWN:
@@ -530,7 +534,7 @@ func _kin(v: Dictionary, dt: float) -> void:
 			_forget(v)
 			if _live.has(v.id):
 				G.say(Lang.t("%s: ещё один ребёнок вырос") % v.name)
-	if int(v.pop) + kids.size() < mini(homes(v) * 3, 26) and int(v.pop) > 1:
+	if int(v.pop) + kids.size() < mini(homes(v) * 3, 26) and int(v.pop) > 1 and not Larder.hungry(v):
 		# Чем больше пустых домов, тем охотнее заводят детей, а в совсем просторную деревню перебираются и чужие семьи.
 		var free := mini(homes(v) * 3, 26) - int(v.pop) - kids.size()
 		v.cradle = float(v.get("cradle", 0.0)) + dt * (0.6 + 0.12 * int(v.pop)) * (1.0 + 0.35 * free)
@@ -1356,10 +1360,30 @@ func quest_of(v: Dictionary) -> Dictionary:
 	if (v.quest as Dictionary).is_empty():
 		var buy: Array = STYLE[v.style].buy
 		var pool: Array = buy + ["plank", "stone", "firewood", "hide", "bread", "meat_cooked", "brick", "rope", "log"]
+		if Larder.days(v) < 2.0:
+			pool = Larder.ASK
 		var id: String = pool[G.rng.randi() % pool.size()]
 		var n: int = clampi(int(26.0 / maxf(1.0, float(maxi(1, price(id))))), 1, 14)
 		v.quest = {"id": id, "n": n, "pay": maxi(8, int(price(id) * n * 1.7) + 4)}
 	return v.quest
+
+
+## Еда от игрока ложится в общие припасы. paid - продана, а не подарена.
+func feed(v: Dictionary, id: String, n: int, paid := false) -> void:
+	if Items.get_def(id).has("food"):
+		var k := float(Items.get_def(id).food.fill) / 45.0 * n
+		Larder.add(v, k)
+		if not paid:
+			thanks(v, 1.2 * k)
+
+
+## Помощь поднимает доброе имя здесь, и только здесь: по крохам, пока не наберётся на целое очко.
+func thanks(v: Dictionary, k: float) -> void:
+	v.thank = float(v.get("thank", 0.0)) + k
+	var n := floori(float(v.thank))
+	if n > 0:
+		v.thank = float(v.thank) - n
+		v.rep = mini(100, int(v.rep) + n)
 
 
 func do_quest(v: Dictionary) -> bool:
@@ -1369,6 +1393,7 @@ func do_quest(v: Dictionary) -> bool:
 	G.player.bag.gain({"id": "coin", "n": q.pay})
 	v.rep = int(v.rep) + 12
 	v.work += 0.9
+	feed(v, q.id, int(q.n), true)
 	v.quest = {}
 	G.snd.ui("coin")
 	return true
@@ -1415,7 +1440,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
+	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_gossip": gossip.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -1446,6 +1471,8 @@ func restore(d: Dictionary) -> void:
 	deeds.restore(d.get("_deeds", {}))
 	d.erase("_exodus")
 	d.erase("_deeds")
+	gossip.restore(d.get("_gossip", []))
+	d.erase("_gossip")
 	squad.restore(d.get("_squad", {}))
 	d.erase("_squad")
 	crew.restore(d.get("_crew", {}))

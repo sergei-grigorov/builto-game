@@ -61,6 +61,16 @@ func abandon(s: Squad, list: Array) -> void:
 	sour(list, s)
 
 
+## Засиделись в лагере и ушли сами: прибьются к ближайшему поселению или поставят своё. Зла не держат, но расскажут.
+func stray(s: Squad, list: Array) -> void:
+	var at := G.vec(list[0].at)
+	for m: Dictionary in list:
+		s.mates.erase(m)
+	var b := depart(list, at, "bored", s.known.keys())
+	b.t = 0.0
+	G.say((Lang.t("%s: надоело сидеть без дела, уходим в деревню %s") % [", ".join(list.map(func(m: Dictionary) -> String: return m.name)), G.folk.villages[b.to].name]) if b.to != "" else Lang.t("%s: надоело сидеть без дела, уходим искать своё место") % ", ".join(list.map(func(m: Dictionary) -> String: return m.name)), "bad")
+
+
 ## Собрались в дорогу. met - деревни, где они бывали вместе с игроком.
 func depart(men: Array, at: Vector3, kind: String, met := []) -> Dictionary:
 	at.y = G.world.top(at.x, at.z)
@@ -292,9 +302,13 @@ static func bitter(v: Dictionary, kind: String) -> void:
 		"left":
 			v.rep = mini(r - 10, clampi(r - 30, -18, 8))
 			v.bitter = kind
+			G.folk.gossip.bad(v, "left", 20, true)
+		"bored":
+			v.rep = r - 4
 		"cast":
 			v.rep = mini(r - 40, -60)
 			v.bitter = kind
+			G.folk.gossip.bad(v, "cast", 45, true)
 
 
 # --- обида своих
@@ -654,9 +668,13 @@ func _dress(s: Dictionary, stage: int) -> void:
 		f = G.fires.make(at + Vector3(0, 0.02, 0), "campfire")
 		f.folk = true
 		f.fuel = 900.0 if stage == 0 else 0.0
+		f.on = "spit" if stage == 0 else ""
 		f.rebuild()
 		if stage == 0:
 			f.ignite()
+			for i in 2:
+				if f.put({"id": "meat_smoked", "n": 1}):
+					f.slots[-1].who = "band"
 	_seen[s.id] = {"stage": stage, "ids": ids, "fire": f}
 
 
@@ -689,7 +707,7 @@ class Nomad extends Brain:
 		var t := Lang.t("ночует")
 		if band.nap == "":
 			t = {"talk": Lang.t("собирается в дорогу"), "look": Lang.t("выбирает место для дома"), "end": Lang.t("выбирает место для дома")}.get(band.step, Lang.t("ищет, где жить") if band.to == "" else Lang.t("идёт в деревню %s") % G.folk.villages[band.to].name)
-		return "%s, %s" % [q.pname, t] + ("" if band.kind == "free" else Lang.t("\nТы нас бросил") if band.kind == "left" else Lang.t("\nУходи. Нам с тобой говорить не о чем"))
+		return "%s, %s" % [q.pname, t] + ("" if band.kind == "free" else Lang.t("\nС тобой только в лагере сидеть") if band.kind == "bored" else Lang.t("\nТы нас бросил") if band.kind == "left" else Lang.t("\nУходи. Нам с тобой говорить не о чем"))
 
 	func options(a: Acts, _q: Person) -> bool:
 		if band.kind != "left":

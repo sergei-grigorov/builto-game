@@ -1303,6 +1303,8 @@ func _o_crop(k: String, at: Vector3) -> void:
 	if q.g >= 1.0:
 		label = str(d.n) + Lang.t(": созрело")
 		list.append(act(Lang.t("Собрать урожай"), "@hand" if hand_kind() != "sickle" else hand_id(), "take", 0.5, func() -> void:
+			if Gossip.theirs(at, "field"):
+				G.folk.gossip.spoil(at, "steal", 3)
 			G.flora.harvest(k)
 			G.snd.any("step_grass", 2, at, -3.0), true))
 	else:
@@ -1733,6 +1735,7 @@ func _o_piece(q: Build.Piece) -> void:
 		var hard := Scrap.force(k, true)
 		if plain and q.size.x > 0.3 and not q.data.has("poly"):
 			list.append(act(Lang.t("Прорубить"), id, "chop", 0.78, func() -> void:
+				_wrong(q)
 				_tire(1.3)
 				b.wear_hand()
 				G.snd.any("chop", 3, at)
@@ -1742,11 +1745,13 @@ func _o_piece(q: Build.Piece) -> void:
 					G.hud.tips.did("cut"), true))
 		else:
 			list.append(act(Lang.t("Сломать"), id, "chop", 0.78, func() -> void:
+				_wrong(q)
 				b.wear_hand()
 				G.snd.any("chop", 3, at)
 				G.build.hit_piece(q, 26.0 * float(t.power) * hard), true))
 	if k == "saw" and wood and plain and not q.data.has("poly"):
 		list.append(act(Lang.t("Пилить"), id, "saw", 0.8, func() -> void:
+			_wrong(q)
 			_tire(1.0)
 			b.wear_hand()
 			G.snd.at("saw", at, -3.0)
@@ -1754,6 +1759,7 @@ func _o_piece(q: Build.Piece) -> void:
 			G.build.chew(q, at, float(t.power) * 0.3, true), true))
 	elif k in ["pick", "axe", "hoe", "shovel"] and not wood:
 		list.append(act(Lang.t("Выбить"), id, "chop", 0.8, func() -> void:
+			_wrong(q)
 			_tire(1.4)
 			b.wear_hand(Scrap.wear(k, false))
 			G.snd.any("pick", 3, at)
@@ -1762,6 +1768,7 @@ func _o_piece(q: Build.Piece) -> void:
 	elif k == "hammer":
 		var key: bool = q.data.get("form", "") in ["keel", "rib"]
 		list.append(act(Lang.t("Точно разобрать?") if key and _sure(q) else Lang.t("Разобрать"), id, "strike", 0.7, func() -> void:
+			_wrong(q)
 			G.snd.at("nail" if wood else "place_stone", at)
 			_dismantle(q), not key))
 	if id == "nails" and q.stuff in ["wood", "metal"] and not q.nailed and q.data.get("poly") == null:
@@ -1790,7 +1797,9 @@ func _o_piece(q: Build.Piece) -> void:
 	if q.v == null and Heap.kind_of(q.item) != "" and Heap.laid(q):
 		_o_heap_at(q, q.item, q.xf.origin)
 	if _torch() and wood:
-		list.append(act(Lang.t("Поджечь"), id, "put", 0.8, func() -> void: G.fires.ignite_part(q)))
+		list.append(act(Lang.t("Поджечь"), id, "put", 0.8, func() -> void:
+			_wrong(q, "fire", 14)
+			G.fires.ignite_part(q)))
 	if id == "bucket_water":
 		list.append(act(Lang.t("Залить"), id, "scoop", 0.6, func() -> void: _spill(at)))
 	if q.v == null and G.build.structure.neighbors(q.id).is_empty() == false and (k == "paddle" or id == "rope"):
@@ -1894,7 +1903,14 @@ func _warn(q: Build.Piece) -> bool:
 
 
 ## Неподходящий киль или шпангоут разбивают прямо на месте: доски и палки ложатся рядом.
+## Чужая постройка: при свидетелях это проступок, и о нём расскажут соседям.
+func _wrong(q: Build.Piece, what := "break", k := 5) -> void:
+	if q.folk > 0 and not q.data.has("trek"):
+		G.folk.gossip.spoil(q.xf.origin, what, k)
+
+
 func _smash(q: Build.Piece, power: float, wear := 1.0) -> void:
+	_wrong(q)
 	if not _sure(q) and _warn(q):
 		return
 	_ask.t = Time.get_ticks_msec() + 5000
@@ -1966,7 +1982,7 @@ func _o_fixture(q: Build.Piece) -> void:
 				G.snd.at("place_wood", q.xf.origin, -6.0)
 				if not v.is_empty():
 					v.kind = minf(4.0, float(v.get("kind", 0.0)) + clampf(good / 45.0, 0.12, 0.8))
-					v.rep = int(v.rep) + 1
+					G.folk.feed(v, id, 1)
 					G.say(Lang.t("%s: хозяева рады угощению. Люди здесь охотнее пойдут с тобой") % v.name, "ok"), true))
 		"table" when q.v and Galley.of(q.v) != null and Galley.count(Galley.of(q.v)) > 0:
 			var g := Galley.of(q.v)

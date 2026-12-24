@@ -484,6 +484,8 @@ func hurt(dmg: float, from: Vector3, who: Node3D) -> void:
 	Fx.burst(global_position + Vector3(0, height() * 0.8, 0), Color("a8332a"), 7, 1.8, 0.035)
 	if d.has("s"):
 		G.snd.at(d.s, global_position, 2.0, 0.3)
+	if who == G.player and not tame and Gossip.theirs(global_position, "pen"):
+		G.folk.gossip.spoil(global_position, "steal", 8)
 	if hp <= 0.0:
 		_die()
 		return

@@ -19,11 +19,15 @@ func tick(dt: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 9.0
-	if list.size() < 3 and G.sky.hour() > 6.5 and G.sky.hour() < 15.0 and G.rng.randf() < 0.05:
+	if list.size() < 3 and G.sky.hour() > 6.5 and G.sky.hour() < 15.0 and G.rng.randf() < (0.05 if G.folk.gossip.acts.is_empty() else 0.12):
 		var near := G.folk.around(G.player.global_position, 2).filter(func(v: Dictionary) -> bool: return v.born)
 		if near.size() > 1:
 			var a: Dictionary = near[G.rng.randi() % mini(near.size(), 3)]
 			var b: Dictionary = near[G.rng.randi() % near.size()]
+			for q: Dictionary in near:
+				# Есть что рассказать соседям - туда и пойдут.
+				if q != a and G.folk.gossip.fresh(a, q):
+					b = q
 			if a != b and not G.folk.war.at_war(a, b) and int(a.pop) > 3:
 				start(a, b)
 
@@ -100,6 +104,7 @@ func _step(t: Dictionary, dt: float) -> void:
 ## Дошли: обычно в гостях рады, но бывает, что и повздорят.
 func _visit(t: Dictionary, a: Dictionary, b: Dictionary) -> void:
 	t.stay = 0.08
+	G.folk.gossip.visit(a, b)
 	_hide(t)
 	if G.rng.randf() < 0.22:
 		G.folk.war.shift(a, b, -28)

@@ -163,6 +163,7 @@ static func _lay(v: Dictionary, most: int) -> void:
 
 ## Игрок возвращается: считаем, сколько за это время построили, и доводим по одной постройке.
 static func owe(v: Dictionary) -> void:
+	G.folk.gossip.catch_up(v)
 	var gone: float = G.sky.time - float(v.last)
 	if v.has("owed") or gone < 0.5:
 		return

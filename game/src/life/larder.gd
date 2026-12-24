@@ -1,0 +1,89 @@
+class_name Larder
+## Припасы деревни, в порциях: одна порция - день сытой жизни одного человека. Поля, загон, пристань и охотники приносят,
+## жители каждый день съедают. Голодная деревня не заводит детей, строится медленнее, чаще ходит на зверя и просит еды.
+
+const KEEP := 6.0  # запас впрок, суток
+const SPELL := 5.0  # сколько суток длится полоса удач или неудач
+const HARVEST: Array[float] = [0.8, 1.2, 1.9, 0.25]  # весна, лето, осень, зима
+const ASK: Array[String] = ["bread", "meat_cooked", "fish_cooked", "potato", "carrot", "corn", "cheese"]
+
+
+static func food(v: Dictionary) -> float:
+	return float(v.get_or_add("food", 5.0 * int(v.pop) + 4.0))
+
+
+static func eaters(v: Dictionary) -> float:
+	return maxf(1.0, int(v.pop) + 0.5 * (v.get("kids", []) as Array).size())
+
+
+static func days(v: Dictionary) -> float:
+	return food(v) / eaters(v)
+
+
+static func hungry(v: Dictionary) -> bool:
+	return days(v) < 0.8
+
+
+static func add(v: Dictionary, n: float) -> void:
+	v.food = clampf(food(v) + n, 0.0, KEEP * eaters(v))
+
+
+## Прожить dt суток. При игроке охотники добывают сами, поэтому в счёт идёт только малая часть их доли.
+static func live(v: Dictionary, dt: float, seen: bool) -> void:
+	var done: Array = v.done
+	var got: float = done.count("field") * 3.0 * HARVEST[clampi(G.sky.season(), 0, 3)] + done.count("pen") * 1.4 + done.count("pier") * 2.2
+	got += ceilf(int(v.pop) / 4.0) * 2.0 * (0.4 if seen else 1.0)
+	got += int(v.pop) * 0.35  # ягоды, грибы, коренья
+	if lean(v):
+		got *= 0.12
+	add(v, (got - eaters(v)) * dt)
+
+
+## Чёрная полоса: неурожай, зверь ушёл, сети пустые. Раз в пять-шесть полос бывает у каждого.
+static func lean(v: Dictionary) -> bool:
+	return absi(hash([str(v.get("id", "")), int(G.sky.time / SPELL)])) % 11 < 2 and G.sky.time > SPELL
+
+
+## Пора ли охотнику за зверем.
+static func want(v: Dictionary) -> bool:
+	return days(v) < 6.0 or G.rng.randf() < 0.25
+
+
+## Охота: подкрасться, выстрелить, разделать и принести к огню. fn получает, сколько порций вышло.
+static func hunt(q: Person, home: Vector3, reach: float, fn: Callable) -> Array:
+	var prey: Creature = null
+	for c in G.fauna.list:
+		if c.dead or c.tame or int(c.d.get("meat", 0)) <= 0 or int(c.d.get("dmg", 0)) > 13 or c.has_meta("hunted") or c.global_position.distance_to(home) > reach or G.world.water_level(c.global_position.x, c.global_position.z) > -900.0:
+			continue
+		if prey == null or c.global_position.distance_to(q.global_position) < prey.global_position.distance_to(q.global_position):
+			prey = c
+	if prey == null:
+		return []
+	# Замыкания держат зверя через словарь: сам он может исчезнуть раньше, чем до него дойдут.
+	var box := {"it": prey}
+	prey.set_meta("hunted", true)
+	var free := func() -> void:
+		if is_instance_valid(box.it):
+			(box.it as Node).remove_meta("hunted")
+	var at := prey.global_position
+	var steps := []
+	for i in 4:
+		steps.append({"go": at, "track": prey, "r": 13.0, "do": "aim", "t": 1.4, "face": at, "carry": "", "undo": free, "fn": func() -> void:
+			if is_instance_valid(box.it) and not (box.it as Creature).dead:
+				var it := box.it as Creature
+				var from := q.global_position + Vector3(0, 1.4, 0)
+				var to := it.global_position + Vector3(0, it.height() * 0.5, 0) - from
+				Shot.fire(from + to.normalized() * 0.6, to.normalized() * 30.0, "arrow", 0.0, q)
+				G.snd.at("bow", from)
+				it.hurt(it.hp + 1.0 if G.rng.randf() < 0.55 else it.hp * 0.6, from, q)})
+	steps.append({"go": at, "track": prey, "r": 1.9, "do": "cut", "t": 5.0, "face": at, "carry": "", "undo": free, "fn": func() -> void:
+		if is_instance_valid(box.it) and (box.it as Creature).dead:
+			q.set_meta("catch", maxi(1, int((box.it as Creature).d.meat)))
+			(box.it as Node).queue_free()
+		else:
+			q._drop_steps()})
+	steps.append({"go": home, "r": 2.6, "do": "drop", "t": 0.8, "face": home, "carry": "carcass", "fn": func() -> void:
+		var n := float(q.get_meta("catch", 1))
+		q.remove_meta("catch")
+		fn.call(n)})
+	return steps
