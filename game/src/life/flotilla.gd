@@ -81,6 +81,40 @@ func appoint(m: Dictionary, from: Squad, v: Vehicle) -> String:
 	return Lang.t("%s - капитан судна «%s». Переведи к нему людей: для полного хода нужно %d") % [m.name, title(s), int(v.hands())]
 
 
+## Поставить людей на судно: первый без капитана становится рулевым, остальные получают то дело, где рук не хватает.
+func assign(list: Array, v: Vehicle) -> String:
+	var s := of(v)
+	if s == null:
+		s = G.folk.crew if G.folk.crew.mates.is_empty() or G.folk.crew.mates.all(func(m: Dictionary) -> bool: return m in list) else Squad.new(true)
+		if s != G.folk.crew:
+			others.append(s)
+		s.vessel = v
+		s._vessel_at = v.global_position
+		s.depot = v.global_position
+		s.ashore = false
+	var bad := ""
+	for m: Dictionary in list:
+		var from := holder(m)
+		if from == null:
+			continue
+		if from == s:
+			s.set_role(m, m.role if str(m.role) != "" else s.wanted(), v)
+			continue
+		bad = from.move(m, s)
+		if bad != "":
+			break
+	return bad if bad != "" else Lang.t("На «%s» теперь %d чел., для полного хода нужно %d") % [title(s), s.mates.size(), int(v.hands())]
+
+
+## В каком месте числится человек.
+func holder(m: Dictionary) -> Squad:
+	for s: Squad in [G.folk.squad] + crews():
+		for o: Dictionary in s.mates:
+			if is_same(o, m):
+				return s
+	return null
+
+
 func tick(dt: float) -> void:
 	for s: Squad in others.duplicate():
 		s.tick(dt)

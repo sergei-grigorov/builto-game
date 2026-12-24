@@ -2137,7 +2137,7 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		return
 	var raw_use: bool = h.id in ["stick", "stone"] and not list.is_empty()
 	var loose := can_lay(def)
-	if laying and loose:
+	if loose and (laying or target is SitePile and (target as SitePile).takes(h.id)):
 		_o_lay(h, def, raw_use)
 		return
 	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free, pose, assist)

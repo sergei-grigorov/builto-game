@@ -1,10 +1,10 @@
 class_name Squad
 extends RefCounted
-## Люди игрока из дружных деревень. Их два коллектива, каждый сам по себе: сухопутный отряд и команда судна (sea). У каждого
-## свой лагерь, свой запас и свои приказы; человека можно перевести из одного в другой. У всякого своё ремесло: он добывает
-## для него запасы, тратит их и без них работает хуже. Команда живёт на судне, а пока судна нет или она на берегу - в лагере.
+## Люди игрока из дружных деревень. Для игрока это один отряд; здесь он разложен по местам: кто на земле и кто на каком судне
+## (sea). У каждого места свой лагерь, свой запас и свои приказы, человека переводят из одного в другое. У всякого своё ремесло:
+## он добывает для него запасы, тратит их и без них работает хуже. Команда живёт на судне, а на берегу - в лагере.
 
-const MOST := 8
+const MOST := 24
 const CREW := 24
 const FEE := 12
 const MEAL := 0.34  # суток между едой
@@ -37,6 +37,8 @@ var wedge := false  # шлюпки идут клином
 var afloat := false  # группа идёт за игроком на шлюпках
 var course := 0.0  # куда держит рулевой
 var go := false
+var known: Dictionary = {}  # деревни, где бывали вместе с игроком
+var only: Array = []  # приказ «всем» касается только выбранных; пусто - всех
 var alert := ""  # all - свистали всех наверх, guns - все к орудиям
 var _tired := 0.0
 var boats: Array[Lighter] = []  # шлюпки между судном и берегом
@@ -59,7 +61,7 @@ func _init(at_sea := false) -> void:
 
 ## Отряд или команда словом.
 func word() -> String:
-	return Lang.t("Команда") if sea else Lang.t("Отряд")
+	return Lang.t("Команда") if sea and is_instance_valid(vessel) else Lang.t("Отряд")
 
 
 func count(id: String) -> int:
@@ -107,7 +109,7 @@ func can_hire(q: Person) -> String:
 	if mates.size() >= (CREW if sea else MOST):
 		return Lang.t("%s: %d человек, больше не прокормить") % [word(), mates.size()]
 	if int(q.village.rep) < 10:
-		return Lang.t("Сначала помоги деревне: нам нужно доверие")
+		return Lang.t("Своих с тобой не отпустим: помним, как ты с людьми обошёлся") if q.village.has("bitter") else Lang.t("Сначала помоги деревне: нам нужно доверие")
 	if int(q.village.pop) < 4:
 		return Lang.t("Нас тут мало, людей отпустить не можем")
 	if not willing(q):
@@ -115,11 +117,19 @@ func can_hire(q: Person) -> String:
 	return ""
 
 
-## Согласится ли: в большом поселении охотников больше, а в малом помогает угощение на столе и доброе имя. Решает на сутки.
+## Насколько охотно здесь идут с игроком, 0..1. Главное - доброе имя: у чужих соглашается один из шести, в родной деревне почти
+## каждый. Помогают угощение на столе и размер деревни, мешает слава человека, который бросает своих.
+static func chance(v: Dictionary) -> float:
+	return clampf(0.04 + 0.010 * float(v.pop) + 0.0075 * float(v.rep) + 0.14 * float(v.get("kind", 0.0)) - minf(0.25, 0.04 * G.folk.exodus.count), 0.02, 0.96)
+
+
+## Согласится ли: решает на сутки, но услуга деревне может передумать и сегодня.
 static func willing(q: Person) -> bool:
-	var v := q.village
-	var p := 0.10 + 0.022 * float(v.pop) + 0.003 * float(v.rep) + 0.16 * float(v.get("kind", 0.0))
-	return float(hash([q.seed_v, G.sky.day(), v.id]) % 1000) / 1000.0 < p
+	return float(hash([q.seed_v, G.sky.day(), q.village.id]) % 1000) / 1000.0 < chance(q.village)
+
+
+static func is_woman(m: Dictionary) -> bool:
+	return hash([m.village, int(m.index)]) % 2 == 0
 
 
 func hire(q: Person) -> void:
@@ -127,7 +137,8 @@ func hire(q: Person) -> void:
 	q._get_up()
 	q.village.pop = int(q.village.pop) - 1
 	q.guest = true
-	var m := {"village": q.village.id, "index": q.index, "name": q.pname, "trade": _trade_of(q), "role": "", "job": "follow", "work": q.role, "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(q.global_position)}
+	var m := {"village": q.village.id, "index": q.index, "name": q.pname, "trade": _trade_of(q), "role": "", "job": "follow", "work": q.role, "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(q.global_position), "since": G.sky.time, "near": G.sky.time}
+	known[q.village.id] = true
 	mates.append(m)
 	var b := Mate.new()
 	b.m = m
@@ -220,7 +231,9 @@ func pace(v: Vehicle) -> float:
 	var n := 1.0 if G.player.deck == v or G.player.vehicle == v else 0.0
 	if v == vessel and not ashore:
 		for m: Dictionary in mates:
-			n += 0.45 if m.get("weak", false) else 0.8 if str(m.get("lack", "")) != "" else 1.0
+			if m.get("out", false):
+				continue
+			n += (0.7 if Exodus.is_sore(m) else 1.0) * (0.45 if m.get("weak", false) else 0.8 if str(m.get("lack", "")) != "" else 1.0)
 	return clampf(n / need, 0.30, 1.0) * (1.3 if v == vessel and alert == "all" else 1.0)
 
 
@@ -244,7 +257,8 @@ func person(m: Dictionary) -> Person:
 
 ## Приказ одному или всем, кто на земле. at - куда складывать; без него лагерь остаётся где был.
 func order(m: Dictionary, job: String, all := false, at := Vector3.INF) -> void:
-	for o: Dictionary in mates if all else [m]:
+	for o: Dictionary in ((only if not only.is_empty() else mates) if all else [m]):
+		o.near = G.sky.time
 		if ashore and o.get("watch", false):
 			continue  # караул остаётся на судне
 		o.job = job
@@ -283,6 +297,7 @@ func tick(dt: float) -> void:
 	if _check < 0.0:
 		_check = 20.0
 		_warn()
+		_wait_out()
 	_t -= dt
 	if _t > 0.0 or mates.is_empty():
 		return
@@ -300,12 +315,38 @@ func tick(dt: float) -> void:
 			_bring(m)
 			continue
 		m.at = G.arr(q.global_position)
+		if m.job == "follow" or q.global_position.distance_to(G.player.global_position) < 110.0:
+			m.near = G.sky.time
 		# Отстал: догоняет незаметно, как и питомцы.
 		if m.job == "follow" and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat:
 			_warp(q)
 	if afloat:
 		_flotilla()
 	_draw()
+
+
+## Кто остался не у дел и давно не видел игрока, тот решает, что его бросили. Моряки при судне ждут: у них есть дом и служба.
+func _wait_out() -> void:
+	if sea and is_instance_valid(vessel):
+		return
+	var gone := []
+	var ago := 0.0
+	for m: Dictionary in mates:
+		if m.job == "follow":
+			m.near = G.sky.time
+			continue
+		var t := G.sky.time - float(m.get_or_add("near", G.sky.time))
+		ago = maxf(ago, t)
+		if Exodus.fed_up(t, G.flat(G.vec(m.at)).distance_to(G.flat(G.player.global_position))):
+			gone.append(m)
+	if not gone.is_empty():
+		_told.erase("wait")
+		G.folk.exodus.abandon(self, gone)
+	elif ago > Exodus.WAIT_FAR * 0.6 and not _told.has("wait"):
+		_told.wait = true
+		G.say(Lang.t("Твои люди в лагере давно тебя не видели и поговаривают, что ты их бросил"), "bad")
+	elif ago < 0.5:
+		_told.erase("wait")
 
 
 func _watch_vessel() -> void:
@@ -1022,11 +1063,11 @@ func _camp_step(q: Person) -> Array:
 		else:
 			camp.huts = int(camp.huts) + 1
 			var b := Transform3D(Basis(Vector3.UP, float(c.yaw)), p)
-			(camp.ids as Array).append_array(Trek.shelter(b, {"nail": true}))
+			(camp.ids as Array).append_array(Trek.shelter(b, {"nail": true, "tent": 1}))
 			for x: float in [-0.75, 0.75]:
 				var bed := b * Vector3(x, 0.09, 0)
 				bed.y = G.world.top(bed.x, bed.z) + 0.07
-				(camp.ids as Array).append(G.build.add("bedroll", Transform3D(b.basis, bed), Items.get_def("bedroll").part.size, {}, true))
+				(camp.ids as Array).append(G.build.add("bedroll", Transform3D(b.basis, bed), Items.get_def("bedroll").part.size, {"tent": 1}, true))
 		G.snd.at("place_wood", p, -3.0)
 		if _camp_next().is_empty():
 			G.say(Lang.t("%s: лагерь разбит") % word(), "ok")}]
@@ -1040,10 +1081,22 @@ func make_camp(at: Vector3) -> String:
 	camp = {"at": at, "huts": 0, "ids": [], "fire": false}
 	depot = at + Vector3(3.2, 0, -2.4)
 	depot.y = G.world.top(depot.x, depot.z)
-	for m: Dictionary in mates:
+	for m: Dictionary in mates if only.is_empty() else only:
 		if m.job in ["follow", "stay"]:
 			m.job = "own"
 	return ""
+
+
+## Всё, из чего сложен лагерь. После загрузки номеров в списке нет, поэтому ищем и по метке.
+func camp_ids() -> Array[int]:
+	var out: Array[int] = []
+	for id: int in camp.get("ids", []):
+		if G.build.parts.has(id):
+			out.append(id)
+	for id in G.build.structure.near(camp.at, 16.0):
+		if (G.build.parts[id] as Build.Piece).data.has("tent") and not id in out:
+			out.append(id)
+	return out
 
 
 ## Снять: шалаши и лежанки разобраны, костёр залит, запас остаётся у людей и ляжет на новом месте.
@@ -1051,9 +1104,8 @@ func strike_camp() -> String:
 	if camp.is_empty():
 		return Lang.t("Лагеря нет")
 	G.build.lifting = true
-	for id: int in camp.ids:
-		if G.build.parts.has(id):
-			G.build.remove(id)
+	for id in camp_ids():
+		G.build.remove(id)
 	G.build.lifting = false
 	var f := G.fires.near_lit(camp.at, 2.5)
 	if f:
@@ -2175,12 +2227,13 @@ func save() -> Dictionary:
 	for l in boats:
 		for q: Array in l.freight:
 			store[q[0]] = int(store.get(q[0], 0)) + int(q[1])
-	return {"name": name, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "goal": goal, "mine": mine, "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire} if not camp.is_empty() else {}}
+	return {"name": name, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "goal": goal, "mine": mine, "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
 	mates = d.get("mates", [])
 	name = d.get("name", "")
+	known = d.get("known", {})
 	for m: Dictionary in mates:
 		if not m.has("trade"):
 			m.trade = "hunt"

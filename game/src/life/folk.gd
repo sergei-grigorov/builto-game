@@ -20,6 +20,7 @@ static var KNOW: Dictionary = Lang.deep({"brick": "обжигать кирпич
 var villages: Dictionary = {}  # "x,z" -> данные
 var people: Array[Person] = []
 var _none: Dictionary = {}
+var born: Array[String] = []  # деревни, что основали люди игрока: их нет на карте по сиду
 var _t := 2.0
 var _bt := 0.0
 var _at := 0.0
@@ -28,6 +29,8 @@ var _live: Dictionary = {}
 var feud := Feud.new()
 var war := War.new()
 var trek := Trek.new()
+var exodus := Exodus.new()
+var deeds := Deed.new()
 var squad := Squad.new()
 var crew := Squad.new(true)
 var fleet := Flotilla.new()
@@ -182,8 +185,29 @@ func around(p: Vector3, n: int) -> Array[Dictionary]:
 				var w := site(c + Vector2i(dx, dz), true)
 				if not w.is_empty():
 					out.append(w)
+	for k in born:
+		if maxf(absf(villages[k].p.x - p.x), absf(villages[k].p.z - p.z)) < (n + 0.5) * CELL:
+			out.append(villages[k])
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.p.distance_to(p) < b.p.distance_to(p))
 	return out
+
+
+## Новая деревня тех, кого бросили или выгнали: сперва стоянка, потом первый дом. Пара обрастает детьми, одиночка живёт хутором.
+func settle(p: Vector3, men: Array, kind: String) -> Dictionary:
+	var from: Dictionary = villages.get(men[0].village, {})
+	var cast := kind == "cast"
+	var names: Array[String] = Exodus.BANISHED if cast else Exodus.NEW
+	p.y = G.world.top(p.x, p.z)
+	var v := {"id": "n%d" % (randi() & 0xffffff), "p": p, "style": from.get("style", "wood"), "name": names[born.size() % names.size()], "pop": men.size(), "done": [], "plots": [], "knows": (from.get("knows", {}) as Dictionary).duplicate(), "rep": 5, "born": true, "ready": true, "work": 1.3, "last": G.sky.time, "queue": [], "fire": p, "seen": G.flat(p).distance_to(G.flat(G.player.global_position)) < 60.0, "stock": {}, "coins": 10 * men.size(), "quest": {}, "stock_day": -1, "a0": G.rng.randf() * TAU, "folks": [], "new": true}
+	v.pop = 0
+	villages[v.id] = v
+	born.append(v.id)
+	Exodus.join(v, men, kind)
+	if not cast and kind == "left":
+		v.rep = -8
+	if G.flat(p).distance_to(G.flat(G.player.global_position)) < 62.0:
+		_enter(v)
+	return v
 
 
 func _physics_process(dt: float) -> void:
@@ -211,6 +235,8 @@ func _process(dt: float) -> void:
 	feud.tick(dt)
 	war.tick(dt)
 	trek.tick(dt)
+	exodus.tick(dt)
+	deeds.tick(dt)
 	squad.tick(dt)
 	crew.tick(dt)
 	fleet.tick(dt)
@@ -227,11 +253,11 @@ func _process(dt: float) -> void:
 	var p := G.player.global_position
 	G.game.explore()
 	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
-	for i in 18:
+	for i in 18 + born.size():
 		# В каждой клетке бывает и вторая деревня, у реки.
-		if i >= 9 and G.rules < 3:
-			break
-		var v := site(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i >= 9)
+		if i >= 9 and i < 18 and G.rules < 3:
+			continue
+		var v: Dictionary = villages[born[i - 18]] if i >= 18 else site(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i >= 9)
 		if v.is_empty():
 			continue
 		var d := G.flat(v.p).distance_to(G.flat(p))
@@ -244,6 +270,8 @@ func _process(dt: float) -> void:
 			_enter(v)
 		elif d > 95.0 and _live.has(v.id):
 			_leave(v)
+		if d < 40.0 and int(squad.mates.size()) > 0:
+			squad.known[v.id] = true
 		if d < 40.0 and not v.seen:
 			v.seen = true
 			G.say(Lang.t("%s: здесь живут люди") % v.name, "ok")
@@ -275,6 +303,8 @@ func _enter(v: Dictionary) -> void:
 		built(v)
 	v.last = G.sky.time
 	Ages.scorch(v)
+	deeds.claim(v)
+	_shelter(v)
 	_furnish(v)
 	_people(v)
 	if int(v.get("grew", 0)) > 1 and v.seen:
@@ -286,6 +316,27 @@ func _enter(v: Dictionary) -> void:
 		if f.global_position.distance_to(v.fire) < 2.0 and not f.lit:
 			f.fuel = 900.0
 			f.ignite()
+
+
+## Пока у новосёлов нет ни одного дома, живут в шалаше или гамаках у огня.
+func _shelter(v: Dictionary) -> void:
+	if not v.get("new", false):
+		return
+	var lost: Dictionary = v.get_or_add("lost", {})
+	if homes(v) > 0:
+		v.erase("new")
+		_housed(v)
+	elif not lost.has(CAMP):
+		lost[CAMP] = _refuge(v, (v.fire as Vector3) + Vector3(cos(float(v.a0) + 2.0), 0, sin(float(v.a0) + 2.0)) * 5.0)
+
+
+## Первый дом готов: со стоянки перебираются в него.
+func _housed(v: Dictionary) -> void:
+	if (v.get("lost", {}) as Dictionary).has(CAMP):
+		for i in (v.done as Array).size():
+			if v.done[i] in ["house", "rich"]:
+				_vacate(v, CAMP, G.vec(v.plots[i]))
+				return
 
 
 func _leave(v: Dictionary) -> void:
@@ -311,7 +362,7 @@ func _grow(v: Dictionary) -> void:
 		_ruins(v)
 		if v.has("tear"):
 			return
-	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and (v.work > 1.2 and v.done.size() < 46 or v.work > 0.15 and _lost(v) >= 0):
+	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and (v.work > 1.2 and v.done.size() < (Ages.limit(v) if v.has("folks") else 46) or v.work > 0.15 and _lost(v) >= 0):
 		v.work = 0.0
 		_start_next(v)
 		if v.get("crew") and not (v.queue as Array).is_empty():
@@ -347,7 +398,8 @@ func _walls(at: Vector3) -> Array[int]:
 
 func _lost(v: Dictionary) -> int:
 	for k: String in v.get("lost", {}):
-		return int(k)
+		if k != CAMP:
+			return int(k)
 	return -1
 
 
@@ -424,8 +476,13 @@ func _refuge(v: Dictionary, at: Vector3) -> Dictionary:
 func _moved_in(v: Dictionary) -> void:
 	var i := int(v.fix)
 	v.erase("fix")
-	var r: Dictionary = (v.get("lost", {}) as Dictionary).get(str(i), {})
-	(v.get("lost", {}) as Dictionary).erase(str(i))
+	_vacate(v, str(i), G.vec(v.plots[i]))
+
+
+## Временное жильё k убирают, его жильцы живут теперь в to.
+func _vacate(v: Dictionary, k: String, to: Vector3) -> void:
+	var r: Dictionary = (v.get("lost", {}) as Dictionary).get(k, {})
+	(v.get("lost", {}) as Dictionary).erase(k)
 	if r.is_empty():
 		return
 	var at := G.vec(r.at)
@@ -437,7 +494,7 @@ func _moved_in(v: Dictionary) -> void:
 	G.build.lifting = false
 	for q in people:
 		if is_instance_valid(q) and q.village == v and G.flat(q.home - at).length() < 1.2:
-			q.home = G.vec(v.plots[i]) + Vector3(0, 0.4, 0)
+			q.home = to + Vector3(0, 0.4, 0)
 			q._get_up()
 	if _live.has(v.id):
 		G.say(Lang.t("%s: новый дом готов, семья въехала") % v.name, "ok")
@@ -510,6 +567,10 @@ func built(v: Dictionary) -> void:
 	v.erase("site")
 	if v.has("fix"):
 		_moved_in(v)
+	if v.get("new", false) and homes(v) > 0:
+		v.erase("new")
+		_housed(v)
+	deeds.enlist(v)
 	if v.done[-1] in ["house", "rich"]:
 		v.pop = maxi(int(v.pop), mini(homes(v) * 3, int(v.pop) + 1))
 		if _live.has(v.id):
@@ -518,6 +579,7 @@ func built(v: Dictionary) -> void:
 		G.snd.at("nail", v.fire, -6.0)
 
 
+const CAMP := "camp"  # под этим именем в v.lost лежит стоянка новосёлов
 const GIFT := 10.0  # столько брёвен нужно подарить на дом вне очереди
 
 
@@ -1201,12 +1263,22 @@ func _people(v: Dictionary) -> void:
 	for i in v.done.size():
 		if v.done[i] in ["house", "rich"] and i < v.plots.size():
 			homes_at.append(G.vec((v.get("lost", {}) as Dictionary).get(str(i), {}).get("at", v.plots[i])))
+	var folks: Array = v.get("folks", [])
+	if homes_at.is_empty() and (v.get("lost", {}) as Dictionary).has(CAMP):
+		homes_at.append(G.vec(v.lost[CAMP].at))
 	var roles: Array[String] = ["trader", "farmer", "builder", "hunter", "farmer", "smith", "fisher", "weaver", "builder"]
 	var cap: int = [5, 8, 14][clampi(G.opt.get("quality", 1), 0, 2)]
 	for i in range(have, mini(int(v.pop), cap)):
 		var q := Person.new()
-		q.setup(v, i)
-		q.role = roles[i % roles.size()]
+		if i < folks.size() and villages.has(folks[i].village):
+			# Знакомое лицо: тот же человек, что ходил с игроком.
+			q.setup(villages[folks[i].village], int(folks[i].index))
+			q.village = v
+			q.index = i
+			q.pname = folks[i].name
+		else:
+			q.setup(v, i)
+		q.role = roles[i % roles.size()] if v.done.size() > 7 or not v.has("folks") else ["builder", "hunter", "farmer", "builder", "fisher"][i % 5]
 		q.home = homes_at[i % homes_at.size()] if not homes_at.is_empty() else v.fire + Vector3(2, 0, 0)
 		q.home += Vector3(0, 0.4, 0)
 		q.job = _job(v, q.role, i)
@@ -1343,7 +1415,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
+	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -1370,6 +1442,10 @@ func restore(d: Dictionary) -> void:
 	d.erase("_era")
 	war.restore(d.get("_war", {}))
 	trek.restore(d.get("_trek", []))
+	exodus.restore(d.get("_exodus", {}))
+	deeds.restore(d.get("_deeds", {}))
+	d.erase("_exodus")
+	d.erase("_deeds")
 	squad.restore(d.get("_squad", {}))
 	d.erase("_squad")
 	crew.restore(d.get("_crew", {}))
@@ -1387,3 +1463,5 @@ func restore(d: Dictionary) -> void:
 		v.queue = (v.get("queue", []) as Array).map(func(e: Array) -> Array: return [e[0], G.arr_xf(e[1]), G.vec(e[2]), e[3]])
 		v.plan = (v.queue as Array).duplicate()
 		villages[k] = v
+		if v.has("folks") and k.begins_with("n"):
+			born.append(k)

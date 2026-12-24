@@ -88,6 +88,8 @@ static func vigor(v: Dictionary) -> float:
 
 
 static func limit(v: Dictionary) -> int:
+	if v.has("folks") and int(v.pop) < 2:
+		return 5  # одиночка: огонь, дом, огород и колодец
 	if v.get("wild", false):
 		return 9 + int(6.0 * vigor(v))
 	if int(v.rep) > 0 or v.has("gift"):

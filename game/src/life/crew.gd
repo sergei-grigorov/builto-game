@@ -120,7 +120,7 @@ func _given() -> Array:
 	# Сперва развалины: пока на участке хлам, новый дом не поставить.
 	for k: String in v.get("lost", {}):
 		var i := int(k)
-		if i < (v.plots as Array).size():
+		if k != Folk.CAMP and i < (v.plots as Array).size():
 			var at := G.vec(v.plots[i])
 			for b in _rubble(at, 7.5):
 				if not _taken.has(b.get_instance_id()):

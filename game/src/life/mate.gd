@@ -26,6 +26,10 @@ func label(q: Person) -> String:
 	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), Lang.t("спутник")), Squad.JOBS.get(m.job, "")]
 	if s.sea:
 		t = Squad.ROLES[m.role] + (Lang.t(", на берегу за припасами") if shore else "")
+	if m.get("out", false):
+		t = Lang.t("выгнан, ждёт землю")
+	if Exodus.is_sore(m):
+		t += Lang.t(", обижен")
 	if m.get("weak", false):
 		t += Lang.t(", голоден")
 	elif str(m.get("lack", "")) != "":
@@ -144,7 +148,8 @@ func drive(q: Person, dt: float) -> Array:
 			q._on = false
 			q._left = 0.0
 		return [Vector3.ZERO, 0.0]
-	var d := q._follow(dt)
+	# Обиженный за своих работает вполсилы.
+	var d := q._follow(dt * (0.62 if Exodus.is_sore(m) else 1.0))
 	return [d, (1.4 if q._load.visible else 2.1) if d != Vector3.ZERO else 0.0]
 
 
@@ -310,6 +315,9 @@ func _aboard(q: Person, dt: float) -> Array:
 	if m.get("watch", false) and s.ashore:
 		# Караул: обходит палубу, отбивается и откачивает воду.
 		_watch(q, dt)
+		return [Vector3.ZERO, 0.0]
+	if m.get("out", false):
+		q.state = "sit"  # выгнанный не работает, но живёт и ест со всеми
 		return [Vector3.ZERO, 0.0]
 	var role := str(m.role)
 	if s.alert != "" and role != "helm":
