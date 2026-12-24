@@ -26,7 +26,6 @@ var _got: Array[Dictionary] = []
 var _hurt := 0.0
 var _sel_t := 0.0
 var _safe := Vector4()
-var _gap := Vector2()  # свободное место наверху: от дощечки с датой до шкал справа
 var _press := 0.0
 var _hold := {}
 var _main_scale := 1.0
@@ -385,7 +384,7 @@ func _look_of(n: String) -> Array:
 			q.append(snappedf(clampf(_gauge.air[1] * 2.0, 0.0, 1.0), 0.1))
 			q.append(fmod(Time.get_ticks_msec() * 0.001, 0.8) < 0.4 if low else false)
 			q.append(_hold.has("bag"))
-			q.append(_village())
+			q.append(Regard.here())
 			q.append(_has_men())
 			q.append(_hold.has("order"))
 			if p.bag.count("compass") > 0:
@@ -403,7 +402,7 @@ func _look_of(n: String) -> Array:
 				q.append([x.n, x.ic])
 			return q
 		"talk":
-			var q: Array = [_gap, G.hud.tips.text(), snappedf(G.hud.tips.progress(), 0.02)]
+			var q: Array = [G.hud.tips.text(), snappedf(G.hud.tips.progress(), 0.02)]
 			for t in _toasts:
 				q.append([t.text, snappedf(minf(t.t, 0.5), 0.04)])
 			for g in _got:
@@ -536,16 +535,6 @@ func _note(n: Array, y: float) -> float:
 	return r.end.y + 5.0
 
 
-## Деревня, в которой стоит игрок: [имя, очки доброго имени]. У брошенной вместо очков слова.
-func _village() -> Array:
-	if G.folk == null:
-		return []
-	var v := G.folk.at(G.player.global_position, 70.0, true)
-	if v.has("empty"):
-		return [str(v.name) + Lang.t(", брошено"), Lang.t("никто не живёт")]
-	return [] if v.is_empty() else [str(v.name) + (Lang.t(", большой город") if v.get("city", false) else Lang.t(", город") if v.get("town", false) else ""), int(v.get("rep", 0))]
-
-
 func _panels() -> void:
 	var p := G.player
 	# Рюкзак и сердце: бегунок показывает, сколько несёшь и сколько здоровья.
@@ -568,30 +557,12 @@ func _panels() -> void:
 	var f := Kit.font()
 	var w := maxf(118.0, f.get_string_size(date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 24.0)
 	var r := Rect2(c.x + 44.0, 24, w, 56)
-	_gap = Vector2(r.end.x + 14.0, _right_rect().position.x - (14.0 if _gauge.air[1] <= 0.0 else 78.0))
 	_c.draw_style_box(Kit.wood("plate", 0), r)
 	_c.draw_string(f, r.position + Vector2(12, 26), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Kit.BROWN)
 	_c.draw_string(f, r.position + Vector2(12, 44), date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
 	var tw := f.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	Kit.glyph(_c, ["bud", "sun", "leaf", "cold"][G.sky.season()], r.position + Vector2(12 + tw + 18, 19), 0.72, [Color("5a9a2a"), Color("d98a14"), Color("c8581c"), Color("4a86b8")][G.sky.season()])
-	var home := _village()
-	if not home.is_empty():
-		# В деревне: как она зовётся и как к тебе относятся - очки и та же шкала, что у здоровья. Посередине - чужак.
-		var vw := maxf(f.get_string_size(home[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 24.0, 206.0)
-		var vr := Rect2(r.end.x + 8.0, 24, vw, 56)
-		_gap.x = vr.end.x + 14.0
-		_c.draw_style_box(Kit.wood("plate", 0), vr)
-		_c.draw_string(f, vr.position + Vector2(12, 20), home[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Kit.BROWN)
-		if home[1] is String:
-			_c.draw_string(f, vr.position + Vector2(12, 44), home[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
-		else:
-			_c.draw_string(f, vr.position + Vector2(10, 43), "%+d" % home[1] if home[1] != 0 else "0", HORIZONTAL_ALIGNMENT_CENTER, 42, 15, Kit.BROWN)
-			var bar := Rect2(vr.position + Vector2(56, 26), Vector2(vw - 68.0, 21))
-			var pic := Kit.pic("hud_left")
-			_c.draw_texture_rect_region(pic, Rect2(bar.position, Vector2(12, 21)), Rect2(198, 184, 39, 68))
-			_c.draw_texture_rect_region(pic, Rect2(bar.position + Vector2(12, 0), Vector2(bar.size.x - 24.0, 21)), Rect2(237, 184, 442, 68))
-			_c.draw_texture_rect_region(pic, Rect2(Vector2(bar.end.x - 12.0, bar.position.y), Vector2(12, 21)), Rect2(679, 184, 39, 68))
-			Kit.put(_c, "marker", bar.position + Vector2(lerpf(9.0, bar.size.x - 9.0, clampf(home[1] / 200.0 + 0.5, 0.0, 1.0)), 10.5), 0.30)
+	_regard(r.end.x, _right_rect().position.x - (0.0 if _gauge.air[1] <= 0.0 else 64.0))
 	if p.bag.count("compass") > 0:
 		var a := p.yaw
 		if p.vehicle:
@@ -639,7 +610,26 @@ func _panels() -> void:
 		Kit.icon(_c, "@talk", op, 44.0, Kit.BROWN)
 
 
-## Дощечка с текстом посередине экрана, но не дальше свободного места free.
+## Как относятся к игроку там, где он сейчас: шкала между дощечками, как у здоровья, и под ней имя деревни или отряда.
+## Посередине шкалы - чужак. Один в глуши - ничего нет.
+func _regard(from: float, to: float) -> void:
+	var here := Regard.here()
+	if here.is_empty() or to - from < 160.0:
+		return
+	var h := 68.0 * LK
+	var bar := Rect2(from + 22.0, 24.0, to - from - 44.0, h)
+	var name_y := bar.position.y + 14.0
+	if here.size() > 1:
+		var pic := Kit.pic("hud_left")
+		var cap := 39.0 * LK
+		_c.draw_texture_rect_region(pic, Rect2(bar.position, Vector2(cap, h)), Rect2(198, 184, 39, 68))
+		_c.draw_texture_rect_region(pic, Rect2(bar.position + Vector2(cap, 0), Vector2(bar.size.x - cap * 2.0, h)), Rect2(237, 184, 442, 68))
+		_c.draw_texture_rect_region(pic, Rect2(Vector2(bar.end.x - cap, bar.position.y), Vector2(cap, h)), Rect2(679, 184, 39, 68))
+		Kit.put(_c, "marker", bar.position + Vector2(lerpf(10.0, bar.size.x - 10.0, here[1] * 0.5 + 0.5), h * 0.5), LK)
+		name_y = bar.end.y + 22.0
+	_text(here[0], Vector2(bar.get_center().x, name_y), 18, 0.5)
+
+
 func _belt() -> void:
 	var b := G.player.bag
 	for i in 7:
