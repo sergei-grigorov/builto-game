@@ -746,11 +746,8 @@ func _bunk() -> Transform3D:
 		if q == null:
 			continue
 		if q.fix == "bed":
-			# Кровать своего этажа: у соседей снизу и сверху такая же и на том же месте.
-			if beds.is_empty() or absf(q.xf.origin.y - home.y) < absf(beds[0].xf.origin.y - home.y) - 0.5:
-				beds.assign([q])
-			elif absf(q.xf.origin.y - beds[0].xf.origin.y) < 0.5:
-				beds.append(q)
+			if absf(q.xf.origin.y - home.y) < 1.7:
+				beds.append(q)  # своего этажа: у соседей снизу и сверху кровать на том же месте
 		elif q.xf.origin.y > home.y + 0.6:
 			walls += 1
 	var me := 0
