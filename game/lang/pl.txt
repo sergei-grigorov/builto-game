@@ -1,0 +1,2380 @@
+Świat, w którym wszystko robi się własnymi rękami
+Kontynuuj: 
+Moje światy
+Nowy świat
+Ustawienia
+Wstecz
+Wyjście
+%s\ndzień %d, ziarno %d
+Usuń
+Na pewno?
+Nazwa
+Cicha Dolina
+Nowy Brzeg
+Daleki Kraj
+Zielone Wzgórza
+Stary Las
+Pierwszy Dzień
+Ziarno: liczba albo dowolne słowo. Puste: losowy świat
+losowe
+Zacznij
+Świat
+proste
+toczone
+na krzyż
+łuki
+linowe
+rzeźbiony panel
+wzdłuż burty
+łukowaty
+balustrada
+okno
+pełna ściana
+Balkon mocuje się do belek: wyceluj w burtę przy pokładzie albo w belkę poprzeczną
+Tu burty trzyma dziobnica: balkon stawia się między wręgami
+Tu już jest balkon
+Balkon na poziomie pokładu, balustrada: %s
+Dalszy ciąg galerii: przęsło %s m
+Balustradę stawia się na pokładzie albo burcie
+Balustrada nie ma się tu czego trzymać
+Tu już jest balustrada
+Balustrada wzdłuż burty, %s
+Balustrada w poprzek pokładu. Przejście zostaje tam, gdzie patrzysz
+Między wręgami drzwi się nie zmieszczą
+Tu już są drzwi
+Brakuje: %s
+Balustrada: %s
+Wysięg %s m
+Kształt: %s
+Balustrada
+Balkon
+Zamknij
+Otwórz
+\nTo przęsło: %s
+Przęsło: %s
+Zamknij wszystko oknami
+Zmień balustradę
+Wytnij drzwi
+Drzwi dalej
+Trzeszczy: za ciężko. Postaw podporę
+Wyceluj w maszt: pień postawiony pionowo
+Miejsce zajęte
+Odsuń się trochę
+Nie ma na czym oprzeć
+Wyceluj w otwór w ścianie
+Podejdź bliżej do otworu
+Otwór nie jest zamknięty: potrzebuje krawędzi z każdej strony
+Za wąsko: wytnij szerzej
+Drzwi wymagają otworu ponad półtora metra
+Najpierw połóż żerdź na kozłach
+Kozioł. Postaw drugi naprzeciw i połóż na nich żerdź
+W jednej linii z pierwszym: %s m
+Kozły stawia się na ziemi lub podłodze
+Żerdź na dwóch kozłach
+Żerdź od kozła do ziemi
+Nie sięga do drugiego kozła: potrzeba %s m długości
+Żerdź już leży
+Potrzebne patyki: %d
+Szkielet: na nim położy się gałęzie
+Leży na szkielecie
+Pod gałęzią nie ma patyków: wpadnie
+Ta strona jest już przykryta
+Gałąź wpadła: najpierw połóż patyki na żerdzi
+pusto
+%s%s, %d kg
+ i więcej
+Jedzenie
+Materiały
+Narzędzia i ekwipunek
+Schowaj: %s
+Schowano: %d. %s
+Więcej się nie zmieści: limit %d kg
+Weź wszystko
+Plecak pełny, reszta została w ładunku
+Załaduj
+Nie zmieści się: limit %d kg i %d rodzajów rzeczy
+Rozładuj
+Zwiń
+Można przywiązać do pokładu lub podłogi
+Potrzebne liny: %d
+spłonął w ogniu
+Ogień się zadusił: zostaw szczelinę na powietrze
+Drewno przy ogniu się tli: odsuń ognisko albo obłóż je kamieniami
+Spaliło się
+Gotowe: 
+Gotowe w kociołku: 
+Statek płonie! Lej wodę
+Budynek płonie! Lej wodę
+rażony piorunem
+Bocianie gniazdo stawia się na wysokim maszcie
+Platforma wokół masztu: widać daleko
+Nad wantami: szczeble prowadzą na platformę
+Bukszpryt już jest
+Za długi: bukszpryt jest krótszy niż pół stępki
+Bukszpryt. Od niego idzie sztag do masztu, na sztagu kliwer, a pod nim jeszcze jedna reja
+Galion już jest
+Galion na dziobnicy
+Odcinek pochylni. Następny kładź dalej, w dół do wody
+Dalej dno opada: za stromo
+Za stromo na pochylnię
+Przedłuża pochylnię, spadek %d°
+. Głębokość %s m, popłynie statek do %d m
+Tu już jest odcinek
+\nDno zarosło w %d%%, prędkość mniejsza o %d%%
+. Czyści się na sucho, na pochylni
+Oskrob dno
+Dno czyste: statek znów płynie pełną prędkością
+Kambuz stawia się na pokładzie albo podłodze
+Piec dla załogi: kucharz bierze jedzenie z ładowni, a posiłek odbiera się tutaj
+%s\n%s, drewna na %d razy
+Gotowe miski: %d
+Nie ma gotowego jedzenia
+Dołóż drewna
+Gotuj
+Kambuz pełny
+Potrzeba drewna lub węgla
+Weź posiłek
+Potrzebna siekiera albo nóż
+Zrób stępkę
+%s m, z dziobnicą i tylnicą
+Zrób wręgę
+szerokość %s, wysokość %s m
+Zrób maszt
+%s m
+Zrób odcinek pochylni
+3 m szyn, kładź jeden za drugim do wody
+Zwiąż paletę
+do %d kg ładunku
+Zrób reję
+Zbij paletę
+Zwiąż kozioł
+wysokość %s m
+Potrzebne włókna: %d
+Zwiąż żurawik
+stawia się na pokładzie przy burcie
+Potrzebne 3 liny w plecaku
+Zwiąż koło sterowe
+stawia się gdziekolwiek na pokładzie
+Potrzebne 2 liny: w plecaku albo w stercie
+Brakuje kamieni: %d
+szalupa
+Bloczek. Powieś hak albo przeciągnij linę do innego bloczka
+Bloczek z hakiem. Przeciągnij linę od bloczka do pokładu lub słupa: za nią się ciągnie
+Wielokrążek: %d %s, do %d kg
+bloczek
+bloczki
+bloczków
+\nNa haku: %s, %d kg. Lina %s m
+\nLina %s m
+Nie ma za co ciągnąć: przeciągnij linę od bloczka do pokładu
+Ciężko: %d kg, a bloczki uciągną %d. Dodaj bloczek
+szalupa
+krata luku
+Powieś hak
+Zdejmij bloczek
+Odczep
+Zaczep: 
+Opuść
+Reja w lewo
+Reja w prawo
+Zdejmij hak
+Bloczek: wyceluj w reję, belkę lub słup
+Bloczek na: 
+Powieś bloczek
+Podnośnik
+Brona
+Most zwodzony
+Podpora kolejki linowej
+Kołowrót
+Kotwica kamienna
+Kotwica drewniana
+Kotwica żelazna
+Żurawik
+Stawia się na równym miejscu
+To na ląd: na statku ładunek podnosi reja z bloczkami
+Podnosi ludzi i ładunek. Później można go podwyższyć
+Postaw w otworze ściany: krata jeździ w górę i w dół
+Most opada tam, gdzie patrzysz. Można go wydłużyć
+Postaw dwie podpory i przeciągnij między nimi linę
+Przyciąga liną pień, głaz albo łódź
+Stawia się na pokładzie przy burcie: wyjmuje szalupę z wody, unosi ramiona i stawia ją na pokładzie
+Wisi na belce przy burcie, najlepiej bliżej dziobu. Na rozkaz schodzi na dno na linie
+%s: miejsce jest na burcie statku
+Najpierw poszyj burtę
+Najpierw połóż pokład
+Pod broną ktoś stoi
+Szalupa jest na wodzie. Drabinka prowadzi do niej
+\nWysokość %d m
+W górę
+W dół
+Podwyższ o 2 m
+Podnieś bronę
+Opuść bronę
+\nDługość %d m
+Podnieś most
+Opuść most
+Wydłuż o metr
+\nLiny wypuszczono: %d m
+\nTrzyma statek
+\nZa lekka na ten statek: na wietrze zacznie dryfować, trzeba jeszcze jednej
+Podnieś kotwicę
+Rzuć kotwicę
+Stop
+Potrzeba: 
+\nPostaw drugą podporę najwyżej %d m dalej
+\nDruga podpora jest %d m stąd
+Przeciągnij linę
+Lina przeszłaby przez wzgórze: postaw podpory wyżej
+Kolejka gotowa. Wsiądź do gondoli albo połóż ładunek
+Jedziemy
+Wyślij gondolę
+Przywołaj gondolę
+\nLina zaczepiona, do ładunku %d m
+Kręć kołowrotem
+\nW promieniu 30 metrów nie ma czego ciągnąć
+Statek
+Zaczep: %s, %d m
+\nPodprowadź szalupę do burty i powieś na żurawiku
+Powieś szalupę
+Szalupa stoi na pokładzie
+Szalupa na żurawiku: podniesiona w %d%%
+Podnieś na pokład
+Opuść na wodę
+Ułożenie: samo
+Płasko
+Na sztorc
+Pionowo
+Pionowo, bokiem
+Po skosie
+Następny rząd
+Ciągnij rząd
+Ciągnij wzdłuż
+Wzdłuż
+W poprzek
+Przycięte na miejscu
+Na styk
+Palenisko
+krąg kamieni wokół ogniska
+Mały piec
+niski, z krótkim kominem. Piecze i grzeje kąt
+Kuchnia z płytą
+cztery miejsca na płycie, komin przez dach
+Duży piec
+z leżanką: na górze ciepło się śpi, trzyma żar do rana
+Piec hutniczy
+najmocniejszy żar: ruda i stal
+Piec
+%s w otworze: brzegi zamknie sam
+%s. Na styk ze ścianą tylko po wycięciu otworu %s × %s m
+Otwór za wąski: potrzeba co najmniej %s m
+Otwór za niski: wytnij do %s m
+Najpierw zabierz z otworu to, co wycięto
+Trawa, liście i kwiaty
+słomkowa
+ochra
+ciemna ochra
+jasnooliwkowa
+oliwkowa
+ciemnooliwkowa
+ruda
+rudopomarańczowa
+minia
+Popiół i węgiel
+jasnoszara
+szara
+ciemnoszara
+czarna
+Ziemia, glina i muł
+gliniana
+brązowa
+czarnobrązowa
+ziemistoszara
+Wapno
+biała
+deska pokładu
+wykończenie
+wspornik
+tralka
+poręcz
+nóżka balustrady
+łuk
+lina
+rzeźba
+obramowanie
+pokrywa
+deska drzwi
+zawiasy
+deska
+belka
+deska ściany
+szkło
+rama okna
+fryz
+gzyms
+deska dachu
+płótno
+Na pędzlu nie ma farby: rozrób ją
+%s\nFarba %s, starczy na %d
+Farba na pędzlu się skończyła
+część
+\nPatrzysz na część: %s
+Pomaluj: %s
+Wszystkie takie same, %d
+Maluj
+Pomaluj całość
+Pomaluj rząd
+Pomaluj dookoła
+Fał
+Bras
+Szot
+Wanta
+Napęd steru
+Lina
+Lina podnosząca
+Sztag
+: jeszcze bez żagla
+: żagiel postawiony w %d%%
+: reja obrócona o %d°
+: bom wychylony o %d°
+: trzyma maszt
+: napięty do masztu. Przywiąż kliwer, płótna: %d
+. Kliwer %s m², postawiony w %d%%
+ z żelaznych prętów
+: przywiąż płótno, %d szt.
+. Potrzebny fał: lina od %s do pokładu
+środka rei
+pięty bomu
+. Potrzeba: %s, lina od końca do pokładu
+bras
+szot
+, żagiel %s m²
+Postaw żagiel
+Zwiń żagiel
+Wybierz
+Poluzuj
+Popraw szot
+Przywiąż
+Potrzebne płótno: %d
+Postaw kliwer
+Zwiń kliwer
+Wybierz
+lewo
+prawo
+Bras 
+Odwiąż
+Żagiel się nie zmieści: potrzebny wyższy maszt
+Zdejmij żagiel
+Zdejmij
+Zniszcz
+Pomaluj żagiel
+Za mało farby: żagiel wymaga farby na co najmniej 4 części
+Oba końce muszą być na tej samej budowli
+Drugi koniec trzeba dać na inną część
+Za daleko na linę
+Wanty, burta %s
+prawa
+lewa
+Olinowanie stałe
+już jest
+Drugi sztag
+Trzeci sztag
+ do bukszprytu
+ do przedniego masztu
+Kliwer
+Drugi kliwer
+Latacz
+Sztaksel
+Drugi sztaksel
+Żagle
+najpierw %s
+dolna
+druga
+trzecia
+czwarta
+Reja, %s
+Reje i żagle
+Żagiel, reja %s
+najpierw reja
+Bom bezana
+Bezan
+najpierw bom
+Olinowanie ruchome
+Bocianie gniazdo: platforma na maszcie
+Inne
+Proporzec na topie masztu
+Bandera na rufie
+Już stoi
+brakuje: %s, trzeba %d
+dolna reja
+druga reja
+trzecia reja
+czwarta reja
+bom
+Fał: 
+Szot bomu
+Bras: %s, %s
+Ławki wioślarskie stawia się w szalupie. Kształt „szalupa” wybiera się na stępce
+Ławki stoją za gęsto
+Tu ławka się nie zmieści
+Ławka leży na wręgach: postaw je z obu burt
+Ławka wioślarska: siedzenie w poprzek szalupy, trzyma burty
+Dulki stawia się na szalupie
+Najpierw ławka dla wioślarza
+Wszystkie ławki mają już dulki
+Dulki potrzebują burty
+Dulki na obie burty, z krótkiego pnia
+Wiosła wkłada się w dulki
+Wszystkie dulki zajęte
+Para wioseł
+Podpora: gdy ją wyjmiesz, statek zjedzie do wody
+Podpora: trzyma statek, razem jest ich %d
+Szyna pochylni. Zostało podpór: %d
+Nie ma już podpór: statek zjeżdża do wody. Na bok!
+Stępka %s m: taki statek woduje się tylko z pochylni. Ułóż pod stępką odcinki aż do wody: robi się je ze sterty 3 pni
+Budowla jest za duża: połączyła się z czymś obok
+Gotowe: stań za sterem
+Napęd steru przerwany: statek nie słucha
+Szalupa jest zamocowana na pokładzie. Zdejmuje się ją tym samym hakiem
+na wschód
+na południowy wschód
+na południe
+na południowy zachód
+na zachód
+na północny zachód
+na północ
+na północny wschód
+Statek gotowy, ale do wody daleko
+: %d m %s
+. Można zjechać z %d m
+Droga do wody zamknięta: usuń drzewa i budowle %s, woda %d m stąd
+Statek zjeżdża do wody
+Statek jest na pochylni. Napraw go i zwoduj ponownie
+Statek leży do góry dnem
+nie ma steru
+napęd steru nie jest podłączony
+Raz, dwa, ciągnij! Statek wjeżdża na pochylnię
+Przeciek! Wylewaj wodę wiadrem i zatkaj dziurę
+Woda wgniotła deskę, za którą nie było wręgi
+Wiatr złamał maszt: trzymają go wanty, liny od szczytu do burt
+Maszt trzeszczy. Zwiń żagiel albo naciągnij wanty do burt
+Wyprzęgnij
+Zaprzęgnij: %s
+Zaprzęg wymaga dwóch lin
+Zeszliśmy z mielizny!
+Płytko! Pod stępką %s m. Skręć na głębię
+Osiedliśmy. Zanurkuj i kop łopatą pod stępką: statek sam wypłynie
+Fala zerwała deskę: przybij poszycie gwoździami
+Statek zatonął. Zostanie tutaj
+Dziura! Zamknij ją deską albo wylewaj wodę
+rozbiłeś się
+Koło sterowe kręci się na próżno: %s
+Przy wiosłach. Dźwignia do przodu to wiosłowanie, na boki skręt
+Nikt nie ciągnie wozu: zaprzęgnij konia albo krowę
+Nie ma żagla: można wiosłować
+Zwoduj
+Wstań
+Wiosłuj
+Rzuć kotwicę
+Zwykła prędkość
+Daleki rejs
+%d km/h
+, wiatr 
+z tyłu
+z przodu
+z boku
+. Wody w ładowni: %d%%
+Ściana trzeszczy: jeszcze jeden pień i runie
+Ściana się chyli, odejdź!
+kamienie
+patyki
+deski
+pnie
+Zrób studnię
+cembrowina z kołowrotem nad dołem
+Brakuje: 
+Poszycie
+Furta działowa
+Deska ozdobna
+Pokład
+Gródź
+Gródź z drzwiami
+Poszycie wewnętrzne
+Nadburcie
+Belka poprzeczna
+Belka wzdłuż burty
+Słup
+Ławka wioślarska
+Dulki
+według rozmiaru
+kupiecki, pełny
+szybki, smukły
+fluita, gruszkowaty
+szalupa
+Wręgę stawia się na stępce
+Potrzebne deski: %d
+Brakuje %d
+Od środka poszywa się między wręgami
+Od środka jest tu już poszyte
+Tu już jest deska ozdobna
+Nadburcie leży na wręgach: dostaw kolejne
+Ta burta ma już nadburcie
+Gięta belka na szczycie burty, od rufy do dziobu
+Furtę wycina się między wręgami
+Między wręgami furta się nie zmieści
+Za wysoko: furtę wycina się poniżej krawędzi
+Tu już jest furta
+Furta w burcie. Zamknięta nie wpuszcza wody, otwarta przy wodzie wpuszcza
+Gródź staje na wrędze: wyceluj w nią
+Tu gródź się nie zmieści
+Drzwi wymagają dwóch metrów wysokości, a tu jest %s
+Tu już jest gródź
+Za wąsko na drzwi
+Gródź: dzieli ładownię na przedziały
+Gródź z drzwiami: zamknięta zatrzymuje wodę
+Belki mocuje się do wręg
+Dulki robi się z krótkiego pnia
+Powyżej krawędzi burty belki nie da się zamocować
+W poprzek, %s m nad stępką. Na belkach położy się pokład
+Wzdłuż tylko między dwiema wręgami
+Wzdłuż burty: wytrzyma uderzenia i napór wody
+Słup na wrędze, co pół metra
+Słup nadbudówki: przez pokład do wręgi, %s m nad pokładem
+Słup nadbudówki: wpuszczony w pokład nad wręgą, wysokość %s m
+Tu już jest słup
+Za krótki: trzeba %s m, masz %s
+Za wąsko
+Tu już jest belka
+Można zarzucić na wręgę
+Tu już coś wisi
+Drabinka na burcie: żeby wyjść z wody
+Zarzuć linę: można się po niej wspiąć
+Tu już jest balast
+Balast przy stępce: statek osiądzie głębiej i stabilniej
+Balast z brzegu: statek przechyli się w tę stronę
+W pobliżu nie ma dziury
+Zatkaj dziurę: %s m²
+Kratę kładzie się na otworze w pokładzie
+Luk jest już zamknięty
+Nie ma tu otwartego luku
+Otwór za duży: połóż pokład przy brzegach
+Krata na luk. Ciężka: zdejmuje się dźwigiem
+Najpierw postaw wręgi
+Ster już stoi
+Ster z rumplem: szalupa nie potrzebuje koła
+Ster na tylnicy. Przeciągnij do niego liny od koła sterowego
+Dziób patrzy w prawo. Stępka %s m
+Za nierówno: wyrównaj miejsce pod stępką
+Stępkę kładzie się na brzegu
+Za gęsto: między wręgami trzeba pół metra
+Tu stępka się kończy
+Pierwsza wręga wyznacza kształt: szerokość %s, burta %s m
+%s m wyższa od pierwszej: piętro nadbudówki
+Niższa od pierwszej
+Według linii statku
+. Odstęp %s m, miejsce %d z %d
+. Dokładnie w środku stępki
+. Rufowa: na niej poszywa się pawęż
+. Dziobowa: dalej burty schodzą się na dziobnicy
+. W połowie, gdzie z obu stron są %s, po %s m
+rufa i wręga
+wręga i dziób
+sąsiednie wręgi
+. Ten sam odstęp, %s m
+W osi statku
+w środku stępki
+dokładnie na wręgach
+Maszt stawia się pionowo
+Słup
+Maszt na pokładzie: przy silnym wietrze może runąć
+. W połowie między wręgami
+Obok już jest maszt
+Na stępce
+, przez pokłady
+Na pokładzie: trzyma słabo, w sztormie może runąć. Obróć, by stanął na stępce
+Maszt za krótki: nie wystaje nad pokład
+Postaw jeszcze jedną wręgę
+Tu już poszyte. Wyżej potrzeba wyższej wręgi
+Przednia ściana kasztelu jest już poszyta
+Przednia ściana kasztelu, %s. Przed nią zostanie platforma do bukszprytu
+prosta
+Zaokrąglony brzeg kasztelu
+Drzwi z kasztelu na platformę dziobową
+Pas %d z %d
+Falszburta
+Od środka: zatrzyma wodę, gdy przebije poszycie zewnętrzne
+Deska ozdobna: zdobi i wzmacnia burtę
+Rufa jest już zamknięta
+Pawęż: prosta rufa
+Pokład kładzie się na wręgach: wyceluj wyżej na burcie
+Tu już jest pokład
+Pokład %s m nad stępką. Zostaw pusty pas, a będzie luk
+równo z sąsiednim
+równo z drugą burtą
+Wanty mocuje się do wręg: postaw je przy maszcie
+Ta burta ma już wanty
+Mierzę...
+jak jest, 75%
+ostrość 100%
+ostrość 50%
+bez wygładzania
+bez interfejsu
+bez cieni
+bez rąk
+bez trawy
+bez bliskich drzew
+bez dalekiego lasu
+bez bliskiej ziemi
+bez dalekiej ziemi
+bez wody
+bez nieba
+ziemia w jednym kolorze
+rzeczy w jednym kolorze
+wszystko puste
+bez obliczeń gry
+znów jak jest
+%s: %.1f ms (%+.1f), GPU %.1f, obliczenia %.1f, wyjście %.1f
+Pomiar %d z %d: %s. Nie dotykaj ekranu
+Pomiar Builto %s, %s, %dx%d, jakość %d, wywołań %d, trójkątów %d tys.\n
+\nWynik skopiowany: wklej go na czacie. Albo wyślij zrzut ekranu.
+%d fps · GPU %.1f ms · CPU %.1f + %.1f ms · ostrość %d%% · %d tys. trójkątów · %d wywołań · %s
+Nie udało się zapisać: brak miejsca
+Dąb
+Brzoza
+Świerk
+Sosna
+Palma
+Puchowiec
+Akacja
+Kaktus
+Wierzba
+Uschłe drzewo
+Jabłoń
+Krzew
+Krzew jagodowy
+Paproć
+Trzcina
+Głaz
+Wielki kamień
+Krzemień
+Patyk
+Grzyb
+Kwiaty
+Len
+Dzika pszenica
+Dzika marchew
+Dziki ziemniak
+Kukurydza
+Dynia
+Bawełna
+Zioło lecznicze
+Otoczaki
+Agawa
+Banan
+Wodorosty
+Koral
+Muszla
+Bambus
+Skała
+Trawa morska
+Rozgwiazda
+Rdestnica
+Lilia wodna
+Pszenica
+Marchew
+Ziemniak
+Arbuz
+Kapusta
+Ryż
+Herbata
+Drewno na opał
+Kora
+Włókno
+Lina
+Stokrotka
+Jaskier
+Fiołek
+Goździk
+Pędzel
+Szmatka
+Nić
+Tkanina
+Wełna
+Futro
+Skóra
+Pióro
+Kość
+Tłuszcz
+Wosk
+Żywica
+Kamień
+Wiązka pni
+Tusza
+Pieczona tusza
+Piryt
+Glina
+Ziemia
+Piasek
+Żwir
+Muł
+Śnieg
+Lód
+Wapień
+Węgiel
+Węgiel drzewny
+Popiół
+Ruda miedzi
+Ruda cyny
+Ruda żelaza
+Ruda złota
+Siarka
+Saletra
+Kryształ
+Bazalt
+Sztabka miedzi
+Sztabka cyny
+Sztabka brązu
+Sztabka żelaza
+Sztabka stali
+Sztabka złota
+Surowa cegła
+Surowy garnek
+Surowa miska
+Surowa dachówka
+Zaprawa
+Szkło
+Gwoździe
+Klin
+Drut
+Papier
+Proch
+Kule
+Monety
+Sól
+Zgnilizna
+Nasiona
+Nasiona pszenicy
+Nasiona kapusty
+Nasiona ryżu
+Nasiona herbaty
+Nasiona arbuza
+Żołądź
+Nasiona brzozy
+Szyszka
+Sadzonka jabłoni
+Kiełek palmy
+Jagody
+Jabłko
+Kokos
+Pomarańcza
+Smażone grzyby
+Pieczony ziemniak
+Pieczona kukurydza
+Pieczona dynia
+Ziarno
+Mąka
+Ciasto
+Chleb
+Liść herbaty
+Jajko
+Jajko sadzone
+Ser
+Miód
+Surowe mięso
+Pieczone mięso
+Spalone mięso
+Wędzone mięso
+Surowy drób
+Pieczony drób
+Okoń
+Łosoś
+Dorsz
+Ryba motylowa
+Smażona ryba
+Wędzona ryba
+Solona ryba
+Solone mięso
+Miska wody
+Gulasz
+Zupa rybna
+Gulasz mięsny
+Kasza
+Konfitura
+Mleko
+Zupa grzybowa
+Ciasto jagodowe
+Surowe ciasto
+Pasztecik z mięsem
+Surowy pasztecik z mięsem
+Płonący patyk
+Pochodnia
+Latarnia
+Świeca
+Lampa oliwna
+Łuk
+Strzały
+Muszkiet
+Wędka
+Haczyk
+Wiosło
+Miech
+Wiadro
+Wiadro wody
+Wiadro mleka
+Bukłak
+Miska
+Garnek
+Kociołek
+Patelnia
+Butelka
+Lekarstwo
+Bandaż
+Mapa
+Książka
+Kompas
+Luneta
+Siodło
+Słomkowy kapelusz
+Futrzana czapka
+Koszula
+Skórzana kurtka
+Futro zimowe
+Buty
+Pień
+Pień brzozy
+Okorowany pień
+Belka
+Deska
+Barwiona deska
+Ciosany kamień
+Cegła
+Cegła suszona
+Blok lodu
+Słoma
+Gonty
+Dachówka
+Blacha żelazna
+Płótno żaglowe
+Reja
+Bom
+Stępka
+Wręga
+Maszt
+Worek z piaskiem
+Drabinka linowa
+Ster
+Kozioł
+Gałąź z liśćmi
+Gałęzie świerkowe
+Bloczek
+Hak
+Odcinek pochylni
+Bocianie gniazdo
+Galion: smok
+Galion: koń
+Galion: orzeł
+Paleta
+Bela
+Naszyjnik z muszli
+Skrzynia
+Kufer podróżny
+Baryłka
+Farba: %s
+Kambuz z kamienia
+Kambuz z gliny
+Żelazny kambuz
+Krata na luk
+Ładunek
+Wypalona dachówka
+Okno
+Okiennice
+Drzwi
+Stół warsztatowy
+Skrzynka
+Beczka
+Półka
+Dywanik
+Kołowrót do studni
+Łóżko
+Posłanie
+Hamak
+Stół
+Krzesło
+Ława
+Kowadło
+Krosno
+Suszarnia
+Żarna
+Karmnik
+Tabliczka
+Drabina
+Strach na wróble
+Ul
+Latarnia uliczna
+Latarnia ścienna
+Kolumna
+Studnia
+Rożen
+Trójnóg z kociołkiem
+Koło zębate
+Komin
+Koło sterowe
+Żagiel na maszcie
+Armata
+Koło
+Miejsce do spania zapamiętane. Jeszcze nie chce ci się spać
+Jeszcze nie chce ci się spać
+W pobliżu jest niebezpiecznie, nie zaśniesz
+Sen
+Ranek. 
+Noc była zimna: rozpal ogień
+Teraz to twoja kajuta: załoga tu nie wchodzi
+wiesza hamak
+ściele posłanie
+zbija stół
+Hamak potrzebuje dwóch belek, słupów lub drzew dwa, trzy kroki od siebie
+Pod gołym niebem hamaka się nie wiesza: zejdź pod pokład
+Hamak między belkami
+Hamak między drzewami
+Hamak między słupami
+, oswojone
+
+
+, oswojone
+zabójca: 
+Nakarm
+Wydój
+: dziś już dojone
+Ostrzyż
+: wełna jeszcze nie odrosła
+Dosiądź
+Osiodłaj
+: potrzebne siodło
+Uderz
+%s ci ufa
+Urodziło się młode
+Tusza: 
+Weź na ramię
+. Potrzebny nóż albo krzemień
+Oskub
+Zdejmij skórę
+, kawałków mięsa: %d
+Poćwiartuj
+%s: z twoich pni budujemy jeszcze jeden dom. Dziękujemy!
+%s: kowal zrobił narzędzia, teraz wszyscy mają %s
+miedziane
+z brązu
+żelazne
+stalowe
+%s: dach trzeszczy!
+%s: dach się zawalił, poskąpili belek. Rozbiorą i zrobią mocniejszy
+ucieka
+szkodzi ci
+Przegoń
+%s: dobra, idę. Ale tego nie zapomnę
+Pogódź się: daj %s
+%s: zgoda. Już cię nie ruszę
+\nWeź do ręki jedzenie albo 10 monet, żeby się pogodzić
+burta statku
+mur
+twoja ściana
+%s i zniszczenia: %s! Dogoń, zanim ucieknie
+rozszarpany przez rekina
+Zorza
+Mewa
+Nadzieja
+Petrel
+Jaskółka
+Albatros
+Orzeł Przedni
+Północna
+Fortuna
+Kometa
+Ten statek ma już kapitana
+Wtedy na starym statku nikt nie zostanie
+%s dowodzi statkiem „%s”. Przenieś tam ludzi: pełna prędkość wymaga %d
+Szalupa podniesiona, ładunek na miejscu. Płyniemy dalej
+Statek jest jeden: wyznacz kapitana drugiego
+Szyk rozwiązany, każdy statek płynie sam
+Ustawiamy się w klin, ty na czele
+Ustawiamy się w kolumnę za tobą
+Nie ma statku
+Statki są daleko od siebie: zbliżcie się na mniej niż dwieście metrów
+Szalupa zajęta
+W ładowni „%s” tego nie ma
+Nie ma kogo wysłać: na statku jest tylko sternik
+Nie ma szalupy: potrzebne deski (24) i liny (2) w ładowni albo szalupa na pokładzie
+Eskadra, w dryf! Szalupa płynie na „%s”: %s, %d
+Miron
+Ostap
+Luka
+Tichon
+Sawa
+Bogdan
+Akim
+Żdan
+Rustam
+Amar
+Tao
+Kito
+Jurij
+Gawryła
+Lars
+Omar
+Agata
+Zlata
+Marta
+Justyna
+Lada
+Darina
+Aisza
+Lejla
+Maj
+Naja
+Uljana
+Westa
+Ingrid
+Zoja
+Amina
+Tamara
+Brzozówka
+Kamionka
+Zarzecze
+Wysoki Brzeg
+Lipki
+Olszanka
+Cicha Zatoka
+Siedem Sosen
+Glinianka
+Wietrzna
+Niedźwiedzi Kąt
+Solny Bród
+Piaskowo
+Świt
+Daleka
+Podgórze
+Niebieski Przylądek
+Cedrowo
+Łąkowa
+Stara Przystań
+wypalać cegły
+robić okna ze szkłem
+wytapiać żelazo
+budować statki
+kryć dachówką
+robić latarnie
+Wyspa Raf
+Wyspa Żółwi
+Wyspa Palm
+Wyspa Wiatrów
+Dymna Wyspa
+Wyspa Muszli
+Wyspa Mgieł
+Wyspa Rekinów
+%s: tu mieszkają ludzie
+%s: ruszyła budowa: %s
+dom
+nowy dom
+ogród
+studnia
+zagroda
+kuźnia
+warsztat
+wieża strażnicza
+przystań
+żaglówka
+szalupa
+slup
+kuter
+kecz
+bryg
+przybudówka do domu
+nowy dom w miejscu starego
+rynek
+ratusz
+mur wokół miasta
+coś
+%s: rodzina została bez domu. Na razie śpi w %s, ruiny zostaną rozebrane i powstanie nowy
+hamakach
+szałasie
+%s: nowy dom gotowy, rodzina się wprowadziła
+%s: kolejne dziecko dorosło
+%s: do pustego domu wprowadziła się rodzina
+%s: urodziło się dziecko
+%s się rozrasta: teraz to miasto
+%s: %s!
+wodują łódź
+wodują żaglówkę
+wodują szalupę
+wodują slup
+wodują kuter
+wodują kecz
+wodują bryg
+wodują statek
+%s: mieszkańcy podpatrzyli, jak %s
+świeże
+trochę poleżało
+prawie zepsute
+Na pokładzie nie ma pojemników: załaduj bele, skrzynie i baryłki do ładowni
+W ładowni: 
+Do ładowni: 
+Ładownia pełna, reszta została w obozie
+„%s”: ładunek przyjęty, %s, %d
+towarzysz
+, na brzegu po zapasy
+, głodny
+, skończyło się: %s
+odpoczywa
+śpi
+Zleć
+%s odchodzi z twojej drużyny
+%s bierze z plecaka: %s
+%s odchodzi: drużyna nie ma co jeść
+%s: zjadłbym coś
+%s: %s, gotowe
+Olinowanie skończone
+Olinowania nie da się skończyć, %s
+ląd
+%s: ląd %s!
+na wprost
+z prawej
+z lewej
+%s: wiatr w oczy, halsujemy
+%s łata dziurę
+%s: nie ma z czego gotować, %s
+brak drewna
+brak jedzenia w ładowni
+%s: obiad gotowy, weź go w kambuzie
+%s: postaw kambuz, a będzie coś ciepłego
+Żelazo
+Miedź
+Cyna
+Złoto
+Nie ma komu kopać
+%s: szukamy żyły, %s
+%s: w pobliżu nie ma. Zaprowadź nas gdzie indziej, najlepiej do skał
+Do żyły nie ma dojścia: wokół woda
+%s: mamy, %s, %d m pod ziemią. Kopiemy chodnik, około %d metrów
+szukają żyły
+%s: %d z %d, chodnik %d m
+%s wydobyte: %d. Leży przy kopalni, ziemia na hałdzie
+Żyła się skończyła. %s: wydobyto %d z %d
+%s: ta żyła wybrana, kopiemy do następnej, jeszcze %d m
+Iwan
+, dziewczynka
+, chłopiec
+rolnik
+budowniczy
+handlarz
+kowal
+myśliwy
+rybak
+tkacz
+mieszkaniec
+rolniczka
+handlarka
+łowczyni
+rybaczka
+tkaczka
+mieszkanka
+pobity przez mieszkańców
+Mieszkańcy to zapamiętają
+Wieloryb
+Wielki rekin
+Delfin
+Orka
+Żółw morski
+Płaszczka
+Wieloryb! Jest spokojny, jeśli go nie ruszasz
+Wieloryb uderza ogonem!
+Rekin! Szybko z wody
+Delfiny! Płyną obok statku
+Orki! Ciekawskie, ale nic ci nie zrobią
+nie jesteś na statku
+blisko jest ląd
+jest sztorm
+w ładowni jest woda
+Koniec dalekiego rejsu: %s
+Brzeg zniknął z oczu. „Daleki rejs” w rozkazach lub przy sterze przyspieszy dni, dopóki płyniemy po morzu
+piraci na horyzoncie
+obcy statek przed nami
+w pobliżu ranny: %s
+Daleki rejs tylko na statku
+Ląd blisko: wypłyń na otwarte morze
+To nie pora: %s
+Daleki rejs: dni polecą szybciej, póki wokół tylko morze. Gdy zobaczymy ląd albo obcy żagiel, staniemy
+Wracamy do zwykłej prędkości
+Żagiel na horyzoncie!
+Obcy żagiel, czarna bandera! Piraci
+Przed nami w wodzie szczątki: można zebrać ładunek
+Statek handlowy
+Piraci
+Statek handlowy. Spójrz na niego i zawołaj: stanie i pohandluje
+Piraci przeskoczyli burtę i zabrali ładunek: %s
+Piraci przeszukali ładownię, nic nie znaleźli i odpłynęli
+Statek piratów idzie na dno! Zbieraj, co wypłynie
+Obcy statek tonie
+Jeleń
+Sarna
+Dzik
+Zając
+Wilk
+Lis
+Pies
+Niedźwiedź
+Niedźwiedź polarny
+Tygrys
+Krowa
+Owca
+Koza
+Koń
+Wielbłąd
+Kura
+Małpa
+Krokodyl
+bez funkcji
+sternik
+marynarz
+kucharz okrętowy
+cieśla
+strzelec
+kanonier
+obserwator
+kucharz
+strażnik
+drwal
+kamieniarz
+zbieracz
+idzie za tobą
+czeka na miejscu
+rąbie drzewa
+sadzi drzewa
+wydobywa kamień
+zbiera jedzenie
+zbiera włókno
+piłuje deski
+buduje dom
+kładzie stępkę
+stawia wręgi
+poszywa kadłub
+układa pokład
+pilnuje
+robi zapasy
+zajmuje się swoim rzemiosłem
+przygotowuje materiał
+buduje pochylnię
+szykuje szalupy
+ładuje statek
+zwija obóz
+skrobie dno
+kopie kopalnię
+Załoga
+Drużyna
+brak
+%s: %d ludzi, więcej nie wyżywimy
+Najpierw pomóż wiosce: musimy ci zaufać
+Jest nas tu mało, nie możemy nikogo puścić
+Nie mogę zostawić domu. Gdybyś pomagał nam z jedzeniem, pomyślałbym
+Muszę wyżywić rodzinę, nie w głowie mi wyprawy. Przynieś coś na stół, to pogadamy
+Boję się odejść z wioski. Wpadnij jeszcze, może się odważę
+%s w załodze: %s%s
+. Dopóki nie ma statku, ludzie są przy tobie
+%s jest teraz w twojej drużynie: %s
+Tam nie ma już miejsca
+%s wraca do domu
+Statku już nie ma: załoga idzie za tobą
+Załoga opadła z sił, wracamy na miejsca
+Zapasy: 
+Tu jest za nierówno na dom
+Tu jest woda
+Drużyna: dom gotowy
+Drużyna położyła stępkę. Teraz wręgi
+szkielet gotowy, teraz poszycie
+kadłub poszyty, teraz pokład
+pokład położony. Zostały maszt, ster i wodowanie
+Drużyna: 
+Dno czyste. Powiedz, co naprawić, albo woduj statek
+%s: obóz rozbity
+Tu jest woda, obóz stawia się na brzegu
+Obóz już stoi. Zwiń go, potem rozbij nowy
+Nie ma obozu
+%s z %d %s: %d z %d
+pni
+%s: %d z %d
+Jedzenie
+%s: gotowe. %s
+%s: brak materiału na %s%s. Przynieś albo każ wydobyć
+, potrzeba: 
+%s: zrobione na zapas: %s
+\nPusto, obóz odszedł
+Weź
+Włóż
+Do wody ponad siedemdziesiąt metrów: pochylnię stawia się przy brzegu
+%s: pochylnia gotowa, kładź na niej stępkę
+Potrzeba szalup: %d, jest %d. Rozbijamy obóz i budujemy
+Najpierw zwińcie obóz
+W pobliżu nie ma wody: prowadź nas do rzeki albo morza
+Płyniemy za tobą szalupami: %d
+%s: szalupy gotowe, %d. Zwiń obóz i prowadź
+%s: szalupa gotowa
+%s: jesteśmy na lądzie. Co rozkażesz?
+W pobliżu nie ma statku
+Nie ma komu rozkazywać: zbierz załogę w wioskach
+Najpierw wszyscy na pokład
+Potrzebny sternik: postaw kogoś przy sterze albo stań sam
+Cała naprzód! Stawiamy wszystkie żagle
+Wolno naprzód! Połowa żagli
+Stajemy w dryf, zwijamy żagle
+Trzymamy kurs! Prosto, aż rozkażesz inaczej
+Nowy kurs: płyniemy tam, gdzie patrzysz
+Lewo na burt!
+Prawo na burt!
+Spocznij. Wszyscy na miejsca
+Trzeba odpocząć: ludzie jeszcze nie złapali tchu
+Wszyscy na pokład! Do żagli i pomp
+Do dział! Ładujemy
+Daleki rejs odwołany
+Stoimy na kotwicy
+Kotwica w górze
+Stawiamy wszystkie żagle
+Refujemy, połowa żagli
+Zwijamy żagle
+Przerwać prace
+Olinowujemy maszty. Materiał bierzemy z ładowni
+Załoga już jest na pokładzie
+Szykujemy się do drogi: zapasy płyną szalupami do ładowni
+Szykujemy się do drogi: przenosimy zapasy na statek
+Zwijamy się: najpierw zapasy szalupami, potem wszyscy na pokład. Rozkaż jeszcze raz, a zostawimy je i ruszamy
+Najpierw zejdźcie na ląd i postawcie pochylnię
+Za mało rąk: taki statek wyciągnie około %d ludzi
+Wracamy szalupami na statek i prowadzimy go do pochylni. Czekamy na ciebie na brzegu
+Za mało materiału: najpierw przygotujemy, %s. Potem rozkaż jeszcze raz
+Potrzeba jeszcze: %s, %d
+Szalupa zbita, leży na pokładzie: opuścimy ją, gdy pójdziemy na ląd
+Szalupę buduje się przy wodzie: podejdź do brzegu
+Szalupa gotowa, stoi przy brzegu
+Załoga już jest na lądzie
+Szalupy są jeszcze w drodze
+Najpierw zatrzymaj statek
+Brzeg daleko: podpłyń bliżej niż pięćdziesiąt metrów
+Na pokładzie nie ma szalup. Potrzebne deski (24) i liny (2) w ładowni, szalupa na żurawiku albo brzeg tuż przy burcie
+Opuszczamy szalupy: %d%s. Na statku: %s
+, w tym nowe: %d
+nikogo
+warta, %d os.
+Wszyscy na pokładzie
+Do szalup! Wracamy na statek
+W pobliżu nie ma pochylni: każ zbudować ją dla tego statku
+Pochylnia za krótka, %d m: statek o długości %d m potrzebuje dłuższej
+Wszystko załadowane
+Więcej się nie zmieści
+jedzenia na dzień
+jedzenia na jeden posiłek
+brak jedzenia
+belki
+liny: %d
+płótno: %d
+proch na %d strzałów
+kamienie na kule: %d
+mało drewna do kambuza
+%s, %s: zapasy się kończą. Zostało: %s
+Ładownia pełna: nie ma miejsca na %s
+Statek i tak jest na lądzie
+Nie dopłyniemy do pochylni: wokół mielizna. Pogłęb dno pod wodą
+Prowadzimy statek na pochylnię, omijając mieliznę. Ciągniemy linami!
+%s: %s w gości do wioski %s
+idzie człowiek
+idą ludzie
+%s: skrzywdzono gości z wioski %s
+skrzywdzili gości
+%s, %s do wioski %s
+idzie
+wraca
+Już ciągniemy
+Nie ma komu ciągnąć: ludzie nie są na brzegu
+W pobliżu nie ma łodzi %s
+na wodzie
+na brzegu
+Za mało rąk: ta łódź wymaga %d, a tu jest %d
+Brzeg wszędzie stromy, łodzi nie wyciągniemy: poprowadź ją w łagodne miejsce
+Brzeg za stromy albo za daleko
+W pobliżu nie ma wody
+Zakładamy liny. Ciągniemy łódź %s
+na brzeg
+do wody
+Łódź na brzegu
+Łódź na wodzie
+spór o las
+spór o kamień i glinę
+%s i %s są teraz wrogami: %s
+%s: najazd! Idą z wioski %s
+%s zdobywa: %s
+%s się obroniła. %s prosi o pokój
+%s odparła najazd
+%s, %s z wioski %s
+wojownik
+wojowniczka
+poległ w walce
+Darń
+Pokład węgla
+Żyła miedzi
+Żyła cyny
+Żyła żelaza
+Żyła złota
+Rola
+Skała macierzysta
+Zbita ziemia
+Kryształy
+Zejdź
+Odłóż
+Patrz
+Otwórz mapę
+Czytaj
+Worek z rzeczami
+Usiądź
+Połóż się
+Odpoczywasz
+Leżysz
+Prześpij się
+Przywiąż linę
+Teraz wyceluj w drugi koniec: burtę, pokład albo reję
+Napnij tutaj
+Rozrób farbę
+Pędzel: farba %s, starczy na %d
+Pędzel bez farby
+Wypij
+Zjedz
+Opatrz
+Zgaś
+Zapal
+Napij się
+Bukłak: %d z 4
+Załóż
+Boli brzuch: jedzenie było surowe albo zepsute
+Woda morska
+Woda słodka
+Zaczerpnij
+Napełnij
+Woda z bagna jest zła: lepiej ją przegotować
+Słona! Tylko gorzej się chce pić
+Zbierz
+Pniak
+Wykarczuj
+Podpal
+Rąb
+Piłuj
+Zerwij
+Uderz
+Odłam gałąź
+Zdejmij korę
+: potrzebna siekiera
+Rozłup
+Odbij odłamek
+: potrzebny kilof albo inny głaz
+Zetnij
+Obłam
+pokłuty przez kaktus
+Narwij świerkowych gałęzi
+Narwij gałęzi
+Za ciężko: odłóż coś
+Zwolnij miejsce za pasem: głaz niesie się w rękach
+Kawałek w ręku: 
+Głaz w rękach
+Rozbij
+Twój głaz też pękł
+Rzuć
+Duży kawałek: %s
+Bryła skały: rozbij ją kilofem
+Przymocuj liną
+: podnieś dźwigiem
+Zwiąż pnie: %d
+ %s m
+Przerąb
+Przepiłuj
+Okoruj
+Ociosaj
+, %s m
+: szerokość %s, wysokość %s m
+, wysokość %s m
+Zbierz wszystko
+Zrób ze sterty
+Plecak pełny
+Wiązka: %d %s
+pień
+, na holu
+Puść
+Ciągnij za sobą
+Wejdź na pnie
+Bez wiosła można tylko siedzieć: zrób je albo odpychaj się patykiem
+Rozwiąż
+Potrzebne dwa kliny
+Nie ma czym wbić klinów: potrzebny młotek albo kamień
+Posiej
+. Sieje się w ziemię zaoraną motyką
+Posadź drzewo
+Posadź zagajnik
+Posadzono drzew: %d. Wyrosną za cztery dni
+Zaoraj
+Wylej
+Wysyp
+Ułóż ognisko
+Narwij trawy
+Koś
+Podlano: %d %s
+grządka
+grządki
+grządek
+%s w skale%s
+, duży kawałek
+Wybij
+: głębiej się nie da
+: kilof za miękki
+: potrzeba: 
+kilof
+łopata
+Kop
+Kuj
+: dojrzałe
+Zbierz plon
+%s: urosło w %d%%, %s
+ziemia wilgotna
+pora podlać
+usycha!
+, za zimno
+Ognisko
+: żar, %d°, jeszcze %s
+: żar %d°, opału na %s
+, zamknięte w %d%%
+: drewno ułożone, wystarczy zapalić
+: brak drewna
+: gotowe, zaraz się spali!
+: gotowe
+, za mało żaru (trzeba %d°)
+, obłóż ogień kamieniami
+\nKociołek: 
+%s, porcji: %d
+pusto, wlej wodę
+gotuje się: 
+woda
+\nTuszę piecze się na rożnie: postaw go nad ogniem
+\nNajpierw zdejmij skórę albo oskub: połóż tuszę na ziemi
+\nZa duża na rożen: poćwiartuj ją
+\nRożen zajęty
+Nabij na rożen
+Gotowe, kawałków: %d
+Tusza na rożnie
+Jedz z rożna
+Odetnij kawałek
+Zjedz prosto z ognia
+Nalej do miski
+. Potrzebna miska
+Wlej do kociołka
+Do kociołka
+Zalej
+Piecz
+W ogień
+\nPotrzeba: 
+Postaw
+Trzyj patyki
+Skrzesz iskrę
+Podpal patyk
+Zapal pochodnię
+Dołóż
+Dołóż drewna
+Rozdmuchaj
+Zgaś
+Rozbierz
+%d min
+%d s
+Ogień płonie
+Drewno mokre: lepiej pod dachem
+, przybite
+Zmyj farbę
+Wybij podporę
+Przywiązane: %s, %d kg
+Krata luku: ciężka, zdejmuje się dźwigiem
+Wyrównaj koniec
+\nPodetnij na wysokości %s m%s
+Podetnij
+\nWystaje poza sąsiadów o %s cm
+Przytnij równo
+Wymień
+Wytnij otwór
+Zniszcz...
+Na pewno rozebrać?
+Przybij
+Nie ma czym wbić gwoździ
+Usiądź i powoź
+Zasmołuj
+Na pewno zdjąć?
+Wejdź do środka
+Poszycie wewnętrzne
+Wanty
+Drabinka
+Balast
+\nKształt: %s
+Inny kształt
+Kształt: %s. %s
+Dla szalupy okrągłe dno, dla dużego statku płaskie
+Więcej ładunku, wolniej
+Szybciej, mniej miejsca
+Burty schodzą się do środka: pękata ładownia i wąski pokład
+Niska burta, okrągłe dno, ścięta rufa: pod wiosła
+Wiosła
+Do wioseł
+Drzwi kasztelu
+Olinuj maszt
+Maszt\nW pobliżu: pni %d, płótna %d, lin %d
+Poprowadź pręty do steru
+Poprowadź liny do steru
+. Potrzeba 4 lin albo 3 rur i koła zębatego
+Na stępce trzyma się cały statek: części %d. Na pewno zdjąć? Naciśnij jeszcze raz
+Na tej wrędze trzyma się poszycie: desek %d. Na pewno zdjąć? Naciśnij jeszcze raz
+Połóż na stole
+%s: gospodarze cieszą się z poczęstunku. Ludzie stąd chętniej pójdą z tobą
+Stół załogi: posiłek dla %d
+Pracuj
+Idź spać
+: skończył się olej
+Uzupełnij
+Pusta tabliczka
+Napisz
+Do steru
+Rzuć kotwicę
+Nasyp paszy
+jest pasza
+pusto, włóż jedzenie lub trawę
+Studnia: pod nią nie ma wody. Postaw ją nad dołem wykopanym do wody
+Napełnij wiadro
+Napełnij miskę
+Napij się z wiadra
+: woda za głęboko
+Weź miód
+pożądlony przez pszczoły
+Pszczoły żądlą: pochodnia je uspokaja
+: miód jeszcze się zbiera
+Wystrzel
+Załaduj
+: potrzeba 2 prochu i kamienia
+\nStoi na pochylni: wybij podpory, jest ich %d
+Zwoduj
+. Stawia się na ognisku lub palenisku
+Obróć
+: potrzebny statek na stępce
+Połóż 
+cegłę
+suszoną cegłę
+kamień
+lód
+Poszyj
+Połóż pokład
+Wytnij furtę
+Zarzuć
+Zatkaj
+Ułóż
+Zawieś
+Dostaw
+Cały pas
+Całe przęsło
+Ściana: %s
+Otwór na drzwi: %s
+tak
+\nZużyje desek: %d, klinów: %d
+Równo
+Swobodnie
+Nachylenie %d°
+Nachylenie
+Pomocnik
+Według sąsiadów
+Klinów: %d, zużyje %d
+Brak klinów, zużyje gwoździ: %d
+Potrzebne kliny: %d
+Potrzebne kliny: %d. Nóż wycina po sześć z patyka
+Tryb: 
+Kliny się skończyły: nóż wycina je z patyka
+Za mało desek
+Otwór %s × %s m
+Wstaw
+Porozmawiaj
+Zawołaj
+Rzuć włócznią
+. Wody w ładowni: %d %s
+wiadro
+wiadra
+wiader
+Wylewaj wodę
+Wylewaj bukłakiem
+Wylewaj miską
+Zbierz szmatką
+Tratwa z wiązki: %d %s
+Znów wiązka
+Zepchnij do wody
+Zamień w budowlę
+Wciągnij na pochylnię
+Brak strzał
+Strzelaj
+Potrzebne proch i kule
+Ładuję...
+Czekaj na branie
+Zwiń
+Bierze!
+Zacinaj!
+Ciągnij, ale nie zerwij żyłki
+Trzeba zarzucić do wody
+Zerwała się: zacinaj szybciej
+Żyłka pękła
+Zerwała się: żyłka była za luźna
+Złowiono: 
+: zepsute
+zginął od upadku
+utonął
+zamarzł
+umarł z głodu
+umarł z pragnienia
+otruł się
+spłonął w lawie
+ się wypaliło
+Strop się sypie: postaw podporę
+Strop trzeszczy! Uciekaj albo go podeprzyj
+zasypany w kopalni
+przygnieciony
+zastrzelony
+Plecak
+Rzemiosło
+Jak to się robi
+W ręku
+Ogień
+Na sobie
+Głowa
+Ciało
+Nogi
+Kieszenie
+Ułóż
+Pas i lewa ręka
+Rzecz
+Dotknij rzeczy, by dowiedzieć się więcej. Przeciągaj palcem: za pas, żeby była pod ręką, do lewej ręki pochodnię lub latarnię.
+%s kg%s
+ (%d szt.)
+Do ręki
+Podziel
+Wyrzuć
+Wyrzuć wszystko
+Wszystko
+Narzędzia
+Budowa
+Dom
+Ekwipunek
+Surowce
+Maszyny
+Na razie nic: zbierz patyki, kamienie i trawę
+Co zrobić
+Jasne można zrobić teraz. Reszta pokaże, czego brakuje. Nowe rzeczy odkrywasz, gdy znajdujesz nowe surowce.
+Na stole warsztatowym, szybko
+W rękach. Na stole warsztatowym trzy razy szybciej
+%s. Masz: %d
+Narzędzie: 
+siekiera
+piła
+nóż
+młotek
+Obok płonącego ognia
+Potrzebna woda morska
+Zrób
+Robię...
+Zrób 
+Zwiąż 
+Nie żyjesz
+. Plecak został w miejscu śmierci, pas masz przy sobie.
+Ocknij się
+Znacznik
+zatonęło
+worek
+%d m
+Nabierz na pędzel
+%s: brak
+Wybierz kolor. Trawa daje żółcie, oliwki i rudości, popiół i węgiel szarości i czernie
+Farba %s, starczy na %d części
+Ziarno: %d
+Kontynuuj
+Zapisz
+Świat zapisany
+Test szybkości
+Zapisz i wyjdź
+Olinowanie masztu
+Wszystko, na co starczy
+W pobliżu i w plecaku: pni %d, płótna %d, lin %d, desek %d. Jeśli czegoś brakuje, zrzuć materiał przy maszcie
+Gotowe: %d
+%s %d z %d
+Postawiono: %d
+Za mało materiału
+Jakość
+Lekka
+Średnia
+Ładna
+Ostrość
+Auto
+Trawa
+Nie
+Mało
+Gęsto
+Klatki
+Cienie
+Tak
+Kontury
+Dane w grze
+Podpowiedzi
+Dotyk świata
+Nic
+Akcja
+Czułość
+Dźwięki
+Muzyka
+Załoga statku
+Eskadra
+%s. Rąk %d, do pełnej prędkości trzeba %d. %s
+. Przygotowują: %s
+. Kopalnia: %s
+Na razie nikogo tu nie ma. Pomóż wiosce i porozmawiaj z mieszkańcami: możesz zaprosić ich do drużyny albo do załogi, nawet gdy nie ma jeszcze statku.
+Do wszystkich
+kapitan
+wartownik na statku
+funkcja
+rzemiosło
+Kapitan statku %d m
+Wolne statki w pobliżu
+Na „%s”
+%s przechodzi na „%s”: %s
+Przenieś
+Do drużyny lądowej
+Na statek, do załogi
+%s to teraz %s
+w drużynie
+w załodze, %s
+Zwolnij
+Prędkość
+Cała naprzód
+Wolno naprzód
+Stań w dryf
+Kurs
+Trzymaj kurs
+Kurs tam, gdzie patrzę
+Lewo na burt
+Prawo na burt
+Szalupy
+Zbij szalupę
+Opuść szalupy, na ląd
+Na miejsca
+Wszyscy na pokład
+Olinuj maszty
+Wszystkie
+Połowa
+Ładunek między statkami, szalupą
+Zawieź na inny statek...
+Przywieź z innego statku...
+Walka
+Spocznij
+Do dział
+Ognia!
+Okręt flagowy to statek, na którym jesteś: „%s”
+„%s”: %d os., %s
+brak statku
+Szyk
+W kolumnie
+W klinie
+Rzuć lub podnieś kotwicę
+Rozkazy
+Wszyscy na ląd
+Wszyscy na statek
+Salwa eskadry: %d
+Na tej burcie nie ma załadowanych armat
+Skąd przywieźć
+Dokąd zawieźć
+Ładownia „%s” jest pusta
+%s, jest %d
+Marsz
+Za mną pieszo
+Czekajcie tutaj
+Szalupami w kolumnie
+Szalupami w klinie
+Obóz
+Rozbij tutaj
+Zwiń obóz
+Zwijamy obóz, idziemy za tobą
+Stawiamy obóz: ognisko, szałasy, posłania
+Każdy do swojego zajęcia
+Pilnuj
+Przygotuj i składaj tutaj
+Materiały...
+Z pni...
+Sadź las
+Kopalnia
+Wydobywaj rudę...
+Buduj
+Dom tutaj
+Pochylnia...
+Stępka pod statek...
+Łódź
+Zbuduj szalupę
+Wyciągnij na brzeg
+Zepchnij do wody
+Kadłub na pochylni
+Wręgi
+Oskrob dno
+Zapasy
+Weź dla siebie
+Oddaj z plecaka
+Szykuj się do drogi
+Statek na pochylnię
+Statek na kotwicy
+Złożą tam, gdzie patrzysz. Materiału z tych zapasów używasz sam, gdy stoisz obok.
+Przygotuj %d
+%s: przygotowujemy, składamy tutaj. %s
+Ludzie znajdą najbliższą żyłę, wykopią do niej skośny chodnik i postawią podpory. Ziemia pójdzie na hałdę przy wejściu, kamień i ruda obok. Lepiej szukać przy skałach: żelazo jest głębiej niż siedem metrów, złoto głębiej niż dwadzieścia.
+Teraz: 
+Porzuć kopalnię
+Kopalnia porzucona, podpory stoją
+Ile rudy
+Czego szukać
+Drewno
+Kamień, ziemia
+Tkanina, liny
+Jedzenie, broń, pojemniki
+Farby
+Z ilu pni
+Ile sztuk
+%s: przygotowujemy. %s
+Stępka %s m
+Wręgi, szerokość %s m
+Maszty %s m
+Reje %s m
+Slup, 7 m
+Kuter, 10 m
+Kecz, 13 m
+Bryg, 17 m
+Galeon, 24 m
+Statek wschodnioindyjski, 34 m
+Pochylnia pod statek
+Połóż stępkę przed sobą
+
+
+
+
+
+
+
+
+
+
+Salwa: %d
+Nie ma kanoniera
+Zabrano, ile się zmieściło
+Surowce i jedzenie z plecaka są teraz w zapasach
+Zdrowie
+Sytość
+Woda
+Siły
+Ciepło
+%s z %d kg
+Powietrze %+d°
+, jesteś chory
+, marzniesz: ogień, jedzenie, futro
+Dzień dobry
+Dzień dobry
+Dobry wieczór
+%s. Płacimy teraz daninę wiosce %s. Ciężko, ale żyjemy.
+Nie jesteś tu mile widziany. Mów szybko i idź.
+! Co za pogoda. Wejdź pod dach, zanim zmokniesz.
+, przyjacielu! Bez ciebie tyle byśmy nie zbudowali.
+%s! Rzadko zagląda tu ktoś obcy.
+%s. Roboty nie brakuje, ale pogadać można.
+%s! Masz coś na handel, to pokaż.
+%s! Widzisz, budujemy. Niedługo będzie przestronniej.
+%s. Jesień: zbieramy jedzenie i drewno, tobie też radzę.
+%s! Zimno. Bez futra daleko nie zajdziesz.
+Twoje monety: %d, wioski: %d
+Handluj
+Jak mogę pomóc?
+Naucz: %s
+A więc to tak! Dziękujemy, teraz też potrafimy. Weź to na pamiątkę.
+Zaproś do załogi
+Zaproś do drużyny
+W domu czeka robota. Daj rodzinie %d monet, a pójdę z tobą.
+Co słychać w okolicy?
+Na razie
+Potrzebujemy: %s, %d szt. Zapłacimy %d %s. Masz teraz %d.
+monetę
+monety
+monet
+Oddaj
+Ratujesz nas! Teraz pójdzie szybciej.
+Później
+Jest jeszcze jedna wioska, %s. Idź na %s, jakieś %d metrów.
+Na %s zaczynają się %s. Tam wszystko jest inne.
+piaski
+dżungle
+góry
+zimne pustkowia
+Żelaza szukaj głębiej niż miedzi: w ciemnych żyłach na skałach i w jaskiniach.
+Głęboko pod ziemią płynie lawa. Nie idź tam bez podpór i wody.
+Węgiel i kamień wokół ognia, a piec stopi nawet żelazo.
+Wilki boją się ognia. Trzymaj pochodnię w ręku.
+Kadłub się smołuje i przybija gwoździami, inaczej pierwszy sztorm rozbierze go na deski.
+Przed sztormem ciemnieje i zrywa się wiatr. Lepiej przeczekać przy brzegu.
+Mięso się nie trzyma, ale wędzone i solone przeleży całą zimę.
+północ
+północny wschód
+wschód
+południowy wschód
+południe
+południowy zachód
+zachód
+północny zachód
+Kup
+Sprzedaj
+Za mało monet. Przynieś coś na wymianę.
+Monety nam się skończyły. Zajrzyj jutro.
+Dziś pusto
+W plecaku nie ma nic na sprzedaż
+Napisz coś
+Gotowe
+Rozejrzyj się: przesuwaj palcem po prawej połowie ekranu
+Idź: lewy palec tobą porusza. Pchnij do oporu, a pobiegniesz
+Zbierz 3 patyki: leżą na trawie albo odłam gałąź z drzewa
+Podnieś kamień i krzemień: szare otoczaki i ostre odłamki
+Narwij trawy gołymi rękami, 8 włókien. Wyceluj w trawę i trzymaj przycisk
+Otwórz plecak, zakładkę „Rzemiosło”, i skręć linę
+Teraz zrób kamienną siekierę: patyk, kamień i lina
+Weź siekierę do ręki, podejdź do drzewa i trzymaj „Rąb”
+Zwal drzewo i zbierz drewno. Odsuń się, gdy zatrzeszczy
+Weź drewno do ręki i ułóż ognisko na ziemi
+Weź patyk i trzymaj „Trzyj patyki”, aż się zajmie. Albo skrzesz iskrę krzemieniem i pirytem
+Znajdź jedzenie: jagody, grzyby, jabłka, dzikie warzywa
+Połóż jedzenie na ogniu. Pilnuj: gotowe spali się, jeśli go nie zdejmiesz
+Zrób stół warsztatowy: pień, 4 patyki i 2 liny. Proste rzeczy zrobisz w rękach, ale na nim trzy razy szybciej
+Budowanie jest proste: weź pień lub deskę i kładź. Części same przylegają do sąsiednich
+Koniec samouczka. Gdzieś blisko jest wioska: zrób mapę na stole warsztatowym i poszukaj
+Pierwsze kroki
+Duży pomarańczowy przycisk robi to, co najbardziej pasuje: patrzysz z siekierą na drzewo, to rąbiesz, na jagody, to zbierasz. Trzymaj, by powtarzać. W kolumnie obok jest wszystko inne, co można tu zrobić.
+Krótkie dotknięcie świata po prawej działa tak samo.
+Dotknij zegara, by otworzyć pauzę z ustawieniami. Tabliczka z plecakiem otwiera plecak.
+Bieg i kucanie działają, dopóki trzymasz. W kucki podkradniesz się do zwierzęcia i nie spadniesz z krawędzi.
+W lewej ręce zwykle jest pochodnia lub latarnia. Dotknij pola z dłonią, by zamienić ją z tym, co w prawej.
+Ogień i piec
+Ułóż ognisko z drewna albo palenisko z kamieni. Zapalisz je tarciem patyka, iskrą (krzemień i piryt lub nóż) albo pochodnią.
+W deszczu drewno jest mokre: zrób daszek. Deszcz gasi otwarty ogień.
+Żar rośnie, gdy zamkniesz ogień kamieniem, cegłą lub gliną z każdej strony, zostawiając szczelinę na powietrze. Otwarte ognisko daje około 600°, zamknięty piec na węglu do 1250°.
+Miedź topi się przy 850°, żelazo przy 1050°, stal przy 1150° w zamkniętym piecu. Cegły i naczynia przy 550°, szkło z piasku przy 950°. Miech dodaje żaru.
+Drewno przy ognisku tli się i zapala. Płonący dom gaś wiadrem wody.
+Mięso, ryby i warzywa pieką się chwilę. Napis pokazuje, ile brakuje; gotowe spali się po pół minuty, więc zdejmij na czas. Na rożnie mieści się więcej.
+Trójnóg z kociołkiem: wlej wodę, wrzuć mięso, rybę, warzywa, ziarno lub jagody i czekaj. Danie zależy od składników. Nalewaj do miski.
+Jedzenie się psuje, w cieple szybciej. Wędź je na suszarni przy ogniu albo sól, a zapasy dotrwają do wiosny. Sól zostaje z wody morskiej odparowanej na ogniu.
+Od surowego mięsa i zgnilizny boli brzuch.
+Nieduży głaz podniesiesz oburącz: nieś go, postaw, rzuć. Jednym głazem rozbijesz drugi, kilof nie jest konieczny.
+Rzucony głaz powala zwierzę, przebija lekką ścianę i toczy się w dół. Do plecaka nie wejdzie: zmienisz pole, a spadnie na ziemię.
+Skały rękami nie weźmiesz. Rozbija ją kilof, a wolniej głaz.
+Drzewo pada od ciebie, więc wybierz, z której strony rąbać, i zobacz, co jest za nim. Nie stawaj pod cudzym pniem.
+Leżący pień można przerąbać w dowolnym miejscu, okorować, ociosać na belkę, a klinami rozłupać na deski.
+Kliny robi się nożem z patyków. Piła tnie równiej i daje więcej desek.
+Weź część i wyceluj, gdzie ją położyć: przylgnie do sąsiedniej. „Ułożenie” kładzie deskę płasko, na sztorc lub pionowo, „Nachylenie” jest do krokwi, „Obróć” obraca.
+„Pomocnik” sam prowadzi ścianę, podłogę, dach i burtę: wyceluj w ostatnią deskę i trzymaj przycisk, a rząd pójdzie dalej. Na słupach, krokwiach i wręgach deski idą w poprzek. „Według sąsiadów” tylko przylega, „Swobodnie” jak chcesz.
+Każda część ma wagę i wytrzymałość. Długie przęsło bez podpory ugnie się, zatrzeszczy i runie: stawiaj słupy. Zburzysz dolną ścianę, a spadnie wszystko, co trzymała.
+Pnie w chacie zazębiają się na krzyż: układaj ściany na przemian.
+Kamień i cegła są mocne pod ciężarem, ale belki z nich nie zrobisz. Z drewnem odwrotnie.
+Gwoździe czynią złącze cztery razy mocniejszym.
+Wystający koniec utnij siekierą: „Przytnij równo” idzie po sąsiednim pniu. Zepsuty pień wymienia się wprost w ścianie: weź nowy i naciśnij „Wymień”.
+Okna i drzwi
+W ścianie z pni tnij siekierą lub piłą: każdy pień w dwóch miejscach, a środek wybij. Otwór może mieć dowolny kształt, nawet krzywy.
+W cegle i kamieniu wybijaj po jednym kilofem albo od razu zostaw otwór.
+Weź okno, okiennice lub drzwi, wyceluj do wnętrza otworu i naciśnij „Wstaw”: rama przyjmie dokładnie kształt dziury. Otwór musi tylko być zamknięty z każdej strony.
+Szkło topi się z piasku w zamkniętym piecu, a okno składa na stole warsztatowym ze szkła i desek.
+Miękką ziemię bierze się rękami i łopatą, skałę kilofem. Im mocniejszy kilof, tym twardsza skała: rudę żelaza weźmie kamienny, bazalt żelazny.
+Wykopane idzie do plecaka, a gdy ciężko, sypie się na stertę obok. Stertę udepczesz skokami, ziemię można nasypać z powrotem.
+Szeroki strop bez podpór najpierw się sypie, potem trzeszczy i wali. W ziemi bezpieczne są dwa metry, w kamieniu do siedmiu. Stawiaj podpory z pni aż pod strop.
+Poniżej poziomu wód gruntowych dół się napełni: tak kopie się studnię.
+Ruda i metal
+Miedź i węgiel są płytko w skałach, cyna i żelazo głębiej, złoto prawie na dnie. Przy lawie jest gorąco, ale rudy też więcej.
+Ruda tkwi w skale graniastymi kawałkami. Kilof wybija kawałek od razu, a gdy okopiesz go dookoła, sam wypadnie. Duży kawałek trzeba jeszcze rozbić.
+Rudę kładź prosto w ogień i utrzymuj właściwy żar. Sztabki kuje się na kowadle młotkiem. Pierwsze kowadło zrobisz z miedzi.
+Brąz to dwie sztabki miedzi i jedna cyny. Stal to żelazo wytrzymane w zamkniętym piecu na węglu.
+Ze sterty
+Rzuć obok siebie pnie, patyki, deski lub kamienie i wyceluj w stertę: zobaczysz, co z niej wyjdzie. Im większa sterta, tym większa rzecz. Gotową można przenieść i postawić, gdzie trzeba. Równo ułożony stos też jest stertą.
+Z pni: stępka, wręga, maszt, reja, odcinek pochylni, paleta. Z patyków: kozły na szałas, koło sterowe, żurawik. Z kamieni: palenisko i piece. Przy dole z wodą sterta kamieni i drewna staje się studnią.
+Szałas: dwa kozły, na nich żerdź, patyki jako szkielet, potem gałęzie z liśćmi lub świerkowe. Bez szkieletu gałęzie wpadają. Do środka się wczołguje.
+Piec przylega do ściany, jeśli wycięto w niej otwór na szerokość paleniska. Komin sam sięga dachu.
+Tratwa i łódź
+Zwiąż liną do dziewięciu pni na brzegu: taką wiązkę można spławić rzeką. Stań na niej i wiosłuj albo odpychaj się patykiem.
+Każda połączona drewniana budowla pływa, jeśli trzyma powietrze. Łódź do pięciu metrów woduje się z brzegu, większy statek tylko z pochylni.
+Weź wiosło lub linę, wyceluj w kadłub i naciśnij „Zwoduj”. Potem wiosłuj albo postaw żagiel.
+Łowić można z brzegu, przystani, pokładu i z łodzi.
+Stocznia
+Układaj odcinki pochylni jeden za drugim w dół do wody, na nich stępkę. Na stępce wręgi: pierwsza wyznacza szerokość i wysokość burty, reszta sama zwęża się ku dziobowi i rufie. Pustą ręką na stępce wybiera się dziób: ostry lub pełny.
+Poszycie idzie pasami od stępki w górę, „Cały pas” kładzie cały rząd. Przycisk „Tryb” przełącza: na zewnątrz poszycie, furta działowa, deska ozdobna; od środka pokład, gródź, gródź z drzwiami, drugie poszycie.
+Siekierą wręgę podcina się równo z sąsiednimi. Belki wzmacniają burtę i trzymają podłogę, słupy nadbudówki stoją tylko na wręgach.
+Maszt staje na stępce przez pokłady, na pokładzie trzyma słabo. Wyceluj w sam dziób, a będzie bukszpryt.
+Koło sterowe działa, gdy na rufie wisi ster i dochodzi do niego napęd: cztery liny albo żelazne pręty.
+Nadbudówki i ozdoby
+Między wręgami na rufie i burtach buduje się balkony i galerie: tryb „Balkon” od zewnątrz. Przęsło można zamknąć ścianą, oknami lub drzwiami.
+Podetnij dziobowe wręgi poniżej kasztelu i poszyj stopień: przed nim powstanie platforma do bukszprytu.
+Nadburcie zamyka górę burty, deski ozdobne biegną wzdłuż niej. Jest sześć rodzajów balustrad, od linowych po toczone.
+Wodować można na każdym etapie, nawet z dziurami: dokończysz na wodzie, jeśli nadążysz z wylewaniem.
+Zrzuć przy maszcie płótno, liny i pnie i wyceluj w niego: pojawi się lista tego, co można postawić: reje piętrami, sztaksle, kliwry, bezan, wanty, bocianie gniazdo, bandera.
+Reja niesie żagiel prosty, bom skośny. Reja potrzebuje fału od środka i brasów od końców, bom szotu. Linę ciągnie się dwoma dotknięciami: jeden koniec, drugi koniec.
+Sztag to lina od bukszprytu do masztu. Przywiązuje się do niego kliwer. Pod bukszprytem można zawiesić jeszcze jedną reję.
+Wanty plecie się z liny przy maszcie: można po nich wchodzić i trzymają maszt w sztormie. Na górze stawia się bocianie gniazdo.
+Kotwice i mielizny
+Kamienna kotwica trzyma do 14 ton, drewniana do 24, żelazna każdy statek. Stawia się je na burcie, najlepiej bliżej dziobu. Za mało kotwic, a wiatr pociągnie statek.
+Duży statek potrzebuje głębi. Obserwator i napis ostrzegą, że jest płytko: zdążysz skręcić. Osiadłeś, to zanurkuj i kop pod stępką.
+Dno obrasta muszlami i prędkość spada. Czyści się je na sucho, na pochylni: nożem, siekierą, łopatą lub kilofem.
+Woda w ładowni
+Woda wpada przez dziurę i zalewa przedział. Gródź z zamkniętymi drzwiami ją zatrzyma, otwarta przepuści. Od wody statek osiada, przechyla się i gorzej słucha steru.
+Wylewaj wiadrem, bukłakiem, miską lub szmatką. Dziurę zamknij deską, a najszybciej workiem z piaskiem. Łatać można i pod wodą.
+Przerąbana wręga nie trzyma desek: napór je wyłamie. Kamienie przy stępce to balast, z jednej strony przechylają statek.
+Przy pochylni weź linę, wyceluj w kadłub i naciśnij „Wciągnij na pochylnię”: naprawiaj na sucho.
+Dźwig i ładunek
+Powieś bloczek na rei, belce lub słupie, a na nim hak. Od bloczka przeciągnij linę do innego bloczka albo wprost do pokładu: za ten koniec się ciągnie. Każdy bloczek dodaje 260 kg.
+Reja z hakiem obraca się razem z ładunkiem. Opuść hak do palety, beczki, armaty lub łodzi i naciśnij „Zaczep”.
+Na paletę wchodzi 420 kg, do beli 130. Na pokładzie ładunek przywiązuje się liną, inaczej w kołysaniu pojedzie.
+Krata zamyka luk ładowni. Jest ciężka: zdejmuje i kładzie ją dźwig.
+Podnośniki i mechanizmy
+Żurawik: rzuć na stertę 12 patyków i miej przy sobie 3 liny. Postaw na pokładzie przy burcie. Wyciąga szalupę z wody, unosi ramiona i stawia ją na pokładzie.
+Podnośnik wozi ludzi i ładunek. Z pniem w ręku podwyższysz go aż do 16 metrów.
+Brona zamyka bramę, most zwodzony kładzie się nad fosą. Z deską w ręku most się wydłuża.
+Kolejka linowa: dwie podpory najwyżej 160 metrów od siebie, między nimi lina. Gondola wiezie człowieka i ładunek, można ją przywołać.
+Kołowrót przyciągnie z daleka pień, głaz lub łódź: załóż linę i kręć.
+Pędzel robi się z patyka i włókna. Weź go do ręki i naciśnij „Rozrób farbę”. Trawa i kwiaty dają żółcie, oliwki i rudości, popiół i węgiel szarości i czernie, ziemia i glina brązy, wapno biel. Liczy się też to, co leży na stercie obok.
+Maluj jedną deskę, nóżkę balustrady, obramowanie furty, wszystkie takie części naraz, całą część, cały rząd lub żagiel. Szmatka zmywa farbę.
+Ogień wokół
+Patyk można zapalić od ogniska i nieść ogień dalej. Spłonie prawie wszystko: drzewo, stóg, ściana, statek. Ogień przeskakuje na sąsiadów.
+Gaś wiadrem. Deszcz pomaga, a żagle zajmują się najszybciej.
+Pomóż wiosce i porozmawiaj z mieszkańcami: do drużyny zaprosisz do 8 osób, do załogi do 24. Załogę zbiera się i bez statku.
+Nie każdy się zgodzi. W dużej wiosce chętnych jest więcej. Pomaga dobre imię i jedzenie położone na stole w ich domu.
+Przycisk z chmurką otwiera rozkazy: dla wszystkich albo dla jednej osoby. Rzemiosło i funkcję można zmienić, zbędnego zwolnić.
+„Rozbij obóz”: ludzie postawią szałasy, ognisko i posłania, kucharz będzie gotował, myśliwy polował. „Zwiń obóz”: pójdą za tobą grupą, pieszo lub szalupami, w kolumnie albo w klinie.
+„Materiały” i „Z pni”: pnie, deski, liny, stępkę i wręgi w potrzebnym rozmiarze złożą tam, gdzie patrzysz. Z tych zapasów bierzesz materiał, gdy stoisz obok.
+„Wydobywaj rudę”: znajdą najbliższą żyłę, wykopią do niej skośny chodnik z podporami, ziemię wysypią na hałdę przy wejściu, kamień i rudę ułożą obok.
+Gdy zapasów jest dużo, ludzie sami zbiją skrzynie, kufry i baryłki, zszyją bele i postawią przy obozie. Wyceluj w taką: zobaczysz zawartość i możesz coś wziąć lub włożyć.
+Farby też można zamówić: pędzel nabiera gotowy kolor z garnuszków.
+Ludzie jedzą, odpoczywają i śpią. Głodni pracują gorzej.
+Sternik trzyma kurs, marynarze stawiają żagle, kucharz gotuje, cieśla naprawia, kanonier ładuje armaty, obserwator pierwszy widzi ląd. Im mniej rąk, tym wolniej wszystko idzie.
+Na morzu: cała i wolno naprzód, trzymaj kurs, lewo i prawo na burt, kotwica. „Wszyscy na pokład” rzuca każdego do żagli i pomp, ale długo tak nie wytrzymają.
+Pod wiatr na żaglach nie popłyniesz: sternik sam będzie halsował.
+„Na ląd”: szalupy schodzą z burty, ćwierć załogi zostaje na warcie. Gdy szalup nie ma, zbiją je z 24 desek i 2 lin z ładowni.
+Na pochylnię statek stawia się z lądu: zejdź, każ zbudować pochylnię odpowiedniej długości, potem „Statek na pochylnię”. Załoga wróci na pokład, ominie mieliznę i wyciągnie go linami.
+Załoga sama urządza się nad ładownią: wiesza hamaki między belkami, ściele posłania, zbija stoły i je z misek. Na stół trzeba desek w ładowni.
+Statek na kotwicy: zapasy obozu wożą szalupami, podnoszą razem z nimi i chowają w ładowni. Nadmiar wywożą sami, resztę, gdy każesz ładować albo wszystkim wejść na pokład.
+Kończy się jedzenie, opał, pnie, belki, deski, patyki, liny lub proch: załoga uprzedzi zawczasu.
+Szalupę buduje się jak statek: na krótkiej stępce wybierz kształt „szalupa”, stawiaj wręgi, poszywaj. W środku deski w trybie „Ławka wioślarska” dają siedzenia, krótki pień w trybie „Dulki” daje dulki, w które wkłada się wiosła.
+Dowolną swoją łódź podnieś na pokład lub żurawik: załoga będzie nią pływać na ląd.
+Drużyna lub załoga wyciągnie łódź linami na brzeg albo zepchnie do wody.
+Pomieszczenie z łóżkiem, w którym spałeś, to twoja kajuta. Kapitan eskadry zajmuje łóżko na swoim statku. Marynarze do kajut nie wchodzą i ładunku tam nie stawiają.
+Ładunek w ładowni marynarze ustawiają rzędami wzdłuż burt i mocują linami, a przejście i drzwi zostawiają wolne.
+Zapasy trzymaj w ładowni: jedzenie, deski, liny, proch. Kambuz z kamienia, gliny lub żelaza wyżywi całą załogę.
+Masz drugi statek? Wyznacz kapitana: wybierz kogoś z załogi, stojąc obok statku. Potem przenieś tam ludzi.
+W zakładce „Eskadra” rozkazy idą do wszystkich. Szyk to kolumna lub klin, flagowy jest ten, na którym jesteś. Statki same trzymają odstęp.
+„Zawieź” i „Przywieź”: eskadra staje w dryf, marynarze przewożą ładunek szalupą i wszyscy płyną dalej.
+Otwarte morze
+Lądy, wyspy i cieśniny dzielą morza. Gdy brzeg zniknie z oczu, rozkaż „Daleki rejs”: dni pójdą szybciej, aż pokaże się ląd, żagiel albo zacznie się sztorm.
+Kupca można zawołać: stanie w dryf i otworzy handel. Piraci pod czarną banderą doganiają, strzelają i zabierają ładunek. Obroń się, a ich dobra wypłyną.
+Delfiny i orki płyną obok statku, wieloryby puszczają fontanny. Są spokojne, póki ich nie zranisz. Rekin jest groźny dla tego, kto w wodzie.
+Na dalekich wyspach żyją wyspiarze. Na początku umieją niewiele, ale podpatrują cię i się uczą.
+Wóz
+Podłoga i cztery koła to już wóz. Podprowadź oswojonego konia lub krowę, weź dwie liny i naciśnij „Zaprzęgnij”. Do czterech zwierząt, parami.
+Usiądź i powoź. Wóz wozi palety, bele i pnie, ładunek przywiąż liną.
+Zwierzęta
+Podkradaj się w kucki. Jeleń słyszy bieg z daleka. Nocą wilki i tygrysy są śmielsze, ale boją się ognia.
+Z tuszy nożem zdejmuje się skórę, potem ćwiartuje. Nie zostawiaj na długo: mięso się psuje.
+Karm z ręki: krowę, owcę i kozę trawą i ziarnem, konia jabłkami i marchwią, wilka mięsem. Oswojone można doić, strzyc, rozmnażać parami i dosiadać z siodłem.
+Ryby łowi się wędką o świcie i zmierzchu, bije włócznią i strzałą.
+Ogród
+Zaoraj ziemię motyką, posiej nasiona, podlewaj wiadrem. Deszcz podleje sam. Na zimnie nie rośnie.
+Nasiona trafiają się przy oraniu i koszeniu trawy, są też na sprzedaż w wioskach.
+Strach na wróble jest ładny, a płot ochroni grządki przed tym, że sam po nich przebiegniesz.
+Pogoda i pory roku
+Doba trwa dwadzieścia minut, pora roku siedem dni. Zimą jest zimno: potrzebne ogień, ciepłe jedzenie, futro i dach nad głową.
+Mokry marzniesz szybciej. Na pustyni pijesz więcej, kapelusz pomaga.
+Połóż się w nocy do łóżka, a obudzisz się rano. Tam też ockniesz się po śmierci.
+Wioski
+Przynieś pnie, deski lub kamień i zostaw przy wiosce: mieszkańcy postawią dom poza kolejką. Gdy są wolne domy, ludzi przybywa szybciej. Dom zbudowany przez ciebie się nie liczy: stawiają własne.
+Mieszkańcy budują, handlują i się uczą. Pomagaj im: za prośby płacą, a wioska rośnie szybciej.
+Pokaż w ręku to, czego nie umieją, cegłę, szkło, żelazo, koło sterowe, i naucz. Sami też podpatrują, gdy budujesz obok.
+Uderzysz mieszkańca, to zapamięta. Gdy nie patrzysz, on albo jego rodzina podetną ścianę, rozbiją mur lub przebiją burtę. Przyłap go, dogoń i pogódź się jedzeniem lub monetami.
+Wioski chodzą do siebie w gości, kłócą się o las i kamień, ruszają na najazdy. Możesz stanąć po każdej stronie. Zwycięzca podporządkowuje sąsiadów.
+Duża wioska stanie się miastem, gdy sam opanujesz kilka rzemiosł: wcześniej niż ty mieszkańcy nie umieją niczego.
+Wkłada się w dulki szalupy. Jedna para, jeden wioślarz.
+Trzy muszle dają wapno, z sześciu wychodzi naszyjnik.
+Mieszkańcy chętnie biorą na wymianę.
+Wiesza się między dwiema belkami pod pokładem, słupami lub drzewami.
+Na ładunek, do 240 kg. Przywiązuje się do pokładu liną.
+Na narzędzia i ekwipunek, do 180 kg.
+Na jedzenie i żywicę, do 160 kg.
+Trzyma do 14 ton. Stawia się na burcie, najlepiej bliżej dziobu.
+Dębowa z kamiennym obciążeniem, trzyma do 24 ton.
+Stawia się na pokładzie przy burcie, podnosi szalupę z wody.
+Przyciąga liną pnie, głazy i łodzie.
+Podnosi ludzi i ładunek. Można go podwyższyć.
+Stawia się w otworze ściany.
+Kładzie się nad fosą lub strumieniem. Wydłuża się deskami.
+Potrzebne dwie podpory i liny między nimi.
+Piec na statek. Kucharz gotuje na nim z zapasów w belach.
+Piec na statek, najoszczędniejszy na drewno.
+Trzonek, opał, podpora. Tarciem o drewno rozpala się ogień.
+Na siekierę, palenisko i mur. Można nim też wbijać kliny.
+Ostry. Daje iskrę o piryt i nadaje się do ćwiartowania tuszy.
+Uderz krzemieniem, a polecą iskry.
+Z niego lina, słoma i papier. Dobrze rozpala ogień.
+Wiąże narzędzia, maszyny i olinowanie.
+Klei, smołuje łodzie, płonie w pochodni.
+Drewniany gwóźdź: łączy pień z pniem i deskę ze ścianą. Dwa kliny i młotek rozłupują pień na deski.
+Lep cegły, naczynia, dachówki i wypalaj w ogniu.
+Płonie goręcej niż drewno. Powstaje z drewna w zamkniętym piecu.
+Najgorętszy opał: na nim topi się żelazo.
+Zaprawa do mocnego muru.
+Kamienne palenisko: płonie dłużej, bezpieczniejsze przy drewnie.
+Stawia się nad ogniem: sześć kawałków naraz.
+Kociołek nad ogniem: zupy, kasze, konfitury, herbata.
+Rozdmuchuje ogień: więcej żaru.
+Do noszenia wody, dojenia i wylewania z ładowni.
+Cztery łyki wody na drogę.
+Z nią na mapie widać okoliczne wioski, w których jeszcze nie byłeś.
+Gdy masz go przy sobie, igłę widać obok zegara.
+Puste strony: pisz, co chcesz.
+Do patrzenia w dal.
+Zakłada się na oswojonego konia lub wielbłąda.
+Zamienia budowlę w statek lub wóz.
+Łapie wiatr. Stawiaj wyżej i bliżej środka.
+Potrzebne cztery, po rogach.
+Wiesza się na rei, belce lub słupie. Każdy bloczek w łańcuchu dodaje siły.
+Zaczepia ładunek. Wiesza się na bloczku.
+Ułóż na niej ładunek i podnoś dźwigiem.
+Worek na ładunek.
+Zamyka luk ładowni.
+Kładź odcinki jeden za drugim do wody, na wierzchu stępka.
+Platforma na maszcie: widać daleko.
+Weź do ręki i rozrób farbę.
+Zbiera wodę i zmywa farbę.
+Szybko zatyka dziurę.
+Wiesza się na burcie: po niej wychodzi się z wody.
+Zawiesza się na rufie. Poprowadź do niego napęd od koła sterowego.
+Kręgosłup statku. Kładź przy wodzie.
+Staje na stępce i trzyma poszycie.
+Staje na stępce. Na samym dziobie będzie bukszprytem.
+Zdobi dziób statku.
+Ładuje się prochem i kamieniem.
+Wyceluj w otwór i wstaw: rama przyjmie jego kształt.
+Wyceluj w otwór o wysokości co najmniej półtora metra.
+Zamykają otwór dowolnego kształtu.
+Przybijaj części: trzymają cztery razy mocniej.
+Włóż paszę dla zwierząt.
+Co parę dni daje miód i wosk.
+Sen do rana i miejsce, w którym się ockniesz.
+Proste posłanie.
+Do kucia metalu. Potrzebny młotek.
+Nić, tkanina, ubranie.
+Skóra, wędzenie, solenie, ser.
+Mąka z ziarna.
+Na nim drewniane rzeczy robi się trzy razy szybciej, a złożone tylko na nim.
+Leczy rany i choroby.
+Tamuje krew.
+Przyjmują je w wioskach.
+Do muszkietu i armaty.
+Świeci i odstrasza wilki. Gaśnie w wodzie.
+Świeci długo i nie boi się deszczu.
+Postaw przy ścianie i wchodź.
+Napisz, co chcesz.
+Na chatę, tratwę i podpory. Na ziemi można go przerąbać, ociosać, rozłupać.
+Podłoga, poszycie, meble.
+Belki i słupy.
+Lekki dach. Łatwo płonie.
+Ciężki dach: stawiaj gęściej belki. Nie płonie.
+Ciosany kamień: równa, mocna ściana.
+Muruje się po jednej. Obłóż ogień, a wyjdzie piec.
+Glina ze słomą: tanio, ale słabsze od cegły.
+Postaw na ziemi: pompuje wodę z głębokości do 14 metrów.
+Potrzebna do smażenia jajek.
+Stoi w ogrodzie.
+Trzyma każdy statek. Stawia się na burcie.
+Wiosłuj albo zepchnij tratwę do wody.
+Zarzuć do wody i czekaj.
+Wszystko, co zostało.
+Dalej świat jest twój. Podpowiedzi są w zakładce „Jak to się robi”
+Gotowa farba. Weź pędzel i zamocz: starczy na kilka części.
+Rąbie drzewa i budowle, ociosuje pnie.
+Bierze skałę i rudę, wybija cegły.
+Szybko kopie ziemię.
+Orze ziemię pod siew.
+Wbija kliny i gwoździe, rozbiera budowle bez strat.
+Zdejmuje skórę, robi kliny, strzyże owce.
+Piłuje równo: dobra do wycinania okien.
+Sięga najdalej. Dobra przeciw wilkom.
+Kosi trawę i zbiera plon.
+Stan: %d%%.
+Sytość +%d%s.
+, woda %+d
+Woda +%d.
+Surowe jest niebezpieczne: upiecz.
+Trzyma się %s %s, teraz: %s.
+dzień
+dni
+dni
+W ogniu od %d° będzie: %s.
+Można posiać.
+Posadź w ziemi, a wyrośnie drzewo.
+Ciepło %+d.
+Chroni przed upałem.
+Płonie %s.
+Przyda się w rzemiośle.
+Stawia się, gdzie wygodnie.
+Sztorm wyrzucił na brzeg muszle, kamienie i patyki
+przygnieciony drzewem
+Lina się wyślizgnęła: wiązka została z tyłu
+Reszty nie uniesiesz: za ciężko
+Wiosna
+Lato
+Jesień
+Zima
+%s, dzień %d, rok %d
+Kamienna siekiera
+Miedziana siekiera
+Brązowa siekiera
+Żelazna siekiera
+Stalowa siekiera
+Kamienny kilof
+Miedziany kilof
+Brązowy kilof
+Żelazny kilof
+Stalowy kilof
+Kamienna łopata
+Miedziana łopata
+Brązowa łopata
+Żelazna łopata
+Stalowa łopata
+Kamienna motyka
+Miedziana motyka
+Brązowa motyka
+Żelazna motyka
+Stalowa motyka
+Kamienny młotek
+Miedziany młotek
+Brązowy młotek
+Żelazny młotek
+Stalowy młotek
+Kamienny nóż
+Miedziany nóż
+Brązowy nóż
+Żelazny nóż
+Stalowy nóż
+Miedziana piła
+Brązowa piła
+Żelazna piła
+Stalowa piła
+Kamienna włócznia
+Miedziana włócznia
+Brązowa włócznia
+Żelazna włócznia
+Stalowa włócznia
+Kamienny sierp
+Miedziany sierp
+Brązowy sierp
+Żelazny sierp
+Stalowy sierp
+Język
+Język zmieni się, gdy zamkniesz grę i otworzysz ją ponownie
