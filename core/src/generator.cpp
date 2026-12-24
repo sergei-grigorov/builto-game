@@ -277,10 +277,25 @@ Column Generator::column(float x, float z) const {
             const float valley = smooth(half + 105, half + 8, d);
             const float low = std::min(h, 1.2F + 0.06F * h);
             h = lerp(h, low, valley * (1 - 0.35F * mm));
-            c.river = smooth(half + 5, half - 4, d);
-            const float bed = -3.0F - 1.9F * smooth(half, half * 0.35F, d) -
-                              0.7F * noise2(x / 20, z / 20, seed_ + 16);
-            h = lerp(h, std::min(h, bed), c.river);
+            if (version_ > 3) {
+                // Берег сходит к воде полого: песчаная полоса, за ней мягкий подъём к лугу.
+                const float s = d - half,
+                            wide_sand = 6.0F + 3.0F * noise2(x / 90, z / 90, seed_ + 89);
+                const float slope = std::min(7.0F, half * 0.65F);
+                c.river = smooth(4, -slope, s);
+                if (s < wide_sand + 16) {
+                    const float bed = -3.0F - 1.9F * smooth(half - 3, half * 0.3F, d) -
+                                      0.7F * noise2(x / 20, z / 20, seed_ + 16);
+                    const float shore = s < 0 ? lerp(bed, -0.45F, smooth(-slope, 0, s))
+                                              : lerp(-0.45F, 1.05F, clamp01(s / wide_sand));
+                    h = std::min(h, lerp(shore, h, smooth(wide_sand, wide_sand + 16, s)));
+                }
+            } else {
+                c.river = smooth(half + 5, half - 4, d);
+                const float bed = -3.0F - 1.9F * smooth(half, half * 0.35F, d) -
+                                  0.7F * noise2(x / 20, z / 20, seed_ + 16);
+                h = lerp(h, std::min(h, bed), c.river);
+            }
         }
     } else if (cont > -0.02F) {
         const float rn = std::fabs(fbm2(wx / 760, wz / 760, 3, seed_ + 15));

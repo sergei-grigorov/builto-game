@@ -1307,7 +1307,7 @@ Jídlo
 %s: udělali jsme do zásoby %s
 \nPrázdno, tábor odešel
 Vzít
-Vložit
+Položit
 K vodě je víc než sedmdesát metrů: skluz se staví u břehu
 %s: skluz je hotový, polož na něj kýl
 Člunů je potřeba %d, máme %d. Rozbíjíme tábor a stavíme
@@ -2389,3 +2389,27 @@ Skluz, %d m
 Kýl, %d m
 Špatná velikost? Rozbij kýl nebo žebro sekerou či kladivem: zbudou prkna a klacky. Délku a šířku lodi neomezuje nic než počet klád.
 Přikul dělo k otevřené střílně: postaví se na kola, ústím ven. Jeden výstřel stojí 2 střelné prachy a kámen.
+Na voru není místo
+Na palubě nejsou čluny a vor není z čeho svázat: je třeba 5 klád nebo 12 prken a lano v podpalubí
+vor
+Není na čem plout: je třeba vorů nebo člunů %d, máme %d. Rozbíjíme tábor a vážeme vory
+Plujeme za tebou, vorů: %d
+%s: vory jsou hotové, %d. Sbal tábor a veď
+%s: vor je svázaný
+%s: vylodili jsme se, vory zůstaly u břehu. Co poručíš?
+Vážeme vory: %d, pak je necháme na vodě. Na lodi: %s
+Udělat vor
+Vzít
+Na palubě se otevřený oheň nedělá: postav lodní kuchyni
+Leží volně, bez klínů
+Vor ze svazků: %d
+Rozvázat vory
+Svázat vory
+Nejdřív rozeber všechno, co na voru stojí
+Vezmi do ruky kládu nebo prkno. „Stavět“ připevní díl k sousedům, „Položit“ ho nechá volně
+Stavět a skládat není totéž. „Položit“ nechá kládu nebo prkno volně, bez klínů: řada vedle řady, nahoře do žlábku. Vesničané seberou, co leží hned vedle nich.
+Ze svazku je vor: stiskni „Udělat vor“ na břehu nebo rovnou na vodě. Vejde se na něj přístřešek, lůžko, ohniště s rožněm, stěžeň s plachtou i zásoby.
+Dva vory vedle sebe svaž lanem a máš jeden velký. Svazek vytáhneš na břeh lanem za sebou nebo rumpálem.
+Náklad: %d z %d kg
+%s: zatímco jsi byl pryč, postavili nového: %d. Obyvatel teď: %d
+Rozbít na kusy

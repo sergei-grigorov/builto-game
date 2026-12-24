@@ -35,9 +35,10 @@ void fragment() {
 	bool melt = kind.x + wide.y > 1.06;
 	float layer = kind.x + wide.x * 0.2 + (melt ? rag * 1.5 : 0.0) > 0.5 ? 0.0 : kind.y + (kind.y + wide.y > 1.06 ? rag * 1.5 : 0.0) > 0.5 ? 4.0 : 5.0;
 	vec3 c = textureLod(ground, vec3(place.xz * 0.094, layer), kind.w).rgb * paint * (1.0 + wide.x * 0.45);
-	if (layer > 0.5 && (melt || kind.y + wide.y > 1.06) && layer != 4.0) c = vec3(0.90, 0.94, 1.0);
+	if (layer > 0.5 && (melt || kind.y + wide.y > 1.06) && layer != 4.0) c = textureLod(ground, vec3(place.xz * 0.094, 11.0), kind.w).rgb * vec3(0.97, 0.98, 1.0);
 	// Там, где трава сходится со снегом или песком, оттенки складываются: ярче самой травы не бывает.
 	if (layer < 0.5) c *= min(1.0, mix(0.56, 1.0, season_b.x) / max(dot(c, vec3(0.3, 0.6, 0.1)), 0.01));
+	if (season_b.x > 0.01 && layer < 0.5) c = mix(c, textureLod(ground, vec3(place.xz * 0.094, 11.0), kind.w).rgb, season_b.x * 0.85);
 	if (season_a.w > 0.01 && layer < 0.5) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
 	// Холмы и горы двумя мазками, как на картинке: склон к солнцу и склон от него, граница неровная, кистью.
 	vec3 n = normalize(slope.xyz);

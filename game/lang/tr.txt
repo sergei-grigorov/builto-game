@@ -2389,3 +2389,27 @@ Kızak, %d m
 Omurga, %d m
 Boyu uymadı mı? Omurgayı ya da postayı balta veya çekiçle parçala: tahta ve çubuk kalır. Geminin boyunu ve enini kütük sayısından başka hiçbir şey sınırlamaz.
 Topu açık bir lombara yanaştır: tekerlekleri üstünde, namlusu dışarıda durur. Bir atış 2 barut ve bir taş ister.
+Salda yer yok
+Gemide filika yok, sal bağlayacak şey de yok: ambarda 5 kütük ya da 12 tahta ve bir halat gerek
+sal
+Suda gidecek şey yok: %d sal ya da filika gerek, %d var. Kamp kurup sal bağlıyoruz
+Suda peşinden geliyoruz, sal: %d
+%s: sallar hazır, %d. Kampı topla ve yol göster
+%s: sal bağlandı
+%s: karaya çıktık, salları kıyıda bıraktık. Emrin nedir?
+Sal bağlıyoruz: %d, sonra suda bırakacağız. Gemide: %s
+Sal yap
+Al
+Güvertede açık ateş yakılmaz: kuzine koy
+Serbest durur, kamasız
+Demetlerden sal: %d
+Salları çöz
+Salları bağla
+Önce salın üstündeki her şeyi sök
+Eline kütük ya da tahta al. “Yap” parçayı komşularına bağlar, “Koy” serbest bırakır
+Yapmak ile istiflemek ayrıdır. “Koy” kütüğü ya da tahtayı kamasız, serbest bırakır: yan yana, üstte oluklara. Köylüler yanı başlarında duranı toplar.
+Demetten sal olur: kıyıda ya da doğrudan suda “Sal yap”a bas. Üstüne barınak, yatak, şişli ocak, yelkenli direk ve erzak sığar.
+Yan yana iki salı halatla bağla, tek büyük sal olur. Demeti kıyıya ardından halatla ya da ırgatla çekebilirsin.
+Yük: %d / %d kg
+%s: sen yokken %d yeni yapı kuruldu. Şimdi nüfus: %d
+Parçala

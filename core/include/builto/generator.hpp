@@ -79,7 +79,7 @@ public:
     /// version - правила мира: 1 - как в 1.0, 2 - пологие песчаные берега. Старым мирам нужны
     /// старые.
     /// 3 - материки, океаны, острова и реки от моря до моря.
-    explicit Generator(std::uint32_t seed, int version = 3);
+    explicit Generator(std::uint32_t seed, int version = 4);
     [[nodiscard]] std::uint32_t seed() const { return seed_; }
     [[nodiscard]] int version() const { return version_; }
     [[nodiscard]] Column column(float x, float z) const;
@@ -100,10 +100,12 @@ public:
     /// одиночное.
     [[nodiscard]] std::vector<Scatter> groves(std::int32_t cx, std::int32_t cz, float size) const;
 
+    /// Расстояние до середины ближайшей реки и её полуширина, м.
+    [[nodiscard]] float river_at(float x, float z, float& half) const;
+
 private:
     [[nodiscard]] float cave(float x, float y, float z, const Column& c) const;
     [[nodiscard]] float stream(float x, float z, int family) const;
-    [[nodiscard]] float river_at(float x, float z, float& half) const;
     [[nodiscard]] float land(float x, float z, float wx, float wz) const;
     std::uint32_t seed_;
     int version_;

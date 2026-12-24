@@ -415,6 +415,8 @@ func remove(id: int, burnt := false) -> void:
 		if p.node:
 			p.node.queue_free()
 	parts.erase(id)
+	if G.loose and p.size.x > 0.3:
+		G.loose.stir(p.xf.origin, p.size.length() * 0.5)
 	if p.data.has("rid") or Rig.soft(p):
 		rig.dirty = true
 	_doom.erase(id)
@@ -463,6 +465,8 @@ func stack_of(p: Piece) -> Dictionary:
 	var d: Dictionary = Items.get_def(p.item)
 	if d.has("part") and not d.part.get("real", false) and absf(p.size.x - float(d.part.size.x)) > 0.04:
 		st.l = snappedf(p.size.x, 0.05)
+	if p.data.has("of"):
+		st.of = p.data.of
 	return st
 
 
@@ -843,7 +847,7 @@ func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: in
 			q.xf = c.xf
 			if c.why != "":
 				q.why = c.why
-	if free or tilt != 0 or st.id in Rig.SOFT or Items.get_def(st.id).part.get("real", false) or Items.get_def(st.id).part.stuff != "wood":
+	if free or tilt != 0 or st.id in Rig.SOFT or near and near.data.has("raft") or Items.get_def(st.id).part.get("real", false) or Items.get_def(st.id).part.stuff != "wood":
 		return q
 	return Mason.snug(q, hit.position)
 
@@ -864,6 +868,12 @@ func _plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: i
 	var n: Vector3 = hit.normal
 	if st.id in Rig.SOFT:
 		return _plan_spar(st.id, size, pos, n, target)
+	if target and target.data.has("raft") and n.dot(target.v.global_basis.y) > 0.5:
+		# На связке всё встаёт на её верх, как на пол: ровно по брёвнам или под углом через 15 градусов.
+		var vb := target.v.global_basis
+		var b := vb * Basis(Vector3.UP, deg_to_rad(snappedf(rad_to_deg(cam_yaw - vb.get_euler().y), 15.0) + turn)) * tilt_b
+		var up := (absf(b.x.dot(vb.y)) * size.x + absf(b.y.dot(vb.y)) * size.y + absf(b.z.dot(vb.y)) * size.z) * 0.5
+		return {"xf": Transform3D(b, pos + vb.y * (up - (0.02 if not real else 0.0))), "size": size, "target": target}
 	if target == null or free or target.data.has("poly"):
 		var step := 15.0 if not free else 5.0
 		var yaw := deg_to_rad(snappedf(rad_to_deg(cam_yaw), step) + turn)

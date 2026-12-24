@@ -2389,3 +2389,27 @@ Cale, %d m
 Quille, %d m
 Mauvaise taille ? Casse la quille ou le couple à la hache ou au marteau : il reste des planches et des bâtons. Rien ne limite la longueur et la largeur du navire, sauf le nombre de rondins.
 Roule un canon vers un sabord ouvert : il se place sur ses roues, bouche dehors. Un tir demande 2 poudres et une pierre.
+Pas assez de place sur le radeau
+Pas de canot à bord ni de quoi lier un radeau : il faut 5 rondins ou 12 planches et une corde en cale
+radeau
+Rien pour naviguer : il faut %d radeaux ou canots, il y en a %d. On campe et on lie des radeaux
+On te suit sur l'eau, radeaux : %d
+%s : les radeaux sont prêts, %d. Lève le camp et guide-nous
+%s : un radeau est lié
+%s : débarqués, radeaux laissés près du rivage. Tes ordres ?
+On lie des radeaux : %d, on les laissera ensuite sur l'eau. À bord : %s
+En faire un radeau
+Prendre
+Pas de feu ouvert sur le pont : installe une cuisine de bord
+Posé libre, sans coins
+Radeau de fagots : %d
+Séparer les radeaux
+Lier les radeaux
+Démonte d'abord tout ce qui est sur le radeau
+Prends un rondin ou une planche en main. « Construire » le fixe aux voisins, « Déposer » le pose libre
+Construire et empiler, ce n'est pas pareil. « Déposer » pose le rondin ou la planche sans coins : rang contre rang, puis dans les creux. Les villageois ramassent ce qui traîne près d'eux.
+Un fagot devient un radeau : appuie sur « En faire un radeau » sur la rive ou sur l'eau. On y met un abri, un lit, un foyer avec broche, un mât avec voile et des vivres.
+Lie deux radeaux côte à côte avec une corde pour en faire un grand. Pour tirer un fagot à terre : une corde derrière toi ou un treuil.
+Charge : %d sur %d kg
+%s : en ton absence, %d constructions nouvelles. Habitants : %d
+Casser en morceaux

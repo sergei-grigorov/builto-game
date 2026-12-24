@@ -32,6 +32,9 @@ var _pipe_to := 0.0
 var _collar := 0.0
 var _tick := 0.0
 var _slow := 0.0
+var made := ""  # из чего сложена, если печь бывает разной
+var host: Vehicle = null  # плот или лодка, на которой стоит огонь
+var _seat := Transform3D.IDENTITY
 
 
 func _init() -> void:
@@ -45,6 +48,30 @@ func _init() -> void:
 	cs.shape = c
 	cs.position.y = 0.17
 	add_child(cs)
+
+
+## Встать на судно и ехать с ним; null - остаться на месте.
+func ride(v: Vehicle) -> void:
+	if is_instance_valid(host):
+		host.remove_collision_exception_with(self)
+	host = v
+	set_physics_process(v != null)
+	if v:
+		v.add_collision_exception_with(self)
+		_seat = (v.global_transform.affine_inverse() * global_transform).orthonormalized()
+
+
+func _physics_process(_dt: float) -> void:
+	if host == null:
+		set_physics_process(false)
+		return
+	if not is_instance_valid(host) or host.lost:
+		host = null
+		G.fires.drop(self)
+		return
+	global_transform = host.global_transform * _seat
+	if lit and Engine.get_physics_frames() % 30 == 0 and G.water.level(global_position) > global_position.y + 0.12:
+		put_out()
 
 
 ## Печь с топкой и трубой, а не открытый огонь.
@@ -465,7 +492,7 @@ func _show(near: bool) -> void:
 
 
 func save() -> Dictionary:
-	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "folk": folk, "hole": _pack(), "pipe": _pipe_h}
+	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "folk": folk, "hole": _pack(), "pipe": _pipe_h, "made": made, "on_v": G.arr_seat(host, _seat)}
 
 
 func _pack() -> Dictionary:
@@ -483,6 +510,7 @@ func restore(q: Dictionary) -> void:
 	pot = q.pot
 	coals = q.get("coals", 0.0)
 	folk = q.get("folk", false)
+	made = q.get("made", "")
 	slots.assign(q.slots)
 	lit = q.lit
 	rebuild()

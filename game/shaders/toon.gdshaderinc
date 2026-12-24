@@ -86,3 +86,14 @@ float sun_at(sampler2D shade_map, vec2 at, float y, float gap) {
 vec3 shine(vec3 c, float sun, vec3 glow, float fog) {
 	return mix(lin(c) * (amb_light.rgb + sun_light.rgb * sun + glow), fog_tint.rgb, fog);
 }
+
+/// Снег: намёты с голубой тенью, на склоне от солнца синее. big - большие пятна -0.5..0.5.
+vec3 snow_look(sampler2DArray pics, vec2 at, float lod, float big, float lit) {
+	vec3 s = textureLod(pics, vec3(at, 11.0), lod).rgb;
+	return s * mix(vec3(0.80, 0.87, 1.02), vec3(1.0), clamp(lit, 0.0, 1.0)) * (1.0 + big * vec3(0.10, 0.07, 0.02));
+}
+
+/// Где снег уже лёг: ложится и тает пятнами с ясным краем, а не белеет весь сразу. rag - шум -0.5..0.5.
+float snow_lies(float amount, float rag, float soft) {
+	return amount < 0.01 ? 0.0 : clamp((amount * 1.7 - 0.62 + rag) / soft + 0.5, 0.0, 1.0);
+}

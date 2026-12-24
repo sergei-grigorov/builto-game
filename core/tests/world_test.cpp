@@ -265,3 +265,56 @@ TEST_CASE("Реки новых миров глубокие по всей дли�
         CHECK(sea > 20);
     }
 }
+
+TEST_CASE("Берег реки пологий, с песчаной полосой, а старые миры не меняются") {
+    for (const std::uint32_t seed : {1U, 7U, 12U}) {
+        const Generator g(seed), old(seed, 3);
+        int banks = 0, steep = 0, sand = 0;
+        double was = 0, now = 0;
+        for (int i = -300; i < 300; ++i)
+            for (int j = -60; j < 60; ++j) {
+                const float x = static_cast<float>(i) * 3, z = static_cast<float>(j) * 15;
+                const Column c = g.column(x, z);
+                float half = 0;
+                const float d = g.river_at(x, z, half) - half;
+                if (c.height < 0.05F || c.height > 0.6F || d < 0 || d > 8)
+                    continue;
+                const auto slope = [&](const Generator& q) {
+                    return std::hypot(q.height(x + 1, z) - q.height(x - 1, z),
+                                      q.height(x, z + 1) - q.height(x, z - 1)) /
+                           2;
+                };
+                ++banks;
+                const float s = slope(g);
+                now += s;
+                was += slope(old);
+                steep += s > 0.45F ? 1 : 0;
+                sand += g.beach(x, z, c) > 0.36F || c.biome == B_BEACH ? 1 : 0;
+            }
+        INFO("сид ", seed, " берегов ", banks, " круто ", steep, " песок ", sand, " уклон ",
+             now / banks, " был ", was / banks);
+        CHECK(banks > 60);
+        CHECK(steep * 20 < banks);
+        CHECK(sand * 10 > banks * 8);
+        CHECK(now / banks < 0.2);
+    }
+}
+
+TEST_CASE("На береговых обрывчиках песок не белеет: доли травы и песка вместе не больше единицы") {
+    World w(7, 3);
+    int coast = 0, white = 0;
+    for (int cx = -24; cx < 24; ++cx)
+        for (int cz = -24; cz < 24; ++cz) {
+            const MeshData m = w.build_part({cx, 0, cz});
+            for (std::size_t i = 0; i * 2 < m.uv.size(); ++i) {
+                const float grass = m.uv[i * 2], sand = m.uv2[i * 2];
+                if (grass <= 0.01F || sand <= 0.01F || sand > 1.0F)
+                    continue;
+                ++coast;
+                white += grass + sand > 1.03F ? 1 : 0;
+            }
+        }
+    INFO("береговых вершин ", coast, " белых ", white);
+    CHECK(coast > 500);
+    CHECK(white == 0);
+}

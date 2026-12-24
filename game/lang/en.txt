@@ -1307,7 +1307,7 @@ Food
 %s: made %s for supplies
 \nEmpty, the camp has moved on
 Take
-Put in
+Put
 The water is more than seventy meters away: a slipway is built by the shore
 %s: the slipway is ready, lay a keel on it
 %d boats needed, %d available. We are making camp and building
@@ -2389,3 +2389,27 @@ Slipway, %d m
 Keel, %d m
 Wrong size? Break the keel or rib with an axe or hammer: planks and sticks remain. Nothing limits a ship's length and width except the number of logs.
 Roll a cannon up to an open port: it will stand on its wheels, muzzle outside. One shot takes 2 gunpowder and a stone.
+Not enough room on the raft
+No boats on board and nothing to tie a raft from: you need 5 logs or 12 planks and a rope in the hold
+raft
+Nothing to sail on: we need %d rafts or boats, we have %d. Making camp and tying rafts
+Following you by water, rafts: %d
+%s: the rafts are ready, %d. Strike the camp and lead on
+%s: a raft is tied
+%s: we have landed and left the rafts by the shore. What next?
+Tying rafts: %d, we will leave them on the water later. On the ship: %s
+Make a raft
+Take
+No open fire on deck: set up a galley
+Lies loose, without wedges
+Raft of %d bundles
+Untie the rafts
+Tie the rafts together
+First take apart everything on the raft
+Take a log or a plank in hand. “Build” fixes it to its neighbours, “Put” lays it down loose
+Building and stacking are different. “Put” lays a log or a plank loose, without wedges: side by side, then on top in the grooves. Villagers pick up whatever lies close to them.
+A bundle becomes a raft: press “Make a raft” on the shore or right on the water. It holds a shelter, a bed, a hearth with a spit, a mast with a sail and your supplies.
+Tie two rafts side by side with a rope to get one big raft. Drag a bundle ashore with a rope behind you or with a winch.
+Load: %d of %d kg
+%s: while you were away they built %d more. People now: %d
+Break apart

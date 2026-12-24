@@ -289,7 +289,7 @@ func deliver(s: Squad, to: Squad, id: String, n: int, fetch: bool) -> String:
 		return Lang.t("Послать некого: на судне только рулевой")
 	var own := s.boat_for(1)
 	if own.is_empty():
-		return Lang.t("Шлюпки нет: нужны доски (24) и верёвки (2) в трюме или шлюпка на борту")
+		return Lang.t("Шлюпок на борту нет, и плот связать не из чего: нужны 5 брёвен или 12 досок и верёвка в трюме")
 	halt()
 	if not fetch:
 		n -= Hold.take_many(s.vessel, id, n)

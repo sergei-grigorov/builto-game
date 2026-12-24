@@ -70,7 +70,7 @@ func run(t: Node, seed_v: int) -> void:
 				await t.do("Повернуть")
 				await t.sec(0.1)
 			await t.sec(0.2)
-			await t.do("Положить")
+			await t.do("Строить")
 	var lo := 9.0
 	var hi := -9.0
 	var sum := 0.0

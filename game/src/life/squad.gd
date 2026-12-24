@@ -472,7 +472,7 @@ func note() -> String:
 	var a: Array[String] = []
 	for id: String in store:
 		if count(id) > 0:
-			a.append("%s %d" % [Lang.t("шлюпка") if id == "boat" else Lang.low(Items.title(id)), count(id)])
+			a.append("%s %d" % [Lang.t("шлюпка") if id == "boat" else Lang.t("плот") if id == "raft" else Lang.low(Items.title(id)), count(id)])
 	return Lang.t("Запас: ") + (", ".join(a) if not a.is_empty() else Lang.t("пусто"))
 
 
@@ -1407,14 +1407,15 @@ func _slip(q: Person) -> Array:
 ## Идти за игроком по воде. Шлюпок на всех нет - сперва разобьют лагерь и построят.
 func by_boat() -> String:
 	var need := ceili(mates.size() / 4.0)
-	if int(store.get("boat", 0)) < need:
+	_gather_rafts(need)
+	if crafts() < need:
 		if camp.is_empty():
 			var bad := make_camp(spot(5.0))
 			if bad != "":
 				return bad
 		for m: Dictionary in mates:
 			m.job = "boats"
-		return Lang.t("Шлюпок нужно %d, есть %d. Разбиваем лагерь и строим") % [need, count("boat")]
+		return Lang.t("Плыть не на чем: нужно плотов или шлюпок %d, есть %d. Разбиваем лагерь и вяжем плоты") % [need, crafts()]
 	if not camp.is_empty():
 		return Lang.t("Сначала снимите лагерь")
 	var w := bank_of(G.player.global_position, 60.0)
@@ -1426,19 +1427,51 @@ func by_boat() -> String:
 		var q := person(m)
 		if q:
 			_free(q)
+	if count("boat") < need:
+		return Lang.t("Идём за тобой по воде, плотов: %d") % (need - count("boat"))
 	return Lang.t("Идём за тобой на шлюпках: %d") % need
+
+
+## На чём отряд может плыть: свои шлюпки и связанные плоты.
+func crafts() -> int:
+	return count("boat") + count("raft")
+
+
+## Недостающее берут из брошенных у берега связок, а нет их - вяжут из брёвен в запасе.
+func _gather_rafts(need: int) -> void:
+	for c: Node in G.loose.get_children():
+		var b := c as LooseItem
+		if crafts() < need and b and b.st.id == "lograft" and not b.towed and not b.is_queued_for_deletion() and b.global_position.distance_to(G.player.global_position) < 45.0:
+			b.queue_free()
+			add("raft", 1)
+	while crafts() < need:
+		var q := Rafting.recipe(count)
+		if q.is_empty() or not spend(q):
+			return
+		add("raft", 1)
 
 
 func _boats(q: Person) -> Array:
 	var need := ceili(mates.size() / 4.0)
-	if count("boat") >= need:
-		G.say(Lang.t("%s: шлюпки готовы, %d. Снимай лагерь и веди") % [word(), count("boat")], "ok")
+	if crafts() >= need:
+		G.say(Lang.t("%s: плоты готовы, %d. Снимай лагерь и веди") % [word(), crafts()], "ok")
 		_advance("boats", "own")
 		return []
-	if count("plank") < 24:
-		return _craft(q, "plank")
-	if count("rope") < 2:
-		return _craft(q, "rope")
+	var boat := count("plank") >= 24 and count("rope") >= 2
+	if not boat:
+		# Плот проще шлюпки: пять брёвен и верёвка.
+		if count("rope") < 1:
+			return _craft(q, "rope")
+		var r := Rafting.recipe(count)
+		if r.is_empty():
+			return _craft(q, "log")
+		spend(r)
+		return [{"go": _by_depot(q), "r": 1.8, "do": "build", "t": 8.0, "face": depot, "carry": "", "undo": func() -> void:
+			for id: String in r:
+				add(id, int(r[id])), "fn": func() -> void:
+			add("raft", 1)
+			G.snd.at("place_wood2", depot)
+			G.say(Lang.t("%s: плот связан") % word(), "ok")}]
 	if not spend({"plank": 24, "rope": 2}):
 		return []
 	return [{"go": _by_depot(q), "r": 1.8, "do": "build", "t": 14.0, "face": depot, "carry": "", "undo": func() -> void:
@@ -1479,12 +1512,24 @@ var _fleet: Array = []  # [узел, скорость]
 func _flotilla() -> void:
 	var n := ceili(mates.size() / 4.0)
 	while _fleet.size() < n:
-		var b := MeshInstance3D.new()
-		b.mesh = boat_mesh()
-		b.material_override = G.mat("solid")
-		Shade.cast(b, true)
+		var b: Node3D
+		if _fleet.size() < count("boat"):
+			var m := MeshInstance3D.new()
+			m.mesh = boat_mesh()
+			m.material_override = G.mat("solid")
+			Shade.cast(m, true)
+			b = m
+		else:
+			b = Rafting.craft(Rafting.bundle())
+			b.set_meta("raft", true)
 		G.folk.add_child(b)
-		b.global_position = bank_of(G.player.global_position, 60.0) + Vector3(0, -0.15, _fleet.size() * 3.0)
+		# Не под ногами у игрока: в воде позади него, а негде - у ближнего берега.
+		var back := G.player.global_position + Basis(Vector3.UP, G.player.yaw) * Vector3((_fleet.size() % 2) * 5.0 - 2.5, 0, 6.5 + _fleet.size() * 3.0)
+		var l := G.world.water_level(back.x, back.z)
+		if l > -900.0 and l - G.world.height(back.x, back.z) > 0.6:
+			b.global_position = Vector3(back.x, l - 0.15, back.z)
+		else:
+			b.global_position = bank_of(G.player.global_position, 60.0) + Vector3(0, -0.15, _fleet.size() * 3.0)
 		_fleet.append(b)
 	var p := G.player
 	var wet := G.world.water_level(p.global_position.x, p.global_position.z) > -900.0 or p.deck != null or p.vehicle != null
@@ -1495,7 +1540,13 @@ func _flotilla() -> void:
 ## Высадка: люди сходят на берег рядом с игроком, шлюпки забирают с собой.
 func land_boats() -> void:
 	afloat = false
+	var left := 0
 	for b: Node3D in _fleet:
+		if b.has_meta("raft"):
+			# Плот не потащишь: бросают у берега.
+			Rafting.leave(Rafting.bundle(), b.global_transform)
+			add("raft", -1)
+			left += 1
 		b.queue_free()
 	_fleet.clear()
 	for m: Dictionary in mates:
@@ -1504,7 +1555,7 @@ func land_boats() -> void:
 		if q:
 			q.collision_layer = G.LAYER_BODY
 			_warp(q)
-	G.say(Lang.t("%s: высадились. Что прикажешь?") % word(), "ok")
+	G.say((Lang.t("%s: высадились, плоты бросили у берега. Что прикажешь?") if left > 0 else Lang.t("%s: высадились. Что прикажешь?")) % word(), "ok")
 
 
 ## Место человека в шлюпке и сама шлюпка: её двигает тот, кто на носу.
@@ -1740,18 +1791,36 @@ func boat_for(men: int) -> Array:
 	for i in 8:
 		if left <= 0:
 			break
-		left -= Lighter.room(real[i] if i < real.size() else null)
 		if i < real.size():
+			left -= Lighter.room(real[i])
 			out.append(real[i])
 			continue
 		if count("boat") <= i - real.size():
-			if Hold.count(vessel, "plank") < 24 or Hold.count(vessel, "rope") < 2:
-				break
-			Hold.take(vessel, "plank", 24)
-			Hold.take(vessel, "rope", 2)
-			add("boat", 1)
+			# Новую шлюпку без подъёмника на борт не поднять: тогда вяжут плот и после бросают.
+			if hoists() and Hold.count(vessel, "plank") >= 24 and Hold.count(vessel, "rope") >= 2:
+				Hold.take(vessel, "plank", 24)
+				Hold.take(vessel, "rope", 2)
+				add("boat", 1)
+			else:
+				var need := Rafting.recipe(func(id: String) -> int: return Hold.count(vessel, id) + (count(id) if not ashore else 0))
+				if need.is_empty():
+					break
+				for id: String in need:
+					var k := mini(int(need[id]), Hold.count(vessel, id))
+					Hold.take(vessel, id, k)
+					if int(need[id]) > k:
+						add(id, k - int(need[id]))
+				out.append(Rafting.bundle(need.keys()[0]))
+				left -= Lighter.SEATS
+				continue
+		left -= Lighter.room(null)
 		out.append(null)
 	return out
+
+
+## Есть ли на судне чем поднять шлюпку из воды.
+func hoists() -> bool:
+	return vessel.parts.any(func(p: Build.Piece) -> bool: return p.data.get("kind", "") == "davit")
 
 
 ## Сойти на берег: шлюпки спускают с борта. Не хватает - сколачивают из досок, что в трюме.
@@ -1779,7 +1848,7 @@ func _go_ashore() -> String:
 	var have := real.size()
 	var close := at.distance_to(vessel.global_position) < vessel._wide * 0.5 + 6.0
 	if have == 0 and not close:
-		return Lang.t("Шлюпок на борту нет. Нужны доски (24) и верёвки (2) в трюме, шлюпка на шлюпбалках или берег у самого борта")
+		return Lang.t("Шлюпок на борту нет, и плот связать не из чего: нужны 5 брёвен или 12 досок и верёвка в трюме")
 	vessel.moored = true
 	ashore = true
 	depot = at
@@ -1811,6 +1880,9 @@ func _go_ashore() -> String:
 	for k in range(i, men.size()):
 		men[k].watch = true
 	var left := men.size() - i
+	var rafts := boats.filter(func(l: Lighter) -> bool: return not l.raft.is_empty()).size()
+	if rafts > 0:
+		return Lang.t("Вяжем плоты: %d, потом бросим их на воде. На судне %s") % [rafts, Lang.t("никого") if left <= 0 else Lang.t("караул, %d чел.") % left]
 	return Lang.t("Спускаем шлюпки: %d%s. На судне %s") % [boats.size(), Lang.t(", из них сколотили: %d") % made if made > 0 else "", Lang.t("никого") if left <= 0 else Lang.t("караул, %d чел.") % left]
 
 
@@ -1831,7 +1903,7 @@ func _go_aboard(with_me: bool) -> String:
 		if at == Vector3.INF:
 			at = G.player.global_position
 		for k in ceili(out.size() / float(Lighter.SEATS)):
-			var l := Lighter.launch(self, [], at, k, null)
+			var l := Lighter.launch(self, [], at, k, null if hoists() or k < count("boat") or not _stowed().is_empty() else Rafting.bundle())
 			l._put(l._shore() + Vector3(0, -0.1, 0), 0.0)
 			l._step = "land"
 			boats.append(l)

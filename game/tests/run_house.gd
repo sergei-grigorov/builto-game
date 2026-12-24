@@ -70,7 +70,7 @@ func run(t: Node, seed_v: int) -> void:
 		if i % 4 == 0:
 			print("    ", t.names())
 			await t.shot("h_wall%d" % i)
-		await t.do("Положить")
+		await t.do("Строить")
 	t.ok(v.parts.size() >= n0 + 5, "досок в стене %d" % (v.parts.size() - n0))
 	await Y._look(t, kx.call(Vector3((xs[0] + xs[2]) * 0.5, top + 1.0, 0)), v.global_basis * loc.basis * Vector3(3.5, 2.4, 4.5), "h_house")
 	# Парус под бушпритом.

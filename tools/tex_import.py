@@ -18,7 +18,7 @@ for f in sorted((game / "assets").glob("*/*.png")):
     q = pathlib.Path(str(f) + ".import")
     body = '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[deps]\n\nsource_file="res://%s"\n\n[params]\n\ncompress/mode=0\nmipmaps/generate=%s\nprocess/fix_alpha_border=true\ndetect_3d/compress_to=0\n' % (f.relative_to(game).as_posix(), "true" if world else "false")
     if f.stem == "ground":
-        body = '[remap]\n\nimporter="2d_array_texture"\ntype="CompressedTexture2DArray"\n\n[deps]\n\nsource_file="res://%s"\n\n[params]\n\ncompress/mode=2\ncompress/high_quality=false\ncompress/channel_pack=0\nmipmaps/generate=true\nslices/horizontal=1\nslices/vertical=11\n' % f.relative_to(game).as_posix()
+        body = '[remap]\n\nimporter="2d_array_texture"\ntype="CompressedTexture2DArray"\n\n[deps]\n\nsource_file="res://%s"\n\n[params]\n\ncompress/mode=2\ncompress/high_quality=false\ncompress/channel_pack=0\nmipmaps/generate=true\nslices/horizontal=1\nslices/vertical=12\n' % f.relative_to(game).as_posix()
     q.write_text(body, encoding="utf-8")
     print(q.name, end=" ")
 print()

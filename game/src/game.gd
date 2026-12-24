@@ -325,6 +325,7 @@ func _restore() -> void:
 			var v := vehicles.get_child(i) as Vehicle
 			v.stow(vehicles.get_child(int(on[0])))
 			v._berth = G.arr_xf(on[1])
+	G.fires.reseat()
 	for q: Array in d.game.sacks:
 		drop_sack(G.vec(q[0]), q[1])
 	G.hud.tips.restore(d.tips)

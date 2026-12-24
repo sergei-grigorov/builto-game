@@ -22,6 +22,8 @@ var people: Array[Person] = []
 var _none: Dictionary = {}
 var _t := 2.0
 var _bt := 0.0
+var _at := 0.0
+var _owing: Array[Dictionary] = []  # деревни впереди, которым есть что достроить
 var _live: Dictionary = {}
 var feud := Feud.new()
 var war := War.new()
@@ -30,7 +32,7 @@ var squad := Squad.new()
 var crew := Squad.new(true)
 var fleet := Flotilla.new()
 var seas := Seas.new()
-var era: Dictionary = {}  # что уже умеет сам игрок: деревни не обгоняют его
+var era: Dictionary = {}  # что уже умеет сам игрок и где научился, [день, x, z]: деревни не обгоняют его. См. Ages
 
 
 ## Лучший металл, который освоил сам игрок: дальше него деревни не уходят.
@@ -192,6 +194,13 @@ func _process(dt: float) -> void:
 		return
 	_t -= dt
 	_bt -= dt
+	_at -= dt
+	if _at < 0.0 and not _owing.is_empty():
+		_at = 0.05
+		if Ages.pending(_owing[0]):
+			Ages.work(_owing[0], 10)
+		else:
+			_owing.pop_front()
 	feud.tick(dt)
 	war.tick(dt)
 	trek.tick(dt)
@@ -207,6 +216,7 @@ func _process(dt: float) -> void:
 	for i in range(people.size() - 1, -1, -1):
 		if not is_instance_valid(people[i]):
 			people.remove_at(i)
+	Ages.sync()
 	var p := G.player.global_position
 	G.game.explore()
 	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
@@ -218,8 +228,11 @@ func _process(dt: float) -> void:
 		if v.is_empty():
 			continue
 		var d := G.flat(v.p).distance_to(G.flat(p))
-		if d < 115.0 and not v.get("ready", false):
-			_found_step(v)
+		if d < 230.0 and not _live.has(v.id) and not _owing.has(v):
+			if v.get("ready", false):
+				Ages.owe(v)
+			if Ages.pending(v):
+				_owing.append(v)
 		if d < 62.0 and not _live.has(v.id):
 			_enter(v)
 		elif d > 95.0 and _live.has(v.id):
@@ -236,45 +249,32 @@ func _process(dt: float) -> void:
 # --- застройка
 
 
-## Деревня появляется по дому за раз, пока до неё далеко: так нет рывка.
+## Деревня достраивается по дому за раз, пока до неё далеко: так нет рывка. См. Ages.
 func _found_step(v: Dictionary) -> void:
-	v.born = true
-	v.last = G.sky.time
-	if v.done.size() >= 6 + mini(6, int(G.sky.time / 3.0)):
-		v.ready = true
-		return
-	_start_next(v)
-	_finish(v)
+	Ages.found(v)
 
 
 func _enter(v: Dictionary) -> void:
-	while not v.get("ready", false):
-		_found_step(v)
+	var gone: float = G.sky.time - float(v.last) if v.get("ready", false) and not Ages.pending(v) and not v.has("grew") else 1.0
+	Ages.hurry(v)
+	_owing.erase(v)
 	_live[v.id] = true
 	var cr := Crew.new()
 	cr.setup(v)
 	add_child(cr)
 	v.crew = cr
-	# Пока игрока не было, деревня жила своей жизнью.
-	var gone: float = G.sky.time - float(v.last)
-	if gone > 0.5:
-		v.work += gone * 0.7
-		for i in int(gone * 4.0):
-			_kin(v, 0.25)
-		while v.work > 1.6 and v.done.size() < 34:
-			v.work -= 1.6
-			if not (v.queue as Array).is_empty():
-				_finish(v)
-				built(v)
-			_start_next(v)
-			_finish(v)
-			built(v)
-	elif gone > 0.12 and not (v.queue as Array).is_empty():
+	if gone > 0.12 and not (v.queue as Array).is_empty():
 		_finish(v)
 		built(v)
 	v.last = G.sky.time
+	Ages.scorch(v)
 	_furnish(v)
 	_people(v)
+	if int(v.get("grew", 0)) > 1 and v.seen:
+		G.say(Lang.t("%s: пока тебя не было, построили новое: %d. Жителей теперь %d") % [v.name, int(v.grew), int(v.pop)], "ok")
+	v.erase("grew")
+	if gone > 0.4:
+		war.meet(v)
 	for f in G.fires.list:
 		if f.global_position.distance_to(v.fire) < 2.0 and not f.lit:
 			f.fuel = 900.0
@@ -325,6 +325,7 @@ func _grow(v: Dictionary) -> void:
 		_hearths(v)
 	if G.rng.randf() < 0.05:
 		_people(v)
+		Ages.adopt(v)
 
 
 ## Стены дома на этом участке.
@@ -459,7 +460,7 @@ func homes(v: Dictionary) -> int:
 func _kin(v: Dictionary, dt: float) -> void:
 	var kids: Array = v.get_or_add("kids", [])
 	for i in range(kids.size() - 1, -1, -1):
-		if G.sky.time - float(kids[i]) > GROWN:
+		if Ages.now() - float(kids[i]) > GROWN:
 			kids.remove_at(i)
 			v.pop = int(v.pop) + 1
 			_forget(v)
@@ -479,7 +480,7 @@ func _kin(v: Dictionary, dt: float) -> void:
 					_people(v)
 		if float(v.cradle) > 0.9:
 			v.cradle = 0.0
-			kids.append(G.sky.time)
+			kids.append(Ages.now())
 			if _live.has(v.id):
 				G.say(Lang.t("%s: родился ребёнок") % v.name, "ok")
 				_people(v)
@@ -503,9 +504,11 @@ func built(v: Dictionary) -> void:
 	if v.has("fix"):
 		_moved_in(v)
 	if v.done[-1] in ["house", "rich"]:
-		v.pop = mini(homes(v) * 3, int(v.pop) + 1)
-		_people(v)
-	G.snd.at("nail", v.fire, -6.0)
+		v.pop = maxi(int(v.pop), mini(homes(v) * 3, int(v.pop) + 1))
+		if _live.has(v.id):
+			_people(v)
+	if _live.has(v.id):
+		G.snd.at("nail", v.fire, -6.0)
 
 
 const GIFT := 10.0  # столько брёвен нужно подарить на дом вне очереди
@@ -548,27 +551,27 @@ const FLEET: Dictionary = {"boat": "ship", "dinghy": "hull1", "sailboat": "sail"
 
 ## Игрок спустил судно: деревни теперь знают, какие бывают. Лодка, малое, среднее и большое судно - четыре ступени.
 func saw_ship(v: Vehicle) -> void:
-	era["ship"] = true
+	Ages.learn("ship", v.global_position)
 	if v.parts.any(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "keel"):
-		era["hull1"] = true
+		Ages.learn("hull1", v.global_position)
 		if v._len > 9.0:
-			era["hull2"] = true
+			Ages.learn("hull2", v.global_position)
 		if v._len > 15.5:
-			era["hull3"] = true
+			Ages.learn("hull3", v.global_position)
 	if not v.rig.spars.is_empty():
-		era["sail"] = true
+		Ages.learn("sail", v.global_position)
 
 
 func _fleet_next(v: Dictionary) -> String:
 	var done: Array = v.done
 	if v.get("wild", false) and not v.knows.has("ship"):
 		return ""
-	if not era.has("ship") or done.size() < 5 or v.get("no_ships", false) or FLEET.has(done[-1]) or not _shore(v):
+	if not Ages.heard(v, "ship") or not _live.has(v.id) and done.filter(func(q: String) -> bool: return FLEET.has(q)).size() > done.size() / 9 or done.size() < 5 or v.get("no_ships", false) or FLEET.has(done[-1]) or not _shore(v):
 		return ""
 	if not done.has("pier"):
 		return "pier"
 	for k: String in FLEET:
-		if era.has(FLEET[k]) and not done.has(k):
+		if Ages.heard(v, FLEET[k]) and not done.has(k):
 			return k
 	return "boat" if done.count("boat") < 2 and done.size() > 13 else ""
 
@@ -581,11 +584,12 @@ const TOWN: Array[String] = ["market", "annex", "rebuild", "rich", "annex", "hal
 func _town(v: Dictionary, i: int) -> String:
 	if v.get("wild", false) and (v.knows as Dictionary).size() < 4:
 		return ""
-	if era.size() < 3 or int(v.pop) < 9 or i >= TOWN.size():
+	if Ages.crafts(v) < 3 or int(v.pop) < 9 or i >= TOWN.size():
 		return ""
 	if not v.get("town", false):
 		v.town = true
-		G.say(Lang.t("%s разрослась: теперь это город") % v.name, "ok")
+		if v.seen:
+			G.say(Lang.t("%s разрослась: теперь это город") % v.name, "ok")
 	var k := TOWN[i]
 	if k in ["annex", "rebuild"] and (v.style in ["tent", "stilt"] or _old_house(v, k) < 0):
 		k = "house" if v.style in ["tent", "stilt"] else "rich"
@@ -806,7 +810,7 @@ func _start_next(v: Dictionary) -> void:
 			else:
 				list = Blueprint.house(st.wall, st.roof, 4.6 if i % 2 else 5.2, 4.2, 2.4, 0)
 		"rich":
-			var wall := "brick" if v.knows.has("brick") or v.style == "stone" or i > 11 and era.has("brick") else str(st.wall)
+			var wall := "brick" if v.knows.has("brick") or v.style == "stone" or i > 11 and Ages.heard(v, "brick", Ages.LAG) else str(st.wall)
 			list = Blueprint.house(wall, "tiles" if wall == "brick" else st.roof, 6.2, 5.0, 2.64 if wall == "brick" else 2.72, 1)
 		"hall":
 			list = Blueprint.house("brick" if v.knows.has("brick") else st.wall, "tiles", 8.0, 6.2, 3.3 if v.knows.has("brick") else 3.32, 1)
@@ -1310,7 +1314,7 @@ static func lesson(id: String) -> String:
 
 func teach(v: Dictionary, k: String) -> void:
 	if k != "ship":
-		era[k] = true
+		Ages.learn(k, v.p)
 	v.knows[k] = true
 	v.rep = int(v.rep) + 15
 	v.work += 1.0
@@ -1321,7 +1325,7 @@ func teach(v: Dictionary, k: String) -> void:
 func watched(kind: String, item: String, p: Vector3) -> void:
 	var own: String = kind if kind in ["ship", "sail"] else lesson(item)
 	if own != "":
-		era[own] = true
+		Ages.learn(own, p)
 	var v := at(p, 60.0)
 	if v.is_empty():
 		return

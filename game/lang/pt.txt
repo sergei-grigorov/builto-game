@@ -2389,3 +2389,27 @@ Rampa, %d m
 Quilha, %d m
 Tamanho errado? Quebre a quilha ou a caverna com machado ou martelo: sobram tábuas e gravetos. Nada limita o comprimento e a largura do navio, só o número de troncos.
 Leve um canhão até uma portinhola aberta: ele fica sobre as rodas, com a boca para fora. Um tiro pede 2 de pólvora e uma pedra.
+Não há espaço na balsa
+Não há botes a bordo nem com que amarrar uma balsa: são precisos 5 troncos ou 12 tábuas e uma corda no porão
+balsa
+Não temos em que navegar: precisamos de %d balsas ou botes, há %d. Acampamos e amarramos balsas
+Seguimos você pela água, balsas: %d
+%s: as balsas estão prontas, %d. Desmonte o acampamento e guie
+%s: balsa amarrada
+%s: desembarcamos e deixamos as balsas na margem. Quais as ordens?
+Amarrando balsas: %d, depois ficam na água. No navio: %s
+Fazer uma balsa
+Pegar
+Nada de fogo aberto no convés: ponha uma cozinha de bordo
+Fica solto, sem cunhas
+Balsa de feixes: %d
+Separar as balsas
+Amarrar as balsas
+Primeiro desmonte tudo o que está na balsa
+Pegue um tronco ou uma tábua. «Construir» prende a peça às vizinhas, «Pôr» deixa solta
+Construir e empilhar são coisas diferentes. «Pôr» deixa o tronco ou a tábua solto, sem cunhas: fila ao lado de fila e por cima nos vãos. Os aldeões recolhem o que está perto deles.
+De um feixe sai uma balsa: toque em «Fazer uma balsa» na margem ou na água. Nela cabem um abrigo, uma cama, uma fogueira com espeto, um mastro com vela e mantimentos.
+Amarre duas balsas lado a lado com uma corda e terá uma grande. Para puxar um feixe à margem, use uma corda atrás de você ou um guincho.
+Carga: %d de %d kg
+%s: enquanto você esteve fora, construíram %d coisas novas. Moradores agora: %d
+Quebrar em partes

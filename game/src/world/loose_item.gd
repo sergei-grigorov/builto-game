@@ -274,6 +274,11 @@ func _rise() -> void:
 			return
 
 
+func _exit_tree() -> void:
+	if not has_meta("far") and G.game and G.loose and is_instance_valid(G.loose) and mass > 1.0:
+		G.loose.stir.call_deferred(global_position if is_inside_tree() else position, _size.length() * 0.5)
+
+
 func wake() -> void:
 	freeze = false
 	sleeping = false

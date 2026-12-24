@@ -491,7 +491,10 @@ func _finish() -> void:
 			t.d = float(t.get("d", Items.get_def(t.id).dur)) - 2.0
 			if t.d <= 0.0:
 				t.d = 1.0
-	b.gain({"id": r.out, "n": int(r.n)})
+	var got := {"id": r.out, "n": int(r.n)}
+	if Scrap.mark(r) != "":
+		got.of = Scrap.mark(r)  # кирпичная печь и на лом пойдёт кирпичами
+	b.gain(got)
 	if r.has("back"):
 		for k: String in r.back:
 			b.gain({"id": k, "n": int(r.back[k])})

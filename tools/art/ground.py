@@ -5,7 +5,7 @@
 
 Срез, пол и насыпь - рисованные картинки 0.4.0, здесь они приводятся к общей палитре.
 Трава, камень и песок рисуются кодом в том же духе: спокойная заливка, пятна в два-три тона, мазки.
-На выходе одна высокая картинка: слои идут сверху вниз в порядке LAYERS, за ними MARKS.
+На выходе одна высокая картинка: слои идут сверху вниз в порядке LAYERS, за ними MARKS и последним снег.
 """
 
 import math
@@ -401,6 +401,66 @@ def rings():
     return p.array()
 
 
+def snow():
+    """Снег: мягкие намёты с голубой тенью снизу и белым гребнем, рябь от ветра, лунки и искры."""
+    g = np.random.default_rng(61)
+    base, shade, deep, lite = (232, 240, 252), (206, 222, 246), (186, 206, 238), (252, 254, 255)
+    p = Pad(base)
+    # Большие спокойные пятна: где намело, там светлее.
+    for q in scatter(g, 12, 230):
+        rx, ry, t, up, s = g.uniform(130, 220), g.uniform(70, 120), g.uniform(-0.3, 0.3), g.random() < 0.6, int(q[0])
+
+        def f(c, rx=rx, ry=ry, t=t, up=up, s=s):
+            for k, a in ((1.22, 0.30), (1.0, 0.45)):
+                blob(c, np.random.default_rng(s), rx * k, ry * k, t)
+                c.set_source_rgba(*hexf(lite if up else mix(base, shade, 0.6)), a)
+                c.fill()
+        p.put(*q, 330, f)
+    # Гребни намётов: длинная дуга тени, над ней белый гребень. Концы сходят на нет.
+    for q in scatter(g, 19, 165):
+        L, w, b, t = g.uniform(210, 400), g.uniform(9, 17), g.uniform(18, 40) * (1 if g.random() < 0.75 else -1), g.uniform(-0.28, 0.16)
+
+        def f(c, L=L, w=w, b=b, t=t):
+            c.rotate(t)
+            for dy, kl, kw, col, a in ((w * 1.5, 0.92, 1.5, shade, 0.85), (w * 0.7, 0.80, 0.62, deep, 0.80), (-w * 0.65, 1.0, 1.0, lite, 1.0)):
+                c.save()
+                c.translate(0, dy)
+                stroke(c, L * kl, w * kw, b)
+                c.set_source_rgba(*hexf(col), a)
+                c.fill()
+                c.restore()
+        p.put(*q, 260, f)
+    # Мелкая рябь пачками и редкие лунки.
+    for q in scatter(g, 22, 130):
+        n, t = int(g.integers(2, 4)), g.uniform(-0.25, 0.1)
+        M = [(g.uniform(-14, 14), j * g.uniform(14, 19), g.uniform(40, 86), g.uniform(2.2, 3.6)) for j in range(n)]
+
+        def f(c, M=M, t=t):
+            c.rotate(t)
+            for x, y, L, w in M:
+                c.save()
+                c.translate(x, y)
+                stroke(c, L, w, 6)
+                c.set_source_rgba(*hexf(shade), 0.9)
+                c.fill()
+                c.restore()
+        p.put(*q, 130, f)
+    # Искры - четырёхлучевые звёздочки.
+    for q in scatter(g, 40, 80):
+        r = g.uniform(6, 13)
+
+        def f(c, r=r):
+            c.new_path()
+            for i in range(8):
+                a, k = i * math.pi / 4, r if i % 2 == 0 else r * 0.24
+                c.line_to(math.cos(a) * k, math.sin(a) * k)
+            c.close_path()
+            c.set_source_rgba(1, 1, 1, 1)
+            c.fill()
+        p.put(*q, 20, f)
+    return p.array()
+
+
 def lab(a):
     return cv2.cvtColor(a.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
 
@@ -422,6 +482,7 @@ def main(src, out):
     keep = {"grass": (1.0, 1.0), "floor": (0.95, 0.8), "wall": (0.92, 0.75), "heap": (0.80, 0.7), "rock": (1.0, 1.0), "sand": (1.0, 1.0)}
     rows = [tone(pic[n], TONE[n], *keep[n]) for n in LAYERS]
     rows += [globals()[n]() for n in MARKS]
+    rows.append(snow())
     os.makedirs(out, exist_ok=True)
     cv2.imwrite(f"{out}/ground.png", np.concatenate(rows)[..., ::-1])
 

@@ -497,6 +497,8 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
         sand = std::max(
             q.natural ? 0.0F : sand,
             share * std::min(1.0F, b + (q.natural ? (1 - flat) * smooth(0.0F, 0.12F, b) : 0.0F)));
+        // Вместе не больше единицы: больше бывает только у снега, и такой берег белел бы полосой.
+        sand = std::min(sand, 1 - grass);
         if (c.rock > 0.2F)
             hard = std::max(hard, Generator::cliff(c, slope));
     }

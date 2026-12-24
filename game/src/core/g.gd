@@ -139,11 +139,11 @@ static func _prism(m: Mesh, sides: int) -> ArrayMesh:
 		var pu := o + Vector3(0, u.y * h.y, u.z * h.z)
 		var pw := o + Vector3(0, w.y * h.y, w.z * h.z)
 		var x := Vector3(h.x, 0, 0)
-		for q: Array in [[pu - x, u], [pw + x, w], [pu + x, u], [pu - x, u], [pw - x, w], [pw + x, w]]:
+		for q: Array in [[pu - x, u], [pu + x, u], [pw + x, w], [pu - x, u], [pw + x, w], [pw - x, w]]:  # лицом наружу: по часовой
 			put.call(q[0], q[1], 0)
-		for q: Vector3 in [o + x, pu + x, pw + x]:
+		for q: Vector3 in [o + x, pw + x, pu + x]:
 			put.call(q, Vector3.RIGHT, 1)
-		for q: Vector3 in [o - x, pw - x, pu - x]:
+		for q: Vector3 in [o - x, pu - x, pw - x]:
 			put.call(q, Vector3.LEFT, 1)
 	return st.commit()
 
@@ -424,6 +424,19 @@ static func arr(v: Vector3) -> Array:
 static func xf_arr(t: Transform3D) -> Array:
 	var b := t.basis
 	return [b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, t.origin.x, t.origin.y, t.origin.z]
+
+
+## Место на судне для сохранения: его номер и положение в его осях.
+static func arr_seat(v: Vehicle, at: Transform3D) -> Array:
+	if v == null or not is_instance_valid(v) or v.lost:
+		return []
+	var i := 0
+	for c: Node in game.vehicles.get_children():
+		if c == v:
+			return [i, xf_arr(at)]
+		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
+			i += 1
+	return []
 
 
 static func arr_xf(a: Array) -> Transform3D:

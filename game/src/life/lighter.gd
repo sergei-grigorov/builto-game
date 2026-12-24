@@ -1,7 +1,7 @@
 class_name Lighter
 extends Node3D
 ## Судовая шлюпка с командой: её спускают с борта на талях, гребут к берегу и оставляют на песке. Обратно - люди садятся,
-## гребут к судну, шлюпку поднимают на борт.
+## гребут к судну, шлюпку поднимают на борт. Нет шлюпки или нечем её поднимать - вяжут плот и потом бросают его на воде.
 
 const SEATS := 6
 const ROW := 2.7  # м/с на вёслах
@@ -23,12 +23,17 @@ var slot := 0  # которая по счёту: чтобы не стояли д
 var _t := 0.0
 var _step := "lower"
 var _way: Array = []
+var raft: Dictionary = {}  # связка брёвен вместо шлюпки
 var _own: Vehicle = null  # настоящая шлюпка с палубы, пока ею пользуются, на палубе её нет
 var _wake := 0.0
 
 
-static func launch(q: Squad, who: Array, at: Vector3, k: int, own: Vehicle) -> Lighter:
+## own - настоящая шлюпка, null - базовая, словарь - связка брёвен.
+static func launch(q: Squad, who: Array, at: Vector3, k: int, craft: Variant) -> Lighter:
 	var b := Lighter.new()
+	var own := craft as Vehicle if craft is Vehicle else null
+	if craft is Dictionary:
+		b.raft = craft
 	b.s = q
 	b.men = who
 	b.land = at
@@ -44,6 +49,13 @@ static func launch(q: Squad, who: Array, at: Vector3, k: int, own: Vehicle) -> L
 
 ## Вид, места и осадка: своя лодка игрока или базовая шлюпка.
 func _dress(own: Vehicle) -> void:
+	if not raft.is_empty():
+		add_child(Rafting.craft(raft))
+		_len = 4.0
+		for z: float in [-1.2, 0.0, 1.1]:
+			for x: float in [-0.48, 0.48]:
+				_seats.append([Vector3(x, 0.40, z), z < -1.0])
+		return
 	var parts: Array = own.parts if own else Rowing.base()
 	var turn := Transform3D.IDENTITY if own else Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	var low := 0.0
@@ -74,13 +86,16 @@ var _len := 5.6
 
 
 ## Сколько человек берёт такая шлюпка.
-static func room(own: Vehicle) -> int:
+static func room(craft: Variant) -> int:
+	if craft is Dictionary:
+		return SEATS
+	var own := craft as Vehicle if craft is Vehicle else null
 	return clampi(Rowing.seats(own.parts if own else Rowing.base(), Transform3D.IDENTITY).size(), 2, 10)
 
 
 ## У борта судна со стороны берега: k от 0 (у воды) до 1 (вровень с палубой).
 func _side(k: float) -> Vector3:
-	return _beside(s.vessel, land, k)
+	return _beside(s.vessel, land, k if raft.is_empty() else 0.0)
 
 
 func _beside(v: Vehicle, from: Vector3, k: float) -> Vector3:
@@ -263,7 +278,7 @@ func _move(to: Vector3, dt: float) -> void:
 	if d.length() < (1.0 if _way.size() < 2 else 2.4):
 		_way.pop_front()
 		return
-	var v := d.normalized() * ROW * (0.6 + 0.4 * absf(sin(_t * 2.2)))
+	var v := d.normalized() * (ROW if raft.is_empty() else 1.9) * (0.6 + 0.4 * absf(sin(_t * 2.2)))
 	var p := global_position + v * dt
 	var l := G.water.level(p)
 	p.y = (l if l > -900.0 else G.world.top(p.x, p.z) + 0.25) - 0.12
@@ -381,5 +396,7 @@ func _drop() -> void:
 		_free_me(global_position + Vector3(0, 0.8, 0))
 	if is_instance_valid(_own):
 		_own.visible = true
+	if not raft.is_empty():
+		Rafting.leave(raft, global_transform)
 	s.boats.erase(self)
 	queue_free()

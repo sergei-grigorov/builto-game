@@ -2389,3 +2389,27 @@ Grada, %d m
 Quilla, %d m
 ¿Tamaño equivocado? Rompe la quilla o la cuaderna con hacha o martillo: quedarán tablas y palos. Nada limita el largo y el ancho del barco, salvo el número de troncos.
 Acerca un cañón a una porta abierta: quedará sobre sus ruedas, con la boca hacia fuera. Un disparo pide 2 de pólvora y una piedra.
+No hay sitio en la balsa
+No hay botes a bordo ni con qué atar una balsa: hacen falta 5 troncos o 12 tablas y una cuerda en la bodega
+balsa
+No tenemos en qué navegar: hacen falta %d balsas o botes, hay %d. Acampamos y atamos balsas
+Te seguimos por el agua, balsas: %d
+%s: las balsas están listas, %d. Levanta el campamento y guíanos
+%s: balsa atada
+%s: desembarcamos y dejamos las balsas en la orilla. ¿Qué ordenas?
+Atamos balsas: %d, luego las dejaremos en el agua. En el barco: %s
+Hacer una balsa
+Tomar
+No se hace fuego abierto en cubierta: pon una cocina de a bordo
+Queda suelto, sin cuñas
+Balsa de haces: %d
+Desatar las balsas
+Atar las balsas
+Primero desmonta todo lo que hay en la balsa
+Toma un tronco o una tabla. «Construir» lo fija a sus vecinos, «Dejar» lo deja suelto
+Construir y apilar no es lo mismo. «Dejar» deja el tronco o la tabla suelto, sin cuñas: fila junto a fila y encima en los huecos. Los aldeanos recogen lo que tienen al lado.
+De un haz sale una balsa: pulsa «Hacer una balsa» en la orilla o en el agua. Caben un refugio, una cama, un hogar con asador, un mástil con vela y provisiones.
+Ata dos balsas juntas con una cuerda y tendrás una grande. Para sacar un haz a la orilla, arrástralo con una cuerda o usa un torno.
+Carga: %d de %d kg
+%s: en tu ausencia construyeron %d cosas nuevas. Habitantes ahora: %d
+Romper en piezas

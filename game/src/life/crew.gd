@@ -113,7 +113,7 @@ func next(q: Person) -> Array:
 		return []
 	if stage == "clear":
 		return _clearing()
-	if q.role == "smith" and Folk.tier(v) < Folk.reach() and G.rng.randf() < 0.6:
+	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6:
 		return _forging(q)
 	var given := _given()
 	if not given.is_empty():
@@ -129,13 +129,24 @@ func next(q: Person) -> Array:
 	return []
 
 
+const WORTH: Dictionary = {"log": 1.0, "log_clean": 1.0, "log_birch": 1.0, "beam": 0.6, "plank": 0.18, "plank_dark": 0.18, "block": 0.25, "stone": 0.1, "brick": 0.1, "adobe": 0.2, "bamboo": 0.4, "thatch": 0.2, "tiles": 0.1, "shingle": 0.1}
+
+
 ## Брёвна, доски и камень, что игрок оставил у деревни: жители подбирают их и пускают на новый дом сверх своих планов.
 func _given() -> Array:
+	# Сперва развалины: пока на участке хлам, новый дом не поставить.
+	for k: String in v.get("lost", {}):
+		var i := int(k)
+		if i < (v.plots as Array).size():
+			var at := G.vec(v.plots[i])
+			for b in _rubble(at, 7.5):
+				if not _taken.has(b.get_instance_id()):
+					return _haul(b, at, 7.5)
 	for n: Node in G.loose.get_children():
 		var b := n as LooseItem
 		if b == null or b.is_queued_for_deletion() or _taken.has(b.get_instance_id()) or b.linear_velocity.length() > 0.4:
 			continue
-		var worth: float = {"log": 1.0, "log_clean": 1.0, "log_birch": 1.0, "beam": 0.6, "plank": 0.18, "block": 0.25, "stone": 0.1, "adobe": 0.2, "bamboo": 0.4, "thatch": 0.2}.get(b.st.id, 0.0)
+		var worth := float(WORTH.get(b.st.id, 0.0))
 		if worth <= 0.0 or b.global_position.distance_to(v.fire) > 30.0:
 			continue
 		var id := b.get_instance_id()
@@ -410,31 +421,41 @@ func _after_crash() -> void:
 	v.flaw = false
 	v.skill = int(v.get("skill", 0)) + 1
 	v.stage = "clear"
-	for b in G.loose.get_children():
-		if b is LooseItem and b.global_position.distance_to(v.site) < 9.0:
-			b.set_meta("rubble", true)
 	if G.player.global_position.distance_to(v.site) < 60.0:
 		G.say(Lang.t("%s: крыша рухнула, балок пожалели. Разберут и сделают крепче") % v.name)
 
 
+## Обломки рухнувшего дома. Узнаём по месту и роду, а не по метке: вещь, что убиралась с глаз, метку теряет.
+func _rubble(at: Vector3, r: float) -> Array[LooseItem]:
+	var out: Array[LooseItem] = []
+	for c: Node in G.loose.get_children():
+		var b := c as LooseItem
+		if b and not b.is_queued_for_deletion() and G.flat(b.global_position - at).length() < r and (WORTH.has(b.st.id) or Items.get_def(b.st.id).has("fit") or Items.get_def(b.st.id).get("part", {}).has("size") and Items.get_def(b.st.id).c == "build"):
+			out.append(b)
+	return out
+
+
+## Унести обломок со всем, что лежит вплотную. Каждая ходка убирает его с места.
+func _haul(b: LooseItem, at: Vector3, r: float) -> Array:
+	var id := b.get_instance_id()
+	_taken[id] = true
+	return [{"go": b.global_position, "r": 3.2, "wait": 12.0, "do": "lift", "t": 0.7, "face": b.global_position, "carry": "", "undo": func() -> void: _taken.erase(id), "fn": func() -> void:
+			_taken.erase(id)
+			var c: Vector3 = b.global_position if is_instance_valid(b) else at
+			for o in _rubble(at, r):
+				if o == b or o.global_position.distance_to(c) < 1.8 and not _taken.has(o.get_instance_id()):
+					o.queue_free()
+					pile = minf(ROOM, pile + 0.8)},
+		{"go": store(), "r": 2.0, "do": "drop", "t": 0.5, "carry": raw(), "fn": func() -> void: pile = minf(ROOM, pile + 0.8)}]
+
+
 func _clearing() -> Array:
-	for b in G.loose.get_children():
-		if b is LooseItem and b.has_meta("rubble") and not _taken.has(b) and not b.is_queued_for_deletion():
-			_taken[b] = true
-			var kind := raw()
-			return [{"go": b.global_position, "r": 3.2, "wait": 12.0, "do": "lift", "t": 0.7, "face": b.global_position, "carry": "", "fn": func() -> void:
-				_taken.erase(b)
-				if is_instance_valid(b):
-					# Рядом лежащее забирает разом.
-					for o in G.loose.get_children():
-						if o is LooseItem and o != b and o.has_meta("rubble") and o.global_position.distance_to(b.global_position) < 1.6 and not _taken.has(o):
-							o.queue_free()
-							pile = minf(ROOM, pile + 0.8)
-					b.queue_free()},
-				{"go": store(), "r": 2.0, "do": "drop", "t": 0.5, "carry": kind, "fn": func() -> void: pile = minf(ROOM, pile + 1.6)}]
-	for b: Object in _taken.keys().filter(func(x: Variant) -> bool: return is_instance_valid(x) and x is Object):
-		if is_instance_valid(b) and (b as LooseItem).has_meta("rubble"):
-			return []  # последние обломки ещё несут
+	var left := _rubble(v.site, 9.0)
+	for b in left:
+		if not _taken.has(b.get_instance_id()):
+			return _haul(b, v.site, 9.0)
+	if not left.is_empty():
+		return []  # последние обломки ещё несут
 	v.stage = "build"
 	if (v.queue as Array).is_empty():
 		done()

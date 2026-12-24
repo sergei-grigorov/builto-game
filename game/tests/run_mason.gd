@@ -23,7 +23,7 @@ func run(tt: Node, seed_v: int) -> void:
 	P.acts.pose = Mason.EDGE
 	await t.aim(t.ground(o.x, o.z))
 	print("    ", t.names())
-	await t.do("Положить")
+	await t.do("Строить")
 	var a := _last()
 	t.ok(absf(a.xf.basis.z.normalized().y) > 0.98, "доска стоит на длинном ребре")
 	# Стена: смотрим на верхний край и просто жмём.
@@ -32,19 +32,19 @@ func run(tt: Node, seed_v: int) -> void:
 		await t.aim(_last().xf.origin + Vector3(0, 0.07, 0))
 		if i == 2:
 			await t.shot("m_wall1")
-		await t.do("Положить")
+		await t.do("Строить")
 	var top := _last()
 	t.ok(absf(top.xf.origin.y - a.xf.origin.y - 7 * 0.25) < 0.03, "семь досок встали ровными рядами: %.2f" % (top.xf.origin.y - a.xf.origin.y))
 	t.ok(Vector2(top.xf.origin.x - a.xf.origin.x, top.xf.origin.z - a.xf.origin.z).length() < 0.02, "стена не съехала вбок")
 	# В длину: смотрим у конца доски.
 	await t.aim(a.xf.origin + a.xf.basis.x.normalized() * 0.92)
-	await t.do("Положить")
+	await t.do("Строить")
 	var b := _last()
 	t.ok(absf((b.xf.origin - a.xf.origin).dot(a.xf.basis.x.normalized()) - 2.0) < 0.03, "доска продолжила стену в длину")
 	# Держим кнопку, глядя на нижнюю доску: ряды растут сами.
 	await t.aim(b.xf.origin + Vector3(0, 0.07, 0))
 	for i in 4:
-		await t.do("Положить")
+		await t.do("Строить")
 	t.ok(absf(_last().xf.origin.y - b.xf.origin.y - 1.0) < 0.03, "ряд за рядом без нового прицела: %.2f" % (_last().xf.origin.y - b.xf.origin.y))
 	await t.shot("m_wall2")
 	# Стойки и стропила: доски ложатся поперёк.
@@ -69,12 +69,12 @@ func run(tt: Node, seed_v: int) -> void:
 	await t.sec(0.8)
 	await t.aim(raft + down * 0.78 + up * 0.08)
 	print("    ", t.names())
-	await t.do("Положить")
+	await t.do("Строить")
 	var r := _last()
 	t.ok(G.build.parts.size() == n0 + 1 and absf(r.xf.basis.y.normalized().dot(up)) > 0.97 and absf(r.xf.basis.x.normalized().z) > 0.97, "доска легла поперёк стропил по скату")
 	for i in 6:
 		await t.aim(_last().xf.origin - down * 0.08 + up * 0.03)
-		await t.do("Положить")
+		await t.do("Строить")
 	t.ok(absf(_last().xf.origin.distance_to(r.xf.origin) - 1.5) < 0.05, "крыша набрана рядами: %.2f" % _last().xf.origin.distance_to(r.xf.origin))
 	await t.shot("m_roof")
 	# Борт: доски по шпангоутам.
@@ -88,11 +88,11 @@ func run(tt: Node, seed_v: int) -> void:
 	await t.sec(0.5)
 	await t.aim(h + Vector3(-0.1, 0.55, 0.31))
 	print("    ", t.names())
-	await t.do("Положить")
+	await t.do("Строить")
 	var s0 := _last()
 	for i in 5:
 		await t.aim(_last().xf.origin + _last().xf.basis.z.normalized() * 0.07 * signf(_last().xf.basis.z.y))
-		await t.do("Положить")
+		await t.do("Строить")
 	t.ok(_last().xf.origin.distance_to(s0.xf.origin) > 1.1, "борт обшит рядами: %.2f" % _last().xf.origin.distance_to(s0.xf.origin))
 	await t.shot("m_hull")
 

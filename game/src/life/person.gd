@@ -237,13 +237,14 @@ func _physics_process(dt: float) -> void:
 		_animate(dt, 0.0, d)
 		return
 	if sp > 0.0:
+		dir = _past_pens(dir)
 		var q := dir.normalized().rotated(Vector3.UP, _dodge)
 		_look_t -= dt
 		var c := global_position + Vector3(0, 0.6, 0)
 		for a: float in [] if _look_t > 0.0 else ([0.0, 0.6, 1.2, 1.9, -0.6, -1.2, -1.9] if _hand > 0.0 else [0.0, -0.6, -1.2, -1.9, 0.6, 1.2, 1.9]):
 			_look_t = 0.12
 			var w := dir.normalized().rotated(Vector3.UP, a)
-			if G.ray(c, c + w * 1.1, G.SOLID, [get_rid()]).is_empty():
+			if G.ray(c, c + w * 1.1, collision_mask, [get_rid()]).is_empty():
 				q = w
 				_dodge = a
 				# Обходит с одной стороны, а не мечется: сторона держится, пока путь прямо закрыт.
@@ -275,6 +276,33 @@ func _physics_process(dt: float) -> void:
 	else:
 		_stuck = maxf(0.0, _stuck - dt)
 	_animate(dt, was.distance_to(global_position) / dt, d)
+
+
+## Загон обходят стороной, а не тычутся в жерди. Кому надо внутрь или наружу, перелезает.
+func _past_pens(dir: Vector3) -> Vector3:
+	var done_: Array = village.get("done", [])
+	var climb := false
+	for i in mini(done_.size(), (village.get("plots", []) as Array).size()):
+		if done_[i] != "pen":
+			continue
+		var me := (global_position - G.vec(village.plots[i])) * Vector3(1, 0, 1)
+		var go := me + dir * Vector3(1, 0, 1)
+		if me.length() > 30.0:
+			continue
+		if me.length() < 2.9 or go.length() < 2.9 or collision_mask != G.SOLID and me.length() < 4.3:
+			climb = climb or me.length() < 4.4 and (go.distance_to(me) > 0.5 or collision_mask != G.SOLID)
+			continue
+		var way := go - me
+		var mid := me + way * clampf(-me.dot(way) / maxf(way.length_squared(), 0.01), 0.0, 1.0)
+		if mid.length() < 4.0 and me.dot(way) < 0.0:
+			var side := way.cross(Vector3.UP).normalized()
+			if side.dot(mid) < 0.0 or absf(side.dot(mid)) < 0.05 and seed_v % 2:
+				side = -side
+			dir = side * 4.7 - me
+	if climb and collision_mask == G.SOLID and is_on_floor():
+		velocity.y = 3.4
+	collision_mask = G.SOLID & ~G.LAYER_BUILD if climb else G.SOLID
+	return dir
 
 
 ## Пока идёт работа днём и в сухую погоду, поручение выполняется до конца.

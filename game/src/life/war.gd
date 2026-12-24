@@ -8,6 +8,8 @@ const RAID := 0.45  # суток между набегами
 var rel: Dictionary = {}  # "a|b" -> отношения от -100 до 100
 var wars: Array = []  # {a, b, next, since}
 var _tick := 3.0
+var when: Dictionary = {}  # "a|b" -> до какого дня прожиты отношения этой пары
+var quiet := false  # доживаем прошлое: вслух не говорим
 var raid: Dictionary = {}  # идущий набег: {a, b, men, foes, t, hold}
 
 
@@ -38,6 +40,7 @@ func tick(dt: float) -> void:
 	for i in near.size():
 		for j in range(i + 1, near.size()):
 			_life(near[i], near[j], 10.0 / Sky3D.DAY)
+			when[key(near[i], near[j])] = G.sky.time
 	for w: Dictionary in wars.duplicate():
 		if G.sky.time > float(w.next) and raid.is_empty():
 			w.next = G.sky.time + RAID * G.rng.randf_range(0.8, 1.6)
@@ -49,6 +52,81 @@ func tick(dt: float) -> void:
 				a = b
 				b = t
 			strike(a, b)
+
+
+## Деревня и её соседи без игрока: прошлое проживают разом, от последнего раза до сегодня. Полдня за шаг.
+func apart(v: Dictionary) -> void:
+	var near := G.folk.around(v.p, 2).filter(func(w: Dictionary) -> bool: return w.id != v.id and G.flat(w.p).distance_to(G.flat(v.p)) < 900.0)
+	for w: Dictionary in near.slice(0, 3):
+		_past(v, w)
+
+
+func _past(a: Dictionary, b: Dictionary) -> void:
+	var k := key(a, b)
+	# В первые дни мир тихий, у прежних сохранений прошлое считаем от последней встречи.
+	var t0 := maxf(3.0, float(when.get(k, minf(a.last, b.last) if a.born and b.born else 0.0)))
+	var gone := G.sky.time - t0
+	when[k] = G.sky.time
+	if gone < 0.5:
+		return
+	for e: Dictionary in [a, b]:
+		if not e.get("ready", false):
+			e.pop = maxi(int(e.pop), Ages.souls(e))
+	var had := at_war(a, b)
+	var lords := [a.get("lord", ""), b.get("lord", "")]
+	quiet = true
+	for i in mini(int(gone * 2.0), 120):
+		Ages.clock = t0 + gone * (i + 1.0) / int(gone * 2.0)
+		if a.get("lord", "") == b.id or b.get("lord", "") == a.id:
+			# Вассалы со временем уходят из-под чужой руки.
+			if G.rng.randf() < 0.03:
+				a.erase("lord")
+				b.erase("lord")
+			continue
+		if not at_war(a, b):
+			shift(a, b, G.rng.randi_range(-14, 10 if a.style == b.style else 14))
+			if value(a, b) < -55 and int(a.pop) > 3 and int(b.pop) > 3:
+				declare(a, b, Lang.t("делят лес") if a.style in ["wood", "tent"] else Lang.t("делят камень и глину"))
+		elif G.rng.randf() < 0.28:
+			var up := might(a) * G.rng.randf_range(0.7, 1.3) > might(b)
+			var from := a if up else b
+			var to := b if up else a
+			var win := might(from) * G.rng.randf_range(0.4, 1.15) > might(to)
+			_end(from, to, win, G.rng.randi() % 2, G.rng.randi() % 2)
+			if win or G.rng.randf() < 0.5:
+				to.scar = Ages.clock
+		elif G.rng.randf() < 0.08:
+			peace(a, b, -10)
+	quiet = false
+	Ages.clock = -1.0
+	for w: Dictionary in wars:
+		if w.a == a.id and w.b == b.id or w.a == b.id and w.b == a.id:
+			w.next = G.sky.time + RAID * G.rng.randf_range(0.2, 1.2)
+			if not had and (a.seen or b.seen):
+				G.say(Lang.t("%s и %s теперь враждуют: %s") % [a.name, b.name, w.why], "bad")
+	if a.seen or b.seen:
+		if a.get("lord", "") == b.id and lords[0] != b.id:
+			G.say(Lang.t("%s захватила %s") % [b.name, a.name], "bad")
+		elif b.get("lord", "") == a.id and lords[1] != a.id:
+			G.say(Lang.t("%s захватила %s") % [a.name, b.name], "bad")
+
+
+## Игрок вошёл в деревню, а у неё вражда с соседями: набег может быть в самом разгаре или вот-вот начнётся.
+func meet(v: Dictionary) -> void:
+	if not raid.is_empty() or int(v.pop) < 4:
+		return
+	for w: Dictionary in wars:
+		if w.a != v.id and w.b != v.id:
+			continue
+		var foe: Dictionary = G.folk.villages.get(w.b if w.a == v.id else w.a, {})
+		if foe.is_empty():
+			continue
+		if G.rng.randf() < 0.5:
+			w.next = G.sky.time + RAID * G.rng.randf_range(0.8, 1.6)
+			strike(foe, v)
+		else:
+			w.next = minf(float(w.next), G.sky.time + G.rng.randf_range(0.015, 0.08))
+		return
 
 
 ## Обычная жизнь двух соседей: торговля сближает, общий лес и камень ссорят.
@@ -74,7 +152,7 @@ func declare(a: Dictionary, b: Dictionary, why: String) -> void:
 		return
 	wars.append({"a": a.id, "b": b.id, "next": G.sky.time + RAID * 0.5, "since": G.sky.time, "why": why})
 	rel[key(a, b)] = -80
-	if a.seen or b.seen:
+	if (a.seen or b.seen) and not quiet:
 		G.say(Lang.t("%s и %s теперь враждуют: %s") % [a.name, b.name, why], "bad")
 
 
@@ -92,6 +170,8 @@ func strike(a: Dictionary, b: Dictionary) -> void:
 	if not G.folk._live.has(b.id):
 		var win := might(a) * G.rng.randf_range(0.6, 1.4) > might(b)
 		_end(a, b, win, 1 + G.rng.randi() % 2, 1 + G.rng.randi() % 3)
+		if win or G.rng.randf() < 0.4:
+			b.scar = Ages.now()
 		return
 	var dir := ((a.p as Vector3) - (b.p as Vector3)) * Vector3(1, 0, 1)
 	dir = dir.normalized()
@@ -163,7 +243,7 @@ func _raid(dt: float) -> void:
 func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> void:
 	a.pop = maxi(2, int(a.pop) - lost_a)
 	b.pop = maxi(2, int(b.pop) - lost_b)
-	var known: bool = a.seen or b.seen
+	var known: bool = (a.seen or b.seen) and not quiet
 	if win:
 		b.lord = a.id
 		for k: String in a.knows:
@@ -202,12 +282,13 @@ func touched(q: Person) -> void:
 
 
 func save() -> Dictionary:
-	return {"rel": rel, "wars": wars}
+	return {"rel": rel, "wars": wars, "when": when}
 
 
 func restore(d: Dictionary) -> void:
 	rel = d.get("rel", {})
 	wars = d.get("wars", [])
+	when = d.get("when", {})
 
 
 ## Воин: ищет ближнего врага, бьётся копьём, топором или стреляет.

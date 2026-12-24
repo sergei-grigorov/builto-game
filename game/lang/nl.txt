@@ -1307,7 +1307,7 @@ Eten
 %s: gemaakt voor de voorraad: %s
 \nLeeg, het kamp is vertrokken
 Pakken
-Erin leggen
+Neerleggen
 Het water is meer dan zeventig meter weg: een helling bouw je aan de oever
 %s: de helling is klaar, leg er de kiel op
 %d sloepen nodig, %d aanwezig. We slaan een kamp op en bouwen
@@ -2389,3 +2389,27 @@ Helling, %d m
 Kiel, %d m
 Verkeerde maat? Breek de kiel of het spant met bijl of hamer: er blijven planken en stokken over. Alleen het aantal stammen beperkt de lengte en breedte van een schip.
 Rol een kanon naar een open poort: het staat dan op zijn wielen, monding naar buiten. Eén schot kost 2 buskruit en een steen.
+Geen plaats op het vlot
+Geen sloepen aan boord en niets om een vlot van te binden: 5 stammen of 12 planken en een touw in het ruim nodig
+vlot
+Niets om op te varen: %d vlotten of sloepen nodig, er zijn er %d. We slaan een kamp op en binden vlotten
+We volgen je over het water, vlotten: %d
+%s: de vlotten zijn klaar, %d. Breek het kamp op en ga voor
+%s: vlot gebonden
+%s: geland, de vlotten liggen bij de oever. Wat nu?
+We binden vlotten: %d, later laten we ze op het water. Op het schip: %s
+Maak er een vlot van
+Pakken
+Geen open vuur aan dek: zet een kombuis neer
+Ligt los, zonder wiggen
+Vlot van %d bundels
+Vlotten losmaken
+Vlotten verbinden
+Haal eerst alles van het vlot
+Neem een stam of plank in de hand. “Bouwen” zet hem vast aan de buren, “Neerleggen” legt hem los neer
+Bouwen en stapelen is niet hetzelfde. “Neerleggen” legt een stam of plank los neer, zonder wiggen: rij naast rij, daarboven in de groeven. Dorpelingen pakken wat vlak bij hen ligt.
+Een bundel wordt een vlot: druk op “Maak er een vlot van” op de oever of gewoon op het water. Er passen een hut, een bed, een vuurplaats met spit, een mast met zeil en voorraad op.
+Bind twee vlotten naast elkaar met een touw tot één groot vlot. Een bundel trek je aan land met een touw achter je aan of met een lier.
+Lading: %d van %d kg
+%s: terwijl je weg was zijn er %d bouwsels bij gekomen. Inwoners nu: %d
+In stukken breken

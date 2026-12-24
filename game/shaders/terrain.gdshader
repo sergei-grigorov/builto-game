@@ -39,18 +39,19 @@ void fragment() {
 	float g = UV.x + nz.x * (melt ? 0.95 : 0.10);
 	float px = max(fwidth(g), 0.0001);
 	float grass = clamp((g - 0.5) / px + 0.5, 0.0, 1.0);
-	float snowy = season_b.x < 0.01 ? 0.0 : season_b.x * clamp((face.y + nz.x * 0.3 - 0.45) * 6.0, 0.0, 1.0);
+	float snowy = snow_lies(season_b.x, nz.y * 0.7 + near.w * 0.6 + min(face.y * 2.0 - 1.45 + nz.x * 0.4, 0.0) * 3.0, max(fwidth(nz.y) * 1.4, 0.03));
+	bool cap = UV.y < 1.01 && UV.y + UV2.x > 1.06; // снег на скале
+	vec3 white = snowy > 0.0 || melt || cap || UV2.x > 1.3 ? snow_look(ground, place.xz * TILE, lod, near.w, shade.w) : vec3(1.0);
 	vec3 c = vec3(0.0);
 	vec3 emit = vec3(0.0);
 	if (grass > 0.0) {
 		c = textureLod(ground, vec3(place.xz * TILE, 0.0), lod).rgb * turf * (1.0 + near.w * 0.45);
 		if (season_a.w > 0.01) c = mix(c, vec3(1.10, 0.88, 0.42) * dot(c, vec3(0.38, 0.55, 0.17)), season_a.w * 0.70);
-		if (season_b.x > 0.01) c = mix(c, vec3(0.94, 0.97, 1.0), snowy);
+		if (season_b.x > 0.01) c = mix(c, white, snowy);
 	}
 	if (grass < 1.0) {
 		// Что здесь вместо травы: чего больше среди остального.
 		float rest = max(1.0 - UV.x, 0.05) * 0.5;
-		bool cap = UV.y < 1.01 && UV.y + UV2.x > 1.06; // снег на скале
 		bool rock = cap ? UV.y + nz.x * 0.95 > 0.5 : UV.y + nz.y * 0.16 > rest;
 		bool sand = melt || cap || UV2.x + nz.y * 0.18 + 0.6 * step(0.05, UV2.x) * step(COLOR.a, 0.03) > rest;
 		bool heap = UV2.y + nz.y * 0.10 > rest;
@@ -68,7 +69,7 @@ void fragment() {
 			// Сама руда сидит кусками, а порода вокруг лишь чуть подкрашена ею.
 			tint = vein > 0.04 ? mix(vec3(1.0), pure, 0.16 * clamp(ore / max(fwidth(ore), 0.0001) + 0.5, 0.0, 1.0)) : tint;
 		} else if (sand && !rock) {
-			if (melt || cap || UV2.x > 1.3) q = mix(vec3(0.93, 0.96, 1.0), vec3(0.82, 0.88, 0.97), clamp((0.86 - q.g) * 4.0, 0.0, 1.0));
+			if (melt || cap || UV2.x > 1.3) q = white;
 		} else if (!rock) {
 			// Глубже - темнее: дно ямы уходит в тень.
 			q *= mix(vec3(1.0), vec3(0.56, 0.49, 0.62), clamp(COLOR.a * 1.5 - 0.12, 0.0, 1.0));
@@ -89,7 +90,7 @@ void fragment() {
 			float lip = clamp((g - 0.5 + hang) / px + 0.5, 0.0, 1.0);
 			q = mix(q, vec3(0.330, 0.435, 0.235) * mix(vec3(1.0), turf, 0.6), lip * step(0.01, hang));
 		}
-		if (season_b.x > 0.01) q = mix(q, vec3(0.93, 0.96, 1.0), snowy * clamp(UV2.x + UV.x + 0.1, 0.0, 1.0));
+		if (season_b.x > 0.01) q = mix(q, white, snowy * clamp(UV2.x + UV.x + 0.1, 0.0, 1.0));
 		if (UV.y > 1.5) emit = lin(q) * 0.9;
 		c = mix(q, c, grass);
 	}

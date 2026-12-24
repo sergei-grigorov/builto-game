@@ -2389,3 +2389,27 @@ Galangan, %d m
 Lunas, %d m
 Ukurannya salah? Pecahkan lunas atau gading dengan kapak atau palu: tersisa papan dan ranting. Panjang dan lebar kapal hanya dibatasi jumlah batang kayu.
 Dorong meriam ke lubang yang terbuka: ia berdiri di atas rodanya, moncong ke luar. Sekali tembak butuh 2 mesiu dan satu batu.
+Tidak ada tempat di rakit
+Tidak ada sekoci dan tidak ada bahan rakit: perlu 5 batang kayu atau 12 papan dan tali di palka
+rakit
+Tidak ada kendaraan air: perlu %d rakit atau sekoci, ada %d. Kami berkemah dan mengikat rakit
+Kami mengikutimu lewat air, rakit: %d
+%s: rakit siap, %d. Bongkar kemah dan pimpin kami
+%s: rakit sudah diikat
+%s: sudah mendarat, rakit ditinggal di tepi. Apa perintahmu?
+Mengikat rakit: %d, nanti ditinggal di air. Di kapal: %s
+Jadikan rakit
+Ambil
+Jangan nyalakan api terbuka di geladak: pasang dapur kapal
+Tergeletak bebas, tanpa baji
+Rakit dari ikatan: %d
+Lepas rakit
+Ikat rakit
+Bongkar dulu semua yang ada di rakit
+Pegang batang kayu atau papan. “Bangun” memasangnya ke tetangganya, “Taruh” meletakkannya bebas
+Membangun dan menumpuk itu berbeda. “Taruh” meletakkan batang atau papan bebas, tanpa baji: baris demi baris, di atasnya pada lekukan. Warga desa memungut yang tergeletak di dekat mereka.
+Ikatan kayu bisa jadi rakit: tekan “Jadikan rakit” di tepi atau langsung di air. Di atasnya muat gubuk, ranjang, tungku dengan pemanggang, tiang layar dan perbekalan.
+Ikat dua rakit bersebelahan dengan tali menjadi satu rakit besar. Tarik ikatan ke tepi dengan tali di belakangmu atau dengan kerekan.
+Muatan: %d dari %d kg
+%s: selama kamu pergi mereka membangun %d hal baru. Warga kini: %d
+Pecah jadi bagian

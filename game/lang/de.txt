@@ -1307,7 +1307,7 @@ Essen
 %s: auf Vorrat gemacht: %s
 \nLeer, das Lager ist weitergezogen
 Nehmen
-Hineinlegen
+Ablegen
 Das Wasser ist über siebzig Meter weg: Eine Helling baut man am Ufer
 %s: Die Helling ist fertig, leg den Kiel darauf
 %d Boote nötig, %d vorhanden. Wir schlagen ein Lager auf und bauen
@@ -2389,3 +2389,27 @@ Helling, %d m
 Kiel, %d m
 Falsche Größe? Zerschlage Kiel oder Spant mit Axt oder Hammer: Bretter und Stöcke bleiben übrig. Länge und Breite des Schiffs begrenzt nur die Zahl der Stämme.
 Rolle eine Kanone an eine offene Pforte: Sie steht dann auf Rädern, Mündung nach außen. Ein Schuss braucht 2 Schießpulver und einen Stein.
+Auf dem Floß ist kein Platz
+Keine Boote an Bord und nichts für ein Floß: 5 Stämme oder 12 Bretter und ein Seil im Laderaum nötig
+Floß
+Nichts zum Fahren: %d Flöße oder Boote nötig, %d vorhanden. Wir schlagen ein Lager auf und binden Flöße
+Wir folgen dir auf dem Wasser, Flöße: %d
+%s: Die Flöße sind fertig, %d. Brich das Lager ab und führ uns
+%s: Ein Floß ist gebunden
+%s: Wir sind gelandet, die Flöße liegen am Ufer. Was nun?
+Wir binden Flöße: %d, später lassen wir sie auf dem Wasser. Auf dem Schiff: %s
+Zum Floß machen
+Nehmen
+Kein offenes Feuer an Deck: Stell eine Kombüse auf
+Liegt lose, ohne Keile
+Floß aus %d Bündeln
+Flöße trennen
+Flöße verbinden
+Räum erst alles vom Floß ab
+Nimm einen Stamm oder ein Brett in die Hand. „Bauen“ befestigt es an den Nachbarn, „Ablegen“ legt es lose hin
+Bauen und Stapeln ist zweierlei. „Ablegen“ legt Stamm oder Brett lose hin, ohne Keile: Reihe an Reihe, oben in die Mulden. Dorfbewohner nehmen, was direkt bei ihnen liegt.
+Aus einem Bündel wird ein Floß: Drück „Zum Floß machen“ am Ufer oder direkt auf dem Wasser. Darauf passen Unterstand, Bett, Feuerstelle mit Spieß, Mast mit Segel und Vorräte.
+Binde zwei Flöße nebeneinander mit einem Seil zu einem großen. Ans Ufer ziehst du ein Bündel am Seil hinter dir her oder mit einer Winde.
+Ladung: %d von %d kg
+%s: Während du weg warst, kamen %d Bauten dazu. Einwohner jetzt: %d
+Zerlegen

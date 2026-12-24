@@ -90,14 +90,15 @@ void fragment() {
 			c = mix(c, vec3(1.0, 0.86, 0.55), gl * 0.75);
 		}
 		if (near_tile > 0.1 && shore < 2.2) {
-			// Берег: кремовая линия по самой кромке, за ней оливковая мель, дальше бирюза.
-			float beat = 0.10 * sin(t * 0.7 + (w.x - w.z) * 0.22) + (textureLod(noise_map, w.xz * 0.045 + 0.3, 3.2).r - 0.5) * 0.9;
-			float m = shore + beat * clamp((shore + 0.2) * 1.7, 0.0, 1.0);
+			// Берег: вода сходит на нет, у самой кромки рваное кружево пены, дальше оливковая мель и бирюза.
+			float n = textureLod(noise_map, w.xz * 0.045 + 0.3, 3.2).r - 0.5;
+			float m = shore + (0.06 * sin(t * 0.7 + (w.x - w.z) * 0.22) + n * 0.35) * clamp((shore + 0.2) * 1.7, 0.0, 1.0);
 			float dw = max(fwidth(m), 0.002);
-			float strip = clamp((1.05 - m) / (dw + 0.10), 0.0, 1.0) * (1.0 - sea.w);
-			float foam = clamp((0.20 - m) / dw + 0.5, 0.0, 1.0) * (1.0 - sea.w) * clamp((130.0 - dist) * 0.014, 0.0, 1.0);
+			float strip = clamp((1.05 - m) / (dw + 0.35), 0.0, 1.0) * (1.0 - sea.w);
+			float lace = clamp((textureLod(noise_map, w.xz * 0.31 + vec2(t * 0.012, -t * 0.009), 1.0).g - 0.44) * 9.0, 0.0, 1.0);
+			float foam = clamp((0.13 - abs(m - 0.10)) / (dw + 0.03), 0.0, 1.0) * lace * 0.75 * (1.0 - sea.w) * clamp((130.0 - dist) * 0.014, 0.0, 1.0);
 			c = mix(c, lin(mix(vec3(0.560, 0.680, 0.440), vec3(0.20, 0.30, 0.40), sea.z)), strip * 0.75);
-			al = mix(al, 0.72, strip);
+			al = mix(al, mix(0.30, 0.72, st(0.0, 0.8, m)), strip);
 			c = mix(c, lin(vec3(0.985, 0.960, 0.840)) * max(lamp.rgb, vec3(0.12)), foam);
 			al = max(al, foam);
 		}

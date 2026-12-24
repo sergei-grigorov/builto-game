@@ -22,12 +22,14 @@ var tilt := 0
 var free := false
 var pose := 0  # как повёрнута деталь, см. Mason
 var assist := true
+var laying := false  # «Положить» вместо «Строить»: что выбрали последним, то и остаётся
 var angler: Angler
 var _tick := 0.0
 var _down := ""
 var _wait := 0.0
 var _heap: Dictionary = {}
 var _heap_more: Array[Dictionary] = []
+var _late: Array[Dictionary] = []  # в самый конец списка: то, что не должно попасть под палец случайно
 var _ghost: MeshInstance3D
 var _ghost_mat: StandardMaterial3D
 var _plan: Dictionary = {}
@@ -168,6 +170,7 @@ func _tire(v: float) -> void:
 func _scan() -> void:
 	var p := G.player
 	_heap_more.clear()
+	_late.clear()
 	list.clear()
 	label = ""
 	bar = -1.0
@@ -187,6 +190,8 @@ func _scan() -> void:
 	var dir := p.look()
 	var skip: Array[RID] = [p.get_rid()]
 	hit = G.ray(from, from + dir * REACH, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
+	if not hit.is_empty() and hit.collider is Vehicle:
+		_flat_raft(hit.collider)
 	if angler.busy():
 		angler.options(self)
 		return
@@ -196,9 +201,10 @@ func _scan() -> void:
 		return
 	var def := Items.get_def(id)
 	var kind := hand_kind()
-	var slope := Camp.look(id, from, dir, REACH)
+	var on := hit.get("collider") as Vehicle
+	var slope := Camp.look(id, from, dir, REACH, on if on else p.deck)
 	if slope != Vector3.INF:
-		hit = {"position": slope, "normal": Vector3.UP, "collider": G.build._regions[Camp.aimed.rk].body, "shape": 0}
+		hit = {"position": slope, "normal": Vector3.UP, "collider": Camp.host if Camp.host else G.build._regions[Camp.aimed.rk].body, "shape": 0}
 		target = hit.collider
 		_o_place(h, def)
 		return
@@ -219,6 +225,8 @@ func _scan() -> void:
 		list.append(act(Lang.t("Читать"), "book", "", 0.0, func() -> void: G.hud.open("book", h)))
 	# Вода ближе, чем твёрдое?
 	var wet := _water_hit(from, dir)
+	if wet != Vector3.INF and not hit.is_empty() and hit.collider is Vehicle and wet.distance_to(hit.position) < 0.5:
+		wet = Vector3.INF  # волна захлестнула плот, но смотрят-то на него
 	if def.has("fit"):
 		_o_fit(def)
 	var it := {}
@@ -262,9 +270,27 @@ func _scan() -> void:
 			_o_ground(at, hit.normal)
 	if (def.has("part") or def.has("fire") or def.has("onfire")) and not hit.is_empty() and not (target is LooseItem or target is Creature or target is Person):
 		_o_place(h, def)
+	elif target is LooseItem and def.has("part") and can_lay(def) and Lay.long_(G.loose.size_of(h)) and Lay.long_((target as LooseItem).size()):
+		# С бревном в руках смотришь на лежащее бревно: значит, складываешь штабель.
+		_o_lay(h, def, false)
+	if not hit.is_empty() and hit.collider is Vehicle and not h.is_empty() and not laying and (hit.normal as Vector3).y > 0.6:
+		_o_load(h, def)
 	list.append_array(_heap_more)
 	_o_self(h, def)
 	_o_settle(id)
+	list.append_array(_late)
+
+
+## Верх связки считаем ровным полом: между круглыми брёвнами ничего не заваливается набок.
+func _flat_raft(v: Vehicle) -> void:
+	var q := v.piece_at(hit.shape)
+	var up := v.global_basis.y
+	if q == null or not q.data.has("raft") or (hit.normal as Vector3).dot(up) < 0.35:
+		return
+	var at := v.global_transform.affine_inverse() * (hit.position as Vector3)
+	at.y = q.data.get("top", 0.16)
+	hit.position = v.global_transform * at
+	hit.normal = up
 
 
 ## Пустой рукой на любую ровную поверхность рядом можно сесть или лечь.
@@ -312,6 +338,10 @@ func _o_rest() -> void:
 			var q: Build.Piece = G.build.parts.get(id)
 			if q and q.fix == "bed":
 				bed = q
+		if p.deck:
+			for q in p.deck.parts:
+				if q.fix == "bed" and (p.deck.global_transform * q.xf.origin).distance_to(p.global_position) < 1.2:
+					bed = p.deck._world(q)
 		G.game.sleep(bed)))
 	if p.bag.hand().get("id", "") != "" and Items.get_def(hand_id()).has("food"):
 		_o_self(p.bag.hand(), Items.get_def(hand_id()))
@@ -570,8 +600,8 @@ func _o_plant(it: Dictionary) -> void:
 				list.append(act(Lang.t("Рубить") if k == "axe" else Lang.t("Пилить"), hand_id(), "chop" if k == "axe" else "saw", 0.82 if k == "axe" else 0.9, func() -> void: _chop(it, float(t.power) * (1.0 if k == "axe" else 0.8)), true))
 			if G.flora.has_fruit(it):
 				list.append(act(Lang.t("Сорвать"), d.fruit, "take", 0.5, func() -> void: G.flora.take_fruit(it)))
-			if k in ["rock", "hammer", "pick"] and list.is_empty():
-				list.append(act(Lang.t("Бить"), hand_id(), "strike", 0.8, func() -> void: _chop(it, 0.22), true))
+			elif Scrap.FORCE.has(k):
+				list.append(act(Lang.t("Рубить") if k == "pick" else Lang.t("Бить"), hand_id(), "chop" if k == "pick" else "strike", 0.85, func() -> void: _chop(it, maxf(0.22, float(t.get("power", 0.6)) * Scrap.force(k, true)), Scrap.wear(k, true)), true))
 			if float(d.branch) > 0 and G.flora.gone.get("s" + str(it.id), -9) < G.sky.day() - 1:
 				list.append(act(Lang.t("Отломить ветку"), "stick", "take", 0.8, func() -> void:
 					G.flora.gone["s" + str(it.id)] = G.sky.day()
@@ -592,6 +622,10 @@ func _o_plant(it: Dictionary) -> void:
 		"rock":
 			if k == "pick" or k == "hammer":
 				list.append(act(Lang.t("Колоть"), hand_id(), "chop", 0.85, func() -> void: _split_rock(it, float(t.power) * (1.0 if k == "pick" else 0.45)), true))
+			elif k in ["axe", "hoe", "shovel"]:
+				list.append(act(Lang.t("Колоть"), hand_id(), "strike", 0.9, func() -> void:
+					p.bag.wear_hand()
+					_split_rock(it, float(t.power) * 0.5 * Scrap.force(k, false)), true))
 			elif k == "rock" or hand_id() in ["stone", "flint"]:
 				list.append(act(Lang.t("Отбить осколок"), "flint", "strike", 0.8, func() -> void:
 					G.snd.any("pick", 3, it.p, -6.0)
@@ -642,10 +676,10 @@ func _o_bough(it: Dictionary, d: Dictionary) -> void:
 		G.player.bag.gain({"id": "bough_fir" if fir else "bough", "n": 2}, it.p + Vector3(0, 1.2, 0)), true))
 
 
-func _chop(it: Dictionary, power: float) -> void:
+func _chop(it: Dictionary, power: float, wear := 1.0) -> void:
 	var p := G.player
 	_tire(1.6)
-	p.bag.wear_hand()
+	p.bag.wear_hand(wear)
 	var left := G.flora.chop(it, p.global_position, power)
 	var at: Vector3 = it.p + Vector3(0, 1.0, 0) + (p.global_position - it.p).normalized() * 0.3
 	G.snd.any("chop", 3, at, 0.0)
@@ -819,11 +853,20 @@ func _o_loose(b: LooseItem) -> void:
 		if b.notch.has("k"):
 			bar = 1.0 - b.notch.k
 		return
-	if st.id in ["keel", "rib"] and k in ["axe", "hammer"]:
+	if st.id in ["keel", "rib"] and Scrap.FORCE.has(k):
 		list.append(act(Lang.t("Разбить на доски"), hand_id(), "chop" if k == "axe" else "strike", 0.8, func() -> void:
-			if _work(b, 0.34 * float(hand_tool().power), "chop1" if k == "axe" else "nail", Color("e3b878")):
+			if _work(b, 0.34 * float(hand_tool().power) * maxf(0.6, Scrap.force(k, true)), "chop1" if k == "axe" else "nail", Color("e3b878")):
 				_scrap(b.st, b.global_transform)
 				b.queue_free(), true))
+	elif Scrap.FORCE.has(k):
+		var parts := Scrap.of(st)
+		var soft := Scrap.woody(st)
+		if not parts.is_empty():
+			list.append(act(Lang.t("Разбить на части"), hand_id(), "chop" if k == "axe" else "strike", 0.8, func() -> void:
+				p.bag.wear_hand(Scrap.wear(k, soft) - 1.0)
+				if _work(b, 0.5 * float(hand_tool().power) * Scrap.force(k, soft), "chop1" if soft else "pick1", Color("e3b878") if soft else Color("b0a79a")):
+					Scrap.spread(parts, b.global_transform, b.size())
+					b.queue_free(), true))
 	if st.id == "keel":
 		label += Lang.t(", %s м") % G.fmt(b.size().x)
 	elif st.id == "rib":
@@ -931,6 +974,13 @@ func _o_raft(b: LooseItem) -> void:
 			Rafting.board(b)
 			if G.player.bag.count("paddle") == 0:
 				G.say(Lang.t("Без весла только сидеть: сделай его или толкайся палкой"))))
+	# Обустраивать можно и на берегу, и с берега, пока связка болтается на воде: шалаш, очаг, мачта, припасы.
+	var fit := act(Lang.t("Сделать плотом"), "log", "put", 0.5, func() -> void: Rafting.board(b, false))
+	var d := Items.get_def(hand_id())
+	if hand_id() != "rope" and (d.has("part") or d.has("fire")):
+		list.push_front(fit)
+	else:
+		list.append(fit)
 	list.append(act(Lang.t("Развязать"), "@hand", "take", 0.8, func() -> void: Rafting.untie(b)))
 
 
@@ -1248,6 +1298,9 @@ func _new_fire(at: Vector3, kind: String) -> void:
 	var p := G.player
 	at.y = G.world.surface(at.x, at.z, at.y + 0.6) if hit.collider.collision_layer == G.LAYER_TERRAIN else at.y
 	var f := G.fires.make(at, kind, p.yaw)
+	f.made = p.bag.hand().get("of", "")
+	if hit.collider is Vehicle:
+		f.ride(hit.collider)
 	if kind == "pile":
 		f.add_fuel(hand_id())
 	p.bag.use_hand()
@@ -1472,9 +1525,25 @@ func _o_fire(f: Fire) -> void:
 	if f.lit:
 		list.append(act(Lang.t("Потушить"), "@drop", "", 0.0, f.put_out))
 	elif f.slots.is_empty():
+		var parts := Scrap.of({"id": f.kind, "n": 1} if f.made == "" else {"id": f.kind, "n": 1, "of": f.made}) if f.kind != "pile" and Scrap.FORCE.has(kind) else {}
+		if not parts.is_empty():
+			list.append(act(Lang.t("Разбить на части"), hand_id(), "strike", 0.8, func() -> void:
+				_tire(1.4)
+				b.wear_hand(Scrap.wear(kind, false))
+				G.snd.any("pick", 3, f.global_position)
+				Fx.burst(hit.get("position", f.global_position), Color("b0a79a"), 9, 2.0)
+				var left := 1.0 - float(f.get_meta("smash", 0.0)) - 0.36 * float(hand_tool().get("power", 0.6)) * Scrap.force(kind, false)
+				f.set_meta("smash", 1.0 - left)
+				bar = left
+				if left > 0.0:
+					return
+				if f.on != "":
+					b.gain({"id": f.on, "n": 1})
+				Scrap.spread(parts, f.global_transform.translated(Vector3(0, 0.3, 0)), Vector3.ONE)
+				G.fires.drop(f), true))
 		list.append(act(Lang.t("Разобрать"), "@hand", "take", 0.5, func() -> void:
 			if f.kind != "pile":
-				b.gain({"id": f.kind, "n": 1})
+				b.gain({"id": f.kind, "n": 1} if f.made == "" else {"id": f.kind, "n": 1, "of": f.made})
 			if f.on != "":
 				b.gain({"id": f.on, "n": 1})
 			if f.fuel > 60.0:
@@ -1549,8 +1618,22 @@ func _o_piece(q: Build.Piece) -> void:
 		Squad.box_options(self, q)
 		return
 	if q.fix == "lashed":
-		label = Lang.t("Привязано: %s, %d кг") % [Lang.low(Items.title(q.data.st.id)), int(Cargo.weight(q.data.st))]
-		list.append(act(Lang.t("Отвязать"), "rope", "take", 0.6, func() -> void: Cargo.untie(q)))
+		if int(q.data.get("ropes", 1)) > 0:
+			label = Lang.t("Привязано: %s, %d кг") % [Lang.low(Items.title(q.data.st.id)), int(Cargo.weight(q.data.st))]
+			list.append(act(Lang.t("Отвязать"), "rope", "take", 0.6, func() -> void: Cargo.untie(q)))
+		else:
+			var held: Dictionary = q.data.st
+			label = "%s%s" % [Items.title(held.id), " ×%d" % int(held.n) if int(held.get("n", 1)) > 1 else ""]
+			list.append(act(Lang.t("Взять"), "@hand", "take", 0.4, func() -> void:
+				if q.v == null or not q.v.parts.any(func(p: Build.Piece) -> bool: return is_same(p.data, q.data)):
+					return
+				if Cargo.is_cargo(held.id):
+					Cargo.untie(q)
+				elif not Lay.long_(G.loose.size_of(held)):
+					q.v.detach(q)
+					b.gain(held, q.xf.origin)
+				elif shoulder(held):
+					q.v.detach(q)))
 		if Cargo.is_cargo(q.data.st.id):
 			label += "\n" + Cargo.note(q.data.st)
 			Cargo.pack_acts(self, q.data.st, q.xf.origin, func() -> void: q.data.ver = int(q.data.get("ver", 0)) + 1)
@@ -1617,36 +1700,41 @@ func _o_piece(q: Build.Piece) -> void:
 				_tire(2.0)
 				G.build.swap(q, {"id": id})
 				G.snd.at("place_wood", at)))
-	if k in ["axe", "hammer"] and q.data.get("form", "") in ["keel", "rib"]:
-		list.append(act(Lang.t("Разбить на доски") if _sure(q) else Lang.t("Разбить на доски..."), id, "chop" if k == "axe" else "strike", 0.78, func() -> void: _smash(q, float(t.power)), true))
-	if k == "axe" and wood and not q.data.get("form", "") in ["keel", "rib"]:
+	if Scrap.FORCE.has(k) and q.data.get("form", "") in ["keel", "rib"]:
+		list.append(act(Lang.t("Разбить на доски") if _sure(q) else Lang.t("Разбить на доски..."), id, "chop" if k == "axe" else "strike", 0.78, func() -> void: _smash(q, float(t.power) * maxf(0.6, Scrap.force(k, true))), true))
+	var parts := Scrap.of(G.build.stack_of(q)) if Scrap.FORCE.has(k) and not q.data.get("form", "") in ["keel", "rib"] and not q.data.has("poly") and q.folk == 0 else {}
+	if not parts.is_empty():
+		(_late if k == "hammer" else list).append(act(Lang.t("Разбить на части"), id, "chop" if k == "axe" else "strike", 0.78, func() -> void: _smash(q, float(t.power) * 1.3 * Scrap.force(k, wood), Scrap.wear(k, wood)), true))
+	elif k in ["axe", "pick", "hoe", "shovel"] and wood and not q.data.get("form", "") in ["keel", "rib"]:
+		var hard := Scrap.force(k, true)
 		if plain and q.size.x > 0.3 and not q.data.has("poly"):
 			list.append(act(Lang.t("Прорубить"), id, "chop", 0.78, func() -> void:
 				_tire(1.3)
 				b.wear_hand()
 				G.snd.any("chop", 3, at)
 				Fx.burst(at, Color("e3b878"), 8, 2.2)
-				if G.build.chew(q, at, float(t.power) * 0.22):
+				b.wear_hand(Scrap.wear(k, true) - 1.0)
+				if G.build.chew(q, at, float(t.power) * 0.22 * hard):
 					G.hud.tips.did("cut"), true))
 		else:
 			list.append(act(Lang.t("Сломать"), id, "chop", 0.78, func() -> void:
 				b.wear_hand()
 				G.snd.any("chop", 3, at)
-				G.build.hit_piece(q, 26.0 * float(t.power)), true))
-	elif k == "saw" and wood and plain and not q.data.has("poly"):
+				G.build.hit_piece(q, 26.0 * float(t.power) * hard), true))
+	if k == "saw" and wood and plain and not q.data.has("poly"):
 		list.append(act(Lang.t("Пилить"), id, "saw", 0.8, func() -> void:
 			_tire(1.0)
 			b.wear_hand()
 			G.snd.at("saw", at, -3.0)
 			Fx.burst(at, Color("e3b878"), 6, 0.8, 0.03, 0.0, Vector3.DOWN)
 			G.build.chew(q, at, float(t.power) * 0.3, true), true))
-	elif k == "pick" and not wood:
+	elif k in ["pick", "axe", "hoe", "shovel"] and not wood:
 		list.append(act(Lang.t("Выбить"), id, "chop", 0.8, func() -> void:
 			_tire(1.4)
-			b.wear_hand()
+			b.wear_hand(Scrap.wear(k, false))
 			G.snd.any("pick", 3, at)
 			Fx.burst(at, Color("b0a79a"), 8, 2.0)
-			G.build.hit_piece(q, 34.0 * float(t.power), p.look() * 1.6), true))
+			G.build.hit_piece(q, 34.0 * float(t.power) * Scrap.force(k, false), p.look() * 1.6), true))
 	elif k == "hammer":
 		var key: bool = q.data.get("form", "") in ["keel", "rib"]
 		list.append(act(Lang.t("Точно разобрать?") if key and _sure(q) else Lang.t("Разобрать"), id, "strike", 0.7, func() -> void:
@@ -1782,12 +1870,12 @@ func _warn(q: Build.Piece) -> bool:
 
 
 ## Неподходящий киль или шпангоут разбивают прямо на месте: доски и палки ложатся рядом.
-func _smash(q: Build.Piece, power: float) -> void:
+func _smash(q: Build.Piece, power: float, wear := 1.0) -> void:
 	if not _sure(q) and _warn(q):
 		return
 	_ask.t = Time.get_ticks_msec() + 5000
 	_tire(1.4)
-	G.player.bag.wear_hand()
+	G.player.bag.wear_hand(wear)
 	var at: Vector3 = hit.get("position", q.xf.origin)
 	G.snd.any("chop", 3, at)
 	Fx.burst(at, Color("e3b878"), 10, 2.2)
@@ -1801,7 +1889,10 @@ func _smash(q: Build.Piece, power: float) -> void:
 	G.build.remove_piece(q)
 	if q.v == null:
 		Wall.check(q)
-	_scrap(st, xf)
+	if st.id in ["keel", "rib"]:
+		_scrap(st, xf)
+	else:
+		Scrap.spread(Scrap.of(st), xf, q.size)
 
 
 ## Что остаётся от киля или шпангоута: с каждого бревна четыре доски и три палки, разложенные по длине.
@@ -1990,6 +2081,9 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		if not target is Fire:
 			label += Lang.t(". Ставится на костёр или очаг")
 		return
+	if def.has("fire") and hit.collider is Vehicle and not (hit.collider as Vehicle).is_raft():
+		label = Lang.t("На палубе открытый огонь не разводят: поставь камбуз")
+		return
 	if def.has("fire"):
 		if Oven.built(def.fire) and n.y > 0.7 and not target is Fire:
 			list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
@@ -2001,6 +2095,9 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 					G.say(o.bad, "bad")
 					return
 				var f := G.fires.make((o.xf as Transform3D).origin, def.fire, (o.xf as Transform3D).basis.get_euler().y)
+				f.made = h.get("of", "")
+				if hit.get("collider") is Vehicle:
+					f.ride(hit.collider)
 				f.hole = o.hole
 				f.rebuild()
 				f._survey()
@@ -2015,6 +2112,10 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	if target is Fire and h.id in ["stick", "stone"]:
 		return
 	var raw_use: bool = h.id in ["stick", "stone"] and not list.is_empty()
+	var loose := can_lay(def)
+	if laying and loose:
+		_o_lay(h, def, raw_use)
+		return
 	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free, pose, assist)
 	if not _plan.has("yard") and def.part.get("ship", false):
 		if h.id != "rope":
@@ -2035,11 +2136,7 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	else:
 		var m: String = def.part.mesh + ("0" if def.part.has("vary") else "")
 		_show_ghost(m, xf, sz, _plan_bad == "")
-	var name := Lang.t("Положить")
-	if h.id in ["brick", "adobe", "block", "stone", "ice_block"]:
-		name = Lang.t("Положить ") + {"brick": Lang.t("кирпич"), "adobe": Lang.t("саман"), "block": Lang.t("блок"), "stone": Lang.t("камень"), "ice_block": Lang.t("лёд")}[h.id]
-	elif real:
-		name = Lang.t("Поставить")
+	var name := Lang.t("Строить") if not real else Lang.t("Поставить")
 	if _plan.has("data"):
 		name = {"skin": Lang.t("Обшить"), "inner": Lang.t("Обшить"), "deck": Lang.t("Настелить"), "trim": Lang.t("Прибить"), "port": Lang.t("Врезать люк"), "hang": Lang.t("Закинуть"), "bag": Lang.t("Заткнуть"), "ballast": Lang.t("Уложить"), "rudder": Lang.t("Навесить"), "balcony": Lang.t("Пристроить"), "cap": Lang.t("Прибить")}.get(_plan.data.get("form", ""), Lang.t("Поставить"))
 	var a := act(name, h.id, "put", 0.34, _place, true)
@@ -2047,6 +2144,8 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		list.append(a)
 	else:
 		list.push_front(a)
+	if loose:
+		list.append(act(Lang.t("Положить"), "@down", "", 0.0, func() -> void: laying = true))
 	if _plan.has("yard") and _plan.get("data", {}).get("form", "") in ["skin", "deck", "inner", "trim"] and _plan_bad == "":
 		var skin: bool = _plan.data.form != "deck"
 		if not (skin and int(_plan.data.side) == 0):
@@ -2094,6 +2193,61 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 			label += "\n" + (Lang.t("Клиньев: %d, уйдёт %d") % [have, pegs] if have >= pegs else Lang.t("Клиньев нет, уйдёт гвоздей: %d") % pegs if p.bag.have("nails") >= pegs else Lang.t("Нужны клинья: %d") % pegs)
 
 
+## Что можно класть свободно: сырьё и детали, но не мебель и не судовые части, у которых своё место.
+static func can_lay(def: Dictionary) -> bool:
+	return not def.part.get("real", false) and not def.get("shape", false) and not def.part.get("ship", false)
+
+
+## На плот и на палубу ставят что угодно - руду, глину, бочонок, инструмент: стопка из руки ложится кучкой и едет вместе с судном.
+func _o_load(h: Dictionary, def: Dictionary) -> void:
+	if def.has("part") and can_lay(def) or h.id == "boulder":
+		return
+	var v := hit.collider as Vehicle
+	var q := Lay.load_plan(h, hit, G.player.yaw, turn)
+	var a := act(Lang.t("Положить"), h.id, "put", 0.4, func() -> void:
+		var bag := G.player.bag
+		if bag.hand().get("id", "") != h.id or not is_instance_valid(v) or v.lost:
+			return
+		v.attach("lashed", q.xf, q.size, {"st": bag.hand().duplicate(true), "ropes": 0})
+		bag.slots[bag.sel] = {}
+		bag.touch()
+		_tire(0.3)
+		G.snd.at("place_stone" if Items.weight({"id": h.id, "n": 1}) > 1.5 else "place_wood2", (q.xf as Transform3D).origin, -4.0))
+	if def.has("tool") or def.has("part") or def.has("fire") or def.has("onfire") or h.id in ["rope", "paddle", "map", "book", "firewood", "coal", "charcoal"] or def.has("food") or list.size() > 0 and str(list[0].n) != Lang.t("Сесть") and not v.is_raft():
+		list.append(a)
+		return
+	_show_ghost("p_beam", q.xf, q.size, true)
+	list.push_front(a)
+	label = "%s%s" % [Items.title(h.id), " ×%d" % int(h.n) if int(h.get("n", 1)) > 1 else ""]
+
+
+## Положить свободно: призрак показывает место, вещь ляжет сама по себе и ни к чему не крепится.
+func _o_lay(h: Dictionary, def: Dictionary, raw_use: bool) -> void:
+	_plan = {}
+	var one := h.duplicate()
+	one.n = 1
+	var q := Lay.plan(one, hit, G.player.yaw, turn)
+	var on := hit.get("collider") as Vehicle
+	_show_ghost(str(def.part.mesh) + ("0" if def.part.has("vary") else ""), q.xf, q.size, true)
+	var a := act(Lang.t("Положить"), h.id, "put", 0.34, func() -> void:
+		var bag := G.player.bag
+		if bag.hand().get("id", "") != h.id:
+			return
+		Lay.put(one, q, on)
+		bag.use_hand()
+		_tire(0.2)
+		G.snd.at("place_wood" if def.part.stuff == "wood" else "place_wood2" if def.part.stuff in ["thatch", "cloth"] else "place_stone", (q.xf as Transform3D).origin, -3.0)
+		G.hud.tips.did("place"), true)
+	if raw_use:
+		list.append(a)
+	else:
+		list.push_front(a)
+	if not target is LooseItem:
+		list.append(act(Lang.t("Строить"), "hammer_stone", "", 0.0, func() -> void: laying = false))
+	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
+	label = Items.title(h.id) + "\n" + Lang.t("Ляжет свободно, без клиньев")
+
+
 func _show_ghost(m: String, xf: Transform3D, s: Vector3, ok: bool) -> void:
 	_ghost.mesh = G.mesh(m)
 	_ghost.global_transform = Transform3D(xf.basis.orthonormalized() * Basis.from_scale(s * 1.004), xf.origin)
@@ -2125,6 +2279,8 @@ func _place() -> void:
 			G.say(Lang.t("Нужны клинья: %d. Нож режет их из палки, по шесть") % pegs, "bad")
 			return
 		G.snd.at("nail", xf.origin, -4.0)
+	if h.has("of"):
+		data.of = h.of
 	if h.has("x") and d.part.get("fix", "") == "lamp":
 		data.left = clampf(float(h.x) / float(d.burn), 0.0, 1.0)
 	if d.part.get("fix", "") == "lamp":
@@ -2316,14 +2472,40 @@ func _o_vehicle(v: Vehicle) -> void:
 				_tire(0.8)
 				G.snd.any("splash", 3, G.player.global_position, -5.0), true))
 	if q and q.data.has("raft"):
-		label = Lang.t("Плот из связки: %d %s") % [v.parts.size(), G.plural(v.parts.size(), Lang.t("бревно"), Lang.t("бревна"), Lang.t("брёвен"))]
-		list.append(act(Lang.t("Снова связка"), "rope", "", 0.0, func() -> void: Rafting.loosen(v)))
+		var logs := v.parts.reduce(func(s: int, a: Build.Piece) -> int: return s + int(a.data.has("raft")), 0) as int
+		label = Lang.t("Плот из связки: %d %s") % [logs, G.plural(logs, Lang.t("бревно"), Lang.t("бревна"), Lang.t("брёвен"))]
+		if hand_id() in ["firewood", "coal", "charcoal"] and (hit.normal as Vector3).y > 0.6:
+			var spot: Vector3 = hit.position
+			list.push_front(act(Lang.t("Сложить костёр"), "f_fire", "put", 0.5, func() -> void: _new_fire(spot, "pile")))
+		var packs := Rafting.rects(v).size()
+		if packs > 1:
+			label = Lang.t("Плот из связок: %d") % packs
+		var kg := Rafting.burden(v)
+		label += "\n" + Lang.t("Груз: %d из %d кг") % [kg.x, kg.y]
+		if packs > 1:
+			_late.append(act(Lang.t("Развязать плоты"), "rope", "take", 0.8, func() -> void:
+				var n := Rafting.split(v)
+				G.player.bag.gain({"id": "rope", "n": (n - 1) * 2}, G.player.global_position)))
+		elif not v.laden():
+			_late.append(act(Lang.t("Снова связка"), "rope", "", 0.0, func() -> void: Rafting.loosen(v)))
+	if hand_id() == "rope" and v.is_raft():
+		var o := Rafting.mate(v)
+		if o:
+			list.push_front(act(Lang.t("Связать плоты"), "rope", "put", 1.2, func() -> void:
+				if not is_instance_valid(o) or not is_instance_valid(v) or o.lost or v.lost:
+					return
+				if G.player.bag.spend("rope", 2):
+					Rafting.join(v, o)
+					G.hud.tips.did("raft")
+				else:
+					G.say(Lang.t("Нужно верёвок: %d") % 2, "bad")))
 	if (hand_kind() == "paddle" or hand_id() == "stick" and q and q.data.has("raft")) and not v.lost:
 		list.push_front(act(Lang.t("Грести"), hand_id(), "paddle", 0.9, func() -> void: v.paddle(G.player.look()), true))
 	if not v._afloat and not v.hauling and v._wheels.is_empty() and not v.lost and not v.sunk and v.stowed == null and list.size() < 5 and (v._len < Vehicle.BOAT + 1.5 or v.near_slip()):
 		list.append(act(Lang.t("Столкнуть на воду"), "@hand", "put", 0.9, func() -> void: v.go_water(v.near_slip() != null)))
 	if v.still() and hand_id() == "rope":
-		list.append(act(Lang.t("Разобрать в постройку"), "rope", "", 0.0, v.dock))
+		if not v.is_raft():
+			list.append(act(Lang.t("Разобрать в постройку"), "rope", "", 0.0, v.dock))
 	if hand_id() == "rope" and v.near_slip():
 		list.push_front(act(Lang.t("Вытянуть на стапель"), "rope", "put", 1.2, v.haul_out))
 

@@ -1307,7 +1307,7 @@ Cibo
 %s: fatto di scorta: %s
 \nVuoto, il campo se n'è andato
 Prendi
-Metti
+Posa
 L'acqua è a più di settanta metri: lo scalo si fa sulla riva
 %s: lo scalo è pronto, posaci sopra la chiglia
 Servono %d scialuppe, ce ne sono %d. Montiamo il campo e costruiamo
@@ -2389,3 +2389,27 @@ Scalo, %d m
 Chiglia, %d m
 Misura sbagliata? Rompi la chiglia o l'ordinata con ascia o martello: restano assi e bastoni. Nulla limita lunghezza e larghezza della nave, tranne il numero di tronchi.
 Avvicina un cannone a un portello aperto: starà sulle ruote, con la bocca fuori. Un colpo richiede 2 polveri da sparo e una pietra.
+Non c'è posto sulla zattera
+Niente scialuppe a bordo e niente per legare una zattera: servono 5 tronchi o 12 assi e una corda nella stiva
+zattera
+Non abbiamo su cosa navigare: servono %d zattere o scialuppe, ce ne sono %d. Ci accampiamo e leghiamo zattere
+Ti seguiamo sull'acqua, zattere: %d
+%s: le zattere sono pronte, %d. Smonta il campo e guidaci
+%s: zattera legata
+%s: sbarcati, zattere lasciate a riva. Che ordini?
+Leghiamo zattere: %d, poi le lasceremo in acqua. Sulla nave: %s
+Fanne una zattera
+Prendi
+Niente fuoco aperto sul ponte: metti una cucina di bordo
+Resta libero, senza cunei
+Zattera di fasci: %d
+Slega le zattere
+Lega le zattere
+Prima smonta tutto ciò che sta sulla zattera
+Prendi in mano un tronco o un'asse. «Costruisci» lo fissa ai vicini, «Posa» lo lascia libero
+Costruire e accatastare sono cose diverse. «Posa» lascia il tronco o l'asse libero, senza cunei: fila accanto a fila, poi negli incavi. Gli abitanti raccolgono ciò che hanno accanto.
+Da un fascio nasce una zattera: premi «Fanne una zattera» a riva o sull'acqua. Ci stanno un riparo, un letto, un focolare con spiedo, un albero con vela e le provviste.
+Lega due zattere vicine con una corda e ne avrai una grande. Per tirare un fascio a riva usa una corda dietro di te o un argano.
+Carico: %d di %d kg
+%s: mentre eri via hanno costruito %d cose nuove. Abitanti ora: %d
+Fai a pezzi

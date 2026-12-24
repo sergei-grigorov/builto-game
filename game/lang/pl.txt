@@ -1307,7 +1307,7 @@ Jedzenie
 %s: zrobione na zapas: %s
 \nPusto, obóz odszedł
 Weź
-Włóż
+Połóż
 Do wody ponad siedemdziesiąt metrów: pochylnię stawia się przy brzegu
 %s: pochylnia gotowa, kładź na niej stępkę
 Potrzeba szalup: %d, jest %d. Rozbijamy obóz i budujemy
@@ -2389,3 +2389,27 @@ Pochylnia, %d m
 Stępka, %d m
 Zły rozmiar? Rozbij stępkę lub wręgę siekierą albo młotkiem: zostaną deski i patyki. Długości i szerokości statku nie ogranicza nic poza liczbą kłód.
 Podtocz armatę do otwartej furty: stanie na kołach, lufą na zewnątrz. Jeden strzał to 2 prochy i kamień.
+Na tratwie brakuje miejsca
+Na pokładzie nie ma szalup ani z czego związać tratwy: trzeba 5 pni albo 12 desek i liny w ładowni
+tratwa
+Nie ma na czym płynąć: trzeba tratw lub szalup %d, jest %d. Rozbijamy obóz i wiążemy tratwy
+Płyniemy za tobą, tratwy: %d
+%s: tratwy gotowe, %d. Zwiń obóz i prowadź
+%s: tratwa związana
+%s: wysiedliśmy, tratwy zostały przy brzegu. Co rozkażesz?
+Wiążemy tratwy: %d, potem zostawimy je na wodzie. Na statku: %s
+Zrób tratwę
+Weź
+Na pokładzie nie pali się otwartego ognia: postaw kambuz
+Leży luźno, bez klinów
+Tratwa z wiązek: %d
+Rozwiąż tratwy
+Zwiąż tratwy
+Najpierw rozbierz wszystko, co stoi na tratwie
+Weź pień lub deskę do ręki. „Buduj” mocuje element do sąsiadów, „Połóż” kładzie luźno
+Budowanie i układanie to co innego. „Połóż” kładzie pień lub deskę luźno, bez klinów: rząd przy rzędzie, a wyżej w zagłębienia. Mieszkańcy wsi zbierają to, co leży tuż obok nich.
+Z wiązki powstaje tratwa: naciśnij „Zrób tratwę” na brzegu albo wprost na wodzie. Zmieści się na niej szałas, posłanie, palenisko z rożnem, maszt z żaglem i zapasy.
+Zwiąż liną dwie tratwy obok siebie, a powstanie jedna duża. Wiązkę wyciągniesz na brzeg liną za sobą albo kołowrotem.
+Ładunek: %d z %d kg
+%s: gdy cię nie było, przybyło budowli: %d. Mieszkańców teraz: %d
+Rozbij na części

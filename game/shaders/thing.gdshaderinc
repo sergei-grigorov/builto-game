@@ -98,7 +98,10 @@ vec3 flame(float facing) {
 }
 
 vec3 snow_on(vec3 c, float amount) {
-	return amount < 0.01 ? c : mix(c, vec3(0.93, 0.96, 1.0), amount * clamp((tone.z - 0.30) * 12.0, 0.0, 1.0));
+	if (amount < 0.01) return c;
+	// Шапка не бледнеет, а съёживается к макушке; по нижнему краю - голубая тень.
+	float up = tone.z - 0.30 - (1.0 - amount) * 0.62;
+	return mix(c, mix(vec3(0.79, 0.86, 1.0), vec3(0.96, 0.98, 1.0), clamp((up - 0.13) * 14.0, 0.0, 1.0)), clamp(up * 14.0, 0.0, 1.0));
 }
 
 /// Общий конец vertex(): тона, туман и свет огней. Макрос, потому что varying в функции менять нельзя.

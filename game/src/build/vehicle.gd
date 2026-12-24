@@ -61,6 +61,7 @@ var _hurt_t := 0
 var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
 var _rudder: Build.Piece = null
 var _fin: MeshInstance3D
+var _tie: MeshInstance3D  # вязка плота
 var _keeled := false
 
 
@@ -132,6 +133,7 @@ static func from_pieces(use: Array[int], q: Build.Piece) -> Vehicle:
 	var yaw := q.xf.basis.get_euler().y if q and q.fix == "helm" else _long_yaw(use)
 	var base := Transform3D(Basis(Vector3.UP, yaw), c)
 	var inv := base.affine_inverse()
+	var hot := G.fires.standing(use)
 	var list: Array[Build.Piece] = []
 	# Реи и канаты уходят вместе с теми деталями, к которым привязаны.
 	var rids := {}
@@ -159,6 +161,8 @@ static func from_pieces(use: Array[int], q: Build.Piece) -> Vehicle:
 	v.global_transform = base
 	v.reset_physics_interpolation()
 	v._setup()
+	for f in hot:
+		f.ride(v)
 	return v
 
 
@@ -276,6 +280,43 @@ func piece_at(shape: int) -> Build.Piece:
 
 func _real(q: Build.Piece) -> Build.Piece:
 	return _owner.get(q.owner_id)
+
+
+## Плот из связки: на нём обживаются, как на земле.
+func is_raft() -> bool:
+	return parts.any(func(p: Build.Piece) -> bool: return p.data.has("raft"))
+
+
+## Есть ли под точкой (в осях судна) пол: бревно плота, настил, палуба. pad - насколько можно свеситься.
+func has_floor(p: Vector3, pad: float) -> bool:
+	return _floor(p, pad) > -900.0
+
+
+## Верх пола под точкой, а мимо него - верх самого высокого настила ниже точки.
+func floor_at(p: Vector3) -> float:
+	var y := _floor(p, 0.02)
+	return y if y > -900.0 else _floor(p, 99.0)
+
+
+func _floor(p: Vector3, pad: float) -> float:
+	var best := -999.0
+	for q in parts:
+		if q.fix != "" or q.data.has("camp") or q.item in ["trestle", "mast"] or Rig.soft(q) or absf(q.xf.basis.x.y) > 0.4:
+			continue
+		var top := q.xf.origin.y + (absf(q.xf.basis.y.y) * q.size.y + absf(q.xf.basis.z.y) * q.size.z) * 0.5
+		if top < best or top > p.y + 0.12:
+			continue
+		var o := q.xf.affine_inverse() * p
+		var w := q.size.z if absf(q.xf.basis.y.y) > 0.5 else q.size.y
+		var s := o.z if absf(q.xf.basis.y.y) > 0.5 else o.y
+		if absf(o.x) < q.size.x * 0.5 + pad and absf(s) < w * 0.5 + pad:
+			best = top
+	return best
+
+
+## Что стоит на связке, кроме самих брёвен.
+func laden() -> bool:
+	return parts.any(func(p: Build.Piece) -> bool: return not p.data.has("raft")) or not G.fires.aboard(self).is_empty()
 
 
 func hurt_piece(q: Build.Piece) -> void:
@@ -629,6 +670,8 @@ func dock() -> void:
 		var id := G.build.add(p.item, t * p.xf, p.size, p.data, true)
 		if p.data.get("form", "") == "keel":
 			keel = id
+	for f in G.fires.aboard(self):
+		f.ride(null)
 	if keel >= 0:
 		Yard.touch()
 		Fouling.ashore(G.build.parts[keel])
@@ -789,6 +832,15 @@ func _redraw() -> void:
 		tints[p.mesh].append(Paint.tint(p, p.mesh))
 	_hewn = Build.show_hewn(self, _hewn, hewn)
 	_forms = Shaped.show(self, _forms, forms)
+	if _tie:
+		_tie.queue_free()
+		_tie = null
+	if is_raft():
+		_tie = MeshInstance3D.new()
+		_tie.mesh = Rafting.ropes(self)
+		_tie.material_override = G.mat("solid")
+		Shade.cast(_tie, false)
+		add_child(_tie)
 	for m: String in _mm.keys():
 		_mm[m].queue_free()
 	_mm.clear()
