@@ -42,7 +42,7 @@ static func weight(st: Dictionary) -> float:
 	if st.is_empty():
 		return 0.0
 	var d: Dictionary = all[st.id]
-	var w: float = d.w
+	var w: float = st.get("kg", d.w)
 	if d.has("part") and st.has("l"):
 		w = w * float(st.l) / float(d.part.size.x)
 	w *= float(st.get("k", 1))
@@ -128,6 +128,9 @@ static func _raw() -> void:
 	_add("wax", "Воск", 0.3, "raw", {"fuel": 60})
 	_add("resin", "Смола", 0.3, "raw", {"fuel": 120})
 	_add("stone", "Камень", 6.0, "raw", {"part": {"stuff": "stone", "size": Vector3(0.42, 0.26, 0.32), "mesh": "p_stone", "vary": 3}, "tool": {"kind": "rock", "power": 0.4, "hard": 0.2, "dmg": 6.0}})
+	_add("lograft", "Связка брёвен", 60.0, "raw", {"st": 1, "m": "p_log1", "part": {"stuff": "wood", "size": Vector3(4.0, 0.32, 0.32), "mesh": "p_log1"}})
+	_add("carcass", "Туша", 20.0, "raw", {"st": 1, "m": "meat", "heat": [{"at": 150, "t": 80, "to": "roast"}]})
+	_add("roast", "Жареная туша", 14.0, "raw", {"st": 1, "m": "meat_cooked"})
 	_add("boulder", "Валун", 26.0, "raw", {"st": 1, "heavy": true})
 	_add("pebble", "Галька", 0.3, "raw", {"st": 50})
 	_add("flint", "Кремень", 0.4, "raw", {"spark": 0.5})

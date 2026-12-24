@@ -246,7 +246,7 @@ func _grow(v: Dictionary) -> void:
 		if v.get("crew") and not (v.queue as Array).is_empty():
 			(v.crew as Crew).begin(v.done[-1])
 		if not (v.queue as Array).is_empty() and _live.has(v.id):
-			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку", "sailboat": "парусник", "steamer": "пароход", "annex": "пристройку к дому", "rebuild": "новый дом на месте старого", "market": "рынок", "hall": "ратушу", "wall": "ограду вокруг города"}.get(v.done[-1], "что-то")])
+			G.say("%s: начали строить %s" % [v.name, {"house": "дом", "rich": "новый дом", "field": "огород", "well": "колодец", "pen": "загон", "smith": "кузницу", "craft": "мастерскую", "tower": "вышку", "pier": "пристань", "boat": "лодку", "sailboat": "парусник", "steamer": "пароход", "dinghy": "шлюпку", "sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "annex": "пристройку к дому", "rebuild": "новый дом на месте старого", "market": "рынок", "hall": "ратушу", "wall": "ограду вокруг города"}.get(v.done[-1], "что-то")])
 	if v.stock_day != G.sky.day():
 		_restock(v)
 	var fires := 0
@@ -348,7 +348,20 @@ func _next_kind(v: Dictionary) -> String:
 
 ## Флот растёт следом за игроком: он спустил судно - у соседей появляются лодки, поднял парус - парусники,
 ## завёл паровую машину - пароходы. Раньше него не умеет никто.
-const FLEET: Dictionary = {"boat": "ship", "sailboat": "sail", "steamer": "engine"}
+const FLEET: Dictionary = {"boat": "ship", "dinghy": "hull1", "sailboat": "sail", "sloop": "hull1", "steamer": "engine", "cutter": "hull2", "ketch": "hull2", "brig": "hull3"}
+
+
+## Игрок спустил судно: деревни теперь знают, какие бывают. Лодка, малое, среднее и большое судно - четыре ступени.
+func saw_ship(v: Vehicle) -> void:
+	era["ship"] = true
+	if v.parts.any(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "keel"):
+		era["hull1"] = true
+		if v._len > 9.0:
+			era["hull2"] = true
+		if v._len > 15.5:
+			era["hull3"] = true
+	if not v.rig.spars.is_empty():
+		era["sail"] = true
 
 
 func _fleet_next(v: Dictionary) -> String:
@@ -791,7 +804,10 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 	var d := Vector3(y[2], 0, y[3])
 	var o := Vector3(y[0], 0, y[1])
 	var side := d.cross(Vector3.UP)
-	var size: Vector2 = {"boat": Vector2(4.6, 1.6), "sailboat": Vector2(5.6, 1.9), "steamer": Vector2(6.4, 2.2)}[k]
+	var kind := k
+	var hull := Shipwright.PLANS.has(k)
+	var many: int = (v.done as Array).count("boat")
+	var size: Vector2 = Vector2(float(Shipwright.PLANS[k].l), Yard.rib_half(float(Shipwright.PLANS[k].k)) * 1.3) if hull else {"boat": [Vector2(4.6, 1.6), Vector2(3.8, 1.4), Vector2(5.4, 1.8)][many % 3], "sailboat": Vector2(5.6, 1.9), "steamer": Vector2(6.4, 2.2)}[k]
 	var at := func(p: Vector3) -> Vector3: return Vector3(p.x, G.world.height(p.x, p.z), p.z)
 	var list := []
 	if not v.get("rails", false):
@@ -804,15 +820,24 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 				var z := ax.cross(Vector3.UP).normalized()
 				list.append(["log_clean", Transform3D(Basis(ax, z.cross(ax), z), (a + b) * 0.5 + Vector3(0, 0.08, 0)), Vector3(3.9, 0.26, 0.26), {"nail": true}])
 	var top := -100.0
+	if size.x > 8.0:
+		o -= d * (size.x * 0.5 - 4.0)  # большому корпусу место выше по берегу
 	for i in range(-7, 8):
-		top = maxf(top, (at.call(o + d * i * 0.5) as Vector3).y)
+		top = maxf(top, (at.call(o + d * i * size.x / 15.0) as Vector3).y)
 	var base := Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), Vector3(o.x, top + 0.42, o.z))
 	for x: float in [-0.42 * size.y, 0.42 * size.y]:
 		for zz: float in [-0.31 * size.x, 0.30 * size.x]:
 			var p := base * Vector3(x, 0, zz)
 			var h := p.y - 0.03 - G.world.height(p.x, p.z) + 0.2
 			list.append(["log", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(p.x, p.y - 0.03 - h * 0.5, p.z)), Vector3(h, 0.24, 0.24), {"prop": 1}])
-	for e: Array in Blueprint.vessel(k, size.x, size.y):
+	if hull:
+		var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, Shaped.KEEL.x * 0.5 - 0.03, 0))
+		for p: Build.Piece in Shipwright.parts(kind):
+			var data: Dictionary = p.data.duplicate(true)
+			data.nail = true
+			data.hull = 1
+			list.append([p.item, base * turn * p.xf, p.size, data])
+	for e: Array in Blueprint.vessel(k, size.x, size.y) if not hull else []:
 		e[1] = base * (e[1] as Transform3D)
 		e[3].nail = true
 		e[3].hull = 1
@@ -829,7 +854,8 @@ func launch(v: Dictionary, seen: bool) -> void:
 	var c: Vector3 = v.site
 	var hull: Array[int] = []
 	var props: Array[int] = []
-	for id in G.build.structure.near(c + Vector3(0, 1.0, 0), 7.0):
+	var big := float(Shipwright.PLANS[v.done[-1]].l) if Shipwright.PLANS.has(v.done[-1]) else 0.0
+	for id in G.build.structure.near(c + Vector3(0, 1.0, 0), maxf(7.0, big * 0.6 + 4.0)):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.folk > 0 and p.data.has("prop"):
 			props.append(id)
@@ -861,16 +887,19 @@ func launch(v: Dictionary, seen: bool) -> void:
 	var s: Array = v.shore
 	var out := Vector3(cos(float(s[2])), 0, sin(float(s[2])))
 	# По обе стороны причала, каждое следующее дальше от берега.
-	var spot := Vector3(s[0], 0, s[1]) + out * (6.0 + ((n - 1) / 2) * 7.0) + Vector3(-out.z, 0, out.x) * (3.2 if n % 2 == 0 else -3.2)
+	var spot := Vector3(s[0], 0, s[1]) + out * (6.0 + ((n - 1) / 2) * 7.0) + Vector3(-out.z, 0, out.x) * (3.2 + big * 0.22 if n % 2 == 0 else -3.2 - big * 0.22) + out * big * 0.6
 	spot.y = G.world.water_level(s[0], s[1]) + 0.25
 	var d := Vector3(v.yard[2], 0, v.yard[3])
 	if seen:
 		ship.berth = spot
-		ship.slide((d + Vector3(0, -0.12, 0)).normalized())
+		if big > 0.0:
+			ship.go_water(true)
+		else:
+			ship.slide((d + Vector3(0, -0.12, 0)).normalized())
 		G.snd.any("creak", 3, ship.global_position, 4.0)
 		G.snd.at("crack", ship.global_position, 1.0)
 		if G.player.global_position.distance_to(c) < 70.0:
-			G.say("%s: %s на воду!" % [v.name, {"boat": "спускают лодку", "sailboat": "спускают парусник", "steamer": "спускают пароход"}.get(v.done[-1], "спускают судно")], "ok")
+			G.say("%s: %s на воду!" % [v.name, {"boat": "спускают лодку", "sailboat": "спускают парусник", "steamer": "спускают пароход", "dinghy": "спускают шлюпку", "sloop": "спускают шлюп", "cutter": "спускают тендер", "ketch": "спускают кеч", "brig": "спускают бриг"}.get(v.done[-1], "спускают судно")], "ok")
 	else:
 		ship.global_position = spot
 		ship.moored = true

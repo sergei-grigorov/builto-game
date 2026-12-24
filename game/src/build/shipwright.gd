@@ -4,7 +4,10 @@ class_name Shipwright
 ## masts - [место вдоль киля долей, высота, рей].
 
 const PLANS: Dictionary = {
-	"sloop": {"l": 7.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
+	"dinghy": {"l": 5.0, "k": 1.4, "bow": 0.0, "stern": 0.0, "decks": [0.42], "masts": []},
+	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.25, "stern": 0.3, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
+	"brig": {"l": 17.0, "k": 5.6, "bow": 0.8, "stern": 1.4, "decks": [1.6], "round": 1, "sprit": 5.0, "masts": [[0.22, 13.0, 2], [-0.16, 13.0, 2]], "cabin": true},
+	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
 	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.55, "stern": 0.9, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true, "sprit": 4.4},
 	"galleon": {"l": 24.0, "k": 9.0, "bow": 1.8, "stern": 3.4, "decks": [1.3, 3.4, 5.5], "round": 1, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.30, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
 }
@@ -19,7 +22,7 @@ static func parts(name: String, stage := 3) -> Array:
 	var L := float(c.l)
 	var s := Yard.Ship.new()
 	s.rid = Rig.fresh()
-	s.keel = _piece("keel", Transform3D.IDENTITY, Vector3(L, Shaped.KEEL.x, Shaped.KEEL.y), {"form": "keel", "rid": s.rid, "w": w, "h": h, "n": clampi(roundi(Shaped.arc(w, h, 2.7) / Yard.BELT), 3, 26)})
+	s.keel = _piece("keel", Transform3D.IDENTITY, Vector3(L, Shaped.KEEL.x, Shaped.KEEL.y), {"form": "keel", "rid": s.rid, "w": w, "h": h, "n": clampi(roundi(Shaped.arc(w, h, 4.0) / Yard.BELT), 3, 60)})
 	s.keel.data.rise = snappedf(float(Yard.design(s, L * 0.5, w, h).h), 0.01)
 	s.keel.data.prow = snappedf(float(s.keel.data.rise) + float(c.bow), 0.01)
 	s.keel.data.bow = int(c.get("round", 0))

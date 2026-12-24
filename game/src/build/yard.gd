@@ -42,6 +42,7 @@ const MODE_NAME: Dictionary = {
 const STEP := 0.35  # шаг балок по высоте
 static var mode: Dictionary = {"out": 0, "in": 0, "beam": 0}
 static var place := "out"
+static var snap := true  # ставить ровно: по центру, посередине между соседями, по шагу
 
 
 static func next_mode() -> void:
@@ -66,26 +67,26 @@ static func keel_len(n: float) -> float:
 
 
 static func rib_half(k: float) -> float:
-	return 0.5 + 0.30 * k
+	return 0.6 + 0.40 * k
 
 
 static func rib_tall(k: float) -> float:
-	return 0.5 + 0.36 * k
+	return 0.55 + 0.32 * k
 
 
 static func mast_len(n: float) -> float:
-	return minf(snappedf(4.0 + 2.4 * (n - 1.0), 0.5), 20.0)
+	return snappedf(4.0 + 2.4 * (n - 1.0), 0.5)
 
 
 static func mast_thick(l: float) -> float:
-	return clampf(0.17 + l * 0.016, 0.2, 0.46)
+	return clampf(0.17 + l * 0.016, 0.2, 0.7)
 
 
 static func default_data(st: Dictionary) -> Dictionary:
 	if st.id == "keel":
 		return {"form": "keel", "rise": clampf(float(st.get("l", 7.0)) * 0.15, 0.6, 2.6)}
 	var k := float(st.get("k", 2))
-	return {"form": "rib", "w": rib_half(k), "h": rib_tall(k), "m": 2.5, "top": [rib_tall(k), rib_tall(k)], "k": int(k)}
+	return {"form": "rib", "w": rib_half(k), "h": rib_tall(k), "m": 4.0, "top": [rib_tall(k), rib_tall(k)], "k": int(k)}
 
 
 static func size_of(st: Dictionary) -> Vector3:
@@ -165,7 +166,7 @@ static func _stations(s: Ship) -> void:
 	var far := [1e6, 1e6]
 	if s.keel.data.get("bow", 0) == 1:
 		# Округлый нос: перед штевнем обводы ещё полные.
-		s.stations.append({"x": L * 0.5 - clampf(L * 0.045, 0.35, 0.9), "w": float(s.keel.data.get("w", 1.0)) * 0.44, "h": rise * 0.985, "m": 1.9, "rake": RAKE * 0.75, "top": s.stations[-1].top})
+		s.stations.append({"x": L * 0.5 - clampf(L * 0.045, 0.35, 0.9), "w": float(s.keel.data.get("w", 1.0)) * 0.44, "h": rise * 0.985, "m": 2.3, "rake": RAKE * 0.75, "top": s.stations[-1].top})
 	s.stations.append({"x": L * 0.5, "w": 0.06, "h": rise, "m": 1.0, "rake": RAKE, "top": far})
 	if L < BIG:
 		s.stations.push_front({"x": -L * 0.5, "w": 0.06, "h": rise, "m": 1.0, "rake": -0.10, "top": far})
@@ -182,11 +183,11 @@ static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 	var big := L >= BIG
 	var a := absf(k)
 	var round: bool = s.keel.data.get("bow", 0) == 1
-	var f := pow(1.0 - pow(a, 3.8), 0.55) if k > 0.0 and round else pow(1.0 - pow(a, 2.4), 0.8) if k > 0.0 else 1.0 - 0.34 * a * a if big else pow(1.0 - pow(a, 2.8), 0.75)
+	var f := pow(1.0 - pow(a, 3.8), 0.55) if k > 0.0 and round else pow(1.0 - pow(a, 3.0), 0.62) if k > 0.0 else 1.0 - 0.22 * a * a if big else pow(1.0 - pow(a, 3.2), 0.6)
 	return {
 		"w": snappedf(maxf(w * f, 0.12), 0.01),
 		"h": snappedf(h * (1.0 + 0.10 * a * a + (0.10 * a * a * a if k > 0.0 else 0.06 * a * a)), 0.01),
-		"m": snappedf(lerpf(2.7, 2.1 if k > 0.0 and round else 1.25 if k > 0.0 or not big else 1.8, pow(a, 1.6)), 0.05),
+		"m": snappedf(lerpf(4.0, 2.7 if k > 0.0 and round else 1.7 if k > 0.0 or not big else 2.9, pow(a, 2.2)), 0.05),
 	}
 
 
@@ -247,8 +248,11 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 			place = "beam"
 			return _finish(_plan_beam(s, q, st, me), t, st)
 	place = "in" if inside else "out"
+	var now := mode_now()
+	if inside and t.data.get("form", "") in ["skin", "port"] and int(mode["in"]) == 0 and absf(n.y) < 0.75:
+		now = "inner"  # смотришь изнутри на обшитый борт - вторая обшивка, а не палуба
 	var out := {}
-	match mode_now():
+	match now:
 		"skin":
 			out = _plan_skin(s, q, n, me)
 		"deck":
@@ -648,7 +652,7 @@ static func _plan_keel(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: flo
 	var data := default_data(st)
 	data.legs = snappedf(y - low, 0.05)
 	var q := {"yard": true, "xf": Transform3D(b, Vector3(at.x, y + size.y * 0.5, at.z)), "size": size, "target": null, "data": data, "bad": "", "why": "Нос смотрит вправо. Киль %s м" % G.fmt(size.x)}
-	if top - low > 1.6:
+	if top - low > 1.6 + size.x * 0.03:
 		q.bad = "Слишком неровно: выровняй место под киль"
 	elif t and t.v:
 		q.bad = "Киль кладут на берегу"
@@ -659,11 +663,12 @@ static func _plan_keel(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: flo
 static func _plan_rib(st: Dictionary, hit: Dictionary, s: Ship) -> Dictionary:
 	var L := s.len()
 	var q := s.xf.affine_inverse() * (hit.position as Vector3)
-	var x := clampf(snappedf(q.x, 0.25), -L * 0.5 + 0.35, L * 0.5 - 0.35)
+	var x := clampf(snappedf(q.x, 0.05), -L * 0.5 + 0.35, L * 0.5 - 0.35)
 	if L >= BIG and x < -L * 0.5 + 0.8:
 		x = -L * 0.5 + 0.25
 	var bad := ""
-	var even := _even(s, q.x, L)
+	var k := float(st.get("k", 2))
+	var even := _even(s, q.x, L, rib_half(k)) if snap else {}
 	if not even.is_empty():
 		x = even.x
 	for p in s.ribs:
@@ -676,54 +681,90 @@ static func _plan_rib(st: Dictionary, hit: Dictionary, s: Ship) -> Dictionary:
 			bad = "Тесно: между шпангоутами нужно полметра"
 	if absf(x) > L * 0.5 - (clampf(L * 0.045, 0.35, 0.9) + 0.4 if s.keel.data.get("bow", 0) == 1 and x > 0.0 else 0.2):
 		bad = "Здесь киль кончается"
-	var k := float(st.get("k", 2))
 	var w := float(s.keel.data.get("w", rib_half(k)))
 	var h := float(s.keel.data.get("h", rib_tall(k)))
 	if s.ribs.is_empty():
-		w = minf(rib_half(k), L * 0.24)
+		w = rib_half(k)
 		h = rib_tall(k)
-	var d := design(s, x, w, h)
-	var top := maxf(0.4, float(d.h) + rib_tall(k) - h)
+	# Размер решают брёвна: из большего числа шпангоут и шире, и выше соседей, но к носу и корме всё равно сужается.
+	var d := design(s, x, w * rib_half(k) / rib_half(maxf(0.3, (h - 0.55) / 0.32)), rib_tall(k))
+	var top := maxf(0.4, float(d.h))
 	var data := {"form": "rib", "keel": s.rid, "x": x, "w": d.w, "h": d.h, "m": d.m, "top": [top, top], "k": int(k)}
 	if s.ribs.is_empty():
 		data.base = [w, h]
 	var tall := maxf(top, 0.3)
-	var why := "Первый шпангоут задаёт обводы: ширина %s, борт %s м" % [G.fmt(w * 2.0), G.fmt(h)] if s.ribs.is_empty() else "Выше соседей: будет надстройка" if top > float(d.h) + 0.3 else "По обводам судна" + str(even.get("why", ""))
+	var why := "Первый шпангоут задаёт обводы: ширина %s, борт %s м" % [G.fmt(w * 2.0), G.fmt(h)] if s.ribs.is_empty() else ("Больше первого: шире и выше" if rib_tall(k) > h + 0.1 else "Меньше первого: уже и ниже" if rib_tall(k) < h - 0.1 else "По обводам судна") + str(even.get("why", ""))
 	var out := {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + tall * 0.5, 0)), "size": Vector3(Shaped.RIB.x, tall, float(d.w) * 2.0), "target": s.keel if s.host == null else _copy(s, s.keel), "data": data, "bad": bad, "why": why}
 	_dress(out, st.id)
 	return out
 
 
-## Ровный шаг: между двумя шпангоутами - посередине или на трети, за крайним - тем же шагом, что у соседей.
-static func _even(s: Ship, x: float, L: float) -> Dictionary:
+## Шаг шпангоутов под это судно: чем длиннее киль и шире корпус, тем он больше. Половина киля делится на 2, 4, 8 - поэтому
+## шпангоуты, поставленные сначала по центру, потом посередине и снова посередине, сами попадают в этот шаг.
+static func step(L: float, w: float) -> float:
+	var half := L * 0.5 - 0.3
+	var want := clampf(0.70 + L * 0.02 + w * 0.10, 0.8, 2.4)
+	var g := half / pow(2.0, maxf(0.0, roundf(log(half / want) / log(2.0))))
+	return g if g < 2.3 else g * 0.5
+
+
+## Ровные места: центр киля, середина между соседями или между носом и шпангоутом, места по шагу, тот же шаг дальше.
+static func _even(s: Ship, x: float, L: float, w := 1.0) -> Dictionary:
 	var xs: Array[float] = []
 	for p in s.ribs:
 		xs.append(float(p.data.x))
 	xs.sort()
-	if xs.size() < 2:
-		return {}
-	var best := {}
-	var bd := 1e9
-	var put := func(at: float, why: String) -> void:
-		if absf(at - x) < bd and absf(at) < L * 0.5 - 0.2:
-			bd = absf(at - x)
-			best = {"x": snappedf(at, 0.01), "why": why}
-	for i in xs.size() - 1:
-		if x < xs[i] or x > xs[i + 1]:
+	if not s.ribs.is_empty():
+		w = float(s.keel.data.get("w", w))
+	var best := {"x": x, "why": ""}
+	var bd := [1e9]
+	var put := func(at: float, why: String, bonus: float) -> void:
+		if absf(at) > L * 0.5 - 0.29:
+			return
+		for o in xs:
+			if absf(o - at) < GAP - 0.01:
+				return
+		if absf(at - x) - bonus < float(bd[0]):
+			bd[0] = absf(at - x) - bonus
+			best.x = snappedf(at, 0.01)
+			best.why = why
+	var g := step(L, w)
+	var n := roundi((L * 0.5 - 0.3) / g)
+	for i in range(-n, n + 1):
+		put.call(i * g, ". По шагу %s м, место %d из %d" % [G.fmt(g), i + n + 1, n * 2 + 1], 0.0)
+	put.call(0.0, ". Ровно по центру киля", 0.12)
+	var e: Array[float] = [-L * 0.5]
+	e.append_array(xs)
+	e.append(L * 0.5)
+	for i in e.size() - 1:
+		var d := e[i + 1] - e[i]
+		if xs.is_empty() or d < GAP * 2.0:
 			continue
-		var g := xs[i + 1] - xs[i]
-		if g >= GAP * 2.0:
-			put.call(xs[i] + g * 0.5, ". Ровно посередине, шаг %s м" % G.fmt(g * 0.5))
-		if g >= GAP * 3.0:
-			for k in 2:
-				put.call(xs[i] + g * (k + 1) / 3.0, ". Треть промежутка, шаг %s м" % G.fmt(g / 3.0))
-	if x > xs[-1] or x < xs[0]:
-		var g := xs[-1] - xs[-2] if x > xs[-1] else xs[1] - xs[0]
-		var from := xs[-1] if x > xs[-1] else xs[0]
-		var d := 1.0 if x > xs[-1] else -1.0
-		if absf(from + d * g - x) < g * 0.6:
-			put.call(from + d * g, ". Тот же шаг, %s м" % G.fmt(g))
+		put.call((e[i] + e[i + 1]) * 0.5, ". Посередине между %s, по %s м" % ["кормой и шпангоутом" if i == 0 else "шпангоутом и носом" if i == e.size() - 2 else "соседями", G.fmt(d * 0.5)], 0.12)
+	if xs.size() > 1:
+		put.call(xs[-1] * 2.0 - xs[-2], ". Тот же шаг, %s м" % G.fmt(xs[-1] - xs[-2]), 0.06)
+		put.call(xs[0] * 2.0 - xs[1], ". Тот же шаг, %s м" % G.fmt(xs[1] - xs[0]), 0.06)
 	return best
+
+
+## Вещь на палубе - штурвал, пушка, люк - встаёт по оси судна и посередине между шпангоутами, если поставить почти туда.
+static func center(s: Ship, xf: Transform3D) -> Dictionary:
+	var q := s.xf.affine_inverse() * xf
+	var why := ""
+	if absf(q.origin.z) < 0.45:
+		q.origin.z = 0.0
+		why = "По оси судна"
+	var xs: Array[float] = [0.0]
+	for i in s.stations.size():
+		xs.append(float(s.stations[i].x))
+		if i:
+			xs.append((float(s.stations[i].x) + float(s.stations[i - 1].x)) * 0.5)
+	for x in xs:
+		if absf(q.origin.x - x) < 0.24:
+			q.origin.x = x
+			why += (", " if why != "" else "") + ("посередине киля" if x == 0.0 else "ровно по шпангоутам")
+			break
+	return {"xf": s.xf * q, "why": why}
 
 
 static func _copy(s: Ship, p: Build.Piece) -> Build.Piece:
@@ -750,6 +791,22 @@ static func _plan_mast(st: Dictionary, hit: Dictionary, t: Build.Piece, s: Ship,
 	if q.x > L * 0.44 and not s.ribs.is_empty():
 		return Fittings.plan_sprit(s, size)
 	var x := clampf(q.x, -L * 0.42, L * 0.42)
+	var mid := ""
+	if snap:
+		var bd := 0.5
+		for i in s.stations.size():
+			var at := float(s.stations[i].x) + (0.32 if q.x > float(s.stations[i].x) else -0.32)
+			var w := ""
+			if i:
+				at = (float(s.stations[i].x) + float(s.stations[i - 1].x)) * 0.5
+				w = ". Посередине между шпангоутами"
+			if i and absf(at - q.x) < bd:
+				bd = absf(at - q.x)
+				x = at
+				mid = w
+		if absf(q.x) < 0.45 and not s.ribs.any(func(p: Build.Piece) -> bool: return absf(float(p.data.x)) < 0.32):
+			x = 0.0
+			mid = ". Ровно по центру киля"
 	for p in s.ribs:
 		if absf(float(p.data.x) - x) < 0.32:
 			x = float(p.data.x) + (0.32 if q.x >= float(p.data.x) else -0.32)
@@ -765,6 +822,7 @@ static func _plan_mast(st: Dictionary, hit: Dictionary, t: Build.Piece, s: Ship,
 		why = "На палубу: держится слабо, в шторм может упасть. Поворот - поставить на киль"
 	elif size.x < q.y + 1.5:
 		bad = "Мачта коротка: не выйдет над палубой"
+	why += mid
 	return {"yard": true, "xf": s.xf * Transform3D(up, Vector3(x, y + size.x * 0.5, 0)), "size": size, "target": _copy(s, s.keel) if s.host else s.keel, "data": {"keel": s.rid, "x": snappedf(x, 0.01), "step": "deck" if on_deck else "keel"}, "bad": bad, "why": why}
 
 
@@ -1164,7 +1222,7 @@ static func placed(item: String, data: Dictionary, t: Build.Piece) -> void:
 	var d: Dictionary = s.keel.data.duplicate(true)
 	d.w = w
 	d.h = h
-	d.n = clampi(roundi(Shaped.arc(w, h, 2.7) / BELT), 3, 26)
+	d.n = clampi(roundi(Shaped.arc(w, h, 4.0) / BELT), 3, 60)
 	d.rise = snappedf(float(design(s, s.len() * 0.5, w, h).h), 0.01)
 	replace(s.keel, s.host, d)
 	touch()

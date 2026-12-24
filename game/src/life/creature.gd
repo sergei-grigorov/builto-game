@@ -615,9 +615,38 @@ func _breed() -> void:
 			return
 
 
+## Тело зверя без жизни: на плече, на вертеле. Длина и высота - из G.meta.
+static func prop(k: String, bare: bool) -> Node3D:
+	var n := Node3D.new()
+	var sk := Limbs.new()
+	n.add_child(sk)
+	sk.setup("a_" + k, G.meta.beast, G.meta.beast_parent, "solid:skin")
+	for q in LEGS:
+		sk.pose(q + "1", Vector3(0.9 if q[0] == "f" else -0.9, 0, 0), 1.0)
+		sk.pose(q + "2", Vector3(-0.5 if q[0] == "f" else 0.4, 0, 0), 1.0)
+	sk.pose("neck", Vector3(-0.35, 0, 0), 1.0)
+	if bare:
+		sk.mi.set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+	return n
+
+
+## Сколько весит туша на плече.
+func kilos() -> float:
+	return snappedf(clampf(float(meat_left) * 3.2 + (0.0 if skinned else float(d.get("hide", 0)) * 2.0) + float(d.get("bone", 0)) * 1.2, 1.5, 62.0) * lerpf(0.4, 1.0, grown), 0.1)
+
+
+func shoulder() -> void:
+	var a := G.player.acts
+	if a.shoulder({"id": "carcass", "n": 1, "kind": kind, "bare": skinned, "meat": meat_left, "kg": kilos(), "grown": grown, "age": snappedf(_t, 1.0)}):
+		G.fauna.list.erase(self)
+		queue_free()
+
+
 func _carcass(a: Acts) -> void:
 	var b := G.player.bag
 	a.label = "Туша: " + str(d.n).to_lower()
+	if meat_left > 0 and _rot > 0.8:
+		a.list.append(Acts.act("Взвалить", "carcass", "take", 0.6, shoulder))
 	var knife := a.hand_kind() in ["knife", "axe"] or a.hand_id() == "flint"
 	var have := knife or not b.tool_of("knife").is_empty()
 	if not have:

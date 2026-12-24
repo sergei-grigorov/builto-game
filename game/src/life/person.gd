@@ -188,6 +188,10 @@ func _physics_process(dt: float) -> void:
 		state = "walk"
 	elif not _steps.is_empty() and _crew_ok():
 		dir = _follow(dt)
+		if dir == Vector3.INF:
+			rotation.y = _yaw
+			_animate(dt, 0.0, d)
+			return
 		sp = (1.25 if _load.visible else 1.6) if dir != Vector3.ZERO else 0.0
 	else:
 		_plan()
@@ -295,6 +299,15 @@ func _drop_steps() -> void:
 ## Один шаг: дойти, поработать, закончить. Возвращает, куда идти.
 func _follow(dt: float) -> Vector3:
 	var s: Dictionary = _steps[0]
+	if s.has("ride"):
+		_carry("")
+		state = "idle"
+		_left = 1.0
+		if (s.ride as Callable).call(self, dt):
+			_steps.pop_front()
+			_on = false
+			_left = 0.0
+		return Vector3.INF
 	if not _on:
 		_carry(s.get("carry", ""))
 		state = "walk"
@@ -510,7 +523,8 @@ func _go(p: Vector3) -> void:
 func _arrive() -> void:
 	var h := G.sky.hour()
 	var at_job := _goal.distance_to(job) < 5.0 or role == "builder"
-	state = "work" if at_job and h > 5.8 and h < 18.6 and role != "trader" else "idle"
+	# С топором и молотком просто так не машут: рубят дерево и бьют по стройке шаги артели.
+	state = "work" if at_job and h > 5.8 and h < 18.6 and not role in ["trader", "hunter", "builder"] else "idle"
 	_t = G.rng.randf_range(7.0, 16.0)
 
 

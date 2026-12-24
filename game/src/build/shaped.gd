@@ -24,7 +24,8 @@ static func of(data: Dictionary) -> bool:
 # --- обводы
 
 
-## Обвод шпангоута: CUTS + 1 точка (к борту, вверх) через равные куски дуги. m = 1 - клин, 3 - почти короб.
+## Обвод шпангоута: CUTS + 1 точка (к борту, вверх) через равные куски дуги. m = 1 - клин, 2 - дуга, 4 - плоское днище с
+## небольшим подъёмом, крутая скула и почти прямой борт с лёгким развалом наружу.
 static func curve(w: float, h: float, m: float) -> PackedVector2Array:
 	var key := Vector3(w, h, m)
 	if _curves.has(key):
@@ -33,7 +34,11 @@ static func curve(w: float, h: float, m: float) -> PackedVector2Array:
 	var len := PackedFloat32Array([0.0])
 	for i in 97:
 		var a := i / 96.0 * PI * 0.5
-		fine.append(Vector2(w * pow(sin(a), 2.0 / m), h * (1.0 - pow(maxf(cos(a), 0.0), 2.0 / m))))
+		var u := pow(sin(a), 2.0 / m)
+		var t := 1.0 - pow(maxf(cos(a), 0.0), 2.0 / m)
+		var full := clampf((m - 1.6) / 2.0, 0.0, 1.0)
+		t += 0.13 * full * u * (1.0 - t)  # килеватость: днище поднимается от киля к скуле
+		fine.append(Vector2(w * u * (1.0 - 0.07 * full * (1.0 - t)), h * t))
 		if i > 0:
 			len.append(len[-1] + fine[i].distance_to(fine[i - 1]))
 	var out := PackedVector2Array()

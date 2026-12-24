@@ -109,7 +109,7 @@ static func setup() -> void:
 	_r("lamp", 1, {"bowl": 1, "fat": 1, "thread": 1}, "workbench", 2.0)
 	_r("mortar", 4, {"lime": 1, "sand": 2}, "workbench", 2.0)
 	_r("helm", 1, {"plank": 4, "beam": 1, "nails": 6}, "workbench", 6.0)
-	_r("helm", 1, {"plank": 4, "beam": 1, "wedge": 10}, "workbench", 7.0)
+	_r("helm", 1, {"plank": 4, "beam": 1, "wedge": 10}, "", 7.0, {"tool": "knife"})
 	_r("wheel", 1, {"plank": 4, "wedge": 4}, "workbench", 5.0)
 	_r("sailcloth", 2, {"cloth": 3, "rope": 1}, "workbench", 3.0)
 	_r("yard", 1, {"log": 1, "rope": 1}, "workbench", 4.0, {"tool": "axe"})

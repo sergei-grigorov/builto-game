@@ -156,8 +156,14 @@ func _draw_slots() -> void:
 	for m in _look:
 		m.queue_free()
 	_look.clear()
+	if is_instance_valid(_beast):
+		_beast.queue_free()
+	_beast = null
 	var spit := on == "spit"
 	for i in slots.size():
+		if slots[i].st.has("kind"):
+			_draw_beast(slots[i].st)
+			continue
 		var m := G.item_model(slots[i].st, self)
 		var a := m.mesh.get_aabb()
 		if spit and i < 4:
@@ -182,6 +188,25 @@ func _draw_slots() -> void:
 			m.rotation.y = an
 			m.scale *= 0.75 if a.size.length() > 0.2 else 1.0
 		_look.append(m)
+
+
+var _beast: Node3D
+
+
+## Туша на вертеле: насажена вдоль, медленно поворачивается, по мере еды худеет.
+func _draw_beast(st: Dictionary) -> void:
+	_beast = Creature.prop(st.kind, true)
+	add_child(_beast)
+	var m: Dictionary = G.meta.animals[st.kind]
+	var k := minf(1.0, 0.98 / float(m.len)) * float(st.get("grown", 1.0))
+	var left := float(st.meat) / maxf(1.0, float(st.get("full", st.meat)))
+	_beast.scale = Vector3(k * lerpf(0.45, 1.0, left), k * lerpf(0.6, 1.0, left), k)
+	_beast.position = Vector3(0, 1.0, 0)
+	var sk := _beast.get_child(0) as Node3D
+	sk.position = Vector3(0, -float(m.h) * 0.78, 0)
+	_beast.rotation = Vector3(0, PI * 0.5, 0)
+	if st.id == "roast":
+		(sk as Limbs).mi.set_instance_shader_parameter("tint", Color(0.62, 0.36, 0.20))
 
 
 static var _thread: CylinderMesh
@@ -236,6 +261,8 @@ func put_out() -> void:
 
 
 func _process(dt: float) -> void:
+	if is_instance_valid(_beast) and temp > 80.0:
+		(_beast as Node3D).rotate_object_local(Vector3.FORWARD, dt * 0.35)
 	_tick -= dt
 	if _tick > 0.0:
 		return
@@ -339,7 +366,7 @@ func _work(dt: float) -> void:
 	for i in range(slots.size() - 1, -1, -1):
 		var q: Dictionary = slots[i]
 		var d: Dictionary = Items.get_def(q.st.id)
-		if q.has("bad") and temp > 100.0:
+		if q.has("bad") and temp > 100.0 and lit:  # на углях не сгорает
 			q.over -= dt * (temp / 620.0)
 			if q.over <= 0.0:
 				q.st = {"id": q.bad, "n": q.st.n}
@@ -353,12 +380,17 @@ func _work(dt: float) -> void:
 		if not d.has("heat"):
 			continue
 		var h: Dictionary = d.heat[0]
+		if not lit and (str(h.to).ends_with("burnt") or h.to == "ash"):
+			continue
 		if temp < float(h.at) or h.get("closed", false) and closed < 0.5:
 			continue
 		q.p += dt * (0.45 if not lit else 1.0) * (1.0 + clampf((temp - float(h.at)) / 1600.0, 0.0, 0.6))
 		var need: float = float(h.t) * (1.0 + (int(q.st.n) - 1) * 0.22)
 		if q.p >= need:
+			var old: Dictionary = q.st
 			q.st = {"id": h.to, "n": q.st.n}
+			if h.to == "roast":
+				q.st.merge({"kind": old.kind, "meat": old.meat, "full": old.meat, "kg": float(old.kg) * 0.7, "grown": old.get("grown", 1.0)})
 			q.p = 0.0
 			if h.has("bad"):
 				q.bad = h.bad
@@ -389,7 +421,7 @@ func progress(q: Dictionary) -> float:
 
 
 func put(st: Dictionary) -> bool:
-	if slots.size() >= capacity():
+	if slots.size() >= capacity() or not slots.is_empty() and (st.has("kind") or slots[0].st.has("kind")):
 		return false
 	slots.append({"st": st, "p": 0.0})
 	_draw_slots()

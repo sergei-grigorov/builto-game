@@ -72,6 +72,7 @@ func _show() -> void:
 	_row("Идти", [["За мной", func() -> void: _order("follow")], ["Ждать здесь", func() -> void: _order("stay")], ["Охранять", func() -> void: _order("guard")]])
 	_row("Добывать", [["Брёвна", func() -> void: _order("log")], ["Доски", func() -> void: _order("plank")], ["Камень", func() -> void: _order("stone")]])
 	_row("Собирать", [["Еду", func() -> void: _order("food")], ["Волокно", func() -> void: _order("fiber")], ["Всё в запас", func() -> void: _order("stock")]])
+	_row("Лес", [["Сажать лес", func() -> void: _order("plant")]])
 	_row("Строить", [["Дом здесь", func() -> void: _lay(s.lay_house(), "house")], ["Киль 9 м", func() -> void: _lay(s.lay_keel(9.0), "keel")], ["Киль 14 м", func() -> void: _lay(s.lay_keel(14.0), "keel")]])
 	_row("Корпус", [["Шпангоуты", func() -> void: _order("ribs")], ["Обшивка", func() -> void: _order("skin")], ["Палуба", func() -> void: _order("deck")]])
 	if ship:

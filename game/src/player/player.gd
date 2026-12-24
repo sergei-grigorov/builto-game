@@ -50,6 +50,9 @@ var home := Vector3.INF
 var _shape: CollisionShape3D
 var _cap: CapsuleShape3D
 var _crouch := 0.0
+var _crawl := 0.0  # ползком: в шалаш и под низкое
+var _crawl_t := 0.0
+var _low := false
 var _shake := 0.0
 var _vy_was := 0.0
 var _step := 0.0
@@ -132,6 +135,15 @@ func stand_up() -> void:
 		return
 	rest = ""
 	global_position.y += 0.12
+	if Camp.low_near(global_position):
+		# Из шалаша выползают.
+		want_crouch = true
+		_crouch = 1.0
+		_crawl = 1.0
+		_low = true
+		_cap.radius = 0.18
+		_cap.height = 0.58
+		_shape.position.y = 0.29
 	reset_physics_interpolation()
 
 
@@ -164,7 +176,7 @@ func _process(dt: float) -> void:
 	turn_rate = turn_rate.lerp(Vector2.ZERO, 1.0 - exp(-dt * 8.0))
 	_shake = move_toward(_shake, 0.0, dt * 1.6)
 	var o := get_global_transform_interpolated().origin
-	var eye_want := 1.62 - _crouch * 0.72
+	var eye_want := 1.62 - _crouch * 0.72 - _crawl * 0.38
 	if rest != "":
 		eye_want = 0.80 if rest == "sit" else 0.30
 	_eye = lerpf(_eye, eye_want, 1.0 - exp(-dt * 12.0))
@@ -277,9 +289,15 @@ func _find_deck() -> void:
 func _move(dt: float) -> void:
 	var can_stand := true
 	if _crouch > 0.3 and not want_crouch:
-		can_stand = not test_move(global_transform, Vector3(0, 0.62, 0))
+		can_stand = not test_move(global_transform, Vector3(0, 1.72 - _cap.height, 0))
 	_crouch = move_toward(_crouch, 1.0 if want_crouch and not in_water or not can_stand else 0.0, dt * 6.0)
-	_cap.height = 1.76 - _crouch * 0.66
+	_crawl_t -= dt
+	if _crawl_t < 0.0:
+		_crawl_t = 0.25
+		_low = _crouch > 0.5 and Camp.low_near(global_position)
+	_crawl = move_toward(_crawl, 1.0 if _low and _crouch > 0.5 else 0.0, dt * 6.0)
+	_cap.radius = 0.30 - _crawl * 0.12
+	_cap.height = 1.76 - _crouch * 0.66 - _crawl * 0.52
 	_shape.position.y = _cap.height * 0.5
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
 	var s := Vector3(cos(yaw), 0, -sin(yaw))
@@ -289,7 +307,13 @@ func _move(dt: float) -> void:
 	var over := clampf((bag.weight() - Bag.COMFORT) / (Bag.LIMIT - Bag.COMFORT), 0.0, 1.0)
 	if acts.hand_id() == "boulder":
 		over = maxf(over, 0.5)
-	var run := want_run and energy > 3.0 and stick.y < -0.4 and _crouch < 0.3
+	var loaded := Hands.on_shoulder(bag.hand())
+	for c: Node in G.loose.get_children() if in_water else []:
+		if c is LooseItem and (c as LooseItem).towed:
+			over = maxf(over, 0.12)
+	if loaded:
+		over = maxf(over, 0.28)
+	var run := not loaded and want_run and energy > 3.0 and stick.y < -0.4 and _crouch < 0.3
 	var sp := (RUN if run else WALK) * (1.0 - over * 0.65)
 	sp = lerpf(sp, CROUCH, _crouch)
 	if food < 5.0 or thirst < 5.0:

@@ -828,6 +828,13 @@ func plan(st: Dictionary, hit: Dictionary, cam_yaw: float, turn: float, tilt: in
 		if not c.is_empty():
 			return c
 	var q := _plan(st, hit, cam_yaw, turn, tilt, free, pose, assist)
+	if Yard.snap and not free and near and near.data.get("form", "") == "deck" and Items.get_def(st.id).part.get("real", false) and not st.id in Rig.SOFT and (hit.normal as Vector3).dot(near.xf.basis.y.normalized()) > 0.6:
+		var s := Yard.ship_of(near)
+		if s:
+			var c := Yard.center(s, q.xf)
+			q.xf = c.xf
+			if c.why != "":
+				q.why = c.why
 	if free or tilt != 0 or st.id in Rig.SOFT or Items.get_def(st.id).part.get("real", false) or Items.get_def(st.id).part.stuff != "wood":
 		return q
 	return Mason.snug(q, hit.position)

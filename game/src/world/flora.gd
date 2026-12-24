@@ -198,6 +198,31 @@ func _build_cell(k: Vector2i) -> void:
 	var nodes := []
 	for mn: String in groups:
 		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1", "pondweed", "lily0", "lily1"])))
+	for id: String in _stump_cells.get(k, []):
+		var s: Dictionary = stumps[id]
+		if ring > 2:
+			break
+		var n := MeshInstance3D.new()
+		n.mesh = _trunk_mesh(s.it, {"cut": s.cut, "y": s.y}, -0.30, s.y)
+		n.material_override = G.mat("solid")
+		n.transform = item_xf(s.it)
+		Shade.cast(n, lod < 1)
+		add_child(n)
+		nodes.append(n)
+		if body == null:
+			body = StaticBody3D.new()
+			body.collision_layer = G.LAYER_TREE
+			body.collision_mask = 0
+			body.set_meta("ids", [])
+			add_child(body)
+		var cs := CollisionShape3D.new()
+		var cy := CylinderShape3D.new()
+		cy.radius = float(FloraDefs.LIST[s.it.k].r) * float(s.it.s) * 1.05
+		cy.height = float(s.y) * float(s.it.s) * 0.94 + 0.3
+		cs.shape = cy
+		cs.position = (s.it.p as Vector3) + Vector3(0, cy.height * 0.5 - 0.3, 0)
+		body.add_child(cs)
+		(body.get_meta("ids") as Array).append("stump:" + id)
 	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
 
 
@@ -490,14 +515,81 @@ func rubble(p: Vector3, give: Dictionary) -> void:
 			G.loose.drop({"id": id, "n": 1}, p + Vector3(G.rng.randf_range(-0.6, 0.6), 0.5 + i * 0.15, G.rng.randf_range(-0.6, 0.6)))
 
 
+## Пни остаются там, где рубили: id дерева -> {it, cut, y}.
+var stumps: Dictionary = {}
+var _stump_cells: Dictionary = {}
+
+
+func _stump(it: Dictionary, cut: PackedFloat32Array, y: float) -> void:
+	if stumps.has(it.id):
+		return
+	stumps[it.id] = {"it": {"k": it.k, "id": it.id, "p": it.p, "s": it.s, "a": it.a, "t": it.t}, "cut": cut, "y": y}
+	var k := cell(it.p)
+	if not _stump_cells.has(k):
+		_stump_cells[k] = []
+	_stump_cells[k].append(it.id)
+
+
+func grub(id: String) -> void:
+	if not stumps.has(id):
+		return
+	var p: Vector3 = stumps[id].it.p
+	(_stump_cells[cell(p)] as Array).erase(id)
+	stumps.erase(id)
+	rebuild_at(p)
+
+
 func by_body(body: Node, shape: int) -> Dictionary:
 	if not body.has_meta("ids"):
 		return {}
 	var id: String = (body.get_meta("ids") as Array)[shape]
+	if id.begins_with("stump:"):
+		return {"stump": id.trim_prefix("stump:"), "k": stumps[id.trim_prefix("stump:")].it.k, "id": id, "p": stumps[id.trim_prefix("stump:")].it.p}
 	for it: Dictionary in _near.get(cell((body.get_child(shape) as Node3D).position), {}).get("items", []):
 		if it.id == id:
 			return it
 	return {}
+
+
+## Живые деревья дальше тех, что нарисованы: по нескольку клеток за вызов, чтобы не запинаться. s - память поиска:
+## {c - откуда ищем, i - сколько клеток прошли, best}. Готово, когда s.done.
+func scout(s: Dictionary, taken: Dictionary, steps := 5, far := 170.0) -> void:
+	var c: Vector3 = s.c
+	var k0 := cell(c)
+	var rings := int(far / CELL)
+	var n := (rings * 2 + 1) * (rings * 2 + 1)
+	for step in steps:
+		if int(s.i) >= n:
+			s.done = true
+			return
+		# Клетки по спирали: сперва ближние.
+		var r := ceili((sqrt(float(s.i) + 1.0) - 1.0) * 0.5)
+		var o := int(s.i) - (2 * r - 1) * (2 * r - 1) if r > 0 else 0
+		var e := maxi(1, 2 * r)
+		var a := o % e
+		var k: Vector2i = k0 + ([Vector2i(-r + a, -r), Vector2i(r, -r + a), Vector2i(r - a, r), Vector2i(-r, r - a)][(o / e) % 4] if r > 0 else Vector2i.ZERO)
+		s.i = int(s.i) + 1
+		if r > int(s.get("stop", 9999)):
+			s.done = true
+			return
+		for it: Dictionary in items_of(k):
+			var d: Dictionary = FloraDefs.LIST[it.k]
+			if d.t != "tree" or float(d.len) <= 0.0 or d.log == "" or taken.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - c.y) > 24.0:
+				continue
+			var l := (it.p as Vector3).distance_to(c)
+			if (s.best as Dictionary).is_empty() or l < (s.best.p as Vector3).distance_to(c):
+				s.best = it
+				s.stop = r + 1
+
+
+## Дерево далеко от игрока, его клетка не нарисована: рубят без зарубок, оно просто пропадёт.
+func fell_far(it: Dictionary) -> void:
+	if not _near.has(cell(it.p)):
+		var cut := PackedFloat32Array()
+		for i in 20:
+			cut.append(clampf(0.9 + 0.3 * cos(i * TAU / 20.0), 0.0, 1.3))
+		_stump(it, cut, 0.8)
+		remove(it, 0)
 
 
 func remove(it: Dictionary, days: int) -> void:
@@ -754,15 +846,9 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
 		G.model(cn, inner)
-	remove(it, 0)
 	if not uproot and float(d.len) > 0.0:
-		var stump := MeshInstance3D.new()
-		stump.mesh = _trunk_mesh(it, q, -0.30, q.y)
-		stump.material_override = G.mat("solid")
-		stump.transform = item_xf(it)
-		Shade.cast(stump, true)
-		add_child(stump)
-		G.tree.create_timer(240.0).timeout.connect(stump.queue_free)
+		_stump(it, q.cut, q.y)
+	remove(it, 0)
 	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0})
 	G.snd.at("crack", it.p, 4.0)
 	G.snd.at("treefall", it.p, 4.0, 0.0, 0.5)
@@ -958,11 +1044,20 @@ func save() -> Dictionary:
 	var cr := []
 	for k: String in crops:
 		cr.append([crops[k].k, G.arr(crops[k].p), crops[k].g, crops[k].w])
-	return {"gone": gone, "planted": pl, "crops": cr}
+	var st := []
+	for id: String in stumps:
+		var s: Dictionary = stumps[id]
+		var c := []
+		for v: float in s.cut:
+			c.append(snappedf(v, 0.05))
+		st.append([id, s.it.k, G.arr(s.it.p), snappedf(s.it.s, 0.001), snappedf(s.it.a, 0.001), snappedf(s.it.t, 0.001), c, snappedf(s.y, 0.01)])
+	return {"gone": gone, "planted": pl, "crops": cr, "stumps": st}
 
 
 func restore(d: Dictionary) -> void:
 	gone = d.get("gone", {})
+	for q: Array in d.get("stumps", []):
+		_stump({"k": int(q[1]), "id": q[0], "p": G.vec(q[2]), "s": q[3], "a": q[4], "t": q[5]}, PackedFloat32Array(q[6]), q[7])
 	for q: Array in d.get("planted", []):
 		planted[q[0]] = {"k": int(q[1]), "p": G.vec(q[2]), "day": q[3]}
 	for q: Array in d.get("crops", []):

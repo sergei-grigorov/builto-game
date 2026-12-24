@@ -349,6 +349,10 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 	if st.has("ore"):
 		mi.mesh = Ores.lump(st.ore)
 		return mi
+	if st.id == "lograft" and st.has("logs"):
+		mi.mesh = null
+		Rafting.show(st, mi)
+		return mi
 	if Props.has(st.id):
 		mi.mesh = Props.brush(str(st.get("c", ""))) if st.id == "brush" else Props.mesh(st.id)
 		if st.has("g"):

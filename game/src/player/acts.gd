@@ -94,12 +94,12 @@ func _process(dt: float) -> void:
 	_hole_t -= dt
 	# Валун живёт только в руках: взялся за другое - положил.
 	for i in Bag.SIZE:
-		if i != p.bag.sel and p.bag.slots[i].get("id", "") == "boulder":
+		if i != p.bag.sel and p.bag.slots[i].get("id", "") in ["boulder", "carcass"]:
 			var was := p.bag.slots[i]
 			p.bag.slots[i] = {}
 			p.bag.touch()
 			var f := p.look() * Vector3(1, 0, 1)
-			G.loose.drop(_stone_of(was), p.eye() + f.normalized() * 0.9 + Vector3(0, -0.7, 0), Vector3.DOWN * 0.1)
+			G.loose.drop(_stone_of(was) if was.id == "boulder" else was, p.eye() + f.normalized() * 0.9 + Vector3(0, -0.7, 0), Vector3.DOWN * 0.1)
 	if _tick < 0.0 or dirty:
 		_tick = 0.09
 		dirty = false
@@ -286,8 +286,7 @@ func _o_settle(id: String) -> void:
 		at = h.position
 	if G.flat(at - p.global_position).length() > 2.6 or at.y - p.global_position.y > 1.3:
 		return
-	var bed := q != null and q.fix == "bed"
-	if not bed:
+	if not list.any(func(o: Dictionary) -> bool: return o.n == "Сесть"):
 		list.append(act("Сесть", "chair", "", 0.0, func() -> void: p.settle("sit", at)))
 	list.append(act("Лечь", "bedroll", "", 0.0, func() -> void: p.settle("lie", at)))
 
@@ -446,11 +445,18 @@ func has_spark() -> bool:
 func eat() -> void:
 	var p := G.player
 	var h := p.bag.hand()
-	if h.is_empty():
+	if h.is_empty() or not Items.get_def(h.id).has("food"):
 		return
+	_eaten(h)
+	p.bag.use_hand()
+	if Items.get_def(h.id).has("back"):
+		p.bag.gain({"id": Items.get_def(h.id).back, "n": 1})
+
+
+## Съедено одно такое: сытость, вода, тепло и что бывает от сырого.
+func _eaten(h: Dictionary) -> void:
+	var p := G.player
 	var d := Items.get_def(h.id)
-	if not d.has("food"):
-		return
 	var fr := Food.fresh(h)
 	var k := lerpf(0.55, 1.0, clampf(fr * 2.0, 0.0, 1.0))
 	p.food = clampf(p.food + float(d.food.fill) * k, 0.0, 100.0)
@@ -464,9 +470,6 @@ func eat() -> void:
 	if d.get("raw", false) and G.rng.randf() < 0.45 or fr < 0.12 and G.rng.randf() < 0.6:
 		p.ill = 90.0
 		G.say("Живот скрутило: еда была сырая или испорченная", "bad")
-	p.bag.use_hand()
-	if d.has("back"):
-		p.bag.gain({"id": d.back, "n": 1})
 
 
 # --- вода
@@ -536,6 +539,23 @@ func _o_pick(it: Dictionary) -> void:
 
 func _o_plant(it: Dictionary) -> void:
 	var p := G.player
+	if it.has("stump"):
+		label = "Пень"
+		var kk := hand_kind()
+		if kk in ["axe", "shovel", "pick"]:
+			list.append(act("Корчевать", hand_id(), "chop" if kk != "shovel" else "dig", 0.9, func() -> void:
+				_tire(1.8)
+				p.bag.wear_hand()
+				G.snd.any("chop" if kk == "axe" else "dig", 3, it.p)
+				Fx.burst((it.p as Vector3) + Vector3(0, 0.4, 0), Color("a9794a"), 8, 1.8)
+				_grub[it.stump] = float(_grub.get(it.stump, 0.0)) + 0.22 * maxf(0.5, float(hand_tool().get("power", 1.0)))
+				if float(_grub[it.stump]) >= 1.0:
+					_grub.erase(it.stump)
+					G.flora.grub(it.stump)
+					p.bag.gain({"id": "firewood", "n": 3}, it.p)
+					G.snd.at("crack", it.p, -4.0), true))
+			bar = _grub.get(it.stump, 0.0)
+		return
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	var k := hand_kind()
 	var t := hand_tool()
@@ -757,6 +777,9 @@ func _o_loose(b: LooseItem) -> void:
 			return
 		list.append(act("Поднять", "boulder", "take", 0.8, func() -> void: _lift(b.queue_free, b.st)))
 		return
+	if st.id == "lograft":
+		_o_raft(b)
+		return
 	if Cargo.is_cargo(st.id):
 		Cargo.options(self, b)
 	if hand_id() == "rope" and b.st.id != "rope" and (Cargo.weight(b.st) > 5.0 or b.size().length() > 0.7) and not Cargo.floor_of(b).is_empty():
@@ -767,11 +790,21 @@ func _o_loose(b: LooseItem) -> void:
 		label += ": поднимай краном"
 	if _torch() and Fires.burns(st.id):
 		list.append(act("Поджечь", hand_id(), "put", 0.7, func() -> void: G.fires.ignite_loose(b)))
+	if hand_id() == "rope" and Heap.kind_of(st.id) == "wood":
+		var near := Rafting.near(b)
+		if near.size() > 1:
+			list.push_front(act("Связать брёвна: %d" % near.size(), "rope", "put", 1.0, func() -> void:
+				if is_instance_valid(b) and p.bag.take("rope", 1):
+					Rafting.tie(b)
+					G.hud.tips.did("raft")))
 	_o_heap(b)
 	var long: bool = not d.get("shape", false) and d.has("part") and d.part.stuff == "wood" and not d.part.get("real", false) and b.size().x > 0.7 and d.part.size.y > 0.15
 	if long:
 		label += " %s м" % G.fmt(b.size().x)
-		var take := act("Взвалить", "@hand", "take", 0.6, func() -> void: _take(b))
+		var take := act("Взвалить", "@hand", "take", 0.6, func() -> void:
+			b.st.erase("tips")
+			if is_instance_valid(b) and not b.is_queued_for_deletion() and shoulder(b.st):
+				b.queue_free())
 		if k == "axe" or k == "saw":
 			list.append(act("Перерубить" if k == "axe" else "Распилить", hand_id(), "chop" if k == "axe" else "saw", 0.8, func() -> void: _notch(b, float(hand_tool().power) * (0.24 if k == "axe" else 0.34)), true))
 		if st.id == "log" and k in ["axe", "knife"]:
@@ -801,16 +834,22 @@ func _o_loose(b: LooseItem) -> void:
 
 
 ## Из этой кучи уже можно что-то сделать.
+var _grub: Dictionary = {}
+
+
 func _o_heap(b: LooseItem) -> void:
-	if Heap.kind_of(b.st.id) == "":
-		return
+	if Heap.kind_of(b.st.id) != "":
+		_o_heap_at(b, b.st.id, b.global_position)
+
+
+func _o_heap_at(b: Object, kind: String, at: Vector3) -> void:
 	var now := Time.get_ticks_msec()
 	if _heap.get("b") != b or now > int(_heap.t):
-		_heap = {"b": b, "t": now + 600, "o": Heap.options(b)}
+		_heap = {"b": b, "t": now + 600, "o": Heap.options_at(kind, at)}
 	var o: Array = _heap.o
 	if o.is_empty():
 		return
-	if o.size() == 1 or hand_id() == "" and Heap.kind_of(b.st.id) == "wood":
+	if o.size() == 1 or hand_id() == "" and Heap.kind_of(kind) == "wood":
 		for q: Dictionary in o:
 			_heap_more.append(act(q.n, q.st.id, "take", 0.5, func() -> void: _make(q)))
 	else:
@@ -820,6 +859,40 @@ func _o_heap(b: LooseItem) -> void:
 func _make(o: Dictionary) -> void:
 	_heap = {}
 	Heap.build(o)
+
+
+## Взвалить на плечо: длинное бревно, киль, туша. Несут в руках, поэтому нужна ячейка на поясе.
+func shoulder(st: Dictionary) -> bool:
+	var b := G.player.bag
+	if b.weight() + Items.weight(st) > Bag.LIMIT:
+		G.say("Слишком тяжело: выложи что-нибудь", "bad")
+		return false
+	var at := -1
+	if b.hand().is_empty():
+		at = b.sel
+	else:
+		for i in Bag.BELT:
+			if b.slots[i].is_empty():
+				at = i
+				break
+	if at < 0:
+		for i in range(Bag.BELT, Bag.SIZE):
+			if b.slots[i].is_empty():
+				# Пояс полон: то, что в руках, уходит в рюкзак.
+				b.slots[i] = b.slots[b.sel]
+				b.slots[b.sel] = {}
+				at = b.sel
+				break
+	if at < 0:
+		G.say("Рюкзак полон", "bad")
+		return false
+	b.sel = at
+	b.slots[at] = st.duplicate()
+	b.touch()
+	_tire(3.0)
+	G.snd.ui("take", -4.0)
+	G.game.learn_item(st.id)
+	return true
 
 
 func _take(b: LooseItem) -> void:
@@ -836,6 +909,17 @@ func _take(b: LooseItem) -> void:
 	b.st.erase("tips")
 	p.bag.gain(b.st, b.global_position)
 	G.snd.ui("take", -4.0)
+
+
+## Связка брёвен: тянуть за собой по воде, развязать.
+func _o_raft(b: LooseItem) -> void:
+	label = "Связка: %d %s" % [(b.st.logs as Array).size(), G.plural((b.st.logs as Array).size(), "бревно", "бревна", "брёвен")]
+	if b.towed:
+		label += ", на буксире"
+		list.append(act("Отпустить", "rope", "take", 0.3, b.let_go))
+	else:
+		list.append(act("Тянуть за собой", "rope", "take", 0.5, b.tow))
+	list.append(act("Развязать", "@hand", "take", 0.8, func() -> void: Rafting.untie(b)))
 
 
 func _notch(b: LooseItem, k: float) -> void:
@@ -928,6 +1012,19 @@ func _o_ground(at: Vector3, n: Vector3) -> void:
 			G.flora.plant_tree(d.tree, at)
 			p.bag.use_hand()
 			G.snd.at("step_dirt1", at, -6.0)))
+		if p.bag.count(id) >= 4:
+			list.append(act("Посадить рощу", id, "put", 1.6, func() -> void:
+				var done := 0
+				for i in 9:
+					var q := at + Vector3((i % 3 - 1) * 4.2 + G.rng.randf_range(-0.7, 0.7), 0, (i / 3 - 1) * 4.2 + G.rng.randf_range(-0.7, 0.7))
+					q.y = G.world.top(q.x, q.z)
+					if p.bag.count(id) > 0 and absf(q.y - at.y) < 3.0 and Rafting.vacant(q, 2.8):
+						G.flora.plant_tree(d.tree, q)
+						p.bag.take(id, 1)
+						done += 1
+				G.snd.at("step_dirt1", at, -4.0)
+				_tire(3.0)
+				G.say("Посажено деревьев: %d. Вырастут за четыре дня" % done, "ok")))
 	if k == "hoe":
 		if BuiltoWorld.material_hardness(m) < 0.2 and n.y > 0.7:
 			list.append(act("Вспахать", id, "chop", 0.8, func() -> void:
@@ -1176,7 +1273,7 @@ func _o_fire(f: Fire) -> void:
 		var pr := f.progress(q)
 		label += "\n%s%s" % [Items.title(q.st.id), " ×%d" % int(q.st.n) if int(q.st.n) > 1 else ""]
 		if q.has("bad"):
-			label += ": готово, скоро сгорит!" if q.over < 12.0 else ": готово"
+			label += ": готово, скоро сгорит!" if q.over < 12.0 and f.lit else ": готово"
 		elif pr < 1.0:
 			label += ": %d%%" % int(pr * 100.0)
 			var need: float = Items.get_def(q.st.id).heat[0].at
@@ -1195,6 +1292,46 @@ func _o_fire(f: Fire) -> void:
 			for q: Dictionary in f.pot.ing:
 				names.append(Items.title(q.id).to_lower())
 			label += "варится " + (", ".join(names) if not names.is_empty() else "вода") + " %d%%" % int(clampf(f.pot.p / (26.0 + 5.0 * names.size()), 0, 1) * 100)
+	if id == "carcass":
+		var h := b.hand()
+		if f.on != "spit":
+			label += "\nТушу жарят на вертеле: поставь его над огнём"
+		elif not h.get("bare", false):
+			label += "\nСначала сними с туши шкуру или ощипай: положи её на землю"
+		elif float(G.meta.animals[h.kind].len) > 2.1:
+			label += "\nВелика для вертела: разделай на куски"
+		elif not f.slots.is_empty():
+			label += "\nВертел занят"
+		else:
+			list.push_front(act("Насадить на вертел", "f_spit", "put", 0.6, func() -> void:
+				if f.put(b.hand().duplicate()):
+					b.use_hand()
+					G.snd.at("hiss", f.global_position, -8.0)
+					G.hud.tips.did("cook")))
+		return
+	if not f.slots.is_empty() and f.slots[0].st.has("kind"):
+		var s: Dictionary = f.slots[0].st
+		label += "\n%s%s" % ["Готово, кусков: %d" % int(s.meat) if s.id == "roast" else "Туша на вертеле", ""]
+		if s.id == "roast":
+			var part := "poultry_cooked" if Species.ALL[s.kind].has("poultry") else "meat_cooked"
+			var bite := func() -> void:
+				s.meat = int(s.meat) - 1
+				if int(s.meat) <= 0:
+					f.take(0)
+					b.gain({"id": "bone", "n": maxi(1, int(Species.ALL[s.kind].get("bone", 1)))}, f.global_position + Vector3(0, 0.6, 0))
+				else:
+					f._draw_slots()
+			list.append(act("Есть с вертела", part, "eat", 1.2, func() -> void:
+				_eaten({"id": part, "n": 1})
+				bite.call(), true))
+			list.append(act("Отрезать кусок", part, "stab", 0.6, func() -> void:
+				b.gain({"id": part, "n": 1}, f.global_position)
+				bite.call(), true))
+		else:
+			list.append(act("Снять", "carcass", "take", 0.5, func() -> void:
+				if not f.slots.is_empty() and shoulder(f.slots[0].st):
+					f.take(0)))
+		return
 	# Горячее важнее всего: снять готовое.
 	var ready := -1
 	for i in f.slots.size():
@@ -1207,6 +1344,14 @@ func _o_fire(f: Fire) -> void:
 		list.append(act("Снять", f.slots[i].st.id, "take", 0.4, func() -> void:
 			if i < f.slots.size():
 				b.gain(f.take(i), f.global_position + Vector3(0, 0.6, 0)), true))
+		if Items.get_def(f.slots[i].st.id).has("food") and not Items.get_def(f.slots[i].st.id).get("raw", false):
+			list.append(act("Съесть прямо с огня", f.slots[i].st.id, "eat", 1.2, func() -> void:
+				if i < f.slots.size():
+					var st: Dictionary = f.slots[i].st
+					_eaten(st)
+					st.n = int(st.n) - 1
+					if int(st.n) <= 0:
+						f.take(i), true))
 	if not f.pot.is_empty() and f.pot.get("ready", false):
 		if b.count("bowl") > 0:
 			list.append(act("Налить в миску", f.pot.dish.id, "scoop", 0.6, func() -> void:
@@ -1463,7 +1608,11 @@ func _o_piece(q: Build.Piece) -> void:
 				if G.build.chew(q, at, float(t.power) * 0.22):
 					G.hud.tips.did("cut"), true))
 		else:
-			list.append(act("Сломать", id, "chop", 0.78, func() -> void:
+			list.append(act("Сломать" if _sure(q) or not q.data.get("form", "") in ["keel", "rib"] else "Сломать...", id, "chop", 0.78, func() -> void:
+				if not _sure(q):
+					_warn(q)
+					return
+				_ask.t = Time.get_ticks_msec() + 5000
 				b.wear_hand()
 				G.snd.any("chop", 3, at)
 				G.build.hit_piece(q, 26.0 * float(t.power)), true))
@@ -1482,9 +1631,10 @@ func _o_piece(q: Build.Piece) -> void:
 			Fx.burst(at, Color("b0a79a"), 8, 2.0)
 			G.build.hit_piece(q, 34.0 * float(t.power), p.look() * 1.6), true))
 	elif k == "hammer":
-		list.append(act("Разобрать", id, "strike", 0.7, func() -> void:
+		var key: bool = q.data.get("form", "") in ["keel", "rib"]
+		list.append(act("Точно разобрать?" if key and _sure(q) else "Разобрать", id, "strike", 0.7, func() -> void:
 			G.snd.at("nail" if wood else "place_stone", at)
-			_dismantle(q), true))
+			_dismantle(q), not key))
 	if id == "nails" and q.stuff in ["wood", "metal"] and not q.nailed and q.data.get("poly") == null:
 		list.push_front(act("Прибить", "nails", "strike", 0.6, func() -> void:
 			if b.tool_of("hammer").is_empty() and b.count("stone") == 0:
@@ -1499,7 +1649,13 @@ func _o_piece(q: Build.Piece) -> void:
 			b.use_hand()
 			G.snd.at("step_mud1", at, -6.0)))
 	if id == "" and (plain or q.fix in ["sit", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
-		list.append(act("Снять", "@hand", "take", 0.5, func() -> void: _dismantle(q)))
+		list.append(act("Точно снять?" if q.data.get("form", "") in ["keel", "rib"] and _sure(q) else "Снять", "@hand", "take", 0.5, func() -> void: _dismantle(q)))
+	if (q.data.has("camp") or q.item == "trestle") and id == "":
+		var r := Camp.hut(q)
+		if r != Vector3.INF:
+			list.push_front(act("Забраться внутрь", "bedroll", "", 0.0, func() -> void: p.settle("sit", r)))
+	if q.v == null and Heap.kind_of(q.item) != "" and Heap.laid(q):
+		_o_heap_at(q, q.item, q.xf.origin)
 	if _torch() and wood:
 		list.append(act("Поджечь", id, "put", 0.8, func() -> void: G.fires.ignite_part(q)))
 	if id == "bucket_water":
@@ -1576,7 +1732,30 @@ func _o_ship_part(q: Build.Piece) -> void:
 			label += ". Нужно 4 верёвки или 3 трубы и шестерня"
 
 
+var _ask := {"id": -1, "t": 0}
+
+
+## Киль и шпангоут держат на себе остальное: снимаются со второго нажатия.
+func _sure(q: Build.Piece) -> bool:
+	if not q.data.get("form", "") in ["keel", "rib"]:
+		return true
+	return int(_ask.id) == q.data.get("rid", 0) * 1000 + roundi(float(q.data.get("x", 0.0)) * 20.0) and Time.get_ticks_msec() < int(_ask.t)
+
+
+func _warn(q: Build.Piece) -> void:
+	_ask = {"id": q.data.get("rid", 0) * 1000 + roundi(float(q.data.get("x", 0.0)) * 20.0), "t": Time.get_ticks_msec() + 5000}
+	var s := Yard.ship_of(q)
+	var n := 0
+	if s:
+		n = s.ribs.size() + s.skins.size() + s.decks.size() + s.inner.size() if q.item == "keel" else s.skins.filter(func(p: Build.Piece) -> bool: return absf(p.data.at[0] - q.data.x) < 0.1 or absf(p.data.at[1] - q.data.x) < 0.1).size()
+	G.say(("На киле держится всё судно: деталей %d. Точно снять? Нажми ещё раз" if q.item == "keel" else "На шпангоуте держится обшивка: досок %d. Точно снять? Нажми ещё раз") % n, "bad")
+	dirty = true
+
+
 func _dismantle(q: Build.Piece) -> void:
+	if not _sure(q):
+		_warn(q)
+		return
 	var b := G.player.bag
 	q = G.build.strip(q, hit.get("position", q.xf.origin))
 	var st := G.build.stack_of(q)
@@ -1765,7 +1944,8 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		return
 	if def.has("fire"):
 		if Oven.built(def.fire) and n.y > 0.7 and not target is Fire:
-			var o := Oven.plan(def.fire, at, p.yaw)
+			list.append(act("Повернуть", "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
+			var o := Oven.plan(def.fire, at, p.yaw + deg_to_rad(turn))
 			_show_ghost(def.m, o.xf, Vector3.ONE, o.bad == "")
 			label = o.bad if o.bad != "" else o.why
 			list.push_front(act("Поставить", h.id, "put", 0.6, func() -> void:
@@ -1780,7 +1960,8 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 				Heap.cloud(f.global_position, 1.2, "place_stone")))
 			return
 		if n.y > 0.7 and not target is Fire:
-			_show_ghost(def.m, Transform3D(Basis(Vector3.UP, p.yaw), at), Vector3.ONE, true)
+			_show_ghost(def.m, Transform3D(Basis(Vector3.UP, p.yaw + deg_to_rad(turn)), at), Vector3.ONE, true)
+			list.append(act("Повернуть", "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
 			list.push_front(act("Поставить", h.id, "put", 0.5, func() -> void: _new_fire(at, def.fire)))
 		return
 	if target is Fire and h.id in ["stick", "stone"]:
@@ -1832,6 +2013,8 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	if _plan.has("yard"):
 		if h.id in ["plank", "plank_dark", "beam", "log", "log_clean", "log_birch"]:
 			_o_mode()
+		if h.id in ["rib", "mast"]:
+			list.append(act("Ровно" if Yard.snap else "Свободно", "@free", "", 0.0, func() -> void: Yard.snap = not Yard.snap))
 		label = _plan_bad if _plan_bad != "" else Items.title(h.id) + "\n" + str(_plan.get("why", ""))
 		return
 	if not real:
@@ -2059,6 +2242,8 @@ func _o_vehicle(v: Vehicle) -> void:
 				G.snd.any("splash", 3, G.player.global_position, -5.0), true))
 	if hand_kind() == "paddle" and not v.lost:
 		list.push_front(act("Грести", hand_id(), "paddle", 0.9, func() -> void: v.paddle(G.player.look()), true))
+	if not v._afloat and not v.hauling and v._wheels.is_empty() and not v.lost and not v.sunk and v.stowed == null and list.size() < 5 and (v._len < Vehicle.BOAT + 1.5 or v.near_slip()):
+		list.append(act("Столкнуть на воду", "@hand", "put", 0.9, func() -> void: v.go_water(v.near_slip() != null)))
 	if v.still() and hand_id() == "rope":
 		list.append(act("Разобрать в постройку", "rope", "", 0.0, v.dock))
 	if hand_id() == "rope" and v.near_slip():

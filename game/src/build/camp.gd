@@ -259,6 +259,29 @@ static func _bough(r: Build.Piece, hit: Dictionary) -> Dictionary:
 	return best
 
 
+## Место внутри шалаша: под серединой перекладины, на лежанке или на земле. INF - слишком низко или это не шалаш.
+static func hut(t: Build.Piece) -> Vector3:
+	var r := _ridge_of(t)
+	if r == null or _camp(r.xf.origin, "rafter").size() + _camp(r.xf.origin, "bough").size() < 3:
+		return Vector3.INF
+	var top := r.xf.origin
+	var g := G.world.surface(top.x, top.z, top.y)
+	var y := g
+	for id in G.build.structure.near(top - Vector3(0, 0.7, 0), 1.4):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and (q.fix == "bed" or q.item == "rug") and G.flat(q.xf.origin - top).length() < maxf(q.size.x, q.size.z) * 0.5:
+			y = maxf(y, q.xf.origin.y + q.size.y * 0.5)
+	return Vector3(top.x, y + 0.02, top.z) if top.y - y > 0.75 else Vector3.INF
+
+
+## Рядом шалаш: в нём ползают, а не ходят.
+static func low_near(p: Vector3) -> bool:
+	for r in _camp(p, "ridge"):
+		if G.flat(r.xf.origin - p).length() < r.size.x * 0.5 + 1.3:
+			return true
+	return false
+
+
 static func _held(r: Build.Piece, side: float, u: float) -> bool:
 	for q in _camp(r.xf.origin, "rafter"):
 		if int(q.data.ridge) == int(r.data.rid) and float(q.data.side) == side and absf(float(q.data.u) - u) < 0.5:

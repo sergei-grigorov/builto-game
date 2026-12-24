@@ -7,7 +7,7 @@ const MOST := 6
 const FEE := 12
 const MEAL := 0.34  # суток между едой
 const ROLES: Dictionary = {"": "без должности", "helm": "рулевой", "sail": "матрос", "cook": "кок", "guard": "стрелок", "gun": "артиллерист"}
-const JOBS: Dictionary = {"follow": "идёт за тобой", "stay": "ждёт на месте", "log": "рубит лес", "stone": "добывает камень", "food": "собирает еду", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы"}
+const JOBS: Dictionary = {"follow": "идёт за тобой", "stay": "ждёт на месте", "log": "рубит лес", "plant": "сажает лес", "stone": "добывает камень", "food": "собирает еду", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы"}
 const EAT: Array[String] = ["bread", "stew", "meat_cooked", "fish_cooked", "meat_smoked", "fish_smoked", "berries", "carrot", "apple", "potato", "corn", "banana", "mushroom", "coconut"]
 
 var mates: Array = []  # {village, index, name, role, job, post, fed, tired, at}
@@ -93,7 +93,7 @@ func order(m: Dictionary, job: String, all := false) -> void:
 		var q := person(o)
 		if q:
 			_free(q)
-	if job in ["log", "stone", "food", "fiber", "plank", "stock", "house", "keel", "ribs", "skin", "deck"] and (depot == Vector3.INF or depot.distance_to(G.player.global_position) > 60.0):
+	if job in ["log", "stone", "food", "fiber", "plank", "plant", "stock", "house", "keel", "ribs", "skin", "deck"] and (depot == Vector3.INF or depot.distance_to(G.player.global_position) > 60.0):
 		depot = G.player.global_position + G.player.look() * Vector3(1, 0, 1) * 2.5
 		depot.y = G.world.top(depot.x, depot.z)
 
@@ -202,6 +202,22 @@ func work(q: Person, job: String) -> Array:
 	match job:
 		"log":
 			return _logs(q)
+		"plant":
+			var p := Rafting.room(depot, 7.0, 30.0)
+			if p == Vector3.INF:
+				return []
+			var kinds: Array = FloraDefs.TREE_KIND.keys()
+			var kind: String = kinds[G.rng.randi() % 3]
+			for k: Vector2i in G.flora._near:
+				# Сажают то, что здесь и растёт.
+				for it: Dictionary in G.flora._near[k].items:
+					var sap: String = FloraDefs.LIST[it.k].get("sap", "")
+					if sap != "" and Items.has(sap) and G.rng.randf() < 0.05:
+						kind = Items.get_def(sap).tree
+			return [{"go": p, "r": 1.3, "do": "dig", "t": 3.5, "face": p, "carry": "", "fn": func() -> void:
+				if Rafting.vacant(p, 2.6):
+					G.flora.plant_tree(kind, p)
+					G.snd.at("step_dirt1", p, -6.0)}]
 		"stone":
 			return _stones(q)
 		"food", "fiber":
@@ -262,22 +278,47 @@ func _near(q: Person, test: Callable, far := 55.0) -> Dictionary:
 	return best
 
 
+var _seek: Dictionary = {}
+
+
 func _logs(q: Person) -> Array:
 	var it := _near(q, func(d: Dictionary, _i: Dictionary) -> bool: return d.t == "tree" and float(d.len) > 0.0 and d.log != "")
 	if it.is_empty():
-		return []
+		if _seek.is_empty() or _seek.has("done") and (_seek.best as Dictionary).is_empty() and Time.get_ticks_msec() > int(_seek.t) + 40000:
+			_seek = {"c": q.global_position, "i": 0, "best": {}, "t": Time.get_ticks_msec()}
+		G.flora.scout(_seek, _taken, 60)
+		if not _seek.has("done"):
+			return []
+		it = _seek.best
+		if it.is_empty():
+			return []
+		_seek = {}
 	_taken[it.id] = true
+	var beats := [0]
 	var side := ((depot - (it.p as Vector3)) * Vector3(1, 0, 1)).normalized()
 	return [{"go": (it.p as Vector3) + side * 0.9, "r": 1.4, "do": "chop", "t": 45.0, "face": it.p, "carry": "", "undo": func() -> void: _taken.erase(it.id), "each": func() -> bool:
-			return G.flora.gone.has(it.id) or G.flora.chop(it, q.global_position, 2.4) <= 0.0, "fn": func() -> void: _taken.erase(it.id)},
+			if G.flora.gone.has(it.id):
+				return true
+			if not G.flora._near.has(Flora.cell(it.p)):
+				beats[0] += 1
+				if int(beats[0]) > 9:
+					G.flora.fell_far(it)
+				return int(beats[0]) > 9
+			return G.flora.chop(it, q.global_position, 2.4) <= 0.0, "fn": func() -> void: _taken.erase(it.id)},
 		{"go": Vector3.INF, "r": 1.0, "do": "cut", "t": 5.0, "face": it.p, "carry": "", "fn": func() -> void:
 			# Свои брёвна забирает с земли, чужих не трогает.
 			var n := 0
 			for b in G.loose.get_children():
 				if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 13.0 and n < 3 and not b.is_queued_for_deletion():
 					n += 1
-					b.queue_free()},
-		_put_step(q, "log", 3, "log")]
+					b.queue_free()}] + _by_water(q, it) + [_put_step(q, "log", 3, "log")]
+
+
+func _by_water(_q: Person, it: Dictionary) -> Array:
+	var r := Rafting.route(it.p, depot)
+	if r.is_empty():
+		return []
+	return [{"go": r.a, "r": 2.6, "do": "drop", "t": 1.2, "carry": "log", "fn": func() -> void: G.snd.any("splash", 3, r.a, -4.0)}, Rafting.ride(r.a, r.b)]
 
 
 func _stones(q: Person) -> Array:

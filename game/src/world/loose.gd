@@ -13,6 +13,8 @@ func size_of(st: Dictionary) -> Vector3:
 	var d: Dictionary = Items.get_def(st.id)
 	if st.id in ["keel", "rib", "mast"]:
 		return Yard.size_of(st)
+	if st.id == "lograft":
+		return Rafting.size_of(st)
 	if Props.has(st.id):
 		var z := Props.size(st.id)
 		return Vector3(float(st.g[0]), z.y, float(st.g[1])) if st.has("g") else z

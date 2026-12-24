@@ -22,6 +22,8 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	var d: Dictionary = Items.get_def(s.id)
 	var w := maxf(0.2, Items.weight({"id": s.id, "n": 1, "l": s.l} if s.has("l") else {"id": s.id, "n": 1}))
 	mass = clampf(w * (3.0 if s.has("l") else 1.0), 0.3, 220.0)
+	if s.has("mass"):
+		mass = clampf(float(s.mass), 5.0, 900.0)
 	var stuff: String = d.part.stuff if d.has("part") else ("wood" if d.has("fuel") or d.has("food") else "stone")
 	_density = float(Items.STUFF[stuff].rho) / 1000.0 if stuff != "cloth" else 0.6
 	if d.c == "food" or s.id in ["bucket", "paddle", "torch"]:
@@ -87,6 +89,16 @@ func setup(s: Dictionary, size: Vector3) -> void:
 
 
 ## Во сколько раз глыба больше обычного валуна.
+func _ready() -> void:
+	if st.id == "carcass" and st.has("kind"):
+		_lay.call_deferred()
+
+
+func _lay() -> void:
+	G.fauna.lay(st, global_position)
+	queue_free()
+
+
 func big() -> float:
 	return float(st.get("s", 1.0))
 
@@ -158,7 +170,61 @@ func size() -> Vector3:
 	return _size
 
 
+## На буксире: верёвка в руке игрока. Идёт он, плывёт или правит лодкой - связка тянется следом.
+var towed := false
+var _line: MeshInstance3D
+
+
+func tow() -> void:
+	for c: Node in G.loose.get_children():
+		if c is LooseItem and (c as LooseItem).towed:
+			(c as LooseItem).let_go()
+	towed = true
+	wake()
+	add_collision_exception_with(G.player)
+	_line = MeshInstance3D.new()
+	_line.mesh = G.mesh("p_peeled1")
+	_line.material_override = G.mat("solid")
+	_line.top_level = true
+	Shade.cast(_line, false)
+	add_child(_line)
+
+
+func let_go() -> void:
+	towed = false
+	remove_collision_exception_with(G.player)
+	if is_instance_valid(_line):
+		_line.queue_free()
+	_line = null
+
+
+func _drag(dt: float) -> void:
+	var p := G.player.global_position + Vector3(0, 0.9, 0)
+	var nose := global_transform * Vector3(_size.x * 0.5 * signf((p - global_position).dot(global_basis.x) + 0.001), 0.1, 0)
+	var to := p - nose
+	var l := to.length()
+	if l > 16.0:
+		G.say("Верёвка выскользнула: связка осталась позади", "bad")
+		let_go()
+		return
+	if is_instance_valid(_line) and l > 0.2:
+		var x := to / l
+		var z := x.cross(Vector3.UP).normalized()
+		_line.global_transform = Transform3D(Basis(x * l, z.cross(x) * 0.035, z * 0.035), (p + nose) * 0.5)
+	if l < 2.6:
+		return
+	wake()
+	# По воде идёт легко, по земле - еле-еле: только вытащить на берег.
+	var d := (to * Vector3(1, 0, 1)).normalized()
+	var top := minf(9.0, 1.2 + (l - 2.6) * 2.2) if _wet else clampf(14.0 / float((st.logs as Array).size()) * 0.12, 0.35, 1.1)
+	linear_velocity = Vector3(lerpf(linear_velocity.x, d.x * top, dt * 3.0), linear_velocity.y, lerpf(linear_velocity.z, d.z * top, dt * 3.0))
+	var f := global_basis.x * Vector3(1, 0, 1) * signf(global_basis.x.dot(d) + 0.001)
+	angular_velocity.y = lerpf(angular_velocity.y, f.signed_angle_to(d, Vector3.UP) * 1.8, dt * 4.0)
+
+
 func _physics_process(dt: float) -> void:
+	if towed:
+		_drag(dt)
 	if freeze:
 		return
 	_was = linear_velocity

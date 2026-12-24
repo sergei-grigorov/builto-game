@@ -58,6 +58,8 @@ func need() -> float:
 
 
 func _process(dt: float) -> void:
+	if not _seek.is_empty() and not _seek.has("done"):
+		G.flora.scout(_seek, _taken)
 	v.pile = pile
 	_draw_heap()
 	if _crash > 0.0:
@@ -127,7 +129,8 @@ func next(q: Person) -> Array:
 func _laying() -> Array:
 	var got: Array = []
 	var sum := 0.0
-	while not (v.queue as Array).is_empty() and got.size() < 3:
+	var large := (v.queue as Array).size() > 90 or (v.get("plan", []) as Array).size() > 150
+	while not (v.queue as Array).is_empty() and got.size() < (3 if not large else 9):
 		var c := cost(v.queue[0])
 		if sum + c > pile and not got.is_empty() or got.size() > 0 and (got[0][1] as Transform3D).origin.distance_to((v.queue[0][1] as Transform3D).origin) > 3.2:
 			break
@@ -144,7 +147,7 @@ func _laying() -> Array:
 	var steps := []
 	for i in got.size():
 		var e: Array = got[i]
-		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9, "face": e[1].origin, "carry": "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
+		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9 if not large else 0.3, "face": e[1].origin, "carry": "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
 			G.folk._put(v, e)
 			G.snd.at("place_wood" if Items.get_def(e[0]).get("part", {}).get("stuff", "wood") == "wood" else "place_stone", (e[1] as Transform3D).origin, -6.0)
 			if (v.queue as Array).is_empty() and i == got.size() - 1:
@@ -193,16 +196,26 @@ func _fetching(q: Person) -> Array:
 				break
 		if steps.is_empty():
 			var it := _tree(q)
+			if it.is_empty():
+				it = _far_tree(q)
 			if not it.is_empty():
 				_taken[it.id] = true
+				var beats := [0]
 				var side := (home - (it.p as Vector3)) * Vector3(1, 0, 1)
 				return [{"go": (it.p as Vector3) + side.normalized() * 0.9, "r": 1.4, "do": "chop", "t": 40.0, "face": it.p, "carry": "", "each": func() -> bool:
 					if G.flora.gone.has(it.id):
 						return true
+					if not G.flora._near.has(Flora.cell(it.p)):
+						# Далеко от игрока лес не нарисован: рубит без зарубок.
+						beats[0] += 1
+						if int(beats[0]) > 9:
+							G.flora.fell_far(it)
+							return true
+						return false
 					return G.flora.chop(it, q.global_position, 2.3) <= 0.0, "fn": func() -> void:
 					_taken.erase(it.id)
-					_mark_logs(it)}]
-			steps = [{"go": _wild(q), "r": 2.0, "do": "chop", "t": 9.0, "carry": "", "fn": Callable()}]
+					_mark_logs(it)}] + _way_home(it, home)
+			return []  # живых деревьев не видно: ищут дальше, а воздух не рубят
 	else:
 		steps = [{"go": _wild(q), "r": 2.0, "do": "cut" if kind == "bamboo" else "dig", "t": 7.0, "carry": "", "fn": Callable()}]
 	steps.append({"go": home, "r": 1.9, "do": "drop", "t": 0.6, "carry": kind, "fn": func() -> void:
@@ -214,6 +227,37 @@ func _fetching(q: Person) -> Array:
 
 
 ## Свободное дерево не в самой деревне, ближнее к складу.
+## Дерево свалено далеко: брёвна несут к воде, связывают и сплавляют к деревне. И сажают новое на место срубленного.
+func _way_home(it: Dictionary, home: Vector3) -> Array:
+	var out := []
+	var r := Rafting.route(it.p, home)
+	if not r.is_empty():
+		out = [{"go": r.a, "r": 2.6, "do": "drop", "t": 1.2, "carry": "log", "fn": func() -> void: G.snd.any("splash", 3, r.a, -4.0)},
+			Rafting.ride(r.a, r.b),
+			{"go": home, "r": 1.9, "do": "drop", "t": 0.6, "carry": "log", "fn": func() -> void:
+				pile += TRIP * 1.5
+				G.snd.at("place_wood", home, -4.0)}]
+	var p := Rafting.replant(it)
+	if not p.is_empty():
+		out.push_front(p)
+	return out
+
+
+var _seek: Dictionary = {}
+
+
+## Всё рядом вырублено: идут к ближайшему живому дереву, как бы далеко оно ни росло.
+func _far_tree(q: Person) -> Dictionary:
+	if _seek.is_empty() or _seek.has("done") and (_seek.best as Dictionary).is_empty() and Time.get_ticks_msec() > int(_seek.t) + 40000:
+		_seek = {"c": q.global_position, "i": 0, "best": {}, "t": Time.get_ticks_msec()}
+	if not _seek.has("done"):
+		return {}
+	var it: Dictionary = _seek.best
+	if not it.is_empty():
+		_seek = {}
+	return it
+
+
 func _tree(q: Person) -> Dictionary:
 	var best := {}
 	var bs := 58.0

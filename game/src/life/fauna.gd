@@ -22,6 +22,23 @@ func add(kind: String, p: Vector3) -> Creature:
 	return c
 
 
+## Тушу сняли с плеча: снова лежит на земле.
+func lay(st: Dictionary, p: Vector3) -> void:
+	var c := add(st.kind, p)
+	c.dead = true
+	c.hp = 0.0
+	c.state = "dead"
+	c.collision_mask = G.LAYER_TERRAIN | G.LAYER_BUILD
+	c.skinned = st.get("bare", false)
+	c.meat_left = int(st.get("meat", 1))
+	c.grown = float(st.get("grown", 1.0))
+	c._t = float(st.get("age", 2.0))
+	c._rot = 1.0
+	if c.skinned:
+		for n: Node in c._body.find_children("*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+
+
 func turn_into(c: Creature, kind: String) -> void:
 	var n := add(kind, c.global_position)
 	n.tame = true

@@ -2,7 +2,7 @@ class_name Slip
 ## Стапель: судно строят на берегу над полозьями - брёвнами, уложенными по склону к воде. Держат его подпорки.
 ## Выбил последнюю - корпус садится на полозья и сам съезжает в воду.
 
-const LIMIT := 900
+const LIMIT := 6000
 
 static var _look := {"id": -1, "t": 0, "d": {}}
 
@@ -134,6 +134,7 @@ static func released(near: PackedInt32Array) -> bool:
 			var x: Vector3 = (G.build.parts[i] as Build.Piece).xf.basis.x
 			down += x if x.y < 0.0 else -x
 		v.slide(down.normalized())
+		G.folk.saw_ship(v)
 		G.snd.any("creak", 3, v.global_position, 5.0)
 		G.snd.at("crack", v.global_position, 2.0)
 		G.say("Подпорок больше нет: судно пошло на воду. Отойди с дороги!", "ok")

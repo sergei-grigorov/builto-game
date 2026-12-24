@@ -59,8 +59,17 @@ var _keeled := false
 
 
 static func launch(q: Build.Piece) -> void:
-	var ids := G.build.structure.cluster(q.id, 900)
-	if ids.size() >= 900:
+	var rails := Slip.survey(q.id)
+	var slip: bool = not rails.is_empty() and not (rails.rails as Array).is_empty()
+	var keel := 0.0
+	var ids := G.build.structure.cluster(q.id, 6000)
+	for id in ids:
+		if (G.build.parts[id] as Build.Piece).data.get("form", "") == "keel":
+			keel = maxf(keel, (G.build.parts[id] as Build.Piece).size.x)
+	if keel > BOAT and not slip:
+		G.say("Киль %s м: такое судно спускают только со стапеля. Уложи секции под киль до самой воды: они делаются из кучи в 3 бревна" % G.fmt(keel), "bad")
+		return
+	if ids.size() >= 6000:
 		G.say("Слишком большая постройка: она срослась с чем-то рядом", "bad")
 		return
 	# Стапели остаются на берегу: это опоры на земле, без которых корпус не теряет объёма.
@@ -83,13 +92,11 @@ static func launch(q: Build.Piece) -> void:
 		return
 	var c := v.global_position
 	G.snd.any("creak", 3, c, 2.0)
-	G.say("Готово к плаванию: столкни на воду" if v._wheels.is_empty() else "Готово: садись за штурвал", "ok")
-	# Лёгкий толчок к воде, если она рядом.
-	for i in 16:
-		var d := Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0))
-		if G.world.water_level(c.x + d.x * (v._len * 0.5 + 2.0), c.z + d.z * (v._len * 0.5 + 2.0)) > -900.0:
-			v.linear_velocity = d * 1.6 + Vector3(0, 0.8, 0)
-			break
+	G.folk.saw_ship(v)
+	if v._wheels.is_empty():
+		v.go_water(slip)
+	else:
+		G.say("Готово: садись за штурвал", "ok")
 	G.game.taught("ship", q.item, c)
 	G.hud.tips.did("launch")
 
@@ -417,6 +424,123 @@ func still() -> bool:
 	return linear_velocity.length() < 1.2
 
 
+const BOAT := 9.0  # до такой длины киля корпус скатывают руками, дальше - только стапель
+const HAUL := 45.0  # дальше этого судно по берегу не катят
+var hauling := false
+
+
+## Осадка: сколько воды нужно под килем, чтобы судно всплыло.
+func draft() -> float:
+	return clampf(mass / 1000.0 / maxf(1.0, _len * _wide * 0.55), 0.25, 3.0) + 0.25
+
+
+## Ближайшая вода, где судно всплывёт: {d - направление, r - метров, clear - путь свободен}. Пусто - воды рядом нет.
+func water_near(reach: float) -> Dictionary:
+	var c := global_position
+	var need := draft()
+	var best := {}
+	for i in 48:
+		var d := Vector3(cos(i * TAU / 48.0), 0, sin(i * TAU / 48.0))
+		var r := 0.0
+		while r < reach:
+			r += 1.5
+			var p := c + d * r
+			var l := G.world.water_level(p.x, p.z)
+			if l < -900.0 or l - G.world.surface(p.x, p.z, l + 0.5) < need:
+				continue
+			# Нужна вода и дальше: лужа не годится.
+			var q := c + d * (r + _len * 0.45)
+			if G.world.water_level(q.x, q.z) < -900.0:
+				continue
+			var clear := true
+			var side := d.cross(Vector3.UP) * _wide * 0.42
+			for k: float in [-1.0, 0.0, 1.0]:
+				var h := G.ray(c + side * k + Vector3(0, 0.8, 0), p + side * k + Vector3(0, 0.8 + maxf(0.0, l - c.y), 0), G.LAYER_BUILD | G.LAYER_TREE, [get_rid()])
+				if not h.is_empty() and (h.position as Vector3).distance_to(c) > 1.0:
+					clear = false
+					break
+			if best.is_empty() or clear and not best.clear or clear == best.clear and r < float(best.r):
+				best = {"d": d, "r": r, "clear": clear, "y": l}
+			break
+	return best
+
+
+static func side_of(d: Vector3) -> String:
+	return ["на восток", "на юго-восток", "на юг", "на юго-запад", "на запад", "на северо-запад", "на север", "на северо-восток"][posmod(roundi(atan2(d.z, d.x) / (PI * 0.25)), 8)]
+
+
+## Скатить судно в воду, где бы оно ни стояло: едет по земле само, как по каткам, пока не всплывёт.
+func go_water(slip := false) -> void:
+	if hauling or _afloat:
+		return
+	var w := water_near(HAUL + _len * 0.5)
+	if w.is_empty():
+		var far := water_near(240.0)
+		G.say("Судно готово, но вода далеко" + ("" if far.is_empty() else ": %d м %s" % [int(far.r), side_of(far.d)]) + ". Скатить его можно с %d м" % int(HAUL), "bad")
+		return
+	if not w.clear and not slip:
+		G.say("Путь к воде закрыт: убери деревья и постройки %s, воды там %d м" % [side_of(w.d), int(w.r)], "bad")
+		return
+	G.say("Судно пошло на воду", "ok")
+	hauling = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	set_physics_process(false)
+	freeze = true
+	moored = false
+	var d: Vector3 = w.d
+	var low := 1e9
+	for p in parts:
+		if not Rig.soft(p) and p.fix != "rudder" and p.item != "rudder":
+			low = minf(low, p.xf.origin.y - (p.size.y * 0.5 if Shaped.of(p.data) else absf(p.xf.basis.x.y) * p.size.x * 0.5 + absf(p.xf.basis.y.y) * p.size.y * 0.5 + absf(p.xf.basis.z.y) * p.size.z * 0.5))
+	var at := global_position
+	var fw := (-global_basis.z * Vector3(1, 0, 1)).normalized()
+	var sp := 0.0
+	var gone := 0.0
+	var tick := 0.0
+	var tilt := global_basis
+	while gone < float(w.r) + _len:
+		await get_tree().physics_frame
+		if not is_instance_valid(self) or lost:
+			return
+		var dt := get_physics_process_delta_time()
+		sp = move_toward(sp, 1.4 + minf(2.2, gone * 0.12), dt * 1.2)
+		gone += sp * dt
+		at += d * sp * dt
+		# Земля под килем: по ней и высота, и наклон.
+		var ys: Array[float] = []
+		for i in 5:
+			var p := at + fw * _len * (i / 4.0 - 0.5) * 0.8
+			ys.append(G.world.surface(p.x, p.z, at.y + 3.0))
+		var slope := clampf((ys[4] - ys[0]) / (_len * 0.8), -0.45, 0.45)
+		var y := -1e9
+		for i in 5:
+			y = maxf(y, ys[i] - slope * _len * (i / 4.0 - 0.5) * 0.8)
+		var f := (fw + Vector3(0, slope, 0)).normalized()
+		tilt = tilt.slerp(Basis.looking_at(f, Vector3.UP), 1.0 - exp(-dt * 2.5)).orthonormalized()
+		var want := y - low + 0.08
+		var l := G.world.water_level(at.x, at.z)
+		if l > -900.0:
+			want = maxf(want, l - draft() + 0.2 - low)
+		at.y = lerpf(at.y, want, 1.0 - exp(-dt * 5.0))
+		global_transform = Transform3D(tilt, at)
+		tick -= dt
+		if tick < 0.0:
+			tick = 0.8
+			G.snd.any("creak", 3, at, 3.0)
+			if l < -900.0:
+				Fx.dust(at + d * _len * 0.3 - Vector3(0, 0.3, 0), 1.2, Color("cdbb9d"))
+			else:
+				G.snd.any("splash", 3, at, -2.0)
+		if l > -900.0 and y - l < -draft():
+			break
+	hauling = false
+	set_physics_process(true)
+	freeze = false
+	reset_physics_interpolation()
+	linear_velocity = d * minf(sp, 2.0)
+	G.hud.tips.did("launch")
+
+
 ## Секция стапеля рядом, на которую можно вытянуть судно.
 func near_slip() -> Build.Piece:
 	var best: Build.Piece = null
@@ -585,7 +709,7 @@ func _load_ballast(c: Vector3) -> void:
 	for p in parts:
 		if p.data.get("form", "") != "keel":
 			continue
-		var b := maxf(float(p.data.get("ballast", 0.0)), 260.0 * _room - (mass - _stones))
+		var b := maxf(float(p.data.get("ballast", 0.0)), 200.0 * _room - (mass - _stones))
 		p.data.ballast = snappedf(b, 1.0)
 		if b > 0.0:
 			var low := p.xf.origin + Vector3(0, 0.35, 0)
@@ -861,7 +985,7 @@ func _buoy(dt: float) -> float:
 	if wet > 0.0:
 		if bilge.keel:
 			# Запас остойчивости: сухое судно без лишних камней валкое, но само на борт не ложится. Вода в трюме его съедает.
-			tq += t.basis.y.cross(Vector3.UP) * mass * 9.8 * _wide * 0.28 * (1.0 - clampf(water / maxf(0.1, _room * 0.3), 0.0, 1.0))
+			tq += t.basis.y.cross(Vector3.UP) * mass * 9.8 * _wide * 0.42 * (1.0 - clampf(water / maxf(0.1, _room * 0.3), 0.0, 1.0))
 		apply_central_force(f)
 		apply_torque(tq)
 		# Вода тормозит: поперёк сильно, вдоль слабо.
