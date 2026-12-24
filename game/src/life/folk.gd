@@ -951,7 +951,7 @@ func _renew(v: Dictionary, k: String) -> void:
 
 
 ## Разбирают по нескольку деталей в секунду, пыль и стук.
-func _tear(v: Dictionary) -> void:
+func _tear(v: Dictionary, quiet := false) -> void:
 	var ids: Array = v.tear
 	G.build.lifting = true
 	for i in 3:
@@ -959,8 +959,9 @@ func _tear(v: Dictionary) -> void:
 			var id: int = ids.pop_front()
 			if G.build.parts.has(id):
 				var p: Build.Piece = G.build.parts[id]
-				Fx.dust(p.xf.origin, 0.8)
-				G.snd.at("place_wood2" if i else "chop1", p.xf.origin, -8.0)
+				if not quiet:
+					Fx.dust(p.xf.origin, 0.8)
+					G.snd.at("place_wood2" if i else "chop1", p.xf.origin, -8.0)
 				G.build.remove(id)
 				break
 	G.build.lifting = false
@@ -1602,6 +1603,8 @@ func spawn_boat(t: Transform3D, L: float, w: float, sail: bool) -> void:
 
 
 func _finish(v: Dictionary) -> void:
+	while v.has("tear"):  # старый дом разобран до того, как встанет новый, иначе из стен торчат куски прежней крыши
+		_tear(v, true)
 	for q: Array in v.queue:
 		_put(v, q)
 	var any := not (v.queue as Array).is_empty()
@@ -1854,7 +1857,7 @@ func save() -> Dictionary:
 		if not v.born:
 			continue
 		while v.has("tear"):
-			_tear(v)
+			_tear(v, true)
 		var left: Array = (v.crew as Crew).rest() if v.get("crew") else v.queue
 		var q := v.duplicate()
 		q.erase("crew")
