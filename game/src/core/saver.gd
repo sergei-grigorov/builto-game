@@ -4,7 +4,7 @@ extends RefCounted
 
 const DIR := "user://worlds"
 
-const NEW_WORLD := 4  # правила рельефа у новых миров: 1 - как в 1.0, 2 - пологие песчаные берега, 3 - материки, океаны и реки от моря до моря, 4 - пологие песчаные берега рек
+const NEW_WORLD := 5  # правила рельефа у новых миров: 1 - как в 1.0, 2 - пологие песчаные берега, 3 - материки, океаны и реки от моря до моря, 4 - пологие песчаные берега рек, 5 - прибрежные равнины и широкие долины
 
 var path := ""
 
@@ -51,7 +51,7 @@ func save() -> void:
 		return
 	var st := {
 		"v": 1, "sky": G.sky.save(), "player": G.player.save(), "flora": G.flora.save(), "loose": G.loose.save(), "fires": G.fires.save(),
-		"build": G.build.save(), "folk": G.folk.save(), "fauna": G.fauna.save(), "game": G.game.save(), "tips": G.hud.tips.save()}
+		"build": G.build.save(), "folk": G.folk.save(), "fauna": G.fauna.save(), "game": G.game.save(), "tips": G.hud.tips.save(), "trails": G.trails.save()}
 	var chunks := {}
 	for k: Vector3i in G.world.edited():
 		chunks[k] = G.world.save_chunk(k)

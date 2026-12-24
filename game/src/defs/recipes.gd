@@ -94,6 +94,8 @@ static func setup() -> void:
 	_r("plank_dark", 4, {"plank": 4, "resin": 1}, "workbench", 3.0)
 	_r("shingle", 2, {"plank": 3}, "workbench", 3.0, {"tool": "knife"})
 	_r("tiles", 1, {"tile": 4}, "workbench", 2.0)
+	_r("ashlar", 1, {"block": 4}, "workbench", 4.0, {"tool": "hammer"})
+	_r("plaster", 1, {"brick": 6, "lime": 1}, "workbench", 4.0)
 	_r("block", 1, {"stone": 2}, "workbench", 3.0, {"tool": "pick"})
 	_r("chest", 1, {"plank": 6, "rope": 1}, "workbench", 5.0)
 	_r("barrel", 1, {"plank": 6, "resin": 1}, "workbench", 5.0)

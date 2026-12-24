@@ -224,6 +224,11 @@ func _fetching(q: Person) -> Array:
 		if steps.is_empty():
 			var it := _tree(q)
 			if it.is_empty():
+				v.bare = true  # рядом вырублено: пора собирать лесоповал
+				if G.rng.randf() < 0.45:
+					var p := _plant()
+					if not p.is_empty():
+						return [p]
 				it = _far_tree(q)
 			if not it.is_empty():
 				_taken[it.id] = true
@@ -251,6 +256,21 @@ func _fetching(q: Person) -> Array:
 	if kind == "log" and G.rng.randf() < SAW and not (v.queue as Array).is_empty():
 		steps.append({"go": home, "r": 2.2, "do": "saw", "t": 5.0, "face": home, "carry": "", "fn": func() -> void: Fx.burst(home + Vector3(0, 0.8, 0), Color("e3b878"), 10, 1.0)})
 	return steps
+
+
+## Вырубку у деревни засаживают тем, что здесь росло.
+func _plant() -> Dictionary:
+	var p := Rafting.room(v.p, 15.0, 44.0)
+	if p == Vector3.INF:
+		return {}
+	var kind: String = {"wood": "birch", "stone": "fir", "tent": "fir", "stilt": "palm", "adobe": "palm"}.get(v.style, "")
+	var all: Array = FloraDefs.TREE_KIND.keys()
+	if not kind in all:
+		kind = all[0]
+	return {"go": p, "r": 1.3, "do": "dig", "t": 3.2, "face": p, "carry": "", "fn": func() -> void:
+		if Rafting.vacant(p, 2.6):
+			G.flora.plant_tree(kind, p)
+			G.snd.at("step_dirt1", p, -6.0)}
 
 
 ## Свободное дерево не в самой деревне, ближнее к складу.
@@ -337,6 +357,16 @@ func begin(kind: String) -> void:
 	v.stage = "build"
 	v.plan = (v.queue as Array).duplicate()
 	v.flaw = false
+	if Shipwright.PLANS.has(kind) and kind != "dinghy" and G.rng.randf() < 0.45 - skill() * 0.12:
+		# Пожалели шпангоутов: через один. На берегу стоит, а на воде борт не выдержит.
+		var ribs := [0]
+		v.leaky = true
+		v.queue = (v.queue as Array).filter(func(q: Array) -> bool:
+			if q[3].get("form", "") != "rib":
+				return true
+			ribs[0] += 1
+			return int(ribs[0]) % 2 == 1)
+		return
 	if not kind in ["house", "rich"] or v.style in ["tent", "stilt"] or G.rng.randf() > 0.62 - skill() * 0.14:
 		return
 	var weak := []

@@ -103,7 +103,7 @@ func enlist(v: Dictionary) -> void:
 		v.plots.append(at)
 		(v.get_or_add("fit", {}) as Dictionary)[str(v.done.size() - 1)] = 1
 		v.bonus = int(v.get("bonus", 0)) + 1
-		v.pop = mini(int(v.pop) + 2, 26)
+		v.pop = mini(int(v.pop) + 2, Folk.crowd(v))
 	v.erase("bought")
 	if G.folk._live.has(v.id):
 		G.folk._people(v)

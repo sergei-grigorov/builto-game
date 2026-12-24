@@ -1124,6 +1124,8 @@ def parts():
     o["p_brick"], o["p_brick2"] = slab([0.4, 0.2, 0.2], 0xB5583A, 1, 0.05), slab([0.4, 0.2, 0.2], 0xA34C32, 2, 0.05)
     o["p_adobe"] = slab([0.4, 0.2, 0.2], 0xC79A64, 1, 0.10)
     o["p_ice"] = slab([0.5, 0.3, 0.3], 0xC6E2EE, bev=0.08)
+    o["p_ashlar"] = grained(slab([1.2, 0.6, 0.4], 0xB5AC9E, bev=0.05), 28)
+    o["p_plaster"] = grained(slab([1.2, 0.6, 0.3], 0xEFE2CB, bev=0.04, var=0.0), 30)
     m = Mesh(4)
     g = m.rng
     m.box([0, 0, 0], [1, 0.8, 1], 0xC9A24C, bev=0.1)
@@ -1132,13 +1134,7 @@ def parts():
         a = g.uniform(-0.2, 0.2)
         m.add([[x - 0.015, y, -0.5], [x + 0.015, y, -0.5], [x + a * 0.2, y - 0.02, g.uniform(0.1, 0.56)]], [[0, 2, 1]], hx((0xE6C878, 0xD9B45A, 0xB48E3E)[q % 3]), np.tile([0, 1.0, 0], (3, 1)))
     o["p_thatch"] = m
-    m = Mesh(5)
-    for j in range(3):
-        for i in range(4):
-            x, z = -0.375 + i * 0.25, -0.33 + j * 0.33
-            m.tube([[x, 0.30 - j * 0.12, z - 0.17], [x, 0.22 - j * 0.12, z + 0.19]], 0.128, 8, (0xB4553A, 0xC4623F, 0xA34A32)[(i + j) % 3], caps=0x8A3A26, sq=1.6)
-    m.box([0, -0.25, 0], [1, 0.4, 1], 0x8A4630, bev=0.05)
-    o["p_tiles"] = m
+    o["p_tiles"] = grained(slab([1, 0.12, 1], 0xC0603F, bev=0.12, var=0.02), 29)
     m = Mesh(3)
     for i in range(6):
         for j in range(2):
@@ -1152,7 +1148,7 @@ def parts():
 
 # Чем покрыт предмет: 22 холст и верёвка, 23 глина, 24 кожа, тесто, плоды. Дерево узнаём по цвету.
 CLOTHY = "rope thread cloth rag bandage shirt sack seeds wool cotton line ropeladder bale sandbag hat p_cloth f_rug f_hammock f_bedroll f_bed fiber flax"
-CLAYEY = "clay bowl bowl_raw pot pot_raw soup stew porridge tea_cup milk jam water_bowl lamp f_vase p_brick p_adobe p_tiles brick_raw tile_raw brick adobe tile tiles"
+CLAYEY = "clay bowl bowl_raw pot pot_raw soup stew porridge tea_cup milk jam water_bowl lamp f_vase p_brick p_adobe brick_raw tile_raw brick adobe tile tiles"
 SOFT = "leather hide waterskin boots coat_leather coat_fur hat_fur saddle bread dough cheese potato pumpkin melon orange coconut apple mushroom cabbage meat poultry fat wax book book_red sap f_beehive pie meat_pie"
 OF = {k: n for n, line in ((22, CLOTHY), (23, CLAYEY), (24, SOFT)) for k in line.split()}
 

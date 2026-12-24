@@ -6,7 +6,8 @@ class_name Ages
 const NEWS := 260.0  # м в сутки идёт молва
 const NEAR := 160.0  # соседи видят сразу
 const LAG := 1.0  # суток осваивают услышанное
-const MOST := 46  # построек в самом большом городе
+const MOST := 46  # построек в городе
+const CITY := 70  # а в большом, с портом и каменными домами
 
 static var clock := -1.0  # день, который сейчас доживает деревня; меньше нуля - живём вместе с миром
 
@@ -88,13 +89,24 @@ static func vigor(v: Dictionary) -> float:
 
 
 static func limit(v: Dictionary) -> int:
-	if v.has("folks") and int(v.pop) < 2:
+	if v.has("folks") and int(v.pop) < 2 and str(v.id).begins_with("n"):
 		return 5  # одиночка: огонь, дом, огород и колодец
 	if v.get("wild", false):
 		return 9 + int(6.0 * vigor(v))
-	if int(v.rep) > 0 or v.has("gift"):
-		return MOST  # кому игрок помогал, тем расти до города
-	return int(lerpf(13.0, MOST - 2.0, vigor(v) * vigor(v)))
+	return Fate.cap(v)
+
+
+## Построек на счету: суда, починки и развалины не в счёт.
+static func count(v: Dictionary) -> int:
+	var n := -(v.get("ruin", {}) as Dictionary).size()
+	for k: String in v.done:
+		n += 0 if Folk.FLEET.has(k) or k in ["mend", "rebuild"] else 1
+	return maxi(0, n)
+
+
+## Есть ли куда расти: место не упёрлось в свой потолок и не пустеет. По большой нужде строят и сверх него.
+static func room(v: Dictionary) -> bool:
+	return not Fate.holds(v) and (count(v) < limit(v) or v.get("want") is String or G.folk._lost(v) >= 0)
 
 
 ## Отношение к игроку: где он бывал и не нажил врагов, там чаще вспоминают о нём, быстрее перенимают новое и строятся.
@@ -108,15 +120,19 @@ static func bond(v: Dictionary) -> float:
 
 ## Построек в сутки, пока игрока нет.
 static func pace(v: Dictionary) -> float:
-	var k := 0.35 + 0.55 * vigor(v)
+	var k := 0.30 + 0.32 * vigor(v) + 0.11 * Fate.rank(v)
 	if int(v.rep) > 0:
 		k = maxf(k, 0.8)
 	return k * bond(v) * (1.0 + 0.08 * crafts(v)) * (0.35 if v.get("wild", false) else 1.0)
 
 
 ## Сколько построек стояло бы в этой деревне сегодня, если она росла с первого дня.
+## Опустевшие росли только до своего последнего дня.
 static func size_now(v: Dictionary) -> int:
-	return clampi(6 + int(G.sky.time * pace(v)), 6, limit(v))
+	var end := Fate.doom(v)
+	if end < 0.0:
+		return clampi(int(limit(v) * 0.62), 7, 21)
+	return clampi(6 + int(minf(G.sky.time, end) * pace(v)), 6, limit(v))
 
 
 static func souls(v: Dictionary) -> int:
@@ -132,18 +148,22 @@ static func found(v: Dictionary, most := 100000) -> void:
 		return
 	v.born = true
 	v.last = G.sky.time
-	if not v.has("want"):
-		v.want = size_now(v)
+	if v.get("want") is int or v.get("want") is float:
+		v.full = int(v.want)  # недозаложенные в прежних сохранениях
+		v.erase("want")
+	if not v.has("full"):
+		v.full = size_now(v)
 		F.war.apart(v)
 	var n := (v.done as Array).size()
-	clock = G.sky.time * (n + 1.0) / float(v.want)
+	clock = G.sky.time * (n + 1.0) / float(v.full)
 	adopt(v)
-	if n < int(v.want):
+	if n < int(v.full):
 		F._start_next(v)
 	clock = -1.0
 	v.pop = maxi(int(v.pop), mini(F.homes(v) * 2, 24))
-	if (v.done as Array).size() >= int(v.want) or (v.done as Array).size() == n:
+	if (v.done as Array).size() >= int(v.full) or (v.done as Array).size() == n:
 		v.ready = true
+		v.erase("full")
 	v.laying = "found"
 	_lay(v, most)
 
@@ -151,6 +171,15 @@ static func found(v: Dictionary, most := 100000) -> void:
 ## Детали очередной постройки ставим понемногу, чтобы кадр не вставал.
 static func _lay(v: Dictionary, most: int) -> void:
 	var F := G.folk
+	if v.laying == "part":
+		# Очередную постройку застанут начатой: остальное доделает артель при игроке.
+		for i in most:
+			if (v.queue as Array).size() <= int(v.keep):
+				v.erase("laying")
+				v.erase("keep")
+				return
+			F._put(v, v.queue.pop_front())
+		return
 	if (v.queue as Array).size() > most:
 		for i in most:
 			F._put(v, v.queue.pop_front())
@@ -164,13 +193,18 @@ static func _lay(v: Dictionary, most: int) -> void:
 ## Игрок возвращается: считаем, сколько за это время построили, и доводим по одной постройке.
 static func owe(v: Dictionary) -> void:
 	G.folk.gossip.catch_up(v)
+	Fate.live(v)
+	if Fate.holds(v):
+		return
 	var gone: float = G.sky.time - float(v.last)
 	if v.has("owed") or gone < 0.5:
 		return
+	v.erase("parted")
 	G.folk.war.apart(v)
 	var n := (v.done as Array).size()
-	v.owed = {"t": v.last, "n": clampi(int(gone * pace(v) + float(v.work) * 0.6), 0, maxi(0, limit(v) - n)), "k": 0, "was": n}
+	v.owed = {"t": v.last, "n": clampi(int(gone * pace(v) + float(v.work) * 0.6), 0, maxi(0, limit(v) - count(v))), "k": 0, "was": n}
 	v.work = 0.0
+	Ruins.pass_days(v, gone)
 	v.last = G.sky.time
 
 
@@ -192,7 +226,8 @@ static func step(v: Dictionary, most := 100000) -> void:
 		F._kin(v, minf(part, 0.25))
 	if int(o.k) < int(o.n):
 		var was := (v.done as Array).size()
-		F._start_next(v)
+		if not Fate.mend(v, true) or F._lost(v) >= 0:
+			F._start_next(v)
 		if (v.done as Array).size() > was:
 			v.laying = "step"
 			_lay(v, most)
@@ -207,10 +242,40 @@ static func step(v: Dictionary, most := 100000) -> void:
 
 ## Есть ли ещё что достраивать.
 static func pending(v: Dictionary) -> bool:
-	return v.has("laying") or v.has("owed") or not v.get("ready", false)
+	return v.has("laying") or v.has("owed") or not v.get("ready", false) or Fate.rotting(v)
 
 
 static func work(v: Dictionary, most := 100000) -> void:
+	if not v.has("laying") and v.get("ready", false) and v.has("empty"):
+		v.erase("owed")
+		Fate.rot(v, most * 2)
+		return
+	_work(v, most)
+	if most < 1000 and not pending(v) and not v.get("parted", false):
+		_part(v)
+
+
+## Треть поселений застаёшь посреди стройки: дом уже поднят на треть или на две, люди работают.
+static func _part(v: Dictionary) -> void:
+	Fate.live(v)
+	v.parted = true
+	if v.get("wild", false) or not room(v) or not (v.queue as Array).is_empty() or absi(hash([v.id, int(G.sky.time / 2.0)])) % 100 > 36:
+		return
+	var F := G.folk
+	F._start_next(v)
+	var n := (v.queue as Array).size()
+	if n < 14 or Folk.FLEET.has(v.done[-1]):
+		if n > 0:
+			v.laying = "step"
+		return
+	v.plan = (v.queue as Array).duplicate()
+	v.stage = "build"
+	v.flaw = false
+	v.keep = int(n * (0.3 + 0.5 * float(absi(hash([v.id, v.done.size()])) % 100) / 100.0))
+	v.laying = "part"
+
+
+static func _work(v: Dictionary, most: int) -> void:
 	if v.get("ready", false) and v.get("laying", "") != "found":
 		step(v, most)
 	else:

@@ -8,14 +8,14 @@ const MOST := 15
 const SIZE: Dictionary = {"log": Vector3(3.0, 0.27, 0.27), "bamboo": Vector3(3.0, 0.12, 0.12), "block": Vector3(0.52, 0.28, 0.32), "adobe": Vector3(0.52, 0.28, 0.32)}
 const LOOK: Dictionary = {"log": "p_log1", "block": "p_block", "adobe": "p_adobe", "bamboo": "p_bamboo"}
 
-var crew: Crew
+var crew: Object  # артель деревни или лесоповал: raw(), store(), gift(), v
 var _view := MultiMeshInstance3D.new()
 var _box := CollisionShape3D.new()
 var _n := -1
 var _at := Vector3.INF
 
 
-func _init(of: Crew) -> void:
+func _init(of: Object) -> void:
 	crew = of
 	collision_layer = G.LAYER_BUILD
 	collision_mask = 0
@@ -74,7 +74,7 @@ func takes(id: String) -> bool:
 
 ## Куда ляжет следующая штука.
 func plan(st: Dictionary) -> Dictionary:
-	var m := crew.raw()
+	var m: String = crew.raw()
 	var size := G.loose.size_of(st)
 	var p := spot(m, _n)
 	p.y += (size.y - (SIZE[m] as Vector3).y) * 0.5

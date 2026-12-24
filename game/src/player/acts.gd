@@ -176,6 +176,7 @@ func _scan() -> void:
 	bar = -1.0
 	target = null
 	_ghost.visible = false
+	G.folk.harbor.hail(self)
 	if p.vehicle:
 		p.vehicle.options(self)
 		return
@@ -254,6 +255,8 @@ func _scan() -> void:
 		elif c is Sack:
 			label = Lang.t("Мешок с вещами")
 			list.append(act(Lang.t("Забрать"), "@bag", "take", 0.35, (c as Sack).take))
+		elif c is Beach.Stack:
+			(c as Beach.Stack).hail(self)
 		elif c is SitePile:
 			label = Lang.t("Куча стройки: %s") % (c as SitePile).crew.v.name
 		elif c is Vehicle:
@@ -1643,6 +1646,9 @@ func _o_piece(q: Build.Piece) -> void:
 	if q.data.has("camp_box"):
 		Squad.box_options(self, q)
 		return
+	if q.data.has("jail") and not G.folk.jail.on.is_empty():
+		G.folk.jail.wall_acts(self, q, at)
+		return
 	if q.fix == "lashed":
 		if int(q.data.get("ropes", 1)) > 0:
 			label = Lang.t("Привязано: %s, %d кг") % [Lang.low(Items.title(q.data.st.id)), int(Cargo.weight(q.data.st))]
@@ -1905,7 +1911,7 @@ func _warn(q: Build.Piece) -> bool:
 ## Неподходящий киль или шпангоут разбивают прямо на месте: доски и палки ложатся рядом.
 ## Чужая постройка: при свидетелях это проступок, и о нём расскажут соседям.
 func _wrong(q: Build.Piece, what := "break", k := 5) -> void:
-	if q.folk > 0 and not q.data.has("trek"):
+	if q.folk > 0 and not q.data.has("trek") and not q.data.has("jail"):
 		G.folk.gossip.spoil(q.xf.origin, what, k)
 
 

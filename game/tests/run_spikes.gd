@@ -49,6 +49,8 @@ func run(t: Node, seed_v: int) -> void:
 				tm = us
 				top = k
 		n += 1
+		if n % 400 == 0:
+			print("  ", n, " кадров, ", int(at), " из ", int(way), " м, ", Time.get_ticks_msec())
 		if all > 4000.0:
 			slow.append([all, top, tm, int(at)])
 	print("кадров %d, дольше 4 мс: %d, дольше 8 мс: %d, дольше 16 мс: %d" % [n, slow.size(), slow.filter(func(q: Array) -> bool: return q[0] > 8000.0).size(), slow.filter(func(q: Array) -> bool: return q[0] > 16000.0).size()])

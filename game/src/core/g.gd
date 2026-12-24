@@ -22,6 +22,7 @@ static var loose: Loose
 static var fires: Fires
 static var fauna: Fauna
 static var folk: Folk
+static var trails: Trails
 static var player: Player
 static var hud: Hud
 static var snd: Snd
@@ -47,9 +48,9 @@ static func load_art() -> void:
 	for i in lib.get_item_list():
 		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
 	_thin_tuft("tuft0")
-	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
+	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_ashlar", "p_plaster", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
 		if _models.has(n):
-			_models[n + "_far"] = _slab(_models[n], n in ["p_tiles", "p_thatch", "p_shingle"])
+			_models[n + "_far"] = _slab(_models[n], n in ["p_thatch", "p_shingle"])
 	for n: String in ["p_log1", "p_peeled1", "p_bamboo", "p_stick"]:
 		if _models.has(n):
 			_models[n + "_far"] = _prism(_models[n], 7)
@@ -259,6 +260,10 @@ static func bye() -> void:
 	Kit._pics.clear()
 	MapView._cache.clear()
 	Fx._mats.clear()
+	Quarter._mesh.clear()
+	Throng._figure.clear()
+	Quarter._arrays.clear()
+	Ruins._kept.clear()
 	tree.quit()
 
 

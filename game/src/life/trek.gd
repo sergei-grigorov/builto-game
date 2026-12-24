@@ -20,7 +20,7 @@ func tick(dt: float) -> void:
 		return
 	_tick = 9.0
 	if list.size() < 3 and G.sky.hour() > 6.5 and G.sky.hour() < 15.0 and G.rng.randf() < (0.05 if G.folk.gossip.acts.is_empty() else 0.12):
-		var near := G.folk.around(G.player.global_position, 2).filter(func(v: Dictionary) -> bool: return v.born)
+		var near := G.folk.around(G.player.global_position, 2, true).filter(func(v: Dictionary) -> bool: return v.born)
 		if near.size() > 1:
 			var a: Dictionary = near[G.rng.randi() % mini(near.size(), 3)]
 			var b: Dictionary = near[G.rng.randi() % near.size()]
@@ -41,9 +41,17 @@ func start(a: Dictionary, b: Dictionary) -> Dictionary:
 	for i in 40:
 		var p: Vector3 = (a.p as Vector3).lerp(b.p, i / 39.0)
 		wet += 1 if G.world.water_level(p.x, p.z) > -900.0 else 0
-	if wet > 3:
+	var by := Rafting.route(a.p, b.p) if wet > 3 else {}
+	if wet > 3 and by.is_empty():
 		return {}
 	var t := {"id": randi() & 0xffffff, "from": a.id, "to": b.id, "n": 1 + G.rng.randi() % 3, "way": len, "at": 14.0, "back": false, "stay": 0.0, "camp": false}
+	if not by.is_empty():
+		t.a = G.arr(by.a)
+		t.b = G.arr(by.b)
+	# Везут голодным соседям еды.
+	if Larder.days(b) < 1.5 and Larder.days(a) > 3.5 and not G.folk.war.at_war(a, b):
+		t.food = 0.3 * Larder.food(a)
+		a.food = Larder.food(a) - float(t.food)
 	list.append(t)
 	if G.folk._live.has(a.id):
 		G.say(Lang.t("%s: %s в гости, в деревню %s") % [a.name, Lang.t("пошёл человек") if t.n == 1 else Lang.t("пошли люди"), b.name])
@@ -105,6 +113,13 @@ func _step(t: Dictionary, dt: float) -> void:
 func _visit(t: Dictionary, a: Dictionary, b: Dictionary) -> void:
 	t.stay = 0.08
 	G.folk.gossip.visit(a, b)
+	b.traffic = float(b.get("traffic", 0.0)) + 0.3
+	if t.has("food"):
+		Larder.add(b, float(t.food))
+		t.erase("food")
+		G.folk.war.shift(a, b, 12)
+		if a.seen or b.seen:
+			G.say(Lang.t("%s: соседи из деревни %s привезли еды") % [b.name, a.name], "ok")
 	_hide(t)
 	if G.rng.randf() < 0.22:
 		G.folk.war.shift(a, b, -28)
@@ -217,6 +232,7 @@ class Walker extends Brain:
 	var trek: Dictionary
 	var host: Trek
 	var i := 0
+	var _swam: Variant = null  # в какую сторону уже переправился
 
 	func label(q: Person) -> String:
 		return Lang.t("%s, %s в деревню %s") % [q.pname, Lang.t("идёт") if not trek.back else Lang.t("возвращается"), G.folk.villages[trek.from if trek.back else trek.to].name]
@@ -246,6 +262,22 @@ class Walker extends Brain:
 			var f := Brain.to(q, camp.at)
 			q._yaw = atan2(-f.x, -f.z)
 			return [Vector3.ZERO, 0.0]
+		if trek.has("a"):
+			# По реке: дошли до воды, сели на плот, сошли у соседей.
+			if not q._steps.is_empty():
+				var go := q._follow(_dt)
+				if i == 0:
+					trek.at = float(trek.way) - Brain.to(q, G.folk.villages[trek.from if trek.back else trek.to].p).length()
+				return [go, 1.6 if go != Vector3.ZERO and go != Vector3.INF else 0.0]
+			var on: Vector3 = G.vec(trek.b if trek.back else trek.a)
+			var off: Vector3 = G.vec(trek.a if trek.back else trek.b)
+			if _swam != trek.back and Brain.to(q, on).length() < Brain.to(q, off).length():
+				_swam = trek.back
+				var side := (off - on).normalized().cross(Vector3.UP) * (i - 1) * 2.0
+				q._steps = [{"go": on + side, "r": 3.0, "do": "lift", "t": 1.0 + i * 2.0, "carry": "", "wait": 200.0, "fn": Callable()}, Rafting.ride(on + side, off + side, 4)]
+				q._on = false
+				q._left = 0.0
+				return [Vector3.ZERO, 0.0]
 		q.state = "walk"
 		var end: Vector3 = G.folk.villages[trek.from if trek.back else trek.to].p
 		var v := Brain.to(q, end)

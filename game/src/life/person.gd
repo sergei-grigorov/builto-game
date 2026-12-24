@@ -37,6 +37,13 @@ var _load: MeshInstance3D
 var _scare := 0.0
 
 
+## Имя жителя номер i, когда самого человека ещё нет.
+static func name_of(v: Dictionary, i: int) -> String:
+	var s := hash([v.id, i])
+	var names: Array = Folk.NAMES_F if s % 2 == 0 else Folk.NAMES_M
+	return names[(s / 7) % names.size()]
+
+
 func setup(v: Dictionary, i: int) -> void:
 	village = v
 	index = i
@@ -89,6 +96,7 @@ func setup(v: Dictionary, i: int) -> void:
 
 var _dine := 0.0
 var _dish: Node3D = null
+var cup := false  # вместо миски кружка: в таверне
 
 
 ## Сесть за еду: миска в левой руке, правой подносит ко рту. В голодной деревне мисок не видно.
@@ -107,7 +115,13 @@ func _bowl(on: bool) -> void:
 		return
 	_dish = BoneAttachment3D.new()
 	_sk.add_child(_dish)
-	(_dish as BoneAttachment3D).bone_name = "handL"
+	(_dish as BoneAttachment3D).bone_name = "handR" if cup else "handL"
+	if cup:
+		var c := G.model("", _dish)
+		c.mesh = Tavern.mug()
+		c.position = Vector3(0, -0.04, -0.09)
+		c.rotation.x = deg_to_rad(-75.0)
+		return
 	var m := G.model("stew" if seed_v % 2 else "soup", _dish)
 	m.position = Vector3(0, -0.02, -0.10)
 	m.rotation.x = deg_to_rad(-75.0)
@@ -147,6 +161,7 @@ var _acc := 0.0
 var _dodge := 0.0
 var _hand := 1.0
 var _look_t := 0.0
+var _trod := 0.0  # сколько прошёл с прошлой отметки на тропе
 
 
 func _physics_process(dt: float) -> void:
@@ -167,6 +182,8 @@ func _physics_process(dt: float) -> void:
 				_free_will()
 		return
 	_t -= dt
+	if collision_mask == 0 and not brain is Tavern.Guest:
+		collision_mask = G.SOLID  # встал из-за стола
 	Creature._unstick(self)
 	_bite -= dt
 	_angry = maxf(0.0, _angry - dt)
@@ -205,7 +222,7 @@ func _physics_process(dt: float) -> void:
 		if brain is Mate:
 			state = "work" if brain.task != "" and sp <= 0.0 else state
 		elif state != "sit" or sp > 0.0:
-			state = "work" if brain.task != "" and sp <= 0.0 else "walk" if sp > 0.0 else "sit" if state == "sit" else "idle"
+			state = "work" if brain.task != "" and sp <= 0.0 else "walk" if sp > 0.0 else state if state in ["sit", "sleep"] else "idle"
 		if brain.done:
 			_free_will()
 			if is_queued_for_deletion():
@@ -289,6 +306,11 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	if is_on_wall() and sp > 0.0 and is_on_floor():
 		velocity.y = 3.9
+	_trod += Vector2(was.x - global_position.x, was.z - global_position.z).length()
+	if _trod > 1.4:
+		_trod = 0.0
+		if is_on_floor():
+			G.trails.step(global_position)
 	if sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.3:
 		_stuck += dt
 		if _stuck > 2.5:
@@ -302,7 +324,7 @@ func _physics_process(dt: float) -> void:
 				_goal = global_position + Vector3(G.rng.randf_range(-4, 4), 0, G.rng.randf_range(-4, 4))
 	else:
 		_stuck = maxf(0.0, _stuck - dt)
-	_animate(dt, was.distance_to(global_position) / dt, d)
+	_animate(dt, 0.0 if sp <= 0.0 and state == "sit" else was.distance_to(global_position) / dt, d)
 
 
 ## Загон обходят стороной, а не тычутся в жерди. Кому надо внутрь или наружу, перелезает.
@@ -432,6 +454,9 @@ func _carry(kind: String) -> void:
 	_load.visible = kind != ""
 	if kind == "":
 		return
+	if kind in Beach.CARRY:
+		Beach.bear(self, kind)
+		return
 	var long := kind in ["log", "bamboo"]
 	if kind == "carcass":
 		_load.mesh = G.mesh("meat")
@@ -508,6 +533,11 @@ func _plan() -> void:
 			_left = 0.0
 			return
 		_t = minf(_t, 4.0)
+	_steps = G.folk.beach.next(village, self)
+	if not _steps.is_empty():
+		_on = false
+		_left = 0.0
+		return
 	if kid or G.rng.randf() < 0.22:
 		var a := G.rng.randf() * TAU
 		_go(village.fire + Vector3(cos(a), 0, sin(a)) * G.rng.randf_range(3.0, 10.0))
@@ -658,7 +688,7 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		dead = true
 		if not guest:
 			village.pop = maxi(1, int(village.pop) - 1)
-		if who == G.player:
+		if who == G.player and not brain is Harbor.Hand:  # на судне свои счёты: там узнают, только если останутся свидетели
 			village.rep = int(village.rep) - 30
 			G.folk.gossip.bad(village, "kill", 40, true)
 		Fx.dust(global_position + Vector3(0, 0.8, 0), 1.6)

@@ -31,7 +31,8 @@ static func add(v: Dictionary, n: float) -> void:
 ## Прожить dt суток. При игроке охотники добывают сами, поэтому в счёт идёт только малая часть их доли.
 static func live(v: Dictionary, dt: float, seen: bool) -> void:
 	var done: Array = v.done
-	var got: float = done.count("field") * 3.0 * HARVEST[clampi(G.sky.season(), 0, 3)] + done.count("pen") * 1.4 + done.count("pier") * 2.2
+	var got: float = done.count("field") * 3.0 * HARVEST[clampi(G.sky.season(), 0, 3)] + done.count("pen") * 1.4 + done.count("pier") * 2.2 + done.count("port") * 9.0 + done.count("market") * 5.0 + done.count("store") * 3.0  # в порт и на рынок еду везут со стороны
+	got += Ruins.alive(v) * 0.9  # у каждого дома свои грядки, а в город везут со всей округи
 	got += ceilf(int(v.pop) / 4.0) * 2.0 * (0.4 if seen else 1.0)
 	got += int(v.pop) * 0.35  # ягоды, грибы, коренья
 	if lean(v):

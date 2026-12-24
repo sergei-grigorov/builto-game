@@ -11,6 +11,9 @@ func run(t: Node, seed_v: int) -> void:
 	var all := F.around(P.global_position, 4)
 	var home: Dictionary = all[0]
 	await t.sec(1.5)
+	home.rank = 3
+	for v in all:
+		v.doom = 1e9  # здесь проверяем рост: пустеть никому не надо, см. run_fate
 	Ages.hurry(home)
 	print("    дома день %.1f построек %d жителей %d" % [G.sky.time, home.done.size(), int(home.pop)])
 	# Молва.

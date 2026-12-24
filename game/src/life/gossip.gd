@@ -8,6 +8,7 @@ const NEAR := 900.0  # ближе к игроку новости носят но
 const OLD := 28.0  # суток помнят
 const FADE := 0.62  # что остаётся от слуха после пересказа
 const WALK := 520.0  # ближе этого свои сами сходят и сдадут
+const PASS := 260.0  # чужая деревня на пути: завернут, если она не дальше
 const EYES := 45.0  # с такого расстояния видят, что творится
 static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих"})
 
@@ -30,6 +31,12 @@ func bad(v: Dictionary, what: String, k: int, known := false) -> void:
 		_calm[key] = G.sky.time + 0.012
 		v.rep = int(v.rep) - k
 		G.say(Lang.t("%s: это видели. Репутация %d") % [v.name, int(v.rep)], "bad")
+	if what in ["kill", "fire"]:
+		v.wanted = G.sky.time  # за такое берут под стражу: см. Jail
+		if what == "kill":
+			v.kills = int(v.get("kills", 0)) + 1
+	elif what in ["steal", "break", "hit"]:
+		Jail.ban(v)
 	_note(v, what, k, true)
 	_mates(v, what)
 
@@ -149,7 +156,8 @@ func _send(v: Dictionary, a: Dictionary) -> void:
 		m.tell = {"a": a.id, "v": v.id, "t": G.sky.time + G.rng.randf_range(0.015, 0.06)}
 
 
-## Созрел: отделяется от отряда, идёт к огню деревни, рассказывает и возвращается.
+## Созрел: отделяется от отряда, идёт к огню деревни, рассказывает и возвращается. Та деревня уже далеко - ждёт первой, что
+## попадётся на пути, и распускает слух там.
 func _walkers() -> void:
 	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
 		for m: Dictionary in s.mates:
@@ -158,11 +166,23 @@ func _walkers() -> void:
 			var q := s.person(m)
 			var v: Dictionary = G.folk.villages.get(m.tell.v, {})
 			var list := acts.filter(func(a: Dictionary) -> bool: return a.id == m.tell.a)
-			if v.is_empty() or list.is_empty() or (v.get("told", {}) as Dictionary).has(m.tell.a):
+			if v.is_empty() or list.is_empty():
 				m.erase("tell")
 				continue
-			if q == null or q.state == "sleep" or s._aboard(q) or not q._steps.is_empty() or G.flat(v.p).distance_to(G.flat(q.global_position)) > WALK:
+			if q == null or q.state == "sleep" or s._aboard(q) or not q._steps.is_empty():
 				continue
+			var there := G.flat(v.p).distance_to(G.flat(q.global_position)) < WALK
+			if there and (v.get("told", {}) as Dictionary).has(m.tell.a):
+				m.erase("tell")
+				continue
+			if not there:
+				v = {}
+				for w in G.folk.around(q.global_position, 1):
+					if w.born and G.flat(w.p).distance_to(G.flat(q.global_position)) < PASS and not (w.get("told", {}) as Dictionary).has(m.tell.a):
+						v = w
+						break
+				if v.is_empty():
+					continue
 			var a: Dictionary = list[0]
 			q._get_up()
 			q._on = false
@@ -173,7 +193,7 @@ func _walkers() -> void:
 				back.call()
 				m.erase("tell")
 				if not (v.get("told", {}) as Dictionary).has(a.id):
-					hear(v, a, 1.0)
+					hear(v, a, 1.0 if there else 0.75)
 					G.say(Lang.t("%s сходил в деревню %s и сдал тебя") % [m.name, v.name], "bad")}]
 			if q.global_position.distance_to(G.player.global_position) < 30.0:
 				G.say(Lang.t("%s куда-то засобирался") % m.name)
@@ -232,7 +252,7 @@ func tick(dt: float) -> void:
 			acts.erase(a)
 	_walkers()
 	_chatter()
-	for v in G.folk.around(G.player.global_position, 1):
+	for v in G.folk.around(G.player.global_position, 1, true):
 		if v.born:
 			catch_up(v)
 

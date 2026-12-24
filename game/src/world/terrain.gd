@@ -28,6 +28,7 @@ var _mid_rect := Vector4()
 var _mat_mid: ShaderMaterial
 var _mat_far: ShaderMaterial
 var _tick := 0.0
+var _again: Dictionary = {}  # куски, которым сменили одежду: перестроить, когда не до срочного
 var _under := false
 var _lava: Dictionary = {}
 var magma: Magma
@@ -154,8 +155,15 @@ func refresh(d: Dictionary) -> void:
 	_grass_wait = 0.4
 
 
+## Земля та же, а рисунок на ней другой (протоптали дорогу): перестроим кусок, как только разойдёмся со срочным.
+func again(k: Vector3i) -> void:
+	if _chunks.has(k) or _flying.has(k):
+		_again[k] = true
+
+
 func _start(k: Vector3i) -> void:
 	_want.erase(k)
+	_again.erase(k)
 	_flying[k] = int(_flying.get(k, 0)) + 1
 	_ver[k] = int(_ver.get(k, 0)) + 1
 	var items: Array = []
@@ -178,12 +186,11 @@ func _build(items: Array, chunk: Variant = null) -> void:
 		G.job(func() -> void:
 			var a: Array = w.build_part(q[0]) if q[1] else w.build_chunk(q[0])
 			var mesh: ArrayMesh = null
-			var shape: ConcavePolygonShape3D = null
+			var shape: Array[ConcavePolygonShape3D] = []
 			var ore: ArrayMesh = null
 			if not a.is_empty():
 				mesh = _mesh(a)
-				shape = ConcavePolygonShape3D.new()
-				shape.set_faces(a[2])
+				shape = _shapes(a[2], CHUNK * (0.5 if q[1] else 1.0))
 				ore = Ores.build(w, Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0), a)
 			_lock.lock()
 			batch.got.append([q[0], q[1], q[2], mesh, shape, ore])
@@ -191,6 +198,27 @@ func _build(items: Array, chunk: Variant = null) -> void:
 			if batch.left == 0:
 				_done.append(batch)
 			_lock.unlock())
+
+
+## Земля для столкновений четвертями куска: движок строит дерево граней при первом касании, и целый кусок разом - это рывок.
+static func _shapes(f: PackedVector3Array, side: float) -> Array[ConcavePolygonShape3D]:
+	var out: Array[ConcavePolygonShape3D] = []
+	var quarter: Array[PackedVector3Array] = [f]
+	if f.size() > 3000:
+		quarter = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+		var half := side * 1.5
+		for i in range(0, f.size(), 3):
+			var q := quarter[(1 if f[i].x + f[i + 1].x + f[i + 2].x > half else 0) + (2 if f[i].z + f[i + 1].z + f[i + 2].z > half else 0)]
+			q.append(f[i])
+			q.append(f[i + 1])
+			q.append(f[i + 2])
+	for q in quarter:
+		if q.is_empty():
+			continue
+		var s := ConcavePolygonShape3D.new()
+		s.set_faces(q)
+		out.append(s)
+	return out
 
 
 ## С какого расстояния видна прореженная сетка: метров на точку экрана, около 18 и 36 метров от глаз.
@@ -237,6 +265,12 @@ func _process(dt: float) -> void:
 				bp = _want[k]
 				best = k
 		_start(best)
+	if _running == 0 and not _again.is_empty():
+		var k: Vector3i = _again.keys()[0]
+		if _chunks.has(k):
+			_start(k)
+		else:
+			_again.erase(k)
 	_lock.lock()
 	var got := _done
 	_done = []
@@ -250,8 +284,9 @@ func _process(dt: float) -> void:
 			break
 		_running -= 1
 		n += 1 if _apply(got[i]) else 0
-	if not _bodies.is_empty():
-		_body(_bodies.pop_front())
+	# За кадр - одна четверть земли; ближние куски ждать не могут и ставятся целиком в _place.
+	if not _bodies.is_empty() and _body(_bodies[0], true):
+		_bodies.pop_front()
 	if not _grass_dirty.is_empty():
 		_grass_wait -= dt
 		if _grass_wait < 0.0:
@@ -303,7 +338,7 @@ func _apply(batch: Dictionary) -> bool:
 	return any
 
 
-func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: ConcavePolygonShape3D, ore: ArrayMesh = null) -> void:
+func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePolygonShape3D], ore: ArrayMesh = null) -> void:
 	if mesh == null:
 		_free_piece(q)
 		return
@@ -331,18 +366,40 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: ConcavePolygonSh
 		_bodies.append([q, at, shape])
 
 
-func _body(b: Array) -> void:
+## Поставить землю под ноги: [кусок, место, формы]. slow - по одной форме за вызов. Возвращает, всё ли готово.
+func _body(b: Array, slow := false) -> bool:
 	var q: Dictionary = b[0]
 	if q.mi == null:
-		return
+		return true
+	var shapes: Array = b[2]
 	if q.body == null:
 		q.body = StaticBody3D.new()
 		q.body.collision_layer = G.LAYER_TERRAIN
 		q.body.collision_mask = 0
 		q.body.position = b[1]
-		q.body.add_child(CollisionShape3D.new())
 		add_child(q.body)
-	(q.body.get_child(0) as CollisionShape3D).shape = b[2]
+	var k: int = b[3] if b.size() > 3 else 0
+	while k < shapes.size():
+		var c: CollisionShape3D
+		if k < q.body.get_child_count():
+			c = q.body.get_child(k)
+			c.shape = shapes[k]
+		else:
+			c = CollisionShape3D.new()
+			c.shape = shapes[k]
+			q.body.add_child(c)
+		k += 1
+		if slow and k < shapes.size():
+			if b.size() > 3:
+				b[3] = k
+			else:
+				b.append(k)
+			return false
+	for i in range(q.body.get_child_count() - 1, shapes.size() - 1, -1):
+		var c: Node = q.body.get_child(i)
+		q.body.remove_child(c)
+		c.queue_free()
+	return true
 
 
 func _lava_at(k: Vector3i) -> void:

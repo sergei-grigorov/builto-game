@@ -202,10 +202,10 @@ func _wake_region(k: Vector3i) -> void:
 	b.collision_layer = G.LAYER_BUILD
 	b.collision_mask = 0
 	b.set_meta("region", k)
-	add_child(b)
 	r.body = b
 	for id: int in r.ids:
 		_embody(parts[id], r)
+	add_child(b)  # со всеми формами сразу: по одной тело пересчитывалось бы сотни раз
 
 
 func _sleep_region(k: Vector3i) -> void:
@@ -399,6 +399,8 @@ func remove(id: int, burnt := false) -> void:
 	var p: Piece = parts.get(id)
 	if p == null:
 		return
+	if not lifting and p.data.has("lot"):
+		G.folk.quarter.hurt(p.data.lot)
 	var near := structure.neighbors(id)
 	for q in near:
 		_dirty[q] = true
@@ -498,6 +500,12 @@ func knock(id: int, push := Vector3.ZERO) -> void:
 	if G.player.global_position.distance_to(p.xf.origin) > 60.0:
 		G.loose._far.append({"st": stack_of(p), "xf": p.xf})
 		return
+	if masonry(p):
+		# Упала целая стена: рассыпается на камни, а не летит плитой.
+		G.snd.at("collapse", p.xf.origin, -3.0) if p.size.x * p.size.y * p.size.z > 0.8 else G.snd.at("thud", p.xf.origin)
+		Fx.dust(p.xf.origin, clampf(p.size.length() * 0.5, 0.8, 3.0))
+		_rubble(p, AABB(-p.size * 0.5, p.size), push)
+		return
 	if p.stuff in ["brick", "stone", "adobe"] and G.rng.randf() < 0.45 and G.loose.get_child_count() > 40:
 		Fx.dust(p.xf.origin, 0.8)
 		return
@@ -505,7 +513,83 @@ func knock(id: int, push := Vector3.ZERO) -> void:
 	b.angular_velocity = Vector3(G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1))
 
 
+## Из чего сложена кладка: этим она и рассыпается.
+const MASON: Dictionary = {"ashlar": "stone", "plaster": "brick", "block": "stone", "brick": "brick", "adobe": "clay"}
+
+
+## Крупная кладка: одна деталь на целый простенок. Ломается по камню, а не вся разом.
+static func masonry(p: Piece) -> bool:
+	return MASON.has(p.item) and p.v == null and p.fix == "" and not p.data.has("poly") and (p.size.x > 0.75 or p.size.y > 0.5)
+
+
+## Камни из кладки: сколько их вылетает из такого объёма.
+func _rubble(p: Piece, box: AABB, push: Vector3) -> int:
+	var vol := box.size.x * box.size.y * box.size.z
+	var n := clampi(ceili(vol / 0.07), 1, 9)
+	if G.player.global_position.distance_to(p.xf * box.get_center()) > 70.0:
+		return n
+	for i in n:
+		if G.loose.get_child_count() > 90:
+			break
+		var o := p.xf * (box.position + box.size * Vector3(G.rng.randf_range(0.15, 0.85), G.rng.randf_range(0.15, 0.85), G.rng.randf_range(0.15, 0.85)))
+		var b := G.loose.spawn({"id": MASON[p.item], "n": 1}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), o), push * G.rng.randf_range(0.5, 1.2) + Vector3(G.rng.randf_range(-0.8, 0.8), G.rng.randf_range(0.0, 1.2), G.rng.randf_range(-0.8, 0.8)))
+		b.angular_velocity = Vector3(G.rng.randf_range(-5, 5), G.rng.randf_range(-5, 5), G.rng.randf_range(-5, 5))
+	return n
+
+
+## Выбить из кладки дыру полуразмера r вокруг точки. Остаток распадается на прямоугольные куски вокруг дыры, и дальше их
+## держит или не держит расчёт прочности: над широкой дырой стена садится сама.
+func breach(p: Piece, at: Vector3, r: float, push := Vector3.ZERO) -> int:
+	var half := p.size * 0.5
+	var l := (p.xf.affine_inverse() * at).clamp(-half, half)
+	var lo := Vector3.ZERO
+	var hi := Vector3.ZERO
+	var up := 1
+	for i in 3:
+		# Дыра идёт по швам: камни в кладке ростом в 0,3 м.
+		var step := 0.3 if i == 1 else 0.4
+		lo[i] = maxf(-half[i], -half[i] + floorf((l[i] - r + half[i]) / step) * step)
+		hi[i] = minf(half[i], maxf(lo[i] + step, -half[i] + ceilf((l[i] + r + half[i]) / step - 0.35) * step))
+		if absf(p.xf.basis[i].normalized().y) > 0.7:
+			up = i
+	var a := -half
+	var b := half
+	var keep: Array[AABB] = []
+	# Сначала режем по высоте: сверху и снизу остаются целые ряды.
+	for i: int in [up, (up + 1) % 3, (up + 2) % 3]:
+		if lo[i] - a[i] > 0.02:
+			var e := b
+			e[i] = lo[i]
+			keep.append(AABB(a, e - a))
+			a[i] = lo[i]
+		if b[i] - hi[i] > 0.02:
+			var s := a
+			s[i] = hi[i]
+			keep.append(AABB(s, b - s))
+			b[i] = hi[i]
+	var item := p.item
+	var data := p.data.duplicate(true)
+	data.erase("dent")
+	var folk := p.folk
+	var xf := p.xf
+	remove(p.id)
+	var n := _rubble(p, AABB(a, b - a), push)
+	for q in keep:
+		var s := q.size
+		if s.x * s.y * s.z < 0.02 or minf(s.x, minf(s.y, s.z)) < 0.12:
+			_rubble(p, q, push * 0.3)
+			continue
+		var d := data.duplicate(true)
+		d.folk = folk
+		add(item, xf * Transform3D(Basis.IDENTITY, q.get_center()), s, d, true)
+	Fx.dust(at, 0.9 + r)
+	return n
+
+
 func hit_piece(p: Piece, dmg: float, push := Vector3.ZERO) -> void:
+	if masonry(p):
+		# Пулей простенок не свалить: чем толще кладка, тем слабее её берёт.
+		dmg *= clampf(0.12 / maxf(0.02, p.size.x * p.size.y * p.size.z), 0.03, 1.0)
 	p.hp -= dmg
 	if p.v:
 		p.v.hurt_piece(p)
@@ -526,6 +610,12 @@ func hit_at(body: Object, shape: int, dmg: float) -> void:
 func blast(at: Vector3, r: float, dmg: float) -> void:
 	for id in structure.near(at, r):
 		var p: Piece = parts.get(id)
+		if p and masonry(p):
+			# Ядро ломает кладку там, куда попало, а не там, где у детали середина.
+			var near := p.xf * (p.xf.affine_inverse() * at).clamp(-p.size * 0.5, p.size * 0.5)
+			if near.distance_to(at) < r * 0.7:
+				breach(p, near, clampf(dmg / 380.0, 0.25, 0.95) * (1.0 - 0.4 * near.distance_to(at) / r), (near - at).normalized() * 3.0)
+			continue
 		if p:
 			var v := p.xf.origin - at
 			hit_piece(p, dmg * clampf(1.2 - v.length() / r, 0.0, 1.0), v.normalized() * 5.0)
@@ -768,15 +858,30 @@ func _process(dt: float) -> void:
 	_rtick -= dt
 	if _rtick < 0.0:
 		_rtick = 0.4
+		# Ближние участки просыпаются первыми и без очереди, дальние - по одному за раз.
+		var asleep := []
+		for k: Vector3i in _regions:
+			var r: Dictionary = _regions[k]
+			if not r.live and not r.ids.is_empty():
+				var d := _region_dist(k)
+				if d < 5.0 * REGION:
+					asleep.append([d, k])
+		if not asleep.is_empty():
+			asleep.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+			var until := Time.get_ticks_usec() + 3000
+			for i in asleep.size():
+				if i > 0 and float(asleep[i][0]) > 2.5 * REGION and Time.get_ticks_usec() > until:
+					break
+				_wake_region(asleep[i][1])
+				_regions[asleep[i][1]].calm = float(asleep[i][0]) > 2.5 * REGION
+				if i > 0 and Time.get_ticks_usec() > until + 5000:
+					break
+			_rtick = 0.1 if asleep.size() > 4 else 0.4
 		for k: Vector3i in _regions:
 			var r: Dictionary = _regions[k]
 			var d := _region_dist(k)
 			if r.ids.is_empty() and not r.live:
 				continue
-			if not r.live and d < 5.0 * REGION:
-				_wake_region(k)
-				r.calm = true
-				break
 			if r.live and d > 6.0 * REGION:
 				_sleep_region(k)
 			var lod := 0 if d < 0.8 * REGION else 1 if d < 1.05 * REGION else 2 if d < 2.5 * REGION else 3
@@ -1145,6 +1250,8 @@ func save() -> Array:
 	var out := []
 	for id: int in parts:
 		var p: Piece = parts[id]
+		if p.data.has("lot"):
+			continue  # целый дом из квартала восстановится сам: см. Quarter
 		var x := p.data.duplicate()
 		if p.nailed:
 			x.nail = true

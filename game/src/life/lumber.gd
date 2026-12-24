@@ -1,0 +1,329 @@
+class_name Lumber
+extends RefCounted
+## Лесоповал: двое-трое из деревни уходят в лес на несколько дней, ставят лагерь, валят деревья, складывают брёвна впрок и
+## сплавляют их домой. Вдали от игрока это только счёт брёвен по дням, рядом - живые люди, куча и костёр.
+
+const SHOW := 85.0
+const DAILY := 7.0  # брёвен в сутки на человека
+const EACH := 8  # столько запасают на каждого и везут домой
+const EVERY := 5.0  # суток между вылазками одной деревни
+
+var list: Array = []  # {id, v, at, n, logs, stop, stage, a, b, last, t}
+var _men: Dictionary = {}
+var _heaps: Dictionary = {}
+var _tick := 10.0
+
+
+func tick(dt: float) -> void:
+	_tick -= dt
+	for c: Dictionary in list.duplicate():
+		_step(c)
+	if _tick > 0.0:
+		return
+	_tick = 15.0
+	if list.size() > 2 or G.sky.hour() < 6.5 or G.sky.hour() > 13.0:
+		return
+	for v in G.folk.around(G.player.global_position, 1, true):
+		if v.born and v.style in ["wood", "stone"] and int(v.pop) > 4 and not v.has("cut") and G.sky.time - float(v.get("cut_at", -99.0)) > EVERY and float(v.get("pile", 0.0)) < 14.0 and (v.get("bare", false) or G.rng.randf() < 0.05):
+			start(v)
+			return
+
+
+## Куда пойдут: в лес, лучше к воде, по которой брёвна сплавляют домой.
+static func forest(v: Dictionary) -> Dictionary:
+	var best := {}
+	var bs := 1e9
+	for i in 48:
+		var a := i * 2.4
+		var r := 120.0 + i * 5.0
+		var p: Vector3 = v.p + Vector3(cos(a), 0, sin(a)) * r
+		if not Exodus.land(p.x, p.z) or not G.world.biome(p.x, p.z) in [2, 3, 4]:
+			continue
+		var s := G.folk._slope(p, 5.0)
+		if s.y - s.x > 2.6:
+			continue
+		p.y = G.world.top(p.x, p.z)
+		var way := Rafting.route(p, v.p)
+		var c := r * 0.1 + (0.0 if not way.is_empty() else 40.0) + (s.y - s.x) * 4.0
+		if way.is_empty() and not Exodus._dry(p, v.p):
+			continue
+		if c < bs:
+			bs = c
+			best = {"at": p, "way": way}
+	return best
+
+
+func start(v: Dictionary) -> Dictionary:
+	v.cut_at = G.sky.time
+	v.erase("bare")
+	var f := forest(v)
+	if f.is_empty():
+		return {}
+	var n := clampi(int(v.pop) / 4 + 1, 2, 3)
+	var c := {"id": randi() & 0xffffff, "v": v.id, "at": G.arr(f.at), "n": n, "logs": 0.0, "stage": "work", "last": G.sky.time, "t": G.sky.time, "stop": G.folk.exodus._pitch(f.at, 1 if n < 3 else 2)}
+	if not (f.way as Dictionary).is_empty():
+		c.a = G.arr(f.way.a)
+		c.b = G.arr(f.way.b)
+	list.append(c)
+	v.cut = c.id
+	if G.folk._live.has(v.id):
+		# Уходят настоящие жители: в деревне на столько же меньше, пока не вернутся.
+		var k := 0
+		for q in G.folk.people:
+			if k < n and is_instance_valid(q) and q.village == v and q.brain == null and not q.kid:
+				q._drop_steps()
+				var w := Woodsman.new()
+				w.cut = c
+				w.host = self
+				w.i = k
+				w.ghost = true
+				q.brain = w
+				q.guest = true
+				(_men.get_or_add(c.id, []) as Array).append(q)
+				k += 1
+		G.say(Lang.t("%s: лесорубы уходят на несколько дней за брёвнами") % v.name)
+	return c
+
+
+func _step(c: Dictionary) -> void:
+	var v: Dictionary = G.folk.villages.get(c.v, {})
+	if v.is_empty():
+		list.erase(c)
+		return
+	var gone := maxf(0.0, G.sky.time - float(c.last))
+	c.last = G.sky.time
+	var at := G.vec(c.at)
+	var near := G.flat(at).distance_to(G.flat(G.player.global_position)) < SHOW
+	var men: Array = (_men.get(c.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q))
+	if near and c.stage == "work" and men.size() < int(c.n):
+		# Кто отстал в дороге и пропал из виду, тот уже на месте.
+		men = _show(c, v, at, men)
+	elif not near and not men.is_empty() and men.all(func(q: Person) -> bool: return q.global_position.distance_to(G.player.global_position) > SHOW + 15.0):
+		for q: Person in men:
+			q.brain.done = true
+		_men.erase(c.id)
+	_heap(c, v, at, near)
+	if c.stage == "work":
+		# Рядом с игроком брёвна приносят сами люди.
+		if not near:
+			c.logs = float(c.logs) + gone * DAILY * int(c.n)
+		if float(c.logs) >= EACH * int(c.n) and G.sky.hour() > 7.0 and G.sky.hour() < 17.0 or G.sky.time - float(c.t) > 6.0:
+			c.stage = "haul"
+			c.t = G.sky.time
+			for s: Dictionary in G.folk.exodus.stops:
+				if s.id == c.stop:
+					s.live = false
+					s.t = G.sky.time
+	elif not near and G.sky.time - float(c.t) > 0.12 or G.sky.time - float(c.t) > 0.6:
+		finish(c, v)
+
+
+## Брёвна дома: ложатся в кучу стройки.
+func finish(c: Dictionary, v: Dictionary) -> void:
+	list.erase(c)
+	v.erase("cut")
+	var n := int(c.logs)
+	var crew: Variant = v.get("crew")
+	if is_instance_valid(crew):
+		(crew as Crew).pile = minf(Crew.ROOM, (crew as Crew).pile + n)
+	else:
+		v.pile = minf(Crew.ROOM, float(v.get("pile", 0.0)) + n)
+	if G.folk._live.has(v.id):
+		G.say(Lang.t("%s: лесорубы вернулись, брёвен: %d") % [v.name, n], "ok")
+	for q: Variant in _men.get(c.id, []):
+		if is_instance_valid(q) and (q as Person).brain is Woodsman:
+			(q as Person).brain.done = true
+	_men.erase(c.id)
+	_heap(c, v, G.vec(c.at), false)
+	if G.folk._live.has(v.id):
+		G.folk._people(v)
+
+
+func _show(c: Dictionary, v: Dictionary, at: Vector3, men := []) -> Array:
+	for i in int(c.n):
+		if men.size() >= int(c.n) or men.any(func(q: Person) -> bool: return q.brain is Woodsman and (q.brain as Woodsman).i == i):
+			continue
+		var w := Woodsman.new()
+		w.cut = c
+		w.host = self
+		w.i = i
+		men.append(Brain.spawn(v, 6 + i, "builder", at + Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * 2.0, w))
+	_men[c.id] = men
+	return men
+
+
+func pile_at(c: Dictionary) -> Vector3:
+	var p := G.vec(c.at) + Vector3(-3.4, 0, 2.2)
+	p.y = G.world.top(p.x, p.z)
+	return p
+
+
+func _heap(c: Dictionary, v: Dictionary, _at: Vector3, near: bool) -> void:
+	var h: Variant = _heaps.get(c.id)
+	if not near:
+		if is_instance_valid(h):
+			(h as Node).queue_free()
+		_heaps.erase(c.id)
+		return
+	if not is_instance_valid(h):
+		var s := Yarding.new()
+		s.v = v
+		s.at = pile_at(c)
+		s.cut = c
+		h = SitePile.new(s)
+		G.folk.add_child(h)
+		_heaps[c.id] = h
+	(h as SitePile).show_pile("log", float(c.logs) * Crew.STEP)
+
+
+## Сколько людей этой деревни сейчас в лесу.
+func away(v: Dictionary) -> int:
+	for c: Dictionary in list:
+		if c.v == v.id:
+			return int(c.n)
+	v.erase("cut")
+	return 0
+
+
+func save() -> Array:
+	return list
+
+
+func restore(a: Array) -> void:
+	list = a
+
+
+## Хозяин кучи на лесоповале: то же, что артель у стройки.
+class Yarding extends RefCounted:
+	var v: Dictionary
+	var at: Vector3
+	var cut: Dictionary
+
+	func raw() -> String:
+		return "log"
+
+	func store() -> Vector3:
+		return at
+
+	func gift(st: Dictionary) -> void:
+		cut.logs = float(cut.logs) + int(st.get("n", 1))
+		G.folk.thanks(v, 0.8)
+
+
+## Лесоруб: валит, носит, вечером у костра, ночью в шалаше, потом на плоту домой.
+class Woodsman extends Brain:
+	var cut: Dictionary
+	var host: Lumber
+	var i := 0
+	var _wait := 0.0
+	var _home := false
+	var _late := 0.0  # сколько не может добраться до лежанки
+
+	func label(q: Person) -> String:
+		return Lang.t("%s, лесоруб из деревни %s") % [q.pname, G.folk.villages[cut.v].name] + "\n" + (Lang.t("Сплавляем брёвна домой") if cut.stage == "haul" else Lang.t("Готовим лес впрок, брёвен: %d") % int(cut.logs))
+
+	func hurt(q: Person, who: Node3D) -> void:
+		if who == G.player:
+			Feud.add(q, 1)
+			q.village.rep = int(q.village.rep) - 15
+			if q.hp <= 0.0:
+				cut.n = maxi(0, int(cut.n) - 1)
+			G.folk.gossip.bad(q.village, "hit", 15, true)
+
+	func drive(q: Person, dt: float) -> Array:
+		var at := G.vec(cut.at)
+		var h := G.sky.hour()
+		if not q._steps.is_empty():
+			if (h > 20.5 or h < 5.5) and not q._steps[0].has("ride"):
+				q._drop_steps()
+			else:
+				var d := q._follow(dt)
+				return [d, (1.4 if q._load.visible else 1.9) if d != Vector3.ZERO and d != Vector3.INF else 0.0]
+		if _home:
+			done = true
+			return [Vector3.ZERO, 0.0]
+		if Brain.to(q, at).length() > 60.0 and cut.stage == "work":
+			q.state = "walk"
+			return [Brain.to(q, at).normalized(), 2.2]
+		if cut.stage == "haul":
+			_home = true
+			var v: Dictionary = G.folk.villages[cut.v]
+			if cut.has("a"):
+				var side := (G.vec(cut.b) - G.vec(cut.a)).normalized().cross(Vector3.UP) * (i - 1) * 2.2
+				q._steps = [{"go": host.pile_at(cut), "r": 2.4, "do": "lift", "t": 1.5 + i * 3.0, "carry": "", "fn": Callable()}, {"go": G.vec(cut.a) + side, "r": 2.8, "do": "drop", "t": 1.4, "carry": "log", "fn": Callable()}, Rafting.ride(G.vec(cut.a) + side, G.vec(cut.b) + side, 5)]
+			else:
+				q._steps = [{"go": host.pile_at(cut), "r": 2.4, "do": "lift", "t": 1.5 + i, "carry": "", "fn": Callable()}, {"go": v.fire, "r": 8.0, "do": "drop", "t": 1.0, "carry": "log", "wait": 400.0, "fn": Callable()}]
+			q._on = false
+			q._left = 0.0
+			return [Vector3.ZERO, 0.0]
+		if h > 21.5 or h < 5.4:
+			var beds: Array = (host_stops().get("ids", []) as Array).filter(func(k: int) -> bool: return G.build.parts.has(k) and (G.build.parts[k] as Build.Piece).item == "bedroll")
+			if i < beds.size():
+				var b: Build.Piece = G.build.parts[beds[i]]
+				_late += dt
+				if Brain.to(q, b.xf.origin).length() > 1.3 and q.state != "sleep" and _late < 25.0:
+					q.state = "walk"
+					return [Brain.to(q, b.xf.origin).normalized(), 1.4]
+				_late = 0.0
+				q.lodging = Berth.lie(b)
+				q.home = q.global_position
+				q.state = "sleep"
+				return [Vector3.ZERO, 0.0]
+		if h > 18.6 or h < 6.4 or h > 12.0 and h < 12.7 or G.sky.rain > 0.5:
+			var seat := at + Vector3(cos(i * 1.9 + 1.0), 0, sin(i * 1.9 + 1.0)) * 1.8
+			if Brain.to(q, seat).length() > 0.7:
+				q.state = "walk"
+				return [Brain.to(q, seat).normalized(), 1.4]
+			if q.state != "sit":
+				q.dine(18.0)
+			q.state = "sit"
+			q._yaw = atan2(-Brain.to(q, at).x, -Brain.to(q, at).z)
+			return [Vector3.ZERO, 0.0]
+		if q.state in ["sleep", "sit"]:
+			q._get_up()
+			q.state = "idle"
+		_wait -= dt
+		if _wait <= 0.0:
+			_wait = 3.0
+			_fell(q, at)
+		return [Vector3.ZERO, 0.0]
+
+	func host_stops() -> Dictionary:
+		return G.folk.exodus._seen.get(cut.stop, {})
+
+	## Ближайшее дерево у лагеря: свалить, отнести бревно в кучу, на место срубленного посадить новое.
+	func _fell(q: Person, at: Vector3) -> void:
+		var best := {}
+		var bs := 46.0
+		for k: Vector2i in G.flora._near:
+			if G.flat(Vector3((k.x + 0.5) * Flora.CELL, 0, (k.y + 0.5) * Flora.CELL) - at).length() > 60.0:
+				continue
+			for it: Dictionary in G.flora._near[k].items:
+				var d: Dictionary = FloraDefs.LIST[it.k]
+				if d.t != "tree" or float(d.len) <= 0.0 or d.log == "" or G.flora.gone.has(it.id) or it.get("young", false) or it.has("busy") or G.flat(it.p - at).length() < 7.0 or G.flat(it.p - G.player.global_position).length() < 5.0:
+					continue
+				var s := G.flat(it.p - q.global_position).length()
+				if s < bs:
+					bs = s
+					best = it
+		if best.is_empty():
+			return
+		var it: Dictionary = best
+		it.busy = true
+		var heap := host.pile_at(cut)
+		q._steps = [{"go": it.p + ((at - it.p) * Vector3(1, 0, 1)).normalized() * 0.9, "r": 1.4, "do": "chop", "t": 40.0, "face": it.p, "carry": "", "undo": func() -> void: it.erase("busy"), "each": func() -> bool:
+				return G.flora.gone.has(it.id) or not G.flora._near.has(Flora.cell(it.p)) or G.flora.chop(it, q.global_position, 2.3) <= 0.0, "fn": Callable()},
+			{"go": it.p, "r": 3.0, "do": "lift", "t": 6.0, "face": it.p, "carry": "", "fn": func() -> void:
+				# Уносит то, что упало с этого дерева.
+				for b: Node in G.loose.get_children():
+					if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 14.0 and not b.has_meta("mine"):
+						b.queue_free()
+						break},
+			{"go": heap, "r": 2.2, "do": "drop", "t": 0.7, "face": heap, "carry": "log", "fn": func() -> void:
+				cut.logs = float(cut.logs) + 2.0
+				G.snd.at("place_wood", heap, -4.0)}]
+		var p := Rafting.replant(it)
+		if not p.is_empty():
+			q._steps.append(p)
+		q._on = false
+		q._left = 0.0

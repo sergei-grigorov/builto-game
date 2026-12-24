@@ -1,0 +1,296 @@
+extends RefCounted
+## Мореходство деревень: чему учатся (l), рейс к соседям (t), пробоина и стапель (s), мачты на плаву (r).
+
+
+func run(t: Node, seed_v: int) -> void:
+	var Y: RefCounted = load("res://tests/run_yard.gd").new()
+	await t.begin(seed_v)
+	G.opt.tips = false
+	G.sky.set_weather("clear", 9.0)
+	G.sky.wind = 0.3
+	G.sky.time = 3.34
+	var a := OS.get_cmdline_user_args()
+	var only: String = a[3] if a.size() > 3 else "ltsrdkhb"
+	var P := G.player
+	var F := G.folk
+	var H := F.harbor
+	var v: Dictionary = {}
+	var w: Dictionary = {}
+	for q in F.around(P.global_position, 5):
+		if q.style != "tent" and F._shore(q) and Harbor.water(q, 14.0) > 1.9 and not F._yard(q).is_empty():
+			for o in F.around(q.p, 3) if v.is_empty() else []:
+				if o.id != q.id and F._shore(o) and v.is_empty():
+					var way := Harbor.fairway(Harbor.dock(q, 5.0), Harbor.dock(o, 5.0), 0.7)
+					if not way.is_empty():
+						v = q
+						w = o
+	if v.is_empty():
+		for q in F.around(P.global_position, 5):
+			print("    ", q.name, " ", q.style, " берег ", F._shore(q), " стапель ", F._yard(q).size(), " глубина ", Harbor.water(q, 12.0) if q.get("shore") != null and q.shore else 0.0)
+	t.ok(not v.is_empty(), "соседи по воде: %s и %s" % [v.get("name", "-"), w.get("name", "-")])
+	if v.is_empty():
+		return
+	Ages.hurry(v)
+	Ages.hurry(w)
+	await t.put(v.p + Vector3(8, 1.0, 8))
+	await t.sec(7.0)
+	if only.contains("l"):
+		var s: Array = v.shore
+		H.hulls = [{"l": 11.5, "m": 1, "t": 0.0, "x": v.p.x, "z": v.p.z, "river": false, "bad": false, "guns": false}]
+		var name := H.tuned(v, "cutter")
+		t.ok(name != "cutter" and absf(float(Shipwright.drafts[name].l) - 11.5) < 0.1, "тендер по длине судна игрока: %s" % name)
+		t.ok(H.tuned(v, "brig") == "brig", "бриг не подгоняют под тендер")
+		t.ok(Shipwright.parts(name, 3).size() > 60, "по такому чертежу строится: %d деталей" % Shipwright.parts(name, 3).size())
+		print("    глубина у причала: ", Harbor.water(v, 13.0), " шлюп ", H.fits(v, "sloop"), " бриг ", H.fits(v, "brig"), " галеон ", H.fits(v, "galleon"))
+		var river := Exodus._river(s[0] + cos(float(s[2])) * 10.0, s[1] + sin(float(s[2])) * 10.0)
+		H.hulls = [{"l": 17.0, "m": 2, "t": 0.0, "x": v.p.x, "z": v.p.z, "river": true, "bad": true, "guns": false}]
+		t.ok(not river or not H.fits(v, "brig") and not H.fits(v, "ketch"), "игрок сел на мель в реке - крупное не строят (река: %s)" % river)
+		H.hulls = []
+	var ship := _moor(v, "dinghy", 3)
+	await t.sec(4.0)
+	if only.contains("t"):
+		v.stock = {"plank": 20, "bread": 12, "rope": 6}
+		var coins := int(v.coins)
+		var ok := H.set_out(v, w, ship)
+		t.ok(ok, "рейс снаряжён: %s" % (str(H.trips[0].load) if ok else ""))
+		if ok:
+			var tr: Dictionary = H.trips[0]
+			tr.t = 0.0
+			await t.sec(12.0)
+			t.ok(tr.leg == "out" and G.flat(ship.global_position).distance_to(G.flat(G.vec(tr.home))) > 5.0, "в пути, прошли %.0f м, людей %d" % [G.flat(ship.global_position).distance_to(G.flat(G.vec(tr.home))), (H._men.get(tr.id, []) as Array).size()])
+			await Y._look(t, ship.global_position + Vector3(0, 0.8, 0), Vector3(5, 3, 5), "ha_trip")
+			P.global_position = v.p + Vector3(-160, 40, -160)
+			P.set_physics_process(false)
+			for i in 260:
+				G.sky.time += 0.02
+				await t.sec(0.05)
+				if tr.leg == "stay" or not tr in H.trips:
+					break
+			if tr.leg != "stay":
+				print("    fresh ", tr.get("fresh"), " way ", tr.way)
+				print("    рейс: ", tr.leg, " точек ", (tr.way as Array).size(), " мель ", tr.stuck, " час ", G.sky.hour(), " t ", tr.t)
+			t.ok(tr.leg == "stay" and int((w.get("stock", {}) as Dictionary).get("plank", 0)) > 0, "дошли, товар на прилавке соседей")
+			for i in 260:
+				G.sky.time += 0.02
+				await t.sec(0.05)
+				if not tr in H.trips:
+					break
+			t.ok(not tr in H.trips and int(v.coins) >= coins, "вернулись домой, монет %d -> %d" % [coins, int(v.coins)])
+	P.set_physics_process(true)
+	G.sky.time = floorf(G.sky.time) + 1.36
+	await t.put(v.p + Vector3(8, 1.0, 8))
+	await t.sec(6.0)
+	if only.contains("s"):
+		ship = _moor(v, "sloop", 3)
+		await t.sec(5.0)
+		ship.bilge.keel_piece.data.foul = 0.8
+		ship.foul = 0.8
+		H.haul(v, ship, "scrape", "sloop")
+		var j: Dictionary = H.jobs[-1]
+		Engine.time_scale = 3.0
+		for i in 40:
+			await t.sec(2.0)
+			if j.stage == "work":
+				break
+		Engine.time_scale = 1.0
+		t.ok(j.stage == "work", "вытянули на стапель")
+		await t.sec(1.0)
+		await Y._look(t, (j.ship as Vehicle).global_position + Vector3(0, 1.0, 0), Vector3(7, 4, 7), "ha_slip")
+		for i in 40:
+			G.sky.time += 0.005
+			await t.sec(0.3)
+			if j.stage != "work":
+				break
+		t.ok((j.ship as Vehicle).foul < 0.05, "днище чистое: %.2f" % (j.ship as Vehicle).foul)
+		Engine.time_scale = 3.0
+		for i in 40:
+			await t.sec(2.0)
+			if not j in H.jobs:
+				break
+		Engine.time_scale = 1.0
+		await t.sec(3.0)
+		t.ok(not j in H.jobs and (j.ship as Vehicle)._afloat, "снова на воде")
+	if only.contains("r"):
+		ship = _moor(v, "sloop", 2)
+		await t.sec(4.0)
+		var bare: int = ship.rig.spars.size()
+		H.jobs.append({"v": v.id, "ship": ship, "why": "rig", "stage": "work", "t": 0.0, "last": G.sky.time, "name": "sloop", "home": G.arr(ship.global_position), "yaw": ship.global_rotation.y})
+		var jr: Dictionary = H.jobs[-1]
+		await t.sec(2.0)
+		t.ok(bare == 0 and (jr.ship as Vehicle).rig.spars.size() > 0, "мачты поставили на плаву")
+		await t.sec(3.0)
+		t.ok((jr.ship as Vehicle)._afloat and not (jr.ship as Vehicle).sunk, "держится на воде")
+		await Y._look(t, (jr.ship as Vehicle).global_position + Vector3(0, 2.0, 0), Vector3(9, 5, 9), "ha_rig")
+	if only.contains("d"):
+		G.sky.time = floorf(G.sky.time) + 1.36
+		await t.sec(1.0)
+		# Посадили на мель: откапывают, потом разбирают прямо в воде.
+		ship = _moor(v, "sloop", 3)
+		await t.sec(4.0)
+		v.pile = 0.0
+		if v.get("crew"):
+			(v.crew as Crew).pile = 0.0
+		ship.set_meta("dug", true)
+		H.jobs.clear()
+		H.jobs.append({"v": v.id, "ship": ship, "why": "strip", "stage": "strip", "t": 0.0, "last": G.sky.time, "wet": true, "all": ship.parts.size(), "got": 0.0, "camp": H._camp(ship)})
+		var bits: int = G.loose.get_child_count()
+		await t.sec(1.0)
+		await Y._look(t, ship.global_position + Vector3(0, 1.0, 0), Vector3(8, 5, 8), "ha_strip")
+		for i in 60:
+			G.sky.time += 0.008
+			await t.sec(0.2)
+			if i % 12 == 0:
+				print("    разбор: деталей ", ship.parts.size() if is_instance_valid(ship) else -1, " получено ", H.jobs[0].got if not H.jobs.is_empty() else -1.0, " живая ", F._live.has(v.id))
+			if H.jobs.is_empty():
+				break
+		t.ok(H.jobs.is_empty() and not is_instance_valid(ship) or ship.lost, "судно разобрали")
+		t.ok((v.crew as Crew).pile > 3.0 and G.loose.get_child_count() > bits, "лом в куче: %.0f, уплыло досок %d" % [(v.crew as Crew).pile, G.loose.get_child_count() - bits])
+		ship = _moor(v, "sloop", 3)
+		await t.sec(3.0)
+		H.strand(v, ship)
+		t.ok(H.jobs[-1].stage == "dig" and str(H.jobs[-1].camp) != "", "сперва откапывают, рядом лагерь")
+		H.jobs[-1].t = 0.0
+		await t.sec(1.5)
+		t.ok(H.jobs.is_empty() or H.jobs[-1].stage != "dig", "решили: %s" % ("на плаву" if H.jobs.is_empty() else H.jobs[-1].why))
+		H.jobs.clear()
+	if only.contains("h"):
+		G.sky.time = floorf(G.sky.time) + 1.36
+		await t.sec(1.0)
+		# Человек за бортом: подошли, предложили, взяли, довезли.
+		ship = _moor(v, "sloop", 3)
+		await t.sec(3.0)
+		H.trips.clear()
+		if H.set_out(v, w, ship):
+			var tr: Dictionary = H.trips[-1]
+			tr.t = 0.0
+			await t.sec(3.0)
+			await _near(t, ship)
+			P.set_physics_process(true)
+			t.ok(tr.leg == "out", "нога %s" % tr.leg)
+			tr.hail = 90.0
+			tr.told = false
+			var c := ship.global_position + ship.global_basis.x * 14.0
+			for i in 24:
+				var o := ship.global_position + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * 15.0
+				if Seaway.depth(o) > Seaway.depth(c) and Seaway.depth(ship.global_position.lerp(o, 0.5)) > 1.6:
+					c = o
+			print("    судно ", ship.global_position, " игрок был ", P.global_position, " грунт ", G.terrain.loaded(c))
+			P.global_position = Vector3(c.x, G.world.water_level(c.x, c.z) - 1.2, c.z)
+			await t.sec(1.0)
+			t.ok(H._adrift(), "игрок в воде")
+			tr.hail = 90.0
+			tr.told = false
+			for i in 60:
+				await t.sec(0.5)
+				if i % 6 == 0:
+					print("      вода ", P.in_water, " палуба ", P.deck, " судно ", P.vehicle, " мёртв ", P.dead, " y ", P.global_position.y, " рейс ", {"foe": tr.get("foe"), "hired": tr.get("hired"), "stuck": tr.stuck, "leg": tr.leg, "dry": tr.get("dry"), "told": tr.told}, " в списке ", tr in H.trips)
+					print("      %.1f м, скорость %.2f, крен носа %.2f, глубина %.1f, на плаву %s, ждёт %.0f" % [G.flat(ship.global_position).distance_to(G.flat(P.global_position)), ship.linear_velocity.length(), ((-ship.global_basis.z) as Vector3).dot((P.global_position - ship.global_position).normalized()), Seaway.depth(ship.global_position), ship._afloat, float(tr.get("hail", 0.0))])
+				if tr.told:
+					break
+			t.ok(tr.told, "подошли и окликнули: %.0f м" % ship.global_position.distance_to(P.global_position))
+			P.acts._scan()
+			t.ok(P.acts.list.size() >= 3, "кнопки: %s" % ", ".join(P.acts.list.map(func(q: Dictionary) -> String: return q.n)))
+			v.rep = -20
+			var b0: int = P.bag.count("bread")
+			H._aboard(tr, true)
+			await t.sec(1.5)
+			t.ok(P.deck == ship and P.bag.count("bread") == b0 + 1, "на палубе, хлеба мало из-за славы")
+			await Y._look(t, ship.global_position + Vector3(0, 1.0, 0), Vector3(8, 5, 8), "ha_hail")
+			P.global_position = ship.global_position + Vector3(0, 2, 0)
+			var c1: int = P.bag.count("coin")
+			H._wage(tr, ship, v)
+			t.ok(P.bag.count("coin") == c1 + 6, "плата меньше: %d" % (P.bag.count("coin") - c1))
+			v.rep = 0
+			H.trips.clear()
+	if only.contains("b"):
+		G.sky.time = floorf(G.sky.time) + 1.36
+		await t.sec(1.0)
+		# Доверие команды: накормил - идут, позвал раньше - сдали капитану.
+		ship = _moor(v, "sloop", 3)
+		await t.sec(3.0)
+		H.trips.clear()
+		if H.set_out(v, w, ship):
+			var tr: Dictionary = H.trips[-1]
+			tr.t = 9.0
+			P.set_physics_process(true)
+			P.bag.gain({"id": "bread", "n": 12})
+			H._aboard(tr, true)
+			await t.sec(2.0)
+			var men: Array = H._men.get(tr.id, [])
+			P.acts.list.clear()
+			men[0].brain.options(P.acts, men[0])
+			print("    ", P.acts.list.map(func(q: Dictionary) -> String: return q.n))
+			for i in 2:
+				tr.sated = 0.0
+				(P.acts.list[0].fn as Callable).call()
+			t.ok(float(v.get("bond", 0.0)) >= 2.0, "накормил дважды: доверие %.0f" % float(v.get("bond", 0.0)))
+			tr.hired = true
+			t.ok(H._adrift_off(ship, v), "высадили в шлюпку")
+			await t.sec(3.0)
+			print("    в воде ", P.in_water, " палуба ", P.deck, " до судна %.1f" % P.global_position.distance_to(ship.global_position))
+			t.ok(P.deck != null and P.deck != ship and P.deck._len < 6.0, "стою в шлюпке: %s" % P.deck)
+			await Y._look(t, P.global_position + Vector3(0, 0.6, 0), Vector3(6, 4, 6), "ha_dinghy")
+			H._aboard(tr, true)
+			await t.sec(1.0)
+			tr.leg = "out"
+			H._hold(tr, ship)
+			for i in 20:
+				await t.sec(1.0)
+				if G.flat(P.global_position).distance_to(G.flat(w.p)) < 90.0:
+					break
+			print("    игрок ", P.global_position, " порт ", w.p, " берег ", w.shore, " судно ", ship.global_position, " нога ", tr.leg)
+			t.ok(G.flat(P.global_position).distance_to(G.flat(w.p)) < 90.0, "довезли до порта: %.0f м, %s" % [G.flat(P.global_position).distance_to(G.flat(w.p)), "острог" if not F.jail.on.is_empty() else "выгнали"])
+			if not F.jail.on.is_empty():
+				F.jail._free()
+			await t.put(v.p + Vector3(8, 1.0, 8))
+			await t.sec(6.0)
+			H.trips.clear()
+	if only.contains("k"):
+		G.sky.time = floorf(G.sky.time) + 1.36
+		await t.sec(1.0)
+		# Команда чужого судна: наняться, напасть, забрать судно.
+		ship = _moor(v, "sloop", 3)
+		await t.sec(3.0)
+		if H.set_out(v, w, ship):
+			var tr: Dictionary = H.trips[-1]
+			tr.t = 9.0
+			P.set_physics_process(false)
+			P.global_position = ship.global_position + Vector3(0, 7, 0)
+			await t.sec(2.0)
+			var men: Array = H._men.get(tr.id, [])
+			t.ok(men.size() == 2, "команда на борту: %d" % men.size())
+			tr.hired = true
+			var c0: int = P.bag.count("coin")
+			H._wage(tr, ship, v)
+			t.ok(P.bag.count("coin") == c0 + 14, "нанялся и получил плату")
+			var r0 := int(v.rep)
+			F.gossip._calm.clear()
+			for q: Person in men.duplicate():
+				q.hurt(500.0, P.global_position, P)
+			await t.sec(1.0)
+			t.ok(ship.folk == "" and not tr in H.trips, "судно досталось игроку")
+			t.ok(int(v.rep) < r0, "у берега всё видели: %d -> %d" % [r0, int(v.rep)])
+
+
+## Игрок над судном, пока вода и дно вокруг не подгрузятся.
+func _near(t: Node, ship: Vehicle) -> void:
+	G.player.set_physics_process(false)
+	for i in 60:
+		G.player.global_position = ship.global_position + Vector3(0, 9, 0)
+		await t.sec(0.5)
+		if i > 3 and G.terrain.loaded(ship.global_position) and G.terrain._running == 0 and G.terrain._want.is_empty():
+			break
+
+
+func _moor(v: Dictionary, kind: String, stage: int) -> Vehicle:
+	# У причала должно быть пусто: суда прошлых проверок мешают друг другу.
+	for n: Node in G.game.vehicles.get_children():
+		if n is Vehicle and G.flat((n as Vehicle).global_position).distance_to(Vector2(v.shore[0], v.shore[1])) < 60.0:
+			(n as Vehicle).lost = true
+			n.queue_free()
+	var p := Harbor.dock(v, float(Shipwright.PLANS[kind].l))
+	var a := float(v.shore[2])
+	var s := Shipwright.spawn(kind, Transform3D(Basis(Vector3.UP, a), p), stage)
+	s.folk = str(v.id)
+	s.moored = true
+	return s

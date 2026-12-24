@@ -42,6 +42,7 @@ locale/fallback="ru"
 
 3d/physics_engine="Jolt Physics"
 common/physics_interpolation=true
+common/max_physics_steps_per_frame=3
 
 [rendering]
 

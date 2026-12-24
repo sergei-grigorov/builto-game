@@ -36,7 +36,7 @@ func tick(dt: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 10.0
-	var near := G.folk.around(G.player.global_position, 2).filter(func(v: Dictionary) -> bool: return v.born)
+	var near := G.folk.around(G.player.global_position, 2, true).filter(func(v: Dictionary) -> bool: return v.born)
 	for i in near.size():
 		for j in range(i + 1, near.size()):
 			_life(near[i], near[j], 10.0 / Sky3D.DAY)
@@ -259,6 +259,8 @@ func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> 
 		peace(a, b, 5)
 		if known:
 			G.say(Lang.t("%s захватила %s") % [a.name, b.name], "bad")
+		if G.rng.randf() < 0.3:
+			G.folk.exodus.raze(b, false)
 	else:
 		b.tired = G.sky.time
 		if G.rng.randf() < 0.45 or int(a.pop) < 4:

@@ -180,7 +180,6 @@ func _build_cell(k: Vector2i) -> void:
 				body.collision_layer = G.LAYER_TREE
 				body.collision_mask = 0
 				body.set_meta("ids", [])
-				add_child(body)
 			var cs := CollisionShape3D.new()
 			if d.t == "rock" and not d.has("h"):
 				var sp := SphereShape3D.new()
@@ -214,7 +213,6 @@ func _build_cell(k: Vector2i) -> void:
 			body.collision_layer = G.LAYER_TREE
 			body.collision_mask = 0
 			body.set_meta("ids", [])
-			add_child(body)
 		var cs := CollisionShape3D.new()
 		var cy := CylinderShape3D.new()
 		cy.radius = float(FloraDefs.LIST[s.it.k].r) * float(s.it.s) * 1.05
@@ -223,6 +221,8 @@ func _build_cell(k: Vector2i) -> void:
 		cs.position = (s.it.p as Vector3) + Vector3(0, cy.height * 0.5 - 0.3, 0)
 		body.add_child(cs)
 		(body.get_meta("ids") as Array).append("stump:" + id)
+	if body:
+		add_child(body)  # только когда собраны все формы: иначе тело пересчитывается на каждой
 	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
 
 
@@ -349,7 +349,26 @@ func _floors(k: Vector2i) -> Array:
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and low(p):
 			out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
+	if G.folk:
+		out.append_array(G.folk.quarter.floors(c, CELL * 0.75))
 	return out
+
+
+## Под застройку расчистили большое место: лес и трава пересобираются.
+func cleared(box: AABB) -> void:
+	if box.size.x <= 0.0:
+		return
+	for k: Vector2i in _near.keys():
+		var c := Vector3((k.x + 0.5) * CELL, box.position.y + 1.0, (k.y + 0.5) * CELL)
+		if box.grow(CELL).has_point(c):
+			_fresh[k] = true
+	for k: Vector2i in _far.keys():
+		var c := Vector3((k.x + 0.5) * FAR, box.position.y + 1.0, (k.y + 0.5) * FAR)
+		if box.grow(FAR).has_point(c):
+			_far[k].queue_free()
+			_far.erase(k)
+	if G.player:
+		_far_around(G.player.global_position)
 
 
 ## Лежит ли деталь полом у самой земли.
@@ -426,8 +445,9 @@ func _far_around(p: Vector3) -> void:
 				_far_wait[k] = true
 				var w := G.world
 				var g := gone.duplicate()
+				var glades: Array = G.folk.quarter.glades(Vector3((k.x + 0.5) * FAR, 0, (k.y + 0.5) * FAR), FAR * 0.75) if G.folk else []
 				Scape._load()
-				G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g)))
+				G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g, glades)))
 
 
 ## На сколько плиток вокруг стоят отдельные деревья; дальше - рощи (Horizon).
@@ -436,7 +456,7 @@ static func far_rings() -> int:
 
 
 ## Считается в стороннем потоке: ничего, кроме переданного, не трогает.
-static func _far_make(w: BuiltoWorld, k: Vector2i, skip: Dictionary) -> PackedFloat32Array:
+static func _far_make(w: BuiltoWorld, k: Vector2i, skip: Dictionary, glades: Array = []) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var n := int(FAR / CELL)
 	for i in n:
@@ -446,6 +466,11 @@ static func _far_make(w: BuiltoWorld, k: Vector2i, skip: Dictionary) -> PackedFl
 				var o := q * 8
 				var d: Dictionary = FloraDefs.LIST[int(raw[o + 6])]
 				if d.t != "tree" or skip.has("%d" % int(raw[o + 7])):
+					continue
+				var cut := false
+				for g: Vector2 in glades:
+					cut = cut or absf(g.x - raw[o]) < 6.0 and absf(g.y - raw[o + 2]) < 6.0
+				if cut:
 					continue
 				var mn := "%s%d" % [d.m, int(raw[o + 5] * 0.999 * int(d.get("v", 1)))]
 				if Scape.has(mn):

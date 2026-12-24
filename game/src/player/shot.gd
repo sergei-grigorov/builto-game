@@ -46,6 +46,8 @@ func _physics_process(dt: float) -> void:
 	var skip: Array[RID] = []
 	if who is CollisionObject3D:
 		skip.append((who as CollisionObject3D).get_rid())
+	if kind == "ball":
+		G.folk.quarter.strike(a, b)
 	var h := G.ray(a, b, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
 	var far: float = (h.position as Vector3).distance_to(a) if not h.is_empty() else 1e9
 	for q in G.fauna.list:

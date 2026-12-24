@@ -2,6 +2,7 @@
 #include "builto/generator.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -65,7 +66,7 @@ struct WaterQuad {
 /// потоков.
 class World {
 public:
-    explicit World(std::uint32_t seed, int version = 4) : gen_(seed, version) {}
+    explicit World(std::uint32_t seed, int version = 5) : gen_(seed, version) {}
     [[nodiscard]] const Generator& gen() const { return gen_; }
 
     /// Нетронутый кусок 16 м одной сеткой.
@@ -92,6 +93,12 @@ public:
 
     /// Трава на плитке 16 м: по 16 чисел на пучок (матрица 3x4 и цвет), сразу для MultiMesh.
     [[nodiscard]] std::vector<float> grass(std::int32_t cx, std::int32_t cz, int count) const;
+
+    /// Дороги и тропы поверх земли: по пять чисел на отрезок (x0, z0, x1, z1, полуширина). Это не
+    /// правка мира: рисунок считается на лету и в сохранение не попадает. id - чьи это дороги.
+    void set_roads(int id, const std::vector<float>& v);
+    /// Дорога ли здесь: 0 - нет, 0,5 - самый край, 1 - середина.
+    [[nodiscard]] float road(float x, float z) const;
 
     [[nodiscard]] std::vector<ChunkKey> edited() const;
     [[nodiscard]] std::vector<std::uint8_t> save_chunk(ChunkKey k) const;
@@ -139,6 +146,14 @@ private:
 
     Generator gen_;
     mutable std::shared_mutex mutex_;
+    struct Road {
+        float x0, z0, x1, z1, w;
+        int id;
+    };
+    static constexpr float ROAD_CELL = 16.0F;
+    mutable std::shared_mutex road_mutex_;
+    std::atomic<bool> has_roads_{false};
+    std::unordered_map<std::int64_t, std::vector<Road>> roads_; // по клеткам 16 м
     std::unordered_map<ChunkKey, std::unique_ptr<Edit>, KeyHash> edits_;
     std::unordered_set<ChunkKey, KeyHash> fine_; // части 8 м, построенные мелкой сеткой
     std::unordered_map<ChunkKey, float, KeyHash> wet_;

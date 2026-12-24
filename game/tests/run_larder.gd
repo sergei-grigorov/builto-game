@@ -160,7 +160,11 @@ func _ask(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		if (q.brain as Envoy)._met:
 			break
 	t.ok((q.brain as Envoy)._met, "дошёл и попросил: %s" % (q.brain as Envoy).label(q).get_slice("\n", 1))
-	await t.aim(q.global_position + Vector3(0, 1.1, 0))
+	for i in 10:
+		await t.aim(q.global_position + Vector3(0, 1.3, 0))
+		if t.has_act("Отдать") > 0:
+			break
+		await t.sec(0.6)
 	print("    ", t.names())
 	await t.shot("la_ask")
 	var f0 := float(v.food)
@@ -241,6 +245,25 @@ func _talk(t: Node, v: Dictionary) -> void:
 		if (v.told as Dictionary).has(F.gossip.acts[0].id):
 			break
 	t.ok((v.told as Dictionary).has(F.gossip.acts[0].id), "дошёл и сдал")
+	(v.told as Dictionary).clear()
+	# Где накосячил - далеко: рассказывает в первой встречной.
+	var gone: Dictionary = {"id": "zz", "p": v.p + Vector3(4000, 0, 0), "name": "Дальняя", "told": {}}
+	F.villages.zz = gone
+	for m: Dictionary in s.mates:
+		m.erase("tell")
+		m.erase("away")
+	var mm: Dictionary = s.mates[0]
+	mm.tell = {"a": F.gossip.acts[0].id, "v": "zz", "t": 0.0}
+	if s.person(mm):
+		s.person(mm)._drop_steps()
+		s.person(mm).global_position = t.ground(v.fire.x + 22.0, v.fire.z) + Vector3(0, 0.4, 0)
+	F.gossip._walkers()
+	for i in 40:
+		await t.sec(1.0)
+		if (v.told as Dictionary).has(F.gossip.acts[0].id):
+			break
+	t.ok((v.told as Dictionary).has(F.gossip.acts[0].id), "та деревня далеко - рассказал в ближайшей")
+	F.villages.erase("zz")
 	(v.told as Dictionary).clear()
 	for m: Dictionary in s.mates:
 		m.erase("tell")

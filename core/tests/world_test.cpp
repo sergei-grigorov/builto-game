@@ -300,6 +300,56 @@ TEST_CASE("Берег реки пологий, с песчаной полосо�
     }
 }
 
+TEST_CASE("У пятой версии берег просторный, а холмы и горы никуда не делись") {
+    for (const std::uint32_t seed : {1U, 7U, 12345U}) {
+        const Generator g(seed), old(seed, 4);
+        int coast = 0, steep = 0, was = 0, high = 0, high_was = 0, land = 0;
+        for (int i = -100; i < 100; ++i)
+            for (int j = -400; j < 400; ++j) {
+                const float x = static_cast<float>(i) * 20, z = static_cast<float>(j) * 5;
+                const auto rise = [&](const Generator& q) {
+                    float most = 0;
+                    for (int k = 0; k < 8; ++k) {
+                        const float a = static_cast<float>(k) * 0.785F;
+                        most = std::max(most, q.height(x + 14 * std::cos(a), z + 14 * std::sin(a)));
+                    }
+                    return most > 5;
+                };
+                const float h = g.height(x, z), o = old.height(x, z);
+                land += h > 0 ? 1 : 0;
+                high += h > 20 ? 1 : 0;
+                high_was += o > 20 ? 1 : 0;
+                if (h > 0 && h < 0.6F) {
+                    ++coast;
+                    steep += rise(g) ? 1 : 0;
+                }
+                if (o > 0 && o < 0.6F)
+                    was += rise(old) ? 1 : 0;
+            }
+        INFO("сид ", seed, " кромки ", coast, " круто ", steep, " было ", was, " высоко ", high,
+             " было ", high_was, " суши ", land);
+        CHECK(coast > 300);
+        CHECK(steep * 25 < coast);
+        CHECK(steep <= was);
+        CHECK(high * 2 > high_was);
+    }
+}
+
+TEST_CASE("Дорога ложится на землю отрезками, край рваный, а сохранять в мире нечего") {
+    World w(7);
+    CHECK(w.road(100, 100) == 0.0F);
+    w.set_roads(3, {80, 100, 120, 100, 2.5F});
+    CHECK(w.road(100, 100) > 0.95F);
+    CHECK(w.road(100, 101) > 0.8F);
+    CHECK(w.road(100, 106) == 0.0F);
+    CHECK(w.edited().empty());
+    w.set_roads(4, {100, 80, 100, 120, 1.0F});
+    CHECK(w.road(100, 118) > 0.6F);
+    w.set_roads(3, {});
+    CHECK(w.road(112, 100) == 0.0F);
+    CHECK(w.road(100, 118) > 0.6F);
+}
+
 TEST_CASE("На береговых обрывчиках песок не белеет: доли травы и песка вместе не больше единицы") {
     World w(7, 3);
     int coast = 0, white = 0;

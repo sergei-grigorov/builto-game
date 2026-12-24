@@ -15,6 +15,7 @@ const DARK := Color(0.541, 0.380, 0.248)
 const BARK := Color(0.557, 0.364, 0.214)
 
 static var _curves: Dictionary = {}
+static var _lock := Mutex.new()  # чертежи судов считают и рабочие потоки
 
 
 static func of(data: Dictionary) -> bool:
@@ -30,8 +31,11 @@ static func of(data: Dictionary) -> bool:
 ## крутая скула, борт чуть внутрь. Нос - круглый и полный. Корма внизу поджата к старнпосту, а выше раскрыта в транец.
 static func curve(w: float, h: float, m: Variant) -> PackedVector2Array:
 	var key: Variant = Vector3(w, h, m) if not m is Array else [w, h, m]
-	if _curves.has(key):
-		return _curves[key]
+	_lock.lock()
+	var had: Variant = _curves.get(key)
+	_lock.unlock()
+	if had != null:
+		return had
 	var fine := PackedVector2Array()
 	var len := PackedFloat32Array([0.0])
 	if m is Array:
@@ -59,9 +63,11 @@ static func curve(w: float, h: float, m: Variant) -> PackedVector2Array:
 		while j < fine.size() - 2 and len[j + 1] < want:
 			j += 1
 		out.append(fine[j].lerp(fine[j + 1], clampf((want - len[j]) / maxf(len[j + 1] - len[j], 1e-6), 0.0, 1.0)))
+	_lock.lock()
 	if _curves.size() > 400:
 		_curves.clear()
 	_curves[key] = out
+	_lock.unlock()
 	return out
 
 

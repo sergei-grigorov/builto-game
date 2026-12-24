@@ -468,6 +468,56 @@ void World::Mix::add(Mat m, float w) {
     }
 }
 
+namespace {
+std::int64_t road_key(std::int32_t x, std::int32_t z) {
+    return (static_cast<std::int64_t>(x) << 32) ^ static_cast<std::uint32_t>(z);
+}
+} // namespace
+
+void World::set_roads(int id, const std::vector<float>& v) {
+    const std::unique_lock lock(road_mutex_);
+    for (auto& [k, list] : roads_)
+        std::erase_if(list, [id](const Road& r) { return r.id == id; });
+    std::erase_if(roads_, [](const auto& q) { return q.second.empty(); });
+    for (std::size_t i = 0; i + 4 < v.size(); i += 5) {
+        const Road r{v[i], v[i + 1], v[i + 2], v[i + 3], v[i + 4], id};
+        const float far = r.w + 1.6F;
+        const auto cell = [](float a) {
+            return static_cast<std::int32_t>(std::floor(a / ROAD_CELL));
+        };
+        for (std::int32_t z = cell(std::min(r.z0, r.z1) - far);
+             z <= cell(std::max(r.z0, r.z1) + far); ++z)
+            for (std::int32_t x = cell(std::min(r.x0, r.x1) - far);
+                 x <= cell(std::max(r.x0, r.x1) + far); ++x)
+                roads_[road_key(x, z)].push_back(r);
+    }
+    has_roads_ = !roads_.empty();
+}
+
+float World::road(float x, float z) const {
+    if (!has_roads_)
+        return 0;
+    float best = -1e9F;
+    {
+        const std::shared_lock lock(road_mutex_);
+        const auto it = roads_.find(road_key(static_cast<std::int32_t>(std::floor(x / ROAD_CELL)),
+                                             static_cast<std::int32_t>(std::floor(z / ROAD_CELL))));
+        if (it == roads_.end())
+            return 0;
+        for (const Road& r : it->second) {
+            const float dx = r.x1 - r.x0, dz = r.z1 - r.z0, l = dx * dx + dz * dz;
+            const float t = l > 0 ? clamp01(((x - r.x0) * dx + (z - r.z0) * dz) / l) : 0.0F;
+            best = std::max(best, r.w - std::hypot(x - r.x0 - dx * t, z - r.z0 - dz * t));
+        }
+    }
+    if (best < -1.6F)
+        return 0;
+    // Край рваный: трава заходит на дорогу языками.
+    best += 0.55F * noise2(x / 2.3F, z / 2.3F, gen_.seed() + 130) +
+            0.25F * noise2(x / 0.9F, z / 0.9F, gen_.seed() + 133);
+    return clamp01(0.5F + best / 1.1F);
+}
+
 void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
                  float ny) const {
     const float slope = 1 - ny, inv = 1 / std::max(q.all, 1e-6F);
@@ -519,6 +569,22 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
         col = dune;
     } else if (heap > 0.5F) {
         col = AVG_SOIL;
+    }
+    if (const float rd = skin && hard < 0.5F ? smooth(0.30F, 0.62F, road(x, z)) : 0.0F; rd > 0) {
+        // Разбитая дорога: сбитая трава по краям, посередине грязь посуше и посырее, из неё торчат
+        // камни.
+        grass *= 1 - rd;
+        sand *= 1 - rd;
+        if (rd > 0.5F) {
+            const float wet = smooth(-0.25F, 0.45F, noise2(x / 3.4F, z / 3.4F, gen_.seed() + 131));
+            col = {lerp(0.62F, 0.47F, wet), lerp(0.44F, 0.32F, wet), lerp(0.31F, 0.24F, wet)};
+            avg = &AVG_SOIL;
+            if (noise2(x / 1.3F, z / 1.3F, gen_.seed() + 132) > 0.40F) {
+                hard = 0.7F;
+                col = {0.60F, 0.55F, 0.52F};
+                avg = &AVG_ROCK;
+            }
+        }
     }
     out.col.insert(out.col.end(), {clamp01(col.r / avg->r * 0.5F), clamp01(col.g / avg->g * 0.5F),
                                    clamp01(col.b / avg->b * 0.5F),
@@ -1251,6 +1317,8 @@ std::vector<float> World::grass(std::int32_t cx, std::int32_t cz, int count) con
                     z = (fl(cz) + hash01(cx, cz, i * 5 + 1, gen_.seed() + 90)) * CHUNK;
         const float r = hash01(cx, cz, i * 5 + 2, gen_.seed() + 90),
                     a = 6.2831853F * hash01(cx, cz, i * 5 + 3, gen_.seed() + 90);
+        if (road(x, z) > 0.30F)
+            continue;
         const Column c = gen_.column(x, z);
         if (c.height < (gen_.version() > 1 ? 0.35F : 1.15F) || c.biome == B_DESERT ||
             c.biome == B_TUNDRA || c.biome == B_BEACH)

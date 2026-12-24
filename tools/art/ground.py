@@ -5,7 +5,8 @@
 
 Срез, пол и насыпь - рисованные картинки 0.4.0, здесь они приводятся к общей палитре.
 Трава, камень и песок рисуются кодом в том же духе: спокойная заливка, пятна в два-три тона, мазки.
-На выходе одна высокая картинка: слои идут сверху вниз в порядке LAYERS, за ними MARKS, снег (11), холст (12), глина (13) и мягкое (14).
+На выходе одна высокая картинка: слои идут сверху вниз в порядке LAYERS, за ними MARKS, снег (11), холст (12), глина (13), мягкое (14),
+кладка (15), черепица (16) и штукатурка (17).
 """
 
 import math
@@ -526,6 +527,113 @@ def soft():
     return p.array()
 
 
+def stone(p, x, y, w, h, k, r, chip=None):
+    """Камень спокойной заливкой: скруглённый, чуть светлее сверху, чуть темнее снизу, изредка скол мазком."""
+    base = tuple(int(np.clip(v * (1 + k), 0, 255)) for v in (131, 128, 126))
+
+    def shape(c, d=0.0):
+        X, Y = w / 2 - d, h / 2 - d
+        c.new_path()
+        c.arc(X - r, -Y + r, r, -1.571, 0)
+        c.arc(X - r, Y - r, r, 0, 1.571)
+        c.arc(-X + r, Y - r, r, 1.571, 3.142)
+        c.arc(-X + r, -Y + r, r, 3.142, 4.712)
+        c.close_path()
+
+    def f(c):
+        shape(c)
+        c.set_source_rgb(*hexf(base))
+        c.fill_preserve()
+        c.clip()
+        c.set_source_rgba(1, 1, 1, 0.09)
+        c.rectangle(-w / 2, -h / 2, w, h * 0.16)
+        c.fill()
+        c.set_source_rgba(*hexf(INK), 0.10)
+        c.rectangle(-w / 2, h * 0.36, w, h * 0.2)
+        c.fill()
+        if chip:
+            c.translate(chip[0] * w * 0.3, chip[1] * h * 0.25)
+            c.rotate(chip[2])
+            stroke(c, chip[3], 4.5, 3)
+            c.set_source_rgba(*hexf(INK), 0.16)
+            c.fill()
+    p.put(x, y, max(w, h) * 0.6 + 20, f)
+
+
+def ashlar():
+    """Каменная кладка: крупные тёсаные камни вразбежку, швы мягкие. Лист - 2,4 на 2,4 м, ряд - 0,4 м."""
+    g = np.random.default_rng(83)
+    p = Pad((104, 98, 101))
+    rows = 6
+    h = S / rows
+    for j in range(rows):
+        n = 3 if j % 2 else 4
+        W = g.uniform(0.8, 1.25, n)
+        W = W / W.sum() * S
+        x = (0.5 if j % 2 else 0.0) * S / n + g.uniform(-30, 30)
+        for w in W:
+            chip = (g.uniform(-1, 1), g.uniform(-1, 1), g.uniform(-0.5, 0.2), g.uniform(40, 80)) if g.random() < 0.35 else None
+            stone(p, (x + w / 2) % S, (j + 0.5) * h, w - 11, h - 11, g.choice([0.0, 0.0, 0.035, -0.035, 0.06]), 20, chip)
+            x += w
+    return p.array()
+
+
+def shingles():
+    """Черепица: ряды полукруглых пластин внахлёст, u - вдоль конька, v - вниз по скату. Лист - 2,4 на 2,4 м."""
+    g = np.random.default_rng(89)
+    p = Pad((112, 104, 108))
+    rows, n = 6, 6
+    h, w = S / rows, S / n
+    K = g.choice([0.0, 0.0, 0.0, 0.07, -0.07], (rows, n))
+    # Снизу вверх: верхний ряд ложится на нижний. По высоте лист заворачиваем сами, иначе шов ляжет не в том порядке.
+    for j in range(rows + 1, -3, -1):
+        for i in range(n):
+            base = 131 * (1 + K[j % rows][i])
+            x, y = (i + (0.5 if j % 2 else 0.0) + 0.5) * w, (j + 0.5) * h
+
+            def f(c, base=base):
+                X = w / 2 - 2
+
+                def edge(go):
+                    go(X, h * 0.14)
+                    c.curve_to(X, h * 0.56, X * 0.5, h * 0.62, 0, h * 0.62)
+                    c.curve_to(-X * 0.5, h * 0.62, -X, h * 0.56, -X, h * 0.14)
+                c.new_path()
+                c.move_to(-X, -h * 0.8)
+                c.line_to(X, -h * 0.8)
+                edge(c.line_to)
+                c.close_path()
+                c.set_source_rgb(*hexf((base + 3, base, base - 2)))
+                c.fill_preserve()
+                c.save()
+                c.clip()
+                c.set_source_rgba(*hexf(INK), 0.14)
+                c.rectangle(-X, -h * 0.8, X * 2, h * 0.40)
+                c.fill()
+                c.restore()
+                c.set_source_rgba(*hexf(INK), 0.26)
+                c.set_line_width(8)
+                c.new_path()
+                edge(c.move_to)
+                c.stroke()
+            for dx in (-S, 0, S):
+                p.c.save()
+                p.c.translate(x + dx, y)
+                f(p.c)
+                p.c.restore()
+    return p.array()
+
+
+def plaster():
+    """Штукатурка: ровная заливка, пара светлых разводов и редкие короткие мазки."""
+    g = np.random.default_rng(97)
+    p = Pad((129, 128, 127))
+    patches(p, g, 5, 330, (190, 300), (60, 110), 0.07)
+    for q in scatter(g, 9, 250):
+        marks(p, q, g.uniform(70, 150), g.uniform(4, 7), g.uniform(-12, 12), g.uniform(-0.2, 0.2), a=0.13)
+    return p.array()
+
+
 def lab(a):
     return cv2.cvtColor(a.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
 
@@ -547,7 +655,7 @@ def main(src, out):
     keep = {"grass": (1.0, 1.0), "floor": (0.95, 0.8), "wall": (0.92, 0.75), "heap": (0.80, 0.7), "rock": (1.0, 1.0), "sand": (1.0, 1.0)}
     rows = [tone(pic[n], TONE[n], *keep[n]) for n in LAYERS]
     rows += [globals()[n]() for n in MARKS]
-    rows += [snow(), weave(), clay(), soft()]
+    rows += [snow(), weave(), clay(), soft(), ashlar(), shingles(), plaster()]
     os.makedirs(out, exist_ok=True)
     cv2.imwrite(f"{out}/ground.png", np.concatenate(rows)[..., ::-1])
 

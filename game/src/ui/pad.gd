@@ -540,8 +540,10 @@ func _note(n: Array, y: float) -> float:
 func _village() -> Array:
 	if G.folk == null:
 		return []
-	var v := G.folk.at(G.player.global_position, 70.0)
-	return [] if v.is_empty() else [str(v.name) + (Lang.t(", город") if v.get("town", false) else "")] + Folk.mood(v)
+	var v := G.folk.at(G.player.global_position, 70.0, true)
+	if v.has("empty"):
+		return [str(v.name) + Lang.t(", брошено"), Lang.t("никто не живёт"), Color("a89878")]
+	return [] if v.is_empty() else [str(v.name) + (Lang.t(", большой город") if v.get("city", false) else Lang.t(", город") if v.get("town", false) else "")] + Folk.mood(v)
 
 
 func _panels() -> void:

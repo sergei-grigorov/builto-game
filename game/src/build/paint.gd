@@ -56,6 +56,8 @@ static func put(q: Build.Piece, c: String) -> bool:
 	var p: Build.Piece = q.v._real(q) if q.v else q
 	if p == null or str(p.data.get("paint", "")) == c and not p.data.has("paints"):
 		return false
+	if p.data.has("lot"):
+		G.folk.quarter.hurt(p.data.lot)
 	p.data.erase("paints")
 	if c == "":
 		p.data.erase("paint")

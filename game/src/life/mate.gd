@@ -13,6 +13,9 @@ var _think := 0.0
 var _shot := 0.0
 var _fix := 0.0
 var _job := 0.0
+var _out_t := 0.0  # уходит на околицу: когда проверить, как далеко ушёл
+var _out_d := -1.0
+var _out_a := 0.0
 var stride := 0.0  # с какой скоростью идёт по судну
 var _goal: Dictionary = {}  # куда идёт по судну: {at, yaw}
 var _path: Array = []
@@ -23,6 +26,8 @@ var shore := false  # сошёл на берег за припасами
 
 
 func label(q: Person) -> String:
+	if s.host:
+		return s.host.label(q, m) + (", " + Lang.t("спит") if q.state == "sleep" else "")
 	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), Lang.t("спутник")), Squad.JOBS.get(m.job, "")]
 	if s.sea:
 		t = Squad.ROLES[m.role] + (Lang.t(", на берегу за припасами") if shore else "")
@@ -38,6 +43,10 @@ func label(q: Person) -> String:
 		t += Lang.t(", голоден")
 	elif str(m.get("lack", "")) != "":
 		t += Lang.t(", кончилось: %s") % Lang.low(Items.title(m.lack))
+	if m.get("wait", false):
+		t = Lang.t("ждёт на околице")
+	elif m.has("thief"):
+		t += Lang.t(", бывший сиделец")
 	if _rest > 0.0:
 		t = Lang.t("отдыхает")
 	if q.state == "sleep":
@@ -46,6 +55,8 @@ func label(q: Person) -> String:
 
 
 func options(a: Acts, q: Person) -> bool:
+	if s.host:
+		return s.host.options(a, q, m)
 	if m.has("tell"):
 		a.list.append(Acts.act(Lang.t("Уговорить молчать: 15 монет"), "coin", "put", 0.6, func() -> void:
 			if G.player.bag.take("coin", 15):
@@ -57,6 +68,10 @@ func options(a: Acts, q: Person) -> bool:
 
 
 func hurt(q: Person, who: Node3D) -> void:
+	if s.host:
+		if who == G.player:
+			s.host.hurt(q, m)
+		return
 	if who == G.player:
 		s.mates.erase(m)
 		G.say(Lang.t("%s бросает твой отряд") % m.name, "bad")
@@ -135,6 +150,33 @@ func drive(q: Person, dt: float) -> Array:
 		_rest -= dt
 		q.state = "sit"
 		return [Vector3.ZERO, 0.0]
+	m.erase("wait")
+	if job == "follow" and m.has("barred"):
+		# Туда, где сидел, его не пускают: ждёт на околице.
+		var home: Dictionary = G.folk.villages.get(m.barred, {})
+		if not home.is_empty() and G.flat(home.p).distance_to(G.flat(G.player.global_position)) < 44.0:
+			m.wait = true
+			var from: Vector3 = (q.global_position - home.p) * Vector3(1, 0, 1)
+			_out_t -= dt
+			if _out_t < 0.0:
+				# Упёрся в дом или ограду - обходит, а с глаз долой и вовсе сразу на месте.
+				if _out_d >= 0.0 and from.length() < minf(_out_d + 2.0, 45.0):
+					_out_a += 0.8
+					var to_: Vector3 = home.p + from.normalized().rotated(Vector3.UP, _out_a) * 49.0
+					to_.y = G.world.top(to_.x, to_.z)
+					if Exodus.land(to_.x, to_.z) and not Brain.seen(q.global_position + Vector3(0, 1, 0)) and not Brain.seen(to_ + Vector3(0, 1, 0)):
+						q.global_position = to_ + Vector3(0, 0.3, 0)
+						q.reset_physics_interpolation()
+						from = (to_ - home.p) * Vector3(1, 0, 1)
+						_out_a = 0.0
+				else:
+					_out_a = 0.0
+				_out_d = from.length()
+				_out_t = 3.0
+			var edge: Vector3 = home.p + from.normalized().rotated(Vector3.UP, _out_a) * 49.0
+			var v := Brain.to(q, edge)
+			q.state = "walk" if v.length() > 2.5 else "idle"
+			return [v.normalized(), 3.0 if v.length() > 2.5 else 0.0]
 	if job == "follow":
 		return _follow(q)
 	if job == "stay":
@@ -214,6 +256,11 @@ func _eat(q: Person) -> void:
 			_rest = 11.0
 			q.dine(11.0)
 			return
+	if s.host:
+		m.fed = G.sky.time  # поели из своего котла
+		_rest = 11.0
+		q.dine(11.0)
+		return
 	for id in Squad.EAT:
 		if G.player.bag.count(id) > 0 and q.global_position.distance_to(G.player.global_position) < 20.0:
 			G.player.bag.take(id, 1)

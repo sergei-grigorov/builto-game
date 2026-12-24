@@ -30,6 +30,8 @@ public:
     godot::Dictionary pour(godot::Vector3 p, double volume, int mat);
     godot::Dictionary pack(godot::Vector3 p, double r);
     godot::Dictionary paint(godot::Vector3 p, double r, int mat);
+    void set_roads(int id, const godot::PackedFloat32Array& data);
+    [[nodiscard]] double road(double x, double z) const;
     [[nodiscard]] godot::Dictionary roof(godot::Vector3 p) const;
     [[nodiscard]] double water_level(double x, double z) const;
     godot::Array flood(double x, double z, double r);

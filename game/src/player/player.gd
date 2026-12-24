@@ -32,6 +32,7 @@ var warmth := 100.0  # 0 замёрз, 100 тепло
 var air := 100.0
 var ill := 0.0
 var fed_warm := 0.0  # тепло от горячей еды, секунды
+var drunk := 0.0  # хмель: 0 трезв, 1 еле стоит
 
 var underwater := false
 var eye_water := -1000.0  # высота воды у глаз, -1000 - сухо
@@ -210,7 +211,15 @@ func _process(dt: float) -> void:
 		# На палубе видно, как качает.
 		var up := deck.global_basis.y
 		roll += up.dot(camera.global_basis.x) * -0.35
-	var b := base * Basis.from_euler(Vector3(pitch, yaw + base_yaw, 0)) * Basis(Vector3.BACK, roll)
+	var nod := 0.0
+	if drunk > 0.02:
+		# Хмель: взгляд плавно ведёт из стороны в сторону, без рывков.
+		var k := smoothstep(0.1, 1.1, drunk)
+		var w := Time.get_ticks_msec() * 0.001
+		roll += sin(w * 0.9) * 0.075 * k
+		base_yaw += sin(w * 0.53) * 0.045 * k
+		nod = sin(w * 0.7 + 1.0) * 0.025 * k
+	var b := base * Basis.from_euler(Vector3(pitch + nod, yaw + base_yaw, 0)) * Basis(Vector3.BACK, roll)
 	if _shake > 0.0:
 		var q := Time.get_ticks_msec() * 0.03
 		b = b * Basis.from_euler(Vector3(sin(q * 1.7), sin(q * 2.3), sin(q * 1.3)) * _shake * 0.035)
@@ -317,6 +326,8 @@ func _move(dt: float) -> void:
 	var dir := f * -stick.y + s * stick.x
 	if dir.length() > 1.0:
 		dir = dir.normalized()
+	if drunk > 0.15:
+		dir = dir.rotated(Vector3.UP, sin(Time.get_ticks_msec() * 0.0011) * 0.42 * smoothstep(0.1, 1.1, drunk))
 	var over := clampf((bag.weight() - Bag.COMFORT) / (Bag.LIMIT - Bag.COMFORT), 0.0, 1.0)
 	if acts.hand_id() == "boulder":
 		over = maxf(over, 0.5)
@@ -381,6 +392,7 @@ func _move(dt: float) -> void:
 		if _step > (1.9 if run else 1.55):
 			_step = 0.0
 			_foot(0.0)
+			G.trails.step(global_position, 3.0)
 	if global_position.y < -90.0:
 		global_position.y = G.world.top(global_position.x, global_position.z) + 1.0
 
@@ -545,6 +557,9 @@ func _needs(dt: float) -> void:
 	elif G.sky.rain > 0.2 and not G.sky.sheltered():
 		t -= 4.0
 	fed_warm = maxf(0.0, fed_warm - dt)
+	if drunk > 0.0:
+		drunk = maxf(0.0, drunk - dt / 160.0)
+		t += 3.0
 	if hands.lit() and bag.left.get("id", "") == "torch":
 		t += 3.0
 	var felt := t + (w.x if t < 20.0 else 0.0) + (6.0 if fed_warm > 0.0 else 0.0)
@@ -684,6 +699,7 @@ func respawn() -> void:
 	energy = 100.0
 	air = 100.0
 	ill = 0.0
+	drunk = 0.0
 	dead = false
 
 

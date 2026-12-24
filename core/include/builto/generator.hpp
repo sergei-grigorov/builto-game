@@ -76,10 +76,10 @@ struct Scatter {
 /// Всё, что известно о мире из одного сида. Состояния нет - можно звать из любых потоков.
 class Generator {
 public:
-    /// version - правила мира: 1 - как в 1.0, 2 - пологие песчаные берега. Старым мирам нужны
-    /// старые.
-    /// 3 - материки, океаны, острова и реки от моря до моря.
-    explicit Generator(std::uint32_t seed, int version = 4);
+    /// version - правила мира, старым мирам нужны старые: 1 - как в 1.0, 2 - пологие песчаные
+    /// берега, 3 - материки, океаны, острова и реки от моря до моря, 4 - берег реки сходит к воде
+    /// песчаной полосой, 5 - холмы отступают от моря и рек, у воды прибрежная равнина.
+    explicit Generator(std::uint32_t seed, int version = 5);
     [[nodiscard]] std::uint32_t seed() const { return seed_; }
     [[nodiscard]] int version() const { return version_; }
     [[nodiscard]] Column column(float x, float z) const;

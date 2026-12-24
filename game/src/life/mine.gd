@@ -245,12 +245,12 @@ static func _pick(s: Squad, q: Person, m: Dictionary) -> Array:
 		# Кирка снимает породу между забоем и куском, вместе с ним выходит и мелочь рядом.
 		var p: Vector3 = best.p
 		var mid := p + (end - p).normalized() * 0.5
-		_dig(mid, 0.85, got)
+		_dig(mid, 0.85, got, want)
 		for o in Ores.around(G.world, p, 0.95):
 			if int(o.m) == want:
 				Ores.take(o.c)
 				got.ore += Ores.worth(o.s)
-		_dig(p, 0.6, got)}] + _haul(s, q, m, w, got)
+		_dig(p, 0.6, got, want)}] + _haul(s, q, m, w, got)
 
 
 ## Следующая жила рядом с забоем: по прямой и не круче хода.
@@ -311,10 +311,11 @@ static func bite(m: Dictionary, k: float, got: Dictionary) -> void:
 	var at: Array = spot(m, k)
 	var p: Vector3 = at[0]
 	for y: float in [0.75, 1.45]:
-		_dig(p + Vector3(0, y, 0), R - 0.18 * (y - 0.75), got)
+		_dig(p + Vector3(0, y, 0), R - 0.18 * (y - 0.75), got, mat_of(m.id))
 
 
-static func _dig(p: Vector3, r: float, got: Dictionary) -> void:
+## want - какая руда нужна: попалась по дороге, идёт в счёт.
+static func _dig(p: Vector3, r: float, got: Dictionary, want := 0) -> void:
 	var chunks := Ores.around(G.world, p, r)
 	var d: Dictionary = G.world.dig(p, r, 0.98, 1.0)
 	if (d.chunks as Array).is_empty():
@@ -334,6 +335,8 @@ static func _dig(p: Vector3, r: float, got: Dictionary) -> void:
 	for o in chunks:
 		if G.world.density(o.p) < -float(o.s) * 0.3:
 			Ores.take(o.c)
+			if int(o.m) == want and want > 0:
+				got.ore += Ores.worth(o.s)
 	G.snd.any("pick", 3, p, -3.0)
 	Fx.burst(p, Color("a5a09c"), 10, 2.0, 0.05)
 

@@ -20,6 +20,7 @@ const EAT: Array[String] = ["bread", "stew", "meat_cooked", "fish_cooked", "meat
 const CRAFT: Dictionary = {"log": [], "stone": [], "fiber": [], "food": [], "beam": [{"log": 1}, 1], "plank": [{"log": 1}, 6], "stick": [{"log": 1}, 12], "wedge": [{"stick": 1}, 6], "firewood": [{"log": 1}, 6], "rope": [{"fiber": 4}, 1], "cloth": [{"fiber": 6}, 1], "sailcloth": [{"cloth": 2, "rope": 1}, 2], "bale": [{"cloth": 2, "rope": 1}, 1], "arrow": [{"stick": 1, "stone": 1}, 8]}
 
 var sea := false  # это команда судна
+var host: Object = null  # чужой отряд (Gang.Band): игрок здесь не главный
 var name := ""  # имя судна
 var mates: Array = []  # {village, index, name, trade, role, job, post, fed, tired, at, use, lack, weak}
 var vessel: Vehicle = null  # судно команды
@@ -61,6 +62,8 @@ func _init(at_sea := false) -> void:
 
 ## Отряд или команда словом.
 func word() -> String:
+	if host:
+		return Lang.t("Артель")
 	return Lang.t("Команда") if sea and is_instance_valid(vessel) else Lang.t("Отряд")
 
 
@@ -106,6 +109,12 @@ func _mine(v: Vehicle) -> bool:
 func can_hire(q: Person) -> String:
 	if q.kid or q.guest:
 		return Lang.t("нет")
+	var who := "%s:%d" % [q.village.get("id", ""), q.index]
+	for f: Dictionary in q.village.get("folks", []):
+		if f.name == q.pname:
+			who = "%s:%d" % [f.village, int(f.index)]
+	if G.folk.exodus.foes.has(who):
+		return Lang.t("Из-за тебя я в остроге сидел. Уходи")
 	if mates.size() >= (CREW if sea else MOST):
 		return Lang.t("%s: %d человек, больше не прокормить") % [word(), mates.size()]
 	if int(q.village.rep) < 10:
@@ -296,8 +305,9 @@ func tick(dt: float) -> void:
 	_check -= dt
 	if _check < 0.0:
 		_check = 20.0
-		_warn()
-		_wait_out()
+		if host == null:
+			_warn()
+			_wait_out()
 	_t -= dt
 	if _t > 0.0 or mates.is_empty():
 		return
@@ -318,7 +328,7 @@ func tick(dt: float) -> void:
 		if m.job == "follow" or q.global_position.distance_to(G.player.global_position) < 110.0:
 			m.near = G.sky.time
 		# Отстал: догоняет незаметно, как и питомцы.
-		if m.job == "follow" and not m.get("away", false) and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat:
+		if m.job == "follow" and not m.get("away", false) and not m.get("wait", false) and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat:
 			_warp(q)
 	if afloat:
 		_flotilla()
@@ -470,6 +480,10 @@ func _muster(m: Dictionary, q: Person) -> void:
 
 ## Раз в несколько суток ремесло забирает своё: верёвку, доску, стрелу. Нет запаса - человек работает хуже и говорит чего нет.
 func _supply(m: Dictionary) -> void:
+	if host:
+		m.weak = false
+		m.lack = ""
+		return
 	var trade: String = m.role if sea else str(m.get("trade", ""))
 	m.weak = G.sky.time - float(m.fed) > MEAL * 3.0
 	if not USE.has(trade):
@@ -492,7 +506,7 @@ func _bring(m: Dictionary) -> void:
 	if not G.folk.villages.has(m.village):
 		return
 	var at := G.vec(m.at)
-	if m.job == "follow" or at.distance_to(G.player.global_position) > 90.0 and m.job != "stay" and camp.is_empty():
+	if host == null and m.job == "follow" or host == null and at.distance_to(G.player.global_position) > 90.0 and m.job != "stay" and camp.is_empty():
 		at = G.player.global_position + Vector3(2, 0, 2)
 	if at.distance_to(G.player.global_position) > 90.0:
 		return

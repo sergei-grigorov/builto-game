@@ -213,6 +213,12 @@ Dictionary BuiltoWorld::pack(Vector3 p, double r) {
 Dictionary BuiltoWorld::paint(Vector3 p, double r, int mat) {
     return to_dict(world_->paint(v3(p), f(r), static_cast<Mat>(mat)));
 }
+void BuiltoWorld::set_roads(int id, const PackedFloat32Array& data) {
+    world_->set_roads(id, std::vector<float>(data.ptr(), data.ptr() + data.size()));
+}
+double BuiltoWorld::road(double x, double z) const {
+    return world_->road(f(x), f(z));
+}
 Dictionary BuiltoWorld::roof(Vector3 p) const {
     const Roof r = world_->roof(v3(p));
     Dictionary d;
@@ -249,7 +255,9 @@ PackedFloat32Array BuiltoWorld::water_tile(int cx, int cz) const {
     return out;
 }
 PackedFloat32Array BuiltoWorld::scatter(int cx, int cz, double size) const {
-    const auto list = world_->gen().scatter(cx, cz, f(size));
+    auto list = world_->gen().scatter(cx, cz, f(size));
+    // На дороге ничего не растёт.
+    std::erase_if(list, [this](const Scatter& s) { return world_->road(s.x, s.z) > 0.35F; });
     PackedFloat32Array out;
     out.resize(static_cast<int64_t>(list.size()) * 8);
     float* w = out.ptrw();
@@ -353,6 +361,8 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("pour", "p", "volume", "mat"), &BuiltoWorld::pour);
     ClassDB::bind_method(D_METHOD("pack", "p", "r"), &BuiltoWorld::pack);
     ClassDB::bind_method(D_METHOD("paint", "p", "r", "mat"), &BuiltoWorld::paint);
+    ClassDB::bind_method(D_METHOD("set_roads", "id", "data"), &BuiltoWorld::set_roads);
+    ClassDB::bind_method(D_METHOD("road", "x", "z"), &BuiltoWorld::road);
     ClassDB::bind_method(D_METHOD("roof", "p"), &BuiltoWorld::roof);
     ClassDB::bind_method(D_METHOD("water_level", "x", "z"), &BuiltoWorld::water_level);
     ClassDB::bind_method(D_METHOD("flood", "x", "z", "r"), &BuiltoWorld::flood);

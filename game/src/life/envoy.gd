@@ -28,7 +28,7 @@ static func watch(dt: float) -> void:
 	var h := G.sky.hour()
 	if G.player.vehicle or h < 6.5 or h > 19.0 or G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Envoy):
 		return
-	for v in G.folk.around(me, 1):
+	for v in G.folk.around(me, 1, true):
 		var d := G.flat(v.p).distance_to(G.flat(me))
 		if d > NEAR or not v.get("ready", false) or not v.get("seen", false) or int(v.rep) < -20 or v.has("bitter") or G.sky.time - float(v.get("asked", -99.0)) < EVERY:
 			continue

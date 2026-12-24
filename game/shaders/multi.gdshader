@@ -27,6 +27,15 @@ void vertex() {
 	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	SETTLE
+	if (kind > 27.5) {
+		// Кладка и черепица идут через соседние детали не обрываясь: рисунок привязан к месту, а не к детали.
+		vec3 ax = MODEL_MATRIX[0].xyz / length(MODEL_MATRIX[0].xyz);
+		vec3 az = MODEL_MATRIX[2].xyz / length(MODEL_MATRIX[2].xyz);
+		vec3 ay = MODEL_MATRIX[1].xyz / length(MODEL_MATRIX[1].xyz);
+		if (kind == 29.0 && abs(az.y) > abs(ax.y)) { spot = spot.zyx; vec3 t = ax; ax = az; az = t; }
+		spot += fract(vec3(dot(base, ax), dot(base, ay), dot(base, az)) * 0.4167) * 2.4;
+		if (kind == 29.0 && ax.y > 0.0) spot.x = -spot.x;
+	}
 	sun = 1.0;
 	if (roofed > 0.5) {
 		// У каждой доски и бревна свой кусок рисунка.

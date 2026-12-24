@@ -323,6 +323,8 @@ static func _builds() -> void:
 	_part("ice_block", Lang.t("Ледяной блок"), "ice", Vector3(0.5, 0.3, 0.3), "p_ice", {"m": "p_ice", "st": 20, "p": {"carry": 0.06}})
 	_part("thatch", Lang.t("Солома"), "thatch", Vector3(1.0, 0.14, 1.0), "p_thatch", {"m": "thatch", "st": 20, "fuel": 30, "tinder": true, "p": {"roof": true, "carry": 0.12}})
 	_part("shingle", Lang.t("Дранка"), "thatch", Vector3(1.0, 0.10, 1.0), "p_shingle", {"m": "p_shingle", "st": 20, "fuel": 90, "p": {"roof": true, "carry": 0.2}})
+	_part("ashlar", Lang.t("Каменная кладка"), "stone", Vector3(1.2, 0.6, 0.4), "p_ashlar", {"m": "p_ashlar", "st": 5, "p": {"carry": 0.11}})
+	_part("plaster", Lang.t("Штукатуреная стена"), "brick", Vector3(1.2, 0.6, 0.3), "p_plaster", {"m": "p_plaster", "st": 5, "p": {"carry": 0.08}})
 	_part("tiles", Lang.t("Черепица"), "brick", Vector3(1.0, 0.12, 1.0), "p_tiles", {"m": "tile", "st": 20, "p": {"roof": true, "carry": 0.03, "fill": 0.5}})
 	_part("sheet", Lang.t("Железный лист"), "metal", Vector3(1.0, 0.04, 1.0), "p_metal", {"m": "p_metal", "st": 20, "p": {"carry": 0.06, "roof": true}})
 	_part("sailcloth", Lang.t("Парусина"), "cloth", Vector3(1.0, 0.03, 1.0), "p_cloth", {"m": "cloth", "st": 20, "p": {"carry": 0.5}})

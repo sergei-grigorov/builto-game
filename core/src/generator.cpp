@@ -230,14 +230,19 @@ Column Generator::column(float x, float z) const {
     } else if (cont < 0.05F)
         h = lerp(-1.6F, 3.0F, smooth(0.0F, 0.05F, cont));
     else
-        h = wide ? 3.3F + 8.7F * smooth(0.11F, 0.55F, cont)
+        h = wide ? 3.3F + 8.7F * smooth(version_ > 4 ? 0.16F : 0.11F, 0.55F, cont)
                  : 3.0F + 9.0F * smooth(0.05F, 0.55F, cont);
     if (wide && cont < -0.05F) {
         // Отмели: песчаные банки посреди моря, судну с глубоким килем там не пройти.
         const float bank = smooth(0.46F, 0.62F, noise2(wx / 480, wz / 480, seed_ + 94));
         h = lerp(h, -2.0F - 1.2F * noise2(x / 60, z / 60, seed_ + 95), bank);
     }
-    const float land = wide ? smooth(0.075F, 0.16F, cont) : smooth(0.0F, 0.08F, cont);
+    // С пятой версии холмы отступают от моря: между пляжем и ними - прибрежная равнина, по которой
+    // можно идти вдоль воды и ставить порт.
+    const bool plain = version_ > 4;
+    const float land = plain  ? smooth(0.11F, 0.26F, cont)
+                       : wide ? smooth(0.075F, 0.16F, cont)
+                              : smooth(0.0F, 0.08F, cont);
     // Климат.
     c.temp = std::clamp(1.5F * fbm2(x / 1300 + 40, z / 1300, 3, seed_ + 5) + 0.05F, -1.0F, 1.0F);
     c.moist = std::clamp(1.5F * fbm2(x / 1100, z / 1100 + 70, 3, seed_ + 6), -1.0F, 1.0F);
@@ -247,11 +252,12 @@ Column Generator::column(float x, float z) const {
     // Равнины ровные, холмы большие и пологие.
     const float hilly = smooth(0.0F, 0.38F, fbm2(x / 620, z / 620, 2, seed_ + 7));
     const float roll = 0.5F + 0.5F * fbm2(wx / 170, wz / 170, 2, seed_ + 8);
-    h += land * (hilly * 26 * roll * roll + 0.5F * noise2(x / 34, z / 34, seed_ + 9));
+    h += land *
+         (hilly * (plain ? 31.0F : 26.0F) * roll * roll + 0.5F * noise2(x / 34, z / 34, seed_ + 9));
     // Горы.
     const float mm =
         smooth(0.12F, 0.42F, fbm2(x / 1700 - 20, z / 1700, 3, seed_ + 10) - 0.25F * calm) *
-        smooth(0.04F, 0.2F, cont);
+        (plain ? smooth(0.14F, 0.29F, cont) : smooth(0.04F, 0.2F, cont));
     if (mm > 0) {
         const float r1 = 1 - std::fabs(fbm2(wx / 430, wz / 430, 3, seed_ + 11)) * 2.0F;
         const float r2 = 1 - std::fabs(noise2(wx / 90, wz / 90, seed_ + 12));
@@ -274,7 +280,9 @@ Column Generator::column(float x, float z) const {
         if (cont > -0.06F) {
             float half = 0;
             const float d = river_at(x, z, half);
-            const float valley = smooth(half + 105, half + 8, d);
+            // Долина у пятой версии шире, а её склон положе: у воды просторно.
+            const float valley =
+                plain ? smooth(half + 150, half + 28, d) : smooth(half + 105, half + 8, d);
             const float low = std::min(h, 1.2F + 0.06F * h);
             h = lerp(h, low, valley * (1 - 0.35F * mm));
             if (version_ > 3) {
@@ -307,6 +315,9 @@ Column Generator::column(float x, float z) const {
     }
     // Озёра в низинах.
     const float lk = fbm2(x / 260, z / 260, 2, seed_ + 17);
+    if (plain && cont > 0.06F && lk < -0.33F) // к озеру земля тоже спускается заранее
+        h = lerp(h, std::min(h, 1.2F + 0.06F * h),
+                 smooth(-0.33F, -0.45F, lk) * (1 - 0.6F * mm) * (1 - dry));
     if (cont > 0.06F && lk < -0.46F)
         h = lerp(h, -4.5F, smooth(-0.46F, -0.60F, lk) * (1 - mm) * (1 - dry));
     // У самой воды склон положе: получается пляж, по которому можно сойти.

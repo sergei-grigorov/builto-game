@@ -50,6 +50,7 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	G.fires = Fires.new()
 	G.fauna = Fauna.new()
 	G.folk = Folk.new()
+	G.trails = Trails.new()
 	vehicles = Node3D.new()
 	G.player = Player.new()
 	G.hud = Hud.new()
@@ -223,7 +224,8 @@ func drop_sack(p: Vector3, items: Array) -> void:
 
 
 ## Поспать. q - кровать или лежанка; без неё спят прямо на земле: мёрзнут сильнее и встают не такими бодрыми.
-func sleep(q: Build.Piece) -> void:
+## room - комната в таверне: за неё заплачено, но домом она не станет.
+func sleep(q: Build.Piece, room := false) -> void:
 	var p := G.player
 	if q:
 		Berth.claim(q)
@@ -238,14 +240,15 @@ func sleep(q: Build.Piece) -> void:
 			return
 	p.asleep = true
 	var hours := fposmod(7.0 - h, 24.0) if h > 18.5 or h < 5.5 else 3.0
-	if q == null:
+	if q == null and not room:
 		p.settle("lie", p.global_position)
-	var warm := (0.0 if q else -4.0) + G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
+	var warm := room or (0.0 if q else -4.0) + G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
 	G.hud.fade(Lang.t("Сон"), func() -> void:
 		G.sky.skip(hours)
 		G.flora.skip(hours / 24.0)
 		p.bag.age(hours / 24.0 * Sky3D.DAY, p.global_position)
-		p.energy = 100.0 if q else 78.0
+		p.energy = 100.0 if q or room else 78.0
+		p.drunk = 0.0
 		p.stand_up()
 		p.food = maxf(8.0, p.food - hours * 1.8)
 		p.thirst = maxf(8.0, p.thirst - hours * 2.2)
@@ -292,7 +295,7 @@ func _pack_seen() -> Array:
 func save() -> Dictionary:
 	var v := []
 	for c: Node in vehicles.get_children():
-		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
+		if c is Vehicle and not (c.has_meta("plan") and c.has_meta("tramp")) and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
 			v.append((c as Vehicle).save())
 	var s := []
 	for q in sacks:
@@ -311,6 +314,7 @@ func _restore() -> void:
 		seen[Vector2i(int(sv[i]), int(sv[i + 1]))] = true
 	spawn = G.vec(d.game.spawn)
 	G.flora.restore(d.flora)
+	G.trails.restore(d.get("trails", []))
 	G.folk.restore(d.folk)
 	G.build.restore(d.build)
 	G.fires.restore(d.fires)
@@ -325,6 +329,7 @@ func _restore() -> void:
 			var v := vehicles.get_child(i) as Vehicle
 			v.stow(vehicles.get_child(int(on[0])))
 			v._berth = G.arr_xf(on[1])
+	G.folk.harbor.reunite()
 	G.fires.reseat()
 	for q: Array in d.game.sacks:
 		drop_sack(G.vec(q[0]), q[1])

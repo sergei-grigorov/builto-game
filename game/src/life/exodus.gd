@@ -23,6 +23,7 @@ var _tick := 0.0
 
 
 func tick(dt: float) -> void:
+	_watch_ruin(dt)
 	for b: Dictionary in bands.duplicate():
 		_step(b, dt)
 	_tick -= dt
@@ -91,6 +92,75 @@ func depart(men: Array, at: Vector3, kind: String, met := []) -> Dictionary:
 	for m: Dictionary in men:
 		_take(b, m)
 	return b
+
+
+## Деревню разорили: кто уцелел, уходит к соседям, лучше всего в город. blame - это сделал игрок.
+func raze(v: Dictionary, blame: bool) -> void:
+	if int(v.pop) < 3 or G.sky.time - float(v.get("razed", -99.0)) < 5.0:
+		return
+	v.razed = G.sky.time
+	var n := clampi(int(v.pop) - 1, 2, 7)
+	var men := []
+	for q: Person in G.folk.people.duplicate():
+		if is_instance_valid(q) and q.village == v and not q.guest and not q.kid and q.brain == null and men.size() < n:
+			men.append({"village": v.id, "index": q.index, "name": q.pname, "role": "", "at": G.arr(q.global_position)})
+			G.folk.people.erase(q)
+			q.queue_free()
+	while men.size() < n:
+		var i := 700 + G.rng.randi() % 4000
+		men.append({"village": v.id, "index": i, "name": Person.name_of(v, i), "role": "", "at": G.arr(v.p)})
+	v.pop = maxi(1, int(v.pop) - n)
+	var b := depart(men, v.p + Vector3(6, 0, 6), "fled")
+	b.blame = blame
+	b.t = 0.0
+	b.to = ""
+	b.way = []
+	var bd := 1500.0
+	for w in G.folk.around(v.p, 3, true):
+		if w.id == v.id or w.has("razed") or w.get("lord", "") == v.id or not _dry(v.p, w.p):
+			continue
+		var d := G.flat(w.p).distance_to(G.flat(v.p)) - (450.0 if w.get("city", false) else 260.0 if w.get("town", false) else 0.0)
+		if d < bd:
+			bd = d
+			b.to = w.id
+	if b.to != "":
+		b.way = [G.arr(G.folk.villages[b.to].p)]
+	if v.seen:
+		G.say(Lang.t("%s разорена. Уцелевшие уходят в деревню %s") % [v.name, G.folk.villages[b.to].name] if b.to != "" else Lang.t("%s разорена. Уцелевшие ищут, где осесть") % v.name, "bad")
+
+
+var _ruin_t := 8.0
+
+
+## Не разорили ли деревню при игроке: сгорела или разломана половина домов.
+func _watch_ruin(dt: float) -> void:
+	_ruin_t -= dt
+	if _ruin_t > 0.0:
+		return
+	_ruin_t = 8.0
+	for id: String in G.folk._live:
+		var v: Dictionary = G.folk.villages[id]
+		var lost := 0
+		for k: String in v.get("lost", {}):
+			lost += 1 if k.is_valid_int() else 0
+		if lost >= 2 and lost * 2 >= G.folk.homes(v) + lost:
+			raze(v, v.has("wanted"))
+
+
+var foes := {}  # "деревня:номер" - с этими людьми уже не помириться
+
+
+## Готового человека, который шёл не в отряде, отдаём ватаге.
+func adopt(b: Dictionary, q: Person, i: int) -> void:
+	q._get_up()
+	q.collision_layer = G.LAYER_BODY
+	var w := Nomad.new()
+	w.band = b
+	w.host = self
+	w.i = i
+	w.ghost = true
+	q.brain = w
+	(_men.get_or_add(b.id, []) as Array).append(q)
 
 
 ## Живого человека забираем из отряда вместе с телом: он уже стоит на месте.
@@ -255,14 +325,14 @@ func _arrive(b: Dictionary, p: Vector3) -> void:
 	bands.erase(b)
 	if b.to == "":
 		# Рядом чья-то деревня: зачем строиться в поле, если пустят здесь.
-		for v in G.folk.around(p, 1):
-			if G.flat(v.p).distance_to(G.flat(p)) < 160.0 and _dry(p, v.p):
+		for v in G.folk.around(p, 1, false, true):
+			if G.flat(v.p).distance_to(G.flat(p)) < (420.0 if v.has("empty") else 160.0) and _dry(p, v.p):
 				b.to = v.id
 				break
 	if b.to != "" and G.folk.villages.has(b.to):
-		join(G.folk.villages[b.to], b.men, b.kind)
+		join(G.folk.villages[b.to], b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
 	else:
-		G.folk.settle(place_for(p), b.men, b.kind)
+		G.folk.settle(place_for(p), b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
 	_hide(b)
 
 
@@ -288,6 +358,8 @@ static func place_for(p: Vector3) -> Vector3:
 
 ## Пришли в готовую деревню и осели. Кидалово помнят, но из дома не гонят; за выгнанных спросят как за убитых.
 static func join(v: Dictionary, men: Array, kind: String) -> void:
+	if v.has("empty"):
+		Fate.revive(v)  # брошенное место снова заселяют
 	v.pop = int(v.pop) + men.size()
 	(v.get_or_add("folks", []) as Array).append_array(men.map(func(m: Dictionary) -> Dictionary: return {"village": m.village, "index": m.index, "name": m.name}))
 	bitter(v, kind)
@@ -305,6 +377,17 @@ static func bitter(v: Dictionary, kind: String) -> void:
 			G.folk.gossip.bad(v, "left", 20, true)
 		"bored":
 			v.rep = r - 4
+		"fled":
+			# Беглецы рассказали, кто их разорил: имя здесь придётся отрабатывать.
+			v.rep = mini(r - 15, -18)
+			v.banned = G.sky.time
+			if v.get("seen", false):
+				G.say(Lang.t("%s: беглецы рассказали, что их дома разорил ты") % v.name, "bad")
+		"jail":
+			# На самой грани: ненавидят, но ещё не хватают.
+			v.rep = mini(r, -45)
+			v.erase("wanted")
+			v.banned = G.sky.time
 		"cast":
 			v.rep = mini(r - 40, -60)
 			v.bitter = kind
@@ -686,13 +769,14 @@ func save() -> Dictionary:
 	var all := bands.map(func(b: Dictionary) -> Dictionary: return b.duplicate(true))
 	for s in boats:
 		all.append({"id": randi() & 0xffffff, "men": s.mates.duplicate(true), "kind": "cast", "at": s.mates[0].at, "way": [], "to": "", "step": "talk", "t": 0.02, "last": G.sky.time, "nap": ""})
-	return {"bands": all, "stops": stops, "count": count}
+	return {"bands": all, "stops": stops, "count": count, "foes": foes}
 
 
 func restore(d: Dictionary) -> void:
 	bands = d.get("bands", [])
 	stops = d.get("stops", [])
 	count = int(d.get("count", 0))
+	foes = d.get("foes", {})
 
 
 ## Идёт со своими, ночует у костра, выбирает место.
@@ -702,14 +786,48 @@ class Nomad extends Brain:
 	var i := 0
 	var _spot := Vector3.INF
 	var _t := 0.0
+	var _late := 0.0
 
 	func label(q: Person) -> String:
 		var t := Lang.t("ночует")
 		if band.nap == "":
 			t = {"talk": Lang.t("собирается в дорогу"), "look": Lang.t("выбирает место для дома"), "end": Lang.t("выбирает место для дома")}.get(band.step, Lang.t("ищет, где жить") if band.to == "" else Lang.t("идёт в деревню %s") % G.folk.villages[band.to].name)
-		return "%s, %s" % [q.pname, t] + ("" if band.kind == "free" else Lang.t("\nС тобой только в лагере сидеть") if band.kind == "bored" else Lang.t("\nТы нас бросил") if band.kind == "left" else Lang.t("\nУходи. Нам с тобой говорить не о чем"))
+		if band.kind == "fled":
+			return "%s, %s\n%s" % [q.pname, t, Lang.t("Это ты нас разорил. Уходи") if band.get("blame", false) else Lang.t("Нашей деревни больше нет, идём к людям")]
+		return "%s, %s" % [q.pname, t] + ("\n" + str(band.why) if band.has("why") else "" if band.kind == "free" else Lang.t("\nС тобой только в лагере сидеть") if band.kind == "bored" else Lang.t("\nТы нас бросил") if band.kind == "left" else Lang.t("\nУходи. Нам с тобой говорить не о чем"))
 
 	func options(a: Acts, _q: Person) -> bool:
+		if band.kind == "fled" and not band.get("blame", false):
+			band.asked = true
+			var meal := Harbor.treat((band.men as Array).size())
+			if not meal.is_empty() and not band.has("fed"):
+				a.list.append(Acts.act(Lang.t("Дать еды в дорогу: %s %d") % [Lang.low(Items.title(meal[0])), meal[1]], meal[0], "put", 0.6, func() -> void:
+					if G.player.bag.take(meal[0], meal[1]):
+						band.fed = true
+						if band.to != "":
+							G.folk.thanks(G.folk.villages[band.to], 6.0)
+						G.say(Lang.t("%s: спасибо, добрый человек. Мы этого не забудем") % _q.pname, "ok")))
+			if G.folk.squad.mates.size() < Squad.MOST:
+				a.list.append(Acts.act(Lang.t("Позвать в отряд"), "@talk", "", 0.0, func() -> void:
+					var m: Dictionary = {}
+					for o: Dictionary in band.men:
+						if o.name == _q.pname and int(o.index) == _q.index:
+							m = o
+					if not band.has("fed") and absi(hash([_q.seed_v, G.sky.day()])) % 10 > 3:
+						G.say(Lang.t("%s: сперва бы поесть да до людей дойти") % _q.pname)
+						return
+					band.men.erase(m)
+					var row: Array = host._men.get(band.id, [])
+					row.erase(_q)
+					for k in row.size():
+						if is_instance_valid(row[k]) and (row[k] as Person).brain is Nomad:
+							((row[k] as Person).brain as Nomad).i = k  # ушёл первый - ведёт следующий
+					_q.brain = null
+					_q.village.pop = int(_q.village.pop) + 1
+					G.folk.squad.hire(_q)
+					if (band.men as Array).is_empty():
+						host.bands.erase(band)))
+			return true
 		if band.kind != "left":
 			return true
 		var n: int = (band.men as Array).size() * 6
@@ -724,9 +842,19 @@ class Nomad extends Brain:
 		if who == G.player:
 			band.kind = "cast"
 
+	## Беглецы сами просятся к встречному путнику.
+	func _beg(q: Person) -> void:
+		if i != 0 or band.kind != "fled" or band.has("asked") or band.get("blame", false) or band.step != "walk":
+			return
+		if q.global_position.distance_to(G.player.global_position) < 11.0 and G.folk.squad.mates.size() < Squad.MOST:
+			band.asked = true
+			q._wave = 1.6
+			G.say(Lang.t("%s: добрый человек, возьми нас с собой! Руки есть, а дома больше нет") % q.pname)
+
 	func drive(q: Person, dt: float) -> Array:
 		if i == 0:
 			band.at = G.arr(q.global_position)
+			_beg(q)
 		var at := G.vec(band.at)
 		if band.nap != "" or band.step == "talk":
 			var c := at if i > 0 else q.global_position
@@ -765,7 +893,8 @@ class Nomad extends Brain:
 
 	func _go(q: Person, to_: Vector3, how: String, sp: float) -> Array:
 		var v := Brain.to(q, to_)
-		if v.length() > (1.3 if how == "sleep" else 0.8) and q.state != "sleep":
+		_late = _late + 1.0 / 60.0 if how == "sleep" else 0.0
+		if v.length() > (1.3 if how == "sleep" else 0.8) and q.state != "sleep" and _late < 25.0:
 			q.state = "walk"
 			return [v.normalized(), sp]
 		q.home = q.global_position

@@ -2,7 +2,8 @@
 // 0 обычное, 1 листва, 2 хвоя, 3 вечнозелёное, 4 трава и посевы, 5 огонь, 6-9 одежда, кожа, волосы,
 // 10 кора, 11 береста, 13 камень, 14 ствол пальмы, 15 лист пальмы, 16 железо (тона уже в вершинах),
 // 12, 18 и 19 дерево волокнами вдоль x, y и z, 17 и 20 бревно и берёзовое бревно вдоль x, 21 плод,
-// 22 холст и верёвка, 23 глина, 24 кожа, тесто и плоды, 25 мелкое дерево вдоль y, 26 и 27 вода в ведре и в колодце.
+// 22 холст и верёвка, 23 глина, 24 кожа, тесто и плоды, 25 мелкое дерево вдоль y, 26 и 27 вода в ведре и в колодце,
+// 28 каменная кладка, 29 черепица (x - вниз по скату), 30 штукатурка.
 #include "toon.gdshaderinc"
 
 varying flat float kind;
@@ -72,6 +73,10 @@ vec3 marks(vec3 c) {
 		vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
 		return c * textureLod(ground, vec3(q * 0.30, 4.0), lod - 1.0).rgb * 1.66;
 	}
+	if (kind > 27.5) {
+		vec2 q = kind == 29.0 && n.x > 0.2 && n.y > 0.2 ? vec2(spot.z, spot.x * sign(face.x) * 1.17) : kind == 29.0 ? (n.y > 0.5 ? vec2(spot.z, spot.x) : vec2(spot.x + spot.z, spot.y * 0.3)) : n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
+		return c * textureLod(ground, vec3(q * 0.4167, kind - 13.0), lod - 1.1).rgb * 2.0;
+	}
 	if (kind > 21.5) {
 		// Мелкие вещи держат в руках: рисунок у них чаще, чем у стен.
 		vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? spot.zy : spot.xy;
@@ -102,7 +107,7 @@ vec3 pool(vec3 c) {
 }
 
 vec3 paint_thing(vec3 c) {
-	if (kind > 25.5) return pool(c) * mix(vec3(0.74, 0.71, 0.84), vec3(1.0), clamp(tone.x, 0.0, 1.0));
+	if (kind == 26.0 || kind == 27.0) return pool(c) * mix(vec3(0.74, 0.71, 0.84), vec3(1.0), clamp(tone.x, 0.0, 1.0));
 	if (kind == 4.0 || kind == 15.0 || kind == 16.0) return c;
 	if (kind >= 1.0 && kind <= 3.0) {
 		// Крона в три тона: жёлто-зелёный верх, свой цвет, бирюзовый низ.

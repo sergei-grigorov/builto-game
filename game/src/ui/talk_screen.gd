@@ -136,10 +136,16 @@ func _quest(q: Dictionary) -> void:
 
 func _rumor() -> void:
 	G.snd.at("npc%d" % (1 + randi() % 3), who.global_position, -4.0)
+	var out := rumors(who, _v)
+	_text.text = out[randi() % out.size()]
+
+
+## Что рассказывают в этой деревне: соседи, другие земли, советы. Годится и для разговоров в таверне.
+static func rumors(who: Person, home: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var a := G.folk.around(who.global_position, 2)
 	for v in a:
-		if v != _v and not v.seen:
+		if v != home and not v.seen:
 			var d: Vector3 = v.p - who.global_position
 			out.append(Lang.t("Есть ещё одна деревня, %s. Иди на %s, метров %d.") % [v.name, side(d), int(d.length() / 10.0) * 10])
 			break
@@ -152,7 +158,7 @@ func _rumor() -> void:
 			out.append(Lang.t("На %s начинаются %s. Там всё другое.") % [side(p - who.global_position), {6: Lang.t("пески"), 8: Lang.t("джунгли"), 9: Lang.t("горы"), 5: Lang.t("холодные пустоши")}[b]])
 			break
 	out.append([Lang.t("Железо ищи глубже меди: в тёмных прожилках на скалах и в пещерах."), Lang.t("Глубоко под землёй течёт лава. Туда без опор и воды не ходи."), Lang.t("Угольный дым и камень вокруг огня - и печь плавит даже железо."), Lang.t("Волки боятся огня. Держи факел в руке."), Lang.t("Корпус смолят и прибивают гвоздями, иначе первый же шторм разберёт его по доскам."), Lang.t("Перед штормом темнеет и поднимается ветер. Лучше переждать у берега."), Lang.t("Мясо не хранится, а копчёное и солёное лежит всю зиму.")][(who.seed_v + int(G.sky.time * 6.0)) % 7])
-	_text.text = out[randi() % out.size()]
+	return out
 
 
 static func side(d: Vector3) -> String:
