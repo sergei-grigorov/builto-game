@@ -1142,6 +1142,7 @@ func hand(mind: Mate, q: Person, dt: float) -> bool:
 		mind.chore.merge({"held": {}})
 		s.mend.chores.append(mind.chore)
 	var j := mind.chore
+	j.seen = Time.get_ticks_msec()  # жив и при деле: см. Repair.tick
 	match str(j.k):
 		"tackle":
 			_tackle(mind, q, j, dt)

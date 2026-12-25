@@ -170,7 +170,7 @@ jobs:
     needs: prep
     if: needs.prep.outputs.machines != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:

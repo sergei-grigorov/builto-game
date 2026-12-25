@@ -699,6 +699,7 @@ func hand(mind: Mate, q: Person, dt: float) -> bool:
 		j.held = {}
 		s.mend.chores.append(j)
 	var j := mind.chore
+	j.seen = Time.get_ticks_msec()  # жив и при деле: см. Repair.tick
 	q.state = "idle"
 	match str(j.k):
 		"wait":

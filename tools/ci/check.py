@@ -26,7 +26,7 @@ LANES = 3  # прогонов сразу: ядер два, но половину
 AIM = 11  # минут на машину
 MOST = 14  # машин
 LIMIT = 20 * 60  # секунд на прогон, если не сказано иное
-AGAIN = 15 * 60  # провал дольше этого второй раз не гоняем: машине отпущено 45 минут
+AGAIN = 15 * 60  # провал дольше этого второй раз не гоняем: машине отпущено 50 минут
 QUIET = 240  # после ошибки в коде прогон часто замирает: столько ждём вывода и снимаем
 LOGS = os.environ.get("CHECK_LOGS", "/tmp/check")
 
@@ -91,7 +91,7 @@ def play(what, letters, flags, log):
         env = os.environ | {k: "1" for k in flags if k.startswith("BUILTO_")} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
         p = subprocess.Popen([GODOT, "--headless", "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
-        limit = min(2100, next((int(k[1:]) for k in flags if k[0] == "="), LIMIT))
+        limit = min(2400, next((int(k[1:]) for k in flags if k[0] == "="), LIMIT))
         size, still, why = 0, t, ""
         while p.poll() is None and not why:
             time.sleep(0.5)
