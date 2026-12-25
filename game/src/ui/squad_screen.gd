@@ -224,6 +224,9 @@ func _show() -> void:
 		"cannons":
 			_cannons()
 			return
+		"fair":
+			_fair()
+			return
 		"sink":
 			_sinking()
 			return
@@ -662,6 +665,10 @@ func _refit(ship: Vehicle) -> void:
 ## Пушечные люки: открыть и выкатить пушки или закатить и задраить. Всё судно разом или одна палуба.
 func _hatches(ship: Vehicle) -> void:
 	var B := ship.battery
+	var covers := Hatch.lids(ship, true).size()
+	var both := covers + Hatch.lids(ship, false).size()
+	if both > 0:
+		_rows(Lang.t("Люки в палубах: открыто %d из %d") % [covers, both], [[Lang.t("Откинуть крышки"), _covers.bind(false), covers == both], [Lang.t("Закрыть крышки"), _covers.bind(true), covers == 0]], 2)
 	if B.slots.is_empty():
 		return
 	var up := Battery.open_ports(ship).size()
@@ -672,6 +679,14 @@ func _hatches(ship: Vehicle) -> void:
 	for i in rows.size():
 		var name: String = Lang.t("Нижняя палуба") if i == 0 else Lang.t("Верхняя палуба") if i == rows.size() - 1 else Lang.t("Средняя палуба") if rows.size() == 3 else Lang.t("%d-я палуба снизу") % (i + 1)
 		_rows("", [[Lang.t("%s: открыть") % name, _lids.bind("open", rows[i])], [Lang.t("%s: задраить") % name, _lids.bind("shut", rows[i])]], 2)
+
+
+func _covers(shut: bool) -> void:
+	if _s.ashore:
+		_say(Lang.t("Сначала все на борт"), "bad")
+		return
+	var n := _s.vessel.battery.cover(shut)
+	_say(Lang.t("Люки в палубах и так закрыты") if n == 0 and shut else Lang.t("Люки в палубах и так открыты") if n == 0 else Lang.t("Закрыть люки в палубах: %d") % n if shut else Lang.t("Открыть люки в палубах: %d") % n)
 
 
 func _lids(what: String, row: int) -> void:

@@ -20,6 +20,7 @@ var rough: Dictionary = {}  # этап -> {n, need}: прикидка того, 
 var lack: Dictionary = {}  # этап -> чего не достать самим
 var spots: Dictionary = {}  # этап -> все свободные места, даже если велены не все
 var limits: Dictionary = {}  # сколько окон, входов и люков влезет, см. Draft.limits
+var ways: Dictionary = {}  # палуба -> промежутки между мачтами и что в них можно прорезать, см. Hatch.gaps
 var jams: Dictionary = {}  # этап -> [что мешает и без спроса не снимут]
 var pot: Dictionary = {}  # разведённая краска: цвет -> на сколько частей
 var fund: Dictionary = {}  # что запасают впрок: {kinds: [log, plank, rib, mast]}
@@ -45,7 +46,7 @@ func _init(of: Squad) -> void:
 
 
 ## Как назвать то, что придётся снять.
-static var WHAT: Dictionary = Lang.deep({"skin": "доски борта", "inner": "доски изнутри", "deck": "доски палубы", "cap": "планширь", "balcony": "перила и балконы", "bulk": "переборки", "port": "порты", "net": "ванты", "leaf": "двери", "turret": "башни", "mech": "якоря и шлюпбалки", "flag": "флаг", "rig": "снасти мачт"})
+static var WHAT: Dictionary = Lang.deep({"skin": "доски борта", "inner": "доски изнутри", "deck": "доски палубы", "cap": "планширь", "balcony": "перила и балконы", "bulk": "переборки", "port": "порты", "net": "ванты", "leaf": "двери", "turret": "башни", "mech": "якоря и шлюпбалки", "flag": "флаг", "rig": "снасти мачт", "ballast": "балласт", "grate": "решётки люков"})
 
 
 # --- заказ
@@ -516,6 +517,7 @@ func _done(d: Draft, r: Draft, real: bool, rid: int) -> void:
 	_last_draft = d
 	rough = {}
 	limits = r.limits
+	ways = r.hatchways
 	jams = r.jam
 	_rough_draft = r
 	for st: String in r.out:
@@ -1510,6 +1512,15 @@ func _taken(y: Yard.Ship, e: Dictionary) -> bool:
 				return false
 			var k: Array = p.data.get("z", p.data.get("span", [-1.0, 1.0]))
 			return minf(float(z[1]), float(k[1])) - maxf(float(z[0]), float(k[0])) > 0.03)
+	if form == "ballast":
+		return y.other.any(func(p: Build.Piece) -> bool: return p.data.form == "ballast" and absf(float(p.data.x) - float(d.x)) < 0.3 and absf(float(p.data.z) - float(d.z)) < 0.3)
+	if form == "deck" and d.has("zz"):
+		# Доска вокруг люка занимает полосу не целиком: сверяют и место поперёк.
+		return y.decks.any(func(p: Build.Piece) -> bool:
+			if int(p.data.strip) != int(d.strip) or absf(float(p.data.y) - float(d.y)) > 0.1 or minf(float(p.data.at[1]), float(d.at[1])) - maxf(float(p.data.at[0]), float(d.at[0])) < 0.05:
+				return false
+			var v: Array = p.data.get("zz", [-1e6, 1e6])
+			return minf(float(v[1]), float(d.zz[1])) - maxf(float(v[0]), float(d.zz[0])) > 0.03)
 	if form in ["skin", "inner", "trim", "deck"]:
 		var list := y.skins if form == "skin" else y.inner if form == "inner" else y.trims if form == "trim" else y.decks
 		var c := 0.0
@@ -1605,7 +1616,9 @@ func exec(e: Dictionary) -> bool:
 			if p == null:
 				return false
 			# Доски и брёвна годятся снова, прочее уходит в запас целой вещью.
-			if p.item in Draft.BOARDS:
+			if p.data.get("form", "") == "ballast":
+				s.add(p.item, int(p.data.get("k", 5)))
+			elif p.item in Draft.BOARDS:
 				s.add(p.item, int(p.data.get("n", 1)))
 			elif p.item in ["rib", "mast"]:
 				s.add("log", 2)
@@ -1910,7 +1923,7 @@ func _clock() -> void:
 	if line.is_empty():
 		_hoard_far()
 		return
-	for i in 12:
+	for i in clampi(int(_toil / 40.0), 12, 80):  # проспал или уплыл надолго - накопленное догоняют быстрее
 		if not _far_step():
 			break
 
