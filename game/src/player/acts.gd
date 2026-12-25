@@ -22,7 +22,6 @@ var tilt := 0
 var free := false
 var pose := 0  # как повёрнута деталь, см. Mason
 var assist := true
-var laying := false  # «Положить» вместо «Строить»: что выбрали последним, то и остаётся
 var angler: Angler
 var _tick := 0.0
 var _down := ""
@@ -351,7 +350,7 @@ func _scan() -> void:
 		_o_lay(h, def, false)
 	if id == "carcass" and h.has("kind") and not hit.is_empty() and (hit.normal as Vector3).y > 0.5 and (target is StaticBody3D and not target is Fire):
 		_o_carcass(h)
-	if not hit.is_empty() and hit.collider is Vehicle and not h.is_empty() and not laying and (hit.normal as Vector3).y > 0.6:
+	if not hit.is_empty() and hit.collider is Vehicle and not h.is_empty() and (hit.normal as Vector3).y > 0.6:
 		_o_load(h, def)
 	list.append_array(_heap_more)
 	_o_self(h, def)
@@ -2318,7 +2317,7 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		return
 	var raw_use: bool = h.id in ["stick", "stone"] and not list.is_empty()
 	var loose := can_lay(def)
-	if loose and (laying or target is SitePile):
+	if loose and target is SitePile:
 		_o_lay(h, def, raw_use)
 		return
 	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free, pose, assist)
@@ -2350,7 +2349,7 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 	else:
 		list.push_front(a)
 	if loose:
-		list.append(act(Lang.t("Положить"), "@down", "", 0.0, func() -> void: laying = true))
+		list.insert(mini(list.find(a) + 1, list.size()), _lay_act(h, def, "@down"))
 	if _plan.has("yard") and _plan.get("data", {}).get("form", "") in ["skin", "deck", "inner", "trim"] and _plan_bad == "":
 		var skin: bool = _plan.data.form != "deck"
 		if not (skin and int(_plan.data.side) == 0):
@@ -2450,25 +2449,30 @@ func _o_lay(h: Dictionary, def: Dictionary, raw_use: bool) -> void:
 	one.n = 1
 	var q := Lay.plan(one, hit, G.player.yaw, turn)
 	var on := hit.get("collider") as Vehicle
+	var a := _lay_act(h, def, h.id)
 	_show_ghost(str(def.part.mesh) + ("0" if def.part.has("vary") else ""), q.xf, q.size, true)
-	var a := act(Lang.t("Положить"), h.id, "put", 0.34, func() -> void:
-		var bag := G.player.bag
-		if bag.hand().get("id", "") != h.id:
-			return
-		Lay.put(one, q, on)
-		bag.use_hand()
-		_tire(0.2)
-		G.snd.at("place_wood" if def.part.stuff == "wood" else "place_wood2" if def.part.stuff in ["thatch", "cloth"] else "place_stone", (q.xf as Transform3D).origin, -3.0)
-		G.hud.tips.did("place"), true)
 	if raw_use:
 		list.append(a)
 	else:
 		list.push_front(a)
-	if not target is LooseItem:
-		if not target is SitePile:
-			list.append(act(Lang.t("Строить"), "hammer_stone", "", 0.0, func() -> void: laying = false))
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
 	label = Items.title(h.id) + "\n" + (Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Жители унесут это на стройку") if on == null and Gifts.wants(h.id, (q.xf as Transform3D).origin) else Lang.t("Ляжет свободно, без клиньев"))
+
+
+## «Положить» действует сразу, даже когда на большой кнопке «Строить»: место считается в тот миг, когда рука опустилась.
+func _lay_act(h: Dictionary, def: Dictionary, pic: String) -> Dictionary:
+	return act(Lang.t("Положить"), pic, "put", 0.34, func() -> void:
+		var bag := G.player.bag
+		if bag.hand().get("id", "") != h.id:
+			return
+		var one := bag.hand().duplicate()
+		one.n = 1
+		var q := Lay.plan(one, hit, G.player.yaw, turn)
+		Lay.put(one, q, hit.get("collider") as Vehicle)
+		bag.use_hand()
+		_tire(0.2)
+		G.snd.at("place_wood" if def.part.stuff == "wood" else "place_wood2" if def.part.stuff in ["thatch", "cloth"] else "place_stone", (q.xf as Transform3D).origin, -3.0)
+		G.hud.tips.did("place"), true)
 
 
 func _show_ghost(m: String, xf: Transform3D, s: Vector3, ok: bool) -> void:

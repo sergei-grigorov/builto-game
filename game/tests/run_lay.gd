@@ -18,17 +18,13 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(2.0)
 		for i in Bag.SIZE:
 			P.bag.slots[i] = {}
-		P.acts.laying = false
 		P.bag.slots[0] = {"id": "log", "n": 3}
 		P.bag.sel = 0
 		P.bag.touch()
 		await t.aim(o)
 		print("    ", t.names())
-		t.ok(t.has_act("Строить") == 0 and t.has_act("Положить") > 0, "в руке бревно: строить и положить")
-		await t.do("Положить")
-		await t.sec(0.3)
+		t.ok(t.has_act("Строить") == 0 and t.has_act("Положить") == 1, "в руке бревно: строить и положить, обе кнопки рядом")
 		await t.shot("y_ghost")
-		t.ok(t.has_act("Положить") == 0 and t.has_act("Строить") > 0, "выбрано класть")
 		await t.do("Положить")
 		await t.sec(0.6)
 		var one := _logs()

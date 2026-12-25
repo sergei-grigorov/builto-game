@@ -65,7 +65,6 @@ func run(t: Node, seed_v: int) -> void:
 		P.bag.slots[i] = {}
 	P.bag.slots[8] = {"id": "stick", "n": 40}
 	P.bag.slots[9] = {"id": "wedge", "n": 60}
-	P.acts.laying = false
 	# Очаг и вертел.
 	await stand(0.0, 1.0)
 	give("hearth")
@@ -87,7 +86,6 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(fires[0].on == "spit" and fires[0].lit, "вертел над огнём, горит")
 	# Доски складываем.
 	give("plank", 4)
-	P.acts.laying = true
 	await stand(-0.2, 0.6)
 	for i in 4:
 		await t.aim(at(-1.2, -0.3 if i == 0 else -0.2, 0.2))
@@ -95,7 +93,6 @@ func run(t: Node, seed_v: int) -> void:
 			print("    ", t.names())
 		await t.do("Положить")
 		await t.sec(0.2)
-	P.acts.laying = false
 	t.ok(has("lashed") == 4, "доски сложены: %d" % has("lashed"))
 	await t.shot("r_camp")
 	# Что угодно: руда, глина, молоток.
