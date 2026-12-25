@@ -69,11 +69,13 @@ static func ask(a: Vector3, b: Vector3, k: float) -> Variant:
 	var was: Array = _known.get(key, [])
 	if not was.is_empty() and float(was[0]) > now:
 		return was[1]
-	if _job.is_empty() or float(_job.seen) < now - 1.0:
+	if _job.is_empty() or float(_job.seen) < now - (6.0 if _job.key == key else 1.0):
 		_start(key, a, b, k)
 	if _job.key == key:
+		# Спрашивают каждый кадр - ищут по чуть-чуть, а раз в секунду-другую - кусок побольше: иначе дорога не найдётся никогда.
+		var late := clampi(int((now - float(_job.seen)) * 60.0), 1, 12)
 		_job.seen = now
-		_look()
+		_look(TIME * late)
 		if _job.has("way"):
 			var way: PackedVector3Array = _job.way
 			_job = {}
@@ -95,14 +97,14 @@ static func _start(key: Vector4i, a: Vector3, b: Vector3, k: float) -> void:
 
 
 ## Кусок поиска: ближние к цели клетки разбирают первыми.
-static func _look() -> void:
+static func _look(most_ := TIME) -> void:
 	var t0 := Time.get_ticks_usec()
 	var g: Dictionary = _job.g
 	var shut: Dictionary = _job.shut
 	var open: Dictionary = _job.open
 	var to: Vector2i = _job.to
 	var most: float = _job.most
-	while Time.get_ticks_usec() - t0 < TIME:
+	while Time.get_ticks_usec() - t0 < most_:
 		while not open.has(_job.at):
 			_job.at += 1
 			if _job.at * CELL > most:
