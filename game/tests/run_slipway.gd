@@ -20,6 +20,8 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(5.0)
 	P.set_physics_process(true)
 	await t.put(Vector3(land.x, G.world.top(land.x, land.z) + 0.4, land.z))
+	Slip.anywhere = false
+	_only_shore(t, land)
 	var s := G.folk.squad
 	O._hire(s, vil, 4)
 	s.store = {"log": 400, "plank": 80}
@@ -102,6 +104,62 @@ func run(t: Node, seed_v: int) -> void:
 
 
 ## Пологий берег: суша, а в 4-12 м от неё глубина.
+## Киль и стапель - только у воды, где судно поплывёт: рукой, приказом, вдали, на мелком.
+func _only_shore(t: Node, land: Vector3) -> void:
+	var ghost := func(id: String, l: float, at: Vector3) -> Dictionary:
+		at.y = G.world.top(at.x, at.z)
+		Slip._spot = {}
+		return Yard.plan({"id": id, "n": 1, "l": l}, {"position": at, "normal": Vector3.UP}, null, 0.7, 0.0)
+	var near := ghost.call("keel", 9.0, land) as Dictionary
+	t.ok(near.bad == "", "у берега киль ложится: %s" % near.bad)
+	var sec := ghost.call("slipway", 0.0, land) as Dictionary
+	var to: Vector3 = Slip.look(land, 9.0, 40.0).dir
+	t.ok(sec.bad == "" and absf(((sec.xf as Transform3D).basis.x * Vector3(1, 0, 1)).normalized().dot(to)) > 0.99, "первая секция сама смотрит к воде: %s" % sec.bad)
+	# Вдали от воды и на мелком месте.
+	var far := Vector3.INF
+	var thin := Vector3.INF
+	for r in range(20, 700, 12):
+		for i in 24:
+			var p := land + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * r
+			if G.world.water_level(p.x, p.z) > -900.0 or G.world.height(p.x, p.z) < 0.3:
+				continue
+			var q := Slip.look(p, 9.0, 24.0)
+			if far == Vector3.INF and int(q.rank) == 0 and Slip.look(p, 9.0, 110.0).bad == "":
+				far = p
+			if thin == Vector3.INF and int(q.rank) in [1, 2]:
+				thin = p
+		if far != Vector3.INF and thin != Vector3.INF:
+			break
+	t.ok(far != Vector3.INF, "есть место вдали от воды")
+	for id: String in ["keel", "slipway"]:
+		var q := ghost.call(id, 9.0, far) as Dictionary
+		t.ok(q.bad == Lang.t("Далеко от воды: киль закладывают у берега"), "вдали не ложится: %s" % q.bad)
+	if thin != Vector3.INF:
+		var q := ghost.call("keel", 9.0, thin) as Dictionary
+		t.ok(q.bad != "", "у лужи не ложится: %s" % q.bad)
+	else:
+		print("    мелкой воды поблизости не нашлось")
+	# Приказ издалека: место отряд выбирает у самого берега.
+	var s := G.folk.squad
+	var was := G.player.global_position
+	G.player.global_position = far + Vector3(0, 0.5, 0)
+	var bad := s.lay_slip(9.0)
+	var at: Vector3 = s.site.slip.at if s.site.has("slip") else Vector3.INF
+	t.ok(bad == "" and Slip.look(at, 9.0, 24.0).bad == "", "приказ издалека: стапель у берега, %.0f м отсюда %s" % [G.flat(at - far).length(), bad])
+	s.site = {}
+	bad = s.lay_keel(8.0)
+	t.ok(bad == "" and s.site.has("keel") and Slip.look(s.site.at, 8.0, 24.0).bad == "", "приказ заложить малый киль: у берега %s" % bad)
+	s.site = {}
+	G.player.global_position = was
+	# Прежний стапель вдали от воды остаётся годным.
+	var c := far
+	c.y = G.world.top(c.x, c.z)
+	var old := G.build.add("slipway", Transform3D(Basis.IDENTITY, c + Vector3(0, 0.1, 0)), Fittings.SLIP, {"form": "slipway"}, true)
+	var k := ghost.call("keel", 9.0, far) as Dictionary
+	t.ok(k.bad != Lang.t("Далеко от воды: киль закладывают у берега"), "на старый стапель вдали киль кладут: %s" % k.bad)
+	G.build.remove(old)
+
+
 func _shore(_t: Node) -> Vector3:
 	var c := G.player.global_position
 	for r in range(10, 420, 7):
