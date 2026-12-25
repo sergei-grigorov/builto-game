@@ -1617,7 +1617,8 @@ static func _fell(sq: Squad, q: Person, s: Yard.Ship) -> Array:
 		if sq._taken.has(it.id):
 			continue
 		sq._taken[it.id] = true
-		var by := (it.p as Vector3) + (s.xf.basis.z * signf((s.xf.affine_inverse() * (it.p as Vector3)).z) * Vector3(1, 0, 1)).normalized() * 0.95
+		# Рубят со стороны судна: дерево падает от того, кто рубит, - наружу, а не на киль.
+		var by := (it.p as Vector3) - (s.xf.basis.z * signf((s.xf.affine_inverse() * (it.p as Vector3)).z) * Vector3(1, 0, 1)).normalized() * 0.95
 		var free := func() -> void: sq._taken.erase(it.id)
 		return [{"go": by, "r": 1.3, "do": "chop", "t": 60.0, "face": it.p, "carry": "", "undo": free, "each": func() -> bool: return G.flora.gone.has(it.id) or G.flora.chop(it, q.global_position, 2.4) <= 0.0, "fn": free}]
 	return []

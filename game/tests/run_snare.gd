@@ -380,6 +380,7 @@ func _village(_seed: int) -> void:
 	if mine.is_empty():
 		return
 	G.snares.grip(mine[0], "rabbit")
+	v.food = Larder.food(v) - 8.0  # полный амбар больше не вместит
 	var food := Larder.food(v)
 	mine[0].r.seen = G.sky.time - 0.9
 	man.assign(Trapper.village(crew, man))

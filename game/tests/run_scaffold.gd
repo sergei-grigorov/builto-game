@@ -332,6 +332,9 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 				print("      вода ", G.world.water_level(sh.xf.origin.x, sh.xf.origin.z), " деталей рядом ", G.build.structure.near(sh.xf.origin, 9.0).size(), " погода ", G.sky.weather, " обломков ", G.loose.get_child_count())
 			break
 	Engine.time_scale = 1.0
+	t.ok(G.build.parts.has(sh.keel.id) and s.ship() != null, "расчищая место, дерево на судно не уронили")
+	if s.ship() == null:
+		return
 	t.ok(all(sh.rid).size() == plan.parts.size(), "леса стоят: деталей %d из %d, в запасе %s" % [all(sh.rid).size(), plan.parts.size(), s.store])
 	t.ok(s.mates.all(func(m: Dictionary) -> bool: return m.job == "stay"), "приказ исполнен, дальше ждут: %s" % s.mates[0].job)
 	t.ok(up > 1.7, "верхний ярус ставили с нижнего, стоя на высоте %.1f м" % up)

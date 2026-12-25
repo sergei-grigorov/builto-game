@@ -1110,6 +1110,7 @@ func _adrift_off(s: Vehicle, v: Dictionary) -> bool:
 		if not _open_water(xf):
 			continue  # с этого борта причал или другое судно: шлюпка встала бы прямо в него
 		var b := Shipwright.spawn("dinghy", xf, 3)
+		Enlist.unhoist()  # не то подъём по трапу утянет обратно на палубу
 		G.player.velocity = Vector3.ZERO
 		G.player.deck = null
 		if not G.player.come_aboard(b):  # между банок, а не на банку: с неё в узкой шлюпке соскальзывают за борт

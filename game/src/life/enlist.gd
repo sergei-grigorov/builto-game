@@ -234,6 +234,17 @@ func _reunite() -> void:
 # --- на борт
 
 
+static var _climb: Tween = null
+
+
+## Подъём бросают на полпути: игрока уже переправили в другое место.
+static func unhoist() -> void:
+	if _climb and _climb.is_valid():
+		_climb.kill()
+		G.player.set_physics_process(true)
+	_climb = null
+
+
 ## Поднимают из воды на конце, руками, а не переносят: от воды вдоль борта и через планширь на палубу.
 static func hoist(s: Vehicle) -> void:
 	var p := G.player
@@ -251,7 +262,10 @@ static func hoist(s: Vehicle) -> void:
 	var pts: Array[Vector3] = [a, side, rail, b]
 	p.set_physics_process(false)
 	G.snd.any("creak", 3, p.global_position, -4.0)
+	unhoist()
+	p.set_physics_process(false)
 	var tw := p.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_climb = tw
 	var go := func(k: float) -> void:
 		if not is_instance_valid(s) or s.lost:
 			return

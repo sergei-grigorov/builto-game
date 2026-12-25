@@ -418,7 +418,7 @@ func _receive(t: Node) -> void:
 	t.ok(r.over == 0, "чужих на борту не было: %d" % r.over)
 	t.ok(r.aid > 0, "застропили они: %d" % r.aid)
 	t.ok(l.end == "" and r.jump < 0.2, "груз шёл без скачков: %.2f %s" % [r.jump, l.end])
-	await t.till(func() -> bool: return not got.is_empty(), 20.0)
+	await t.till(func() -> bool: return not got.is_empty(), 60.0)  # команда ещё расходится по местам
 	t.ok(got == ["port"] and Lading.Guns.guns(v).size() == had + 1, "встала к пустому люку: %s" % [got])
 	t.ok(men.all(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person)._steps.is_empty()), "грузчики свободны")
 	# Люков больше нет: в трюм.

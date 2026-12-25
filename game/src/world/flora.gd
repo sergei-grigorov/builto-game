@@ -1331,9 +1331,28 @@ func chop(it: Dictionary, from: Vector3, power: float, folk := false) -> float:
 	if left < 0.60:
 		# Падает от того, кто рубит: так можно выбрать сторону и не попасть под ствол.
 		var away: Vector3 = (it.p - from) * Vector3(1, 0, 1)
-		fell(it, away.rotated(Vector3.UP, G.rng.randf_range(-0.3, 0.3)), false, folk)
+		away = away.rotated(Vector3.UP, G.rng.randf_range(-0.3, 0.3))
+		if from.distance_squared_to(G.player.global_position) > 0.01:
+			away = _aim_fall(it, away)  # игрок выбирает сторону сам
+		fell(it, away, false, folk)
 		return 0.0
 	return left
+
+
+## Лесоруб валит туда, где ничего не построено: ни на дом, ни на остов судна. Кругом стройка - как получится.
+func _aim_fall(it: Dictionary, away: Vector3) -> Vector3:
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	var l: float = maxf(float(d.len), float(d.h)) * it.s
+	var a: Vector3 = it.p + Vector3(0, 0.92, 0)
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]:
+		var u := away.normalized().rotated(Vector3.UP, turn)
+		var clear := true
+		for side: float in [-0.25, 0.0, 0.25]:
+			for up: float in [0.12, 0.5, 1.0]:
+				clear = clear and G.ray(a, a + (u.rotated(Vector3.UP, side) * cos(up) + Vector3.UP * sin(up)) * l * 0.95, G.LAYER_BUILD).is_empty()
+		if clear:
+			return u
+	return away
 
 
 func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:

@@ -203,7 +203,7 @@ func drive(q: Person, dt: float) -> Array:
 		return [home.normalized(), 2.0]
 	var d := Brain.to(q, me)
 	bound = me if d.length() > 8.0 else Vector3.INF
-	if d.length() > 2.6:
+	if d.length() > (3.6 if _met else 2.6):  # поздоровались - навстречу подходящему игроку уже не шагает
 		if _met and _t > 45.0 or _t > 150.0:
 			# Игрок ушёл, не дослушав. Не догнал вовсе - не его вина.
 			if not _met:

@@ -55,7 +55,8 @@ func _goods() -> Array:
 
 func _shop(v: Dictionary) -> Dictionary:
 	var at := Beach.store(v) + Vector3(3.0, 0, 0)
-	at.y = G.world.top(at.x, at.z)
+	if G.world.water_level(at.x, at.z) < -900.0:
+		at.y = G.world.top(at.x, at.z)  # в порту склад на набережной, под ней дно
 	return {"k": "goods", "size": 1, "at": at, "yaw": 0.0, "n": 0}
 
 
@@ -237,6 +238,7 @@ func _box(w: Dictionary, s: Vehicle) -> void:
 func _left(w: Dictionary, s: Vehicle) -> void:
 	w.stock = {"bread": 0, "rope": 1}
 	_unman()
+	var kg := Hold.count(s, "bread")  # в своей бочке может лежать прошлая покупка
 	T.ok(Parcel.send(w, _shop(w), _goods(), s) == "", "ещё заказ")
 	await _watch(400, func() -> bool: return G.folk.freight.lot_of(int(K.list[0].id)).get("at", "") == "side")
 	var c := G.folk.crew
@@ -253,7 +255,7 @@ func _left(w: Dictionary, s: Vehicle) -> void:
 	T.ok(not K.list.is_empty() and str(K.list[0].why) != "", "отошло на 190 м - заказ пропал: %s" % (K.list[0].why if not K.list.is_empty() else "-"))
 	await _watch(400)
 	T.ok(K.list.is_empty() and Market.have(w, "bread") >= 6 and Market.have(w, "rope") >= 5, "товар унесли обратно в лавку: хлеба %d, верёвок %d" % [Market.have(w, "bread"), Market.have(w, "rope")])
-	T.ok(Hold.count(s, "bread") == 0, "на судне его нет")
+	T.ok(Hold.count(s, "bread") == kg, "на судне его нет: хлеба %d, было %d" % [Hold.count(s, "bread"), kg])
 	_unman()
 
 
@@ -348,7 +350,7 @@ func _road() -> void:
 		G.folk.dockside._next[q.id] = 1e9
 		var c: Dictionary = Shipwright.PLANS.sloop
 		spot = G.folk.dockside.place(q, float(c.l), float(c.k), Dockside.DEEP.sloop, "r")
-		if not spot.is_empty() and G.flat(G.vec(spot.at)).distance_to(G.flat(Freight.gate(q))) < 120.0:
+		if not spot.is_empty() and G.flat(G.vec(spot.at)).distance_to(G.flat(Freight.gate(q))) < 120.0 and not Harbor.fairway(G.vec(spot.at), Freight.gate(q), 0.5).is_empty():
 			v = q
 	T.ok(not v.is_empty(), "деревня у воды: %s" % v.get("name", "-"))
 	if v.is_empty():

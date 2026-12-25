@@ -148,7 +148,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(ship.water < w0 or w0 < 0.05, "матрос откачал: %.2f -> %.2f" % [w0, ship.water])
 	# Сперва всей командой черпают, паруса поднимают, когда отлегло.
 	Engine.time_scale = 4.0
-	for i in 120:  # трюм теперь вмещает больше, и черпают дольше
+	for i in 60:
 		if ship.rig.spars.is_empty() or float(ship.rig.spars[0].data.up) > 0.8:
 			break
 		await t.sec(2.0)

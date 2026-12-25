@@ -1153,6 +1153,8 @@ func _past_pens(dir: Vector3) -> Vector3:
 
 ## Пока идёт работа днём и не гроза, поручение выполняется до конца. Обычный дождь делу не помеха.
 func _crew_ok() -> bool:
+	if _steps[0].get("here", false):
+		return true  # груз уже у борта: доделывают, даже если своя деревня далеко и спит
 	var h := G.sky.hour()
 	if (h > 5.8 and h < 20.0 and not Folk.storm() or _steps[0].get("late", false)) and village.get("crew") != null:
 		return true

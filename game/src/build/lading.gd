@@ -1385,7 +1385,7 @@ class Lift extends RefCounted:
 			h.start()
 			hands.append(h)
 			_roles()
-		return [{"ride": func(_q: Person, dt: float) -> bool: return not h.go(dt), "do": "haul", "go": Vector3.INF, "r": 1.0, "t": 0.0, "fn": Callable()}]
+		return [{"ride": func(_q: Person, dt: float) -> bool: return not h.go(dt), "do": "haul", "here": true, "go": Vector3.INF, "r": 1.0, "t": 0.0, "fn": Callable()}]
 
 	## Последний отрезок, который делают на берегу: докатили и застропили. -1 - груз поднимают не с берега.
 	func _shore_end() -> int:
