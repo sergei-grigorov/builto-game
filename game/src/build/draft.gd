@@ -1389,7 +1389,14 @@ func _panes() -> void:
 		var row := _belt(Yard._segment(s, (float(q.a) + _edge(q)) * 0.5), low + 0.80)
 		var busy := _busy(low + 0.6, low + 1.7)
 		var got := []
-		busy.append_array(_ways_out(str(int(q.k)), low))
+		var exits := _ways_out(str(int(q.k)), low)
+		busy.append_array(exits)
+		# Готовому окну мешают только башня, ванты да дверь: уже прорезанное из-за соседней галереи не зашивают.
+		var gal: Dictionary = o.gal
+		o.gal = {}
+		var hard := _busy(low + 0.6, low + 1.7)
+		o.gal = gal
+		hard.append_array(exits)
 		for i in s.stations.size() - 1:
 			var a := s.stations[i]
 			var b := s.stations[i + 1]
@@ -1404,9 +1411,15 @@ func _panes() -> void:
 			var here := s.skins.filter(func(p: Build.Piece) -> bool: return p.data.has("pane") and float(p.data.side) == e and p.xf.origin.y - Shaped.KEEL.x * 0.5 > low and p.xf.origin.y - Shaped.KEEL.x * 0.5 < float(q.roof))
 			lim.have = maxi(int(lim.have), here.size())
 			var n := int(set_.get("side", 0))
-			if n < 0 or here.size() == n or here.size() == mini(n, got.size()):
+			var stay := here.map(func(p: Build.Piece) -> int: return Yard._segment(s, p.xf.origin.x)).filter(func(i: int) -> bool: return not _hit(hard, e, float(s.stations[i].x), float(s.stations[i + 1].x)))
+			stay.sort()
+			var free := got.filter(func(i: int) -> bool: return not stay.has(i))
+			lim.side = maxi(int(lim.side), stay.size() + free.size())
+			if n < 0:
 				continue
-			var pick := got.slice(0, n)  # от кормы к носу, подряд: шаг ровный
+			# От кормы к носу, подряд: шаг ровный. Стоящие остаются, лишние зашивают с носа.
+			var pick := stay.slice(0, n)
+			pick.append_array(free.slice(0, maxi(0, n - pick.size())))
 			for p: Build.Piece in here.duplicate():
 				var i := Yard._segment(s, p.xf.origin.x)
 				if pick.has(i):
