@@ -242,25 +242,27 @@ func _spans() -> void:
 func _choose(p: Vector3) -> void:
 	const OWN := 0.88  # у растения своя поправка к расстоянию, см. reach_of
 	var need := {}
-	for k: Vector2i in _near:
-		for step: int in [0, 1, LOW, FADE, SMALL]:
-			var t := _side(step)
-			var g := Vector3i(floori(float(k.x) / t), step, floori(float(k.y) / t))
-			if need.has(g):
-				continue
-			var d := _gap(Vector2i(g.x, g.z), t, p)
-			var from: float = [0.0, BODY, FORM, FORM, 0.0][step]
-			var to: float = [BODY, FORM, _domain, _domain, _domain][step] / (OWN if step < LOW else 1.0)
-			var slack := 5.0 if _groups.has(g) else 2.5
-			need[g] = d.y > from - slack and d.x < to + slack
+	for step: int in [0, 1, LOW, FADE, SMALL]:
+		var t := _side(step)
+		var from: float = [0.0, BODY, FORM, FORM, 0.0][step]
+		var to: float = [BODY / OWN, FORM / OWN, _domain, _domain, _domain][step]
+		var lo := cell((p - Vector3.ONE * (to + 5.0)) / t)
+		var hi := cell((p + Vector3.ONE * (to + 5.0)) / t)
+		for x in range(lo.x, hi.x + 1):
+			for z in range(lo.y, hi.y + 1):
+				var g := Vector3i(x, step, z)
+				var slack := 5.0 if _groups.has(g) else 2.5
+				var d := _gap(Vector2i(x, z), t, p)
+				if d.y > from - slack and d.x < to + slack:
+					need[g] = true
 	for g: Vector3i in _groups.keys():
-		if not need.get(g, false):
+		if not need.has(g):
 			for n: Node in _groups[g].values():
 				n.queue_free()
 			_groups.erase(g)
 			_stale.erase(g)
 	for g: Vector3i in need:
-		if need[g] and not _groups.has(g):
+		if not _groups.has(g):
 			_groups[g] = {}
 			_stale[g] = true
 	_dim = true

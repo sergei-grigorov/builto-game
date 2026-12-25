@@ -477,7 +477,7 @@ func _d() -> void:
 		if X.n > all * 0.3:
 			break
 	T.ok(X.n > all * 0.3, "треть снята: %d из %d" % [X.n, all])
-	T.ok(int(high.n) > 0 or int(high.tall) < 4, "работают с лесов: замеров наверху %d, деталей выше роста %d" % [high.n, high.tall])
+	T.ok(int(high.n) > 0 or int(high.tall) == 0, "работают с лесов: замеров наверху %d, деталей выше роста %d" % [high.n, high.tall])
 	var d: Dictionary = JSON.parse_string(JSON.stringify(X.save()))
 	X.stop()
 	d.erase("late")

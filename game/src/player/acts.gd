@@ -142,7 +142,7 @@ func _look(now: bool) -> void:
 	var here := [p.bag.sel, hand_id(), p.rest, p.deck, p.vehicle, p.mount, p.in_water, tug.busy(), Haul.busy()]
 	var on := [hit.get("collider"), hit.get("shape", 0)]
 	var same: bool = not was.is_empty() and _from.size() == 5 and here == _from[0] and _from[1].dot(p.look()) > cos(Rank.SHIVER) and _from[2].distance_to(p.global_position) < 0.12
-	if same and on != _from[3] and _names(list) != _names(was.list) and Time.get_ticks_msec() < int(_from[4]) + int(Rank.HOLD * 1000.0) and (was.target == null or is_instance_valid(was.target)):
+	if same and on != _from[3] and _names(list) != _names(was.list) and Time.get_ticks_msec() < int(_from[4]) + int(Rank.HOLD * 1000.0) and (was.target == null or is_instance_valid(was.target)) and (not was.hit.has("collider") or is_instance_valid(was.hit.collider)):
 		list.assign(was.list)
 		face.assign(was.face)
 		label = was.label
