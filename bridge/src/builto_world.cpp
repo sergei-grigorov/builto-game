@@ -278,6 +278,10 @@ double BuiltoWorld::surface(double x, double z, double from) const {
 double BuiltoWorld::top(double x, double z) const {
     return world_->top(f(x), f(z));
 }
+Dictionary BuiltoWorld::dent(Vector3 p, double r, double deep) {
+    return to_dict(world_->dent(v3(p), f(r), f(deep)));
+}
+
 Dictionary BuiltoWorld::dig(Vector3 p, double r, double max_hard, double squash) {
     return to_dict(world_->dig(v3(p), f(r), f(max_hard), f(squash)));
 }
@@ -457,6 +461,7 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("material", "p"), &BuiltoWorld::material);
     ClassDB::bind_method(D_METHOD("surface", "x", "z", "from"), &BuiltoWorld::surface);
     ClassDB::bind_method(D_METHOD("top", "x", "z"), &BuiltoWorld::top);
+    ClassDB::bind_method(D_METHOD("dent", "p", "r", "deep"), &BuiltoWorld::dent);
     ClassDB::bind_method(D_METHOD("dig", "p", "r", "max_hard", "squash"), &BuiltoWorld::dig);
     ClassDB::bind_method(D_METHOD("pour", "p", "volume", "mat"), &BuiltoWorld::pour);
     ClassDB::bind_method(D_METHOD("pack", "p", "r"), &BuiltoWorld::pack);

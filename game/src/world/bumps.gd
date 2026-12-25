@@ -144,6 +144,12 @@ func tick(eye: Vector3) -> void:
 		var mi: MeshInstance3D = instance_from_id(q[1])
 		if mi != null and mi.mesh != null and mi.mesh.get_instance_id() == q[0][0]:
 			lay(mi, q[2])
+			if (q[2] as Array).is_empty():
+				# Валун унесли, пень выкорчевали: лепить здесь больше нечего, а прежняя клетка с тёмным кругом ещё лежит.
+				var old := mi.get_node_or_null(_key(q[0][1], q[0][2]))
+				if old != null:
+					mi.remove_child(old)
+					old.queue_free()
 	var r := reach() if on() else -1.0
 	if r != _reach:
 		_reach = r

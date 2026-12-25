@@ -94,6 +94,7 @@ float heave(const Lumps& map, Vec3 at, const float* n, const float* uv, float de
 /// него.
 struct Near {
     float d = 1e9F, u = 1e9F, nx = 0, nz = 0, top = 0, k = 1;
+    bool round = false;
 };
 
 Near nearest(const std::vector<Wall>& walls, Vec3 p) {
@@ -113,7 +114,7 @@ Near nearest(const std::vector<Wall>& walls, Vec3 p) {
         float gv = far > 0 ? ov / far : qu > qv ? 0.0F : 1.0F;
         gu = u < 0 ? -gu : gu;
         gv = v < 0 ? -gv : gv;
-        out = {d, d / w.k, gu * w.ax - gv * w.az, gu * w.az + gv * w.ax, w.top, w.k};
+        out = {d, d / w.k, gu * w.ax - gv * w.az, gu * w.az + gv * w.ax, w.top, w.k, w.round > 0};
     }
     return out;
 }
@@ -169,7 +170,8 @@ Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
             continue;
         const Vec3 mid{c.x + origin.x, c.y + origin.y, c.z + origin.z};
         const Near by = walls.empty() ? Near{} : nearest(walls, mid);
-        const bool rim = by.d > -0.35F && by.d < WIDE * by.k * 1.25F + 0.4F;
+        // Под домом мелкая сетка не нужна, а в очаг, под валун и пень видно до середины: там земля темна вся.
+        const bool rim = (by.round || by.d > -0.35F) && by.d < WIDE * by.k * 1.25F + 0.4F;
         const int n = rim ? fine.rim : rocky(m, t) ? fine.hard : fine.soft;
         if (n < 1)
             continue;

@@ -866,9 +866,18 @@ func grub(id: String) -> void:
 	if not stumps.has(id):
 		return
 	var p: Vector3 = stumps[id].it.p
+	var r := float(trunk_of(stumps[id].it).r) * 1.72 * float(stumps[id].it.s)
 	(_stump_cells[cell(p)] as Array).erase(id)
 	stumps.erase(id)
+	_dent(p, r)
 	rebuild_at(p)
+
+
+## Валун выворотили, пень выкорчевали - в земле остаётся неглубокая ямка с голым дном. r - насколько широко он сидел.
+func _dent(p: Vector3, r: float) -> void:
+	if r < 0.3 or not G.terrain.loaded(p) or G.water.level(p) > p.y - 0.4 or absf(G.world.surface(p.x, p.z, p.y + 1.0) - p.y) > 0.6:
+		return
+	G.terrain.dent(p, minf(r, 2.2), clampf(r * 0.45, 0.22, 0.45))
 
 
 func by_body(body: Node, shape: int) -> Dictionary:
@@ -929,6 +938,9 @@ func remove(it: Dictionary, days: int) -> void:
 		planted.erase(it.id)
 	else:
 		gone[it.id] = 0 if days == 0 else G.sky.day() + days
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	if d.t == "rock" and days < 900:  # на 900 дней убирают под стройку: там землю ровняют
+		_dent(it.p, float(d.r) * float(it.s) * 0.9)
 	rebuild_at(it.p)
 
 

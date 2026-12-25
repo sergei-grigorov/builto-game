@@ -1098,6 +1098,31 @@ EditResult World::dig(Vec3 p, float r, float max_hard, float squash) {
     return out;
 }
 
+EditResult World::dent(Vec3 p, float r, float deep) {
+    EditResult out;
+    const std::unique_lock lock(mutex_);
+    r = std::max(r, 0.45F); // столбцы стоят через полметра: в круг поменьше не попал бы ни один
+    const float reach = r + VOX / 2;
+    for (std::int32_t z = cell((p.z - reach) / VOX); z <= cell((p.z + reach) / VOX) + 1; ++z)
+        for (std::int32_t x = cell((p.x - reach) / VOX); x <= cell((p.x + reach) / VOX) + 1; ++x) {
+            const float dx = fl(x) * VOX - p.x, dz = fl(z) * VOX - p.z;
+            const float low = deep * clamp01((reach - std::sqrt(dx * dx + dz * dz)) / VOX);
+            if (low < 0.02F)
+                continue;
+            const Column c = gen_.column(fl(x) * VOX, fl(z) * VOX);
+            const float was = surface_nl(fl(x) * VOX, fl(z) * VOX, p.y + 1), now = was - low;
+            const std::int32_t top = near_point(was) + 1;
+            if (std::abs(was - p.y) > 1 || material_hardness(point_m(x, top - 2, z, &c)) > 0.5F)
+                continue; // здесь обрыв или скала
+            for (std::int32_t y = cell(now / VOX) - 1; y <= top; ++y) {
+                const Mat m = point_m(x, y, z, &c);
+                set_point(x, y, z, std::min(point_d(x, y, z, &c), now - fl(y) * VOX),
+                          m == M_TURF ? M_DIRT : m, out);
+            }
+        }
+    return out;
+}
+
 EditResult World::pour(Vec3 p, float volume, Mat m) {
     EditResult out;
     if (m == M_DIRT)

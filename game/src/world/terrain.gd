@@ -645,6 +645,14 @@ func dig(p: Vector3, r: float, hard: float, squash := 1.0) -> Dictionary:
 	return d
 
 
+## Неглубокая ямка с голым дном, вокруг неё трава цела. См. Flora._dent.
+func dent(p: Vector3, r: float, deep: float) -> void:
+	var d: Dictionary = G.world.dent(p, r, deep)
+	if not (d.chunks as Array).is_empty():
+		refresh(d)
+		G.build.ground_changed(p, r + 0.5)
+
+
 func pour(p: Vector3, volume: float, m: int) -> void:
 	var d: Dictionary = G.world.pour(p, volume, m)
 	refresh(d)

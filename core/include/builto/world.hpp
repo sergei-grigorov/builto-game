@@ -84,6 +84,8 @@ public:
     [[nodiscard]] float top(float x, float z) const;
 
     EditResult dig(Vec3 p, float r, float max_hard, float squash);
+    /// Неглубокая ямка, где сидел валун или пень: дальше r от середины земля и дёрн прежние.
+    EditResult dent(Vec3 p, float r, float deep);
     EditResult pour(Vec3 p, float volume, Mat m);
     EditResult pack(Vec3 p, float r);
     EditResult paint(Vec3 p, float r, Mat m);

@@ -31,6 +31,7 @@ public:
     [[nodiscard]] int material(godot::Vector3 p) const;
     [[nodiscard]] double surface(double x, double z, double from) const;
     [[nodiscard]] double top(double x, double z) const;
+    godot::Dictionary dent(godot::Vector3 p, double r, double deep);
     godot::Dictionary dig(godot::Vector3 p, double r, double max_hard, double squash);
     godot::Dictionary pour(godot::Vector3 p, double volume, int mat);
     godot::Dictionary pack(godot::Vector3 p, double r);

@@ -439,6 +439,24 @@ TEST_CASE("Дёрн срезается с первого удара: под ло
     CHECK(w.material(p.x + 2.5F, w.top(p.x + 2.5F, p.z) - 0.12F, p.z) == M_TURF);
 }
 
+TEST_CASE("Валун выворотили: ямка с голым дном по его размеру, а дальше земля и трава прежние") {
+    World w(7);
+    const Vec3 p = meadow(w);
+    for (const float r : {0.3F, 0.7F, 1.5F}) {
+        World v(7);
+        v.dent(p, r, 0.3F);
+        CHECK(v.top(p.x, p.z) < p.y - 0.12F);
+        CHECK(v.top(p.x, p.z) > p.y - 0.5F);
+        CHECK(v.material(p.x, v.top(p.x, p.z) - 0.1F, p.z) != M_TURF);
+        for (int i = 0; i < 16; ++i) {
+            const float a = static_cast<float>(i) * 0.3927F, d = std::max(r, 0.45F) + 0.9F;
+            const float x = p.x + std::cos(a) * d, z = p.z + std::sin(a) * d;
+            CHECK(v.top(x, z) == doctest::Approx(w.top(x, z)));
+            CHECK(v.material(x, v.top(x, z) - 0.1F, z) == w.material(x, w.top(x, z) - 0.1F, z));
+        }
+    }
+}
+
 TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {
     World w(7);
     w.set_soft(true);
