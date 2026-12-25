@@ -38,6 +38,31 @@ TEST_CASE("В мире есть все природные зоны, а нача�
     }
 }
 
+TEST_CASE("Река и озеро пресные до самого берега, море солёное") {
+    for (const unsigned seed : {22909805U, 7U, 4242U}) {
+        const Generator g(seed);
+        int river = 0, bank = 0, lake = 0, sea = 0, wrong = 0;
+        for (int i = -150; i <= 150; ++i)
+            for (int j = -150; j <= 150; ++j) {
+                const Column c = g.column(static_cast<float>(i) * 11, static_cast<float>(j) * 11);
+                if (c.height > -0.2F)
+                    continue;
+                if (c.height < -9)
+                    wrong += c.salt ? 0 : 1; // таких глубоких рек и озёр не бывает
+                sea += c.salt ? 1 : 0;
+                river += !c.salt && c.river > 0.5F ? 1 : 0;
+                bank += !c.salt && c.river > 0 && c.river < 0.3F ? 1 : 0;
+                lake += !c.salt && c.river <= 0 ? 1 : 0;
+            }
+        CAPTURE(seed);
+        CAPTURE(sea);
+        CAPTURE(lake);
+        CHECK(wrong == 0);
+        CHECK(river > 100);
+        CHECK(bank > 3);
+    }
+}
+
 TEST_CASE("Яма, насыпь и сохранение") {
     World w(5);
     float x = 0, z = 0;

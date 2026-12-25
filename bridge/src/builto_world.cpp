@@ -250,6 +250,7 @@ Dictionary BuiltoWorld::column(double x, double z) const {
     d["moist"] = c.moist;
     d["rock"] = c.rock;
     d["river"] = c.river;
+    d["salt"] = c.salt;
     d["table"] = c.table;
     d["lava"] = c.lava;
     d["biome"] = c.biome;

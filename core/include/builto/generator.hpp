@@ -59,6 +59,7 @@ struct Column {
     float river = 0;    // 0..1
     float table = 0;    // уровень грунтовых вод
     float lava = -1000; // уровень лавы в кратере
+    bool salt = false;  // вода здесь морская; в реках, озёрах и болотах - пресная
     Biome biome = B_MEADOW;
 };
 

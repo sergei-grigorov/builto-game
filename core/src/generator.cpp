@@ -353,6 +353,8 @@ Column Generator::column(float x, float z) const {
         }
     }
     c.height = h;
+    // Море - то, что ниже берега материка. Река и озеро врезаны в сушу: у них материк под водой есть.
+    c.salt = cont < (wide ? 0.016F : 0.020F);
     const float t = c.temp - std::max(0.0F, h - 30) * 0.013F;
     if (h < -0.4F)
         c.biome = c.river > 0.3F || cont > 0.05F ? (t < -0.42F ? B_TUNDRA : B_OCEAN) : B_OCEAN;
