@@ -215,10 +215,13 @@ static func is_woman(m: Dictionary) -> bool:
 
 ## Человек идёт с игроком. out - запись того, кто из своей деревни уже ушёл: сиделец, беглец.
 func hire(q: Person, out := {}) -> void:
+	var hut := G.arr(q.home) if not q.guest and q._roofed(q.home) else []
 	q._drop_steps()
 	q._get_up()
 	q.guest = true
 	var m := {"village": q.village.id, "index": q.index, "name": q.pname, "trade": _trade_of(q), "role": "", "job": "follow", "work": q.role, "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(q.global_position), "since": G.sky.time, "near": G.sky.time}
+	if not hut.is_empty():
+		m.hut = hut  # где жил: в родной деревне ночует у себя, см. Lodger
 	if out.is_empty():
 		Kin.hired(q.village, m, q)
 	elif out.has("who"):

@@ -56,7 +56,11 @@ func _goods() -> Array:
 func _shop(v: Dictionary) -> Dictionary:
 	# В трёх шагах от склада, на твёрдом: в порту с одной стороны от него вода.
 	var at := Beach.store(v)
-	for k in 8:
+	if v.has("port"):
+		# На мостовой, лицом к городу: у самого склада узкий карниз над водой, лавок там не бывает.
+		var px := G.arr_xf(v.port.xf)
+		at = px * Vector3((px.affine_inverse() * at).x + 1.0, 0.05, 3.0)
+	for k in 8 if not v.has("port") else 0:
 		var p := Beach.store(v) + Vector3(cos(k * PI / 4.0), 0, sin(k * PI / 4.0)) * 3.0
 		var h := G.ray(p + Vector3(0, 1.2, 0), p - Vector3(0, 1.5, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 		if not h.is_empty() and (G.world.water_level(p.x, p.z) < -900.0 or (h.position as Vector3).y > G.world.water_level(p.x, p.z) + 0.2):
@@ -124,6 +128,9 @@ func _watch(limit: int, stop := Callable(), s: Vehicle = null) -> Dictionary:
 			seen[k] = int(seen.get(k, 0)) + 1
 			if p.back:
 				seen.back = true
+		if i % 96 == 95:
+			for o: Freight.Order in G.folk.freight.orders:
+				print("        наряд: на берегу есть кому ", o.land, " нехватка ", o.short, " лодок ", o.ferries.size(), " час %.1f" % G.sky.hour(), " работают ", Freight.working(), " живёт ", G.folk._live.has(o.v.id), " свободных ", Freight.idlers(o.v).size(), " жителей ", o.v.pop, " люди ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).village == o.v).map(func(q: Person) -> String: return "%s %s %s" % [q.role, q.state, q._steps[0].do if not q._steps.is_empty() else ""]))
 		if i % 24 == 0:
 			for id: int in G.folk.freight._jobs:
 				var j: Dictionary = G.folk.freight._jobs[id]

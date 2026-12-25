@@ -146,6 +146,31 @@ func _rim_plan(v: Vehicle) -> PackedVector3Array:
 ## Трюм судна на киле считается по обводам, а не по клеткам: дно и борт в каждом столбике. Пусто - обшито меньше
 ## двух третей, держать воду нечему.
 func columns(v: Vehicle) -> PackedFloat32Array:
+	var key := _shell(v)
+	if key == _hull_key:
+		holes.assign(_hull_holes)
+		return _hull_cols
+	_hull_cols = _columns(v)
+	_hull_holes = holes.duplicate()
+	_hull_key = key
+	return _hull_cols
+
+
+var _hull_key := 0
+var _hull_cols := PackedFloat32Array()
+var _hull_holes: Array[Vector4] = []
+
+
+## Отпечаток корпуса: киль, шпангоуты, обшивка, мешки. Повесили гамак или поставили стол - обводы прежние, обмер не нужен.
+static func _shell(v: Vehicle) -> int:
+	var h := 17
+	for p in v.parts:
+		if str(p.data.get("form", "")) in ["keel", "rib", "skin", "port", "inner", "bag"]:
+			h = hash([h, p.data.hash(), p.xf, p.size])
+	return h
+
+
+func _columns(v: Vehicle) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	holes.clear()
 	for p in v.parts:
