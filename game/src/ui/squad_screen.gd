@@ -199,7 +199,7 @@ func _show() -> void:
 		_note.text += Lang.t(". Готовят: %s") % _s.goal_note()
 	if _s.trips.note() != "":
 		_note.text += ". " + _s.trips.note()
-	if _s.foray.on():
+	if _s.foray.note() != "":
 		_note.text += ". " + _s.foray.note()
 	if _s.cabins.note() != "":
 		_note.text += ". " + _s.cabins.note()

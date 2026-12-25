@@ -199,12 +199,6 @@ func _still(what: String, deep := false, only: Node = null) -> void:
 			print("   рейс %s: %s %s, до глаз %.0f м" % [q.get("plan", "?"), q.get("leg", "?"), q.get("slot", "?"), (q.ship as Node3D).global_position.distance_to(G.player.global_position)])
 	await T.shot("sp_%s_%s" % [OS.get_environment("TAG"), what.replace(" ", "_")])
 	print("   из них плоского на экране: %d вызовов" % RenderingServer.viewport_get_render_info(T.get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
-	var why := {}
-	for q: Variant in G.build.parts.values():
-		if q.node is Fitted and q.node.is_visible_in_tree():
-			var k := "%s краска %s открыто %s углов %d поодаль %s подробность %d" % [q.item, q.data.has("paint"), q.data.get("open", false), q.data.poly.size(), not q.node.afar().is_empty(), G.build._regions[q.rk].lod]
-			why[k] = int(why.get(k, 0)) + 1
-	print("   окна и двери своими узлами: ", why)
 	if deep and _letters.contains("h"):
 		await _faces()
 	if deep and _letters.contains("t"):
@@ -289,19 +283,6 @@ func _twin(what: String) -> void:
 			Shade.cast(n, true, true)
 			B.add_child(n)
 			old.append(n)
-	var frames := []
-	for k: Vector3i in B._regions:
-		for id: int in B._regions[k].ids:
-			var o: Variant = B.parts[id].node
-			if o is Fitted and o._frame and o.is_visible_in_tree() and not o._frame.layers & Shade.LAYER:
-				frames.append(o._frame)
-				Shade.cast(o._frame, true)
-	var homes := []
-	for t: Variant in G.folk.quarter.towns.values():
-		for m: String in t.mm:
-			if m.begins_with("~"):
-				homes.append([t.mm[m].multimesh, t.mm[m].multimesh.mesh])
-				t.mm[m].multimesh.mesh = Quarter.model(m.trim_prefix("~").get_slice("#", 0))[1]
 	for n in hid:
 		n.set_meta("was", n.visible)
 		n.visible = false
@@ -317,10 +298,6 @@ func _twin(what: String) -> void:
 	cam.far = nf.y
 	for n in old:
 		n.queue_free()
-	for n: MeshInstance3D in frames:
-		Shade.cast(n, false)
-	for q: Array in homes:
-		q[0].mesh = q[1]
 	for n in hid:
 		n.visible = n.get_meta("was")
 	await _now()
