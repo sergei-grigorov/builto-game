@@ -81,6 +81,7 @@ var _hull_kg := 0.0  # вес судна без груза и сумма мом�
 var _hull_c := Vector3.ZERO
 var _load_dirty := false
 var adrift: Adrift = null  # незакреплённый груз в качку: ползёт, катится, бьёт
+var abode: Abode = null  # обжитая палуба и трюм: рисуются, только когда смотрят изнутри
 var rev := 0  # растёт, когда меняется само судно, а не груз на нём: по нему помнят настилы, места в трюме, люк
 
 
@@ -961,6 +962,8 @@ func _process(dt: float) -> void:
 				if m.contains("@"):
 					var n: MultiMeshInstance3D = _mm[m]
 					n.visible = not over or eye.y < n.get_aabb().end.y + 2.2
+			if _len > 11.0:
+				Abode.look(self, eye)
 	if _fin:
 		_fin.visible = _rudder != null
 		if _rudder:
@@ -995,7 +998,7 @@ func _redraw() -> void:
 			continue
 		# У большого судна каждая пушка сама по себе: ближняя подробная, дальние проще, а с верхней палубы нижних не видно вовсе.
 		# Обстановка каюты видна только изнутри и в окна кормы.
-		var key := p.mesh + ("@%d" % p.get_instance_id() if p.fix == "cannon" and parts.size() > 600 else "#" if p.data.get("cabin", false) else "")
+		var key := p.mesh + ("@%d" % p.get_instance_id() if p.fix == "cannon" and parts.size() > 600 else "#%d" % floori(p.xf.origin.y / 2.35) if p.data.get("cabin", false) or p.data.has("berth") else "")
 		if not g.has(key):
 			g[key] = []
 			tints[key] = PackedColorArray()
@@ -1025,12 +1028,10 @@ func _redraw() -> void:
 	for m: String in g:
 		var n := MultiMeshInstance3D.new()
 		n.material_override = G.mat("multi")
-		Shade.cast(n, not m.ends_with("#") and (not m.contains("@") or (g[m][0] as Transform3D).origin.y > high - 1.0))
-		if m.ends_with("#"):
-			n.visibility_range_end = 18.0
+		Shade.cast(n, not m.contains("#") and (not m.contains("@") or (g[m][0] as Transform3D).origin.y > high - 1.0))
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = G.mesh(m.get_slice("@", 0).trim_suffix("#"))
+		mm.mesh = G.mesh(m.get_slice("@", 0).get_slice("#", 0))
 		mm.use_colors = (tints[m] as PackedColorArray).count(Color.WHITE) < g[m].size()
 		mm.instance_count = g[m].size()
 		for i in g[m].size():
@@ -1038,6 +1039,8 @@ func _redraw() -> void:
 			if mm.use_colors:
 				mm.set_instance_color(i, tints[m][i])
 		n.multimesh = mm
+		if m.contains("#"):
+			n.visibility_range_end = maxf(18.0, n.get_aabb().get_longest_axis_size() * 0.5 + 10.0)  # меряют от середины сетки
 		add_child(n)
 		_mm[m] = n
 		if m.contains("@"):
