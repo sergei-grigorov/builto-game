@@ -67,6 +67,9 @@ func become(name: String) -> void:
 
 ## Близко ли глаза. Обратно к простому телу - на пару шагов дальше, чем к подробному: на границе никто не мигает.
 func near(dist: float, edge: float) -> void:
+	var cast := dist < Shade.REACH + 5.0  # дальше тень растаяла: в снимок теней такое тело не идёт
+	if cast != (mi.layers & Shade.LAYER != 0):
+		Shade.cast(mi, cast)
 	var on := dist < edge * (1.0 if _far else 1.18)
 	if on == _far:
 		_far = not on
