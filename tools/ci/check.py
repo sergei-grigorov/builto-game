@@ -96,7 +96,7 @@ def plan():
     text = subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True, cwd=ROOT).stdout
     pair = re.search(r"^пара: +(-|[0-9a-f]{40}) +(.*)$", text, re.M)
     two = [{"what": " ".join(w.split()), "name": "-".join(w.replace("~", "").split()), "tree": "" if pair[1] == "-" else pair[1]} for w in pair[2].split(";") if w.strip()] if pair else []
-    machines = [] if pair or re.search(r"^снять:", text, re.M) else spread(wanted(read_list(), text))
+    machines = [] if pair or re.search(r"^снять:", text, re.M) and not re.search(r"^прогоны:", text, re.M) else spread(wanted(read_list(), text))
     rows = [{"n": i + 1, "jobs": ";".join(f"{a},{b},{t:g},{d}" for a, b, t, d in m)} for i, m in enumerate(machines)]
     for r in rows:
         print(r["n"], r["jobs"])
@@ -253,13 +253,14 @@ def shoot(name):
     """Живая игра с окном: дождаться её, дать приказ снять, забрать кадры."""
     import glob
     import shutil
+    name, *extra = name.split()  # «имя TAG=x» - переменные для сценария
     for q in glob.glob(f"{HERE}/shoot/*"):
         shutil.copy(q, "/tmp/")  # сценарий мог просить соседний файл по полному пути
     live, log, shots = "/tmp/live_ci", f"/tmp/shots/{name}.log", "/tmp/shots"
     os.makedirs(live, exist_ok=True)
     os.makedirs(shots, exist_ok=True)
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
-    env = os.environ | {"LIVE_DIR": live} | ({"VK_ICD_FILENAMES": icd[0]} if icd else {})
+    env = os.environ | {"LIVE_DIR": live} | dict(k.split("=", 1) for k in extra) | ({"VK_ICD_FILENAMES": icd[0]} if icd else {})
     t = time.monotonic()
     done = f"{live}/done"
 
@@ -295,7 +296,7 @@ def shoot(name):
     text = open(log, encoding="utf-8", errors="replace").read()
     n = len(glob.glob(f"{shots}/*.jpg"))
     errs = errors(text)
-    print(f"СНЯТО|{name}|кадров {n}|{'сценарий дошёл' if fine else 'сценарий не дошёл' if ready else 'игра не поднялась'}|загрузка {int(t1)} с|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
+    print(f"СНЯТО|{' '.join([name, *extra])}|кадров {n}|{'сценарий дошёл' if fine else 'сценарий не дошёл' if ready else 'игра не поднялась'}|загрузка {int(t1)} с|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
     print("\n".join(q[:220] for q in text.splitlines()[-40:]))
     return 0 if fine and n else 1
 
