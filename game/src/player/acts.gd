@@ -248,15 +248,11 @@ func _scan() -> void:
 		return
 	var from := p.eye()
 	var dir := p.look()
-	var skip: Array[RID] = [p.get_rid()]
-	hit = G.ray(from, from + dir * REACH, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
-	if not hit.is_empty() and hit.collider is Vehicle:
-		_flat_raft(hit.collider)
-	if hit.is_empty() or not hit.collider is Creature:
-		# Морда, круп и шея торчат из столбика столкновений: смотришь на зверя - значит, на него.
-		var beast := G.fauna.aimed(from, dir, minf(REACH, from.distance_to(hit.position) + 0.05) if not hit.is_empty() else REACH, hit.is_empty() or hit.collider is LooseItem or hit.collider.collision_layer & G.LAYER_TERRAIN)
-		if beast != null:
-			hit = {"collider": beast, "position": beast.global_position + Vector3(0, beast.height(), 0), "normal": -dir, "shape": 0, "rid": beast.get_rid()}
+	hit = see(from, dir)
+	var it: Dictionary = hit.get("plant", {})
+	var leaf: Vector3 = hit.position if not it.is_empty() else Vector3.INF
+	if not it.is_empty():
+		hit = hit.back  # ставят и сажают на землю за кустом, а не на его листья
 	if angler.busy():
 		angler.options(self)
 		return
@@ -298,11 +294,12 @@ func _scan() -> void:
 	var wet := _water_hit(from, dir)
 	if wet != Vector3.INF and not hit.is_empty() and hit.collider is Vehicle and wet.distance_to(hit.position) < 0.5:
 		wet = Vector3.INF  # волна захлестнула плот, но смотрят-то на него
+	if leaf != Vector3.INF and wet.distance_to(from) > leaf.distance_to(from):
+		wet = Vector3.INF
 	if def.has("fit"):
 		_o_fit(def)
-	var it := {}
 	var at: Vector3 = hit.get("position", from + dir * 2.0)
-	if hit.is_empty() or hit.collider.collision_layer & (G.LAYER_TERRAIN | G.LAYER_TREE):
+	if it.is_empty() and (hit.is_empty() or hit.collider.collision_layer & (G.LAYER_TERRAIN | G.LAYER_TREE)):
 		it = G.flora.pick_near(at, 0.42)
 	if not G.folk.seas.ships.is_empty() or not G.folk.seas.beasts.is_empty():
 		_o_sea()
@@ -314,7 +311,9 @@ func _scan() -> void:
 	else:
 		var c: Object = hit.collider
 		target = c
-		if c is LooseItem:
+		if leaf != Vector3.INF:
+			_o_pick(it)
+		elif c is LooseItem:
 			_o_loose(c)
 		elif c is Person:
 			_o_person(c)
@@ -358,16 +357,56 @@ func _scan() -> void:
 	list.append_array(_late)
 
 
+## Что перед глазами: столкновения, а поверх них сами видимые грани там, где они расходятся. Взгляд в тушу находит тушу, а не
+## землю под ней, взгляд в колодец - ворот с ведром. Взялся за куст - в ответе он сам (plant), а место - на его листве.
+func see(from: Vector3, dir: Vector3) -> Dictionary:
+	var skip: Array[RID] = [G.player.get_rid()]
+	var h := G.ray(from, from + dir * REACH, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
+	var lying := {}
+	for i in 4:
+		# Туша - это её видимые грани. Грубое тело вокруг неё годится, только когда за ним одна земля: так ловятся и рёбра остова.
+		if h.is_empty() or not h.collider is Creature or not (h.collider as Creature).dead:
+			break
+		if lying.is_empty():
+			lying = h
+		skip.append(h.rid)
+		h = G.ray(from, from + dir * REACH, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
+	if not h.is_empty() and h.collider is Vehicle:
+		_flat_raft(h)
+	if h.is_empty() or not h.collider is Creature:
+		# Морда, круп и шея торчат из столбика столкновений: смотришь на зверя - значит, на него.
+		var beast := G.fauna.aimed(from, dir, minf(REACH, from.distance_to(h.position) + 0.05) if not h.is_empty() else REACH, h.is_empty() or h.collider is LooseItem or h.collider.collision_layer & G.LAYER_TERRAIN)
+		if beast != null:
+			h = {"collider": beast, "position": beast.global_position + Vector3(0, beast.height(), 0), "normal": -dir, "shape": 0, "rid": beast.get_rid()}
+	var far := REACH if h.is_empty() else from.distance_to(h.position) + (0.02 if h.collider.collision_layer & G.LAYER_TERRAIN else -0.01)
+	var q := Sight.first(from, from + dir * far)
+	if q.is_empty():
+		return lying if not lying.is_empty() and (h.is_empty() or h.collider.collision_layer & G.LAYER_TERRAIN) else h
+	if q.has("beast"):
+		return {"collider": q.beast, "position": q.position, "normal": q.normal, "shape": 0, "rid": (q.beast as Creature).get_rid()}
+	if q.has("thing"):
+		return {"collider": q.thing, "position": q.position, "normal": q.normal, "shape": 0, "rid": (q.thing as LooseItem).get_rid()}
+	if q.has("piece"):
+		var p: Build.Piece = q.piece
+		return {"collider": p.body, "position": q.position, "normal": q.normal, "shape": p.body.shape_owner_get_shape_index(p.owner_id, 0), "rid": p.body.get_rid()}
+	if FloraDefs.LIST[q.plant.k].t == "rock":
+		var stone: Variant = G.flora._near.get(Flora.cell(q.plant.p), {}).get("body")
+		var i: int = (stone.get_meta("ids") as Array).find(q.plant.id) if stone else -1
+		return {"collider": stone, "position": q.position, "normal": q.normal, "shape": i, "rid": (stone as StaticBody3D).get_rid()} if i >= 0 else h
+	return {"plant": q.plant, "position": q.position, "normal": q.normal, "back": h}
+
+
 ## Верх связки считаем ровным полом: между круглыми брёвнами ничего не заваливается набок.
-func _flat_raft(v: Vehicle) -> void:
-	var q := v.piece_at(hit.shape)
+func _flat_raft(h: Dictionary) -> void:
+	var v := h.collider as Vehicle
+	var q := v.piece_at(h.shape)
 	var up := v.global_basis.y
-	if q == null or not q.data.has("raft") or (hit.normal as Vector3).dot(up) < 0.35:
+	if q == null or not q.data.has("raft") or (h.normal as Vector3).dot(up) < 0.35:
 		return
-	var at := v.global_transform.affine_inverse() * (hit.position as Vector3)
+	var at := v.global_transform.affine_inverse() * (h.position as Vector3)
 	at.y = q.data.get("top", 0.16)
-	hit.position = v.global_transform * at
-	hit.normal = up
+	h.position = v.global_transform * at
+	h.normal = up
 
 
 ## Пустой рукой на любую ровную поверхность рядом можно сесть или лечь.
@@ -2463,7 +2502,7 @@ func _o_lay(h: Dictionary, def: Dictionary, raw_use: bool) -> void:
 func _lay_act(h: Dictionary, def: Dictionary, pic: String) -> Dictionary:
 	return act(Lang.t("Положить"), pic, "put", 0.34, func() -> void:
 		var bag := G.player.bag
-		if bag.hand().get("id", "") != h.id:
+		if bag.hand().get("id", "") != h.id or hit.is_empty():
 			return
 		var one := bag.hand().duplicate()
 		one.n = 1

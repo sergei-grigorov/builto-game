@@ -71,6 +71,33 @@ func near(on: bool) -> void:
 		mi.mesh = G.people(_name + ("_far" if _far else ""))
 
 
+## Тело в этой позе гранями, по три точки. m - подробное или простое тело тех же костей.
+func still(m: Mesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var to: Array[Transform3D] = []
+	for b in names.size():
+		to.append(get_bone_global_pose(b) * Transform3D(Basis.IDENTITY, -joints[b]))
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var n := bones.size() / v.size()
+		var p := PackedVector3Array()
+		p.resize(v.size())
+		for i in v.size():
+			var q := Vector3.ZERO
+			for k in n:
+				var f := w[i * n + k]
+				if f > 0.01:
+					q += to[bones[i * n + k]] * v[i] * f
+			p[i] = q
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in idx:
+			out.append(p[i])
+	return out
+
+
 ## Шаг: какой частью круга живёт нога, чтобы стопа не скользила. leg - длина ноги, swing - размах.
 static func turn(dist: float, leg: float, swing: float) -> float:
 	return dist * TAU / maxf(0.05, 4.0 * leg * sin(swing))

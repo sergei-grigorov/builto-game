@@ -1,0 +1,101 @@
+class_name Sight
+## На что игрок смотрит на самом деле. Формы столкновений проще вида: туша лежит, а её столбик стоит торчком; у колодезного
+## ворота брусок вокруг вала, а ведро и вода под ним; у куста тела нет вовсе. Здесь луч проверяет сами грани видимых моделей.
+
+static var _tri: Dictionary = {}  # сетка -> её грани
+
+
+## Ближайшее видимое на отрезке: {position, normal, d, и что это: beast, piece, thing, plant} или пусто.
+static func first(a: Vector3, b: Vector3) -> Dictionary:
+	var best := {}
+	for c in G.fauna.list:
+		if c.dead and c.global_position.distance_squared_to(a) < 25.0:
+			var form := c.look()
+			for q: Array in form:
+				best = _nearer(best, a, b, q[0], q[1], "beast", c)
+			if best.is_empty() and not form.is_empty():
+				# Уши, хвост и рёбра тонкие: чуть мимо тоже считается.
+				var side := (b - a).cross(Vector3.UP).normalized() * 0.045
+				var up := side.cross(b - a).normalized() * 0.045
+				for off: Vector3 in [side, -side, up, -up]:
+					for q: Array in form:
+						best = _nearer(best, a, b + off, q[0], q[1], "beast", c)
+	var mid := (a + b) * 0.5
+	var r := a.distance_to(b) * 0.5
+	for id in G.build.structure.near(mid, r + 1.2):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p != null and p.body != null and solid_lies(p):
+			best = _nearer(best, a, b, faces(G.mesh(p.mesh)), G.build.visual_xf(p), "piece", p)
+	for n: Node in G.loose.get_children():
+		var q := n as LooseItem
+		# Валун и сложные предметы стоят на земле в грубой оболочке; у бревна и ящика она по размеру.
+		if q and q._mi and q.global_position.distance_squared_to(mid) < 9.0 and (Props.has(q.st.id) or Items.get_def(q.st.id).get("heavy", false)) and not q.is_queued_for_deletion():
+			best = _nearer(best, a, b, faces(q._mi.mesh), q._mi.global_transform, "thing", q)
+	for k: Vector2i in _cells(mid, r + 1.5):
+		for it: Dictionary in G.flora._near.get(k, {}).get("items", []):
+			if G.flat(it.p - mid).length() > r + 1.6 * float(it.s) or G.flora.chops.has(it.id):
+				continue
+			var d: Dictionary = FloraDefs.LIST[it.k]
+			if d.t in ["bush", "berry", "pick"] or d.t == "rock" and not d.has("h"):
+				best = _nearer(best, a, b, faces(G.mesh(G.flora._mesh_name(d, it, 0))), Flora.item_xf(it), "plant", it)
+	return best
+
+
+## Вид этой вещи не совпадает с её бруском: у мебели, ворота, козел и прочего, что нарисовано своей моделью.
+static func solid_lies(p: Build.Piece) -> bool:
+	return p.fix != "" and not p.data.has("poly") and not p.data.has("form") and Items.get_def(p.item).part.get("real", false)
+
+
+static func _cells(p: Vector3, r: float) -> Dictionary:
+	var out := {}
+	for x: float in [-r, 0.0, r]:
+		for z: float in [-r, 0.0, r]:
+			out[Flora.cell(p + Vector3(x, 0, z))] = true
+	return out
+
+
+## Грани сетки, готовые к проверке лучом: [грани, коробка]. На каждую сетку считается один раз.
+static func faces(m: Mesh) -> Array:
+	if m == null:
+		return []
+	if not _tri.has(m):
+		_tri[m] = [m.generate_triangle_mesh(), m.get_aabb().grow(0.02)]
+	return _tri[m]
+
+
+static func shell(tri: PackedVector3Array) -> Array:
+	if tri.size() < 3:
+		return []
+	var t := TriangleMesh.new()
+	t.create_from_faces(tri)
+	var box := AABB(tri[0], Vector3.ZERO)
+	for p in tri:
+		box = box.expand(p)
+	return [t, box.grow(0.02)]
+
+
+## Где отрезок входит в модель. form - из faces или shell. Пусто - мимо.
+static func cross(a: Vector3, b: Vector3, form: Array, xf: Transform3D) -> Dictionary:
+	if form.is_empty() or form[0] == null:
+		return {}
+	var inv := xf.affine_inverse()
+	var la := inv * a
+	var lb := inv * b
+	var box: AABB = form[1]
+	if not box.has_point(la) and not box.intersects_segment(la, lb):
+		return {}
+	var h := (form[0] as TriangleMesh).intersect_segment(la, lb)
+	if h.is_empty():
+		return {}
+	return {"position": xf * (h.position as Vector3), "normal": (inv.basis.transposed() * (h.normal as Vector3)).normalized()}
+
+
+static func _nearer(best: Dictionary, a: Vector3, b: Vector3, form: Array, xf: Transform3D, what: String, one: Variant) -> Dictionary:
+	var h := cross(a, b, form, xf)
+	if h.is_empty():
+		return best
+	h.d = a.distance_to(h.position)
+	if not best.is_empty() and float(best.d) <= float(h.d):
+		return best
+	h[what] = one
+	return h

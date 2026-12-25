@@ -94,6 +94,28 @@ func crossed(a: Vector3, b: Vector3) -> bool:
 	return q[0].distance_to(q[1]) < float(d.rad) * 1.15
 
 
+var _laid := false
+var _form: Array = []
+var _form_key := 0
+
+
+## Видимая туша: [[грани, где она], ...]. Лежит она не там, где столбик столкновений, поэтому взгляд ищет её по самим граням.
+## Пока падает, граней нет: годится и тело для столкновений.
+func look() -> Array:
+	if _t < 1.5:
+		return []
+	var key := hash([skinned, meat_left])
+	if key != _form_key:
+		_form_key = key
+		_form = []
+		if meat_left > 0 or not skinned:
+			_form.append([Sight.shell(_sk.still(G.people(_sk._name + "_far"))), _sk])
+		var bones := _sk.get_node_or_null("Bones") as MeshInstance3D
+		if bones:
+			_form.append([Sight.faces(bones.mesh), bones])
+	return _form.map(func(q: Array) -> Array: return [q[0], (q[1] as Node3D).global_transform])
+
+
 ## Где голова: туда бьют сильнее.
 func head() -> Vector3:
 	var b: int = _sk._idx["head"]
@@ -641,6 +663,15 @@ func _lie(dt: float) -> void:
 	_rot = minf(1.0, _rot + dt * 2.2)
 	_body.rotation.z = smoothstep(0.0, 1.0, _rot) * PI * 0.5
 	_body.position.y = smoothstep(0.0, 1.0, _rot) * float(d.rad) * 0.75
+	if _rot >= 1.0 and not _laid:
+		# Тело для столкновений ложится вместе со зверем: бок там, где его видно, а не столбик на месте бывших ног.
+		_laid = true
+		var cs := get_child(0) as CollisionShape3D
+		var sp := cs.shape as CapsuleShape3D
+		var r := float(d.rad) * _body.scale.x
+		sp.radius = r * 0.9
+		sp.height = maxf(sp.radius * 2.02, length() * _body.scale.z * 0.8)
+		cs.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-height(), r * 0.95, 0))
 	var soft := 1.0 - exp(-dt * 4.0)
 	for q in LEGS:
 		_sk.pose(q + "1", Vector3(0.22 if q[0] == "f" else -0.18, 0, 0), soft)
@@ -822,6 +853,9 @@ func _carcass(a: Acts) -> void:
 					queue_free()
 					return
 			Remains.dress(_sk, float(meat_left) / Remains.full(kind)), true))
+	if a.hand_kind() == "knife" or a.hand_id() == "flint":
+		# Нож уже в руке: значит, разделывают, а не несут.
+		a.list.push_front(a.list.pop_back())
 
 
 # --- верхом

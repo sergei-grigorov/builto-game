@@ -360,6 +360,7 @@ static func bye() -> void:
 	Fitted._wait.clear()
 	Fitted._glass = null
 	LooseItem._flat = null
+	Sight._tri.clear()
 	Shaped._moulds.clear()
 	Shaped._baked.clear()
 	Throng._figure.clear()
