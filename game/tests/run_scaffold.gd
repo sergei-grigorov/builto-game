@@ -326,6 +326,10 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 			print("    поставили за ", i * 2, " с")
 			if s.ship() == null:
 				print("    судна нет: склад ", s.depot, " был киль ", sh.xf.origin, " он цел ", G.build.parts.has(sh.keel.id), " дела ", s.mates.map(func(m: Dictionary) -> String: return m.job))
+				for n: Node in G.game.vehicles.get_children():
+					if n is Vehicle and (n as Vehicle).global_position.distance_to(sh.xf.origin) < 60.0:
+						print("      на воде ", (n as Vehicle)._len, " м, деталей ", (n as Vehicle).parts.size(), " где ", (n as Vehicle).global_position, " плывёт ", (n as Vehicle)._afloat)
+				print("      вода ", G.world.water_level(sh.xf.origin.x, sh.xf.origin.z), " деталей рядом ", G.build.structure.near(sh.xf.origin, 9.0).size(), " погода ", G.sky.weather, " обломков ", G.loose.get_child_count())
 			break
 	Engine.time_scale = 1.0
 	t.ok(all(sh.rid).size() == plan.parts.size(), "леса стоят: деталей %d из %d, в запасе %s" % [all(sh.rid).size(), plan.parts.size(), s.store])

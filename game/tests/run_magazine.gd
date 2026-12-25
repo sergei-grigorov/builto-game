@@ -249,7 +249,7 @@ func _b(t: Node) -> void:
 	for j: Dictionary in crew.stock.jobs:
 		hands += int(j.held.get("bucket", 0))
 	Hold._seen.clear()
-	t.ok(Hold.count(v, "bucket") + crew.count("bucket") + hands == 1, "ведро не потеряно")
+	t.ok(Hold.count(v, "bucket") + crew.count("bucket") + hands == 1, "ведро не потеряно: в трюме %d, в запасе %d, в руках %d" % [Hold.count(v, "bucket"), crew.count("bucket"), hands])
 	for i in 400:
 		await t.sec(0.25)
 		if crew.stock.poured > 0:

@@ -31,6 +31,7 @@ var shore := false  # сошёл на берег за припасами
 var high: Dictionary = {}  # стоит на строительных лесах: {rid, lv, y, t}, см. Scaffold
 var chore: Dictionary = {}  # борется за судно: мешок, ведро, качели, см. Repair
 var ask := 0.0
+var ask_strip := 0.0  # то же для разборки судна: общий счёт весь забирал бы ремонт
 var duty: Dictionary = {}  # занят припасом на палубе, см. Magazine
 var duty_t := 0.0
 var down := 0.0  # сбило с ног: сколько ещё лежит

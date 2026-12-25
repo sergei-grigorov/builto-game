@@ -119,6 +119,10 @@ func _watch(limit: int, stop := Callable(), s: Vehicle = null) -> Dictionary:
 			if p.back:
 				seen.back = true
 		if i % 24 == 0:
+			for id: int in G.folk.freight._jobs:
+				var j: Dictionary = G.folk.freight._jobs[id]
+				if is_instance_valid(j.q):
+					print("        несёт ", j.q.pname, " ", j.kind, " где ", j.q.global_position.snappedf(0.1), " шаги ", j.q._steps.map(func(x: Dictionary) -> Array: return [x.do, x.go.snappedf(0.1), x.carry]))
 			print("      ", K.list.map(func(p: Dictionary) -> String: return "%s %.2f %s" % [p.st, float(p.k), G.folk.freight.lot_of(int(p.id)).get("at", "")]), " минут ", K.list.map(func(p: Dictionary) -> int: return K.eta(p)), " людей ", G.folk.freight._jobs.size())
 			for p: Dictionary in K.list:
 				var q: Variant = K._r(p).get("q")
@@ -363,7 +367,8 @@ func _road() -> void:
 	await T.sec(6.0)
 	T.ok(Freight.berth(v, s).is_empty(), "судно на рейде")
 	T.ok(Parcel.fee(v, _goods(), s) > int(Folk.price("bale")), "лодкой дороже: %d" % Parcel.fee(v, _goods(), s))
-	T.ok(Parcel.send(v, _shop(v), _goods(), s) == "", "заказ на рейд")
+	var no := Parcel.send(v, _shop(v), _goods(), s)
+	T.ok(no == "", "заказ на рейд: %s" % no)
 	var dry := await _watch(160, Callable(), s)
 	T.ok(not dry.has("ship:boat") and not K.list.is_empty(), "на судне никого - лодку зря не гоняют")
 	_man(v, s, 4)

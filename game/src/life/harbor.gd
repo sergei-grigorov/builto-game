@@ -1112,8 +1112,9 @@ func _adrift_off(s: Vehicle, v: Dictionary) -> bool:
 		var b := Shipwright.spawn("dinghy", xf, 3)
 		G.player.velocity = Vector3.ZERO
 		G.player.deck = null
-		G.player.global_position = p + Vector3(0, 0.8, 0)
-		G.player.reset_physics_interpolation()
+		if not G.player.come_aboard(b):  # между банок, а не на банку: с неё в узкой шлюпке соскальзывают за борт
+			G.player.global_position = p + Vector3(0, 0.8, 0)
+			G.player.reset_physics_interpolation()
 		if G.player.bag.count("paddle") == 0:
 			G.player.bag.gain({"id": "paddle", "n": 1})
 		G.player.bag.gain({"id": "bread", "n": 1})

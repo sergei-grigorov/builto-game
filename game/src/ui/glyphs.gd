@@ -126,6 +126,10 @@ static func draw(c: CanvasItem, name: String, p: Vector2, s: float, col: Color) 
 		"burn":  # вещь в огонь
 			_flame(c, p + Vector2(0, 3) * s, s * 0.78, col)
 			_arrow(c, p, s, Vector2(10, -14), Vector2(10, -2), col, 3.0, 5.0)
+		"pot":  # в котёл
+			Kit.shape(c, p, s, [[-12, 1], [12, 1], [10, 10], [5, 14], [-5, 14], [-10, 10]], col)
+			Kit.line(c, p, s, [[-14, 0], [14, 0]], 3.0, col)
+			_arrow(c, p, s, Vector2(0, -14), Vector2(0, -2), col, 3.4, 5.2)
 		"douse":  # факел вниз головой
 			_bx(c, p, s, -2.4, -14, 4.8, 15, col)
 			Kit.shape(c, p, s, [[-6, 1], [6, 1], [4, 8], [-4, 8]], col)

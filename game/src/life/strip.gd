@@ -717,10 +717,10 @@ func hand(mind: Mate, q: Person, dt: float) -> bool:
 	mind.task = ""
 	mind.tool = ""
 	if mind.chore.is_empty():
-		mind.ask -= dt
-		if mind.ask > 0.0 or q.state == "sleep":
+		mind.ask_strip -= dt
+		if mind.ask_strip > 0.0 or q.state == "sleep":
 			return false
-		mind.ask = 0.5
+		mind.ask_strip = 0.5
 		if _storm():
 			if G.sky.time > _said:
 				_said = G.sky.time + 0.2

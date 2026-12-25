@@ -817,27 +817,27 @@ func _shake(o: Vector3) -> void:
 	var b := thing({"id": "bucket", "n": 1}, o + Vector3(0, 0, -1.7))
 	hand("shovel_iron")
 	var far := b.global_position + Vector3(0.5, -0.1, 0)
-	# Край ведра: по одну сторону оно, по другую земля. Рука дрожит на полградуса в обе стороны.
-	var eye := P.global_position + Vector3(0, P._eye, 0)
-	var x := 0.0
-	var y := 1.0
-	for i in 14:
-		var m := (x + y) * 0.5
-		if P.acts.see(eye, (b.global_position.lerp(far, m) - eye).normalized()).get("collider") == b:
-			x = m
+	# Край ведра: по одну сторону оно, по другую земля. Ищем настоящей камерой, рука дрожит на полградуса в обе стороны.
+	await T.aim(b.global_position)
+	var on := func() -> bool: return P.acts.see(P.eye(), P.look()).get("collider") == b
+	T.ok(on.call(), "ведро под прицелом")
+	var x := P.yaw
+	var y := P.yaw - 0.5
+	for i in 12:
+		P.yaw = (x + y) * 0.5
+		await T.sec(0.08)
+		if on.call():
+			x = P.yaw
 		else:
-			y = m
-	var edge := b.global_position.lerp(far, x)
-	await T.aim(edge)
-	var yaw := P.yaw
+			y = P.yaw
+	var yaw := (x + y) * 0.5
 	var flips := 0
 	var was := ""
 	var seen := {}
 	for i in 60:
 		P.yaw = yaw + (0.009 if i % 2 == 0 else -0.009)
 		await T.sec(0.05)
-		var d := P.look()
-		seen[P.acts.see(eye, d).get("collider") == b] = true
+		seen[on.call()] = true
 		var q: Array = places()[0]
 		if was != "" and q[0] != was:
 			flips += 1

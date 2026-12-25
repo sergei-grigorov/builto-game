@@ -309,7 +309,10 @@ func _roadstead(w: Dictionary) -> void:
 	var ghost := 0  # ноша уже на берегу, а лодка всё считает её своей
 	for i in 420:
 		await T.sec(2.0)
-		G.sky.time = floorf(G.sky.time) + clampf(fposmod(G.sky.time, 1.0), 0.36, 0.7)
+		# Часы назад не крутим: под вечер сразу утро, иначе дело по часам никогда не наступит.
+		var h := fposmod(G.sky.time, 1.0)
+		if h < 0.36 or h > 0.7:
+			G.sky.time = floorf(G.sky.time) + (0.36 if h < 0.36 else 1.36)
 		for n in D.tenders:
 			if is_instance_valid(n):
 				steps[n._step] = int(steps.get(n._step, 0)) + 1
@@ -390,6 +393,9 @@ func _small(w: Dictionary) -> void:
 		_rush()
 		if c._real.get(0) != null:
 			break
+	if c._real.get(0) == null:
+		var by := Dockside.hull_at(at, 0.35)
+		print("      лодка ", at, " игрок в ", G.flat(at).distance_to(G.flat(G.player.global_position)), " м, увели ", c._out, " ждут ", c._real, " на стапеле ", D._laying.size(), " на её месте ", by, " ", by.folk if by else "")
 	T.ok(c._real.get(0) != null, "пустая лодка вблизи настоящая")
 	if c._real.get(0) != null:
 		var s: Vehicle = c._real[0]
@@ -438,6 +444,9 @@ func _ruins(w: Dictionary) -> void:
 		if int(t.got) >= 3:
 			break
 	Engine.time_scale = 1.0
+	for q: Variant in D._parties.get(t.id, []):
+		if is_instance_valid(q):
+			print("      ", q.pname, " ", q.brain.get_script().get_global_name() if q.brain and not q.brain is Dockside.Wrecker else "разбирает", " ", q.state, " ", q.global_position, " несёт ", q.brain.get("_have"), " деталь ", q.brain.get("_piece"), " час %.1f" % G.sky.hour())
 	T.ok(int(t.got) >= 1, "разобрали: %d, деталей %d -> %d" % [int(t.got), n0, G.build.parts.size()])
 	await Y._look(T, G.vec(t.fire), Vector3(8, 5, 8), "do_ruins")
 	t.t = 0.0

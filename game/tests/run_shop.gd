@@ -129,7 +129,7 @@ func _trade(t: Node) -> void:
 	if not is_instance_valid(q):
 		return
 	var far: float = (q as Person).global_position.distance_to(Shops.frame(shop).origin)
-	t.ok(far > 1.8 and G.flat((q as Person).global_position).distance_to(G.flat(Shops._home(v, i))) < 6.0, "не у прилавка появился, а дома: %.0f м" % far)
+	t.ok(far > 1.8 and G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)) < 6.0 and G.folk.dwellings(v).any(func(d: Vector3) -> bool: return G.flat(d).distance_to(G.flat((q as Person).brain.home)) < 4.0), "не у прилавка появился, а дома: до прилавка %.0f м, до его дома %.0f м, по списку теперь %.0f м" % [far, G.flat((q as Person).global_position).distance_to(G.flat((q as Person).brain.home)), G.flat((q as Person).global_position).distance_to(G.flat(Shops._home(v, i)))])
 	var jump := 0.0
 	var was: Vector3 = (q as Person).global_position
 	Engine.time_scale = 3.0

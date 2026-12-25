@@ -360,6 +360,8 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	await t.sec(2.0)
 	t.ok(not got.is_empty(), "легли в дрейф и спустили трапов: %d, скорость %.2f" % [got.size(), ship.linear_velocity.length()])
 	if got.is_empty():
+		var l := ship.side_ladder
+		print("    трап ", l, " стоит с ", l._calm if l else -1.0, " можно ", l._fit() if l else false, " ищут ", l._side if l else 0.0, " до игрока %.0f" % ship.global_position.distance_to(P.global_position), " якорь ", ship.moored, " ждёт ", tr.hail, " окликнули ", tr.told, " в воде ", P.in_water)
 		return
 	var p: Build.Piece = got[0]
 	for q: Build.Piece in got:

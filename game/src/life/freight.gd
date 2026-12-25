@@ -673,7 +673,7 @@ func _side_spot(o: Order, me: Dictionary) -> Vector3:
 		if not G.terrain.loaded(p):
 			return p
 		var flat := true
-		for e: Vector2 in [Vector2(0.4, 0.4), Vector2(-0.4, 0.4), Vector2(0.4, -0.4), Vector2(-0.4, -0.4)]:
+		for e: Vector2 in [Vector2.ZERO, Vector2(0.4, 0.4), Vector2(-0.4, 0.4), Vector2(0.4, -0.4), Vector2(-0.4, -0.4)]:  # и середина: тумба уже тюка
 			var h := G.ray(p + Vector3(e.x, 1.0, e.y), p + Vector3(e.x, -0.5, e.y), G.LAYER_BUILD | G.LAYER_TERRAIN)
 			flat = flat and not h.is_empty() and absf((h.position as Vector3).y - o.foot.y) < 0.3
 		if flat:
@@ -1742,6 +1742,7 @@ func _job(o: Order, q: Person, near := false) -> Array:
 	var l: Dictionary = wait[best][0]
 	var steps := _steps(o, l, best, q)
 	if not steps.is_empty():
+		_free(q.get_instance_id())  # прошлое дело бросил только что: та ноша снова ждёт рук, а не числится за ним вечно
 		l.busy = q.get_instance_id()
 		_jobs[q.get_instance_id()] = {"q": q, "o": o, "lot": l, "kind": best}
 	return steps
