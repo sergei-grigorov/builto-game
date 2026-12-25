@@ -119,3 +119,39 @@ func _toss(t: Node) -> void:
 	for c: Node in G.loose.get_children():
 		if c is LooseItem and (c as LooseItem).global_position.distance_to(P.global_position) < 5.0:
 			c.queue_free()
+	await _narrow(t)
+
+
+## В коридоре шириной метр сорок бревно с плеча остаётся внутри: и когда впереди свободно, и когда нос упёрся в стену.
+func _narrow(t: Node) -> void:
+	var P := G.player
+	var back := P.global_position
+	var o: Vector3 = t.ground(back.x - 14.0, back.z - 14.0)
+	await t.stand(o + Vector3(0, 0.4, 0))
+	o.y = maxf(o.y, P.global_position.y) + 0.6
+	var ids: Array[int] = [G.build.add("block", Transform3D(Basis.IDENTITY, o + Vector3(0, -0.5, 0)), Vector3(9.0, 1.0, 9.0), {}, true)]
+	for x: float in [-0.85, 0.85]:
+		ids.append(G.build.add("block", Transform3D(Basis.IDENTITY, o + Vector3(x, 1.5, 0)), Vector3(0.3, 3.0, 8.0), {}, true))
+	for wall: bool in [false, true]:
+		if wall:
+			ids.append(G.build.add("block", Transform3D(Basis.IDENTITY, o + Vector3(0, 1.5, -1.15)), Vector3(1.4, 3.0, 0.3), {}, true))
+		await t.put(o + Vector3(0, 0.1, 0))
+		await t.sec(0.6)
+		t.hold("")
+		t.give("log", 1)
+		t.hold("log")
+		await t.aim(o + Vector3(0, 1.4, -0.9 if wall else -3.5))
+		await t.sec(0.3)
+		var had := G.loose.get_children()
+		P.acts.toss_hand()
+		await t.sec(1.5)
+		var out := G.loose.get_children().filter(func(c: Node) -> bool: return not c in had and c is LooseItem and (c as LooseItem).st.id == "log")
+		var q := out[0] as LooseItem if out.size() == 1 else null
+		var ends := [q.global_transform * Vector3(q.size().x * 0.5, 0, 0) - o, q.global_transform * Vector3(-q.size().x * 0.5, 0, 0) - o] if q else []
+		t.ok(q != null and ends.all(func(e: Vector3) -> bool: return absf(e.x) < 0.75 and e.y > -0.1 and (not wall or e.z > -1.05)), "в узком коридоре бревно не ушло в стену%s: %s" % [", и впереди стена" if wall else "", ends])
+		if q:
+			q.queue_free()
+	for i in ids:
+		G.build.remove(i)
+	await t.put(back + Vector3(0, 0.3, 0))
+	await t.sec(0.5)

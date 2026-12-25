@@ -191,7 +191,7 @@ static func toss(st: Dictionary) -> LooseItem:
 	var across := Basis(side, Vector3.UP, f)
 	var along := Basis(f, Vector3.UP, -side)
 	var xf := Transform3D(across, o + f * 0.45 + Vector3(0, up, 0))
-	for q: Array in [[across, 0.95 + s.z * 0.5], [along, 0.55 + s.x * 0.5], [across, 0.5 + s.z * 0.5], [along, s.x * 0.5 - 0.3], [along, 0.0]]:
+	for q: Array in [[across, 0.95 + s.z * 0.5], [along, 0.55 + s.x * 0.5], [across, 0.5 + s.z * 0.5], [along, s.x * 0.5 - 0.3], [along, 0.0], [along, 0.5 - s.x * 0.5]]:
 		var t := Transform3D(q[0], o + f * float(q[1]) + Vector3(0, up, 0))
 		if _roomy(t, s):
 			xf = t
