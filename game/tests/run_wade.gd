@@ -179,6 +179,10 @@ func _river(t: Node, v: Dictionary, ford: Array, only: String) -> void:
 ## Мост в стороне: с бревном идут по нему, налегке - только если он рядом; моста нет - плывут.
 func _bridge(t: Node, v: Dictionary) -> void:
 	var ford := _ford(v.p, 26.0)
+	for q in G.folk.around(G.player.global_position, 30):
+		if ford.is_empty() and not q.has("empty"):
+			ford = _ford(q.p, 26.0)
+			v = q if not ford.is_empty() else v
 	if ford.is_empty():
 		t.ok(false, "узкой реки рядом нет")
 		return

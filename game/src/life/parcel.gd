@@ -302,6 +302,8 @@ static func _front(v: Dictionary, shop: Dictionary) -> Vector3:
 		p += Vector3(sin(yaw), 0, cos(yaw)) * 1.8 + Vector3(cos(yaw), 0, -sin(yaw)) * 1.5
 		if G.world.water_level(p.x, p.z) < -900.0:
 			p.y = G.world.top(p.x, p.z)
+		elif G.ray(p + Vector3(0, 1.0, 0), p - Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty():
+			p = _at(shop)  # сбоку от лавки уже вода, а не набережная: вяжут у самой двери
 	return p  # у склада высота своя: в порту он на набережной, а земля под ней - уже дно
 
 

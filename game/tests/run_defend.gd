@@ -130,7 +130,7 @@ func _watch(c: Creature, secs: float, seen: Dictionary) -> bool:
 				seen["слабый " + str(q.alarm.do)] = true
 			else:
 				seen["мужчина " + str(q.alarm.do)] = true
-		if not is_instance_valid(instance_from_id(id)) or c.dead or c.state == "flee" and c._sulk > 20.0:
+		if not is_instance_valid(instance_from_id(id)) or c.dead or c._sulk > 20.0 and not c.state in ["hunt", "warn"] and G.folk.defend.now.is_empty():
 			seen["итог"] = "убит" if not is_instance_valid(instance_from_id(id)) or c.dead else "прогнан"
 			return true
 	print("    зверь: ", c.state, " здоровье ", c.hp, " сердит до ", c._sulk, " до людей ", s.mates.map(func(m: Dictionary) -> int: return int(s.person(m).global_position.distance_to(c.global_position)) if s.person(m) else -1), " тревог ", G.folk.defend.now.size())

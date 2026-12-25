@@ -202,6 +202,7 @@ func _b(t: Node) -> void:
 	var b := Magazine.put(v, {"id": "waterbutt", "n": 1, "water": 0.0}, Magazine.butts(v)[0], 1)
 	Hold.put(v, "bucket", 1)
 	Hold._seen.clear()
+	var pails := Hold.count(v, "bucket") + crew.count("bucket")  # на судне есть и свои
 	v.global_basis = Basis(Vector3.UP, 0.0)
 	v.freeze = true
 	v.linear_velocity = Vector3.ZERO
@@ -249,7 +250,7 @@ func _b(t: Node) -> void:
 	for j: Dictionary in crew.stock.jobs:
 		hands += int(j.held.get("bucket", 0))
 	Hold._seen.clear()
-	t.ok(Hold.count(v, "bucket") + crew.count("bucket") + hands == 1, "ведро не потеряно: в трюме %d, в запасе %d, в руках %d" % [Hold.count(v, "bucket"), crew.count("bucket"), hands])
+	t.ok(Hold.count(v, "bucket") + crew.count("bucket") + hands == pails, "ведро не потеряно: было %d, в трюме %d, в запасе %d, в руках %d" % [pails, Hold.count(v, "bucket"), crew.count("bucket"), hands])
 	for i in 400:
 		await t.sec(0.25)
 		if crew.stock.poured > 0:

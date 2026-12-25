@@ -221,7 +221,14 @@ func _answer() -> void:
 
 ## Путь по воде клетками по 12 м, до полутора километров. Берега обходит, глубину берёт с запасом need. Годится для потока.
 static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
-	const S := 12.0
+	var way := _lane(a, b, need, 12.0)
+	# Лодка пройдёт и узкой протокой, которую крупные клетки перешагнули: ищем ещё раз помельче.
+	if way.is_empty() and need <= 0.7 and G.flat(a).distance_to(G.flat(b)) < 260.0:
+		way = _lane(a, b, need, 5.0)
+	return way
+
+
+static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
 	const MOST := 9000
 	var w := G.world
 	var goal := Vector2i(roundi((b.x - a.x) / S), roundi((b.z - a.z) / S))
@@ -261,7 +268,7 @@ static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
 			var x := a.x + q.x * S
 			var z := a.z + q.y * S
 			var l := w.water_level(x, z)
-			var ends := q.length() < 2.0 or (q - goal).length() < 2.0
+			var ends := q.length() * S < 24.0 or (q - goal).length() * S < 24.0
 			if l < -900.0 or not ends and l - w.height(x, z) < need:
 				continue
 			cost[q] = g

@@ -377,6 +377,8 @@ func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
 		for q: Variant in aliens:
 			if is_instance_valid(q) and Lading.aboard(v, (q as Person).global_position):
 				r.over += 1
+				if r.over in [1, 100]:
+					print("      чужой на борту: в осях судна ", v.global_transform.affine_inverse() * (q as Person).global_position, " полуширина ", v._wide * 0.5, " причал ", v.global_transform.affine_inverse() * quay.global_position, " отрезок ", l.now().n, " стропит ", l.aids.any(func(h: Lading.Hand) -> bool: return h.q == q))
 		if l.now().n == "strap" and l.leg == l._shore_end() and l.aids.any(func(h: Lading.Hand) -> bool: return h.there):
 			r.aid += 1
 		if is_instance_valid(l.node):

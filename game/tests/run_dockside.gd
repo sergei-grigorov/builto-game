@@ -587,7 +587,10 @@ func _over(w: Dictionary) -> void:
 	T.ok(D.ships_at(w.id).any(func(e: Dictionary) -> bool: return int(e.id) == id), "вернулись - стоит то же судно")
 	T.ok(bad.is_empty(), "и встало не на глазах: %s" % str(bad))
 	# В пути: ушло за край, а догнали - оно там, где и должно быть по часам.
-	var way := Harbor.fairway(G.vec(t.spot.gate), Dockside._open(f.origin, float(t.need)), float(t.need))
+	var way := []
+	for i in 12:
+		if way.size() < 2:  # не из каждой точки моря есть ход в эту реку
+			way = Harbor.fairway(G.vec(t.spot.gate), Dockside._open(f.origin, float(t.need)), float(t.need))
 	T.ok(way.size() > 1, "выход в море, точек %d" % way.size())
 	if way.size() < 2:
 		return

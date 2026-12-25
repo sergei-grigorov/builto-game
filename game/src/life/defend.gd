@@ -11,6 +11,7 @@ const SPOT := 24.0  # караульный видит зверя
 const MOST := 5  # больше на одного зверя не идут
 const WEAK := 18.0  # тяжело ранен: отходит
 const SIGHT := 45.0  # дальше от игрока звери на людей не охотятся и не убивают
+const FATAL := 0.3  # так часто одинокий и тяжелораненый погибает
 const WARY := 5.0  # суток после гибели деревня настороже: зверь ранит, но не убивает
 const DARK := 21.9
 const DAWN := 5.4
@@ -254,8 +255,13 @@ func bite(c: Creature, q: Person, dmg: float) -> float:
 	if q.hp > dmg:
 		return dmg
 	var v := q.village
-	if c.global_position.distance_to(G.player.global_position) < SIGHT and G.sky.time - float(v.get("mauled", -99.0)) > WARY:
+	# Рядом свои - отобьют. Одинокого загрызает не каждый раз: чаще сбивает с ног и уходит.
+	var alone := not _on.any(func(o: Variant) -> bool: return is_instance_valid(o) and o != q and (o as Person).alarm.get("do", "") == "fight" and (o as Person).global_position.distance_to(q.global_position) < 12.0)
+	if alone and G.rng.randf() < FATAL and c.global_position.distance_to(G.player.global_position) < SIGHT and G.sky.time - float(v.get("mauled", -99.0)) > WARY:
 		return dmg
+	for o in G.fauna.list:
+		if o != c and is_instance_valid(o) and not o.dead and o._foe == q and o.state in ["hunt", "warn"]:
+			drive_off(o, q.global_position)  # и вся стая с ним
 	drive_off(c, q.global_position)
 	return maxf(0.0, q.hp - 4.0)
 

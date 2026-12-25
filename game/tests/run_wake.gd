@@ -1,6 +1,6 @@
 extends RefCounted
 ## Утро отряда: к семи часам все на ногах и при деле, где бы ни был игрок. Буквы: n - рядом, m - в 40 м, f - в 120 м, s - игрок проспал
-## ночь сам, i - идут за игроком, r - присели передохнуть днём, b - на борту.
+## ночь сам, i - идут за игроком, r - присели передохнуть днём, b - на борту, z - не убирать зверей.
 
 var T: Node
 var Y: RefCounted
@@ -21,6 +21,8 @@ func run(t: Node, seed_v: int) -> void:
 	for c in G.fauna.list.duplicate():
 		c.queue_free()
 	G.fauna.list.clear()
+	if not only.contains("z"):
+		G.fauna._t = 1e9  # здесь смотрим на сон, а ночная тревога поднимает весь лагерь; с буквой z звери ходят
 	if only.contains("n"):
 		await _camp_night("рядом", 5.0)
 	if only.contains("m"):
@@ -116,7 +118,7 @@ func _camp_night(name: String, far: float, sleeps := false) -> void:
 	else:
 		_clock(5.0)
 		await T.sec((7.0 - 5.0) / 24.0 * G.sky.DAY)
-	print("    ", G.sky.clock_text(), " ", _where())
+	print("    ", G.sky.clock_text(), " ", _where(), " | тревог ", G.folk.defend.raids, ", от зверей погибли ", G.folk.defend.lost, ", игрок ", int(P.health))
 	# Работник может присесть на минуту, это не сон: смотрим дважды.
 	var low := _lying()
 	await T.sec(18.0)

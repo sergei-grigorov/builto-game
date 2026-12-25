@@ -1248,7 +1248,7 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 		var c := (k.xf as Transform3D).origin
 		if i > 0 and not up.is_empty():
 			var to := Scaffold.stand(y, c)  # соседнее место: перейти по настилу
-			if not to.is_empty() and (to.at as Vector3).distance_to(up.at) > 0.7:
+			if not to.is_empty() and (to.at as Vector3).distance_to(up.at) > 0.35:
 				up = to
 				steps.append(Scaffold.climb(q, up, carry if not e.op in ["drop", "unrig"] else "")[-1])
 		steps.append({"go": Vector3.INF, "high": not up.is_empty(), "r": 1.0, "do": "paint" if e.op in ["paint", "canvas"] else "cut" if e.op in ["drop", "unrig"] else "drop" if e.op == "bring" else "build", "t": 0.55 if e.op in ["paint", "bring"] else 1.8 if e.op == "reclad" else 0.9 if e.item in Draft.BOARDS else 2.4, "face": c, "carry": "", "undo": _back.bind(k), "fn": func() -> void:

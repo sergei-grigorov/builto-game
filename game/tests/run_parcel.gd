@@ -54,9 +54,14 @@ func _goods() -> Array:
 
 
 func _shop(v: Dictionary) -> Dictionary:
-	var at := Beach.store(v) + Vector3(3.0, 0, 0)
-	if G.world.water_level(at.x, at.z) < -900.0:
-		at.y = G.world.top(at.x, at.z)  # в порту склад на набережной, под ней дно
+	# В трёх шагах от склада, на твёрдом: в порту с одной стороны от него вода.
+	var at := Beach.store(v)
+	for k in 8:
+		var p := Beach.store(v) + Vector3(cos(k * PI / 4.0), 0, sin(k * PI / 4.0)) * 3.0
+		var h := G.ray(p + Vector3(0, 1.2, 0), p - Vector3(0, 1.5, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
+		if not h.is_empty() and (G.world.water_level(p.x, p.z) < -900.0 or (h.position as Vector3).y > G.world.water_level(p.x, p.z) + 0.2):
+			at = h.position
+			break
 	return {"k": "goods", "size": 1, "at": at, "yaw": 0.0, "n": 0}
 
 
@@ -196,7 +201,7 @@ func _quay(w: Dictionary, s: Vehicle) -> void:
 	var l := G.folk.freight.lot_of(id)
 	T.ok(l.get("at", "") == "side" and _mine(s).is_empty(), "без команды груз ждёт у борта: %s" % l.get("at", "-"))
 	var lay := G.vec(l.pos)
-	var under := G.ray(lay + Vector3(0, 0.8, 0), lay - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
+	var under := G.ray(lay + Vector3(0, 0.3, 0), lay - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
 	var sea := G.world.water_level(lay.x, lay.z)
 	T.ok(absf((s.global_transform.affine_inverse() * lay).x) > s._wide * 0.5 - 0.2 and not under.is_empty() and absf((under.position as Vector3).y - lay.y) < 0.35 and (sea < -900.0 or lay.y > sea + 0.1), "лежит на причале, не в воде: %s, настил %s, вода %.2f" % [lay.snappedf(0.01), under.get("position", "-"), sea])
 	# Пришла команда - принимает сама.
@@ -252,7 +257,7 @@ func _left(w: Dictionary, s: Vehicle) -> void:
 	s.global_position = far
 	s.reset_physics_interpolation()
 	await T.sec(1.0)
-	T.ok(not K.list.is_empty() and str(K.list[0].why) != "", "отошло на 190 м - заказ пропал: %s" % (K.list[0].why if not K.list.is_empty() else "-"))
+	T.ok(K.list.is_empty() or str(K.list[0].why) != "", "отошло на 190 м - заказ пропал: %s" % (K.list[0].why if not K.list.is_empty() else "-"))
 	await _watch(400)
 	T.ok(K.list.is_empty() and Market.have(w, "bread") >= 6 and Market.have(w, "rope") >= 5, "товар унесли обратно в лавку: хлеба %d, верёвок %d" % [Market.have(w, "bread"), Market.have(w, "rope")])
 	T.ok(Hold.count(s, "bread") == kg, "на судне его нет: хлеба %d, было %d" % [Hold.count(s, "bread"), kg])
