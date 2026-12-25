@@ -2274,7 +2274,9 @@ func _hung(y: float, ask: Dictionary, st: String) -> Dictionary:
 	for d: Dictionary in better.data.doors:
 		var at := Balcony.at(c, float(d.u))
 		for p: Build.Piece in panes.duplicate():
-			if Vector2(p.xf.origin.x - at.x, p.xf.origin.z - at.z).length() > 1.05:
+			# И окно напротив бортовой двери: борта зеркальны.
+			var side_ := at.x > float(s.stations[0].x) + 0.1 and int(p.data.side) != 0
+			if Vector2(p.xf.origin.x - at.x, absf(p.xf.origin.z) - absf(at.z) if side_ else p.xf.origin.z - at.z).length() > 1.05:
 				continue
 			panes.erase(p)
 			if int(p.data.side) != 0:
