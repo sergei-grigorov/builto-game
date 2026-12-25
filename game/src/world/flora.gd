@@ -255,7 +255,7 @@ func _plant_cell(q: Dictionary) -> void:
 		_free_cell(k)
 	var nodes := []
 	for mn: String in groups:
-		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1", "pondweed", "lily0", "lily1"])))
+		nodes.append(_multi(mn, groups[mn], G.live_mat(mn, lod < 2 and not mn.begins_with("flower")), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1", "pondweed", "lily0", "lily1"])))
 	for id: String in _stump_cells.get(k, []):
 		var s: Dictionary = stumps[id]
 		if ring > 2:
@@ -559,7 +559,7 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	mm.buffer = b
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
-	n.material_override = G.mat("multi:grass")
+	n.material_override = G.mat("leaf")
 	Shade.cast(n, false)
 	add_child(n)
 	_grass[k] = n
@@ -1344,7 +1344,7 @@ func _draw_crops() -> void:
 			groups[mn] = []
 		groups[mn].append(Transform3D(Basis(Vector3.UP, q.p.x * 13.0 + q.p.z * 7.0), q.p))
 	for mn: String in groups:
-		_crop_nodes[mn] = _multi(mn, groups[mn], G.mat("multi"), true)
+		_crop_nodes[mn] = _multi(mn, groups[mn], G.live_mat(mn, true), true)
 
 
 func save() -> Dictionary:

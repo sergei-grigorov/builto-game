@@ -420,9 +420,10 @@ const PAINTS: Dictionary = {
 	"solid": {"ground": "ground", "lumps": "lumps"},
 	"multi": {"ground": "ground", "lumps": "lumps"},
 	"built": {"ground": "ground"},
+	"leaf": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "leaf": "ink"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
@@ -456,21 +457,33 @@ static func mat(name: String) -> ShaderMaterial:
 
 
 const PLAIN_KINDS: Array[int] = [0, 12, 13, 16, 17, 18, 19, 20, 22, 23, 24, 25]  # виды, которым хватает лёгкого шейдера built
-static var _simple: Dictionary = {}  # модель -> хватает ли
+const LIVE_KINDS: Array[int] = [0, 1, 2, 3, 4, 10, 11, 14, 15, 21]  # а этим - leaf
+static var _simple: Dictionary = {}  # модель и список -> хватает ли
 
 
-## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу, штукатурку и растения - общим multi.
-static func built_mat(model: String) -> ShaderMaterial:
-	if not _simple.has(model):
+## Есть ли в модели только эти виды поверхности.
+static func _only(model: String, kinds: Array[int]) -> bool:
+	var key := [model, kinds.size()]
+	if not _simple.has(key):
 		var ok := true
 		var m := mesh(model)
 		for s in m.get_surface_count():
 			for q: Vector2 in m.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV]:
-				if int(floor(q.x + 0.5)) not in PLAIN_KINDS:
+				if int(floor(q.x + 0.5)) not in kinds:
 					ok = false
 					break
-		_simple[model] = ok
-	return mat("built" if _simple[model] else "multi:built")
+		_simple[key] = ok
+	return _simple[key]
+
+
+## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - общим multi.
+static func built_mat(model: String) -> ShaderMaterial:
+	return mat("built" if _only(model, PLAIN_KINDS) else "multi:built")
+
+
+## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.
+static func live_mat(model: String, near: bool) -> ShaderMaterial:
+	return mat("leaf" if _only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
 
 
 ## Включить или убрать контуры разом у всего.
