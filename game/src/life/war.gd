@@ -193,7 +193,7 @@ func _yield(a: Dictionary, b: Dictionary) -> void:
 	b.raided = snappedf(G.sky.time, 0.01)
 	b.lord = a.id  # данник, а не враг
 	peace(a, b, -5)
-	G.folk.elder.ties.fought.call_deferred(a, b, true)
+	G.folk.elder.ties.bought_off.call_deferred(a, b, gift)
 	if a.seen or b.seen:
 		G.say(Lang.t("%s отдаёт дань деревне %s, набега не будет") % [b.name, a.name], "ok")
 
