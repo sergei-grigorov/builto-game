@@ -47,7 +47,7 @@ static func look(q: Build.Piece) -> Dictionary:
 
 
 static func yard_long(k: Dictionary, t: Array) -> float:
-	return clampf(float(k.wide) * 2.9, 2.4, 15.0) * float(t[2])
+	return clampf(float(k.wide) * 2.9, 2.4, 24.0) * float(t[2])
 
 
 ## Всё, что можно сделать с этой мачтой, по порядку: {k - вид, name, sort, need: {вещь: сколько}, done, fn}.

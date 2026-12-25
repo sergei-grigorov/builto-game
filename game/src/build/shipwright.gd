@@ -6,19 +6,68 @@ class_name Shipwright
 ## Между палубами на судах от кеча и больше - рост с запасом: 2,35 м от настила до настила, под балками остаётся 2,1.
 ## decks - настилы снизу вверх. floor - нижний из них пол трюма (пайолы): под ним до киля лежит балласт. h - высота борта, если
 ## она не от k: k тогда только ширина.
-const PLANS: Dictionary = {
+static var PLANS: Dictionary = _plans()
+
+const OWN: Dictionary = {
 	"longboat": {"l": 9.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.6], "masts": [[0.10, 7.0, 1]]},
 	"fluyt": {"l": 22.0, "k": 8.0, "h": 4.15, "floor": true, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.92, true], [9.0, 0.0, false]], "decks": [0.55, 3.30, 5.70], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.4, 1]], "cabin": true},
-	"indiaman": {"name": "indiaman", "floor": true, "zones": [[-0.20, 8.02, true], [0.17, 6.70, false], [0.355, 8.02, true], [9.0, 6.55, false]], "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [0.75, 3.10, 5.45, 7.80], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
 	"boat": {"l": 4.4, "k": 0.95, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 2},
 	"sailboat": {"l": 5.4, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [[0.225, 4.0, 1]], "rows": 1, "bench": 3},
 	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 3},
 	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.28, "stern": 0.28, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
-	"brig": {"l": 17.0, "k": 6.2, "h": 3.65, "floor": true, "bow": 0.28, "stern": 0.56, "decks": [0.42, 2.80], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.8, 2], [-0.16, 13.8, 2]], "cabin": true},
+	"brig": {"l": 17.0, "k": 6.2, "h": 3.65, "floor": true, "zones": [[-0.205, 5.37, true], [9.0, 0.0, false]], "bow": 0.28, "stern": 1.72, "sheer": true, "decks": [0.42, 2.80, 5.15], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.8, 2], [-0.16, 13.8, 2]], "cabin": true},
 	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
 	"ketch": {"l": 13.0, "k": 5.0, "h": 3.50, "floor": true, "bow": 0.28, "stern": 0.56, "decks": [0.34, 2.68], "masts": [[0.16, 12.6, 2], [-0.24, 10.0, 1]], "cabin": true, "sprit": 4.4},
-	"galleon": {"name": "galleon", "h": 6.40, "floor": true, "zones": [[-0.36, 10.22, true], [-0.15, 7.87, true], [0.12, 0.0, false], [0.33, 7.87, true], [9.0, 6.30, false]], "beak": 0.33, "l": 24.0, "k": 11.5, "bow": 2.45, "stern": 3.4, "decks": [0.60, 2.95, 5.30, 7.65, 10.0], "round": 1, "gallery": [3, 3], "guns": 2, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.235, 18.0, 2], [0.02, 21.5, 2], [-0.30, 16.5, 2]], "cabin": true},
+	"galleon": {"name": "galleon", "h": 6.40, "floor": true, "zones": [[-0.36, 10.22, true], [-0.15, 7.87, true], [0.16, 0.0, false], [0.33, 7.87, true], [9.0, 6.30, false]], "beak": 0.33, "l": 24.0, "k": 11.5, "bow": 2.45, "stern": 3.4, "decks": [0.60, 2.95, 5.30, 7.65, 10.0], "round": 1, "gallery": [3, 3], "guns": 2, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.235, 18.0, 2], [-0.10, 21.5, 2], [-0.30, 16.5, 2]], "cabin": true},
 }
+
+
+## Большие корабли по их настоящим размерам. l - длина по батарейной палубе и b - ширина, м; tiers - портов на борт снизу вверх,
+## последний ярус стоит на открытой палубе; orlop - ниже батарей ещё жилая палуба; fc - лёгких пушек на борт в баке; poop - полуют;
+## qd - докуда вперёд идут шканцы, доля длины; gallery - [этажей кормовых окон, пролётов по бортам]; sill - порты над водой, м.
+## Мерили по известным судам: «Виктори» 57 x 15,8, «Беллона» 51 x 14,3, ост-индцы в 1400 тонн 53 x 13.
+const RATED: Dictionary = {
+	"indiaman": {"name": "indiaman", "l": 36.0, "b": 10.0, "tiers": [9, 8], "fc": 1, "qd": -0.20, "poop": true, "gallery": [2, 3], "figure": "figure_horse"},
+	"indiaman3": {"name": "indiaman", "l": 44.0, "b": 11.5, "tiers": [11, 11, 9], "fc": 1, "qd": -0.18, "poop": true, "gallery": [3, 3], "figure": "figure_horse"},
+	"indiaman4": {"name": "indiaman", "l": 50.0, "b": 13.2, "tiers": [13, 13, 11], "orlop": true, "fc": 1, "qd": -0.18, "poop": true, "gallery": [3, 3], "figure": "figure_horse"},
+	"liner1": {"name": "liner", "l": 57.0, "b": 16.0, "tiers": [15, 14, 14], "orlop": true, "fc": 1, "poop": true, "gallery": [3, 3], "figure": "figure_eagle"},
+	"liner2": {"name": "liner", "l": 54.0, "b": 15.2, "tiers": [14, 14, 14], "orlop": true, "fc": 1, "poop": true, "gallery": [3, 3], "figure": "figure_eagle"},
+	"liner74": {"name": "liner", "l": 51.0, "b": 14.3, "tiers": [14, 14], "orlop": true, "fc": 2, "poop": true, "gallery": [2, 3], "figure": "figure_eagle"},
+	"liner64": {"name": "liner", "l": 48.5, "b": 13.5, "tiers": [13, 13], "orlop": true, "fc": 1, "poop": true, "gallery": [2, 3], "figure": "figure_eagle"},
+	"liner50": {"name": "liner", "l": 44.5, "b": 12.3, "tiers": [11, 11], "orlop": true, "fc": 1, "poop": true, "gallery": [2, 3], "figure": "figure_eagle"},
+}
+const PITCH := 2.45  # от настила до настила на большом корабле: под балками в рост с запасом
+
+
+static func _plans() -> Dictionary:
+	var out := OWN.duplicate(true)
+	for id: String in RATED:
+		out[id] = rated(RATED[id])
+	return out
+
+
+## Чертёж большого корабля: высоты палуб, борт, мачты и шаг шпангоутов выходят из длины, ширины и числа ярусов.
+static func rated(p: Dictionary) -> Dictionary:
+	var l := float(p.l)
+	var tiers: Array = p.tiers
+	var decks := [0.80]
+	for i in tiers.size() + (1 if p.get("orlop", false) else 0):
+		decks.append(snappedf(float(decks[-1]) + PITCH, 0.05))
+	var main := float(decks[-1])
+	var low := float(decks[decks.size() - tiers.size()])  # нижняя батарея
+	var qd := float(p.get("qd", -0.06))
+	var roof := main + PITCH
+	decks.append(roof)
+	var zones := []
+	if p.get("poop", false):
+		decks.append(roof + PITCH)
+		zones.append([minf(-0.30, qd - 0.10), roof + PITCH + Draft.LIP, true])
+	zones.append_array([[qd, roof + Draft.LIP, true], [0.20, main + 1.25, false], [0.365, roof + Draft.LIP, true], [9.0, main + 1.10, false]])
+	var most := float(tiers.max())
+	var tall := main + l * 0.80  # грот от киля до клотика
+	return {"name": p.get("name", "liner"), "l": l, "k": (float(p.b) * 0.5 - 0.55) / 0.32, "h": main + 0.61, "gap": snappedf(clampf(0.84 * l / (most * 2.0), 1.2, 1.7), 0.01), "floor": true, "zones": zones, "beak": 0.365, "hull": int(p.get("hull", 1)), "bow": 2.2, "stern": 4.2,
+		"decks": decks, "round": 1, "gallery": p.gallery, "guns": tiers.size(), "tiers": tiers, "fc": int(p.get("fc", 0)), "draw": snappedf(low + 0.37 - float(p.get("sill", 1.3)), 0.05), "sprit": snappedf(l * 0.29, 0.5), "figure": p.get("figure", "figure_eagle"),
+		"masts": [[0.29, snappedf(tall * 0.90, 0.5), 2], [0.03, snappedf(tall, 0.5), 2], [-0.27, snappedf(tall * 0.76, 0.5), 2]], "cabin": true}
 
 
 static var drafts: Dictionary = {}  # чертежи сверх готовых: предельные размеры проверяются прогонами
@@ -29,8 +78,50 @@ static func tall(c: Dictionary) -> float:
 	return float(c.h) if c.has("h") else 0.44 + 0.20 * float(c.k) if int(c.get("hull", 0)) == 4 else Yard.rib_tall(c.k)
 
 
+static var _kept: Dictionary = {}  # готовые чертежи: большое судно считается секунды, а копия - мгновение
+static var _lock := Mutex.new()
+
+
 ## Детали судна в осях киля, вперёд - x. stage: 0 - киль и шпангоуты, 1 - обшивка, 2 - палубы, 3 - всё с парусами.
 static func parts(name: String, stage := 3) -> Array:
+	var c: Dictionary = PLANS[name] if PLANS.has(name) else drafts[name]
+	var key := "%s/%d/%d" % [name, stage, c.hash()]
+	_lock.lock()
+	var had: Array = _kept.get(key, [])
+	_lock.unlock()
+	if had.is_empty():
+		had = _draw(name, stage)
+		_lock.lock()
+		if _kept.size() > 24:
+			_kept.clear()
+		_kept[key] = had
+		_lock.unlock()
+	# Свои номера у каждого судна: по ним канаты находят мачты, а доски киль.
+	var rid := {}
+	for p: Build.Piece in had:
+		if p.data.has("rid"):
+			rid[int(p.data.rid)] = Rig.fresh()
+	var out := []
+	for p: Build.Piece in had:
+		var d: Dictionary = p.data.duplicate(true)
+		for k: String in ["rid", "keel", "mast", "of"]:
+			if d.has(k) and rid.has(int(d[k])):
+				d[k] = rid[int(d[k])]
+		if p.item == "line":
+			for k: String in ["a", "b"]:
+				d[k][0] = rid.get(int(d[k][0]), d[k][0])
+		out.append(_piece(p.item, p.xf, p.size, d))
+	return out
+
+
+## Готовить большие чертежи загодя, в рабочем потоке.
+static func warm() -> void:
+	for k: String in ["ketch", "brig", "fluyt", "galleon", "indiaman"]:
+		if PLANS.has(k):
+			parts(k, 3)
+
+
+static func _draw(name: String, stage: int) -> Array:
 	var c: Dictionary = PLANS[name] if PLANS.has(name) else drafts[name]
 	var out := []
 	var w := Yard.rib_half(c.k)
@@ -39,6 +130,8 @@ static func parts(name: String, stage := 3) -> Array:
 	var s := Yard.Ship.new()
 	s.rid = Rig.fresh()
 	s.keel = _piece("keel", Transform3D.IDENTITY, Vector3(L, Shaped.KEEL.x, Shaped.KEEL.y), {"form": "keel", "v": 4, "hull": int(c.get("hull", 0)), "rid": s.rid, "w": w, "h": h, "n": clampi(roundi(Shaped.arc(w, h, Yard.lines(L, w, h, int(c.get("hull", 0))).mid) / Yard.BELT), 3, 400)})
+	if c.has("draw"):
+		s.keel.data.draw = c.draw
 	s.keel.data.rise = snappedf(float(Yard.design(s, L * 0.5, w, h).h), 0.01)
 	s.keel.data.prow = snappedf(float(s.keel.data.rise) + (0.35 if c.has("beak") else float(c.bow)), 0.01)
 	s.keel.data.bow = int(c.get("round", 0))
@@ -55,7 +148,7 @@ static func parts(name: String, stage := 3) -> Array:
 			# Борт идёт ровной линией, ют и бак выше на один прямой уступ, на них перила.
 			for z: Array in c.zones:
 				if x < L * float(z[0]):
-					top = float(z[1]) if float(z[1]) > 0.0 else top
+					top = float(z[1]) if float(z[1]) > 0.0 else top + (float(c.bow) if c.has("sheer") and x > L * 0.27 else 0.0)
 					break
 		elif c.has("beak") and x > L * float(c.beak):
 			top += 0.1  # перед баком борт низкий: там площадка к бушприту
@@ -79,7 +172,7 @@ static func parts(name: String, stage := 3) -> Array:
 			if absf(Shaped.spot(s.stations[mid], j + 1, s.rows()).y - Shaped.KEEL.x * 0.5 - y) < absf(Shaped.spot(s.stations[mid], best + 1, s.rows()).y - Shaped.KEEL.x * 0.5 - y):
 				best = j
 		belts.append(best)
-	for g in int(c.get("guns", 0)):
+	for g in 0 if c.has("tiers") else int(c.get("guns", 0)):
 		for i in range(1 + g, s.stations.size() - 3, 2):
 			var x := (float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5
 			var at := Yard._bend(s, i, 0.5, func(st: Dictionary) -> Vector3: return Shaped.spot(st, belts[g] + 1, s.rows()))
@@ -90,6 +183,18 @@ static func parts(name: String, stage := 3) -> Array:
 					var p := _piece("plank", q.xf, q.size, q.data)
 					s.skins.append(p)
 					out.append(p)
+	var house := Draft.upon(s, _order(c))
+	var rooms := Draft.rooms(house.o, L, true)
+	if c.has("tiers"):
+		house._ports()
+		_sync(out, {}, s.skins)
+		belts.clear()
+		for p in s.skins:
+			if not belts.has(int(p.data.row)) and absf(p.xf.origin.x) < L * 0.2:
+				belts.append(int(p.data.row))
+		belts.sort()
+	if not rooms.is_empty():
+		house._panes()
 	# Пояса кладём по пролётам: перебирать все доски судна ради одной слишком долго.
 	var all: Array[Build.Piece] = s.skins
 	for i in s.stations.size() - 1:
@@ -107,15 +212,19 @@ static func parts(name: String, stage := 3) -> Array:
 					_add(out, s, Yard.skin_at(s, i, side, j, x), here)
 			for k in range(guns, here.size()):
 				all.append(here[k])
-	s.skins = []
+	var back: Array[Build.Piece] = []
+	back.append_array(all.filter(func(p: Build.Piece) -> bool: return int(p.data.side) == 0))
+	s.skins = back.duplicate()
 	if Yard.transom(s):
+		house._back_rows()
 		for j in 90:
 			var q := Yard._plan_transom(s, Vector3(0, j * 0.2, 0))
 			if q.bad != "":
 				break
 			_add(out, s, q, s.skins)
-	all.append_array(s.skins)
+	all.append_array(s.skins.filter(func(p: Build.Piece) -> bool: return not p in back))
 	s.skins = all
+	_sync(out, {}, s.skins)
 	for e: float in [-1.0, 1.0]:
 		_fit(out, s, Yard.cap(s, e))
 		if L > 16.0:
@@ -127,31 +236,25 @@ static func parts(name: String, stage := 3) -> Array:
 		return out
 	var m := Yard.strips(s)
 	var decks: Array = c.decks
-	var wells := {}  # палуба -> [x0, x1, z0, z1] её проёма
 	var shaft := _shaft(s, c)  # грузовой колодец: сквозь все палубы до пола трюма
-	var at_x := _well_xs(s, c, shaft)
+	var pits := _pits(s, c, rooms, shaft)  # палуба -> её проёмы
 	for di in decks.size():
 		var y := float(decks[di])
 		var floor_: Array[Build.Piece] = s.decks
+		var holes: Array = pits.get(di, [])
 		for i in s.stations.size() - 1:
 			var here: Array[Build.Piece] = []
 			s.decks = here
 			var x := (float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5
+			var near := holes.filter(func(q: Dictionary) -> bool: return float(q.x1) > float(s.stations[i].x) and float(q.x0) < float(s.stations[i + 1].x))
 			for j in m:
-				# Люки: на каждой палубе свой, со смещением.
-				if di == 0 and c.has("floor"):
-					# В полу трюма только лючок к балласту и воде, под решёткой.
-					if s.stations[i].has("p") and i == Yard._segment(s, L * SUMP) and j == m / 2:
-						continue
-				elif L > 9.0 and absf(x - float(at_x[di])) < 0.8 and absi(j * 2 - m + 1) <= 1 + m % 2:
-					var e: Vector2 = Hatch.edge(s, i, j, m, y).call(x)
-					var hole: Array = wells.get(di, [INF, -INF, INF, -INF])
-					wells[di] = [minf(hole[0], float(s.stations[i].x)), maxf(hole[1], float(s.stations[i + 1].x)), minf(hole[2], e.x), maxf(hole[3], e.y)]
+				# В полу трюма только лючок к балласту и воде, под решёткой.
+				if di == 0 and c.has("floor") and s.stations[i].has("p") and i == Yard._segment(s, L * SUMP) and j == m / 2:
 					continue
 				var r := Yard.deck_at(s, i, y, j, m, x)
-				if di > 0 and not shaft.is_empty() and r.has("data") and str(r.get("bad", "")) == "":
+				if not near.is_empty() and r.has("data") and str(r.get("bad", "")) == "":
 					var span: Array = r.data.at
-					var left := Hatch.around([shaft], span[0], span[1], Hatch.edge(s, i, j, m, y))
+					var left := Hatch.around(near, span[0], span[1], Hatch.edge(s, i, j, m, y))
 					if left.size() != 1 or left[0][0] != span[0] or left[0][1] != span[1] or left[0][2] != -INF or left[0][3] != INF:
 						for q: Array in left:
 							_add(out, s, Hatch.board(s, i, j, m, y, q), here)
@@ -159,20 +262,18 @@ static func parts(name: String, stage := 3) -> Array:
 				_add(out, s, r, here)
 			floor_.append_array(here)
 		s.decks = floor_
-	if not shaft.is_empty():
-		var top := _top_deck(s, c, (float(shaft.x0) + float(shaft.x1)) * 0.5)
-		for di in range(1, top + 1):
-			_fit(out, s, Hatch.coaming(s, shaft, float(decks[di])))
-		var net := Hatch.grating(s, shaft, float(decks[top]))
-		out.append(_piece("hatchnet", net.xf, net.size, net.data))
-	if c.has("floor"):
-		# По лестнице в каждом проёме, у его борта: посередине остаётся место грузу.
-		for di: int in wells:
-			var hole: Array = wells[di]
-			var q := {"x0": float(hole[1]) - 0.95, "x1": float(hole[1]) - 0.10, "z0": float(hole[2]), "z1": float(hole[2]) + 0.70, "e": 1.0, "way": "ladder"}
-			if s.decks.any(func(p: Build.Piece) -> bool: return absf(float(p.data.y) - float(decks[di])) < 0.1 and float(p.data.at[1]) > float(hole[0]) - 0.3 and float(p.data.at[0]) < float(hole[1]) + 0.3):
-				var l := Hatch.ladder(s, q, float(decks[di]), float(decks[di - 1]))
+	# Вокруг каждого проёма комингс: у людского с крышкой, поручнем и лестницей, на грузовом сверху решётка.
+	for di: int in pits:
+		var y := float(decks[di])
+		for q: Dictionary in pits[di]:
+			_fit(out, s, Hatch.coaming(s, q, y))
+			if q.crew:
+				var l := Hatch.ladder(s, q, y, float(decks[di - 1]) if di > 0 else 0.12)
 				out.append(_piece("ladder", l.xf, l.size, l.data))
+			elif di == _main(c, rooms):
+				var net := Hatch.grating(s, q, y)
+				out.append(_piece("hatchnet", net.xf, net.size, net.data))
+	if c.has("floor"):
 		for q: Dictionary in stones(s, float(decks[0])):
 			out.append(_piece("stone", q.xf, q.size, q.data))
 		var net := sump(s, float(decks[0]))
@@ -180,7 +281,7 @@ static func parts(name: String, stage := 3) -> Array:
 			out.append(_piece("hatchnet", net.xf, net.size, net.data))
 	for p in s.skins:
 		# У каждого открытого люка своя пушка на катках. Где палуба не на той высоте, люк просто закрыт.
-		if p.data.form == "port":
+		if p.data.form == "port" and not p.data.has("pane"):
 			var g := Yard.gun_at(s, p)
 			p.data.open = not g.is_empty()
 			if not g.is_empty():
@@ -188,8 +289,19 @@ static func parts(name: String, stage := 3) -> Array:
 				out.append(_piece("cannon", g.xf, g.size, g.data))
 	if Yard.beak(s) >= 0:
 		_beak(out, s, c)
-	if c.get("cabin", false):
+	if not rooms.is_empty():
+		_house(out, s, c, house, rooms)
+	elif c.get("cabin", false):
 		_bulkheads(out, s, c)
+	for p: Build.Piece in out.duplicate():
+		if p.data.get("form", "") == "cap" and p.data.has("row"):
+			var cut := house.crop_wale(p)
+			if not cut.is_empty():
+				out.erase(p)
+				s.other.erase(p)
+				for q: Build.Piece in cut:
+					s.other.append(q)
+					out.append(q)
 	if stage < 3:
 		return out
 	var top_deck := func(x: float) -> float:
@@ -252,10 +364,11 @@ static func parts(name: String, stage := 3) -> Array:
 					net.data.mast = p.data.rid
 					net.data.n = net.cost
 					out.append(_piece("rope", net.xf, net.size, net.data))
-	if c.has("gallery"):
-		_galleries(out, s, c)
 	if c.has("zones"):
+		var was := out.size()
 		_rails(out, s, c)
+		for p: Build.Piece in out.slice(was):
+			house._gate(p)
 	if L > 16.0:
 		for p in s.masts:
 			var dk: float = top_deck.call(float(p.data.x))
@@ -414,56 +527,159 @@ static func _beak(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 			_add(out, s, r, s.decks)
 
 
-## Кормовые галереи в несколько ярусов и перила по юту.
-static func _galleries(out: Array, s: Yard.Ship, c: Dictionary) -> void:
-	var st := s.stations[0]
-	var top := float(st.top[0])
-	var levels := []
-	for y: float in c.decks:
-		if y > float(st.h) * 0.5 and y < top - 0.7:
-			levels.append(y)
-	if levels.is_empty():
-		levels.append(top - 1.05)
-	levels = levels.slice(-int(c.gallery[0]))
-	for i in levels.size():
-		var y := float(levels[i])
-		var p := Balcony.path(s, y)
-		var m: PackedFloat32Array = p.marks
-		# Пролёты: транец целиком и по одному-два с бортов.
-		var a := m.size() - 1
-		var b := 0
-		var x := float(st.x)
-		for k in m.size():
-			if Balcony.at(p, m[k]).x < x + 0.1:
-				a = mini(a, k)
-				b = maxi(b, k)
-		var more := 1 if i < levels.size() - 1 else maxi(1, int(c.gallery[1]) - 1)
-		a = maxi(0, a - more)
-		b = mini(m.size() - 1, b + more)
-		var o := {"y": y, "a": m[a], "b": m[b], "dep": 0.95 - 0.12 * i, "shape": 0, "style": [1, 3, 1][i % 3]}
-		if i + 1 < levels.size():
-			o.tall = float(levels[i + 1]) - y - 0.1
-			if float(c.l) > 20.0:
-				o.walls = [[m[a] - 0.1, m[b] + 0.1, "win"]]
-				_cabin(out, s, y, float(o.tall), i == levels.size() - 2)
-		_fit(out, s, Balcony.build(s, p, o))
-	# Перила поперёк, где кончается приподнятая палуба, и по верху борта юта.
-	var last := -1.0
-	for i in 0 if c.has("zones") else s.stations.size() - 1:
-		var hi := 0.0
-		for p in s.decks:
-			if absf(float(p.data.at[0]) - float(s.stations[i].x)) < 0.1:
-				hi = maxf(hi, float(p.data.y))
-		if last > 0.0 and hi < last - 0.8 and float(s.stations[i].x) < 0.0:
-			var q := Balcony.cross(s, float(s.stations[i].x), last, 0.0)
-			if q.has("data"):
-				q.data.gap = 0
-				_fit(out, s, q)
-		last = hi
+## Заказ на надстройки готового судна: те же, что строит верфь игрока, размеры - по чертежу.
+static func _order(c: Dictionary) -> Dictionary:
+	var h := tall(c)
+	var L := float(c.l)
+	var o := {"v": 1, "model": "", "l": L, "w": Yard.rib_half(c.k), "h": h, "hull": int(c.get("hull", 0)), "gap": 1, "skin": 0, "rail": 0, "hatch": "stairs", "hatches": {}, "aft": [], "fore": [], "gal": {}, "towers": [], "none": [], "ports": [], "off": {}, "on": {"aft": true, "fore": true, "gallery": true}, "clad": {"low": "plank", "side": "plank", "fore": "plank", "aft": "plank", "inner": "plank", "deck": "plank"}, "poop": {"helm": "top", "rail": true, "lamps": 3, "stairs": 2}, "nose": float(c.get("beak", 0.335)), "floor": float(c.decks[0]) if c.has("floor") else 0.0, "masts": c.masts}
+	o.decks = (c.decks as Array).slice(1 if c.has("floor") else 0).filter(func(y: float) -> bool: return y < h)
+	var was := -0.5
+	for z: Array in c.get("zones", []):
+		var st := "aft" if float(z[0]) < 0.0 else "fore"
+		if z[2]:
+			var q := {"up": float(z[1]) - h, "len": float(z[0]) + 0.5 if st == "aft" else float(o.nose) - was, "beak": c.has("beak")}
+			q.merge(Draft.room_of(st))
+			if st == "aft":
+				q.merge({"side": 3 if L < 20.0 else 4, "doors": 4}, true)
+				(o.aft as Array).push_front(q)
+			else:
+				(o.fore as Array).append(q)
+		was = float(z[0])
+	if c.has("tiers"):
+		o.on.ports = true
+		o.draw = c.draw
+		o.ports = (o.decks as Array).map(func(_y: float) -> int: return 0).slice((c.tiers as Array).size()) + (c.tiers as Array)
+		if not (o.fore as Array).is_empty():
+			o.fore[0].ports = int(c.fc)
+	for st: String in ["aft", "fore"]:
+		if (o[st] as Array).is_empty() or (o.decks as Array).is_empty():
+			(o.on as Dictionary).erase(st)
+	if c.has("gallery") and (o.on as Dictionary).has("aft"):
+		# Открытый балкон у верхней каюты, под ним застеклённые галереи.
+		var fs := Draft.stern_floors(o, L, true).slice(-int(c.gallery[0]))
+		for i in fs.size():
+			o.gal[fs[i][0]] = Draft.gallery("open" if i == fs.size() - 1 else "shut", int(c.gallery[1]) if i == fs.size() - 1 else 1)
+	return o
 
 
-## Каюта капитана: транец у застеклённой галереи прорублен во всю середину, внутри стол с картой, кровать, сундук и фонари.
-static func _cabin(out: Array, s: Yard.Ship, y: float, tall: float, best: bool) -> void:
+## Главная палуба - та, что под открытым небом: номер в чертеже.
+static func _main(c: Dictionary, _rooms: Array) -> int:
+	var h := tall(c)
+	var at := 0
+	for i in (c.decks as Array).size():
+		if float(c.decks[i]) < h:
+			at = i
+	return at
+
+
+## Проёмы палуб: грузовой колодец и по людскому трапу на каждой, мимо мачт, стен надстроек с их дверьми и лестницами и друг друга.
+static func _pits(s: Yard.Ship, c: Dictionary, rooms: Array, shaft: Dictionary) -> Dictionary:
+	var L := float(c.l)
+	var out := {}
+	if L < 8.5 or c.has("rows") or c.has("open"):
+		return out
+	var main := _main(c, rooms)
+	var first := 1 if c.has("floor") else 0
+	var masts: Array = (c.masts as Array).map(func(q: Array) -> float: return float(q[0]) * L)
+	var want := _well_xs(s, c, shaft)
+	for di in range(first, main + 1):
+		var y := float(c.decks[di])
+		var low := float(c.decks[di - 1]) if di > 0 else 0.12
+		var a := -L * 0.5 + (2.6 if di == main else 1.2)
+		var b := Yard.nose(s) - 1.0
+		if di == main:
+			for q: Dictionary in rooms:
+				if int(q.k) == 0 and q.st == "aft":
+					a = maxf(a, float(q.b) + 1.45)
+				elif int(q.k) == 0:
+					b = minf(b, float(q.a) - 1.25)
+		var list: Array = [] if shaft.is_empty() else [shaft]
+		var wide := minf(Shaped.breadth(s.stations[Yard._segment(s, a)], y), Shaped.breadth(s.stations[Yard._segment(s, b)], y))
+		# На большом судне у грузового люка по трапу и к носу, и к корме.
+		var goals := [float(want[di])]
+		if di == main and L >= 20.0 and not shaft.is_empty():
+			goals = [float(shaft.x1) + 1.0, float(shaft.x0) - 1.0]
+		for goal: float in goals:
+			var spots := []
+			var x := a
+			while x < b:
+				spots.append(x)
+				x += 0.1
+			spots.sort_custom(func(p: float, q: float) -> bool: return absf(p - goal) < absf(q - goal))
+			var got := {}
+			for long: float in [Hatch.STAIRS, Hatch.CREW] if y - low > 1.5 else [Hatch.CREW]:
+				for z: float in [0.0, 1.45, -1.45] if wide > 3.4 else [0.0]:
+					for u: float in spots:
+						var half := long * 0.5
+						if not got.is_empty() or u - half < a or u + half > b or absf(u - goal) > L * 0.3 or absf(z) < 0.9 and masts.any(func(m: float) -> bool: return m > u - half - 0.5 and m < u + half + 0.5):
+							continue
+						var q := {"x0": u - half, "x1": u + half, "z0": z - Hatch.CREW * 0.5, "z1": z + Hatch.CREW * 0.5, "crew": true, "way": "stairs" if long > 1.0 else "ladder", "e": 1.0}
+						if Shaped.breadth(s.stations[Yard._segment(s, u)], y) < Hatch.CREW * 0.5 + 0.35 or list.any(func(k: Dictionary) -> bool: return Hatch.meets(q, k, 0.18)) or (out.get(di - 1, []) as Array).any(func(k: Dictionary) -> bool: return Hatch.meets(q, k, 0.18)):
+							continue
+						got = q
+			if not got.is_empty():
+				list.append(got)
+		out[di] = list
+	return out
+
+
+## Список деталей чертежа вслед за расчётом: чего в списках судна больше нет, убрать, что появилось - добавить.
+static func _sync(out: Array, had: Dictionary, now: Array) -> void:
+	var here := {}
+	for p: Build.Piece in now:
+		here[p] = true
+	for i in range(out.size() - 1, -1, -1):
+		if had.has(out[i]) and not here.has(out[i]):
+			out.remove_at(i)
+	var known := {}
+	for p: Build.Piece in out:
+		known[p] = true
+	for p: Build.Piece in now:
+		if not known.has(p):
+			out.append(p)
+
+
+## Надстройки: передние стены с дверьми, лестницы на крыши, балконы с дверью из каюты и обстановка. Считает Draft, как и для заказа.
+static func _house(out: Array, s: Yard.Ship, c: Dictionary, d: Draft, rooms: Array) -> void:
+	var all := func() -> Array: return s.skins + s.decks + s.bulks + s.other
+	var had := {}
+	for p: Build.Piece in all.call():
+		had[p] = true
+	# Мачты поставят позже, а двери и мебель их уже обходят.
+	var masts := s.masts
+	var soon: Array[Build.Piece] = []
+	for q: Array in c.masts:
+		soon.append(_piece("mast", Transform3D(Basis.IDENTITY, Vector3(float(q[0]) * s.len() + 0.2, 0, 0)), Vector3(1, 0.4, 0.4), {}))
+	s.masts = soon
+	for q: Dictionary in rooms:
+		d._face(q)
+	d._galleries()
+	d.cut_doors()
+	var first := true
+	for q: Dictionary in rooms:
+		if q.st != "aft":
+			continue
+		for e: Array in d.furniture(q, d._edge(q), first):
+			out.append(_piece(e[0], e[1], e[2], {"cabin": true}))
+			if first and e[0] == "table":
+				# На столе карта и свеча, над ним лампа.
+				var t: Transform3D = e[1]
+				var up := Vector3(0, float((e[2] as Vector3).y) * 0.5, 0)
+				var candle: Vector3 = Items.get_def("candlestick").part.size
+				out.append(_piece("plank", t * Transform3D(Basis.IDENTITY, up), Vector3(1.0, 0.3, 0.6), {"form": "chart", "keel": s.rid}))
+				out.append(_piece("candlestick", t * Transform3D(Basis.IDENTITY, up + Vector3(float((e[2] as Vector3).x) * 0.38, candle.y * 0.5, 0)), candle, {"cabin": true}))
+				var lamp := Lamps.seat("lamp_cabin", "hang", Vector3(t.origin.x, Shaped.KEEL.x * 0.5 + float(q.roof) - 0.10, t.origin.z), Vector3.LEFT, 0.12)
+				(lamp[3] as Dictionary).merge({"on": false, "watch": true, "firm": true, "inner": true})
+				out.append(_piece(lamp[0], lamp[1], lamp[2], lamp[3]))
+		first = false
+	s.masts = masts
+	out.append_array(d.more)
+	d.more.clear()
+	_sync(out, had, all.call())
+
+
+## Проём за застеклённой галереей: транец прорублен во всю середину, по краям косяки, снизу порог.
+static func _cabin(out: Array, s: Yard.Ship, y: float, tall: float) -> void:
 	var st := s.stations[0]
 	var o := Shaped.KEEL.x * 0.5 + y
 	var w := minf(Shaped.breadth(st, y + tall * 0.5) - 0.7, 1.75)
@@ -497,31 +713,6 @@ static func _cabin(out: Array, s: Yard.Ship, y: float, tall: float, best: bool) 
 	out.append(_piece("plank", Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3((back.call(tall - 0.22) as float) + 0.02, o + tall - 0.24, 0)), Vector3(w * 2.0 + 0.32, 0.16, 0.18), {"nail": true, "paint": "d99a35"}))
 	# Порог закрывает щель между палубой и полом галереи.
 	out.append(_piece("plank", Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3((back.call(0.0) as float) + 0.06, o - 0.025, 0)), Vector3(w * 2.0 + 0.10, 0.06, 0.52), {"nail": true, "paint": "c98a4b"}))
-	if not best:
-		return
-	var at := (back.call(0.0) as float) + 0.20
-	var half := Shaped.breadth(st, y) - 0.25
-	var put := func(item: String, x: float, h: float, z: float, turn: float) -> void:
-		var data := {}
-		var size: Vector3 = Items.get_def(item).part.size
-		data.cabin = true
-		out.append(_piece(item, Transform3D(Basis(Vector3.UP, turn), Vector3(at + x, o + h + size.y * 0.5, z)), size, data))
-	put.call("rug", 2.0, 0.005, 0.0, PI * 0.5)
-	put.call("table", 2.0, 0.0, 0.0, PI * 0.5)
-	put.call("chair", 1.15, 0.0, 0.0, PI * 0.5)
-	put.call("bed", 2.3, 0.0, 0.62 - half, PI * 0.5)
-	put.call("chest", 1.2, 0.0, half - 0.45, PI)
-	put.call("barrel", 3.3, 0.0, half - 0.45, 0.0)
-	put.call("candlestick", 2.0, 0.76, 0.46, 0.4)
-	out.append(_piece("plank", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(at + 2.0, o + 0.76, 0)), Vector3(1.0, 0.3, 0.6), {"form": "chart", "keel": s.rid}))
-	# Над столом - лампа в кольце, что не кренится с судном, на косяках окна - свечи.
-	var lights := [Lamps.seat("lamp_cabin", "hang", Vector3(at + 2.0, o + tall, 0), Vector3.LEFT, 0.12)]
-	for e: float in [-1.0, 1.0]:
-		lights.append(Lamps.seat("sconce", "wall", Vector3((back.call(1.35) as float) + 0.10, o + 1.35, w * e), Vector3.RIGHT))
-	for q: Array in lights:
-		(q[3] as Dictionary).merge({"on": false, "watch": true, "firm": true, "inner": true})
-		out.append(_piece(q[0], q[1], q[2], q[3]))
-
 
 ## Перила по верху юта и бака: с бортов, поперёк уступа и по дуге передней стены.
 static func _rails(out: Array, s: Yard.Ship, c: Dictionary) -> void:
@@ -675,9 +866,10 @@ static func _spanker(out: Array, s: Yard.Ship, p: Build.Piece, deck: Callable) -
 	var h := maxf(1.2, (top - by - 0.4) * 0.60)
 	var boom := _piece("boom", Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - p.size.y * 0.5 - 0.05 - l * 0.5, by, 0)), Vector3(l, 0.13, 0.13), {"mast": p.data.rid, "rid": Rig.fresh(), "up": 1.0, "sheet": 0.4, "sail": {"h": snappedf(h, 0.01), "n": maxi(2, ceili(l * h * 0.8 * Rigging.SAIL_K)), "gaff": true}})
 	out.append(boom)
+	var under: float = deck.call(x - l * 0.6)  # гик ходит над крышей юта: туда и шкот
 	for d in s.decks:
-		if absf(d.xf.origin.x - (x - l * 0.6)) < 1.0 and absf(d.xf.origin.z) < 1.0 and absf(float(d.data.y) + Shaped.KEEL.x * 0.5 - dk) < 0.3:
-			var e := d.xf.affine_inverse() * Vector3(d.xf.origin.x, dk + 0.03, 0.0)
+		if absf(d.xf.origin.x - (x - l * 0.6)) < 1.0 and absf(d.xf.origin.z) < 1.0 and absf(float(d.data.y) + Shaped.KEEL.x * 0.5 - under) < 0.3:
+			var e := d.xf.affine_inverse() * Vector3(d.xf.origin.x, under + 0.03, 0.0)
 			var pa := boom.xf * Vector3(l * 0.44, 0, 0)
 			if not d.data.has("rid"):
 				d.data.rid = Rig.fresh()
@@ -689,7 +881,8 @@ static func _spanker(out: Array, s: Yard.Ship, p: Build.Piece, deck: Callable) -
 ## фальшборт изнутри. Галеон - как корабль-образец в наборе мягкой графики.
 const DRESS: Dictionary = {
 	"galleon": {"low": "7c5136", "side": "a9693a", "guns": ["d99a35", "4f8f8a"], "gap": "a9693a", "up": "c98a4b", "poop": "4f8f8a", "edge": "f1e3c6", "belt": "6a4630", "lid": "c94f3a", "in": "bb5a40"},
-	"indiaman": {"low": "7c5136", "side": "a9693a", "guns": ["d99a35", "d99a35"], "gap": "35566e", "up": "c98a4b", "poop": "35566e", "edge": "f1e3c6", "belt": "4a3328", "lid": "c94f3a", "in": "bb5a40"},
+	"indiaman": {"low": "7c5136", "side": "a9693a", "guns": ["d99a35", "d99a35", "d99a35", "d99a35"], "gap": "35566e", "up": "c98a4b", "poop": "35566e", "edge": "f1e3c6", "belt": "4a3328", "lid": "c94f3a", "in": "bb5a40"},
+	"liner": {"low": "6e4e38", "side": "2b292b", "guns": ["e6b84a", "e6b84a", "e6b84a", "e6b84a"], "gap": "2b292b", "up": "2b292b", "poop": "2b292b", "edge": "2b292b", "belt": "2b292b", "lid": "2b292b", "in": "bb5a40"},
 	"": {"low": "7c5136", "side": "a9693a", "guns": [], "gap": "4f8f8a", "up": "c98a4b", "poop": "c98a4b", "edge": "f1e3c6", "belt": "6a4630", "lid": "c94f3a", "in": "bb5a40"},
 }
 
@@ -758,7 +951,7 @@ static func _colors(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 					# Изнутри: у фальшборта красный, в трюме и каютах тёплое дерево.
 					p.data.lining = set["in"] if row >= side_top - 4 and not back and not _roofed(s, c, p.xf.origin.x) else "c98a4b"
 			"port":
-				p.data.paints = {"lid": set.lid, "frame": set.belt}
+				p.data.paints = {"frame": set.edge} if p.data.has("pane") else {"lid": set.lid, "frame": set.belt}
 			"cap":
 				if p.data.has("row") and not p.data.has("crest"):
 					p.data.paint = set.belt
@@ -795,12 +988,14 @@ static func _bulkheads(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 			if y > low and y < high:
 				high = y
 				break
+		if high - low < 1.7:
+			continue  # борт поднят на пояс-другой: заборчик поперёк палубы там ни к чему
 		var x := float(st.x) + (0.12 if ta > tb else -0.12)
 		var half := Shaped.breadth(st, (low + high) * 0.5) - 0.12
 		var n := maxi(2, ceili(half * 2.0 / 0.3))
 		for k in n:
 			var z := lerpf(-half, half, (k + 0.5) / n)
-			if absf(z) < 0.42 and high - low > 1.7:
+			if absf(z) < 0.42:
 				continue
 			out.append(_piece("plank", Transform3D(Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD), Vector3(x + 0.012 * (k % 2), Shaped.KEEL.x * 0.5 + (low + high) * 0.5, z)), Vector3(high - low - 0.03, 0.05, half * 2.0 / n + 0.02), {"nail": true}))  # внахлёст, чтобы не светило в щели
 
@@ -841,7 +1036,7 @@ static func _mast(out: Array, s: Yard.Ship, x: float, l: float, yards: int, deck
 	var t := Rigging.tiers(free)
 	for i in t.size():
 		var q: Array = t[i]
-		var yl := clampf(beam * 2.9, 2.4, 15.0) * float(q[2])
+		var yl := clampf(beam * 2.9, 2.4, 24.0) * float(q[2])
 		var yard := _piece("yard", Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(x + th * 0.5 + 0.09, dk + float(q[0]), 0)), Vector3(yl, 0.12 + yl * 0.008, 0.12 + yl * 0.008), {"mast": mast.data.rid, "rid": Rig.fresh(), "up": 1.0, "lift": 0.0, "tier": i, "sail": {"h": snappedf(float(q[1]), 0.01), "n": maxi(1, ceili(yl * float(q[1]) * Rigging.SAIL_K))}})
 		out.append(yard)
 		if deck_piece:

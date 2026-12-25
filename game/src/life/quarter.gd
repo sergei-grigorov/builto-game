@@ -531,8 +531,32 @@ static func model(key: String) -> Array:
 	return _mesh[key]
 
 
-## [подробная, простая, окна]. Развалины и стройки: огней в окнах нет, издалека - те же детали коробками.
+## Силуэт модели для снимка теней: одни точки, сросшиеся, со ступенями. Кладка и рамы в тени не видны, а граней у них больше половины.
+static func _husk(m: Mesh) -> ArrayMesh:
+	var v := m.get_faces()
+	if v.is_empty():
+		return ArrayMesh.new()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.generate_normals()
+	st.index()
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+	im.generate_lods(60.0, -1.0, [])
+	return im.get_mesh()
+
+
+## [подробная, простая, окна, дальняя, тень]. Развалины и стройки: огней в окнах нет, издалека - те же детали коробками.
 static func _make(key: String, list: Array) -> Array:
+	var out := _sides(key, list)
+	out.append(_husk(out[1]) if Ruins.stage(key) != 0 else model(Ruins.plain(key))[4])
+	return out
+
+
+static func _sides(key: String, list: Array) -> Array:
 	var n := Ruins.stage(key)
 	if n == 0:
 		return [model(Ruins.plain(key))[0], model(Ruins.plain(key))[1], _nothing(), model(Ruins.plain(key))[3]]
@@ -1321,7 +1345,7 @@ func _draw(t: Town, me: Vector3) -> void:
 					one.queue_free()
 				t.fine[i] = _still(t, model(l[4])[0], f * SNUG)
 			if G.flat(me).distance_to(Vector2(l[0], l[2])) < Shade.REACH + 15.0:  # дальше тени уже нет
-				put.call("~" + l[4] + "#1", f)
+				put.call("~" + l[4] + "#4", f)
 		else:
 			# По четвертям вокруг игрока: дома за спиной лежат отдельной кучей и не рисуются.
 			var side := (1 if float(l[0]) > me.x else 0) + (2 if float(l[2]) > me.z else 0)
