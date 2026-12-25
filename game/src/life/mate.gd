@@ -86,9 +86,6 @@ func label(q: Person) -> String:
 		t += Lang.t(", недоволен")
 	if m.get("away", false):
 		t = Lang.t("идёт в деревню рассказать, что видел")
-	var far := s.trips.trip(m) if m.has("haul_away") else {}
-	if not far.is_empty():
-		t = Lang.t("несёт брёвна из дальнего леса") if far.stage == "back" else Lang.t("идёт в дальний лес") if far.stage == "out" else Lang.t("рубит дальний лес")
 	if m.get("weak", false):
 		t += Lang.t(", голоден")
 	elif str(m.get("lack", "")) != "":
@@ -114,6 +111,7 @@ func options(a: Acts, q: Person) -> bool:
 			else:
 				G.say(Lang.t("Не хватает монет: нужно %d") % 15, "bad")))
 	a.list.append(Acts.act(Lang.t("Поручить"), "@talk", "", 0.0, func() -> void: G.hud.open("squad", q)))
+	s.halt.options(a)
 	s.breaker.options(a)
 	s.court.options(a, m)
 	if m.has("held"):
@@ -125,6 +123,11 @@ func options(a: Acts, q: Person) -> bool:
 
 
 func hurt(q: Person, who: Node3D) -> void:
+	if who is Creature and q.hp <= 0.0:
+		s.mates.erase(m)
+		if s.host == null:
+			G.say(Lang.t("%s погиб в бою со зверем") % m.name if not q.woman else Lang.t("%s погибла от зверя") % m.name, "bad")
+		return
 	if s.host:
 		if who == G.player:
 			s.host.hurt(q, m)
@@ -254,6 +257,8 @@ func _drive(q: Person, dt: float) -> Array:
 		if not word.is_empty():
 			return word
 	var job := str(m.job)
+	if m.has("halt") and s.halt.on():
+		return s.halt.drive(self, q, dt)
 	if not q._steps.is_empty() and q._steps[0].has("ride") or shore and not q._steps.is_empty() and job == "follow":
 		# В шлюпке между судном и берегом.
 		var f := q._follow(dt)
@@ -284,7 +289,12 @@ func _drive(q: Person, dt: float) -> Array:
 		q._on = false
 		q._left = 0.0
 	var h := G.sky.hour()
-	if (h > 22.0 or h < 5.4) and job != "guard":
+	if (h > 22.0 or h < 5.4) and job != "guard" and not (job == "follow" and s.halt.marching()):
+		if not s.camp.is_empty() and job != "follow" and G.folk.defend.on_watch(s, m) and G.flat(q.global_position - (s.camp.at as Vector3)).length() < 45.0:
+			s._free(q)
+			if q.state in ["sleep", "sit"]:
+				q.lodging = null
+			return G.folk.defend.patrol(self, q, s.camp.at)
 		return _night(q, dt)
 	_toss = 0.0
 	if _rest > 0.0:
@@ -349,13 +359,12 @@ func _drive(q: Person, dt: float) -> Array:
 			_wait = 0.7 if job in ["house", "furnish"] else 2.5
 			# Лагерь переехал, а он ещё на старом месте: сперва к своим, а не за каждой веткой по дороге.
 			var away := job == "own" and not s.sea and not s.camp.is_empty() and not s.over.holds(q) and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 60.0
-			var gone := m.has("haul_away")  # за лесом: котёл и лагерь без него
-			q._steps = [] if gone else _to_camp() if away else Fare.camp(s, q)
-			if q._steps.is_empty() and not gone:
+			q._steps = _to_camp() if away else Fare.camp(s, q)
+			if q._steps.is_empty():
 				q._steps = s._camp_step(q)
 			if q._steps.is_empty():
 				q._steps = s.work(q, job)
-			if q._steps.is_empty() and not gone and job == "own" and not s.sea and not s.camp.is_empty() and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 24.0:
+			if q._steps.is_empty() and job == "own" and not s.sea and not s.camp.is_empty() and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 24.0:
 				q._steps = _to_camp()  # дел нет, а лагерь уже в другом месте: идёт к своим, а не стоит на старом кострище
 			# Устают от дела, а не от безделья: иначе свободный полдня «отдыхает».
 			m.tired = maxf(0.0, float(m.tired) + (1.0 if not q._steps.is_empty() else -1.0))

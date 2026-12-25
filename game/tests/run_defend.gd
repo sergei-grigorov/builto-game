@@ -1,0 +1,323 @@
+extends RefCounted
+## Люди против зверя и привал в пути. Буквы: c - волк у лагеря ночью, b - медведь на рубщика, v - волк и ребёнок в деревне,
+## h - привал в дороге и утро, w - мирный олень и женщина в отряде.
+
+var T: Node
+var P: Player
+var s: Squad
+var home := Vector3.ZERO
+var men: Array[int] = []
+var ladies: Array[int] = []
+var vil: Dictionary
+
+
+func run(t: Node, seed_v: int) -> void:
+	T = t
+	await t.begin(seed_v)
+	P = G.player
+	G.opt.tips = false
+	G.sky.set_weather("clear", 9.0)
+	G.sky.time = 3.45
+	var a := OS.get_cmdline_user_args()
+	var only: String = a[3] if a.size() > 3 else "cbwhv"
+	vil = G.folk.around(P.global_position, 3)[0]
+	for i in range(400, 480):
+		(ladies if Kin.woman(vil, i) else men).append(i)
+	s = G.folk.squad
+	home = await _field()
+	if only.contains("c"):
+		await _camp()
+	if only.contains("b"):
+		await _bear()
+	if only.contains("w"):
+		await _calm()
+	if only.contains("h"):
+		await _halt()
+	if only.contains("v"):
+		await _village()
+	Engine.time_scale = 1.0
+	_clear()
+
+
+## Ровное место подальше от деревень.
+func _field() -> Vector3:
+	var from := P.global_position
+	var best := from
+	var least := 1e9
+	for i in 500:
+		var p := from + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (80.0 + sqrt(i) * 14.0)
+		if G.folk.inside(p, 110.0) or G.folk.around(p, 1).any(func(v: Dictionary) -> bool: return G.flat(v.p).distance_to(G.flat(p)) < 130.0):
+			continue
+		var h := G.world.top(p.x, p.z)
+		var bad := 0.0
+		for k in 8:
+			for far: float in [5.0, 14.0, 26.0]:
+				var q := p + Vector3(cos(k * PI / 4), 0, sin(k * PI / 4)) * far
+				bad += absf(G.world.top(q.x, q.z) - h) / far + (4.0 if G.world.water_level(q.x, q.z) > -900.0 else 0.0)
+		if h > 1.0 and bad < least:
+			least = bad
+			best = Vector3(p.x, h, p.z)
+	await T.stand(best + Vector3(0, 0.3, 0))
+	await T.sec(3.0)
+	return best
+
+
+func _clear() -> void:
+	for c in G.fauna.list.duplicate():
+		c.queue_free()
+	G.fauna.list.clear()
+	G.fauna._t = 1e9  # чужие звери не вмешиваются
+
+
+func _clock(h: float) -> void:
+	G.sky.time = floorf(G.sky.time) + h / 24.0
+
+
+## who: [пол, ремесло, дело].
+func _crew(who: Array, at: Vector3) -> void:
+	for m: Dictionary in s.mates.duplicate():
+		var q := s.person(m)
+		if q:
+			G.folk.people.erase(q)
+			q.queue_free()
+	s.mates.clear()
+	var n := [0, 0]
+	for i in who.size():
+		var w: bool = who[i][0] == "ж"
+		var o := at + Vector3(cos(i * 1.2), 0, sin(i * 1.2)) * 3.0
+		o.y = G.world.top(o.x, o.z)
+		var pool := ladies if w else men
+		s.mates.append({"village": vil.id, "index": pool[n[int(w)]], "name": (["Анна", "Вера"] if w else ["Егор", "Лука", "Марк", "Фома", "Глеб"])[n[int(w)]], "trade": who[i][1], "role": "", "job": who[i][2], "work": "farmer", "fed": G.sky.time, "use": G.sky.time + 3.0, "tired": 0.0, "at": G.arr(o), "post": G.arr(o), "near": G.sky.time})
+		n[int(w)] += 1
+
+
+func _who(m: Dictionary) -> String:
+	var q := s.person(m)
+	return "%s: %s" % [m.name, "нет" if q == null else "%s %s %s здоровье %d" % [q.state, q.alarm.get("do", "-"), q._want_tool(), q.hp]]
+
+
+func _all() -> String:
+	return "; ".join(s.mates.map(_who))
+
+
+func _beast(k: String, p: Vector3) -> Creature:
+	_clear()
+	return G.fauna.add(k, Vector3(p.x, G.world.top(p.x, p.z) + 0.1, p.z))
+
+
+## Следит за схваткой: кто дрался, кто прятался, чем кончилось.
+func _watch(c: Creature, secs: float, seen: Dictionary) -> bool:
+	var id := c.get_instance_id()
+	var t := 0.0
+	while t < secs:
+		await T.sec(0.5)
+		t += 0.5
+		for q in G.folk.people:
+			if not is_instance_valid(q) or q.alarm.is_empty():
+				continue
+			if q.woman or q.kid:
+				seen["слабый " + str(q.alarm.do)] = true
+			else:
+				seen["мужчина " + str(q.alarm.do)] = true
+		if not is_instance_valid(instance_from_id(id)) or c.dead or c.state == "flee" and c._sulk > 20.0:
+			seen["итог"] = "убит" if not is_instance_valid(instance_from_id(id)) or c.dead else "прогнан"
+			return true
+	return false
+
+
+func _camp() -> void:
+	print("  волк у лагеря")
+	_clear()
+	_clock(17.0)
+	s.store = {"log": 40, "plank": 60, "bread": 60, "stone": 60, "fiber": 60, "firewood": 40}
+	s.depot = home + Vector3(3, 0, -2)
+	_crew([["м", "wood", "own"], ["м", "hunt", "own"], ["ж", "cook", "own"], ["м", "build", "own"], ["ж", "hunt", "own"]], home)
+	s.make_camp(home)
+	Engine.time_scale = 4.0
+	for i in 50:
+		await T.sec(2.0)
+		if s._camp_next().is_empty():
+			break
+	_clock(22.5)
+	await T.sec(50.0)
+	print("    ночью: ", _all())
+	var up := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null and not s.person(m).state in ["sleep", "sit"])
+	T.ok(up.size() == 1 and not s.person(up[0]).woman, "караулит один мужчина: %s" % [up.map(func(m: Dictionary) -> String: return m.name)])
+	Engine.time_scale = 1.0
+	var c := _beast("wolf", home + Vector3(20, 0, 4))
+	var seen := {}
+	var hunt: bool = await T.till(func() -> bool: return not G.folk.defend.now.is_empty(), 12.0)
+	T.ok(hunt, "караульный заметил волка")
+	var end := await _watch(c, 45.0, seen)
+	print("    ", seen, " ", _all())
+	T.ok(end, "волка прогнали или убили: %s" % seen.get("итог", "нет"))
+	T.ok(seen.has("мужчина fight") and not seen.has("слабый fight"), "дрались только мужчины")
+	T.ok(seen.has("слабый hide"), "женщины прятались")
+	_clear()
+	await T.sec(6.0)
+	T.ok(s.mates.size() == 5 and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).alarm.is_empty()), "все целы, тревога снята")
+	Engine.time_scale = 4.0
+	await T.sec(50.0)
+	var down := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).state == "sleep").size()
+	T.ok(down >= 3, "после тревоги снова спят: %d, %s" % [down, _all()])
+	Engine.time_scale = 1.0
+	s.strike_camp()
+
+
+func _bear() -> void:
+	print("  медведь на рубщика")
+	_clock(10.0)
+	await T.stand(home + Vector3(0, 0.3, 0))
+	_crew([["м", "wood", "log"], ["м", "wood", "log"], ["м", "guard", "follow"], ["ж", "cook", "follow"]], home)
+	s.depot = home + Vector3(3, 0, -2)
+	await T.sec(6.0)
+	var q := s.person(s.mates[0])
+	T.ok(q != null, "рубщик на месте")
+	if q == null:
+		return
+	var c := _beast("bear", q.global_position + Vector3(9, 0, 0))
+	c.chase(q)
+	var seen := {}
+	var end := await _watch(c, 60.0, seen)
+	print("    ", seen, " ", _all())
+	T.ok(end, "медведя прогнали или убили: %s" % seen.get("итог", "нет"))
+	T.ok(seen.has("мужчина fight") and not seen.has("слабый fight"), "на медведя вышли мужчины, женщина не дралась")
+	T.ok(s.mates.size() == 4, "никто не погиб: %d" % s.mates.size())
+	if end and seen["итог"] == "прогнан":
+		_clear()
+	await T.sec(5.0)
+	Engine.time_scale = 3.0
+	var work: bool = await T.till(func() -> bool: return s.mates.slice(0, 2).all(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).alarm.is_empty() and not s.person(m)._steps.is_empty()), 40.0)
+	T.ok(work, "рубщики снова при деле: " + _all())
+	Engine.time_scale = 1.0
+
+
+func _calm() -> void:
+	print("  мирный зверь")
+	_clock(11.0)
+	_crew([["м", "guard", "follow"], ["м", "hunt", "follow"], ["ж", "cook", "follow"]], home)
+	await T.stand(home + Vector3(0, 0.3, 0))
+	await T.sec(4.0)
+	var c := _beast("cow", home + Vector3(7, 0, 0))
+	await T.sec(6.0)
+	T.ok(is_instance_valid(c) and c.hp == float(c.d.hp) and G.folk.defend.now.is_empty(), "корову не тронули")
+	# Волк бросился на игрока: свои встают между.
+	c = _beast("wolf", home + Vector3(14, 0, 0))
+	c.chase(P)
+	P.health = 100.0
+	var seen := {}
+	var end := await _watch(c, 40.0, seen)
+	print("    ", seen, " игрок ", P.health, " ", _all())
+	T.ok(end and seen.has("мужчина fight") and seen.has("слабый hide"), "игрока защитили, женщина укрылась: %s" % seen.get("итог", "нет"))
+	T.ok(P.health > 50.0, "игрок почти цел: %d" % P.health)
+	_clear()
+	await T.sec(4.0)
+
+
+func _halt() -> void:
+	print("  привал в дороге")
+	_clear()
+	G.folk.defend.now.clear()
+	P.home = Vector3.INF
+	s.depot = Vector3.INF
+	await T.stand(home + Vector3(0, 0.3, 0))
+	_clock(19.6)
+	s.store = {"bread": 12}
+	_crew([["м", "wood", "follow"], ["м", "hunt", "log"], ["ж", "cook", "follow"], ["м", "build", "follow"]], home)
+	await T.sec(4.0)
+	T.ok(not s.halt.on(), "засветло привала нет")
+	_clock(20.4)
+	var on: bool = await T.till(func() -> bool: return s.halt.on(), 6.0)
+	T.ok(on, "стемнело - встали на ночь")
+	if not on:
+		return
+	Engine.time_scale = 4.0
+	var ready: bool = await T.till(func() -> bool: return s.halt.fire() != null and s.halt.done >= 2, 30.0)
+	T.ok(ready, "костёр горит, шалашей %d" % s.halt.done)
+	var fed: bool = await T.till(func() -> bool: return s.mates.all(func(m: Dictionary) -> bool: return m.has("supper")), 20.0)
+	T.ok(fed and s.count("bread") <= 8, "поужинали из ноши, осталось хлеба %d" % s.count("bread"))
+	_clock(23.0)
+	await T.sec(60.0)
+	print("    ночью: ", _all())
+	var sleep := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).state == "sleep").size()
+	T.ok(sleep == 3, "трое спят, один караулит: спят %d" % sleep)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(s.save().halt))
+	T.ok(G.flat(G.vec(data.at) - s.halt.at).length() < 0.1, "привал попадает в запись")
+	# Игрок отошёл: спящих к нему не переносит.
+	var was: Vector3 = s.person(s.mates[2]).global_position
+	var far := home + Vector3(-70, 0, 0)
+	far.y = G.world.top(far.x, far.z)
+	await T.stand(far + Vector3(0, 0.4, 0))
+	await T.sec(20.0)
+	var q := s.person(s.mates[2])
+	T.ok(q != null and q.global_position.distance_to(was) < 12.0, "без игрока спят там же")
+	_clock(5.5)
+	var risen: bool = await T.till(func() -> bool: return not s.halt.on(), 20.0)
+	T.ok(risen and G.fires.near_lit(home, 20.0) == null, "утром поднялись, костёр залит")
+	T.ok(not Array(G.build.structure.near(home, 24.0)).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].data.has("halt")), "шалаш разобран")
+	var leap := 0.0
+	var last := {}
+	var came := false
+	for i in 400:
+		await T.get_tree().physics_frame
+		await T.get_tree().physics_frame
+		came = true
+		for m: Dictionary in s.mates:
+			var p := s.person(m)
+			if p == null:
+				continue
+			if last.has(m.name):
+				leap = maxf(leap, p.global_position.distance_to(last[m.name]))
+			last[m.name] = p.global_position
+			came = came and (m.job != "follow" or p.global_position.distance_to(P.global_position) < 12.0)
+		if came:
+			break
+	T.ok(came, "спутники догнали: " + _all())
+	T.ok(leap < 4.0, "дошли ногами, самый большой шаг %.1f м" % leap)
+	T.ok(s.mates[1].job == "log", "рубщик продолжает рубить")
+	Engine.time_scale = 1.0
+	# Приказ идти дальше.
+	for m: Dictionary in s.mates:
+		m.job = "follow"
+	_clock(20.5)
+	await T.till(func() -> bool: return s.halt.on(), 6.0)
+	T.ok(s.halt.on(), "следующей ночью снова привал")
+	s.order({}, "follow", true)
+	_clock(22.6)
+	await T.sec(8.0)
+	T.ok(not s.halt.on() and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) == null or s.person(m).state != "sleep"), "велел идти - идут и ночью")
+
+
+func _village() -> void:
+	print("  волк в деревне")
+	_crew([], home)
+	_clear()
+	_clock(10.0)
+	var at: Vector3 = vil.fire
+	at.y = G.world.top(at.x + 4.0, at.z)
+	await T.stand(at + Vector3(4, 0.5, 0), 60.0)
+	await T.sec(12.0)
+	var kid: Person = null
+	for q in G.folk.people:
+		if is_instance_valid(q) and q.village == vil and q.brain == null and q.state != "sleep":
+			if q.kid or kid == null and q.woman:
+				kid = q
+	if kid and not kid.kid:
+		kid.make_kid(0.5)
+	T.ok(kid != null, "ребёнок в деревне есть")
+	if kid == null:
+		return
+	var n := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == vil and q.brain == null and Defend.man(q)).size()
+	print("    мужчин в деревне: ", n)
+	var c := _beast("wolf", kid.global_position + Vector3(12, 0, 0))
+	c.chase(kid)
+	var seen := {}
+	var end := await _watch(c, 60.0, seen)
+	print("    ", seen)
+	T.ok(is_instance_valid(kid) and not kid.dead, "ребёнок цел")
+	T.ok(end, "волка прогнали или убили: %s" % seen.get("итог", "нет"))
+	T.ok(seen.has("мужчина fight") and seen.has("слабый hide") and not seen.has("слабый fight"), "мужчины вышли, ребёнок прятался")
+	if end and seen["итог"] == "прогнан":
+		_clear()
+	await T.sec(8.0)
+	T.ok(G.folk.people.all(func(q: Variant) -> bool: return not is_instance_valid(q) or (q as Person).alarm.is_empty()), "все вернулись к делам")

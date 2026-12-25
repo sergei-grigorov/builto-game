@@ -41,6 +41,7 @@ var _load: MeshInstance3D
 var stroll := 0.0  # с какой скоростью шагает, пока его ведёт общее дело (шаг «ride»)
 var bearing := false  # держит на плечах конец общей ноши
 var _scare := 0.0
+var alarm: Dictionary = {}  # рядом хищник: дерётся или прячется, см. Defend
 
 
 ## Одежда по ремеслу: [рубаха, штаны]. Цвета - из рендеров-образцов.
@@ -206,6 +207,8 @@ func title() -> String:
 
 
 func _want_tool() -> String:
+	if not alarm.is_empty():
+		return str(alarm.tool)
 	if brain and _steps.is_empty():
 		return brain.tool
 	if not _steps.is_empty() and _on and _steps[0].do == "eat":
@@ -281,7 +284,17 @@ func _physics_process(dt: float) -> void:
 			_tread(dt, d)
 			return
 		_way.clear()
-	if _talk > 0.0:
+	if not alarm.is_empty():
+		var o := G.folk.defend.drive(self, dt)
+		dir = o[0]
+		sp = o[1]
+		if dir == Vector3.INF:
+			rotation.y = _yaw
+			_animate(dt, maxf(stroll, _riding(sp)), d)
+			return
+		if brain:
+			brain.bound = Vector3.INF
+	elif _talk > 0.0:
 		dir = p.global_position - global_position
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), dt * 5.0)
 		dir = Vector3.ZERO
@@ -2054,6 +2067,8 @@ var _deed := ""  # чем занят без поручения: cook - стря�
 
 ## Каким движением сейчас работает. Пусто - своим ремеслом: мотыга, молот, удочка.
 func toil() -> String:
+	if not alarm.is_empty():
+		return str(alarm.task)
 	return brain.task if brain and _steps.is_empty() else str(_steps[0].do) if not _steps.is_empty() else _deed
 
 

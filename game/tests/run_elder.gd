@@ -566,9 +566,12 @@ func _rush(t: Dictionary) -> void:
 	if o:
 		G.folk.freight._clock(o, 9.0)
 	if t.leg in ["out", "home"] and (t.way as Array).size() > 1:
+		# Ставим на фарватер перед причалом, а не сбоку: сбоку бывает мель, и дальше оттуда пути нет.
+		var from := G.vec(t.way[-2])
 		t.way = [t.way[-1]]
 		var p := G.vec(t.way[0])
-		_ship.global_position = Vector3(p.x, G.world.water_level(p.x, p.z), p.z) + Vector3(9.0, 0, 0)
+		p += ((from - p) * Vector3(1, 0, 1)).limit_length(9.0)
+		_ship.global_position = Vector3(p.x, G.world.water_level(p.x, p.z), p.z)
 	if t.leg in ["ashore", "stay", "load"]:
 		t.t = minf(float(t.t), 0.0)
 
@@ -576,7 +579,8 @@ func _rush(t: Dictionary) -> void:
 func _tour() -> void:
 	if not await _harbour():
 		return
-	var list := E.ties.ports(v)
+	# К врагам в порт не заходят: берём тех, с кем мир.
+	var list := E.ties.ports(v).filter(func(w: Dictionary) -> bool: return not G.folk.war.at_war(v, w))
 	v.stock = {"rope": 60, "honey": 20, "log": 12}
 	v.stock_day = G.sky.day()
 	for w: Dictionary in list:
@@ -656,7 +660,8 @@ func _helm() -> void:
 	G.player.deck = _ship
 	await T.sec(1.5)
 	G.player.deck = _ship
-	Hold.stow(_ship, "bread", 30)
+	T.ok(Hold.stow(_ship, "bread", 30) == 0 and Hold.count(_ship, "bread") >= 30, "хлеб в трюме: %d" % Hold.count(_ship, "bread"))
+	print("    на борту: ", c.mates.map(func(m: Dictionary) -> bool: return c._aboard(c.person(m)) if c.person(m) else true), ", сходят на берег ", c.ashore)
 	print("    ", c.command("go"))
 	E.voyage._told.clear()
 	E.voyage._look()
@@ -691,7 +696,9 @@ func _helm() -> void:
 	_ship.linear_velocity = Vector3.ZERO
 	await T.sec(1.0)
 	var bread := int(v.stock.get("bread", 0))
+	print("    перед сдачей в трюме хлеба %d, запас команды %s" % [Hold.count(_ship, "bread"), c.store])
 	no = E.voyage.give_back()
+	print("    несут: ", G.folk.freight.of_ship(_ship).lots.size() if G.folk.freight.of_ship(_ship) else -1)
 	T.ok(no == "", "сдал судно: %s" % no)
 	Engine.time_scale = 4.0
 	for i in 200:
