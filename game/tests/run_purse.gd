@@ -304,7 +304,7 @@ func _sea(only: String) -> void:
 		var no := Parcel.send(w, Q._shop(w), [{"id": "cannon", "n": 1}], s, "bale", true)
 		T.ok(no == "", "пушка на судно: %s" % no)
 		await T.put(G.vec(Q.K.list[0].shop) + Vector3(3.5, 1.0, 1.5))
-		var seen: Dictionary = await Q._watch(1500, Callable(), s)  # к судну в стороне от стенки пушку везут плотом, а его сперва вяжут
+		var seen: Dictionary = await Q._watch(700, Callable(), s)
 		T.ok(Q.K.list.is_empty(), "до борта докатили")
 		T.ok(int(seen["чужих"]) == 0, "ни один чужой не ступил на борт")
 		var here := func() -> int: return Lading.Guns.guns(s).size() - guns + s.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "lashed" and p.data.has("st") and p.data.st.id == "cannon").size()
@@ -329,4 +329,3 @@ func _sea(only: String) -> void:
 			T.ok(c.count("coin") > left, "отменили - монеты вернулись в казну: %d" % c.count("coin"))
 	s.lost = true
 	s.queue_free()
-

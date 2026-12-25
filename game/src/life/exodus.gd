@@ -410,8 +410,7 @@ func _arrive(b: Dictionary, p: Vector3) -> void:
 			join(G.folk.villages[b.to], b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
 		Kin.settle_kids(G.folk.villages[b.to], b.get("kids", []))
 	else:
-		var v := G.folk.settle(place_for(p), b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
-		Kin.settle_kids(v, b.get("kids", []))
+		G.folk.settle(place_for(p), b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
 	_hide(b)
 
 
@@ -712,7 +711,6 @@ func _hide(b: Dictionary) -> void:
 ## Позвать брошенных обратно: угостить или заплатить. С выгнанными разговора нет.
 func amends(b: Dictionary) -> void:
 	bands.erase(b)
-	Fate.shelter(b, G.vec(b.at))
 	_quench(b)
 	var s := G.folk.squad
 	for q: Variant in _men.get(b.id, []):
@@ -933,7 +931,6 @@ class Nomad extends Brain:
 					_q.brain = null
 					G.folk.squad.hire(_q, m)
 					if (band.men as Array).is_empty():
-						Fate.shelter(band, G.vec(band.at))  # взрослых забрал отряд, дети идут к соседям
 						host.bands.erase(band)))
 			return true
 		if band.kind != "left":

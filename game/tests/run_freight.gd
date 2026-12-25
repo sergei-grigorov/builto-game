@@ -449,8 +449,6 @@ func _heavy(w: Dictionary) -> void:
 
 ## Готовый бриг идёт со сплошной палубой: снимаем доски посередине и кладём решётку, как это делает игрок.
 func _open(s: Vehicle) -> bool:
-	if Freight.hatch_of(s).has("mouth"):
-		return true  # большой люк у брига теперь свой
 	var fit: RefCounted = load("res://tests/run_fit.gd").new()
 	var ship: Yard.Ship = fit._ship(s)
 	var top := float(Berth.levels(s)[-1].y)
