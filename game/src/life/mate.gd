@@ -97,8 +97,6 @@ func label(q: Person) -> String:
 	var far := s.trips.trip(m) if m.has("haul_away") else {}
 	if not far.is_empty():
 		t = Lang.t("несёт брёвна из дальнего леса") if far.stage == "back" else Lang.t("идёт в дальний лес") if far.stage == "out" else Lang.t("рубит дальний лес")
-	if m.has("foray"):
-		t = Lang.t("на деле")
 	if m.get("weak", false):
 		t += Lang.t(", голоден")
 	elif str(m.get("lack", "")) != "":
@@ -264,8 +262,6 @@ func _drive(q: Person, dt: float) -> Array:
 	if not guard.is_empty():
 		return guard
 	bound = Vector3.INF
-	if m.has("foray") and s.foray.on():
-		return s.foray.drive(self, q, dt)
 	var fair := s.trade.drive(self, q, dt)
 	if not fair.is_empty():
 		return fair
@@ -823,8 +819,15 @@ func _lookout(q: Person, dt: float) -> void:
 ## Быт на судне: ночью спят в гамаках, капитан в каюте, едят за столом из мисок, обживают палубу. true - занят этим.
 func _home_life(q: Person, dt: float) -> bool:
 	stride = 0.0
-	var i := maxi(0, s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).find(m))
-	var n := s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).size()
+	# Который он по счёту в команде без капитана и сколько их всего.
+	var i := 0
+	var n := 0
+	for o in s.mates:
+		if o.get("cap", false):
+			continue
+		if is_same(o, m):
+			i = n
+		n += 1
 	var h := G.sky.hour()
 	var night := h > 22.0 or h < 5.4
 	var held: bool = s.alert != "" or m.get("watch", false) and s.ashore or m.role == "helm" and s.go or ship.water > 0.12
