@@ -17,6 +17,13 @@ static var _at := Vector3.INF
 static var _fresh := 0.0  # с: мир только что загружен или игрок очутился в другом месте, и он ещё ничего здесь не видел
 
 
+## Мир открыли заново: игрок может стоять там же, где был, но здесь он ещё ничего не видел.
+static func reset() -> void:
+	_at = Vector3.INF
+	_fresh = 0.0
+	_tries.clear()
+
+
 ## Раз в кадр из Folk: не перенесло ли игрока.
 static func tick(dt: float) -> void:
 	var p := G.player.global_position

@@ -302,6 +302,7 @@ func _exit_tree() -> void:
 
 
 func _enter_tree() -> void:
+	Rim.reset()
 	if seas.get_parent() == null:
 		add_child(seas)
 
