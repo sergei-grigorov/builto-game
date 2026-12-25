@@ -199,78 +199,86 @@ static func crosses(r: Array, a: Vector3, b: Vector3, m: float) -> bool:
 	return t1 - t0 > 0.0001
 
 
-## Точки пути от a до b в обход следов. b в списке последняя.
+## Точки пути от a до b в обход следов, кратчайшие. b в списке последняя.
+## Берутся только те дома, которые правда мешают: задел новый по дороге - добавляется и он, и путь ищется заново.
 static func around(a: Vector3, b: Vector3, all: Array) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var cur := a
-	for n in 7:
-		var hit: Array = []
-		var least := 1e9
-		var m := WIDE
-		for r: Array in all:
-			# Стоит или идёт вплотную к стене: там запас меньше, иначе от неё не отойти и к ней не подойти.
-			var ga := gap(r, cur)
-			var gb := gap(r, b)
-			if ga < 0.0 or gb < 0.0:
-				continue  # изнутри и внутрь - через дверь, это не наше дело
-			var k := minf(WIDE, minf(ga, gb) - 0.03)
-			if k <= 0.0 or not crosses(r, cur, b, k):
-				if not (k <= 0.0 and crosses(r, cur, b, 0.0)):
-					continue
-			var d := G.flat((r[3] as Transform3D).origin - cur).length()
-			if d < least:
-				least = d
-				hit = r
-				m = maxf(k, 0.0)
-		if hit.is_empty():
+	var near := []
+	for r: Array in all:
+		if gap(r, a) >= 0.0 and gap(r, b) >= 0.0:
+			near.append(r)  # изнутри и внутрь - через дверь, это не наше дело
+	var on := {}
+	for i in near.size():
+		if _hits(near[i], a, b):
+			on[i] = true
+	var out := PackedVector3Array([b])
+	if on.is_empty():
+		return out
+	for n in 6:
+		out = _shortest(a, b, on, near)
+		var more := false
+		var p := a
+		for q in out:
+			for i in near.size():
+				if not on.has(i) and _hits(near[i], p, q):
+					on[i] = true
+					more = true
+			p = q
+		if not more:
 			break
-		var c := _corner(hit, cur, b, m, all)
-		if c == Vector3.INF or c.distance_to(cur) < 0.15:
-			break
-		out.append(c)
-		cur = c
-	out.append(b)
 	return out
 
 
-## Угол, мимо которого до b ближе всего.
-static func _corner(r: Array, a: Vector3, b: Vector3, m: float, all: Array) -> Vector3:
-	var hx := float(r[1]) + WIDE + 0.14
-	var hz := float(r[2]) + WIDE + 0.14
-	var c: Array[Vector3] = []
-	for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		var p: Vector3 = (r[3] as Transform3D) * Vector3(s.x * hx, 0, s.y * hz)
-		p.y = G.world.top(p.x, p.z)
-		c.append(p)
-	var best := Vector3.INF
-	var bs := 1e9
-	for i in 4:
-		var p := c[i]
-		if crosses(r, a, p, minf(m, WIDE) * 0.98):
-			continue
-		var s := G.flat(p - a).length()
-		if s < 0.3:
-			continue
-		if crosses(r, p, b, minf(m, WIDE) * 0.98):
-			# За этот угол ещё один: берём ту сторону, что короче.
-			var next := 1e9
-			for j: int in [(i + 1) % 4, (i + 3) % 4]:
-				if not crosses(r, c[j], b, minf(m, WIDE) * 0.98):
-					next = minf(next, G.flat(c[j] - p).length() + G.flat(b - c[j]).length())
-			if next > 1e8:
-				next = 14.0 + G.flat(b - p).length()
-			s += next
-		else:
-			s += G.flat(b - p).length()
-		for o: Array in all:
-			if not is_same(o, r) and gap(o, p) < 0.25:
-				s += 9.0  # угол упирается в соседа
-		if G.world.water_level(p.x, p.z) > p.y + 0.5:
-			s += 20.0
-		if s < bs:
-			bs = s
-			best = p
-	return best
+## Мешает ли дом идти от p к q. Кто стоит вплотную к стене, тому запас меньше: иначе от неё не отойти и к ней не подойти.
+static func _hits(r: Array, p: Vector3, q: Vector3) -> bool:
+	return crosses(r, p, q, clampf(minf(gap(r, p), gap(r, q)) - 0.03, 0.0, WIDE))
+
+
+## Кратчайший путь по углам домов on. Не нашёлся - напрямик.
+static func _shortest(a: Vector3, b: Vector3, on: Dictionary, near: Array) -> PackedVector3Array:
+	var at: Array[Vector3] = [a, b]
+	for i: int in on:
+		var r: Array = near[i]
+		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var p: Vector3 = (r[3] as Transform3D) * Vector3(s.x * (float(r[1]) + WIDE + 0.14), 0, s.y * (float(r[2]) + WIDE + 0.14))
+			if near.any(func(o: Array) -> bool: return gap(o, p) < 0.24):
+				continue  # угол упирается в соседа
+			p.y = G.world.top(p.x, p.z)
+			if G.world.water_level(p.x, p.z) < p.y + 0.5:
+				at.append(p)
+	var far: Array[float] = []
+	far.resize(at.size())
+	far.fill(1e9)
+	far[0] = 0.0
+	var from: Array[int] = []
+	from.resize(at.size())
+	from.fill(-1)
+	var shut := {}
+	while true:
+		var c := -1
+		var least := 1e9
+		for i in at.size():
+			if not shut.has(i) and far[i] < 1e8 and far[i] + G.flat(b - at[i]).length() < least:
+				least = far[i] + G.flat(b - at[i]).length()
+				c = i
+		if c < 0:
+			return PackedVector3Array([b])
+		if c == 1:
+			break
+		shut[c] = true
+		for i in at.size():
+			if shut.has(i) or i == c:
+				continue
+			var d := far[c] + G.flat(at[i] - at[c]).length()
+			if d < far[i] and not on.keys().any(func(k: int) -> bool: return _hits(near[k], at[c], at[i])):
+				far[i] = d
+				from[i] = c
+	var out := PackedVector3Array()
+	var i := 1
+	while i > 0:
+		out.append(at[i])
+		i = from[i]
+	out.reverse()
+	return out
 
 
 # --- изнутри

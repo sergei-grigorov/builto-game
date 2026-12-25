@@ -1,11 +1,11 @@
 extends RefCounted
 ## Как жители ходят и спят: перешагивают бревно, обходят штабель и стройку, не висят в воздухе, ночью лежат дома лицом вверх.
-## run_walk.gd <сид> [буквы частей: l бревно, p куча, h стройка, i внутри стен, s ночь, g ночь без дома, m ночь отряда]
+## run_walk.gd <сид> [буквы частей: r обход на бумаге, l бревно, p куча, h стройка, i внутри стен, s ночь, g ночь без дома, m ночь отряда]
 
 
 func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "lphisgm"
+	var only: String = a[3] if a.size() > 3 else "rlphisgm"
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 5.0)
@@ -26,6 +26,8 @@ func run(t: Node, seed_v: int) -> void:
 	v.erase("site")
 	v.stage = ""
 	v.work = -500.0
+	if "r" in only:
+		_routes(t, v)
 	if "l" in only:
 		await _log(t, v)
 	if "p" in only:
@@ -51,6 +53,66 @@ func _one(v: Dictionary) -> Person:
 		if not q.kid and q.brain == null:
 			return q
 	return null
+
+
+## Обход на бумаге: с любого места вокруг деревни к каждой двери. Путь прикидывают заново каждые несколько шагов, как живой житель, и он должен
+## сойтись, а не кружить между двумя домами.
+func _routes(t: Node, v: Dictionary) -> void:
+	if (v.queue as Array).is_empty():
+		G.folk.force = "house"
+		for i in 4:
+			if (v.queue as Array).is_empty():
+				G.folk._start_next(v)
+		(v.crew as Crew).begin(v.done[-1], true)
+	var all := []
+	for k in 12:
+		all = Route.yards(v, v.fire)
+	var doors := []
+	for d: Vector3 in G.folk.dwellings(v):
+		var g := Doorway.of(v, d + Vector3(0, 0.4, 0))
+		if not g.is_empty():
+			doors.append(g.way[-1])
+	var n := 0
+	var bad := []
+	var most := 0.0
+	for k in 60:
+		var a := k * 2.4
+		var from: Vector3 = v.fire + Vector3(cos(a), 0, sin(a)) * (3.0 + k * 0.4)
+		if all.any(func(r: Array) -> bool: return Route.gap(r, from) < 0.3):
+			continue
+		for to: Vector3 in doors:
+			n += 1
+			var p := from
+			var way := 0.0
+			var path := Route.around(p, to, all)
+			var part := 0.0
+			var turn := 1 + (k % 5)
+			var trace := []
+			while way < 160.0 and G.flat(p - to).length() > 0.8:
+				if part > 1.0 + turn * 0.7:
+					part = 0.0
+					path = Route.around(p, to, all)
+				while path.size() > 1 and G.flat(path[0] - p).length() < 0.55:
+					path.remove_at(0)
+				var step := ((path[0] - p) * Vector3(1, 0, 1)).limit_length(0.2)
+				p += step
+				way += maxf(step.length(), 0.01)
+				part += maxf(step.length(), 0.01)
+				if way > 150.0:
+					trace.append([p, path.size()])
+			most = maxf(most, way / maxf(4.0, G.flat(from - to).length()))
+			if way >= 160.0:
+				bad.append([from, to, trace.slice(0, 40).map(func(e: Array) -> Array: return [snapped((e[0] as Vector3).x - v.fire.x, 0.1), snapped((e[0] as Vector3).z - v.fire.z, 0.1), e[1]])])
+	var t0 := Time.get_ticks_usec()
+	for k in 200:
+		Route.around(v.fire + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * (6.0 + k * 0.1), doors[k % doors.size()], all)
+	print("    один путь %.2f мс" % ((Time.get_ticks_usec() - t0) / 200000.0))
+	t.ok(n > 30 and bad.is_empty(), "обход домов сходится: путей %d, не дошли %d, крюк не больше %.1f" % [n, bad.size(), most])
+	for b: Array in bad.slice(0, 3):
+		print("    из ", b[0] - v.fire, " к ", b[1] - v.fire, " кружит ", b[2])
+	if not bad.is_empty():
+		for r: Array in all:
+			print("    след ", (r[3] as Transform3D).origin - v.fire, " ", r[1], " ", r[2], " поворот ", (r[3] as Transform3D).basis.get_euler().y)
 
 
 ## Прямая дорожка без домов и деревьев рядом с огнём: [откуда, куда].

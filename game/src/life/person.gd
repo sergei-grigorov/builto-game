@@ -489,7 +489,7 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 		if G.flat(to - _path_to).length() > 1.5:
 			_path_v = 0
 		_path_to = to
-		_path_t = 2.6 + float(seed_v % 10) * 0.06
+		_path_t = 4.0 + float(seed_v % 10) * 0.1
 		var all := Route.yards(village, global_position)
 		var site: Array = Route.plot(village)
 		if not site.is_empty() and Route.gap(site, global_position) < -0.12:
