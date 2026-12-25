@@ -650,9 +650,13 @@ func _barred() -> bool:
 		return true
 	if kind == "croc" or flat.length() < 0.4:
 		return false
-	var p := global_position + flat.normalized() * minf(1.8, flat.length())
-	var l := G.world.water_level(p.x, p.z)
-	return l > -900.0 and l - G.world.surface(p.x, p.z, global_position.y + 1.5) > _ford() and G.water.covers(Vector3(p.x, l - 0.3, p.z))
+	# С разбега не встать как вкопанному, поэтому смотрит на четыре метра вперёд. Стоя - так же: иначе встал, запрет снялся, пошёл глубже.
+	for far: float in [0.9, 1.8, 2.7, 4.0]:
+		var p := global_position + flat.normalized() * minf(far, flat.length())
+		var l := G.world.water_level(p.x, p.z)
+		if l > -900.0 and l - G.world.surface(p.x, p.z, global_position.y + 1.5) > _ford() and G.water.covers(Vector3(p.x, l - 0.3, p.z)):
+			return true
+	return false
 
 
 ## До какой глубины зверь заходит в воду сам: за добычей - по пояс.
