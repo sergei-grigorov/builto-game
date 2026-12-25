@@ -34,10 +34,10 @@ class Ship:
 
 ## Что сейчас делают из досок и балок. Снаружи и изнутри свои наборы, кнопка листает их по кругу.
 const MODES: Dictionary = {
-	"out": ["skin", "port", "trim", "cap", "balcony", "turret", "rail"], "in": ["deck", "thwart", "bulk", "door", "inner", "rail"], "beam": ["cross", "along", "post", "lock"],
+	"out": ["skin", "port", "trim", "cap", "balcony", "turret", "rail"], "in": ["deck", "thwart", "bulk", "door", "inner", "rail", "coam", "cargo"], "beam": ["cross", "along", "post", "lock"],
 }
 static var MODE_NAME: Dictionary = Lang.deep({
-	"skin": "Обшивка", "port": "Пушечный люк", "trim": "Накладная доска", "deck": "Палуба", "bulk": "Переборка", "door": "Переборка с дверью", "inner": "Обшивка изнутри", "cap": "Планширь", "balcony": "Балкон", "turret": "Башня", "rail": "Перила",
+	"skin": "Обшивка", "port": "Пушечный люк", "trim": "Накладная доска", "deck": "Палуба", "bulk": "Переборка", "door": "Переборка с дверью", "inner": "Обшивка изнутри", "cap": "Планширь", "coam": "Люк с крышкой", "cargo": "Грузовой люк", "balcony": "Балкон", "turret": "Башня", "rail": "Перила",
 	"cross": "Балка поперёк", "along": "Балка вдоль борта", "post": "Стойка", "thwart": "Банка", "lock": "Уключины",
 })
 const STEP := 0.35  # шаг балок по высоте
@@ -139,7 +139,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 					s.trims.append(p)
 				"bulk":
 					s.bulks.append(p)
-				"net", "hang", "rudder", "ballast", "bag", "grate", "figure", "nest", "balcony", "turret", "galley", "mech", "flag", "leaf", "cap", "thwart", "lock", "oars", "chart":
+				"net", "hang", "rudder", "ballast", "bag", "grate", "coam", "figure", "nest", "balcony", "turret", "galley", "mech", "flag", "leaf", "cap", "thwart", "lock", "oars", "chart":
 					s.other.append(p)
 				"deck":
 					s.decks.append(p)
@@ -383,7 +383,7 @@ static func helps(id: String, t: Build.Piece) -> bool:
 	# К стойке надстройки доски и балки ложатся как в доме: стеной, обвязкой, крышей.
 	if t.data.get("beam", "") == "post" and not id in ["rib", "mast"]:
 		return false
-	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "cannon", "sandbag", "ropeladder", "hatchnet", "oars"] or id in Fittings.FIGURES or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
+	return id in ["rib", "mast", "plank", "plank_dark", "rudder", "cannon", "sandbag", "ropeladder", "ladder", "hatchnet", "oars"] or id in Fittings.FIGURES or id in ["beam", "log", "log_clean", "log_birch", "rope", "stone", "basalt"] and t.data.get("form", "mast") in ["rib", "keel", "inner", "skin", "port", "deck"]
 
 
 static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:
@@ -425,6 +425,9 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 	match str(st.id):
 		"hatchnet":
 			return _finish(plan_grate(s, q), t, st)
+		"ladder":
+			var up := Hatch.hand_ladder(s, q)
+			return _finish(up, t, st) if not up.is_empty() else {}
 		"oars":
 			return _finish(Rowing.plan_oars(s, q), t, st)
 		"cannon":
@@ -465,6 +468,8 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 			return _finish(Turret.hand(s, q), t, st)
 		"rail":
 			return _finish(Balcony.plan_rail(s, q, inside), t, st)
+		"coam", "cargo":
+			return _finish(Hatch.hand(s, q, now == "cargo"), t, st)
 		"bulk", "door":
 			if now == "door" and beak(s) >= 0 and absf(q.x - float(s.stations[beak(s)].x) - beak_out(s, beak(s), true) * 0.5) < 2.2:
 				var d := _beak_leaf(s, beak(s))
@@ -800,6 +805,9 @@ static func _near_gun(s: Ship, q: Vector3) -> Dictionary:
 	return best
 
 
+const SOLE := 0.95  # настил ниже этого - пол трюма, под ним балласт
+
+
 ## Переборка у шпангоута: от настила под ногами до следующей палубы или до верха борта.
 static func _plan_bulk(s: Ship, q: Vector3, door: bool) -> Dictionary:
 	var rib := _rib_at(s, q.x)
@@ -812,6 +820,11 @@ static func _plan_bulk(s: Ship, q: Vector3, door: bool) -> Dictionary:
 		if float(p.data.at[0]) - 0.1 <= x and float(p.data.at[1]) + 0.1 >= x and not levels.has(float(p.data.y)):
 			levels.append(float(p.data.y))
 	levels.sort()
+	# Пол трюма переборку не делит: она глухая от самого киля, а дверь в ней стоит на полу.
+	var sill := 0.0
+	if levels.size() > 1 and levels[1] < SOLE:
+		sill = levels[1]
+		levels.remove_at(1)
 	var low := 0.0
 	var high := minf(float(rib.data.top[0]), float(rib.data.top[1]))
 	for l in levels:
@@ -823,8 +836,10 @@ static func _plan_bulk(s: Ship, q: Vector3, door: bool) -> Dictionary:
 			break
 	if high - low < 0.45:
 		return _no(s, Lang.t("Здесь переборке не поместиться"))
-	if door and high - low < Shaped.DOOR.y + 0.14:
-		return _no(s, Lang.t("Для двери нужна высота два метра, а здесь %s") % G.fmt(high - low))
+	if low > 0.0:
+		sill = 0.0
+	if door and high - low - sill < Shaped.DOOR.y + 0.14:
+		return _no(s, Lang.t("Для двери нужна высота два метра, а здесь %s") % G.fmt(high - low - sill))
 	for p in s.bulks:
 		if absf(float(p.data.x) - x) < 0.2 and float(p.data.y0) < high - 0.1 and float(p.data.y1) > low + 0.1:
 			return _no(s, Lang.t("Переборка здесь уже стоит"))
@@ -835,6 +850,8 @@ static func _plan_bulk(s: Ship, q: Vector3, door: bool) -> Dictionary:
 	if door:
 		data.door = true
 		data.open = false
+		if sill > 0.0:
+			data.sill = snappedf(sill, 0.01)
 	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x + Shaped.RIB.x * 0.5 + 0.03, Shaped.KEEL.x * 0.5 + (low + high) * 0.5, 0)), "size": Vector3(0.08, high - low, half * 2.0), "data": data, "cost": maxi(2, roundi((high - low) * half * 2.0 * 0.8 / 0.5)), "why": Lang.t("Переборка: делит трюм на отсеки") if not door else Lang.t("Переборка с дверью: закрытая держит воду")}
 
 
@@ -980,6 +997,11 @@ static func plan_grate(s: Ship, q: Vector3) -> Dictionary:
 	for p in s.other:
 		if p.data.form == "grate" and absf(float(p.data.y) - at) < 0.2 and absf(float(p.data.x) - q.x) < 1.4:
 			return _no(s, Lang.t("Люк уже закрыт"))
+	for p in s.other:
+		# У грузового люка сетка ложится на комингс.
+		if p.data.form == "coam" and not p.data.get("crew", true) and absf(float(p.data.y) - at) < 0.2 and absf(float(p.data.x) - q.x) < p.size.x * 0.5 + 0.6:
+			var o := float(p.data.x)
+			return grate_on(s, o - p.size.x * 0.5, o + p.size.x * 0.5, p.size.z * 0.5, at)
 	var m := strips(s)
 	var i := _segment(s, q.x)
 	var lo := Vector3.INF
@@ -1003,6 +1025,12 @@ static func plan_grate(s: Ship, q: Vector3) -> Dictionary:
 		return _no(s, Lang.t("Проём слишком велик: настели палубу по краям"))
 	var c := (lo + hi) * 0.5
 	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(c.x, Shaped.KEEL.x * 0.5 + at + 0.05, c.z)), "size": Vector3(hi.x - lo.x + 0.16, 0.10, hi.z - lo.z + 0.16), "data": {"form": "grate", "keel": s.rid, "x": c.x, "y": at}, "why": Lang.t("Сетка на люк трюма. Тяжёлая: снимают её краном")}
+
+
+static func grate_on(s: Ship, x0: float, x1: float, half: float, y: float) -> Dictionary:
+	var out := Hatch.grating(s, {"x0": x0, "x1": x1, "z0": -half, "z1": half}, y)
+	out.why = Lang.t("Сетка на люк трюма. Тяжёлая: снимают её краном")
+	return out
 
 
 static func _plan_rudder(s: Ship, _q: Vector3) -> Dictionary:
@@ -1871,6 +1899,13 @@ static func placed(item: String, data: Dictionary, t: Build.Piece) -> void:
 	touch()
 	if data.get("form", "") == "port":
 		clear(t, data)
+	if data.get("form", "") == "coam":
+		var b := ship_of(t)
+		for p in b.other if b else []:
+			if p.data.form == "coam" and absf(float(p.data.x) - float(data.x)) < 0.02 and absf(float(p.data.y) - float(data.y)) < 0.02 and absf(float(p.data.get("z", 0.0)) - float(data.get("z", 0.0))) < 0.02:
+				Hatch.carve(b, data, p.size, float(data.get("z", 0.0)))
+				break
+		return
 	if data.get("form", "") == "balcony":
 		var b := ship_of(t)
 		if b:

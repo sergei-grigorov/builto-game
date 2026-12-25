@@ -76,9 +76,11 @@ static func _read(want: String) -> void:
 static func t(s: String) -> String:
 	if code == "":
 		_start()
-	_ru = s
-	_to = _tr.get(s, s)
-	return _to
+	var out: String = _tr.get(s, s)
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():  # чертежи и судно считают в фоне: общую память оттуда не трогают
+		_ru = s
+		_to = out
+	return out
 
 
 static var _ru := ""  # что переводили последним и что вышло

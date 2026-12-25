@@ -330,27 +330,36 @@ func butcher(q: Person, c: Creature) -> Array:
 
 
 ## Снять шкуру и срезать мясо, взмах за взмахом. fn получает (кусков, птица ли, шкур).
+## Срезанное лежит у туши: отвлекли одного - второй дорежет и унесёт всё вместе, а не только своё.
 static func cut(_q: Person, c: Creature, eager: bool, undo: Callable, fn: Callable, p: Vector3) -> Array:
-	var box := {"it": c, "n": 0, "hide": 0, "bird": c.d.has("poultry")}
+	var box := {"it": c, "bird": c.d.has("poultry")}
 	return [{"go": p, "r": 1.35 + c.length() * 0.3, "fare": true, "haste": eager, "late": true, "do": "cut", "t": 14.0, "face": p, "carry": "", "undo": undo, "each": func() -> bool:
 			if not is_instance_valid(box.it) or (box.it as Creature).is_queued_for_deletion():
 				return true
 			var o := box.it as Creature
+			var got: Array = o.get_meta("cut", [0, 0])
 			G.snd.at("knife", o.global_position, -3.0)
 			if not o.skinned:
 				o.flay()
-				box.hide = int(o.d.get("hide", 0))
+				o.set_meta("cut", [got[0], int(o.d.get("hide", 0))])
 				return false
-			box.n = int(box.n) + 1
-			o.slice()
-			return o.meat_left <= 0 or int(box.n) >= 6,
+			if o.meat_left > 0:
+				got = [int(got[0]) + 1, got[1]]
+				o.set_meta("cut", got)
+				o.slice()
+			return o.meat_left <= 0 or int(got[0]) >= 6,
 		"fn": func() -> void:
 			undo.call()
-			if is_instance_valid(box.it) and (box.it as Creature).meat_left <= 0:
-				G.fauna.list.erase(box.it)
-				(box.it as Node).queue_free()  # и кости унесли
-			if int(box.n) > 0:
-				fn.call(int(box.n), bool(box.bird), int(box.hide))}]
+			if not is_instance_valid(box.it) or (box.it as Creature).is_queued_for_deletion():
+				return
+			var o := box.it as Creature
+			var got: Array = o.get_meta("cut", [0, 0])
+			o.remove_meta("cut")
+			if o.meat_left <= 0:
+				G.fauna.list.erase(o)
+				o.queue_free()  # и кости унесли
+			if int(got[0]) > 0 or int(got[1]) > 0:
+				fn.call(int(got[0]), bool(box.bird), int(got[1]))}]
 
 
 # --- общий стол

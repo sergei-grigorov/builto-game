@@ -153,7 +153,9 @@ func give_back() -> String:
 	s.moored = true
 	var goods := Freight.goods(s)
 	for id: String in goods.keys():
-		if not Items.has(id) or not Hold.take(s, id, int(goods[id])):
+		# Запас команды уже в этом счёте, а лежит не в трюме: иначе просили бы у трюма больше, чем там есть, и не взяли бы ничего.
+		goods[id] = int(goods[id]) - maxi(0, c.count(id))
+		if not Items.has(id) or int(goods[id]) <= 0 or not Hold.take(s, id, int(goods[id])):
 			goods.erase(id)
 	for id: String in c.store:
 		if Items.has(id) and c.count(id) > 0:

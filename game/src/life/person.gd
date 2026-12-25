@@ -41,6 +41,7 @@ var _load: MeshInstance3D
 var stroll := 0.0  # с какой скоростью шагает, пока его ведёт общее дело (шаг «ride»)
 var bearing := false  # держит на плечах конец общей ноши
 var _scare := 0.0
+var alarm: Dictionary = {}  # рядом хищник: дерётся или прячется, см. Defend
 
 
 ## Одежда по ремеслу: [рубаха, штаны]. Цвета - из рендеров-образцов.
@@ -206,6 +207,8 @@ func title() -> String:
 
 
 func _want_tool() -> String:
+	if not alarm.is_empty():
+		return str(alarm.tool)
 	if brain and _steps.is_empty():
 		return brain.tool
 	if not _steps.is_empty() and _on and _steps[0].do == "eat":
@@ -228,6 +231,8 @@ var _look_t := 0.0
 var _aimed := Vector3.INF  # к какой цели шёл и как близко к ней подходил
 var _best := 0.0
 var _vain := 0.0
+var _mark := Vector3.INF  # откуда за последние секунды так и не ушёл
+var _mark_t := 0.0
 var _trod := 0.0  # сколько прошёл с прошлой отметки на тропе
 
 
@@ -281,7 +286,17 @@ func _physics_process(dt: float) -> void:
 			_tread(dt, d)
 			return
 		_way.clear()
-	if _talk > 0.0:
+	if not alarm.is_empty():
+		var o := G.folk.defend.drive(self, dt)
+		dir = o[0]
+		sp = o[1]
+		if dir == Vector3.INF:
+			rotation.y = _yaw
+			_animate(dt, maxf(stroll, _riding(sp)), d)
+			return
+		if brain:
+			brain.bound = Vector3.INF
+	elif _talk > 0.0:
 		dir = p.global_position - global_position
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), dt * 5.0)
 		dir = Vector3.ZERO
@@ -464,7 +479,17 @@ func _physics_process(dt: float) -> void:
 		_vain = 0.0
 	else:
 		_vain += dt
-	if sp > 0.0 and _vain > 6.0 and d <= 25.0:
+	# Скребётся о стенку: шаги вроде есть, а место то же. Тогда не ждёт, пока совсем упрётся, а ищет другую дорогу.
+	if sp <= 0.0 or aside != Vector3.ZERO or _mark == Vector3.INF or G.flat(global_position - _mark).length() > 1.2:
+		_mark = global_position
+		_mark_t = 0.0
+	else:
+		_mark_t += dt
+	if _mark_t > 4.0 and (brain != null or not _steps.is_empty()):
+		_mark_t = 0.0
+		_stuck = 0.0
+		_baffled()
+	elif sp > 0.0 and _vain > 6.0 and d <= 25.0:
 		_vain = 0.0
 		_hand = -_hand
 		_goal = global_position + dir.normalized().rotated(Vector3.UP, _hand * G.rng.randf_range(1.2, 2.2)) * G.rng.randf_range(5.0, 9.0)
@@ -2054,6 +2079,8 @@ var _deed := ""  # чем занят без поручения: cook - стря�
 
 ## Каким движением сейчас работает. Пусто - своим ремеслом: мотыга, молот, удочка.
 func toil() -> String:
+	if not alarm.is_empty():
+		return str(alarm.task)
 	return brain.task if brain and _steps.is_empty() else str(_steps[0].do) if not _steps.is_empty() else _deed
 
 
