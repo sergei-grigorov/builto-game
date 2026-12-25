@@ -1131,7 +1131,7 @@ func _shut_eyes(on: bool) -> void:
 		_lids.material_override = _sk.mi.material_override
 		_lids.set_instance_shader_parameter("skin", _sk.mi.get_instance_shader_parameter("skin"))
 		if kid:
-			_lids.scale = Vector3(1.474, 1.34, 1.474)
+			_lids.scale = Vector3.ONE * 1.34
 		Shade.cast(_lids, false)
 		at.add_child(_lids)
 	_lids.visible = true
@@ -1140,7 +1140,8 @@ func _shut_eyes(on: bool) -> void:
 static var _lid: ArrayMesh
 
 
-## Два пухлых века с тёмной дугой ресниц. Место глаз - из tools/art/human.py.
+## Два пухлых века с тёмной дугой ресниц. Место, поворот и размер глаз - из tools/art/human.py (там же рост модели, 1,1):
+## веко выпуклее блика на зрачке, иначе глаза видны сквозь закрытые веки.
 static func _lid_mesh() -> ArrayMesh:
 	if _lid:
 		return _lid
@@ -1152,7 +1153,7 @@ static func _lid_mesh() -> ArrayMesh:
 	const U := 20
 	const W := 14
 	for s: float in [-1.0, 1.0]:
-		var turn := Basis(Vector3.UP, s * 0.15)
+		var turn := Basis(Vector3.UP, -s * 0.15)
 		var o := Vector3(0.0858 * s, 0.2761, -0.1956)
 		var base := v.size()
 		for j in W + 1:
@@ -1160,8 +1161,8 @@ static func _lid_mesh() -> ArrayMesh:
 			for i in U + 1:
 				var a := i * TAU / U
 				var d := Vector3(cos(b) * cos(a), sin(b), cos(b) * sin(a))
-				v.append(o + turn * (d * Vector3(0.0500, 0.0535, 0.0325)))
-				n.append((turn * (d / Vector3(0.0500, 0.0535, 0.0325))).normalized())
+				v.append(o + turn * (d * LID))
+				n.append((turn * (d / LID)).normalized())
 				var lash := j >= 4 and j <= 5
 				c.append(Color(0.22, 0.15, 0.13, 1.0) if lash else Color(0.92, 0.735, 0.59, 1.0))
 				uv.append(Vector2(0.0 if lash else 8.0, 0.0))
@@ -1303,6 +1304,7 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 				continue
 			if _dine > 0.0:
 				var up := smoothstep(0.35, 0.95, sin(tm * 1.9))
+const LID := Vector3(0.0520, 0.0555, 0.0410)  # полуоси века, метров
 				_pose("arm" + q, Vector3(1.20 + (0.85 * up if q == "R" else 0.0), 0, -0.22 * o - (0.12 * up if q == "R" else 0.0)), k)
 				continue
 			_pose("arm" + q, Vector3(0.85, 0, 0.05 * o), k)
