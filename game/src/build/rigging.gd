@@ -105,7 +105,7 @@ static func all(q: Build.Piece) -> Array:
 	for i in t.size():
 		var e: Array = t[i]
 		var y := float(k.deck) + float(e[0])
-		var p := _spar(rig, sx, rid, y, float(k.top) - float(k.deck))
+		var p := _spar(rig, sx, rid, y, float(k.top) - float(k.deck), i)
 		var L := snappedf(yard_long(k, e), 0.1)
 		var row := [Lang.t("нижняя"), Lang.t("вторая"), Lang.t("третья"), Lang.t("четвёртая")][i] as String
 		var at := sx * Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(x + float(k.th) * 0.5 + 0.09, y, 0))
@@ -176,7 +176,11 @@ static func _above(k: Dictionary, p: Build.Piece) -> float:
 	return maxf(0.0, float(k.deck) - (o.y - p.size.x * 0.5))
 
 
-static func _spar(rig: Rig, sx: Transform3D, rid: int, y: float, free: float) -> Build.Piece:
+## Рея этого яруса. Свою узнают по номеру: палубу под мачтой подняли уже после неё, и высота ярусов стала другой.
+static func _spar(rig: Rig, sx: Transform3D, rid: int, y: float, free: float, tier := -1) -> Build.Piece:
+	for p in rig.spars:
+		if tier >= 0 and p.fix == "yard" and int(p.data.get("mast", -1)) == rid and int(p.data.get("tier", -1)) == tier:
+			return p
 	for p in rig.spars:
 		if p.fix == "yard" and int(p.data.get("mast", -1)) == rid and absf((sx.affine_inverse() * p.xf.origin).y + float(p.data.get("rise", 0.0)) - y) < maxf(0.5, free * 0.09):
 			return p

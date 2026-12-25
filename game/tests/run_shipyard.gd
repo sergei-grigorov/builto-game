@@ -44,6 +44,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _timber(t)
 	if only.contains("z"):
 		await _trek(t)
+	if only.contains("y"):
+		await _yardless(t)
 	if only.contains("s"):
 		await _saved(t)
 	if only.contains("d"):
@@ -180,6 +182,40 @@ func _tail(t: Node) -> void:
 	await _done_with(t, y)
 
 
+## Приказаны паруса, а реи под ними нет, хотя этап с реями закрыт: её ставят, а не стоят с готовой парусиной.
+func _yardless(t: Node) -> void:
+	var y := await _hull(t, 13.0, ["ribs", "beams", "skin", "ballast", "hold", "deck", "hatch", "fore", "aft", "masts", "sprit", "yards", "stays"], "ketch")
+	y.now = false
+	var rig := G.build.rig
+	var yards := rig.spars.filter(func(p: Build.Piece) -> bool: return p.fix == "yard" and p.data.has("tier"))
+	t.ok(yards.size() > 1, "реи стоят: %d" % yards.size())
+	if yards.size() < 2:
+		return
+	# Палубу подняли после реи: рея та же, вторую рядом не вешают.
+	var p: Build.Piece = yards[0]
+	var was := p.xf
+	p.xf.origin.y -= 1.6
+	y._rig_ops()
+	t.ok(not (y.todo.yards as Array).any(func(e: Dictionary) -> bool: return e.op == "rig" and e.item == "yard"), "сдвинутую рею узнают, вторую не просят")
+	p.xf = was
+	G.build.remove((yards[1] as Build.Piece).id)
+	rig.refresh()
+	rig.dirty = true
+	y._rig_ops()
+	t.ok(y.left("yards") == 1, "одной реи нет: %d" % y.left("yards"))
+	_hire(y.s, 6, y.at + Vector3(0, 0, 9))
+	y.s.store = {"log": 20, "plank": 20, "rope": 40, "sailcloth": 160, "bread": 200, "stick": 20}
+	y.want("sails")
+	y.line = ["sails"]
+	Engine.time_scale = 6.0
+	await _until(t, y, 2500.0)
+	Engine.time_scale = 1.0
+	t.ok(y.line.is_empty() and y.left("sails") == 0 and y.left("yards") == 0, "рею поставили и паруса подняли, осталось: %s" % [y.line])
+	if not y.line.is_empty():
+		_idle(y)
+	await _done_with(t, y)
+
+
 ## Рядом леса нет: часть отряда уходит в дальний, пропадает из виду, рубит по часам и приносит ровно столько, сколько срубила.
 func _trek(t: Node) -> void:
 	var s := G.folk.squad
@@ -279,7 +315,7 @@ func _trek(t: Node) -> void:
 func _idle(y: Shipyard) -> void:
 	for st: String in y.line.slice(0, 4):
 		var list: Array = y.todo.get(st, [])
-		print("      стоят: ", st, " мешает '", y._why(st), "' дел ", list.size(), " ", list.slice(0, 3).map(func(e: Dictionary) -> String: return "%s %s ф%d ждёт %s нет '%s'" % [e.op, e.item, int(e.ph), e.get("wait", false), y._short(y._price(e))]))
+		print("      стоят: ", st, " мешает '", y._why(st), "' дел ", list.size(), " ", list.slice(0, 3).map(func(e: Dictionary) -> String: return "%s %s ф%d ждёт %s нет '%s'" % [e.op, e.get("name", e.item), int(e.ph), e.get("wait", false), y._short(y._price(e))]))
 	print("      люди: ", y.s.mates.map(func(m: Dictionary) -> String: return "%s/%s" % [m.job, m.get("get", "")]), " в руках ", y._flight.size(), " поиск ", y.s._seek.keys().map(func(k: String) -> String: return "%s:%s шире %s" % [k, "есть" if not (y.s._seek[k].best as Dictionary).is_empty() else "пусто", y.s._seek[k].get("wide", 0)]))
 
 

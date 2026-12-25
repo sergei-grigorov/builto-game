@@ -1912,6 +1912,12 @@ func _stall() -> void:
 	if _quiet < 5:
 		return
 	_quiet = 0
+	# Парус ждёт рею, а этап с реями уже закрыт: недостающее ставят тем же приказом, а не расходятся.
+	for k: String in Draft.RIG:
+		if (o.on as Dictionary).has(k) and not k in line and not k in o.get("none", []) and not (o.get("off", {}) as Dictionary).has(k) and not (o.get("skip", {}) as Dictionary).has(k) and left(k) > 0 and _why(k) == "":
+			line.push_front(k)
+			ver += 1
+			return
 	halt = true
 	_again_at = G.sky.time + 0.08
 	for st: String in line:
