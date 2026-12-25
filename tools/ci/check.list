@@ -310,7 +310,7 @@ magazine s 2
 magazine w 4
 magazine dg 3
 magazine b 3
-shipyard e 8.7 =900
+shipyard e 4 =900
 shipyard o 3
 lay r 2
 walk h 3
@@ -327,24 +327,3 @@ shipyard d24 5
 parcel r 1.5
 ports s 0.7
 crowd y 2
-
-# Звери, дальние ходки, палубы, кнопки
-defend c 1.2
-defend b 1.7
-defend w 1.4
-defend h 1.4
-defend v 1.3
-beast - 1.1
-rim t 1.6
-rim w 1.1
-rim l 1.8
-rim q 0.8
-woodless - 9.8 =1700
-shipyard z 1.5
-shipyard k17 17.2 =1700
-tick - 1
-buttons gwr 1
-buttons b 0.8
-buttons pcs 0.7
-buttons h 0.7
-buttons vjl 0.8
