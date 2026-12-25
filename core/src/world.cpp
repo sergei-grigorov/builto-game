@@ -581,8 +581,10 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
         const float b = gen_.beach(x, z, c), share = q.natural ? 1.0F : top;
         float flat = smooth(0.48F, 0.20F, slope);
         // Ниже прежней земли дёрна не бывает: недокопанный клочок в яме - уже земля.
+        // И выше не бывает: бок насыпи - земля до самой подошвы.
         if (soft_ && !q.natural)
-            flat *= smooth(0.34F, 0.16F, c.height - y);
+            flat *= smooth(0.34F, 0.16F, c.height - y) *
+                    smooth(0.36F, 0.16F, y - c.height - 3.4F * c.rock);
         grass = flat * std::min(share, 1 - b);
         // Обрывчик у пляжа - тоже песок, а не полоса голой земли.
         sand = std::max(
@@ -1536,6 +1538,9 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
             kept[lid(i, j)] =
                 most > 0.05F ? clamp01(0.5F + (edge - down) / std::clamp(most * 1.2F, 0.12F, 0.5F))
                              : w;
+            // А где у ямы лежит насыпь, дёрна не видно: земля там выше прежней.
+            if (down < -0.05F)
+                kept[lid(i, j)] = std::min(kept[lid(i, j)], clamp01(0.5F + (0.13F + down) / 0.16F));
         }
     return true;
 }
