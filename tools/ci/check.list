@@ -259,12 +259,30 @@ breaker yh 4
 breaker r 3
 breaker dw 4
 
-# Появятся, когда вольются: чего нет в коде, то пропускается само
+join p 2
+join h 2
+join nob 4
+wake nm 4
+wake fs 4
+wake irb 5
+kin no 4
+kin hb 4
+kin ar 4
+kin wl 4
+chase bdr 3
+chase wht 3
+logs - 4
+snare hpts 4
+snare gv 3
 magazine m 4
-magazine f 3
+magazine fas 5
 magazine w 4
-magazine a 4
-magazine sd 4
-wait - 4
-pole - 3
-court - 4
+magazine dg 3
+magazine b 3
+shipyard e 4 =900
+shipyard o 3
+lay r 2
+walk h 3
+report b 2
+order v 2
+order bm 4

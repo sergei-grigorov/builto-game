@@ -421,7 +421,7 @@ func _job(q: Person, what: String, at: Vector3, r: Dictionary) -> Array:
 							n += 1
 							b.queue_free()}, put.call("log", 2, "log")]
 		"stone", "block":
-			var it := _find(q, c, 70.0, func(d: Dictionary, _i: Dictionary) -> bool: return d.t == "rock" and float(d.r) < 2.4)
+			var it := _find(q, c, 70.0, func(d: Dictionary, i: Dictionary) -> bool: return d.t == "rock" and float(d.r) < 2.4 and G.world.water_level(i.p.x, i.p.z) < -900.0)  # валун в реке не берут
 			var p: Vector3 = it.p if not it.is_empty() else c + Vector3(G.rng.randf_range(-7, 7), 0, G.rng.randf_range(-7, 7))
 			if G.world.water_level(p.x, p.z) > -900.0:
 				return []

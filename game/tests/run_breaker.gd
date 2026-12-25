@@ -538,6 +538,12 @@ func _w() -> void:
 				return "-" if q == null else "%s:%s" % [(q.brain as Mate).chore.get("k", q.state), (q.brain as Mate).chore.get("do", "")])])
 			var e: Dictionary = X._next(Vector3.INF)
 			print("           мачта %s, заняты %d, дальше %s %s, шторм %s, волна %.2f, ветер %.2f, ремонт %s, снабжение %s" % [{"t": X._mast.get("t"), "men": X._mast.get("men"), "ready": X._mast.get("ready"), "need": X._mast.get("need")} if not X._mast.is_empty() else {}, X._busy.size(), e.get("f"), e.p.item if e.get("p") else "-", X._storm(), G.water.amp, G.sky.wind, crew.mend.chores.map(func(j: Dictionary) -> String: return str(j.k)), G.folk.refit.of(v) != null])
+			for m: Dictionary in crew.mates:
+				var q := crew.person(m)
+				var b := q.brain as Mate if q else null
+				if b:
+					print("             ", m.name, " ", q.state, " дело ", b.task, " ждёт %.1f" % b.ask, " роль ", m.role, " занят ", [b.trip != null, b.haul != null, b.stow != null, is_instance_valid(b.ferry), b.shore, b.ship == crew.vessel, m.get("away", false), m.has("held"), b.visit.is_empty()], " шагов ", q._steps.size(), " от игрока %.0f" % q.global_position.distance_to(G.player.global_position), " место ", b.post.get("at", "-"))
+			print("             игрок: ", G.player.deck, " мёртв ", G.player.dead, " в воде ", G.player.in_water, " экран ", G.hud.name_open, " отчёт ", G.folk.report.now.get("key", "-"))
 		if not X.on():
 			break
 	Engine.time_scale = 1.0

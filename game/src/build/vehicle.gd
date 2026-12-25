@@ -1707,15 +1707,17 @@ func options(a: Acts) -> void:
 		return
 	if a.hand_kind() == "rod":
 		a.list.append(Acts.act(Lang.t("Забросить"), "rod", "cast", 0.7, func() -> void: a.angler.cast()))
-	a.list.append(Acts.act(Lang.t("Встать"), "@up", "", 0.0, G.player.leave_vehicle))
+	a.list.append(Rank.low(Acts.act(Lang.t("Встать"), "@up", "", 0.0, G.player.leave_vehicle)))
+	a._o_kit(G.player.bag.hand())
+	a.snack()
 	if a.hand_kind() == "paddle" and _afloat:
 		a.list.push_front(Acts.act(Lang.t("Грести"), a.hand_id(), "paddle", 0.9, func() -> void: paddle(-global_basis.z), true))
 	rig.helm_acts(a, global_transform.affine_inverse() * G.player.global_position)
-	a.list.append(Acts.act(Lang.t("На якорь") if not moored else Lang.t("Поднять якорь"), "anchor", "", 0.0, func() -> void:
+	a.list.append(Rank.low(Acts.act(Lang.t("На якорь") if not moored else Lang.t("Поднять якорь"), "anchor", "", 0.0, func() -> void:
 		moored = not moored
-		G.snd.at("metal", global_position)))
+		G.snd.at("metal", global_position))))
 	if G.folk.seas.open:
-		a.list.append(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle()))
+		a.list.append(Rank.low(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle())))
 	var s := Lang.t("%d км/ч") % int(linear_velocity.length() * 3.6)
 	if _sail > 0.0 or not rig.spars.is_empty():
 		var d := -global_basis.z

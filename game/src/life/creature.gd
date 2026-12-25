@@ -1015,11 +1015,12 @@ func options(a: Acts) -> void:
 				a.label += Lang.t(": нужно седло")
 	var k := a.hand_kind()
 	var hit := Acts.act(Lang.t("Ударить"), id if id != "" else "@hand", "stab" if k in ["spear", "knife"] else "chop", 0.62, func() -> void: a.strike(self), true)
-	if a.list.is_empty() or not tame and k in ["spear", "axe", "knife"]:
-		if tame:
-			a.list.append(hit)
-		else:
-			a.list.push_front(hit)
+	if tame:
+		a.list.append(Rank.low(hit) if k in ["spear", "axe", "knife"] else Rank.small(hit))  # своего зверя случайно не бьют
+	elif Items.get_def(id).has("food"):
+		a.list.append(Rank.low(hit))
+	elif k in ["spear", "axe", "knife"] or a.list.is_empty():
+		a.list.push_front(hit)
 	else:
 		a.list.append(hit)
 

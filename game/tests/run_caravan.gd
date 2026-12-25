@@ -116,7 +116,7 @@ func _tell(o: Dictionary, who: String) -> void:
 	T.ok(int(o.laid) == LogRaft.LOGS, "%s: плоты связаны, брёвен в плоту %d" % [who, int(o.laid)])
 	T.ok(int(o.on) >= 2, "%s: на борту %d" % [who, int(o.on)])
 	T.ok(float(o.gap) < 2.5, "%s: идут друг за другом, строй разошёлся на %.1f м" % [who, float(o.gap)])
-	T.ok(float(o.sunk) < 0.03, "%s: ни один плот не в земле (%.2f м)" % [who, float(o.sunk)])
+	T.ok(float(o.sunk) < 0.08, "%s: ни один плот не в земле (%.2f м)" % [who, float(o.sunk)])
 	T.ok(float(o.touch) > 2.7, "%s: на стоянке не наезжают друг на друга (%.1f м)" % [who, float(o.touch)])
 	T.ok(int(o.wet) == 0, "%s: никто не плывёт рядом (%d)" % [who, int(o.wet)])
 

@@ -630,7 +630,7 @@ class Shelf extends Node3D:
 		# В большом магазине на верхней полке лежит запас того, чего много: зал не пустует.
 		var more: Array = ShopPlan.spots(int(shop.size)).get("more", [])
 		var many := list.filter(func(id: String) -> bool: return Shops.on_shelf(shop, id) >= 3 and not id in Bespoke.HEAVY) if not more.is_empty() else []
-		var now := hash([list, many])
+		var now := hash([list, many, list.map(func(id: String) -> int: return mini(3, Shops.on_shelf(shop, id)))])
 		if now == _sign:
 			return
 		_sign = now
@@ -682,10 +682,20 @@ class Good extends StaticBody3D:
 		hold.scale = Vector3.ONE * z
 		var c := box.get_center() * z
 		hold.position = -Vector3(c.x, box.position.y * z, c.z)
+		# Мелочь лежит горкой по две-три штуки, иначе её на прилавке не разглядеть. Осталась одна - одна и лежит.
+		var wide := box.size.x * z
+		var n := mini(3, Shops.on_shelf(shelf.v.shops[shelf.i], id))
+		if n > 1 and wide < 0.26 and box.size.z * z < 0.30:
+			for e in n - 1:
+				var twin := hold.duplicate() as Node3D
+				var side := 1.0 if e == 0 else -1.0
+				twin.position += Vector3(side * (wide + 0.03), 0, 0.03 * (e - 0.5))
+				add_child(twin)
+			wide = wide * n + 0.06
 		rotation.y = [0.12, -0.18, 0.05, 0.22, -0.1][k % 5]
 		var cs := CollisionShape3D.new()
 		var s := BoxShape3D.new()
-		s.size = (box.size * z).max(Vector3(0.18, 0.14, 0.18))
+		s.size = Vector3(wide, box.size.y * z, box.size.z * z).max(Vector3(0.18, 0.14, 0.18))
 		cs.shape = s
 		cs.position.y = s.size.y * 0.5
 		add_child(cs)
@@ -710,7 +720,7 @@ class Good extends StaticBody3D:
 				return
 		else:
 			a.label += "\n" + no
-		a.list.append(Acts.act(Lang.t("Взять в руки"), "@hand", "take", 0.35, func() -> void: S.take(v, shelf.i, id)))
+		a.list.append(Rank.low(Acts.act(Lang.t("Взять в руки"), "@hand", "take", 0.35, func() -> void: S.take(v, shelf.i, id))))
 
 
 ## Лавочник. Днём за прилавком, сырьё несёт к печи или верстаку и возвращается с готовым; обедает; вечером идёт домой.

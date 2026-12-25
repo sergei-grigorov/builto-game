@@ -20,9 +20,9 @@ static func spots(size: int) -> Dictionary:
 			list.append_array(_row(Vector3(0.4, 1.30, -z - 0.36), 3.2, 4))
 			return {"at": Vector3(0.80, 0.06, z + 0.85), "work": Vector3(-1.45, 0.06, -z - 1.15), "way": [Vector3(-1.5, 0.0, z - 1.0), Vector3(-1.5, 0.06, z + 0.9)], "front": Vector3(0.80, 0, z - 1.35), "door": Vector3(-1.5, 0, z - 1.2), "shelf": list}
 	var d := BIG.y * 0.5
-	# Витрины у окон первыми: товар видно с улицы.
-	var out := _row(Vector3(-2.45, 0.93, 0.42 - d), 1.9, 3)
-	out.append_array(_row(Vector3(2.55, 0.93, 0.42 - d), 1.9, 3))
+	# Сперва лотки на улице, под навесами у окон: товар видно издали, и купить его можно не заходя.
+	var out := _row(Vector3(-2.45, 0.74, -d - 0.47), 2.0, 3)
+	out.append_array(_row(Vector3(2.55, 0.74, -d - 0.47), 2.0, 3))
 	out.append_array(_row(Vector3(0.5, 1.14, 0.62), 4.4, 6))
 	out.append_array(_row(Vector3(0.0, 1.45, d - 0.48), 5.6, 6))
 	out.append_array(_row(Vector3(-2.7, 0.86, -1.5), 1.1, 2))
@@ -146,8 +146,10 @@ static func _big(kind: String) -> Array:
 		var c := (float(g[0]) + float(g[1])) * 0.5
 		for e: float in [-0.55, 0.55]:
 			out.append(Blueprint._fit("window", c + e, 1.44, -d, 1.09, 1.42, 0.0))
-		out.append(_p("plank", Vector3(c, 0.87, 0.42 - d), Vector3(2.2, 0.06, 0.5), 0.0, {"nail": true}))
-		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.32), Vector3(c, 2.22, -d - wall - 0.44)), Vector3(2.5, 0.05, 0.95), {"paint": hue, "awn": {"food": 0, "craft": 1}.get(kind, 2), "nail": true}])
+		out.append(_p("plank", Vector3(c, 0.70, -d - wall - 0.29), Vector3(2.2, 0.06, 0.54), 0.0, {"nail": true}))
+		for e: float in [-1.0, 1.0]:
+			out.append(_post(Vector3(c + e, 0, -d - wall - 0.48), 0.67, 0.08))
+		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.32), Vector3(c, 2.20, -d - wall - 0.50)), Vector3(2.5, 0.05, 1.1), {"paint": hue, "awn": {"food": 0, "craft": 1}.get(kind, 2), "nail": true}])
 	out.append(["plank", Transform3D(Basis.IDENTITY, Vector3(-0.05, 2.54, -d - wall - 0.05)), Vector3(1.9, 0.6, 0.08), {"shop": kind, "flat": true, "nail": true}])
 	out.append(board(kind, Vector3(-1.15, 2.72, -d - 0.17)))
 	out.append(board("arms" if kind == "craft" else "goods" if kind == "food" else "food" if kind == "goods" else kind, Vector3(2.9, 2.72, -d - 0.17)))

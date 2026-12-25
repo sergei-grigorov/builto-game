@@ -1234,6 +1234,8 @@ func options(a: Acts) -> bool:
 		else:
 			a.list.append(Acts.act(Lang.t("Повиниться"), "@talk", "", 0.0, func() -> void: answer("own")))
 		a.list.append(Acts.act(Lang.t("Отпираться"), "@down", "", 0.0, func() -> void: answer("deny")))
+		for q in a.list:
+			Rank.low(q)  # на суде отвечают нарочно, а не касанием экрана
 		return false
 	if me.is_empty() or me.held.step == "run" or me.held.get("loose", false):
 		Breakaway.offer(a)
@@ -1326,6 +1328,7 @@ func _loot(a: Acts) -> void:
 	for id: String in (t.load as Dictionary).keys().slice(0, 3):
 		if int(t.load[id]) > 0 and Items.has(id):
 			a.list.append(Acts.act(Lang.t("Взять тайком: %s") % Lang.low(Items.title(id)), id, "take", 0.9, func() -> void: pilfer(t, id, 3)))
+			Rank.small(a.list[-1])
 
 
 ## Связаны ли сейчас руки.

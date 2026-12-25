@@ -28,6 +28,7 @@ MOST = 14  # машин
 LIMIT = 20 * 60  # секунд на прогон, если не сказано иное
 AGAIN = 15 * 60  # провал дольше этого второй раз не гоняем: машине отпущено 50 минут
 QUIET = 240  # после ошибки в коде прогон часто замирает: столько ждём вывода и снимаем
+DUMB = 360  # и без ошибки столько молчат только зависшие
 LOGS = os.environ.get("CHECK_LOGS", "/tmp/check")
 
 
@@ -102,10 +103,20 @@ def play(what, letters, flags, log):
             still = now if size != was else still
             if now - t > limit:
                 why = "не уложился"
+            elif now - still > DUMB:
+                why = "замер"
             elif now - still > 20 and (b := open(log, "rb").read()) and (b"'new' on a null value" in b or now - still > QUIET and b"SCRIPT ERROR" in b):
                 why = "замер после ошибки"
         if why:
-            os.killpg(p.pid, signal.SIGKILL)
+            os.kill(p.pid, signal.SIGSEGV)  # на прощание движок печатает, где стоял скрипт
+            try:
+                p.wait(15)
+            except subprocess.TimeoutExpired:
+                pass
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
         p.wait()
     text = open(log, encoding="utf-8", errors="replace").read()
     return (124 if why else p.returncode), int(time.monotonic() - t), text, why

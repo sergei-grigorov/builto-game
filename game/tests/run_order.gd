@@ -355,7 +355,11 @@ func _ship(t: Node) -> void:
 	G.sky.time = floorf(G.sky.time) + 10.0 / 24.0  # работы только днём
 	v.bilge.rooms[0].water = 0.5
 	v.bilge.total(v)
-	await wait(t, func() -> bool: return m.held.get("toil", false) and s.person(m).state == "work", 40.0)
+	await wait(t, func() -> bool:
+		if v.water < 0.3:  # команда черпает споро: пока арестанта ведут, течь не кончается
+			v.bilge.rooms[0].water = 0.5
+			v.bilge.total(v)
+		return m.held.get("toil", false) and s.person(m).state == "work", 40.0)
 	t.ok(m.held.get("toil", false) and s.person(m).state == "work", "течь: выводят откачивать воду, %.2f" % v.water)
 	v.bilge.rooms[0].water = 0.0
 	v.bilge.total(v)
