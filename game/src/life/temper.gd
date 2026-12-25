@@ -116,6 +116,7 @@ static func act(c: Court, m: Dictionary, what: String) -> String:
 	if s.host is Gang.Band and what == "stint" and (s.host as Gang.Band).me:
 		(s.host as Gang.Band).fine += 2
 	var eyes := c.around(m)
+	G.folk.culprit.plot.spot(s, m, what)
 	Court.seen(s, what, eyes[G.rng.randi() % eyes.size()].name if not eyes.is_empty() else "", k)
 	return what
 

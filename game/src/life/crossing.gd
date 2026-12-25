@@ -197,12 +197,28 @@ func _beside(r: Dictionary) -> Vector3:
 	return d.cross(Vector3.UP) * 3.3 * [0, 1, -1, 2, -2][rafts.find(r) % 5]
 
 
-## Где плот сейчас: недовязанный лежит у самой кромки, готовый - на глубине по пояс.
+var _docks := {}  # плот -> [его место в ряду, стоянка у своего берега, у чужого]
+
+
+## Где он стоит у этого берега: носом к нему, но весь на воде.
+func _dock(r: Dictionary, side: int) -> Vector3:
+	var i := rafts.find(r)
+	var d: Array = _docks.get(int(r.id), [])
+	if d.is_empty() or int(d[0]) != i:
+		var a := G.vec(r.a) + _beside(r)
+		var b := G.vec(r.b) + _beside(r)
+		var yaw := _yaw_of(r)
+		d = [i, LogRaft.off(a, yaw, b - a, a.distance_to(b) * 0.45), LogRaft.off(b, yaw, a - b, a.distance_to(b) * 0.45)]
+		_docks[int(r.id)] = d
+	return d[1 + side]
+
+
+## Где плот сейчас. Вяжут его тут же, на мелкой воде у берега.
 func place(r: Dictionary) -> Vector3:
-	var a := G.vec(r.a) + _beside(r)
+	var a := _dock(r, 0)
+	var b := _dock(r, 1)
 	if int(r.tie) < 2:
-		return a.lerp(shore(r, 0), 0.45)
-	var b := G.vec(r.b) + _beside(r)
+		return a
 	if int(r.side) == 1:
 		var c := a
 		a = b

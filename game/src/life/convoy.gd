@@ -521,7 +521,7 @@ func _arrived(r: Run) -> void:
 			if q:
 				q.tied = true
 			_step(r, "lead")
-			if h.by != "" and h.how == "rope" and not r.m.has("me") and _reachable(r):
+			if h.by != "" and h.how == "rope" and c.s.host == null and not r.m.has("me") and _reachable(r):
 				h.seen = true
 				_step(r, "bring")
 		"lead":
@@ -834,22 +834,27 @@ func _feed_far(m: Dictionary) -> void:
 static func cell(v: Vehicle) -> Dictionary:
 	var id := v.get_instance_id()
 	var was: Array = _cells.get(id, [])
-	if not was.is_empty() and int(was[0]) == v.parts.size():
+	if not was.is_empty() and int(was[0]) == v.rev:
 		return was[1]
 	if _cells.size() > 12:
 		_cells.clear()
-	var out := _cell(v)
-	_cells[id] = [v.parts.size(), out]
+	# Судно побили или подлатали: место держим прежнее, если оно ещё годится, иначе сидельца перекинуло бы в другой угол трюма.
+	var out := _cell(v, was[1].at if not was.is_empty() else Vector3.INF)
+	_cells[id] = [v.rev, out]
 	return out
 
 
 static var _cells: Dictionary = {}
 
 
-static func _cell(v: Vehicle) -> Dictionary:
+static func _cell(v: Vehicle, keep := Vector3.INF) -> Dictionary:
 	var best := {}
 	var bs := 1e9
 	var all := Berth.levels(v)
+	# Что может мешать: обшивку, набор и настил отбираем заранее, иначе на большом судне это миллион проверок разом.
+	var stuff: Array[Build.Piece] = v.parts.filter(func(q: Build.Piece) -> bool:
+		var f: String = q.data.get("form", "")
+		return not f in ["deck", "skin", "inner", "keel", "rib", "beam", "cap", "trim"] and (q.fix != "" or f in ["grate", "bulk", "mast"] or q.item in ["ladder", "mast", "cannon"]))
 	for i in all.size():
 		var l: Dictionary = all[i]
 		var tall := float(l.above) - float(l.y)
@@ -867,18 +872,14 @@ static func _cell(v: Vehicle) -> Dictionary:
 				if not all.any(func(o: Dictionary) -> bool: return float(o.y) > float(l.y) + 1.2 and o.wide.has(k)) or Berth.private(v, p):
 					continue
 				var free := true
-				for q in v.parts:
-					var f: String = q.data.get("form", "")
-					if f in ["deck", "skin", "inner", "keel", "rib", "beam", "cap", "trim"]:
-						continue
+				for q in stuff:
 					var d := q.xf.origin - p
-					var r := minf(1.2, maxf(q.size.x, q.size.z) * 0.5)
-					if d.y > -0.5 and d.y < 1.7 and Vector2(d.x, d.z).length() < 0.75 + r and (q.fix != "" or f in ["grate", "bulk", "mast"] or q.item in ["ladder", "mast", "cannon"]):
+					if d.y > -0.5 and d.y < 1.7 and Vector2(d.x, d.z).length() < 0.75 + minf(1.2, maxf(q.size.x, q.size.z) * 0.5):
 						free = false
 						break
 				if not free:
 					continue
-				var s := i * 6.0 - absf(z) * 0.6
+				var s := i * 6.0 - absf(z) * 0.6 - (100.0 if keep != Vector3.INF and p.distance_to(keep) < 0.3 else 0.0)
 				if s < bs:
 					bs = s
 					best = {"how": "hold", "at": p, "yaw": PI * 0.5 * e, "side": e, "guard": {"at": Vector3(p.x - e * 1.35, p.y, z + 0.35), "yaw": -PI * 0.5 * e}}
@@ -987,11 +988,11 @@ func _ship_held(r: Run, b: Mate, q: Person, dt: float) -> void:
 ## Светлое место на верхней палубе, куда выводят: у мачты или посередине.
 static func _open_deck(v: Vehicle) -> Dictionary:
 	var id := v.get_instance_id()
-	if not _tops.has(id):
+	if not _tops.has(id) or int(_tops[id][0]) != v.rev:
 		if _tops.size() > 12:
 			_tops.clear()
-		_tops[id] = {"at": Mate.on_deck(v, Vector3(v._wide * 0.22, 0, v._len * 0.04)), "yaw": -PI * 0.5}
-	return _tops[id]
+		_tops[id] = [v.rev, {"at": Mate.on_deck(v, Vector3(v._wide * 0.22, 0, v._len * 0.04)), "yaw": -PI * 0.5}]
+	return _tops[id][1]
 
 
 static var _tops: Dictionary = {}
@@ -1124,7 +1125,7 @@ func _gaze(b: Mate, q: Person, dt: float) -> bool:
 
 static func _rail(v: Vehicle, e: float) -> Array:
 	var id := "%d %d" % [v.get_instance_id(), int(e)]
-	if not _rails.has(id):
+	if not _rails.has(id) or int(_rails[id][0]) != v.rev:
 		if _rails.size() > 12:
 			_rails.clear()
 		var out := []
@@ -1137,8 +1138,8 @@ static func _rail(v: Vehicle, e: float) -> Array:
 				x = (float(w[1]) if e > 0.0 else float(w[0])) - e * 0.42
 			var p := Mate.on_deck(v, Vector3(x if absf(x) > 0.3 else e * v._wide * 0.3, 0, z))
 			out.append(p)
-		_rails[id] = out
-	return _rails[id]
+		_rails[id] = [v.rev, out]
+	return _rails[id][1]
 
 
 static var _rails: Dictionary = {}
@@ -1832,8 +1833,8 @@ class Bonds extends Node3D:
 		t.outer_radius = 0.105
 		t.rings = 14
 		t.ring_segments = 8
-		_loop.mesh = t
-		_loop.material_override = _tone(ROPE)
+		_loop.mesh = soft(t)
+		dye(_loop, ROPE)
 		add_child(_loop)
 		_line = MultiMeshInstance3D.new()
 		_line.multimesh = MultiMesh.new()
@@ -1843,16 +1844,29 @@ class Bonds extends Node3D:
 		k.bottom_radius = 0.018
 		k.height = 1.0
 		k.radial_segments = 6
-		_line.multimesh.mesh = k
+		_line.multimesh.mesh = soft(k)
 		_line.multimesh.instance_count = 8
-		_line.material_override = _tone(ROPE)
+		dye(_line, ROPE)
 		add_child(_line)
 
-	static func _tone(col: Color) -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = col
-		m.roughness = 0.9
-		return m
+	## Свет в мире считает общий материал, а стандартный остаётся чёрным. Ему нужны цвет вершин и вид поверхности в развёртке: 0 - простая.
+	static func soft(m: PrimitiveMesh) -> ArrayMesh:
+		var a := m.get_mesh_arrays()
+		var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var uv := PackedVector2Array()
+		uv.resize(n)
+		var col := PackedColorArray()
+		col.resize(n)
+		col.fill(Color.WHITE)
+		a[Mesh.ARRAY_TEX_UV] = uv
+		a[Mesh.ARRAY_COLOR] = col
+		var out := ArrayMesh.new()
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		return out
+
+	static func dye(n: GeometryInstance3D, col: Color) -> void:
+		n.material_override = G.mat("solid")
+		n.set_instance_shader_parameter("tint", col)
 
 	func _exit_tree() -> void:
 		if is_instance_valid(_cage):
@@ -1952,8 +1966,8 @@ class Bonds extends Node3D:
 			t.outer_radius = 0.38
 			t.rings = 24
 			t.ring_segments = 8
-			n.mesh = t
-			n.material_override = _tone(ROPE)
+			n.mesh = soft(t)
+			dye(n, ROPE)
 			n.position = at + Vector3(0, 0.72 + i * 0.13, -0.17)
 			n.scale = Vector3(1, 1, 1.15)
 			_wrap.add_child(n)
@@ -1993,12 +2007,12 @@ class Bonds extends Node3D:
 		k.bottom_radius = 0.028
 		k.height = 1.0
 		k.radial_segments = 8
-		mm.multimesh.mesh = k
+		mm.multimesh.mesh = soft(k)
 		mm.multimesh.instance_count = n + 3
 		for i in n + 1:
 			var p := a.lerp(b, float(i) / n)
 			mm.multimesh.set_instance_transform(i, _bar(p, p + Vector3(0, high, 0)))
 		mm.multimesh.set_instance_transform(n + 1, _bar(a + Vector3(0, high * 0.25, 0), b + Vector3(0, high * 0.25, 0)))
 		mm.multimesh.set_instance_transform(n + 2, _bar(a + Vector3(0, high * 0.92, 0), b + Vector3(0, high * 0.92, 0)))
-		mm.material_override = _tone(IRON)
+		dye(mm, IRON)
 		to.add_child(mm)

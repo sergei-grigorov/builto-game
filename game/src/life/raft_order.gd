@@ -21,7 +21,9 @@ static func lay(s: Squad, gun: bool) -> String:
 	drop(s)
 	var dry := _dry(w)
 	w += ((w - dry) * Vector3(1, 0, 1)).normalized() * 0.9  # плот длинный: корма у самой кромки, нос на глубине
-	s.plot = {"at": w, "dry": dry, "gun": gun, "logs": [], "tie": 0, "armed": false, "yaw": atan2(-(w - dry).x, -(w - dry).z)}
+	var yaw := atan2(-(w - dry).x, -(w - dry).z)
+	w = LogRaft.off(w, yaw, w - dry)
+	s.plot = {"at": w, "dry": dry, "gun": gun, "logs": [], "tie": 0, "armed": false, "yaw": yaw}
 	if s.depot == Vector3.INF or s.depot.distance_to(dry) > 60.0:
 		s.depot = _aside(dry, w)
 	return ""
@@ -85,11 +87,12 @@ static func work(s: Squad, q: Person) -> Array:
 			return s._craft(q, "log")
 		s.spend({"log": 1})
 		o.busy = int(o.get("busy", 0)) + 1
+		var due := {"log": 1}
 		var back := func() -> void:
 			o.busy = maxi(0, int(o.busy) - 1)
 			s.add("log", 1)
-		return [{"go": s._by_depot(q), "r": 1.8, "do": "lift", "t": 0.9, "face": s.depot, "carry": "", "undo": back, "fn": func() -> void: G.snd.at("place_wood2", s.depot, -8.0)},
-			{"go": by, "r": 1.7, "do": "drop", "t": 0.9, "face": at, "carry": "log", "wait": 60.0, "undo": back, "fn": func() -> void:
+		return [{"go": s._by_depot(q), "r": 1.8, "do": "lift", "t": 0.9, "face": s.depot, "carry": "", "undo": back, "due": due, "fn": func() -> void: G.snd.at("place_wood2", s.depot, -8.0)},
+			{"go": by, "r": 1.7, "do": "drop", "t": 0.9, "face": at, "carry": "log", "wait": 60.0, "undo": back, "due": due, "fn": func() -> void:
 				o.busy = maxi(0, int(o.busy) - 1)
 				(o.logs as Array).append({"id": "log", "n": 1})
 				_draw(s)
@@ -102,7 +105,7 @@ static func work(s: Squad, q: Person) -> Array:
 			return s._craft(q, "rope")
 		s.spend({"rope": 1})
 		o.lock = true
-		return [{"go": by, "r": 1.6, "do": "tie", "t": 6.0, "face": at, "carry": "", "undo": func() -> void:
+		return [{"go": by, "r": 1.6, "do": "tie", "t": 6.0, "face": at, "carry": "", "due": {"rope": 1}, "undo": func() -> void:
 			o.erase("lock")
 			s.add("rope", 1), "fn": func() -> void:
 			o.erase("lock")
@@ -117,11 +120,12 @@ static func work(s: Squad, q: Person) -> Array:
 	else:
 		G.player.bag.take("cannon", 1)
 	o.lock = true
+	var gun := {"cannon": 1}
 	var undo := func() -> void:
 		o.erase("lock")
 		s.add("cannon", 1)
-	return [{"go": s._by_depot(q), "r": 1.8, "do": "lift", "t": 1.5, "face": s.depot, "carry": "", "undo": undo, "fn": func() -> void: G.snd.at("metal", s.depot, -6.0)},
-		{"go": by, "r": 1.8, "do": "build", "t": 6.0, "face": at, "carry": "cannon", "wait": 90.0, "undo": undo, "fn": func() -> void:
+	return [{"go": s._by_depot(q), "r": 1.8, "do": "lift", "t": 1.5, "face": s.depot, "carry": "", "undo": undo, "due": gun, "fn": func() -> void: G.snd.at("metal", s.depot, -6.0)},
+		{"go": by, "r": 1.8, "do": "build", "t": 6.0, "face": at, "carry": "cannon", "wait": 90.0, "undo": undo, "due": gun, "fn": func() -> void:
 			o.erase("lock")
 			if is_instance_valid(v) and not v.lost:
 				RaftGun.mount(v, Vector3(0, top(v), 0), 0.0)

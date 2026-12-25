@@ -18,6 +18,7 @@ var _by: Array[Button] = []
 var _box: VBoxContainer
 var _t := 0.0
 var _note: Label
+var _purse := true  # платит казна команды: груз на судне общий, и деньги за него общие
 
 
 func _ready() -> void:
@@ -31,7 +32,7 @@ func _ready() -> void:
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 8)
 	p.add_child(_box)
-	if G.folk.freight.of_ship(ship):
+	if G.folk.freight.dealing(ship):
 		_progress()
 	else:
 		_trade()
@@ -51,6 +52,30 @@ func _head(text: String) -> HBoxContainer:
 func _close_button(h: HBoxContainer) -> void:
 	var b := Kit.button(Lang.t("Закрыть"), G.hud.close)
 	b.custom_minimum_size = Vector2(130, 44)
+	h.add_child(b)
+
+
+## Казна команды, если платит она: вырученное и доплата идут через неё.
+func _pool() -> Squad:
+	var c := G.folk.fleet.of(ship)
+	return c if _purse and c != null and c.host == null and not c.mates.is_empty() else null
+
+
+## Старшему решать, чьи это деньги. Продал общее себе в карман - люди это видят.
+func _payer(h: HBoxContainer) -> void:
+	var c := G.folk.fleet.of(ship)
+	if c == null or c.host != null or c.mates.is_empty():
+		return
+	var b := Kit.button("", func() -> void: pass)
+	var name := func() -> void:
+		b.text = Lang.t("Из казны: %d") % c.count("coin") if _purse else Lang.t("Плачу своими")
+		Kit.mark(b, _purse)
+	b.pressed.connect(func() -> void:
+		_purse = not _purse
+		name.call()
+		_total())
+	name.call()
+	b.custom_minimum_size = Vector2(190, 44)
 	h.add_child(b)
 
 
@@ -88,6 +113,7 @@ func _trade() -> void:
 		b.custom_minimum_size = Vector2(130, 44)
 		_by.append(b)
 		h.add_child(b)
+	_payer(h)
 	_close_button(h)
 	var two := HBoxContainer.new()
 	two.add_theme_constant_override("separation", 18)
@@ -214,12 +240,12 @@ func _add(s: int, id: String, k: int) -> void:
 ## Итог одной строкой: деньги, вес, ходки.
 func _total() -> void:
 	var p := Freight.price(v, _sell, _buy)
-	var coins := G.player.bag.count("coin")
+	var coins := Errand.coins(_pool())
 	var net := int(p.buy) - int(p.sell)
 	var a: Array[String] = []
 	var bad := ""
 	if p.sell + p.buy <= 0:
-		a.append(Lang.t("Выбери, что продать или купить. Монет у тебя: %d, у них: %d") % [coins, int(v.coins)])
+		a.append((Lang.t("Выбери, что продать или купить. Монет в казне команды: %d, у них: %d") if _pool() else Lang.t("Выбери, что продать или купить. Монет у тебя: %d, у них: %d")) % [coins, int(v.coins)])
 		bad = "-"
 	else:
 		a.append(Lang.t("Продаёшь на %d, покупаешь на %d: ") % [int(p.sell), int(p.buy)] + (Lang.t("доплатишь %d из %d") % [net, coins] if net > 0 else Lang.t("получишь %d из %d") % [-net, int(v.coins)] if net < 0 else Lang.t("мена ровно")))
@@ -245,7 +271,7 @@ func _total() -> void:
 
 
 func _agree() -> void:
-	var bad := G.folk.freight.deal(v, ship, _sell, _buy)
+	var bad := G.folk.freight.deal(v, ship, _sell, _buy, _pool())
 	if bad != "":
 		_sum.text = bad
 		_sum.add_theme_color_override("font_color", Kit.BAD)
@@ -272,7 +298,7 @@ func _progress() -> void:
 	sc.add_child(l)
 	_lists.append(l)
 	var stop := Kit.button(Lang.t("Отменить остаток"), func() -> void:
-		var o := G.folk.freight.of_ship(ship)
+		var o := G.folk.freight.dealing(ship)
 		if o:
 			G.folk.freight.cancel(o)
 		_t = 0.0)
@@ -290,7 +316,7 @@ func _process(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.7
-	var o := G.folk.freight.of_ship(ship)
+	var o := G.folk.freight.dealing(ship)
 	if o == null:
 		_sell.clear()
 		_buy.clear()

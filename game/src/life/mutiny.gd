@@ -22,6 +22,7 @@ var low := -1.0  # с какого часа дух на дне
 var ask: Dictionary = {}  # {what, who, due, thief, said, met, sure, again}
 var snap: Dictionary = {}  # обобрал своих или сломал жильё: {left - секунд на ответ, who, why, now - ответа не ждут, t, said}
 var riot: Dictionary = {}  # {kind: land | sea, lead, bad: [люди], good, step, t, cap}
+var reached := false  # бунтовщики уже добрались до игрока
 var _hit := 0.0
 
 
@@ -213,8 +214,18 @@ func refuse() -> void:
 	c.note(Lang.t("%s: ну, смотри. Мы просили по-хорошему") % c.mate(ask.who).get("name", ""), ask.who)
 
 
+## Больше к игроку не идут: дорогу к нему забывают, иначе в другой раз вспомнят старую.
+func _stand_down() -> void:
+	reached = false
+	for m: Dictionary in c.s.mates:
+		var q := c.s.person(m)
+		if q and q.brain is Mate:
+			(q.brain as Mate).visit = {}
+
+
 ## Улеглось: старое забыто, хотя и не совсем.
 func calm(why: String) -> void:
+	_stand_down()
 	ask = {}
 	riot = {}
 	low = -1.0
@@ -351,14 +362,49 @@ func _own_camp(bad: Array, lead: Dictionary, took: Dictionary, met: Array) -> Ga
 
 
 ## Игрока берут под стражу его же бывшие люди, дальше порядки общие для любой команды: см. Brig.
-func _capture(squad: Squad, days: int, why := "mutiny") -> void:
+func _capture(squad: Squad, days: int, why := "mutiny", lost := 0) -> void:
 	if not Brig.take_player(squad, why, "sit", days, squad.court.mutiny._verdict):
 		_verdict("beaten")
+		return
+	_fine(squad, why, lost)
+	Debt.hold(true)  # пока сидит, срок уплаты стоит
+
+
+## Кроме губы - возместить: чего не вернул и сверху, а за жильё - лесом. lost - цена того, чего в мешке уже не нашли.
+static func _fine(squad: Squad, why: String, lost: int) -> void:
+	if not why in ["steal", "break", "fight"] or squad.mates.is_empty():
+		return
+	var who := {"crew": squad.host.id if squad.host else "own", "name": squad.mates[0].name}
+	var had := G.player.bag.count("coin")
+	var goods := {}
+	if why == "break":
+		goods = {"log": 6} if squad.host else {"plank": 12}
+	if not G.folk.debts.taken.is_valid():
+		G.folk.debts.taken = Mutiny.brought
+	Debt.fine(who, {"steal": 10 + lost, "fight": 15}.get(why, 6), goods, 5.0, why)
+	squad.add("coin", had - G.player.bag.count("coin"))
+
+
+## Игрок принёс отряду в счёт долга: в общий запас.
+static func brought(who: Dictionary, goods: Dictionary) -> void:
+	for b: Gang.Band in G.folk.gang.list:
+		if b.id == who.get("crew", ""):
+			for id: String in goods:
+				b.squad.add(id, int(goods[id]))
+
+
+## Отряда или команды под этим именем больше нет: долг ждут на новом месте.
+static func _owed_to(crew: String, who: Dictionary) -> void:
+	for d: Dictionary in G.folk.debts.list:
+		if d.who.get("crew", "") == crew:
+			d.who = who
 
 
 ## Чем кончилась стража: free - отсидел и теперь здесь рядовой, остальное - ушёл, высадили или сдали страже.
 func _verdict(how: String) -> void:
 	var s := c.s
+	if how != "jail":  # в остроге срок держит уже острог
+		Debt.hold(false)
 	if s.host:
 		var b := s.host as Gang.Band
 		b.me = how == "free"  # остался с ними простым человеком: см. Culprit
@@ -390,6 +436,7 @@ static func camp(c: Court) -> void:
 	G.folk.exodus.depart(men, at, "riot", s.known.keys()).t = 0.0
 	s.mates.clear()
 	c.outlaw = 0.0
+	_owed_to(b.id, {"village": men[0].village})
 	G.say(Lang.t("Бывшие твои снялись с лагеря и уходят жить своей жизнью"))
 	b.close()
 	G.folk.gang.list.erase(b)
@@ -405,6 +452,7 @@ func _seize(bad: Array, good: Array, lead: Dictionary) -> void:
 	var here: bool = G.player.deck == s.vessel or G.player.vehicle == s.vessel
 	riot = {"kind": "sea", "lead": Court.key(lead), "bad": bad.map(func(m: Dictionary) -> String: return Court.key(m)), "good": good.map(func(m: Dictionary) -> String: return Court.key(m)), "step": "face" if here else "sail", "t": 0.0, "cap": Court.key(cap) if not cap.is_empty() else "", "ask": ask.get("what", "share"), "thief": ask.get("thief", "")}
 	ask = {}
+	reached = false
 	stage = 4
 	lead.cap = cap.is_empty() and not here
 	if not lead.cap:
@@ -412,7 +460,7 @@ func _seize(bad: Array, good: Array, lead: Dictionary) -> void:
 	if not cap.is_empty():
 		cap.held = {"how": c.how(cap), "step": "seize", "since": G.sky.time, "until": 0.0, "what": "", "days": 0, "just": false, "riot": true, "k": "idle", "no": 0, "by": lead.name, "saw": "", "found": "", "when": G.sky.time}
 		c.convoy.start(cap)
-	c.note(_where() + (Lang.t("Бунт на судне! %s и ещё %d окружили тебя. Договаривайся, дерись или прыгай за борт") if here else Lang.t("Бунт на судне! %s и ещё %d заперли капитана и уводят судно. Догони и поднимись на борт")) % [lead.name, bad.size() - 1], Court.key(lead))
+	c.note(_where() + (Lang.t("Бунт на судне! %s и ещё %d идут к тебе. Договаривайся, дерись или прыгай за борт") if here else Lang.t("Бунт на судне! %s и ещё %d заперли капитана и уводят судно. Догони и поднимись на борт")) % [lead.name, bad.size() - 1], Court.key(lead))
 	G.snd.ui("ui_no")
 	if not here:
 		_away()
@@ -453,12 +501,14 @@ func _count(dt: float) -> void:
 	elif snap.why == "break":
 		if _timber() >= 24.0:
 			snap = {}
+			_stand_down()
 			stage = 1
 			c.feel(Lang.t("дал лес на новое жильё"), 0.25, 5.0)
 			G.say(Lang.t("Лес взяли. Но больше так не делай"))
 			return
 	elif not c.stripped():
 		snap = {}
+		_stand_down()
 		stage = 1
 		c.feel(Lang.t("обобрал своих, но вернул"), -0.25, 4.0)
 		G.say(Lang.t("Положил обратно - разошлись. Но запомнили"))
@@ -495,22 +545,24 @@ func _depose() -> void:
 	var good := s.mates.filter(func(m: Dictionary) -> bool: return not m in bad)
 	var got := c.carried()
 	c.purse.clear()
+	var lost := 0.0
 	for id: String in got:
 		var n := mini(int(got[id]), G.player.bag.count(id))
+		lost += float(Folk.price(id)) * (int(got[id]) - n)
 		if n > 0 and G.player.bag.take(id, n):
 			s.add(id, n)
 	c.runs_stop_all()
 	if s.sea and is_instance_valid(s.vessel) and G.player.deck == s.vessel:
 		_seize(bad, good, lead)
 		c.note(Lang.t("Довёл команду - больше ты не старший. Капитан теперь %s") % lead.name)
-		give_up(why, 3)
+		give_up(why, 3, roundi(lost))
 		return
 	c.note(Lang.t("Довёл отряд - больше ты не старший. Теперь это %s, он и рассудит") % lead.name)
 	var took := s.store.duplicate()
 	s.store = {}
 	var band := _own_camp(bad, lead, took, s.known.keys())
 	calm(Lang.t("старший теперь другой"))
-	_capture(band.squad, 2, why)
+	_capture(band.squad, 2, why, roundi(lost))
 
 
 ## Уводят в открытое море, подальше от игрока.
@@ -571,12 +623,21 @@ func _part_ways(stay := false) -> void:
 			break
 	if not home.is_empty():
 		G.folk.gossip._note(home, "riot", 30, false)
+	sail_home(s, lead, stay)
+	riot = {}
+	stage = 0
+
+
+## Команда уводит судно насовсем: дальше ходит, как ходят суда деревень. stay - игрок остался на нём матросом.
+static func sail_home(s: Squad, lead: Dictionary, stay: bool) -> void:
+	var v := s.vessel
+	var home: Dictionary = G.folk.villages.get(lead.get("village", ""), {})
 	for m: Dictionary in s.mates:
 		var q := s.person(m)
 		if q:
 			G.folk.people.erase(q)
 			q.queue_free()
-	c.runs_clear()
+	s.court.runs_clear()
 	s.mates.clear()
 	s.vessel = null
 	s._vessel_at = Vector3.INF
@@ -592,9 +653,9 @@ func _part_ways(stay := false) -> void:
 		if G.folk.harbor.set_out(ports[0], ports[i], v):
 			v.folk = ports[0].id
 			G.folk.harbor.trips[-1].hired = stay  # отсидел и остался матросом
+			_owed_to("own", {"crew": str(int(G.folk.harbor.trips[-1].id)), "name": lead.get("name", "")})
 			break
-	riot = {}
-	stage = 0
+	_owed_to("own", {"village": v.folk})  # в рейс не вышли: спросят в деревне капитана
 
 
 ## Довёл до бунта в походе - потерял и деревню, которой правил. Узел главы деревни ведёт другой файл, его может и не быть.
@@ -633,10 +694,10 @@ func _riot(dt: float) -> void:
 			if not here:
 				riot.step = "sail"
 				_away()
-			elif float(riot.t) > 4.0 and not riot.get("asked", false) and G.hud.screen == null:
+			elif float(riot.t) > 4.0 and (reached or float(riot.t) > 40.0) and not riot.get("asked", false) and G.hud.screen == null:
 				riot.asked = true
 				G.hud.open("court", {"s": s, "riot": true})
-			elif float(riot.t) > 60.0:
+			elif float(riot.t) > 75.0:
 				give_up()
 		"fight":
 			if not here:
@@ -652,7 +713,8 @@ func _riot(dt: float) -> void:
 
 
 ## Сдался или одолели: игрок под арестом у новой команды. Капитан у них свой, он и назначает наказание.
-func give_up(why := "mutiny", days := 2) -> void:
+func give_up(why := "mutiny", days := 2, lost := 0) -> void:
+	_stand_down()
 	riot.step = "locked"
 	riot.t = 0.0
 	var lead := c.mate(riot.lead)
@@ -661,7 +723,7 @@ func give_up(why := "mutiny", days := 2) -> void:
 	c.s.mates.push_front(lead)  # старший в списке первый: от его имени и говорят
 	c.note(Lang.t("%s теперь капитан: в трюм его!") % lead.get("name", ""))
 	_away()
-	_capture(c.s, days, why)
+	_capture(c.s, days, why, lost)
 
 
 ## Одолели или уговорили: зачинщик под замком, остальные присмирели.
@@ -735,10 +797,13 @@ func struck(q: Person, m: Dictionary) -> bool:
 ## На палубе бунтовщики держатся вокруг игрока, а в драке бьют; верные бьют их. true - занят этим.
 func ship(b: Mate, q: Person, dt: float) -> bool:
 	if riot.is_empty() or b.m.has("held"):
-		return false
+		if snap.is_empty() or b.m.has("held") or G.player.deck != b.ship or b.m.role == "helm" and c.s.go:
+			return false
+		# Обобрал или сломал жильё: подходят все, хоть бы он и заперся в каюте.
+		if Knock.enter(b, q, dt, maxi(0, c.s.mates.find(b.m))):
+			q.state = "idle"
+		return true
 	var m := b.m
-	if not snap.is_empty():
-		return false
 	if m.has("beaten"):
 		q.state = "sit"
 		b.stride = 0.0
@@ -747,17 +812,12 @@ func ship(b: Mate, q: Person, dt: float) -> bool:
 		return false
 	var v := b.ship
 	var p := v.global_transform.affine_inverse() * G.player.global_position
+	# Игрок в каюте или на другой палубе: идут к нему туда, по одному в дверь.
 	var foe := rebel(m)
-	var list := rebels() if foe else c.s.mates.filter(func(o: Dictionary) -> bool: return not rebel(o) and not o.has("held"))
-	var i := maxi(0, list.find(m))
-	var a := (0.0 if foe else PI) + (i - list.size() * 0.5 + 0.5) * 0.7
-	var far := 1.25 if riot.step == "fight" else 2.0
-	var at := p + Vector3(sin(a), 0, cos(a)) * (far if foe else 1.1)
-	at.x = clampf(at.x, -v._wide * 0.42, v._wide * 0.42)
-	at.y = p.y
-	if not b._walk(q, {"at": at, "yaw": atan2(at.x - p.x, at.z - p.z)}, dt * 1.3):
-		b.stride = 2.2
+	if not Knock.enter(b, q, dt, maxi(0, (rebels() if foe else c.s.mates).find(m))):
 		return true
+	reached = reached or foe
+	var list := rebels() if foe else c.s.mates.filter(func(o: Dictionary) -> bool: return not rebel(o) and not o.has("held"))
 	b.stride = 0.0
 	b.post.yaw = lerp_angle(float(b.post.yaw), atan2(b.post.at.x - p.x, b.post.at.z - p.z), 1.0 - exp(-dt * 8.0))
 	q.state = "idle"

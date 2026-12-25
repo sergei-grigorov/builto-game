@@ -3,7 +3,8 @@ extends RefCounted
 ## окрик, удар, прогнали; e - распутал узел и сбежал, поймали; s - судно: взял из груза, трюм, караул, вышел; r - засов
 ## ночью, за борт, хватились; c - высадка шлюпкой; j - острог; v - запись посреди срока; w - вахта; m - миска и работы под замком;
 ## l - береговой лагерь и обратно шлюпкой; b - шлюпка в одиночку, погоня, сдался; q - отпустили сами; u - рядовой: насмешки, работа,
-## нахлебник; k - пайка, «Стащить», своя тара; i - вход Brig.
+## нахлебник; k - пайка, «Стащить», своя тара; i - вход Brig; p - прошлое догоняет в другом отряде; h - передал старшинство; t - против
+## старшего: рассказал, накормил, подбросил, выборы; d - с капитаном в одной камере.
 
 var Y: RefCounted
 var O: RefCounted
@@ -28,7 +29,7 @@ func run(t: Node, seed_v: int) -> void:
 	if OS.has_environment("TRACE"):
 		t.get_tree().process_frame.connect(_trace)
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "gnesrcjvwmlbquki"
+	var only: String = a[3] if a.size() > 3 else "gnesrcjvwmlbqukiphtd"
 	for k: String in only:
 		G.sky.time = floorf(G.sky.time) + 1.40
 		Engine.time_scale = 1.0
@@ -117,6 +118,8 @@ func obey(t: Node, stop: Callable, sec: float) -> bool:
 		var to := s.court.convoy.goal(K.me) if s and not K.me.is_empty() else Vector3.INF
 		if to != Vector3.INF and not step() in ["in", "seize", "boat"]:
 			_glide(P, s, to)
+			if OS.has_environment("TRACE") and Engine.get_physics_frames() % 150 == 0:
+				print("      > игрок %s цель %s %.1f м, дорога %s, пол %s" % [P.global_position.snappedf(0.1), to.snappedf(0.1), P.global_position.distance_to(to), _way.slice(0, 3), P.is_on_floor()])
 		await t.get_tree().physics_frame
 	P.set_physics_process(true)
 	return stop.call()
@@ -138,7 +141,14 @@ func _glide(P: Player, s: Squad, to: Vector3) -> void:
 		P.global_position = s.vessel.global_transform * a.move_toward(q, d)
 		P.velocity = Vector3.ZERO
 		return
-	var v := (to - P.global_position) * Vector3(1, 0, 1)
+	# Вокруг костра, шалаша и штабеля, как обошёл бы человек.
+	if _way.is_empty() or _way_to.distance_to(to) > 0.3 or Engine.get_physics_frames() % 40 == 0:
+		_way = Array(Route.around(P.global_position, to, Detour.near(P.global_position, to)))
+		_way_to = to
+	while _way.size() > 1 and G.flat(P.global_position - (_way[0] as Vector3)).length() < 0.4:
+		_way.pop_front()
+	var next: Vector3 = _way[0] if not _way.is_empty() else to
+	var v := (next - P.global_position) * Vector3(1, 0, 1)
 	if v.length() > 0.2:
 		P.global_position += v.normalized() * minf(d, v.length())
 
@@ -454,7 +464,7 @@ func _j(t: Node) -> void:
 			o = Vector3(p.x, G.world.top(p.x, p.z), p.z)
 			break
 	b.at = o
-	await t.stand(o + Vector3(0, 0.4, 0))
+	await t.stand(t.ground(o.x + 3.6, o.z + 2.4) + Vector3(0, 0.4, 0))
 	b.squad.make_camp(o)
 	for m: Dictionary in b.squad.mates:
 		m.at = G.arr(o)
@@ -637,6 +647,8 @@ func _b(t: Node) -> void:
 	b._down()
 	await t.sec(1.0)
 	t.ok(b.step == "off" and P.global_position.distance_to(b.boat.global_position) < 3.0, "слез в шлюпку")
+	b.boat.global_position += v.global_basis.x * 40.0
+	P.global_position = b.boat.global_position + Vector3(0, 0.8, 0)
 	b._alert(K._men(K.crew())[1])
 	t.ok(b.step == "chase" and is_instance_valid(b.chaser) and b.chaser.men.size() >= 2, "хватились: в погоне %d" % (b.chaser.men.size() if is_instance_valid(b.chaser) else 0))
 	await wait(t, func() -> bool: return b._shots > 0 or b.step == "caught", 40.0)
@@ -650,7 +662,7 @@ func _b(t: Node) -> void:
 		P.pitch = -0.05
 	await shot(t, "mm_chase")
 	b._yield()
-	await wait(t, func() -> bool: return not K.me.is_empty(), 200.0, 4.0)
+	await wait(t, func() -> bool: return not K.me.is_empty() and P.deck == v, 200.0, 4.0)
 	t.ok(not K.me.is_empty() and P.deck == v, "привезли на судно, под стражу: дней %s" % (K.me.held.days if not K.me.is_empty() else "-"))
 	# А в темноте и тумане уходят.
 	_calm()
@@ -786,3 +798,115 @@ func _i(t: Node) -> void:
 	G.sky.time = float(K.me.held.until) + 0.01
 	await wait(t, func() -> bool: return K.me.is_empty(), 40.0)
 	t.ok(ends == ["free"] and b.mock and b.me, "вышел рядовым, итог %s" % [ends])
+
+
+## Ушёл от одних с виной - у других спросят строже. Признался при найме - нет.
+func _p(t: Node) -> void:
+	var b: Gang.Band = await band(t)
+	G.folk.gossip.acts.clear()
+	K._rumour(vil, "fled", 10, "прежние")
+	t.ok(K.stain().size() == 1 and K._knows(b.id, vil).size() == 1, "за ним числится: %d" % K.stain().size())
+	var w := b.squad.person(b.squad.mates[1])
+	G.player.global_position = w.global_position + Vector3(-sin(w._yaw), 0.1, -cos(w._yaw)) * 1.8
+	var asked: bool = await wait(t, func() -> bool:
+		w = b.squad.person(b.squad.mates[1])
+		if K.talk.is_empty() and w:
+			G.player.global_position = w.global_position + Vector3(-sin(w._yaw), 0.1, -cos(w._yaw)) * 1.8
+			K._sniff = 0.0
+		return K.talk.get("stage", "") == "ask", 60.0)
+	t.ok(asked and K.talk.case.k == "past", "узнали и спросили")
+	if asked:
+		K.answer("own")
+	t.ok(not K.me.is_empty() and int(K.me.held.days) >= 2 and K.stain().is_empty(), "судят строже обычного: дней %s" % (K.me.held.days if not K.me.is_empty() else "-"))
+	K.clear()
+	G.folk.gossip.acts.clear()
+	K._rumour(vil, "fled", 10, "прежние")
+	(K.stain()[0].get_or_add("own", []) as Array).append(b.id)
+	t.ok(K._knows(b.id, vil).is_empty(), "сам признался - не попрекают")
+	G.folk.gossip.acts.clear()
+
+
+func _h(t: Node) -> void:
+	var c: Vector3 = await Y._flat(t)
+	await t.stand(c + Vector3(0, 0.4, 0))
+	var s := G.folk.squad
+	s.mates.clear()
+	s.depot = c + Vector3(6, 0, 2)
+	s.store = {"bread": 10, "log": 6}
+	O.hire(s, 5, c)
+	await t.sec(2.0)
+	var m: Dictionary = s.mates[2]
+	var said := s.hand_over(m)
+	t.ok(said == "" and s.mates.is_empty() and G.folk.gang.list.size() == 1, "передал старшинство: %s" % said)
+	var b: Gang.Band = G.folk.gang.list[-1]
+	t.ok(b.me and not b.mock and b.lead().name == m.name and b.squad.count("bread") == 10 and K.me.is_empty(), "старший %s, игрок рядовой, без насмешек и наказания" % b.lead().name)
+	await t.sec(2.0)
+	t.ok(b.squad.mates.all(func(o: Dictionary) -> bool: return b.squad.person(o) != null), "люди на месте: %d" % b.squad.mates.size())
+
+
+func _t(t: Node) -> void:
+	var b: Gang.Band = await band(t)
+	var P := G.player
+	var s := b.squad
+	var k := K.crew()
+	var q := s.person(s.mates[1])
+	b.trust = 5
+	K.plot.saw = {"at": b.id, "what": "skim", "t": G.sky.time}
+	var was := Regard.spirit(s)
+	K.plot.tell(k, q)
+	t.ok(Regard.spirit(s) < was and b.trust == 6, "рассказал, поверили: дух %.2f -> %.2f" % [was, Regard.spirit(s)])
+	b.trust = 0
+	P.bag.gain({"id": "bread", "n": 3})
+	P.bag.sel = P.bag.slots.find_custom(func(o: Dictionary) -> bool: return o.get("id", "") == "bread")
+	K.plot.feed(k, q)
+	t.ok(b.trust == 1 and P.bag.count("bread") == 2, "накормил: доверие %d" % b.trust)
+	# Улика.
+	K.cases.clear()
+	s.store["cloth"] = 5
+	Keep.Pool.new(s, "", s.depot).take(Keep.Pool.new(s, "", s.depot).list().find_custom(func(o: Dictionary) -> bool: return o.id == "cloth"), 1)
+	P.bag.gain({"id": "cloth", "n": 1})
+	for o: Dictionary in s.mates:
+		var p := s.person(o)
+		if p:
+			p.set_meta("nods", true)
+	K.plot.plant(k, "cloth")
+	t.ok(not K.plot.bait.is_empty() and K._open(b.id, "steal").is_empty() and P.bag.count("cloth") == 0, "подбросил, кражу спишут на него")
+	was = Regard.spirit(s)
+	K.plot.bait.t = 0.0
+	await t.sec(0.8)
+	t.ok(K.plot.bait.is_empty() and Regard.spirit(s) < was, "нашли: дух %.2f -> %.2f" % [was, Regard.spirit(s)])
+	for o: Dictionary in s.mates:
+		var p := s.person(o)
+		if p:
+			p.remove_meta("nods")
+	# Выборы.
+	s.court.feel("проверка", -1.2, 9.0)
+	b.trust = 9
+	K.plot.vote(k, q)
+	t.ok(not b.me and G.folk.squad.mates.size() > 0 or b.lead().name != "", "выбрали: у игрока людей %d" % G.folk.squad.mates.size())
+	G.folk.squad.mates.clear()
+
+
+## Заперли вместе с капитаном: рядом в камере, следом за борт, у земли прощается.
+func _d(t: Node) -> void:
+	var tr := await ship(t)
+	var v: Vehicle = tr.ship
+	K.firm = Culprit.Company.make(K, tr)
+	var cap := {"village": vil.id, "index": 77, "name": "Капитан Савва"}
+	t.ok(Brig.take_player(K.firm.squad, "mutiny", "sit", 3, Callable(), cap, "me"), "под замок вдвоём")
+	await wait(t, func() -> bool: return step() == "lead", 40.0)
+	await obey(t, func() -> bool: return step() in ["", "in"], 90.0)
+	await t.sec(6.0)
+	var q := K.pal.person() if K.pal else null
+	t.ok(q != null and q.global_position.distance_to(G.player.global_position) < 2.0, "сосед рядом: %.1f м" % (q.global_position.distance_to(G.player.global_position) if q else -1.0))
+	await shot(t, "mm_pal")
+	K.me.held.loose = true
+	G.player.global_position = v.global_transform * (Mate.on_deck(v, Vector3(v._wide * 0.3, 0, 0)) + Vector3(0, 0.3, 0))
+	await wait(t, func() -> bool: return q.global_position.distance_to(G.player.global_position) < 3.0, 60.0)
+	t.ok(q.global_position.distance_to(G.player.global_position) < 3.0, "бежит следом: %.1f м" % q.global_position.distance_to(G.player.global_position))
+	var rep := int(vil.rep)
+	K.clear()
+	var land := Exodus.shore_near(v.global_position, 400.0)
+	await t.stand(land + Vector3(0, 0.5, 0))
+	await wait(t, func() -> bool: return K.pal == null, 60.0)
+	t.ok(K.pal == null and int(vil.rep) < rep and G.folk.exodus.foes.has("%s:77" % vil.id), "у земли ушёл в обиде: имя %d -> %d, больше не наймётся" % [rep, int(vil.rep)])

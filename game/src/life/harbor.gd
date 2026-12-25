@@ -166,8 +166,8 @@ func _plan_trip() -> void:
 		if not a.born or a.get("shore") == null or G.sky.time - float(a.get("sailed", -99.0)) < EVERY or G.rng.randf() < 0.5:
 			continue
 		var free := ships_of(a).filter(_idle)
-		if free.is_empty():
-			continue
+		if free.is_empty() or a.get("stay_home", false) and G.folk.elder.heads(a):
+			continue  # староста велел без приказа не ходить
 		# Крупному у соседней деревни делать нечего: оно идёт от порта к порту.
 		for s: Vehicle in free:
 			if G.folk.dockside.roam(a, s):
@@ -383,7 +383,7 @@ func _sail(t: Dictionary, dt: float) -> void:
 		return
 	var gone := maxf(0.0, G.sky.time - float(t.last))
 	t.last = G.sky.time
-	var near := s.global_position.distance_to(G.player.global_position) < (SHOW if not t.get("tramp", false) else SHOW + 35.0)
+	var near := s.global_position.distance_to(G.player.global_position) < (SHOW if not t.get("tramp", false) else SHOW + 35.0) or G.folk.culprit.keeps(t)
 	if near != _men.has(t.id):
 		if near:
 			_crew_on(t, s, a)
@@ -404,10 +404,16 @@ func _sail(t: Dictionary, dt: float) -> void:
 				G.folk.freight.cancel(o)
 			if float(t.t) > 0.0 or G.sky.is_night() or o != null:
 				return
+			if t.leg == "stay" and t.has("deal") and t.deal.what == "tour":
+				var next := G.folk.elder.ties.sail_on(t, s)
+				if next == "wait":
+					return
+				t.leg = next
+			else:
+				if t.leg == "stay":
+					t.way = t.back
+				t.leg = "out" if t.leg == "load" else "home"
 			t.erase("late")
-			if t.leg == "stay":
-				t.way = t.back
-			t.leg = "out" if t.leg == "load" else "home"
 			s.moored = false
 			s.berth = Vector3.INF
 		"ashore":
@@ -991,6 +997,8 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 
 ## Кнопки, пока судно ждёт ответа.
 func hail(a: Acts) -> void:
+	G.folk.report.hail(a)
+	G.folk.elder.voyage.hail(a)
 	G.folk.dockside.hail(a)
 	for t: Dictionary in trips:
 		if not t.get("told", false) or float(t.get("hail", 0.0)) <= 0.0 or not is_instance_valid(t.ship):
@@ -1052,11 +1060,10 @@ func _wage(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
 			G.say(Lang.t("Пришли. Дальше сам, удачи"), "ok")
 	if not t.get("hired", false):
 		return
-	var pay := maxi(1, (14 if int(v.rep) >= -5 else 6) - int(t.get("fine", 0)))
-	t.fine = 0
+	var pay := maxi(1, 14 if int(v.rep) >= -5 else 6)
 	if G.player.global_position.distance_to(s.global_position) < s._len * 0.5 + 9.0:
 		pay += int(t.get("share", 0))
-		G.player.bag.gain({"id": "coin", "n": pay})
+		G.player.bag.gain({"id": "coin", "n": Debt.earn(Culprit.debtor(Culprit.key(t)), pay)})
 		G.folk.thanks(v, 4.0, "work")
 		G.say(Lang.t("Дошли! Капитан платит тебе: %d монет") % pay, "ok")
 	else:
@@ -1157,6 +1164,7 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 	v.pop = maxi(1, int(v.pop) - int(t.blood))
 	t.prize = true
 	s.folk = ""
+	Breaker.mark(s, "prize")
 	s.moored = false
 	var c := s.get_node_or_null("cargo")
 	if c:
@@ -1204,6 +1212,12 @@ class Hand extends Brain:
 	func options(a: Acts, q: Person) -> bool:
 		if trip.get("foe", false):
 			return true
+		if G.folk.elder.heads(q.village):
+			a.list.append(Acts.act(Lang.t("Иду с вами, командую я"), "helm", "", 0.0, func() -> void:
+				var no := G.folk.elder.voyage.take(q.village, ship)
+				if no != "":
+					G.say(no, "bad")))
+			return true
 		if not trip.get("hired", false):
 			a.list.append(Acts.act(Lang.t("Наняться в команду"), "@talk", "", 0.0, func() -> void:
 				if int(q.village.rep) < Harbor.DREGS:
@@ -1211,9 +1225,17 @@ class Hand extends Brain:
 					return
 				trip.hired = true
 				G.say((Lang.t("%s: по рукам. Иди с нами до места, там заплатим") if int(q.village.rep) >= -5 else Lang.t("%s: слышали мы про тебя. Ладно, иди с нами, но заплатим меньше")) % q.pname, "ok")))
+			if not G.folk.culprit.stain().is_empty():
+				a.list.append(Acts.act(Lang.t("Наняться и признаться, что ушёл от прежних"), "@talk", "", 0.0, func() -> void:
+					if int(q.village.rep) >= Harbor.DREGS and G.folk.culprit.low.confess(Culprit.key(trip), q):
+						trip.hired = true))
 		else:
 			Ration.offer(a, G.folk.culprit.crew(), q.pname)
+		if trip.get("hired", false) or trip.get("lift", false):
+			Debt.options(a, Culprit.debtor(Culprit.key(trip)))
 		G.folk.culprit.low.options(a, trip, q)
+		if trip.get("hired", false):
+			G.folk.culprit.plot.options(a, G.folk.culprit.crew(), q, helm)
 		var meal := Harbor.treat(int((G.folk.harbor._men.get(trip.id, []) as Array).size()))
 		if not meal.is_empty():
 			a.list.append(Acts.act(Lang.t("Угостить команду: %s %d") % [Lang.low(Items.title(meal[0])), meal[1]], meal[0], "put", 0.6, func() -> void:

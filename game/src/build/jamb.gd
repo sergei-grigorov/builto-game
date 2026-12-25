@@ -257,6 +257,103 @@ static func _leaf(s: Shaped.Soup, q: Dictionary, wings: int, open: bool) -> void
 			Shaped.ball(s, _swing(q, hinge, turn, w - 0.10, h * 0.53, 0.060 * e), Vector3(0.030, 0, 0), Vector3(0, 0.030, 0), Vector3(0, 0, 0.030), Shaped.GOLD, 16.0, 6)
 
 
+# --- подход к двери
+
+
+## Мебель у самого входа отодвигают на свободное место рядом, вместе со всем, что на ней стоит.
+## doors: [порог, внутрь] в плане судна, y - пол. Стена и груз остаются на месте: не нашлось куда - не трогают.
+static func make_way(s: Yard.Ship, doors: Array, y: float) -> void:
+	var v := s.host
+	if v == null or doors.is_empty():
+		return
+	var keep: Array[PackedVector2Array] = []
+	for d: Array in doors:
+		keep.append(_rect(d[0] + (d[1] as Vector2) * 0.95, d[1] * 1.10, (d[1] as Vector2).orthogonal() * 0.42))  # два метра прямого подхода
+	var low := y + Shaped.KEEL.x * 0.5
+	var goods: Array[Build.Piece] = []
+	var stand := {}  # деталь -> след на полу
+	var walls: Array[float] = []
+	for p in v.parts:
+		var o := Turret._local(s, p)
+		if p.data.get("form", "") == "bulk":
+			if absf(o.origin.y - low - 1.0) < 1.2:
+				walls.append(o.origin.x)
+			continue
+		if p.owner_id < 0 or p.fix == "lamp" or p.fix == "" and p.item != "mast" or Shaped.of(p.data) or Rig.soft(p):
+			continue
+		var bb := o * AABB(p.size * -0.5, p.size)
+		if bb.end.y < low + 0.12 or bb.position.y > low + 1.7:
+			continue
+		var bx := Vector2(o.basis.x.x, o.basis.x.z) * p.size.x * 0.5
+		var bz := Vector2(o.basis.z.x, o.basis.z.z) * p.size.z * 0.5
+		stand[p] = _rect(Vector2(o.origin.x, o.origin.z), bx, bz) if p.item != "mast" else _rect(Vector2(o.origin.x, o.origin.z), Vector2(0.3, 0), Vector2(0, 0.3))
+		if p.fix in ["chest", "barrel", "table", "bed", "bench", "sit", "chair", "shelf", "rack", "workbench"] and absf(bb.position.y - low) < 0.15:
+			goods.append(p)
+	var turn := v.global_transform.affine_inverse().basis * s.xf.basis
+	for p in goods:
+		if not keep.any(func(k: PackedVector2Array) -> bool: return _meet(stand[p], k)):
+			continue
+		var group := [p]
+		for q: Build.Piece in v.parts:
+			if q != p and q.owner_id >= 0:
+				var o := Turret._local(s, q).origin
+				if o.y > Turret._local(s, p).origin.y + p.size.y * 0.4 and o.y < low + p.size.y + 0.5 and Geometry2D.is_point_in_polygon(Vector2(o.x, o.z), stand[p]):
+					group.append(q)
+		var at := Turret._local(s, p).origin
+		var go := Vector2.INF
+		for i in range(1, 27):
+			for k: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0.8, 0.6), Vector2(-0.8, 0.6), Vector2(0, 1)]:
+				var by := k * i * 0.1 * Vector2(1.0, -signf(at.z))
+				if go == Vector2.INF and _free(s, p, group, _shift(stand[p], by), keep, stand, walls, by, low):
+					go = by
+			if go != Vector2.INF:
+				break
+		if go == Vector2.INF:
+			continue
+		for q: Build.Piece in group:
+			q.xf.origin += turn * Vector3(go.x, 0, go.y)
+			v.shape_owner_set_transform(q.owner_id, q.xf)
+			if stand.has(q):
+				stand[q] = _shift(stand[q], go)
+		v._dirty = true
+		v.rev += 1
+
+
+static func _free(s: Yard.Ship, p: Build.Piece, group: Array, to: PackedVector2Array, keep: Array[PackedVector2Array], stand: Dictionary, walls: Array[float], by: Vector2, low: float) -> bool:
+	if keep.any(func(k: PackedVector2Array) -> bool: return _meet(to, k)):
+		return false
+	var x := Turret._local(s, p).origin.x
+	for w in walls:
+		if w > minf(x, x + by.x) - 0.55 and w < maxf(x, x + by.x) + 0.55:
+			return false
+	for q: Build.Piece in stand:
+		if not q in group and _meet(to, stand[q]):
+			return false
+	var me := s.host.global_transform.affine_inverse() * s.xf
+	var side := 1.0 if to[0].y + to[2].y > 0.0 else -1.0
+	var b := Turret.Flank.new(s, side, x - 4.0, x + 4.0)
+	for c in to:
+		# Не в борт, не за корму и не над люком в палубе.
+		for h: float in [0.1, p.size.y]:
+			if c.y * side > b.edge(c.x, low - Shaped.KEEL.x * 0.5 + h) - 0.24 or c.x < b.aft(low - Shaped.KEEL.x * 0.5 + h) + 0.30:
+				return false
+		if absf(s.host._floor(me * Vector3(c.x, low + 0.05, c.y), 0.03) - (me * Vector3(c.x, low, c.y)).y) > 0.14:
+			return false
+	return true
+
+
+static func _rect(c: Vector2, a: Vector2, b: Vector2) -> PackedVector2Array:
+	return PackedVector2Array([c + a + b, c - a + b, c - a - b, c + a - b])
+
+
+static func _shift(p: PackedVector2Array, by: Vector2) -> PackedVector2Array:
+	return Transform2D(0.0, by) * p
+
+
+static func _meet(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+	return not Geometry2D.intersect_polygons(a, b).is_empty()
+
+
 # --- столкновения
 
 
@@ -265,6 +362,18 @@ static func shapes(q: Dictionary, wings := 1, open := false) -> Array[Shape3D]:
 	q = full(q)
 	var out: Array[Shape3D] = []
 	var h := float(q.h)
+	# Косяки: между полотном и обрезанными досками щели нет.
+	for u: float in [0.0, 1.0]:
+		var side := -0.075 / float(q.w) if u == 0.0 else 0.075 / float(q.w)
+		for half in 2:
+			var c := ConvexPolygonShape3D.new()
+			var p := PackedVector3Array()
+			for v: float in [h * 0.5 * half, h * 0.5 * (half + 1)]:
+				for k: float in [u, u + side]:
+					for t: float in [-0.05, 0.02]:
+						p.append(at(q, k, v) + _n(q) * t)
+			c.points = p
+			out.append(c)
 	for hinge in wings:
 		var w := (float(q.w) + 0.012) / wings
 		var turn := _turn(q, hinge, open)

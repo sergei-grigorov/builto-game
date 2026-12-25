@@ -136,11 +136,28 @@ func _float(b: Dictionary, dt: float) -> void:
 	for q: Variant in _men.get(b.id, []):
 		if is_instance_valid(q) and (q as Person).brain is Nomad:
 			G.folk.caravan.land(f, q, ((q as Person).brain as Nomad).i)
-	b.at = G.arr(G.folk.caravan._dry(f, p, 1))
+	b.at = G.arr(_inland(G.folk.caravan._dry(f, p, 1)))  # лагерь ставят повыше, а не у самой воды
 	G.folk.caravan.drop(f)
 	b.erase("raft")
 	b.way = [G.arr(G.folk.villages[b.to].p)] if b.to != "" else []
 	b.step = "walk"
+
+
+## Место подальше от кромки: вокруг сухо на два шалаша.
+static func _inland(p: Vector3) -> Vector3:
+	for i in 12:
+		for k in 8:
+			var q := p + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * i * 1.5
+			var wet := false
+			for j in 8:
+				var o := q + Vector3(cos(j * TAU / 8.0), 0, sin(j * TAU / 8.0)) * 5.5
+				wet = wet or G.world.water_level(o.x, o.z) > -900.0
+			if not wet and land(q.x, q.z):
+				q.y = G.world.top(q.x, q.z)
+				return q
+			if i == 0:
+				break
+	return p
 
 
 ## Деревню разорили: кто уцелел, уходит к соседям, лучше всего в город. blame - это сделал игрок.

@@ -171,6 +171,50 @@ func stats() -> void:
 	print("треуг ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " вызовов ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " узлов ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " память МБ ", int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0), " кадр мс ", snappedf(1000.0 / maxf(1.0, Engine.get_frames_per_second()), 0.1))
 
 
+## Что попало в запись: узлы и вызовы в неё не пишутся, на их месте после загрузки окажется пустышка.
+func _record() -> void:
+	var t := Time.get_ticks_usec()
+	var bad: Array[String] = []
+	for q: Array in [["folk", G.folk.save()], ["game", G.game.save()], ["build", G.build.save()], ["loose", G.loose.save()], ["fires", G.fires.save()], ["fauna", G.fauna.save()], ["player", G.player.save()]]:
+		_dig(q[1], q[0], bad)
+	ok(bad.is_empty(), "в записи только данные, мс %d%s" % [(Time.get_ticks_usec() - t) / 1000, "" if bad.is_empty() else ": " + ", ".join(bad.slice(0, 6))])
+
+
+func _dig(v: Variant, at: String, bad: Array[String]) -> void:
+	match typeof(v):
+		TYPE_OBJECT, TYPE_CALLABLE, TYPE_SIGNAL, TYPE_RID:
+			if v != null and bad.size() < 40:
+				bad.append(at)
+		TYPE_DICTIONARY:
+			for k: Variant in v:
+				_dig(k, at + ".(ключ)", bad)
+				_dig(v[k], "%s.%s" % [at, k], bad)
+		TYPE_ARRAY:
+			for i in (v as Array).size():
+				_dig(v[i], "%s[]" % at, bad)
+
+
+## BUILTO_RELOAD=1: то, что осталось после прогона, сохранить, открыть заново и пожить в нём. Ошибки покажет сам движок.
+func _again(seed_v: int) -> void:
+	var dir := Saver.create("Повтор", seed_v)
+	G.saver.path = "%s/%s" % [Saver.DIR, dir]
+	G.saver.save()
+	var rules := G.rules
+	var men := G.folk.squad.mates.size() + G.folk.crew.mates.size()
+	var ships := (G.game.save().vehicles as Array).size()
+	Engine.time_scale = 1.0
+	P = null
+	await game.dispose()
+	await sec(0.3)
+	await begin(seed_v, dir, rules)
+	await sec(12.0)
+	ok(G.folk.squad.mates.size() + G.folk.crew.mates.size() == men, "после загрузки люди те же: %d из %d" % [G.folk.squad.mates.size() + G.folk.crew.mates.size(), men])
+	ok(G.game.vehicles.get_child_count() >= ships, "суда на месте: %d из %d" % [G.game.vehicles.get_child_count(), ships])
+	G.saver.save()
+	G.saver.path = ""
+	Saver.erase(dir)
+
+
 func _go() -> void:
 	var a := OS.get_cmdline_user_args()
 	var i := a.find("--auto")
@@ -186,6 +230,10 @@ func _go() -> void:
 		return
 	var r: RefCounted = s.new()
 	await r.run(self, seed_v)
+	if is_instance_valid(game) and is_instance_valid(G.player) and not G.player.dead:
+		_record()
+		if OS.has_environment("BUILTO_RELOAD"):
+			await _again(seed_v)
 	print("итог ", what, ": проверок ", _n, ", провалов ", _bad)
 	P = null
 	if game:

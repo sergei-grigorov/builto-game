@@ -88,6 +88,9 @@ class Band:
 		if m != lead():
 			if me and str(m.get("trade", "")) == "cook":
 				Ration.offer(a, G.folk.culprit.crew(), q.pname)
+				Debt.options(a, Culprit.debtor(id))
+			if me:
+				G.folk.culprit.plot.options(a, G.folk.culprit.crew(), q, false)
 			if me and trust >= 4 and G.folk.squad.mates.size() < Squad.MOST:
 				a.list.append(Acts.act(Lang.t("Позвать к себе в отряд"), "@talk", "", 0.0, func() -> void:
 					var sly := G.folk.grudge.split(q.village)
@@ -100,6 +103,10 @@ class Band:
 			return true
 		if not me:
 			a.list.append(Acts.act(Lang.t("Попроситься в отряд"), "@talk", "", 0.0, func() -> void: enlist(q)))
+			if not G.folk.culprit.stain().is_empty():
+				a.list.append(Acts.act(Lang.t("Попроситься и признаться, что ушёл от прежних"), "@talk", "", 0.0, func() -> void:
+					if G.folk.culprit.low.confess(id, q):
+						enlist(q)))
 			return true
 		if ask != "":
 			a.list.append(Acts.act(Lang.t("Пойти в шахту"), "pick_stone", "", 0.0, func() -> void: dig()))
@@ -112,6 +119,7 @@ class Band:
 		if not have.is_empty():
 			a.list.append(Acts.act(Lang.t("Сдать: %s") % ", ".join(have.map(func(e: Array) -> String: return "%s %d" % [Lang.low(Items.title(e[0])), e[1]])), have[0][0], "put", 0.6, func() -> void: deliver(q)))
 		Ration.offer(a, G.folk.culprit.crew(), q.pname)
+		Debt.options(a, Culprit.debtor(id))
 		a.list.append(Acts.act(Lang.t("Дай другую работу"), "@talk", "", 0.0, func() -> void: refuse(q)))
 		a.list.append(Acts.act(Lang.t("Уйти из отряда"), "@down", "", 0.0, func() -> void:
 			me = false
@@ -244,7 +252,7 @@ class Band:
 		var cut := mini(fine, pay - 1)
 		fine -= cut
 		pay -= cut
-		G.player.bag.gain({"id": "coin", "n": pay})
+		G.player.bag.gain({"id": "coin", "n": Debt.earn(Culprit.debtor(id), pay)})
 		if not home().is_empty():
 			G.folk.thanks(home(), 2.0, "work")
 		G.say(Lang.t("%s: молодец. Твоя доля: %d монет") % [q.pname, pay], "ok")

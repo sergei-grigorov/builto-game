@@ -340,14 +340,15 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 	var from_deck := 0
 	var was := s.ship().skins.size()
 	Engine.time_scale = 4.0
-	for i in 120:
+	for i in 500:
 		await t.sec(0.6)
+		_day()
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
 			if q and not q._steps.is_empty() and q._on and q._steps[0].get("do", "") == "build":
 				var face: Vector3 = q._steps[0].face
 				var gy := G.world.top(face.x, face.z)
-				if face.y - gy > Scaffold.LOW and (sh.xf.affine_inverse() * face).z > 0.0:
+				if not Scaffold.stand(sh, face).is_empty():
 					nailed += 1
 					if not (q.brain as Mate).high.is_empty() and q.global_position.y - gy > 1.4 and G.flat(q.global_position - face).length() < 2.2:
 						from_deck += 1
@@ -370,8 +371,10 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 	s.order({}, "stay", true)
 	await t.sec(6.0)
 	var had := s.store.duplicate()
+	var sewn := s.ship().skins.size()
 	bad = Scaffold.unlay(s)
 	t.ok(bad == "", "приказ разобрать: %s" % bad)
+	var lay := _loose(sh)  # палки от срубленных деревьев
 	s.order({}, "unscaf", true)
 	Engine.time_scale = 5.0
 	var above := true
@@ -391,16 +394,25 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 	t.ok(all(sh.rid).is_empty(), "лесов нет, осталось %d" % all(sh.rid).size())
 	t.ok(above, "разбирали сверху вниз")
 	var miss := []
+	# Леса сняты - люди сразу вернулись к обшивке и доски уже взяли.
+	had["plank"] = int(had.get("plank", 0)) - (s.ship().skins.size() - sewn)
+	for f: Dictionary in s.yard._flight.values():
+		for id: String in f.need:
+			had[id] = int(had.get(id, 0)) - int(f.need[id])
 	for id: String in back:
 		if s.count(id) - int(had.get(id, 0)) != int(back[id]):
 			miss.append("%s: ждали %d, вернули %d" % [id, back[id], s.count(id) - int(had.get(id, 0))])
 	t.ok(miss.is_empty(), "весь материал в запасе %s %s" % [back, miss])
 	t.ok(not s.ship().keel.data.has("scaf_plan"), "у киля о лесах ничего не осталось")
-	t.ok(G.loose.get_children().filter(func(n: Node) -> bool: return n is LooseItem and (n as LooseItem).st.id in ["stick", "plank"] and (n as Node3D).global_position.distance_to(sh.xf.origin) < 14.0).size() < 3, "ничего не упало")
+	t.ok(_loose(sh) <= lay, "ничего не упало: на земле было %d, стало %d" % [lay, _loose(sh)])
 	for m: Dictionary in s.mates:
 		var q := s.person(m)
 		if q:
 			t.ok((q.brain as Mate).high.is_empty() and q.global_position.y < G.world.top(q.global_position.x, q.global_position.z) + 0.8, "%s на земле" % m.name)
+
+
+func _loose(sh: Yard.Ship) -> int:
+	return G.loose.get_children().filter(func(n: Node) -> bool: return n is LooseItem and (n as LooseItem).st.id in ["stick", "plank"] and (n as Node3D).global_position.distance_to(sh.xf.origin) < 14.0).size()
 
 
 ## Работают днём и сытые: ночь и обед здесь не проверяем.

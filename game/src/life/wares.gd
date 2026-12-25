@@ -31,6 +31,8 @@ static func look(id: String, i := 0) -> String:
 		return "plank"
 	if id.begins_with("bucket"):
 		return "keg"
+	if Cargo.is_cargo(id) or id == "cannon":
+		return id  # уже увязано: заказ из лавки, см. Parcel
 	return Beach.pack_of(id, i)
 
 
@@ -43,12 +45,15 @@ func lay(list: Array) -> void:
 	var boxes := []
 	var logs := 0
 	var planks := 0
+	var guns := 0
 	for q: Array in list:
 		match look(q[0], q[2]):
 			"log":
 				logs += int(q[1])
 			"plank":
 				planks += int(q[1])
+			"cannon":
+				guns += int(q[1])
 			_:
 				boxes.append([q[0], int(q[2]), "s"])
 	var piles := []
@@ -71,6 +76,11 @@ func lay(list: Array) -> void:
 			(groups.get_or_add(q[0], []) as Array).append(t)
 			var a := t * Beach.mesh(q[0]).get_aabb()
 			all = a if all.size == Vector3.ZERO else all.merge(a)
+	for g in mini(guns, 3):
+		var t := Transform3D(Basis.IDENTITY, Vector3(-ROOM.x - 1.1 * g, 0, ROOM.z))
+		(groups.get_or_add("cannon", []) as Array).append(t)
+		var a := t * Beach.mesh("cannon").get_aabb()
+		all = a if all.size == Vector3.ZERO else all.merge(a)
 	for k: String in _mm.keys():
 		if not groups.has(k):
 			(_mm[k] as Node).queue_free()
@@ -103,11 +113,38 @@ func lay(list: Array) -> void:
 func hail(a: Acts) -> void:
 	a.label = G.folk.freight.note(order)
 	if not order.mine:
+		_steal(a)
 		return
 	var l := G.folk.freight.spare(order)
+	for q: Dictionary in order.lots:
+		if q.has("parcel") and q.at == "shore" and q["in"] and int(q.get("busy", 0)) == 0:
+			var id := int(q.parcel)
+			a.label = G.folk.parcel.say(G.folk.parcel.of(id)) + "\n" + a.label
+			if not G.folk.parcel.of(id).get("common", false):
+				a.list.append(Acts.act(Lang.t("Забрать самому"), str(q.id), "take", 0.7, func() -> void: G.folk.parcel.take(a, id)))
+			break
+	if order.parcels():
+		return
 	if not l.is_empty():
 		a.list.append(Acts.act(Lang.t("Взвалить самому: %s ×%d") % [Lang.low(Items.title(l.id)), int(l.n)], str(l.id), "take", 0.7, func() -> void: G.folk.freight.by_hand(a, order, l)))
 	a.list.append(Acts.act(Lang.t("Как идёт погрузка"), "@talk", "", 0.0, func() -> void: G.hud.open("deal", [order.v, order.ship])))
+
+
+## Чужой груз без присмотра: унести можно, но это кража, и увидят - запомнят.
+func _steal(a: Acts) -> void:
+	for l: Dictionary in order.lots:
+		if l.at != "shore" or l.get("done", false) or int(l.get("busy", 0)) != 0 or l.has("sling"):
+			continue
+		a.list.append(Acts.act(Lang.t("Стащить: %s ×%d") % [Lang.low(Items.title(l.id)), int(l.n)], str(l.id), "take", 0.9, func() -> void:
+			if l.at != "shore" or int(l.get("busy", 0)) != 0 or not order.lots.any(func(q: Dictionary) -> bool: return is_same(q, l)):
+				return
+			var st := {"id": l.id, "n": 1} if Hands.on_shoulder({"id": l.id, "n": 1}) else {"id": Cargo.box_for(l.id, int(l.i)), "n": 1, "theirs": true, "load": [{"id": l.id, "n": int(l.n)}]}
+			if not a.shoulder(st):
+				return
+			order.lots.erase(l)
+			G.folk.gossip.spoil(global_position, "steal", 6, {"things": {l.id: int(l.n)}})
+			G.folk.freight._show(order)))
+		return
 
 
 ## Сходни: доска с набитыми планками от причала до борта. Один конец лежит на настиле, другой ходит вместе с судном.

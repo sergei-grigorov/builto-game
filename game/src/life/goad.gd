@@ -125,18 +125,24 @@ static func _made() -> Node3D:
 		n.material_override = m
 		Shade.cast(n, false)
 		out.add_child(n)
-	var l := Label3D.new()
+	var l := label(40)
 	l.name = "far"
+	l.position.y = 2.85
+	out.add_child(l)
+	out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return out
+
+
+## Надпись в мире, видная сквозь всё и одного размера издали.
+static func label(size: int, col := Color(1.0, 0.86, 0.52)) -> Label3D:
+	var l := Label3D.new()
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.fixed_size = true
 	l.pixel_size = 0.0011
 	l.font = Kit.font()
-	l.font_size = 40
+	l.font_size = size
 	l.outline_size = 12
-	l.modulate = Color(1.0, 0.86, 0.52)
+	l.modulate = col
 	l.outline_modulate = Color(0.24, 0.15, 0.08, 0.9)
-	l.position.y = 2.85
-	out.add_child(l)
-	out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	return out
+	return l

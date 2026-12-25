@@ -737,6 +737,7 @@ func _bring(q: Person, j: Dictionary, paid: Dictionary, ready: bool) -> Array:
 	var oven := id.begins_with("oven_")
 	var bench := s()._by_depot(q) + ((s()._by_depot(q) - s().depot) * Vector3(1, 0, 1)).normalized() * 0.9
 	bench.y = G.world.top(bench.x, bench.z)
+	paid = paid.duplicate()  # поставил - пусто: см. Squad.in_hand
 	var undo := func() -> void:
 		if _busy.has(k):
 			_drop(k)
@@ -751,13 +752,17 @@ func _bring(q: Person, j: Dictionary, paid: Dictionary, ready: bool) -> Array:
 	steps.append({"go": s()._by_depot(q), "r": 1.7, "do": "lift", "t": 0.6, "face": bench if not oven else s().depot, "carry": "", "undo": undo if ready or oven else Callable(func() -> void: pass), "fn": func() -> void: _hide(k)})
 	var way := c.way_in(h, r)
 	way.append_array(_reach(h, r, spot))
-	var trip := Trip.work(way, [{"t": 12.0 if oven else 1.4, "face": spot, "fn": func() -> void: _put(j), "undo": undo}], "stone" if oven else id)
+	var trip := Trip.work(way, [{"t": 12.0 if oven else 1.4, "face": spot, "fn": func() -> void:
+		paid.clear()
+		_put(j), "undo": undo}], "stone" if oven else id)
 	trip.hold = _grip(id)
 	steps.append({"go": way[0], "r": 0.9, "do": "drop", "t": 0.05, "carry": "stone" if oven else id, "fn": Callable()})
 	steps.append({"go": Vector3.INF, "r": 1.0, "do": "build", "t": 0.0, "carry": "", "ride": func(p: Person, dt: float) -> bool: return trip.go(p, dt), "undo": func() -> void:
 		var down := trip.drop(q)
 		if down and q.brain is Mate:
 			(q.brain as Mate).trip = down, "fn": Callable()})
+	for st: Dictionary in steps:
+		st.due = paid
 	return steps
 
 

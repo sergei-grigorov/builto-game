@@ -4,8 +4,8 @@
   check.py plan             разложить список по машинам, итог - в GITHUB_OUTPUT
   check.py run "<пачка>"    прогнать пачку на этой машине, по три сразу
 
-Пачка: «сценарий,буквы,минуты,дым» через точку с запятой. Полный список - check.list. Строка «прогоны: elder jes; shop o; menu»
-в сообщении коммита оставляет только названное.
+Пачка: «сценарий,буквы,минуты,пометки» через точку с запятой. Полный список - check.list. Строка «прогоны: elder jes; shop o; menu»
+в сообщении коммита оставляет только названное; «save +BUILTO_RELOAD» - то же с такой переменной окружения.
 """
 import json
 import os
@@ -45,11 +45,15 @@ def wanted(full, text):
         return full
     out = []
     for p in asked:
+        env = [w[1:] for w in p if re.fullmatch(r"\+BUILTO_\w+", w)]
+        p = [w for w in p if w[0] != "+"]
+        was = len(out)
         same = [q for q in full if q[0] == p[0]]
         if len(p) == 1:
             out += same or [(p[0], "", 3.0, "")]
         for part in p[1:]:
             out += [q for q in same if q[1] == part] or [(p[0], part, max(2.0, 1.2 * len(part)), "")]
+        out[was:] = [(a, b, t, " ".join([d] * bool(d) + env)) for a, b, t, d in out[was:]]
     return out
 
 
@@ -75,13 +79,13 @@ def plan():
         f.write("machines=" + json.dumps(rows, ensure_ascii=False) + "\n")
 
 
-def play(what, letters, log):
+def play(what, letters, flags, log):
     """Один заход: (код, секунды, весь вывод)."""
     args = ["--menu"] if what == "menu" else ["--auto", what, SEED] + ([letters] if letters else [])
     t = time.monotonic()
     with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
         # Своя папка у каждого: миры и настройки соседей не мешают.
-        env = os.environ | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
+        env = os.environ | {k: "1" for k in flags if k != "дым"} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
         p = subprocess.Popen([GODOT, "--headless", "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         size, still, why = 0, t, ""
@@ -114,14 +118,17 @@ def errors(text):
 
 
 def check(job):
-    what, letters, _, smoke = job
+    what, letters, _, flags = job
+    flags = flags.split()
+    smoke = "дым" in flags
+    tag = " ".join([letters] * bool(letters) + [k for k in flags if k != "дым"])
     if what != "menu" and not os.path.exists(f"{ROOT}/game/tests/run_{what}.gd"):
-        return row(what, letters, 0, 0, 0, "пропуск: нет такого прогона", [], []), True, ""
+        return row(what, tag, 0, 0, 0, "пропуск: нет такого прогона", [], []), True, ""
     total = 0
     first = ""
     for turn in (1, 2):
-        log = f"{LOGS}/{what}_{letters or 'all'}_{turn}.log"
-        rc, sec, text, why = play(what, letters, log)
+        log = f"{LOGS}/{what}_{tag.replace(' ', '_') or 'all'}_{turn}.log"
+        rc, sec, text, why = play(what, letters, flags, log)
         total += sec
         fails = [q.strip()[4:].strip().replace("|", "/") for q in re.findall(r"^ +FAIL.*$", text, re.M)]
         good = len(re.findall(r"^ +ok ", text, re.M))
@@ -135,10 +142,10 @@ def check(job):
         bad = bool(fails or errs or why)
         note = f"{'провал' if bad else 'случайное' if turn == 2 else 'ок'}: {good}/{len(fails)}{' ' + why if why else ''}"
         if not bad:
-            return row(what, letters, rc, total, turn, note, [first] if first else [], []), True, ""
+            return row(what, tag, rc, total, turn, note, [first] if first else [], []), True, ""
         # Ошибка в коде случайной не бывает, а замерший прогон второй раз съест столько же.
         if errs or rc == 124 or turn == 2:
-            return row(what, letters, rc, total, turn, note, fails, errs), False, text
+            return row(what, tag, rc, total, turn, note, fails, errs), False, text
         first = "заход 1: " + "; ".join(fails or [why])
     raise AssertionError
 

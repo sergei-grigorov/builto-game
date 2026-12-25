@@ -195,7 +195,7 @@ func sit(s: Squad, h: Dictionary, dt: float) -> void:
 	h.erase("free")
 	_idle = 0.0
 	_told = false
-	if h.how == "rope":
+	if h.how == "rope" and not h.get("axe", false):  # после загрузки топор уже при нём
 		G.player.bag.gain({"id": "axe_stone", "n": 1})
 		h.axe = true
 	G.say(Lang.t("%s: на работу! %s. Кормят вечером") % [_voice(), _word()], "bad")

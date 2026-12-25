@@ -275,8 +275,9 @@ func _w(t: Node) -> void:
 	await t.sec(0.6)
 	var r := Detour.ship(k)
 	var xf: Transform3D = r[3]
-	var a: Vector3 = xf * Vector3(-float(r[1]) - 2.0, 0, 0)
-	var b: Vector3 = xf * Vector3(float(r[1]) + 2.0, 0, 0)
+	# С борта на борт: кругом посуху, а не вброд у другого конца.
+	var a: Vector3 = xf * Vector3(0, 0, -float(r[2]) - 2.0)
+	var b: Vector3 = xf * Vector3(0, 0, float(r[2]) + 2.0)
 	# Берег не прямой: концы дороги берём посуху.
 	for i in 24:
 		if G.world.water_level(a.x, a.z) > -900.0:

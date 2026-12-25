@@ -355,6 +355,9 @@ static func roast(q: Person, f: Fire, p: Vector3, st: Dictionary, s: Squad, bite
 	var n := int(st.meat)
 	var part := "poultry_cooked" if Species.ALL[st.kind].has("poultry") else "meat_cooked"
 	var lay := func() -> void:
+		if box.has("laid"):
+			return  # об одной туше помнят несколько шагов
+		box.laid = true
 		var o := q.global_position + q.global_basis.z * -0.7
 		o.y = G.world.top(o.x, o.z) + 0.05
 		G.fauna.lay(st, o)

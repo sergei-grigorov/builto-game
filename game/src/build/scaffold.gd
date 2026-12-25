@@ -1571,7 +1571,7 @@ static func _raise(sq: Squad, q: Person) -> Array:
 		var at: Vector3 = (e.xf as Transform3D).origin
 		var st := spot(s.rid, s.xf.origin, s.len(), at)
 		var held: Dictionary = (e.need as Dictionary).duplicate()
-		var one := {"go": e.by, "r": 1.5, "do": "build", "t": 1.2, "face": at, "carry": carry, "undo": func() -> void:
+		var one := {"go": e.by, "r": 1.5, "do": "build", "t": 1.2, "face": at, "carry": carry, "due": held, "undo": func() -> void:
 			(j.busy as Dictionary).erase(e.key)
 			for id: String in held:
 				sq.add(id, int(held[id])), "fn": func() -> void:
@@ -1693,6 +1693,10 @@ static func _strike(sq: Squad, q: Person) -> Array:
 	j.get_or_add("busy", {})
 	var all := standing(int(j.rid), j.at, float(j.l))
 	if all.is_empty():
+		# Последние охапки ещё несут к складу: приказ исполнен, когда они там.
+		if int(j.get("out", 0)) > 0:
+			if Time.get_ticks_msec() < int(j.get_or_add("till", Time.get_ticks_msec() + 45000)):
+				return []
 		for id in G.build.structure.near(j.at, 40.0):
 			var p: Build.Piece = G.build.parts.get(id)
 			if p and p.data.get("form", "") == "keel" and int(p.data.get("rid", 0)) == int(j.rid):
@@ -1757,11 +1761,16 @@ static func _strike(sq: Squad, q: Person) -> Array:
 		else:
 			high = {}
 		steps.append(one)
+	j.out = int(j.get("out", 0)) + 1
+	var box := {"held": true}
 	var put := func() -> void:
 		for id: String in bag:
 			sq.add(id, int(bag[id]))
 		bag.clear()
-	steps.append({"go": sq._by_depot(q), "r": 1.6, "do": "drop", "t": 0.6, "face": sq.depot, "carry": carry, "undo": put, "fn": func() -> void:
+		if box.held:
+			box.held = false
+			j.out = int(j.out) - 1
+	steps.append({"go": sq._by_depot(q), "r": 1.6, "do": "drop", "t": 0.6, "face": sq.depot, "carry": carry, "undo": put, "due": bag, "fn": func() -> void:
 		put.call()
 		G.snd.at("place_wood", sq.depot, -5.0)})
 	return steps

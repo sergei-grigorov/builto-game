@@ -215,6 +215,8 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 	if m.mesh and not str(Items.get_def(st.id).m).begins_with("p_"):
 		var a := m.mesh.get_aabb()
 		m.position = -(a.position + a.size * 0.5) * m.scale
+	if st.has("sail"):
+		Refit.furl(st, parent)
 	var h := p.size * 0.5
 	if st.id in OPEN and st.has("load"):
 		show(st, parent, h.y)
@@ -237,7 +239,8 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 static func tied(parent: Node3D, load: Array, n: int) -> void:
 	var u := Shaped.Soup.new()
 	for i in n:
-		var id := box_for(str(load[i % load.size()][0]), i)
+		var id := str(load[i % load.size()][0])
+		id = id if id == "cannon" else box_for(id, i)
 		var m := G.item_model({"id": id, "n": 1}, parent)
 		if m.mesh == null:
 			continue

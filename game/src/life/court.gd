@@ -11,6 +11,9 @@ static var KINDS: Dictionary = Lang.deep({
 	"sleep": {"n": "сон на вахте", "heavy": false, "all": false, "crime": 3},
 	"idle": {"n": "безделье вместо работы", "heavy": false, "all": false, "crime": 3},
 	"riot": {"n": "бунт", "heavy": true, "all": true, "crime": 4},
+	"debt": {"n": "неоплаченный долг", "heavy": false, "all": false, "crime": 3},
+	"past": {"n": "старые грехи", "heavy": true, "all": false, "crime": 0},
+	"incite": {"n": "подстрекательство", "heavy": true, "all": false, "crime": 4},
 	"mutiny": {"n": "дурное командование", "heavy": true, "all": true, "crime": 1},
 	"break": {"n": "порча жилья или судна", "heavy": true, "all": true, "crime": 4},
 })
@@ -829,6 +832,8 @@ func arrest(m: Dictionary, by := "") -> String:
 
 ## Что решили: sit - отсидит days суток, cast - высадить или прогнать, jail - сдать в острог, free - отпустить. Пока сидит, можно передумать.
 func sentence(m: Dictionary, what: String, days := 2, by := "") -> String:
+	if by == "":
+		s.breaker.punished()
 	if not m.has("held"):
 		return Lang.t("%s не под стражей") % m.name
 	var h: Dictionary = m.held

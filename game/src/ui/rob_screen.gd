@@ -10,6 +10,13 @@ var _tried := false
 
 
 func _ready() -> void:
+	var q := row.lead()
+	_frame(Lang.t("%s и ещё %d") % [q.pname, row.ready().size() - 1] if q else "", Lang.t("деревня %s, все с оружием") % row.v.name, row.said, func() -> float: return row.left / Grudge.SILENCE)
+	_menu()
+
+
+## Панель: кто говорит, что, сколько времени на ответ (0..1), и место под кнопки.
+func _frame(who: String, about: String, said: String, left: Callable) -> void:
 	var p := PanelContainer.new()
 	p.anchor_top = 0.5
 	p.anchor_bottom = 0.5
@@ -22,15 +29,13 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	p.add_child(v)
-	var q := row.lead()
-	var n := row.ready().size()
-	v.add_child(Kit.label(Lang.t("%s и ещё %d") % [q.pname, n - 1] if q else "", 26, Kit.IV, true))
-	v.add_child(Kit.label(Lang.t("деревня %s, все с оружием") % row.v.name, 16, Color(Kit.IV, 0.7)))
-	_say = Kit.wrap(row.said, 20, Kit.BAD)
+	v.add_child(Kit.label(who, 26, Kit.IV, true))
+	v.add_child(Kit.label(about, 16, Color(Kit.IV, 0.7)))
+	_say = Kit.wrap(said, 20, Kit.BAD)
 	v.add_child(_say)
 	_bar = Control.new()
 	_bar.custom_minimum_size = Vector2(0, 14)
-	_bar.draw.connect(func() -> void: Kit.gauge(_bar, Rect2(Vector2.ZERO, _bar.size), row.left / Grudge.SILENCE, Kit.RED if row.left < 7.0 else Kit.AC))
+	_bar.draw.connect(func() -> void: Kit.gauge(_bar, Rect2(Vector2.ZERO, _bar.size), left.call(), Kit.RED if left.call() < 0.3 else Kit.AC))
 	v.add_child(_bar)
 	var sc := Kit.scroll()
 	v.add_child(sc)
@@ -38,7 +43,6 @@ func _ready() -> void:
 	_acts.size_flags_horizontal = SIZE_EXPAND_FILL
 	_acts.add_theme_constant_override("separation", 8)
 	sc.add_child(_acts)
-	_menu()
 
 
 func _menu() -> void:

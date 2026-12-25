@@ -996,6 +996,8 @@ static func mesh(k: String) -> Mesh:
 				_made[k] = G.mesh("f_barrel")
 			"trunk":
 				_made[k] = G.mesh("f_chest")
+			"cannon":
+				_made[k] = G.mesh("f_cannon")
 			"sack":
 				_made[k] = _sack()
 			"hull":
@@ -1195,15 +1197,15 @@ class Stack extends StaticBody3D:
 		if own > 0:
 			mine[id] = int(mine[id]) - own  # своё же и забрал
 		if n > own and Beach._alive(v):
-			_theft(v, clampi(2 + Folk.price(id) * (n - own) / 10, 2, 10))
+			_theft(v, clampi(2 + Folk.price(id) * (n - own) / 10, 2, 10), {"things": {id: n - own}})
 		strand.host.touch(v)
 
 	## Берег бывает далеко от середины деревни, но хозяева у добра те же.
-	func _theft(v: Dictionary, k: int) -> void:
+	func _theft(v: Dictionary, k: int, info := {}) -> void:
 		if G.folk.at(global_position, 60.0) == v:
-			G.folk.gossip.spoil(global_position, "steal", k)
+			G.folk.gossip.spoil(global_position, "steal", k, info)
 		elif Gossip.seen_by(v, global_position):
-			G.folk.gossip.bad(v, "steal", k)
+			G.folk.gossip.bad(v, "steal", k, false, info)
 
 	func _given(v: Dictionary, id: String, n: int) -> void:
 		var mine: Dictionary = v.beach.mine

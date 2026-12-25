@@ -395,10 +395,8 @@ static var ABOUT: Dictionary = Lang.deep({
 	"beams": "Поперечные брусья от борта до борта: на них ляжет палуба, и борта не сложит волной.",
 	"skin": "Доски снаружи, пояс за поясом от киля вверх.",
 	"inner": "Второй слой досок изнутри: держит воду, если пробьёт наружный.",
-	"ballast": "Камни под полом трюма, вдоль самого киля: чем ниже вес, тем крепче судно стоит на волне. Сколько их нужно, решает размер.",
-	"hold": "Ровный настил над балластом, от борта до борта: по нему ходят и ставят груз. У мачты в нём лючок под решёткой, оттуда черпают воду.",
-	"deck": "Главная палуба и те, что под ней. От настила до настила не меньше двух метров тридцати пяти: ходят в полный рост.",
-	"hatch": "Грузовой люк - посередине между мачтами и сквозь все палубы до трюма, под решёткой. Людские - с крышкой, поручнем с трёх сторон и лестницей вниз. Ещё верёвочный трап за борт.",
+	"deck": "Главная палуба и те, что под ней.",
+	"hatch": "Люк на каждой палубе и трап под ним, верёвочный трап за борт.",
 	"fore": "Приподнятый нос. Высокий бак - крытый, с палубой наверху и дверью внутрь.",
 	"aft": "Приподнятая корма: шканцы, над ними ют и полуют. Крытый ярус вмещает каюты.",
 	"bulk": "Стены поперёк трюма. Пробоина зальёт один отсек, а не всё судно.",
@@ -527,7 +525,7 @@ func _options(st: String) -> void:
 		"deck":
 			_decks()
 		"hatch":
-			_hatches()
+			_pick("", "hatch", [[Lang.t("Открытые, с трапом"), "stairs"], [Lang.t("Под сеткой"), "net"], [Lang.t("Без люков"), "none"]], 3)
 		"fore", "aft":
 			_tower(st)
 		"bulk":
@@ -675,31 +673,22 @@ func _decks() -> void:
 		y.set_opt("decks", n.filter(func(q: float) -> bool: return q == v or q < v - 1.4))
 		_show()
 	_step(Lang.t("Главная палуба над килем"), Lang.t("%s м") % G.fmt(main), move.call(-0.1), move.call(0.1))
-	var sole := float(o.floor)
-	var under := float(ds[-2]) if ds.size() > 1 else sole
-	_say(Lang.t("Фальшборт над ней %s м, под ней до киля %s м") % [G.fmt(float(o.h) - main), G.fmt(main)] + (Lang.t(". Под балками в рост: %s м") % G.fmt(main - under - 0.25) if under > 0.0 else ""))
+	_say(Lang.t("Фальшборт над ней %s м, под ней до киля %s м") % [G.fmt(float(o.h) - main), G.fmt(main)])
 	var more := func(d: int) -> Callable: return func() -> void:
 		var n := ds.duplicate()
 		if d < 0 and n.size() > 1:
 			n.pop_front()
 		elif d > 0:
 			var low := snappedf(float(n[0]) - Draft.HEAD, 0.05)
-			var need := (sole + Draft.HEAD if sole > 0.0 else 1.6) - low
-			if need > 0.0:
-				if y.ship() and not y.ship().ribs.is_empty():
-					_tell(Lang.t("Палубе в рост не хватает %s м высоты, а шпангоуты уже стоят") % G.fmt(need), "bad")
-					return
-				# Шпангоутов ещё нет: борт просто закладывают выше.
-				n = n.map(func(v: float) -> float: return snappedf(v + need, 0.05))
-				low = snappedf(low + need, 0.05)
-				y.o.h = snappedf(float(o.h) + need, 0.05)
-				G.say(Lang.t("Борт поднят до %s м, чтобы под каждой палубой ходить в рост") % G.fmt(float(y.o.h)), "ok")
+			if low < 0.35:
+				low = 0.45
+			if float(n[0]) - low < 1.3:
+				_tell(Lang.t("Ниже палубе не поместиться: подними борт или главную палубу"), "bad")
+				return
 			n.push_front(low)
 		y.set_opt("decks", n)
 		_show()
 	_step(Lang.t("Палуб под ней"), str(ds.size() - 1), more.call(-1), more.call(1))
-	if sole > 0.0:
-		_say(Lang.t("Ниже них пол трюма на высоте %s м, под ним балласт: это отдельные этапы") % G.fmt(sole))
 	_wood("deck")
 	_again("deck")
 
@@ -835,137 +824,6 @@ func _panes(i: int, by: String) -> void:
 		_row(Lang.t("Окон на каждый борт"), range(side + 1).map(func(n: int) -> Array: return [str(n) if n > 0 else Lang.t("нет"), func() -> void: _tune("aft", i, "side", n, {"panes": by}), (int(lim.get("have", 0)) if now < 0 else now) == n]), 8)
 	if str(lim.get("why", "")) != "" and (back.size() < 2 or side == 0):
 		_say(Lang.up(str(lim.why)))
-
-
-## Люки палубы: схема сверху, промежутки между мачтами и что в каждом прорезать.
-var _floor_ := 0
-
-
-func _hatches() -> void:
-	var o := y.o
-	if o.hatches is String:
-		_say(Lang.t("Палубы уже были, когда отряд взялся за судно: проёмы в них оставлены как есть."))
-		_row("", [[Lang.t("Прорезать по заказу"), func() -> void:
-			y.set_opt("hatches", {})
-			_show()]], 3)
-		return
-	var n: int = (o.decks as Array).size()
-	_floor_ = clampi(_floor_, 0, n - 1)
-	if n > 1:
-		_row(Lang.t("Палуба"), range(n).map(func(i: int) -> Array: return [Lang.t("Главная") if i == 0 else Lang.t("Под главной") if i == 1 else Lang.t("Нижняя"), func() -> void:
-			_floor_ = i
-			_deal = 0
-			_show(), i == _floor_]), 3)
-	var di := n - 1 - _floor_
-	var k := Hatch.key(o, di)
-	var list: Array = y.ways.get(k, [])
-	if list.is_empty():
-		_say(Lang.t("Сначала шпангоуты и мачты в заказе: люки ставят между мачтами"), Kit.BAD)
-		return
-	_deal = clampi(_deal, 0, list.size() - 1)
-	var map := DeckMap.new()
-	map.view = y._rough_draft.view(di)
-	map.pick = _deal
-	map.tapped = func(i: int) -> void:
-		_deal = i
-		_show()
-	_box.add_child(map)
-	_row(Lang.t("Промежуток, от носа к корме"), range(list.size()).map(func(i: int) -> Array: return [list[i].name, func() -> void:
-		_deal = i
-		_show(), i == _deal]), 2)
-	var g: Dictionary = list[_deal]
-	var now: Dictionary = g.set
-	var put := func(q: Dictionary) -> Callable: return func() -> void:
-		var all: Dictionary = (o.hatches as Dictionary).duplicate(true)
-		var one := now.duplicate()
-		one.merge(q, true)
-		(all.get_or_add(k, {}) as Dictionary)[g.key] = one
-		y.set_opt("hatches", all)
-		_show()
-	var shaft: bool = g.has("shaft")
-	if k == "0":
-		if float(g.cargo) > 0.0:
-			_row(Lang.t("Грузовой люк, %s м на %s, сквозь все палубы") % [G.fmt(float(g.cargo)), G.fmt(float(g.cargo))], [[Lang.t("Есть"), put.call({"cargo": true}), now.cargo], [Lang.t("Нет"), put.call({"cargo": false}), not now.cargo]], 2)
-		else:
-			_say(Lang.up(str(g.no)))
-	elif shaft:
-		_say(Lang.t("Здесь проём от грузового люка верхней палубы."))
-	if now.cargo and k == "0" or shaft:
-		for q: Array in [["front", Lang.t("Людских впереди него")], ["back", Lang.t("Людских позади него")]]:
-			if int(g[q[0]]) == 0:
-				_say("%s: %s" % [q[1], Lang.t("не поместятся, тесно")])
-			else:
-				_row(q[1], range(int(g[q[0]]) + 1).map(func(i: int) -> Array: return [[Lang.t("нет"), Lang.t("один, по оси"), Lang.t("два рядом")][i], put.call({q[0]: i}), int(now[q[0]]) == i]), 3)
-	else:
-		_row(Lang.t("Людских люков"), (g.crew as Array).map(func(i: int) -> Array: return [Lang.t("нет") if i == 0 else str(i), put.call({"crew": i}), int(now.crew) == i]), 4)
-		if int(now.crew) == 2:
-			_row(Lang.t("У какой мачты"), [[Lang.t("У передней"), put.call({"at": "fore"}), now.at == "fore"], [Lang.t("У задней"), put.call({"at": "aft"}), now.at == "aft"]], 2)
-	_row(Lang.t("Чем спускаться"), [[Lang.t("Приставная лестница"), put.call({"way": "ladder"}), now.way == "ladder"], [Lang.t("Трап с перилами"), put.call({"way": "stairs"}), now.way == "stairs"]], 2)
-
-
-## Палуба сверху: контур, мачты, люки. Касание выбирает промежуток.
-class DeckMap extends Control:
-	var view: Dictionary = {}
-	var pick := 0
-	var tapped := Callable()
-
-	func _init() -> void:
-		custom_minimum_size = Vector2(0, 176)
-		mouse_filter = Control.MOUSE_FILTER_PASS
-
-	func _at(p: Vector2) -> Vector2:
-		var pts: PackedVector2Array = view.hull
-		var lo := Vector2.INF
-		var hi := -Vector2.INF
-		for q in pts:
-			lo = lo.min(q)
-			hi = hi.max(q)
-		var k := minf((size.x - 24.0) / (hi.x - lo.x), (size.y - 16.0) / (hi.y - lo.y))
-		return size * 0.5 + Vector2((p.x - (lo.x + hi.x) * 0.5) * k, p.y * k)
-
-	func _rect(x0: float, x1: float, z0: float, z1: float) -> Rect2:
-		var a := _at(Vector2(x0, z0))
-		return Rect2(a, _at(Vector2(x1, z1)) - a)
-
-	func _draw() -> void:
-		if view.is_empty() or (view.hull as PackedVector2Array).size() < 4:
-			return
-		var pts := PackedVector2Array()
-		for p in view.hull as PackedVector2Array:
-			pts.append(_at(p))
-		draw_colored_polygon(pts, Color("c98a4b"))
-		pts.append(pts[0])
-		var gaps: Array = view.gaps
-		if pick < gaps.size():
-			var g: Dictionary = gaps[pick]
-			draw_rect(_rect(g.a, g.b, -float(g.w) * 0.94, float(g.w) * 0.94), Color(1, 0.95, 0.75, 0.45))
-		draw_polyline(pts, Kit.BROWN, 3.0, true)
-		for x: float in view.walls:
-			var w := 0.0
-			for p in view.hull as PackedVector2Array:
-				if absf(p.x - x) < 1.0:
-					w = maxf(w, absf(p.y))
-			draw_line(_at(Vector2(x, -w)), _at(Vector2(x, w)), Kit.BROWN, 3.0)
-		for q: Dictionary in view.holes:
-			var r := _rect(q.x0, q.x1, q.z0, q.z1)
-			draw_rect(r, Color("4a3328"))
-			draw_rect(r, Color("f1e3c6"), false, 2.0)
-			if not q.crew:
-				for i in range(1, 4):
-					draw_line(r.position + Vector2(r.size.x * i / 4.0, 0), r.position + Vector2(r.size.x * i / 4.0, r.size.y), Color("a9753f"), 2.0)
-					draw_line(r.position + Vector2(0, r.size.y * i / 4.0), r.position + Vector2(r.size.x, r.size.y * i / 4.0), Color("a9753f"), 2.0)
-		for x: float in view.masts:
-			draw_circle(_at(Vector2(x, 0)), 8.0, Kit.BROWN)
-			draw_circle(_at(Vector2(x, 0)), 5.0, Color("d9a062"))
-
-	func _gui_input(e: InputEvent) -> void:
-		if not (e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
-			return
-		var gaps: Array = view.get("gaps", [])
-		for i in gaps.size():
-			if _rect(gaps[i].a, gaps[i].b, -float(gaps[i].w), float(gaps[i].w)).has_point(e.position) and tapped.is_valid():
-				tapped.call(i)
-				return
 
 
 ## Число люков на борт у одной палубы: сколько можно, а если нельзя - почему.

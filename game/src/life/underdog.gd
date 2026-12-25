@@ -174,6 +174,20 @@ static func _shore_side(s: Vehicle) -> float:
 	return 1.0 if p == Vector3.INF or (p - s.global_position).dot(s.global_basis.x) >= 0.0 else -1.0
 
 
+# --- прошлое
+
+
+## Признался сам, когда нанимался. Берут неохотно, зато потом этим не попрекнут.
+func confess(who: String, q: Person) -> bool:
+	if G.rng.randf() > 0.55 + clampf(int(q.village.get("rep", 0)) * 0.006, -0.3, 0.35):
+		G.say(Lang.t("%s: за честность спасибо, но нам такого не надо") % q.pname, "bad")
+		return false
+	for a: Dictionary in c.stain():
+		(a.get_or_add("own", []) as Array).append(who)
+	G.say(Lang.t("%s: хорошо, что сам сказал. Но глаз с тебя не спущу") % q.pname, "ok")
+	return true
+
+
 # --- уйти по своей воле
 
 

@@ -441,7 +441,7 @@ static func coat(p: Piece) -> Array:
 static func wear(kind: String, full: bool, lod: int) -> String:
 	if kind == "p_arc":
 		return kind if G.has_mesh(kind) else ""  # круглая башня круглая и издали
-	if kind == "p_ring":
+	if kind == "p_ring" or kind.begins_with("p_sign"):
 		return kind if lod < 3 and G.has_mesh(kind) else ""
 	if kind in FINE:
 		# Мостовая, плиты, углы и пояса: под ногами круглые, дальше те же камни проще, совсем вдали - лист с рисунком или сама деталь.
@@ -567,6 +567,8 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 	if item == "plank" and data.has("wares"):
 		# Прилавок палатки: доски спереди и корзины с товаром.
 		return ["p_wares%d" % int(data.wares), [Transform3D(Basis(b.x * (s.x / (2.5 if int(data.wares) < 3 else 1.75)), b.y, b.z), xf.origin + b.y * s.y * 0.5)]]
+	if item == "plank" and data.has("shop"):
+		return [ShopPlan.sign_mesh(data.shop), [Transform3D(b, xf.origin)]]  # вывеска лавки на кронштейне
 	if item == "plank" and data.has("bar"):
 		# Таверна: 0 - стойка в пухлой облицовке с кружками и бочонком, 1 - полка с бутылками.
 		return ["p_bar%d" % int(data.bar), [Transform3D(b, xf.origin + b.y * s.y * 0.5)]]
@@ -728,7 +730,7 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 			at.basis = at.basis * over
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
-	if not sm.begins_with("p_belt") and sm != "p_ring":
+	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign"):
 		out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
 	if sm == "p_course" and lod > 1:
 		out.append(["p_course0", _pack(skin[1], painted, Paint.tint(p, "p_course0") if painted else Color.WHITE)])

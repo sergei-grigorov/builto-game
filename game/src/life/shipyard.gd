@@ -20,7 +20,6 @@ var rough: Dictionary = {}  # этап -> {n, need}: прикидка того, 
 var lack: Dictionary = {}  # этап -> чего не достать самим
 var spots: Dictionary = {}  # этап -> все свободные места, даже если велены не все
 var limits: Dictionary = {}  # сколько окон, входов и люков влезет, см. Draft.limits
-var ways: Dictionary = {}  # палуба -> промежутки между мачтами и что в них можно прорезать, см. Hatch.gaps
 var jams: Dictionary = {}  # этап -> [что мешает и без спроса не снимут]
 var pot: Dictionary = {}  # разведённая краска: цвет -> на сколько частей
 var fund: Dictionary = {}  # что запасают впрок: {kinds: [log, plank, rib, mast]}
@@ -46,7 +45,7 @@ func _init(of: Squad) -> void:
 
 
 ## Как назвать то, что придётся снять.
-static var WHAT: Dictionary = Lang.deep({"skin": "доски борта", "inner": "доски изнутри", "deck": "доски палубы", "cap": "планширь", "balcony": "перила и балконы", "bulk": "переборки", "port": "порты", "net": "ванты", "leaf": "двери", "turret": "башни", "mech": "якоря и шлюпбалки", "flag": "флаг", "rig": "снасти мачт", "ballast": "балласт", "grate": "решётки люков"})
+static var WHAT: Dictionary = Lang.deep({"skin": "доски борта", "inner": "доски изнутри", "deck": "доски палубы", "cap": "планширь", "balcony": "перила и балконы", "bulk": "переборки", "port": "порты", "net": "ванты", "leaf": "двери", "turret": "башни", "mech": "якоря и шлюпбалки", "flag": "флаг", "rig": "снасти мачт"})
 
 
 # --- заказ
@@ -517,7 +516,6 @@ func _done(d: Draft, r: Draft, real: bool, rid: int) -> void:
 	_last_draft = d
 	rough = {}
 	limits = r.limits
-	ways = r.hatchways
 	jams = r.jam
 	_rough_draft = r
 	for st: String in r.out:
@@ -1084,16 +1082,17 @@ func _saw(q: Person) -> Array:
 		return s._craft(q, "plank")
 	var i := shop.free_saw()
 	shop.hold_saw(i, true)
+	var due := {"log": 1}
 	var back := func() -> void:
 		s.add("log", 1)
 		if is_instance_valid(shop):
 			shop.hold_saw(i, false)
 	var by := shop.saw_at(i)
-	return [{"go": s._by_depot(q), "r": 1.6, "do": "lift", "t": 0.5, "face": s.depot, "carry": "", "undo": back, "fn": Callable()},
-		{"go": by, "r": 1.0, "do": "drop", "t": 0.5, "face": shop.saw_face(i), "carry": "log", "undo": back, "fn": func() -> void:
+	return [{"go": s._by_depot(q), "r": 1.6, "do": "lift", "t": 0.5, "face": s.depot, "carry": "", "undo": back, "due": due, "fn": Callable()},
+		{"go": by, "r": 1.0, "do": "drop", "t": 0.5, "face": shop.saw_face(i), "carry": "log", "undo": back, "due": due, "fn": func() -> void:
 			if is_instance_valid(shop):
 				shop.saw(i, true)},
-		{"go": Vector3.INF, "r": 1.0, "do": "saw", "t": 5.6, "face": shop.saw_face(i), "carry": "", "undo": back, "each": func() -> bool:
+		{"go": Vector3.INF, "r": 1.0, "do": "saw", "t": 5.6, "face": shop.saw_face(i), "carry": "", "undo": back, "due": due, "each": func() -> bool:
 			if is_instance_valid(shop):
 				shop.rasp(i, q)
 			return false, "fn": func() -> void:
@@ -1193,11 +1192,16 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 		most = 3
 	var cost := _price(e).duplicate()
 	var each := [cost.duplicate()]
+	var y := ship()
+	var up := Scaffold.stand(y, (e.xf as Transform3D).origin)
+	var woods := y != null and not Scaffold.standing(y.rid, y.xf.origin, y.len()).is_empty()
 	for k: Dictionary in list:
 		if some.size() >= most:
 			break
 		if k == e or k.op != e.op or k.item != e.item and e.op in ["add", "reclad"] or int(k.ph) != int(e.ph) or e.op == "paint" and (k.tone != e.tone or int(k.id) < 0) or absf(float(k.x) - float(e.x)) > 2.2 or float(k.z) * float(e.z) < -0.05:
 			continue
+		if woods and Scaffold.stand(y, (k.xf as Transform3D).origin).is_empty() != up.is_empty():
+			continue  # одно с земли, другое с лесов: это две разные охапки
 		if e.op in ["add", "reclad"]:
 			var sum := cost.duplicate()
 			for id: String in k.need:
@@ -1223,8 +1227,6 @@ func _fix(q: Person, e: Dictionary, list: Array) -> Array:
 	if not e.op in ["drop", "unrig"]:
 		steps.append({"go": s._by_depot(q), "r": 1.6, "do": "lift", "t": 0.5, "face": s.depot, "carry": "", "fn": Callable()})
 	# Высокое - с лесов: по лестнице на настил, к самому месту. Нет их - с земли, как и раньше.
-	var y := ship()
-	var up := Scaffold.stand(y, (e.xf as Transform3D).origin)
 	if up.is_empty():
 		steps.append({"go": by, "r": 1.5, "do": "drop", "t": 0.3, "face": (e.xf as Transform3D).origin, "carry": carry if not e.op in ["drop", "unrig"] else "", "wait": 16.0, "fn": Callable()})
 	else:
@@ -1508,15 +1510,6 @@ func _taken(y: Yard.Ship, e: Dictionary) -> bool:
 				return false
 			var k: Array = p.data.get("z", p.data.get("span", [-1.0, 1.0]))
 			return minf(float(z[1]), float(k[1])) - maxf(float(z[0]), float(k[0])) > 0.03)
-	if form == "ballast":
-		return y.other.any(func(p: Build.Piece) -> bool: return p.data.form == "ballast" and absf(float(p.data.x) - float(d.x)) < 0.3 and absf(float(p.data.z) - float(d.z)) < 0.3)
-	if form == "deck" and d.has("zz"):
-		# Доска вокруг люка занимает полосу не целиком: сверяют и место поперёк.
-		return y.decks.any(func(p: Build.Piece) -> bool:
-			if int(p.data.strip) != int(d.strip) or absf(float(p.data.y) - float(d.y)) > 0.1 or minf(float(p.data.at[1]), float(d.at[1])) - maxf(float(p.data.at[0]), float(d.at[0])) < 0.05:
-				return false
-			var v: Array = p.data.get("zz", [-1e6, 1e6])
-			return minf(float(v[1]), float(d.zz[1])) - maxf(float(v[0]), float(d.zz[0])) > 0.03)
 	if form in ["skin", "inner", "trim", "deck"]:
 		var list := y.skins if form == "skin" else y.inner if form == "inner" else y.trims if form == "trim" else y.decks
 		var c := 0.0
@@ -1612,9 +1605,7 @@ func exec(e: Dictionary) -> bool:
 			if p == null:
 				return false
 			# Доски и брёвна годятся снова, прочее уходит в запас целой вещью.
-			if p.data.get("form", "") == "ballast":
-				s.add(p.item, int(p.data.get("k", 5)))
-			elif p.item in Draft.BOARDS:
+			if p.item in Draft.BOARDS:
 				s.add(p.item, int(p.data.get("n", 1)))
 			elif p.item in ["rib", "mast"]:
 				s.add("log", 2)
@@ -1919,7 +1910,7 @@ func _clock() -> void:
 	if line.is_empty():
 		_hoard_far()
 		return
-	for i in clampi(int(_toil / 40.0), 12, 80):  # проспал или уплыл надолго - накопленное догоняют быстрее
+	for i in 12:
 		if not _far_step():
 			break
 

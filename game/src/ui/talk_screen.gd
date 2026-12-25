@@ -121,7 +121,7 @@ func _menu() -> void:
 			_text.text = Lang.t("Вот оно как! Спасибо, теперь и мы сумеем. Возьми на память.")
 			G.player.bag.gain({"id": "coin", "n": 18})
 			_menu()))
-	if not who.kid and not who.guest and int(_v.rep) >= -20:
+	if not who.kid and not who.guest and int(_v.rep) >= -20 and not G.folk.elder.is_chief(who):
 		var k_ := Squad.chance(_v)
 		var hope := Lang.t("пойдут охотно") if k_ > 0.6 else Lang.t("могут согласиться") if k_ > 0.3 else Lang.t("вряд ли пойдут")
 		_acts.add_child(Kit.button(Lang.t("Позвать в отряд") + " (%s)" % hope, func() -> void:
@@ -275,7 +275,7 @@ func _trade() -> void:
 					_v.stock[id] = int(_v.stock.get(id, 0)) + 1
 					G.folk.feed(_v, id, 1, true)
 					G.folk.grudge.traded(_v, id, cost)
-					b.gain({"id": "coin", "n": cost})
+					b.gain({"id": "coin", "n": Debt.earn({"village": _v.id}, cost)})
 				G.snd.ui("coin", -6.0)
 				_menu()
 				_trade())

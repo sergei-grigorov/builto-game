@@ -48,6 +48,10 @@ func run(t: Node, seed_v: int) -> void:
 				await _temper(t)
 			"w":
 				await _wreck(t)
+			"v":
+				await _vigil(t)
+			"k":
+				await _barge(t)
 
 
 func hire(s: Squad, n: int, at: Vector3, sea := false) -> void:
@@ -196,6 +200,8 @@ func _land(t: Node) -> void:
 	var p := G.player.global_position
 	await t.put(t.ground(p.x + 14.0, p.z + 4.0) + Vector3(0, 0.4, 0))
 	var tried: bool = await wait(t, func() -> bool: return m.has("held") and m.held.step == "trial", 90.0)
+	if not tried:
+		print("    ", m.get("held", {}), " до меня %.1f м, конвой %s" % [c.at(m).distance_to(G.player.global_position), c.convoy.of(m).men.map(func(o: Dictionary) -> String: return "%s %.1f" % [o.name, c.at(o).distance_to(c.at(m))]) if c.convoy.of(m) else []])
 	t.ok(tried and m.held.by == boss.name, "старший привёл на суд")
 	await wait(t, func() -> bool: return G.hud.name_open == "court", 40.0, 1.0)
 	t.ok(G.hud.name_open == "court", "рассказал, что было, и спрашивает")
@@ -637,10 +643,11 @@ func _greed(t: Node) -> void:
 		G.player.bag.take(id, G.player.bag.count(id))
 	await t.sec(1.5)
 	t.ok(c.mutiny.snap.is_empty() and s.mates.size() == 6 and not Brig.holds(), "вернул - простили: %s" % c.reasons())
-	for q: Dictionary in box.list():
-		if q.id == "bread":
-			G.player.bag.gain(box.take(box.list().find(q), int(q.n)))
-			break
+	for id: String in ["bread", "stew"]:
+		for q: Dictionary in box.list():
+			if q.id == id:
+				G.player.bag.gain(box.take(box.list().find(q), int(q.n)))
+				break
 	await t.sec(1.5)
 	t.ok(c.mutiny.snap.get("now", false), "второй раз - ответа не ждут: %s" % c.book[0].text)
 	await wait(t, func() -> bool: return Brig.holds(), 60.0, 2.0)
@@ -706,9 +713,11 @@ func _riot_sea(t: Node) -> void:
 		G.player.global_position = Vector3(out.x, 1.0, out.z)
 		await wait(t, func() -> bool: return F.me.is_empty(), 60.0, 1.0)
 		t.ok(F.me.is_empty() and s.go, "сбежал, судно уводят")
+	await wait(t, func() -> bool: return G.player.deck == null, 20.0, 1.0)
 	G.player.set_physics_process(false)
 	var men := G.folk.squad.mates.size()
-	await wait(t, func() -> bool: return c.mutiny.riot.is_empty(), 60.0)
+	if not await wait(t, func() -> bool: return c.mutiny.riot.is_empty(), 60.0):
+		print("    бунт: ", c.mutiny.riot, " до судна %.0f м, на палубе %s" % [v.global_position.distance_to(G.player.global_position), G.player.deck == v])
 	t.ok(is_instance_valid(v) and v.folk != "" and s.mates.is_empty(), "судно у бунтовщиков: %s, верных на берегу %d" % [v.folk, G.folk.squad.mates.size() - men])
 
 
@@ -734,8 +743,15 @@ func _temper(t: Node) -> void:
 	Temper.act(c, old, "wrong")
 	var tied := s.mates.filter(func(m: Dictionary) -> bool: return m.has("held"))
 	t.ok(tied.size() == 1 and tied[0].held.by == old.name, "взял невиновного: %s" % (tied[0].name if not tied.is_empty() else "никого"))
-	await wait(t, func() -> bool: return tied.is_empty() or tied[0].held.step == "in", 60.0)
-	t.ok(not tied.is_empty() and tied[0].held.step == "in", "свои же увели и стерегут")
+	for i in 14:
+		if tied.is_empty() or not tied[0].has("held") or tied[0].held.step == "in":
+			break
+		await wait(t, func() -> bool: return not tied[0].has("held") or tied[0].held.step == "in", 10.0)
+		var run: Convoy.Run = c.convoy.of(tied[0])
+		if tied[0].has("held") and tied[0].held.step != "in":
+			print("    шаг %s, %.0f с, до места %.1f м, лагерь %s, конвой %s" % [tied[0].held.step, run.t, c.at(tied[0]).distance_to(c.convoy.goal(tied[0])), s.camp.get("at", "нет"), run.men.map(func(m: Dictionary) -> String: return "%s %.1f м %s" % [m.name, c.at(m).distance_to(c.at(tied[0])), s.person(m).state if s.person(m) else "нет"])])
+	t.ok(not tied.is_empty() and tied[0].has("held") and tied[0].held.step == "in", "свои же увели и стерегут")
+	old = s.mates[0]  # пока вели, старшего могли и сменить
 	for i in 4:
 		Court.seen(s, "wrong", s.mates[2].name)
 	c.voted = -9.0
@@ -788,6 +804,9 @@ func _wreck(t: Node) -> void:
 	t.ok(c.mutiny.snap.get("now", false), "второй шалаш - окружили: %s" % c.book[0].text)
 	await wait(t, func() -> bool: return Brig.holds(), 60.0, 2.0)
 	t.ok(Brig.holds() and G.folk.culprit.me.held.k == "break", "под стражей у нового старшего")
+	var d: Dictionary = G.folk.debts.list[-1] if not G.folk.debts.list.is_empty() else {}
+	t.ok(d.get("jail", false) and int(d.get("goods", {}).get("log", 0)) == 6 and d.who.get("crew", "") == G.folk.culprit.at, "возместить: %s" % (Debt.sum(d) if not d.is_empty() else "ничего"))
+	G.folk.debts.list.clear()
 	if Brig.holds():
 		G.folk.culprit.clear()
 	for b: Gang.Band in G.folk.gang.list.duplicate():
@@ -827,6 +846,114 @@ func _wreck(t: Node) -> void:
 	t.ok(c.slips.is_empty() and absf(Regard.spirit(s) - was) < 0.05, "снять лагерь по приказу - никто не в обиде: дух %.2f" % Regard.spirit(s))
 
 
+## Ушёл с частью людей: судно ждёт, пока вдали стоит лагерь. Снял лагерь и не идёт - считают дни, повернул назад - счёт сначала.
+func _vigil(t: Node) -> void:
+	await fresh(t, 0)
+	var far := G.player.global_position
+	var got: Array = await ship(t)
+	var v: Vehicle = got[0]
+	var s: Squad = got[1]
+	var land := G.folk.squad
+	Hold.put(v, "bread", 160)
+	for m: Dictionary in s.mates.slice(4):
+		s.move(m, land)
+	if G.flat(far).distance_to(G.flat(v.global_position)) < 260.0:
+		var d := (far - v.global_position) * Vector3(1, 0, 1)
+		far = v.global_position + d.normalized() * 420.0
+	await t.put(t.ground(far.x, far.z) + Vector3(0, 1.0, 0))
+	await t.sec(3.0)
+	print("    до судна %.0f м, на нём %d, со мной %d" % [G.flat(v.global_position).distance_to(G.flat(G.player.global_position)), s.mates.size(), land.mates.size()])
+	var pass_ := func(days: float) -> void:
+		while days > 0.0:
+			var k := minf(days, 0.25)
+			days -= k
+			G.sky.time += k
+			for o: Dictionary in land.mates:
+				o.fed = G.sky.time
+				o.near = G.sky.time
+			s.vigil.tick()
+			s._envy()
+	land.camp = {"at": G.player.global_position, "huts": 1, "ids": [], "fire": true, "lent": false}
+	pass_.call(9.0)
+	await t.sec(1.5)
+	t.ok(s.mates.size() == 4 and is_instance_valid(v) and v.folk == "" and s.vigil.out.camp, "лагерь стоит девять суток - ждут: %s" % s.vigil.note())
+	t.ok(s.mates.all(func(m: Dictionary) -> bool: return G.sky.time - float(m.fed) < Squad.MEAL * 2.0 and float(m.get("stale", 0.0)) < 0.6), "едят из трюма: хлеба %d, засиделись на %.2f" % [Hold.count(v, "bread"), float(s.mates[0].get("stale", 0.0))])
+	land.camp = {}
+	pass_.call(2.25)
+	t.ok(s.vigil.out.told and s.mates.size() == 4, "снял лагерь - через два дня весть: %s" % s.vigil.note())
+	var p := G.player.global_position
+	var back := p.move_toward(v.global_position, 90.0)
+	G.player.set_physics_process(false)
+	G.player.global_position = Vector3(back.x, p.y, back.z)
+	pass_.call(0.25)
+	t.ok(not s.vigil.out.told and G.sky.time - float(s.vigil.out.t) < 0.01, "повернул назад - счёт сначала")
+	pass_.call(3.25)
+	t.ok(s.mates.size() == 4, "три дня - ещё ждут")
+	pass_.call(0.75)
+	t.ok(s.mates.is_empty() and is_instance_valid(v) and v.folk != "", "не дождались - увели судно: теперь «%s»" % v.folk)
+	t.ok(is_equal_approx(Vigil.new(s).term(), Vigil.GONE) and Vigil.GONE > Vigil.LEFT, "без лагеря ждут дольше: %.1f против %.1f" % [Vigil.GONE, Vigil.LEFT])
+	G.player.set_physics_process(true)
+	for m: Dictionary in land.mates.duplicate():
+		land.mates.erase(m)
+
+
+## Бунт, пока игрок сидит в своей каюте, а дверь на засове: приходят, выбивают дверь и берут.
+func _barge(t: Node) -> void:
+	await fresh(t, 0)
+	var got: Array = await ship(t)
+	var v: Vehicle = got[0]
+	var s: Squad = got[1]
+	var c := s.court
+	var bed: Build.Piece = null
+	for p: Build.Piece in Berth.beds(v):
+		if bed == null or p.xf.origin.z > bed.xf.origin.z:
+			bed = p
+	t.ok(bed != null, "каюта есть: коек %d" % Berth.beds(v).size())
+	if bed == null:
+		return
+	Berth.claim(bed)
+	var l := Berth.level_at(v, bed.xf.origin.y)
+	var r := Berth.room(l, bed.xf.origin.z)
+	var z := clampf(bed.xf.origin.z, float(r[0]) + 0.8, float(r[1]) - 0.8)
+	G.player.global_position = v.global_transform * Vector3(-signf(bed.xf.origin.x) * 0.5, float(l.y) + 0.15, z)
+	await t.sec(1.0)
+	# Все двери этой комнаты закрыты, на той, что нашлась первой, засов изнутри.
+	var doors := 0
+	for p: Build.Piece in v.parts.duplicate():
+		if p.data.get("form", "") != "bulk" or not p.data.get("door", false):
+			continue
+		for i in Shaped.doors_of(p.data).size():
+			var real := Knock.leaf(v, {"x": float(p.data.x), "y0": float(p.data.y0)})
+			Knock.swing(real, v, i, false)
+			real = Knock.leaf(v, {"x": float(p.data.x), "y0": float(p.data.y0)})
+			Knock.lock(real, v, i, 1 if z > p.xf.origin.z else -1)
+			doors += 1
+	var me := Knock.spot(v)
+	t.ok(Berth.private(v, me + Vector3(0, 0.1, 0)) and G.player.deck == v and doors > 0, "сижу в каюте: %s, стены %s, дверей на засове %d" % [me.snapped(Vector3.ONE * 0.1), r, doors])
+	c.moods.append({"w": "проверка", "k": -1.4, "t": G.sky.time, "life": 9.0})
+	c.mutiny.ask = {"what": "share", "who": Court.key(s.mates[1]), "due": G.sky.time - 0.01, "thief": "", "said": true, "again": false}
+	await t.sec(1.5)
+	t.ok(c.mutiny.riot.get("kind", "") == "sea", "бунт: %s" % c.book[0].text)
+	var far := func() -> float:
+		var best := 99.0
+		for o: Dictionary in c.mutiny.rebels():
+			var q := s.person(o)
+			if q and absf(q.global_position.y - G.player.global_position.y) < 1.0:
+				best = minf(best, q.global_position.distance_to(G.player.global_position))
+		return best
+	await wait(t, func() -> bool: return c.mutiny.reached or c.mutiny.riot.get("step", "") != "face", 60.0, 1.0)
+	t.ok(c.mutiny.reached and far.call() < 2.2, "пришли в каюту: до ближнего %.1f м, шаг %s" % [far.call(), c.mutiny.riot.get("step", "")])
+	var broke := v.parts.filter(func(p: Build.Piece) -> bool: return not (p.data.get("broke", []) as Array).is_empty()).size()
+	t.ok(broke > 0, "дверь выбита: %d" % broke)
+	await shoot_me(t, "or_barge")
+	G.hud.close()
+	c.mutiny.give_up()
+	await wait(t, func() -> bool: return Brig.holds(s) and G.folk.culprit.me.held.step == "lead", 40.0, 2.0)
+	t.ok(Brig.holds(s) and G.folk.culprit.me.held.step == "lead", "взяли прямо в каюте и ведут в трюм")
+	if Brig.holds():
+		G.folk.culprit.clear()
+
+
 # --- кадры
 
 
@@ -834,9 +961,36 @@ func shoot(t: Node, s: Squad, m: Dictionary, n: String) -> void:
 	var q := s.person(m)
 	if q == null or DisplayServer.get_name() == "headless":
 		return
-	var f := Basis(Vector3.UP, q._yaw)
-	await Y._look(t, q.global_position + Vector3(0, 0.9, 0), f * Vector3(1.8, 1.0, -3.4), n)
-	G.player.set_physics_process(true)
+	await film(t, q, n)
+
+
+## Снять идущего: камера держится перед ним с той стороны, где его ничто не заслоняет.
+func film(t: Node, q: Person, n: String, far := 3.7) -> void:
+	var P := G.player
+	var was := P.global_position
+	P.set_physics_process(false)
+	G.hud.visible = false
+	var off := Vector3.ZERO
+	for i in 10:
+		await t.get_tree().physics_frame
+		if not is_instance_valid(q):
+			break
+		var at := q.global_position + Vector3(0, 0.85, 0)
+		if i % 5 == 0:
+			for a: float in [0.5, -0.5, 1.0, -1.0, 1.7, -1.7, 2.6]:
+				off = Basis(Vector3.UP, q._yaw + a) * Vector3(0, 0.75, -far)
+				var e := at + off
+				if G.ray(at, e, G.LAYER_BUILD | G.LAYER_TERRAIN).is_empty() and not G.folk.people.any(func(o: Person) -> bool: return o != q and is_instance_valid(o) and Geometry3D.get_closest_point_to_segment(o.global_position + Vector3(0, 0.9, 0), at, e).distance_to(o.global_position + Vector3(0, 0.9, 0)) < 0.7 and o.global_position.distance_to(q.global_position) > 0.8):
+					break
+		var eye := at + off
+		P.global_position = eye - Vector3(0, P._eye, 0)
+		P.reset_physics_interpolation()
+		P.yaw = atan2(off.x, off.z)
+		P.pitch = asin(-off.normalized().y)
+	await t.shot(n)
+	G.hud.visible = true
+	P.global_position = was
+	P.set_physics_process(true)
 
 
 ## Сам игрок со стороны: его не видно, зато видно конвой.

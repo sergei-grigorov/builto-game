@@ -334,7 +334,11 @@ func _out() -> void:
 		q.collision_layer = G.LAYER_BODY
 		q.state = "idle"
 	if me:
-		var p := land + d.cross(Vector3.UP) * -2.4
+		var p := land
+		for o: Vector3 in [d.cross(Vector3.UP) * -2.4, d.cross(Vector3.UP) * 2.4, d * 1.8, Vector3.ZERO]:
+			if Seaway.depth(land + o) < 0.2:
+				p = land + o  # на сушу, а не в воду за мысом
+				break
 		_free_me(Vector3(p.x, G.world.top(p.x, p.z) + 0.2, p.z))
 	if trip:
 		trip = false

@@ -204,11 +204,15 @@ static func work(s: Squad, q: Person) -> Array:
 			return s._logs(q)
 		m.prop = true
 		var w := _way(m, at)
-		return [{"go": s._by_depot(q), "r": 1.7, "do": "lift", "t": 0.6, "face": s.depot, "carry": "", "undo": func() -> void:
+		var due := {"log": 2}
+		var back := func() -> void:
 			m.prop = false
-			s.add("log", 2), "fn": Callable()}] + _back(_back(w, "log"), "log") + [{"go": spot(m, at)[0], "r": 1.3, "do": "build", "t": 4.0, "face": spot(m, at)[0], "carry": "log", "undo": func() -> void:
-				m.prop = false
-				s.add("log", 2), "fn": func() -> void:
+			s.add("log", 2)
+		var go := _back(_back(w, "log"), "log")
+		for st: Dictionary in go:
+			st.undo = back
+			st.due = due
+		return [{"go": s._by_depot(q), "r": 1.7, "do": "lift", "t": 0.6, "face": s.depot, "carry": "", "undo": back, "due": due, "fn": Callable()}] + go + [{"go": spot(m, at)[0], "r": 1.3, "do": "build", "t": 4.0, "face": spot(m, at)[0], "carry": "log", "undo": back, "due": due, "fn": func() -> void:
 				m.prop = false
 				frame(m, at)
 				m.prop_k = at

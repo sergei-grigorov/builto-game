@@ -33,3 +33,10 @@ func _draw() -> void:
 	if p.warmth < 60.0:
 		s += Lang.t(", мёрзнешь: огонь, еда, шуба")
 	draw_multiline_string(Kit.font(false), Vector2(0, y + 12), s, HORIZONTAL_ALIGNMENT_LEFT, size.x, 14, 3, Color(Kit.IV, 0.75))
+	# Долги под рукой: кому, сколько и до какого срока. Не влезли все - самый срочный и сколько ещё.
+	var owe := Debt.lines()
+	if owe.is_empty():
+		return
+	y += 14.0 + Kit.font(false).get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, size.x, 14, 3).y
+	var text := owe[0] + (Lang.t(". И ещё долгов: %d") % (owe.size() - 1) if owe.size() > 1 else "")
+	draw_multiline_string(Kit.font(false), Vector2(0, y + 12), text, HORIZONTAL_ALIGNMENT_LEFT, size.x, 14, 4, Kit.BAD)

@@ -337,7 +337,7 @@ static func route(from: Vector3, home: Vector3) -> Dictionary:
 	for i in n:
 		var p := a.lerp(b, float(i) / n)
 		var l := G.world.water_level(p.x, p.z)
-		if l < -900.0 or absf(l - a.y) > 0.4:
+		if l < -900.0 or absf(l - a.y) > 0.4 or l - G.world.height(p.x, p.z) < 0.45:
 			return {}
 	return {"a": a, "b": b}
 
@@ -364,13 +364,16 @@ static func _bank(p: Vector3, to: Vector3, far: float) -> Vector3:
 
 ## Перегон: житель стоит на корме связки и правит рулевым веслом. Возвращает шаг для Person.
 static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
-	var box := {"n": null, "k": 0.0}
+	var box := {"n": null, "k": 0.0, "a": a, "b": b}
 	return {"go": Vector3.INF, "r": 1.0, "do": "helm" if n > 0 else "row", "t": 999.0, "carry": "", "fn": Callable(), "undo": func() -> void:
 			if is_instance_valid(box.n):
 				(box.n as Node).queue_free(),
 		"ride": func(q: Person, dt: float) -> bool:
 			if not is_instance_valid(box.n):
 				if n > 0:
+					var yaw := atan2(-(b - a).x, -(b - a).z)
+					box.a = LogRaft.off(a, yaw, b - a, a.distance_to(b) * 0.45)
+					box.b = LogRaft.off(b, yaw, a - b, a.distance_to(b) * 0.45)
 					var logs := LogRaft.new(q.seed_v)
 					logs.laid = n
 					logs.going = true
@@ -385,7 +388,7 @@ static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
 				G.loose.get_parent().add_child(box.n)
 				G.snd.any("splash", 3, a, -4.0)
 			box.k = float(box.k) + dt * 1.9 / a.distance_to(b)
-			var p := a.lerp(b, minf(1.0, box.k))
+			var p: Vector3 = (box.a as Vector3).lerp(box.b, minf(1.0, box.k))
 			var l := G.water.level(p)
 			p.y = (l if l > -900.0 else a.y) + 0.06
 			var x := (b - a) * Vector3(1, 0, 1)

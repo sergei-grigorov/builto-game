@@ -164,7 +164,8 @@ static func plan(s: Yard.Ship, o: Dictionary) -> Dictionary:
 		floors.append(up)
 	var modes := []
 	# На сколько круг уходит к корме на высоте прохода: транец откинут назад, и башня вместе с ним.
-	var tilt := func(h: float) -> float: return b.aft(h + GATE) - b.aft(h) if corner else 0.0
+	var lean := [1.0]
+	var tilt := func(h: float) -> float: return (b.aft(h + GATE) - b.aft(h)) * float(lean[0]) if corner else 0.0
 	# Место: проход в борту приходится между шпангоутами, рядом нет вант и другой башни. Тесно - башня сама подвигается.
 	var stuck := _busy(s, side, y - 0.4, floors[n])
 	var spot := {}
@@ -204,8 +205,21 @@ static func plan(s: Yard.Ship, o: Dictionary) -> Dictionary:
 	var c0 := Vector2(cx, b.edge(cx, y) + r * SINK)
 	var slip := cx - b.aft(y)  # у кормы середина уходит назад вместе с откинутым транцем
 	var axis := func(h: float, rr: float) -> Vector2:
-		var x := b.aft(h) + slip * (rr / r) if corner else cx
+		var x := lerpf(b.aft(y), b.aft(h), lean[0]) + slip * (rr / r) if corner else cx
 		return Vector2(x, b.edge(x, h) + rr * SINK) - c0
+	# Чем сильнее откинута корма, тем больше стена над входом нависает внутрь. Башня откидывается меньше, если иначе в проход не войти в полный рост.
+	while corner and lean[0] > 0.05:
+		var tight := false
+		for t in n:
+			if modes[t].wall and modes[t].deck:
+				var rr := snappedf(r * (1.0 - 0.05 * t), 0.01)
+				var g := _bay(s, c0.x + (axis.call(floors[t], rr) as Vector2).x, tilt.call(floors[t]), rr, floors[t])
+				tight = tight or g.y - g.x < 0.80
+				# Выход на балкон при сильном наклоне перекосило бы: прямо в него не пройти.
+				tight = tight or o.get("walk", null) is Dictionary and t == clampi(int(o.walk.get("tier", 0)), 0, n - 1) and absf(tilt.call(floors[t])) > 0.2
+		if not tight:
+			break
+		lean[0] = maxf(0.0, float(lean[0]) - 0.2)
 	var d := {"form": "turret", "keel": s.rid, "side": int(side), "want": snappedf(want, 0.01), "x": snappedf(cx, 0.01), "y": snappedf(y, 0.01), "r": r, "tiers": n, "roof": top_kind, "doors": doors_n, "style": clampi(int(o.get("style", 1)), 0, Balcony.STYLES.size() - 1)}
 	var st := []
 	var gates := []
@@ -561,10 +575,19 @@ static func _walk(d: Dictionary, b: Flank, c0: Vector2, floors: Array[float], mo
 	if m.wall or m.deck:
 		a0 = b.arc(c0 + c, r0, floors[t], 0.02)
 		a1 = b.arc(c0 + c, r1, floors[t], 0.02)
+	# Транец и борт выше пола отклоняются: перила кончаются у них, а не внутри судна.
+	var lim := a1
+	if m.wall:
+		for h: float in [0.5, 1.0]:
+			var q := b.arc(c0 + c, r1, floors[t] + h, 0.01)
+			lim = Vector2(maxf(lim.x, q.x), minf(lim.y, q.y))
 	var w := _hoop(c, r0, r1, a0, a1, float(d.side), clampi(int(o.get("style", d.style)), 0, Balcony.STYLES.size() - 1))
 	w.t = t
 	w.v = T.v
 	w.dep = dep
+	var many := (w.o as Array).size() / 2 - 1
+	if lim.x > a1.x + 0.02 or lim.y < a1.y - 0.02:
+		w.cut = [snappedf((lim.x - a1.x) / (a1.y - a1.x) * many, 0.01), snappedf((lim.y - a1.x) / (a1.y - a1.x) * many, 0.01)]
 	# Подкосы стоят на теле башни под полом балкона.
 	var feet := []
 	for i: int in w.posts:
@@ -573,12 +596,22 @@ static func _walk(d: Dictionary, b: Flank, c0: Vector2, floors: Array[float], mo
 	w.feet = feet
 	# Выходы - в пролётах, за которыми балкон, поровну по дуге.
 	var able := []
+	var least := 1e3
+	var next := -1
 	for i in (T.k as Array).size():
 		var mid := (float(T.b[i]) + float(T.b[i + 1])) * 0.5
 		var over := lean.x * sin(mid) + lean.y * cos(mid)
 		var wide := (0.40 + 0.60) / float(T.r)  # от косяка до конца балкона - свободное место
-		if T.k[i] == "win" and dep - 0.10 - maxf(0.0, over) > Jamb.BODY - 0.08 and (m.wall == false and not m.deck or mid > a1.x + wide and mid < a1.y - wide):
-			able.append(i)
+		if T.k[i] == "win" and dep - 0.10 - maxf(0.0, over) > Jamb.BODY - 0.08 and (m.wall == false and not m.deck or mid > lim.x + wide and mid < lim.y - wide):
+			# Стена клонится и вдоль самой двери: в свету остаётся меньше, чем на полу.
+			var lat := absf(lean.x * cos(mid) - lean.y * sin(mid))
+			if 2.0 * float(T.r) * sin((float(T.b[i + 1]) - float(T.b[i])) * 0.5) - 0.13 - lat > 0.62:
+				able.append(i)
+			elif lat < least:
+				least = lat
+				next = i
+	if able.is_empty() and next >= 0:
+		able.append(next)
 	var n := clampi(int(o.get("n", 1)), 1, maxi(1, able.size()))
 	for k in n if not able.is_empty() else 0:
 		T.k[able[clampi(floori((k + 0.5) * able.size() / n), 0, able.size() - 1)]] = "exit"
@@ -1068,6 +1101,19 @@ static func settle(s: Yard.Ship, data: Dictionary) -> void:
 	data.erase("again")
 	carve(s, data.hole, float(data.side), again)
 	_clear(s, data)
+	var side := float(data.side)
+	var c0 := Vector2(float(data.x), 0.0)
+	for h: Array in data.hole:
+		if h[0] == "body":
+			c0 = Vector2(float(h[1]), float(h[2]) * side)
+			break
+	var by := {}
+	for g: Dictionary in data.gates:
+		if not by.has(float(g.v)):
+			by[float(g.v)] = []
+		(by[float(g.v)] as Array).append([c0 + Vector2(g.p[0], g.p[1]), Vector2(0, -side)])
+	for v: float in by:
+		Jamb.make_way(s, by[v], float(data.y) + v)
 	Yard.touch()
 
 
@@ -1707,16 +1753,38 @@ static func _leaf(s: Shaped.Soup, q: Dictionary) -> void:
 ## Перила на своей высоте: лепит их Balcony, здесь только переносим.
 static func _rail(s: Shaped.Soup, d: Dictionary, w: Dictionary, v: float) -> void:
 	var q := _like(s)
-	var pts := Balcony._pts(w.o)
+	var rim := _rim(w)
+	var pts: PackedVector3Array = rim[0]
 	if s.far:
-		_rail_far(s, w, pts, Vector3(0, v + float(d.up), 0))
+		_rail_far(s, w, pts, rim[1], Vector3(0, v + float(d.up), 0))
 		return
-	Balcony._rail(q, {"h": w.h, "style": w.style, "posts": w.posts, "i": w.i, "only": true}, pts, pts.size())
+	Balcony._rail(q, {"h": w.h, "style": w.style, "posts": rim[1], "i": w.i, "only": true}, pts, pts.size())
 	_pour(s, q, Vector3(0, v + float(d.up), 0))
 
 
+## Линия перил и номера столбиков на ней. У борта, что отклоняется, она короче пола (cut - от и до, в точках края).
+static func _rim(w: Dictionary) -> Array:
+	var p := Balcony._pts(w.o)
+	if not w.has("cut"):
+		return [p, w.posts]
+	var from := float(w.cut[0])
+	var to := float(w.cut[1])
+	var on := func(f: float) -> Vector3:
+		var i := clampi(int(f), 0, p.size() - 2)
+		return p[i].lerp(p[i + 1], f - i)
+	var out := PackedVector3Array([on.call(from)])
+	var posts := [0]
+	for i in range(ceili(from + 0.2), floori(to - 0.2) + 1):
+		if i in (w.posts as Array).map(func(k: float) -> int: return int(k)) and i > from + 1.0 and i < to - 1.0:
+			posts.append(out.size())
+		out.append(p[i])
+	out.append(on.call(to))
+	posts.append(out.size() - 1)
+	return [out, posts]
+
+
 ## Те же перила издали: поручень лентой, балясины плоскими полосками.
-static func _rail_far(s: Shaped.Soup, w: Dictionary, p: PackedVector3Array, up: Vector3) -> void:
+static func _rail_far(s: Shaped.Soup, w: Dictionary, p: PackedVector3Array, posts: Array, up: Vector3) -> void:
 	var h := float(w.h)
 	var slat := func(at: Vector3, x: Vector3, v0: float, v1: float, col: Color) -> void:
 		var n := Vector3(-x.z, 0, x.x).normalized()
@@ -1736,7 +1804,7 @@ static func _rail_far(s: Shaped.Soup, w: Dictionary, p: PackedVector3Array, up: 
 		var m := maxi(1, roundi(x.length() * 2.0 / 0.26))
 		for j in m:
 			slat.call(a.lerp(b, (j + 0.5) / m), x.normalized() * 0.032, 0.12, h - 0.07, Shaped.SAPWOOD.lightened(0.05))
-	for i: int in w.posts:
+	for i: int in posts:
 		s.mark("post:0")
 		var x := (p[mini(i + 1, p.size() - 1)] - p[maxi(i - 1, 0)]).normalized() * 0.055
 		slat.call(p[i] + up, x, 0.0, h + 0.20, Shaped.SAPWOOD.darkened(0.06))
@@ -1881,11 +1949,13 @@ static func shapes(d: Dictionary) -> Array[Shape3D]:
 		var ins := Balcony._pts(w.i)
 		var outs := Balcony._pts(w.o)
 		var step := maxi(1, int(w.posts[1]) / 2)
-		for i in range(0, outs.size() - 1, step):
-			var j := mini(i + step, outs.size() - 1)
-			var c := Balcony._wall(outs[i], outs[j], float(w.h))
+		var rim: PackedVector3Array = _rim(w)[0]
+		for i in range(0, rim.size() - 1, step):
+			var c := Balcony._wall(rim[i], rim[mini(i + step, rim.size() - 1)], float(w.h))
 			c.points = Transform3D(Basis.IDENTITY, up) * c.points
 			out.append(c)
+		for i in range(0, outs.size() - 1, step):
+			var j := mini(i + step, outs.size() - 1)
 			if w.has("dep"):
 				var dn := Vector3(0, -0.12, 0)
 				hull.call(PackedVector3Array([ins[i] + up, ins[j] + up, outs[i] + up, outs[j] + up, ins[i] + up + dn, ins[j] + up + dn, outs[i] + up + dn, outs[j] + up + dn]))

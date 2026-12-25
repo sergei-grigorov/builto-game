@@ -159,6 +159,8 @@ func _show() -> void:
 	_note.text = _s.note()
 	if ship:
 		_note.text = Lang.t("%s. Рук %d, для полного хода нужно %d. %s") % [Hold.note(ship), _s.mates.size(), int(ship.hands()), _s.note()]
+	if _s.vigil.note() != "":
+		_note.text = _s.vigil.note() + ". " + _note.text
 	if not _s.yard.line.is_empty():
 		_note.text += Lang.t(". Судно: %s") % Lang.low(Draft.NAME[_s.yard.line[0]])
 	if not _s.goal.is_empty():
@@ -190,6 +192,15 @@ func _show() -> void:
 		"cannons":
 			_cannons()
 			return
+		"fair":
+			_fair()
+			return
+		"sink":
+			_sinking()
+			return
+	if _s.breaker.on():
+		_leaving()
+		return
 	_box.add_child(Kit.label(Lang.t("Выбрано: %d из %d") % [_pick.size(), total] if _pick.size() > 1 else str(_pick[0].name), 18, Kit.IV, true))
 	if one_place and (_pick.size() == 1 or _pick.size() < _s.mates.size()):
 		_trades(ship)
@@ -370,14 +381,25 @@ func _order_rows() -> void:
 		var m: Dictionary = _pick[0]
 		var row := []
 		if not _s.sea:
-			row.append([Lang.t("Назначить старшим"), func() -> void: _say(c.raise_up(m), "ok", true), m.get("chief", false)])
+			row.append([Lang.t("Помощник без меня"), func() -> void: _say(c.raise_up(m), "ok", true), m.get("chief", false)])
 		if m.get("cap", false):
 			row.append([Lang.t("Разжаловать, пусть выберут другого"), func() -> void:
 				var new := Court.vote(_s)
 				_say(Lang.t("Новый капитан - %s") % new.name if new.has("name") else Lang.t("Выбирать не из кого"), "ok" if new.has("name") else "bad", true)])
+			row.append([Lang.t("Запереть капитана"), func() -> void:
+				# Сперва снимают с должности: под стражу капитана берёт уже команда нового.
+				var new := Court.vote(_s)
+				if new.is_empty() or m.get("cap", false):
+					_say(Lang.t("Поставить на его место некого"), "bad", true)
+					return
+				G.hud.open("court", {"s": _s, "m": m})])
 		else:
+			if _s.sea and is_instance_valid(_s.vessel):
+				row.append([Lang.t("Назначить капитаном"), func() -> void: _say(_captain(m), "ok", true)])
 			row.append([{"hold": Lang.t("Запереть в трюме"), "mast": Lang.t("Привязать к мачте"), "rope": Lang.t("Связать")}[c.how(m)] + "...", func() -> void: G.hud.open("court", {"s": _s, "m": m})])
 		_rows("" if not list.is_empty() else Lang.t("Порядок"), row, 2)
+		if not _s.sea:
+			_hint(Lang.t("Помощник присматривает за людьми, когда тебя нет рядом: вяжет провинившегося и приводит к тебе на суд. Главный - ты"))
 	if _s.mates.any(func(m: Dictionary) -> bool: return m.get("cap", false) and _s.sea or m.get("chief", false)):
 		_rows(Lang.t("Провинившихся судит капитан") if _s.sea else Lang.t("Провинившихся берёт под стражу старший"), [[Lang.t("Сам"), func() -> void:
 			c.ask = false
@@ -386,6 +408,46 @@ func _order_rows() -> void:
 			_show(), c.ask]], 2)
 	for q: Dictionary in c.book.slice(0, 2):
 		_box.add_child(Kit.wrap("%s: %s" % [Convoy.ago(float(q.t)), q.text], 15, Color(Kit.IV, 0.75)))
+
+
+## Мелкая строка под кнопками: что они делают.
+func _hint(text: String) -> void:
+	_box.add_child(Kit.wrap(text, 15, Color(Kit.IV, 0.72)))
+
+
+var _ceding := ""
+
+
+## Отдать отряд: переспрашивают, потому что запас, лагерь и судно остаются у них.
+func _cede(m: Dictionary, stay: bool) -> void:
+	var key := "%s%s" % [m.name, stay]
+	if _ceding != key:
+		_ceding = key
+		_say(Lang.t("Судно, трюм и всё на борту останутся у них. Нажми ещё раз, если решил") if _s.sea else Lang.t("Лагерь и общий запас останутся у них. Нажми ещё раз, если решил"), "bad", true)
+		return
+	_ceding = ""
+	var bad := _s.hand_over(m, stay)
+	if bad != "":
+		_say(bad, "bad", true)
+	else:
+		G.hud.close()
+
+
+## Капитаном становится этот человек, прежний идёт в матросы. Снял за дело - команда довольна, без вины - ворчит.
+func _captain(m: Dictionary) -> String:
+	var old := {}
+	for o: Dictionary in _s.mates:
+		if o.get("cap", false):
+			old = o
+	var bad := _s.court.air() < 0.0
+	if not old.is_empty():
+		old.erase("cap")
+		_s.set_role(old, "sail", _s.vessel)
+		old.stale = clampf(float(old.get("stale", 0.0)) + 0.35, 0.0, 1.3)
+		_s.court.feel(Lang.t("сняли плохого капитана") if bad else Lang.t("капитана сняли ни за что"), 0.18 if bad else -0.18)
+	m.cap = true
+	_s.set_role(m, "helm", _s.vessel)
+	return Lang.t("Капитан теперь %s") % m.name + (Lang.t(", а %s - простой матрос") % old.name if not old.is_empty() else "")
 
 
 ## Собрать группу для вылазок, отпустить или выгнать.
@@ -410,15 +472,31 @@ func _part() -> void:
 		_sure = false
 		var said := G.folk.exodus.release(pick)
 		_say(said if pick.size() == 1 else Lang.t("%s: больше не в отряде") % _names(pick), "bad" if sea else "ok", true), _sure]])
+	if pick.size() == 1 and _s == G.folk.squad and _s.mates.size() > 1 and not pick[0].has("held") and not pick[0].get("out", false):
+		var m: Dictionary = pick[0]
+		var list := []
+		for stay: bool in [true, false]:
+			var sure := _ceding == "%s%s" % [m.name, stay]
+			list.append([Lang.t("Точно? Обратно не вернуть") if sure else Lang.t("И остаться рядовым") if stay else Lang.t("И уйти одному"), func() -> void: _cede(m, stay), sure])
+		_rows(Lang.t("Отдать команду насовсем: главным станет %s") % m.name if _s.sea else Lang.t("Отдать отряд насовсем: главным станет %s") % m.name, list, 2)
+		_hint(Lang.t("Судно, трюм и всё на борту останутся у них") if _s.sea else Lang.t("Лагерь и общий запас останутся у них"))
 
 
 func _ship_orders(ship: Vehicle) -> void:
+	if _s.loan != "":
+		_rows("", [[Lang.t("Вернуть судно деревне %s") % G.folk.villages.get(_s.loan, {}).get("name", "?"), func() -> void:
+			var no := G.folk.elder.voyage.give_back()
+			if no != "":
+				_say(no, "bad", true)
+				return
+			G.hud.close()]])
 	_rows(Lang.t("Ход"), [[Lang.t("Полный вперёд"), _cmd.bind("go"), _s.go and _s.canvas > 0.9], [Lang.t("Малый вперёд"), _cmd.bind("slow"), _s.go and _s.canvas < 0.9], [Lang.t("Лечь в дрейф"), _cmd.bind("stop"), not _s.go and not ship.moored]])
 	_rows(Lang.t("Курс"), [[Lang.t("Держать курс"), _cmd.bind("hold")], [Lang.t("Курс по взгляду"), _cmd.bind("course")], [Lang.t("Лево руля"), _cmd.bind("left")], [Lang.t("Право руля"), _cmd.bind("right")]], 4)
 	_rows("", [[Lang.t("Поднять якорь") if ship.moored else Lang.t("Отдать якорь"), _cmd.bind("moor"), ship.moored], [Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), _cmd.bind("long"), G.folk.seas.long]])
 	_port(ship)
 	_rows(Lang.t("Шлюпки"), [[Lang.t("Сколотить шлюпку"), _boat], [Lang.t("Спустить шлюпки, на берег"), _cmd.bind("shore")]], 2)
 	_rows(Lang.t("Команда"), [[Lang.t("По местам") if _s.alert == "all" else Lang.t("Свистать всех наверх"), _cmd.bind("all"), _s.alert == "all"], [Lang.t("Оснастить мачты"), _cmd.bind("rig"), _s.task == "rig"]], 2)
+	_refit(ship)
 	_s.mend.refresh(true)
 	if _s.mend.on or not _s.mend.leaks.is_empty():
 		_rows(Lang.t("Ремонт. %s") % _s.mend.note(), [[Lang.t("Отставить ремонт") if _s.mend.on else Lang.t("Починить пробоины"), _cmd.bind("mend"), _s.mend.on]], 2)
@@ -434,15 +512,70 @@ func _ship_orders(ship: Vehicle) -> void:
 		_page = "cannons"
 		_show(), G.folk.lading.of(ship) != null]])
 	_hatches(ship)
+	_rows(Lang.t("Конец судна"), [[Lang.t("Пустить ко дну..."), func() -> void:
+		_page = "sink"
+		_sure = false
+		_show()]], 2)
+
+
+var _save_goods := true  # спасать ли имущество
+
+
+## Пустить ко дну: что войдёт в шлюпки, что пропадёт, и точно ли.
+func _sinking() -> void:
+	var v := _s.vessel
+	var no := _s.breaker.refuse(v)
+	if no != "":
+		_page = ""
+		_say(no, "bad", true)
+		return
+	_box.add_child(Kit.label(Lang.t("Пустить судно ко дну"), 18, Kit.IV, true))
+	_box.add_child(Kit.wrap(_s.breaker.brief(v, _save_goods), 17, Kit.IV))
+	var pick := func(yes: bool) -> void:
+		_save_goods = yes
+		_sure = false
+		_show()
+	_rows(Lang.t("Спасать имущество?"), [[Lang.t("Да, сколько влезет"), pick.bind(true), _save_goods], [Lang.t("Нет, рубить сразу"), pick.bind(false), not _save_goods]], 2)
+	_rows("", [[Lang.t("Точно? Судно не вернуть") if _sure else Lang.t("Пустить ко дну"), func() -> void:
+		if not _sure:
+			_sure = true
+			_show()
+			return
+		_sure = false
+		_page = ""
+		var r := _s.breaker.sink(_save_goods)
+		_say(r, "ok" if _s.breaker.on() else "bad"), _sure], [Lang.t("Назад"), func() -> void:
+		_page = ""
+		_sure = false
+		_show()]], 2)
+
+
+## Уходят с судна: куда плыть шлюпкам и не передумать ли.
+func _leaving() -> void:
+	var b := _s.breaker
+	_box.add_child(Kit.label(Lang.t("Команда уходит с судна"), 18, Kit.IV, true))
+	if b.brief_short() != "":
+		_box.add_child(Kit.wrap(b.brief_short(), 17, Kit.IV))
+	if b.hope():
+		_rows("", [[Lang.t("Держаться! Все к помпам"), func() -> void:
+			var r := b.hold_on()
+			_say(r, "ok" if not b.on() else "bad")]], 1)
+	var go := func(what: String) -> void: _say(b.steer(what))
+	_rows(Lang.t("Шлюпкам"), [[Lang.t("К ближайшему берегу"), go.bind("near")], [Lang.t("Туда, куда смотрю"), go.bind("look")], [Lang.t("Держаться вместе, ждать"), go.bind("wait")]], 2)
+
+
+## Снарядить судно с берега или вынести всё, кроме корпуса.
+func _refit(ship: Vehicle) -> void:
+	var j := G.folk.refit.of(ship)
+	var on := "" if j == null else j.mode
+	_rows(Lang.t("Снаряжение") if j == null else Lang.t("Снаряжение. %s") % j.note(), [[Lang.t("Отставить") if on == "in" else Lang.t("Снарядить судно"), _cmd.bind("fitout"), on == "in"], [Lang.t("Отставить") if on == "out" else Lang.t("Разгрузить до корпуса"), _cmd.bind("strip"), on == "out"]], 2)
+	if j == null:
+		_hint(Lang.t("Разгрузить - на берег уйдёт всё, кроме корпуса, мачт и дверей. Снарядить - вернут по местам и дополнят из запаса лагеря"))
 
 
 ## Пушечные люки: открыть и выкатить пушки или закатить и задраить. Всё судно разом или одна палуба.
 func _hatches(ship: Vehicle) -> void:
 	var B := ship.battery
-	var covers := Hatch.lids(ship, true).size()
-	var both := covers + Hatch.lids(ship, false).size()
-	if both > 0:
-		_rows(Lang.t("Люки в палубах: открыто %d из %d") % [covers, both], [[Lang.t("Откинуть крышки"), _covers.bind(false), covers == both], [Lang.t("Закрыть крышки"), _covers.bind(true), covers == 0]], 2)
 	if B.slots.is_empty():
 		return
 	var up := Battery.open_ports(ship).size()
@@ -453,14 +586,6 @@ func _hatches(ship: Vehicle) -> void:
 	for i in rows.size():
 		var name: String = Lang.t("Нижняя палуба") if i == 0 else Lang.t("Верхняя палуба") if i == rows.size() - 1 else Lang.t("Средняя палуба") if rows.size() == 3 else Lang.t("%d-я палуба снизу") % (i + 1)
 		_rows("", [[Lang.t("%s: открыть") % name, _lids.bind("open", rows[i])], [Lang.t("%s: задраить") % name, _lids.bind("shut", rows[i])]], 2)
-
-
-func _covers(shut: bool) -> void:
-	if _s.ashore:
-		_say(Lang.t("Сначала все на борт"), "bad")
-		return
-	var n := _s.vessel.battery.cover(shut)
-	_say(Lang.t("Люки в палубах и так закрыты") if n == 0 and shut else Lang.t("Люки в палубах и так открыты") if n == 0 else Lang.t("Закрыть люки в палубах: %d") % n if shut else Lang.t("Открыть люки в палубах: %d") % n)
 
 
 func _lids(what: String, row: int) -> void:
@@ -538,8 +663,8 @@ func _port(ship: Vehicle) -> void:
 	var v := Freight.port_near(ship)
 	if v.is_empty():
 		return
-	var o := G.folk.freight.of_ship(ship)
-	_rows(Lang.t("Торговля"), [[Lang.t("Торговать: %s") % v.name if o == null else Lang.t("Груз: %s, как идёт") % v.name, func() -> void:
+	var o := G.folk.freight.dealing(ship)
+	_rows(Lang.t("Торговля. В казне команды монет: %d") % _s.count("coin"), [[Lang.t("Торговать: %s") % v.name if o == null else Lang.t("Груз: %s, как идёт") % v.name, func() -> void:
 		var no := G.folk.freight.refuse(v, ship) if o == null else ""
 		if no != "":
 			_say(no, "bad")
@@ -630,7 +755,91 @@ func _cargo(fetch: bool) -> void:
 	_back()
 
 
+## Казна и торговля: отряд сам продаёт лишнее и покупает нужное, монеты идут в общий запас.
+func _purse_rows() -> void:
+	var t := _s.trade
+	if _s.host != null or _s.mates.is_empty():
+		return  # казной распоряжается старший
+	_rows(Lang.t("Казна отряда: %d монет") % _s.count("coin") + (". " + Lang.up(t.note()) if not t.now.is_empty() else ""), [[Lang.t("Повернуть торговцев обратно"), func() -> void:
+		t.turn_back()
+		_say(Lang.t("Возвращайтесь! Что не продали, несите назад"))]] if not t.now.is_empty() else [[Lang.t("Торговать с деревней..."), func() -> void:
+		_page = "fair"
+		_many.erase("town")
+		_show()]], 2)
+
+
+## Приказ торговать: с кем, что продать, что купить. Касание меняет число: всё, половина, не трогать.
+func _fair() -> void:
+	var t := _s.trade
+	var from := _s.depot if _s.depot != Vector3.INF else G.player.global_position
+	var towns := Errand.towns(from)
+	if towns.is_empty():
+		_box.add_child(Kit.wrap(Lang.t("Рядом нет знакомой деревни, куда можно дойти"), 17))
+		_back()
+		return
+	var i := clampi(int(_many.get("town", 0)), 0, towns.size() - 1)
+	var v: Dictionary = towns[i]
+	var days := int(_many.get("days", Errand.DAYS))
+	if not _many.has("sell") or str(_many.get("of", "")) != "%s:%d" % [v.id, days]:
+		_many.of = "%s:%d" % [v.id, days]
+		_many.sell = t.offer(v, days)
+		_many.buy = {}
+	var k := -1
+	_rows(Lang.t("С кем торговать"), towns.map(func(q: Dictionary) -> Array:
+		k += 1
+		var n := k
+		return [Lang.t("%s, %d м") % [q.name, roundi(G.flat(q.fire).distance_to(G.flat(from)))], func() -> void:
+			_many.town = n
+			_show(), n == i]))
+	_rows(Lang.t("Оставить еды себе на дней: %d") % days, [["−", func() -> void:
+		_many.days = maxi(1, days - 1)
+		_show()], ["+", func() -> void:
+		_many.days = days + 1
+		_show()]], 2)
+	var give := t.offer(v, days)
+	_picks(Lang.t("Продать: касание меняет число"), give, _many.sell, func(id: String, n: int) -> int: return Market.bid(v, id, n))
+	var get := Errand.goods(v)
+	var ids := get.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return Folk.price(a) > Folk.price(b))
+	var top := {}
+	for id: String in ids.slice(0, 18):
+		top[id] = mini(int(get[id]), 20)
+	_picks(Lang.t("Купить на вырученное и из казны"), top, _many.buy, func(id: String, n: int) -> int: return Market.ask(v, id, n))
+	var sum := 0
+	for id: String in _many.sell:
+		sum += Market.bid(v, id, int(_many.sell[id]))
+	var cost := 0
+	for id: String in _many.buy:
+		cost += Market.ask(v, id, int(_many.buy[id]))
+	_box.add_child(Kit.wrap(Lang.t("Продадут примерно на %d, купят на %d. В казне %d, у деревни %d. Несут %d кг, один берёт до %d") % [sum, cost, _s.count("coin"), int(v.coins), ceili(Errand.weigh(_many.sell)), int(Errand.EACH)], 16, Color(Kit.IV, 0.85)))
+	_rows("", [[Lang.t("Отправить торговать"), func() -> void:
+		var r := t.start(v, _many.sell, _many.buy)
+		_page = "" if r[0] else _page
+		_many.erase("sell")
+		_say(r[1], "ok" if r[0] else "bad"), true]])
+	_back()
+
+
+func _picks(name: String, most: Dictionary, now: Dictionary, price: Callable) -> void:
+	if most.is_empty():
+		_box.add_child(Kit.wrap(name + ": " + Lang.t("нечего"), 16, Color(Kit.IV, 0.8)))
+		return
+	var list := []
+	for id: String in most:
+		var all := int(most[id])
+		var n := int(now.get(id, 0))
+		list.append([Lang.t("%s: %d из %d") % [Items.title(id), n, all] + (Lang.t(", %d мон.") % int(price.call(id, n)) if n > 0 else ""), func() -> void:
+			var next := all if n == 0 else ceili(all * 0.5) if n == all and all > 1 else 0
+			if next > 0:
+				now[id] = next
+			else:
+				now.erase(id)
+			_show(), n > 0])
+	_rows(name, list, 3)
+
+
 func _land_orders(ship: Vehicle) -> void:
+	_purse_rows()
 	_rows(Lang.t("Идти"), [[Lang.t("За мной пешком"), _order.bind("follow"), false], [Lang.t("Ждать здесь"), _order.bind("stay")]])
 	_rows("", [[Lang.t("На шлюпках колонной"), func() -> void:
 		_s.wedge = false
@@ -639,6 +848,10 @@ func _land_orders(ship: Vehicle) -> void:
 		_say(_s.by_boat()), _s.afloat and _s.wedge]])
 	_rows(Lang.t("Лагерь"), [[Lang.t("Разбить здесь") if _s.camp.is_empty() else Lang.t("Снять лагерь"), func() -> void:
 		var had := not _s.camp.is_empty()
+		var wait := G.folk.parcel.warn(null, _s) if had else ""
+		if wait != "":
+			_say(wait, "bad")
+			return
 		var bad := _s.strike_camp() if had else _s.make_camp(_s.spot(5.0))
 		_say(bad if bad != "" else Lang.t("Снимаем лагерь, идём за тобой") if had else Lang.t("Ставим лагерь: костёр, шалаши, лежанки"), "bad" if bad != "" else "ok")], [Lang.t("Каждый своим делом"), _order.bind("own")], [Lang.t("Охранять"), _order.bind("guard")]])
 	_rows(Lang.t("Мастерить"), [[Lang.t("Сделать любую вещь..."), func() -> void: G.hud.open("order", {"s": _s, "who": _pick.duplicate()}), not _s.deals.is_empty()]])
@@ -671,6 +884,7 @@ func _land_orders(ship: Vehicle) -> void:
 		if _s.can_dock():
 			list.append([Lang.t("Судно на стапель"), _cmd.bind("dock")])
 		_rows(Lang.t("Судно на якоре"), list)
+		_refit(ship)
 
 
 ## Материалы впрок: сколько штук и на каком месте складывать.
@@ -838,7 +1052,7 @@ func _order(job: String) -> void:
 
 func _cmd(what: String) -> void:
 	var r := _s.command(what)
-	_say(r, "bad" if ["Нужен", "Судн", "Берег", "Чинить нечего", "Осадка", "Здесь глубоко", "Ниже воды чинят", "Сначала", "Стапел", "Рук", "Шлюпок", "К стапелю", "Не время", "Земля", "Приказывать"].any(func(w: String) -> bool: return Lang.like(r, w)) else "ok")
+	_say(r, "bad" if ["Нужен", "Тюк ещё", "Судн", "Берег", "Чинить нечего", "Осадка", "Здесь глубоко", "Ниже воды чинят", "Сначала", "Стапел", "Рук", "Шлюпок", "К стапелю", "Не время", "Земля", "Приказывать", "Снимать нечего", "Нести нечего", "Снятые"].any(func(w: String) -> bool: return Lang.like(r, w)) else "ok")
 
 
 func _lay(bad: String, job: String) -> void:
