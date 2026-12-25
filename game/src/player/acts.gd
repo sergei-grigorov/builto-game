@@ -661,7 +661,7 @@ func _o_pick(it: Dictionary) -> void:
 	if d.n in [Lang.t("Палка"), Lang.t("Кремень"), Lang.t("Галька"), Lang.t("Ракушка")]:
 		n = Lang.t("Поднять")
 	list.append(act(n, "@hand", "take", 0.4, func() -> void:
-		G.flora.gather(it)
+		_grab(func() -> void: G.flora.gather(it))
 		G.snd.ui("take", -6.0), true))
 
 
@@ -806,7 +806,15 @@ func _lift(what: Callable, st := {}) -> void:
 				empty = i
 				break
 		if empty < 0:
-			G.say(Lang.t("Освободи ячейку на поясе: валун несут в руках"), "bad")
+			# Пояс полон: вещь из руки сама уходит в карман.
+			for i in range(Bag.BELT, Bag.SIZE):
+				if b.slots[i].is_empty():
+					b.slots[i] = b.hand()
+					b.slots[b.sel] = {}
+					empty = b.sel
+					break
+		if empty < 0:
+			G.say(Lang.t("Освободи ячейку в рюкзаке: валун несут в руках"), "bad")
 			return
 		b.sel = empty
 	what.call()
@@ -976,10 +984,11 @@ func _o_loose(b: LooseItem) -> void:
 	list.append(act(Lang.t("Поднять"), "@hand", "take", 0.35, func() -> void: _take(b), true))
 	if G.loose.same_near(b, 2.6).size() > 1:
 		list.append(act(Lang.t("Собрать все"), "@bag", "take", 0.6, func() -> void:
-			for q in G.loose.same_near(b, 2.6):
-				if p.bag.room_for(q.st) >= int(q.st.get("n", 1)):
-					p.bag.gain(q.st, q.global_position)
-					q.queue_free()
+			_grab(func() -> void:
+				for q in G.loose.same_near(b, 2.6):
+					if p.bag.room_for(q.st) >= int(q.st.get("n", 1)):
+						p.bag.gain(q.st, q.global_position)
+						q.queue_free())
 			G.snd.ui("take")))
 
 
@@ -1080,8 +1089,24 @@ func _take(b: LooseItem) -> void:
 		return
 	b.queue_free()
 	b.st.erase("tips")
-	p.bag.gain(b.st, b.global_position)
+	_grab(func() -> void: p.bag.gain(b.st, b.global_position))
 	G.snd.ui("take", -4.0)
+
+
+## Подобранное сразу в руке: то, что в ней было, уходит на свободную петлю или в карман.
+func _grab(take: Callable) -> void:
+	var b := G.player.bag
+	var was := b.slots.map(func(q: Dictionary) -> String: return "%s %d" % [q.get("id", ""), int(q.get("n", 0))])
+	take.call()
+	for fresh: bool in [true, false]:
+		for i in Bag.SIZE:
+			var q := b.slots[i]
+			if not q.is_empty() and was[i] != "%s %d" % [q.id, int(q.get("n", 1))] and (was[i] == " 0") == fresh:
+				b.draw_out(i)
+				turn = 0.0
+				tilt = 0
+				pose = 0
+				return
 
 
 ## Связка брёвен: тянуть за собой по воде, развязать.
