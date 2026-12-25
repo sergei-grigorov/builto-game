@@ -8,7 +8,7 @@ extends RefCounted
 const REACH := 330.0  # ближе к порту игрока он живёт
 const FILL := 490.0  # а суда на своих местах стоят уже отсюда, пока их ещё не видно
 const FLEET := 12  # стольких ушедших за край помним
-const BYE := 520.0  # дальше не рисуем и силуэта
+const BYE := 520.0  # чужое судно за горизонтом больше не считаем
 const WORK := 125.0  # грузчики и шлюпки работают, пока игрок не дальше
 const STAY := 0.9  # суток у причала
 const HOUR := 0.0417
@@ -244,13 +244,10 @@ static func road(b: Dictionary, from: Vector3, to: Vector3) -> Array:
 
 func tick(dt: float) -> void:
 	_build()
-	_horizon(dt)
 	_hired = maxi(0, _hired - 1)
 	if not _hire.is_empty() and _hired == 0:
 		_hired = 3
-		var next: Callable = _hire.pop_front()
-		if next.is_valid():  # лодка, что звала гребца, могла уже уйти из мира
-			next.call()
+		(_hire.pop_front() as Callable).call()
 	for n: Variant in tenders:
 		if is_instance_valid(n) and (n as Tender).done:
 			(n as Tender).drop()
@@ -377,16 +374,6 @@ func _populate(v: Dictionary) -> void:
 	if float(_exits[v.id][0]) < DEEP[plan]:
 		return  # промер ещё идёт
 	if G.vec(spot.at).distance_to(G.player.global_position) > BYE - 15.0:
-		return
-	if hidden(G.vec(spot.at)) and float(_next[v.id]) == -1.0 and G.vec(spot.at).distance_to(G.player.global_position) > Skyline.NEAR:
-		# Город ещё далеко: стоянка идёт записью, видно только силуэт.
-		var t := _trip(_owner(v), v, null, plan, spot, G.vec(spot.at))
-		G.folk.harbor.trips.erase(t)
-		t.yaw = float(spot.yaw)
-		t.t = G.rng.randf_range(0.15, STAY)
-		t.fresh = true
-		t.load = {["plank", "cloth", "salt", "rope"][G.rng.randi() % 4]: 10, "stone": 4}
-		_remember(t)
 		return
 	if hidden(G.vec(spot.at)) and float(_next[v.id]) == -1.0:
 		# Город издали: здесь уже кто-то стоит и грузится.
@@ -529,7 +516,7 @@ func _found() -> void:
 	way = way.slice(int(line[at][1]))
 	var d := ((way[0] as Vector3) - p).normalized()
 	var spot: Dictionary = q.spot
-	if p.distance_to(G.player.global_position) > Skyline.NEAR:
+	if p.distance_to(G.player.global_position) > BYE - 15.0:
 		# Ещё далеко: дальше идёт по часам, а у края видимости станет настоящим.
 		var t := _trip(q.a, q.b, null, q.plan, spot, p)
 		t.way = way.map(func(o: Vector3) -> Array: return G.arr(o))
@@ -698,7 +685,7 @@ func sail(t: Dictionary, s: Vehicle, a: Dictionary, gone: float, dt: float, near
 		return
 	var b: Dictionary = G.folk.villages[t.to]
 	var me := G.player
-	if t.plan != "" and s.global_position.distance_to(me.global_position) > Skyline.FAR and not t.get("hired", false) and not t.get("lift", false) and me.deck != s:
+	if t.plan != "" and s.global_position.distance_to(me.global_position) > BYE and not t.get("hired", false) and not t.get("lift", false) and me.deck != s:
 		_away(t, s)
 		return
 	var skip := gone * Sky3D.DAY
@@ -914,7 +901,7 @@ func _back() -> void:
 	var me := G.player.global_position
 	for t: Dictionary in far:
 		var p := G.vec(t.at)
-		if t.has("busy") or _plots.has(int(t.id)) or p.distance_to(me) > (Skyline.NEAR if t.has("view") else FILL) or not t.has("view") and not hidden(p) or _deep(p) < float(t.need) * 0.8:
+		if t.has("busy") or _plots.has(int(t.id)) or p.distance_to(me) > FILL or not hidden(p) or _deep(p) < float(t.need) * 0.8:
 			continue
 		var l := float(Shipwright.PLANS[t.plan].l)
 		if _taken(p, l):
@@ -930,7 +917,7 @@ func _back() -> void:
 				t.yaw = float(spot.yaw)
 			continue
 		t.busy = true
-		_lay(t.plan, Transform3D(Basis(Vector3.UP, float(t.yaw)), _on_water(p, t.plan)), _enter.bind(t), not t.has("view"), func() -> void: t.erase("busy"))
+		_lay(t.plan, Transform3D(Basis(Vector3.UP, float(t.yaw)), _on_water(p, t.plan)), _enter.bind(t), true, func() -> void: t.erase("busy"))
 		return
 
 
@@ -1006,33 +993,6 @@ func _passing() -> void:
 		return
 
 
-var _views := {}  # номер рейса -> Skyline
-
-
-## Силуэты судов у края видимости. Появляются там, где их уже почти не разобрать, и уходят, когда на их место встало настоящее.
-func _horizon(dt: float) -> void:
-	var me := G.player.global_position
-	var live := {}
-	for t: Dictionary in far.duplicate():
-		var id := int(t.id)
-		var d := G.vec(t.at).distance_to(me)
-		if not Shipwright.PLANS.has(t.plan) or d > BYE or not t.has("view") and not hidden(G.vec(t.at)):
-			t.erase("view")
-			continue
-		live[id] = true
-		if t.leg == "out" and not _plots.has(id):
-			_reckon(t)
-		t.view = true
-		var n: Skyline = Skyline.show_at(t, _views.get(id) if is_instance_valid(_views.get(id)) else null)
-		n.follow(G.vec(t.at), float(t.yaw), dt)
-		_views[id] = n
-	for id: int in _views.keys():
-		if not live.has(id):
-			if is_instance_valid(_views[id]):
-				(_views[id] as Node).queue_free()
-			_views.erase(id)
-
-
 func _enter(s: Vehicle, t: Dictionary) -> void:
 	if not t in far:
 		s.lost = true
@@ -1041,7 +1001,6 @@ func _enter(s: Vehicle, t: Dictionary) -> void:
 	_reckon(t)  # пока строили, прошло время
 	far.erase(t)
 	t.erase("busy")
-	t.erase("view")
 	t.ship = s
 	s.folk = str(t.from)
 	var p := G.vec(t.at)
@@ -2442,7 +2401,6 @@ func save() -> Dictionary:
 	return {"news": news, "far": far.map(func(t: Dictionary) -> Dictionary:
 		var q := t.duplicate(true)
 		q.erase("busy")
-		q.erase("view")
 		return q), "trips": G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return t.get("tramp", false) and t.plan != "" and not t.get("wreck", false) and is_instance_valid(t.ship)).map(func(t: Dictionary) -> Dictionary:
 		var q := t.duplicate()
 		q.erase("ship")
@@ -2456,10 +2414,6 @@ func restore(d: Dictionary) -> void:
 	_lost = d.get("trips", [])
 	news = d.get("news", {})
 	far = d.get("far", [])
-	for id: int in _views:
-		if is_instance_valid(_views[id]):
-			(_views[id] as Node).queue_free()
-	_views.clear()
 	_plots = {}
 	_pass = {}
 	tenders.clear()

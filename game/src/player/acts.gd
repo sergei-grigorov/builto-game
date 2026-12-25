@@ -2501,6 +2501,9 @@ func _o_roll(v: Vehicle, g: Build.Piece) -> void:
 		return
 	var out := Battery.is_out(g)
 	list.append(act(Lang.t("Откатить пушку") if out else Lang.t("Накатить пушку"), "cannon", "take", 0.8, func() -> void:
+		var slot := v.battery.slot_of(g)
+		if not slot.is_empty():
+			v.battery.leave(slot)  # взялся сам: прежний приказ этой пушке больше не в счёт
 		if out:
 			g.data.hold = true  # откатил сам - команда без приказа не тронет
 		else:

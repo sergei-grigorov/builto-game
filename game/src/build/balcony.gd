@@ -469,6 +469,20 @@ static func _plain(s: Yard.Ship, c: Dictionary, y: float, d: float, n: int, wher
 	found = found.filter(aft)
 	if found.is_empty():
 		found = spots(s, y, d - 0.07, true).filter(aft)
+	# Не к вантам: шагнул в дверь - и в руках верёвки, а не палуба. Другого места нет - пусть и там.
+	var off := found.filter(func(g: Dictionary) -> bool:
+		var p := at(c, g.u)
+		return not s.other.any(func(q: Build.Piece) -> bool:
+			if q.data.form != "net":
+				return false
+			var t := Turret._local(s, q)
+			for e: Array in q.data.q:
+				var end := t * G.vec(e)
+				if end.z * p.z > 0.0 and absf(end.x - p.x) < 1.0:
+					return true
+			return false))
+	if not off.is_empty():
+		found = off
 	if found.any(func(g: Dictionary) -> bool: return g.u > stern.x and g.u < stern.y) and where == "mid":
 		d = deep
 	var doors := []

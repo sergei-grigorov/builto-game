@@ -889,6 +889,7 @@ func _home_life(q: Person, dt: float) -> bool:
 				(w.put as Callable).call()
 				G.snd.at("place_wood2", q.global_position, -4.0)
 				s.setup = {}
+				_setup = 0.0  # раз спустился с инструментом, берётся и за следующее, а не ходит за каждым гамаком заново
 		return true
 	# Вернуться на свой пост.
 	if _goal.is_empty():
