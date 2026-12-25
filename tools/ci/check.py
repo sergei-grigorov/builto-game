@@ -12,6 +12,9 @@
 Сравнение времени: строка «пара: <дерево> load g; load b» вместо «прогоны:» - по машине на прогон, ничего рядом; вперемежку прежняя игра
 (готовая, из кэша по её дереву) и эта, дважды, потом обе с отладчиком. Вместо дерева «-» - только эта.
 «hoist ni ~» - как обычный прогон, без ровных кадров и отладчика, трижды.
+
+Снимки: строка «снять: имя; имя» - по машине на сценарий tools/ci/shoot/<имя>.gd (кладёт его туда только сам заказ). Игра идёт с окном,
+в живом режиме (tests/run_live.gd), кадры t.shot(...) и журнал уходят в архив.
 """
 import json
 import os
@@ -93,12 +96,14 @@ def plan():
     text = subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True, cwd=ROOT).stdout
     pair = re.search(r"^пара: +(-|[0-9a-f]{40}) +(.*)$", text, re.M)
     two = [{"what": " ".join(w.split()), "name": "-".join(w.replace("~", "").split()), "tree": "" if pair[1] == "-" else pair[1]} for w in pair[2].split(";") if w.strip()] if pair else []
-    machines = [] if pair else spread(wanted(read_list(), text))
+    machines = [] if pair or re.search(r"^снять:", text, re.M) else spread(wanted(read_list(), text))
     rows = [{"n": i + 1, "jobs": ";".join(f"{a},{b},{t:g},{d}" for a, b, t, d in m)} for i, m in enumerate(machines)]
     for r in rows:
         print(r["n"], r["jobs"])
     with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as f:
         f.write("machines=" + json.dumps(rows, ensure_ascii=False) + "\n")
+        shoots = re.search(r"^снять: +(.*)$", text, re.M)
+        f.write("shoots=" + json.dumps([q.strip() for q in shoots[1].split(";") if q.strip()] if shoots else [], ensure_ascii=False) + "\n")
         f.write("pairs=" + json.dumps(two, ensure_ascii=False) + "\n")
 
 
@@ -244,5 +249,56 @@ def pair(spec):
     return 1 if bad else 0
 
 
+def shoot(name):
+    """Живая игра с окном: дождаться её, дать приказ снять, забрать кадры."""
+    import glob
+    import shutil
+    for q in glob.glob(f"{HERE}/shoot/*"):
+        shutil.copy(q, "/tmp/")  # сценарий мог просить соседний файл по полному пути
+    live, log, shots = "/tmp/live_ci", f"/tmp/shots/{name}.log", "/tmp/shots"
+    os.makedirs(live, exist_ok=True)
+    os.makedirs(shots, exist_ok=True)
+    icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
+    env = os.environ | {"LIVE_DIR": live} | ({"VK_ICD_FILENAMES": icd[0]} if icd else {})
+    t = time.monotonic()
+    done = f"{live}/done"
+
+    def wait(limit):
+        end = time.monotonic() + limit
+        while time.monotonic() < end and p.poll() is None:
+            if os.path.exists(done):
+                time.sleep(0.3)
+                os.remove(done)
+                return True
+            time.sleep(0.5)
+        return False
+
+    with open(log, "wb") as f:
+        p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", "--auto", "live", SEED],
+                             stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
+        ready = wait(600)
+        t1 = time.monotonic() - t
+        fine = False
+        if ready:
+            for text in (f"run /tmp/{name}.gd", "quit"):
+                open(f"{live}/cmd.new", "w").write(text)
+                os.rename(f"{live}/cmd.new", f"{live}/cmd")
+                fine = wait(LIMIT + 300) if text != "quit" else fine
+            try:
+                p.wait(30)
+            except subprocess.TimeoutExpired:
+                pass
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    text = open(log, encoding="utf-8", errors="replace").read()
+    n = len(glob.glob(f"{shots}/*.jpg"))
+    errs = errors(text)
+    print(f"СНЯТО|{name}|кадров {n}|{'сценарий дошёл' if fine else 'сценарий не дошёл' if ready else 'игра не поднялась'}|загрузка {int(t1)} с|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
+    print("\n".join(q[:220] for q in text.splitlines()[-40:]))
+    return 0 if fine and n else 1
+
+
 if __name__ == "__main__":
-    sys.exit(plan() if sys.argv[1] == "plan" else {"run": run, "pair": pair}[sys.argv[1]](sys.argv[2]))
+    sys.exit(plan() if sys.argv[1] == "plan" else {"run": run, "pair": pair, "shoot": shoot}[sys.argv[1]](sys.argv[2]))

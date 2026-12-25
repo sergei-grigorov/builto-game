@@ -28,6 +28,7 @@ jobs:
     outputs:
       machines: ${{ steps.plan.outputs.machines }}
       pairs: ${{ steps.plan.outputs.pairs }}
+      shoots: ${{ steps.plan.outputs.shoots }}
       tree: ${{ steps.plan.outputs.tree }}
       godot: ${{ steps.plan.outputs.godot }}
     env:
@@ -268,5 +269,52 @@ jobs:
         with:
           name: logs-${{ matrix.p.name }}
           path: /tmp/check
+          if-no-files-found: ignore
+          retention-days: 2
+
+  shoot:
+    # Снимки: живая игра с окном, рисует процессор (lavapipe).
+    name: Съёмка ${{ matrix.s }}
+    needs: prep
+    if: needs.prep.outputs.shoots != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        s: ${{ fromJSON(needs.prep.outputs.shoots) }}
+    steps:
+      - name: Godot
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: ${{ needs.prep.outputs.godot }}
+          fail-on-cache-miss: true
+
+      - name: Игра
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            game
+            tools/ci
+          key: play-${{ needs.prep.outputs.tree }}
+          fail-on-cache-miss: true
+
+      - name: Экран
+        run: |
+          (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
+
+      - name: Съёмка
+        env:
+          WHAT: ${{ matrix.s }}
+        run: GODOT="$HOME/godot/godot" python3 tools/ci/check.py shoot "$WHAT"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots-${{ matrix.s }}
+          path: /tmp/shots
           if-no-files-found: ignore
           retention-days: 2
