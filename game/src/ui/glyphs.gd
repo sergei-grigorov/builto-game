@@ -151,6 +151,10 @@ static func draw(c: CanvasItem, name: String, p: Vector2, s: float, col: Color) 
 			Kit.line(c, p, s, [[11, -14], [-3, 3]], 3.0, col)
 			Kit.shape(c, p, s, [[-1, -2], [3, 2], [-6, 12], [-11, 7]], col)
 			c.draw_polyline(_wave(p, s, 12.0), Color(col, 0.6), 2.2 * s, true)
+		"pole":  # шест упёрся в дно, плот отходит
+			Kit.line(c, p, s, [[9, -15], [-6, 11]], 3.6, col)
+			c.draw_polyline(_wave(p + Vector2(0, 2) * s, s, 12.0), Color(col, 0.6), 2.2 * s, true)
+			_arrow(c, p, s, Vector2(0, -1), Vector2(14, -1), col, 3.0, 5.0)
 		"twig":  # переломленная ветка
 			Kit.line(c, p, s, [[-14, 5], [-1, -4]], 4.0, col)
 			Kit.line(c, p, s, [[3, -3], [14, 7]], 4.0, col)
