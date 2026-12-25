@@ -13,6 +13,7 @@ const COLS := 10
 const ROWS := 6
 const HALF := Vector2(9.4, 9.4)
 const ROOM := 15.0  # столько от середины кладбища держат свободным
+const ADULT := 18
 const DEEP := 0.95  # на такой глубине лежит скелет
 const BUILD := 165.0
 const DROP := 200.0
@@ -74,8 +75,9 @@ static func text(e: Dictionary) -> String:
 	var who := str(e.n)
 	if e.get("old", false):
 		return who if who != "" else Lang.t("Имя стёрлось")
-	var age := G.plural(int(e.a), Lang.t("год"), Lang.t("года"), Lang.t("лет"))
-	return "%s, %d %s\n%s" % [who, int(e.a), age, Lang.t("День %d: %s") % [int(e.d) + 1, cause(str(e.get("y", "")), bool(e.w))]]
+	var n := maxi(ADULT, int(e.a))  # взрослеют здесь за двенадцать дней, но на кресте детских лет не бывает
+	var age := G.plural(n, Lang.t("год"), Lang.t("года"), Lang.t("лет"))
+	return "%s, %d %s\n%s" % [who, n, age, Lang.t("День %d: %s") % [int(e.d) + 1, cause(str(e.get("y", "")), bool(e.w))]]
 
 
 static func cause(why: String, w: bool) -> String:
