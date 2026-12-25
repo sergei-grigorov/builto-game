@@ -8,6 +8,9 @@
 в сообщении коммита оставляет только названное; «save +BUILTO_RELOAD» - то же с такой переменной окружения, «shipyard k13 =1700» - с таким
 пределом в секундах, «defend c @11» - с зерном 11, «camp @7б» - повтор с обычным зерном (у него своё имя в журналах),
 отдельный «!» - один заход, даже если провал.
+
+Сравнение времени: строка «пара: <дерево> load g; load b» вместо «прогоны:» - по машине на прогон, ничего рядом; вперемежку прежняя игра
+(готовая, из кэша по её дереву) и эта, дважды, потом обе с отладчиком. Вместо дерева «-» - только эта.
 """
 import json
 import os
@@ -62,9 +65,20 @@ def wanted(full, text):
     return out
 
 
+LONG = 8  # минут: такие собираем на своих машинах по нескольку, чтобы не ждать их вместе с короткими
+
+
 def spread(jobs):
     """Жадно: самое долгое - на самую свободную дорожку."""
-    n = max(1, min(MOST, -(-sum(j[2] for j in jobs) // (LANES * AIM)))) if jobs else 0
+    big = sorted((j for j in jobs if j[2] >= LONG), key=lambda q: -q[2])
+    if big and len(jobs) > 60:
+        own = -(-len(big) // LANES)
+        return [big[i::own] for i in range(own)] + pack([j for j in jobs if j[2] < LONG], MOST - own)
+    return pack(jobs, MOST)
+
+
+def pack(jobs, most):
+    n = max(1, min(most, -(-sum(j[2] for j in jobs) // (LANES * AIM)))) if jobs else 0
     lanes = [[0.0, i % int(n)] for i in range(int(n) * LANES)] if n else []
     out = [[] for _ in range(int(n))]
     for j in sorted(jobs, key=lambda q: -q[2]):
@@ -76,12 +90,15 @@ def spread(jobs):
 
 def plan():
     text = subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True, cwd=ROOT).stdout
-    machines = spread(wanted(read_list(), text))
+    pair = re.search(r"^пара: +(-|[0-9a-f]{40}) +(.*)$", text, re.M)
+    two = [{"what": " ".join(w.split()), "name": "-".join(w.split()), "tree": "" if pair[1] == "-" else pair[1]} for w in pair[2].split(";") if w.strip()] if pair else []
+    machines = [] if pair else spread(wanted(read_list(), text))
     rows = [{"n": i + 1, "jobs": ";".join(f"{a},{b},{t:g},{d}" for a, b, t, d in m)} for i, m in enumerate(machines)]
     for r in rows:
         print(r["n"], r["jobs"])
     with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as f:
         f.write("machines=" + json.dumps(rows, ensure_ascii=False) + "\n")
+        f.write("pairs=" + json.dumps(two, ensure_ascii=False) + "\n")
 
 
 def play(what, letters, flags, log):
@@ -199,5 +216,30 @@ def run(spec):
     return 1 if bad else 0
 
 
+def pair(spec):
+    """Замер одного прогона на пустой машине: прежняя и эта по очереди. Проверки тут не судим, нужны журналы целиком."""
+    os.makedirs(LOGS, exist_ok=True)
+    what, *letters = spec.split()
+    old = os.environ.get("BEFORE", "")
+    sides = ([("до", old)] if old else []) + [("после", f"{ROOT}/game")]
+    order = [(n, g, i, False) for i in ((1, 2) if old else (1,)) for n, g in sides] + [(n, g, 1, True) for n, g in sides]
+    bad = 0
+    for name, game, i, deb in order:
+        log = f"{LOGS}/{what}_{'_'.join(letters) or 'all'}_{name}_{'отладчик' if deb else i}.log"
+        with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
+            env = os.environ | {"XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
+            t = time.monotonic()
+            try:
+                rc = subprocess.run([GODOT, *(["-d"] if deb else []), "--headless", "--fixed-fps", "60", "--path", game, "--audio-driver", "Dummy", "--", "--auto", what, SEED, *letters],
+                                    stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env, timeout=LIMIT).returncode
+            except subprocess.TimeoutExpired:
+                rc = 124
+        text = open(log, encoding="utf-8", errors="replace").read()
+        end = f"итог {what}" in text
+        bad += not end
+        print(f"ПАРА|{what}|{' '.join(letters) or '-'}|{name}|{'отладчик' if deb else i}|{rc}|{int(time.monotonic() - t)}|{'дошёл' if end else 'не дошёл до конца'}|{len(errors(text))}", flush=True)
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
-    sys.exit(plan() if sys.argv[1] == "plan" else run(sys.argv[2]))
+    sys.exit(plan() if sys.argv[1] == "plan" else {"run": run, "pair": pair}[sys.argv[1]](sys.argv[2]))

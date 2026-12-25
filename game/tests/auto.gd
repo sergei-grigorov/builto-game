@@ -228,8 +228,6 @@ func _go() -> void:
 		print("нет такого прогона: ", what)
 		get_tree().quit()
 		return
-	if OS.has_environment("BUILTO_METER"):
-		load("res://tests/meter.gd").put(self)
 	var r: RefCounted = s.new()
 	await r.run(self, seed_v)
 	if is_instance_valid(game) and is_instance_valid(G.player) and not G.player.dead:

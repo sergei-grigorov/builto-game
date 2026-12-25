@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       machines: ${{ steps.plan.outputs.machines }}
+      pairs: ${{ steps.plan.outputs.pairs }}
       tree: ${{ steps.plan.outputs.tree }}
       godot: ${{ steps.plan.outputs.godot }}
     env:
@@ -208,6 +209,64 @@ jobs:
         if: always()
         with:
           name: logs-${{ matrix.m.n }}
+          path: /tmp/check
+          if-no-files-found: ignore
+          retention-days: 2
+
+  pair:
+    # Сравнение времени: прежняя и новая игра по очереди на одной машине, больше на ней ничего не идёт.
+    name: Замер ${{ matrix.p.name }}
+    needs: prep
+    if: needs.prep.outputs.pairs != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        p: ${{ fromJSON(needs.prep.outputs.pairs) }}
+    steps:
+      - name: Godot
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: ${{ needs.prep.outputs.godot }}
+          fail-on-cache-miss: true
+
+      - name: Прежняя игра
+        if: matrix.p.tree != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            game
+            tools/ci
+          key: play-${{ matrix.p.tree }}
+          fail-on-cache-miss: true
+
+      - name: Прежнюю - в сторону
+        if: matrix.p.tree != ''
+        run: mkdir /tmp/before && mv game /tmp/before/game && rm -rf tools
+
+      - name: Эта игра
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            game
+            tools/ci
+          key: play-${{ needs.prep.outputs.tree }}
+          fail-on-cache-miss: true
+
+      - name: Замер
+        env:
+          WHAT: ${{ matrix.p.what }}
+          BEFORE: ${{ matrix.p.tree != '' && '/tmp/before/game' || '' }}
+        run: GODOT="$HOME/godot/godot" python3 tools/ci/check.py pair "$WHAT"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-${{ matrix.p.name }}
           path: /tmp/check
           if-no-files-found: ignore
           retention-days: 2
