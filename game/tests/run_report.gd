@@ -196,6 +196,9 @@ func _cabin() -> void:
 		return
 	var p: Build.Piece = c.p
 	for i in Shaped.doors_of(p.data).size():
+		if Knock.bolt(p.data, i) != 0:
+			Knock.lock(p, v, i, 0)  # засов остался с прошлого раза
+			p = Knock.leaf(v, {"x": float(p.data.x), "y0": float(p.data.y0)})
 		Knock.swing(p, v, i, false)
 		p = Knock.leaf(v, {"x": float(p.data.x), "y0": float(p.data.y0)})
 	await T.put(v.global_transform * ((c.at as Vector3) + Vector3(0, 0.2, 0)))

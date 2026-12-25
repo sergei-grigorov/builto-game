@@ -446,6 +446,14 @@ func _week(k: int) -> void:
 	var from := G.sky.time
 	var pop := int(v.pop)
 	print("  неделя в деревне %s, жителей %d" % [v.name, pop])
+	var book: Array = []  # [день, что, причина, номер, возраст]
+	var sums := {}
+	Kin.spy = func(what: String, w: Dictionary, r: Dictionary) -> void:
+		if not is_same(w, v):
+			return
+		var why := what + (": " + _why(int(r.i), w) if what in ["выбыл", "убавили", "пришёл"] else "")
+		sums[why] = int(sums.get(why, 0)) + 1
+		book.append("%.2f %s №%d %.0f лет" % [G.sky.time, why, int(r.i), Kin.age(r) if r.has("b") else -1.0])
 	G.folk.defend.lost.clear()
 	G.folk.defend.raids = 0
 	Engine.time_scale = 10.0
@@ -458,8 +466,14 @@ func _week(k: int) -> void:
 		P.fresh = 100.0
 		if G.sky.time - from > day:
 			day += 1
+			print("      журнал: ", book)
+			book.clear()
+			print("      войны: ", G.folk.war.wars.map(func(w: Dictionary) -> String: return "%s-%s с %.1f" % [G.folk.villages[w.a].name, G.folk.villages[w.b].name, float(w.since)]))
 			print("    день %d, жителей %d, тревог %d, погибли %s" % [day, int(v.pop), G.folk.defend.raids, G.folk.defend.lost])
 	Engine.time_scale = 1.0
+	Kin.spy = Callable()
+	print("    по причинам: ", sums)
+	T.ok(int(v.pop) >= pop - 1, "деревня не тает: было %d, стало %d, %s" % [pop, int(v.pop), sums])
 	var n := G.folk.defend.lost.size()
 	T.ok(n <= 2, "за неделю от зверей погибло: %d, тревог %d, жителей было %d, стало %d" % [n, G.folk.defend.raids, pop, int(v.pop)])
 
@@ -487,3 +501,17 @@ func _alone() -> void:
 	var now := all.map(func(v: Dictionary) -> int: return int(v.pop))
 	T.ok(G.folk.defend.lost.is_empty(), "от зверей не погиб никто: %s" % [G.folk.defend.lost])
 	T.ok(range(all.size()).all(func(i: int) -> bool: return now[i] >= 3), "деревни живы: было %s, стало %s" % [pop, now])
+
+
+## Отчего выбыл или пришёл: по стеку вызовов.
+func _why(i: int, v: Dictionary) -> String:
+	var path := PackedStringArray()
+	for f: Dictionary in get_stack():
+		var src := str(f.source).get_file().get_basename()
+		if not src in ["run_defend", "kin", "auto"]:
+			path.append("%s.%s" % [src, f.function])
+	var how := " < ".join(path.slice(0, 4))
+	for q: Variant in G.folk.people:
+		if is_instance_valid(q) and (q as Person).index == i and is_same((q as Person).village, v) and (q as Person).brain is War.Warrior:
+			return ("в своём походе" if ((q as Person).brain as War.Warrior).attack else "в набеге на деревню") + " (" + how + ")"
+	return how if how != "" else "сам"

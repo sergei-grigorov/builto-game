@@ -299,6 +299,15 @@ class Job extends RefCounted:
 		_exit = _off_pier(v.global_transform * (gate.foot as Vector3))
 		return true
 
+	## До записи стояли у этих же сходней: место под краном сейчас занято снятой вещью, но причал-то на месте.
+	func _same_gate(was: Dictionary, spot_: Dictionary) -> void:
+		var foot := v.global_transform * (was.foot as Vector3)
+		if G.ray(foot + Vector3(0, 0.8, 0), foot - Vector3(0, 0.8, 0), G.LAYER_TERRAIN | G.LAYER_BUILD).is_empty():
+			return
+		gate = was
+		land = spot_
+		_exit = _off_pier(foot)
+
 	## С причала сходят на сушу, а не в воду. INF - уже на суше или прямой дороги нет.
 	func _off_pier(a: Vector3) -> Vector3:
 		if G.world.water_level(a.x, a.z) < -900.0:
@@ -1553,7 +1562,7 @@ class Job extends RefCounted:
 				q.at = t.at
 				q.lying = true
 			list.append(q)
-		return {"id": id, "at": v.global_position, "len": v._len, "mode": mode, "stop": stop, "yard": yard, "total": total, "n": n, "next": _next, "stones": stones, "things": list, "sea": s != null and s.sea, "nets": _lift.nets if _lift != null and not _lift.over else []}
+		return {"id": id, "at": v.global_position, "len": v._len, "mode": mode, "stop": stop, "yard": yard, "total": total, "n": n, "next": _next, "stones": stones, "things": list, "sea": s != null and s.sea, "gate": gate, "land": land, "nets": _lift.nets if _lift != null and not _lift.over else []}
 
 	## Мир загружен: найти своё судно и продолжить. Что было в руках, лежит там, куда несли.
 	func _revive(dt: float) -> void:
@@ -1577,9 +1586,14 @@ class Job extends RefCounted:
 			stones = float(wake.get("stones", -1.0))
 			things.assign(wake.things)
 			Lading.close_nets(v, wake.get("nets", []))
+			var stood := v.global_position.distance_to(wake.at) < 1.0
+			var was: Dictionary = wake.get("gate", {})
+			var spot_: Dictionary = wake.get("land", {})
 			wake = {}
 			_fresh = true
 			_reach()
+			if land.is_empty() and stood and not was.is_empty() and spot_.has("p"):
+				_same_gate(was, spot_)
 			var hand := things.filter(func(t: Dictionary) -> bool: return t.w in ["hand", "boat"])
 			for t in things:
 				t.how = ""

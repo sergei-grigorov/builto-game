@@ -626,7 +626,13 @@ func _helm() -> void:
 		return
 	await _unload()
 	var c0: Dictionary = Shipwright.PLANS.sloop
-	var at := Dockside._pose(G.folk.dockside.place(v, float(c0.l), float(c0.k), Dockside.DEEP.sloop, "r"), "sloop")
+	var berth := G.folk.dockside.place(v, float(c0.l), float(c0.k), Dockside.DEEP.sloop, "r")
+	if berth.is_empty():
+		berth = G.folk.dockside.place(v, float(c0.l), float(c0.k), Dockside.DEEP.sloop)  # рейд занят
+	T.ok(not berth.is_empty(), "место для судна есть")
+	if berth.is_empty():
+		return
+	var at := Dockside._pose(berth, "sloop")
 	_ship.global_transform = at
 	_ship.moored = true
 	v.pop = 12

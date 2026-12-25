@@ -24,6 +24,14 @@ static var SURS_M: Array[String] = Lang.list(["Белов", "Лесин", "Ер�
 static var SURS_F: Array[String] = Lang.list(["Белова", "Лесина", "Ершова", "Гордеева", "Савина", "Туманова", "Ветрова", "Зорина", "Снегова", "Рощина", "Соколова", "Журавлёва", "Орлова", "Лебедева", "Воронова", "Калинина", "Берёзина", "Дубова", "Кленова", "Ручьёва", "Озерова", "Громова", "Морозова", "Крылова", "Зимина", "Вешнякова", "Серова", "Рябова", "Тихонова", "Фролова", "Назарова", "Ларина", "Панина", "Юдина", "Северова", "Горина", "Котова", "Волкова", "Степанова", "Малинина", "Рябинина", "Травина", "Чайкина", "Осокина", "Медведева", "Ясенева", "Устинова", "Дроздова"])
 
 
+static var spy := Callable()  # прогоны слушают, кто прибыл и выбыл: (что, деревня, запись). В игре пусто
+
+
+static func _tell(what: String, v: Dictionary, r: Dictionary) -> void:
+	if spy.is_valid():
+		spy.call(what, v, r)
+
+
 # --- кто здесь живёт
 
 
@@ -352,6 +360,7 @@ static func _fewer(v: Dictionary, n: int) -> void:
 		out.append(list[at])
 		list.remove_at(at)
 	for r: Dictionary in out:
+		_tell("убавили", v, r)
 		_parted(v, r)
 
 
@@ -381,6 +390,7 @@ static func bear(v: Dictionary) -> Dictionary:
 		r.f = mum.f if not own.is_empty() or dads.is_empty() else dads[(s / 17) % dads.size()].f
 	_unlike(r, taken())
 	(v.get_or_add("kids", []) as Array).append(r)
+	_tell("родился", v, r)
 	return r
 
 
@@ -409,6 +419,7 @@ static func enter(v: Dictionary, m: Dictionary) -> int:
 	r.b = maxf(float(r.b), Ages.now() - OLD + 6.0) if not grey(v, i) else maxf(float(r.b), Ages.now() - LAST)
 	(v.kin as Array).append(r)
 	v.pop = size(v)
+	_tell("пришёл", v, r)
 	return i
 
 
@@ -433,6 +444,7 @@ static func _named(r: Dictionary, text: String) -> void:
 ## Человек номер i больше здесь не живёт: завербован, погиб, изгнан или ушёл. Возвращает его запись.
 static func leave(v: Dictionary, i: int) -> Dictionary:
 	var r := rec(v, i)
+	_tell("выбыл", v, r if not r.is_empty() else {"i": i, "b": Ages.now(), "nobody": true})
 	if r.is_empty():
 		# Безымянный: моряк, прохожий, сиделец. Убыл один такой же.
 		r = _by_seed(seed_of(v, i), i)
@@ -609,6 +621,7 @@ static func _grow_up(v: Dictionary, here: bool) -> void:
 				q.grow(stage(r))
 			continue
 		(v.kids as Array).erase(r)
+		_tell("подрос", v, r)
 		if (v.kin as Array).size() >= NAMED:
 			var mob: Dictionary = v.get_or_add("mob", {"m": 0, "w": 0})
 			mob["w" if r.w else "m"] = int(mob["w" if r.w else "m"]) + 1
