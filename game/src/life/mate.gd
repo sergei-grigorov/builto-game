@@ -806,8 +806,15 @@ func _lookout(q: Person, dt: float) -> void:
 ## Быт на судне: ночью спят в гамаках, капитан в каюте, едят за столом из мисок, обживают палубу. true - занят этим.
 func _home_life(q: Person, dt: float) -> bool:
 	stride = 0.0
-	var i := maxi(0, s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).find(m))
-	var n := s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).size()
+	# Который он по счёту в команде без капитана и сколько их всего.
+	var i := 0
+	var n := 0
+	for o in s.mates:
+		if o.get("cap", false):
+			continue
+		if is_same(o, m):
+			i = n
+		n += 1
 	var h := G.sky.hour()
 	var night := h > 22.0 or h < 5.4
 	var held: bool = s.alert != "" or m.get("watch", false) and s.ashore or m.role == "helm" and s.go or ship.water > 0.12
