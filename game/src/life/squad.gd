@@ -97,7 +97,6 @@ func raft_way(what: String, id: String, n: int) -> Variant:
 	return 0
 
 
-var trips := LogTrip.new(self)  # ходки за дальним лесом
 var over := Crossing.new()  # плоты за добычей на тот берег
 const BY_RAFT: Array[String] = ["own", "make", "stock", "log", "stone", "food", "fiber", "plank", "timber"]
 
@@ -445,7 +444,6 @@ func tick(dt: float) -> void:
 		return
 	_t = 1.0
 	yard.tick(1.0)
-	trips.tick()
 	cabins.tick(1.0)
 	court.tick(1.0)
 	trade.tick()
@@ -458,10 +456,6 @@ func tick(dt: float) -> void:
 	for m: Dictionary in mates:
 		_supply(m)
 		var q := person(m)
-		if m.has("haul_away"):
-			if q:
-				m.at = G.arr(q.global_position)
-			continue  # ушёл за лесом: см. LogTrip
 		if sea and vessel and (not ashore or m.get("watch", false)):
 			_muster(m, q)
 			continue
@@ -717,9 +711,6 @@ func note() -> String:
 
 ## Шаги для одного дела. need - чего не хватило: тогда идут добывать именно это.
 func work(q: Person, job: String) -> Array:
-	var me: Dictionary = (q.brain as Mate).m if q.brain is Mate else {}
-	if me.has("haul_away"):
-		return trips.steps(q, me)
 	if depot == Vector3.INF:
 		depot = q.global_position  # складывать начнут там, где стоят
 	if job in ["own", "make", "mine", "stock", "log", "stone", "food", "fiber", "plank"]:
@@ -938,41 +929,7 @@ func _near(q: Person, test: Callable, far := 55.0) -> Dictionary:
 	return best
 
 
-var _seek: Dictionary = {}  # что ищут -> поиск кольцами, см. Flora.scout
-var _dry: Dictionary = {}  # что кончилось вокруг -> когда напомнить снова
-const FAR: Array[float] = [170.0, 260.0, 360.0]
-
-
-## Ещё ищут, где взять: круг не пройден или следующий будет шире.
-func seeking() -> bool:
-	return _seek.values().any(func(k: Dictionary) -> bool: return not k.has("done") or (k.best as Dictionary).is_empty() and int(k.wide) < FAR.size() - 1)
-
-
-## Ближний лес или трава кончились: ищут кольцами вокруг, раз от разу шире, несколько десятков клеток за раз.
-func _afar(q: Person, what: String, test := Callable()) -> Dictionary:
-	var k: Dictionary = _seek.get(what, {})
-	var now := Time.get_ticks_msec()
-	var old: Dictionary = k.get("best", {})
-	if k.is_empty() or k.has("done") and (not old.is_empty() and (_taken.has(old.id) or G.flora.gone.has(old.id)) or old.is_empty() and now > int(k.t) + 8000):
-		var wide := mini(int(k.get("wide", -1)) + 1, FAR.size() - 1) if old.is_empty() else int(k.get("wide", 0))
-		k = {"c": q.global_position, "i": 0, "best": {}, "t": now, "wide": wide}
-		_seek[what] = k
-	if not k.has("done"):
-		G.flora.scout(k, _taken, 60, FAR[int(k.wide)], test)
-	if not k.has("done"):
-		return {}
-	var it: Dictionary = k.best
-	if it.is_empty():
-		if int(k.wide) == FAR.size() - 1 and now > int(_dry.get(what, 0)):
-			_dry[what] = now + 240000
-			if what != "log" or host != null:  # о лесе скажет LogTrip, когда поищет и дальше
-				G.say((Lang.t("%s: лес вокруг кончился, брёвна взять негде. Привези или посади новый") if what == "log" else Lang.t("%s: травы на волокно вокруг больше нет. Привези")) % word(), "bad")
-	elif Crossing.beyond(depot, it.p) != null:
-		k.erase("done")  # этот берег или тот, уже ясно: в другой раз ищут заново
-		_seek.erase(what)
-	return it
-
-
+var _seek: Dictionary = {}
 
 
 ## Лежащее рядом подбирают раньше, чем валят лес или бьют камень.
@@ -1066,11 +1023,16 @@ func _logs(q: Person) -> Array:
 	var tree := func(d: Dictionary, _i: Dictionary) -> bool: return d.t == "tree" and float(d.len) > 0.0 and d.log != ""
 	var it := _near(q, tree)
 	if it.is_empty():
-		it = _afar(q, "log")
-		if (not it.is_empty() or _seek.has("log") and _seek.log.has("done")) and trips.far(it) and trips.gather():
-			return trips.steps(q, (q.brain as Mate).m) if q.brain is Mate and (q.brain as Mate).m.has("haul_away") else []
+		if _seek.is_empty() or _seek.has("done") and (_seek.best as Dictionary).is_empty() and Time.get_ticks_msec() > int(_seek.t) + 40000:
+			_seek = {"c": q.global_position, "i": 0, "best": {}, "t": Time.get_ticks_msec()}
+		G.flora.scout(_seek, _taken, 60)
+		if not _seek.has("done"):
+			return []
+		it = _seek.best
 		if it.is_empty():
 			return []
+		if Crossing.beyond(depot, it.p) != null:
+			_seek = {}
 	var go := _across(q, "log", it, tree)
 	if not (go[1] as Array).is_empty():
 		return go[1]
@@ -1088,16 +1050,12 @@ func _logs(q: Person) -> Array:
 				return int(beats[0]) > 9
 			return G.flora.chop(it, q.global_position, 2.4) <= 0.0, "fn": func() -> void: _taken.erase(it.id)},
 		{"go": Vector3.INF, "r": 1.0, "do": "cut", "t": 5.0, "face": it.p, "carry": "", "fn": func() -> void:
-			lift_logs(it.p)}] + _by_water(q, it) + [_put_step(q, "log", 3, "log")]
-
-
-## Свои брёвна от этого дерева забирают с земли, чужих не трогают.
-func lift_logs(at: Vector3) -> void:
-	var n := 0
-	for b in G.loose.get_children():
-		if b is LooseItem and same((b as LooseItem).st.id, "log") and (b as LooseItem).global_position.distance_to(at) < 13.0 and n < 3 and not b.is_queued_for_deletion() and not b.has_meta("own"):
-			n += 1
-			b.queue_free()
+			# Свои брёвна забирает с земли, чужих не трогает.
+			var n := 0
+			for b in G.loose.get_children():
+				if b is LooseItem and same((b as LooseItem).st.id, "log") and (b as LooseItem).global_position.distance_to(it.p) < 13.0 and n < 3 and not b.is_queued_for_deletion() and not b.has_meta("own"):
+					n += 1
+					b.queue_free()}] + _by_water(q, it) + [_put_step(q, "log", 3, "log")]
 
 
 func _by_water(_q: Person, it: Dictionary) -> Array:
@@ -1141,8 +1099,6 @@ func _pick(q: Person, what: String) -> Array:
 				return true
 		return false
 	var it := _near(q, grows, 80.0)
-	if it.is_empty() and what == "fiber":
-		it = _afar(q, what, grows)
 	if it.is_empty():
 		return []
 	var go := _across(q, what, it, grows, 80.0)
@@ -2721,7 +2677,7 @@ func save() -> Dictionary:
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])
-	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
+	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
@@ -2764,7 +2720,6 @@ func restore(d: Dictionary) -> void:
 	vigil.restore(d.get("vigil", {}))
 	halt.restore(d.get("halt", {}))
 	over.restore(d.get("rafts", []))
-	trips.restore(d.get("trips", {}))
 	var c: Dictionary = d.get("camp", {})
 	if not c.is_empty():
 		camp = {"at": G.vec(c.at), "huts": int(c.huts), "fire": c.fire, "lent": c.get("lent", false), "ids": []}

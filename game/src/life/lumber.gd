@@ -22,14 +22,14 @@ func tick(dt: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 15.0
-	if _seek or list.size() > 4 or G.sky.hour() < 6.5 or G.sky.hour() > 14.0:
+	if _seek or list.size() > 2 or G.sky.hour() < 6.5 or G.sky.hour() > 13.0:
 		return
 	for v in G.folk.around(G.player.global_position, 1, true):
-		if _wants(v):
+		if v.born and v.style in ["wood", "stone"] and int(v.pop) > 4 and not v.has("cut") and G.sky.time - float(v.get("cut_at", -99.0)) > EVERY and float(v.get("pile", 0.0)) < 14.0 and (v.get("bare", false) or G.rng.randf() < 0.05):
 			# Лес ищет рабочий поток: полсотни мест с дорогой по воде от каждого - это заметный рывок.
 			_seek = true
 			v.cut_at = G.sky.time
-			var full := _camps() + _worn
+			var full := _camps()
 			G.job(func() -> void:
 				var f := forest(v, full)
 				(func() -> void:
@@ -39,33 +39,13 @@ func tick(dt: float) -> void:
 			return
 
 
-## Пора ли за лесом. Стройка ждёт брёвен, а рядом вырублено - идут, едва отдохнув.
-func _wants(v: Dictionary) -> bool:
-	if not v.born or not v.style in ["wood", "stone", "tent"] or int(v.pop) < 3 or v.has("cut") or float(v.get("pile", 0.0)) >= 14.0:
-		return false
-	var ago := G.sky.time - float(v.get("cut_at", -99.0))
-	if v.get("bare", false):
-		return ago > (0.6 if not (v.queue as Array).is_empty() else EVERY * 0.5)
-	return int(v.pop) > 4 and v.style != "tent" and ago > EVERY and G.rng.randf() < 0.05
-
-
-var _worn: Array = []  # места, где уже всё вырублено: [точка, радиус]
-
-
 ## Куда пойдут: в лес, лучше к воде, по которой брёвна сплавляют домой. full - занятые места: [точка, радиус].
 static func forest(v: Dictionary, full: Array = _camps()) -> Dictionary:
-	var f := _wood(v, full, 120.0, 5.0)
-	if f.is_empty():
-		f = _wood(v, full, 370.0, 11.0)
-	return f if not f.is_empty() else LogTrip.beyond(v.p)  # леса в округе нет - уйдут далеко, и ждать их дольше
-
-
-static func _wood(v: Dictionary, full: Array, from: float, step: float) -> Dictionary:
 	var best := {}
 	var bs := 1e9
 	for i in 48:
 		var a := i * 2.4
-		var r := from + i * step
+		var r := 120.0 + i * 5.0
 		var p: Vector3 = v.p + Vector3(cos(a), 0, sin(a)) * r
 		if not Exodus.land(p.x, p.z) or not G.world.biome(p.x, p.z) in [2, 3, 4]:
 			continue
@@ -104,19 +84,12 @@ func _depart(v: Dictionary, f: Dictionary) -> Dictionary:
 	v.erase("bare")
 	if f.is_empty():
 		return {}
-	if not f.has("deep") and LogTrip.trees(f.at, 60.0).size() < 8:
-		_worn.append([G.flat(f.at), 60.0])  # лес только на карте: поищут другой
-		v.cut_at = -99.0
-		v.bare = true
-		return {}
-	var who := Kin.pick(v, clampi(int(v.pop) / 4 + 1, 1 if int(v.pop) < 5 else 2, 3), true)
+	var who := Kin.pick(v, clampi(int(v.pop) / 4 + 1, 2, 3), true)
 	var n := who.size()
 	if n < 1:
 		return {}
-	var c := {"who": who, "id": randi() & 0xffffff, "v": v.id, "at": G.arr(f.at), "n": n, "logs": 0.0, "stage": "work", "last": G.sky.time, "t": G.sky.time, "stop": "", "road": G.flat((f.at as Vector3) - v.p).length() / LogTrip.PACE}
-	if f.has("deep"):
-		c.deep = true
-	elif (f.way as Dictionary).is_empty():
+	var c := {"who": who, "id": randi() & 0xffffff, "v": v.id, "at": G.arr(f.at), "n": n, "logs": 0.0, "stage": "work", "last": G.sky.time, "t": G.sky.time, "stop": ""}
+	if (f.way as Dictionary).is_empty():
 		c.stop = G.folk.exodus._pitch(f.at, 1 if n < 3 else 2)
 	else:
 		c.a = G.arr(f.way.a)
@@ -139,6 +112,7 @@ func _depart(v: Dictionary, f: Dictionary) -> Dictionary:
 				q.brain = w
 				q.guest = true
 				(_men.get_or_add(c.id, []) as Array).append(q)
+		G.say(Lang.t("%s: лесорубы уходят на несколько дней за брёвнами") % v.name)
 	return c
 
 
@@ -148,7 +122,6 @@ func _step(c: Dictionary, dt := 0.0) -> void:
 		list.erase(c)
 		return
 	var gone := maxf(0.0, G.sky.time - float(c.last))
-	var sun := maxf(0.0, LogTrip._sun(G.sky.time) - LogTrip._sun(float(c.last))) * Sky3D.DAY
 	c.last = G.sky.time
 	var f: Dictionary = c.get("raft", {})
 	var afloat: bool = c.stage in ["float", "haul"] and not f.is_empty()
@@ -185,76 +158,18 @@ func _step(c: Dictionary, dt := 0.0) -> void:
 			finish(c, v)
 	elif c.stage == "work":
 		# Рядом с игроком брёвна приносят сами люди.
-		if not near and men.is_empty():
-			if float(c.get("road", 0.0)) > 0.0 and f.is_empty():
-				c.road = float(c.road) - sun  # ещё в пути
-			else:
-				_far_work(c, gone)
+		if not near:
+			c.logs = float(c.logs) + gone * DAILY * int(c.n)
 		if float(c.logs) >= EACH * int(c.n) and G.sky.hour() > 7.0 and G.sky.hour() < 17.0 or G.sky.time - float(c.t) > 6.0:
 			c.stage = "haul"
 			c.t = G.sky.time
 			if not f.is_empty():
 				_lade(c, f)
-			c.k = 0.0
 			for s: Dictionary in G.folk.exodus.stops:
 				if s.id == c.stop:
 					s.live = false
 					s.t = G.sky.time
-					s.cut = int(c.logs)
-	elif c.stage == "haul":
-		_walk_home(c, v, men, sun)
-
-
-## Вдали деревья валят по счёту, но каждое настоящее: на его месте останется пень.
-func _far_work(c: Dictionary, gone: float) -> void:
-	var n := gone * DAILY * int(c.n)
-	c.logs = float(c.logs) + n
-	c.owe = float(c.get("owe", 0.0)) + n  # засчитано, а дерево ещё не упало
-	while not c.has("deep") and float(c.owe) >= 3.0:
-		var all := LogTrip.trees(G.vec(c.at), 60.0).filter(func(it: Dictionary) -> bool: return not G.flora._near.has(Flora.cell(it.p)))
-		if all.is_empty():
-			# Больше валить нечего: с чем есть, с тем и домой.
-			c.logs = maxf(0.0, float(c.logs) - float(c.owe))
-			c.owe = 0.0
-			_worn.append([G.flat(G.vec(c.at)), 60.0])
-			c.t = -99.0
-			return
-		G.flora.fell_far(all[0])
-		c.owe = float(c.owe) - 3.0
-
-
-## Домой пешком: вдали по часам, у деревни на глазах у игрока - ногами, со стороны леса и с бревном на плече.
-func _walk_home(c: Dictionary, v: Dictionary, men: Array, sun: float) -> void:
-	var a := G.vec(c.at)
-	var b: Vector3 = v.fire
-	var way := maxf(1.0, G.flat(b - a).length())
-	if not men.is_empty():
-		c.seen = true
-		if men.all(func(q: Person) -> bool: return (q.brain as Woodsman)._home and q._steps.is_empty()) or G.sky.time - float(c.t) > 2.0:
-			finish(c, v)
-			return
-		if not men.all(func(q: Person) -> bool: return q.global_position.distance_to(G.player.global_position) > LogTrip.HIDE and not Brain.seen(q.global_position + Vector3(0, 1, 0), 160.0)):
-			return
-		c.k = maxf(float(c.get("k", 0.0)), minf(way, G.flat((men[0] as Person).global_position - a).length()))
-		for q: Person in men:
-			q._drop_steps()
-			G.folk.people.erase(q)
-			q.queue_free()
-		_men.erase(c.id)
-		return
-	var p := a.lerp(b, clampf(float(c.get("k", 0.0)) / way, 0.0, 1.0))
-	p.y = G.world.top(p.x, p.z)
-	var me := G.player.global_position
-	if G.flat(p - me).length() < LogTrip.SHOW and G.folk._live.has(v.id):
-		c.shy = int(c.get("shy", 0)) + 1
-		var from := LogTrip.aside(p, me, b, int(c.shy) / 60)
-		if from != Vector3.INF:
-			c.shy = 0
-			c.near = true  # последний отрезок идут ногами
-			_show(c, v, from)
-		return
-	c.k = float(c.get("k", 0.0)) + sun * LogTrip.PACE
-	if float(c.k) >= way:
+	elif not near and G.sky.time - float(c.t) > 0.12 or G.sky.time - float(c.t) > 0.6:
 		finish(c, v)
 
 
@@ -288,31 +203,19 @@ func finish(c: Dictionary, v: Dictionary) -> void:
 	v.erase("cut")
 	var n := int(c.logs)
 	var crew: Variant = v.get("crew")
-	var had: float = (crew as Crew).pile if is_instance_valid(crew) else float(v.get("pile", 0.0))
-	# Сколько срубили, столько и легло в запас: лишнего не пропадает.
-	had = had + n * Crew.STEP if v.style != "stone" else maxf(had, minf(Crew.ROOM, had + n))
 	if is_instance_valid(crew):
-		(crew as Crew).pile = had
-	v.pile = had
+		(crew as Crew).pile = minf(Crew.ROOM, (crew as Crew).pile + n)
+	else:
+		v.pile = minf(Crew.ROOM, float(v.get("pile", 0.0)) + n)
+	if G.folk._live.has(v.id):
+		G.say(Lang.t("%s: лесорубы вернулись, брёвен: %d") % [v.name, n], "ok")
 	for q: Variant in _men.get(c.id, []):
 		if is_instance_valid(q) and (q as Person).brain is Woodsman:
-			_rejoin(v, q)
+			(q as Person).brain.done = true
 	_men.erase(c.id)
 	_heap(c, v, G.vec(c.at), false)
 	if G.folk._live.has(v.id):
 		G.folk._people(v)
-
-
-## Дошёл до дома: дальше живёт обычной жизнью, а не пропадает у всех на глазах.
-func _rejoin(v: Dictionary, q: Person) -> void:
-	q.brain.done = true
-	if G.flat(q.global_position - (v.fire as Vector3)).length() > 70.0 or not G.folk._live.has(v.id):
-		return
-	q.brain.ghost = false
-	q.guest = false
-	var homes := G.folk.elder.vacant(v, G.folk.dwellings(v))
-	q.home = (homes[q.index % homes.size()] if not homes.is_empty() else v.fire + Vector3(2, 0, 0)) + Vector3(0, 0.4, 0)
-	q.job = G.folk._job(v, q.role, q.index)
 
 
 func _show(c: Dictionary, v: Dictionary, at: Vector3, men := []) -> Array:
@@ -435,21 +338,14 @@ class Woodsman extends Brain:
 				var d := q._follow(dt)
 				return [d, (1.4 if q._load.visible else 1.9) if d != Vector3.ZERO and d != Vector3.INF else 0.0]
 		if _home:
-			return [Vector3.ZERO, 0.0]  # донёс: ходку закрывает Lumber
+			done = true
+			return [Vector3.ZERO, 0.0]
 		if cut.stage == "unload":
 			return [Vector3.ZERO, 0.0]
 		if Brain.to(q, at).length() > 60.0 and cut.stage == "work":
 			q.state = "walk"
 			bound = at
 			return [Brain.to(q, at).normalized(), 2.2]
-		if cut.stage == "haul" and cut.has("near"):
-			_home = true
-			var crew: Variant = G.folk.villages[cut.v].get("crew")
-			var to: Vector3 = (crew as Crew).store() if is_instance_valid(crew) else G.folk.villages[cut.v].fire
-			q._steps = [{"go": to + Vector3(cos(i * 2.0), 0, sin(i * 2.0)), "r": 2.4, "do": "drop", "t": 0.7, "face": to, "carry": "log", "wait": 400.0, "fn": func() -> void: G.snd.at("place_wood", to, -4.0)}]
-			q._on = false
-			q._left = 0.0
-			return [Vector3.ZERO, 0.0]
 		if cut.stage == "haul":
 			_home = true
 			var v: Dictionary = G.folk.villages[cut.v]

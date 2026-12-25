@@ -77,12 +77,11 @@ static func something(q: Person, face: Vector3, tall := false, wood := true) -> 
 	return false
 
 
-## Дерево, пень или камень у этой точки: вдали от игрока у них нет тел, а ещё дальше их и не рисуют, но они есть.
+## Дерево, пень или камень у этой точки: вдали от игрока у них нет тел, но они есть.
 static func _alive(p: Vector3, me: Vector3) -> bool:
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
-			var k := Flora.cell(p) + Vector2i(dx, dz)
-			for it: Dictionary in G.flora._near[k].items if G.flora._near.has(k) else G.flora.items_of(k):
+			for it: Dictionary in G.flora._near.get(Flora.cell(p) + Vector2i(dx, dz), {}).get("items", []):
 				var r := float(FloraDefs.LIST[it.k].get("r", 0.4)) * float(it.get("s", 1.0))
 				if FloraDefs.LIST[it.k].t in ["tree", "rock"] and not G.flora.gone.has(it.id) and G.flat((it.p as Vector3) - p).length() < 0.6 + r and G.flat((it.p as Vector3) - me).length() < 1.35 + r:
 					return true
