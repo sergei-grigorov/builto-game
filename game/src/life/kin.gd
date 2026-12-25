@@ -499,6 +499,8 @@ static func _mourn(v: Dictionary, r: Dictionary, why: String) -> void:
 	var q := r.duplicate()
 	q.why = why
 	_tell("умер", v, q)
+	if G.folk:
+		G.folk.graves.bury(v, r, why)
 
 
 static func body(v: Dictionary, i: int) -> Person:

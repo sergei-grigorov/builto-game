@@ -641,6 +641,8 @@ func dig(p: Vector3, r: float, hard: float, squash := 1.0) -> Dictionary:
 		G.build.ground_changed(p, r + 1.5)
 		G.water.flood(p, r + 1.0)
 		G.flora.ground_changed(p, r)
+		if G.folk:
+			G.folk.graves.ground_changed(p, r)
 	return d
 
 

@@ -460,6 +460,7 @@ func _week(k: int) -> void:
 		book.append("%.2f %s №%d %.0f лет" % [G.sky.time, why, int(r.i), Kin.age(r) if r.has("b") else -1.0])
 	G.folk.defend.lost.clear()
 	G.folk.defend.raids = 0
+	var had := [_souls(v), Graves.count(v)]
 	Engine.time_scale = 10.0
 	var day := 0
 	while G.sky.time - from < 7.5:
@@ -477,6 +478,7 @@ func _week(k: int) -> void:
 	Engine.time_scale = 1.0
 	Kin.spy = Callable()
 	print("    по причинам: ", sums)
+	_ledger(v, had, sums)
 	T.ok(int(v.pop) >= pop - 1, "деревня не тает: было %d, стало %d, %s" % [pop, int(v.pop), sums])
 	var n := G.folk.defend.lost.size()
 	T.ok(n <= 2, "за неделю от зверей погибло: %d, тревог %d, жителей было %d, стало %d" % [n, G.folk.defend.raids, pop, int(v.pop)])
@@ -616,3 +618,20 @@ func _timber() -> void:
 			G.flora.fell(it, dir, false)
 		await T.sec(9.0)
 		T.ok(s.mates.size() == 3 and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).hp > 50.0), "%s: никого не придавило, %s" % ["валят свои" if folk else "валит игрок", _all()])
+
+
+func _souls(v: Dictionary) -> int:
+	return int(v.pop) + (v.get("kids", []) as Array).size()
+
+
+## Сверка с кладбищем: было + родились + пришли - ушли - могилы = стало. had - [жителей с детьми, похороненных] в начале.
+func _ledger(v: Dictionary, had: Array, sums: Dictionary) -> void:
+	var n := func(what: String) -> int:
+		var out := 0
+		for k: String in sums:
+			out += int(sums[k]) if k.begins_with(what) else 0
+		return out
+	var dead := Graves.count(v) - int(had[1])
+	var due: int = int(had[0]) + n.call("родился") + n.call("пришёл") - n.call("выбыл") - n.call("убавили") - dead
+	T.ok(dead == n.call("умер") and due == _souls(v), "сходится с кладбищем: было %d, родились %d, пришли %d, ушли %d, могил %d, стало %d" % [had[0], n.call("родился"), n.call("пришёл"), n.call("выбыл") + n.call("убавили"), dead, _souls(v)])
+	print("    на крестах: ", (Graves.book(v).list as Array).filter(func(e: Dictionary) -> bool: return not e.get("old", false)).map(func(e: Dictionary) -> String: return Graves.text(e).replace("\n", ", ")))

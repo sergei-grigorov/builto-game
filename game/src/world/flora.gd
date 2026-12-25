@@ -881,6 +881,7 @@ func _floors(k: Vector2i) -> Array:
 			out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
 	if G.folk:
 		out.append_array(G.folk.quarter.floors(c, CELL * 0.75 + 3.0))
+		out.append_array(G.folk.graves.floors(c, CELL * 0.75 + 3.0))
 		out.append_array(_homes(c))
 	return out
 
@@ -1008,6 +1009,8 @@ func _ask_far(k: Vector2i) -> void:
 	var w := G.world
 	var g := gone.duplicate()
 	var glades: Array = G.folk.quarter.glades(Vector3((k.x + 0.5) * FAR, 0, (k.y + 0.5) * FAR), FAR * 0.75) if G.folk else []
+	if G.folk:
+		glades.append_array(G.folk.graves.glades(Vector3((k.x + 0.5) * FAR, 0, (k.y + 0.5) * FAR), FAR * 0.75))
 	var more := []  # посаженное руками
 	for id: String in planted:
 		var q: Dictionary = planted[id]

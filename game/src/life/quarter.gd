@@ -784,6 +784,8 @@ func _survey(v: Dictionary) -> void:
 		used.append([v.church[0], v.church[2], 11.0])
 	if v.has("fort"):
 		used.append([v.fort[0], v.fort[2], 14.0])
+	if (v.get("graves", {}) as Dictionary).has("p"):
+		used.append([v.graves.p[0], v.graves.p[1], Graves.ROOM + 5.0])
 	if v.has("prison"):
 		used.append([v.prison[0][0], v.prison[0][2], 7.5])
 	var y: Array = v.get("yard", [])

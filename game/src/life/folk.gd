@@ -32,6 +32,7 @@ var exodus := Exodus.new()
 var gossip := Gossip.new()
 var grudge := Grudge.new()
 var defend := Defend.new()
+var graves := Graves.new()
 var lading := Lading.new()
 var refit := Refit.new()  # снарядить судно с берега и разгрузить до корпуса
 var shops := Shops.new()
@@ -341,6 +342,7 @@ func _process(dt: float) -> void:
 	gossip.tick(dt)
 	grudge.tick(dt)
 	defend.tick(dt)
+	graves.tick(dt)
 	lading.tick(dt)
 	refit.tick(dt)
 	shops.tick(dt)
@@ -1108,7 +1110,7 @@ func _find_place(v: Dictionary, half: float, big: bool) -> Vector3:
 					busy = true
 			for o: Array in v.get("lots", []):
 				busy = busy or Vector2(o[0], o[2]).distance_to(G.flat(p)) < (9.6 if big else 8.0)
-			if busy or G.world.water_level(p.x, p.z) > -900.0:
+			if busy or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half):
 				continue
 			var s := _slope(p, half)
 			if s.y - s.x > 2.4:

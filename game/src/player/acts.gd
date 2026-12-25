@@ -434,6 +434,8 @@ func _scan() -> void:
 			label = (c as SitePile).label()
 			if c is Stash.Pile:
 				(c as Stash.Pile).options(self)
+		elif c is Graves.Rows:
+			(c as Graves.Rows).hail(self)
 		elif c is Shops.Good:
 			(c as Shops.Good).hail(self)
 		elif c is Bespoke.Stand:
@@ -1474,6 +1476,7 @@ func _o_ground(at: Vector3, n: Vector3) -> void:
 	var k := hand_kind()
 	var m := G.world.material(at - n * 0.18)
 	label = MAT_NAME[clampi(m, 0, 22)]
+	G.folk.graves.options(self, at)
 	var crop := G.flora.crop_near(at, 0.55)
 	if crop != "":
 		_o_crop(crop, at)
