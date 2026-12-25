@@ -133,6 +133,6 @@ func _logs() -> Array[LooseItem]:
 func _near(at: Vector3) -> int:
 	var n := 0
 	for c: Node in G.loose.get_children():
-		if c is LooseItem and not c.is_queued_for_deletion() and G.flat(c.global_position - at).length() < 7.5 and Crew.WORTH.has(c.st.id):
+		if c is LooseItem and not c.is_queued_for_deletion() and G.flat(c.global_position - at).length() < 7.5 and Gifts.WORTH.has(c.st.id):
 			n += 1
 	return n

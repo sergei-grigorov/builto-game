@@ -214,6 +214,7 @@ static func step(v: Dictionary, most := 100000) -> void:
 		_lay(v, most)
 		return
 	if not (v.queue as Array).is_empty():
+		Gifts.spend(v, v.queue)
 		v.laying = "step"  # бросили недостроенным, когда игрок ушёл
 		_lay(v, most)
 		return
@@ -229,6 +230,7 @@ static func step(v: Dictionary, most := 100000) -> void:
 		if not Fate.mend(v, true) or F._lost(v) >= 0:
 			F._start_next(v)
 		if (v.done as Array).size() > was:
+			Gifts.spend(v, v.queue)
 			v.laying = "step"
 			_lay(v, most)
 		else:

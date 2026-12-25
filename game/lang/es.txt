@@ -2922,3 +2922,6 @@ Se pone en la calle.
 Un cesto de brasas. Quema carbón vegetal.
 Lleva una vela dentro.
 Con ella se cuelgan más bajo lámparas y faroles.
+%s: empiezan una casa nueva con tu material
+%s: ¡gracias! %s se usará en la obra
+Los aldeanos llevarán esto a la obra

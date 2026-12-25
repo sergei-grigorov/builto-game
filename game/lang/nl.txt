@@ -2922,3 +2922,6 @@ Staat op straat.
 Een mand met gloeiende kolen. Brandt op houtskool.
 Met een kaars erin.
 Hiermee hang je luchters en lantaarns lager.
+%s: van jouw materiaal beginnen ze aan een nieuw huis
+%s: bedankt! %s wordt goed gebruikt
+De dorpelingen brengen dit naar de bouwplaats

@@ -2922,3 +2922,6 @@ Staví se na ulici.
 Koš se žhavým uhlím. Topí se dřevěným uhlím.
 Uvnitř je svíčka.
 Na ní visí lustry a lucerny níž.
+%s: z tvého materiálu zakládají nový dům
+%s: díky! %s přijde vhod
+Vesničané to odnesou na stavbu

@@ -231,8 +231,9 @@ class Yarding extends RefCounted:
 		return at
 
 	func gift(st: Dictionary) -> void:
-		cut.logs = float(cut.logs) + int(st.get("n", 1))
-		G.folk.thanks(v, 0.8)
+		var n := Gifts.pieces(st)
+		cut.logs = float(cut.logs) + n
+		G.folk.thanks(v, n * float(Gifts.WORTH.get(st.id, 0.0)) * Gifts.FAME * clampf(1.0 - int(v.rep) / 140.0, 0.3, 1.3))
 
 
 ## Лесоруб: валит, носит, вечером у костра, ночью в шалаше, потом на плоту домой.
@@ -337,7 +338,7 @@ class Woodsman extends Brain:
 		it.busy = true
 		var heap := host.pile_at(cut)
 		q._steps = [{"go": it.p + ((at - it.p) * Vector3(1, 0, 1)).normalized() * 0.9, "r": 1.4, "do": "chop", "t": 40.0, "face": it.p, "carry": "", "undo": func() -> void: it.erase("busy"), "each": func() -> bool:
-				return G.flora.gone.has(it.id) or not G.flora._near.has(Flora.cell(it.p)) or G.flora.chop(it, q.global_position, 2.3) <= 0.0, "fn": Callable()},
+				return G.flora.gone.has(it.id) or not G.flora._near.has(Flora.cell(it.p)) or G.flora.chop(it, q.global_position, 2.3, true) <= 0.0, "fn": Callable()},
 			{"go": it.p, "r": 3.0, "do": "lift", "t": 6.0, "face": it.p, "carry": "", "fn": func() -> void:
 				# Уносит то, что упало с этого дерева.
 				for b: Node in G.loose.get_children():

@@ -600,13 +600,33 @@ func _carry(kind: String) -> void:
 	if kind in Beach.CARRY:
 		Beach.bear(self, kind)
 		return
-	var long := kind in ["log", "bamboo"]
 	if kind == "carcass":
 		_load.mesh = G.mesh("meat")
 		_load.transform = Transform3D(Basis.from_scale(Vector3.ONE * 2.2), Vector3(0.05, 1.42, 0.12))
 		return
-	_load.mesh = G.mesh({"log": "p_log1", "bamboo": "p_bamboo", "block": "p_block", "adobe": "p_adobe"}[kind])
-	_load.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(2.7, 0.24, 0.24) if kind == "log" else Vector3(2.7, 0.16, 0.16)), Vector3(0.27, 1.50, 0.0)) if long else Transform3D(Basis.from_scale(Vector3(0.44, 0.27, 0.28)), Vector3(0, 1.0, -0.42))
+	# Несёт ровно то, что взял: длинное на плече, остальное перед собой.
+	var s := SitePile.size_of(kind)
+	var as_ := SitePile.look(kind)
+	_load.mesh = as_[0]
+	if s.x > 1.2:
+		var k := Vector3(minf(1.0, 2.9 / s.x), 0.85, 0.85)
+		_load.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(k) * (as_[1] as Transform3D).basis, Vector3(0.27, 1.50, 0.0))
+	else:
+		var k := minf(1.0, 0.62 / maxf(s.x, s.z))
+		_load.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.0, -0.26 - s.z * k * 0.5)) * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO) * (as_[1] as Transform3D)
+
+
+## Поручение артели: бросить своё и взяться.
+func assign(steps: Array) -> void:
+	_drop_steps()
+	_get_up()
+	_steps = steps
+	_left = 0.0
+
+
+## Помахать рукой.
+func wave() -> void:
+	_wave = 1.6
 
 
 func _plan() -> void:

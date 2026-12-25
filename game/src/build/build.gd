@@ -1010,7 +1010,7 @@ func knock(id: int, push := Vector3.ZERO) -> void:
 		Fx.burst(p.xf.origin, Color("bfe0e4") if p.item == "window" else Color("b98a58"), 14, 2.0)
 		return
 	if G.player.global_position.distance_to(p.xf.origin) > 60.0:
-		G.loose._far.append({"st": stack_of(p), "xf": p.xf})
+		G.loose._far.append({"st": stack_of(p), "xf": p.xf, "own": p.folk > 0})
 		return
 	if masonry(p):
 		# Упала целая стена: рассыпается на камни, а не летит плитой.
@@ -1023,6 +1023,8 @@ func knock(id: int, push := Vector3.ZERO) -> void:
 		return
 	var b := G.loose.spawn(stack_of(p), p.xf, push + Vector3(G.rng.randf_range(-0.3, 0.3), 0, G.rng.randf_range(-0.3, 0.3)))
 	b.angular_velocity = Vector3(G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1))
+	if p.folk > 0:
+		b.set_meta("own", true)
 
 
 ## Из чего сложена кладка: этим она и рассыпается.
@@ -1046,6 +1048,8 @@ func _rubble(p: Piece, box: AABB, push: Vector3) -> int:
 		var o := p.xf * (box.position + box.size * Vector3(G.rng.randf_range(0.15, 0.85), G.rng.randf_range(0.15, 0.85), G.rng.randf_range(0.15, 0.85)))
 		var b := G.loose.spawn({"id": MASON[p.item], "n": 1}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), o), push * G.rng.randf_range(0.5, 1.2) + Vector3(G.rng.randf_range(-0.8, 0.8), G.rng.randf_range(0.0, 1.2), G.rng.randf_range(-0.8, 0.8)))
 		b.angular_velocity = Vector3(G.rng.randf_range(-5, 5), G.rng.randf_range(-5, 5), G.rng.randf_range(-5, 5))
+		if p.folk > 0:
+			b.set_meta("own", true)
 	return n
 
 

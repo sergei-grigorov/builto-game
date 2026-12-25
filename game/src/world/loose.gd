@@ -1,6 +1,7 @@
 class_name Loose
 extends Node3D
 ## Вещи, которые лежат и падают: от ягоды до бревна. Дальние хранятся записями без тел.
+## Метка own - вещь деревенская: обломок её дома или то, что житель сам нёс и выронил. За такое доброго имени не дают.
 
 const LIMIT := 160
 const FAR := 52.0
@@ -59,7 +60,7 @@ func spawn(st: Dictionary, xf: Transform3D, vel: Vector3) -> LooseItem:
 
 ## Тело убрать, запись оставить: вернётся, когда игрок подойдёт.
 func _put_away(b: LooseItem) -> void:
-	_far.append({"st": b.st, "xf": b.global_transform, "still": b.freeze})
+	_far.append({"st": b.st, "xf": b.global_transform, "still": b.freeze, "own": b.has_meta("own")})
 	b.set_meta("far", true)
 	b.queue_free()
 
@@ -104,6 +105,8 @@ func _process(dt: float) -> void:
 			_far.remove_at(i)
 			var b := spawn(q.st, q.xf, Vector3.ZERO)
 			b.freeze = q.get("still", false)
+			if q.get("own", false):
+				b.set_meta("own", true)
 			if b.freeze:
 				b._settle.call_deferred()
 			n += 1
@@ -126,13 +129,13 @@ func save() -> Array:
 	for c: Node in get_children():
 		var b := c as LooseItem
 		if b and not b.is_queued_for_deletion():
-			out.append([b.st, G.xf_arr(b.global_transform), b.freeze])
+			out.append([b.st, G.xf_arr(b.global_transform), b.freeze, b.has_meta("own")])
 	for q in _far:
-		out.append([q.st, G.xf_arr(q.xf), q.get("still", false)])
+		out.append([q.st, G.xf_arr(q.xf), q.get("still", false), q.get("own", false)])
 	return out
 
 
 func restore(a: Array) -> void:
 	for q: Array in a:
 		if Items.has(q[0].id):
-			_far.append({"st": q[0], "xf": G.arr_xf(q[1]), "still": q.size() > 2 and q[2]})
+			_far.append({"st": q[0], "xf": G.arr_xf(q[1]), "still": q.size() > 2 and q[2], "own": q.size() > 3 and q[3]})

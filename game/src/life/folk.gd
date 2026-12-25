@@ -487,8 +487,7 @@ func _grow(v: Dictionary) -> void:
 		_start_next(v)
 		if v.get("crew") and not (v.queue as Array).is_empty():
 			(v.crew as Crew).begin(v.done[-1])
-		if not (v.queue as Array).is_empty() and _live.has(v.id):
-			G.say(Lang.t("%s: начали строить %s") % [v.name, {"house": Lang.t("дом"), "rich": Lang.t("новый дом"), "field": Lang.t("огород"), "well": Lang.t("колодец"), "pen": Lang.t("загон"), "smith": Lang.t("кузницу"), "craft": Lang.t("мастерскую"), "tower": Lang.t("вышку"), "pier": Lang.t("пристань"), "boat": Lang.t("лодку"), "sailboat": Lang.t("парусник"), "dinghy": Lang.t("шлюпку"), "sloop": Lang.t("шлюп"), "cutter": Lang.t("тендер"), "ketch": Lang.t("кеч"), "brig": Lang.t("бриг"), "galleon": Lang.t("галеон"), "annex": Lang.t("пристройку к дому"), "rebuild": Lang.t("новый дом на месте старого"), "market": Lang.t("рынок"), "hall": Lang.t("ратушу"), "wall": Lang.t("ограду вокруг города"), "barrack": Lang.t("барак на две семьи"), "tall": Lang.t("дом в два этажа"), "tower3": Lang.t("дом в три этажа"), "manor": Lang.t("особняк"), "barn": Lang.t("сарай"), "cellar": Lang.t("погреб"), "stone2": Lang.t("каменный дом в два этажа"), "stone3": Lang.t("каменный дом в три этажа"), "store": Lang.t("склад"), "port": Lang.t("порт"), "wharf": Lang.t("пристань с мостками"), "belfry": Lang.t("колокольню"), "ring": Lang.t("городскую стену"), "pub": Lang.t("таверну"), "sober": Lang.t("вытрезвитель"), "block": Lang.t("помост на площади"), "jail": Lang.t("острог"), "loft": Lang.t("второй этаж над старым домом")}.get(v.done[-1], Lang.t("что-то"))])
+		_begun(v)
 	if v.stock_day != G.sky.day():
 		_restock(v)
 	var fires := 0
@@ -504,6 +503,56 @@ func _grow(v: Dictionary) -> void:
 	if G.rng.randf() < 0.05:
 		_people(v)
 		Ages.adopt(v)
+
+
+## Сказать игроку, что строят.
+func _begun(v: Dictionary) -> void:
+	if not (v.queue as Array).is_empty() and _live.has(v.id):
+		G.say(Lang.t("%s: начали строить %s") % [v.name, {"house": Lang.t("дом"), "rich": Lang.t("новый дом"), "field": Lang.t("огород"), "well": Lang.t("колодец"), "pen": Lang.t("загон"), "smith": Lang.t("кузницу"), "craft": Lang.t("мастерскую"), "tower": Lang.t("вышку"), "pier": Lang.t("пристань"), "boat": Lang.t("лодку"), "sailboat": Lang.t("парусник"), "dinghy": Lang.t("шлюпку"), "sloop": Lang.t("шлюп"), "cutter": Lang.t("тендер"), "ketch": Lang.t("кеч"), "brig": Lang.t("бриг"), "galleon": Lang.t("галеон"), "annex": Lang.t("пристройку к дому"), "rebuild": Lang.t("новый дом на месте старого"), "market": Lang.t("рынок"), "hall": Lang.t("ратушу"), "wall": Lang.t("ограду вокруг города"), "barrack": Lang.t("барак на две семьи"), "tall": Lang.t("дом в два этажа"), "tower3": Lang.t("дом в три этажа"), "manor": Lang.t("особняк"), "barn": Lang.t("сарай"), "cellar": Lang.t("погреб"), "stone2": Lang.t("каменный дом в два этажа"), "stone3": Lang.t("каменный дом в три этажа"), "store": Lang.t("склад"), "port": Lang.t("порт"), "wharf": Lang.t("пристань с мостками"), "belfry": Lang.t("колокольню"), "ring": Lang.t("городскую стену"), "pub": Lang.t("таверну"), "sober": Lang.t("вытрезвитель"), "block": Lang.t("помост на площади"), "jail": Lang.t("острог"), "loft": Lang.t("второй этаж над старым домом")}.get(v.done[-1], Lang.t("что-то"))])
+
+
+## Игрок принёс материал, а стройки нет: сразу выбирают место и закладывают дом. Деревне больше некуда расти - чинят старое
+## или пристраивают к дому. Отдаёт, начали ли.
+func use_gift(v: Dictionary) -> bool:
+	var crew := v.get("crew") as Crew
+	if crew == null or not (v.queue as Array).is_empty() or v.get("stage", "") != "" or v.has("tear") or Fate.holds(v) or float(v.get("push", 0.0)) < 0.9:
+		return false
+	v.push = 0.0
+	v.lot_at = minf(float(v.get("lot_at", 0.0)), G.sky.time)
+	if not v.has("cast") and quarter.build_next(v):
+		crew.begin("lot", true)
+		G.say(Lang.t("%s: из твоего материала закладывают новый дом") % v.name, "ok")
+		return true
+	if Ruins.alive(v) < Quarter.want(v) and Ruins.renew(quarter, v):
+		return true
+	var paid := float(v.get("gift", 0.0)) > 0.0
+	if _lost(v) < 0 and not Ages.room(v):
+		if Fate.mend(v):
+			return true
+		if not paid or v.style in ["tent", "stilt"] or _old_house(v, "annex") < 0:
+			return false
+		v.gift = float(v.gift) - GIFT * 0.5
+		v.bonus = int(v.get("bonus", 0)) + 1
+		v.done.append("annex")
+		_renew(v, "annex")
+	else:
+		if _lost(v) < 0:
+			if _find_place(v, 3.4, false) == Vector3.INF:
+				return false
+			v.extra = v.get("extra", false) or paid
+		for i in 3:
+			_start_next(v)
+			if not (v.queue as Array).is_empty():
+				break
+	if (v.queue as Array).is_empty():
+		return false
+	v.work = 0.0
+	crew.begin(v.done[-1], true)
+	if v.done[-1] in ["house", "rich"]:
+		G.say(Lang.t("%s: из твоего материала закладывают новый дом") % v.name, "ok")
+	else:
+		_begun(v)
+	return true
 
 
 ## Стены дома на этом участке.

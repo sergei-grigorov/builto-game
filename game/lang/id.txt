@@ -2922,3 +2922,6 @@ Dipasang di jalan.
 Keranjang bara. Memakai arang kayu.
 Ada lilin di dalamnya.
 Untuk menggantung lampu dan lentera lebih rendah.
+%s: rumah baru mulai dibangun dari bahanmu
+%s: terima kasih! %s akan dipakai
+Warga akan membawa ini ke lokasi bangunan

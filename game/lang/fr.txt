@@ -2922,3 +2922,6 @@ Se dresse dans la rue.
 Un panier de braises. Brûle du charbon de bois.
 Une bougie à l'intérieur.
 Sert à suspendre lustres et lanternes plus bas.
+%s : une nouvelle maison commence avec tes matériaux
+%s : merci ! %s servira au chantier
+Les villageois porteront ça au chantier

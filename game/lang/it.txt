@@ -2922,3 +2922,6 @@ Si mette per strada.
 Un cesto di braci. Va a carbone di legna.
 Dentro c'è una candela.
 Serve ad appendere più in basso lampadari e lanterne.
+%s: con il tuo materiale iniziano una casa nuova
+%s: grazie! %s servirà al cantiere
+Gli abitanti lo porteranno al cantiere

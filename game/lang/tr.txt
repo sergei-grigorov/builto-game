@@ -2922,3 +2922,6 @@ Sokağa dikilir.
 Köz sepeti. Odun kömürüyle yanar.
 İçinde bir mum var.
 Avize ve fenerleri daha alçağa asmaya yarar.
+%s: senin malzemenle yeni bir ev yapmaya başlıyorlar
+%s: teşekkürler! %s işe yarayacak
+Köylüler bunu inşaata taşıyacak

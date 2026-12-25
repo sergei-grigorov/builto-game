@@ -305,11 +305,7 @@ func _close(bought: bool) -> void:
 func buy_out(v: Dictionary, pay: Array) -> void:
 	if show.is_empty():
 		return
-	var sum := 0.0
-	for e: Array in pay:
-		if G.player.bag.take(e[0], e[1]):
-			sum += float(e[2])
-	Jail.take_pay(v, sum)
+	Jail.take_pay(v, pay)
 	var c: Dictionary = show.c
 	var at := _frame(v.block) * Vector3(0, 0, -2.9)
 	_close(true)

@@ -2922,3 +2922,6 @@ Stands out in the street.
 A basket of embers. Burns charcoal.
 There is a candle inside.
 Hangs chandeliers and lanterns lower.
+%s: a new house is being started with your materials
+%s: thank you! %s will be put to use
+Villagers will carry this to the building site

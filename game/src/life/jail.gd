@@ -140,6 +140,7 @@ func bail() -> void:
 	var v: Dictionary = G.folk.villages[on.v]
 	for e: Array in _wealth():
 		var n := int(e[2])
+		Gifts.send(v, e[1], n)
 		if e[0] == "camp":
 			G.folk.squad.spend({e[1]: n})
 			continue
@@ -150,18 +151,16 @@ func bail() -> void:
 				n -= k
 				if int(st.n) <= 0:
 					(on.things as Array).erase(st)
-	take_pay(v, BAIL)
 	v.kills = 0
 	v.erase("ran")
 	_free()
 
 
-## Материал в деревенскую кучу.
-static func take_pay(v: Dictionary, sum: float) -> void:
-	if is_instance_valid(v.get("crew")):
-		(v.crew as Crew).pile = minf(Crew.ROOM, (v.crew as Crew).pile + sum * Crew.STEP)
-	else:
-		v.pile = float(v.get("pile", 0.0)) + sum * Crew.STEP
+## Плата материалом: из рюкзака в деревенские штабеля. [вещь, сколько, мерок]
+static func take_pay(v: Dictionary, pay: Array) -> void:
+	for e: Array in pay:
+		if G.player.bag.take(e[0], e[1]):
+			Gifts.send(v, e[0], e[1])
 
 
 ## Срок вышел, а выкупа нет. Самого приговора не видно: темнеет, и ты приходишь в себя дома.
@@ -643,11 +642,8 @@ func deliver() -> void:
 	for e: Array in _haul():
 		if float(on.work) + sum < need() and G.player.bag.take(e[0], e[1]):
 			sum += float(e[2])
+			Gifts.send(v, e[0], e[1])
 	on.work = float(on.work) + sum
-	if is_instance_valid(v.get("crew")):
-		(v.crew as Crew).pile = minf(Crew.ROOM, (v.crew as Crew).pile + sum * Crew.STEP)
-	else:
-		v.pile = float(v.get("pile", 0.0)) + sum * Crew.STEP
 	if float(on.work) >= need() - 0.01:
 		G.player.bag.take("axe_stone", 1)
 		_free()
@@ -1158,11 +1154,7 @@ class Keeper extends Brain:
 			if G.folk.squad.mates.size() >= Squad.MOST or list.is_empty():
 				G.say(Lang.t("Больше людей не прокормить"), "bad")
 				return
-			var sum := 0.0
-			for e: Array in pay:
-				if G.player.bag.take(e[0], e[1]):
-					sum += float(e[2])
-			Jail.take_pay(v, sum)
+			Jail.take_pay(v, pay)
 			jail.take(v, list[0], post + Vector3(1.0, 0, -1.0))
 			G.say(Lang.t("%s: забирай. Но сюда его больше не води, пусть ждёт на околице") % q.pname, "ok")))
 		return true

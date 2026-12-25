@@ -2922,3 +2922,6 @@ Steht auf der Straße.
 Ein Korb voll Glut. Brennt mit Holzkohle.
 Mit einer Kerze darin.
 Daran hängen Leuchter und Laternen tiefer.
+%s: Aus deinem Material wird ein neues Haus begonnen
+%s: Danke! %s wird gleich verbaut
+Die Dorfbewohner bringen das zur Baustelle

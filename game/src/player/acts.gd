@@ -322,7 +322,7 @@ func _scan() -> void:
 		elif c is Beach.Stack:
 			(c as Beach.Stack).hail(self)
 		elif c is SitePile:
-			label = Lang.t("Куча стройки: %s") % (c as SitePile).crew.v.name
+			label = (c as SitePile).label()
 		elif c is Vehicle:
 			_o_vehicle(c)
 		elif c.collision_layer & G.LAYER_TREE:
@@ -2256,7 +2256,7 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		return
 	var raw_use: bool = h.id in ["stick", "stone"] and not list.is_empty()
 	var loose := can_lay(def)
-	if loose and (laying or target is SitePile and (target as SitePile).takes(h.id)):
+	if loose and (laying or target is SitePile):
 		_o_lay(h, def, raw_use)
 		return
 	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free, pose, assist)
@@ -2406,7 +2406,7 @@ func _o_lay(h: Dictionary, def: Dictionary, raw_use: bool) -> void:
 		if not target is SitePile:
 			list.append(act(Lang.t("Строить"), "hammer_stone", "", 0.0, func() -> void: laying = false))
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
-	label = Items.title(h.id) + "\n" + (Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Ляжет свободно, без клиньев"))
+	label = Items.title(h.id) + "\n" + (Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Жители унесут это на стройку") if on == null and Gifts.wants(h.id, (q.xf as Transform3D).origin) else Lang.t("Ляжет свободно, без клиньев"))
 
 
 func _show_ghost(m: String, xf: Transform3D, s: Vector3, ok: bool) -> void:

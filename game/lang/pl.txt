@@ -2922,3 +2922,6 @@ Stawia się na ulicy.
 Kosz z żarem. Pali się węglem drzewnym.
 W środku świeca.
 Na nim wiesza się niżej żyrandole i latarnie.
+%s: z twojego materiału zaczynają nowy dom
+%s: dzięki! %s trafi na budowę
+Mieszkańcy zaniosą to na budowę

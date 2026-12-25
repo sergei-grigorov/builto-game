@@ -136,12 +136,10 @@ func give(q: Person, have: Array) -> void:
 	for e: Array in have:
 		if G.player.bag.take(e[0], e[1]):
 			sum += float(e[2])
+			if not food:
+				Gifts.send(v, e[0], e[1])
 	if food:
 		Larder.add(v, sum)
-	elif is_instance_valid(v.get("crew")):
-		(v.crew as Crew).pile = minf(Crew.ROOM, (v.crew as Crew).pile + sum * Crew.STEP)
-	else:
-		v.pile = float(v.get("pile", 0.0)) + sum * Crew.STEP
 	var k := clampf(sum / need, 0.15, 1.0)
 	v.rep = int(v.rep) + maxi(2, roundi(14.0 * k))
 	v.kind = minf(4.0, float(v.get("kind", 0.0)) + 0.5 * k)

@@ -2922,3 +2922,6 @@ Fica na rua.
 Um cesto de brasas. Queima carvão vegetal.
 Tem uma vela dentro.
 Serve para pendurar lustres e lanternas mais baixo.
+%s: começam uma casa nova com o teu material
+%s: obrigado! %s vai ser usado na obra
+Os aldeões vão levar isto para a obra
