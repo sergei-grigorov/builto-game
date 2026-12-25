@@ -838,6 +838,12 @@ func _dress(s: Dictionary, stage: int) -> void:
 				var o := b * Vector3((k - 1) * 0.8, 0, 0.5 - k * 0.5)
 				o.y = G.world.top(o.x, o.z) + 0.05
 				ids.append(G.build.add("stick", Transform3D(Basis(Vector3.UP, a), o), Vector3(1.3 + k * 0.2, 0.08, 0.08), data.duplicate(), true))
+	# Здесь рубили лес: вокруг лежат сучья.
+	for k in mini(int(s.get("cut", 0)) / 3, 7) if stage < 4 else 0:
+		var a := float(hash([s.id, "cut", k]) % 628) * 0.01
+		var o := at + Vector3(cos(a * 3.0), 0, sin(a * 3.0)) * (6.5 + k * 1.1)
+		o.y = G.world.top(o.x, o.z) + 0.05
+		ids.append(G.build.add("stick", Transform3D(Basis(Vector3.UP, a), o), Vector3(1.1 + k * 0.12, 0.08, 0.08), data.duplicate(), true))
 	var f: Fire = null
 	if stage < 3:
 		f = G.fires.make(at + Vector3(0, 0.02, 0), "campfire")
