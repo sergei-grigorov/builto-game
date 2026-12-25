@@ -439,6 +439,57 @@ TEST_CASE("Дёрн срезается с первого удара: под ло
     CHECK(w.material(p.x + 2.5F, w.top(p.x + 2.5F, p.z) - 0.12F, p.z) == M_TURF);
 }
 
+TEST_CASE("Копнули - дёрн снят только там, где земля ушла вниз, а не заплатами вокруг") {
+    int off = 0;
+    for (const std::uint32_t seed : {7U, 11U, 42U}) {
+        World w(seed), v(seed);
+        const Vec3 p = meadow(w);
+        for (int i = 0; i < 3; ++i)
+            v.dig({p.x, p.y - 0.35F * static_cast<float>(i), p.z}, 0.9F, 0.3F, 1.0F);
+        for (int i = -6; i <= 6; ++i)
+            for (int j = -6; j <= 6; ++j) {
+                const float x = (std::round(p.x / VOX) + static_cast<float>(i)) * VOX,
+                            z = (std::round(p.z / VOX) + static_cast<float>(j)) * VOX;
+                const float was = w.top(x, z), now = v.top(x, z);
+                if (now > was - 0.02F && w.material(x, was - 0.1F, z) == M_TURF &&
+                    v.material(x, now - 0.1F, z) != M_TURF)
+                    ++off;
+            }
+    }
+    CHECK(off <= 2); // у самой кромки одна-две точки спорные, а заплаты - это десятки
+}
+
+TEST_CASE("Устье пещеры: трава кончается у края, а не лоскутами на дне") {
+    World w(7);
+    w.set_soft(true);
+    int found = 0;
+    for (int i = -60; i < 60 && found < 3; ++i)
+        for (int j = -60; j < 60 && found < 3; ++j) {
+            const float x = static_cast<float>(i) * 4, z = static_cast<float>(j) * 4;
+            const Column c = w.gen().column(x, z);
+            if (!w.gen().mouth(x, z, c, VOX) || c.height - w.top(x, z) < 1.0F)
+                continue;
+            ++found;
+            const auto cx = static_cast<std::int32_t>(std::floor(x / CHUNK)),
+                       cz = static_cast<std::int32_t>(std::floor(z / CHUNK));
+            const std::vector<std::uint8_t> map = w.lawn(cx, cz);
+            const auto u = static_cast<std::size_t>((x / CHUNK - static_cast<float>(cx)) * LAWN),
+                       q = static_cast<std::size_t>((z / CHUNK - static_cast<float>(cz)) * LAWN);
+            CHECK(map[(q * LAWN + u) * 2] < 90);
+            const MeshData m =
+                w.build_chunk({cx, static_cast<std::int32_t>(std::floor(c.height / CHUNK)), cz});
+            for (std::size_t k = 0; k < m.pos.size() / 3; ++k) {
+                const float px = m.pos[k * 3] + static_cast<float>(cx) * CHUNK,
+                            pz = m.pos[k * 3 + 2] + static_cast<float>(cz) * CHUNK,
+                            py = m.pos[k * 3 + 1] + std::floor(c.height / CHUNK) * CHUNK;
+                const Column at = w.gen().column(px, pz);
+                if (at.rock < 0.2F && at.height > 4 && at.height - py > 0.7F)
+                    CHECK(m.uv[k * 2] < 0.3F);
+            }
+        }
+    CHECK(found == 3);
+}
+
 TEST_CASE("Валун выворотили: ямка с голым дном по его размеру, а дальше земля и трава прежние") {
     World w(7);
     const Vec3 p = meadow(w);

@@ -353,7 +353,8 @@ Column Generator::column(float x, float z) const {
         }
     }
     c.height = h;
-    // Море - то, что ниже берега материка. Река и озеро врезаны в сушу: у них материк под водой есть.
+    // Море - то, что ниже берега материка. Река и озеро врезаны в сушу: у них материк под водой
+    // есть.
     c.salt = cont < (wide ? 0.016F : 0.020F);
     const float t = c.temp - std::max(0.0F, h - 30) * 0.013F;
     if (h < -0.4F)
@@ -381,11 +382,29 @@ Column Generator::column(float x, float z) const {
     return c;
 }
 
+/// Где пещеры выходят на поверхность: 1 - выходят, 0 - глубоко внизу.
+float Generator::gate(float x, float z) const {
+    return smooth(0.18F, 0.42F, noise2(x / 75, z / 75, seed_ + 30));
+}
+
+bool Generator::mouth(float x, float z, const Column& c, float step) const {
+    return c.height >= 4 && c.rock < 0.2F && cave(x, std::floor(c.height / step) * step, z, c) <= 0;
+}
+
+bool Generator::mouths(float x, float z, float size) const {
+    // Своды начинаются у самой травы, только если ворота открыты на семь десятых; меняются они за
+    // десятки метров.
+    for (int i = 0; i < 9; ++i)
+        if (gate(x + size * 0.5F * static_cast<float>(i % 3),
+                 z + size * 0.5F * static_cast<float>(i / 3)) > 0.45F)
+            return true;
+    return false;
+}
+
 float Generator::cave(float x, float y, float z, const Column& c) const {
     const float depth = c.height - y;
     // Вход на поверхность только местами и никогда под водой.
-    const float mouth = smooth(0.18F, 0.42F, noise2(x / 75, z / 75, seed_ + 30));
-    const float roof = lerp(7.0F, -3.0F, mouth);
+    const float roof = lerp(7.0F, -3.0F, gate(x, z));
     if (depth < roof || (c.height < 4.0F && depth < 12))
         return 100;
     const float n1 = noise3(x / 34, y / 24, z / 34, seed_ + 31);

@@ -113,7 +113,11 @@ void fragment() {
 			vec3 pure = clamp(vec3(1.0) + (tint - 1.0) / max(vein, 0.40), 0.0, 2.6);
 			// Сама руда сидит кусками, а порода вокруг лишь чуть подкрашена ею.
 			tint = vein > 0.04 ? mix(vec3(1.0), pure, 0.16 * clamp(ore / max(fwidth(ore), 0.0001) + 0.5, 0.0, 1.0)) : tint;
-		} else if (sand && !rock) {
+		} else if (rock) {
+			// Рядом с жилой цвет вершин уже рудный, а жилы ещё нет: камень остаётся камнем, а не бирюзовым лоскутом до ребра сетки.
+			float grey = dot(tint, vec3(0.30, 0.45, 0.25));
+			tint = clamp(tint, vec3(grey * 0.88), vec3(grey * 1.14));
+		} else if (sand) {
 			if (melt || cap || UV2.x > 1.3) q = white;
 		} else if (!rock) {
 			// Глубже - темнее: дно ямы уходит в тень.

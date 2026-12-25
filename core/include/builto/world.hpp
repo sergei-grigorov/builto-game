@@ -162,8 +162,10 @@ private:
     /// Лежит ли здесь дёрн или снег на нетронутой земле: 0,5 - край, у скал, пляжей и круч -
     /// меньше.
     [[nodiscard]] float cover(float x, float z, const Column& c, float slope) const;
-    void look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
-              float ny) const;
+    /// level - высота нетронутой земли точно над этим местом: c - столбик рядом, до четверти метра
+    /// в стороне.
+    void look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z, float ny,
+              float level) const;
     void mesh_fine(MeshData& out, ChunkKey part) const;
     [[nodiscard]] MeshData mesh_plain(ChunkKey corner, int n) const;
     [[nodiscard]] float surface_nl(float x, float z, float from) const;

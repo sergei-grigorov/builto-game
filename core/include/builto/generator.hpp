@@ -59,7 +59,7 @@ struct Column {
     float river = 0;    // 0..1
     float table = 0;    // уровень грунтовых вод
     float lava = -1000; // уровень лавы в кратере
-    bool salt = false;  // вода здесь морская; в реках, озёрах и болотах - пресная
+    bool salt = false; // вода здесь морская; в реках, озёрах и болотах - пресная
     Biome biome = B_MEADOW;
 };
 
@@ -87,6 +87,12 @@ public:
     [[nodiscard]] float height(float x, float z) const { return column(x, z).height; }
     /// Плотность: больше нуля - земля, меньше - воздух. Примерно расстояние до поверхности в
     /// метрах.
+    /// Устье пещеры: земля здесь провалилась ниже своей высоты без лопаты. step - шаг точек породы:
+    /// провал есть, если пуста самая верхняя из них, иначе корка тоньше шага числилась бы целой, а
+    /// в сетке там дыра.
+    [[nodiscard]] bool mouth(float x, float z, const Column& c, float step) const;
+    /// Бывают ли устья на этом квадрате. Дёшево: почти везде их нет.
+    [[nodiscard]] bool mouths(float x, float z, float size) const;
     [[nodiscard]] float density(float x, float y, float z, const Column& c) const;
     [[nodiscard]] Mat material(float x, float y, float z, const Column& c) const;
     /// Насколько здесь песчаный берег, 0..1; меняется плавно, граница - на 0,5.
@@ -106,6 +112,7 @@ public:
 
 private:
     [[nodiscard]] float cave(float x, float y, float z, const Column& c) const;
+    [[nodiscard]] float gate(float x, float z) const;
     [[nodiscard]] float stream(float x, float z, int family) const;
     [[nodiscard]] float land(float x, float z, float wx, float wz) const;
     std::uint32_t seed_;

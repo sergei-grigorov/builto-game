@@ -553,13 +553,18 @@ float World::cover(float x, float z, const Column& c, float slope) const {
            std::min(1 - gen_.beach(x, z, c), std::max(1 - rocky(c), snowy(c)));
 }
 
-void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
-                 float ny) const {
+void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z, float ny,
+                 float level) const {
     const float slope = 1 - ny, inv = 1 / std::max(q.all, 1e-6F);
     // На скалах порода бугрится: поверхность гуляет вокруг расчётной высоты на метры, но это всё
     // ещё она.
     const float under = c.height - y - (soft_ && q.natural ? 3.4F * c.rock : 0.0F);
     const bool skin = soft_ && q.natural ? under < 1.1F : std::fabs(c.height - y) < 1.1F;
+    // Устье пещеры - та же яма: ниже края дёрна в нём ни травы, ни снега, а срез земли как у
+    // вырытой.
+    const float sunk = soft_ && q.natural && c.rock < 0.2F && c.height >= 4
+                           ? smooth(0.14F, 0.36F, level - y)
+                           : 0.0F;
     const float top = (q.turf + q.mud) * inv, heap = q.heap * inv;
     float sand = (q.sand + 2 * q.snow) * inv, hard = q.hard * inv, grass = 0;
     // Трава красится отдельно от почвы, иначе на границе выходят грязные пятна.
@@ -599,8 +604,8 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
     float frost = 0;
     if (soft_ && skin && c.height > -0.3F && c.biome != B_DESERT) {
         if (q.natural) {
-            frost = snowy(c);
-            grass = cover(x, z, c, slope);
+            frost = snowy(c) * (1 - sunk);
+            grass = cover(x, z, c, slope) * (1 - sunk);
             if (frost > 0)
                 sand = std::min(gen_.beach(x, z, c), 1 - grass);
             hard = std::max({hard, rocky(c), c.rock > 0.2F ? Generator::cliff(c, slope) : 0.0F});
@@ -650,7 +655,8 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
     // только у вырытого.
     float deep = (c.height - y) / 4;
     if (soft_ && q.natural)
-        deep *= smooth(1.0F, 5.0F, under); // устье пещеры темнеет плавно, а не с порога
+        deep *=
+            std::max(smooth(1.0F, 5.0F, under), sunk); // на скалах темнеет плавно, а не с порога
     else if (soft_ && skin && gen_.density(x, y, z, c) < 0.12F)
         deep = 0;
     out.col.insert(out.col.end(), {clamp01(col.r / avg->r * 0.5F), clamp01(col.g / avg->g * 0.5F),
@@ -659,7 +665,7 @@ void World::look(MeshData& out, const Mix& q, const Column& c, float x, float y,
     out.uv.insert(out.uv.end(), {grass, q.crystal * inv > 0.5F ? 2.0F : hard});
     out.uv2.insert(out.uv2.end(), {sand, frost > 0.004F ? -frost : heap}); // меньше нуля - снег
     for (const float v : {green.r / AVG_GRASS.r, green.g / AVG_GRASS.g, green.b / AVG_GRASS.b,
-                          q.natural ? 2.0F : 0.0F}) // последнее - земля нетронутая
+                          q.natural ? 2 - 2 * sunk : 0.0F}) // последнее - земля нетронутая
         out.turf.push_back(static_cast<std::uint8_t>(clamp01(v * 0.5F) * 255));
 }
 
@@ -809,7 +815,8 @@ void World::mesh_fine(MeshData& out, ChunkKey part) const {
                 side.push_back({end(x), end(y), end(z)});
                 border.push_back(x == 0 || y == 0 || z == 0 || x == C - 1 || y == C - 1 ||
                                  z == C - 1);
-                look(m, q, cols[static_cast<std::size_t>(iz * P + ix)], wx, wy, wz, v.ny);
+                look(m, q, cols[static_cast<std::size_t>(iz * P + ix)], wx, wy, wz, v.ny,
+                     cols[static_cast<std::size_t>(iz * P + ix)].height);
             }
     std::vector<bool> own;
     // Грани строятся по рёбрам сетки: своя та, у которой своё ребро.
@@ -938,8 +945,12 @@ MeshData World::mesh_plain(ChunkKey corner, int n) const {
                     static_cast<std::int32_t>(out.pos.size() / 3);
                 out.pos.insert(out.pos.end(), {ox, oy, oz});
                 out.nrm.insert(out.nrm.end(), {v.nx, v.ny, v.nz});
+                const std::size_t e = static_cast<std::size_t>(z * P + x),
+                                  e1 = e + static_cast<std::size_t>(P);
+                const float level = lerp(lerp(cols[e].height, cols[e + 1].height, v.x),
+                                         lerp(cols[e1].height, cols[e1 + 1].height, v.x), v.z);
                 look(out, q, c, fl(corner.x) * VOX + ox, fl(corner.y) * VOX + oy,
-                     fl(corner.z) * VOX + oz, v.ny);
+                     fl(corner.z) * VOX + oz, v.ny, level);
             }
     faces(
         out, vert, C, [&](int x, int y, int z) { return den[id(x, y, z)] > 0; },
@@ -1000,7 +1011,7 @@ MeshData World::build_far(float x0, float z0, float size, int res) const {
             const float x = x0 + fl(i) * step, z = z0 + fl(j) * step;
             Mix q;
             q.add(gen_.material(x, c.height - 0.2F, z, c), 1);
-            look(out, q, c, x, c.height, z, ny);
+            look(out, q, c, x, c.height, z, ny, c.height);
         }
     for (int j = 0; j < res; ++j)
         for (int i = 0; i < res; ++i) {
@@ -1084,7 +1095,9 @@ EditResult World::dig(Vec3 p, float r, float max_hard, float squash) {
                 set_point(x, y, z, now, m, out);
             }
             // Дёрн срезается с первого же удара целиком: дальше сразу видна земля.
-            if (const float s = surface_nl(fl(x) * VOX, fl(z) * VOX, was + 0.1F); s < was - 0.03F)
+            // Искать с воздуха: от самой земли высота выходит на ладонь ниже, и дёрн пропадал
+            // заплатами в двух шагах от ямы.
+            if (const float s = surface_nl(fl(x) * VOX, fl(z) * VOX, was + VOX); s < was - 0.03F)
                 for (std::int32_t y = near_point(s) - 1; y <= near_point(was) + 1; ++y)
                     if (point_m(x, y, z, &c) == M_TURF)
                         set_point(x, y, z, point_d(x, y, z, &c), M_DIRT, out);
@@ -1484,10 +1497,10 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
     bool touched = false;
     for (const auto& [k, e] : edits_)
         touched = touched || (std::abs(k.x - cx) <= 1 && std::abs(k.z - cz) <= 1);
-    if (!touched)
-        return false;
     const float x0 = fl(cx) * CHUNK + (0.5F - fl(LM)) * LSTEP,
                 z0 = fl(cz) * CHUNK + (0.5F - fl(LM)) * LSTEP;
+    if (!touched && !gen_.mouths(x0 - 1, z0 - 1, CHUNK + 4))
+        return false;
     constexpr int V = CN + 7; // столбики породы с запасом
     const std::int32_t bx = near_point(x0) - 2, bz = near_point(z0) - 2;
     std::vector<Column> cols(V * V);
@@ -1499,6 +1512,8 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
         for (int i = 0; i < V; ++i) {
             const float x = fl(bx + i) * VOX, z = fl(bz + j) * VOX;
             cols[vid(i, j)] = gen_.column(x, z);
+            if (!touched && !gen_.mouth(x, z, cols[vid(i, j)], VOX))
+                continue; // нетронутая земля проваливается только в пещеры
             const float h = cols[vid(i, j)].height, y = surface_nl(x, z, h + 4);
             const Mat top = point_m(bx + i, near_point(y - 0.15F), bz + j, &cols[vid(i, j)]);
             if (std::fabs(y - h) < 0.12F &&
