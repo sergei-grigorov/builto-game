@@ -358,7 +358,6 @@ static func bye() -> void:
 	Quarter._mesh.clear()
 	Fitted._made.clear()
 	Fitted._wait.clear()
-	Fitted._glass = null
 	LooseItem._flat = null
 	Sight._tri.clear()
 	Shaped._moulds.clear()

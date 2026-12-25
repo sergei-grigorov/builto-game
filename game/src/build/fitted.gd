@@ -42,12 +42,7 @@ func setup(p: Build.Piece) -> void:
 		mi.material_override = G.mat("solid")
 		Shade.cast(mi, true)
 	else:
-		if _glass == null:
-			_glass = StandardMaterial3D.new()
-			_glass.albedo_color = Color(0.50, 0.72, 0.79, 0.46)
-			_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			_glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mi.material_override = _glass
+		mi.material_override = G.mat("glass")
 		Shade.cast(mi, false)
 	_leaf.add_child(mi)
 	_body = StaticBody3D.new()
@@ -135,7 +130,6 @@ func _dress(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vector3, 
 
 
 static var _made: Dictionary = {}  # одинаковых окон и дверей в городе сотни: лепим каждый вид один раз
-static var _glass: StandardMaterial3D = null
 
 
 ## Готовые сетки проёма: [рама, полотно или стекло].
