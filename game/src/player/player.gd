@@ -447,6 +447,8 @@ func _move(dt: float) -> void:
 		# Плывя мимо, за ванты не цепляются: тоже только если плыть прямо на них.
 		if in_water and _held.is_empty() and grip.get("net", false) and dir.dot(-(grip.n as Vector3)) < 0.3:
 			grip = {}
+	if grip.is_empty() and not _held.is_empty() and not _held.get("net", false) and not _held.has("along") and stick.y < -0.2:
+		_let_go = maxf(_let_go, 0.35)  # сошёл с лестницы: за снасти рядом сразу не хватается
 	_held = grip
 	if not grip.is_empty():
 		climbing = true
