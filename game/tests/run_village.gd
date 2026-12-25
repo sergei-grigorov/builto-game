@@ -26,6 +26,16 @@ func run(t: Node, seed_v: int) -> void:
 	await t.shot("f_%s" % v.style)
 	t.stats()
 	t.ok(G.folk.people.size() >= 3, "жителей на месте: %d" % G.folk.people.size())
+	# Дорога лежит и в карте дёрна: иначе на земле её не видно, сплошная трава.
+	var trod := 0
+	var hid := 0
+	for i in 900:
+		var x := c.x - 15.0 + (i % 30)
+		var z := c.z - 15.0 + (i / 30)
+		if G.world.road(x, z) > 0.95:
+			trod += 1
+			hid += int(G.flora._lawn._pic.get_pixel(int(fposmod(x, 128.0) * 4.0), int(fposmod(z, 128.0) * 4.0)).r > 0.5)
+	t.ok(trod > 20 and hid * 20 < trod, "дороги видны: под травой %d из %d" % [hid, trod])
 	var ids := PackedInt32Array(G.build.parts.keys())
 	var r: Dictionary = G.build.structure.solve(ids)
 	var bad := {}
