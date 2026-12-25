@@ -265,6 +265,7 @@ func _n() -> void:
 		return
 	var v: Vehicle = await _ship("cutter", at, 5, 1, [["bread", 30], ["waterskin", 10], ["plank", 120], ["stone", 40]])
 	var p := B.plan(v)
+	var had := Hold.count(v, "plank")
 	T.ok(p.shore != Vector3.INF and float(p.kg) > float(p.last), "берег рядом: возьмут %.0f кг, с людьми войдёт %.0f" % [p.kg, p.last])
 	B.sink(true)
 	var ok: bool = await _wait(func() -> bool:
@@ -275,14 +276,25 @@ func _n() -> void:
 		return B.job.get("step", "") in ["hew", "board", "watch", ""], 900.0, 6.0)
 	T.ok(ok and B.boats.size() == 1 and B.boats[0].runs >= 1, "ходок до берега: %d" % (B.boats[0].runs if not B.boats.is_empty() else -1))
 	T.ok(crew.count("plank") + crew.count("stone") > 0, "груз на берегу: досок %d, камня %d" % [crew.count("plank"), crew.count("stone")])
-	T.ok(crew.count("plank") + Hold.count(v, "plank") == 120, "ничего не пропало")
+	var afloat: int = B.boats.reduce(func(n: int, l: Lifeboat) -> int: return n + l.freight.reduce(func(k: int, q: Array) -> int: return k + (int(q[1]) if q[0] == "plank" else 0), 0), 0)
+	var hands: int = crew.mend.chores.reduce(func(n: int, j: Dictionary) -> int: return n + int(j.get("held", {}).get("plank", 0)), 0)
+	T.ok(crew.count("plank") + Hold.count(v, "plank") + afloat + hands == had, "ничего не пропало: на берегу %d, в трюме %d, в шлюпке %d, в руках %d, было %d" % [crew.count("plank"), Hold.count(v, "plank"), afloat, hands, had])
 
 
-## Пробить так, чтобы откачать было нельзя.
-func _holed(v: Vehicle, k := 0.25) -> void:
-	for o: Dictionary in Breaker._spots(v):
-		Breaker.hole(v, o.at, 0.5)
+## Пробить так, чтобы откачать было нельзя, но минута-другая ещё есть.
+func _holed(v: Vehicle, k := 0.13) -> void:
+	for o: Dictionary in Breaker._spots(v).slice(0, 2):
+		Breaker.hole(v, o.at, 0.30)
 	v.flood(k)
+
+
+## Держим на плаву, чтобы успеть посмотреть: лишнее убирают, пока палуба не ушла под воду.
+func _keep(v: Vehicle) -> void:
+	if not is_instance_valid(v) or Breaker.spare_of(v) > v._len * v._wide * 0.55 * 0.5:
+		return
+	for r in v.bilge.rooms:
+		r.water = float(r.water) * 0.93
+	v.bilge.total(v)
 
 
 func _f() -> void:
@@ -291,14 +303,13 @@ func _f() -> void:
 	_holed(v)
 	var ok: bool = await _wait(func() -> bool: return B.on(), 60.0, 2.0)
 	T.ok(ok and B.job.k == "flee", "команда сама бросила помпы: воды %.0f%%" % (v.water / v._room * 100.0))
+	T.ok(not Breaker._awash(v), "палуба ещё над водой: запас %.1f м3, воды %.1f" % [Breaker.spare_of(v), v.water])
 	v.moored = true
 	var saw := {}
 	var step := {"far": 0.0, "was": P.global_position}
 	ok = await _wait(func() -> bool:
 		saw[B.cap] = true
-		v.water = minf(v.water, v._room * 0.72)  # держим на плаву, чтобы успеть посмотреть
-		for r in v.bilge.rooms:
-			r.water = minf(float(r.water), float(r.room) * 0.72)
+		_keep(v)
 		if B.cap == "led":
 			saw.bound = Breaker.bound() and G.folk.culprit.tied()
 			step.far = maxf(step.far, (step.was as Vector3).distance_to(P.global_position))
@@ -343,9 +354,7 @@ func _c() -> void:
 	var saw := {}
 	var ok: bool = await _wait(func() -> bool:
 		saw[B.cap] = true
-		for r in v.bilge.rooms:
-			r.water = minf(float(r.water), float(r.room) * 0.6)
-		v.bilge.total(v)
+		_keep(v)
 		if B.cap in ["ask", "fetch"] and not saw.has("broke"):
 			saw.broke = Knock.broke(Knock.leaf(v, g).data, 0)
 		return B.cap == "in", 400.0, 2.0)
@@ -363,6 +372,7 @@ func _y() -> void:
 	var rep := int(home.rep)
 	var air := crew.court.air()
 	var ok: bool = await _wait(func() -> bool:
+		_keep(v)
 		if B.cap == "ask":
 			B.answer("stay")
 		elif B.cap == "beg":
@@ -454,7 +464,7 @@ func _d() -> void:
 	T.ok(all > 60 and X.parts().all(func(p: Build.Piece) -> bool: return not p.data.has("scaf") and p.data.get("form", "") != "slipway"), "разбирать деталей %d, леса и стапель не в счёт" % all)
 	var said := X.order("slip")
 	T.ok(X.on() and X.step == "take", "приказ принят: %s" % said)
-	var high := {"n": 0}
+	var high := {"n": 0, "tall": X.parts().filter(func(p: Build.Piece) -> bool: return not Scaffold.stand(sh, p.xf.origin).is_empty()).size()}
 	Engine.time_scale = 5.0
 	var look := func() -> void:
 		for m: Dictionary in s.mates:
@@ -467,9 +477,11 @@ func _d() -> void:
 		if X.n > all * 0.3:
 			break
 	T.ok(X.n > all * 0.3, "треть снята: %d из %d" % [X.n, all])
-	T.ok(int(high.n) > 0, "работают с лесов")
+	T.ok(int(high.n) > 0 or int(high.tall) == 0, "работают с лесов: замеров наверху %d, деталей выше роста %d" % [high.n, high.tall])
 	var d: Dictionary = JSON.parse_string(JSON.stringify(X.save()))
 	X.stop()
+	d.erase("late")
+	d.got = X.got.duplicate()  # что было в руках, по «отставить» легло в штабель
 	var stay := X.parts().size()
 	await T.sec(4.0)
 	T.ok(not X.on() and s.ship() != null and X.parts().size() == stay and stay == all - X.n, "остановили: стоит недоразобранным, деталей %d" % stay)
@@ -524,6 +536,8 @@ func _w() -> void:
 			print("      %4d с: %s, снято %d из %d, вода %.2f, шлюпки %s | %s" % [i + 1, X.step, X.n, all, v.water if is_instance_valid(v) else -1.0, crew.breaker.boats.map(func(l: Lifeboat) -> String: return "%s %.0f" % [l._step, l.weight()]), crew.mates.map(func(m: Dictionary) -> String:
 				var q := crew.person(m)
 				return "-" if q == null else "%s:%s" % [(q.brain as Mate).chore.get("k", q.state), (q.brain as Mate).chore.get("do", "")])])
+			var e: Dictionary = X._next(Vector3.INF)
+			print("           мачта %s, заняты %d, дальше %s %s, шторм %s, волна %.2f, ветер %.2f, ремонт %s, снабжение %s" % [{"t": X._mast.get("t"), "men": X._mast.get("men"), "ready": X._mast.get("ready"), "need": X._mast.get("need")} if not X._mast.is_empty() else {}, X._busy.size(), e.get("f"), e.p.item if e.get("p") else "-", X._storm(), G.water.amp, G.sky.wind, crew.mend.chores.map(func(j: Dictionary) -> String: return str(j.k)), G.folk.refit.of(v) != null])
 		if not X.on():
 			break
 	Engine.time_scale = 1.0
