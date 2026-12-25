@@ -309,6 +309,12 @@ func _physics_process(dt: float) -> void:
 		dir = _bypass(dir, dt)
 		if not _way.is_empty():
 			return
+	var aside := Vector3.ZERO
+	if d < 3.4 and not off:
+		var g := _give_way(dir, sp)
+		dir = g[0]
+		sp = g[1]
+		aside = g[2]
 	sp = _wade(sp, dt)
 	if off:
 		var y := global_position.y
@@ -324,7 +330,7 @@ func _physics_process(dt: float) -> void:
 			_over(dt, 0.0, d)
 		_animate(dt, 0.0, d)
 		return
-	if sp > 0.0:
+	if sp > 0.0 and aside == Vector3.ZERO:
 		dir = _past_pens(dir)
 		var q := dir.normalized().rotated(Vector3.UP, _dodge)
 		_look_t -= dt
@@ -340,7 +346,7 @@ func _physics_process(dt: float) -> void:
 					_hand = signf(a)
 				break
 		_yaw = lerp_angle(_yaw, atan2(-q.x, -q.z), 1.0 - exp(-dt * 7.0))
-	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp
+	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp if aside == Vector3.ZERO else aside * sp
 	velocity = Vector3(lerpf(velocity.x, f.x, dt * 8.0), velocity.y - 13.0 * dt, lerpf(velocity.z, f.z, dt * 8.0))
 	if _afloat:
 		velocity.y = clampf((_wet - DRAFT * scale.y) * 5.0, -1.5, 2.2)
@@ -368,7 +374,7 @@ func _physics_process(dt: float) -> void:
 		_vain = 0.0
 		_hand = -_hand
 		_goal = global_position + dir.normalized().rotated(Vector3.UP, _hand * G.rng.randf_range(1.2, 2.2)) * G.rng.randf_range(5.0, 9.0)
-	elif sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.3:
+	elif sp > 0.0 and aside == Vector3.ZERO and was.distance_to(global_position) < sp * dt * 0.3:
 		_stuck += dt
 		if _stuck > 1.6 and brain == null and (not _steps.is_empty() or _path_v < 2):
 			_stuck = 0.0
@@ -478,6 +484,59 @@ func _crawl(dt: float, sp: float, dist: float) -> void:
 		var h := global_transform * Vector3(0.22 if _oar > PI else -0.22, top + 0.02, -1.25)
 		Fx.burst(h, Color("e4f3f4"), 4, 1.1, 0.03)
 		G.snd.any("splash", 3, h, -20.0)
+
+
+## Своим и просителям не положено лезть в лицо: идут мимо игрока, а не сквозь него, встают в двух шагах и расступаются,
+## когда он идёт на них. Отдаёт [куда идти, как быстро, шаг в сторону лицом к игроку].
+const ELBOW := 1.7
+
+var _aside := false
+
+
+func _give_way(dir: Vector3, sp: float) -> Array:
+	var p := G.player
+	if _angry > 0.0 or _scare > 0.0 or _talk > 0.0 or _on or p.vehicle != null or p.deck != null or p.rest != "" or brain != null and not brain.polite or state in ["sit", "sleep"] and sp <= 0.0:
+		_aside = false
+		return [dir, sp, Vector3.ZERO]
+	var me := (global_position - p.global_position) * Vector3(1, 0, 1)
+	var r := me.length()
+	var out := me / r if r > 0.05 else global_basis.z
+	var room := 0.95 if not _gate.is_empty() and Doorway.inside(_gate, global_position) else ELBOW
+	var u := dir.normalized()
+	if sp > 0.0 and u != Vector3.ZERO:
+		_aside = false
+		var side := signf(u.dot(Vector3.UP.cross(out)))
+		var past := Vector3.UP.cross(out) * (side if side != 0.0 else 1.0)
+		if r < room:
+			return [(past + out * 0.8) if u.dot(out) < 0.4 else dir, sp, Vector3.ZERO]
+		var on := -me.dot(u)  # сколько до самого близкого места на пути
+		if on <= 0.0:
+			return [dir, sp, Vector3.ZERO]
+		if on > dir.length() - 0.2 and (me + dir).length() < room:
+			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), 0.1)
+			return [Vector3.ZERO, 0.0, Vector3.ZERO]  # цель у самых ног игрока: ждёт в двух шагах
+		if (me + u * on).length() < room and r < room + 1.4:
+			return [past + out * clampf((room + 0.25 - r) * 1.5, -0.35, 0.8), sp, Vector3.ZERO]
+		return [dir, sp, Vector3.ZERO]
+	# Стоит: игрок подошёл вплотную - отступает, не поворачиваясь спиной; идёт на него - уходит вбок.
+	if r > room + (0.10 if _aside else -0.25):
+		_aside = false
+		return [dir, sp, Vector3.ZERO]
+	var run := G.flat(p.velocity)
+	var step := out
+	if run.length() > 0.6:
+		var way := Vector3(run.x, 0, run.y).normalized()
+		var across := Vector3.UP.cross(way)
+		step = (out * 0.5 + across * (1.0 if out.dot(across) >= 0.0 else -1.0)).normalized()
+	for a: float in [0.0, 0.9, -0.9, 1.6, -1.6]:
+		var q := step.rotated(Vector3.UP, a)
+		var c := global_position + Vector3(0, 0.6, 0)
+		var at := global_position + q * 0.8
+		if q.dot(out) > -0.3 and G.world.water_level(at.x, at.z) < G.world.surface(at.x, at.z, global_position.y + 1.0) + 0.7 and G.ray(c, c + q * 0.7, collision_mask, [get_rid()]).is_empty():
+			_aside = true
+			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), 0.12)
+			return [q, clampf(run.length() * 0.9, 1.2, 2.6), q]
+	return [dir, sp, Vector3.ZERO]
 
 
 const STEP := 0.47  # ниже этого вещь на земле перешагивают, выше - обходят

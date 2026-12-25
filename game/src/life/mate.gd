@@ -25,6 +25,10 @@ var _setup := 0.0
 var shore := false  # сошёл на берег за припасами
 
 
+func _init() -> void:
+	polite = true
+
+
 func label(q: Person) -> String:
 	if s.host:
 		return s.host.label(q, m) + (", " + Lang.t("спит") if q.state == "sleep" else "")

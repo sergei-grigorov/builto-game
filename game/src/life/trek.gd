@@ -234,6 +234,9 @@ class Walker extends Brain:
 	var i := 0
 	var _swam: Variant = null  # в какую сторону уже переправился
 
+	func _init() -> void:
+		polite = true
+
 	func label(q: Person) -> String:
 		return Lang.t("%s, %s в деревню %s") % [q.pname, Lang.t("идёт") if not trek.back else Lang.t("возвращается"), G.folk.villages[trek.from if trek.back else trek.to].name]
 

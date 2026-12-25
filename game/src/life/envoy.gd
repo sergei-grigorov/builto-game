@@ -18,6 +18,10 @@ var _t := 0.0
 var _met := false
 
 
+func _init() -> void:
+	polite = true
+
+
 ## Раз в несколько секунд: у кого из соседей беда и не пора ли просить.
 static func watch(dt: float) -> void:
 	_wait -= dt

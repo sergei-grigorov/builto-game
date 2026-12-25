@@ -789,6 +789,9 @@ class Nomad extends Brain:
 	var _t := 0.0
 	var _late := 0.0
 
+	func _init() -> void:
+		polite = true
+
 	func label(q: Person) -> String:
 		var t := Lang.t("ночует")
 		if band.nap == "":
@@ -849,6 +852,9 @@ class Nomad extends Brain:
 			return
 		if q.global_position.distance_to(G.player.global_position) < 11.0 and G.folk.squad.mates.size() < Squad.MOST:
 			band.asked = true
+			# Встают полукругом там, где он стоит, и ждут ответа.
+			var c := G.player.global_position
+			band.ring = [c.x, c.y, c.z, atan2(q.global_position.x - c.x, q.global_position.z - c.z), 24.0]
 			q._wave = 1.6
 			G.say(Lang.t("%s: добрый человек, возьми нас с собой! Руки есть, а дома больше нет") % q.pname)
 
@@ -857,6 +863,8 @@ class Nomad extends Brain:
 			band.at = G.arr(q.global_position)
 			_beg(q)
 		var at := G.vec(band.at)
+		if band.has("ring"):
+			return _plead(q, dt)
 		if band.nap != "" or band.step == "talk":
 			var c := at if i > 0 else q.global_position
 			for s: Dictionary in host.stops:
@@ -891,6 +899,27 @@ class Nomad extends Brain:
 		var lead: Person = host._men[band.id][0]
 		var v := Brain.to(q, lead.global_position + lead.global_basis.z * (1.2 + 0.8 * i) + lead.global_basis.x * (0.8 if i % 2 else -0.8))
 		return [v.normalized(), 1.35 if v.length() < 3.0 else 2.6] if v.length() > 0.5 else [Vector3.ZERO, 0.0]
+
+	## Просители: полукругом в двух шагах, лицом к игроку, задние - во втором ряду.
+	func _plead(q: Person, dt: float) -> Array:
+		var g: Array = band.ring
+		var c := Vector3(g[0], g[1], g[2])
+		if i == 0:
+			g[4] = float(g[4]) - dt
+			if float(g[4]) <= 0.0 or G.player.global_position.distance_to(c) > 7.0:
+				band.erase("ring")
+		var row := i / 5
+		var n := mini((band.men as Array).size() - row * 5, 5)
+		var k := i % 5
+		var a := float(g[3]) + (k + 1) / 2 * (1.0 if k % 2 else -1.0) * 0.50 + (0.25 if n % 2 == 0 else 0.0) + row * 0.25
+		var v := Brain.to(q, c + Vector3(sin(a), 0, cos(a)) * (2.1 + row * 1.2))
+		if v.length() > 0.45 and not q._aside:
+			q.state = "walk"
+			return [v.normalized(), 2.1 if v.length() > 2.5 else 1.4]
+		q.state = "idle"
+		var me := Brain.to(q, G.player.global_position)
+		q._yaw = lerp_angle(q._yaw, atan2(-me.x, -me.z), minf(1.0, dt * 6.0))
+		return [Vector3.ZERO, 0.0]
 
 	func _go(q: Person, to_: Vector3, how: String, sp: float) -> Array:
 		var v := Brain.to(q, to_)
