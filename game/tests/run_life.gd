@@ -16,6 +16,7 @@ func run(t: Node, seed_v: int) -> void:
 		var c := F.add(all[i], t.ground(q.x, q.z) + Vector3(0, 0.4, 0))
 		c.tame = true
 		c._yaw = P.yaw + 1.9
+		c.set_physics_process(false)  # белый медведь и волк охотятся с первого кадра: на занятой машине парад успевал загрызть игрока
 	await t.sec(1.6)
 	await t.aim(o + fwd * 9.0 + Vector3(0, 0.6, 0))
 	await t.shot("l_zoo")
@@ -23,10 +24,12 @@ func run(t: Node, seed_v: int) -> void:
 		if c.kind != "deer":
 			F.list.erase(c)
 			c.queue_free()
+	P.health = 100.0
 	var deer: Creature = null
 	for c in F.list:
 		if c.kind == "deer":
 			deer = c
+			c.set_physics_process(true)
 	# Поляна без деревьев и воды: иначе итог зависит от того, что выросло рядом.
 	var glade := _glade(o)
 	await t.stand(glade + Vector3(0, 0.3, 0))  # пока земля не встала, можно провалиться и погибнуть
@@ -176,7 +179,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(P.acts.angler.state == "wait", "поплавок на воде")
 	await t.shot("l_fish")
 	P.acts.angler._t = 0.1
-	await t.sec(0.5)
+	await t.till(func() -> bool: return t.has_act("Подсекай") >= 0, 6.0)  # клюёт недолго: ждём поклёвку, а не полсекунды
 	print("    ", t.names())
 	await t.do("Подсекай")
 	var tm := 0.0
