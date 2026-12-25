@@ -33,6 +33,8 @@ var _toss_t := 0.0
 var _toss_id := ""
 const DRIFT := 16.0  # сдвинулся дальше - это уже не нажатие
 var _faces: Dictionary = {}
+var _shown: Dictionary = {}  # место -> подпись
+var _new: Dictionary = {}  # место -> до какой миллисекунды подпись считается новой
 var _c: CanvasItem  # куда рисуем сейчас
 
 
@@ -135,10 +137,9 @@ func _pill_w(a: Dictionary) -> float:
 func _what(p: Vector2) -> String:
 	if p.distance_to(main_at()) < 78.0:
 		return "main"
-	var l := G.player.acts.list
-	if l.size() > 1 and p.distance_to(second_at()) < 66.0:
+	if not spot(1).is_empty() and p.distance_to(second_at()) < 66.0:
 		return "act1"
-	if l.size() > 2 and p.distance_to(third_at()) < 64.0:
+	if not spot(2).is_empty() and p.distance_to(third_at()) < 64.0:
 		return "act2"
 	if p.distance_to(_jump_at()) < 46.0:
 		return "jump"
@@ -155,10 +156,32 @@ func _what(p: Vector2) -> String:
 	for i in 7:
 		if _slot_rect(i).grow_individual(4, 10, 4, 20).has_point(p):
 			return "slot%d" % i
-	for i in range(3, mini(7, l.size())):
-		if _pill_rect(i - 3, _pill_w(l[i])).grow(4).has_point(p):
+	for i in range(Rank.BIG, Rank.BIG + Rank.PILLS):
+		if not spot(i).is_empty() and _pill_rect(i - Rank.BIG, _pill_w(spot(i))).grow_individual(4, 3, 4, 3).has_point(p):
 			return "act%d" % i
 	return ""
+
+
+## Действие на этом месте: 0 - главная, 1 и 2 - большие над ней, дальше плашки снизу вверх. Пусто - кнопки нет.
+func spot(i: int) -> Dictionary:
+	var a := G.player.acts
+	return a.list[a.face[i]] if i < a.face.size() and a.face[i] >= 0 and a.face[i] < a.list.size() else {}
+
+
+## Кнопка только что сменилась на такую, которую случайно нажимать жалко: палец летел к прежней.
+func _sudden(i: int) -> bool:
+	var a := spot(i)
+	return Time.get_ticks_msec() < int(_new.get(i, 0)) and (a.get("small", false) or a.get("low", false)) and not Rank.knob(a)
+
+
+## Запомнить, где подпись сменилась.
+func _watch() -> void:
+	for i in Rank.BIG + Rank.PILLS:
+		var n: String = spot(i).get("n", "")
+		if n != _shown.get(i, ""):
+			if _shown.get(i, "") != "" and n != "":
+				_new[i] = Time.get_ticks_msec() + 250
+			_shown[i] = n
 
 
 func _input(e: InputEvent) -> void:
@@ -190,10 +213,7 @@ func _touch(i: int, p: Vector2) -> void:
 		match w:
 			"main":
 				_press = 1.0
-				if G.player.acts.list.is_empty():
-					pass
-				else:
-					G.player.acts.press(0)
+				G.player.acts.tap(0)
 			"jump":
 				G.player.want_jump = true
 			"crouch":
@@ -214,7 +234,8 @@ func _touch(i: int, p: Vector2) -> void:
 				G.hud.open("pause")
 			_:
 				if w.begins_with("act"):
-					G.player.acts.press(int(w.substr(3)))
+					if not _sudden(int(w.substr(3))):
+						G.player.acts.tap(int(w.substr(3)))
 				elif w == "slot0":
 					_swap_left()
 				else:
@@ -247,7 +268,7 @@ func _lift(i: int) -> void:
 		# Короткое касание мира - то же, что главная кнопка.
 		var q: Array = _tap.get(i, [])
 		if not q.is_empty() and q[2] < 14.0 and Time.get_ticks_msec() - q[1] < 260 and G.opt.get("tap", true):
-			G.player.acts.press(0)
+			G.player.acts.tap(0)
 			G.player.acts.release()
 	if _btn.has(i):
 		var w: String = _btn[i]
@@ -300,7 +321,7 @@ func _key(e: InputEventKey) -> void:
 			G.player.want_crouch = e.pressed
 		KEY_E:
 			if e.pressed:
-				G.player.acts.press(0)
+				G.player.acts.tap(0)
 			else:
 				G.player.acts.release()
 		KEY_Q:
@@ -388,6 +409,7 @@ func _process(dt: float) -> void:
 		if v[k] < low:
 			g[1] = maxf(g[1], 0.6)
 		g[1] = maxf(0.0, g[1] - dt)
+	_watch()
 	_refresh()
 
 
@@ -441,8 +463,9 @@ func _look_of(n: String) -> Array:
 			return [p.bag.left, p.bag.slots.slice(0, 6), p.bag.sel, snappedf(minf(_sel_t, 0.6), 0.05), _got.is_empty()]
 		"main":
 			var q: Array = [snappedf(_main_scale, 0.004), _hold.keys(), p.in_water, _can_toss()]
-			for x: Dictionary in a.list.slice(0, 6):
-				q.append([x.n, x.ic])
+			for i in Rank.BIG + Rank.PILLS:
+				var x := spot(i)
+				q.append([x.get("n", ""), x.get("ic", ""), x.has("off")])
 			return q
 		"talk":
 			var q: Array = [G.hud.tips.text(), snappedf(G.hud.tips.progress(), 0.02)]
@@ -743,18 +766,18 @@ static func item(c: CanvasItem, st: Dictionary, r: Rect2) -> void:
 
 
 func _main() -> void:
-	var acts := G.player.acts
 	var a := main_at()
-	var has := not acts.list.is_empty()
-	var off: bool = has and acts.list[0].has("off")
+	var m := spot(0)
+	var has := not m.is_empty()
+	var off: bool = m.has("off")
 	var r := 60.0 * _main_scale
 	Kit.put(_c, "round_on" if has and not off else "round", a + Vector2(0, 2), r / 92.0, Color(1, 1, 1, 1.0 if has and not off else 0.62))
 	if off:
-		Kit.icon(_c, acts.list[0].ic, a + Vector2(0, -2), 74.0 * _main_scale, Color(Kit.BROWN, 0.45), 0.45)
-		_text(acts.list[0].n, a + Vector2(0, r + 26), 17, 0.5, Color(Kit.IV, 0.6))
+		Kit.icon(_c, m.ic, a + Vector2(0, -2), 74.0 * _main_scale, Color(Kit.BROWN, 0.45), 0.45)
+		_text(m.n, a + Vector2(0, r + 26), 17, 0.5, Color(Kit.IV, 0.6))
 	elif has:
-		Kit.icon(_c, acts.list[0].ic, a + Vector2(0, -2), 74.0 * _main_scale)
-		_text(acts.list[0].n, a + Vector2(0, r + 26), 17, 0.5)
+		Kit.icon(_c, m.ic, a + Vector2(0, -2), 74.0 * _main_scale)
+		_text(m.n, a + Vector2(0, r + 26), 17, 0.5)
 	else:
 		Kit.glyph(_c, "hand", a, 1.5, Color(Kit.BROWN, 0.55))
 	for q: Array in [[_jump_at(), "jump"], [_crouch_at(), "crouch"]]:
@@ -770,9 +793,11 @@ func _main() -> void:
 		Kit.put(_c, "round_on" if _hold.has("toss") else "round", s, 50.0 * k / 92.0, Color(1, 1, 1, 0.97))
 		Kit.glyph(_c, "toss", s + Vector2(0, -2), 1.45 * k, Kit.BROWN)
 		_text(Lang.t("Выбросить"), s + Vector2(0, 50 + 23), 16, 0.5)
-	for i in range(1, mini(3, acts.list.size())):
+	for i in range(1, Rank.BIG):
 		var s := second_at() if i == 1 else third_at()
-		var q := acts.list[i]
+		var q := spot(i)
+		if q.is_empty():
+			continue
 		var on := _hold.has("act%d" % i)
 		var k := 0.93 if on else 1.0
 		Kit.put(_c, "round_on" if on else "round", s, 54.0 * k / 92.0, Color(1, 1, 1, 0.97))
@@ -781,10 +806,12 @@ func _main() -> void:
 		var wide := Kit.font().get_string_size(q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		var mid := clampf(s.x, s.x - 84.0 + wide * 0.5, maxf(s.x - 84.0 + wide * 0.5, size.x - 8.0 - wide * 0.5))
 		_text(q.n, Vector2(mid, s.y + 54 + 24), 17, 0.5)
-	for i in range(3, mini(7, acts.list.size())):
-		var q := acts.list[i]
+	for i in range(Rank.BIG, Rank.BIG + Rank.PILLS):
+		var q := spot(i)
+		if q.is_empty():
+			break
 		var w := _pill_w(q)
-		var rc := _pill_rect(i - 3, w)
+		var rc := _pill_rect(i - Rank.BIG, w)
 		var on := _hold.has("act%d" % i)
 		_c.draw_style_box(Kit.wood("plate_on" if on else "plate", 0), rc)
 		Kit.icon(_c, q.ic, rc.position + Vector2(26, 20), 28.0, Kit.BROWN)

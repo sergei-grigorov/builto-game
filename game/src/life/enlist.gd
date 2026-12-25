@@ -195,7 +195,8 @@ func _ashore(dt: float) -> void:
 	for t: Dictionary in G.folk.harbor.trips:
 		if not t.get("lift", false) or not is_instance_valid(t.ship) or not G.folk.culprit.me.is_empty():
 			continue
-		var off: bool = p.deck != t.ship and p.deck == null and p.vehicle == null and not p.in_water and not p.climbing and p.is_on_floor()
+		# Пока его поднимают из воды (hoist), пол под ногами - от прошлого кадра, и берега там нет.
+		var off: bool = p.is_physics_processing() and p.deck != t.ship and p.deck == null and p.vehicle == null and not p.in_water and not p.climbing and p.is_on_floor()
 		_dry = _dry + dt if off else 0.0
 		if _dry > 5.0:
 			_dry = 0.0

@@ -164,6 +164,14 @@ func _kitchen(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		else:
 			t.ok(own.size() > 0 and close >= Kitchen.GAP, "сорока мало одного: своих костров %d, ближний в %.1f м" % [own.size(), close])
 	v.pop = kept
+	# Дальше только правило, когда огонь нужен: повара, что ещё у котла, его бы держали.
+	print("    у огня остались: ", Kitchen._at(hearth), " на вертеле ", hearth.slots.size(), " тепло ", snappedf(G.sky.temperature(hearth.global_position), 0.1))
+	for q in G.folk.people:
+		if is_instance_valid(q) and q.village == v and q.brain == null:
+			q._drop_steps()
+	hearth.set_meta("cooks", [])
+	while not hearth.slots.is_empty():
+		hearth.take(0)
 	# Вечером у общего огня сидят: его не гасят.
 	G.sky.time = floorf(G.sky.time) + 18.0 / 24.0
 	hearth.fuel = 300.0
@@ -204,10 +212,11 @@ func _ask(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	if who.is_empty():
 		return
 	var q: Person = who[0]
-	for i in 40:
-		await t.sec(0.5)
-		if (q.brain as Envoy)._met:
-			break
+	print("    идти ему ", snappedf(q.global_position.distance_to(P.global_position), 0.1), " м")
+	# Из самой деревни сюда больше ста метров: полминуты бегом, а через лес и дольше.
+	await t.till(func() -> bool: return not is_instance_valid(q) or (q.brain as Envoy)._met or P.dead, 90.0)
+	if P.dead or not is_instance_valid(q) or not (q.brain as Envoy)._met:
+		print("    игрок ", P.global_position - v.p, " жив ", not P.dead, " до огня ", G.fires.list.map(func(f: Fire) -> float: return snappedf(f.global_position.distance_to(P.global_position), 0.1)), " гонец ", q.global_position.distance_to(P.global_position) if is_instance_valid(q) else -1.0)
 	t.ok((q.brain as Envoy)._met, "дошёл и попросил: %s" % (q.brain as Envoy).label(q).get_slice("\n", 1))
 	for i in 10:
 		await t.aim(q.global_position + Vector3(0, 1.3, 0))
@@ -217,6 +226,7 @@ func _ask(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	print("    ", t.names())
 	await t.shot("la_ask")
 	var f0 := float(v.food)
+	print("    имя ", v.rep, " просит ", (q.brain as Envoy).need, " ртов ", v.pop, " вера ", G.folk.grudge.trust(v))
 	await t.do("Отдать")
 	await t.sec(0.4)
 	t.ok(int(v.rep) > 20 and float(v.food) > f0 + 3.0, "помог: репутация %d, припасов %.1f" % [int(v.rep), float(v.food)])
@@ -233,6 +243,7 @@ func _ask(t: Node, Y: RefCounted, v: Dictionary) -> void:
 ## Молва: ударил здесь - дальние узнают по срокам, соседи только от гостей.
 func _talk(t: Node, v: Dictionary) -> void:
 	var F := G.folk
+	F.trial.off = true  # здесь только молва: окрик за мелочь и суд у старосты проверяет run_trial
 	F.gossip.acts.clear()
 	v.told = {}
 	v.rep = 20

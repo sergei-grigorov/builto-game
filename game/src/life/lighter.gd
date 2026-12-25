@@ -362,7 +362,6 @@ func _aboard() -> void:
 		_stow_freight()
 	if not errand.is_empty() and int(errand.n) > 0:
 		_unload(s)
-	s.stock.ferried(land)
 	for m: Dictionary in men:
 		var q := s.person(m)
 		if q and q.brain is Mate:

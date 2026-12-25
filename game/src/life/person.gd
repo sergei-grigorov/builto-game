@@ -358,7 +358,7 @@ func _physics_process(dt: float) -> void:
 		if not _lying:
 			_lie_down()
 		var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
-		_sk.near(d < 11.0)
+		_sk.near(d, 11.0)
 		if d < 40.0 and not Creature.unseen(self):
 			_pose("chest", Vector3(sin(tm * 1.3) * 0.02, 0, 0), 0.2)
 		return
@@ -1848,7 +1848,7 @@ func _pail(on: bool) -> void:
 
 
 func _animate(dt: float, sp: float, dist: float) -> void:
-	_sk.near(dist < 11.0)
+	_sk.near(dist, 11.0)
 	if dist > 60.0 or Creature.unseen(self):
 		return
 	var w := _want_tool() if _swim < 0.3 else ""

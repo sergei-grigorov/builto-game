@@ -170,6 +170,15 @@ func _install(t: Node) -> void:
 	var F := G.folk
 	var d := _gun_deck()
 	await _crew(t, 6)
+	# Ставить есть куда и что, даже если отказы перед этим не проверяли.
+	var empty := Lading.Guns.new()
+	empty.v = v
+	empty.deck = d
+	empty.side = 1
+	if empty.spots().is_empty():
+		for q in _guns_at(d, 1.0):
+			v._free_part(q)
+		await _lay_guns(t, 2)
 	var had := Lading.Guns.guns(v).size()
 	var r := F.lading.order(F.squad, v, false, d, 1)
 	t.ok(r[0], "приказ поставить: %s" % r[1])
@@ -310,6 +319,7 @@ func _open(t: Node) -> void:
 func _any(t: Node) -> void:
 	t.ok(Lading.style({"id": "cannon"}) == "loops" and Lading.style({"id": "crate"}) == "cross" and Lading.style({"id": "stone", "n": 40}) == "net", "строп под вид груза")
 	t.ok(G.folk.lading.steps(null, v, {"id": "bread", "n": 2}, {"p": Vector3.ZERO}, {"deck": 0}).is_empty(), "лёгкое - без подъёма")
+	await _crew(t, 3)
 	var log_ := {"id": "log", "n": 6, "kg": 300.0}
 	var top := Berth.levels(v).size() - 1
 	var who: Person = null
@@ -395,6 +405,9 @@ func _receive(t: Node) -> void:
 		t.ok(false, "команда не взялась: %s" % [F.lading.asks])
 		return
 	var l: Lading.Lift = F.lading.lifts[0]
+	if l.aids.size() < 2:
+		for q: Person in men:
+			print("    чужой: ", q.state, " шаги ", q._steps, " до груза ", q.global_position.distance_to(Lading.world(v, l.from)), " на борту ", Lading.aboard(v, q.global_position), " свой ", Lading.own(v, q), " гость ", q.guest, " ребёнок ", q.kid, " злость ", q._angry, " страх ", q._scare, " в списке ", q in F.people, " мозг ", q.brain, " отрезок ", l.leg, " из ", l._shore_end(), " ", l.k, " в осях ", v.global_transform.affine_inverse() * q.global_position)
 	t.ok(l.aids.size() == 2 and l.hands.size() == 6, "стропят чужие %d, поднимают свои %d" % [l.aids.size(), l.hands.size()])
 	var r := await _watch(t, l, men)
 	t.ok(r.over == 0, "чужих на борту не было: %d" % r.over)

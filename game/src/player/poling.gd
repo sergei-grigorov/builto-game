@@ -6,17 +6,19 @@ extends Node3D
 const DEEP := 2.5  # глубже палка до дна не достаёт
 const WITH: Array[String] = ["stick", "bamboo", "plank", "plank_dark", "paddle"]
 const TOP := 1.18  # руки над палубой
+const OVER := 0.17  # сколько шеста торчит над верхней рукой
+const REST := Vector3(0.24, -0.20, -0.62)  # верхняя рука, в осях взгляда
 const PLANT := 0.34  # доля взмаха, когда конец встаёт на дно
 const DONE := 0.84  # и когда его поднимают
 
 var pushes := 0
 var _dir := Vector3.FORWARD
 var _foot := Vector3.INF  # где упёрся
-var _rail := Vector3.ZERO  # через какое место борта, в осях судна
 var _turn := -1
 var _pole: Node3D
-var _shape := Vector3.ONE  # длина шеста и сколько раз его можно вытянуть
+var _shape := Vector2.ONE  # длина шеста и во сколько раз его можно вытянуть
 var _id := ""
+var _thin := 1.0  # вблизи толщину убавляем, чтобы шест не загораживал пол-экрана
 var _box: Rect2
 var _box_of: Vehicle = null
 var _box_rev := -1
@@ -68,44 +70,46 @@ func offer(a: Acts) -> void:
 		G.say(Lang.t("Палкой можно оттолкнуться от дна"))
 
 
-## Где шест встанет на дно: {rail - через какой борт, foot - место на дне, deep - глубина там}. Пусто - воды рядом нет.
-## Борт берётся ближний, лучше справа от взгляда: там шест видно, и плот на него не наедет.
+## Где шест встанет на дно: {foot - место на дне, deep - глубина там}. Пусто - воды рядом нет.
+## Упираются наискосок впереди сбоку: там шест видно и плот на него не наедет. Далеко до борта - берут другую сторону.
 func _spot(v: Vehicle, dir: Vector3) -> Dictionary:
 	var p := G.player
 	if _box_of != v or _box_rev != v.rev:
 		_box_of = v
 		_box_rev = v.rev
 		_box = Hawser.spread(v)
+	var o := p.global_position
 	var inv := v.global_transform.affine_inverse()
-	var q := inv * p.global_position
+	var q := inv * o
 	var look := Vector3(-sin(p.yaw), 0, -cos(p.yaw))
-	var see := look.rotated(Vector3.UP, -0.6)
-	var best := Vector3.ZERO
+	var side := Vector3.ZERO
 	var far := 0.0
 	var bs := 1e9
-	for i in 4:
-		var e: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][i]
-		var s: float = [_box.end.x - q.x, q.x - _box.position.x, _box.end.y - q.z, q.z - _box.position.y][i]
-		var w := (v.global_basis * e) * Vector3(1, 0, 1)
-		var k := maxf(s, 0.0) * 0.8 - w.dot(see) * 1.2 + (1.4 if w.dot(dir) > 0.75 else 0.0)
+	for a: float in [-0.65, 0.65, -1.15, 1.15, -1.75, 1.75, -2.4, 2.4]:
+		var w := look.rotated(Vector3.UP, a)
+		var e := inv.basis * w
+		var s := 9.0
+		if absf(e.x) > 0.02:
+			s = minf(s, ((_box.end.x if e.x > 0.0 else _box.position.x) - q.x) / e.x)
+		if absf(e.z) > 0.02:
+			s = minf(s, ((_box.end.y if e.z > 0.0 else _box.position.y) - q.z) / e.z)
+		s = maxf(s, 0.0)
+		var k := s * 0.9 + absf(a) * 0.5 + (0.1 if a > 0.0 else 0.0) + (1.2 if w.dot(dir) > 0.85 else 0.0)
 		if k < bs:
 			bs = k
-			best = w.normalized()
-			far = maxf(s, 0.0)
-	var rail := p.global_position + best * (far + 0.14) + look * 0.30
-	var lv := G.world.water_level(rail.x, rail.z)
-	var o := rail + best * 0.4
-	if lv < -900.0:
-		lv = G.world.water_level(v.global_position.x, v.global_position.z)
-		if lv < -900.0:
+			side = w
+			far = s + 0.16
+	var c := o + side * (far + 0.4)
+	var l := G.world.water_level(c.x, c.z)
+	if l < -900.0:
+		l = G.world.water_level(v.global_position.x, v.global_position.z)
+		if l < -900.0:
 			return {}
-	var g := G.world.surface(o.x, o.z, lv + 1.0)
-	var hand := p.global_position.y + TOP
+	var g := G.world.surface(c.x, c.z, l + 1.0)
 	# Шест идёт от рук через борт ко дну одной прямой.
-	var k := clampf((hand - g) / maxf(hand - p.global_position.y - 0.06, 0.2), 1.0, 3.4)
-	var foot := p.global_position + (rail - p.global_position) * k
-	foot.y = G.world.surface(foot.x, foot.z, lv + 1.0)
-	return {"rail": inv * rail, "foot": foot, "deep": lv - minf(g, foot.y)}
+	var foot := o + side * far * clampf((o.y + TOP - g) / (TOP - 0.06), 1.0, 3.4)
+	foot.y = G.world.surface(foot.x, foot.z, l + 1.0)
+	return {"foot": foot, "deep": l - minf(g, foot.y)}
 
 
 ## Середина взмаха: навалился.
@@ -143,11 +147,11 @@ func _process(_dt: float) -> void:
 	var tip := _foot + (Vector3(0, 0.9, 0) - _dir * 0.35) * up
 	var g := grip()
 	var y := (g - tip).normalized()
-	var l := maxf(g.distance_to(tip) + 0.42, _shape.x)
-	var top := g + y * 0.42
+	var l := maxf(g.distance_to(tip) + OVER, _shape.x)
+	var top := g + y * OVER
 	l = minf(l, _shape.x * _shape.y)
 	var x := y.cross(p.camera.global_basis.z).normalized()
-	_pole.global_transform = Transform3D(Basis(x, y * (l / _shape.x), x.cross(y)), top - y * l * 0.5)
+	_pole.global_transform = Transform3D(Basis(x * _thin, y * (l / _shape.x), x.cross(y) * _thin), top - y * l * 0.5)
 
 
 func _plan(v: Vehicle) -> void:
@@ -157,7 +161,6 @@ func _plan(v: Vehicle) -> void:
 		_foot = Vector3.INF
 		return
 	_foot = at.foot
-	_rail = at.rail
 	var p := G.player
 	get_tree().create_timer(p.hands._dur * PLANT).timeout.connect(func() -> void:
 		if p.hands.phase("pole") >= 0.0 and _foot != Vector3.INF:
@@ -169,9 +172,9 @@ func _plan(v: Vehicle) -> void:
 func grip() -> Vector3:
 	var p := G.player
 	var ph := maxf(0.0, p.hands.phase("pole"))
-	var a := Vector3(0.20, -0.20, -0.56)
-	var b := Vector3(0.16, -0.10, -0.70)
-	var c := Vector3(0.17, -0.30, -0.44)
+	var a := REST
+	var b := Vector3(0.22, -0.11, -0.74)
+	var c := Vector3(0.21, -0.27, -0.50)
 	var q := a.lerp(b, smoothstep(0.0, PLANT, ph)).lerp(c, smoothstep(0.42, 0.78, ph)).lerp(a, smoothstep(DONE, 1.0, ph))
 	return p.camera.global_transform * q
 
@@ -179,7 +182,7 @@ func grip() -> Vector3:
 ## Шест для рук: начало - верхняя рука, y - вверх вдоль него. Всё в осях взгляда.
 func frame() -> Transform3D:
 	if _pole == null or not _pole.visible:
-		return Transform3D(Basis.IDENTITY, Vector3(0.20, -0.20, -0.56))
+		return Transform3D(Basis.IDENTITY, REST)
 	var inv := G.player.camera.global_transform.affine_inverse()
 	var y := (inv.basis * _pole.global_basis.y).normalized()
 	var x := y.cross(Vector3.BACK).normalized()
@@ -192,6 +195,7 @@ func _make(p: Player) -> void:
 		_pole.queue_free()
 	_pole = null
 	_id = p.acts.hand_id()
+	_thin = 1.0 if _id == "paddle" else 0.62
 	var st := p.bag.hand()
 	if st.is_empty():
 		return
@@ -205,10 +209,10 @@ func _make(p: Player) -> void:
 	var c := (box.position + box.size * 0.5) * m.scale
 	if s.x >= s.y and s.x >= s.z:
 		m.rotation.z = PI * 0.5
-		_shape = Vector3(s.x, 2.3, 0)
+		_shape = Vector2(s.x, 2.3)
 	elif s.z > s.y:
 		m.rotation.x = PI * 0.5
-		_shape = Vector3(s.z, 2.3, 0)
+		_shape = Vector2(s.z, 2.3)
 	else:
-		_shape = Vector3(s.y, 1.35 if _id == "paddle" else 2.3, 0)
+		_shape = Vector2(s.y, 1.35 if _id == "paddle" else 2.3)
 	m.position = -(Basis.from_euler(m.rotation) * c)

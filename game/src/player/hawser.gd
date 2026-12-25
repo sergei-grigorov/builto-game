@@ -87,6 +87,7 @@ func drop() -> void:
 		_slip_on(b, false)
 		if b is LooseItem and (b as LooseItem).towed:
 			(b as LooseItem).let_go()
+	_was_slick = false  # груз мог пропасть вместе со скользким низом: следующему это не засчитывают
 	G.player.acts.dirty = true
 
 
@@ -186,7 +187,7 @@ func offer(a: Acts) -> void:
 	if not busy():
 		return
 	var p := G.player
-	var free := Acts.act(Lang.t("Отпустить"), "@free", "take", 0.2, drop)
+	var free := Acts.act(Lang.t("Отпустить"), "@hand", "take", 0.2, drop)
 	free.next = true
 	if p.vehicle or p.mount or p.rest != "":
 		a.list.append(free)

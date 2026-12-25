@@ -577,7 +577,6 @@ func _update_rects() -> void:
 	if r != _near_rect:
 		_near_rect = r
 		_mat_mid.set_shader_parameter("hole", r)
-		G.flora.set_hole(r)
 		G.water.set_hole("near", r)
 	var p := Vector3(_center) * CHUNK
 	var cx := floori(p.x / 64.0)

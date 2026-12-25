@@ -633,9 +633,9 @@ static func in_hand(a: Acts, h: Dictionary) -> void:
 				h.erase("x")
 				p.bag.touch()))
 	if h.get("lit", false):
-		a.list.append(Acts.act(Lang.t("Погасить"), h.id, "", 0.0, func() -> void:
+		a.list.append(Rank.small(Acts.act(Lang.t("Погасить"), h.id, "", 0.0, func() -> void:
 			h.lit = false
-			p.hands.redraw()))
+			p.hands.redraw())))
 	elif x > 0.0:
 		a.list.append(Acts.act(Lang.t("Зажечь"), h.id, "strike", 0.6, func() -> void:
 			_single(h)

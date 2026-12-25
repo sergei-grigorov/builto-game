@@ -1,6 +1,7 @@
 extends RefCounted
 ## Сколько стоят люди и суда: кадр целиком, без людей, без судов, и каждая часть Folk порознь - в среднем и в худший раз.
-## Сравнивают две версии игры: один и тот же файл кладут в обе. Буквы: v - деревня, s - судно с командой.
+## Сравнивают две версии игры: один и тот же файл кладут в обе. Запускать с --fixed-fps 60: тогда на кадр всегда один шаг физики.
+## Считается время главного потока на процессоре, а не по часам: занятая другими прогонами машина его почти не портит.
 
 const PARTS: Array[String] = ["feud", "war", "trek", "exodus", "deeds", "trespass", "jail", "trial", "debts", "tavern", "gang", "culprit", "quarter", "fate", "throng", "gossip", "grudge", "lading", "refit", "shops", "lumber", "caravan", "harbor", "dockside", "beach", "freight", "parcel", "elder", "report", "squad", "crew", "fleet"]
 
@@ -59,46 +60,54 @@ func _all(name: String) -> void:
 	var a := _mid(full)
 	var b := _mid(folk)
 	var c := _mid(boats)
-	print("кадр: процесс %.2f, физика %.2f мс; люди: %.2f + %.2f; суда: %.2f + %.2f" % [a.x, a.y, a.x - b.x, a.y - b.y, a.x - c.x, a.y - c.y])
+	print("кадр: %.2f мс, из них люди %.2f, суда %.2f; разброс кадра %.2f" % [a, a - b, a - c, float(full.max()) - float(full.min())])
 	var list := []
 	for n in PARTS:
 		var o: Variant = G.folk.get(n)
 		if o == null or not o.has_method("tick"):
 			continue
-		var sum := 0
-		var worst := 0
-		for i in 300:
-			var u := Time.get_ticks_usec()
-			o.tick(0.0167)
-			u = Time.get_ticks_usec() - u
-			sum += u
-			worst = maxi(worst, u)
-			if i % 60 == 59:
-				await T.get_tree().process_frame
-		list.append([sum / 300.0, worst, n])
+		# Трижды по пять секунд, берут самый тихий раз: чужая работа только добавляет, а своё редкое дело попадает в каждый.
+		var sum := INF
+		var worst := INF
+		for k in 3:
+			var all := 0
+			var top := 0
+			for i in 300:
+				var u := Time.get_ticks_usec()
+				o.tick(0.0167)
+				u = Time.get_ticks_usec() - u
+				all += u
+				top = maxi(top, u)
+				if i % 60 == 59:
+					await T.get_tree().process_frame
+			sum = minf(sum, all / 300.0)
+			worst = minf(worst, top)
+		list.append([sum, worst, n])
 	list.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
-	print("части, мкс на кадр (худший): ", ", ".join(list.slice(0, 14).map(func(e: Array) -> String: return "%s %.0f (%d)" % [e[2], e[0], e[1]])))
+	print("части, мкс на кадр (худший), всего %.0f: " % list.reduce(func(k: float, e: Array) -> float: return k + float(e[0]), 0.0), ", ".join(list.slice(0, 14).map(func(e: Array) -> String: return "%s %.0f (%d)" % [e[2], e[0], e[1]])))
 
 
-func _mid(list: Array) -> Vector2:
-	var x := list.map(func(v: Vector2) -> float: return v.x)
-	var y := list.map(func(v: Vector2) -> float: return v.y)
+func _mid(list: Array) -> float:
+	var x := list.duplicate()
 	x.sort()
-	y.sort()
-	return Vector2((x[1] + x[2]) * 0.5, (y[1] + y[2]) * 0.5)
+	return (float(x[1]) + float(x[2])) * 0.5
 
 
-## Средний кадр, пока эти узлы стоят.
-func _frames(off: Array) -> Vector2:
+## Сколько главный поток пробыл на процессоре, мкс. Ядро обновляет это раз в несколько миллисекунд: годится на сотню кадров, не на вызов.
+static func _cpu() -> float:
+	var f := FileAccess.open("/proc/self/schedstat", FileAccess.READ)
+	return float(f.get_line().get_slice(" ", 0)) / 1000.0 if f else float(Time.get_ticks_usec())
+
+
+## Средний кадр, пока эти узлы стоят, мс.
+func _frames(off: Array) -> float:
 	for n: Node in off:
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 	await T.sec(0.4)
-	var a := 0.0
-	var b := 0.0
-	for i in 60:
+	var u := _cpu()
+	for i in 120:
 		await T.get_tree().process_frame
-		a += Performance.get_monitor(Performance.TIME_PROCESS)
-		b += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+	u = _cpu() - u
 	for n: Node in off:
 		n.process_mode = Node.PROCESS_MODE_INHERIT
-	return Vector2(a, b) / 60.0 * 1000.0
+	return u / 120.0 / 1000.0

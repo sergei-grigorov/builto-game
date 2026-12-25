@@ -825,6 +825,16 @@ func _sit(s: Squad, h: Dictionary, dt: float) -> void:
 		return
 	if h.what in ["sit", "free"] and G.sky.time >= float(h.until):
 		cv.judged(me)
+	elif h.what == "jail" and (firm and G.sky.time - float(h.since) > 4.0 or not firm and Court.gaol(G.player.global_position, Convoy.GAOL).is_empty()):
+		# До острога не дойти или ворот больше нет: не сидеть же без срока.
+		if firm:
+			h.what = "cast"
+			G.say(Lang.t("%s: до острога не дошли. Высадим у первой земли") % _boss(crew()) if not crew().is_empty() else Lang.t("До острога не дошли. Высадят у первой земли"), "bad")
+		else:
+			h.what = "sit"
+			h.days = 3
+			h.until = maxf(G.sky.time + 0.5, float(h.since) + 3.0)
+			G.say(Lang.t("До острога далеко. Отсидишь здесь, дней: %d") % 3, "bad")
 	elif h.what in ["cast", "jail"] and firm:
 		# Показалась земля или порт: ложатся в дрейф, чтобы спустить шлюпку.
 		_look_t -= dt
@@ -1234,6 +1244,8 @@ func options(a: Acts) -> bool:
 		else:
 			a.list.append(Acts.act(Lang.t("Повиниться"), "@talk", "", 0.0, func() -> void: answer("own")))
 		a.list.append(Acts.act(Lang.t("Отпираться"), "@down", "", 0.0, func() -> void: answer("deny")))
+		for q in a.list:
+			Rank.low(q)  # на суде отвечают нарочно, а не касанием экрана
 		return false
 	if me.is_empty() or me.held.step == "run" or me.held.get("loose", false):
 		Breakaway.offer(a)
@@ -1326,6 +1338,7 @@ func _loot(a: Acts) -> void:
 	for id: String in (t.load as Dictionary).keys().slice(0, 3):
 		if int(t.load[id]) > 0 and Items.has(id):
 			a.list.append(Acts.act(Lang.t("Взять тайком: %s") % Lang.low(Items.title(id)), id, "take", 0.9, func() -> void: pilfer(t, id, 3)))
+			Rank.small(a.list[-1])
 
 
 ## Связаны ли сейчас руки.

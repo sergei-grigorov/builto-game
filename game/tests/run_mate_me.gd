@@ -200,6 +200,10 @@ func doze(t: Node) -> bool:
 
 func pick(t: Node) -> int:
 	var n := 0
+	# Как сделал бы игрок: ждёт, пока все улягутся и отвернутся.
+	await wait(t, func() -> bool: return K.guarded() == null, 25.0)
+	if K.guarded():
+		print("      смотрит ", K.guarded().pname, " ", K.guarded().state, ", караульный ", warden().pname if warden() else "-")
 	while not K.me.held.get("loose", false) and n < 30:
 		K.fiddle()
 		n += 1
@@ -279,6 +283,12 @@ func _n(t: Node) -> void:
 	var b: Gang.Band = await band(t)
 	var P := G.player
 	P.bag.gain({"id": "coin", "n": 40})
+	# От костра подальше: у самого огня он уже на месте, и вести некуда.
+	for i in 24:
+		var o: Vector3 = b.at + Vector3(cos(i * 0.7), 0, sin(i * 0.7)) * 14.0
+		if Exodus.land(o.x, o.z) and G.build.structure.near(Vector3(o.x, G.world.top(o.x, o.z), o.z), 3.0).is_empty():
+			await t.stand(t.ground(o.x, o.z) + Vector3(0, 0.4, 0))
+			break
 	K.charge(b.id, "fight", "Лука")
 	await wait(t, func() -> bool: return K.talk.get("stage", "") == "ask", 40.0)
 	K.answer("silent")
@@ -454,6 +464,7 @@ func _j(t: Node) -> void:
 	var v: Dictionary = vil
 	Ages.hurry(v)
 	v.prison = [G.arr(G.folk.jail.place(v)), 0.0]
+	v.seen = true  # об остроге знают: туда и приговаривают
 	var g := Convoy.gate(v)
 	# Лагерь у самых ворот.
 	b.squad.strike_camp()
@@ -836,8 +847,10 @@ func _h(t: Node) -> void:
 	O.hire(s, 5, c)
 	await t.sec(2.0)
 	var m: Dictionary = s.mates[2]
+	G.folk.gang.list.clear()
+	G.folk.gang._next = G.sky.time + 99.0  # встречные отряды здесь ни при чём
 	var said := s.hand_over(m)
-	t.ok(said == "" and s.mates.is_empty() and G.folk.gang.list.size() == 1, "передал старшинство: %s" % said)
+	t.ok(said == "" and s.mates.is_empty() and G.folk.gang.list.size() == 1, "передал старшинство: %s, у игрока людей %d, отрядов %d" % [said, s.mates.size(), G.folk.gang.list.size()])
 	var b: Gang.Band = G.folk.gang.list[-1]
 	t.ok(b.me and not b.mock and b.lead().name == m.name and b.squad.count("bread") == 10 and K.me.is_empty(), "старший %s, игрок рядовой, без насмешек и наказания" % b.lead().name)
 	await t.sec(2.0)

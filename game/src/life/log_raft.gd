@@ -308,8 +308,8 @@ func put(p: Vector3, yaw: float, snap := false) -> void:
 	# Дно меряют там, где плот сейчас, а не там, куда его ведут: иначе на откосе он на миг уходит в песок.
 	var far := snap or global_position.distance_to(p) > 6.0
 	var at := p if far else global_position.lerp(p, 0.5)
-	var y := G.world.top(at.x, at.z) + 0.17
 	var swims := l > -900.0
+	var y := 0.0 if swims else _bed(at, yaw, G.world.top(at.x, at.z)) + 0.17  # вытащен носом на берег
 	if swims:
 		var up := l + 0.03 - minf(0.09, weight(load) / 16000.0)
 		var low := _bed(at, yaw, l) + 0.17

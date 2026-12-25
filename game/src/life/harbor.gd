@@ -866,8 +866,6 @@ func _renew(j: Dictionary, s: Vehicle, stage: int) -> void:
 	var at := s.global_transform * k.xf * turn.affine_inverse()
 	var n := Shipwright.spawn(j.name, at, stage)
 	n.folk = s.folk
-	if stage >= 3 and n.folk != "":
-		Magazine.dress(n)
 	n.moored = true
 	if j.has("to"):
 		n.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -1260,9 +1258,10 @@ class Hand extends Brain:
 				G.folk.squad.hire(q)))
 		return true
 
-	func _hire(q: Person) -> void:
-		if not is_instance_valid(ship) or ship.lost or not is_instance_valid(q):
+	func _hire(who: Variant) -> void:
+		if not is_instance_valid(ship) or ship.lost or not is_instance_valid(who):
 			return
+		var q := who as Person
 		trip.hired = true
 		trip.lift = false
 		Enlist.part()

@@ -10,7 +10,7 @@ uniform float pace = 7.2; // радиан в секунду: шаг в шаг с
 instance uniform vec4 skin : source_color = vec4(1.0);
 
 varying vec3 paint; // готовая краска: вдали хватает счёта в вершинах
-varying vec2 far; // туман и высота в мире
+varying vec2 far; // туман (а для карты теней - сила тени) и высота в мире
 
 vec3 unpack(float v) {
 	return lin(vec3(floor(v / 65536.0), floor(mod(v, 65536.0) / 256.0), mod(v, 256.0)) / 255.0);
@@ -33,10 +33,10 @@ void vertex() {
 	if (amb_light.w > 0.5) light += fires_on(w, world_n, COLOR.a);
 	light += (amb_light.rgb * 0.7 + sun_light.rgb * 0.3) * (kind == 8.0 ? vec3(0.40, 0.33, 0.27) : vec3(0.09)) * COLOR.a; // как в person
 	paint = film(lin(COLOR.rgb) * dye * light + gleam_at(world_n, normalize(CAMERA_POSITION_WORLD - w), COLOR.a, GLOSS));
-	far = vec2(fog_at(distance(w, CAMERA_POSITION_WORLD)), w.y);
+	far = vec2(for_shade(CAMERA_VISIBLE_LAYERS) ? shade_left(w.xz) : fog_at(distance(w, CAMERA_POSITION_WORLD)), w.y);
 }
 
 void fragment() {
-	if (for_shade(CAMERA_VISIBLE_LAYERS)) ALBEDO = stamp(far.y);
+	if (for_shade(CAMERA_VISIBLE_LAYERS)) ALBEDO = stamp(far.y, far.x);
 	else ALBEDO = mix(paint, fog_tint.rgb, far.x);
 }

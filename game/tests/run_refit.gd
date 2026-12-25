@@ -48,14 +48,16 @@ func _watch() -> void:
 	if not is_instance_valid(G.player) or F == null:
 		return
 	var dt := minf(0.25, G.player.get_process_delta_time())
+	var old := _was
+	_was = {}  # кто отходил от дела, того меряют заново
 	for j in F.jobs:
 		for w in j.men:
 			if not is_instance_valid(w.q) or w.gone:
 				continue
 			var p := w.q.global_position
 			var id := w.q.get_instance_id()
-			if _was.has(id) and w.seat < 0 and _was[id][1]:
-				var d := p.distance_to(_was[id][0]) - 3.0 * dt
+			if old.has(id) and w.seat < 0 and old[id][1]:
+				var d := p.distance_to(old[id][0]) - 3.0 * dt
 				if d > 1.7 and d > jump:
 					jump = d
 					print("      прыжок %.1f: %s %s" % [d, w.post, w.at])
@@ -307,6 +309,7 @@ func _g(t: Node) -> void:
 	for p: Build.Piece in v.parts.filter(func(q: Build.Piece) -> bool: return q.item == "cannon"):
 		v._free_part(p)
 	s.depot = s.bank()
+	Hold.take(v, "gunpowder", Hold.count(v, "gunpowder"))
 	s.store = {"cannon": 3, "gunpowder": 40, "stone": 5}
 	if not await _go(t, false):
 		return
@@ -317,6 +320,6 @@ func _g(t: Node) -> void:
 			break
 	var guns := Lading.Guns.guns(v).size()
 	t.ok(guns == 3, "пушки к пустым люкам: %d" % guns)
-	t.ok(Hold.count(v, "gunpowder") >= 48 and s.count("cannon") == 0, "порох в трюме: %d" % Hold.count(v, "gunpowder"))
+	t.ok(Hold.count(v, "gunpowder") >= 18 and s.count("cannon") == 0, "порох в трюме, по шесть зарядов на пушку: %d" % Hold.count(v, "gunpowder"))
 	var no := j.lacks()
 	t.ok(int(no.get("cannon", 0)) > 5 and int(no.get("stone", 0)) > 0, "не хватает: %s" % Refit.names(no))

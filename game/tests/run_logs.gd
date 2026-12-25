@@ -104,6 +104,7 @@ func _steep() -> void:
 		var s := 0.0
 		var top := 0.0
 		var past := -99.0
+		var least := 99.0
 		var side := 0.0
 		while s < 14.0 and not b.freeze:
 			await T.get_tree().physics_frame
@@ -113,7 +114,9 @@ func _steep() -> void:
 			var x := b.global_basis.x.normalized()
 			var h := x * b._size.x * 0.5
 			var two := Geometry3D.get_closest_points_between_segments(b.global_position - h, b.global_position + h, P.global_position, P.global_position + Vector3(0, 1.5, 0))
-			if (two[1] - two[0]).length() < 0.8:
+			var gap := ((two[1] - two[0]) * Vector3(1, 0, 1)).length()
+			least = minf(least, gap)
+			if gap < 0.3:
 				past = maxf(past, _down(two[0]) - _down(P.global_position))
 		side = G.flat(P.global_position).distance_to(G.flat(from))
 		var hurt := 100.0 - P.health
@@ -122,13 +125,14 @@ func _steep() -> void:
 		T.ok(top > 1.2, "%s: по склону 25 катится, до %.1f м/с" % [what, top])
 		if q[2] == 0.0:
 			T.ok(_down(b.global_position) < _down(P.global_position) + 0.1, "%s: встало у ног, не прошло насквозь: %.2f м" % [what, _down(P.global_position) - _down(b.global_position)])
-		T.ok(past < 0.05, "%s: сквозь ноги не прошло: %.2f" % [what, past])
-		T.ok(b.freeze and s < 12.0, "%s: успокоилось за %.1f с" % [what, s])
+		T.ok(past < 0.0 and least > 0.2, "%s: сквозь ноги не прошло, ближе всего ось была в %.2f м" % [what, least])
+		if q[2] == 0.0:  # задетое краем поворачивается вокруг ног и катится дальше
+			T.ok(b.freeze and s < 12.0, "%s: успокоилось за %.1f с" % [what, s])
 		T.ok(_spot(0, _down(P.global_position), 0).y - 0.15 < P.global_position.y and side < 2.5, "%s: в землю не вдавило, сдвинуло на %.1f м, вниз %.1f, ушиб %.0f, %s" % [what, side, low, hurt, P.rest])
 		if q[0] == "bamboo":
 			T.ok(hurt < 5.0 and P.rest == "", "лёгкое с ног не сбивает: %.1f" % hurt)
 		elif q[2] == 0.0:
-			T.ok(hurt > 3.0 and hurt < 40.0, "тяжёлое ушибло: %.0f" % hurt)
+			T.ok(hurt > (3.0 if b.mass > 40.0 else 0.9) and hurt < 40.0, "ушибло по весу и скорости: %.0f" % hurt)
 		# Уйти можно в любую сторону.
 		for way: float in [PI, 0.0]:
 			P.yaw = way
@@ -145,10 +149,7 @@ func _crowd() -> void:
 	await _wipe()
 	await _stand(6.0, -18.0)
 	var c := G.fauna.add("cow", _spot(-3.0, 0, 0.1))
-	c.tame = true
-	c._t = 60.0
-	c.d = c.d.duplicate()
-	c.d.w = 0.0
+	c.set_physics_process(false)  # живая после удара убежала бы
 	var v: Dictionary = G.folk.around(P.global_position, 3)[0]
 	var q := Person.new()
 	q.setup(v, 5)

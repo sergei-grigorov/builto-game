@@ -2,6 +2,7 @@ shader_type spatial;
 // Контур: та же модель, чуть раздутая и вывернутая. Толщина держится на экране и тает вдали.
 render_mode unshaded, fog_disabled, cull_front, shadows_disabled;
 #include "thing.gdshaderinc"
+#include "reach.gdshaderinc"
 
 global uniform vec4 lamp; // общий свет: насколько темны контуры
 uniform float width = 1.0;
@@ -27,7 +28,7 @@ void vertex() {
 	float z = max(-p.z, 0.05);
 	p.xyz += normalize(MODELVIEW_NORMAL_MATRIX * n) * width * z * 0.0032 * mix(1.0, 0.30, st(2.5, 28.0, z)) * (1.0 - st(reach * 0.8, reach, z));
 	POSITION = PROJECTION_MATRIX * p;
-	if (show < 0.001 || kind == 4.0 || z > reach) {
+	if (show < 0.001 || seen(MODEL_MATRIX[3].xz) < 0.5 || kind == 4.0 || z > reach) {
 		POSITION = vec4(0.0, 0.0, -2.0, 1.0);
 	}
 	// Линия в тон предмету: та же краска, только темнее и чуть лиловее.

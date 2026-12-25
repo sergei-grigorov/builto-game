@@ -12,6 +12,7 @@ const PACE := 1.15  # с какой скоростью ведут, м/с
 const GAP := 0.85  # от человека до человека в строю
 const SHORE := 210.0  # берег ближе этого - можно спускать шлюпку
 const GATE := 90.0  # острог ближе этого - ведут пешком
+const GAOL := 280.0  # а игрок идёт сам: его приговаривают к острогу, пока до ворот столько
 const GAZE := 30.0  # сколько ещё смотрят вслед шлюпке
 const FREE := 95.0  # дальше этого от лагеря или судна беглеца уже не догоняют
 
@@ -42,6 +43,7 @@ class Run:
 	var stage := Transform3D()  # где стоит суд
 	var bonds: Bonds = null
 	var skip := 0.0
+	var pail := 0.0  # сколько уже черпает это ведро
 	var home := false  # конвой возвращается к шлюпке
 	var idle := 0.0  # сколько не идёт, куда ведут (игрок)
 	var left := 1e9  # сколько ему оставалось пройти
@@ -467,7 +469,7 @@ func _guards(r: Run) -> void:
 func _depart(r: Run, sea: bool) -> void:
 	var h: Dictionary = r.m.held
 	if not sea:
-		var v := Court.gaol(c.at(r.m), GATE)
+		var v := Court.gaol(c.at(r.m), GAOL if r.m.has("me") else GATE)
 		if not v.is_empty():
 			h.to = v.id
 			_step(r, "march")
@@ -960,10 +962,10 @@ func _ship_held(r: Run, b: Mate, q: Person, dt: float) -> void:
 			_ship_run(r, b, q, dt)
 		"in":
 			if h.get("toil", false):
-				# Выводят за решётку: черпает воду и заделывает течь тут же, в трюме.
+				# Выводят за решётку: черпает воду тут же, в трюме.
 				if b._walk(q, {"at": (place.guard.at as Vector3) + Vector3(0, 0, -1.0), "yaw": 0.0}, dt * PACE / 1.7):
 					b.stride = 0.0
-					b._carpenter(q, dt)
+					_bail(r, b, q, dt)
 				return
 			b.post.at = (b.post.at as Vector3).move_toward(place.at, 1.4 * dt)
 			b.post.yaw = lerp_angle(float(b.post.yaw), float(place.yaw) + (PI if place.how == "hold" else 0.0), 1.0 - exp(-dt * 4.0))
@@ -985,6 +987,21 @@ func _ship_held(r: Run, b: Mate, q: Person, dt: float) -> void:
 					_arrived(r)
 		_:
 			q.state = "idle"
+
+
+## Арестант у воды: зачерпнул ведро, подал наверх - и так, пока в трюме не сухо.
+func _bail(r: Run, b: Mate, q: Person, dt: float) -> void:
+	if b.ship.water < Repair.DRY:
+		q.state = "idle"
+		return
+	r.pail += dt
+	q.state = "work"
+	b.task = "lift"
+	b.tool = "bucket" if r.pail < 1.3 else "bucket_water"
+	if r.pail > 2.6:
+		r.pail = 0.0
+		b.s.mend._scoop(b.ship, Repair.PAIL)
+		G.snd.any("splash", 3, q.global_position, -13.0)
 
 
 ## Светлое место на верхней палубе, куда выводят: у мачты или посередине.

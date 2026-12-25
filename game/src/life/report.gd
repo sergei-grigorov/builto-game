@@ -235,7 +235,11 @@ func march(b: Mate, q: Person) -> Array:
 		q.state = "idle"
 	var d := Brain.to(q, G.player.global_position)
 	if now.step == "go":
-		if d.length() > 2.3:
+		if d.length() < float(now.get("best", INF)) - 0.25:
+			now.best = d.length()
+			now.stuck = now.t
+		# Упёрся в забор или ствол рядом с игроком - говорит оттуда, где стоит.
+		if d.length() > 2.3 and (d.length() > 7.0 or float(now.t) - float(now.stuck) < 3.0):
 			b.bound = G.player.global_position if d.length() > 12.0 else Vector3.INF
 			q.state = "walk"
 			return [d.normalized(), 4.2 if now.fast else 1.6]

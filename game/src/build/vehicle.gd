@@ -78,7 +78,6 @@ var deck_kg := 0.0  # груз на палубе у люка, который е�
 var _hull_kg := 0.0  # вес судна без груза и сумма моментов: груз кладут часто, а обмерять корпус заново дорого
 var _hull_c := Vector3.ZERO
 var _load_dirty := false
-var adrift: Adrift = null  # незакреплённый груз в качку: ползёт, катится, бьёт
 var rev := 0  # растёт, когда меняется само судно, а не груз на нём: по нему помнят настилы, места в трюме, люк
 
 
@@ -1089,10 +1088,6 @@ func _physics_process(dt: float) -> void:
 			_sway(dt)
 		return
 	_nap = false
-	if adrift == null and Battery.rough():
-		adrift = Adrift.new(self)
-	if adrift:
-		adrift.step(dt)
 	if stowed:
 		if is_instance_valid(stowed) and not stowed.lost and not stowed.sunk:
 			global_transform = stowed.global_transform * _berth
@@ -1712,15 +1707,17 @@ func options(a: Acts) -> void:
 		return
 	if a.hand_kind() == "rod":
 		a.list.append(Acts.act(Lang.t("Забросить"), "rod", "cast", 0.7, func() -> void: a.angler.cast()))
-	a.list.append(Acts.act(Lang.t("Встать"), "@up", "", 0.0, G.player.leave_vehicle))
+	a.list.append(Rank.low(Acts.act(Lang.t("Встать"), "@up", "", 0.0, G.player.leave_vehicle)))
+	a._o_kit(G.player.bag.hand())
+	a.snack()
 	if a.hand_kind() == "paddle" and _afloat:
 		a.list.push_front(Acts.act(Lang.t("Грести"), a.hand_id(), "paddle", 0.9, func() -> void: paddle(-global_basis.z), true))
 	rig.helm_acts(a, global_transform.affine_inverse() * G.player.global_position)
-	a.list.append(Acts.act(Lang.t("На якорь") if not moored else Lang.t("Поднять якорь"), "anchor", "", 0.0, func() -> void:
+	a.list.append(Rank.low(Acts.act(Lang.t("На якорь") if not moored else Lang.t("Поднять якорь"), "anchor", "", 0.0, func() -> void:
 		moored = not moored
-		G.snd.at("metal", global_position)))
+		G.snd.at("metal", global_position))))
 	if G.folk.seas.open:
-		a.list.append(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle()))
+		a.list.append(Rank.low(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle())))
 	var s := Lang.t("%d км/ч") % int(linear_velocity.length() * 3.6)
 	if _sail > 0.0 or not rig.spars.is_empty():
 		var d := -global_basis.z

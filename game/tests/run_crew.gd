@@ -20,11 +20,9 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", v.name, " ", v.style, " людей ", G.folk.people.size(), " домов ", G.folk.homes(v), " сделано ", v.done)
 	# Дом без балок: проверяем, что расчёт нагрузок сам роняет крышу.
 	v.work = 0.0
-	v.done.append_array([]) 
-	while not (v.done as Array).size() in [8, 9]:
-		v.done.append("field")
-	v.done.resize(8)
+	G.folk.force = "house"  # какой дом на очереди, решает деревня, а здесь нужен жилой
 	G.folk._start_next(v)
+	G.folk.force = ""
 	t.ok(v.done[-1] in ["house", "rich"] and not (v.queue as Array).is_empty(), "начат дом: %s, деталей %d" % [v.done[-1], v.queue.size()])
 	var cr: Crew = v.crew
 	for i in 60:

@@ -20,7 +20,10 @@ static func spots(size: int) -> Dictionary:
 			list.append_array(_row(Vector3(0.4, 1.30, -z - 0.36), 3.2, 4))
 			return {"at": Vector3(0.80, 0.06, z + 0.85), "work": Vector3(-1.45, 0.06, -z - 1.15), "way": [Vector3(-1.5, 0.0, z - 1.0), Vector3(-1.5, 0.06, z + 0.9)], "front": Vector3(0.80, 0, z - 1.35), "door": Vector3(-1.5, 0, z - 1.2), "shelf": list}
 	var d := BIG.y * 0.5
-	var out := _row(Vector3(0.5, 1.14, 0.62), 4.4, 6)
+	# Сперва лотки на улице, под навесами у окон: товар видно издали, и купить его можно не заходя.
+	var out := _row(Vector3(-2.45, 0.74, -d - 0.47), 2.0, 3)
+	out.append_array(_row(Vector3(2.55, 0.74, -d - 0.47), 2.0, 3))
+	out.append_array(_row(Vector3(0.5, 1.14, 0.62), 4.4, 6))
 	out.append_array(_row(Vector3(0.0, 1.45, d - 0.48), 5.6, 6))
 	out.append_array(_row(Vector3(-2.7, 0.86, -1.5), 1.1, 2))
 	out.append_array(_row(Vector3(2.8, 0.86, -1.5), 1.1, 2))
@@ -47,6 +50,24 @@ static func _p(item: String, at: Vector3, size: Vector3, yaw := 0.0, data := {})
 
 static func _post(at: Vector3, h: float, w := 0.12) -> Array:
 	return ["beam", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), at + Vector3(0, h * 0.5 - 0.25, 0)), Vector3(h + 0.5, w, w), {}]
+
+
+## Большая вывеска над дверью, плашмя к стене: лицо смотрит в -z. Посередине - чем торгуют, по бокам - что ещё найдёшь.
+static func fascia_mesh(kind: String) -> String:
+	var name := "p_fascia_" + kind
+	if G.has_mesh(name):
+		return name
+	var s := Shaped.Soup.new()
+	Props.plate(s, Vector3.ZERO, Vector3(0.95, 0.29, 0.035), Color("8a5a34"), 12.0)
+	for e: float in [-1.0, 1.0]:
+		Props.bar(s, Vector3(-0.97, 0.29 * e, 0), Vector3(0.97, 0.29 * e, 0), 0.05, 0.034, Color("5a3720"), 12.0)
+		Props.bar(s, Vector3(0.95 * e, -0.30, 0), Vector3(0.95 * e, 0.30, 0), 0.05, 0.034, Color("5a3720"), 12.0)
+	var side: Array = {"food": ["goods", "goods"], "craft": ["arms", "arms"]}.get(kind, ["food", "craft"])
+	_art(s, side[0], Vector3(-0.62, 0.0, -0.045), -1.0)
+	_art(s, kind, Vector3(-0.02, 0.0, -0.045), -1.0)
+	_art(s, side[1], Vector3(0.58, 0.0, -0.045), -1.0)
+	G.keep_mesh(name, Shaped.to_mesh(s))
+	return name
 
 
 ## Вывеска на кронштейне. at - где кронштейн упирается в стену, наружу - в -z.
@@ -112,7 +133,24 @@ static func _cabin(kind: String, wall: String, roof: String) -> Array:
 static func _big(kind: String) -> Array:
 	var h := 2.88
 	var d := BIG.y * 0.5
-	var out := Blueprint._shell("block", "tiles", BIG.x, BIG.y, h, 1)
+	var wall := 0.17
+	var out := Blueprint._shell("block", "tiles", BIG.x, BIG.y, h, 1).filter(func(q: Array) -> bool:
+		var o := (q[1] as Transform3D).origin
+		return not (absf(o.z + d) < 0.06 and o.y < h + 0.02) and not (q[0] == "lantern_wall" and o.z < -d))
+	# Фасад свой: дверь посередине, по сторонам широкие витрины под навесом, над дверью вывеска.
+	var glass := [[-3.55, -1.35], [1.45, 3.65]]
+	out.append_array(Blueprint._move(Blueprint._wall("block", BIG.x + wall * 2.0, h, [[-0.55, 0.45, 0.0, 2.05], [glass[0][0], glass[0][1], 0.8, 2.05], [glass[1][0], glass[1][1], 0.8, 2.05]], 0.0), Transform3D(Basis.IDENTITY, Vector3(0, 0, -d))))
+	out.append(Blueprint._out(Blueprint._fit("door", -0.05, 1.02, -d, 0.98, 2.02, 0.0), -1))
+	var hue: String = {"food": "c94f3a", "craft": "4f8f8a"}.get(kind, "e0a93c")
+	for g: Array in glass:
+		var c := (float(g[0]) + float(g[1])) * 0.5
+		for e: float in [-0.55, 0.55]:
+			out.append(Blueprint._fit("window", c + e, 1.44, -d, 1.09, 1.42, 0.0))
+		out.append(_p("plank", Vector3(c, 0.70, -d - wall - 0.29), Vector3(2.2, 0.06, 0.54), 0.0, {"nail": true}))
+		for e: float in [-1.0, 1.0]:
+			out.append(_post(Vector3(c + e, 0, -d - wall - 0.48), 0.67, 0.08))
+		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.32), Vector3(c, 2.20, -d - wall - 0.50)), Vector3(2.5, 0.05, 1.1), {"paint": hue, "awn": {"food": 0, "craft": 1}.get(kind, 2), "nail": true}])
+	out.append(["plank", Transform3D(Basis.IDENTITY, Vector3(-0.05, 2.54, -d - wall - 0.05)), Vector3(1.9, 0.6, 0.08), {"shop": kind, "flat": true, "nail": true}])
 	out.append(board(kind, Vector3(-1.15, 2.72, -d - 0.17)))
 	out.append(board("arms" if kind == "craft" else "goods" if kind == "food" else "food" if kind == "goods" else kind, Vector3(2.9, 2.72, -d - 0.17)))
 	for i in 5:
