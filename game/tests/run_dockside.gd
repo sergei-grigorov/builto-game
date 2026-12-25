@@ -397,7 +397,11 @@ func _small(w: Dictionary) -> void:
 	T.ok(seen.has("work"), "ловят рыбу")
 	T.ok(seen.has("unload"), "привезли улов, еда %.1f -> %.1f" % [food, Larder.food(w)])
 	var at: Vector3 = c._idle[0][0]
-	await T.put(Dockside.bank(w, at) + Vector3(0, 0.6, 0))
+	# Настоящей она становится в восьми метрах. Стоит дальше от набережной - подплываем.
+	var by_ := Dockside.bank(w, at)
+	if G.flat(by_).distance_to(G.flat(at)) > 6.0:
+		by_ = at + (by_ - at).limit_length(6.0) * Vector3(1, 0, 1)
+	await T.put(by_ + Vector3(0, 0.6, 0))
 	for i in 60:
 		await T.sec(0.5)
 		_rush()
