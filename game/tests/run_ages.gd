@@ -85,6 +85,7 @@ func run(t: Node, seed_v: int) -> void:
 		if F._live.has(b.id):
 			break
 	t.ok(F._live.has(b.id), "вошли в деревню")
+	print("    набег ", {"идёт": not F.war.raid.is_empty(), "людей": F.war.raid.get("n", 0), "против": F.war.raid.get("m", 0)}, ", войны ", F.war.wars, ", сейчас %.2f, %s %s %d чел., %s %s %d чел., под рукой «%s», отбились %s, до проверки %.1f, отношения %d" % [G.sky.time, a.name, a.id, int(a.pop), b.name, b.id, int(b.pop), b.get("lord", ""), b.get("tired", 0), F.war._tick, F.war.value(a, b)])
 	var burnt := 0
 	for id: int in G.build.parts:
 		burnt += 1 if G.build.parts[id].data.get("char", 0.0) > 0.8 else 0

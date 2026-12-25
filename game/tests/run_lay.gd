@@ -81,7 +81,8 @@ func run(t: Node, seed_v: int) -> void:
 		await Y._look(t, at + Vector3(0, 1.0, 0), Vector3(7, 4, 7), "y_ruin")
 		var n0 := _near(at)
 		var said := false
-		for k in 30:
+		Engine.time_scale = 2.0
+		for k in 45:
 			G.sky.time = floorf(G.sky.time) + 0.4
 			G.sky.rain = 0.0
 			G.folk._ruins(v)
@@ -91,6 +92,7 @@ func run(t: Node, seed_v: int) -> void:
 				break
 			if k % 6 == 5:
 				print("    через ", (k + 1) * 10, " с лежит ", _near(at), ", люди: ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v).map(func(q: Person) -> String: return "%s %s %s %.0f м" % [q.role, q.state, str(q._steps[0].do) if not q._steps.is_empty() else "-" if q.brain == null else str(q.brain.get_script().get_global_name()), G.flat(q.global_position - at).length()]))
+		Engine.time_scale = 1.0
 		P.set_physics_process(false)
 		await Y._look(t, at + Vector3(0, 1.0, 0), Vector3(7, 4, 7), "y_ruin2")
 		t.ok(said and _near(at) < maxi(4, n0 / 6), "развалины увозят: лежало %d, осталось %d" % [n0, _near(at)])

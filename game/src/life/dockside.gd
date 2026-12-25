@@ -14,7 +14,7 @@ const HOUR := 0.0417
 const SPOIL := 12  # столько снимают с развалин за один заход
 ## Сколько воды нужно судну и где начало координат стоящего на воде судна над водой: замерено прогоном.
 const DEEP: Dictionary = {"sloop": 1.2, "cutter": 1.5, "ketch": 1.6, "brig": 2.0, "fluyt": 2.4, "galleon": 3.0, "indiaman": 3.6}
-const LINE: Dictionary = {"sloop": -0.55, "cutter": -0.78, "ketch": -0.52, "brig": -0.92, "fluyt": -0.98, "galleon": -1.38, "indiaman": -1.78}
+const LINE: Dictionary = {"sloop": -0.55, "cutter": -0.78, "ketch": -0.80, "brig": -1.34, "fluyt": -1.45, "galleon": -2.04, "indiaman": -1.86}
 const SMALL: Array[String] = ["sloop", "cutter", "ketch"]
 const KNOW: Dictionary = {"ketch": "hull2", "brig": "hull3", "fluyt": "hull3", "galleon": "hull4", "indiaman": "hull4"}
 static var KIND: Dictionary = Lang.deep({"sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "fluyt": "флейт", "galleon": "галеон", "indiaman": "ост-индский корабль"})
@@ -574,6 +574,7 @@ func _build() -> void:
 	v.set_meta("plan", q.plan)
 	still(v)
 	(q.fn as Callable).call(v)
+	Magazine.dress(v)
 
 
 ## Стоит или идёт под управлением команды: положение считаем сами, вода и волны его только качают. Так и дешевле, и ровнее.
@@ -622,7 +623,7 @@ func roam(a: Dictionary, s: Vehicle) -> bool:
 	a.sailed = G.sky.time
 	var line := s.global_position.y - G.world.water_level(s.global_position.x, s.global_position.z)
 	var t := _trip(a, a, s, "", {})
-	t.line = clampf(line, -2.0, 2.0)
+	t.line = clampf(line, -3.5, 2.0)
 	t.need = s.draft() + 0.4
 	t.leg = "wait"
 	t.own = true
@@ -1200,7 +1201,7 @@ func adopt(k: Skipper) -> bool:
 	s.set_meta("plan", k.plan)
 	var t := _trip(_owner(b), b, s, k.plan, k.lane.spot)
 	still(s)
-	t.line = clampf(p.y - G.world.water_level(p.x, p.z), -2.0, 2.0)
+	t.line = clampf(p.y - G.world.water_level(p.x, p.z), -3.5, 2.0)
 	t.leg = "out"
 	t.way = (k.lane.way as Array).map(func(q: Vector3) -> Array: return G.arr(q))
 	t.load = {"cloth": 8, "salt": 6, "rope": 8}
@@ -1854,7 +1855,9 @@ static func hull_at(p: Vector3, gap := 0.0) -> Vehicle:
 		if s == null or s.lost or s._len < 6.0 or absf(s.global_position.x - p.x) > 32.0 or absf(s.global_position.z - p.z) > 32.0:
 			continue
 		var q := s.global_transform.affine_inverse() * p
-		if absf(q.x) < s._wide * 0.5 + gap and absf(q.z) < s._len * 0.5 + gap:
+		# К носу и корме корпус сходится: у самых углов прямоугольника вода свободна.
+		var k := clampf(absf(q.z) / (s._len * 0.5), 0.0, 1.0)
+		if absf(q.x) < s._wide * 0.5 * (1.0 - k * k * k) + gap and absf(q.z) < s._len * 0.5 + gap:
 			return s
 	return null
 
@@ -2009,7 +2012,7 @@ class Craft:
 					(s as Vehicle).queue_free()
 					_real.erase(i)
 					_show(i, true)
-			elif far < REAL + 20.0 and Dockside.hull_at(at, 0.9) != null:
+			elif far < REAL + 20.0 and Dockside.hull_at(at, 0.35) != null:
 				_out[i] = G.sky.time  # на её место встало судно: лодку увели
 				_show(i, false)
 			elif far < REAL and host._laying.is_empty():

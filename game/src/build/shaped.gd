@@ -774,6 +774,10 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 			_bag(s, data)
 		"grate":
 			Props.lattice(s, size.x, size.z, 0.05)
+		"coam":
+			Hatch.soup(s, size, data)
+		"steps":
+			Hatch.steps(s, size, data, float(data.get("tilt", 0.0)))
 		"slipway":
 			Fittings.slipway(s, size)
 		"nest":
@@ -1001,6 +1005,7 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 	var n := maxi(2, ceili(half * 2.0 / 0.27))
 	var w := half * 2.0 / n
 	var mid := (y0 + y1) * 0.5
+	var base := y0 + float(data.get("sill", 0.0))  # на чём стоит дверь: в трюме - на полу, а стена идёт до киля
 	var doors := doors_of(data)
 	var walls := []  # доски ложатся ровно до косяков, у дверей узкие
 	for q: Array in between(doors, half):
@@ -1017,9 +1022,9 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 		s.mark("board:%d" % i)
 		var spans := [[low, y1]]
 		if walls[i][2]:
-			spans = [[y0 + DOOR.y + 0.12, y1]]
-			if y0 > 0.05:
-				spans.append([y0, y0 + 0.12])
+			spans = [[base + DOOR.y + 0.12, y1]]
+			if base > 0.05:
+				spans.append([low if base > y0 else y0, base + 0.12])
 		for q: Array in spans:
 			if q[1] - q[0] < 0.05:
 				continue
@@ -1031,14 +1036,14 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 	for y: float in [lerpf(y0, y1, 0.22), lerpf(y0, y1, 0.86)]:
 		s.mark("rail")
 		var b := breadth(data, y) - 0.10
-		for q: Array in between(doors if y < y0 + DOOR.y + 0.12 else [], b):
+		for q: Array in between(doors if y < base + DOOR.y + 0.12 else [], b):
 			var from := float(q[0]) + (0.05 if float(q[0]) > -b + 0.01 else 0.0)
 			var to := float(q[1]) - (0.05 if float(q[1]) < b - 0.01 else 0.0)
 			if to - from > 0.1:
 				_beam(s, PackedVector3Array([Vector3(0.05, y - mid, from), Vector3(0.05, y - mid, to)]), [Vector3(0.025, 0, 0), Vector3(0.025, 0, 0)], [Vector3(0, 0.06, 0), Vector3(0, 0.06, 0)], DARK, 19.0)
 	for j in doors.size():
 		var h := DOOR.y - 0.04
-		var o := Vector3(0, y0 + 0.12 - mid, float(doors[j]) - DOOR.x * 0.5)
+		var o := Vector3(0, base + 0.12 - mid, float(doors[j]) - DOOR.x * 0.5)
 		var turn := Basis(Vector3.UP, 1.75 if ajar(data, j) else 0.0)
 		var hang := o
 		if data.has("twin") and j == 1:
@@ -1377,17 +1382,25 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 				box = one if box.size == Vector3.ZERO else box.merge(one)
 			q.reach = clampf(box.size.length() * 1.6, 18.0, AWAY)
 			for g: float in q.n:
-				q.n[g][0].visibility_range_end = q.reach if q.n[g][3] == null else CLOSE
-				q.n[g][1].visibility_range_begin = q.reach
+				ranged(q.n[g][0], 0.0, q.reach if q.n[g][3] == null else CLOSE)
+				ranged(q.n[g][1], q.reach, 0.0)
 				if q.n[g][3]:
-					q.n[g][3].visibility_range_begin = CLOSE
-					q.n[g][3].visibility_range_end = q.reach
+					ranged(q.n[g][3], CLOSE, q.reach)
 		out[k] = q
 	for k: int in was:
 		if not out.has(k):
 			for g: float in was[k].n:
 				_drop(was[k].n[g])
 	return out
+
+
+## От скольких до скольких метров видна сетка, 0 - без предела. Туда и обратно ступени сменяются на разных расстояниях: у самой границы,
+## на качке, вид судна не мигает.
+static func ranged(n: GeometryInstance3D, from: float, to: float) -> void:
+	n.visibility_range_begin = from
+	n.visibility_range_begin_margin = from * 0.07
+	n.visibility_range_end = to
+	n.visibility_range_end_margin = to * 0.07
 
 
 static func _drop(q: Array) -> void:
@@ -1412,7 +1425,7 @@ static func focus(was: Dictionary, eye: Vector3) -> void:
 			var near := y > box.position.y - 2.8 and y < box.end.y + 4.8
 			if n.visible != near:
 				n.visible = near
-				q.n[g][1].visibility_range_begin = q.reach if near else 0.0
+				ranged(q.n[g][1], q.reach if near else 0.0, 0.0)
 
 
 const SHELL := -99.0  # всё, кроме палуб: сам борт с перилами; у большого судна делится вдоль киля, ниже по числу
@@ -1741,10 +1754,10 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 					out.append(c)
 			for j in doors.size():
 				var top := float(p.data.y1) - mid
-				var sill := float(p.data.y0) + DOOR.y + 0.12 - mid
+				var sill := float(p.data.y0) + float(p.data.get("sill", 0.0)) + DOOR.y + 0.12 - mid
 				if top - sill > 0.05:
 					out.append(_hull_of(Vector3(0, sill, float(doors[j])), Vector3(0, top, float(doors[j])), Vector3(0.04, 0, 0), Vector3(0, 0, DOOR.x * 0.5)))
-				var o := Vector3(0, float(p.data.y0) + 0.12 - mid, float(doors[j]) - DOOR.x * 0.5)
+				var o := Vector3(0, float(p.data.y0) + float(p.data.get("sill", 0.0)) + 0.12 - mid, float(doors[j]) - DOOR.x * 0.5)
 				var turn := Basis(Vector3.UP, 1.75 if ajar(p.data, j) else 0.0)
 				if p.data.has("twin") and j == 1:
 					o.z += DOOR.x
@@ -1763,7 +1776,9 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out = Scaffold.shapes(p.size, p.data)
 		"mech":
 			out = Machine.shapes(p.data)
-		"net", "hang", "flag", "cap", "oars", "lock", "chart":
+		"coam":
+			out = Hatch.shapes(p.size, p.data)
+		"net", "hang", "flag", "cap", "oars", "lock", "chart", "steps":
 			pass  # по ним лезут, а не упираются
 		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley", "thwart":
 			var b := BoxShape3D.new()
@@ -1834,6 +1849,8 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return (float(data.w) * 2.0 + float(data.top[0]) + float(data.top[1])) * RIB.x * RIB.y
 		"net", "hang", "flag", "cap", "oars", "lock", "chart":
 			return 0.01
+		"coam", "steps":
+			return 0.03
 		"bulk":
 			return size.y * size.z * 0.75 * THICK
 		"rudder":

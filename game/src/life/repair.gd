@@ -231,6 +231,7 @@ func refresh(force := false) -> void:
 	var k := [v.get_instance_id(), v.rev]
 	if k != _key or force:
 		_key = k
+		wrecks = broken(v)
 		var was := {}
 		for l: Dictionary in leaks:
 			was[l.key] = l.get("low", false)
@@ -241,8 +242,31 @@ func refresh(force := false) -> void:
 		l.low = low(l)
 
 
+var wrecks: Array = []  # выломанные перила и двери: {k, p, i, at}, см. Adrift
+
+
+static func broken(v: Vehicle) -> Array:
+	var out := []
+	for e: Dictionary in Adrift.rails(v):
+		if e.torn:
+			out.append({"k": "rail", "p": e.p, "i": e.i, "at": e.at})
+	for p in v.parts:
+		if p.data.has("burst"):
+			for i: Variant in p.data.burst:
+				out.append({"k": "door", "p": p, "i": int(i), "at": p.xf * Vector3(0, 0, float(Shaped.doors_of(p.data)[int(i)]))})
+	return out
+
+
+func _count_wrecks() -> String:
+	var a := wrecks.filter(func(w: Dictionary) -> bool: return w.k == "rail").size()
+	var b := wrecks.size() - a
+	return (Lang.t("Выломано секций перил: %d") % a if a > 0 else "") + (". " if a > 0 and b > 0 else "") + (Lang.t("Сорвано дверей: %d") % b if b > 0 else "")
+
+
 ## Пробоины словами: сколько, где, чего и сколько нужно и есть ли это.
 func note(list: Array = leaks) -> String:
+	if list.is_empty() and not wrecks.is_empty() and is_same(list, leaks):
+		return _count_wrecks() + Lang.t(". Нужно досок: %d, есть %d") % [wrecks.size() * 2, have("plank")]
 	if list.is_empty():
 		return Lang.t("Пробоин нет")
 	var under := list.filter(func(l: Dictionary) -> bool: return l.get("low", false))
@@ -376,7 +400,7 @@ static func _wet(v: Vehicle) -> Dictionary:
 # --- кому что делать
 
 
-static var DOES: Dictionary = Lang.deep({"plug": "несёт мешок к течи", "pail": "носит воду вёдрами", "wipe": "собирает воду тряпкой", "pump": "качает помпу", "hang": "чинит борт с качелей", "pass": "подаёт доски за борт", "wade": "чинит борт вброд", "prop": "подпирает доску изнутри"})
+static var DOES: Dictionary = Lang.deep({"plug": "несёт мешок к течи", "pail": "носит воду вёдрами", "wipe": "собирает воду тряпкой", "pump": "качает помпу", "hang": "чинит борт с качелей", "pass": "подаёт доски за борт", "wade": "чинит борт вброд", "prop": "подпирает доску изнутри", "join": "чинит перила и двери"})
 
 
 static func word(j: Dictionary) -> String:
@@ -388,7 +412,7 @@ func hand(mind: Mate, q: Person, dt: float) -> bool:
 	if not mind.chore.is_empty() and mind.chore.k in Strip.MINE:
 		return false  # разбирает судно, дело недолгое
 	if mind.chore.is_empty():
-		if leaks.is_empty() and mind.ship.water < DRY:
+		if leaks.is_empty() and wrecks.is_empty() and mind.ship.water < DRY:
 			return false
 		mind.ask -= dt
 		if mind.ask > 0.0:
@@ -422,6 +446,8 @@ func hand(mind: Mate, q: Person, dt: float) -> bool:
 			_wade(mind, q, j, dt)
 		"prop":
 			_prop(mind, q, j, dt)
+		"join":
+			_join(mind, q, j, dt)
 	if j.get("done", false):
 		_end(mind, q, j)
 	return true
@@ -492,6 +518,14 @@ func _assign(mind: Mate, q: Person) -> Dictionary:
 				_tell(id, Lang.t("воду нечем черпать: нужно ведро, или три доски и верёвка на новое") if wet else Lang.t("остаток воды нечем собрать: нужна тряпка, ткань или волокно"))
 			elif _spend(w.need):
 				return {"k": "pail" if id == "bucket" else "wipe", "held": {id: 1}, "new": w.new, "p": "store", "no": _place()}
+	if not wrecks.is_empty() and not war and q.state != "sleep" and not Battery.rough() and _count("join") < 2:
+		# Перила и двери чинят без приказа: дело палубное, за борт лезть не нужно.
+		for w: Dictionary in wrecks:
+			if not chores.any(func(j: Dictionary) -> bool: return j.k == "join" and is_same(j.w, w)):
+				if _spend({"plank": 2}):
+					return {"k": "join", "w": w, "held": {"plank": 2}, "p": "store"}
+				_tell("join", Lang.t("перила и двери чинить нечем: нужны доски"))
+				break
 	if not on or war or q.state == "sleep":
 		return {}
 	# Напарник тому, кто уже за бортом.
@@ -573,7 +607,13 @@ static func openings(v: Vehicle) -> Array:
 	var masts := []
 	for p in v.parts:
 		var form: String = p.data.get("form", "")
-		if p.item == "ladder":
+		if p.item == "ladder" and p.data.has("tilt"):
+			# Наклонная: лезут с той стороны, куда она спускается, а к верху подходят с другой - там нет поручня.
+			var head := p.xf * Vector3(0, p.size.y * 0.5, 0)
+			var run := (p.xf * Vector3(0, -p.size.y * 0.5, 0) - head) * Vector3(1, 0, 1)
+			var n := run.normalized() if run.length() > 0.05 else (p.xf.basis.z * Vector3(1, 0, 1)).normalized()
+			out.append({"at": head + n * 0.38, "n": n, "own": true, "in": head - n * 0.5})
+		elif p.item == "ladder":
 			var n := (p.xf.basis.z * Vector3(1, 0, 1)).normalized()
 			out.append({"at": p.xf.origin + n * 0.38 + Vector3(0, p.size.y * 0.5, 0), "n": n, "own": true})
 		elif form == "mast" or p.item == "mast":
@@ -642,7 +682,7 @@ static func route(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	if absf(a.y - b.y) < 0.75:
 		if Vector2(a.x - b.x, a.z - b.z).length() < 1.8:
 			return [b]
-		return [Vector3(lane, a.y, a.z), Vector3(lane, b.y, b.z), b]
+		return Berth.clear(v, a, [Vector3(lane, a.y, a.z), Vector3(lane, b.y, b.z), b])
 	var up := b.y > a.y
 	var mid := []
 	for l: Dictionary in Berth.levels(v):
@@ -655,16 +695,22 @@ static func route(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	var out := []
 	var at := a
 	for i in mid.size():
-		var h: Vector3 = shaft(v, (at.z + b.z) * 0.5, mid[i]).at
+		var o := shaft(v, (at.z + b.z) * 0.5, mid[i])
+		var h: Vector3 = o.at
 		var to: float = b.y if i == mid.size() - 1 else mid[i] if up else mid[i + 1]
 		if Vector2(at.x - h.x, at.z - h.z).length() > 1.4:
 			out.append(Vector3(lane, at.y, at.z))
+		if not up and o.has("in"):
+			out.append(Vector3(o["in"].x, at.y, o["in"].z))
 		out.append_array([Vector3(h.x, at.y, h.z), Vector3(h.x, to, h.z)])
 		at = Vector3(h.x, to, h.z)
+		if up and o.has("in"):
+			at = Vector3(o["in"].x, to, o["in"].z)
+			out.append(at)
 	if Vector2(b.x - at.x, b.z - at.z).length() > 1.4:
 		out.append(Vector3(lane, b.y, b.z))
 	out.append(b)
-	return out
+	return Berth.clear(v, a, out)
 
 
 var _rungs := {}  # приставные трапы, что спустили в люки на время работ
@@ -773,16 +819,22 @@ func _along(mind: Mate, q: Person, j: Dictionary, dt: float, yaw: float, sp := 1
 func _blocked(mind: Mate, j: Dictionary, v: Vector3) -> Dictionary:
 	var me: Vector3 = mind.post.at
 	var go := Vector3(v.x, 0, v.z).normalized()
-	for o: Dictionary in chores:
+	for o: Dictionary in chores + s.stock.jobs:
 		if is_same(o, j) or not o.has("m"):
 			continue
 		var q := s.person(o.m)
 		if q == null or (q.brain as Mate).post.is_empty():
 			continue
 		var d: Vector3 = (q.brain as Mate).post.at - me
-		if absf(d.y) < 0.8 and Vector2(d.x, d.z).length() < 0.62 and Vector3(d.x, 0, d.z).normalized().dot(go) > 0.55 and (o.get("queue", false) or chores.find(o) < chores.find(j)):
+		if absf(d.y) < 0.8 and Vector2(d.x, d.z).length() < 0.62 and Vector3(d.x, 0, d.z).normalized().dot(go) > 0.55 and (o.get("queue", false) or _turn(o) < _turn(j)):
 			return o
 	return {}
+
+
+## Кто раньше взялся, тот и идёт первым.
+func _turn(j: Dictionary) -> int:
+	var i := chores.find(j)
+	return i if i >= 0 else chores.size() + s.stock.jobs.find(j)
 
 
 ## Держать это на плече или в руках.
@@ -794,7 +846,7 @@ func _bear(q: Person, kind: String) -> void:
 func _store(v: Vehicle, from: Vector3) -> Vector3:
 	var best := Vector3.INF
 	for p in v.parts:
-		if p.fix == "lashed" and p.data.has("st") and Cargo.is_cargo(p.data.st.id):
+		if p.fix == "lashed" and p.data.has("st") and Cargo.is_cargo(p.data.st.id) and not Stock.has(p.data.st.id):
 			var o := p.xf.origin
 			if best == Vector3.INF or o.distance_to(from) < best.distance_to(from):
 				best = o
@@ -889,6 +941,53 @@ func _lay_bag(l: Dictionary) -> bool:
 	if not leaks.any(func(o: Dictionary) -> bool: return o.low and _gushes(o)):
 		_tell("shut", Lang.t("течь заткнули мешками, откачиваем воду"), "ok", 8000)
 	return true
+
+
+# --- перила и двери
+
+
+func _join(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
+	var v := mind.ship
+	var w: Dictionary = j.w
+	if not w.p in v.parts:
+		j.done = true
+		refresh(true)
+		return
+	var at: Vector3 = w.at
+	var out := Vector3(signf(at.x), 0, 0) if w.k == "rail" and absf(at.x) > 0.6 else Vector3(0, 0, 1.0 if (mind.post.at as Vector3).z < at.z else -1.0)
+	match str(j.p):
+		"store":
+			if not j.has("box"):
+				j.box = _store(v, mind.post.at)
+			if _go(mind, q, j, dt, j.box, 0.0, 2.0) and _work(mind, q, j, dt, "lift", 0.8):
+				j.p = "bear"
+		"bear":
+			_bear(q, "plank")
+			if not j.has("by"):
+				var by := at - out * 0.62
+				by.y = ground(v, by.x, by.z, at.y + 0.3)
+				j.by = by
+			if _go(mind, q, j, dt, j.by, _face(out), 1.6):
+				_bear(q, "")
+				j.p = "nail"
+				j.hit = 0.0
+		"nail":
+			mind.tool = Folk.arm(q.village, "hammer")
+			mind.post.yaw = _face(out)
+			j.hit = float(j.hit) - dt
+			if float(j.hit) <= 0.0:
+				j.hit = 0.75
+				var p := v.global_transform * at
+				G.snd.at("nail", p, -6.0)
+				Fx.burst(p, Color("e3b878"), 4, 1.0, 0.03)
+			if _work(mind, q, j, dt, "nail", 5.0):
+				j.held = {}
+				if w.k == "rail":
+					Adrift.mend_rail(v, w.p, w.i)
+				else:
+					Adrift.mend_door(v, w.p, w.i)
+				refresh(true)
+				j.done = true
 
 
 # --- вода: вёдрами и тряпкой

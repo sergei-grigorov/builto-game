@@ -127,6 +127,9 @@ func _hire(t: Node, v: Dictionary) -> void:
 	t.ok(int(v.pop) == 6 and gone.all(func(i: int) -> bool: return not Kin.has(v, i)), "увёл троих: осталось %d" % int(v.pop))
 	t.ok(int(v.rep) < rep, "треть деревни увёл - имя упало: %d -> %d" % [rep, int(v.rep)])
 	G.sky.time += 3.0
+	for m: Dictionary in F.squad.mates:
+		for k: String in ["fed", "use", "near", "since"]:
+			m[k] = G.sky.time  # с голоду домой не уходят
 	for i in 30:
 		F._people(v)
 		Kin.live(v, 0.1)
@@ -232,6 +235,7 @@ func _alone(t: Node, v: Dictionary) -> void:
 	t.ok(not heard.is_empty(), "соседи уже знают: %s" % str(heard.map(func(w: Dictionary) -> String: return "%s %d" % [w.name, int(w.rep)])))
 	if not heard.is_empty():
 		var w: Dictionary = heard[0]
+		w.rep = 40  # имя уже отмыл, а помнят всё равно
 		var k := Squad.chance(w)
 		var told: Dictionary = w.told
 		w.told = {}

@@ -40,10 +40,24 @@ static func count(v: Vehicle, id: String) -> int:
 	return n
 
 
+## Сколько этого в самом трюме, не считая кранцев и бочонков у пушек.
+static func below(v: Vehicle, id: String) -> int:
+	var n := 0
+	for st: Dictionary in boxes(v):
+		for q: Dictionary in st.get("load", []) if not Stock.has(st.id) else []:
+			if q.id == id:
+				n += int(q.get("n", 1))
+	return n
+
+
 static func take(v: Vehicle, id: String, n := 1) -> bool:
 	if count(v, id) < n:
 		return false
-	for st: Dictionary in boxes(v):
+	var list := boxes(v)
+	if id in ["stone", "gunpowder"]:
+		# Из трюма берут вперёд, чем от пушек.
+		list = list.filter(func(st: Dictionary) -> bool: return not Stock.has(st.id)) + list.filter(func(st: Dictionary) -> bool: return Stock.has(st.id))
+	for st: Dictionary in list:
 		var load: Array = st.get("load", [])
 		for q: Dictionary in load.duplicate():
 			if q.id == id and n > 0:
@@ -107,6 +121,8 @@ static func racks(v: Vehicle) -> Array:
 			continue
 		if p.item == "mast":
 			shun.append([Vector2(o.x, o.z), 0.42])
+		elif p.data.get("form", "") == "ballast" and o.y < y - 0.05 or p.data.has("sump"):
+			pass  # камни под полом грузу не мешают
 		elif p.data.get("form", "") in ["galley", "ballast"] or p.fix in ["helm", "table", "bed", "cannon", "ladder", "pump", "chest", "barrel", "bench", "chair", "sit"] or p.data.get("form", "") == "hang":
 			shun.append([Vector2(o.x, o.z), maxf(p.size.x, p.size.z) * 0.5 + 0.45])
 	var tall := float(deck.above) - y
@@ -213,7 +229,7 @@ static func more(v: Vehicle, id := "bale") -> bool:
 static func room(v: Vehicle) -> float:
 	var free := 0.0
 	for st: Dictionary in boxes(v):
-		free += maxf(0.0, float(Cargo.KG[st.id]) - Cargo.weight(st))
+		free += maxf(0.0, float(Cargo.KG[st.id]) - Cargo.weight(st)) if not Stock.has(st.id) else 0.0  # кранцы и порох берут только своё
 	var held := v.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "lashed").size()
 	free += maxi(0, racks(v).size() - held) * 125.0
 	return clampf(minf(free, v._room * 540.0 - maxf(0.0, v.mass - v._room * 200.0)), 0.0, 60000.0)

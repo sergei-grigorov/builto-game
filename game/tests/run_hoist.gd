@@ -94,6 +94,7 @@ func _strangers(t: Node, n: int, at: Vector3) -> Array:
 		var p := at + Vector3(1.4 * (1.0 if i % 2 else -1.0), 0.1, -1.5)
 		var q := Brain.spawn(home, 40 + i, "builder", p, Brain.new())
 		q.brain = null
+		q.guest = false  # местный грузчик, а не заезжий гость: гостей к работе не зовут
 		q.global_position = p
 		out.append(q)
 	await t.sec(0.3)

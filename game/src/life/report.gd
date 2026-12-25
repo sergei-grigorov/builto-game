@@ -46,6 +46,8 @@ func _runner(s: Squad, fast: bool) -> Dictionary:
 	for m: Dictionary in s.mates:
 		if m.has("held") or m.get("out", false) or m.get("away", false) or m.role == "helm" and s.go:
 			continue
+		if m.has("barred") and G.flat(G.folk.villages.get(m.barred, {"p": Vector3.INF}).p).distance_to(G.flat(G.player.global_position)) < 60.0:
+			continue  # в эту деревню его не пускают: ждёт на околице
 		var q := s.person(m)
 		if q == null or not q.brain is Mate:
 			continue

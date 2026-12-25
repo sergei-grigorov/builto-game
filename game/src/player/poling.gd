@@ -7,7 +7,7 @@ const DEEP := 2.5  # глубже палка до дна не достаёт
 const WITH: Array[String] = ["stick", "bamboo", "plank", "plank_dark", "paddle"]
 const TOP := 1.18  # руки над палубой
 const OVER := 0.17  # сколько шеста торчит над верхней рукой
-const REST := Vector3(0.24, -0.20, -0.62)  # верхняя рука, в осях взгляда
+const REST := Vector3(0.20, -0.15, -0.64)  # верхняя рука, в осях взгляда
 const PLANT := 0.34  # доля взмаха, когда конец встаёт на дно
 const DONE := 0.84  # и когда его поднимают
 
@@ -71,7 +71,7 @@ func offer(a: Acts) -> void:
 
 
 ## Где шест встанет на дно: {foot - место на дне, deep - глубина там}. Пусто - воды рядом нет.
-## Упираются наискосок впереди сбоку: там шест видно и плот на него не наедет. Далеко до борта - берут другую сторону.
+## Упираются наискосок впереди сбоку: там плот на шест не наедет. Лучше слева: справа его закрыли бы рука и кнопки.
 func _spot(v: Vehicle, dir: Vector3) -> Dictionary:
 	var p := G.player
 	if _box_of != v or _box_rev != v.rev:
@@ -85,7 +85,7 @@ func _spot(v: Vehicle, dir: Vector3) -> Dictionary:
 	var side := Vector3.ZERO
 	var far := 0.0
 	var bs := 1e9
-	for a: float in [-0.65, 0.65, -1.15, 1.15, -1.75, 1.75, -2.4, 2.4]:
+	for a: float in [0.55, -0.55, 0.95, -0.95, 1.5, -1.5, 2.2, -2.2]:
 		var w := look.rotated(Vector3.UP, a)
 		var e := inv.basis * w
 		var s := 9.0
@@ -94,7 +94,7 @@ func _spot(v: Vehicle, dir: Vector3) -> Dictionary:
 		if absf(e.z) > 0.02:
 			s = minf(s, ((_box.end.y if e.z > 0.0 else _box.position.y) - q.z) / e.z)
 		s = maxf(s, 0.0)
-		var k := s * 0.9 + absf(a) * 0.5 + (0.1 if a > 0.0 else 0.0) + (1.2 if w.dot(dir) > 0.85 else 0.0)
+		var k := s * 0.9 + absf(a) * 0.5 + (0.35 if a < 0.0 else 0.0) + (1.2 if w.dot(dir) > 0.85 else 0.0)
 		if k < bs:
 			bs = k
 			side = w
@@ -173,8 +173,8 @@ func grip() -> Vector3:
 	var p := G.player
 	var ph := maxf(0.0, p.hands.phase("pole"))
 	var a := REST
-	var b := Vector3(0.22, -0.11, -0.74)
-	var c := Vector3(0.21, -0.27, -0.50)
+	var b := Vector3(0.15, -0.07, -0.76)
+	var c := Vector3(0.18, -0.24, -0.52)
 	var q := a.lerp(b, smoothstep(0.0, PLANT, ph)).lerp(c, smoothstep(0.42, 0.78, ph)).lerp(a, smoothstep(DONE, 1.0, ph))
 	return p.camera.global_transform * q
 
