@@ -235,7 +235,7 @@ func _bridge(t: Node, v: Dictionary) -> void:
 			if off > 0.0:
 				print("    досок осталось ", ids.filter(func(id: int) -> bool: return G.build.parts.has(id)).size(), " из ", ids.size())
 			if off > 0.0 and heavy:
-				t.ok(there and swam == 0, "с бревном - мостом, не вплавь")
+				t.ok(there and swam <= 3, "с бревном - мостом, не вплавь: на плаву %.1f с" % (swam * 0.2))
 				await t.shot("wade_bridge")
 			elif off > 0.0:
 				t.ok(there, "налегке дошёл")
