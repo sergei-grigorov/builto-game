@@ -832,7 +832,7 @@ func _panes(i: int, by: String) -> void:
 		_row(Lang.t("Окон в корме этого этажа"), back.map(func(n: int) -> Array: return [str(n) if n > 0 else Lang.t("нет"), func() -> void: _tune("aft", i, "back", n, {"panes": by}), (int(lim.get("have_back", 0)) if now < 0 else now) == n]), 8)
 	if side > 0:
 		var now := int(q.get("side", 0))
-		_row(Lang.t("Окон на каждый борт"), range(side + 1).map(func(n: int) -> Array: return [str(n) if n > 0 else Lang.t("нет"), func() -> void: _tune("aft", i, "side", n, {"panes": by}), (int(lim.get("have", 0)) if now < 0 else mini(now, side)) == n]), 8)
+		_row(Lang.t("Окон на каждый борт"), range(side + 1).map(func(n: int) -> Array: return [str(n) if n > 0 else Lang.t("нет"), func() -> void: _tune("aft", i, "side", n, {"panes": by}), (int(lim.get("have", 0)) if now < 0 else now) == n]), 8)
 	if str(lim.get("why", "")) != "" and (back.size() < 2 or side == 0):
 		_say(Lang.up(str(lim.why)))
 

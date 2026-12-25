@@ -25,7 +25,9 @@ var lost := false
 var driven := false
 var throttle := 0.0
 var _cols := PackedFloat32Array()
-var _solid: Array[Vector4] = []  # x, y, z, объём
+var _solid: Array[Vector4] = []  # x, y, z, объём; снизу вверх
+var _solid_sum := 0.0
+var _solid_reach := Vector2.ZERO  # докуда дерево тянется вбок и вдоль от начала осей
 var _owner: Dictionary = {}  # владелец формы -> деталь
 var _mm: Dictionary = {}
 var battery := Battery.new(self)  # пушечные люки и пушки у них
@@ -788,6 +790,7 @@ func dock() -> void:
 
 func _measure() -> void:
 	_hull_dirty = false
+	_sized = Engine.get_process_frames()
 	var c := Vector3.ZERO
 	var m := 0.0
 	_solid.clear()
@@ -840,9 +843,6 @@ func _measure() -> void:
 		else:
 			var a: Array = cells.get(k, [Vector3.ZERO, 0.0])
 			cells[k] = [a[0] + p.xf.origin * vol, a[1] + vol]
-		if _planky(p):
-			xf.append(p.xf)
-			sz.append(p.size)
 		if not Rig.soft(p):
 			lo = lo.min(p.xf.origin)
 			hi = hi.max(p.xf.origin)
@@ -859,12 +859,22 @@ func _measure() -> void:
 		var a: Array = cells[k]
 		var o: Vector3 = a[0] / maxf(a[1], 0.0001)
 		_solid.append(Vector4(o.x, o.y, o.z, a[1]))
+	_solid.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y < b.y)
+	_solid_sum = 0.0
+	_solid_reach = Vector2.ZERO
+	for q in _solid:
+		_solid_sum += q.w
+		_solid_reach = Vector2(maxf(_solid_reach.x, absf(q.x)), maxf(_solid_reach.y, absf(q.z)))
 	_hull_kg = m
 	_hull_c = c
 	_len = maxf(1.5, hi.z - lo.z)
 	_wide = maxf(1.0, hi.x - lo.x)
 	_cols = bilge.columns(self)
 	if _cols.is_empty():
+		for p in parts:
+			if _planky(p):
+				xf.append(p.xf)
+				sz.append(p.size)
 		_cols = BuiltoStructure.scan_hull(xf, sz, CELL)
 	_area = 0.0
 	_room = 0.0
@@ -922,8 +932,13 @@ func keeps_dry(p: Vector3) -> bool:
 
 func _process(dt: float) -> void:
 	if _dirty:
-		_dirty = false
-		_redraw()
+		# Обмер и перерисовка большого судна в одном кадре складывались в рывок: рисуем кадром позже.
+		if _sized == Engine.get_process_frames() and not _late and parts.size() > 600 and not _mm.is_empty():
+			_late = true
+		else:
+			_late = false
+			_dirty = false
+			_redraw()
 	bilge.show(self, dt)
 	battery.tick(dt)
 	_look -= dt
@@ -944,8 +959,14 @@ func _process(dt: float) -> void:
 			_fin.transform = _rudder.xf * Transform3D(Basis(Vector3.UP, _steer * 0.55 if helm_link() == "" else 0.25), Vector3.ZERO)
 
 
+var _sized := -1  # в каком кадре обмерен корпус
+var _late := false
+var _drawn := {}  # что лежит в каждом множестве: места и краски
+
+
 func _redraw() -> void:
 	battery.place.clear()
+	var guns := {}  # пушки ездят сами, их множества собираются заново
 	var g := {}
 	var tints := {}
 	var hewn := {}
@@ -973,6 +994,7 @@ func _redraw() -> void:
 			tints[key] = PackedColorArray()
 		if p.item == "cannon":
 			battery.place[p] = [key, (g[key] as Array).size()]
+			guns[key] = true
 		g[key].append(G.build.visual_xf(p))
 		tints[key].append(Paint.tint(p, p.mesh))
 	_hewn = Build.show_hewn(self, _hewn, hewn)
@@ -986,15 +1008,22 @@ func _redraw() -> void:
 		_tie.material_override = G.mat("solid")
 		Shade.cast(_tie, false)
 		add_child(_tie)
+	# Не изменилось - стоит как стояло: повесили гамак, а досок, ядер и снастей это не касается.
 	for m: String in _mm.keys():
+		if g.has(m) and not guns.has(m) and _drawn.has(m) and _drawn[m][0] == g[m] and _drawn[m][1] == tints[m]:
+			continue
 		_mm[m].queue_free()
-	_mm.clear()
+		_mm.erase(m)
+	_drawn.clear()
 	_guns = AABB()
 	var high := -INF  # где верхний ряд пушек: только он под открытым небом и отбрасывает тень
 	for m: String in g:
 		if m.contains("@"):
 			high = maxf(high, (g[m][0] as Transform3D).origin.y)
 	for m: String in g:
+		_drawn[m] = [g[m], tints[m]]
+		if _mm.has(m):
+			continue
 		var n := MultiMeshInstance3D.new()
 		n.material_override = G.mat("multi")
 		Shade.cast(n, not m.ends_with("#") and (not m.contains("@") or (g[m][0] as Transform3D).origin.y > high - 1.0))
@@ -1269,17 +1298,39 @@ var _drag := 0.0
 func _buoy(dt: float) -> float:
 	var t := global_transform
 	var o := t.origin
-	if G.water.level(o) < -900.0 and G.world.water_level(o.x + _len * 0.5, o.z) < -900.0 and G.world.water_level(o.x - _len * 0.5, o.z) < -900.0 and G.world.water_level(o.x, o.z + _len * 0.5) < -900.0 and G.world.water_level(o.x, o.z - _len * 0.5) < -900.0:
+	var world := G.world
+	var half := _len * 0.5
+	var l0 := world.water_level(o.x, o.z)
+	var l1 := world.water_level(o.x + half, o.z)
+	var l2 := world.water_level(o.x - half, o.z)
+	var l3 := world.water_level(o.x, o.z + half)
+	var l4 := world.water_level(o.x, o.z - half)
+	var most := maxf(maxf(maxf(l0, l1), maxf(l2, l3)), l4)
+	if most < -900.0:
 		return 0.0
+	# Рангоут и надстройку вода не достаёт: выше гребня с запасом её уровень не спрашивают. Дерево лежит снизу вверх, дальше не идём.
+	var crest := most + G.water.amp + 1.2
+	var lean := absf(t.basis.x.y) * _solid_reach.x + absf(t.basis.z.y) * _solid_reach.y
+	var rise := t.basis.y.y
+	var deep := G.water.amp + 0.2
+	if rise < 0.3:
+		crest = INF  # лежит на боку: считаем всё
 	var f := Vector3.ZERO
 	var tq := Vector3.ZERO
 	var wet := 0.0
-	var total := 0.0
+	var total := _solid_sum
 	var com := t * center_of_mass
+	var sea := G.water
 	for s in _solid:
+		if o.y + rise * s.y - lean > crest:
+			break
 		var p := t * Vector3(s.x, s.y, s.z)
-		var l := G.water.level(p)
-		total += s.w
+		if p.y > crest:
+			continue
+		# То же, что Water.level, но у самого дна гребни волн не считают: там дерево под водой целиком при любой волне.
+		var l := world.water_level(p.x, p.z)
+		if absf(l) < 0.01 and p.y > l - deep:
+			l += sea.wave(p.x, p.z)
 		if l < -900.0:
 			continue
 		var k := clampf((l - p.y) / 0.34 + 0.5, 0.0, 1.0)
@@ -1600,9 +1651,6 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 		var v := -_speed_in.dot(n)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
-			var o := s.get_contact_collider_object(i) as Vehicle
-			if o and folk != "" and (G.player.vehicle == o or o.folk == "" and G.player.deck == o):
-				G.folk.hole.struck.call_deferred(self, s.get_contact_local_position(i))  # таранят судном игрока
 			_crash.call_deferred(sh, v, s.get_contact_local_position(i))
 			break
 

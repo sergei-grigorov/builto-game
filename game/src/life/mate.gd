@@ -43,12 +43,6 @@ var road := PackedVector3Array()  # углы домов, мимо которых
 var road_to := Vector3.INF
 var road_t := 0.0
 var ferry: Ferry = null  # гребёт на грузовой лодке, см. Freight
-var door_at := Vector3.INF  # своя комната в родной деревне, см. Lodger
-var gate: Dictionary = {}
-var door_t := 0.0
-var walked := 0.0
-var local := false  # здешний: есть где ночевать без отряда
-var local_at := 0
 var stow: Freight.Stower = null  # носит груз между палубой и трюмом
 
 
@@ -90,8 +84,6 @@ func label(q: Person) -> String:
 		t += Lang.t(", обижен")
 	elif float(m.get("stale", 0.0)) >= 0.45:
 		t += Lang.t(", недоволен")
-	if m.has("abed"):
-		t = Lang.t("ночует у себя дома")
 	if m.get("away", false):
 		t = Lang.t("идёт в деревню рассказать, что видел")
 	var far := s.trips.trip(m) if m.has("haul_away") else {}
@@ -200,8 +192,6 @@ func _drive(q: Person, dt: float) -> Array:
 	tool = ""
 	task = ""
 	_bed_at = Vector3.INF
-	if q.hearth != Vector3.INF and not Lodger.stays(self, q):
-		return Lodger.out(self, q)
 	if leave:
 		var home: Vector3 = q.village.p
 		var v := Brain.to(q, home)
@@ -511,9 +501,6 @@ func _night(q: Person, dt: float) -> Array:
 	s._free(q)
 	_toss += dt if q.state == "walk" else 0.0
 	var how := "sit" if G.sky.hour() < 22.6 and G.sky.hour() > 12.0 else "sleep"
-	var own := Lodger.drive(self, q, dt, how)
-	if not own.is_empty():
-		return own
 	if m.job != "follow" and not s.camp.is_empty() or s.cabins.lives():
 		var b := s.bed_of(m) if m.job != "follow" else s.cabins.bed_of(m)
 		if b and (_toss < 45.0 or q.lodging != null):
@@ -819,8 +806,15 @@ func _lookout(q: Person, dt: float) -> void:
 ## Быт на судне: ночью спят в гамаках, капитан в каюте, едят за столом из мисок, обживают палубу. true - занят этим.
 func _home_life(q: Person, dt: float) -> bool:
 	stride = 0.0
-	var i := maxi(0, s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).find(m))
-	var n := s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).size()
+	# Который он по счёту в команде без капитана и сколько их всего.
+	var i := 0
+	var n := 0
+	for o in s.mates:
+		if o.get("cap", false):
+			continue
+		if is_same(o, m):
+			i = n
+		n += 1
 	var h := G.sky.hour()
 	var night := h > 22.0 or h < 5.4
 	var held: bool = s.alert != "" or m.get("watch", false) and s.ashore or m.role == "helm" and s.go or ship.water > 0.12
@@ -1212,7 +1206,7 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 	var f := -t.basis.z
 	G.snd.at("boom", t.origin, 6.0)
 	Fx.dust(t * MOUTH, 2.2, Color("d8d4cc"))
-	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null).mine = v.folk == "" and G.folk.fleet.of(v) != null and G.folk.fleet.of(v).host == null
+	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)
 	RaftGun.recoil(v, t.origin, f)
 	v.battery.recoil(p)
 
