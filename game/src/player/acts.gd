@@ -2003,16 +2003,7 @@ func _o_piece(q: Build.Piece) -> void:
 			Ration.owner_acts(self, q.data.st, q.v.global_transform * q.xf.origin if q.v else q.xf.origin, touch)
 		return
 	if q.data.get("form", "") == "grate":
-		label = Lang.t("Решётка над балластом: под ней вода в трюме") if q.data.has("sump") else Lang.t("Сетка люка: тяжёлая, снимается краном")
-		return
-	if q.data.get("form", "") == "coam" and q.data.get("crew", true):
-		var up: bool = q.data.get("open", true)
-		label = Lang.t("Люк с лестницей вниз")
-		list.append(act(Lang.t("Закрыть крышку") if up else Lang.t("Открыть крышку"), "@hand", "take", 0.3, func() -> void:
-			var real: Build.Piece = q.v._real(q) if q.v else q
-			if real:
-				Hatch.turn(real, q.v, not up)
-				G.snd.at("door_close" if up else "door_open", q.xf.origin)))
+		label = Lang.t("Сетка люка: тяжёлая, снимается краном")
 		return
 	if not q.data.has("poly") and q.fix != "":
 		_o_fixture(q)
