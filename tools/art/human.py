@@ -496,13 +496,18 @@ KINDS = {
     "guard": {"wear": "guard", "hat": "kettle", "stache": True, "tall": True, "mood": -0.6, "iris": 0},
     "captain": {"wear": "captain", "hat": "tricorn", "beard": 0.35, "tall": True, "legs": 0xE9DCC2, "mood": 0.2, "iris": 1},
 }
+# Без шляпы: так спят. Зерно то же, что у самого человека, чтобы борода и лицо были его.
+SEED = {name: i + 3 for i, name in enumerate(KINDS)}
+for name in ("man2", "guard", "captain"):
+    KINDS[name + "_bare"] = {**KINDS[name], "hat": ""}
+    SEED[name + "_bare"] = SEED[name]
 
 
 def rigs():
     out = {}
-    for i, (name, k) in enumerate(KINDS.items()):
-        out[name] = person(**k, seed=i + 3)
-        out[name + "_far"] = person(**k, far=True, seed=i + 3)
+    for name, k in KINDS.items():
+        out[name] = person(**k, seed=SEED[name])
+        out[name + "_far"] = person(**k, far=True, seed=SEED[name])
     return out
 
 
