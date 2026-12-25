@@ -1,85 +1,31 @@
 shader_type spatial;
-// Земля рядом с игроком: рисованные слои, где что - в вершинах.
-// COLOR - оттенок породы (0,5 - как нарисовано), COLOR.a - глубина под дёрном, 1 = 4 м. CUSTOM0 - оттенок травы, CUSTOM0.a - земля нетронутая. CUSTOM1.x у мелкой сетки - складка у стены дома.
-// UV: трава, твёрдость (больше 1 - рудная жила, 2 - светящийся кристалл). UV2: песок (2 - снег), насыпь (меньше 0 - вечный снег поверх дёрна).
+// Всё, чего нет у лёгких соседей (turf, bare, edge, rock - см. ground.gdshaderinc): руда, снег на скалах и склонах, срезы ям и кучи,
+// край травы на камне. Тяжёлый, зато таких мест на экране мало.
 render_mode unshaded, fog_disabled, cull_back;
-#include "toon.gdshaderinc"
+#include "ground.gdshaderinc"
+#include "lawn.gdshaderinc"
 
-uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
-uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
-uniform sampler2D lumps : repeat_enable, filter_linear_mipmap; // пухлые валуны: x, y - наклон, z - насколько точка открыта
-uniform sampler2D shade_map : repeat_disable, filter_linear; // тени: вид на всё, что её бросает, со стороны солнца
-uniform sampler2D lawn_map : repeat_enable, filter_linear; // карта дёрна вокруг игрока - Lawn; x - трава, y - высота уступа (0 - карты нет, 0,5 - ровно, 1 - полный)
-uniform float fine = 0.0; // 1 - мелкая сетка земли у ног (Bumps), 0 - сама земля
-global uniform float rock_near; // до скольких метров камни подняты; 0 - нигде
-global uniform vec4 shade_x; // место в мире -> место на картинке теней
-global uniform vec4 shade_y;
-
-const float TILE = 0.34; // картинок на метр
-const float LEDGE = 0.20; // на сколько дёрн выше голой земли, метров
-const float ROUND = 0.26; // ширина скруглённого края дёрна
-const float REACH = 1.2; // метров в единице карты дёрна
-const float STONE = 2.6; // метров в карте валунов
-const float RISE = 0.17; // от щели до макушки валуна, метров
-const float SINK = 0.115; // насколько щель ниже ровной земли
-const float LOOSE = 0.12; // то же для бугров дороги и песка
-const float CLOD = 0.17; // и для комьев и наплывов на откосе
 const vec3 LAWN = vec3(1.0);
-const vec3 LOAM = vec3(1.32, 1.25, 1.17);
 
 varying vec3 place;
 varying vec3 face;
 varying vec4 turf; // оттенок травы, w - земля нетронутая
-varying vec3 dim; // свет неба и отсвет
-varying vec3 beam; // солнце по форме земли
+varying vec3 glow; // свет огней
 varying vec4 shade; // xy - место на картинке теней, z - туман, w - к солнцу или от него
 varying float nook; // насколько близко складка у стены дома: в ней тень
 varying vec4 near; // x - уровень картинки, y - верить ли карте дёрна, z - насколько видна кромка дёрна, w - большие пятна
 
-/// Высота карты валунов со всех трёх сторон: at - место, n - куда смотрит земля, size - метров в карте.
-float pile(vec3 at, vec3 n, float size, float lod) {
-	vec3 w = pow(abs(n), vec3(5.0));
-	w /= w.x + w.y + w.z;
-	float h = w.y > 0.02 ? w.y * textureLod(lumps, at.xz / size, lod).a : 0.0;
-	if (w.x > 0.02) h += w.x * textureLod(lumps, vec2(at.z, -at.y) / size, lod).a;
-	if (w.z > 0.02) h += w.z * textureLod(lumps, vec2(at.x, -at.y) / size + 0.37, lod).a;
-	return h;
-}
-
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	face = NORMAL;
-	dim = fill_at(NORMAL, 1.0);
-	beam = beam_at(NORMAL);
 	turf = CUSTOM0 * vec4(1.84, 2.16, 1.90, 1.0); // дёрн чуть свежее, чем в ядре
 	vec3 look = CAMERA_POSITION_WORLD - place;
 	float dist = length(look);
 	shade = vec4(dot(place, shade_x.xyz) + shade_x.w, dot(place, shade_y.xyz) + shade_y.w, fog_at(dist), dot(NORMAL, sun_dir.xyz) * 3.0 + 0.1);
-	// Земля у ног поднята по-настоящему: мелкую сетку ведёт карта валунов, а саму землю под ней опускаем.
-	float close = rock_near > 1.0 ? st(rock_near, rock_near * 0.72, dist) : 0.0;
-	nook = 0.0;
-	if (close > 0.001) {
-		float hard = st(0.34, 0.66, UV.y) * st(0.66, 0.36, UV.x);
-		float loose = (1.0 - st(0.34, 0.66, UV.y)) * st(0.70, 0.40, UV.x);
-		// На откосе и в яме бугры со всех сторон, на ровном - только вверх. Те же доли, что в рисунке ниже.
-		float bank = clamp(max(st(0.80, 0.55, NORMAL.y) * st(0.4, 0.9, turf.w), st(0.6, 0.3, turf.w) * st(0.0, 0.03, COLOR.a)) * 3.0, 0.0, 1.0);
-		if (fine > 0.5) {
-			float up = 0.012;
-			if (hard > 0.001) up += (mix(0.0, RISE, (pile(place, NORMAL, STONE, 3.0) - 0.1) / 0.9) - SINK) * hard;
-			float h = textureLod(lumps, (place.xz * 1.15 + 3.7) / 3.3, 3.6).a;
-			if (loose > 0.001) {
-				up += (h - 0.90) * LOOSE * loose * (1.0 - bank);
-				if (bank > 0.01) up += (pile(place, NORMAL, turf.w < 0.5 ? 3.6 : 5.2, 3.4) - 0.90) * CLOD * loose * bank;
-			}
-			VERTEX += NORMAL * up * close * (1.0 - 0.7 * CUSTOM1.x);
-			nook = CUSTOM1.x * close;
-		} else {
-			VERTEX -= NORMAL * (hard * (SINK + 0.05) + loose * mix(LOOSE, CLOD, bank)) * close;
-		}
-	}
-	// Уровень картинки считаем сами: на стыке слоёв у движка он скачет, и по краю бежит кайма.
-	float step_m = dot_size(dist, abs(dot(look, NORMAL)) / dist, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y);
-	near = vec4(log2(step_m * (TILE * 1024.0)), clamp((44.0 - length(look.xz)) * 0.12, 0.0, 1.0), clamp(1.6 - dist * 0.025, 0.0, 1.0), textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5);
+	VERTEX += NORMAL * bump(UV, NORMAL, CUSTOM0.a, COLOR.a, CUSTOM1.xy, dist);
+	nook = fine > 0.5 ? CUSTOM1.x : 0.0;
+	glow = amb_light.w > 0.5 ? fires_on(place, NORMAL, 1.0) : vec3(0.0);
+	near = vec4(level_at(look, dist, NORMAL, PROJECTION_MATRIX[1][1], VIEWPORT_SIZE.y), clamp((44.0 - length(look.xz)) * 0.12, 0.0, 1.0), clamp(1.6 - dist * 0.025, 0.0, 1.0), textureLod(noise_map, place.xz * 0.013, 0.0).r - 0.5);
 }
 
 void fragment() {
@@ -105,53 +51,12 @@ void fragment() {
 		vec2 here = textureLod(lawn_map, place.xz / 128.0, 0.0).rg;
 		round_in *= clamp(here.y * 4.0 - 1.0, 0.0, 1.0) * step(COLOR.a, 0.16); // под землёй своя трава не растёт
 		if (round_in > 0.02) {
-			vec3 ray = place - CAMERA_POSITION_WORLD;
-			float tall = LEDGE * round_in * clamp(here.y * 2.0 - 1.0, 0.0, 1.0);
-			vec2 lean = -ray.xz / max(-ray.y, 0.25 * length(ray.xz));
-			float top = textureLod(lawn_map, (place.xz + lean * tall) / 128.0, 0.0).r;
-			float full = 0.5 + ROUND / REACH;
-			float m = here.x;
-			if (tall < 0.012) {
-				m = here.x;
-			} else if (min(here.x, top) < full && max(here.x, top) > 0.5) {
-				m = 0.0;
-				float h_was = tall;
-				for (int i = 0; i < 7; i++) {
-					float h = tall * (1.0 - float(i) / 6.0);
-					float q = textureLod(lawn_map, (place.xz + lean * h) / 128.0, 0.0).r;
-					float e = clamp((q - 0.5) * REACH / ROUND, 0.0, 1.0);
-					float over = h - tall * sqrt(e * (2.0 - e));
-					if (over <= 0.0 && q > 0.5) {
-						// Два уточнения пополам: иначе бок идёт ступеньками.
-						for (int k = 0; k < 3; k++) {
-							float mid = 0.5 * (h + h_was);
-							float b = textureLod(lawn_map, (place.xz + lean * mid) / 128.0, 0.0).r;
-							float be = clamp((b - 0.5) * REACH / ROUND, 0.0, 1.0);
-							if (mid <= tall * sqrt(be * (2.0 - be))) h = mid; else h_was = mid;
-						}
-						top_at = place.xz + lean * h;
-						m = 1.0;
-						low = h / tall;
-						break;
-					}
-					h_was = h;
-				}
-				if (m > 0.5) {
-					vec4 s = vec4(textureLod(lawn_map, (top_at + vec2(0.25, 0.0)) / 128.0, 0.0).r, textureLod(lawn_map, (top_at - vec2(0.25, 0.0)) / 128.0, 0.0).r,
-						textureLod(lawn_map, (top_at + vec2(0.0, 0.25)) / 128.0, 0.0).r, textureLod(lawn_map, (top_at - vec2(0.0, 0.25)) / 128.0, 0.0).r);
-					vec2 off = vec2(s.y - s.x, s.w - s.z);
-					float e = 1.0 - sqrt(max(1.0 - low * low, 0.0));
-					puff = 1.0 - e;
-					out_n = normalize(face * (0.12 + e) + vec3(off.x, 0.0, off.y) / max(length(off), 0.001) * puff);
-				}
-			}
-			float mapped = m > 0.5 ? 1.0 : 0.5 - max(0.5 - here.x, 0.02);
-			// Тень дёрна на земле рядом: мягкая вокруг и гуще со стороны от солнца.
-			if (m <= 0.5) {
-				float cast = textureLod(lawn_map, (place.xz + sun_dir.xz / max(sun_dir.y, 0.3) * tall * 0.75) / 128.0, 0.0).r;
-				ledge_shade = 1.0 - (0.42 * st(0.44, 0.58, cast) + 0.22 * st(0.34, 0.5, here.x)) * tall / LEDGE;
-			}
-			g = round_in > 0.5 ? mapped : g;
+			vec3 bend = vec3(0.0);
+			vec3 q = turf_edge(place, CAMERA_POSITION_WORLD, here, round_in, top_at, low, bend);
+			puff = bend.z;
+			if (puff > 0.0) out_n = normalize(face * (1.12 - puff) + vec3(bend.x, 0.0, bend.y) * puff);
+			ledge_shade = q.y;
+			g = round_in > 0.5 ? q.x : g;
 			px = round_in > 0.5 ? 0.0001 : px;
 		}
 	}
@@ -224,15 +129,10 @@ void fragment() {
 		if (UV.y > 1.5) emit = lin(q) * 0.9;
 		c = mix(q, c, grass);
 	}
-	// Под водой по дну бегут светлые прожилки.
-	if (place.y < -0.15 && COLOR.a < 0.02) {
-		float a = texture(noise_map, place.xz * 0.27 + vec2(TIME * 0.018, TIME * 0.011)).g;
-		float b = texture(noise_map, place.xz * 0.22 - vec2(TIME * 0.014, -TIME * 0.016)).g;
-		c += vec3(0.11, 0.125, 0.085) * clamp(1.0 - abs(a - b) * 16.0, 0.0, 1.0) * clamp(-place.y * 1.2, 0.0, 1.0);
-	}
-	float sun = sun_soft(shade_map, shade.xy, place.y, 0.1);
-	vec3 light = dim;
-	vec3 lit = beam;
+	if (place.y < -0.15 && COLOR.a < 0.02) c += veins(place, TIME);
+	float sun = sun_on(shade.xy, place.y);
+	vec3 light = fill_at(face, 1.0);
+	vec3 lit = beam_at(face);
 	vec3 wet = vec3(0.0);
 	if (grass > 0.5 && puff <= 0.0) {
 		vec4 clay = dented(lumps, place.xz, normalize(face), near.x - 8.45, mix(0.55, 0.75, clamp(max(season_b.x, -UV2.y), 0.0, 1.0)));
@@ -257,6 +157,6 @@ void fragment() {
 		wet = gleam_at(out_n, normalize(CAMERA_POSITION_WORLD - place), knob_ao, 0.5) * sun * clamp(knob * 1.6 - 0.3, 0.0, 1.0);
 	}
 	if (nook > 0.0) c *= mix(vec3(1.0), vec3(0.42, 0.30, 0.34), nook);
-	if (amb_light.w > 0.5) light += fires_on(place, out_n, knob_ao);
+	light += glow * (0.35 + 0.75 * knob_ao);
 	ALBEDO = shine_wet(c, light + lit * sun, wet, shade.z) + emit;
 }

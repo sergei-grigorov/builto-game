@@ -515,6 +515,8 @@ TEST_CASE("Мелкая сетка земли: та же поверхность,
     m.idx = {0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5};
     const auto cells = ground_cells(m, 4);
     REQUIRE(cells.size() == 1);
+    // Камень с травой рядом - это «прочее»: у лёгких шейдеров границ пород нет.
+    CHECK(covers(m, 0)[0] == Cover::rest);
     CHECK(cells[0] == ChunkKey{0, 0, 0});
     const MeshData fine = relief(m, {0, 0, 0}, {4, 4, 4}, {4, 0, 0}).mesh;
     CHECK(fine.idx.size() == 2 * 16 * 3); // два каменистых треугольника, каждый на 16
@@ -536,6 +538,44 @@ TEST_CASE("Мелкая сетка земли: та же поверхность,
     CHECK(area == doctest::Approx(2.0F));
     CHECK(relief(m, {4, 0, 0}, {8, 4, 4}, {4, 3, 8}).mesh.idx.empty());
     CHECK(relief(m, {0, 0, 0}, {4, 4, 4}, {4, 3, 8}).mesh.idx.size() == (2 * 16 + 2 * 9) * 3);
+}
+
+TEST_CASE("Земля делится по видам, а бугры мелкой сетки лежат в пределах") {
+    MeshData m;
+    // Полоса в 12 м вдоль x: трава, дальше песок, дальше скала.
+    for (int x = 0; x <= 24; ++x)
+        for (int z = 0; z <= 1; ++z) {
+            m.pos.insert(m.pos.end(), {static_cast<float>(x) / 2, 1.0F, static_cast<float>(z)});
+            m.nrm.insert(m.nrm.end(), {0, 1, 0});
+            m.col.insert(m.col.end(), {0.5F, 0.5F, 0.5F, 0});
+            m.uv.insert(m.uv.end(), {x < 9 ? 1.0F : 0.0F, x > 16 ? 1.0F : 0.0F});
+            m.uv2.insert(m.uv2.end(), {x >= 9 && x <= 16 ? 1.0F : 0.0F, 0});
+            m.turf.insert(m.turf.end(), {128, 128, 128, 255});
+            if (x < 24 && z == 0) {
+                const int a = x * 2;
+                m.idx.insert(m.idx.end(), {a, a + 1, a + 2, a + 2, a + 1, a + 3});
+            }
+        }
+    const auto is = covers(m, 1);
+    CHECK(is[0] == Cover::turf);
+    CHECK(is[16] == Cover::edge); // между травой и песком
+    CHECK(is[24] == Cover::bare);
+    CHECK(is[32] == Cover::rest); // между песком и скалой
+    CHECK(is[46] == Cover::rock);
+    // Карта высот: половина щелей, половина макушек.
+    std::vector<std::uint8_t> h(64 * 64);
+    for (std::size_t i = 0; i < h.size(); ++i)
+        h[i] = i / 32 % 2 == 0 ? 25 : 255;
+    const Relief got = relief(m, {0, 0, 0}, {12, 2, 2}, {4, 3, 0}, {}, {}, Lumps(h, 64));
+    int lo = 255, hi = 0;
+    for (std::size_t v = 1; v < got.made.size(); v += 4) {
+        lo = std::min<int>(lo, got.made[v]);
+        hi = std::max<int>(hi, got.made[v]);
+    }
+    CHECK(lo > 60); // щель не глубже, чем опущена земля под сеткой: 0,165 м
+    CHECK(lo < 90);
+    CHECK(hi > 140);
+    CHECK(hi < 170);
 }
 
 TEST_CASE("У стены дома земля поднимается валиком и заворачивается вниз") {
@@ -560,7 +600,7 @@ TEST_CASE("У стены дома земля поднимается валико
     const std::vector<Wall> walls{{0, 3, 1, 0, 2, 5, 1.4F, 0.2F}};
     const Relief got = relief(m, {0, 0, 0}, {6, 6, 6}, {0, 0, 8}, {}, walls);
     REQUIRE(!got.mesh.idx.empty());
-    REQUIRE(got.nook.size() == got.mesh.pos.size() / 3 * 4);
+    REQUIRE(got.made.size() == got.mesh.pos.size() / 3 * 4);
     float top = 0, seam = 0, away = 0;
     for (std::size_t v = 0; v < got.mesh.pos.size() / 3; ++v) {
         const float x = got.mesh.pos[v * 3], y = got.mesh.pos[v * 3 + 1] - 1;

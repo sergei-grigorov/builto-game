@@ -65,7 +65,7 @@ func _ready() -> void:
 		[Lang.t("без дальней земли"), func() -> Callable: return _hide(G.terrain._tiles.values())],
 		[Lang.t("без воды"), func() -> Callable: return _hide(_water())],
 		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
-		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(["turf", "terrain", "terrain_far:mid", "terrain_far:far"])],
+		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(["turf", "bare", "edge", "rock", "terrain", "terrain_far:mid", "terrain_far:far"])],
 		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "solid", "solid:skin", "person"])],
 		[Lang.t("совсем пусто"), func() -> Callable: return _hide(G.flora._grass.values() + _plants() + G.flora._far.values() + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.hud.pad])],
 		[Lang.t("без расчётов игры"), func() -> Callable:

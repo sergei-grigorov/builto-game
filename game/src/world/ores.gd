@@ -75,11 +75,11 @@ static func aimed(w: BuiltoWorld, at: Vector3) -> Dictionary:
 
 ## Сетка всех видимых кусков одной части земли. Работает в рабочем потоке. a - ответ ядра.
 static func build(w: BuiltoWorld, org: Vector3, a: Array) -> ArrayMesh:
-	if a.size() < 2 or (a[1] as Array).is_empty():
+	if a.size() < 5 or (a[4] as Array).is_empty():  # руда бывает только в «прочей» земле
 		return null
-	var v: PackedVector3Array = a[1][0]
-	var n: PackedVector3Array = a[1][1]
-	var uv: PackedVector2Array = a[1][3]
+	var v: PackedVector3Array = a[4][0]
+	var n: PackedVector3Array = a[4][1]
+	var uv: PackedVector2Array = a[4][3]
 	var seen := {}
 	var st: Pile = null
 	for i in v.size():

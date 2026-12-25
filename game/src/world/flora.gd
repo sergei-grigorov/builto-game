@@ -391,7 +391,7 @@ func _ask_rims(k: Vector2i) -> void:
 		var a: Array = w.rims(k.x, k.y)
 		var m: ArrayMesh = null
 		if not a.is_empty():
-			m = Terrain._mesh([a, []])
+			m = Terrain._mesh([a])
 		_rims_done.call_deferred(k, ver, m))
 
 

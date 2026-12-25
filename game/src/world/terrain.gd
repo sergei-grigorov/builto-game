@@ -228,7 +228,7 @@ func _build(items: Array, chunk: Variant = null) -> void:
 			if not a.is_empty():
 				var at := Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0)
 				mesh = _mesh(a)
-				land = a[2]
+				land = a[5]
 				ore = Ores.build(w, at, a)
 				if rocks:
 					stones = Bumps.prepare(w, a, mesh, at, q[1], eye, feet)
@@ -267,11 +267,16 @@ func _knead(batch: Dictionary) -> void:
 const THIN: Array[float] = [0.025, 0.05]
 
 
-## Из одной сетки ядра - до двух поверхностей: чистая трава и всё остальное. Имена материалов лежат в метке.
+## Виды земли, у каждого свой шейдер: сплошная трава, голая земля и песок, край дёрна, скала и всё остальное. Порядок - как в ядре.
+const KINDS: Array[String] = ["turf", "bare", "edge", "rock", "terrain"]
+const PAINTED: Array[String] = ["turf", "bare", "edge", "rock", "terrain", "turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine"]
+
+
+## Из одной сетки ядра - по поверхности на каждый вид земли. Имена материалов лежат в метке.
 static func _mesh(parts: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	var mats: Array[String] = []
-	for i in 2:
+	for i in mini(parts.size(), KINDS.size()):
 		var a: Array = parts[i]
 		if a.is_empty():
 			continue
@@ -290,7 +295,7 @@ static func _mesh(parts: Array) -> ArrayMesh:
 				if (a[7][k] as PackedInt32Array).size() < (a[4] as PackedInt32Array).size():
 					far[THIN[k]] = a[7][k]
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, TURF)
-		mats.append(["turf", "terrain"][i])
+		mats.append(KINDS[i])
 	m.set_meta("mats", mats)
 	return m
 
@@ -527,7 +532,7 @@ func _tile_done(k: String, q: Array, a: Array) -> void:
 	_tile_wait.erase(k)
 	if G.world == null or _tiles.has(k):
 		return
-	var m := _mesh([[], a])
+	var m := _mesh([[], [], [], [], a])
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.position = Vector3(q[1] * q[0], 0, q[2] * q[0])

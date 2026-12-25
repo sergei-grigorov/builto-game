@@ -1,6 +1,6 @@
 class_name Bumps
 extends RefCounted
-## Земля у самых ног выпуклая по-настоящему: поверх куска ложится мелкая сетка, и её вершины поднимает шейдер
+## Земля у самых ног выпуклая по-настоящему: поверх куска ложится мелкая сетка, и её вершины подняты ядром
 ## по той же карте валунов, что рисует их вдали: камни, комья, бугры дороги и песка. Сама земля под ней опущена, поэтому стыков
 ## и щелей не видно. Ровной траве хватает своей сетки, кроме полосы у стен, где земля подступает к дому, см. Footing.
 
@@ -12,6 +12,7 @@ const SOFT := 3  # то же для земли и песка: бугры у ни
 const RIM := 6  # и у стены дома, где земля загибается к подошве
 const NEW := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT  # складка у стены
 
+static var _known := false  # ядро уже знает высоты карты валунов
 var foot := Footing.new()
 var _land: Terrain
 var _wait := 0.0
@@ -26,6 +27,19 @@ var _lock := Mutex.new()
 
 func _init(land: Terrain) -> void:
 	_land = land
+	if not _known:
+		var pic: Image = (load("res://assets/tex/lumps.png") as Texture2D).get_image()
+		if pic != null:  # без экрана картинок нет, там земля просто ровная
+			_known = true
+			pic.decompress()
+			pic.clear_mipmaps()
+			pic.convert(Image.FORMAT_RGBA8)
+			var all := pic.get_data()
+			var tall := PackedByteArray()
+			tall.resize(all.size() / 4)
+			for i in tall.size():
+				tall[i] = all[i * 4 + 3]
+			BuiltoWorld.set_lumps(tall, pic.get_width())
 
 
 static func on() -> bool:
@@ -42,22 +56,25 @@ static func _far(at: Vector3, cell: Vector3i, eye: Vector3) -> float:
 
 
 ## Запомнить в сетке куска, где в ней что. Зовётся в рабочем потоке и отдаёт сразу клетки у ног, чтобы яма от лопаты
-## появилась уже с комьями, а не гладкой. parts - сплошная трава и всё остальное.
+## появилась уже с комьями, а не гладкой. parts - земля по видам, см. Terrain.KINDS.
 static func prepare(w: BuiltoWorld, parts: Array, mesh: ArrayMesh, at: Vector3, part: bool, eye: Vector3, feet: Array) -> Array:
 	var out := []
-	for i in 2:
+	var kinds := []
+	for i in Terrain.KINDS.size():
 		var land: Array = parts[i]
 		if land.is_empty():
 			continue
 		var cells: Array = w.ground_cells(land, CELL)
-		var name := "lawn" if i == 0 else "rock"
-		mesh.set_meta(name, {"land": land, "cells": cells, "fine": Vector3i(0, 0, RIM) if i == 0 else Vector3i(2, 2, RIM / 2) if part else Vector3i(FINE, SOFT, RIM), "name": name, "at": at, "bare": {}})
+		var fine := Vector3i(0, 0, RIM) if i == 0 else Vector3i(2, 2, RIM / 2) if part else Vector3i(FINE, SOFT, RIM)
+		var kind := {"land": land, "cells": cells, "fine": fine, "name": Terrain.KINDS[i], "at": at, "bare": {}}
+		kinds.append(kind)
 		for c: Vector3i in cells:
 			if _far(at, c, eye) > 7.0:
 				continue
 			var walls := Footing.near(feet, at + Vector3(c) * CELL, CELL)
-			if i == 1 or not walls.is_empty():
-				out.append_array(bake(w, mesh.get_meta(name), [c], walls))
+			if i > 0 or not walls.is_empty():
+				out.append_array(bake(w, kind, [c], walls))
+	mesh.set_meta("kinds", kinds)
 	return out
 
 
@@ -101,7 +118,7 @@ static func lay(mi: MeshInstance3D, tiles: Array) -> void:
 		o.mesh = t[1]
 		o.set_meta("cell", t[0])
 		o.set_meta("walls", t[3])
-		o.material_override = G.mat("terrain:rock")
+		o.material_override = G.mat(str(t[2]) + ":fine")
 		o.sorting_offset = 40.0  # сначала камни, потом земля под ними: закрытое не красится дважды
 		Shade.cast(o, false)
 		mi.add_child(o)
@@ -169,9 +186,8 @@ func _around(mi: MeshInstance3D, eye: Vector3, r: float) -> void:
 		if n.has_meta("cell") and _far(mi.position, n.get_meta("cell"), eye) > r + 2.5:
 			n.queue_free()
 			mi.remove_child(n)
-	for name: String in ["rock", "lawn"]:
-		if mi.mesh.has_meta(name):
-			_grow(mi, mi.mesh.get_meta(name), eye, r)
+	for kind: Dictionary in mi.mesh.get_meta("kinds", []):
+		_grow(mi, kind, eye, r)
 
 
 func _grow(mi: MeshInstance3D, rock: Dictionary, eye: Vector3, r: float) -> void:
@@ -182,7 +198,7 @@ func _grow(mi: MeshInstance3D, rock: Dictionary, eye: Vector3, r: float) -> void
 		# Клетка переделывается, когда рядом поставили или снесли дом.
 		var walls := Footing.near(foot.list, mi.position + Vector3(c) * CELL, CELL)
 		var o := mi.get_node_or_null(_key(rock.name, c))
-		if o == null and rock.name == "lawn" and (walls.is_empty() or rock.bare.get(c) == hash(walls)) or o != null and o.get_meta("walls") == hash(walls):
+		if o == null and rock.name == "turf" and (walls.is_empty() or rock.bare.get(c) == hash(walls)) or o != null and o.get_meta("walls") == hash(walls):
 			continue
 		var key := [id, rock.name, c]
 		_flying[key] = true

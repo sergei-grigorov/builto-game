@@ -409,6 +409,9 @@ static func people(name: String) -> Mesh:
 const PAINTS: Dictionary = {
 	"terrain": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
 	"turf": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"bare": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"edge": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"rock": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise"},
 	"bilge": {"noise_map": "noise"},
@@ -434,7 +437,7 @@ static func mat(name: String) -> ShaderMaterial:
 		match name:
 			"multi:built":
 				m.set_shader_parameter("roofed", 1.0)
-			"terrain:rock":
+			"turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine":
 				m.set_shader_parameter("fine", 1.0)
 			"solid:liq":
 				m.set_shader_parameter("plain", 1.0)

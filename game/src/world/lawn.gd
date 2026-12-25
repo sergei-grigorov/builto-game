@@ -17,7 +17,7 @@ func _init() -> void:
 	var n := SIDE * 64
 	_pic = Image.create(n, n, false, Image.FORMAT_RG8)
 	_tex = ImageTexture.create_from_image(_pic)
-	for m: String in ["terrain", "terrain:rock"]:
+	for m: String in ["edge", "edge:fine", "terrain", "terrain:fine"]:
 		G.mat(m).set_shader_parameter("lawn_map", _tex)
 
 

@@ -17,6 +17,7 @@ public:
     [[nodiscard]] godot::Array build_chunk(godot::Vector3i key) const;
     [[nodiscard]] godot::Array build_part(godot::Vector3i key) const;
     [[nodiscard]] godot::Array ground_cells(const godot::Array& land, double cell) const;
+    static void set_lumps(const godot::PackedByteArray& height, int size);
     [[nodiscard]] godot::Array relief(const godot::Array& land, const godot::Array& cells,
                                       double cell, godot::Vector3i fine, godot::Vector3 at,
                                       const godot::PackedFloat32Array& walls) const;
