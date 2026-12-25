@@ -104,7 +104,7 @@ class Band:
 		if not me:
 			a.list.append(Acts.act(Lang.t("Попроситься в отряд..."), "@talk", "", 0.0, func() -> void:
 				Enlist.ask(q.pname, "%s, %s" % [title(), Lang.t("людей: %d") % squad.mates.size()], Lang.t("Живёшь и ешь с ними, работу даёт вожак и платит за неё. Уйти можно в любой день"), enlist.bind(q), func() -> void:
-					if G.folk.culprit.low.confess(id, q):
+					if is_instance_valid(q) and G.folk.culprit.low.confess(id, q):
 						enlist(q))))
 			return true
 		if ask != "":
@@ -130,9 +130,11 @@ class Band:
 		ask = ""
 		G.say(Lang.t("%s: ну, бывай. Дорогу к костру знаешь") % lead().get("name", ""))
 
-	func enlist(q: Person) -> void:
-		if not is_instance_valid(q):
+	## Пока игрок читал вопрос, тот, кто звал, мог пропасть.
+	func enlist(who: Variant) -> void:
+		if not is_instance_valid(who):
 			return
+		var q := who as Person
 		if int(home().get("rep", 0)) < -20:
 			G.say(Lang.t("%s: наслышаны о тебе. Нет, нам беды не надо") % q.pname, "bad")
 			return

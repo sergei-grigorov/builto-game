@@ -133,7 +133,7 @@ var _from: Array = []  # при каких обстоятельствах и к�
 ## секунды. Повёл взгляд, шагнул, сменил вещь или что-то сделал - новые сразу.
 func _look(now: bool) -> void:
 	var p := G.player
-	var was := {} if now or list.is_empty() else {"list": list.duplicate(), "face": face.duplicate(), "label": label, "bar": bar, "target": target, "hit": hit, "plan": _plan, "bad": _plan_bad,
+	var was := {} if now or list.is_empty() else {"list": list.duplicate(), "face": face.duplicate(), "label": label, "bar": bar, "target": target, "had": is_instance_valid(target), "hit": hit, "plan": _plan, "bad": _plan_bad,
 		"ghost": [_ghost.visible, _ghost.mesh, _ghost.global_transform, _ghost_mat.albedo_color]}
 	dirty = false
 	_scan()
@@ -142,7 +142,7 @@ func _look(now: bool) -> void:
 	var here := [p.bag.sel, hand_id(), p.rest, p.deck, p.vehicle, p.mount, p.in_water, tug.busy(), Haul.busy()]
 	var on := [hit.get("collider"), hit.get("shape", 0)]
 	var same: bool = not was.is_empty() and _from.size() == 5 and here == _from[0] and _from[1].dot(p.look()) > cos(Rank.SHIVER) and _from[2].distance_to(p.global_position) < 0.12
-	if same and on != _from[3] and _names(list) != _names(was.list) and Time.get_ticks_msec() < int(_from[4]) + int(Rank.HOLD * 1000.0) and (was.target == null or is_instance_valid(was.target)):
+	if same and on != _from[3] and _names(list) != _names(was.list) and Time.get_ticks_msec() < int(_from[4]) + int(Rank.HOLD * 1000.0) and was.had == is_instance_valid(was.target) and is_instance_valid(was.hit.get("collider")) == was.hit.has("collider"):
 		list.assign(was.list)
 		face.assign(was.face)
 		label = was.label

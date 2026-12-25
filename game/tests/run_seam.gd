@@ -1,7 +1,7 @@
 extends RefCounted
 ## Границы подробности: насколько заметно, когда ближний вид сменяется дальним. Игрок идёт, а смотрим неподвижной камерой с места, откуда
 ## он вышел: всё, что изменилось между соседними шагами, - смена вида, а не ход. Нужна картинка (xvfb).
-## Арг: f лес, h дома, s судно, p люди; k - ещё и кадры глазами игрока через границу.
+## Арг: f лес, h дома; k - ещё и кадры глазами игрока через границу. c - без картинки: на ходу каждое дерево нарисовано ровно одним видом.
 
 const STEP := 1.0
 const LOUD := 12  # на сколько из 255 должен сдвинуться цвет точки, чтобы глаз это поймал
@@ -24,6 +24,9 @@ func run(tt: Node, seed_v: int) -> void:
 	G.player.hands.visible = false
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "f"
+	if only.contains("c"):
+		await _whole()
+		return
 	cam = Camera3D.new()
 	cam.far = 4000.0
 	t.add_child(cam)
@@ -31,6 +34,80 @@ func run(tt: Node, seed_v: int) -> void:
 		await _forest(only.contains("k"))
 	if only.contains("h"):
 		await _village(only.contains("k"))
+
+
+## Идём через лес: ни одно дерево, куст или скала не должны ни пропасть между ступенями, ни остаться без картинки.
+func _whole() -> void:
+	var from := G.player.global_position
+	var lost := 0
+	var bare := 0
+	var twice := 0
+	var all := 0
+	var most := 0
+	for i in 24:
+		_at(from + Vector3(1, 0, 0.6).normalized() * i * 3.0, Vector3.RIGHT)
+		await t.sec(0.6)
+		var F := G.flora
+		var held := {}  # ступень -> где стоят
+		for g: Vector3i in F._groups:
+			for m: String in F._groups[g]:
+				var b: PackedFloat32Array = F._groups[g][m].multimesh.buffer
+				for q in range(0, b.size(), 12):
+					var key := Vector3i(roundi(b[q + 3] * 50.0), g.y, roundi(b[q + 11] * 50.0))
+					twice += 1 if held.has(key) else 0
+					held[key] = m
+		var far := {}
+		for k: Vector2i in F._far:
+			var mm: MultiMesh = F._far[k].multimesh
+			var b: PackedFloat32Array = mm.buffer if mm else PackedFloat32Array()
+			for q in range(0, b.size(), 16):
+				far[Vector2i(roundi(b[q + 3] * 50.0), roundi(b[q + 11] * 50.0))] = true
+		most = maxi(most, F._near.size())
+		var p := G.player.global_position
+		for k: Vector2i in F._near:
+			for it: Dictionary in F._near[k].items:
+				if F.chops.has(it.id) or F.planted.has(it.id):
+					continue
+				var d: Dictionary = FloraDefs.LIST[it.k]
+				var n: String = F._kin(d, it)
+				var x := (float(it.p.x) * 1.0015 + float(it.p.z) * 1.4108)
+				var e := G.flat(it.p).distance_to(G.flat(p)) * (1.0 - 0.12 * (x - floorf(x)))
+				var edge := Flora._edge()
+				var pic := Scape.has(Flora.picture(n)) and d.t != "pick"
+				var step := Flora.SMALL if not Flora._stepped(n) else 0 if e < Flora.BODY else 1 if e < Flora.FORM else Flora.LOW if pic else Flora.FADE
+				if e > edge - 0.2:
+					continue
+				all += 1
+				if not held.has(Vector3i(roundi(it.p.x * 50.0), step, roundi(it.p.z * 50.0))):
+					lost += 1
+					if lost < 6:
+						print("    нет ", n, " ступень ", step, " в ", snappedf(e, 0.1), " м")
+				if pic and Flora._stepped(n) and not G.folk.quarter.glades(it.p, 40.0).any(func(g: Vector2) -> bool: return absf(g.x - it.p.x) < 6.0 and absf(g.y - it.p.z) < 6.0) and not far.has(Vector2i(roundi(it.p.x * 50.0), roundi(it.p.z * 50.0))):
+					bare += 1
+					if bare < 6:
+						print("    нет картинки: ", n)
+	t.ok(all > 500 and lost == 0, "каждое растение стоит в своей ступени: проверено %d, пропало %d" % [all, lost])
+	t.ok(twice == 0, "в одной ступени дважды не стоит: %d" % twice)
+	t.ok(bare == 0, "у каждого дерева, куста и скалы есть картинка вдали: без неё %d" % bare)
+	print("клеток с растениями не больше ", most)
+	# Срубили - картинки вдали тоже нет.
+	var tree := {}
+	for k: Vector2i in G.flora._near:
+		for it: Dictionary in G.flora._near[k].items:
+			if tree.is_empty() and FloraDefs.LIST[it.k].t == "tree" and not G.flora.planted.has(it.id):
+				tree = it
+	var seen := func() -> bool:
+		var k := Vector2i(floori(tree.p.x / Flora.FAR), floori(tree.p.z / Flora.FAR))
+		var mm: MultiMesh = G.flora._far[k].multimesh
+		if mm == null:
+			return false
+		for i in mm.instance_count:
+			if G.flat(mm.get_instance_transform(i).origin).distance_to(G.flat(tree.p)) < 0.1:
+				return true
+		return false
+	t.ok(seen.call(), "у дерева есть картинка")
+	G.flora.remove(tree, 0)
+	t.ok(await t.till(func() -> bool: return not seen.call(), 8.0), "срубили - картинка вдали пропала")
 
 
 ## Лес погуще недалеко от начала.
@@ -109,6 +186,7 @@ func _walk(name: String, from: Vector3, dir: Vector3, steps: int, eyes: bool) ->
 	var P := G.player
 	cam.global_transform = P.camera.global_transform
 	cam.fov = P.camera.fov
+	cam.cull_mask = P.camera.cull_mask  # то, что рисует только тени, игроку не видно
 	cam.make_current()
 	G.sky._dome.visible = false
 	var was: Image = null

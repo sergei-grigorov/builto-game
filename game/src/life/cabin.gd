@@ -1226,6 +1226,8 @@ func _round(q: Person, b: Mate, to: Vector3) -> Vector3:
 		for h in houses:
 			if (h.up or h.built) and G.flat((h.t as Transform3D).origin - q.global_position).length() < Route.LOOK:
 				all.append(Route.slab(h.t, float(h.hx) + 0.28, float(h.hz) + 0.28))
+				if h.has("pit"):  # погреб рядом с домом обходят, а не падают в яму
+					all.append(Route.slab((h.t as Transform3D) * Transform3D(Basis.IDENTITY, (h.pit as Vector3) - Vector3(0, 0, 1.0)), 1.5, 2.9))
 				if float(h.front) > 0.6 and h.built:
 					var d := (h.t as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -float(h.hz) - float(h.front) * 0.5))
 					if float(h.front) > 2.0:

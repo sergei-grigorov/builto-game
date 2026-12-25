@@ -1258,9 +1258,10 @@ class Hand extends Brain:
 				G.folk.squad.hire(q)))
 		return true
 
-	func _hire(q: Person) -> void:
-		if not is_instance_valid(ship) or ship.lost or not is_instance_valid(q):
+	func _hire(who: Variant) -> void:
+		if not is_instance_valid(ship) or ship.lost or not is_instance_valid(who):
 			return
+		var q := who as Person
 		trip.hired = true
 		trip.lift = false
 		Enlist.part()

@@ -936,6 +936,8 @@ func _baffled() -> void:
 	_path.clear()
 	_path_t = 0.0
 	_path_v += 1
+	if _path_v >= 2 and _climb_out():
+		return
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	if _path_v >= 3 and not _steps.is_empty():
 		_path_v = 0
@@ -948,6 +950,57 @@ func _baffled() -> void:
 	var at := Transform3D(Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + f * 0.95)
 	_block = [[at.affine_inverse(), 0.7, 0.35, at], Route._now() + 9.0]
 	_hand = -_hand
+
+
+const PIT := 0.75  # стенку выше этой сам не перепрыгнет
+
+
+## Свалился в яму: находит, где край ниже и сверху ничто не мешает, и вылезает там, а не топчется у стенки. true - полез.
+func _climb_out() -> bool:
+	var p := global_position
+	if _afloat or absf(G.world.top(p.x, p.z) - p.y) > 0.9:
+		return false  # в воде, на полу или под сводом
+	var shut := 0
+	var best := PackedVector3Array()
+	var bs := INF
+	for i in 24:
+		var a := i * TAU / 24.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var way := PackedVector3Array()
+		var y := p.y
+		var out := false
+		var steep := 0.0
+		for k in 13:
+			var q := p + d * (0.4 * (k + 1))
+			q.y = G.world.top(q.x, q.z) + 0.04
+			if out and q.y - y < 0.2:
+				way.append(q)  # ещё шаг от края
+				break
+			steep = maxf(steep, q.y - y)
+			y = q.y
+			way.append(q)
+			out = q.y - p.y > PIT
+		if not out:
+			continue
+		shut += 1
+		var cost := steep * 2.0 + way.size() * 0.12 + absf(way[-1].y - p.y) * 0.3
+		if cost >= bs or way[-1].y - p.y > 4.0:
+			continue
+		var from := p + Vector3(0, 0.9, 0)
+		var free := true
+		for q in way:
+			free = free and G.ray(from, q + Vector3(0, 0.9, 0), G.SOLID & ~G.LAYER_TERRAIN, [get_rid()]).is_empty()
+			from = q + Vector3(0, 0.9, 0)
+		if free:
+			bs = cost
+			best = way
+	if shut < 20 or best.is_empty():
+		return false  # не яма: с другой стороны и так выйдет
+	_way = best
+	_gate = {}
+	_exit = true
+	_pause = 0.0
+	return true
 
 
 var _gate: Dictionary = {}  # дорога из своей комнаты на улицу, см. Doorway
