@@ -46,14 +46,15 @@ func _pile(t: Node, v: Dictionary) -> void:
 	P.bag.slots[0] = {"id": c.raw(), "n": 2}
 	P.bag.sel = 0
 	P.bag.touch()
-	var was := c.pile
+	var all := func() -> float: return c.pile + c.gifts.stock()  # подаренное лежит отдельным штабелем
+	var was: float = all.call()
 	await t.aim(at + Vector3(0, 0.2, 0))
 	print("    ", P.acts.label, " ", t.names())
 	await t.shot("ex_pile0")
 	c.set_process(true)
 	await t.do("Положить")
-	t.ok(P.acts.target is SitePile or c.pile > was, "смотрим на кучу деревни")
-	t.ok(c.pile > was + 0.2, "легло в кучу: %.1f -> %.1f" % [was, c.pile])
+	t.ok(P.acts.target is SitePile or all.call() > was, "смотрим на кучу деревни")
+	t.ok(all.call() > was + 0.2, "легло в кучу: %.1f -> %.1f" % [was, all.call()])
 	await t.sec(0.5)
 	await t.shot("ex_pile1")
 	P.bag.slots[0] = {}
