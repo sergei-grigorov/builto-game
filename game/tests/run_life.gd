@@ -71,11 +71,11 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(1.5)
 	await t.put(deer.global_position + Vector3(1.4, 0.3, 0))
 	t.hold("knife_iron")
-	await t.aim(deer.global_position + Vector3(0, 0.25, 0))
+	await t.aim(_middle(deer))
 	print("    ", t.names())
 	await t.shot("l_carcass")
 	await t.do("Снять шкуру")
-	await t.aim(deer.global_position + Vector3(0, 0.25, 0))
+	await t.aim(_middle(deer))
 	print("    ", t.names())
 	for i in 8:
 		if t.has_act("Разделать") >= 0:
@@ -165,7 +165,13 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", t.names())
 	await t.do("Собрать урожай")
 	t.ok(P.bag.count("carrot") >= 4, "урожай собран: моркови %d" % P.bag.count("carrot"))
-	# Рыбалка.
+	# Рыбалка. Дикие хищники поблизости тут ни при чём.
+	for c: Creature in F.list.duplicate():
+		if not c.tame and str(Species.ALL[c.kind].mood) in ["wild", "angry"]:
+			F.list.erase(c)
+			c.queue_free()
+	F.set_process(false)  # и новые не придут
+	P.health = 100.0
 	var s := _water()
 	await t.put(s[0] + Vector3(0, 0.5, 0))
 	await t.sec(5.0)
@@ -192,6 +198,7 @@ func run(t: Node, seed_v: int) -> void:
 	for q in ["perch", "salmon", "cod", "tropic"]:
 		n += P.bag.count("fish_" + q)
 	t.ok(n > 0, "рыба поймана за %.0f с" % tm)
+	F.set_process(true)
 	# Времена года на одном месте.
 	await t.put(o + Vector3(0, 0.5, 0))
 	await t.sec(3.0)
@@ -248,3 +255,14 @@ func _glade(o: Vector3) -> Vector3:
 				most = near
 				best = Vector3(q.x, h, q.z)
 	return best
+
+
+## Середина того, что видно: лежачая туша - не там, где стоял зверь.
+func _middle(n: Node3D) -> Vector3:
+	var box := AABB()
+	for m: Node in n.find_children("*", "MeshInstance3D", true, false):
+		var q := m as MeshInstance3D
+		if q.is_visible_in_tree() and q.mesh != null:
+			var b := q.global_transform * q.mesh.get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+	return box.get_center()
