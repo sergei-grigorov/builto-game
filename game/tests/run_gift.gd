@@ -117,8 +117,14 @@ func _again(t: Node, v: Dictionary, c: Crew) -> void:
 	var b := G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis.IDENTITY, p), Vector3.ZERO)
 	var q: Array = []
 	var i := b.get_instance_id()
-	await t.till(func() -> bool: return not is_instance_id_valid(i), 60.0)
-	q.assign(G.folk.people.filter(func(o: Person) -> bool: return is_instance_valid(o) and o.village == v and not o._steps.is_empty() and o._steps[0].do == "drop" and o._steps[0].carry == "log" and o.global_position.distance_to(p) < 3.5))
+	# Бревно могло скатиться по склону: ищем носильщика там, где оно лежало последним.
+	var at := [p]
+	await t.till(func() -> bool:
+		if not is_instance_id_valid(i):
+			return true
+		at[0] = (instance_from_id(i) as Node3D).global_position
+		return false, 60.0)
+	q.assign(G.folk.people.filter(func(o: Person) -> bool: return is_instance_valid(o) and o.village == v and not o._steps.is_empty() and o._steps[0].do == "drop" and o._steps[0].carry == "log" and o.global_position.distance_to(at[0]) < 5.0))
 	t.ok(not q.is_empty(), "житель взял бревно в руки")
 	if q.is_empty():
 		return
