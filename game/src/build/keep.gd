@@ -73,12 +73,11 @@ func replace(i: int, st: Dictionary) -> void:
 ## Сундук и бочка в доме: у каждой вещи своя ячейка.
 class Chest extends Keep:
 	var piece: Build.Piece
-	var _had: Array = []  # что лежало, когда открыл
+	var _had := 0
 
 	func _init(p: Build.Piece) -> void:
 		piece = p
-		if piece.folk > 0:
-			_had = list().duplicate(true)
+		_had = _sum()
 
 	func title() -> String:
 		return Items.title(piece.item)
@@ -123,10 +122,14 @@ class Chest extends Keep:
 	func replace(i: int, st: Dictionary) -> void:
 		list()[i] = st
 
+	func _sum() -> int:
+		return (piece.data.items as Array).reduce(func(n: int, q: Dictionary) -> int: return n + int(q.get("n", 1)) if not q.is_empty() else n, 0)
+
 	func close() -> void:
 		var a: Array = piece.data.items
-		if piece.folk > 0:
-			G.folk.trial.looted(piece, _had, a)
+		var now := _sum()
+		if piece.folk > 0 and now < _had:
+			G.folk.gossip.spoil(piece.xf.origin, "steal", clampi(2 + (_had - now) / 3, 3, 10))
 		while not a.is_empty() and (a[-1] as Dictionary).is_empty():
 			a.pop_back()
 

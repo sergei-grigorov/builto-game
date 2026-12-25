@@ -21,9 +21,7 @@ static func lay(s: Squad, gun: bool) -> String:
 	drop(s)
 	var dry := _dry(w)
 	w += ((w - dry) * Vector3(1, 0, 1)).normalized() * 0.9  # плот длинный: корма у самой кромки, нос на глубине
-	var yaw := atan2(-(w - dry).x, -(w - dry).z)
-	w = LogRaft.off(w, yaw, w - dry)
-	s.plot = {"at": w, "dry": dry, "gun": gun, "logs": [], "tie": 0, "armed": false, "yaw": yaw}
+	s.plot = {"at": w, "dry": dry, "gun": gun, "logs": [], "tie": 0, "armed": false, "yaw": atan2(-(w - dry).x, -(w - dry).z)}
 	if s.depot == Vector3.INF or s.depot.distance_to(dry) > 60.0:
 		s.depot = _aside(dry, w)
 	return ""

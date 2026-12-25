@@ -793,7 +793,6 @@ static func placed(s: Yard.Ship, data: Dictionary) -> void:
 			cut(s, q, float(data.y))
 			Yard.touch()
 			s = Yard.ship_of(s.keel if s.host == null else s.host.piece_at(s.host.shape_owner_get_shape_index(s.keel.owner_id, 0)))
-		Jamb.make_way(s, list.map(func(q: Dictionary) -> Array: return [Vector2(q.p[0], q.p[1]), -Vector2(q.x[1], -float(q.x[0]))]), float(data.y))
 	for p in _all(s):
 		if p.data.get("only", false) or p.data.has("tall") or float(p.data.y) > float(data.y) - 1.4:
 			continue
@@ -1359,7 +1358,7 @@ static func shapes(data: Dictionary) -> Array[Shape3D]:
 	var only: bool = data.get("only", false)
 	var h := float(data.h)
 	var n := outs.size()
-	var posts: Array = (data.posts as Array).map(func(k: float) -> int: return int(k))  # после загрузки числа дробные, и номер столба в списке не нашёлся бы
+	var posts: Array = data.posts
 	var gap := int(data.get("gap", -1))
 	var more := (data.get("also", []) as Array).map(func(g: Variant) -> int: return int(g))  # проходы у второй лестницы
 	var i := 0

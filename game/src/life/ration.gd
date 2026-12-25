@@ -98,7 +98,9 @@ static func gave(key: String, id: String, n: int) -> bool:
 
 
 static func took(key: String, id: String, n: int) -> void:
-	var g: Dictionary = _given.get_or_add(key, {"day": -1, "sum": 0.0, "ids": {}})
+	var g: Dictionary = _given.get(key, {})
+	if g.is_empty():
+		return
 	var k := mini(n, int((g.ids as Dictionary).get(id, 0)))
 	g.ids[id] = int((g.ids as Dictionary).get(id, 0)) - k
 	g.sum = float(g.sum) - _worth(id) * n

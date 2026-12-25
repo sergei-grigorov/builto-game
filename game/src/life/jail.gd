@@ -123,7 +123,6 @@ func lock(v: Dictionary, q: Person = null) -> bool:
 	if q:
 		var b := Watch.new()
 		b.jail = self
-		b.ghost = q.brain != null and q.brain.ghost
 		q.brain = b
 		guard = q
 		_seek = null
@@ -132,7 +131,6 @@ func lock(v: Dictionary, q: Person = null) -> bool:
 		on.left = WAIT
 	else:
 		on.work = 0.0
-	Debt.hold(true)  # пока сидишь, срок уплаты стоит
 	_send("in", "arrest")
 	G.say(Lang.t("Стражник: Пойдём. Вещи твои пока у меня. Острог там, где метка, шагов %d. Сам иди, не заставляй подгонять") % roundi(G.flat(p.global_position - at).length() / 0.7), "bad")
 	return true
@@ -987,7 +985,6 @@ func deliver() -> void:
 		if float(on.work) + sum < need() and G.player.bag.take(e[0], e[1]):
 			sum += float(e[2])
 			Gifts.send(v, e[0], e[1])
-			Debt.toiled(v.id, e[0], e[1])
 	on.work = float(on.work) + sum
 	on.did = float(on.get("did", 0.0)) + sum
 	_lazy.reset()
@@ -1090,8 +1087,6 @@ func _free() -> void:
 	v.erase("wanted")
 	v.erase("petty")
 	v.clean = G.sky.time
-	v.erase("case")
-	G.folk.gossip.served(v)
 	v.rep = maxi(int(v.rep), -15)
 	on.day = false
 	on.erase("doom")
@@ -1145,7 +1140,6 @@ func _end(_fair: bool) -> void:
 	_open(late)
 	if late:
 		gate.late = 25.0
-	Debt.hold(false)
 	var pals: Array = on.get("pals", [])
 	var home: Dictionary = G.folk.villages[on.v]
 	on = {}
@@ -1313,7 +1307,6 @@ class Watch extends Brain:
 	var _come := false
 	var _lost := 0.0
 	var _way: Trip = null  # зашёл в камеру и выходит обратно
-	var _near := 0.0  # сколько топчется у двери: встал кто-то на его место
 
 	func label(q: Person) -> String:
 		return "%s, %s" % [q.pname, Lang.t("стражник")]
@@ -1436,8 +1429,7 @@ class Watch extends Brain:
 			_way = Trip.walk(PackedVector3Array([t * IN, t * OUT, side]))
 			return [Vector3.INF, 0.0]
 		if on.go == "out" and not second:
-			_near = _near + dt if Brain.to(q, side).length() < 3.0 else 0.0
-			if Brain.to(q, side).length() > 0.8 and _near < 6.0:
+			if Brain.to(q, side).length() > 0.8:
 				q.state = "walk"
 				return [Brain.to(q, side).normalized(), 1.8]
 			if not on.get("open", false):
@@ -1531,8 +1523,6 @@ class Taker extends Brain:
 
 	func _take(q: Person) -> void:
 		var v := q.village
-		if G.folk.trial.bring(v, q):
-			return  # сперва к старосте
 		if jail.lock(v, q):
 			return  # теперь он стражник острога и ведёт сам
 		done = true

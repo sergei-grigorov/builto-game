@@ -6,8 +6,6 @@ extends RefCounted
 ##
 ## Место груза: {p: точка мира} - берег и причал, {boat, p} - в осях лодки или плота, {deck: номер, p: точка в осях судна} - на судне.
 ## Палубы считаются снизу, как в Berth.levels: 0 - трюм, -1 - самая верхняя.
-##
-## На борту только свои: чужой (грузчик, посыльный лавки) застропит на причале и отойдёт, дальше работает команда судна.
 
 const LIGHT := 40.0  # кг: легче - несут на плече
 const GUN := 420.0  # пушка со станком
@@ -18,8 +16,6 @@ const REACH := 7.5  # дальше от блока груз по воздуху 
 
 var lifts: Array[Lift] = []
 var jobs: Array[Guns] = []
-var asks: Array = []  # привезли к борту и ждут, пока команда поднимет: {v, item, body, done, wait}
-var _t := 0.0
 static var _boards := {}
 
 
@@ -83,8 +79,8 @@ static func boards(v: Vehicle) -> Array:
 
 static func covered(tier: Dictionary, p: Vector2) -> bool:
 	for r: Rect2 in tier.get(floori(p.y), []):
-		if p.x > r.position.x - 0.03 and p.x < r.end.x + 0.03 and p.y > r.position.y - 0.03 and p.y < r.end.y + 0.03:
-			return true  # щель между досками - ещё не просвет
+		if p.x > r.position.x + 0.02 and p.x < r.end.x - 0.02 and p.y > r.position.y + 0.02 and p.y < r.end.y - 0.02:
+			return true
 	return false
 
 
@@ -309,133 +305,6 @@ static func _spend(v: Vehicle, id: String, n: int) -> void:
 # --- можно ли и кто этим займётся
 
 
-## Чьи люди служат на этом судне: его команда, отряд игрока на судах игрока и шайка, у которой он в команде.
-static func crews(v: Vehicle) -> Array[Squad]:
-	var out: Array[Squad] = []
-	var c := G.folk.fleet.of(v)
-	if c:
-		out.append(c)
-	if (c or v.folk == "") and not G.folk.squad in out:
-		out.append(G.folk.squad)
-	for b in G.folk.gang.list:
-		if is_instance_valid(b.squad.vessel) and b.squad.vessel == v and not b.squad in out:
-			out.append(b.squad)
-	return out
-
-
-## Свой ли человек на этом судне. Остальных на борт не пускают.
-static func own(v: Vehicle, q: Person) -> bool:
-	if not is_instance_valid(v) or not is_instance_valid(q):
-		return false
-	if q.brain is Mate:
-		return (q.brain as Mate).s in crews(v)
-	return v.folk != "" and str(q.village.get("id", "")) == v.folk
-
-
-## Стоит ли этот человек на судне.
-static func aboard(v: Vehicle, at: Vector3) -> bool:
-	var o := v.global_transform.affine_inverse() * at
-	var lv := Berth.levels(v)
-	return absf(o.x) < v._wide * 0.5 and absf(o.z) < v._len * 0.5 and o.y > (float(lv[0].y) if not lv.is_empty() else -2.0) - 0.6
-
-
-## Кто может взяться: ближние свои, не спят, не у руля на ходу.
-static func crew(v: Vehicle) -> Array[Person]:
-	var list: Array[Person] = []
-	for c in crews(v):
-		for m: Dictionary in c.mates:
-			var q := c.person(m)
-			if q == null or q.state == "sleep" or m.get("out", false) or m.get("away", false) or m.has("cap") and not v.moored and c.go or (q.brain as Mate).haul != null:
-				continue
-			if q.global_position.distance_to(v.global_position) < v._len * 0.5 + NEAR and not q in list:
-				list.append(q)
-	return list
-
-
-## На чём лежит эта точка мира: палуба судна, плот рядом или берег. Место груза с точкой по низу.
-static func place_of(v: Vehicle, p: Vector3) -> Dictionary:
-	if aboard(v, p):
-		var o := v.global_transform.affine_inverse() * p
-		return {"deck": Guns.level(v, o.y + 0.3), "p": o}
-	var h := G.ray(p + Vector3(0, 0.5, 0), p - Vector3(0, 0.8, 0), G.LAYER_VEHICLE, [v.get_rid()])
-	if not h.is_empty() and h.collider is Vehicle:
-		var raft := h.collider as Vehicle
-		return {"boat": raft, "p": raft.global_transform.affine_inverse() * p}
-	return {"p": p}
-
-
-## Дорога по берегу, которой груз катят: точки по земле. Пусто - катить некуда или не нужно.
-static func trail(a: Vector3, b: Vector3) -> Array:
-	if G.flat(a).distance_to(G.flat(b)) < 0.8:
-		return []
-	var pts: Array = [a]
-	if a.distance_to(b) > 7.0:
-		for q: Array in Parcel.road(a, b).slice(1, -1):
-			if int(q[3]) == 0:
-				pts.append(Vector3(q[0], q[1], q[2]))
-	pts.append(b)
-	var out: Array = [a]
-	for i in pts.size() - 1:
-		var from: Vector3 = pts[i]
-		var to: Vector3 = pts[i + 1]
-		var n := maxi(1, ceili(from.distance_to(to) / 2.5))
-		for k in range(1, n + 1):
-			var p := from.lerp(to, float(k) / n)
-			if k < n:
-				p.y = G.world.surface(p.x, p.z, p.y + 1.2)
-			out.append(p)
-	return out
-
-
-## Свободное место на палубе d под груз s, недалеко от люка: {p - низ, в осях судна, yaw}. Пусто - негде.
-static func room(v: Vehicle, d: int, s: Vector3) -> Dictionary:
-	var lv := Berth.levels(v)
-	var r := route(v, d, s, Vector3(0, float(lv[d].y), 0))
-	if r.has("no"):
-		return {}
-	var y := float(lv[d].y)
-	var goal: Vector3 = r.stages[0].d
-	var mouth: Vector3 = r.stages[0].h
-	var free := maxf(s.x, s.z) * 0.5 + 0.35
-	# Под люком и там, куда груз опускают, оставляют свободно.
-	var shut: Array[Rect2] = []
-	for c: Vector3 in [goal, mouth]:
-		shut.append(Rect2(c.x - free, c.z - free, free * 2.0, free * 2.0))
-	for p in v.parts:
-		var o := p.xf.origin
-		var form: String = p.data.get("form", "")
-		if o.y < y - 0.35 or o.y > y + 2.0 or Rig.soft(p) or form in ["skin", "inner", "trim", "rib", "cap", "keel", "net", "deck", "rail", "balcony", "turret", "beam", "port"] or form == "" and p.fix == "" and p.item != "mast":
-			continue
-		var m := 0.6 if p.item in ["ladder", "helm"] or form in ["grate", "capstan"] else 0.10
-		var a := p.xf * AABB(p.size * -0.5, p.size) if p.item != "mast" else AABB(o - Vector3(0.35, 0, 0.35), Vector3(0.7, 1, 0.7))
-		shut.append(Rect2(a.position.x - m, a.position.z - m, a.size.x + m * 2.0, a.size.z + m * 2.0))
-	var best := {}
-	var bs := 1e9
-	var n := int(v._len * 0.42 / 0.3)
-	for i in range(-n, n + 1):
-		for j in range(-14, 15):
-			var c := Vector2(j * 0.25, i * 0.3)
-			var cost := c.distance_to(Vector2(goal.x, goal.z)) + maxf(0.0, 0.9 - absf(c.x))
-			if cost >= bs:
-				continue
-			var w: Array = lv[d].wide.get(floori(c.y / 0.25), [0.0, 0.0])
-			for turn in 2:
-				var e := Vector2(s.x, s.z) * 0.5 if turn == 0 else Vector2(s.z, s.x) * 0.5
-				var q := Rect2(c - e, e * 2.0)
-				if q.position.x < float(w[0]) + 0.08 or q.end.x > float(w[1]) - 0.08 or shut.any(func(x: Rect2) -> bool: return x.intersects(q)):
-					continue
-				if [Vector2.ZERO, e * 0.8, -e * 0.8, Vector2(e.x, -e.y) * 0.8, Vector2(-e.x, e.y) * 0.8].all(func(x: Vector2) -> bool: return covered(boards(v)[d], c + x)):
-					bs = cost
-					best = {"p": Vector3(c.x, y, c.y), "yaw": turn * PI * 0.5}
-					break
-	return best
-
-
-## Закреплённые в трюме и на палубах пушки, что ждут своего люка.
-static func held(v: Vehicle) -> Array:
-	return v.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "lashed" and p.data.has("st") and p.data.st.id == "cannon")
-
-
 ## Пройдёт ли такой груз на эту палубу и есть ли чем поднять. Пусто - можно, иначе причина.
 static func can(v: Vehicle, deck: int, kg: float, s: Vector3) -> String:
 	if not is_instance_valid(v) or v.lost or v.sunk:
@@ -481,171 +350,6 @@ func steps(_s: Squad, v: Vehicle, item: Dictionary, from: Dictionary, to: Dictio
 	return l.join(q) if l else []
 
 
-## Привезли к борту: лежит на причале, на плоту или в лодке ({p} или {boat, p}, точка по низу). Своя команда поднимет сама: пушку - к
-## пустому люку, а нет его - в трюм, остальное - на верхнюю палубу; там и закрепит. Пусто - приняли, груз лёг у борта и ждёт рук;
-## иначе причина, и груз остаётся у того, кто привёз. done получает "port", "hold", "deck" или "" - так и остался на берегу.
-func receive(v: Vehicle, from: Dictionary, item := {"id": "cannon", "n": 1}, done := Callable()) -> String:
-	var no := can(v, 0 if item.id == "cannon" else -1, weight(item), size(item))
-	if no != "" and item.id == "cannon":
-		var j := Guns.new()
-		j.v = v
-		no = "" if not j._fit(j.spots()).is_empty() else no
-	if no == "" and light(item):
-		no = Lang.t("Это носят руками")
-	if no != "":
-		return no
-	var at := world(v, from)
-	if at == Vector3.INF:
-		return Lang.t("Лодка с грузом ушла")
-	var body: LooseItem = G.loose.spawn(item.duplicate(true), Transform3D(Basis(Vector3.UP, v.global_rotation.y), at + Vector3(0, size(item).y * 0.5 + 0.03, 0)), Vector3.ZERO)
-	asks.append({"v": v, "item": item, "body": body, "done": done, "wait": 0.0})
-	return ""
-
-
-## Что привезли, поднимают по одному, когда команда свободна.
-func _hear() -> void:
-	for e: Dictionary in asks.duplicate():
-		if e.has("near"):
-			_recall(e)
-			continue
-		if not is_instance_valid(e.v) or e.v.lost or e.v.sunk:
-			asks.erase(e)
-			continue
-		if e.has("job"):
-			var j: Guns = e.job
-			if j.over:
-				asks.erase(e)
-				_tell(e, "port" if j.n > 0 else "")
-			continue
-		if e.has("lift"):
-			continue
-		if not is_instance_valid(e.body) or (e.body as Node).is_queued_for_deletion():
-			asks.erase(e)  # подняли по другому приказу или кто-то забрал
-			_tell(e, "port" if e.item.id == "cannon" and of(e.v) != null else "")
-			continue
-		if of(e.v) != null or lifts.any(func(l: Lift) -> bool: return l.v == e.v):
-			continue
-		e.wait = float(e.wait) + 1.0
-		var v: Vehicle = e.v
-		if v.linear_velocity.length() > 1.2 and v.driven:
-			continue
-		if crew(v).size() < 3:
-			if int(e.wait) == 20:
-				G.say(Lang.t("Груз лежит у борта: поднять некому, нужно хотя бы трое своих"), "bad")
-			continue
-		_take_in(e)
-
-
-func _tell(e: Dictionary, how: String) -> void:
-	if e.has("done") and (e.done as Callable).is_valid():
-		(e.done as Callable).call(how)
-
-
-func _take_in(e: Dictionary) -> void:
-	var v: Vehicle = e.v
-	var s := size(e.item)
-	var o: Vector3 = (e.body as LooseItem).global_position - Vector3(0, s.y * 0.5, 0)
-	if e.item.id == "cannon":
-		var j := Guns.new()
-		j.v = v
-		j.only = e.body
-		if not j._fit(j.spots()).is_empty() and j.check() == "":
-			jobs.append(j)
-			e.job = j
-			return
-	var d := 0 if e.item.id == "cannon" else Berth.levels(v).size() - 1
-	var to := room(v, d, s) if can(v, d, weight(e.item), s) == "" else {}
-	if to.is_empty() and d == 0:
-		d = Berth.levels(v).size() - 1
-		to = room(v, d, s) if can(v, d, weight(e.item), s) == "" else {}
-	if to.is_empty():
-		if int(e.wait) % 60 == 5:
-			G.say(Lang.t("Груз лежит у борта: на судне для него нет места"), "bad")
-		return
-	to.deck = d
-	var l := Lift.new()
-	l.v = v
-	l.item = e.item
-	l.from = place_of(v, o)
-	l.to = to
-	l.deck = d
-	var short := Guns.new()
-	short.v = v
-	short._by_z = clampf(float(route(v, d, s, to.p).stages[-1].h.z), -v._len * 0.3, v._len * 0.3)
-	var land := short.landing()
-	if not l.from.has("boat") and not land.is_empty() and not land.has("boat"):
-		l.trail = Lading.trail(o, land.p)
-		l.from = land
-	l.done = func(at: Transform3D) -> void:
-		asks.erase(e)
-		if l.end != "":
-			G.say(l.end, "bad")
-			_tell(e, "")
-			return
-		var inv := v.global_transform.affine_inverse()
-		var data := {"st": (e.item as Dictionary).duplicate(true), "ropes": 1}
-		if e.item.id == "cannon":
-			data.wait = true
-		v.attach("lashed", v.global_transform * Transform3D(Basis(Vector3.UP, (inv.basis * at.basis).get_euler().y), inv * at.origin), s, data)
-		G.say(Lang.t("Пушка в трюме, закреплена: встанет к первому свободному люку") if e.item.id == "cannon" and d == 0 else Lang.t("Груз на палубе, закреплён: %s") % Lang.low(Items.title(e.item.id)), "ok")
-		_tell(e, "hold" if d == 0 else "deck")
-	if not l.plan():
-		return
-	(e.body as Node).queue_free()
-	e.lift = l
-	lifts.append(l)
-	_call_hands(l)
-	l.hail_near()
-
-
-## Добрать своих на этот подъём.
-func _call_hands(l: Lift) -> void:
-	for q in crew(l.v):
-		if l.hands.size() < l.need:
-			l.join(q)
-
-
-## Появился пустой люк - пушку из трюма ставят к нему сами, пока судно стоит.
-func _fill_ports() -> void:
-	for c in G.folk.fleet.crews():
-		var v: Vehicle = c.vessel if is_instance_valid(c.vessel) else null
-		if v == null or v.lost or v.sunk or v.linear_velocity.length() > 0.6 or of(v) != null or lifts.any(func(l: Lift) -> bool: return l.v == v):
-			continue
-		var list := held(v).filter(func(p: Build.Piece) -> bool: return p.data.get("wait", false))
-		if list.is_empty() or crew(v).size() < 3:
-			continue
-		var j := Guns.new()
-		j.v = v
-		j.s = c
-		j.only = list[0]
-		if j.check() == "":
-			jobs.append(j)
-
-
-## Мир загружен: найти судно и сам груз.
-func _recall(e: Dictionary) -> void:
-	e.wait = float(e.wait) + 1.0
-	for c: Node in G.game.vehicles.get_children():
-		var o := c as Vehicle
-		if o != null and absf(o._len - float(e.len)) < 0.3 and o.global_position.distance_to(e.near) < 8.0:
-			e.v = o
-	if e.has("v"):
-		if e.get("air", false):
-			# Записали, пока висела на стропах: снова лежит у борта.
-			e.body = G.loose.spawn((e.item as Dictionary).duplicate(true), Transform3D(Basis.IDENTITY, e.at), Vector3.ZERO)
-		else:
-			for c: Node in G.loose.get_children():
-				if c is LooseItem and (c as LooseItem).st.id == e.item.id and (c as LooseItem).global_position.distance_to(e.at) < 2.5:
-					e.body = c
-		if e.has("body"):
-			e.erase("near")
-			e.wait = 0.0
-			return
-		e.erase("v")
-	if float(e.wait) > 120.0:
-		asks.erase(e)
-
-
 func of(v: Vehicle) -> Guns:
 	for j in jobs:
 		if j.v == v:
@@ -656,17 +360,8 @@ func of(v: Vehicle) -> Guns:
 func tick(dt: float) -> void:
 	for l in lifts.duplicate():
 		l.step(dt)
-		if l.over and l.hands.is_empty() and l.aids.is_empty():
+		if l.over and l.hands.is_empty():
 			lifts.erase(l)
-	for l in lifts:
-		if not l.over and l.hands.size() < l.need and asks.any(func(e: Dictionary) -> bool: return e.get("lift") == l):
-			_call_hands(l)
-	_t -= dt
-	if _t < 0.0:
-		_t = 1.0
-		_hear()
-		if Engine.get_physics_frames() % 5 == 0:
-			_fill_ports()
 	for j in jobs.duplicate():
 		j.step(dt)
 		if j.over:
@@ -681,26 +376,13 @@ func pull() -> void:
 
 
 func save() -> Array:
-	var out := jobs.filter(func(j: Guns) -> bool: return not j.over and is_instance_valid(j.v)).map(func(j: Guns) -> Dictionary: return j.save())
-	for e: Dictionary in asks:
-		if e.has("near"):
-			out.append({"ask": e.duplicate()})
-		elif is_instance_valid(e.v) and not e.has("job"):
-			var hangs := e.has("lift")
-			var at: Vector3 = Lading.world(e.v, (e.lift as Lift).from) + Vector3(0, 0.6, 0) if hangs else (e.body as Node3D).global_position if is_instance_valid(e.body) else Vector3.INF
-			if at != Vector3.INF:
-				out.append({"ask": {"near": e.v.global_position, "len": e.v._len, "item": e.item, "at": at, "air": hangs, "wait": 0.0}})
-	return out
+	return jobs.filter(func(j: Guns) -> bool: return not j.over and is_instance_valid(j.v)).map(func(j: Guns) -> Dictionary: return j.save())
 
 
 func restore(list: Array) -> void:
 	lifts.clear()
 	jobs.clear()
-	asks.clear()
 	for d: Dictionary in list:
-		if d.has("ask"):
-			asks.append(d.ask)
-			continue
 		var j := Guns.new()
 		j.wake = d
 		jobs.append(j)
@@ -721,9 +403,6 @@ func order(s: Squad, v: Vehicle, out: bool, deck := -2, side := 0) -> Array:
 	var no := j.check()
 	if no != "":
 		return [false, no]
-	if out:
-		for p: Build.Piece in held(v):
-			p.data.erase("wait")  # сняли нарочно: из трюма на их место сами не ставят
 	jobs.append(j)
 	return [true, (Lang.t("Снимаем пушки, всего %d") if out else Lang.t("Ставим пушки, всего %d")) % j.total]
 
@@ -747,11 +426,7 @@ class Lift extends RefCounted:
 	var leg := 0
 	var k := 0.0
 	var gear: Dictionary = {}
-	var hands: Array[Hand] = []  # свои
-	var aids: Array[Hand] = []  # чужие: стропят на причале
-	var trail: Array = []  # точки мира: откуда груз катят по берегу до борта
-	var tail: Array = []  # куда откатывают снятое
-	var shore: Dictionary = {}  # где берег, если груз ходит только внутри судна
+	var hands: Array[Hand] = []
 	var node: Node3D = null
 	var slot: Dictionary = {}  # пушке: место у люка {xf - в осях судна}
 	var nets: Array = []  # снятые сетки люков
@@ -764,8 +439,6 @@ class Lift extends RefCounted:
 	var _late := 0.0
 	var _was := 0.0  # как стояла рея
 	var _turn := [0.0, 0.0]  # поворот реи: у борта и над люком
-	var gate: Dictionary = {}  # переход с берега на борт: {foot, rail, deck - в осях судна, steep - трап, а не сходни}
-	var _ramp: Node3D = null
 	var _rigs: Array = []  # на каждую ступень: где стоят на канате и где он сходит к рукам
 	var _line := []  # где стоят на канате, в осях судна или мира
 	var _fall := Vector3.ZERO  # у мачты канат уходит к рукам
@@ -775,94 +448,21 @@ class Lift extends RefCounted:
 		return Lading.size(item)
 
 	func plan() -> bool:
-		if from.has("deck") and to.has("deck"):
-			return _shift()
-		var into := to.has("deck")
-		if not _plan(from if into else to, to if into else from, deck, into):
-			return false
-		var out_ := from if into else to
-		_gate(out_, v.global_transform.affine_inverse() * Lading.world(v, out_))
-		# По берегу - на своих катках или волоком, до борта и от него.
-		if trail.size() > 1:
-			legs = _ground(trail, float(legs[0].ya)) + legs
-		if tail.size() > 1:
-			legs.append_array(_ground(tail, 0.0))
-		return true
-
-	func _ground(pts: Array, face: float) -> Array:
-		var out := []
-		var up := Vector3(0, _size().y * 0.5, 0)
-		var was: Variant = null
-		for i in pts.size() - 1:
-			var a: Vector3 = pts[i]
-			var b: Vector3 = pts[i + 1]
-			var ry := atan2(-(b - a).x, -(b - a).z) - v.global_rotation.y
-			var l := _leg("roll", {"p": a + up}, {"p": b + up}, maxf(0.6, a.distance_to(b) / 0.8), ry if was == null else was, ry, 0.0, 0.0)
-			l.st = 0
-			l.ins = true
-			out.append(l)
-			was = ry
-		if not out.is_empty() and face != 0.0:
-			out[-1].yb = face
-		return out
-
-	## С палубы на палубу: из трюма через люк вверх и вниз к месту. За борт груз не выносят.
-	func _shift() -> bool:
-		var a := int(from.deck)
-		if a == deck:
-			var up := Vector3(0, _size().y * 0.5, 0)
-			var o := (from.p as Vector3) + up
-			var goal: Vector3 = (slot.xf as Transform3D).origin if slot.has("xf") else (to.p as Vector3) + up
-			var way := []
-			var ry := _roll(way, o, goal, float(from.get("yaw", 0.0)), slot.xf.basis.get_euler().y if slot.has("xf") else float(to.get("yaw", 0.0)), 0)
-			way.append(_leg("lash", {"deck": 0, "p": goal}, {"deck": 0, "p": goal}, 2.6, ry, ry, 0.0, 0.0))
-			way[-1].st = 0
-			for l: Dictionary in way:
-				l.ins = true
-			legs = way
-			var line := []
-			for i in Lading.ROPE:
-				line.append({"deck": 0, "p": Vector3(o.x, from.p.y, o.z) + Vector3(1.1 if i % 2 else -1.1, 0, 1.5 if i < 2 else -1.5)})
-			_rigs = [{"line": line, "fall": line[0].p}]
-		else:
-			if not _plan({}, from, a, false):
-				return false
-			var up := legs.slice(0, _over_leg())
-			var turn: float = _turn[1]
-			var rigs := _rigs
-			_rigs = []
-			if not _plan({}, to, deck, true):
-				return false
-			var down := legs.slice(_over_leg() + 1)
-			for l: Dictionary in down:
-				l.st = int(l.st) + rigs.size()
-			var mid := _leg("over", up[-1].b, down[0].a, 0.0, up[-1].yb, down[0].ya, up[-1].tb, down[0].ta)
-			mid.st = rigs.size()
-			mid.ins = true
-			legs = up + [mid] + down
-			_rigs = rigs + _rigs
-			_turn = [turn, _turn[1]]
-		if not shore.is_empty():
-			_gate(shore, v.global_transform.affine_inverse() * Lading.world(v, shore))
-		return true
-
-	## Отрезки между местом за бортом и местом на палубе. Без места за бортом - только до точки над люком.
-	func _plan(out_: Dictionary, in_: Dictionary, deck_: int, into: bool) -> bool:
 		var s := _size()
+		var into := to.has("deck")
+		var out_ := from if into else to
+		var in_ := to if into else from
 		var lv := Berth.levels(v)
-		var goal: Vector3 = in_.get("p", Vector3(0, float(lv[deck_].y), 0))
-		var f := Lading.route(v, deck_, s, goal)
+		var goal: Vector3 = in_.get("p", Vector3(0, float(lv[deck].y), 0))
+		var f := Lading.route(v, deck, s, goal)
 		if f.has("no"):
 			return false
 		var stages: Array = f.stages
 		var sky: Dictionary = stages[-1]
-		if gear.is_empty() or gear.has("no"):
-			gear = Lading.tackle(v, sky.h, true)
+		gear = Lading.tackle(v, sky.h, true)
 		if gear.has("no"):
 			return false
 		var half := s.y * 0.5
-		if out_.is_empty():
-			out_ = {"deck": 0, "p": Vector3(sky.h.x, float(lv[-1].y), sky.h.z)}
 		var o: Vector3 = v.global_transform.affine_inverse() * Lading.world(v, out_)
 		var hang := (s.z if sky.up else s.y) * 0.5
 		var top := maxf(maxf(Freight.brim(v, sky.h.z), Freight.brim(v, clampf(o.z, -v._len * 0.4, v._len * 0.4))), o.y) + 0.9 + hang
@@ -912,8 +512,8 @@ class Lift extends RefCounted:
 			_rigs.append(_stand(h) if i < stages.size() - 1 else {})
 			_open_hatch(h.h, 1e9 if int(h.hi) < 0 else float(lv[int(h.hi)].y) + 0.4)
 		if in_.has("p") and (in_.p as Vector3).distance_to(stages[0].d) > 0.4:
-			var last: Vector3 = (slot.xf as Transform3D).origin if slot.has("xf") and (into or not to.has("deck")) else (in_.p as Vector3) + Vector3(0, half, 0)
-			ry = _roll(way, at, last, ry, slot.xf.basis.get_euler().y if slot.has("xf") and (into or not to.has("deck")) else float(in_.get("yaw", ry)), stages.size() - 1)
+			var last: Vector3 = (slot.xf as Transform3D).origin if slot.has("xf") else (in_.p as Vector3) + Vector3(0, half, 0)
+			ry = _roll(way, at, last, ry, slot.xf.basis.get_euler().y if slot.has("xf") else ry, stages.size() - 1)
 			way.append(_leg("lash", {"deck": 0, "p": last}, {"deck": 0, "p": last}, 2.6, ry, ry, 0.0, 0.0))
 			way[-1].st = stages.size() - 1
 		legs = way
@@ -924,49 +524,9 @@ class Lift extends RefCounted:
 				var q := l.duplicate()
 				q.merge({"n": {"strap": "free", "up": "down", "down": "up", "free": "strap", "lash": "cast"}.get(l.n, l.n), "a": l.b, "b": l.a, "ya": l.yb, "yb": l.ya, "ta": l.tb, "tb": l.ta}, true)
 				legs.append(q)
-		for l: Dictionary in legs:
-			l.ins = into
 		_rig(o, sky.h)
 		_rigs[0] = {"line": _line, "fall": _fall}
 		return true
-
-	## Где переходят с берега на борт: в стороне от груза, по сходням, а где борт высок - по верёвочному трапу.
-	func _gate(place: Dictionary, o: Vector3) -> void:
-		var e := signf(o.x) if o.x != 0.0 else 1.0
-		var best := 1e9
-		for dz: float in [3.0, -3.0, 4.0, -4.0, 2.2, -2.2]:
-			var z := o.z + dz
-			if absf(z) > v._len * 0.36:
-				continue
-			var deck_ := Mate.on_deck(v, Vector3(e * (v._wide * 0.5 - 0.8), 0, z))
-			var rail := Vector3(e * (_side_x(e, z) + 0.12), maxf(deck_.y, Freight.brim(v, z)) + 0.06, z)
-			var foot := Vector3(o.x, o.y, z)
-			var h := {}
-			if not place.has("boat"):
-				var w := v.global_transform * foot
-				h = G.ray(w + Vector3(0, 1.6, 0), w - Vector3(0, 1.8, 0), G.LAYER_TERRAIN | G.LAYER_BUILD)
-				if h.is_empty():
-					continue
-				foot = v.global_transform.affine_inverse() * (h.position as Vector3)
-			else:
-				foot = o + Vector3(0, 0, signf(dz) * 0.8)
-			var cost := absf(rail.y - foot.y) + absf(dz) * 0.1
-			if cost < best:
-				best = cost
-				var steep := absf(rail.y - foot.y) > absf(rail.x - foot.x) * 0.75
-				if steep:
-					foot.x = rail.x + e * 0.22
-				gate = {"foot": foot, "rail": rail, "deck": deck_, "steep": steep, "e": e}
-		if gate.is_empty():
-			var deck_ := Mate.on_deck(v, Vector3(e * (v._wide * 0.5 - 0.8), 0, clampf(o.z, -v._len * 0.36, v._len * 0.36)))
-			gate = {"foot": o, "rail": Vector3(e * (v._wide * 0.5 + 0.15), Freight.brim(v, deck_.z) + 0.06, deck_.z), "deck": deck_, "steep": true, "e": e}
-
-	## Насколько борт выпирает в этом месте.
-	func _side_x(e: float, z: float) -> float:
-		var from := v.global_transform * Vector3(e * (v._wide * 0.5 + 2.0), Freight.brim(v, z) - 0.15, z)
-		var to_ := v.global_transform * Vector3(0, Freight.brim(v, z) - 0.15, z)
-		var h := G.ray(from, to_, G.LAYER_VEHICLE)
-		return absf((v.global_transform.affine_inverse() * (h.position as Vector3)).x) if not h.is_empty() and h.collider == v else v._wide * 0.5
 
 	func _leg(n: String, a: Dictionary, b: Dictionary, secs: float, ya: float, yb: float, ta: float, tb: float) -> Dictionary:
 		return {"n": n, "a": a, "b": b, "secs": secs, "ya": ya, "yb": yb, "ta": ta, "tb": tb}
@@ -1026,7 +586,6 @@ class Lift extends RefCounted:
 
 	## Как повернуть рею к борту и к люку, где встать с канатом.
 	func _rig(o: Vector3, h: Vector3) -> void:
-		_line = []
 		if gear.has("crane"):
 			_fall = gear.base
 			var away := ((gear.base as Vector3) - v.global_position) * Vector3(1, 0, 1)
@@ -1075,8 +634,6 @@ class Lift extends RefCounted:
 	func tip() -> Vector3:
 		if now().has("beam"):
 			return v.global_transform * (now().beam as Vector3)
-		if not gear.has("crane") and not gear.has("spar"):
-			return node.global_position + Vector3(0, 2.0, 0)
 		if gear.has("crane"):
 			return gear.crane
 		return v.global_transform * _tip_at(float((gear.spar as Build.Piece).data.get("turn", 0.0)))
@@ -1113,10 +670,9 @@ class Lift extends RefCounted:
 			if not is_instance_valid(h.q) or h.q.dead:
 				hands.erase(h)
 		if over:
-			_drop_ramp()
 			_late += dt
 			if _late > 60.0:
-				for h: Hand in hands.duplicate() + aids.duplicate():
+				for h in hands.duplicate():
 					h._free()
 			return
 		if not is_instance_valid(v) or v.lost or v.sunk or v.linear_velocity.length() > 2.0 and v.driven:
@@ -1124,11 +680,6 @@ class Lift extends RefCounted:
 			return
 		if node == null:
 			_show()
-		for h in aids.duplicate():
-			if not is_instance_valid(h.q) or h.q.dead:
-				aids.erase(h)
-		if _ramp == null and not gate.is_empty() and hands.any(func(h: Hand) -> bool: return not h.at.has("deck") or h.role < 2 and aids.is_empty() and (from.is_empty() or not from.has("deck"))):
-			_ramp = _gangway()
 		_t += dt
 		var l := now()
 		if _t > 0.2 and not _manned(l.n) and _wait < 35.0:
@@ -1195,8 +746,6 @@ class Lift extends RefCounted:
 	func _manned(n: String) -> bool:
 		if hands.is_empty():
 			return true
-		if leg == 0 and n == "strap" and not aids.is_empty():
-			return aids.all(func(h: Hand) -> bool: return h.there)
 		var pair := hands.filter(func(h: Hand) -> bool: return h.role < 2)
 		if n in ["up", "over", "down"]:
 			var men := hands.filter(func(h: Hand) -> bool: return h.role > 1)
@@ -1249,30 +798,6 @@ class Lift extends RefCounted:
 			Shade.cast(r, i < 1)
 			G.folk.add_child(r)
 			_ropes.append(r)
-
-	func _gangway() -> Node3D:
-		if not gate.steep:
-			var g := Wares.Gangway.new(v, v.global_transform * (gate.foot as Vector3), gate.rail)
-			G.folk.add_child(g)
-			return g
-		var tall := absf(float(gate.rail.y) - float(gate.foot.y)) + 0.25
-		var u := Shaped.Soup.new()
-		for x: float in [-0.2, 0.2]:
-			Props.cord(u, PackedVector3Array([Vector3(x, 0, 0), Vector3(x, -tall * 0.5, 0.02), Vector3(x, -tall, 0)]), 0.018, Color("c9a876"))
-		for i in int(tall / 0.32):
-			Props.bar(u, Vector3(-0.23, -0.2 - i * 0.32, 0), Vector3(0.23, -0.2 - i * 0.32, 0), 0.028, 0.022, Shaped.SAPWOOD, 12.0)
-		var m := MeshInstance3D.new()
-		m.mesh = Shaped.to_mesh(u)
-		m.material_override = G.mat("solid")
-		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		v.add_child(m)
-		m.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(gate.rail.x + float(gate.e) * 0.02, gate.rail.y, gate.rail.z))
-		return m
-
-	func _drop_ramp() -> void:
-		if is_instance_valid(_ramp) and hands.is_empty():
-			_ramp.queue_free()
-			_ramp = null
 
 	## Поставить груз, рею и верёвки туда, где они сейчас.
 	func _pose() -> void:
@@ -1350,41 +875,21 @@ class Lift extends RefCounted:
 	## Где канат сходит к рукам на этой ступени, в мире.
 	func _foot() -> Vector3:
 		var r: Dictionary = _rigs[int(now().get("st", 0))]
-		return r.fall if gear.has("crane") and not now().has("beam") else v.global_transform * (r.fall as Vector3)
+		return r.fall if gear.has("crane") and not now().has("beam") and int(now().get("st", 0)) == 0 else v.global_transform * (r.fall as Vector3)
 
 	# --- люди
 
 	## Взять человека на погрузку. Возвращает его шаги; у спутника игрока шаги не нужны, он идёт за делом сам.
 	func join(q: Person) -> Array:
-		if q == null or over or hands.any(func(h: Hand) -> bool: return h.q == q) or aids.any(func(h: Hand) -> bool: return h.q == q):
+		if q == null or over or hands.size() >= need or hands.any(func(h: Hand) -> bool: return h.q == q):
 			return []
 		var h := Hand.new()
 		h.l = self
 		h.q = q
-		if not Lading.own(v, q):
-			# Чужих на борт не пускают: застропят на причале и отойдут.
-			if from.has("deck") or legs[0].n != "strap" or leg > 0 or k > 0.0 or aids.size() >= 2 or Lading.aboard(v, q.global_position):
-				return []
-			h.alien = true
-			h.role = aids.size()
-			h.start()
-			aids.append(h)
-		else:
-			if hands.size() >= need or gate.is_empty() and not Lading.aboard(v, q.global_position):
-				return []
-			h.start()
-			hands.append(h)
-			_roles()
+		h.start()
+		hands.append(h)
+		_roles()
 		return [{"ride": func(_q: Person, dt: float) -> bool: return not h.go(dt), "do": "haul", "go": Vector3.INF, "r": 1.0, "t": 0.0, "fn": Callable()}]
-
-	## Кто привёз и ещё стоит рядом, помогает застропить.
-	func hail_near() -> void:
-		var at := Lading.world(v, from)
-		for q: Variant in G.folk.people:
-			if aids.size() < 2 and is_instance_valid(q) and not (q as Person).dead and not (q as Person).kid and not (q as Person).guest and q.brain == null and q._steps.is_empty() and q.state != "sleep" and q._angry <= 0.0 and q._scare <= 0.0 and (q as Person).global_position.distance_to(at) < 12.0 and not Lading.own(v, q):
-				var todo := join(q)
-				if not todo.is_empty():
-					(q as Person).assign(todo)
 
 	## Двое у груза, остальные на канате. Мало людей - у груза один.
 	func _roles() -> void:
@@ -1395,22 +900,15 @@ class Lift extends RefCounted:
 	## Где сейчас место этого человека: {p, deck?} , куда смотреть и что делать.
 	func spot(h: Hand) -> Dictionary:
 		var l := now()
-		if h.alien:
-			var e_ := -1.0 if h.role == 0 else 1.0
-			if leg > 0 or l.n != "strap":
-				return {"at": _beside(from, e_, 2.4), "face": _at(l.a), "task": ""}
-			return {"at": {"p": node.global_transform * Vector3(e_ * (_size().x * 0.5 + 0.42), -_size().y * 0.5, 0.0)} if is_instance_valid(node) else _beside(from, e_, 1.0), "face": _at(l.a), "task": "lift"}
 		if h.role > 1:
 			var line: Array = _rigs[int(l.get("st", 0))].line
 			return {"at": line[mini(h.role - 2, line.size() - 1)], "face": _foot(), "task": "haul" if hangs() and k > 0.0 else ""}
 		var s := _size()
 		var e := -1.0 if h.role == 0 else 1.0
-		var into: bool = l.ins
-		if leg == 0 and l.n == "strap" and not aids.is_empty():
-			return {"at": _deck_leg()[0 if e < 0.0 else 1], "face": _at(l.a), "task": ""}  # стропят грузчики, свои ждут на палубе
+		var into := to.has("deck")
 		if hangs() or l.n == "draw":
 			# Пока груз в воздухе, под ним никого: отходят, потом ждут там, где он ляжет, в стороне.
-			if into and l.n == "up" and k < 0.4 and not l.has("beam") and aids.is_empty():
+			if into and l.n == "up" and k < 0.4 and not l.has("beam"):
 				return {"at": _beside(from, e, 1.9), "face": _at(l.a), "task": ""}
 			if not into and l.n in ["over", "down"] and not l.has("beam"):
 				return {"at": _beside(to, e, 2.4), "face": _at(l.b), "task": ""}
@@ -1421,7 +919,7 @@ class Lift extends RefCounted:
 		var task: String = {"strap": "lift", "free": "lift", "cast": "bail", "lash": "build", "roll": ""}.get(l.n, "")
 		if (l.b as Dictionary).has("deck"):
 			return {"at": {"deck": 0, "p": v.global_transform.affine_inverse() * p}, "face": c.origin, "task": task, "pace": 0.8 if l.n == "roll" else 0.0}
-		return {"at": {"p": p}, "face": c.origin, "task": task, "pace": 0.85 if l.n == "roll" else 0.0}
+		return {"at": {"p": p}, "face": c.origin, "task": task}
 
 	## Место в стороне от груза на берегу или в лодке.
 	func _beside(place: Dictionary, e: float, r: float) -> Dictionary:
@@ -1438,8 +936,8 @@ class Lift extends RefCounted:
 	func _deck_leg() -> Array:
 		for l: Dictionary in legs:
 			if l.n == "draw" and l.st == now().st:
-				var a: Vector3 = l.a.p if l.ins else l.b.p
-				var b: Vector3 = l.b.p if l.ins else l.a.p
+				var a: Vector3 = l.a.p if to.has("deck") else l.b.p
+				var b: Vector3 = l.b.p if to.has("deck") else l.a.p
 				var d := (b - a) * Vector3(1, 0, 1)
 				d = d.normalized() if d.length() > 0.2 else Vector3(0, 0, 1)
 				var y := b.y - _size().y * 0.5
@@ -1504,7 +1002,6 @@ class Hand extends RefCounted:
 	var l: Lift
 	var q: Person
 	var role := 0  # 0 и 1 - у груза, дальше - на канате
-	var alien := false  # чужой: только на причале
 	var there := false
 	var at: Dictionary = {}  # где сейчас: {deck, p} на судне или {p}
 	var _home: Dictionary = {}
@@ -1514,7 +1011,9 @@ class Hand extends RefCounted:
 
 	func start() -> void:
 		var s := q.global_position
-		at = {"deck": -1, "p": l.v.global_transform.affine_inverse() * s} if Lading.aboard(l.v, s) else {"p": s}
+		var o := l.v.global_transform.affine_inverse() * s
+		var on := absf(o.x) < l.v._wide * 0.5 and absf(o.z) < l.v._len * 0.5 and o.y > float(Berth.levels(l.v)[0].y) - 0.6
+		at = {"deck": -1, "p": o} if on else {"p": s}
 		_home = at.duplicate()
 		q._drop_steps()
 		q._get_up()
@@ -1528,15 +1027,16 @@ class Hand extends RefCounted:
 	func _path(a: Dictionary, b: Dictionary) -> Array:
 		if a.has("deck") and b.has("deck"):
 			return Berth.way(l.v, a.p, b.p).map(func(p: Vector3) -> Dictionary: return {"deck": -1, "p": p})
-		if not a.has("deck") and not b.has("deck") or l.gate.is_empty():
+		if not a.has("deck") and not b.has("deck"):
 			return [b]
 		var sea := a if b.has("deck") else b
 		var ship := b if b.has("deck") else a
-		var deck: Vector3 = l.gate.deck
-		var rail: Vector3 = l.gate.rail
-		var foot: Vector3 = l.gate.foot
-		if l.gate.steep:
-			rail.x += float(l.gate.e) * 0.2  # спиной к воде, лицом к борту
+		var o := l.v.global_transform.affine_inverse() * (sea.p as Vector3)
+		var z := clampf(o.z, -l.v._len * 0.36, l.v._len * 0.36)
+		var e := signf(o.x) if o.x != 0.0 else 1.0
+		var deck := Mate.on_deck(l.v, Vector3(e * (l.v._wide * 0.5 - 0.75), 0, z))
+		var rail := Vector3(e * (l.v._wide * 0.5 + 0.28), maxf(deck.y, Freight.brim(l.v, z)) + 0.05, z)
+		var foot := Vector3(rail.x + e * 0.1, minf(o.y, rail.y), z)
 		var out := [{"deck": -1, "p": foot, "climb": true}, {"deck": -1, "p": rail, "climb": true}, {"deck": -1, "p": deck}]
 		out.append_array(Berth.way(l.v, deck, ship.p).map(func(p: Vector3) -> Dictionary: return {"deck": -1, "p": p}))
 		if b.has("deck"):
@@ -1550,8 +1050,7 @@ class Hand extends RefCounted:
 		if _gone or not is_instance_valid(l.v):
 			_free()
 			return false
-		var leave := l.over or alien and (l.leg > 1 or l.leg == 1 and l.k > 0.5)
-		var s: Dictionary = {"at": _home, "face": Vector3.INF, "task": ""} if leave else l.spot(self)
+		var s: Dictionary = {"at": _home, "face": Vector3.INF, "task": ""} if l.over else l.spot(self)
 		var goal: Vector3 = _world(s.at)
 		if _to == Vector3.INF or _to.distance_to(goal) > (0.9 if there and s.get("pace", 0.0) > 0.0 else 0.35):
 			_to = goal
@@ -1568,18 +1067,14 @@ class Hand extends RefCounted:
 			var to: Dictionary = _way[0]
 			var a := _world(at)
 			var v := _world(to) - a
-			var steep: bool = l.gate.get("steep", false)
-			var pace: float = (0.75 if steep else 1.3) if to.get("climb", false) else 1.75
+			var pace: float = 0.9 if to.get("climb", false) else 1.75
 			if v.length() <= pace * dt:
 				at = {"deck": -1, "p": to.p} if to.has("deck") else {"p": to.p}
 				_way.pop_front()
 			else:
 				var p := a + v.normalized() * pace * dt
 				at = {"deck": -1, "p": l.v.global_transform.affine_inverse() * p} if to.has("deck") else {"p": p}
-			if to.get("climb", false) and steep:
-				var hull := l.v.global_basis.x * -float(l.gate.e)
-				q._yaw = lerp_angle(q._yaw, atan2(-hull.x, -hull.z), 1.0 - exp(-dt * 9.0))
-			elif G.flat(v).length() > 0.06:
+			if G.flat(v).length() > 0.06:
 				q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), 1.0 - exp(-dt * 9.0))
 			q.stroll = minf(pace, v.length() / maxf(dt, 0.001))
 			q.state = "walk"
@@ -1589,7 +1084,7 @@ class Hand extends RefCounted:
 				there = true
 			return true
 		there = true
-		if leave:
+		if l.over:
 			_free()
 			return false
 		q.global_position = _world(at)
@@ -1609,7 +1104,6 @@ class Hand extends RefCounted:
 	func _free() -> void:
 		_gone = true
 		l.hands.erase(self)
-		l.aids.erase(self)
 		if not is_instance_valid(q):
 			return
 		q.stroll = 0.0
@@ -1648,7 +1142,7 @@ class Sling extends Node3D:
 		_box.mesh = Beach.mesh(kind)
 		_box.material_override = G.mat("solid")
 		var box := _box.mesh.get_aabb()
-		var k := 1.0 if kind == "cannon" else 0.8 / maxf(maxf(box.size.x, box.size.z), 0.8)
+		var k := 0.8 / maxf(maxf(box.size.x, box.size.z), 0.8)
 		if kind in ["log", "plank"]:
 			# Единичная сетка: растягиваем до настоящего бревна или вязанки досок.
 			_box.scale = Vector3(3.0, 0.27, 0.27) if kind == "log" else Vector3(2.0, 0.16, 0.44)
@@ -1715,11 +1209,9 @@ class Guns extends RefCounted:
 	var n := 0  # сколько уже сделано
 	var over := false
 	var stop := false
-	var only: Variant = null  # одна эта пушка: лежит у борта или закреплена в трюме
 	var lift: Lift = null
 	var wake: Dictionary = {}  # из записи: ждёт своё судно
 	var _land: Dictionary = {}
-	var _by_z := 0.0  # против какого места судна класть за бортом: у люка, над которым ходит рея
 	var _t := 0.0
 
 	static func guns(v: Vehicle) -> Array:
@@ -1762,34 +1254,9 @@ class Guns extends RefCounted:
 	func taken() -> Array:
 		return guns(v).filter(func(p: Build.Piece) -> bool: return _mine(p.xf.origin))
 
-	## Откуда взять пушку, ближние первыми: лежит рядом, закреплена в трюме, в ящике, в запасе у берега, в рюкзаке. {k, n, o, at - место}.
-	func sources() -> Array:
-		var up: float = Items.get_def("cannon").part.size.y * 0.5
-		if only != null:
-			if only is Build.Piece:
-				return [_bound(only)] if only in v.parts else []
-			return [{"k": "loose", "n": 1, "o": only, "at": Lading.place_of(v, (only as Node3D).global_position - Vector3(0, up, 0))}] if is_instance_valid(only) and not (only as Node).is_queued_for_deletion() else []
-		var list := _loose().map(func(c: LooseItem) -> Dictionary: return {"k": "loose", "n": 1, "o": c, "at": Lading.place_of(v, c.global_position - Vector3(0, up, 0))})
-		for p: Build.Piece in Lading.held(v):
-			list.append(_bound(p))
-		for p in v.parts:
-			if p.fix == "lashed" and p.data.has("st") and Cargo.is_cargo(p.data.st.id) and not Ration.private(p.data.st):
-				for q: Dictionary in p.data.st.get("load", []):
-					if q.id == "cannon":
-						list.append({"k": "box", "n": int(q.get("n", 1)), "o": p.data.st, "at": _bound(p).at})
-		for c in Lading.crews(v):
-			if c.depot != Vector3.INF and c.depot.distance_to(v.global_position) < 60.0 and c.count("cannon") > 0:
-				list.append({"k": "store", "n": c.count("cannon"), "o": c, "at": {"p": c.depot}})
-		var P := G.player
-		if P.global_position.distance_to(v.global_position) < v._len * 0.5 + 14.0 and P.bag.count("cannon") > 0:
-			list.append({"k": "bag", "n": P.bag.count("cannon"), "o": P, "at": Lading.place_of(v, P.global_position)})
-		return list
-
-	func _bound(p: Build.Piece) -> Dictionary:
-		return {"k": "held", "n": 1, "o": p, "at": {"deck": level(v, p.xf.origin.y), "p": p.xf.origin - Vector3(0, p.size.y * 0.5, 0), "yaw": p.xf.basis.get_euler().y}}
-
+	## Пушки, которые ещё не на судне: лежат у берега рядом, в трюме, в запасе и в рюкзаке.
 	func _stores() -> int:
-		return sources().reduce(func(k: int, e: Dictionary) -> int: return k + int(e.n), 0)
+		return _loose().size() + Lading._stock(v, "cannon")
 
 	func _loose() -> Array:
 		return G.loose.get_children().filter(func(c: Node) -> bool: return c is LooseItem and not c.is_queued_for_deletion() and (c as LooseItem).st.id == "cannon" and (c as LooseItem).global_position.distance_to(v.global_position) < v._len * 0.5 + 16.0)
@@ -1811,15 +1278,8 @@ class Guns extends RefCounted:
 		if todo.is_empty():
 			return why[0]
 		total = mini(todo.size(), todo.size() if out else have)
-		_aim(todo[0].xf)
 		_land = landing()
-		if _land.is_empty() and (out or not sources().any(func(e: Dictionary) -> bool: return e.at.has("deck"))):
-			return Lang.t("Пушку некуда поставить: подойди к причалу, к крутому берегу или подгони к борту плот")
-		return ""
-
-	func _aim(xf: Transform3D) -> void:
-		var r := Lading.route(v, level(v, xf.origin.y), Items.get_def("cannon").part.size, xf.origin)
-		_by_z = clampf(float(r.stages[-1].h.z), -v._len * 0.3, v._len * 0.3) if r.has("stages") else 0.0
+		return Lang.t("Пушку некуда поставить: подойди к причалу, к крутому берегу или подгони к борту плот") if _land.is_empty() else ""
 
 	## Те, до чьей палубы пушка пройдёт. why - почему нельзя до остальных.
 	func _fit(todo: Array, why := []) -> Array:
@@ -1832,12 +1292,23 @@ class Guns extends RefCounted:
 					why.append(by[d])
 			return by[d] == "")
 
+	## Кто может взяться: ближние свои, не спят, не у руля на ходу.
 	func crew() -> Array[Person]:
-		return Lading.crew(v)
+		var list: Array[Person] = []
+		for c: Squad in [G.folk.fleet.of(v), G.folk.squad]:
+			if c == null:
+				continue
+			for m: Dictionary in c.mates:
+				var q := c.person(m)
+				if q == null or q.state == "sleep" or m.get("out", false) or m.get("away", false) or m.has("cap") and not v.moored and c.go or (q.brain as Mate).haul != null:
+					continue
+				if q.global_position.distance_to(v.global_position) < v._len * 0.5 + Lading.NEAR and not q in list:
+					list.append(q)
+		return list
 
 	## Где за бортом положить: ровное место в пределах вылета, плот или лодка у борта. Пусто - негде.
 	func landing() -> Dictionary:
-		var by := Vector3(0, 0, _by_z)
+		var by := Vector3.ZERO
 		var reach := v._wide * 0.5 + 4.2
 		for e: float in ([side, -side] if side != 0 else [1.0, -1.0]):
 			for dz: float in [0.0, 1.2, -1.2, 2.4, -2.4, 3.8, -3.8, 5.2, -5.2]:
@@ -1904,13 +1375,9 @@ class Guns extends RefCounted:
 				lift.join(q)
 
 	func _next() -> void:
-		var todo := _fit(taken() if out else spots())
-		if not todo.is_empty():
-			_aim(todo[0].xf)
 		_land = landing()
-		# Что на судне, до берега не носят: из трюма пушку поднимают люком. Без берега берут только такие.
-		var from := [] if out else sources().filter(func(e: Dictionary) -> bool: return e.at.has("deck") or not _land.is_empty())
-		if todo.is_empty() or out and _land.is_empty() or not out and from.is_empty():
+		var todo := _fit(taken() if out else spots())
+		if todo.is_empty() or _land.is_empty() or not out and _stores() == 0:
 			_end()
 			return
 		# Снимают с верхних палуб к нижним, ставят наоборот: чтобы груз не ходил над уже стоящими.
@@ -1920,33 +1387,9 @@ class Guns extends RefCounted:
 		var d := level(v, xf.origin.y)
 		if out:
 			v._free_part(todo[0])
-			_start(xf, port, d, {"deck": d, "p": xf.origin}, _row())
-			return
-		var src: Dictionary = from[0]
-		var place: Dictionary = src.at
-		var way := []
-		if not place.has("deck") and not (place.has("boat") and _reaches(place)):
-			way = Lading.trail(Lading.world(v, place), Lading.world(v, _land))
-			place = _land
-		_fetch(src)
-		_start(xf, port, d, place, way)
-
-	## Достанет ли до этого плота рея: он стоит у самого борта.
-	func _reaches(place: Dictionary) -> bool:
-		var o := v.global_transform.affine_inverse() * Lading.world(v, place)
-		return absf(o.x) < v._wide * 0.5 + 4.2 and absf(o.z) < v._len * 0.4
-
-	## Снятые откатывают в ряд, чтобы не мешали следующей.
-	func _row() -> Array:
-		if _land.has("boat"):
-			return []
-		var p: Vector3 = _land.p
-		var z := v.global_basis.z.normalized()
-		var away := (p - v.global_position) * Vector3(1, 0, 1)
-		away -= z * away.dot(z)
-		var q := p + away.normalized() * (1.6 + 1.3 * (n % 3)) + z * 1.9 * (n / 3)
-		var h := G.ray(q + Vector3(0, 1.5, 0), q - Vector3(0, 1.5, 0), G.LAYER_TERRAIN | G.LAYER_BUILD)
-		return [] if h.is_empty() else Lading.trail(p, h.position)
+		else:
+			_fetch()
+		_start(xf, port, d)
 
 	func _port_at(xf: Transform3D) -> Build.Piece:
 		var best: Build.Piece = null
@@ -1962,23 +1405,18 @@ class Guns extends RefCounted:
 				best = p
 		return best
 
-	## from - откуда поднимают, way - дорога по берегу: до борта, а у снятой - от него.
-	func _start(xf: Transform3D, port: Build.Piece, d: int, from: Dictionary, way: Array) -> void:
+	func _start(xf: Transform3D, port: Build.Piece, d: int) -> void:
+		var place := {"deck": d, "p": xf.origin}
 		var l := Lift.new()
 		l.v = v
 		l.item = {"id": "cannon", "n": 1}
-		l.from = from
-		l.to = _land if out else {"deck": d, "p": xf.origin}
+		l.from = place if out else _land
+		l.to = _land if out else place
 		l.deck = d
-		l.shore = _land
-		if out:
-			l.tail = way
-		else:
-			l.trail = way
 		l.slot = {"xf": xf, "port": port}
 		l.done = _placed
 		if not l.plan():
-			_back(xf, from)
+			_back(xf)
 			var why := Lading.can(v, d, Lading.GUN, Lading.size(l.item))
 			G.say(why if why != "" else Lang.t("Подъём не выходит"), "bad")
 			stop = true
@@ -1986,34 +1424,21 @@ class Guns extends RefCounted:
 		lift = l
 		G.folk.lading.lifts.append(l)
 		_call_up()
-		l.hail_near()
 
 	## Не вышло: пушка остаётся там, где была.
-	func _back(xf: Transform3D, from: Dictionary) -> void:
+	func _back(xf: Transform3D) -> void:
 		if out:
 			v.attach("cannon", v.global_transform * xf, Items.get_def("cannon").part.size, {})
 		else:
-			G.loose.spawn({"id": "cannon", "n": 1}, Transform3D(Basis.IDENTITY, Lading.world(v, from) + Vector3(0, 0.6, 0)), Vector3.ZERO)
+			G.loose.spawn({"id": "cannon", "n": 1}, Transform3D(Basis.IDENTITY, Lading.world(v, _land) + Vector3(0, 0.6, 0)), Vector3.ZERO)
 
-	## Пушку взяли с места, где она лежала.
-	func _fetch(src: Dictionary) -> void:
-		match src.k:
-			"loose":
-				(src.o as Node).queue_free()
-			"held":
-				v._free_part(src.o)
-			"box":
-				Hold._seen.erase(v.get_instance_id())
-				for q: Dictionary in (src.o.load as Array).duplicate():
-					if q.id == "cannon":
-						q.n = int(q.get("n", 1)) - 1
-						if int(q.n) <= 0:
-							(src.o.load as Array).erase(q)
-						break
-			"store":
-				(src.o as Squad).add("cannon", -1)
-			"bag":
-				G.player.bag.take("cannon", 1)
+	## Пушку для установки берут ту, что ближе: с земли, из запаса, из трюма, из рюкзака.
+	func _fetch() -> void:
+		var list := _loose()
+		if not list.is_empty():
+			(list[0] as Node).queue_free()
+			return
+		Lading._spend(v, "cannon", 1)
 
 	func _placed(at: Transform3D) -> void:
 		if lift.end != "":
@@ -2022,7 +1447,16 @@ class Guns extends RefCounted:
 			return
 		n += 1
 		if out:
-			G.loose.spawn({"id": "cannon", "n": 1}, at.translated(Vector3(0, 0.05, 0)), Vector3.ZERO)
+			# Снятые откатывают в ряд, чтобы не мешали следующей.
+			var p := at.origin
+			var away := (p - v.global_position) * Vector3(1, 0, 1)
+			away -= v.global_basis.z.normalized() * away.dot(v.global_basis.z.normalized())
+			if not _land.has("boat"):
+				var q := p + away.normalized() * (1.6 + 1.3 * ((n - 1) % 3)) + v.global_basis.z.normalized() * 1.9 * ((n - 1) / 3)
+				var h := G.ray(q + Vector3(0, 1.5, 0), q - Vector3(0, 1.5, 0), G.LAYER_TERRAIN | G.LAYER_BUILD)
+				if not h.is_empty():
+					p = (h.position as Vector3) + Vector3(0, 0.5, 0)
+			G.loose.spawn({"id": "cannon", "n": 1}, Transform3D(Basis(Vector3.UP, v.global_rotation.y + PI * 0.5), p), Vector3.ZERO)
 			_arm(false)
 		else:
 			var xf: Transform3D = lift.slot.xf
@@ -2045,8 +1479,7 @@ class Guns extends RefCounted:
 			return wake
 		var d := {"at": v.global_position, "len": v._len, "out": out, "deck": deck, "side": side, "total": total, "n": n, "stop": stop}
 		if lift != null and not lift.over:
-			d.lift = {"xf": lift.slot.xf, "deck": lift.deck, "leg": lift.leg, "k": lift.k, "nets": lift.nets, "land": Lading.world(v, _land) if not _land.is_empty() else Vector3.INF, "way": lift.tail if out else lift.trail,
-				"from": {"p": Lading.world(v, lift.from)} if lift.from.has("boat") else lift.from}
+			d.lift = {"xf": lift.slot.xf, "deck": lift.deck, "leg": lift.leg, "k": lift.k, "nets": lift.nets, "land": Lading.world(v, _land)}
 		elif lift != null:
 			d.nets = lift.nets
 		return d
@@ -2070,10 +1503,9 @@ class Guns extends RefCounted:
 			if was.is_empty():
 				return
 			_land = landing()
-			if _land.is_empty() and was.land != Vector3.INF:
+			if _land.is_empty():
 				_land = {"p": was.land}
-			var at: Dictionary = was.get("from", _land)
-			_start(was.xf, _port_at(was.xf), int(was.deck), Lading.place_of(v, at.p) if not at.has("deck") else at, was.get("way", []))
+			_start(was.xf, _port_at(was.xf), int(was.deck))
 			if lift != null:
 				lift.nets = was.nets
 				lift.leg = clampi(int(was.leg), 0, lift.legs.size() - 1)

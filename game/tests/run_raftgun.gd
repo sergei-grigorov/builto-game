@@ -166,12 +166,6 @@ func _order() -> void:
 	if made.size() == 1:
 		await T.sec(4.0)
 		var v: Vehicle = made[0]
-		var low := -INF
-		for p in v.parts:
-			for e: float in [-0.5, 0.5]:
-				var q := v.global_transform * (p.xf * Vector3(p.size.x * e, 0, 0))
-				low = maxf(low, G.world.top(q.x, q.z) - q.y + 0.1)
-		T.ok(low < 0.05, "весь на воде, не в песке (%.2f м)" % low)
 		T.ok(v.global_basis.y.y > 0.93 and v._afloat, "держится на воде ровно: наклон %d°" % int(rad_to_deg(v.global_basis.y.angle_to(Vector3.UP))))
 	for m: Dictionary in s.mates:
 		var q := s.person(m)

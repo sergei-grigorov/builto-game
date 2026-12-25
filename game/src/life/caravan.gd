@@ -7,7 +7,6 @@ extends RefCounted
 
 const GAP := 6.4  # от носа до носа в строю
 const SIDE := 3.5  # и бок о бок на стоянке
-const MOOR := 5.2  # от середины до середины вдоль берега на ночь: плот длиной четыре метра
 const SHOW := 115.0
 const LAND := 45.0  # дальше этого на ночь к берегу не сворачивают, спят на плаву
 const LOTS := 2  # столько брёвен приносят за раз
@@ -22,11 +21,6 @@ var _run := {}  # номер каравана -> {nodes, on, laying, tying, nb, 
 
 ## way - точки пути по воде, kinds - что на каких плотах. ready - плоты уже связаны.
 static func make(way: Array, kinds: Array, men: int, ready := false) -> Dictionary:
-	way = way.duplicate()
-	for q: Array in [[0, 1], [-1, -2]]:
-		# Концы пути - там, где плот весь на воде, а не носом в песке.
-		var d: Vector3 = way[q[1]] - way[q[0]]
-		way[q[0]] = LogRaft.off(way[q[0]], atan2(-d.x, -d.z), d, d.length() * 0.4)
 	return {"id": randi() & 0xffffff, "way": way.map(func(p: Vector3) -> Array: return G.arr(p)), "at": 0.0, "n": men, "stage": "go" if ready else "tie", "t": G.sky.time, "last": G.sky.time,
 		"rafts": kinds.map(func(k: String) -> Dictionary: return {"kind": k, "n": LogRaft.LOGS if ready else 0, "tie": 2 if ready else 0, "load": {}})}
 
@@ -80,31 +74,14 @@ func spot(f: Dictionary, k: int) -> Array:
 	side = smoothstep(0.0, 1.0, side)
 	var q := _along(f, at - k * GAP * (1.0 - side))
 	var d: Vector3 = q[1]
-	var yaw := atan2(-d.x, -d.z)
-	var p: Vector3 = q[0]
-	if side > 0.0:
-		p = p.lerp(_dock(f, r, k, 0 if at < far * 0.5 else 1), side)
-	var nb := smoothstep(0.0, 1.0, float(r.nb))
-	if nb > 0.0 and k < (r.bank as Array).size():
-		p = p.lerp(r.bank[k][0], nb)
-		yaw = lerp_angle(yaw, r.bank[k][1], nb)
-	return [p, yaw]
-
-
-## Стоянка k-го плота в начале или в конце пути: бок о бок, и каждый весь на воде.
-func _dock(f: Dictionary, r: Dictionary, k: int, end: int) -> Vector3:
-	var n: int = (f.rafts as Array).size()
-	var key := [f.way[0], n]
-	if r.get("key", []) != key:
-		r.key = key
-		r.docks = [[], []]
-	var list: Array = r.docks[end]
-	if list.is_empty():
-		var q := _along(f, 0.0 if end == 0 else 1e6)
-		var d: Vector3 = q[1]
-		for i in n:
-			list.append(LogRaft.off((q[0] as Vector3) + d.cross(Vector3.UP) * (i - (n - 1) * 0.5) * SIDE, atan2(-d.x, -d.z), d if end == 0 else -d))
-	return list[k]
+	var out := (k - (n - 1) * 0.5) * SIDE
+	var p: Vector3 = (q[0] as Vector3) + d.cross(Vector3.UP) * out * side
+	var nb := float(r.nb)
+	if nb > 0.0 and r.bank != Vector3.INF:
+		p = p.lerp((r.bank as Vector3) + d * out * 1.35, smoothstep(0.0, 1.0, nb))  # на ночь вдоль берега цепочкой
+	if f.stage == "tie" and int(f.rafts[k].tie) < 2:
+		p = p.lerp(_dry(f, p, 0), 0.4)
+	return [p, atan2(-d.x, -d.z)]
 
 
 ## Берег напротив точки: назад по пути от начала (0) или вперёд от конца (1).
@@ -127,22 +104,10 @@ func _dry(f: Dictionary, p: Vector3, end: int) -> Vector3:
 	return best
 
 
-## Ближнее сухое место к плоту.
-static func _shore(p: Vector3) -> Vector3:
-	for i in range(3, 20):
-		for k in 16:
-			var q := p + Vector3(cos(k * TAU / 16.0), 0, sin(k * TAU / 16.0)) * i * 0.5
-			if G.world.water_level(q.x, q.z) < -900.0:
-				q += (q - p).normalized() * 0.5
-				q.y = G.world.top(q.x, q.z)
-				return q
-	return Vector3.INF
-
-
 func _of(f: Dictionary) -> Dictionary:
 	var id := int(f.id)
 	if not _run.has(id):
-		_run[id] = {"nodes": [], "on": {}, "laying": 0, "tying": false, "nb": 0.0, "bank": [], "move": false, "ropes": [], "t": 0.0, "men": 0, "seen": 0.0}
+		_run[id] = {"nodes": [], "on": {}, "laying": 0, "tying": false, "nb": 0.0, "bank": Vector3.INF, "move": false, "ropes": [], "t": 0.0, "men": 0, "seen": 0.0}
 	return _run[id]
 
 
@@ -172,7 +137,7 @@ func step(f: Dictionary, dt: float) -> bool:
 		"go":
 			if night():
 				f.stage = "night"
-				r.bank = _haven(f)
+				r.bank = _haven(head(f))
 				return false
 			r.nb = move_toward(float(r.nb), 0.0, dt / 8.0)
 			if near:
@@ -186,9 +151,6 @@ func step(f: Dictionary, dt: float) -> bool:
 				f.at = length(f)
 				return true
 		"night":
-			if (r.bank as Array).is_empty() and float(r.nb) <= 0.0 and not r.get("sought", false):
-				r.sought = true
-				r.bank = _haven(f)  # загрузились среди ночи
 			r.nb = move_toward(float(r.nb), 1.0, dt / 14.0)
 			if not night():
 				f.stage = "go"
@@ -196,43 +158,17 @@ func step(f: Dictionary, dt: float) -> bool:
 	return false
 
 
-## Где пристать на ночь: у ближнего берега вереницей вдоль него, каждый плот весь на воде и друг на друга не наезжают. Возвращает
-## [место, поворот] для каждого, пусто - берега рядом нет, ночуют где есть.
-static func _haven(f: Dictionary) -> Array:
-	var p := head(f)
-	var land := Vector3.INF
-	for i in range(1, int(LAND)):
+## Где пристать на ночь: вода у ближнего берега. Берега нет - остаются на месте.
+static func _haven(p: Vector3) -> Vector3:
+	for i in range(0, int(LAND)):
 		for k in 16:
 			var q := p + Vector3(cos(k * TAU / 16.0), 0, sin(k * TAU / 16.0)) * i
 			if Exodus.land(q.x, q.z):
-				land = q
+				var w := q + (p - q).normalized() * 4.5
+				return w if Seaway.depth(w) > 0.3 else q + (p - q).normalized() * 7.0
+			if i == 0:
 				break
-		if land != Vector3.INF:
-			break
-	if land == Vector3.INF:
-		return []
-	# Куда от берега вода: середина мокрых сторон.
-	var out := Vector3.ZERO
-	for k in 24:
-		var d := Vector3(cos(k * TAU / 24.0), 0, sin(k * TAU / 24.0))
-		for far: float in [4.0, 8.0]:
-			out += d if Seaway.depth(land + d * far) > 0.0 else -d
-	out = out.normalized() if out.length() > 1.0 else ((p - land) * Vector3(1, 0, 1)).normalized()
-	var along := out.cross(Vector3.UP)
-	var way: Vector3 = _along(f, float(f.at))[1]
-	if along.dot(way) < 0.0:
-		along = -along
-	var yaw := atan2(-along.x, -along.z)
-	var n: int = (f.rafts as Array).size()
-	var list := []
-	for k in n:
-		var at := land + along * ((n - 1) * 0.5 - k) * MOOR - out * 5.0
-		at.y = p.y
-		var q := LogRaft.off(at, yaw, out, 26.0)
-		if not LogRaft.clear(q, yaw):
-			return []
-		list.append([q, yaw])
-	return list
+	return Vector3.INF
 
 
 ## Нарисовать, если игрок рядом. Зовут каждый кадр, пока плоты целы.
@@ -270,12 +206,6 @@ func draw(f: Dictionary, dt: float, title := "") -> void:
 		var yaw := lerp_angle(o.global_rotation.y, float(s[1]), 1.0 - exp(-dt * 0.8)) if o.is_inside_tree() else float(s[1])
 		o.put(s[0], yaw)
 		o.light(o.kind == "fire" and dark)
-		# Стоит - привязан, и на берег брошена доска.
-		var tied: bool = f.stage == "night" and float(r.nb) >= 1.0 and not (r.bank as Array).is_empty() or f.stage == "tie" and int(q.tie) >= 2
-		if tied and o.stake == Vector3.INF:
-			o.moor(_shore(s[0]))
-		elif not tied:
-			o.moor(Vector3.INF)
 	_tow(r, f)
 
 
@@ -320,7 +250,7 @@ func drop(f: Dictionary) -> void:
 ## Раз в кадр: чей караван больше никто не ведёт, тот убрать.
 func tick(dt: float) -> void:
 	for id: int in _run.keys():
-		_run[id].seen = float(_run[id].seen) + minf(dt, 0.4)  # рывок кадра - ещё не «бросили»
+		_run[id].seen = float(_run[id].seen) + dt
 		if float(_run[id].seen) > 3.0:
 			_hide(_run[id])
 			_run.erase(id)
@@ -349,7 +279,7 @@ func serve(f: Dictionary, q: Person, i: int, wood: Vector3) -> Array:
 		var at: Vector3 = spot(f, s[0])[0]
 		var dry := _dry(f, at, 0)
 		var v := Brain.to(q, dry)
-		if (f.stage != "go" or float(f.at) < 6.0 or G.flat(q.global_position).distance_to(G.flat(at)) > 16.0) and v.length() > 1.6 and q.global_position.distance_to(at) > 4.0:
+		if v.length() > 1.6 and q.global_position.distance_to(at) > 4.0:
 			q.state = "walk"
 			b.bound = dry
 			return [v.normalized(), 2.2 if v.length() > 12.0 else 1.5]
@@ -366,7 +296,7 @@ func serve(f: Dictionary, q: Person, i: int, wood: Vector3) -> Array:
 		var o := spot(f, s[0])
 		t = Transform3D(Basis(Vector3.UP, float(o[1])), o[0])
 	b.bound = Vector3.INF
-	if f.stage == "night" and float(r.nb) >= 1.0 or (r.bank as Array).is_empty() and f.stage == "night":
+	if f.stage == "night" and float(r.nb) >= 1.0 or r.bank == Vector3.INF and f.stage == "night":
 		return _rest(f, r, q, i)
 	if q.state == "sleep":
 		q._get_up()

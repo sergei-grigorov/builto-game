@@ -160,10 +160,6 @@ func _stern(t: Node, c: Vector3) -> void:
 	var s := _ship(v)
 	var before := _leaks(v, s, 1.0, -11.9, -7.0, 2.4, 7.4).size()
 	var skins := _all(v, "skin").size()
-	var chest := Vector3.ZERO
-	for q in v.parts:
-		if q.item == "chest" and q.data.get("cabin", false):
-			chest = q.xf.origin
 	var gaps0: float = Yard.gaps(s)[-1]
 	var p := _tower(v, {"side": 1, "x": -12.0, "y": 3.4, "r": 1.1, "tiers": 2, "roof": "dome", "doors": 1, "walk": {"n": 1, "tier": 1}})
 	var p2 := _tower(v, {"side": -1, "x": -12.0, "y": 3.4, "r": 1.1, "tiers": 2, "roof": "cone", "doors": 0})
@@ -202,9 +198,6 @@ func _stern(t: Node, c: Vector3) -> void:
 	t.ok(absf(y) < 0.12, "пол башни вровень с палубой: %.2f" % y)
 	await t.shot("tu_room")
 	t.ok(await _walk(t, in_), "и выходят обратно")
-	# Сундук из каюты стоял на самом подходе к двери: его отодвинули, но не потеряли.
-	var box: Array = v.parts.filter(func(q: Build.Piece) -> bool: return q.item == "chest" and q.data.get("cabin", false))
-	t.ok(box.size() == 1 and box[0].xf.origin.distance_to(chest) > 0.2, "сундук отодвинут от входа на %.2f м" % (box[0].xf.origin.distance_to(chest) if not box.is_empty() else -1.0))
 	# Дверь с правого борта: закрытая держит, открытая пускает.
 	g = _gate(p, 0)
 	in_ = _pt(v, p, float(g.p[0]) + 0.2, 0.0, float(g.q) - 1.7)
@@ -233,7 +226,7 @@ func _stern(t: Node, c: Vector3) -> void:
 	g = _gate(p, 1)
 	var T: Dictionary = p.data.st[1]
 	await _stand(t, _pt(v, p, float(g.p[0]) + 0.2, float(T.v), float(g.q) - 1.6))
-	t.ok(await _walk(t, _pt(v, p, lerpf(T.c[0], T.c[2], 0.42), float(T.v), lerpf(T.c[1], T.c[3], 0.42))), "вход на втором ярусе")
+	t.ok(await _walk(t, _pt(v, p, float(T.c[0]) + 0.1, float(T.v), float(T.c[1]) + 0.1)), "вход на втором ярусе")
 	var w: Vector3 = v.global_transform * p.xf * ((way.p as Vector3) + (way.to as Vector3) * 0.42)
 	t.ok(await _walk(t, w, 6.0, 0.3), "с яруса выходят на балкон")
 	await t.aim(w + (v.global_basis * (way.to as Vector3)) * 3.0)
@@ -255,23 +248,12 @@ func _stern(t: Node, c: Vector3) -> void:
 	# Запись и загрузка судна с башней.
 	var d: Dictionary = JSON.parse_string(JSON.stringify(v.save()))
 	var forms: int = v.solids().size()
-	var many := {}
-	for q in v.parts:
-		var k := "%s %s" % [q.item, q.data.get("form", "")]
-		if q.owner_id >= 0:
-			many[k] = int(many.get(k, 0)) + v.shape_owner_get_shape_count(q.owner_id)
 	await _gone(t, v)
 	var had: int = G.game.vehicles.get_child_count()
 	Vehicle.restore(d)
 	var u: Vehicle = G.game.vehicles.get_child(had)
 	await t.sec(0.5)
 	t.ok(_all(u, "turret").size() == 2 and u.solids().size() == forms, "после загрузки башни на месте: форм %d из %d" % [u.solids().size(), forms])
-	if u.solids().size() != forms:
-		for q in u.parts:
-			var k := "%s %s" % [q.item, q.data.get("form", "")]
-			if q.owner_id >= 0:
-				many[k] = int(many.get(k, 0)) - u.shape_owner_get_shape_count(q.owner_id)
-		print("    разница: ", many.keys().filter(func(k: String) -> bool: return many[k] != 0).map(func(k: String) -> String: return "%s %d" % [k, many[k]]))
 	p = _all(u, "turret").filter(func(q: Build.Piece) -> bool: return int(q.data.side) == 1)[0]
 	g = _gate(p, 0)
 	await _stand(t, _pt(u, p, float(g.p[0]) + 0.2, 0.0, float(g.q) - 1.7))
@@ -493,7 +475,7 @@ func _home(t: Node, c: Vector3) -> void:
 	await t.sec(2.5)
 	t.ok(count.call("turret") == 1, "сама не падает")
 	# Кнопки у готовой башни: балкон, покраска по частям.
-	t.hold("hammer_iron")
+	t.hold("hammer")
 	P.set_physics_process(false)
 	P.global_position = p.xf * Turret._at(p.data, -1.0, 0.9, 3.4) - Vector3(0, P._eye, 0)
 	P.reset_physics_interpolation()

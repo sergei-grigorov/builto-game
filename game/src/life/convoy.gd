@@ -521,7 +521,7 @@ func _arrived(r: Run) -> void:
 			if q:
 				q.tied = true
 			_step(r, "lead")
-			if h.by != "" and h.how == "rope" and c.s.host == null and not r.m.has("me") and _reachable(r):
+			if h.by != "" and h.how == "rope" and not r.m.has("me") and _reachable(r):
 				h.seen = true
 				_step(r, "bring")
 		"lead":
@@ -1832,8 +1832,8 @@ class Bonds extends Node3D:
 		t.outer_radius = 0.105
 		t.rings = 14
 		t.ring_segments = 8
-		_loop.mesh = soft(t)
-		dye(_loop, ROPE)
+		_loop.mesh = t
+		_loop.material_override = _tone(ROPE)
 		add_child(_loop)
 		_line = MultiMeshInstance3D.new()
 		_line.multimesh = MultiMesh.new()
@@ -1843,29 +1843,16 @@ class Bonds extends Node3D:
 		k.bottom_radius = 0.018
 		k.height = 1.0
 		k.radial_segments = 6
-		_line.multimesh.mesh = soft(k)
+		_line.multimesh.mesh = k
 		_line.multimesh.instance_count = 8
-		dye(_line, ROPE)
+		_line.material_override = _tone(ROPE)
 		add_child(_line)
 
-	## Свет в мире считает общий материал, а стандартный остаётся чёрным. Ему нужны цвет вершин и вид поверхности в развёртке: 0 - простая.
-	static func soft(m: PrimitiveMesh) -> ArrayMesh:
-		var a := m.get_mesh_arrays()
-		var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-		var uv := PackedVector2Array()
-		uv.resize(n)
-		var col := PackedColorArray()
-		col.resize(n)
-		col.fill(Color.WHITE)
-		a[Mesh.ARRAY_TEX_UV] = uv
-		a[Mesh.ARRAY_COLOR] = col
-		var out := ArrayMesh.new()
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		return out
-
-	static func dye(n: GeometryInstance3D, col: Color) -> void:
-		n.material_override = G.mat("solid")
-		n.set_instance_shader_parameter("tint", col)
+	static func _tone(col: Color) -> StandardMaterial3D:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.roughness = 0.9
+		return m
 
 	func _exit_tree() -> void:
 		if is_instance_valid(_cage):
@@ -1965,8 +1952,8 @@ class Bonds extends Node3D:
 			t.outer_radius = 0.38
 			t.rings = 24
 			t.ring_segments = 8
-			n.mesh = soft(t)
-			dye(n, ROPE)
+			n.mesh = t
+			n.material_override = _tone(ROPE)
 			n.position = at + Vector3(0, 0.72 + i * 0.13, -0.17)
 			n.scale = Vector3(1, 1, 1.15)
 			_wrap.add_child(n)
@@ -2006,12 +1993,12 @@ class Bonds extends Node3D:
 		k.bottom_radius = 0.028
 		k.height = 1.0
 		k.radial_segments = 8
-		mm.multimesh.mesh = soft(k)
+		mm.multimesh.mesh = k
 		mm.multimesh.instance_count = n + 3
 		for i in n + 1:
 			var p := a.lerp(b, float(i) / n)
 			mm.multimesh.set_instance_transform(i, _bar(p, p + Vector3(0, high, 0)))
 		mm.multimesh.set_instance_transform(n + 1, _bar(a + Vector3(0, high * 0.25, 0), b + Vector3(0, high * 0.25, 0)))
 		mm.multimesh.set_instance_transform(n + 2, _bar(a + Vector3(0, high * 0.92, 0), b + Vector3(0, high * 0.92, 0)))
-		dye(mm, IRON)
+		mm.material_override = _tone(IRON)
 		to.add_child(mm)

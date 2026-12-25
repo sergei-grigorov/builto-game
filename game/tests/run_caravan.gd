@@ -62,7 +62,7 @@ func _clock() -> void:
 ## Идти за караваном, пока не сменится дело. Возвращает, что видели.
 func _along(f: Dictionary, men: Callable, over: Callable, limit := 700) -> Dictionary:
 	var A := G.folk.caravan
-	var o := {"laid": 0, "on": 0, "gap": 0.0, "wet": 0, "night": false, "rest": 0, "far": 0.0, "sunk": -INF, "touch": 99.0}
+	var o := {"laid": 0, "on": 0, "gap": 0.0, "wet": 0, "night": false, "rest": 0, "far": 0.0}
 	Engine.time_scale = 4.0
 	for i in limit:
 		await T.sec(1.0)
@@ -81,10 +81,6 @@ func _along(f: Dictionary, men: Callable, over: Callable, limit := 700) -> Dicti
 		if f.stage != "tie":
 			o.on = maxi(o.on, (r.on as Dictionary).size())
 		var nodes: Array = r.nodes
-		o.sunk = maxf(o.sunk, LogRaft.worst())
-		for k in nodes.size() - 1:
-			if is_instance_valid(nodes[k]) and is_instance_valid(nodes[k + 1]) and (f.stage != "go" or float(r.nb) > 0.0):
-				o.touch = minf(o.touch, G.flat((nodes[k] as Node3D).global_position).distance_to(G.flat((nodes[k + 1] as Node3D).global_position)))
 		if f.stage == "go" and nodes.size() > 1 and float(f.at) > 30.0 and Caravan.length(f) - float(f.at) > 30.0 and float(r.nb) <= 0.0:
 			for k in nodes.size() - 1:
 				o.gap = maxf(o.gap, absf((nodes[k] as Node3D).global_position.distance_to((nodes[k + 1] as Node3D).global_position) - Caravan.GAP))
@@ -111,8 +107,6 @@ func _tell(o: Dictionary, who: String) -> void:
 	T.ok(int(o.laid) == LogRaft.LOGS, "%s: плоты связаны, брёвен в плоту %d" % [who, int(o.laid)])
 	T.ok(int(o.on) >= 2, "%s: на борту %d" % [who, int(o.on)])
 	T.ok(float(o.gap) < 2.5, "%s: идут друг за другом, строй разошёлся на %.1f м" % [who, float(o.gap)])
-	T.ok(float(o.sunk) < 0.03, "%s: ни один плот не в земле (%.2f м)" % [who, float(o.sunk)])
-	T.ok(float(o.touch) > 2.7, "%s: на стоянке не наезжают друг на друга (%.1f м)" % [who, float(o.touch)])
 	T.ok(int(o.wet) == 0, "%s: никто не плывёт рядом (%d)" % [who, int(o.wet)])
 
 

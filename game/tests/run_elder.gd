@@ -1,8 +1,7 @@
 extends RefCounted
 ## Житель и староста. Арг: j - попроситься в жители, доля дел, запас; e - сход: не выбрали и выбрали; o - приказ на амбар при игроке;
 ## h - запасать лес; f - приказы вдали; a - доверие падает, снимают; l - сложить полномочия, уехать, бунт на судне; s - запись;
-## t - торговля пешком; p - помощь; w - война, поход, мир; z - суд; g - вынес весь запас; u - экран деревни;
-## n - судно в путь по портам; k - глава ведёт судно сам, доклад и заход в порт; m - глава в гостях.
+## t - торговля пешком; b - судном; p - помощь; w - война, поход, мир; z - суд; g - вынес весь запас; u - экран деревни.
 
 var T: Node
 var Y: RefCounted
@@ -33,7 +32,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.folk._people(v)
 	await t.sec(1.0)
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "jesaoltpwzghfumnk"
+	var only: String = a[3] if a.size() > 3 else "jesaoltpwzghfbu"
 	for k: String in only:
 		G.sky.time = floorf(G.sky.time) + 1.38
 		G.sky.set_weather("clear", 90.0)
@@ -58,6 +57,8 @@ func run(t: Node, seed_v: int) -> void:
 				_saved()
 			"t":
 				await _trade()
+			"b":
+				await _voyage()
 			"p":
 				await _aid()
 			"w":
@@ -68,12 +69,6 @@ func run(t: Node, seed_v: int) -> void:
 				await _greed()
 			"u":
 				await _screen()
-			"n":
-				await _tour()
-			"k":
-				await _helm()
-			"m":
-				await _guest()
 	Engine.time_scale = 1.0
 
 
@@ -99,7 +94,7 @@ func _join() -> void:
 	G.hud.close()
 	if not E.lives(v):
 		return
-	T.ok(not (E.me.home as Array).is_empty() or v.get("want", "") == "house" or v.done[-1] == "house", "дом дали или закладывают: %s" % [E.me.home])
+	T.ok(not (E.me.home as Array).is_empty(), "дом дали: %s" % [E.me.home])
 	if not (E.me.home as Array).is_empty():
 		T.ok(Elder._tenants(v, G.vec(E.me.home)).is_empty(), "в доме больше никто не живёт")
 	T.ok(str(Regard._look()[0]).contains(Lang.t("житель")), "подпись: %s" % Regard._look()[0])
@@ -133,7 +128,7 @@ func _elect() -> void:
 	_ready_to_run(20)
 	T.ok(E.why_not_run(v) != "", "с малым именем сход не соберут: %s" % E.why_not_run(v))
 	_ready_to_run(60)
-	v.feuds = range(int(v.pop) - 2).map(func(i: int) -> Dictionary: return {"i": i, "lvl": 1, "next": 1e9})
+	v.feuds = range(int(v.pop) - 2).map(func(i: int) -> Dictionary: return {"i": i, "k": 1})
 	T.ok(E.hope(v) < 0.5, "обиженные против, надежды %.2f" % E.hope(v))
 	await _moot(false, "")
 	v.erase("feuds")
@@ -330,11 +325,9 @@ func _sum(w: Dictionary, id: String) -> int:
 	return int(v.stock.get(id, 0)) + int(w.stock.get(id, 0))
 
 
-## Промотать дорогу: путников ведёт запись, а не ходьба. Прилавки за это время не обновляются, иначе монеты не сойдутся.
+## Промотать дорогу: путников ведёт запись, а не ходьба.
 func _hasten(limit: int, done: Callable) -> void:
 	for i in limit:
-		for w: Dictionary in G.folk.villages.values():
-			w.stock_day = G.sky.day()
 		await T.sec(0.5)
 		for t: Dictionary in G.folk.trek.list:
 			if t.has("deal") and float(t.stay) <= 0.0:
@@ -358,8 +351,8 @@ func _trade() -> void:
 		s.set_meta("kept", true)
 	v.stock = {"rope": 40, "honey": 6}
 	w.stock = {"salt": 30}
-	v.stock_day = G.sky.day()
-	w.stock_day = G.sky.day()
+	v.stock_day = 9999
+	w.stock_day = 9999
 	v.coins = 100
 	w.coins = 200
 	var rope := _sum(w, "rope")
@@ -464,7 +457,7 @@ func _greed() -> void:
 	E.me.erase("grab")
 	v.moods = []
 	v.stock = {"rope": 30, "cloth": 6, "bread": 12}
-	v.stock_day = G.sky.day()
+	v.stock_day = 9999
 	await T.put((v.fire as Vector3) + Vector3(4.5, 1.0, 0))
 	E.take(v, "rope", 5)
 	T.ok(E.grabbed() < Elder.ALL and E.trust() <= 56.0, "немного - не беда: %.2f" % E.grabbed())
@@ -494,6 +487,18 @@ func _greed() -> void:
 	G.folk.gossip.acts.clear()
 
 
+func _voyage() -> void:
+	_be_head()
+	var w := {}
+	for q: Dictionary in E.ties.known(v):
+		if w.is_empty() and G.folk._shore(q) and G.folk._shore(v):
+			w = q
+	if w.is_empty():
+		print("    судном не к кому: у деревни %s нет воды или соседа у воды" % v.name)
+		return
+	print("    плывём в ", w.name, ", судов ", Harbor.ships_of(v).size())
+
+
 func _screen() -> void:
 	_be_head()
 	E.me.queue = ["barn", "well"]
@@ -509,206 +514,3 @@ func _screen() -> void:
 		T.ok(s != null and s.page == k and s._box.get_child_count() > 0, "раздел «%s»: строк %d" % [VillageScreen.PAGES[k], s._box.get_child_count() if s else 0])
 		await T.shot("el_s_" + k)
 		G.hud.close()
-
-
-var _port_v: Dictionary = {}
-var _ship: Vehicle = null
-
-
-## Деревня у воды, от которой есть ход к соседям, и своё судно у неё на рейде.
-func _harbour() -> bool:
-	if is_instance_valid(_ship) and not _port_v.is_empty():
-		v = _port_v
-		return true
-	E.leave_quiet()
-	for q: Dictionary in G.folk.around(G.player.global_position, 10):
-		if q.get("wild", false) or not G.folk._shore(q) or Fate.doom(q) < 90.0:
-			continue
-		var c: Dictionary = Shipwright.PLANS.sloop
-		var pals := G.folk.around(q.p, 5).filter(func(w: Dictionary) -> bool: return w.id != q.id and G.folk._shore(w) and Fate.doom(w) > 90.0 and G.flat(w.p).distance_to(G.flat(q.p)) < 1100.0 and not Harbor.fairway(Harbor.dock(q, float(c.l)), Harbor.dock(w, float(c.l)), 1.3).is_empty())
-		if pals.is_empty():
-			continue
-		Ages.hurry(q)
-		for w: Dictionary in pals.slice(0, 2):
-			Ages.hurry(w)
-			w.seen = true
-			G.folk.war.peace(q, w, 20)
-		var spot := G.folk.dockside.place(q, float(c.l), float(c.k), Dockside.DEEP.sloop, "r")
-		if spot.is_empty():
-			continue
-		G.folk.dockside._next[q.id] = 1e9
-		v = q
-		v.pop = 12
-		v.food = 60.0
-		v.stay_home = true
-		await T.put(Freight.bank_near(v, G.vec(spot.at)) + Vector3(0, 1.4, 0))
-		await T.sec(5.0)
-		for n: Vehicle in Harbor.ships_of(v):
-			n.lost = true
-			n.queue_free()
-		_ship = Shipwright.spawn("sloop", Dockside._pose(spot, "sloop"), 3)
-		_ship.folk = str(v.id)
-		_ship.moored = true
-		await T.sec(3.0)
-		_port_v = v
-		_be_head()
-		_idle()
-		print("    деревня ", v.name, ", порты ", E.ties.ports(v).map(func(w: Dictionary) -> String: return w.name))
-		return true
-	T.ok(false, "деревня у воды с соседями у воды")
-	return false
-
-
-## Рейс без ожидания: погрузка по часам, дорога сразу до последней точки.
-func _rush(t: Dictionary) -> void:
-	var o := G.folk.freight.of_trip(t)
-	if o:
-		G.folk.freight._clock(o, 9.0)
-	if t.leg in ["out", "home"] and (t.way as Array).size() > 1:
-		t.way = [t.way[-1]]
-		var p := G.vec(t.way[0])
-		_ship.global_position = Vector3(p.x, G.world.water_level(p.x, p.z), p.z) + Vector3(9.0, 0, 0)
-	if t.leg in ["ashore", "stay", "load"]:
-		t.t = minf(float(t.t), 0.0)
-
-
-func _tour() -> void:
-	if not await _harbour():
-		return
-	var list := E.ties.ports(v)
-	v.stock = {"rope": 60, "honey": 20, "log": 12}
-	v.stock_day = G.sky.day()
-	for w: Dictionary in list:
-		w.coins = 200
-		w.stock_day = G.sky.day()
-	T.ok(E.ties.where(_ship) == Lang.t("у причала"), "судно %s" % E.ties.where(_ship))
-	var no := E.ties.tour(v, _ship, list.slice(0, 2).map(func(w: Dictionary) -> String: return str(w.id)), {"rope": 40})
-	T.ok(no == "" and int(v.stock.rope) == 20, "в путь: %s" % no)
-	var seen := {}
-	var coins := int(v.coins)
-	G.sky.time = floorf(G.sky.time) + 1.34
-	for i in 240:
-		await T.sec(0.5)
-		var on := G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return is_same(t.get("ship"), _ship))
-		if not on.is_empty():
-			var key := "%s %s" % [on[0].leg, on[0].to if on[0].leg in ["out", "stay"] else ""]
-			if not seen.has(key):
-				seen[key] = true
-				print("      ", E.ties.where(_ship))
-			_rush(on[0])
-		elif not seen.is_empty():
-			break
-		if G.sky.hour() > 17.0:
-			G.sky.time = floorf(G.sky.time) + 1.34
-	var ports := seen.keys().filter(func(k: String) -> bool: return k.begins_with("stay"))
-	T.ok(ports.size() == mini(2, list.size()) and not G.folk.harbor.trips.any(func(t: Dictionary) -> bool: return is_same(t.get("ship"), _ship)), "обошло портов %d и вернулось" % ports.size())
-	T.ok(int(v.coins) > coins or (v.stock as Dictionary).size() > 3, "с выручкой: монет %d -> %d, на складе %s" % [coins, int(v.coins), v.stock])
-	await _unload()
-	_ship.moored = true
-
-
-func _unload() -> void:
-	for i in 20:
-		var o := G.folk.freight.of_ship(_ship)
-		if o == null:
-			return
-		G.folk.freight._clock(o, 9.0)
-		await T.sec(0.3)
-
-
-func _helm() -> void:
-	if not await _harbour():
-		return
-	await _unload()
-	var c0: Dictionary = Shipwright.PLANS.sloop
-	var at := Dockside._pose(G.folk.dockside.place(v, float(c0.l), float(c0.k), Dockside.DEEP.sloop, "r"), "sloop")
-	_ship.global_transform = at
-	_ship.moored = true
-	v.pop = 12
-	await T.put(_ship.global_transform * Mate.on_deck(_ship, Vector3(0, 0, 0.5)) + Vector3(0, 0.4, 0))
-	await T.sec(2.0)
-	var no := E.voyage.take(v, _ship)
-	T.ok(no == "", "принял судно: %s" % no)
-	if no != "":
-		return
-	var c := E.voyage.lent()
-	T.ok(c != null and c.vessel == _ship and _ship.folk == "" and int(v.pop) == 12 - c.mates.size() and c.mates[0].get("cap", false), "команда %d, капитан %s, в деревне осталось %d" % [c.mates.size(), c.mates[0].name, int(v.pop)])
-	T.ok(E.voyage.take(v, _ship) != "", "второй раз не взять")
-	var d: Dictionary = bytes_to_var(var_to_bytes(c.save()))
-	T.ok(d.loan == str(v.id), "запись помнит, чьё судно")
-	# Доклад о порте: ставим судно на фарватер носом к причалу соседа.
-	var w: Dictionary = E.ties.ports(v)[0]
-	var dock := Harbor.dock(w, _ship._len)
-	var from := _ship.global_position
-	for q: Vector3 in Harbor.fairway(dock, _ship.global_position, 1.3):
-		if q.distance_to(dock) > 60.0 and q.distance_to(dock) < 300.0:
-			from = q
-	_ship.global_transform = Transform3D(Basis(Vector3.UP, atan2(-(dock.x - from.x), -(dock.z - from.z))), Vector3(from.x, G.world.water_level(from.x, from.z), from.z))
-	_ship.linear_velocity = Vector3.ZERO
-	G.player.global_position = _ship.global_transform * Vector3(0, 2.6, 0.5)
-	G.player.deck = _ship
-	await T.sec(1.5)
-	G.player.deck = _ship
-	Hold.stow(_ship, "bread", 30)
-	print("    ", c.command("go"))
-	E.voyage._told.clear()
-	E.voyage._look()
-	T.ok(E.voyage.ask.get("v", "") != "", "доклад: порт %s, метров %s" % [G.folk.villages.get(E.voyage.ask.get("v", ""), {}).get("name", "-"), E.voyage.ask.get("far")])
-	E.voyage.answer(false)
-	T.ok(E.voyage.pilot.is_empty() and E.voyage._path.is_empty(), "мимо - значит мимо")
-	E.voyage.ask = {"v": w.id, "t": 1.0, "why": "food", "far": 100}
-	G.player.deck = _ship
-	E.voyage._decide()
-	for i in 40:
-		await T.sec(0.25)
-		if not E.voyage.pilot.is_empty():
-			break
-	T.ok(not E.voyage.pilot.is_empty(), "глава молчит, а еды мало: капитан сам повёл в порт")
-	var far := G.flat(_ship.global_position).distance_to(G.flat(dock))
-	Engine.time_scale = 4.0
-	for i in 120:
-		await T.sec(1.0)
-		G.sky.wind = 0.45
-		if E.voyage.pilot.is_empty():
-			break
-	Engine.time_scale = 1.0
-	var left := G.flat(_ship.global_position).distance_to(G.flat(dock))
-	T.ok(left < far * 0.7, "подошли: было %.0f м, стало %.0f, на якоре %s" % [far, left, _ship.moored])
-	T.ok(E.voyage.give_back() != "", "вдали от дома не вернёшь")
-	_ship.global_transform = at
-	_ship.linear_velocity = Vector3.ZERO
-	await T.sec(1.0)
-	var bread := int(v.stock.get("bread", 0))
-	no = E.voyage.give_back()
-	T.ok(no == "", "сдал судно: %s" % no)
-	Engine.time_scale = 4.0
-	for i in 200:
-		await T.sec(1.0)
-		if E.voyage._home.is_empty() and G.folk.freight.of_ship(_ship) == null:
-			break
-	Engine.time_scale = 1.0
-	T.ok(_ship.folk == str(v.id) and int(v.pop) == 12 and c.mates.is_empty(), "люди сошли на берег: в деревне снова %d" % int(v.pop))
-	T.ok(int(v.stock.get("bread", 0)) > bread, "хлеб из трюма вынесли на склад: %d -> %d" % [bread, int(v.stock.get("bread", 0))])
-
-
-func _guest() -> void:
-	_be_head()
-	var w := _pal()
-	if w.is_empty():
-		return
-	w.pop = 8
-	w.food = 40.0
-	w.rep = 5
-	w.erase("host_at")
-	E.voyage.guest = {}
-	await T.put(w.p + Vector3(5, 2.0, 5))
-	for i in 20:
-		await T.sec(1.0)
-		if not E.voyage.guest.is_empty():
-			break
-	var g := E.voyage.guest
-	T.ok(g.get("v", "") == w.id, "в деревне %s встретили" % w.name)
-	T.ok(not (g.get("home", []) as Array).is_empty() and E.at_home(G.vec(g.home)), "дали дом")
-	T.ok(int(w.rep) >= 5, "имя не пострадало: %d" % int(w.rep))
-	await T.put(v.p + Vector3(5, 2.0, 5))
-	await T.sec(4.0)

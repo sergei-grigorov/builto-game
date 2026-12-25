@@ -22,7 +22,6 @@ var moot: Moot = null
 var steward := Steward.new()
 var ties := Ties.new()
 var law := Law.new()
-var voyage := Voyage.new()
 var _t := 1.0
 
 
@@ -188,7 +187,7 @@ func vacant(v: Dictionary, list: Array) -> Array:
 
 ## У себя ли он в этом доме: туда жильцы присматривать не приходят.
 func at_home(p: Vector3) -> bool:
-	return voyage.at_home(p) or not me.is_empty() and not me.home.is_empty() and G.vec(me.home).distance_to(p) < 5.5
+	return not me.is_empty() and not me.home.is_empty() and G.vec(me.home).distance_to(p) < 5.5
 
 
 ## Новый дом готов: если игрок ночует у огня, это его дом.
@@ -310,8 +309,7 @@ static func chief_trust(v: Dictionary) -> float:
 func backs(v: Dictionary, i: int) -> bool:
 	if (v.get("feuds", []) as Array).any(func(f: Dictionary) -> bool: return int(f.get("i", -1)) == i):
 		return false
-	# Всех не убедить: в каждой деревне найдётся кто-то против, как и кто-то за.
-	return 0.5 + (float(absi(hash([v.id, i, "mind"])) % 1000) / 1000.0 - 0.5) * 0.75 < clampf(_pull(v), 0.18, 0.82)
+	return 0.5 + (float(absi(hash([v.id, i, "mind"])) % 1000) / 1000.0 - 0.5) * 0.75 < _pull(v)
 
 
 func _pull(v: Dictionary) -> float:
@@ -463,7 +461,7 @@ func reasons() -> Array:
 
 
 static func trust_word(k: float) -> String:
-	return Lang.t("горой за тебя") if k > 80.0 else Lang.t("верят") if k > 60.0 else Lang.t("присматриваются") if k > 50.0 else Lang.t("ворчат") if k > LOW else Lang.t("хотят другого")
+	return Lang.t("горой за тебя") if k > 80.0 else Lang.t("верят") if k > 55.0 else Lang.t("ворчат") if k > LOW else Lang.t("хотят другого")
 
 
 ## Прошёл день: сыты ли, есть ли запас, не стоит ли брошенная стройка.
@@ -650,7 +648,6 @@ func tick(dt: float) -> void:
 	if moot:
 		moot.tick(dt)
 	ties.tick(dt)
-	voyage.tick(dt)
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -742,15 +739,12 @@ func save() -> Dictionary:
 	var out := me.duplicate(true)
 	if not ties.wait.is_empty():
 		out.wait = ties.save()
-	out.voyage = voyage.save()
 	return out
 
 
 func restore(d: Dictionary) -> void:
 	ties.restore(d.get("wait", []))
 	d.erase("wait")
-	voyage.restore(d.get("voyage", {}))
-	d.erase("voyage")
 	me = d
 	moot = null
 

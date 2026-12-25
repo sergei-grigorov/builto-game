@@ -436,7 +436,7 @@ func escaped() -> void:
 	G.say(Lang.t("Отстали. Шлюпка теперь твоя, но о ней ещё услышат"), "ok")
 	if not home.is_empty():
 		home.rep = int(home.rep) - 4
-		c._rumour(home, "steal", 8, c.at if c.at != "" else Culprit.key(trip) if not trip.is_empty() else "own")
+		c._rumour(home, "steal", 8)
 	if not c.me.is_empty():
 		c.me.held.over = "gone"
 		c.me.held.step = "over"

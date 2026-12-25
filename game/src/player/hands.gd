@@ -258,6 +258,9 @@ func _tie(dt: float) -> void:
 	if _cord == null:
 		_cord = Node3D.new()
 		add_child(_cord)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("c8a878")
+		m.roughness = 0.95
 		for i in 3:
 			var o := MeshInstance3D.new()
 			var t := TorusMesh.new()
@@ -265,8 +268,8 @@ func _tie(dt: float) -> void:
 			t.outer_radius = 0.070
 			t.rings = 20
 			t.ring_segments = 6
-			o.mesh = Convoy.Bonds.soft(t)
-			Convoy.Bonds.dye(o, Convoy.Bonds.ROPE)
+			o.mesh = t
+			o.material_override = m
 			o.layers = 2
 			Shade.cast(o, false)
 			o.position = Vector3(0, 0, i * 0.020 - 0.020)

@@ -11,7 +11,6 @@ const ARMY := 6
 const CALM := 1.0  # суток между просьбами о мире
 
 var wait: Array = []  # приказы, для которых ещё ищут дорогу: {deal, t}
-var _legs := {}  # рейс -> {to, way}: путь к следующему порту, его ищет поток
 var _t := 1.0
 
 
@@ -115,106 +114,6 @@ func _send(v: Dictionary, w: Dictionary, deal: Dictionary) -> String:
 	return ""
 
 
-## Порты, куда может дойти своё судно, ближние первыми.
-func ports(v: Dictionary) -> Array:
-	return known(v).filter(func(w: Dictionary) -> bool: return G.folk._shore(w) and not G.folk.war.at_war(v, w))
-
-
-## Отправить судно в путь по портам: в каждом продают, что там берут, и покупают местное, по дороге пристают за водой и едой. Порты не
-## названы - идут по ближайшим. Пусто - приказ принят.
-func tour(v: Dictionary, s: Vehicle, list: Array, goods: Dictionary) -> String:
-	if not _E().heads(v):
-		return Lang.t("Приказывает здесь староста")
-	if not is_instance_valid(s) or not G.folk.harbor._idle(s):
-		return Lang.t("Судно занято")
-	if list.is_empty():
-		list = ports(v).slice(0, 3).map(func(w: Dictionary) -> String: return str(w.id))
-	if list.is_empty():
-		return Lang.t("Портов мы не знаем: идти некуда")
-	goods = _clean(goods)
-	if heft(goods) > maxf(120.0, minf(900.0, Hold.room(s))) + 0.5:
-		return Lang.t("Столько не увезти: самое большее %d кг") % int(maxf(120.0, minf(900.0, Hold.room(s))))
-	for id: String in goods:
-		if int(v.stock.get(id, 0)) < int(goods[id]):
-			return Lang.t("На складе столько нет: %s") % Lang.low(Items.title(id))
-	for id: String in goods:
-		v.stock[id] = int(v.stock[id]) - int(goods[id])
-	wait.append({"deal": {"what": "tour", "sell": goods, "buy": {}, "from": v.id, "to": list[0], "ports": list.slice(1), "got": {}, "coins": 0, "left": {}}, "t": 0.0, "foot": false, "ship": s})
-	return ""
-
-
-## Стоянка кончилась: куда дальше. wait - путь ещё ищут, out - в следующий порт, home - домой. См. Harbor._sail.
-func sail_on(t: Dictionary, s: Vehicle) -> String:
-	if not _legs.has(t.id):
-		var to: String = ""
-		var a: Dictionary = G.folk.villages.get(t.from, {})
-		while to == "" and not (t.deal.ports as Array).is_empty():
-			var w: Dictionary = G.folk.villages.get(t.deal.ports.pop_front(), {})
-			if not w.is_empty() and not w.has("empty") and not G.folk.war.at_war(a, w):
-				to = str(w.id)
-		var leg := {"to": to, "way": null}
-		var from := s.global_position
-		var at := Harbor.dock(G.folk.villages[to], s._len) if to != "" else G.vec(t.home)
-		var need := float(t.need)
-		_legs[t.id] = leg
-		G.job(func() -> void: leg.way = Harbor.fairway(from, at, need))
-		return "wait"
-	var leg: Dictionary = _legs[t.id]
-	if leg.way == null:
-		return "wait"
-	_legs.erase(t.id)
-	if (leg.way as Array).is_empty() and leg.to != "":
-		return "wait"  # туда не подойти, пробуем следующий
-	t.way = (leg.way as Array).map(func(p: Vector3) -> Array: return G.arr(p)) if not (leg.way as Array).is_empty() else [t.home]
-	if leg.to == "":
-		return "home"
-	t.to = leg.to
-	t.deal.to = leg.to
-	return "out"
-
-
-## Что взять в порту на обратный или дальнейший путь: местное, что дома в цене.
-static func _local(a: Dictionary, b: Dictionary) -> Dictionary:
-	var out := {}
-	var purse := int(a.coins) * 0.3
-	for id: String in Folk.STYLE[b.style].sell:
-		var n := mini(int(b.stock.get(id, 0)) / 2, 8)
-		if n > 0 and out.size() < 2 and Market.need(a, id) > 0 and Market.ask(b, id, n) <= purse:
-			out[id] = n
-			purse -= Market.ask(b, id, n)
-	return out
-
-
-## Где сейчас судно и когда его ждать.
-func where(s: Vehicle) -> String:
-	for q: Dictionary in wait:
-		if q.get("ship") == s:
-			return Lang.t("собирается в путь")
-	for t: Dictionary in G.folk.harbor.trips:
-		if not is_same(t.get("ship"), s):
-			continue
-		var to: String = G.folk.villages.get(t.to, {}).get("name", "?")
-		var l := 0.0
-		var p := s.global_position
-		for q: Array in t.way:
-			l += G.flat(G.vec(q)).distance_to(G.flat(p))
-			p = G.vec(q)
-		var h := maxi(1, roundi(l / (1.7 if s._len < 6.5 else 2.4) / Sky3D.DAY * 24.0))
-		var more := (t.get("deal", {}) as Dictionary).get("ports", []) as Array
-		match str(t.leg):
-			"load":
-				return Lang.t("грузится, пойдёт в %s") % to
-			"out":
-				return Lang.t("идёт в %s, будет часа через %d") % [to, h] + (Lang.t(", потом ещё портов: %d") % more.size() if not more.is_empty() else "")
-			"stay":
-				return Lang.t("стоит в порту %s") % to
-			"ashore":
-				return Lang.t("пристало к берегу за водой и едой")
-			"home":
-				return Lang.t("идёт домой, ждать часа через %d") % h
-	return Lang.t("чинят на берегу") if s.hauling or not s.moored else Lang.t("у причала")
-
-
 static func _clean(d: Dictionary) -> Dictionary:
 	var out := {}
 	for id: String in d:
@@ -240,12 +139,7 @@ func tick(dt: float) -> void:
 			continue  # фарватер ищут в потоке, ответ придёт в found
 		if not q.foot:
 			var by := means(a, b)
-			if is_instance_valid(q.get("ship")) and G.folk.harbor._idle(q.ship):
-				by.ship = q.ship
-			if not by.has("ship") and q.deal.what == "tour":
-				wait.erase(q)
-				_return(q.deal, a)
-			elif not by.has("ship"):
+			if not by.has("ship"):
 				q.foot = true
 			elif G.folk.harbor._seek.is_empty():
 				q.asked = true
@@ -262,15 +156,6 @@ func found(deal: Dictionary, ok: bool) -> void:
 		if is_same(q.deal, deal):
 			if ok:
 				wait.erase(q)
-			elif deal.what == "tour":
-				# В первый порт не подойти - пробуют следующий, а кончились порты, остаются дома.
-				q.erase("asked")
-				if (deal.ports as Array).is_empty():
-					wait.erase(q)
-					_return(deal, G.folk.villages.get(deal.from, {}))
-					_E().note(Lang.t("Судно не ушло: ни к одному порту не подойти, мелко"), "bad")
-				else:
-					deal.to = deal.ports.pop_front()
 			else:
 				q.erase("asked")
 				q.foot = true
@@ -280,8 +165,7 @@ func _walk(a: Dictionary, b: Dictionary, deal: Dictionary) -> void:
 	var men := ARMY if deal.what == "war" else 3 if deal.what == "hands" else clampi(ceili(maxf(heft(deal.sell), heft(deal.buy)) / PACK), 1, MEN)
 	if heft(deal.sell) > PACK * MEN * 1.4 or G.folk.trek.start(a, b, men, deal).is_empty():
 		_return(deal, a)
-		if deal.what != "order":
-			_E().note(Lang.t("В деревню %s не пройти, вернулись с полдороги") % b.name, "bad")
+		_E().note(Lang.t("В деревню %s не пройти, вернулись с полдороги") % b.name, "bad")
 
 
 ## Груз остался дома или вернулся ни с чем.
@@ -303,9 +187,7 @@ func settle(deal: Dictionary, a: Dictionary, b: Dictionary, have: Dictionary, by
 	var into := []
 	var pay := 0
 	var purse := int(b.coins)
-	var free: bool = not deal.what in ["trade", "tour"]
-	if deal.what == "tour":
-		deal.buy = _local(a, b)
+	var free: bool = deal.what != "trade"
 	for id: String in have:
 		var n := int(have[id])
 		var eat := Beach._fill(id) > 0.0
@@ -349,7 +231,7 @@ func settle(deal: Dictionary, a: Dictionary, b: Dictionary, have: Dictionary, by
 ## Торговля и помощь сближают, а доброе имя старосты растёт и там.
 func _warm(deal: Dictionary, a: Dictionary, b: Dictionary, have: Dictionary) -> void:
 	var W := G.folk.war
-	if deal.what in ["trade", "tour", "order"]:
+	if deal.what == "trade":
 		W.shift(a, b, 9)
 		return
 	var worth := 0.0
@@ -375,9 +257,6 @@ func home(deal: Dictionary, a: Dictionary, back: Dictionary, by_ship: bool) -> v
 	var b: Dictionary = G.folk.villages.get(deal.to, {})
 	var names := ", ".join(back.keys().slice(0, 3).map(func(id: String) -> String: return "%s %d" % [Lang.low(Items.title(id)), int(back[id])]))
 	match str(deal.what):
-		"tour":
-			_E().note(Lang.t("Судно вернулось из плавания. Монет в казну: %s%s") % [("+%d" if int(deal.coins) >= 0 else "%d") % int(deal.coins), Lang.t(", привезли: %s") % names if names != "" else ""], "ok")
-			_E().feel(Lang.t("торговля идёт"), 4.0)
 		"trade":
 			_E().note(Lang.t("Вернулись из деревни %s. Монет в казну: %s%s") % [b.get("name", "?"), ("+%d" if int(deal.coins) >= 0 else "%d") % int(deal.coins), Lang.t(", привезли: %s") % names if names != "" else ""], "ok")
 			_E().feel(Lang.t("торговля идёт"), 3.0)
@@ -468,7 +347,7 @@ func fought(a: Dictionary, b: Dictionary, win: bool) -> void:
 
 
 func save() -> Array:
-	return wait.map(func(q: Dictionary) -> Dictionary: return {"deal": q.deal, "t": 0.0, "foot": q.foot and q.deal.what != "tour"})
+	return wait.map(func(q: Dictionary) -> Dictionary: return {"deal": q.deal, "t": 0.0, "foot": q.foot})
 
 
 func restore(a: Array) -> void:

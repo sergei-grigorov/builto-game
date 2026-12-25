@@ -185,8 +185,6 @@ func _tell(key: String, text: String, kind := "bad", every := 45000) -> void:
 	if Time.get_ticks_msec() < int(_said.get(key, 0)):
 		return
 	_said[key] = Time.get_ticks_msec() + every
-	if key != "war" and (G.folk.report.covers("stuff " + key) or G.folk.report.tell(s, "stuff " + key, Lang.up(text))):
-		return
 	G.say("%s: %s" % [s.word(), text], kind)
 
 
@@ -319,12 +317,9 @@ func tick() -> void:
 		var q := s.person(j.m)
 		if q == null or not q.brain is Mate or not is_same((q.brain as Mate).chore, j) or not is_instance_valid(v):
 			drop(j)
-	if not is_instance_valid(v) or v.sunk or v.lost or s.breaker.on():
-		return  # судно бросают: не до ремонта
+	if not is_instance_valid(v) or v.sunk or v.lost:
+		return
 	refresh()
-	_idle = 0.0 if not chores.is_empty() else _idle + 1.0
-	if _idle > 3.0 and not _rungs.is_empty():
-		_unlean()
 	if on and leaks.is_empty() and chores.is_empty():
 		on = false
 		G.say(Lang.t("%s: пробоины заделаны, борт цел") % s.word(), "ok")
@@ -378,7 +373,7 @@ static var DOES: Dictionary = Lang.deep({"plug": "несёт мешок к те�
 
 
 static func word(j: Dictionary) -> String:
-	return DOES.get(str(j.k), Breaker.DOES.get(str(j.k), ""))
+	return DOES.get(str(j.k), "")
 
 
 ## Главный вход: зовёт Mate, когда человек на борту. true - занят борьбой за судно, прочее подождёт.
@@ -429,7 +424,6 @@ func _end(mind: Mate, q: Person, j: Dictionary) -> void:
 	mind._goal = {}
 	mind._path = []
 	q._load.visible = false
-	q.tip = 0.0
 
 
 ## Дело брошено: материал и вёдра назад, качели вверх, место у трапа свободно.
@@ -481,12 +475,10 @@ func _assign(mind: Mate, q: Person) -> Dictionary:
 			if w.is_empty() and not wet and not _means("bucket").is_empty():
 				id = "bucket"  # тряпки нет: последние капли тоже ведром
 				w = _means(id)
-			if w.is_empty() and _count("pail") + _count("wipe") > 0:
-				pass  # все вёдра в деле
-			elif w.is_empty():
+			if w.is_empty():
 				_tell(id, Lang.t("воду нечем черпать: нужно ведро, или три доски и верёвка на новое") if wet else Lang.t("остаток воды нечем собрать: нужна тряпка, ткань или волокно"))
 			elif _spend(w.need):
-				return {"k": "pail" if id == "bucket" else "wipe", "held": {id: 1}, "new": w.new, "p": "store", "no": _place()}
+				return {"k": "pail" if id == "bucket" else "wipe", "held": {id: 1}, "new": w.new, "p": "store", "no": _count("pail") + _count("wipe")}
 	if not on or war or q.state == "sleep":
 		return {}
 	# Напарник тому, кто уже за бортом.
@@ -508,14 +500,6 @@ func _assign(mind: Mate, q: Person) -> Dictionary:
 				var got := _planks(l, 2)
 				return {"k": "wade", "leak": l, "held": got, "p": "rail"} if not got.is_empty() else {}
 	return {}
-
-
-## Своё место у воды и у борта: первое, что никем не занято.
-func _place() -> int:
-	var n := 0
-	while chores.any(func(j: Dictionary) -> bool: return int(j.get("no", -1)) == n):
-		n += 1
-	return n
 
 
 func _planks(l: Dictionary, k: int) -> Dictionary:
@@ -555,146 +539,35 @@ static func ground(v: Vehicle, x: float, z: float, y: float) -> float:
 	return maxf(best, hold + 0.03)
 
 
-static var _holes := {}
-
-
-## Просветы в палубах, через которые лазают: at - где стоит человек на краю, n - от лестницы к нему, own - лестница там своя.
-static func openings(v: Vehicle) -> Array:
-	var was: Array = _holes.get(v.get_instance_id(), [])
-	if not was.is_empty() and int(was[0]) == v.rev:
-		return was[1]
-	var out := []
-	var rects := []
-	var masts := []
+## Через что спускаются: трап, люк, а нет их - просвет посередине палубы.
+static func hatch(v: Vehicle, z: float) -> Vector3:
+	var best := Vector3(0.0, 0.0, 0.0)
+	var bd := 1e9
+	var steps := v.parts.any(func(p: Build.Piece) -> bool: return p.item == "ladder")  # под решёткой грузового люка лестницы нет
 	for p in v.parts:
-		var form: String = p.data.get("form", "")
-		if p.item == "ladder":
-			var n := (p.xf.basis.z * Vector3(1, 0, 1)).normalized()
-			out.append({"at": p.xf.origin + n * 0.38 + Vector3(0, p.size.y * 0.5, 0), "n": n, "own": true})
-		elif form == "mast" or p.item == "mast":
-			masts.append(p.xf.origin)
-		elif form == "deck" or form == "" and p.fix == "" and p.item in ["plank", "plank_dark"] and p.xf.basis.y.y > 0.95:
-			var e: Array = p.data.get("e", [])
-			var lo := Vector3.INF
-			var hi := -Vector3.INF
-			for i in maxi(e.size() / 3, 4):
-				var h := p.size * 0.5
-				var q := p.xf * (Vector3(e[i * 3], e[i * 3 + 1], e[i * 3 + 2]) if not e.is_empty() else Vector3(h.x if i & 1 else -h.x, 0, h.z if i & 2 else -h.z))
-				lo = lo.min(q)
-				hi = hi.max(q)
-			rects.append([lo, hi, p.xf.origin.y])
-	for l: Dictionary in Berth.levels(v):
-		var y := float(l.y)
-		if out.any(func(o: Dictionary) -> bool: return o.own and absf(o.at.y - y) < 0.6):
-			continue
-		var shut := {}
-		for r: Array in rects:
-			if absf(float(r[2]) - y) < 0.45 and r[0].x < 0.18 and r[1].x > -0.18:
-				for c in range(floori(r[0].z / 0.25 + 0.2), ceili(r[1].z / 0.25 - 0.2)):
-					shut[c] = true
-		var cells: Array = (l.wide.keys() as Array).filter(func(c: int) -> bool: return not shut.has(c))
-		cells.sort()
-		var from := 0
-		for i in cells.size():
-			if i + 1 < cells.size() and int(cells[i + 1]) == int(cells[i]) + 1:
-				continue
-			var a := int(cells[from]) * 0.25
-			var b := int(cells[i]) * 0.25 + 0.25
-			from = i + 1
-			if b - a > 0.45 and not masts.any(func(m: Vector3) -> bool: return absf(m.z - (a + b) * 0.5) < 0.35):
-				out.append({"at": Vector3(0, y, minf(a + 0.42, (a + b) * 0.5)), "n": Vector3.BACK, "own": false})
-	_holes[v.get_instance_id()] = [v.rev, out]
-	return out
-
-
-## Лаз в палубе на этой высоте, что ближе к z. Нет ни трапа, ни просвета - у сетки люка или посередине.
-static func shaft(v: Vehicle, z: float, y: float) -> Dictionary:
-	var best := {}
-	for o: Dictionary in openings(v):
-		if absf(o.at.y - y) < 0.6 and (best.is_empty() or absf(o.at.z - z) < absf(best.at.z - z)):
-			best = o
-	if best.is_empty():
-		best = {"at": Vector3(0, y, 0), "n": Vector3.BACK, "own": true}
-		var bd := 1e9
-		for p in v.parts:
-			if p.data.get("form", "") == "grate" and absf(p.xf.origin.y - y) < 0.6 and absf(p.xf.origin.z - z) < bd:
-				bd = absf(p.xf.origin.z - z)
-				best.at = Vector3(p.xf.origin.x, y, p.xf.origin.z)
+		if p.item == "ladder" or not steps and p.data.get("form", "") == "grate" and not p.data.has("sump"):
+			var o := p.xf.origin + (p.xf.basis.z * 0.38 if p.item == "ladder" else Vector3.ZERO)
+			if absf(o.z - z) < bd:
+				bd = absf(o.z - z)
+				best = Vector3(o.x, 0, o.z)
 	return best
 
 
-## Лаз на верхнюю из палуб с просветом.
-static func hatch(v: Vehicle, z: float) -> Vector3:
-	var y := -1e9
-	for o: Dictionary in openings(v):
-		y = maxf(y, float(o.at.y))
-	return shaft(v, z, y if y > -1e8 else 0.0).at * Vector3(1, 0, 1)
-
-
-## Дорога по судну: по ярусу - вдоль прохода, между ярусами - через лаз каждой палубы по пути.
 static func route(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	var lane := 0.42 if a.x + b.x >= 0.0 else -0.42
 	if absf(a.y - b.y) < 0.75:
 		if Vector2(a.x - b.x, a.z - b.z).length() < 1.8:
 			return [b]
 		return [Vector3(lane, a.y, a.z), Vector3(lane, b.y, b.z), b]
-	var up := b.y > a.y
-	var mid := []
-	for l: Dictionary in Berth.levels(v):
-		if float(l.y) > minf(a.y, b.y) + 0.5 and float(l.y) < maxf(a.y, b.y) + 0.3:
-			mid.append(float(l.y))
-	if mid.is_empty():
-		mid.append(maxf(a.y, b.y))
-	if not up:
-		mid.reverse()
+	var h := hatch(v, (a.z + b.z) * 0.5)
 	var out := []
-	var at := a
-	for i in mid.size():
-		var h: Vector3 = shaft(v, (at.z + b.z) * 0.5, mid[i]).at
-		var to: float = b.y if i == mid.size() - 1 else mid[i] if up else mid[i + 1]
-		if Vector2(at.x - h.x, at.z - h.z).length() > 1.4:
-			out.append(Vector3(lane, at.y, at.z))
-		out.append_array([Vector3(h.x, at.y, h.z), Vector3(h.x, to, h.z)])
-		at = Vector3(h.x, to, h.z)
-	if Vector2(b.x - at.x, b.z - at.z).length() > 1.4:
+	if Vector2(a.x - h.x, a.z - h.z).length() > 1.4:
+		out.append(Vector3(lane, a.y, a.z))
+	out.append_array([Vector3(h.x, a.y, h.z), Vector3(h.x, b.y, h.z)])
+	if Vector2(b.x - h.x, b.z - h.z).length() > 1.4:
 		out.append(Vector3(lane, b.y, b.z))
 	out.append(b)
 	return out
-
-
-var _rungs := {}  # приставные трапы, что спустили в люки на время работ
-var _idle := 0.0
-
-
-## В люке нет своего трапа - ставят приставной: две тетивы и перекладины, от настила внизу до палубы и выше, чтобы держаться.
-func _lean(v: Vehicle, o: Dictionary, low: float, top: float) -> void:
-	if o.own:
-		return
-	var key := "%d %.1f %.1f" % [v.get_instance_id(), o.at.y, o.at.z]
-	if _rungs.has(key) and is_instance_valid(_rungs[key]):
-		return
-	var n: Vector3 = o.n
-	var tall := top - low + 0.55
-	var q := Shaped.Soup.new()
-	for x: float in [-0.24, 0.24]:
-		Props.bar(q, Vector3(x, 0.0, 0), Vector3(x, tall, 0), 0.030, 0.022, Shaped.BOARD, 12.0)
-	for i in int((tall - 0.12) / 0.29):
-		Props.bar(q, Vector3(-0.25, 0.24 + i * 0.29, 0.012), Vector3(0.25, 0.24 + i * 0.29, 0.012), 0.022, 0.016, Shaped.BOARD * 0.92, 12.0)
-	var m := MeshInstance3D.new()
-	m.mesh = Shaped.to_mesh(q)
-	m.material_override = G.mat("solid")
-	Shade.cast(m, true)
-	v.add_child(m)
-	m.transform = Transform3D(Basis(Vector3.UP.cross(n), Vector3.UP, n), Vector3(o.at.x, low, o.at.z) - n * 0.38)
-	_rungs[key] = m
-	G.snd.any("creak", 3, m.global_position, -10.0)
-
-
-func _unlean() -> void:
-	for m: Variant in _rungs.values():
-		if is_instance_valid(m):
-			m.queue_free()
-	_rungs.clear()
 
 
 ## Идти по судну к месту. На трапе - в одну сторону и с просветом, встречные ждут. true - уже там.
@@ -709,75 +582,35 @@ func _go(mind: Mate, q: Person, j: Dictionary, dt: float, at: Vector3, yaw: floa
 func _along(mind: Mate, q: Person, j: Dictionary, dt: float, yaw: float, sp := 1.7) -> bool:
 	var path: Array = j.path
 	if path.is_empty():
-		(_stairs["in"] as Array).erase(j)
 		mind.post.yaw = lerp_angle(float(mind.post.yaw), yaw, 1.0 - exp(-dt * 9.0))
 		return true
 	var p: Vector3 = mind.post.at
 	var v := (path[0] as Vector3) - p
 	var steep: bool = absf(v.y) > 0.5 and absf(v.y) > Vector2(v.x, v.z).length() * 1.2 and not j.get("free", false)
 	var crowd: Array = _stairs["in"]
-	var next: Vector3 = path[1] if path.size() > 1 else path[0]
-	var hole: bool = not steep and not j.get("free", false) and absf(next.y - (path[0] as Vector3).y) > 0.5 and Vector2(next.x - (path[0] as Vector3).x, next.z - (path[0] as Vector3).z).length() < 0.2
-	j.erase("queue")
-	if (steep or hole and Vector2(v.x, v.z).length() < 1.05) and not j in crowd:
-		var dir := 1 if (v.y if steep else next.y - (path[0] as Vector3).y) > 0.0 else -1
+	if steep and not j in crowd:
+		var dir := 1 if v.y > 0.0 else -1
 		var now := Time.get_ticks_msec()
-		if not crowd.is_empty() and (int(_stairs.dir) != dir or now - int(_stairs.t) < int(2100.0 / maxf(Engine.time_scale, 0.1))):
+		if not crowd.is_empty() and (int(_stairs.dir) != dir or now - int(_stairs.t) < int(1500.0 / maxf(Engine.time_scale, 0.1))):
 			mind.task = "wait"
 			q.state = "work"
-			j.queue = true
 			return false
 		crowd.append(j)
-		j.shaft = Vector2((path[0] as Vector3).x, (path[0] as Vector3).z)
 		_stairs.dir = dir
 		_stairs.t = now
-		var far: Vector3 = path[0] if steep else next
-		var o := shaft(mind.ship, far.z, maxf(p.y, far.y))
-		_lean(mind.ship, o, minf(p.y, far.y), float(o.at.y))
-	if not steep and j in crowd and not hole and Vector2(p.x, p.z).distance_to(j.get("shaft", Vector2.ZERO)) > 0.7:
-		crowd.erase(j)  # отошёл от лаза: следующий
-	var who := _blocked(mind, j, v) if not steep else {}
-	if not who.is_empty():
-		j.hold = float(j.get("hold", 0.0)) + dt
-		if float(j.hold) < 1.2 or hole and who.get("queue", false) and not j in crowd:
-			mind.task = "wait"
-			q.state = "work"
-			j.queue = hole and who.get("queue", false)
-			return false
-	elif float(j.get("hold", 0.0)) > 0.0:
-		j.hold = maxf(0.0, float(j.hold) - dt * 0.5)
 	sp = sp * (0.6 if steep else 1.0) * clampf(Squad.zeal(mind.m), 0.6, 1.0)
-	mind.stride = 0.0 if steep else sp
-	q.state = "work" if steep else "walk"
-	if steep:
-		# По трапу лезут лицом к нему, перебирая перекладины.
-		mind.task = "climb"
-		mind.post.yaw = lerp_angle(float(mind.post.yaw), _face(-(shaft(mind.ship, p.z, maxf(p.y, (path[0] as Vector3).y)).n as Vector3)), 1.0 - exp(-dt * 9.0))
+	mind.stride = sp
+	q.state = "walk"
 	var step := sp * dt
 	if v.length() <= step:
 		mind.post.at = path[0]
 		path.pop_front()
+		crowd.erase(j)
 	else:
 		mind.post.at = p + v.normalized() * step
 	if Vector2(v.x, v.z).length() > 0.05:
 		mind.post.yaw = lerp_angle(float(mind.post.yaw), atan2(-v.x, -v.z), 1.0 - exp(-dt * 9.0))
 	return false
-
-
-## Стоит ли кто-то прямо на дороге: пропускают, но не дольше пары секунд.
-func _blocked(mind: Mate, j: Dictionary, v: Vector3) -> Dictionary:
-	var me: Vector3 = mind.post.at
-	var go := Vector3(v.x, 0, v.z).normalized()
-	for o: Dictionary in chores:
-		if is_same(o, j) or not o.has("m"):
-			continue
-		var q := s.person(o.m)
-		if q == null or (q.brain as Mate).post.is_empty():
-			continue
-		var d: Vector3 = (q.brain as Mate).post.at - me
-		if absf(d.y) < 0.8 and Vector2(d.x, d.z).length() < 0.62 and Vector3(d.x, 0, d.z).normalized().dot(go) > 0.55 and (o.get("queue", false) or chores.find(o) < chores.find(j)):
-			return o
-	return {}
 
 
 ## Держать это на плече или в руках.
@@ -851,16 +684,7 @@ func _plug(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
 		"lay":
 			_bear(q, "")
 			mind.post.yaw = _face(_outward(v, l))
-			if not j.has("parcel"):
-				j.parcel = G.model("sandbag", v)
-			# Мешок опускают из рук к дыре и вминают коленом и руками.
-			var o := _outward(v, l)
-			var u := smoothstep(0.0, 0.8, float(j.get("t", 0.0)))
-			var push := sin(float(j.get("t", 0.0)) * 9.0) * 0.02 * u
-			(j.parcel as Node3D).transform = Transform3D(Basis(Vector3.UP.cross(o), Vector3.UP, o) * Basis(Vector3.RIGHT, 0.6 * sin(u * PI)), (mind.post.at + o * 0.42 + Vector3(0, 0.75, 0)).lerp(_spot(v, l) - o * 0.16 - Vector3(0, 0.28, 0), u) + o * push)
 			if _work(mind, q, j, dt, "stuff", 2.2):
-				(j.parcel as Node).queue_free()
-				j.erase("parcel")
 				(j.held as Dictionary).erase("sandbag")
 				if not _lay_bag(l):
 					give("sandbag", 1)
@@ -905,21 +729,8 @@ func _pool(v: Vehicle, no: int) -> Vector3:
 			best = c
 	if best == Vector3.INF:
 		return best
-	var busy: Array = chores.filter(func(j: Dictionary) -> bool: return j.k == "plug").map(func(j: Dictionary) -> Vector3: return _spot(v, j.leak) - _outward(v, j.leak) * 0.72)
-	var floor_ := ground(v, best.x, best.z, best.y + 1.0)
-	var dip := {}
-	if floor_ > best.y + 0.25 and (v.global_transform * Vector3(best.x, floor_, best.z)).y > float(r.level) - 0.02:
-		dip = shaft(v, best.z, floor_)  # вода уже под настилом: черпают у просвета, с двух сторон
-	var q := Vector3.INF
-	for k in range(no, no + 6):
-		if dip.is_empty():
-			var z := clampf(best.z + ((k + 1) / 2) * 0.75 * (1.0 if k % 2 else -1.0), best.z - 2.4, best.z + 2.4)
-			q = Vector3(best.x, ground(v, best.x, z, best.y + 1.0), z)
-		else:
-			q = Vector3(dip.at.x + (0.66 if k % 2 else -0.66), floor_, float(dip.at.z) + [0.0, 0.62, -0.62][(k / 2) % 3])
-		if not busy.any(func(b: Vector3) -> bool: return Vector2(b.x - q.x, b.z - q.z).length() < 0.8):
-			break
-	return q
+	var z := clampf(best.z + ((no + 1) / 2) * 0.75 * (1.0 if no % 2 else -1.0), best.z - 2.4, best.z + 2.4)
+	return Vector3(best.x, ground(v, best.x, z, best.y + 1.0), z)
 
 
 ## Место у борта на верхней палубе: оттуда льют за борт.
@@ -951,12 +762,12 @@ func _pail(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
 				j.pool = _pool(v, int(j.no))
 			if j.pool == Vector3.INF:
 				j.done = true
-			elif _go(mind, q, j, dt, j.pool, _face(Vector3(-signf((j.pool as Vector3).x), 0, 0)) if absf((j.pool as Vector3).x) > 0.4 else 0.0, 1.9):
+			elif _go(mind, q, j, dt, j.pool, 0.0, 1.9):
 				j.p = "fill"
 		"fill":
 			mind.tool = "bucket"
 			if _work(mind, q, j, dt, "lift", 1.1):
-				j.load = _scoop(v, PAIL if _means("rag").is_empty() else minf(PAIL, maxf(v.water - 0.016, 0.001)))  # лужу ведром не взять
+				j.load = _scoop(v, PAIL)
 				j.erase("pool")
 				G.snd.any("splash", 3, q.global_position, -13.0)
 				j.p = "up"
@@ -971,12 +782,10 @@ func _pail(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
 				j.p = "pour"
 		"pour":
 			mind.tool = "bucket_water" if float(j.get("t", 0.0)) < 0.55 else "bucket"
-			q.tip = smoothstep(0.25, 0.60, float(j.get("t", 0.0))) * (1.0 - smoothstep(1.0, 1.3, float(j.get("t", 0.0))))
 			var out := Vector3(signf((j.rail as Vector3).x), 0, 0)
 			mind.post.yaw = _face(out)
-			_stream(v, j, (j.rail as Vector3) + out * 0.80 + Vector3(0, 1.15, 0), out, 0.45, 0.95)
-			if _work(mind, q, j, dt, "pour", 1.3):
-				q.tip = 0.0
+			_stream(v, j, (j.rail as Vector3) + out * 0.62 + Vector3(0, 1.0, 0), out, 0.45, 0.95)
+			if _work(mind, q, j, dt, "quench", 1.3):
 				j.load = 0.0
 				j.poured = int(j.get("poured", 0)) + 1
 				total += 1
@@ -1201,7 +1010,7 @@ func _rigging(v: Vehicle, l: Dictionary, sit := true) -> Dictionary:
 	var in_ := rail(v, o.z if int(l.i) >= 0 else o.z - signf(out.z) * 0.8, side)
 	if int(l.i) < 0:
 		in_.x = 0.4
-	return {"rail": in_, "out": out, "xf": Transform3D(Basis(x, Vector3.UP, out), o + out * (wide + OUT)), "top": top + 0.06, "seat": minf(maxf(h.y - 0.52, sea + 0.48), top - 0.3), "back": brim - wide - OUT, "lip": o + out * brim + Vector3(0, k.origin.y - o.y + top + 0.12, 0)}
+	return {"rail": in_, "out": out, "xf": Transform3D(Basis(x, Vector3.UP, out), o + out * (wide + OUT)), "top": top + 0.06, "seat": minf(maxf(h.y - 0.52, sea + 0.34), top - 0.3), "back": brim - wide - OUT, "lip": o + out * brim + Vector3(0, k.origin.y - o.y + top + 0.12, 0)}
 
 
 ## Сидит на качелях: место человека в осях судна по высоте сиденья.

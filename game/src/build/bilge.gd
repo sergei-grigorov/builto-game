@@ -31,7 +31,6 @@ var walls: Array[Dictionary] = []  # переборки: {x, top - докуда 
 var _nodes: Array[MeshInstance3D] = []
 var _sign := 0
 var _wait := 0.0
-var _aged := 0.0  # сколько физика живёт с прошлого замера уровней
 
 
 func measure(v: Vehicle) -> void:
@@ -307,7 +306,7 @@ func _divide(v: Vehicle) -> void:
 				break
 			top = maxf(top, float(p.data.y1))
 			if p.data.get("door", false):
-				doors.append({"y": float(p.data.y0), "piece": p})
+				doors.append({"y": float(p.data.y0) + float(p.data.get("sill", 0.0)), "piece": p})
 			if float(p.data.get("rot", 0.0)) > 0.0:
 				doors.append({"y": float(p.data.y0) + 0.3, "leak": float(p.data.rot)})
 		if top > 0.4:
@@ -407,27 +406,10 @@ func _fill(v: Vehicle, r: Dictionary) -> void:
 	r.level = lo
 
 
-## Уровни для физики. Меряют их раз в 0,1 с, а между замерами вода ходит вместе с судном: останься она на прежней мировой
-## высоте, при долгом кадре судно лишилось бы опоры и черпнуло бортом.
-func _gauge(v: Vehicle, dt: float) -> void:
-	var y := v.global_position.y
-	_aged += dt
-	if _aged > 0.1:
-		_aged = 0.0
-		for r in rooms:
-			_fill(v, r)
-			r.lift = float(r.level) - y
-	else:
-		for r in rooms:
-			if float(r.level) > -1e5 and r.has("lift"):
-				r.level = y + float(r.lift)
-
-
 ## Течь, перелив через двери и щели, уровни. inflow - сколько пришло в каждый отсек, м3/с.
 func flow(v: Vehicle, dt: float) -> void:
 	if rooms.is_empty():
 		return
-	_gauge(v, dt)
 	var t := v.global_transform * _keel_xf(v)
 	for q in holes:
 		var p := v.global_transform * Vector3(q.x, q.y, q.z)
@@ -497,7 +479,6 @@ func show(v: Vehicle, dt: float) -> void:
 	var y := v.global_position.y
 	if _wait < 0.0:
 		_wait = 0.1
-		_aged = 0.0
 		for r in rooms:
 			_fill(v, r)
 			r.lift = float(r.level) - y  # между замерами гладь качается вместе с судном, а не висит над слани и не ныряет под неё

@@ -63,20 +63,9 @@ func open(what: String, arg: Variant = null) -> void:
 		"rob":
 			screen = RobScreen.new()
 			(screen as RobScreen).row = arg
-		"abandon":
-			screen = CaptainScreen.new()
-			(screen as CaptainScreen).b = arg
-		"trial":
-			screen = TrialScreen.new()
-			(screen as TrialScreen).trial = arg
 		"court":
 			screen = CourtScreen.new()
 			(screen as CourtScreen).setup(arg)
-		"shop":
-			screen = ShopScreen.new()
-			(screen as ShopScreen).v = arg[0]
-			(screen as ShopScreen).i = arg[1]
-			(screen as ShopScreen).page = arg[2] if (arg as Array).size() > 2 else ""
 		"deal":
 			screen = DealScreen.new()
 			(screen as DealScreen).v = arg[0]

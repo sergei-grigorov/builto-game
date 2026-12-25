@@ -3,22 +3,30 @@ class_name Shipwright
 ## l - киль, k - брёвен в шпангоуте, bow и stern - на сколько выше борт на баке и юте (целыми поясами по Yard.BELT), decks - палубы над килем,
 ## masts - [место вдоль киля долей, высота, рей].
 
+## Между палубами на судах от кеча и больше - рост с запасом: 2,35 м от настила до настила, под балками остаётся 2,1.
+## decks - настилы снизу вверх. floor - нижний из них пол трюма (пайолы): под ним до киля лежит балласт. h - высота борта, если
+## она не от k: k тогда только ширина.
 const PLANS: Dictionary = {
 	"longboat": {"l": 9.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.6], "masts": [[0.10, 7.0, 1]]},
-	"fluyt": {"l": 22.0, "k": 8.0, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.45, true], [9.0, 0.0, false]], "decks": [1.4, 3.3, 5.3], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.0, 1]], "cabin": true},
-	"indiaman": {"name": "indiaman", "zones": [[-0.20, 8.36, true], [0.17, 7.05, false], [0.355, 8.36, true], [9.0, 6.9, false]], "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [1.7, 3.9, 6.1, 8.2], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
+	"fluyt": {"l": 22.0, "k": 8.0, "h": 4.15, "floor": true, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.92, true], [9.0, 0.0, false]], "decks": [0.55, 3.30, 5.70], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.4, 1]], "cabin": true},
+	"indiaman": {"name": "indiaman", "floor": true, "zones": [[-0.20, 8.02, true], [0.17, 6.70, false], [0.355, 8.02, true], [9.0, 6.55, false]], "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [0.75, 3.10, 5.45, 7.80], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
 	"boat": {"l": 4.4, "k": 0.95, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 2},
 	"sailboat": {"l": 5.4, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [[0.225, 4.0, 1]], "rows": 1, "bench": 3},
 	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 3},
 	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.28, "stern": 0.28, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
-	"brig": {"l": 17.0, "k": 5.6, "bow": 0.28, "stern": 0.56, "decks": [0.45, 2.15], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.0, 2], [-0.16, 13.0, 2]], "cabin": true},
+	"brig": {"l": 17.0, "k": 6.2, "h": 3.65, "floor": true, "bow": 0.28, "stern": 0.56, "decks": [0.42, 2.80], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.8, 2], [-0.16, 13.8, 2]], "cabin": true},
 	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
-	"ketch": {"l": 13.0, "k": 4.6, "bow": 0.28, "stern": 0.56, "decks": [1.25], "masts": [[0.16, 11.2, 2], [-0.24, 8.6, 1]], "cabin": true, "sprit": 4.4},
-	"galleon": {"name": "galleon", "zones": [[-0.36, 7.75, true], [-0.15, 5.72, true], [0.12, 0.0, false], [0.33, 5.72, true], [9.0, 4.35, false]], "beak": 0.33, "l": 24.0, "k": 10.0, "bow": 2.45, "stern": 3.4, "decks": [1.3, 3.4, 5.5, 7.6], "round": 1, "gallery": [3, 3], "guns": 2, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.235, 16.0, 2], [0.02, 19.5, 2], [-0.30, 14.5, 2]], "cabin": true},
+	"ketch": {"l": 13.0, "k": 5.0, "h": 3.50, "floor": true, "bow": 0.28, "stern": 0.56, "decks": [0.34, 2.68], "masts": [[0.16, 12.6, 2], [-0.24, 10.0, 1]], "cabin": true, "sprit": 4.4},
+	"galleon": {"name": "galleon", "h": 6.40, "floor": true, "zones": [[-0.36, 10.22, true], [-0.15, 7.87, true], [0.12, 0.0, false], [0.33, 7.87, true], [9.0, 6.30, false]], "beak": 0.33, "l": 24.0, "k": 11.5, "bow": 2.45, "stern": 3.4, "decks": [0.60, 2.95, 5.30, 7.65, 10.0], "round": 1, "gallery": [3, 3], "guns": 2, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.235, 18.0, 2], [0.02, 21.5, 2], [-0.30, 16.5, 2]], "cabin": true},
 }
 
 
 static var drafts: Dictionary = {}  # чертежи сверх готовых: предельные размеры проверяются прогонами
+
+
+## Высота борта по чертежу.
+static func tall(c: Dictionary) -> float:
+	return float(c.h) if c.has("h") else 0.44 + 0.20 * float(c.k) if int(c.get("hull", 0)) == 4 else Yard.rib_tall(c.k)
 
 
 ## Детали судна в осях киля, вперёд - x. stage: 0 - киль и шпангоуты, 1 - обшивка, 2 - палубы, 3 - всё с парусами.
@@ -26,7 +34,7 @@ static func parts(name: String, stage := 3) -> Array:
 	var c: Dictionary = PLANS[name] if PLANS.has(name) else drafts[name]
 	var out := []
 	var w := Yard.rib_half(c.k)
-	var h := 0.44 + 0.20 * float(c.k) if int(c.get("hull", 0)) == 4 else Yard.rib_tall(c.k)
+	var h := tall(c)
 	var L := float(c.l)
 	var s := Yard.Ship.new()
 	s.rid = Rig.fresh()
@@ -65,7 +73,7 @@ static func parts(name: String, stage := 3) -> Array:
 	var mid := Yard._segment(s, 0.0)
 	var belts: Array[int] = []
 	for g in maxi(1, int(c.get("guns", 0))):
-		var y := float(c.decks[mini(g, (c.decks as Array).size() - 1)]) + Yard.GUN_AXIS
+		var y := float(c.decks[mini(g + (1 if c.has("floor") else 0), (c.decks as Array).size() - 1)]) + Yard.GUN_AXIS
 		var best := 1
 		for j in s.rows() + 10:
 			if absf(Shaped.spot(s.stations[mid], j + 1, s.rows()).y - Shaped.KEEL.x * 0.5 - y) < absf(Shaped.spot(s.stations[mid], best + 1, s.rows()).y - Shaped.KEEL.x * 0.5 - y):
@@ -119,6 +127,7 @@ static func parts(name: String, stage := 3) -> Array:
 		return out
 	var m := Yard.strips(s)
 	var decks: Array = c.decks
+	var wells := {}  # палуба -> [x0, x1, z0, z1] её проёма
 	for di in decks.size():
 		var y := float(decks[di])
 		var floor_: Array[Build.Piece] = s.decks
@@ -128,11 +137,31 @@ static func parts(name: String, stage := 3) -> Array:
 			var x := (float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5
 			for j in m:
 				# Люки: на каждой палубе свой, со смещением.
-				if L > 9.0 and absf(x - L * (0.12 - 0.22 * (di % 2))) < 0.8 and absi(j * 2 - m + 1) <= 1 + m % 2:
+				if di == 0 and c.has("floor"):
+					# В полу трюма только лючок к балласту и воде, под решёткой.
+					if s.stations[i].has("p") and i == Yard._segment(s, L * SUMP) and j == m / 2:
+						continue
+				elif L > 9.0 and absf(x - L * (0.12 - 0.22 * (di % 2))) < 0.8 and absi(j * 2 - m + 1) <= 1 + m % 2:
+					var e: Vector2 = Hatch.edge(s, i, j, m, y).call(x)
+					var hole: Array = wells.get(di, [INF, -INF, INF, -INF])
+					wells[di] = [minf(hole[0], float(s.stations[i].x)), maxf(hole[1], float(s.stations[i + 1].x)), minf(hole[2], e.x), maxf(hole[3], e.y)]
 					continue
 				_add(out, s, Yard.deck_at(s, i, y, j, m, x), here)
 			floor_.append_array(here)
 		s.decks = floor_
+	if c.has("floor"):
+		# По лестнице в каждом проёме, у его борта: посередине остаётся место грузу.
+		for di: int in wells:
+			var hole: Array = wells[di]
+			var q := {"x0": float(hole[1]) - 0.95, "x1": float(hole[1]) - 0.10, "z0": float(hole[2]), "z1": float(hole[2]) + 0.70, "e": 1.0, "way": "ladder"}
+			if s.decks.any(func(p: Build.Piece) -> bool: return absf(float(p.data.y) - float(decks[di])) < 0.1 and float(p.data.at[1]) > float(hole[0]) - 0.3 and float(p.data.at[0]) < float(hole[1]) + 0.3):
+				var l := Hatch.ladder(s, q, float(decks[di]), float(decks[di - 1]))
+				out.append(_piece("ladder", l.xf, l.size, l.data))
+		for q: Dictionary in stones(s, float(decks[0])):
+			out.append(_piece("stone", q.xf, q.size, q.data))
+		var net := sump(s, float(decks[0]))
+		if net.has("data"):
+			out.append(_piece("hatchnet", net.xf, net.size, net.data))
 	for p in s.skins:
 		# У каждого открытого люка своя пушка на катках. Где палуба не на той высоте, люк просто закрыт.
 		if p.data.form == "port":
@@ -228,6 +257,37 @@ static func parts(name: String, stage := 3) -> Array:
 		_small(out, s)
 	Lamps.fit_out(out, s, c, top_deck)
 	return out
+
+
+const SUMP := -0.04  # где вдоль киля лючок в полу трюма: у грот-мачты, рядом с помпой
+
+
+## Балласт под полом трюма: груды камней вдоль киля, а где днище широкое - ещё и по сторонам. Место до досок остаётся воде.
+static func stones(s: Yard.Ship, floor_: float) -> Array:
+	var out := []
+	var x := -s.len() * 0.38
+	while x < s.len() * 0.36:
+		for z: float in [0.0, 0.75, -0.75, 1.5, -1.5]:
+			var st := s.stations[Yard._segment(s, x)]
+			if absf(z) > 0.1 and (Shaped.breadth(st, floor_ - 0.05) < absf(z) + 0.35 or floor_ - Shaped.rise_at(st, z) < 0.34):
+				continue
+			var q := Yard._plan_ballast(s, Vector3(x, Shaped.KEEL.x * 0.5, z))
+			if q.get("bad", "") == "" and q.has("data"):
+				out.append(q)
+		x += 1.4
+	return out
+
+
+## Решётка на лючок в полу трюма. Пусто - проёма там нет.
+static func sump(s: Yard.Ship, floor_: float) -> Dictionary:
+	var i := Yard._segment(s, s.len() * SUMP)
+	var m := Yard.strips(s)
+	var r := Yard.deck_at(s, i, floor_, m / 2, m, (float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5)
+	if r.is_empty():
+		return {}
+	var t := s.xf.affine_inverse() * (r.xf as Transform3D)
+	var wide: float = r.size.x
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(t.origin.x, Shaped.KEEL.x * 0.5 + floor_ + 0.03, t.origin.z)), "size": Vector3(wide + 0.08, 0.08, float(r.size.z) + 0.08), "data": {"form": "grate", "keel": s.rid, "x": snappedf(t.origin.x, 0.01), "y": floor_, "sump": true}, "cost": 1, "bad": ""}
 
 
 ## Лодки и малые суда: борт из тёплого дерева, под планширем цветной пояс и светлая кромка.

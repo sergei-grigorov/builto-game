@@ -46,7 +46,6 @@ class Order extends RefCounted:
 	var seller := ""  # чей товар снимают с судна: этой деревне и платят
 	var lots: Array = []
 	var purse := 0  # монеты, отложенные под сделку
-	var pool: Squad = null  # чья казна платит и получает; пусто - игрок своими
 	var paid := 0  # на сколько пришло от судна: монеты и доставленный товар
 	var got := 0  # на сколько уже погружено
 	var given := 0  # сколько уже выдано на руки
@@ -94,13 +93,9 @@ class Order extends RefCounted:
 				n += 1
 		return n
 
-	## Везут только заказы из лавки, сделки нет.
-	func parcels() -> bool:
-		return not lots.is_empty() and lots.all(func(l: Dictionary) -> bool: return l.has("parcel"))
-
 	## Можно ли уже отдать ношу на судно: в обмен отпускают не больше, чем получили. До воды её выносят и так.
 	func covered(l: Dictionary) -> bool:
-		if not mine or l.has("parcel"):
+		if not mine:
 			return true
 		var sum := int(l.w)
 		for q: Dictionary in lots:
@@ -363,24 +358,33 @@ static func hatch_of(s: Vehicle) -> Dictionary:
 		var mouth := Vector3.INF
 		var wide_at := 1e9
 		var shun := []
+		# Людские люки грузу не годятся: у судна с грузовым считаем только его.
+		var cargo := s.parts.any(func(k: Build.Piece) -> bool: return k.data.get("form", "") == "grate" and not k.data.has("sump"))
+		var half := 0.7
 		for p in s.parts:
 			var o := p.xf.origin
-			var hole: bool = p.item == "ladder" or p.data.get("form", "") == "grate"
+			var hole: bool = p.item == "ladder" and not cargo or p.data.get("form", "") == "grate" and not p.data.has("sump")
 			if hole and absf(o.z) < far:
 				far = absf(o.z)
 				z0 = o.z
-			if p.data.get("form", "") == "grate" and absf(o.z) < wide_at:
+				half = maxf(0.7, p.size.x * 0.5) if p.item != "ladder" else 0.7
+			if hole and p.item != "ladder" and absf(o.z) < wide_at:
 				wide_at = absf(o.z)
 				mouth = o
 			if hole or p.item == "mast" or p.fix in ["helm", "cannon", "pump", "chest", "barrel", "bench", "table", "bed"] or p.data.get("form", "") in ["galley", "bitts", "capstan"]:
 				shun.append([Vector2(o.x, o.z), maxf(0.35, minf(1.0, maxf(p.size.x, p.size.z) * 0.5))])
 		var seats := []
-		for dz: float in [1.6, -1.6, 2.4, -2.4, 3.4, -3.4]:
+		var pits := []
+		for e: Dictionary in lv:
+			pits.append_array(e.get("pits", []))
+		for dz: float in [half + 0.9, -half - 0.9, half + 1.7, -half - 1.7, half + 2.7, -half - 2.7]:
 			for x: float in [0.0, 0.22, -0.22]:
 				var c := Vector2(x * s._wide, z0 + dz)
 				if absf(c.y) > s._len * 0.30:
 					continue
 				var cost := absf(dz) * 0.5 + absf(c.y) * 0.1
+				if pits.any(func(q: Array) -> bool: return c.x > float(q[0]) - 0.6 and c.x < float(q[1]) + 0.6 and c.y > float(q[2]) - 0.6 and c.y < float(q[3]) + 0.6):
+					cost += 50.0
 				for q: Array in shun:
 					cost += maxf(0.0, 1.0 + float(q[1]) - c.distance_to(q[0])) * 4.0
 				seats.append([cost, c])
@@ -443,9 +447,6 @@ static func goods(s: Vehicle) -> Dictionary:
 		for q: Dictionary in st.get("load", []):
 			if q.size() == 2:
 				out[q.id] = int(out.get(q.id, 0)) + int(q.n)
-	for p in s.parts:
-		if p.fix == "lashed" and p.data.has("st") and p.data.st.id == "cannon":
-			out["cannon"] = int(out.get("cannon", 0)) + 1  # лишняя пушка: закреплена и ждёт люка
 	var c := G.folk.fleet.of(s)
 	if c:
 		for id: String in c.store:
@@ -466,10 +467,6 @@ static func draw(s: Vehicle, id: String, n: int) -> int:
 				need -= k
 				if int(q.n) <= 0:
 					load.erase(q)
-	for p in s.parts.duplicate() if id == "cannon" else []:
-		if need > 0 and p.fix == "lashed" and p.data.has("st") and p.data.st.id == "cannon":
-			s._free_part(p)
-			need -= 1
 	var c := G.folk.fleet.of(s)
 	if c and need > 0:
 		var k := mini(need, c.count(id))
@@ -491,11 +488,11 @@ static func price(v: Dictionary, sell: Dictionary, buy: Dictionary) -> Dictionar
 
 
 ## По рукам: монеты откладывают под сделку, товар деревни придерживают, перевозка начинается. Пусто - сговорились.
-func deal(v: Dictionary, s: Vehicle, sell: Dictionary, buy: Dictionary, pool: Squad = null) -> String:
+func deal(v: Dictionary, s: Vehicle, sell: Dictionary, buy: Dictionary) -> String:
 	var bad := refuse(v, s)
 	if bad != "":
 		return bad
-	if dealing(s) != null:
+	if of_ship(s) != null:
 		return Lang.t("На судно ещё возят прошлый заказ: дождись или отмени остаток")
 	var have := goods(s)
 	for id: String in sell:
@@ -512,8 +509,8 @@ func deal(v: Dictionary, s: Vehicle, sell: Dictionary, buy: Dictionary, pool: Sq
 	if float(sum.kin) - float(sum.kout) > Hold.room(s) + 0.5:
 		return Lang.t("Столько в трюм не войдёт: свободно %d кг") % int(Hold.room(s) + float(sum.kout))
 	var net := int(sum.buy) - int(sum.sell)
-	if net > 0 and Errand.coins(pool) < net:
-		return Lang.t("Не хватает монет: %d. Добавь товара на обмен") % (net - Errand.coins(pool))
+	if net > 0 and G.player.bag.count("coin") < net:
+		return Lang.t("Не хватает монет: %d. Добавь товара на обмен") % (net - G.player.bag.count("coin"))
 	if net < 0 and int(v.coins) < -net:
 		return Lang.t("У них столько монет нет, только %d. Возьми разницу товаром") % int(v.coins)
 	if berth(v, s).is_empty() and not _reachable(v, s):
@@ -532,18 +529,10 @@ func deal(v: Dictionary, s: Vehicle, sell: Dictionary, buy: Dictionary, pool: Sq
 		if lots.size() <= MANY or cap > 200.0:
 			break
 		cap *= 1.35
-	# Заказы из лавки едут вместе со сделкой: тем же штабелем и теми же лодками.
-	var old := of_ship(s)
-	if old:
-		_rest(old)
-		_unview(old)
-		orders.erase(old)
-		lots.append_array(old.lots)
 	var o := _open(v, s, lots)
 	o.mine = true
-	o.pool = pool
 	if net > 0:
-		Errand.pay(pool, net)
+		G.player.bag.take("coin", net)
 		o.paid = net
 		o.purse = net
 	elif net < 0:
@@ -609,125 +598,6 @@ func of_ship(s: Vehicle) -> Order:
 	return null
 
 
-## Сделка с этого судна, которую ещё не закончили. Заказы из лавки ей не помеха.
-func dealing(s: Vehicle) -> Order:
-	for o in orders:
-		if is_instance_valid(o.ship) and o.ship == s and not o.parcels():
-			return o
-	return null
-
-
-# --- заказы из лавки (Parcel)
-
-
-## Увязанный заказ - ещё одна ноша среди прочих: со своим местом у лавки (from) и на палубе (spot).
-func parcel(v: Dictionary, s: Vehicle, l: Dictionary) -> void:
-	var o: Order = null
-	for q in orders:
-		if not q.gone and is_instance_valid(q.ship) and q.ship == s and is_same(q.v, v):
-			o = q
-	if o == null:
-		o = _open(v, s, [])
-		o.mine = s.folk == "" or G.folk.fleet.of(s) != null
-		if not o.mine:
-			for t: Dictionary in G.folk.harbor.trips:
-				if t.get("ship") is Vehicle and is_instance_valid(t.ship) and t.ship == s:
-					o.trip = t
-		_survey(o)
-	o.lots.append(l)
-	_estimate(o, false)
-
-
-## Есть ли на судне свои, чтобы принять груз. Посыльные лавки на борт не ступают: у причала кладут у сходен, на рейде держат лодку под бортом.
-func crewed(o: Order) -> bool:
-	if not is_instance_valid(o.ship):
-		return false
-	var c := G.folk.fleet.of(o.ship)
-	if c != null:
-		if o.sea:
-			return not _rowers(c).is_empty()
-		return not c.ashore and c.mates.any(func(m: Dictionary) -> bool: return not m.get("out", false) and not m.get("away", false))
-	return o.hands > 0 or not o.mine
-
-
-## Заказу некуда дальше: принять некому. На рейд его и не везут, пока на судне никого.
-func waits(o: Order, l: Dictionary) -> bool:
-	if not l.has("parcel") or not l["in"]:
-		return false
-	if float(l.get("late", 0.0)) > G.sky.time:
-		return true
-	return o.road and l.at in ["shore", "store"] and G.player.deck != o.ship and not crewed(o)
-
-
-## Место у сходен: вдоль судна, на том же настиле, где ещё ничего не стоит.
-func _side_spot(o: Order, me: Dictionary) -> Vector3:
-	var along := (o.ship.global_basis.z * Vector3(1, 0, 1)).normalized()
-	var used := []
-	for l: Dictionary in o.lots:
-		if not is_same(l, me) and l.has("pos") and not l.get("done", false):
-			used.append(G.vec(l.pos))
-	for k: float in [1.2, -1.2, 2.2, -2.2, 3.2, -3.2, 4.2, -4.2]:
-		var p := o.foot + along * k
-		if used.any(func(q: Vector3) -> bool: return G.flat(q).distance_to(G.flat(p)) < 0.9):
-			continue
-		if not G.terrain.loaded(p):
-			return p
-		var flat := true
-		for e: Vector2 in [Vector2(0.4, 0.4), Vector2(-0.4, 0.4), Vector2(0.4, -0.4), Vector2(-0.4, -0.4)]:
-			var h := G.ray(p + Vector3(e.x, 1.0, e.y), p + Vector3(e.x, -0.5, e.y), G.LAYER_BUILD | G.LAYER_TERRAIN)
-			flat = flat and not h.is_empty() and absf((h.position as Vector3).y - o.foot.y) < 0.3
-		if flat:
-			return p
-	return o.foot
-
-
-func _parcel_at(id: int) -> Array:
-	for o in orders:
-		for l: Dictionary in o.lots:
-			if l.has("parcel") and int(l.parcel) == id and not l.get("done", false):
-				return [o, l]
-	return []
-
-
-func lot_of(id: int) -> Dictionary:
-	var q := _parcel_at(id)
-	return q[1] if not q.is_empty() else {}
-
-
-## Заказ пропал: ношу несут обратно в лавку. false - она уже на борту, её ставят на место.
-func recall(id: int) -> bool:
-	var q := _parcel_at(id)
-	if q.is_empty():
-		return true
-	var o: Order = q[0]
-	var l: Dictionary = q[1]
-	if l.at in ["deck", "hold"] or l.at == "boat" and l.has("sling"):
-		if not o.gone and is_instance_valid(o.ship) and not o.ship.lost:
-			_unjob(o, l)
-			_lay(o, l, "hold")
-			return false
-	if l.at == "store":
-		_unjob(o, l)
-		o.lots.erase(l)
-		_back(o, l)
-		return true
-	if l.at != "boat":
-		_unjob(o, l)
-	l["in"] = false
-	l.back = true
-	return true
-
-
-## Игрок унёс сам.
-func forget(id: int) -> void:
-	var q := _parcel_at(id)
-	if q.is_empty():
-		return
-	_unjob(q[0], q[1])
-	(q[0] as Order).lots.erase(q[1])
-	_show(q[0])
-
-
 func of_trip(t: Dictionary) -> Order:
 	for o in orders:
 		if not o.mine and is_same(o.trip, t):
@@ -780,10 +650,6 @@ func _survey(o: Order) -> void:
 	if o.pile == Transform3D.IDENTITY or was != o.road:
 		o.pile = _site(o)
 		_unview(o)
-	for l: Dictionary in o.lots:
-		if l.at == "side" and o.road:
-			l.at = "shore"  # судно отошло от причала: дальше лодкой
-			l.erase("pos")
 
 
 ## Места, куда подходят лодки без своей стоянки: лестница набережной, свободная стенка, песок по сторонам от причала.
@@ -975,7 +841,7 @@ static func _rowers(c: Squad) -> Array:
 static func _by_water(o: Order) -> Vector2:
 	var k := Vector2.ZERO
 	for l: Dictionary in o.left():
-		if l["in"] and l.at in ["store", "shore"] and not G.folk.freight.waits(o, l):
+		if l["in"] and l.at in ["store", "shore"]:
 			k.x += float(l.kg)
 		elif not l["in"] and l.at in ["hold", "deck"]:
 			k.y += float(l.kg)
@@ -1033,10 +899,6 @@ func _fit_out(o: Order) -> void:
 		return
 	var kg := _by_water(o)
 	var want := mini(FLEET if Dockside._rank() > 0 else 3, ceili(maxf(kg.x, kg.y) / BOAT_KG - 0.02))
-	if o.lots.any(func(l: Dictionary) -> bool: return l.id == "cannon" and l["in"] and l.at in ["store", "shore"] and not waits(o, l)) and not o.ferries.any(func(f: Ferry) -> bool: return f.craft.kind == "raft"):
-		want += 1  # в лодку пушку не ставят: под неё вяжут плот
-		if o.rafts == 0 and o.build == 0:
-			o.build = 1
 	if o.ferries.size() >= want:
 		return
 	var list := crafts(o).filter(func(c: Dictionary) -> bool: return c.kind != "far")
@@ -1180,25 +1042,17 @@ func _clock(o: Order, work: float) -> void:
 		if all.is_empty():
 			return
 		var l: Dictionary = {}
-		var own := crewed(o)
 		for q: Dictionary in all:
-			if q.has("parcel") and q["in"] and not own and (o.road or q.at == "side"):
-				continue  # принять некому, ждёт
 			# Проданное вперёд: им и расплачиваются.
 			if l.is_empty() or not q["in"] and l["in"]:
 				l = q
-		if l.is_empty():
-			return
 		if l["in"] and l.at == "store" and not o.covered(l):
 			return
 		var id := int(l.get("busy", 0))
 		if id != 0:
 			_free(id)
 		if l["in"]:
-			if l.has("parcel") and not own and not o.gone:
-				l.pos = G.arr(_side_spot(o, l))
-				_lay(o, l, "side")
-			elif not o.gone:
+			if not o.gone:
 				_lay(o, l, "hold")
 		else:
 			_lay(o, l, "store")
@@ -1213,19 +1067,12 @@ func _ashore(o: Order, work: float) -> void:
 		for l: Dictionary in o.left():
 			if int(l.get("busy", 0)) != 0 or l.has("sling"):
 				continue
-			if waits(o, l):
-				continue
-			if l.has("parcel") and l["in"] and not o.road:
-				if l.at in ["store", "shore"] and not did.has("a"):
-					l.pos = G.arr(_side_spot(o, l))
-					did.a = [l, "side"]
-				continue
 			if l["in"] and l.at == "store" and not did.has("a") and o.count("shore", true) < HEAP:
 				did.a = [l, "shore"]
 			elif not l["in"] and l.at in ["shore", "camp"] and not did.has("b"):
 				did.b = [l, "store"]
 			elif l["in"] and l.at == "shore" and not did.has("c") and o.covered(l):
-				var f := _loading(o, l) if o.road else null
+				var f := _loading(o, float(l.kg)) if o.road else null
 				if f:
 					did.c = [l, f]
 				elif not o.road:
@@ -1281,9 +1128,9 @@ func _of_boat(o: Order, l: Dictionary) -> Ferry:
 
 
 ## Лодка у берега, в которую ещё войдёт ноша.
-func _loading(o: Order, l: Dictionary) -> Ferry:
+func _loading(o: Order, kg: float) -> Ferry:
 	for f: Variant in o.ferries:
-		if is_instance_valid(f) and (f as Ferry)._step == "load" and (f as Ferry).fits(float(l.kg)) and (l.id != "cannon" or (f as Ferry).craft.kind == "raft"):
+		if is_instance_valid(f) and (f as Ferry)._step == "load" and (f as Ferry).fits(kg):
 			return f
 	return null
 
@@ -1312,8 +1159,6 @@ func _lay(o: Order, l: Dictionary, to: String) -> void:
 		_stow(o, l)
 	elif to == "store" and not l["in"]:
 		_receive(o, l)
-	if to == "side":
-		G.folk.parcel.moored(int(l.parcel), crewed(o))
 	if o.shore and is_instance_valid(o.shore):
 		_show(o)
 
@@ -1329,7 +1174,6 @@ func _unship(o: Order, l: Dictionary, from: String) -> bool:
 			if c:
 				c.store[l.id] = c.count(l.id) - n
 		_heavy(o.ship)
-		_drew(o, l.id, n)
 	else:
 		_book(o, l, -1)
 	if n < int(l.n):
@@ -1359,15 +1203,10 @@ func _short(o: Order) -> void:
 
 func _stow(o: Order, l: Dictionary) -> void:
 	l.done = true
-	if l.has("parcel"):
-		G.folk.parcel.landed(int(l.parcel), o.ship)
-		_heavy(o.ship)
-		return
 	if not o.mine:
 		if not l.get("free", false):
 			_book(o, l, 1)
 		return
-	_drew(o, l.id, -int(l.n))
 	var n := Hold.stow(o.ship, l.id, int(l.n))
 	if n > 0:
 		var c := G.folk.fleet.of(o.ship)
@@ -1377,13 +1216,6 @@ func _stow(o: Order, l: Dictionary) -> void:
 			G.game.drop_sack(o.ship.global_transform * (o.hatch.deck as Vector3) + Vector3(0, 0.3, 0), [{"id": l.id, "n": n}])
 		G.say(Lang.t("Трюм полон: %s некуда класть") % Lang.low(Items.title(l.id)), "bad")
 	_heavy(o.ship)
-
-
-## Торгует общим, а монеты себе: для людей это то же, что взять из общего. Купил на свои в общий трюм - вернул.
-static func _drew(o: Order, id: String, n: int) -> void:
-	var c := G.folk.fleet.of(o.ship) if o.pool == null and is_instance_valid(o.ship) else null
-	if c and n != 0:
-		c.court.drew(id, n)
 
 
 ## Судовая книга капитана: что сейчас на борту. Еда для соседей идёт отдельной строкой, порциями.
@@ -1411,9 +1243,6 @@ static func _heavy(s: Vehicle) -> void:
 ## Дошло до склада.
 func _receive(o: Order, l: Dictionary) -> void:
 	l.done = true
-	if l.has("parcel"):
-		G.folk.parcel.returned(int(l.parcel))
-		return
 	var v := o.v
 	o.paid += int(l.w)
 	if not l.get("back", false):
@@ -1459,9 +1288,6 @@ func _give(o: Order, n: int) -> void:
 	if from <= 0:
 		return
 	var me := G.player.global_position
-	if o.pool:
-		o.pool.add("coin", from)  # сделка на казну: монеты сразу в общий запас
-		return
 	if me.distance_to(o.pile.origin) < 130.0 or is_instance_valid(o.ship) and me.distance_to(o.ship.global_position) < 70.0 + o.ship._len:
 		G.player.bag.gain({"id": "coin", "n": from})
 		G.snd.ui("coin", -6.0)
@@ -1489,10 +1315,6 @@ static func collect(v: Dictionary) -> int:
 func cancel(o: Order) -> void:
 	for l: Dictionary in o.lots.duplicate():
 		if l.get("done", false):
-			continue
-		if l.has("parcel"):
-			if not o.mine and l["in"]:
-				G.folk.parcel._lose(G.folk.parcel.of(int(l.parcel)), Lang.t("судно уходит"))
 			continue
 		if l["in"]:
 			if l.at in ["store", "shore"]:
@@ -1535,9 +1357,6 @@ func _unjob(o: Order, l: Dictionary) -> void:
 
 ## Товар, который не поехал, снова на полке.
 static func _back(o: Order, l: Dictionary) -> void:
-	if l.has("parcel"):
-		G.folk.parcel.returned(int(l.parcel))
-		return
 	if l.get("free", false):
 		return
 	if l.get("food", false):
@@ -1557,18 +1376,6 @@ func _abandon(o: Order, why: String) -> void:
 	for l: Dictionary in o.lots.duplicate():
 		if l.get("done", false):
 			continue
-		if l.has("parcel"):
-			if l.at in ["deck", "hold"]:
-				l.done = true
-				if is_instance_valid(o.ship) and not o.ship.lost:
-					G.folk.parcel.landed(int(l.parcel), o.ship)
-			elif l["in"]:
-				var p := G.folk.parcel.of(int(l.parcel))
-				if not p.is_empty():
-					G.folk.parcel._lose(p, why)
-				elif l in o.lots:
-					o.lots.erase(l)
-			continue
 		if l["in"]:
 			if l.at in ["deck", "hold"]:
 				l.done = true
@@ -1583,14 +1390,14 @@ func _abandon(o: Order, why: String) -> void:
 				Hold.stow(o.ship, l.id, int(l.n))
 			o.lots.erase(l)
 	_unview(o)
-	if o.mine and not o.parcels():
+	if o.mine:
 		G.say(Lang.t("%s: %s. Считаемся по тому, что успели перевезти") % [o.v.name, why], "bad")
 
 
 func _close(o: Order) -> void:
 	o.over = true
 	orders.erase(o)
-	if o.mine and not o.parcels() and not o.lots.is_empty():
+	if o.mine:
 		var due := o.paid - o.got - o.given
 		if due > 0:
 			_give(o, due)
@@ -1598,9 +1405,7 @@ func _close(o: Order) -> void:
 		for l: Dictionary in o.lots:
 			if l.get("done", false) and not l.get("back", false):
 				n[l["in"]] = int(n.get(l["in"], 0)) + 1
-		var crew := G.folk.fleet.of(o.ship) if is_instance_valid(o.ship) else null
-		if o.gone or not G.folk.report.tell(crew, "cargo %d" % o.id, Lang.t("Груз на борту, капитан, всё по счёту. Сделка с %s закрыта") % o.v.name):
-			G.say(Lang.t("%s: всё перевезли. Сделка закрыта") % o.v.name if not o.gone else Lang.t("%s: рассчитались за доставленное") % o.v.name, "ok")
+		G.say(Lang.t("%s: всё перевезли. Сделка закрыта") % o.v.name if not o.gone else Lang.t("%s: рассчитались за доставленное") % o.v.name, "ok")
 	# Что осталось отложенным, идёт в казну поселения.
 	o.v.coins = int(o.v.coins) + o.purse
 	o.purse = 0
@@ -1681,10 +1486,8 @@ func _job(o: Order, q: Person, near := false) -> Array:
 		var k := ""
 		match str(l.at):
 			"store":
-				if l["in"] and o.count("shore", true) < HEAP and not waits(o, l):
+				if l["in"] and o.count("shore", true) < HEAP:
 					k = "out"
-			"side":
-				k = "home" if not l["in"] else ""  # дальше - дело команды
 			"camp":
 				k = "camp"
 			"shore":
@@ -1693,15 +1496,15 @@ func _job(o: Order, q: Person, near := false) -> Array:
 				elif o.gone or not o.covered(l):
 					pass
 				elif not o.road:
-					k = "up" if not l.has("parcel") else "side"
-				elif not waits(o, l) and _loading(o, l) != null:
+					k = "up"
+				elif _loading(o, float(l.kg)) != null:
 					k = "load"
 			"boat":
 				var f := _of_boat(o, l)
 				if not l["in"] and f and f._step == "unload":
 					k = "unload"
 			"deck":
-				if not o.road and not o.gone and not l.has("parcel"):
+				if not o.road and not o.gone:
 					k = "down" if not l["in"] else "stow" if o.hands == 0 else ""
 			"hold":
 				if not o.road and not o.gone and not l["in"] and (o.hands == 0 or bulky(l) and through(o)):
@@ -1784,7 +1587,7 @@ func _steps(o: Order, l: Dictionary, kind: String, q: Person) -> Array:
 	var id := q.get_instance_id()
 	var undo := func() -> void: _free(id)
 	var look := Wares.look(l.id, int(l.i))
-	var store := Beach.store(o.v) if not l.has("from") else G.vec(l.from)
+	var store := Beach.store(o.v)
 	var pile := _by_pile(o, q)
 	var grab := func() -> void:
 		if int(l.get("busy", 0)) != id:
@@ -1806,15 +1609,13 @@ func _steps(o: Order, l: Dictionary, kind: String, q: Person) -> Array:
 	var a := Vector3.INF
 	var b := Vector3.INF
 	var to := ""
-	if l.has("parcel") and not o.road and kind in ["out", "side"]:
-		return _to_side(o, l, store if kind == "out" else pile, q, look, grab, put, more, undo)
 	match kind:
 		"out":
 			a = store
 			b = pile
 			to = "shore"
 		"home":
-			a = pile if l.at != "side" else G.vec(l.pos)
+			a = pile
 			b = store
 			to = "store"
 		"camp":
@@ -1823,7 +1624,7 @@ func _steps(o: Order, l: Dictionary, kind: String, q: Person) -> Array:
 			b = pile
 			to = "shore"
 		"load":
-			var f := _loading(o, l)
+			var f := _loading(o, float(l.kg))
 			l.f = f.get_instance_id()
 			var bank := f.bank()
 			return _road(o, q.global_position, pile, "") + [_step(pile, "lift", 0.9, "", grab, undo)] + _road(o, pile, bank, look) + [_step(bank, "drop", 0.8, look, func() -> void:
@@ -1858,17 +1659,6 @@ func _steps(o: Order, l: Dictionary, kind: String, q: Person) -> Array:
 		more.call(), undo)]
 
 
-## Заказ из лавки: от прилавка прямо к сходням. На борт посыльный не ступает.
-func _to_side(o: Order, l: Dictionary, from: Vector3, q: Person, look: String, grab: Callable, put: Callable, more: Callable, undo: Callable) -> Array:
-	var g: Vector3 = o.root[0] if not o.root.is_empty() else o.foot
-	var at := _side_spot(o, l)
-	l.pos = G.arr(at)
-	var there: Array = o.root.slice(1).map(func(p: Vector3) -> Dictionary: return {"p": p})
-	var back := there.duplicate()
-	back.reverse()
-	return _road(o, q.global_position, from, "") + [_step(from, "lift", 1.0, "", grab, undo)] + _road(o, from, g, look) + [_step(g, "", 0.0, look), ride(there + [{"p": at, "do": "drop", "t": 0.8, "carry": "", "fn": put.bind("side")}] + back + [{"p": g, "do": "", "t": 0.1, "carry": "", "fn": more}], look, undo)]
-
-
 ## Через борт по сходням. Есть на палубе свои - кладут у люка, нет - несут сами до места в трюме.
 func _by_gang(o: Order, l: Dictionary, kind: String, q: Person, look: String, pile: Vector3, grab: Callable, put: Callable, more: Callable, undo: Callable) -> Array:
 	var s := o.ship
@@ -1883,15 +1673,13 @@ func _by_gang(o: Order, l: Dictionary, kind: String, q: Person, look: String, pi
 	down.reverse()
 	down.append({"p": g})
 	var deck: Vector3 = o.hatch.deck
-	var hold: Vector3 = o.hatch.hold if not l.has("spot") else G.vec(l.spot)
-	var last_do := {"do": "drop", "t": 0.7} if not l.has("parcel") else {"do": "tie", "t": 3.4}  # заказ на палубе ещё и крепят
+	var hold: Vector3 = o.hatch.hold
 	var way := func(a: Vector3, b: Vector3) -> Array: return Berth.way(s, a, b).map(func(p: Vector3) -> Dictionary: return {"on": s, "p": p}) if not o.hatch.flat else [{"on": s, "p": b}]
 	match kind:
 		"up":
 			var at := deck if o.hands > 0 else hold
 			var pts: Array = up + way.call(o.step_in, at)
-			pts[-1].merge(last_do if at == hold else {"do": "drop", "t": 0.7})
-			pts[-1].merge({"carry": "", "fn": put.bind("deck" if o.hands > 0 and not o.hatch.flat else "hold")})
+			pts[-1].merge({"do": "drop", "t": 0.7, "carry": "", "fn": put.bind("deck" if o.hands > 0 and not o.hatch.flat else "hold")})
 			return _road(o, q.global_position, pile, "") + [_step(pile, "lift", 1.0, "", grab, undo)] + _road(o, pile, g, look) + [_step(g, "", 0.0, look), ride(pts + way.call(at, o.step_in) + down.slice(1), look, undo)]
 		"down":
 			var at := deck if l.at == "deck" else hold
@@ -1903,8 +1691,7 @@ func _by_gang(o: Order, l: Dictionary, kind: String, q: Person, look: String, pi
 	var first: Array = up + way.call(o.step_in, deck)
 	first[-1].merge({"do": "lift", "t": 0.9, "carry": look, "fn": grab})
 	var last: Array = way.call(deck, hold)
-	last[-1].merge(last_do)
-	last[-1].merge({"carry": "", "fn": put.bind("hold")})
+	last[-1].merge({"do": "drop", "t": 0.7, "carry": "", "fn": put.bind("hold")})
 	return _road(o, q.global_position, g, "") + [_step(g, "", 0.0, ""), ride(first + last + way.call(hold, o.step_in) + down.slice(1), "", undo)]
 
 
@@ -2086,7 +1873,7 @@ func _framed(o: Order) -> void:
 
 ## Тяжёлое и объёмное: на плечо не взять, по сходням не пронести.
 static func bulky(l: Dictionary) -> bool:
-	return float(l.kg) >= BULKY and Wares.look(l.id, int(l.i)) in ["crate", "trunk", "keg", "bale", "log", "cannon"]
+	return float(l.kg) >= BULKY and Wares.look(l.id, int(l.i)) in ["crate", "trunk", "keg", "bale", "log"]
 
 
 ## Есть ли люк, сквозь который груз опускают прямо в трюм.
@@ -2124,7 +1911,7 @@ func hoist(o: Order, l: Dictionary, up: bool, place: Dictionary, done: Callable)
 		return (place.boat as Node3D).global_transform * (place.p as Vector3) if is_instance_valid(place.boat) else Vector3.INF
 	l.sling = true
 	_show(o)
-	var deep := bulky(l) and through(o) and not l.has("parcel")  # заказ игрока ставят на палубу
+	var deep := bulky(l) and through(o)
 	var at: Vector3 = o.hatch.mouth if deep else o.hatch.deck
 	var inside := func() -> Vector3: return s.global_transform * at if is_instance_valid(s) else Vector3.INF
 	var rail := func() -> float: return (s.global_transform * Vector3(0, brim(s, at.z), at.z)).y if is_instance_valid(s) else 0.0
@@ -2146,20 +1933,13 @@ func hoist(o: Order, l: Dictionary, up: bool, place: Dictionary, done: Callable)
 
 
 ## Ноша, за которую взяться между палубой и трюмом.
-func deck_job(o: Order, guest := false) -> Dictionary:
-	if o.gone or not working():
-		return {}
-	# Заказ игрока принимают только свои: гребец чужой лодки его не касается.
-	if not guest:
-		for l: Dictionary in o.lots:
-			if l.has("parcel") and l["in"] and not l.get("done", false) and l.at in ["side", "deck"] and int(l.get("busy", 0)) == 0 and not l.has("sling"):
-				return l
-	if o.hatch.get("flat", true):
+func deck_job(o: Order) -> Dictionary:
+	if o.gone or o.hatch.get("flat", true) or not working():
 		return {}
 	var up := 0
 	var out := {}
 	for l: Dictionary in o.lots:
-		if l.get("done", false) or l.has("parcel"):
+		if l.get("done", false):
 			continue
 		if not l["in"] and l.at == "deck":
 			up += 1
@@ -2179,7 +1959,6 @@ class Stower extends RefCounted:
 	var base := Vector3.ZERO
 	var task := ""
 	var pace := 0.0
-	var guest := false  # старший чужой лодки
 	var _lot: Variant = null
 	var _way: Array = []
 	var _step := 0
@@ -2194,28 +1973,17 @@ class Stower extends RefCounted:
 	func step(q: Person, dt: float) -> bool:
 		task = ""
 		pace = 0.0
-		if not is_instance_valid(o.ship) or o.over and _step != 5 or o.gone:
+		if not is_instance_valid(o.ship) or o.over or o.gone:
 			drop(q)
 			return false
-		if _step == 5:
-			# Поставил заказ игрока - крепит его верёвкой.
-			q.state = "work"
-			task = "tie"
-			q.global_position = o.ship.global_transform * at
-			_t += dt
-			if _t > 3.4:
-				_t = 0.0
-				_step = 0
-				_way = Berth.way(o.ship, at, base)
-			return true
 		var F := G.folk.freight
 		if _lot == null:
-			var l := F.deck_job(o, guest)
+			var l := F.deck_job(o)
 			if not l.is_empty():
 				_lot = l
 				l.busy = get_instance_id()
 				_step = 0
-				_way = Berth.way(o.ship, at, _from()) if l.at != "side" else _overboard(l)
+				_way = Berth.way(o.ship, at, _from())
 			elif _step != 9 and at.distance_to(base) > 0.5:
 				_step = 9
 				_way = Berth.way(o.ship, at, base)
@@ -2231,20 +1999,6 @@ class Stower extends RefCounted:
 			return true
 		if _lot == null:
 			return true
-		if _step == 6:
-			# Тянут на верёвке: груз поднимается сам собой, пока держат канат.
-			q.state = "work"
-			task = "haul"
-			q.global_position = o.ship.global_transform * at
-			if not (_lot as Dictionary).has("sling"):
-				_lot = null
-				_step = 0
-			return true
-		if _step == 0 and (_lot as Dictionary).at == "side" and _roped(_lot):
-			_step = 6
-			var up := _lot as Dictionary
-			F.hoist(o, up, true, {"p": G.vec(up.pos)}, func(to: String) -> void: F._lay(o, up, to))
-			return true
 		q.state = "work"
 		task = "lift" if _step == 0 else "drop"
 		_t += dt
@@ -2257,37 +2011,20 @@ class Stower extends RefCounted:
 			_step = 1
 			l.held = true
 			q._carry(Wares.look(l.id, int(l.i)))
-			_way = Berth.way(o.ship, at, _to()) if l.at != "side" else _ashore_way() + Berth.way(o.ship, o.step_in, _to())
+			_way = Berth.way(o.ship, at, _to())
 		else:
 			_lot = null
-			_step = 5 if l.has("parcel") else 0
+			_step = 0
 			q._carry("")
 			F._lay(o, l, "hold" if l["in"] else "deck")
 			G.snd.at("place_wood2", q.global_position, -9.0)
 		F._show(o)
 		return true
 
-	## Тяжёлое с причала поднимают на верёвке, лёгкое приносят по сходням.
-	func _roped(l: Dictionary) -> bool:
-		return Freight.bulky(l) and Freight.gear(o.v, o.ship, o.hatch.deck).is_valid()
-
-	## К заказу у борта: к месту у сходен, а если нести - по ним на причал.
-	func _overboard(l: Dictionary) -> Array:
-		var way := Berth.way(o.ship, at, o.step_in)
-		if _roped(l):
-			return way
-		var inv := o.ship.global_transform.affine_inverse()
-		return way + [o.rail, inv * o.foot, inv * G.vec(l.pos)]
-
-	func _ashore_way() -> Array:
-		return [o.ship.global_transform.affine_inverse() * o.foot, o.rail, o.step_in]
-
 	func _from() -> Vector3:
 		return o.hatch.deck if (_lot as Dictionary)["in"] else o.hatch.hold
 
 	func _to() -> Vector3:
-		if (_lot as Dictionary).has("spot"):
-			return G.vec(_lot.spot)
 		return o.hatch.hold if (_lot as Dictionary)["in"] else o.hatch.deck
 
 	func _walk(q: Person, dt: float) -> void:
@@ -2385,7 +2122,7 @@ func _unview(o: Order) -> void:
 
 ## Сколько где: для экрана и подписи у штабеля.
 func tally(o: Order) -> Dictionary:
-	var out := {"store": 0, "shore": 0, "side": 0, "boat": 0, "deck": 0, "hold": 0, "done": 0, "all": o.lots.size()}
+	var out := {"store": 0, "shore": 0, "boat": 0, "deck": 0, "hold": 0, "done": 0, "all": o.lots.size()}
 	for l: Dictionary in o.lots:
 		out["done" if l.get("done", false) else "hold" if l.at == "camp" else str(l.at)] += 1
 	return out
@@ -2394,7 +2131,7 @@ func tally(o: Order) -> Dictionary:
 func note(o: Order) -> String:
 	var t := tally(o)
 	var a: Array[String] = []
-	for q: Array in [["store", Lang.t("на складе")], ["shore", Lang.t("на берегу")], ["side", Lang.t("у борта")], ["boat", Lang.t("в лодках")], ["deck", Lang.t("на палубе")], ["hold", Lang.t("ещё в трюме")]]:
+	for q: Array in [["store", Lang.t("на складе")], ["shore", Lang.t("на берегу")], ["boat", Lang.t("в лодках")], ["deck", Lang.t("на палубе")], ["hold", Lang.t("ещё в трюме")]]:
 		if int(t[q[0]]) > 0:
 			a.append("%s %d" % [q[1], int(t[q[0]])])
 	return Lang.t("Груз: %s") % o.title() + "\n" + Lang.t("Перевезли %d из %d") % [int(t.done), int(t.all)] + ("; " + ", ".join(a) if not a.is_empty() else "")
@@ -2403,7 +2140,7 @@ func note(o: Order) -> String:
 ## Ноша, которую игрок может забрать со штабеля сам.
 func spare(o: Order) -> Dictionary:
 	for l: Dictionary in o.lots:
-		if l["in"] and l.at == "shore" and not l.get("done", false) and int(l.get("busy", 0)) == 0 and not l.has("parcel") and o.covered(l):
+		if l["in"] and l.at == "shore" and not l.get("done", false) and int(l.get("busy", 0)) == 0 and o.covered(l):
 			return l
 	return {}
 
@@ -2438,7 +2175,7 @@ func save() -> Array:
 			var q := l.duplicate()
 			_ground(o, q)
 			lots.append(q)
-		out.append({"v": o.v.id, "mine": o.mine, "pool": o.pool != null, "trip": int(o.trip.get("id", 0)), "seller": o.seller, "lots": lots, "purse": o.purse, "paid": o.paid, "got": o.got, "given": o.given, "made": o.made, "logs": int(o.raft.n), "gone": o.gone, "ship": G.arr(o.ship.global_position) if is_instance_valid(o.ship) else []})
+		out.append({"v": o.v.id, "mine": o.mine, "trip": int(o.trip.get("id", 0)), "seller": o.seller, "lots": lots, "purse": o.purse, "paid": o.paid, "got": o.got, "given": o.given, "made": o.made, "logs": int(o.raft.n), "gone": o.gone, "ship": G.arr(o.ship.global_position) if is_instance_valid(o.ship) else []})
 	return out
 
 
@@ -2468,8 +2205,6 @@ func reunite() -> void:
 			l.n = int(l.n)
 			l.w = int(l.w)
 			l.i = int(l.i)
-			if l.has("parcel"):
-				l.parcel = int(l.parcel)
 		if int(d.get("made", 0)) > 0:
 			# Плоты лежат связанными у берега: снова в дело.
 			o.made = int(d.made)
@@ -2490,8 +2225,6 @@ func reunite() -> void:
 					for n: Node in G.game.vehicles.get_children():
 						if n is Vehicle and (n as Vehicle).folk != "" and (n as Vehicle).global_position.distance_to(G.vec(d.ship)) < 6.0:
 							o.ship = n
-		if d.get("pool", false) and is_instance_valid(o.ship):
-			o.pool = G.folk.fleet.of(o.ship)
 		if is_instance_valid(o.ship):
 			_survey(o)
 			_estimate(o, false)

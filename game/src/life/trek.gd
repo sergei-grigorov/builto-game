@@ -300,8 +300,6 @@ class Walker extends Brain:
 			tool = "bow" if i % 3 == 1 else Folk.arm(v, "spear" if i % 2 == 0 else "axe")
 		elif deal.what == "hands":
 			tool = Folk.arm(v, "hammer")
-		elif deal.what == "order":
-			_pack = (deal.sell as Dictionary).keys()[0] if i == 0 and not (deal.sell as Dictionary).is_empty() else ""  # пушку катят
 		else:
 			var goods: Array = ((deal.sell if not (deal.sell as Dictionary).is_empty() else deal.got) as Dictionary).keys()
 			_pack = Wares.look(goods[i % goods.size()], i) if not goods.is_empty() else ""
@@ -318,8 +316,6 @@ class Walker extends Brain:
 					return Lang.t("%s, несёт помощь в деревню %s") % [q.pname, to]
 				"trade":
 					return Lang.t("%s, несёт товар в деревню %s") % [q.pname, to]
-				"order":
-					return Lang.t("%s, везёт заказ в деревню %s") % [q.pname, to]
 		return Lang.t("%s, %s в деревню %s") % [q.pname, Lang.t("идёт") if not trek.back else Lang.t("возвращается"), G.folk.villages[trek.from if trek.back else trek.to].name]
 
 	func hurt(q: Person, who: Node3D) -> void:

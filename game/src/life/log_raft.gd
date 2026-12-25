@@ -9,8 +9,6 @@ const LONG := 4.0
 const PITCH := 0.33
 const DECK := 0.17  # верх брёвен над серединой
 const PACE := 1.7  # метров в секунду
-const HALF := Vector2(1.45, 2.15)  # от середины до борта и до торцов, с запасом
-const DRAFT := 0.34  # столько воды нужно под каждым углом: осадка и волна
 const KEEP := 170.0  # столько килограммов держит каждое бревно сверх себя
 const MAN := 75.0
 ## Во что грузят и сколько весит одна штука по-настоящему, кг.
@@ -280,77 +278,18 @@ func _stow() -> Array:
 # --- движение
 
 
-var _bed_at := Vector3.INF
-var _bed_y := -1e9
-
-
-## Самое высокое место дна под плотом: через перекат он переползает, а не идёт сквозь него.
-func _bed(p: Vector3, yaw: float, l: float) -> float:
-	if G.flat(p).distance_to(G.flat(_bed_at)) < 0.25 and _bed_at != Vector3.INF:
-		return _bed_y
-	_bed_at = p
-	_bed_y = G.world.height(p.x, p.z)
-	if l - _bed_y > 2.5:
-		return _bed_y
-	var b := Basis(Vector3.UP, yaw)
-	for x: float in [-1.0, 0.0, 1.0]:
-		for z: float in [-1.0, 0.0, 1.0]:
-			var q := p + b * Vector3(x * laid * PITCH * 0.5, 0, z * LONG * 0.5)
-			_bed_y = maxf(_bed_y, minf(G.world.top(q.x, q.z), l + 0.1))
-	return _bed_y
-
-
 ## Поставить на воду или на песок у воды. p - где, yaw - куда нос.
 func put(p: Vector3, yaw: float, snap := false) -> void:
 	var l := G.water.level(p)
 	var y := p.y
 	if l > -900.0:
-		y = maxf(l + 0.03 - minf(0.09, weight(load) / 16000.0), _bed(p, yaw, l) + 0.17)
+		y = maxf(l + 0.03 - minf(0.09, weight(load) / 16000.0), G.world.height(p.x, p.z) + 0.12)
 	else:
 		y = G.world.top(p.x, p.z) + 0.17
 	var tm := Time.get_ticks_msec() * 0.001 + float(_seed % 7)
 	var rock := Basis(Vector3.BACK, sin(tm * 0.8) * 0.012) * Basis(Vector3.RIGHT, sin(tm * 0.63 + 1.0) * 0.010) if l > -900.0 else Basis.IDENTITY
 	var to := Transform3D(Basis(Vector3.UP, yaw) * rock, Vector3(p.x, y, p.z))
 	global_transform = to if snap or global_position.distance_to(to.origin) > 6.0 else Transform3D(to.basis, global_position.lerp(to.origin, 0.5))
-
-
-## Вся ли связка на воде: промер под углами, бортами и торцами.
-static func clear(p: Vector3, yaw: float) -> bool:
-	var b := Basis(Vector3.UP, yaw)
-	for x: float in [-HALF.x, 0.0, HALF.x]:
-		for z: float in [-HALF.y, 0.0, HALF.y]:
-			var q := p + b * Vector3(x, 0, z)
-			if G.world.water_level(q.x, q.z) - G.world.height(q.x, q.z) < DRAFT:
-				return false
-	return true
-
-
-## Ближнее к берегу место, где связка вся на воде. out - куда отходить от берега. Нет такого - где было.
-static func off(p: Vector3, yaw: float, out: Vector3, far := 12.0) -> Vector3:
-	out = (out * Vector3(1, 0, 1)).normalized()
-	for i in int(far / 0.4) + 1:
-		if clear(p + out * i * 0.4, yaw):
-			return p + out * i * 0.4
-	return p
-
-
-## Хуже всех сидящий плот из тех, что на виду: для проверок.
-static func worst() -> float:
-	var most := -INF
-	for n in G.folk.get_children() + G.loose.get_parent().get_children():
-		if n is LogRaft and not n.is_queued_for_deletion():
-			most = maxf(most, (n as LogRaft).aground())
-	return most
-
-
-## Насколько низ брёвен ниже земли, м. Меньше нуля - на плаву.
-func aground() -> float:
-	var most := -INF
-	for x: float in [-1.0, 0.0, 1.0]:
-		for z: float in [-1.0, 0.0, 1.0]:
-			var q := global_transform * Vector3(x * laid * PITCH * 0.5, -0.15, z * LONG * 0.5)
-			most = maxf(most, G.world.top(q.x, q.z) - q.y)
-	return most
 
 
 func _process(dt: float) -> void:
@@ -404,14 +343,6 @@ func moor(at: Vector3) -> void:
 		var p := a.lerp(b, t) - at - Vector3(0, sin(t * PI) * a.distance_to(b) * 0.06, 0)
 		Props.bar(s, last, p, 0.017, 0.017, Shaped.ROPE)
 		last = p
-	# Сходня: доска с плота на сухое.
-	var o := global_transform.affine_inverse() * at
-	var edge := global_transform * Vector3(clampf(o.x, -1.15, 1.15), DECK + 0.02, clampf(o.z, -1.85, 1.85)) - at
-	var foot := edge.normalized() * 0.15 + Vector3(0, 0.05, 0)
-	if edge.length() > 0.6 and edge.length() < 7.5:
-		for e: float in [-0.17, 0.17]:
-			var w := (edge * Vector3(1, 0, 1)).normalized().cross(Vector3.UP) * e
-			Props.bar(s, foot + w, edge + w, 0.15, 0.028, Shaped.BOARD, 17.0)
 	_line.mesh = Shaped.to_mesh(s)
 	_line.global_transform = Transform3D(Basis.IDENTITY, at)
 

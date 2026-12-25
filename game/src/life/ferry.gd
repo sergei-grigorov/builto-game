@@ -4,7 +4,6 @@ extends Tender
 ## берега её разгружают и нагружают, у борта ноши поднимают на палубу и спускают проданное. Дела больше нет - на своё место.
 
 const STILL := 45.0  # дольше у берега или у борта не ждут
-const HOLD := 80.0  # столько держат лодку под бортом, пока игрок принимает свой заказ
 
 var o: Freight.Order
 var craft: Dictionary = {}  # чем возят: idle, own, ship, raft
@@ -284,14 +283,8 @@ func work(dt: float) -> void:
 				var l := _first(true)
 				if l.is_empty():
 					_at_ship("take")
-				elif not l.has("parcel") or G.folk.freight.crewed(o):
+				else:
 					_hoist(l, true)
-				elif _wait > HOLD:
-					# Под бортом постояли, никто не принял: обратно на берег, попробуют позже.
-					for e: Dictionary in hold:
-						if e.has("parcel"):
-							e.late = G.sky.time + 0.03
-					G.say(Lang.t("Лодка с твоим заказом ушла к берегу: принять некому"), "bad")
 		"take":
 			_moor_by(dt)
 			if not _busy_sling:
@@ -306,10 +299,6 @@ func work(dt: float) -> void:
 			_move(_way[0], dt)
 		"unload":
 			_rest(dt)
-			for l: Dictionary in hold.duplicate():
-				if l.has("parcel") and l["in"] and G.folk.freight.waits(o, l):
-					let_go(l)
-					G.folk.freight._lay(o, l, "shore")
 			if hold.is_empty() or not hold.any(func(l: Dictionary) -> bool: return not l["in"]):
 				_step = "load"
 				_t = 0.0
@@ -353,7 +342,7 @@ func _moor_by(dt: float) -> void:
 
 func _first(into: bool) -> Dictionary:
 	for l: Dictionary in hold:
-		if l["in"] == into and int(l.get("busy", 0)) == 0 and float(l.get("late", 0.0)) <= G.sky.time:
+		if l["in"] == into and int(l.get("busy", 0)) == 0:
 			return l
 	return {}
 
@@ -389,7 +378,7 @@ func _take(off: bool) -> void:
 
 ## Есть ли на берегу что везти на судно.
 func _more_ashore() -> bool:
-	return o.lots.any(func(l: Dictionary) -> bool: return l["in"] and not l.get("done", false) and l.at in ["store", "shore"] and o.covered(l) and not G.folk.freight.waits(o, l) and (l.id != "cannon" or craft.kind == "raft"))
+	return o.lots.any(func(l: Dictionary) -> bool: return l["in"] and not l.get("done", false) and l.at in ["store", "shore"] and o.covered(l))
 
 
 ## У берега: ждут, пока нагрузят. Полна - к судну; грузить нечего, но на судне есть что снять - идут пустыми.
@@ -437,7 +426,7 @@ func _hoist(l: Dictionary, up: bool) -> void:
 			f._busy_sling = false
 			f._wait = 0.0
 		if up:
-			F._lay(of, l, to if not l.has("parcel") or F.crewed(of) else "hold")
+			F._lay(of, l, to)
 		elif l.at in ["hold", "deck"]:
 			if l.at == "hold" and not F._unship(of, l, "hold"):
 				return
@@ -494,7 +483,7 @@ func _people() -> Array:
 
 ## Своих на палубе нет - груз в трюм опускает старший лодки.
 func _wants_aloft() -> bool:
-	return o.hands == 0 and not o.hatch.flat and not G.folk.freight.deck_job(o, true).is_empty()
+	return o.hands == 0 and not o.hatch.flat and not G.folk.freight.deck_job(o).is_empty()
 
 
 func _on_board(q: Person, dt: float) -> Array:
@@ -502,7 +491,6 @@ func _on_board(q: Person, dt: float) -> Array:
 	var edge := Vector3(signf(rail.x) * ship._wide * 0.30, (o.hatch.deck as Vector3).y, clampf(rail.z, -ship._len * 0.3, ship._len * 0.3))
 	if _aloft == null:
 		_aloft = Freight.Stower.new(o, edge)
-		_aloft.guest = true
 	if _climb_k < 1.0:
 		_climb_k = minf(1.0, _climb_k + dt / 1.6)
 		var a: Vector3 = seat(2 if _need > 2 else 1)[0]

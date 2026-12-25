@@ -80,7 +80,6 @@ func run(t: Node, seed_v: int) -> void:
 	var P := G.player
 	var F := G.folk
 	J = F.jail
-	F.trial.off = true  # здесь только острог: суд у старосты проверяет run_trial
 	var v: Dictionary = {}
 	for q in F.around(P.global_position, 3):
 		if q.style != "tent" and v.is_empty():
@@ -212,7 +211,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.0)
 		if J.goad.blows > hurt or not J.on.has("go"):
 			break
-	t.ok(J.goad.blows > hurt and J.inside(P.global_position) and not J.on.get("day", false), "не вышел - стражник зашёл и ударил: ударов %d, в камере %s, велено %s, дверь %s" % [J.goad.blows - hurt, J.inside(P.global_position), J.on.get("go", "-"), J.on.get("open", false)])
+	t.ok(J.goad.blows > hurt and J.inside(P.global_position) and not J.on.get("day", false), "не вышел - стражник зашёл и ударил")
 	P.health = 100.0
 	t.ok(await _leave(), "вышел на работу сам")
 	await t.sec(1.0)
@@ -386,11 +385,6 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(not v.has("wanted"), "за отсиженное второй раз не берут")
 	v.erase("clean")
 	F.gossip.acts[0].t = G.sky.time - 40.0
-	J._recall(v)
-	t.ok(v.has("wanted"), "за что не ответил, помнят и через сорок суток")
-	v.erase("wanted")
-	v.erase("petty")
-	F.gossip.acts[0].open = false
 	J._recall(v)
 	t.ok(not v.has("wanted"), "через сорок суток не помнят")
 	# Подорвать доверие легко, вернуть трудно.

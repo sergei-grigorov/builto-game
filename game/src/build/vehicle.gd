@@ -16,7 +16,6 @@ var _haul_idle := 0.0
 var _aground := 0.0
 var berth := Vector3.INF  # деревенское: сойдёт на воду - его подтянут сюда, к причалу, и поставят на якорь
 var sunk := false
-var struck := -9.0  # когда в него последний раз попали ядром
 var folk := ""  # чьё судно: номер деревни, пусто - игрока
 var tow: Array = []  # путь, по которому судно ведут канатами
 var tow_slip := -1
@@ -490,7 +489,6 @@ func cut(q: Build.Piece, at: Vector3) -> void:
 
 
 func smash(shape: int, dmg: float, at: Vector3) -> void:
-	struck = G.sky.time
 	breach(at, clampf(dmg / 420.0, 0.2, 0.75))
 	for p in parts.duplicate():
 		var d: float = (global_transform * p.xf.origin).distance_to(at)

@@ -16,7 +16,7 @@ const FAR := 120.0  # дальше этого от лагеря или судн�
 
 ## Насколько тяжёл проступок: 1 - выговор и вычет, 2 и больше - губа, с 5 - высадка. petty - за мелочь и впервые, all - обобрал
 ## до нитки: взял всё съестное или всё важное, ruin - разрушил шалаш, избушку, снёс мачту.
-const WEIGHT: Dictionary = {"debt": 2, "past": 3, "mutiny": 3, "incite": 3, "steal": 2, "petty": 1, "all": 4, "fight": 2, "break": 1, "bunk": 2, "ruin": 4, "sleep": 1, "idle": 1}
+const WEIGHT: Dictionary = {"mutiny": 3, "steal": 2, "petty": 1, "all": 4, "fight": 2, "break": 1, "bunk": 2, "ruin": 4, "sleep": 1, "idle": 1}
 const PETTY := 12  # монет: дороже - уже не мелочь
 const SOON := 3.0  # суток: второй раз так скоро - губа, хоть бы и за мелочь
 const DEAR: Array[String] = ["coin", "gunpowder", "rope", "medicine", "bandage", "sailcloth", "arrow"]
@@ -32,7 +32,6 @@ var beaten := 0  # сколько раз ударили за эту дорогу
 var firm: Company = null  # команда судна под видом отряда
 var penance := Penance.new(self)  # миска и работы
 var low := Underdog.new(self)  # жизнь рядовым
-var plot := Intrigue.new(self)  # против плохого старшего
 var pal: Cellmate = null  # кого заперли вместе с ним
 var jailer: Squad = null  # свои бывшие люди: у них нет ни отряда Gang, ни рейса. После загрузки ставит тот, кто их ведёт
 var done := Callable()  # чем кончилось: free, part, jail, gone, beaten
@@ -348,20 +347,15 @@ func tick(dt: float) -> void:
 		_custody(dt)
 		_was = G.sky.time
 		return
-	if not G.folk.debts.taken.is_valid():
-		G.folk.debts.taken = _taken
 	var c := crew()
 	if talk.is_empty():
 		low.tick(c, dt)
-		plot.tick(c)
 	penance.serve(c)
-	if cases.is_empty() and talk.is_empty() and watch.is_empty() and G.sky.time < _next_watch and G.sky.time < _sniff:
+	if cases.is_empty() and talk.is_empty() and watch.is_empty() and G.sky.time < _next_watch:
 		_was = G.sky.time
 		return
 	_vigil(c, dt)
 	_was = G.sky.time
-	if talk.is_empty():
-		_hunted(c)
 	if c.is_empty():
 		for o: Dictionary in cases.duplicate():
 			if G.sky.time - float(o.t) > 0.3:
@@ -449,12 +443,6 @@ func _ask(c: Dictionary) -> void:
 			text = Lang.t("%s: у нас своих не бьют. Что скажешь?") % who
 		"break":
 			text = Lang.t("%s: ты ломаешь судно, на котором идёшь. Что скажешь?") % who
-		"debt":
-			text = Lang.t("%s: срок вышел, а долга как не было, так и нет. Что скажешь?") % who
-		"past":
-			text = Lang.t("%s: дошло до нас, как ты от прежних ушёл. И ведь промолчал. Что скажешь?") % who
-		"incite":
-			text = Lang.t("%s: за моей спиной людей мутишь? Что скажешь?") % who
 		"sleep":
 			text = Lang.t("%s: твоя вахта, а ты спишь или гуляешь. Что скажешь?") % who
 		_:
@@ -500,10 +488,9 @@ func answer(how: String) -> void:
 			for id: String in got:
 				if G.player.bag.take(id, int(got[id])):
 					_restore(c, id, int(got[id]))
-			debt = roundi(cost * 0.5)
 			level -= 1
 		"own":
-			debt = roundi(cost * 1.5) if o.k == "steal" else 0
+			debt = many * 2 if o.k == "steal" else 0
 			level -= 1 if o.k != "steal" else 0
 		"deny", "silent":
 			if o.k == "steal":
@@ -517,16 +504,11 @@ func answer(how: String) -> void:
 				for id: String in found:
 					if G.player.bag.take(id, int(got[id])):
 						_restore(c, id, int(got[id]))
-				debt = roundi(cost * (0.5 if not found.is_empty() else 1.5))
+				debt = 0 if not found.is_empty() else many * 2
 			elif how == "deny":
 				level += 1
 	if o.k == "break":
 		debt += int(o.get("n", 1)) * 3
-	if o.k == "past":
-		level += 1  # скрыл, кто он такой
-		for a: Dictionary in G.folk.gossip.acts:
-			if a.id in (o.get("acts", []) as Array):
-				a.judged = true
 	(book.get_or_add(c.at, []) as Array).append(G.sky.time)
 	_judge(c, o, maxi(level, least), debt)
 
@@ -539,38 +521,18 @@ func _restore(c: Dictionary, id: String, n: int) -> void:
 		G.folk.harbor._cargo(c.trip.ship, c.trip.load)
 
 
-## Кому должен: этой команде или отряду.
-static func debtor(who: String, name_ := "") -> Dictionary:
-	return {"crew": who, "name": name_}
-
-
-## Принесли в счёт долга вещи: отряду - в запас, на судно - к грузу.
-func _taken(who: Dictionary, goods: Dictionary) -> void:
-	for b in G.folk.gang.list:
-		if b.id == str(who.get("crew", "")):
-			for id: String in goods:
-				b.squad.add(id, int(goods[id]))
-	for t: Dictionary in G.folk.harbor.trips:
-		if key(t) == str(who.get("crew", "")) and is_instance_valid(t.ship):
-			for id: String in goods:
-				_restore({"trip": t}, id, int(goods[id]))
-
-
-## Команду этого судна не убирают с глаз: она стережёт игрока на берегу или гонится за ним.
-func keeps(t: Dictionary) -> bool:
-	return (firm != null and is_same(firm.trip, t) or Breakaway.on() and is_same(Breakaway.now.trip, t)) and is_instance_valid(t.ship) and (t.ship as Vehicle).global_position.distance_to(G.player.global_position) < 320.0
-
-
 ## Приговор: чем тяжелее и чем чаще, тем строже.
 func _judge(c: Dictionary, o: Dictionary, level: int, debt: int) -> void:
 	var who := _boss(c)
-	var fine := debt + roundi(2.0 * float(c.strict)) * maxi(1, level) if o.k != "debt" else 0
-	Underdog.raise(c, -maxi(1, level - 1))
-	if fine > 0:
-		# Берут сразу, сколько есть, остальное - долг: его удерживают из доли, а просрочишь - посадят.
-		Debt.fine(debtor(c.at, who), fine, {"plank": int(o.get("n", 1))} if o.k == "break" else {}, 5.0, str(o.k))
+	var fine := debt + roundi(2.0 * float(c.strict)) * maxi(1, level)
+	if c.has("band"):
+		var b := c.band as Gang.Band
+		b.trust = maxi(0, b.trust - maxi(1, level - 1))
+		b.fine += fine
+	else:
+		c.trip.fine = int(c.trip.get("fine", 0)) + fine
 	if level <= 1 or o.k == "idle" and level <= 2 and float(c.strict) < 1.2:
-		G.say((Lang.t("%s: на первый раз прощаю. Сломал - почини, и штраф, монет: %d") if o.k == "break" else Lang.t("%s: на первый раз прощаю. Штраф, монет: %d")) % [who, fine], "bad")
+		G.say((Lang.t("%s: на первый раз прощаю. Сломал - почини, а из доли удержу, монет: %d") if o.k == "break" else Lang.t("%s: на первый раз прощаю. Удержу из доли, монет: %d")) % [who, fine], "bad")
 		_dismiss()
 		return
 	if c.has("trip") and (c.trip.ship as Vehicle)._len < 8.0:
@@ -585,8 +547,6 @@ func _judge(c: Dictionary, o: Dictionary, level: int, debt: int) -> void:
 	var what := "cast" if level >= 5 and had > 2 and G.rng.randf() < 0.5 or level >= 5 and had > 1 and G.rng.randf() < 0.25 else "sit"
 	if level >= 6 and not Court.gaol((c.trip.ship as Vehicle).global_position if c.has("trip") else G.player.global_position, 1500.0 if c.has("trip") else 260.0).is_empty():
 		what = "jail"
-	if o.k == "past" and c.has("trip") and c.trip.get("lift", false) and not Court.gaol((c.trip.ship as Vehicle).global_position, 1500.0).is_empty() and G.rng.randf() < 0.7:
-		what = "jail"  # пассажира проще сдать в порту: всё равно туда плывут
 	var days := clampi(level - 1, 1, 3)
 	_arrest(c, o, what, days)
 
@@ -612,7 +572,6 @@ func _arrest(c: Dictionary, o: Dictionary, what: String, days: int) -> void:
 			G.say(Lang.t("%s: таких нам не надо. Посидишь под замком, а как будет земля - высадим") % who if me.held.how != "rope" else Lang.t("%s: таких нам не надо. Утром проводим, и чтоб духу твоего не было") % who, "bad")
 		"jail":
 			G.say(Lang.t("%s: хватит. Сдам тебя страже, в острог") % who, "bad")
-	Debt.hold(true)  # пока сидит, срок уплаты стоит
 	s.court.convoy.start(me)
 
 
@@ -707,7 +666,7 @@ func _drive_on(s: Squad, h: Dictionary, dt: float) -> void:
 	var boat := s.court.convoy.of(me).boat
 	if h.step == "seize" or s.court.convoy.goal(me) == Vector3.INF or is_instance_valid(boat) and boat.me:
 		return
-	_still += dt * (0.4 if G.flat(G.player.velocity).length() > 0.7 else 1.0)  # обходит шалаш или ищет трап - не ослушание
+	_still += dt
 	if not s.court.convoy.balks(me, 0.6):
 		_still = 0.0
 	if _still < PATIENCE[mini(_nag, PATIENCE.size() - 1)]:
@@ -1026,7 +985,6 @@ func retaken() -> void:
 ## Дошло до конца: выпустили, высадили, сдали страже или сбежал.
 func _over(s: Squad, h: Dictionary) -> void:
 	var how: String = h.get("over", "free")
-	var key_ := at
 	var by: String = s.mates[0].name
 	var b := _band()
 	var t: Dictionary = firm.trip if firm else {}
@@ -1042,8 +1000,6 @@ func _over(s: Squad, h: Dictionary) -> void:
 		Underdog.mock(crew(), true)
 	match how:
 		"free":
-			# За что отсидел, за то больше не ищут.
-			G.folk.gossip.settle(G.folk.gossip.acts.filter(func(a: Dictionary) -> bool: return a.get("judged", false) and not a.has("shut")).map(func(a: Dictionary) -> String: return a.id), false)
 			G.say(Lang.t("%s: отсидел - и ладно. Берись за дело, и чтоб больше такого не было") % by, "ok")
 			if b:
 				b.late = 0
@@ -1055,7 +1011,7 @@ func _over(s: Squad, h: Dictionary) -> void:
 			G.say(Lang.t("Оторвался. Возвращаться к ним незачем, а молва тебя обгонит"), "bad")
 			if not home.is_empty():
 				home.rep = int(home.rep) - 8
-				_rumour(home, "fled", 10, key_)
+				_rumour(home, "fled", 10)
 		"part":
 			G.say(Lang.t("%s: ступай. И на глаза нам не попадайся") % by, "bad")
 		"jail":
@@ -1079,61 +1035,10 @@ func _tell_end(how: String) -> void:
 		fn.call(how)
 
 
-## crew - из чьей команды он с этим ушёл: по этой пометке дело догонит его и в другой команде.
-func _rumour(v: Dictionary, what: String, k: int, from := "") -> void:
+func _rumour(v: Dictionary, what: String, k: int) -> void:
 	if v.is_empty() or not G.folk.villages.has(v.get("id", "")):
 		return
 	G.folk.gossip._note(v, what, k, true)  # дальше слух разносят сами: до порта, соседей и острога
-	if from != "":
-		for a: Dictionary in G.folk.gossip.acts:
-			if a.v == v.id and a.what == what and G.sky.time - float(a.t) < 0.5:
-				a.crew = from
-				a.erase("judged")
-
-
-## С чем игрок ушёл от прежних и за что ещё не ответил.
-func stain() -> Array:
-	return G.folk.gossip.acts.filter(func(a: Dictionary) -> bool: return a.has("crew") and not a.get("judged", false) and not a.has("shut") and G.sky.time - float(a.t) < Gossip.OLD)
-
-
-## Знают ли эти люди о его прошлом: слух дошёл до их деревни или там его и помнят. own - сам признался, когда нанимался.
-func _knows(who: String, v: Dictionary) -> Array:
-	if v.is_empty():
-		return []
-	var told: Dictionary = v.get("told", {})
-	return stain().filter(func(a: Dictionary) -> bool: return a.crew != who and told.has(a.id) and not who in (a.get("own", []) as Array))
-
-
-## Раз в несколько секунд: в новой команде, пассажиром на судне или гостем у чужого костра - прошлое догоняет.
-func _hunted(c: Dictionary) -> void:
-	if G.sky.time < _sniff or not G.folk.jail.on.is_empty():
-		return
-	_sniff = G.sky.time + 0.012
-	if not c.is_empty():
-		var late := Debt.overdue(debtor(c.at))
-		if not late.is_empty() and _open(c.at, "debt").is_empty() and _close(c):
-			_case(c.at, "debt", "", 0.0)
-			return
-		var bad := _knows(c.at, c.v)
-		if bad.is_empty() or not _open(c.at, "past").is_empty() or not _close(c) or witness(_men(c)) == null:
-			return
-		var o := _case(c.at, "past", _men(c)[0].pname, 0.0)
-		o.acts = bad.map(func(a: Dictionary) -> String: return a.id)
-		return
-	for b in G.folk.gang.list:
-		if b.squad.mates.size() < 3 or b.at.distance_to(G.player.global_position) > 16.0 or _knows(b.id, b.home()).is_empty():
-			continue
-		if witness(b.squad.mates.map(func(m: Dictionary) -> Person: return b.squad.person(m)).filter(func(q: Variant) -> bool: return q != null)) == null:
-			continue
-		G.say(Lang.t("%s: постой-ка. Это же про тебя говорили!") % b.lead().name, "bad")
-		for a: Dictionary in _knows(b.id, b.home()):
-			a.judged = true
-		var jailed := not Court.gaol(b.at, 260.0).is_empty()
-		take_player(b.squad, "past", "jail" if jailed else "sit", 3)
-		return
-
-
-var _sniff := 0.0
 
 
 ## На воле: ни дела, ни конвоя, люди вернулись к себе.
@@ -1145,9 +1050,6 @@ func clear() -> void:
 			s.court.convoy.stop(me)
 		me.erase("held")
 		_rest_all(s)
-	if not me.is_empty():
-		Debt.hold(false)
-	if s:
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
 			if q and q.has_meta("nods"):
@@ -1239,7 +1141,6 @@ func options(a: Acts) -> bool:
 			penance.chores(a)
 			_loot(a)
 			_rations(a)
-			plot.offer(a, crew())
 		return false
 	var h: Dictionary = me.held
 	match str(h.step):
@@ -1327,8 +1228,6 @@ func _loot(a: Acts) -> void:
 
 ## Связаны ли сейчас руки.
 func tied() -> bool:
-	if Breaker.bound():
-		return true
 	if me.is_empty() or me.held.get("loose", false):
 		return false
 	if me.held.get("free", false):
@@ -1338,10 +1237,6 @@ func tied() -> bool:
 
 ## Перед шагом игрока: привязанный не ходит, связанный не прыгает.
 func curb(p: Player) -> void:
-	if Breaker.bound():
-		p.want_jump = false
-		p.want_run = false
-		return
 	if me.is_empty() or me.held.get("loose", false):
 		return
 	if tied():

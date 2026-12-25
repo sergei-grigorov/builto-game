@@ -205,8 +205,7 @@ func _judge() -> void:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(b)
 	if h.just:
-		var n := c.cost(h.k, int(h.no))
-		_choice(Lang.t("Возместить: %d %s") % [n, G.plural(n, Lang.t("монета"), Lang.t("монеты"), Lang.t("монет"))], Lang.t("Выпустят сразу, а отдавать будет из своей доли понемногу. Сломал - сам починит"), func() -> void: _decide("repay"))
+		_choice(Lang.t("Возместить: %d монет") % c.cost(h.k, int(h.no)), Lang.t("Выпустят сразу, а отдавать будет из своей доли понемногу. Сломал - сам починит"), func() -> void: _decide("repay"))
 	var harsh: bool = h.just and not Court.KINDS[h.k].heavy and int(m.get("strikes", 0)) < 3
 	var tail := Lang.t(". За такую мелочь спасибо не скажут") if harsh else ""
 	_choice(Lang.t("Высадить, как будет земля") if sea else Lang.t("Прогнать"), (Lang.t("Конвой отвезёт на шлюпке к первому берегу, и он уйдёт из отряда") if sea else Lang.t("Развяжут, и пусть идёт. В отряд не вернётся")) + tail, func() -> void: _decide("cast"), h.what == "cast")

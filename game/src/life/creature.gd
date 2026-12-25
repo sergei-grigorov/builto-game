@@ -691,7 +691,7 @@ func hurt(dmg: float, from: Vector3, who: Node3D, at := Vector3.INF) -> void:
 	if is_on_floor() and yoke == null and not rider:
 		velocity += ((global_position - from) * Vector3(1, 0, 1)).normalized() * clampf(0.5 / float(d.rad), 0.8, 2.4)
 	if who == G.player and not tame and Gossip.theirs(global_position, "pen"):
-		G.folk.gossip.spoil(global_position, "steal", 8, {"beast": true, "cost": float(Folk.price("meat")) * 8.0})
+		G.folk.gossip.spoil(global_position, "steal", 8)
 	if hp <= 0.0:
 		_die()
 		return

@@ -237,8 +237,7 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 static func tied(parent: Node3D, load: Array, n: int) -> void:
 	var u := Shaped.Soup.new()
 	for i in n:
-		var id := str(load[i % load.size()][0])
-		id = id if id == "cannon" else box_for(id, i)
+		var id := box_for(str(load[i % load.size()][0]), i)
 		var m := G.item_model({"id": id, "n": 1}, parent)
 		if m.mesh == null:
 			continue

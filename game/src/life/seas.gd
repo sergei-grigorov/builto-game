@@ -130,8 +130,7 @@ func meet(v: Vehicle, what := "") -> void:
 			add_child(s)
 			s.launch(at, v)
 			ships.append(s)
-			if not G.folk.report.sail(s):
-				G.say(Lang.t("Парус на горизонте!") if what == "trader" else Lang.t("Чужой парус, чёрный флаг! Пираты"), "ok" if what == "trader" else "bad")
+			G.say(Lang.t("Парус на горизонте!") if what == "trader" else Lang.t("Чужой парус, чёрный флаг! Пираты"), "ok" if what == "trader" else "bad")
 		"wreck":
 			var at := _spot(v, 60.0)
 			if at == Vector3.INF:
