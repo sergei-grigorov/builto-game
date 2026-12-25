@@ -9,6 +9,9 @@ var _letters := ""
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var D: RefCounted = load("res://tests/run_dockside.gd").new()
+	if OS.get_cmdline_user_args().size() > 3 and OS.get_cmdline_user_args()[3].contains("i"):
+		await _signs()
+		return
 	seed(seed_v)
 	await t.begin(seed_v)
 	seed(seed_v)
@@ -196,6 +199,12 @@ func _still(what: String, deep := false, only: Node = null) -> void:
 			print("   рейс %s: %s %s, до глаз %.0f м" % [q.get("plan", "?"), q.get("leg", "?"), q.get("slot", "?"), (q.ship as Node3D).global_position.distance_to(G.player.global_position)])
 	await T.shot("sp_%s_%s" % [OS.get_environment("TAG"), what.replace(" ", "_")])
 	print("   из них плоского на экране: %d вызовов" % RenderingServer.viewport_get_render_info(T.get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+	var why := {}
+	for q: Variant in G.build.parts.values():
+		if q.node is Fitted and q.node.is_visible_in_tree():
+			var k := "%s краска %s открыто %s углов %d поодаль %s подробность %d" % [q.item, q.data.has("paint"), q.data.get("open", false), q.data.poly.size(), not q.node.afar().is_empty(), G.build._regions[q.rk].lod]
+			why[k] = int(why.get(k, 0)) + 1
+	print("   окна и двери своими узлами: ", why)
 	if deep and _letters.contains("h"):
 		await _faces()
 	if deep and _letters.contains("t"):
@@ -280,6 +289,19 @@ func _twin(what: String) -> void:
 			Shade.cast(n, true, true)
 			B.add_child(n)
 			old.append(n)
+	var frames := []
+	for k: Vector3i in B._regions:
+		for id: int in B._regions[k].ids:
+			var o: Variant = B.parts[id].node
+			if o is Fitted and o._frame and o.is_visible_in_tree() and not o._frame.layers & Shade.LAYER:
+				frames.append(o._frame)
+				Shade.cast(o._frame, true)
+	var homes := []
+	for t: Variant in G.folk.quarter.towns.values():
+		for m: String in t.mm:
+			if m.begins_with("~"):
+				homes.append([t.mm[m].multimesh, t.mm[m].multimesh.mesh])
+				t.mm[m].multimesh.mesh = Quarter.model(m.trim_prefix("~").get_slice("#", 0))[1]
 	for n in hid:
 		n.set_meta("was", n.visible)
 		n.visible = false
@@ -295,6 +317,10 @@ func _twin(what: String) -> void:
 	cam.far = nf.y
 	for n in old:
 		n.queue_free()
+	for n: MeshInstance3D in frames:
+		Shade.cast(n, false)
+	for q: Array in homes:
+		q[0].mesh = q[1]
 	for n in hid:
 		n.visible = n.get_meta("was")
 	await _now()
@@ -329,3 +355,58 @@ func _diff(what: String, a: Image, b: Image) -> void:
 	a.save_jpg(t + "_a.jpg", 0.9)
 	b.save_jpg(t + "_b.jpg", 0.9)
 	Image.create_from_data(a.get_width(), a.get_height(), false, Image.FORMAT_RGB8, out).save_jpg(t + "_d.jpg", 0.9)
+
+
+## Значок так, как его рисовали прежде: каждая черта и кружок - своим вызовом.
+class Sheet extends Control:
+	var pen := false
+
+	func old_line(p: Vector2, s: float, pts: Array, w: float, col: Color) -> void:
+		var a := PackedVector2Array()
+		for q: Array in pts:
+			a.append(p + Vector2(q[0], q[1]) * s)
+		if a.size() == 2:
+			draw_line(a[0], a[1], col, w * s, true)
+		else:
+			draw_polyline(a, col, w * s, true)
+		for q in a:
+			draw_circle(q, w * s * 0.5, col, true, -1.0, true)
+
+	func _draw() -> void:
+		draw_rect(Rect2(0, 0, 900, 700), Color("d9a765"))
+		var y := 40.0
+		for col: Color in [Kit.BROWN, Color(Kit.IV, 0.55), Color(Kit.BROWN, 0.55)]:
+			var x := 40.0
+			for s: float in [0.8, 0.95, 1.5, 2.2]:
+				for j: Array in [
+						["jump", [2, -17, 4.7], [[[1, -9], [-1, 3]], [[-1, 3], [7, 8], [4, 16]], [[-1, 3], [-7, 9], [-13, 8]], [[1, -8], [10, -12], [12, -19]], [[1, -8], [-7, -5], [-11, -11]]]],
+						["crouch", [5, -17, 4.7], [[[2, -9], [-6, 3]], [[-6, 3], [6, 4], [4, 15], [9, 15]], [[-6, 3], [-4, 14], [-12, 14]], [[2, -8], [10, 0], [14, -3]]]],
+						["up", [], [[[0, 11], [0, -10]], [[-8, -2], [0, -11], [8, -2]]]]]:
+					var p := Vector2(x, y)
+					if pen:
+						Kit.glyph(self, j[0], p, s, col)
+					else:
+						if j[0] != "up":
+							draw_circle(p + Vector2(j[1][0], j[1][1]) * s, 4.7 * s, col, true, -1.0, true)
+						for q: Array in j[2]:
+							old_line(p, s, q, 4.2 if j[0] == "up" else 4.6, col)
+					x += 34.0 * s + 14.0
+			y += 90.0
+
+
+func _signs() -> void:
+	var out := []
+	for i in 2:
+		var v := SubViewport.new()
+		v.size = Vector2i(900, 280)
+		v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		var c := Sheet.new()
+		c.pen = i == 1
+		c.size = Vector2(900, 280)
+		v.add_child(c)
+		T.add_child(v)
+		for k in 4:
+			await RenderingServer.frame_post_draw
+		print("   значки %s: %d вызовов" % [["прежние", "одной сеткой"][i], RenderingServer.viewport_get_render_info(v.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+		out.append(v.get_texture().get_image())
+	_diff("значки", out[0], out[1])

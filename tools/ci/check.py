@@ -264,9 +264,12 @@ def near():
             shutil.copy(q, "/tmp/")
 
 
-def window(what, seed=SEED, *letters):
-    """Прогон с окном: кадры t.shot получают впереди имя прогона и зерно."""
+def window(what, seed=SEED, *more):
+    """Прогон с окном: «run drawcount 7 pmtv TAG=x =1200 ~»; ~ - к именам кадров впереди добавить имя прогона и зерно."""
     import glob
+    extra = dict(q.split("=", 1) for q in more if "=" in q[1:])
+    limit = next((int(q[1:]) for q in more if q[0] == "="), 55 * 60)
+    letters = [q for q in more if "=" not in q and q != "~"]
     shots, name = "/tmp/shots", f"{what}_{seed}" + "".join(f"_{q}" for q in letters)
     os.makedirs(shots, exist_ok=True)
     log = f"{shots}/{name}.log"
@@ -274,9 +277,9 @@ def window(what, seed=SEED, *letters):
     t = time.monotonic()
     with open(log, "wb") as f:
         p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", "--auto", what, seed, *letters],
-                             stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=os.environ | ({"VK_ICD_FILENAMES": icd[0]} if icd else {}), start_new_session=True)
+                             stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=os.environ | extra | ({"VK_ICD_FILENAMES": icd[0]} if icd else {}), start_new_session=True)
         try:
-            p.wait(55 * 60)
+            p.wait(limit)
         except subprocess.TimeoutExpired:
             pass
         try:
@@ -284,7 +287,7 @@ def window(what, seed=SEED, *letters):
         except ProcessLookupError:
             pass
     pics = glob.glob(f"{shots}/*.jpg")
-    for q in pics:
+    for q in pics if "~" in more else []:
         os.rename(q, f"{shots}/{name}_{os.path.basename(q)}")
     text = open(log, encoding="utf-8", errors="replace").read()
     end = f"итог {what}" in text

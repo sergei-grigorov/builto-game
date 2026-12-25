@@ -1,7 +1,6 @@
 extends RefCounted
 ## Нагруженные места: сколько процессора ест кадр, какой худший и какие функции дороже всех.
 ## Буквы: g - галеон с командой в море, b - бриг с командой у якоря, v - деревня на 32 человека, s - лагерь отряда из 12, c - город: набережная и рынок.
-## m - много людей на палубе галеона: 0, 10, 20, 35, 60.
 ## h - обмер корпуса: пробоины те же, что при полном переборе всей обшивки, а мебель обмера не просит.
 ## Сравнивать две версии на одной машине подряд, с --fixed-fps 60. С ключом -d (отладчик) печатает ещё и функции с числом вызовов.
 
@@ -143,38 +142,6 @@ func _sail(kind: String, n: int, name: String, go: bool) -> void:
 	s.go = false
 	ship.queue_free()
 	await T.sec(1.0)
-
-
-## m - много людей на одной палубе: сколько стоит каждый следующий.
-func _m() -> void:
-	var Y: RefCounted = load("res://tests/run_yard.gd").new()
-	var v: Dictionary = G.folk.around(G.player.global_position, 3)[0]
-	var s := G.folk.squad
-	var sea: Vector3 = Y._sea()
-	G.player.set_physics_process(false)
-	G.player.global_position = sea + Vector3(0, 8, 20)
-	await T.sec(10.0)
-	var ship := Shipwright.spawn("galleon", Transform3D(Basis(Vector3.UP, 0.4), sea + Vector3(0, -1.6, 0)))
-	await T.sec(4.0)
-	G.player.global_position = ship.global_position + Vector3(0, 9, 14)
-	await T.sec(4.0)
-	print("   форм у корпуса %d, деталей %d" % [ship.get_shape_owners().size(), ship.parts.size()])
-	await _see("галеон, людей 0")
-	var roles := ["sail", "sail", "gun", "gun", "carp", "guard", "gun", "sail", "cook", "look"]
-	s.sea = true
-	for n: int in [10, 20, 35, 60]:
-		for m: Dictionary in s.mates:
-			var q := s.person(m)
-			if q:
-				G.folk.people.erase(q)
-				q.queue_free()
-		_crowd(v, n)
-		for i in n:
-			s.set_role(s.mates[i], "helm" if i == 0 else roles[i % roles.size()], ship)
-		s.go = true
-		s.course = ship.global_rotation.y
-		await T.sec(20.0)
-		await _see("галеон, людей %d" % n)
 
 
 func _crowd(v: Dictionary, n: int) -> void:

@@ -257,9 +257,17 @@ func strike(a: Dictionary, b: Dictionary) -> void:
 		w.attack = true
 		w.setup(a, i)
 		men.append(Brain.spawn(a, who[i], ["hunter", "builder", "smith"][i % 3], p, w))
+	clash(a, b, men)
+	G.say(Lang.t("%s: набег! Идут из деревни %s") % [b.name, a.name], "bad")
+	G.snd.ui("ui_no")
+
+
+## Сошлись: мужчины и часть женщин деревни b берутся за оружие, дети прячутся. done(победили ли) - вместо исхода войны, см. Foray.
+func clash(a: Dictionary, b: Dictionary, men: Array[Person], done := Callable()) -> void:
+	var dir := (((a.p as Vector3) - (b.p as Vector3)) * Vector3(1, 0, 1)).normalized()
 	var foes: Array[Person] = []
 	for q in G.folk.people:
-		if q.village == b and not q.guest:
+		if q.village == b and not q.guest and not q in men:
 			if q.kid or q.woman and G.rng.randf() < 0.6:
 				q.flee(b.p + dir * 60.0)
 				continue
@@ -273,8 +281,8 @@ func strike(a: Dictionary, b: Dictionary) -> void:
 			q.brain = w
 			foes.append(q)
 	raid = {"a": a, "b": b, "men": men, "foes": foes, "t": 0.0, "hold": 0.0, "n": men.size(), "m": foes.size(), "dead": {}}
-	G.say(Lang.t("%s: набег! Идут из деревни %s") % [b.name, a.name], "bad")
-	G.snd.ui("ui_no")
+	if done.is_valid():
+		raid.done = done
 
 
 ## Откуда выходит набег: со стороны своей деревни и так, чтобы не встать на глазах у игрока.
@@ -329,7 +337,11 @@ func _raid(dt: float) -> void:
 			(q as Person).brain = null
 			(q as Person).state = "idle"
 			(q as Person)._t = 0.0
+	var done: Callable = raid.get("done", Callable())
 	raid = {}
+	if done.is_valid():
+		done.call(over == "win")
+		return
 	_end(a, b, over == "win", 0, 0)  # погибших уже вычли: см. Person.hurt
 
 
@@ -370,8 +382,8 @@ func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> 
 
 ## Игрок вмешался: ударил воина или вступился.
 func touched(q: Person) -> void:
-	if raid.is_empty():
-		return
+	if raid.is_empty() or raid.has("done"):
+		return  # дрался за свой отряд: спросят потом со всех разом
 	var side: Dictionary = raid.b if q.village == raid.a else raid.a
 	G.folk.thanks(side, 6.0, "fight")
 	G.folk.grudge.saw(q.village, side)
@@ -432,7 +444,7 @@ class Warrior extends Brain:
 		_near = null
 		var bd := 70.0
 		for o in G.folk.people:
-			if o.dead or o.village != foe or not o.brain is Warrior or (o.brain as Warrior).retreat or (o.brain as Warrior).down:
+			if o.dead or not o.brain is Warrior or (o.brain as Warrior).own.id != foe.id or (o.brain as Warrior).retreat or (o.brain as Warrior).down:
 				continue
 			var d := o.global_position.distance_to(q.global_position)
 			if d < bd:

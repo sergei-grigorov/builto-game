@@ -1005,8 +1005,10 @@ class Bully extends Brain:
 			a.list.append(Acts.act(Lang.t("Ответить"), "@talk", "", 0.0, func() -> void: G.hud.open("rob", r)))
 		if a.hand_tool().get("dmg", 0.0) > 8.0 and a.hand_kind() in ["axe", "spear", "knife"]:
 			a.list.append(Acts.act(Lang.t("Ударить"), a.hand_id(), "chop", 0.7, func() -> void: q.hurt(float(a.hand_tool().get("dmg", 9.0)), G.player.global_position, G.player)))
+			a.list[-1].foe = true
 		elif r.step in ["menace", "demand", "fight"]:
 			a.list.append(Acts.act(Lang.t("Ударить кулаком"), "@hand", "strike", 0.55, func() -> void: q.hurt(8.0, G.player.global_position, G.player), true))
+			a.list[-1].foe = true
 		return true
 
 	func hurt(q: Person, who: Node3D) -> void:
