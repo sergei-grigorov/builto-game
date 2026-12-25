@@ -926,6 +926,7 @@ func _reel() -> void:
 		return
 	if r is LooseItem:
 		(r as LooseItem).wake()
+		(r as LooseItem).drawn = 0.7
 	r.freeze = false
 	r.sleeping = false
 	r.linear_velocity = to.normalized() * 1.9 + Vector3(0, 0.9 if r is LooseItem else 0.25, 0)

@@ -21,7 +21,7 @@ static func begin(q: Person, s: Dictionary) -> bool:
 		return true
 	if s.do == "dig":
 		return true
-	if something(q, face, s.do == "saw"):
+	if something(q, face, s.do == "saw", s.do != "build"):
 		return true
 	if s.do == "build" and float(s.t) < 3.0:
 		s.do = "drop"  # первую деталь на голое место кладут, а не бьют по воздуху молотком
@@ -52,15 +52,15 @@ static func beat(q: Person, s: Dictionary) -> bool:
 			Fx.burst(at + Vector3(0, 0.85, 0), Color("ffb040"), 5, 1.6, 0.015, 1.4)
 	if s.has("track") or not s.has("face") or _own(q) != null:
 		return true
-	return something(q, s.face, s.do == "saw")
+	return something(q, s.face, s.do == "saw", s.do != "build")
 
 
 ## Есть ли на расстоянии руки хоть что-нибудь твёрдое, кроме земли и людей: проверяется шаром перед грудью и у самой цели.
-## tall - работают на весу: низкий штабель не в счёт, пилу ведут по козлам.
-static func something(q: Person, face: Vector3, tall := false) -> bool:
+## tall - работают на весу: низкий штабель не в счёт, пилу ведут по козлам. wood - в счёт и дерево с пнём неподалёку: их рубят, но не сколачивают.
+static func something(q: Person, face: Vector3, tall := false, wood := true) -> bool:
 	var to := (face - q.global_position) * Vector3(1, 0, 1)
 	var f := to.normalized() if to.length() > 0.1 else Vector3(-sin(q._yaw), 0, -cos(q._yaw))
-	if not tall and to.length() < 2.6 and _alive(face, q.global_position):
+	if wood and not tall and to.length() < 2.6 and _alive(face, q.global_position):
 		return true
 	for d: float in [0.55, 0.95]:
 		for y: float in [0.9] if tall else [0.45, 1.0]:

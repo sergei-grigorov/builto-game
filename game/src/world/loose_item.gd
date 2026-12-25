@@ -238,6 +238,7 @@ func size() -> Vector3:
 var towed := false
 var rolled := false  # катят перед собой, а не тянут
 var last := Vector3.ZERO  # где был кадр назад
+var drawn := 0.0  # ещё столько секунд тянет ворот: трава не держит
 var gone := 0.0  # сколько протащили с прошлого шороха
 
 
@@ -294,8 +295,10 @@ func _physics_process(dt: float) -> void:
 		_calm = 0.0
 		return
 	_wet = false
+	drawn -= dt
 	if _trunk > 0.0 and not towed:
-		_sod(dt)
+		if drawn <= 0.0:
+			_sod(dt)
 		_shins(dt)
 	var v := linear_velocity.length()
 	if mass > 9.0 and v > 4.5 and _on_player():
@@ -397,10 +400,14 @@ func _shins(dt: float) -> void:
 		var into := speed - maxf(0.0, his) + clampf((room - gap) * 5.0, 0.0, 0.5)
 		if into <= 0.0:
 			continue
-		# Толчок туда, где коснулось: длинное бревно поворачивается вокруг ног.
-		var k := arm.cross(n).length()
-		apply_impulse(-n * into * mass / (1.0 + k * k * 12.0 / (_size.x * _size.x)), arm)
-		angular_velocity -= x * angular_velocity.dot(x) * 0.4
+		# Толчок туда, где коснулось: длинное бревно поворачивается вокруг ног. Скорости меняем сами: apply_impulse до конца шага
+		# в angular_velocity не виден, и правка вращения стирала поворот - бревно, задевшее краем, проходило сквозь ноги.
+		var k := 12.0 / (_size.x * _size.x)
+		var turn := arm.cross(-n)
+		turn -= x * turn.dot(x)
+		var push := into / (1.0 + turn.length_squared() * k)
+		linear_velocity -= n * push
+		angular_velocity += turn * push * k - x * angular_velocity.dot(x) * 0.4
 
 
 ## Удар бревном по ногам: тем больнее, чем быстрее и тяжелее.

@@ -93,6 +93,9 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", t.names())
 	print("    щели: ", v.bilge.holes)
 	v.bilge.holes.clear()
+	# Полный трюм накренил, и волна хлещет в пушечные люки быстрее ведра: сперва их задраивают.
+	for p in Battery.open_ports(v):
+		p.data.open = false
 	var tell := func(when: String) -> void:
 		var tr := v.global_transform
 		print("    ", when, ": вода ", snappedf(v.water, 0.01), " y ", snappedf(v.global_position.y, 0.01), " ход вверх ", snappedf(v.linear_velocity.y, 0.01), " крен ", snappedf(v.global_basis.x.y, 0.001), " дифферент ", snappedf(v.global_basis.z.y, 0.001), " щелей ", v.bilge.holes.size(), " течь ", v.bilge.leaking, " в люки ", snappedf(v.surge.rate, 0.001), " проёмы ", v.surge._list.map(func(q: Array) -> float: return snappedf((tr * (q[0] as Vector3)).y, 0.01)), " волна ", snappedf(G.water.amp, 0.01))

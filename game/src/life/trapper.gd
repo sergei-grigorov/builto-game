@@ -278,6 +278,7 @@ static func village(c: Crew, q: Person) -> Array:
 	v.snare_t = G.sky.time
 	var p := spot(v.fire, 38.0, 78.0, own)
 	if p == Vector3.INF:
+		v.snare_t = G.sky.time - 0.10  # сегодня там люди или стройка: поищет ещё раз скоро, а не через три часа
 		return []
 	c._taken["snare"] = true
 	var free := func() -> void: c._taken.erase("snare")

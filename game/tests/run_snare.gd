@@ -138,6 +138,7 @@ func _hands() -> void:
 ## Звери по-настоящему идут сквозь петлю.
 func _beasts() -> void:
 	_wipe()
+	G.fauna.set_process(false)  # прочая живность не подходит: смотрим на одного зайца
 	var p := _bare(24.0)
 	var q := G.snares.add(p, 0.0, false, "", "carrot")
 	G.snares._slow = 0.0
@@ -192,6 +193,7 @@ func _beasts() -> void:
 	T.ok(near.r.s == "shut" and P.health < 100.0 and P.health > 90.0, "бегом запнулся: %s, здоровья %.0f" % [near.r.s, P.health])
 	await T.stand(_o + Vector3(0, 0.3, 0))
 	_wipe()
+	G.fauna.set_process(true)
 
 
 ## Сутки сном: с приманкой у кустов ловит, у костра - нет.
@@ -368,6 +370,8 @@ func _village(_seed: int) -> void:
 			if not st.is_empty():
 				man.assign(st)
 		await T.sec(3.0)
+		if i % 5 == 0:
+			print("    охотник: ", man.state, ", дел ", man._steps.map(func(d: Dictionary) -> String: return "%s %.0f м" % [d.do, G.flat(d.go - man.global_position).length() if d.go != Vector3.INF else 0.0]), ", занято ", crew._taken.keys(), ", ждать ", snappedf(G.sky.time - float(v.get("snare_t", -9.0)), 0.001), ", место ", Trapper.spot(v.fire, 38.0, 78.0, str(v.id)) != Vector3.INF)
 		if not G.snares.of(str(v.id)).is_empty():
 			break
 	Engine.time_scale = 1.0
