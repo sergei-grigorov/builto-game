@@ -61,13 +61,6 @@ static func hired(v: Dictionary, i: int) -> bool:
 
 
 ## Поставить жителя на землю в этом месте.
-## На чём стоять в этой точке: земля, а над водой - мостовая или причал, раз место назвали на её высоте. Дно под набережной - не земля.
-static func footing(p: Vector3) -> float:
-	var top := G.world.top(p.x, p.z)
-	var l := G.world.water_level(p.x, p.z)
-	return p.y if l > -900.0 and top < l + 0.3 and p.y > l + 0.2 and p.y < l + 6.0 else top
-
-
 static func spawn(v: Dictionary, i: int, role: String, p: Vector3, b: Brain) -> Person:
 	var q := Person.new()
 	q.role = role
@@ -79,7 +72,7 @@ static func spawn(v: Dictionary, i: int, role: String, p: Vector3, b: Brain) -> 
 	q.brain = b
 	b.ghost = true
 	G.folk.add_child(q)
-	p.y = footing(p) + 0.3
+	p.y = G.world.top(p.x, p.z) + 0.3
 	q.global_position = p
 	q.reset_physics_interpolation()
 	G.folk.people.append(q)

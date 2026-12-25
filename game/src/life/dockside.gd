@@ -222,35 +222,6 @@ static func beach(b: Dictionary) -> Array:
 	return [G.arr(p), atan2(d.x, d.z)]
 
 
-static var _ramps := {}  # деревня -> [[x, насколько земля ниже набережной]...]
-
-## Где с берега взойти на набережную: не там, где до неё ступень по грудь и под настил уходит вода. INF - идти и так можно.
-static func ascent(b: Dictionary, from: Vector3, to: Vector3) -> Vector3:
-	var p := _port(b)
-	if not p.has("len"):
-		return Vector3.INF
-	var x := G.arr_xf(p.xf)
-	var a := x.affine_inverse() * from
-	var c := x.affine_inverse() * to
-	var half := float(p.len) * 0.5 - 1.0
-	if c.z > Port.DEEP or c.y < -0.7 or a.y > -0.35 and a.z < Port.DEEP + 0.6:
-		return Vector3.INF  # не на набережную или уже на ней
-	var r: Array = _ramps.get(b.id, [])
-	if r.is_empty():
-		for k in int(half * 2.0) + 1:
-			var q := x * Vector3(k - half, 0, Port.DEEP + 0.8)
-			r.append([k - half, x.origin.y - G.world.top(q.x, q.z)])
-		_ramps[b.id] = r
-	var best := Vector3.INF
-	var bs := 1e9
-	for q: Array in r:
-		var cost := maxf(0.0, float(q[1]) - 0.45) * 60.0 + absf(float(q[0]) - c.x) + absf(float(q[0]) - a.x) * 0.5
-		if cost < bs:
-			bs = cost
-			best = x * Vector3(q[0], 0, Port.DEEP - 2.4)
-	return best
-
-
 ## Дорога по порту: от склада к пирсу и по нему до места.
 static func road(b: Dictionary, from: Vector3, to: Vector3) -> Array:
 	var p := _port(b)

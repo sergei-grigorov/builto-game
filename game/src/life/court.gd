@@ -17,7 +17,6 @@ static var KINDS: Dictionary = Lang.deep({
 	"mutiny": {"n": "дурное командование", "heavy": true, "all": true, "crime": 1},
 	"grave": {"n": "раскопанная могила", "heavy": true, "all": false, "crime": 0},
 	"break": {"n": "порча жилья или судна", "heavy": true, "all": true, "crime": 4},
-	"fleet": {"n": "потопленное судно соседей", "heavy": true, "all": false, "crime": 4},
 })
 const LOOT: Array[String] = ["coin", "bread", "stew", "meat_cooked", "meat_smoked", "fish_cooked", "fish_smoked", "berries", "apple", "honey", "rope", "cloth", "gunpowder", "arrow"]
 ## Терпение людей: на какой раз за тяжёлый проступок (кража, драка, вахта, жильё) берут под стражу. Старшему - отряда, судна, деревни -

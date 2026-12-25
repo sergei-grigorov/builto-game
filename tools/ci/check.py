@@ -11,6 +11,7 @@
 
 Сравнение времени: строка «пара: <дерево> load g; load b» вместо «прогоны:» - по машине на прогон, ничего рядом; вперемежку прежняя игра
 (готовая, из кэша по её дереву) и эта, дважды, потом обе с отладчиком. Вместо дерева «-» - только эта.
+«hoist ni ~» - как обычный прогон, без ровных кадров и отладчика, трижды.
 """
 import json
 import os
@@ -91,7 +92,7 @@ def pack(jobs, most):
 def plan():
     text = subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True, cwd=ROOT).stdout
     pair = re.search(r"^пара: +(-|[0-9a-f]{40}) +(.*)$", text, re.M)
-    two = [{"what": " ".join(w.split()), "name": "-".join(w.split()), "tree": "" if pair[1] == "-" else pair[1]} for w in pair[2].split(";") if w.strip()] if pair else []
+    two = [{"what": " ".join(w.split()), "name": "-".join(w.replace("~", "").split()), "tree": "" if pair[1] == "-" else pair[1]} for w in pair[2].split(";") if w.strip()] if pair else []
     machines = [] if pair else spread(wanted(read_list(), text))
     rows = [{"n": i + 1, "jobs": ";".join(f"{a},{b},{t:g},{d}" for a, b, t, d in m)} for i, m in enumerate(machines)]
     for r in rows:
@@ -220,17 +221,19 @@ def pair(spec):
     """Замер одного прогона на пустой машине: прежняя и эта по очереди. Проверки тут не судим, нужны журналы целиком."""
     os.makedirs(LOGS, exist_ok=True)
     what, *letters = spec.split()
+    free = "~" in letters
+    letters = [q for q in letters if q != "~"]
     old = os.environ.get("BEFORE", "")
     sides = ([("до", old)] if old else []) + [("после", f"{ROOT}/game")]
-    order = [(n, g, i, False) for i in ((1, 2) if old else (1,)) for n, g in sides] + [(n, g, 1, True) for n, g in sides]
+    order = [(n, g, i, False) for i in ((1, 2, 3) if free else (1, 2) if old else (1,)) for n, g in sides] + [(n, g, 1, True) for n, g in sides if not free]
     bad = 0
     for name, game, i, deb in order:
         log = f"{LOGS}/{what}_{'_'.join(letters) or 'all'}_{name}_{'отладчик' if deb else i}.log"
         with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
-            env = os.environ | {"XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
+            env = os.environ | ({"BUILTO_LIGHT": "1"} if free else {}) | {"XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
             t = time.monotonic()
             try:
-                rc = subprocess.run([GODOT, *(["-d"] if deb else []), "--headless", "--fixed-fps", "60", "--path", game, "--audio-driver", "Dummy", "--", "--auto", what, SEED, *letters],
+                rc = subprocess.run([GODOT, *(["-d"] if deb else []), "--headless", *([] if free else ["--fixed-fps", "60"]), "--path", game, "--audio-driver", "Dummy", "--", "--auto", what, SEED, *letters],
                                     stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env, timeout=LIMIT).returncode
             except subprocess.TimeoutExpired:
                 rc = 124

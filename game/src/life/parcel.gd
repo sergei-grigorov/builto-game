@@ -566,7 +566,7 @@ func _tie(p: Dictionary, sec: float) -> void:
 	if not near:
 		if Freight.working():
 			p.k = float(p.k) + sec / TIE
-	elif is_instance_valid(r.get("q")) and (r.q as Person)._steps.any(func(s: Dictionary) -> bool: return str(s.do) == "wrap"):
+	elif is_instance_valid(r.get("q")) and not (r.q as Person)._steps.is_empty() and str((r.q as Person)._steps[0].do) == "wrap":
 		r.wait = 0.0
 		r.walk = float(r.get("walk", 0.0)) + sec if float(p.k) < float(r.get("was", 0.0)) + 0.02 else 0.0
 		if float(r.walk) > float(r.get("far", 60.0)):
