@@ -419,13 +419,12 @@ func _law() -> void:
 	e.b = true
 	P.bag.gain({"id": "bone", "n": 4})
 	_neighbour(P.global_position + Vector3(2.5, 0, 0))
+	await T.sec(1.0)
 	G.folk.graves._search(v, g)
-	var told: Dictionary = K.now.get("c", v.get("case", {}))  # вести к старосте могут и чуть позже
-	T.ok(_acts() == 1 and told.get("k", "") == "grave", "с костями попался: %s" % (Trial.tale(told) if not told.is_empty() else "-"))
+	T.ok(_acts() == 1 and K.now.get("c", {}).get("k", "") == "grave", "с костями попался: %s" % Trial.tale(K.now.get("c", {"k": "", "proof": 0.0})))
 	P.bag.take("bone", P.bag.count("bone"))
 	_quiet()
 	# Видели: одна могила - один проступок, родня помнит, старосту снимают.
-	await T.stand(_at() + Vector3(0, 0.3, 0) - (_at() - (v.fire as Vector3)).normalized() * 8.0)
 	v.rep = 0
 	e = _whole()
 	var kin: Person = _neighbour(P.global_position + Vector3(0, 0, 2.5))

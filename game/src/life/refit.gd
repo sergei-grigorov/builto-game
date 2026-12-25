@@ -306,7 +306,7 @@ class Job extends RefCounted:
 
 	## Стоим у тех же сходней: место под краном сейчас занято снятой вещью, но причал-то на месте.
 	func _same_gate() -> bool:
-		if _dock.is_empty() or G.flat(v.global_position - (_dock.at as Vector3)).length() > 1.5:  # без груза судно всплывает, но стоит там же
+		if _dock.is_empty() or v.global_position.distance_to(_dock.at) > 1.0:
 			return false
 		# Под самым бортом щель, поэтому щупаем настил там, куда опускает кран.
 		var at: Vector3 = _dock.land.p

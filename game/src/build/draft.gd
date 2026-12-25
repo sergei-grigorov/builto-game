@@ -96,8 +96,6 @@ static func model(name: String, l := 0.0) -> Dictionary:
 		o.aft[-1].len = maxf(0.28, float(o.aft[-1].len))
 	if l >= 16.0:
 		o.aft[0].doors = 4
-		for q: Dictionary in o.aft:
-			q.side = 3 if l < 20.0 else 4  # окна светят в каждую каюту; лишние расчёт просто не поставит
 	o.masts = (c.masts as Array).map(func(q: Array) -> Array: return [float(q[0]), snappedf(float(q[1]) * f, 0.5)])
 	if name == "galleon":
 		# Грот у самого юта, бак короче: между ними открытый шкафут под грузовой люк с людскими по обе стороны.
@@ -1389,24 +1387,21 @@ func _panes() -> void:
 		var row := _belt(Yard._segment(s, (float(q.a) + _edge(q)) * 0.5), low + 0.80)
 		var busy := _busy(low + 0.6, low + 1.7)
 		var got := []
-		busy.append_array(_ways_out(str(int(q.k)), low))
 		for i in s.stations.size() - 1:
 			var a := s.stations[i]
 			var b := s.stations[i + 1]
 			if float(b.x) > _edge(q) + 0.05 or not a.has("p") or not b.has("p") or float(b.x) - float(a.x) < 0.80 or _belt_y(i, row) < low + 0.45 or _belt_y(i, row + 3) > minf(minf(_brim_at(a), _brim_at(b)), float(q.roof) - 0.08) + 0.04:
 				continue
 			got.append(i)
-		# Борта зеркальны: окно ставят там, где ему есть место с обеих сторон.
 		for e: float in [-1.0, 1.0]:
-			got = got.filter(func(i: int) -> bool: return not _hit(busy, e, float(s.stations[i].x), float(s.stations[i + 1].x)) and not s.skins.any(func(p: Build.Piece) -> bool: return p.data.form == "port" and not p.data.has("pane") and float(p.data.side) == e and int(p.data.row) < row + 3 and int(p.data.row) + 2 > row and Yard._segment(s, p.xf.origin.x) == i))
-		lim.side = got.size()
-		for e: float in [-1.0, 1.0]:
+			var list := got.filter(func(i: int) -> bool: return not _hit(busy, e, float(s.stations[i].x), float(s.stations[i + 1].x)) and not s.skins.any(func(p: Build.Piece) -> bool: return p.data.form == "port" and not p.data.has("pane") and float(p.data.side) == e and int(p.data.row) < row + 3 and int(p.data.row) + 2 > row and Yard._segment(s, p.xf.origin.x) == i))
+			lim.side = maxi(int(lim.side), list.size())
 			var here := s.skins.filter(func(p: Build.Piece) -> bool: return p.data.has("pane") and float(p.data.side) == e and p.xf.origin.y - Shaped.KEEL.x * 0.5 > low and p.xf.origin.y - Shaped.KEEL.x * 0.5 < float(q.roof))
 			lim.have = maxi(int(lim.have), here.size())
 			var n := int(set_.get("side", 0))
-			if n < 0 or here.size() == n or here.size() == mini(n, got.size()):
+			if n < 0 or here.size() == mini(n, list.size()):
 				continue
-			var pick := got.slice(0, n)  # от кормы к носу, подряд: шаг ровный
+			var pick := spread(list, n)
 			for p: Build.Piece in here.duplicate():
 				var i := Yard._segment(s, p.xf.origin.x)
 				if pick.has(i):
@@ -1420,27 +1415,6 @@ func _panes() -> void:
 				var hem_ := _within(sew, e, (float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5, _belt_y(i, row + 1.5))
 				_notch(plan(hem_ if hem_ != "" else st, "plank", r, {"plank": 3}, 1))
 		_back(q, set_, lim, st)
-
-
-## Пролёты борта, где у открытого балкона этого этажа дверь или будет дверь: [сторона, x0, x1]. Окна встают дальше к носу.
-func _ways_out(key: String, y: float) -> Array:
-	var g: Dictionary = o.gal.get(key, {})
-	if g.is_empty() or g.kind != "open" or (o.get("off", {}) as Dictionary).has("gallery") or (o.none as Array).has("gallery") or not Yard.transom(s):
-		return []
-	var doors := []
-	var hung := s.other.filter(func(p: Build.Piece) -> bool: return p.data.form == "balcony" and not p.data.get("only", false) and not p.data.get("over", false) and absf(float(p.data.y) - y) < 0.4 and p.xf.origin.x < 0.0)
-	if not hung.is_empty():
-		var c := Balcony.path(s, float(hung[0].data.y))
-		doors = (hung[0].data.get("doors", []) as Array).map(func(d: Dictionary) -> Vector3: return Balcony.at(c, float(d.u)))
-	else:
-		# Дверь выбирает место первой, будто окон ещё нет.
-		var was := s.skins
-		var bare: Array[Build.Piece] = []
-		bare.append_array(was.filter(func(p: Build.Piece) -> bool: return not p.data.has("pane")))
-		s.skins = bare
-		doors = _exits(g, y)
-		s.skins = was
-	return doors.filter(func(p: Vector3) -> bool: return p.x > float(s.stations[0].x) + 0.1).map(func(p: Vector3) -> Array: return [signf(p.z), p.x - 0.5, p.x + 0.5])
 
 
 ## Окна в самой корме: парами по сторонам от старнпоста.
@@ -2212,7 +2186,7 @@ func _hung(y: float, ask: Dictionary, st: String) -> Dictionary:
 	var r := Balcony.whole(s, y, ask)
 	r.erase("swap")
 	var panes := s.skins.filter(func(p: Build.Piece) -> bool: return p.data.has("pane") and p.xf.origin.y - Shaped.KEEL.x * 0.5 > y and p.xf.origin.y - Shaped.KEEL.x * 0.5 < y + 2.2)
-	if panes.is_empty():
+	if panes.is_empty() or r.has("data") and (r.data.doors as Array).size() >= int(ask.n):
 		return r
 	var was := s.skins
 	var bare: Array[Build.Piece] = []
@@ -2221,19 +2195,9 @@ func _hung(y: float, ask: Dictionary, st: String) -> Dictionary:
 	var better := Balcony.whole(s, y, ask)
 	better.erase("swap")
 	s.skins = was
-	if not better.has("data"):
+	if not better.has("data") or r.has("data") and (better.data.doors as Array).size() <= (r.data.doors as Array).size():
 		return r
 	var c := Balcony.path(s, y)
-	if r.has("data"):
-		# Бортовая дверь ближе к корме стоит того, чтобы подвинуть окно, а кормовым окнам двери зря не мешают.
-		var ahead := func(q: Dictionary) -> float:
-			var far := -INF
-			for d: Dictionary in q.data.doors:
-				far = maxf(far, Balcony.at(c, float(d.u)).x)
-			return far
-		var stern := float(s.stations[0].x) + 0.1
-		if (better.data.doors as Array).size() < (r.data.doors as Array).size() or (better.data.doors as Array).size() == (r.data.doors as Array).size() and (float(ahead.call(better)) < stern or float(ahead.call(better)) > float(ahead.call(r)) - 0.4):
-			return r
 	for d: Dictionary in better.data.doors:
 		var at := Balcony.at(c, float(d.u))
 		for p: Build.Piece in panes.duplicate():
