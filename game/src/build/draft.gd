@@ -5,10 +5,10 @@ extends RefCounted
 ## рабочему потоку. Кто и когда это строит, решает Shipyard.
 
 ## Этапы по порядку. Порядок свободный: чего не хватает, скажет why().
-const STAGES: Array[String] = ["slip", "keel", "ribs", "scaf", "beams", "skin", "inner", "ballast", "hold", "deck", "hatch", "fore", "aft", "bulk", "cabin", "gallery", "tower", "rail", "ports", "guns", "masts", "sprit", "yards", "shrouds", "stays", "sails", "ropes", "nest", "helm", "anchor", "figure", "carve", "lamps", "pump", "davit", "galley", "paint", "launch"]
+const STAGES: Array[String] = ["slip", "keel", "ribs", "scaf", "beams", "skin", "inner", "ballast", "hold", "deck", "hatch", "fore", "aft", "bulk", "cabin", "gallery", "tower", "rail", "ports", "guns", "masts", "sprit", "yards", "shrouds", "stays", "sails", "ropes", "nest", "helm", "oars", "anchor", "figure", "carve", "lamps", "pump", "davit", "galley", "paint", "launch"]
 static var NAME: Dictionary = Lang.deep({
 	"slip": "Стапель", "keel": "Киль", "ribs": "Шпангоуты", "scaf": "Строительные леса", "beams": "Балки", "skin": "Обшивка", "inner": "Обшивка изнутри", "ballast": "Балласт", "hold": "Пол в трюме", "deck": "Палубы", "hatch": "Люки и трапы", "fore": "Бак", "aft": "Ют и шканцы", "bulk": "Переборки", "cabin": "Каюты", "gallery": "Галереи и балконы", "tower": "Круглая башня", "rail": "Планширь и перила", "ports": "Пушечные порты", "guns": "Пушки",
-	"masts": "Мачты", "sprit": "Бушприт", "yards": "Реи", "shrouds": "Ванты", "stays": "Штаги", "sails": "Паруса", "ropes": "Фалы и брасы", "nest": "Воронье гнездо", "helm": "Штурвал и руль", "anchor": "Якоря", "figure": "Носовая фигура", "carve": "Резьба и флаги", "lamps": "Фонари", "pump": "Помпа", "davit": "Шлюпка с подъёмником", "galley": "Камбуз", "paint": "Покраска", "launch": "Спуск на воду",
+	"masts": "Мачты", "sprit": "Бушприт", "yards": "Реи", "shrouds": "Ванты", "stays": "Штаги", "sails": "Паруса", "ropes": "Фалы и брасы", "nest": "Воронье гнездо", "helm": "Штурвал и руль", "oars": "Банки и вёсла", "anchor": "Якоря", "figure": "Носовая фигура", "carve": "Резьба и флаги", "lamps": "Фонари", "pump": "Помпа", "davit": "Шлюпка с подъёмником", "galley": "Камбуз", "paint": "Покраска", "launch": "Спуск на воду",
 })
 const BOARDS: Array[String] = ["plank", "plank_dark"]  # чем шьют
 static var CLAD: Dictionary = Lang.deep({"low": "Подводная часть", "side": "Борт", "fore": "Бак", "aft": "Ют и транец", "inner": "Изнутри", "deck": "Палубы"})
@@ -136,6 +136,14 @@ static func model(name: String, l := 0.0) -> Dictionary:
 		o.none.append("stays")  # одна мачта без бушприта: тянуть штаг не к чему
 	if o.sprit <= 0.0:
 		o.sprit = snappedf(l * 0.3, 0.1)
+	o.oars = []
+	if c.has("oars"):
+		o.oars = (c.oars as Array).map(func(x: float) -> float: return snappedf(x * f, 0.05))
+	elif c.has("rows"):
+		for i in int(c.rows):
+			o.oars.append(snappedf(minf(0.95, l * 0.17) - i * 0.95, 0.05))
+	if o.oars.is_empty():
+		o.none.append("oars")
 	o.none.append_array(["inner", "scaf"])  # это только отдельным приказом
 	return o
 
@@ -367,7 +375,7 @@ static func why(st: String, s: Yard.Ship, o: Dictionary) -> String:
 		"fore", "aft", "carve", "rail", "gallery", "anchor", "davit":
 			if not skins:
 				return Lang.t("сначала обшивка борта")
-		"hatch", "bulk", "helm", "galley", "pump", "lamps", "guns", "masts":
+		"hatch", "bulk", "helm", "oars", "galley", "pump", "lamps", "guns", "masts":
 			if s.decks.is_empty():
 				return Lang.t("сначала палуба")
 	match st:
@@ -550,6 +558,8 @@ func stage_of(p: Build.Piece) -> String:
 			return "nest"
 		"rudder":
 			return "helm"
+		"thwart", "lock", "oars":
+			return "oars"
 		"figure":
 			return "figure"
 		"galley":
@@ -2561,6 +2571,17 @@ func _gear() -> void:
 	if r.has("data"):
 		r.data.rid = Rig.fresh()
 		plan("helm", "rudder", r, cost("rudder"))
+	if not "oars" in o.none and not s.skins.is_empty():
+		if L > 10.5:
+			s.keel.data.oared = true
+		for x: float in o.get("oars", []):
+			if s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "oars" and absf(float(p.data.at) - x) < 0.5):
+				continue
+			if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "thwart" and absf(float(p.data.x) - x) < 0.5):
+				plan("oars", "plank", Rowing.plan_thwart(s, Vector3(x, 0, 0)), {"plank": 2})
+			if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "lock" and absf(float(p.data.at) - x) < 0.5):
+				plan("oars", "log", Rowing.plan_lock(s, Vector3(x - 0.32, 0, 0)), {"log": 1}, 1)
+			plan("oars", "oars", Rowing.plan_oars(s, Vector3(x - 0.32, 0, 0)), {"oars": 1}, 2)
 	if not boat and not o.get("steered", false):
 		(out.helm as Array).append({"op": "steer", "st": "helm", "item": "line", "xf": world * Transform3D(Basis.IDENTITY, Vector3(-L * 0.5, 1.2, 0)), "need": {"rope": 4}, "ph": 1, "x": -L * 0.5, "y": 1.2, "z": 0.0})
 	if not s.skins.is_empty():
@@ -2802,9 +2823,12 @@ func _span(p: Build.Piece) -> int:
 	return Yard._segment(s, (float(p.data.at[0]) + float(p.data.at[1])) * 0.5) * 2 + (1 if int(p.data.side) > 0 else 0) if int(p.data.side) != 0 else 9999
 
 
-## Верхний пояс борта в каждом пролёте и ряд, по которому идёт цветной пояс: [верх, ряд].
-func belts() -> Array:
+## Красят то, что стоит, и то, что ещё встанет. Одно ведро краски - Paint.DROP частей.
+func _paint() -> void:
+	if not on(o, "paint"):
+		return
 	var crown := {}
+	var line := 0
 	var low := {}
 	for p in s.skins:
 		if p.data.form == "skin" and int(p.data.row) < 1000:
@@ -2812,16 +2836,7 @@ func belts() -> Array:
 			crown[k] = maxi(int(crown.get(k, 0)), int(p.data.row))
 			if int(p.data.side) != 0 and absf(p.xf.origin.x) < s.len() * 0.12:
 				low[k] = maxi(int(low.get(k, 0)), int(p.data.row))
-	return [crown, int(low.values().min()) if not low.is_empty() else s.rows()]
-
-
-## Красят то, что стоит, и то, что ещё встанет. Одно ведро краски - Paint.DROP частей.
-func _paint() -> void:
-	if not on(o, "paint"):
-		return
-	var b := belts()
-	var crown: Dictionary = b[0]
-	var line: int = b[1]
+	line = int(low.values().min()) if not low.is_empty() else s.rows()
 	for p: Build.Piece in s.skins + s.decks + s.other + s.masts + [s.keel]:
 		var want := coat(p, crown, line)
 		if want.is_empty():

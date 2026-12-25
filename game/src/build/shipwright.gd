@@ -7,15 +7,15 @@ class_name Shipwright
 ## decks - настилы снизу вверх. floor - нижний из них пол трюма (пайолы): под ним до киля лежит балласт. h - высота борта, если
 ## она не от k: k тогда только ширина.
 const PLANS: Dictionary = {
-	"longboat": {"l": 9.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.6], "masts": [[0.10, 7.0, 1]]},
+	"longboat": {"l": 9.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.6], "masts": [[0.10, 7.0, 1]], "oars": [2.55, 0.0, -0.95, -1.9]},
 	"fluyt": {"l": 22.0, "k": 8.0, "h": 4.15, "floor": true, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.92, true], [9.0, 0.0, false]], "decks": [0.55, 3.30, 5.70], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.4, 1]], "cabin": true},
 	"indiaman": {"name": "indiaman", "floor": true, "zones": [[-0.20, 8.02, true], [0.17, 6.70, false], [0.355, 8.02, true], [9.0, 6.55, false]], "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [0.75, 3.10, 5.45, 7.80], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
 	"boat": {"l": 4.4, "k": 0.95, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 2},
 	"sailboat": {"l": 5.4, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [[0.225, 4.0, 1]], "rows": 1, "bench": 3},
 	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 3},
-	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.28, "stern": 0.28, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
+	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.28, "stern": 0.28, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2, "oars": [-0.2, -1.4]},
 	"brig": {"l": 17.0, "k": 6.2, "h": 3.65, "floor": true, "bow": 0.28, "stern": 0.56, "decks": [0.42, 2.80], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.8, 2], [-0.16, 13.8, 2]], "cabin": true},
-	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
+	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]], "oars": [0.05, -0.95]},
 	"ketch": {"l": 13.0, "k": 5.0, "h": 3.50, "floor": true, "bow": 0.28, "stern": 0.56, "decks": [0.34, 2.68], "masts": [[0.16, 12.6, 2], [-0.24, 10.0, 1]], "cabin": true, "sprit": 4.4},
 	"galleon": {"name": "galleon", "h": 6.40, "floor": true, "zones": [[-0.36, 10.22, true], [-0.15, 7.87, true], [0.12, 0.0, false], [0.33, 7.87, true], [9.0, 6.30, false]], "beak": 0.33, "l": 24.0, "k": 11.5, "bow": 2.45, "stern": 3.4, "decks": [0.60, 2.95, 5.30, 7.65, 10.0], "round": 1, "gallery": [3, 3], "guns": 2, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.235, 18.0, 2], [0.02, 21.5, 2], [-0.30, 16.5, 2]], "cabin": true},
 }
@@ -227,6 +227,9 @@ static func parts(name: String, stage := 3) -> Array:
 		_oared(out, s, int(c.rows), int(c.get("bench", int(c.rows) + 1)))
 		_small(out, s)
 		return out
+	if c.has("oars"):
+		for p in Wherry.oars(s, c.oars):
+			out.append(p)
 	if L > 8.0:
 		for side: float in [1.0, -1.0] if L > 13.0 else [1.0]:
 			var at := Machine.edge(out, s, L * 0.30, side)

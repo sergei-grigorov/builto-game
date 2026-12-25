@@ -767,7 +767,7 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 		"hang":
 			_hang(s, size, data)
 		"rudder":
-			_rudder(s, size, data.get("tiller", false))
+			_rudder(s, size, data.get("tiller", false), float(data.get("arm", 0.95)))
 		"ballast":
 			_ballast(s, data)
 		"bag":
@@ -1247,14 +1247,14 @@ static func _hang(s: Soup, size: Vector3, data: Dictionary) -> void:
 
 
 ## Перо руля на петлях. Поворачивается за штурвалом отдельным узлом, см. Vehicle.
-static func _rudder(s: Soup, size: Vector3, tiller := false) -> void:
+static func _rudder(s: Soup, size: Vector3, tiller := false, arm := 0.95) -> void:
 	var h := size.y
 	if tiller:
 		# Шлюпочный руль: одно перо на двух петлях и румпель внутрь лодки.
 		_beam(s, PackedVector3Array([Vector3(-size.x * 0.45, -h * 0.5, 0), Vector3(-size.x * 0.34, h * 0.05, 0), Vector3(-0.09, h * 0.46, 0)]), [Vector3(size.x * 0.45, 0, 0), Vector3(size.x * 0.36, 0, 0), Vector3(0.075, 0, 0)], [Vector3(0, 0, 0.026), Vector3(0, 0, 0.026), Vector3(0, 0, 0.03)], BOARD, 18.0)
 		for y: float in [-h * 0.28, h * 0.18]:
 			_beam(s, PackedVector3Array([Vector3(0.10, y, 0), Vector3(-size.x * 0.6, y, 0)]), [Vector3(0, 0, 0.034), Vector3(0, 0, 0.034)], [Vector3(0, 0.022, 0), Vector3(0, 0.022, 0)], Color(0.62, 0.50, 0.28), 0.0)
-		_beam(s, PackedVector3Array([Vector3(-0.12, h * 0.50, 0), Vector3(0.42, h * 0.56, 0), Vector3(0.95, h * 0.60, 0)]), [Vector3(0, 0, 0.036), Vector3(0, 0, 0.03), Vector3(0, 0, 0.022)], [Vector3(0, 0.036, 0), Vector3(0, 0.03, 0), Vector3(0, 0.022, 0)], DARK, 12.0)
+		_beam(s, PackedVector3Array([Vector3(-0.12, h * 0.50, 0), Vector3(arm * 0.44, h * 0.56, 0), Vector3(arm, h * 0.60, 0)]), [Vector3(0, 0, 0.036), Vector3(0, 0, 0.03), Vector3(0, 0, 0.022)], [Vector3(0, 0.036, 0), Vector3(0, 0.03, 0), Vector3(0, 0.022, 0)], DARK, 12.0)
 		return
 	# Перо цельное и толстое: книзу шире, кверху сходится к баллеру.
 	tube(s, PackedVector3Array([Vector3(-size.x * 0.50, -h * 0.5, 0), Vector3(-size.x * 0.48, -h * 0.1, 0), Vector3(-size.x * 0.36, h * 0.22, 0), Vector3(-size.x * 0.22, h * 0.46, 0)]), [Vector3(size.x * 0.50, 0, 0), Vector3(size.x * 0.48, 0, 0), Vector3(size.x * 0.36, 0, 0), Vector3(size.x * 0.22, 0, 0)], [Vector3(0, 0, 0.10), Vector3(0, 0, 0.10), Vector3(0, 0, 0.09), Vector3(0, 0, 0.08)], BOARD, 18.0, 8, 0.6, 0.6)
@@ -1780,6 +1780,10 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out = Hatch.shapes(p.size, p.data)
 		"net", "hang", "flag", "cap", "oars", "lock", "chart", "steps":
 			pass  # по ним лезут, а не упираются
+		"thwart" when p.data.has("leg"):
+			for e: float in [-1.0, 1.0]:
+				var z := Vector2(float(p.data.get("aisle", Rowing.AISLE)), float(p.data.half))
+				out.append(_hull_of(Vector3(0, -float(p.data.leg) * 0.5, z.x * e), Vector3(0, -float(p.data.leg) * 0.5, z.y * e), Vector3(0.12, 0, 0), Vector3(0, float(p.data.leg) * 0.5, 0)))
 		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley", "thwart":
 			var b := BoxShape3D.new()
 			b.size = p.size
@@ -1788,7 +1792,7 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 				c.points = PackedVector3Array([Vector3(0.05, -p.size.y * 0.5, 0.05), Vector3(0.05, p.size.y * 0.5, 0.05), Vector3(-p.size.x, -p.size.y * 0.4, 0.05), Vector3(-p.size.x, p.size.y * 0.3, 0.05), Vector3(0.05, -p.size.y * 0.5, -0.05), Vector3(0.05, p.size.y * 0.5, -0.05), Vector3(-p.size.x, -p.size.y * 0.4, -0.05), Vector3(-p.size.x, p.size.y * 0.3, -0.05)])
 				out.append(c)
 				if p.data.get("tiller", false):
-					out.append(_hull_of(Vector3(-0.05, p.size.y * 0.51, 0), Vector3(0.90, p.size.y * 0.595, 0), Vector3(0, 0.045, 0), Vector3(0, 0, 0.045)))  # румпель: за него берутся
+					out.append(_hull_of(Vector3(-0.05, p.size.y * 0.51, 0), Vector3(float(p.data.get("arm", 0.95)) - 0.05, p.size.y * 0.595, 0), Vector3(0, 0.045, 0), Vector3(0, 0, 0.045)))  # румпель: за него берутся
 			else:
 				out.append(b)
 		"skin", "deck", "inner", "trim", "port":

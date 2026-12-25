@@ -24,14 +24,19 @@ static func make(p: Build.Piece) -> Rowing:
 	return o
 
 
+## Длина весла и на сколько оно торчит за борт. У шлюпки уключина почти у воды, у шлюпа и тендера - в метре над ней: весло длиннее.
+static func _long(d: Dictionary) -> float:
+	var l := clampf(float(d.half) * 2.6, 1.7, 3.4)
+	return maxf(l, float(d.half) * 0.72 + clampf((float(d.drop) + 0.10) / 0.42, 1.6, 3.4)) if d.has("drop") else l
+
+
 static var _oar := {}  # вёсла одной длины - одна сетка
 
 
-static func _blade(half: float, e: float) -> ArrayMesh:
-	var key := Vector2(snappedf(half, 0.01), e)
+static func _blade(half: float, e: float, l: float) -> ArrayMesh:
+	var key := Vector3(snappedf(half, 0.01), e, snappedf(l, 0.01))
 	if not _oar.has(key):
 		var s := Shaped.Soup.new()
-		var l := clampf(half * 2.6, 1.7, 3.4)
 		# Весло: рукоять, веретено и лопасть. Начало - в уключине.
 		var a := Vector3(0, 0, -half * 0.72 * e)
 		var b := Vector3(0, 0, (l - half * 0.72) * e)
@@ -46,7 +51,7 @@ static func _blade(half: float, e: float) -> ArrayMesh:
 func _build(half: float) -> void:
 	for e: float in [-1.0, 1.0]:
 		var n := MeshInstance3D.new()
-		n.mesh = _blade(half, e)
+		n.mesh = _blade(half, e, _long(piece.data))
 		n.visibility_range_end = 70.0
 		n.material_override = G.mat("solid")
 		Shade.cast(n, true)
@@ -77,6 +82,16 @@ func _pose(k: float) -> void:
 		# Лопасть уходит назад под водой и возвращается над ней.
 		var sweep := cos(f) * 0.62 * k
 		var dip := (0.16 + 0.20 * sin(f)) * k
+		if piece.data.has("lay"):
+			# Большая лодка: лопасть достаёт до воды с высокого борта, а убранное весло лежит вдоль него на банках.
+			var out := _long(piece.data) - float(piece.data.half) * 0.72
+			var low := asin(clampf((float(piece.data.drop) + 0.06) / out, 0.0, 0.8))
+			var a: Array = piece.data.lay
+			dip = lerpf(float(a[4]) , low - 0.07 + 0.12 * sin(f), k)
+			var q := smoothstep(0.0, 1.0, k)
+			n.position = Vector3(a[0], a[1], float(a[2]) * e).lerp(Vector3(0, 0.06, float(piece.data.half) * e), q)
+			n.basis = Basis(Vector3.UP, (cos(f) * 0.50 * k + float(a[3]) * (1.0 - q)) * e) * Basis(Vector3.RIGHT, dip * e)
+			continue
 		var rest := (1.0 - k) * (PI * 0.5 + 0.20)
 		n.position.z = (float(piece.data.half) - 0.24 * (1.0 - k)) * e
 		n.basis = Basis(Vector3.UP, (sweep + rest) * e) * Basis(Vector3.RIGHT, dip * e)
@@ -86,10 +101,10 @@ func _pose(k: float) -> void:
 
 
 static func small(s: Yard.Ship) -> bool:
-	return s.len() < 9.6 and Yard.boat(s.keel.data, s.len())
+	return s.len() < 10.6 or s.keel.data.get("oared", false)  # гребное судно подлиннее - галера
 
 
-## Ширина между бортами и высота планширя в этом месте.
+## Ширина между бортами и высота планширя в этом месте. Над палубой банка на высоте лавки, в шлюпке - чуть ниже планширя.
 static func spot(s: Yard.Ship, x: float) -> Dictionary:
 	var i := Yard._segment(s, x)
 	var a := s.stations[i]
@@ -99,7 +114,20 @@ static func spot(s: Yard.Ship, x: float) -> Dictionary:
 	var t := clampf((x - float(a.x)) / maxf(0.01, float(b.x) - float(a.x)), 0.0, 1.0)
 	var top := minf(Yard._brim(s, i, 0, t), Yard._brim(s, i, 1, t))
 	var w := func(y: float) -> float: return lerpf(Shaped.breadth(a, y), Shaped.breadth(b, y), t)
-	return {"top": top, "seat": top - 0.20, "gun": w.call(top), "in": float(w.call(top - 0.20)) - 0.05}
+	var seat := top - 0.20
+	var floor_ := 0.0
+	if not Yard.boat(s.keel.data, s.len()):
+		for p in s.decks:
+			if x > float(p.data.at[0]) - 0.1 and x < float(p.data.at[1]) + 0.1:
+				floor_ = maxf(floor_, float(p.data.y))
+		if floor_ <= 0.0:
+			return {}
+		seat = minf(seat, floor_ + SEAT)
+	return {"top": top, "seat": seat, "gun": w.call(top), "in": float(w.call(seat)) - 0.05, "floor": floor_}
+
+
+const SEAT := 0.44  # банка над палубой
+const AISLE := 0.34  # половина прохода между бортовыми банками
 
 
 static func of(s: Yard.Ship, form: String) -> Array:
@@ -108,7 +136,7 @@ static func of(s: Yard.Ship, form: String) -> Array:
 
 static func plan_thwart(s: Yard.Ship, q: Vector3) -> Dictionary:
 	if not small(s):
-		return Yard._no(s, Lang.t("Банки ставят на шлюпку. Обводы «шлюпка» выбирают на киле"))
+		return Yard._no(s, Lang.t("Банки ставят на малое судно, до десяти метров"))
 	var x := snappedf(q.x, 0.05)
 	for p: Build.Piece in of(s, "thwart"):
 		if absf(float(p.data.x) - x) < GAP:
@@ -121,8 +149,12 @@ static func plan_thwart(s: Yard.Ship, q: Vector3) -> Dictionary:
 		return Yard._no(s, Lang.t("Здесь банке не поместиться"))
 	var o := spot(s, x)
 	if o.is_empty():
-		return Yard._no(s, Lang.t("Банка опирается на шпангоуты: поставь их по обе стороны"))
-	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + float(o.seat), 0)), "size": Vector3(0.24, 0.045, float(o["in"]) * 2.0), "data": {"form": "thwart", "keel": s.rid, "x": x, "half": snappedf(o["in"], 0.01)}, "cost": 1, "why": Lang.t("Банка: сиденье поперёк шлюпки, держит борта")}
+		return Yard._no(s, Lang.t("Банка опирается на шпангоуты: поставь их по обе стороны") if Yard.boat(s.keel.data, s.len()) else Lang.t("Сначала палуба: банка стоит на ней"))
+	var data := {"form": "thwart", "keel": s.rid, "x": x, "half": snappedf(o["in"], 0.01)}
+	if float(o.floor) > 0.0:
+		data.leg = snappedf(float(o.seat) - float(o.floor), 0.01)  # по палубе ходят: банки у бортов, посередине проход
+		data.aisle = AISLE if float(o["in"]) < 1.32 else 0.56
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(x, Shaped.KEEL.x * 0.5 + float(o.seat), 0)), "size": Vector3(0.24, 0.045, float(o["in"]) * 2.0), "data": data, "cost": 1, "why": Lang.t("Банка: сиденье поперёк шлюпки, держит борта")}
 
 
 ## Ближняя банка, у которой этой детали ещё нет.
@@ -138,7 +170,7 @@ static func _bench(s: Yard.Ship, x: float, form: String) -> Build.Piece:
 
 static func plan_lock(s: Yard.Ship, q: Vector3) -> Dictionary:
 	if not small(s):
-		return Yard._no(s, Lang.t("Уключины ставят на шлюпку"))
+		return Yard._no(s, Lang.t("Уключины ставят на малое судно, до десяти метров"))
 	var b := _bench(s, q.x, "lock")
 	if b == null:
 		return Yard._no(s, Lang.t("Сначала банка для гребца") if of(s, "thwart").is_empty() else Lang.t("У каждой банки уключины уже есть"))
@@ -159,7 +191,49 @@ static func plan_oars(s: Yard.Ship, q: Vector3) -> Dictionary:
 			best = p
 	if best == null:
 		return Yard._no(s, Lang.t("Вёсла вставляют в уключины") if of(s, "lock").is_empty() else Lang.t("Все уключины заняты"))
-	return {"xf": best.xf if s.host == null else s.host.global_transform * best.xf, "size": Vector3(0.3, 0.12, float(best.data.half) * 2.0), "data": {"form": "oars", "keel": s.rid, "at": best.data.at, "half": best.data.half}, "cost": 1, "why": Lang.t("Пара вёсел")}
+	return {"xf": best.xf if s.host == null else s.host.global_transform * best.xf, "size": Vector3(0.3, 0.12, float(best.data.half) * 2.0), "data": _pair(s, best), "cost": 1, "why": Lang.t("Пара вёсел")}
+
+
+## Пара вёсел к этим уключинам. На судне с палубой ещё и откуда черпать и где лежать, пока не гребут: вдоль борта на банках, лопастью к середине.
+static func _pair(s: Yard.Ship, lock: Build.Piece) -> Dictionary:
+	var d := {"form": "oars", "keel": s.rid, "at": lock.data.at, "half": lock.data.half}
+	var x := float(lock.data.at) - 0.32
+	var o := spot(s, x)
+	if o.is_empty() or float(o.floor) <= 0.0:
+		return d
+	d.drop = snappedf(float(o.top) + Shaped.KEEL.x * 0.5 - afloat(s), 0.01)
+	var l := _long(d)
+	var back := float(d.half) * 0.72  # рукоять от уключины
+	var mates := of(s, "oars").size()
+	var way := -1.0 if x > 0.0 else 1.0
+	# Рукоять и лопасть - обе внутри борта: прикладываем весло к обводу и сдвигаем к середине, пока не ляжет.
+	var a := clampf(x - way * back, -s.len() * 0.5 + 0.35, s.len() * 0.5 - 0.9)
+	var b := a + way * l
+	if absf(b) > s.len() * 0.5 - 0.7:
+		b = signf(b) * (s.len() * 0.5 - 0.7)
+		a = b - way * l
+	var y := float(o.seat) + 0.07 + 0.05 * mates
+	var wide := func(u: float) -> float:
+		var q := spot(s, u)
+		return maxf(0.2, minf(float(q["in"]), float(q.gun)) - 0.13 - 0.02 * mates) if not q.is_empty() else 0.2
+	var za: float = wide.call(a)
+	var zb: float = wide.call(b)
+	for k in 5:
+		# Борт выпуклый: середина весла не должна его пробить, концы уже внутри.
+		var u := lerpf(a, b, (k + 1) / 6.0)
+		var over := lerpf(za, zb, (k + 1) / 6.0) - (wide.call(u) as float)
+		if over > 0.0:
+			za -= over
+			zb -= over
+	var yaw := atan2(b - a, zb - za)
+	var c := lerpf(a, b, back / l)
+	d.lay = [snappedf(c - x, 0.01), snappedf(y - float(o.top), 0.01), snappedf(lerpf(za, zb, back / l), 0.01), snappedf(yaw, 0.001), 0.0]
+	return d
+
+
+## Ватерлиния судна без груза, от середины киля: камней в трюм кладут столько, что оно сидит на одной и той же доле борта.
+static func afloat(s: Yard.Ship) -> float:
+	return Shaped.KEEL.x * 0.5 + float(s.keel.data.get("h", 1.2)) * 0.27
 
 
 # --- вид
@@ -168,6 +242,16 @@ static func plan_oars(s: Yard.Ship, q: Vector3) -> Dictionary:
 static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 	var half := float(data.half)
 	match str(data.form):
+		"thwart" when data.has("leg"):
+			# Бортовая банка на стойках: между левой и правой ходят.
+			var low := -float(data.leg)
+			var in_ := float(data.get("aisle", AISLE))
+			for e: float in [-1.0, 1.0]:
+				for x: float in [-0.066, 0.066]:
+					Props.bar(s, Vector3(x, 0, in_ * e), Vector3(x, 0, half * e), 0.062, 0.024, Shaped.SAPWOOD * (0.96 + x), 12.0)
+				Props.bar(s, Vector3(0, low, (in_ + 0.09) * e), Vector3(0, -0.02, (in_ + 0.09) * e), 0.05, 0.035, Shaped.DARK, 18.0)
+				Props.bar(s, Vector3(0, -0.05, (in_ + 0.09) * e), Vector3(0, -0.05, (half - 0.02) * e), 0.03, 0.028, Shaped.DARK, 12.0)
+				Props.bar(s, Vector3(0, 0.02, (half - 0.02) * e), Vector3(0, 0.17, (half + 0.05) * e), 0.03, 0.03, Shaped.DARK, 12.0)
 		"thwart":
 			for e: float in [-0.062, 0.062]:
 				Props.bar(s, Vector3(e, 0, -half), Vector3(e, 0, half), 0.058, 0.022, Shaped.SAPWOOD * (0.96 + e), 12.0)
@@ -208,7 +292,7 @@ static func seats(parts: Array, turn: Transform3D) -> Array:
 		if p.data.get("form", "") != "thwart":
 			continue
 		var row := parts.any(func(o: Build.Piece) -> bool: return o.data.get("form", "") == "oars" and absf(float(o.data.at) - float(p.data.x)) < 0.1)
-		for e: float in [-0.45, 0.45]:
+		for e: float in [-0.62, 0.62] if p.data.has("leg") else [-0.45, 0.45]:
 			var at := turn * (p.xf * Vector3(0, 0.02, float(p.data.half) * e))
 			if row:
 				out.append([at, true])
@@ -221,6 +305,14 @@ static func seats(parts: Array, turn: Transform3D) -> Array:
 			var x := (0.5 - (i / 2 + 0.7) / (ceilf(n / 2.0) + 0.6)) * len * 0.8
 			out.append([turn * (keel.xf * Vector3(x, 0.42, 0.28 if i % 2 else -0.28)), i < 4])
 	return out + rest
+
+
+## Место гребца у этой пары вёсел, в осях судна. side - какой борт.
+static func seat_at(parts: Array, r: Rowing, side: float) -> Vector3:
+	for p: Build.Piece in parts:
+		if p.data.get("form", "") == "thwart" and absf(float(p.data.x) - float(r.piece.data.at)) < 0.1:
+			return p.xf * Vector3(0, 0, float(p.data.half) * (0.62 if p.data.has("leg") else 0.45) * side) - Vector3(0, 0.10, 0)
+	return Vector3.INF
 
 
 ## Лодка целиком: корпус одним куском и вёсла отдельно. Для базовой шлюпки и лодок, что стоят на палубе.

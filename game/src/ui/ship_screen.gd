@@ -417,6 +417,7 @@ static var ABOUT: Dictionary = Lang.deep({
 	"ropes": "Фалы поднимают паруса, брасы разворачивают реи.",
 	"nest": "Площадка на мачте для вперёдсмотрящего.",
 	"helm": "Штурвал, руль и привод к нему.",
+	"oars": "Скамьи гребцов, уключины и пара длинных вёсел на каждую. Парус не тянет - гребут сами и с командой.",
 	"anchor": "На балке у борта, ближе к носу.",
 	"figure": "Режут на козлах из цельного бревна и ставят на форштевень.",
 	"carve": "Вельсы вдоль борта, резной венец над кормой, вымпелы и флаг.",
@@ -1157,10 +1158,62 @@ func _gap(list: Array) -> float:
 
 
 func _colors() -> void:
-	var c := Coats.new()
-	c.paint = y.o.paint
-	c.part = _part
-	c.changed.connect(func(n: Dictionary) -> void:
-		_part = c.part
-		y.set_opt("paint", n))
-	_box.add_child(c)
+	var c: Dictionary = y.o.paint
+	_row(Lang.t("Расцветка"), Draft.DRESS.keys().map(func(k: String) -> Array: return [Draft.DRESS[k][0], func() -> void:
+		y.set_opt("paint", (Draft.DRESS[k][1] as Dictionary).duplicate())
+		_show(), c.hash() == (Draft.DRESS[k][1] as Dictionary).hash()]), 5)
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 6)
+	_box.add_child(Kit.label(Lang.t("Или по частям: выбери часть, потом цвет"), 16, PALE, true))
+	for k: String in Draft.COATS:
+		var b := _swatch(str(c[k]), Draft.COATS[k], func() -> void:
+			_part = k
+			_show(), k == _part)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		g.add_child(b)
+	_box.add_child(g)
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 8)
+	f.add_theme_constant_override("v_separation", 6)
+	var all := [["", Lang.t("дерево")]]
+	for q: Array in Paint.GROUPS:
+		all.append_array(q[2])
+	for q: Array in all:
+		var b := _swatch(q[0], q[1], func() -> void:
+			var n := c.duplicate()
+			n[_part] = q[0]
+			y.set_opt("paint", n)
+			_show(), str(c[_part]) == q[0])
+		b.custom_minimum_size.x = 204
+		f.add_child(b)
+	_box.add_child(f)
+
+
+## Кнопка с пятном краски слева.
+func _swatch(c: String, name: String, fn: Callable, on: bool) -> Button:
+	var b := Kit.button("", fn, on)
+	b.custom_minimum_size = Vector2(120, 48)
+	b.mouse_filter = MOUSE_FILTER_PASS
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	h.offset_left = 11
+	h.offset_right = -10
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var spot := Panel.new()
+	spot.add_theme_stylebox_override("panel", Kit.box(Color(c) if c != "" else Color("b98a55"), 7, 0, 2, Kit.BROWN))
+	spot.custom_minimum_size = Vector2(28, 28)
+	spot.size_flags_vertical = SIZE_SHRINK_CENTER
+	spot.mouse_filter = MOUSE_FILTER_IGNORE
+	h.add_child(spot)
+	var l := Kit.label(name, 16, Kit.BROWN)
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.mouse_filter = MOUSE_FILTER_IGNORE
+	h.add_child(l)
+	return b
