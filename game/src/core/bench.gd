@@ -61,13 +61,22 @@ func _ready() -> void:
 		[Lang.t("без травы"), func() -> Callable: return _hide(G.flora._grass.values())],
 		[Lang.t("без ближних деревьев"), func() -> Callable: return _hide(_plants())],
 		[Lang.t("без дальнего леса"), func() -> Callable: return _hide(G.flora._far.values())],
+		[Lang.t("без бугров земли"), func() -> Callable: return _hide(_lumps())],
+		[Lang.t("без построек"), func() -> Callable: return _hide([G.build, G.fires])],
+		[Lang.t("без людей и зверей"), func() -> Callable: return _hide([G.folk, G.fauna, G.loose])],
 		[Lang.t("без ближней земли"), func() -> Callable: return _hide(_chunks())],
 		[Lang.t("без дальней земли"), func() -> Callable: return _hide(G.terrain._tiles.values())],
 		[Lang.t("без воды"), func() -> Callable: return _hide(_water())],
 		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
-		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(["turf", "bare", "edge", "rock", "terrain", "terrain_far:mid", "terrain_far:far"])],
-		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "solid", "solid:skin", "person"])],
-		[Lang.t("совсем пусто"), func() -> Callable: return _hide(G.flora._grass.values() + _plants() + G.flora._far.values() + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.hud.pad])],
+		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"])],
+		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "built", "solid", "solid:skin", "person"])],
+		[Lang.t("совсем пусто"), func() -> Callable: return _hide(_all())],
+		[Lang.t("пусто, чёткость 50%"), func() -> Callable:
+			var back := _hide(_all())
+			var size := _scale(0.5)
+			return func() -> void:
+				back.call()
+				size.call()],
 		[Lang.t("без расчётов игры"), func() -> Callable:
 			var list: Array = [G.folk, G.fauna, G.build, G.flora, G.terrain, G.water, G.fires, G.player, G.loose, G.hud, G.snd]
 			for n: Node in list:
@@ -106,6 +115,19 @@ func _flat(names: Array) -> Callable:
 	return func() -> void:
 		for n: String in was:
 			G.mat(n).shader = was[n]
+
+
+func _all() -> Array:
+	return G.flora._grass.values() + _plants() + G.flora._far.values() + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.loose, G.fires, G.hud.pad]
+
+
+## Мелкая сетка земли у ног, см. Bumps.
+func _lumps() -> Array:
+	var out: Array = []
+	for m: Variant in _chunks():
+		if m != null:
+			out.append_array((m as Node).get_children())
+	return out
 
 
 func _plants() -> Array:

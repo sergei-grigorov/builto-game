@@ -767,7 +767,7 @@ func _finish(j: Dictionary) -> void:
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
 			n = MultiMeshInstance3D.new()
-			n.material_override = G.mat("multi:built" if not shade else "multi:plain")
+			n.material_override = G.built_mat(m) if not shade else G.mat("multi:plain")
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = j.painted and not shade
