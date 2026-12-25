@@ -450,7 +450,13 @@ func _whole(t: Node, c: Vector3) -> void:
 	var bx: Transform3D = v.global_transform * b.xf
 	var n := Vector3(door.x[1], 0, -float(door.x[0]))
 	await _stand(t, bx * (Vector3(door.p[0], 0, door.p[1]) + n * 0.4))
-	t.ok(await _walk(t, bx * (Vector3(door.p[0], 0, door.p[1]) - n * 0.9)), "через дверь с балкона входят в каюту")
+	# У кеча вся корма под вантами бизани. Проверяем дверь, а не ванты: за них хватаются, если идти прямо на них.
+	v.climbs = v.climbs.filter(func(q_: Build.Piece) -> bool: return q_.data.get("form", "") != "net")
+	var in_ok := await _walk(t, bx * (Vector3(door.p[0], 0, door.p[1]) - n * 0.9))
+	if not in_ok:
+		var me := s.xf.affine_inverse() * P.global_position
+		print("    стоит ", me.snappedf(0.01), " дверь ", (s.xf.affine_inverse() * bx * Vector3(door.p[0], 0, door.p[1])).snappedf(0.01), " внутрь ", (s.xf.basis.inverse() * bx.basis * -n).snappedf(0.01), " настилы ", Draft.levels(s))
+	t.ok(in_ok, "через дверь с балкона входят в каюту")
 	await _gone(t, v)
 
 

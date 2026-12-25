@@ -354,11 +354,14 @@ func _scan() -> void:
 	if not lit and Lamps.at_rig(self, from, dir, REACH):
 		Lamps.in_hand(self, h)
 		return
-	if _o_rig(from, dir, id):
+	var def := Items.get_def(id)
+	# С доской в руках у самой мачты строят, а не дёргают фал: снасть под взглядом уступает, если детали нашлось место.
+	var built := def.has("part") and not hit.is_empty() and not id in ["rope", "pulley", "sailcloth", "stick", "stone"] and _knot.is_empty()
+	var before := [list.duplicate(), label]
+	if not built and _o_rig(from, dir, id):
 		if lit:
 			Lamps.at_rig(self, from, dir, REACH)
 		return
-	var def := Items.get_def(id)
 	var kind := hand_kind()
 	var on := hit.get("collider") as Vehicle
 	var slope := Camp.look(id, from, dir, REACH, on if on else p.deck if is_instance_valid(p.deck) else null)
@@ -453,9 +456,22 @@ func _scan() -> void:
 			_o_ground(at, hit.normal)
 	# С плота и вплавь на дне не строят: под взглядом вода. И в огонь деталь не ставят, её туда подбрасывают.
 	var afar: bool = wet != Vector3.INF and not (hit.get("collider") is Vehicle) and (p.deck != null or p.in_water and id in ["stick", "stone"])
-	if (def.has("part") or def.has("fire") or def.has("onfire")) and not hit.is_empty() and not (target is LooseItem or target is Creature or target is Person or target is Fire and not def.has("onfire")) and not afar:
+	var put: bool = (def.has("part") or def.has("fire") or def.has("onfire")) and not hit.is_empty() and not (target is LooseItem or target is Creature or target is Person or target is Fire and not def.has("onfire")) and not afar
+	if put:
 		_o_place(h, def)
-	elif target is LooseItem and def.has("part") and can_lay(def) and Lay.long_(G.loose.size_of(h)) and Lay.long_((target as LooseItem).size()):
+	if built and not (put and _ghost.visible and _plan_bad == ""):
+		# Места детали тут нет: тогда главная - снасть перед глазами.
+		var place := [list.duplicate(), label, _ghost.visible]
+		list.assign(before[0])
+		label = before[1]
+		if _o_rig(from, dir, id):
+			_ghost.visible = false
+			_plan = {}
+			return
+		list.assign(place[0])
+		label = place[1]
+		_ghost.visible = place[2]
+	if not put and target is LooseItem and def.has("part") and can_lay(def) and Lay.long_(G.loose.size_of(h)) and Lay.long_((target as LooseItem).size()):
 		# С бревном в руках смотришь на лежащее бревно: значит, складываешь штабель.
 		_o_lay(h, def, false)
 	if id in ["snare", "snare_big"] and not hit.is_empty() and hit.collider.collision_layer & G.LAYER_TERRAIN:
@@ -2501,6 +2517,9 @@ func _o_roll(v: Vehicle, g: Build.Piece) -> void:
 		return
 	var out := Battery.is_out(g)
 	list.append(act(Lang.t("Откатить пушку") if out else Lang.t("Накатить пушку"), "cannon", "take", 0.8, func() -> void:
+		var slot := v.battery.slot_of(g)
+		if not slot.is_empty():
+			v.battery.leave(slot)  # взялся сам: прежний приказ этой пушке больше не в счёт
 		if out:
 			g.data.hold = true  # откатил сам - команда без приказа не тронет
 		else:

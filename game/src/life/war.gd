@@ -3,7 +3,11 @@ extends RefCounted
 ## Отношения деревень. Делят лес и камень, ссорятся в гостях, завидуют богатым. Дошло до вражды - идут набегом с тем оружием,
 ## какое уже умеют делать. Победитель берёт соседей под себя. Рядом с игроком всё это видно и ему можно вмешаться.
 
-const RAID := 0.45  # суток между набегами
+const RAID := 3.2  # суток между набегами одной вражды
+const REST := 3.0  # столько суток после набега зализывают раны: ни сами не идут, ни на них
+const FEW := 5  # меньше взрослых: не воюют, откупаются
+const DOWN := 18.0  # тяжело ранен: садится и дальше не бьётся
+const FATAL := 0.15  # так часто тяжёлая рана смертельна
 
 var rel: Dictionary = {}  # "a|b" -> отношения от -100 до 100
 var wars: Array = []  # {a, b, next, since}
@@ -43,7 +47,7 @@ func tick(dt: float) -> void:
 			when[key(near[i], near[j])] = G.sky.time
 	for w: Dictionary in wars.duplicate():
 		if G.sky.time > float(w.next) and raid.is_empty():
-			w.next = G.sky.time + RAID * G.rng.randf_range(0.8, 1.6)
+			w.next = G.sky.time + RAID * G.rng.randf_range(0.8, 1.25)
 			var a: Dictionary = G.folk.villages[w.a]
 			var b: Dictionary = G.folk.villages[w.b]
 			# Нападает тот, у кого людей больше и оружие лучше.
@@ -53,6 +57,15 @@ func tick(dt: float) -> void:
 				b = t
 			if G.folk.elder.heads(a):
 				continue  # в поход ведёт только приказ старосты: см. Ties.march
+			if int(a.pop) < FEW:
+				# Идти некому, а сосед сам не нападает: худой мир лучше.
+				peace(a, b, -10)
+				if a.seen or b.seen:
+					G.say(Lang.t("%s и %s помирились: воевать некому") % [a.name, b.name], "ok")
+				continue
+			if not rested(a) or not rested(b):
+				w.next = G.sky.time + G.rng.randf_range(0.4, 0.9)
+				continue
 			strike(a, b)
 
 
@@ -89,7 +102,7 @@ func _past(a: Dictionary, b: Dictionary) -> void:
 			shift(a, b, G.rng.randi_range(-14, 10 if a.style == b.style else 14))
 			if value(a, b) < -55 and int(a.pop) > 3 and int(b.pop) > 3:
 				declare(a, b, Lang.t("делят лес") if a.style in ["wood", "tent"] else Lang.t("делят камень и глину"))
-		elif G.rng.randf() < 0.28:
+		elif G.rng.randf() < 0.5 / RAID:
 			var up := might(a) * G.rng.randf_range(0.7, 1.3) > might(b)
 			var from := a if up else b
 			var to := b if up else a
@@ -115,16 +128,16 @@ func _past(a: Dictionary, b: Dictionary) -> void:
 
 ## Игрок вошёл в деревню, а у неё вражда с соседями: набег может быть в самом разгаре или вот-вот начнётся.
 func meet(v: Dictionary) -> void:
-	if not raid.is_empty() or int(v.pop) < 4:
+	if not raid.is_empty() or int(v.pop) < FEW or not rested(v):
 		return
 	for w: Dictionary in wars:
 		if w.a != v.id and w.b != v.id:
 			continue
 		var foe: Dictionary = G.folk.villages.get(w.b if w.a == v.id else w.a, {})
-		if foe.is_empty():
+		if foe.is_empty() or int(foe.pop) < FEW or not rested(foe):
 			continue
 		if G.rng.randf() < 0.5:
-			w.next = G.sky.time + RAID * G.rng.randf_range(0.8, 1.6)
+			w.next = G.sky.time + RAID * G.rng.randf_range(0.8, 1.25)
 			strike(foe, v)
 		else:
 			w.next = minf(float(w.next), G.sky.time + G.rng.randf_range(0.015, 0.08))
@@ -167,18 +180,60 @@ static func might(v: Dictionary) -> float:
 	return float(v.pop) * (1.0 + 0.35 * Folk.tier(v)) * (1.15 if (v.done as Array).has("tower") else 1.0)
 
 
+## Отошла ли деревня от прошлого набега, своего или чужого.
+static func rested(v: Dictionary) -> bool:
+	return G.sky.time - float(v.get("raided", -99.0)) > REST
+
+
+## Горстке людей не до боя: отдают дань, и вражда кончена.
+func _yield(a: Dictionary, b: Dictionary) -> void:
+	var gift := mini(int(b.coins) / 3, 30)
+	b.coins = int(b.coins) - gift
+	a.coins = int(a.coins) + gift
+	b.raided = snappedf(G.sky.time, 0.01)
+	b.lord = a.id  # данник, а не враг
+	peace(a, b, -5)
+	G.folk.elder.ties.fought.call_deferred(a, b, true)
+	if a.seen or b.seen:
+		G.say(Lang.t("%s отдаёт дань деревне %s, набега не будет") % [b.name, a.name], "ok")
+
+
+## Сколько здоровья отнимет удар в набеге. Бьются не до последнего: тяжелораненый садится и выживает, а погибает за набег
+## не больше одного на шестерых. Удары игрока сюда не попадают: это его дело.
+func soften(q: Person, dmg: float) -> float:
+	var w := q.brain as Warrior
+	if w and w.down:
+		return 0.0
+	if q.hp - dmg > DOWN:
+		return dmg
+	var v := q.village
+	var dead: Dictionary = raid.get("dead", {})
+	var n := int(dead.get(v.get("id", ""), 0))
+	if w and not raid.is_empty() and int(v.pop) > FEW and n < (int(v.pop) + n) / 6 and G.rng.randf() < FATAL:
+		dead[v.id] = n + 1
+		return maxf(dmg, q.hp)
+	if w:
+		w.down = true
+	return maxf(0.0, q.hp - maxf(4.0, DOWN * 0.6))
+
+
 ## Набег. Игрок рядом с обороняющимися - бьются по-настоящему, иначе решают числа.
 func strike(a: Dictionary, b: Dictionary) -> void:
+	if int(b.pop) < FEW:
+		_yield(a, b)
+		return
+	a.raided = snappedf(G.sky.time, 0.01)
+	b.raided = a.raided
 	if not G.folk._live.has(b.id):
 		var win := might(a) * G.rng.randf_range(0.6, 1.4) > might(b)
-		_end(a, b, win, 1 + G.rng.randi() % 2, 1 + G.rng.randi() % 3)
+		_end(a, b, win, G.rng.randi() % 2, G.rng.randi() % 2)
 		if win or G.rng.randf() < 0.4:
 			b.scar = Ages.now()
 		return
 	var dir := ((a.p as Vector3) - (b.p as Vector3)) * Vector3(1, 0, 1)
 	dir = dir.normalized()
 	var men: Array[Person] = []
-	var n := clampi(int(a.pop) / 2 + 1, 3, 7)
+	var n := clampi(int(a.pop) / 2, 2, 7)
 	var who := Kin.pick(a, n)  # идут настоящие жители: кто не вернётся, того в деревне больше нет
 	n = who.size()
 	var from := _muster(b.p, dir)
@@ -207,7 +262,7 @@ func strike(a: Dictionary, b: Dictionary) -> void:
 			w.setup(b, foes.size())
 			q.brain = w
 			foes.append(q)
-	raid = {"a": a, "b": b, "men": men, "foes": foes, "t": 0.0, "hold": 0.0, "n": men.size(), "m": foes.size()}
+	raid = {"a": a, "b": b, "men": men, "foes": foes, "t": 0.0, "hold": 0.0, "n": men.size(), "m": foes.size(), "dead": {}}
 	G.say(Lang.t("%s: набег! Идут из деревни %s") % [b.name, a.name], "bad")
 	G.snd.ui("ui_no")
 
@@ -232,7 +287,7 @@ static func _muster(c: Vector3, dir: Vector3) -> Vector3:
 
 
 func _alive(list: Array) -> Array:
-	return list.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not q.dead and q.brain is Warrior)
+	return list.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not q.dead and q.brain is Warrior and not (q.brain as Warrior).down)
 
 
 func _raid(dt: float) -> void:
@@ -242,8 +297,10 @@ func _raid(dt: float) -> void:
 	var a: Dictionary = raid.a
 	var b: Dictionary = raid.b
 	var over := ""
-	if men.size() <= int(raid.n) / 3:
-		over = "lose"
+	if int(raid.n) - men.size() >= ceili(int(raid.n) / 3.0):
+		over = "lose"  # выбыла треть: дальше не лезут
+	elif not foes.is_empty() and int(raid.m) - foes.size() >= ceili(int(raid.m) / 3.0):
+		over = "win"
 	elif foes.is_empty():
 		# Поле за ними: стоят у огня, пока деревня не сдастся.
 		var in_place := men.filter(func(q: Person) -> bool: return G.flat(q.global_position).distance_to(G.flat(b.fire)) < 8.0).size()
@@ -254,17 +311,21 @@ func _raid(dt: float) -> void:
 		over = "win" if men.size() * might(a) / maxf(1.0, a.pop) > foes.size() * might(b) / maxf(1.0, b.pop) else "lose"
 	if over == "":
 		return
-	for q: Person in men:
-		(q.brain as Warrior).retreat = true
-	for q: Person in foes:
-		q.brain = null
+	for q: Variant in raid.men:
+		if is_instance_valid(q) and (q as Person).brain is Warrior:
+			((q as Person).brain as Warrior).retreat = true
+	for q: Variant in raid.foes:
+		if is_instance_valid(q) and (q as Person).brain is Warrior:
+			(q as Person).brain = null
+			(q as Person).state = "idle"
+			(q as Person)._t = 0.0
 	raid = {}
 	_end(a, b, over == "win", 0, 0)  # погибших уже вычли: см. Person.hurt
 
 
 func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> void:
-	Kin.lose(a, lost_a)
-	Kin.lose(b, lost_b)
+	Kin.lose(a, mini(lost_a, int(a.pop) / 6), FEW, "march")
+	Kin.lose(b, mini(lost_b, int(b.pop) / 6), FEW, "raid")
 	var known: bool = (a.seen or b.seen) and not quiet
 	if not quiet:
 		G.folk.elder.ties.fought.call_deferred(a, b, win)
@@ -283,11 +344,11 @@ func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> 
 		peace(a, b, 5)
 		if known:
 			G.say(Lang.t("%s захватила %s") % [a.name, b.name], "bad")
-		if G.rng.randf() < 0.3:
+		if int(b.pop) > 8 and G.rng.randf() < 0.2:
 			G.folk.exodus.raze(b, false, true)
 	else:
 		b.tired = G.sky.time
-		if G.rng.randf() < 0.45 or int(a.pop) < 4:
+		if G.rng.randf() < 0.45 or int(a.pop) < FEW:
 			peace(a, b, -20)
 			if known:
 				G.say(Lang.t("%s отбилась. %s просит мира") % [b.name, a.name], "ok")
@@ -325,6 +386,7 @@ class Warrior extends Brain:
 	var foe: Dictionary
 	var attack := false
 	var retreat := false
+	var down := false  # тяжело ранен
 	var mad := false  # игрок ударил - теперь и он враг
 	var bow := false
 	var gun := false
@@ -360,7 +422,7 @@ class Warrior extends Brain:
 		_near = null
 		var bd := 70.0
 		for o in G.folk.people:
-			if o.dead or o.village != foe or not o.brain is Warrior or (o.brain as Warrior).retreat:
+			if o.dead or o.village != foe or not o.brain is Warrior or (o.brain as Warrior).retreat or (o.brain as Warrior).down:
 				continue
 			var d := o.global_position.distance_to(q.global_position)
 			if d < bd:
@@ -378,8 +440,12 @@ class Warrior extends Brain:
 			var away := ((own.p as Vector3) - q.global_position) * Vector3(1, 0, 1)
 			if G.flat(q.global_position).distance_to(G.flat(foe.p)) > 70.0:
 				done = true
-			return [away.normalized(), 3.6]
-		if _look < 0.0 or not is_instance_valid(_near) or _near.dead:
+			return [away.normalized(), 2.2 if down else 3.6]  # раненый ковыляет
+		if down:
+			q.state = "sit"
+			tool = ""
+			return [Vector3.ZERO, 0.0]
+		if _look < 0.0 or not is_instance_valid(_near) or _near.dead or _near.brain is Warrior and (_near.brain as Warrior).down:
 			_seek(q)
 		var goal: Node3D = _near
 		if mad and G.player.global_position.distance_to(q.global_position) < 16.0:

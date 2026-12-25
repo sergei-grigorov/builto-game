@@ -575,7 +575,7 @@ func _target(q: Person, far: float) -> Node3D:
 	for o in G.folk.people:
 		if not is_instance_valid(o):
 			continue
-		if o.brain is War.Warrior and (o.brain as War.Warrior).attack and not o.dead and not (o.brain as War.Warrior).retreat:
+		if o.brain is War.Warrior and (o.brain as War.Warrior).attack and not o.dead and not (o.brain as War.Warrior).retreat and not (o.brain as War.Warrior).down:
 			var d := o.global_position.distance_to(q.global_position)
 			if d < bd:
 				bd = d
@@ -889,6 +889,7 @@ func _home_life(q: Person, dt: float) -> bool:
 				(w.put as Callable).call()
 				G.snd.at("place_wood2", q.global_position, -4.0)
 				s.setup = {}
+				_setup = 0.0  # раз спустился с инструментом, берётся и за следующее, а не ходит за каждым гамаком заново
 		return true
 	# Вернуться на свой пост.
 	if _goal.is_empty():

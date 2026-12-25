@@ -162,6 +162,22 @@ static func racks(v: Vehicle) -> Array:
 							out.append({"at": Vector3(at.x, y, at.y), "row": r, "side": side, "col": x})
 					x -= W
 		z += L
+	if out.size() < 4 and not beds.is_empty():
+		# Команда заняла все борта: груз ставят вплотную к лежанкам со стороны прохода, проход чуть уже.
+		z = float(keys[0]) * 0.25 + 0.75
+		while z < last:
+			for side: float in [-1.0, 1.0]:
+				var x := INF
+				for b: Vector2 in beds:
+					if b.x * side > 0.0 and absf(b.y - z) < 1.0 + L * 0.5:
+						x = minf(x, absf(b.x) - 0.36 - W * 0.5)
+				if x == INF or x - W * 0.5 < 0.42 or (deck.walls as Array).any(func(g: float) -> bool: return absf(z - g) < L * 0.5 + DOOR) or Berth.private(v, Vector3(0, y, z)):
+					continue
+				var at := Vector2(x * side, z)
+				if shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(at) > float(s[1]) + 0.36) and out.all(func(q: Dictionary) -> bool: return absf(q.at.x - at.x) > W or absf(q.at.z - z) > L - 0.05):
+					for r in rows:
+						out.append({"at": Vector3(at.x, y, z), "row": r, "side": side, "col": x})
+			z += L
 	if out.is_empty() and all.size() == 1:
 		# Малое судно без трюма: коробки ставят посередине палубы, в один ярус.
 		z = float(keys[0]) * 0.25 + 1.0

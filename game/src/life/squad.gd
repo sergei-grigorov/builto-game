@@ -1031,14 +1031,16 @@ func _fetch(q: Person, what: String) -> Array:
 	var at := b.global_position
 	_taken[i] = true
 	var got := [0.0]
+	var box := {"b": b}  # вещь мог подобрать игрок: замыкание держит её через словарь
 	var most := 3.0 if what == "log" else 40.0
 	return [{"go": at, "r": 1.7, "do": "lift", "t": 1.0, "face": at, "carry": "", "undo": func() -> void: _taken.erase(i), "fn": func() -> void:
 			_taken.erase(i)
-			if not is_instance_valid(b) or b.is_queued_for_deletion():
+			if not is_instance_valid(box.b) or (box.b as Node).is_queued_for_deletion():
 				q._steps.clear()  # подобрал игрок
 				return
-			for o in G.loose.same_near(b, 2.6) + _mix(b, what):
-				if float(got[0]) < most and ours(o) and not o.is_queued_for_deletion() and (o == b or not _taken.has(o.get_instance_id())):
+			var it := box.b as LooseItem
+			for o in G.loose.same_near(it, 2.6) + _mix(it, what):
+				if float(got[0]) < most and ours(o) and not o.is_queued_for_deletion() and (o == it or not _taken.has(o.get_instance_id())):
 					got[0] = float(got[0]) + maxf(0.34, Gifts.pieces(o.st))
 					o.queue_free()
 			G.loose.stir(at, 2.6)},

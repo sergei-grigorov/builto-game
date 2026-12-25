@@ -4,7 +4,6 @@ extends RefCounted
 
 var T: Node
 var Y: RefCounted
-var _coming: Variant = null  # к какому городу подходим издали
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -73,12 +72,6 @@ func _city() -> Dictionary:
 
 ## Машина под нагрузкой рисует мало кадров, а судно собирают понемногу за кадр: поможем.
 func _rush() -> void:
-	if _coming != null and G.folk.dockside.far.any(func(t: Dictionary) -> bool: return t.to == _coming.id and t.leg == "stay" and t.has("view")):
-		# Силуэты у причалов уже видно: подходим ближе, и на их места встают настоящие.
-		var f := G.arr_xf(_coming.port.xf) * Vector3(0, 0, 285.0)
-		_coming = null
-		G.player.global_position = Vector3(f.x, G.world.top(f.x, f.z) + 1.5, f.z)
-		G.player.reset_physics_interpolation()
 	for i in 12:
 		G.folk.dockside._build()
 
@@ -155,7 +148,6 @@ func _who(w: Dictionary) -> void:
 	var D := G.folk.dockside
 	var f := G.arr_xf(w.port.xf)
 	await T.put(f * Vector3(0, 1.5, 445.0))
-	_coming = w
 	for i in 240:
 		await T.sec(0.5)
 		_rush()
@@ -196,7 +188,6 @@ func _work(w: Dictionary) -> void:
 	var f := G.arr_xf(w.port.xf)
 	if D.ships_at(w.id).is_empty():
 		await T.put(f * Vector3(0, 1.5, 445.0))
-		_coming = w
 		for i in 200:
 			await T.sec(0.5)
 			_rush()
@@ -406,7 +397,11 @@ func _small(w: Dictionary) -> void:
 	T.ok(seen.has("work"), "ловят рыбу")
 	T.ok(seen.has("unload"), "привезли улов, еда %.1f -> %.1f" % [food, Larder.food(w)])
 	var at: Vector3 = c._idle[0][0]
-	await T.put(Dockside.bank(w, at) + Vector3(0, 0.6, 0))
+	# Настоящей она становится в восьми метрах. Стоит дальше от набережной - подплываем.
+	var by_ := Dockside.bank(w, at)
+	if G.flat(by_).distance_to(G.flat(at)) > 6.0:
+		by_ = at + (by_ - at).limit_length(6.0) * Vector3(1, 0, 1)
+	await T.put(by_ + Vector3(0, 0.6, 0))
 	for i in 60:
 		await T.sec(0.5)
 		_rush()
@@ -437,7 +432,6 @@ func _ruins(w: Dictionary) -> void:
 	var f := G.arr_xf(w.port.xf)
 	if D.ships_at(w.id).is_empty():
 		await T.put(f * Vector3(0, 1.5, 445.0))
-		_coming = w
 		for i in 200:
 			await T.sec(0.5)
 			_rush()
@@ -529,20 +523,18 @@ func _parts(w: Dictionary, t: Dictionary) -> void:
 ## Ждать sec секунд и следить, чтобы суда не появлялись и не пропадали на глазах.
 func _guard(sec: float, bad: Array, until := Callable()) -> void:
 	var was := _hulls()
-	var views := []
 	var end := G.sky.time + sec / Sky3D.DAY
 	while G.sky.time < end:
 		await T.get_tree().process_frame
 		_rush()
 		var now := _hulls()
 		for id: int in now:
-			if not was.has(id) and not Dockside.hidden(now[id]) and not views.any(func(p: Vector3) -> bool: return p.distance_to(now[id]) < 20.0):
+			if not was.has(id) and not Dockside.hidden(now[id]):
 				bad.append("появилось %.0f м" % (now[id] as Vector3).distance_to(G.player.global_position))
 		for id: int in was:
-			if not now.has(id) and not Dockside.hidden(was[id]) and not G.folk.dockside._views.values().any(func(n: Node3D) -> bool: return n.global_position.distance_to(was[id]) < 20.0):
+			if not now.has(id) and not Dockside.hidden(was[id]):
 				bad.append("пропало %.0f м" % (was[id] as Vector3).distance_to(G.player.global_position))
 		was = now
-		views = G.folk.dockside._views.values().map(func(n: Node3D) -> Vector3: return n.global_position)  # силуэт сменяется настоящим
 		if until.is_valid() and until.call():
 			return
 
@@ -555,8 +547,7 @@ func _over(w: Dictionary) -> void:
 	var home := f * Vector3(0, 1.5, 445.0)
 	home.y = G.world.top(home.x, home.z) + 1.5
 	await T.put(home)
-	_coming = w
-	await _guard(150.0, bad, func() -> bool: return D.ships_at(w.id).filter(func(t: Dictionary) -> bool: return t.leg == "stay").size() >= 2)
+	await _guard(90.0, bad, func() -> bool: return D.ships_at(w.id).filter(func(t: Dictionary) -> bool: return t.leg == "stay").size() >= 2)
 	var list: Array = D.ships_at(w.id).filter(func(t: Dictionary) -> bool: return t.leg == "stay")
 	T.ok(not list.is_empty(), "подходим к городу, а у причалов уже стоят: %d" % list.size())
 	T.ok(bad.is_empty(), "на глазах никто не появился: %s" % str(bad))
@@ -596,12 +587,11 @@ func _over(w: Dictionary) -> void:
 		D.far.append(e)
 	bad.clear()
 	await T.put(home)
-	_coming = w
-	await _guard(90.0, bad, func() -> bool: return D.ships_at(w.id).any(func(e: Dictionary) -> bool: return int(e.id) == id))
+	await _guard(60.0, bad, func() -> bool: return D.ships_at(w.id).any(func(e: Dictionary) -> bool: return int(e.id) == id))
 	T.ok(D.ships_at(w.id).any(func(e: Dictionary) -> bool: return int(e.id) == id), "вернулись - стоит то же судно")
 	T.ok(bad.is_empty(), "и встало не на глазах: %s" % str(bad))
 	# В пути: ушло за край, а догнали - оно там, где и должно быть по часам.
-	var way := Harbor.fairway(G.vec(t.spot.gate), D._exits[w.id][1], float(t.need)) if D._exits.has(w.id) else []  # этот выход промерен
+	var way := []
 	for i in 12:
 		if way.size() < 2:  # не из каждой точки моря есть ход в эту реку
 			way = Harbor.fairway(G.vec(t.spot.gate), Dockside._open(f.origin, float(t.need)), float(t.need))

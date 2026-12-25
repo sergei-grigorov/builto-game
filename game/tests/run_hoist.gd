@@ -1,10 +1,12 @@
 extends RefCounted
 ## Пушки на судно и с судна: строп, рея с блоком, грузовой люк, канаты с палубы. Буквы: i - на среднюю палубу через люк и запись
 ## посередине, o - снять, t - на открытую палубу, n - отказы: нет реи, узкий люк, мало рук, некуда положить, g - любой груз,
+## h - большой люк готовых судов и прорубленный игроком в прежнем судне пропускает пушку до трюма, b - привезли пушку на бриг без портов: команда опускает её в трюм,
 ## r - привезли к борту: чужие стропят на причале, на борту только свои, лишняя пушка в трюм, оттуда к новому люку.
 
 var v: Vehicle
 var quay: StaticBody3D
+var plan := "galleon"
 const HATCH := 1.7  # где вдоль судна прорезан люк
 
 
@@ -16,6 +18,12 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = 3.42
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "niotgr"
+	if only.contains("h"):
+		await _shafts(t)
+	if only == "h":
+		return
+	if only.contains("b"):
+		plan = "brig"
 	await _harbor(t)
 	for k in only:
 		match k:
@@ -25,6 +33,7 @@ func run(t: Node, seed_v: int) -> void:
 			"t": await _open(t)
 			"g": await _any(t)
 			"r": await _receive(t)
+			"b": await _brig(t)
 
 
 ## Судно у причала: в палубах над пушечной прорезан люк, на рее блок, на борту шестеро своих, пушки лежат на причале.
@@ -34,8 +43,9 @@ func _harbor(t: Node) -> void:
 	P.set_physics_process(false)
 	P.global_position = s + Vector3(0, 9, 24)
 	await t.sec(4.0)
-	v = Shipwright.spawn("galleon", Transform3D(Basis.IDENTITY, s + Vector3(0, -1.6, 0)))
+	v = Shipwright.spawn(plan, Transform3D(Basis.IDENTITY, s + Vector3(0, -1.6, 0)))
 	v.moored = true
+	P.global_position = s + Vector3(0, 9, v._len * 0.5 + 8.0)  # блок и гак у игрока: он рядом с судном
 	await t.sec(5.0)
 	quay = StaticBody3D.new()
 	quay.collision_layer = G.LAYER_BUILD
@@ -375,9 +385,9 @@ func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
 		await t.get_tree().physics_frame
 		r.legs[l.now().n] = true
 		for q: Variant in aliens:
-			if is_instance_valid(q) and Lading.aboard(v, (q as Person).global_position) and (q as Person).global_position.y > G.water.level(v.global_position) - 0.6:  # упал с причала и плывёт у борта - не на палубе
+			if is_instance_valid(q) and (v.global_transform.affine_inverse() * (q as Person).global_position).y > float(Berth.levels(v)[0].y) - 0.3 and Lading.aboard(v, (q as Person).global_position) and G.ray((q as Person).global_position + Vector3(0, 0.3, 0), (q as Person).global_position - Vector3(0, 0.5, 0), G.LAYER_VEHICLE).get("collider") == v:  # стоит на палубе, а не плывёт у борта
 				r.over += 1
-				if r.over in [1, 100]:
+				if r.over == 1:
 					print("      чужой на борту: в осях судна ", v.global_transform.affine_inverse() * (q as Person).global_position, " полуширина ", v._wide * 0.5, " причал ", v.global_transform.affine_inverse() * quay.global_position, " отрезок ", l.now().n, " стропит ", l.aids.any(func(h: Lading.Hand) -> bool: return h.q == q))
 		if l.now().n == "strap" and l.leg == l._shore_end() and l.aids.any(func(h: Lading.Hand) -> bool: return h.there):
 			r.aid += 1
@@ -482,3 +492,90 @@ func _receive(t: Node) -> void:
 
 func _guns_at(d: int, side: float) -> Array:
 	return Lading.Guns.guns(v).filter(func(p: Build.Piece) -> bool: return Lading.Guns.level(v, p.xf.origin.y) == d and p.xf.origin.x * side > 0.0)
+
+
+## Коробка чуть больше пушки проходит от неба до пола трюма, ничего не задев. Сетка снята. Возвращает, на чём застряла.
+func _drop(ship: Vehicle, h: Dictionary) -> String:
+	var gun := Lading.size({"id": "cannon"})
+	for p: Build.Piece in ship.parts.duplicate():
+		if p.data.get("form", "") == "grate" and p.data.get("cargo", false):
+			ship._free_part(p)
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(gun.x + 0.16, gun.y, gun.z + 0.16)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.collision_mask = G.LAYER_VEHICLE
+	var top := float(Berth.levels(ship)[-1].y) + 1.0
+	var y := top
+	while y > float(h.h.y) + gun.y * 0.5 + 0.1:
+		q.transform = ship.global_transform * Transform3D(Basis(Vector3.UP, 0.0 if h.long else PI * 0.5), Vector3(h.h.x, y, h.h.z))
+		for r: Dictionary in ship.get_world_3d().direct_space_state.intersect_shape(q, 4):
+			var b := ship.piece_at(r.shape) if r.collider == ship else null
+			if b == null or not Rig.soft(b):
+				return "%s %s на высоте %.2f" % [b.item if b else "?", b.data.get("form", "") if b else "", y]
+		y -= 0.1
+	return ""
+
+
+## Суда деревень и прежнее судно без большого люка: игрок прорубает его сам.
+func _shafts(t: Node) -> void:
+	var s: Vector3 = (load("res://tests/run_yard.gd").new() as RefCounted)._sea()
+	G.player.set_physics_process(false)
+	G.player.global_position = s + Vector3(0, 9, 24)
+	await t.sec(4.0)
+	var gun := Lading.size({"id": "cannon"})
+	Shipwright.drafts["was_brig"] = (Shipwright.PLANS.brig as Dictionary).duplicate(true)
+	Shipwright.drafts.was_brig.erase("floor")
+	for what: String in ["brig", "galleon", "was_brig"]:
+		var ship := Shipwright.spawn(what, Transform3D(Basis.IDENTITY, s + Vector3(0, -1.6, 0)))
+		ship.moored = true
+		ship.freeze = true
+		await t.sec(1.0)
+		var y0 := Vector3(0, float(Berth.levels(ship)[0].y), 0)
+		if what == "was_brig":
+			var old := Lading.hole(ship, 0, gun, y0)
+			t.ok(old.has("no") or old.up, "прежнее судно открылось со своим узким люком: %s" % old.get("no", "только стоймя"))
+			var k: Build.Piece = ship.bilge.keel_piece
+			Yard.touch()
+			var y := Yard.ship_of(ship.piece_at(ship.shape_owner_get_shape_index(k.owner_id, 0)))
+			var cut := Hatch.hand(y, Vector3(1.0, 2.80 + Shaped.KEEL.x * 0.5, 0.0), true)
+			t.ok(cut.get("bad", "") == "" and cut.has("data"), "игрок прорубает грузовой люк: %s" % cut.get("bad", cut.get("why", "")))
+			if not cut.has("data"):
+				return
+			ship.attach("plank", cut.xf, cut.size, (cut.data as Dictionary).duplicate(true))
+			Yard.placed("plank", cut.data, y.keel)
+			await t.sec(0.6)
+		for d in Berth.levels(ship).size():
+			var f := Lading.hole(ship, d, gun, Vector3(0, float(Berth.levels(ship)[d].y), 0))
+			t.ok(not f.has("no"), "%s: пушке есть дорога на палубу %d %s" % [what, d, f.get("no", "")])
+		var h := Lading.hole(ship, 0, gun, y0)
+		if h.has("h"):
+			t.ok(not h.up and int(h.hi) == -1, "%s: до пола трюма лёжа и прямо с реи: %s" % [what, h])
+			var bad := _drop(ship, h)
+			t.ok(bad == "", "%s: ничего не задевает: %s" % [what, bad])
+		var lad := ship.parts.filter(func(p: Build.Piece) -> bool: return p.item == "ladder")
+		t.ok(what == "was_brig" or lad.size() >= Berth.levels(ship).size() - 2 and Berth.stairs(ship, Berth.level_at(ship, Berth.levels(ship)[1].y), Berth.level_at(ship, y0.y), Vector3.ZERO).size() > 0, "%s: людям в трюм по лестнице, лестниц %d" % [what, lad.size()])
+		ship.lost = true
+		ship.queue_free()
+		await t.sec(1.0)
+
+
+## Бриг без пушечных портов: пушка уходит в трюм через большой люк.
+func _brig(t: Node) -> void:
+	var F := G.folk
+	await _crew(t, 6)
+	var at := quay.global_position + Vector3(0.2, 0.5, HATCH)
+	var men := await _strangers(t, 2, at)
+	var had := Lading.held(v).size()
+	var got := []
+	var no := F.lading.receive(v, {"p": at}, {"id": "cannon", "n": 1}, func(how: String) -> void: got.append(how))
+	t.ok(no == "", "привезли пушку на бриг: %s" % no)
+	await t.till(func() -> bool: return not F.lading.lifts.is_empty(), 15.0)
+	if F.lading.lifts.is_empty():
+		t.ok(false, "команда не взялась: %s" % [F.lading.asks])
+		return
+	var r := await _watch(t, F.lading.lifts[0], men)
+	await t.till(func() -> bool: return not got.is_empty(), 30.0)
+	t.ok(got == ["hold"] and Lading.held(v).size() == had + 1, "опустили в трюм: %s" % [got])
+	t.ok(r.over == 0 and r.jump < 0.2, "чужих на борту %d, рывок %.2f" % [r.over, r.jump])
+	t.ok(got != ["hold"] or Lading.Guns.level(v, (Lading.held(v)[-1] as Build.Piece).xf.origin.y) == 0, "лежит на полу трюма")
