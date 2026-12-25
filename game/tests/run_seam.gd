@@ -73,8 +73,8 @@ func _whole() -> void:
 				var x := (float(it.p.x) * 1.0015 + float(it.p.z) * 1.4108)
 				var e := G.flat(it.p).distance_to(G.flat(p)) * (1.0 - 0.12 * (x - floorf(x)))
 				var edge := Flora._edge()
-				var pic := Scape.has(Flora.picture(n)) and d.t != "pick"
-				var step := Flora.SMALL if not Flora._stepped(n) else 0 if e < Flora.BODY else 1 if e < Flora.FORM else Flora.LOW if pic else Flora.FADE
+				var pic: bool = Scape.has(Flora.picture(n)) and d.t != "pick"
+				var step: int = Flora.SMALL if not Flora._stepped(n) else 0 if e < Flora.BODY else 1 if e < Flora.FORM else Flora.LOW if pic else Flora.FADE
 				if e > edge - 0.2:
 					continue
 				all += 1

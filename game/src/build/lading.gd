@@ -1606,6 +1606,17 @@ class Hand extends RefCounted:
 			var v := _world(to) - a
 			var steep: bool = l.gate.get("steep", false)
 			var pace: float = (0.75 if steep else 1.3) if to.get("climb", false) else 1.75
+			var next := _world(to) if v.length() <= pace * dt else a + v.normalized() * pace * dt
+			if _under(next) and (not _under(a) or _off(next) < _off(a)):
+				# Под висящим грузом не ходят: ждут, пока пронесут, а оказались под ним - отступают.
+				if _under(a) and not to.get("climb", false):
+					var away := (a - l.node.global_position) * Vector3(1, 0, 1)
+					var p := a + (away.normalized() if away.length() > 0.05 else Vector3.RIGHT) * pace * dt
+					at = {"deck": -1, "p": l.v.global_transform.affine_inverse() * p} if at.has("deck") else {"p": p}
+				_task("")
+				q.state = "idle"
+				q.global_position = _world(at)
+				return true
 			if v.length() <= pace * dt:
 				at = {"deck": -1, "p": to.p} if to.has("deck") else {"p": to.p}
 				_way.pop_front()
@@ -1635,6 +1646,12 @@ class Hand extends RefCounted:
 		_task(s.task)
 		q.state = "work" if s.task != "" else "idle"
 		return true
+
+	func _off(p: Vector3) -> float:
+		return G.flat(p).distance_to(G.flat(l.node.global_position))
+
+	func _under(p: Vector3) -> bool:
+		return l.hangs() and is_instance_valid(l.node) and p.y < l.node.global_position.y - l._size().y * 0.5 - 0.2 and _off(p) < 1.2
 
 	func _task(what: String) -> void:
 		if q.brain:

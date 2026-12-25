@@ -1854,7 +1854,9 @@ static func hull_at(p: Vector3, gap := 0.0) -> Vehicle:
 		if s == null or s.lost or s._len < 6.0 or absf(s.global_position.x - p.x) > 32.0 or absf(s.global_position.z - p.z) > 32.0:
 			continue
 		var q := s.global_transform.affine_inverse() * p
-		if absf(q.x) < s._wide * 0.5 + gap and absf(q.z) < s._len * 0.5 + gap:
+		# К носу и корме корпус сходится: у самых углов прямоугольника вода свободна.
+		var k := clampf(absf(q.z) / (s._len * 0.5), 0.0, 1.0)
+		if absf(q.x) < s._wide * 0.5 * (1.0 - k * k * k) + gap and absf(q.z) < s._len * 0.5 + gap:
 			return s
 	return null
 
@@ -2009,7 +2011,7 @@ class Craft:
 					(s as Vehicle).queue_free()
 					_real.erase(i)
 					_show(i, true)
-			elif far < REAL + 20.0 and Dockside.hull_at(at, 0.9) != null:
+			elif far < REAL + 20.0 and Dockside.hull_at(at, 0.35) != null:
 				_out[i] = G.sky.time  # на её место встало судно: лодку увели
 				_show(i, false)
 			elif far < REAL and host._laying.is_empty():
