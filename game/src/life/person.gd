@@ -204,7 +204,7 @@ func _physics_process(dt: float) -> void:
 		if brain:
 			# Земля здесь ещё не построена, но путь известен: идёт по высоте рельефа.
 			var o := brain.drive(self, dt)
-			_yaw = Creature.glide(self, (o[0] as Vector3).normalized(), o[1], _yaw, dt)
+			_yaw = Creature.glide(self, (o[0] as Vector3).normalized(), _wade(o[1], dt), _yaw, dt, DRAFT * scale.y)
 			state = "walk" if float(o[1]) > 0.0 else state
 			if brain.done:
 				_free_will()
@@ -309,10 +309,11 @@ func _physics_process(dt: float) -> void:
 		dir = _bypass(dir, dt)
 		if not _way.is_empty():
 			return
+	sp = _wade(sp, dt)
 	if off:
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
-		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt)
+		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
 		if up:
 			global_position.y = y  # под ногами пол, а не земля под домом
 		_animate(dt, sp, d)
@@ -341,9 +342,8 @@ func _physics_process(dt: float) -> void:
 		_yaw = lerp_angle(_yaw, atan2(-q.x, -q.z), 1.0 - exp(-dt * 7.0))
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp
 	velocity = Vector3(lerpf(velocity.x, f.x, dt * 8.0), velocity.y - 13.0 * dt, lerpf(velocity.z, f.z, dt * 8.0))
-	var l := G.water.level(global_position)
-	if l > -900.0 and global_position.y + 1.2 < l:
-		velocity.y = 1.6
+	if _afloat:
+		velocity.y = clampf((_wet - DRAFT * scale.y) * 5.0, -1.5, 2.2)
 	rotation.y = _yaw
 	var was := global_position
 	move_and_slide()
@@ -386,6 +386,98 @@ func _physics_process(dt: float) -> void:
 		_stuck = maxf(0.0, _stuck - dt)
 	_over(dt, was.distance_to(global_position) / dt, d)
 	_animate(dt, 0.0 if sp <= 0.0 and state == "sit" else was.distance_to(global_position) / dt, d)
+
+
+# --- вода
+
+
+const SWIM := 1.05  # вода глубже этого, в росте жителя, - поплыл; мельче - бредёт
+const DRAFT := 1.10  # насколько погружён пловец, считая от подошв стоящего
+const HIPS := 0.68  # высота таза над подошвами в мерках тела
+
+var _wet := 0.0  # сколько воды над подошвами
+var _afloat := false
+var _swim := 0.0  # 0 - на ногах, 1 - лёг на воду
+var _lean := 0.6
+var _oar := 0.0  # доля гребка
+var _dry := true  # палуба под ногами или сухой подпол: вода вокруг не в счёт
+var _dry_t := 0.0
+
+
+## Вода по пояс замедляет, глубже - плывёт. Возвращает, как быстро идёт на самом деле.
+func _wade(sp: float, dt: float) -> float:
+	var l := G.water.level(global_position)
+	_wet = l - global_position.y if l > -900.0 else 0.0
+	_dry_t -= dt
+	if _wet < 0.45:
+		_dry_t = 0.0
+	elif _dry_t <= 0.0:
+		_dry_t = 0.4
+		_dry = _on_dry()
+	if _wet >= 0.45 and _dry:
+		_wet = 0.0
+	_afloat = _wet > (0.97 if _afloat else SWIM) * scale.y
+	var was := _swim
+	_swim = move_toward(_swim, 1.0 if _afloat else 0.0, dt * 2.4)
+	if was > 0.0 and _swim <= 0.0 and not _lying:
+		_sk.rotation = Vector3.ZERO
+		_sk.position = Vector3(0, _hop, 0)
+		if _load.visible and not _steps.is_empty():
+			_carry(_steps[0].get("carry", ""))
+	return minf(sp * 0.72, 1.75) if _afloat else sp * lerpf(1.0, 0.6, smoothstep(0.35, 0.95, _wet / scale.y))
+
+
+func _on_dry() -> bool:
+	if not G.water.covers(global_position + Vector3(0, 0.4, 0)):
+		return true
+	for n in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v and v.global_position.distance_to(global_position) < v._len + 3.0 and v.keeps_dry(global_position):
+			return true
+	return false
+
+
+## Кроль с поднятой головой: тело ложится на воду, руки гребут по очереди, ноги мелко бьют. Стоит на месте - держится стоя.
+## С ношей толкает её перед собой и работает одними ногами.
+func _crawl(dt: float, sp: float, dist: float) -> void:
+	var w := smoothstep(0.0, 1.0, _swim)
+	var go := smoothstep(0.15, 0.7, sp)
+	_lean = lerpf(_lean, lerpf(0.42, 1.16, go), 1.0 - exp(-dt * 3.5))
+	var l := _lean * w
+	var top := _wet / scale.y
+	var lie := smoothstep(0.42, 1.16, _lean)
+	var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
+	_sk.rotation = Vector3(-l, 0, 0)
+	_sk.position = Vector3(0, lerpf(0.0, top - lerpf(0.52, 0.17, lie) + sin(tm * 1.7) * 0.02 - HIPS * cos(l), w) + _hop, HIPS * sin(l))
+	if _swim < 0.35:
+		return
+	var was := _oar
+	_oar = fmod(_oar + dt * lerpf(2.4, 4.6, go), TAU)
+	var k := 1.0 - exp(-dt * 20.0)
+	var push := _load.visible
+	var roll := sin(_oar) * 0.24 * lie * (0.0 if push else 1.0)
+	_sk.shift("hips", Vector3.ZERO, k)
+	_pose("hips", Vector3(0, roll, 0), k)
+	_pose("chest", Vector3(0.14 * lie, 0, 0), k)
+	_pose("head", Vector3(l * 0.86, -roll, 0), k)
+	for q: String in ["L", "R"]:
+		var o := 1.0 if q == "R" else -1.0
+		var ph := _oar + (PI if q == "R" else 0.0)
+		_pose("leg" + q, Vector3(-0.16 * lie + sin(_oar * 3.0 + (PI if q == "R" else 0.0)) * lerpf(0.34, 0.22, lie), 0, 0.03 * o), k)
+		if push:
+			_pose("arm" + q, Vector3(2.75, 0, 0.10 * o), k)
+		elif lie > 0.35:
+			_pose("arm" + q, Vector3(3.0 - ph - 0.35 * sin(ph), 0, 0.14 * o), k)
+		else:
+			_pose("arm" + q, Vector3(0.75 + 0.30 * sin(_oar), 0, (0.75 + 0.35 * cos(_oar)) * o), k)
+	if push:
+		# Ноша плывёт впереди, пловец держится за её край.
+		var long := (_load.get_aabb().size * _load.scale).x
+		_load.transform.origin = Vector3(0, top - 0.04, -0.95 - minf(long, 3.0) * 0.5 if long > 1.2 else -1.15)
+	if dist < 16.0 and lie > 0.5 and not push and fmod(was + 0.6, PI) > fmod(_oar + 0.6, PI):
+		var h := global_transform * Vector3(0.22 if _oar > PI else -0.22, top + 0.02, -1.25)
+		Fx.burst(h, Color("e4f3f4"), 4, 1.1, 0.03)
+		G.snd.any("splash", 3, h, -20.0)
 
 
 const STEP := 0.47  # ниже этого вещь на земле перешагивают, выше - обходят
@@ -1103,6 +1195,7 @@ func _lie_down() -> void:
 ## Лёг: на спину, лицом вверх, головой к изголовью. Глаза закрыты, шляпа рядом.
 func _flat_out() -> void:
 	_hop = 0.0
+	_swim = 0.0
 	_sk.rotation = Vector3(PI * 0.5, PI, 0)
 	_sk.position = Vector3(0, 0.15, 1.6 - 0.74 / scale.x)  # голова на подушке, какого бы роста ни был
 	_tool.mesh = null
@@ -1279,7 +1372,7 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	_sk.near(dist < 11.0)
 	if dist > 60.0 or Creature.unseen(self):
 		return
-	var w := _want_tool()
+	var w := _want_tool() if _swim < 0.3 else ""
 	if w == "":
 		_tool.mesh = null
 	elif G.mesh(Items.get_def(w).get("m", w)) != _tool.mesh:
@@ -1300,6 +1393,11 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	if dist < 7.0:
 		var to := G.player.global_position - global_position
 		look = clampf(angle_difference(_yaw, atan2(-to.x, -to.z)), -1.1, 1.1)
+	if _swim > 0.0:
+		_crawl(dt, sp, dist)
+		if _swim > 0.35:
+			_bowl(false)
+			return
 	_dine = maxf(0.0, _dine - dt) if state == "sit" else 0.0
 	_bowl(_dine > 0.0 and dist < 30.0)
 	if state == "sit" and sp < 0.2:

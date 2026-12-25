@@ -197,13 +197,16 @@ func voice(db: float, cry := false, pitch := 0.0) -> void:
 		G.snd.at(n, global_position + Vector3(0, 0.6, 0), db, pitch + float(d.get("tone", 0.0)) + 0.28 * (1.0 - grown))
 
 
-## Дальний ход: по прямой, по верху земли, без лучей и тел.
-static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: float) -> float:
+## Дальний ход: по прямой, по верху земли, без лучей и тел. draft - осадка: по воде глубже этого плывёт, а не бредёт по дну.
+static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: float, draft := 1e9) -> float:
 	if sp <= 0.0:
 		return yaw
 	yaw = lerp_angle(yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
 	var p := n.global_position + Vector3(-sin(yaw), 0, -cos(yaw)) * sp * dt
 	p.y = G.world.surface(p.x, p.z, n.global_position.y + 2.0)
+	var l := G.water.level(p)
+	if l > -900.0 and l - p.y > draft:
+		p.y = move_toward(clampf(n.global_position.y, p.y, l), l - draft, 1.2 * dt)
 	n.rotation.y = yaw
 	n.global_position = p
 	n.velocity = Vector3.ZERO
@@ -263,12 +266,20 @@ func _physics_process(dt: float) -> void:
 				sp = 0.0
 			if state != "walk":
 				sp *= limp()
+	sp = _wade(sp, dt)
+	if _afloat and sp <= 0.0 and rider == false:
+		# В воде не отдыхают: к берегу.
+		state = "walk"
+		_t = 5.0
+		_goal = global_position + _ashore(Vector3(-sin(_yaw), 0, -cos(_yaw))) * 14.0
+		dir = _goal - global_position
+		sp = 1.0
 	if off:
 		_turn_t -= dt
 		if sp > 0.0 and _turn_t < 0.0:
 			_turn_t = 0.5
 			_way = _avoid(dir.normalized())
-		_yaw = glide(self, _way, sp, _yaw, dt)
+		_yaw = glide(self, _way, sp, _yaw, dt, draft())
 		_animate(dt, sp)
 	else:
 		_step(dir.normalized(), sp, dt)
@@ -276,6 +287,47 @@ func _physics_process(dt: float) -> void:
 
 var _way := Vector3.FORWARD
 var _way_off := 0.0
+var _afloat := false
+var _sea := 0.0  # 0 - на ногах, 1 - плывёт
+var _wet := 0.0
+var _shore := Vector3.ZERO
+var _shore_t := 0.0
+
+
+## Сколько тела под водой у плывущего: спина и голова над ней.
+func draft() -> float:
+	return (float(G.meta.animals[kind].h) + float(d.rad) * 0.9) * _body.scale.y * 0.84
+
+
+## Вода: по грудь - медленнее, глубже - вплавь. Возвращает, как быстро идёт на самом деле.
+func _wade(sp: float, dt: float) -> float:
+	var l := G.water.level(global_position)
+	_wet = l - global_position.y if l > -900.0 else 0.0
+	if _wet > 0.3 and not _afloat and not G.water.covers(global_position + Vector3(0, 0.25, 0)):
+		_wet = 0.0
+	_afloat = _wet > draft() * (0.90 if _afloat else 1.03)
+	_sea = move_toward(_sea, 1.0 if _afloat else 0.0, dt * 2.5)
+	return clampf(sp * 0.55, minf(sp, 1.2), 2.3) if _afloat else sp * lerpf(1.0, 0.65, smoothstep(0.3, 1.0, _wet / draft()))
+
+
+## Куда плыть: к ближнему берегу, лучше к тому, что по пути.
+func _ashore(dir: Vector3) -> Vector3:
+	_shore_t -= 1.0
+	if _shore_t > 0.0 and _shore != Vector3.ZERO:
+		return _shore
+	_shore_t = 12.0
+	var least := 1e9
+	_shore = dir
+	for i in 12:
+		var q := dir.rotated(Vector3.UP, i * TAU / 12.0)
+		for r: float in [3.0, 6.0, 11.0, 18.0, 28.0, 42.0, 65.0]:
+			var p := global_position + q * r
+			if G.world.water_level(p.x, p.z) - G.world.top(p.x, p.z) < draft() * 0.7:
+				if r * (1.35 - 0.35 * q.dot(dir)) < least:
+					least = r * (1.35 - 0.35 * q.dot(dir))
+					_shore = q
+				break
+	return _shore
 
 
 ## Морда длиннее тела столкновений: упёрлась в стену - зверь пятится, а не просовывает голову насквозь.
@@ -318,20 +370,16 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp
 	var v := Vector3(velocity.x, 0, velocity.z).lerp(f, 1.0 - exp(-dt * 7.0))
-	var l := G.water.level(global_position)
-	var swim := l > -900.0 and global_position.y + height() * 0.8 < l
 	velocity = Vector3(v.x, velocity.y - 13.0 * dt, v.z)
-	if swim:
-		velocity.y = clampf((l - height() * 0.75 - global_position.y) * 3.0, -1.0, 2.0)
-		velocity.x *= 0.97
-		velocity.z *= 0.97
+	if _afloat:
+		velocity.y = clampf((_wet - draft()) * 4.0, -1.2, 2.0)
 	elif d.get("hop", false) and sp > 2.0 and is_on_floor():
 		velocity.y = 2.6
 	rotation.y = _yaw
 	var was := global_position
 	move_and_slide()
-	if is_on_wall() and sp > 0.0 and is_on_floor():
-		velocity.y = 4.4  # перескочить порог
+	if is_on_wall() and sp > 0.0 and (is_on_floor() or _afloat):
+		velocity.y = 4.4  # перескочить порог, выбраться на берег
 	if sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.25:
 		_stuck += dt
 		if _stuck > 1.2:
@@ -345,6 +393,8 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 
 ## Не лезть в воду и с обрыва.
 func _avoid(dir: Vector3) -> Vector3:
+	if _afloat:
+		return _ashore(dir)
 	for a: float in [0.0, 0.7, -0.7, 1.4, -1.4, 2.4]:
 		var q := dir.rotated(Vector3.UP, a)
 		var p := global_position + q * 1.8
@@ -381,16 +431,19 @@ func _animate(dt: float, sp: float) -> void:
 	var tm := Time.get_ticks_msec() * 0.001 + float(get_instance_id() % 97)
 	var move := clampf(sp / maxf(0.25, float(d.w) * 0.6), 0.0, 1.0)
 	var fast := clampf((sp - float(d.w) * 1.5) / maxf(0.6, float(d.r) * 0.55), 0.0, 1.0)
+	if _sea > 0.5:
+		move = 1.0
+		fast = 0.0
 	var hop: bool = d.get("hop", false)
 	var low := kind == "croc"
 	var swing := lerpf(0.42, 0.78, fast) * lerpf(0.5, 1.0, move) * (0.75 if low else 1.0)
 	# Скок длиннее шага ноги: зверь пролетает часть пути.
-	_walk = fmod(_walk + Limbs.turn(sp * dt, h * lerpf(1.0, 1.9, fast) * (1.6 if hop else 1.0), swing), TAU)
-	if dist < 14.0 and move > 0.3 and float(d.rad) > 0.3 and not low and (sin(_walk) > 0.0) != _odd:
+	_walk = fmod(_walk + (Limbs.turn(sp * dt, h * lerpf(1.0, 1.9, fast) * (1.6 if hop else 1.0), swing) if _sea < 0.5 else dt * 6.5), TAU)
+	if _sea < 0.5 and dist < 14.0 and move > 0.3 and float(d.rad) > 0.3 and not low and (sin(_walk) > 0.0) != _odd:
 		_odd = not _odd
 		G.snd.step(global_position, lerpf(-23.0, -15.0, fast), 0.18)
 	var k := 1.0 - exp(-dt * 16.0)
-	var gait: Array[float] = GALLOP if fast > 0.45 or hop else TROT if fast > 0.05 else WALK
+	var gait: Array[float] = TROT if _sea > 0.5 else GALLOP if fast > 0.45 or hop else TROT if fast > 0.05 else WALK
 	var two := kind == "chicken"
 	for i in 4:
 		if two and i < 2:
@@ -408,6 +461,10 @@ func _animate(dt: float, sp: float) -> void:
 	var leap := sin(_walk + 0.6)
 	var pitch := leap * (0.16 if not hop else 0.26) * fast
 	bob += maxf(0.0, cos(_walk + 2.0)) * h * (0.10 if not hop else 0.30) * fast
+	if _sea > 0.0:
+		# Плывёт: нос чуть вверх, спину качает волной, ноги бегут под водой.
+		pitch = lerpf(pitch, 0.10, _sea)
+		bob = lerpf(bob, sin(tm * 2.1) * h * 0.03, _sea)
 	_sk.shift("root", Vector3(0, bob, 0), k)
 	var side := sin(_walk) * move * (1.0 - fast)
 	var hunted := state == "hunt" and _bite > 0.0
@@ -426,8 +483,8 @@ func _animate(dt: float, sp: float) -> void:
 		# Курица кивает: голова замирает и догоняет тело.
 		nod = sin(_walk * 2.0) * 0.45 * move
 		chew = maxf(0.0, sin(tm * 5.0)) * -0.35 if _graze > 0.5 else 0.0
-	_sk.pose("neck", Vector3(-_graze * 0.70 - _alarm * 0.12 * fast - pitch * 0.5 + nod - lunge * 0.35 + chew, look * 0.45, 0), k)
-	_sk.pose("head", Vector3(-_graze * 0.30 + _alarm * 0.10 - nod * 0.8 + lunge * 0.55 - pitch * 0.2, look * 0.55, sin(tm * 0.6) * 0.06 * (1.0 - move)), k)
+	_sk.pose("neck", Vector3(-_graze * 0.70 - _alarm * 0.12 * fast - pitch * 0.5 + nod - lunge * 0.35 + chew + _sea * 0.22, look * 0.45, 0), k)
+	_sk.pose("head", Vector3(-_graze * 0.30 + _alarm * 0.10 - nod * 0.8 + lunge * 0.55 - pitch * 0.2 - _sea * 0.12, look * 0.55, sin(tm * 0.6) * 0.06 * (1.0 - move)), k)
 	var wag := 9.0 if kind == "dog" and tame else 2.4
 	var amp := 0.55 if kind == "dog" and tame else 0.22
 	if low:
@@ -874,9 +931,9 @@ func _ridden(dt: float) -> void:
 	if _ride_jump and is_on_floor():
 		velocity.y = 6.0
 	if dir.length() < 0.1:
-		_step(Vector3.ZERO, 0.0, dt)
+		_step(Vector3.ZERO, _wade(0.0, dt), dt)
 	else:
-		_step(dir.normalized(), sp, dt)
+		_step(dir.normalized(), _wade(sp, dt), dt)
 
 
 ## В упряжке: идёт на своём месте перед повозкой.
