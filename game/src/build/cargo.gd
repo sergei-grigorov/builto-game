@@ -83,8 +83,6 @@ static func keep_acts(a: Acts, k: Keep, id: String, lift := Callable()) -> void:
 				G.say(Lang.t("Больше не влезает"), "bad")
 			bag.touch()
 			G.snd.at("place_wood", k.at(), -3.0), true))
-		if Items.get_def(held.id).get("c", "") == "gear":
-			Rank.low(a.list[-1])  # ведро и факел в ящик не просятся
 	a.list.append(Acts.act(Lang.t("Открыть"), "chest", "take", 0.3, func() -> void:
 		G.snd.at("chest", k.at(), -4.0)
 		G.hud.open("chest", k)))
@@ -92,8 +90,6 @@ static func keep_acts(a: Acts, k: Keep, id: String, lift := Callable()) -> void:
 		# Тяжёлое не взваливают: бочонок выкатывают, остальное тянут на верёвке.
 		var big := bag.weight() + k.weight() > Bag.LIMIT
 		a.list.append(Acts.act(Lang.t("Унести чужое") if k.foreign() else Lang.t("Взвалить") if not big else Lang.t("Катить") if Haul.rolls(id) else Lang.t("Тащить волоком"), id if not big or Haul.rolls(id) else "rope", "take", 0.7, func() -> void: lift.call()))
-		if k.foreign():
-			Rank.small(a.list[-1])
 	if not k.list().is_empty():
 		a.list.append(Acts.act(Lang.t("Забрать всё") if not k.foreign() else Lang.t("Стащить всё"), "@hand", "take", 0.8, func() -> void:
 			var some := false
@@ -110,8 +106,6 @@ static func keep_acts(a: Acts, k: Keep, id: String, lift := Callable()) -> void:
 			if i > 0:
 				G.say(Lang.t("Рюкзак полон, остальное осталось на месте"), "ok" if some else "bad")
 			G.snd.at("chest", k.at(), -4.0)))
-		if k.foreign():
-			Rank.small(a.list[-1])
 
 
 static func options(a: Acts, b: LooseItem) -> void:

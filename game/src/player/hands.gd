@@ -31,15 +31,6 @@ var _both: Node3D  # то, что держат двумя руками пере�
 var pull := 0.0  # натяжение лука 0..1
 var _bound := 0.0  # запястья связаны и сведены вместе: см. Culprit
 var _cord: Node3D = null
-var turns := 0  # какой по счёту взмах
-var _rope := 0.0  # обе руки на верёвке, см. Hawser
-var _pole := 0.0  # обе руки на шесте, см. Poling
-var _along := Vector2(0.0, 0.92)  # где по верёвке правая и левая: 0 - у пояса, 1 - на вытянутой руке
-var _from := Vector2(0.0, 0.92)
-var _lift := Vector2.ZERO
-var _seen := -1
-var _way := Transform3D.IDENTITY  # как идёт верёвка у рук; отпустил - руки опускаются от неё
-var _coil: MeshInstance3D = null
 var busy: bool:
 	get: return _dur > 0.0
 
@@ -252,75 +243,6 @@ func redraw() -> void:
 	refresh()
 
 
-## Обе руки на верёвке от груза. Перехват: дальняя тянет к поясу, ближняя тем временем уходит вперёд, и так по очереди.
-func _on_rope(p: Player, dt: float) -> void:
-	var tug := p.acts.tug
-	var on := tug.in_hands() and _bound <= 0.0 and not (_dur > 0.0 and _kind != "haul")
-	_rope = move_toward(_rope, 1.0 if on else 0.0, dt * 5.0)
-	if _coil:
-		_coil.visible = _rope > 0.5
-	if _rope <= 0.0:
-		if phase("pole") < 0.0:
-			p.lean = move_toward(p.lean, 0.0, dt * 3.0)
-		return
-	if tug.busy():
-		_way = tug.frame()
-	var ph := phase("haul")
-	var want := 0.0
-	if ph >= 0.0:
-		if _seen != turns:
-			_seen = turns
-			_from = _along
-		var s := Hawser.grip(ph)
-		var right := _from.x >= _from.y  # чья очередь тянуть
-		_along = Vector2(lerpf(_from.x, 0.0 if right else 1.0, s), lerpf(_from.y, 1.0 if right else 0.0, s))
-		var up := sin(s * PI) * 0.085
-		_lift = Vector2(0.0 if right else up, up if right else 0.0)
-		want = 0.55 + 0.45 * sin(ph * PI)
-	else:
-		_lift = _lift.move_toward(Vector2.ZERO, dt * 0.6)
-		if tug.hauling:
-			want = 0.5
-	p.lean = lerpf(p.lean, want * lerpf(1.0, 0.6, tug._sea), 1.0 - exp(-dt * 8.0))
-	var f := _way
-	f.origin += Vector3(-_sway.x, _sway.y - absf(cos(_bob)) * 0.008, 0)
-	var k := smoothstep(0.0, 1.0, _rope)
-	for i in 2:
-		var side := 1.0 if i == 0 else -1.0
-		var arm := _grab(f, _along[i] * Hawser.REACH, side)
-		arm.origin += Vector3(side * 0.35, 1.0, 0.0) * _lift[i]
-		var n := _r if i == 0 else _l
-		n.transform = n.transform.interpolate_with(arm, k)
-	for n: Node3D in [_ri, _li]:
-		if n and k > 0.5:
-			n.visible = false
-	if _coil == null:
-		_coil = MeshInstance3D.new()
-		_coil.material_override = G.mat("solid:hand")
-		_coil.layers = 2
-		Shade.cast(_coil, false)
-		add_child(_coil)
-	if tug.busy():
-		_coil.mesh = Hawser.coil(tug.loops())
-	_coil.transform = Transform3D(Basis(Vector3.UP, 0.5), f.origin + Vector3(0.085 * signf(f.origin.x), 0.03, -0.02))
-
-
-## Обе руки на шесте: правая сверху, левая ниже.
-func _on_pole(p: Player, dt: float) -> void:
-	var ph := phase("pole")
-	_pole = move_toward(_pole, 1.0 if ph >= 0.0 else 0.0, dt * 7.0)
-	if _pole <= 0.0:
-		return
-	var f := p.acts.pole.frame()
-	var k := smoothstep(0.0, 1.0, _pole)
-	_r.transform = _r.transform.interpolate_with(_grab(f, 0.0, 1.0), k)
-	_l.transform = _l.transform.interpolate_with(_grab(f, -0.34, -1.0), k)
-	if _ri and k > 0.3:
-		_ri.visible = false
-	if ph >= 0.0:
-		p.lean = lerpf(p.lean, -sin(clampf((ph - 0.30) / 0.60, 0.0, 1.0) * PI), 1.0 - exp(-dt * 9.0))
-
-
 ## Верёвка на запястьях: три витка. Что было в руках, пока не видно.
 func _tie(dt: float) -> void:
 	var on := G.folk != null and G.folk.culprit.tied()
@@ -362,12 +284,6 @@ func swing(kind: String, dur: float, fn: Callable) -> void:
 	_t = 0.0
 	_hit = false
 	_fn = fn
-	turns += 1
-
-
-## Насколько прошёл взмах этого вида, 0..1. Нет его - -1.
-func phase(kind: String) -> float:
-	return minf(_t, 1.0) if _dur > 0.0 and _kind == kind else -1.0
 
 
 func cancel() -> void:
@@ -534,8 +450,6 @@ func _process(dt: float) -> void:
 	_join = move_toward(_join, join, dt * 9.0)
 	if _join > 0.001 and _lid == "":
 		_l.transform = _l.transform.interpolate_with(_grab(_r.transform, -0.21, -1.0), smoothstep(0.0, 1.0, _join))
-	_on_rope(p, dt)
-	_on_pole(p, dt)
 	_light.position = lp + Vector3(0.1, 0.4, -0.3)
 	if _light.visible:
 		_light.power *= 1.0 + sin(Time.get_ticks_msec() * 0.021) * 0.004

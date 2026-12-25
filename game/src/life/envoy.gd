@@ -72,8 +72,10 @@ static func send(v: Dictionary, what: String) -> Person:
 		var p := me + way.normalized().rotated(Vector3.UP, (i + 1) / 2 * 0.35 * (1 if i % 2 else -1)) * 38.0
 		if G.world.water_level(p.x, p.z) < -900.0 and (i > 6 or not Brain.seen(Vector3(p.x, G.world.top(p.x, p.z) + 1.0, p.z))):
 			# Гонец - из тех, кто живёт в деревне: ушедший в отряд за неё уже не просит.
-			var who := Kin.pick(v, 4)
-			return Brain.spawn(v, who[-1], "farmer", p, b) if not who.is_empty() else null
+			var who := 3 + G.rng.randi() % 5
+			while Brain.hired(v, who):
+				who += 1
+			return Brain.spawn(v, who, "farmer", p, b)
 	return null
 
 

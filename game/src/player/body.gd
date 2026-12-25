@@ -79,8 +79,8 @@ func follow(p: Player, o: Vector3, eye: float, dt: float) -> void:
 			# Присел: колен у бруска нет, поэтому ноги уходят вперёд, а туловище опускается.
 			var bend := clampf(down / 0.72, 0.0, 1.0)
 			for q: String in ["L", "R"]:
-				_sk.pose("leg" + q, Vector3(s * swing * a * (-1.0 if q == "R" else 1.0) + bend * 0.9 + absf(p.lean) * (0.30 if q == "L" else -0.22), 0, 0), k)
-			_sk.pose("chest", Vector3(-bend * 0.25 + p.lean * 0.20, s * 0.06 * a, 0), k)
+				_sk.pose("leg" + q, Vector3(s * swing * a * (-1.0 if q == "R" else 1.0) + bend * 0.9, 0, 0), k)
+			_sk.pose("chest", Vector3(-bend * 0.25, s * 0.06 * a, 0), k)
 	_sk.shift("hips", Vector3(0, -down, 0), k)
 	# Глядя под ноги, человек вытягивает шею вперёд: туловище остаётся позади глаз, и видна грудь спереди, а не ворот изнутри.
 	var bow := smoothstep(0.5, 1.4, -p.pitch)

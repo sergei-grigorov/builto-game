@@ -160,9 +160,8 @@ static func found(v: Dictionary, most := 100000) -> void:
 	if n < int(v.full):
 		F._start_next(v)
 	clock = -1.0
-	Kin.found(v, mini(F.homes(v) * 2, 24))
+	v.pop = maxi(int(v.pop), mini(F.homes(v) * 2, 24))
 	if (v.done as Array).size() >= int(v.full) or (v.done as Array).size() == n:
-		Kin.found(v, 0, int(v.pop) / 4)
 		v.ready = true
 		v.erase("full")
 	v.laying = "found"
@@ -224,13 +223,8 @@ static func step(v: Dictionary, most := 100000) -> void:
 	var part := (G.sky.time - float(o.t)) / n
 	clock = float(o.t) + part * (int(o.k) + 1)
 	adopt(v)
-	# Дни проходят по порядку: ребёнок, родившийся в первый день разлуки, к последнему уже взрослый.
-	var end := clock
-	var turns := clampi(int(part * 3.0), 1, 240)
-	for i in turns:
-		clock = end - part * (1.0 - (i + 1.0) / turns)
-		F._kin(v, part / turns)
-	clock = end
+	for i in clampi(int(part * 4.0), 1, 80):
+		F._kin(v, minf(part, 0.25))
 	if int(o.k) < int(o.n):
 		var was := (v.done as Array).size()
 		if not Fate.mend(v, true) or F._lost(v) >= 0:

@@ -121,7 +121,7 @@ func _count(i: int) -> void:
 
 ## Кто голосовал не на глазах: остальные взрослые деревни.
 func _rest() -> void:
-	for i in Kin.voters(v):
+	for i in int(v.pop):
 		if not _seen.has(i):
 			_count(i)
 

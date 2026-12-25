@@ -83,9 +83,7 @@ func take(v: Dictionary, s: Vehicle) -> String:
 	var n := clampi(ceili(s.hands()) + 1, 2, mini(7, int(v.pop) - 4))
 	var skip := [Elder.chief(v), int(_E().me.get("deputy", -1))]
 	# Судно взяли прямо из рейса - люди уже на палубе. Стояло у берега - зовут тех, кто в деревне, и на борт они идут сами.
-	var order: Array = Kin.ids(v)
-	order.reverse()
-	order = order.filter(func(i: int) -> bool: return not i in skip)
+	var order := range(int(v.pop) - 1, 0, -1).filter(func(i: int) -> bool: return not i in skip)
 	var seen := order.filter(func(i: int) -> bool: return Elder.person(v, i) != null)
 	var rest := order.filter(func(i: int) -> bool: return not i in seen)
 	order = rest + seen if manned else seen + rest
@@ -93,7 +91,6 @@ func take(v: Dictionary, s: Vehicle) -> String:
 	for i: int in order.slice(0, n):
 		var q := Elder.person(v, i) if not manned else null
 		var m := {"village": v.id, "index": i, "name": Elder.name_at(v, i), "trade": "hunt", "role": "", "job": "follow", "work": "sailor", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(q.global_position if q else s.global_position), "since": G.sky.time, "near": G.sky.time}
-		m.who = Kin.leave(v, i)
 		c.mates.append(m)
 		if q:
 			walk = true
@@ -112,6 +109,7 @@ func take(v: Dictionary, s: Vehicle) -> String:
 	if walk:
 		c.ashore = true
 		c.depot = c.bank() if c.bank() != Vector3.INF else Freight.bank_near(v, s.global_position)
+	v.pop = int(v.pop) - c.mates.size()
 	for id: String in load:
 		if Items.has(id) and int(load[id]) > 0:
 			Hold.stow(s, id, int(load[id]))
@@ -185,10 +183,9 @@ func _dismiss() -> void:
 		if q and (rowing or c._aboard(q)) and q.global_position.distance_to(G.player.global_position) < 60.0 and not Creature.unseen(q) and float(_home.t) < 180.0:
 			continue
 		c.mates.erase(m)
-		var i := Kin.enter(v, m)
+		v.pop = int(v.pop) + 1
 		if q == null:
 			continue
-		q.index = i
 		if rowing or c._aboard(q) or not G.folk._live.has(v.id):
 			G.folk.people.erase(q)
 			q.queue_free()

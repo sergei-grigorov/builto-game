@@ -254,8 +254,6 @@ func _physics_process(dt: float) -> void:
 				_step = "lower"
 				_t = 0.0
 				back = false
-	if me and G.player.dead:
-		_free_me(G.player.global_position)  # умер в шлюпке: очнётся на берегу, а не на вёслах
 	if me and _step != "land" and _step != "board":
 		var p := G.player
 		p.global_position = global_transform * Vector3(0, 0.30, _len * 0.34)

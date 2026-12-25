@@ -83,10 +83,6 @@ func run(t: Node, seed_v: int) -> void:
 		print("    после двери: ", v.bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.1)), " открыта ", v.parts.filter(func(q: Build.Piece) -> bool: return q.data.get("form", "") == "bulk").map(func(q: Build.Piece) -> Array: return [q.data.y0, q.data.get("door"), q.data.get("open")]), v.bilge.walls, v.bilge.rooms.map(func(r: Dictionary) -> float: return r.level), (v.global_transform * k.xf).origin)
 		t.ok(float(v.bilge.rooms[0].water) > was + 0.3, "через дверь хлынуло в соседний отсек")
 	# Черпаем.
-	# Судно ещё сидит низко после полного носа: пусть всплывёт, иначе вода шла бы через борт и люки быстрее ведра.
-	v.flood(0.05)
-	await t.till(func() -> bool: return absf(v.linear_velocity.y) < 0.05 and v.water < v._room * 0.06, 12.0)
-	await t.sec(4.0)
 	v.flood(0.05)
 	t.hold("bucket")
 	await t.aim(kx.call(Vector3(float(rib.data.x) - 1.0, 1.3, 1.2)))
@@ -96,17 +92,16 @@ func run(t: Node, seed_v: int) -> void:
 	await t.do("Вычерпать", 4)
 	t.ok(v.water < w0 - 0.1, "вычерпали %.2f м3" % (w0 - v.water))
 	v.flood(0.0)
-	# Балласт с борта - крен. Судно качает на волне: меряем в среднем за несколько секунд.
-	await t.sec(8.0)
-	var roll: float = await _roll(t, v)
+	# Балласт с борта - крен.
+	await t.sec(3.0)
+	var roll := v.global_basis.x.y
 	for x in 12:
 		var r := Yard._plan_ballast(_ship(v), Vector3(-6.0 + x, 0.6, 2.4))
 		if r.has("data"):
 			v.attach("stone", r.xf, r.size, r.data)
 	await t.sec(6.0)
-	var lean: float = await _roll(t, v)
-	print("    крен до ", snappedf(roll, 0.0001), " после ", snappedf(lean, 0.0001), " масса ", int(v.mass))
-	t.ok(absf(lean - roll) > 0.004, "камни с борта кренят")
+	print("    крен до ", snappedf(roll, 0.001), " после ", snappedf(v.global_basis.x.y, 0.001), " масса ", int(v.mass))
+	t.ok(absf(v.global_basis.x.y - roll) > 0.004, "камни с борта кренят")
 	# Люк в борту.
 	var pr := Yard._plan_port(_ship(v), Vector3(-0.9, 2.6, 3.0), Vector3(-0.9, 2.6, 6.0))
 	if pr.has("data"):
@@ -205,12 +200,3 @@ func _stand(t: Node, v: Vehicle, p: Vector3) -> void:
 ## Вытянуть судно на стапель и снова спустить.
 func dry(t: Node) -> void:
 	pass
-
-
-## Крен в среднем за шесть секунд.
-func _roll(t: Node, v: Vehicle) -> float:
-	var s := 0.0
-	for i in 60:
-		s += v.global_basis.x.y
-		await t.sec(0.1)
-	return s / 60.0

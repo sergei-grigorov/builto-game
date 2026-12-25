@@ -12,7 +12,6 @@ const CATCH := 2.5  # порций рыбы за выход
 var host: Dockside
 var v: Dictionary
 var spot: Array = []  # [место у берега, поворот]
-var _aside := Vector3.ZERO  # на сколько отошла от него: место занял корпус судна
 var no := 0
 var done := false
 var crewed := 0  # 0 - пустая, 1 - люди идут к ней, 2 - на борту
@@ -144,7 +143,7 @@ static func _floats() -> ArrayMesh:
 
 
 func place() -> Vector3:
-	var p: Vector3 = (spot[0] as Vector3) + _aside
+	var p: Vector3 = spot[0]
 	var l := G.world.water_level(p.x, p.z)
 	return Vector3(p.x, (l if l > -900.0 else p.y) - 0.12, p.z)
 
@@ -177,8 +176,6 @@ static func _day() -> bool:
 ## Раз в секунду из Dockside: люди, дела, путь.
 func think() -> void:
 	var d := global_position.distance_to(G.player.global_position)
-	if d < NEAR + 40.0:
-		_give_way()
 	if crewed == 2:
 		if d < NEAR and men.size() < 2 and host.may_hire():
 			_seat_man()
@@ -207,26 +204,6 @@ func think() -> void:
 		"ask":
 			if _ask.get("way") != null:
 				_set_off()
-
-
-## На её место встало судно: лодка держится у его борта, а ушло - возвращается к себе.
-func _give_way() -> void:
-	var p: Vector3 = spot[0]
-	var s := Dockside.hull_at(p, 0.9)
-	if s == null:
-		_aside = Vector3.ZERO
-		return
-	if _aside != Vector3.ZERO and Dockside.hull_at(p + _aside, 0.6) == null:
-		return
-	var q := s.global_transform.affine_inverse() * p
-	var bd := 1e9
-	for e: float in [1.0, -1.0]:
-		for z: float in [q.z, q.z + 3.0, q.z - 3.0, s._len * 0.5 + 2.0, -s._len * 0.5 - 2.0]:
-			var o := s.global_transform * Vector3(e * (s._wide * 0.5 + 1.5), q.y, z)
-			o.y = p.y
-			if Dockside._deep(o) > 0.35 and o.distance_to(p) < bd and Dockside._clear(o, 0.9) and Dockside.hull_at(o, 0.6) == null:
-				bd = o.distance_to(p)
-				_aside = o - p
 
 
 func _seat_man() -> void:
@@ -291,7 +268,7 @@ func _plan() -> void:
 ## Отошли от стенки: отсюда уже можно идти куда угодно.
 func _exit() -> Vector3:
 	var yaw := float(spot[1])
-	return (spot[0] as Vector3) + _aside + Vector3(sin(yaw), 0, cos(yaw)) * 7.0
+	return (spot[0] as Vector3) + Vector3(sin(yaw), 0, cos(yaw)) * 7.0
 
 
 func _set_off() -> void:
@@ -371,7 +348,7 @@ func _move(dt: float) -> bool:
 	if to.length() < (0.9 if _way.size() == 1 else 3.0):
 		_way.pop_front()
 		return not _way.is_empty()
-	var d := to.normalized() + host.shun(global_position, null) * (clampf(to.length() / 9.0, 0.25, 1.0) if _way.size() == 1 else 1.0)
+	var d := to.normalized() + host.shun(global_position, null)
 	d = d.normalized()
 	var want := atan2(-d.x, -d.z)
 	var off := absf(angle_difference(global_rotation.y, want))

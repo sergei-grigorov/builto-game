@@ -3,6 +3,7 @@ class_name Haul
 ## Чем больше вес, тем медленнее шаг и быстрее уходят силы.
 
 const LEASH := 1.9  # длина верёвки до груза
+const SLIP := 4.6  # дальше верёвка выскальзывает из рук
 const PUSH := 1.15  # бочонок катится на таком расстоянии перед ногами
 
 static var now: LooseItem = null  # что сейчас тащат или катят
@@ -31,18 +32,17 @@ static func pace(b: LooseItem) -> float:
 
 ## Насколько груз держит самого игрока: 0 - идёт как шёл, 1 - верёвка натянута до предела.
 static func holds(p: Player, dir: Vector3) -> float:
-	if not busy() or now._wet:
+	if not busy() or now._wet or now.st.id == "lograft":
 		return 0.0
-	if not now.rolled:
-		return p.acts.tug.holds(p, dir)
 	var to := (now.global_position - p.global_position) * Vector3(1, 0, 1)
-	return 1.0 if dir.dot(to.normalized()) > 0.3 and to.length() < 0.75 else 0.0
+	if now.rolled:
+		return 1.0 if dir.dot(to.normalized()) > 0.3 and to.length() < 0.75 else 0.0
+	return clampf((to.length() - now.size().x * 0.5 - LEASH) / 1.1, 0.0, 1.0) if dir.dot(to) < 0.0 else 0.0
 
 
 static func acts(a: Acts, b: LooseItem) -> void:
 	if b.towed:
-		if b.rolled:
-			a.list.push_front(Acts.act(Lang.t("Отпустить"), "keg", "take", 0.2, b.let_go))
+		a.list.push_front(Acts.act(Lang.t("Отпустить"), "keg" if b.rolled else "rope", "take", 0.2, b.let_go))
 		return
 	var id: String = b.st.id
 	if rolls(id):
@@ -106,20 +106,51 @@ static func stand(b: LooseItem) -> void:
 	G.snd.at("thud", p, -8.0)
 
 
-## Каждый кадр, пока катят бочонок. false - выпустили. Груз на верёвке тянет Hawser.
+## Каждый кадр, пока груз в руках. false - выпустили.
 static func step(b: LooseItem, dt: float) -> bool:
 	var p := G.player
 	if p.vehicle or p.mount or p.rest != "" or p.climbing or absf(p.global_position.y - b.global_position.y) > 3.0:
 		return false
-	return _roll(b, p, dt)
+	return _roll(b, p, dt) if b.rolled else _pull(b, p, dt)
 
 
 static func _tired(b: LooseItem, p: Player, v: float, dt: float) -> void:
 	if v > 0.25:
-		p.energy = maxf(0.0, p.energy - dt * Cargo.weight(b.st) * 0.006)
+		p.energy = maxf(0.0, p.energy - dt * Cargo.weight(b.st) * (0.006 if b.rolled else 0.014))
 		if p.energy <= 0.5:
 			G.say(Lang.t("Сил больше нет: передохни"), "bad")
 			b.let_go()
+
+
+static func _pull(b: LooseItem, p: Player, dt: float) -> bool:
+	var hand := p.global_position + Vector3(0, 0.82, 0)
+	var nose := b.global_transform * Vector3(b.size().x * 0.5 * signf((hand - b.global_position).dot(b.global_basis.x) + 0.001), b.size().y * 0.1, 0)
+	var to := hand - nose
+	var flat := to * Vector3(1, 0, 1)
+	var l := flat.length()
+	if l > SLIP:
+		G.say(Lang.t("Верёвка выскользнула из рук"), "bad")
+		return false
+	b.line(nose, hand)
+	if l < LEASH:
+		return true
+	b.wake()
+	var d := flat / l
+	var top := minf(pace(b) * (2.2 if b._wet else 1.0), (l - LEASH) * 4.0)
+	b.linear_velocity = Vector3(lerpf(b.linear_velocity.x, d.x * top, dt * 7.0), minf(b.linear_velocity.y, 1.2), lerpf(b.linear_velocity.z, d.z * top, dt * 7.0))
+	# Кочка под передним краем: груз приподнимается, а не упирается.
+	var got := G.flat(b.global_position - b.last).length() / maxf(dt, 0.001)
+	if top > 0.4 and got < top * 0.25 and not b._wet:
+		b.linear_velocity.y = 1.5
+	var f := b.global_basis.x * Vector3(1, 0, 1) * signf(b.global_basis.x.dot(d) + 0.001)
+	b.angular_velocity.y = lerpf(b.angular_velocity.y, f.signed_angle_to(d, Vector3.UP) * 3.0, dt * 6.0)
+	_tired(b, p, got, dt)
+	b.gone += got * dt
+	if b.gone > 0.9:
+		b.gone = 0.0
+		G.snd.at("rub", b.global_position, -9.0)
+		Fx.dust(b.global_position - d * b.size().x * 0.4 - Vector3(0, b.size().y * 0.4, 0), 0.35, Color("b09a78"))
+	return true
 
 
 static func _roll(b: LooseItem, p: Player, dt: float) -> bool:

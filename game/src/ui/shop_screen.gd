@@ -29,7 +29,7 @@ func _ready() -> void:
 	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(c)
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(1480, 650)  # в шапке рядом название, счёт, казна и заказ
+	p.custom_minimum_size = Vector2(1300, 650)
 	c.add_child(p)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 8)
@@ -356,10 +356,7 @@ func _where() -> void:
 	_close(h)
 	var list := _places()
 	if list.is_empty():
-		var none := Kit.wrap(Lang.t("Везти некуда: рядом нет ни твоего судна, ни лагеря отряда."), 18)
-		none.size_flags_vertical = SIZE_EXPAND_FILL
-		none.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		_box.add_child(none)
+		_box.add_child(Kit.wrap(Lang.t("Везти некуда: рядом нет ни твоего судна, ни лагеря отряда."), 18))
 	else:
 		if _to == null:
 			_to = list[0][1]

@@ -204,13 +204,7 @@ func run(t: Node, seed_v: int) -> void:
 	var dry := P.thirst
 	_stand(J._bay())
 	t.ok(await _called() and J.inside(P.global_position), "утром стражник распахнул решётку, из камеры не вынесли")
-	if DisplayServer.get_name() != "headless":
-		# Камера - это сам игрок: снаружи он «вышел на работу», поэтому после кадра его возвращают и зовут заново.
-		await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.0, 0), Vector3(-3.5, 2.4, -7.5).rotated(Vector3.UP, float(J.on.yaw)), "ja_open")
-		P.bag.take("axe_stone", 1)
-		J.on.day = false
-		J._send("out")
-		J._open(true)
+	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.0, 0), Vector3(-3.5, 2.4, -7.5).rotated(Vector3.UP, float(J.on.yaw)), "ja_open")
 	_stand(J._bay())
 	P.set_physics_process(true)
 	var hurt := J.goad.blows

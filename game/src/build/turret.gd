@@ -2076,7 +2076,6 @@ static func options(a: Acts, q: Build.Piece) -> void:
 			var back := int(d.n)
 			if remake(s, p, {"walk": null}):
 				G.player.bag.gain({"id": "plank", "n": maxi(1, back - int(_now(s, d).n))})))
-		Rank.small(a.list[-1])
 	else:
 		var t := 0
 		for i in (d.st as Array).size():

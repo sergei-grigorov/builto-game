@@ -84,11 +84,8 @@ func _depart(v: Dictionary, f: Dictionary) -> Dictionary:
 	v.erase("bare")
 	if f.is_empty():
 		return {}
-	var who := Kin.pick(v, clampi(int(v.pop) / 4 + 1, 2, 3), true)
-	var n := who.size()
-	if n < 1:
-		return {}
-	var c := {"who": who, "id": randi() & 0xffffff, "v": v.id, "at": G.arr(f.at), "n": n, "logs": 0.0, "stage": "work", "last": G.sky.time, "t": G.sky.time, "stop": ""}
+	var n := clampi(int(v.pop) / 4 + 1, 2, 3)
+	var c := {"id": randi() & 0xffffff, "v": v.id, "at": G.arr(f.at), "n": n, "logs": 0.0, "stage": "work", "last": G.sky.time, "t": G.sky.time, "stop": ""}
 	if (f.way as Dictionary).is_empty():
 		c.stop = G.folk.exodus._pitch(f.at, 1 if n < 3 else 2)
 	else:
@@ -100,9 +97,9 @@ func _depart(v: Dictionary, f: Dictionary) -> Dictionary:
 	v.cut = c.id
 	if G.folk._live.has(v.id):
 		# Уходят настоящие жители: в деревне на столько же меньше, пока не вернутся.
-		for k in n:
-			var q := Kin.body(v, who[k])
-			if q and q.brain == null and not q.kid and not q.guest:
+		var k := 0
+		for q in G.folk.people:
+			if k < n and is_instance_valid(q) and q.village == v and q.brain == null and not q.kid:
 				q._drop_steps()
 				var w := Woodsman.new()
 				w.cut = c
@@ -112,6 +109,7 @@ func _depart(v: Dictionary, f: Dictionary) -> Dictionary:
 				q.brain = w
 				q.guest = true
 				(_men.get_or_add(c.id, []) as Array).append(q)
+				k += 1
 		G.say(Lang.t("%s: лесорубы уходят на несколько дней за брёвнами") % v.name)
 	return c
 
@@ -222,9 +220,6 @@ func _show(c: Dictionary, v: Dictionary, at: Vector3, men := []) -> Array:
 	for i in int(c.n):
 		if men.size() >= int(c.n) or men.any(func(q: Person) -> bool: return q.brain is Woodsman and (q.brain as Woodsman).i == i):
 			continue
-		var no := int((c.who as Array)[i]) if i < (c.get("who", []) as Array).size() else 406 + i
-		if Kin.body(v, no):
-			continue  # ещё в дороге
 		var w := Woodsman.new()
 		w.cut = c
 		w.host = self
@@ -235,7 +230,7 @@ func _show(c: Dictionary, v: Dictionary, at: Vector3, men := []) -> Array:
 				p = G.folk.caravan._dry(c.raft, at, 0) + Vector3(i * 1.2, 0, 0)
 			else:
 				G.folk.caravan.aboard(c.raft, i)
-		men.append(Brain.spawn(v, no, "builder", p, w))
+		men.append(Brain.spawn(v, 6 + i if not Brain.hired(v, 6 + i) else 106 + i, "builder", p, w))
 	_men[c.id] = men
 	return men
 
@@ -264,13 +259,13 @@ func _heap(c: Dictionary, v: Dictionary, _at: Vector3, near: bool) -> void:
 	(h as SitePile).show_pile("log", float(c.logs) * Crew.STEP)
 
 
-## Кто из этой деревни сейчас в лесу.
-func away(v: Dictionary) -> Array:
+## Сколько людей этой деревни сейчас в лесу.
+func away(v: Dictionary) -> int:
 	for c: Dictionary in list:
 		if c.v == v.id:
-			return c.get("who", [])
+			return int(c.n)
 	v.erase("cut")
-	return []
+	return 0
 
 
 func save() -> Array:
@@ -434,7 +429,7 @@ class Woodsman extends Brain:
 			{"go": it.p, "r": 3.0, "do": "lift", "t": 6.0, "face": it.p, "carry": "", "fn": func() -> void:
 				# Уносит то, что упало с этого дерева.
 				for b: Node in G.loose.get_children():
-					if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 14.0 and b.has_meta("own") and not b.is_queued_for_deletion():
+					if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 14.0 and not b.has_meta("mine"):
 						b.queue_free()
 						break},
 			{"go": heap, "r": 2.2, "do": "drop", "t": 0.7, "face": heap, "carry": "log", "fn": func() -> void:

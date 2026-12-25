@@ -264,9 +264,6 @@ func _physics_process(dt: float) -> void:
 				return
 	if is_instance_valid(_own) and not _step in ["swing", "hang", "lower"]:
 		_own.global_transform = global_transform  # спрятанная настоящая идёт следом: по ней шлюпку найдут после загрузки
-	if me and G.player.dead:
-		_mine = {}
-		_free_me(G.player.global_position)  # умер в шлюпке: очнётся на берегу, а не на вёслах
 	if me:
 		_carry_me(dt)
 
@@ -332,11 +329,7 @@ func _aside() -> Vector3:
 ## Сухое место на берегу для k-го человека.
 func _ground(k: int) -> Vector3:
 	var d := ((land - global_position) * Vector3(1, 0, 1)).normalized()
-	var by := d.cross(Vector3.UP) * ((k % 3 - 1) * 1.3 + slot * 3.0) + d * (k / 3) * 1.3
-	var p := land + by
-	for q: float in [0.6, 0.3, 0.0]:
-		if not Breaker.dry(p):
-			p = land + by * q  # берег узкий: теснее друг к другу
+	var p := land + d.cross(Vector3.UP) * ((k % 3 - 1) * 1.3 + slot * 3.0) + d * (k / 3) * 1.3
 	p.y = G.world.top(p.x, p.z) + 0.05
 	return p
 
@@ -443,9 +436,5 @@ func _beach() -> void:
 
 
 func _drop() -> void:
-	for m: Dictionary in men:
-		var q := s.person(m)
-		if q:
-			q.collision_layer = G.LAYER_BODY
 	super()
 	b.boats.erase(self)

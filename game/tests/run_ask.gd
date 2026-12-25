@@ -90,10 +90,6 @@ func run(t: Node, seed_v: int) -> void:
 				Heap.build(x)
 		await t.sec(2.0)
 		t.ok(G.loose.get_children().any(func(q: Node) -> bool: return q is LooseItem and (q as LooseItem).st.id == "helm" and not q.is_queued_for_deletion()), "штурвал из палок")
-		# Прибрать за собой: дальше на этом месте ставят другое, и лежащий штурвал перехватывает взгляд.
-		for q: Node in G.loose.get_children():
-			if q is LooseItem and G.flat((q as LooseItem).global_position - c).length() < 9.0:
-				q.queue_free()
 	if only.contains("k"):
 		await _ship(t, c)
 	if only.contains("s"):

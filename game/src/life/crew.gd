@@ -209,10 +209,6 @@ func next(q: Person) -> Array:
 		trip = _hunt_over(q)
 		if not trip.is_empty():
 			return trip
-	if q.role == "hunter":
-		var loops := Trapper.village(self, q)
-		if not loops.is_empty():
-			return loops
 	var own := G.folk.elder.steward.chore(self, q)
 	if not own.is_empty():
 		return own
@@ -481,7 +477,7 @@ func _tree(q: Person) -> Dictionary:
 func _mark_logs(it: Dictionary) -> void:
 	await get_tree().create_timer(5.0).timeout
 	for b in G.loose.get_children():
-		if b is LooseItem and str(b.st.id).begins_with("log") and b.global_position.distance_to(it.p) < 14.0 and not b in _logs and b.has_meta("own"):
+		if b is LooseItem and str(b.st.id).begins_with("log") and b.global_position.distance_to(it.p) < 14.0 and not b in _logs and not b.has_meta("mine"):
 			_logs.append(b)
 			break
 

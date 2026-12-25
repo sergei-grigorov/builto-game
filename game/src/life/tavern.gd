@@ -251,7 +251,8 @@ func gather(v: Dictionary) -> void:
 	var list: Array = v.get_or_add("convicts", [])
 	var c: Dictionary
 	if list.is_empty():
-		c = {"index": 70 + G.rng.randi() % 400, "why": 0, "t": G.sky.time + 1.0}  # пойманный на дороге, не здешний
+		c = {"index": 70 + G.rng.randi() % 400, "why": 0, "t": G.sky.time + 1.0}
+		v.pop = maxi(1, int(v.pop) - 1)
 	else:
 		c = list[0]
 		list.erase(c)

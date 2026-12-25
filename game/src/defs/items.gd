@@ -355,8 +355,6 @@ static func _builds() -> void:
 	_add("oars", Lang.t("Пара вёсел"), 5.0, "build", {"st": 2, "part": {"stuff": "wood", "size": Vector3(0.3, 0.12, 2.0), "mesh": "p_plank", "ship": true}})
 	_add("shell", Lang.t("Ракушка"), 0.1, "raw", {"st": 40})
 	_add("beads", Lang.t("Ожерелье из ракушек"), 0.2, "raw", {"m": "beads", "st": 10})
-	_add("snare", Lang.t("Силок"), 0.6, "build", {"st": 10})
-	_add("snare_big", Lang.t("Большой силок"), 1.4, "build", {"st": 5})
 	_add("crate", Lang.t("Ящик"), 7.0, "build", {"st": 2})
 	_add("trunk", Lang.t("Дорожный сундук"), 8.0, "build", {"st": 2, "m": "f_chest"})
 	_add("keg", Lang.t("Бочонок"), 7.0, "build", {"st": 2, "m": "f_barrel"})

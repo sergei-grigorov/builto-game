@@ -186,10 +186,7 @@ func _quay(w: Dictionary, s: Vehicle) -> void:
 	await _watch(40, Callable(), s)
 	var l := G.folk.freight.lot_of(id)
 	T.ok(l.get("at", "") == "side" and _mine(s).is_empty(), "без команды груз ждёт у борта: %s" % l.get("at", "-"))
-	var lay := G.vec(l.pos)
-	var under := G.ray(lay + Vector3(0, 0.8, 0), lay - Vector3(0, 0.6, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
-	var sea := G.world.water_level(lay.x, lay.z)
-	T.ok(absf((s.global_transform.affine_inverse() * lay).x) > s._wide * 0.5 - 0.2 and not under.is_empty() and absf((under.position as Vector3).y - lay.y) < 0.35 and (sea < -900.0 or lay.y > sea + 0.1), "лежит на причале, не в воде: %s, настил %s, вода %.2f" % [lay.snappedf(0.01), under.get("position", "-"), sea])
+	T.ok(G.flat(G.vec(l.pos)).distance_to(G.flat(s.global_position)) > s._wide * 0.5 - 0.2 and absf(G.vec(l.pos).y - G.world.surface(l.pos[0], l.pos[2], float(l.pos[1]) + 0.5)) < 1.6, "лежит на причале, не в воде")
 	# Пришла команда - принимает сама.
 	_man(w, s, 4)
 	await T.sec(1.0)
@@ -214,7 +211,7 @@ func _box(w: Dictionary, s: Vehicle) -> void:
 	s.attach("lashed", s.global_transform * Transform3D(Basis.IDENTITY, at + Vector3(0, size.y * 0.5, 0)), size, {"st": {"id": "keg", "n": 1, "own": "me", "load": []}, "ropes": 1})
 	var mine := _mine(s).size()
 	var box := Parcel.boxes(s).filter(func(b: Dictionary) -> bool: return b.st.id == "keg")
-	T.ok(box.size() == 1, "свою бочку видно в списке: %s" % ", ".join(Parcel.places(w).map(func(q: Dictionary) -> String: return q.n)))
+	T.ok(box.size() == 1, "свою бочку видно в списке: %s" % Parcel.places(w).map(func(q: Dictionary) -> String: return q.n))
 	var bad := Parcel.send(w, _shop(w), _goods(), {"ship": s, "box": box[0].at})
 	T.ok(bad == "", "в свою бочку: %s" % bad)
 	if G.folk.crew.mates.is_empty():

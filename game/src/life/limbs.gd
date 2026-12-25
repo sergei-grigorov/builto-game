@@ -65,9 +65,7 @@ func become(name: String) -> void:
 	mi.mesh = G.people(_name + ("_far" if _far else ""))
 
 
-## Близко ли глаза. Обратно к простому телу - на пару шагов дальше, чем к подробному: на границе никто не мигает.
-func near(dist: float, edge: float) -> void:
-	var on := dist < edge * (1.0 if _far else 1.18)
+func near(on: bool) -> void:
 	if on == _far:
 		_far = not on
 		mi.mesh = G.people(_name + ("_far" if _far else ""))

@@ -137,7 +137,7 @@ func _float(b: Dictionary, dt: float) -> void:
 		if is_instance_valid(q) and (q as Person).brain is Nomad:
 			G.folk.caravan.land(f, q, ((q as Person).brain as Nomad).i)
 	b.at = G.arr(_inland(G.folk.caravan._dry(f, p, 1)))  # лагерь ставят повыше, а не у самой воды
-	G.folk.caravan.leave(f)
+	G.folk.caravan.drop(f)
 	b.erase("raft")
 	b.way = [G.arr(G.folk.villages[b.to].p)] if b.to != "" else []
 	b.step = "walk"
@@ -161,15 +161,21 @@ static func _inland(p: Vector3) -> Vector3:
 
 
 ## Деревню разорили: кто уцелел, уходит к соседям, лучше всего в город. blame - это сделал игрок.
-## part - ушли не все: так бывает после войны соседей.
-func raze(v: Dictionary, blame: bool, part := false) -> void:
+func raze(v: Dictionary, blame: bool) -> void:
 	if int(v.pop) < 3 or G.sky.time - float(v.get("razed", -99.0)) < 5.0:
 		return
 	v.razed = G.sky.time
-	var n := clampi(int(v.pop) - 1, 2, 7) if not part else clampi(int(v.pop) / 3, 1, 5)
-	var men := Kin.crowd(v, n) if not part else Kin.pick(v, n, true).map(func(i: int) -> Dictionary: return Kin.take(v, i))
-	if men.is_empty():
-		return
+	var n := clampi(int(v.pop) - 1, 2, 7)
+	var men := []
+	for q: Person in G.folk.people.duplicate():
+		if is_instance_valid(q) and q.village == v and not q.guest and not q.kid and q.brain == null and men.size() < n:
+			men.append({"village": v.id, "index": q.index, "name": q.pname, "role": "", "at": G.arr(q.global_position)})
+			G.folk.people.erase(q)
+			q.queue_free()
+	while men.size() < n:
+		var i := 700 + G.rng.randi() % 4000
+		men.append({"village": v.id, "index": i, "name": Person.name_of(v, i), "role": "", "at": G.arr(v.p)})
+	v.pop = maxi(1, int(v.pop) - n)
 	var b := depart(men, v.p + Vector3(6, 0, 6), "fled")
 	b.blame = blame
 	b.t = 0.0
@@ -398,13 +404,7 @@ func _arrive(b: Dictionary, p: Vector3) -> void:
 				b.to = v.id
 				break
 	if b.to != "" and G.folk.villages.has(b.to):
-		if b.get("led", false) and not G.folk.villages[b.to].has("empty"):
-			for m: Dictionary in b.men:
-				Kin.back(G.folk.villages[b.to], m)  # привёл игрок
-			_met(G.folk.villages[b.to], (b.men as Array).size())
-		else:
-			join(G.folk.villages[b.to], b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
-		Kin.settle_kids(G.folk.villages[b.to], b.get("kids", []))
+		join(G.folk.villages[b.to], b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
 	else:
 		G.folk.settle(place_for(p), b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
 	_hide(b)
@@ -434,16 +434,11 @@ static func place_for(p: Vector3) -> Vector3:
 static func join(v: Dictionary, men: Array, kind: String) -> void:
 	if v.has("empty"):
 		Fate.revive(v)  # брошенное место снова заселяют
+	v.pop = int(v.pop) + men.size()
 	(v.get_or_add("folks", []) as Array).append_array(men.map(func(m: Dictionary) -> Dictionary: return {"village": m.village, "index": m.index, "name": m.name}))
-	for m: Dictionary in men:
-		Kin.enter(v, m)
 	bitter(v, kind)
-	_met(v, men.size())
-
-
-static func _met(v: Dictionary, n: int) -> void:
 	if G.folk._live.has(v.id):
-		G.say(Lang.t("%s: пришли новые жители, %d") % [v.name, n])
+		G.say(Lang.t("%s: пришли новые жители, %d") % [v.name, men.size()])
 		G.folk._people(v)
 
 
@@ -536,7 +531,7 @@ func release(list: Array) -> String:
 			m.at = G.arr(q.global_position)
 			s._free(q)
 		if q and home != Vector3.INF and G.flat(home).distance_to(G.flat(q.global_position)) < 160.0:
-			q.index = Kin.back(G.folk.villages[m.village], m)
+			(G.folk.villages[m.village] as Dictionary).pop = int(G.folk.villages[m.village].pop) + 1
 			(q.brain as Mate).leave = true
 			s.mates.erase(m)
 		else:
@@ -546,7 +541,6 @@ func release(list: Array) -> String:
 	if not far.is_empty():
 		var b := depart(far, G.vec(far[0].at), "free", from.known.keys())
 		b.t = 0.0
-		b.led = true
 		for m: Dictionary in far:
 			G.folk.fleet.holder(m).mates.erase(m)
 	return said
@@ -721,7 +715,7 @@ func amends(b: Dictionary) -> void:
 		m.near = G.sky.time
 		m.sore = G.sky.time + 2.0
 		m.at = b.at
-		s.mates.append(Kin.sole(m))
+		s.mates.append(m)
 	count = maxi(0, count - (b.men as Array).size())
 	G.say(Lang.t("Ладно, идём с тобой. Но больше так не делай"), "ok")
 
@@ -918,7 +912,8 @@ class Nomad extends Brain:
 						if is_instance_valid(row[k]) and (row[k] as Person).brain is Nomad:
 							((row[k] as Person).brain as Nomad).i = k  # ушёл первый - ведёт следующий
 					_q.brain = null
-					G.folk.squad.hire(_q, m)
+					_q.village.pop = int(_q.village.pop) + 1
+					G.folk.squad.hire(_q)
 					if (band.men as Array).is_empty():
 						host.bands.erase(band)))
 			return true

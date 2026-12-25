@@ -12,7 +12,6 @@ const PACE := 1.15  # с какой скоростью ведут, м/с
 const GAP := 0.85  # от человека до человека в строю
 const SHORE := 210.0  # берег ближе этого - можно спускать шлюпку
 const GATE := 90.0  # острог ближе этого - ведут пешком
-const GAOL := 280.0  # а игрок идёт сам: его приговаривают к острогу, пока до ворот столько
 const GAZE := 30.0  # сколько ещё смотрят вслед шлюпке
 const FREE := 95.0  # дальше этого от лагеря или судна беглеца уже не догоняют
 
@@ -469,7 +468,7 @@ func _guards(r: Run) -> void:
 func _depart(r: Run, sea: bool) -> void:
 	var h: Dictionary = r.m.held
 	if not sea:
-		var v := Court.gaol(c.at(r.m), GAOL if r.m.has("me") else GATE)
+		var v := Court.gaol(c.at(r.m), GATE)
 		if not v.is_empty():
 			h.to = v.id
 			_step(r, "march")
@@ -757,9 +756,8 @@ func _handover(r: Run) -> void:
 		return
 	var q := c.s.person(m)
 	var rec := {"index": int(m.index), "from": m.village, "name": m.name, "why": int(Court.KINDS[h.k].crime), "t": G.sky.time + (4.0 if Court.KINDS[h.k].heavy else 2.0)}
-	if m.has("who"):
-		rec.who = m.who
 	(v.get_or_add("convicts", []) as Array).append(rec)
+	v.pop = maxi(1, int(v.pop) - 1)  # выйдет - прибавят: см. Jail._warden
 	m.erase("held")
 	c.s.mates.erase(m)
 	if h.just:

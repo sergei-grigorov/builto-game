@@ -19,9 +19,7 @@ const TRUST := 5  # с таким доверием в чужом отряде в
 
 ## Один-два признака, всегда одни и те же.
 static func of(m: Dictionary) -> Array[String]:
-	var home: Dictionary = G.folk.villages.get(m.get("village", ""), {}) if G.folk else {}
-	var a := Kin.root(home, int(m.get("index", 0))) if home.has("alias") else [m.get("village", ""), m.get("index", 0)]
-	return _roll(absi(hash([a[0], a[1], "temper"])))
+	return _roll(absi(hash([m.get("village", ""), m.get("index", 0), "temper"])))
 
 
 static func _roll(n: int) -> Array[String]:
@@ -167,7 +165,7 @@ static func stir_village(v: Dictionary, d: Dictionary, by: String, k: float) -> 
 static func choose(v: Dictionary, now := {}, mine := -9.0) -> Dictionary:
 	var best := {}
 	var bs := -9.0
-	for i in Kin.ids(v).slice(0, 14):
+	for i in mini(maxi(1, int(v.pop)), 14):
 		if int(now.get("index", -1)) == i:
 			continue
 		var m := {"village": v.id, "index": i, "name": Person.name_of(v, i)}

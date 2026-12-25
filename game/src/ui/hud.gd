@@ -63,9 +63,6 @@ func open(what: String, arg: Variant = null) -> void:
 		"rob":
 			screen = RobScreen.new()
 			(screen as RobScreen).row = arg
-		"join":
-			screen = JoinScreen.new()
-			(screen as JoinScreen).o = arg
 		"abandon":
 			screen = CaptainScreen.new()
 			(screen as CaptainScreen).b = arg

@@ -311,7 +311,7 @@ static func old(s: int, v: Dictionary) -> bool:
 static func hands(v: Dictionary) -> Array[Person]:
 	var out: Array[Person] = []
 	for q in G.folk.people:
-		if is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q.state != "sleep" and q.hp >= 40.0 and not Kin.is_old(v, q.index) and (q._steps.is_empty() or not q._steps[0].has("ride")):
+		if is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q.state != "sleep" and q.hp >= 40.0 and not old(q.seed_v, v) and (q._steps.is_empty() or not q._steps[0].has("ride")):
 			out.append(q)
 	var me := G.player.global_position
 	var far := func(q: Person) -> float: return q.global_position.distance_to(me) + (40.0 if q.woman else 0.0)

@@ -102,10 +102,11 @@ class Band:
 						G.say(Lang.t("%s: мне и здесь хорошо") % q.pname)))
 			return true
 		if not me:
-			a.list.append(Acts.act(Lang.t("Попроситься в отряд..."), "@talk", "", 0.0, func() -> void:
-				Enlist.ask(q.pname, "%s, %s" % [title(), Lang.t("людей: %d") % squad.mates.size()], Lang.t("Живёшь и ешь с ними, работу даёт вожак и платит за неё. Уйти можно в любой день"), enlist.bind(q), func() -> void:
-					if is_instance_valid(q) and G.folk.culprit.low.confess(id, q):
-						enlist(q))))
+			a.list.append(Acts.act(Lang.t("Попроситься в отряд"), "@talk", "", 0.0, func() -> void: enlist(q)))
+			if not G.folk.culprit.stain().is_empty():
+				a.list.append(Acts.act(Lang.t("Попроситься и признаться, что ушёл от прежних"), "@talk", "", 0.0, func() -> void:
+					if G.folk.culprit.low.confess(id, q):
+						enlist(q)))
 			return true
 		if ask != "":
 			a.list.append(Acts.act(Lang.t("Пойти в шахту"), "pick_stone", "", 0.0, func() -> void: dig()))
@@ -120,21 +121,14 @@ class Band:
 		Ration.offer(a, G.folk.culprit.crew(), q.pname)
 		Debt.options(a, Culprit.debtor(id))
 		a.list.append(Acts.act(Lang.t("Дай другую работу"), "@talk", "", 0.0, func() -> void: refuse(q)))
-		a.list.append(Acts.act(Lang.t("Уйти из отряда"), "@down", "", 0.0, leave))
+		a.list.append(Acts.act(Lang.t("Уйти из отряда"), "@down", "", 0.0, func() -> void:
+			me = false
+			job = {}
+			ask = ""
+			G.say(Lang.t("%s: ну, бывай. Дорогу к костру знаешь") % q.pname)))
 		return true
 
-	## Уйти по своей воле, без вины.
-	func leave() -> void:
-		me = false
-		job = {}
-		ask = ""
-		G.say(Lang.t("%s: ну, бывай. Дорогу к костру знаешь") % lead().get("name", ""))
-
-	## Пока игрок читал вопрос, тот, кто звал, мог пропасть.
-	func enlist(who: Variant) -> void:
-		if not is_instance_valid(who):
-			return
-		var q := who as Person
+	func enlist(q: Person) -> void:
 		if int(home().get("rep", 0)) < -20:
 			G.say(Lang.t("%s: наслышаны о тебе. Нет, нам беды не надо") % q.pname, "bad")
 			return
@@ -145,7 +139,6 @@ class Band:
 		me = true
 		late = 0
 		worked = G.sky.time
-		Enlist.part()
 		G.say(Lang.t("%s: лишние руки нужны. Живёшь с нами, ешь с нами, работу дам я") % q.pname, "ok")
 		if strict() > 1.0:
 			G.say(Lang.t("%s: нас много, потому и порядок строгий. Дело в срок, к ночи быть у костра, чужого не брать") % q.pname)
@@ -274,15 +267,14 @@ class Band:
 			if is_instance_valid(q) and (q as Person).index == int(m.index) and (q as Person).pname == m.name:
 				men.erase(q)
 				(q as Person).brain.done = true
-		squad.mates.append({"who": m.get("who", {}), "village": m.village, "index": int(m.index), "name": m.name, "trade": "hunt", "role": "", "job": "own", "work": "hunter", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": f.at, "since": G.sky.time, "near": G.sky.time, "post": G.arr(at)})
+		squad.mates.append({"village": m.village, "index": int(m.index), "name": m.name, "trade": "hunt", "role": "", "job": "own", "work": "hunter", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": f.at, "since": G.sky.time, "near": G.sky.time, "post": G.arr(at)})
 
 	func join_me(q: Person, m: Dictionary) -> void:
 		squad._free(q)
 		squad.mates.erase(m)
 		m.job = "follow"
 		m.near = G.sky.time
-		G.folk.squad.mates.append(Kin.sole(m))
-		q.pname = m.name
+		G.folk.squad.mates.append(m)
 		(q.brain as Mate).s = G.folk.squad
 		G.say(Lang.t("%s теперь ходит с тобой") % q.pname, "ok")
 
@@ -359,8 +351,6 @@ class Band:
 		squad.make_camp(to)
 		for m: Dictionary in squad.mates:
 			m.job = "own"
-			m.post = G.arr(to)  # сторож ходит у нового костра, а не у старого
-			m.erase("walk")
 
 	## Судно растёт само, но медленно: каждая принесённая доска приближает спуск.
 	func _build(d: float) -> void:
@@ -580,12 +570,8 @@ func start(v: Dictionary, kind: String, p: Vector3) -> bool:
 	var trades: Array[String] = ["guard", "wood", "hunt", "cook", "build", "mine"]
 	# Чаще ходят вчетвером-вшестером, но бывают и большие артели со строгим порядком.
 	var n := 4 + G.rng.randi() % 3 + (2 if G.rng.randf() < 0.3 else 0)
-	var used := Kin.taken()
 	for i in n:
 		var k := 500 + G.rng.randi() % 4000
-		while used.has(Person.name_of(v, k)):
-			k += 1
-		used[Person.name_of(v, k)] = true
 		b.squad.mates.append({"village": v.id, "index": k, "name": Person.name_of(v, k), "trade": trades[i % trades.size()], "role": "", "job": "own", "work": ["hunter", "builder", "farmer", "farmer", "builder", "smith"][i % 6], "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(p + Vector3(cos(i * 1.2), 0, sin(i * 1.2)) * 2.0), "since": G.sky.time, "near": G.sky.time, "post": G.arr(p)})
 	b.squad.store = {"bread": 8, "log": 4, "plank": 6}
 	b.squad.make_camp(p)

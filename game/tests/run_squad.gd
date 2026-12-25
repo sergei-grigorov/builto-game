@@ -131,8 +131,6 @@ func run(t: Node, seed_v: int) -> void:
 		if not s.mates.is_empty():
 			s.move(s.mates[0], cw, r)
 	await t.sec(1.0)
-	Hold.more(ship)
-	Hold.put(ship, "bucket", 2)  # без ведра воду черпать нечем
 	ship.flood(0.02)
 	var w0 := ship.water
 	cw.course = ship.global_rotation.y

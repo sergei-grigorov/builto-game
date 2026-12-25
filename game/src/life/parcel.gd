@@ -592,9 +592,8 @@ func _wrap(p: Dictionary, q: Person) -> Dictionary:
 	var side := ((q.global_position - at) * Vector3(1, 0, 1)).normalized()
 	if side == Vector3.ZERO:
 		side = Vector3.RIGHT
-	# Издалека идут дольше: срок по дороге, а не дошёл - увязывать на расстоянии нечем, позовут другого.
-	return {"go": at + side * 0.75, "r": 0.6, "do": "wrap", "t": TIE + 6.0, "face": at, "carry": "", "wait": 25.0 + G.flat(q.global_position).distance_to(G.flat(at)), "fn": Callable(), "each": func() -> bool:
-		if p.st != "tie" or G.flat(q.global_position).distance_to(G.flat(at)) > 2.6:
+	return {"go": at + side * 0.75, "r": 0.5, "do": "wrap", "t": TIE + 6.0, "face": at, "carry": "", "wait": 60.0, "fn": Callable(), "each": func() -> bool:
+		if p.st != "tie":
 			return true
 		p.k = float(p.k) + 1.15 / TIE
 		G.snd.any("creak", 3, at, -16.0)

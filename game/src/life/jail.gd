@@ -661,7 +661,7 @@ func _warden(dt: float) -> void:
 		for c: Dictionary in list.duplicate():
 			if G.sky.time > float(c.t):
 				list.erase(c)
-				freed(v, c)
+				v.pop = int(v.pop) + 1
 		if G.sky.time > float(v.get("court", 0.0)) and int(v.pop) >= 6:
 			v.court = G.sky.time + 0.7
 			if list.size() < 3 and G.rng.randf() < 0.6:
@@ -670,28 +670,11 @@ func _warden(dt: float) -> void:
 	_thieves()
 
 
-## Отсидел: снова житель. Чужой, которого сюда сдал отряд, тоже остаётся здесь.
-static func freed(v: Dictionary, c: Dictionary) -> void:
-	var m := {"village": c.get("from", v.id), "index": int(c.index), "name": c.get("name", "")}
-	if c.has("who"):
-		m.who = c.who
-	Kin.enter(v, m)
-
-
-## Посадить кого-то из местных: он настоящий, в деревне на него меньше, пока не выйдет.
+## Посадить кого-то из местных.
 static func convict(v: Dictionary) -> Dictionary:
-	var some := Kin.pick(v, 3, true)
-	var i := some[G.rng.randi() % some.size()] if not some.is_empty() else 70 + G.rng.randi() % 400
-	var c := {"index": i, "name": Elder.name_at(v, i), "why": G.rng.randi() % CRIMES.size(), "t": G.sky.time + G.rng.randf_range(1.0, 2.5)}
-	var q := Kin.body(v, i)
-	c.who = Kin.leave(v, i)
+	var c := {"index": 70 + G.rng.randi() % 400, "why": G.rng.randi() % CRIMES.size(), "t": G.sky.time + G.rng.randf_range(1.0, 2.5)}
 	(v.get_or_add("convicts", []) as Array).append(c)
-	if q and not q.guest and q.brain == null and v.has("prison"):
-		q._drop_steps()
-		G.folk.jail.admit(v, c, q)
-	elif q:
-		G.folk.people.erase(q)
-		q.queue_free()
+	v.pop = maxi(1, int(v.pop) - 1)
 	if v.get("seen", false) and G.folk._live.has(v.id):
 		G.say(Lang.t("%s: в острог посадили своего, %s") % [v.name, CRIMES[c.why]])
 	return c
@@ -759,7 +742,8 @@ func take(v: Dictionary, c: Dictionary, at: Vector3) -> void:
 	q.collision_layer = G.LAYER_BODY
 	at.y = G.world.top(at.x, at.z) + 0.3
 	q.global_position = at
-	G.folk.squad.hire(q, c)
+	v.pop = int(v.pop) + 1  # hire убавит: из деревни он уже выбыл
+	G.folk.squad.hire(q)
 	var m: Dictionary = G.folk.squad.mates[-1]
 	m.thief = true
 	m.barred = v.id
@@ -1213,7 +1197,6 @@ func save() -> Dictionary:
 
 func restore(d: Dictionary) -> void:
 	on = d
-	on.erase("over")  # записались, пока темнел экран: приговор приводят в исполнение заново
 	guard = null
 	gate = {}
 	_cell = []

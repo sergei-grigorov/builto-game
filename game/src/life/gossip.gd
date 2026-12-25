@@ -15,7 +15,7 @@ const EYES := 45.0  # с такого расстояния видят, что т
 const SAIL := 2.5  # во столько раз быстрее вести идут от порта к порту
 const HOLD := 0.5  # слабее этого слух о тяжёлом не становится
 const GRAVE: Array[String] = ["steal", "wreck", "fire", "kill", "riot", "fled", "debt"]  # об этом помнят, пока не ответил
-static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих", "riot": "довёл своих до бунта", "fled": "сбежал из-под стражи", "wreck": "рушит дома", "debt": "не платит долгов", "drain": "увёл людей, и деревня опустела"})
+static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих", "riot": "довёл своих до бунта", "fled": "сбежал из-под стражи", "wreck": "рушит дома", "debt": "не платит долгов"})
 
 # Свои видели: [насколько портится настроение, с какой вероятностью уходит].
 const SHOCK: Dictionary = {"steal": [0.14, 0.03], "break": [0.14, 0.03], "hit": [0.28, 0.12], "fire": [0.38, 0.20], "wreck": [0.36, 0.16], "kill": [0.60, 0.42]}
@@ -54,7 +54,7 @@ func bad(v: Dictionary, what: String, k: int, known := false, info := {}) -> voi
 ## Что за игроком здесь помнят и ещё не простили.
 func sins(v: Dictionary) -> Array:
 	var told: Dictionary = v.get("told", {})
-	return acts.filter(func(a: Dictionary) -> bool: return told.has(a.id) and not a.has("shut") and float(a.t) > float(v.get("clean", -INF)) and (a.get("open", false) or G.sky.time - float(a.t) < OLD))
+	return acts.filter(func(a: Dictionary) -> bool: return told.has(a.id) and not a.has("shut") and float(a.t) > float(v.get("clean", -1.0)) and (a.get("open", false) or G.sky.time - float(a.t) < OLD))
 
 
 ## Во что обходится проступок: чем лучше о тебе думали, тем больше теряешь, а за повтор спрашивают строже.
@@ -222,7 +222,6 @@ static func seen_by(v: Dictionary, p: Vector3) -> bool:
 
 ## Деревня узнала. loud - какой доли слух дошёл.
 func hear(v: Dictionary, a: Dictionary, loud: float, from := "") -> void:
-	var cost := 0 if a.has("shut") or not WHAT.has(a.what) else toll(v, a.what, int(a.k))  # до того, как запомнили: первый слух - ещё не повтор
 	(v.get_or_add("told", {}) as Dictionary)[a.id] = loud
 	if a.what == "aid":
 		G.folk.grudge.heard(v, a, from)
@@ -237,7 +236,7 @@ func hear(v: Dictionary, a: Dictionary, loud: float, from := "") -> void:
 	var k := roundi(int(a.k) * loud)
 	if k <= 0:
 		return
-	v.rep = int(v.rep) - roundi(cost * loud)
+	v.rep = int(v.rep) - roundi(toll(v, a.what, int(a.k)) * loud)
 	v.rumor = {"what": a.what, "t": G.sky.time}
 	if v.get("seen", false):
 		G.say(Lang.t("%s: гости из деревни %s рассказали, что ты %s") % [v.name, from, WHAT[a.what]] if from != "" else Lang.t("%s: сюда дошли слухи, что ты %s") % [v.name, WHAT[a.what]], "bad")

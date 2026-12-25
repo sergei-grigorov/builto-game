@@ -322,9 +322,6 @@ func _there() -> void:
 	if now.st == "out":
 		now.st = "deal"
 		now.t = 0.0
-	elif now.st == "home" and _by_point(G.vec(now.at), _home()) > 5.0:
-		now.way = _back()  # запас или командир уже в другом месте
-		now.i = 1
 
 
 ## Взяли ношу из запаса и монеты на покупки. Чего за это время не стало, того не берут.

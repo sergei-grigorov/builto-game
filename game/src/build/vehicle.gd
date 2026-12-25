@@ -51,7 +51,6 @@ var row_power := 0.0  # -1..1: как гребут сейчас
 var rowed := 0.0  # сколько секунд ещё машут вёслами гребцы деревни
 var _paddle := 0.0
 var _paddle_dir := Vector3.ZERO
-var _paddle_n := 420.0  # с какой силой, Н
 var _tick := 0.0
 var _leak_say := 0.0
 var _forward := Vector3(0, 0, -1)
@@ -1123,7 +1122,7 @@ func _physics_process(dt: float) -> void:
 	if _paddle > 0.0:
 		_paddle -= dt
 		if _afloat:
-			apply_central_force(_paddle_dir * _paddle_n)
+			apply_central_force(_paddle_dir * 420.0)
 			var turn := global_basis.x.dot(_paddle_dir)
 			apply_torque(Vector3.UP * -turn * 260.0 * _len)
 	if _afloat and not moored:
@@ -1685,20 +1684,9 @@ var _splash := 0.0
 
 func paddle(dir: Vector3) -> void:
 	_paddle = 0.7
-	_paddle_n = 420.0
 	_paddle_dir = Vector3(dir.x, 0, dir.z).normalized()
 	G.snd.any("splash", 3, G.player.global_position, -9.0)
 	G.player.energy = maxf(0.0, G.player.energy - 1.2)
-
-
-## Толчок шестом от дна или от берега: крепче, чем веслом. Севшее краем на песок сдвигает с места.
-func punt(dir: Vector3) -> void:
-	_paddle = 0.55
-	_paddle_n = clampf(330.0 + mass * 1.1, 420.0, 1500.0)
-	_paddle_dir = Vector3(dir.x, 0, dir.z).normalized()
-	sleeping = false
-	if _afloat and linear_velocity.length() < 0.25:
-		linear_velocity += _paddle_dir * 0.35 + Vector3(0, 0.25, 0)
 
 
 func options(a: Acts) -> void:
@@ -1707,17 +1695,15 @@ func options(a: Acts) -> void:
 		return
 	if a.hand_kind() == "rod":
 		a.list.append(Acts.act(Lang.t("Забросить"), "rod", "cast", 0.7, func() -> void: a.angler.cast()))
-	a.list.append(Rank.low(Acts.act(Lang.t("Встать"), "@up", "", 0.0, G.player.leave_vehicle)))
-	a._o_kit(G.player.bag.hand())
-	a.snack()
+	a.list.append(Acts.act(Lang.t("Встать"), "@up", "", 0.0, G.player.leave_vehicle))
 	if a.hand_kind() == "paddle" and _afloat:
 		a.list.push_front(Acts.act(Lang.t("Грести"), a.hand_id(), "paddle", 0.9, func() -> void: paddle(-global_basis.z), true))
 	rig.helm_acts(a, global_transform.affine_inverse() * G.player.global_position)
-	a.list.append(Rank.low(Acts.act(Lang.t("На якорь") if not moored else Lang.t("Поднять якорь"), "anchor", "", 0.0, func() -> void:
+	a.list.append(Acts.act(Lang.t("На якорь") if not moored else Lang.t("Поднять якорь"), "anchor", "", 0.0, func() -> void:
 		moored = not moored
-		G.snd.at("metal", global_position))))
+		G.snd.at("metal", global_position)))
 	if G.folk.seas.open:
-		a.list.append(Rank.low(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle())))
+		a.list.append(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle()))
 	var s := Lang.t("%d км/ч") % int(linear_velocity.length() * 3.6)
 	if _sail > 0.0 or not rig.spars.is_empty():
 		var d := -global_basis.z

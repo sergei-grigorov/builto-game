@@ -51,12 +51,9 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(P.acts.list.size() == 1, "вожак: %s" % _names(P))
 		v.rep = -40
 		(P.acts.list[0].fn as Callable).call()
-		t.ok(G.hud.name_open == "join" and not b.me, "сперва спрашивают: идёшь ли к ним")
-		(G.hud.screen as JoinScreen)._go(b.enlist.bind(q0))
 		t.ok(not b.me, "с худой славой не берут")
 		v.rep = 0
 		(P.acts.list[0].fn as Callable).call()
-		(G.hud.screen as JoinScreen)._go((G.hud.screen as JoinScreen).o.yes)
 		t.ok(b.me and not b.job.is_empty(), "взяли, дело: %s" % (b.order() if not b.job.is_empty() else "-"))
 		var pays := 0
 		for what: String in ["wood", "stone", "fiber", "food"]:
@@ -280,21 +277,11 @@ func _strict(t: Node, b: Gang.Band, v: Dictionary) -> void:
 	b._wait = 0.0
 	await t.sec(1.5)
 	t.ok(b.late == 1, "ночью не у костра - замечание")
-	# В строгом отряде сперва наказывают, а гонят того, кого уже наказывали.
-	var idle := func() -> bool: return F.culprit.cases.any(func(o: Dictionary) -> bool: return o.k == "idle") or F.culprit.talk.get("case", {}).get("k", "") == "idle"
 	for i in 2:  # прежнее дело сдано, а новое ночью могут и не дать
 		b.job = {"what": "stone", "got": 0.0, "need": 4.0, "due": G.sky.time - 0.1}
 		b._wait = 0.0
 		await t.sec(1.0)
-	t.ok(b.me and idle.call(), "на третий раз - под стражу, ещё не гонят")
-	F.culprit.clear()
-	F.culprit.cases.clear()
-	F.culprit.book[b.id] = [G.sky.time]
-	b.job = {"what": "stone", "got": 0.0, "need": 4.0, "due": G.sky.time - 0.1}
-	b._wait = 0.0
-	await t.sec(1.0)
-	t.ok(not b.me, "наказан, а всё бездельничает - прогнали")
-	F.culprit.book.clear()
+	t.ok(not b.me, "на третий раз прогнали")
 	P.set_physics_process(true)
 	G.sky.time = ceilf(G.sky.time) + 0.36
 	await t.put(b.at + Vector3(6, 1.0, 5))
@@ -313,12 +300,7 @@ func _strict(t: Node, b: Gang.Band, v: Dictionary) -> void:
 	c0 = P.bag.count("coin")
 	P.global_position = q0.global_position + Vector3(1.5, 0.3, 0)
 	b.hurt(q0, b.lead())
-	t.ok(b.me and P.bag.count("coin") == c0 and F.culprit.cases.any(func(o: Dictionary) -> bool: return o.k == "fight"), "ударил своего - разберутся по порядку")
-	for i in 4:
-		b.hurt(q0, b.lead())
-	t.ok(not b.me and P.bag.count("coin") == c0 - 44, "бьёт дальше - отобрали заработанное, %d, и прогнали" % (c0 - P.bag.count("coin")))
-	F.culprit.clear()
-	F.culprit.cases.clear()
+	t.ok(not b.me and P.bag.count("coin") == c0 - 44, "ударил своего - отобрали %d" % (c0 - P.bag.count("coin")))
 
 
 func _acts(P: Node, q: Person) -> void:
@@ -458,11 +440,6 @@ func _fled(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	Engine.time_scale = 3.0
 	await t.sec(18.0)
 	Engine.time_scale = 1.0
-	if G.vec(b.at).distance_to(from) <= 8.0:
-		for o: Variant in men:
-			if is_instance_valid(o):
-				var w: Brain = (o as Person).brain
-				print("      стоят: %s №%s %s, шаг %s, ночлег «%s», круг %s, дорога %s, застрял %.1f, просьба %s, видит землю %s" % [o.pname, w.get("i") if w else "-", o.state, b.step, b.nap, b.has("ring"), (b.way as Array).slice(0, 2), o._stuck, o._steps.size(), G.terrain.loaded(o.global_position)])
 	t.ok(G.vec(b.at).distance_to(from) > 8.0, "без первого идут дальше: %.0f м" % G.vec(b.at).distance_to(from))
 	# Дошли до места: без вины имя не страдает.
 	var to: Dictionary = F.villages[b.to]
