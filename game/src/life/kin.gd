@@ -489,14 +489,10 @@ static func take(v: Dictionary, i: int) -> Dictionary:
 ## Умер или погиб: единственный путь к могиле. why - отчего: raid - набег на них, march - их поход, beast:вид, tree, age, player.
 static func die(v: Dictionary, i: int, why := "") -> void:
 	var r := rec(v, i)
-	if r.is_empty() or is_child(v, i):
-		return  # дети не гибнут, что бы ни случилось
+	if r.is_empty():
+		return
 	_mourn(v, r, why)
 	_out(v, i, r)
-
-
-static func is_child(v: Dictionary, i: int) -> bool:
-	return (v.get("kids", []) as Array).any(func(r: Variant) -> bool: return r is Dictionary and int(r.i) == i)
 
 
 static func _mourn(v: Dictionary, r: Dictionary, why: String) -> void:
