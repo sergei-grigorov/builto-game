@@ -363,24 +363,33 @@ static func hatch_of(s: Vehicle) -> Dictionary:
 		var mouth := Vector3.INF
 		var wide_at := 1e9
 		var shun := []
+		# Людские люки грузу не годятся: у судна с грузовым считаем только его.
+		var cargo := s.parts.any(func(k: Build.Piece) -> bool: return k.data.get("form", "") == "grate" and not k.data.has("sump"))
+		var half := 0.7
 		for p in s.parts:
 			var o := p.xf.origin
-			var hole: bool = p.item == "ladder" or p.data.get("form", "") == "grate"
+			var hole: bool = p.item == "ladder" and not cargo or p.data.get("form", "") == "grate" and not p.data.has("sump")
 			if hole and absf(o.z) < far:
 				far = absf(o.z)
 				z0 = o.z
-			if p.data.get("form", "") == "grate" and absf(o.z) < wide_at:
+				half = maxf(0.7, p.size.x * 0.5) if p.item != "ladder" else 0.7
+			if hole and p.item != "ladder" and absf(o.z) < wide_at:
 				wide_at = absf(o.z)
 				mouth = o
 			if hole or p.item == "mast" or p.fix in ["helm", "cannon", "pump", "chest", "barrel", "bench", "table", "bed"] or p.data.get("form", "") in ["galley", "bitts", "capstan"]:
 				shun.append([Vector2(o.x, o.z), maxf(0.35, minf(1.0, maxf(p.size.x, p.size.z) * 0.5))])
 		var seats := []
-		for dz: float in [1.6, -1.6, 2.4, -2.4, 3.4, -3.4]:
+		var pits := []
+		for e: Dictionary in lv:
+			pits.append_array(e.get("pits", []))
+		for dz: float in [half + 0.9, -half - 0.9, half + 1.7, -half - 1.7, half + 2.7, -half - 2.7]:
 			for x: float in [0.0, 0.22, -0.22]:
 				var c := Vector2(x * s._wide, z0 + dz)
 				if absf(c.y) > s._len * 0.30:
 					continue
 				var cost := absf(dz) * 0.5 + absf(c.y) * 0.1
+				if pits.any(func(q: Array) -> bool: return c.x > float(q[0]) - 0.6 and c.x < float(q[1]) + 0.6 and c.y > float(q[2]) - 0.6 and c.y < float(q[3]) + 0.6):
+					cost += 50.0
 				for q: Array in shun:
 					cost += maxf(0.0, 1.0 + float(q[1]) - c.distance_to(q[0])) * 4.0
 				seats.append([cost, c])

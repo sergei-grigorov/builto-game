@@ -1639,7 +1639,13 @@ class Hand extends RefCounted:
 		if leave:
 			_free()
 			return false
-		q.global_position = _world(at)
+		var here := _world(at)
+		if _under(here):
+			# Стоял и ждал, а груз пронесли прямо над ним: отступает.
+			var away := (here - l.node.global_position) * Vector3(1, 0, 1)
+			here += (away.normalized() if away.length() > 0.05 else Vector3.RIGHT) * 1.3 * dt
+			at = {"deck": -1, "p": l.v.global_transform.affine_inverse() * here} if at.has("deck") else {"p": here}
+		q.global_position = here
 		var f: Vector3 = s.face - q.global_position
 		if G.flat(f).length() > 0.1:
 			q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 7.0))

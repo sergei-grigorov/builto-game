@@ -231,7 +231,7 @@ func run(t: Node, seed_v: int) -> void:
 			F.fate._sail()
 			if not F.harbor.trips.is_empty():
 				break
-		print("    выход: рейсов %d, поселенцев %s, у пристани %s" % [F.harbor.trips.size(), F.harbor.trips.map(func(e: Dictionary) -> bool: return e.has("settlers")), F.fate.get("_sails")])
+		print("    выход: рейсов %d, поселенцев %s, ждут %s, идут пешком %d" % [F.harbor.trips.size(), F.harbor.trips.map(func(e: Dictionary) -> bool: return e.has("settlers")), [F.fate._voyage.is_empty(), F.fate._voyage.get("way")], F.exodus.bands.size()])
 		t.ok(not F.harbor.trips.is_empty() and F.harbor.trips[-1].has("settlers"), "вышли в море")
 		if not F.harbor.trips.is_empty():
 			var tr: Dictionary = F.harbor.trips[-1]

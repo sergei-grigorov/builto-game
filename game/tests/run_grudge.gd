@@ -189,6 +189,8 @@ func _word(t: Node) -> void:
 	var yes := 0
 	var no := ""
 	for q in men:
+		if F.elder.is_chief(q) or Kin.is_old(q.village, q.index):
+			continue  # глава и старики отказывают по своей причине
 		yes += int(Squad.willing(q))
 		if not Squad.willing(q):
 			no = F.squad.can_hire(q)

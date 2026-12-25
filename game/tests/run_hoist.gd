@@ -383,6 +383,10 @@ func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
 			var p := v.global_transform.affine_inverse() * l.node.global_position
 			r.out += int(absf(p.x) > v._wide * 0.5 + 0.2)
 	Engine.time_scale = 1.0
+	if not l.over:
+		print("    не довезли: отрезок ", l.leg, " из ", l.legs.map(func(q: Dictionary) -> String: return q.n), ", берег до ", l._shore_end(), ", пройдено %.2f, ждут %.1f" % [l.k, l._wait])
+		for h: Lading.Hand in l.aids + l.hands:
+			print("      ", h.q.pname, " роль ", h.role, " чужой ", h.alien, " на месте ", h.there, " где ", h.at, " путь ", h._way, " до груза %.1f" % h.q.global_position.distance_to(l.node.global_position if is_instance_valid(l.node) else Lading.world(v, l.from)))
 	return r
 
 
