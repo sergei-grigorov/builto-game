@@ -18,6 +18,12 @@ varying vec3 w;
 varying vec4 way; // глубина, метров до кромки, расстояние до глаз, туман
 varying float gone; // больше нуля - здесь уже рисует ближняя плитка
 varying float swell; // свет на склоне волны: больше единицы - гребень к солнцу
+varying flat vec3 shoal; // краски воды в этот час: мель, глубже, глубина, кромка, пена
+varying flat vec3 middle;
+varying flat vec3 deep;
+varying flat vec3 brink;
+varying flat vec3 froth;
+varying vec2 surf; // дыхание двух валиков пены у кромки
 varying float rim; // край ближней воды: здесь она становится такой же, как дальняя
 
 float wave(vec2 p, float t) {
@@ -48,6 +54,12 @@ void vertex() {
 	}
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	way = vec4(UV.x, UV.y, 0.0, 0.0);
+	shoal = mix(vec3(0.440, 0.755, 0.765), vec3(0.14, 0.32, 0.52), sea.z);
+	middle = mix(vec3(0.275, 0.590, 0.690), vec3(0.08, 0.21, 0.43), sea.z);
+	deep = mix(vec3(0.185, 0.420, 0.610), vec3(0.04, 0.12, 0.34), sea.z);
+	brink = lin(mix(vec3(0.660, 0.840, 0.700), vec3(0.22, 0.34, 0.44), sea.z));
+	froth = lin(vec3(0.985, 0.985, 0.960)) * max(lamp.rgb, vec3(0.12));
+	surf = vec2(0.07 * sin(sea.y * 0.7 + (w.x - w.z) * 0.22), 0.12 * sin(sea.y * 0.45 + w.x * 0.15));
 }
 
 void fragment() {
@@ -79,10 +91,7 @@ void fragment() {
 	} else {
 		// Глубина красит плавно: мель - бирюза, дальше гуще, вдали и на глубине - чистая синева.
 		float far = clamp(dist * 0.0125 - 0.10, 0.0, 1.0);
-		vec3 light = mix(vec3(0.440, 0.755, 0.765), vec3(0.14, 0.32, 0.52), sea.z);
-		vec3 mid = mix(vec3(0.275, 0.590, 0.690), vec3(0.08, 0.21, 0.43), sea.z);
-		vec3 deep = mix(vec3(0.185, 0.420, 0.610), vec3(0.04, 0.12, 0.34), sea.z);
-		c = mix(light, mid, st(0.1, 2.6, depth));
+		c = mix(shoal, middle, st(0.1, 2.6, depth));
 		c = mix(c, deep, max(far * 0.85, st(1.5, 9.0, depth) * 0.72));
 		c *= 1.0 + (slow.r - 0.5) * 0.30;
 		// Сквозь воду видно дно, рыб и борт судна: чем глубже, тем гуще, но рядом и сверху не глухо даже на глубине.
@@ -91,7 +100,7 @@ void fragment() {
 		// Широкие пухлые валы: гребень бирюзовый и светлый, ложбина гуще. Форму даёт сама волна, без выборок.
 		float top = (swell - 1.0) * 3.6 + (slow.g - 0.5) * 0.7;
 		float open = clamp((shore - 0.9) * 0.35, 0.0, 1.0);
-		c = mix(c, light * vec3(0.86, 1.0, 1.0), 0.38 * st(0.05, 0.75, top) * open * (1.0 - far * 0.6));
+		c = mix(c, shoal * vec3(0.86, 1.0, 1.0), 0.38 * st(0.05, 0.75, top) * open * (1.0 - far * 0.6));
 		c *= 1.0 - 0.15 * st(0.0, -0.8, top) * open;
 		if (dist < 60.0 && open > 0.0) {
 			// Редкие короткие мазки пены на гребнях, вытянутые вдоль вала.
@@ -124,16 +133,16 @@ void fragment() {
 		if (near_tile > 0.1 && shore < 2.2) {
 			// Берег: вода сходит на нет над песком, по кромке бежит белый валик пены, за ним второй, тающий.
 			float n = textureLod(noise_map, w.xz * 0.055 + 0.3 + vec2(t * 0.002, 0.0), 2.4).r - 0.5;
-			float m = shore + (0.07 * sin(t * 0.7 + (w.x - w.z) * 0.22) + n * 0.55) * clamp((shore + 0.2) * 1.7, 0.0, 1.0);
+			float m = shore + (surf.x + n * 0.55) * clamp((shore + 0.2) * 1.7, 0.0, 1.0);
 			float dw = max(fwidth(m), 0.002);
 			float strip = clamp((1.15 - m) / (dw + 0.75), 0.0, 1.0) * (1.0 - sea.w);
 			float thick = 0.105 + n * 0.16;
 			float foam = clamp((thick - abs(m - 0.13)) / (dw + 0.02) + 0.5, 0.0, 1.0);
-			foam = max(foam, 0.62 * clamp((thick * 0.55 - abs(m - 0.62 - 0.12 * sin(t * 0.45 + w.x * 0.15))) / (dw + 0.03) + 0.5, 0.0, 1.0));
+			foam = max(foam, 0.62 * clamp((thick * 0.55 - abs(m - 0.62 - surf.y)) / (dw + 0.03) + 0.5, 0.0, 1.0));
 			foam *= (1.0 - sea.w) * clamp((130.0 - dist) * 0.014, 0.0, 1.0) * step(-0.05, m);
-			c = mix(c, lin(mix(vec3(0.660, 0.840, 0.700), vec3(0.22, 0.34, 0.44), sea.z)), strip * 0.55);
+			c = mix(c, brink, strip * 0.55);
 			al = mix(al, mix(0.26, 0.66, st(0.0, 0.9, m)), strip);
-			c = mix(c, lin(vec3(0.985, 0.985, 0.960)) * max(lamp.rgb, vec3(0.12)), foam);
+			c = mix(c, froth, foam);
 			al = max(al, foam);
 		}
 	}
