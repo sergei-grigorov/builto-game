@@ -1646,9 +1646,10 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 		if _seg(q.global_position, base, base + line * L) < 0.8:
 			if q is Person:
 				q.set_meta("fate", "tree")
-				if f.men:
-					q.hurt(clampf((q as Person).hp - 8.0, 0.0, 45.0), base, null)  # задело ветвями: свои насмерть не давят
-					continue
+				# Своё дерево заденет ветвями, но насмерть не давит.
+				q.hurt(clampf((q as Person).hp - 8.0, 0.0, 45.0) if f.men else 70.0, base, null)
+				q.remove_meta("fate")
+				continue
 			q.hurt(70.0, base, null)
 	if _seg(G.player.global_position, base + line * 1.2, base + line * L) < 0.8:
 		G.player.hurt(38.0, Lang.t("придавило деревом"))

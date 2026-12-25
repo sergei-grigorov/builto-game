@@ -191,6 +191,7 @@ func _yield(a: Dictionary, b: Dictionary) -> void:
 	b.coins = int(b.coins) - gift
 	a.coins = int(a.coins) + gift
 	b.raided = snappedf(G.sky.time, 0.01)
+	b.lord = a.id  # данник, а не враг
 	peace(a, b, -5)
 	G.folk.elder.ties.fought.call_deferred(a, b, true)
 	if a.seen or b.seen:
