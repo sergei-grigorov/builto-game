@@ -320,7 +320,7 @@ func _apply() -> void:
 	var over := clampf(rain * 0.9 + (0.45 if weather == "clouds" else 0.0) + fog * 0.4, 0.0, 1.0)
 	var up := smoothstep(-3.0, 7.0, elev)  # сколько солнца над краем земли
 	# Тень и свет складываются в единицу: белое на солнце остаётся белым. Числа линейные.
-	var shade := Vector3(0.500, 0.440, 0.600).lerp(Vector3(0.330, 0.270, 0.330), low * 0.75).lerp(Vector3(0.500, 0.550, 0.600), over * 0.8)
+	var shade := Vector3(0.475, 0.425, 0.575).lerp(Vector3(0.330, 0.270, 0.330), low * 0.75).lerp(Vector3(0.500, 0.550, 0.600), over * 0.8)
 	var sun := (Vector3(1.03, 1.00, 0.96) - shade).lerp(Vector3(0.86, 0.52, 0.26), low * 0.85) * (1.0 - over * 0.78)
 	shade = shade.lerp(Vector3(0.050, 0.070, 0.150), night)
 	sun = Vector3(0.060, 0.085, 0.150) * (1.0 - over * 0.6) if moon else sun * up
