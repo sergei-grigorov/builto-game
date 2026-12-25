@@ -185,6 +185,10 @@ class Load extends Keep:
 			return ""
 		if Cargo.is_cargo(q.id) or q.id in ["boulder", "carcass"] or Hands.on_shoulder(q) and not st.id in Cargo.OPEN:
 			return Lang.t("%s сюда не положишь") % Items.title(q.id)
+		if not Stock.takes(st.id, q.id):
+			return Lang.t("Сюда кладут только: %s") % Lang.low(Items.title(Stock.KIND[st.id].id))
+		if Stock.KIND.has(st.id) and Stock.space(st) <= 0:
+			return Lang.t("Больше не влезает")
 		var one := Items.weight({"id": q.id, "n": 1})
 		if Cargo.weight(st) + one > float(Cargo.KG[st.id]):
 			return Lang.t("Больше не влезает: предел %d кг") % int(Cargo.KG[st.id])
