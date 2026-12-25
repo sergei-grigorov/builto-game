@@ -181,11 +181,10 @@ func strike(a: Dictionary, b: Dictionary) -> void:
 	var n := clampi(int(a.pop) / 2 + 1, 3, 7)
 	var who := Kin.pick(a, n)  # идут настоящие жители: кто не вернётся, того в деревне больше нет
 	n = who.size()
-	var from := _muster(b.p, dir)
 	for i in n:
-		var p := from + dir.cross(Vector3.UP) * (i - n * 0.5) * 2.4 + dir * (i % 3) * 2.0
+		var p: Vector3 = b.p + dir.rotated(Vector3.UP, (i - n * 0.5) * 0.09) * (52.0 + (i % 3) * 2.0)
 		if G.world.water_level(p.x, p.z) > -900.0:
-			p = from
+			p = b.p + dir * (44.0 + i)
 		var w := Warrior.new()
 		w.own = a
 		w.foe = b
@@ -212,25 +211,6 @@ func strike(a: Dictionary, b: Dictionary) -> void:
 	G.snd.ui("ui_no")
 
 
-## Откуда выходит набег: со стороны своей деревни и так, чтобы не встать на глазах у игрока.
-static func _muster(c: Vector3, dir: Vector3) -> Vector3:
-	var best := c + dir * 46.0
-	var far := 0.0
-	for r: float in [118.0, 104.0, 90.0, 76.0, 62.0, 52.0]:
-		for a: float in [0.0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8]:
-			var p := c + dir.rotated(Vector3.UP, a) * r
-			if G.world.water_level(p.x, p.z) > -900.0 or Ford.crosses(p, c):
-				continue
-			p.y = G.world.top(p.x, p.z)
-			if Rim.unseen(p):
-				return p
-			var d := p.distance_to(G.player.global_position)
-			if d > far:
-				far = d
-				best = p
-	return best
-
-
 func _alive(list: Array) -> Array:
 	return list.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not q.dead and q.brain is Warrior)
 
@@ -250,7 +230,7 @@ func _raid(dt: float) -> void:
 		raid.hold += dt if in_place > 0 else 0.0
 		if raid.hold > 9.0:
 			over = "win"
-	if raid.t > 190.0 or not G.folk._live.has(b.id):
+	if raid.t > 150.0 or not G.folk._live.has(b.id):
 		over = "win" if men.size() * might(a) / maxf(1.0, a.pop) > foes.size() * might(b) / maxf(1.0, b.pop) else "lose"
 	if over == "":
 		return
@@ -335,9 +315,6 @@ class Warrior extends Brain:
 	var _look := 0.0
 	var _vain := 0  # стрелы подряд, от которых цели ничего не сделалось
 	var _was := 0.0  # здоровье цели при прошлом выстреле
-
-	func _init() -> void:
-		walks = true
 
 	func setup(v: Dictionary, i: int) -> void:
 		var t := Folk.tier(v)
