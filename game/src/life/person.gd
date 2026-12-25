@@ -1138,6 +1138,7 @@ func _shut_eyes(on: bool) -> void:
 
 
 static var _lid: ArrayMesh
+const LID := Vector3(0.0520, 0.0555, 0.0410)  # полуоси века, метров
 
 
 ## Два пухлых века с тёмной дугой ресниц. Место, поворот и размер глаз - из tools/art/human.py (там же рост модели, 1,1):
@@ -1304,7 +1305,6 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 				continue
 			if _dine > 0.0:
 				var up := smoothstep(0.35, 0.95, sin(tm * 1.9))
-const LID := Vector3(0.0520, 0.0555, 0.0410)  # полуоси века, метров
 				_pose("arm" + q, Vector3(1.20 + (0.85 * up if q == "R" else 0.0), 0, -0.22 * o - (0.12 * up if q == "R" else 0.0)), k)
 				continue
 			_pose("arm" + q, Vector3(0.85, 0, 0.05 * o), k)
