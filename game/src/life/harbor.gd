@@ -985,6 +985,8 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		G.say(Lang.t("Судно из деревни %s заметило тебя и подходит") % v.name, "ok")
 		return true
 	t.hail = wait - dt
+	if t.told and d < s._len * 0.5 + 6.0 and (G.player.climbing or G.player.in_water):
+		t.hail = maxf(float(t.hail), 8.0)  # уже у борта и лезет по трапу: без него не уходят
 	if t.told and G.player.deck == s:
 		# Влез сам по трапу: ждут, что скажет, а промолчит - везут попутчиком.
 		t.board = float(t.get("board", 0.0)) + dt

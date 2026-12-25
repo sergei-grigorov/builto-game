@@ -1271,6 +1271,11 @@ func _follow(dt: float) -> Vector3:
 			var hull := Detour.ship_at(s.go, 0.35) if s.go != Vector3.INF and not s.has("track") else []
 			if not hull.is_empty():
 				s.go = Detour.stand(hull, s.go, global_position)  # к судну подходят снаружи
+			var up := Dockside.ascent(village, global_position, s.go) if s.go != Vector3.INF and not s.has("track") and not s.get("ramp", false) else Vector3.INF
+			if up != Vector3.INF:
+				_steps.push_front({"go": up, "r": 1.0, "do": "", "t": 0.0, "carry": s.get("carry", ""), "ramp": true, "wait": 60.0, "fn": Callable()})
+				s = _steps[0]
+				s.ok = true
 		_carry(s.get("carry", ""))
 		state = "walk"
 		var to: Vector3 = (s.go - global_position) * Vector3(1, 0, 1) if s.go != Vector3.INF else Vector3.ZERO
@@ -1283,7 +1288,8 @@ func _follow(dt: float) -> Vector3:
 					return to
 				# Не пробиться: вырастает у цели, если на него не смотрят.
 				if not s.has("wait") and (global_position.distance_to(G.player.global_position) > 22.0 or s.do in Toil.HARD and not Brain.seen(global_position + Vector3(0, 1, 0)) and not Brain.seen(s.go + Vector3(0, 1, 0))):
-					global_position = Vector3(s.go.x, G.world.surface(s.go.x, s.go.z, minf(s.go.y, G.world.top(s.go.x, s.go.z)) + 1.0) + 0.1, s.go.z)
+					var over := Brain.footing(s.go)
+					global_position = Vector3(s.go.x, (over if over > G.world.top(s.go.x, s.go.z) + 0.05 else G.world.surface(s.go.x, s.go.z, minf(s.go.y, over) + 1.0)) + 0.1, s.go.z)
 				elif s.do in Toil.HARD and to.length() > float(s.r) + 3.0:
 					_drop_steps()  # махать за десять шагов от дела незачем
 					return Vector3.ZERO
@@ -1578,6 +1584,7 @@ func _vacant(p: Vector3) -> bool:
 
 var _lying := false
 var lodging: Variant = null  # своё место для сна, если оно не дома: шалаш, гамак
+var hearth := Vector3.INF  # из отряда, а ночует у себя дома в деревне: см. Lodger
 var tied := false  # руки связаны: см. Convoy
 var tray := false  # несёт миску и кружку перед собой
 var rolled := false  # на этом месте кровати нет: стелет свою лежанку
@@ -1664,7 +1671,7 @@ func _bunk() -> Transform3D:
 	if lodging != null:
 		_padded = rolled
 		return lodging
-	if brain != null:
+	if brain != null and hearth == Vector3.INF:
 		_padded = true
 		return _on_ground(global_position, _yaw)
 	var r := _refuge()

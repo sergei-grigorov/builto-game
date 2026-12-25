@@ -119,6 +119,9 @@ func _trade(t: Node) -> void:
 	# Утро: лавочник выходит из дома и идёт к прилавку сам.
 	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -6.5))
+	# Прежние проверки застали его днём за прилавком: пусть сперва дойдёт до дома.
+	await t.till(func() -> bool: return not is_instance_valid((S._men.get(v.id, {}) as Dictionary).get((v.shops as Array).find(shop))), 90.0)
+	G.sky.time = floorf(G.sky.time) + 7.4 / 24.0
 	await t.sec(2.0)
 	t.ok(S.refuse(v, shop) != "", "рано: %s" % S.refuse(v, shop))
 	G.sky.time = floorf(G.sky.time) + 7.7 / 24.0
