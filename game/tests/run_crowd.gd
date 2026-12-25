@@ -97,9 +97,13 @@ func _e(t: Node) -> void:
 	G.sky.time = floorf(G.sky.time) + 0.79
 	var most := [0]
 	var fireside := func() -> Array:
-		G.sky.time = minf(G.sky.time, floorf(G.sky.time) + 0.83)
+		G.sky.time = minf(G.sky.time, floorf(G.sky.time) + 0.81)  # позже первые уже расходятся по домам
 		most[0] = maxi(most[0], (men.call() as Array).filter(func(q: Person) -> bool: return q.state == "sit" and q.global_position.distance_to(v.fire) < 4.5).size())
 		return men.call()
+	# Кто рубил лес, тому до огня ещё идти.
+	await t.till(func() -> bool:
+		fireside.call()
+		return most[0] > 1, 60.0)
 	var w := await _watch(t, fireside, 35.0)
 	print("    кто где: ", (men.call() as Array).map(func(q: Person) -> String: return "№%d %s, до огня %.0f, до игрока %.0f, цель %.0f, в работе %d, дорога %d, земля %s, час %.1f, путь %d" % [q.index, q.state, q.global_position.distance_to(v.fire), q.global_position.distance_to(G.player.global_position), q.global_position.distance_to(q._goal), q._steps.size(), q._way.size(), G.terrain.loaded(q.global_position), G.sky.hour(), q._path.size()]))
 	print("    людей %d, у огня сидят %d, замеров %d, слились %d, ближе всего %.2f м, дольше всего %d замеров подряд" % [(men.call() as Array).size(), most[0], w[0], w[1], w[2], w[3]])

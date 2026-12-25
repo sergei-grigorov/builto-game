@@ -20,6 +20,7 @@ var _met := false
 
 func _init() -> void:
 	polite = true
+	walks = true
 
 
 ## Раз в несколько секунд: у кого из соседей беда и не пора ли просить.
@@ -68,9 +69,10 @@ static func send(v: Dictionary, what: String) -> Person:
 			return q
 	# Деревня ещё далеко: гонец появляется на дороге, за спиной или за деревьями.
 	var way := ((v.p as Vector3) - me) * Vector3(1, 0, 1)
-	for i in 9:
-		var p := me + way.normalized().rotated(Vector3.UP, (i + 1) / 2 * 0.35 * (1 if i % 2 else -1)) * 38.0
-		if G.world.water_level(p.x, p.z) < -900.0 and (i > 6 or not Brain.seen(Vector3(p.x, G.world.top(p.x, p.z) + 1.0, p.z))):
+	for i in 18:
+		var p := me + way.normalized().rotated(Vector3.UP, (i % 9 + 1) / 2 * 0.35 * (1 if i % 2 else -1)) * (46.0 if i < 9 else minf(way.length(), Rim.MAN + 2.0))
+		p.y = G.world.top(p.x, p.z)
+		if G.world.water_level(p.x, p.z) < -900.0 and Rim.unseen(p):
 			# Гонец - из тех, кто живёт в деревне: ушедший в отряд за неё уже не просит.
 			var who := Kin.pick(v, 4)
 			return Brain.spawn(v, who[-1], "farmer", p, b) if not who.is_empty() else null
@@ -197,7 +199,7 @@ func drive(q: Person, dt: float) -> Array:
 	var me := G.player.global_position
 	if gone:
 		var home := Brain.to(q, q.village.p)
-		if home.length() < 14.0 or q.global_position.distance_to(me) > 55.0 or _t > 90.0:
+		if home.length() < 14.0 or Rim.unseen(q.global_position) or _t > 90.0:
 			done = true
 		bound = q.village.p
 		return [home.normalized(), 2.0]

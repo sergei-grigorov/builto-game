@@ -1175,6 +1175,9 @@ func _free_will() -> void:
 	state = "idle"
 	_t = 0.0
 	if b.ghost:
+		if Leaver.wants(self, b):
+			Leaver.send(self)
+			return
 		G.folk.people.erase(self)
 		queue_free()
 
@@ -1898,6 +1901,8 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		G.say(Lang.t("Жители это запомнят"), "bad")
 	if hp <= 0.0:
 		dead = true
+		if who is Creature:
+			G.folk.defend.mourn(self, who)
 		if who == G.player and Kin.has(village, index):
 			(village.get_or_add("taken", []) as Array).append([snappedf(G.sky.time, 0.01), woman, index])
 		Kin.die(village, index)

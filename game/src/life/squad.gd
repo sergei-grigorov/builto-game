@@ -1149,29 +1149,9 @@ func _pick(q: Person, what: String) -> Array:
 	if not (go[1] as Array).is_empty():
 		return go[1]
 	it = go[0]
-	var out := [_pluck(it, q)]
-	# Далеко за одной травинкой не ходят: рвут охапку, что растёт рядом с первой.
-	if G.flat((it.p as Vector3) - depot).length() > 20.0:
-		var more := []
-		for x in range(-1, 2):
-			for z in range(-1, 2):
-				var c := Flora.cell(it.p) + Vector2i(x, z)
-				for o: Dictionary in G.flora._near[c].items if G.flora._near.has(c) else G.flora.items_of(c):
-					if not _taken.has(o.id) and not G.flora.gone.has(o.id) and not o.get("young", false) and G.flat((o.p as Vector3) - (it.p as Vector3)).length() < 14.0 and absf((o.p as Vector3).y - (it.p as Vector3).y) < 3.0 and grows.call(FloraDefs.LIST[o.k], o) and not Ford.crosses(it.p, o.p):
-						more.append(o)
-		more.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.p as Vector3).distance_squared_to(it.p) < (b.p as Vector3).distance_squared_to(it.p))
-		for o: Dictionary in more.slice(0, 5):
-			out.append(_pluck(o, q))
-	return out
-
-
-## Сорвать одно растение.
-func _pluck(it: Dictionary, q: Person) -> Dictionary:
 	_taken[it.id] = true
-	return {"go": it.p, "r": 1.0, "do": "lift", "t": 1.2, "face": it.p, "carry": "", "undo": func() -> void: _taken.erase(it.id), "fn": func() -> void:
+	return [{"go": it.p, "r": 1.0, "do": "lift", "t": 1.2, "face": it.p, "carry": "", "undo": func() -> void: _taken.erase(it.id), "fn": func() -> void:
 		_taken.erase(it.id)
-		if G.flora.gone.has(it.id):
-			return
 		var d: Dictionary = FloraDefs.LIST[it.k]
 		for id: String in d.get("give", {}):
 			gain(q, id, int(d.give[id]))
@@ -1179,7 +1159,7 @@ func _pluck(it: Dictionary, q: Person) -> Dictionary:
 			G.flora.gone["b" + str(it.id)] = G.sky.day() + 3
 			G.flora.rebuild_at(it.p)
 		else:
-			G.flora.remove(it, d.get("grow", 4))}
+			G.flora.remove(it, d.get("grow", 4))}]
 
 
 # --- дом

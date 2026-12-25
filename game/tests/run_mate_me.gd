@@ -212,6 +212,9 @@ func pick(t: Node) -> int:
 	while not K.me.held.get("loose", false) and n < 30:
 		if K.guarded():
 			await wait(t, func() -> bool: return K.guarded() == null, 10.0)  # кто-то повернулся: замирает
+		if K.guarded() and n % 6 == 0:
+			var q := K.guarded()
+			print("      смотрит %s: %s, дело %s, до него %.1f м, час %.1f" % [q.pname, q.state, q._steps.map(func(e: Dictionary) -> String: return e.do), q.global_position.distance_to(G.player.global_position), G.sky.hour()])
 		K.fiddle()
 		n += 1
 		await t.sec(0.1)

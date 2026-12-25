@@ -1,6 +1,7 @@
 extends RefCounted
 ## Люди против зверя и привал в пути. Буквы: c - волк у лагеря ночью, b - медведь на рубщика, v - волк и ребёнок в деревне,
-## h - привал в дороге и утро, w - мирный олень и женщина в отряде.
+## h - привал в дороге и утро, w - мирный олень и женщина в отряде, s - запись посреди привала, z - запись посреди боя,
+## 1..4 - неделя в деревне с таким номером, игрок рядом и ничего не делает, 0 - тридцать дней четырёх деревень без игрока.
 
 var T: Node
 var P: Player
@@ -35,6 +36,16 @@ func run(t: Node, seed_v: int) -> void:
 		await _halt()
 	if only.contains("v"):
 		await _village()
+	if only.contains("s"):
+		await _saved_halt()
+	if only.contains("z"):
+		await _saved_fight()
+	for k in 5:
+		if only.contains(str(k)):
+			if k == 0:
+				await _alone()
+			else:
+				await _week(k - 1)
 	Engine.time_scale = 1.0
 	_clear()
 
@@ -334,3 +345,145 @@ func _village() -> void:
 		_clear()
 	await T.sec(8.0)
 	T.ok(G.folk.people.all(func(q: Variant) -> bool: return not is_instance_valid(q) or (q as Person).alarm.is_empty()), "все вернулись к делам")
+
+
+## Записать, открыть заново и прожить несколько секунд. Файл за собой убирает.
+func _reload() -> void:
+	var dir := Saver.create("Привал", 7)
+	G.saver.path = "%s/%s" % [Saver.DIR, dir]
+	G.saver.save()
+	var rules := G.rules
+	Engine.time_scale = 1.0
+	P = null
+	T.P = null
+	await T.game.dispose()
+	await T.sec(0.3)
+	await T.begin(7, dir, rules)
+	P = G.player
+	s = G.folk.squad
+	vil = G.folk.villages[vil.id]
+	G.opt.tips = false
+	_clear()
+	G.saver.path = ""
+	Saver.erase(dir)
+	await T.sec(6.0)
+
+
+func _tents(at: Vector3) -> int:
+	return Array(G.build.structure.near(at, 24.0)).filter(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].data.has("halt")).size()
+
+
+func _saved_halt() -> void:
+	print("  запись посреди привала")
+	_clear()
+	P.home = Vector3.INF
+	s.depot = Vector3.INF
+	await T.stand(home + Vector3(0, 0.3, 0))
+	_clock(20.4)
+	s.store = {"bread": 12}
+	_crew([["м", "wood", "follow"], ["м", "hunt", "log"], ["ж", "cook", "follow"], ["м", "build", "follow"]], home)
+	Engine.time_scale = 4.0
+	var ready: bool = await T.till(func() -> bool: return s.halt.on() and s.halt.fire() != null and s.halt.done >= 2, 40.0)
+	T.ok(ready, "привал стоит")
+	_clock(23.4)
+	await T.sec(60.0)
+	var at := s.halt.at
+	var where := {}
+	for m: Dictionary in s.mates:
+		where[m.name] = s.person(m).global_position
+	var parts := _tents(at)
+	await _reload()
+	T.ok(s.halt.on() and G.flat(s.halt.at - at).length() < 0.2, "после загрузки привал на месте")
+	T.ok(s.halt.fire() != null, "костёр горит")
+	T.ok(_tents(at) == parts and parts > 0, "шалаши целы: деталей было %d, стало %d" % [parts, _tents(at)])
+	T.ok(s.mates.size() == 4 and s.mates.all(func(m: Dictionary) -> bool: return m.has("halt") and s.person(m) != null and s.person(m).global_position.distance_to(where[m.name]) < 14.0), "люди там, где были: " + _all())
+	Engine.time_scale = 4.0
+	await T.sec(60.0)
+	print("    ночью: ", _all())
+	T.ok(s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).state == "sleep").size() == 3, "снова спят, один караулит")
+	_clock(5.5)
+	var risen: bool = await T.till(func() -> bool: return not s.halt.on(), 20.0)
+	await T.sec(4.0)
+	T.ok(risen and G.fires.near_lit(at, 4.0) == null, "утром снялись, костёр залит")
+	T.ok(_tents(at) == 0, "от шалашей ничего не осталось")
+	T.ok(s.mates.all(func(m: Dictionary) -> bool: return not m.has("halt") and s.person(m) != null and s.person(m).state != "sleep"), "все на ногах: " + _all())
+	Engine.time_scale = 1.0
+
+
+func _saved_fight() -> void:
+	print("  запись посреди боя")
+	_clock(10.0)
+	await T.stand(home + Vector3(0, 0.3, 0))
+	s.depot = home + Vector3(3, 0, -2)
+	s.store = {}
+	_crew([["м", "guard", "follow"], ["м", "wood", "log"], ["м", "build", "follow"], ["ж", "cook", "follow"]], home)
+	await T.sec(6.0)
+	var c := _beast("bear", home + Vector3(12, 0, 0))
+	c.chase(s.person(s.mates[0]))
+	var on: bool = await T.till(func() -> bool: return s.mates.any(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).alarm.get("do", "") == "fight"), 10.0)
+	T.ok(on, "бой идёт: " + _all())
+	await _reload()
+	T.ok(s.mates.size() == 4 and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).alarm.is_empty()) and G.folk.defend.now.is_empty(), "после загрузки все целы, тревоги нет: " + _all())
+	Engine.time_scale = 3.0
+	var work: bool = await T.till(func() -> bool: return not s.person(s.mates[1])._steps.is_empty(), 30.0)
+	T.ok(work, "рубщик снова рубит")
+	Engine.time_scale = 1.0
+
+
+## Неделя деревни на глазах: звери ходят как обычно, игрок стоит и не помогает.
+func _week(k: int) -> void:
+	_crew([], home)
+	G.fauna._t = 1.0
+	var near := G.folk.around(P.global_position, 4)
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return G.flat(a.p).distance_to(G.flat(home)) < G.flat(b.p).distance_to(G.flat(home)))
+	var v: Dictionary = near[k]
+	Ages.hurry(v)
+	v.doom = 1e9
+	var o: Vector3 = v.p + Vector3(9, 0, 12)
+	o.y = G.world.top(o.x, o.z)
+	await T.stand(o + Vector3(0, 0.5, 0), 60.0)
+	await T.sec(8.0)
+	var from := G.sky.time
+	var pop := int(v.pop)
+	print("  неделя в деревне %s, жителей %d" % [v.name, pop])
+	G.folk.defend.lost.clear()
+	G.folk.defend.raids = 0
+	Engine.time_scale = 10.0
+	var day := 0
+	while G.sky.time - from < 7.5:
+		await T.sec(5.0)
+		P.health = 100.0
+		P.food = 100.0
+		P.thirst = 100.0
+		P.fresh = 100.0
+		if G.sky.time - from > day:
+			day += 1
+			print("    день %d, жителей %d, тревог %d, погибли %s" % [day, int(v.pop), G.folk.defend.raids, G.folk.defend.lost])
+	Engine.time_scale = 1.0
+	var n := G.folk.defend.lost.size()
+	T.ok(n <= 2, "за неделю от зверей погибло: %d, тревог %d, жителей было %d, стало %d" % [n, G.folk.defend.raids, pop, int(v.pop)])
+
+
+## Тридцать дней без игрока: деревни живут по часам, звери там никого не трогают.
+func _alone() -> void:
+	print("  тридцать дней без игрока")
+	_crew([], home)
+	G.fauna._t = 1.0
+	G.folk.defend.lost.clear()
+	var all := G.folk.around(P.global_position, 4).slice(0, 4)
+	var pop := []
+	for v: Dictionary in all:
+		Ages.hurry(v)
+		v.last = G.sky.time
+		pop.append(int(v.pop))
+	for d in 30:
+		G.sky.time += 1.0
+		P.food = 100.0
+		P.thirst = 100.0
+		await T.sec(0.4)
+	for v: Dictionary in all:
+		Ages.owe(v)
+		Ages.hurry(v)
+	var now := all.map(func(v: Dictionary) -> int: return int(v.pop))
+	T.ok(G.folk.defend.lost.is_empty(), "от зверей не погиб никто: %s" % [G.folk.defend.lost])
+	T.ok(range(all.size()).all(func(i: int) -> bool: return now[i] >= 3), "деревни живы: было %s, стало %s" % [pop, now])

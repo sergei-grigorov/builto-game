@@ -813,7 +813,9 @@ func _hunt(dt: float) -> void:
 		if _foe == G.player:
 			G.player.hurt(float(d.dmg) * G.rng.randf_range(0.8, 1.2), Lang.t("убил ") + Lang.low(d.n))
 		else:
-			_foe.hurt(float(d.get("dmg", 8)) * (0.6 if _foe is Person else 1.5), global_position, self)  # человек уворачивается и отбивается
+			var dmg := float(d.get("dmg", 8)) * (0.6 if _foe is Person else 1.5)  # человек уворачивается и отбивается
+			var foe := _foe
+			foe.hurt(G.folk.defend.bite(self, foe, dmg) if foe is Person else dmg, global_position, self)
 
 
 var _odd_way := 1.0

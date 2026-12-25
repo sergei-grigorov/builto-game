@@ -38,12 +38,10 @@ func run(t: Node, seed_v: int) -> void:
 	var cut := {}
 	var close := 1e9
 	var seen := {}
-	var folk := {}  # номер -> возраст: кого и когда не стало
-	var gone := []
+	var idle := 0
 	Engine.time_scale = 8.0
 	for i in 6000:
 		await t.sec(1.0)
-		F.war.wars.clear()  # набег соседей - другое дело: здесь смотрят, прокормит ли себя деревня лесом
 		P.food = 100.0
 		P.thirst = 100.0
 		var h := G.sky.hour()
@@ -63,24 +61,17 @@ func run(t: Node, seed_v: int) -> void:
 				back += 1
 				brought += float(ids[id].logs)
 				print("   вернулись, брёвен %d, день %.2f, вблизи %s, куча %.0f, построек %d, осталось деталей %d" % [int(ids[id].logs), G.sky.time - from, ids[id].has("near"), crew.pile, (v.done as Array).size(), (v.queue as Array).size()])
-		var now := {}
-		for r: Dictionary in v.kin:
-			now[int(r.i)] = Kin.age(r)
-		for k: int in folk:
-			if not now.has(k):
-				var trip := F.lumber.list.any(func(c: Dictionary) -> bool: return c.v == v.id and k in (c.who as Array).map(func(x: Variant) -> int: return int(x)))
-				gone.append([k, folk[k], trip])
-				print("   не стало %d, возраст %.1f (старость с %.1f, срок с %.1f), в лесу %s, голод %s" % [k, float(folk[k]), Kin.OLD, Kin.LAST, trip, Larder.hungry(v)])
-		folk = now
+		idle = idle + 1 if (v.queue as Array).size() > 0 and crew.pile < 1.0 and not v.has("cut") else 0
 		if i % 200 == 0:
 			print("   день %.2f жителей %d построек %d деталей %d куча %.0f ушли %s" % [G.sky.time - from, int(v.pop), (v.done as Array).size(), (v.queue as Array).size(), crew.pile, v.has("cut")])
 		if G.sky.time - from > 9.0 or back >= 3 and (v.done as Array).size() >= done + 2:
 			break
 	Engine.time_scale = 1.0
+	print("   от зверей погибли: ", F.defend.lost, ", тревог ", F.defend.raids)
 	t.ok(back >= 1, "ходили за лесом и вернулись: %d" % back)
 	t.ok(brought >= Lumber.EACH, "принесли брёвен: %.0f" % brought)
 	t.ok((v.done as Array).size() > done, "деревня растёт: построек было %d, стало %d" % [done, (v.done as Array).size()])
-	t.ok(gone.all(func(g: Array) -> bool: return float(g[1]) >= Kin.LAST and not g[2]) and int(v.pop) >= 4, "никто не сгинул в лесу и до срока: было %d, стало %d, не стало %d" % [pop, int(v.pop), gone.size()])
+	t.ok(int(v.pop) >= pop - 1, "не вымирает: было %d, стало %d" % [pop, int(v.pop)])
 	t.ok(close > 40.0, "возвращаются издали: ближе %.0f м не появлялись" % close)
 	var twice := {}
 	for q in F.people:

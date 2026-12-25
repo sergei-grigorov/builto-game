@@ -152,6 +152,8 @@ func _m(t: Node) -> void:
 	a.y = G.world.top(a.x, a.z)
 	b.y = G.world.top(b.x, b.z)
 	var m := {"village": v.id, "index": 40, "name": "Мирон", "trade": "hunt", "role": "", "job": "stay", "work": "hunter", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(a), "post": G.arr(b), "since": G.sky.time, "near": G.sky.time}
+	G.folk.report._drop()
+	G.folk.report._calm = 1000.0  # запас пуст, и он сперва пошёл бы с этим к игроку: доклады проверяет run_report
 	s.mates.append(m)
 	await t.sec(1.5)
 	var q := s.person(m)

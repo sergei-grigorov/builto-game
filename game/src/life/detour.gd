@@ -109,7 +109,7 @@ static func _region(ids: Array) -> Array:
 		var z := x.cross(Vector3.UP)
 		var hx := (absf(b.x.dot(x)) * p.size.x + absf(b.y.dot(x)) * p.size.y + absf(b.z.dot(x)) * p.size.z) * 0.5
 		var hz := (absf(b.x.dot(z)) * p.size.x + absf(b.y.dot(z)) * p.size.y + absf(b.z.dot(z)) * p.size.z) * 0.5
-		var tent: bool = p.data.has("tent") or p.data.has("trek") or p.item in ["bough", "bough_fir"]
+		var tent: bool = p.data.has("tent") or p.data.has("halt") or p.data.has("trek") or p.item in ["bough", "bough_fir"]
 		foot.append(_slab(Transform3D(Basis(x, Vector3.UP, z), Vector3(o.x, g, o.z)), hx, hz, "hut" if tent else ""))
 	return _lump(foot) if foot.size() <= MANY else _raster(foot)
 

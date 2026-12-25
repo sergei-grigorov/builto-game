@@ -562,7 +562,7 @@ func _embark(v: Dictionary, from: Dictionary, men: Array) -> bool:
 		return false
 	var mine := Harbor.ships_of(from).filter(G.folk.harbor._idle)
 	var start: Vector3 = (mine[0] as Vehicle).global_position if not mine.is_empty() else Harbor.dock(from, 7.0)
-	if mine.is_empty() and start.distance_to(G.player.global_position) < 170.0:
+	if mine.is_empty() and not Dockside.hidden(start):
 		return false
 	var q := {"v": v, "a": from, "men": men, "way": null, "s": mine[0] if not mine.is_empty() else null, "at": start}
 	_voyage = q

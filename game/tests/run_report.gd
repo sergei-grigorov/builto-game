@@ -227,6 +227,7 @@ func _cabin() -> void:
 		else:
 			T.ok(Knock.door_to(v, (q.brain as Mate).post.at).is_empty() and float(r.gap) < 2.4, "вошёл и стал рядом: %.1f м" % float(r.gap))
 			var vis: Knock.Visit = R.now.visit
+			print("    игрок в осях судна ", Knock.spot(v), ", хотел стоять ", c.at, ", дверь между ними ", Knock.door_to(v, (q.brain as Mate).post.at), ", на палубе ", G.player.deck == v)
 			print("    у игрока: ", {"двери": vis._shuts.size(), "at_door": vis.at_door, "пройдено": (q.brain as Mate).visit.get("passed", []).size(), "дом": vis.home.at, "сам": (q.brain as Mate).post.at})
 			R._drop()
 			await T.till(func() -> bool: return R._out.is_empty(), 60.0)

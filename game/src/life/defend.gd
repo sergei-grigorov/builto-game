@@ -10,12 +10,17 @@ const NEAR := 22.0  # ближе этого остальные прячутся
 const SPOT := 24.0  # караульный видит зверя
 const MOST := 5  # больше на одного зверя не идут
 const WEAK := 18.0  # тяжело ранен: отходит
+const SIGHT := 45.0  # дальше от игрока звери на людей не охотятся и не убивают
+const WARY := 5.0  # суток после гибели деревня настороже: зверь ранит, но не убивает
 const DARK := 21.9
 const DAWN := 5.4
 
 var now: Dictionary = {}  # номер зверя -> {c, foe, base, spot, calm, t}
 var _on: Array[Person] = []  # кого сейчас ведёт тревога
+var lost: Array = []  # кто погиб от зверя: {who, v, k, t}
+var raids := 0  # сколько раз поднимали тревогу
 var _t := 0.0
+var _heal := 20.0
 var _said := 0
 var _shifts: Dictionary = {}  # отряд -> [до какой мс верно, кто караулит]
 
@@ -45,6 +50,12 @@ func tick(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = BEAT
+	_heal -= BEAT
+	if _heal < 0.0:
+		_heal = 20.0
+		for q in G.folk.people:
+			if is_instance_valid(q) and q.hp < 60.0 and q.alarm.is_empty() and (q.brain == null or q.brain is Mate):
+				q.hp = minf(60.0, q.hp + 3.0)  # раны заживают за треть суток
 	var bases: Variant = null
 	for c in G.fauna.list:
 		if not wild(c) or now.has(c.get_instance_id()):
@@ -74,7 +85,7 @@ func tick(dt: float) -> void:
 
 ## Дикий зверь идёт и на людей, а не только на игрока: на того, кто под открытым небом и не у огня.
 func _prowl(c: Creature) -> void:
-	if c.blown or c._afloat or c.hp < float(c.d.hp) * 0.4:
+	if c.global_position.distance_to(G.player.global_position) > SIGHT or c.blown or c._afloat or c.hp < float(c.d.hp) * 0.4:
 		return
 	var angry: bool = c.d.mood == "angry"
 	var far := 4.0 if angry else 18.0 if G.sky.is_night() else 12.0
@@ -167,6 +178,7 @@ func patrol(b: Mate, q: Person, at: Vector3) -> Array:
 
 
 func _raise(c: Creature, spot: bool, at: Vector3) -> void:
+	raids += 1
 	now[c.get_instance_id()] = {"c": c, "foe": c._foe, "base": at, "spot": spot, "calm": 0.0, "t": 0.0}
 
 
@@ -235,6 +247,27 @@ func _step(w: Dictionary, id: int) -> void:
 		drive_off(c, from)
 	elif w.spot and w.t > 9.0 and not men.is_empty():
 		c.chase(men[0])  # не ушёл от крика и огня - бой
+
+
+## Сколько здоровья отнимет укус. Вдали от игрока и там, где недавно уже погибли, зверь только ранит и уходит.
+func bite(c: Creature, q: Person, dmg: float) -> float:
+	if q.hp > dmg:
+		return dmg
+	var v := q.village
+	if c.global_position.distance_to(G.player.global_position) < SIGHT and G.sky.time - float(v.get("mauled", -99.0)) > WARY:
+		return dmg
+	drive_off(c, q.global_position)
+	return maxf(0.0, q.hp - 4.0)
+
+
+## Погиб от зверя: незаметно для игрока это не проходит.
+func mourn(q: Person, c: Creature) -> void:
+	q.village.mauled = snappedf(G.sky.time, 0.01)
+	lost.append({"who": q.pname, "v": q.village.get("id", ""), "k": c.kind, "t": G.sky.time})
+	if lost.size() > 40:
+		lost.pop_front()
+	if q.brain == null:
+		G.say(Lang.t("%s: погиб житель, %s. Напал зверь: %s") % [q.village.name, q.pname, Lang.low(c.d.n)], "bad")
 
 
 ## Прогнали: уходит далеко и сегодня уже не вернётся.

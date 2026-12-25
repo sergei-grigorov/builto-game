@@ -507,8 +507,7 @@ static func _parted(v: Dictionary, r: Dictionary) -> void:
 ## Кого зовут на опасное или дальнее дело: сперва мужчины, без старшего, стариков и тех, кто на виду. n - сколько нужно.
 static func pick(v: Dictionary, n: int, seen := false) -> Array[int]:
 	var boss := Elder.chief(v)
-	var far: Array = G.folk.lumber.away(v).map(func(x: Variant) -> int: return int(x)) if v.has("cut") else []  # лесорубов дома нет: ни в поход, ни под чужой меч
-	var list := of(v).filter(func(r: Dictionary) -> bool: return int(r.i) != boss and not int(r.i) in far and age(r) < OLD and (seen or body(v, int(r.i)) == null))
+	var list := of(v).filter(func(r: Dictionary) -> bool: return int(r.i) != boss and age(r) < OLD and (seen or body(v, int(r.i)) == null))
 	var both := sexes(v)
 	var out: Array[int] = []
 	for w: bool in [false, true]:

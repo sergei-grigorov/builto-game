@@ -90,7 +90,12 @@ func _camp_night(name: String, far: float, sleeps := false) -> void:
 	_clock(22.8)
 	Engine.time_scale = 4.0
 	await T.sec(60.0)
-	print("    ночью: ", _where())
+	print("    ночью: ", _where(), " | тревог из-за зверей ", G.folk.defend.raids)
+	for m: Dictionary in s.mates:
+		var q := s.person(m)
+		if q and q.state == "walk" and m.job != "guard":
+			var b := s.bed_of(m)
+			print("    идёт: %s стоит %s, лежанка %s, топчется %.0f с, путь %s, пришёл %s" % [m.name, q.global_position - home, b.xf.origin - home if b else "нет", (q.brain as Mate)._toss, q._path, q._way])
 	T.ok(_down() >= 4, "%s: ночью спят, лежат %d" % [name, _down()])
 	var spot := home
 	if far > 10.0:

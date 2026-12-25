@@ -248,7 +248,10 @@ func _q(t: Node) -> void:
 	t.ok(j != null and j.mode == "out", "запись посреди: дело идёт дальше")
 	if j == null:
 		return
-	await wait(t, done, 400.0)
+	# Ночью не носят, а с рейда шлюпкой выходит дольше, чем по сходням: держим день и даём доделать.
+	await wait(t, func() -> bool:
+		G.sky.time = floorf(G.sky.time) + clampf(fposmod(G.sky.time, 1.0), 0.27, 0.80)
+		return done(), 900.0)
 	_note("разгрузили")
 	var left := v.parts.filter(func(p: Build.Piece) -> bool: return Refit.kind(p) != "").map(func(p: Build.Piece) -> String: return p.item)
 	t.ok(done() and left.is_empty(), "на борту один корпус, осталось: %s" % [left])

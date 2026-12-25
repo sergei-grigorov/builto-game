@@ -162,6 +162,7 @@ func _t(t: Node) -> void:
 		bed = minf(bed, all[i].global_position.distance_to(o + Vector3(4.5, 0, 0)))
 		for j in i:
 			gap = minf(gap, (all[i] as Fire).global_position.distance_to(all[j].global_position))
+	print("    костры: ", all.map(func(f: Fire) -> String: return "%s на %s горит %s, угли %.0f, кусков %d, до середины %.1f" % [f.kind, f.on, f.lit, f.coals, f.slots.size(), f.global_position.distance_to(o)]), " люди ", s.mates.slice(0, 5).map(func(m: Dictionary) -> String: return "%s %s" % [m.trade, s.person(m)._steps.map(func(e: Dictionary) -> String: return e.do) if s.person(m) else "нет"]))
 	t.ok(w.fires == 2, "двадцать ртов: костров %d" % w.fires)
 	t.ok(gap >= Kitchen.GAP and bed >= Kitchen.GAP - 0.2, "не впритирку: между кострами %.1f м, до лежанки %.1f м" % [gap, bed])
 	t.ok(s.count("meat_cooked") >= 20, "сготовили %d" % s.count("meat_cooked"))
