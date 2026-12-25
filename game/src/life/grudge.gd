@@ -43,7 +43,6 @@ func helped(v: Dictionary, what: String, n: float) -> void:
 
 ## Торговля - тоже помощь: сотня монет оборота идёт за доброе дело, оружие и железо - вдвое.
 func traded(v: Dictionary, id: String, cost: int) -> void:
-	G.folk.graves.offered(v, id)
 	helped(v, "arms" if arms(id) else "trade", cost * 0.01 * DEED)
 
 

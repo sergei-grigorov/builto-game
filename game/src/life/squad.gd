@@ -215,13 +215,10 @@ static func is_woman(m: Dictionary) -> bool:
 
 ## Человек идёт с игроком. out - запись того, кто из своей деревни уже ушёл: сиделец, беглец.
 func hire(q: Person, out := {}) -> void:
-	var hut := G.arr(q.home) if not q.guest and q._roofed(q.home) else []
 	q._drop_steps()
 	q._get_up()
 	q.guest = true
 	var m := {"village": q.village.id, "index": q.index, "name": q.pname, "trade": _trade_of(q), "role": "", "job": "follow", "work": q.role, "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(q.global_position), "since": G.sky.time, "near": G.sky.time}
-	if not hut.is_empty():
-		m.hut = hut  # где жил: в родной деревне ночует у себя, см. Lodger
 	if out.is_empty():
 		Kin.hired(q.village, m, q)
 	elif out.has("who"):
@@ -1082,7 +1079,6 @@ func _logs(q: Person) -> Array:
 	it = go[0]
 	_taken[it.id] = true
 	var beats := [0]
-	var due := {}  # брёвна на плече: в записи они уже в запасе, см. in_hand
 	var side := ((depot - (it.p as Vector3)) * Vector3(1, 0, 1)).normalized()
 	return [{"go": (it.p as Vector3) + side * 0.9, "r": 1.4, "do": "chop", "t": 45.0, "face": it.p, "carry": "", "undo": func() -> void: _taken.erase(it.id), "each": func() -> bool:
 			if G.flora.gone.has(it.id):
@@ -1094,8 +1090,7 @@ func _logs(q: Person) -> Array:
 				return int(beats[0]) > 9
 			return G.flora.chop(it, q.global_position, 2.4) <= 0.0, "fn": func() -> void: _taken.erase(it.id)},
 		{"go": Vector3.INF, "r": 1.0, "do": "cut", "t": 5.0, "face": it.p, "carry": "", "fn": func() -> void:
-			due.log = 3
-			lift_logs(it.p)}] + _by_water(q, it) + [_put_step(q, "log", 3, "log").merged({"due": due})]
+			lift_logs(it.p)}] + _by_water(q, it) + [_put_step(q, "log", 3, "log")]
 
 
 ## Свои брёвна от этого дерева забирают с земли, чужих не трогают.

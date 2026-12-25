@@ -77,8 +77,7 @@ class Order extends RefCounted:
 	var toil := 0.0
 	var land_toil := 0.0
 	var still := 0.0
-	var short := false
-	var idle := 0  # сколько раз подряд не нашлось свободных рук  # лодка есть, а грести некому: новых дел на берегу пока не раздают
+	var short := false  # лодка есть, а грести некому: новых дел на берегу пока не раздают
 	var away := 0.0
 	var fit := 0.0
 	var hands := 0  # сколько своих на палубе
@@ -1657,26 +1656,10 @@ func _muster() -> void:
 		for q: Person in idlers(o.v):
 			if near == null or q.global_position.distance_to(o.pile.origin) < near.global_position.distance_to(o.pile.origin):
 				near = q
-		o.idle = o.idle + 1 if near == null and busy == 0 else 0
-		if o.idle > 20 and o.lots.any(func(l: Dictionary) -> bool: return l.has("parcel") and l["in"] and l.at in ["store", "shore"] and not l.get("done", false)):
-			near = _spare(o)  # покупку игрока оплатили: ради неё отрывают от обычных дел
 		if near:
 			var steps := next(o.v, near)
 			if not steps.is_empty():
 				near.assign(steps)
-
-
-## Все при деле: ближний, кто ещё ничего не несёт и не держит в руках чужой работы.
-func _spare(o: Order) -> Person:
-	var best: Person = null
-	for q: Variant in G.folk.people:
-		if not is_instance_valid(q) or (q as Person).village != o.v or q.brain != null or q.guest or q.kid or q.dead or q.state == "sleep" or q._angry > 0.0 or q._scare > 0.0 or q._steps.is_empty() or q._on or q._load.visible or _jobs.has(q.get_instance_id()):
-			continue
-		if q._steps[0].has("ride") or q._steps[0].get("late", false) or q._steps.any(func(s: Dictionary) -> bool: return str(s.do) == "wrap"):
-			continue
-		if best == null or q.global_position.distance_to(o.pile.origin) < best.global_position.distance_to(o.pile.origin):
-			best = q
-	return best
 
 
 ## Кого можно позвать.

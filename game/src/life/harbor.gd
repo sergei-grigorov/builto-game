@@ -269,8 +269,7 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
 			var z := a.z + q.y * S
 			var l := w.water_level(x, z)
 			var ends := q.length() * S < 24.0 or (q - goal).length() * S < 24.0
-			# Последняя клетка бывает на суше: сетка идёт от судна, а место у берега точное, к нему и ведём.
-			if q != goal and (l < -900.0 or not ends and l - w.height(x, z) < need):
+			if l < -900.0 or not ends and l - w.height(x, z) < need:
 				continue
 			cost[q] = g
 			from[q] = c
