@@ -133,6 +133,9 @@ func _toss(t: Node) -> void:
 	await t.shot("u_toss2")
 	t.hold("axe_iron")
 	var spare: Dictionary = P.bag.left
+	var kept := P.bag.slots.duplicate()
+	for i in range(1, Bag.SIZE):
+		P.bag.slots[i] = {}  # налегке: с полным рюкзаком бревно не взвалить
 	P.bag.left = {}
 	t.ok(P.acts.shoulder({"id": "log", "n": 1}) and P.bag.hand().id == "log" and P.bag.left.get("id", "") == "axe_iron", "взвалил бревно - топор в другой руке")
 	await t.sec(0.6)
@@ -142,6 +145,8 @@ func _toss(t: Node) -> void:
 	await t.sec(1.0)
 	t.ok(P.bag.hand().get("id", "") == "axe_iron" and P.bag.left.is_empty(), "сбросил - топор снова в рабочей")
 	P.bag.left = spare
+	for i in range(1, Bag.SIZE):
+		P.bag.slots[i] = kept[i]
 	t.hold("brick", 6)
 	await t.sec(0.2)
 	# Повёл пальцем прямо с кнопки: смотрит по сторонам, а не бросает.
