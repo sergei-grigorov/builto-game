@@ -1,7 +1,7 @@
 extends RefCounted
 ## Люди против зверя и привал в пути. Буквы: c - волк у лагеря ночью, b - медведь на рубщика, v - волк и ребёнок в деревне,
 ## h - привал в дороге и утро, w - мирный олень и женщина в отряде, s - запись посреди привала, z - запись посреди боя,
-## 1..4 - неделя в деревне с таким номером, игрок рядом и ничего не делает, 0 - тридцать дней четырёх деревень без игрока.
+## r - три набега соседей подряд: раненых много, погибших единицы, 1..4 - неделя в деревне с таким номером, игрок рядом и ничего не делает, 0 - тридцать дней четырёх деревень без игрока.
 
 var T: Node
 var P: Player
@@ -40,6 +40,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _saved_halt()
 	if only.contains("z"):
 		await _saved_fight()
+	if only.contains("r"):
+		await _raids()
 	for k in 5:
 		if only.contains(str(k)):
 			if k == 0:
@@ -501,6 +503,8 @@ func _alone() -> void:
 	var now := all.map(func(v: Dictionary) -> int: return int(v.pop))
 	T.ok(G.folk.defend.lost.is_empty(), "от зверей не погиб никто: %s" % [G.folk.defend.lost])
 	T.ok(range(all.size()).all(func(i: int) -> bool: return now[i] >= 3), "деревни живы: было %s, стало %s" % [pop, now])
+	var sum := func(list: Array) -> int: return list.reduce(func(x: int, y: int) -> int: return x + y, 0)
+	T.ok(sum.call(now) >= sum.call(pop), "в среднем не меньше начального: было %d, стало %d" % [sum.call(pop), sum.call(now)])
 
 
 ## Отчего выбыл или пришёл: по стеку вызовов.
@@ -515,3 +519,58 @@ func _why(i: int, v: Dictionary) -> String:
 		if is_instance_valid(q) and (q as Person).index == i and is_same((q as Person).village, v) and (q as Person).brain is War.Warrior:
 			return ("в своём походе" if ((q as Person).brain as War.Warrior).attack else "в набеге на деревню") + " (" + how + ")"
 	return how if how != "" else "сам"
+
+
+## Набеги при игроке: бьются до трети, тяжелораненые садятся и выживают, после набега обе деревни отдыхают.
+func _raids() -> void:
+	print("  набеги")
+	_crew([], home)
+	_clear()
+	var F := G.folk
+	F.war._tick = 1e9
+	F.war.raid = {}
+	var near := F.around(vil.p, 4).filter(func(w: Dictionary) -> bool: return w.id != vil.id and not w.get("wild", false))
+	var foe: Dictionary = near[0]
+	var o: Vector3 = vil.p + Vector3(9, 0, 12)
+	o.y = G.world.top(o.x, o.z)
+	_clock(10.0)
+	await T.stand(o + Vector3(0, 0.5, 0), 60.0)
+	for w: Dictionary in [vil, foe]:
+		w.doom = 1e9
+		Kin.found(w, 9)
+	F._people(vil)
+	await T.sec(6.0)
+	for k in 3:
+		_clock(10.0)
+		vil.erase("raided")
+		foe.erase("raided")
+		vil.erase("lord")
+		foe.erase("lord")
+		var was := [int(vil.pop), int(foe.pop)]
+		F.war.declare(foe, vil, "проба")
+		F.war.strike(foe, vil)
+		if F.war.raid.is_empty():
+			T.ok(false, "набег не начался")
+			return
+		var n := [int(F.war.raid.n), int(F.war.raid.m)]
+		var hurt := {}
+		var t := 0.0
+		Engine.time_scale = 2.0
+		while not F.war.raid.is_empty() and t < 230.0:
+			await T.sec(1.0)
+			t += 1.0
+			for q in F.people:
+				if is_instance_valid(q) and q.brain is War.Warrior and (q.brain as War.Warrior).down:
+					hurt[q.get_instance_id()] = true
+		T.ok(F.war.raid.is_empty(), "набег %d кончился за %d с, шло %d против %d, тяжелораненых %d" % [k + 1, t, n[0], n[1], hurt.size()])
+		T.ok(was[0] - int(vil.pop) <= 1 and was[1] - int(foe.pop) <= 1, "погибло не больше одного с каждой стороны: %s -> %s" % [was, [int(vil.pop), int(foe.pop)]])
+		T.ok(not War.rested(vil) and not War.rested(foe), "обе отдыхают")
+		await T.sec(20.0)
+		T.ok(F.people.all(func(q: Variant) -> bool: return not is_instance_valid(q) or (q as Person).guest or (q as Person).village != vil or not (q as Person).brain is War.Warrior), "защитники снова живут обычной жизнью")
+	while Kin.size(vil) > 4:
+		Kin.leave(vil, int(vil.kin[-1].i))
+	vil.erase("raided")
+	F.war.declare(foe, vil, "проба")
+	F.war.strike(foe, vil)
+	T.ok(F.war.raid.is_empty() and not F.war.at_war(foe, vil) and int(vil.pop) == 4, "на четверых не нападают: дань и мир")
+	Engine.time_scale = 1.0

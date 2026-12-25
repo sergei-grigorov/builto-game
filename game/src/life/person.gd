@@ -1880,6 +1880,10 @@ func _arrive() -> void:
 
 
 func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
+	if who is Person and (brain is War.Warrior or (who as Person).brain is War.Warrior):
+		dmg = G.folk.war.soften(self, dmg)
+		if dmg <= 0.0:
+			return
 	hp -= dmg
 	G.snd.say(self, "hurt", 2.0)
 	Fx.burst(global_position + Vector3(0, 1.2, 0), Color("a8332a"), 6, 1.6, 0.03)
