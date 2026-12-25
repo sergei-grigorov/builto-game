@@ -1091,7 +1091,7 @@ func _lie_down() -> void:
 func _flat_out() -> void:
 	_hop = 0.0
 	_sk.rotation = Vector3(PI * 0.5, PI, 0)
-	_sk.position = Vector3(0, 0.15, 0.86)
+	_sk.position = Vector3(0, 0.15, 1.6 - 0.74 / scale.x)  # голова на подушке, какого бы роста ни был
 	_tool.mesh = null
 	_load.visible = false
 	for q: String in ["hips", "chest", "head", "armL", "armR", "legL", "legR"]:
