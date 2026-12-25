@@ -58,6 +58,7 @@ var yard := Shipyard.new(self)  # судно, которое строят
 var stock := Magazine.new(self)  # ядра, порох и вода на палубе
 var strip := Strip.new(self)  # разобрать судно
 var breaker := Breaker.new(self)  # пустить судно ко дну и уйти в шлюпках
+var recoat := Repaint.new(self)  # перекраска готового судна
 var mend := Repair.new(self)  # пробоины, вода в трюме, починка борта
 var cabins := Cabin.new(self)  # дома, которые строит отряд
 var court := Court.new(self)  # провинности, стража и дух людей
@@ -440,6 +441,7 @@ func tick(dt: float) -> void:
 	over.tick(dt)
 	breaker.tick(dt)
 	strip.tick(dt)
+	recoat.tick(dt)
 	_check -= dt
 	if _check < 0.0:
 		_check = 20.0
@@ -2765,7 +2767,7 @@ func save() -> Dictionary:
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])
-	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
+	return {"recoat": recoat.save(), "name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
@@ -2799,6 +2801,7 @@ func restore(d: Dictionary) -> void:
 	mine.erase("seek")
 	yard.restore(d.get("yard", {}))
 	mend.restore(d.get("mend", {}))
+	recoat.restore(d.get("recoat", {}))
 	stock.restore(d.get("stock", {}))
 	breaker.restore(d.get("breaker", {}))
 	strip.restore(d.get("strip", {}))

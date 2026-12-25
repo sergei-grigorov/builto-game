@@ -681,8 +681,6 @@ static func want(v: Dictionary) -> int:
 	var h := absi(hash(str(v.id) + "size")) % 100
 	if v.get("dead", false) or v.has("empty") and v.has("lots"):
 		return 0
-	if v.has("hist"):
-		return Layout.want(v)
 	if v.get("city", false):
 		return 80 + h * 32 / 100
 	if v.get("town", false):
@@ -766,124 +764,43 @@ static func plan(v: Dictionary, n: int, used: Array, f: Transform3D, port: bool,
 	return out
 
 
-## Участок под постройку вместе с крыльцом и свесами.
-static func room_of(key: String) -> Vector2:
-	return size_of(Ruins.plain(key)) + (Vector2(0.7, 2.2) if key[0] == "s" else Vector2(1.6, 2.4))
-
-
-## Общественных построек ещё не умеем - места под них не держим.
-static func civic(_kind: String) -> bool:
-	return false
-
-
-## Каким будет дом номер i. before - ключи уже стоящих соседей.
-static func choose(job: Dictionary, i: int, _before: Array) -> String:
-	var r := absi(hash([job.id, i, "kind"]))
-	return "l%s%d" % [job.style, [0, 1, 2, 3, 1, 3][r % 6] if int(job.tier) > 1 else r % 3]
-
-
-## Что нужно знать о месте потоку, который его размечает.
-func _job(v: Dictionary) -> Dictionary:
-	v.hist = 1
-	var t := Layout.tier(v)
-	var had: Array = v.get("lots", [])
-	var job := {"id": v.id, "style": v.style, "fire": v.fire, "a0": v.a0, "tier": t, "links": Layout.links(v) if not v.has("streets") else [], "streets": v.get("streets", []), "ways": v.get("ways", []), "have": had.duplicate(true), "used": _used(v)}
-	job.homes = maxi(0, Layout.want(v) - had.filter(func(l: Array) -> bool: return (l[4] as String)[0] != "p").size())
-	job.asked = Layout.want(v)
-	job.civic = Layout.civic(job).filter(func(q: Array) -> bool: return civic(q[0]))
-	for l: Array in had:
-		for q: Array in job.civic:
-			if (l[4] as String).begins_with("p" + q[0] + "."):
-				job.civic.erase(q)
-				break
-	if G.folk._shore(v):
-		job.along = float(v.shore[2]) + PI * 0.5  # деревня тянется вдоль воды
-		if not v.has("port"):
-			job.shore = v.shore
-			job.yard = G.folk._yard(v)
-			job.p = v.p
-	return job
-
-
-## Размечаем то, до чего игрок ещё не дошёл.
-static func _drawn(job: Dictionary) -> Dictionary:
-	if int(job.tier) > 1 and job.has("shore"):
-		var s := Port.scout(job)
-		for g: Dictionary in ([s] + (s.wings as Array)) if s.has("f") else []:
-			# Берег под будущую набережную не застраивают.
-			var x := -float(g.len) * 0.5
-			while x < float(g.len) * 0.5 + 6.0:
-				var o: Vector3 = (g.f as Transform3D) * Vector3(x, 0, Port.DEEP * 0.5)
-				(job.used as Array).append([o.x, o.z, Port.DEEP * 0.5 + 4.6])
-				x += 5.0
-			if is_same(g, s) and int(job.tier) == 3:
-				job.sea = G.flat((g.f as Transform3D) * Vector3(0, 0, Port.DEEP + 3.0))
-	return Layout.plan(job, job.homes, job.civic, room_of, func(i: int, before: Array) -> String: return choose(job, i, before))
-
-
-## Разметка готова: первая - место стоит таким, каким жило до игрока, дальше участки ждут артель.
-func _settled(v: Dictionary, job: Dictionary, got: Dictionary) -> void:
-	var first := not v.has("streets")
-	if first == (job.streets as Array).is_empty():
-		v.streets = got.streets
-		v.ways = got.ways
-		var all: Array = v.get_or_add("lots", [])
-		for l: Array in got.lots:
-			l[6] = 1 if first else 0
-			all.append(l)
-		if first and int(job.tier) > 1:
-			v.town = true
-			_age_stone(v)
-			if not Fate.holds(v) and got.lots.size() > 8:
-				for i in range(got.lots.size() - 1, got.lots.size() - 9, -1):
-					if (got.lots[i][4] as String)[0] != "p":
-						got.lots[i][4] = Ruins.with(got.lots[i][4], Ruins.SITE)
-						break
-	v.asked_lots = job.asked
-	v.civic_t = job.tier
-	if first and v.get("ready", false) and not v.has("empty"):
-		Kin.found(v, Layout.souls(v))
-	tread(v)
-	var t: Town = towns.get(v.id)
-	if t:
-		_frame(t)
-		G.flora.cleared(t.box)
-		t.dirty = true
-
-
-## Разметить место сразу: игрок оказался рядом раньше, чем успел поток.
-func lay_out(v: Dictionary) -> void:
-	if v.has("streets"):
-		return
-	var job := _job(v)
-	_settled(v, job, _drawn(job))
-
-
-## Нужна ли разметка: место новое, стало тесно или поднялось на ступень.
-static func _due_plan(v: Dictionary) -> bool:
-	return not v.has("streets") or Layout.want(v) > int(v.get("asked_lots", 0)) or Layout.tier(v) > int(v.get("civic_t", 0))
-
-
 func _survey(v: Dictionary) -> void:
 	var t: Town = towns[v.id]
-	if v.has("hist"):
-		if not v.has("streets"):
-			var c := Vector2i(floori(v.p.x / Folk.CELL), floori(v.p.z / Folk.CELL))
-			for i in 18:
-				if not G.folk.ready_at(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i > 8):
-					return  # соседей ещё не знаем: куда вести дороги?
-		t.busy = true
-		var job := _job(v)
-		G.job(func() -> void:
-			var got := _drawn(job)
-			(func() -> void:
-				t.busy = false
-				if towns.get(job.id) == t:
-					_settled(v, job, got)).call_deferred())
-		return
 	t.busy = true
-	var used := _used(v)
+	var used := []
+	for i in (v.plots as Array).size():
+		var k: String = v.done[i] if i < (v.done as Array).size() else ""
+		if k in ["pier", "wall", "port"] or Folk.FLEET.has(k):
+			continue
+		used.append([v.plots[i][0], v.plots[i][2], 10.5 if k in ["hall", "barrack", "tall", "tower3", "manor", "belfry", "store", "pub"] else 8.6])
+	for l: Array in v.get("lots", []):
+		used.append([l[0], l[2], 7.0])
+	# Колокольне место держат с самого начала: потом его займут дома.
+	if v.get("city", false) and not (v.done as Array).has("belfry") and not v.has("church"):
+		var at := G.folk._find_place(v, 4.4, true)
+		if at != Vector3.INF:
+			v.church = G.arr(at)
+	if v.has("church"):
+		used.append([v.church[0], v.church[2], 11.0])
+	if v.has("fort"):
+		used.append([v.fort[0], v.fort[2], 14.0])
+	if (v.get("graves", {}) as Dictionary).has("p"):
+		used.append([v.graves.p[0], v.graves.p[1], Graves.ROOM + 5.0])
+	if v.has("prison"):
+		used.append([v.prison[0][0], v.prison[0][2], 7.5])
+	var y: Array = v.get("yard", [])
+	if not y.is_empty():
+		used.append([y[0], y[1], 10.0])
+	if v.get("shore") != null and v.has("shore"):
+		used.append([v.shore[0], v.shore[1], 7.0])
 	var port: bool = v.has("port")
+	for g: Array in v.port.get("wings", []) if port else []:
+		var e := G.arr_xf(g[0])
+		var x := -float(g[1]) * 0.5
+		while x < float(g[1]) * 0.5 + 4.0:
+			var o := e * Vector3(x, 0, Port.DEEP * 0.5)
+			used.append([o.x, o.z, Port.DEEP * 0.5 + 4.6])
+			x += 4.0
 	var f := G.arr_xf(v.port.xf) if port else Transform3D(Basis(Vector3.UP, float(v.a0)), v.fire)
 	var n := want(v)
 	var half := 66.0 if v.get("city", false) else 40.0 if v.get("town", false) else 26.0
@@ -913,45 +830,6 @@ func _survey(v: Dictionary) -> void:
 			t.dirty = true).call_deferred())
 
 
-## Что уже занято: [x, z, радиус].
-func _used(v: Dictionary) -> Array:
-	var used := []
-	for i in (v.plots as Array).size():
-		var k: String = v.done[i] if i < (v.done as Array).size() else ""
-		if k in ["pier", "wall", "port"] or Folk.FLEET.has(k):
-			continue
-		used.append([v.plots[i][0], v.plots[i][2], 10.5 if k in ["hall", "barrack", "tall", "tower3", "manor", "belfry", "store", "pub"] else 8.6])
-	for l: Array in v.get("lots", []) if not v.has("hist") else []:
-		used.append([l[0], l[2], 7.0])
-	# Колокольне место держат с самого начала: потом его займут дома.
-	if v.get("city", false) and not v.has("hist") and not (v.done as Array).has("belfry") and not v.has("church"):
-		var at := G.folk._find_place(v, 4.4, true)
-		if at != Vector3.INF:
-			v.church = G.arr(at)
-	if v.has("church"):
-		used.append([v.church[0], v.church[2], 11.0])
-	if v.has("fort"):
-		used.append([v.fort[0], v.fort[2], 14.0])
-	if (v.get("graves", {}) as Dictionary).has("p"):
-		used.append([v.graves.p[0], v.graves.p[1], Graves.ROOM + 5.0])
-	if v.has("prison"):
-		used.append([v.prison[0][0], v.prison[0][2], 7.5])
-	var y: Array = v.get("yard", [])
-	if not y.is_empty():
-		used.append([y[0], y[1], 10.0])
-	if v.get("shore") != null and v.has("shore"):
-		used.append([v.shore[0], v.shore[1], 7.0])
-	var port: bool = v.has("port")
-	for g: Array in v.port.get("wings", []) if port else []:
-		var e := G.arr_xf(g[0])
-		var x := -float(g[1]) * 0.5
-		while x < float(g[1]) * 0.5 + 4.0:
-			var o := e * Vector3(x, 0, Port.DEEP * 0.5)
-			used.append([o.x, o.z, Port.DEEP * 0.5 + 4.6])
-			x += 4.0
-	return used
-
-
 ## Каменные дома идут от середины: доля камня зависит от возраста города, окраины остаются бревенчатыми.
 func _age_stone(v: Dictionary) -> void:
 	if not v.get("city", false):
@@ -974,15 +852,11 @@ func tread(v: Dictionary) -> void:
 		v.trod = true
 	elif v.get("trod", true):
 		v.trod = false
-		v.erase("paved")
 		Trails.lay(v.id, PackedFloat32Array(), AABB(v.fire - Vector3(80, 0, 80), Vector3(160, 1, 160)))
 
 
 ## Улицы: разбитая земля перед каждым рядом домов, главная улица, площадь у огня и дорожки к дверям. См. Trails.
 func lay(v: Dictionary) -> void:
-	if v.has("streets"):
-		_pave(v)
-		return
 	var out := PackedFloat32Array()
 	var town: bool = v.get("town", false) or v.get("city", false)
 	var fire: Vector3 = v.fire
@@ -1026,68 +900,6 @@ func lay(v: Dictionary) -> void:
 		for l: Array in lots:
 			put.call(fire, xf(l) * Vector3(0, 0, -6.4), 1.2)
 	Trails.lay(v.id, out, box.grow(6.0))
-
-
-## Улицы места, размеченного по-новому: главные целиком, переулки - докуда застроены, дороги к соседям и дорожки к дверям.
-func _pave(v: Dictionary) -> void:
-	var out := PackedFloat32Array()
-	var t := Layout.tier(v)
-	var fire: Vector3 = v.fire
-	out.append_array([fire.x, fire.z, fire.x, fire.z, [4.0, 5.0, 8.0, 10.0][t]])
-	var boxes: Array[AABB] = [AABB(fire - Vector3(12, 0, 12), Vector3(24, 1, 24))]
-	for i in (v.plots as Array).size():
-		var k: String = v.done[i] if i < (v.done as Array).size() else ""
-		if k in ["wall", "", "pier", "port", "wharf"] or Folk.FLEET.has(k):
-			continue
-		var at := G.vec(v.plots[i])
-		if G.flat(at).distance_to(G.flat(fire)) < 62.0:
-			out.append_array([fire.x, fire.z, at.x, at.z, 1.2])
-			boxes[0] = boxes[0].expand(at)
-	for q: Array in v.streets:
-		var a: Array = q[0]
-		var left := 1e9 if q[3] else float(q[2]) + 3.0
-		if float(q[2]) < 1.0 and not q[3]:
-			continue
-		for i in range(0, a.size() - 3, 2):
-			var b := Vector2(a[i], a[i + 1])
-			var e := Vector2(a[i + 2], a[i + 3])
-			out.append_array([b.x, b.y, e.x, e.y, float(q[1])])
-			boxes[0] = boxes[0].expand(Vector3(e.x, fire.y, e.y))
-			left -= b.distance_to(e)
-			if left < 0.0:
-				break
-	for a: Array in v.get("ways", []):
-		var box := AABB()
-		for i in range(0, a.size() - 3, 2):
-			out.append_array([a[i], a[i + 1], a[i + 2], a[i + 3], 1.4])
-			var one := AABB(Vector3(a[i], fire.y, a[i + 1]), Vector3.ONE).expand(Vector3(a[i + 2], fire.y, a[i + 3]))
-			box = one if i % 16 == 0 else box.merge(one)
-			if i % 16 == 14 or i + 4 > a.size() - 2:
-				boxes.append(box.grow(3.0))
-	for l: Array in v.get("lots", []):
-		var f := xf(l)
-		var z := -room_of(l[4]).y * 0.5 - Layout.BACK[t] - 1.0
-		var a := f * Vector3(0, 0, -1.0)
-		var b := f * Vector3(0, 0, z)
-		out.append_array([a.x, a.z, b.x, b.z, 0.8])
-	var key := hash(out)
-	if int(v.get("paved", 0)) == key and G.world.road(fire.x, fire.z) > 0.1:
-		return
-	v.paved = key
-	G.world.set_roads(2 + absi(hash(v.id)) % 1000000, out)
-	for b in boxes:
-		Trails.redraw(b.grow(6.0))
-
-
-## Пока игрока не было, начатые участки достроили. Делаем это раньше, чем место станет видно.
-func _sprout(v: Dictionary) -> void:
-	if not v.has("hist") or not v.get("ready", false) or Fate.holds(v):
-		return
-	var left := int((G.sky.time - float(v.last)) * 1.6)
-	for l: Array in v.get("lots", []):
-		if left > 0 and int(l[6]) == 0:
-			l[6] = 1
-			left -= 1
 
 
 func _frame(t: Town) -> void:
@@ -1144,12 +956,7 @@ func tick(dt: float) -> void:
 func _look(me: Vector3) -> void:
 	for v in G.folk.around(me, 2, true):
 		var d := G.flat(v.p).distance_to(G.flat(me))
-		# Нового места ещё нет, но улицы его видны издалека, а не встают перед носом. Брошенное - только вместе с развалинами.
-		var ahead: bool = not v.get("ready", false) and not v.get("born", false) and Layout.fits(v) and Fate.doom(v) > G.sky.time
-		if ahead:
-			v.hist = 1
-		if d < SHOW and not towns.has(v.id) and v.get("fire") != null and (ahead or v.get("ready", false) and not Ages.pending(v)):
-			_sprout(v)
+		if d < SHOW and not towns.has(v.id) and v.get("ready", false) and v.get("fire") != null and not Ages.pending(v):
 			var t := Town.new()
 			t.v = v
 			t.node = Node3D.new()
@@ -1181,7 +988,7 @@ func _watch(id: String, me: Vector3) -> void:
 		towns.erase(id)
 		return
 	var lots: Array = t.v.get("lots", [])
-	if not t.busy and (want(t.v) > int(t.v.get("asked_lots", 0)) if not t.v.has("hist") else not Fate.holds(t.v) and _due_plan(t.v)):
+	if not t.busy and want(t.v) > int(t.v.get("asked_lots", 0)):
 		_survey(t.v)
 	Ruins.tend(self, t)
 	if t.v.has("port"):

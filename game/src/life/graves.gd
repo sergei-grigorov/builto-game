@@ -134,9 +134,7 @@ func _start(v: Dictionary) -> void:
 	var out := []
 	# За околицей: дальше домов, но так, чтобы дойти было недалеко.
 	var from := 74.0 if v.get("city", false) else 60.0 if v.get("town", false) else 52.0
-	if v.has("hist"):
-		from = [34.0, 48.0, 56.0, 74.0][Layout.tier(v)]
-	for i in 9 if not v.has("hist") else 18:
+	for i in 9:
 		for j in 16:
 			var a := (j + _roll(v, "yard%d" % i)) * TAU / 16.0
 			out.append([v.p.x + cos(a) * (from + i * 8.0), v.p.z + sin(a) * (from + i * 8.0), i * 2.0])
@@ -173,8 +171,6 @@ func _judge(v: Dictionary, x: float, z: float) -> float:
 	for w in G.folk.around(Vector3(x, 0, z), 1, true, true):
 		if w.id != v.id and Vector2(w.p.x, w.p.z).distance_to(o) < 58.0:
 			return 1e9  # это уже соседи
-	if v.has("hist") and Layout.onto(v, x, z, 14.0):
-		return 1e9
 	var lo := 1e9
 	var hi := -1e9
 	for i in 5:
@@ -249,7 +245,7 @@ func tick(dt: float) -> void:
 			continue
 		var g := book(v)
 		if not g.has("p"):
-			if (Quarter.want(v) > 0 or v.has("hist")) and not v.has("asked_lots"):
+			if Quarter.want(v) > 0 and not v.has("asked_lots"):
 				continue  # улицы ещё размечают: околицы пока не видно
 			if _hunt.is_empty() and G.sky.time - float(g.get("at", -9.0)) > 1.0 and (not v.has("folks") or not (g.list as Array).is_empty()):
 				_start(v)
