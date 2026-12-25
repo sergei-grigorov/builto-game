@@ -10,6 +10,7 @@ const CAVE := 7.0  # под землёй камень со всех сторон
 const FINE := 4  # на сколько делится сторона каменистого треугольника в полметра; у перекопанной земли сетка и так вдвое мельче
 const SOFT := 3  # то же для земли и песка: бугры у них крупнее
 const RIM := 6  # и у стены дома, где земля загибается к подошве
+const THIN: Array[float] = [0.0078, 0.0115]  # метров на точку экрана: дальше шести метров сетка вдвое реже, дальше восьми - ещё реже
 const NEW := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT  # складка у стены
 
 static var _known := false  # ядро уже знает высоты карты валунов
@@ -96,7 +97,11 @@ static func bake(w: BuiltoWorld, rock: Dictionary, cells: Array, walls: PackedFl
 		arr[Mesh.ARRAY_CUSTOM1] = a[7]
 		arr[Mesh.ARRAY_INDEX] = a[4]
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Terrain.TURF | NEW)
+		var far := {}
+		for k in THIN.size():
+			if (a[8][k] as PackedInt32Array).size() < (a[4] as PackedInt32Array).size():
+				far[THIN[k]] = a[8][k]
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far, Terrain.TURF | NEW)
 		out.append([cells[i], m, rock.name, hash(walls)])
 	return out
 

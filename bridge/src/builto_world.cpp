@@ -90,6 +90,13 @@ MeshData from_arrays(const Array& a) {
     return m;
 }
 
+PackedInt32Array to_ints(const std::vector<std::int32_t>& from) {
+    PackedInt32Array idx;
+    idx.resize(static_cast<int64_t>(from.size()));
+    std::memcpy(idx.ptrw(), from.data(), from.size() * sizeof(std::int32_t));
+    return idx;
+}
+
 /// Часть сетки: треугольники одного вида.
 MeshData pick(const MeshData& m, const std::vector<builto::Cover>& is, builto::Cover want) {
     MeshData out;
@@ -134,10 +141,7 @@ Array to_view(const MeshData& m, int wide) {
         if (!a.is_empty()) {
             a.resize(7);
             for (const auto& t : thin(part, {0.03F, 0.07F})) {
-                PackedInt32Array idx;
-                idx.resize(static_cast<int64_t>(t.size()));
-                std::memcpy(idx.ptrw(), t.data(), t.size() * sizeof(std::int32_t));
-                far.push_back(idx);
+                far.push_back(to_ints(t));
             }
             a.push_back(far);
         }
@@ -226,6 +230,7 @@ Array BuiltoWorld::relief(const Array& land, const Array& cells, double cell, Ve
             made.resize(static_cast<int64_t>(r.made.size()));
             std::memcpy(made.ptrw(), r.made.data(), r.made.size());
             a.push_back(made);
+            a.push_back(Array::make(to_ints(r.half), to_ints(r.rare)));
         }
         out.push_back(a);
     }

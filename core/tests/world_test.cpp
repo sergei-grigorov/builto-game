@@ -520,9 +520,9 @@ TEST_CASE("Мелкая сетка земли: та же поверхность,
     CHECK(cells[0] == ChunkKey{0, 0, 0});
     const MeshData fine = relief(m, {0, 0, 0}, {4, 4, 4}, {4, 0, 0}).mesh;
     CHECK(fine.idx.size() == 2 * 16 * 3); // два каменистых треугольника, каждый на 16
-    CHECK(fine.pos.size() == 2 * 15 * 3);
-    CHECK(fine.uv.size() == 2 * 15 * 2);
-    CHECK(fine.turf.size() == 2 * 15 * 4);
+    CHECK(fine.pos.size() == 25 * 3); // общее ребро у двух треугольников одно
+    CHECK(fine.uv.size() == 25 * 2);
+    CHECK(fine.turf.size() == 25 * 4);
     float area = 0;
     for (std::size_t t = 0; t < fine.idx.size(); t += 3) {
         auto p = [&](std::size_t k) {
@@ -616,6 +616,10 @@ TEST_CASE("У стены дома земля поднимается валико
     CHECK(top > 0.09F);
     CHECK(seam < 0.01F);
     CHECK(away < 0.01F);
+    // Вершины общих рёбер не повторяются, а для дали есть та же сетка пореже.
+    CHECK(got.mesh.idx.size() > got.mesh.pos.size() / 3 * 5);
+    CHECK(got.half.size() * 4 == got.mesh.idx.size());
+    CHECK(got.rare.size() * 16 == got.mesh.idx.size());
     // У ствола валик кругом и меньше.
     const std::vector<Wall> trunk{{4, 3, 1, 0, 0, 0, 2.0F, 0.9F, 0.4F, 0.6F}};
     const Relief ring = relief(m, {0, 0, 0}, {6, 6, 6}, {0, 0, 8}, {}, trunk);

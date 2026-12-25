@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace builto {
@@ -128,12 +129,40 @@ float roll(float d, float top, float edge, float wide) {
     return top * (1 - smooth(edge, wide, d));
 }
 
+/// Точка на ребре большого треугольника: у двух соседей она одна, с какой стороны ни считай.
+struct Seam {
+    std::uint64_t edge = 0; // меньшая вершина и большая
+    std::uint32_t step = 0; // какая по счёту от меньшей, на сколько ребро делится, у стены ли
+    bool operator==(const Seam&) const = default;
+};
+struct SeamHash {
+    std::size_t operator()(const Seam& s) const {
+        return static_cast<std::size_t>(
+            (s.edge ^ (std::uint64_t{s.step} << 40)) * 0x9E3779B97F4A7C15ULL >> 7);
+    }
+};
+
+Seam seam(std::size_t a, std::size_t b, int k, int n, bool rim) {
+    if (k == 0 || k == n) {
+        // Угол один и тот же, как бы мелко ребро ни делили.
+        const std::size_t v = k == 0 ? a : b;
+        return {(std::uint64_t{v} << 32) | v, rim ? 1U : 0U};
+    }
+    if (a > b) {
+        std::swap(a, b);
+        k = n - k;
+    }
+    return {(std::uint64_t{a} << 32) | b,
+            static_cast<std::uint32_t>((k * 64 + n) * 2 + (rim ? 1 : 0))};
+}
+
 } // namespace
 
 Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
               const std::vector<Wall>& walls, const Lumps& lumps) {
     Relief got;
     MeshData& out = got.mesh;
+    std::unordered_map<Seam, std::int32_t, SeamHash> seams;
     for (std::size_t t = 0; t < m.idx.size() / 3; ++t) {
         const Vec3 c = middle(m, t);
         if (c.x < lo.x || c.y < lo.y || c.z < lo.z || c.x >= hi.x || c.y >= hi.y || c.z >= hi.z)
@@ -147,9 +176,23 @@ Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
         const std::array<std::size_t, 3> v{static_cast<std::size_t>(m.idx[t * 3]),
                                            static_cast<std::size_t>(m.idx[t * 3 + 1]),
                                            static_cast<std::size_t>(m.idx[t * 3 + 2])};
-        const auto base = static_cast<std::int32_t>(out.pos.size() / 3);
+        // Вершины на общих рёбрах у соседей одни и те же: повторов в сетке втрое больше, чем точек.
+        std::vector<std::int32_t> grid;
+        grid.reserve(static_cast<std::size_t>((n + 1) * (n + 2) / 2));
         for (int i = 0; i <= n; ++i)
             for (int j = 0; j <= n - i; ++j) {
+                const auto here = static_cast<std::int32_t>(out.pos.size() / 3);
+                if (i == 0 || j == 0 || i + j == n) {
+                    const Seam at = i == 0   ? seam(v[0], v[2], j, n, rim)
+                                    : j == 0 ? seam(v[0], v[1], i, n, rim)
+                                             : seam(v[1], v[2], j, n, rim);
+                    const auto [it, fresh] = seams.try_emplace(at, here);
+                    grid.push_back(it->second);
+                    if (!fresh)
+                        continue;
+                } else {
+                    grid.push_back(here);
+                }
                 const float b = static_cast<float>(i) / static_cast<float>(n),
                             d = static_cast<float>(j) / static_cast<float>(n), a = 1 - b - d;
                 auto mix = [&](const std::vector<float>& from, std::vector<float>& to,
@@ -212,13 +255,20 @@ Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
                                                  0, 0});
             }
         // Строка i начинается после строк длиной n+1, n, …
-        auto at = [&](int i, int j) { return base + i * (n + 1) - i * (i - 1) / 2 + j; };
-        for (int i = 0; i < n; ++i)
-            for (int j = 0; j < n - i; ++j) {
-                out.idx.insert(out.idx.end(), {at(i, j), at(i + 1, j), at(i, j + 1)});
-                if (j < n - i - 1)
-                    out.idx.insert(out.idx.end(), {at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)});
-            }
+        auto at = [&](int i, int j) {
+            return grid[static_cast<std::size_t>(i * (n + 1) - i * (i - 1) / 2 + j)];
+        };
+        auto lace = [&](std::vector<std::int32_t>& idx, int k) {
+            for (int i = 0; i < n; i += k)
+                for (int j = 0; j < n - i; j += k) {
+                    idx.insert(idx.end(), {at(i, j), at(i + k, j), at(i, j + k)});
+                    if (j < n - i - k)
+                        idx.insert(idx.end(), {at(i + k, j), at(i + k, j + k), at(i, j + k)});
+                }
+        };
+        lace(out.idx, 1);
+        lace(got.half, n % 2 == 0 ? 2 : 1);
+        lace(got.rare, rim && n % 2 == 0 ? n / 2 : n);
     }
     return got;
 }
@@ -263,8 +313,15 @@ std::vector<Cover> covers(const MeshData& m, int wide) {
     // Сплошная трава и земля, до которой от травы далеко: и то и другое отступает от края.
     std::vector<bool> lawn(verts), away(verts);
     for (std::size_t v = 0; v < verts; ++v) {
-        lawn[v] = m.uv[v * 2] > (wide > 0 ? 0.97F : 0.62F) && m.nrm[v * 3 + 1] > 0.5F;
-        away[v] = m.uv[v * 2] < 0.03F;
+        // Доля травы у дороги меняется на 3,4 м, а круглый край с тенью - полоса в 0,6 м по обе
+        // стороны: дальше неё землю и траву рисуют просто. У копаного край рваный, там верим только
+        // сплошной траве.
+        const bool fresh = m.turf[v * 4 + 3] > 250;
+        lawn[v] = m.uv[v * 2] > (wide == 0 ? 0.62F
+                                 : fresh   ? 0.70F
+                                           : 0.97F) &&
+                  m.nrm[v * 3 + 1] > 0.5F;
+        away[v] = m.uv[v * 2] < 0.30F;
     }
     auto all = [&](const std::vector<bool>& f, std::size_t t) {
         return f[corner(t, 0)] && f[corner(t, 1)] && f[corner(t, 2)];
@@ -289,8 +346,13 @@ std::vector<Cover> covers(const MeshData& m, int wide) {
             const float grass = m.uv[v * 2], hard = m.uv[v * 2 + 1], sand = m.uv2[v * 2];
             const bool level = std::abs(m.uv2[v * 2 + 1]) < 0.01F; // ни насыпи, ни вечного снега
             stone = stone && level && grass < 0.03F && sand < 0.03F && hard > 0.6F && hard <= 1.01F;
+            // Копаное ровное место (двор деревни, засыпанная яма) с виду та же дорога: тяжело
+            // рисовать надо только стенки и дно ям.
+            const float deep = m.col[v * 4 + 3];
+            const bool whole =
+                m.turf[v * 4 + 3] > 250 || (m.nrm[v * 3 + 1] > 0.84F && deep < 0.008F);
             plain = plain && level && hard < 0.35F && sand <= 1.01F && grass + sand <= 1.05F &&
-                    m.col[v * 4 + 3] < 0.02F && m.turf[v * 4 + 3] > 250;
+                    deep < 0.02F && whole;
         }
         if (stone)
             out[t] = Cover::rock;
