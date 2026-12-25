@@ -24,6 +24,7 @@ class Ship:
 	var other: Array[Build.Piece] = []
 	var masts: Array[Build.Piece] = []
 	var stations: Array[Dictionary] = []
+	var knots: Dictionary = {}  # дуги поясов по пролётам, см. _belt_at: доски одного пояса считают их по сотне раз
 
 	func len() -> float:
 		return keel.size.x
@@ -173,6 +174,7 @@ static func _kin(at: Vector3, rid: int) -> Array[Build.Piece]:
 
 
 static func _stations(s: Ship) -> void:
+	s.knots.clear()
 	var L := s.len()
 	for p in s.ribs:
 		s.stations.append({"x": float(p.data.x), "w": p.data.w, "h": p.data.h, "m": p.data.m, "top": p.data.top, "p": p})
@@ -557,7 +559,7 @@ static func _plan_trim(s: Ship, q: Vector3, me: Vector3) -> Dictionary:
 	var best := 1
 	var bd := 1e9
 	for j in range(1, rows + 60):
-		var c := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
+		var c := _belt_at(s, i, t, j)
 		var d := Vector2(c.y - q.y, c.z - absf(q.z)).length()
 		if d < bd:
 			bd = d
@@ -1328,6 +1330,22 @@ static func _segment(s: Ship, x: float) -> int:
 
 ## Плавная дуга через соседние станции: f - точка на станции.
 static func _bend(s: Ship, i: int, t: float, f: Callable) -> Vector3:
+	return _arch(_knot(s, i, f), t)
+
+
+## Точка шва поясов j в пролёте i: то же, что _bend, но дуга пояса считается один раз.
+static func _belt_at(s: Ship, i: int, t: float, j: int) -> Vector3:
+	var key := (s.rows() * 256 + i) * 4096 + j
+	var k: Variant = s.knots.get(key)
+	if k == null:
+		var rows := s.rows()
+		k = _knot(s, i, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
+		s.knots[key] = k
+	return _arch(k, t)
+
+
+## Дуга пролёта: [начало, касательная, конец, касательная, у самого ли штевня].
+static func _knot(s: Ship, i: int, f: Callable) -> Array:
 	var a := s.stations[i]
 	var b := s.stations[i + 1]
 	var pa: Vector3 = f.call(a)
@@ -1344,9 +1362,17 @@ static func _bend(s: Ship, i: int, t: float, f: Callable) -> Vector3:
 		mb = ((f.call(z) as Vector3) - pa) * dx / maxf(float(z.x) - float(a.x), 0.1)
 	if tip == -1:
 		mb.z = -pb.z * 0.5 * dx / maxf(float(s.stations[i + 2].x) - float(b.x), 0.05)  # дальше дуга штевня: касательная её
+	return [pa, ma, pb, mb, tip == 0]
+
+
+static func _arch(k: Array, t: float) -> Vector3:
+	var pa: Vector3 = k[0]
+	var ma: Vector3 = k[1]
+	var pb: Vector3 = k[2]
+	var mb: Vector3 = k[3]
 	var t2 := t * t
 	var t3 := t2 * t
-	if tip == 0:
+	if k[4]:
 		# У самого штевня борт заворачивает круто, поперёк киля.
 		var o := pa * (2 * t3 - 3 * t2 + 1) + ma * (t3 - 2 * t2 + t) + pb * (-2 * t3 + 3 * t2) + mb * (t3 - t2)
 		o.z = pb.z + (pa.z - pb.z) * sqrt(maxf(0.0, 1.0 - t))
@@ -1615,7 +1641,7 @@ static func _spare(s: Ship, i: int, k: int, j: int) -> float:
 	var rows := s.rows()
 	var best := -1e9
 	for c in 5:
-		best = maxf(best, _brim(s, i, k, c / 4.0) + Shaped.KEEL.x * 0.5 - _bend(s, i, c / 4.0, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows)).y)
+		best = maxf(best, _brim(s, i, k, c / 4.0) + Shaped.KEEL.x * 0.5 - _belt_at(s, i, c / 4.0, j).y)
 	return best
 
 
@@ -1624,6 +1650,12 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 	var b := s.stations[i + 1]
 	var rows := s.rows()
 	var k := 1 if side > 0.0 else 0
+	var list := s.skins if kind == "skin" else s.inner if kind == "inner" else s.trims
+	var taken := _taken(list, a.x, b.x, func(d: Dictionary) -> bool: return covers(d, j) and signf(float(d.side)) == side and d.side != 0)
+	taken.append_array(Turret.spans(s, i, j, side))  # проход в башню доской не закрывают
+	var span := _free_span(taken, a.x, b.x, x)
+	if span == Vector2.ZERO:
+		return {}
 	# Верх борта: ровная линия, а у юта и бака - плавный изгиб вниз. Пояс у кромки подрезается по ней.
 	var ta := _brim(s, i, k, 0.0)
 	var tb := _brim(s, i, k, 1.0)
@@ -1643,17 +1675,11 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 		to = -1.0
 		for c in 25:
 			var t := c / 24.0
-			if (_bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows)) if even(s) else Shaped.spot(a, j, rows).lerp(Shaped.spot(b, j, rows), t)).y - Shaped.KEEL.x * 0.5 < _brim(s, i, k, t) - 0.012:
+			if (_belt_at(s, i, t, j) if even(s) else Shaped.spot(a, j, rows).lerp(Shaped.spot(b, j, rows), t)).y - Shaped.KEEL.x * 0.5 < _brim(s, i, k, t) - 0.012:
 				from = minf(from, t)
 				to = maxf(to, t)
 		if to - from < 0.04:
 			return {}
-	var list := s.skins if kind == "skin" else s.inner if kind == "inner" else s.trims
-	var taken := _taken(list, a.x, b.x, func(d: Dictionary) -> bool: return covers(d, j) and signf(float(d.side)) == side and d.side != 0)
-	taken.append_array(Turret.spans(s, i, j, side))  # проход в башню доской не закрывают
-	var span := _free_span(taken, a.x, b.x, x)
-	if span == Vector2.ZERO:
-		return {}
 	var lo := PackedVector3Array()
 	var hi := PackedVector3Array()
 	var dx := maxf(float(b.x) - float(a.x), 0.05)
@@ -1665,8 +1691,8 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 	var many := 13 if cut or crown and _raise(s, i, k) != 0.0 else 9 if tip else 5
 	for c in many:
 		var t := (lerpf(span.x, span.y, _along_bow(s, i, c / (many - 1.0))) - float(a.x)) / dx
-		var p := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j, rows))
-		var r := _bend(s, i, t, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j + 1, rows))
+		var p := _belt_at(s, i, t, j)
+		var r := _belt_at(s, i, t, j + 1)
 		if cut or crown:
 			var top := _brim(s, i, k, t) + Shaped.KEEL.x * 0.5
 			r = p.lerp(r, clampf((top - p.y) / maxf(r.y - p.y, 0.02), 0.012, 1.0 + SLIVER * 1.2 / BELT if crown else 1.0))

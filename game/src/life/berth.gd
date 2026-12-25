@@ -14,7 +14,7 @@ static var _was: Dictionary = {}  # судно -> [правка, настилы]
 ## Настилы судна снизу вверх: {y, above, wide: {клетка вдоль: [x0, x1]}, walls: [z], guns}.
 static func levels(v: Vehicle) -> Array:
 	var was: Array = _was.get(v.get_instance_id(), [])
-	if not was.is_empty() and int(was[0]) == v.rev:
+	if not was.is_empty() and int(was[0]) == v.deck_rev:
 		return was[1]
 	var by := {}
 	for p in v.parts:
@@ -79,7 +79,7 @@ static func levels(v: Vehicle) -> Array:
 				l.pits.append([p.xf.origin.x - p.size.z * 0.5, p.xf.origin.x + p.size.z * 0.5, p.xf.origin.z - p.size.x * 0.5, p.xf.origin.z + p.size.x * 0.5])
 	if _was.size() > 12:
 		_was.clear()
-	_was[v.get_instance_id()] = [v.rev, out]
+	_was[v.get_instance_id()] = [v.deck_rev, out]
 	return out
 
 
@@ -131,7 +131,7 @@ static var _fix: Dictionary = {}
 static func _fixed(v: Vehicle) -> Dictionary:
 	var id := v.get_instance_id()
 	var was: Array = _fix.get(id, [])
-	if not was.is_empty() and int(was[0]) == v.rev:
+	if not was.is_empty() and int(was[0]) == v.deck_rev:
 		return was[1]
 	var out := {"beds": [], "ladders": [], "ways": []}
 	for p in v.parts:
@@ -144,7 +144,7 @@ static func _fixed(v: Vehicle) -> Dictionary:
 			out.ways.append(p)
 	if _fix.size() > 12:
 		_fix.clear()
-	_fix[id] = [v.rev, out]
+	_fix[id] = [v.deck_rev, out]
 	return out
 
 
@@ -214,12 +214,12 @@ static func quarters(v: Vehicle) -> Dictionary:
 static func plan(v: Vehicle, n: int) -> Dictionary:
 	var key := "%d:%d" % [v.get_instance_id(), n]
 	var was: Array = _plans.get(key, [])
-	if not was.is_empty() and int(was[0]) == v.rev:
+	if not was.is_empty() and int(was[0]) == v.deck_rev:
 		return was[1]
 	var out := _plan(v, n)
 	if _plans.size() > 16:
 		_plans.clear()
-	_plans[key] = [v.rev, out]
+	_plans[key] = [v.deck_rev, out]
 	return out
 
 
