@@ -420,6 +420,7 @@ func _war() -> void:
 		await T.sec(0.5)
 		if G.folk.war.raid.is_empty():
 			break
+	print("    после боя: дань %s, пусто %s, жителей %d, войны %s, отношение %d, день %.2f, последний счёт %s" % [w.get("lord", "-"), w.has("empty"), int(w.pop), G.folk.war.wars, G.folk.war.value(v, w), G.sky.time, G.folk.war.when.get(War.key(v, w), "-")])
 	T.ok(w.get("lord", "") == v.id and E.trust() > trust, "победили: %s, доверие %.0f -> %.0f" % [E.ties.regard(v, w), trust, E.trust()])
 	w.erase("lord")
 	G.folk.war.declare(v, w, "проверка")
