@@ -112,18 +112,29 @@ func hull() -> Yard.Ship:
 
 func parts() -> Array:
 	var now := Time.get_ticks_msec()
-	if now - _seen < 1500 and not _all.is_empty():
+	if now - _seen < 4000 and not _all.is_empty():
 		_all = _all.filter(func(p: Build.Piece) -> bool: return not _gone.has(p.get_instance_id()))
 		return _all
 	_seen = now
 	_gone.clear()
 	_all = _parts()
+	_rows = {}
+	for p: Build.Piece in _all:
+		if how != "sea" or _above(p):
+			var f := phase(p)
+			var form: String = p.data.get("form", "")
+			(_rows.get_or_add(f, []) as Array).append([p, _key(p), -top(p) * 10.0 - (4.0 if form == "deck" else 0.0) if f == 4 else 0.0])  # настил снимают раньше борта вокруг него
 	return _all
 
 
 var _all: Array = []  # детали судна: пересчитывать их на каждый взмах дорого
 var _gone: Dictionary = {}
 var _seen := -9999
+var _rows: Dictionary = {}  # очередь -> [[деталь, ключ, чем меньше, тем раньше], ...]: что можно снимать
+var _road: Array[Dictionary] = []  # что сейчас несут по сходням
+var _late: Dictionary = {}  # из записи: было в руках и на канатах
+var _pier: Array = []  # берег и сходни: искать их лучами каждый кадр дорого
+var _pier_t := -9999
 
 
 func _parts() -> Array:
@@ -293,10 +304,17 @@ func _go_work() -> void:
 
 
 func tick(dt: float) -> void:
+	if not _late.is_empty():
+		for id: String in _late:
+			s.add(id, int(_late[id]))
+		_late = {}
 	if not on():
 		return
 	if not _mast.is_empty():
-		_lower(dt)
+		if how == "sea" and not is_instance_valid(s.vessel):
+			_drop_mast()
+		else:
+			_lower(dt)
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -401,27 +419,27 @@ func _above(p: Build.Piece) -> bool:
 
 ## Следующая деталь: по порядку, а из равных - ближняя к человеку. Мачту берут, когда на ней ничего не висит.
 func _next(from: Vector3) -> Dictionary:
-	var best: Build.Piece = null
-	var bk := INF
-	var low := 99
-	var list := parts()
-	for p: Build.Piece in list:
-		if how == "sea" and not _above(p):
-			continue
-		low = mini(low, phase(p))
-	for p: Build.Piece in list:
-		var f := phase(p)
-		if f != low or how == "sea" and not _above(p) or _busy.has(_key(p)):
-			continue
-		var k := -top(p) * 10.0 if f == 4 else 0.0
-		if f == 4 and p.data.get("form", "") == "deck":
-			k -= 4.0  # настил снимают раньше борта вокруг него
-		if from != Vector3.INF:
-			k += p.xf.origin.distance_to(from) * (0.5 if f == 4 else 1.0)
-		if k < bk:
-			bk = k
-			best = p
-	return {"p": best, "f": low} if best else {}
+	parts()
+	for f in 8:
+		var best: Build.Piece = null
+		var bk := INF
+		var left := false
+		for e: Array in _rows.get(f, []):
+			var p: Build.Piece = e[0]
+			if _gone.has(p.get_instance_id()):
+				continue
+			left = true
+			if _busy.has(e[1]):
+				continue
+			var k: float = e[2]
+			if from != Vector3.INF:
+				k += p.xf.origin.distance_to(from) * (0.5 if f == 4 else 1.0)
+			if k < bk:
+				bk = k
+				best = p
+		if left:
+			return {"p": best, "f": f} if best else {}
+	return {}
 
 
 ## Снять деталь с судна. Возвращает, что с неё взяли.
@@ -467,6 +485,14 @@ func _give(what: Dictionary) -> void:
 		if int(what[id]) > 0:
 			s.add(id, int(what[id]))
 			got[id] = int(got.get(id, 0)) + int(what[id])
+
+
+func _arrive(what: Dictionary) -> void:
+	for i in _road.size():
+		if is_same(_road[i], what):
+			_road.remove_at(i)
+			_give(what)
+			return
 
 
 static func _look(what: Dictionary) -> String:
@@ -524,6 +550,8 @@ func work(q: Person) -> Array:
 		_give(bag)
 		bag.clear()
 		G.snd.at("place_wood", s.depot, -5.0)})
+	for st: Dictionary in steps:
+		st.due = bag  # в руках: см. Squad.in_hand
 	return steps
 
 
@@ -541,13 +569,15 @@ static func _aside(y: Yard.Ship, c: Vector3, from: Vector3, more: float) -> Vect
 
 ## Мачту спускают втроём на канатах.
 func _mast_shift(q: Person, p: Build.Piece) -> Array:
+	var y := hull()
+	if y == null:
+		return []
 	if _mast.is_empty():
 		_mast = {"p": p, "men": 0, "t": 0.0, "need": clampi(s.mates.size(), 1, 3), "ready": 0}
 	if int(_mast.men) >= int(_mast.need):
 		return []
 	var i := int(_mast.men)
 	_mast.men = i + 1
-	var y := hull()
 	var foot := (_mast.p as Build.Piece).xf.origin
 	var out := (y.xf.basis.z * Vector3(1, 0, 1)).normalized() * (float(y.keel.data.get("w", 1.5)) + 3.4 + i * 0.9)
 	var by := foot + out + (y.xf.basis.x * Vector3(1, 0, 1)).normalized() * (i - 1) * 0.5
@@ -570,6 +600,9 @@ func _lower(dt: float) -> void:
 		return
 	var v := p.v
 	if not _mast.has("node"):
+		if hull() == null:
+			_drop_mast()
+			return
 		var node := Node3D.new()
 		var h: Node = v if v else G.folk
 		h.add_child(node)
@@ -605,13 +638,13 @@ func _lower(dt: float) -> void:
 		(_mast.node as Node3D).transform = Transform3D(Basis(axis, -PI * 0.5 * turn) * from.basis, at)
 	if u >= 1.0:
 		G.snd.at("thud", at if v == null else v.global_transform * at, 2.0)
-		_give(_mast.got)
 		_drop_mast()
 
 
 func _drop_mast() -> void:
 	if _mast.is_empty():
 		return
+	_give(_mast.get("got", {}))  # легла или бросили на полпути - брёвна целы
 	if _mast.has("node") and is_instance_valid(_mast.node):
 		(_mast.node as Node).queue_free()
 	_mast.over = true
@@ -779,20 +812,25 @@ func _pry(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
 			if s.mend._work(mind, q, j, dt, "hew", [1.2, 3.0, 6.0, 2.4, 2.4][clampi(int(j.f), 0, 4)]):
 				_busy.erase(_key(p))
 				j.got = _off(p)
+				j.held = j.got  # отвлекут по дороге - вернётся в запас, см. Repair.drop
 				j.do = "carry"
 				if (j.got as Dictionary).is_empty():
 					j.done = true
 		return
 	s.mend._bear(q, _look(j.got))
-	var land := _shore(v)
-	var gang: Array = Convoy.gangway(v, land) if s.breaker.boats.is_empty() else []
+	if Time.get_ticks_msec() - _pier_t > 2500:
+		_pier_t = Time.get_ticks_msec()
+		_pier = Convoy.gangway(v, _shore(v)) if s.breaker.boats.is_empty() else []
+	var gang: Array = _pier if s.breaker.boats.is_empty() else []
 	if not gang.is_empty():
 		if s.mend._go(mind, q, j, dt, gang[0], 0.0, 1.6):
 			var what: Dictionary = j.got
 			var to := s.depot
 			to.y = G.world.top(to.x, to.z) + 0.05
 			j.got = {}
-			mind.trip = Trip.work(PackedVector3Array([v.global_transform * (gang[0] as Vector3), gang[1], to]), [{"t": 0.7, "face": to + Vector3(0.5, 0, 0), "fn": _give.bind(what), "undo": _give.bind(what)}], _look(what))
+			j.held = {}
+			_road.append(what)
+			mind.trip = Trip.work(PackedVector3Array([v.global_transform * (gang[0] as Vector3), gang[1], to]), [{"t": 0.7, "face": to + Vector3(0.5, 0, 0), "fn": _arrive.bind(what), "undo": _arrive.bind(what)}], _look(what))
 			mind.trip.task = "drop"
 			mind.trip.after = func() -> void: q.collision_layer = 0
 			j.done = true
@@ -801,6 +839,7 @@ func _pry(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
 	if l == null:
 		if s.breaker.boats.is_empty():
 			_give(j.got)
+			j.held = {}
 			j.done = true
 		return  # ждёт с ношей, пока шлюпка вернётся
 	if s.mend._go(mind, q, j, dt, l.rim, Repair._face(Vector3(l.side, 0, 0)), 1.6) and s.mend._work(mind, q, j, dt, "lift", 0.7):
@@ -829,11 +868,18 @@ func _free_boat(what: Dictionary) -> Lifeboat:
 
 
 func save() -> Dictionary:
+	var late := _late.duplicate()
+	for what: Dictionary in _road + [_mast.get("got", {})]:
+		for id: String in what:
+			late[id] = int(late.get(id, 0)) + int(what[id])
+	if not on():
+		return {} if late.is_empty() else {"late": late}
 	# Шлюпки с ростр висят у борта: в записи они снова на рострах, вывесят их заново.
-	return {"how": how, "step": step, "got": got, "n": n, "total": total, "share": share, "pot": _pot, "boats": s.breaker.boats.filter(func(l: Lifeboat) -> bool: return l._own == null).size()} if on() else {}
+	return {"how": how, "step": step, "got": got, "n": n, "total": total, "share": share, "pot": _pot, "late": late, "boats": s.breaker.boats.filter(func(l: Lifeboat) -> bool: return l._own == null).size()}
 
 
 func restore(d: Dictionary) -> void:
+	_late = d.get("late", {})
 	how = d.get("how", "")
 	step = d.get("step", "")
 	got = d.get("got", {})

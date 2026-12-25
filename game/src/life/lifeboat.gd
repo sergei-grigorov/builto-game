@@ -443,5 +443,9 @@ func _beach() -> void:
 
 
 func _drop() -> void:
+	for m: Dictionary in men:
+		var q := s.person(m)
+		if q:
+			q.collision_layer = G.LAYER_BODY
 	super()
 	b.boats.erase(self)

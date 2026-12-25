@@ -630,6 +630,8 @@ func _recall(e: Dictionary) -> void:
 		if o != null and absf(o._len - float(e.len)) < 0.3 and o.global_position.distance_to(e.near) < 8.0:
 			e.v = o
 	if e.has("v"):
+		Lading.close_nets(e.v, e.get("nets", []))
+		e.erase("nets")
 		if e.get("air", false):
 			# Записали, пока висела на стропах: снова лежит у борта.
 			e.body = G.loose.spawn((e.item as Dictionary).duplicate(true), Transform3D(Basis.IDENTITY, e.at), Vector3.ZERO)
@@ -689,7 +691,7 @@ func save() -> Array:
 			var hangs := e.has("lift")
 			var at: Vector3 = Lading.world(e.v, (e.lift as Lift).from) + Vector3(0, 0.6, 0) if hangs else (e.body as Node3D).global_position if is_instance_valid(e.body) else Vector3.INF
 			if at != Vector3.INF:
-				out.append({"ask": {"near": e.v.global_position, "len": e.v._len, "item": e.item, "at": at, "air": hangs, "wait": 0.0}})
+				out.append({"ask": {"near": e.v.global_position, "len": e.v._len, "item": e.item, "at": at, "air": hangs, "wait": 0.0, "nets": (e.lift as Lift).nets if hangs else []}})
 	return out
 
 
@@ -1096,8 +1098,7 @@ class Lift extends RefCounted:
 
 	func shut_hatch() -> void:
 		if is_instance_valid(v):
-			for n: Dictionary in nets:
-				v.attach(n.item, v.global_transform * (n.xf as Transform3D), n.size, n.data)
+			Lading.close_nets(v, nets)
 		nets = []
 
 	func now() -> Dictionary:
@@ -1478,6 +1479,12 @@ class Lift extends RefCounted:
 		return [r[0], r[0]]
 
 
+## Снятые сетки люков - на место.
+static func close_nets(v: Vehicle, list: Array) -> void:
+	for n: Dictionary in list:
+		v.attach(n.item, v.global_transform * (n.xf as Transform3D), n.size, n.data)
+
+
 ## Как стропят: пушку, бревно и туше - две петли, коробки - крест-накрест, мелочь - сетка.
 static func style(item: Dictionary) -> String:
 	if item.id in ["cannon", "carcass", "mast", "keel"] or str(item.id).begins_with("log") or item.get("look", "") in ["log", "plank"]:
@@ -1705,6 +1712,9 @@ class Sling extends Node3D:
 
 	func _process(dt: float) -> void:
 		_t += dt
+		if not from.is_valid() or not to.is_valid() or not done.is_valid():
+			queue_free()  # шлюпки или судна, что вели груз, уже нет
+			return
 		var a: Vector3 = from.call()
 		var b: Vector3 = to.call()
 		if a == Vector3.INF or b == Vector3.INF:

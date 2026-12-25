@@ -192,6 +192,9 @@ func _show() -> void:
 		"cannons":
 			_cannons()
 			return
+		"fair":
+			_fair()
+			return
 		"sink":
 			_sinking()
 			return

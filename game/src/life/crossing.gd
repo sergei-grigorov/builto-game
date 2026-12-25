@@ -284,19 +284,24 @@ func _lay(q: Person) -> Array:
 	if int(r.n) + _laying < LogRaft.LOGS:
 		var from: Vector3 = _ask("home")
 		_laying += 1
-		var box := [false]
-		return [{"go": from, "r": 2.2, "do": "lift", "t": 0.9, "face": from, "carry": "", "undo": func() -> void: _laying -= 1, "fn": func() -> void:
-				box[0] = _ask("take", "log", 1)
-				if not box[0]:
-					q._drop_steps.call_deferred()
-				G.snd.at("place_wood2", from, -8.0)},
-			{"go": spot, "r": 1.7, "do": "drop", "t": 0.9, "face": place(r), "carry": "log", "undo": func() -> void:
-				if box[0]:
-					box[0] = false
-					_laying -= 1
-					_ask("give", "log", 1), "fn": func() -> void:
+		var due := {}  # бревно в руках: см. Squad.in_hand
+		var box := [true]
+		var free := func() -> void:
+			if box[0]:
 				box[0] = false
 				_laying -= 1
+				if due.has("log"):
+					due.clear()
+					_ask("give", "log", 1)
+		return [{"go": from, "r": 2.2, "do": "lift", "t": 0.9, "face": from, "carry": "", "due": due, "undo": free, "fn": func() -> void:
+				if _ask("take", "log", 1):
+					due.log = 1
+				else:
+					q._drop_steps.call_deferred()
+				G.snd.at("place_wood2", from, -8.0)},
+			{"go": spot, "r": 1.7, "do": "drop", "t": 0.9, "face": place(r), "carry": "log", "due": due, "undo": free, "fn": func() -> void:
+				due.clear()
+				free.call()
 				r.n = mini(LogRaft.LOGS, int(r.n) + 1)
 				G.snd.at("place_wood", place(r), -3.0)
 				G.snd.any("splash", 3, place(r), -12.0)}]
@@ -491,15 +496,17 @@ func _carry(q: Person) -> Array:
 			var from := shore(r, 0)
 			var to: Vector3 = _ask("home")
 			var box := [true]
+			var due := {what: n}
 			var done := func() -> void:
 				if box[0]:
+					due.clear()
 					box[0] = false  # донёс или бросил по дороге - подберут; второй раз не считаем
 					if not trip.is_empty():
 						trip.moving = int(trip.get("moving", 0)) - 1
 					_ask("give", what, n)
 			var carry: String = {"log": "log", "bamboo": "bamboo", "stone": "block", "block": "block", "meat": "carcass"}.get(what, "sack")
-			return [{"go": from, "r": 1.9, "do": "lift", "t": 0.9, "face": place(r), "carry": "", "undo": done, "fn": func() -> void: G.snd.at("place_wood2", from, -8.0)},
-				{"go": to, "r": 2.1, "do": "drop", "t": 0.7, "face": to, "carry": carry, "wait": 90.0, "undo": done, "fn": func() -> void:
+			return [{"go": from, "r": 1.9, "do": "lift", "t": 0.9, "face": place(r), "carry": "", "due": due, "undo": done, "fn": func() -> void: G.snd.at("place_wood2", from, -8.0)},
+				{"go": to, "r": 2.1, "do": "drop", "t": 0.7, "face": to, "carry": carry, "wait": 90.0, "due": due, "undo": done, "fn": func() -> void:
 					done.call()
 					G.snd.at("place_wood" if what in ["log", "bamboo"] else "place_stone", to, -4.0)}]
 	return [_rest(shore(used()[0], 0))] if not used().is_empty() else []

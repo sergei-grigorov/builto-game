@@ -1197,6 +1197,7 @@ func save() -> Dictionary:
 
 func restore(d: Dictionary) -> void:
 	on = d
+	on.erase("over")  # записались, пока темнел экран: приговор приводят в исполнение заново
 	guard = null
 	gate = {}
 	_cell = []

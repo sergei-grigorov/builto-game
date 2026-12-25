@@ -690,6 +690,8 @@ static func _whole(s: Squad, q: Person, home: Vector3, all: Array[Fire], wood: b
 		var o := instance_from_id(i)
 		if o:
 			o.remove_meta("spoken")
+		if is_instance_valid(f):  # бросил тушу - и вертел за собой не держит
+			f.set_meta("cooks", _at(f).filter(func(e: Array) -> bool: return int(e[0]) != q.get_instance_id()))
 	return [hoist(c, drop, func(st: Dictionary, hide: int) -> void:
 		if hide > 0:
 			s.add("hide", hide)
