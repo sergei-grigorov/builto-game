@@ -265,7 +265,7 @@ purse g 3.2
 purse d 1.5
 purse e 0.6
 refit k 0.9
-refit q 10.5
+refit q 10.5 =1700
 refit b 7.6
 refit n 0.6
 refit g 0.5

@@ -14,11 +14,13 @@ const PASS := 260.0  # чужая деревня на пути: завернут
 const EYES := 45.0  # с такого расстояния видят, что творится
 const SAIL := 2.5  # во столько раз быстрее вести идут от порта к порту
 const HOLD := 0.5  # слабее этого слух о тяжёлом не становится
-const GRAVE: Array[String] = ["steal", "wreck", "fire", "kill", "riot", "fled", "debt", "grave"]  # об этом помнят, пока не ответил
-static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих", "riot": "довёл своих до бунта", "fled": "сбежал из-под стражи", "wreck": "рушит дома", "debt": "не платит долгов", "drain": "увёл людей, и деревня опустела", "grave": "тревожит мёртвых"})
+const GRAVE: Array[String] = ["steal", "wreck", "fleet", "fire", "kill", "riot", "fled", "debt", "grave"]  # об этом помнят, пока не ответил
+static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих", "riot": "довёл своих до бунта", "fled": "сбежал из-под стражи", "wreck": "рушит дома", "fleet": "топит чужие суда", "debt": "не платит долгов", "drain": "увёл людей, и деревня опустела", "grave": "тревожит мёртвых"})
 
+## Насколько ссорит две деревни проступок жителя одной в другой. Тяжёлое - сразу вражда.
+const QUARREL: Dictionary = {"steal": 9, "break": 7, "hit": 12, "wreck": 90, "fleet": 90, "fire": 90, "kill": 90, "grave": 40}
 # Свои видели: [насколько портится настроение, с какой вероятностью уходит].
-const SHOCK: Dictionary = {"steal": [0.14, 0.03], "break": [0.14, 0.03], "hit": [0.28, 0.12], "fire": [0.38, 0.20], "wreck": [0.36, 0.16], "kill": [0.60, 0.42], "grave": [0.34, 0.14]}
+const SHOCK: Dictionary = {"steal": [0.14, 0.03], "break": [0.14, 0.03], "hit": [0.28, 0.12], "fire": [0.38, 0.20], "wreck": [0.36, 0.16], "fleet": [0.30, 0.10], "kill": [0.60, 0.42], "grave": [0.34, 0.14]}
 
 var acts: Array = []  # {id, t, v, at: [x, z], k, what, open - ещё не ответил, tried - уже судили, shut - когда закрыли}
 var good: Array = []  # чем игрок помогал деревням, what у всех aid. Само по себе не дурно, но слушают и враги этих деревень. См. Grudge
@@ -46,6 +48,7 @@ func bad(v: Dictionary, what: String, k: int, known := false, info := {}) -> voi
 		if what == "kill":
 			v.kills = int(v.get("kills", 0)) + 1
 	var id := _note(v, what, k, true, not info.get("petty", false))
+	_quarrel(id, what == "steal" and (info.get("bulk", false) or k >= 12))
 	if what in Trial.KINDS and not G.folk.trial.charge(v, what, k if known else was - int(v.rep), info, id) and not what in ["kill", "fire"]:
 		Jail.ban(v)
 	_mates(v, what)
@@ -54,7 +57,7 @@ func bad(v: Dictionary, what: String, k: int, known := false, info := {}) -> voi
 ## Что за игроком здесь помнят и ещё не простили.
 func sins(v: Dictionary) -> Array:
 	var told: Dictionary = v.get("told", {})
-	return acts.filter(func(a: Dictionary) -> bool: return told.has(a.id) and not a.has("shut") and float(a.t) > float(v.get("clean", -INF)) and (a.get("open", false) or G.sky.time - float(a.t) < OLD))
+	return acts.filter(func(a: Dictionary) -> bool: return told.has(a.id) and not fair(v, a) and not a.has("shut") and float(a.t) > float(v.get("clean", -INF)) and (a.get("open", false) or G.sky.time - float(a.t) < OLD))
 
 
 ## Во что обходится проступок: чем лучше о тебе думали, тем больше теряешь, а за повтор спрашивают строже.
@@ -66,15 +69,42 @@ func toll(v: Dictionary, what: String, k: int) -> int:
 ## Запомнить проступок. here - в самой деревне о нём уже знают. Возвращает его номер.
 func _note(v: Dictionary, what: String, k: int, here: bool, grave := true) -> String:
 	# Одинаковые выходки подряд - один слух, только громче.
+	var home := G.folk.elder.village()
+	var side := War.stance(home, v)  # какими деревни были в тот час: помирятся потом - задним числом не судят
 	for a: Dictionary in acts:
-		if a.v == v.id and a.what == what and not a.has("shut") and G.sky.time - float(a.t) < 0.5:
+		if a.v == v.id and a.what == what and not a.has("shut") and G.sky.time - float(a.t) < 0.5 and str(a.get("side", side)) == side:
 			a.k = mini(int(a.k) + k, 60)
 			return a.id
 	var id := "%x" % (randi() & 0xffffff)
-	acts.append({"id": id, "t": snappedf(G.sky.time, 0.01), "v": v.id, "at": [roundf(v.p.x), roundf(v.p.z)], "k": k, "what": what, "open": grave and what in GRAVE})
+	acts.append({"id": id, "t": snappedf(G.sky.time, 0.01), "v": v.id, "at": [roundf(v.p.x), roundf(v.p.z)], "k": k, "what": what, "open": grave and what in GRAVE, "side": side, "home": home.get("id", "")})
 	if here:
 		(v.get_or_add("told", {}) as Dictionary)[id] = 1.0
 	return id
+
+
+## В своей деревне за сделанное врагам не судят и имени не теряют.
+static func fair(v: Dictionary, a: Dictionary) -> bool:
+	return a.get("side", "") == "foe" and a.get("home", "") == v.get("id", "?")
+
+
+## Пострадали соседи: за своего жителя отвечает вся деревня. Мелочь портит отношения, грабёж, кровь и пожар - это уже вражда.
+func _quarrel(id: String, heavy := false) -> void:
+	for a: Dictionary in acts:
+		if a.id != id or a.get("side", "") != "peace":
+			continue
+		var n := 90 if heavy else int(QUARREL.get(a.what, 0))
+		var due := n - int(a.get("cost", 0))
+		if due <= 0:
+			return
+		a.cost = n
+		var home: Dictionary = G.folk.villages.get(a.home, {})
+		var v: Dictionary = G.folk.villages.get(a.v, {})
+		if home.is_empty() or v.is_empty():
+			return
+		G.folk.war.shift(home, v, -due)
+		if n >= 90 and int(home.pop) >= War.FEW and int(v.pop) >= War.FEW:
+			G.folk.war.declare(v, home, Lang.t("ваш житель натворил у нас бед"))
+		return
 
 
 ## Отдельная весть, которую не складывают с прежними: просроченный долг, побег из-под суда.
@@ -123,7 +153,7 @@ func open_here(v: Dictionary) -> Array:
 	var told: Dictionary = v.get("told", {})
 	var past: Dictionary = v.get("judged", {})
 	return acts.filter(func(a: Dictionary) -> bool:
-		return a.get("open", false) and told.has(a.id) and not past.has(a.id) and (a.what == "debt" or not a.get("tried", false)))
+		return a.get("open", false) and told.has(a.id) and not fair(v, a) and not past.has(a.id) and (a.what == "debt" or not a.get("tried", false)))
 
 
 ## Игрок помог деревне делом. Помощь одного дня - одна новость.
@@ -227,6 +257,10 @@ func hear(v: Dictionary, a: Dictionary, loud: float, from := "") -> void:
 	if a.what == "aid":
 		G.folk.grudge.heard(v, a, from)
 		return
+	if fair(v, a):
+		return  # врагам и поделом
+	if a.get("v", "") == v.id:
+		_quarrel(a.id)
 	if a.what == "brave":
 		v.rep = int(v.rep) + maxi(4, roundi(BRAVE * loud))
 		if v.get("seen", false):
