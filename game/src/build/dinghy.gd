@@ -84,8 +84,6 @@ static func _rank(p: Build.Piece) -> int:
 			return 91
 		"oars":
 			return 99
-		"kit":
-			return 100
 	return 95 if p.item == "mast" else 96
 
 
@@ -311,7 +309,7 @@ static func flipped(list := []) -> ArrayMesh:
 	var low := INF
 	var turn := Transform3D(Basis(Vector3.BACK, PI) * TURN.basis, Vector3.ZERO)
 	for q: Array in list if not list.is_empty() else sample("boat"):
-		if not Shaped.of(q[3]) or q[3].form in ["oars", "kit"]:
+		if not Shaped.of(q[3]) or q[3].form == "oars":
 			continue
 		var s := Shaped.soup(q[0], q[2], q[3], true)
 		var t := turn * (q[1] as Transform3D)

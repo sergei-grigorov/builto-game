@@ -139,7 +139,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 					s.trims.append(p)
 				"bulk":
 					s.bulks.append(p)
-				"net", "hang", "rudder", "ballast", "bag", "grate", "coam", "figure", "nest", "balcony", "turret", "galley", "mech", "flag", "leaf", "cap", "thwart", "lock", "oars", "chart", "kit":
+				"net", "hang", "rudder", "ballast", "bag", "grate", "coam", "figure", "nest", "balcony", "turret", "galley", "mech", "flag", "leaf", "cap", "thwart", "lock", "oars", "chart":
 					s.other.append(p)
 				"deck":
 					s.decks.append(p)
@@ -388,11 +388,7 @@ static func helps(id: String, t: Build.Piece) -> bool:
 
 static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:
 	if st.id == "keel":
-		var q := _plan_keel(st, hit, t, yaw + deg_to_rad(turn))
-		# На уложенный раньше стапель киль кладут где бы он ни лежал.
-		if q.bad == "" and _rail(hit.position) == null and not (t and t.v == null and t.data.get("form", "") == "slipway"):
-			q.bad = Slip.site(hit.position, float((q.size as Vector3).x)).bad
-		return q
+		return _plan_keel(st, hit, t, yaw + deg_to_rad(turn))
 	if st.id == "slipway":
 		return Fittings_dress(Fittings.plan_slip(hit, t, yaw + deg_to_rad(turn)), st.id)
 	if st.id == "hammock":
@@ -1047,8 +1043,6 @@ static func _plan_rudder(s: Ship, _q: Vector3) -> Dictionary:
 	var low := Shaped.deep(s.keel.data, s.len())
 	if boat(s.keel.data, s.len()):
 		return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.055, h * 0.46 - low * 0.5, 0)), "size": Vector3(0.36, h * 0.98 + low, 0.08), "data": {"form": "rudder", "keel": s.rid, "tiller": true}, "why": Lang.t("Руль с румпелем: штурвал шлюпке не нужен")}
-	if s.keel.data.has("tiller"):
-		return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.07, h * 0.46 - low * 0.5, 0)), "size": Vector3(0.36 + h * 0.10, h * 0.98 + low, 0.08), "data": {"form": "rudder", "keel": s.rid, "tiller": true, "arm": float(s.keel.data.tiller)}, "why": Lang.t("Руль с румпелем: штурвал малому судну не нужен")}
 	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.20, h * 0.42 - low * 0.5, 0)), "size": Vector3(clampf(0.35 + h * 0.18, 0.5, 1.6), h * 0.92 + low, 0.1), "data": {"form": "rudder", "keel": s.rid}, "why": Lang.t("Руль на ахтерштевень. Проведи к нему канаты от штурвала")}
 
 

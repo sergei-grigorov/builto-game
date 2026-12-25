@@ -2093,16 +2093,7 @@ func restore(d: Dictionary) -> void:
 		o.none = (o.get("none", []) as Array) + ["hold", "ballast"]
 	if not o.has("hatches"):
 		o.hatches = "keep"
-	if not o.has("oars"):
-		# В заказе прежней сборки вёсел не было: его и достраивают таким.
-		o.oars = []
-		o.bench = []
-		o.kit = false
-		o.none = (o.get("none", []) as Array) + ["oars"]
-	var wheel: bool = not o.has("rig")  # заказ прежней сборки: штурвал и руль к нему могут уже стоять
 	o.merge(Draft.model(str(o.model), float(o.l)) if Shipwright.PLANS.has(o.get("model", "")) else Draft.like(float(o.l)))
-	if wheel:
-		o.erase("tiller")
 	line = d.get("line", [])
 	at = G.vec(d.at) if not (d.get("at", []) as Array).is_empty() else Vector3.INF
 	nose = G.vec(d.get("nose", [1, 0, 0]))

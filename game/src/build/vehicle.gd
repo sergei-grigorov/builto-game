@@ -320,10 +320,7 @@ func _real(q: Build.Piece) -> Build.Piece:
 
 ## Плот из связки: на нём обживаются, как на земле.
 func is_raft() -> bool:
-	for p in parts:
-		if p.data.has("raft"):
-			return true
-	return false
+	return parts.any(func(p: Build.Piece) -> bool: return p.data.has("raft"))
 
 
 ## Есть ли под точкой (в осях судна) пол: бревно плота, настил, палуба. pad - насколько можно свеситься.
@@ -791,13 +788,8 @@ func dock() -> void:
 # --- обмер
 
 
-const MARKED := {"net": 1, "hang": 1, "turret": 1, "rudder": 1, "keel": 1, "ballast": 1}  # детали, о которых судно помнит отдельно
-
-
 func _measure() -> void:
 	_hull_dirty = false
-	_sized = Engine.get_process_frames()
-	_counted += 1
 	var c := Vector3.ZERO
 	var m := 0.0
 	_solid.clear()
@@ -817,8 +809,7 @@ func _measure() -> void:
 		var w := G.build._props(p).x if p.fix != "lashed" else 0.0
 		c += p.xf.origin * w
 		m += w
-		var form := str(p.data.get("form", ""))
-		match form if MARKED.has(form) else "":
+		match str(p.data.get("form", "")):
 			"net", "hang":
 				climbs.append(p)
 			"turret":
@@ -846,11 +837,14 @@ func _measure() -> void:
 			for i in 3:
 				var o := p.xf.origin + p.xf.basis.x * p.size.x * (i - 1) * 0.33
 				var kk := Vector3i((o / 1.1).floor())
-				var part := o * vol / 3.0
-				cells[kk] = (cells.get(kk, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol / 3.0)
+				var a: Array = cells.get(kk, [Vector3.ZERO, 0.0])
+				cells[kk] = [a[0] + o * vol / 3.0, a[1] + vol / 3.0]
 		else:
-			var part := p.xf.origin * vol
-			cells[k] = (cells.get(k, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol)
+			var a: Array = cells.get(k, [Vector3.ZERO, 0.0])
+			cells[k] = [a[0] + p.xf.origin * vol, a[1] + vol]
+		if _planky(p):
+			xf.append(p.xf)
+			sz.append(p.size)
 		if not Rig.soft(p):
 			lo = lo.min(p.xf.origin)
 			hi = hi.max(p.xf.origin)
@@ -864,9 +858,9 @@ func _measure() -> void:
 	if side_ladder:
 		climbs.append_array(side_ladder.pieces)
 	for k: Vector3i in cells:
-		var a: Vector4 = cells[k]
-		var o := Vector3(a.x, a.y, a.z) / maxf(a.w, 0.0001)
-		_solid.append(Vector4(o.x, o.y, o.z, a.w))
+		var a: Array = cells[k]
+		var o: Vector3 = a[0] / maxf(a[1], 0.0001)
+		_solid.append(Vector4(o.x, o.y, o.z, a[1]))
 	_solid.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y < b.y)
 	_solid_sum = 0.0
 	_solid_reach = Vector2.ZERO
@@ -879,10 +873,6 @@ func _measure() -> void:
 	_wide = maxf(1.0, hi.x - lo.x)
 	_cols = bilge.columns(self)
 	if _cols.is_empty():
-		for p in parts:
-			if _planky(p):
-				xf.append(p.xf)
-				sz.append(p.size)
 		_cols = BuiltoStructure.scan_hull(xf, sz, CELL)
 	_area = 0.0
 	_room = 0.0
@@ -940,13 +930,8 @@ func keeps_dry(p: Vector3) -> bool:
 
 func _process(dt: float) -> void:
 	if _dirty:
-		# Обмер и перерисовка большого судна в одном кадре складывались в рывок: рисуем кадром позже.
-		if _sized == Engine.get_process_frames() and not _late and parts.size() > 600 and not _mm.is_empty():
-			_late = true
-		else:
-			_late = false
-			_dirty = false
-			_redraw()
+		_dirty = false
+		_redraw()
 	bilge.show(self, dt)
 	battery.tick(dt)
 	_look -= dt
@@ -965,11 +950,6 @@ func _process(dt: float) -> void:
 		_fin.visible = _rudder != null
 		if _rudder:
 			_fin.transform = _rudder.xf * Transform3D(Basis(Vector3.UP, _steer * 0.55 if helm_link() == "" else 0.25), Vector3.ZERO)
-
-
-var _sized := -1  # в каком кадре обмерен корпус
-var _late := false
-var _counted := 0  # сколько раз корпус обмерен
 
 
 func _redraw() -> void:
@@ -1422,14 +1402,11 @@ func _under_canvas() -> void:
 	apply_torque(global_basis.z * -float(q[1]) * 0.55)
 
 
-var _weak: Array = []  # [доска без опоры, сколько шпангоутов её держит]
-var _weak_at := -1
-var _weak_n := 0
-
-
-## Доски, которым не хватает шпангоутов. Меняется это только вместе с корпусом, поэтому ищут после обмера, а не каждую секунду.
-func _find_weak(s: Yard.Ship) -> void:
-	_weak.clear()
+## Вода давит на борт. Доску держат шпангоуты с обоих концов: перерубили один - она трещит и вдавливается внутрь.
+func _pressure() -> void:
+	var s := bilge.ship
+	if s == null or not _afloat or not bilge.keel:
+		return
 	var xs: Array[float] = [-s.len() * 0.5, s.len() * 0.5]
 	for p in parts:
 		if p.data.get("form", "") == "rib":
@@ -1437,8 +1414,12 @@ func _find_weak(s: Yard.Ship) -> void:
 	for st in s.stations:
 		if not st.has("p"):
 			xs.append(float(st.x))  # полный нос держит сам штевень
-	for p in parts:
+	for p: Build.Piece in parts.duplicate():
 		if p.data.get("form", "") != "skin" or int(p.data.side) == 0:
+			continue
+		var at: Vector3 = global_transform * p.xf.origin
+		var deep: float = G.water.level(at) - at.y
+		if deep < 0.15 or deep > 900.0:
 			continue
 		var hold := 0
 		for x in xs:
@@ -1446,27 +1427,6 @@ func _find_weak(s: Yard.Ship) -> void:
 				hold += 1
 		# Обломок у пробоины держится одним концом - так и задумано, его срывает не сразу.
 		if hold >= 2 or hold == 1 and p.size.x < 0.8:
-			continue
-		_weak.append([p, hold])
-
-
-## Вода давит на борт. Доску держат шпангоуты с обоих концов: перерубили один - она трещит и вдавливается внутрь.
-func _pressure() -> void:
-	var s := bilge.ship
-	if s == null or not _afloat or not bilge.keel:
-		return
-	if _weak_at != _counted or _weak_n != parts.size():
-		_weak_at = _counted
-		_weak_n = parts.size()
-		_find_weak(s)
-	for e: Array in _weak:
-		var p: Build.Piece = e[0]
-		var hold: int = e[1]
-		if not p in parts:
-			continue
-		var at: Vector3 = global_transform * p.xf.origin
-		var deep: float = G.water.level(at) - at.y
-		if deep < 0.15 or deep > 900.0:
 			continue
 		p.hp -= (2.0 + deep * 9.0) * (2 - hold)
 		if G.rng.randf() < 0.3:
@@ -1724,26 +1684,14 @@ func board(q: Build.Piece) -> void:
 			if p.data.get("form", "") == "thwart" and (aft == null or p.xf.origin.z > aft.xf.origin.z):
 				aft = p
 		if aft:
-			seat.origin = aft.xf.origin + Vector3(float(aft.data.half) * 0.62 if aft.data.has("leg") else 0.0, 0, 0)
-	_mine = -1
-	if q.data.get("form", "") in ["thwart", "oars"] and not rows.is_empty():
-		_mine = _pair_at(local.origin.z)
-		if rows[_mine].piece.data.has("lay"):
-			for p in parts:
-				if p.data.get("form", "") == "thwart" and absf(float(p.data.x) - float(rows[_mine].piece.data.at)) < 0.1:
-					seat.origin = p.xf.origin + Vector3(0, 0, 0.72)
-	elif not rows.is_empty() and q.fix != "helm" and not rows[0].piece.data.has("lay"):
-		_mine = 0  # в шлюпке от румпеля до вёсел рукой подать
+			seat.origin = aft.xf.origin
 	G.player.sit(self, seat)
 	G.snd.ui("equip")
-	if _mine >= 0 and rows[_mine].piece.data.has("lay"):
-		G.say(Lang.t("За вёслами. Стик вперёд - грести, в стороны - поворот"))
-		return
 	if not rig.spars.is_empty() and helm_link() == "" and _rudder and _rudder.data.get("tiller", false):
 		G.say(Lang.t("За румпелем. Парус поднимают фалом, ветер сделает остальное"))
 	if _power() > 0.0 or _sail > 0.0 or not rig.spars.is_empty():
 		return
-	if _mine >= 0:
+	if not rows.is_empty():
 		G.say(Lang.t("За вёслами. Стик вперёд - грести, в стороны - поворот"))
 		return
 	if not _wheels.is_empty() and not _afloat:
@@ -1754,16 +1702,6 @@ func board(q: Build.Piece) -> void:
 
 func release() -> void:
 	driven = false
-	_mine = -1
-
-
-## Ближняя к этому месту пара вёсел.
-func _pair_at(z: float) -> int:
-	var best := 0
-	for i in rows.size():
-		if absf(rows[i].position.z - 0.32 - z) < absf(rows[best].position.z - 0.32 - z):
-			best = i
-	return best
 
 
 func drive(stick: Vector2, dt: float) -> void:
@@ -1771,45 +1709,7 @@ func drive(stick: Vector2, dt: float) -> void:
 	throttle = move_toward(throttle, clampf(-stick.y, -0.5, 1.0), dt * 0.8)
 
 
-var _mine := -1  # пара вёсел, за которой сидит игрок
-var _hands := {}  # пара -> сколько секунд за ней ещё гребёт команда
-var _call := 0.0  # сколько ещё звать людей на вёсла
-var _ask := 0.0
-
-
-## Человек команды гребёт этой парой: напоминает о себе каждый кадр.
-func man(i: int) -> void:
-	_hands[i] = 0.3
-
-
-## Сидит ли игрок за вёслами.
-func at_oars() -> bool:
-	return _mine >= 0
-
-
-## Какими парами грести команде: все, кроме той, что взял игрок. Пусто - на вёсла не зовут.
-func oar_call() -> Array:
-	return range(rows.size()).filter(func(i: int) -> bool: return i != _mine) if _call > 0.0 else []
-
-
-## Зовут на вёсла, когда гребёт сам игрок, когда парусов нет или когда они подняты, а ветер от них толку не даёт.
-func _need_oars() -> bool:
-	if not _afloat or moored or sunk or not driven or led:
-		return false
-	if _mine >= 0:
-		return absf(throttle) > 0.1
-	if throttle < 0.1:
-		return false
-	var up := 0.0
-	var cloth := false
-	for p: Build.Piece in rig.spars + rig.lines:
-		if p.data.has("sail"):
-			cloth = true
-			up = maxf(up, float(p.data.get("up", 0.0)))
-	return not cloth or up > 0.3 and (rig.force()[0] as Vector3).dot(-global_basis.z) < mass * 0.035
-
-
-## Гребут: каждая занятая пара толкает лодку, поворачивают разной силой бортов и румпелем.
+## Гребут: игрок за вёслами толкает лодку своей парой, поворачивает разной силой бортов и румпелем.
 func _rowing(dt: float) -> void:
 	rows = rows.filter(func(o: Rowing) -> bool: return is_instance_valid(o) and not o.is_queued_for_deletion())
 	rowed = maxf(0.0, rowed - dt)
@@ -1817,38 +1717,22 @@ func _rowing(dt: float) -> void:
 		for i in rows.size():
 			rows[i].active = i == 0
 		return
-	var mine := driven and _afloat and not moored and G.player.vehicle == self and _mine >= 0
-	_ask -= dt
-	_call = maxf(0.0, _call - dt)
-	if _ask < 0.0:
-		_ask = 0.5
-		if _need_oars():
-			_call = 8.0
-	for i: int in _hands.keys():
-		_hands[i] = float(_hands[i]) - dt
-		if float(_hands[i]) <= 0.0:
-			_hands.erase(i)
-	var crew := _hands.size() if driven and _afloat and not moored else 0
-	if mine and G.player.energy <= 1.0:
-		mine = false
-	var on := mine or crew > 0
+	var on := driven and _afloat and not moored and G.player.vehicle == self and G.player.energy > 1.0
 	row_power = move_toward(row_power, throttle if on else 0.0, dt * 2.0)
 	var turning := absf(_steer) > 0.15 and on
-	var going := absf(row_power) > 0.08 or turning
 	for i in rows.size():
-		rows[i].active = going and (i == _mine and mine or crew > 0 and _hands.has(i))
-	if not on or not going:
+		rows[i].active = (absf(row_power) > 0.08 or turning) and i == 0
+	if not on:
 		return
-	if mine:
+	if absf(row_power) > 0.05 or turning:
 		G.player.energy = maxf(0.0, G.player.energy - dt * 0.35)
-	var beat := 0.55 + 0.9 * maxf(0.0, -cos(Rowing.phase()))
-	var k := 0.65 + 0.35 * (crew + int(mine))
-	apply_central_force(-global_basis.z * row_power * (250.0 + mass * 0.42) * beat * k)
-	apply_torque(Vector3.UP * -_steer * (mass * _len * 0.55 + 160.0) * beat)
-	if sin(Rowing.phase()) > 0.97 and _splash <= 0.0:
-		_splash = 1.0
-		G.snd.any("splash", 3, global_position, -13.0)
-	_splash -= dt
+		var beat := 0.55 + 0.9 * maxf(0.0, -cos(Rowing.phase()))
+		apply_central_force(-global_basis.z * row_power * (250.0 + mass * 0.42) * beat)
+		apply_torque(Vector3.UP * -_steer * (mass * _len * 0.55 + 160.0) * beat)
+		if sin(Rowing.phase()) > 0.97 and _splash <= 0.0:
+			_splash = 1.0
+			G.snd.any("splash", 3, global_position, -13.0)
+		_splash -= dt
 
 
 var _splash := 0.0
@@ -1911,7 +1795,6 @@ func save() -> Dictionary:
 	if kind != "":
 		var keel := Dinghy.keel_of(self)
 		d.boat = kind
-		d.kit = 1
 		d.key = int(keel.data.rid)
 		d.xf = G.xf_arr(global_transform * keel.xf * Dinghy.TURN.affine_inverse())
 		d.foul = foul
@@ -1929,8 +1812,7 @@ static func restore(d: Dictionary) -> void:
 		return
 	if d.has("boat"):
 		# Лодка по чертежу без переделок: записан только её номер.
-		# Своя лодка из прежней записи остаётся какой была, деревенские - уже по новому чертежу.
-		var n := Dinghy.launch(Dinghy.fresh(str(d.boat) + ("" if d.has("kit") or str(d.get("folk", "")) != "" else "_1"), int(d.key)), G.arr_xf(d.xf), d.get("folk", ""))
+		var n := Dinghy.launch(Dinghy.fresh(d.boat, int(d.key)), G.arr_xf(d.xf), d.get("folk", ""))
 		n.freeze = true
 		Dinghy.keel_of(n).data.foul = float(d.get("foul", 0.0))
 		n.foul = float(d.get("foul", 0.0))
