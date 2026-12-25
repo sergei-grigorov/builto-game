@@ -61,6 +61,7 @@ var _crouch := 0.0
 var _crawl := 0.0  # ползком: в шалаш и под низкое
 var _crawl_t := 0.0
 var _low := false
+var _crept := false  # выползает из шалаша: снаружи встанет сам
 var _shake := 0.0
 var _vy_was := 0.0
 var _step := 0.0
@@ -156,7 +157,7 @@ func stand_up() -> void:
 	global_position.y += 0.12
 	if Camp.low_near(global_position):
 		# Из шалаша выползают.
-		want_crouch = true
+		_crept = true
 		_crouch = 1.0
 		_crawl = 1.0
 		_low = true
@@ -366,13 +367,15 @@ func _find_deck() -> void:
 
 func _move(dt: float) -> void:
 	var can_stand := true
-	if _crouch > 0.3 and not want_crouch:
+	var down := want_crouch or _crept
+	if _crouch > 0.3 and not down:
 		can_stand = not test_move(global_transform, Vector3(0, 1.72 - _cap.height, 0))
-	_crouch = move_toward(_crouch, 1.0 if want_crouch and not in_water or not can_stand else 0.0, dt * 6.0)
+	_crouch = move_toward(_crouch, 1.0 if down and not in_water or not can_stand else 0.0, dt * 6.0)
 	_crawl_t -= dt
 	if _crawl_t < 0.0:
 		_crawl_t = 0.25
 		_low = _crouch > 0.5 and Camp.low_near(global_position)
+		_crept = _crept and _low
 	_crawl = move_toward(_crawl, 1.0 if _low and _crouch > 0.5 else 0.0, dt * 6.0)
 	_cap.radius = 0.30 - _crawl * 0.12
 	_cap.height = 1.76 - _crouch * 0.66 - _crawl * 0.52

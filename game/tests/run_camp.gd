@@ -129,6 +129,18 @@ func _shelter(t: Node, Y: RefCounted, o: Vector3) -> void:
 	await t.sec(0.5)
 	t.ok(G.sky.sheltered(), "под навесом сухо: %s" % (P.global_position - o))
 	await t.shot("c_in")
+	# Полежал, выполз - и снова стоит в полный рост, без меню паузы.
+	P.settle("lie", P.global_position)
+	await t.sec(0.5)
+	P.stand_up()
+	await t.sec(0.6)
+	t.ok(P._crouch > 0.9 and P._eye < 0.8, "в шалаше на четвереньках: глаза на %.2f" % P._eye)
+	P.yaw = 0.0
+	P.stick = Vector2(0, -1)
+	var out: bool = await t.till(func() -> bool: return not Camp.low_near(P.global_position), 12.0)
+	P.stick = Vector2.ZERO
+	await t.sec(1.5)
+	t.ok(out and P._crouch < 0.05 and P._eye > 1.5 and not P.want_crouch, "снаружи встал сам: глаза на %.2f" % P._eye)
 
 
 func _ovens(t: Node, Y: RefCounted, o: Vector3) -> void:
