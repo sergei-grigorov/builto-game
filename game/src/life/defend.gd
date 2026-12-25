@@ -447,18 +447,25 @@ func _hide(q: Person, a: Dictionary, c: Creature) -> Array:
 	if to == Vector3.INF:
 		var men := _on.filter(func(o: Person) -> bool: return is_instance_valid(o) and o.alarm.get("do", "") == "fight" and o.alarm.get("id", 0) == a.id)
 		var off := ((q.global_position - c.global_position) * Vector3(1, 0, 1)).normalized()
-		if men.is_empty():
-			if q.global_position.distance_to(c.global_position) > 18.0:
-				q.state = "idle"
-				return [Vector3.ZERO, 0.0]
-			q.state = "walk"
-			q._goal = q.global_position + off * 12.0
-			return [off * 12.0, 4.6]
-		var m: Person = men[0]
-		to = m.global_position + ((m.global_position - c.global_position) * Vector3(1, 0, 1)).normalized() * 7.0
+		var far := q.global_position.distance_to(c.global_position)
+		var behind := men.any(func(o: Person) -> bool: return o.global_position.distance_to(c.global_position) < far - 3.0)
+		if far > (10.0 if behind else 18.0):
+			q.state = "idle"
+			var f := (c.global_position - q.global_position) * Vector3(1, 0, 1)
+			q._yaw = atan2(-f.x, -f.z)
+			return [Vector3.ZERO, 0.0]
+		# От зверя прочь; если свои сбоку - к ним за спину, но не мимо зверя.
+		to = q.global_position + off * 9.0
+		if not men.is_empty():
+			var m: Person = men[0]
+			var side := ((m.global_position - c.global_position) * Vector3(1, 0, 1)).normalized()
+			if side.dot(off) > 0.2:
+				to = c.global_position + (side + off).normalized() * 13.0
 	q._goal = to
 	var v := (to - q.global_position) * Vector3(1, 0, 1)
-	if v.length() < 1.3 or gone:
+	if a.roof != Vector3.INF and v.length() < 2.2:
+		a.near = float(a.get("near", 0.0)) + q.get_physics_process_delta_time()  # место под крышей занято - замрёт рядом
+	if v.length() < (0.6 if a.roof != Vector3.INF and float(a.get("near", 0.0)) < 4.0 else 1.3) or gone:
 		q.state = "idle"
 		return [Vector3.ZERO, 0.0]
 	q.state = "walk"

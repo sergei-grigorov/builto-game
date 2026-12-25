@@ -431,7 +431,7 @@ func _ruins(w: Dictionary) -> void:
 		for i in 200:
 			await T.sec(0.5)
 			_rush()
-			if D.ships_at(w.id).any(func(t: Dictionary) -> bool: return t.leg == "stay") and D._laying.is_empty():
+			if D.ships_at(w.id).any(func(q: Dictionary) -> bool: return q.leg == "stay") and D._laying.is_empty():
 				break
 	await T.put(f * Vector3(0, 1.5, 4.0))
 	await T.sec(4.0)
@@ -587,10 +587,7 @@ func _over(w: Dictionary) -> void:
 	T.ok(D.ships_at(w.id).any(func(e: Dictionary) -> bool: return int(e.id) == id), "вернулись - стоит то же судно")
 	T.ok(bad.is_empty(), "и встало не на глазах: %s" % str(bad))
 	# В пути: ушло за край, а догнали - оно там, где и должно быть по часам.
-	var way := []
-	for i in 12:
-		if way.size() < 2:  # не из каждой точки моря есть ход в эту реку
-			way = Harbor.fairway(G.vec(t.spot.gate), Dockside._open(f.origin, float(t.need)), float(t.need))
+	var way := Harbor.fairway(G.vec(t.spot.gate), Dockside._open(f.origin, float(t.need)), float(t.need))
 	T.ok(way.size() > 1, "выход в море, точек %d" % way.size())
 	if way.size() < 2:
 		return

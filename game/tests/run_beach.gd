@@ -269,6 +269,7 @@ func _row(t: Node, b: Vehicle) -> void:
 	b.moored = false
 	var start := b.global_transform
 	for form: String in ["thwart", "rudder"]:
+		P.deck = null  # лодку переставляем мы, а не волна: игрока за ней не тащим
 		b.global_transform = start  # с чистой воды: первая проба могла уйти на камни
 		b.linear_velocity = Vector3.ZERO
 		b.angular_velocity = Vector3.ZERO

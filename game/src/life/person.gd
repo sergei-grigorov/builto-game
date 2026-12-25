@@ -1730,6 +1730,8 @@ func _lie_down() -> void:
 
 ## Лёг: на спину, лицом вверх, головой к изголовью. Глаза закрыты, шляпа рядом.
 func _flat_out() -> void:
+	_tool.mesh = null
+	_blaze(false)
 	_hop = 0.0
 	_swim = 0.0
 	_sk.rotation = Vector3(PI * 0.5, PI, 0)
@@ -1930,6 +1932,20 @@ func _pose(b: String, r: Vector3, k: float) -> void:
 	_sk.pose(b, r, k)
 
 
+var _brand: MeshInstance3D = null
+
+
+## Факел в руке горит: язык пламени и отсвет вокруг.
+func _blaze(on: bool) -> void:
+	if _brand == null:
+		if not on:
+			return
+		_brand = G.model("flame_small", _tool, false)
+		_brand.position = Vector3(0, _tool.mesh.get_aabb().end.y - 0.02, 0)
+		Glow.make(_brand, Color(1.0, 0.74, 0.44), 8.0, 1.3)
+	_brand.visible = on
+
+
 var tip := 0.0  # ведро: 0 - висит ровно, 1 - опрокинуто
 
 
@@ -1954,6 +1970,7 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	elif G.mesh(Items.get_def(w).get("m", w)) != _tool.mesh:
 		_tool.mesh = G.mesh(Items.get_def(w).get("m", w))
 	_pail(w.begins_with("bucket"))
+	_blaze(w == "torch")
 	_work += dt
 	var a := clampf(sp / 0.9, 0.0, 1.0)
 	var run := clampf((sp - 2.2) / 2.2, 0.0, 1.0)
