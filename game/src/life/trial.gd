@@ -429,7 +429,7 @@ func _own(v: Dictionary, c: Dictionary) -> bool:
 	var bad: Array = (v.get("abuse", []) as Array).filter(func(t: float) -> bool: return G.sky.time - t < Court.FORGET)
 	bad.append(G.sky.time)
 	v.abuse = bad
-	e.feel({"hit": Lang.t("бьёшь своих"), "break": Lang.t("ломаешь чужое"), "wreck": Lang.t("порушил дом")}.get(c.k, Lang.t("творишь беззаконие")), -14.0)
+	e.feel({"hit": Lang.t("бьёшь своих"), "break": Lang.t("ломаешь чужое"), "wreck": Lang.t("прорубил судно") if c.get("ship", false) else Lang.t("порушил дом")}.get(c.k, Lang.t("творишь беззаконие")), -14.0)
 	if bad.size() < Court.patience(true):
 		e.me.trust = minf(float(e.me.trust), 26.0)
 		G.say(Lang.t("%s: старший, а обижаешь своих! Люди требуют схода") % v.name, "bad")
@@ -702,6 +702,8 @@ static func tale(c: Dictionary) -> String:
 		"break":
 			return Lang.t("он ломал нашу постройку, прямо при мне") if sure else Lang.t("слышу - ломают, выхожу, а он уходит")
 		"wreck":
+			if c.get("ship", false):
+				return Lang.t("он наше судно прорубил, при мне вода хлынула") if sure else Lang.t("борт прорублен, щепа свежая, а с топором там был он")
 			return Lang.t("он порушил дом! Людям спать негде")
 		"hit":
 			return Lang.t("он на меня с кулаками полез, избил") if c.get("down", false) else Lang.t("он меня ударил, ни за что")
@@ -828,6 +830,8 @@ static func _words(c: Dictionary, s: Dictionary) -> String:
 		"work":
 			return Lang.t("Отработаешь на деревню. Принесёшь мерок материала: %d, и монет %d пострадавшему") % [int(s.goods[Debt.ANY]), int(s.coins)]
 		"rebuild":
+			if c.get("ship", false):
+				return Lang.t("Прорубил - заделаешь. Неси на судно: %s. И монет %d в общую казну") % [Court.list_of(s.goods), int(s.coins)]
 			return Lang.t("Порушил - отстроишь. Неси на дом: %s. И монет %d людям, что без крыши остались") % [Court.list_of(s.goods), int(s.coins)]
 		"debt":
 			return Lang.t("Деньги передадим. Больше в долги не влезай")
@@ -859,7 +863,7 @@ func _carry(v: Dictionary) -> void:
 		_give(v, back)
 		if not back.is_empty():
 			G.say(Lang.t("Украденное забрали: %s") % Court.list_of(back))
-	var why := Lang.t("порушенный дом") if c.k == "wreck" else Lang.t("штраф")
+	var why := Lang.t("прорубленное судно") if c.k == "wreck" and c.get("ship", false) else Lang.t("порушенный дом") if c.k == "wreck" else Lang.t("штраф")
 	match str(s.what):
 		"warn":
 			G.folk.gossip.settle(c.act)

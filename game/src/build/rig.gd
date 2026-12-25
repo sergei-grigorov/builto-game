@@ -421,7 +421,6 @@ func _fife(s: Build.Piece, o: Vector3, lo: Vector3) -> Vector3:
 	return at + side * [0.12, -0.12, 0.34, -0.34][n % 4] * k + Vector3(0, 0.62 * k, 0)
 
 
-const THIN := 170.0  # дальше канат тоньше точки на экране, а рисовать его стоило бы как парус
 const MOUNTS: Array[String] = ["pinrail", "fife", "cleat"]
 
 
@@ -434,7 +433,6 @@ func _string_all() -> void:
 			n.multimesh.mesh = _mount(id)
 			n.material_override = G.mat("solid")
 			Shade.cast(n, false)
-			Shaped.ranged(n, 0.0, THIN)
 			add_child(n)
 			_holds.append(n)
 		for i in 3:
@@ -445,7 +443,6 @@ func _string_all() -> void:
 			n.multimesh.mesh = [_mesh_of("tube"), Props.mesh("block"), Shaped.lean(G.mesh("rope"), 1)][i]
 			n.material_override = G.mat("multi:built")
 			Shade.cast(n, i == 0)
-			Shaped.ranged(n, 0.0, THIN)
 			add_child(n)
 			_ropes.append(n)
 	_mounts.clear()

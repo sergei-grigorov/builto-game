@@ -245,12 +245,15 @@ func hit(who: String) -> bool:
 
 
 ## Ломает судно, на котором идёт.
-func broke(v: Vehicle) -> void:
+## hull - бьёт по борту: без свидетелей об этом узнают по самой дыре, см. Hole.
+func broke(v: Vehicle, hull := false) -> void:
 	var c := crew()
 	if c.is_empty() or not c.has("trip") or c.trip.ship != v or not me.is_empty() or not _open(c.at, "break").is_empty():
 		return
-	var o := _case(c.at, "break", "", G.rng.randf_range(0.004, 0.012))  # стук слышно по всему судну
 	var q := witness(_men(c), EYES * 1.6)
+	if hull and q == null:
+		return
+	var o := _case(c.at, "break", "", G.rng.randf_range(0.004, 0.012))  # стук слышно по всему судну
 	if q:
 		_caught(o, q)
 
@@ -267,8 +270,10 @@ func wreck(q: Build.Piece) -> void:
 		return
 	var o := _open(c.at, "break")
 	if o.is_empty():
-		o = _case(c.at, "break", "", G.rng.randf_range(0.004, 0.012))
 		var w := witness(_men(c), EYES * 1.6)
+		if w == null and Hole.hull(q):
+			return
+		o = _case(c.at, "break", "", G.rng.randf_range(0.004, 0.012))
 		if w:
 			_caught(o, w)
 	o.n = int(o.get("n", 0)) + 1
@@ -405,8 +410,18 @@ func _summon(c: Dictionary, o: Dictionary) -> void:
 		if firm == null:
 			return
 		c.s = firm.squad
+	if o.get("grab", false):
+		_grab(c, o)
+		return
 	talk = {"case": o, "stage": "go", "t": 0.0, "crew": c, "small": false}
 	G.say(Lang.t("%s идёт к тебе: разговор есть") % _boss(c), "bad")
+
+
+## Топит судно у всех на глазах: тут не спрашивают, а сразу вяжут.
+func _grab(c: Dictionary, o: Dictionary) -> void:
+	G.say(Lang.t("%s: держи его! Он борт прорубил, судно топит!") % _boss(c), "bad")
+	talk = {"case": o, "stage": "ask", "t": 0.0, "crew": c, "small": (c.trip.ship as Vehicle)._len < 8.0}
+	answer("silent")
 
 
 func _boss(c: Dictionary) -> String:
@@ -450,6 +465,8 @@ func _ask(c: Dictionary) -> void:
 			text = Lang.t("%s: у нас своих не бьют. Что скажешь?") % who
 		"break":
 			text = Lang.t("%s: ты ломаешь судно, на котором идёшь. Что скажешь?") % who
+			if o.get("hole", false) and o.saw == "":
+				text = Lang.t("%s: борт прорублен изнутри, щепа свежая, а топор у тебя. Твоя работа?") % who
 		"debt":
 			text = Lang.t("%s: срок вышел, а долга как не было, так и нет. Что скажешь?") % who
 		"past":
@@ -519,10 +536,14 @@ func answer(how: String) -> void:
 					if G.player.bag.take(id, int(got[id])):
 						_restore(c, id, int(got[id]))
 				debt = roundi(cost * (0.5 if not found.is_empty() else 1.5))
+			elif o.get("hole", false) and o.saw == "" and G.rng.randf() < 0.65 - 0.2 * had:
+				G.say(Lang.t("%s: ладно, верю. Но я за тобой присмотрю") % who)
+				return
 			elif how == "deny":
 				level += 1
 	if o.k == "break":
 		debt += int(o.get("n", 1)) * 3
+		level += 2 if o.get("flood", false) else 0  # вода в трюме: могли утонуть все
 	if o.k == "past":
 		level += 1  # скрыл, кто он такой
 		for a: Dictionary in G.folk.gossip.acts:
@@ -586,6 +607,8 @@ func _judge(c: Dictionary, o: Dictionary, level: int, debt: int) -> void:
 	var what := "cast" if level >= 5 and had > 2 and G.rng.randf() < 0.5 or level >= 5 and had > 1 and G.rng.randf() < 0.25 else "sit"
 	if level >= 6 and not Court.gaol((c.trip.ship as Vehicle).global_position if c.has("trip") else G.player.global_position, 1500.0 if c.has("trip") else 260.0).is_empty():
 		what = "jail"
+	if o.get("flood", false) and what == "sit":
+		what = "cast"  # топил всех: трюм до земли, а там высадят
 	if o.k == "past" and c.has("trip") and c.trip.get("lift", false) and not Court.gaol((c.trip.ship as Vehicle).global_position, 1500.0).is_empty() and G.rng.randf() < 0.7:
 		what = "jail"  # пассажира проще сдать в порту: всё равно туда плывут
 	var days := clampi(level - 1, 1, 3)
