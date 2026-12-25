@@ -268,6 +268,8 @@ func _site(t: Node, v: Dictionary) -> void:
 		var p: Vector3 = t.ground(f.x + cos(i * 0.8) * 4.0, f.z + sin(i * 0.8) * 4.0)
 		G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis(Vector3.UP, i * 0.8), p + Vector3(0, 0.3, 0)), Vector3.ZERO)
 	var inside := {}
+	var trk := {}
+	var was_in := {}
 	var last := {}
 	var air := {}
 	var walk := {}
@@ -288,6 +290,17 @@ func _site(t: Node, v: Dictionary) -> void:
 				if not inside.has(k):
 					print("    внутри: %s %s, шаг %s, цель от стены %.1f, стена %.2f, углов %d, дорожка %d, упирался %d, на полу %s, у стены %s, высота %.2f, был %s" % [q.pname, q.state, str(q._steps[0].do) if not q._steps.is_empty() else "-", Route.gap(site, q._goal), Route.gap(site, q.global_position), q._path.size(), q._way.size(), q._path_v, q.is_on_floor(), q.is_on_wall(), q.global_position.y - G.world.top(q.global_position.x, q.global_position.z), last.get(k, "")])
 				inside[k] = float(inside.get(k, 0.0)) + 0.2
+			var tr: Array = trk.get_or_add(k, [])
+			var lp: Vector3 = (site[0] as Transform3D) * q.global_position
+			tr.append("%.2f:%.1f/%.1f/%.1f%s%s д%.1f т%s п%d%s в%d %s" % [Route.gap(site, q.global_position), lp.x, lp.y, lp.z, "W" if q.is_on_wall() else "", "F" if q.is_on_floor() else "", q._dodge, "%.1f" % q._crowd.length() if q._crowd != Vector3.ZERO else "-", q._path.size(), "" if q._path.is_empty() else str(((site[0] as Transform3D) * q._path[0]).snapped(Vector3.ONE * 0.1)), q._way.size(), (str(q._steps[0].do) + ("!" if q._on else "")) if not q._steps.is_empty() else q.state])
+			if tr.size() > 12:
+				tr.pop_front()
+			var ins := Route.gap(site, q.global_position) < -0.45
+			if ins and not was_in.get(k, false):
+				print("    ЗАШЁЛ ", q.pname, " цель ", (site[0] as Transform3D) * q._goal, " | ", " | ".join(tr))
+			elif was_in.get(k, false) and not ins:
+				print("    вышел ", q.pname, " ", " | ".join(tr.slice(-3)))
+			was_in[k] = ins
 			last[k] = "%.1f %s %d" % [Route.gap(site, q.global_position), str(q._steps[0].do) if not q._steps.is_empty() else q.state, q._path.size()]
 			var y := G.world.top(q.global_position.x, q.global_position.z)
 			if q.global_position.y - y > 0.75 and Route.gap(site, q.global_position) < 1.5:

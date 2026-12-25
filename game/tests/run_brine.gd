@@ -60,8 +60,10 @@ func run(t: Node, seed_v: int) -> void:
 		P.yaw = atan2(-side.x, -side.z)
 		P.pitch = -0.9
 		P.reset_physics_interpolation()
-		await t.get_tree().physics_frame
-		await t.get_tree().process_frame
+		await t.sec(0.3)  # глаза идут за телом с кадром рисования: иначе взгляд ещё с палубы
+		P.global_position.y = G.water.level(P.global_position) + 0.4
+		P.reset_physics_interpolation()
+		await t.sec(0.1)
 		P.acts._scan()
 		if not P.acts.label.contains(Lang.t("Морская вода")):
 			var eye := P.eye()

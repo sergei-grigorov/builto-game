@@ -27,7 +27,6 @@ func launch(at: Vector3, foe: Vehicle) -> void:
 	var model := "cutter" if foe._len < 14.0 else "ketch" if kind == "trader" or foe._len < 20.0 else "brig"
 	v = Shipwright.spawn(model, Transform3D(Basis.looking_at(_way, Vector3.UP), at + Vector3(0, 0.1, 0)))
 	v.folk = "sea"
-	Magazine.dress(v)
 	if kind == "pirate":
 		for p in v.parts:
 			if p.data.get("form", "") == "flag" or p.data.has("sail"):

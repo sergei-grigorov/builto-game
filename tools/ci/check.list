@@ -23,7 +23,7 @@ save - 0.5
 long - 0.6
 ui - 0.6
 words - 0.5
-menu - 2
+menu - 4 =600  # с настоящим окном: экран ставит check.yml
 sleep - 0.9
 prey - 1.6
 scrap - 0.7

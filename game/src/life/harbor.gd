@@ -866,8 +866,6 @@ func _renew(j: Dictionary, s: Vehicle, stage: int) -> void:
 	var at := s.global_transform * k.xf * turn.affine_inverse()
 	var n := Shipwright.spawn(j.name, at, stage)
 	n.folk = s.folk
-	if stage >= 3 and n.folk != "":
-		Magazine.dress(n)
 	n.moored = true
 	if j.has("to"):
 		n.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC

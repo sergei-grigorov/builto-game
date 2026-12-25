@@ -222,6 +222,7 @@ static func seen_by(v: Dictionary, p: Vector3) -> bool:
 
 ## Деревня узнала. loud - какой доли слух дошёл.
 func hear(v: Dictionary, a: Dictionary, loud: float, from := "") -> void:
+	var cost := 0 if a.has("shut") or not WHAT.has(a.what) else toll(v, a.what, int(a.k))  # до того, как запомнили: первый слух - ещё не повтор
 	(v.get_or_add("told", {}) as Dictionary)[a.id] = loud
 	if a.what == "aid":
 		G.folk.grudge.heard(v, a, from)
@@ -236,7 +237,7 @@ func hear(v: Dictionary, a: Dictionary, loud: float, from := "") -> void:
 	var k := roundi(int(a.k) * loud)
 	if k <= 0:
 		return
-	v.rep = int(v.rep) - roundi(toll(v, a.what, int(a.k)) * loud)
+	v.rep = int(v.rep) - roundi(cost * loud)
 	v.rumor = {"what": a.what, "t": G.sky.time}
 	if v.get("seen", false):
 		G.say(Lang.t("%s: гости из деревни %s рассказали, что ты %s") % [v.name, from, WHAT[a.what]] if from != "" else Lang.t("%s: сюда дошли слухи, что ты %s") % [v.name, WHAT[a.what]], "bad")

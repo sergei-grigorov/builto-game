@@ -152,7 +152,7 @@ func lit() -> bool:
 static func on_shoulder(st: Dictionary) -> bool:
 	if st.is_empty():
 		return false
-	if st.id == "carcass" or st.id == "waterbutt" or Cargo.is_cargo(st.id) and not st.id in Cargo.OPEN:
+	if st.id == "carcass" or Cargo.is_cargo(st.id) and not st.id in Cargo.OPEN:
 		return true
 	var d := Items.get_def(st.id)
 	if not d.has("part") or d.part.stuff != "wood":
@@ -176,7 +176,7 @@ func _load(st: Dictionary) -> Node3D:
 		q.rotation = Vector3(0.10, 0.12, -0.25)
 		q.position = Vector3(0.24, -float(m.h) * k * 0.95, -0.16)
 		return n
-	if Cargo.is_cargo(st.id) or Stock.has(st.id):
+	if Cargo.is_cargo(st.id):
 		# Бочонок, тюк или ящик держат на плече одной рукой, боком к себе.
 		var m := G.item_model(st, n, false)
 		var a := m.mesh.get_aabb()

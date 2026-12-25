@@ -139,7 +139,7 @@ func run(t: Node, seed_v: int) -> void:
 	F.squad.mates.clear()
 	P.bag.gain({"id": "plank", "n": 100})
 	J.lock(v)
-	await t.sec(3.0)
+	await _enter(t, J)
 	t.ok(J.on.has("doom") and float(J.on.left) < 0.8, "приговорён, до казни %.2f" % float(J.on.left))
 	var gate: Build.Piece = null
 	for id: int in J.on.ids:
@@ -158,7 +158,7 @@ func run(t: Node, seed_v: int) -> void:
 	v.wanted = G.sky.time
 	P.home = v.p + Vector3(20, 1, 0)
 	J.lock(v)
-	await t.sec(2.0)
+	await _enter(t, J)
 	J.on.left = 0.0
 	await t.sec(4.0)
 	t.ok(P.dead and J.on.is_empty() and not v.has("wanted"), "приговор исполнен")
@@ -166,3 +166,11 @@ func run(t: Node, seed_v: int) -> void:
 	G.hud.close()
 	await t.sec(1.0)
 	t.ok(not P.dead, "очнулся дома")
+
+
+## В камеру узник идёт сам, а здесь дорога ни к чему (её проходит run_jail): к порогу изнутри и ждём, пока запрут.
+func _enter(t: Node, J: Jail) -> void:
+	G.player.set_physics_process(true)
+	await t.stand(J._bay())
+	t.ok(await t.till(func() -> bool: return not J.on.has("go") and J.gate.is_empty(), 50.0), "вошёл, решётку заперли")
+	await t.sec(1.0)

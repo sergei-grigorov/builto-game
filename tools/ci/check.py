@@ -36,7 +36,7 @@ def read_list():
     for line in open(f"{HERE}/check.list", encoding="utf-8"):
         p = line.split("#")[0].split()
         if p:
-            out.append((p[0], "" if p[1] == "-" else p[1], float(p[2]), "дым" if "дым" in p[3:] else ""))
+            out.append((p[0], "" if p[1] == "-" else p[1], float(p[2]), " ".join(w for w in p[3:] if w == "дым" or w[0] == "=")))
     return out
 
 
@@ -89,7 +89,9 @@ def play(what, letters, flags, log):
     with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
         # Своя папка у каждого: миры и настройки соседей не мешают.
         env = os.environ | {k: "1" for k in flags if k.startswith("BUILTO_")} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
-        p = subprocess.Popen([GODOT, "--headless", "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
+        # Меню жмут пальцем, а без окна касания в кнопки не попадают.
+        face = ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT] if what == "menu" else [GODOT, "--headless"]
+        p = subprocess.Popen([*face, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         limit = min(2400, next((int(k[1:]) for k in flags if k[0] == "="), LIMIT))
         size, still, why = 0, t, ""
