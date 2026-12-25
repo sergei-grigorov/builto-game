@@ -30,7 +30,11 @@ func _grass() -> Array:
 
 
 func _near(lod: int) -> Array:
-	return G.flora.views(lod)
+	var out := []
+	for k: Vector2i in G.flora._near:
+		if G.flora._near[k].lod == lod:
+			out.append_array(G.flora._near[k].nodes)
+	return out
 
 
 func _chunks() -> Array:

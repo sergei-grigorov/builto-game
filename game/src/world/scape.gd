@@ -5,7 +5,6 @@ const LEAF := 0.0
 const CONIFER := 1.0
 const HOME := 2.0
 const SMOKE := 3.0
-const LOW := 0.25  # прибавка к виду: куст или камень, вдали он не виден
 
 static var _info: Dictionary = {}
 static var _ids: Dictionary = {}  # имя картинки -> номер

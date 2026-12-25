@@ -89,25 +89,15 @@ func run(t: Node, seed_v: int) -> void:
 			said = said or v.get("lost", {}).has(str(i))
 			if _near(at) == 0:
 				break
-			if k % 6 == 5:
-				print("    через ", (k + 1) * 10, " с лежит ", _near(at), ", люди: ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v).map(func(q: Person) -> String: return "%s %s %s %.0f м" % [q.role, q.state, str(q._steps[0].do) if not q._steps.is_empty() else "-" if q.brain == null else str(q.brain.get_script().get_global_name()), G.flat(q.global_position - at).length()]))
 		P.set_physics_process(false)
 		await Y._look(t, at + Vector3(0, 1.0, 0), Vector3(7, 4, 7), "y_ruin2")
 		t.ok(said and _near(at) < maxi(4, n0 / 6), "развалины увозят: лежало %d, осталось %d" % [n0, _near(at)])
 	if only.contains("p"):
-		# Загон есть не у каждой деревни: ближняя могла вместо него поставить лавку.
-		var near: Array = G.folk.around(P.global_position, 6).filter(func(q: Dictionary) -> bool: return "pen" in q.done)
-		t.ok(not near.is_empty(), "загон есть")
-		if not near.is_empty():
-			v = near[0]
-			var k: int = v.done.find("pen")
+		var k: int = v.done.find("pen")
+		t.ok(k >= 0, "загон есть")
+		if k >= 0:
 			var c := G.vec(v.plots[k])
-			P.set_physics_process(true)
-			await t.stand(t.ground(c.x + 10.0, c.z + 3.0) + Vector3(0, 0.6, 0))
-			var men := func() -> Array: return G.folk.people.filter(func(x: Variant) -> bool: return is_instance_valid(x) and x.village == v and not x.kid and not x.guest and x.brain == null)
-			await t.till(func() -> bool: return not men.call().is_empty(), 40.0)
-			await t.sec(3.0)
-			var q: Person = men.call()[0]
+			var q: Person = G.folk.people.filter(func(x: Person) -> bool: return x.village == v and not x.kid)[0]
 			for go: Array in [["мимо", Vector3(-7, 0, 0.3), Vector3(7, 0, -0.2)], ["изнутри наружу", Vector3(0.5, 0, 0), Vector3(0, 0, 8)], ["внутрь", Vector3(0, 0, 8), Vector3(0.3, 0, 0.3)]]:
 				q._drop_steps()
 				var p: Vector3 = c + go[1]

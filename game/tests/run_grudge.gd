@@ -111,16 +111,7 @@ func _home(t: Node) -> void:
 
 func _begin(t: Node, lvl: int) -> Grudge.Row:
 	await _home(t)
-	var g := G.folk.grudge
-	if g.row != null and g.row.over:
-		g.row = null  # прежняя ссора кончилась, её просто ещё не убрали
-	var busy := g.row != null
-	var men := Grudge.hands(v).size()
-	if not g.start(v, lvl):
-		t.ok(false, "вышли к игроку: обида %d, идёт другая %s, людей %d из %d, враг «%s», память %s, до деревни %.0f м" % [lvl, busy, men, G.folk.people.size(), g._mood(v).foe, G.folk.gossip.good, G.flat(v.p).distance_to(G.flat(G.player.global_position))])
-		print("    люди: ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v).map(func(q: Person) -> Array: return [q.state, q.brain, q.hp, q.kid, q.guest, q._steps.size()]))
-	else:
-		t.ok(true, "вышли к игроку")
+	t.ok(G.folk.grudge.start(v, lvl), "вышли к игроку")
 	return G.folk.grudge.row
 
 
@@ -558,8 +549,8 @@ func _keep(t: Node) -> void:
 	var F := G.folk
 	_aid(2.0)
 	F.grudge.robbed = {"v": v.id, "foe": pal.id, "t": G.sky.time, "sum": 50.0}
-	pal.rep = 40
-	F.gossip.bad(pal, "steal", 12)  # мелкую кражу прощают окриком, она и в память не идёт
+	pal.rep = 10
+	F.gossip.bad(pal, "steal", 3)
 	var d: Dictionary = bytes_to_var(var_to_bytes({"g": F.grudge.save(), "s": F.gossip.save()}))
 	var lvl := int(F.grudge.mood(v).lvl)
 	F.grudge.restore({})

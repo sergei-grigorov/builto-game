@@ -1,7 +1,7 @@
 class_name Cargo
 ## Груз: палеты и тюки, в которые складывают вещи, и крепление чего угодно верёвкой к палубе.
 
-const KG: Dictionary = {"pallet": 420.0, "bale": 130.0, "crate": 240.0, "trunk": 180.0, "keg": 160.0}
+const KG: Dictionary = {"pallet": 420.0, "bale": 130.0, "crate": 240.0, "trunk": 180.0, "keg": 160.0, "shotbox": 260.0, "powderkeg": 60.0}
 const OPEN: Array[String] = ["pallet"]  # груз лежит поверх, у остальных он внутри
 
 
@@ -15,6 +15,8 @@ static func weight(st: Dictionary) -> float:
 
 
 static func note(st: Dictionary) -> String:
+	if Stock.has(st.id):
+		return Stock.note(st)
 	var a: Array = st.get("load", [])
 	if a.is_empty():
 		return Lang.t("пусто")
@@ -37,7 +39,7 @@ static func box_for(id: String, i := 0) -> String:
 
 
 static func size(id: String) -> Vector3:
-	return {"crate": Vector3(0.82, 0.62, 0.62), "trunk": Vector3(0.92, 0.66, 0.54), "keg": Vector3(0.62, 0.84, 0.62)}.get(id, Props.size(id) if Props.has(id) else Vector3.ONE)
+	return Stock.SIZE[id] if Stock.has(id) else {"crate": Vector3(0.82, 0.62, 0.62), "trunk": Vector3(0.92, 0.66, 0.54), "keg": Vector3(0.62, 0.84, 0.62)}.get(id, Props.size(id) if Props.has(id) else Vector3.ONE)
 
 
 static var SORTS: Array = Lang.deep([["Еду", ["food"]], ["Материалы", ["raw", "build"]], ["Инструмент и снаряжение", ["tool", "gear", "wear", "home", "machine"]]])
@@ -45,8 +47,12 @@ static var SORTS: Array = Lang.deep([["Еду", ["food"]], ["Материалы"
 
 ## Уложить стопку в груз. Возвращает, сколько не влезло.
 static func pack(st: Dictionary, q: Dictionary) -> int:
+	if not Stock.takes(st.id, q.id):
+		return int(q.get("n", 1))
 	var one := Items.weight({"id": q.id, "n": 1})
 	var n := mini(int(q.get("n", 1)), int((KG[st.id] - weight(st)) / maxf(one, 0.01)))
+	if Stock.KIND.has(st.id):
+		n = mini(n, Stock.space(st))
 	var left := int(q.get("n", 1)) - maxi(n, 0)
 	if n <= 0:
 		return left
@@ -83,8 +89,6 @@ static func keep_acts(a: Acts, k: Keep, id: String, lift := Callable()) -> void:
 				G.say(Lang.t("Больше не влезает"), "bad")
 			bag.touch()
 			G.snd.at("place_wood", k.at(), -3.0), true))
-		if Items.get_def(held.id).get("c", "") == "gear":
-			Rank.low(a.list[-1])  # ведро и факел в ящик не просятся
 	a.list.append(Acts.act(Lang.t("Открыть"), "chest", "take", 0.3, func() -> void:
 		G.snd.at("chest", k.at(), -4.0)
 		G.hud.open("chest", k)))
@@ -92,8 +96,6 @@ static func keep_acts(a: Acts, k: Keep, id: String, lift := Callable()) -> void:
 		# Тяжёлое не взваливают: бочонок выкатывают, остальное тянут на верёвке.
 		var big := bag.weight() + k.weight() > Bag.LIMIT
 		a.list.append(Acts.act(Lang.t("Унести чужое") if k.foreign() else Lang.t("Взвалить") if not big else Lang.t("Катить") if Haul.rolls(id) else Lang.t("Тащить волоком"), id if not big or Haul.rolls(id) else "rope", "take", 0.7, func() -> void: lift.call()))
-		if k.foreign():
-			Rank.small(a.list[-1])
 	if not k.list().is_empty():
 		a.list.append(Acts.act(Lang.t("Забрать всё") if not k.foreign() else Lang.t("Стащить всё"), "@hand", "take", 0.8, func() -> void:
 			var some := false
@@ -110,8 +112,6 @@ static func keep_acts(a: Acts, k: Keep, id: String, lift := Callable()) -> void:
 			if i > 0:
 				G.say(Lang.t("Рюкзак полон, остальное осталось на месте"), "ok" if some else "bad")
 			G.snd.at("chest", k.at(), -4.0)))
-		if k.foreign():
-			Rank.small(a.list[-1])
 
 
 static func options(a: Acts, b: LooseItem) -> void:
@@ -214,6 +214,9 @@ static func untie(q: Build.Piece) -> LooseItem:
 ## Вид привязанной вещи: она сама и две петли каната поверх.
 static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 	var st: Dictionary = p.data.st
+	if Stock.has(st.id):
+		Stock.view(p, parent)
+		return
 	if int(p.data.get("ropes", 1)) == 0 and not p.data.has("camp_box") and not st.id in OPEN:
 		Lay.show_heap(st, parent)
 		return

@@ -167,10 +167,6 @@ static func shed(v: Dictionary, n: int) -> void:
 			if not to.is_empty() and n % 2 == 0 and int(to.pop) < Folk.crowd(to):
 				Kin.enter(to, m)
 			n -= 1
-		if int(v.pop) < 1 and not to.is_empty():
-			var b := {}
-			Kin.bring(v, b)
-			Kin.settle_kids(to, b.get("kids", []))
 		return
 	var men := Kin.crowd(v, n)
 	var b := G.folk.exodus.depart(men, v.fire + Vector3(4, 0, 4), "free")

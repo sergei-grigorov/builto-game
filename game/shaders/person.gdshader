@@ -12,7 +12,7 @@ instance uniform vec4 hair : source_color = vec4(0.42, 0.25, 0.13, 1.0);
 
 varying vec3 paint; // готовая краска: свет, тени в углах и огни посчитаны в вершинах
 varying vec2 rib; // рубчик вязки: место поперёк него и насколько он виден
-varying vec2 far; // туман (а для карты теней - сила тени) и высота в мире
+varying vec2 far; // туман и высота в мире
 
 void vertex() {
 	float kind = floor(UV.x + 0.5);
@@ -26,10 +26,10 @@ void vertex() {
 	light += (amb_light.rgb * 0.7 + sun_light.rgb * 0.3) * (kind == 8.0 ? vec3(0.40, 0.33, 0.27) : vec3(0.09)) * COLOR.a;
 	paint = film(lin(COLOR.rgb) * dye * light + gleam_at(world_n, normalize(CAMERA_POSITION_WORLD - w), COLOR.a, UV.y < -0.5 ? GLOSS * 0.12 : GLOSS));
 	rib = vec2(UV.y, clamp(1.5 - away * 0.22, 0.0, 1.0) * (kind == 10.0 ? 0.80 : 0.30));
-	far = vec2(for_shade(CAMERA_VISIBLE_LAYERS) ? shade_left(w.xz) : fog_at(away), w.y);
+	far = vec2(fog_at(away), w.y);
 }
 
 void fragment() {
-	if (for_shade(CAMERA_VISIBLE_LAYERS)) ALBEDO = stamp(far.y, far.x);
+	if (for_shade(CAMERA_VISIBLE_LAYERS)) ALBEDO = stamp(far.y);
 	else ALBEDO = mix(paint * (1.0 - rib.y * clamp(1.0 - abs(fract(rib.x) - 0.5) * 4.4, 0.0, 1.0)), fog_tint.rgb, far.x);
 }

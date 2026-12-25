@@ -12,6 +12,7 @@ func run(t: Node, seed_v: int) -> void:
 	Y = load("res://tests/run_yard.gd").new()
 	await t.begin(seed_v)
 	F = G.folk.freight
+	G.folk.shops._slow = 1e9  # жители сами покупают у прилавка и носят туда со склада: здесь считаем только нашу торговлю
 	G.opt.tips = false
 	G.sky.set_weather("clear", 9.0)
 	G.sky.wind = 0.3
@@ -116,6 +117,9 @@ func _count(w: Dictionary, s: Vehicle) -> Dictionary:
 			(j.back as Callable).call()  # что рабочие берега несут в руках, кладут назад: иначе его не видно ни там, ни там
 	for id: String in w.stock:
 		add.call(id, int(w.stock[id]))
+	for shop: Dictionary in w.get("shops", []):
+		for id: String in shop.get("shelf", {}):
+			add.call(id, int(shop.shelf[id]))
 	for st: Dictionary in Hold.boxes(s) if is_instance_valid(s) else []:
 		for q: Dictionary in st.get("load", []):
 			add.call(q.id, int(q.get("n", 1)))

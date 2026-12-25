@@ -53,7 +53,7 @@ static func weight(st: Dictionary) -> float:
 	w *= float(st.get("n", 1))
 	for q: Dictionary in st.get("load", []):
 		w += weight(q)
-	return w
+	return w + float(st.get("water", 0.0))  # вода в открытой бочке, литры
 
 
 static func _add(id: String, n: String, w: float, c: String, x: Dictionary = {}) -> void:
@@ -355,11 +355,12 @@ static func _builds() -> void:
 	_add("oars", Lang.t("Пара вёсел"), 5.0, "build", {"st": 2, "part": {"stuff": "wood", "size": Vector3(0.3, 0.12, 2.0), "mesh": "p_plank", "ship": true}})
 	_add("shell", Lang.t("Ракушка"), 0.1, "raw", {"st": 40})
 	_add("beads", Lang.t("Ожерелье из ракушек"), 0.2, "raw", {"m": "beads", "st": 10})
-	_add("snare", Lang.t("Силок"), 0.6, "build", {"st": 10})
-	_add("snare_big", Lang.t("Большой силок"), 1.4, "build", {"st": 5})
 	_add("crate", Lang.t("Ящик"), 7.0, "build", {"st": 2})
 	_add("trunk", Lang.t("Дорожный сундук"), 8.0, "build", {"st": 2, "m": "f_chest"})
 	_add("keg", Lang.t("Бочонок"), 7.0, "build", {"st": 2, "m": "f_barrel"})
+	_add("shotbox", Lang.t("Кранец для ядер"), 9.0, "build", {"st": 1})
+	_add("powderkeg", Lang.t("Пороховой бочонок"), 6.0, "build", {"st": 1})
+	_add("waterbutt", Lang.t("Открытая бочка"), 14.0, "build", {"st": 1})
 	for g: Array in Paint.GROUPS:
 		for q: Array in g[2]:
 			_add("paint_" + str(q[0]), Lang.t("Краска: %s") % q[1], 0.5, "raw", {"m": "pot", "st": 20, "liq": Color(str(q[0])), "liq_w": 0.62, "liq_h": 0.90})

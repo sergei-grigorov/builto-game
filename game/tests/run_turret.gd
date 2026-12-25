@@ -547,14 +547,11 @@ func _afloat(t: Node) -> void:
 		Yard.placed("plank", r.data, _keel(v))
 	v.freeze = false
 	await t.sec(14.0)
-	# Пока судно садилось на воду с высоты, в открытые люки плеснуло. Важно, что дальше вода не прибывает.
-	var splash: float = v.water
-	await t.sec(10.0)
 	var s := _ship(v)
 	var p: Build.Piece = _all(v, "turret")[0]
 	var low := _pt(v, p, 0, 0, 0).y - G.water.level(v.global_position)
-	print("    на плаву: пол башни над водой ", snappedf(low, 0.01), " наклон ", snappedf(v.global_basis.y.y, 0.001), " вода ", snappedf(splash, 0.01), " -> ", snappedf(v.water, 0.01), " из ", snappedf(v._room, 0.1))
-	t.ok(v.global_basis.y.y > 0.97 and v.water < v._room * 0.004 and v.water < splash + 0.05, "судно с башнями стоит ровно и сухое: воды %.2f, было %.2f" % [v.water, splash])
+	print("    на плаву: пол башни над водой ", snappedf(low, 0.01), " наклон ", snappedf(v.global_basis.y.y, 0.001), " вода ", snappedf(v.water, 0.01), " из ", snappedf(v._room, 0.1))
+	t.ok(v.global_basis.y.y > 0.97 and v.water < 0.3, "судно с башнями стоит ровно и сухое")
 	t.ok(low > 0.3, "пол башни над водой")
 	v.freeze = true
 	await Y._look(t, v.global_position + s.xf.basis * Vector3(-12.0, 0, 0) + Vector3(0, 3.6, 0), s.xf.basis * Vector3(-9.0, 1.4, 8.0), "tu_sea1")

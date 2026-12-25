@@ -175,7 +175,7 @@ func stats() -> void:
 func _record() -> void:
 	var t := Time.get_ticks_usec()
 	var bad: Array[String] = []
-	for q: Array in [["folk", G.folk.save()], ["game", G.game.save()], ["build", G.build.save()], ["loose", G.loose.save()], ["fires", G.fires.save()], ["fauna", G.fauna.save()], ["snares", G.snares.save()], ["player", G.player.save()]]:
+	for q: Array in [["folk", G.folk.save()], ["game", G.game.save()], ["build", G.build.save()], ["loose", G.loose.save()], ["fires", G.fires.save()], ["fauna", G.fauna.save()], ["player", G.player.save()]]:
 		_dig(q[1], q[0], bad)
 	ok(bad.is_empty(), "в записи только данные, мс %d%s" % [(Time.get_ticks_usec() - t) / 1000, "" if bad.is_empty() else ": " + ", ".join(bad.slice(0, 6))])
 

@@ -52,14 +52,13 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	G.loose = Loose.new()
 	G.fires = Fires.new()
 	G.fauna = Fauna.new()
-	G.snares = Snares.new()
 	G.folk = Folk.new()
 	G.trails = Trails.new()
 	vehicles = Node3D.new()
 	G.player = Player.new()
 	G.hud = Hud.new()
 	spawn = _find_spawn()
-	for n: Node in [G.terrain, G.flora, G.water, G.build, G.loose, G.fires, vehicles, G.player, G.sky, G.fauna, G.snares, G.folk]:
+	for n: Node in [G.terrain, G.flora, G.water, G.build, G.loose, G.fires, vehicles, G.player, G.sky, G.fauna, G.folk]:
 		if n != G.player and n != vehicles and n != G.loose and n != G.fauna and n != G.folk:
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(n)
@@ -380,7 +379,6 @@ func _restore() -> void:
 	Trek.clean()
 	G.loose.restore(d.loose)
 	G.fauna.restore(d.fauna)
-	G.snares.restore(d.get("snares", []))
 	for q: Dictionary in d.game.vehicles:
 		Vehicle.restore(q)
 	for i in (d.game.vehicles as Array).size():

@@ -98,28 +98,10 @@ func _raise(t: Node, limit: float, look := Callable()) -> float:
 				line += "нет " if q == null else "%s%s " % [q._steps[0].do if not q._steps.is_empty() else "-", "^" if not q._steps.is_empty() and q._steps[0].has("ride") else ""]
 			print("      ", int(spent), " с: ", c.note(), " осталось ", c.todo.size(), " в руках ", c._held.size(), " | ", line, "| ", s.note().left(120))
 	Engine.time_scale = 1.0
-	if c.busy():
-		_who(s)
 	t.ok(not c.busy(), "достроено за %d с, осталось %d" % [int(spent), c.todo.size() + c._held.size()])
 	t.ok(air.values().all(func(n: int) -> bool: return n < 3), "никто не висит: %s" % air)
 	print("    наверху видели %d раз, выше всего %.1f м" % [ride, top])
 	return spent
-
-
-## Кто где застрял: место в осях дома, куда идёт и на сколько земля вокруг выше ног.
-func _who(s: Squad) -> void:
-	var h: Dictionary = s.cabins.houses[-1]
-	var inv := (h.t as Transform3D).affine_inverse()
-	for d: Dictionary in s.cabins._held:
-		print("      в руках %s у %s, место %s" % [d.e[0], d.m.name, (inv * (d.at as Vector3)).snappedf(0.01)])
-	for m: Dictionary in s.mates:
-		var q := s.person(m)
-		if q == null:
-			continue
-		var p := q.global_position
-		var rim := range(8).map(func(i: int) -> float: return snappedf(G.world.surface(p.x + cos(i * TAU / 8.0) * 1.2, p.z + sin(i * TAU / 8.0) * 1.2, p.y + 5.0) - p.y, 0.1))
-		var st: Dictionary = q._steps[0] if not q._steps.is_empty() else {}
-		print("      %s: %s %s, шаг %s к %s, ждёт %.0f с, кругом выше на %s, в руках %s, дорожка %s" % [m.name, q.state, (inv * p).snappedf(0.01), st.get("do", "-"), (inv * (st.go as Vector3)).snappedf(0.01) if st.get("go", Vector3.INF) != Vector3.INF else "-", q._left, rim, q._load.visible, (q.brain as Mate).trip != null])
 
 
 ## Стоит ли всё, что в чертеже, и держится ли.

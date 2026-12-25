@@ -209,10 +209,6 @@ func next(q: Person) -> Array:
 		trip = _hunt_over(q)
 		if not trip.is_empty():
 			return trip
-	if q.role == "hunter":
-		var loops := Trapper.village(self, q)
-		if not loops.is_empty():
-			return loops
 	var own := G.folk.elder.steward.chore(self, q)
 	if not own.is_empty():
 		return own

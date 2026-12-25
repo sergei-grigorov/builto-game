@@ -43,10 +43,6 @@ func _p(t: Node) -> void:
 		q.queue_free()
 
 
-func _kind(q: Person) -> String:
-	return "%s№%d" % [(q.brain.get_script() as Script).get_global_name() if q.brain else "житель", q.index]
-
-
 ## Замер по всем парам раз в четверть секунды: [пар-замеров, слившихся (ближе 0,35 м), худший случай, замеров подряд, кто].
 func _watch(t: Node, men: Callable, sec: float) -> Array:
 	var n := 0
@@ -73,7 +69,7 @@ func _watch(t: Node, men: Callable, sec: float) -> Array:
 					hold[k] = int(hold.get(k, 0)) + 1
 					long = maxi(long, hold[k])
 					if int(hold[k]) > 2:
-						who["%s и %s: %s %s %s | %s %s %s, до дома %.1f и %.1f" % [_kind(a), _kind(b), a.role, a.state, a._steps.map(func(e: Dictionary) -> String: return e.do), b.role, b.state, b._steps.map(func(e: Dictionary) -> String: return e.do), a.global_position.distance_to(a.home), b.global_position.distance_to(b.home)]] = hold[k]
+						who["%s %s %s | %s %s %s, до дома %.1f и %.1f" % [a.role, a.state, a._steps.map(func(e: Dictionary) -> String: return e.do), b.role, b.state, b._steps.map(func(e: Dictionary) -> String: return e.do), a.global_position.distance_to(a.home), b.global_position.distance_to(b.home)]] = hold[k]
 				else:
 					hold.erase(k)
 				least = minf(least, g)

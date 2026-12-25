@@ -93,27 +93,19 @@ func _three(t: Node) -> void:
 	var acts := G.player.acts
 	acts.set_process(false)
 	acts.list.clear()
-	for n: String in ["Забраться внутрь", "Съесть прямо с огня", "Подрезать вровень", "Снять", "Повернуть", "Сделать из кучи", "Лечь", "Сесть"]:
+	for n: String in ["Забраться внутрь", "Съесть прямо с огня", "Подрезать вровень", "Снять", "Повернуть", "Сделать из кучи", "Лечь"]:
 		acts.list.append(Acts.act(n, "@hand", "", 0.0, func() -> void: pass))
-	Rank.order(acts)
 	var at := [pad.main_at(), pad.second_at(), pad.third_at(), pad._jump_at(), pad._crouch_at(), pad._toss_at(), pad._bag_at()]
 	var r := [60.0, 54.0, 54.0, 34.0, 34.0, 50.0, 34.0]
 	var bad := 0
 	for i in at.size():
 		for j in i:
 			bad += int((at[i] as Vector2).distance_to(at[j]) < r[i] + r[j] + 2.0)
-		for k in Rank.PILLS:
+		for k in 4:
 			var q := pad._pill_rect(k, pad._pill_w(acts.list[3 + k]))
 			bad += int(((at[i] as Vector2).clamp(q.position, q.end)).distance_to(at[i]) < r[i])
 	t.ok(bad == 0 and pad.third_at().y - 54.0 > pad._right_rect().end.y, "большие кнопки и плашки не наезжают друг на друга: %d" % bad)
-	t.ok(pad._what(pad.main_at()) == "main" and pad._what(pad.second_at()) == "act1" and pad._what(pad.third_at()) == "act2" and pad._what(pad._pill_rect(0, pad._pill_w(acts.list[3])).get_center()) == "act3" and pad._what(pad._pill_rect(4, pad._pill_w(acts.list[7])).get_center()) == "act7", "три большие кнопки и пять плашек нажимаются")
-	Rank.small(acts.list[0])
-	Rank.order(acts)
-	t.ok(pad.spot(0).n == "Съесть прямо с огня" and pad.spot(7).n == "Забраться внутрь", "то, что не должно попасть под палец, уходит на плашку")
-	for a: Dictionary in acts.list:
-		Rank.small(a)
-	Rank.order(acts)
-	t.ok(pad.spot(0).is_empty() and pad._what(pad.second_at()) == "" and pad.spot(3).n != "", "вредное одно - главная пуста")
+	t.ok(pad._what(pad.main_at()) == "main" and pad._what(pad.second_at()) == "act1" and pad._what(pad.third_at()) == "act2" and pad._what(pad._pill_rect(0, pad._pill_w(acts.list[3])).get_center()) == "act3", "три большие кнопки нажимаются")
 	for f: Control in pad._faces.values():
 		f.queue_redraw()
 	await t.shot("u_three")

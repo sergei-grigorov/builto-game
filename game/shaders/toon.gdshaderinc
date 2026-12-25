@@ -11,7 +11,6 @@ global uniform vec4 amb_light; // rgb - полутон, w - сколько ря�
 global uniform vec4 fog_tint; // rgb - цвет тумана, w - где начинается
 global uniform vec4 fog_span; // x - 1/длина, y - плотность
 global uniform float shade_y0; // высота середины карты теней
-global uniform vec4 wide; // xz - где игрок, y - дальность травы, w - время суток
 global uniform vec4 fire0; // xyz - место огня, w - 1/дальность в квадрате
 global uniform vec4 fire1;
 global uniform vec4 fire2;
@@ -119,14 +118,8 @@ bool for_shade(uint layers) {
 	return layers == 512u;
 }
 
-/// Что ложится в карту теней: сила тени и высота, умноженная на неё. Земля делит одно на другое, поэтому слабая тень помнит высоту.
-vec3 stamp(float y, float k) {
-	return lin(vec3(k, k * clamp((y - shade_y0) / 64.0 + 0.5, 0.0, 1.0), 0.0));
-}
-
-/// Тень не обрывается там, где кончается карта или где предмет перестаёт её бросать, а тает: 1 рядом с игроком, 0 у края.
-float shade_left(vec2 at) {
-	return 1.0 - st(27.0, 36.0, distance(at, wide.xz));
+vec3 stamp(float y) {
+	return lin(vec3(1.0, clamp((y - shade_y0) / 64.0 + 0.5, 0.0, 1.0), 0.0));
 }
 
 /// Сколько солнца доходит до точки: at - место на карте теней, y - высота, gap - насколько выше должна быть преграда.

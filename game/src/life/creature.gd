@@ -486,7 +486,7 @@ func _animate(dt: float, sp: float) -> void:
 	var dist := global_position.distance_to(G.player.global_position)
 	if unseen(self):
 		return
-	_sk.near(dist, 15.0)
+	_sk.near(dist < 15.0)
 	if dist > 70.0:
 		return
 	var h := height() / maxf(0.3, _body.scale.y)
@@ -742,10 +742,6 @@ func _think(dt: float) -> void:
 			var a := G.rng.randf() * TAU
 			var r := G.rng.randf_range(4.0, 14.0) if not tame else G.rng.randf_range(2.0, 5.0)
 			_goal = global_position + Vector3(cos(a) * r, 0, sin(a) * r)
-			var bait := G.snares.lure(self)
-			if bait != Vector3.INF:
-				_goal = bait
-				r = bait.distance_to(global_position)
 			_t = r / float(d.w) + 1.0
 			if _wet > 0.3 and kind != "croc":
 				# Стоя по брюхо в воде, не бродят и не отдыхают: на берег.
@@ -1015,12 +1011,11 @@ func options(a: Acts) -> void:
 				a.label += Lang.t(": нужно седло")
 	var k := a.hand_kind()
 	var hit := Acts.act(Lang.t("Ударить"), id if id != "" else "@hand", "stab" if k in ["spear", "knife"] else "chop", 0.62, func() -> void: a.strike(self), true)
-	if tame:
-		a.list.append(Rank.low(hit) if k in ["spear", "axe", "knife"] else Rank.small(hit))  # своего зверя случайно не бьют
-	elif Items.get_def(id).has("food"):
-		a.list.append(Rank.low(hit))
-	elif k in ["spear", "axe", "knife"] or a.list.is_empty():
-		a.list.push_front(hit)
+	if a.list.is_empty() or not tame and k in ["spear", "axe", "knife"]:
+		if tame:
+			a.list.append(hit)
+		else:
+			a.list.push_front(hit)
 	else:
 		a.list.append(hit)
 

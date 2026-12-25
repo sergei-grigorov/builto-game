@@ -22,7 +22,6 @@ static var build: Build
 static var loose: Loose
 static var fires: Fires
 static var fauna: Fauna
-static var snares: Snares
 static var folk: Folk
 static var trails: Trails
 static var player: Player
@@ -64,7 +63,7 @@ static func load_art() -> void:
 		if _models.has(n):
 			_models[n + "_far"] = _prism(_models[n], 7)
 	_models["p_mast"] = Rig._mesh_of("mast")
-	Snares.keep()
+	Stock.keep()
 	for k: String in ["spar", "tube", "square", "gaff", "slant"]:
 		Rig._mesh_of(k)  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
 	var pl: MeshLibrary = load("res://assets/models/people.res")
@@ -330,7 +329,6 @@ static func clear() -> void:
 	build = null
 	loose = null
 	fires = null
-	snares = null
 	fauna = null
 	folk = null
 	player = null
@@ -436,7 +434,7 @@ const PAINTS: Dictionary = {
 	"leaf_near": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "leaf": "ink", "leaf_near": "ink", "leaf:0": "ink:0", "leaf:1": "ink:1", "leaf:2": "ink:2", "leaf:3": "ink:3", "leaf:4": "ink:4", "multi:0": "ink:0", "multi:1": "ink:1", "multi:2": "ink:2", "multi:3": "ink:3", "multi:4": "ink:4"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "leaf": "ink", "leaf_near": "ink"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
@@ -495,10 +493,7 @@ static func built_mat(model: String) -> ShaderMaterial:
 
 
 ## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.
-## step - ступень подробности: у каждой свой промежуток расстояний, см. Flora._spans.
-static func live_mat(model: String, near: bool, step := -1) -> ShaderMaterial:
-	if step >= 0:
-		return mat("%s:%d" % ["leaf" if _only(model, LIVE_KINDS) else "multi", step])
+static func live_mat(model: String, near: bool) -> ShaderMaterial:
 	return mat("leaf" if _only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
 
 
@@ -509,9 +504,14 @@ static func ink(on: bool) -> void:
 			(_mats[name] as ShaderMaterial).next_pass = mat(INK[name]) if on else null
 
 
+const ICONS: Dictionary = {"shotbox": "crate", "powderkeg": "keg", "waterbutt": "barrel"}  # пока своя картинка не нарисована
+
+
 static func icon(id: String) -> Texture2D:
 	if not _icons.has(id):
 		var p := "res://assets/icons/%s.png" % id
+		if not ResourceLoader.exists(p) and ICONS.has(id):
+			p = "res://assets/icons/%s.png" % ICONS[id]
 		_icons[id] = load(p) if ResourceLoader.exists(p) else null
 	return _icons[id]
 
@@ -535,6 +535,9 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 		return mi
 	if st.has("ore"):
 		mi.mesh = Ores.lump(st.ore)
+		return mi
+	if Stock.has(st.id):
+		mi.mesh = Stock.mesh(st)
 		return mi
 	if st.id == "lograft" and st.has("logs"):
 		mi.mesh = null

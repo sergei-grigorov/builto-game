@@ -324,6 +324,8 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 			Engine.time_scale = 5.0
 		if not s.mates.any(func(m: Dictionary) -> bool: return m.job == "scaffold"):
 			print("    поставили за ", i * 2, " с")
+			if s.ship() == null:
+				print("    судна нет: склад ", s.depot, " был киль ", sh.xf.origin, " он цел ", G.build.parts.has(sh.keel.id), " дела ", s.mates.map(func(m: Dictionary) -> String: return m.job))
 			break
 	Engine.time_scale = 1.0
 	t.ok(all(sh.rid).size() == plan.parts.size(), "леса стоят: деталей %d из %d, в запасе %s" % [all(sh.rid).size(), plan.parts.size(), s.store])

@@ -144,7 +144,6 @@ func _steal(a: Acts) -> void:
 			order.lots.erase(l)
 			G.folk.gossip.spoil(global_position, "steal", 6, {"things": {l.id: int(l.n)}})
 			G.folk.freight._show(order)))
-		Rank.low(a.list[-1])
 		return
 
 

@@ -3,11 +3,12 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, cull_back;
 #include "thing.gdshaderinc"
 
-#include "reach.gdshaderinc"
+global uniform vec4 wide; // xz - где игрок, y - дальность травы, w - время суток
 uniform float roofed = 0.0; // 1 - постройка: под крышей и за стеной темнее
 uniform sampler2D shade_map : repeat_disable, filter_linear;
 global uniform vec4 shade_x;
 global uniform vec4 shade_y;
+uniform vec4 hole = vec4(0.0); // дальние деревья прячутся там, где уже стоят ближние
 
 varying vec3 sun; // x - сколько солнца дошло, yz - место на карте теней: у широких стен тень свеса считаем в точке
 
@@ -21,12 +22,11 @@ void vertex() {
 		VERTEX *= 1.0 - st(wide.y * 0.70, wide.y, distance(base.xz, wide.xz));
 		col.rgb = mix(col.rgb, vec3(0.80, 0.62, 0.24) * (0.4 + dot(col.rgb, vec3(0.35))), season_a.w * 0.6);
 	}
-	float size = seen(base.xz);
+	if (base.x > hole.x && base.z > hole.y && base.x < hole.z && base.z < hole.w) show = 0.0;
 	COLOR = col;
-	VERTEX *= step(0.001, show) * size;
+	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	SETTLE
-	if (for_shade(CAMERA_VISIBLE_LAYERS)) lit.w = shade_left(world.xz); // карте теней туман не нужен
 	if (kind > 30.5) {
 		spot = (VERTEX + 0.9) * 1.3333; // булыжник издали: лист ложится ровно на лоскут, 1,8 м
 	} else if (kind > 27.5) {
@@ -50,7 +50,7 @@ void vertex() {
 
 void fragment() {
 	if (for_shade(CAMERA_VISIBLE_LAYERS)) {
-		ALBEDO = stamp(tone.w, lit.w);
+		ALBEDO = stamp(tone.w);
 	} else {
 		vec3 c = snow_on(paint_thing(COLOR.rgb), season_b.x);
 		float s = sun.x;

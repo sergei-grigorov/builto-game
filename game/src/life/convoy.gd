@@ -42,7 +42,6 @@ class Run:
 	var stage := Transform3D()  # где стоит суд
 	var bonds: Bonds = null
 	var skip := 0.0
-	var pail := 0.0  # сколько уже черпает это ведро
 	var home := false  # конвой возвращается к шлюпке
 	var idle := 0.0  # сколько не идёт, куда ведут (игрок)
 	var left := 1e9  # сколько ему оставалось пройти
@@ -961,10 +960,10 @@ func _ship_held(r: Run, b: Mate, q: Person, dt: float) -> void:
 			_ship_run(r, b, q, dt)
 		"in":
 			if h.get("toil", false):
-				# Выводят за решётку: черпает воду тут же, в трюме.
+				# Выводят за решётку: черпает воду и заделывает течь тут же, в трюме.
 				if b._walk(q, {"at": (place.guard.at as Vector3) + Vector3(0, 0, -1.0), "yaw": 0.0}, dt * PACE / 1.7):
 					b.stride = 0.0
-					_bail(r, b, q, dt)
+					b._carpenter(q, dt)
 				return
 			b.post.at = (b.post.at as Vector3).move_toward(place.at, 1.4 * dt)
 			b.post.yaw = lerp_angle(float(b.post.yaw), float(place.yaw) + (PI if place.how == "hold" else 0.0), 1.0 - exp(-dt * 4.0))
@@ -986,21 +985,6 @@ func _ship_held(r: Run, b: Mate, q: Person, dt: float) -> void:
 					_arrived(r)
 		_:
 			q.state = "idle"
-
-
-## Арестант у воды: зачерпнул ведро, подал наверх - и так, пока в трюме не сухо.
-func _bail(r: Run, b: Mate, q: Person, dt: float) -> void:
-	if b.ship.water < Repair.DRY:
-		q.state = "idle"
-		return
-	r.pail += dt
-	q.state = "work"
-	b.task = "lift"
-	b.tool = "bucket" if r.pail < 1.3 else "bucket_water"
-	if r.pail > 2.6:
-		r.pail = 0.0
-		b.s.mend._scoop(b.ship, Repair.PAIL)
-		G.snd.any("splash", 3, q.global_position, -13.0)
 
 
 ## Светлое место на верхней палубе, куда выводят: у мачты или посередине.
