@@ -590,7 +590,17 @@ func _walled(p: Vector3) -> bool:
 
 
 ## Зол, но сперва даёт уйти.
+## Детей зверь добычей не считает: ребёнок убежит, а он займётся другим.
+func _spares(foe: Node3D) -> bool:
+	if foe is Person and (foe as Person).kid:
+		(foe as Person).startle(global_position)
+		return true
+	return false
+
+
 func _growl(foe: Node3D) -> void:
+	if _spares(foe):
+		return
 	_foe = foe
 	state = "warn"
 	_t = d.warn
@@ -623,6 +633,8 @@ func _warn(dt: float) -> void:
 
 ## Погнался.
 func chase(foe: Node3D) -> void:
+	if _spares(foe):
+		return
 	state = "hunt"
 	_foe = foe
 	_chase = 0.0
@@ -650,13 +662,9 @@ func _barred() -> bool:
 		return true
 	if kind == "croc" or flat.length() < 0.4:
 		return false
-	# С разбега не встать как вкопанному, поэтому смотрит на четыре метра вперёд. Стоя - так же: иначе встал, запрет снялся, пошёл глубже.
-	for far: float in [0.9, 1.8, 2.7, 4.0]:
-		var p := global_position + flat.normalized() * minf(far, flat.length())
-		var l := G.world.water_level(p.x, p.z)
-		if l > -900.0 and l - G.world.surface(p.x, p.z, global_position.y + 1.5) > _ford() and G.water.covers(Vector3(p.x, l - 0.3, p.z)):
-			return true
-	return false
+	var p := global_position + flat.normalized() * minf(1.8, flat.length())
+	var l := G.world.water_level(p.x, p.z)
+	return l > -900.0 and l - G.world.surface(p.x, p.z, global_position.y + 1.5) > _ford() and G.water.covers(Vector3(p.x, l - 0.3, p.z))
 
 
 ## До какой глубины зверь заходит в воду сам: за добычей - по пояс.
