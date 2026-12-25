@@ -124,13 +124,33 @@ static func spot(st: Dictionary, v: float, n: int) -> Vector3:
 	var p: Vector2
 	if v <= n:
 		var c := curve(st.w, st.h, st.m)
-		var f := clampf(v / n, 0.0, 1.0) * CUTS
+		var u := clampf(v / n, 0.0, 1.0)
+		if st.has("run"):
+			# Пояса большого корабля от ватерлинии вверх идут ровно вдоль палуб, а ниже сужаются к корме и носу.
+			var r: Array = st.run
+			if u >= float(r[0]):
+				var o: PackedVector2Array = r[2]
+				var g := u * CUTS
+				var k := mini(int(g), CUTS - 1)
+				p.y = lerpf(o[k].y, o[k + 1].y, g - k)
+				p.x = breadth(st, p.y)
+				return Vector3(float(st.x) + fore(st, p.y), p.y + KEEL.x * 0.5, p.x)
+			u *= float(r[1]) / float(r[0])
+		var f := u * CUTS
 		var i := mini(int(f), CUTS - 1)
 		p = c[i].lerp(c[i + 1], f - i)
 	else:
 		p.y = float(st.h) + (v - n) * Yard.BELT
 		p.x = above(st, p.y)
 	return Vector3(float(st.x) + fore(st, p.y), p.y + KEEL.x * 0.5, p.x)
+
+
+## Какая доля обвода лежит ниже высоты y.
+static func share(c: PackedVector2Array, y: float) -> float:
+	for i in CUTS:
+		if c[i + 1].y >= y:
+			return (i + clampf((y - c[i].y) / maxf(c[i + 1].y - c[i].y, 1e-5), 0.0, 1.0)) / CUTS
+	return 1.0
 
 
 ## Полуширина на высоте y над килем.
@@ -1028,11 +1048,14 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 		for q: Array in spans:
 			if q[1] - q[0] < 0.05:
 				continue
-			q[1] = minf(q[1], lid(data, absf(z), q[1]))
+			q[1] = minf(q[1], lid(data, absf(z), q[1])) + (0.03 if q[1] >= y1 else 0.0)  # под самую крышу
 			if q[1] - q[0] < 0.05:
 				continue
 			var tone := 0.90 + 0.14 * fmod(i * 0.61 + float(data.x), 1.0)
-			_beam(s, PackedVector3Array([Vector3(0, q[0] - mid, z), Vector3(0, q[1] - mid, z)]), [Vector3(0, 0, w * 0.5 - 0.006), Vector3(0, 0, w * 0.5 - 0.006)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
+			# Внахлёст, через одну чуть глубже: сквозь стену не светит.
+			var in_ := 0.014 * (i % 2 * 2 - 1)
+			var lap := w * 0.5 + (0.02 if walls[i][2] else 0.026)
+			_beam(s, PackedVector3Array([Vector3(in_, q[0] - mid, z), Vector3(in_, q[1] - mid, z)]), [Vector3(0, 0, lap), Vector3(0, 0, lap)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
 	for y: float in [lerpf(y0, y1, 0.22), lerpf(y0, y1, 0.86)]:
 		s.mark("rail")
 		var b := breadth(data, y) - 0.10
@@ -1066,7 +1089,7 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 			s.mark("door:%d" % (j * 4 + k))
 			var z := (k + 0.5) * DOOR.x / 4.0
 			var p := hang + turn * Vector3(0, 0, z)
-			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005), turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
+			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012), turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
 		s.mark("bar")
 		for y: float in [0.25, h - 0.25]:
 			_beam(s, PackedVector3Array([hang + turn * Vector3(0.035, y, 0.04), hang + turn * Vector3(0.035, y, DOOR.x - 0.05)]), [turn * Vector3(0.015, 0, 0), turn * Vector3(0.015, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
@@ -1841,7 +1864,12 @@ static func _hull_of(a: Vector3, b: Vector3, x: Vector3, y: Vector3) -> ConvexPo
 
 
 ## Сколько в детали дерева, м3.
+const ODD := {"bag": 1, "balcony": 1, "ballast": 1, "bulk": 1, "cap": 1, "chart": 1, "coam": 1, "figure": 1, "flag": 1, "galley": 1, "grate": 1, "hang": 1, "keel": 1, "leaf": 1, "lock": 1, "mech": 1, "nest": 1, "net": 1, "oars": 1, "rib": 1, "rudder": 1, "scaf": 1, "slipway": 1, "steps": 1, "turret": 1}  # у кого объём свой, остальное - доски
+
+
 static func volume(size: Vector3, data: Dictionary) -> float:
+	if not ODD.has(str(data.form)):
+		return size.x * size.z * THICK
 	match str(data.form):
 		"keel":
 			return (size.x + float(data.get("rise", 1.0)) * 2.2) * KEEL.x * KEEL.y
