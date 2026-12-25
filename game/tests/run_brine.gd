@@ -42,6 +42,7 @@ func run(t: Node, seed_v: int) -> void:
 					P.reset_physics_interpolation()
 					await t.get_tree().physics_frame
 					await t.get_tree().process_frame
+					await t.get_tree().process_frame  # глаза переходят на новое место лишь к концу кадра
 					P.deck = v if deck else null
 					P.acts._scan()
 					all += 1
@@ -61,6 +62,7 @@ func run(t: Node, seed_v: int) -> void:
 		P.pitch = -0.9
 		P.reset_physics_interpolation()
 		await t.get_tree().physics_frame
+		await t.get_tree().process_frame
 		await t.get_tree().process_frame
 		P.acts._scan()
 		if not P.acts.label.contains(Lang.t("Морская вода")):

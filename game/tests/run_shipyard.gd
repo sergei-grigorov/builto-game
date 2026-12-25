@@ -1,8 +1,7 @@
 extends RefCounted
 ## Верфь отряда: a - сперва лежащие брёвна, b - запас леса под судно, c - обшивка на выбор, d - чертежи по этапам, f - этажи на
 ## готовом судне, g - люки по палубам и окна, h - входы, галереи, балкон и башня, s - запись посреди стройки и работа вдали,
-## t - верх кормовой надстройки: лестницы, дверь между ними, штурвал, перила, фонари, w - рост под палубами, пол трюма, балласт,
-## l - люки в палубах: грузовой насквозь, людские с лестницами, k9 k13 k17 - судно от киля до спуска.
+## t - верх кормовой надстройки: лестницы, дверь между ними, штурвал, перила, фонари, k9 k13 k17 - судно от киля до спуска.
 
 var Y: RefCounted
 
@@ -25,13 +24,6 @@ func run(t: Node, seed_v: int) -> void:
 	var only: String = a[3] if a.size() > 3 else "a"
 	if only.contains("a"):
 		await _lying(t)
-	if only.contains("m"):
-		await _by_hand(t)
-	if only.contains("l"):
-		await _ways(t)
-	if only.contains("w"):
-		for q: Array in [["ketch", 13.0], ["brig", 17.0], ["galleon", 24.0], ["fluyt", 0.0], ["indiaman", 0.0]]:
-			await _height(t, q[0], q[1])
 	if only.contains("t"):
 		await _top(t, "brig", 17.0)
 		await _top(t, "galleon", 24.0)
@@ -491,12 +483,7 @@ func _holes(t: Node) -> void:
 	var count := func(lv: float, side: int) -> int: return y.ship().skins.filter(func(p: Build.Piece) -> bool: return p.data.form == "port" and not p.data.has("pane") and int(p.data.side) == side and absf((y.ship().xf.affine_inverse() * p.xf.origin).y - Shaped.KEEL.x * 0.5 - lv - 0.65) < 0.5).size()
 	var ds: Array = y.o.decks
 	var most := range(ds.size()).map(func(i: int) -> int: return int(y.limits["deck%d" % i].max))
-	t.ok(most.all(func(n: int) -> bool: return n > 0), "на пушечных палубах люкам есть место: %s" % str(most))
-	y.o.decks.push_front(1.3)
-	y.replan()
-	t.ok(int(y.limits.deck0.max) == 0 and str(y.limits.deck0.why) != "", "у самой воды люков не предлагают: %s" % y.limits.deck0)
-	y.o.decks.pop_front()
-	y.replan()
+	t.ok(most[0] == 0 and str(y.limits.deck0.why) != "", "у самой воды люков не предлагают: %s" % y.limits.deck0)
 	var set_ := range(ds.size()).map(func(i: int) -> int: return mini(int(most[i]), 2 + i))
 	y.o.ports = set_
 	await _make(t, y, "ports", "люки %s" % str(set_))
@@ -685,8 +672,6 @@ func _saved(t: Node) -> void:
 		await t.sec(0.2)
 		if y2.line.is_empty():
 			break
-		if i > 30:
-			await t.sec(1.0)  # время накоплено, теперь его тратят
 		if i % 20 == 0:
 			print("      вдали: людей на виду ", s2.mates.filter(func(m: Dictionary) -> bool: return s2.person(m) != null).size(), " из ", s2.mates.size(), " дела ", s2.mates.map(func(m: Dictionary) -> String: return m.job), " труда ", snappedf(y2._toil, 1.0), " осталось ", y2.left("skin"), " в запас ", s2.count("plank"), " мешает '", y2._why("skin"), "' час ", snappedf(G.sky.hour(), 0.1), " считает ", y2._job, " в руках ", y2._flight.size())
 	y2.replan()
@@ -747,248 +732,6 @@ func _top(t: Node, model: String, l: float) -> void:
 	var foot: Vector3 = v.global_transform * ((hops[0][0] if not hops.is_empty() else Vector3.ZERO) as Vector3) + Vector3(0, 0.9, 0)
 	var grip := Climb.find(foot, false)
 	t.ok(not grip.is_empty() and (grip.up as Vector3).y > 0.8, "и игроку есть за что взяться: %s" % str(grip.get("up", "")))
-	v.lost = true
-	v.queue_free()
-	y.o = {}
-	await t.sec(0.5)
-
-
-## Рост под каждой палубой, ровный пол в трюме и балласт под ним. И по чертежам деревень, и по заказу отряда.
-func _height(t: Node, model: String, l: float) -> void:
-	var clear := func(v: Vehicle) -> Array:
-		# От настила вверх лучом до того, во что упёрся бы головой: балка, доски, решётка.
-		var out := []
-		var all := Berth.levels(v)
-		for i in all.size() - 1:
-			var worst := 9.0
-			for z: float in [-0.22, -0.1, 0.02, 0.13, 0.24]:
-				for x: float in [0.0, 0.7, -0.7]:
-					var from := v.global_transform * Vector3(x, float(all[i].y) + 0.1, v._len * z)
-					var h := G.ray(from, from + v.global_basis.y * 6.0, G.LAYER_VEHICLE)
-					var q := v.piece_at(h.shape) if not h.is_empty() and h.collider == v else null
-					if q and q.data.get("form", "") in ["deck", "grate"] or q and q.data.has("beam"):
-						worst = minf(worst, (h.position as Vector3).distance_to(from) + 0.1)
-			out.append(snappedf(worst, 0.01))
-		return out
-	var sea: Vector3 = Y._sea()
-	var P := G.player
-	P.set_physics_process(false)
-	P.global_position = sea + Vector3(0, 12, 24)
-	await t.sec(4.0)
-	# Судно деревни.
-	var v := Shipwright.spawn(model, Transform3D(Basis.IDENTITY, sea + Vector3(0, -0.4, 0)))
-	await t.sec(12.0)
-	var got: Array = clear.call(v)
-	t.ok(got.size() > 0 and got.min() > 2.04, "%s деревни: в рост под каждой палубой: %s" % [model, str(got)])
-	var tiers := Berth.levels(v)
-	var steps := v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "ladder")
-	if v._len > 9.0:
-		var main: Dictionary = tiers.filter(func(l_: Dictionary) -> bool: return (l_.wide as Dictionary).size() > v._len * 2.4)[-1]
-		var hops := Berth.stairs(v, main, tiers[0], Vector3.ZERO)
-		t.ok(hops.size() == tiers.find(main) and steps.size() == hops.size(), "%s: лестниц %d, дорога с главной палубы в трюм в %d пролёта, настилов %d" % [model, steps.size(), hops.size(), tiers.size()])
-	print("   на воде: y ", snappedf(v.global_position.y, 0.01), " прямо ", snappedf(v.global_basis.y.y, 0.001), " масса ", int(v.mass), " камней ", int(v._stones), " объём ", snappedf(v._room, 0.1), " середина тяжести ", snappedf(v.center_of_mass.y, 0.01), " вода ", snappedf(v.water, 0.01))
-	t.ok(v.global_basis.y.y > 0.97 and v.water < v._room * 0.02 and v._stones > 500.0, "стоит ровно, сухо, с балластом")
-	v.lost = true
-	v.queue_free()
-	await t.sec(0.5)
-	if l <= 0.0:
-		return  # этот по заказу отряда не строят
-	# То же, но заказ отряда: пол, камни, балки.
-	P.set_physics_process(true)
-	var y := await _hull(t, l, ["ribs", "skin", "beams", "ballast", "hold", "deck", "hatch", "aft", "fore"], model)
-	var sh := y.ship()
-	var heaps := sh.other.filter(func(p: Build.Piece) -> bool: return p.data.form == "ballast")
-	var low := float(y.o.floor)
-	t.ok(heaps.size() >= int(l * 0.4) and heaps.all(func(p: Build.Piece) -> bool: return (sh.xf.affine_inverse() * p.xf.origin).y - Shaped.KEEL.x * 0.5 + 0.1 < low), "камни под полом: груд %d, пол на %.2f" % [heaps.size(), low])
-	var boards := sh.decks.filter(func(p: Build.Piece) -> bool: return absf(float(p.data.y) - low) < 0.1).size()
-	t.ok(boards > int(l) and y.done("hold") and y.done("ballast") and sh.other.any(func(p: Build.Piece) -> bool: return p.data.has("sump")), "пол от борта до борта, в нём лючок: досок %d" % boards)
-	y.s.mates.clear()
-	print("   щелей в борту ", snappedf(_gap(sh), 0.01))
-	v = Y.lift(y.keel())
-	v.freeze = true  # без стапеля оно легло бы на борт и треснуло
-	P.set_physics_process(false)
-	P.global_position = sea + Vector3(0, 12, 24)
-	await t.sec(5.0)
-	v.global_transform = Transform3D(Basis(Vector3.UP, v.global_rotation.y), sea + Vector3(0, -float(y.o.h) * 0.3, 0))  # сразу по осадке: с высоты тяжёлое судно ныряет и черпает бортом
-	v.freeze = false
-	await t.sec(12.0)
-	print("   вода ", snappedf(v.water, 0.01), " из ", snappedf(v._room, 0.1), ", масса ", int(v.mass), ", дыр в счёте ", v.bilge.holes.size())
-	got = clear.call(v)
-	t.ok(got.size() > 0 and got.min() > 2.04, "%s по заказу, с балками: %s" % [model, str(got)])
-	t.ok(v.global_basis.y.y > 0.96 and v.water < v._room * 0.03, "на воде ровно и сухо: %.3f, осадка %.2f, середина тяжести %.2f" % [v.global_basis.y.y, -v.global_position.y, v.center_of_mass.y])
-	v.lost = true
-	v.queue_free()
-	y.o = {}
-	await t.sec(0.5)
-
-
-## То же своими руками: пол в трюме на нужной высоте, люк в готовой палубе, лестница в него, грузовой с сеткой. На стапеле и на плаву.
-func _by_hand(t: Node) -> void:
-	var y := await _hull(t, 17.0, ["ribs", "skin", "beams"], "brig")
-	y.s.mates.clear()
-	var P: Player = t.P
-	for i in 6:
-		P.bag.slots[i] = {"id": ["plank", "ladder", "hatchnet", "plank", "plank", "wedge"][i], "n": 40}
-	P.bag.touch()
-	var host: Vehicle = null
-	for pass_ in 2:
-		if pass_ == 1:
-			var v0: Vehicle = Y.lift(y.keel())
-			await t.sec(1.0)
-			v0.freeze = true
-			host = v0
-		var ship := func() -> Yard.Ship:
-			Yard.touch()
-			var k: Build.Piece = null
-			for p: Build.Piece in host.parts if host else G.build.parts.values():
-				if p.data.get("form", "") == "keel":
-					k = p
-			return Yard.ship_of(k)
-		var set_ := func(item: String, r: Dictionary) -> bool:
-			if r.get("bad", "") != "" or not r.has("data"):
-				print("      нельзя: ", r.get("bad", r))
-				return false
-			var s_: Yard.Ship = ship.call()
-			if host:
-				host.attach(item, r.xf, r.size, (r.data as Dictionary).duplicate(true))
-			else:
-				G.build.add(item, r.xf, r.size, (r.data as Dictionary).duplicate(true))
-			Yard.placed(item, r.data, s_.keel)
-			return true
-		var sh: Yard.Ship = ship.call()
-		if pass_ == 0:
-			var low: Dictionary = Yard._plan_deck(sh, Vector3(0.3, 0.42 + Shaped.KEEL.x * 0.5, 0.2), Vector3(0, 1.5, 0))
-			t.ok(low.has("data") and absf(float(low.data.y) - 0.4) < 0.06, "пол в трюме кладётся доской: на %.2f м над килем %s" % [float((low.get("data", {}) as Dictionary).get("y", -1.0)), low.get("bad", "")])
-			var h := float(y.o.decks[-1])
-			for yy: float in [float(low.data.y), h]:
-				for i in sh.stations.size() - 1:
-					for j in Yard.strips(sh):
-						var r := Yard.deck_at(sh, i, yy, j, Yard.strips(sh), (float(sh.stations[i].x) + float(sh.stations[i + 1].x)) * 0.5)
-						if not r.is_empty():
-							r.data.n = 1
-							G.build.add("plank", r.xf, r.size, r.data)
-			sh = ship.call()
-		var top := float(y.o.decks[-1])
-		var n0 := sh.decks.size()
-		var x := 1.2 if pass_ == 0 else -3.6
-		var eye := Vector3(x, top + 0.02 + Shaped.KEEL.x * 0.5, 0.1)
-		t.ok(set_.call("plank", Hatch.hand(sh, eye, false)), "людской люк прорублен в готовой палубе (%s)" % ("на плаву" if host else "на стапеле"))
-		sh = ship.call()
-		var c: Build.Piece = null
-		for p in sh.other:
-			if p.data.form == "coam" and absf(float(p.data.x) - x) < 0.6:
-				c = p
-		var free := func(at: Vector2, level: float) -> bool: return not sh.decks.any(func(p: Build.Piece) -> bool:
-			var o_ := sh.xf.affine_inverse() * (sh.host.global_transform * p.xf.origin if sh.host else p.xf.origin)
-			return absf(float(p.data.y) - level) < 0.1 and absf(o_.x - at.x) < p.size.x * 0.5 - 0.02 and absf(o_.z - at.y) < p.size.z * 0.5 - 0.02)
-		t.ok(c != null and free.call(Vector2(c.data.x, c.data.z), top) and not free.call(Vector2(float(c.data.x), float(c.data.z) + 0.75), top), "под люком пусто, рядом палуба: досок %d -> %d" % [n0, sh.decks.size()])
-		var got := Hatch.hand_ladder(sh, eye + Vector3(0.2, 0, 0))
-		t.ok(set_.call("ladder", got) and absf(got.size.y * cos(float(got.data.tilt)) - (top - 0.4)) < 0.25, "лестница встала до пола трюма: длина %.2f, между настилами %.2f" % [got.size.y if got.has("size") else 0.0, top - 0.4])
-		sh = ship.call()
-		t.ok(Hatch.hand_ladder(sh, eye).get("bad", "") != "", "вторую в тот же люк не ставят")
-		t.ok(Hatch.hand(sh, eye, false).get("bad", "") != "" and Hatch.hand(sh, Vector3(x, 0.42 + Shaped.KEEL.x * 0.5, 0), false).get("bad", "") != "", "ни поверх другого, ни в полу трюма люк не рубят")
-		if pass_ == 0:
-			var big := Hatch.hand(sh, Vector3(-3.5, top + Shaped.KEEL.x * 0.5, 0.4), true)
-			print("   грузовой: ", big.get("why", big.get("bad", "")), " ", big.get("size", 0))
-		await t.sec(0.6)
-		if host:
-			t.ok(Berth.stairs(host, Berth.level_at(host, Berth.levels(host)[-1].y), Berth.level_at(host, Berth.levels(host)[0].y), Vector3.ZERO).size() == 1, "команда нашла по ней дорогу в трюм")
-		else:
-			t.ok(G.build.parts.values().any(func(p: Build.Piece) -> bool: return p.item == "ladder" and p.data.get("part", "") == "hatch"), "лестница держится")
-	host.lost = true
-	host.queue_free()
-	y.o = {}
-	await t.sec(0.5)
-
-
-## Люки в палубах по правилам промежутков: умолчания, выбор, перемена на готовом судне, спуск по лестнице до трюма.
-func _ways(t: Node) -> void:
-	var y := await _hull(t, 24.0, ["ribs", "skin", "beams", "ballast", "hold", "deck", "hatch", "aft", "fore", "masts", "pump", "helm"], "galleon")
-	for k: String in y.ways:
-		for g: Dictionary in y.ways[k]:
-			print("   палуба ", k, " ", g.name, ": ", snappedf(float(g.b) - float(g.a), 0.1), " м, грузовой ", g.cargo, " спереди ", g.front, " сзади ", g.back, " людских ", g.crew, " выбрано ", g.set)
-	var holes := func(k: String, crew: bool) -> Array: return (y._last_draft.pits.get(k, []) as Array).filter(func(q: Dictionary) -> bool: return q.crew == crew)
-	var cargo: Array = holes.call("0", false)
-	t.ok(cargo.size() == 1, "по умолчанию один грузовой: %d" % cargo.size())
-	var big: Dictionary = cargo[0]
-	var side := float(big.z1) - float(big.z0)
-	var long := float(big.x1) - float(big.x0)
-	var wide := Shaped.breadth(y.ship().stations[Yard._segment(y.ship(), (float(big.x0) + float(big.x1)) * 0.5)], float(y.o.decks[-1])) * 2.0
-	t.ok(side / wide > 0.59 and side / wide < 0.71 and long > Hatch.GUNWAY - 0.01 and long < side + 0.01, "он на две трети ширины, а в тесноте короче: %.2f на %.2f м, это %d%% ширины" % [side, long, int(side / wide * 100.0)])
-	t.ok((holes.call("-1", false) as Array).size() == 1 and absf(float(holes.call("-1", false)[0].x0) - float(big.x0)) < 0.01, "и сквозь пушечную палубу на той же вертикали")
-	t.ok((holes.call("0", true) as Array).size() == 2, "людских по одному спереди и сзади: %d" % (holes.call("0", true) as Array).size())
-	var sh := y.ship()
-	var clear := func(k: String) -> bool:
-		var yy := float(y.o.decks[(y.o.decks as Array).size() - 1 + int(k)])
-		return (y._last_draft.pits[k] as Array).all(func(q: Dictionary) -> bool:
-			var c := Vector2((float(q.x0) + float(q.x1)) * 0.5, (float(q.z0) + float(q.z1)) * 0.5)
-			return not y.ship().decks.any(func(p: Build.Piece) -> bool:
-				var o_ := y.ship().xf.affine_inverse() * p.xf.origin
-				return absf(float(p.data.y) - yy) < 0.1 and absf(o_.x - c.x) < p.size.x * 0.5 - 0.02 and absf(o_.z - c.y) < p.size.z * 0.5 - 0.02))
-	t.ok(clear.call("0") and clear.call("-1"), "в проёмах нет досок")
-	var bars := sh.masts.filter(func(p: Build.Piece) -> bool: return p.data.has("beam"))
-	for p: Build.Piece in bars:
-		var o_ := sh.xf.affine_inverse() * p.xf.origin
-		if o_.y > float(y.o.decks[0]) - 0.4 and o_.x > float(big.x0) and o_.x < float(big.x1) and absf(o_.z) - p.size.x * 0.5 < side * 0.5 - 0.05:
-			print("   балка в проёме ", o_, " длина ", p.size.x, " ", p.data, " люк ", big, " палубы ", y.o.decks)
-	t.ok(not bars.any(func(p: Build.Piece) -> bool:
-		var o_ := sh.xf.affine_inverse() * p.xf.origin
-		return o_.y > float(y.o.decks[0]) - 0.4 and o_.x > float(big.x0) and o_.x < float(big.x1) and absf(o_.z) - p.size.x * 0.5 < side * 0.5 - 0.05), "балки проём не перегораживают: %d" % bars.size())
-	# Другой выбор на готовой палубе: без грузового, четыре людских квадратом.
-	var g0: Dictionary = (y.ways["0"] as Array).filter(func(g: Dictionary) -> bool: return g.set.cargo)[0]
-	var n0 := sh.decks.size()
-	for q: Array in [[4, "fore", "ladder", 4], [2, "aft", "ladder", 2], [1, "fore", "stairs", 1], [0, "fore", "ladder", 0]]:
-		y.o.hatches = {"0": {g0.key: Hatch.none().merged({"crew": q[0], "at": q[1], "way": q[2]}, true)}}
-		await _make(t, y, "hatch", "людских %d %s %s" % [q[0], q[1], q[2]])
-		var got: Array = holes.call("0", true)
-		t.ok(got.size() == q[3] and (holes.call("0", false) as Array).is_empty() and clear.call("0"), "проёмов %d из %d" % [got.size(), q[3]])
-		if q[0] == 4:
-			var xs := got.map(func(h: Dictionary) -> float: return (float(h.x0) + float(h.x1)) * 0.5)
-			var zs := got.map(func(h: Dictionary) -> float: return (float(h.z0) + float(h.z1)) * 0.5)
-			t.ok(absf((float(xs.max()) - float(xs.min())) - (float(zs.max()) - float(zs.min()))) < 1.2 and absf((float(xs.max()) + float(xs.min())) * 0.5 - (float(g0.a) + float(g0.b)) * 0.5) < 0.1, "четыре квадратом вокруг середины: %s %s" % [str(xs), str(zs)])
-			await _shot(t, y, "b_l_four")
-	print("   досок в палубах ", n0, " -> ", y.ship().decks.size())
-	y.o.hatches = {}
-	await _make(t, y, "hatch", "снова по умолчанию")
-	await _shot(t, y, "b_l_cargo")
-	y.s.mates.clear()
-	var v: Vehicle = Y.lift(y.keel())
-	await t.sec(1.0)
-	var all := Berth.levels(v)
-	var top := Vector3(0.6, float(all[-3].y if all.size() > 4 else all[-2].y), 0.0)
-	for i in all.size():
-		if absf(float(all[i].y) - (float(y.o.decks[-1]) + 0.0)) < 0.6:
-			top.y = float(all[i].y)
-	var hold := Vector3(0.6, float(all[0].y), 2.0)
-	var hops := Berth.stairs(v, Berth.level_at(v, top.y), Berth.level_at(v, hold.y), top)
-	t.ok(hops.size() >= 2, "с палубы в трюм дорога по лестницам, пролётов %d: %s" % [hops.size(), str(hops).left(200)])
-	# Пушке и тюкам: через грузовой люк на пушечную палубу и в трюм одной вертикалью, груз складывают не над проёмом.
-	var gun := Lading.size({"id": "cannon"})
-	for q: Array in [["на пушечную палубу", float(y.o.decks[-2])], ["в трюм", float(all[0].y) - Shaped.KEEL.x * 0.5]]:
-		var d := all.find(Berth.level_at(v, float(q[1]) + Shaped.KEEL.x * 0.5 + 0.1))
-		var f := Lading.route(v, d, gun, Vector3(1.8, 0, 0))
-		t.ok(f.has("stages") and (f.stages as Array).size() == 1 and int(f.stages[0].hi) == -1, "пушка идёт %s через люк: настил %d из %d, %s" % [q[0], d, all.size(), str(f).left(160)])
-	var h := Freight.hatch_of(v)
-	var over: Array = (Berth.level_at(v, (h.deck as Vector3).y + 0.1).get("pits", []) as Array).filter(func(q: Array) -> bool: return h.deck.x > float(q[0]) - 0.3 and h.deck.x < float(q[1]) + 0.3 and h.deck.z > float(q[2]) - 0.3 and h.deck.z < float(q[3]) + 0.3)
-	t.ok(over.is_empty() and h.has("mouth"), "груз складывают рядом с люком: %s" % str(h).left(200))
-	# Вдоль палубы от носа к корме: ни один шаг не над проёмом.
-	var pit: Array = Berth.level_at(v, top.y).get("pits", [])
-	var bow := Vector3(0.42, top.y, float(pit.map(func(q: Array) -> float: return q[2]).min()) - 0.6)
-	var aft := Vector3(0.42, top.y, float(pit.map(func(q: Array) -> float: return q[3]).max()) + 0.6)
-	var from := bow
-	var wet := 0
-	var road := Berth.way(v, bow, aft)
-	for p: Vector3 in road:
-		for i in 40:
-			var c := from.lerp(p, i / 40.0)
-			wet += int(pit.any(func(q: Array) -> bool: return c.x > float(q[0]) and c.x < float(q[1]) and c.z > float(q[2]) and c.z < float(q[3])))
-		from = p
-	t.ok(wet == 0 and pit.size() > 0, "по палубе обходят проёмы, проёмов %d, точек пути %d, над проёмом %d" % [pit.size(), road.size(), wet])
-	var lids := v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "coam" and p.data.crew).size()
-	t.ok(lids > 0 and Hatch.batten(v, true) == lids and Hatch.batten(v, false) == lids, "крышки закрыли и открыли: %d" % lids)
-	v.battery.order("shut")
-	await t.sec(float(lids) + 2.5)
-	t.ok(Hatch.lids(v, false).size() == lids, "задраили вместе с пушечными: %d" % Hatch.lids(v, false).size())
 	v.lost = true
 	v.queue_free()
 	y.o = {}

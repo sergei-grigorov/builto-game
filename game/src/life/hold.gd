@@ -107,8 +107,6 @@ static func racks(v: Vehicle) -> Array:
 			continue
 		if p.item == "mast":
 			shun.append([Vector2(o.x, o.z), 0.42])
-		elif p.data.get("form", "") == "ballast" and o.y < y - 0.05 or p.data.has("sump"):
-			pass  # камни под полом грузу не мешают
 		elif p.data.get("form", "") in ["galley", "ballast"] or p.fix in ["helm", "table", "bed", "cannon", "ladder", "pump", "chest", "barrel", "bench", "chair", "sit"] or p.data.get("form", "") == "hang":
 			shun.append([Vector2(o.x, o.z), maxf(p.size.x, p.size.z) * 0.5 + 0.45])
 	var tall := float(deck.above) - y
