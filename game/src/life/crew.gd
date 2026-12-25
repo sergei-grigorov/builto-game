@@ -208,6 +208,7 @@ func lay() -> Array:
 	if out.length() < 0.5:
 		out = (v.fire as Vector3 - c) * Vector3(1, 0, 1)
 	var stand := p + out.normalized() * (0.9 + maxf(0.0, 2.6 - out.length() * 0.5) * 0.3)
+	stand.y = G.world.top(stand.x, stand.z)
 	var steps := []
 	if not src.is_empty():
 		var xf := G.arr_xf(src[0].xf)

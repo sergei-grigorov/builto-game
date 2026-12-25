@@ -241,12 +241,7 @@ func _physics_process(dt: float) -> void:
 			if state == "sleep":
 				if not _lying:
 					_lying = true
-					_sk.rotation.x = -PI * 0.5
-					_sk.position = Vector3(0, 0.16, 0.86)
-					_tool.mesh = null
-					for q: String in ["hips", "chest", "head", "armL", "armR", "legL", "legR"]:
-						_pose(q, Vector3.ZERO, 1.0)
-					_sk.shift("hips", Vector3.ZERO, 1.0)
+					_flat_out()
 				return
 			if _lying:
 				_get_up()
@@ -301,6 +296,7 @@ func _physics_process(dt: float) -> void:
 		if not _lying:
 			_lie_down()
 		var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
+		_sk.near(d < 11.0)
 		if d < 40.0 and not Creature.unseen(self):
 			_pose("chest", Vector3(sin(tm * 1.3) * 0.02, 0, 0), 0.2)
 		return
@@ -308,6 +304,9 @@ func _physics_process(dt: float) -> void:
 		_get_up()
 	if sp > 0.0 and brain == null:
 		dir = _doorway(dir)
+		if not _way.is_empty():
+			return
+		dir = _bypass(dir, dt)
 		if not _way.is_empty():
 			return
 	if off:
@@ -320,6 +319,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if Creature.rests(self, sp):
 		rotation.y = _yaw
+		if _hop > 0.0:
+			_over(dt, 0.0, d)
 		_animate(dt, 0.0, d)
 		return
 	if sp > 0.0:
@@ -347,7 +348,10 @@ func _physics_process(dt: float) -> void:
 	var was := global_position
 	move_and_slide()
 	if is_on_wall() and sp > 0.0 and is_on_floor():
-		velocity.y = 3.9
+		# Запрыгивает только на ступень или цоколь. Раньше прыгал у любой стены - и забирался внутрь недостроенного сруба.
+		var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
+		if G.ray(global_position + Vector3(0, 0.72, 0), global_position + Vector3(0, 0.72, 0) + fwd * 0.75, collision_mask, [get_rid()]).is_empty():
+			velocity.y = 3.9
 	_trod += Vector2(was.x - global_position.x, was.z - global_position.z).length()
 	if _trod > 1.4:
 		_trod = 0.0
@@ -366,7 +370,10 @@ func _physics_process(dt: float) -> void:
 		_goal = global_position + dir.normalized().rotated(Vector3.UP, _hand * G.rng.randf_range(1.2, 2.2)) * G.rng.randf_range(5.0, 9.0)
 	elif sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.3:
 		_stuck += dt
-		if _stuck > 2.5:
+		if _stuck > 1.6 and brain == null and (not _steps.is_empty() or _path_v < 2):
+			_stuck = 0.0
+			_baffled()
+		elif _stuck > 2.5:
 			_stuck = 0.0
 			# Застрял: выбирает другое место, а если далеко от чужих глаз - просто оказывается у цели.
 			if _goal == home and global_position.distance_to(home) < 7.5:
@@ -377,7 +384,153 @@ func _physics_process(dt: float) -> void:
 				_goal = global_position + Vector3(G.rng.randf_range(-4, 4), 0, G.rng.randf_range(-4, 4))
 	else:
 		_stuck = maxf(0.0, _stuck - dt)
+	_over(dt, was.distance_to(global_position) / dt, d)
 	_animate(dt, 0.0 if sp <= 0.0 and state == "sit" else was.distance_to(global_position) / dt, d)
+
+
+const STEP := 0.47  # ниже этого вещь на земле перешагивают, выше - обходят
+
+var _low: Array = []  # низкое вокруг: [обратное место, полразмера, верх]
+var _high: Array = []  # высокое: [след, докуда помнит]
+var _low_t := 0.0
+var _hop := 0.0  # на сколько поднят над землёй, пока переступает
+
+
+## Бревно, жердь или доска на земле - не пустота: житель ступает на неё и сходит, а не проходит насквозь.
+func _over(dt: float, sp: float, d: float) -> void:
+	_low_t -= dt
+	if sp < 0.2 and _hop <= 0.0 or d > 30.0:
+		_raise(0.0)
+		return
+	if _low_t <= 0.0:
+		_low_t = 0.22 + float(seed_v % 7) * 0.01
+		_low = _lying_near()
+	var up := 0.0
+	for q: Array in _low:
+		var p: Vector3 = (q[0] as Transform3D) * global_position
+		var h: Vector3 = q[1]
+		var out := Vector2(maxf(absf(p.x) - h.x, 0.0), maxf(absf(p.z) - h.z, 0.0)).length()
+		# Поднимается заранее: нога выносится вперёд на полшага и не должна пройти сквозь вещь. Стоящий рядом стоит на земле.
+		var from := 0.30 if sp > 0.2 else 0.06
+		var till := 0.72 if sp > 0.2 else 0.16
+		if out < till:
+			up = maxf(up, (float(q[2]) - global_position.y) * (1.0 - smoothstep(from, till, out)))
+	_raise(move_toward(_hop, clampf(up, 0.0, STEP), dt * maxf(1.4, sp * 1.3)))
+
+
+func _raise(h: float) -> void:
+	if h == _hop:
+		return
+	_sk.position.y += h - _hop
+	_load.position.y += h - _hop
+	_hop = h
+
+
+## Вещи под ногами, через которые переступают.
+func _lying_near() -> Array:
+	var ball := SphereShape3D.new()
+	ball.radius = 2.4
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.transform.origin = global_position + Vector3(0, 0.3, 0)
+	q.collision_mask = G.LAYER_LOOSE
+	var out := []
+	var now := Route._now()
+	var piled: Array = []
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 16):
+		var b := hit.collider as LooseItem
+		if b == null or b.linear_velocity.length() > 0.6 or b._size.y < 0.05 and b._size.x < 0.5:
+			continue
+		var xf := b.global_transform
+		# Как лежит: по осям земли, сколько занимает и докуда вверх.
+		var s := b._size * 0.5
+		var tall := absf(xf.basis.x.y) * s.x + absf(xf.basis.y.y) * s.y + absf(xf.basis.z.y) * s.z
+		var ax := xf.basis.x if absf(xf.basis.x.y) < 0.7 else xf.basis.z
+		var x := (ax * Vector3(1, 0, 1)).normalized()
+		var z := x.cross(Vector3.UP)
+		var half := func(d: Vector3) -> float: return absf(xf.basis.x.dot(d)) * s.x + absf(xf.basis.y.dot(d)) * s.y + absf(xf.basis.z.dot(d)) * s.z
+		var top := xf.origin.y + (minf(tall, s.y + 0.12) if s.x > 0.6 else tall)
+		if top - global_position.y > STEP and top - tall * 2.0 - global_position.y < 1.4:
+			piled.append(Route.slab(Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), xf.origin), half.call(x), half.call(z)))
+			continue
+		if top - global_position.y < 0.04 or top - global_position.y > STEP or G.flat(xf.origin - global_position).length() > 1.4 + maxf(s.x, s.z):
+			continue
+		out.append([Transform3D(Basis(x, Vector3.UP, z), xf.origin).affine_inverse(), Vector3(half.call(x), tall, half.call(z)), top])
+	for r: Array in Route.lump(piled):
+		var known := false
+		for h: Array in _high:
+			if G.flat((h[0][3] as Transform3D).origin - (r[3] as Transform3D).origin).length() < 0.35:
+				known = true
+				h[1] = now + 5.0
+		if not known:
+			_high.append([r, now + 5.0])
+			_path_t = 0.0  # увидел кучу на дороге - прикинуть путь заново
+	return out
+
+
+# --- обход домов
+
+
+var _path := PackedVector3Array()  # углы, мимо которых идёт, последняя точка - цель
+var _path_to := Vector3.INF
+var _path_t := 0.0
+var _path_v := 0  # сколько раз застрял на этом пути
+var _block: Array = []  # [след, до каких пор]: место, где не пробился
+
+
+## Куда идти сейчас: к цели или к углу дома, стройки, штабеля, который надо обогнуть.
+func _bypass(dir: Vector3, dt: float) -> Vector3:
+	if _angry > 0.0 or _scare > 0.0 or dir.length() < 0.8 or village.is_empty():
+		_path.clear()
+		return dir
+	var to := global_position + dir
+	_path_t -= dt
+	if _path.is_empty() or G.flat(to - _path_to).length() > 0.6 or _path_t <= 0.0:
+		if G.flat(to - _path_to).length() > 1.5:
+			_path_v = 0
+		_path_to = to
+		_path_t = 2.6 + float(seed_v % 10) * 0.06
+		var all := Route.yards(village, global_position)
+		var site: Array = Route.plot(village)
+		if not site.is_empty() and Route.gap(site, global_position) < -0.12:
+			_path.clear()
+			_way = Route.leave(site, global_position)  # стены выросли вокруг: выбирается наружу
+			_pause = 0.0
+			return dir
+		all.append_array(Route.stacks(village))
+		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
+		for h: Array in _high:
+			all.append(h[0])
+		if not _block.is_empty():
+			if float(_block[1]) > Route._now():
+				all.append(_block[0])
+			else:
+				_block.clear()
+		_path = Route.around(global_position, to, all)
+	while _path.size() > 1 and G.flat(_path[0] - global_position).length() < 0.55:
+		_path.remove_at(0)
+		_aimed = Vector3.INF
+	var go := (_path[0] - global_position) * Vector3(1, 0, 1)
+	return go if go.length() > 0.05 else dir
+
+
+## Упёрся и стоит: сперва ищет другую дорогу, в третий раз кладёт ношу и отходит.
+func _baffled() -> void:
+	_path.clear()
+	_path_t = 0.0
+	_path_v += 1
+	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
+	if _path_v >= 3 and not _steps.is_empty():
+		_path_v = 0
+		_block.clear()
+		_drop_steps()
+		_goal = global_position - f * 3.5
+		state = "walk"
+		_t = 5.0
+		return
+	var at := Transform3D(Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + f * 0.95)
+	_block = [[at.affine_inverse(), 0.7, 0.35, at], Route._now() + 9.0]
+	_hand = -_hand
 
 
 var _gate: Dictionary = {}  # дорога из своей комнаты на улицу, см. Doorway
@@ -451,6 +604,7 @@ func _tread(dt: float, d: float) -> void:
 			_t = 0.0  # пришёл домой: дальше по распорядку
 		if _way.is_empty() and _held:
 			get_tree().create_timer(0.6).timeout.connect(_shut)
+	_over(dt, sp / dt, d)
 	_animate(dt, sp / dt, d)
 
 
@@ -551,6 +705,11 @@ func _follow(dt: float) -> Vector3:
 			_left = 0.0
 		return Vector3.INF
 	if not _on:
+		if not s.has("ok"):
+			s.ok = true
+			var yard := Route.plot(village)
+			if s.go != Vector3.INF and not s.has("track") and not yard.is_empty() and Route.gap(yard, s.go) < 0.55:
+				s.go = Route.outside(yard, s.go)
 		_carry(s.get("carry", ""))
 		state = "walk"
 		var to: Vector3 = (s.go - global_position) * Vector3(1, 0, 1) if s.go != Vector3.INF else Vector3.ZERO
@@ -562,7 +721,7 @@ func _follow(dt: float) -> Vector3:
 					return to
 				# Не пробиться: вырастает у цели, если на него не смотрят.
 				if not s.has("wait") and global_position.distance_to(G.player.global_position) > 22.0:
-					global_position = s.go + Vector3(0, 0.4, 0)
+					global_position = Vector3(s.go.x, G.world.surface(s.go.x, s.go.z, minf(s.go.y, G.world.top(s.go.x, s.go.z)) + 1.0) + 0.1, s.go.z)
 		_on = true
 		_left = float(s.t)
 		_work = 0.0
@@ -598,8 +757,15 @@ func _carry(kind: String) -> void:
 	if kind == "":
 		return
 	if kind in Beach.CARRY:
-		Beach.bear(self, kind)
+		if _load.mesh != Beach.mesh(kind):
+			Beach.bear(self, kind)
+			_load.position.y += _hop
 		return
+	_bear(kind)
+	_load.position.y += _hop
+
+
+func _bear(kind: String) -> void:
 	if kind == "carcass":
 		_load.mesh = G.mesh("meat")
 		_load.transform = Transform3D(Basis.from_scale(Vector3.ONE * 2.2), Vector3(0.05, 1.42, 0.12))
@@ -637,14 +803,18 @@ func _plan() -> void:
 	if h > 22.0 or h < 5.8:
 		if state == "sleep":
 			return
-		if global_position.distance_to(home) < 2.5 or global_position.distance_to(G.player.global_position) > 30.0:
+		var bed := _bed_time()
+		if global_position.distance_to(bed) < 2.5 or global_position.distance_to(G.player.global_position) > 30.0:
 			state = "sleep"
 		else:
-			_go(home)
+			_go(bed)
 		return
 	if state == "sleep":
 		state = "idle"
 		_get_up()
+	if _own != Vector3.INF and _roofed(_own):
+		home = _own  # свой дом готов: погостил у соседей - и домой
+		_own = Vector3.INF
 	if G.sky.rain > 0.45:
 		if global_position.distance_to(home) > 2.0:
 			_go(home)
@@ -742,51 +912,139 @@ var _lying := false
 var lodging: Variant = null  # своё место для сна, если оно не дома: шалаш, гамак
 
 
-## Где спать: своя кровать, пол рядом с ней, а если дома больше нет - у общего огня.
-func _bunk() -> Transform3D:
-	if lodging != null:
-		return lodging
+var _own := Vector3.INF  # свой дом, пока ночует у соседей
+var _pad: MeshInstance3D = null  # подстилка, если кровати не досталось
+var _lids: MeshInstance3D = null
+var _hat: MeshInstance3D = null
+
+const ROOM := 4  # сколько человек ложится в одном доме
+
+
+## Есть ли над этим местом крыша: дом стоит и не строится.
+func _roofed(at: Vector3) -> bool:
+	if village.has("site") and not (village.queue as Array).is_empty() and G.flat((village.site as Vector3) - at).length() < 1.5 and (village.done as Array)[-1] != "annex":
+		return false
+	if str(village.style) == "tent":
+		return true
+	var walls := 0
+	for id in G.build.structure.near(at, 4.5):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.xf.origin.y > at.y + 0.6 and q.fix != "bed":
+			walls += 1
+			if walls >= 12:
+				return true
+	return false
+
+
+func _refuge() -> Dictionary:
 	var lost: Dictionary = village.get("lost", {})
 	for k: String in lost:
-		var r: Dictionary = lost[k]
-		if r.has("beds") and G.flat(home - G.vec(r.at)).length() < 1.2:
-			var i := 0
-			for q in G.folk.people:
-				if q == self:
-					break
-				if is_instance_valid(q) and q.village == village and q.home == home:
-					i += 1
-			var beds: Array = r.beds
-			var b := G.arr_xf(beds[i % beds.size()])
-			return b if i < beds.size() else b.translated(b.basis.x * 0.9 * (i / beds.size()))
-	var beds: Array[Build.Piece] = []
-	var walls := 0
-	for id in G.build.structure.near(home, 4.5):
-		var q: Build.Piece = G.build.parts.get(id)
-		if q == null:
-			continue
-		if q.fix == "bed":
-			if absf(q.xf.origin.y - home.y) < 1.7:
-				beds.append(q)  # своего этажа: у соседей снизу и сверху кровать на том же месте
-		elif q.xf.origin.y > home.y + 0.6:
-			walls += 1
-	var me := 0
+		if (lost[k] as Dictionary).has("beds") and G.flat(home - G.vec(lost[k].at)).length() < 1.2:
+			return lost[k]
+	return {}
+
+
+## Кто ложится в этом же доме раньше меня.
+func _before(at: Vector3) -> int:
+	var n := 0
 	for q in G.folk.people:
 		if q == self:
 			break
-		if q.village == village and q.home == home:
-			me += 1
-	if walls < 12 and str(village.style) != "tent":
-		var a := float(seed_v % 628) / 100.0
-		var p: Vector3 = village.fire + Vector3(cos(a), 0, sin(a)) * 2.7
-		p.y = G.world.top(p.x, p.z)
-		return Transform3D(Basis(Vector3.UP, a + PI * 0.5), p)
-	if not beds.is_empty():
-		var b := beds[0].xf
-		if me == 0:
-			return Transform3D(Basis(Vector3.UP, b.basis.get_euler().y), b.origin + Vector3(0, beds[0].size.y * 0.5, 0))
-		return Transform3D(Basis(Vector3.UP, b.basis.get_euler().y), Vector3(b.origin.x, b.origin.y - beds[0].size.y * 0.5, b.origin.z) + b.basis.x.normalized() * 1.0 * me)
-	return Transform3D(Basis(Vector3.UP, float(seed_v % 6)), home + Vector3(0.7 * me, -0.3, 0))
+		if is_instance_valid(q) and q.village == village and q.home == at:
+			n += 1
+	return n
+
+
+## Куда идти спать: к себе, а если дом ещё строят или его нет - к соседям, пока у них есть место на полу. Иначе - к общему огню.
+func _bed_time() -> Vector3:
+	if lodging != null or not _refuge().is_empty() or _roofed(home) and _before(home) < ROOM:
+		return home
+	var best := Vector3.INF
+	var bs := 1e9
+	for d: Vector3 in G.folk.dwellings(village):
+		var at := d + Vector3(0, 0.4, 0)
+		if at == home or not _roofed(at):
+			continue
+		var n := 0
+		for q in G.folk.people:
+			if q != self and is_instance_valid(q) and q.village == village and G.flat(q.home - at).length() < 0.6 and absf(q.home.y - at.y) < 1.0:
+				n += 1
+		var s := n * 20.0 + at.distance_to(home)
+		if n < ROOM and s < bs:
+			bs = s
+			best = at
+	if best != Vector3.INF:
+		if _own == Vector3.INF:
+			_own = home
+		home = best
+		return home
+	return _bunk().origin
+
+
+## Где спать: своя кровать, подстилка на полу рядом с ней, а если дома нет - у общего огня. В своих странствиях - где остановился.
+func _bunk() -> Transform3D:
+	_padded = false
+	_hat_at = Vector3.INF
+	if lodging != null:
+		return lodging
+	if brain != null:
+		_padded = true
+		return _on_ground(global_position, _yaw)
+	var r := _refuge()
+	var me := _before(home)
+	if not r.is_empty():
+		var some: Array = r.beds
+		var b := G.arr_xf(some[me % some.size()])
+		_padded = me >= some.size()
+		return b if me < some.size() else b.translated(b.basis.x * 0.9 * (me / some.size()))
+	if not _roofed(home) or me >= ROOM:
+		var n := 0
+		for q in G.folk.people:
+			if q == self:
+				break
+			n += int(is_instance_valid(q) and q.village == village)
+		_padded = true
+		var a := float(village.a0) + n * TAU / 7.0
+		var far := 2.9 + 1.3 * floorf(n / 7.0)
+		return _on_ground(village.fire + Vector3(cos(a), 0, sin(a)) * far, -a)
+	var beds: Array[Build.Piece] = []
+	for id in G.build.structure.near(home, 4.5):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.fix == "bed" and absf(q.xf.origin.y - home.y) < 1.7:
+			beds.append(q)  # своего этажа: у соседей снизу и сверху кровать на том же месте
+	if beds.is_empty():
+		_padded = true
+		return Transform3D(Basis(Vector3.UP, float(seed_v % 6)), home + Vector3(0.7 * me, -0.3, 0))
+	beds.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return a.size.y > b.size.y)  # сперва кровать, потом лежанки
+	if me < beds.size():
+		var b := beds[me]
+		var to := Basis(Vector3.UP, b.xf.basis.get_euler().y)
+		_hat_at = Vector3(0.72 if (to.inverse() * (home - b.xf.origin)).x >= 0.0 else -0.72, 0.01 - b.size.y, -0.45)  # на полу у кровати
+		return Transform3D(to, b.xf.origin + Vector3(0, b.size.y * 0.5, 0))
+	# Кроватей не хватило: рядом с ними на полу, от стены в комнату; последний - поперёк, в ногах.
+	_padded = true
+	var b := beds[0].xf
+	var turn := Basis(Vector3.UP, b.basis.get_euler().y)
+	var side := signf((turn.inverse() * (home - b.origin)).x)
+	if absf((turn.inverse() * (home - b.origin)).x) < 0.2:
+		side = 1.0
+	var at := Vector3(b.origin.x, b.origin.y - beds[0].size.y * 0.5, b.origin.z)
+	if me >= 3 or str(village.style) == "tent" and me >= 2:
+		return Transform3D(turn * Basis(Vector3.UP, PI * 0.5), at + turn * Vector3(1.35 * side, 0, -1.72))
+	return Transform3D(turn, at + turn * Vector3((1.02 * me + 0.04) * side, 0, 0.05))
+
+
+var _padded := false
+var _hat_at := Vector3.INF  # куда положить шляпу; INF - некуда, гамак
+
+
+## Лечь на землю: по высоте самого высокого места под телом, чтобы не провалиться в кочку.
+func _on_ground(p: Vector3, yaw: float) -> Transform3D:
+	var d := Vector3(sin(yaw), 0, cos(yaw)) * 0.8
+	var y := -1e9
+	for k: float in [-1.0, 0.0, 1.0]:
+		y = maxf(y, G.world.surface(p.x + d.x * k, p.z + d.z * k, p.y + 1.2))
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y, p.z))
 
 
 func _lie_down() -> void:
@@ -797,13 +1055,111 @@ func _lie_down() -> void:
 	global_position = t.origin
 	rotation.y = t.basis.get_euler().y
 	_yaw = rotation.y
-	_sk.rotation.x = -PI * 0.5
-	_sk.position = Vector3(0, 0.16, 0.86)
+	_flat_out()
+	if _padded:
+		if _hat and _hat.visible or _sk._name == "man2_bare":
+			_hat.position = Vector3(0.62, 0.02, -0.55)
+			_hat.visible = true
+		if _pad == null:
+			_pad = G.model("f_bedroll", self)
+			_pad.scale = Vector3.ONE / scale.x
+		_pad.visible = true
+		_sk.position.y += 0.13 / scale.x
+	reset_physics_interpolation()
+
+
+## Лёг: на спину, лицом вверх, головой к изголовью. Глаза закрыты, шляпа рядом.
+func _flat_out() -> void:
+	_hop = 0.0
+	_sk.rotation = Vector3(PI * 0.5, PI, 0)
+	_sk.position = Vector3(0, 0.15, 0.86)
 	_tool.mesh = null
+	_load.visible = false
 	for q: String in ["hips", "chest", "head", "armL", "armR", "legL", "legR"]:
 		_pose(q, Vector3.ZERO, 1.0)
+	# Каждый спит по-своему: руки на животе или вдоль тела, голова чуть набок.
+	var o := 1.0 if seed_v % 2 else -1.0
+	_pose("head", Vector3(0.05, 0.22 * o, 0.10 * o), 1.0)
+	_pose("armL", Vector3(0.35, 0, 0.12) if seed_v % 3 else Vector3(0.05, 0, -0.10), 1.0)
+	_pose("armR", Vector3(0.35, 0, -0.12) if seed_v % 3 else Vector3(0.05, 0, 0.10), 1.0)
+	_pose("legL", Vector3(0, 0, -0.07), 1.0)
+	_pose("legR", Vector3(0, 0, 0.07), 1.0)
 	_sk.shift("hips", Vector3.ZERO, 1.0)
-	reset_physics_interpolation()
+	_shut_eyes(true)
+	var bare := _sk._name + "_bare"
+	if G._people.has(bare):
+		_sk.become(bare)
+		if _hat == null and bare == "man2_bare":
+			_hat = G.model("hat", self)
+			_hat.visible = false
+		if _hat and _hat_at != Vector3.INF:
+			_hat.position = _hat_at
+			_hat.visible = true
+
+
+## Веки: те же, что у открытых глаз, только опущены до низа.
+func _shut_eyes(on: bool) -> void:
+	if not on:
+		if _lids:
+			_lids.visible = false
+		return
+	if _lids == null:
+		var at := BoneAttachment3D.new()
+		_sk.add_child(at)
+		at.bone_name = "head"
+		_lids = MeshInstance3D.new()
+		_lids.mesh = _lid_mesh()
+		_lids.material_override = _sk.mi.material_override
+		_lids.set_instance_shader_parameter("skin", _sk.mi.get_instance_shader_parameter("skin"))
+		if kid:
+			_lids.scale = Vector3(1.474, 1.34, 1.474)
+		Shade.cast(_lids, false)
+		at.add_child(_lids)
+	_lids.visible = true
+
+
+static var _lid: ArrayMesh
+
+
+## Два пухлых века с тёмной дугой ресниц. Место глаз - из tools/art/human.py.
+static func _lid_mesh() -> ArrayMesh:
+	if _lid:
+		return _lid
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	const U := 20
+	const W := 14
+	for s: float in [-1.0, 1.0]:
+		var turn := Basis(Vector3.UP, s * 0.15)
+		var o := Vector3(0.0858 * s, 0.2761, -0.1956)
+		var base := v.size()
+		for j in W + 1:
+			var b := lerpf(-PI * 0.5, PI * 0.5, float(j) / W)
+			for i in U + 1:
+				var a := i * TAU / U
+				var d := Vector3(cos(b) * cos(a), sin(b), cos(b) * sin(a))
+				v.append(o + turn * (d * Vector3(0.0500, 0.0535, 0.0325)))
+				n.append((turn * (d / Vector3(0.0500, 0.0535, 0.0325))).normalized())
+				var lash := j >= 4 and j <= 5
+				c.append(Color(0.22, 0.15, 0.13, 1.0) if lash else Color(0.92, 0.735, 0.59, 1.0))
+				uv.append(Vector2(0.0 if lash else 8.0, 0.0))
+		for j in W:
+			for i in U:
+				var k := base + j * (U + 1) + i
+				idx.append_array([k, k + 1, k + U + 1, k + 1, k + U + 2, k + U + 1])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_INDEX] = idx
+	_lid = ArrayMesh.new()
+	_lid.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return _lid
 
 
 func _get_up() -> void:
@@ -812,13 +1168,23 @@ func _get_up() -> void:
 	_lying = false
 	lodging = null
 	collision_layer = G.LAYER_BODY
-	_sk.rotation.x = 0.0
+	_sk.rotation = Vector3.ZERO
 	_sk.position = Vector3.ZERO
+	_shut_eyes(false)
+	if _pad:
+		_pad.visible = false
+	if _hat:
+		_hat.visible = false
+	if _sk._name.ends_with("_bare"):
+		_sk.become(_sk._name.trim_suffix("_bare"))
 	global_position.y += 0.3
 	reset_physics_interpolation()
 
 
 func _go(p: Vector3) -> void:
+	var yard := Route.plot(village)
+	if not yard.is_empty() and p != home and Route.gap(yard, p) < 0.3:
+		p = Route.outside(yard, p, 0.9)  # на стройку смотрят снаружи
 	_goal = p
 	state = "walk"
 	_t = 26.0

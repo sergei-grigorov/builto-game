@@ -699,8 +699,8 @@ func dwellings(v: Dictionary) -> Array:
 	var lost: Dictionary = v.get("lost", {})
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
 		var k: String = v.done[i]
-		if not UNITS.has(k) or k == "hall":
-			continue
+		if not UNITS.has(k) or k == "hall" or i == (v.done as Array).size() - 1 and not (v.queue as Array).is_empty():
+			continue  # последний ещё строят: крыши над головой там нет
 		if lost.has(str(i)):
 			out.append(G.vec(lost[str(i)].at))
 			continue
