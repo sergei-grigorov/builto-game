@@ -610,6 +610,8 @@ func _homes(c: Vector3) -> Array:
 func cleared(box: AABB) -> void:
 	if box.size.x <= 0.0:
 		return
+	if _lawn != null:
+		_lawn.redo(box)
 	for k: Vector2i in _near.keys():
 		var c := Vector3((k.x + 0.5) * CELL, box.position.y + 1.0, (k.y + 0.5) * CELL)
 		if box.grow(CELL).has_point(c):
@@ -961,7 +963,7 @@ func ground_changed(p: Vector3, r: float) -> void:
 
 
 ## Удар топором: dir - откуда бьют (к дереву), power - сила. Возвращает, сколько осталось 0..1.
-func chop(it: Dictionary, from: Vector3, power: float) -> float:
+func chop(it: Dictionary, from: Vector3, power: float, folk := false) -> float:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	var q: Dictionary = chops.get(it.id, {})
 	if q.is_empty():
@@ -985,7 +987,7 @@ func chop(it: Dictionary, from: Vector3, power: float) -> float:
 	if left < 0.60:
 		# Падает от того, кто рубит: так можно выбрать сторону и не попасть под ствол.
 		var away: Vector3 = (it.p - from) * Vector3(1, 0, 1)
-		fell(it, away.rotated(Vector3.UP, G.rng.randf_range(-0.3, 0.3)), false)
+		fell(it, away.rotated(Vector3.UP, G.rng.randf_range(-0.3, 0.3)), false, folk)
 		return 0.0
 	return left
 
@@ -1120,8 +1122,8 @@ static func octa(n: Vector3) -> Vector2:
 	return a * 0.5 + Vector2(0.5, 0.5)
 
 
-## Дерево падает: шарнир у зарубки, дальше решает тяжесть.
-func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
+## Дерево падает: шарнир у зарубки, дальше решает тяжесть. folk - свалили жители: всё, что с него, деревенское.
+func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false) -> void:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	var q: Dictionary = chops.get(it.id, {})
 	if q.is_empty():
@@ -1153,7 +1155,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 	if not uproot and float(d.len) > 0.0:
 		_stump(it, q.cut, q.y)
 	remove(it, 0)
-	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0})
+	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0, "own": folk})
 	G.snd.at("crack", it.p, 4.0)
 	G.snd.at("treefall", it.p, 4.0, 0.0, 0.5)
 
@@ -1205,6 +1207,7 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 			q.hurt(70.0, base, null)
 	if _seg(G.player.global_position, base + line * 1.2, base + line * L) < 0.8:
 		G.player.hurt(38.0, Lang.t("придавило деревом"))
+	var was := G.loose.get_child_count()
 	if float(d.len) > 0.0:
 		var ln: float = snappedf(float(d.len) * it.s, 0.1)
 		# Бревно ложится по склону: оба конца над землёй.
@@ -1229,6 +1232,9 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 		G.loose.drop({"id": d.sap, "n": 1 + G.rng.randi() % 2}, mid + Vector3(0.4, 0.5, 0.2))
 	if d.has("fruit") and not gone.has("f" + str(it.id)):
 		G.loose.drop({"id": d.fruit, "n": int(d.fruit_n)}, base + line * L * 0.8 + Vector3(0, 0.6, 0))
+	if f.own:
+		for i in range(was, G.loose.get_child_count()):
+			G.loose.get_child(i).set_meta("own", true)
 
 
 static func _seg(p: Vector3, a: Vector3, b: Vector3) -> float:

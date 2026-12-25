@@ -43,6 +43,15 @@ func ask(k: Vector2i) -> void:
 		_done.call_deferred(k, ver, b))
 
 
+## Проложили дорогу или срыли её. Плитку, которую ядро как раз считает, спрашиваем заново: в ней ещё старая трава.
+func redo(box: AABB) -> void:
+	var b := box.grow(2.0)
+	for x in range(floori(b.position.x / 16.0), floori(b.end.x / 16.0) + 1):
+		for z in range(floori(b.position.z / 16.0), floori(b.end.z / 16.0) + 1):
+			if _have.has(Vector2i(x, z)):
+				ask(Vector2i(x, z))
+
+
 func has(k: Vector2i) -> bool:
 	return _have.has(k)
 
