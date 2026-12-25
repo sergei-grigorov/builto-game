@@ -170,7 +170,8 @@ Relief relief(const MeshData& m, Vec3 lo, Vec3 hi, Fine fine, Vec3 origin,
             continue;
         const Vec3 mid{c.x + origin.x, c.y + origin.y, c.z + origin.z};
         const Near by = walls.empty() ? Near{} : nearest(walls, mid);
-        // Под домом мелкая сетка не нужна, а в очаг, под валун и пень видно до середины: там земля темна вся.
+        // Под домом мелкая сетка не нужна, а в очаг, под валун и пень видно до середины: там земля
+        // темна вся.
         const bool rim = (by.round || by.d > -0.35F) && by.d < WIDE * by.k * 1.25F + 0.4F;
         const int n = rim ? fine.rim : rocky(m, t) ? fine.hard : fine.soft;
         if (n < 1)
