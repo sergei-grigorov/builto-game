@@ -596,7 +596,7 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 			out.append(Transform3D(Basis(b.x * (s.x / nk - 0.012), b.y * (s.y + 0.04), b.z * (s.z + 0.05)), xf.origin + b.x * ((i + 0.5) / nk - 0.5) * s.x))
 		return ["p_step", out]
 	if item in ["block", "ashlar"] and s.x > 1.4 and s.z > 1.4 and b.y.y > 0.95 or item == "block" and s.x > 1.3 and s.z > 0.85 and s.y > 0.45 and b.y.y > 0.95:
-		var rows := clampi(ceili((s.y - 0.55) / 0.4), 1, 5)  # низ всё равно в земле
+		var rows := clampi(floori((s.y + 0.05) / 0.4), 1, 6)  # до самого низа: у дороги земля ниже, и край облицовки торчал бахромой
 		for e in 4:
 			var along := b.x if e % 2 == 0 else b.z
 			var face := (b.z if e % 2 == 0 else -b.x) * (1.0 if e < 2 else -1.0)
