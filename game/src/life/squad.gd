@@ -62,7 +62,6 @@ var mend := Repair.new(self)  # пробоины, вода в трюме, поч
 var cabins := Cabin.new(self)  # дома, которые строит отряд
 var court := Court.new(self)  # провинности, стража и дух людей
 var trade := Errand.new(self)  # казна и торговля по приказу
-var halt := Halt.new(self)  # привал в дороге
 var vigil := Vigil.new(self)  # судно ждёт, пока игрок далеко
 var setup: Dictionary = {}  # кто и чем сейчас обживает палубу
 var _then := ""  # что делать, когда все вернутся на борт
@@ -346,8 +345,6 @@ func order(m: Dictionary, job: String, all := false, at := Vector3.INF) -> void:
 	if no != "":
 		G.say(no, "bad")
 		return
-	if halt.on() and (all or m.has("halt")):
-		halt.go_on()
 	for o: Dictionary in ((only if not only.is_empty() else mates) if all else [m]):
 		o.near = G.sky.time
 		if ashore and o.get("watch", false):
@@ -447,7 +444,6 @@ func tick(dt: float) -> void:
 	cabins.tick(1.0)
 	court.tick(1.0)
 	trade.tick()
-	halt.tick()
 	if sea:
 		_watch_vessel()
 		_watch_orders()
@@ -467,7 +463,7 @@ func tick(dt: float) -> void:
 		if m.job == "follow" or q.global_position.distance_to(G.player.global_position) < 110.0:
 			m.near = G.sky.time
 		# Отстал: догоняет незаметно, как и питомцы.
-		if m.job == "follow" and not breaker.on() and not m.get("away", false) and not m.get("wait", false) and not m.has("halt") and not m.has("catch") and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat:
+		if m.job == "follow" and not breaker.on() and not m.get("away", false) and not m.get("wait", false) and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat:
 			_warp(q)
 	if afloat:
 		_flotilla()
@@ -654,9 +650,7 @@ func _bring(m: Dictionary) -> void:
 	if m.job in ["ship", "timber"] and yard.host_far():
 		return  # остались у стапеля: там работа идёт по часам
 	var at := G.vec(m.at)
-	if m.has("halt") and halt.on():
-		pass  # на привале: где лёг, там и встанет
-	elif host == null and m.job == "follow" or host == null and at.distance_to(G.player.global_position) > 90.0 and m.job != "stay" and camp.is_empty():
+	if host == null and m.job == "follow" or host == null and at.distance_to(G.player.global_position) > 90.0 and m.job != "stay" and camp.is_empty():
 		at = G.player.global_position + Vector3(2, 0, 2)
 	if host is Gang.Band and at.distance_to(host.at) > 25.0:
 		# Отстал от своих, а игрок ушёл: догоняет без глаз, тем же шагом.
@@ -2677,7 +2671,7 @@ func save() -> Dictionary:
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])
-	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
+	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "rafts": over.rafts.duplicate(true), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
@@ -2718,7 +2712,6 @@ func restore(d: Dictionary) -> void:
 	court.restore(d.get("court", {}))
 	trade.restore(d.get("trade", {}))
 	vigil.restore(d.get("vigil", {}))
-	halt.restore(d.get("halt", {}))
 	over.restore(d.get("rafts", []))
 	var c: Dictionary = d.get("camp", {})
 	if not c.is_empty():

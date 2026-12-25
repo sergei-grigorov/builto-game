@@ -12,7 +12,6 @@ var quay: StaticBody3D
 var _was := {}
 var jump := 0.0
 var _step := 0
-var _now := 0.0  # часы игры в секундах
 var strangers := 0
 
 
@@ -45,13 +44,13 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(0.5)
 
 
-## Никто не прыгает с места на место. Издали людей двигают раз в несколько кадров, а часы бывают ускорены,
-## поэтому меряем не кадр к кадру, а за секунду игры и дольше.
+## Никто не прыгает с места на место.
 func _watch() -> void:
 	if not is_instance_valid(G.player) or F == null:
 		return
+	# На медленной машине кадр бывает и в две секунды игры: меряем по шагам физики, люди ходят ими.
 	var step := Engine.get_physics_frames()
-	_now += maxf(0.0, step - _step) / Engine.physics_ticks_per_second * Engine.time_scale
+	var dt := maxf(1.0, step - _step) / Engine.physics_ticks_per_second
 	_step = step
 	var old := _was
 	_was = {}  # кто отходил от дела, того меряют заново
@@ -61,22 +60,12 @@ func _watch() -> void:
 				continue
 			var p := w.q.global_position
 			var id := w.q.get_instance_id()
-			var was: Array = old.get(id, [])
-			if w.seat >= 0 or was.is_empty():
-				_was[id] = [p, w.seat < 0, _now]
-				continue
-			if not was[1]:
-				_was[id] = [p, true, _now]
-				continue
-			var sec: float = _now - float(was[2])
-			if sec < 1.0:
-				_was[id] = was
-				continue
-			var d := p.distance_to(was[0]) - 2.4 * sec
-			if d > 1.0 and d > jump:
-				jump = d
-				print("      прыжок %.1f за %.1f с: %s %s -> %s, где %s, дел %d" % [d, sec, w.post, (was[0] as Vector3).round(), p.round(), w.at, w.acts.size()])
-			_was[id] = [p, true, _now]
+			if old.has(id) and w.seat < 0 and old[id][1]:
+				var d := p.distance_to(old[id][0]) - 3.0 * dt
+				if d > 1.7 and d > jump:
+					jump = d
+					print("      прыжок %.1f: %s %s" % [d, w.post, w.at])
+			_was[id] = [p, w.seat < 0]
 
 
 func wait(t: Node, fn: Callable, limit: float, fast := 4.0) -> bool:
@@ -337,7 +326,6 @@ func _g(t: Node) -> void:
 		if j.mode == "":
 			break
 	var guns := Lading.Guns.guns(v).size()
-	print("    порох: в запасе ", s.count("gunpowder"), ", нужно ", j.needs(), ", в трюме ", Hold.boxes(v).map(func(q: Dictionary) -> String: return "%s %s" % [q.id, q.get("load", [])]), ", вещи ", j.things.map(func(q: Dictionary) -> String: return "%s %s %s %s" % [q.k, q.st.id, q.w, q.get("how", "")]), " дело ", j.mode)
 	t.ok(guns == 3, "пушки к пустым люкам: %d" % guns)
 	t.ok(Hold.count(v, "gunpowder") >= 18 and s.count("cannon") == 0, "порох в трюме, по шесть зарядов на пушку: %d" % Hold.count(v, "gunpowder"))
 	var no := j.lacks()

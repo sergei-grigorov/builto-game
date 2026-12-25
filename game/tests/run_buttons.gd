@@ -232,8 +232,7 @@ static func screen(pad: Pad, s: Vector2, cut: float) -> void:
 func _long() -> void:
 	var pad: Pad = G.hud.pad
 	var names := ["Подрезать вровень", "Выбить камень", "Разбить на части", "Забраться внутрь", "Залезть на брёвна", "Прорубить дверь", "Подровнять торец", "Привязать канат", "Разобрать в постройку", "Съесть прямо с огня",
-		"Нарвать лапника", "Пришнуровать", "Перерубить", "Проём для двери: %s", "Выходов на балкон: %d", "Послушать разговоры", "Закрыть всю окнами", "Навесить дверь: досок %d из 2", "Балкон снаружи галереи", "Провести канаты к рулю",
-		"Положение: само", "Поднять якорь", "Натянуть сюда", "Поднять кливер"]
+		"Нарвать лапника", "Пришнуровать", "Перерубить", "Проём для двери: %s", "Выходов на балкон: %d", "Послушать разговоры", "Закрыть всю окнами", "Навесить дверь: досок %d из 2", "Балкон снаружи галереи", "Провести канаты к рулю"]
 	P.acts.set_process(false)
 	var was := Lang.code
 	for code: String in ["ru", "de", "en", "fr", "pl", "uk", "es", "pt", "it", "nl", "cs", "tr", "id"]:
@@ -243,8 +242,6 @@ func _long() -> void:
 			for i in 14:
 				var n: String = Lang.t(names[(turn + i) % names.size()])
 				P.acts.list.append(Acts.act(n % 3 if n.contains("%d") else n % Lang.t("нет") if n.contains("%s") else n, "stone", "take", 0.3, func() -> void: pass))
-				if names[(turn + i) % names.size()] == "Положение: само":
-					P.acts.list[-1].knob = true  # у настройки под кружком видно и её состояние
 			Rank.order(P.acts)
 			P.acts.label = " ".join(names.slice(0, 7).map(func(n: String) -> String: return Lang.t(n).get_slice(":", 0)))
 			_fits("язык " + code, "")

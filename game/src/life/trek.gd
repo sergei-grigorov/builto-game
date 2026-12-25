@@ -336,8 +336,7 @@ class Walker extends Brain:
 		var camp: Dictionary = host._camps.get(trek.id, {})
 		if trek.camp and not camp.is_empty():
 			var h := G.sky.hour()
-			var watch := int(trek.n) > 1 and i == floori(fposmod(h - 21.5, 24.0) / 2.7) % int(trek.n)  # один у огня караулит
-			if (h > 21.5 or h < 5.4) and not watch:
+			if h > 21.5 or h < 5.4:
 				var bed: Vector3 = camp.hut + Vector3(0, 0, (i - 1) * 0.6)
 				var v := Brain.to(q, bed)
 				if v.length() > 0.8:

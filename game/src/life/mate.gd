@@ -111,7 +111,6 @@ func options(a: Acts, q: Person) -> bool:
 			else:
 				G.say(Lang.t("Не хватает монет: нужно %d") % 15, "bad")))
 	a.list.append(Acts.act(Lang.t("Поручить"), "@talk", "", 0.0, func() -> void: G.hud.open("squad", q)))
-	s.halt.options(a)
 	s.breaker.options(a)
 	s.court.options(a, m)
 	if m.has("held"):
@@ -123,11 +122,6 @@ func options(a: Acts, q: Person) -> bool:
 
 
 func hurt(q: Person, who: Node3D) -> void:
-	if who is Creature and q.hp <= 0.0:
-		s.mates.erase(m)
-		if s.host == null:
-			G.say(Lang.t("%s погиб в бою со зверем") % m.name if not q.woman else Lang.t("%s погибла от зверя") % m.name, "bad")
-		return
 	if s.host:
 		if who == G.player:
 			s.host.hurt(q, m)
@@ -257,8 +251,6 @@ func _drive(q: Person, dt: float) -> Array:
 		if not word.is_empty():
 			return word
 	var job := str(m.job)
-	if m.has("halt") and s.halt.on():
-		return s.halt.drive(self, q, dt)
 	if not q._steps.is_empty() and q._steps[0].has("ride") or shore and not q._steps.is_empty() and job == "follow":
 		# В шлюпке между судном и берегом.
 		var f := q._follow(dt)
@@ -289,12 +281,7 @@ func _drive(q: Person, dt: float) -> Array:
 		q._on = false
 		q._left = 0.0
 	var h := G.sky.hour()
-	if (h > 22.0 or h < 5.4) and job != "guard" and not (job == "follow" and s.halt.marching()):
-		if not s.camp.is_empty() and job != "follow" and G.folk.defend.on_watch(s, m) and G.flat(q.global_position - (s.camp.at as Vector3)).length() < 45.0:
-			s._free(q)
-			if q.state in ["sleep", "sit"]:
-				q.lodging = null
-			return G.folk.defend.patrol(self, q, s.camp.at)
+	if (h > 22.0 or h < 5.4) and job != "guard":
 		return _night(q, dt)
 	_toss = 0.0
 	if _rest > 0.0:
