@@ -405,9 +405,14 @@ func dispose() -> void:
 		G.terrain._again.clear()
 		await get_tree().process_frame
 	G.terrain.set_process(false)  # иначе за оставшиеся кадры земля найдёт себе новую работу, и та доживёт до разобранного мира
-	G.finish_jobs()
-	await get_tree().process_frame
-	await get_tree().process_frame
+	# Готовая работа, вернувшись в кадр, может завести новую. Забираем всё до последней: каждая держит мир, а он должен
+	# уйти раньше, чем выгрузится ядро, иначе игра падает на выходе.
+	for i in 30:
+		G.finish_jobs()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if G._jobs.is_empty():
+			break
 	G.clear()
 	queue_free()
 
