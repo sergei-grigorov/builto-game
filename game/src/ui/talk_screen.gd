@@ -8,6 +8,7 @@ var _text: Label
 var _acts: VBoxContainer
 var _side: PanelContainer
 var _coins: Label
+var _dared := false  # предупредили, что деревне без этого человека будет худо
 
 
 func _ready() -> void:
@@ -70,7 +71,7 @@ func _hello() -> String:
 	if _v.get("bitter", "") == "riot" and r < 25:
 		return Lang.t("%s. Слыхали мы, как от тебя свои же взбунтовались. Не жди, что с тобой пойдут.") % t
 	if _v.get("bitter", "") == "left" and r < 25:
-		return Lang.t("Мы ждали тебя в лагере, а ты не пришёл. Говори, чего надо.") if who.index < (_v.get("folks", []) as Array).size() else Lang.t("Слышали мы, как ты своих бросил. Чего надо?")
+		return Lang.t("Мы ждали тебя в лагере, а ты не пришёл. Говори, чего надо.") if (_v.get("folks", []) as Array).any(func(f: Dictionary) -> bool: return f.name == who.pname) else Lang.t("Слышали мы, как ты своих бросил. Чего надо?")
 	if r < -20:
 		return Lang.t("Тебе тут не рады. Говори быстро и уходи.")
 	if _v.has("rumor") and G.sky.time - float(_v.rumor.t) < 6.0 and r < 30:
@@ -124,10 +125,17 @@ func _menu() -> void:
 	if not who.kid and not who.guest and int(_v.rep) >= -20 and not G.folk.elder.is_chief(who):
 		var k_ := Squad.chance(_v)
 		var hope := Lang.t("пойдут охотно") if k_ > 0.6 else Lang.t("могут согласиться") if k_ > 0.3 else Lang.t("вряд ли пойдут")
-		_acts.add_child(Kit.button(Lang.t("Позвать в отряд") + " (%s)" % hope, func() -> void:
+		var cost := Kin.toll(_v, who.index)
+		_acts.add_child(Kit.button(Lang.t("Позвать в отряд") + " (%s)" % (hope if cost.warn == "" or _dared else cost.warn), func() -> void:
 			var no := G.folk.squad.can_hire(who)
 			if no != "":
 				_text.text = no + "."
+				return
+			if cost.warn != "" and not _dared:
+				# Деревне будет худо: сперва говорят прямо, второе нажатие - согласие.
+				_dared = true
+				_text.text = "%s. %s" % [cost.warn, Lang.t("Доброе имя здесь пострадает. Всё равно зовёшь?")]
+				_menu()
 				return
 			if not G.player.bag.take("coin", Squad.FEE):
 				_text.text = Lang.t("Дома меня ждёт работа. Дай %d монет семье - и я с тобой.") % Squad.FEE

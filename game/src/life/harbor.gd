@@ -569,7 +569,7 @@ func _crew_on(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
 		b.helm = i == 0
 		b.trip = t
 		b.at = Mate.on_deck(s, Vector3([0.0, 0.5, -0.5, 0.3][i] * s._wide * 0.4, 0, [0.34, -0.12, 0.08, -0.28][i] * s._len)) if s._len > 6.5 else Dinghy.post(s, i)[0]
-		men.append(Brain.spawn(v, 10 + i, "fisher" if i else "trader", s.global_position, b))
+		men.append(Brain.spawn(v, 410 + i, "fisher" if i else "trader", s.global_position, b))
 	_men[t.id] = men
 
 
@@ -954,8 +954,8 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		if float(t.look) > 0.0:
 			return false
 		t.look = 2.0
-		if d > 70.0 or not _adrift() or Exodus.shore_near(p, 40.0) != Vector3.INF:
-			return false
+		if d > 70.0 or not _adrift() or Exodus.shore_near(p, 40.0) != Vector3.INF or Enlist.own_near():
+			return false  # свои рядом: сами и поднимут
 		if int(v.rep) < DREGS:
 			t.look = 400.0
 			G.say(Lang.t("С судна тебя узнали и прошли мимо: слава о тебе хуже некуда"), "bad")
@@ -991,11 +991,11 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		if not t.told:
 			t.told = true
 			t.hail = maxf(float(t.hail), 60.0)  # до трапа ещё надо доплыть
-			G.say(Lang.t("Эй, на воде! Поднимайся, подбросим. А хочешь - оставайся в команде"))
+			G.say(Lang.t("Эй, на воде! Поднимайся, довезём до берега"))
 	return true
 
 
-## Кнопки, пока судно ждёт ответа.
+## Кнопки, пока судно ждёт ответа. Из воды берут только пассажиром, а в команду просятся уже на борту: см. Enlist.
 func hail(a: Acts) -> void:
 	G.folk.report.hail(a)
 	G.folk.elder.voyage.hail(a)
@@ -1003,8 +1003,7 @@ func hail(a: Acts) -> void:
 	for t: Dictionary in trips:
 		if not t.get("told", false) or float(t.get("hail", 0.0)) <= 0.0 or not is_instance_valid(t.ship):
 			continue
-		a.list.append(Acts.act(Lang.t("На борт, до ближайшей деревни"), "@talk", "", 0.0, func() -> void: _aboard(t, false)))
-		a.list.append(Acts.act(Lang.t("Наняться в команду"), "@talk", "", 0.0, func() -> void: _aboard(t, true)))
+		a.list.append(Acts.act(Lang.t("На борт, пассажиром до берега"), "@up", "", 0.0, func() -> void: _aboard(t, false)))
 		a.list.append(Acts.act(Lang.t("Не надо, плывите"), "@down", "", 0.0, func() -> void:
 			t.hail = 0.0
 			t.told = false
@@ -1023,13 +1022,8 @@ func _aboard(t: Dictionary, work: bool) -> void:
 	t.told = false
 	t.look = 400.0
 	t["hired" if work else "lift"] = true
-	if p.deck != s or p.climbing:
-		if p.vehicle:
-			p.leave_vehicle()
-		p.velocity = Vector3.ZERO
-		p.deck = null
-		p.global_position = s.global_transform * Mate.on_deck(s, Vector3(0, 0, 0.5)) + Vector3(0, 0.25, 0)
-		p.reset_physics_interpolation()
+	Enlist.part()
+	Enlist.hoist(s)
 	# Кормят всех, но того, о ком говорят дурное, - по остаточному.
 	var n := (3 if work else 2) if int(v.rep) >= -5 else 1
 	p.bag.gain({"id": "bread", "n": n})
@@ -1037,7 +1031,10 @@ func _aboard(t: Dictionary, work: bool) -> void:
 	if int(v.rep) < -5:
 		G.say(Lang.t("Про тебя нехорошее говорят, но в море не бросим. Идём в деревню %s") % to.get("name", ""))
 	else:
-		G.say(Lang.t("Держи хлеб и грейся. Идём в деревню %s, сойти можешь когда угодно") % to.get("name", ""), "ok")
+		G.say(Lang.t("Держи хлеб и грейся. Ты у нас пассажир до деревни %s, сойти можешь когда угодно") % to.get("name", ""), "ok")
+	var own := Enlist.fate()
+	if own != "":
+		G.say(own)
 
 
 ## Везём попутчика: проходя мимо чужой деревни, скажут, что здесь можно сойти.
@@ -1161,7 +1158,7 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 	if not left.is_empty():
 		return
 	var v: Dictionary = G.folk.villages[t.from]
-	v.pop = maxi(1, int(v.pop) - int(t.blood))
+	Kin.lose(v, int(t.blood), 1)
 	t.prize = true
 	s.folk = ""
 	Breaker.mark(s, "prize")
@@ -1191,7 +1188,7 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 func _tell(t: Dictionary) -> void:
 	if int(t.get("blood", 0)) > 0 or t.get("foe", false):
 		var v: Dictionary = G.folk.villages[t.from]
-		v.pop = maxi(1, int(v.pop) - int(t.get("blood", 0)))
+		Kin.lose(v, int(t.get("blood", 0)), 1)
 		G.folk.gossip.bad(v, "kill" if int(t.get("blood", 0)) > 0 else "hit", 40 if int(t.get("blood", 0)) > 0 else 15)
 		t.foe = false
 		t.blood = 0
@@ -1219,16 +1216,13 @@ class Hand extends Brain:
 					G.say(no, "bad")))
 			return true
 		if not trip.get("hired", false):
-			a.list.append(Acts.act(Lang.t("Наняться в команду"), "@talk", "", 0.0, func() -> void:
+			a.list.append(Acts.act(Lang.t("Наняться в команду..."), "@talk", "", 0.0, func() -> void:
 				if int(q.village.rep) < Harbor.DREGS:
 					G.say(Lang.t("%s: про тебя нехорошее говорят, не возьмём") % q.pname, "bad")
 					return
-				trip.hired = true
-				G.say((Lang.t("%s: по рукам. Иди с нами до места, там заплатим") if int(q.village.rep) >= -5 else Lang.t("%s: слышали мы про тебя. Ладно, иди с нами, но заплатим меньше")) % q.pname, "ok")))
-			if not G.folk.culprit.stain().is_empty():
-				a.list.append(Acts.act(Lang.t("Наняться и признаться, что ушёл от прежних"), "@talk", "", 0.0, func() -> void:
-					if int(q.village.rep) >= Harbor.DREGS and G.folk.culprit.low.confess(Culprit.key(trip), q):
-						trip.hired = true))
+				Enlist.ask_ship(trip, q.pname, _hire.bind(q), func() -> void:
+					if is_instance_valid(q) and G.folk.culprit.low.confess(Culprit.key(trip), q):
+						_hire(q))))
 		else:
 			Ration.offer(a, G.folk.culprit.crew(), q.pname)
 		if trip.get("hired", false) or trip.get("lift", false):
@@ -1263,6 +1257,15 @@ class Hand extends Brain:
 				q.brain = null
 				G.folk.squad.hire(q)))
 		return true
+
+	func _hire(who: Variant) -> void:
+		if not is_instance_valid(ship) or ship.lost or not is_instance_valid(who):
+			return
+		var q := who as Person
+		trip.hired = true
+		trip.lift = false
+		Enlist.part()
+		G.say((Lang.t("%s: по рукам. Иди с нами до места, там заплатим") if int(q.village.rep) >= -5 else Lang.t("%s: слышали мы про тебя. Ладно, иди с нами, но заплатим меньше")) % q.pname, "ok")
 
 	func hurt(q: Person, who: Node3D) -> void:
 		if who != G.player:

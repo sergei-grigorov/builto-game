@@ -112,6 +112,7 @@ func _draw() -> void:
 		var p := _to(G.flat(G.player.home))
 		Kit.shape(self, p, 1.0, [[-10, 0], [0, -11], [10, 0], [7, 0], [7, 10], [-7, 10], [-7, 0]], Kit.AC)
 		_tag(f, p + Vector2(0, 28), Lang.t("дом"))
+	var k := G.folk.culprit.crew()
 	for v: Node in G.game.vehicles.get_children():
 		if v is Vehicle and (v as Vehicle).parts.size() > 0:
 			var p := _to(G.flat((v as Vehicle).global_position))
@@ -119,6 +120,20 @@ func _draw() -> void:
 			Kit.shape(self, p, 0.9, [[0, 0], [0, -13], [8, -2]], Kit.IV)
 			if (v as Vehicle).sunk:
 				_tag(f, p + Vector2(0, 24), Lang.t("затонуло"))
+			elif G.folk.fleet.of(v) != null and not G.folk.fleet.of(v).mates.is_empty():
+				_tag(f, p + Vector2(0, 24), "«%s»" % G.folk.fleet.title(G.folk.fleet.of(v)))
+			elif k.has("trip") and k.trip.ship == v:
+				_tag(f, p + Vector2(0, 40), Lang.t("ты матрос") if k.trip.get("hired", false) else Lang.t("ты пассажир"))
+	var own := G.folk.squad
+	if not own.mates.is_empty() and own.mates.all(func(m: Dictionary) -> bool: return m.job != "follow"):
+		var p := _to(G.flat(own.camp.at if not own.camp.is_empty() else G.vec(own.mates[0].at)))
+		draw_line(p + Vector2(0, 9), p - Vector2(0, 14), Color("4a2f1c"), 2.5, true)
+		Kit.shape(self, p, 0.9, [[0, -15], [13, -11], [0, -6]], Kit.AC)
+		_tag(f, p + Vector2(0, 26), Lang.t("твой отряд: %d") % own.mates.size())
+	if k.has("band"):
+		var p := _to(G.flat((k.band as Gang.Band).at))
+		draw_circle(p, 6, Color("8a3f2c"), true, -1.0, true)
+		_tag(f, p + Vector2(0, 26), Lang.t("твоя артель"))
 	for q in G.game.sacks:
 		if is_instance_valid(q):
 			var p := _to(G.flat(q.global_position))

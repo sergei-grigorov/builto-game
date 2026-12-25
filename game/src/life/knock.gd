@@ -19,14 +19,9 @@ static var _busy: Dictionary = {}  # дверь -> [кто у неё, когда
 static func gates(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	var out := []
 	var e := signf(b.z - a.z)
-	for p in v.parts:
-		if p.data.get("form", "") != "bulk":
-			continue
+	for p in walls(v):
 		var o := p.xf.origin
-		if (a.z - o.z) * (b.z - o.z) >= 0.0:
-			continue
-		var y := lerpf(a.y, b.y, (o.z - a.z) / (b.z - a.z))  # к корме настил поднимается
-		if absf(o.y - y - 0.9) > p.size.y * 0.5:
+		if (a.z - o.z) * (b.z - o.z) >= 0.0 or absf(o.y - a.y - 0.9) > p.size.y * 0.5:
 			continue
 		var doors := Shaped.doors_of(p.data)
 		if doors.is_empty():
@@ -36,17 +31,29 @@ static func gates(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 			if absf((p.xf * Vector3(0, 0, doors[i])).x - b.x) < absf((p.xf * Vector3(0, 0, doors[best])).x - b.x):
 				best = i
 		var c := p.xf * Vector3(0, 0, float(doors[best]))
-		c.y = y
+		c.y = a.y
 		out.append({"x": float(p.data.x), "y0": float(p.data.y0), "i": best, "from": c - Vector3(0, 0, 0.60 * e), "to": c + Vector3(0, 0, 0.60 * e), "e": e})
 	out.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return (p.from as Vector3).z * e < (q.from as Vector3).z * e)
 	return out
 
 
 static func leaf(v: Vehicle, g: Dictionary) -> Build.Piece:
-	for p in v.parts:
-		if p.data.get("form", "") == "bulk" and is_equal_approx(float(p.data.x), g.x) and is_equal_approx(float(p.data.y0), g.y0):
+	for p in walls(v):
+		if is_equal_approx(float(p.data.x), g.x) and is_equal_approx(float(p.data.y0), g.y0):
 			return p
 	return null
+
+
+static var _walls: Array = []  # [судно, его rev, переборки]: дорогу к игроку ищут часто, а переборок десяток на полторы тысячи деталей
+
+
+static func walls(v: Vehicle) -> Array[Build.Piece]:
+	var id := v.get_instance_id()
+	if _walls.is_empty() or _walls[0] != id or _walls[1] != v.rev:
+		var out: Array[Build.Piece] = []
+		out.assign(v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "bulk"))
+		_walls = [id, v.rev, out]
+	return _walls[2]
 
 
 static func shut(v: Vehicle, g: Dictionary) -> bool:
@@ -129,7 +136,7 @@ static func way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	var out := []
 	var p := a
 	for q: Vector3 in Repair.route(v, a, b):
-		if absf(p.y - q.y) < maxf(0.35, 0.3 * Vector2(p.x - q.x, p.z - q.z).length()):
+		if absf(p.y - q.y) < 0.35:
 			for g: Dictionary in gates(v, p, q):
 				out.append({"at": g.from})
 				out.append({"at": g.to, "gate": g})
@@ -388,18 +395,18 @@ class Visit:
 			mind.visit = {}
 
 	func _leave(dt: float) -> bool:
-		var there := Knock.come(mind, q, dt, home.at, Knock.STORM)
+		if Knock.come(mind, q, dt, home.at, Knock.STORM):
+			drop()
+			return false
 		for g: Dictionary in _shuts.duplicate():
 			# Отошёл за порог - прикрыл дверь.
-			if there or ((mind.post.at as Vector3).z - (g.from as Vector3).z) * float(g.e) < 0.05:
+			if ((mind.post.at as Vector3).z - (g.from as Vector3).z) * float(g.e) < 0.05:
 				_shuts.erase(g)
 				var p := Knock.leaf(v, g)
 				if p and Shaped.ajar(p.data, g.i) and not Knock.broke(p.data, g.i):
 					Knock.swing(p, v, g.i, false)
 					G.snd.at("door_close", v.global_transform * (g.from as Vector3))
-		if there:
-			drop()
-		return not there
+		return true
 
 	## Бросить сразу: бой, взяли под стражу.
 	func drop() -> void:

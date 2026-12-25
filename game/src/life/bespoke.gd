@@ -217,6 +217,9 @@ func _step(v: Dictionary, shop: Dictionary, o: Dictionary) -> void:
 			G.folk.elder.ties.wait.append({"deal": {"what": "order", "sell": {o.what: 1}, "buy": {}, "from": w.id, "to": v.id, "got": {}, "coins": 0, "left": {}, "order": int(o.id)}, "t": 0.0, "foot": not G.folk.elder.ties.means(w, v).has("ship")})
 			o.st = "way"
 			o.sent = G.sky.time
+		"roll":
+			if not _r(o).get("roll", false) or G.sky.time > float(o.held) + 0.06:
+				o.st = "ready"  # загрузились, пока его катили, или катить стало некому: уже на месте
 		"way":
 			if Market.have(v, o.what) > 0:
 				# Привезли на склад деревни: оттуда к мастерской катят люди.
@@ -268,6 +271,7 @@ func _roll_out(v: Dictionary, shop: Dictionary, o: Dictionary, from: Vector3) ->
 	if q == null:
 		put.call()
 		return
+	_r(o).roll = true
 	var near := from + (at - from).normalized() * 1.0
 	q.assign([{"go": from, "r": 1.4, "do": "lift", "t": 1.6, "face": from, "carry": "", "wait": 60.0, "fn": Callable(), "undo": put},
 		{"go": at + (near - at).normalized() * 1.25, "r": 0.7, "do": "drop", "t": 1.0, "face": at, "carry": "cannon" if o.what == "cannon" else Wares.look(o.what, 0), "wait": 120.0, "fn": put, "undo": put}])

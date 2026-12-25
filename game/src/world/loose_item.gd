@@ -13,6 +13,7 @@ var _mi: MeshInstance3D
 var _cut: Dictionary = {}
 var _was := Vector3.ZERO  # скорость до удара
 var _smudge: MeshInstance3D = null  # тень вплотную под лежащей вещью
+var _trunk := 0.0  # радиус бревна и другого длинного кругляка, 0 - вещь не из них
 
 
 func setup(s: Dictionary, size: Vector3) -> void:
@@ -93,6 +94,11 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	angular_damp = 1.2
 	contact_monitor = mass > 12.0
 	max_contacts_reported = 2 if mass > 12.0 else 0
+	if d.has("part") and d.part.get("round", false) and size.x > size.y * 4.0:
+		_trunk = size.y * 0.47
+		angular_damp = 0.5
+		contact_monitor = true
+		max_contacts_reported = 4
 	if mass > 12.0:
 		body_entered.connect(_bump)
 
@@ -220,12 +226,11 @@ func size() -> Vector3:
 	return _size
 
 
-## На буксире: верёвка в руке игрока. Идёт он, плывёт или правит лодкой - связка тянется следом.
+## На буксире: верёвка в руке игрока, тянет её Hawser. Бочонок катят, его ведёт Haul.
 var towed := false
 var rolled := false  # катят перед собой, а не тянут
 var last := Vector3.ZERO  # где был кадр назад
 var gone := 0.0  # сколько протащили с прошлого шороха
-var _line: MeshInstance3D
 
 
 func tow() -> void:
@@ -236,14 +241,11 @@ func tow() -> void:
 	wake()
 	last = global_position
 	add_collision_exception_with(G.player)
-	if rolled:
-		return
-	_line = MeshInstance3D.new()
-	_line.mesh = G.mesh("p_peeled1")
-	_line.material_override = G.mat("solid")
-	_line.top_level = true
-	Shade.cast(_line, false)
-	add_child(_line)
+	if not rolled:
+		# Привязывают там, куда смотрел, когда взялся.
+		var a := G.player.acts
+		var at: Vector3 = a.hit.get("position", Vector3.INF) if a.target == self else Vector3.INF
+		a.tug.take(self, at)
 
 
 func let_go() -> void:
@@ -252,49 +254,15 @@ func let_go() -> void:
 	if Haul.now == self:
 		Haul.now = null
 	remove_collision_exception_with(G.player)
-	if is_instance_valid(_line):
-		_line.queue_free()
-	_line = null
-
-
-## Верёвка от груза до руки.
-func line(a: Vector3, b: Vector3) -> void:
-	var l := a.distance_to(b)
-	if is_instance_valid(_line) and l > 0.2:
-		var x := (b - a) / l
-		var z := x.cross(Vector3.UP).normalized()
-		_line.global_transform = Transform3D(Basis(x * l, z.cross(x) * 0.035, z * 0.035), (a + b) * 0.5)
-
-
-func _drag(dt: float) -> void:
-	if st.id != "lograft":
-		if not Haul.step(self, dt) and towed:
-			let_go()
-		last = global_position
-		return
-	var p := G.player.global_position + Vector3(0, 0.9, 0)
-	var nose := global_transform * Vector3(_size.x * 0.5 * signf((p - global_position).dot(global_basis.x) + 0.001), 0.1, 0)
-	var to := p - nose
-	var l := to.length()
-	if l > 16.0:
-		G.say(Lang.t("Верёвка выскользнула: связка осталась позади"), "bad")
-		let_go()
-		return
-	line(nose, p)
-	if l < 2.6:
-		return
-	wake()
-	# По воде идёт легко, по земле - еле-еле: только вытащить на берег.
-	var d := (to * Vector3(1, 0, 1)).normalized()
-	var top := minf(9.0, 1.2 + (l - 2.6) * 2.2) if _wet else clampf(14.0 / float((st.logs as Array).size()) * 0.12, 0.35, 1.1)
-	linear_velocity = Vector3(lerpf(linear_velocity.x, d.x * top, dt * 3.0), linear_velocity.y, lerpf(linear_velocity.z, d.z * top, dt * 3.0))
-	var f := global_basis.x * Vector3(1, 0, 1) * signf(global_basis.x.dot(d) + 0.001)
-	angular_velocity.y = lerpf(angular_velocity.y, f.signed_angle_to(d, Vector3.UP) * 1.8, dt * 4.0)
+	if G.player.acts.tug.body == self:
+		G.player.acts.tug.drop()
 
 
 func _physics_process(dt: float) -> void:
-	if towed:
-		_drag(dt)
+	if towed and rolled:
+		if not Haul.step(self, dt) and towed:
+			let_go()
+		last = global_position
 	if freeze:
 		return
 	_was = linear_velocity
@@ -318,17 +286,127 @@ func _physics_process(dt: float) -> void:
 		_calm = 0.0
 		return
 	_wet = false
+	if _trunk > 0.0 and not towed:
+		_sod(dt)
+		_shins(dt)
 	var v := linear_velocity.length()
-	if mass > 9.0 and v > 4.5 and G.player.global_position.distance_to(global_position) < maxf(0.9, _size.x * 0.4):
+	if mass > 9.0 and v > 4.5 and _on_player():
 		G.player.crushed(sqrt(mass) * v * 0.33)
 		linear_velocity *= 0.3
-	if v < 0.08:
+	if v < 0.08 or _trunk > 0.0 and _still(dt):
 		_calm += dt
 		if _calm > 1.5:
 			freeze = true
 			_settle()
 	else:
 		_calm = 0.0
+
+
+# --- брёвна: лежат в траве, катятся только по крутому и упираются в ноги
+
+
+const SOD := 0.25  # трава, сучки и вмятина держат бревно на склоне до 14 градусов
+
+var _at := Vector3.ZERO  # где лежало полсекунды назад
+var _at_t := 0.0
+var _lay_t := 0.0
+var _legs: Array[Node3D] = []  # кто рядом с катящимся бревном
+var _legs_t := 0.0
+var _struck: Dictionary = {}  # кого уже ударило: номер -> когда
+
+
+## Падает ли прямо на игрока: длинное меряем по всей длине, а не от середины.
+func _on_player() -> bool:
+	var p := G.player.global_position
+	if _trunk <= 0.0:
+		return p.distance_to(global_position) < maxf(0.9, _size.x * 0.4)
+	var h := global_basis.x * _size.x * 0.5
+	var q := Geometry3D.get_closest_points_between_segments(global_position - h, global_position + h, p + Vector3(0, 0.2, 0), p + Vector3(0, 1.6, 0))
+	return q[0].distance_to(q[1]) < _trunk + 0.45
+
+
+## Трение качения. Пока склон положе, чем держит трава, бревно встаёт, на крутом - разгоняется.
+func _sod(dt: float) -> void:
+	if get_contact_count() == 0:
+		return
+	var x := global_basis.x.normalized()
+	if absf(x.y) > 0.75:
+		return
+	var base := Vector3.ZERO  # на палубе - вместе с судном
+	for b: Node in get_colliding_bodies():
+		if b is Vehicle:
+			base = (b as Vehicle).linear_velocity
+	var v := linear_velocity - base
+	var side := v - x * v.dot(x)
+	var cut := SOD * 9.8 * 0.667 * dt
+	linear_velocity -= side.limit_length(cut)
+	var w := angular_velocity.dot(x)
+	angular_velocity -= x * clampf(w, -cut / _trunk, cut / _trunk)
+
+
+## Дрожит, но никуда не едет: значит, легло.
+func _still(dt: float) -> bool:
+	_at_t += dt
+	if _at_t > 0.5:
+		_lay_t = _lay_t + _at_t if _at.distance_to(global_position) < 0.03 else 0.0
+		_at_t = 0.0
+		_at = global_position
+	return _lay_t > 0.9
+
+
+## Ноги на пути: лёгкое бревно встаёт, тяжёлое с разгона бьёт и толкает. Сквозь человека не катится, но и не запирает его: отойти можно всегда.
+func _shins(dt: float) -> void:
+	_legs_t -= dt
+	if linear_velocity.length_squared() < 0.02:
+		return
+	if _legs_t < 0.0:
+		_legs_t = 0.15
+		var r := _size.x * 0.5 + 1.6
+		_legs = G.fauna.near(global_position, r)
+		if G.player.global_position.distance_to(global_position) < r and G.player.vehicle == null and G.player.mount == null:
+			_legs.append(G.player)
+	if _legs.is_empty():
+		return
+	var x := global_basis.x.normalized()
+	var a := global_position - x * _size.x * 0.5
+	var b := global_position + x * _size.x * 0.5
+	for q: Node3D in _legs:
+		if not is_instance_valid(q):
+			continue
+		var p := q.global_position
+		var two := Geometry3D.get_closest_points_between_segments(a, b, p + Vector3(0, 0.05, 0), p + Vector3(0, 1.5, 0))
+		var n := (two[1] - two[0]) * Vector3(1, 0, 1)
+		var gap := n.length()
+		var room := _trunk + (float((q as Creature).d.rad) if q is Creature else 0.30)
+		if gap > room or gap < room * 0.45 or absf(two[1].y - two[0].y) > _trunk + 0.1:
+			continue  # далеко, выше или ниже - или человек уже перешагивает
+		n /= gap
+		var arm := two[0] - global_position
+		var spin := angular_velocity - x * angular_velocity.dot(x)
+		var speed := (linear_velocity + spin.cross(arm)).dot(n)
+		var his := (q as CharacterBody3D).velocity.dot(n)
+		_whack(q, n, speed - his)
+		var into := speed - maxf(0.0, his) + clampf((room - gap) * 5.0, 0.0, 0.5)
+		if into <= 0.0:
+			continue
+		# Толчок туда, где коснулось: длинное бревно поворачивается вокруг ног.
+		var k := arm.cross(n).length()
+		apply_impulse(-n * into * mass / (1.0 + k * k * 12.0 / (_size.x * _size.x)), arm)
+		angular_velocity -= x * angular_velocity.dot(x) * 0.4
+
+
+## Удар бревном по ногам: тем больнее, чем быстрее и тяжелее.
+func _whack(q: Node3D, n: Vector3, v: float) -> void:
+	var now := Time.get_ticks_msec()
+	if v < 1.4 or mass < 6.0 or now < int(_struck.get(q.get_instance_id(), 0)):
+		return
+	_struck[q.get_instance_id()] = now + 1200
+	var dmg := clampf(sqrt(mass) * (v - 1.2) * 0.75, 1.0, 30.0)
+	G.snd.at("thud", global_position, -4.0)
+	if q == G.player:
+		G.player.felled(dmg, n * minf(v, 4.0), Lang.t("сбило бревном"))
+	elif q is Creature or float((q as Person).hp) > dmg + 3.0:  # ушибёт, но насмерть не задавит
+		q.call("hurt", dmg, global_position, null)
 
 
 ## Вещь не должна уходить под землю: если середина оказалась в породе, поднимаем на поверхность.
@@ -400,6 +478,7 @@ func wake() -> void:
 	freeze = false
 	sleeping = false
 	_calm = 0.0
+	_lay_t = 0.0
 
 
 ## Разрубить или распилить длинную вещь в точке: выходит две короче.

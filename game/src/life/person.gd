@@ -30,6 +30,7 @@ var _odd := false  # какой ногой ступил последний ра�
 var _wave := 0.0
 var _meet := 0.0
 var kid := false
+var _full := 1.0  # рост взрослым
 var _steps: Array = []  # что делает по поручению артели: см. Crew
 var _on := false  # дошёл и работает
 var _left := 0.0
@@ -67,18 +68,17 @@ static func mane(s: int, v: Dictionary, young := false) -> Color:
 
 ## Имя жителя номер i, когда самого человека ещё нет.
 static func name_of(v: Dictionary, i: int) -> String:
-	var s := hash([v.id, i])
-	var names: Array = Folk.NAMES_F if s % 2 == 0 else Folk.NAMES_M
-	return names[(s / 7) % names.size()]
+	return Kin.name_of(v, i)
 
 
 func setup(v: Dictionary, i: int) -> void:
 	village = v
 	index = i
-	seed_v = hash([v.id, i])
+	seed_v = Kin.seed_of(v, i)
 	woman = seed_v % 2 == 0 and wear == ""
-	var names: Array = Folk.NAMES_F if woman else Folk.NAMES_M
-	pname = names[(seed_v / 7) % names.size()]
+	pname = Kin.name_of(v, i)
+	if seed_v % 2 == 0 and not woman:
+		pname = Kin.full(Kin._by_seed(seed_v + 1, i))  # стражу и матросов по номеру женщины играет мужчина
 	collision_layer = G.LAYER_BODY
 	collision_mask = G.SOLID
 	platform_floor_layers = 0
@@ -103,8 +103,9 @@ func setup(v: Dictionary, i: int) -> void:
 	mi.set_instance_shader_parameter("shirt", Color(UNIFORM[body][0]) if UNIFORM.has(body) else top(seed_v, body, pal))
 	mi.set_instance_shader_parameter("pants", Color(UNIFORM[body][1]) if UNIFORM.has(body) else legwear(seed_v, woman))
 	mi.set_instance_shader_parameter("skin", Folk.STYLE[v.style].skin * lerpf(0.92, 1.0, float(seed_v % 100) / 100.0))
-	mi.set_instance_shader_parameter("hair", mane(seed_v, v))
-	scale = Vector3.ONE * lerpf(0.94, 1.04, float((seed_v / 19) % 100) / 100.0)
+	mi.set_instance_shader_parameter("hair", Color(HAIR[-1]) if Kin.grey(v, i) else mane(seed_v, v))
+	_full = lerpf(0.94, 1.04, float((seed_v / 19) % 100) / 100.0)
+	scale = Vector3.ONE * _full
 	var at := BoneAttachment3D.new()
 	_sk.add_child(at)
 	at.bone_name = "handR"
@@ -177,11 +178,16 @@ func _bowl(on: bool) -> void:
 func make_kid(k: float) -> void:
 	kid = true
 	role = "child"
-	scale *= lerpf(0.50, 0.85, k)
+	grow(k)
 	_sk.become("girl" if woman else "boy")
-	_sk.mi.set_instance_shader_parameter("hair", mane(seed_v, village, true))
+	_sk.mi.set_instance_shader_parameter("hair", mane(seed_v, village))
 	if woman:
 		_sk.mi.set_instance_shader_parameter("shirt", top(seed_v, "woman0", []))
+
+
+## Ребёнок растёт: k - сколько успел, 0..1.
+func grow(k: float) -> void:
+	scale = Vector3.ONE * _full * lerpf(0.46, 0.86, k)
 
 
 func flee(from: Vector3) -> void:
@@ -352,7 +358,7 @@ func _physics_process(dt: float) -> void:
 		if not _lying:
 			_lie_down()
 		var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
-		_sk.near(d < 11.0)
+		_sk.near(d, 11.0)
 		if d < 40.0 and not Creature.unseen(self):
 			_pose("chest", Vector3(sin(tm * 1.3) * 0.02, 0, 0), 0.2)
 		return
@@ -946,51 +952,40 @@ func _baffled() -> void:
 	_hand = -_hand
 
 
-const PIT := 0.75  # стенку выше этой сам не перепрыгнет
+const PIT := 0.75  # выше этой стенки сам не запрыгнет
 
 
-## Свалился в яму: находит, где край ниже и сверху ничто не мешает, и вылезает там, а не топчется у стенки. true - полез.
+## Свалился в яму или выкопал её под собой: находит самый низкий край и вылезает по нему, а не топчется у стенки. true - полез.
 func _climb_out() -> bool:
 	var p := global_position
 	if _afloat or absf(G.world.top(p.x, p.z) - p.y) > 0.9:
 		return false  # в воде, на полу или под сводом
-	var shut := 0
-	var best := PackedVector3Array()
+	var best := Vector3.INF
 	var bs := INF
-	for i in 24:
-		var a := i * TAU / 24.0
+	for i in 12:
+		var a := i * TAU / 12.0
 		var d := Vector3(cos(a), 0, sin(a))
-		var way := PackedVector3Array()
-		var y := p.y
-		var out := false
-		var steep := 0.0
-		for k in 13:
-			var q := p + d * (0.4 * (k + 1))
-			q.y = G.world.top(q.x, q.z) + 0.04
-			if out and q.y - y < 0.2:
-				way.append(q)  # ещё шаг от края
-				break
-			steep = maxf(steep, q.y - y)
-			y = q.y
-			way.append(q)
-			out = q.y - p.y > PIT
-		if not out:
+		var high := 0.0
+		var rim := Vector3.INF
+		for r: float in [0.6, 1.0, 1.5, 2.0, 2.6, 3.3]:
+			var q := p + d * r
+			q.y = G.world.top(q.x, q.z)
+			if q.y - p.y > high + 0.12:
+				high = q.y - p.y
+				rim = q + d * 0.35
+		if high < PIT:
+			return false  # в эту сторону и так выйдет
+		if high > 5.0 or high >= bs:
 			continue
-		shut += 1
-		var cost := steep * 2.0 + way.size() * 0.12 + absf(way[-1].y - p.y) * 0.3
-		if cost >= bs or way[-1].y - p.y > 4.0:
-			continue
-		var from := p + Vector3(0, 0.9, 0)
-		var free := true
-		for q in way:
-			free = free and G.ray(from, q + Vector3(0, 0.9, 0), G.SOLID & ~G.LAYER_TERRAIN, [get_rid()]).is_empty()
-			from = q + Vector3(0, 0.9, 0)
-		if free:
-			bs = cost
-			best = way
-	if shut < 20 or best.is_empty():
-		return false  # не яма: с другой стороны и так выйдет
-	_way = best
+		rim.y = G.world.top(rim.x, rim.z) + 0.05
+		var c := Vector3(p.x, maxf(rim.y, p.y) + 0.9, p.z)
+		if G.ray(c, rim + Vector3(0, 0.9, 0), G.SOLID, [get_rid()]).is_empty() and G.ray(p + Vector3(0, 0.9, 0), c, G.SOLID, [get_rid()]).is_empty():
+			bs = high
+			best = rim
+	if best == Vector3.INF:
+		return false
+	var out := (best - p) * Vector3(1, 0, 1)
+	_way = PackedVector3Array([best - out.normalized() * minf(0.7, out.length() * 0.5) - Vector3(0, minf(0.5, bs * 0.4), 0), best])
 	_gate = {}
 	_exit = true
 	_pause = 0.0
@@ -1853,8 +1848,9 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		G.say(Lang.t("Жители это запомнят"), "bad")
 	if hp <= 0.0:
 		dead = true
-		if not guest:
-			village.pop = maxi(1, int(village.pop) - 1)
+		if who == G.player and Kin.has(village, index):
+			(village.get_or_add("taken", []) as Array).append([snappedf(G.sky.time, 0.01), woman, index])
+		Kin.die(village, index)
 		if who == G.player and not brain is Harbor.Hand:  # на судне свои счёты: там узнают, только если останутся свидетели
 			village.rep = int(village.rep) - 30
 			G.folk.gossip.bad(village, "kill", 40, true)
@@ -1894,7 +1890,7 @@ func _pail(on: bool) -> void:
 
 
 func _animate(dt: float, sp: float, dist: float) -> void:
-	_sk.near(dist < 11.0)
+	_sk.near(dist, 11.0)
 	if dist > 60.0 or Creature.unseen(self):
 		return
 	var w := _want_tool() if _swim < 0.3 else ""

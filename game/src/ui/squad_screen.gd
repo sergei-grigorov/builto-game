@@ -17,6 +17,7 @@ var _box: VBoxContainer
 var _men: VBoxContainer
 var _note: Label
 var _tabs: HBoxContainer
+var _mine: VBoxContainer  # кем игрок сейчас у чужих: см. Enlist
 
 
 func _ready() -> void:
@@ -43,6 +44,9 @@ func _ready() -> void:
 	_tabs = HBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 8)
 	v.add_child(_tabs)
+	_mine = VBoxContainer.new()
+	_mine.add_theme_constant_override("separation", 4)
+	v.add_child(_mine)
 	_note = Kit.wrap("", 16, Color(Kit.IV, 0.85))
 	v.add_child(_note)
 	var h := HBoxContainer.new()
@@ -91,7 +95,34 @@ func _place_name(s: Squad) -> String:
 		return "«%s»" % G.folk.fleet.title(s) + (Lang.t(", на берегу") if s.ashore else "")
 	if s.sea:
 		return Lang.t("Без судна")
-	return Lang.t("На земле")
+	return Lang.up(Enlist.whereabouts(s)) if not s.mates.is_empty() else Lang.t("На земле")
+
+
+## Кто игрок у чужих людей и как от них уйти. Свой отряд при этом остаётся ниже, отдельным списком.
+func _abroad() -> bool:
+	Kit.clear(_mine)
+	var st := Enlist.status()
+	_mine.visible = not st.is_empty()
+	if st.is_empty():
+		return false
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	_mine.add_child(h)
+	var l := Kit.wrap(st.line, 18, Kit.AC)
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	l.size_flags_vertical = SIZE_SHRINK_CENTER
+	h.add_child(l)
+	for q: Array in st.acts:
+		var b := Kit.button(q[0], func() -> void:
+			(q[1] as Callable).call()
+			if G.hud.screen == self:
+				_show())
+		b.custom_minimum_size = Vector2(120, 42)
+		b.add_theme_font_size_override("font_size", 15)
+		h.add_child(b)
+	if st.hint != "":
+		_mine.add_child(Kit.wrap(st.hint, 15, Color(Kit.IV, 0.75)))
+	return true
 
 
 func _is_picked(m: Dictionary) -> bool:
@@ -127,6 +158,7 @@ func _show() -> void:
 	Kit.clear(_men)
 	Kit.clear(_box)
 	var F := G.folk.fleet
+	var abroad := _abroad()
 	var places := _places()
 	var total := 0
 	for s in places:
@@ -147,7 +179,7 @@ func _show() -> void:
 		return
 	if total == 0:
 		_note.text = ""
-		_box.add_child(Kit.wrap(Lang.t("Здесь пока никого. Помоги деревне и поговори с её жителями: в разговоре можно позвать в отряд. Чем лучше о тебе думают, тем охотнее идут."), 17))
+		_box.add_child(Kit.wrap((Lang.t("Своих людей у тебя нет.") + " " if abroad else "") + Lang.t("Здесь пока никого. Помоги деревне и поговори с её жителями: в разговоре можно позвать в отряд. Чем лучше о тебе думают, тем охотнее идут."), 17))
 		return
 	_pick = _pick.filter(func(m: Dictionary) -> bool: return F.holder(m) != null)
 	if _pick.is_empty():
@@ -236,7 +268,7 @@ func _people(places: Array[Squad], total: int) -> void:
 	for t in range(1, TEAMS + 1):
 		chip.call(Lang.t("Гр. %d") % t, all.filter(func(m: Dictionary) -> bool: return int(m.get("team", 0)) == t))
 	for s in places:
-		if places.size() > 1:
+		if places.size() > 1 or _mine.visible:
 			_men.add_child(_man("%s: %d" % [_place_name(s), s.mates.size()], s.mates.all(_is_picked), _choose.bind(s.mates.duplicate()), true))
 		for m: Dictionary in s.mates:
 			_men.add_child(_man("%s: %s" % [m.name, _state(m, s)], _is_picked(m), _touch.bind(m, s)))
@@ -255,6 +287,8 @@ func _state(m: Dictionary, s: Squad) -> String:
 		what = Lang.t("старший") + ", " + what
 	if m.has("held"):
 		return Court.word(m)
+	if m.get("back", false):
+		what = Lang.t("ждёт тебя")
 	if int(m.get("team", 0)) > 0:
 		what = Lang.t("гр. %d") % int(m.team) + ", " + what
 	if Exodus.is_sore(m):
@@ -628,6 +662,10 @@ func _refit(ship: Vehicle) -> void:
 ## Пушечные люки: открыть и выкатить пушки или закатить и задраить. Всё судно разом или одна палуба.
 func _hatches(ship: Vehicle) -> void:
 	var B := ship.battery
+	var covers := Hatch.lids(ship, true).size()
+	var both := covers + Hatch.lids(ship, false).size()
+	if both > 0:
+		_rows(Lang.t("Люки в палубах: открыто %d из %d") % [covers, both], [[Lang.t("Откинуть крышки"), _covers.bind(false), covers == both], [Lang.t("Закрыть крышки"), _covers.bind(true), covers == 0]], 2)
 	if B.slots.is_empty():
 		return
 	var up := Battery.open_ports(ship).size()
@@ -638,6 +676,14 @@ func _hatches(ship: Vehicle) -> void:
 	for i in rows.size():
 		var name: String = Lang.t("Нижняя палуба") if i == 0 else Lang.t("Верхняя палуба") if i == rows.size() - 1 else Lang.t("Средняя палуба") if rows.size() == 3 else Lang.t("%d-я палуба снизу") % (i + 1)
 		_rows("", [[Lang.t("%s: открыть") % name, _lids.bind("open", rows[i])], [Lang.t("%s: задраить") % name, _lids.bind("shut", rows[i])]], 2)
+
+
+func _covers(shut: bool) -> void:
+	if _s.ashore:
+		_say(Lang.t("Сначала все на борт"), "bad")
+		return
+	var n := _s.vessel.battery.cover(shut)
+	_say(Lang.t("Люки в палубах и так закрыты") if n == 0 and shut else Lang.t("Люки в палубах и так открыты") if n == 0 else Lang.t("Закрыть люки в палубах: %d") % n if shut else Lang.t("Открыть люки в палубах: %d") % n)
 
 
 func _lids(what: String, row: int) -> void:
@@ -904,6 +950,7 @@ func _land_orders(ship: Vehicle) -> void:
 			return
 		var bad := _s.strike_camp() if had else _s.make_camp(_s.spot(5.0))
 		_say(bad if bad != "" else Lang.t("Снимаем лагерь, идём за тобой") if had else Lang.t("Ставим лагерь: костёр, шалаши, лежанки"), "bad" if bad != "" else "ok")], [Lang.t("Каждый своим делом"), _order.bind("own")], [Lang.t("Охранять"), _order.bind("guard")]])
+	_rows(Lang.t("Охота"), _snare_row())
 	_rows(Lang.t("Мастерить"), [[Lang.t("Сделать любую вещь..."), func() -> void: G.hud.open("order", {"s": _s, "who": _pick.duplicate()}), not _s.deals.is_empty()]])
 	_rows(Lang.t("Готовить и складывать здесь"), [[Lang.t("Материалы..."), func() -> void:
 		_page = "make"
@@ -937,6 +984,15 @@ func _land_orders(ship: Vehicle) -> void:
 			list.append([Lang.t("Судно на стапель"), _cmd.bind("dock")])
 		_rows(Lang.t("Судно на якоре"), list)
 		_refit(ship)
+
+
+func _snare_row() -> Array:
+	var out := [[Lang.t("Ставить силки"), _order.bind("snare"), _s.mates.any(func(m: Dictionary) -> bool: return m.job == "snare")]]
+	if not G.snares.of(Trapper.tag(_s)).is_empty():
+		out.append([Lang.t("Собрать силки"), func() -> void:
+			Trapper.gather(_s)
+			_say(Lang.t("Силки соберут и сложат в запас"))])
+	return out
 
 
 ## Материалы впрок: сколько штук и на каком месте складывать.
@@ -1094,6 +1150,9 @@ func _rows(name: String, list: Array, per := 3) -> void:
 func _order(job: String) -> void:
 	if _s.court.mutiny.balk(job) != "":
 		_say(_s.court.mutiny.balk(job), "bad")
+		return
+	if job == "follow" and Enlist.at_sea():
+		_say(Lang.t("Ты на чужом судне. Люди ждут на берегу"), "bad")
 		return
 	_s.afloat = false if job != "follow" else _s.afloat
 	if _s.afloat:

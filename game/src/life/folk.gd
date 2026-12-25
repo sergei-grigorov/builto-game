@@ -3,9 +3,8 @@ extends Node3D
 ## Деревни: где стоят, что строят, что умеют и чем торгуют. Растут сами, а у игрока учатся быстрее.
 
 const CELL := 380.0
-const GROWN := 3.0  # за сколько дней ребёнок вырастает
-static var NAMES_M: Array[String] = Lang.list(["Мирон", "Остап", "Лука", "Тихон", "Савва", "Богдан", "Аким", "Ждан", "Рустам", "Амар", "Тао", "Кито", "Юрий", "Гаврила", "Ларс", "Омар"])
-static var NAMES_F: Array[String] = Lang.list(["Агата", "Злата", "Марфа", "Устинья", "Лада", "Дарина", "Аиша", "Лейла", "Мэй", "Найя", "Ульяна", "Веста", "Ингрид", "Зоя", "Амина", "Тамара"])
+static var NAMES_M: Array[String] = Lang.list(["Мирон", "Остап", "Лука", "Тихон", "Савва", "Богдан", "Аким", "Ждан", "Рустам", "Амар", "Тао", "Кито", "Юрий", "Гаврила", "Ларс", "Омар", "Егор", "Фома", "Гордей", "Захар", "Прохор", "Елисей", "Назар", "Матвей", "Глеб", "Демьян", "Игнат", "Макар", "Семён", "Фёдор", "Арсен", "Данила"])
+static var NAMES_F: Array[String] = Lang.list(["Агата", "Злата", "Марфа", "Устинья", "Лада", "Дарина", "Аиша", "Лейла", "Мэй", "Найя", "Ульяна", "Веста", "Ингрид", "Зоя", "Амина", "Тамара", "Варвара", "Дарья", "Анфиса", "Василиса", "Прасковья", "Ксения", "Софья", "Вера", "Любава", "Настасья", "Пелагея", "Алёна", "Рада", "Мила", "Фаина", "Ольга"])
 static var PLACES: Array[String] = Lang.list(["Берёзовка", "Каменка", "Заречье", "Высокий Яр", "Липки", "Ольховка", "Тихая Заводь", "Семь Сосен", "Глинище", "Ветреная", "Медвежий Угол", "Соляной Брод", "Песчанка", "Рассвет", "Дальняя", "Подгорье", "Синий Мыс", "Кедровка", "Луговая", "Старая Пристань"])
 const STYLE: Dictionary = {
 	"wood": {"wall": "log", "roof": "thatch", "cloth": [Color("c94f3a"), Color("efe4cf"), Color("6b7f4a"), Color("4f8f8a"), Color("d9a441")], "skin": Color(1.0, 0.97, 0.94), "crop": ["wheat", "cabbage", "carrot"], "sell": ["plank", "log", "honey", "hide", "bread", "rope"], "buy": ["ingot_iron", "salt", "glass"], "pet": "sheep"},
@@ -41,6 +40,7 @@ var harbor := Harbor.new()
 var deeds := Deed.new()
 var trespass := Trespass.new()
 var culprit := Culprit.new()
+var enlist := Enlist.new()
 var jail := Jail.new()
 var trial := Trial.new()  # суд у старосты
 var debts := Debt.new()  # штрафы и отработка, см. Debt
@@ -278,6 +278,7 @@ func settle(p: Vector3, men: Array, kind: String) -> Dictionary:
 	p.y = G.world.top(p.x, p.z)
 	var v := {"id": "n%d" % (randi() & 0xffffff), "p": p, "style": from.get("style", "wood"), "name": names[born.size() % names.size()], "pop": men.size(), "done": [], "plots": [], "knows": (from.get("knows", {}) as Dictionary).duplicate(), "rep": 5, "born": true, "ready": true, "work": 1.3, "last": G.sky.time, "queue": [], "fire": p, "seen": G.flat(p).distance_to(G.flat(G.player.global_position)) < 60.0, "stock": {}, "coins": 10 * men.size(), "quest": {}, "stock_day": -1, "a0": G.rng.randf() * TAU, "folks": [], "new": true}
 	v.pop = 0
+	v.kin = []
 	villages[v.id] = v
 	born.append(v.id)
 	Exodus.join(v, men, kind)
@@ -328,6 +329,7 @@ func _process(dt: float) -> void:
 	tavern.tick(dt)
 	gang.tick(dt)
 	culprit.tick(dt)
+	enlist.tick(dt)
 	quarter.tick(dt)
 	G.trails.tick(dt)
 	fate.tick(dt)
@@ -776,36 +778,11 @@ static func crowd(v: Dictionary) -> int:
 	return 26 + 2 * (v.get("lots", []) as Array).size()
 
 
-## Семьи: есть место в домах - рождаются дети, вырастают и берутся за дело.
+## Прошло dt суток: припасы и люди, см. Larder и Kin.
 func _kin(v: Dictionary, dt: float) -> void:
 	Larder.live(v, dt, _live.has(v.id))
 	elder.steward.pass_time(v, dt)
-	var kids: Array = v.get_or_add("kids", [])
-	for i in range(kids.size() - 1, -1, -1):
-		if Ages.now() - float(kids[i]) > GROWN:
-			kids.remove_at(i)
-			v.pop = int(v.pop) + 1
-			_forget(v)
-			if _live.has(v.id):
-				G.say(Lang.t("%s: ещё один ребёнок вырос") % v.name)
-	if int(v.pop) + kids.size() < mini(homes(v) * 3, crowd(v)) and int(v.pop) > 1 and not Larder.hungry(v):
-		# Чем больше пустых домов, тем охотнее заводят детей, а в совсем просторную деревню перебираются и чужие семьи.
-		var free := mini(homes(v) * 3, crowd(v)) - int(v.pop) - kids.size()
-		v.cradle = float(v.get("cradle", 0.0)) + dt * (0.6 + 0.12 * int(v.pop)) * (1.0 + 0.35 * free)
-		if free >= 4:
-			v.moved = float(v.get("moved", 0.0)) + dt * 0.5
-			if float(v.moved) > 1.0:
-				v.moved = 0.0
-				v.pop = int(v.pop) + 2
-				if _live.has(v.id):
-					G.say(Lang.t("%s: в пустой дом въехала семья") % v.name, "ok")
-					_people(v)
-		if float(v.cradle) > 0.9:
-			v.cradle = 0.0
-			kids.append(Ages.now())
-			if _live.has(v.id):
-				G.say(Lang.t("%s: родился ребёнок") % v.name, "ok")
-				_people(v)
+	Kin.live(v, dt)
 
 
 ## Состав изменился: детей пересоздаём, взрослые на месте.
@@ -835,10 +812,6 @@ func built(v: Dictionary) -> void:
 		_housed(v)
 	deeds.enlist(v)
 	elder.built(v, v.done[-1])
-	if UNITS.has(v.done[-1]):
-		v.pop = maxi(int(v.pop), mini(homes(v) * 3, int(v.pop) + int(UNITS[v.done[-1]])))
-		if _live.has(v.id):
-			_people(v)
 	if _live.has(v.id):
 		G.snd.at("nail", v.fire, -6.0)
 
@@ -1780,35 +1753,41 @@ func _loot(v: Dictionary) -> Array:
 
 ## most - сколько людей поставить за раз. Возвращает true, если пришли ещё не все.
 func _people(v: Dictionary, most := 99) -> bool:
+	Kin.duties(v)
 	var have := 0
 	var small := 0
+	var here := {}  # чьи люди уже на виду, в том числе ушедшие по делу
 	for q in people:
-		if is_instance_valid(q) and q.village == v and not q.guest:
-			if q.kid:
-				small += 1
-			else:
-				have += 1
+		if is_instance_valid(q) and is_same(q.village, v) and not q.is_queued_for_deletion():
+			here[q.index] = q
+			if not q.guest:
+				small += int(q.kid)
+				have += int(not q.kid)
 	var homes_at := elder.vacant(v, dwellings(v))
-	var folks: Array = v.get("folks", [])
 	if homes_at.is_empty() and (v.get("lost", {}) as Dictionary).has(CAMP):
 		homes_at.append(G.vec(v.lost[CAMP].at))
-	var roles: Array[String] = ["trader", "farmer", "builder", "hunter", "farmer", "smith", "fisher", "weaver", "builder"]
 	var cap: int = [5, 8, 14][clampi(G.opt.get("quality", 1), 0, 2)]
-	for i in range(have, mini(int(v.pop) - (lumber.away(v) if v.has("cut") else 0), cap)):
+	var away: Array = lumber.away(v) if v.has("cut") else []
+	var list := Kin.of(v).duplicate()
+	var boss := Elder.chief(v)
+	for k in list.size():
+		if int(list[k].i) == boss and k > cap - 1:
+			list.push_front(list.pop_at(k))  # старший на виду всегда
+			break
+	for k in list.size():
+		var i := int(list[k].i)
+		if here.has(i) or i in away:
+			continue
+		if have >= cap:
+			break
 		if most <= 0:
 			return true
 		most -= 1
+		have += 1
 		var q := Person.new()
-		if i < folks.size() and villages.has(folks[i].village):
-			# Знакомое лицо: тот же человек, что ходил с игроком.
-			q.setup(villages[folks[i].village], int(folks[i].index))
-			q.village = v
-			q.index = i
-			q.pname = folks[i].name
-		else:
-			q.setup(v, i)
-		q.role = roles[i % roles.size()] if v.done.size() > 7 or not v.has("folks") else ["builder", "hunter", "farmer", "builder", "fisher"][i % 5]
-		q.home = homes_at[i % homes_at.size()] if not homes_at.is_empty() else v.fire + Vector3(2, 0, 0)
+		q.setup(v, i)
+		q.role = str(list[k].r)
+		q.home = homes_at[k % homes_at.size()] if not homes_at.is_empty() else v.fire + Vector3(2, 0, 0)
 		q.home += Vector3(0, 0.4, 0)
 		q.job = _job(v, q.role, i)
 		add_child(q)
@@ -1818,15 +1797,26 @@ func _people(v: Dictionary, most := 99) -> bool:
 		q.global_position = w
 		q.reset_physics_interpolation()
 		people.append(q)
+		here[i] = q
 	var kids: Array = v.get("kids", [])
-	for i in range(small, mini(kids.size(), 4)):
+	for i in kids.size():
+		var r: Dictionary = kids[i]
+		if small >= 4:
+			break
+		if here.has(int(r.i)):
+			continue
 		if most <= 0:
 			return true
 		most -= 1
+		small += 1
 		var q := Person.new()
-		q.setup(v, 100 + int(float(kids[i]) * 10.0) % 1000)
-		q.make_kid(clampf((G.sky.time - float(kids[i])) / GROWN, 0.0, 1.0))
+		q.setup(v, int(r.i))
+		q.make_kid(Kin.stage(r))
 		q.home = (homes_at[i % homes_at.size()] if not homes_at.is_empty() else v.fire) + Vector3(0, 0.4, 0)
+		for o: Dictionary in Kin.of(v):
+			if int(o.f) == int(r.f) and here.has(int(o.i)):
+				q.home = (here[int(o.i)] as Person).home  # при родителях
+				break
 		q.job = v.fire
 		add_child(q)
 		var w: Vector3 = v.fire + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 3.0
@@ -2009,7 +1999,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_debts": debts.save(), "_gang": gang.save(), "_culprit": culprit.save(), "_gossip": gossip.save(), "_grudge": grudge.save(), "_lading": lading.save(), "_refit": refit.save(), "_shops": shops.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_freight": freight.save(), "_parcel": parcel.save(), "_elder": elder.save(), "_report": report.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
+	var out := {"_kin": 1, "_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_debts": debts.save(), "_gang": gang.save(), "_culprit": culprit.save(), "_gossip": gossip.save(), "_grudge": grudge.save(), "_lading": lading.save(), "_refit": refit.save(), "_shops": shops.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_freight": freight.save(), "_parcel": parcel.save(), "_elder": elder.save(), "_report": report.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -2032,6 +2022,8 @@ func save() -> Dictionary:
 
 
 func restore(d: Dictionary) -> void:
+	Kin.upgrade(d)
+	d.erase("_kin")
 	era = d.get("_era", {})
 	d.erase("_era")
 	war.restore(d.get("_war", {}))
@@ -2080,6 +2072,8 @@ func restore(d: Dictionary) -> void:
 	d.erase("_war")
 	d.erase("_trek")
 	for k: String in d:
+		if k.begins_with("_"):
+			continue  # это записи общих дел, а не деревни
 		var v: Dictionary = d[k]
 		v.p = G.vec(v.p)
 		v.fire = G.vec(v.fire)

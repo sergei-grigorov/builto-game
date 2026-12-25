@@ -14,7 +14,7 @@ static var TRADES: Dictionary = Lang.deep({"cook": "повар", "guard": "ох�
 const USE: Dictionary = {"sail": [["rope", "sailcloth", "fiber"], 1.5], "carp": [["plank", "log"], 1.0], "guard": [["arrow", "stick"], 1.0], "gun": [["stone", "gunpowder"], 2.0], "wood": [["stone", "flint"], 1.5], "mine": [["stick", "log"], 1.5], "build": [["plank", "log"], 1.5], "hunt": [["rope", "fiber"], 1.5]}
 # Моряк на берегу занят тем же, чем похожее сухопутное ремесло.
 const LIKE: Dictionary = {"cook": "cook", "carp": "build", "sail": "hunt", "guard": "guard", "gun": "mine", "look": "hunt", "helm": "hunt", "": "hunt"}
-static var JOBS: Dictionary = Lang.deep({"follow": "идёт за тобой", "stay": "ждёт на месте", "log": "рубит лес", "plant": "сажает лес", "stone": "добывает камень", "food": "собирает еду", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы", "own": "занят своим ремеслом", "make": "готовит материал", "slip": "строит стапель", "boats": "готовит шлюпки", "raft": "вяжет плот", "load": "грузит судно", "freight": "носит купленный и проданный груз", "trade": "торгует для отряда", "strike": "снимает лагерь", "scrape": "чистит днище", "mine": "копает шахту", "craft": "мастерит", "ship": "строит судно", "timber": "готовит лес под судно", "furnish": "обставляет дом", "scaffold": "ставит леса", "unscaf": "разбирает леса", "mend": "заделывает пробоины", "strip": "разбирает судно"})
+static var JOBS: Dictionary = Lang.deep({"follow": "идёт за тобой", "stay": "ждёт на месте", "log": "рубит лес", "plant": "сажает лес", "stone": "добывает камень", "food": "собирает еду", "snare": "ставит силки", "unsnare": "собирает силки", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы", "own": "занят своим ремеслом", "make": "готовит материал", "slip": "строит стапель", "boats": "готовит шлюпки", "raft": "вяжет плот", "load": "грузит судно", "freight": "носит купленный и проданный груз", "trade": "торгует для отряда", "strike": "снимает лагерь", "scrape": "чистит днище", "mine": "копает шахту", "craft": "мастерит", "ship": "строит судно", "timber": "готовит лес под судно", "furnish": "обставляет дом", "scaffold": "ставит леса", "unscaf": "разбирает леса", "mend": "заделывает пробоины", "strip": "разбирает судно"})
 const EAT: Array[String] = ["bread", "stew", "meat_cooked", "poultry_cooked", "fish_cooked", "meat_smoked", "fish_smoked", "berries", "carrot", "apple", "potato", "corn", "banana", "mushroom", "coconut"]
 # Что умеют готовить впрок: [из чего, сколько выходит]. Пусто - добывают.
 const CRAFT: Dictionary = {"log": [], "stone": [], "fiber": [], "food": [], "beam": [{"log": 1}, 1], "plank": [{"log": 1}, 6], "stick": [{"log": 1}, 12], "wedge": [{"stick": 1}, 6], "firewood": [{"log": 1}, 6], "rope": [{"fiber": 4}, 1], "cloth": [{"fiber": 6}, 1], "sailcloth": [{"cloth": 2, "rope": 1}, 2], "bale": [{"cloth": 2, "rope": 1}, 1], "arrow": [{"stick": 1, "stone": 1}, 8]}
@@ -173,11 +173,7 @@ func meal() -> float:
 func can_hire(q: Person) -> String:
 	if q.kid or q.guest:
 		return Lang.t("нет")
-	var who := "%s:%d" % [q.village.get("id", ""), q.index]
-	for f: Dictionary in q.village.get("folks", []):
-		if f.name == q.pname:
-			who = "%s:%d" % [f.village, int(f.index)]
-	if G.folk.exodus.foes.has(who):
+	if G.folk.exodus.foes.has(Kin.key(q.village, q.index)):
 		return Lang.t("Из-за тебя я в остроге сидел. Уходи")
 	if G.folk.elder.is_chief(q):
 		return Lang.t("Я здесь старший, мне людей не бросить")
@@ -185,6 +181,8 @@ func can_hire(q: Person) -> String:
 		return Lang.t("%s: %d человек, больше не прокормить") % [word(), mates.size()]
 	if int(q.village.rep) < 10:
 		return Lang.t("Своих с тобой не отпустим: помним, как ты с людьми обошёлся") if q.village.has("bitter") else Lang.t("Сначала помоги деревне: нам нужно доверие")
+	if Kin.is_old(q.village, q.index):
+		return Lang.t("Стар я для походов. Зови молодых")
 	var no := G.folk.grudge.refusal(q)
 	if no != "":
 		return no
@@ -200,7 +198,7 @@ func can_hire(q: Person) -> String:
 ## Насколько охотно здесь идут с игроком, 0..1. Главное - доброе имя: у чужих соглашается один из шести, в родной деревне почти
 ## каждый. Помогают угощение на столе и размер деревни, мешает слава человека, который бросает своих или служит и нашим, и вашим.
 static func chance(v: Dictionary) -> float:
-	return clampf((-0.25 if v.get("bitter", "") == "riot" else 0.0) + 0.04 + 0.010 * float(v.pop) + 0.0075 * float(v.rep) + 0.14 * float(v.get("kind", 0.0)) - minf(0.25, 0.04 * G.folk.exodus.count), 0.02, 0.96) * G.folk.grudge.lure(v)
+	return clampf((-0.25 if v.get("bitter", "") == "riot" else 0.0) + 0.04 + 0.010 * float(v.pop) + 0.0075 * float(v.rep) + 0.14 * float(v.get("kind", 0.0)) - minf(0.25, 0.04 * G.folk.exodus.count) - (0.12 if v.has("told") and G.folk.gossip.sins(v).any(func(a: Dictionary) -> bool: return a.what == "drain") else 0.0), 0.02, 0.96) * G.folk.grudge.lure(v)
 
 
 ## Согласится ли: решает на сутки, но услуга деревне может передумать и сегодня.
@@ -209,17 +207,22 @@ static func willing(q: Person) -> bool:
 
 
 static func is_woman(m: Dictionary) -> bool:
-	return hash([m.village, int(m.index)]) % 2 == 0
+	return Kin.woman(G.folk.villages.get(m.village, {"id": m.village}), int(m.index))
 
 
-func hire(q: Person) -> void:
+## Человек идёт с игроком. out - запись того, кто из своей деревни уже ушёл: сиделец, беглец.
+func hire(q: Person, out := {}) -> void:
 	q._drop_steps()
 	q._get_up()
-	q.village.pop = int(q.village.pop) - 1
 	q.guest = true
 	var m := {"village": q.village.id, "index": q.index, "name": q.pname, "trade": _trade_of(q), "role": "", "job": "follow", "work": q.role, "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(q.global_position), "since": G.sky.time, "near": G.sky.time}
+	if out.is_empty():
+		Kin.hired(q.village, m, q)
+	elif out.has("who"):
+		m.who = out.who
 	known[q.village.id] = true
-	mates.append(m)
+	mates.append(Kin.sole(m))
+	q.pname = m.name
 	var b := Mate.new()
 	b.m = m
 	b.s = self
@@ -320,7 +323,7 @@ func pace(v: Vehicle) -> float:
 func dismiss(q: Person) -> void:
 	var b := q.brain as Mate
 	mates.erase(b.m)
-	q.village.pop = int(q.village.pop) + 1
+	q.index = Kin.back(q.village, b.m)
 	q.collision_layer = G.LAYER_BODY
 	b.ship = null
 	b.shore = true
@@ -351,6 +354,7 @@ func order(m: Dictionary, job: String, all := false, at := Vector3.INF) -> void:
 			trade.turn_back()
 			continue
 		o.job = job
+		o.erase("back")
 		o.post = G.arr(G.player.global_position)
 		o.erase("deal") if job != "craft" else null
 		var q := person(o)
@@ -409,6 +413,12 @@ func _free(q: Person) -> void:
 	if b and b.stow:
 		b.stow.drop(q)
 		b.stow = null
+	if b and b.trip:
+		# Нёс по дорожке: ноша в запасе, а дорогу он дойдёт.
+		for a: Dictionary in b.trip.acts:
+			if a.has("undo"):
+				(a.undo as Callable).call()
+		b.trip.acts = b.trip.acts.filter(func(a: Dictionary) -> bool: return not a.has("undo"))
 	q._on = false
 	q._load.visible = false
 	q.bearing = false
@@ -756,6 +766,10 @@ func work(q: Person, job: String) -> Array:
 			return _stones(q)
 		"food", "fiber":
 			return _pick(q, job)
+		"snare":
+			return Trapper.work(self, q)
+		"unsnare":
+			return Trapper.pack(self, q)
 		"plank":
 			var near := _fetch(q, "plank")
 			if not near.is_empty():
@@ -907,7 +921,35 @@ func _near(q: Person, test: Callable, far := 55.0) -> Dictionary:
 	return best
 
 
-var _seek: Dictionary = {}
+var _seek: Dictionary = {}  # что ищут -> поиск кольцами, см. Flora.scout
+var _dry: Dictionary = {}  # что кончилось вокруг -> когда напомнить снова
+const FAR: Array[float] = [170.0, 260.0, 360.0]
+
+
+## Ближний лес или трава кончились: ищут кольцами вокруг, раз от разу шире, несколько десятков клеток за раз.
+func _afar(q: Person, what: String, test := Callable()) -> Dictionary:
+	var k: Dictionary = _seek.get(what, {})
+	var now := Time.get_ticks_msec()
+	var old: Dictionary = k.get("best", {})
+	if k.is_empty() or k.has("done") and (not old.is_empty() and (_taken.has(old.id) or G.flora.gone.has(old.id)) or old.is_empty() and now > int(k.t) + 8000):
+		var wide := mini(int(k.get("wide", -1)) + 1, FAR.size() - 1) if old.is_empty() else int(k.get("wide", 0))
+		k = {"c": q.global_position, "i": 0, "best": {}, "t": now, "wide": wide}
+		_seek[what] = k
+	if not k.has("done"):
+		G.flora.scout(k, _taken, 60, FAR[int(k.wide)], test)
+	if not k.has("done"):
+		return {}
+	var it: Dictionary = k.best
+	if it.is_empty():
+		if int(k.wide) == FAR.size() - 1 and now > int(_dry.get(what, 0)):
+			_dry[what] = now + 240000
+			G.say((Lang.t("%s: лес вокруг кончился, брёвна взять негде. Привези или посади новый") if what == "log" else Lang.t("%s: травы на волокно вокруг больше нет. Привези")) % word(), "bad")
+	elif Crossing.beyond(depot, it.p) != null:
+		k.erase("done")  # этот берег или тот, уже ясно: в другой раз ищут заново
+		_seek.erase(what)
+	return it
+
+
 
 
 ## Лежащее рядом подбирают раньше, чем валят лес или бьют камень.
@@ -1001,16 +1043,9 @@ func _logs(q: Person) -> Array:
 	var tree := func(d: Dictionary, _i: Dictionary) -> bool: return d.t == "tree" and float(d.len) > 0.0 and d.log != ""
 	var it := _near(q, tree)
 	if it.is_empty():
-		if _seek.is_empty() or _seek.has("done") and (_seek.best as Dictionary).is_empty() and Time.get_ticks_msec() > int(_seek.t) + 40000:
-			_seek = {"c": q.global_position, "i": 0, "best": {}, "t": Time.get_ticks_msec()}
-		G.flora.scout(_seek, _taken, 60)
-		if not _seek.has("done"):
-			return []
-		it = _seek.best
+		it = _afar(q, "log")
 		if it.is_empty():
 			return []
-		if Crossing.beyond(depot, it.p) != null:
-			_seek = {}
 	var go := _across(q, "log", it, tree)
 	if not (go[1] as Array).is_empty():
 		return go[1]
@@ -1073,10 +1108,12 @@ func _pick(q: Person, what: String) -> Array:
 		if d.t != "pick" or not d.has("give"):
 			return false
 		for id: String in d.give:
-			if what == "fiber" and id == "fiber" or what == "food" and id in EAT:
+			if what in ["fiber", "stick"] and id == what or what == "food" and id in EAT:
 				return true
 		return false
 	var it := _near(q, grows, 80.0)
+	if it.is_empty() and what == "fiber":
+		it = _afar(q, what, grows)
 	if it.is_empty():
 		return []
 	var go := _across(q, what, it, grows, 80.0)
@@ -1440,6 +1477,7 @@ func strike_camp() -> String:
 		var q := person(m)
 		if q and not _aboard(q):
 			_free(q)
+	Trapper.gather(self)
 	return ""
 
 
@@ -2652,7 +2690,7 @@ func save() -> Dictionary:
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])
-	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "vigil": vigil.save(), "rafts": over.rafts.duplicate(true), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
+	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "rafts": over.rafts.duplicate(true), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:

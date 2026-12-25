@@ -167,7 +167,9 @@ func _bar(k: float, col: Color) -> void:
 func _state() -> void:
 	var kids := (v.get("kids", []) as Array).size()
 	_side.add_child(Kit.label(v.name, 24, Kit.IV, true))
+	var both := Kin.sexes(v)
 	_line(Lang.t("Взрослых %d, детей %d") % [int(v.pop), kids])
+	_line(Lang.t("Мужчин %d, женщин %d") % [both.x, both.y], 15, Kit.BAD if both.x == 0 or both.y == 0 else Color(Kit.IV, 0.75))
 	_line(Lang.t("Мест для семей: %d") % G.folk.homes(v))
 	var d := Larder.days(v)
 	_line(Lang.t("Еды на %s %s") % [G.fmt(snappedf(d, 0.1)), Lang.t("суток")])

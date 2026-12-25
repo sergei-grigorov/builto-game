@@ -330,9 +330,9 @@ static func sack(v: Dictionary, part: float) -> void:
 ## Дом бросили недостроенным.
 static func halt(v: Dictionary) -> void:
 	var i := int(v.lot)
-	var was := int(v.pop)
+	var was := float(v.get("moved", 0.0))
 	G.folk.quarter.finished(v)
-	v.pop = was
+	v.moved = was
 	v.lots[i][4] = with(v.lots[i][4], SITE)
 
 

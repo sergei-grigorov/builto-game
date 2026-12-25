@@ -143,7 +143,7 @@ func _see(t: Node, Y: RefCounted, at: Vector3, off: Vector3, name: String) -> vo
 	for key: String in kin:
 		await cut.call("  у folk: %s (%d)" % [key, (kin[key] as Array).size()], kin[key])
 	var fl := G.flora
-	var near := []
+	var near: Array = fl.views()
 	for k: Vector2i in fl._near:
 		near.append_array(fl._near[k].nodes)
 	await cut.call("деревья рядом", near)

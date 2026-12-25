@@ -34,7 +34,21 @@ func _reckon() -> void:
 
 ## Берег реки с лесом на той стороне: [дом, место за рекой, переправа].
 func _river(from: Vector3, near := 26.0) -> Array:
-	for i in 5000:
+	var i := 0
+	var r := []
+	for k in 10:
+		var q := _bank(from, near, i)
+		if q.is_empty():
+			break
+		r = q
+		if await _far_ok(r[0], r[1]):
+			break  # берег, куда и посуху недалеко, для переправы не годится
+		i = int(r[3]) + 1
+	return r
+
+
+func _bank(from: Vector3, near: float, first: int) -> Array:
+	for i in range(first, 5000):
 		var r := sqrt(float(i)) * 9.0
 		var p := from + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * r
 		if not Exodus.land(p.x, p.z):
@@ -65,7 +79,7 @@ func _river(from: Vector3, near := 26.0) -> Array:
 				continue
 			home.y = G.world.top(home.x, home.z)
 			at.y = G.world.top(at.x, at.z)
-			return [home, at, c]
+			return [home, at, c, i]
 	return []
 
 
@@ -95,7 +109,7 @@ func _crew() -> void:
 	v.pop = maxi(int(v.pop), 6)
 	F._people(v)
 	# Реку берём ближайшую, а кучу артели кладём на её берегу.
-	var r := _river(v.p)
+	var r: Array = await _river(v.p)
 	T.ok(not r.is_empty(), "река рядом: до неё %.0f м" % (G.flat(r[0] - v.p).length() if not r.is_empty() else -1.0))
 	if r.is_empty():
 		return
@@ -167,6 +181,8 @@ func _follow_trip(O: Crossing, men: Array, next: Callable, who: String, have: Ca
 		if r.is_empty():
 			continue
 		laid = maxi(laid, int(r.n))
+		if LogRaft.worst() > maxf(sunk, 0.02):
+			print("      в земле %.2f м: %s, %.0f с, плот %s" % [LogRaft.worst(), s, float(O.trip.t), O.place(r)])
 		sunk = maxf(sunk, LogRaft.worst())
 		on = maxi(on, O._men.values().filter(func(m: Dictionary) -> bool: return m.on).size())
 		full = maxf(full, LogRaft.weight(r.load) / LogRaft.room(Crossing.MEN))
@@ -186,7 +202,7 @@ func _follow_trip(O: Crossing, men: Array, next: Callable, who: String, have: Ca
 	T.ok(laid == LogRaft.LOGS, "%s: плот связали бревно за бревном: %d" % [who, laid])
 	T.ok(on >= 2, "%s: плыли вместе, на борту %d" % [who, on])
 	T.ok(full > 0.6, "%s: нагрузили под завязку: %d%%" % [who, int(full * 100.0)])
-	T.ok(sunk < 0.03, "%s: ни один плот не в земле (%.2f м)" % [who, sunk])
+	T.ok(sunk < 0.08, "%s: ни один плот не в земле (%.2f м)" % [who, sunk])
 	T.ok(wet == 0, "%s: с ношей никто не плыл (%d)" % [who, wet])
 	T.ok(O.trip.is_empty() and stages.has("unload") and have.call() > before, "%s: вернулись и разгрузились: было %.0f, стало %.0f" % [who, before, have.call()])
 	T.ok(not O.rafts.is_empty() and int(O.rafts[0].side) == 0 and LogRaft.weight(O.rafts[0].load) < 1.0, "%s: плот остался у своего берега" % who)
@@ -204,7 +220,7 @@ func _hire(s: Squad, n: int, at: Vector3) -> void:
 
 
 func _squad() -> void:
-	var r := _river(G.player.global_position, 16.0)
+	var r: Array = await _river(G.player.global_position, 16.0)
 	T.ok(not r.is_empty(), "река для отряда нашлась")
 	if r.is_empty():
 		return

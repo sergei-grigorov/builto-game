@@ -637,12 +637,7 @@ func _helm() -> void:
 	var d: Dictionary = bytes_to_var(var_to_bytes(c.save()))
 	T.ok(d.loan == str(v.id), "запись помнит, чьё судно")
 	# Доклад о порте: ставим судно на фарватер носом к причалу соседа.
-	# Порт подальше: у самого дома судно сдают, а нам надо увидеть и отказ.
 	var w: Dictionary = E.ties.ports(v)[0]
-	for q: Dictionary in E.ties.ports(v):
-		if Vector2(v.shore[0], v.shore[1]).distance_to(G.flat(Harbor.dock(q, _ship._len))) > Voyage.HOME + 160.0 and not Harbor.fairway(Harbor.dock(q, _ship._len), _ship.global_position, 1.3).is_empty():
-			w = q
-			break
 	var dock := Harbor.dock(w, _ship._len)
 	var from := _ship.global_position
 	for q: Vector3 in Harbor.fairway(dock, _ship.global_position, 1.3):
@@ -680,8 +675,7 @@ func _helm() -> void:
 	Engine.time_scale = 1.0
 	var left := G.flat(_ship.global_position).distance_to(G.flat(dock))
 	T.ok(left < far * 0.7, "подошли: было %.0f м, стало %.0f, на якоре %s" % [far, left, _ship.moored])
-	var off := Vector2(v.shore[0], v.shore[1]).distance_to(G.flat(_ship.global_position))
-	T.ok(off <= Voyage.HOME or E.voyage.give_back() != "", "вдали от дома не вернёшь: до него %.0f м" % off)
+	T.ok(E.voyage.give_back() != "", "вдали от дома не вернёшь")
 	_ship.global_transform = at
 	_ship.linear_velocity = Vector3.ZERO
 	await T.sec(1.0)

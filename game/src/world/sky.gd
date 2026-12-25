@@ -11,6 +11,7 @@ var speed := 1.0
 var weather := "clear"
 var rain := 0.0
 var wind := 0.35
+var _wide := Vector2(20.0, 12.0)  # дальность травы и час
 var fog := 0.0
 var gloom := 0.0
 var ice := 0.0
@@ -280,6 +281,9 @@ func _process(dt: float) -> void:
 	_shade.follow(cam, sun_from)
 	_amb.w = Glow.push(cam, _room)
 	RenderingServer.global_shader_parameter_set("amb_light", _amb)
+	# Каждый кадр: по этому месту растения вдали растут и сменяют друг друга, пять раз в секунду вышло бы дёргано.
+	var at := G.player.global_position
+	RenderingServer.global_shader_parameter_set("wide", Vector4(at.x, _wide.x, at.z, _wide.y))
 	_drops.global_position = cam + Vector3(0, 8, 0)
 	_flakes.global_position = cam + Vector3(0, 6, 0)
 
@@ -340,7 +344,7 @@ func _apply() -> void:
 	var mid := Color("a9d2ea").lerp(Color("deb09a"), low * 0.85).lerp(Color("9fb0bd"), over * 0.85).lerp(Color("22305f"), night)
 	var zen := Color("4f9bd6").lerp(Color("a488bc"), low * 0.90).lerp(Color("7f92a2"), over * 0.85).lerp(Color("101a40"), night)
 	var fog_c := hor.lerp(mid, 0.50)
-	var begin := lerpf(46.0, 3.0, fog)
+	var begin := lerpf(24.0, 3.0, fog)  # дымка начинается там, где подробное сменяется простым: сперва едва заметная
 	var end := lerpf([330.0, 460.0, 620.0][clampi(G.opt.get("quality", 1), 0, 2)], 80.0, fog)
 	var thick := lerpf(0.90, 1.0, maxf(fog, over * 0.6))
 	if dive.amount > 0.0:
@@ -393,9 +397,7 @@ func _apply() -> void:
 	RenderingServer.global_shader_parameter_set("sun_dir", Vector4(dir.x, dir.y, dir.z, (1.0 - over) * (0.35 if moon else 1.0)))
 	RenderingServer.global_shader_parameter_set("sky_low", hor.lerp(mid, 0.4))
 	var gr: float = [0.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] * Options.grass_fit
-	if G.player:
-		var pp := G.player.global_position
-		RenderingServer.global_shader_parameter_set("wide", Vector4(pp.x, gr, pp.z, h))
+	_wide = Vector2(gr, h)
 
 
 ## Промотать время (сон): погода за это время сменяется сколько положено, и просыпаешься уже в новой.

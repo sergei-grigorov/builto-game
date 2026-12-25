@@ -222,11 +222,11 @@ func run(t: Node, seed_v: int) -> void:
 					break
 			t.ok(tr.told, "подошли и окликнули: %.0f м" % ship.global_position.distance_to(P.global_position))
 			P.acts._scan()
-			t.ok(P.acts.list.size() >= 3, "кнопки: %s" % ", ".join(P.acts.list.map(func(q: Dictionary) -> String: return q.n)))
+			t.ok(P.acts.list.size() >= 2 and t.has_act("Наняться") < 0 and t.has_act("На борт, пассажиром") >= 0, "из воды берут только пассажиром: %s" % ", ".join(P.acts.list.map(func(q: Dictionary) -> String: return q.n)))
 			v.rep = -20
 			var b0: int = P.bag.count("bread")
 			H._aboard(tr, true)
-			await t.sec(1.5)
+			await t.till(func() -> bool: return P.deck == ship and P.is_on_floor(), 16.0)
 			t.ok(P.deck == ship and P.bag.count("bread") == b0 + 1, "на палубе, хлеба мало из-за славы")
 			await Y._look(t, ship.global_position + Vector3(0, 1.0, 0), Vector3(8, 5, 8), "ha_hail")
 			P.global_position = ship.global_position + Vector3(0, 2, 0)

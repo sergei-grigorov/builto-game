@@ -62,6 +62,8 @@ class Pile extends SitePile:
 				s.add(what, -n)
 				bag.gain({"id": what, "n": n}, global_position)
 				G.folk.culprit.took(s, what, n), true))
+		if Ration.foreign(s):
+			Rank.low(a.list[-1])
 		a.list.append(Acts.act(Lang.t("Весь запас"), "chest", "", 0.0, func() -> void: G.hud.open("chest", Keep.Pool.new(s, "", global_position))))
 
 

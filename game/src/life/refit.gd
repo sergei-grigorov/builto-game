@@ -31,7 +31,10 @@ func of(v: Vehicle) -> Job:
 ## Обжитое на берегу: гамаков и столов на палубе пока не заводят.
 func bare(v: Vehicle) -> bool:
 	var j := of(v)
-	return j != null and (j.mode != "" or j.any(["shore", "land"], "bed"))
+	if j == null:
+		# Мир только открыли, дело ещё ищет своё судно: гамаков пока не вешать.
+		return v != null and jobs.any(func(o: Job) -> bool: return not o.wake.is_empty() and v.global_position.distance_to(o.wake.at) < 10.0)
+	return j.mode != "" or j.any(["shore", "land"], "bed")
 
 
 ## Приказ: out - разгрузить до корпуса, иначе снарядить. Повторный останавливает. Возвращает [вышло ли, ответ людей].
@@ -84,6 +87,7 @@ func tick(dt: float) -> void:
 	for j in jobs.duplicate():
 		j.step(dt)
 		if j.over:
+			j.refund()
 			j.close()
 			jobs.erase(j)
 
@@ -257,6 +261,9 @@ class Job extends RefCounted:
 		for t in things:
 			t.how = ""
 		_can.clear()
+		for c: Squad in [s, G.folk.fleet.of(v)]:
+			if c:
+				c.setup = {}  # гамак, что начали вешать, иначе окажется лишним
 		_gates()
 		_lay(add.filter(func(t: Dictionary) -> bool: return not t.has("cell")))
 		total = left()
@@ -593,6 +600,12 @@ class Job extends RefCounted:
 	func put(t: Dictionary) -> void:
 		t.w = "done"
 		n += 1
+		# Вернулись блок, гак или рея - теперь, может, поднимут и то, что не осилили.
+		for o in things:
+			if o.get("how", "") == "stay" and o.w == "shore":
+				o.how = ""
+				o.erase("no")
+				_can.clear()
 		if t.k == "stock":
 			var rest := Hold.stow(v, t.st.id, int(t.st.n))
 			if rest > 0:
@@ -896,6 +909,8 @@ class Job extends RefCounted:
 					g.node.queue_free()
 				if g.t.w == "hand":
 					_strand(g.t, g.at)
+				elif skiff and not g.go and g.t.w != "boat":
+					skiff.due = maxf(0.0, skiff.due - float(g.t.kg))
 				continue
 			if not g.go:
 				g.wait += dt
@@ -949,6 +964,25 @@ class Job extends RefCounted:
 			_undo(t)
 		else:
 			put(t)
+
+	## Носильщика отозвали или его не стало: ноша остаётся там, где он был, а за чем только шёл - снова ничьё.
+	func let_go(w: Porter) -> void:
+		for t in things:
+			if typeof(t.get("team")) != TYPE_OBJECT or t.team != w:
+				continue
+			t.erase("team")
+			if t.w == "hand" and is_instance_valid(v):
+				_strand(t, w.at)
+			elif skiff and t.w != "boat":
+				skiff.due = maxf(0.0, skiff.due - float(t.kg))
+
+	## Что взяли из запаса команды, но так и не понесли, возвращается в запас.
+	func refund() -> void:
+		for t in things:
+			if t.get("stock", false) and t.w == "shore" and s != null:
+				t.erase("stock")
+				t.w = "done"
+				s.add(t.st.id, int(t.st.get("n", 1)))
 
 	# --- дорога
 
@@ -1270,6 +1304,7 @@ class Job extends RefCounted:
 			return
 		for w in men.duplicate():
 			if w.gone or not is_instance_valid(w.q) or w.q.dead:
+				w.free_him()
 				men.erase(w)
 		var p := G.player.global_position
 		var away := minf(p.distance_to(v.global_position), INF if yard.is_empty() else p.distance_to(yard.at)) > Refit.NEAR or G.folk.seas.long
@@ -1344,6 +1379,7 @@ class Job extends RefCounted:
 			return
 		var done := mode
 		var late := stop and left() > 0
+		refund()
 		mode = ""
 		stop = false
 		if skiff:
@@ -1376,6 +1412,7 @@ class Job extends RefCounted:
 	## Уходят без вещей: что в руках - по местам, остальное ждёт на берегу.
 	func drop_all() -> void:
 		_fold()
+		refund()
 		mode = ""
 		stop = false
 		things.assign(things.filter(func(t: Dictionary) -> bool: return t.w in ["shore", "land"]))
@@ -1449,7 +1486,7 @@ class Job extends RefCounted:
 		if is_instance_valid(v):
 			_fold()
 		else:
-			for w in men:
+			for w in men.duplicate():
 				w.free_him()
 			men.clear()
 		if is_instance_valid(_tent):
@@ -1507,7 +1544,7 @@ class Job extends RefCounted:
 				q.at = t.at
 				q.lying = true
 			list.append(q)
-		return {"id": id, "at": v.global_position, "len": v._len, "mode": mode, "stop": stop, "yard": yard, "total": total, "n": n, "next": _next, "stones": stones, "things": list, "sea": s != null and s.sea}
+		return {"id": id, "at": v.global_position, "len": v._len, "mode": mode, "stop": stop, "yard": yard, "total": total, "n": n, "next": _next, "stones": stones, "things": list, "sea": s != null and s.sea, "nets": _lift.nets if _lift != null and not _lift.over else []}
 
 	## Мир загружен: найти своё судно и продолжить. Что было в руках, лежит там, куда несли.
 	func _revive(dt: float) -> void:
@@ -1530,6 +1567,7 @@ class Job extends RefCounted:
 			_next = int(wake.next)
 			stones = float(wake.get("stones", -1.0))
 			things.assign(wake.things)
+			Lading.close_nets(v, wake.get("nets", []))
 			wake = {}
 			_fresh = true
 			_reach()
@@ -1760,9 +1798,12 @@ class Porter extends Lading.Hand:
 			return
 		gone = true
 		j.men.erase(self)
+		j.let_go(self)
 		if not is_instance_valid(q):
 			return
 		bear({})
+		if q.dead:
+			return
 		q.stroll = 0.0
 		q.collision_layer = G.LAYER_BODY
 		if q.state in ["sit", "sleep", "work"]:

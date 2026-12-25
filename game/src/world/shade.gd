@@ -5,6 +5,7 @@ extends SubViewport
 
 const LAYER := 1 << 9
 const SPAN := 84.0  # метров по стороне
+const REACH := 36.0  # дальше тени не видно: она растаяла, см. shade_left в toon.gdshaderinc
 
 var _cam: Camera3D
 var _tick := 0

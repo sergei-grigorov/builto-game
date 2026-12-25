@@ -7,7 +7,7 @@ extends RefCounted
 const WAIT := 7.0  # самое раннее, через сколько суток брошенное место заселят снова
 const OLD := 0.06  # доля мест, которые опустели ещё до игрока
 const FALL: Array[float] = [0.10, 0.16, 0.28, 0.26]  # доля тех, кто опустеет: хутора, деревни, города, портовые города
-static var WHY: Dictionary = Lang.deep({"trade": "торговля ушла в другие места", "soil": "земля перестала родить", "water": "колодцы обмелели", "hunger": "замучил голод", "ruin": "дома разорены", "war": "соседи не дают житья"})
+static var WHY: Dictionary = Lang.deep({"trade": "торговля ушла в другие места", "soil": "земля перестала родить", "water": "колодцы обмелели", "hunger": "замучил голод", "ruin": "дома разорены", "war": "соседи не дают житья", "alone": "семей не осталось"})
 ## Что из построек новосёлы ставят заново целиком. Остальное чинят: возвращают на место то, что отвалилось.
 const REDO: Array[String] = ["house", "rich", "hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "craft", "smith", "tower", "barn", "store", "market"]
 const KEEP: Array[String] = ["fire", "pier", "port", "wharf", "field", "well", "pen", "wall", "ring", "mend", "annex", "loft", "rebuild"]
@@ -95,7 +95,7 @@ static func live(v: Dictionary) -> void:
 			if G.sky.time < back or near(v, 260.0):
 				return
 			revive(v, back)
-			v.pop = 3 + int(3.0 * _roll(v, "men%d" % int(v.lives)))
+			Kin.found(v, 3 + int(3.0 * _roll(v, "men%d" % int(v.lives))))
 		elif v.has("ebb"):
 			_drain(v)
 			if not v.has("empty"):
@@ -143,7 +143,7 @@ static func _drain(v: Dictionary) -> void:
 	var e: Dictionary = v.ebb
 	var k := (G.sky.time - float(e.t)) / float(e.span)
 	# Помогли - передумали.
-	if k < 0.8 and (e.why == "hunger" and Larder.days(v) > 4.5 or int(v.rep) >= int(e.rep) + 14):
+	if k < 0.8 and (not Kin.lonely(v) if e.why == "alone" else e.why == "hunger" and Larder.days(v) > 4.5 or int(v.rep) >= int(e.rep) + 14):
 		v.erase("ebb")
 		v.doom = G.sky.time + 30.0
 		if v.get("seen", false) and near(v, 420.0):
@@ -160,34 +160,28 @@ static func _drain(v: Dictionary) -> void:
 ## Уходят n человек. При игроке - ватагой на глазах, вдали - просто прибавляется у соседей.
 static func shed(v: Dictionary, n: int) -> void:
 	n = mini(n, int(v.pop))
-	v.pop = int(v.pop) - n
 	var to := haven(v)
 	if not near(v, 260.0):
-		if not to.is_empty():
-			to.pop = mini(Folk.crowd(to), int(to.pop) + n / 2)
+		# Половина оседает у соседей, остальные расходятся дальше.
+		for m: Dictionary in Kin.crowd(v, n):
+			if not to.is_empty() and n % 2 == 0 and int(to.pop) < Folk.crowd(to):
+				Kin.enter(to, m)
+			n -= 1
+		if int(v.pop) < 1 and not to.is_empty():
+			var b := {}
+			Kin.bring(v, b)
+			Kin.settle_kids(to, b.get("kids", []))
 		return
-	var men := crowd_of(v, mini(n, 6))
+	var men := Kin.crowd(v, n)
 	var b := G.folk.exodus.depart(men, v.fire + Vector3(4, 0, 4), "free")
+	if int(v.pop) < 1:
+		Kin.bring(v, b)
 	b.t = 0.0
 	b.why = Lang.t("Ушли из деревни %s: %s") % [v.name, WHY[v.ebb.why] if v.has("ebb") else WHY.trade]
 	b.to = to.get("id", "")
 	b.way = [G.arr(to.p)] if not to.is_empty() else []
 	if v.get("seen", false):
 		G.say(Lang.t("%s: ещё %d чел. собрали вещи и ушли") % [v.name, n], "bad")
-
-
-## Люди деревни поимённо: кто стоит рядом - тех и забираем.
-static func crowd_of(v: Dictionary, n: int) -> Array:
-	var men := []
-	for q: Person in G.folk.people.duplicate():
-		if is_instance_valid(q) and q.village == v and not q.guest and not q.kid and q.brain == null and men.size() < n:
-			men.append({"village": v.id, "index": q.index, "name": q.pname, "role": "", "at": G.arr(q.global_position)})
-			G.folk.people.erase(q)
-			q.queue_free()
-	while men.size() < n:
-		var i := 700 + G.rng.randi() % 4000
-		men.append({"village": v.id, "index": i, "name": Person.name_of(v, i), "role": "", "at": G.arr(v.p)})
-	return men
 
 
 ## Куда уходят: к живым соседям, лучше в город.
@@ -209,8 +203,8 @@ static func desert(v: Dictionary, t: float) -> void:
 	var why: String = v.ebb.why if v.has("ebb") else "trade"
 	v.empty = t
 	v.left = why
-	v.pop = 0
-	v.kids = []
+	Kin.blame(v, why if int(v.pop) > 0 or v.has("ebb") else "alone")
+	Kin.clear(v)
 	v.quest = {}
 	v.rep = 0
 	for k: String in ["ebb", "feuds", "wanted", "banned", "bitter", "lord", "convicts", "tear", "folks", "new", "want", "razed", "scar", "owed"]:
@@ -435,7 +429,7 @@ static func revive(v: Dictionary, t := -1.0) -> void:
 	_work.erase(v.id)
 	v.lives = int(v.get("lives", 0)) + 1
 	v.rep = 0
-	v.pop = 0
+	Kin.clear(v)
 	v.food = 12.0
 	v.stock = {}
 	v.coins = 30
@@ -528,13 +522,10 @@ func come(v: Dictionary) -> void:
 	var from := donor(v)
 	if from.is_empty():
 		return
-	var men := []
-	for i in 3 + G.rng.randi() % 3:
-		var k := 700 + G.rng.randi() % 4000
-		men.append({"village": from.id, "index": k, "name": Person.name_of(from, k), "role": "", "at": G.arr(from.p)})
-	if _voyage.is_empty() and G.rng.randf() < 0.6 and _embark(v, from, men):
+	# Уходят настоящие соседи: у них станет на столько же меньше.
+	var men := Kin.pick(from, mini(3 + G.rng.randi() % 3, int(from.pop) - 4), true).map(func(i: int) -> Dictionary: return Kin.take(from, i))
+	if men.is_empty() or _voyage.is_empty() and G.rng.randf() < 0.6 and _embark(v, from, men):
 		return
-	from.pop = maxi(2, int(from.pop) - men.size())
 	walk(v, from, men)
 
 
@@ -591,6 +582,9 @@ func _sail() -> void:
 	if (q.way as Array).is_empty() or not v.has("empty"):
 		if v.has("empty"):
 			walk(v, from, q.men)
+		else:
+			for m: Dictionary in q.men:
+				Kin.enter(from, m)  # место уже заняли: остаются дома
 		return
 	var s: Vehicle = q.s if is_instance_valid(q.s) else null
 	if s == null:
@@ -600,7 +594,6 @@ func _sail() -> void:
 	if not G.folk.harbor.set_out(from, v, s, q.way):
 		walk(v, from, q.men)
 		return
-	from.pop = maxi(2, int(from.pop) - (q.men as Array).size())
 	var t: Dictionary = G.folk.harbor.trips[-1]
 	t.settlers = q.men
 	if v.get("seen", false):
@@ -713,11 +706,15 @@ func _swarm(v: Dictionary) -> void:
 	if G.sky.time < _hive or int(v.pop) < 14 or int(v.pop) < Folk.crowd(v) * 0.7 or holds(v) or G.folk.born.size() > 9 or v.get("wild", false):
 		return
 	_hive = G.sky.time + G.rng.randf_range(5.0, 11.0)
-	v.pop = int(v.pop) - 3
-	var men := crowd_of(v, 3) if near(v, 260.0) else []
-	while men.size() < 3:
-		var i := 700 + G.rng.randi() % 4000
-		men.append({"village": v.id, "index": i, "name": Person.name_of(v, i), "role": "", "at": G.arr(v.p)})
+	# Молодые: пара с другом или подругой.
+	var men := []
+	for w: bool in [false, true, G.rng.randf() < 0.5]:
+		for r: Dictionary in Kin.of(v):
+			if bool(r.w) == w and Kin.age(r) < 40.0 and int(r.i) != Elder.chief(v):
+				men.append(Kin.take(v, int(r.i)))
+				break
+	if men.is_empty():
+		return
 	var b := G.folk.exodus.depart(men, v.fire + Vector3(4, 0, 4), "free")
 	b.t = 0.0
 	b.to = ""

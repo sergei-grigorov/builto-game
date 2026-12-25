@@ -17,6 +17,7 @@ const BEG := 7.0  # сколько уговаривают, прежде чем �
 const GUILT := 0.5  # суток люди ходят виноватыми
 const LONG := 0.3  # столько суток после боя помнят, что судно было побито в нём
 const HOPE := 0.6  # залило больше - уже не откачать
+const WADE := 0.32  # воды на палубе по колено: по ней ещё ходят
 const DOOM := 150.0  # осталось плавать меньше стольких секунд - пора в шлюпки
 const WATER: Array[String] = ["waterskin", "bucket_water", "water_bowl"]
 const DEAR: Array[String] = ["coin", "gunpowder", "arrow", "rope", "cloth", "sailcloth"]
@@ -87,7 +88,7 @@ static func _kg(id: String, n := 1) -> float:
 func craft(v: Vehicle) -> Array:
 	var out := []
 	for n: Node in G.game.vehicles.get_children():
-		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 9.6:
+		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 9.6 and not (n as Vehicle).is_raft():
 			out.append(n)
 	for i in s.count("boat"):
 		out.append(null)
@@ -103,7 +104,14 @@ func people(v: Vehicle) -> Array:
 
 
 static func rides(v: Vehicle) -> bool:
-	return is_instance_valid(v) and (G.player.deck == v or G.player.vehicle == v) and not G.player.dead
+	var p := G.player
+	if not is_instance_valid(v) or p.dead:
+		return false
+	if p.deck == v or p.vehicle == v:
+		return true
+	# Подпрыгнул, лезет по вантам, качнуло - под ногами пусто, но он на борту.
+	var q := v.global_transform.affine_inverse() * p.global_position
+	return p.deck == null and p.vehicle == null and not p.in_water and absf(q.x) < v._wide * 0.5 + 0.7 and absf(q.z) < v._len * 0.5 + 1.0 and q.y > -v._len * 0.2
 
 
 ## Груз судна по порядку спасения: [[вещь, сколько], ...].
@@ -210,8 +218,48 @@ func weight_of(v: Vehicle, save := true) -> float:
 	return k * (0.8 if save and (p.lost as Array).is_empty() else 1.0 if save else 1.2) + 0.12 * int(p.wet)
 
 
+static var _tops: Dictionary = {}  # судно -> [правка, верх борта посередине]
+
+
+## Верх обшивки посередине судна, в его осях.
+static func _gunwale(v: Vehicle) -> float:
+	var was: Array = _tops.get(v.get_instance_id(), [])
+	if not was.is_empty() and int(was[0]) == v.rev:
+		return was[1]
+	var y := -1e9
+	for p in v.parts:
+		if p.data.get("form", "") == "skin" and absf(p.xf.origin.z) < v._len * 0.2:
+			y = maxf(y, Strip.top(p))
+	if y < -1e8:
+		y = Repair.rail(v, 0.0, 1.0).y + 0.7
+	if _tops.size() > 12:
+		_tops.clear()
+	_tops[v.get_instance_id()] = [v.rev, y]
+	return y
+
+
+## На сколько ещё можно осесть, м. Палубное судно - пока по палубе можно ходить, открытая лодка - пока вода не перельёт через борт.
+static func spare_height(v: Vehicle) -> float:
+	var deck := v.global_transform * Vector3(0, Repair.rail(v, 0.0, 1.0).y, 0)
+	var l := G.water.level(deck)
+	if l <= -900.0:
+		return 9.0
+	if deck.y < l - v.water / (v._len * v._wide * 0.55) + 0.1:
+		return (v.global_transform * Vector3(0, _gunwale(v), 0)).y - l  # пол и без течи ниже воды: лодка без палубы
+	return deck.y + WADE - l
+
+
+## Сколько ещё воды примет судно, прежде чем его захлестнёт, м3: низкобортному хватает задолго до полного трюма.
+static func spare_of(v: Vehicle) -> float:
+	return maxf(0.0, spare_height(v)) * v._len * v._wide * 0.55
+
+
+static func low(v: Vehicle) -> bool:
+	return v.water > v._room * 0.12 and spare_of(v) < maxf(2.0, v._room * 0.12)
+
+
 static func dying(v: Vehicle) -> bool:
-	return v.water > v._room * 0.3 or v.stuck and v.water > v._room * 0.15
+	return v.water > v._room * 0.3 or low(v) or v.stuck and v.water > v._room * 0.15
 
 
 func fought(v: Vehicle) -> bool:
@@ -357,7 +405,11 @@ func tick(dt: float) -> void:
 		"load":
 			_load()
 		"hew":
-			if (job.spots as Array).all(func(q: Dictionary) -> bool: return q.done) and _count("hew") == 0:
+			for o: Dictionary in job.spots:
+				# Кто рубил, того не стало или отозвали: место снова свободно.
+				if not o.done and o.has("who") and not s.mend.chores.any(func(j: Dictionary) -> bool: return j.k == "hew" and is_same(j.get("spot"), o)):
+					o.erase("who")
+			if (job.spots as Array).all(func(q: Dictionary) -> bool: return q.done) and _count("hew") == 0 or v == null or people(v).is_empty() or float(job.t) > 600.0:
 				_step("board")
 		"board":
 			_board()
@@ -384,11 +436,9 @@ func _then() -> String:
 	return "hew" if job.k == "sink" else "board"
 
 
-## Палубу уже заливает.
+## Захлестнуло: по палубе уже не пройти.
 static func _awash(v: Vehicle) -> bool:
-	var p := v.global_transform * Vector3(0, Repair.rail(v, 0.0, 1.0).y, 0)
-	var l := G.water.level(p)
-	return l > -900.0 and p.y < l + 0.05
+	return spare_height(v) < 0.0
 
 
 ## Бросаем всё: кто где есть - в шлюпки и за борт.
@@ -439,6 +489,9 @@ func _overboard(m: Dictionary, q: Person) -> void:
 
 func _load() -> void:
 	var busy := _count("save") > 0
+	if float(job.t) > 900.0:
+		_step(_then())  # что успели, то и спасли
+		return
 	if job.k == "flee" and _left() < 40.0:
 		_say_one(Lang.t("Бросай груз, в шлюпки!"))
 		_step("board")
@@ -464,6 +517,8 @@ func _load() -> void:
 func _ferry(l: Lifeboat) -> void:
 	var at := people(job.v).filter(func(m: Dictionary) -> bool: return is_same(_boat_of(m), l) and _far(m, l) < 1.6 and (s.person(m).brain as Mate).chore.is_empty())
 	if at.is_empty():
+		if not people(job.v).any(func(m: Dictionary) -> bool: return is_same(_boat_of(m), l)):
+			l.limit = l.spare  # людей меньше, чем шлюпок: эту вести некому
 		return  # ещё идут к шлюпке: см. _assign
 	var land := shore_near(job.v.global_position, Vector3.ZERO, NEAR * 1.6)
 	if land == Vector3.INF:
@@ -529,8 +584,42 @@ func _wait() -> void:
 			for m: Dictionary in people(v):
 				_overboard(m, s.person(m))
 		_went(v)
+	elif not gone and _reach_me(v):
+		return
 	if gone and float(job.t) > 6.0 or float(job.t) > 420.0:
 		_step("pick")
+
+
+## Игрок в воде: за ним идёт ближняя свободная шлюпка. ship - судно ещё на плаву, и сквозь него не плывут. true - пошла.
+func _reach_me(v: Vehicle = null) -> bool:
+	var p := G.player
+	if p.dead or p.vehicle != null or p.is_on_floor() or Seaway.depth(p.global_position) <= 0.8 or v != null and rides(v) or boats.any(func(l: Lifeboat) -> bool: return l.me or l._want == p):
+		return false
+	var best: Lifeboat = null
+	for l in boats:
+		if l._step != "watch" or l.global_position.distance_to(p.global_position) > 260.0 or v != null and _blocked(v, l.global_position, p.global_position):
+			continue
+		if best == null or l.global_position.distance_to(p.global_position) < best.global_position.distance_to(p.global_position):
+			best = l
+	if best == null:
+		return false
+	best.fetch(p)
+	if cap == "stay" and v != null and v.water < v._room * 0.7:
+		cap = "in"  # сам прыгнул с целого ещё судна: хвалить не за что
+	_say_one(Lang.t("Капитан в воде! Навались!") if s.host == null else Lang.t("Человек за бортом! Навались!"))
+	return true
+
+
+## Стоит ли судно на прямой между двумя точками.
+static func _blocked(v: Vehicle, a: Vector3, b: Vector3) -> bool:
+	var t := v.global_transform.affine_inverse()
+	var p := t * a
+	var q := t * b
+	for i in 13:
+		var c := p.lerp(q, i / 12.0)
+		if absf(c.x) < v._wide * 0.5 + 0.8 and absf(c.z) < v._len * 0.5 + 0.8:
+			return true
+	return false
 
 
 func _went(v: Vehicle) -> void:
@@ -585,12 +674,8 @@ func _pick() -> void:
 		var by := func(at: Vector3) -> Lifeboat:
 			free.sort_custom(func(a: Lifeboat, b: Lifeboat) -> bool: return a.global_position.distance_to(at) < b.global_position.distance_to(at))
 			return free[0] if not free.is_empty() and free[0].global_position.distance_to(at) < 260.0 else null
-		if not p.dead and p.vehicle == null and not p.is_on_floor() and Seaway.depth(p.global_position) > 0.8 and not boats.any(func(l: Lifeboat) -> bool: return l.me):
-			var l: Lifeboat = by.call(p.global_position)
-			if l:
-				l.fetch(p)
-				_say_one(Lang.t("Капитан в воде! Навались!") if s.host == null else Lang.t("Человек за бортом! Навались!"))
-				return
+		if _reach_me():
+			return
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
 			if q == null or holds(m) or Seaway.depth(q.global_position) < 0.8:
@@ -632,17 +717,31 @@ func leave_to(at: Vector3) -> void:
 ## Ближайшая суша, хоть за версту. way - только в той стороне.
 static func shore_near(c: Vector3, way := Vector3.ZERO, far := 2400.0) -> Vector3:
 	var r := 6.0
-	while r < far:
+	var spare := Vector3.INF
+	var last := far
+	while r < last:
 		var n := 24 if way == Vector3.ZERO else 5
 		for i in n:
 			var d := Vector3(cos(i * TAU / n), 0, sin(i * TAU / n)) if way == Vector3.ZERO else way.rotated(Vector3.UP, (i - 2) * 0.12)
 			var p := c + d * r
-			if G.world.water_level(p.x, p.z) < -900.0:
-				p += d * 3.0
-				p.y = G.world.top(p.x, p.z)
-				return p
+			if not dry(p):
+				continue
+			var q := p + d * 3.0 if dry(p + d * 3.0) else p
+			q.y = G.world.top(q.x, q.z)
+			# Сойти должно быть где всем: на косу в шаг шириной и под обрыв не правят, если рядом есть берег лучше.
+			var e := d.cross(Vector3.UP) * 3.5
+			var l := G.water.level(p - d * 5.0)
+			if q != p and dry(q + e) and dry(q - e) and dry(q + d * 2.5) and (l < -900.0 or q.y - l < 3.5):
+				return q
+			if spare == Vector3.INF:
+				spare = q
+				last = minf(far, r + 45.0)
 		r += 4.0 if r < 200.0 else 18.0
-	return Vector3.INF
+	return spare
+
+
+static func dry(p: Vector3) -> bool:
+	return G.world.water_level(p.x, p.z) < -900.0
 
 
 ## Приказ шлюпкам: near - к ближайшему берегу, look - куда смотрит игрок, wait - держаться вместе и ждать.
@@ -707,7 +806,7 @@ func _left() -> float:
 	var v := ship() if on() else s.vessel
 	if v == null:
 		return 0.0
-	return maxf(0.0, v._room * 0.95 - v.water) / _rate if _rate > 0.0005 else 1e9
+	return minf(maxf(0.0, v._room * 0.95 - v.water), spare_of(v)) / _rate if _rate > 0.0005 else 1e9
 
 
 func _gauge(v: Vehicle) -> void:
@@ -725,8 +824,8 @@ func _watch() -> void:
 		return
 	_gauge(v)
 	var k := v.water / v._room
-	var gone := k > 0.3 and _left() < DOOM or k > 0.7 and _rate > -0.002
-	if held > G.sky.time and k < HOPE + 0.1:
+	var gone := (k > 0.3 or low(v)) and _left() < DOOM or k > 0.7 and _rate > -0.002 or _awash(v)
+	if held > G.sky.time and k < HOPE + 0.1 and not _awash(v):
 		gone = false
 	_bad = _bad + 0.5 if gone else maxf(0.0, _bad - 1.0)
 	if _bad >= 6.0 and (s.mend._means("sandbag").is_empty() or k > 0.45 or _left() < DOOM * 0.5):
@@ -766,8 +865,8 @@ func hold_on() -> String:
 	boats.clear()
 	for m: Dictionary in people(job.v):
 		(s.person(m).brain as Mate).chore = {}
+	_loose()
 	job = {}
-	cap = ""
 	held = G.sky.time + 0.12
 	return Lang.t("Держимся! Все к помпам и вёдрам")
 
@@ -787,19 +886,19 @@ func _ask() -> void:
 		"":
 			cap_t = 0.0
 			var men := _nearest(2)
-			if not men.is_empty() and (Berth.private(v, Knock.spot(v)) or not Knock.door_to(v, s.person(men[0]).brain.post.at).is_empty()):
+			if not men.is_empty() and (Berth.private(v, Knock.spot(v)) or not Knock.door_to(v, v.global_transform.affine_inverse() * s.person(men[0]).global_position).is_empty()):
 				cap = "knock"
 				_call(men.slice(0, 1))
 				return
 			_call_out()
 		"knock":
 			var men := _guards()
-			if men.is_empty() or cap_t > 60.0 or men[0].global_position.distance_to(G.player.global_position) < 2.2 and Knock.door_to(v, (men[0].brain as Mate).post.at).is_empty():
+			if men.is_empty() or cap_t > 60.0 or men[0].global_position.distance_to(G.player.global_position) < 2.2 and Knock.door_to(v, v.global_transform.affine_inverse() * (men[0] as Person).global_position).is_empty():
 				_call_out()
 		"ask", "go":
 			if cap == "go" and l._step == "hang" and (v.global_transform * l.rim).distance_to(G.player.global_position) < 1.7:
 				_sit_down()
-			elif cap_t > (ASK if cap == "ask" else ASK * 1.6):
+			elif cap_t > (term() if cap == "ask" else term() * 1.6):
 				_send()
 			elif cap == "go" and fmod(cap_t, 12.0) < 0.4 and cap_t > 6.0:
 				_say_one(Lang.t("Сюда, капитан, в шлюпку!"))
@@ -816,9 +915,15 @@ func _ask() -> void:
 				_bind()
 
 
+## Сколько ждут ответа: судно вот-вот захлестнёт - недолго.
+func term() -> float:
+	return BEG if cap == "beg" else float(job.get("term", ASK))
+
+
 func _call_out() -> void:
 	cap = "ask"
 	cap_t = 0.0
+	job.term = ASK * clampf(_left() / 90.0, 0.35, 1.0)
 	_say_one(Lang.t("Капитан, судно тонет, в шлюпку!") if s.host == null else Lang.t("Чего стоишь? В шлюпку!"))
 	_open()
 
@@ -967,7 +1072,7 @@ func _salute() -> void:
 ## Капитан не бросил гибнущее судно: об этом расскажут в каждом порту. За целое, что пустил на дно сам, не хвалят, и дважды за одно тоже.
 func _praise(alive: bool) -> void:
 	var v := ship()
-	if s.host != null or not (job.sick or job.fight) or marked(v, "stood"):
+	if job.is_empty() or s.host != null or not (job.sick or job.fight) or marked(v, "stood"):
 		return
 	mark(v, "stood")
 	G.folk.gossip.brave(G.player.global_position)

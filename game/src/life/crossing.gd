@@ -284,19 +284,24 @@ func _lay(q: Person) -> Array:
 	if int(r.n) + _laying < LogRaft.LOGS:
 		var from: Vector3 = _ask("home")
 		_laying += 1
-		var box := [false]
-		return [{"go": from, "r": 2.2, "do": "lift", "t": 0.9, "face": from, "carry": "", "undo": func() -> void: _laying -= 1, "fn": func() -> void:
-				box[0] = _ask("take", "log", 1)
-				if not box[0]:
-					q._drop_steps.call_deferred()
-				G.snd.at("place_wood2", from, -8.0)},
-			{"go": spot, "r": 1.7, "do": "drop", "t": 0.9, "face": place(r), "carry": "log", "undo": func() -> void:
-				if box[0]:
-					box[0] = false
-					_laying -= 1
-					_ask("give", "log", 1), "fn": func() -> void:
+		var due := {}  # бревно в руках: см. Squad.in_hand
+		var box := [true]
+		var free := func() -> void:
+			if box[0]:
 				box[0] = false
 				_laying -= 1
+				if due.has("log"):
+					due.clear()
+					_ask("give", "log", 1)
+		return [{"go": from, "r": 2.2, "do": "lift", "t": 0.9, "face": from, "carry": "", "due": due, "undo": free, "fn": func() -> void:
+				if _ask("take", "log", 1):
+					due.log = 1
+				else:
+					q._drop_steps.call_deferred()
+				G.snd.at("place_wood2", from, -8.0)},
+			{"go": spot, "r": 1.7, "do": "drop", "t": 0.9, "face": place(r), "carry": "log", "due": due, "undo": free, "fn": func() -> void:
+				due.clear()
+				free.call()
 				r.n = mini(LogRaft.LOGS, int(r.n) + 1)
 				G.snd.at("place_wood", place(r), -3.0)
 				G.snd.any("splash", 3, place(r), -12.0)}]
@@ -412,11 +417,11 @@ func _job(q: Person, what: String, at: Vector3, r: Dictionary) -> Array:
 				{"go": Vector3.INF, "r": 1.0, "do": "cut", "t": 4.0, "face": it.p, "carry": "", "fn": func() -> void:
 					var n := 0
 					for b in G.loose.get_children():
-						if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 13.0 and n < 3 and not b.has_meta("mine") and not b.has_meta("own") and not b.is_queued_for_deletion():
+						if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 13.0 and n < 3 and b.has_meta("own") and not b.is_queued_for_deletion():
 							n += 1
 							b.queue_free()}, put.call("log", 2, "log")]
 		"stone", "block":
-			var it := _find(q, c, 70.0, func(d: Dictionary, _i: Dictionary) -> bool: return d.t == "rock" and float(d.r) < 2.4)
+			var it := _find(q, c, 70.0, func(d: Dictionary, i: Dictionary) -> bool: return d.t == "rock" and float(d.r) < 2.4 and G.world.water_level(i.p.x, i.p.z) < -900.0)  # валун в реке не берут
 			var p: Vector3 = it.p if not it.is_empty() else c + Vector3(G.rng.randf_range(-7, 7), 0, G.rng.randf_range(-7, 7))
 			if G.world.water_level(p.x, p.z) > -900.0:
 				return []
@@ -491,15 +496,17 @@ func _carry(q: Person) -> Array:
 			var from := shore(r, 0)
 			var to: Vector3 = _ask("home")
 			var box := [true]
+			var due := {what: n}
 			var done := func() -> void:
 				if box[0]:
+					due.clear()
 					box[0] = false  # донёс или бросил по дороге - подберут; второй раз не считаем
 					if not trip.is_empty():
 						trip.moving = int(trip.get("moving", 0)) - 1
 					_ask("give", what, n)
 			var carry: String = {"log": "log", "bamboo": "bamboo", "stone": "block", "block": "block", "meat": "carcass"}.get(what, "sack")
-			return [{"go": from, "r": 1.9, "do": "lift", "t": 0.9, "face": place(r), "carry": "", "undo": done, "fn": func() -> void: G.snd.at("place_wood2", from, -8.0)},
-				{"go": to, "r": 2.1, "do": "drop", "t": 0.7, "face": to, "carry": carry, "wait": 90.0, "undo": done, "fn": func() -> void:
+			return [{"go": from, "r": 1.9, "do": "lift", "t": 0.9, "face": place(r), "carry": "", "due": due, "undo": done, "fn": func() -> void: G.snd.at("place_wood2", from, -8.0)},
+				{"go": to, "r": 2.1, "do": "drop", "t": 0.7, "face": to, "carry": carry, "wait": 90.0, "due": due, "undo": done, "fn": func() -> void:
 					done.call()
 					G.snd.at("place_wood" if what in ["log", "bamboo"] else "place_stone", to, -4.0)}]
 	return [_rest(shore(used()[0], 0))] if not used().is_empty() else []

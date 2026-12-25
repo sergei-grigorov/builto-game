@@ -16,12 +16,13 @@ void vertex() {
 	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	SETTLE
+	if (for_shade(CAMERA_VISIBLE_LAYERS)) lit.w = shade_left(world.xz); // карте теней туман не нужен
 	gleam *= gloss;
 }
 
 void fragment() {
 	if (for_shade(CAMERA_VISIBLE_LAYERS)) {
-		ALBEDO = stamp(tone.w + lift);
+		ALBEDO = stamp(tone.w + lift, lit.w);
 	} else if (kind == 5.0) {
 		ALBEDO = lin(mix(COLOR.rgb, flame(tone.x), 0.5)); // у каждого язычка свой тон: в середине светлее
 	} else {
