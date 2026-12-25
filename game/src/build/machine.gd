@@ -389,7 +389,7 @@ static func grip(v: Vehicle) -> float:
 	if v._len < 7.0 or v.folk != "" or not v._wheels.is_empty() or v.tow_slip >= 0 and not v.tow.is_empty():
 		return 1.0
 	var h := 0.0
-	for p in v.parts:
+	for p in v.sort("form:mech") + v.sort("item:anchor").filter(func(q: Build.Piece) -> bool: return q.data.get("form", "") != "mech"):
 		if p.item == "anchor" or p.data.has("kind") and KINDS.get(str(p.data.kind), {}).has("hold"):
 			h += float(KINDS.get(str(p.data.get("kind", "anchor")), KINDS.anchor).hold)
 	return clampf(h / maxf(v.mass, 1.0), 0.0, 1.0)

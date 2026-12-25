@@ -9,7 +9,7 @@ const DEPS: Array[float] = [0.8, 1.1, 1.5, 0.55]
 const HIGH := 0.96  # высота перил
 const ROOM := 2.05  # высота закрытой галереи без яруса над ней
 static var WALL: Dictionary = Lang.deep({"": "перила", "win": "окно", "wall": "глухая стена", "exit": "выход на балкон"})
-const DOOR := Vector2(0.80, 1.84)
+const DOOR := Vector2(0.80, 1.95)
 
 static var style := 1
 static var shape := 0

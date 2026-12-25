@@ -273,8 +273,8 @@ static func lighten(p: Build.Piece) -> void:
 ## Весь припас судна: [деталь, запись]. id - какая тара.
 static func all(v: Vehicle, id := "") -> Array[Build.Piece]:
 	var out: Array[Build.Piece] = []
-	for p in v.parts:
-		if p.fix == "lashed" and p.data.has("st") and (has(p.data.st.id) if id == "" else p.data.st.id == id):
+	for p in v.sort("fix:lashed"):
+		if p.data.has("st") and (has(p.data.st.id) if id == "" else p.data.st.id == id):
 			out.append(p)
 	return out
 
