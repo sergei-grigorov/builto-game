@@ -1112,7 +1112,7 @@ func _find_place(v: Dictionary, half: float, big: bool) -> Vector3:
 					busy = true
 			for o: Array in v.get("lots", []):
 				busy = busy or Vector2(o[0], o[2]).distance_to(G.flat(p)) < (9.6 if big else 8.0)
-			if busy or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half):
+			if busy or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half) or v.has("hist") and Layout.onto(v, p.x, p.z, half - 0.6):
 				continue
 			var s := _slope(p, half)
 			if s.y - s.x > 2.4:

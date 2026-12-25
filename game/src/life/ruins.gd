@@ -29,7 +29,7 @@ static func with(key: String, n: int) -> String:
 static func alive(v: Dictionary) -> int:
 	var n := 0
 	for l: Array in v.get("lots", []):
-		n += int(int(l[6]) != 0 and stage(l[4]) < 0)
+		n += int(int(l[6]) != 0 and stage(l[4]) < 0 and (l[4] as String)[0] != "p")
 	return n
 
 
