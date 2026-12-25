@@ -49,7 +49,7 @@ def wanted(full, text):
         return full
     out = []
     for p in asked:
-        env = [w[1:] for w in p if re.fullmatch(r"\+BUILTO_\w+", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}|@\d{1,6}\w?|!", w)]
+        env = [w[1:] for w in p if re.fullmatch(r"\+(BUILTO_\w+|TRACE)", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}|@\d{1,6}\w?|!", w)]
         p = [w for w in p if w[0] not in "+=@!"]
         was = len(out)
         same = [q for q in full if q[0] == p[0]]
@@ -91,12 +91,13 @@ def play(what, letters, flags, log):
     t = time.monotonic()
     with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
         # Своя папка у каждого: миры и настройки соседей не мешают.
-        env = os.environ | {k: "1" for k in flags if k.startswith("BUILTO_")} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
+        env = os.environ | {k: "1" for k in flags if k.startswith(("BUILTO_", "TRACE"))} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
         # Меню жмут пальцем, а без окна касания в кнопки не попадают.
         face = ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT] if what == "menu" else [GODOT, "--headless"]
         p = subprocess.Popen([*face, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         limit = min(2400, next((int(k[1:]) for k in flags if k[0] == "="), LIMIT))
+        dumb = limit if any(k[0] == "=" for k in flags) else DUMB  # кому дали свой предел, тот вправе и молчать дольше
         size, still, why = 0, t, ""
         while p.poll() is None and not why:
             time.sleep(0.5)
@@ -105,7 +106,7 @@ def play(what, letters, flags, log):
             still = now if size != was else still
             if now - t > limit:
                 why = "не уложился"
-            elif now - still > DUMB:
+            elif now - still > dumb:
                 why = "замер"
             elif now - still > 20 and (b := open(log, "rb").read()) and (b"'new' on a null value" in b or now - still > QUIET and b"SCRIPT ERROR" in b):
                 why = "замер после ошибки"
@@ -140,7 +141,7 @@ def check(job):
     what, letters, _, flags = job
     flags = flags.split()
     smoke = "дым" in flags
-    tag = " ".join([letters] * bool(letters) + [k for k in flags if k.startswith(("BUILTO_", "@"))])
+    tag = " ".join([letters] * bool(letters) + [k for k in flags if k.startswith(("BUILTO_", "TRACE", "@"))])
     if what != "menu" and not os.path.exists(f"{ROOT}/game/tests/run_{what}.gd"):
         return row(what, tag, 0, 0, 0, "пропуск: нет такого прогона", [], []), True, ""
     total = 0
