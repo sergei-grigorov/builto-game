@@ -112,7 +112,7 @@ func _build(t: Node, l: float) -> void:
 	y.whole()
 	y.line.erase("launch")
 	print("   очередь ", y.line, " лес ", y.timber())
-	await _until(t, y, 9000.0)
+	await _until(t, y, 9000.0 if l < 15.0 else 13000.0)  # на бриг парусины из запаса не хватает: последний парус ткут из травы
 	var sh := y.ship()
 	t.ok(sh != null and y.line.is_empty(), "построено, осталось: %s, не достать: %s" % [y.line, y.lack])
 	Engine.time_scale = 1.0

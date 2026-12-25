@@ -375,7 +375,7 @@ func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
 		await t.get_tree().physics_frame
 		r.legs[l.now().n] = true
 		for q: Variant in aliens:
-			if is_instance_valid(q) and Lading.aboard(v, (q as Person).global_position):
+			if is_instance_valid(q) and Lading.aboard(v, (q as Person).global_position) and (q as Person).global_position.y > G.water.level(v.global_position) - 0.6:  # упал с причала и плывёт у борта - не на палубе
 				r.over += 1
 				if r.over in [1, 100]:
 					print("      чужой на борту: в осях судна ", v.global_transform.affine_inverse() * (q as Person).global_position, " полуширина ", v._wide * 0.5, " причал ", v.global_transform.affine_inverse() * quay.global_position, " отрезок ", l.now().n, " стропит ", l.aids.any(func(h: Lading.Hand) -> bool: return h.q == q))

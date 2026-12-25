@@ -431,7 +431,7 @@ func _ruins(w: Dictionary) -> void:
 		for i in 200:
 			await T.sec(0.5)
 			_rush()
-			if D.ships_at(w.id).any(func(t: Dictionary) -> bool: return t.leg == "stay") and D._laying.is_empty():
+			if D.ships_at(w.id).any(func(q: Dictionary) -> bool: return q.leg == "stay") and D._laying.is_empty():
 				break
 	await T.put(f * Vector3(0, 1.5, 4.0))
 	await T.sec(4.0)
