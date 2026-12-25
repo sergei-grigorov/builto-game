@@ -166,7 +166,7 @@ static func _shell(v: Vehicle) -> int:
 	var h := 17
 	for p in v.parts:
 		if str(p.data.get("form", "")) in ["keel", "rib", "skin", "port", "inner", "bag"]:
-			h = hash([h, p.data.hash(), p.xf, p.size])
+			h = h * 1000003 + p.data.hash() * 31 + hash(p.xf) * 17 + hash(p.size)
 	return h
 
 

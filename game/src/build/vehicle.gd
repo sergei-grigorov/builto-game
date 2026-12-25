@@ -788,8 +788,12 @@ func dock() -> void:
 # --- обмер
 
 
+const MARKED := {"net": 1, "hang": 1, "turret": 1, "rudder": 1, "keel": 1, "ballast": 1}  # детали, о которых судно помнит отдельно
+
+
 func _measure() -> void:
 	_hull_dirty = false
+	_sized = Engine.get_process_frames()
 	var c := Vector3.ZERO
 	var m := 0.0
 	_solid.clear()
@@ -809,7 +813,8 @@ func _measure() -> void:
 		var w := G.build._props(p).x if p.fix != "lashed" else 0.0
 		c += p.xf.origin * w
 		m += w
-		match str(p.data.get("form", "")):
+		var form := str(p.data.get("form", ""))
+		match form if MARKED.has(form) else "":
 			"net", "hang":
 				climbs.append(p)
 			"turret":
@@ -837,14 +842,11 @@ func _measure() -> void:
 			for i in 3:
 				var o := p.xf.origin + p.xf.basis.x * p.size.x * (i - 1) * 0.33
 				var kk := Vector3i((o / 1.1).floor())
-				var a: Array = cells.get(kk, [Vector3.ZERO, 0.0])
-				cells[kk] = [a[0] + o * vol / 3.0, a[1] + vol / 3.0]
+				var part := o * vol / 3.0
+				cells[kk] = (cells.get(kk, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol / 3.0)
 		else:
-			var a: Array = cells.get(k, [Vector3.ZERO, 0.0])
-			cells[k] = [a[0] + p.xf.origin * vol, a[1] + vol]
-		if _planky(p):
-			xf.append(p.xf)
-			sz.append(p.size)
+			var part := p.xf.origin * vol
+			cells[k] = (cells.get(k, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol)
 		if not Rig.soft(p):
 			lo = lo.min(p.xf.origin)
 			hi = hi.max(p.xf.origin)
@@ -858,9 +860,9 @@ func _measure() -> void:
 	if side_ladder:
 		climbs.append_array(side_ladder.pieces)
 	for k: Vector3i in cells:
-		var a: Array = cells[k]
-		var o: Vector3 = a[0] / maxf(a[1], 0.0001)
-		_solid.append(Vector4(o.x, o.y, o.z, a[1]))
+		var a: Vector4 = cells[k]
+		var o := Vector3(a.x, a.y, a.z) / maxf(a.w, 0.0001)
+		_solid.append(Vector4(o.x, o.y, o.z, a.w))
 	_solid.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y < b.y)
 	_solid_sum = 0.0
 	_solid_reach = Vector2.ZERO
@@ -873,6 +875,10 @@ func _measure() -> void:
 	_wide = maxf(1.0, hi.x - lo.x)
 	_cols = bilge.columns(self)
 	if _cols.is_empty():
+		for p in parts:
+			if _planky(p):
+				xf.append(p.xf)
+				sz.append(p.size)
 		_cols = BuiltoStructure.scan_hull(xf, sz, CELL)
 	_area = 0.0
 	_room = 0.0
@@ -930,8 +936,13 @@ func keeps_dry(p: Vector3) -> bool:
 
 func _process(dt: float) -> void:
 	if _dirty:
-		_dirty = false
-		_redraw()
+		# Обмер и перерисовка большого судна в одном кадре складывались в рывок: рисуем кадром позже.
+		if _sized == Engine.get_process_frames() and not _late and parts.size() > 600 and not _mm.is_empty():
+			_late = true
+		else:
+			_late = false
+			_dirty = false
+			_redraw()
 	bilge.show(self, dt)
 	battery.tick(dt)
 	_look -= dt
@@ -950,6 +961,10 @@ func _process(dt: float) -> void:
 		_fin.visible = _rudder != null
 		if _rudder:
 			_fin.transform = _rudder.xf * Transform3D(Basis(Vector3.UP, _steer * 0.55 if helm_link() == "" else 0.25), Vector3.ZERO)
+
+
+var _sized := -1  # в каком кадре обмерен корпус
+var _late := false
 
 
 func _redraw() -> void:
