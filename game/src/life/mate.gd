@@ -1231,8 +1231,6 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 ## Залп бортом, куда смотрит игрок. Бьют только выкаченные; закрытые люки того борта сперва открывают, пушки накатывают, и они стреляют следом.
 func fire_all() -> int:
 	var n := 0
-	var most := Complement.salvo(s, ship)
-	var held := 0
 	var B := ship.battery
 	B.hot = true
 	for p in ship.parts:
@@ -1248,12 +1246,7 @@ func fire_all() -> int:
 			continue
 		if not p.data.get("load", false):
 			continue
-		if n >= most:
-			held += 1
-			continue
 		p.data.load = false
 		n += 1
 		_bang(ship, p, n * 0.09)
-	if held > 0:
-		G.say(Lang.t("Людей мало: бьют %d пушек из %d") % [n, n + held], "bad")
 	return n
