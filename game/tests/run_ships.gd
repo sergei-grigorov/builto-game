@@ -81,6 +81,7 @@ func run(t: Node, seed_v: int) -> void:
 		print("   пробоина: объём ", snappedf(room, 0.1), " -> ", snappedf(v._room, 0.1))
 		var shots := 0
 		for i in 400:
+			P.global_position = v.global_position + Vector3(0, L * 0.3 + 4.0, 0)  # судно сносит ветром, а вдали от игрока оно замирает
 			await t.sec(1.0)
 			var k := v.water / maxf(v._room, 0.01)
 			if shots == 0 and i > 5 or shots == 1 and k > 0.5 or shots == 2 and (v.sunk or k > 0.98):
