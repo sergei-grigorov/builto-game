@@ -562,7 +562,7 @@ static func tent() -> Array:
 		var a := (i + 0.5) * TAU / 6.0
 		var b := Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), 1.02)
 		out.append(["sailcloth", Transform3D(b, Vector3(cos(a), 0, -sin(a)) * -0.90 + Vector3(0, 1.22, 0)), Vector3(2.7, 0.05, 1.32), {"gore": true}])
-	out.append(_p("bedroll", Vector3(0.5, 0.07, 0.2), Vector3(0.8, 0.14, 1.8)))
+	out.append(_p("bedroll", Vector3(0.78, 0.07, -0.02), Vector3(0.76, 0.14, 1.76)))  # ещё двое ложатся рядом, см. Person._bunk
 	return out
 
 

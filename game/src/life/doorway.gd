@@ -8,12 +8,14 @@ const STONE := 2.8  # от пола до пола в каменном доме
 
 
 ## Дорога из комнаты, где живут у home. {f - дверь: начало на полу под ней, -z на улицу; door - её номер, way - точки от порога до земли,
-## deep, half - комната за дверью, y - её пол}. Пусто - двери нет: чум, шалаш, развалины.
+## deep, half - комната за дверью, y - её пол}. Пусто - двери нет: шалаш, развалины.
 static func of(v: Dictionary, home: Vector3) -> Dictionary:
 	var i := _plot(v, home)
 	if i < 0:
 		return {}
 	var k: String = v.done[i]
+	if str(v.style) == "tent" and k == "house":
+		return _flap(home)
 	var raised: bool = (v.get("loft", {}) as Dictionary).has(str(i))
 	var stone := k in ["stone2", "stone3"]
 	var step := STONE if stone else Blueprint.storey(G.folk._mat(v, k), G.folk._tall(v, k))
@@ -60,6 +62,25 @@ static func of(v: Dictionary, home: Vector3) -> Dictionary:
 	return {"f": f, "door": door.id, "way": out, "deep": float(DEEP.get(k, 4.2)), "half": float(HALF.get(k, 2.1)), "y": step * floor_ if stone else 0.0}
 
 
+## Чум: вместо двери просвет между полотнищами. Он там, где полотнища нет.
+static func _flap(home: Vector3) -> Dictionary:
+	var c := home - Vector3(0, 0.4, 0)
+	var sum := Vector3.ZERO
+	var n := 0
+	for id in G.build.structure.near(c + Vector3(0, 1.2, 0), 2.6):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.item == "sailcloth" and G.flat(q.xf.origin - c).length() < 1.5:
+			sum += (q.xf.origin - c) * Vector3(1, 0, 1)
+			n += 1
+	if n < 3 or sum.length() < 0.3:
+		return {}
+	var z := sum.normalized()  # от просвета внутрь
+	var f := Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), c - z * 1.45)
+	var out := PackedVector3Array([f * Vector3(0, 0.02, 1.0), f * Vector3(0, 0, -1.0)])
+	out[1].y = clampf(G.world.surface(out[1].x, out[1].z, out[1].y + 1.5), out[1].y - 1.2, out[1].y + 0.5) + 0.05
+	return {"f": f, "door": -1, "way": out, "deep": 2.7, "half": 1.35, "y": 0.0}
+
+
 static func _plot(v: Dictionary, home: Vector3) -> int:
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
 		if Folk.UNITS.has(v.done[i]) and G.flat(G.vec(v.plots[i]) - home).length() < (2.6 if v.done[i] == "barrack" else 0.6):
@@ -88,7 +109,7 @@ static func inside(d: Dictionary, p: Vector3) -> bool:
 static func out(d: Dictionary, p: Vector3) -> PackedVector3Array:
 	var way: PackedVector3Array = d.way
 	if inside(d, p):
-		return way
+		return way.duplicate()  # свой список: идущий вычёркивает из него пройденное
 	var best := 0.9
 	var from := -1
 	for i in way.size() - 1:

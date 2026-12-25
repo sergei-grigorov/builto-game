@@ -942,6 +942,11 @@ var _hat: MeshInstance3D = null
 const ROOM := 4  # сколько человек ложится в одном доме
 
 
+## В чуме - трое: четвёртому пришлось бы лечь ногами наружу.
+func _beds() -> int:
+	return 3 if str(village.style) == "tent" else ROOM
+
+
 ## Есть ли над этим местом крыша: дом стоит и не строится.
 func _roofed(at: Vector3) -> bool:
 	if village.has("site") and not (village.queue as Array).is_empty() and G.flat((village.site as Vector3) - at).length() < 1.5 and (village.done as Array)[-1] != "annex":
@@ -979,7 +984,7 @@ func _before(at: Vector3) -> int:
 
 ## Куда идти спать: к себе, а если дом ещё строят или его нет - к соседям, пока у них есть место на полу. Иначе - к общему огню.
 func _bed_time() -> Vector3:
-	if lodging != null or not _refuge().is_empty() or _roofed(home) and _before(home) < ROOM:
+	if lodging != null or not _refuge().is_empty() or _roofed(home) and _before(home) < _beds():
 		return home
 	var best := Vector3.INF
 	var bs := 1e9
@@ -992,7 +997,7 @@ func _bed_time() -> Vector3:
 			if q != self and is_instance_valid(q) and q.village == village and G.flat(q.home - at).length() < 0.6 and absf(q.home.y - at.y) < 1.0:
 				n += 1
 		var s := n * 20.0 + at.distance_to(home)
-		if n < ROOM and s < bs:
+		if n < _beds() and s < bs:
 			bs = s
 			best = at
 	if best != Vector3.INF:
@@ -1019,7 +1024,7 @@ func _bunk() -> Transform3D:
 		var b := G.arr_xf(some[me % some.size()])
 		_padded = me >= some.size()
 		return b if me < some.size() else b.translated(b.basis.x * 0.9 * (me / some.size()))
-	if not _roofed(home) or me >= ROOM:
+	if not _roofed(home) or me >= _beds():
 		var n := 0
 		for q in G.folk.people:
 			if q == self:
@@ -1051,7 +1056,12 @@ func _bunk() -> Transform3D:
 	if absf((turn.inverse() * (home - b.origin)).x) < 0.2:
 		side = 1.0
 	var at := Vector3(b.origin.x, b.origin.y - beds[0].size.y * 0.5, b.origin.z)
-	if me >= 3 or str(village.style) == "tent" and me >= 2:
+	if str(village.style) == "tent":
+		# В чуме лежат рядком поперёк входа, ногами к нему: крайний ещё помещается под скатом, дальше уже наружу.
+		var c := turn.inverse() * (b.origin - home)
+		var x := maxf(absf(c.x) - 0.78 * me, -0.86) * (signf(c.x) if absf(c.x) > 0.1 else 1.0)
+		return Transform3D(turn, Vector3(home.x, at.y, home.z) + turn * Vector3(x, 0, -0.02))
+	if me >= 3:
 		return Transform3D(turn * Basis(Vector3.UP, PI * 0.5), at + turn * Vector3(1.35 * side, 0, -1.72))
 	return Transform3D(turn, at + turn * Vector3((1.02 * me + 0.04) * side, 0, 0.05))
 
