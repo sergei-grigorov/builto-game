@@ -767,7 +767,7 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 		"hang":
 			_hang(s, size, data)
 		"rudder":
-			_rudder(s, size, data.get("tiller", false))
+			_rudder(s, size, data.get("tiller", false), float(data.get("arm", 0.95)))
 		"ballast":
 			_ballast(s, data)
 		"bag":
@@ -798,6 +798,8 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 			Rowing.soup(s, data)
 		"oars":
 			pass  # вёсла живут своим узлом
+		"kit":
+			Wherry.soup(s, data)
 		"cap":
 			var p := PackedVector3Array()
 			for i in data.e.size() / 3:
@@ -1028,14 +1030,11 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 		for q: Array in spans:
 			if q[1] - q[0] < 0.05:
 				continue
-			q[1] = minf(q[1], lid(data, absf(z), q[1])) + (0.03 if q[1] >= y1 else 0.0)  # под самую крышу
+			q[1] = minf(q[1], lid(data, absf(z), q[1]))
 			if q[1] - q[0] < 0.05:
 				continue
 			var tone := 0.90 + 0.14 * fmod(i * 0.61 + float(data.x), 1.0)
-			# Внахлёст, через одну чуть глубже: сквозь стену не светит.
-			var in_ := 0.014 * (i % 2 * 2 - 1)
-			var lap := w * 0.5 + (0.02 if walls[i][2] else 0.026)
-			_beam(s, PackedVector3Array([Vector3(in_, q[0] - mid, z), Vector3(in_, q[1] - mid, z)]), [Vector3(0, 0, lap), Vector3(0, 0, lap)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
+			_beam(s, PackedVector3Array([Vector3(0, q[0] - mid, z), Vector3(0, q[1] - mid, z)]), [Vector3(0, 0, w * 0.5 - 0.006), Vector3(0, 0, w * 0.5 - 0.006)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
 	for y: float in [lerpf(y0, y1, 0.22), lerpf(y0, y1, 0.86)]:
 		s.mark("rail")
 		var b := breadth(data, y) - 0.10
@@ -1069,7 +1068,7 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 			s.mark("door:%d" % (j * 4 + k))
 			var z := (k + 0.5) * DOOR.x / 4.0
 			var p := hang + turn * Vector3(0, 0, z)
-			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012), turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
+			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005), turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
 		s.mark("bar")
 		for y: float in [0.25, h - 0.25]:
 			_beam(s, PackedVector3Array([hang + turn * Vector3(0.035, y, 0.04), hang + turn * Vector3(0.035, y, DOOR.x - 0.05)]), [turn * Vector3(0.015, 0, 0), turn * Vector3(0.015, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
@@ -1250,14 +1249,14 @@ static func _hang(s: Soup, size: Vector3, data: Dictionary) -> void:
 
 
 ## Перо руля на петлях. Поворачивается за штурвалом отдельным узлом, см. Vehicle.
-static func _rudder(s: Soup, size: Vector3, tiller := false) -> void:
+static func _rudder(s: Soup, size: Vector3, tiller := false, arm := 0.95) -> void:
 	var h := size.y
 	if tiller:
 		# Шлюпочный руль: одно перо на двух петлях и румпель внутрь лодки.
 		_beam(s, PackedVector3Array([Vector3(-size.x * 0.45, -h * 0.5, 0), Vector3(-size.x * 0.34, h * 0.05, 0), Vector3(-0.09, h * 0.46, 0)]), [Vector3(size.x * 0.45, 0, 0), Vector3(size.x * 0.36, 0, 0), Vector3(0.075, 0, 0)], [Vector3(0, 0, 0.026), Vector3(0, 0, 0.026), Vector3(0, 0, 0.03)], BOARD, 18.0)
 		for y: float in [-h * 0.28, h * 0.18]:
 			_beam(s, PackedVector3Array([Vector3(0.10, y, 0), Vector3(-size.x * 0.6, y, 0)]), [Vector3(0, 0, 0.034), Vector3(0, 0, 0.034)], [Vector3(0, 0.022, 0), Vector3(0, 0.022, 0)], Color(0.62, 0.50, 0.28), 0.0)
-		_beam(s, PackedVector3Array([Vector3(-0.12, h * 0.50, 0), Vector3(0.42, h * 0.56, 0), Vector3(0.95, h * 0.60, 0)]), [Vector3(0, 0, 0.036), Vector3(0, 0, 0.03), Vector3(0, 0, 0.022)], [Vector3(0, 0.036, 0), Vector3(0, 0.03, 0), Vector3(0, 0.022, 0)], DARK, 12.0)
+		_beam(s, PackedVector3Array([Vector3(-0.12, h * 0.50, 0), Vector3(arm * 0.44, h * 0.56, 0), Vector3(arm, h * 0.60, 0)]), [Vector3(0, 0, 0.036), Vector3(0, 0, 0.03), Vector3(0, 0, 0.022)], [Vector3(0, 0.036, 0), Vector3(0, 0.03, 0), Vector3(0, 0.022, 0)], DARK, 12.0)
 		return
 	# Перо цельное и толстое: книзу шире, кверху сходится к баллеру.
 	tube(s, PackedVector3Array([Vector3(-size.x * 0.50, -h * 0.5, 0), Vector3(-size.x * 0.48, -h * 0.1, 0), Vector3(-size.x * 0.36, h * 0.22, 0), Vector3(-size.x * 0.22, h * 0.46, 0)]), [Vector3(size.x * 0.50, 0, 0), Vector3(size.x * 0.48, 0, 0), Vector3(size.x * 0.36, 0, 0), Vector3(size.x * 0.22, 0, 0)], [Vector3(0, 0, 0.10), Vector3(0, 0, 0.10), Vector3(0, 0, 0.09), Vector3(0, 0, 0.08)], BOARD, 18.0, 8, 0.6, 0.6)
@@ -1783,6 +1782,13 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out = Hatch.shapes(p.size, p.data)
 		"net", "hang", "flag", "cap", "oars", "lock", "chart", "steps":
 			pass  # по ним лезут, а не упираются
+		"kit":
+			for q: Array in Wherry.solid(p.data):
+				out.append(_hull_of((q[0] as Vector3) - Vector3(0, 0, q[1].z), (q[0] as Vector3) + Vector3(0, 0, q[1].z), Vector3(q[1].x, 0, 0), Vector3(0, q[1].y, 0)))
+		"thwart" when p.data.has("leg"):
+			for e: float in [-1.0, 1.0]:
+				var z := Vector2(float(p.data.get("aisle", Rowing.AISLE)), float(p.data.half))
+				out.append(_hull_of(Vector3(0, -float(p.data.leg) * 0.5, z.x * e), Vector3(0, -float(p.data.leg) * 0.5, z.y * e), Vector3(0.12, 0, 0), Vector3(0, float(p.data.leg) * 0.5, 0)))
 		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley", "thwart":
 			var b := BoxShape3D.new()
 			b.size = p.size
@@ -1791,7 +1797,7 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 				c.points = PackedVector3Array([Vector3(0.05, -p.size.y * 0.5, 0.05), Vector3(0.05, p.size.y * 0.5, 0.05), Vector3(-p.size.x, -p.size.y * 0.4, 0.05), Vector3(-p.size.x, p.size.y * 0.3, 0.05), Vector3(0.05, -p.size.y * 0.5, -0.05), Vector3(0.05, p.size.y * 0.5, -0.05), Vector3(-p.size.x, -p.size.y * 0.4, -0.05), Vector3(-p.size.x, p.size.y * 0.3, -0.05)])
 				out.append(c)
 				if p.data.get("tiller", false):
-					out.append(_hull_of(Vector3(-0.05, p.size.y * 0.51, 0), Vector3(0.90, p.size.y * 0.595, 0), Vector3(0, 0.045, 0), Vector3(0, 0, 0.045)))  # румпель: за него берутся
+					out.append(_hull_of(Vector3(-0.05, p.size.y * 0.51, 0), Vector3(float(p.data.get("arm", 0.95)) - 0.05, p.size.y * 0.595, 0), Vector3(0, 0.045, 0), Vector3(0, 0, 0.045)))  # румпель: за него берутся
 			else:
 				out.append(b)
 		"skin", "deck", "inner", "trim", "port":
@@ -1855,7 +1861,7 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return (size.x + float(data.get("rise", 1.0)) * 2.2) * KEEL.x * KEEL.y
 		"rib":
 			return (float(data.w) * 2.0 + float(data.top[0]) + float(data.top[1])) * RIB.x * RIB.y
-		"net", "hang", "flag", "cap", "oars", "lock", "chart":
+		"net", "hang", "flag", "cap", "oars", "lock", "chart", "kit":
 			return 0.01
 		"coam", "steps":
 			return 0.03

@@ -7,7 +7,7 @@
 Пачка: «сценарий,буквы,минуты,пометки» через точку с запятой. Полный список - check.list. Строка «прогоны: elder jes; shop o; menu»
 в сообщении коммита оставляет только названное; «save +BUILTO_RELOAD» - то же с такой переменной окружения, «shipyard k13 =1700» - с таким
 пределом в секундах, «defend c @11» - с зерном 11, «camp @7б» - повтор с обычным зерном (у него своё имя в журналах),
-отдельный «!» - один заход, даже если провал.
+отдельный «!» - один заход, даже если провал; «indiaman liner1:rwmq» - два слова сценарию.
 
 Сравнение времени: строка «пара: <дерево> load g; load b» вместо «прогоны:» - по машине на прогон, ничего рядом; вперемежку прежняя игра
 (готовая, из кэша по её дереву) и эта, дважды, потом обе с отладчиком. Вместо дерева «-» - только эта.
@@ -110,7 +110,7 @@ def plan():
 def play(what, letters, flags, log):
     """Один заход: (код, секунды, весь вывод)."""
     seed = next((re.match(r"@(\d+)", k)[1] for k in flags if k[0] == "@"), SEED)
-    args = ["--menu"] if what == "menu" else ["--auto", what, seed] + ([letters] if letters else [])
+    args = ["--menu"] if what == "menu" else ["--auto", what, seed] + (letters.split(":") if letters else [])
     t = time.monotonic()
     with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
         # Своя папка у каждого: миры и настройки соседей не мешают.
@@ -170,7 +170,7 @@ def check(job):
     total = 0
     first = ""
     for turn in (1, 2):
-        log = f"{LOGS}/{what}_{tag.replace(' ', '_') or 'all'}_{turn}.log"
+        log = f"{LOGS}/{what}_{tag.replace(' ', '_').replace(':', '-') or 'all'}_{turn}.log"
         rc, sec, text, why = play(what, letters, flags, log)
         total += sec
         fails = [q.strip()[4:].strip().replace("|", "/") for q in re.findall(r"^ +FAIL.*$", text, re.M)]

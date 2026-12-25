@@ -1417,8 +1417,6 @@ func keel_plan() -> Dictionary:
 		yaw = atan2((sl.dir as Vector3).z, -(sl.dir as Vector3).x) - PI * 0.5
 	var r := Yard._plan_keel({"id": "keel", "n": 1, "l": float(o.l)}, {"position": c, "normal": Vector3.UP}, null, yaw)
 	r.data.hull = int(o.hull)
-	if o.has("draw"):
-		r.data.draw = o.draw
 	return r
 
 
@@ -2095,7 +2093,16 @@ func restore(d: Dictionary) -> void:
 		o.none = (o.get("none", []) as Array) + ["hold", "ballast"]
 	if not o.has("hatches"):
 		o.hatches = "keep"
+	if not o.has("oars"):
+		# В заказе прежней сборки вёсел не было: его и достраивают таким.
+		o.oars = []
+		o.bench = []
+		o.kit = false
+		o.none = (o.get("none", []) as Array) + ["oars"]
+	var wheel: bool = not o.has("rig")  # заказ прежней сборки: штурвал и руль к нему могут уже стоять
 	o.merge(Draft.model(str(o.model), float(o.l)) if Shipwright.PLANS.has(o.get("model", "")) else Draft.like(float(o.l)))
+	if wheel:
+		o.erase("tiller")
 	line = d.get("line", [])
 	at = G.vec(d.at) if not (d.get("at", []) as Array).is_empty() else Vector3.INF
 	nose = G.vec(d.get("nose", [1, 0, 0]))

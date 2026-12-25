@@ -33,7 +33,6 @@ func setup(p: Build.Piece) -> void:
 	add_child(_leaf)
 	var off := Vector3(-_leaf.position.x, 0, 0)
 	var frame := MeshInstance3D.new()
-	_frame = frame
 	Shade.cast(frame, true)
 	frame.material_override = G.mat("solid")
 	add_child(frame)
@@ -63,17 +62,6 @@ func setup(p: Build.Piece) -> void:
 	if p.data.get("open", false):
 		_angle = 1.7
 		_leaf.rotation.y = _angle
-
-
-var _frame: MeshInstance3D
-
-
-## Рама неподвижна: её тень входит в общую сетку участка, см. Build._mould_shade. Пусто - рама ещё лепится и пока бросает тень сама.
-func still_shade() -> Array:
-	if raw or _frame == null or _frame.mesh == null or _frame.mesh.get_surface_count() == 0:
-		return []
-	Shade.cast(_frame, false)
-	return [_frame.mesh, piece.xf]
 
 
 var lean := false  # поодаль вместо окна стоит его простая модель, общая на участок
