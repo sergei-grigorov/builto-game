@@ -56,6 +56,9 @@ func run(t: Node, seed_v: int) -> void:
 	if only.contains("t"):
 		S.meet(ship, "trader")
 		t.ok(S.ships.size() == 1, "торговец на горизонте")
+		var far := S.ships[0].v.global_position.distance_to(P.global_position)
+		t.ok(far > Rim.sight(), "и появился там, где его ещё не видно: %.0f м" % far)
+		S.ships[0].v.global_position = ship.global_position - ship.global_basis.z * 140.0
 		await t.sec(3.0)
 		t.ok(not S.long, "дальний ход прервался")
 		var q := S.ships[0]

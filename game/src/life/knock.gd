@@ -29,9 +29,13 @@ static func gates(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 		var doors := Shaped.doors_of(p.data)
 		if doors.is_empty():
 			continue
+		# Из двух дверей - та, что ближе к месту, но охотнее уже открытая: иначе входил бы в одну, выходил в другую и оставлял её настежь.
 		var best := 0
+		var bd := INF
 		for i in doors.size():
-			if absf((p.xf * Vector3(0, 0, doors[i])).x - b.x) < absf((p.xf * Vector3(0, 0, doors[best])).x - b.x):
+			var far := absf((p.xf * Vector3(0, 0, doors[i])).x - b.x) - (2.5 if Shaped.ajar(p.data, i) else 0.0)
+			if far < bd:
+				bd = far
 				best = i
 		var c := p.xf * Vector3(0, 0, float(doors[best]))
 		c.y = y

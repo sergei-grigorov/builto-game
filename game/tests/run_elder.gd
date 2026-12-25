@@ -638,6 +638,11 @@ func _helm() -> void:
 		return
 	var c := E.voyage.lent()
 	T.ok(c != null and c.vessel == _ship and _ship.folk == "" and int(v.pop) == 12 - c.mates.size() and c.mates[0].get("cap", false), "команда %d, капитан %s, в деревне осталось %d" % [c.mates.size(), c.mates[0].name, int(v.pop)])
+	# Отплывают, когда вся команда на борту: люди идут из деревни сами.
+	Engine.time_scale = 4.0
+	T.ok(await T.till(func() -> bool: return not c.ashore and c.mates.all(func(m: Dictionary) -> bool: return c.person(m) == null or c._aboard(c.person(m))), 90.0), "команда поднялась на борт")
+	Engine.time_scale = 1.0
+	G.sky.time = floorf(G.sky.time) + 1.34
 	T.ok(E.voyage.take(v, _ship) != "", "второй раз не взять")
 	var d: Dictionary = bytes_to_var(var_to_bytes(c.save()))
 	T.ok(d.loan == str(v.id), "запись помнит, чьё судно")

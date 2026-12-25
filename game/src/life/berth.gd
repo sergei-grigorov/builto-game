@@ -441,9 +441,54 @@ static func bunk(v: Vehicle, k: int, n: int, captain: bool) -> Dictionary:
 		if k < beds.size():
 			var o: Vector3 = (beds[k].xf as Transform3D).origin
 			return {"at": Vector3(o.x, float(level_at(v, o.y).get("y", o.y)) + 0.02, o.z), "yaw": (beds[k].xf as Transform3D).basis.get_euler().y}
+		return nook(v, k - beds.size())
 	if p == null or k >= n:
 		return {}
 	return {"at": p.xf.origin + Vector3(0, -0.10 if p.fix == "sling" else 0.02, 0), "yaw": p.xf.basis.get_euler().y}
+
+
+static var _nooks: Dictionary = {}  # судно -> [его rev, места]
+
+
+## На малом судне ни подпалубы, ни гамаков: спят на досках у бортов, в стороне от мачты, штурвала и люков. k - которое место.
+static func nook(v: Vehicle, k: int) -> Dictionary:
+	var was: Array = _nooks.get(v.get_instance_id(), [])
+	if was.is_empty() or int(was[0]) != v.rev:
+		if _nooks.size() > 16:
+			_nooks.clear()
+		was = [v.rev, _nook(v)]
+		_nooks[v.get_instance_id()] = was
+	return was[1][k] if k < was[1].size() else {}
+
+
+static func _nook(v: Vehicle) -> Array:
+	var out := []
+	var l := {}
+	for o: Dictionary in levels(v):
+		if l.is_empty() or o.wide.size() > l.wide.size():
+			l = o
+	if l.is_empty() or l.wide.is_empty():
+		return out
+	var y := float(l.y)
+	var shun := []
+	for p in v.parts:
+		var o := p.xf.origin
+		if p.item == "mast" or absf(o.y - y - 0.5) < 1.1 and (p.data.get("form", "") in ["galley", "grate"] or p.fix in ["helm", "table", "bed", "ladder", "pump", "chest", "barrel", "bench", "sit", "workbench", "lashed", "cannon"] or p.item == "cannon"):
+			shun.append([Vector2(o.x, o.z), 0.35 if p.item == "mast" else maxf(p.size.x, p.size.z) * 0.5 + 0.1])
+	var z := float((l.wide.keys() as Array).min()) * 0.25 + 1.0
+	var end := float((l.wide.keys() as Array).max()) * 0.25 - 1.0
+	while z < end:
+		var w := breadth(l, z - 0.9, z + 0.9)
+		for side: float in [-1.0, 1.0]:
+			var x := ((float(w[1]) if side > 0.0 else -float(w[0])) - 0.42) * side
+			if x * side < 0.3 or (l.walls as Array).any(func(q: float) -> bool: return absf(q - z) < 1.0):
+				continue
+			# Ложится вдоль борта: ни ногами, ни головой ни во что.
+			var free := shun.all(func(q: Array) -> bool: return Vector2(x, clampf((q[0] as Vector2).y, z - 0.9, z + 0.9)).distance_to(q[0]) > float(q[1]) + 0.25)
+			if free and out.all(func(q: Dictionary) -> bool: return absf(q.at.x - x) > 0.65 or absf(q.at.z - z) > 1.9):
+				out.append({"at": Vector3(x, y + 0.02, z), "yaw": 0.0})
+		z += 0.25
+	return out
 
 
 # --- ходьба по судну

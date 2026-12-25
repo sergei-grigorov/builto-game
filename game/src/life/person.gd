@@ -231,6 +231,8 @@ var _look_t := 0.0
 var _aimed := Vector3.INF  # к какой цели шёл и как близко к ней подходил
 var _best := 0.0
 var _vain := 0.0
+var _mark := Vector3.INF  # откуда за последние секунды так и не ушёл
+var _mark_t := 0.0
 var _trod := 0.0  # сколько прошёл с прошлой отметки на тропе
 
 
@@ -477,7 +479,17 @@ func _physics_process(dt: float) -> void:
 		_vain = 0.0
 	else:
 		_vain += dt
-	if sp > 0.0 and _vain > 6.0 and d <= 25.0:
+	# Скребётся о стенку: шаги вроде есть, а место то же. Тогда не ждёт, пока совсем упрётся, а ищет другую дорогу.
+	if sp <= 0.0 or aside != Vector3.ZERO or _mark == Vector3.INF or G.flat(global_position - _mark).length() > 1.2:
+		_mark = global_position
+		_mark_t = 0.0
+	else:
+		_mark_t += dt
+	if _mark_t > 4.0 and (brain != null or not _steps.is_empty()):
+		_mark_t = 0.0
+		_stuck = 0.0
+		_baffled()
+	elif sp > 0.0 and _vain > 6.0 and d <= 25.0:
 		_vain = 0.0
 		_hand = -_hand
 		_goal = global_position + dir.normalized().rotated(Vector3.UP, _hand * G.rng.randf_range(1.2, 2.2)) * G.rng.randf_range(5.0, 9.0)
@@ -1155,6 +1167,9 @@ func _free_will() -> void:
 	state = "idle"
 	_t = 0.0
 	if b.ghost:
+		if Leaver.wants(self, b):
+			Leaver.send(self)
+			return
 		G.folk.people.erase(self)
 		queue_free()
 

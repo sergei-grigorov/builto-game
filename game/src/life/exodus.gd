@@ -4,7 +4,6 @@ extends RefCounted
 ## и селятся у неё или ставят свою деревню на месте. Изгнанных с судна высаживает шлюпка. Вдали от игрока это только точка на
 ## дороге, рядом - живые люди, их стоянки и следы этих стоянок, которые за неделю сравниваются с землёй.
 
-const SHOW := 80.0
 const FAR := 700.0  # дальше этого лагерь считается дальним
 const WAIT := 7.0  # сколько суток ждут игрока рядом
 const WAIT_FAR := 3.5  # и сколько вдали: оттуда видно, что он не вернётся
@@ -124,7 +123,7 @@ func _float(b: Dictionary, dt: float) -> void:
 	G.folk.caravan.draw(f, dt, Lang.t("Ищут новое место") if b.to == "" else Lang.t("Плывут в деревню %s") % G.folk.villages[b.to].name)
 	var p := Caravan.head(f)
 	b.at = G.arr(p)
-	var near := G.flat(p).distance_to(G.flat(G.player.global_position)) < (SHOW + 14.0 if _men.has(b.id) else SHOW)
+	var near := Rim.near(p, _men.has(b.id))
 	if near and not _men.has(b.id):
 		_show(b, G.folk.caravan._dry(f, p, 0) if f.stage == "tie" else p)
 		for i in (b.men as Array).size() if f.stage != "tie" else 0:
@@ -340,8 +339,8 @@ func _step(b: Dictionary, dt: float) -> void:
 	var night := h > 19.5 or h < 5.6
 	var p := G.vec(b.at)
 	# Скрываются чуть дальше, чем показываются: иначе на самой границе ватага топчется, то появляясь, то исчезая.
-	var near := G.flat(p).distance_to(G.flat(G.player.global_position)) < (SHOW + 14.0 if _men.has(b.id) else SHOW)
-	if near and not _men.has(b.id):
+	var near := Rim.near(p, _men.has(b.id))
+	if near and not _men.has(b.id) and Seaway.depth(p) < 0.4:
 		_show(b, p)
 	elif not near and _men.has(b.id):
 		_hide(b)
@@ -783,11 +782,11 @@ func _camps() -> void:
 		var was: Dictionary = _seen.get(s.id, {})
 		if k == 1 and not was.is_empty() and was.stage == 0 and is_instance_valid(was.get("fire")) and (was.fire as Fire).lit and G.sky.time - float(s.t) < 0.012:
 			continue  # костёр как раз заливают
-		if not was.is_empty() and (d > 120.0 or was.stage != k):
+		if not was.is_empty() and (d > 140.0 or was.stage != k and Rim.unseen(G.vec(s.at))):
 			_wipe(s.id)
 		if k == 4:
 			stops.erase(s)
-		elif d < 95.0 and not _seen.has(s.id):
+		elif d < 125.0 and not _seen.has(s.id) and (d > 100.0 or s.live or Rim.unseen(G.vec(s.at))):
 			_dress(s, k)
 
 

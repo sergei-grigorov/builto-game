@@ -212,6 +212,8 @@ func _cabin() -> void:
 		R._out.clear()
 		if bar:
 			var g := Knock.door_to(v, c.out)
+			if g.is_empty():
+				return  # дверь осталась открытой: об этом уже сказано
 			Knock.lock(Knock.leaf(v, g), v, g.i, 1 if (c.at as Vector3).z > Knock.leaf(v, g).xf.origin.z else -1)
 		T.ok(R.tell(s, "test%s" % bar, "проверка", false), "послали: %s" % R.now.get("m", {}).get("name", "-"))
 		var shut := not Knock.door_to(v, c.out).is_empty()

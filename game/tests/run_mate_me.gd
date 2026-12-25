@@ -210,6 +210,8 @@ func pick(t: Node) -> int:
 	if K.guarded():
 		print("      смотрит ", K.guarded().pname, " ", K.guarded().state, ", караульный ", warden().pname if warden() else "-")
 	while not K.me.held.get("loose", false) and n < 30:
+		if K.guarded():
+			await wait(t, func() -> bool: return K.guarded() == null, 10.0)  # кто-то повернулся: замирает
 		K.fiddle()
 		n += 1
 		await t.sec(0.1)
@@ -329,6 +331,10 @@ func _e(t: Node) -> void:
 	var caught: bool = await wait(t, func() -> bool: return step() != "run", 60.0)
 	t.ok(caught and int(K.me.held.get("tries", 0)) == 1 and float(K.me.held.ration) < 1.0 and int(K.me.held.days) >= 2, "поймали: пайка %.1f, дней %d" % [float(K.me.held.get("ration", 1.0)), int(K.me.held.days)])
 	await obey(t, func() -> bool: return step() in ["", "in"], 60.0)
+	if K.me.held.has("bowl"):
+		# Подошло время миски: руки развязали на еду, поел - связали снова.
+		K.penance.eat()
+		K.penance.drink()
 	t.ok(step() == "in" and K.tied(), "снова связан: шаг «%s», дело «%s», как «%s», связан %s" % [step(), K.me.get("held", {}).get("what", "-"), K.me.get("held", {}).get("how", "-"), K.tied()])
 	# И ушёл совсем.
 	var rep := int(vil.rep)
