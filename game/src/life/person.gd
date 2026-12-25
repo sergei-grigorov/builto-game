@@ -661,6 +661,8 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		if on <= 0.0:
 			return [dir, sp, Vector3.ZERO]
 		if not busy and on > dir.length() - 0.2 and (me + dir).length() < room:
+			if r > room + 0.45:
+				return [dir, sp, Vector3.ZERO]  # идёт к самому игроку: подходит, чтобы можно было говорить, а не встаёт поодаль
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), 0.1)
 			return [Vector3.ZERO, 0.0, Vector3.ZERO]  # цель у самых ног игрока: ждёт в двух шагах
 		if (me + u * on).length() < room and r < room + 1.4:
@@ -1232,7 +1234,11 @@ func _follow(dt: float) -> Vector3:
 			var gap := Toil.short(self, s)
 			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.has("track"):
 				s.near = float(s.get("near", 0.0)) + dt
-				return ((s.face as Vector3) - global_position) * Vector3(1, 0, 1)
+				var on := ((s.face as Vector3) - global_position) * Vector3(1, 0, 1)
+				# Половицу и печь кладут через низкую стену: за ней уже дом, внутрь стройки не ступают.
+				var yard := Route.plot(village) if s.do == "build" else []
+				if yard.is_empty() or Route.gap(yard, global_position + on.limit_length(0.3)) > 0.3:
+					return on
 			if not Toil.begin(self, s):
 				_drop_steps()
 				return Vector3.ZERO

@@ -3,9 +3,6 @@ extends RefCounted
 ## Дорожка по точкам: в дверь, по лестнице, на леса и обратно. Идёт как жильцы деревни (Person._tread): без столкновений, потому что
 ## косяки и ступени в сетке движения слишком тесные. Наверху можно поработать, а потом спуститься той же дорогой.
 
-const PIECE := 6.0  # двери ищут кусками дороги не длиннее этого
-const LOOK := 240.0  # и не дальше этого: дома столько не проходят
-
 var pts := PackedVector3Array()
 var acts: Array = []  # что сделать на месте: {t, face, fn, undo, at}
 var carry := ""  # что несёт
@@ -62,7 +59,6 @@ func drop(q: Person) -> Trip:
 func go(q: Person, dt: float) -> bool:
 	q.velocity = Vector3.ZERO
 	if _doors.is_empty():
-		_sane()
 		_doors = _find(q.global_position)
 		if first.is_valid():
 			first.call()
@@ -85,14 +81,6 @@ func go(q: Person, dt: float) -> bool:
 	if after.is_valid():
 		after.call()
 	return true
-
-
-## Точка без места (Vector3.INF) увела бы человека в никуда: такие выбрасывают.
-func _sane() -> void:
-	for i in range(pts.size() - 1, -1, -1):
-		if not pts[i].is_finite():
-			push_warning("дорожка с точкой без места: %s" % [pts])
-			pts.remove_at(i)
 
 
 func _step(q: Person, dt: float) -> void:
@@ -171,27 +159,15 @@ func _act(q: Person, dt: float) -> void:
 				q.brain.task = ""
 
 
-## Двери рядом с дорогой: открывает и закрывает за собой. Дорогу смотрят короткими кусками: поиск в ядре перебирает клетки шара, и на
-## отрезке в сотни метров это миллионы пустых клеток - игра вставала намертво.
+## Двери рядом с дорогой: открывает и закрывает за собой.
 func _find(from: Vector3) -> Array[int]:
 	var out: Array[int] = [-1]
-	if not from.is_finite():
-		return out
-	var up := Vector3(0, 0.9, 0)
 	var a := from
-	var left := LOOK
 	for p in pts:
-		var n := maxi(1, ceili(a.distance_to(p) / PIECE))
-		for i in n:
-			if left <= 0.0:
-				return out
-			var c := a.lerp(p, float(i) / n)
-			var e := a.lerp(p, float(i + 1) / n)
-			left -= maxf(c.distance_to(e), 0.1)
-			for id in G.build.structure.near((c + e) * 0.5 + up, c.distance_to(e) * 0.5 + 0.4):
-				var q: Build.Piece = G.build.parts.get(id)
-				if q and q.item == "door" and not id in out and Geometry3D.get_closest_point_to_segment(q.xf.origin, c + up, e + up).distance_to(q.xf.origin) < 0.75:
-					out.append(id)
+		for id in G.build.structure.near((a + p) * 0.5 + Vector3(0, 0.9, 0), a.distance_to(p) * 0.5 + 0.4):
+			var q: Build.Piece = G.build.parts.get(id)
+			if q and q.item == "door" and not id in out and Geometry3D.get_closest_point_to_segment(q.xf.origin, a + Vector3(0, 0.9, 0), p + Vector3(0, 0.9, 0)).distance_to(q.xf.origin) < 0.75:
+				out.append(id)
 		a = p
 	return out
 

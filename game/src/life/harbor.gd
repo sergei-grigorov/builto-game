@@ -1106,7 +1106,10 @@ func _adrift_off(s: Vehicle, v: Dictionary) -> bool:
 		if Seaway.depth(p) < 0.8:
 			continue
 		p.y = G.world.water_level(p.x, p.z) + 0.15
-		var b := Shipwright.spawn("dinghy", Transform3D(Basis(Vector3.UP, s.global_rotation.y), p), 3)
+		var xf := Transform3D(Basis(Vector3.UP, s.global_rotation.y), p)
+		if not _open_water(xf):
+			continue  # с этого борта причал или другое судно: шлюпка встала бы прямо в него
+		var b := Shipwright.spawn("dinghy", xf, 3)
 		G.player.velocity = Vector3.ZERO
 		G.player.deck = null
 		G.player.global_position = p + Vector3(0, 0.8, 0)
@@ -1122,6 +1125,17 @@ func _adrift_off(s: Vehicle, v: Dictionary) -> bool:
 		G.say(Lang.t("Капитан высадил тебя в шлюпку: весло, хлеб и плыви куда хочешь"), "bad")
 		return true
 	return false
+
+
+## Есть ли на воде место шлюпке: ни причала, ни чужого борта.
+static func _open_water(xf: Transform3D) -> bool:
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(2.4, 2.2, 5.8)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.collision_mask = G.LAYER_BUILD | G.LAYER_VEHICLE
+	q.transform = xf.translated(Vector3(0, 0.8, 0))
+	return G.game.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 ## Запереть в трюме до порта. Там либо выгонят, либо посадят.
