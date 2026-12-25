@@ -23,7 +23,7 @@ var lane := {}  # путь торговца к ближайшему порту: 
 
 func launch(at: Vector3, foe: Vehicle) -> void:
 	var to := (foe.global_position - at) * Vector3(1, 0, 1)
-	_way = to.normalized().rotated(Vector3.UP, 0.25 if kind == "trader" else 0.1)
+	_way = to.normalized().rotated(Vector3.UP, 0.7 if kind == "trader" else 0.1)
 	var model := "cutter" if foe._len < 14.0 else "ketch" if kind == "trader" or foe._len < 20.0 else "brig"
 	v = Shipwright.spawn(model, Transform3D(Basis.looking_at(_way, Vector3.UP), at + Vector3(0, 0.1, 0)))
 	v.folk = "sea"
@@ -60,7 +60,7 @@ func _physics_process(dt: float) -> void:
 	var me: Vector3 = foe.global_position if foe else G.player.global_position
 	var to := (me - v.global_position) * Vector3(1, 0, 1)
 	var far := to.length()
-	if far > maxf(330.0, Rim.sight() * 1.5) or _life < 0.0 and far > Rim.sight():
+	if far > 330.0 or _life < 0.0 and far > 150.0:
 		_leave()
 		return
 	if v.sunk or v.lost or v.water > v._room * 0.75 or v.global_basis.y.y < 0.3:

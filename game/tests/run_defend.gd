@@ -93,7 +93,7 @@ func _crew(who: Array, at: Vector3) -> void:
 
 func _who(m: Dictionary) -> String:
 	var q := s.person(m)
-	return "%s: %s" % [m.name, "нет" if q == null else "%s %s %s здоровье %d" % [q.state, q.alarm.get("do", "-"), q._want_tool(), q.hp]]
+	return "%s: %s" % [m.name, "нет" if q == null else "%s %s %s здоровье %d, %s" % [q.state, q.alarm.get("do", "-"), q._want_tool(), q.hp, (q.global_position - home).round()]]
 
 
 func _all() -> String:
@@ -141,7 +141,7 @@ func _camp() -> void:
 	_clock(22.5)
 	await T.sec(50.0)
 	print("    ночью: ", _all())
-	var up := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null and not s.person(m).state in ["sleep", "sit"])
+	var up := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m)._want_tool() == "torch" and G.folk.defend.on_watch(s, m))
 	T.ok(up.size() == 1 and not s.person(up[0]).woman, "караулит один мужчина: %s" % [up.map(func(m: Dictionary) -> String: return m.name)])
 	Engine.time_scale = 1.0
 	var c := _beast("wolf", home + Vector3(20, 0, 4))

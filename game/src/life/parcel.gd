@@ -793,9 +793,7 @@ func _carry(p: Dictionary, sec: float) -> void:
 	var me := G.player.global_position
 	var q: Person = r.get("q") if is_instance_valid(r.get("q")) else null
 	var live := q != null and q.brain is Porter
-	var near := Rim.near(man, live)
-	if not live and G.terrain.loaded(man) and man.distance_to(me) < SHOW and (not p.held or G.folk._live.has(p.v) and man.distance_to(G.vec(p.shop)) < 12.0):
-		near = true  # тюк лежит на виду: сам он не уйдёт, ждёт живого носильщика
+	var near := G.terrain.loaded(man) and man.distance_to(me) < (SHOW + 15.0 if live else SHOW)
 	if _halt(p) != "":
 		if live:
 			(q.brain as Porter).halt()
@@ -837,7 +835,7 @@ func _send_man(p: Dictionary, r: Dictionary) -> void:
 		p.man = G.arr(q.global_position)
 		p.held = false  # новый человек сперва дойдёт до ноши
 	else:
-		if not Rim.unseen(at):
+		if Brain.seen(at + Vector3(0, 1, 0), 45.0):
 			return  # на глазах из воздуха не появляются
 		q = Brain.spawn(v, 340 + int(p.id) % 40, "trader", at, w)
 	r.q = q
@@ -1112,7 +1110,7 @@ class Porter extends Brain:
 			if not q._steps.is_empty():
 				q._drop_steps()
 			var v := Brain.to(q, G.vec(p.shop))
-			if v.length() < 4.0 or not ghost and q.global_position.distance_to(q.home) < 14.0 or ghost and Rim.unseen(q.global_position):
+			if v.length() < 4.0 or not ghost and q.global_position.distance_to(q.home) < 14.0 or ghost and not Brain.seen(q.global_position + Vector3(0, 1, 0), 50.0):
 				done = true
 			q.state = "walk"
 			bound = G.vec(p.shop)

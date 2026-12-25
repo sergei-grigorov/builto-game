@@ -200,14 +200,14 @@ func _step(w: Dictionary, id: int) -> void:
 		if d > EAR:
 			continue
 		if not q.alarm.is_empty():
-			if q.alarm.id == id:
-				men.append(q) if q.alarm.do == "fight" else null
+			if q.alarm.id == id and q.alarm.do == "fight":
+				men.append(q)
 			continue
 		if not able(q) or not _cares(q, foe):
 			continue
 		if man(q) and q.hp >= WEAK:
 			near.append(q)
-		elif d < NEAR and not (q.state == "sleep" and c._walled(q.global_position)):
+		elif d < NEAR and not (q.brain == null and q.state == "sleep" and c._walled(q.global_position)):
 			_enlist(q, w, id, "hide")
 	near.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(c.global_position) < b.global_position.distance_squared_to(c.global_position))
 	for q in near:
