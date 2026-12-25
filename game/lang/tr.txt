@@ -2942,14 +2942,14 @@ Gözlerin kapanıyor. Yerde bile olsa uyu
 Gün boyunca yorulursun; koşarsan, ağır çalışırsan ya da yaralanırsan daha çabuk. Güç çubuğunun gri ucu yorgunluktur: uyuyana dek gücün oraya ulaşmaz.
 Yatakta, serili yatakta ya da hamakta geçen bir gece yorgunluğun tamamını alır, çıplak yer ise bir kısmını. Soğuk, yağmur ve açlık uykuyu bozar. Uykunu alırsan birkaç saat boyunca gücün daha hızlı döner ve yaraların iyileşir.
 Başına nişan al: darbe daha güçlü olur. Yaralı hayvan topallar ve güçten düşer, kaçarsa yerdeki damlaları izle.
-
-
+önceki kenar yumuşatma
+çim kenarı yol gibi
 Sırt çantasında yer aç: kaya elde taşınır
-
-
+Külü boşalt
+Odun ıslak: sürtmek iki kat uzun sürer
 Bordadan merdiven sarkıyor: ona doğru yüz
 Borda yüksek ve merdiven sarkıtılmamış
 Tekneye çık
 Teknede basacak yer yok
-
-
+Tezgâh yap: 1 kütük, 4 sopa, 2 ip
+Yağmurda odun ıslaktır, ateş zayıflar ve daha çabuk tükenir, fırtına ise söndürür: üstüne sundurma yap.

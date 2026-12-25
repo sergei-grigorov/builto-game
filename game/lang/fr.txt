@@ -2942,14 +2942,14 @@ Tes yeux se ferment. Dors, même par terre
 La fatigue vient au fil de la journée, plus vite si tu cours, travailles dur ou es blessé. Le bout gris de la barre d'énergie, c'est la fatigue : les forces n'y reviendront qu'après le sommeil.
 Une nuit dans un lit, sur une couche ou dans un hamac efface toute la fatigue, à même le sol une partie seulement. Le froid, la pluie et la faim gênent le sommeil. Bien reposé, tu reprends des forces plus vite et tes blessures guérissent pendant quelques heures.
 Vise la tête : le coup est plus fort. Un animal blessé boite et s'affaiblit, et s'il s'enfuit, suis les gouttes au sol.
-
-
+lissage précédent
+bord du gazon comme un chemin
 Libère une case dans le sac : un rocher se porte à deux mains
-
-
+Retirer les cendres
+Bois mouillé : frotter prend deux fois plus de temps
 Une échelle pend au flanc : nage jusqu'à elle
 Le bord est haut et aucune échelle ne pend
 Monter à bord
 Pas de place où poser le pied à bord
-
-
+Fabrique un établi : 1 rondin, 4 bâtons, 2 cordes
+Sous la pluie, le bois est mouillé, le feu plus faible et se consume plus vite, et l'orage l'éteint : construis un abri.

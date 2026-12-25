@@ -2942,14 +2942,14 @@ Zavírají se ti oči. Vyspi se třeba na zemi
 Během dne se unavíš, rychleji od běhání, těžké práce a ran. Šedý konec ukazatele sil je únava: síly tam nedojdou, dokud se nevyspíš.
 Noc v posteli, na lůžku nebo v houpací síti sejme únavu celou, na holé zemi jen část. Ruší chlad, déšť a hlad. Když se vyspíš, několik hodin se síly vracejí rychleji a rány se hojí.
 Miř na hlavu: rána je silnější. Zraněné zvíře kulhá a slábne, a když uteče, jdi po kapkách na zemi.
-
-
+předchozí vyhlazování
+okraj drnu jako cesta
 Uvolni místo v batohu: balvan se nosí v rukou
-
-
+Vybrat popel
+Mokré dřevo: tření trvá dvakrát déle
 Z boku visí žebřík: doplav k němu
 Bok je vysoký a žebřík není spuštěn
 Vylézt na palubu
 Na palubě není kam šlápnout
-
-
+Vyrob ponk: 1 kmen, 4 klacky, 2 provazy
+V dešti je dřevo mokré, oheň slabší a rychleji dohoří a bouřka ho uhasí: postav přístřešek.
