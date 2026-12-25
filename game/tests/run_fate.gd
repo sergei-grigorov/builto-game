@@ -134,7 +134,7 @@ func run(t: Node, seed_v: int) -> void:
 		Fate.live(v)
 		await t.sec(1.5)
 		t.ok(v.has("empty") and int(v.pop) == 0 and F.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and q.brain == null).is_empty(), "пусто")
-		t.ok(F.at(P.global_position, 70.0).is_empty() and not F.at(P.global_position, 70.0, true).is_empty() and G.hud.pad._village()[1] == Lang.t("никто не живёт"), "место ничьё: %s" % str(G.hud.pad._village()))
+		t.ok(F.at(P.global_position, 70.0).is_empty() and not F.at(P.global_position, 70.0, true).is_empty() and Regard._look() == [str(v.name) + Lang.t(", брошено")], "место ничьё: %s" % str(Regard._look()))
 		var stages := []
 		for age: float in [3.0, 8.0, 24.0]:
 			v.empty = G.sky.time - age

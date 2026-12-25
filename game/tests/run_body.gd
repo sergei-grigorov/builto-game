@@ -36,4 +36,4 @@ func run(t: Node, seed_v: int) -> void:
 	P.pitch = 0.0
 	await t.shot("b_hud")
 	t.ok(P.body.visible == false or P.pitch < -0.4, "смотришь прямо - тело не мешает")
-	print("    ", G.hud.pad._village())
+	print("    ", Regard.here())
