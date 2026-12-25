@@ -64,6 +64,7 @@ var _slip := 0.0
 var _slip_dir := Vector3.ZERO
 var _hurt_t := 0
 var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
+var side_ladder: SideLadder = null  # трап, который чужая команда спускает на стоянке
 var _rudder: Build.Piece = null
 var _fin: MeshInstance3D
 var _tie: MeshInstance3D  # вязка плота
@@ -783,6 +784,8 @@ func _measure() -> void:
 				_wheels.append(p)
 			"anchor":
 				_anchor = true
+	if side_ladder:
+		climbs.append_array(side_ladder.pieces)
 	for k: Vector3i in cells:
 		var a: Array = cells[k]
 		var o: Vector3 = a[0] / maxf(a[1], 0.0001)

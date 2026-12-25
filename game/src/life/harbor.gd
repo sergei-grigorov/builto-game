@@ -127,6 +127,7 @@ static func plan(kind: String, l: float) -> String:
 
 
 func tick(dt: float) -> void:
+	SideLadder.tick(dt)
 	for t: Dictionary in trips.duplicate():
 		_sail(t, dt)
 	for j: Dictionary in jobs.duplicate():
@@ -909,6 +910,13 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		G.say(Lang.t("Судно из деревни %s заметило тебя и подходит") % v.name, "ok")
 		return true
 	t.hail = wait - dt
+	if t.told and G.player.deck == s:
+		# Влез сам по трапу: ждут, что скажет, а промолчит - везут попутчиком.
+		t.board = float(t.get("board", 0.0)) + dt
+		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
+		if float(t.board) > 12.0 or float(t.hail) <= 0.0:
+			_aboard(t, false)
+		return true
 	# Волна или бортик плота на миг прячут воду: уходят, только если человек и правда выбрался.
 	t.dry = 0.0 if _adrift() else float(t.get("dry", 0.0)) + dt
 	if float(t.hail) <= 0.0 or d > 110.0 or float(t.dry) > 4.0:
@@ -927,6 +935,7 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
 		if not t.told:
 			t.told = true
+			t.hail = maxf(float(t.hail), 60.0)  # до трапа ещё надо доплыть
 			G.say(Lang.t("Эй, на воде! Поднимайся, подбросим. А хочешь - оставайся в команде"))
 	return true
 
@@ -953,15 +962,17 @@ func _aboard(t: Dictionary, work: bool) -> void:
 	var p := G.player
 	var v: Dictionary = G.folk.villages[t.from]
 	t.hail = 0.0
+	t.board = 0.0
 	t.told = false
 	t.look = 400.0
 	t["hired" if work else "lift"] = true
-	if p.vehicle:
-		p.leave_vehicle()
-	p.velocity = Vector3.ZERO
-	p.deck = null
-	p.global_position = s.global_transform * Mate.on_deck(s, Vector3(0, 0, 0.5)) + Vector3(0, 0.25, 0)
-	p.reset_physics_interpolation()
+	if p.deck != s or p.climbing:
+		if p.vehicle:
+			p.leave_vehicle()
+		p.velocity = Vector3.ZERO
+		p.deck = null
+		p.global_position = s.global_transform * Mate.on_deck(s, Vector3(0, 0, 0.5)) + Vector3(0, 0.25, 0)
+		p.reset_physics_interpolation()
 	# Кормят всех, но того, о ком говорят дурное, - по остаточному.
 	var n := (3 if work else 2) if int(v.rep) >= -5 else 1
 	p.bag.gain({"id": "bread", "n": n})

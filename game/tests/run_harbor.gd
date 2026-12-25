@@ -1,5 +1,6 @@
 extends RefCounted
-## Мореходство деревень: чему учатся (l), рейс к соседям (t), пробоина и стапель (s), мачты на плаву (r).
+## Мореходство деревень: чему учатся (l), рейс к соседям (t), пробоина и стапель (s), мачты на плаву (r), подобрали в море
+## и влез сам по трапу (v).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -10,7 +11,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.wind = 0.3
 	G.sky.time = 3.34
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "ltsrdkhb"
+	var only: String = a[3] if a.size() > 3 else "ltsrdkhbv"
 	var P := G.player
 	var F := G.folk
 	var H := F.harbor
@@ -212,6 +213,8 @@ func run(t: Node, seed_v: int) -> void:
 			t.ok(P.bag.count("coin") == c1 + 6, "плата меньше: %d" % (P.bag.count("coin") - c1))
 			v.rep = 0
 			H.trips.clear()
+	if only.contains("v"):
+		await _climb_up(t, v, w)
 	if only.contains("b"):
 		G.sky.time = floorf(G.sky.time) + 1.36
 		await t.sec(1.0)
@@ -290,6 +293,76 @@ func _near(t: Node, ship: Vehicle) -> void:
 		await t.sec(0.5)
 		if i > 3 and G.terrain.loaded(ship.global_position) and G.terrain._running == 0 and G.terrain._want.is_empty():
 			break
+
+
+## Судно подобрало из воды: остановилось, спустило трап, человек влез сам и едет попутчиком.
+func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
+	var P := G.player
+	var H := G.folk.harbor
+	G.sky.time = floorf(G.sky.time) + 1.36
+	v.rep = 5
+	await t.sec(1.0)
+	var ship := _moor(v, "cutter", 3)
+	await t.sec(3.0)
+	H.trips.clear()
+	var ok := H.set_out(v, w, ship)
+	t.ok(ok, "тендер вышел в рейс")
+	if not ok:
+		return
+	var tr: Dictionary = H.trips[-1]
+	tr.t = 0.0
+	await t.sec(3.0)
+	await _near(t, ship)
+	P.set_physics_process(true)
+	var c := ship.global_position + ship.global_basis.x * 14.0
+	for i in 24:
+		var o := ship.global_position + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * 15.0
+		if Seaway.depth(o) > Seaway.depth(c) and Seaway.depth(ship.global_position.lerp(o, 0.5)) > 1.6:
+			c = o
+	P.deck = null
+	P.global_position = Vector3(c.x, G.world.water_level(c.x, c.z) - 1.2, c.z)
+	await t.sec(1.0)
+	t.ok(H._adrift(), "человек в воде")
+	tr.hail = 90.0
+	tr.told = false
+	await t.till(func() -> bool: return tr.told, 40.0)
+	t.ok(tr.told, "подошли и окликнули")
+	await t.till(func() -> bool: return ship.side_ladder != null and not ship.side_ladder.pieces.is_empty(), 12.0)
+	var got: Array = ship.side_ladder.pieces if ship.side_ladder else []
+	await t.sec(2.0)
+	t.ok(not got.is_empty(), "легли в дрейф и спустили трапов: %d, скорость %.2f" % [got.size(), ship.linear_velocity.length()])
+	if got.is_empty():
+		return
+	var p: Build.Piece = got[0]
+	for q: Build.Piece in got:
+		if (ship.global_transform * q.xf.origin).distance_to(P.global_position) < (ship.global_transform * p.xf.origin).distance_to(P.global_position):
+			p = q
+	# Судно подходит носом: трап у середины, к нему огибают скулу.
+	var by := ship.global_transform * (p.xf.origin + Vector3(5.0 * float(p.data.side), 0, 0))
+	for i in 500:
+		var d := ship.global_transform * p.xf.origin - P.global_position
+		if by != Vector3.INF:
+			d = by - P.global_position
+			if G.flat(d).length() < 1.5:
+				by = Vector3.INF
+		if P.deck != ship:
+			P.yaw = atan2(-d.x, -d.z)
+		P.pitch = 0.2
+		P.stick = Vector2(0, -1)
+		await t.sec(0.1)
+		if P.deck == ship and P.is_on_floor() and not P.climbing:
+			break
+	P.stick = Vector2.ZERO
+	t.ok(P.deck == ship and P.is_on_floor(), "доплыл и влез по трапу сам, ждать ещё %.0f с" % float(tr.hail))
+	t.ok(tr.told and float(tr.hail) > 0.0, "судно ждёт, что скажет человек")
+	var was := P.global_position
+	await t.till(func() -> bool: return tr.get("lift", false), 16.0)
+	t.ok(tr.get("lift", false) and P.global_position.distance_to(was) < 1.5, "промолчал - взяли попутчиком и с места не сдёрнули: %.1f м" % P.global_position.distance_to(was))
+	var from := ship.global_position
+	await t.sec(12.0)
+	t.ok(P.deck == ship and ship.side_ladder.pieces.is_empty() and ship.global_position.distance_to(from) > 4.0, "пошли дальше, прошли %.0f м, трап поднят, ты на палубе" % ship.global_position.distance_to(from))
+	P.deck = null
+	H.trips.clear()
 
 
 func _moor(v: Dictionary, kind: String, stage: int) -> Vehicle:
