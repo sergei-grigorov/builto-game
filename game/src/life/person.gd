@@ -933,14 +933,17 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 var _bank := PackedVector3Array()  # повороты дороги в обход воды
 var _bank_to := Vector3.INF
 var _bank_t := 0.0
+var _ahead_t := 0.0  # вода впереди только что была: пока дорога ищется, всю прямую заново не щупают
 
 
 ## Впереди вода. С ношей идут мостом, бродом или берегом, если выходит не длиннее трёх прямых путей, налегке - если почти по дороге.
 ## Отдаёт, куда идти сейчас. Своё же место - стоит и ждёт, пока дорога найдётся.
 func _over_land(to: Vector3, dt: float) -> Vector3:
 	_bank_t -= dt
+	_ahead_t -= dt
 	if G.flat(to - _bank_to).length() > 3.0:
 		_bank.clear()
+		_ahead_t = 0.0
 		_bank_to = to
 		_bank_t = minf(_bank_t, 0.0)
 	if not _bank.is_empty():
@@ -953,9 +956,11 @@ func _over_land(to: Vector3, dt: float) -> Vector3:
 	if _bank_t > 0.0 or _afloat or G.flat(to - global_position).length() < 5.0:
 		return to
 	var heavy := _load.visible
-	if Ford.deep(to.x, to.z) or not Ford.crosses(global_position, to):
+	if Ford.deep(to.x, to.z) or _ahead_t <= 0.0 and not Ford.crosses(global_position, to):
 		_bank_t = 2.5 + float(seed_v % 10) * 0.1
 		return to
+	if _ahead_t <= 0.0:
+		_ahead_t = 0.25
 	var way: Variant = Ford.ask(global_position, to, 3.0 if heavy else 1.4)
 	if way == null:
 		# Ищется: пока до воды далеко, идёт как шёл.
@@ -1573,7 +1578,6 @@ func _vacant(p: Vector3) -> bool:
 
 var _lying := false
 var lodging: Variant = null  # своё место для сна, если оно не дома: шалаш, гамак
-var hearth := Vector3.INF  # из отряда, а ночует у себя дома в деревне: см. Lodger
 var tied := false  # руки связаны: см. Convoy
 var tray := false  # несёт миску и кружку перед собой
 var rolled := false  # на этом месте кровати нет: стелет свою лежанку
@@ -1660,7 +1664,7 @@ func _bunk() -> Transform3D:
 	if lodging != null:
 		_padded = rolled
 		return lodging
-	if brain != null and hearth == Vector3.INF:
+	if brain != null:
 		_padded = true
 		return _on_ground(global_position, _yaw)
 	var r := _refuge()

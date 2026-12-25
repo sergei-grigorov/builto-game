@@ -7,7 +7,7 @@ const NEAR := 75.0  # дальше трап никто не разглядит
 const EVERY := 0.5
 const STILL := 0.6  # м/с: медленнее судно уже стоит
 const GOES := 1.0  # быстрее - пошло, на волне и канатах столько не набрать
-const CALM := 3.0  # столько секунд простоит, прежде чем спустят: за это время видно, где борт в среднем, без волны
+const CALM := 1.0  # столько секунд простоит, прежде чем спустят
 const DEEP := 0.6  # на столько нижняя ступенька под водой
 const LEAN := 0.62  # у флейтов и галеонов борт завален внутрь: положе этого уже не трап, а сходни
 const STEP := 0.2  # так часто вдоль борта ищут место
@@ -58,11 +58,9 @@ func _look(sec: float) -> void:
 	_was = at
 	# Место у судов в рейсе меняют напрямую, скорости у тела при этом нет: ход виден только по пройденному.
 	_calm = _calm + sec if sp < (STILL if pieces.is_empty() else GOES) else 0.0
-	if _calm < 1.0:
-		_high = -1.0
-	elif not v._cols.is_empty():
+	if not v._cols.is_empty():
 		var h := (v.global_transform * Vector3(0, _top(0.0), 0)).y - G.water.level(at)
-		_high = h if _high < 0.0 else lerpf(_high, h, 0.3)
+		_high = h if _high < 0.0 else lerpf(_high, h, 0.2)
 	if _side != 0.0:
 		if _calm == 0.0 or not _fit():
 			furl()
