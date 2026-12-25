@@ -1,6 +1,6 @@
 extends RefCounted
 ## Люди не стоят друг в друге и во весь рост в шалаше: двое из одной точки расходятся (p), вечер у костра деревни (e),
-## лагерь отряда вечером, ночью и утром (c); из ямы вылезают сами (y).
+## лагерь отряда вечером, ночью и утром (c).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -8,7 +8,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.opt.tips = false
 	G.sky.set_weather("clear", 60.0)
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "pecy"
+	var only: String = a[3] if a.size() > 3 else "pec"
 	for c: String in only:
 		await call("_" + c, t)
 
@@ -157,44 +157,3 @@ func _c(t: Node) -> void:
 	t.ok(worst < 3, "в лагере не стоят друг в друге: ближе всего %.2f м" % close)
 	s.mates.clear()
 	s.camp = {}
-
-
-class Walks extends Brain:
-	var to_ := Vector3.ZERO
-
-	func drive(q: Person, _dt: float) -> Array:
-		var d := Brain.to(q, to_)
-		q.state = "walk" if d.length() > 1.0 else "idle"
-		return [d.normalized(), 1.6 if d.length() > 1.0 else 0.0]
-
-
-## Яма глубже человеческого роста с отвесными стенками: вылезает и идёт дальше.
-func _y(t: Node) -> void:
-	var Y: RefCounted = load("res://tests/run_yard.gd").new()
-	var o: Vector3 = await Y._flat(t)
-	await t.stand(o + Vector3(0, 0.4, 7))
-	var c: Vector3 = t.ground(o.x, o.z)
-	for k in 5:
-		for i in 4:
-			var a := i * TAU / 4.0
-			G.world.dig(c + Vector3(cos(a) * 0.5, 0.2 - k * 0.6, sin(a) * 0.5), 0.8, 0.98, 1.0)
-	var d: Dictionary = G.world.dig(c - Vector3(0, 2.0, 0), 0.8, 0.98, 1.0)
-	Mine._dig(c - Vector3(0, 1.0, 0), 1.0, {"dirt": 0.0, "stone": 0, "ore": 0})
-	G.terrain.refresh(d)
-	await t.sec(3.0)
-	var b := Walks.new()
-	b.to_ = t.ground(o.x + 14.0, o.z)
-	var v: Dictionary = G.folk.around(o, 2)[0]
-	var low: float = G.world.top(c.x, c.z)
-	var q := Brain.spawn(v, 960, "farmer", Vector3(c.x, low + 0.1, c.z), b)
-	q.global_position = Vector3(c.x, low + 0.1, c.z)
-	print("    глубина ямы %.1f м" % (c.y - low))
-	var jump := [0.0, q.global_position]
-	var out: bool = await t.till(func() -> bool:
-		jump[0] = maxf(jump[0], (jump[1] as Vector3).distance_to(q.global_position))
-		jump[1] = q.global_position
-		return G.flat(q.global_position - b.to_).length() < 2.0, 60.0)
-	t.ok(c.y - low > 1.6 and out, "вылез из ямы и дошёл: осталось %.1f м" % G.flat(q.global_position - b.to_).length())
-	t.ok(float(jump[0]) < 1.5, "без скачков: за кадр не больше %.2f м" % float(jump[0]))
-	G.folk.people.erase(q)
-	q.queue_free()

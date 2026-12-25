@@ -242,27 +242,25 @@ func _spans() -> void:
 func _choose(p: Vector3) -> void:
 	const OWN := 0.88  # у растения своя поправка к расстоянию, см. reach_of
 	var need := {}
-	for step: int in [0, 1, LOW, FADE, SMALL]:
-		var t := _side(step)
-		var from: float = [0.0, BODY, FORM, FORM, 0.0][step]
-		var to: float = [BODY / OWN, FORM / OWN, _domain, _domain, _domain][step]
-		var lo := cell((p - Vector3.ONE * (to + 5.0)) / t)
-		var hi := cell((p + Vector3.ONE * (to + 5.0)) / t)
-		for x in range(lo.x, hi.x + 1):
-			for z in range(lo.y, hi.y + 1):
-				var g := Vector3i(x, step, z)
-				var slack := 5.0 if _groups.has(g) else 2.5
-				var d := _gap(Vector2i(x, z), t, p)
-				if d.y > from - slack and d.x < to + slack:
-					need[g] = true
+	for k: Vector2i in _near:
+		for step: int in [0, 1, LOW, FADE, SMALL]:
+			var t := _side(step)
+			var g := Vector3i(floori(float(k.x) / t), step, floori(float(k.y) / t))
+			if need.has(g):
+				continue
+			var d := _gap(Vector2i(g.x, g.z), t, p)
+			var from: float = [0.0, BODY, FORM, FORM, 0.0][step]
+			var to: float = [BODY, FORM, _domain, _domain, _domain][step] / (OWN if step < LOW else 1.0)
+			var slack := 5.0 if _groups.has(g) else 2.5
+			need[g] = d.y > from - slack and d.x < to + slack
 	for g: Vector3i in _groups.keys():
-		if not need.has(g):
+		if not need.get(g, false):
 			for n: Node in _groups[g].values():
 				n.queue_free()
 			_groups.erase(g)
 			_stale.erase(g)
 	for g: Vector3i in need:
-		if not _groups.has(g):
+		if need[g] and not _groups.has(g):
 			_groups[g] = {}
 			_stale[g] = true
 	_dim = true
@@ -1134,7 +1132,7 @@ func by_body(body: Node, shape: int) -> Dictionary:
 
 ## Живые деревья дальше тех, что нарисованы: по нескольку клеток за вызов, чтобы не запинаться. s - память поиска:
 ## {c - откуда ищем, i - сколько клеток прошли, best}. Готово, когда s.done.
-func scout(s: Dictionary, taken: Dictionary, steps := 5, far := 170.0, test := Callable()) -> void:
+func scout(s: Dictionary, taken: Dictionary, steps := 5, far := 170.0) -> void:
 	var c: Vector3 = s.c
 	var k0 := cell(c)
 	var rings := int(far / CELL)
@@ -1155,7 +1153,7 @@ func scout(s: Dictionary, taken: Dictionary, steps := 5, far := 170.0, test := C
 			return
 		for it: Dictionary in items_of(k):
 			var d: Dictionary = FloraDefs.LIST[it.k]
-			if (not test.call(d, it) if test.is_valid() else d.t != "tree" or float(d.len) <= 0.0 or d.log == "") or taken.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - c.y) > 24.0:
+			if d.t != "tree" or float(d.len) <= 0.0 or d.log == "" or taken.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - c.y) > 24.0:
 				continue
 			var l := (it.p as Vector3).distance_to(c)
 			if (s.best as Dictionary).is_empty() or l < (s.best.p as Vector3).distance_to(c):

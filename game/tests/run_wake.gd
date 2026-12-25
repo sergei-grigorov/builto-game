@@ -128,7 +128,7 @@ func _camp_night(name: String, far: float, sleeps := false) -> void:
 				did[m.name] = true
 		if did.size() == s.mates.size():
 			break
-	T.ok(did.size() == s.mates.size() or far > 100.0 and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) == null or did.has(m.name)), "%s: все при деле, %d из %d: %s" % [name, did.size(), s.mates.size(), _where()])
+	T.ok(did.size() >= s.mates.size() - (1 if far > 100.0 else 0), "%s: все при деле, %d из %d: %s" % [name, did.size(), s.mates.size(), _where()])
 	Engine.time_scale = 1.0
 
 

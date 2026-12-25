@@ -193,16 +193,17 @@ func tick(dt: float) -> void:
 func _ashore(dt: float) -> void:
 	var p := G.player
 	for t: Dictionary in G.folk.harbor.trips:
-		if not t.get("lift", false) or not is_instance_valid(t.ship) or not G.folk.culprit.me.is_empty():
+		if not t.get("lift", false) or not G.folk.culprit.me.is_empty():
 			continue
-		# Пока его поднимают из воды (hoist), пол под ногами - от прошлого кадра, и берега там нет.
-		var off: bool = p.is_physics_processing() and p.deck != t.ship and p.deck == null and p.vehicle == null and not p.in_water and not p.climbing and p.is_on_floor()
+		# Стоит на земле или судно ушло далеко: вплавь за ним уже не гонятся.
+		var gone: bool = not is_instance_valid(t.ship) or (t.ship as Vehicle).global_position.distance_to(p.global_position) > 160.0
+		var off: bool = p.deck == null and not p.climbing and (gone or p.vehicle == null and not p.in_water and p.is_on_floor())
 		_dry = _dry + dt if off else 0.0
 		if _dry > 5.0:
 			_dry = 0.0
 			t.lift = false
 			t.erase("drop")
-			G.say(Lang.t("Ты сошёл на берег. Дальше сам по себе"), "ok")
+			G.say(Lang.t("Ты сошёл на берег. Дальше сам по себе") if not p.in_water else Lang.t("Судно ушло. Дальше сам по себе"), "ok")
 		return
 	_dry = 0.0
 

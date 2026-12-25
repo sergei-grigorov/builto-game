@@ -936,8 +936,6 @@ func _baffled() -> void:
 	_path.clear()
 	_path_t = 0.0
 	_path_v += 1
-	if _path_v >= 2 and _climb_out():
-		return
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	if _path_v >= 3 and not _steps.is_empty():
 		_path_v = 0
@@ -950,46 +948,6 @@ func _baffled() -> void:
 	var at := Transform3D(Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + f * 0.95)
 	_block = [[at.affine_inverse(), 0.7, 0.35, at], Route._now() + 9.0]
 	_hand = -_hand
-
-
-const PIT := 0.75  # выше этой стенки сам не запрыгнет
-
-
-## Свалился в яму или выкопал её под собой: находит самый низкий край и вылезает по нему, а не топчется у стенки. true - полез.
-func _climb_out() -> bool:
-	var p := global_position
-	if _afloat or absf(G.world.top(p.x, p.z) - p.y) > 0.9:
-		return false  # в воде, на полу или под сводом
-	var best := Vector3.INF
-	var bs := INF
-	for i in 12:
-		var a := i * TAU / 12.0
-		var d := Vector3(cos(a), 0, sin(a))
-		var high := 0.0
-		var rim := Vector3.INF
-		for r: float in [0.6, 1.0, 1.5, 2.0, 2.6, 3.3]:
-			var q := p + d * r
-			q.y = G.world.top(q.x, q.z)
-			if q.y - p.y > high + 0.12:
-				high = q.y - p.y
-				rim = q + d * 0.35
-		if high < PIT:
-			return false  # в эту сторону и так выйдет
-		if high > 5.0 or high >= bs:
-			continue
-		rim.y = G.world.top(rim.x, rim.z) + 0.05
-		var c := Vector3(p.x, maxf(rim.y, p.y) + 0.9, p.z)
-		if G.ray(c, rim + Vector3(0, 0.9, 0), G.SOLID, [get_rid()]).is_empty() and G.ray(p + Vector3(0, 0.9, 0), c, G.SOLID, [get_rid()]).is_empty():
-			bs = high
-			best = rim
-	if best == Vector3.INF:
-		return false
-	var out := (best - p) * Vector3(1, 0, 1)
-	_way = PackedVector3Array([best - out.normalized() * minf(0.7, out.length() * 0.5) - Vector3(0, minf(0.5, bs * 0.4), 0), best])
-	_gate = {}
-	_exit = true
-	_pause = 0.0
-	return true
 
 
 var _gate: Dictionary = {}  # дорога из своей комнаты на улицу, см. Doorway

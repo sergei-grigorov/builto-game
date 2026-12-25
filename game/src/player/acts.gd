@@ -142,7 +142,7 @@ func _look(now: bool) -> void:
 	var here := [p.bag.sel, hand_id(), p.rest, p.deck, p.vehicle, p.mount, p.in_water, tug.busy(), Haul.busy()]
 	var on := [hit.get("collider"), hit.get("shape", 0)]
 	var same: bool = not was.is_empty() and _from.size() == 5 and here == _from[0] and _from[1].dot(p.look()) > cos(Rank.SHIVER) and _from[2].distance_to(p.global_position) < 0.12
-	if same and on != _from[3] and _names(list) != _names(was.list) and Time.get_ticks_msec() < int(_from[4]) + int(Rank.HOLD * 1000.0) and (was.target == null or is_instance_valid(was.target)) and (not was.hit.has("collider") or is_instance_valid(was.hit.collider)):
+	if same and on != _from[3] and _names(list) != _names(was.list) and Time.get_ticks_msec() < int(_from[4]) + int(Rank.HOLD * 1000.0) and (was.target == null or is_instance_valid(was.target)):
 		list.assign(was.list)
 		face.assign(was.face)
 		label = was.label
@@ -2081,16 +2081,7 @@ func _o_piece(q: Build.Piece) -> void:
 			Ration.owner_acts(self, q.data.st, q.v.global_transform * q.xf.origin if q.v else q.xf.origin, touch)
 		return
 	if q.data.get("form", "") == "grate":
-		label = Lang.t("Решётка над балластом: под ней вода в трюме") if q.data.has("sump") else Lang.t("Сетка люка: тяжёлая, снимается краном")
-		return
-	if q.data.get("form", "") == "coam" and q.data.get("crew", true):
-		var up: bool = q.data.get("open", true)
-		label = Lang.t("Люк с лестницей вниз")
-		list.append(act(Lang.t("Закрыть крышку") if up else Lang.t("Открыть крышку"), "@hand", "take", 0.3, func() -> void:
-			var real: Build.Piece = q.v._real(q) if q.v else q
-			if real:
-				Hatch.turn(real, q.v, not up)
-				G.snd.at("door_close" if up else "door_open", q.xf.origin)))
+		label = Lang.t("Сетка люка: тяжёлая, снимается краном")
 		return
 	if not q.data.has("poly") and q.fix != "":
 		_o_fixture(q)

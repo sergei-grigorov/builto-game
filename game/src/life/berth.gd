@@ -72,11 +72,6 @@ static func levels(v: Vehicle) -> Array:
 			if rows[k] > 0.9:
 				l.walls.append(k * 0.2)
 		l.walls.sort()
-		# Проёмы люков: [x0, x1, z0, z1]. Их обходят.
-		l.pits = []
-		for p in v.parts:
-			if p.data.get("form", "") == "coam" and absf(p.xf.origin.y - float(l.y)) < 0.5:
-				l.pits.append([p.xf.origin.x - p.size.z * 0.5, p.xf.origin.x + p.size.z * 0.5, p.xf.origin.z - p.size.x * 0.5, p.xf.origin.z + p.size.x * 0.5])
 	if _was.size() > 12:
 		_was.clear()
 	_was[v.get_instance_id()] = [v.rev, out]
@@ -140,7 +135,7 @@ static func _fixed(v: Vehicle) -> Dictionary:
 		elif p.item == "ladder":
 			out.ladders.append(p)
 			out.ways.append(p)
-		elif p.data.get("form", "") == "grate" and not p.data.has("sump"):
+		elif p.data.get("form", "") == "grate":
 			out.ways.append(p)
 	if _fix.size() > 12:
 		_fix.clear()
@@ -454,58 +449,8 @@ static func bunk(v: Vehicle, k: int, n: int, captain: bool) -> Dictionary:
 # --- ходьба по судну
 
 
-## Дорога по судну: вдоль прохода, между настилами - по трапу, чужие каюты - верхом, проёмы люков - стороной.
+## Дорога по судну: вдоль прохода, между настилами - по трапу, чужие каюты - верхом.
 static func way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
-	return clear(v, a, _way(v, a, b))
-
-
-## Та же дорога, но в обход проёмов.
-static func clear(v: Vehicle, a: Vector3, path: Array) -> Array:
-	var out := []
-	var from := a
-	for p: Vector3 in path:
-		out.append_array(_round(v, from, p))
-		out.append(p)
-		from = p
-	return out
-
-
-## Обход проёмов, что лежат на прямой от a до b: соседние обходят одной дугой, с той стороны, где ближе.
-static func _round(v: Vehicle, a: Vector3, b: Vector3) -> Array:
-	if absf(a.y - b.y) > 0.3 or absf(a.z - b.z) < 0.2:
-		return []
-	var l := level_at(v, a.y)
-	if (l.get("pits", []) as Array).is_empty():
-		return []
-	var fwd := signf(b.z - a.z)
-	var met := []  # [начало по ходу, конец по ходу, x0, x1]
-	for q: Array in l.pits:
-		if [a, b].any(func(p: Vector3) -> bool: return p.x > float(q[0]) and p.x < float(q[1]) and p.z > float(q[2]) and p.z < float(q[3])):
-			continue  # сюда и лезут
-		var z := clampf((float(q[2]) + float(q[3])) * 0.5, minf(a.z, b.z), maxf(a.z, b.z))
-		var x := lerpf(a.x, b.x, (z - a.z) / (b.z - a.z))
-		var u0 := (float(q[2]) if fwd > 0.0 else -float(q[3]))
-		var u1 := (float(q[3]) if fwd > 0.0 else -float(q[2]))
-		if x > float(q[0]) - 0.3 and x < float(q[1]) + 0.3 and u1 > a.z * fwd + 0.05 and u0 < b.z * fwd - 0.05:
-			met.append([u0, u1, q[0], q[1]])
-	met.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
-	var arcs := []
-	for q: Array in met:
-		if not arcs.is_empty() and float(q[0]) - float(arcs[-1][1]) < 1.1:
-			var c: Array = arcs[-1]
-			arcs[-1] = [c[0], maxf(c[1], q[1]), minf(c[2], q[2]), maxf(c[3], q[3])]
-		else:
-			arcs.append(q)
-	var out := []
-	for q: Array in arcs:
-		var side := breadth(l, minf(float(q[0]) * fwd, float(q[1]) * fwd), maxf(float(q[0]) * fwd, float(q[1]) * fwd))
-		var x := maxf(float(q[2]) - 0.42, float(side[0]) + 0.3) if absf(a.x - float(q[2])) < absf(a.x - float(q[3])) else minf(float(q[3]) + 0.42, float(side[1]) - 0.3)
-		out.append(Vector3(x, a.y, maxf(float(q[0]) - 0.4, a.z * fwd) * fwd))
-		out.append(Vector3(x, a.y, minf(float(q[1]) + 0.4, b.z * fwd) * fwd))
-	return out
-
-
-static func _way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	var la := level_at(v, a.y)
 	var lb := level_at(v, b.y)
 	if la.is_empty() or is_same(la, lb) and Vector2(a.x - b.x, a.z - b.z).length() < 1.6:
@@ -531,19 +476,10 @@ static func _way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 			var from := a
 			var path := []
 			for q: Array in hops:
-				# К верху наклонной лестницы подходят со стороны, где нет поручня, от низа отходят прочь от неё.
-				var run := ((q[1] as Vector3) - (q[0] as Vector3)) * Vector3(1, 0, 1)
-				var lead := run.normalized() * 0.5 if run.length() > 0.15 else Vector3.ZERO
-				var on: Vector3 = (q[0] as Vector3) - lead
 				path.append(Vector3(lane, from.y, from.z))
-				path.append(Vector3(lane, from.y, on.z))
-				if lead != Vector3.ZERO:
-					path.append(on)
+				path.append(Vector3(lane, from.y, (q[0] as Vector3).z))
 				path.append_array(q)
 				from = q[1]
-				if lead != Vector3.ZERO:
-					from += lead
-					path.append(from)
 			path.append_array([Vector3(lane, b.y, from.z), Vector3(lane, b.y, b.z), b])
 			return path
 		# Трап или люк, что ближе; нет ни того ни другого - у мачты.

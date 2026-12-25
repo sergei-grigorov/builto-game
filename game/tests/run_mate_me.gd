@@ -12,6 +12,7 @@ var vil: Dictionary
 var K: Culprit
 var _way: Array = []
 var _way_to := Vector3.INF
+var _dry := Vector3.ZERO  # откуда начали: после проверок на судне лагерь ставят снова на суше
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -28,6 +29,7 @@ func run(t: Node, seed_v: int) -> void:
 	K = G.folk.culprit
 	if OS.has_environment("TRACE"):
 		t.get_tree().process_frame.connect(_trace)
+	_dry = G.player.global_position
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "gnesrcjvwmlbqukiphtd"
 	for k: String in only:
@@ -62,6 +64,9 @@ func wait(t: Node, fn: Callable, sec: float, fast := 3.0) -> bool:
 
 ## Чужой отряд, в который игрока уже приняли.
 func band(t: Node, n := 6) -> Gang.Band:
+	if G.world.water_level(G.player.global_position.x, G.player.global_position.z) > -900.0:
+		G.player.deck = null
+		await t.put(_dry + Vector3(0, 0.4, 0))
 	var c: Vector3 = await Y._flat(t)
 	await t.stand(c + Vector3(0, 0.4, 0))
 	var N := G.folk.gang

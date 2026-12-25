@@ -145,10 +145,12 @@ func _hit(n: Node, what: String) -> bool:
 func _p() -> void:
 	print("  подобрали в море")
 	var P := G.player
+	await T.put(home + Vector3(0, 0.6, 0))
+	_men(home)
+	await T.till(func() -> bool: return s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null), 12.0)
 	var tr: Dictionary = await _overboard()
 	if tr.is_empty():
 		return
-	_men(home)
 	await T.till(func() -> bool: return tr.told, 40.0)
 	T.ok(tr.told, "подошли и окликнули")
 	P.acts._scan()
@@ -167,20 +169,27 @@ func _p() -> void:
 	T.ok(jump < 1.0, "подняли, а не перенесли: самый большой шаг %.2f м" % jump)
 	T.ok(tr.get("lift", false) and not tr.get("hired", false), "пассажир, не матрос")
 	T.ok(s.mates.size() == 4 and s.mates.all(func(m: Dictionary) -> bool: return m.job != "follow" and m.get("back", false)), "свои ждут: %s" % [s.mates.map(func(m: Dictionary) -> String: return m.job)])
-	T.ok(s.mates.all(func(m: Dictionary) -> bool: return G.flat(G.vec(m.at)).distance_to(G.flat(home)) < 60.0), "и остались на берегу, а не прыгнули за ним на судно")
+	await T.sec(3.0)
+	T.ok(s.mates.all(func(m: Dictionary) -> bool: return Seaway.depth(G.vec(m.post)) < 0.4 and (s.person(m) == null or not _over(ship, s.person(m)))), "и остались на берегу, а не прыгнули за ним на судно")
 	var seen: PackedStringArray = await _screen()
 	T.ok(_has(seen, "Ты пассажир на судне деревни"), "на экране отряда видно, кто он: %s" % " | ".join(seen).left(260))
 	T.ok(_has(seen, "Егор") and _has(seen, "ждёт тебя"), "свой отряд отдельным списком")
 	T.ok(not _has(seen, "Уйти из команды"), "пассажиру уходить неоткуда")
 	G.hud.close()
 	# Сошёл на берег.
-	await T.put(home + Vector3(30, 0.6, 0))
-	await T.sec(9.0)
-	T.ok(not tr.get("lift", false), "сошёл на берег - больше не пассажир")
-	await T.put(home + Vector3(6, 0.6, 0))
+	await T.put(T.ground(home.x + 30.0, home.z) + Vector3(0, 0.6, 0))
+	await T.till(func() -> bool: return not tr.get("lift", false), 16.0)
+	T.ok(not tr.get("lift", false), "сошёл на берег - больше не пассажир: палуба %s, земля под ногами %s" % [P.deck, P.is_on_floor()])
+	await T.put(G.vec(s.mates[0].at) + Vector3(5, 0.6, 0))
 	await T.till(func() -> bool: return s.mates.all(func(m: Dictionary) -> bool: return m.job == "follow"), 12.0)
 	T.ok(s.mates.all(func(m: Dictionary) -> bool: return m.job == "follow"), "вернулся - свои снова с ним: %s" % [s.mates.map(func(m: Dictionary) -> String: return m.job)])
 	T.ok(G.folk.culprit.cases.is_empty() and G.folk.culprit.stain().is_empty(), "вины за ним нет")
+
+
+## Стоит ли человек над палубой этого судна.
+static func _over(v: Vehicle, q: Person) -> bool:
+	var o := v.global_transform.affine_inverse() * q.global_position
+	return absf(o.x) < v._wide * 0.5 and absf(o.z) < v._len * 0.5 and o.y > -1.0
 
 
 ## В команду: кнопка только спрашивает. «Нет» - ничего не меняет, «Да» - матрос, и уйти можно без вины.
@@ -202,7 +211,8 @@ func _h() -> void:
 	T.ok(i >= 0, "в разговоре: %s" % T.names())
 	if i < 0:
 		return
-	(P.acts.list[i].fn as Callable).call()
+	var ask: Callable = P.acts.list[i].fn
+	ask.call()
 	await T.sec(0.4)
 	T.ok(G.hud.name_open == "join" and not tr.get("hired", false), "одного касания мало: сперва вопрос")
 	var seen := PackedStringArray()
@@ -213,7 +223,7 @@ func _h() -> void:
 	_press("Останешься сам себе хозяин")
 	await T.sec(0.3)
 	T.ok(G.hud.screen == null and not tr.get("hired", false) and tr.get("lift", false), "отказался - так и пассажир")
-	(P.acts.list[i].fn as Callable).call()
+	ask.call()
 	await T.sec(0.3)
 	_press("Да, иду к ним")
 	await T.sec(0.3)

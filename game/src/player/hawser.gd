@@ -87,7 +87,6 @@ func drop() -> void:
 		_slip_on(b, false)
 		if b is LooseItem and (b as LooseItem).towed:
 			(b as LooseItem).let_go()
-	_was_slick = false  # груз мог пропасть вместе со скользким низом: следующему это не засчитывают
 	G.player.acts.dirty = true
 
 

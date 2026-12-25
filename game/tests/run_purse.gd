@@ -227,12 +227,9 @@ func _called(v: Dictionary, s: Squad) -> void:
 	v.stock = {"rope": 12}
 	s.store = {"hide": 10, "coin": 60}
 	G.sky.time = floorf(G.sky.time) + (0.36 if G.sky.hour() < 8.0 else 1.36)
-	for m: Dictionary in s.mates:
-		m.fed = G.sky.time  # часы перевели на сутки вперёд, а голодные никуда не пойдут
 	await T.put(s.depot + Vector3(4, 1.0, 3))
 	await T.sec(3.0)
-	var r := s.trade.start(v, {"hide": 6}, {"rope": 3})
-	T.ok(r[0], "пошли: %s" % r[1])
+	T.ok(s.trade.start(v, {"hide": 6}, {"rope": 3})[0], "пошли")
 	await _follow(s, 500, func() -> bool: return s.trade.now.st == "out" and G.flat(G.vec(s.trade.now.at)).distance_to(G.flat(s.depot)) > 14.0)
 	s.trade.turn_back()
 	await _follow(s, 500)

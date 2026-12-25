@@ -276,7 +276,8 @@ func _drive(q: Person, dt: float) -> Array:
 		q._left = 0.0
 	var h := G.sky.hour()
 	if (h > 22.0 or h < 5.4) and job != "guard":
-		return _night(q)
+		return _night(q, dt)
+	_toss = 0.0
 	if _rest > 0.0:
 		_rest -= dt
 		q.state = "sit"
@@ -469,16 +470,20 @@ func _peckish(dt: float) -> bool:
 	return true
 
 
-## Ночь: спят у костра рядом с игроком или у места работы.
-func _night(q: Person) -> Array:
+var _toss := 0.0  # сколько уже ночью не может дойти до своего места, оно рядом
+
+
+## Ночь: спят у костра рядом с игроком или у места работы. Место занято или загорожено - ложится, где пришлось, а не топчется до утра.
+func _night(q: Person, dt: float) -> Array:
 	s._free(q)
+	_toss += dt if q.state == "walk" else 0.0
 	var how := "sit" if G.sky.hour() < 22.6 and G.sky.hour() > 12.0 else "sleep"
 	if m.job != "follow" and not s.camp.is_empty() or s.cabins.lives():
 		var b := s.bed_of(m) if m.job != "follow" else s.cabins.bed_of(m)
-		if b:
+		if b and (_toss < 45.0 or q.lodging != null):
 			return _to_bed(q, b, how)
 		var n: Variant = s.cabins.nook(m)
-		if n != null:
+		if n != null and not b:
 			return _to_floor(q, n, how)
 	q.lodging = null
 	var c: Vector3 = G.player.global_position if m.job == "follow" or s.depot == Vector3.INF else s.depot
@@ -490,10 +495,11 @@ func _night(q: Person) -> Array:
 	var v := Brain.to(q, bed)
 	if m.job == "follow" and v.length() > 28.0 and q.state in ["sit", "sleep"]:
 		q.state = "walk"  # игрок снялся с места среди ночи: спутник не досыпает, а догоняет
-	if v.length() > 1.0 and q.state != "sleep":
+	var here := v.length() <= 1.0 or _toss > 60.0 and v.length() < 9.0
+	if not here and q.state != "sleep":
 		q.state = "walk"
 		return [v.normalized(), 1.8 if v.length() < 12.0 else 4.0]
-	if q.state != "sleep" and v.length() <= 1.0:
+	if q.state != "sleep" and here:
 		q.home = q.global_position
 		q.state = "sit" if G.sky.hour() < 23.0 and G.sky.hour() > 12.0 else "sleep"
 	return [Vector3.ZERO, 0.0]
