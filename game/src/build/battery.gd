@@ -22,6 +22,7 @@ var _stale: Array[Build.Piece] = []  # кому пора обновить фор
 var _lids: MultiMeshInstance3D = null
 var _calm := true
 var _look := 0.0
+var _covers := ""  # "open" или "shut": команда ходит от одного палубного люка к другому и ворочает крышки
 
 static var _mesh: ArrayMesh = null
 
@@ -187,6 +188,8 @@ func tick(dt: float) -> void:
 	if _look < 0.0:
 		_look = 1.0
 		_weather()
+		if _covers != "" and not Hatch.turn_one(v, _covers == "shut"):
+			_covers = ""
 	if _moves.is_empty():
 		if not _stale.is_empty():
 			_settle()
@@ -360,6 +363,16 @@ func order(what: String, row := -1, side := 0) -> int:
 		if what == "shut":
 			q.fire = false
 		n += 1 if q.todo != "" else 0
+	# Вместе с пушечными закрывают и люки в палубах. Открывают их только в тихую погоду.
+	if row < 0 and side == 0 and (what == "shut" or not rough()):
+		cover(what == "shut")
+	return n
+
+
+## Люки в палубах: закрыть крышки или откинуть. По одному в секунду. Возвращает, сколько их.
+func cover(shut: bool) -> int:
+	var n := Hatch.lids(v, shut).size()
+	_covers = ("shut" if shut else "open") if n > 0 else ""
 	return n
 
 
@@ -522,8 +535,11 @@ static func rough() -> bool:
 ## В начале шторма команда напоминает про открытые люки.
 func _weather() -> void:
 	var now := not rough()
-	if _calm and not now and not slots.is_empty() and not busy() and slots.any(func(q: Dictionary) -> bool: return q.port.data.get("open", false)):
+	if _calm and not now and not busy():
 		var s := G.folk.fleet.of(v)
-		if s and not s.mates.is_empty() and (G.player.deck == v or G.player.vehicle == v) and not G.folk.report.covers("storm"):
+		var ours: bool = s != null and not s.mates.is_empty()
+		if ours and not slots.any(func(q: Dictionary) -> bool: return q.port.data.get("open", false)):
+			cover(true)  # пушечные уже задраены: остались люки в палубах
+		elif ours and (G.player.deck == v or G.player.vehicle == v) and not G.folk.report.covers("storm"):
 			G.say(Lang.t("%s: шторм идёт, а люки открыты. Прикажешь задраить? «Отряд» - «Пушечные люки»") % s.mates[0].name, "bad")
 	_calm = now

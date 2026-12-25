@@ -665,11 +665,9 @@ class Good extends StaticBody3D:
 		add_child(hold)
 		var m := G.item_model({"id": id, "n": 1}, hold)
 		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		m.visibility_range_end = 30.0  # мелочь на полке издали не видна, а рисовать её стоит столько же
 		var box := m.transform * m.get_aabb()
 		for c in m.get_children():
 			if c is MeshInstance3D:
-				(c as MeshInstance3D).visibility_range_end = 30.0
 				box = box.merge(m.transform * ((c as MeshInstance3D).transform * (c as MeshInstance3D).get_aabb()))
 		# Длинное кладут вдоль прилавка, крупное показывают уменьшенным: образец.
 		if box.size.y > maxf(box.size.x, box.size.z) * 1.6:

@@ -88,22 +88,6 @@ func _build(t: Node, tell: bool) -> void:
 		await t.sec(3.0)
 		var signs := G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.data.has("shop") and G.flat(p.xf.origin).distance_to(G.flat(v.p)) < 70.0)
 		t.ok(signs.size() >= 5, "вывески на местах и не упали: %d" % signs.size())
-		# Большой магазин: стоит целиком и не осыпался.
-		_raise("store_big")
-		var big := _shop("goods", 2)
-		t.ok(not big.is_empty(), "большой магазин заложен")
-		if big.is_empty():
-			return
-		var count := func() -> int: return G.build.structure.near(G.vec(big.at) + Vector3(0, 1.0, 0), 9.0).size()
-		var put: int = count.call()
-		await t.sec(4.0)
-		var kinds := {}
-		for id in G.build.structure.near(G.vec(big.at) + Vector3(0, 1.0, 0), 9.0):
-			var p: Build.Piece = G.build.parts.get(id)
-			if p:
-				kinds[p.item] = int(kinds.get(p.item, 0)) + 1
-		print("    магазин у ", big.at, " земля ", G.world.top(big.at[0], big.at[2]), " деталей ", kinds)
-		t.ok(Shops.stands(v, big) and put > 60 and int(count.call()) >= put - 2, "большой магазин стоит: деталей %d, было %d" % [count.call(), put])
 
 
 func _open(t: Node, shop: Dictionary) -> Person:

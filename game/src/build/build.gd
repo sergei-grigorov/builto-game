@@ -568,7 +568,7 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 		# Прилавок палатки: доски спереди и корзины с товаром.
 		return ["p_wares%d" % int(data.wares), [Transform3D(Basis(b.x * (s.x / (2.5 if int(data.wares) < 3 else 1.75)), b.y, b.z), xf.origin + b.y * s.y * 0.5)]]
 	if item == "plank" and data.has("shop"):
-		return [ShopPlan.fascia_mesh(data.shop) if data.has("flat") else ShopPlan.sign_mesh(data.shop), [Transform3D(b, xf.origin)]]  # вывеска лавки на кронштейне
+		return [ShopPlan.sign_mesh(data.shop), [Transform3D(b, xf.origin)]]  # вывеска лавки на кронштейне
 	if item == "plank" and data.has("bar"):
 		# Таверна: 0 - стойка в пухлой облицовке с кружками и бочонком, 1 - полка с бутылками.
 		return ["p_bar%d" % int(data.bar), [Transform3D(b, xf.origin + b.y * s.y * 0.5)]]

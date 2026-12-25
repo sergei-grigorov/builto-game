@@ -307,7 +307,7 @@ func _divide(v: Vehicle) -> void:
 				break
 			top = maxf(top, float(p.data.y1))
 			if p.data.get("door", false):
-				doors.append({"y": float(p.data.y0), "piece": p})
+				doors.append({"y": float(p.data.y0) + float(p.data.get("sill", 0.0)), "piece": p})
 			if float(p.data.get("rot", 0.0)) > 0.0:
 				doors.append({"y": float(p.data.y0) + 0.3, "leak": float(p.data.rot)})
 		if top > 0.4:
