@@ -513,14 +513,14 @@ func work(q: Person) -> Array:
 		_give(bag)  # бросил ношу на полдороге: лежит у судна, в запасе она есть
 		bag.clear()
 	for p in some:
-		steps.append({"go": Vector3.INF, "high": not up.is_empty(), "r": 1.0, "do": "cut", "t": [0.8, 2.2, 6.0, 2.0, 1.6, 6.0, 1.4, 9.0][clampi(int(e.f), 0, 7)], "face": p.xf.origin, "carry": "", "undo": free, "fn": func() -> void:
+		steps.append({"go": Vector3.INF, "high": not up.is_empty(), "r": 1.0, "do": "cut", "t": [0.8, 2.2, 6.0, 2.0, 1.6, 6.0, 1.4, 9.0][clampi(int(e.f), 0, 7)], "face": p.xf.origin, "carry": "", "undo": free, "due": bag, "fn": func() -> void:
 			_busy.erase(_key(p))
 			if not G.build.parts.has(p.id):
 				return
 			var w := _off(p)
 			for id: String in w:
 				bag[id] = int(bag.get(id, 0)) + int(w[id])})
-	steps.append({"go": s._by_depot(q), "r": 1.6, "do": "drop", "t": 0.6, "face": s.depot, "carry": _look(worth(some[0])), "undo": free, "fn": func() -> void:
+	steps.append({"go": s._by_depot(q), "r": 1.6, "do": "drop", "t": 0.6, "face": s.depot, "carry": _look(worth(some[0])), "undo": free, "due": bag, "fn": func() -> void:
 		_give(bag)
 		bag.clear()
 		G.snd.at("place_wood", s.depot, -5.0)})
@@ -829,7 +829,8 @@ func _free_boat(what: Dictionary) -> Lifeboat:
 
 
 func save() -> Dictionary:
-	return {"how": how, "step": step, "got": got, "n": n, "total": total, "share": share, "pot": _pot} if on() else {}
+	# Шлюпки с ростр висят у борта: в записи они снова на рострах, вывесят их заново.
+	return {"how": how, "step": step, "got": got, "n": n, "total": total, "share": share, "pot": _pot, "boats": s.breaker.boats.filter(func(l: Lifeboat) -> bool: return l._own == null).size()} if on() else {}
 
 
 func restore(d: Dictionary) -> void:
@@ -840,6 +841,8 @@ func restore(d: Dictionary) -> void:
 	total = int(d.get("total", 0))
 	share = float(d.get("share", DRY))
 	_pot = d.get("pot", {})
+	if int(d.get("boats", 0)) > 0:
+		s.add("boat", int(d.boats))
 	if how == "sea" and step == "take":
 		step = "clear"  # шлюпки вывесят заново
 

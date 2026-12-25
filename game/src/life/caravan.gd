@@ -322,6 +322,9 @@ func tick(dt: float) -> void:
 	for id: int in _run.keys():
 		_run[id].seen = float(_run[id].seen) + minf(dt, 0.4)  # рывок кадра - ещё не «бросили»
 		if float(_run[id].seen) > 3.0:
+			if _run[id].get("left", false) and (_run[id].nodes as Array).any(func(o: Variant) -> bool: return is_instance_valid(o) and Brain.seen((o as Node3D).global_position + Vector3(0, 0.6, 0), SHOW)):
+				_run[id].seen = 1.5
+				continue
 			_hide(_run[id])
 			_run.erase(id)
 
@@ -476,7 +479,7 @@ func _lay(f: Dictionary, r: Dictionary, q: Person, wood: Vector3) -> Array:
 						return G.flora.gone.has(it.id) or not G.flora._near.has(Flora.cell(it.p)) or G.flora.chop(it, q.global_position, 2.3, true) <= 0.0, "fn": Callable()},
 					{"go": wood, "r": 3.0, "do": "cut", "t": 3.5, "face": wood, "carry": "", "undo": free, "fn": func() -> void:
 						for l: Node in G.loose.get_children():
-							if l is LooseItem and str((l as LooseItem).st.id).begins_with("log") and (l as LooseItem).global_position.distance_to(it.p) < 14.0 and not l.has_meta("mine") and not l.has_meta("own"):
+							if l is LooseItem and str((l as LooseItem).st.id).begins_with("log") and (l as LooseItem).global_position.distance_to(it.p) < 14.0 and l.has_meta("own"):
 								l.queue_free()},
 					{"go": by, "r": 1.8, "do": "drop", "t": 0.9, "face": at, "carry": "log", "wait": 60.0, "undo": undo, "fn": func() -> void:
 						undo.call()
@@ -523,9 +526,32 @@ func land(f: Dictionary, q: Person, i: int) -> void:
 	q.state = "idle"
 	q.lodging = null
 	q.brain.task = ""
-	var p := _dry(f, spot(f, s[0])[0], 1)
-	q.global_position = p + Vector3(0.6 * (i % 3 - 1), 0.4, 0)
-	q.reset_physics_interpolation()
+	var p := _dry(f, spot(f, s[0])[0], 1) + Vector3(0.6 * (i % 3 - 1), 0.1, 0)
+	var a := q.global_position
+	if not Brain.seen(a + Vector3.UP) and not Brain.seen(p + Vector3.UP):
+		q.global_position = p + Vector3(0, 0.3, 0)
+		q.reset_physics_interpolation()
+		return
+	# На виду сходит своими ногами: с плота по доске на берег.
+	var done := [0.0]
+	q._steps = [{"go": Vector3.INF, "r": 1.0, "do": "walk", "t": 0.0, "carry": "", "pace": 1.3, "fn": Callable(), "ride": func(w: Person, dt: float) -> bool:
+		done[0] = minf(1.0, float(done[0]) + dt * 1.3 / maxf(0.5, G.flat(a).distance_to(G.flat(p))))
+		var o := a.lerp(p, done[0])
+		o.y = maxf(o.y, G.world.top(o.x, o.z) + 0.02)
+		w.global_position = o
+		w.velocity = Vector3.ZERO
+		w._yaw = atan2(a.x - p.x, a.z - p.z)
+		return float(done[0]) >= 1.0}]
+	q._on = false
+
+
+## Плоты больше не нужны: стоят у берега, пока на них смотрят, потом их не станет.
+func leave(f: Dictionary) -> void:
+	var r := _of(f)
+	for o: Variant in r.nodes:
+		if is_instance_valid(o):
+			(o as LogRaft).going = false
+	r.left = true
 
 
 ## Кого поставили на плот уже в пути.

@@ -412,7 +412,7 @@ func _job(q: Person, what: String, at: Vector3, r: Dictionary) -> Array:
 				{"go": Vector3.INF, "r": 1.0, "do": "cut", "t": 4.0, "face": it.p, "carry": "", "fn": func() -> void:
 					var n := 0
 					for b in G.loose.get_children():
-						if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 13.0 and n < 3 and not b.has_meta("mine") and not b.has_meta("own") and not b.is_queued_for_deletion():
+						if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 13.0 and n < 3 and b.has_meta("own") and not b.is_queued_for_deletion():
 							n += 1
 							b.queue_free()}, put.call("log", 2, "log")]
 		"stone", "block":

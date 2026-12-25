@@ -81,6 +81,11 @@ func _along(f: Dictionary, men: Callable, over: Callable, limit := 700) -> Dicti
 		if f.stage != "tie":
 			o.on = maxi(o.on, (r.on as Dictionary).size())
 		var nodes: Array = r.nodes
+		if LogRaft.worst() > maxf(o.sunk, 0.02):
+			for n: Variant in nodes:
+				if is_instance_valid(n) and (n as LogRaft).aground() > 0.02:
+					var at: Vector3 = (n as Node3D).global_position
+					print("      в земле %.2f м: %s, пройдено %.0f из %.0f, стоянка %.2f, над водой %.2f, дно под серединой %.2f" % [(n as LogRaft).aground(), f.stage, float(f.at), Caravan.length(f), float(r.nb), at.y - G.water.level(at), G.water.level(at) - G.world.height(at.x, at.z)])
 		o.sunk = maxf(o.sunk, LogRaft.worst())
 		for k in nodes.size() - 1:
 			if is_instance_valid(nodes[k]) and is_instance_valid(nodes[k + 1]) and (f.stage != "go" or float(r.nb) > 0.0):

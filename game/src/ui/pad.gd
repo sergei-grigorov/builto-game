@@ -746,9 +746,13 @@ func _main() -> void:
 	var acts := G.player.acts
 	var a := main_at()
 	var has := not acts.list.is_empty()
+	var off: bool = has and acts.list[0].has("off")
 	var r := 60.0 * _main_scale
-	Kit.put(_c, "round_on" if has else "round", a + Vector2(0, 2), r / 92.0, Color(1, 1, 1, 1.0 if has else 0.62))
-	if has:
+	Kit.put(_c, "round_on" if has and not off else "round", a + Vector2(0, 2), r / 92.0, Color(1, 1, 1, 1.0 if has and not off else 0.62))
+	if off:
+		Kit.icon(_c, acts.list[0].ic, a + Vector2(0, -2), 74.0 * _main_scale, Color(Kit.BROWN, 0.45), 0.45)
+		_text(acts.list[0].n, a + Vector2(0, r + 26), 17, 0.5, Color(Kit.IV, 0.6))
+	elif has:
 		Kit.icon(_c, acts.list[0].ic, a + Vector2(0, -2), 74.0 * _main_scale)
 		_text(acts.list[0].n, a + Vector2(0, r + 26), 17, 0.5)
 	else:

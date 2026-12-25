@@ -775,6 +775,12 @@ class Lift extends RefCounted:
 		return Lading.size(item)
 
 	func plan() -> bool:
+		var ok := _route()
+		if not ok:
+			shut_hatch()  # пути нет: снятые сетки люков кладут на место
+		return ok
+
+	func _route() -> bool:
 		if from.has("deck") and to.has("deck"):
 			return _shift()
 		var into := to.has("deck")
@@ -1125,17 +1131,18 @@ class Lift extends RefCounted:
 		if node == null:
 			_show()
 		for h in aids.duplicate():
-			if not is_instance_valid(h.q) or h.q.dead:
-				aids.erase(h)
+			if not is_instance_valid(h.q) or h.q.dead or not h.q._steps.any(func(s: Dictionary) -> bool: return s.has("ride")):
+				aids.erase(h)  # его отвлекли: стропят без него
 		if _ramp == null and not gate.is_empty() and hands.any(func(h: Hand) -> bool: return not h.at.has("deck") or h.role < 2 and aids.is_empty() and (from.is_empty() or not from.has("deck"))):
 			_ramp = _gangway()
 		_t += dt
 		var l := now()
-		if _t > 0.2 and not _manned(l.n) and _wait < 35.0:
+		if _manned(l.n):
+			_wait = 0.0
+		elif _t > 0.2 and _wait < 35.0:
 			_wait += dt
 			_pose()
 			return
-		_wait = 0.0
 		if leg == 0 and k == 0.0:
 			G.snd.any("creak", 3, node.global_position, -8.0)
 		var secs: float = l.secs
@@ -1162,6 +1169,7 @@ class Lift extends RefCounted:
 			G.snd.at("nail", node.global_position, -4.0)
 		leg += 1
 		k = 0.0
+		_wait = minf(_wait, 20.0)  # опоздавших ждут на каждом отрезке, но всё меньше
 		if leg >= legs.size():
 			leg = legs.size() - 1
 			_finish("")
@@ -1638,7 +1646,7 @@ class Hand extends RefCounted:
 		var b := q.brain as Mate
 		if b and b.haul == self:
 			b.haul = null
-			if at.has("deck") and is_instance_valid(b.ship):
+			if at.has("deck") and is_instance_valid(b.ship) and is_instance_valid(l.v):
 				b.post = {"at": at.p, "yaw": q._yaw - l.v.global_rotation.y}
 				b._goal = {}
 
@@ -1894,7 +1902,7 @@ class Guns extends RefCounted:
 			_revive()
 			return
 		if not is_instance_valid(v) or v.lost or v.sunk:
-			over = lift == null
+			over = lift == null or lift.over
 			return
 		if lift != null:
 			if lift.over and lift.hands.is_empty():

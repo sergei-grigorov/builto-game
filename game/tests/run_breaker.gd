@@ -166,37 +166,36 @@ func _k() -> void:
 	T.ok(Knock.shut(v, g) and not Knock.door_to(v, mind.post.at).is_empty(), "дверь закрыта")
 	# Доклад: стучит, входит, выходит, закрывает.
 	var seen := {}
-	var o := Knock.call_on(q, v)
-	T.ok(o.at_door, "на пути дверь")
-	var jump := 0.0
+	var box := {"o": Knock.call_on(q, v), "jump": 0.0}  # лямбда видит только содержимое словаря, а не новые значения переменных
+	T.ok(box.o.at_door, "на пути дверь")
 	var tick := func(limit: float, done: Callable) -> void:
 		var t := 0.0
 		while t < limit and not done.call():
 			var was: Vector3 = mind.post.at
 			stay.call()
-			if not o.step(0.05):
+			if not box.o.step(0.05):
 				seen.over = true
 				break
-			jump = maxf(jump, was.distance_to(mind.post.at))
-			seen[o.state] = true
+			box.jump = maxf(box.jump, was.distance_to(mind.post.at))
+			seen[box.o.state] = true
 			t += 0.05
 			if int(t * 20.0) % 40 == 0:
 				await T.sec(0.02)
-	await tick.call(90.0, func() -> bool: return o.state == "in")
+	await tick.call(90.0, func() -> bool: return box.o.state == "in")
 	T.ok(seen.has("walk") and seen.has("knock") and seen.has("in"), "шёл, постучал, вошёл: %s" % str(seen.keys()))
 	T.ok(not Knock.shut(v, g) and (mind.post.at as Vector3).distance_to(c.at) < 1.6, "дверь открыл, стоит рядом: %.1f м" % (mind.post.at as Vector3).distance_to(c.at))
-	T.ok(jump < 0.2, "без скачков: шаг %.2f м" % jump)
-	o.leave()
+	T.ok(box.jump > 0.01 and box.jump < 0.2, "без скачков: шаг %.2f м" % box.jump)
+	box.o.leave()
 	await tick.call(90.0, func() -> bool: return seen.has("over"))
 	T.ok(seen.has("over") and Knock.shut(v, g), "вышел и закрыл за собой")
 	# Заперто: докладчик стоит снаружи.
 	var side := 1 if ((Knock.leaf(v, g).xf.affine_inverse()) * (c.at as Vector3)).x > 0.0 else -1
 	Knock.lock(Knock.leaf(v, g), v, g.i, side)
 	seen.clear()
-	o = Knock.call_on(q, v)
-	await tick.call(60.0, func() -> bool: return o.state == "shut")
-	T.ok(o.state == "shut" and Knock.shut(v, g), "заперто - стоит снаружи и не ломает")
-	o.drop()
+	box.o = Knock.call_on(q, v)
+	await tick.call(60.0, func() -> bool: return box.o.state == "shut")
+	T.ok(box.o.state == "shut" and Knock.shut(v, g), "заперто - стоит снаружи и не ломает")
+	box.o.drop()
 	# Бунт: без стука, дверь с петель.
 	mind.visit = {}
 	var t := 0.0
@@ -294,8 +293,7 @@ func _f() -> void:
 	T.ok(ok and B.job.k == "flee", "команда сама бросила помпы: воды %.0f%%" % (v.water / v._room * 100.0))
 	v.moored = true
 	var saw := {}
-	var far := 0.0
-	var was := P.global_position
+	var step := {"far": 0.0, "was": P.global_position}
 	ok = await _wait(func() -> bool:
 		saw[B.cap] = true
 		v.water = minf(v.water, v._room * 0.72)  # держим на плаву, чтобы успеть посмотреть
@@ -303,12 +301,12 @@ func _f() -> void:
 			r.water = minf(float(r.water), float(r.room) * 0.72)
 		if B.cap == "led":
 			saw.bound = Breaker.bound() and G.folk.culprit.tied()
-			far = maxf(far, was.distance_to(P.global_position))
-		was = P.global_position
+			step.far = maxf(step.far, (step.was as Vector3).distance_to(P.global_position))
+		step.was = P.global_position
 		return B.cap == "in", 240.0, 1.5)
 	T.ok(ok and saw.has("ask") and saw.has("fetch") and saw.has("beg") and saw.has("led"), "звали, пришли, уговаривали, увели: %s" % str(saw.keys()))
 	T.ok(saw.get("bound", false), "руки были связаны")
-	T.ok(far < 2.5, "вели ногами: за полсекунды %.1f м" % far)
+	T.ok(step.far > 0.05 and step.far < 2.5, "вели ногами: за полсекунды %.1f м" % step.far)
 	T.ok(not Breaker.bound() and B.guilty() and B.boats[0].me, "в шлюпке развязали")
 	ok = await _wait(func() -> bool: return B._line >= 4, 120.0, 4.0)
 	T.ok(ok, "винятся: %d слов" % B._line)

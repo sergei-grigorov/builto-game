@@ -167,6 +167,8 @@ func _follow_trip(O: Crossing, men: Array, next: Callable, who: String, have: Ca
 		if r.is_empty():
 			continue
 		laid = maxi(laid, int(r.n))
+		if LogRaft.worst() > maxf(sunk, 0.02):
+			print("      в земле %.2f м: %s, %.0f с, плот %s" % [LogRaft.worst(), s, float(O.trip.t), O.place(r)])
 		sunk = maxf(sunk, LogRaft.worst())
 		on = maxi(on, O._men.values().filter(func(m: Dictionary) -> bool: return m.on).size())
 		full = maxf(full, LogRaft.weight(r.load) / LogRaft.room(Crossing.MEN))

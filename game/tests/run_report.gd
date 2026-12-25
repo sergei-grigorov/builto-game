@@ -66,7 +66,9 @@ func _aboard() -> void:
 	G.player.set_physics_process(true)
 	await _stand(Vector3(0.6, 0, 2.0))
 	await T.sec(4.0)
-	T.ok(Report.mine() == s and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null), "команда на борту: %d" % s.mates.size())
+	var near := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) != null).size()
+	print("    судно %s, у команды %s, тонет %s, игрок %s от борта %s, жив %s, деревня %s" % [v, s.vessel, [v.lost, v.sunk, v.water] if is_instance_valid(v) else "-", G.player.global_position, v.global_position if is_instance_valid(v) else "-", not G.player.dead, G.folk.villages.has(s.mates[0].village) if s.mates.size() else "-"])
+	T.ok(Report.mine() == s and near == s.mates.size(), "команда на борту: %d из %d, под ногами %s, бунт %s" % [near, s.mates.size(), G.player.deck, s.court.mutiny.riot])
 
 
 ## Встать на палубе в этой точке судна.
@@ -104,6 +106,8 @@ func _water() -> void:
 	T.ok(r.said and float(r.gap) < 3.2, "дошёл своими ногами за %.0f с и сказал: %s" % [float(r.t), R.now.get("text", "-")])
 	T.ok(float(r.sp) < 2.0, "шёл шагом: %.1f м/с" % float(r.sp))
 	T.ok(not R._water(s, v) and R.covers("water"), "о том же второй раз не идут")
+	if R.now.is_empty():
+		return
 	R.now.t = 99.0
 	await T.sec(0.5)
 	T.ok(R.now.is_empty(), "сказал и ушёл")
