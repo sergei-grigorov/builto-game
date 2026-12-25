@@ -93,9 +93,9 @@ static func order(a: Acts) -> void:
 	var after: Array = []
 	var seen := {}
 	for q: Dictionary in a.list:
+		q.knob = knob(q)  # по прежнему значку или по новому: место не зависит от того, в который раз считаем
 		q.ic = pic(q)
-		if knob(q):
-			q.knob = true
+		q.knob = knob(q)
 		# Подпись одна - кнопка одна: кто первый предложил, тот и прав.
 		if seen.has(q.n):
 			continue
