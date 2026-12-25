@@ -1330,6 +1330,8 @@ static func tend(mind: Mate, q: Person, dt: float) -> Array:
 	if not h.has("way"):
 		if q.global_position.y < float(h.y) - 0.9:
 			mind.high = {}  # настила под ногами больше нет
+			if not q._steps.is_empty() and q._steps[0].get("high", false):
+				q._drop_steps()  # с земли верхнюю доску не пришить: возьмётся заново и поднимется
 			return []
 		var day := G.sky.hour() < 22.0 and G.sky.hour() > 5.4
 		if not q._steps.is_empty():

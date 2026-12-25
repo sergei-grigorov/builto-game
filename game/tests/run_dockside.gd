@@ -403,7 +403,7 @@ func _small(w: Dictionary) -> void:
 			break
 	if c._real.get(0) == null:
 		var by := Dockside.hull_at(at, 0.35)
-		print("      лодка ", at, " игрок в ", G.flat(at).distance_to(G.flat(G.player.global_position)), " м, увели ", c._out, " ждут ", c._real, " на стапеле ", D._laying.size(), " на её месте ", by, " ", by.folk if by else "")
+		print("      лодка ", at, " игрок в ", G.flat(at).distance_to(G.flat(G.player.global_position)), " м, увели ", c._out, " ждут ", c._real, " на стапеле ", D._laying.size(), " на её месте ", by, " ", by.folk if by else "", " везут груз ", c.lent, " мест ", c._idle.size(), " та ли ватага ", D.craft.get(w.id) == c, " до места ", c.d, " черёд ", c._was == c._key(), " ", c._plan.size(), " сетка ", c._mm != null)
 	T.ok(c._real.get(0) != null, "пустая лодка вблизи настоящая")
 	if c._real.get(0) != null:
 		var s: Vehicle = c._real[0]
@@ -429,7 +429,7 @@ func _ruins(w: Dictionary) -> void:
 		for i in 200:
 			await T.sec(0.5)
 			_rush()
-			if not D.ships_at(w.id).is_empty() and D._laying.is_empty():
+			if D.ships_at(w.id).any(func(q: Dictionary) -> bool: return q.leg == "stay") and D._laying.is_empty():
 				break
 	await T.put(f * Vector3(0, 1.5, 4.0))
 	await T.sec(4.0)
@@ -437,7 +437,7 @@ func _ruins(w: Dictionary) -> void:
 	for q: Dictionary in D.ships_at(w.id):
 		if q.leg == "stay":
 			t = q
-	T.ok(not t.is_empty(), "есть судно")
+	T.ok(not t.is_empty(), "есть судно: %s" % [D.ships_at(w.id).map(func(q: Dictionary) -> String: return str(q.leg))])
 	if t.is_empty():
 		return
 	w.dead = true
