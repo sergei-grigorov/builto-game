@@ -923,7 +923,35 @@ func _near(q: Person, test: Callable, far := 55.0) -> Dictionary:
 	return best
 
 
-var _seek: Dictionary = {}
+var _seek: Dictionary = {}  # что ищут -> поиск кольцами, см. Flora.scout
+var _dry: Dictionary = {}  # что кончилось вокруг -> когда напомнить снова
+const FAR: Array[float] = [170.0, 260.0, 360.0]
+
+
+## Ближний лес или трава кончились: ищут кольцами вокруг, раз от разу шире, несколько десятков клеток за раз.
+func _afar(q: Person, what: String, test := Callable()) -> Dictionary:
+	var k: Dictionary = _seek.get(what, {})
+	var now := Time.get_ticks_msec()
+	var old: Dictionary = k.get("best", {})
+	if k.is_empty() or k.has("done") and (not old.is_empty() and (_taken.has(old.id) or G.flora.gone.has(old.id)) or old.is_empty() and now > int(k.t) + 8000):
+		var wide := mini(int(k.get("wide", -1)) + 1, FAR.size() - 1) if old.is_empty() else int(k.get("wide", 0))
+		k = {"c": q.global_position, "i": 0, "best": {}, "t": now, "wide": wide}
+		_seek[what] = k
+	if not k.has("done"):
+		G.flora.scout(k, _taken, 60, FAR[int(k.wide)], test)
+	if not k.has("done"):
+		return {}
+	var it: Dictionary = k.best
+	if it.is_empty():
+		if int(k.wide) == FAR.size() - 1 and now > int(_dry.get(what, 0)):
+			_dry[what] = now + 240000
+			G.say((Lang.t("%s: лес вокруг кончился, брёвна взять негде. Привези или посади новый") if what == "log" else Lang.t("%s: травы на волокно вокруг больше нет. Привези")) % word(), "bad")
+	elif Crossing.beyond(depot, it.p) != null:
+		k.erase("done")  # этот берег или тот, уже ясно: в другой раз ищут заново
+		_seek.erase(what)
+	return it
+
+
 
 
 ## Лежащее рядом подбирают раньше, чем валят лес или бьют камень.
@@ -1017,16 +1045,9 @@ func _logs(q: Person) -> Array:
 	var tree := func(d: Dictionary, _i: Dictionary) -> bool: return d.t == "tree" and float(d.len) > 0.0 and d.log != ""
 	var it := _near(q, tree)
 	if it.is_empty():
-		if _seek.is_empty() or _seek.has("done") and (_seek.best as Dictionary).is_empty() and Time.get_ticks_msec() > int(_seek.t) + 40000:
-			_seek = {"c": q.global_position, "i": 0, "best": {}, "t": Time.get_ticks_msec()}
-		G.flora.scout(_seek, _taken, 60)
-		if not _seek.has("done"):
-			return []
-		it = _seek.best
+		it = _afar(q, "log")
 		if it.is_empty():
 			return []
-		if Crossing.beyond(depot, it.p) != null:
-			_seek = {}
 	var go := _across(q, "log", it, tree)
 	if not (go[1] as Array).is_empty():
 		return go[1]
@@ -1093,6 +1114,8 @@ func _pick(q: Person, what: String) -> Array:
 				return true
 		return false
 	var it := _near(q, grows, 80.0)
+	if it.is_empty() and what == "fiber":
+		it = _afar(q, what, grows)
 	if it.is_empty():
 		return []
 	var go := _across(q, what, it, grows, 80.0)
