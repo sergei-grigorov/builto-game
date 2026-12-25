@@ -389,6 +389,8 @@ func see(from: Vector3, dir: Vector3) -> Dictionary:
 		return lying if not lying.is_empty() and (h.is_empty() or h.collider.collision_layer & G.LAYER_TERRAIN) else h
 	if q.has("beast"):
 		return {"collider": q.beast, "position": q.position, "normal": q.normal, "shape": 0, "rid": (q.beast as Creature).get_rid()}
+	if q.has("fire"):
+		return {"collider": q.fire, "position": q.position, "normal": q.normal, "shape": 0, "rid": (q.fire as Fire).get_rid()}
 	if q.has("thing"):
 		return {"collider": q.thing, "position": q.position, "normal": q.normal, "shape": 0, "rid": (q.thing as LooseItem).get_rid()}
 	if q.has("piece"):

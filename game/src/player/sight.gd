@@ -5,7 +5,7 @@ class_name Sight
 static var _tri: Dictionary = {}  # сетка -> её грани
 
 
-## Ближайшее видимое на отрезке: {position, normal, d, и что это: beast, piece, thing, plant} или пусто.
+## Ближайшее видимое на отрезке: {position, normal, d, и что это: beast, piece, fire, thing, plant} или пусто.
 static func first(a: Vector3, b: Vector3) -> Dictionary:
 	var best := {}
 	for c in G.fauna.list:
@@ -26,6 +26,10 @@ static func first(a: Vector3, b: Vector3) -> Dictionary:
 		var p: Build.Piece = G.build.parts.get(id)
 		if p != null and p.body != null and solid_lies(p):
 			best = _nearer(best, a, b, faces(G.mesh(p.mesh)), G.build.visual_xf(p), "piece", p)
+	for f in G.fires.list:
+		if f.global_position.distance_squared_to(mid) < (r + 1.6) * (r + 1.6):
+			for q: Array in f.look():
+				best = _nearer(best, a, b, q[0], q[1], "fire", f)
 	for n: Node in G.loose.get_children():
 		var q := n as LooseItem
 		# Валун и сложные предметы стоят на земле в грубой оболочке; у бревна и ящика она по размеру.

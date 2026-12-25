@@ -260,6 +260,12 @@ static func _string() -> CylinderMesh:
 	return _thread
 
 
+## Видимая кладка: [[грани, где]]. Камни очага и труба печурки торчат из тела, а смотрят и на них.
+func look() -> Array:
+	var m: MeshInstance3D = _nodes[0] if kind != "pile" and not _nodes.is_empty() else null
+	return [[Sight.faces(m.mesh), m.global_transform]] if m else []
+
+
 func capacity() -> int:
 	return 6 if on == "spit" else int(Oven.of(kind).slots) if boxed() else 3
 

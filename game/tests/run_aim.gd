@@ -167,7 +167,7 @@ func _things(o: Vector3) -> void:
 	var sum := [0, 0]
 	for id: String in Items.all:
 		var d: Dictionary = Items.all[id]
-		if id in ["carcass", "keel", "rib", "mast", "lograft", "trestle", "bale", "net_cargo"] or G.loose.size_of({"id": id, "n": 1}).length() < 0.16:
+		if id in ["carcass", "keel", "rib", "mast", "lograft", "trestle", "bale", "net_cargo", "lashed"] or G.loose.size_of({"id": id, "n": 1}).length() < 0.16:
 			continue
 		var st := {"id": id, "n": 1}
 		var b: LooseItem = G.loose.spawn(st, Transform3D(Basis(Vector3.UP, 0.5), o + Vector3(0, G.loose.size_of(st).y * 0.5 + 0.02, 0)), Vector3.ZERO)
@@ -197,10 +197,10 @@ func _fires(o: Vector3) -> void:
 			var m := n as MeshInstance3D
 			if m != f._pipe and m.is_visible_in_tree() and m.material_override == G.mat("solid"):
 				form.append([m.mesh, m.global_transform])
-		_note(id, _shoot(form, func(h: Dictionary) -> bool: return h.get("collider") == f), bad, sum, 0.6)  # у печурки деревенского дома труба - одна с ней модель, а тела у трубы нет
+		_note(id, _shoot(form, func(h: Dictionary) -> bool: return h.get("collider") == f), bad, sum)
 		G.fires.drop(f)
 		await t.get_tree().physics_frame
-	_told("огонь и печи", bad, sum, 0.9)
+	_told("огонь и печи", bad, sum)
 
 
 func _plants() -> void:
