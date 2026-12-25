@@ -583,7 +583,8 @@ func _tie(p: Dictionary, sec: float) -> void:
 		r.walk = 0.0
 		if r.q:
 			r.far = 30.0 + G.flat((r.q as Person).global_position).distance_to(G.flat(at))
-			(r.q as Person).assign([_wrap(p, r.q)])
+			var by := Dockside.road(v, (r.q as Person).global_position, at).slice(0, -1).map(func(w: Vector3) -> Dictionary: return Freight._step(w, "", 0.0, ""))
+			(r.q as Person).assign(by + [_wrap(p, r.q)])
 		else:
 			# Все заняты: вяжет сам лавочник, понемногу.
 			r.wait = float(r.get("wait", 0.0)) + sec

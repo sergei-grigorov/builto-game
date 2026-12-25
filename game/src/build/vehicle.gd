@@ -25,9 +25,7 @@ var lost := false
 var driven := false
 var throttle := 0.0
 var _cols := PackedFloat32Array()
-var _solid: Array[Vector4] = []  # x, y, z, объём; снизу вверх
-var _solid_sum := 0.0
-var _solid_reach := Vector2.ZERO  # докуда дерево тянется вбок и вдоль от начала осей
+var _solid: Array[Vector4] = []  # x, y, z, объём
 var _owner: Dictionary = {}  # владелец формы -> деталь
 var _mm: Dictionary = {}
 var battery := Battery.new(self)  # пушечные люки и пушки у них
@@ -861,12 +859,6 @@ func _measure() -> void:
 		var a: Array = cells[k]
 		var o: Vector3 = a[0] / maxf(a[1], 0.0001)
 		_solid.append(Vector4(o.x, o.y, o.z, a[1]))
-	_solid.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y < b.y)
-	_solid_sum = 0.0
-	_solid_reach = Vector2.ZERO
-	for q in _solid:
-		_solid_sum += q.w
-		_solid_reach = Vector2(maxf(_solid_reach.x, absf(q.x)), maxf(_solid_reach.y, absf(q.z)))
 	_hull_kg = m
 	_hull_c = c
 	_len = maxf(1.5, hi.z - lo.z)
@@ -1277,39 +1269,17 @@ var _drag := 0.0
 func _buoy(dt: float) -> float:
 	var t := global_transform
 	var o := t.origin
-	var world := G.world
-	var half := _len * 0.5
-	var l0 := world.water_level(o.x, o.z)
-	var l1 := world.water_level(o.x + half, o.z)
-	var l2 := world.water_level(o.x - half, o.z)
-	var l3 := world.water_level(o.x, o.z + half)
-	var l4 := world.water_level(o.x, o.z - half)
-	var most := maxf(maxf(maxf(l0, l1), maxf(l2, l3)), l4)
-	if most < -900.0:
+	if G.water.level(o) < -900.0 and G.world.water_level(o.x + _len * 0.5, o.z) < -900.0 and G.world.water_level(o.x - _len * 0.5, o.z) < -900.0 and G.world.water_level(o.x, o.z + _len * 0.5) < -900.0 and G.world.water_level(o.x, o.z - _len * 0.5) < -900.0:
 		return 0.0
-	# Рангоут и надстройку вода не достаёт: выше гребня с запасом её уровень не спрашивают. Дерево лежит снизу вверх, дальше не идём.
-	var crest := most + G.water.amp + 1.2
-	var lean := absf(t.basis.x.y) * _solid_reach.x + absf(t.basis.z.y) * _solid_reach.y
-	var rise := t.basis.y.y
-	var deep := G.water.amp + 0.2
-	if rise < 0.3:
-		crest = INF  # лежит на боку: считаем всё
 	var f := Vector3.ZERO
 	var tq := Vector3.ZERO
 	var wet := 0.0
-	var total := _solid_sum
+	var total := 0.0
 	var com := t * center_of_mass
-	var sea := G.water
 	for s in _solid:
-		if o.y + rise * s.y - lean > crest:
-			break
 		var p := t * Vector3(s.x, s.y, s.z)
-		if p.y > crest:
-			continue
-		# То же, что Water.level, но у самого дна гребни волн не считают: там дерево под водой целиком при любой волне.
-		var l := world.water_level(p.x, p.z)
-		if absf(l) < 0.01 and p.y > l - deep:
-			l += sea.wave(p.x, p.z)
+		var l := G.water.level(p)
+		total += s.w
 		if l < -900.0:
 			continue
 		var k := clampf((l - p.y) / 0.34 + 0.5, 0.0, 1.0)
@@ -1630,9 +1600,6 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 		var v := -_speed_in.dot(n)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
-			var o := s.get_contact_collider_object(i) as Vehicle
-			if o and folk != "" and (G.player.vehicle == o or o.folk == "" and G.player.deck == o):
-				G.folk.hole.struck.call_deferred(self, s.get_contact_local_position(i))  # таранят судном игрока
 			_crash.call_deferred(sh, v, s.get_contact_local_position(i))
 			break
 

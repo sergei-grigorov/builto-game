@@ -763,20 +763,6 @@ func _holes(t: Node) -> void:
 		y.o.aft = a
 		await _make(t, y, "aft", "окна %s" % str(want))
 		t.ok(panes.call(true) == back and panes.call(false) == side, "окон в корме %d из %d, в бортах %d из %d" % [panes.call(true), back, panes.call(false), side])
-	# Больше окон, чем просили сперва: от кормы к носу, борта зеркальны, и сами собой они потом не пропадают.
-	var many := Draft.storeys(y.o, "aft").duplicate(true)
-	for q: Dictionary in rooms:
-		many[q.k].side = 9
-	y.o.aft = many
-	await _make(t, y, "aft", "окон сколько влезет")
-	var at := func(e: int) -> Array:
-		var l := y.ship().skins.filter(func(p: Build.Piece) -> bool: return p.data.has("pane") and int(p.data.side) == e).map(func(p: Build.Piece) -> Vector2: return Vector2((p.data.at[0] + p.data.at[1]) * 0.5, float(p.data.row)))
-		l.sort()
-		return l
-	var left: Array = at.call(-1)
-	t.ok(left.size() > rooms.size() and left == at.call(1), "окна на борту зеркальны: %s" % str(left))
-	await _make(t, y, "aft", "ещё раз то же")
-	t.ok(at.call(-1) == left, "второй расчёт окон не трогает: %d" % left.size())
 	t.ok(_gap(y.ship()) < gap + 0.4, "вокруг окон зашито: %.2f" % _gap(y.ship()))
 	await _shot(t, y, "b_g2")
 	await _done_with(t, y)

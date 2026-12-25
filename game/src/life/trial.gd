@@ -5,7 +5,7 @@ extends RefCounted
 ## нраву старосты: выговор, штраф, работа на деревню, отстроить порушенное, острог, изгнание. Сбежал - ищут везде, куда дошёл слух.
 ## В большом городе старосты нет: там сразу сажают.
 
-const KINDS: Array[String] = ["steal", "break", "hit", "wreck", "fleet", "kill", "fire", "grave"]
+const KINDS: Array[String] = ["steal", "break", "hit", "wreck", "kill", "fire", "grave"]
 # Что ещё мелочь: всё сразу.
 const CHEAP := 12.0  # монет за сутки
 const AGAIN := 3.0  # столько суток до этого ничего такого
@@ -15,7 +15,7 @@ const GRACE := 20.0  # секунд, чтобы вернуть или запла
 const BULK := 0.7  # унёс такую долю еды или нужного - обчистил
 const WRECK := 0.28  # порушил такую долю постройки - дома нет
 const SETTLE := 3.5  # столько ждут после удара: рухнет ли остальное
-const WEIGHT: Dictionary = {"steal": 2, "break": 2, "hit": 2, "wreck": 5, "fleet": 6, "fire": 5, "kill": 7, "debt": 3, "fled": 4, "riot": 3, "grave": 5}
+const WEIGHT: Dictionary = {"steal": 2, "break": 2, "hit": 2, "wreck": 5, "fire": 5, "kill": 7, "debt": 3, "fled": 4, "riot": 3, "grave": 5}
 const SAY := 25.0  # секунд на ответ
 const NORM := 6  # мерок материала за день работы
 const LEASH := 92.0  # дальше от огня под присмотром не отпускают
@@ -429,7 +429,7 @@ func _own(v: Dictionary, c: Dictionary) -> bool:
 	var bad: Array = (v.get("abuse", []) as Array).filter(func(t: float) -> bool: return G.sky.time - t < Court.FORGET)
 	bad.append(G.sky.time)
 	v.abuse = bad
-	e.feel({"hit": Lang.t("бьёшь своих"), "break": Lang.t("ломаешь чужое"), "fleet": Lang.t("прорубил судно"), "wreck": Lang.t("порушил дом"), "grave": Lang.t("тревожил мёртвых")}.get(c.k, Lang.t("творишь беззаконие")), -14.0)
+	e.feel({"hit": Lang.t("бьёшь своих"), "break": Lang.t("ломаешь чужое"), "wreck": Lang.t("порушил дом"), "grave": Lang.t("тревожил мёртвых")}.get(c.k, Lang.t("творишь беззаконие")), -14.0)
 	if bad.size() < Court.patience(true) and c.k != "grave":
 		e.me.trust = minf(float(e.me.trust), 26.0)
 		G.say(Lang.t("%s: старший, а обижаешь своих! Люди требуют схода") % v.name, "bad")
@@ -703,10 +703,6 @@ static func tale(c: Dictionary) -> String:
 			return Lang.t("он ломал нашу постройку, прямо при мне") if sure else Lang.t("слышу - ломают, выхожу, а он уходит")
 		"wreck":
 			return Lang.t("он порушил дом! Людям спать негде")
-		"fleet":
-			if c.has("ship"):
-				return Lang.t("он наше судно прорубил, при мне вода хлынула") if sure else Lang.t("борт прорублен, щепа свежая, а с топором там был он")
-			return Lang.t("он чужое судно ко дну пустил")
 		"hit":
 			return Lang.t("он на меня с кулаками полез, избил") if c.get("down", false) else Lang.t("он меня ударил, ни за что")
 		"kill":
@@ -805,12 +801,6 @@ static func weigh(v: Dictionary, c: Dictionary, how: String, mood := nature(v)) 
 		out.what = "debt" if how == "pay" else "ban" if G.rng.randf() < 0.25 else "jail"
 	elif c.k in ["kill", "fire"]:
 		out.what = "jail"
-	elif c.k == "fleet":
-		# За судно - острог, а запереть негде, так отработка. И цена судна сверху.
-		out.goods = (c.get("goods", {}) as Dictionary).duplicate()
-		out.coins = clampi(ceili(maxf(float(c.cost), 40.0)), 40, 400)
-		out.days = 8.0
-		out.what = "jail" if v.has("prison") else "work"
 	elif c.k == "wreck":
 		out.goods = (c.get("goods", {}) as Dictionary).duplicate()
 		out.coins = clampi(ceili(float(c.cost) / 3.0), 20, 160)
@@ -875,7 +865,7 @@ func _carry(v: Dictionary) -> void:
 			G.say(Lang.t("Украденное забрали: %s") % Court.list_of(back))
 	if c.k == "grave" and not c.has("from") and _on_me(c).has("bone") and G.player.bag.take("bone", int(_on_me(c).bone)):
 		G.say(Lang.t("Кости забрали и похоронили снова"))
-	var why := Lang.t("прорубленное судно") if c.k == "fleet" else Lang.t("порушенный дом") if c.k == "wreck" else Lang.t("штраф")
+	var why := Lang.t("порушенный дом") if c.k == "wreck" else Lang.t("штраф")
 	match str(s.what):
 		"warn":
 			G.folk.gossip.settle(c.act)
@@ -887,7 +877,7 @@ func _carry(v: Dictionary) -> void:
 		"fine", "rebuild":
 			_owe(who, int(s.coins), s.goods, float(s.days), why, c.act)
 		"work":
-			var d := _owe({"village": v.id}, 0, s.goods if not (s.goods as Dictionary).is_empty() else {Debt.ANY: NORM * 2}, float(s.days) + 0.6, Lang.t("отработка"), c.act)
+			var d := _owe({"village": v.id}, 0, s.goods, float(s.days) + 0.6, Lang.t("отработка"), c.act)
 			d.watch = not resident(v)  # чужак работает под присмотром
 			_owe(who, int(s.coins), {}, 5.0, why, [])
 		"jail":
@@ -897,7 +887,7 @@ func _carry(v: Dictionary) -> void:
 			warden = null
 			now = {}
 			goad.point(Vector3.INF, 0.0)
-			if c.k in ["steal", "break", "wreck", "fleet", "hit"]:
+			if c.k in ["steal", "break", "wreck", "hit"]:
 				_owe(who, int(s.coins), s.goods, float(s.days), why, c.act)
 			if not G.folk.jail.lock(v, q):
 				v.banned = G.sky.time
@@ -942,7 +932,7 @@ func _owe(who: Dictionary, coins: int, goods: Dictionary, days: float, why: Stri
 
 ## Жителя, что скрыл дела на стороне или сел за тяжёлое, выселяют, главу снимают.
 func _evict(v: Dictionary, c: Dictionary) -> void:
-	if not resident(v) or not (c.has("from") or c.k in ["kill", "fire", "wreck", "fleet"]):
+	if not resident(v) or not (c.has("from") or c.k in ["kill", "fire", "wreck"]):
 		return
 	var e := G.folk.elder
 	if e.heads(v):
