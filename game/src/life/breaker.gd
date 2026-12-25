@@ -87,7 +87,7 @@ static func _kg(id: String, n := 1) -> float:
 func craft(v: Vehicle) -> Array:
 	var out := []
 	for n: Node in G.game.vehicles.get_children():
-		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 9.6:
+		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 9.6 and not (n as Vehicle).is_raft():
 			out.append(n)
 	for i in s.count("boat"):
 		out.append(null)
@@ -103,7 +103,14 @@ func people(v: Vehicle) -> Array:
 
 
 static func rides(v: Vehicle) -> bool:
-	return is_instance_valid(v) and (G.player.deck == v or G.player.vehicle == v) and not G.player.dead
+	var p := G.player
+	if not is_instance_valid(v) or p.dead:
+		return false
+	if p.deck == v or p.vehicle == v:
+		return true
+	# Подпрыгнул, лезет по вантам, качнуло - под ногами пусто, но он на борту.
+	var q := v.global_transform.affine_inverse() * p.global_position
+	return p.deck == null and p.vehicle == null and not p.in_water and absf(q.x) < v._wide * 0.5 + 0.7 and absf(q.z) < v._len * 0.5 + 1.0 and q.y > -v._len * 0.2
 
 
 ## Груз судна по порядку спасения: [[вещь, сколько], ...].
@@ -112,11 +119,6 @@ static func goods(v: Vehicle) -> Array:
 	for st: Dictionary in Hold.boxes(v):
 		for q: Dictionary in st.get("load", []):
 			sum[q.id] = int(sum.get(q.id, 0)) + int(q.get("n", 1))
-	var wet := pails(v)
-	if wet > 0:
-		# Открытую бочку в шлюпку не возьмёшь: воду из неё берут вёдрами.
-		sum.bucket_water = int(sum.get("bucket_water", 0)) + wet
-		sum.bucket = int(sum.bucket) - wet
 	var out := []
 	for id: String in sum:
 		if Items.has(id) and int(sum[id]) > 0:
@@ -126,29 +128,6 @@ static func goods(v: Vehicle) -> Array:
 		var y := rank(b[0])
 		return x < y if x != y else Court.value(a[0]) / _kg(a[0]) > Court.value(b[0]) / _kg(b[0]))
 	return out
-
-
-const PAILS := 6  # больше вёдер воды в шлюпки не ставят
-
-
-static func pails(v: Vehicle) -> int:
-	return mini(PAILS, mini(Stock.pails(v), Hold.count(v, "bucket")))
-
-
-static func have(v: Vehicle, id: String) -> int:
-	return Hold.count(v, id) + (pails(v) if id == "bucket_water" else 0)
-
-
-static func take(v: Vehicle, id: String, n: int) -> bool:
-	if have(v, id) < n:
-		return false
-	var k := mini(n, Hold.count(v, id))
-	if k > 0:
-		Hold.take(v, id, k)
-	if n > k:
-		Hold.take(v, "bucket", n - k)
-		Stock.scoop(v, n - k)
-	return true
 
 
 ## Сколько мест, сколько людей, что войдёт и что уйдёт на дно. quick - бегут: ходок до берега не будет.
@@ -302,7 +281,6 @@ func _begin(k: String, v: Vehicle, save: bool) -> void:
 	s.court.runs_stop_all()
 	for j: Dictionary in s.mend.chores.duplicate():
 		s.mend.drop(j)
-	s.stock.halt()
 	for l in s.boats.duplicate():
 		if l._step != "land":
 			l._drop()
@@ -558,8 +536,42 @@ func _wait() -> void:
 			for m: Dictionary in people(v):
 				_overboard(m, s.person(m))
 		_went(v)
+	elif not gone and _reach_me(v):
+		return
 	if gone and float(job.t) > 6.0 or float(job.t) > 420.0:
 		_step("pick")
+
+
+## Игрок в воде: за ним идёт ближняя свободная шлюпка. ship - судно ещё на плаву, и сквозь него не плывут. true - пошла.
+func _reach_me(v: Vehicle = null) -> bool:
+	var p := G.player
+	if p.dead or p.vehicle != null or p.is_on_floor() or Seaway.depth(p.global_position) <= 0.8 or v != null and rides(v) or boats.any(func(l: Lifeboat) -> bool: return l.me or l._want == p):
+		return false
+	var best: Lifeboat = null
+	for l in boats:
+		if l._step != "watch" or l.global_position.distance_to(p.global_position) > 260.0 or v != null and _blocked(v, l.global_position, p.global_position):
+			continue
+		if best == null or l.global_position.distance_to(p.global_position) < best.global_position.distance_to(p.global_position):
+			best = l
+	if best == null:
+		return false
+	best.fetch(p)
+	if cap == "stay" and v != null and v.water < v._room * 0.7:
+		cap = "in"  # сам прыгнул с целого ещё судна: хвалить не за что
+	_say_one(Lang.t("Капитан в воде! Навались!") if s.host == null else Lang.t("Человек за бортом! Навались!"))
+	return true
+
+
+## Стоит ли судно на прямой между двумя точками.
+static func _blocked(v: Vehicle, a: Vector3, b: Vector3) -> bool:
+	var t := v.global_transform.affine_inverse()
+	var p := t * a
+	var q := t * b
+	for i in 13:
+		var c := p.lerp(q, i / 12.0)
+		if absf(c.x) < v._wide * 0.5 + 0.8 and absf(c.z) < v._len * 0.5 + 0.8:
+			return true
+	return false
 
 
 func _went(v: Vehicle) -> void:
@@ -614,12 +626,8 @@ func _pick() -> void:
 		var by := func(at: Vector3) -> Lifeboat:
 			free.sort_custom(func(a: Lifeboat, b: Lifeboat) -> bool: return a.global_position.distance_to(at) < b.global_position.distance_to(at))
 			return free[0] if not free.is_empty() and free[0].global_position.distance_to(at) < 260.0 else null
-		if not p.dead and p.vehicle == null and not p.is_on_floor() and Seaway.depth(p.global_position) > 0.8 and not boats.any(func(l: Lifeboat) -> bool: return l.me):
-			var l: Lifeboat = by.call(p.global_position)
-			if l:
-				l.fetch(p)
-				_say_one(Lang.t("Капитан в воде! Навались!") if s.host == null else Lang.t("Человек за бортом! Навались!"))
-				return
+		if _reach_me():
+			return
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
 			if q == null or holds(m) or Seaway.depth(q.global_position) < 0.8:
@@ -661,17 +669,31 @@ func leave_to(at: Vector3) -> void:
 ## Ближайшая суша, хоть за версту. way - только в той стороне.
 static func shore_near(c: Vector3, way := Vector3.ZERO, far := 2400.0) -> Vector3:
 	var r := 6.0
-	while r < far:
+	var spare := Vector3.INF
+	var last := far
+	while r < last:
 		var n := 24 if way == Vector3.ZERO else 5
 		for i in n:
 			var d := Vector3(cos(i * TAU / n), 0, sin(i * TAU / n)) if way == Vector3.ZERO else way.rotated(Vector3.UP, (i - 2) * 0.12)
 			var p := c + d * r
-			if G.world.water_level(p.x, p.z) < -900.0:
-				p += d * 3.0
-				p.y = G.world.top(p.x, p.z)
-				return p
+			if not dry(p):
+				continue
+			var q := p + d * 3.0 if dry(p + d * 3.0) else p
+			q.y = G.world.top(q.x, q.z)
+			# Сойти должно быть где всем: на косу в шаг шириной и под обрыв не правят, если рядом есть берег лучше.
+			var e := d.cross(Vector3.UP) * 3.5
+			var l := G.water.level(p - d * 5.0)
+			if q != p and dry(q + e) and dry(q - e) and dry(q + d * 2.5) and (l < -900.0 or q.y - l < 3.5):
+				return q
+			if spare == Vector3.INF:
+				spare = q
+				last = minf(far, r + 45.0)
 		r += 4.0 if r < 200.0 else 18.0
-	return Vector3.INF
+	return spare
+
+
+static func dry(p: Vector3) -> bool:
+	return G.world.water_level(p.x, p.z) < -900.0
 
 
 ## Приказ шлюпкам: near - к ближайшему берегу, look - куда смотрит игрок, wait - держаться вместе и ждать.
@@ -1171,6 +1193,7 @@ func hand(mind: Mate, q: Person, dt: float) -> bool:
 		mind.chore.merge({"held": {}})
 		s.mend.chores.append(mind.chore)
 	var j := mind.chore
+	j.seen = Time.get_ticks_msec()  # жив и при деле: см. Repair.tick
 	match str(j.k):
 		"tackle":
 			_tackle(mind, q, j, dt)
@@ -1242,8 +1265,8 @@ func _pick_load() -> Dictionary:
 	while not list.is_empty():
 		var id: String = list[0][0]
 		var one := _kg(id)
-		var there := have(job.v, id)
-		if there <= 0 or int(list[0][1]) <= 0:
+		var have := Hold.count(job.v, id)
+		if have <= 0 or int(list[0][1]) <= 0:
 			list.pop_front()
 			continue
 		var to: Lifeboat = null
@@ -1263,7 +1286,7 @@ func _pick_load() -> Dictionary:
 				return {}
 			list.pop_front()  # крупное не влезло: может, войдёт что помельче
 			continue
-		var n := mini(mini(there, int(list[0][1])), maxi(1, floori(minf(CARRY, room) / one)))
+		var n := mini(mini(have, int(list[0][1])), maxi(1, floori(minf(CARRY, room) / one)))
 		list[0][1] = int(list[0][1]) - n
 		return {"k": "save", "id": id, "n": n, "to": to, "p": "store"}
 	return {}
@@ -1293,11 +1316,10 @@ func _save(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
 		return
 	if j.p == "store":
 		if not j.has("box"):
-			var butt: Build.Piece = Stock.near(v, "water", mind.post.at, int(Stock.PAIL)) if j.id == "bucket_water" and Hold.count(v, j.id) == 0 else null
-			j.box = Magazine.beside(v, butt) if butt else s.mend._store(v, mind.post.at)
+			j.box = s.mend._store(v, mind.post.at)
 		if s.mend._go(mind, q, j, dt, j.box, 0.0, 2.3) and s.mend._work(mind, q, j, dt, "lift", 0.9):
-			var n := mini(int(j.n), have(v, j.id))
-			if n <= 0 or not take(v, j.id, n):
+			var n := mini(int(j.n), Hold.count(v, j.id))
+			if n <= 0 or not Hold.take(v, j.id, n):
 				j.done = true
 				return
 			j.n = n

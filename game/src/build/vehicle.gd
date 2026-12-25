@@ -77,7 +77,6 @@ var deck_kg := 0.0  # груз на палубе у люка, который е�
 var _hull_kg := 0.0  # вес судна без груза и сумма моментов: груз кладут часто, а обмерять корпус заново дорого
 var _hull_c := Vector3.ZERO
 var _load_dirty := false
-var adrift: Adrift = null  # незакреплённый груз в качку: ползёт, катится, бьёт
 var rev := 0  # растёт, когда меняется само судно, а не груз на нём: по нему помнят настилы, места в трюме, люк
 
 
@@ -1088,10 +1087,6 @@ func _physics_process(dt: float) -> void:
 			_sway(dt)
 		return
 	_nap = false
-	if adrift == null and Battery.rough():
-		adrift = Adrift.new(self)
-	if adrift:
-		adrift.step(dt)
 	if stowed:
 		if is_instance_valid(stowed) and not stowed.lost and not stowed.sunk:
 			global_transform = stowed.global_transform * _berth

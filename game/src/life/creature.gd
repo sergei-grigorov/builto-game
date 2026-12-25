@@ -322,7 +322,7 @@ static func bank(p: Vector3, fwd: Vector3, wet: float) -> bool:
 
 
 ## Куда плыть: к ближнему берегу, лучше к тому, что по пути.
-func _ashore(dir: Vector3) -> Vector3:
+func _ashore(dir: Vector3, deep := draft() * 0.7) -> Vector3:
 	_shore_t -= 1.0
 	if _shore_t > 0.0 and _shore != Vector3.ZERO:
 		return _shore
@@ -333,7 +333,7 @@ func _ashore(dir: Vector3) -> Vector3:
 		var q := dir.rotated(Vector3.UP, i * TAU / 12.0)
 		for r: float in [3.0, 6.0, 11.0, 18.0, 28.0, 42.0, 65.0]:
 			var p := global_position + q * r
-			if G.world.water_level(p.x, p.z) - G.world.top(p.x, p.z) < draft() * 0.7:
+			if G.world.water_level(p.x, p.z) - G.world.top(p.x, p.z) < deep:
 				if r * (1.35 - 0.35 * q.dot(dir)) < least:
 					least = r * (1.35 - 0.35 * q.dot(dir))
 					_shore = q
@@ -580,9 +580,15 @@ func _think(dt: float) -> void:
 			var r := G.rng.randf_range(4.0, 14.0) if not tame else G.rng.randf_range(2.0, 5.0)
 			_goal = global_position + Vector3(cos(a) * r, 0, sin(a) * r)
 			_t = r / float(d.w) + 1.0
+			if _wet > 0.3 and kind != "croc":
+				# Стоя по брюхо в воде, не бродят и не отдыхают: на берег.
+				_shore_t = 0.0
+				_goal = global_position + _ashore(Vector3(-sin(_yaw), 0, -cos(_yaw)), 0.12) * 14.0
+				_shore_t = 0.0
+				_t = 14.0 / float(d.w)
 		else:
 			state = "idle"
-			_t = G.rng.randf_range(4.0, 14.0)
+			_t = G.rng.randf_range(4.0, 14.0) if _wet < 0.3 or kind == "croc" else 0.5
 	elif state == "walk" and G.flat(_goal - global_position).length() < 0.8:
 		state = "idle"
 		_t = G.rng.randf_range(3.0, 10.0)

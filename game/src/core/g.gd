@@ -63,7 +63,6 @@ static func load_art() -> void:
 		if _models.has(n):
 			_models[n + "_far"] = _prism(_models[n], 7)
 	_models["p_mast"] = Rig._mesh_of("mast")
-	Stock.keep()
 	for k: String in ["spar", "tube", "square", "gaff", "slant"]:
 		Rig._mesh_of(k)  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
 	var pl: MeshLibrary = load("res://assets/models/people.res")
@@ -504,14 +503,9 @@ static func ink(on: bool) -> void:
 			(_mats[name] as ShaderMaterial).next_pass = mat(INK[name]) if on else null
 
 
-const ICONS: Dictionary = {"shotbox": "crate", "powderkeg": "keg", "waterbutt": "barrel"}  # пока своя картинка не нарисована
-
-
 static func icon(id: String) -> Texture2D:
 	if not _icons.has(id):
 		var p := "res://assets/icons/%s.png" % id
-		if not ResourceLoader.exists(p) and ICONS.has(id):
-			p = "res://assets/icons/%s.png" % ICONS[id]
 		_icons[id] = load(p) if ResourceLoader.exists(p) else null
 	return _icons[id]
 
@@ -535,9 +529,6 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 		return mi
 	if st.has("ore"):
 		mi.mesh = Ores.lump(st.ore)
-		return mi
-	if Stock.has(st.id):
-		mi.mesh = Stock.mesh(st)
 		return mi
 	if st.id == "lograft" and st.has("logs"):
 		mi.mesh = null

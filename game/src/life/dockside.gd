@@ -574,7 +574,6 @@ func _build() -> void:
 	v.set_meta("plan", q.plan)
 	still(v)
 	(q.fn as Callable).call(v)
-	Magazine.dress(v)
 
 
 ## Стоит или идёт под управлением команды: положение считаем сами, вода и волны его только качают. Так и дешевле, и ровнее.

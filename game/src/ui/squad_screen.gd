@@ -192,17 +192,14 @@ func _show() -> void:
 		"cannons":
 			_cannons()
 			return
-		"stock":
-			_stock()
-			return
-		"fair":
-			_fair()
-			return
 		"sink":
 			_sinking()
 			return
 		"apart":
 			_apart()
+			return
+		"fair":
+			_fair()
 			return
 	if _s.breaker.on():
 		_leaving()
@@ -504,8 +501,6 @@ func _ship_orders(ship: Vehicle) -> void:
 	_rows(Lang.t("Команда"), [[Lang.t("По местам") if _s.alert == "all" else Lang.t("Свистать всех наверх"), _cmd.bind("all"), _s.alert == "all"], [Lang.t("Оснастить мачты"), _cmd.bind("rig"), _s.task == "rig"]], 2)
 	_refit(ship)
 	_s.mend.refresh(true)
-	if not _s.mend.wrecks.is_empty() and _s.mend.leaks.is_empty() and not _s.mend.on:
-		_hint(Lang.t("Ремонт. %s. Чинят сами, как стихнет") % _s.mend.note())
 	if _s.mend.on or not _s.mend.leaks.is_empty():
 		_rows(Lang.t("Ремонт. %s") % _s.mend.note(), [[Lang.t("Отставить ремонт") if _s.mend.on else Lang.t("Починить пробоины"), _cmd.bind("mend"), _s.mend.on]], 2)
 	_rows(Lang.t("Паруса"), [[Lang.t("Все"), _cmd.bind("full"), _s.canvas > 0.9], [Lang.t("Половина"), _cmd.bind("half"), _s.canvas > 0.1 and _s.canvas < 0.9], [Lang.t("Убрать"), _cmd.bind("furl"), _s.canvas < 0.1]])
@@ -516,9 +511,6 @@ func _ship_orders(ship: Vehicle) -> void:
 			_page = "bring"
 			_show()]], 2)
 	_rows(Lang.t("Бой"), [[Lang.t("Отбой") if _s.alert == "guns" else Lang.t("К орудиям"), _cmd.bind("guns"), _s.alert == "guns"], [Lang.t("Огонь!"), _fire], [Lang.t("Прекратить огонь"), _cease]])
-	_rows(Lang.t("Припас на палубе: %s") % _s.stock.note(), [[Lang.t("Припас к пушкам и вода..."), func() -> void:
-		_page = "stock"
-		_show()]], 1)
 	_rows("", [[Lang.t("Поставить или снять пушки..."), func() -> void:
 		_page = "cannons"
 		_show(), G.folk.lading.of(ship) != null]])
@@ -669,41 +661,6 @@ func _cease() -> void:
 
 var _deck := -2  # на какую палубу ставят пушки: -2 - на все
 var _side := 0  # с какого борта: 0 - с обоих
-
-
-## Ядра, порох и вода на палубе: чего сколько и где. Тару сколотят, поставят, привяжут и наполнят сами.
-func _stock() -> void:
-	var v := _s.vessel
-	if not is_instance_valid(v):
-		_page = ""
-		_show()
-		return
-	var m := _s.stock
-	m.adopt()
-	_box.add_child(Kit.wrap(Lang.t("Команда сколотит ящики и бочки, привяжет к палубе и наполнит: ядра и порох из трюма, воду с берега вёдрами. Из ближнего ящика заряжают быстрее. Сейчас: %s.") % m.note(), 16))
-	var set_ := func(what: Callable) -> void:
-		what.call()
-		m.given = true
-		_show()
-	for d: Dictionary in Magazine.decks(v):
-		var lv := int(d.lv)
-		if int(d.guns) == 0 and not d.top:
-			continue
-		var most := Magazine.racks(v, lv).size() + Stock.all(v, "shotbox").filter(func(p: Build.Piece) -> bool: return is_same(Berth.level_at(v, p.xf.origin.y), Berth.levels(v)[lv])).size()
-		if most == 0:
-			continue
-		_rows(Lang.t("Ядра: %s, ящиков") % Lang.low(d.name), [0, 1, 2, 4, 6, 8].filter(func(n: int) -> bool: return n <= most or n == 0).map(func(n: int) -> Array: return [str(n), set_.bind(func() -> void: m.shot[lv] = n), int(m.shot.get(lv, 0)) == n]), 6)
-	_rows(Lang.t("Порох, бочонков"), range(0, 5).map(func(n: int) -> Array: return [str(n), set_.bind(func() -> void: m.powder = n), m.powder == n]), 6)
-	if m.powder > 0:
-		var where := [[Lang.t("Подальше от огня"), set_.bind(func() -> void: m.powder_on = -1), m.powder_on < 0]]
-		for d: Dictionary in Magazine.decks(v):
-			where.append([str(d.name), set_.bind(func() -> void: m.powder_on = int(d.lv)), m.powder_on == int(d.lv)])
-		_rows(Lang.t("Где держать порох"), where, 2)
-	_rows(Lang.t("Вода на верхней палубе, открытых бочек"), range(0, 5).map(func(n: int) -> Array: return [str(n), set_.bind(func() -> void: m.water = n), m.water == n]), 6)
-	_hint(Lang.t("Дождь доливает открытую бочку, шторм расплёскивает. Морскую не лить: пить нельзя будет"))
-	_rows("", [[Lang.t("Назад"), func() -> void:
-		_page = ""
-		_show()]])
 
 
 ## Пушки на судно и с судна: куда, с какого борта, сколько их и сколько свободных люков.

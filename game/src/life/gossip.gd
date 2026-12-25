@@ -54,7 +54,7 @@ func bad(v: Dictionary, what: String, k: int, known := false, info := {}) -> voi
 ## Что за игроком здесь помнят и ещё не простили.
 func sins(v: Dictionary) -> Array:
 	var told: Dictionary = v.get("told", {})
-	return acts.filter(func(a: Dictionary) -> bool: return told.has(a.id) and not a.has("shut") and float(a.t) > float(v.get("clean", -1.0)) and (a.get("open", false) or G.sky.time - float(a.t) < OLD))
+	return acts.filter(func(a: Dictionary) -> bool: return told.has(a.id) and not a.has("shut") and float(a.t) > float(v.get("clean", -INF)) and (a.get("open", false) or G.sky.time - float(a.t) < OLD))
 
 
 ## Во что обходится проступок: чем лучше о тебе думали, тем больше теряешь, а за повтор спрашивают строже.
