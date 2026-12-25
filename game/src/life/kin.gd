@@ -24,14 +24,6 @@ static var SURS_M: Array[String] = Lang.list(["Белов", "Лесин", "Ер�
 static var SURS_F: Array[String] = Lang.list(["Белова", "Лесина", "Ершова", "Гордеева", "Савина", "Туманова", "Ветрова", "Зорина", "Снегова", "Рощина", "Соколова", "Журавлёва", "Орлова", "Лебедева", "Воронова", "Калинина", "Берёзина", "Дубова", "Кленова", "Ручьёва", "Озерова", "Громова", "Морозова", "Крылова", "Зимина", "Вешнякова", "Серова", "Рябова", "Тихонова", "Фролова", "Назарова", "Ларина", "Панина", "Юдина", "Северова", "Горина", "Котова", "Волкова", "Степанова", "Малинина", "Рябинина", "Травина", "Чайкина", "Осокина", "Медведева", "Ясенева", "Устинова", "Дроздова"])
 
 
-static var spy := Callable()  # прогоны слушают, кто прибыл и выбыл: (что, деревня, запись). В игре пусто
-
-
-static func _tell(what: String, v: Dictionary, r: Dictionary) -> void:
-	if spy.is_valid():
-		spy.call(what, v, r)
-
-
 # --- кто здесь живёт
 
 
@@ -360,7 +352,6 @@ static func _fewer(v: Dictionary, n: int) -> void:
 		out.append(list[at])
 		list.remove_at(at)
 	for r: Dictionary in out:
-		_tell("убавили", v, r)
 		_parted(v, r)
 
 
@@ -390,7 +381,6 @@ static func bear(v: Dictionary) -> Dictionary:
 		r.f = mum.f if not own.is_empty() or dads.is_empty() else dads[(s / 17) % dads.size()].f
 	_unlike(r, taken())
 	(v.get_or_add("kids", []) as Array).append(r)
-	_tell("родился", v, r)
 	return r
 
 
@@ -419,7 +409,6 @@ static func enter(v: Dictionary, m: Dictionary) -> int:
 	r.b = maxf(float(r.b), Ages.now() - OLD + 6.0) if not grey(v, i) else maxf(float(r.b), Ages.now() - LAST)
 	(v.kin as Array).append(r)
 	v.pop = size(v)
-	_tell("пришёл", v, r)
 	return i
 
 
@@ -441,14 +430,9 @@ static func _named(r: Dictionary, text: String) -> void:
 # --- выбыли
 
 
-## Человек номер i ушёл отсюда живым: завербован, изгнан, сидит, переехал. Возвращает его запись. Смерть - это die.
+## Человек номер i больше здесь не живёт: завербован, погиб, изгнан или ушёл. Возвращает его запись.
 static func leave(v: Dictionary, i: int) -> Dictionary:
 	var r := rec(v, i)
-	_tell("выбыл", v, r if not r.is_empty() else {"i": i, "b": Ages.now(), "nobody": true})
-	return _out(v, i, r)
-
-
-static func _out(v: Dictionary, i: int, r: Dictionary) -> Dictionary:
 	if r.is_empty():
 		# Безымянный: моряк, прохожий, сиделец. Убыл один такой же.
 		r = _by_seed(seed_of(v, i), i)
@@ -486,19 +470,10 @@ static func take(v: Dictionary, i: int) -> Dictionary:
 	return m
 
 
-## Умер или погиб: единственный путь к могиле. why - отчего: raid - набег на них, march - их поход, beast:вид, tree, age, player.
-static func die(v: Dictionary, i: int, why := "") -> void:
-	var r := rec(v, i)
-	if r.is_empty():
-		return
-	_mourn(v, r, why)
-	_out(v, i, r)
-
-
-static func _mourn(v: Dictionary, r: Dictionary, why: String) -> void:
-	var q := r.duplicate()
-	q.why = why
-	_tell("умер", v, q)
+## Умер или погиб.
+static func die(v: Dictionary, i: int) -> void:
+	if has(v, i):
+		leave(v, i)
 
 
 static func body(v: Dictionary, i: int) -> Person:
@@ -548,12 +523,12 @@ static func pick(v: Dictionary, n: int, seen := false) -> Array[int]:
 
 
 ## Потери вдали: числом названо, а выбывают настоящие люди. Последних не добивают - без игрока мелкие стычки деревню не губят.
-static func lose(v: Dictionary, n: int, floor_ := 4, why := "raid") -> int:
+static func lose(v: Dictionary, n: int, floor_ := 4) -> int:
 	var k := 0
 	for i in pick(v, mini(n, int(v.pop) - floor_), true):
 		var q := body(v, i)
 		if q == null:
-			die(v, i, why)
+			leave(v, i)
 			k += 1
 	return k
 
@@ -634,7 +609,6 @@ static func _grow_up(v: Dictionary, here: bool) -> void:
 				q.grow(stage(r))
 			continue
 		(v.kids as Array).erase(r)
-		_tell("подрос", v, r)
 		if (v.kin as Array).size() >= NAMED:
 			var mob: Dictionary = v.get_or_add("mob", {"m": 0, "w": 0})
 			mob["w" if r.w else "m"] = int(mob["w" if r.w else "m"]) + 1
@@ -672,7 +646,7 @@ static func _wither(v: Dictionary, dt: float, here: bool) -> void:
 		if q:
 			G.folk.people.erase(q)
 			q.queue_free()
-		die(v, i, "age")
+		leave(v, i)
 		if here and v.get("seen", false):
 			G.say((Lang.t("%s: %s дожила свой век, её проводили всей деревней") if r.w else Lang.t("%s: %s дожил свой век, его проводили всей деревней")) % [v.name, full(r)])
 	var mob: Dictionary = v.get("mob", {})
@@ -681,19 +655,8 @@ static func _wither(v: Dictionary, dt: float, here: bool) -> void:
 		while float(mob.d) >= 1.0:
 			mob.d = float(mob.d) - 1.0
 			var k := "m" if int(mob.m) >= int(mob.w) else "w"
-			if int(mob[k]) < 1:
-				continue
-			_mourn(v, _elder_of(v, k == "w"), "age")
-			mob[k] = int(mob[k]) - 1
+			mob[k] = maxi(0, int(mob[k]) - 1)
 		v.pop = size(v)
-
-
-## Старик из большинства города, которого поимённо не вели: имя и годы ему дают на кресте.
-static func _elder_of(v: Dictionary, w: bool) -> Dictionary:
-	var s := absi(hash([v.id, int(v.mob.m), int(v.mob.w), int(Ages.now() * 10.0)])) / 2 * 2 + int(not w)
-	var r := _by_seed(s, -1)
-	r.b = snappedf(Ages.now() - LAST - SPAN * 0.5 * _roll(s / 3), 0.01)
-	return r
 
 
 ## Сколько ещё человек уместится под крышами.

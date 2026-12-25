@@ -240,16 +240,12 @@ func _q(t: Node) -> void:
 	_note("половина")
 	await t.shot("rf_half")
 	# Запись посреди дела.
-	var at0 := v.global_position
 	var keep: Variant = bytes_to_var(var_to_bytes(F.save()))
 	F.restore(keep)
 	await t.sec(1.0)
 	jump = 0.0  # после загрузки часовые сразу у вещей
 	j = F.of(v)
 	t.ok(j != null and j.mode == "out", "запись посреди: дело идёт дальше")
-	if j:
-		print("    после загрузки: сходни %s, судно сдвинулось на %.2f м, причал в %.1f м" % [not j.gate.is_empty(), v.global_position.distance_to(at0), quay.global_position.distance_to(v.global_position)])
-		t.ok(not j.gate.is_empty(), "у причала те же сходни, а не шлюпка")
 	if j == null:
 		return
 	# Ночью не носят, а с рейда шлюпкой выходит дольше, чем по сходням: держим день и даём доделать.

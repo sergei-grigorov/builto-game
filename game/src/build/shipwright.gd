@@ -128,8 +128,6 @@ static func parts(name: String, stage := 3) -> Array:
 	var m := Yard.strips(s)
 	var decks: Array = c.decks
 	var wells := {}  # палуба -> [x0, x1, z0, z1] её проёма
-	var shaft := _shaft(s, c)  # грузовой колодец: сквозь все палубы до пола трюма
-	var at_x := _well_xs(s, c, shaft)
 	for di in decks.size():
 		var y := float(decks[di])
 		var floor_: Array[Build.Piece] = s.decks
@@ -143,28 +141,14 @@ static func parts(name: String, stage := 3) -> Array:
 					# В полу трюма только лючок к балласту и воде, под решёткой.
 					if s.stations[i].has("p") and i == Yard._segment(s, L * SUMP) and j == m / 2:
 						continue
-				elif L > 9.0 and absf(x - float(at_x[di])) < 0.8 and absi(j * 2 - m + 1) <= 1 + m % 2:
+				elif L > 9.0 and absf(x - L * (0.12 - 0.22 * (di % 2))) < 0.8 and absi(j * 2 - m + 1) <= 1 + m % 2:
 					var e: Vector2 = Hatch.edge(s, i, j, m, y).call(x)
 					var hole: Array = wells.get(di, [INF, -INF, INF, -INF])
 					wells[di] = [minf(hole[0], float(s.stations[i].x)), maxf(hole[1], float(s.stations[i + 1].x)), minf(hole[2], e.x), maxf(hole[3], e.y)]
 					continue
-				var r := Yard.deck_at(s, i, y, j, m, x)
-				if di > 0 and not shaft.is_empty() and r.has("data") and str(r.get("bad", "")) == "":
-					var span: Array = r.data.at
-					var left := Hatch.around([shaft], span[0], span[1], Hatch.edge(s, i, j, m, y))
-					if left.size() != 1 or left[0][0] != span[0] or left[0][1] != span[1] or left[0][2] != -INF or left[0][3] != INF:
-						for q: Array in left:
-							_add(out, s, Hatch.board(s, i, j, m, y, q), here)
-						continue
-				_add(out, s, r, here)
+				_add(out, s, Yard.deck_at(s, i, y, j, m, x), here)
 			floor_.append_array(here)
 		s.decks = floor_
-	if not shaft.is_empty():
-		var top := _top_deck(s, c, (float(shaft.x0) + float(shaft.x1)) * 0.5)
-		for di in range(1, top + 1):
-			_fit(out, s, Hatch.coaming(s, shaft, float(decks[di])))
-		var net := Hatch.grating(s, shaft, float(decks[top]))
-		out.append(_piece("hatchnet", net.xf, net.size, net.data))
 	if c.has("floor"):
 		# По лестнице в каждом проёме, у его борта: посередине остаётся место грузу.
 		for di: int in wells:
@@ -568,84 +552,6 @@ static func _rails(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 			if q.has("data"):
 				q.data.gap = 0
 				_fit(out, s, q)
-
-
-## Верхняя палуба у этого места: номер в чертеже.
-static func _top_deck(s: Yard.Ship, c: Dictionary, x: float) -> int:
-	var i := Yard._segment(s, x)
-	var top := 0
-	for di in (c.decks as Array).size():
-		if range(2).all(func(k: int) -> bool: return float(c.decks[di]) <= minf(float(s.stations[i + k].top[0]), float(s.stations[i + k].top[1])) + 0.12):
-			top = di
-	return top
-
-
-const SHAFT := Vector2(2.30, 1.50)  # грузовой проём готового судна: пушка с запасом проходит лёжа
-
-## Грузовой люк судна с трюмом: под открытым небом, в стороне от мачт, ближе к мачте, чья рея опускает груз. Пусто - места нет.
-static func _shaft(s: Yard.Ship, c: Dictionary) -> Dictionary:
-	var L := float(c.l)
-	if not c.has("floor") or L < 16.0 or (c.decks as Array).size() < 2:
-		return {}
-	var masts: Array = (c.masts as Array).map(func(q: Array) -> float: return float(q[0]) * L)
-	var low := 99
-	for k in 31:
-		low = mini(low, _top_deck(s, c, L * (k / 30.0 - 0.5) * 0.5))
-	var best := {}
-	var bs := 1e9
-	for k in 61:
-		var x := L * (k / 60.0 - 0.5) * 0.6
-		var a := x - SHAFT.x * 0.5
-		var b := x + SHAFT.x * 0.5
-		if low < 1 or masts.any(func(m: float) -> bool: return m > a - 0.45 and m < b + 0.45) or range(9).any(func(n: int) -> bool: return _top_deck(s, c, lerpf(a - 0.2, b + 0.2, n / 8.0)) != low):
-			continue
-		var cost := 99.0
-		for m: float in masts:
-			cost = minf(cost, absf(m - x))
-		if masts.size() > 1 and (x < float(masts.min()) or x > float(masts.max())):
-			cost += 2.5  # между мачтами: у кормы штурвал и каюта
-		for di in range(1, low + 1):
-			cost += 3.0 if _bay(s, L * (0.12 - 0.22 * (di % 2)), a - 0.15, b + 0.15) else 0.0
-		if cost < bs:
-			bs = cost
-			best = {"x0": a, "x1": b, "z0": -SHAFT.y * 0.5, "z1": SHAFT.y * 0.5, "crew": false}
-	return best
-
-
-## Заходит ли на отрезок a..b пролёт палубы, где прорезают люк с серединой x.
-static func _bay(s: Yard.Ship, x: float, a: float, b: float) -> bool:
-	for i in s.stations.size() - 1:
-		var u := float(s.stations[i].x)
-		var w := float(s.stations[i + 1].x)
-		if absf((u + w) * 0.5 - x) < 0.8 and u < b and w > a:
-			return true
-	return false
-
-
-## Где на каждой палубе проём с лестницей. Обычно через один, а где занял место грузовой - в стороне от него, от мачт и друг от друга.
-static func _well_xs(s: Yard.Ship, c: Dictionary, shaft: Dictionary) -> Array:
-	var L := float(c.l)
-	var out: Array = range((c.decks as Array).size()).map(func(di: int) -> float: return L * (0.12 - 0.22 * (di % 2)))
-	if shaft.is_empty():
-		return out
-	for di in range(1, out.size()):
-		if not _bay(s, out[di], float(shaft.x0) - 0.15, float(shaft.x1) + 0.15):
-			continue
-		for k: float in [0.18, -0.22, 0.06, -0.06, 0.28, -0.36]:
-			var x := L * k
-			var here := []
-			for i in s.stations.size() - 1:
-				if absf((float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5 - x) < 0.8:
-					here.append_array([float(s.stations[i].x), float(s.stations[i + 1].x)])
-			if here.is_empty():
-				continue
-			var a := float(here.min())
-			var b := float(here.max())
-			if a > float(shaft.x1) + 0.15 or b < float(shaft.x0) - 0.15:
-				if not (c.masts as Array).any(func(q: Array) -> bool: return float(q[0]) * L > a - 0.3 and float(q[0]) * L < b + 0.3) and not range(1, out.size()).any(func(o: int) -> bool: return absi(o - di) == 1 and _bay(s, out[o], a, b)):
-					out[di] = x
-					break
-	return out
 
 
 static func _fit(out: Array, s: Yard.Ship, r: Dictionary) -> void:

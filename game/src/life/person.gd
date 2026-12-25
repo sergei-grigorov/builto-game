@@ -197,18 +197,6 @@ func flee(from: Vector3) -> void:
 	_goal = global_position + ((global_position - from) * Vector3(1, 0, 1)).normalized() * 14.0
 
 
-var _leap := 0.0  # отбегает от падающего дерева
-var _leap_to := Vector3.ZERO
-
-
-## Дерево валится сюда: в сторону, а потом снова за дело.
-func leap(side: Vector3) -> void:
-	if dead or tied or _lying or state == "sleep" or collision_layer == 0:
-		return
-	_leap = 1.1
-	_leap_to = side
-
-
 func title() -> String:
 	if kid:
 		return pname + (Lang.t(", девочка") if woman else Lang.t(", мальчик"))
@@ -314,11 +302,6 @@ func _physics_process(dt: float) -> void:
 			return
 		if brain:
 			brain.bound = Vector3.INF
-	elif _leap > 0.0:
-		_leap -= dt
-		dir = _leap_to * 4.0
-		sp = 3.8
-		state = "walk"
 	elif _talk > 0.0:
 		dir = p.global_position - global_position
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), dt * 5.0)
@@ -1897,10 +1880,6 @@ func _arrive() -> void:
 
 
 func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
-	if who is Person and (brain is War.Warrior or (who as Person).brain is War.Warrior):
-		dmg = G.folk.war.soften(self, dmg)
-		if dmg <= 0.0:
-			return
 	hp -= dmg
 	G.snd.say(self, "hurt", 2.0)
 	Fx.burst(global_position + Vector3(0, 1.2, 0), Color("a8332a"), 6, 1.6, 0.03)
@@ -1928,7 +1907,7 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 			G.folk.defend.mourn(self, who)
 		if who == G.player and Kin.has(village, index):
 			(village.get_or_add("taken", []) as Array).append([snappedf(G.sky.time, 0.01), woman, index])
-		Kin.die(village, index, _killer(who))
+		Kin.die(village, index)
 		if who == G.player and not brain is Harbor.Hand:  # на судне свои счёты: там узнают, только если останутся свидетели
 			village.rep = int(village.rep) - 30
 			G.folk.gossip.bad(village, "kill", 40, true)
@@ -1936,19 +1915,6 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		_drop_steps()  # что нёс, то не пропадает вместе с ним
 		G.folk.people.erase(self)
 		queue_free()
-
-
-## Отчего погиб: это потом напишут на кресте. Пометку fate ставит то, у чего нет хозяина, - упавшее дерево.
-func _killer(who: Node3D) -> String:
-	if who is Creature:
-		return "beast:" + (who as Creature).kind
-	if who == null:
-		return str(get_meta("fate", ""))
-	if who == G.player:
-		return "player"
-	if brain is War.Warrior:
-		return "march" if (brain as War.Warrior).attack else "raid"
-	return "raid" if who is Person and (who as Person).brain is War.Warrior else ""
 
 
 func listen() -> void:

@@ -1332,84 +1332,27 @@ func chop(it: Dictionary, from: Vector3, power: float, folk := false) -> float:
 		# Падает от того, кто рубит: так можно выбрать сторону и не попасть под ствол.
 		var away: Vector3 = (it.p - from) * Vector3(1, 0, 1)
 		away = away.rotated(Vector3.UP, G.rng.randf_range(-0.3, 0.3))
-		var own := from.distance_squared_to(G.player.global_position) > 0.01
-		if own:
-			away = _aim_fall(it, away, from)  # игрок выбирает сторону сам
-			if away == Vector3.ZERO:
-				# На пути люди: крикнул и ждёт, пока отойдут. Долго не ждут: в полосе всё равно уже предупреждены.
-				q.wait = int(q.get("wait", 0)) + 1
-				if int(q.wait) < 8:
-					for i in 20:
-						q.cut[i] = minf(float(q.cut[i]), 1.0 - 0.25)
-					return 0.61
-				away = q.get("lane", (it.p - from) * Vector3(1, 0, 1))
-			_call_out(from)
-		fell(it, away, false, folk, own)
+		if from.distance_squared_to(G.player.global_position) > 0.01:
+			away = _aim_fall(it, away)  # игрок выбирает сторону сам
+		fell(it, away, false, folk)
 		return 0.0
 	return left
 
 
-## Лесоруб валит туда, где ничего не построено и никто не стоит и не идёт: ни на дом, ни на остов судна, ни на себя. Кругом
-## стройка - как получится. На пути люди - ноль: сперва крикнуть и подождать.
-func _aim_fall(it: Dictionary, away: Vector3, from: Vector3) -> Vector3:
+## Лесоруб валит туда, где ничего не построено: ни на дом, ни на остов судна. Кругом стройка - как получится.
+func _aim_fall(it: Dictionary, away: Vector3) -> Vector3:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	var l: float = maxf(float(d.len), float(d.h)) * it.s
 	var a: Vector3 = it.p + Vector3(0, 0.92, 0)
-	var best := Vector3.ZERO
-	var most := -1.0
 	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]:
-		if absf(turn) > 2.0 and best != Vector3.ZERO:
-			break  # через себя валят, только если больше некуда
 		var u := away.normalized().rotated(Vector3.UP, turn)
 		var clear := true
 		for side: float in [-0.25, 0.0, 0.25]:
 			for up: float in [0.12, 0.5, 1.0]:
 				clear = clear and G.ray(a, a + (u.rotated(Vector3.UP, side) * cos(up) + Vector3.UP * sin(up)) * l * 0.95, G.LAYER_BUILD).is_empty()
-		if not clear:
-			continue
-		var gap := _lane(it.p, u, l, from)
-		if gap > 2.0:
+		if clear:
 			return u
-		if gap > most:
-			most = gap
-			best = u
-	if best == Vector3.ZERO:
-		return away.normalized() if _lane(it.p, away.normalized(), l, from) > 2.0 else Vector3.ZERO
-	_beware(it.p, best, l)
-	(chops[it.id] as Dictionary).lane = best
-	return Vector3.ZERO
-
-
-## Насколько близко к полосе падения есть люди: и те, кто стоит, и те, кто через полторы секунды войдёт. Сам рубщик не в счёт.
-func _lane(at: Vector3, u: Vector3, L: float, from := Vector3.INF) -> float:
-	var gap := 9.0
-	var all: Array = [G.player]
-	for q: Variant in G.folk.people:
-		if is_instance_valid(q) and (q as Person).global_position.distance_to(at) < L + 6.0:
-			all.append(q)
-	for q: CharacterBody3D in all:
-		var p := q.global_position
-		if from != Vector3.INF and p.distance_to(from) < 0.3:
-			continue
-		p.y = at.y
-		var to := p + q.velocity * Vector3(1, 0, 1) * 1.5
-		gap = minf(gap, minf(_seg(p, at, at + u * (L + 1.0)), _seg(to, at, at + u * (L + 1.0))))
-	return gap
-
-
-var _called := 0
-
-
-## «Берегись!» - голосом того, кто рубил.
-func _call_out(from: Vector3) -> void:
-	for q: Variant in G.folk.people:
-		if is_instance_valid(q) and (q as Person).global_position.distance_to(from) < 0.3:
-			G.snd.say(q, "hi", 5.0)
-			var ms := Time.get_ticks_msec()
-			if ms > _called and from.distance_to(G.player.global_position) < 16.0:
-				_called = ms + 15000
-				G.say(Lang.t("%s: берегись, дерево!") % (q as Person).pname, "bad")
-			return
+	return away
 
 
 func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
@@ -1545,7 +1488,7 @@ static func octa(n: Vector3) -> Vector2:
 
 
 ## Дерево падает: шарнир у зарубки, дальше решает тяжесть. folk - свалили жители: всё, что с него, деревенское.
-func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := false) -> void:
+func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false) -> void:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	var q: Dictionary = chops.get(it.id, {})
 	if q.is_empty():
@@ -1558,8 +1501,6 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := fals
 	if dir.length() < 0.05:
 		dir = Vector3.FORWARD.rotated(Vector3.UP, G.rng.randf() * TAU)
 	dir = dir.normalized()
-	var long: float = maxf(float(d.len), float(d.h)) * float(it.s)
-	_beware(it.p, dir, long)
 	var hy: float = 0.0 if uproot else q.y
 	var piv := Node3D.new()
 	piv.position = it.p + Vector3(0, hy * it.s, 0)
@@ -1579,22 +1520,9 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := fals
 	if not uproot and float(d.len) > 0.0:
 		_stump(it, q.cut, q.y)
 	remove(it, 0)
-	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0, "own": folk, "men": men, "warn": 0.3, "L": long})
+	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0, "own": folk})
 	G.snd.at("crack", it.p, 4.0)
 	G.snd.at("treefall", it.p, 4.0, 0.0, 0.5)
-
-
-## «Берегись!»: дерево валится пару секунд, и кто стоит на его пути, успевает отбежать вбок.
-func _beware(at: Vector3, dir: Vector3, L: float) -> void:
-	var side := dir.cross(Vector3.UP).normalized()
-	for q: Variant in G.folk.people:
-		if not is_instance_valid(q) or (q as Person).global_position.distance_to(at) > L + 2.0:
-			continue
-		var p := (q as Person).global_position
-		p.y = at.y
-		if _seg(p, at, at + dir * L) < 2.4:
-			# У самого пня - назад, дальше - вбок.
-			(q as Person).leap(((p - at).normalized() - dir).normalized() if (p - at).length() < 1.6 and (p - at).dot(dir) < 0.3 else side if (p - at).dot(side) >= 0.0 else -side)
 
 
 func falling() -> bool:
@@ -1607,9 +1535,6 @@ func _fall(dt: float) -> void:
 		var d: Dictionary = FloraDefs.LIST[it.k]
 		var L: float = maxf(float(d.len), float(d.h)) * it.s
 		f.t += dt
-		if f.a < 0.9 and f.t > float(f.warn):
-			f.warn = f.t + 0.3
-			_beware(it.p, f.dir, float(f.L))  # кто вошёл в полосу, пока оно падает
 		f.w += (14.7 / maxf(L, 2.0)) * sin(maxf(f.a, 0.05)) * dt
 		f.w *= 1.0 - 0.10 * dt
 		f.a += f.w * dt
@@ -1644,12 +1569,6 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 	G.fauna.scare(mid, 26.0)
 	for q: Node3D in G.fauna.near(mid, L):
 		if _seg(q.global_position, base, base + line * L) < 0.8:
-			if q is Person:
-				q.set_meta("fate", "tree")
-				# Своё дерево заденет ветвями, но насмерть не давит.
-				q.hurt(clampf((q as Person).hp - 8.0, 0.0, 45.0) if f.men else 70.0, base, null)
-				q.remove_meta("fate")
-				continue
 			q.hurt(70.0, base, null)
 	if _seg(G.player.global_position, base + line * 1.2, base + line * L) < 0.8:
 		G.player.hurt(38.0, Lang.t("придавило деревом"))

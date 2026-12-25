@@ -375,12 +375,6 @@ func _road() -> void:
 	T.ok(Freight.berth(v, s).is_empty(), "судно на рейде")
 	T.ok(Parcel.fee(v, _goods(), s) > int(Folk.price("bale")), "лодкой дороже: %d" % Parcel.fee(v, _goods(), s))
 	var no := Parcel.send(v, _shop(v), _goods(), s)
-	if no != "":
-		var g := Freight.gate(v)
-		print("    рейд ", spot, " судно ", s.global_position, " ворота ", g, " порт ", v.has("port"), " до ворот ", G.flat(g).distance_to(G.flat(s.global_position)))
-		for k in 25:
-			var p := s.global_position.lerp(g, k / 24.0)
-			print("      ", k, " ур ", snappedf(G.world.water_level(p.x, p.z), 0.01), " дно ", snappedf(G.world.height(p.x, p.z), 0.01), " верх ", snappedf(G.world.top(p.x, p.z), 0.01))
 	T.ok(no == "", "заказ на рейд: %s" % no)
 	var dry := await _watch(160, Callable(), s)
 	T.ok(not dry.has("ship:boat") and not K.list.is_empty(), "на судне никого - лодку зря не гоняют")

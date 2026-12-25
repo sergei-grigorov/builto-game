@@ -30,7 +30,7 @@ func run(t: Node, seed_v: int) -> void:
 		if p.item == "rib" and (rib == null or absf(float(p.data.x) - 4.0) < absf(float(rib.data.x) - 4.0)):
 			rib = p
 	var kx := func(p: Vector3) -> Vector3: return v.global_transform * k.xf * p
-	await _stand(t, v, kx.call(Vector3(float(rib.data.x) - 1.6, 1.6, maxf(0.8, float(rib.data.w) * 0.96 - 1.9))))  # у широкого судна - ближе к борту, рукой достать
+	await _stand(t, v, kx.call(Vector3(float(rib.data.x) - 1.6, 1.6, 0.8)))
 	P.bag.slots[0] = {"id": "plank", "n": 20}
 	P.bag.slots[8] = {"id": "plank", "n": 20}
 	P.bag.slots[9] = {"id": "wedge", "n": 50}
@@ -38,7 +38,7 @@ func run(t: Node, seed_v: int) -> void:
 	P.bag.touch()
 	Yard.mode["in"] = 2
 	await t.aim(kx.call(Vector3(rib.data.x, 2.6, float(rib.data.w) * 0.96)))
-	print("    ", t.names(), " стоит ", (v.global_transform * k.xf).affine_inverse() * P.global_position, " шпангоут ", rib.data.x, " полуширина ", rib.data.w, " палуба ", P.deck == v, " в воде ", P.in_water, " луч ", P.acts.hit.get("collider"))
+	print("    ", t.names())
 	await t.shot("f_bulk_ghost")
 	var tall := Yard._plan_bulk(Yard.ship_of(v.piece_at(P.acts.hit.shape)) if not P.acts.hit.is_empty() and P.acts.hit.collider == v else Yard.Ship.new(), Vector3(rib.data.x, 1.9, 0), true) if false else {}
 	await t.do("Поставить")
@@ -89,7 +89,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(4.0)
 	v.flood(0.05)
 	t.hold("bucket")
-	await t.aim(P.global_position + v.global_basis * Vector3(0.3, 0.05, -0.7))  # под ноги, на дно трюма
+	await t.aim(kx.call(Vector3(float(rib.data.x) - 1.0, 1.3, 1.2)))
 	print("    ", t.names())
 	print("    щели: ", v.bilge.holes)
 	v.bilge.holes.clear()

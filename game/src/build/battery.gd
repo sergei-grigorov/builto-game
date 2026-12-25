@@ -468,12 +468,6 @@ func _free(q: Dictionary) -> void:
 	q.hands = []
 
 
-## Игрок взялся за пушку сам: команда её больше не готовит и не стреляет из неё.
-func leave(q: Dictionary) -> void:
-	_free(q)
-	q.fire = false
-
-
 ## Деталь встала: пушка, которую ждали, бьёт.
 func _done(p: Build.Piece) -> void:
 	var q := slot_of(p)

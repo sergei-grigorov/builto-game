@@ -579,11 +579,8 @@ func _rush(t: Dictionary) -> void:
 func _tour() -> void:
 	if not await _harbour():
 		return
-	# К врагам в порт не заходят, а куда мелко, тот порт пропускают: берём мирных с глубокой водой.
-	var list := []
-	for w: Dictionary in E.ties.ports(v):
-		if list.size() < 2 and not G.folk.war.at_war(v, w) and not Harbor.fairway(_ship.global_position, Harbor.dock(w, _ship._len), 1.6).is_empty():
-			list.append(w)
+	# К врагам в порт не заходят: берём тех, с кем мир.
+	var list := E.ties.ports(v).filter(func(w: Dictionary) -> bool: return not G.folk.war.at_war(v, w))
 	v.stock = {"rope": 60, "honey": 20, "log": 12}
 	v.stock_day = G.sky.day()
 	for w: Dictionary in list:
@@ -629,13 +626,7 @@ func _helm() -> void:
 		return
 	await _unload()
 	var c0: Dictionary = Shipwright.PLANS.sloop
-	var berth := G.folk.dockside.place(v, float(c0.l), float(c0.k), Dockside.DEEP.sloop, "r")
-	if berth.is_empty():
-		berth = G.folk.dockside.place(v, float(c0.l), float(c0.k), Dockside.DEEP.sloop)  # рейд занят
-	T.ok(not berth.is_empty(), "место для судна есть")
-	if berth.is_empty():
-		return
-	var at := Dockside._pose(berth, "sloop")
+	var at := Dockside._pose(G.folk.dockside.place(v, float(c0.l), float(c0.k), Dockside.DEEP.sloop, "r"), "sloop")
 	_ship.global_transform = at
 	_ship.moored = true
 	v.pop = 12

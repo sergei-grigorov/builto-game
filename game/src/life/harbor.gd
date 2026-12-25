@@ -1193,7 +1193,7 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 	if not left.is_empty():
 		return
 	var v: Dictionary = G.folk.villages[t.from]
-	Kin.lose(v, int(t.blood), 1, "player")
+	Kin.lose(v, int(t.blood), 1)
 	t.prize = true
 	s.folk = ""
 	Breaker.mark(s, "prize")
@@ -1223,7 +1223,7 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 func _tell(t: Dictionary) -> void:
 	if int(t.get("blood", 0)) > 0 or t.get("foe", false):
 		var v: Dictionary = G.folk.villages[t.from]
-		Kin.lose(v, int(t.get("blood", 0)), 1, "player")
+		Kin.lose(v, int(t.get("blood", 0)), 1)
 		G.folk.gossip.bad(v, "kill" if int(t.get("blood", 0)) > 0 else "hit", 40 if int(t.get("blood", 0)) > 0 else 15)
 		t.foe = false
 		t.blood = 0

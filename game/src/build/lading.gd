@@ -1400,7 +1400,7 @@ class Lift extends RefCounted:
 	func hail_near() -> void:
 		var at := Lading.world(v, from)
 		for q: Variant in G.folk.people:
-			if aids.size() < 2 and is_instance_valid(q) and not (q as Person).dead and not (q as Person).kid and not (q as Person).guest and q.brain == null and q._steps.is_empty() and q.state != "sleep" and q._angry <= 0.0 and q._scare <= 0.0 and (q as Person).global_position.distance_to(at) < 12.0 and (q as Person).global_position.y > at.y - 1.0 and not Lading.own(v, q):  # кто упал в воду, до груза пошёл бы сквозь борт
+			if aids.size() < 2 and is_instance_valid(q) and not (q as Person).dead and not (q as Person).kid and not (q as Person).guest and q.brain == null and q._steps.is_empty() and q.state != "sleep" and q._angry <= 0.0 and q._scare <= 0.0 and (q as Person).global_position.distance_to(at) < 12.0 and not Lading.own(v, q):
 				var todo := join(q)
 				if not todo.is_empty():
 					(q as Person).assign(todo)

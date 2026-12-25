@@ -571,9 +571,6 @@ func _pay_back() -> void:
 		return
 	if not G.folk.war.raid.is_empty():
 		return
-	if int(a.pop) < War.FEW or not War.rested(a) or not War.rested(b):
-		avenge.t = G.sky.time + 0.5  # после прошлого набега ещё не отошли
-		return
 	avenge = {}
 	G.say(Lang.t("%s: наши пошли на деревню %s, спросят за тебя") % [a.name, b.name], "ok")
 	for w: Dictionary in G.folk.war.wars:
