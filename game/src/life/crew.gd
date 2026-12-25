@@ -477,7 +477,7 @@ func _tree(q: Person) -> Dictionary:
 func _mark_logs(it: Dictionary) -> void:
 	await get_tree().create_timer(5.0).timeout
 	for b in G.loose.get_children():
-		if b is LooseItem and str(b.st.id).begins_with("log") and b.global_position.distance_to(it.p) < 14.0 and not b in _logs and not b.has_meta("mine"):
+		if b is LooseItem and str(b.st.id).begins_with("log") and b.global_position.distance_to(it.p) < 14.0 and not b in _logs and b.has_meta("own"):
 			_logs.append(b)
 			break
 

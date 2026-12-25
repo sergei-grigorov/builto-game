@@ -172,7 +172,9 @@ float Generator::river_at(float x, float z, float& half) const {
                         gz = (stream(x, z + e, f) - stream(x, z - e, f)) / (2 * e);
             d /= std::max(0.6F, std::sqrt(gx * gx + gz * gz));
         }
-        const float hw = (f == 0 ? 11.0F : 8.5F) + 6.0F * noise2(x / 420, z / 420, seed_ + 88);
+        // У шестой версии русло шире на пологие берега: стрежень остаётся прежним, суда проходят.
+        const float hw = (f == 0 ? 11.0F : 8.5F) + (version_ > 5 ? 3.5F : 0.0F) +
+                         6.0F * noise2(x / 420, z / 420, seed_ + 88);
         if (d - hw < best - half) {
             best = d;
             half = hw;
@@ -290,12 +292,22 @@ Column Generator::column(float x, float z) const {
                 const float s = d - half,
                             wide_sand = 6.0F + 3.0F * noise2(x / 90, z / 90, seed_ + 89);
                 const float slope = std::min(7.0F, half * 0.65F);
-                c.river = smooth(4, -slope, s);
+                c.river = smooth(4, version_ > 5 ? -slope - 2 : -slope, s);
                 if (s < wide_sand + 16) {
                     const float bed = -3.0F - 1.9F * smooth(half - 3, half * 0.3F, d) -
                                       0.7F * noise2(x / 20, z / 20, seed_ + 16);
-                    const float shore = s < 0 ? lerp(bed, -0.45F, smooth(-slope, 0, s))
-                                              : lerp(-0.45F, 1.05F, clamp01(s / wide_sand));
+                    float under = lerp(bed, -0.45F, smooth(-slope, 0, s));
+                    if (version_ > 5 && s < 0) {
+                        // Дно уходит из-под ног постепенно: сперва отмель, где можно стоять, потом
+                        // ровный склон. Круче - только в узких местах, иначе там не пройти судну.
+                        const float u = -s, shelf = 4.0F,
+                                    steep =
+                                        std::clamp(2.5F / std::max(half - 6.0F, 1.0F), 0.33F, 0.9F);
+                        const float d0 =
+                            0.45F + 0.15F * std::min(u, shelf) + steep * std::max(0.0F, u - shelf);
+                        under = -std::min(d0, -bed);
+                    }
+                    const float shore = s < 0 ? under : lerp(-0.45F, 1.05F, clamp01(s / wide_sand));
                     h = std::min(h, lerp(shore, h, smooth(wide_sand, wide_sand + 16, s)));
                 }
             } else {

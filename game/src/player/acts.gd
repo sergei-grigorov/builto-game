@@ -23,6 +23,8 @@ var free := false
 var pose := 0  # как повёрнута деталь, см. Mason
 var assist := true
 var angler: Angler
+var tug: Hawser
+var pole: Poling
 var _tick := 0.0
 var _down := ""
 var _wait := 0.0
@@ -58,6 +60,10 @@ func _ready() -> void:
 	add_child(_ghost)
 	angler = Angler.new()
 	add_child(angler)
+	tug = Hawser.new()
+	add_child(tug)
+	pole = Poling.new()
+	add_child(pole)
 
 
 func zoom(z: float) -> float:
@@ -108,6 +114,7 @@ func _process(dt: float) -> void:
 		_tick = 0.09
 		dirty = false
 		_scan()
+		_grips()
 	if _draw >= 0.0:
 		_draw = minf(1.0, _draw + dt * 1.3)
 		p.hands.pull = _draw
@@ -115,7 +122,7 @@ func _process(dt: float) -> void:
 		p.hands.pull = 0.0
 	if held and _wait <= 0.0 and not p.hands.busy:
 		for a in list:
-			if a.rep and a.n == _down:
+			if a.rep and a.n == _down and not a.has("off"):
 				_run(a)
 				break
 
@@ -127,6 +134,9 @@ func press(i := 0) -> void:
 	if i >= list.size() or G.player.hands.busy and i > 0:
 		return
 	var a := list[i]
+	if a.has("off"):
+		G.say(a.off, "bad")  # погашенная кнопка только говорит, чего не хватает
+		return
 	held = true
 	_down = a.n
 	if a.has("pull"):
@@ -139,6 +149,7 @@ func press(i := 0) -> void:
 
 func release() -> void:
 	held = false
+	tug.ease()
 	if _draw >= 0.0:
 		var k := _draw
 		_draw = -1.0
@@ -224,6 +235,16 @@ func _tire(v: float) -> void:
 
 
 # --- что перед глазами
+
+
+## Верёвка от груза и шест: их кнопки стоят поверх того, на что смотришь.
+func _grips() -> void:
+	if HouseGhost.now or angler.busy() or G.folk.culprit.tied():
+		return
+	tug.offer(self)
+	pole.offer(self)
+	if not list.is_empty() and list[0].has("off"):
+		label += ("\n" if label != "" else "") + str(list[0].off)
 
 
 func _scan() -> void:
@@ -379,8 +400,8 @@ func _scan() -> void:
 	_o_self(h, def)
 	_o_settle(id)
 	list.append_array(_late)
-	if Haul.busy() and target != Haul.now:
-		list.push_front(act(Lang.t("Отпустить"), "keg" if Haul.now.rolled else "rope", "take", 0.2, Haul.now.let_go))
+	if Haul.busy() and target != Haul.now and Haul.now.rolled:
+		list.push_front(act(Lang.t("Отпустить"), "keg", "take", 0.2, Haul.now.let_go))
 	if not _lead.is_empty() and not def.has("part"):
 		list.erase(_lead)
 		list.push_front(_lead)
@@ -1257,7 +1278,6 @@ func _o_raft(b: LooseItem) -> void:
 	label = Lang.t("Связка: %d %s") % [(b.st.logs as Array).size(), G.plural((b.st.logs as Array).size(), Lang.t("бревно"), Lang.t("бревна"), Lang.t("брёвен"))]
 	if b.towed:
 		label += Lang.t(", на буксире")
-		list.append(act(Lang.t("Отпустить"), "rope", "take", 0.3, b.let_go))
 	else:
 		list.append(act(Lang.t("Тянуть за собой"), "rope", "take", 0.5, b.tow))
 	if b._wet:
@@ -3047,6 +3067,15 @@ func _o_vehicle(v: Vehicle) -> void:
 		list.push_front(act(Lang.t("Грести"), hand_id(), "paddle", 0.9, func() -> void: v.paddle(G.player.look()), true))
 	if not v._afloat and not v.hauling and v._wheels.is_empty() and not v.lost and not v.sunk and v.stowed == null and list.size() < 5 and (v._len < Vehicle.BOAT + 1.5 or v.near_slip()):
 		list.append(act(Lang.t("Столкнуть на воду"), "@hand", "put", 0.9, func() -> void: v.go_water(v.near_slip() != null)))
+	if tug.body != v and Hawser.fits(v):
+		var at: Vector3 = hit.position
+		var go := act(Lang.t("Тянуть за собой"), "rope", "take", 0.5, func() -> void:
+			if is_instance_valid(v) and Hawser.fits(v):
+				tug.fasten(v, at))
+		if hand_id() == "rope":
+			list.push_front(go)
+		else:
+			list.append(go)
 	if v.still() and hand_id() == "rope":
 		if not v.is_raft():
 			list.append(act(Lang.t("Разобрать в постройку"), "rope", "", 0.0, v.dock))

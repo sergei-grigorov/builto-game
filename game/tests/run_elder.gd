@@ -645,6 +645,7 @@ func _helm() -> void:
 			from = q
 	_ship.global_transform = Transform3D(Basis(Vector3.UP, atan2(-(dock.x - from.x), -(dock.z - from.z))), Vector3(from.x, G.world.water_level(from.x, from.z), from.z))
 	_ship.linear_velocity = Vector3.ZERO
+	G.player.deck = null  # судно переставили сразу: игрока несёт не оно, его ставят сами
 	G.player.global_position = _ship.global_transform * Vector3(0, 2.6, 0.5)
 	G.player.deck = _ship
 	await T.sec(1.5)

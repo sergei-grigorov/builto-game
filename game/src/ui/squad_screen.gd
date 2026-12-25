@@ -192,14 +192,14 @@ func _show() -> void:
 		"cannons":
 			_cannons()
 			return
+		"fair":
+			_fair()
+			return
 		"sink":
 			_sinking()
 			return
 		"apart":
 			_apart()
-			return
-		"fair":
-			_fair()
 			return
 	if _s.breaker.on():
 		_leaving()
@@ -839,10 +839,8 @@ func _fair() -> void:
 		_many.of = "%s:%d" % [v.id, days]
 		_many.sell = t.offer(v, days)
 		_many.buy = {}
-	var k := -1
-	_rows(Lang.t("С кем торговать"), towns.map(func(q: Dictionary) -> Array:
-		k += 1
-		var n := k
+	_rows(Lang.t("С кем торговать"), range(towns.size()).map(func(n: int) -> Array:
+		var q: Dictionary = towns[n]
 		return [Lang.t("%s, %d м") % [q.name, roundi(G.flat(q.fire).distance_to(G.flat(from)))], func() -> void:
 			_many.town = n
 			_show(), n == i]))

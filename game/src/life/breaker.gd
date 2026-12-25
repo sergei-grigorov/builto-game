@@ -364,7 +364,11 @@ func tick(dt: float) -> void:
 		"load":
 			_load()
 		"hew":
-			if (job.spots as Array).all(func(q: Dictionary) -> bool: return q.done) and _count("hew") == 0:
+			for o: Dictionary in job.spots:
+				# Кто рубил, того не стало или отозвали: место снова свободно.
+				if not o.done and o.has("who") and not s.mend.chores.any(func(j: Dictionary) -> bool: return j.k == "hew" and is_same(j.get("spot"), o)):
+					o.erase("who")
+			if (job.spots as Array).all(func(q: Dictionary) -> bool: return q.done) and _count("hew") == 0 or v == null or people(v).is_empty() or float(job.t) > 600.0:
 				_step("board")
 		"board":
 			_board()
@@ -446,6 +450,9 @@ func _overboard(m: Dictionary, q: Person) -> void:
 
 func _load() -> void:
 	var busy := _count("save") > 0
+	if float(job.t) > 900.0:
+		_step(_then())  # что успели, то и спасли
+		return
 	if job.k == "flee" and _left() < 40.0:
 		_say_one(Lang.t("Бросай груз, в шлюпки!"))
 		_step("board")
@@ -471,6 +478,8 @@ func _load() -> void:
 func _ferry(l: Lifeboat) -> void:
 	var at := people(job.v).filter(func(m: Dictionary) -> bool: return is_same(_boat_of(m), l) and _far(m, l) < 1.6 and (s.person(m).brain as Mate).chore.is_empty())
 	if at.is_empty():
+		if not people(job.v).any(func(m: Dictionary) -> bool: return is_same(_boat_of(m), l)):
+			l.limit = l.spare  # людей меньше, чем шлюпок: эту вести некому
 		return  # ещё идут к шлюпке: см. _assign
 	var land := shore_near(job.v.global_position, Vector3.ZERO, NEAR * 1.6)
 	if land == Vector3.INF:
@@ -817,8 +826,8 @@ func hold_on() -> String:
 	boats.clear()
 	for m: Dictionary in people(job.v):
 		(s.person(m).brain as Mate).chore = {}
+	_loose()
 	job = {}
-	cap = ""
 	held = G.sky.time + 0.12
 	return Lang.t("Держимся! Все к помпам и вёдрам")
 
@@ -838,14 +847,14 @@ func _ask() -> void:
 		"":
 			cap_t = 0.0
 			var men := _nearest(2)
-			if not men.is_empty() and (Berth.private(v, Knock.spot(v)) or not Knock.door_to(v, s.person(men[0]).brain.post.at).is_empty()):
+			if not men.is_empty() and (Berth.private(v, Knock.spot(v)) or not Knock.door_to(v, v.global_transform.affine_inverse() * s.person(men[0]).global_position).is_empty()):
 				cap = "knock"
 				_call(men.slice(0, 1))
 				return
 			_call_out()
 		"knock":
 			var men := _guards()
-			if men.is_empty() or cap_t > 60.0 or men[0].global_position.distance_to(G.player.global_position) < 2.2 and Knock.door_to(v, (men[0].brain as Mate).post.at).is_empty():
+			if men.is_empty() or cap_t > 60.0 or men[0].global_position.distance_to(G.player.global_position) < 2.2 and Knock.door_to(v, v.global_transform.affine_inverse() * (men[0] as Person).global_position).is_empty():
 				_call_out()
 		"ask", "go":
 			if cap == "go" and l._step == "hang" and (v.global_transform * l.rim).distance_to(G.player.global_position) < 1.7:

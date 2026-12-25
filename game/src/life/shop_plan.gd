@@ -24,7 +24,7 @@ static func spots(size: int) -> Dictionary:
 	out.append_array(_row(Vector3(0.0, 1.45, d - 0.48), 5.6, 6))
 	out.append_array(_row(Vector3(-2.7, 0.86, -1.5), 1.1, 2))
 	out.append_array(_row(Vector3(2.8, 0.86, -1.5), 1.1, 2))
-	return {"at": Vector3(0.5, 0.06, 1.55), "work": Vector3(-3.3, 0.06, 2.0), "way": [Vector3(-0.05, 0.0, -d - 1.0), Vector3(-0.05, 0.06, -d + 0.9), Vector3(-2.6, 0.06, 0.6), Vector3(-2.6, 0.06, 1.55)], "front": Vector3(0.5, 0.06, -0.35), "door": Vector3(-0.05, 0, -d - 1.3), "shelf": out}
+	return {"at": Vector3(0.5, 0.06, 1.55), "work": Vector3(-3.3, 0.06, 2.0), "way": [Vector3(-0.05, 0.0, -d - 1.0), Vector3(-0.05, 0.06, -d + 0.9), Vector3(-2.6, 0.06, 0.6), Vector3(-2.6, 0.06, 1.55)], "front": Vector3(0.5, 0.06, -0.35), "door": Vector3(-0.05, 0, -d - 1.3), "shelf": out, "more": _row(Vector3(0.0, 2.14, d - 0.48), 5.6, 7)}
 
 
 static func _row(c: Vector3, l: float, n: int) -> Array:

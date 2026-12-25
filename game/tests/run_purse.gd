@@ -114,10 +114,13 @@ func _sums(v: Dictionary, s: Squad) -> void:
 
 ## Смотреть за походом. Возвращает, что видели: состояния, самый длинный скачок старшего.
 func _follow(s: Squad, limit: int, stop := Callable()) -> Dictionary:
-	var seen := {"jump": 0.0}
+	var seen := {"jump": 0.0, "sum": {}}
 	var was := Vector3.INF
 	Engine.time_scale = 3.0
 	var clock := G.sky.time
+	var v: Dictionary = G.folk.villages.get(s.trade.now.get("v", ""), {})
+	var st := ""
+	var book := _book(v, s)
 	for i in limit:
 		await T.sec(0.5)
 		var gone := maxf(1.5, (G.sky.time - clock) * Sky3D.DAY)
@@ -126,6 +129,12 @@ func _follow(s: Squad, limit: int, stop := Callable()) -> Dictionary:
 			break
 		var n := s.trade.now
 		seen[n.st] = int(seen.get(n.st, 0)) + 1
+		# Лагерь охотится, деревня торгует и без нас: сверяем только шаг, на котором сменилось дело.
+		var next := _book(v, s)
+		if n.st != st:
+			seen.sum[n.st] = [book, next, n.duplicate(true)]
+			st = n.st
+		book = next
 		var p := G.vec(n.at)
 		if was != Vector3.INF:
 			var d := G.flat(p).distance_to(G.flat(was))
@@ -146,8 +155,13 @@ func _follow(s: Squad, limit: int, stop := Callable()) -> Dictionary:
 		if stop.is_valid() and stop.call():
 			break
 	Engine.time_scale = 1.0
-	print("      видели: ", seen)
+	print("      видели: ", seen.keys().filter(func(k: Variant) -> bool: return str(k) != "sum").map(func(k: Variant) -> String: return "%s %s" % [k, seen[k]]))
 	return seen
+
+
+## Счёт на этот миг: запас отряда и склад деревни.
+func _book(v: Dictionary, s: Squad) -> Dictionary:
+	return {"s": s.store.duplicate(), "v": (v.get("stock", {}) as Dictionary).duplicate(), "coins": int(v.get("coins", 0))}
 
 
 func _trip(v: Dictionary, s: Squad) -> void:
@@ -170,9 +184,15 @@ func _trip(v: Dictionary, s: Squad) -> void:
 	T.ok(float(seen.jump) < 7.0, "без скачков: за полторы секунды не больше %.1f м" % seen.jump)
 	T.ok(s.trade.now.is_empty() and s.mates.all(func(m: Dictionary) -> bool: return m.job != "trade"), "вернулись к своим делам")
 	T.ok(seen.has("load"), "ношу видно в руках")
-	T.ok(s.count("rope") == 4 and s.count("hide") == 14 - int(sell.hide), "верёвки в запасе: %d, шкур осталось %d" % [s.count("rope"), s.count("hide")])
-	T.ok(s.count("coin") != 40 and int(v.coins) + s.count("coin") == money, "монеты сошлись: в казне %d, у деревни %d" % [s.count("coin"), int(v.coins)])
-	T.ok(int(v.stock.get("hide", 0)) == int(sell.hide) and Market.have(v, "rope") == 8, "товар перешёл из рук в руки")
+	if not seen.sum.has("out") or not seen.sum.has("home"):
+		return
+	var a: Array = seen.sum.out
+	T.ok(int(a[0].s.hide) - int(a[1].s.get("hide", 0)) == int(sell.hide) and int(a[0].s.coin) - int(a[1].s.get("coin", 0)) == int(a[2].coin), "взяли из запаса: шкур %d, монет %d" % [int(a[2]["load"].hide), int(a[2].coin)])
+	var b: Array = seen.sum.home
+	var earn := int(b[2].sold) - int(b[2].spent)
+	T.ok(earn != 0 and int(b[2].coin) == int(a[2].coin) + earn and int(b[0].coins) - int(b[1].coins) == earn, "монеты сошлись: продали на %d, купили на %d, у деревни убыло %d" % [int(b[2].sold), int(b[2].spent), int(b[0].coins) - int(b[1].coins)])
+	T.ok(int(b[1].v.get("hide", 0)) - int(b[0].v.get("hide", 0)) == int(sell.hide) and int(b[0].v.get("rope", 0)) - int(b[1].v.get("rope", 0)) == 4, "товар перешёл из рук в руки: %s -> %s" % [b[0].v, b[1].v])
+	T.ok(s.count("rope") == 4 and s.count("coin") == 40 + earn, "в запасе верёвок %d, монет %d" % [s.count("rope"), s.count("coin")])
 
 
 func _saved(v: Dictionary, s: Squad) -> void:

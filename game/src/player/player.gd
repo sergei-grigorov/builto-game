@@ -45,12 +45,17 @@ var in_water := false
 var deep := 0.0
 var closed_in := 0.0  # 1 - вокруг только порода, неба не видно
 var vehicle: Vehicle = null  # чем управляем
-var deck: Vehicle = null  # на чём стоим
+var deck: Vehicle = null:  # на чём стоим; отсчёт хода палубы - с этой минуты, иначе прежнее место судна унесло бы игрока
+	set(v):
+		if v != null and v != deck and v.is_inside_tree():
+			_was_deck = v.global_transform
+		deck = v
 var mount: Creature = null
 var climbing := false
 var _let_go := 0.0
 var _held: Dictionary = {}  # за что держались в прошлом кадре, см. Climb
 var turn_rate := Vector2.ZERO
+var lean := 0.0  # наклон корпуса: 1 - откинулся с верёвкой, -1 - навалился на шест
 var rest := ""  # sit - сидит, lie - лежит
 var _tip := 0.0
 var home := Vector3.INF
@@ -280,6 +285,9 @@ func _process(dt: float) -> void:
 	if _shake > 0.0:
 		var q := Time.get_ticks_msec() * 0.03
 		b = b * Basis.from_euler(Vector3(sin(q * 1.7), sin(q * 2.3), sin(q * 1.3)) * _shake * 0.035)
+	if absf(lean) > 0.01:
+		b = b * Basis(Vector3.RIGHT, lean * 0.030)
+		o += Vector3(sin(yaw), 0, cos(yaw)) * lean * 0.10 - Vector3(0, absf(lean) * 0.05, 0)
 	camera.global_transform = Transform3D(b.orthonormalized(), o + Vector3(0, _eye + bob, 0))
 	body.follow(self, o, _eye, dt)
 	var z := 72.0 + (6.0 if want_run and sp > 4.5 else 0.0)
@@ -409,17 +417,22 @@ func _move(dt: float) -> void:
 	if acts.hand_id() == "boulder":
 		over = maxf(over, 0.5)
 	var loaded := Hands.on_shoulder(bag.hand())
-	for c: Node in G.loose.get_children() if in_water else []:
-		if c is LooseItem and (c as LooseItem).towed:
-			over = maxf(over, 0.12)
+	if in_water and acts.tug.busy():
+		over = maxf(over, 0.12)
 	if loaded:
 		over = maxf(over, 0.28)
-	var tug: bool = Haul.busy() and not Haul.now._wet and Haul.now.st.id != "lograft"
+	var tug: bool = Haul.busy() and not Haul.now._wet
+	if acts.pole.on():
+		dir = Vector3.ZERO  # джойстик ведёт плот
 	var run: bool = not loaded and not tug and want_run and energy > 3.0 and stick.y < -0.4 and _crouch < 0.3
 	var sp := (RUN if run else WALK) * (1.0 - over * 0.65)
 	sp = lerpf(sp, CROUCH, _crouch)
 	if tug:
 		sp = minf(sp, Haul.pace(Haul.now) * 1.12) * (1.0 - Haul.holds(self, dir))
+	elif acts.tug.busy():
+		sp *= 1.0 - acts.tug.holds(self, dir)
+	if acts.tug.hauling:
+		sp *= 0.35
 	if food < 5.0 or thirst < 5.0:
 		sp *= 0.7
 	# Лестница.

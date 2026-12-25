@@ -68,7 +68,7 @@ struct WaterQuad {
 /// потоков.
 class World {
 public:
-    explicit World(std::uint32_t seed, int version = 5) : gen_(seed, version) {}
+    explicit World(std::uint32_t seed, int version = 6) : gen_(seed, version) {}
     [[nodiscard]] const Generator& gen() const { return gen_; }
 
     /// Нетронутый кусок 16 м одной сеткой.
