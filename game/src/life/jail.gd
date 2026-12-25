@@ -13,6 +13,8 @@ const TOIL := Vector2(7.0, 19.5)  # с какого часа по какой р�
 
 const OUT := Vector3(0, 0, -HALF - 1.1)  # перед дверью и сразу за ней, в осях сруба
 const IN := Vector3(0, 0, -HALF + 0.75)
+const NIGH := 3.0  # с такого расстояния сданного уже заводят в дверь
+const UNSEEN := 60.0  # дальше этого от игрока человека можно не вести, а сразу посадить
 const RISE: Array[float] = [25.0, 8.0]  # столько ждут, пока выйдет на работу: до окрика и до удара
 const LAZE: Array[float] = [70.0, 40.0]  # столько терпят безделье
 
@@ -728,18 +730,24 @@ func _man(v: Dictionary, list: Array) -> void:
 		men.append(Brain.spawn(v, 60, "hunter", b.post, b))
 
 
-## Своего сдали страже у ворот: заводят внутрь, и дальше он сидит вместе со здешними.
+## Своего сдали страже: до ворот идёт сам, там его заводят внутрь, и дальше он сидит вместе со здешними. Далеко и никто не видит - просто
+## окажется в срубе, см. _man.
 func admit(v: Dictionary, rec: Dictionary, q: Person) -> void:
 	var men: Array = _held.get_or_add(v.id, [])
 	var t := Transform3D(Basis(Vector3.UP, float(v.prison[1])), G.vec(v.prison[0]))
+	var gate := t * Vector3(0, 0.1, -HALF - 0.9)
+	if G.flat(q.global_position - gate).length() > NIGH and G.flat(q.global_position - G.player.global_position).length() > UNSEEN:
+		G.folk.people.erase(q)
+		q.queue_free()
+		return
 	var b := Convict.new()
 	b.c = rec
 	b.jail = self
+	b.gate = gate
+	b.inside = t * Vector3(0, 0.15, -HALF + 0.8)
 	b.at = t * (berth(clampi(4 - (v.convicts as Array).size(), 0, 3)) + Vector3(0, 0.25, 0))
-	b.way = Trip.walk(PackedVector3Array([q.global_position, t * Vector3(0, 0.1, -HALF - 0.9), t * Vector3(0, 0.15, -HALF + 0.8), b.at]))
 	q.brain = b
 	q.guest = true
-	G.snd.at("door_open", t * Vector3(0, 1.0, -HALF), -4.0)
 	men.append(q)
 
 
@@ -1630,6 +1638,9 @@ class Convict extends Brain:
 	var c: Dictionary
 	var at := Vector3.ZERO
 	var way: Trip = null  # его ещё только заводят
+	var gate := Vector3.INF  # а до того он идёт к воротам своим ходом
+	var inside := Vector3.INF
+	var _late := 0.0
 
 	func label(q: Person) -> String:
 		return "%s\n%s" % [q.pname, Lang.t("Сидит %s") % Jail.CRIMES[c.why]]
@@ -1644,6 +1655,20 @@ class Convict extends Brain:
 		return true
 
 	func drive(q: Person, dt: float) -> Array:
+		if gate != Vector3.INF:
+			var to := Brain.to(q, gate)
+			if to.length() > Jail.NIGH and (_late < 90.0 or to.length() > 40.0):
+				_late += dt
+				if _late > 40.0 and G.flat(q.global_position - G.player.global_position).length() > Jail.UNSEEN:
+					# Не дошёл, и никто не смотрит: дальше он уже в срубе.
+					G.folk.people.erase(q)
+					q.queue_free()
+					return [Vector3.ZERO, 0.0]
+				q.state = "walk"
+				return [to.normalized(), 1.8]
+			way = Trip.walk(PackedVector3Array([q.global_position, gate, inside, at]))
+			gate = Vector3.INF
+			G.snd.at("door_open", inside, -4.0)
 		if way:
 			if not way.go(q, dt):
 				return [Vector3.INF, 0.0]
