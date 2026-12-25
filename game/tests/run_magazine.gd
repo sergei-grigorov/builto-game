@@ -210,7 +210,7 @@ func _b(t: Node) -> void:
 	var level := G.water.level(v.global_position)
 	for i in 14:
 		for k in 5:
-			G.build.add("plank", Transform3D(Basis.IDENTITY, Vector3(v.global_position.x + side + 1.0 + k * 2.0, level + 0.75, v.global_position.z - 3.0 + i * 0.5)), Vector3(2.0, 0.1, 0.5), {})
+			G.build.add("plank", Transform3D(Basis.IDENTITY, Vector3(v.global_position.x + side + 1.0 + k * 2.0, level + 0.75, v.global_position.z - 3.0 + i * 0.5)), Vector3(2.0, 0.1, 0.5), {}, true)
 	await t.sec(1.0)
 	var by := Magazine.gang(v)
 	t.ok(not by.is_empty(), "с борта есть куда сойти: %s" % by)
