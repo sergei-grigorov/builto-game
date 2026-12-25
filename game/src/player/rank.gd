@@ -36,16 +36,28 @@ const PIC: Dictionary = {
 	"Открыть": "?@open", "Закрыть": "@shut", "Открыть люк": "@open", "Задраить люк": "@shut", "Запереть на засов": "@lock", "Отодвинуть засов": "@unlock", "Личное, не трогать": "@lock", "Общее, пусть берут": "@unlock",
 	"Снять": "?@take", "Точно снять?": "@take", "Снять блок": "@take", "Снять гак": "@take", "Забрать всё": "@bag", "Стащить всё": "@bag", "Взвалить": "?@lift", "Унести целиком": "@lift", "Унести чужое": "@lift", "Стащить": "@lift",
 	"Отдать в общий запас": "@give", "Положить в запас": "@give", "Разбить на части": "@break", "Разбить на доски": "@break", "Разбить на доски...": "@break", "Разобрать": "@apart", "Точно разобрать?": "@apart",
-	"Поджечь": "@fire", "Погасить": "@snuff", "Потушить": "@snuff", "Привязать канат": "@knot", "Закрепить верёвкой": "@knot", "Развязать": "@untie", "Развязать плоты": "@untie", "Отвязать": "@untie", "Отпустить": "@untie",
+	"Поджечь": "@fire", "Потушить": "@snuff", "Привязать канат": "@knot", "Закрепить верёвкой": "@knot", "Развязать": "@untie", "Развязать плоты": "@untie", "Отвязать": "@untie", "Отпустить": "@untie",
 	"Снова связка": "lograft", "Тянуть за собой": "@tow", "Тащить волоком": "@tow", "Разобрать в постройку": "@house", "Подрезать вровень": "@trim", "Подрубить": "@trim", "Подровнять торец": "@tip", "Заменить": "@swap",
 	"Спустить": "@launch", "Столкнуть на воду": "@launch", "Спускать на воду": "@launch", "Ударить кулаком": "@fist", "Расшатывать руками": "@fist", "Отбиваться": "@fist", "Качнуть": "@swing", "Выше": "@up", "Поднять парус": "@hoist", "Поднять кливер": "@hoist",
 	"Убрать парус": "@furl", "Убрать кливер": "@furl", "Потравить": "@slack", "Рею влево": "@left", "Рею вправо": "@right", "Откатить пушку": "@back", "Накатить пушку": "@forth", "Поставить на дно": "@stand", "Оснастить мачту": "@mast",
 	"Весь товар": "@list", "Весь запас": "@list", "Как идёт погрузка": "@list", "Коротать время": "@wait", "Стой": "@stop", "Не строить": "@no", "Здесь нельзя": "@no", "Другой дом": "@swap", "Отказать": "@no", "Идём мимо": "@no", "Не надо, плывите": "@no", "Отпираться": "@no",
-	"Прогнать": "@away", "Уйти из отряда": "@away", "Распутать узел": "@untie"}
+	"Прогнать": "@away", "Уйти из отряда": "@away", "Распутать узел": "@untie",
+	"Положить": "@down", "Положить: *": "@give", "Вернуть на прилавок": "@give", "Съесть": "@eat", "Съесть прямо с огня": "@eat", "Покормить": "@feed", "Насыпать корм": "@feed", "В огонь": "@burn", "Тереть палки": "@rub", "Поджечь палку": "torch",
+	"Погасить": "@douse", "Грести": "@oar", "Обломать": "@twig", "Бросить": "@toss", "Забраться внутрь": "@enter", "Залезть на брёвна": "@climb", "Прорубить дверь": "@cut", "Выбить камень": "@chip",
+	"Собрать урожай": "@reap", "Сдаться": "@yield", "Признаться и вернуть": "@check", "Понятно": "@check", "Не по мне, дай другое дело": "@no"}
 static var _pics: Array = ["-", {}, []]  # [язык, подпись -> значок, [[начало подписи, значок]]]
 
 
 static func pic(a: Dictionary) -> String:
+	# Значок привязан к самому действию, а не к его названию на нынешнем языке. По названию - только если ключ неизвестен.
+	var key: String = a.get("key", "")
+	if key != "":
+		if PIC.has(key):
+			return _own(PIC[key], a)
+		for ru: String in PIC:
+			if ru.ends_with("*") and key.begins_with(ru.trim_suffix("*")):
+				return PIC[ru]
+		return a.ic
 	if _pics[0] != Lang.code:
 		_pics = [Lang.code, {}, []]
 		for ru: String in PIC:
@@ -60,11 +72,15 @@ static func pic(a: Dictionary) -> String:
 				_pics[1][Lang.t(ru)] = PIC[ru]
 	var own: String = _pics[1].get(a.n, "")
 	if own != "":
-		return own.trim_prefix("?") if not own.begins_with("?") or str(a.ic).begins_with("@") else a.ic
+		return _own(own, a)
 	for q: Array in _pics[2]:
 		if str(a.n).begins_with(q[0]):
 			return q[1]
 	return a.ic
+
+
+static func _own(p: String, a: Dictionary) -> String:
+	return p.trim_prefix("?") if not p.begins_with("?") or str(a.ic).begins_with("@") else str(a.ic)
 
 
 static func _of(a: Dictionary) -> int:
@@ -77,9 +93,9 @@ static func order(a: Acts) -> void:
 	var after: Array = []
 	var seen := {}
 	for q: Dictionary in a.list:
+		q.ic = pic(q)
 		if knob(q):
 			q.knob = true
-		q.ic = pic(q)
 		# Подпись одна - кнопка одна: кто первый предложил, тот и прав.
 		if seen.has(q.n):
 			continue

@@ -105,19 +105,19 @@ const UNIT := 0.571  # одна точка раскладки в dp на тел�
 const SCREENS: Array[Vector2] = [Vector2(1600, 720), Vector2(1600, 738), Vector2(1600, 1200), Vector2(1680, 720)]
 
 
-## Всё, что видно поверх мира: [имя, круг или прямоугольник, кнопка ли]. Круг - [центр, радиус].
+## Всё, что видно поверх мира: [имя, круг или прямоугольник, кнопка ли, чья подпись]. Круг - [центр, радиус].
 static func shown(pad: Pad) -> Array:
 	var f := Kit.font()
 	var out := []
-	var text := func(n: String, s: String, at: Vector2, sz: int) -> void:
+	var text := func(n: String, s: String, at: Vector2, sz: int, own := "") -> void:
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-		out.append([n, Rect2(at.x - w * 0.5, at.y - sz * 0.8, w, sz), false])
+		out.append([n, Rect2(at.x - w * 0.5, at.y - sz * 0.8, w, sz), false, own])
 	for i in 3:
 		if i > 0 and pad.spot(i).is_empty():
 			continue
 		out.append(["большая %d" % i, [[pad.main_at(), pad.second_at(), pad.third_at()][i], 60.0 if i == 0 else 54.0], true])
 		if not pad.spot(i).is_empty():
-			text.call("подпись «%s»" % pad.big_name(i), pad.big_name(i), pad._tag_at(i), pad._tag_size(i))
+			text.call("подпись «%s»" % pad.big_name(i), pad.big_name(i), pad._tag_at(i), pad._tag_size(i), "большая %d" % i)
 	for n: int in pad.small.at:
 		if pad.small.at[n].go:
 			continue
@@ -125,11 +125,11 @@ static func shown(pad: Pad) -> Array:
 		out.append(["малая «%s»" % (name if name != "" else "ещё"), [pad.small.place(n), Scatter.R], true])
 		var r := pad.small.tag_rect(n)
 		if r.size.x > 0.0:
-			out.append(["подпись малой «%s»" % name, r, false])
+			out.append(["подпись малой «%s»" % name, r, false, "малая «%s»" % name])
 	out.append(["прыжок", [pad._jump_at(), 34.0], true])
 	out.append(["присед", [pad._crouch_at(), 34.0], true])
 	out.append(["выбросить", [pad._toss_at(), 50.0], true])
-	text.call("подпись «Выбросить»", Lang.t("Выбросить"), pad._toss_at() + Vector2(0, 73), 16)
+	text.call("подпись «Выбросить»", Lang.t("Выбросить"), pad._toss_at() + Vector2(0, 73), 16, "выбросить")
 	out.append(["рюкзак", [pad._bag_at(), 34.0], true])
 	out.append(["приказы", [pad._order_at(), 34.0], true])
 	out.append(["шкалы слева", pad._left_rect(), false])
@@ -157,7 +157,7 @@ static func _gap(a: Variant, b: Variant) -> float:
 	return (c[0] as Vector2).distance_to((c[0] as Vector2).clamp(r.position, r.end)) - float(c[1])
 
 
-## Что на что наехало: между кнопками не меньше 6 dp, подписи и шкалы просто не касаются, всё внутри экрана.
+## Что на что наехало: между кнопками и от подписи до чужой кнопки не меньше 6 dp, прочее просто не касается, всё внутри экрана.
 static func clash(pad: Pad) -> Array[String]:
 	var all := shown(pad)
 	var bad: Array[String] = []
@@ -171,7 +171,10 @@ static func clash(pad: Pad) -> Array[String]:
 			if str(all[i][0]).begins_with("петля") and str(all[j][0]).begins_with("петля") or str(all[i][0]).begins_with("подпись прицела") and str(all[j][0]).begins_with("подпись прицела"):
 				continue
 			var g := _gap(q, all[j][1])
-			if g < (6.0 / UNIT if all[i][2] and all[j][2] else 1.0):
+			var apart: bool = all[i][2] and all[j][2]
+			for q2: Array in [[all[i], all[j]], [all[j], all[i]]]:
+				apart = apart or q2[1][2] and (q2[0] as Array).size() > 3 and q2[0][3] != q2[1][0]
+			if g < (6.0 / UNIT if apart else 1.0):
 				bad.append("%s и %s: %.0f" % [all[i][0], all[j][0], g])
 	return bad
 
@@ -186,6 +189,10 @@ func _fits(where: String, h: String) -> void:
 				pad.small.at.clear()
 				pad.small.open = 9.0 if more else 0.0
 				pad.small.step(0.2)
+				# Ни одно действие не потерялось: в раскрытом кольце видны все и кнопка «ещё».
+				var need := pad.acts_shown() if pad.acts_shown() <= 6 else pad.acts_shown() + 1 if more else 6
+				if pad.small.at.size() != need:
+					_bad("пропали малые кнопки", where, h, [pad.small.at.size(), need])
 				for b in clash(pad):
 					var k := "налезает (%dx%d)" % [s.x, s.y]
 					if not wrong.has(k):
@@ -236,7 +243,7 @@ func _long() -> void:
 				var n: String = Lang.t(names[(turn + i) % names.size()])
 				P.acts.list.append(Acts.act(n % 3 if n.contains("%d") else n % Lang.t("нет") if n.contains("%s") else n, "stone", "take", 0.3, func() -> void: pass))
 			Rank.order(P.acts)
-			P.acts.label = ""
+			P.acts.label = " ".join(names.slice(0, 7).map(func(n: String) -> String: return Lang.t(n).get_slice(":", 0)))
 			_fits("язык " + code, "")
 			wrong.erase("одинаковые значки")
 			rows += 1
@@ -610,7 +617,7 @@ func _folk(o: Vector3) -> void:
 		c.queue_free()
 		await T.sec(0.1)
 	var v: Dictionary = G.folk.around(P.global_position, 3)[0]
-	var q := Brain.spawn(v, 903, "farmer", at + Vector3(0, 0.1, 0), null)
+	var q := Brain.spawn(v, 903, "farmer", at + Vector3(0, 0.1, 0), Brain.new())
 	q.set_physics_process(false)
 	await T.sec(0.5)
 	await see("человек: житель", q.global_position + Vector3(0, 1.2, 0))
@@ -810,19 +817,32 @@ func _shake(o: Vector3) -> void:
 	var b := thing({"id": "bucket", "n": 1}, o + Vector3(0, 0, -1.7))
 	hand("shovel_iron")
 	var far := b.global_position + Vector3(0.5, -0.1, 0)
-	await T.aim(b.global_position)
+	# Край ведра: по одну сторону оно, по другую земля. Рука дрожит на полградуса в обе стороны.
+	var eye := P.global_position + Vector3(0, P._eye, 0)
+	var x := 0.0
+	var y := 1.0
+	for i in 14:
+		var m := (x + y) * 0.5
+		if P.acts.see(eye, (b.global_position.lerp(far, m) - eye).normalized()).get("collider") == b:
+			x = m
+		else:
+			y = m
+	var edge := b.global_position.lerp(far, x)
+	await T.aim(edge)
+	var yaw := P.yaw
 	var flips := 0
 	var was := ""
+	var seen := {}
 	for i in 60:
-		var to: Vector3 = far if i % 2 == 0 else b.global_position
-		var d := to - (P.global_position + Vector3(0, P._eye, 0))
-		P.yaw = atan2(-d.x, -d.z)
-		P.pitch = asin(d.normalized().y)
+		P.yaw = yaw + (0.009 if i % 2 == 0 else -0.009)
 		await T.sec(0.05)
+		var d := P.look()
+		seen[P.acts.see(eye, d).get("collider") == b] = true
 		var q: Array = places()[0]
 		if was != "" and q[0] != was:
 			flips += 1
 		was = q[0]
+	T.ok(seen.size() == 2, "прицел ходит через край ведра")
 	T.ok(flips <= 6, "прицел дрожит три секунды: главная сменилась %d раз" % flips)
 	await T.aim(b.global_position)
 	var one: String = places()[0][0]

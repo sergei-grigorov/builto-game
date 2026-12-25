@@ -36,6 +36,8 @@ func run(t: Node, seed_v: int) -> void:
 				await _captain(t)
 			"a":
 				await _anchor(t)
+			"d":
+				_doors(t)
 			"g":
 				await _pier(t)
 			"b":
@@ -439,6 +441,18 @@ func _anchor(t: Node) -> void:
 
 
 ## Судно у причала: сводят по сходням, конвой возвращается сам.
+## Дорожка в тысячи метров или с точкой без места не вешает игру: двери ищут кусками и не дальше разумного.
+func _doors(t: Node) -> void:
+	var a := G.player.global_position
+	for way: Array in [[a + Vector3(9000, 0, 9000)], [Vector3.INF, a + Vector3(3, 0, 0)], [Vector3.ONE * NAN]]:
+		var w := Trip.walk(PackedVector3Array(way))
+		var was := Time.get_ticks_msec()
+		w._sane()
+		w._find(a)
+		var ms := Time.get_ticks_msec() - was
+		t.ok(ms < 100 and Array(w.pts).all(func(p: Vector3) -> bool: return p.is_finite()), "двери вдоль дороги найдены за %d мс" % ms)
+
+
 func _pier(t: Node) -> void:
 	await fresh(t, 0)
 	var got: Array = await ship(t, "ketch")

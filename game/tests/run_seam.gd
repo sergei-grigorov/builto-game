@@ -1,7 +1,7 @@
 extends RefCounted
 ## Границы подробности: насколько заметно, когда ближний вид сменяется дальним. Игрок идёт, а смотрим неподвижной камерой с места, откуда
 ## он вышел: всё, что изменилось между соседними шагами, - смена вида, а не ход. Нужна картинка (xvfb).
-## Арг: f лес, h дома, s судно; k - ещё и кадры глазами игрока через границу. c - без картинки: на ходу каждое дерево нарисовано ровно одним видом.
+## Арг: f лес, g глазами игрока против солнца и по солнцу, h дома, s судно; k - ещё и кадры глазами игрока через границу. c - без картинки: на ходу каждое дерево нарисовано ровно одним видом.
 
 const STEP := 1.0
 const LOUD := 12  # на сколько из 255 должен сдвинуться цвет точки, чтобы глаз это поймал
@@ -32,6 +32,8 @@ func run(tt: Node, seed_v: int) -> void:
 	t.add_child(cam)
 	if only.contains("f"):
 		await _forest(only.contains("k"))
+	if only.contains("g"):
+		await _series()
 	if only.contains("h"):
 		await _village(only.contains("k"))
 	if only.contains("s"):
@@ -116,6 +118,10 @@ func _whole() -> void:
 
 ## Лес погуще недалеко от начала.
 func _forest(eyes: bool) -> void:
+	await _walk("лес", _thick(), Vector3.RIGHT, 18, eyes)
+
+
+func _thick() -> Vector3:
 	var home := G.player.global_position
 	var spot := home
 	var best := 0
@@ -132,8 +138,22 @@ func _forest(eyes: bool) -> void:
 			best = n
 			spot = p
 	print("лес: ", spot.snapped(Vector3.ONE), ", деревьев впереди ", best, ", биом ", G.world.biome(spot.x, spot.z))
-	var from := Vector3(floorf(spot.x / 16.0) * 16.0 + 8.0, 0, floorf(spot.z / 16.0) * 16.0 + 8.0)
-	await _walk("лес", from, Vector3.RIGHT, 18, eyes)
+	return Vector3(floorf(spot.x / 16.0) * 16.0 + 8.0, 0, floorf(spot.z / 16.0) * 16.0 + 8.0)
+
+
+## Глазами игрока, шаг три с половиной метра: против солнца и по солнцу. Кадры двух версий сравнивают склейкой.
+func _series() -> void:
+	var from := _thick()
+	var sun := G.sky.sun_from
+	for s: String in ["a", "w"]:
+		var dir := Vector3(sun.x, 0, sun.z).normalized() * (1.0 if s == "a" else -1.0)
+		for i in 10:
+			_at(from + dir * i * 3.5, dir)
+			_still()
+			await _calm()
+			var im := await _frame()
+			im.save_jpg("/tmp/shots/%sgo_%s_%d.jpg" % [OS.get_environment("SEAM"), s, i], 0.94)
+			print("  %s %d: %d тыс. треугольников, %d вызовов" % [s, i, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 
 
 ## К большому судну по воде.

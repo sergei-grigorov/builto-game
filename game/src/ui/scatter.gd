@@ -10,8 +10,8 @@ const OPEN := 4.0  # сколько второе кольцо стоит рас�
 const FONT := 12
 const LINE := 13.0  # шаг строк подписи
 ## Места от центра главной кнопки: столбцами слева от больших в шахматном порядке и двумя гнёздами у правого края.
-const NESTS: Array[Vector2] = [Vector2(-140, -190), Vector2(108, -160), Vector2(-238, -147), Vector2(-140, -288), Vector2(108, -314), Vector2(-238, -245),
-	Vector2(-140, -386), Vector2(-238, -343), Vector2(-336, -190), Vector2(-336, -288), Vector2(-336, -386), Vector2(-238, -441)]
+const NESTS: Array[Vector2] = [Vector2(-140, -198), Vector2(108, -160), Vector2(-238, -156), Vector2(-140, -299), Vector2(108, -314), Vector2(-238, -257),
+	Vector2(-140, -400), Vector2(-238, -358), Vector2(-336, -198), Vector2(-336, -299), Vector2(-336, -400), Vector2(-238, -459)]
 
 var pad: Pad
 var open := 0.0  # сколько ещё стоит второе кольцо
@@ -46,6 +46,7 @@ func step(dt: float) -> void:
 	var many := count > RING
 	var show := count if not many else count if open > 0.0 else RING - 1
 	show = mini(show, NESTS.size() - (1 if many else 0))
+	var near := RING - (1 if many else 0)  # сколько действий садится в первое кольцо
 	var want := {}
 	for j in show:
 		var a := pad.spot(Rank.BIG + j)
@@ -57,7 +58,7 @@ func step(dt: float) -> void:
 	var taken := {}
 	for n: int in at.keys():
 		var e: Dictionary = at[n]
-		if not e.go and want.has(e.key) and (n < RING) == (int(want[e.key][2]) < RING) and (e.key == "...") == (many and n == RING - 1):
+		if not e.go and want.has(e.key) and (n < near) == (int(want[e.key][2]) < near) and (e.key == "...") == (many and n == RING - 1):
 			e.i = want[e.key][0]
 			e.a = want[e.key][1]
 			taken[n] = true
@@ -66,8 +67,8 @@ func step(dt: float) -> void:
 			e.go = true
 	for k: String in want:
 		var q: Array = want[k]
-		var from := 0 if int(q[2]) < RING else RING
-		var spots: Array = [RING - 1] if k == "..." else range(from, RING - (1 if many else 0) if from == 0 else NESTS.size())
+		var from := 0 if int(q[2]) < near else RING
+		var spots: Array = [RING - 1] if k == "..." else range(from, near if from == 0 else NESTS.size())
 		for n: int in spots:
 			if taken.has(n):
 				continue

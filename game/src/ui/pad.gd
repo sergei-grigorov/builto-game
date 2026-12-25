@@ -159,7 +159,7 @@ func big_name(i: int) -> String:
 
 
 func _tag_room(i: int) -> float:
-	return 340.0 if i == 0 else size.x - _safe.z - 8.0 - (main_at().x - 84.0)
+	return 340.0 if i == 0 else size.x - _safe.z - 8.0 - (main_at().x - 80.0)
 
 
 ## Середина строки подписи. Длинная сдвигается: у главной влево от края экрана, у верхних вправо, чтобы не лечь на прыжок и малые.
@@ -168,7 +168,7 @@ func _tag_at(i: int) -> Vector2:
 	var half := Kit.font().get_string_size(big_name(i), HORIZONTAL_ALIGNMENT_LEFT, -1, _tag_size(i)).x * 0.5
 	var y := s.y + (60.0 * _main_scale + 26.0 if i == 0 else 78.0)
 	var far := size.x - _safe.z - 8.0 - half
-	return Vector2(minf(s.x, far) if i == 0 else maxf(minf(s.x, far), s.x - 84.0 + half), y)
+	return Vector2(minf(s.x, far) if i == 0 else maxf(minf(s.x, far), s.x - 80.0 + half), y)
 
 
 ## Не помещается и со сдвигом - мельче.
@@ -545,8 +545,10 @@ const AIM_W := 480.0
 ## Подпись под прицелом. Длинная строка переносится: по бокам от неё место кнопок.
 func aim_lines() -> PackedStringArray:
 	var out := PackedStringArray()
+	# Справа строка не доходит до второго кольца малых кнопок, даже когда вырез экрана сдвинул их к середине.
+	var room := minf(AIM_W, 2.0 * (main_at().x - 398.0 - size.x * 0.5))
 	for l in G.player.acts.label.split("\n"):
-		out.append_array(_wrap(Kit.font(), l, 16, AIM_W))
+		out.append_array(_wrap(Kit.font(), l, 16, room))
 	return out
 
 

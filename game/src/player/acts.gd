@@ -76,7 +76,7 @@ func zoom(z: float) -> float:
 
 
 static func act(n: String, ic: String, kind: String, t: float, fn: Callable, rep := false) -> Dictionary:
-	return {"n": n, "ic": ic, "kind": kind, "t": t, "fn": fn, "rep": rep}
+	return {"n": n, "key": Lang.source(n), "ic": ic, "kind": kind, "t": t, "fn": fn, "rep": rep}
 
 
 func hand_id() -> String:
@@ -127,18 +127,21 @@ func _process(dt: float) -> void:
 
 
 var _from: Array = []  # при каких обстоятельствах и куда глядя собран нынешний набор
+var _had := false  # была ли у него живая цель
 
 
 ## Взгляд, порядок кнопок и защита от мелькания: рука дрогнула, и прицел на миг соскочил с цели - прежние кнопки стоят ещё треть
 ## секунды. Повёл взгляд, шагнул, сменил вещь или что-то сделал - новые сразу.
 func _look(now: bool) -> void:
 	var p := G.player
-	var was := {} if now or list.is_empty() else {"list": list.duplicate(), "face": face.duplicate(), "label": label, "bar": bar, "target": target, "had": is_instance_valid(target), "hit": hit, "plan": _plan, "bad": _plan_bad,
+	# Цель исчезла после прошлого пересчёта - держать прежние кнопки не к чему.
+	var was := {} if now or list.is_empty() or _had != is_instance_valid(target) else {"list": list.duplicate(), "face": face.duplicate(), "label": label, "bar": bar, "target": target, "had": is_instance_valid(target), "hit": hit, "plan": _plan, "bad": _plan_bad,
 		"ghost": [_ghost.visible, _ghost.mesh, _ghost.global_transform, _ghost_mat.albedo_color]}
 	dirty = false
 	_scan()
 	_grips()
 	Rank.order(self)
+	_had = is_instance_valid(target)
 	var here := [p.bag.sel, hand_id(), p.rest, p.deck, p.vehicle, p.mount, p.in_water, tug.busy(), Haul.busy()]
 	var on := [hit.get("collider"), hit.get("shape", 0)]
 	var same: bool = not was.is_empty() and _from.size() == 5 and here == _from[0] and _from[1].dot(p.look()) > cos(Rank.SHIVER) and _from[2].distance_to(p.global_position) < 0.12
@@ -147,7 +150,8 @@ func _look(now: bool) -> void:
 		face.assign(was.face)
 		label = was.label
 		bar = was.bar
-		target = was.target
+		target = was.target if was.had else null
+		_had = was.had
 		hit = was.hit
 		_plan = was.plan
 		_plan_bad = was.bad
@@ -166,7 +170,7 @@ static func _names(l: Array) -> Array:
 # --- кнопка
 
 
-## Нажали место на экране: 0 - главная, 1 и 2 - большие над ней, дальше плашки.
+## Нажали место на экране: 0 - главная, 1 и 2 - большие над ней, дальше малые.
 func tap(i: int) -> void:
 	if i < face.size() and face[i] >= 0:
 		press(face[i])
@@ -2089,16 +2093,7 @@ func _o_piece(q: Build.Piece) -> void:
 			Ration.owner_acts(self, q.data.st, q.v.global_transform * q.xf.origin if q.v else q.xf.origin, touch)
 		return
 	if q.data.get("form", "") == "grate":
-		label = Lang.t("Решётка над балластом: под ней вода в трюме") if q.data.has("sump") else Lang.t("Сетка люка: тяжёлая, снимается краном")
-		return
-	if q.data.get("form", "") == "coam" and q.data.get("crew", true):
-		var up: bool = q.data.get("open", true)
-		label = Lang.t("Люк с лестницей вниз")
-		list.append(act(Lang.t("Закрыть крышку") if up else Lang.t("Открыть крышку"), "@hand", "take", 0.3, func() -> void:
-			var real: Build.Piece = q.v._real(q) if q.v else q
-			if real:
-				Hatch.turn(real, q.v, not up)
-				G.snd.at("door_close" if up else "door_open", q.xf.origin)))
+		label = Lang.t("Сетка люка: тяжёлая, снимается краном")
 		return
 	if not q.data.has("poly") and q.fix != "":
 		_o_fixture(q)

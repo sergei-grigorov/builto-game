@@ -76,7 +76,20 @@ static func _read(want: String) -> void:
 static func t(s: String) -> String:
 	if code == "":
 		_start()
-	return _tr.get(s, s)
+	_ru = s
+	_to = _tr.get(s, s)
+	return _to
+
+
+static var _ru := ""  # что переводили последним и что вышло
+static var _to := ""
+
+
+## Русская строка, из которой только что вышла эта надпись. Разные слова в чужом языке порой совпадают, а русский ключ у каждого свой.
+static func source(n: String) -> String:
+	if n == _to or _to.contains("%") and _to.find("%") > 1 and n.begins_with(_to.left(_to.find("%"))):
+		return _ru
+	return n if code == "ru" else ""
 
 
 ## Перевести все надписи внутри таблицы. Ключи не трогаем.

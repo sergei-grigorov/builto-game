@@ -211,7 +211,7 @@ func _free_cell(k: Vector2i) -> void:
 # Где ступени встречаются, стоят обе, и каждое дерево само выбирает свою: сменяются они по одному, а не целым рядом клеток.
 
 const BODY := 7.0  # до скольких метров дерево самое подробное
-const FORM := 15.0  # а до скольких - среднее
+const FORM := 19.0  # а до скольких - среднее
 const OWN := 0.16  # у каждого растения своя поправка к расстоянию, см. reach_of в reach.gdshaderinc
 const MELT := 1.5  # за сколько метров картинка проступает: коротко, чтобы, стоя на месте, не видеть вокруг деревьев в ряби
 const LOW := 2  # ступень простых моделей, поверх которых проступает картинка
@@ -1178,7 +1178,7 @@ func by_body(body: Node, shape: int) -> Dictionary:
 
 ## Живые деревья дальше тех, что нарисованы: по нескольку клеток за вызов, чтобы не запинаться. s - память поиска:
 ## {c - откуда ищем, i - сколько клеток прошли, best}. Готово, когда s.done.
-func scout(s: Dictionary, taken: Dictionary, steps := 5, far := 170.0, test := Callable()) -> void:
+func scout(s: Dictionary, taken: Dictionary, steps := 5, far := 170.0) -> void:
 	var c: Vector3 = s.c
 	var k0 := cell(c)
 	var rings := int(far / CELL)
@@ -1199,7 +1199,7 @@ func scout(s: Dictionary, taken: Dictionary, steps := 5, far := 170.0, test := C
 			return
 		for it: Dictionary in items_of(k):
 			var d: Dictionary = FloraDefs.LIST[it.k]
-			if (not test.call(d, it) if test.is_valid() else d.t != "tree" or float(d.len) <= 0.0 or d.log == "") or taken.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - c.y) > 24.0:
+			if d.t != "tree" or float(d.len) <= 0.0 or d.log == "" or taken.has(it.id) or it.get("young", false) or absf((it.p as Vector3).y - c.y) > 24.0:
 				continue
 			var l := (it.p as Vector3).distance_to(c)
 			if (s.best as Dictionary).is_empty() or l < (s.best.p as Vector3).distance_to(c):

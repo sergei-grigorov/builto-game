@@ -123,6 +123,62 @@ static func draw(c: CanvasItem, name: String, p: Vector2, s: float, col: Color) 
 		"snuff":
 			_flame(c, p, s, col)
 			_slash(c, p, s, col)
+		"burn":  # вещь в огонь
+			_flame(c, p + Vector2(0, 3) * s, s * 0.78, col)
+			_arrow(c, p, s, Vector2(10, -14), Vector2(10, -2), col, 3.0, 5.0)
+		"douse":  # факел вниз головой
+			_bx(c, p, s, -2.4, -14, 4.8, 15, col)
+			Kit.shape(c, p, s, [[-6, 1], [6, 1], [4, 8], [-4, 8]], col)
+			for x: float in [-8.0, 0.0, 8.0]:
+				c.draw_circle(p + Vector2(x, 12) * s, 1.8 * s, col, true, -1.0, true)
+		"rub":  # палочка стоймя в дощечке, вертится
+			_bx(c, p, s, -13, 7, 26, 5.5, col)
+			_bx(c, p, s, -2, -14, 4, 20, col)
+			c.draw_arc(p + Vector2(0, -5) * s, 8.0 * s, -0.4, PI * 0.8, 14, col, 2.4 * s, true)
+			_tip(c, p, s, 8, -9, -PI * 0.45, col, 4.4)
+		"eat":  # надкушенное яблоко
+			Kit.shape(c, p, s, [[-3, -6], [-9, -7], [-12.5, -1], [-10, 8], [-4, 13], [4, 13], [9, 9], [6, 6], [6, 2], [3, 0], [5, -6], [2, -7]], col)
+			Kit.line(c, p, s, [[-1, -7], [2, -14]], 2.6, col)
+		"feed":  # миска, корм сыплется
+			Kit.shape(c, p, s, [[-13, 3], [13, 3], [8, 12], [-8, 12]], col)
+			for q: Vector2 in [Vector2(-5, -2), Vector2(4, -4), Vector2(-1, -9), Vector2(6, -12)]:
+				c.draw_circle(p + q * s, 2.2 * s, col, true, -1.0, true)
+		"oar":  # весло и вода
+			Kit.line(c, p, s, [[11, -14], [-3, 3]], 3.0, col)
+			Kit.shape(c, p, s, [[-1, -2], [3, 2], [-6, 12], [-11, 7]], col)
+			c.draw_polyline(_wave(p, s, 12.0), Color(col, 0.6), 2.2 * s, true)
+		"twig":  # переломленная ветка
+			Kit.line(c, p, s, [[-14, 5], [-1, -4]], 4.0, col)
+			Kit.line(c, p, s, [[3, -3], [14, 7]], 4.0, col)
+			Kit.line(c, p, s, [[-8, 0], [-10, -8]], 2.6, col)
+			Kit.line(c, p, s, [[1, -8], [1, -13]], 2.0, Color(col, 0.7))
+			Kit.line(c, p, s, [[6, -8], [9, -12]], 2.0, Color(col, 0.7))
+		"enter":  # внутрь, под навес
+			Kit.line(c, p, s, [[-1, -12], [12, -12], [12, 12], [-1, 12]], 3.2, col)
+			_arrow(c, p, s, Vector2(-14, 0), Vector2(6, 0), col)
+		"climb":  # вверх по брёвнам
+			for q: Vector2 in [Vector2(-9, 8), Vector2(0, 8), Vector2(9, 8)]:
+				c.draw_circle(p + q * s, 4.2 * s, col, true, -1.0, true)
+			_arrow(c, p, s, Vector2(0, 1), Vector2(0, -14), col)
+		"cut":  # проём пунктиром в стене
+			_rim(c, p, s, -13, -13, 26, 26, col, 1.0, 2.4)
+			for y in 3:
+				for x: float in [-5.5, 5.5]:
+					Kit.line(c, p, s, [[x, -5 + y * 6.5], [x, -2 + y * 6.5]], 2.6, col)
+			Kit.line(c, p, s, [[-5.5, -7], [5.5, -7]], 2.6, col)
+		"chip":  # камень выскочил из кладки
+			for q: Vector2 in [Vector2(-13, -11), Vector2(-13, 3), Vector2(-3, 3), Vector2(-3, -11)]:
+				if q != Vector2(-3, -11):
+					_bx(c, p, s, q.x, q.y, 8.5, 9, col, 1.5)
+			_plank(c, p, s, Vector2(8, -6), 0.5, 9, 9, col)
+		"reap":  # колос
+			Kit.line(c, p, s, [[0, 14], [0, -8]], 2.4, col)
+			for y in 3:
+				for d: float in [-1.0, 1.0]:
+					Kit.shape(c, p, s, [[0, -1 + y * -5], [d * 7, -6 + y * -5], [d * 5, -1 + y * -5]] if d > 0 else [[0, -1 + y * -5], [d * 5, -1 + y * -5], [d * 7, -6 + y * -5]], col)
+		"yield":  # белый флаг
+			Kit.line(c, p, s, [[-9, 14], [-9, -14]], 3.0, col)
+			_rim(c, p, s, -8, -13, 20, 13, col, 1.0, 2.4)
 		"knot":
 			c.draw_arc(p + Vector2(-5, 0) * s, 6.0 * s, 0, TAU, 20, col, 3.2 * s, true)
 			c.draw_arc(p + Vector2(5, 0) * s, 6.0 * s, 0, TAU, 20, col, 3.2 * s, true)

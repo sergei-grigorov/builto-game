@@ -55,6 +55,8 @@ void vertex() {
 		float beam = (0.655 + (0.975 + 0.288 * ahead) * ahead);
 		sum = amb_light.rgb * (0.375 / vec3(0.50, 0.44, 0.60)) + sun_light.rgb * (0.625 * beam / vec3(0.53, 0.56, 0.36));
 		sum *= max(1.0 + 1.4 * aside * across, 0.15);
+		// Так - у границы с моделями. Дальше тёмная картинка под дымкой стала бы серой, поэтому к горизонту возвращается дневной цвет листа.
+		sum = mix(sum, (sun_light.rgb + amb_light.rgb) / vec3(1.03, 1.0, 0.96), 0.8 * st(34.0, 60.0, dist));
 	}
 	tint = sum;
 	rust = vec3(1.0);

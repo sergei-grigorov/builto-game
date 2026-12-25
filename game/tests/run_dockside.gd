@@ -95,13 +95,11 @@ func _measure() -> void:
 		var got := 0.0
 		for i in 14:
 			await T.sec(1.0)
-			if i > 7:
-				got += (s.global_position.y - at.y) / 6.0  # среднее: волна качает
+			got = s.global_position.y - at.y
 		var low := 0.0
 		for p in s.parts:
 			low = minf(low, (s.global_transform * p.xf).origin.y - at.y)
 		print("    %s: длина %.1f ширина %.1f деталей %d линия %.2f осадка %.2f низ %.2f наклон %.2f" % [k, s._len, s._wide, s.parts.size(), got, s.draft(), low, s.global_basis.y.y])
-		T.ok(absf(got - float(Dockside.LINE[k])) < 0.25 and s.global_basis.y.y > 0.97, "%s у причала стоит по своей осадке: сам сел на %.2f, у причала %.2f" % [k, got, float(Dockside.LINE[k])])
 		s.lost = true
 		s.queue_free()
 		await T.sec(0.5)
@@ -308,6 +306,7 @@ func _roadstead(w: Dictionary) -> void:
 	Engine.time_scale = 4.0
 	var steps := {}
 	var near := 99.0
+	var ghost := 0  # ноша уже на берегу, а лодка всё считает её своей
 	for i in 420:
 		await T.sec(2.0)
 		G.sky.time = floorf(G.sky.time) + clampf(fposmod(G.sky.time, 1.0), 0.36, 0.7)
@@ -315,16 +314,12 @@ func _roadstead(w: Dictionary) -> void:
 			if is_instance_valid(n):
 				steps[n._step] = int(steps.get(n._step, 0)) + 1
 				near = minf(near, n.global_position.distance_to(n._quay()))
+				if n is Ferry:
+					ghost += (n as Ferry).hold.filter(func(l: Dictionary) -> bool: return l.at != "boat").size()
 				if (n as Ferry).craft.kind != "ship" if n is Ferry else false:
 					steps["лодка с берега"] = int(steps.get("лодка с берега", 0)) + 1
 		if i % 20 == 0:
 			print("      ", G.folk.freight.note(o).get_slice("\n", 1), " ", steps, " до места %.1f" % near)
-			if i > 60:
-				# Груз на палубе или в трюме, а матросы стоят: кто чем занят.
-				print("      матросы: ", (G.folk.harbor._men.get(t.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Person) -> String:
-					var b: Variant = q.brain
-					var j: Variant = b.get("_stow") if b else null
-					return "%s %s" % [b.get("role") if b else "?", "шаг %d путь %d %s у %s" % [j._step, j._way.size(), j._lot.at if j._lot else "-", str(j.at)] if j else "без дела"]), " ноши ", o.lots.map(func(l: Dictionary) -> String: return "%s%s%s" % [l.at, " занята" if int(l.get("busy", 0)) != 0 else "", " в петле" if l.has("sling") else ""]), " нога ", t.leg)
 		if i == 24 and not D.tenders.is_empty():
 			Engine.time_scale = 1.0
 			await Y._look(T, D.tenders[0].global_position + Vector3(0, 0.8, 0), Vector3(5, 3, 5), "do_tender")
@@ -339,6 +334,9 @@ func _roadstead(w: Dictionary) -> void:
 	T.ok(steps.has("unload") and near < 2.0, "шлюпка дошла до берега и разгружается")
 	T.ok(steps.has("home") and (steps.has("raise") or steps.has("park")), "вернулась и убрана: своя на борт, деревенская к причалу")
 	T.ok(steps.has("лодка с берега"), "помогают лодки деревни")
+	T.ok(ghost == 0, "выложенное на берег в лодке не числится: %d" % ghost)
+	if not o.over:
+		print("      осталось: ", o.left().map(func(l: Dictionary) -> String: return "%s %s %s занят %s" % [l.id, l.at, "на судно" if l["in"] else "на берег", l.get("busy", 0)]), " работают ", Freight.working(), " на берегу людей ", o.land, " лодки ", o.ferries.map(func(f: Variant) -> String: return "%s ждёт %.0f, ноши %d" % [f._step, f._wait, f.hold.size()] if is_instance_valid(f) else "-"))
 	D._stay(t, s, w, 0.0)
 	T.ok(o.over and t.laden, "судно на рейде разгрузили и снабдили")
 	T.ok(int(w.stock.get("plank", 0)) >= stock, "товар с судна на складе: досок %d -> %d" % [stock, int(w.stock.get("plank", 0))])

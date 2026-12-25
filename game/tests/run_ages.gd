@@ -70,6 +70,8 @@ func run(t: Node, seed_v: int) -> void:
 	# Застать набег и пожарище.
 	var a: Dictionary = all[1]
 	var b: Dictionary = all[2]
+	G.sky.time = floorf(G.sky.time) + 0.45  # сперва полдень, потом война: иначе срок набега проскочит, пока деревни ещё не видно, и всё решат числа
+	F.war.raid = {}
 	F.war.peace(a, b)
 	a.erase("lord")
 	b.erase("lord")
@@ -79,7 +81,6 @@ func run(t: Node, seed_v: int) -> void:
 	b.last = G.sky.time - 1.0
 	P.set_physics_process(false)
 	P.global_position = b.p + Vector3(20, 12, 20)
-	G.sky.time = floorf(G.sky.time) + 0.45
 	for i in 8:
 		await t.sec(1.0)
 		if F._live.has(b.id):
