@@ -29,6 +29,8 @@ var _safe := Vector4()
 var _press := 0.0
 var _hold := {}
 var _main_scale := 1.0
+var _toss_t := 0.0
+var _toss_id := ""
 var _faces: Dictionary = {}
 var _c: CanvasItem  # куда рисуем сейчас
 
@@ -73,6 +75,15 @@ func _jump_at() -> Vector2:
 
 func _crouch_at() -> Vector2:
 	return main_at() + Vector2(-126, 18)
+
+
+## Выбросить то, что в руках: большая кнопка левее прыжка и приседа, над поясом.
+func _toss_at() -> Vector2:
+	return main_at() + Vector2(-248, -34)
+
+
+func _can_toss() -> bool:
+	return not G.player.bag.hand().is_empty()
 
 
 func _bag_at() -> Vector2:
@@ -125,6 +136,8 @@ func _what(p: Vector2) -> String:
 		return "jump"
 	if p.distance_to(_crouch_at()) < 46.0:
 		return "crouch"
+	if _can_toss() and p.distance_to(_toss_at()) < 62.0:
+		return "toss"
 	if p.distance_to(_bag_at()) < 40.0 or _left_rect().has_point(p):
 		return "bag"
 	if _has_men() and p.distance_to(_order_at()) < 40.0:
@@ -153,7 +166,7 @@ func _input(e: InputEvent) -> void:
 		var d := e as InputEventScreenDrag
 		if d.index == _move_id:
 			_stick = (d.position - _move_at) / R
-		elif d.index == _look_id or _btn.get(d.index, "") in ["main", "act1", "jump", "crouch"]:
+		elif d.index == _look_id or _btn.get(d.index, "") in ["main", "act1", "jump", "crouch", "toss"]:
 			G.player.aim_by(d.relative)
 			if _tap.has(d.index):
 				_tap[d.index][2] += d.relative.length()
@@ -177,6 +190,10 @@ func _touch(i: int, p: Vector2) -> void:
 				G.player.want_jump = true
 			"crouch":
 				G.player.want_crouch = true
+			"toss":
+				_toss_t = 0.45
+				_toss_id = G.player.bag.hand().id
+				G.player.acts.toss_hand()
 			"bag":
 				_clear_fingers()
 				G.hud.open("bag")
@@ -273,6 +290,9 @@ func _key(e: InputEventKey) -> void:
 				G.player.acts.press(0)
 			else:
 				G.player.acts.release()
+		KEY_Q:
+			if e.pressed:
+				G.player.acts.toss_hand()
 		KEY_TAB:
 			if e.pressed:
 				G.hud.open("bag")
@@ -326,6 +346,12 @@ func _process(dt: float) -> void:
 			s = Vector2.ZERO
 		p.stick = s if s != Vector2.ZERO else kb.limit_length(1.0)
 	_press = move_toward(_press, 0.0, dt * 5.0)
+	if _hold.has("toss"):
+		# Держишь - вылетает одно за другим, пока такое же не кончится.
+		_toss_t -= dt
+		if _toss_t <= 0.0 and _can_toss() and p.bag.hand().id == _toss_id:
+			_toss_t = 0.16
+			p.acts.toss_hand()
 	_sel_t = maxf(0.0, _sel_t - dt)
 	_hurt = move_toward(_hurt, 0.0, dt * 0.7)
 	for t in _toasts.duplicate():
@@ -397,7 +423,7 @@ func _look_of(n: String) -> Array:
 		"belt":
 			return [p.bag.left, p.bag.slots.slice(0, 6), p.bag.sel, snappedf(minf(_sel_t, 0.6), 0.05), _got.is_empty()]
 		"main":
-			var q: Array = [snappedf(_main_scale, 0.004), _hold.keys(), p.in_water]
+			var q: Array = [snappedf(_main_scale, 0.004), _hold.keys(), p.in_water, _can_toss()]
 			for x: Dictionary in a.list.slice(0, 6):
 				q.append([x.n, x.ic])
 			return q
@@ -693,6 +719,12 @@ func _main() -> void:
 		if G.player.in_water:
 			g = "up" if g == "jump" else "down"
 		Kit.glyph(_c, g, q[0] + Vector2(0, 1), 0.95, Kit.BROWN)
+	if _can_toss():
+		var s := _toss_at()
+		var k := 0.93 if _hold.has("toss") else 1.0
+		Kit.put(_c, "round_on" if _hold.has("toss") else "round", s, 50.0 * k / 92.0, Color(1, 1, 1, 0.97))
+		Kit.glyph(_c, "toss", s + Vector2(0, -2), 1.45 * k, Kit.BROWN)
+		_text(Lang.t("Выбросить"), s + Vector2(0, 50 + 23), 16, 0.5)
 	if acts.list.size() > 1:
 		var s := second_at()
 		var q := acts.list[1]

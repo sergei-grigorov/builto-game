@@ -160,6 +160,63 @@ func _run(a: Dictionary) -> void:
 		dirty = true)
 
 
+## Выбросить одну штуку того, что в руках или на плече, без прицела. Дальше материал живёт, как положенный: лежит, тонет,
+## входит в кучу, его подбирают жители.
+func toss_hand() -> void:
+	var p := G.player
+	var st := p.bag.hand()
+	if st.is_empty() or p.hands.busy or angler.busy() or _draw >= 0.0:
+		return
+	var one := _stone_of(st) if st.id == "boulder" else st.duplicate()
+	one.n = 1
+	if int(st.get("n", 1)) > 1 and st.id != "boulder":
+		st.n = int(st.n) - 1
+	else:
+		p.bag.slots[p.bag.sel] = {}
+	toss(one)
+	p.bag.touch()
+	G.snd.ui("swing", -8.0)
+	_idle = 0.0
+	dirty = true
+
+
+## Вещь летит перед игроком и падает. Длинное - поперёк, а в узком месте - вдоль взгляда; сквозь стену ничего не уходит.
+static func toss(st: Dictionary) -> LooseItem:
+	var p := G.player
+	var f := (p.look() * Vector3(1, 0, 1)).normalized()
+	var side := Vector3.UP.cross(f)  # ось X вещи поперёк взгляда
+	var s := G.loose.size_of(st)
+	var o := p.global_position
+	var up := maxf(0.9, s.y * 0.5 + 0.2)
+	var across := Basis(side, Vector3.UP, f)
+	var along := Basis(f, Vector3.UP, -side)
+	var xf := Transform3D(across, o + f * 0.45 + Vector3(0, up, 0))
+	for q: Array in [[across, 0.95 + s.z * 0.5], [along, 0.55 + s.x * 0.5], [across, 0.5 + s.z * 0.5], [along, s.x * 0.5 - 0.3], [along, 0.0]]:
+		var t := Transform3D(q[0], o + f * float(q[1]) + Vector3(0, up, 0))
+		if _roomy(t, s):
+			xf = t
+			break
+	var v := f * 1.6 + Vector3(0, 0.5, 0)
+	if p.vehicle:
+		v += p.vehicle.linear_velocity
+	elif p.deck:
+		v += p.deck.linear_velocity
+	return G.loose.spawn(st, xf, v)
+
+
+## Свободно ли место и нет ли до него стены.
+static func _roomy(t: Transform3D, s: Vector3) -> bool:
+	if not G.ray(G.player.eye(), t.origin, G.SOLID).is_empty():
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = (s * 0.94).max(Vector3.ONE * 0.04)
+	q.shape = box
+	q.transform = t
+	q.collision_mask = G.SOLID
+	return G.player.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 func _tire(v: float) -> void:
 	G.player.energy = maxf(0.0, G.player.energy - v)
 

@@ -43,6 +43,8 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(0.3)
 	await t.shot("u_pause")
 	G.hud.close()
+	await _toss(t)
+	t.give("log", 1)
 	# Примерка и укладка рукой.
 	t.hold("log", 3)
 	t.give("wedge", 10)
@@ -81,3 +83,39 @@ func run(t: Node, seed_v: int) -> void:
 	P.respawn()
 	G.hud.close()
 	t.ok(not P.dead and G.game.sacks.size() == 1, "очнулся, мешок ждёт")
+
+
+## Кнопка «Выбросить»: нажатие - одна штука, держишь - одна за другой, с плеча тоже; сквозь стену ничего не уходит.
+func _toss(t: Node) -> void:
+	var P := G.player
+	var pad: Pad = G.hud.pad
+	var near := func(id: String) -> int:
+		return G.loose.get_children().filter(func(c: Node) -> bool: return c is LooseItem and not c.is_queued_for_deletion() and (c as LooseItem).st.id == id and (c as LooseItem).global_position.distance_to(P.global_position) < 5.0).size()
+	t.hold("")
+	await t.sec(0.2)
+	t.ok(pad._what(pad._toss_at()) == "", "с пустыми руками кнопки нет")
+	var logs: int = near.call("log")
+	t.hold("log", 1)
+	await t.sec(0.3)
+	t.ok(Hands.on_shoulder(P.bag.hand()) and pad._what(pad._toss_at()) == "toss", "бревно на плече, кнопка есть")
+	await t.shot("u_toss")
+	var had := P.bag.count("log")
+	pad._touch(7, pad._toss_at())
+	pad._lift(7)
+	await t.sec(1.5)
+	t.ok(P.bag.count("log") == had - 1 and near.call("log") == logs + 1, "бревно с плеча лежит рядом")
+	await t.shot("u_toss2")
+	t.hold("brick", 6)
+	await t.sec(0.2)
+	pad._touch(7, pad._toss_at())
+	pad._lift(7)
+	await t.sec(0.3)
+	t.ok(int(P.bag.hand().get("n", 0)) == 5 and near.call("brick") == 1, "нажал - вылетел один кирпич")
+	pad._touch(7, pad._toss_at())
+	await t.sec(2.5)
+	pad._lift(7)
+	await t.sec(1.0)
+	t.ok(P.bag.hand().is_empty() and near.call("brick") == 6, "держал - вылетели остальные: %d" % near.call("brick"))
+	for c: Node in G.loose.get_children():
+		if c is LooseItem and (c as LooseItem).global_position.distance_to(P.global_position) < 5.0:
+			c.queue_free()

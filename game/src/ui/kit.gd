@@ -317,6 +317,11 @@ static func glyph(c: CanvasItem, n: String, p: Vector2, s: float, col := IV) -> 
 		"down":
 			line(c, p, s, [[0, -11], [0, 10]], 4.2, col)
 			line(c, p, s, [[-8, 2], [0, 11], [8, 2]], 4.2, col)
+		"toss":
+			# Дуга броска и земля, куда вещь упадёт.
+			c.draw_arc(p + Vector2(-1, 6) * s, 11.0 * s, -PI * 0.98, -PI * 0.12, 20, col, 4.0 * s, true)
+			shape(c, p, s, [[3.5, 2], [15.5, -0.5], [11, 11]], col)
+			line(c, p, s, [[-13, 14], [13, 14]], 3.0, col)
 		"turn":
 			c.draw_arc(p, 9.5 * s, -PI * 0.9, PI * 0.55, 24, col, 3.4 * s, true)
 			var e := p + Vector2.from_angle(PI * 0.55) * 9.5 * s
