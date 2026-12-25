@@ -44,14 +44,14 @@ func shot(n: String, k := 1.0) -> void:
 	im.save_jpg("/tmp/shots/%s.jpg" % n, 0.9)
 
 
-func begin(seed_v: int, dir := "") -> void:
+func begin(seed_v: int, dir := "", rules := Saver.NEW_WORLD) -> void:
 	game = Game.new()
 	add_child(game)
 	game.auto = true
 	Options._wait = 1e9  # на снимках картинка всегда полная
 	# На слабой машине кадров мало: физика должна догонять часы, иначе проверки не успевают.
 	Engine.max_physics_steps_per_frame = 120
-	game.start(dir, "Проверка", seed_v)
+	game.start(dir, "Проверка", seed_v, rules)
 	P = G.player
 	var t := Time.get_ticks_msec()
 	while not P.active:
