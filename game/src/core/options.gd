@@ -4,9 +4,8 @@ class_name Options
 const PATH := Lang.SAVED
 const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false, "auto60": 0, "lang": ""}
 
-## Чем жертвовать, когда телефон не успевает. Замер на Adreno 619 (24.12): чёткость ниже 75% почти ничего не даёт, а
-## сглаживание почти ничего не стоит - без него даль рассыпается на пиксели. Поэтому дальше уходит густота травы вдали,
-## а тени - в самом конце. Чёткость, доля травы, тени.
+## Чем жертвовать, когда телефон не успевает. Замер на Adreno 619: чёткость ниже 75% почти ничего не даёт, дальше уходит
+## густота травы вдали, а тени - в самом конце. Чёткость, доля травы, тени.
 const LADDER: Array = [[1.00, 1.0, true], [0.92, 1.0, true], [0.85, 1.0, true], [0.80, 1.0, true], [0.78, 0.8, true], [0.75, 0.6, true], [0.75, 0.45, true], [0.75, 0.35, false]]
 const START := 3
 
@@ -82,10 +81,17 @@ static func _fit(auto: bool) -> void:
 	var was := shadows_fit
 	grass_fit = q[1]
 	shadows_fit = q[2]
-	G.tree.root.msaa_3d = Viewport.MSAA_2X if int(G.opt.quality) > 0 else Viewport.MSAA_DISABLED
+	smooth(int(G.opt.quality))
 	G.ink(bool(G.opt.get("ink", false)))
 	if was != shadows_fit and G.sky:
 		G.sky.apply_quality()
+
+
+## Сглаживание краёв. По готовой картинке (1) края ровнее, даль при повороте дрожит вдвое меньше, а стоит это одного прохода;
+## двойные точки (2) заставляют видеочип рисовать каждый край дважды.
+static func smooth(kind: int) -> void:
+	G.tree.root.msaa_3d = Viewport.MSAA_2X if kind > 1 else Viewport.MSAA_DISABLED
+	G.tree.root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if kind == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 
 
 ## Держит частоту. Решает по времени видеочипа: если не успевает он - меньше точек, сразу на сколько нужно.

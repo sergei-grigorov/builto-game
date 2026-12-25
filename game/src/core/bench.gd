@@ -49,10 +49,8 @@ func _ready() -> void:
 		[Lang.t("как есть, 75%"), func() -> Callable: return Callable()],
 		[Lang.t("чёткость 100%"), func() -> Callable: return _scale(1.0)],
 		[Lang.t("чёткость 50%"), func() -> Callable: return _scale(0.5)],
-		[Lang.t("без сглаживания"), func() -> Callable:
-			var was := get_viewport().msaa_3d
-			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
-			return func() -> void: get_viewport().msaa_3d = was],
+		[Lang.t("без сглаживания"), func() -> Callable: return _smooth(0)],
+		[Lang.t("сглаживание прежнее"), func() -> Callable: return _smooth(2)],
 		[Lang.t("без интерфейса"), func() -> Callable: return _hide([G.hud.pad])],
 		[Lang.t("без теней"), func() -> Callable:
 			G.sky._shade.setup(false, 512)
@@ -91,6 +89,11 @@ func _ready() -> void:
 func _scale(v: float) -> Callable:
 	get_viewport().scaling_3d_scale = v
 	return func() -> void: get_viewport().scaling_3d_scale = 0.75
+
+
+func _smooth(kind: int) -> Callable:
+	Options.smooth(kind)
+	return func() -> void: Options.smooth(int(G.opt.quality))
 
 
 func _hide(list: Array) -> Callable:
