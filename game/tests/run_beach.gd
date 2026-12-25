@@ -168,7 +168,7 @@ func _work(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	t.ok(most > 1, "товар вынесли к воде")
 	t.ok(down > 0, "и унесли обратно")
 	t.ok(laid >= 6, "лодку собирают по одной детали: %d" % laid)
-	t.ok(skiff.get("st", "") == "wait" or laid < 15, "готовая лодка ушла с козел")
+	t.ok(skiff.get("st", "") == "wait" or laid < Beach.parts(v, skiff).size(), "готовая лодка ушла с козел")
 	print("    товар был ", sum, ", стал ", _goods(v))
 	await Y._look(t, c + Vector3(0, 0.6, 0), Vector3(6, 4, 8), "strand_done")
 
