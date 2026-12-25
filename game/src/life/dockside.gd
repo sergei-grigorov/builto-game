@@ -373,7 +373,6 @@ func _populate(v: Dictionary) -> void:
 		_sound(v, G.vec(spot.gate))
 	if float(_exits[v.id][0]) < DEEP[plan]:
 		return  # промер ещё идёт
-	print("DBG pop ", plan, " ", spot.slot, " d ", G.vec(spot.at).distance_to(G.player.global_position), " hid ", hidden(G.vec(spot.at)), " next ", _next[v.id], " now ", now)
 	if G.vec(spot.at).distance_to(G.player.global_position) > BYE - 15.0:
 		return
 	if hidden(G.vec(spot.at)) and float(_next[v.id]) == -1.0:

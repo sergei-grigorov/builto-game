@@ -47,6 +47,35 @@ static func hill(a: Vector3, b: Vector3) -> bool:
 	return false
 
 
+static var _tries := {}  # место -> когда искали укрытие
+
+
+## Откуда людям войти в ближний круг: со своего места, если игрок его не видит, а то из-за ближнего холма или из-за спины игрока -
+## дальше они дойдут ногами. INF - пока неоткуда.
+static func entry(p: Vector3, far := MAN) -> Vector3:
+	var d := G.flat(p).distance_to(G.flat(G.player.global_position))
+	if d >= far:
+		return Vector3.INF
+	if d > far - 14.0 or unseen(p, far):
+		return p
+	var now := Time.get_ticks_msec()
+	var key := Vector2i(roundi(p.x / 16.0), roundi(p.z / 16.0))
+	if now < int(_tries.get(key, 0)):
+		return Vector3.INF
+	if _tries.size() > 40:
+		_tries.clear()
+	_tries[key] = now + 1500
+	for r: float in [18.0, 32.0, 48.0, 66.0]:
+		for i in 10:
+			var o := p + Vector3(cos(i * TAU / 10.0 + r), 0, sin(i * TAU / 10.0 + r)) * r
+			if G.world.water_level(o.x, o.z) > -900.0:
+				continue
+			o.y = G.world.top(o.x, o.z)
+			if unseen(o, far) and not Ford.crosses(o, p):
+				return o
+	return Vector3.INF
+
+
 ## Человека или отряд пора показать. was - уже на виду: прячутся дальше, чем показываются, иначе на границе мелькают.
 static func near(p: Vector3, was: bool, far := MAN) -> bool:
 	var d := G.flat(p).distance_to(G.flat(G.player.global_position))

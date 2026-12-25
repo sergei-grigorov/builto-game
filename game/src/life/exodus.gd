@@ -123,9 +123,12 @@ func _float(b: Dictionary, dt: float) -> void:
 	G.folk.caravan.draw(f, dt, Lang.t("Ищут новое место") if b.to == "" else Lang.t("Плывут в деревню %s") % G.folk.villages[b.to].name)
 	var p := Caravan.head(f)
 	b.at = G.arr(p)
-	var near := Rim.near(p, _men.has(b.id))
-	if near and not _men.has(b.id):
-		_show(b, G.folk.caravan._dry(f, p, 0) if f.stage == "tie" else p)
+	var on := _men.has(b.id)
+	# Плоты ещё вяжут - люди подходят берегом, а в пути показываются сразу на плотах.
+	var from := Vector3.INF if on else Rim.entry(G.folk.caravan._dry(f, p, 0)) if f.stage == "tie" else p if Rim.near(p, false) else Vector3.INF
+	var near := Rim.near(p, true) if on else from != Vector3.INF
+	if near and not on:
+		_show(b, from)
 		for i in (b.men as Array).size() if f.stage != "tie" else 0:
 			G.folk.caravan.aboard(f, i)
 	elif not near and _men.has(b.id):
@@ -339,9 +342,11 @@ func _step(b: Dictionary, dt: float) -> void:
 	var night := h > 19.5 or h < 5.6
 	var p := G.vec(b.at)
 	# Скрываются чуть дальше, чем показываются: иначе на самой границе ватага топчется, то появляясь, то исчезая.
-	var near := Rim.near(p, _men.has(b.id))
-	if near and not _men.has(b.id) and Seaway.depth(p) < 0.4:
-		_show(b, p)
+	var on := _men.has(b.id)
+	var from := Rim.entry(p) if not on and Seaway.depth(p) < 0.4 else Vector3.INF
+	var near := Rim.near(p, true) if on else from != Vector3.INF
+	if near and not on:
+		_show(b, from)
 	elif not near and _men.has(b.id):
 		_hide(b)
 	if night and b.step in ["walk", "look"]:
@@ -786,7 +791,7 @@ func _camps() -> void:
 			_wipe(s.id)
 		if k == 4:
 			stops.erase(s)
-		elif d < 125.0 and not _seen.has(s.id) and (d > 100.0 or s.live or Rim.unseen(G.vec(s.at))):
+		elif d < 125.0 and not _seen.has(s.id) and (d > 100.0 or s.live or G.sky.time - float(s.t) < 0.02 or Rim.unseen(G.vec(s.at))):
 			_dress(s, k)
 
 

@@ -129,10 +129,13 @@ func _step(c: Dictionary, dt := 0.0) -> void:
 	if not f.is_empty():
 		G.folk.caravan.draw(f, dt, Lang.t("Лесорубы деревни %s") % v.name)
 	var men: Array = (_men.get(c.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q))
-	var near := Rim.near(at, not men.is_empty())
-	if near and (c.stage == "work" or afloat or c.stage == "haul" and Seaway.depth(at) < 0.4) and men.size() < int(c.n) and Rim.near(at, false):
+	var near := Rim.near(at, true)
+	# Недостающие входят не на глазах: с этого места, если его не видно, а то из-за холма или из-за спины.
+	var from := Vector3.INF if not near or men.size() >= int(c.n) else Rim.entry(G.folk.caravan._dry(f, at, 0) if f.get("stage", "") == "tie" else at) if not afloat or f.stage == "tie" else at if Rim.near(at, false) else Vector3.INF
+	near = near and (not men.is_empty() or from != Vector3.INF)
+	if near and (c.stage == "work" or afloat or c.stage == "haul" and Seaway.depth(at) < 0.4) and men.size() < int(c.n) and from != Vector3.INF:
 		# Кто отстал в дороге и пропал из виду, тот уже на месте.
-		men = _show(c, v, at, men)
+		men = _show(c, v, from, men)
 	elif not near and not men.is_empty() and men.all(func(q: Person) -> bool: return q.global_position.distance_to(G.player.global_position) > Rim.MAN + 14.0):
 		for q: Person in men:
 			q.brain.done = true
@@ -169,7 +172,7 @@ func _step(c: Dictionary, dt := 0.0) -> void:
 				if s.id == c.stop:
 					s.live = false
 					s.t = G.sky.time
-	elif not near and G.sky.time - float(c.t) > HOME or G.sky.time - float(c.t) > 0.6 or not men.is_empty() and men.all(func(q: Person) -> bool: return q.brain is Woodsman and (q.brain as Woodsman)._home and q._steps.is_empty()):
+	elif (not near or gone * Sky3D.DAY > 10.0) and G.sky.time - float(c.t) > HOME or G.sky.time - float(c.t) > 0.6 or not men.is_empty() and men.all(func(q: Person) -> bool: return q.brain is Woodsman and (q.brain as Woodsman)._home and q._steps.is_empty()):
 		finish(c, v)
 
 
@@ -254,7 +257,7 @@ func _show(c: Dictionary, v: Dictionary, at: Vector3, men := []) -> Array:
 		var p := at + Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * 2.0
 		if c.stage in ["float", "haul"] and c.has("raft"):
 			if c.raft.stage == "tie":
-				p = G.folk.caravan._dry(c.raft, at, 0) + Vector3(i * 1.2, 0, 0)
+				p = at + Vector3(i * 1.2, 0, 0)
 			else:
 				G.folk.caravan.aboard(c.raft, i)
 		men.append(Brain.spawn(v, no, "builder", p, w))

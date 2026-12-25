@@ -4,6 +4,7 @@ extends RefCounted
 
 var T: Node
 var bad: Array = []
+var only_war := false  # павших в бою не считаем
 var _was := {}
 
 
@@ -32,12 +33,12 @@ func _look() -> void:
 	var now := {}
 	for q in G.folk.people:
 		if is_instance_valid(q) and not q.is_queued_for_deletion() and not q.dead and q.brain and q.brain.ghost:
-			now[q.get_instance_id()] = [q.global_position, q.pname, q.brain is Leaver and (q.brain as Leaver).door and G.flat((q.brain as Leaver).goal).distance_to(G.flat(q.global_position)) < 4.5]
+			now[q.get_instance_id()] = [q.global_position, q.pname, q.brain is Leaver and (q.brain as Leaver).door and G.flat((q.brain as Leaver).goal).distance_to(G.flat(q.global_position)) < 4.5, q.village, q.index]
 	for id: int in now:
 		if not _was.has(id) and not Rim.unseen(now[id][0], Rim.MAN - 16.0):
 			bad.append("%s появился в %.0f м" % [now[id][1], (now[id][0] as Vector3).distance_to(G.player.global_position)])
 	for id: int in _was:
-		if not now.has(id) and not _was[id][2] and not Rim.unseen(_was[id][0]) and not (is_instance_id_valid(id) and (instance_from_id(id) as Person).dead) and not (is_instance_id_valid(id) and not (instance_from_id(id) as Node).is_queued_for_deletion()):
+		if not now.has(id) and not _was[id][2] and not Rim.unseen(_was[id][0]) and not (only_war and not Kin.has(_was[id][3], _was[id][4])) and not (is_instance_id_valid(id) and not (instance_from_id(id) as Node).is_queued_for_deletion()):
 			bad.append("%s пропал в %.0f м" % [_was[id][1], (_was[id][0] as Vector3).distance_to(G.player.global_position)])
 	_was = now
 
@@ -134,6 +135,7 @@ func _raid() -> void:
 	T.ok(F._live.has(b.id), "деревня живая")
 	_face(a.p)
 	bad.clear()
+	only_war = true
 	F.war.strike(a, b)
 	T.ok(not F.war.raid.is_empty(), "набег: %d" % int(F.war.raid.get("n", 0)))
 	_look()
@@ -144,6 +146,7 @@ func _raid() -> void:
 	Engine.time_scale = 1.0
 	T.ok(F.war.raid.is_empty(), "бой кончился")
 	T.ok(bad.is_empty(), "и ушли своими ногами: %s" % str(bad.slice(0, 6)))
+	only_war = false
 
 
 func _logs() -> void:

@@ -123,7 +123,8 @@ func _step(t: Dictionary, dt: float) -> void:
 	var p := place(t)
 	var on := _men.has(t.id) or _camps.has(t.id)
 	# На виду никто не появляется: пока игрок смотрит, путник идёт по часам. Посреди реки его тоже не ставят.
-	var near := Rim.near(p, on) and (on or Seaway.depth(p) < 0.4)
+	var from := Rim.entry(p) if not on and float(t.stay) <= 0.0 and Seaway.depth(p) < 0.4 else p
+	var near := Rim.near(p, true) if on else from != Vector3.INF and Seaway.depth(p) < 0.4 and Rim.near(p, true)
 	var gone := maxf(0.0, G.sky.time - float(t.get("last", G.sky.time)))
 	t.last = G.sky.time
 	if gone > 0.25:
@@ -160,7 +161,7 @@ func _step(t: Dictionary, dt: float) -> void:
 			return
 		_visit(t, a, b)
 	if near and float(t.stay) <= 0.0:
-		_show(t, p, a)
+		_show(t, from, a)
 	elif not near:
 		_hide(t)
 	if t.camp and near and not _camps.has(t.id):

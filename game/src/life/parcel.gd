@@ -837,7 +837,8 @@ func _send_man(p: Dictionary, r: Dictionary) -> void:
 		p.man = G.arr(q.global_position)
 		p.held = false  # новый человек сперва дойдёт до ноши
 	else:
-		if not Rim.unseen(at):
+		at = Rim.entry(at)
+		if at == Vector3.INF:
 			return  # на глазах из воздуха не появляются
 		q = Brain.spawn(v, 340 + int(p.id) % 40, "trader", at, w)
 	r.q = q
