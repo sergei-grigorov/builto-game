@@ -121,7 +121,7 @@ func meet(v: Vehicle, what := "") -> void:
 		what = "trader" if r < 0.34 else "pirate" if r < 0.56 and v._len > 8.0 else "wreck" if r < 0.72 else "beast"
 	match what:
 		"trader", "pirate":
-			var at := _spot(v, Rim.sight() * 1.2)  # парус показывается из-за края моря
+			var at := _spot(v, 125.0)
 			if at == Vector3.INF:
 				return
 			var s := Skipper.new()
@@ -133,7 +133,7 @@ func meet(v: Vehicle, what := "") -> void:
 			if not G.folk.report.sail(s):
 				G.say(Lang.t("Парус на горизонте!") if what == "trader" else Lang.t("Чужой парус, чёрный флаг! Пираты"), "ok" if what == "trader" else "bad")
 		"wreck":
-			var at := _spot(v, 125.0)
+			var at := _spot(v, 60.0)
 			if at == Vector3.INF:
 				return
 			G.say(Lang.t("Впереди в воде обломки: можно подобрать груз"))

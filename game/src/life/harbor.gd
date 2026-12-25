@@ -138,9 +138,6 @@ func tick(dt: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 8.0
-	for n: Node in G.game.vehicles.get_children():
-		if n.has_node("dolls") and not trips.any(func(t: Dictionary) -> bool: return is_same(t.get("ship"), n)):
-			n.get_node("dolls").queue_free()  # рейс кончился, команда разошлась
 	for t: Dictionary in trips:
 		Temper.sail(t)
 	_watch()
@@ -393,12 +390,6 @@ func _sail(t: Dictionary, dt: float) -> void:
 		else:
 			_crew_off(t)
 	t.at = G.arr(s.global_position)
-	var dolls: bool = not near and t.leg != "ashore"
-	if not t.get("tramp", false) and t.get("dolls", false) != dolls:
-		# Издали на палубе фигурки: судно без людей не ходит, а вблизи на их местах живые.
-		t.dolls = dolls
-		G.folk.dockside._dolls(t, s, 1 if s._len < 5.0 else 2 if s._len < 9.0 else 4)
-		(s.get_node("dolls") as Node3D).visible = dolls
 	if near:
 		_pass_by(t, s)
 	if t.get("tramp", false):
@@ -911,7 +902,6 @@ func save() -> Dictionary:
 	var a := trips.filter(func(t: Dictionary) -> bool: return is_instance_valid(t.ship) and str(t.get("plan", "")) == "").map(func(t: Dictionary) -> Dictionary:
 		var q := t.duplicate(true)
 		q.erase("ship")
-		q.erase("dolls")
 		q.at = G.arr((t.ship as Vehicle).global_position)
 		return q)
 	return {"hulls": hulls, "trips": a}
