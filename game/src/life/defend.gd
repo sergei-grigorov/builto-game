@@ -148,14 +148,23 @@ func on_watch(s: Squad, m: Dictionary) -> bool:
 
 func _shift(s: Squad) -> Array:
 	var men := []
+	var home := 0
 	for m: Dictionary in s.mates:
 		var q := s.person(m)
 		if q == null or not able(q) or q.hp < 30.0 or not man(q) or m.get("away", false) or m.get("wait", false):
 			continue
+		if m.has("abed"):
+			home += 1
+			continue  # ночует у себя, сторожат те, кто остался
 		if m.job == "guard":
 			return []
 		men.append(m)
-	if men.size() < 2:
+	# Сторожат пришлые: у здешних свой дом, их отпускают спать к родне.
+	var rest := men.filter(func(m: Dictionary) -> bool: return not Lodger.local(s.person(m).brain, s.person(m)))
+	if not rest.is_empty():
+		home += men.size() - rest.size()
+		men = rest
+	if men.is_empty() or men.size() + home < 2:
 		return []
 	var guards := men.filter(func(m: Dictionary) -> bool: return m.get("trade", "") == "guard")
 	men = guards + men.filter(func(m: Dictionary) -> bool: return not m in guards)
@@ -341,6 +350,8 @@ func drive(q: Person, dt: float) -> Array:
 		if not b.trip.go(q, dt):
 			return [Vector3.INF, 0.0]
 		b.trip = null
+	if b and q.hearth != Vector3.INF:
+		return Lodger.out(b, q)  # спал дома: сперва в дверь
 	a.t -= dt
 	a.cry -= dt
 	a.task = ""
