@@ -502,6 +502,20 @@ static func _plain(s: Yard.Ship, c: Dictionary, y: float, d: float, n: int, wher
 		# Балкон продолжается за дверь: косяк не у самых перил.
 		ua = minf(ua, u - Jamb.WIDE * 0.5 - Jamb.FREE - 0.25)
 		ub = maxf(ub, u + Jamb.WIDE * 0.5 + Jamb.FREE + 0.25)
+	if more > 0 and s.len() >= 16.0:
+		# На большом судне бортовая дверь не упирается в носовой конец балкона: он идёт за неё ещё на пролёт. Борта зеркальны.
+		var reach := maxf(half - ua, ub - half)
+		for q: Dictionary in doors:
+			var far := absf(float(q.u) - half)
+			if float(q.u) > stern.x and float(q.u) < stern.y or reach > far + Jamb.WIDE * 0.5 + Jamb.FREE + 0.5:
+				continue
+			for k in m.size():
+				var ahead := m[k] - half
+				if ahead > far + 1.3 and at(c, m[k]).x < -s.len() * 0.2:
+					reach = maxf(reach, ahead)
+					break
+		ua = minf(ua, half - reach)
+		ub = maxf(ub, half + reach)
 	ua = maxf(ua, m[0])
 	ub = minf(ub, m[-1])
 	for p in s.other:

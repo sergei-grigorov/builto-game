@@ -371,6 +371,10 @@ func _sleep_region(k: Vector3i) -> void:
 	for m: String in r.mm:
 		r.mm[m].queue_free()
 	r.mm.clear()
+	r.erase("cast_key")
+	if r.get("cast"):
+		(r.cast as Node).queue_free()
+		r.erase("cast")
 	r.hewn = show_hewn(self, r.get("hewn", {}), {})
 	r.forms = Shaped.show(self, r.get("forms", {}), {})
 	for id: int in r.ids:
@@ -775,7 +779,9 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 	elif sm != "":
 		out.append([sm, _pack(skin[1], painted, Paint.tint(p, sm) if painted else Color.WHITE)])
 	# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше. На каком расстоянии ей пропасть, решает шейдер.
-	out.append(["~" + far_mesh(p.item, p.mesh), _pack([visual_xf(p)], false, Color.WHITE)])
+	# Обстановка городского дома всегда под крышей: её тень всё равно накрыта тенью дома.
+	if not (p.data.has("lot") and p.mesh in ROOMY):
+		out.append(["~" + far_mesh(p.item, p.mesh), _pack([visual_xf(p)], false, Color.WHITE)])
 	return out
 
 
@@ -796,25 +802,30 @@ func _finish(j: Dictionary) -> void:
 	var groups: Dictionary = j.groups
 	r.hewn = Build.show_hewn(self, r.get("hewn", {}), j.hewn)
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
+	var cast := {}
+	for m: String in groups.keys():
+		if m.begins_with("~"):
+			cast[m.trim_prefix("~")] = groups[m]
+			groups.erase(m)
+	_mould_shade(j.k, cast)
 	for m: String in r.mm.keys():
 		if not groups.has(m):
 			r.mm[m].queue_free()
 			r.mm.erase(m)
 	for m: String in groups:
-		var shade := m.begins_with("~")
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
 			n = MultiMeshInstance3D.new()
-			n.material_override = G.built_mat(m) if not shade else G.mat("caster")
+			n.material_override = G.built_mat(m)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = j.painted and not shade
-			mm.mesh = G.mesh(m.trim_prefix("~"))
+			mm.use_colors = j.painted
+			mm.mesh = G.mesh(m)
 			n.multimesh = mm
 			add_child(n)
 			r.mm[m] = n
-			Shade.cast(n, shade, shade)
-		var tinted: bool = j.painted and not shade
+			Shade.cast(n, false)
+		var tinted: bool = j.painted
 		if n.multimesh.use_colors != tinted:
 			n.multimesh.instance_count = 0
 			n.multimesh.use_colors = tinted
@@ -833,6 +844,90 @@ func _finish(j: Dictionary) -> void:
 		_reveal(j.k)
 
 
+## Тени участка - одна сетка на все детали: силуэту ни цвет, ни узор не нужны, а вызовов на снимок уходило по одному на каждый вид
+## детали. Лепит её рабочий поток, до этого стоит прежняя. Смена подробности тень не меняет, тогда и лепить нечего.
+func _mould_shade(k: Vector3i, cast: Dictionary) -> void:
+	var r: Dictionary = _regions[k]
+	var key := cast.hash()
+	if r.get("cast_key", 0) == key:
+		return
+	r.cast_key = key
+	var list := []
+	for m: String in cast:
+		if m != "f_rug":  # лежит плашмя, тени от него нет
+			list.append([_husk(m), cast[m]])
+	G.job(func() -> void:
+		var mesh := _fuse(list)
+		(func() -> void:
+			if not is_instance_valid(self) or not is_same(_regions.get(k), r) or r.get("cast_key", 0) != key:
+				return
+			var n: MeshInstance3D = r.get("cast")
+			if n == null:
+				n = MeshInstance3D.new()
+				n.material_override = G.mat("fused")
+				Shade.cast(n, true, true)
+				add_child(n)
+				r.cast = n
+			n.mesh = mesh
+			_shade_near(k, r)).call_deferred())
+
+
+const ROOMY: Array[String] = ["f_bed", "f_chair", "f_shelf", "f_chest", "f_table", "f_rug"]
+const BLUR := 0.08  # м: точка карты теней, упрощение силуэта мельче неё не видно. Так же выбирал ступени и сам движок
+
+static var _husks := {}  # модель -> её ступени от подробной к грубой: [на сколько отступает от настоящей, точки граней подряд]
+
+
+static func _husk(m: String) -> Array:
+	if _husks.has(m):
+		return _husks[m]
+	var mesh := G.mesh(m)
+	var out := [[0.0, mesh.get_faces()]]
+	if mesh.get_surface_count() == 1:
+		var d := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+		var l: Array = d.get("lods", [])
+		for i in l.size():
+			out.append([float(l[i].edge_length), Shaped.lean(mesh, i + 1).get_faces()])
+	_husks[m] = out
+	return out
+
+
+static func _fuse(list: Array) -> ArrayMesh:
+	var v := PackedVector3Array()
+	for q: Array in list:
+		var f: PackedFloat32Array = q[1]
+		for i in range(0, f.size(), 12):
+			var t := Transform3D(Vector3(f[i], f[i + 4], f[i + 8]), Vector3(f[i + 1], f[i + 5], f[i + 9]), Vector3(f[i + 2], f[i + 6], f[i + 10]), Vector3(f[i + 3], f[i + 7], f[i + 11]))
+			var big := maxf(t.basis.x.length(), maxf(t.basis.y.length(), t.basis.z.length()))
+			var step: Array = q[0][0]
+			for o: Array in q[0]:
+				if float(o[0]) * big <= BLUR:
+					step = o
+			v.append_array(t * (step[1] as PackedVector3Array))
+	if v.is_empty():
+		return null
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.index()
+	return st.commit()
+
+
+## Дальше Shade.REACH тень растаяла: такой участок в снимок не идёт.
+func _shade_near(k: Vector3i, r: Dictionary) -> void:
+	var n: MeshInstance3D = r.get("cast")
+	if n == null:
+		return
+	var lo := Vector2(k.x, k.z) * REGION
+	var p := G.flat(G.player.global_position)
+	# Деталь записана на участок по середине и может торчать наружу.
+	var on: bool = r.get("seen", false) and p.distance_to(p.clamp(lo, lo + Vector2.ONE * REGION)) < Shade.REACH + 9.0
+	if n.visible != on:
+		n.visible = on
+
+
 ## Показать или скрыть всё, что нарисовано на участке.
 func _veil(k: Vector3i, on: bool) -> void:
 	var r: Dictionary = _regions[k]
@@ -841,6 +936,7 @@ func _veil(k: Vector3i, on: bool) -> void:
 		r.erase("since")
 	for m: String in r.mm:
 		(r.mm[m] as Node3D).visible = on
+	_shade_near(k, r)
 	for q: Array in (r.get("hewn", {}) as Dictionary).values():
 		(q[0] as Node3D).visible = on
 	for q: Dictionary in (r.get("forms", {}) as Dictionary).values():
@@ -1414,6 +1510,7 @@ func _patrol() -> void:
 			continue
 		if r.get("ready", false) and not r.get("seen", false):
 			_reveal(k)
+		_shade_near(k, r)
 		if _refine(k, r) and not r.dirty:
 			_soil(r)
 			r.calm = true  # изменилась только подробность: можно и подождать кадр-другой

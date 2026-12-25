@@ -1320,7 +1320,8 @@ func _draw(t: Town, me: Vector3) -> void:
 				if one:
 					one.queue_free()
 				t.fine[i] = _still(t, model(l[4])[0], f * SNUG)
-			put.call("~" + l[4] + "#1", f)
+			if G.flat(me).distance_to(Vector2(l[0], l[2])) < Shade.REACH + 15.0:  # дальше тени уже нет
+				put.call("~" + l[4] + "#1", f)
 		else:
 			# По четвертям вокруг игрока: дома за спиной лежат отдельной кучей и не рисуются.
 			var side := (1 if float(l[0]) > me.x else 0) + (2 if float(l[2]) > me.z else 0)
