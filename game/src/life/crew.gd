@@ -312,11 +312,12 @@ func _fetching(q: Person, kind := "", put := Callable()) -> Array:
 		for b in _logs.duplicate():
 			if not _taken.has(b):
 				_taken[b] = true
+				var box := {"b": b}  # вещь могли унести: замыкание держит её через словарь
 				steps = [{"go": b.global_position, "r": 1.7, "do": "lift", "t": 1.0, "face": b.global_position, "carry": "", "fn": func() -> void:
-					_logs.erase(b)
-					_taken.erase(b)
-					if is_instance_valid(b):
-						b.queue_free()}]
+					_logs.erase(box.b)
+					_taken.erase(box.b)
+					if is_instance_valid(box.b):
+						(box.b as Node).queue_free()}]
 				break
 		if steps.is_empty():
 			var it := _tree(q) if _aim.is_empty() else _aim
@@ -601,11 +602,12 @@ func _rubble(at: Vector3, r: float) -> Array[LooseItem]:
 func _haul(b: LooseItem, at: Vector3, r: float) -> Array:
 	var id := b.get_instance_id()
 	_taken[id] = true
+	var box := {"b": b}
 	return [{"go": b.global_position, "r": 3.2, "wait": 12.0, "do": "lift", "t": 0.7, "face": b.global_position, "carry": "", "undo": func() -> void: _taken.erase(id), "fn": func() -> void:
 			_taken.erase(id)
-			var c: Vector3 = b.global_position if is_instance_valid(b) else at
+			var c: Vector3 = box.b.global_position if is_instance_valid(box.b) else at
 			for o in _rubble(at, r):
-				if o == b or o.global_position.distance_to(c) < 1.8 and not _taken.has(o.get_instance_id()):
+				if o.get_instance_id() == id or o.global_position.distance_to(c) < 1.8 and not _taken.has(o.get_instance_id()):
 					o.queue_free()
 					pile = minf(ROOM, pile + 0.8)},
 		{"go": store(), "r": 2.0, "do": "drop", "t": 0.5, "carry": raw(), "fn": func() -> void: pile = minf(ROOM, pile + 0.8)}]

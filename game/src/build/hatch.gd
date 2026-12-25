@@ -9,6 +9,7 @@ class_name Hatch
 const CREW := 0.80  # сторона людского люка
 const STAIRS := 1.50  # длина проёма под трап с перилами
 const LEAST := 1.20  # меньше грузовой не бывает
+const GUN := Vector2(2.10, 1.30)  # пушка проходит лёжа, вдоль судна или поперёк
 const GUNWAY := 1.60  # а уступая место людским, короче этого он не станет: иначе пушка пройдёт только боком
 const SHARE := 0.65  # какую долю ширины палубы он занимает
 const ROOM := 0.18  # проход между людским люком и тем, что рядом
@@ -94,14 +95,14 @@ static func gaps(d: Draft, di: int) -> Array:
 			var long := minf(side, b - a - 0.3)
 			if b - a - long < ROW * 2.0 and b - a - ROW * 2.0 >= GUNWAY:
 				long = b - a - ROW * 2.0
-			if long >= LEAST:
+			if long >= LEAST and (int(o.get("guns", 0)) == 0 and (o.ports as Array).all(func(n: int) -> bool: return n == 0) or minf(side, long) >= GUN.y and maxf(side, long) >= GUN.x):
 				g.cargo = floorf(side * 20.0 + 0.001) / 20.0
 				g.long = minf(g.cargo, floorf(long * 20.0 + 0.001) / 20.0)
 				var row := 0 if b - a - float(g.long) < ROW * 2.0 - 0.01 else 2 if half > CREW + 0.75 else 1
 				g.front = row
 				g.back = row
 			else:
-				g.no = Lang.t("здесь грузовому тесно: нужно хотя бы %s м") % G.fmt(LEAST)
+				g.no = Lang.t("здесь грузовому тесно: нужно хотя бы %s м") % G.fmt(LEAST if long < LEAST else GUN.y if minf(side, long) < GUN.y else GUN.x)
 		(g.crew as Array).append(1)
 		if half > CREW + 0.75:
 			g.crew.append(2)

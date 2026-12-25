@@ -68,6 +68,32 @@ static func seat(i: int) -> Array:
 	return [[Vector3(-0.08, DECK, 1.62), "helm", 0.0], [Vector3(0.98, DECK, 0.85), "pole", 0.0], [Vector3(-1.02, DECK, -0.45), "sit", PI * 0.5], [Vector3(-1.02, DECK, 0.75), "sit", PI * 0.5], [Vector3(1.02, DECK, 1.30), "sit", -PI * 0.5], [Vector3(1.02, DECK, -1.25), "sit", -PI * 0.5]][i % 6]
 
 
+var _crew: MeshInstance3D = null
+static var _figures := {}  # сколько людей -> сетка
+
+
+## Простые фигурки на местах, пока живых не разглядеть: пустые плоты сами не плавают.
+func dolls(n: int) -> void:
+	if n <= 0:
+		if _crew:
+			_crew.visible = false
+		return
+	n = mini(n, 6)
+	if not _figures.has(n):
+		var s := Shaped.Soup.new()
+		for i in n:
+			var q := seat(i)
+			Skiff.figure(s, (q[0] as Vector3) + Vector3(0, 0.02, 0), float(q[2]), q[1] != "sit", i)
+		_figures[n] = Shaped.to_mesh(s)
+	if _crew == null:
+		_crew = MeshInstance3D.new()
+		_crew.material_override = G.mat("solid")
+		Shade.cast(_crew, false)
+		add_child(_crew)
+	_crew.mesh = _figures[n]
+	_crew.visible = true
+
+
 ## Человек на своём месте плота: стоит у весла или шеста, а то сидит.
 static func stand(q: Person, t: Transform3D, i: int) -> void:
 	var s := seat(i)

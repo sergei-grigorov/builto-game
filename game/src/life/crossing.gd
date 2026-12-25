@@ -8,7 +8,6 @@ extends RefCounted
 const MEN := 3  # человек на плот
 const MOST := 3  # больше плотов на одну переправу не вяжут
 const RUNS := 6  # столько раз за день ещё сплавают
-const SHOW := 110.0
 const LATE := 17.2  # после этого часа новую ношу не берут, пора домой
 
 var host: Object:  # Crew или Squad; держим слабо: он и сам держит нас
@@ -642,12 +641,11 @@ func drop() -> void:
 
 func _draw(dt: float) -> void:
 	_clock -= dt
-	var me := G.player.global_position
 	for r: Dictionary in rafts:
 		var id := int(r.id)
 		var p := place(r)
 		var n: LogRaft = _nodes.get(id) if is_instance_valid(_nodes.get(id)) else null
-		var near := G.flat(p - me).length() < (SHOW + 12.0 if n else SHOW)
+		var near := Rim.near(p, n != null or int(r.tie) < 2, Rim.RAFT)
 		if not near:
 			if n:
 				n.queue_free()

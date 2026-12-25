@@ -241,9 +241,15 @@ func draw(f: Dictionary, dt: float, title := "") -> void:
 	r.seen = 0.0
 	var nodes: Array = r.nodes
 	var c := head(f)
-	if G.flat(c).distance_to(G.flat(G.player.global_position)) > (SHOW + 12.0 if not nodes.is_empty() else SHOW):
+	# Плот, который вяжут при игроке, растёт из брёвен у него на глазах: его прятать незачем.
+	if not Rim.near(c, not nodes.is_empty() or f.stage == "tie", Rim.RAFT):
 		_hide(r)
 		return
+	r.look = float(r.get("look", 0.0)) - dt
+	if float(r.look) < 0.0:
+		# Вдали на плотах фигурки, вблизи на их местах живые люди.
+		r.look = 0.4
+		r.dolls = f.stage == "go" and not G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and nodes.any(func(o: Variant) -> bool: return is_instance_valid(o) and q.global_position.distance_squared_to((o as Node3D).global_position) < 9.0))
 	var n: int = (f.rafts as Array).size()
 	while nodes.size() < n:
 		var o := LogRaft.new(int(f.id) + nodes.size() * 77)
@@ -264,6 +270,7 @@ func draw(f: Dictionary, dt: float, title := "") -> void:
 		o.laid = int(q.n)
 		o.ties = int(q.tie)
 		o.kind = q.kind if int(q.tie) >= 2 else ""
+		o.dolls(range(int(f.n)).filter(func(i: int) -> bool: return _seat(f, i)[0] == k).size() if r.get("dolls", false) else 0)
 		o.load = q.load
 		o.going = r.move
 		o.fresh()
