@@ -67,6 +67,7 @@ func _ready() -> void:
 		[Lang.t("без воды"), func() -> Callable: return _hide(_water())],
 		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
 		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"])],
+		[Lang.t("кромка дёрна как дорога"), func() -> Callable: return _swap({"edge": "bare", "edge:fine": "bare:fine"})],
 		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "built", "leaf", "solid", "solid:skin", "person"])],
 		[Lang.t("совсем пусто"), func() -> Callable: return _hide(_all())],
 		[Lang.t("пусто, чёткость 50%"), func() -> Callable:
@@ -115,6 +116,17 @@ func _flat(names: Array) -> Callable:
 	for n: String in names:
 		was[n] = G.mat(n).shader
 		G.mat(n).shader = s
+	return func() -> void:
+		for n: String in was:
+			G.mat(n).shader = was[n]
+
+
+## Одни материалы рисуют тем, чем другие: видно, сколько стоит разница.
+func _swap(pairs: Dictionary) -> Callable:
+	var was := {}
+	for n: String in pairs:
+		was[n] = G.mat(n).shader
+		G.mat(n).shader = G.mat(pairs[n]).shader
 	return func() -> void:
 		for n: String in was:
 			G.mat(n).shader = was[n]
