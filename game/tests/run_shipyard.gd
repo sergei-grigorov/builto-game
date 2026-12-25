@@ -775,6 +775,7 @@ func _holes(t: Node) -> void:
 		return l
 	var left: Array = at.call(-1)
 	t.ok(left.size() > rooms.size() and left == at.call(1), "окна на борту зеркальны: %s" % str(left))
+	t.ok(Draft.even([2, 3, 5, 6], 3) == [2, 3] and Draft.even([1, 3, 4], 2) == [3, 4] and Draft.even([1, 3, 5], 9) == [1, 3, 5] and Draft.even([4, 6], 1) == [4], "окна идут ровным шагом, без пропусков посреди ряда")
 	await _make(t, y, "aft", "ещё раз то же")
 	t.ok(at.call(-1) == left, "второй расчёт окон не трогает: %d" % left.size())
 	t.ok(_gap(y.ship()) < gap + 0.4, "вокруг окон зашито: %.2f" % _gap(y.ship()))
