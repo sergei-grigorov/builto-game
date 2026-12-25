@@ -368,7 +368,8 @@ func _still(dt: float) -> bool:
 ## Ноги на пути: лёгкое бревно встаёт, тяжёлое с разгона бьёт и толкает. Сквозь человека не катится, но и не запирает его: отойти можно всегда.
 func _shins(dt: float) -> void:
 	_legs_t -= dt
-	if linear_velocity.length_squared() < 0.02:
+	# Прижатое к ногам ползёт еле-еле, и если его тогда не держать, просочится насквозь.
+	if linear_velocity.length_squared() < (0.02 if _legs.is_empty() else 0.0004):
 		return
 	if _legs_t < 0.0:
 		_legs_t = 0.15
@@ -400,6 +401,9 @@ func _shins(dt: float) -> void:
 		var into := speed - maxf(0.0, his) + clampf((room - gap) * 5.0, 0.0, 0.5)
 		if into <= 0.0:
 			continue
+		if gap < room - 0.03 and speed < 0.4:
+			# Прижатое склоном ползёт, хотя скорость и гасят: трение о землю сильнее толчка. Выдвигаем понемногу само бревно.
+			global_position -= n * minf(room - gap - 0.03, 0.012)
 		# Толчок туда, где коснулось: длинное бревно поворачивается вокруг ног. Скорости меняем сами: apply_impulse до конца шага
 		# в angular_velocity не виден, и правка вращения стирала поворот - бревно, задевшее краем, проходило сквозь ноги.
 		var k := 12.0 / (_size.x * _size.x)

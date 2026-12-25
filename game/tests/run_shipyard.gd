@@ -44,6 +44,11 @@ func run(t: Node, seed_v: int) -> void:
 		await _timber(t)
 	if only.contains("z"):
 		await _trek(t)
+	if only.contains("y"):
+		await _yardless(t)
+	if only.contains("u"):
+		await _afloat(t, 13.0, "ketch")
+		await _afloat(t, 17.0, "brig")
 	if only.contains("s"):
 		await _saved(t)
 	if only.contains("d"):
@@ -129,7 +134,13 @@ func _build(t: Node, l: float) -> void:
 	t.ok(G.game.vehicles.get_child_count() > ships, "спущено")
 	if G.game.vehicles.get_child_count() <= ships:
 		return
-	var v: Vehicle = G.game.vehicles.get_child(-1)
+	# Вместе с большим судном на воду ставят и шлюпку: смотрим то, что строили.
+	var v: Vehicle = G.game.vehicles.get_child(ships)
+	for i in range(ships, G.game.vehicles.get_child_count()):
+		var o := G.game.vehicles.get_child(i) as Vehicle
+		print("   спущено на воду: длина %.1f, деталей %d, мачт %d" % [o._len, o.parts.size(), o.parts.filter(func(p: Build.Piece) -> bool: return p.item == "mast").size()])
+		if o.parts.size() > v.parts.size():
+			v = o
 	for i in 60:
 		P.global_position = v.global_position + Vector3(0, 9, 0)
 		await t.sec(1.0)
@@ -139,6 +150,7 @@ func _build(t: Node, l: float) -> void:
 	Engine.time_scale = 1.0
 	t.ok(v.parts.size() >= n, "на воде всё, что строили: %d из %d" % [v.parts.size(), n])
 	print("   на плаву: y ", snappedf(v.global_position.y, 0.01), " прямо ", snappedf(v.global_basis.y.y, 0.001), " вода ", snappedf(v.water, 0.01), " из ", snappedf(v._room, 0.1), " мель ", v.stuck)
+	t.ok(not v.stuck, "после спуска не сидит на мели")
 	t.ok(v._afloat and v.global_basis.y.y > 0.94 and v.water < v._room * 0.03, "держится на воде ровно и сухо")
 	await Y._look(t, v.global_position + Vector3(0, l * 0.2, 0), v.global_basis * Vector3(l * 0.9, l * 0.3, -l * 0.5), "b_sea%d" % int(l))
 	t.ok(y.o.get("rid", 1) == 0 and y.line.is_empty(), "заказ закрыт")
@@ -177,6 +189,75 @@ func _tail(t: Node) -> void:
 	await _until(t, y, 5000.0)
 	Engine.time_scale = 1.0
 	t.ok(y.line.is_empty(), "после вырубки достроено, осталось: %s, не достать: %s" % [y.line, y.lack])
+	await _done_with(t, y)
+
+
+## Готовое судно скатывают с берега: на воде у него есть запас под килем, а стоит оно недалеко от берега.
+func _afloat(t: Node, l: float, model: String) -> void:
+	var P := G.player
+	P.set_physics_process(true)
+	if _land == Vector3.INF:
+		_land = load("res://tests/run_slipway.gd").new()._shore(t)
+	await t.put(Vector3(_land.x, G.world.top(_land.x, _land.z) + 0.5, _land.z))
+	await t.sec(4.0)
+	var y := await _hull(t, l, ["ribs", "beams", "skin", "ballast", "hold", "deck", "hatch", "aft", "fore", "masts"], model)
+	y.s.mates.clear()
+	var v: Vehicle = Y.lift(y.keel())
+	v.freeze = true
+	v.global_position = Vector3(_land.x, G.world.top(_land.x, _land.z) + 2.5, _land.z)
+	var from := v.global_position
+	await t.sec(1.0)
+	v.go_water(true)
+	t.ok(v.hauling, "%s пошёл на воду" % model)
+	Engine.time_scale = 3.0
+	for i in 120:
+		P.set_physics_process(false)
+		P.global_position = v.global_position + Vector3(0, 9, 0)
+		await t.sec(1.0)
+		if not v.hauling:
+			break
+	await t.sec(20.0)
+	Engine.time_scale = 1.0
+	print("   ", model, ": ушёл на %.0f м, мель %s, прямо %.3f, вода %.2f" % [G.flat(v.global_position - from).length(), v.stuck, v.global_basis.y.y, v.water])
+	t.ok(v._afloat and not v.stuck and v.global_basis.y.y > 0.94, "%s на глубине, а не на мели" % model)
+	P.set_physics_process(true)
+	v.lost = true
+	v.queue_free()
+	y.o = {}
+	await t.sec(0.5)
+
+
+## Приказаны паруса, а реи под ними нет, хотя этап с реями закрыт: её ставят, а не стоят с готовой парусиной.
+func _yardless(t: Node) -> void:
+	var y := await _hull(t, 13.0, ["ribs", "beams", "skin", "ballast", "hold", "deck", "hatch", "fore", "aft", "masts", "sprit", "yards", "stays"], "ketch")
+	y.now = false
+	var rig := G.build.rig
+	var yards := rig.spars.filter(func(p: Build.Piece) -> bool: return p.fix == "yard" and p.data.has("tier"))
+	t.ok(yards.size() > 1, "реи стоят: %d" % yards.size())
+	if yards.size() < 2:
+		return
+	# Палубу подняли после реи: рея та же, вторую рядом не вешают.
+	var p: Build.Piece = yards[0]
+	var was := p.xf
+	p.xf.origin.y -= 1.6
+	y._rig_ops()
+	t.ok(not (y.todo.yards as Array).any(func(e: Dictionary) -> bool: return e.op == "rig" and e.item == "yard"), "сдвинутую рею узнают, вторую не просят")
+	p.xf = was
+	G.build.remove((yards[1] as Build.Piece).id)
+	rig.refresh()
+	rig.dirty = true
+	y._rig_ops()
+	t.ok(y.left("yards") == 1, "одной реи нет: %d" % y.left("yards"))
+	_hire(y.s, 6, y.at + Vector3(0, 0, 9))
+	y.s.store = {"log": 20, "plank": 20, "rope": 40, "sailcloth": 160, "bread": 200, "stick": 20}
+	y.want("sails")
+	y.line = ["sails"]
+	Engine.time_scale = 6.0
+	await _until(t, y, 2500.0)
+	Engine.time_scale = 1.0
+	t.ok(y.line.is_empty() and y.left("sails") == 0 and y.left("yards") == 0, "рею поставили и паруса подняли, осталось: %s" % [y.line])
+	if not y.line.is_empty():
+		_idle(y)
 	await _done_with(t, y)
 
 
@@ -279,7 +360,7 @@ func _trek(t: Node) -> void:
 func _idle(y: Shipyard) -> void:
 	for st: String in y.line.slice(0, 4):
 		var list: Array = y.todo.get(st, [])
-		print("      стоят: ", st, " мешает '", y._why(st), "' дел ", list.size(), " ", list.slice(0, 3).map(func(e: Dictionary) -> String: return "%s %s ф%d ждёт %s нет '%s'" % [e.op, e.item, int(e.ph), e.get("wait", false), y._short(y._price(e))]))
+		print("      стоят: ", st, " мешает '", y._why(st), "' дел ", list.size(), " ", list.slice(0, 3).map(func(e: Dictionary) -> String: return "%s %s ф%d ждёт %s нет '%s'" % [e.op, e.get("name", e.item), int(e.ph), e.get("wait", false), y._short(y._price(e))]))
 	print("      люди: ", y.s.mates.map(func(m: Dictionary) -> String: return "%s/%s" % [m.job, m.get("get", "")]), " в руках ", y._flight.size(), " поиск ", y.s._seek.keys().map(func(k: String) -> String: return "%s:%s шире %s" % [k, "есть" if not (y.s._seek[k].best as Dictionary).is_empty() else "пусто", y.s._seek[k].get("wide", 0)]))
 
 
@@ -682,6 +763,20 @@ func _holes(t: Node) -> void:
 		y.o.aft = a
 		await _make(t, y, "aft", "окна %s" % str(want))
 		t.ok(panes.call(true) == back and panes.call(false) == side, "окон в корме %d из %d, в бортах %d из %d" % [panes.call(true), back, panes.call(false), side])
+	# Больше окон, чем просили сперва: от кормы к носу, борта зеркальны, и сами собой они потом не пропадают.
+	var many := Draft.storeys(y.o, "aft").duplicate(true)
+	for q: Dictionary in rooms:
+		many[q.k].side = 9
+	y.o.aft = many
+	await _make(t, y, "aft", "окон сколько влезет")
+	var at := func(e: int) -> Array:
+		var l := y.ship().skins.filter(func(p: Build.Piece) -> bool: return p.data.has("pane") and int(p.data.side) == e).map(func(p: Build.Piece) -> Vector2: return Vector2((p.data.at[0] + p.data.at[1]) * 0.5, float(p.data.row)))
+		l.sort()
+		return l
+	var left: Array = at.call(-1)
+	t.ok(left.size() > rooms.size() and left == at.call(1), "окна на борту зеркальны: %s" % str(left))
+	await _make(t, y, "aft", "ещё раз то же")
+	t.ok(at.call(-1) == left, "второй расчёт окон не трогает: %d" % left.size())
 	t.ok(_gap(y.ship()) < gap + 0.4, "вокруг окон зашито: %.2f" % _gap(y.ship()))
 	await _shot(t, y, "b_g2")
 	await _done_with(t, y)

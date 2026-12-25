@@ -1624,7 +1624,9 @@ func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:
 	var r: float = {"shovel": 0.52, "pick": 0.46}.get(k, 0.36) * (1.0 + (pw - 1.0) * 0.10)
 	var c := at - n * r * 0.42
 	# Ровный пол удобнее рваного: вниз копаем чуть плоско.
+	G.folk.graves.mine = true
 	var d := G.terrain.dig(c, r, hard, 1.0 if n.y < 0.6 else 1.15)
+	G.folk.graves.mine = false
 	_tire({"shovel": 1.1, "pick": 1.8}.get(k, 1.5))
 	p.bag.wear_hand()
 	var main := 0
@@ -2430,8 +2432,9 @@ func _warn(q: Build.Piece) -> bool:
 ## Неподходящий киль или шпангоут разбивают прямо на месте: доски и палки ложатся рядом.
 ## Чужая постройка: при свидетелях это проступок, и о нём расскажут соседям.
 func _wrong(q: Build.Piece, what := "break", k := 5) -> void:
+	G.folk.hole.touch(q, hit.get("position", q.xf.origin))
 	if q.v and q.v.folk != "":
-		G.folk.culprit.broke(q.v)
+		G.folk.culprit.broke(q.v, Hole.hull(q))
 	Ruin.hit(q)
 	if q.folk > 0 and not q.data.has("trek") and not q.data.has("jail"):
 		G.folk.gossip.spoil(q.xf.origin, what, k)
@@ -2486,6 +2489,7 @@ func _dismantle(q: Build.Piece) -> void:
 	if q.fix == "lamp":
 		Lamps.take(q)
 		return
+	G.folk.hole.touch(q, hit.get("position", q.xf.origin))
 	Ruin.hit(q)
 	var b := G.player.bag
 	q = G.build.strip(q, hit.get("position", q.xf.origin))
@@ -2654,7 +2658,7 @@ func _o_fixture(q: Build.Piece) -> void:
 					p.shake(0.8)
 					var mouth := q.xf * Mate.MOUTH
 					Fx.dust(mouth, 2.2, Color("d8d4cc"))
-					Shot.fire(mouth, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)
+					Shot.fire(mouth, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null).mine = true
 					if q.v:
 						RaftGun.recoil(q.v, q.xf.origin, f)
 					if g:
