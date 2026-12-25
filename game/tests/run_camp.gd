@@ -34,6 +34,47 @@ func _loose(id: String) -> LooseItem:
 	return null
 
 
+## Куда смотреть, чтобы увидеть именно эту деталь: у козел между ног пусто.
+func _part(p: Build.Piece, eye: Vector3) -> Vector3:
+	for i in 200:
+		var q := p.xf * (Vector3(sin(i * 1.7), sin(i * 2.9), sin(i * 4.3)) * 0.5 * p.size)
+		var h := G.player.acts.see(eye, (q - eye).normalized())
+		if not h.is_empty() and h.has("collider") and G.build.piece_at(h.collider, h.shape) == p:
+			return h.position
+	return p.xf.origin
+
+
+## Залезть можно с чем угодно в руке, лишь бы не с бревном на плече; вход - на большой кнопке, рубка и «Снять» за ним.
+func _enter(t: Node, Y: RefCounted, o: Vector3) -> void:
+	var P := G.player
+	var keep := P.bag.slots.duplicate(true)
+	var bad := PackedStringArray()
+	var last := ""
+	for id: String in ["", "axe_stone", "axe_iron", "knife_stone", "hammer_stone", "shovel_stone", "pick_stone", "saw_iron", "hoe_stone", "spear_stone", "sickle_stone", "bow", "torch", "bucket", "rope", "map", "mushroom", "log", "beam"]:
+		if id != "" and not Items.has(id):
+			print("      нет вещи ", id)
+			continue
+		var near: Array = Y._find("trestle")
+		near.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return a.xf.origin.z > b.xf.origin.z)
+		for from: Array in [[Vector3(2.0, 0.2, 0.2), Y._find("bough")[0].xf.origin], [Vector3(0.0, 0.2, 3.2), _part(near[0], o + Vector3(0.0, 1.62, 3.2))]]:
+			P.bag.slots[0] = {} if id == "" else {"id": id, "n": 1}
+			P.bag.sel = 0
+			P.bag.touch()
+			await t.put(o + from[0])
+			await t.aim(from[1])
+			var n: int = t.has_act("Забраться внутрь")
+			last = "%s: %s" % [id, t.names()]
+			if n != 0 and not id in ["log", "beam"] or n >= 0 and id in ["log", "beam"]:
+				bad.append(last)
+			elif id == "axe_stone":
+				print("      ", last)
+	for s in bad:
+		print("      ", s)
+	t.ok(bad.is_empty(), "в шалаш лезут с любой вещью в руке, с бревном на плече - нет")
+	P.bag.slots.assign(keep)
+	P.bag.touch()
+
+
 func _shelter(t: Node, Y: RefCounted, o: Vector3) -> void:
 	var P := G.player
 	t.hold("")
@@ -125,6 +166,7 @@ func _shelter(t: Node, Y: RefCounted, o: Vector3) -> void:
 	var b: int = Y._find("bough").size() + Y._find("bough_fir").size()
 	t.ok(b >= 10, "веток на шалаше %d" % b)
 	await Y._look(t, o + Vector3(0, 0.7, 0), Vector3(3.4, 1.4, 3.8), "c_hut")
+	await _enter(t, Y, o)
 	await t.put(o + Vector3(0, 0.1, 0.2))
 	await t.sec(0.5)
 	t.ok(G.sky.sheltered(), "под навесом сухо: %s" % (P.global_position - o))

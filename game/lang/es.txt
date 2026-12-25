@@ -2942,3 +2942,14 @@ Se te cierran los ojos. Duerme, aunque sea en el suelo
 Te cansas a lo largo del día, y más rápido si corres, trabajas duro o te hieren. El extremo gris de la barra de energía es el cansancio: la energía no llegará ahí hasta que duermas.
 Una noche en una cama, un jergón o una hamaca quita todo el cansancio; en el suelo, solo una parte. El frío, la lluvia y el hambre estorban. Si duermes bien, durante unas horas la energía vuelve antes y las heridas sanan.
 Apunta a la cabeza: el golpe es más fuerte. Un animal herido cojea y se debilita, y si huye, sigue las gotas en el suelo.
+
+
+Libera un hueco en la mochila: una roca se lleva en las manos
+
+
+Hay una escala en el costado: nada hasta ella
+El costado es alto y no hay escala
+Subir a bordo
+A bordo no hay dónde pisar
+
+

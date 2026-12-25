@@ -2942,3 +2942,14 @@ Dir fallen die Augen zu. Schlaf, notfalls auf dem Boden
 Über den Tag wirst du müde, beim Rennen, bei schwerer Arbeit und durch Wunden schneller. Das graue Ende der Kraftleiste ist Erschöpfung: Bis dorthin kommt die Kraft erst nach dem Schlafen.
 Eine Nacht im Bett, auf einem Lager oder in der Hängematte nimmt die ganze Müdigkeit, der blanke Boden nur einen Teil. Kälte, Regen und Hunger stören den Schlaf. Ausgeschlafen gewinnst du einige Stunden lang schneller Kraft, und Wunden heilen.
 Ziel auf den Kopf: So trifft der Schlag härter. Ein verwundetes Tier hinkt und wird schwächer, und wenn es entkommt, folge den Tropfen am Boden.
+
+
+Mach einen Platz im Rucksack frei: Einen Felsbrocken trägt man in den Händen
+
+
+Eine Leiter hängt an der Bordwand: schwimm hin
+Die Bordwand ist hoch, und keine Leiter hängt herab
+An Bord klettern
+An Bord ist kein Platz zum Stehen
+
+

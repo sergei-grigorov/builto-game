@@ -2942,3 +2942,14 @@ Your eyes are closing. Sleep, even on the ground
 You grow tired over the day, faster if you run, work hard or get hurt. The grey end of the energy bar is fatigue: energy will not reach it until you sleep.
 A night in a bed, on a bedroll or in a hammock takes all the fatigue away, bare ground only part of it. Cold, rain and hunger spoil sleep. After a good night your energy returns faster and wounds heal for several hours.
 Aim for the head: the blow is stronger. A wounded animal limps and weakens, and if it gets away, follow the drops on the ground.
+
+
+Free a slot in the backpack: a boulder is carried in the hands
+
+
+A ladder hangs over the side: swim to it
+The side is high and no ladder is down
+Climb aboard
+There is nowhere to stand aboard
+
+

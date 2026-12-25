@@ -350,6 +350,22 @@ func _ride_deck() -> void:
 		deck = null
 
 
+## Перелезть через борт: на свободное место внутри, и дальше стоишь, пока сам не шагнёшь.
+func come_aboard(v: Vehicle) -> bool:
+	var at := Climb.berth(v)
+	if at == Vector3.INF:
+		return false
+	global_position = at + Vector3(0, 0.04, 0)
+	velocity = v.linear_velocity
+	want_jump = false
+	in_water = false
+	deck = v
+	_was_deck = v.global_transform
+	reset_physics_interpolation()
+	G.snd.at("step_wood1", at, -2.0)
+	return true
+
+
 func _find_deck() -> void:
 	var v: Vehicle = null
 	for i in get_slide_collision_count():

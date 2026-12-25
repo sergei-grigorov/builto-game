@@ -119,3 +119,67 @@ static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) ->
 	if n.dot(c - at) < 0.0:
 		n = -n
 	return {"at": at, "n": n, "up": (b - a).normalized(), "t": (at - a).length() / maxf((b - a).length(), 0.01), "d": d}
+
+
+const LOW := 1.25  # через такой борт перелезают из воды сами, выше - по трапу
+
+
+## Насколько край борта у этого места выше того, на чём игрок держится: воды или земли под ногами.
+static func rise(v: Vehicle, at: Vector3) -> float:
+	var o := v.global_transform.affine_inverse() * at
+	var y := INF
+	var bd := 1e9
+	for i in v._cols.size() / 5:
+		var d := Vector2(v._cols[i * 5] - o.x, v._cols[i * 5 + 1] - o.z).length_squared()
+		if d < bd:
+			bd = d
+			y = (v.global_transform * Vector3(v._cols[i * 5], v._cols[i * 5 + 3], v._cols[i * 5 + 1])).y
+	if y == INF:
+		y = (v.global_transform * Vector3(o.x, v.floor_at(Vector3(o.x, 9.0, o.z)), o.z)).y  # плот: борта нет, есть верх брёвен
+	var p := G.player
+	return y - (G.water.level(p.global_position) if p.in_water else p.global_position.y)
+
+
+## Спущено ли с борта до воды то, по чему лезут.
+static func let_down(v: Vehicle) -> bool:
+	for p in v.climbs:
+		if p.item == "ladder" or p.data.get("form", "") == "hang":
+			var b := v.global_transform * p.xf * Vector3(0, -p.size.y * 0.5, 0)
+			if b.y < G.water.level(b) + 0.7:
+				return true
+	return false
+
+
+## Куда встать на борту: ближайшее к игроку свободное место на полу или палубе. INF - некуда.
+static func berth(v: Vehicle) -> Vector3:
+	var space := v.get_world_3d().direct_space_state
+	var me := v.global_transform.affine_inverse() * G.player.global_position
+	var spots: Array[Vector3] = []
+	var top := -INF
+	for i in v._cols.size() / 5:
+		top = maxf(top, v._cols[i * 5 + 3])
+	if top == -INF:
+		top = 1.0
+	var n := Vector2(ceilf(v._wide / 0.28), ceilf(v._len / 0.28)) * 0.5
+	for i in range(-int(n.x), int(n.x) + 1):
+		for j in range(-int(n.y), int(n.y) + 1):
+			var o := Vector3(i * 0.28, top + 0.3, j * 0.28)
+			var y := v._floor(o, -0.04)
+			if y > -900.0 and absf(o.x) < maxf(0.15, v._wide * 0.5 - 0.35):
+				spots.append(Vector3(o.x, y, o.z))
+	# Сперва низкие и ближние: на дно лодки, а не на банку и не на планширь.
+	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return G.flat(a - me).length() + a.y * 5.0 < G.flat(b - me).length() + b.y * 5.0)
+	var sh := CapsuleShape3D.new()
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.collision_mask = G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE
+	q.exclude = [G.player.get_rid()]
+	for r: float in [0.26, 0.17]:
+		sh.radius = r
+		sh.height = 1.5
+		for o in spots:
+			var at := v.global_transform * o
+			q.transform = Transform3D(Basis.IDENTITY, at + Vector3(0, 0.10 + sh.height * 0.5, 0))
+			if space.intersect_shape(q, 1).is_empty():
+				return at
+	return Vector3.INF

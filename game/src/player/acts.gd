@@ -28,6 +28,7 @@ var _down := ""
 var _wait := 0.0
 var _heap: Dictionary = {}
 var _heap_more: Array[Dictionary] = []
+var _lead: Dictionary = {}  # это на большой кнопке, что бы ни было в руке
 var _late: Array[Dictionary] = []  # в самый конец списка: то, что не должно попасть под палец случайно
 var _ghost: MeshInstance3D
 var _ghost_mat: StandardMaterial3D
@@ -229,6 +230,7 @@ func _scan() -> void:
 	var p := G.player
 	_heap_more.clear()
 	_late.clear()
+	_lead = {}
 	list.clear()
 	label = ""
 	bar = -1.0
@@ -355,6 +357,9 @@ func _scan() -> void:
 	_o_self(h, def)
 	_o_settle(id)
 	list.append_array(_late)
+	if not _lead.is_empty() and not def.has("part"):
+		list.erase(_lead)
+		list.push_front(_lead)
 
 
 ## Что перед глазами: столкновения, а поверх них сами видимые грани там, где они расходятся. Взгляд в тушу находит тушу, а не
@@ -407,6 +412,12 @@ func _flat_raft(h: Dictionary) -> void:
 	at.y = q.data.get("top", 0.16)
 	h.position = v.global_transform * at
 	h.normal = up
+
+
+## На плече или в охапке то, с чем никуда не пролезть и не заберёшься.
+func _burdened() -> bool:
+	var h := G.player.bag.hand()
+	return not h.is_empty() and (h.id in ["boulder", "carcass"] or Hands.on_shoulder(h))
 
 
 ## Пустой рукой на любую ровную поверхность рядом можно сесть или лечь.
@@ -1904,9 +1915,10 @@ func _o_piece(q: Build.Piece) -> void:
 					q.data.erase("hack")
 					G.snd.at("crack", at)
 					Yard.trim(q, lv), true))
-	if k in ["axe", "saw"] and wood and plain and q.v == null:
+	if k in ["axe", "saw"] and wood and plain and q.v == null and not q.data.has("camp"):
 		var f := G.build.flush(q, at)
-		if not f.is_empty():
+		# У чужого сруба концы и так выступают на ладонь: это не огрех, предлагать нечего.
+		if not f.is_empty() and (q.folk == 0 or q.size.x * 0.5 - absf(float(f.x)) > 0.12):
 			label += Lang.t("\nТорчит за соседей на %s см") % G.fmt(snappedf((q.size.x * 0.5 - absf(float(f.x))) * 100.0, 1.0))
 			list.append(act(Lang.t("Подрезать вровень"), id, "chop" if k == "axe" else "saw", 0.8, func() -> void:
 				_tire(1.4)
@@ -1997,10 +2009,11 @@ func _o_piece(q: Build.Piece) -> void:
 			G.snd.at("step_mud1", at, -6.0)))
 	if id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and q.data.get("how", "") != "in" and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
 		list.append(act(Lang.t("Точно снять?") if q.data.get("form", "") in ["keel", "rib"] and _sure(q) else Lang.t("Снять"), "@hand", "take", 0.5, func() -> void: _dismantle(q)))
-	if (q.data.has("camp") or q.item == "trestle") and id == "":
+	if (q.data.has("camp") or q.item == "trestle") and not _burdened():
 		var r := Camp.hut(q)
 		if r != Vector3.INF:
-			list.push_front(act(Lang.t("Забраться внутрь"), "bedroll", "", 0.0, func() -> void: p.settle("sit", r)))
+			_lead = act(Lang.t("Забраться внутрь"), "bedroll", "", 0.0, func() -> void: p.settle("sit", r))
+			list.push_front(_lead)
 	if q.v == null and Heap.kind_of(q.item) != "" and Heap.laid(q):
 		_o_heap_at(q, q.item, q.xf.origin)
 	if _torch() and wood:
@@ -2741,6 +2754,7 @@ func _o_vehicle(v: Vehicle) -> void:
 		_o_piece(q)
 	if label == "":
 		label = Lang.t("Судно")
+	_o_aboard(v)
 	if v.water > 0.02:
 		label += Lang.t(". Воды в трюме: %d %s") % [int(v.water * 80.0), G.plural(int(v.water * 80.0), Lang.t("ведро"), Lang.t("ведра"), Lang.t("вёдер"))]
 		var tool: Dictionary = {"bucket": [0.06, Lang.t("Вычерпать")], "waterskin": [0.03, Lang.t("Вычерпать мехом")], "bowl": [0.015, Lang.t("Вычерпать миской")], "rag": [0.012, Lang.t("Собрать тряпкой")]}
@@ -2786,6 +2800,25 @@ func _o_vehicle(v: Vehicle) -> void:
 			list.append(act(Lang.t("Разобрать в постройку"), "rope", "", 0.0, v.dock))
 	if hand_id() == "rope" and v.near_slip():
 		list.push_front(act(Lang.t("Вытянуть на стапель"), "rope", "put", 1.2, v.haul_out))
+
+
+## С воды и с берега - на борт. Через низкий борт перелезают сами, на высокий - только по тому, что с него спущено.
+func _o_aboard(v: Vehicle) -> void:
+	var p := G.player
+	if p.deck == v or v.lost or v.sunk or v.stowed != null or not v._wheels.is_empty() or _burdened():
+		return
+	var up := Climb.rise(v, hit.position)
+	if p.in_water and up > Climb.LOW:
+		label += "\n" + (Lang.t("С борта спущен трап: плыви к нему") if Climb.let_down(v) else Lang.t("Борт высокий, и трап не спущен"))
+	elif up <= Climb.LOW and (p.in_water or up > 0.45):
+		var go := act(Lang.t("Забраться на борт"), "@up", "take", 0.5, func() -> void:
+			if is_instance_valid(v) and not v.lost and not p.come_aboard(v):
+				G.say(Lang.t("На борту некуда ступить"), "bad"))
+		if v._afloat:
+			_lead = go
+			list.push_front(go)
+		else:
+			_late.append(go)  # на берегу лодку сперва сталкивают
 
 
 # --- стрельба
