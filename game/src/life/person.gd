@@ -347,7 +347,7 @@ func _physics_process(dt: float) -> void:
 	rotation.y = _yaw
 	var was := global_position
 	move_and_slide()
-	if is_on_wall() and sp > 0.0 and is_on_floor():
+	if is_on_wall() and sp > 0.0 and (is_on_floor() or _afloat):
 		# Запрыгивает только на ступень или цоколь. Раньше прыгал у любой стены - и забирался внутрь недостроенного сруба.
 		var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
 		if G.ray(global_position + Vector3(0, 0.72, 0), global_position + Vector3(0, 0.72, 0) + fwd * 0.75, collision_mask, [get_rid()]).is_empty():
@@ -670,10 +670,10 @@ func _past_pens(dir: Vector3) -> Vector3:
 	return dir
 
 
-## Пока идёт работа днём и в сухую погоду, поручение выполняется до конца.
+## Пока идёт работа днём и не гроза, поручение выполняется до конца. Обычный дождь делу не помеха.
 func _crew_ok() -> bool:
 	var h := G.sky.hour()
-	if h > 5.8 and h < 20.0 and G.sky.rain < 0.45 and village.get("crew") != null:
+	if h > 5.8 and h < 20.0 and not Folk.storm() and village.get("crew") != null:
 		return true
 	_drop_steps()
 	return false
@@ -834,13 +834,8 @@ func _plan() -> void:
 	if _own != Vector3.INF and _roofed(_own):
 		home = _own  # свой дом готов: погостил у соседей - и домой
 		_own = Vector3.INF
-	if G.sky.rain > 0.45:
-		if global_position.distance_to(home) > 2.0:
-			_go(home)
-		else:
-			state = "idle"
-		return
-	if _steps.is_empty():
+	var storm := Folk.storm()
+	if _steps.is_empty() and not storm:
 		_steps = Kitchen.village(self)
 		if not _steps.is_empty():
 			if _lying:
@@ -848,9 +843,11 @@ func _plan() -> void:
 			_on = false
 			_left = 0.0
 			return
-	# Дома: завтрак, обед и вечер после костра. Кто-то у печи, кто-то за столом, остальные на половике.
-	if (h < 7.4 or h > 20.2 or h > 12.0 and h < 13.0 and seed_v % 3 != 0) and str(village.style) != "tent":
+	# Дома: завтрак, обед, вечер после костра и гроза. Кто-то у печи, кто-то за столом, остальные на половике.
+	if storm or (h < 7.4 or h > 20.2 or h > 12.0 and h < 13.0 and seed_v % 3 != 0) and str(village.style) != "tent":
 		var spot := _at_home()
+		if spot.is_empty() and storm:
+			spot = _on_floor()
 		if spot.is_empty():
 			pass
 		elif global_position.distance_to(spot.p) > 0.9 and global_position.distance_to(home) > 1.9:
@@ -862,7 +859,7 @@ func _plan() -> void:
 				reset_physics_interpolation()
 			_yaw = spot.yaw
 			state = spot.do
-			if spot.do == "sit":
+			if spot.do == "sit" and (not storm or seed_v % 3 == G.sky.day() % 3):
 				dine(14.0)
 			_t = G.rng.randf_range(9.0, 20.0)
 			return
@@ -898,6 +895,12 @@ func _plan() -> void:
 	var j := site if role == "builder" and site != Vector3.INF else job
 	var r := 1.8 if role != "farmer" else 3.0
 	_go(j + Vector3(G.rng.randf_range(-r, r), 0, G.rng.randf_range(-r, r)))
+
+
+## Грозу пережидают сидя, лицом к середине: в чуме и там, где ни стула, ни половика.
+func _on_floor() -> Dictionary:
+	var a := _before(home) * 2.1 + 0.5
+	return {"p": home + Vector3(cos(a) * 0.75, -0.34 if str(village.style) == "tent" else -0.30, sin(a) * 0.75), "yaw": atan2(cos(a), sin(a)), "do": "sit"}
 
 
 ## Своё место в доме: {p, yaw, do}. Пусто - дома нет или он пустой.

@@ -185,8 +185,8 @@ func drive(q: Person, dt: float) -> Array:
 		return [v.normalized(), 1.8 if v.length() > 1.5 else 0.0]
 	if job == "guard" or job == "own" and (m.role if s.sea else m.get("trade", "")) == "guard":
 		return _guard(q, dt)
-	if G.sky.rain > 0.6:
-		# Дождь пережидают под навесом шалаша.
+	if Folk.storm():
+		# Грозу пережидают под навесом шалаша.
 		var b := s.bed_of(m) if not s.camp.is_empty() else null
 		if b:
 			s._free(q)

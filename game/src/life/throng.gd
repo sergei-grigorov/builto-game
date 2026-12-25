@@ -281,7 +281,7 @@ func want() -> int:
 		return 0
 	var h := G.sky.hour()
 	var k := 1.0 if h > 7.0 and h < 19.0 else 0.6 if h > 5.6 and h < 21.5 else 0.10
-	if G.sky.rain > 0.45:
+	if Folk.storm():
 		k *= 0.25
 	if v.has("ebb"):
 		k *= clampf(float(v.pop) / maxf(1.0, float(v.ebb.n)), 0.0, 1.0)
@@ -428,7 +428,7 @@ func send(w: Walker) -> void:
 	if _posts.size() > 1 and G.rng.randf() < 0.30 and G.sky.hour() < 21.0 and G.sky.hour() > 7.0:
 		w.spot = G.rng.randi() % _posts.size()
 		to = _posts[w.spot]
-	elif G.sky.hour() > 21.0 or G.sky.hour() < 5.6 or G.sky.rain > 0.45:
+	elif G.sky.hour() > 21.0 or G.sky.hour() < 5.6 or Folk.storm():
 		# Поздно или льёт: в ближайшую дверь.
 		for d in _doors:
 			if to < 0 or _star.get_point_position(d).distance_squared_to(w.at) < _star.get_point_position(to).distance_squared_to(w.at):

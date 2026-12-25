@@ -496,7 +496,7 @@ func _grow(v: Dictionary) -> void:
 			fires += 1
 			if G.sky.hour() > 17.0 or G.sky.hour() < 6.0:
 				f.fuel = maxf(f.fuel, 300.0)
-				if not f.lit and G.sky.rain < 0.35:
+				if not f.lit and not storm():
 					f.ignite()
 	if G.rng.randf() < 0.25:
 		_hearths(v)
@@ -687,6 +687,11 @@ func homes(v: Dictionary) -> int:
 	for k: String in v.done:
 		n += int(UNITS.get(k, 0))
 	return maxi(0, n - Fate.broken(v)) + Ruins.alive(v)
+
+
+## Гроза: ветер и ливень, все по домам. В обычный дождь живут как всегда.
+static func storm() -> bool:
+	return G.sky.rain > 0.8
 
 
 ## Сколько семей помещается в постройке.
@@ -1680,7 +1685,7 @@ func _build_step() -> void:
 		if (v.queue as Array).is_empty() or v.get("crew"):
 			continue  # дом кладут сами жители: см. Crew
 		var h := G.sky.hour()
-		if h < 6.0 or h > 19.5 or G.sky.rain > 0.5:
+		if h < 6.0 or h > 19.5 or storm():
 			continue
 		for i in 2:
 			if (v.queue as Array).is_empty():

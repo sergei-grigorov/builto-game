@@ -397,10 +397,10 @@ func _process(dt: float) -> void:
 			q.assign(_shift(q, far))
 
 
-## Носят днём и не в ливень, а пока валится или расчищается стройка - ждут.
+## Носят днём и не в грозу, а пока валится или расчищается стройка - ждут.
 func _work() -> bool:
 	var h := G.sky.hour()
-	return h > 5.9 and h < 19.7 and G.sky.rain < 0.45 and not v.has("tear") and not v.get("stage", "") in ["crash", "launch", "clear"]
+	return h > 5.9 and h < 19.7 and not Folk.storm() and not v.has("tear") and not v.get("stage", "") in ["crash", "launch", "clear"]
 
 
 ## Закончил своё дело - сперва поднимет положенное игроком, а уж потом возьмётся за следующее.

@@ -295,7 +295,7 @@ class Woodsman extends Brain:
 				q.home = q.global_position
 				q.state = "sleep"
 				return [Vector3.ZERO, 0.0]
-		if h > 18.6 or h < 6.4 or h > 12.0 and h < 12.7 or G.sky.rain > 0.5:
+		if h > 18.6 or h < 6.4 or h > 12.0 and h < 12.7 or Folk.storm():
 			var seat := at + Vector3(cos(i * 1.9 + 1.0), 0, sin(i * 1.9 + 1.0)) * 1.8
 			if Brain.to(q, seat).length() > 0.7:
 				q.state = "walk"
