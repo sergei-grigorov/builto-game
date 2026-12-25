@@ -400,7 +400,7 @@ func _look_of(n: String) -> Array:
 	var a := p.acts
 	match n:
 		"veil":
-			return [snappedf(_hurt, 0.03), snappedf(minf(p.warmth, 30.0), 1.0)]
+			return [snappedf(_hurt, 0.03), snappedf(minf(p.warmth, 30.0), 1.0), snappedf(p.doze, 0.03)]
 		"panels":
 			var q: Array = [snappedf(p.bag.weight(), 0.3), G.sky.clock_text(), G.sky.date_text(), snappedf(G.sky.hour(), 0.034)]
 			var low := false
@@ -408,6 +408,7 @@ func _look_of(n: String) -> Array:
 				q.append(snappedf(_gauge[k][0], 0.008))
 				low = low or _gauge[k][0] < 0.22 and k != "air" and k != "heart"
 			q.append(snappedf(clampf(_gauge.air[1] * 2.0, 0.0, 1.0), 0.1))
+			q.append(snappedf(p.top_energy(), 1.0))
 			q.append(fmod(Time.get_ticks_msec() * 0.001, 0.8) < 0.4 if low else false)
 			q.append(_hold.has("bag"))
 			q.append(Regard.here())
@@ -459,6 +460,18 @@ func _veil() -> void:
 			_c.draw_rect(Rect2(0, 0, W, H).grow(-i * 26.0), Color(0.75, 0.08, 0.05, _hurt * 0.13), false, 30.0)
 	if G.player.warmth < 30.0:
 		_c.draw_rect(Rect2(0, 0, W, H).grow(-10), Color(0.75, 0.88, 1.0, (30.0 - G.player.warmth) / 100.0), false, 44.0)
+	if G.player.doze > 0.0:
+		# Веки тяжелеют: темнота с мягким краем сходится сверху и снизу, середина остаётся видна.
+		var k := smoothstep(0.0, 1.0, G.player.doze)
+		var h := H * 0.42 * k
+		var dark := Color(0.05, 0.03, 0.04, 0.92 * k)
+		var clear := Color(dark, 0.0)
+		for s: float in [0.0, 1.0]:
+			var y0 := H * s
+			var y1 := y0 + h * 0.45 * (1.0 - s * 2.0)
+			var y2 := y0 + h * (1.0 - s * 2.0)
+			_c.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(W, y0), Vector2(W, y1), Vector2(0, y1)]), PackedColorArray([dark, dark, dark, dark]))
+			_c.draw_polygon(PackedVector2Array([Vector2(0, y1), Vector2(W, y1), Vector2(W, y2), Vector2(0, y2)]), PackedColorArray([dark, dark, clear, clear]))
 
 
 ## Прицел и подпись.
@@ -616,6 +629,8 @@ func _panels() -> void:
 			_c.draw_texture_rect_region(t, Rect2(at, Vector2(cut, h) * RK), Rect2(0, 0, cut, h))
 			_c.draw_texture_rect_region(t, Rect2(at + Vector2(cut * RK, 0), Vector2(wide - cut * 2.0, h) * RK), Rect2(cut, 0, 38, h))
 			_c.draw_texture_rect_region(t, Rect2(at + Vector2((wide - cut) * RK, 0), Vector2(cut, h) * RK), Rect2(112.0 - cut, 0, cut, h))
+		if k == "bolt" and p.top_energy() < 98.5:
+			_spent(rr.position + Vector2(q[2], q[1]) * RK, (float(q[3]) - float(q[2])) * RK, h * RK, p.top_energy() / 100.0)
 		var g := Kit.pic("g_" + str(q[4]))
 		Kit.put(_c, "g_" + str(q[4]), rr.position + q[0] * RK, minf(104.0 / g.get_height(), 104.0 / g.get_width()) * RK, Color(1, 1, 1, 0.35) if v < 0.22 and blink else Color.WHITE)
 	# Воздух под водой.
@@ -634,6 +649,16 @@ func _panels() -> void:
 		var op := _order_at()
 		Kit.put(_c, "round_on" if _hold.has("order") else "round", op, 0.37)
 		Kit.icon(_c, "@talk", op, 44.0, Kit.BROWN)
+
+
+## Усталость отъела конец полоски сил: он серый и заштрихован, туда силы не дойдут, пока не поспишь.
+func _spent(at: Vector2, wide: float, h: float, cap: float) -> void:
+	var r := Rect2(at + Vector2(wide * cap + 2.0, 0), Vector2(maxf(6.0, wide * (1.0 - cap) - 4.0), h))
+	_c.draw_style_box(Kit.box(Color("8d8074"), int(h * 0.5), 0), r)
+	var x := r.position.x + h * 0.35
+	while x < r.end.x - h * 0.30:
+		_c.draw_line(Vector2(x, r.end.y - 3.0), Vector2(minf(x + h * 0.55, r.end.x - 2.0), r.position.y + 3.0), Color(Kit.DARK, 0.45), 2.0, true)
+		x += 7.0
 
 
 ## Как относятся к игроку там, где он сейчас: шкала между дощечками, как у здоровья, и под ней имя деревни или отряда.

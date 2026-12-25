@@ -2925,3 +2925,20 @@ Untuk menggantung lampu dan lentera lebih rendah.
 %s: rumah baru mulai dibangun dari bahanmu
 %s: terima kasih! %s akan dipakai
 Warga akan membawa ini ke lokasi bangunan
+tanpa gundukan tanah
+tanpa bangunan
+tanpa orang dan hewan
+kosong, ketajaman 50%
+Kamu masih kuat sekitar %d jam lagi
+Tidur nyenyak: tenaga pulih lebih cepat, luka sembuh
+Tidurmu buruk: basah kuyup kena hujan
+Tidurmu buruk: terganggu lapar dan haus
+Tidur seadanya: tanah itu keras, kamu perlu alas tidur atau hamak
+Kamu mengantuk
+Kamu butuh tidur: tenaga pulih lambat, luka tidak sembuh
+Matamu terpejam. Tidurlah, walau di tanah
+, cukup tidur
+, mengantuk
+Kamu makin lelah sepanjang hari, lebih cepat jika berlari, bekerja keras, atau terluka. Ujung abu-abu pada bilah tenaga adalah kelelahan: tenaga tidak akan sampai ke sana sebelum kamu tidur.
+Semalam di ranjang, alas tidur, atau hamak menghapus semua kelelahan, di tanah hanya sebagian. Dingin, hujan, dan lapar mengganggu tidur. Jika tidurmu nyenyak, selama beberapa jam tenaga pulih lebih cepat dan luka sembuh.
+Bidik kepala: pukulannya lebih kuat. Hewan yang terluka pincang dan melemah, dan jika lari, ikuti tetesan di tanah.

@@ -2925,3 +2925,20 @@ Hiermee hang je luchters en lantaarns lager.
 %s: van jouw materiaal beginnen ze aan een nieuw huis
 %s: bedankt! %s wordt goed gebruikt
 De dorpelingen brengen dit naar de bouwplaats
+zonder bobbels in de grond
+zonder gebouwen
+zonder mensen en dieren
+leeg, scherpte 50%
+Je houdt het nog ongeveer %d uur vol
+Uitgerust: kracht komt sneller terug, wonden genezen
+Slecht geslapen: je bent natgeregend
+Slecht geslapen: honger en dorst hielden je wakker
+Matig geslapen: de grond is hard, je hebt een slaapmat of hangmat nodig
+Je krijgt slaap
+Je moet slapen: kracht komt traag terug, wonden genezen niet
+Je ogen vallen dicht. Ga slapen, desnoods op de grond
+, uitgerust
+, slaperig
+In de loop van de dag word je moe, sneller door rennen, zwaar werk en wonden. Het grijze eind van de krachtbalk is vermoeidheid: zover komt je kracht pas weer na een slaap.
+Een nacht in een bed, op een slaapmat of in een hangmat neemt alle vermoeidheid weg, de kale grond maar een deel. Kou, regen en honger verstoren de slaap. Ben je uitgerust, dan komt je kracht een paar uur sneller terug en genezen wonden.
+Mik op de kop: dan komt de klap harder aan. Een gewond dier hinkt en verzwakt, en als het ontsnapt, volg dan de druppels op de grond.

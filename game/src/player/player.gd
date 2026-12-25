@@ -33,6 +33,11 @@ var air := 100.0
 var ill := 0.0
 var fed_warm := 0.0  # тепло от горячей еды, секунды
 var drunk := 0.0  # хмель: 0 трезв, 1 еле стоит
+var fresh := 100.0  # бодрость: тает за день, возвращает её только сон
+var rested := 0.0  # сколько ещё секунд ты «выспался»
+var doze := 0.0  # веки: 0 открыты, 1 слиплись
+var _nod := 0.0
+var _sleepy := 0
 
 var underwater := false
 var eye_water := -1000.0  # высота воды у глаз, -1000 - сухо
@@ -177,9 +182,58 @@ func _resting(dt: float) -> void:
 	if deck == null and not _supported():
 		stand_up()  # опору выбили
 		return
-	energy = minf(100.0, energy + dt * (4.0 if rest == "sit" else 7.0))
-	if food > 25.0 and thirst > 25.0:
+	refill(dt * (4.0 if rest == "sit" else 7.0))
+	if food > 25.0 and thirst > 25.0 and fresh >= 25.0:
 		health = minf(100.0, health + dt * (0.25 if rest == "sit" else 0.45))
+
+
+# --- бодрость
+
+
+const AWAKE := 20.0  # игровых часов спокойной ходьбы от полной бодрости до нуля; в беготне и работе - меньше
+const PEP := 60.0  # ниже этого усталость уже отъедает полоску сил
+
+
+## Выше этого силы не наберёшь, пока не поспишь.
+func top_energy() -> float:
+	return lerpf(35.0, 100.0, clampf(fresh / PEP, 0.0, 1.0))
+
+
+## Силы прибавляются: выспавшемуся быстрее, сонному медленнее.
+func refill(v: float) -> void:
+	energy = minf(top_energy(), energy + v * (1.5 if rested > 0.0 else 1.0 if fresh >= 50.0 else 0.65 if fresh >= 25.0 else 0.4))
+
+
+## Во сколько раз дольше взмах у того, кто валится с ног.
+func slack() -> float:
+	return 1.0 if fresh >= 25.0 else 1.35
+
+
+func _tire_out(dt: float) -> void:
+	var work := 1.0 + (0.3 if ground_speed() > 4.5 else 0.0) + (0.35 if hands.busy else 0.0)
+	if rest != "":
+		work = 0.5 if rest == "sit" else 0.3
+	fresh = maxf(0.0, fresh - dt / Sky3D.DAY * 24.0 / AWAKE * 100.0 * work)
+	rested = maxf(0.0, rested - dt)
+	energy = minf(energy, top_energy())
+	var now := 3 if fresh <= 0.0 else 2 if fresh < 25.0 else 1 if fresh < 45.0 else 0
+	if now > _sleepy:
+		G.say([Lang.t("Хочется спать"), Lang.t("Хочется спать: силы возвращаются плохо, раны не заживают"), Lang.t("Глаза слипаются. Поспи хоть на земле")][now - 1], "" if now < 3 else "bad")
+	_sleepy = now
+
+
+## Валится с ног: раз в четверть минуты зевает, и веки на миг тяжелеют.
+func _yawn(dt: float) -> void:
+	if fresh > 0.0 or asleep or dead or not active:
+		_nod = 4.0
+		doze = move_toward(doze, 0.0, dt * 2.0)
+		return
+	_nod -= dt
+	if _nod < 0.0:
+		_nod = G.rng.randf_range(13.0, 20.0)
+		G.snd.ui("sigh_m", -7.0, 0.0, 0.78)
+	# Веки ползут вниз в начале и поднимаются за две секунды.
+	doze = move_toward(doze, 1.0 if _nod > 0.0 and _nod < 1.6 else 0.0, dt * 1.3)
 
 
 func shake(k: float) -> void:
@@ -189,6 +243,7 @@ func shake(k: float) -> void:
 func _process(dt: float) -> void:
 	turn_rate = turn_rate.lerp(Vector2.ZERO, 1.0 - exp(-dt * 8.0))
 	_shake = move_toward(_shake, 0.0, dt * 1.6)
+	_yawn(dt)
 	var o := get_global_transform_interpolated().origin
 	var eye_want := 1.62 - _crouch * 0.72 - _crawl * 0.38
 	if rest != "":
@@ -529,6 +584,7 @@ func _needs(dt: float) -> void:
 	closed_in = _enclosed() if deep > 2.0 else 0.0
 	if asleep:
 		return
+	_tire_out(dt)
 	var d := dt / Sky3D.DAY
 	var work := 1.0 + (0.8 if ground_speed() > 4.5 else 0.0) + (0.6 if hands.busy else 0.0)
 	food = maxf(0.0, food - d * 62.0 * work)
@@ -577,9 +633,9 @@ func _needs(dt: float) -> void:
 			Fx.burst(Vector3(global_position.x, lv + 0.2, global_position.z), Color("ffa030"), 10, 2.4, 0.06, 1.6)
 			G.snd.at("hiss", global_position, -4.0)
 	if not hands.busy and ground_speed() < 4.5 and not in_water:
-		energy = minf(100.0, energy + dt * (7.0 if food > 20.0 and thirst > 20.0 else 2.5))
-	if health < 100.0 and food > 40.0 and thirst > 40.0 and ill <= 0.0 and warmth > 20.0:
-		health = minf(100.0, health + dt * 0.35)
+		refill(dt * (7.0 if food > 20.0 and thirst > 20.0 else 2.5))
+	if health < 100.0 and food > 40.0 and thirst > 40.0 and ill <= 0.0 and warmth > 20.0 and fresh >= 25.0:
+		health = minf(100.0, health + dt * (0.35 if rested <= 0.0 else 0.9))
 	bag.age(dt, global_position)
 	_burn_lights(dt)
 	G.hud.tips.watch()
@@ -648,6 +704,7 @@ func hurt(dmg: float, why: String) -> void:
 			_hurt_say = Time.get_ticks_msec() + 500
 			G.snd.ui("hurt_m", -3.0)
 	if dmg > 2.0:
+		fresh = maxf(0.0, fresh - dmg * 0.15)  # рана выматывает
 		stand_up()
 	if asleep and dmg > 1.0:
 		asleep = false
@@ -684,6 +741,7 @@ func respawn() -> void:
 	food = maxf(food, 45.0)
 	thirst = maxf(thirst, 45.0)
 	warmth = 100.0
+	fresh = maxf(fresh, PEP)
 	energy = 100.0
 	air = 100.0
 	ill = 0.0
@@ -817,7 +875,7 @@ func crushed(dmg: float) -> void:
 
 
 func save() -> Dictionary:
-	return {"p": G.arr(global_position), "yaw": yaw, "pitch": pitch, "health": health, "food": food, "thirst": thirst, "energy": energy, "warmth": warmth, "ill": ill, "home": null if home == Vector3.INF else G.arr(home), "bag": bag.save()}
+	return {"p": G.arr(global_position), "yaw": yaw, "pitch": pitch, "health": health, "food": food, "thirst": thirst, "energy": energy, "fresh": fresh, "rested": rested, "warmth": warmth, "ill": ill, "home": null if home == Vector3.INF else G.arr(home), "bag": bag.save()}
 
 
 func restore(d: Dictionary) -> void:
@@ -828,6 +886,9 @@ func restore(d: Dictionary) -> void:
 	food = d.food
 	thirst = d.thirst
 	energy = d.energy
+	fresh = float(d.get("fresh", 100.0))
+	rested = float(d.get("rested", 0.0))
+	_sleepy = 1 if fresh < 45.0 else 0
 	warmth = d.warmth
 	ill = d.ill
 	home = Vector3.INF if d.home == null else G.vec(d.home)

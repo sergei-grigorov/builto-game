@@ -2925,3 +2925,20 @@ Daran hängen Leuchter und Laternen tiefer.
 %s: Aus deinem Material wird ein neues Haus begonnen
 %s: Danke! %s wird gleich verbaut
 Die Dorfbewohner bringen das zur Baustelle
+ohne Bodenhügel
+ohne Gebäude
+ohne Menschen und Tiere
+leer, Schärfe 50%
+Du hältst noch etwa %d Stunden durch
+Ausgeschlafen: Kraft kommt schneller zurück, Wunden heilen
+Schlecht geschlafen: Der Regen hat dich durchnässt
+Schlecht geschlafen: Hunger und Durst haben gestört
+Notdürftig geschlafen: Der Boden ist hart, du brauchst ein Lager oder eine Hängematte
+Du wirst müde
+Du brauchst Schlaf: Kraft kommt langsam zurück, Wunden heilen nicht
+Dir fallen die Augen zu. Schlaf, notfalls auf dem Boden
+, ausgeschlafen
+, müde
+Über den Tag wirst du müde, beim Rennen, bei schwerer Arbeit und durch Wunden schneller. Das graue Ende der Kraftleiste ist Erschöpfung: Bis dorthin kommt die Kraft erst nach dem Schlafen.
+Eine Nacht im Bett, auf einem Lager oder in der Hängematte nimmt die ganze Müdigkeit, der blanke Boden nur einen Teil. Kälte, Regen und Hunger stören den Schlaf. Ausgeschlafen gewinnst du einige Stunden lang schneller Kraft, und Wunden heilen.
+Ziel auf den Kopf: So trifft der Schlag härter. Ein verwundetes Tier hinkt und wird schwächer, und wenn es entkommt, folge den Tropfen am Boden.

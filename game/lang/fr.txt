@@ -2925,3 +2925,20 @@ Sert à suspendre lustres et lanternes plus bas.
 %s : une nouvelle maison commence avec tes matériaux
 %s : merci ! %s servira au chantier
 Les villageois porteront ça au chantier
+sans bosses du sol
+sans constructions
+sans gens ni animaux
+vide, netteté 50%
+Tu tiendras encore environ %d heures
+Bien reposé : les forces reviennent plus vite, les blessures guérissent
+Mal dormi : la pluie t'a trempé
+Mal dormi : la faim et la soif t'ont gêné
+Dormi tant bien que mal : le sol est dur, il faut une couche ou un hamac
+Tu as sommeil
+Il faut dormir : les forces reviennent mal, les blessures ne guérissent pas
+Tes yeux se ferment. Dors, même par terre
+, bien reposé
+, sommeil
+La fatigue vient au fil de la journée, plus vite si tu cours, travailles dur ou es blessé. Le bout gris de la barre d'énergie, c'est la fatigue : les forces n'y reviendront qu'après le sommeil.
+Une nuit dans un lit, sur une couche ou dans un hamac efface toute la fatigue, à même le sol une partie seulement. Le froid, la pluie et la faim gênent le sommeil. Bien reposé, tu reprends des forces plus vite et tes blessures guérissent pendant quelques heures.
+Vise la tête : le coup est plus fort. Un animal blessé boite et s'affaiblit, et s'il s'enfuit, suis les gouttes au sol.

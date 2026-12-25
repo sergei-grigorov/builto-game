@@ -2925,3 +2925,20 @@ Serve para pendurar lustres e lanternas mais baixo.
 %s: começam uma casa nova com o teu material
 %s: obrigado! %s vai ser usado na obra
 Os aldeões vão levar isto para a obra
+sem relevo do chão
+sem construções
+sem pessoas e animais
+vazio, nitidez 50%
+Você aguenta mais umas %d horas
+Bem descansado: a energia volta mais rápido e as feridas saram
+Você dormiu mal: a chuva te encharcou
+Você dormiu mal: a fome e a sede atrapalharam
+Dormiu mais ou menos: o chão é duro, você precisa de uma esteira ou rede
+Você está com sono
+Você precisa dormir: a energia volta devagar e as feridas não saram
+Seus olhos estão fechando. Durma, nem que seja no chão
+, descansado
+, com sono
+Você se cansa ao longo do dia, mais rápido se correr, trabalhar pesado ou se ferir. A ponta cinza da barra de energia é o cansaço: a energia não chega lá até você dormir.
+Uma noite na cama, na esteira ou na rede tira todo o cansaço; no chão, só uma parte. Frio, chuva e fome atrapalham o sono. Se dormir bem, por algumas horas a energia volta mais rápido e as feridas saram.
+Mire na cabeça: o golpe é mais forte. Um animal ferido manca e enfraquece, e, se fugir, siga as gotas no chão.

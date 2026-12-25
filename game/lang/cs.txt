@@ -2925,3 +2925,20 @@ Na ní visí lustry a lucerny níž.
 %s: z tvého materiálu zakládají nový dům
 %s: díky! %s přijde vhod
 Vesničané to odnesou na stavbu
+bez hrbolů země
+bez staveb
+bez lidí a zvířat
+prázdno, ostrost 50%
+Vydržíš ještě asi %d hodin
+Vyspaný: síly se vracejí rychleji, rány se hojí
+Spal jsi špatně: promokl jsi na dešti
+Spal jsi špatně: rušil tě hlad a žízeň
+Vyspal ses jen tak tak: země je tvrdá, chce to lůžko nebo houpací síť
+Chce se ti spát
+Potřebuješ spát: síly se vracejí pomalu, rány se nehojí
+Zavírají se ti oči. Vyspi se třeba na zemi
+, vyspaný
+, ospalý
+Během dne se unavíš, rychleji od běhání, těžké práce a ran. Šedý konec ukazatele sil je únava: síly tam nedojdou, dokud se nevyspíš.
+Noc v posteli, na lůžku nebo v houpací síti sejme únavu celou, na holé zemi jen část. Ruší chlad, déšť a hlad. Když se vyspíš, několik hodin se síly vracejí rychleji a rány se hojí.
+Miř na hlavu: rána je silnější. Zraněné zvíře kulhá a slábne, a když uteče, jdi po kapkách na zemi.

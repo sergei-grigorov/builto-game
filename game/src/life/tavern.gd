@@ -162,6 +162,7 @@ func pass_out(v: Dictionary) -> void:
 		p.bag.age(hours / 24.0 * Sky3D.DAY, p.global_position)
 		p.stand_up()
 		p.drunk = 0.0
+		p.fresh = maxf(p.fresh, 70.0)  # хмельной сон не в счёт
 		p.energy = 80.0
 		p.warmth = 85.0
 		p.food = maxf(12.0, p.food - hours * 1.6)

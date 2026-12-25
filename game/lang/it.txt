@@ -2925,3 +2925,20 @@ Serve ad appendere più in basso lampadari e lanterne.
 %s: con il tuo materiale iniziano una casa nuova
 %s: grazie! %s servirà al cantiere
 Gli abitanti lo porteranno al cantiere
+senza gobbe del terreno
+senza costruzioni
+senza persone e animali
+vuoto, nitidezza 50%
+Resisti ancora circa %d ore
+Riposato: le forze tornano prima, le ferite guariscono
+Hai dormito male: la pioggia ti ha inzuppato
+Hai dormito male: fame e sete ti hanno disturbato
+Hai dormito alla meglio: la terra è dura, serve un giaciglio o un'amaca
+Hai sonno
+Devi dormire: le forze tornano piano, le ferite non guariscono
+Ti si chiudono gli occhi. Dormi, anche per terra
+, riposato
+, assonnato
+Ti stanchi nel corso della giornata, più in fretta se corri, lavori duro o sei ferito. La fine grigia della barra dell'energia è la stanchezza: l'energia non ci arriva finché non dormi.
+Una notte in un letto, su un giaciglio o in un'amaca toglie tutta la stanchezza, sulla nuda terra solo una parte. Freddo, pioggia e fame disturbano il sonno. Se dormi bene, per alcune ore le forze tornano prima e le ferite guariscono.
+Mira alla testa: il colpo è più forte. Un animale ferito zoppica e si indebolisce, e se scappa, segui le gocce a terra.

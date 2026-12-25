@@ -2925,3 +2925,20 @@ Hangs chandeliers and lanterns lower.
 %s: a new house is being started with your materials
 %s: thank you! %s will be put to use
 Villagers will carry this to the building site
+without ground bumps
+without buildings
+without people and animals
+empty, 50% sharpness
+You can stay up about %d more hours
+Well rested: energy returns faster, wounds heal
+You slept badly: the rain soaked you
+You slept badly: hunger and thirst kept you up
+A poor sleep: the ground is hard, you need a bedroll or a hammock
+You feel sleepy
+You need sleep: energy returns slowly, wounds do not heal
+Your eyes are closing. Sleep, even on the ground
+, well rested
+, sleepy
+You grow tired over the day, faster if you run, work hard or get hurt. The grey end of the energy bar is fatigue: energy will not reach it until you sleep.
+A night in a bed, on a bedroll or in a hammock takes all the fatigue away, bare ground only part of it. Cold, rain and hunger spoil sleep. After a good night your energy returns faster and wounds heal for several hours.
+Aim for the head: the blow is stronger. A wounded animal limps and weakens, and if it gets away, follow the drops on the ground.

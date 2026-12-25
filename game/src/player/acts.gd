@@ -155,7 +155,7 @@ func _run(a: Dictionary) -> void:
 		a.fn.call()
 		dirty = true
 		return
-	var slow := 1.0 if G.player.energy > 8.0 else 1.6
+	var slow := (1.0 if G.player.energy > 8.0 else 1.6) * G.player.slack()
 	_wait = 0.05
 	G.player.hands.swing(a.kind, float(a.t) * slow, func() -> void:
 		(a.fn as Callable).call()
@@ -430,11 +430,11 @@ func _o_rest() -> void:
 		var bed: Build.Piece = null
 		for id in G.build.structure.near(p.global_position, 1.2):
 			var q: Build.Piece = G.build.parts.get(id)
-			if q and q.fix == "bed":
+			if q and q.fix in ["bed", "sling"]:
 				bed = q
 		if p.deck:
 			for q in p.deck.parts:
-				if q.fix == "bed" and (p.deck.global_transform * q.xf.origin).distance_to(p.global_position) < 1.2:
+				if q.fix in ["bed", "sling"] and (p.deck.global_transform * q.xf.origin).distance_to(p.global_position) < 1.2:
 					bed = p.deck._world(q)
 		G.game.sleep(bed)))
 	if p.bag.hand().get("id", "") != "" and Items.get_def(hand_id()).has("food"):
@@ -590,7 +590,7 @@ func _eaten(h: Dictionary) -> void:
 	p.food = clampf(p.food + float(d.food.fill) * k, 0.0, 100.0)
 	p.thirst = clampf(p.thirst + float(d.food.water), 0.0, 100.0)
 	p.health = minf(100.0, p.health + float(d.get("heal", 0.0)))
-	p.energy = minf(100.0, p.energy + float(d.get("energy", 0.0)))
+	p.energy = minf(p.top_energy(), p.energy + float(d.get("energy", 0.0)))
 	if d.has("warm"):
 		p.fed_warm = 240.0
 		p.warmth = minf(100.0, p.warmth + float(d.warm))
