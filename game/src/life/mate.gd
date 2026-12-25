@@ -33,7 +33,7 @@ var chore: Dictionary = {}  # борется за судно: мешок, вед
 var ask := 0.0
 var ask_strip := 0.0  # то же для разборки судна: общий счёт весь забирал бы ремонт
 var duty: Dictionary = {}  # занят припасом на палубе, см. Magazine
-var duty_t := randf() * 1.6  # у каждого свой черёд: вся команда разом искала бы дело в одном кадре
+var duty_t := 0.0
 var down := 0.0  # сбило с ног: сколько ещё лежит
 var visit: Dictionary = {}  # идёт к игроку через двери и трапы: см. Knock
 var _mart := 10.0
@@ -718,7 +718,7 @@ func _serve(q: Person, dt: float) -> bool:
 	var B := ship.battery
 	if m.role == "helm" and s.go or m.get("out", false) or _captain(m) and s.mates.size() > 1:
 		return false
-	var j := B.take(m, post.at) if B.busy_now() else {}
+	var j := B.take(m, post.at) if B.busy() else {}
 	if j.is_empty():
 		if _served:
 			_served = not _walk(q, _station_now(), dt)
@@ -824,20 +824,14 @@ func _lookout(q: Person, dt: float) -> void:
 func _home_life(q: Person, dt: float) -> bool:
 	stride = 0.0
 	# Который он по счёту в команде без капитана и сколько их всего.
-	_roll_t -= 1
-	if _roll_t <= 0 or _roll_of != s.mates.size():
-		_roll_t = 30
-		_roll_of = s.mates.size()
-		_roll_i = 0
-		_roll_n = 0
-		for o in s.mates:
-			if o.get("cap", false):
-				continue
-			if is_same(o, m):
-				_roll_i = _roll_n
-			_roll_n += 1
-	var i := _roll_i
-	var n := _roll_n
+	var i := 0
+	var n := 0
+	for o in s.mates:
+		if o.get("cap", false):
+			continue
+		if is_same(o, m):
+			i = n
+		n += 1
 	var h := G.sky.hour()
 	var night := h > 22.0 or h < 5.4
 	var held: bool = s.alert != "" or m.get("watch", false) and s.ashore or m.role == "helm" and s.go or ship.water > 0.12
@@ -937,10 +931,6 @@ func _next_berth(n: int) -> void:
 
 
 var _post: Dictionary = {}
-var _roll_t := 0
-var _roll_of := -1
-var _roll_i := 0  # который он в команде без капитана
-var _roll_n := 0
 
 
 ## Пост считают один раз: луч по палубе дорог.
@@ -1137,14 +1127,14 @@ func _steer(q: Person, dt: float) -> void:
 ## Матрос: паруса по ветру, вода за борт, доски в пробоины.
 func _sailor(q: Person, dt: float) -> void:
 	q.state = "idle"
+	var r := ship.rig
+	var w := r._wind()
 	var fw := Vector3(0, 0, -1)
 	if _common(q, dt, ["rig"]):
 		return
-	var set_: Array = ship.rig.trim()
-	var w: Vector3 = set_[0]
 	# Чем меньше рук, тем дольше тянут снасти.
-	dt *= s.pace_now(ship)
-	for p: Build.Piece in set_[1]:
+	dt *= s.pace(ship)
+	for p: Build.Piece in r.spars + r.lines.filter(func(l: Build.Piece) -> bool: return l.data.role == "stay"):
 		if not p.data.has("sail"):
 			continue
 		var up := float(p.data.get("up", 0.0))
@@ -1154,7 +1144,17 @@ func _sailor(q: Person, dt: float) -> void:
 			task = "bail"
 			q.state = "work"
 		if p.fix == "yard":
-			p.data.turn = move_toward(float(p.data.get("turn", 0.0)), set_[2].get(p, 0.0), dt * 0.25)
+			var best := 0.0
+			var bf := -INF
+			var rest: Vector3 = p.xf.basis.x
+			for k in 13:
+				var a := -Rig.SWING + Rig.SWING * k / 6.0
+				var n := rest.rotated(Vector3.UP, a).cross(Vector3.UP).normalized()
+				var f := w.dot(n) * n.dot(fw)
+				if f > bf:
+					bf = f
+					best = a
+			p.data.turn = move_toward(float(p.data.get("turn", 0.0)), best, dt * 0.25)
 		elif p.fix == "boom" or p.data.get("role", "") == "stay":
 			# Шкот: чем острее к ветру, тем туже.
 			var k := clampf(0.5 + w.normalized().dot(fw) * 0.5, 0.0, 1.0)

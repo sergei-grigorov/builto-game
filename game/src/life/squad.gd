@@ -316,20 +316,6 @@ func _find_vessel() -> void:
 
 
 ## Как споро идёт работа на судне: рук хватает - 1, одному на большом судне - около трети. Голодные и без припасов работают хуже.
-## То же, что pace, но одно на всех за шаг: матросы у снастей спрашивают хором.
-func pace_now(v: Vehicle) -> float:
-	if _pace_at != Engine.get_physics_frames() or _pace_of != v:
-		_pace_at = Engine.get_physics_frames()
-		_pace_of = v
-		_pace = pace(v)
-	return _pace
-
-
-var _pace_at := -1
-var _pace_of: Vehicle = null
-var _pace := 1.0
-
-
 func pace(v: Vehicle) -> float:
 	var need := v.hands()
 	var n := 1.0 if G.player.deck == v or G.player.vehicle == v else 0.0

@@ -557,7 +557,7 @@ func _assign(mind: Mate, q: Person) -> Dictionary:
 		return {}
 	var war := s.mend.battle()
 	# Незакреплённое перед штормом и в шторм - первым делом.
-	for p in v.sort("fix:lashed").duplicate():
+	for p in v.parts:
 		if Adrift.loose(p) and (p.data.get("stock", false) or brewing()) and not jobs.any(func(j: Dictionary) -> bool: return j.k == "tie" and is_same(j.p_, p)):
 			var n := Stock.ropes(p.data.st)
 			if s.mend.have("rope") >= n:

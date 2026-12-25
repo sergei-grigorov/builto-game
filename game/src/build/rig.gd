@@ -202,8 +202,7 @@ func shrouds(mast: Build.Piece) -> int:
 	for p in lines:
 		if p.data.role == "shroud" and mast and (_by.get(int(p.data.a[0])) == mast or _by.get(int(p.data.b[0])) == mast):
 			n += 1
-	var host := get_parent() as Vehicle
-	for p: Build.Piece in host.sort("form:net") if host else _pieces():
+	for p: Build.Piece in _pieces():
 		if p.data.get("form", "") == "net" and float(p.data.get("done", 1.0)) >= 1.0 and mast and int(p.data.get("mast", 0)) == int(mast.data.get("rid", -1)):
 			n += 2
 	return n
@@ -361,6 +360,14 @@ func path(p: Build.Piece) -> Array:
 			var z := v.cross(Vector3.UP)
 			var out := []
 			var bl := []
+			if a.y - b.y > 0.95:
+				# Штурвал на крыше каюты: канаты уходят в палубу у его ног, идут в коробе и выходят у головы руля. В каюте чисто.
+				for e: float in [-1.0, 1.0]:
+					var q0 := a + z * 0.42 * e + Vector3(0, -0.16, 0)
+					out.append([[a, q0, q0 + Vector3(0, -0.20, 0)], 0.028])
+					out.append([[b, b + z * 0.30 * e - v * 0.16], 0.028])
+					bl.append(q0)
+				return [out, bl, []]
 			for e: float in [-1.0, 1.0]:
 				var q0 := a + z * 0.55 * e
 				var q1 := Vector3(b.x, lerpf(a.y, b.y, 0.6), b.z) + z * 0.50 * e - v * 0.45
@@ -862,36 +869,6 @@ func _swing_boom(p: Build.Piece, w: Vector3, dt: float) -> void:
 	p.data.turn = move_toward(was, goal, dt * 1.7)
 	if signf(was) != signf(float(p.data.turn)) and absf(goal) > 0.5:
 		G.snd.any("creak", 3, (get_parent() as Node3D).global_transform * pivot(p), -2.0)
-
-
-var _trim_at := -1
-var _trim := {}  # рея -> лучший поворот
-var _trim_wind := Vector3.ZERO
-var _trim_all: Array = []
-
-
-## Что ставят матросы: [ветер, рангоут и штаги, лучший поворот каждого рея]. За один шаг у всей команды он один и тот же.
-func trim() -> Array:
-	if _trim_at != Engine.get_physics_frames():
-		_trim_at = Engine.get_physics_frames()
-		_trim_wind = _wind()
-		_trim_all = spars + lines.filter(func(l: Build.Piece) -> bool: return l.data.role == "stay")
-		_trim.clear()
-		for p: Build.Piece in _trim_all:
-			if p.fix != "yard" or not p.data.has("sail"):
-				continue
-			var best := 0.0
-			var bf := -INF
-			var rest: Vector3 = p.xf.basis.x
-			for k in 13:
-				var a := -SWING + SWING * k / 6.0
-				var n := rest.rotated(Vector3.UP, a).cross(Vector3.UP).normalized()
-				var f := _trim_wind.dot(n) * n.dot(Vector3.FORWARD)
-				if f > bf:
-					bf = f
-					best = a
-			_trim[p] = best
-	return [_trim_wind, _trim_all, _trim]
 
 
 ## Сила ветра на парусах: полотно работает как доска, толкает поперёк себя. Отсюда сами выходят и ход
