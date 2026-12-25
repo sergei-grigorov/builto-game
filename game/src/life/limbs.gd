@@ -52,10 +52,50 @@ func shift(b: String, v: Vector3, k: float) -> void:
 	set_bone_pose_position(i, get_bone_pose_position(i).lerp(rest, k))
 
 
+## Без шкуры: у кого она пухлая, руном, под ней другое тело. Мясо красное.
+func strip(kind: String) -> void:
+	if G._people.has("a_" + kind + "_bare"):
+		become("a_" + kind + "_bare")
+	mi.set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+
+
+## Другое тело на тех же костях.
+func become(name: String) -> void:
+	_name = name
+	mi.mesh = G.people(_name + ("_far" if _far else ""))
+
+
 func near(on: bool) -> void:
 	if on == _far:
 		_far = not on
 		mi.mesh = G.people(_name + ("_far" if _far else ""))
+
+
+## Тело в этой позе гранями, по три точки. m - подробное или простое тело тех же костей.
+func still(m: Mesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var to: Array[Transform3D] = []
+	for b in names.size():
+		to.append(get_bone_global_pose(b) * Transform3D(Basis.IDENTITY, -joints[b]))
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var n := bones.size() / v.size()
+		var p := PackedVector3Array()
+		p.resize(v.size())
+		for i in v.size():
+			var q := Vector3.ZERO
+			for k in n:
+				var f := w[i * n + k]
+				if f > 0.01:
+					q += to[bones[i * n + k]] * v[i] * f
+			p[i] = q
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in idx:
+			out.append(p[i])
+	return out
 
 
 ## Шаг: какой частью круга живёт нога, чтобы стопа не скользила. leg - длина ноги, swing - размах.

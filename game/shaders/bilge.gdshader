@@ -19,8 +19,8 @@ void fragment() {
 	if (along < part.x || along > part.y || !hold(0, w)) discard;
 	vec2 q = w.xz * 0.30;
 	float a = texture(noise_map, q + vec2(sea.y * 0.05, sea.y * 0.03)).g - texture(noise_map, q * 0.8 - vec2(sea.y * 0.04, 0.0)).g;
-	vec3 c = mix(vec3(0.110, 0.470, 0.500), vec3(0.06, 0.17, 0.34), sea.z);
-	c += vec3(0.20, 0.30, 0.27) * (1.0 - sea.z * 0.7) * clamp(1.0 - abs(a) * 16.0, 0.0, 1.0);
+	vec3 c = mix(vec3(0.150, 0.560, 0.640), vec3(0.06, 0.18, 0.36), sea.z);
+	c += vec3(0.16, 0.24, 0.20) * (1.0 - sea.z * 0.7) * st(1.0, 0.0, abs(a) * 9.0);
 	ALBEDO = mix(lin(c), fog_tint.rgb, fog_at(length(w - CAMERA_POSITION_WORLD)));
 	ALPHA = 0.86;
 }

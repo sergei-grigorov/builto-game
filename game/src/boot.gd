@@ -82,17 +82,20 @@ func _home() -> void:
 		v.add_child(Kit.button(Lang.t("Продолжить: ") + str(ws[0].name), func() -> void: _play(ws[0]), true))
 		v.add_child(Kit.button(Lang.t("Мои миры"), _worlds))
 	v.add_child(Kit.button(Lang.t("Новый мир"), _new, ws.is_empty()))
-	v.add_child(Kit.button(Lang.t("Настройки"), func() -> void:
-		var q := _page()
-		var s := _panel(q, 660)
-		s.add_child(SettingsBox.new())
-		s.add_child(Kit.spacer())
-		s.add_child(Kit.button(Lang.t("Назад"), _home))))
+	v.add_child(Kit.button(Lang.t("Настройки"), _settings))
 	v.add_child(Kit.button(Lang.t("Выйти"), func() -> void:
 		_page()
 		_ui.queue_free()
 		G.bye()))
 	v.add_child(Kit.label(str(ProjectSettings.get_setting("application/config/version")), 18, Color(Kit.IV, 0.45)))
+
+
+func _settings() -> void:
+	var s := _panel(_page(), 660)
+	var box := SettingsBox.new()
+	box.relang.connect(_settings)
+	s.add_child(box)
+	s.add_child(Kit.button(Lang.t("Назад"), _home))
 
 
 func _worlds() -> void:

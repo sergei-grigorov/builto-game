@@ -1,5 +1,7 @@
 #include "builto_structure.hpp"
 
+#include <ctime>
+
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
@@ -75,7 +77,19 @@ PackedFloat32Array BuiltoStructure::scan_hull(const TypedArray<Transform3D>& xf,
     return out;
 }
 
+std::int64_t BuiltoStructure::cpu_time() {
+#ifdef CLOCK_THREAD_CPUTIME_ID
+    timespec t{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    return static_cast<std::int64_t>(t.tv_sec) * 1000000 + t.tv_nsec / 1000;
+#else
+    return 0;
+#endif
+}
+
 void BuiltoStructure::_bind_methods() {
+    ClassDB::bind_static_method("BuiltoStructure", D_METHOD("cpu_time"),
+                                &BuiltoStructure::cpu_time);
     ClassDB::bind_method(
         D_METHOD("add", "id", "xf", "size", "props", "grounded", "press", "roof", "pinned"),
         &BuiltoStructure::add);

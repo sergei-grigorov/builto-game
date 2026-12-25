@@ -2378,3 +2378,578 @@ Sabit besi
 Sabit baja
 Bahasa
 Bahasa berganti setelah permainan ditutup dan dibuka lagi
+Meriam ke lubang: roda di geladak, moncong ke luar
+Pecah jadi papan
+Pecah jadi papan...
+Gambar
+Permainan
+Suara
+Panjang kapal sendiri, m
+Galangan, %d m
+Lunas, %d m
+Ukurannya salah? Pecahkan lunas atau gading dengan kapak atau palu: tersisa papan dan ranting. Panjang dan lebar kapal hanya dibatasi jumlah batang kayu.
+Dorong meriam ke lubang yang terbuka: ia berdiri di atas rodanya, moncong ke luar. Sekali tembak butuh 2 mesiu dan satu batu.
+Tidak ada tempat di rakit
+Tidak ada sekoci dan tidak ada bahan rakit: perlu 5 batang kayu atau 12 papan dan tali di palka
+rakit
+Tidak ada kendaraan air: perlu %d rakit atau sekoci, ada %d. Kami berkemah dan mengikat rakit
+Kami mengikutimu lewat air, rakit: %d
+%s: rakit siap, %d. Bongkar kemah dan pimpin kami
+%s: rakit sudah diikat
+%s: sudah mendarat, rakit ditinggal di tepi. Apa perintahmu?
+Mengikat rakit: %d, nanti ditinggal di air. Di kapal: %s
+Jadikan rakit
+Ambil
+Jangan nyalakan api terbuka di geladak: pasang dapur kapal
+Tergeletak bebas, tanpa baji
+Rakit dari ikatan: %d
+Lepas rakit
+Ikat rakit
+Bongkar dulu semua yang ada di rakit
+Pegang batang kayu atau papan. “Bangun” memasangnya ke tetangganya, “Taruh” meletakkannya bebas
+Membangun dan menumpuk itu berbeda. “Taruh” meletakkan batang atau papan bebas, tanpa baji: baris demi baris, di atasnya pada lekukan. Warga desa memungut yang tergeletak di dekat mereka.
+Ikatan kayu bisa jadi rakit: tekan “Jadikan rakit” di tepi atau langsung di air. Di atasnya muat gubuk, ranjang, tungku dengan pemanggang, tiang layar dan perbekalan.
+Ikat dua rakit bersebelahan dengan tali menjadi satu rakit besar. Tarik ikatan ke tepi dengan tali di belakangmu atau dengan kerekan.
+Muatan: %d dari %d kg
+%s: selama kamu pergi mereka membangun %d hal baru. Warga kini: %d
+Pecah jadi bagian
+Tulang: 
+Kumpulkan tulang
+%s: kamu pergi begitu lama sampai rumahmu dianggap tak bertuan. Sekarang ada keluarga tinggal di sana
+%s dari desa %s
+Makanan kami habis. Bagilah sebisamu
+Rumah kami rusak dan tidak ada bahan untuk membangun. Beri kami bahan
+Beri: %s
+\nTidak ada yang cocok di ransel
+Tolak
+%s: baiklah. Akan kusampaikan begitu
+Kelompok tidak suka kamu menolak orang yang kesusahan
+Kelompok senang: kita tidak meninggalkan orang yang kesusahan
+%s: terima kasih! Di desa %s kamu tidak akan dilupakan
+%s: terima kasih, segini pun lumayan
+%s tidak mendapat jawaban dan pulang dengan tangan kosong
+Rumah Baru
+Kehendak Bebas
+Pantai Tenang
+Penghiburan
+Singgah Terakhir
+Griya Anyar
+Merdeka
+Tambatan
+Pinggiran
+Pantai Pahit
+Luka Hati
+Nasib Orang
+Kemah lama tidak melihatmu. Orang-orang merasa ditinggalkan dan pergi ke desa %s
+Kemah lama tidak melihatmu. Orang-orang merasa ditinggalkan dan pergi mencari tempat baru
+%s: bosan menganggur, kami pergi ke desa %s
+%s: bosan menganggur, kami pergi mencari tempat sendiri
+%s: warga baru datang, %d
+%s ikut pergi: teman sendiri tidak diperlakukan begitu
+Yang lain sakit hati demi temannya: mereka akan bekerja lebih buruk
+%s meninggalkan kelompok
+%s tidak bekerja lagi, tapi tetap makan bersama. Begitu ada daratan, ia akan mengambil sekoci dan pergi
+%s mengemasi barang dan menyiapkan sekoci
+Orang-orang buangan sudah mendarat. Di sini tak ada kata baik tentangmu
+%s: tidak ada sekoci dan tidak ada bahan rakit. Dekatkan ke tepi
+%s: mereka mengambil sekoci dan menuju tepi
+%s: mereka mengambil sekoci, %s dan menuju tepi
+Baiklah, kami ikut denganmu. Tapi jangan ulangi lagi
+bermalam
+bersiap berangkat
+memilih tempat untuk rumah
+mencari tempat tinggal
+berjalan ke desa %s
+\nDenganmu hanya duduk di kemah
+\nKamu meninggalkan kami
+\nPergi. Tak ada yang perlu dibicarakan
+Minta maaf: %d koin
+Koin kurang: perlu %d
+Di “%s” sekarang ada %d orang, untuk laju penuh perlu %d
+musuh
+marah
+mengamatimu
+mengenalmu
+teman
+desa sendiri
+memukuli orang
+membunuh orang
+membakar rumah
+merusak milik orang
+mencuri dari peti orang
+membuang orangnya sendiri ke laut
+meninggalkan orangnya sendiri
+%s: mereka melihatnya. Reputasi %d
+Orangmu sendiri melihat perbuatanmu. Kelompok jadi muram
+%s: kami tidak mau ikut yang begini. Kami pergi
+%s: tamu dari desa %s bercerita bahwa kamu %s
+%s: sampai kabar ke sini bahwa kamu %s
+%s pergi ke desa %s dan melaporkanmu
+%s bersiap pergi entah ke mana
+%s: baiklah, aku tidak melihat apa-apa
+%s mengobrol dengan warga dan menceritakan semua tentangmu
+diusir, menunggu daratan
+, sakit hati
+, tidak puas
+pergi ke desa untuk menceritakan yang dilihatnya
+Bujuk agar diam: 15 koin
+Orang kami tidak akan ikut denganmu: kami ingat caramu memperlakukan orang
+Orangmu di kemah lama tidak melihatmu dan bilang kamu meninggalkan mereka
+%s: yang lain pergi denganmu, aku terus duduk di kemah. Ajak aku juga
+%s berburu: kelompok kenyang
+Tumpukan bahan bangunan: %s
+Di tusuk tinggal tulang
+Ambil tulangnya
+Ke tumpukan desa: untuk rumah baru
+, kota
+, di tepi
+Tanpa kapal
+Di darat
+Kelompok: %d
+Belum ada siapa pun di sini. Bantu sebuah desa dan bicaralah dengan warganya: saat mengobrol mereka bisa diajak ke kelompok. Makin baik namamu, makin mau mereka ikut.
+Dipilih: %d dari %d
+Orang yang dipilih ada di tempat berbeda: tugas hanya bisa diberikan kepada yang bersama.
+Gr. %d
+gr. %d
+Jabatan
+ dan %d lagi
+Ke darat, bersamaku
+%s: sekarang bersamamu
+Ke kapal, %d m
+Tempat tugas
+Grup %d
+Ke grup ekspedisi
+Usir dari kapal
+Pulangkan
+Benar mau diusir? Ini tidak akan dimaafkan
+%s: bukan anggota kelompok lagi
+Kamu membuang orang kami ke laut. Pergilah selagi selamat.
+Kami menunggumu di kemah, kamu tidak datang. Katakan, mau apa.
+Kami dengar kamu meninggalkan orangmu sendiri. Mau apa?
+Kami dengar kamu %s. Awas, di sini jangan begitu.
+. Kami kelaparan: perbekalan habis. Bawa makanan, kami tidak akan lupa.
+senang hati ikut
+mungkin mau
+sepertinya tidak mau
+Jual rumahku: %d koin
+Sepakat! Rumahnya bagus, akan kami isi satu keluarga. Ini %d koin.
+ Hanya itu isi kas.
+galiung
+galiung diluncurkan
+%s: kapal dimuati barang dan dikirim ke desa %s
+%s: datang kapal barang dari desa %s
+%s: kapal kembali dari desa %s
+Awak mendorong kapal lepas dari beting, perjalanan berlanjut
+Kapal dari desa %s kandas
+%s: dasar kapal berlumut, kapal ditarik ke galangan
+%s: gadingnya terlalu sedikit dan sisi kapal jebol. Akan ditarik dan dibuat ulang
+%s: kapal kembali ke air
+%s: kapal dipasangi tiang seperti milikmu
+kandas, menunggu air naik
+berdagang
+membawa barang ke desa %s
+%s: penebang kayu pergi beberapa hari mencari batang kayu
+%s: penebang kayu kembali, batang: %d
+%s, penebang kayu dari desa %s
+Menghanyutkan batang kayu ke rumah
+Menyiapkan persediaan kayu, batang: %d
+%s: tetangga dari desa %s membawa makanan
+Bantu sebuah desa dan ajak warganya ke kelompok. Kelompoknya satu: ada yang pergi denganmu, ada yang tinggal di kemah, ada yang bertugas di kapal. Siapa di mana, kamu tentukan lewat perintah.
+Tidak semua mau: yang terpenting nama baikmu di desa itu. Makanan yang kamu taruh di meja rumah mereka juga membantu.
+Tombol awan membuka perintah. Pilih satu orang, beberapa, satu grup, atau seluruh tempat, lalu beri perintah. Grup berguna untuk ekspedisi: sebagian ikut denganmu, sisanya menjaga kemah.
+Kemah yang lama ditinggal bubar sendiri: orang-orang pergi ke desa yang dikenal atau mendirikan desa sendiri. Di sana tak ada kata baik tentangmu.
+Yang tak pernah diajak ekspedisi makin tidak puas: menggerutu, bekerja buruk, dan suatu hari pergi. Ajaklah bergiliran.
+Yang diusir dari kapal menunggu daratan, mengambil sekoci, dan menetap di tepi. Yang lain tidak akan melupakannya.
+Sudah membuat kapal kedua? Berdirilah di dekatnya dan kirim orang lewat perintah. Yang pertama menjadi juru mudi.
+Perbekalan desa milik bersama: diisi oleh ladang, nelayan, dan pemburu. Kalau habis, mereka datang meminta padamu. Bantuan menaikkan nama baikmu, penolakan menurunkannya dan merusak suasana kelompok.
+Kalau memukul, membakar, merusak milik orang, atau membuka peti di depan saksi, tetangga pun akan tahu. Kalau orangmu sendiri melihat, mereka akan pergi melaporkanmu.
+Rumahmu di desa bisa dijual kepada warganya. Kalau lama ditinggal, mereka akan menempatinya.
+rumah panjang untuk dua keluarga
+rumah dua lantai
+rumah tiga lantai
+rumah besar
+lumbung
+ruang bawah tanah
+lantai dua di atas rumah lama
+Air hampir habis: kapal berbelok ke pulau
+Kapal merapat ke tepi: awak bermalam dan mengisi perbekalan
+%s: kapal kandas, mereka mencoba menggalinya
+%s: kapal terjebak total, dibongkar langsung di air
+%s: kapal tidak bisa lewat, akan ditarik ke tepi dan dibongkar
+%s: kapal sudah dibongkar, papan dan batang kayunya akan dipakai
+%s: berhasil digali, kapal mengapung lagi
+%s: saratnya terlalu dalam untuk perairan ini, harus dibongkar
+Kapal itu mengenalimu dan lewat begitu saja: namamu sudah seburuk-buruknya
+Kapal dari desa %s melihatmu dan mendekat
+Hei, yang di air! Naiklah, kami antar. Kalau mau, tinggal saja jadi awak
+Naik, sampai desa terdekat
+Jadi awak kapal
+Tidak usah, jalan terus
+Kabar tentangmu buruk, tapi di laut tak ada yang kami tinggalkan. Kami menuju desa %s
+Ini roti, hangatkan badan. Kami menuju desa %s, turunlah kapan saja
+Kami melewati desa %s: kalau tujuanmu ke sini, turunlah
+Sampai. Selanjutnya sendiri, semoga beruntung
+Sampai! Kapten membayarmu: %d koin
+Kapal tiba tanpamu, tidak ada bayaran
+%s: kapten, dia membujuk orang kita! Mereka tidak mau bicara lagi denganmu
+%s: kapten, dia membujuk orang kita!
+Kapten menurunkanmu ke sekoci: dayung, roti, dan pergilah ke mana saja
+Dikurung di palka
+Sepanjang jalan kamu dikurung di palka dan diberi makan sekali sehari. Di desa %s kamu didorong ke darat
+Kapal dan muatannya sekarang milikmu
+Dari tepi semuanya terlihat
+Tepi tidak terlihat, tidak ada saksi
+bertahan
+sedang singgah
+%s: kabar tentangmu buruk, kami tidak mau
+%s: sepakat. Ikut kami sampai tujuan, di sana kami bayar
+%s: kami dengar tentangmu. Baiklah, ikut saja, tapi bayarannya lebih kecil
+Traktir awak: %s %d
+%s: terima kasih, kami masih kenyang
+%s: nah, begitu baru teman! Awak makin percaya padamu
+%s: kamu sudah seperti orang kami
+%s: tidak, aku ada pelayaran dan keluarga di darat
+Awak melawan balik
+Kamu dikurung di penjara. Barangmu ada pada penjaga. Jalani hukuman lalu dibebaskan, atau coba kabur
+Orangmu dikurung bersamamu: %d
+Orangmu juga mengangkut. Sisa takaran: %d
+Orangmu: gara-gara kamu kami dipenjara. Kami tidak mau mengenalmu lagi
+Kamu di luar! Barangmu ada di pos, tapi penjaga dekat
+Menuju bebas: %s hari
+%s: penjaga datang menangkapmu. Menyerah atau lari
+%s: pergi, dan jangan kembali tanpa hadiah!
+%s: baiklah, yang lalu biarlah berlalu... Datanglah kapan saja
+Ini kapak dan roti. Bawa lagi batang kayu, papan, atau batu, takaran: %d. Jangan jauh-jauh
+Sudah gelap: kapak diserahkan, kembali ke sel. Makan malam di sana
+Penjaga: Mau ke mana? Selangkah lagi, itu kabur
+Diterima. Sisa takaran: %d
+Penjaga tidak memaafkan pelarianmu
+Tertangkap dan dibawa kembali. Hukumannya kini lebih lama
+Hukumanmu selesai: kamu dibebaskan dan barangmu dikembalikan. Tapi mereka ingat
+Kamu kabur dari penjara! Di desa ini kamu tidak disukai
+, sudah goyah %d%%
+Pintu terkunci dari luar
+Tawarkan kerja
+Penjaga: Baiklah. Siang mengangkut kayu dan batu, malam tidur di sini. Selesai, kamu bebas
+Minta air
+Penjaga memberi segayung air
+Goyangkan dengan tangan
+Tanganmu berdarah
+dipenjara bersamamu
+penjaga
+Penjaga: Hei, suara ketukan apa itu?
+Takaran yang harus dibawa: %d
+Serahkan: %s
+Penjaga: Tangkap dia!
+Penjaga menuju pintu
+Penjaga: Terowongan?! Cukup, kamu tak akan keluar hidup-hidup
+Penjaga menemukan terowongan: memukulmu, menimbunnya, dan menambah hukuman
+Penjaga melihat batang yang goyah, memukulmu, dan memasangnya kembali
+Penjaga menyodorkan roti dan air
+Menyerah
+Ditahan
+Tidak ada tempat mengurungmu: kamu diusir ke luar desa
+Kamu dilarang masuk ke sini. Kecuali membawa hadiah
+Beri hadiah: %s %d
+%s: baiklah, kamu boleh di sini sampai sore. Reputasi %d
+%s: kamu tidak disukai di sini. Dengan hadiah boleh masuk, kalau tidak, pergilah
+Diusir dari desa
+Gara-gara kamu aku dipenjara. Pergi
+Desa pesisir membuat kapal sendiri dan pergi berdagang. Di kapal yang kamu temui kamu bisa jadi awak: ikut sampai tujuan, kamu dibayar. Kalau kamu di air atau di rakit, mereka akan menjemputmu.
+Mau membujuk awak kapal orang? Bagi dulu makananmu dengan mereka. Kalau terlalu cepat, mereka melapor ke kapten: kamu diturunkan ke sekoci atau dikurung sampai pelabuhan.
+Karena mencuri dan berkelahi kamu bisa diusir dari desa. Datanglah dengan hadiah: kamu boleh masuk setengah hari, dan hubungan pelan-pelan membaik.
+Karena membunuh dan membakar kamu dipenjara. Jalani hukuman, tawarkan kerja di pintu, goyangkan batang kayu dengan tangan, atau gali terowongan di bawah dinding. Penjaga mendengar ketukan di dekatnya dan menengok ke dalam.
+Anggota kelompok yang ada di dekatmu ikut dikurung, dan setelah bebas pergi selamanya.
+Pasangan batu
+Dinding berplester
+%s: papan perahu di tepi sudah terpasang, sekarang diter
+%s: perahu baru diluncurkan dari tepi
+%s: perahu yang jadi dibalik agar kering di samping yang lain
+Ambil batang kayu
+Ambil papan
+Taruh di tumpukan
+Ambil barang
+Bawa semuanya
+Tinggalkan untuk desa
+%s: perahu dijemur terbalik
+Di sini terlalu dangkal untuk perahu
+fluyt
+kapal Hindia Timur
+%s: para pelaut bercerita bahwa %s sudah kosong
+%s: kapal sudah pulang
+Kita di sini sekitar sehari. Kalau tetap jadi awak, kita lanjut
+Bisa ke darat dengan sekoci
+Berlabuh di lepas pantai: %s dari desa %s, sekoci mengangkut barang
+Merapat di dermaga: %s dari desa %s
+Kita berangkat sejam lagi, jangan terlambat
+Kapal berangkat tanpamu
+Lepas tali! Kita ke desa %s
+Lepas tali! Kita melaut
+%s: kapal berangkat ke desa %s
+Kapten: di sini dulu ada kota... Tinggal puing
+Kapten: di sini dulu ada orang... Tinggal puing
+Kapten: ambil yang tersisa. Kayu dan batu akan berguna
+Awak turun ke darat: kemah, air, buruan, dan bahan dari rumah kosong
+Kemah dibongkar, palka penuh kayu dan batu. Kita ke pelabuhan lain
+awak jaga
+Kami membongkar muatan
+Kami mengambil air dan makanan
+Sebentar lagi berangkat
+Membongkar puing, mengambil air dan buruan
+Kita melaut
+Kita ke desa %s
+Kapal dari desa %s
+Ke darat dengan sekoci
+Ke kapal dengan sekoci
+pendayung
+kepala sekoci
+Kami ke darat
+Kami mengangkut barang dari kapal ke darat
+Kami membawa air dan makanan ke kapal
+Kami mengambil air dan buruan untuk perjalanan
+Kayu dan batu dari rumah kosong dipakai untuk perbaikan
+kuli angkut
+Membawa barang ke gudang
+Membawa bekal ke kapal
+%s hancur. Yang selamat pergi ke desa %s
+%s hancur. Yang selamat mencari tempat menetap
+%s: para pengungsi bilang kamulah yang menghancurkan rumah mereka
+Kamu yang menghancurkan kami. Pergi
+Desa kami sudah tiada, kami mencari orang
+Beri makanan untuk jalan: %s %d
+%s: terima kasih, orang baik. Kami tak akan lupa
+%s: makan dulu dan sampai ke tempat orang
+%s: orang baik, bawalah kami! Tangan ada, rumah sudah tak ada
+perdagangan pindah ke tempat lain
+tanah tak lagi menghasilkan
+sumur mengering
+kelaparan menyiksa
+rumah-rumah hancur
+tetangga terus mengganggu
+%s: bersamamu keadaan membaik, kami akan terus tumbuh
+%s: %s, orang mulai pergi
+%s: orang-orang batal pergi
+Mereka pergi dari desa %s: %s
+%s: %d orang lagi berkemas dan pergi
+%s: penduduk terakhir sudah pergi. Tempat ini ditinggalkan
+%s: tak ada siapa pun. Katanya %s, lalu orang pergi
+%s: puing dibongkar, rumah baru akan berdiri di situ
+%s: bangunan lama diperbaiki
+Kami akan menghuni tempat kosong: %s
+Ke tempat kosong %s berangkat kapal berisi pemukim
+%s: para pemukim sudah mendarat
+Di desa %s sesak, kami bangun tempat sendiri
+%s: sudah sesak, yang muda pergi membangun tempat sendiri
+%s: tempat kosong, tak ada yang tinggal di sini
+%s: rumah baru sedang dibangun
+rumah batu dua lantai
+rumah batu tiga lantai
+gudang
+pelabuhan
+dermaga dengan titian
+menara lonceng
+tembok kota
+kedai minum
+sel pemabuk
+panggung di alun-alun
+penjara
+%s menjadi kota besar
+pembuat kapal
+pengembara
+pemimpin
+Kami membuat kapal, kurang tenaga
+Kami berpindah-pindah, hidup dari hutan
+Tambang butuh orang. Ikut?
+Kapal siap %d%%
+Bawa batang kayu atau papan, takaran: %d
+Bawa batu atau tanah liat, takaran: %d
+Bawa serat atau tali, takaran: %d
+Cari makanan, porsi: %d
+Tambang butuh penyangga, batang kayu: %d
+Angkut tanah dan batu dari tambang, takaran: %d
+Gali bijih di tambang, bongkah: %d
+Ajak ke regumu
+%s: aku betah di sini
+Minta ikut regu
+Pergi ke tambang
+Bukan untukku, beri tugas lain
+Makan bersama semua
+%s: duduklah, kuali milik bersama
+Beri pekerjaan lain
+Tinggalkan regu
+%s: baiklah, selamat jalan. Jalan ke api unggun kamu tahu
+%s: kami sudah dengar tentangmu. Tidak, kami tak mau masalah
+%s: tenaga tambahan perlu. Tinggal dan makan bersama kami, tugas dariku
+%s: kami banyak, jadi aturannya ketat. Tugas tepat waktu, malam di api unggun, jangan ambil milik orang
+%s: kalau tak mau bekerja, pergilah sendiri
+%s: %s. Kami tak butuh orang begitu, pergi
+%s: %s. Kupotong dari bagianmu, koin: %d
+%s: %s. Jangan ulangi
+tugas belum selesai, waktunya habis
+sudah gelap, kamu tak ada di api unggun
+%s: kami mau menggali bijih. Ada yang memecah batu, ada yang memasang penyangga dan mengangkut tanah. Ikut?
+%s: bagus. Bagianmu: %d koin
+%s sekarang ikut denganmu
+Pemimpin: kami mencari urat bijih. Sementara itu siapkan penyangga
+Di tepi terdengar kapak: orang dari desa %s membuat kapal
+Asap perkemahan: pengembara dari desa %s
+Para pengembara berangkat. Jangan tertinggal
+Para pengembara berkemas dan melanjutkan jalan
+Kapal sudah di air! Naiklah: kita ke desa %s, hasilnya untuk semua
+Para penggemar meluncurkan kapal mereka dan pergi ke desa %s
+Kapal sudah di air! Belum ada tujuan, pakailah juga
+Para penggemar meluncurkan kapal mereka
+Para pekerja merampas upahmu, koin: %d
+Regu tak mau mengenalmu lagi
+Pengungsi bergabung dengan pengembara, %d
+Hukumannya mati, sisa hari: %s. Barangmu ada pada penjaga. Tebus dengan bahan atau lari
+Hukuman sudah dijalankan
+dihukum mati
+Hari menuju hukuman mati: %s
+karena mencuri
+karena berkelahi
+karena membakar lumbung
+karena utang
+karena mengamuk saat mabuk
+%s: salah satu warganya dipenjara, %s
+%s mencuri bekal di desa %s. Kamu yang akan ditagih
+%s: di sini itu dihukum penjara
+Tertangkap dan dibawa kembali. Hukuman tetap berlaku
+Tebus diri: takaran bahan %d
+Tebusan: takaran bahan %d, kamu dan kemah punya %d
+Dipenjara %s
+%s: sekarang juga! Begitu keluar, aku ikut kamu
+Tahanan: %d. Siapa pun kuberikan demi bahan untuk desa, takaran: %d
+Tebus tahanan: %s
+Kami tak bisa memberi makan lebih banyak orang
+%s: bawalah. Tapi jangan bawa dia ke sini lagi, biar menunggu di luar desa
+menunggu di luar desa
+, mantan tahanan
+%s: rumah kayu lama dibongkar, gantinya rumah batu
+Pulang, sudah sore
+Menuju perahu
+Kami membawa makanan dan air ke kapal
+Kami menarik jala
+Kami membawa tangkapan ke gudang
+Bersiap melaut
+tukang perahu
+Kelompok kerja
+Pemilik kedai: Sepertinya kamu sudah cukup minum
+Kebanyakan minum
+Pagi di sel pemabuk. Denda %d koin, lalu bebas
+Pagi di sel pemabuk. Tak ada uang denda, mereka akan ingat
+Pagi. Kamu terbangun di luar desa, koin berkurang %d
+Angkat cangkir! Di sini orang akan memujimu. Reputasi %d
+%s: di alun-alun dibacakan hukuman, terhukum: %s. Ia bisa ditebus dari algojo
+%s: hukuman sudah dijalankan
+nyonya kedai
+pemilik kedai
+Orang sepertimu tidak kami layani
+Minum secangkir: %d koin
+Makan: %d koin
+%s: kuali kosong, bekal habis
+Sup hangat dengan roti. Mengenyangkan
+Dengarkan obrolan
+Traktir semua: %d koin
+Bermalam: %d koin
+bersantai di kedai
+menuju kedai
+tidur menghilangkan mabuk
+penjaga sel pemabuk
+Minum air asinan
+%s: sudah enakan? Jangan sampai tertangkap lagi
+algojo
+Kulepas terhukum demi bahan untuk desa, takaran: %d
+Tebus terhukum: %s
+%s: kamu menang, bawalah. Ia tak boleh lagi ke desa ini
+terhukum
+mendengarkan hukuman
+Copot batu
+, ditinggalkan
+tak berpenghuni
+, kota besar
+Tidak setiap desa menjadi kota: tiap tempat punya batas, dan hanya bantuanmu yang bisa menaikkannya. Kelaparan, kehancuran, dan hilangnya perdagangan mengusir orang. Beri makan, mereka akan bertahan. Rumah kosong tak bertuan, tapi penghuni baru bisa datang.
+Tiga pembunuhan di satu desa, atau kabur setelah membunuh, dan kamu dihukum mati. Tebus diri dengan bahan di pintu penjara atau lari selagi sempat.
+Di kedai kota kamu bisa minum, makan, mendengar kabar, mentraktir semua, dan bermalam. Empat cangkir berturut-turut, dan kamu bangun di sel pemabuk.
+garis
+sepuhan emas
+Lentera buritan
+Lentera jangkar
+Lentera geladak
+Lampu kabin
+Lentera kaleng
+Pelita
+Tempat lilin
+Kandelabrum
+Lilin dinding
+Lampu gantung roda
+Lampu gantung
+Lampu jalan
+Anglo
+Lentera labu
+Rantai
+Terlalu rendah untuk digantung
+Gantung
+Gantung di kait
+Gantung di ranting
+Pasang
+Paku ke dinding
+Digantung di langit-langit, balok, atau andang
+Dipasang di dinding atau lambung
+Diletakkan di tempat rata
+Cara lain: 
+Gantungan: %s m
+Untuk menggantung lebih rendah perlu tali atau rantai
+: habis terbakar
+Tak ada bahan bakar: isi dulu
+Turunkan
+Naikkan
+Ayunkan
+Peninggian lambung dari papan sendiri: awal dipotong miring, ujung di gading
+Menyala lama dan tahan hujan. Digantung di dinding, balok, andang, atau dahan.
+Paling besar, terlihat dari jauh. Dipasang di buritan atau dinding.
+Untuk berlabuh. Bisa digantung di mana saja.
+Jendela dari tanduk, tidak pecah. Bisa digantung di mana saja.
+Tergantung dalam cincin dan tetap tegak meski kapal miring.
+Lilin di balik kaleng berlubang: tak padam oleh angin.
+Sumbu dalam lemak, paling sederhana.
+Diletakkan di meja.
+Tiga lilin. Diletakkan di meja.
+Dua lilin, dipaku ke dinding.
+Enam lilin. Digantung di balok atau langit-langit.
+Enam lilin dengan rantai di langit-langit.
+Dipasang di jalan.
+Keranjang bara. Memakai arang kayu.
+Ada lilin di dalamnya.
+Untuk menggantung lampu dan lentera lebih rendah.
+%s: rumah baru mulai dibangun dari bahanmu
+%s: terima kasih! %s akan dipakai
+Warga akan membawa ini ke lokasi bangunan
+tanpa gundukan tanah
+tanpa bangunan
+tanpa orang dan hewan
+kosong, ketajaman 50%
+Kamu masih kuat sekitar %d jam lagi
+Tidur nyenyak: tenaga pulih lebih cepat, luka sembuh
+Tidurmu buruk: basah kuyup kena hujan
+Tidurmu buruk: terganggu lapar dan haus
+Tidur seadanya: tanah itu keras, kamu perlu alas tidur atau hamak
+Kamu mengantuk
+Kamu butuh tidur: tenaga pulih lambat, luka tidak sembuh
+Matamu terpejam. Tidurlah, walau di tanah
+, cukup tidur
+, mengantuk
+Kamu makin lelah sepanjang hari, lebih cepat jika berlari, bekerja keras, atau terluka. Ujung abu-abu pada bilah tenaga adalah kelelahan: tenaga tidak akan sampai ke sana sebelum kamu tidur.
+Semalam di ranjang, alas tidur, atau hamak menghapus semua kelelahan, di tanah hanya sebagian. Dingin, hujan, dan lapar mengganggu tidur. Jika tidurmu nyenyak, selama beberapa jam tenaga pulih lebih cepat dan luka sembuh.
+Bidik kepala: pukulannya lebih kuat. Hewan yang terluka pincang dan melemah, dan jika lari, ikuti tetesan di tanah.
+penghalusan tepi sebelumnya
+tepi rumput seperti jalan
+Kosongkan satu tempat di ransel: batu besar dibawa dengan tangan
+Keruk abu
+Kayu basah: menggosok dua kali lebih lama
+Tangga tergantung di sisi kapal: berenanglah ke sana
+Sisi kapal tinggi dan tangga tidak diturunkan
+Naik ke kapal
+Tidak ada tempat berpijak di kapal
+Buat meja kerja: 1 gelondong, 4 tongkat, 2 tali
+Saat hujan kayu basah, api lebih lemah dan cepat habis, dan badai petir memadamkannya: buat atap peneduh.

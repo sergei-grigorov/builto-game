@@ -1,3 +1,4 @@
+#include "builto/relief.hpp"
 #include "builto/thin.hpp"
 #include "builto/world.hpp"
 
@@ -34,6 +35,31 @@ TEST_CASE("В мире есть все природные зоны, а нача�
                 land +=
                     g.height(static_cast<float>(i) * 12, static_cast<float>(j) * 12) > 0 ? 1 : 0;
         CHECK(land > 20);
+    }
+}
+
+TEST_CASE("Река и озеро пресные до самого берега, море солёное") {
+    for (const unsigned seed : {22909805U, 7U, 4242U}) {
+        const Generator g(seed);
+        int river = 0, bank = 0, lake = 0, sea = 0, wrong = 0;
+        for (int i = -150; i <= 150; ++i)
+            for (int j = -150; j <= 150; ++j) {
+                const Column c = g.column(static_cast<float>(i) * 11, static_cast<float>(j) * 11);
+                if (c.height > -0.2F)
+                    continue;
+                if (c.height < -9)
+                    wrong += c.salt ? 0 : 1; // таких глубоких рек и озёр не бывает
+                sea += c.salt ? 1 : 0;
+                river += !c.salt && c.river > 0.5F ? 1 : 0;
+                bank += !c.salt && c.river > 0 && c.river < 0.3F ? 1 : 0;
+                lake += !c.salt && c.river <= 0 ? 1 : 0;
+            }
+        CAPTURE(seed);
+        CAPTURE(sea);
+        CAPTURE(lake);
+        CHECK(wrong == 0);
+        CHECK(river > 100);
+        CHECK(bank > 3);
     }
 }
 
@@ -126,7 +152,19 @@ TEST_CASE("Насыпь ложится горкой, а не столбом") {
 TEST_CASE("Киркой камень берётся, лопатой нет; широкий свод слабый, узкий держит") {
     World w(9);
     float x = 0, z = 0;
-    while (w.gen().height(x, z) < 6)
+    // Место, где на девяти метрах вокруг сплошной камень: на прибрежной равнине там ещё земля.
+    const auto rock = [&](float px, float pz) {
+        const Column c = w.gen().column(px, pz);
+        for (int i = 0; i < 27; ++i) {
+            const float qx = px + static_cast<float>(i % 3 - 1) * 4,
+                        qy = c.height - 7 - static_cast<float>(i / 9) * 2,
+                        qz = pz + static_cast<float>(i / 3 % 3 - 1) * 4;
+            if (w.density(qx, qy, qz) < 0.5F || material_hardness(w.material(qx, qy, qz)) < 0.35F)
+                return false;
+        }
+        return c.height > 6;
+    };
+    while (!rock(x, z))
         x += 9;
     const float y = w.top(x, z) - 9;
     const EditResult soft = w.dig({x, y, z}, 1, 0.3F, 1);
@@ -264,4 +302,439 @@ TEST_CASE("Реки новых миров глубокие по всей дли�
         CHECK(river > 20);
         CHECK(sea > 20);
     }
+}
+
+TEST_CASE("Берег реки пологий, с песчаной полосой, а старые миры не меняются") {
+    for (const std::uint32_t seed : {1U, 7U, 12U}) {
+        const Generator g(seed), old(seed, 3);
+        int banks = 0, steep = 0, sand = 0;
+        double was = 0, now = 0;
+        for (int i = -300; i < 300; ++i)
+            for (int j = -60; j < 60; ++j) {
+                const float x = static_cast<float>(i) * 3, z = static_cast<float>(j) * 15;
+                const Column c = g.column(x, z);
+                float half = 0;
+                const float d = g.river_at(x, z, half) - half;
+                if (c.height < 0.05F || c.height > 0.6F || d < 0 || d > 8)
+                    continue;
+                const auto slope = [&](const Generator& q) {
+                    return std::hypot(q.height(x + 1, z) - q.height(x - 1, z),
+                                      q.height(x, z + 1) - q.height(x, z - 1)) /
+                           2;
+                };
+                ++banks;
+                const float s = slope(g);
+                now += s;
+                was += slope(old);
+                steep += s > 0.45F ? 1 : 0;
+                sand += g.beach(x, z, c) > 0.36F || c.biome == B_BEACH ? 1 : 0;
+            }
+        INFO("сид ", seed, " берегов ", banks, " круто ", steep, " песок ", sand, " уклон ",
+             now / banks, " был ", was / banks);
+        CHECK(banks > 60);
+        CHECK(steep * 20 < banks);
+        CHECK(sand * 10 > banks * 8);
+        CHECK(now / banks < 0.2);
+    }
+}
+
+TEST_CASE("У пятой версии берег просторный, а холмы и горы никуда не делись") {
+    for (const std::uint32_t seed : {1U, 7U, 12345U}) {
+        const Generator g(seed), old(seed, 4);
+        int coast = 0, steep = 0, was = 0, high = 0, high_was = 0, land = 0;
+        for (int i = -100; i < 100; ++i)
+            for (int j = -400; j < 400; ++j) {
+                const float x = static_cast<float>(i) * 20, z = static_cast<float>(j) * 5;
+                const auto rise = [&](const Generator& q) {
+                    float most = 0;
+                    for (int k = 0; k < 8; ++k) {
+                        const float a = static_cast<float>(k) * 0.785F;
+                        most = std::max(most, q.height(x + 14 * std::cos(a), z + 14 * std::sin(a)));
+                    }
+                    return most > 5;
+                };
+                const float h = g.height(x, z), o = old.height(x, z);
+                land += h > 0 ? 1 : 0;
+                high += h > 20 ? 1 : 0;
+                high_was += o > 20 ? 1 : 0;
+                if (h > 0 && h < 0.6F) {
+                    ++coast;
+                    steep += rise(g) ? 1 : 0;
+                }
+                if (o > 0 && o < 0.6F)
+                    was += rise(old) ? 1 : 0;
+            }
+        INFO("сид ", seed, " кромки ", coast, " круто ", steep, " было ", was, " высоко ", high,
+             " было ", high_was, " суши ", land);
+        CHECK(coast > 300);
+        CHECK(steep * 25 < coast);
+        CHECK(steep <= was);
+        CHECK(high * 2 > high_was);
+    }
+}
+
+TEST_CASE("Дорога ложится на землю отрезками, край рваный, а сохранять в мире нечего") {
+    World w(7);
+    CHECK(w.road(100, 100) == 0.0F);
+    w.set_roads(3, {80, 100, 120, 100, 2.5F});
+    CHECK(w.road(100, 100) > 0.95F);
+    CHECK(w.road(100, 101) > 0.8F);
+    CHECK(w.road(100, 106) == 0.0F);
+    CHECK(w.edited().empty());
+    w.set_roads(4, {100, 80, 100, 120, 1.0F});
+    CHECK(w.road(100, 118) > 0.6F);
+    w.set_roads(3, {});
+    CHECK(w.road(112, 100) == 0.0F);
+    CHECK(w.road(100, 118) > 0.6F);
+}
+
+TEST_CASE("На береговых обрывчиках песок не белеет: доли травы и песка вместе не больше единицы") {
+    World w(7, 3);
+    int coast = 0, white = 0;
+    for (int cx = -24; cx < 24; ++cx)
+        for (int cz = -24; cz < 24; ++cz) {
+            const MeshData m = w.build_part({cx, 0, cz});
+            for (std::size_t i = 0; i * 2 < m.uv.size(); ++i) {
+                const float grass = m.uv[i * 2], sand = m.uv2[i * 2];
+                if (grass <= 0.01F || sand <= 0.01F || sand > 1.0F)
+                    continue;
+                ++coast;
+                white += grass + sand > 1.03F ? 1 : 0;
+            }
+        }
+    INFO("береговых вершин ", coast, " белых ", white);
+    CHECK(coast > 500);
+    CHECK(white == 0);
+}
+
+namespace {
+/// Ровное место с дёрном не у самой воды.
+Vec3 meadow(const World& w) {
+    for (int i = 0; i < 4000; ++i) {
+        const float r = 6.0F * std::sqrt(static_cast<float>(i)), a = 2.4F * static_cast<float>(i),
+                    x = r * std::cos(a), z = r * std::sin(a), h = w.gen().height(x, z);
+        if (h < 3 || w.material(x, h - 0.15F, z) != M_TURF)
+            continue;
+        float most = 0;
+        for (int k = 0; k < 8; ++k) {
+            const float t = 0.785F * static_cast<float>(k);
+            most = std::max(
+                most, std::fabs(w.gen().height(x + 3 * std::cos(t), z + 3 * std::sin(t)) - h));
+        }
+        if (most < 0.35F)
+            return {x, h, z};
+    }
+    return {};
+}
+} // namespace
+
+TEST_CASE("Дёрн срезается с первого удара: под лопатой сразу земля, а вокруг трава цела") {
+    World w(7);
+    const Vec3 p = meadow(w);
+    REQUIRE(p.y > 0);
+    w.dig({p.x, p.y - 0.22F, p.z}, 0.52F, 0.3F, 1.0F);
+    const float y = w.top(p.x, p.z);
+    CHECK(y < p.y - 0.1F);
+    CHECK(w.material(p.x, y - 0.12F, p.z) != M_TURF);
+    CHECK(w.material(p.x + 2.5F, w.top(p.x + 2.5F, p.z) - 0.12F, p.z) == M_TURF);
+}
+
+TEST_CASE("Копнули - дёрн снят только там, где земля ушла вниз, а не заплатами вокруг") {
+    int off = 0;
+    for (const std::uint32_t seed : {7U, 11U, 42U}) {
+        World w(seed), v(seed);
+        const Vec3 p = meadow(w);
+        for (int i = 0; i < 3; ++i)
+            v.dig({p.x, p.y - 0.35F * static_cast<float>(i), p.z}, 0.9F, 0.3F, 1.0F);
+        for (int i = -6; i <= 6; ++i)
+            for (int j = -6; j <= 6; ++j) {
+                const float x = (std::round(p.x / VOX) + static_cast<float>(i)) * VOX,
+                            z = (std::round(p.z / VOX) + static_cast<float>(j)) * VOX;
+                const float was = w.top(x, z), now = v.top(x, z);
+                if (now > was - 0.02F && w.material(x, was - 0.1F, z) == M_TURF &&
+                    v.material(x, now - 0.1F, z) != M_TURF)
+                    ++off;
+            }
+    }
+    CHECK(off <= 2); // у самой кромки одна-две точки спорные, а заплаты - это десятки
+}
+
+TEST_CASE("Устье пещеры: трава кончается у края, а не лоскутами на дне") {
+    World w(7);
+    w.set_soft(true);
+    int found = 0;
+    for (int i = -60; i < 60 && found < 3; ++i)
+        for (int j = -60; j < 60 && found < 3; ++j) {
+            const float x = static_cast<float>(i) * 4, z = static_cast<float>(j) * 4;
+            const Column c = w.gen().column(x, z);
+            if (!w.gen().mouth(x, z, c, VOX) || c.height - w.top(x, z) < 1.0F)
+                continue;
+            ++found;
+            const auto cx = static_cast<std::int32_t>(std::floor(x / CHUNK)),
+                       cz = static_cast<std::int32_t>(std::floor(z / CHUNK));
+            const std::vector<std::uint8_t> map = w.lawn(cx, cz);
+            const auto u = static_cast<std::size_t>((x / CHUNK - static_cast<float>(cx)) * LAWN),
+                       q = static_cast<std::size_t>((z / CHUNK - static_cast<float>(cz)) * LAWN);
+            CHECK(map[(q * LAWN + u) * 2] < 90);
+            const MeshData m =
+                w.build_chunk({cx, static_cast<std::int32_t>(std::floor(c.height / CHUNK)), cz});
+            for (std::size_t k = 0; k < m.pos.size() / 3; ++k) {
+                const float px = m.pos[k * 3] + static_cast<float>(cx) * CHUNK,
+                            pz = m.pos[k * 3 + 2] + static_cast<float>(cz) * CHUNK,
+                            py = m.pos[k * 3 + 1] + std::floor(c.height / CHUNK) * CHUNK;
+                const Column at = w.gen().column(px, pz);
+                if (at.rock < 0.2F && at.height > 4 && at.height - py > 0.7F)
+                    CHECK(m.uv[k * 2] < 0.3F);
+            }
+        }
+    CHECK(found == 3);
+}
+
+TEST_CASE("Валун выворотили: ямка с голым дном по его размеру, а дальше земля и трава прежние") {
+    World w(7);
+    const Vec3 p = meadow(w);
+    for (const float r : {0.3F, 0.7F, 1.5F}) {
+        World v(7);
+        v.dent(p, r, 0.3F);
+        CHECK(v.top(p.x, p.z) < p.y - 0.12F);
+        CHECK(v.top(p.x, p.z) > p.y - 0.5F);
+        CHECK(v.material(p.x, v.top(p.x, p.z) - 0.1F, p.z) != M_TURF);
+        for (int i = 0; i < 16; ++i) {
+            const float a = static_cast<float>(i) * 0.3927F, d = std::max(r, 0.45F) + 0.9F;
+            const float x = p.x + std::cos(a) * d, z = p.z + std::sin(a) * d;
+            CHECK(v.top(x, z) == doctest::Approx(w.top(x, z)));
+            CHECK(v.material(x, v.top(x, z) - 0.1F, z) == w.material(x, w.top(x, z) - 0.1F, z));
+        }
+    }
+}
+
+TEST_CASE("Карта дёрна: на лугу трава, на дороге её нет, у ямы край и свисающий валик") {
+    World w(7);
+    w.set_soft(true);
+    const Vec3 p = meadow(w);
+    const auto cx = static_cast<std::int32_t>(std::floor(p.x / CHUNK)),
+               cz = static_cast<std::int32_t>(std::floor(p.z / CHUNK));
+    const auto at = [&](const std::vector<std::uint8_t>& m, float x, float z) {
+        const auto i = static_cast<std::size_t>((x / CHUNK - static_cast<float>(cx)) * LAWN),
+                   j = static_cast<std::size_t>((z / CHUNK - static_cast<float>(cz)) * LAWN);
+        return static_cast<int>(m[(j * LAWN + i) * 2]);
+    };
+    auto m = w.lawn(cx, cz);
+    REQUIRE(m.size() == static_cast<std::size_t>(LAWN * LAWN * 2));
+    CHECK(at(m, p.x, p.z) > 200);
+    CHECK(w.rims(cx, cz).idx.empty());
+    // Камней на полосе будущей дороги; на камень по 16 чисел, место - 3 и 11.
+    const auto stones = [&] {
+        int n = 0;
+        for (int k = 0; k < 9; ++k) {
+            const auto c = w.cobbles(cx + k % 3 - 1, cz + k / 3 - 1);
+            for (std::size_t i = 0; i + 15 < c.size(); i += 16)
+                n += std::fabs(c[i + 11] - p.z) < 0.8F && std::fabs(c[i + 3] - p.x) < 6 ? 1 : 0;
+        }
+        return n;
+    };
+    const int few = stones();
+    w.set_roads(3, {p.x - 6, p.z, p.x + 6, p.z, 1.6F});
+    CHECK(at(w.lawn(cx, cz), p.x, p.z) < 60);
+    CHECK(stones() > few);
+    w.set_roads(3, {});
+    for (int i = 0; i < 4; ++i)
+        w.dig({p.x, p.y - 0.25F * static_cast<float>(i), p.z}, 0.8F, 0.3F, 1.0F);
+    m = w.lawn(cx, cz);
+    CHECK(at(m, p.x, p.z) < 60);
+    const MeshData lip = w.rims(cx, cz);
+    REQUIRE(!lip.idx.empty());
+    float low = 1e9F, high = -1e9F;
+    for (std::size_t i = 1; i < lip.pos.size(); i += 3) {
+        low = std::min(low, lip.pos[i]);
+        high = std::max(high, lip.pos[i]);
+    }
+    CHECK(high < p.y + 0.6F);
+    CHECK(low > p.y - 1.2F);
+    // Насыпная земля лежит комьями.
+    for (int i = 0; i < 12; ++i)
+        w.pour({p.x, p.y + 0.6F, p.z}, 0.4F, M_DIRT);
+    CHECK(!w.cobbles(cx, cz).empty());
+}
+
+TEST_CASE("Мягкий вид: в тундре снег лежит подушкой, а на горе под дёрном сразу камень") {
+    World w(7);
+    w.set_soft(true);
+    const Generator& g = w.gen();
+    int snow = 0, bare = 0;
+    for (int i = 0; i < 6000 && (snow == 0 || bare == 0); ++i) {
+        const float a = static_cast<float>(i) * 2.4F, r = std::sqrt(static_cast<float>(i)) * 38;
+        const float x = std::cos(a) * r, z = std::sin(a) * r;
+        const Column c = g.column(x, z);
+        const ChunkKey k{static_cast<std::int32_t>(std::floor(x / CHUNK)),
+                         static_cast<std::int32_t>(std::floor(c.height / CHUNK)),
+                         static_cast<std::int32_t>(std::floor(z / CHUNK))};
+        if (snow == 0 && c.temp < -0.5F && c.rock < 0.05F && c.height > 6 && c.height < 40) {
+            const MeshData m = w.build_chunk(k);
+            for (std::size_t v = 0; v * 2 < m.uv.size(); ++v)
+                snow += m.uv[v * 2] > 0.95F && m.uv2[v * 2 + 1] < -0.95F ? 1 : 0;
+            CHECK(snow > 0);
+        }
+        if (bare == 0 && c.rock > 0.9F && c.temp > 0 && c.lava < -900) {
+            const MeshData m = w.build_chunk(k);
+            int soil = 0;
+            for (std::size_t v = 0; v * 2 < m.uv.size(); ++v) {
+                const bool grass = m.uv[v * 2] > 0.5F, rock = m.uv[v * 2 + 1] > 0.5F;
+                bare += rock ? 1 : 0;
+                soil += !grass && !rock && m.uv2[v * 2] < 0.5F ? 1 : 0;
+            }
+            CHECK(bare > 0);
+            CHECK(soil * 20 < bare);
+            // Копнули голую скалу - дёрну свисать неоткуда.
+            w.dig({x, c.height, z}, 1.2F, 1.0F, 1.0F);
+            CHECK(w.rims(k.x, k.z).idx.empty());
+        }
+    }
+    CHECK(snow > 0);
+    CHECK(bare > 0);
+}
+
+TEST_CASE("Мелкая сетка земли: та же поверхность, площадь цела, камень мельче прочего") {
+    MeshData m;
+    // Плита 2 на 2 м: левая половина - камень, правая - трава.
+    for (int x = 0; x <= 2; ++x)
+        for (int z = 0; z <= 1; ++z) {
+            m.pos.insert(m.pos.end(), {static_cast<float>(x), 1.0F, static_cast<float>(z) * 2});
+            m.nrm.insert(m.nrm.end(), {0, 1, 0});
+            m.col.insert(m.col.end(), {0.5F, 0.5F, 0.5F, 0});
+            m.uv.insert(m.uv.end(), {x == 2 ? 1.0F : 0.0F, x == 0 ? 1.0F : 0.0F});
+            m.uv2.insert(m.uv2.end(), {0, 0});
+            m.turf.insert(m.turf.end(), {128, 128, 128, 255});
+        }
+    m.idx = {0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5};
+    const auto cells = ground_cells(m, 4);
+    REQUIRE(cells.size() == 1);
+    // Камень с травой рядом - это «прочее»: у лёгких шейдеров границ пород нет.
+    CHECK(covers(m, 0)[0] == Cover::rest);
+    CHECK(cells[0] == ChunkKey{0, 0, 0});
+    const MeshData fine = relief(m, {0, 0, 0}, {4, 4, 4}, {4, 0, 0}).mesh;
+    CHECK(fine.idx.size() == 2 * 16 * 3); // два каменистых треугольника, каждый на 16
+    CHECK(fine.pos.size() == 25 * 3); // общее ребро у двух треугольников одно
+    CHECK(fine.uv.size() == 25 * 2);
+    CHECK(fine.turf.size() == 25 * 4);
+    float area = 0;
+    for (std::size_t t = 0; t < fine.idx.size(); t += 3) {
+        auto p = [&](std::size_t k) {
+            const auto v = static_cast<std::size_t>(fine.idx[t + k]) * 3;
+            return Vec3{fine.pos[v], fine.pos[v + 1], fine.pos[v + 2]};
+        };
+        const Vec3 a = p(0), b = p(1), c = p(2);
+        // Обход тот же, что у исходной сетки: знак площади у всех один.
+        const float s = ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2;
+        CHECK(s < 0);
+        area -= s;
+    }
+    CHECK(area == doctest::Approx(2.0F));
+    CHECK(relief(m, {4, 0, 0}, {8, 4, 4}, {4, 3, 8}).mesh.idx.empty());
+    CHECK(relief(m, {0, 0, 0}, {4, 4, 4}, {4, 3, 8}).mesh.idx.size() == (2 * 16 + 2 * 9) * 3);
+}
+
+TEST_CASE("Земля делится по видам, а бугры мелкой сетки лежат в пределах") {
+    MeshData m;
+    // Полоса в 12 м вдоль x: трава, дальше песок, дальше скала.
+    for (int x = 0; x <= 24; ++x)
+        for (int z = 0; z <= 1; ++z) {
+            m.pos.insert(m.pos.end(), {static_cast<float>(x) / 2, 1.0F, static_cast<float>(z)});
+            m.nrm.insert(m.nrm.end(), {0, 1, 0});
+            m.col.insert(m.col.end(), {0.5F, 0.5F, 0.5F, 0});
+            m.uv.insert(m.uv.end(), {x < 9 ? 1.0F : 0.0F, x > 16 ? 1.0F : 0.0F});
+            m.uv2.insert(m.uv2.end(), {x >= 9 && x <= 16 ? 1.0F : 0.0F, 0});
+            m.turf.insert(m.turf.end(), {128, 128, 128, 255});
+            if (x < 24 && z == 0) {
+                const int a = x * 2;
+                m.idx.insert(m.idx.end(), {a, a + 1, a + 2, a + 2, a + 1, a + 3});
+            }
+        }
+    const auto is = covers(m, 1);
+    CHECK(is[0] == Cover::turf);
+    CHECK(is[16] == Cover::edge); // между травой и песком
+    CHECK(is[24] == Cover::bare);
+    CHECK(is[32] == Cover::rest); // между песком и скалой
+    CHECK(is[46] == Cover::rock);
+    // Карта высот: половина щелей, половина макушек.
+    std::vector<std::uint8_t> h(64 * 64);
+    for (std::size_t i = 0; i < h.size(); ++i)
+        h[i] = i / 32 % 2 == 0 ? 25 : 255;
+    const Relief got = relief(m, {0, 0, 0}, {12, 2, 2}, {4, 3, 0}, {}, {}, Lumps(h, 64));
+    int lo = 255, hi = 0;
+    for (std::size_t v = 1; v < got.made.size(); v += 4) {
+        lo = std::min<int>(lo, got.made[v]);
+        hi = std::max<int>(hi, got.made[v]);
+    }
+    CHECK(lo > 60); // щель не глубже, чем опущена земля под сеткой: 0,165 м
+    CHECK(lo < 90);
+    CHECK(hi > 140);
+    CHECK(hi < 170);
+}
+
+TEST_CASE("У стены дома земля поднимается валиком и заворачивается вниз") {
+    MeshData m;
+    // Ровная плита 6 на 6 м на высоте метра, шаг полметра.
+    const int n = 13;
+    for (int z = 0; z < n; ++z)
+        for (int x = 0; x < n; ++x) {
+            const float fx = static_cast<float>(x) / 2, fz = static_cast<float>(z) / 2;
+            m.pos.insert(m.pos.end(), {fx, 1.0F, fz});
+            m.nrm.insert(m.nrm.end(), {0, 1, 0});
+            m.col.insert(m.col.end(), {0.5F, 0.5F, 0.5F, 0});
+            m.uv.insert(m.uv.end(), {1, 0});
+            m.uv2.insert(m.uv2.end(), {0, 0});
+            m.turf.insert(m.turf.end(), {128, 128, 128, 255});
+            if (x + 1 < n && z + 1 < n) {
+                const int a = z * n + x;
+                m.idx.insert(m.idx.end(), {a, a + 1, a + n, a + n, a + 1, a + n + 1});
+            }
+        }
+    // Дом занимает x < 2, верх подошвы на 40 см выше земли.
+    const std::vector<Wall> walls{{0, 3, 1, 0, 2, 5, 1.4F, 0.2F}};
+    const Relief got = relief(m, {0, 0, 0}, {6, 6, 6}, {0, 0, 8}, {}, walls);
+    REQUIRE(!got.mesh.idx.empty());
+    REQUIRE(got.made.size() == got.mesh.pos.size() / 3 * 4);
+    float top = 0, seam = 0, away = 0;
+    for (std::size_t v = 0; v < got.mesh.pos.size() / 3; ++v) {
+        const float x = got.mesh.pos[v * 3], y = got.mesh.pos[v * 3 + 1] - 1;
+        CHECK(y > -0.001F);
+        CHECK(y < 0.31F); // камни подошвы видны
+        if (x > 2.35F && x < 2.55F)
+            top = std::max(top, y);
+        if (x > 1.9F && x < 2.03F)
+            seam = std::max(seam, y);
+        if (x > 3.6F)
+            away = std::max(away, y);
+    }
+    CHECK(top > 0.09F);
+    CHECK(seam < 0.01F);
+    CHECK(away < 0.01F);
+    // Вершины общих рёбер не повторяются, а для дали есть та же сетка пореже.
+    CHECK(got.mesh.idx.size() > got.mesh.pos.size() / 3 * 5);
+    CHECK(got.half.size() * 4 == got.mesh.idx.size());
+    CHECK(got.rare.size() * 16 == got.mesh.idx.size());
+    // У ствола валик кругом и меньше.
+    const std::vector<Wall> trunk{{4, 3, 1, 0, 0, 0, 2.0F, 0.9F, 0.4F, 0.6F}};
+    const Relief ring = relief(m, {0, 0, 0}, {6, 6, 6}, {0, 0, 8}, {}, trunk);
+    for (int side = 0; side < 4; ++side) {
+        float crest = 0;
+        for (std::size_t v = 0; v < ring.mesh.pos.size() / 3; ++v) {
+            const float x = ring.mesh.pos[v * 3] - 4, z = ring.mesh.pos[v * 3 + 2] - 3;
+            const float r = std::sqrt(x * x + z * z), y = ring.mesh.pos[v * 3 + 1] - 1;
+            const float to = side == 0 ? x : side == 1 ? -x : side == 2 ? z : -z;
+            if (r > 0.55F && r < 0.8F && to > 0.5F)
+                crest = std::max(crest, y);
+            if (r < 0.4F || r > 1.3F)
+                CHECK(y < 0.001F);
+        }
+        CHECK(crest > 0.05F);
+        CHECK(crest < 0.17F);
+    }
+    // Подошва вровень с землёй: насыпать некуда.
+    const std::vector<Wall> low{{0, 3, 1, 0, 2, 5, 1.05F, 0.2F}};
+    for (std::size_t v = 0;
+         const float q : relief(m, {0, 0, 0}, {6, 6, 6}, {0, 0, 8}, {}, low).mesh.pos)
+        if (v++ % 3 == 1)
+            CHECK(q == doctest::Approx(1.0F));
 }

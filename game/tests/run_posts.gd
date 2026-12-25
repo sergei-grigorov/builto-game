@@ -17,6 +17,7 @@ func run(t: Node, seed_v: int) -> void:
 	P.set_physics_process(false)
 	P.global_position = sea + Vector3(0, 8, 20)
 	await t.sec(5.0)
+	s.sea = true  # команда судна, а не отряд на берегу
 	for name: String in ["ketch", "galleon"]:
 		var ship := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.4), sea + Vector3(0, -0.6 if name == "ketch" else -1.6, 0)))
 		await t.sec(3.0)

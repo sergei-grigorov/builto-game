@@ -10,8 +10,11 @@ func _draw() -> void:
 		var pic: String = {"heart": "heart", "cold": "g_heat"}.get(q[0], "g_" + q[0])
 		Kit.put(self, pic, Vector2(16, y + 14), 30.0 / Kit.pic(pic).get_height())
 		draw_string(Kit.font(), Vector2(48, y + 11), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Kit.IV, 0.85))
-		draw_string(Kit.font(), Vector2(0, y + 11), str(int(q[2])), HORIZONTAL_ALIGNMENT_RIGHT, size.x, 14, Kit.IV)
+		var top := p.top_energy() if q[0] == "bolt" else 100.0
+		draw_string(Kit.font(), Vector2(0, y + 11), str(int(q[2])) if top > 98.5 else "%d / %d" % [int(q[2]), int(top)], HORIZONTAL_ALIGNMENT_RIGHT, size.x, 14, Kit.IV)
 		Kit.gauge(self, Rect2(48, y + 17, size.x - 48, 12), q[2] / 100.0, q[3])
+		if top <= 98.5:
+			draw_style_box(Kit.box(Color(0.6, 0.55, 0.5, 0.75), 5, 0), Rect2(48 + (size.x - 48) * top / 100.0, y + 17, (size.x - 48) * (1.0 - top / 100.0), 12))
 		y += 44.0
 	var w := p.bag.weight()
 	Kit.put(self, "bag", Vector2(16, y + 14), 0.24)
@@ -21,6 +24,10 @@ func _draw() -> void:
 	y += 46.0
 	var t := G.sky.temperature(p.global_position)
 	var s := Lang.t("Воздух %+d°") % int(round(t))
+	if p.rested > 0.0:
+		s += Lang.t(", выспался")
+	elif p.fresh < 45.0:
+		s += Lang.t(", хочется спать")
 	if p.ill > 0.0:
 		s += Lang.t(", болеешь")
 	if p.warmth < 60.0:

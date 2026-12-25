@@ -108,3 +108,17 @@ TEST_CASE("Подрубленная стена держится до поры") 
     const Verdict v = s.solve({20});
     CHECK(v.crack.size() + v.fall.size() > 0);
 }
+
+TEST_CASE("Огромная постройка не падает по краю расчёта") {
+    // Считаем не больше шести тысяч деталей: что держит дальние, мы не видим, и ронять их нельзя.
+    Structure s;
+    int id = 1;
+    for (int row = 0; row < 90; ++row)
+        for (int i = 0; i < 100; ++i) {
+            Part p = box(static_cast<float>(i) * 0.5F, 0.16F + static_cast<float>(row) * 0.3F, 0,
+                         0.24F, 0.16F, 0.16F, 27, row == 0);
+            p.crush = 1e6F;
+            s.add(id++, p);
+        }
+    CHECK(s.solve({89 * 100 + 50}).fall.empty());
+}

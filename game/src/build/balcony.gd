@@ -531,7 +531,7 @@ static func _floor(s: Shaped.Soup, ins: PackedVector3Array, outs: PackedVector3A
 	var deep := 0.0
 	for i in n:
 		deep = maxf(deep, ins[i].distance_to(outs[i]))
-	var rows := maxi(2, roundi(deep / 0.24))
+	var rows := 1 if s.far else maxi(2, roundi(deep / 0.24))
 	var t := Shaped.THICK
 	for r in rows:
 		s.mark("floor:%d" % r)
@@ -547,12 +547,13 @@ static func _floor(s: Shaped.Soup, ins: PackedVector3Array, outs: PackedVector3A
 			s.quad(p[0] + dn, p[1] + dn, p[2] + dn, p[3] + dn, Vector3.DOWN, col.darkened(0.15), 12.0, mid)
 	s.mark("rim")
 	var y := Vector3(0, -t * 0.5 - 0.02, 0)
-	strip(s, outs, y, 0.05, 0.095, Shaped.DARK.lightened(0.10), 12.0)
-	strip(s, outs, y + Vector3(0, 0.055, 0), 0.075, 0.022, Shaped.SAPWOOD, 12.0)
+	strip(s, outs, y, 0.095, 0.105, Shaped.DARK.lightened(0.10), 12.0, 0.7)
+	if not s.far:
+		strip(s, outs, y + Vector3(0, -0.15, 0), 0.060, 0.055, Shaped.SAPWOOD, 12.0, 0.8)
 
 
 ## Гнутый брус по ломаной: w - полуширина поперёк, h - полувысота.
-static func strip(s: Shaped.Soup, p: PackedVector3Array, up: Vector3, w: float, h: float, col: Color, kind: float) -> void:
+static func strip(s: Shaped.Soup, p: PackedVector3Array, up: Vector3, w: float, h: float, col: Color, kind: float, box := 0.0) -> void:
 	var path := PackedVector3Array()
 	var side := []
 	var hh := []
@@ -561,7 +562,10 @@ static func strip(s: Shaped.Soup, p: PackedVector3Array, up: Vector3, w: float, 
 		path.append(p[i] + up)
 		side.append(Vector3(t.z, 0, -t.x) * w)
 		hh.append(Vector3(0, h, 0))
-	Shaped._beam(s, path, side, hh, col, kind)
+	if box > 0.0:
+		Shaped.tube(s, path, side, hh, col, kind, 6 if p.size() > 6 else 8, box, 0.8)
+	else:
+		Shaped._beam(s, path, side, hh, col, kind)
 
 
 ## Гнутые кронштейны под полом.
@@ -609,10 +613,11 @@ static func turned(s: Shaped.Soup, at: Vector3, x: Vector3, y0: float, y1: float
 		path.append(at + Vector3(0, lerpf(y0, y1, q.x), 0))
 		a.append(x * q.y * r)
 		b.append(z * q.y * r)
-	Shaped._beam(s, path, a, b, col, 18.0)
+	Shaped.tube(s, path, a, b, col, 18.0, 6 if r < 0.052 else 9, 1.0 if form.size() > 2 else 0.6, 0.0)
 
 
-const VASE: Array = [Vector2(0, 1.0), Vector2(0.09, 0.6), Vector2(0.30, 1.15), Vector2(0.72, 0.42), Vector2(0.90, 0.95), Vector2(1.0, 1.0)]
+const VASE: Array = [Vector2(0, 1.0), Vector2(0.10, 0.62), Vector2(0.32, 1.30), Vector2(0.72, 0.60), Vector2(1.0, 0.85)]
+const PIN: Array = [Vector2(0, 0.62), Vector2(0.28, 1.0), Vector2(0.64, 0.58), Vector2(1.0, 0.55)]
 const PLAIN: Array = [Vector2(0, 1.0), Vector2(1.0, 1.0)]
 
 
@@ -650,7 +655,7 @@ static func _rail(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, n: in
 			# Столб галереи: сверху капитель под следующий ярус.
 			turned(s, at, x, tall - 0.22, tall, [Vector2(0, 1.0), Vector2(0.5, 1.15), Vector2(1.0, 2.0)], 0.055, Shaped.DARK.lightened(0.06))
 		else:
-			turned(s, at, x, hh, hh + 0.15, [Vector2(0, 0.7), Vector2(0.2, 0.7), Vector2(0.55, 1.25), Vector2(0.85, 0.8), Vector2(1.0, 0.1)], 0.055, Shaped.DARK.lightened(0.12))
+			turned(s, at, x, hh, hh + 0.15, [Vector2(0, 0.55), Vector2(0.14, 1.0), Vector2(0.36, 1.42), Vector2(0.60, 1.50), Vector2(0.82, 1.12), Vector2(1.0, 0.25)], 0.055, Shaped.DARK.lightened(0.12))
 	for i in posts.size() - 1:
 		if i == gap or _shut(data, i):
 			continue
@@ -664,23 +669,22 @@ static func _rail(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, n: in
 			seg.append(p[j])
 		s.mark("hand")
 		if st != 4:
-			strip(s, seg, Vector3(0, h, 0), 0.07, 0.028, Shaped.DARK.lightened(0.14), 12.0)
-			strip(s, seg, Vector3(0, h - 0.045, 0), 0.04, 0.02, Shaped.SAPWOOD, 12.0)
-			strip(s, seg, Vector3(0, 0.10, 0), 0.04, 0.03, Shaped.SAPWOOD.darkened(0.08), 12.0)
+			strip(s, seg, Vector3(0, h - 0.01, 0), 0.085, 0.055, Shaped.RAIL, 12.0, 0.8)
+			strip(s, seg, Vector3(0, 0.08, 0), 0.055, 0.045, Shaped.RAIL, 12.0, 0.8)
 		var y0 := 0.13
 		var y1 := h - 0.06
 		match st:
 			0, 1, 3:
-				var m := maxi(2, roundi(L / (0.15 if st == 0 else 0.21)))
+				var m := maxi(2, roundi(L / (0.24 if s.far else 0.27 if st == 0 else 0.25)))
 				for j in range(1, m):
 					var g := _go(p, far, a + L * j / m)
 					s.mark("leg:%d" % k)
 					k += 1
 					if st == 1:
-						turned(s, g[0], g[1], y0, y1, VASE, 0.036, Shaped.SAPWOOD.lightened(0.05))
+						turned(s, g[0], g[1], y0, y1, VASE, 0.050, Shaped.SAPWOOD.lightened(0.05))
 					else:
-						turned(s, g[0], g[1], y0, y1, PLAIN, 0.021, Shaped.SAPWOOD.lightened(0.05))
-				if st == 3:
+						turned(s, g[0], g[1], y0, y1, PIN, 0.055 if st == 0 else 0.040, Shaped.SAPWOOD.lightened(0.05))
+				if st == 3 and not s.far:
 					# Арочки между балясинами.
 					var r := minf(0.16, (y1 - y0) * 0.35)
 					for j in m:
@@ -760,6 +764,20 @@ static func _band(s: Shaped.Soup, p: PackedVector3Array, t: PackedVector3Array, 
 		s.quad(a + z, b + z, b - z, a - z, Vector3.DOWN, col.darkened(0.16), kind, mid)
 
 
+## Та же полоса, но круглым брусом: w - полутолщина.
+static func _plump(s: Shaped.Soup, p: PackedVector3Array, t: PackedVector3Array, H: float, y0: float, y1: float, w: float, col: Color, kind: float) -> void:
+	var path := PackedVector3Array()
+	var side := []
+	var up := []
+	var m := (y0 + y1) * 0.5
+	for i in p.size():
+		var x := (p[mini(i + 1, p.size() - 1)] - p[maxi(i - 1, 0)]).normalized()
+		path.append(p[i] + t[i] * (m / H) + Vector3(0, m, 0))
+		side.append(Vector3(-x.z, 0, x.x) * w)
+		up.append(Vector3(0, (y1 - y0) * 0.5, 0) + t[i] * ((y1 - y0) * 0.5 / H))
+	Shaped.tube(s, path, side, up, col, kind, 6 if p.size() > 4 else 8, 0.6, -1.0)
+
+
 ## Закрытая галерея: панель, окно в переплёте, фриз и скат крыши, если выше нет яруса.
 static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, outs: PackedVector3Array) -> void:
 	var lean := _pts(data.t)
@@ -777,36 +795,51 @@ static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 			t.append(lean[j])
 		var win: bool = data.walls[i][2] == "win"
 		var lo := 0.72 if win else H
-		var n := 3 if win else 8
+		var n := 1 if s.far else 3 if win else 8
 		for r in n:
 			s.mark("wall:%d" % (i * 20 + r))
 			var col := Shaped.BOARD * (0.90 + 0.12 * fmod(r * 0.37 + i * 0.21, 1.0))
 			col.a = 1.0
-			_band(s, p, t, H, 0.01 + (lo - 0.01) * r / n + 0.004, 0.01 + (lo - 0.01) * (r + 1) / n - 0.004, 0.028, col, 12.0)
+			_plump(s, p, t, H, 0.01 + (lo - 0.01) * r / n + 0.002, 0.01 + (lo - 0.01) * (r + 1) / n - 0.002, 0.045, col, 12.0)
 		if win:
 			var hi := H - 0.34
 			s.mark("glass:%d" % i)
-			_band(s, p, t, H, lo, hi, 0.008, Color(0.62, 0.82, 0.88), 0.0)
+			if s.far:
+				_band(s, p, t, H, lo, hi, 0.008, Color("86bccb"), 16.0)
 			s.mark("sash:%d" % i)
-			var c := Shaped.DARK.lightened(0.10)
-			_band(s, p, t, H, lo - 0.02, lo + 0.05, 0.055, c, 12.0)
-			_band(s, p, t, H, hi - 0.05, hi + 0.02, 0.055, c, 12.0)
-			_band(s, p, t, H, (lo + hi) * 0.5 - 0.016, (lo + hi) * 0.5 + 0.016, 0.024, c, 12.0)
+			# Переплёт толстый и светлый: рама, перекладина и стойки.
+			var c := Shaped.CREAM
+			_plump(s, p, t, H, lo - 0.05, lo + 0.07, 0.085, c, 0.0)
+			_plump(s, p, t, H, hi - 0.07, hi + 0.05, 0.085, c, 0.0)
+			if not s.far:
+				_plump(s, p, t, H, lerpf(lo, hi, 0.60) - 0.022, lerpf(lo, hi, 0.60) + 0.022, 0.040, c, 0.0)
 			var far := PackedFloat32Array([0.0])
 			for j in range(1, p.size()):
 				far.append(far[-1] + p[j].distance_to(p[j - 1]))
-			var m := maxi(2, roundi(far[-1] / 0.30))
+			var m := 1 if s.far else maxi(2, roundi(far[-1] / 0.36))
+			# Вблизи стекло прозрачное: видно и море из каюты, и каюту снаружи. Само стекло выдают косые блики.
+			s.mark("glass:%d" % i)
+			for j in 0 if s.far else m:
+				for e: Array in [[0.24, 0.52, 0.10], [0.44, 0.66, 0.045]]:
+					var v := []
+					for g: Array in [[e[0], 0.12], [e[0] + e[2], 0.12], [e[1] + e[2], 0.50], [e[1], 0.50]]:
+						var w := far[-1] * (j + float(g[0])) / m
+						var y := lerpf(lo, hi, float(g[1]) if e[2] > 0.05 else float(g[1]) + 0.06)
+						var k := clampi(roundi(w / far[-1] * (p.size() - 1)), 0, p.size() - 1)
+						v.append((_go(p, far, w)[0] as Vector3) + t[k] * (y / H) + Vector3(0, y, 0))
+					s.quad(v[0], v[1], v[2], v[3], p[0] - q[0], Color("d9eef0"), 0.0, (v[0] + v[2]) * 0.5, 0.0)
+			s.mark("sash:%d" % i)
 			for j in m + 1:
 				var g := _go(p, far, far[-1] * j / m)
 				var k := clampi(roundi(float(j) / m * (p.size() - 1)), 0, p.size() - 1)
 				var x: Vector3 = g[1]
 				var z := Vector3(-x.z, 0, x.x)
-				var w := 0.035 if j in [0, m] else 0.015
-				Shaped._beam(s, PackedVector3Array([(g[0] as Vector3) + t[k] * (lo / H) + Vector3(0, lo, 0), (g[0] as Vector3) + t[k] * (hi / H) + Vector3(0, hi, 0)]), [x * w, x * w], [z * 0.026, z * 0.026], c, 18.0)
+				var w := 0.065 if j in [0, m] else 0.026
+				Shaped._beam(s, PackedVector3Array([(g[0] as Vector3) + t[k] * (lo / H) + Vector3(0, lo, 0), (g[0] as Vector3) + t[k] * (hi / H) + Vector3(0, hi, 0)]), [x * w, x * w], [z * (0.075 if j in [0, m] else 0.042), z * (0.075 if j in [0, m] else 0.042)], c, 0.0)
 			s.mark("frieze:%d" % i)
-			_band(s, p, t, H, hi + 0.02, H - 0.01, 0.034, Shaped.SAPWOOD, 12.0)
+			_plump(s, p, t, H, hi + 0.04, H - 0.06, 0.050, Shaped.SAPWOOD, 12.0)
 		s.mark("cornice")
-		_band(s, p, t, H, H - 0.08, H, 0.075, Shaped.DARK.lightened(0.08), 12.0)
+		_plump(s, p, t, H, H - 0.13, H + 0.03, 0.130, Shaped.DARK.lightened(0.08), 12.0)
 		if data.has("tall"):
 			continue
 		# Крыша скатом от борта.

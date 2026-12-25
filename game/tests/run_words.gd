@@ -19,6 +19,27 @@ func run(t: Node, seed_v: int) -> void:
 		(G.hud.screen as SquadScreen)._page = page
 		(G.hud.screen as SquadScreen)._show()
 		await _see(t, "", "squad_" + page)
+	for tab: String in ["view", "play", "sound", "lang"]:
+		SettingsBox.tab = tab
+		G.hud.open("pause")
+		await t.sec(0.7)
+		await _see(t, "", "set_" + tab)
+	# Язык меняется на ходу, без перезапуска и без задержки, и запоминается.
+	var was := Lang.code
+	var worst := 0
+	for k: Array in Lang.all():
+		var from := Time.get_ticks_usec()
+		_tap(k[1])
+		await t.get_tree().process_frame
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw  # без отрисовки этого сигнала не бывает
+		worst = maxi(worst, (Time.get_ticks_usec() - from) / 1000)
+		t.ok(Lang.code == k[0] and G.opt.lang == k[0] and (k[0] == "ru" or Items.title("axe_stone") != "Каменный топор") and (k[0] == "ru" or Squad.ROLES.look != "вперёдсмотрящий"), "язык %s: %s, %s" % [k[1], Items.title("axe_stone"), Squad.ROLES.look])
+	print("    самое долгое переключение, мс: ", worst)
+	_tap(Lang.all().filter(func(k: Array) -> bool: return k[0] == was)[0][1])
+	await t.sec(0.2)
+	t.ok(Lang.code == was, "язык вернулся: " + was)
+	SettingsBox.tab = "view"
 	G.hud.open("guide")
 	await t.sec(0.2)
 	await _see(t, "", "guide")
@@ -58,3 +79,11 @@ func _walk(n: Node, view: Rect2, bad: Array[String]) -> void:
 		view = Rect2(maxf(r.position.x - 2.0, view.position.x), view.position.y, minf(r.size.x + 4.0, view.size.x), 1e6)
 	for k in n.get_children():
 		_walk(k, view, bad)
+
+
+## Нажать кнопку окна с такой надписью.
+func _tap(text: String) -> void:
+	for b in G.hud.screen.find_children("*", "Button", true, false):
+		if (b as Button).text == text:
+			(b as Button).pressed.emit()
+			return

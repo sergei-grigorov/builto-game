@@ -41,15 +41,25 @@ static func push(eye: Vector3, room: float) -> int:
 			if d < 48.0 + g.reach:
 				best.append([d / (g.reach * 0.5 + 1.0), d, g])
 	best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# Свечи одной люстры - один огонь поярче: иначе они заняли бы все места.
+	var pick: Array = []
+	for q: Array in best:
+		var near: Array = pick.filter(func(o: Array) -> bool: return (o[2] as Glow).global_position.distance_to((q[2] as Glow).global_position) < 0.9)
+		if not near.is_empty():
+			near[0][3] = minf(near[0][3] + 0.12 * (q[2] as Glow).power / maxf((near[0][2] as Glow).power, 0.01), 1.5)
+		elif pick.size() < LIMIT:
+			pick.append([q[0], q[1], q[2], 1.0])
+		else:
+			break
 	for i in LIMIT:
 		var at := Vector4(0, -9999, 0, 1)
 		var c := Vector4.ZERO
-		if i < best.size():
-			var g: Glow = best[i][2]
+		if i < pick.size():
+			var g: Glow = pick[i][2]
 			var p := g.global_position
 			at = Vector4(p.x, p.y, p.z, 1.0 / (g.reach * g.reach))
-			var l := g.color.lerp(Color.WHITE, 0.22).srgb_to_linear() * g.power * room * clampf((48.0 + g.reach - best[i][1]) * 0.2, 0.0, 1.0)
+			var l := g.color.lerp(Color.WHITE, 0.22).srgb_to_linear() * g.power * float(pick[i][3]) * room * clampf((48.0 + g.reach - pick[i][1]) * 0.2, 0.0, 1.0)
 			c = Vector4(l.r, l.g, l.b, 0.0)
 		RenderingServer.global_shader_parameter_set("fire%d" % i, at)
 		RenderingServer.global_shader_parameter_set("glow%d" % i, c)
-	return mini(best.size(), LIMIT)
+	return pick.size()

@@ -2,6 +2,7 @@
 #include "builto/generator.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -16,6 +17,8 @@ constexpr float VOX = 0.5F;
 constexpr int CN = 32;
 constexpr int HN = CN / 2; // часть перекопанного куска
 constexpr float CHUNK = VOX * CN;
+constexpr int LAWN = 64; // точек карты дёрна на сторону плитки
+constexpr float LAWN_REACH = 1.2F; // метров в единице карты дёрна
 
 struct Vec3 {
     float x = 0, y = 0, z = 0;
@@ -65,7 +68,7 @@ struct WaterQuad {
 /// потоков.
 class World {
 public:
-    explicit World(std::uint32_t seed, int version = 3) : gen_(seed, version) {}
+    explicit World(std::uint32_t seed, int version = 5) : gen_(seed, version) {}
     [[nodiscard]] const Generator& gen() const { return gen_; }
 
     /// Нетронутый кусок 16 м одной сеткой.
@@ -81,6 +84,8 @@ public:
     [[nodiscard]] float top(float x, float z) const;
 
     EditResult dig(Vec3 p, float r, float max_hard, float squash);
+    /// Неглубокая ямка, где сидел валун или пень: дальше r от середины земля и дёрн прежние.
+    EditResult dent(Vec3 p, float r, float deep);
     EditResult pour(Vec3 p, float volume, Mat m);
     EditResult pack(Vec3 p, float r);
     EditResult paint(Vec3 p, float r, Mat m);
@@ -92,6 +97,24 @@ public:
 
     /// Трава на плитке 16 м: по 16 чисел на пучок (матрица 3x4 и цвет), сразу для MultiMesh.
     [[nodiscard]] std::vector<float> grass(std::int32_t cx, std::int32_t cz, int count) const;
+
+    /// Дороги и тропы поверх земли: по пять чисел на отрезок (x0, z0, x1, z1, полуширина). Это не
+    /// правка мира: рисунок считается на лету и в сохранение не попадает. id - чьи это дороги.
+    void set_roads(int id, const std::vector<float>& v);
+    /// Дорога ли здесь: 0 - нет, 0,5 - самый край, 1 - середина.
+    [[nodiscard]] float road(float x, float z) const;
+    /// Камни на дорогах плитки земли: по 16 чисел на камень, как у травы (место и оттенок).
+    [[nodiscard]] std::vector<float> cobbles(std::int32_t cx, std::int32_t cz) const;
+    /// Карта дёрна плитки: LAWN x LAWN пар байт - насколько здесь трава (край на половине, до него
+    /// LAWN_REACH метров на единицу) и
+    /// высота уступа (0 - карты нет, 127 - ровно, 255 - полный).
+    [[nodiscard]] std::vector<std::uint8_t> lawn(std::int32_t cx, std::int32_t cz) const;
+    /// Дёрн, свисающий круглым валиком над краями ям этой плитки. Места - от угла плитки, высота
+    /// мировая.
+    [[nodiscard]] MeshData rims(std::int32_t cx, std::int32_t cz) const;
+    /// Мягкий вид: края дорог плавные, камни на них кладут моделями, а не рисуют на земле.
+    void set_soft(bool on) { soft_ = on; }
+    [[nodiscard]] bool soft() const { return soft_; }
 
     [[nodiscard]] std::vector<ChunkKey> edited() const;
     [[nodiscard]] std::vector<std::uint8_t> save_chunk(ChunkKey k) const;
@@ -130,8 +153,19 @@ private:
         bool natural = true;
         void add(Mat m, float w);
     };
-    void look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z,
-              float ny) const;
+    [[nodiscard]] float road_gap(float x, float z) const;
+    void clods(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const;
+    void pebbles(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const;
+    bool pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
+              std::vector<float>& drop) const;
+    [[nodiscard]] float road_share(float x, float z) const;
+    /// Лежит ли здесь дёрн или снег на нетронутой земле: 0,5 - край, у скал, пляжей и круч -
+    /// меньше.
+    [[nodiscard]] float cover(float x, float z, const Column& c, float slope) const;
+    /// level - высота нетронутой земли точно над этим местом: c - столбик рядом, до четверти метра
+    /// в стороне.
+    void look(MeshData& out, const Mix& q, const Column& c, float x, float y, float z, float ny,
+              float level) const;
     void mesh_fine(MeshData& out, ChunkKey part) const;
     [[nodiscard]] MeshData mesh_plain(ChunkKey corner, int n) const;
     [[nodiscard]] float surface_nl(float x, float z, float from) const;
@@ -139,6 +173,15 @@ private:
 
     Generator gen_;
     mutable std::shared_mutex mutex_;
+    struct Road {
+        float x0, z0, x1, z1, w;
+        int id;
+    };
+    static constexpr float ROAD_CELL = 16.0F;
+    mutable std::shared_mutex road_mutex_;
+    std::atomic<bool> has_roads_{false};
+    std::atomic<bool> soft_{false};
+    std::unordered_map<std::int64_t, std::vector<Road>> roads_; // по клеткам 16 м
     std::unordered_map<ChunkKey, std::unique_ptr<Edit>, KeyHash> edits_;
     std::unordered_set<ChunkKey, KeyHash> fine_; // части 8 м, построенные мелкой сеткой
     std::unordered_map<ChunkKey, float, KeyHash> wet_;

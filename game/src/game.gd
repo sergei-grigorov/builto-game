@@ -14,6 +14,8 @@ var _seen_at := Vector2.INF
 var spawn := Vector3.ZERO
 var auto := false  # автопрогон
 var _load: ColorRect
+var _mask := 0  # что обычно видят глаза
+var _shown := 0  # сколько кадров мир уже рисуется под дощечкой
 var _bar: Fence
 var _figures: Label
 var _figures_t := 0.0
@@ -33,6 +35,7 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	G.world = BuiltoWorld.new()
 	G.rules = rules
 	G.world.setup(seed_v, rules)
+	G.world.set_soft(true)
 	Ores.restore(_data.get("ores", []))
 	if _data.has("chunks"):
 		for k: Vector3i in _data.chunks:
@@ -50,6 +53,7 @@ func start(dir: String, name: String, seed_v: int, rules := Saver.NEW_WORLD) -> 
 	G.fires = Fires.new()
 	G.fauna = Fauna.new()
 	G.folk = Folk.new()
+	G.trails = Trails.new()
 	vehicles = Node3D.new()
 	G.player = Player.new()
 	G.hud = Hud.new()
@@ -130,6 +134,9 @@ func _loading() -> void:
 	cl.layer = 20
 	cl.add_child(_load)
 	add_child(cl)
+	# Мир за дощечкой всё равно не виден, а рисовать его дорого: шкала шла рывками. Включим, когда всё готово.
+	_mask = G.player.camera.cull_mask
+	G.player.camera.cull_mask = 0
 
 
 func _process(dt: float) -> void:
@@ -145,8 +152,12 @@ func _process(dt: float) -> void:
 	if _load:
 		var k := G.terrain.progress()
 		_bar.value = k
-		if k >= 1.0 and G.flora._queue.is_empty():
-			_begin()
+		if Quarter.warm(6000) and k >= 1.0 and G.flora._queue.is_empty():
+			# Несколько кадров мир рисуется ещё под дощечкой: телефон готовит краски, и первый шаг выйдет без запинки.
+			G.player.camera.cull_mask = _mask
+			_shown += 1
+			if _shown > 6:
+				_begin()
 		return
 	Options.tune(dt)
 	_show_stats(dt)
@@ -223,40 +234,77 @@ func drop_sack(p: Vector3, items: Array) -> void:
 
 
 ## Поспать. q - кровать или лежанка; без неё спят прямо на земле: мёрзнут сильнее и встают не такими бодрыми.
-func sleep(q: Build.Piece) -> void:
+## room - комната в таверне: за неё заплачено, но домом она не станет.
+func sleep(q: Build.Piece, room := false) -> void:
 	var p := G.player
 	if q:
-		Berth.claim(q)
+		if q.fix == "bed":
+			Berth.claim(q)
 		p.home = q.xf.origin + Vector3(0, 0.6, 0) + q.xf.basis.x * 0.9
 	var h := G.sky.hour()
-	if h > 5.5 and h < 18.5 and p.energy > 70.0:
-		G.say(Lang.t("Место для сна запомнено. Спать пока не хочется") if q else Lang.t("Спать пока не хочется"), "ok")
+	var night := h > 18.5 or h < 5.5
+	if not night and p.fresh > 70.0:
+		G.say((Lang.t("Место для сна запомнено. Спать пока не хочется") if q else Lang.t("Спать пока не хочется")) + ". " + Lang.t("Бодрости хватит ещё часов на %d") % roundi((p.fresh - 25.0) / 100.0 * Player.AWAKE), "ok")
 		return
 	for c in G.fauna.list:
 		if not c.dead and c.state == "hunt" and c.global_position.distance_to(p.global_position) < 25.0:
 			G.say(Lang.t("Рядом опасно, не уснуть"), "bad")
 			return
 	p.asleep = true
-	var hours := fposmod(7.0 - h, 24.0) if h > 18.5 or h < 5.5 else 3.0
-	if q == null:
+	if q == null and not room:
 		p.settle("lie", p.global_position)
-	var warm := (0.0 if q else -4.0) + G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
+	var warm := room or (0.0 if q else -4.0) + G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
+	var s := slumber(p.fresh, h, room or q != null, warm, p.food < 15.0 or p.thirst < 15.0, not room and G.sky.rain > 0.2 and not G.sky.sheltered())
+	var hours: float = s.hours
 	G.hud.fade(Lang.t("Сон"), func() -> void:
 		G.sky.skip(hours)
 		G.flora.skip(hours / 24.0)
 		p.bag.age(hours / 24.0 * Sky3D.DAY, p.global_position)
-		p.energy = 100.0 if q else 78.0
+		p.fresh = s.fresh
+		p.rested = REST if s.good else 0.0
+		p.energy = p.top_energy()
+		p.drunk = 0.0
 		p.stand_up()
 		p.food = maxf(8.0, p.food - hours * 1.8)
 		p.thirst = maxf(8.0, p.thirst - hours * 2.2)
-		p.health = minf(100.0, p.health + hours * 5.0)
+		p.health = minf(100.0, p.health + hours * (5.0 if room or q else 3.0) * (1.0 if warm else 0.5))
 		p.warmth = 100.0 if warm else 45.0
 		p.ill = 0.0
 		for f in G.fires.list:
 			f.fuel = maxf(0.0, f.fuel - hours * 60.0)
 		p.asleep = false
 		G.saver.save()
-		G.say(Lang.t("Утро. ") + G.sky.date_text() if warm else Lang.t("Ночь была холодной: разведи огонь"), "ok" if warm else "bad"))
+		if warm:
+			G.say((Lang.t("Утро. ") if absf(G.sky.hour() - 7.5) < 2.0 else "") + G.sky.date_text(), "ok")
+		if s.why != "":
+			G.say(s.why, "bad" if s.fresh < 75.0 else "")
+		elif s.good:
+			G.say(Lang.t("Выспался: силы прибывают быстрее, раны заживают"), "ok"))
+
+
+const REST := 250.0  # пять игровых часов после хорошего сна
+
+
+## Чем кончится сон: сколько часов, какая бодрость и что помешало. soft - кровать, лежанка, гамак.
+static func slumber(fresh: float, h: float, soft: bool, warm: bool, hungry: bool, wet: bool) -> Dictionary:
+	var rate := (14.0 if soft else 8.5) * (1.0 if warm else 0.6) * (0.75 if hungry else 1.0) * (0.8 if wet else 1.0)
+	var top := 100.0 if soft else 80.0
+	var need := maxf(0.0, top - fresh) / rate
+	var till := fposmod(7.0 - h, 24.0)
+	var hours := maxf(till, minf(need, 6.0)) if h > 18.5 or h < 5.5 else clampf(need, 2.0, 9.0)
+	if h > 5.5 and h < 18.6 and h + hours > 19.5:
+		hours = till if h > 14.5 else 19.5 - h  # лёг под вечер - спит до утра, а не до полуночи; лёг днём - встанет вечером
+	var out := maxf(fresh, minf(top, fresh + hours * rate))
+	var why := ""
+	if not warm:
+		why = Lang.t("Ночь была холодной: разведи огонь")
+	elif wet:
+		why = Lang.t("Спал плохо: промок под дождём")
+	elif hungry:
+		why = Lang.t("Спал плохо: мешали голод и жажда")
+	elif not soft:
+		why = Lang.t("Отоспался кое-как: на земле жёстко, нужна лежанка или гамак")
+	return {"hours": hours, "fresh": out, "good": why == "" and out >= 90.0 and hours >= 4.0, "why": why}
 
 
 ## Открывать карту вокруг себя: на суше шагов на сто пятьдесят, с палубы и с высоты дальше.
@@ -292,7 +340,7 @@ func _pack_seen() -> Array:
 func save() -> Dictionary:
 	var v := []
 	for c: Node in vehicles.get_children():
-		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
+		if c is Vehicle and not (c.has_meta("plan") and c.has_meta("tramp")) and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
 			v.append((c as Vehicle).save())
 	var s := []
 	for q in sacks:
@@ -311,6 +359,7 @@ func _restore() -> void:
 		seen[Vector2i(int(sv[i]), int(sv[i + 1]))] = true
 	spawn = G.vec(d.game.spawn)
 	G.flora.restore(d.flora)
+	G.trails.restore(d.get("trails", []))
 	G.folk.restore(d.folk)
 	G.build.restore(d.build)
 	G.fires.restore(d.fires)
@@ -325,6 +374,8 @@ func _restore() -> void:
 			var v := vehicles.get_child(i) as Vehicle
 			v.stow(vehicles.get_child(int(on[0])))
 			v._berth = G.arr_xf(on[1])
+	G.folk.harbor.reunite()
+	G.fires.reseat()
 	for q: Array in d.game.sacks:
 		drop_sack(G.vec(q[0]), q[1])
 	G.hud.tips.restore(d.tips)
@@ -350,13 +401,21 @@ func dispose() -> void:
 		if n != G.terrain:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 	G.terrain._want.clear()
+	G.terrain._again.clear()
 	while G.terrain._running > 0:
 		G.terrain._process(0.0)
 		G.terrain._want.clear()
+		G.terrain._again.clear()
 		await get_tree().process_frame
-	G.finish_jobs()
-	await get_tree().process_frame
-	await get_tree().process_frame
+	G.terrain.set_process(false)  # иначе за оставшиеся кадры земля найдёт себе новую работу, и та доживёт до разобранного мира
+	# Готовая работа, вернувшись в кадр, может завести новую. Забираем всё до последней: каждая держит мир, а он должен
+	# уйти раньше, чем выгрузится ядро, иначе игра падает на выходе.
+	for i in 30:
+		G.finish_jobs()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if G._jobs.is_empty():
+			break
 	G.clear()
 	queue_free()
 

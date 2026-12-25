@@ -1,0 +1,53 @@
+// Общее для земли у ног и поодаль. Земля делится на куски по тому, что на них лежит, и у каждого вида свой лёгкий шейдер:
+// turf - сплошная трава, bare - голая земля и песок, edge - край дёрна, rock - скала, terrain - всё остальное: руда, снег, срезы ям.
+// Кто где, решает связка (to_view в bridge). Формулы у соседей одни и те же, поэтому стыков не видно.
+// COLOR - оттенок породы (0,5 - как нарисовано), COLOR.a - глубина под дёрном, 1 = 4 м. CUSTOM0 - оттенок травы, CUSTOM0.a - земля нетронутая.
+// UV: трава, твёрдость (больше 1 - рудная жила, 2 - светящийся кристалл). UV2: песок (2 - снег), насыпь (меньше 0 - вечный снег поверх дёрна).
+// CUSTOM1 у мелкой сетки (Bumps): x - складка у стены дома, y - на сколько поднята точка, см. relief.cpp.
+#include "toon.gdshaderinc"
+
+uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
+uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
+uniform sampler2D lumps : repeat_enable, filter_linear_mipmap; // пухлые валуны: x, y - наклон, z - насколько точка открыта
+uniform sampler2D shade_map : repeat_disable, filter_linear; // тени: вид на всё, что её бросает, со стороны солнца
+uniform float fine = 0.0; // 1 - мелкая сетка земли у ног (Bumps), 0 - сама земля
+global uniform float rock_near; // до скольких метров земля поднята; 0 - нигде
+global uniform vec4 shade_x; // место в мире -> место на картинке теней
+global uniform vec4 shade_y;
+
+const float TILE = 0.34; // картинок на метр
+const float STONE = 2.6; // метров в карте валунов
+const float SINK = 0.165; // насколько сама скала опускается под мелкой сеткой
+const float LOOSE = 0.12; // то же для дороги и песка
+const float CLOD = 0.17; // и для комьев и наплывов на откосе
+const vec3 LOAM = vec3(1.32, 1.25, 1.17);
+
+/// Земля у ног поднята по-настоящему: мелкая сетка уже знает высоту каждой точки, а саму землю под ней опускаем.
+/// Возвращает, на сколько метров сдвинуть вершину вдоль нормали.
+float bump(vec2 uv, vec3 n, float fresh, float deep, vec2 made, float dist) {
+	float close = rock_near > 1.0 ? st(rock_near, rock_near * 0.72, dist) : 0.0;
+	if (fine > 0.5) return (made.y - 0.5) * 0.5 * close;
+	float stony = st(0.34, 0.66, uv.y);
+	float bank = clamp(max(st(0.80, 0.55, n.y) * st(0.4, 0.9, fresh), st(0.6, 0.3, fresh) * st(0.0, 0.03, deep)) * 3.0, 0.0, 1.0);
+	return -(stony * st(0.66, 0.36, uv.x) * SINK + (1.0 - stony) * st(0.70, 0.40, uv.x) * mix(LOOSE, CLOD, bank)) * close;
+}
+
+/// Уровень картинки считаем сами: на стыке слоёв у движка он скачет, и по краю бежит кайма.
+float level_at(vec3 look, float dist, vec3 n, float zoom, float rows) {
+	return log2(dot_size(dist, abs(dot(look, n)) / dist, zoom, rows) * (TILE * 1024.0));
+}
+
+/// Солнце на земле с мягким краем тени: две пробы наискось.
+float sun_on(vec2 at, float y) {
+	const vec2 d = vec2(0.0009, 0.0005);
+	vec2 q = textureLod(shade_map, at + d, 0.0).rg + textureLod(shade_map, at - d, 0.0).rg;
+	float over = (q.y / max(q.x, 0.04) - 0.5) * 64.0 + shade_y0 - y - 0.1;
+	return 1.0 - 0.86 * st(0.04, 1.96, q.x) * clamp(over * 2.0, 0.0, 1.0);
+}
+
+/// Под водой по дну бегут светлые прожилки.
+vec3 veins(vec3 place, float time) {
+	float a = textureLod(noise_map, place.xz * 0.27 + vec2(time * 0.018, time * 0.011), 0.0).g;
+	float b = textureLod(noise_map, place.xz * 0.22 - vec2(time * 0.014, -time * 0.016), 0.0).g;
+	return vec3(0.11, 0.125, 0.085) * clamp(1.0 - abs(a - b) * 16.0, 0.0, 1.0) * clamp(-place.y * 1.2, 0.0, 1.0);
+}

@@ -8,6 +8,7 @@ const LAYER_BODY := 8  # звери, люди, игрок
 const LAYER_LOOSE := 16  # вещи и обломки
 const LAYER_VEHICLE := 32
 const LAYER_AREA := 64
+const LAYER_WARD := 128  # короб сложенного дома: игрока не пускает, а выстрелы и взгляд проходят
 const SOLID := LAYER_TERRAIN | LAYER_BUILD | LAYER_TREE | LAYER_VEHICLE
 
 static var tree: SceneTree
@@ -22,6 +23,7 @@ static var loose: Loose
 static var fires: Fires
 static var fauna: Fauna
 static var folk: Folk
+static var trails: Trails
 static var player: Player
 static var hud: Hud
 static var snd: Snd
@@ -43,65 +45,113 @@ static var _jobs: Array[int] = []
 static func load_art() -> void:
 	if not _models.is_empty():
 		return
+	_mold_id = PhysicsServer3D.space_create()
+	_mold = PhysicsServer3D.space_get_direct_state(_mold_id)
 	var lib: MeshLibrary = load("res://assets/models/models.res")
 	for i in lib.get_item_list():
 		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
-	_thin_tuft("tuft0")
-	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
+	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_ashlar", "p_plaster", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
 		if _models.has(n):
-			_models[n + "_far"] = _slab(_models[n], n in ["p_tiles", "p_thatch", "p_shingle"])
+			_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0])
+	if _models.has("p_ashlar"):
+		_models["p_step"] = _plain(_models["p_ashlar"], 13.0)
+	for n: String in PILLOW:
+		if _models.has(n):
+			_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
+			_models[n + "_grout"] = _grout(_models[n + "_far"])
 	for n: String in ["p_log1", "p_peeled1", "p_bamboo", "p_stick"]:
 		if _models.has(n):
 			_models[n + "_far"] = _prism(_models[n], 7)
+	_models["p_mast"] = Rig._mesh_of("mast")
+	for k: String in ["spar", "tube", "square", "gaff", "slant"]:
+		Rig._mesh_of(k)  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
 	var pl: MeshLibrary = load("res://assets/models/people.res")
 	for i in pl.get_item_list():
 		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)
 	meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json"))
 
 
-## Пучок травы с запасными сетками для дали: травинка из шести треугольников, из трёх и из одного.
-## Вблизи видна плавная дуга, за десять шагов её уже не отличить.
-static func _thin_tuft(name: String) -> void:
-	var a := (_models[name] as Mesh).surface_get_arrays(0)
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+## Кладка с десятка метров: размер обычного камня и скругление, метры.
+const PILLOW: Dictionary = {"p_block": [Vector3(0.9, 0.36, 0.34), 0.085], "p_adobe": [Vector3(1.1, 0.40, 0.36), 0.095], "p_brick": [Vector3(0.62, 0.24, 0.24), 0.055], "p_brick2": [Vector3(0.62, 0.24, 0.24), 0.055]}
+
+
+## Камень кладки в 44 грани: лицо выпуклое, края уходят вглубь к шву, поэтому стена бугристая и сбоку, а не только по рисунку.
+## Торцы закрыты соседями, поэтому валик по краю есть только с лица и изнутри.
+static func _pillow(m: Mesh, size: Vector3, r: float) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	var root := PackedInt32Array(range(v.size()))
-	var top := func(i: int) -> int:
-		while root[i] != i:
-			i = root[i]
-		return i
-	for i in range(0, idx.size(), 3):
-		root[top.call(idx[i + 1])] = top.call(idx[i])
-		root[top.call(idx[i + 2])] = top.call(idx[i])
-	var blades := {}
-	for i in v.size():
-		blades.get_or_add(top.call(i), []).append(i)
-	var some := PackedInt32Array()
-	var few := PackedInt32Array()
-	for b: Array in blades.values():
-		b.sort_custom(func(x: int, y: int) -> bool: return uv[x].y < uv[y].y)
-		if b.size() < 6:
-			continue
-		var tip: int = b[-1]
-		var f := idx.find(b[0]) / 3 * 3
-		var side := (v[idx[f + 2]] - v[idx[f]]).cross(v[idx[f + 1]] - v[idx[f]])
-		var p := func(q: PackedInt32Array, i: int, j: int, k: int) -> void:
-			q.append_array([i, j, k] if (v[k] - v[i]).cross(v[j] - v[i]).dot(side) >= 0.0 else [i, k, j])
-		var c: int = b[2]
-		var d: int = b[3]
-		if v[b[0]].distance_to(v[c]) > v[b[1]].distance_to(v[c]):
-			c = b[3]
-			d = b[2]
-		p.call(some, b[0], b[1], d)
-		p.call(some, b[0], d, c)
-		p.call(some, c, d, tip)
-		p.call(few, b[0], b[1], tip)
-	for i in 2:
-		a[Mesh.ARRAY_INDEX] = [some, few][i]
-		var out := ArrayMesh.new()
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		_models["%s_%d" % [name, i + 1]] = out
+	var sum := Vector3.ZERO
+	for q in c:
+		sum += Vector3(q.r, q.g, q.b)
+	sum /= c.size()
+	# Лицо - три кольца от шва к середине: [доля скругления вбок, вглубь, наклон нормали, тон].
+	var rings := [[0.0, 0.80, 1.05, 0.62], [0.36, 0.20, 0.62, 0.90], [1.0, 0.0, 0.10, 1.03]]
+	var sunk := 0.504 - r * 0.80 / size.z
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var w := (axis + 2) % 3
+		for e: float in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[axis] = e
+			var ring: Array = []
+			for k in 12 if axis == 2 else 4:
+				var su: float = [-1.0, 1.0, 1.0, -1.0][k % 4]
+				var sw: float = [-1.0, -1.0, 1.0, 1.0][k % 4]
+				var q: Array = rings[k / 4]
+				var p := n * 0.504
+				var nn := n
+				var tone := sum * (float(q[3]) if axis == 2 else 0.80)
+				p[u] = su * (0.504 - float(q[0]) * r / size[u])
+				p[w] = sw * (0.504 - float(q[0]) * r / size[w])
+				if axis == 2:
+					p.z = e * (0.504 - float(q[1]) * r / size.z)
+					nn[u] = su * float(q[2])
+					nn[w] = sw * float(q[2])
+				else:
+					p.z = signf(p.z) * sunk
+				ring.append([p, (nn / size).normalized(), Color(tone.x, tone.y, tone.z)])
+			var idx: Array = [0, 1, 2, 0, 2, 3]
+			if axis == 2:
+				idx = [8, 9, 10, 8, 10, 11]
+				for o in [0, 4]:
+					for k in 4:
+						idx.append_array([o + k, o + (k + 1) % 4, o + 4 + (k + 1) % 4, o + k, o + 4 + (k + 1) % 4, o + 4 + k])
+			if e > 0.0:
+				idx.reverse()
+			for i: int in idx:
+				st.set_normal(ring[i][1])
+				st.set_color(ring[i][2])
+				st.set_uv(Vector2(uv[0].x, 0.0))
+				st.set_uv2(Flora.octa((ring[i][0] as Vector3).normalized()))
+				st.add_vertex(ring[i][0])
+	return st.commit()
+
+
+## Та же деталь без рисунка кладки: ступень и плита - один окатанный камень, а не кусок стены.
+static func _plain(m: Mesh, kind: float) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	for i in uv.size():
+		uv[i].x = kind
+	a[Mesh.ARRAY_TEX_UV] = uv
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
+
+
+## Раствор между камнями: тёмная сердцевина стены, чтобы сквозь швы не светила улица.
+static func _grout(slab: Mesh) -> ArrayMesh:
+	var a := slab.surface_get_arrays(0)
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	for i in c.size():
+		c[i] = Color(c[i].r * 0.62, c[i].g * 0.60, c[i].b * 0.58)
+	a[Mesh.ARRAY_COLOR] = c
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 
 
 ## Бревно семигранной призмой: издали и для тени этого достаточно.
@@ -139,23 +189,24 @@ static func _prism(m: Mesh, sides: int) -> ArrayMesh:
 		var pu := o + Vector3(0, u.y * h.y, u.z * h.z)
 		var pw := o + Vector3(0, w.y * h.y, w.z * h.z)
 		var x := Vector3(h.x, 0, 0)
-		for q: Array in [[pu - x, u], [pw + x, w], [pu + x, u], [pu - x, u], [pw - x, w], [pw + x, w]]:
+		for q: Array in [[pu - x, u], [pu + x, u], [pw + x, w], [pu - x, u], [pw + x, w], [pw - x, w]]:  # лицом наружу: по часовой
 			put.call(q[0], q[1], 0)
-		for q: Vector3 in [o + x, pu + x, pw + x]:
+		for q: Vector3 in [o + x, pw + x, pu + x]:
 			put.call(q, Vector3.RIGHT, 1)
-		for q: Vector3 in [o - x, pw - x, pu - x]:
+		for q: Vector3 in [o - x, pu - x, pw - x]:
 			put.call(q, Vector3.LEFT, 1)
 	return st.commit()
 
 
 ## Та же деталь простым бруском: издали фаски и складки не видны, а треугольников в четыре раза меньше.
-static func _slab(m: Mesh, rows := false) -> ArrayMesh:
+## round - размер камня кладки: нормали по углам чуть завалены, и стена не выглядит листом; брусок чуть больше, без щелей.
+static func _slab(m: Mesh, rows := false, round := Vector3.ZERO) -> ArrayMesh:
 	var a := m.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-	var box := m.get_aabb()
+	var box := m.get_aabb() if round == Vector3.ZERO else AABB(Vector3.ONE * -0.504, Vector3.ONE * 1.008)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for axis in 3:
@@ -204,7 +255,7 @@ static func _slab(m: Mesh, rows := false) -> ArrayMesh:
 			if e < 0.0:
 				f.reverse()
 			for w: Vector3 in f:
-				st.set_normal(nn)
+				st.set_normal(nn if round == Vector3.ZERO else ((nn + (w.sign() - nn) * 0.42) / round).normalized())
 				st.set_color(Color(col.x, col.y, col.z))
 				st.set_uv(Vector2(kind, 0.0))
 				st.set_uv2(Flora.octa((w - box.get_center()).normalized()))
@@ -213,12 +264,51 @@ static func _slab(m: Mesh, rows := false) -> ArrayMesh:
 
 
 ## Работа в фоновом потоке. Законченные задачи надо забирать, иначе движок хранит их вечно.
-static func job(fn: Callable) -> void:
+## long - долгое дело (судно целиком): идёт своей очередью и не держит землю с травой.
+static func job(fn: Callable, long := false) -> void:
 	for i in range(_jobs.size() - 1, -1, -1):
 		if WorkerThreadPool.is_task_completed(_jobs[i]):
 			WorkerThreadPool.wait_for_task_completion(_jobs[i])
 			_jobs.remove_at(i)
-	_jobs.append(WorkerThreadPool.add_task(fn))
+	_jobs.append(WorkerThreadPool.add_task(fn, long))
+
+
+static var _mold: PhysicsDirectSpaceState3D  # пустое пространство, в котором формы лепятся загодя
+static var _mold_id := RID()
+static var _mold_lock := Mutex.new()
+
+
+## Движок физики лепит сложную форму (дерево граней, выпуклую оболочку), когда её впервые о чём-то спросят, обычно посреди кадра.
+## Спрашиваем сами из рабочего потока, в стороне от мира: в кадре ей останется только встать на место.
+static func ripen(shapes: Array) -> void:
+	if _mold == null:
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 0
+	_mold_lock.lock()
+	for s: Shape3D in shapes:
+		q.shape = s
+		_mold.intersect_shape(q, 1)
+	_mold_lock.unlock()
+
+
+const SHARE := 5000  # мкс на кадр у всего, что терпит: перерисовка вдали, раскладка домов, сборка судов, лес
+static var _took := 0
+static var _took_at := -1
+
+
+## Сколько мкс можно занять в этом кадре работе, которая терпит. Соседи делят один запас, чтобы их порции не сложились в рывок.
+static func spare(most: int, least := 250) -> int:
+	if _took_at != Engine.get_process_frames():
+		_took_at = Engine.get_process_frames()
+		_took = 0
+	return clampi(SHARE - _took, least, most)
+
+
+## Столько заняли: since - когда начали.
+static func spent(since: int) -> void:
+	spare(0)
+	_took += Time.get_ticks_usec() - since
 
 
 static func finish_jobs() -> void:
@@ -249,6 +339,10 @@ static func clear() -> void:
 ## Перед выходом: шрифты и модели из общих полей должны уйти раньше движка.
 static func bye() -> void:
 	clear()
+	_mold = null
+	if _mold_id.is_valid():
+		PhysicsServer3D.free_rid(_mold_id)
+		_mold_id = RID()
 	_models.clear()
 	_people.clear()
 	_mats.clear()
@@ -259,11 +353,49 @@ static func bye() -> void:
 	Kit._pics.clear()
 	MapView._cache.clear()
 	Fx._mats.clear()
+	Fx._puffs.clear()
+	Fx._cloud = null
+	Quarter._mesh.clear()
+	Fitted._made.clear()
+	Fitted._wait.clear()
+	LooseItem._flat = null
+	Sight._tri.clear()
+	Shaped._moulds.clear()
+	Shaped._baked.clear()
+	Throng._figure.clear()
+	Quarter._arrays.clear()
+	Ruins._kept.clear()
+	Ores._lumps.clear()
+	Scape._mats.clear()
+	Scape._quad = null
+	Rig._meshes.clear()
+	Fire._thread = null
+	Fouling._mesh = null
+	Yard._cache.mesh = null
+	Squad._boat_mesh = null
+	Skiff._dolls = null
+	Skiff._sails = null
+	Skiff._nets = null
+	Tavern._mug = null
+	Tavern._cowl = null
+	Props._all.clear()
+	Flora._pebble = null
+	Squad._boat_far = null
+	Berth._made.clear()
+	Beach._made.clear()
+	Berth._ghost = ["", null]
+	Quarter._cold.clear()
+	Ores._eggs.clear()
 	tree.quit()
 
 
 static func mesh(name: String) -> Mesh:
 	return _models.get(name)
+
+
+## Сетка, слепленная по ходу игры, под своим именем.
+static func keep_mesh(name: String, m: Mesh) -> void:
+	_models[name] = m
 
 
 static func has_mesh(name: String) -> bool:
@@ -275,18 +407,24 @@ static func people(name: String) -> Mesh:
 
 
 const PAINTS: Dictionary = {
-	"terrain": {"ground": "ground", "noise_map": "noise"},
-	"turf": {"ground": "ground", "noise_map": "noise"},
+	"terrain": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"turf": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"bare": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"edge": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"rock": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
-	"water": {"noise_map": "noise", "dashes": "dashes"},
+	"water": {"noise_map": "noise"},
 	"bilge": {"noise_map": "noise"},
 	"lava": {"noise_map": "noise"},
 	"sky": {"clouds": "clouds"},
-	"solid": {"ground": "ground"},
-	"multi": {"ground": "ground"},
+	"solid": {"ground": "ground", "lumps": "lumps"},
+	"multi": {"ground": "ground", "lumps": "lumps"},
+	"built": {"ground": "ground"},
+	"leaf": {"ground": "ground"},
+	"leaf_near": {"ground": "ground"},
 }
 ## У каких материалов есть контур и какой.
-const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink"}
+const INK: Dictionary = {"solid": "ink", "solid:skin": "ink:skin", "solid:flip": "ink", "multi": "ink", "person": "ink:skin", "person:hand": "ink:hand", "solid:hand": "ink:hand", "multi:built": "ink", "built": "ink", "leaf": "ink", "leaf_near": "ink"}
 
 
 ## Материалы на весь мир одни и те же - меньше переключений у видеочипа. После двоеточия - разновидность:
@@ -302,8 +440,12 @@ static func mat(name: String) -> ShaderMaterial:
 		match name:
 			"multi:built":
 				m.set_shader_parameter("roofed", 1.0)
+			"turf:fine", "bare:fine", "edge:fine", "rock:fine", "terrain:fine":
+				m.set_shader_parameter("fine", 1.0)
 			"solid:liq":
 				m.set_shader_parameter("plain", 1.0)
+			"solid:skin":
+				m.set_shader_parameter("gloss", 1.0)
 			"ink:skin":
 				m.set_shader_parameter("own_normal", 1.0)
 				m.set_shader_parameter("reach", 34.0)
@@ -313,6 +455,36 @@ static func mat(name: String) -> ShaderMaterial:
 		if INK.has(name) and opt.get("ink", false):
 			m.next_pass = mat(INK[name])
 	return _mats[name]
+
+
+const PLAIN_KINDS: Array[int] = [0, 12, 13, 16, 17, 18, 19, 20, 22, 23, 24, 25]  # виды, которым хватает лёгкого шейдера built
+const LIVE_KINDS: Array[int] = [0, 1, 2, 3, 4, 10, 11, 14, 15, 21]  # а этим - leaf
+static var _simple: Dictionary = {}  # модель и список -> хватает ли
+
+
+## Есть ли в модели только эти виды поверхности.
+static func _only(model: String, kinds: Array[int]) -> bool:
+	var key := [model, kinds.size()]
+	if not _simple.has(key):
+		var ok := true
+		var m := mesh(model)
+		for s in m.get_surface_count():
+			for q: Vector2 in m.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV]:
+				if int(floor(q.x + 0.5)) not in kinds:
+					ok = false
+					break
+		_simple[key] = ok
+	return _simple[key]
+
+
+## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - общим multi.
+static func built_mat(model: String) -> ShaderMaterial:
+	return mat("built" if _only(model, PLAIN_KINDS) else "multi:built")
+
+
+## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.
+static func live_mat(model: String, near: bool) -> ShaderMaterial:
+	return mat("leaf" if _only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
 
 
 ## Включить или убрать контуры разом у всего.
@@ -357,9 +529,6 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 		mi.mesh = Props.brush(str(st.get("c", ""))) if st.id == "brush" else Props.mesh(st.id)
 		if st.has("g"):
 			mi.scale = Vector3(float(st.g[0]) / 1.4, 1.0, float(st.g[1]) / 1.2)
-		return mi
-	if Ores.IDS.has(st.id):
-		mi.mesh = Ores.piece(st.id)
 		return mi
 	var k: float = d.get("dark", 1.0)
 	if k < 1.0:
@@ -424,6 +593,19 @@ static func arr(v: Vector3) -> Array:
 static func xf_arr(t: Transform3D) -> Array:
 	var b := t.basis
 	return [b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, t.origin.x, t.origin.y, t.origin.z]
+
+
+## Место на судне для сохранения: его номер и положение в его осях.
+static func arr_seat(v: Vehicle, at: Transform3D) -> Array:
+	if v == null or not is_instance_valid(v) or v.lost:
+		return []
+	var i := 0
+	for c: Node in game.vehicles.get_children():
+		if c == v:
+			return [i, xf_arr(at)]
+		if c is Vehicle and not (c as Vehicle).lost and not (c as Vehicle).parts.is_empty():
+			i += 1
+	return []
 
 
 static func arr_xf(a: Array) -> Transform3D:

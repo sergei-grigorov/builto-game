@@ -205,6 +205,27 @@ func use_hand(n := 1) -> void:
 	touch()
 
 
+## Вещь из ячейки i - в руку. С пояса её просто берут; из кармана она переходит на свободную петлю или меняется местом с тем, что
+## в руке.
+func draw_out(i: int) -> void:
+	if i != sel and hand().get("lit", false) and left.is_empty():
+		left = hand()  # горящий факел не прячут, а берут в другую руку
+		slots[sel] = {}
+	if i >= BELT:
+		var to := sel
+		if not slots[sel].is_empty():
+			for k in BELT:
+				if slots[k].is_empty():
+					to = k
+					break
+		var was := slots[to]
+		slots[to] = slots[i]
+		slots[i] = was
+		i = to
+	sel = i
+	touch()
+
+
 ## Износ инструмента.
 func wear_hand(k := 1.0) -> void:
 	var s := slots[sel]

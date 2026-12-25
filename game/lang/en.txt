@@ -1307,7 +1307,7 @@ Food
 %s: made %s for supplies
 \nEmpty, the camp has moved on
 Take
-Put in
+Put
 The water is more than seventy meters away: a slipway is built by the shore
 %s: the slipway is ready, lay a keel on it
 %d boats needed, %d available. We are making camp and building
@@ -2378,3 +2378,578 @@ Iron sickle
 Steel sickle
 Language
 The language will change when you close the game and open it again
+Cannon to the port: wheels on the deck, muzzle outside
+Break into planks
+Break into planks...
+Picture
+Game
+Sound
+Your own ship length, m
+Slipway, %d m
+Keel, %d m
+Wrong size? Break the keel or rib with an axe or hammer: planks and sticks remain. Nothing limits a ship's length and width except the number of logs.
+Roll a cannon up to an open port: it will stand on its wheels, muzzle outside. One shot takes 2 gunpowder and a stone.
+Not enough room on the raft
+No boats on board and nothing to tie a raft from: you need 5 logs or 12 planks and a rope in the hold
+raft
+Nothing to sail on: we need %d rafts or boats, we have %d. Making camp and tying rafts
+Following you by water, rafts: %d
+%s: the rafts are ready, %d. Strike the camp and lead on
+%s: a raft is tied
+%s: we have landed and left the rafts by the shore. What next?
+Tying rafts: %d, we will leave them on the water later. On the ship: %s
+Make a raft
+Take
+No open fire on deck: set up a galley
+Lies loose, without wedges
+Raft of %d bundles
+Untie the rafts
+Tie the rafts together
+First take apart everything on the raft
+Take a log or a plank in hand. “Build” fixes it to its neighbours, “Put” lays it down loose
+Building and stacking are different. “Put” lays a log or a plank loose, without wedges: side by side, then on top in the grooves. Villagers pick up whatever lies close to them.
+A bundle becomes a raft: press “Make a raft” on the shore or right on the water. It holds a shelter, a bed, a hearth with a spit, a mast with a sail and your supplies.
+Tie two rafts side by side with a rope to get one big raft. Drag a bundle ashore with a rope behind you or with a winch.
+Load: %d of %d kg
+%s: while you were away they built %d more. People now: %d
+Break apart
+Bones: 
+Gather the bones
+%s: you were gone so long that your house was thought abandoned. A family lives there now
+%s from the village of %s
+We have run out of food. Share what you can
+A house of ours is ruined and we have nothing to build with. Give us materials
+Give: %s
+\nNothing suitable in the backpack
+Refuse
+%s: I see. I will tell my people so
+The squad does not like that you turned away people in trouble
+The squad is pleased: we do not leave people in trouble
+%s: thank you! The village of %s will not forget you
+%s: thanks for that much at least
+%s got no answer and went back empty-handed
+New Home
+Free Will
+Quiet Shore
+Solace
+Last Rest
+Housewarming
+Freehold
+Mooring
+Outskirts
+Bitter Shore
+Grudge
+Strangers' Lot
+The camp has not seen you for a long time. The people think they were abandoned and leave for the village of %s
+The camp has not seen you for a long time. The people think they were abandoned and leave to find a new place
+%s: tired of sitting idle, we are leaving for the village of %s
+%s: tired of sitting idle, we are off to find our own place
+%s: new villagers have come, %d
+%s leaves too: you do not treat your own like that
+The others are upset for their friends and will work worse
+%s leaves the squad
+%s no longer works but eats with everyone. Once land is near, they will take the boat and go
+%s is packing and preparing the boat
+The outcasts have landed. You will hear no kind word here
+%s: there is no boat and nothing to tie a raft from. Bring us closer to shore
+%s: they took the boat and are heading for shore
+%s: they took the boat, %s and are heading for shore
+All right, we are coming with you. But do not do that again
+staying the night
+getting ready to go
+choosing a place for a house
+looking for a place to live
+walking to the village of %s
+\nWith you we only sit in camp
+\nYou abandoned us
+\nGo away. We have nothing to talk about
+Apologise: %d coins
+Not enough coins: %d needed
+The %s now has a crew of %d, full speed needs %d
+enemies
+angry
+watching you
+they know you
+friends
+home village
+beats people
+kills people
+burns houses
+breaks what is not theirs
+steals from other people's chests
+throws their own people overboard
+abandons their own people
+%s: they saw it. Reputation %d
+Your own people saw you do it. The squad has turned gloomy
+%s: we did not sign up for this. We are leaving
+%s: guests from the village of %s said that you are one who %s
+%s: rumours have come that you are one who %s
+%s went to the village of %s and turned you in
+%s is off somewhere
+%s: all right, I saw nothing
+%s got talking to the locals and told them all about you
+cast out, waiting for land
+, hurt
+, unhappy
+going to the village to tell what they saw
+Ask to keep quiet: 15 coins
+We will not let ours go with you: we remember how you treated people
+Your people in camp have not seen you for a long time and say you abandoned them
+%s: others travel with you and I just sit in camp. Take me too
+%s brings in game: the squad is fed
+Building pile: %s
+Only bones are left on the spit
+Take off the bones
+Onto the village pile: it will go into a new house
+, town
+, by the shore
+No ship
+On land
+Squad: %d
+Nobody here yet. Help a village and talk to its people: you can invite them to the squad in a conversation. The better they think of you, the more gladly they come.
+Selected: %d of %d
+These people are in different places: you can give a task to those who are together.
+Gr. %d
+gr. %d
+Duty
+ and %d more
+To land, with me
+%s: now with you
+To the ship, %d m
+Posting
+Group %d
+Into an expedition group
+Cast off the ship
+Let go home
+Really cast out? This will not be forgiven
+%s: no longer in the squad
+You threw our people overboard. Go while you still can.
+We waited for you in camp and you never came. Say what you want.
+We heard how you abandoned your own. What do you want?
+We heard you are one who %s. Mind you, none of that here.
+. We are hungry: the supplies are gone. Bring food and we will not forget it.
+will gladly come
+may agree
+unlikely to come
+Sell my house: %d coins
+Deal! A good house, we will settle a family in it. Here are %d coins.
+ That is all the treasury has.
+galleon
+launching a galleon
+%s: a ship is being loaded and sent to the village of %s
+%s: a trading ship has come from the village of %s
+%s: the ship is back from the village of %s
+The crew pushed the ship off the shoal and sails on
+The ship from the village of %s has run aground
+%s: the bottom is overgrown, the ship is being hauled to the slipway
+%s: they were stingy with ribs and the side broke in. They will haul it out and rebuild it
+%s: the ship is afloat again
+%s: the ship got masts like yours
+aground, waiting for high water
+trading
+carrying goods to the village of %s
+%s: the loggers leave for a few days to get logs
+%s: the loggers are back, logs: %d
+%s, logger from the village of %s
+Floating the logs home
+Stocking up on timber, logs: %d
+%s: neighbours from the village of %s brought food
+Help a village and invite its people to the squad. There is one squad: some travel with you, some live in camp, some serve on ships. You decide who goes where in the orders.
+Not everyone will agree: what matters most is your good name in that village. Food you put on the table in their homes helps too.
+The cloud button opens the orders. Pick one person, several, a group or a whole place, then give orders. Groups are handy for expeditions: some go with you, others hold the camp.
+A camp left alone for long packs up by itself: people leave for a village they know or found their own. You will hear no kind word there.
+Those never taken on expeditions grow unhappy: they grumble, work worse and one day leave. Take people in turns.
+Someone cast off a ship waits for land, takes the boat and settles on the shore. The others will not forget it.
+Built a second ship? Stand near it and send people to it in the orders. The first one becomes the helmsman.
+A village shares its supplies: fields, fishers and hunters fill them. When they run out, someone comes to you to ask. Help raises your good name, refusal lowers it and upsets the squad.
+Hit someone, set a fire, broke what is not yours or opened a chest in front of witnesses, and the neighbours will hear of it too. If your own people saw it, they will go and turn you in themselves.
+You can sell your house in a village to its people. Leave it for long and they will take it over.
+a double house for two families
+a two-storey house
+a three-storey house
+a mansion
+a barn
+a cellar
+an upper floor on an old house
+Water is running out: the ship turns towards an island
+The ship has come to shore: the crew stays the night and restocks
+%s: the ship is aground, they are trying to dig it out
+%s: the ship is stuck for good, they are taking it apart right in the water
+%s: the ship cannot pass, they will haul it ashore and take it apart
+%s: the ship has been taken apart, the planks and logs will be used
+%s: dug out, the ship is afloat again
+%s: too deep a draught for these waters, it will have to be taken apart
+The ship recognised you and sailed past: your name could not be worse
+A ship from the village of %s has spotted you and is coming closer
+Hey, in the water! Climb up, we will give you a lift. Or stay with the crew if you like
+Aboard, to the nearest village
+Join the crew
+No need, sail on
+They say bad things about you, but we leave nobody at sea. We are going to the village of %s
+Take some bread and warm up. We are going to the village of %s, get off whenever you like
+Passing the village of %s: get off here if you need to
+We are here. You are on your own now, good luck
+We made it! The captain pays you: %d coins
+The ship arrived without you, there will be no pay
+%s: captain, someone is luring our people away! They no longer talk to you
+%s: captain, someone is luring our people away!
+The captain put you in a boat: a paddle, some bread, and go where you like
+Locked in the hold
+They kept you in the hold all the way and fed you once a day. In the village of %s they shoved you ashore
+The ship and its cargo are yours now
+They saw everything from the shore
+No shore in sight, no witnesses
+defending
+at a stopover
+%s: they say bad things about you, we will not take you
+%s: deal. Sail with us to the end, we will pay you there
+%s: we have heard about you. All right, come along, but the pay is lower
+Treat the crew: %s %d
+%s: thanks, we are full for now
+%s: now that is our way! The crew trusts you more
+%s: you are one of us
+%s: no, I have a voyage and a family ashore
+The crew fought back
+You are locked up in the jail. The guard has your things. Serve your time and they will let you go, or try to escape
+Your people were locked up with you: %d
+Your people are carrying too. Measures left: %d
+Your people: we were locked up because of you. We do not want to know you any more
+You are outside! Your things are by the guard post, but the guard is close
+Until freedom: %s days
+%s: a guard is coming to arrest you. Give up or run
+%s: get out and do not come back without gifts!
+%s: all right, let bygones be bygones... Come whenever you like
+Here is an axe and some bread. Bring more logs, planks or stone, measures: %d. Do not go far
+It is dark: the axe is handed in, back to the cell. Supper is there
+Guard: Where are you going? One more step and it is an escape
+Accepted. Measures left: %d
+The guard did not forgive the escape
+Caught and brought back. Now the sentence is longer
+You have served your time: they let you go and returned your things. But they remember
+You escaped from the jail! You are not welcome in this village
+, loosened by %d%%
+The door is locked from outside
+Offer to work it off
+Guard: All right. By day you carry logs and stone, at night you sleep here. Once it is done, you are free
+Ask for water
+The guard handed you a ladle of water
+Loosen by hand
+Your hands are bloody
+locked up with you
+guard
+Guard: Hey, what is that knocking?
+Measures left to bring: %d
+Hand in: %s
+Guard: Catch them!
+The guard is coming to the door
+Guard: A tunnel?! That is it, you will not leave alive
+The guard found the tunnel: beat you, filled it in and added time
+The guard noticed a loose log, hit you and fixed it
+The guard pushed in some bread and water
+Give up
+Under arrest
+Nowhere to lock you up: they drove you out of the village
+We were told not to let you in. Unless you bring gifts
+Offer as a gift: %s %d
+%s: all right, you may stay until evening. Reputation %d
+%s: you are not welcome here. With gifts I will let you in, otherwise go away
+Driven out of the village
+I was in jail because of you. Go away
+Coastal villages build ships and go trading. You can join the crew of a ship you meet: sail with them to the end and they will pay. If you are in the water or on a raft, they will pick you up.
+Want to win over someone else's crew? Share food with them first. Ask too early and they will tell the captain: he will put you in a boat or lock you up until port.
+For theft and fights you can be driven out of a village. Then come with gifts: they will let you in for half a day, and things will slowly get better.
+For murder and arson you go to jail. Serve your time, offer at the door to work it off, loosen a log by hand or dig a tunnel under the wall. The guard hears knocking nearby and looks inside.
+Whoever from your squad was near will be locked up with you, and once free will leave for good.
+Masonry
+Plastered wall
+%s: the boat on the shore is planked, now they are tarring it
+%s: a new boat was launched from the shore
+%s: the finished boat was turned over to dry next to the others
+Take a log
+Take boards
+Put on the stack
+Take the goods
+Carry it away whole
+Leave it to the village
+%s: a boat is drying bottom up
+Too shallow here for a boat
+fluyt
+East Indiaman
+%s: sailors say that %s is deserted
+%s: the ship has come back home
+We stay here about a day. Remain in the crew and we'll sail on
+You can go ashore by boat
+At anchor in the roads: %s from %s, boats are carrying the goods
+Moored at the pier: %s from %s
+We leave in an hour, don't be late
+The ship left without you
+Cast off! We are sailing to %s
+Cast off! We are putting out to sea
+%s: a ship is leaving for %s
+Captain: there was a city here... Nothing but ruins
+Captain: people used to live here... Nothing but ruins
+Captain: let's take what is left. Timber and stone will be useful
+The crew goes ashore: camp, water, game and salvaging the abandoned houses
+The camp is struck, the hold is full of timber and stone. On to another port
+watchman
+Unloading
+Taking on water and food
+We leave soon
+Salvaging the ruins, taking on water and game
+Putting out to sea
+Sailing to %s
+Ship from %s
+Ashore by boat
+To the ship by boat
+rower
+boat's leader
+Going ashore
+Carrying goods from the ship to the shore
+Taking water and food to the ship
+Taking on water and game for the voyage
+Timber and stone from the abandoned houses will go into repairs
+docker
+Carrying goods to the warehouse
+Carrying supplies to the ship
+%s is destroyed. The survivors are leaving for %s
+%s is destroyed. The survivors are looking for a place to settle
+%s: refugees said it was you who destroyed their homes
+It was you who ruined us. Go away
+Our village is gone, we are looking for people to live with
+Give food for the road: %s %d
+%s: thank you, good soul. We won't forget this
+%s: first we need to eat and reach some people
+%s: good soul, take us with you! We have hands, but no home anymore
+trade moved elsewhere
+the soil stopped bearing
+the wells ran shallow
+hunger wore them out
+the houses are ruined
+the neighbors give no peace
+%s: with you things are looking up, we will keep growing
+%s: %s, people are starting to leave
+%s: people changed their minds about leaving
+They left %s: %s
+%s: %d more people packed up and left
+%s: the last villagers are gone. The place is abandoned
+%s: nobody is here. They say %s, and people left
+%s: they are clearing a ruin, a new house will stand in its place
+%s: they are repairing an old building
+Going to settle an abandoned place: %s
+A ship with settlers was sent to the abandoned place %s
+%s: the settlers have landed
+It's crowded in %s, we are building our own place
+%s: it got crowded, the young are leaving to build their own place
+%s: an abandoned place, nobody lives here
+%s: they are building a new house
+a stone house with two floors
+a stone house with three floors
+a warehouse
+a port
+a pier with walkways
+a bell tower
+a town wall
+a tavern
+a drunk tank
+a scaffold on the square
+a jail
+%s has become a large city
+shipbuilders
+travelers
+leader
+We are building a ship, short of hands
+We go from place to place and live off the forest
+We need people for the mine. Will you come?
+The ship is %d%% ready
+Bring logs or boards, measures: %d
+Bring stone or clay, measures: %d
+Bring fiber or ropes, measures: %d
+Get food, servings: %d
+The mine needs props, logs: %d
+Carry dirt and stone out of the mine, measures: %d
+Mine ore at the face, pieces: %d
+Invite to your party
+%s: I'm fine here
+Ask to join the party
+Go to the mine
+Not for me, give me another job
+Eat with everyone
+%s: sit down, the pot is for all
+Give me another job
+Leave the party
+%s: well, farewell. You know the way to our fire
+%s: we've heard about you. No, we don't need trouble
+%s: we could use extra hands. You live with us, eat with us, and I give the work
+%s: there are many of us, so the rules are strict. Work done on time, at the fire by night, no taking what isn't yours
+%s: if you don't want to work, go your own way
+%s: %s. We don't need someone like that, leave
+%s: %s. I'll keep some of your share, coins: %d
+%s: %s. Don't do that again
+the work isn't done and time is up
+it got dark and you are not at the fire
+%s: we want to dig for ore. Some break rock, others set props and haul dirt. Will you come?
+%s: well done. Your share: %d coins
+%s goes with you now
+Leader: we are looking for a vein. Prepare props in the meantime
+Axes ring on the shore: people from %s are building a ship
+Campfire smoke: travelers from %s
+The travelers are moving on. Keep up
+The travelers packed up and moved on
+The ship is launched! Come aboard: we are sailing to %s, the earnings are for all
+The enthusiasts launched their ship and are leaving for %s
+The ship is launched! There is nowhere to sail yet, so use it too
+The enthusiasts launched their ship
+The workmen took away what you earned, coins: %d
+The party no longer wants to know you
+Refugees joined the travelers, %d
+The sentence is death, days left: %s. Your things are with the guard. Buy your way out with materials or run
+The sentence has been carried out
+executed by sentence
+Days until the execution: %s
+for theft
+for a fight
+for burning a barn
+for debts
+for a drunken rampage
+%s: one of their own was jailed, %s
+%s stole supplies in %s. You will answer for it
+%s: people get jailed for that here
+They caught you and brought you back. The sentence stands
+Buy your way out: measures of material %d
+Ransom: measures of material %d, you and the camp have %d
+In jail %s
+%s: right away! Once we're out, I'm with you
+Prisoners: %d. I'll give you any of them for materials for the village, measures: %d
+Buy out a prisoner: %s
+We can't feed any more people
+%s: take him. But don't bring him here again, let him wait outside the village
+waiting outside the village
+, former prisoner
+%s: an old log house is being taken down, a stone one will stand in its place
+Going home, it's evening
+Going to the boat
+Taking food and water to the ship
+Hauling the net
+Taking the catch to the warehouse
+Getting ready to sail
+boatman
+Work crew
+Innkeeper: I think you've had enough
+Had too much
+Morning, the drunk tank. A fine of %d coins and you're free
+Morning, the drunk tank. No money for the fine, they'll remember it
+Morning. You woke up outside the village, %d coins poorer
+Mugs up! People here will speak well of you. Reputation %d
+%s: a sentence is being read on the square, condemned: %s. You can buy him out from the executioner
+%s: the sentence has been carried out
+innkeeper
+innkeeper
+We don't serve the likes of you
+Drink a mug: %d coins
+Eat: %d coins
+%s: the pot is empty, supplies ran out
+Hot stew with bread. Filling
+Listen to the talk
+Treat everyone: %d coins
+Stay the night: %d coins
+is resting in the tavern
+is going to the tavern
+is sleeping it off
+keeper of the drunk tank
+Drink some brine
+%s: feeling better? And don't let me catch you again
+executioner
+I'll release the condemned for materials for the village, measures: %d
+Buy out the condemned: %s
+%s: you win, take him. He may never come back to this village
+condemned
+is listening to the sentence
+Knock out a stone
+, abandoned
+nobody lives here
+, large city
+Not every village will become a city: a place has its limit, and only your help can raise it. Hunger, ruin and lost trade drive people away. Feed them and they will change their minds. An abandoned house belongs to no one, but new people may come there.
+Three killings in one village, or an escape after a killing, and you will be sentenced to death. Buy your way out with materials at the jail door or run while there is time.
+In a city tavern you can drink, eat, hear the news, treat people and stay the night. Four mugs in a row and you'll wake up in the drunk tank.
+stripe
+gilding
+Stern lantern
+Anchor lantern
+Deck lantern
+Cabin lamp
+Tin lantern
+Dish lamp
+Candlestick
+Candelabra
+Wall sconce
+Wheel chandelier
+Chandelier
+Street lamp
+Brazier
+Pumpkin lantern
+Chain
+Too low here: it cannot hang
+Hang
+Hang on a hook
+Hang on a twig
+Fix in place
+Nail to the wall
+Hangs under a ceiling, beam or yard
+Fixes to a wall or a ship's side
+Stands on a level spot
+Instead: 
+Drop: %s m
+Hanging it lower takes a rope or a chain
+: burned out
+Nothing to burn: refill it first
+Lower
+Higher
+Swing it
+Raised side from its own plank: the start is cut at a slant, the end sits on a frame
+Burns long and does not mind the rain. Hangs on a wall, a beam, a yard or a branch.
+The biggest one, seen from afar. Fixes to a stern or a wall.
+For lying at anchor. Hangs anywhere.
+Horn panes that never shatter. Hangs anywhere.
+Sits in a ring and stays level however the ship heels.
+A candle behind pierced tin: no wind will blow it out.
+A wick in fat, as simple as it gets.
+Stands on a table.
+Three candles. Stands on a table.
+Two candles, nailed to a wall.
+Six candles. Hangs under a beam or a ceiling.
+Six candles on a chain under the ceiling.
+Stands out in the street.
+A basket of embers. Burns charcoal.
+There is a candle inside.
+Hangs chandeliers and lanterns lower.
+%s: a new house is being started with your materials
+%s: thank you! %s will be put to use
+Villagers will carry this to the building site
+without ground bumps
+without buildings
+without people and animals
+empty, 50% sharpness
+You can stay up about %d more hours
+Well rested: energy returns faster, wounds heal
+You slept badly: the rain soaked you
+You slept badly: hunger and thirst kept you up
+A poor sleep: the ground is hard, you need a bedroll or a hammock
+You feel sleepy
+You need sleep: energy returns slowly, wounds do not heal
+Your eyes are closing. Sleep, even on the ground
+, well rested
+, sleepy
+You grow tired over the day, faster if you run, work hard or get hurt. The grey end of the energy bar is fatigue: energy will not reach it until you sleep.
+A night in a bed, on a bedroll or in a hammock takes all the fatigue away, bare ground only part of it. Cold, rain and hunger spoil sleep. After a good night your energy returns faster and wounds heal for several hours.
+Aim for the head: the blow is stronger. A wounded animal limps and weakens, and if it gets away, follow the drops on the ground.
+previous antialiasing
+turf edge drawn as road
+Free a slot in the backpack: a boulder is carried in the hands
+Scoop out ash
+Wet wood: rubbing takes twice as long
+A ladder hangs over the side: swim to it
+The side is high and no ladder is down
+Climb aboard
+There is nowhere to stand aboard
+Make a workbench: a log, 4 sticks, 2 ropes
+In the rain wood is wet, fire is weaker and burns out faster, and a thunderstorm puts it out: build a shelter over it.

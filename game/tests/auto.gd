@@ -22,7 +22,20 @@ func sec(t: float) -> void:
 	await get_tree().create_timer(t).timeout
 
 
+## Ждать, пока не сбудется, но не дольше limit секунд: на слабой машине кадр в секунду, и движение не успевает за часами.
+func till(f: Callable, limit := 6.0) -> bool:
+	var t := Time.get_ticks_msec()
+	while not f.call():
+		if Time.get_ticks_msec() - t > limit * 1000.0:
+			return false
+		await get_tree().process_frame
+	return true
+
+
 func shot(n: String, k := 1.0) -> void:
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame  # без отрисовки кадров много, а снимать нечего
+		return
 	await RenderingServer.frame_post_draw
 	var im := get_viewport().get_texture().get_image()
 	if k != 1.0:
@@ -31,14 +44,14 @@ func shot(n: String, k := 1.0) -> void:
 	im.save_jpg("/tmp/shots/%s.jpg" % n, 0.9)
 
 
-func begin(seed_v: int, dir := "") -> void:
+func begin(seed_v: int, dir := "", rules := Saver.NEW_WORLD) -> void:
 	game = Game.new()
 	add_child(game)
 	game.auto = true
 	Options._wait = 1e9  # на снимках картинка всегда полная
 	# На слабой машине кадров мало: физика должна догонять часы, иначе проверки не успевают.
 	Engine.max_physics_steps_per_frame = 120
-	game.start(dir, "Проверка", seed_v)
+	game.start(dir, "Проверка", seed_v, rules)
 	P = G.player
 	var t := Time.get_ticks_msec()
 	while not P.active:
@@ -50,6 +63,10 @@ func begin(seed_v: int, dir := "") -> void:
 		get_tree().root.scaling_3d_scale = 0.35
 		G.sky._shade.setup(false, 512)
 	print("загрузка, с: ", (Time.get_ticks_msec() - t) / 1000.0)
+	# Соседние деревни достраиваются понемногу, пока игрок идёт. Проверкам нужен мир, где уже всё стоит.
+	for v in G.folk.around(P.global_position, 1):
+		if G.flat(v.p).distance_to(G.flat(P.global_position)) < 420.0:
+			Ages.hurry(v)
 	await sec(0.9)
 
 
@@ -103,6 +120,17 @@ func put(p: Vector3) -> void:
 	await get_tree().physics_frame
 
 
+## Перенести и дождаться, пока земля под ногами станет твёрдой: до этого можно уйти в неё.
+func stand(p: Vector3, limit := 40.0) -> bool:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < limit * 1000.0:
+		await put(p)
+		if not G.ray(p + Vector3(0, 0.8, 0), p - Vector3(0, 2.5, 0), G.LAYER_TERRAIN).is_empty():
+			return true
+		await sec(0.2)
+	return false
+
+
 func names() -> String:
 	var s := PackedStringArray()
 	for a in P.acts.list:
@@ -124,7 +152,8 @@ func do(n: String, times := 1) -> bool:
 		await sec(0.1)
 		var k := has_act(n)
 		if k < 0:
-			print("    нет действия ", n, " среди: ", names())
+			var scr := G.hud.screen as Node
+			print("    нет действия ", n, " среди: ", names(), " [экран ", scr.name if scr else "-", ", умер ", ", ".join(scr.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)) if P.dead and scr else P.dead, ", спит ", P.asleep, ", сидит ", P.rest, ", едет ", P.vehicle != null, ", в прицеле ", P.acts.hit.has("position"), ", кадров ", int(Engine.get_frames_per_second()), "]")
 			return false
 		P.acts.press(k)
 		P.acts.release()

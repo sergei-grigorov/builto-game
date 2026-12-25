@@ -43,7 +43,7 @@ func _go() -> void:
 			root.add_child(q)
 		printerr("== ", n)
 		await _wait(12)
-	for n: String in ["terrain", "terrain_far:mid", "solid", "multi", "multi:built", "multi:grass", "person", "water", "sky", "lava"]:
+	for n: String in ["terrain", "turf", "terrain_far:mid", "solid", "multi", "multi:built", "multi:grass", "person", "water", "sky", "lava"]:
 		q.material_override = G.mat(n)
 		if q.get_parent() == null:
 			root.add_child(q)

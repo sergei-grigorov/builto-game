@@ -136,16 +136,17 @@ func _ship(t: Node, c: Vector3) -> void:
 	await t.put(t.ground(by.x, by.z) + Vector3(0, 0.05, 0))
 	await t.aim(r.xf * Vector3(0, 0.5 - r.size.y * 0.5, float(r.data.w) * 0.6))
 	print("    ", t.names())
+	# Голый шпангоут снимают сразу, обшитый - со второго нажатия.
 	await t.do("Разобрать")
 	await t.sec(0.3)
-	t.ok(Y._find("rib").size() == n0, "с первого раза не снимается")
-	print("    ", t.names())
-	await t.shot("a_sure")
-	await t.do("Точно")
-	await t.sec(0.3)
-	t.ok(Y._find("rib").size() == n0 - 1, "со второго снят")
+	t.ok(Y._find("rib").size() == n0 - 1, "голый шпангоут снят сразу")
 	# Обшить, поставить штурвал и скатить.
 	Y._fill(kp, false)
+	r = Y._find("rib")[0]
+	n0 = Y._find("rib").size()
+	P.acts.hit = {"position": r.xf.origin}
+	P.acts._dismantle(r)
+	t.ok(Y._find("rib").size() == n0 and P.acts._sure(r), "обшитый с первого раза не снимается")
 	Y._deck(Y._find("keel")[0], 1.2)
 	await t.sec(1.0)
 	kp = Y._find("keel")[0]
@@ -235,14 +236,15 @@ func _hut(t: Node, c: Vector3) -> void:
 	print("    ", t.names())
 	P.want_crouch = true
 	P.stick = Vector2(0, -1)
-	await t.sec(3.2)
+	await t.till(func() -> bool: return G.flat(P.global_position - mid).length() < 0.9, 6.0)
 	P.stick = Vector2.ZERO
 	print("    ползком: до середины ", snappedf(G.flat(P.global_position - mid).length(), 0.01), " кап ", P._cap.height)
 	t.ok(G.flat(P.global_position - mid).length() < 1.3, "заползли внутрь")
 	await t.shot("a_crawl")
 	P.want_crouch = false
 	await t.put(t.ground(a.x - axis.x * 1.8, a.z - axis.z * 1.8) + Vector3(0, 0.1, 0))
-	await t.aim((ts[0] as Build.Piece).xf * Vector3(-0.35, -0.3, 0))
+	var leg: Vector3 = (ts[0] as Build.Piece).size
+	await t.aim((ts[0] as Build.Piece).xf * Vector3(-0.368 * leg.x, -0.3 * leg.y, 0))  # середина ноги, см. Camp.legs
 	print("    ", t.names())
 	t.ok(await t.do("Забраться"), "забрались")
 	await t.sec(1.0)
@@ -316,7 +318,8 @@ func _load(t: Node, c: Vector3) -> void:
 	t.ok(P.food > 40.0, "сытость %d" % int(P.food))
 	await t.do("Есть с вертела", 9)
 	print("    ", t.names(), " слотов ", f.slots.size())
-	t.ok(f.slots.is_empty(), "туша съедена")
+	t.ok(t.has_act("Есть с вертела") < 0 and await t.do("Снять кости"), "туша съедена, остались кости")
+	t.ok(f.slots.is_empty(), "вертел пуст")
 	# На углях не горит.
 	f.put({"id": "meat_cooked", "n": 1, "f": 1.0})
 	f.lit = false

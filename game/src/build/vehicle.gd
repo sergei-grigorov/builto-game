@@ -10,6 +10,9 @@ var water := 0.0  # кубометры в трюме
 var moored := false
 var led := false  # идёт в строю эскадры
 var _grip := 1.0  # держат ли якоря
+var berth_by: Array[Vector3] = []  # через какие места туда идти: вокруг конца причала, а не сквозь него
+var _haul_best := 1e9  # ближе всего к месту за последнее время и сколько уже не приближается
+var _haul_idle := 0.0
 var _aground := 0.0
 var berth := Vector3.INF  # деревенское: сойдёт на воду - его подтянут сюда, к причалу, и поставят на якорь
 var sunk := false
@@ -26,6 +29,8 @@ var _owner: Dictionary = {}  # владелец формы -> деталь
 var _mm: Dictionary = {}
 var _hewn: Dictionary = {}
 var _forms: Dictionary = {}
+var _look := 0.0
+var _guns := AABB()  # где стоят пушки большого судна
 var bilge := Bilge.new()
 var _dirty := true
 var _hull_dirty := true
@@ -59,8 +64,10 @@ var _slip := 0.0
 var _slip_dir := Vector3.ZERO
 var _hurt_t := 0
 var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
+var side_ladder: SideLadder = null  # трап, который чужая команда спускает на стоянке
 var _rudder: Build.Piece = null
 var _fin: MeshInstance3D
+var _tie: MeshInstance3D  # вязка плота
 var _keeled := false
 
 
@@ -68,14 +75,14 @@ static func launch(q: Build.Piece) -> void:
 	var rails := Slip.survey(q.id)
 	var slip: bool = not rails.is_empty() and not (rails.rails as Array).is_empty()
 	var keel := 0.0
-	var ids := G.build.structure.cluster(q.id, 6000)
+	var ids := G.build.structure.cluster(q.id, Slip.LIMIT)
 	for id in ids:
 		if (G.build.parts[id] as Build.Piece).data.get("form", "") == "keel":
 			keel = maxf(keel, (G.build.parts[id] as Build.Piece).size.x)
 	if keel > BOAT and not slip:
 		G.say(Lang.t("Киль %s м: такое судно спускают только со стапеля. Уложи секции под киль до самой воды: они делаются из кучи в 3 бревна") % G.fmt(keel), "bad")
 		return
-	if ids.size() >= 6000:
+	if ids.size() >= Slip.LIMIT:
 		G.say(Lang.t("Слишком большая постройка: она срослась с чем-то рядом"), "bad")
 		return
 	# Стапели остаются на берегу: это опоры на земле, без которых корпус не теряет объёма.
@@ -132,6 +139,7 @@ static func from_pieces(use: Array[int], q: Build.Piece) -> Vehicle:
 	var yaw := q.xf.basis.get_euler().y if q and q.fix == "helm" else _long_yaw(use)
 	var base := Transform3D(Basis(Vector3.UP, yaw), c)
 	var inv := base.affine_inverse()
+	var hot := G.fires.standing(use)
 	var list: Array[Build.Piece] = []
 	# Реи и канаты уходят вместе с теми деталями, к которым привязаны.
 	var rids := {}
@@ -159,6 +167,8 @@ static func from_pieces(use: Array[int], q: Build.Piece) -> Vehicle:
 	v.global_transform = base
 	v.reset_physics_interpolation()
 	v._setup()
+	for f in hot:
+		f.ride(v)
 	return v
 
 
@@ -278,6 +288,43 @@ func _real(q: Build.Piece) -> Build.Piece:
 	return _owner.get(q.owner_id)
 
 
+## Плот из связки: на нём обживаются, как на земле.
+func is_raft() -> bool:
+	return parts.any(func(p: Build.Piece) -> bool: return p.data.has("raft"))
+
+
+## Есть ли под точкой (в осях судна) пол: бревно плота, настил, палуба. pad - насколько можно свеситься.
+func has_floor(p: Vector3, pad: float) -> bool:
+	return _floor(p, pad) > -900.0
+
+
+## Верх пола под точкой, а мимо него - верх самого высокого настила ниже точки.
+func floor_at(p: Vector3) -> float:
+	var y := _floor(p, 0.02)
+	return y if y > -900.0 else _floor(p, 99.0)
+
+
+func _floor(p: Vector3, pad: float) -> float:
+	var best := -999.0
+	for q in parts:
+		if q.fix != "" or q.data.has("camp") or q.item in ["trestle", "mast"] or Rig.soft(q) or absf(q.xf.basis.x.y) > 0.4:
+			continue
+		var top := q.xf.origin.y + (absf(q.xf.basis.y.y) * q.size.y + absf(q.xf.basis.z.y) * q.size.z) * 0.5
+		if top < best or top > p.y + 0.12:
+			continue
+		var o := q.xf.affine_inverse() * p
+		var w := q.size.z if absf(q.xf.basis.y.y) > 0.5 else q.size.y
+		var s := o.z if absf(q.xf.basis.y.y) > 0.5 else o.y
+		if absf(o.x) < q.size.x * 0.5 + pad and absf(s) < w * 0.5 + pad:
+			best = top
+	return best
+
+
+## Что стоит на связке, кроме самих брёвен.
+func laden() -> bool:
+	return parts.any(func(p: Build.Piece) -> bool: return not p.data.has("raft")) or not G.fires.aboard(self).is_empty()
+
+
 func hurt_piece(q: Build.Piece) -> void:
 	var p := _real(q)
 	if p == null:
@@ -293,7 +340,7 @@ func _burst(p: Build.Piece) -> void:
 	Fx.burst(at, Color("b98a58"), 14, 3.0)
 	_free_part(p)
 	if G.rng.randf() < 0.7:
-		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
+		G.loose.spawn({"id": p.item, "n": 1} if p.fix != "" and p.fix != "lamp" else G.build.stack_of(p), global_transform * p.xf, linear_velocity + Vector3(0, 1, 0))
 
 
 ## keep - деталь тут же вернут в другом виде, судно не пропадёт.
@@ -328,12 +375,17 @@ func detach(q: Build.Piece) -> void:
 
 
 func attach(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> void:
+	_shape(_join(item, (global_transform.affine_inverse() * xf).orthonormalized(), size, data))
+
+
+## Записать деталь за судном, пока без формы для столкновений. xf - в осях судна.
+func _join(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> Build.Piece:
 	var d := Items.get_def(item)
 	var p := Build.Piece.new()
 	p.id = -1
 	p.v = self
 	p.item = item
-	p.xf = (global_transform.affine_inverse() * xf).orthonormalized()
+	p.xf = xf
 	p.size = size
 	p.stuff = d.part.stuff
 	p.mesh = d.part.mesh + ("0" if d.part.has("vary") else "")
@@ -344,9 +396,35 @@ func attach(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> v
 	p.nailed = data.get("nail", false)
 	p.hp = clampf(size.x * size.y * size.z * float(Items.STUFF[p.stuff].rho) * 0.9, 18.0, 260.0)
 	parts.append(p)
-	_shape(p)
 	_dirty = true
 	_hull_dirty = true
+	return p
+
+
+## Все выпуклые формы судна.
+func solids() -> Array[Shape3D]:
+	var out: Array[Shape3D] = []
+	for o in get_shape_owners():
+		for i in shape_owner_get_shape_count(o):
+			if shape_owner_get_shape(o, i) is ConvexPolygonShape3D:
+				out.append(shape_owner_get_shape(o, i))
+	return out
+
+
+## Собрать судно в рабочем потоке, пока его нет в мире: детали, формы и обмер трюма. list - Shipwright.parts, turn - из осей киля
+## в оси судна. Возвращает детали, чьи формы и узлы (мачты, якоря, фонари) надо доделать в главном потоке через _shape.
+func assemble(list: Array, turn: Transform3D) -> Array[Build.Piece]:
+	var later: Array[Build.Piece] = []
+	for q: Build.Piece in list:
+		var p := _join(q.item, (turn * q.xf).orthonormalized(), q.size, q.data)
+		if Rig.soft(p):
+			rig.dirty = true
+		elif Shaped.of(p.data) and not p.data.form in ["mech", "oars"] and not p.fix in ["lamp", "lashed", "sling"]:
+			_shape(p)
+		else:
+			later.append(p)
+	_measure()
+	return later
 
 
 func cut(q: Build.Piece, at: Vector3) -> void:
@@ -629,6 +707,8 @@ func dock() -> void:
 		var id := G.build.add(p.item, t * p.xf, p.size, p.data, true)
 		if p.data.get("form", "") == "keel":
 			keel = id
+	for f in G.fires.aboard(self):
+		f.ride(null)
 	if keel >= 0:
 		Yard.touch()
 		Fouling.ashore(G.build.parts[keel])
@@ -704,6 +784,8 @@ func _measure() -> void:
 				_wheels.append(p)
 			"anchor":
 				_anchor = true
+	if side_ladder:
+		climbs.append_array(side_ladder.pieces)
 	for k: Vector3i in cells:
 		var a: Array = cells[k]
 		var o: Vector3 = a[0] / maxf(a[1], 0.0001)
@@ -756,6 +838,18 @@ func _process(dt: float) -> void:
 		_dirty = false
 		_redraw()
 	bilge.show(self, dt)
+	_look -= dt
+	if _look < 0.0 and not _forms.is_empty():
+		_look = 0.25
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var eye := global_transform.affine_inverse() * cam.global_position
+			Shaped.focus(_forms, eye)
+			var over := _guns.grow(0.2).has_point(Vector3(eye.x, _guns.get_center().y, eye.z))
+			for m: String in _mm:
+				if m.contains("@"):
+					var n: MultiMeshInstance3D = _mm[m]
+					n.visible = not over or eye.y < n.get_aabb().end.y + 2.2
 	if _fin:
 		_fin.visible = _rudder != null
 		if _rudder:
@@ -768,7 +862,7 @@ func _redraw() -> void:
 	var hewn := {}
 	var forms := {}
 	for p in parts:
-		if Rig.soft(p) or p.fix in ["lashed", "sling"]:
+		if Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			continue
 		if Shaped.of(p.data):
 			if p.data.form == "rudder":
@@ -782,23 +876,42 @@ func _redraw() -> void:
 		if Notch.of(p.data):
 			hewn[p] = p
 			continue
-		if not g.has(p.mesh):
-			g[p.mesh] = []
-			tints[p.mesh] = PackedColorArray()
-		g[p.mesh].append(G.build.visual_xf(p))
-		tints[p.mesh].append(Paint.tint(p, p.mesh))
+		# У большого судна каждая пушка сама по себе: ближняя подробная, дальние проще, а с верхней палубы нижних не видно вовсе.
+		# Обстановка каюты видна только изнутри и в окна кормы.
+		var key := p.mesh + ("@%d" % p.get_instance_id() if p.fix == "cannon" and parts.size() > 600 else "#" if p.data.get("cabin", false) else "")
+		if not g.has(key):
+			g[key] = []
+			tints[key] = PackedColorArray()
+		g[key].append(G.build.visual_xf(p))
+		tints[key].append(Paint.tint(p, p.mesh))
 	_hewn = Build.show_hewn(self, _hewn, hewn)
 	_forms = Shaped.show(self, _forms, forms)
+	if _tie:
+		_tie.queue_free()
+		_tie = null
+	if is_raft():
+		_tie = MeshInstance3D.new()
+		_tie.mesh = Rafting.ropes(self)
+		_tie.material_override = G.mat("solid")
+		Shade.cast(_tie, false)
+		add_child(_tie)
 	for m: String in _mm.keys():
 		_mm[m].queue_free()
 	_mm.clear()
+	_guns = AABB()
+	var high := -INF  # где верхний ряд пушек: только он под открытым небом и отбрасывает тень
+	for m: String in g:
+		if m.contains("@"):
+			high = maxf(high, (g[m][0] as Transform3D).origin.y)
 	for m: String in g:
 		var n := MultiMeshInstance3D.new()
 		n.material_override = G.mat("multi")
-		Shade.cast(n, true)
+		Shade.cast(n, not m.ends_with("#") and (not m.contains("@") or (g[m][0] as Transform3D).origin.y > high - 1.0))
+		if m.ends_with("#"):
+			n.visibility_range_end = 18.0
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = G.mesh(m)
+		mm.mesh = G.mesh(m.get_slice("@", 0).trim_suffix("#"))
 		mm.use_colors = (tints[m] as PackedColorArray).count(Color.WHITE) < g[m].size()
 		mm.instance_count = g[m].size()
 		for i in g[m].size():
@@ -808,6 +921,8 @@ func _redraw() -> void:
 		n.multimesh = mm
 		add_child(n)
 		_mm[m] = n
+		if m.contains("@"):
+			_guns = n.get_aabb() if _guns.size == Vector3.ZERO else _guns.merge(n.get_aabb())
 
 
 ## Перо руля рисуется само по себе: за штурвалом видно, как оно поворачивается.
@@ -934,22 +1049,36 @@ func _physics_process(dt: float) -> void:
 	if not tow.is_empty():
 		_warp_in(dt)
 	if berth != Vector3.INF and (_afloat or _aground > 0.0):
-		var to := (berth - global_position) * Vector3(1, 0, 1)
-		if to.length() < 1.2 or driven:
+		var goal := berth if berth_by.is_empty() else berth_by[0]
+		var to := (goal - global_position) * Vector3(1, 0, 1)
+		var left := to.length()
+		_haul_idle += dt
+		if left < _haul_best - 0.3:
+			_haul_best = left
+			_haul_idle = 0.0
+		if driven or berth_by.is_empty() and left < 1.2:
 			berth = Vector3.INF
 			moored = not driven
+		elif not berth_by.is_empty() and (left < 2.0 or _haul_idle > 9.0):
+			berth_by.pop_front()
+			_haul_best = 1e9
+			_haul_idle = 0.0
 		else:
-			apply_central_force((to.normalized() * 1.5 - linear_velocity * Vector3(1, 0, 1)) * mass * 0.9)
+			apply_central_force((to.normalized() * 1.5 - linear_velocity * Vector3(1, 0, 1)) * mass * 0.9 * clampf(up.y * 5.0 - 4.0, 0.0, 1.0))  # кренится - не тянут
 			# Село на мель у берега: артель сталкивает его на глубину.
 			_aground = _aground + dt if linear_velocity.length() < 0.25 else 0.0
 			if _aground > 2.5:
 				global_position += to.normalized() * dt * 1.1
 				global_position.y = maxf(global_position.y, berth.y - 0.1)
 				linear_velocity.y = 0.0
-				# Упёрлось в причал уже на воде - тут и стоять.
-				if _aground > 8.0 and _afloat and G.water.level(global_position) > -900.0:
-					berth = Vector3.INF
-					moored = true
+			# Упёрлось в причал уже на воде - тут и стоять, иначе канатом перевернёт.
+			if (_aground > 8.0 or _haul_idle > 12.0) and _afloat and G.water.level(global_position) > -900.0:
+				berth = Vector3.INF
+				moored = true
+	if berth == Vector3.INF and _haul_best < 1e8:
+		berth_by.clear()
+		_haul_best = 1e9
+		_haul_idle = 0.0
 	if up.y < 0.2 and _afloat and water < _room and _room > 0.05:
 		for r in bilge.rooms:
 			r.water += dt * 0.8 * float(r.room) / _room
@@ -1472,15 +1601,17 @@ func save() -> Dictionary:
 
 static func restore(d: Dictionary) -> void:
 	var v := Vehicle.new()
-	G.game.vehicles.add_child(v)
-	v.global_transform = G.arr_xf(d.xf)
-	v.reset_physics_interpolation()
+	v.transform = G.arr_xf(d.xf)
 	v.freeze = true
 	for q: Array in d.parts:
 		if not Items.has(q[0]):
 			continue  # деталь прежней версии, которой в игре больше нет
-		v.attach(q[0], v.global_transform * G.arr_xf(q[1]), G.vec(q[2]), q[3])
+		var at := Items.refit(q[0], G.arr_xf(q[1]), G.vec(q[2]))
+		v._shape(v._join(q[0], at[0], at[1], q[3]))
 		v.parts[-1].hp = q[4]
+	G.game.vehicles.add_child(v)
+	v.reset_physics_interpolation()
+	Yard.rearm(v)
 	v._measure()
 	v.water = d.water
 	var wet: Array = d.get("rooms", [])

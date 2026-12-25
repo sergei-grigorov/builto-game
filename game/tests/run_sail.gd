@@ -138,8 +138,10 @@ func _land(t: Node) -> void:
 	var car := _make(parts, f + Vector3(3, 1.4, 0))
 	await t.sec(2.5)
 	print("    повозка y ", snappedf(car.global_position.y - G.world.top(car.global_position.x, car.global_position.z), 0.01), " наклон ", snappedf(car.global_basis.y.y, 0.01))
+	var pair: Array[Creature] = []
 	for i in 2:
 		var h := Creature.new()
+		pair.append(h)
 		h.setup("horse")
 		h.tame = true
 		G.fauna.add_child(h)
@@ -148,6 +150,9 @@ func _land(t: Node) -> void:
 	await t.put(car.global_position + Vector3(2.4, 0.3, 0))
 	await t.aim(car.global_position)
 	for i in 2:
+		for h in pair:
+			if not h in car.team:
+				h.global_position = car.global_position + Vector3(pair.find(h) * 2.0 - 1.0, 0.3, -3.6)  # свободная лошадь за это время могла уйти щипать траву
 		await t.aim(car.global_position)
 		var nm: String = t.names()
 		print("    ", nm)

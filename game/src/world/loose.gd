@@ -1,8 +1,9 @@
 class_name Loose
 extends Node3D
 ## Вещи, которые лежат и падают: от ягоды до бревна. Дальние хранятся записями без тел.
+## Метка own - вещь деревенская: обломок её дома или то, что житель сам нёс и выронил. За такое доброго имени не дают.
 
-const LIMIT := 90
+const LIMIT := 160
 const FAR := 52.0
 
 var _far: Array[Dictionary] = []
@@ -25,7 +26,7 @@ func size_of(st: Dictionary) -> Vector3:
 		if st.has("l"):
 			s.x = st.l
 		return s
-	var m: Mesh = Ores.piece(st.id) if Ores.IDS.has(st.id) else G.mesh(d.get("m", st.id))
+	var m: Mesh = G.mesh(d.get("m", st.id))
 	if m == null:
 		return Vector3.ONE * 0.15
 	var a := m.get_aabb().size
@@ -39,12 +40,37 @@ func spawn(st: Dictionary, xf: Transform3D, vel: Vector3) -> LooseItem:
 	b.global_transform = xf
 	b.reset_physics_interpolation()
 	b.linear_velocity = vel
-	if get_child_count() > LIMIT:
-		var old := get_child(0) as LooseItem
-		if old and old != b and not old.is_queued_for_deletion():
-			_far.append({"st": old.st, "xf": old.global_transform})
-			old.queue_free()
+	var z := b._size
+	if z.y > maxf(z.x, z.z) * 2.4 and absf(xf.basis.y.normalized().y) > 0.9:
+		# Лопата или весло стоймя не стоит: валится плашмя.
+		b.angular_velocity = (xf.basis.x if z.z <= z.x else xf.basis.z).normalized() * 2.6
+	if get_child_count() > LIMIT and G.player:
+		# Убираем самое дальнее, а не самое старое: иначе вещи под ногами мигали бы.
+		var old: LooseItem = null
+		var bd := 12.0
+		for c: Node in get_children():
+			var q := c as LooseItem
+			if q and q != b and not q.is_queued_for_deletion() and q.global_position.distance_to(G.player.global_position) > bd:
+				bd = q.global_position.distance_to(G.player.global_position)
+				old = q
+		if old:
+			_put_away(old)
 	return b
+
+
+## Тело убрать, запись оставить: вернётся, когда игрок подойдёт.
+func _put_away(b: LooseItem) -> void:
+	_far.append({"st": b.st, "xf": b.global_transform, "still": b.freeze, "own": b.has_meta("own")})
+	b.set_meta("far", true)
+	b.queue_free()
+
+
+## Из-под низа что-то забрали: лежавшее сверху просыпается и падает.
+func stir(at: Vector3, r: float) -> void:
+	for c: Node in get_children():
+		var q := c as LooseItem
+		if q and q.freeze and not q.is_queued_for_deletion() and q.global_position.y > at.y + 0.05 and q.global_position.distance_to(at) < r + q.size().length() * 0.5:
+			q.wake()
 
 
 func drop(st: Dictionary, p: Vector3, vel := Vector3.ZERO) -> LooseItem:
@@ -64,19 +90,25 @@ func _process(dt: float) -> void:
 		if b == null or b.is_queued_for_deletion():
 			continue
 		if b.global_position.distance_to(pp) > FAR:
-			_far.append({"st": b.st, "xf": b.global_transform})
-			b.queue_free()
+			_put_away(b)
 		elif b.global_position.y < -80.0:
 			b.queue_free()
 		else:
 			Food.age(b.st, 0.5, b.global_position)
 	var n := 0
 	for i in range(_far.size() - 1, -1, -1):
+		if get_child_count() > LIMIT - 12:
+			break
 		var q: Dictionary = _far[i]
 		var p: Vector3 = (q.xf as Transform3D).origin
 		if p.distance_to(pp) < FAR - 8.0 and G.terrain.loaded(p):
 			_far.remove_at(i)
-			spawn(q.st, q.xf, Vector3.ZERO)
+			var b := spawn(q.st, q.xf, Vector3.ZERO)
+			b.freeze = q.get("still", false)
+			if q.get("own", false):
+				b.set_meta("own", true)
+			if b.freeze:
+				b._settle.call_deferred()
 			n += 1
 			if n > 5:
 				break
@@ -97,13 +129,13 @@ func save() -> Array:
 	for c: Node in get_children():
 		var b := c as LooseItem
 		if b and not b.is_queued_for_deletion():
-			out.append([b.st, G.xf_arr(b.global_transform)])
+			out.append([b.st, G.xf_arr(b.global_transform), b.freeze, b.has_meta("own")])
 	for q in _far:
-		out.append([q.st, G.xf_arr(q.xf)])
+		out.append([q.st, G.xf_arr(q.xf), q.get("still", false), q.get("own", false)])
 	return out
 
 
 func restore(a: Array) -> void:
 	for q: Array in a:
 		if Items.has(q[0].id):
-			_far.append({"st": q[0], "xf": G.arr_xf(q[1])})
+			_far.append({"st": q[0], "xf": G.arr_xf(q[1]), "still": q.size() > 2 and q[2], "own": q.size() > 3 and q[3]})

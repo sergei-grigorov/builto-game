@@ -7,11 +7,14 @@ extends Node3D
 const TRIP := 6.0  # сколько запаса даёт одна ходка
 const ROOM := 26.0  # больше у стройки не складывают
 const SAW := 0.45
+const STEP := 1.6  # одна видимая штука в куче
 
 var v: Dictionary
 var pile := 0.0
-var _heap: MultiMeshInstance3D
-var _heap_n := -1
+var heap: SitePile
+var gifts: Gifts
+var _spot := Transform3D.IDENTITY  # где лежит куча
+var _spot_at := Vector3.INF  # у какой стройки
 var _taken: Dictionary = {}  # деревья и вещи, за которые уже взялись
 var _logs: Array[LooseItem] = []
 var _crash := 0.0
@@ -20,26 +23,42 @@ var _crash := 0.0
 func setup(village: Dictionary) -> void:
 	v = village
 	pile = float(v.get("pile", 0.0))
-	_heap = MultiMeshInstance3D.new()
-	_heap.multimesh = MultiMesh.new()
-	_heap.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	_heap.material_override = G.mat("multi:built")
-	Shade.cast(_heap, true)
-	add_child(_heap)
+	heap = SitePile.new(self)
+	add_child(heap)
+	gifts = Gifts.new(self)
+	add_child(gifts)
 
 
 func raw() -> String:
 	return {"wood": "log", "stone": "block", "adobe": "adobe", "stilt": "bamboo", "tent": "log"}[v.style]
 
 
-## Где складывают: у стройки, а без неё - у околицы.
+func placed() -> bool:
+	return _spot_at != Vector3.INF
+
+
+## Где лежит куча: у стройки, а без неё - у края площади. Стройка далеко переехала - старая куча остаётся штабелем, и её
+## переносят.
+func place() -> Transform3D:
+	var at := gifts.site()
+	if _spot_at == at or placed() and heap.amount() > 0 and not v.has("site"):
+		return _spot
+	if placed() and heap.amount() > 0:
+		if gifts.close(_spot.origin):
+			_spot_at = at
+			return _spot
+		gifts.leave(raw(), pile / Gifts.unit(raw()), _spot)
+		pile = 0.0
+		heap.lay(raw(), 0)
+	_spot_at = Vector3.INF
+	_spot = gifts.find(raw())
+	_spot_at = at
+	return _spot
+
+
+## Куда подходят с ношей: сбоку от кучи.
 func store() -> Vector3:
-	var c: Vector3 = v.get("site", v.fire + Vector3(cos(float(v.a0) + 0.35), 0, sin(float(v.a0) + 0.35)) * 7.5)
-	if v.has("site"):
-		var out := (v.fire as Vector3 - c) * Vector3(1, 0, 1)
-		c += out.normalized() * 4.6 + out.normalized().cross(Vector3.UP) * 2.6
-	c.y = G.world.top(c.x, c.z)
-	return c
+	return Gifts.side(place(), raw(), v.fire)
 
 
 static func cost(q: Array) -> float:
@@ -47,21 +66,38 @@ static func cost(q: Array) -> float:
 	return clampf(s.x * s.y * s.z * 2.6, 0.12, 3.0) if not str(q[0]) == "block" or s.x < 2.0 else 2.0
 
 
-## Сколько ещё нужно на всю стройку.
+## Сколько ещё нужно на всю стройку сверх того, что подарено.
 func need() -> float:
 	var n := 0.0
+	var own := {}
 	for q: Array in v.queue:
-		n += cost(q)
+		var k := Gifts.kin(q[0])
+		if not own.has(k):
+			own[k] = gifts.have(k)
+		var c := cost(q)
+		var got := minf(c, float(own[k]))
+		own[k] = float(own[k]) - got
+		n += c - got
 		if n > ROOM:
 			break
 	return n
 
 
+## Хватает ли материала на следующую деталь.
+func able() -> bool:
+	if (v.queue as Array).is_empty() or v.has("tear") or v.get("stage", "") in ["crash", "launch", "clear"]:
+		return false
+	var c := cost(v.queue[0])
+	return pile + minf(c, gifts.have(Gifts.kin(v.queue[0][0]))) >= c
+
+
 func _process(dt: float) -> void:
 	if not _seek.is_empty() and not _seek.has("done"):
 		G.flora.scout(_seek, _taken)
+	if v.has("site") and _spot_at != v.site and heap.amount() > 0:
+		place()
 	v.pile = pile
-	_draw_heap()
+	heap.show_pile(raw(), pile)
 	if _crash > 0.0:
 		_crash -= dt
 		if _crash <= 0.0:
@@ -73,32 +109,35 @@ func _process(dt: float) -> void:
 				_after_crash()
 
 
-func _draw_heap() -> void:
-	var n := clampi(ceili(pile / 1.6), 0, 15)
-	if n == _heap_n:
-		return
-	_heap_n = n
-	var at := store()
-	var m := raw()
-	var mm := _heap.multimesh
-	mm.instance_count = 0
-	mm.mesh = G.mesh({"log": "p_log1", "block": "p_block", "adobe": "p_adobe", "bamboo": "p_bamboo"}[m])
-	mm.instance_count = n
-	var size := Vector3(3.0, 0.27, 0.27) if m == "log" else Vector3(3.0, 0.12, 0.12) if m == "bamboo" else Vector3(0.52, 0.28, 0.32)
-	var row := 0
-	var i := 0
-	var per := 5
-	while i < n:
-		for k in mini(per - row, n - i):
-			var x := (k - (per - row - 1) * 0.5) * size.z * 1.04
-			var p := Vector3(0, (row + 0.5) * size.y * 0.9, x)
-			if m in ["block", "adobe"]:
-				p = Vector3((k - 2) * size.x * 1.03, (row + 0.5) * size.y, 0.0)
-			mm.set_instance_transform(i, Transform3D(Basis.from_scale(size), at + p))
-			i += 1
-		row += 1
-		if row >= per:
-			break
+## Подарок игрока лёг прямо в кучу: артель пустит его в дело, а имя растёт сразу.
+func gift(st: Dictionary) -> void:
+	var n := Gifts.pieces(st)
+	gifts.store(st.id, n)
+	gifts.accept(st.id, n)
+
+
+## Доброе имя за принесённое: чем лучше тебя уже знают, тем меньше прибавляет каждое бревно.
+func owe(worth: float) -> void:
+	v.gift = float(v.get("gift", 0.0)) + worth
+	v.push = float(v.get("push", 0.0)) + worth
+	G.folk.thanks(v, worth * Gifts.FAME * clampf(1.0 - int(v.rep) / 140.0, 0.3, 1.3))
+	if float(v.gift) >= Folk.GIFT and not v.get("extra", false):
+		v.extra = true
+		v.rep = mini(100, int(v.rep) + 8)
+		G.say(Lang.t("%s: из твоих брёвен строим ещё один дом. Спасибо!") % v.name, "ok")
+
+
+## За вещь уже кто-то взялся.
+func taken(i: int) -> bool:
+	return _taken.has(i)
+
+
+func take(i: int) -> void:
+	_taken[i] = true
+
+
+func drop(i: int) -> void:
+	_taken.erase(i)
 
 
 # --- кому что делать
@@ -113,14 +152,24 @@ func next(q: Person) -> Array:
 		return []
 	if stage == "clear":
 		return _clearing()
-	if q.role == "smith" and Folk.tier(v) < Folk.reach() and G.rng.randf() < 0.6:
+	var got := gifts.job(q)
+	if not got.is_empty():
+		return got
+	if q.role == "smith" and Folk.tier(v) < Ages.metal(v) and G.rng.randf() < 0.6:
 		return _forging(q)
+	if q.role == "hunter" and not _taken.has("hunt") and Larder.want(v):
+		var trip := Larder.hunt(q, v.fire, 75.0, func(n: float) -> void:
+			Larder.add(v, n * 0.8)
+			v.stock["hide"] = int(v.stock.get("hide", 0)) + 1
+			G.snd.at("thud", v.fire, -6.0))
+		if not trip.is_empty():
+			return trip
 	var given := _given()
 	if not given.is_empty():
 		return given
 	var queue: Array = v.queue
-	if not queue.is_empty() and q.role in ["builder", "smith", "hunter"] and pile >= cost(queue[0]):
-		return _laying()
+	if able() and (q.role in ["builder", "smith", "hunter"] or gifts.have(Gifts.kin(queue[0][0])) > 0.0):
+		return lay()
 	var want := minf(need(), ROOM)
 	if queue.is_empty():
 		want = 9.0 if G.rng.randf() < 0.35 else 0.0  # запас впрок
@@ -129,44 +178,29 @@ func next(q: Person) -> Array:
 	return []
 
 
-## Брёвна, доски и камень, что игрок оставил у деревни: жители подбирают их и пускают на новый дом сверх своих планов.
+## Сперва развалины: пока на участке хлам, новый дом не поставить. Принесённым игроком заняты носильщики: см. Gifts.
 func _given() -> Array:
-	for n: Node in G.loose.get_children():
-		var b := n as LooseItem
-		if b == null or b.is_queued_for_deletion() or _taken.has(b.get_instance_id()) or b.linear_velocity.length() > 0.4:
-			continue
-		var worth: float = {"log": 1.0, "log_clean": 1.0, "log_birch": 1.0, "beam": 0.6, "plank": 0.18, "block": 0.25, "stone": 0.1, "adobe": 0.2, "bamboo": 0.4, "thatch": 0.2}.get(b.st.id, 0.0)
-		if worth <= 0.0 or b.global_position.distance_to(v.fire) > 30.0:
-			continue
-		var id := b.get_instance_id()
-		_taken[id] = true
-		var to := store()
-		return [{"go": b.global_position, "r": 1.3, "do": "lift", "t": 0.8, "face": b.global_position, "carry": "", "undo": func() -> void: _taken.erase(id), "fn": func() -> void:
-				_taken.erase(id)
-				if is_instance_valid(b) and not b.is_queued_for_deletion():
-					v.gift = float(v.get("gift", 0.0)) + worth * int(b.st.get("n", 1))
-					b.queue_free()},
-			{"go": to, "r": 1.8, "do": "drop", "t": 0.6, "face": to, "carry": "log", "fn": func() -> void:
-				pile += 1.5
-				G.snd.at("place_wood", to, -5.0)
-				if float(v.gift) >= Folk.GIFT and not v.get("extra", false):
-					v.extra = true
-					v.rep = int(v.rep) + 8
-					G.say(Lang.t("%s: из твоих брёвен строим ещё один дом. Спасибо!") % v.name, "ok")}]
+	for k: String in v.get("lost", {}):
+		var i := int(k)
+		if k != Folk.CAMP and i < (v.plots as Array).size():
+			var at := G.vec(v.plots[i])
+			for b in _rubble(at, 7.5):
+				if not _taken.has(b.get_instance_id()):
+					return _haul(b, at, 7.5)
 	return []
 
 
-func _laying() -> Array:
+## Взять деталей на одну ходку и поставить. Подаренное идёт первым: его берут из штабеля и несут на глазах.
+func lay() -> Array:
 	var got: Array = []
-	var sum := 0.0
+	var src: Array = []
 	var large := (v.queue as Array).size() > 90 or (v.get("plan", []) as Array).size() > 150
 	while not (v.queue as Array).is_empty() and got.size() < (3 if not large else 9):
-		var c := cost(v.queue[0])
-		if sum + c > pile and not got.is_empty() or got.size() > 0 and (got[0][1] as Transform3D).origin.distance_to((v.queue[0][1] as Transform3D).origin) > 3.2:
+		if not got.is_empty() and (not able() or (got[0][1] as Transform3D).origin.distance_to((v.queue[0][1] as Transform3D).origin) > 3.2):
 			break
-		sum += c
+		var c := cost(v.queue[0])
+		pile = maxf(0.0, pile - (c - gifts.pay(Gifts.kin(v.queue[0][0]), c, src)))
 		got.append(v.queue.pop_front())
-	pile = maxf(0.0, pile - sum)
 	var p: Vector3 = (got[0][1] as Transform3D).origin
 	var c: Vector3 = v.get("site", p)
 	# Встаёт снаружи дома, лицом к детали.
@@ -174,10 +208,14 @@ func _laying() -> Array:
 	if out.length() < 0.5:
 		out = (v.fire as Vector3 - c) * Vector3(1, 0, 1)
 	var stand := p + out.normalized() * (0.9 + maxf(0.0, 2.6 - out.length() * 0.5) * 0.3)
+	stand.y = G.world.top(stand.x, stand.z)
 	var steps := []
+	if not src.is_empty():
+		var xf := G.arr_xf(src[0].xf)
+		steps.append({"go": Gifts.side(xf, src[0].id, stand), "r": 1.2, "wait": 14.0, "do": "lift", "t": 0.4, "face": xf.origin, "carry": "", "fn": Callable()})
 	for i in got.size():
 		var e: Array = got[i]
-		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9 if not large else 0.3, "face": e[1].origin, "carry": "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
+		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9 if not large else 0.3, "face": e[1].origin, "carry": str(src[0].id) if i == 0 and not src.is_empty() else "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
 			G.folk._put(v, e)
 			G.snd.at("place_wood" if Items.get_def(e[0]).get("part", {}).get("stuff", "wood") == "wood" else "place_stone", (e[1] as Transform3D).origin, -6.0)
 			if (v.queue as Array).is_empty() and i == got.size() - 1:
@@ -226,6 +264,11 @@ func _fetching(q: Person) -> Array:
 		if steps.is_empty():
 			var it := _tree(q)
 			if it.is_empty():
+				v.bare = true  # рядом вырублено: пора собирать лесоповал
+				if G.rng.randf() < 0.45:
+					var p := _plant()
+					if not p.is_empty():
+						return [p]
 				it = _far_tree(q)
 			if not it.is_empty():
 				_taken[it.id] = true
@@ -241,7 +284,7 @@ func _fetching(q: Person) -> Array:
 							G.flora.fell_far(it)
 							return true
 						return false
-					return G.flora.chop(it, q.global_position, 2.3) <= 0.0, "fn": func() -> void:
+					return G.flora.chop(it, q.global_position, 2.3, true) <= 0.0, "fn": func() -> void:
 					_taken.erase(it.id)
 					_mark_logs(it)}] + _way_home(it, home)
 			return []  # живых деревьев не видно: ищут дальше, а воздух не рубят
@@ -253,6 +296,21 @@ func _fetching(q: Person) -> Array:
 	if kind == "log" and G.rng.randf() < SAW and not (v.queue as Array).is_empty():
 		steps.append({"go": home, "r": 2.2, "do": "saw", "t": 5.0, "face": home, "carry": "", "fn": func() -> void: Fx.burst(home + Vector3(0, 0.8, 0), Color("e3b878"), 10, 1.0)})
 	return steps
+
+
+## Вырубку у деревни засаживают тем, что здесь росло.
+func _plant() -> Dictionary:
+	var p := Rafting.room(v.p, 15.0, 44.0)
+	if p == Vector3.INF:
+		return {}
+	var kind: String = {"wood": "birch", "stone": "fir", "tent": "fir", "stilt": "palm", "adobe": "palm"}.get(v.style, "")
+	var all: Array = FloraDefs.TREE_KIND.keys()
+	if not kind in all:
+		kind = all[0]
+	return {"go": p, "r": 1.3, "do": "dig", "t": 3.2, "face": p, "carry": "", "fn": func() -> void:
+		if Rafting.vacant(p, 2.6):
+			G.flora.plant_tree(kind, p)
+			G.snd.at("step_dirt1", p, -6.0)}
 
 
 ## Свободное дерево не в самой деревне, ближнее к складу.
@@ -335,10 +393,23 @@ func skill() -> float:
 
 
 ## Новая стройка: иногда артель спешит с крышей - без балок и фронтонов. Правильный список остаётся на случай обвала.
-func begin(kind: String) -> void:
+## solid - из подаренного: тут не спешат и балок не жалеют.
+func begin(kind: String, solid := false) -> void:
 	v.stage = "build"
 	v.plan = (v.queue as Array).duplicate()
 	v.flaw = false
+	if solid:
+		return
+	if Shipwright.PLANS.has(kind) and kind != "dinghy" and G.rng.randf() < 0.45 - skill() * 0.12:
+		# Пожалели шпангоутов: через один. На берегу стоит, а на воде борт не выдержит.
+		var ribs := [0]
+		v.leaky = true
+		v.queue = (v.queue as Array).filter(func(q: Array) -> bool:
+			if q[3].get("form", "") != "rib":
+				return true
+			ribs[0] += 1
+			return int(ribs[0]) % 2 == 1)
+		return
 	if not kind in ["house", "rich"] or v.style in ["tent", "stilt"] or G.rng.randf() > 0.62 - skill() * 0.14:
 		return
 	var weak := []
@@ -410,31 +481,41 @@ func _after_crash() -> void:
 	v.flaw = false
 	v.skill = int(v.get("skill", 0)) + 1
 	v.stage = "clear"
-	for b in G.loose.get_children():
-		if b is LooseItem and b.global_position.distance_to(v.site) < 9.0:
-			b.set_meta("rubble", true)
 	if G.player.global_position.distance_to(v.site) < 60.0:
 		G.say(Lang.t("%s: крыша рухнула, балок пожалели. Разберут и сделают крепче") % v.name)
 
 
+## Обломки рухнувшего дома. Узнаём по месту и роду, а не по метке: вещь, что убиралась с глаз, метку теряет.
+func _rubble(at: Vector3, r: float) -> Array[LooseItem]:
+	var out: Array[LooseItem] = []
+	for c: Node in G.loose.get_children():
+		var b := c as LooseItem
+		if b and not b.is_queued_for_deletion() and G.flat(b.global_position - at).length() < r and (Gifts.WORTH.has(b.st.id) or Items.get_def(b.st.id).has("fit") or Items.get_def(b.st.id).get("part", {}).has("size") and Items.get_def(b.st.id).c == "build"):
+			out.append(b)
+	return out
+
+
+## Унести обломок со всем, что лежит вплотную. Каждая ходка убирает его с места.
+func _haul(b: LooseItem, at: Vector3, r: float) -> Array:
+	var id := b.get_instance_id()
+	_taken[id] = true
+	return [{"go": b.global_position, "r": 3.2, "wait": 12.0, "do": "lift", "t": 0.7, "face": b.global_position, "carry": "", "undo": func() -> void: _taken.erase(id), "fn": func() -> void:
+			_taken.erase(id)
+			var c: Vector3 = b.global_position if is_instance_valid(b) else at
+			for o in _rubble(at, r):
+				if o == b or o.global_position.distance_to(c) < 1.8 and not _taken.has(o.get_instance_id()):
+					o.queue_free()
+					pile = minf(ROOM, pile + 0.8)},
+		{"go": store(), "r": 2.0, "do": "drop", "t": 0.5, "carry": raw(), "fn": func() -> void: pile = minf(ROOM, pile + 0.8)}]
+
+
 func _clearing() -> Array:
-	for b in G.loose.get_children():
-		if b is LooseItem and b.has_meta("rubble") and not _taken.has(b) and not b.is_queued_for_deletion():
-			_taken[b] = true
-			var kind := raw()
-			return [{"go": b.global_position, "r": 3.2, "wait": 12.0, "do": "lift", "t": 0.7, "face": b.global_position, "carry": "", "fn": func() -> void:
-				_taken.erase(b)
-				if is_instance_valid(b):
-					# Рядом лежащее забирает разом.
-					for o in G.loose.get_children():
-						if o is LooseItem and o != b and o.has_meta("rubble") and o.global_position.distance_to(b.global_position) < 1.6 and not _taken.has(o):
-							o.queue_free()
-							pile = minf(ROOM, pile + 0.8)
-					b.queue_free()},
-				{"go": store(), "r": 2.0, "do": "drop", "t": 0.5, "carry": kind, "fn": func() -> void: pile = minf(ROOM, pile + 1.6)}]
-	for b: Object in _taken.keys().filter(func(x: Variant) -> bool: return is_instance_valid(x) and x is Object):
-		if is_instance_valid(b) and (b as LooseItem).has_meta("rubble"):
-			return []  # последние обломки ещё несут
+	var left := _rubble(v.site, 9.0)
+	for b in left:
+		if not _taken.has(b.get_instance_id()):
+			return _haul(b, v.site, 9.0)
+	if not left.is_empty():
+		return []  # последние обломки ещё несут
 	v.stage = "build"
 	if (v.queue as Array).is_empty():
 		done()

@@ -230,14 +230,19 @@ Column Generator::column(float x, float z) const {
     } else if (cont < 0.05F)
         h = lerp(-1.6F, 3.0F, smooth(0.0F, 0.05F, cont));
     else
-        h = wide ? 3.3F + 8.7F * smooth(0.11F, 0.55F, cont)
+        h = wide ? 3.3F + 8.7F * smooth(version_ > 4 ? 0.16F : 0.11F, 0.55F, cont)
                  : 3.0F + 9.0F * smooth(0.05F, 0.55F, cont);
     if (wide && cont < -0.05F) {
         // Отмели: песчаные банки посреди моря, судну с глубоким килем там не пройти.
         const float bank = smooth(0.46F, 0.62F, noise2(wx / 480, wz / 480, seed_ + 94));
         h = lerp(h, -2.0F - 1.2F * noise2(x / 60, z / 60, seed_ + 95), bank);
     }
-    const float land = wide ? smooth(0.075F, 0.16F, cont) : smooth(0.0F, 0.08F, cont);
+    // С пятой версии холмы отступают от моря: между пляжем и ними - прибрежная равнина, по которой
+    // можно идти вдоль воды и ставить порт.
+    const bool plain = version_ > 4;
+    const float land = plain  ? smooth(0.11F, 0.26F, cont)
+                       : wide ? smooth(0.075F, 0.16F, cont)
+                              : smooth(0.0F, 0.08F, cont);
     // Климат.
     c.temp = std::clamp(1.5F * fbm2(x / 1300 + 40, z / 1300, 3, seed_ + 5) + 0.05F, -1.0F, 1.0F);
     c.moist = std::clamp(1.5F * fbm2(x / 1100, z / 1100 + 70, 3, seed_ + 6), -1.0F, 1.0F);
@@ -247,11 +252,12 @@ Column Generator::column(float x, float z) const {
     // Равнины ровные, холмы большие и пологие.
     const float hilly = smooth(0.0F, 0.38F, fbm2(x / 620, z / 620, 2, seed_ + 7));
     const float roll = 0.5F + 0.5F * fbm2(wx / 170, wz / 170, 2, seed_ + 8);
-    h += land * (hilly * 26 * roll * roll + 0.5F * noise2(x / 34, z / 34, seed_ + 9));
+    h += land *
+         (hilly * (plain ? 31.0F : 26.0F) * roll * roll + 0.5F * noise2(x / 34, z / 34, seed_ + 9));
     // Горы.
     const float mm =
         smooth(0.12F, 0.42F, fbm2(x / 1700 - 20, z / 1700, 3, seed_ + 10) - 0.25F * calm) *
-        smooth(0.04F, 0.2F, cont);
+        (plain ? smooth(0.14F, 0.29F, cont) : smooth(0.04F, 0.2F, cont));
     if (mm > 0) {
         const float r1 = 1 - std::fabs(fbm2(wx / 430, wz / 430, 3, seed_ + 11)) * 2.0F;
         const float r2 = 1 - std::fabs(noise2(wx / 90, wz / 90, seed_ + 12));
@@ -274,13 +280,30 @@ Column Generator::column(float x, float z) const {
         if (cont > -0.06F) {
             float half = 0;
             const float d = river_at(x, z, half);
-            const float valley = smooth(half + 105, half + 8, d);
+            // Долина у пятой версии шире, а её склон положе: у воды просторно.
+            const float valley =
+                plain ? smooth(half + 150, half + 28, d) : smooth(half + 105, half + 8, d);
             const float low = std::min(h, 1.2F + 0.06F * h);
             h = lerp(h, low, valley * (1 - 0.35F * mm));
-            c.river = smooth(half + 5, half - 4, d);
-            const float bed = -3.0F - 1.9F * smooth(half, half * 0.35F, d) -
-                              0.7F * noise2(x / 20, z / 20, seed_ + 16);
-            h = lerp(h, std::min(h, bed), c.river);
+            if (version_ > 3) {
+                // Берег сходит к воде полого: песчаная полоса, за ней мягкий подъём к лугу.
+                const float s = d - half,
+                            wide_sand = 6.0F + 3.0F * noise2(x / 90, z / 90, seed_ + 89);
+                const float slope = std::min(7.0F, half * 0.65F);
+                c.river = smooth(4, -slope, s);
+                if (s < wide_sand + 16) {
+                    const float bed = -3.0F - 1.9F * smooth(half - 3, half * 0.3F, d) -
+                                      0.7F * noise2(x / 20, z / 20, seed_ + 16);
+                    const float shore = s < 0 ? lerp(bed, -0.45F, smooth(-slope, 0, s))
+                                              : lerp(-0.45F, 1.05F, clamp01(s / wide_sand));
+                    h = std::min(h, lerp(shore, h, smooth(wide_sand, wide_sand + 16, s)));
+                }
+            } else {
+                c.river = smooth(half + 5, half - 4, d);
+                const float bed = -3.0F - 1.9F * smooth(half, half * 0.35F, d) -
+                                  0.7F * noise2(x / 20, z / 20, seed_ + 16);
+                h = lerp(h, std::min(h, bed), c.river);
+            }
         }
     } else if (cont > -0.02F) {
         const float rn = std::fabs(fbm2(wx / 760, wz / 760, 3, seed_ + 15));
@@ -292,6 +315,9 @@ Column Generator::column(float x, float z) const {
     }
     // Озёра в низинах.
     const float lk = fbm2(x / 260, z / 260, 2, seed_ + 17);
+    if (plain && cont > 0.06F && lk < -0.33F) // к озеру земля тоже спускается заранее
+        h = lerp(h, std::min(h, 1.2F + 0.06F * h),
+                 smooth(-0.33F, -0.45F, lk) * (1 - 0.6F * mm) * (1 - dry));
     if (cont > 0.06F && lk < -0.46F)
         h = lerp(h, -4.5F, smooth(-0.46F, -0.60F, lk) * (1 - mm) * (1 - dry));
     // У самой воды склон положе: получается пляж, по которому можно сойти.
@@ -327,6 +353,9 @@ Column Generator::column(float x, float z) const {
         }
     }
     c.height = h;
+    // Море - то, что ниже берега материка. Река и озеро врезаны в сушу: у них материк под водой
+    // есть.
+    c.salt = cont < (wide ? 0.016F : 0.020F);
     const float t = c.temp - std::max(0.0F, h - 30) * 0.013F;
     if (h < -0.4F)
         c.biome = c.river > 0.3F || cont > 0.05F ? (t < -0.42F ? B_TUNDRA : B_OCEAN) : B_OCEAN;
@@ -353,11 +382,29 @@ Column Generator::column(float x, float z) const {
     return c;
 }
 
+/// Где пещеры выходят на поверхность: 1 - выходят, 0 - глубоко внизу.
+float Generator::gate(float x, float z) const {
+    return smooth(0.18F, 0.42F, noise2(x / 75, z / 75, seed_ + 30));
+}
+
+bool Generator::mouth(float x, float z, const Column& c, float step) const {
+    return c.height >= 4 && c.rock < 0.2F && cave(x, std::floor(c.height / step) * step, z, c) <= 0;
+}
+
+bool Generator::mouths(float x, float z, float size) const {
+    // Своды начинаются у самой травы, только если ворота открыты на семь десятых; меняются они за
+    // десятки метров.
+    for (int i = 0; i < 9; ++i)
+        if (gate(x + size * 0.5F * static_cast<float>(i % 3),
+                 z + size * 0.5F * static_cast<float>(i / 3)) > 0.45F)
+            return true;
+    return false;
+}
+
 float Generator::cave(float x, float y, float z, const Column& c) const {
     const float depth = c.height - y;
     // Вход на поверхность только местами и никогда под водой.
-    const float mouth = smooth(0.18F, 0.42F, noise2(x / 75, z / 75, seed_ + 30));
-    const float roof = lerp(7.0F, -3.0F, mouth);
+    const float roof = lerp(7.0F, -3.0F, gate(x, z));
     if (depth < roof || (c.height < 4.0F && depth < 12))
         return 100;
     const float n1 = noise3(x / 34, y / 24, z / 34, seed_ + 31);
@@ -585,6 +632,32 @@ std::vector<Scatter> Generator::groves(std::int32_t cx, std::int32_t cz, float s
     return out;
 }
 
+namespace {
+/// Деревьям нужен простор: в клетке леса дерево может встать, только если ближе room метров нет
+/// клетки постарше. Возвращает, во сколько раз поднять вероятность дерева в такой клетке, 0 - места
+/// нет.
+float roomy(std::int32_t gx, std::int32_t gz, float step, float room, std::uint32_t seed) {
+    auto r = [&](std::int32_t a, std::int32_t b, int k) {
+        return hash01(a, b, 100 + k, seed + 61);
+    };
+    auto at = [&](std::int32_t a, float v) {
+        return (static_cast<float>(a) + 0.12F + 0.76F * v) * step;
+    };
+    const float x = at(gx, r(gx, gz, 0)), z = at(gz, r(gx, gz, 1));
+    const std::uint32_t mine = hash3(gx, gz, 8, seed + 66);
+    for (std::int32_t b = gz - 2; b <= gz + 2; ++b)
+        for (std::int32_t a = gx - 2; a <= gx + 2; ++a) {
+            if ((a == gx && b == gz) || hash3(a, b, 8, seed + 66) <= mine)
+                continue;
+            const float dx = at(a, r(a, b, 0)) - x, dz = at(b, r(a, b, 1)) - z;
+            if (dx * dx + dz * dz < room * room)
+                return 0;
+        }
+    const float full = 3.14159F * room * room / (step * step);
+    return full / (1.0F - std::exp(-full));
+}
+} // namespace
+
 std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float size) const {
     std::vector<Scatter> out;
     const float step = 2.6F;
@@ -611,6 +684,16 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
             std::int32_t k = -1;
             float s = 0.8F + 0.45F * r(4);
             const bool steep = slope > 0.75F;
+            // Доля деревьев: all - сколько их здесь всего, room - на каком расстоянии кроны не
+            // мешают друг другу.
+            float gain = -1;
+            auto tree = [&](float w, float all, float room) {
+                if (version_ < 5)
+                    return w;
+                if (gain < 0)
+                    gain = roomy(gx, gz, size / static_cast<float>(n), room, seed_);
+                return w * std::min(gain, 0.95F / all);
+            };
             auto pick = [&](std::initializer_list<std::pair<float, std::int32_t>> list) {
                 float acc = 0;
                 for (auto [w, kind] : list) {
@@ -662,7 +745,8 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                       {(0.045F + 0.10F * wrack) * line, K_PEBBLE},
                       {(0.020F + 0.035F * wrack) * line, K_FLINT},
                       {(0.035F + 0.065F * wrack) * line, K_STICK},
-                      {c.temp > 0.15F && c.height > 0.7F ? 0.035F : 0.0F, K_PALM}});
+                      {c.temp > 0.15F && c.height > 0.7F ? tree(0.035F, 0.035F, 5.0F) : 0.0F,
+                       K_PALM}});
             } else if (c.height < 0.5F ||
                        (version_ > 1 && c.biome != B_BEACH && beach(x, z, c) > 0.5F)) {
                 pick({{c.biome == B_BEACH ? 0.0F
@@ -675,7 +759,7 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
             } else
                 switch (c.biome) {
                 case B_BEACH:
-                    pick({{c.temp > 0.15F ? 0.05F : 0.0F, K_PALM},
+                    pick({{c.temp > 0.15F ? tree(0.05F, 0.05F, 5.0F) : 0.0F, K_PALM},
                           {0.04F, K_SHELL},
                           {0.03F, K_PEBBLE},
                           {0.02F, K_STICK},
@@ -683,9 +767,10 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     break;
                 case B_MEADOW: {
                     // На равнинах рощи и перелески, между ними поляны.
-                    const float t = version_ > 2    ? (grove > 0.0F ? 0.13F : 0.022F)
-                                    : grove > 0.30F ? 0.10F
-                                                    : 0.006F;
+                    const float full = version_ > 2    ? (grove > 0.0F ? 0.13F : 0.022F)
+                                       : grove > 0.30F ? 0.10F
+                                                       : 0.006F;
+                    const float t = tree(full, full * 1.02F, 4.3F);
                     pick({{t * 0.6F, K_OAK},
                           {t * 0.3F, K_BIRCH},
                           {t * 0.12F, K_APPLE},
@@ -704,7 +789,8 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     break;
                 }
                 case B_FOREST: {
-                    const float t = grove > -0.15F ? 0.20F : 0.05F;
+                    const float full = grove > -0.15F ? 0.20F : 0.05F;
+                    const float t = tree(full, full, 4.2F);
                     pick({{t * 0.45F, K_OAK},
                           {t * 0.25F, K_BIRCH},
                           {t * 0.25F, K_FIR},
@@ -723,7 +809,8 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     break;
                 }
                 case B_TAIGA: {
-                    const float t = grove > -0.25F ? 0.22F : 0.06F;
+                    const float full = grove > -0.25F ? 0.22F : 0.06F;
+                    const float t = tree(full, full, 3.5F);
                     pick({{t * 0.65F, K_FIR},
                           {t * 0.30F, K_PINE},
                           {t * 0.05F, K_BIRCH},
@@ -737,7 +824,7 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                     break;
                 }
                 case B_TUNDRA:
-                    pick({{grove > 0.25F ? 0.05F : 0.006F, K_FIR},
+                    pick({{tree(grove > 0.25F ? 0.05F : 0.006F, 0.054F, 3.5F), K_FIR},
                           {0.004F, K_DEAD},
                           {0.016F, K_ROCK},
                           {0.012F, K_PEBBLE},
@@ -752,10 +839,10 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {0.012F, K_PEBBLE},
                           {0.008F, K_FLINT},
                           {0.006F, K_STICK},
-                          {c.height < 3 ? 0.08F : 0.0F, K_PALM}});
+                          {c.height < 3 ? tree(0.08F, 0.08F, 5.0F) : 0.0F, K_PALM}});
                     break;
                 case B_SAVANNA:
-                    pick({{0.020F, K_ACACIA},
+                    pick({{tree(0.020F, 0.020F, 5.2F), K_ACACIA},
                           {0.012F, K_BUSH},
                           {0.010F, K_COTTON},
                           {0.010F, K_CORN},
@@ -767,8 +854,8 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {0.006F, K_HERB}});
                     break;
                 case B_JUNGLE:
-                    pick({{0.13F, K_JUNGLE},
-                          {0.05F, K_PALM},
+                    pick({{tree(0.13F, 0.18F, 4.6F), K_JUNGLE},
+                          {tree(0.05F, 0.18F, 4.6F), K_PALM},
                           {0.05F, K_BAMBOO},
                           {0.03F, K_BANANA},
                           {0.10F, K_FERN},
@@ -781,7 +868,7 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {0.008F, K_HERB}});
                     break;
                 case B_MOUNTAIN:
-                    pick({{steep || c.height > 75 ? 0.0F : 0.05F, K_PINE},
+                    pick({{steep || c.height > 75 ? 0.0F : tree(0.05F, 0.05F, 3.6F), K_PINE},
                           {0.03F, K_ROCK},
                           {0.012F, K_ROCK_BIG},
                           {0.03F, K_PEBBLE},
@@ -789,7 +876,7 @@ std::vector<Scatter> Generator::scatter(std::int32_t cx, std::int32_t cz, float 
                           {0.008F, K_HERB}});
                     break;
                 case B_SWAMP:
-                    pick({{0.05F, K_WILLOW},
+                    pick({{tree(0.05F, 0.05F, 4.4F), K_WILLOW},
                           {0.008F, K_DEAD},
                           {0.10F, K_REED},
                           {0.03F, K_FERN},

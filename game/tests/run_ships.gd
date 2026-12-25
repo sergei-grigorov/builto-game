@@ -41,8 +41,9 @@ func run(t: Node, seed_v: int) -> void:
 		if not only.contains({"sloop": "s", "ketch": "k", "galleon": "g"}[name]):
 			continue
 		var t0 := Time.get_ticks_msec()
-		var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.5), s + Vector3(0, 0.2, 0)))
+		var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.5), s - Vector3(0, float(Shipwright.PLANS[name].k) * 0.13, 0)))  # сразу по осадке: с высоты тяжёлое судно ныряет и черпает бортом
 		print(name, ": деталей ", v.parts.size(), " собрано за ", Time.get_ticks_msec() - t0, " мс, объём ", snappedf(v._room, 0.1), " масса ", int(v.mass))
+		await ready(t, v)
 		await t.sec(8.0)
 		var L := float(Shipwright.PLANS[name].l)
 		print("   y ", snappedf(v.global_position.y, 0.01), " крен ", snappedf(v.global_basis.y.y, 0.001), " вода ", snappedf(v.water, 0.01))
@@ -80,6 +81,7 @@ func run(t: Node, seed_v: int) -> void:
 		print("   пробоина: объём ", snappedf(room, 0.1), " -> ", snappedf(v._room, 0.1))
 		var shots := 0
 		for i in 400:
+			P.global_position = v.global_position + Vector3(0, L * 0.3 + 4.0, 0)  # судно сносит ветром, а вдали от игрока оно замирает
 			await t.sec(1.0)
 			var k := v.water / maxf(v._room, 0.01)
 			if shots == 0 and i > 5 or shots == 1 and k > 0.5 or shots == 2 and (v.sunk or k > 0.98):
@@ -112,3 +114,10 @@ func _decks(t: Node, v: Vehicle, name: String, tag: String, hold := false) -> vo
 		P.pitch = asin(d.normalized().y)
 		await t.sec(0.35)
 		await t.shot("%s_deck%d%s" % [name, i, tag])
+
+
+## Судно вылеплено, и дно под ним уже есть: до этого оно скрыто и стоит на месте, а на занятой машине это десятки секунд.
+static func ready(t: Node, v: Vehicle) -> void:
+	var from := Time.get_ticks_msec()
+	while (v._forms.is_empty() or not Shaped._kneading.is_empty() or not G.terrain.loaded(v.global_position)) and Time.get_ticks_msec() - from < 180000:
+		await t.get_tree().process_frame

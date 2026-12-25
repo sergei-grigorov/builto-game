@@ -41,7 +41,7 @@ func run(t: Node, seed_v: int) -> void:
 		for s: Dictionary in G.build.parts[i].data.get("items", []):
 			coins += int(s.get("n", 0))
 	t.ok(coins >= 5, "сундук не пуст")
-	t.ok(G.fires.list.size() >= 1 and G.fires.list[0].slots.size() == 1, "очаг и мясо на месте")
+	t.ok(G.fires.list.any(func(q: Fire) -> bool: return q.slots.size() == 1), "очаг и мясо на месте")
 	t.ok(G.game.vehicles.get_child_count() == 1, "лодка на месте")
 	t.ok(absf(G.sky.time - tm) < 0.02, "время не сбилось")
 	await t.sec(3.0)

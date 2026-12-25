@@ -1,0 +1,1250 @@
+class_name Harbor
+extends RefCounted
+## Мореходство деревень идёт следом за игроком. Увидели его судно - строят похожее по длине и мачтам, но такое, какому хватает
+## воды. Ошибаются со шпангоутами, вытаскивают пробитое, чистят днища, ставят мачты на уже спущенные. Суда ходят к соседям с
+## товаром: рядом с игроком - по волнам, вдали скользят по тому же фарватеру.
+
+const DRAFT: Dictionary = {"boat": 0.45, "dinghy": 0.55, "sailboat": 0.6, "sloop": 0.95, "cutter": 1.25, "ketch": 1.8, "brig": 2.3, "galleon": 3.6}
+const SHOW := 95.0
+const EVERY := 1.1  # суток между рейсами одной деревни
+const FOUL := 0.5  # с такого обрастания тянут на стапель
+
+var hulls: Array = []  # суда игрока, какими их запомнили: {l, m, t, x, z, river, bad, guns}
+var trips: Array = []  # рейсы
+var jobs: Array = []  # стапель и достройка
+var _tick := 6.0
+var _men: Dictionary = {}
+
+
+# --- чему научились у игрока
+
+
+## Игрок спустил или достроил судно.
+func note(v: Vehicle) -> void:
+	if v.folk != "" or v._len < 3.0 or not v._wheels.is_empty():
+		return
+	var p := v.global_position
+	var q := {"l": snappedf(v._len, 0.1), "m": v.parts.filter(func(o: Build.Piece) -> bool: return o.item == "mast" and o.data.get("form", "") != "sprit").size(), "t": snappedf(G.sky.time, 0.01), "x": roundf(p.x), "z": roundf(p.z), "river": Exodus._river(p.x, p.z), "bad": false, "guns": v.parts.any(func(o: Build.Piece) -> bool: return o.item == "cannon")}
+	for h: Dictionary in hulls:
+		if absf(float(h.l) - float(q.l)) < float(q.l) * 0.08:
+			# То же судно, но достроенное: новость о нём пойдёт заново.
+			if int(q.m) > int(h.m) or q.guns and not h.guns:
+				h.m = maxi(int(h.m), int(q.m))
+				h.guns = h.guns or q.guns
+				h.t2 = q.t
+			return
+	hulls.append(q)
+	if hulls.size() > 8:
+		hulls.pop_front()
+
+
+## Смотрим за судами игрока: достроил, поставил пушки, сел на мель.
+func _watch() -> void:
+	for n: Node in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v == null or v.folk != "" or v.lost or not v._afloat or v._len < 3.0:
+			continue
+		note(v)
+		if not v.rig.spars.is_empty():
+			Ages.learn("sail", v.global_position)
+		if v.parts.any(func(o: Build.Piece) -> bool: return o.item == "cannon"):
+			Ages.learn("guns", v.global_position)
+		if v._len > 20.0 and v.bilge.keel_piece:
+			Ages.learn("hull4", v.global_position)
+		if v.stuck and Exodus._river(v.global_position.x, v.global_position.z):
+			for h: Dictionary in hulls:
+				if absf(float(h.l) - v._len) < v._len * 0.08 and not h.bad:
+					h.bad = true
+					h.t = G.sky.time
+
+
+## Дошла ли до деревни новость об этом судне.
+static func heard(v: Dictionary, h: Dictionary, key := "t") -> bool:
+	if not h.has(key):
+		return false
+	var far := maxf(0.0, G.flat(v.p).distance_to(Vector2(h.x, h.z)) - Ages.NEAR)
+	return Ages.now() >= float(h[key]) + far / (Ages.NEWS * Ages.bond(v))
+
+
+## Подходит ли судно этой деревне: хватает ли воды у берега и не сел ли с таким на мель сам игрок.
+func fits(v: Dictionary, kind: String) -> bool:
+	if v.get("shoal", "") == kind:
+		return false
+	var l := float(Shipwright.PLANS[kind].l) if Shipwright.PLANS.has(kind) else 5.0
+	if kind == "galleon" and (int(v.pop) < 14 or (v.done as Array).count("galleon") > 0):
+		return false
+	var s: Array = v.shore
+	if Exodus._river(s[0] + cos(float(s[2])) * 10.0, s[1] + sin(float(s[2])) * 10.0):
+		for h: Dictionary in hulls:
+			if h.bad and l > float(h.l) * 0.62 and heard(v, h):
+				return false
+	return water(v, 10.0 + l * 0.6) >= float(DRAFT.get(kind, 1.0)) + 0.25
+
+
+## Глубина у причала на таком удалении от берега: худшая из трёх проб.
+static func water(v: Dictionary, r: float) -> float:
+	var s: Array = v.shore
+	var a := float(s[2])
+	var d := 99.0
+	for k: float in [0.8, 1.0, 1.3]:
+		var x := float(s[0]) + cos(a) * r * k
+		var z := float(s[1]) + sin(a) * r * k
+		var l := G.world.water_level(x, z)
+		d = minf(d, l - G.world.height(x, z) if l > -900.0 else -1.0)
+	return d
+
+
+## Чертёж под размер судна, которое видели у игрока: длина, ширина и мачты с поправкой до четверти.
+func tuned(v: Dictionary, kind: String) -> String:
+	var base := float(Shipwright.PLANS[kind].l)
+	var best := {}
+	for h: Dictionary in hulls:
+		if heard(v, h) and float(h.l) / base > 0.78 and float(h.l) / base < 1.28 and (best.is_empty() or absf(float(h.l) - base) < absf(float(best.l) - base)):
+			best = h
+	if best.is_empty():
+		return kind
+	return plan(kind, float(best.l))
+
+
+static func plan(kind: String, l: float) -> String:
+	var c: Dictionary = Shipwright.PLANS[kind]
+	var k := l / float(c.l)
+	if absf(k - 1.0) < 0.03 or c.has("zones"):
+		return kind
+	var name := "%s~%.1f" % [kind, l]
+	if not Shipwright.drafts.has(name):
+		var d: Dictionary = c.duplicate(true)
+		d.l = snappedf(l, 0.1)
+		d.k = snappedf(float(c.k) * k, 0.1)
+		d.masts = (c.masts as Array).map(func(m: Array) -> Array: return [m[0], snappedf(float(m[1]) * k, 0.1), m[2]])
+		if c.has("sprit"):
+			d.sprit = snappedf(float(c.sprit) * k, 0.1)
+		Shipwright.drafts[name] = d
+	return name
+
+
+# --- всё по порядку
+
+
+func tick(dt: float) -> void:
+	SideLadder.tick(dt)
+	for t: Dictionary in trips.duplicate():
+		_sail(t, dt)
+	for j: Dictionary in jobs.duplicate():
+		_work(j, dt)
+	_tick -= dt
+	if _tick > 0.0:
+		return
+	_tick = 8.0
+	_watch()
+	_plan_trip()
+	_plan_job()
+
+
+static func ships_of(v: Dictionary) -> Array:
+	return G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and (n as Vehicle).folk == str(v.id) and not (n as Vehicle).lost)
+
+
+func _idle(s: Vehicle) -> bool:
+	return s.moored and not s.has_meta("craft") and not s.sunk and not s.hauling and s.berth == Vector3.INF and not trips.any(func(t: Dictionary) -> bool: return is_same(t.ship, s)) and not jobs.any(func(j: Dictionary) -> bool: return is_same(j.ship, s))
+
+
+# --- рейсы
+
+
+func _plan_trip() -> void:
+	if not _seek.is_empty():
+		_answer()
+		return
+	if trips.filter(func(t: Dictionary) -> bool: return not t.get("tramp", false)).size() > 2 or G.sky.hour() < 6.0 or G.sky.hour() > 14.0 or G.sky.wind > 0.8:
+		return
+	for a in G.folk.around(G.player.global_position, 2, true):
+		if not a.born or a.get("shore") == null or G.sky.time - float(a.get("sailed", -99.0)) < EVERY or G.rng.randf() < 0.5:
+			continue
+		var free := ships_of(a).filter(_idle)
+		if free.is_empty():
+			continue
+		# Крупному у соседней деревни делать нечего: оно идёт от порта к порту.
+		for s: Vehicle in free:
+			if G.folk.dockside.roam(a, s):
+				return
+		for b in G.folk.around(a.p, 2, true):
+			if b.id != a.id and b.born and G.folk._shore(b) and not G.folk.war.at_war(a, b) and G.rng.randf() < 0.7:
+				free.sort_custom(func(p: Vehicle, q: Vehicle) -> bool: return p._len > q._len)
+				_ask(a, b, free[G.rng.randi() % mini(free.size(), 2)])
+				return
+
+
+## Причал деревни со стороны воды, где встанет судно такой длины.
+static func dock(v: Dictionary, l: float) -> Vector3:
+	var s: Array = v.shore
+	var a := float(s[2])
+	var side := Vector3(-sin(a), 0, cos(a)) * (5.0 + l * 0.3)
+	var p := Vector3(s[0], 0, s[1]) + Vector3(cos(a), 0, sin(a)) * (9.0 + l * 0.5) + side
+	p.y = G.world.water_level(s[0], s[1]) + 0.1
+	return p
+
+
+var _seek: Dictionary = {}
+
+
+## Фарватер на километр ищут рабочие потоки: в главном это рывок.
+func _ask(a: Dictionary, b: Dictionary, s: Vehicle) -> void:
+	a.sailed = G.sky.time
+	var need := s.draft() + 0.15
+	var bold: bool = G.rng.randf() < 0.22 - 0.05 * float(a.get("sea", 0))
+	var from := s.global_position
+	var to := dock(b, s._len)
+	var q := {"a": a, "b": b, "s": s, "way": null}
+	_seek = q
+	G.job(func() -> void: q.way = fairway(from, to, need * (0.45 if bold else 1.0)))
+
+
+func _answer() -> void:
+	if _seek.way == null:
+		return
+	var q := _seek
+	_seek = {}
+	if is_instance_valid(q.s) and _idle(q.s) and not (q.way as Array).is_empty():
+		set_out(q.a, q.b, q.s, q.way)
+
+
+## Путь по воде клетками по 12 м, до полутора километров. Берега обходит, глубину берёт с запасом need. Годится для потока.
+static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
+	const S := 12.0
+	const MOST := 9000
+	var w := G.world
+	var goal := Vector2i(roundi((b.x - a.x) / S), roundi((b.z - a.z) / S))
+	if goal.length() > 130.0:
+		return []
+	var from := {Vector2i.ZERO: Vector2i.ZERO}
+	var cost := {Vector2i.ZERO: 0.0}
+	# Очередь корзинами по длине пути: быстрее сортировки.
+	var bins: Array = []
+	bins.resize(700)
+	var at := int(goal.length())
+	bins[at] = [Vector2i.ZERO]
+	var n := 0
+	while at < bins.size() and n < MOST:
+		if bins[at] == null or (bins[at] as Array).is_empty():
+			at += 1
+			continue
+		var c: Vector2i = (bins[at] as Array).pop_back()
+		n += 1
+		if c == goal:
+			var out := [b]
+			while c != Vector2i.ZERO:
+				c = from[c]
+				out.push_front(Vector3(a.x + c.x * S, b.y, a.z + c.y * S))
+			var k := 1
+			while k < out.size() - 1:
+				if ((out[k] - out[k - 1]) as Vector3).normalized().dot(((out[k + 1] - out[k]) as Vector3).normalized()) > 0.995:
+					out.remove_at(k)
+				else:
+					k += 1
+			return out
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var q := c + d
+			var g := float(cost[c]) + d.length()
+			if cost.has(q) and float(cost[q]) <= g:
+				continue
+			var x := a.x + q.x * S
+			var z := a.z + q.y * S
+			var l := w.water_level(x, z)
+			var ends := q.length() < 2.0 or (q - goal).length() < 2.0
+			if l < -900.0 or not ends and l - w.height(x, z) < need:
+				continue
+			cost[q] = g
+			from[q] = c
+			var f := mini(bins.size() - 1, int(g + (goal - q).length()))
+			if bins[f] == null:
+				bins[f] = []
+			(bins[f] as Array).append(q)
+			at = mini(at, f)
+	return []
+
+
+## Снарядить рейс. Бывалый капитан обходит мели, а неумелый порой режет путь и садится.
+func set_out(a: Dictionary, b: Dictionary, s: Vehicle, way := []) -> bool:
+	a.sailed = G.sky.time
+	var from := s.global_position
+	var need := s.draft() + 0.15
+	if way.is_empty():
+		way = fairway(from, dock(b, s._len), need)
+	if way.is_empty():
+		return false
+	var t := {"id": randi() & 0xffffff, "from": a.id, "to": b.id, "ship": s, "at": G.arr(from), "home": G.arr(from), "yaw": s.global_rotation.y, "way": way.map(func(p: Vector3) -> Array: return G.arr(p)), "back": way.map(func(p: Vector3) -> Array: return G.arr(p)), "leg": "load", "t": 0.025, "last": G.sky.time, "need": need, "load": {}, "stuck": 0.0}
+	(t.back as Array).reverse()
+	(t.back as Array).append(G.arr(from))
+	_lade(t, a, s)
+	trips.append(t)
+	if a.seen and G.folk._live.has(a.id):
+		G.say(Lang.t("%s: судно грузят товаром и отправляют в деревню %s") % [a.name, b.name])
+	return true
+
+
+## Товар на борт: чего у своих в избытке. Сытые везут голодным еду.
+func _lade(t: Dictionary, v: Dictionary, s: Vehicle) -> void:
+	t.load = {}
+	var room := clampi(int(s._len * 1.6), 6, 40)
+	for id: String in v.get("stock", {}):
+		var n := int(v.stock[id]) / 2
+		if n > 0 and (t.load as Dictionary).size() < 4:
+			t.load[id] = mini(n, room / 3)
+			v.stock[id] = int(v.stock[id]) - int(t.load[id])
+	if Larder.days(v) > 3.0:
+		t.food = minf(room * 0.5, Larder.food(v) * 0.25)
+		v.food = Larder.food(v) - float(t.food)
+	_cargo(s, t.load)
+
+
+## Груз виден на палубе.
+func _cargo(s: Vehicle, load: Dictionary) -> void:
+	var old := s.get_node_or_null("cargo")
+	if old:
+		s.remove_child(old)
+		old.queue_free()
+	if load.is_empty():
+		return
+	var n := Node3D.new()
+	n.name = "cargo"
+	n.position = Mate.on_deck(s, Vector3(0, 0, 0)) if s._len > 6.5 else Vector3(0, 0.1, 0)
+	s.add_child(n)
+	Cargo.tied(n, load.keys().map(func(id: String) -> Array: return [id, load[id]]), clampi(load.size() + 1, 1, 4 if s._len > 6.5 else 2))
+
+
+## Пришли с товаром: прилавок полнее, казна легче, новости общие.
+func _trade(t: Dictionary, v: Dictionary, from: Dictionary) -> void:
+	for id: String in t.load:
+		v.get_or_add("stock", {})[id] = int(v.stock.get(id, 0)) + int(t.load[id])
+	var pay := mini(12, int(v.coins) / 4)
+	v.coins = int(v.coins) - pay
+	from.coins = int(from.coins) + pay
+	if t.has("food"):
+		Larder.add(v, float(t.food))
+		t.erase("food")
+	for id: String in from.knows:
+		v.knows[id] = true
+	G.folk.war.shift(from, v, 5)
+	G.folk.gossip.visit(from, v)
+	from.sea = minf(4.0, float(from.get("sea", 0.0)) + 0.5)
+
+
+func _sail(t: Dictionary, dt: float) -> void:
+	var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
+	var a: Dictionary = G.folk.villages.get(t.from, {})
+	var b: Dictionary = G.folk.villages.get(t.to, {})
+	if t.get("prize", false):
+		trips.erase(t)
+		_men.erase(t.id)
+		if s:
+			G.folk.dockside.wake(s)
+		if t.has("camp"):
+			_strike(t.camp)
+		return
+	if s == null or s.lost or s.sunk or a.is_empty() or b.is_empty() or s.driven:
+		trips.erase(t)
+		_crew_off(t)
+		if s and not s.lost:
+			_cargo(s, {})
+			G.folk.dockside.wake(s)
+		return
+	var gone := maxf(0.0, G.sky.time - float(t.last))
+	t.last = G.sky.time
+	var near := s.global_position.distance_to(G.player.global_position) < (SHOW if not t.get("tramp", false) else SHOW + 35.0)
+	if near != _men.has(t.id):
+		if near:
+			_crew_on(t, s, a)
+		else:
+			_crew_off(t)
+	t.at = G.arr(s.global_position)
+	if near:
+		_pass_by(t, s)
+	if t.get("tramp", false):
+		G.folk.dockside.sail(t, s, a, gone, dt, near)
+		return
+	match t.leg:
+		"load", "stay":
+			t.t = float(t.t) - gone
+			if float(t.t) > 0.0 or G.sky.is_night():
+				return
+			if t.leg == "stay":
+				t.way = t.back
+			t.leg = "out" if t.leg == "load" else "home"
+			s.moored = false
+			s.berth = Vector3.INF
+		"ashore":
+			# Ночь или пустые бочки: пристали к берегу или острову, разбили стоянку, набрали воды и дичи.
+			t.t = float(t.t) - gone
+			if float(t.t) <= 0.0 and not G.sky.is_night():
+				_strike(t.camp)
+				t.erase("camp")
+				t.leg = t.then
+				t.fresh = 0.9
+				t.isle = false
+				s.moored = false
+		"out", "home":
+			t.fresh = float(t.get("fresh", 0.9)) - gone
+			if (G.sky.is_night() or float(t.fresh) < 0.0) and float(t.stuck) <= 0.0 and G.sky.time > float(t.get("ask", 0.0)):
+				t.ask = G.sky.time + 0.01
+				var p := Exodus.shore_near(s.global_position, 75.0)
+				if p == Vector3.INF and float(t.fresh) < 0.0 and not t.get("isle", false):
+					# В открытом море вода на исходе: сворачивают к ближайшему острову, если к нему можно подойти.
+					var isle := Exodus.shore_near(s.global_position, 420.0)
+					t.isle = true
+					if isle != Vector3.INF:
+						var by := fairway(s.global_position, isle + (s.global_position - isle).normalized() * 30.0, float(t.need))
+						if not by.is_empty():
+							t.way = by.map(func(q: Vector3) -> Array: return G.arr(q)) + [G.arr(s.global_position)] + t.way
+							if near:
+								G.say(Lang.t("Вода на исходе: судно сворачивает к острову"))
+				if p != Vector3.INF:
+					t.then = t.leg
+					t.leg = "ashore"
+					t.t = 0.12
+					t.camp = G.folk.exodus._pitch(p, 1)
+					s.moored = true
+					if near:
+						G.say(Lang.t("Судно пристало к берегу: команда ночует и пополняет запасы"))
+					return
+			if near and _meet(t, s, a, dt):
+				return
+			if _go(t, s, maxf(dt, gone * Sky3D.DAY)):
+				return
+			s.moored = true
+			if t.leg == "out":
+				t.leg = "stay"
+				t.t = 0.06
+				_wage(t, s, a)
+				_tell(t)
+				_trade(t, b, a)
+				b.traffic = float(b.get("traffic", 0.0)) + 1.0  # поток судов: см. Fate.press
+				_lade(t, b, s)
+				if b.seen and G.folk._live.has(b.id):
+					G.say(Lang.t("%s: пришло судно с товаром из деревни %s") % [b.name, a.name], "ok")
+			else:
+				_trade(t, a, b)
+				_wage(t, s, a)
+				_tell(t)
+				_cargo(s, {})
+				s.moored = false
+				s.berth = G.vec(t.home)
+				trips.erase(t)
+				_crew_off(t)
+				if a.seen and G.folk._live.has(a.id):
+					G.say(Lang.t("%s: судно вернулось из деревни %s") % [a.name, b.name], "ok")
+
+
+## Шаг по фарватеру. true - ещё в пути.
+func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
+	if t.get("tramp", false):
+		return G.folk.dockside.glide(t, s, dt)
+	var way: Array = t.way
+	if way.is_empty():
+		return false
+	var p := s.global_position
+	var to := (G.vec(way[0]) - p) * Vector3(1, 0, 1)
+	if to.length() < maxf(3.5, s._len * 0.4):
+		way.pop_front()
+		return not way.is_empty()
+	if float(t.stuck) > 0.0:
+		t.stuck = float(t.stuck) - dt / Sky3D.DAY
+		s.linear_velocity = Vector3.ZERO
+		if float(t.stuck) <= 0.0:
+			t.freed = 6.0
+			if _men.has(t.id):
+				G.say(Lang.t("Команда столкнула судно с мели, идут дальше"), "ok")
+		return true
+	t.freed = maxf(0.0, float(t.get("freed", 0.0)) - dt)
+	if float(t.freed) <= 0.0 and way.size() > 1 and Seaway.depth(p) < float(t.need) * 0.72:
+		# Срезали через отмель: сидят и ждут, пока столкнут.
+		t.stuck = G.rng.randf_range(0.04, 0.12)
+		var a: Dictionary = G.folk.villages[t.from]
+		a.sea = float(a.get("sea", 0.0)) + 1.0
+		t.hits = int(t.get("hits", 0)) + 1
+		if int(t.hits) > 2:
+			# Третий раз на мели: дальше не идёт.
+			trips.erase(t)
+			_crew_off(t)
+			_cargo(s, {})
+			strand(a, s)
+			return true
+		if _men.has(t.id):
+			G.say(Lang.t("Судно из деревни %s село на мель") % a.name, "bad")
+			G.snd.any("creak", 3, p, 2.0)
+		return true
+	var sp := 1.7 if s._len < 6.5 else 2.4
+	var d := to.normalized()
+	if not G.terrain.loaded(p) or s.freeze or s.global_position.distance_to(G.player.global_position) > 150.0:
+		# Вдали судно идёт сразу по нескольким отрезкам: пока игрок спит или спешит, проходят часы.
+		var left := sp * dt
+		var q := p
+		while not way.is_empty():
+			var leg := (G.vec(way[0]) - q) * Vector3(1, 0, 1)
+			if leg.length() > 0.1:
+				d = leg.normalized()
+			if leg.length() > left:
+				q += d * left
+				break
+			left -= leg.length()
+			q += leg
+			if way.size() == 1:
+				break
+			way.pop_front()
+		var l := G.world.water_level(q.x, q.z)
+		q.y = l + 0.05 if l > -900.0 else p.y
+		s.global_transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), q)
+		s.reset_physics_interpolation()
+		return true
+	var fw := (-s.global_basis.z * Vector3(1, 0, 1)).normalized()
+	var turn := clampf(fw.signed_angle_to(d, Vector3.UP), -1.0, 1.0)
+	s.moored = false
+	s.angular_velocity.y = lerpf(s.angular_velocity.y, turn * 0.42, minf(1.0, dt * 1.5))
+	s.apply_central_force((fw * sp * (1.0 - 0.6 * absf(turn)) - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
+	return true
+
+
+func _crew_on(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
+	if t.get("tramp", false):
+		_men[t.id] = G.folk.dockside.crew(t, s, v)
+		return
+	var men := []
+	for i in 1 if s._len < 5.0 else 2 if s._len < 9.0 else 4:
+		var b := Hand.new()
+		b.ship = s
+		b.helm = i == 0
+		b.trip = t
+		b.at = Mate.on_deck(s, Vector3([0.0, 0.5, -0.5, 0.3][i] * s._wide * 0.4, 0, [0.34, -0.12, 0.08, -0.28][i] * s._len)) if s._len > 6.5 else Vector3(0, 0.05, [0.22, -0.12][i % 2] * s._len)
+		men.append(Brain.spawn(v, 10 + i, "fisher" if i else "trader", s.global_position, b))
+	_men[t.id] = men
+
+
+func _crew_off(t: Dictionary) -> void:
+	for q: Variant in _men.get(t.id, []):
+		if is_instance_valid(q) and (q as Person).brain:
+			(q as Person).brain.done = true
+	_men.erase(t.id)
+
+
+# --- стапель, починка и достройка
+
+
+func _plan_job() -> void:
+	if jobs.size() > 1 or G.sky.hour() < 6.5 or G.sky.hour() > 15.0:
+		return
+	for v in G.folk.around(G.player.global_position, 1, true):
+		if not v.born or v.get("shore") == null:
+			continue
+		for s: Vehicle in ships_of(v):
+			if s.bilge.keel_piece == null or not _idle(s):
+				continue
+			var name := str(v.get("plans", {}).get(_key(s), ""))
+			if name != "" and Ages.heard(v, "sail", 0.3) and s.rig.spars.is_empty() and not (_draft(name).masts as Array).is_empty():
+				jobs.append({"v": v.id, "ship": s, "why": "rig", "stage": "work", "t": 0.05, "last": G.sky.time, "name": name, "home": G.arr(s.global_position), "yaw": s.global_rotation.y})
+				return
+			if s.foul > FOUL and s._len < 14.0 and not G.folk._yard(v).is_empty() and (v.queue as Array).is_empty():
+				haul(v, s, "scrape", name)
+				return
+
+
+static func _near(s: Vehicle) -> bool:
+	return s.global_position.distance_to(G.player.global_position) < SHOW
+
+
+static func _draft(name: String) -> Dictionary:
+	return Shipwright.PLANS[name] if Shipwright.PLANS.has(name) else Shipwright.drafts.get(name, {"masts": []})
+
+
+## По какому чертежу построено судно, помним по длине.
+static func _key(s: Vehicle) -> String:
+	return "%.0f" % (s._len * 2.0)
+
+
+## Вытянуть на берег: по тем же полозьям, по которым спускали.
+func haul(v: Dictionary, s: Vehicle, why: String, name: String) -> void:
+	var y: Array = G.folk._yard(v)
+	var d := Vector3(y[2], 0, y[3])
+	var o := Vector3(y[0], 0, y[1])
+	if s._len > 8.0:
+		o -= d * (s._len * 0.5 - 4.0)
+	var top := -100.0
+	for i in range(-7, 8):
+		var p := o + d * i * s._len / 15.0
+		top = maxf(top, G.world.height(p.x, p.z))
+	var k: Build.Piece = s.bilge.keel_piece
+	var low := k.xf.origin.y - Shaped.KEEL.x * 0.5
+	var to := Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), Vector3(o.x, top + 0.42 - low, o.z))
+	s.moored = true
+	jobs.append({"v": v.id, "ship": s, "why": why, "stage": "wait" if why == "fix" else "up", "t": 0.02, "k": 0.0, "last": G.sky.time, "name": name, "home": G.arr(s.global_position), "yaw": s.global_rotation.y, "to": G.xf_arr(to), "props": []})
+	if why == "scrape" and G.folk._live.has(v.id):
+		G.say(Lang.t("%s: днище обросло, судно тянут на стапель") % v.name)
+
+
+## Судно село и дальше не годится: по пояс в воде разбирают на месте, на глубине - тянут на стапель и разбирают там.
+func strand(v: Dictionary, s: Vehicle) -> void:
+	if jobs.any(func(j: Dictionary) -> bool: return is_same(j.ship, s)):
+		return
+	var here := Seaway.depth(s.global_position)
+	var y: Array = G.folk._yard(v) if v.get("shore") != null else []
+	if not s.has_meta("dug"):
+		# Сперва пробуют откопать: вдруг это просто бугор, а кругом глубоко.
+		s.set_meta("dug", true)
+		jobs.append({"v": v.id, "ship": s, "why": "dig", "stage": "dig", "t": 0.09, "last": G.sky.time, "camp": _camp(s)})
+		if G.folk._live.has(v.id) or s.global_position.distance_to(G.player.global_position) < SHOW:
+			G.say(Lang.t("%s: судно на мели, пробуют откопать") % v.name, "bad")
+		return
+	if here < 1.5 or y.is_empty() or s.bilge.keel_piece == null:
+		jobs.append({"v": v.id, "ship": s, "why": "strip", "stage": "strip", "t": 0.02, "last": G.sky.time, "wet": true, "all": s.parts.size(), "got": 0.0, "camp": _camp(s)})
+		if G.folk._live.has(v.id) or s.global_position.distance_to(G.player.global_position) < SHOW:
+			G.say(Lang.t("%s: судно село намертво, разбирают прямо в воде") % v.name, "bad")
+	else:
+		haul(v, s, "strip", "")
+		if G.folk._live.has(v.id):
+			G.say(Lang.t("%s: судно не проходит, вытащат на берег и разберут") % v.name, "bad")
+
+
+## Лагерь на берегу рядом с судном: пока его спасают или разбирают, люди живут здесь.
+func _camp(s: Vehicle) -> String:
+	var p := Exodus.shore_near(s.global_position, 70.0)
+	return G.folk.exodus._pitch(p, 1) if p != Vector3.INF else ""
+
+
+func _strike(id: Variant) -> void:
+	for q: Dictionary in G.folk.exodus.stops:
+		if q.id == str(id):
+			q.live = false
+			q.t = G.sky.time
+
+
+## Есть ли вокруг глубина под это судно: тогда мель - только бугор, и её можно прокопать.
+static func _deep_near(s: Vehicle) -> Vector3:
+	var need := s.draft() + 0.1
+	for r: float in [8.0, 14.0, 20.0]:
+		for i in 12:
+			var p := s.global_position + Vector3(cos(i * TAU / 12.0), 0, sin(i * TAU / 12.0)) * r
+			if Seaway.depth(p) > need:
+				return Vector3(p.x, G.world.water_level(p.x, p.z) + 0.1, p.z)
+	return Vector3.INF
+
+
+## Снять очередные доски. В воде часть уплывает: что-то прибьёт к берегу, что-то подберут, остальное так и останется.
+func _strip(j: Dictionary, v: Dictionary, s: Vehicle) -> bool:
+	var wet: bool = j.get("wet", false)
+	var n := maxi(4, int(j.all) / 14)
+	var seen := s.global_position.distance_to(G.player.global_position) < SHOW
+	for i in n:
+		if s.parts.is_empty():
+			break
+		var p: Build.Piece = s.parts[-1]
+		var at := s.global_transform * p.xf
+		var vol := p.size.x * p.size.y * p.size.z
+		if wet and p.stuff == "wood" and G.rng.randf() < 0.34:
+			if seen and p.item in ["plank", "plank_dark", "log", "beam", "stick", "log_clean"] and G.loose.get_child_count() < 28:
+				var bit := G.loose.drop({"id": "plank" if p.item != "log" else "log", "n": 1}, at.origin + Vector3(0, 0.3, 0), Vector3(G.rng.randf_range(-1.5, 1.5), 1.0, G.rng.randf_range(-1.5, 1.5)))
+				if bit and G.rng.randf() < 0.5:
+					bit.set_meta("mine", true)  # эту доску никто не хватится
+		else:
+			j.got = float(j.got) + clampf(vol * 2.6, 0.02, 1.2) * (0.6 if wet else 0.9)
+		s._free_part(p)  # у обшивки своей формы нет, detach её не находит
+	if seen:
+		G.snd.any("chop", 3, s.global_position, -4.0)
+		Fx.burst(s.global_position + Vector3(0, 0.8, 0), Color("e3b878"), 8, 2.0)
+	if s.parts.size() > 6:
+		return false
+	# Остов унесли целиком: лом ложится в кучу стройки.
+	var got := minf(float(j.got), Crew.ROOM)
+	if is_instance_valid(v.get("crew")):
+		(v.crew as Crew).pile = minf(Crew.ROOM, (v.crew as Crew).pile + got)
+	else:
+		v.pile = minf(Crew.ROOM, float(v.get("pile", 0.0)) + got)
+	if G.folk._live.has(v.id):
+		G.say(Lang.t("%s: судно разобрали, доски и брёвна пойдут в дело") % v.name, "ok")
+	s.lost = true
+	s.queue_free()
+	return true
+
+
+## Пожалели шпангоутов: на воде борт не выдержал. Судно вытащат и соберут как надо.
+func leak(v: Dictionary, s: Vehicle, name: String) -> void:
+	jobs.append({"v": v.id, "ship": s, "why": "leak", "stage": "leak", "t": 0.012, "last": G.sky.time, "name": name})
+
+
+func _work(j: Dictionary, dt: float) -> void:
+	var s: Vehicle = j.ship if is_instance_valid(j.ship) else null
+	var v: Dictionary = G.folk.villages.get(j.v, {})
+	if s == null or s.lost or v.is_empty():
+		jobs.erase(j)
+		return
+	var gone := maxf(0.0, G.sky.time - float(j.last))
+	j.last = G.sky.time
+	j.t = float(j.t) - gone
+	var live: bool = G.folk._live.has(v.id)
+	match j.stage:
+		"leak":
+			if float(j.t) > 0.0 or s.hauling:
+				return
+			jobs.erase(j)
+			if s._afloat:
+				for z: float in [0.12, -0.2]:
+					s.breach(s.global_transform * Vector3(s._wide * 0.42, 0.25, z * s._len), 0.45)
+				if live:
+					G.say(Lang.t("%s: пожалели шпангоутов, и борт проломило. Вытащат и переделают") % v.name, "bad")
+			s.berth = Vector3.INF
+			v.skill = int(v.get("skill", 0)) + 1
+			v.pile = float(v.get("pile", 0.0)) + 3.0  # ломаные доски - на новые дела
+			haul(v, s, "fix", j.name)
+		"doom":
+			if float(j.t) <= 0.0 and not s.hauling:
+				jobs.erase(j)
+				s.berth = Vector3.INF
+				s.moored = true
+				strand(v, s)
+		"dig":
+			_hands(v, s, j)
+			if float(j.t) > 0.0:
+				return
+			jobs.erase(j)
+			_strike(j.camp)
+			var out := _deep_near(s)
+			if out != Vector3.INF:
+				if G.terrain.loaded(s.global_position):
+					for i in 3:
+						G.terrain.dig(s.global_position.lerp(out, i / 2.0) - Vector3(0, s.draft(), 0), 1.6, 0.8)
+				s.moored = false
+				s.berth = out
+				if live or _near(s):
+					G.say(Lang.t("%s: откопали, судно снова на плаву") % v.name, "ok")
+			else:
+				if live or _near(s):
+					G.say(Lang.t("%s: осадка не для этой воды, придётся разбирать") % v.name, "bad")
+				strand(v, s)
+		"strip":
+			if float(j.t) <= 0.0:
+				j.t = 0.006
+				_hands(v, s, j)
+				if _strip(j, v, s):
+					jobs.erase(j)
+					_strike(j.get("camp", ""))
+					G.build.lifting = true
+					for id: int in j.get("props", []):
+						if G.build.parts.has(id):
+							G.build.remove(id)
+					G.build.lifting = false
+		"wait":
+			if float(j.t) <= 0.0:
+				j.stage = "up"
+		"up", "down":
+			# Судно ведём сами, по прямой от причала к полозьям и вверх по ним.
+			if not j.has("a"):
+				j.a = G.xf_arr(Transform3D(Basis(Vector3.UP, float(j.yaw)), s.global_position if j.stage == "up" else G.vec(j.home)))
+				s.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+				s.freeze = true
+				s.set_physics_process(false)
+				s.flood(0.0)
+				s.sunk = false
+			var a := G.arr_xf(j.a)
+			var b := G.arr_xf(j.to)
+			var way := maxf(1.0, G.flat(a.origin).distance_to(G.flat(b.origin)))
+			j.k = clampf(float(j.k) + (1.0 if j.stage == "up" else -1.0) * maxf(dt, gone * Sky3D.DAY) * 1.1 / way, 0.0, 1.0)
+			var k := float(j.k)
+			var o := a.origin.lerp(b.origin, k)
+			o.y = lerpf(a.origin.y, b.origin.y, smoothstep(0.45, 1.0, k))
+			s.global_transform = Transform3D(a.basis.slerp(b.basis, smoothstep(0.0, 0.5, k)), o)
+			if j.stage == "up" and k >= 1.0:
+				j.stage = "work"
+				j.t = 0.10
+				j.props = _props(b, s)
+				if j.why == "fix":
+					_renew(j, s, 3)
+				elif j.why == "strip":
+					j.stage = "strip"
+					j.all = s.parts.size()
+					j.got = 0.0
+			elif j.stage == "down" and k <= 0.0:
+				s.freeze = false
+				s.set_physics_process(true)
+				s.linear_velocity = Vector3.ZERO
+				s.moored = true
+				jobs.erase(j)
+				if live:
+					G.say(Lang.t("%s: судно снова на воде") % v.name, "ok")
+		"work":
+			_hands(v, s, j)
+			if s.bilge.keel_piece and j.why == "scrape":
+				var f: Build.Piece = s.bilge.keel_piece
+				f.data.foul = maxf(0.0, float(f.data.get("foul", 0.0)) - gone * 9.0)
+				s.foul = float(f.data.foul)
+			if float(j.t) > 0.0 and (j.why != "scrape" or s.foul > 0.0):
+				return
+			if j.why == "rig":
+				_renew(j, s, 3)
+				(j.ship as Vehicle).moored = true
+				jobs.erase(j)
+				if live:
+					G.say(Lang.t("%s: на судно поставили мачты, как у тебя") % v.name, "ok")
+				return
+			G.build.lifting = true
+			for id: int in j.props:
+				if G.build.parts.has(id):
+					G.build.remove(id)
+			G.build.lifting = false
+			j.stage = "down"
+
+
+## Подпорки под корпусом на берегу.
+static func _props(at: Transform3D, s: Vehicle) -> Array:
+	var out := []
+	for x: float in [-0.30, 0.30]:
+		for z: float in [-0.28, 0.28]:
+			var p := at * Vector3(x * s._wide, 0, z * s._len)
+			var y := G.world.top(p.x, p.z)
+			var h := maxf(0.5, p.y + s._wide * 0.10 - y)
+			out.append(G.build.add("log", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(p.x, y + h * 0.5, p.z)), Vector3(h, 0.22, 0.22), {"folk": 1, "nail": true, "trek": 1}, true))
+	return out
+
+
+## Собрать судно заново по полному чертежу на том же месте: недостающие шпангоуты, целые борта, мачты.
+func _renew(j: Dictionary, s: Vehicle, stage: int) -> void:
+	var k: Build.Piece = s.bilge.keel_piece
+	if k == null or str(j.name) == "":
+		return
+	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	var at := s.global_transform * k.xf * turn.affine_inverse()
+	var n := Shipwright.spawn(j.name, at, stage)
+	n.folk = s.folk
+	n.moored = true
+	if j.has("to"):
+		n.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		n.freeze = true
+		n.set_physics_process(false)
+	s.lost = true
+	s.queue_free()
+	j.ship = n
+	if j.has("to"):
+		j.to = G.xf_arr(n.global_transform)
+
+
+## Кто свободен, тот скоблит и стучит у борта.
+func _hands(v: Dictionary, s: Vehicle, j: Dictionary) -> void:
+	if not G.folk._live.has(v.id) or j.stage != "strip" and G.rng.randf() > 0.02 or j.why == "rig":
+		return
+	for q in G.folk.people:
+		if is_instance_valid(q) and q.village == v and q.brain == null and not q.kid and q._steps.is_empty() and q.state in ["idle", "work", "walk"]:
+			var side := s.global_basis.x * (1.0 if G.rng.randf() < 0.5 else -1.0) * (s._wide * 0.5 + 0.7)
+			var p := s.global_position + side - s.global_basis.z * G.rng.randf_range(-0.3, 0.3) * s._len
+			q._steps = [{"go": p, "r": 1.3, "do": "cut" if j.why == "scrape" else "build", "t": 9.0, "face": s.global_position, "carry": "", "fn": Callable()}]
+			q._on = false
+			q._left = 0.0
+			return
+
+
+# --- запись
+
+
+func save() -> Dictionary:
+	# Судно узнаём после загрузки по месту. Кого застали на стапеле, тот снова стоит у причала.
+	var a := trips.filter(func(t: Dictionary) -> bool: return is_instance_valid(t.ship) and str(t.get("plan", "")) == "").map(func(t: Dictionary) -> Dictionary:
+		var q := t.duplicate(true)
+		q.erase("ship")
+		q.at = G.arr((t.ship as Vehicle).global_position)
+		return q)
+	return {"hulls": hulls, "trips": a}
+
+
+func restore(d: Dictionary) -> void:
+	hulls = d.get("hulls", [])
+	_lost = d.get("trips", [])
+
+
+var _lost: Array = []
+
+
+## Суда загружены: рейсы находят свои.
+func reunite() -> void:
+	for t: Dictionary in _lost:
+		for n: Node in G.game.vehicles.get_children():
+			if n is Vehicle and (n as Vehicle).folk == str(t.from) and (n as Vehicle).global_position.distance_to(G.vec(t.at)) < 6.0:
+				t.ship = n
+				trips.append(t)
+				break
+	_lost = []
+	G.folk.dockside.reunite()
+
+
+## Совсем пропащая слава: такого не подберут даже из воды.
+const DREGS := -60
+
+
+## Игрок в море вплавь, на плоту или в лодке.
+func _adrift() -> bool:
+	var p := G.player
+	if p.dead or p.mount:
+		return false
+	var on := p.vehicle if p.vehicle else p.deck
+	if on != null and is_instance_valid(on):
+		return on.folk == "" and on._len < 7.0 and Seaway.depth(on.global_position) > 0.8
+	return p.in_water
+
+
+## Заметили человека в море: подходят, ложатся в дрейф и ждут ответа. true - рейс пока стоит.
+func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
+	if t.get("foe", false) or t.get("hired", false) or t.get("lift", false) or float(t.stuck) > 0.0:
+		t.hail = 0.0
+		return false
+	var p := G.player.global_position
+	var d := G.flat(s.global_position).distance_to(G.flat(p))
+	var wait := float(t.get("hail", 0.0))
+	if wait <= 0.0:
+		t.look = float(t.get("look", 0.0)) - dt
+		if float(t.look) > 0.0:
+			return false
+		t.look = 2.0
+		if d > 70.0 or not _adrift() or Exodus.shore_near(p, 40.0) != Vector3.INF:
+			return false
+		if int(v.rep) < DREGS:
+			t.look = 400.0
+			G.say(Lang.t("С судна тебя узнали и прошли мимо: слава о тебе хуже некуда"), "bad")
+			return false
+		t.hail = 90.0
+		t.told = false
+		G.say(Lang.t("Судно из деревни %s заметило тебя и подходит") % v.name, "ok")
+		return true
+	t.hail = wait - dt
+	if t.told and G.player.deck == s:
+		# Влез сам по трапу: ждут, что скажет, а промолчит - везут попутчиком.
+		t.board = float(t.get("board", 0.0)) + dt
+		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
+		if float(t.board) > 12.0 or float(t.hail) <= 0.0:
+			_aboard(t, false)
+		return true
+	# Волна или бортик плота на миг прячут воду: уходят, только если человек и правда выбрался.
+	t.dry = 0.0 if _adrift() else float(t.get("dry", 0.0)) + dt
+	if float(t.hail) <= 0.0 or d > 110.0 or float(t.dry) > 4.0:
+		t.hail = 0.0
+		t.look = 400.0
+		return false
+	var to := (p - s.global_position) * Vector3(1, 0, 1)
+	var gap := s._len * 0.5 + 4.0
+	# Мешает мель или соседнее судно - окликнут и с того места, куда дошли.
+	if d > gap and not t.told and (float(t.hail) > 60.0 or d > 32.0) and Seaway.depth(s.global_position + to.normalized() * (s._len * 0.5 + 2.0)) > float(t.need) * 0.8:
+		var way: Array = t.way
+		t.way = [G.arr(p)]
+		_go(t, s, dt)
+		t.way = way
+	else:
+		s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)
+		if not t.told:
+			t.told = true
+			t.hail = maxf(float(t.hail), 60.0)  # до трапа ещё надо доплыть
+			G.say(Lang.t("Эй, на воде! Поднимайся, подбросим. А хочешь - оставайся в команде"))
+	return true
+
+
+## Кнопки, пока судно ждёт ответа.
+func hail(a: Acts) -> void:
+	G.folk.dockside.hail(a)
+	for t: Dictionary in trips:
+		if not t.get("told", false) or float(t.get("hail", 0.0)) <= 0.0 or not is_instance_valid(t.ship):
+			continue
+		a.list.append(Acts.act(Lang.t("На борт, до ближайшей деревни"), "@talk", "", 0.0, func() -> void: _aboard(t, false)))
+		a.list.append(Acts.act(Lang.t("Наняться в команду"), "@talk", "", 0.0, func() -> void: _aboard(t, true)))
+		a.list.append(Acts.act(Lang.t("Не надо, плывите"), "@down", "", 0.0, func() -> void:
+			t.hail = 0.0
+			t.told = false
+			t.look = 400.0))
+		return
+
+
+func _aboard(t: Dictionary, work: bool) -> void:
+	var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
+	if s == null or s.lost:
+		return
+	var p := G.player
+	var v: Dictionary = G.folk.villages[t.from]
+	t.hail = 0.0
+	t.board = 0.0
+	t.told = false
+	t.look = 400.0
+	t["hired" if work else "lift"] = true
+	if p.deck != s or p.climbing:
+		if p.vehicle:
+			p.leave_vehicle()
+		p.velocity = Vector3.ZERO
+		p.deck = null
+		p.global_position = s.global_transform * Mate.on_deck(s, Vector3(0, 0, 0.5)) + Vector3(0, 0.25, 0)
+		p.reset_physics_interpolation()
+	# Кормят всех, но того, о ком говорят дурное, - по остаточному.
+	var n := (3 if work else 2) if int(v.rep) >= -5 else 1
+	p.bag.gain({"id": "bread", "n": n})
+	var to: Dictionary = G.folk.villages.get(t.to if t.leg != "home" else t.from, {})
+	if int(v.rep) < -5:
+		G.say(Lang.t("Про тебя нехорошее говорят, но в море не бросим. Идём в деревню %s") % to.get("name", ""))
+	else:
+		G.say(Lang.t("Держи хлеб и грейся. Идём в деревню %s, сойти можешь когда угодно") % to.get("name", ""), "ok")
+
+
+## Везём попутчика: проходя мимо чужой деревни, скажут, что здесь можно сойти.
+func _pass_by(t: Dictionary, s: Vehicle) -> void:
+	if not t.get("lift", false) or G.sky.time < float(t.get("call", 0.0)):
+		return
+	t.call = G.sky.time + 0.008
+	for q in G.folk.around(s.global_position, 1):
+		if q.id != t.get("called", t.from) and G.flat(q.p).distance_to(G.flat(s.global_position)) < 130.0:
+			t.called = q.id
+			G.say(Lang.t("Проходим деревню %s: если тебе сюда, сходи здесь") % q.name)
+			return
+
+
+## Игрок нанялся: доплыл со всеми до места - получил плату.
+func _wage(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
+	if t.get("lift", false):
+		t.lift = false
+		if G.player.global_position.distance_to(s.global_position) < s._len * 0.5 + 9.0:
+			G.say(Lang.t("Пришли. Дальше сам, удачи"), "ok")
+	if not t.get("hired", false):
+		return
+	var pay := 14 if int(v.rep) >= -5 else 6
+	if G.player.global_position.distance_to(s.global_position) < s._len * 0.5 + 9.0:
+		pay += int(t.get("share", 0))
+		G.player.bag.gain({"id": "coin", "n": pay})
+		G.folk.thanks(v, 4.0)
+		G.say(Lang.t("Дошли! Капитан платит тебе: %d монет") % pay, "ok")
+	else:
+		G.say(Lang.t("Судно пришло без тебя, платы не будет"), "bad")
+	t.hired = false
+
+
+const TRUST := 2.0  # столько раз надо поделиться едой, прежде чем звать к себе
+
+
+## Чем угостить команду: простая еда из рюкзака, по куску на человека.
+static func treat(men: int) -> Array:
+	for id in Squad.EAT:
+		if G.player.bag.count(id) >= maxi(1, men):
+			return [id, maxi(1, men)]
+	return []
+
+
+## Позвал людей, которые тебе ещё не доверяют: сдали капитану.
+func rat(t: Dictionary, s: Vehicle, q: Person) -> void:
+	var v: Dictionary = G.folk.villages[t.from]
+	v.rep = int(v.rep) - 4
+	if G.player.deck != s:
+		t.hail = 0.0
+		t.look = 400.0
+		G.say(Lang.t("%s: капитан, он людей сманивает! С тобой больше не говорят") % q.pname, "bad")
+		return
+	t.hired = false
+	t.lift = false
+	G.say(Lang.t("%s: капитан, он людей сманивает!") % q.pname, "bad")
+	# Чем больше судно, тем строже: на малом высадят, на большом запрут.
+	if G.rng.randf() < clampf(1.15 - s._len * 0.06, 0.1, 0.8) and _adrift_off(s, v):
+		return
+	_hold(t, s)
+
+
+## Высадить в шлюпку посреди воды.
+func _adrift_off(s: Vehicle, v: Dictionary) -> bool:
+	for k: float in [1.0, -1.0]:
+		var p := s.global_position + s.global_basis.x * k * (s._wide * 0.5 + 3.4)
+		if Seaway.depth(p) < 0.8:
+			continue
+		p.y = G.world.water_level(p.x, p.z) + 0.15
+		var b := Shipwright.spawn("dinghy", Transform3D(Basis(Vector3.UP, s.global_rotation.y), p), 3)
+		G.player.velocity = Vector3.ZERO
+		G.player.deck = null
+		G.player.global_position = p + Vector3(0, 0.8, 0)
+		G.player.reset_physics_interpolation()
+		if G.player.bag.count("paddle") == 0:
+			G.player.bag.gain({"id": "paddle", "n": 1})
+		G.player.bag.gain({"id": "bread", "n": 1})
+		b.moored = false
+		var men := Jail.near_mates()
+		if not men.is_empty():
+			var o := Exodus.shore_near(p, 900.0)
+			Jail.grudge(men, v, o if o != Vector3.INF else p)
+		G.say(Lang.t("Капитан высадил тебя в шлюпку: весло, хлеб и плыви куда хочешь"), "bad")
+		return true
+	return false
+
+
+## Запереть в трюме до порта. Там либо выгонят, либо посадят.
+func _hold(t: Dictionary, s: Vehicle) -> void:
+	var v: Dictionary = G.folk.villages.get(t.to if t.leg != "home" else t.from, {})
+	G.hud.fade(Lang.t("Заперт в трюме"), func() -> void:
+		var p := G.player
+		p.deck = null  # иначе прыжок судна в порт унёс бы игрока ещё раз
+		var far := G.flat(s.global_position).distance_to(G.flat(v.p))
+		var hours := clampf(far / 2.2 / Sky3D.DAY * 24.0, 1.0, 30.0)
+		G.sky.skip(hours)
+		p.bag.age(hours / 24.0 * Sky3D.DAY, p.global_position)
+		p.food = maxf(p.food - hours, 35.0)
+		p.thirst = maxf(p.thirst - hours, 35.0)
+		if not (t.way as Array).is_empty():
+			var to := G.vec(t.way[-1])
+			s.global_position = Vector3(to.x, G.world.water_level(to.x, to.z) + 0.1, to.z)
+			s.reset_physics_interpolation()
+			t.way = []
+		t.last = G.sky.time
+		if G.rng.randf() < 0.5 and G.folk.jail.lock(v):
+			return
+		var o: Vector3 = v.p.lerp(Vector3(v.shore[0], v.p.y, v.shore[1]), 0.6) if v.get("shore") != null else v.p
+		o.y = G.world.top(o.x, o.z) + 0.4
+		Jail.grudge(Jail.near_mates(), v, o)
+		p.velocity = Vector3.ZERO
+		p.global_position = o
+		p.reset_physics_interpolation()
+		G.say(Lang.t("Всю дорогу тебя держали в трюме и кормили раз в день. В деревне %s вытолкали на берег") % v.name, "bad"), 1.6)
+
+
+## Напали на команду. Живых не осталось и берег далеко - никто ничего не узнает, судно и груз достаются игроку.
+func slain(t: Dictionary, s: Vehicle) -> void:
+	t.blood = int(t.get("blood", 0)) + 1
+	var left := (_men.get(t.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead)
+	if not left.is_empty():
+		return
+	var v: Dictionary = G.folk.villages[t.from]
+	v.pop = maxi(1, int(v.pop) - int(t.blood))
+	t.prize = true
+	s.folk = ""
+	s.moored = false
+	var c := s.get_node_or_null("cargo")
+	if c:
+		c.queue_free()
+	var items := []
+	for id: String in t.load:
+		var n := Hold.put(s, id, int(t.load[id]))
+		if n > 0:
+			items.append({"id": id, "n": n})
+	if not items.is_empty():
+		G.game.drop_sack(s.global_transform * Mate.on_deck(s, Vector3(0, 0, 1.0)) + Vector3(0, 0.3, 0), items)
+	G.say(Lang.t("Судно и груз теперь твои"), "ok")
+	if Exodus.shore_near(s.global_position, 150.0) != Vector3.INF or Gossip.seen_by(v, s.global_position):
+		G.folk.gossip.bad(v, "kill", 40)
+		G.say(Lang.t("С берега всё видели"), "bad")
+	elif G.folk.gossip._mates(v, "kill"):
+		G.folk.gossip._note(v, "kill", 40, false)
+		G.folk.gossip._send(v, G.folk.gossip.acts[-1])
+	else:
+		G.say(Lang.t("Берега не видно, свидетелей нет"))
+
+
+## Кто-то уцелел: дойдут и расскажут.
+func _tell(t: Dictionary) -> void:
+	if int(t.get("blood", 0)) > 0 or t.get("foe", false):
+		var v: Dictionary = G.folk.villages[t.from]
+		v.pop = maxi(1, int(v.pop) - int(t.get("blood", 0)))
+		G.folk.gossip.bad(v, "kill" if int(t.get("blood", 0)) > 0 else "hit", 40 if int(t.get("blood", 0)) > 0 else 15)
+		t.foe = false
+		t.blood = 0
+
+
+## Моряк на деревенском судне: кто у руля, кто сидит на вёслах или стоит на палубе. На стоянке сходит к костру.
+class Hand extends Brain:
+	var ship: Vehicle
+	var at := Vector3.ZERO
+	var helm := false
+	var trip: Dictionary
+	var _beat := 0.0
+
+	func label(q: Person) -> String:
+		var v: Dictionary = G.folk.villages.get(trip.to if trip.leg != "home" else trip.from, {})
+		return "%s, %s" % [q.pname, Lang.t("защищается") if trip.get("foe", false) else Lang.t("сидит на мели, ждёт воды") if float(trip.stuck) > 0.0 else Lang.t("торгует") if trip.leg == "stay" else Lang.t("на стоянке") if trip.leg == "ashore" else Lang.t("везёт товар в деревню %s") % v.get("name", "")]
+
+	func options(a: Acts, q: Person) -> bool:
+		if trip.get("foe", false):
+			return true
+		if not trip.get("hired", false):
+			a.list.append(Acts.act(Lang.t("Наняться в команду"), "@talk", "", 0.0, func() -> void:
+				if int(q.village.rep) < Harbor.DREGS:
+					G.say(Lang.t("%s: про тебя нехорошее говорят, не возьмём") % q.pname, "bad")
+					return
+				trip.hired = true
+				G.say((Lang.t("%s: по рукам. Иди с нами до места, там заплатим") if int(q.village.rep) >= -5 else Lang.t("%s: слышали мы про тебя. Ладно, иди с нами, но заплатим меньше")) % q.pname, "ok")))
+		var meal := Harbor.treat(int((G.folk.harbor._men.get(trip.id, []) as Array).size()))
+		if not meal.is_empty():
+			a.list.append(Acts.act(Lang.t("Угостить команду: %s %d") % [Lang.low(Items.title(meal[0])), meal[1]], meal[0], "put", 0.6, func() -> void:
+				if G.sky.time < float(trip.get("sated", 0.0)):
+					G.say(Lang.t("%s: спасибо, мы пока сыты") % q.pname)
+				elif G.player.bag.take(meal[0], meal[1]):
+					trip.sated = G.sky.time + 0.06
+					q.village.bond = minf(4.0, float(q.village.get("bond", 0.0)) + 1.0)
+					G.snd.any("eat", 1, q.global_position)
+					G.say(Lang.t("%s: вот это по-нашему! Команда доверяет тебе больше") % q.pname if float(q.village.bond) < Harbor.TRUST else Lang.t("%s: ты нам как свой") % q.pname, "ok")))
+		a.list.append(Acts.act(Lang.t("Позвать в отряд"), "coin", "", 0.0, func() -> void:
+			var no := G.folk.squad.can_hire(q)
+			if G.folk.squad.mates.size() >= Squad.MOST:
+				G.say(no, "bad")
+			elif float(q.village.get("bond", 0.0)) < Harbor.TRUST or not Squad.willing(q) and G.rng.randf() < 0.5:
+				if float(q.village.get("bond", 0.0)) >= Harbor.TRUST:
+					G.say(Lang.t("%s: нет, у меня рейс и семья на берегу") % q.pname, "bad")
+				else:
+					G.folk.harbor.rat(trip, ship, q)
+			elif not G.player.bag.take("coin", Squad.FEE):
+				G.say(Lang.t("Не хватает монет: нужно %d") % Squad.FEE, "bad")
+			else:
+				q.collision_layer = G.LAYER_BODY
+				q.brain = null
+				G.folk.squad.hire(q)))
+		return true
+
+	func hurt(q: Person, who: Node3D) -> void:
+		if who != G.player:
+			return
+		trip.foe = true
+		if q.hp <= 0.0:
+			q.dead = true
+			G.folk.harbor.slain.call_deferred(trip, ship)
+
+	func drive(q: Person, dt: float) -> Array:
+		if not is_instance_valid(ship) or ship.lost:
+			done = true
+			return [Vector3.ZERO, 0.0]
+		var me := G.player
+		if trip.leg == "ashore" and trip.has("camp") and not trip.get("foe", false):
+			for s: Dictionary in G.folk.exodus.stops:
+				if s.id == trip.camp:
+					q.collision_layer = G.LAYER_BODY
+					var a := at.z * 2.0 + at.x * 3.0
+					var seat := G.vec(s.at) + Vector3(cos(a), 0, sin(a)) * 1.8
+					if q.global_position.distance_to(seat) > 12.0:
+						q.global_position = seat + Vector3(0, 0.4, 0)
+					if Brain.to(q, seat).length() > 0.7:
+						q.state = "walk"
+						return [Brain.to(q, seat).normalized(), 1.4]
+					if q.state != "sit":
+						q.dine(20.0)
+					q.state = "sit"
+					var c := Brain.to(q, G.vec(s.at))
+					q._yaw = atan2(-c.x, -c.z)
+					return [Vector3.ZERO, 0.0]
+		var close := q.global_position.distance_to(me.global_position) < 14.0
+		q.collision_layer = G.LAYER_BODY if close else 0
+		if trip.get("foe", false) and close:
+			# Отбиваются: подходят по палубе и бьют.
+			var to := ship.global_transform.affine_inverse() * me.global_position
+			to.y = at.y
+			if at.distance_to(to) > 1.3:
+				at = at.move_toward(to, dt * 1.7)
+				at.x = clampf(at.x, -ship._wide * 0.42, ship._wide * 0.42)
+				at.z = clampf(at.z, -ship._len * 0.44, ship._len * 0.44)
+			_beat -= dt
+			if _beat <= 0.0 and q.global_position.distance_to(me.global_position) < 2.2:
+				_beat = 1.3
+				me.hurt(7.0, Lang.t("Команда отбилась"))
+				G.snd.any("thud", 1, q.global_position)
+			tool = "knife_" + str(Items.METALS.keys()[clampi(Folk.tier(q.village), 0, 4)])
+			task = "stab"
+			q.state = "work"
+		q.global_position = ship.global_transform * at
+		q.velocity = Vector3.ZERO
+		if trip.get("foe", false) and close:
+			var d := Brain.to(q, me.global_position)
+			q._yaw = atan2(-d.x, -d.z)
+			return [Vector3.ZERO, 0.0]
+		tool = ""
+		q._yaw = ship.global_rotation.y
+		var small := ship._len < 6.5
+		q.state = "sit" if small else "work" if helm else "idle"
+		task = "row" if small and trip.leg in ["out", "home"] and ship.rig.spars.is_empty() else "helm" if helm and not small else ""
+		return [Vector3.ZERO, 0.0]

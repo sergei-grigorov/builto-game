@@ -84,7 +84,7 @@ static func setup() -> void:
 	_r("bandage", 1, {"fiber": 4, "herb": 1}, "", 2.0)
 	_r("ice_block", 2, {"snow": 4}, "", 2.0)
 	_r("arrow", 5, {"stick": 1, "flint": 1, "feather": 1}, "", 3.0)
-	_r("hook", 2, {"bone": 1}, "", 2.0, {"tool": "knife"})
+	_r("fishhook", 2, {"bone": 1}, "", 2.0, {"tool": "knife"})
 	# Верстак: дерево.
 	_r("log_clean", 1, {"log": 1}, "workbench", 3.0, {"tool": "axe"})
 	_r("beam", 2, {"log": 1, "wedge": 2}, "workbench", 4.0, {"tool": "axe"})
@@ -94,6 +94,8 @@ static func setup() -> void:
 	_r("plank_dark", 4, {"plank": 4, "resin": 1}, "workbench", 3.0)
 	_r("shingle", 2, {"plank": 3}, "workbench", 3.0, {"tool": "knife"})
 	_r("tiles", 1, {"tile": 4}, "workbench", 2.0)
+	_r("ashlar", 1, {"block": 4}, "workbench", 4.0, {"tool": "hammer"})
+	_r("plaster", 1, {"brick": 6, "lime": 1}, "workbench", 4.0)
 	_r("block", 1, {"stone": 2}, "workbench", 3.0, {"tool": "pick"})
 	_r("chest", 1, {"plank": 6, "rope": 1}, "workbench", 5.0)
 	_r("barrel", 1, {"plank": 6, "resin": 1}, "workbench", 5.0)
@@ -116,7 +118,7 @@ static func setup() -> void:
 	_r("beehive", 1, {"thatch": 2, "rope": 1}, "workbench", 4.0)
 	_r("scarecrow", 1, {"stick": 3, "thatch": 1, "cloth": 1}, "workbench", 3.0)
 	_r("bow", 1, {"stick": 2, "rope": 1, "thread": 2}, "workbench", 4.0, {"tool": "knife"})
-	_r("rod", 1, {"stick": 2, "thread": 2, "hook": 1}, "workbench", 3.0)
+	_r("rod", 1, {"stick": 2, "thread": 2, "fishhook": 1}, "workbench", 3.0)
 	_r("paddle", 1, {"plank": 1, "stick": 1}, "workbench", 3.0)
 	_r("bucket", 1, {"plank": 3, "rope": 1}, "workbench", 3.0)
 	_r("bellows", 1, {"plank": 2, "leather": 1, "nails": 4}, "workbench", 4.0)
@@ -188,7 +190,7 @@ static func setup() -> void:
 	_r("nails", 12, {"ingot_copper": 1}, "anvil", 3.0, {"tool": "hammer"})
 	_r("sheet", 2, {"ingot_iron": 2}, "anvil", 5.0, {"tool": "hammer"})
 	_r("wire", 3, {"ingot_copper": 1}, "anvil", 3.0, {"tool": "hammer"})
-	_r("hook", 6, {"ingot_iron": 1}, "anvil", 3.0, {"tool": "hammer"})
+	_r("fishhook", 6, {"ingot_iron": 1}, "anvil", 3.0, {"tool": "hammer"})
 	for r in list:
 		if r.at == "workbench" and r.out in SIMPLE:
 			r.at = ""
@@ -196,6 +198,7 @@ static func setup() -> void:
 	_r("lantern", 1, {"ingot_iron": 1, "glass": 1, "fat": 1}, "anvil", 5.0, {"tool": "hammer"})
 	_r("lantern_post", 1, {"lantern": 1, "stick": 3}, "workbench", 3.0)
 	_r("lantern_wall", 1, {"lantern": 1, "plank": 1}, "workbench", 2.0)
+	Lamps.recipes()
 	_r("cauldron", 1, {"ingot_iron": 2}, "anvil", 5.0, {"tool": "hammer"})
 	_r("pan", 1, {"ingot_iron": 1}, "anvil", 4.0, {"tool": "hammer"})
 	_r("tripod", 1, {"cauldron": 1, "stick": 4}, "workbench", 3.0)

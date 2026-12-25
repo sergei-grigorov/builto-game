@@ -15,6 +15,9 @@ var _far: Dictionary = {}  # Vector2i -> узел
 var _far_wait: Dictionary = {}
 var _grass: Dictionary = {}
 var _grass_wait: Dictionary = {}
+var _lawn: Lawn = null
+var _rims: Dictionary = {}  # валики дёрна над ямами: плитка -> узел или null
+var _stones: Dictionary = {}  # камни на дорогах: плитка -> узел (null - дорог тут нет)
 var _center := Vector2i(99999, 0)
 var _falling: Array[Dictionary] = []
 var _crop_nodes: Dictionary = {}
@@ -49,18 +52,52 @@ func update_around(p: Vector3) -> void:
 				if not _queue.has(k):
 					_queue.append(k)
 	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - c).length_squared() < (b - c).length_squared())
-	_grass_around(c)
-	_far_around(p)
+	if _lawn == null:
+		_lawn = Lawn.new()
+	# В игре - по шагу за кадр: всё сразу было бы рывком на каждой новой клетке.
+	_steps = [_far_around.bind(p), _stones_around.bind(c), _grass_around.bind(c), _lawn.around.bind(c)]
+	if G.player == null or not G.player.active:
+		while not _steps.is_empty():
+			(_steps.pop_back() as Callable).call()
+
+
+var _steps: Array[Callable] = []
 
 
 func _process(dt: float) -> void:
+	var began := Time.get_ticks_usec()
+	if _lawn != null:
+		_lawn.flush()
+	var held := _held
+	_held = []
+	for f: Callable in held:
+		f.call()
 	var quota := 1 if G.player and G.player.active else 6
+	if not _half.is_empty():
+		var q := _half
+		_half = {}
+		if maxi(absi(q.k.x - _center.x), absi(q.k.y - _center.y)) <= G.terrain.radius:
+			_plant_cell(q)
+		else:
+			_half = q
+			_drop_half()
+		quota = 0
+	elif not _steps.is_empty():
+		(_steps.pop_back() as Callable).call()
+		quota = 0
 	while quota > 0 and not _queue.is_empty():
 		var k: Vector2i = _queue.pop_front()
 		if maxi(absi(k.x - _center.x), absi(k.y - _center.y)) <= G.terrain.radius:
-			_build_cell(k)
+			if G.player and G.player.active:
+				_half = _plan_cell(k)
+			else:
+				_build_cell(k)
 			quota -= 1
 	_fall(dt)
+	_veil_t -= dt
+	if _veil_t < 0.0 and G.player != null:
+		_veil_t = 0.12
+		_veil(G.player.eye())
 	if not _fresh.is_empty():
 		_fresh_t -= dt
 		if _fresh_t < 0.0:
@@ -81,6 +118,7 @@ func _process(dt: float) -> void:
 	if _crop_dirty:
 		_crop_dirty = false
 		_draw_crops()
+	G.spent(began)
 
 
 func _season_ok(d: Dictionary) -> bool:
@@ -139,9 +177,59 @@ func _lod_of(ring: int) -> int:
 	return ring if ring < 2 else 2
 
 
+var _veiled: Array[MeshInstance3D] = []  # деревья рядом с игроком: стоят отдельно от своей клетки
+var _veil_t := 0.0
+
+
+## Деревья, до кроны которых рукой подать, рисует свой материал: у него листва вплотную к глазам тает, и в ель можно зайти.
+## Из общего множества такое дерево на это время пропадает - по месту, см. near_a в leaf.gdshaderinc.
+func _veil(eye: Vector3) -> void:
+	var near := []
+	var c := cell(eye)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var k := c + Vector2i(dx, dz)
+			for it: Dictionary in _near.get(k, {}).get("items", []):
+				var d: Dictionary = FloraDefs.LIST[it.k]
+				if d.t != "tree" or chops.has(it.id):
+					continue
+				var far := G.flat(it.p - eye).length() - float(CROWN.get(d.m, 1.5)) * float(it.s)
+				if far < 1.6 and absf(it.p.y - eye.y) < 12.0:
+					near.append([far, _mesh_name(d, it, _near[k].lod), item_xf(it)])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var at := PackedVector2Array()
+	for i in 4:
+		if i >= near.size() or not G.live_mat(near[i][1], true) == G.mat("leaf"):
+			at.append(Vector2(1e9, 1e9))
+			if i < _veiled.size():
+				_veiled[i].visible = false
+			continue
+		if i >= _veiled.size():
+			var n := MeshInstance3D.new()
+			n.material_override = G.mat("leaf_near")
+			Shade.cast(n, false)
+			add_child(n)
+			_veiled.append(n)
+		_veiled[i].mesh = G.mesh(near[i][1])
+		_veiled[i].transform = near[i][2]
+		_veiled[i].visible = true
+		at.append(G.flat((near[i][2] as Transform3D).origin))
+	var m := G.mat("leaf")
+	m.set_shader_parameter("near_a", Vector4(at[0].x, at[0].y, at[1].x, at[1].y))
+	m.set_shader_parameter("near_b", Vector4(at[2].x, at[2].y, at[3].x, at[3].y))
+
+
+var _half: Dictionary = {}  # клетка, в которой растения уже посчитаны, но ещё не расставлены: {k, ...}
+
+
 func _build_cell(k: Vector2i) -> void:
-	if _near.has(k):
-		_free_cell(k)
+	_plant_cell(_plan_cell(k))
+
+
+## Что и где растёт в клетке. Половина работы: вторая, _plant_cell, в игре идёт следующим кадром.
+func _plan_cell(k: Vector2i) -> Dictionary:
+	if _half.get("k") == k:
+		_drop_half()
 	var ring := maxi(absi(k.x - _center.x), absi(k.y - _center.y))
 	var lod := _lod_of(ring)
 	var items := items_of(k)
@@ -162,7 +250,7 @@ func _build_cell(k: Vector2i) -> void:
 			it.p.y = _ground(it.p)
 			if it.p.y < -900:
 				continue
-		if _covered(Vector2(it.p.x, it.p.z), floors, float(WIDE.get(d.t, 0.0)) * float(it.s)):
+		if _covered(Vector2(it.p.x, it.p.z), floors, float(WIDE.get(d.t, 0.0)) * float(it.s), float(CROWN.get(d.m, 1.5)) * float(it.s) if d.t == "tree" else 0.0):
 			continue  # на полу дома, на фундаменте и вплотную к стене ничего не растёт
 		keep.append(it)
 		if not chops.has(it.id):
@@ -180,24 +268,40 @@ func _build_cell(k: Vector2i) -> void:
 				body.collision_layer = G.LAYER_TREE
 				body.collision_mask = 0
 				body.set_meta("ids", [])
-				add_child(body)
-			var cs := CollisionShape3D.new()
 			if d.t == "rock" and not d.has("h"):
 				var sp := SphereShape3D.new()
 				sp.radius = d.r * it.s * (0.9 if d.r < 1.0 else 0.85)
-				cs.shape = sp
-				cs.position = it.p + Vector3(0, sp.radius * 0.35, 0)
+				_solid(body, sp, it.p + Vector3(0, sp.radius * 0.35, 0))
 			else:
 				var cy := CylinderShape3D.new()
 				cy.radius = d.r * it.s * 1.1
 				cy.height = float(d.h) * it.s + 0.6
-				cs.shape = cy
-				cs.position = it.p + Vector3(0, cy.height * 0.5 - 0.3, 0)
-			body.add_child(cs)
+				_solid(body, cy, it.p + Vector3(0, cy.height * 0.5 - 0.3, 0))
 			(body.get_meta("ids") as Array).append(it.id)
+	return {"k": k, "ring": ring, "lod": lod, "groups": groups, "body": body, "keep": keep}
+
+
+func _drop_half() -> void:
+	if _half.get("body") != null:
+		(_half.body as Node).free()
+	_half = {}
+
+
+func _exit_tree() -> void:
+	_drop_half()
+
+
+func _plant_cell(q: Dictionary) -> void:
+	var k: Vector2i = q.k
+	var ring: int = q.ring
+	var lod: int = q.lod
+	var groups: Dictionary = q.groups
+	var body: StaticBody3D = q.body
+	if _near.has(k):
+		_free_cell(k)
 	var nodes := []
 	for mn: String in groups:
-		nodes.append(_multi(mn, groups[mn], G.mat("multi" if lod < 2 and not mn.begins_with("flower") else "multi:plain"), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1", "pondweed", "lily0", "lily1"])))
+		nodes.append(_multi(mn, groups[mn], G.live_mat(mn, lod < 2 and not mn.begins_with("flower")), lod < 2 and not (mn.begins_with("flower") or mn in ["pebble", "stick", "fern", "flint", "agave", "seagrass0", "seagrass1", "starfish0", "starfish1", "pondweed", "lily0", "lily1"])))
 	for id: String in _stump_cells.get(k, []):
 		var s: Dictionary = stumps[id]
 		if ring > 2:
@@ -214,16 +318,26 @@ func _build_cell(k: Vector2i) -> void:
 			body.collision_layer = G.LAYER_TREE
 			body.collision_mask = 0
 			body.set_meta("ids", [])
-			add_child(body)
-		var cs := CollisionShape3D.new()
 		var cy := CylinderShape3D.new()
 		cy.radius = float(FloraDefs.LIST[s.it.k].r) * float(s.it.s) * 1.05
 		cy.height = float(s.y) * float(s.it.s) * 0.94 + 0.3
-		cs.shape = cy
-		cs.position = (s.it.p as Vector3) + Vector3(0, cy.height * 0.5 - 0.3, 0)
-		body.add_child(cs)
+		_solid(body, cy, (s.it.p as Vector3) + Vector3(0, cy.height * 0.5 - 0.3, 0))
 		(body.get_meta("ids") as Array).append("stump:" + id)
-	_near[k] = {"items": keep, "nodes": nodes, "body": body, "lod": lod}
+	if body:
+		add_child(body)  # только когда собраны все формы: иначе тело пересчитывается на каждой
+	_near[k] = {"items": q.keep, "nodes": nodes, "body": body, "lod": lod}
+
+
+## Форма прямо в теле: узел на каждое дерево вышел бы в несколько раз дороже.
+static func _solid(body: StaticBody3D, s: Shape3D, at: Vector3) -> void:
+	var o := body.create_shape_owner(body)
+	body.shape_owner_set_transform(o, Transform3D(Basis.IDENTITY, at))
+	body.shape_owner_add_shape(o, s)
+
+
+static func _solid_at(body: Node, shape: int) -> Vector3:
+	var b := body as CollisionObject3D
+	return b.shape_owner_get_transform(b.shape_find_owner(shape)).origin
 
 
 func _ground(p: Vector3) -> float:
@@ -249,8 +363,13 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 		var s := MultiMeshInstance3D.new()
 		s.multimesh = mm
 		if low != mesh_name and G.has_mesh(low):
-			s.multimesh = mm.duplicate()
-			s.multimesh.mesh = G.mesh(low)
+			var sm := MultiMesh.new()
+			sm.transform_format = MultiMesh.TRANSFORM_3D
+			sm.mesh = G.mesh(low)
+			sm.instance_count = list.size()
+			for i in list.size():
+				sm.set_instance_transform(i, list[i])
+			s.multimesh = sm
 		s.material_override = G.mat("multi:plain")
 		Shade.cast(s, true, true)
 		n.add_child(s)
@@ -286,6 +405,164 @@ func _grass_around(c: Vector2i) -> void:
 			var k := Vector2i(c.x + dx, c.y + dz)
 			if not _grass.has(k):
 				_ask_grass(k)
+
+
+## Камни на разбитых дорогах: настоящие, вдавленные в землю.
+func _stones_around(c: Vector2i) -> void:
+	for k: Vector2i in _stones.keys():
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > 3:
+			if _stones[k] != null:
+				_stones[k].queue_free()
+			if _rims.get(k) != null:
+				_rims[k].queue_free()
+			_stones.erase(k)
+			_rims.erase(k)
+			_rims_ver.erase(k)
+	for dx in range(-2, 3):
+		for dz in range(-2, 3):
+			var k := Vector2i(c.x + dx, c.y + dz)
+			if not _stones.has(k):
+				_stones[k] = null
+				_rims[k] = null
+				_ask_stones(k)
+				_ask_rims(k)
+
+
+## Дёрн свисает над краем ямы круглым валиком. Строится сразу после каждой копки.
+func _ask_rims(k: Vector2i) -> void:
+	_rims_ver[k] = int(_rims_ver.get(k, 0)) + 1
+	var ver: int = _rims_ver[k]
+	var w := G.world
+	G.job(func() -> void:
+		var a: Array = w.rims(k.x, k.y)
+		var m: ArrayMesh = null
+		if not a.is_empty():
+			m = Terrain._mesh([a])
+		_rims_done.call_deferred(k, ver, m))
+
+
+var _rims_ver: Dictionary = {}
+var _held: Array[Callable] = []
+
+
+func _rims_done(k: Vector2i, ver: int, m: ArrayMesh) -> void:
+	if G.world == null or not _rims.has(k) or _rims_ver.get(k, 0) != ver:
+		return
+	if G.terrain.digging(k):
+		_held.append(_rims_done.bind(k, ver, m))  # раньше самой ямы валику взяться неоткуда: внутри была бы трава
+		return
+	if m == null:
+		if _rims[k] != null:
+			_rims[k].queue_free()
+			_rims[k] = null
+		return
+	if _rims[k] == null:
+		var n := MeshInstance3D.new()
+		n.position = Vector3(k.x * CELL, 0, k.y * CELL)
+		n.material_override = G.mat("turf")
+		n.visibility_range_end = 70.0
+		add_child(n)
+		_rims[k] = n
+	_rims[k].mesh = m
+	Shade.cast(_rims[k], false)
+
+
+## Земля изменилась: край дёрна должен поспеть за лопатой, а трава и камни подождут.
+func dug(chunks: Array) -> void:
+	var seen := {}
+	for q: Vector3i in chunks:
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var k := Vector2i(q.x + dx, q.z + dz)
+				if not seen.has(k) and _rims.has(k):
+					seen[k] = true
+					if (dx == 0 and dz == 0) or _rims[k] != null:
+						_ask_rims(k)
+						if _lawn != null and _lawn.has(k):
+							_lawn.ask(k)
+						if dx == 0 and dz == 0 and _stones.has(k):
+							_ask_stones(k)
+
+
+func _ask_stones(k: Vector2i) -> void:
+	var w := G.world
+	var floors := _floors(k)
+	G.job(func() -> void:
+		var b := w.cobbles(k.x, k.y)
+		if not floors.is_empty():
+			var out := PackedFloat32Array()
+			for i in range(0, b.size(), 16):
+				if not _covered(Vector2(b[i + 3], b[i + 11]), floors):
+					out.append_array(b.slice(i, i + 16))
+			b = out
+		_stones_done.call_deferred(k, b))
+
+
+func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
+	if G.world == null or not _stones.has(k):
+		return
+	if _stones[k] != null:
+		_stones[k].queue_free()
+		_stones[k] = null
+	if b.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _cobble()
+	mm.instance_count = b.size() / 16
+	mm.buffer = b
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = G.mat("multi")
+	n.visibility_range_end = 46.0
+	Shade.cast(n, false)
+	add_child(n)
+	_stones[k] = n
+
+
+static var _pebble: ArrayMesh = null
+
+
+## Галька: верх приплюснутого шара с мягкими вмятинами. Низ в земле, его нет; у земли - тень.
+static func _cobble() -> ArrayMesh:
+	if _pebble != null:
+		return _pebble
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	const S := 11
+	const R := 5
+	for i in R:
+		var t := lerpf(-0.38, PI * 0.5, float(i) / (R - 1))
+		for j in S + 1:
+			var q := TAU * (j % S) / S
+			var d := Vector3(cos(q) * cos(t), sin(t), sin(q) * cos(t))
+			var k := 1.0 + 0.07 * sin(q * 2.0 + 0.7) + 0.05 * sin(q * 3.0 + 2.0)
+			# Бока круче, верх плоский, как у обкатанного камня.
+			v.append(Vector3(d.x * k, signf(d.y) * pow(absf(d.y), 0.8), d.z * k))
+			n.append(Vector3(d.x, d.y * 1.25, d.z).normalized())
+			c.append(Color(0.70, 0.67, 0.64, lerpf(0.30, 1.0, clampf(d.y * 1.6 + 0.3, 0.0, 1.0))))
+			uv.append(Vector2(13.0, 0.0))
+	for i in R - 1:
+		for j in S:
+			var p := i * (S + 1) + j
+			idx.append_array([p, p + 1, p + S + 1, p + 1, p + S + 2, p + S + 1])
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = uv
+	a[Mesh.ARRAY_INDEX] = idx
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
+	im.generate_lods(60.0, -1.0, [])
+	_pebble = im.get_mesh()
+	return _pebble
 
 
 func _ask_grass(k: Vector2i) -> void:
@@ -328,7 +605,7 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	mm.buffer = b
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
-	n.material_override = G.mat("multi:grass")
+	n.material_override = G.mat("leaf")
 	Shade.cast(n, false)
 	add_child(n)
 	_grass[k] = n
@@ -336,6 +613,8 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 
 ## На сколько куст, ствол и валун шире своей середины: ближе к стене они лезли бы сквозь брёвна.
 const WIDE: Dictionary = {"bush": 0.75, "berry": 0.75, "tree": 0.45, "rock": 0.6}
+## Полуширина кроны: у деревенских домов деревья стоят так, чтобы ветки не лежали на крыше.
+const CROWN: Dictionary = {"oak": 1.9, "birch": 1.1, "fir": 1.5, "pine": 1.5, "palm": 2.8, "jungle": 2.8, "acacia": 2.5, "willow": 1.9, "dead": 1.3, "apple": 1.3}
 
 
 ## Полы и фундаменты у земли на этой плитке: [обратное место, половина длины, половина ширины].
@@ -349,7 +628,47 @@ func _floors(k: Vector2i) -> Array:
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and low(p):
 			out.append([p.xf.affine_inverse(), p.size.x * 0.5 + 0.12, p.size.z * 0.5 + 0.12, p.xf.origin.y])
+	if G.folk:
+		out.append_array(G.folk.quarter.floors(c, CELL * 0.75 + 3.0))
+		out.append_array(_homes(c))
 	return out
+
+
+## Дома ближних деревень: пол у них уже есть среди деталей, здесь - где не место кронам.
+func _homes(c: Vector3) -> Array:
+	var out := []
+	for id: String in G.folk._live:
+		var v: Dictionary = G.folk.villages.get(id, {})
+		if v.is_empty() or G.flat(v.p).distance_to(G.flat(c)) > 110.0:
+			continue
+		for i in mini((v.plots as Array).size(), (v.done as Array).size() + 1):
+			var k: String = v.done[i] if i < (v.done as Array).size() else "house"
+			if k in ["wall", "field", "pen", "pier", "port", "well"] or Folk.FLEET.has(k):
+				continue
+			var p: Array = v.plots[i]
+			if absf(p[0] - c.x) < CELL * 0.5 + 8.0 and absf(p[2] - c.z) < CELL * 0.5 + 8.0:
+				var half := 4.3 if k in ["hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "pub", "store"] else 2.9
+				out.append([Transform3D(Basis.IDENTITY, -G.vec(p)), half, half, 0.0, true])
+	return out
+
+
+## Под застройку расчистили большое место: лес и трава пересобираются.
+func cleared(box: AABB) -> void:
+	if box.size.x <= 0.0:
+		return
+	if _lawn != null:
+		_lawn.redo(box)
+	for k: Vector2i in _near.keys():
+		var c := Vector3((k.x + 0.5) * CELL, box.position.y + 1.0, (k.y + 0.5) * CELL)
+		if box.grow(CELL).has_point(c):
+			_fresh[k] = true
+	for k: Vector2i in _far.keys():
+		var c := Vector3((k.x + 0.5) * FAR, box.position.y + 1.0, (k.y + 0.5) * FAR)
+		if box.grow(FAR).has_point(c):
+			_far[k].queue_free()
+			_far.erase(k)
+	if G.player:
+		_far_around(G.player.global_position)
 
 
 ## Лежит ли деталь полом у самой земли.
@@ -357,10 +676,11 @@ static func low(p: Build.Piece) -> bool:
 	return p.fix == "" and p.size.x * p.size.z > 0.2 and p.xf.basis.y.y > 0.9 and p.xf.origin.y - p.size.y * 0.5 < G.world.height(p.xf.origin.x, p.xf.origin.z) + 0.7
 
 
-static func _covered(p: Vector2, floors: Array, wide := 0.0) -> bool:
+static func _covered(p: Vector2, floors: Array, wide := 0.0, crown := 0.0) -> bool:
 	for f: Array in floors:
 		var q: Vector3 = (f[0] as Transform3D) * Vector3(p.x, f[3], p.y)
-		if absf(q.x) < float(f[1]) + wide and absf(q.z) < float(f[2]) + wide:
+		var w := maxf(crown, wide) if f.size() > 4 else wide  # пятое поле - деревенский дом: считаем по кроне
+		if absf(q.x) < float(f[1]) + w and absf(q.z) < float(f[2]) + w:
 			return true
 	return false
 
@@ -398,6 +718,12 @@ func refresh_grass(keys: Array) -> void:
 		if _grass.has(k) and not seen.has(k):
 			seen[k] = true
 			_ask_grass(k)
+		if _lawn != null and _lawn.has(k) and not seen.has(q):
+			seen[q] = true
+			_lawn.ask(k)
+		if _stones.has(k) and not seen.has(Vector2(k)):
+			seen[Vector2(k)] = true
+			_ask_stones(k)
 
 
 func reset_grass() -> void:
@@ -426,8 +752,9 @@ func _far_around(p: Vector3) -> void:
 				_far_wait[k] = true
 				var w := G.world
 				var g := gone.duplicate()
+				var glades: Array = G.folk.quarter.glades(Vector3((k.x + 0.5) * FAR, 0, (k.y + 0.5) * FAR), FAR * 0.75) if G.folk else []
 				Scape._load()
-				G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g)))
+				G.job(func() -> void: _far_done.call_deferred(k, _far_make(w, k, g, glades)))
 
 
 ## На сколько плиток вокруг стоят отдельные деревья; дальше - рощи (Horizon).
@@ -436,7 +763,7 @@ static func far_rings() -> int:
 
 
 ## Считается в стороннем потоке: ничего, кроме переданного, не трогает.
-static func _far_make(w: BuiltoWorld, k: Vector2i, skip: Dictionary) -> PackedFloat32Array:
+static func _far_make(w: BuiltoWorld, k: Vector2i, skip: Dictionary, glades: Array = []) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var n := int(FAR / CELL)
 	for i in n:
@@ -446,6 +773,11 @@ static func _far_make(w: BuiltoWorld, k: Vector2i, skip: Dictionary) -> PackedFl
 				var o := q * 8
 				var d: Dictionary = FloraDefs.LIST[int(raw[o + 6])]
 				if d.t != "tree" or skip.has("%d" % int(raw[o + 7])):
+					continue
+				var cut := false
+				for g: Vector2 in glades:
+					cut = cut or absf(g.x - raw[o]) < 6.0 and absf(g.y - raw[o + 2]) < 6.0
+				if cut:
 					continue
 				var mn := "%s%d" % [d.m, int(raw[o + 5] * 0.999 * int(d.get("v", 1)))]
 				if Scape.has(mn):
@@ -534,9 +866,18 @@ func grub(id: String) -> void:
 	if not stumps.has(id):
 		return
 	var p: Vector3 = stumps[id].it.p
+	var r := float(trunk_of(stumps[id].it).r) * 1.72 * float(stumps[id].it.s)
 	(_stump_cells[cell(p)] as Array).erase(id)
 	stumps.erase(id)
+	_dent(p, r)
 	rebuild_at(p)
+
+
+## Валун выворотили, пень выкорчевали - в земле остаётся неглубокая ямка с голым дном. r - насколько широко он сидел.
+func _dent(p: Vector3, r: float) -> void:
+	if r < 0.3 or not G.terrain.loaded(p) or G.water.level(p) > p.y - 0.4 or absf(G.world.surface(p.x, p.z, p.y + 1.0) - p.y) > 0.6:
+		return
+	G.terrain.dent(p, minf(r, 2.2), clampf(r * 0.45, 0.22, 0.45))
 
 
 func by_body(body: Node, shape: int) -> Dictionary:
@@ -545,7 +886,7 @@ func by_body(body: Node, shape: int) -> Dictionary:
 	var id: String = (body.get_meta("ids") as Array)[shape]
 	if id.begins_with("stump:"):
 		return {"stump": id.trim_prefix("stump:"), "k": stumps[id.trim_prefix("stump:")].it.k, "id": id, "p": stumps[id.trim_prefix("stump:")].it.p}
-	for it: Dictionary in _near.get(cell((body.get_child(shape) as Node3D).position), {}).get("items", []):
+	for it: Dictionary in _near.get(cell(_solid_at(body, shape)), {}).get("items", []):
 		if it.id == id:
 			return it
 	return {}
@@ -597,6 +938,9 @@ func remove(it: Dictionary, days: int) -> void:
 		planted.erase(it.id)
 	else:
 		gone[it.id] = 0 if days == 0 else G.sky.day() + days
+	var d: Dictionary = FloraDefs.LIST[it.k]
+	if d.t == "rock" and days < 900:  # на 900 дней убирают под стройку: там землю ровняют
+		_dent(it.p, float(d.r) * float(it.s) * 0.9)
 	rebuild_at(it.p)
 
 
@@ -677,7 +1021,7 @@ func ground_changed(p: Vector3, r: float) -> void:
 
 
 ## Удар топором: dir - откуда бьют (к дереву), power - сила. Возвращает, сколько осталось 0..1.
-func chop(it: Dictionary, from: Vector3, power: float) -> float:
+func chop(it: Dictionary, from: Vector3, power: float, folk := false) -> float:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	var q: Dictionary = chops.get(it.id, {})
 	if q.is_empty():
@@ -701,7 +1045,7 @@ func chop(it: Dictionary, from: Vector3, power: float) -> float:
 	if left < 0.60:
 		# Падает от того, кто рубит: так можно выбрать сторону и не попасть под ствол.
 		var away: Vector3 = (it.p - from) * Vector3(1, 0, 1)
-		fell(it, away.rotated(Vector3.UP, G.rng.randf_range(-0.3, 0.3)), false)
+		fell(it, away.rotated(Vector3.UP, G.rng.randf_range(-0.3, 0.3)), false, folk)
 		return 0.0
 	return left
 
@@ -718,7 +1062,9 @@ func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
 	n.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
-		G.model(cn, n)
+		var crown := G.model(cn, n)
+		if G.live_mat(cn, true) == G.mat("leaf"):
+			crown.material_override = G.mat("leaf_near")
 	return n
 
 
@@ -836,8 +1182,8 @@ static func octa(n: Vector3) -> Vector2:
 	return a * 0.5 + Vector2(0.5, 0.5)
 
 
-## Дерево падает: шарнир у зарубки, дальше решает тяжесть.
-func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
+## Дерево падает: шарнир у зарубки, дальше решает тяжесть. folk - свалили жители: всё, что с него, деревенское.
+func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false) -> void:
 	var d: Dictionary = FloraDefs.LIST[it.k]
 	var q: Dictionary = chops.get(it.id, {})
 	if q.is_empty():
@@ -869,7 +1215,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool) -> void:
 	if not uproot and float(d.len) > 0.0:
 		_stump(it, q.cut, q.y)
 	remove(it, 0)
-	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0})
+	_falling.append({"n": piv, "it": it, "dir": dir, "w": 0.12, "a": 0.0, "hy": hy, "t": 0.0, "own": folk})
 	G.snd.at("crack", it.p, 4.0)
 	G.snd.at("treefall", it.p, 4.0, 0.0, 0.5)
 
@@ -921,6 +1267,7 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 			q.hurt(70.0, base, null)
 	if _seg(G.player.global_position, base + line * 1.2, base + line * L) < 0.8:
 		G.player.hurt(38.0, Lang.t("придавило деревом"))
+	var was := G.loose.get_child_count()
 	if float(d.len) > 0.0:
 		var ln: float = snappedf(float(d.len) * it.s, 0.1)
 		# Бревно ложится по склону: оба конца над землёй.
@@ -945,6 +1292,9 @@ func _landed(f: Dictionary, line: Vector3, L: float) -> void:
 		G.loose.drop({"id": d.sap, "n": 1 + G.rng.randi() % 2}, mid + Vector3(0.4, 0.5, 0.2))
 	if d.has("fruit") and not gone.has("f" + str(it.id)):
 		G.loose.drop({"id": d.fruit, "n": int(d.fruit_n)}, base + line * L * 0.8 + Vector3(0, 0.6, 0))
+	if f.own:
+		for i in range(was, G.loose.get_child_count()):
+			G.loose.get_child(i).set_meta("own", true)
 
 
 static func _seg(p: Vector3, a: Vector3, b: Vector3) -> float:
@@ -1054,7 +1404,7 @@ func _draw_crops() -> void:
 			groups[mn] = []
 		groups[mn].append(Transform3D(Basis(Vector3.UP, q.p.x * 13.0 + q.p.z * 7.0), q.p))
 	for mn: String in groups:
-		_crop_nodes[mn] = _multi(mn, groups[mn], G.mat("multi"), true)
+		_crop_nodes[mn] = _multi(mn, groups[mn], G.live_mat(mn, true), true)
 
 
 func save() -> Dictionary:

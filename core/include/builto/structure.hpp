@@ -29,7 +29,7 @@ struct Verdict {
 };
 
 /// Прочность построек: вес идёт сверху вниз до земли. Считается только связный кусок вокруг
-/// изменения.
+/// изменения. Расчёт помечает детали прямо в себе, поэтому звать его можно из одного потока.
 class Structure {
 public:
     void add(std::int32_t id, const Part& p);
@@ -44,20 +44,26 @@ public:
     void clear();
 
 private:
+    struct Node;
     struct Link {
         std::int32_t to;
         bool under;
         float lo, hi;
         float gain;
+        const Node* node = nullptr;
     }; // under: сосед снизу держит меня на отрезке lo..hi моей длинной оси
     struct Node {
         Part p;
         int axis;
         std::vector<Link> links;
+        std::int32_t id = 0;
+        mutable std::uint32_t mark = 0; // в каком расчёте деталь участвует
+        mutable std::int32_t slot = 0; // её номер в этом расчёте
     };
-    void topple(const std::vector<std::int32_t>& held, std::vector<std::int32_t>& fall) const;
+    void topple(const std::vector<const Node*>& group, std::vector<char>& held) const;
     static ChunkKey bucket(Vec3 p);
     std::unordered_map<std::int32_t, Node> parts_;
+    mutable std::uint32_t round_ = 0;
     std::unordered_map<ChunkKey, std::vector<std::int32_t>, KeyHash> grid_;
 };
 

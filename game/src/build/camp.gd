@@ -7,6 +7,36 @@ const BOUGH := Vector3(0.95, 0.12, 1.0)
 const LEAN := 0.62  # насколько отставлен низ ската от перекладины, долей высоты
 
 static var aimed: Build.Piece = null  # перекладина, на скат которой смотрят
+static var host: Vehicle = null  # шалаш на плоту или лодке: тогда всё считаем в осях судна
+
+
+## Детали вокруг точки: в постройке или на судне.
+static func _pool(p: Vector3, r: float) -> Array[Build.Piece]:
+	var out: Array[Build.Piece] = []
+	if host:
+		for q in host.parts:
+			if q.xf.origin.distance_to(p) < r + q.size.x * 0.5:
+				out.append(q)
+		return out
+	for id in G.build.structure.near(p, r):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q:
+			out.append(q)
+	return out
+
+
+## Высота пола: земля или палуба.
+static func _ground(x: float, z: float, y: float) -> float:
+	return host.floor_at(Vector3(x, y, z)) if host else G.world.surface(x, z, y)
+
+
+static func _me() -> Vector3:
+	return host.global_transform.affine_inverse() * G.player.global_position if host else G.player.global_position
+
+
+static func _here(t: Build.Piece) -> Build.Piece:
+	host = t.v if t else null
+	return host._real(t) if host else t
 
 
 static func tall(k: float) -> float:
@@ -35,7 +65,7 @@ static func fork(p: Build.Piece) -> Vector3:
 static func helps(id: String, t: Build.Piece) -> bool:
 	if id == "trestle":
 		return true
-	if t == null or t.v:
+	if t == null or t.v and t.v.parts.size() > 160:
 		return false
 	if t.item == "trestle":
 		return id in POLES or id.begins_with("bough")
@@ -43,10 +73,15 @@ static func helps(id: String, t: Build.Piece) -> bool:
 
 
 ## Сквозь редкий остов взгляд проходит насквозь, поэтому скат ищем сами: пересекаем луч с его плоскостью.
-static func look(id: String, from: Vector3, dir: Vector3, reach: float) -> Vector3:
+static func look(id: String, from: Vector3, dir: Vector3, reach: float, on: Vehicle = null) -> Vector3:
 	aimed = null
 	if not id.begins_with("bough"):
 		return Vector3.INF
+	host = on if on and on.parts.size() < 160 else null
+	if host:
+		var inv := host.global_transform.affine_inverse()
+		from = inv * from
+		dir = inv.basis * dir
 	var best := reach
 	var out := Vector3.INF
 	for r in _camp(from + dir * 1.5, "ridge"):
@@ -62,10 +97,33 @@ static func look(id: String, from: Vector3, dir: Vector3, reach: float) -> Vecto
 			best = d
 			out = p
 			aimed = r
-	return out
+	return host.global_transform * out if host and aimed else out
 
 
 static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:
+	t = _here(t)
+	if host == null:
+		return _plan(st, hit, t, yaw, turn)
+	var g := host.global_transform
+	var inv := g.affine_inverse()
+	var q := _plan(st, {"position": inv * (hit.position as Vector3), "normal": inv.basis * (hit.normal as Vector3)}, t, yaw - g.basis.get_euler().y, turn)
+	if q.bad == "" and not _fits(q):
+		q.bad = Lang.t("На плоту не хватает места")
+	q.xf = g * (q.xf as Transform3D)
+	return q
+
+
+## Концы перекладины и низ скатов не висят над водой.
+static func _fits(q: Dictionary) -> bool:
+	var xf: Transform3D = q.xf
+	for s: float in [-0.5, 0.5]:
+		var p := xf * Vector3(s * float(q.size.x), 0, 0)
+		if not host.has_floor(p, 0.35):
+			return false
+	return true
+
+
+static func _plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:
 	if st.id == "trestle":
 		return _trestle(st, hit, t, yaw + deg_to_rad(turn))
 	if t.item == "trestle" and not st.id.begins_with("bough"):
@@ -80,9 +138,8 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 
 static func _near(item: String, p: Vector3, r: float) -> Array[Build.Piece]:
 	var out: Array[Build.Piece] = []
-	for id in G.build.structure.near(p, r):
-		var q: Build.Piece = G.build.parts.get(id)
-		if q and q.item == item:
+	for q in _pool(p, r):
+		if q.item == item:
 			out.append(q)
 	return out
 
@@ -100,7 +157,7 @@ static func _trestle(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float
 		at -= b.x * d.dot(b.x)
 		why = Lang.t("В створ с первыми: %s м") % G.fmt(absf(d.dot(b.z)))
 		break
-	at.y = G.world.surface(at.x, at.z, at.y + 1.0) if t == null else at.y
+	at.y = _ground(at.x, at.z, at.y + 1.0) if t == null else at.y
 	var bad := "" if (hit.normal as Vector3).y > 0.6 else Lang.t("Козелки ставят на землю или на пол")
 	return {"yard": true, "xf": Transform3D(b, at + Vector3(0, size.y * 0.5 - 0.05, 0)), "size": size, "target": t, "data": {"k": int(k)}, "bad": bad, "why": why}
 
@@ -111,7 +168,7 @@ static func _ridge(st: Dictionary, t: Build.Piece, turn: float) -> Dictionary:
 	if st.has("l"):
 		size.x = st.l
 	var a := fork(t)
-	var look := G.player.look()
+	var look := G.player.look() if host == null else host.global_basis.inverse() * G.player.look()
 	var n := t.xf.basis.orthonormalized().z
 	if n.dot(look) < 0.0:
 		n = -n
@@ -130,11 +187,11 @@ static func _ridge(st: Dictionary, t: Build.Piece, turn: float) -> Dictionary:
 		b = fork(other)
 	else:
 		# Одни козелки: дальний конец ложится на землю.
-		var h := a.y - G.world.surface(a.x, a.z, a.y)
+		var h := a.y - _ground(a.x, a.z, a.y)
 		var far := maxf(size.x, 2.6) if st.id == "stick" else size.x
 		var run := sqrt(maxf(far * far - h * h, 0.4))
 		b = a + n * run
-		b.y = G.world.surface(b.x, b.z, a.y + 0.5) + 0.05
+		b.y = _ground(b.x, b.z, a.y + 0.5) + 0.05
 		why = Lang.t("Перекладина с козелков на землю")
 	var len := a.distance_to(b) + (0.36 if other else 0.12)
 	var cost := 1
@@ -157,9 +214,8 @@ static func _ridge(st: Dictionary, t: Build.Piece, turn: float) -> Dictionary:
 
 static func _camp(p: Vector3, kind: String) -> Array[Build.Piece]:
 	var out: Array[Build.Piece] = []
-	for id in G.build.structure.near(p, 7.0):
-		var q: Build.Piece = G.build.parts.get(id)
-		if q and q.data.get("camp", "") == kind:
+	for q in _pool(p, 7.0):
+		if q.data.get("camp", "") == kind:
 			out.append(q)
 	return out
 
@@ -179,10 +235,10 @@ static func _slope(r: Build.Piece, u: float, side: float) -> Array:
 	var top := r.xf.origin + x * u + Vector3(0, r.size.y * 0.2, 0)
 	var flat := Vector3(x.x, 0, x.z).normalized()
 	var out := flat.cross(Vector3.UP) * side
-	var g := G.world.surface(top.x, top.z, top.y)
+	var g := _ground(top.x, top.z, top.y)
 	var h := maxf(top.y - g, 0.25)
 	var low := top + out * maxf(h * LEAN, 0.3)
-	low.y = G.world.surface(low.x, low.z, top.y) - 0.04
+	low.y = _ground(low.x, low.z, top.y) - 0.04
 	var d := (low - top).normalized()
 	var n := d.cross(x)
 	if n.y < 0.0:
@@ -197,7 +253,7 @@ static func _side(r: Build.Piece, p: Vector3) -> float:
 
 
 static func _rafter(st: Dictionary, r: Build.Piece, hit: Dictionary) -> Dictionary:
-	var side := _side(r, G.player.global_position)
+	var side := _side(r, _me())
 	var half := r.size.x * 0.5 - 0.12
 	var u := clampf(((hit.position as Vector3) - r.xf.origin).dot(r.xf.basis.orthonormalized().x), -half, half)
 	u = snappedf(u, 0.05)
@@ -227,7 +283,7 @@ static func _rafter(st: Dictionary, r: Build.Piece, hit: Dictionary) -> Dictiona
 
 
 static func _bough(r: Build.Piece, hit: Dictionary) -> Dictionary:
-	var side := _side(r, G.player.global_position)
+	var side := _side(r, _me())
 	var cols := maxi(1, ceili((r.size.x - 0.2) / 0.78))
 	var aim := (hit.position as Vector3)
 	var x := r.xf.basis.orthonormalized().x
@@ -244,13 +300,16 @@ static func _bough(r: Build.Piece, hit: Dictionary) -> Dictionary:
 				continue
 			# Снизу вверх, внахлёст: так вода стекает.
 			var at := (s[1] as Vector3).lerp(s[0], minf((row + 0.5) * 0.82 / len, 1.0 - 0.3 / len))
-			var d := at.distance_to(aim) + row * 0.35
+			var d := at.distance_to(aim) + row * 0.35 + (4.0 if host and not _held(r, side, u) else 0.0)
+			# На плоту край ветки не висит над водой: предлагаем место, куда она ляжет целиком.
+			if host and not (host.has_floor(at + x * BOUGH.x * 0.5, 0.35) and host.has_floor(at - x * BOUGH.x * 0.5, 0.35)):
+				d += 8.0
 			if d < bd:
 				bd = d
 				var n: Vector3 = s[2]
 				var down := ((s[1] as Vector3) - (s[0] as Vector3)).normalized()
 				var tilt := (n + down * 0.10).normalized()
-				best = {"yard": true, "xf": Transform3D(Basis(x, tilt, x.cross(tilt).normalized()).orthonormalized(), at + n * (0.12 + 0.02 * row)), "size": BOUGH, "target": r, "data": {"camp": "bough", "ridge": int(r.data.rid), "side": side, "u": u, "col": c, "row": row}, "bad": "", "why": Lang.t("Лёг на остов") if _held(r, side, u) else Lang.t("Под веткой нет палок: провалится")}
+				best = {"yard": true, "xf": Transform3D(Basis(x, tilt, x.cross(tilt).normalized()).orthonormalized(), at + n * (0.12 + 0.02 * row)), "size": BOUGH, "target": r, "data": {"camp": "bough", "ridge": int(r.data.rid), "side": side, "u": u, "col": c, "row": row}, "bad": Lang.t("Под веткой нет палок: провалится") if host and not _held(r, side, u) else "", "why": Lang.t("Лёг на остов") if _held(r, side, u) else Lang.t("Под веткой нет палок: провалится")}
 				var z: Vector3 = (best.xf as Transform3D).basis.z
 				if z.dot(down) < 0.0:
 					best.xf = Transform3D(Basis(-x, tilt, -z).orthonormalized(), (best.xf as Transform3D).origin)
@@ -261,21 +320,27 @@ static func _bough(r: Build.Piece, hit: Dictionary) -> Dictionary:
 
 ## Место внутри шалаша: под серединой перекладины, на лежанке или на земле. INF - слишком низко или это не шалаш.
 static func hut(t: Build.Piece) -> Vector3:
+	t = _here(t)
 	var r := _ridge_of(t)
 	if r == null or _camp(r.xf.origin, "rafter").size() + _camp(r.xf.origin, "bough").size() < 3:
 		return Vector3.INF
 	var top := r.xf.origin
-	var g := G.world.surface(top.x, top.z, top.y)
+	var g := _ground(top.x, top.z, top.y)
 	var y := g
-	for id in G.build.structure.near(top - Vector3(0, 0.7, 0), 1.4):
-		var q: Build.Piece = G.build.parts.get(id)
-		if q and (q.fix == "bed" or q.item == "rug") and G.flat(q.xf.origin - top).length() < maxf(q.size.x, q.size.z) * 0.5:
+	for q in _pool(top - Vector3(0, 0.7, 0), 1.4):
+		if (q.fix == "bed" or q.item == "rug") and G.flat(q.xf.origin - top).length() < maxf(q.size.x, q.size.z) * 0.5:
 			y = maxf(y, q.xf.origin.y + q.size.y * 0.5)
-	return Vector3(top.x, y + 0.02, top.z) if top.y - y > 0.75 else Vector3.INF
+	if top.y - y <= 0.75:
+		return Vector3.INF
+	var at := Vector3(top.x, y + 0.02, top.z)
+	return host.global_transform * at if host else at
 
 
 ## Рядом шалаш: в нём ползают, а не ходят.
 static func low_near(p: Vector3) -> bool:
+	host = G.player.deck if is_instance_valid(G.player.deck) and G.player.deck.parts.size() < 160 else null
+	if host:
+		p = host.global_transform.affine_inverse() * p
 	for r in _camp(p, "ridge"):
 		if G.flat(r.xf.origin - p).length() < r.size.x * 0.5 + 1.3:
 			return true
@@ -293,6 +358,7 @@ static func _held(r: Build.Piece, side: float, u: float) -> bool:
 static func placed(id: int, data: Dictionary) -> void:
 	if data.get("camp", "") != "bough" or not G.build.parts.has(id):
 		return
+	host = null
 	var r := _ridge_of(G.build.parts[id])
 	if r and _held(r, float(data.side), float(data.u)):
 		return

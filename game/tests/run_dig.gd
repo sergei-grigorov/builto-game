@@ -16,7 +16,10 @@ func run(t: Node, seed_v: int) -> void:
 	t.hold("")
 	await t.aim(P.global_position + Vector3(0, 0, -1.2))
 	print("    ", t.names())
-	await t.do("Копать", 3)
+	var hit: Vector3 = P.acts.hit.get("position", Vector3.ZERO)
+	await t.do("Копать")
+	t.ok(G.world.material(t.ground(hit.x, hit.z) - Vector3(0, 0.06, 0)) == 2, "с первого удара видно землю: %d" % G.world.material(t.ground(hit.x, hit.z) - Vector3(0, 0.06, 0)))
+	await t.do("Копать", 2)
 	t.ok(P.bag.count("dirt") > 0, "руками набрал земли: %d" % P.bag.count("dirt"))
 	await t.shot("d_hand")
 	t.hold("shovel_iron")
@@ -34,13 +37,33 @@ func run(t: Node, seed_v: int) -> void:
 	var y1 := _high(P.global_position)
 	t.ok(y1 > y0 + 0.25, "куча растёт: %.2f" % (y1 - y0))
 	await t.shot("d_heap")
+	# Песок не стоит столбом, а под мотыгой ложится пашня.
+	await t.stand(t.ground(c.x - 9.0, c.z) + Vector3(0, 0.2, 0))
+	t.hold("sand", 20)
+	var s0: Vector3 = t.ground(P.global_position.x - 2.0, P.global_position.z + 0.3)
+	await t.aim(s0)
+	await t.do("Насыпать", 12)
+	var peak := G.world.top(s0.x, s0.z)
+	var steep := 0.0
+	for i in 16:
+		var v := Vector2.from_angle(i * TAU / 16.0) * 0.5
+		steep = maxf(steep, (peak - G.world.top(s0.x + v.x, s0.z + v.y)) / 0.5)
+	t.ok(peak > s0.y + 0.15 and steep < 1.1, "песок лёг горкой: выше на %.2f, склон %.2f" % [peak - s0.y, steep])
+	t.hold("hoe_iron")
+	var f0: Vector3 = t.ground(P.global_position.x + 0.4, P.global_position.z + 2.2)
+	await t.aim(f0)
+	print("    ", t.names())
+	hit = P.acts.hit.get("position", f0)
+	await t.do("Вспахать")
+	t.ok(G.world.material(t.ground(hit.x, hit.z) - Vector3(0, 0.05, 0)) == 18, "вспахано: %d" % G.world.material(t.ground(hit.x, hit.z) - Vector3(0, 0.05, 0)))
+	await t.shot("d_till")
 	# Шахта: ходом в сторону глубоко в породе.
 	var base: Vector3 = t.ground(c.x + 14, c.z)
 	var deep := base - Vector3(0, 13.0, 0)
 	for i in 12:
 		G.terrain.dig(deep + Vector3(i * 0.7, 0.9, 0), 1.25, 0.98)
 	await t.sec(1.5)
-	await t.put(deep + Vector3(4, 0.4, 0))
+	t.ok(await t.stand(deep + Vector3(4, 0.4, 0)), "пол шахты твёрдый")
 	await t.sec(1.0)
 	print("    глубина ", P.deep, " порода ", G.world.material(P.eye() + Vector3(0, 2, 0)))
 	t.ok(P.deep > 8.0, "мы глубоко под землёй")
@@ -48,7 +71,13 @@ func run(t: Node, seed_v: int) -> void:
 	P.bag.touch()
 	t.hold("pick_iron")
 	await t.aim(P.eye() + Vector3(0.0, -0.9, 1.2))
-	print("    ", t.names())
+	# Стена рядом после переноса становится твёрдой не сразу.
+	for i in 12:
+		if t.has_act("Долбить") >= 0:
+			break
+		await t.sec(1.0)
+		await t.aim(P.eye() + Vector3(0.0, -0.9, 1.2))
+	print("    ", t.names(), " место ", (P.global_position - deep).snapped(Vector3.ONE * 0.01))
 	await t.do("Долбить", 5)
 	t.ok(P.bag.count("stone") > 0, "камень добыт: %d" % P.bag.count("stone"))
 	await t.sec(0.3)

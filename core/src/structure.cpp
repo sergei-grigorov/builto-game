@@ -74,9 +74,12 @@ std::vector<std::int32_t> Structure::near(Vec3 p, float r) const {
 
 void Structure::add(std::int32_t id, const Part& p) {
     remove(id);
-    Node n{p, p.half.x >= p.half.y && p.half.x >= p.half.z ? 0 : p.half.y >= p.half.z ? 1 : 2, {}};
+    const int axis = p.half.x >= p.half.y && p.half.x >= p.half.z ? 0
+                     : p.half.y >= p.half.z                       ? 1
+                                                                  : 2;
+    Node& n = parts_.emplace(id, Node{p, axis, {}, id}).first->second;
     const Vec3 up{0, 1, 0};
-    auto link = [&](const Node& me, const Node& it, std::int32_t to) {
+    auto link = [&](const Node& me, const Node& it) {
         const Vec3 d = sub(it.p.pos, me.p.pos);
         const Vec3 ax = me.p.ax[me.axis];
         const float hl = me.axis == 0 ? me.p.half.x : me.axis == 1 ? me.p.half.y : me.p.half.z;
@@ -92,17 +95,20 @@ void Structure::add(std::int32_t id, const Part& p) {
                 n = {-n.x, -n.y, -n.z};
             under = dot(d, n) < 0;
         }
-        return Link{to, under, std::max(-hl, c - w), std::min(hl, c + w),
-                    std::min(me.p.joint, it.p.joint)};
+        return Link{it.id,
+                    under,
+                    std::max(-hl, c - w),
+                    std::min(hl, c + w),
+                    std::min(me.p.joint, it.p.joint),
+                    &it};
     };
     for (const auto oid : near(p.pos, radius(p) + 0.1F)) {
         Node& o = parts_.at(oid);
         if (!touch_boxes(p, o.p, 0.045F))
             continue;
-        n.links.push_back(link(n, o, oid));
-        o.links.push_back(link(o, n, id));
+        n.links.push_back(link(n, o));
+        o.links.push_back(link(o, n));
     }
-    parts_.emplace(id, std::move(n));
     grid_[bucket(p.pos)].push_back(id);
 }
 
@@ -199,34 +205,38 @@ float outside(std::vector<Flat>& p, Flat c) {
 } // namespace
 
 /// Опрокидывание целиком: на каждой высоте смотрим, над опорами ли середина веса всего, что выше.
-/// Крыша на одном бревне по отдельным связям держится, а вся вместе - нет.
-void Structure::topple(const std::vector<std::int32_t>& held,
-                       std::vector<std::int32_t>& fall) const {
-    if (held.size() < 3)
-        return;
+/// Крыша на одном бревне по отдельным связям держится, а вся вместе - нет. Упавшее вычёркиваем из
+/// held.
+void Structure::topple(const std::vector<const Node*>& group, std::vector<char>& held) const {
     std::vector<std::pair<float, std::int32_t>> tall;
-    for (const auto id : held)
-        tall.emplace_back(parts_.at(id).p.pos.y, id);
-    std::sort(tall.begin(), tall.end());
+    for (std::size_t i = 0; i < group.size(); ++i)
+        if (held[i])
+            tall.emplace_back(group[i]->p.pos.y, static_cast<std::int32_t>(i));
+    if (tall.size() < 3)
+        return;
+    std::sort(tall.begin(), tall.end(), [&](const auto& a, const auto& b) {
+        return a.first != b.first ? a.first < b.first : group[a.second]->id < group[b.second]->id;
+    });
     std::vector<float> levels;
-    for (const auto& [y, id] : tall)
+    for (const auto& [y, i] : tall)
         if (levels.empty() || y - levels.back() > 0.12F)
             levels.push_back(y);
     if (levels.size() > 60)
         return;
-    const std::unordered_set<std::int32_t> all(held.begin(), held.end());
-    std::unordered_set<std::int32_t> gone;
-    for (std::size_t k = 0; k + 1 < levels.size(); ++k) {
+    std::vector<std::int32_t> seen(group.size(), -1);
+    std::vector<std::int32_t> body;
+    std::vector<Flat> feet;
+    for (std::int32_t k = 0; k + 1 < static_cast<std::int32_t>(levels.size()); ++k) {
         const float at = (levels[k] + levels[k + 1]) * 0.5F;
-        std::unordered_set<std::int32_t> seen;
-        for (auto i = tall.rbegin(); i != tall.rend() && i->first > at; ++i) {
-            if (gone.contains(i->second) || !seen.insert(i->second).second)
+        for (auto t = tall.rbegin(); t != tall.rend() && t->first > at; ++t) {
+            if (!held[t->second] || seen[t->second] == k)
                 continue;
-            std::vector<std::int32_t> body{i->second};
-            std::vector<Flat> feet;
+            seen[t->second] = k;
+            body.assign(1, t->second);
+            feet.clear();
             float m = 0, mx = 0, mz = 0, joint = 0;
             for (std::size_t j = 0; j < body.size(); ++j) {
-                const Node& n = parts_.at(body[j]);
+                const Node& n = *group[body[j]];
                 const float w = n.p.mass + n.p.extra;
                 m += w;
                 mx += w * n.p.pos.x;
@@ -242,12 +252,14 @@ void Structure::topple(const std::vector<std::int32_t>& held,
                     joint += w;
                 }
                 for (const Link& l : n.links) {
-                    if (!all.contains(l.to) || gone.contains(l.to))
+                    const Node& o = *l.node;
+                    if (o.mark != round_ || !held[o.slot])
                         continue;
-                    const Node& o = parts_.at(l.to);
                     if (o.p.pos.y > at) {
-                        if (seen.insert(l.to).second)
-                            body.push_back(l.to);
+                        if (seen[o.slot] != k) {
+                            seen[o.slot] = k;
+                            body.push_back(o.slot);
+                        }
                         continue;
                     }
                     foot(std::clamp(l.lo, -hl, hl));
@@ -257,40 +269,53 @@ void Structure::topple(const std::vector<std::int32_t>& held,
             }
             if (feet.empty() || m <= 0)
                 continue;
-            if (outside(feet, {mx / m, mz / m}) > 0.14F + joint / m) {
-                for (const auto id : body)
-                    gone.insert(id);
-            }
+            // До оболочки опор не дальше, чем до любой из них: чаще всего этого уже довольно.
+            const Flat c{mx / m, mz / m};
+            const float spare = 0.14F + joint / m;
+            if (std::any_of(feet.begin(), feet.end(), [&](Flat q) {
+                    return (q.x - c.x) * (q.x - c.x) + (q.z - c.z) * (q.z - c.z) <= spare * spare;
+                }))
+                continue;
+            if (outside(feet, c) > spare)
+                for (const auto i : body)
+                    held[i] = 0;
         }
     }
-    fall.assign(gone.begin(), gone.end());
 }
 
 Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
+    constexpr std::size_t MOST = 6000;
     Verdict v;
-    std::unordered_set<std::int32_t> group;
-    std::deque<std::int32_t> q;
+    ++round_;
+    std::vector<const Node*> group;
+    auto take = [&](const Node& n) {
+        if (n.mark == round_)
+            return;
+        n.mark = round_;
+        n.slot = static_cast<std::int32_t>(group.size());
+        group.push_back(&n);
+    };
     for (const auto s : seeds)
-        if (parts_.contains(s) && group.insert(s).second)
-            q.push_back(s);
-    while (!q.empty() && group.size() < 6000) {
-        const auto c = q.front();
-        q.pop_front();
-        for (const Link& l : parts_.at(c).links)
-            if (group.insert(l.to).second)
-                q.push_back(l.to);
-    }
-    // Что вообще держится: расходимся от земли.
-    std::unordered_set<std::int32_t> held;
-    for (const auto id : group)
-        if (parts_.at(id).p.grounded) {
-            held.insert(id);
-            q.push_back(id);
+        if (const auto it = parts_.find(s); it != parts_.end())
+            take(it->second);
+    std::size_t whole = 0; // у скольких деталей в расчёте все соседи
+    for (; whole < group.size() && group.size() < MOST; ++whole)
+        for (const Link& l : group[whole]->links)
+            take(*l.node);
+    // Что вообще держится: расходимся от земли. Край слишком большой постройки считаем опорой: что
+    // под ним, мы не смотрели.
+    std::vector<char> held(group.size(), 0);
+    std::vector<std::int32_t> line;
+    for (std::size_t i = 0; i < group.size(); ++i)
+        if (group[i]->p.grounded || i >= whole) {
+            held[i] = 1;
+            line.push_back(static_cast<std::int32_t>(i));
         }
+    auto has = [&](const Link& l) { return l.node->mark == round_ && held[l.node->slot]; };
     auto stands = [&](const Node& n) {
         float lo = 1e9F, hi = -1e9F, joint = 0;
         for (const Link& l : n.links) {
-            if (!held.contains(l.to) || (n.p.roof && parts_.at(l.to).p.roof))
+            if (!has(l) || (n.p.roof && l.node->p.roof))
                 continue;
             if (l.under) {
                 lo = std::min(lo, l.lo);
@@ -309,53 +334,47 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
         const float over = lo > 0 ? lo : -hi;
         return joint >= w * (0.6F + over * 1.5F);
     };
-    while (!q.empty()) {
-        const auto c = q.front();
-        q.pop_front();
-        for (const Link& l : parts_.at(c).links)
-            if (!held.contains(l.to) && stands(parts_.at(l.to))) {
-                held.insert(l.to);
-                q.push_back(l.to);
+    for (std::size_t k = 0; k < line.size(); ++k)
+        for (const Link& l : group[line[k]]->links)
+            if (l.node->mark == round_ && !held[l.node->slot] && stands(*l.node)) {
+                held[l.node->slot] = 1;
+                line.push_back(l.node->slot);
             }
-    }
-    {
-        std::vector<std::int32_t> up(held.begin(), held.end());
-        std::sort(up.begin(), up.end());
-        std::vector<std::int32_t> tip;
-        topple(up, tip);
-        for (const auto id : tip)
-            held.erase(id);
-    }
-    std::vector<std::pair<float, std::int32_t>> order;
-    for (const auto id : group) {
-        if (held.contains(id))
-            order.emplace_back(-parts_.at(id).p.pos.y, id);
+    if (whole == group.size())
+        topple(group, held);
+    std::vector<std::int32_t> order;
+    for (std::size_t i = 0; i < group.size(); ++i) {
+        if (held[i])
+            order.push_back(static_cast<std::int32_t>(i));
         else
-            v.fall.push_back(id);
+            v.fall.push_back(group[i]->id);
     }
-    std::sort(order.begin(), order.end());
-    std::unordered_map<std::int32_t, float> load;
-    for (const auto& [ky, id] : order) {
-        const Node& n = parts_.at(id);
-        const float top = load[id], all = top + n.p.mass + n.p.extra;
+    std::sort(order.begin(), order.end(), [&](std::int32_t a, std::int32_t b) {
+        const Node &p = *group[a], &q = *group[b];
+        return p.p.pos.y != q.p.pos.y ? p.p.pos.y > q.p.pos.y : p.id < q.id;
+    });
+    std::vector<float> load(group.size(), 0.0F);
+    std::vector<std::pair<float, float>> spans;
+    for (const auto i : order) {
+        const Node& n = *group[i];
+        const float top = load[i], all = top + n.p.mass + n.p.extra;
         float worst = top / n.p.crush;
         if (n.p.pinned) {
             float cap = 0;
             for (const Link& l : n.links)
-                if (held.contains(l.to) && !parts_.at(l.to).p.pinned)
+                if (has(l) && !l.node->p.pinned)
                     cap += l.gain;
             if (cap >= n.p.mass + n.p.extra) {
                 for (const Link& l : n.links)
-                    if (held.contains(l.to) && !parts_.at(l.to).p.pinned &&
-                        parts_.at(l.to).p.pos.y <= n.p.pos.y + 0.01F)
-                        load[l.to] += (n.p.mass + n.p.extra) * l.gain / cap;
+                    if (has(l) && !l.node->p.pinned && l.node->p.pos.y <= n.p.pos.y + 0.01F)
+                        load[l.node->slot] += (n.p.mass + n.p.extra) * l.gain / cap;
                 continue;
             }
         }
-        std::vector<std::pair<float, float>> spans;
+        spans.clear();
         float wsum = 0;
         for (const Link& l : n.links)
-            if (l.under && held.contains(l.to)) {
+            if (l.under && has(l)) {
                 spans.emplace_back(l.lo, l.hi);
                 wsum += 1 / (0.25F + std::fabs(l.lo > 0 ? l.lo : l.hi < 0 ? l.hi : 0.0F));
             }
@@ -366,7 +385,7 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
             // брёвен.
             float len = 0;
             for (const Link& l : n.links)
-                if (l.under && held.contains(l.to))
+                if (l.under && has(l))
                     len += std::max(0.25F, l.hi - l.lo);
             if (flat && !n.p.grounded)
                 worst = std::max(worst, all / (n.p.press * len));
@@ -380,27 +399,28 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
             if (flat && !n.p.grounded)
                 worst = std::max(worst, (n.p.mass * 0.5F + top + n.p.extra) * gap / n.p.bend);
             for (const Link& l : n.links)
-                if (l.under && held.contains(l.to))
-                    load[l.to] += all *
-                                  (1 / (0.25F + std::fabs(l.lo > 0   ? l.lo
-                                                          : l.hi < 0 ? l.hi
-                                                                     : 0.0F))) /
-                                  wsum;
+                if (l.under && has(l))
+                    load[l.node->slot] += all *
+                                          (1 / (0.25F + std::fabs(l.lo > 0   ? l.lo
+                                                                  : l.hi < 0 ? l.hi
+                                                                             : 0.0F))) /
+                                          wsum;
         } else if (!n.p.grounded) {
             float cap = 0;
             for (const Link& l : n.links)
-                if (held.contains(l.to))
+                if (has(l))
                     cap += l.gain;
             worst = std::max(worst, all / std::max(cap, 0.01F));
             for (const Link& l : n.links)
-                if (held.contains(l.to) && l.gain > 0 &&
-                    parts_.at(l.to).p.pos.y <= n.p.pos.y + 0.01F)
-                    load[l.to] += all * l.gain / cap;
+                if (has(l) && l.gain > 0 && l.node->p.pos.y <= n.p.pos.y + 0.01F)
+                    load[l.node->slot] += all * l.gain / cap;
         }
+        if (static_cast<std::size_t>(i) >= whole)
+            continue;
         if (worst > 1)
-            v.crack.push_back(id);
+            v.crack.push_back(n.id);
         else if (worst > 0.6F)
-            v.stress.emplace_back(id, worst);
+            v.stress.emplace_back(n.id, worst);
     }
     return v;
 }

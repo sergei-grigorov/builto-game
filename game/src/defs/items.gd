@@ -4,11 +4,11 @@ class_name Items
 ## tool инструмент, part деталь постройки, fix обстановка, plant что сажает, wear одежда, light свет.
 
 const METALS: Dictionary = {
-	"stone": {"n": "Каменн", "power": 1.0, "hard": 0.55, "dur": 170, "dmg": 1.0},
-	"copper": {"n": "Медн", "power": 1.35, "hard": 0.60, "dur": 260, "dmg": 1.25},
-	"bronze": {"n": "Бронзов", "power": 1.65, "hard": 0.70, "dur": 420, "dmg": 1.5},
+	"stone": {"n": "Каменн", "power": 1.0, "hard": 0.55, "dur": 170, "dmg": 1.2},
+	"copper": {"n": "Медн", "power": 1.35, "hard": 0.60, "dur": 260, "dmg": 1.35},
+	"bronze": {"n": "Бронзов", "power": 1.65, "hard": 0.70, "dur": 420, "dmg": 1.55},
 	"iron": {"n": "Железн", "power": 2.0, "hard": 0.80, "dur": 650, "dmg": 1.8},
-	"steel": {"n": "Стальн", "power": 2.6, "hard": 0.95, "dur": 1200, "dmg": 2.3},
+	"steel": {"n": "Стальн", "power": 2.6, "hard": 0.95, "dur": 1200, "dmg": 2.2},
 }
 ## Материал детали: плотность кг/м3, изгиб (груз в кг на пролёт в м делим на b*h2), сжатие кг/м2, связь кг, горит ли.
 const STUFF: Dictionary = {
@@ -22,6 +22,8 @@ const STUFF: Dictionary = {
 	"cloth": {"rho": 60.0, "press": 300.0, "bend": 100000.0, "crush": 9000.0, "joint": 40.0, "burn": true},
 	"ice": {"rho": 900.0, "press": 3000.0, "bend": 15000.0, "crush": 120000.0, "joint": 60.0, "burn": false},
 }
+
+const DRAG := 24.0
 
 static var all: Dictionary = {}
 
@@ -46,6 +48,8 @@ static func weight(st: Dictionary) -> float:
 	if d.has("part") and st.has("l"):
 		w = w * float(st.l) / float(d.part.size.x)
 	w *= float(st.get("k", 1))
+	if st.id in ["keel", "rib", "mast", "yard"]:
+		w = minf(w, DRAG)  # крупное тащат волоком и катят, поэтому нести можно хоть киль в сто метров
 	return w * float(st.n)
 
 
@@ -93,6 +97,25 @@ static func _fix(id: String, n: String, w: float, size: Vector3, x: Dictionary =
 	_add(id, n, w, "home", d)
 
 
+## Обстановка из старого мира, у которой с тех пор сменился размер, остаётся стоять на том же полу.
+static func refit(id: String, xf: Transform3D, size: Vector3) -> Array:
+	if id != "cannon" or size.y > 0.7:
+		return [xf, size]
+	var now: Vector3 = get_def(id).part.size
+	return [xf.translated_local(Vector3(0, (now.y - size.y) * 0.5, 0)), now]
+
+
+## Язык сменился: у тех же предметов новые названия.
+static func rename() -> void:
+	var was := all
+	all = {}
+	setup()
+	for id: String in all:
+		if was.has(id):
+			was[id].n = all[id].n
+	all = was
+
+
 static func setup() -> void:
 	if not all.is_empty():
 		return
@@ -108,13 +131,13 @@ static func setup() -> void:
 static func _raw() -> void:
 	_add("stick", Lang.t("Палка"), 0.5, "raw", {"fuel": 60, "part": {"stuff": "wood", "size": Vector3(1.6, 0.08, 0.08), "mesh": "p_stick"}, "tool": {"kind": "stick", "power": 0.5, "hard": 0.0, "dmg": 4.0}})
 	_add("firewood", Lang.t("Дрова"), 2.0, "raw", {"fuel": 240, "heat": [{"at": 380, "t": 60, "to": "charcoal", "closed": true}]})
-	_add("bark", Lang.t("Кора"), 0.2, "raw", {"m": "leather", "fuel": 40})
+	_add("bark", Lang.t("Кора"), 0.2, "raw", {"m": "bark", "fuel": 40})
 	_add("fiber", Lang.t("Волокно"), 0.1, "raw", {"st": 50, "fuel": 10, "tinder": true})
 	_add("rope", Lang.t("Верёвка"), 0.3, "raw", {"part": {"stuff": "cloth", "size": Vector3(1.0, 0.04, 0.04), "mesh": "p_peeled1", "ship": true}})
 	for q: Array in [["white", Lang.t("Ромашка")], ["yellow", Lang.t("Лютик")], ["violet", Lang.t("Фиалка")], ["pink", Lang.t("Гвоздика")]]:
 		_add("flower_" + str(q[0]), q[1], 0.05, "raw", {"m": "flower%d" % ["white", "yellow", "violet", "pink"].find(q[0]), "st": 50})
 	_add("brush", Lang.t("Кисть"), 0.2, "tool", {"st": 5, "tool": {"kind": "brush", "power": 0.1, "hard": 0.0, "dmg": 1.0}})
-	_add("rag", Lang.t("Тряпка"), 0.2, "raw", {"m": "cloth"})
+	_add("rag", Lang.t("Тряпка"), 0.2, "raw", {"m": "rag"})
 	_add("thread", Lang.t("Нить"), 0.05, "raw", {"st": 50})
 	_add("cloth", Lang.t("Ткань"), 0.4, "raw")
 	_add("wool", Lang.t("Шерсть"), 0.4, "raw", {"tinder": true, "fuel": 15})
@@ -142,7 +165,7 @@ static func _raw() -> void:
 	_add("mud", Lang.t("Ил"), 3.0, "raw", {"pour": 19})
 	_add("snow", Lang.t("Снег"), 1.0, "raw", {"pour": 7, "heat": [{"at": 60, "t": 8, "to": "water_bowl", "need": "bowl"}]})
 	_add("ice", Lang.t("Лёд"), 3.0, "raw")
-	_add("limestone", Lang.t("Известняк"), 6.0, "raw", {"m": "stone", "heat": [{"at": 700, "t": 60, "to": "lime"}], "part": {"stuff": "stone", "size": Vector3(0.5, 0.3, 0.3), "mesh": "p_block"}})
+	_add("limestone", Lang.t("Известняк"), 6.0, "raw", {"m": "limestone", "heat": [{"at": 700, "t": 60, "to": "lime"}], "part": {"stuff": "stone", "size": Vector3(0.5, 0.3, 0.3), "mesh": "p_block"}})
 	_add("lime", Lang.t("Известь"), 1.5, "raw")
 	_add("coal", Lang.t("Уголь"), 1.5, "raw", {"m": "ore_coal", "fuel": 420, "hot": 1250})
 	_add("charcoal", Lang.t("Древесный уголь"), 0.6, "raw", {"fuel": 260, "hot": 1180})
@@ -152,7 +175,7 @@ static func _raw() -> void:
 	_add("sulfur", Lang.t("Сера"), 1.0, "raw", {"m": "ore_sulfur"})
 	_add("saltpeter", Lang.t("Селитра"), 1.0, "raw", {"m": "ore_saltpeter"})
 	_add("crystal", Lang.t("Кристалл"), 1.0, "raw", {"light": {"r": 5.0, "e": 0.8, "c": Color(0.7, 0.55, 1.0)}})
-	_add("basalt", Lang.t("Базальт"), 7.0, "raw", {"m": "stone", "part": {"stuff": "stone", "size": Vector3(0.42, 0.26, 0.32), "mesh": "p_stone", "vary": 3}})
+	_add("basalt", Lang.t("Базальт"), 7.0, "raw", {"m": "basalt", "part": {"stuff": "stone", "size": Vector3(0.42, 0.26, 0.32), "mesh": "p_stone", "vary": 3}})
 	for q: Array in [["copper", Lang.t("Слиток меди")], ["tin", Lang.t("Слиток олова")], ["bronze", Lang.t("Слиток бронзы")], ["iron", Lang.t("Железный слиток")], ["steel", Lang.t("Стальной слиток")], ["gold", Lang.t("Слиток золота")]]:
 		_add("ingot_" + str(q[0]), q[1], 2.0, "raw")
 	all.ingot_iron.heat = [{"at": 1150, "t": 120, "to": "ingot_steel", "closed": true}]
@@ -170,7 +193,7 @@ static func _raw() -> void:
 	_add("bullet", Lang.t("Пули"), 0.05, "raw", {"st": 60})
 	_add("coin", Lang.t("Монеты"), 0.01, "raw", {"st": 999})
 	_add("salt", Lang.t("Соль"), 0.3, "raw", {"st": 50})
-	_add("rot", Lang.t("Гниль"), 0.2, "raw", {"m": "mud", "st": 50})
+	_add("rot", Lang.t("Гниль"), 0.2, "raw", {"m": "rot", "st": 50})
 	_add("seeds", Lang.t("Семена"), 0.05, "raw", {"st": 50})
 	for q: Array in [["wheat", Lang.t("Семена пшеницы")], ["cabbage", Lang.t("Семена капусты")], ["rice", Lang.t("Семена риса")], ["tea", Lang.t("Семена чая")], ["melon", Lang.t("Семена арбуза")]]:
 		_add("seed_" + str(q[0]), q[1], 0.05, "raw", {"m": "seeds", "st": 50, "plant": q[0]})
@@ -184,7 +207,7 @@ static func _tools() -> void:
 	_tool("shovel", "лопата", "ая", {"w": 1.8, "dmg": 10.0})
 	_tool("hoe", "мотыга", "ая", {"w": 1.5, "dmg": 8.0})
 	_tool("hammer", "молоток", "ый", {"w": 1.4, "dmg": 12.0})
-	_tool("knife", "нож", "ый", {"w": 0.4, "dmg": 11.0})
+	_tool("knife", "нож", "ый", {"w": 0.4, "dmg": 9.0})
 	_tool("saw", "пила", "ая", {"w": 1.0, "dmg": 6.0})
 	_tool("spear", "копьё", "ое", {"w": 1.6, "dmg": 22.0})
 	_tool("sickle", "серп", "", {"w": 0.6, "dmg": 9.0})
@@ -217,7 +240,7 @@ static func _foods() -> void:
 	_food("herb", Lang.t("Лечебная трава"), 0.05, 1.0, 1.0, 6.0, {"st": 50, "plant": "herb", "heal": 5.0})
 	_food("tea", Lang.t("Чайный лист"), 0.05, 0.0, 0.0, 40.0, {"st": 50})
 	_food("egg", Lang.t("Яйцо"), 0.1, 6.0, 2.0, 7.0, {"heat": [{"at": 100, "t": 14, "to": "egg_fried", "over": 16, "bad": "ash", "need": "pan"}]})
-	_food("egg_fried", Lang.t("Яичница"), 0.1, 17.0, 0.0, 1.5, {"m": "egg"})
+	_food("egg_fried", Lang.t("Яичница"), 0.1, 17.0, 0.0, 1.5, {"m": "egg_fried"})
 	_food("cheese", Lang.t("Сыр"), 0.5, 24.0, 0.0, 18.0)
 	_food("honey", Lang.t("Мёд"), 0.4, 18.0, 0.0, 400.0, {"m": "wax", "heal": 3.0})
 	_food("meat", Lang.t("Сырое мясо"), 0.8, 9.0, 0.0, 1.6, {"raw": true, "heat": [{"at": 120, "t": 36, "to": "meat_cooked", "over": 34, "bad": "meat_burnt"}], "smoke": "meat_smoked"})
@@ -255,11 +278,12 @@ static func _gear() -> void:
 	_add("lantern", Lang.t("Фонарь"), 1.0, "gear", {"st": 3, "light": {"r": 13.0, "e": 2.6, "c": Color(1.0, 0.80, 0.50)}, "burn": 3000.0})
 	_add("candle", Lang.t("Свеча"), 0.1, "gear", {"light": {"r": 5.0, "e": 0.75, "c": Color(1.0, 0.80, 0.52)}, "burn": 900.0, "part": {"stuff": "cloth", "size": Vector3(0.08, 0.13, 0.08), "mesh": "candle", "fix": "lamp", "real": true}})
 	_add("lamp", Lang.t("Масляная лампа"), 0.6, "gear", {"st": 5, "light": {"r": 7.0, "e": 1.6, "c": Color(1.0, 0.76, 0.42)}, "burn": 1800.0, "part": {"stuff": "brick", "size": Vector3(0.18, 0.08, 0.16), "mesh": "lamp", "fix": "lamp", "real": true}})
+	Lamps.define()
 	_add("bow", Lang.t("Лук"), 0.9, "gear", {"st": 1, "dur": 180.0, "tool": {"kind": "bow", "power": 1.0, "hard": 0.0, "dmg": 34.0}})
 	_add("arrow", Lang.t("Стрелы"), 0.05, "gear", {"st": 50})
 	_add("musket", Lang.t("Ружьё"), 4.0, "gear", {"st": 1, "dur": 300.0, "tool": {"kind": "gun", "power": 1.0, "hard": 0.0, "dmg": 110.0}})
 	_add("rod", Lang.t("Удочка"), 0.7, "gear", {"st": 1, "dur": 90.0, "tool": {"kind": "rod", "power": 1.0, "hard": 0.0, "dmg": 2.0}})
-	_add("hook", Lang.t("Крючок"), 0.02, "gear")
+	_add("fishhook", Lang.t("Крючок"), 0.02, "gear")
 	_add("paddle", Lang.t("Весло"), 1.6, "gear", {"st": 1, "tool": {"kind": "paddle", "power": 1.0, "hard": 0.0, "dmg": 9.0}})
 	_add("bellows", Lang.t("Меха"), 1.6, "gear", {"st": 1, "tool": {"kind": "bellows", "power": 1.0, "hard": 0.0, "dmg": 2.0}})
 	_add("bucket", Lang.t("Ведро"), 1.2, "gear", {"st": 3, "tool": {"kind": "bucket", "power": 1.0, "hard": 0.0, "dmg": 4.0}})
@@ -300,6 +324,8 @@ static func _builds() -> void:
 	_part("ice_block", Lang.t("Ледяной блок"), "ice", Vector3(0.5, 0.3, 0.3), "p_ice", {"m": "p_ice", "st": 20, "p": {"carry": 0.06}})
 	_part("thatch", Lang.t("Солома"), "thatch", Vector3(1.0, 0.14, 1.0), "p_thatch", {"m": "thatch", "st": 20, "fuel": 30, "tinder": true, "p": {"roof": true, "carry": 0.12}})
 	_part("shingle", Lang.t("Дранка"), "thatch", Vector3(1.0, 0.10, 1.0), "p_shingle", {"m": "p_shingle", "st": 20, "fuel": 90, "p": {"roof": true, "carry": 0.2}})
+	_part("ashlar", Lang.t("Каменная кладка"), "stone", Vector3(1.2, 0.6, 0.4), "p_ashlar", {"m": "p_ashlar", "st": 5, "p": {"carry": 0.11}})
+	_part("plaster", Lang.t("Штукатуреная стена"), "brick", Vector3(1.2, 0.6, 0.3), "p_plaster", {"m": "p_plaster", "st": 5, "p": {"carry": 0.08}})
 	_part("tiles", Lang.t("Черепица"), "brick", Vector3(1.0, 0.12, 1.0), "p_tiles", {"m": "tile", "st": 20, "p": {"roof": true, "carry": 0.03, "fill": 0.5}})
 	_part("sheet", Lang.t("Железный лист"), "metal", Vector3(1.0, 0.04, 1.0), "p_metal", {"m": "p_metal", "st": 20, "p": {"carry": 0.06, "roof": true}})
 	_part("sailcloth", Lang.t("Парусина"), "cloth", Vector3(1.0, 0.03, 1.0), "p_cloth", {"m": "cloth", "st": 20, "p": {"carry": 0.5}})
@@ -307,7 +333,7 @@ static func _builds() -> void:
 	_part("boom", Lang.t("Гик"), "wood", Vector3(3.2, 0.12, 0.12), "p_peeled", {"m": "p_peeled", "st": 3, "fuel": 280, "p": {"far": "p_peeled1", "carry": 0.2, "round": true, "fix": "boom"}})
 	_part("keel", Lang.t("Киль"), "wood", Vector3(4.0, 0.30, 0.24), "p_beam", {"m": "p_beam", "st": 1, "shape": true, "p": {"carry": 0.06}})
 	_part("rib", Lang.t("Шпангоут"), "wood", Vector3(1.0, 0.2, 0.2), "p_beam", {"m": "p_beam", "st": 1, "shape": true, "p": {"carry": 0.22}})
-	_part("mast", Lang.t("Мачта"), "wood", Vector3(4.0, 0.24, 0.24), "p_peeled", {"m": "p_peeled", "st": 1, "p": {"far": "p_peeled1", "carry": 0.07, "round": true}})
+	_part("mast", Lang.t("Мачта"), "wood", Vector3(4.0, 0.24, 0.24), "p_mast", {"m": "p_mast", "st": 1, "p": {"far": "p_mast", "carry": 0.07, "round": true}})
 	_add("sandbag", Lang.t("Мешок с песком"), 12.0, "build", {"m": "sandbag", "st": 5, "part": {"stuff": "cloth", "size": Vector3(0.75, 0.34, 0.4), "mesh": "sandbag", "ship": true}})
 	_add("ropeladder", Lang.t("Верёвочный трап"), 3.0, "build", {"m": "rope", "st": 3, "part": {"stuff": "cloth", "size": Vector3(0.12, 2.0, 0.5), "mesh": "p_peeled1", "ship": true}})
 	_add("rudder", Lang.t("Руль"), 16.0, "build", {"m": "f_rudder", "st": 1, "part": {"stuff": "wood", "size": Vector3(0.6, 1.8, 0.1), "mesh": "f_rudder", "ship": true}})
@@ -325,7 +351,7 @@ static func _builds() -> void:
 	_add("bale", Lang.t("Тюк"), 2.0, "build", {"st": 3})
 	_add("oars", Lang.t("Пара вёсел"), 5.0, "build", {"st": 2, "part": {"stuff": "wood", "size": Vector3(0.3, 0.12, 2.0), "mesh": "p_plank", "ship": true}})
 	_add("shell", Lang.t("Ракушка"), 0.1, "raw", {"st": 40})
-	_add("beads", Lang.t("Ожерелье из ракушек"), 0.2, "raw", {"m": "shell", "st": 10})
+	_add("beads", Lang.t("Ожерелье из ракушек"), 0.2, "raw", {"m": "beads", "st": 10})
 	_add("crate", Lang.t("Ящик"), 7.0, "build", {"st": 2})
 	_add("trunk", Lang.t("Дорожный сундук"), 8.0, "build", {"st": 2, "m": "f_chest"})
 	_add("keg", Lang.t("Бочонок"), 7.0, "build", {"st": 2, "m": "f_barrel"})
@@ -386,5 +412,5 @@ static func _machines() -> void:
 	_fix("helm", Lang.t("Штурвал"), 7.0, Vector3(0.5, 1.4, 0.3))
 	_fix("sail", Lang.t("Парус на мачте"), 9.0, Vector3(0.18, 4.5, 0.18))
 	_fix("anchor", Lang.t("Железный якорь"), 20.0, Vector3(0.5, 0.65, 0.12), {"stuff": "metal"})
-	_fix("cannon", Lang.t("Пушка"), 60.0, Vector3(0.56, 0.6, 1.0), {"stuff": "metal"})
+	_fix("cannon", Lang.t("Пушка"), 60.0, Vector3(0.87, 0.9, 1.7), {"stuff": "metal"})
 	_fix("wheel", Lang.t("Колесо"), 6.0, Vector3(0.94, 0.94, 0.14))

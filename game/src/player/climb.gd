@@ -3,11 +3,14 @@ class_name Climb
 ## at - точка опоры, n - наружу от неё, up - куда лезут, t - доля пути наверх, v - судно, если лезем по нему.
 
 const REACH := 0.72
+const STEP := 1.1  # до реи с вант дотягиваются дальше: сами тянутся к ней
+const WET := 1.9  # из воды хватаются за вант-путенсы под русленем и подтягиваются
+const OVER := 0.2  # до этой доли пути поднимаются по наружной стороне вант, выше перелезают внутрь, к мачте
 
 
-static func find(c: Vector3, rigs := true) -> Dictionary:
+static func find(c: Vector3, rigs := true, wet := false) -> Dictionary:
 	var best := {}
-	var bd := REACH
+	var bd := WET if wet else REACH
 	for id in G.build.structure.near(c, 1.2):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p:
@@ -20,35 +23,65 @@ static func find(c: Vector3, rigs := true) -> Dictionary:
 		if v == null or v.lost or v.global_position.distance_to(c) > v._len + 14.0:
 			continue
 		for p: Build.Piece in v.climbs:
-			var q := _try(p, v.global_transform * p.xf, c)
+			var q := _try(p, v.global_transform * p.xf, c, WET if wet and p.data.get("form", "") == "net" else REACH)
 			if not q.is_empty() and q.d < bd:
 				bd = q.d
 				best = q
 				best.v = v
 	if rigs:
-		for r in Rig.hosts:
-			if r.spars.is_empty():
-				continue
-			var host := r.get_parent() as Node3D
-			for p in r.spars:
-				if p.fix != "yard":
-					continue
-				var t := host.global_transform * Rig.now(p)
-				var a := t * Vector3(-p.size.x * 0.48, 0, 0)
-				var b := t * Vector3(p.size.x * 0.48, 0, 0)
-				var at := Geometry3D.get_closest_point_to_segment(c, a, b)
-				# Ноги на верте под реей, грудь у самой реи.
-				var foot := at - Vector3(0, 0.30, 0)
-				var d := foot.distance_to(c)
-				if d < bd:
-					bd = d
-					best = {"at": foot, "n": t.basis.z.normalized() * (1.0 if (c - at).dot(t.basis.z) >= 0.0 else -1.0), "up": Vector3.ZERO, "along": (b - a).normalized(), "t": 0.5, "d": d}
-					if host is Vehicle:
-						best.v = host
+		var y := yard(c)
+		if not y.is_empty() and y.d < bd:
+			best = y
 	return best
 
 
-static func _try(p: Build.Piece, xf: Transform3D, c: Vector3) -> Dictionary:
+## Рея рядом: за неё держатся руками, ноги на пертах под ней.
+static func yard(c: Vector3, bd := REACH) -> Dictionary:
+	var best := {}
+	for r in Rig.hosts:
+		if r.spars.is_empty():
+			continue
+		var host := r.get_parent() as Node3D
+		for p in r.spars:
+			if p.fix != "yard":
+				continue
+			var t := host.global_transform * Rig.now(p)
+			var a := t * Vector3(-p.size.x * 0.48, 0, 0)
+			var b := t * Vector3(p.size.x * 0.48, 0, 0)
+			var at := Geometry3D.get_closest_point_to_segment(c, a, b)
+			# Ноги на верте под реей, грудь у самой реи.
+			var foot := at - Vector3(0, 0.30, 0)
+			var d := foot.distance_to(c)
+			if d < bd:
+				bd = d
+				best = {"at": foot, "n": t.basis.z.normalized() * (1.0 if (c - at).dot(t.basis.z) >= 0.0 else -1.0), "up": Vector3.ZERO, "along": (b - a).normalized(), "t": 0.5, "d": d}
+				if host is Vehicle:
+					best.v = host
+	return best
+
+
+## С вант на рею и обратно: вверх и вниз лезут, не цепляясь за реи по пути, а вбок - переходят на рею, если она рядом.
+## was - за что держались в прошлый раз, stick - куда тянут.
+static func next(c: Vector3, was: Dictionary, stick: Vector2, rigs: bool, wet := false) -> Dictionary:
+	var side := absf(stick.x) > absf(stick.y) * 1.2 and absf(stick.x) > 0.3
+	if was.get("net", false):
+		if side:
+			var y := yard(c, STEP)
+			if not y.is_empty():
+				return y
+		return find(c, false, wet or was.get("out", false))
+	if was.has("along"):
+		if absf(stick.y) > 0.5 and not side:
+			var q := find(c, false)
+			if q.get("net", false):
+				return q
+		var y := yard(c, STEP)
+		if not y.is_empty():
+			return y
+	return find(c, rigs, wet)
+
+
+static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) -> Dictionary:
 	var a: Vector3
 	var b: Vector3
 	var n: Vector3
@@ -68,12 +101,15 @@ static func _try(p: Build.Piece, xf: Transform3D, c: Vector3) -> Dictionary:
 		var t := clampf((o - lo).dot(hi - lo) / (hi - lo).length_squared(), 0.0, 1.0)
 		var at := Geometry3D.get_closest_point_to_segment(o, G.vec(q[0]).lerp(G.vec(q[2]), t), G.vec(q[1]).lerp(G.vec(q[3]), t))
 		var d := at.distance_to(o)
-		if d > REACH:
+		if d > reach:
 			return {}
 		n = (xf.basis * (hi - lo).cross(G.vec(q[1]) - G.vec(q[0]))).normalized()
-		if n.dot(c - xf * at) < 0.0:
+		# Держатся всегда изнутри, со стороны мачты: спустившись, стоишь на палубе, а не за бортом.
+		# А кто поднимается из воды, висит снаружи, пока не минует планширь.
+		if n.dot(xf.basis.z * float(p.data.side)) > 0.0:
 			n = -n
-		return {"at": xf * at, "n": n, "up": (xf.basis * (hi - lo)).normalized(), "t": t, "d": d, "net": true}
+		var out := t < OVER and (reach > REACH or (o.z - at.z) * float(p.data.side) > 0.0)
+		return {"at": xf * at, "n": -n if out else n, "up": (xf.basis * (hi - lo)).normalized(), "t": t, "d": d, "net": true, "out": out}
 	else:
 		return {}
 	var at := Geometry3D.get_closest_point_to_segment(c, a, b)
@@ -83,3 +119,67 @@ static func _try(p: Build.Piece, xf: Transform3D, c: Vector3) -> Dictionary:
 	if n.dot(c - at) < 0.0:
 		n = -n
 	return {"at": at, "n": n, "up": (b - a).normalized(), "t": (at - a).length() / maxf((b - a).length(), 0.01), "d": d}
+
+
+const LOW := 1.25  # через такой борт перелезают из воды сами, выше - по трапу
+
+
+## Насколько край борта у этого места выше того, на чём игрок держится: воды или земли под ногами.
+static func rise(v: Vehicle, at: Vector3) -> float:
+	var o := v.global_transform.affine_inverse() * at
+	var y := INF
+	var bd := 1e9
+	for i in v._cols.size() / 5:
+		var d := Vector2(v._cols[i * 5] - o.x, v._cols[i * 5 + 1] - o.z).length_squared()
+		if d < bd:
+			bd = d
+			y = (v.global_transform * Vector3(v._cols[i * 5], v._cols[i * 5 + 3], v._cols[i * 5 + 1])).y
+	if y == INF:
+		y = (v.global_transform * Vector3(o.x, v.floor_at(Vector3(o.x, 9.0, o.z)), o.z)).y  # плот: борта нет, есть верх брёвен
+	var p := G.player
+	return y - (G.water.level(p.global_position) if p.in_water else p.global_position.y)
+
+
+## Спущено ли с борта до воды то, по чему лезут.
+static func let_down(v: Vehicle) -> bool:
+	for p in v.climbs:
+		if p.item == "ladder" or p.data.get("form", "") == "hang":
+			var b := v.global_transform * p.xf * Vector3(0, -p.size.y * 0.5, 0)
+			if b.y < G.water.level(b) + 0.7:
+				return true
+	return false
+
+
+## Куда встать на борту: ближайшее к игроку свободное место на полу или палубе. INF - некуда.
+static func berth(v: Vehicle) -> Vector3:
+	var space := v.get_world_3d().direct_space_state
+	var me := v.global_transform.affine_inverse() * G.player.global_position
+	var spots: Array[Vector3] = []
+	var top := -INF
+	for i in v._cols.size() / 5:
+		top = maxf(top, v._cols[i * 5 + 3])
+	if top == -INF:
+		top = 1.0
+	var n := Vector2(ceilf(v._wide / 0.28), ceilf(v._len / 0.28)) * 0.5
+	for i in range(-int(n.x), int(n.x) + 1):
+		for j in range(-int(n.y), int(n.y) + 1):
+			var o := Vector3(i * 0.28, top + 0.3, j * 0.28)
+			var y := v._floor(o, -0.04)
+			if y > -900.0 and absf(o.x) < maxf(0.15, v._wide * 0.5 - 0.35):
+				spots.append(Vector3(o.x, y, o.z))
+	# Сперва низкие и ближние: на дно лодки, а не на банку и не на планширь.
+	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return G.flat(a - me).length() + a.y * 5.0 < G.flat(b - me).length() + b.y * 5.0)
+	var sh := CapsuleShape3D.new()
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.collision_mask = G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE
+	q.exclude = [G.player.get_rid()]
+	for r: float in [0.26, 0.17]:
+		sh.radius = r
+		sh.height = 1.5
+		for o in spots:
+			var at := v.global_transform * o
+			q.transform = Transform3D(Basis.IDENTITY, at + Vector3(0, 0.10 + sh.height * 0.5, 0))
+			if space.intersect_shape(q, 1).is_empty():
+				return at
+	return Vector3.INF

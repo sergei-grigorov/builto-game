@@ -10,6 +10,28 @@ var wild: Dictionary = {}  # ключ -> {t, node, kind, ref, p}
 const WILD := 26
 
 
+## Огни на этом судне.
+func aboard(v: Vehicle) -> Array[Fire]:
+	var out: Array[Fire] = []
+	for f in list:
+		if f.host == v:
+			out.append(f)
+	return out
+
+
+## Огни, стоящие на этих деталях постройки.
+func standing(ids: Array[int]) -> Array[Fire]:
+	var out: Array[Fire] = []
+	for f in list:
+		if f.host or f.folk or not f.hole.is_empty():
+			continue
+		var h := G.ray(f.global_position + Vector3(0, 0.1, 0), f.global_position - Vector3(0, 0.25, 0), G.LAYER_BUILD | G.LAYER_TERRAIN, [f.get_rid()])
+		var q: Build.Piece = G.build.piece_at(h.collider, h.shape) if not h.is_empty() else null
+		if q and ids.has(q.id):
+			out.append(f)
+	return out
+
+
 func make(p: Vector3, kind: String, yaw := 0.0) -> Fire:
 	var f := Fire.new()
 	f.kind = kind
@@ -321,3 +343,20 @@ func restore(a: Array) -> void:
 	for q: Dictionary in a:
 		var f := make(G.vec(q.p), q.kind, q.get("yaw", 0.0))
 		f.restore(q)
+		if not (q.get("on_v", []) as Array).is_empty():
+			_seats.append([f, q.on_v])
+
+
+var _seats := []
+
+
+## Суда загружаются после огней: рассадить огни по своим местам.
+func reseat() -> void:
+	for s: Array in _seats:
+		var f: Fire = s[0]
+		var i := int(s[1][0])
+		if i < G.game.vehicles.get_child_count():
+			var v := G.game.vehicles.get_child(i) as Vehicle
+			f.global_transform = v.global_transform * G.arr_xf(s[1][1])
+			f.ride(v)
+	_seats.clear()

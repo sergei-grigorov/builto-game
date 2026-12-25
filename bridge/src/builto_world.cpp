@@ -1,6 +1,7 @@
 #include "builto_world.hpp"
 
 #include "builto/noise.hpp"
+#include "builto/relief.hpp"
 #include "builto/thin.hpp"
 
 #include <algorithm>
@@ -53,12 +54,55 @@ Array to_arrays(const MeshData& m) {
     return out;
 }
 
-/// Часть сетки: треугольники, где keep.
-MeshData pick(const MeshData& m, const std::vector<bool>& keep, bool want) {
+/// Обратно из массивов движка: то, что отдал to_arrays.
+MeshData from_arrays(const Array& a) {
+    MeshData m;
+    if (a.size() < 7)
+        return m;
+    const PackedVector3Array p = a[0], nr = a[1];
+    const PackedColorArray c = a[2];
+    const PackedVector2Array uv = a[3], uv2 = a[5];
+    const PackedInt32Array idx = a[4];
+    const PackedByteArray turf = a[6];
+    const auto n = static_cast<std::size_t>(p.size());
+    m.pos.resize(n * 3);
+    m.nrm.resize(n * 3);
+    m.col.resize(n * 4);
+    m.uv.resize(n * 2);
+    m.uv2.resize(n * 2);
+    const Vector3 *pp = p.ptr(), *pn = nr.ptr();
+    const Color* pc = c.ptr();
+    const Vector2 *pu = uv.ptr(), *pv = uv2.ptr();
+    for (std::size_t q = 0; q < n; ++q) {
+        for (int k = 0; k < 3; ++k) {
+            m.pos[q * 3 + static_cast<std::size_t>(k)] = pp[q][k];
+            m.nrm[q * 3 + static_cast<std::size_t>(k)] = pn[q][k];
+        }
+        for (int k = 0; k < 4; ++k)
+            m.col[q * 4 + static_cast<std::size_t>(k)] = pc[q][k];
+        for (int k = 0; k < 2; ++k) {
+            m.uv[q * 2 + static_cast<std::size_t>(k)] = pu[q][k];
+            m.uv2[q * 2 + static_cast<std::size_t>(k)] = pv[q][k];
+        }
+    }
+    m.idx.assign(idx.ptr(), idx.ptr() + idx.size());
+    m.turf.assign(turf.ptr(), turf.ptr() + turf.size());
+    return m;
+}
+
+PackedInt32Array to_ints(const std::vector<std::int32_t>& from) {
+    PackedInt32Array idx;
+    idx.resize(static_cast<int64_t>(from.size()));
+    std::memcpy(idx.ptrw(), from.data(), from.size() * sizeof(std::int32_t));
+    return idx;
+}
+
+/// Часть сетки: треугольники одного вида.
+MeshData pick(const MeshData& m, const std::vector<builto::Cover>& is, builto::Cover want) {
     MeshData out;
     std::vector<std::int32_t> at(m.pos.size() / 3, -1);
-    for (std::size_t t = 0; t < keep.size(); ++t) {
-        if (keep[t] != want)
+    for (std::size_t t = 0; t < is.size(); ++t) {
+        if (is[t] != want)
             continue;
         for (std::size_t k = 0; k < 3; ++k) {
             const auto v = static_cast<std::size_t>(m.idx[t * 3 + k]);
@@ -81,32 +125,23 @@ MeshData pick(const MeshData& m, const std::vector<bool>& keep, bool want) {
     return out;
 }
 
-/// Сетка для показа: отдельно сплошная трава (её рисует самый лёгкий шейдер), отдельно всё
-/// остальное, у каждой - две прореженные для дали. Последним идёт россыпь для столкновений.
-Array to_view(const MeshData& m) {
+/// Сетка для показа, по видам земли (Cover): каждый рисует свой шейдер, у каждого - две прореженные
+/// для дали. Последней идёт россыпь для столкновений. wide - на сколько шагов сетки отступить от
+/// края травы.
+Array to_view(const MeshData& m, int wide) {
     Array out;
     if (m.idx.empty())
         return out;
-    std::vector<bool> grass(m.idx.size() / 3);
-    for (std::size_t t = 0; t < grass.size(); ++t) {
-        bool all = true;
-        for (std::size_t k = 0; k < 3; ++k) {
-            const auto v = static_cast<std::size_t>(m.idx[t * 3 + k]);
-            all = all && m.uv[v * 2] > 0.62F && m.nrm[v * 3 + 1] > 0.5F;
-        }
-        grass[t] = all;
-    }
-    for (const bool want : {true, false}) {
-        const MeshData part = pick(m, grass, want);
+    const std::vector<builto::Cover> is = builto::covers(m, wide);
+    using enum builto::Cover;
+    for (const builto::Cover want : {turf, bare, edge, rock, rest}) {
+        const MeshData part = pick(m, is, want);
         Array a = to_arrays(part);
         Array far;
         if (!a.is_empty()) {
             a.resize(7);
             for (const auto& t : thin(part, {0.03F, 0.07F})) {
-                PackedInt32Array idx;
-                idx.resize(static_cast<int64_t>(t.size()));
-                std::memcpy(idx.ptrw(), t.data(), t.size() * sizeof(std::int32_t));
-                far.push_back(idx);
+                far.push_back(to_ints(t));
             }
             a.push_back(far);
         }
@@ -155,10 +190,51 @@ void BuiltoWorld::setup(int64_t seed, int version) {
     world_ = std::make_unique<World>(static_cast<std::uint32_t>(seed), version);
 }
 Array BuiltoWorld::build_chunk(Vector3i k) const {
-    return to_view(world_->build_chunk({k.x, k.y, k.z}));
+    return to_view(world_->build_chunk({k.x, k.y, k.z}), world_->soft() ? 1 : 0);
 }
 Array BuiltoWorld::build_part(Vector3i k) const {
-    return to_view(world_->build_part({k.x, k.y, k.z}));
+    return to_view(world_->build_part({k.x, k.y, k.z}), world_->soft() ? 4 : 0);
+}
+Array BuiltoWorld::ground_cells(const Array& land, double cell) const {
+    Array out;
+    for (const ChunkKey& k : builto::ground_cells(from_arrays(land), f(cell)))
+        out.push_back(Vector3i(k.x, k.y, k.z));
+    return out;
+}
+namespace {
+builto::Lumps lumps; // одна на всю игру: задаётся до первого куска земли
+}
+
+void BuiltoWorld::set_lumps(const PackedByteArray& height, int size) {
+    if (height.size() == static_cast<int64_t>(size) * size)
+        lumps = builto::Lumps(std::vector<std::uint8_t>(height.ptr(), height.ptr() + height.size()),
+                              size);
+}
+
+Array BuiltoWorld::relief(const Array& land, const Array& cells, double cell, Vector3i fine,
+                          Vector3 at, const PackedFloat32Array& walls) const {
+    const MeshData m = from_arrays(land);
+    std::vector<builto::Wall> w;
+    for (int64_t i = 0; i + 9 < walls.size(); i += 10)
+        w.push_back({walls[i], walls[i + 1], walls[i + 2], walls[i + 3], walls[i + 4], walls[i + 5],
+                     walls[i + 6], walls[i + 7], walls[i + 8], walls[i + 9]});
+    Array out;
+    for (int64_t i = 0; i < cells.size(); ++i) {
+        const Vector3 lo = Vector3(static_cast<Vector3i>(cells[i])) * f(cell);
+        const Vector3 hi = lo + Vector3(f(cell), f(cell), f(cell));
+        const builto::Relief r =
+            builto::relief(m, v3(lo), v3(hi), {fine.x, fine.y, fine.z}, v3(at), w, lumps);
+        Array a = to_arrays(r.mesh);
+        if (!a.is_empty()) {
+            PackedByteArray made;
+            made.resize(static_cast<int64_t>(r.made.size()));
+            std::memcpy(made.ptrw(), r.made.data(), r.made.size());
+            a.push_back(made);
+            a.push_back(Array::make(to_ints(r.half), to_ints(r.rare)));
+        }
+        out.push_back(a);
+    }
+    return out;
 }
 bool BuiltoWorld::split(Vector3i k) const {
     return world_->split({k.x, k.y, k.z});
@@ -174,6 +250,7 @@ Dictionary BuiltoWorld::column(double x, double z) const {
     d["moist"] = c.moist;
     d["rock"] = c.rock;
     d["river"] = c.river;
+    d["salt"] = c.salt;
     d["table"] = c.table;
     d["lava"] = c.lava;
     d["biome"] = c.biome;
@@ -201,6 +278,10 @@ double BuiltoWorld::surface(double x, double z, double from) const {
 double BuiltoWorld::top(double x, double z) const {
     return world_->top(f(x), f(z));
 }
+Dictionary BuiltoWorld::dent(Vector3 p, double r, double deep) {
+    return to_dict(world_->dent(v3(p), f(r), f(deep)));
+}
+
 Dictionary BuiltoWorld::dig(Vector3 p, double r, double max_hard, double squash) {
     return to_dict(world_->dig(v3(p), f(r), f(max_hard), f(squash)));
 }
@@ -212,6 +293,32 @@ Dictionary BuiltoWorld::pack(Vector3 p, double r) {
 }
 Dictionary BuiltoWorld::paint(Vector3 p, double r, int mat) {
     return to_dict(world_->paint(v3(p), f(r), static_cast<Mat>(mat)));
+}
+void BuiltoWorld::set_roads(int id, const PackedFloat32Array& data) {
+    world_->set_roads(id, std::vector<float>(data.ptr(), data.ptr() + data.size()));
+}
+void BuiltoWorld::set_soft(bool on) {
+    world_->set_soft(on);
+}
+PackedFloat32Array BuiltoWorld::cobbles(int cx, int cz) const {
+    const std::vector<float> v = world_->cobbles(cx, cz);
+    PackedFloat32Array out;
+    out.resize(static_cast<int64_t>(v.size()));
+    std::copy(v.begin(), v.end(), out.ptrw());
+    return out;
+}
+PackedByteArray BuiltoWorld::lawn(int cx, int cz) const {
+    const std::vector<std::uint8_t> v = world_->lawn(cx, cz);
+    PackedByteArray out;
+    out.resize(static_cast<int64_t>(v.size()));
+    std::copy(v.begin(), v.end(), out.ptrw());
+    return out;
+}
+Array BuiltoWorld::rims(int cx, int cz) const {
+    return to_arrays(world_->rims(cx, cz));
+}
+double BuiltoWorld::road(double x, double z) const {
+    return world_->road(f(x), f(z));
 }
 Dictionary BuiltoWorld::roof(Vector3 p) const {
     const Roof r = world_->roof(v3(p));
@@ -249,7 +356,9 @@ PackedFloat32Array BuiltoWorld::water_tile(int cx, int cz) const {
     return out;
 }
 PackedFloat32Array BuiltoWorld::scatter(int cx, int cz, double size) const {
-    const auto list = world_->gen().scatter(cx, cz, f(size));
+    auto list = world_->gen().scatter(cx, cz, f(size));
+    // На дороге ничего не растёт.
+    std::erase_if(list, [this](const Scatter& s) { return world_->road(s.x, s.z) > 0.35F; });
     PackedFloat32Array out;
     out.resize(static_cast<int64_t>(list.size()) * 8);
     float* w = out.ptrw();
@@ -339,6 +448,9 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("setup", "seed", "version"), &BuiltoWorld::setup);
     ClassDB::bind_method(D_METHOD("build_chunk", "key"), &BuiltoWorld::build_chunk);
     ClassDB::bind_method(D_METHOD("build_part", "key"), &BuiltoWorld::build_part);
+    ClassDB::bind_method(D_METHOD("ground_cells", "land", "cell"), &BuiltoWorld::ground_cells);
+    ClassDB::bind_method(D_METHOD("relief", "land", "cells", "cell", "fine", "at", "walls"),
+                         &BuiltoWorld::relief);
     ClassDB::bind_method(D_METHOD("split", "key"), &BuiltoWorld::split);
     ClassDB::bind_method(D_METHOD("build_far", "x", "z", "size", "res"), &BuiltoWorld::build_far);
     ClassDB::bind_method(D_METHOD("column", "x", "z"), &BuiltoWorld::column);
@@ -349,10 +461,17 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("material", "p"), &BuiltoWorld::material);
     ClassDB::bind_method(D_METHOD("surface", "x", "z", "from"), &BuiltoWorld::surface);
     ClassDB::bind_method(D_METHOD("top", "x", "z"), &BuiltoWorld::top);
+    ClassDB::bind_method(D_METHOD("dent", "p", "r", "deep"), &BuiltoWorld::dent);
     ClassDB::bind_method(D_METHOD("dig", "p", "r", "max_hard", "squash"), &BuiltoWorld::dig);
     ClassDB::bind_method(D_METHOD("pour", "p", "volume", "mat"), &BuiltoWorld::pour);
     ClassDB::bind_method(D_METHOD("pack", "p", "r"), &BuiltoWorld::pack);
     ClassDB::bind_method(D_METHOD("paint", "p", "r", "mat"), &BuiltoWorld::paint);
+    ClassDB::bind_method(D_METHOD("set_roads", "id", "data"), &BuiltoWorld::set_roads);
+    ClassDB::bind_method(D_METHOD("set_soft", "on"), &BuiltoWorld::set_soft);
+    ClassDB::bind_method(D_METHOD("cobbles", "cx", "cz"), &BuiltoWorld::cobbles);
+    ClassDB::bind_method(D_METHOD("lawn", "cx", "cz"), &BuiltoWorld::lawn);
+    ClassDB::bind_method(D_METHOD("rims", "cx", "cz"), &BuiltoWorld::rims);
+    ClassDB::bind_method(D_METHOD("road", "x", "z"), &BuiltoWorld::road);
     ClassDB::bind_method(D_METHOD("roof", "p"), &BuiltoWorld::roof);
     ClassDB::bind_method(D_METHOD("water_level", "x", "z"), &BuiltoWorld::water_level);
     ClassDB::bind_method(D_METHOD("flood", "x", "z", "r"), &BuiltoWorld::flood);
@@ -367,6 +486,8 @@ void BuiltoWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("load_chunk", "key", "data"), &BuiltoWorld::load_chunk);
     ClassDB::bind_method(D_METHOD("save_water"), &BuiltoWorld::save_water);
     ClassDB::bind_method(D_METHOD("load_water", "data"), &BuiltoWorld::load_water);
+    ClassDB::bind_static_method("BuiltoWorld", D_METHOD("set_lumps", "height", "size"),
+                                &BuiltoWorld::set_lumps);
     ClassDB::bind_static_method("BuiltoWorld", D_METHOD("material_color", "m"),
                                 &BuiltoWorld::material_color);
     ClassDB::bind_static_method("BuiltoWorld", D_METHOD("material_hardness", "m"),

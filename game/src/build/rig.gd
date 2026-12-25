@@ -52,11 +52,17 @@ func _pieces() -> Array:
 
 func refresh() -> void:
 	dirty = false
+	_tall_of = -1
 	_by.clear()
 	spars.clear()
 	lines.clear()
 	crane.pulleys.clear()
+	_floors.clear()
+	_deep.clear()
 	for p: Build.Piece in _pieces():
+		if p.data.get("form", "") == "deck":
+			var k := [int(p.data.keel), snappedf(float(p.data.at[0]), 0.1), snappedf(float(p.data.at[1]), 0.1), float(p.data.y)]
+			_floors[k] = k
 		if p.data.has("rid"):
 			_by[int(p.data.rid)] = p
 		if p.fix == "line":
@@ -90,7 +96,8 @@ func refresh() -> void:
 	for p in lines:
 		_view_line(p)
 	_sig = -1e6
-	_strings()
+	if not _ropes.is_empty() or G.player == null or not is_inside_tree():
+		_strings()  # у только что появившегося судна канаты ложатся в следующем кадре: вместе с парусами это рывок
 
 
 func _drop(p: Build.Piece) -> void:
@@ -215,8 +222,12 @@ static func area(p: Build.Piece) -> float:
 func _top(p: Build.Piece) -> float:
 	var c := pivot(p)
 	var top := c.y
-	for q: Build.Piece in _pieces():
-		if upright(q) and G.flat(q.xf.origin - c).length() < 0.45:
+	var list := _pieces()
+	if _tall_of != list.size():
+		_tall_of = list.size()
+		_tall.assign(list.filter(func(q: Build.Piece) -> bool: return upright(q)))
+	for q in _tall:
+		if G.flat(q.xf.origin - c).length() < 0.45:
 			top = maxf(top, q.xf.origin.y + q.size.x * 0.5)
 	return top
 
@@ -249,7 +260,8 @@ func measure(p: Build.Piece) -> Dictionary:
 
 func _view_spar(p: Build.Piece) -> void:
 	if not _views.has(p):
-		var s := G.model("p_peeled1", self)
+		var s := G.model("", self)
+		s.mesh = _mesh_of("spar")
 		var c := G.model("", self)
 		var r := G.model("", self)
 		r.mesh = _mesh_of("tube")
@@ -258,10 +270,11 @@ func _view_spar(p: Build.Piece) -> void:
 		_views[p] = [s, c, r]
 	(_views[p][1] as MeshInstance3D).mesh = _mesh_of("square" if p.fix == "yard" else "gaff" if p.data.get("sail", {}).has("gaff") else "slant")
 	if p.data.get("sail", {}).has("gaff") and _views[p].size() == 3:
-		var g := G.model("p_peeled1", self)
+		var g := G.model("", self)
+		g.mesh = _mesh_of("spar")
 		Shade.cast(g, true)
 		_views[p].append(g)
-	var tint := Color(str(p.data.sail.get("c", "f1e6cb"))) if p.data.has("sail") else Color.WHITE
+	var tint := Color(str(p.data.sail.get("c", LINEN))) if p.data.has("sail") else Color.WHITE
 	for n: MeshInstance3D in [_views[p][1], _views[p][2]]:
 		n.set_instance_shader_parameter("tint", tint)
 	_pose_spar(p, 0.0)
@@ -279,13 +292,20 @@ func _view_line(p: Build.Piece) -> void:
 		n.mesh = _mesh_of("slant")
 		Shade.cast(n, true)
 		_views[p] = [n]
-	(_views[p][0] as MeshInstance3D).set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", "f1e6cb"))))
+	(_views[p][0] as MeshInstance3D).set_instance_shader_parameter("tint", Color(str(p.data.get("sail", {}).get("c", LINEN))))
 
 
-const HEMP := Color("b99a63")
+const HEMP := Color("c9a876")
+const LINEN := "fbf4e4"  # парусина без краски
 
 var _ropes: Array[MultiMeshInstance3D] = []  # канаты, блоки, бухты
+var _holds: Array[MultiMeshInstance3D] = []  # крепления: поручни, кофель-планки, утки
 var _sig := 0.0
+var _lag := 0.0  # сколько не двигали снасти
+var _fat := 1.0  # во сколько раз канаты толще настоящих, см. _strings
+var _away := 0.0
+var _tall: Array[Build.Piece] = []  # стоячие брёвна: мачты и их куски
+var _tall_of := -1  # из скольких деталей их выбирали
 
 
 ## Как канат идёт на самом деле: не напрямую в борт, а через блоки, до нагеля, где лежит бухтой.
@@ -296,26 +316,43 @@ func path(p: Build.Piece) -> Array:
 	var hi := a if a.y >= b.y else b
 	var lo := b if a.y >= b.y else a
 	var s := spar_of(p)
+	var q: Build.Piece = _by.get(int(p.data.b[0] if lo == b else p.data.a[0]))
+	var form := str(q.data.get("form", "")) if q else ""
+	var m := _rail(q, lo) if form == "rib" and q.data.get("top") is Array else {}
 	match str(p.data.role):
 		"halyard":
 			var o := pivot(s)
 			var top := Vector3(o.x, _top(s) - 0.06, o.z)
+			if form == "deck" or m.is_empty() and G.flat(lo - o).length() < 2.4:
+				# Фал ведут на кофель-планку у мачты: там он обёрнут вокруг нагеля и лежит бухтой.
+				var mast := mast_of(s)
+				lo = _fife(s, mast.xf.origin if mast and upright(mast) else o, lo)
+			elif not m.is_empty():
+				lo = m.pin
 			var y := now(s) * Vector3(-s.size.x * 0.5 if s.fix == "boom" else 0.0, 0.05, 0)
 			if s.fix == "boom" and s.data.has("sail"):
 				y.y += float(s.data.sail.h) * float(s.data.get("up", 0.0))
-			return [[[[lo, top, y], 0.022]], [top, y], [lo]]
+			return [[[[lo, top, y], 0.032]], [top, y], [lo]]
 		"brace", "sheet":
 			var o := pivot(s)
 			var inn := ((o - lo) * Vector3(1, 0, 1)).normalized()
-			var q: Build.Piece = _by.get(int(p.data.b[0] if lo == b else p.data.a[0]))
-			var pin := lo + inn * 0.85 + Vector3(0, 0.02, 0) if q and q.data.get("form", "") == "deck" else lo + inn * 0.30 - Vector3(0, 0.55, 0)
-			return [[[[hi, lo, pin], 0.020]], [hi, lo], [pin]]
+			if not m.is_empty():
+				return [[[[hi, m.block, m.over, m.pin], 0.030]], [hi, m.block], [m.pin]]
+			if form == "deck":
+				# Шкот на палубу: блок на рыме, конец на утке.
+				var pin := lo + inn * 0.85 + Vector3(0, 0.10, 0)
+				_mounts.append(["cleat", Transform3D(Basis(inn, Vector3.UP, inn.cross(Vector3.UP)), lo + inn * 0.85)])
+				return [[[[hi, lo + Vector3(0, 0.14, 0), pin], 0.030]], [hi, lo + Vector3(0, 0.12, 0)], [lo + inn * 1.12 + Vector3(0, 0.02, 0)]]
+			var pin := lo + inn * 0.30 - Vector3(0, 0.55, 0)
+			return [[[[hi, lo, pin], 0.030]], [hi, lo], [pin]]
 		"shroud":
+			if not m.is_empty():
+				lo = m.block - Vector3(0, 0.06, 0)
 			var x := (hi - lo).normalized()
-			return [[[[lo + x * 0.55, hi], 0.026], [[lo, lo + x * 0.55], 0.012]], [lo + x * 0.12, lo + x * 0.55], []]
+			return [[[[lo + x * 0.55, hi], 0.040], [[lo, lo + x * 0.55], 0.018]], [lo + x * 0.12, lo + x * 0.55], []]
 		"stay":
 			var x := (hi - lo).normalized()
-			return [[[[lo, hi], 0.030]], [lo + x * 0.25, hi - x * 0.2], []]
+			return [[[[lo, hi], 0.045]], [lo + x * 0.25, hi - x * 0.2], []]
 		"steer":
 			if p.data.get("iron", false):
 				return [[[[a, b], 0.030]], [], []]
@@ -326,25 +363,88 @@ func path(p: Build.Piece) -> Array:
 			for e: float in [-1.0, 1.0]:
 				var q0 := a + z * 0.55 * e
 				var q1 := Vector3(b.x, lerpf(a.y, b.y, 0.6), b.z) + z * 0.50 * e - v * 0.45
-				out.append([[a, q0, q1, b], 0.018])
+				out.append([[a, q0, q1, b], 0.028])
 				bl.append(q0)
 				bl.append(q1)
 			return [out, bl, []]
-	return [[[[a, b], 0.028]], [], []]
+	return [[[[a, b], 0.040]], [], []]
+
+
+var _floors: Dictionary = {}  # пролёты палуб: [киль, от, до, высота]
+var _deep: Dictionary = {}  # [шпангоут, борт] -> насколько палуба ниже кромки борта
+var _mounts: Array = []  # куда канаты приходят: [вид, место]; кладутся сами, вместе с канатами
+var _slots: Dictionary = {}  # сколько канатов уже пришло на эту планку
+
+
+## Крепление на борту над шпангоутом: у малых судов - низкий поручень поверх планширя, у больших - планка изнутри.
+## {block - блок на поручне, over - где конец перегибается внутрь, pin - нагель с бухтой}.
+func _rail(q: Build.Piece, lo: Vector3) -> Dictionary:
+	var e := 1.0 if (q.xf.affine_inverse() * lo).z >= 0.0 else -1.0
+	var top := float(q.data.top[1 if e > 0.0 else 0])
+	var at := q.xf * Vector3(0, top - q.size.y * 0.5 + 0.10, Shaped.breadth(q.data, top) * e)
+	var out := (q.xf.basis.z * e).normalized()
+	var up := q.xf.basis.y.normalized()
+	var x := q.xf.basis.x.normalized()
+	var key := [q.data.get("rid", 0), e]
+	var n := int(_slots.get(key, 0))
+	_slots[key] = n + 1
+	# Планку вешают изнутри на высокий фальшборт; где палуба почти вровень с бортом, нагели стоят поверху.
+	var deep: float = _deep.get(key, -1.0)
+	if deep < 0.0:
+		deep = 9.0
+		for k: Array in _floors:
+			if k[0] == int(q.data.get("keel", 0)) and float(q.data.x) > k[1] - 0.1 and float(q.data.x) < k[2] + 0.1 and k[3] < top + 0.05:
+				deep = minf(deep, maxf(0.0, top - k[3]))
+		_deep[key] = deep
+	var big := float(q.data.w) > 2.8 and deep > 0.62
+	if n == 0:
+		_mounts.append(["pinrail", Transform3D(Basis(x, up, x.cross(up)), at - out * 0.23 - up * 0.58 if big else at)])
+	at += x * [0.17, -0.17, 0.0][n % 3]  # мимо головы шпангоута
+	return {"block": at + up * (0.10 if big else 0.34), "over": at - out * 0.22 + up * 0.05, "pin": at - out * 0.27 - up * (0.34 if big else minf(0.22, deep))}
+
+
+## Нагель на кофель-планке за мачтой. o - ось мачты на высоте рея, lo - где канат привязали к палубе.
+func _fife(s: Build.Piece, o: Vector3, lo: Vector3) -> Vector3:
+	var side := s.xf.basis.x if s.fix == "yard" else s.xf.basis.x.cross(Vector3.UP)
+	side = (side * Vector3(1, 0, 1)).normalized()
+	var aft := side.cross(Vector3.UP)
+	if aft.dot(lo - o) < 0.0:
+		aft = -aft
+	var at := Vector3(o.x, lo.y - 0.03, o.z) + aft * 0.62
+	var key := ["fife", (at * 2.0).round()]
+	var n := int(_slots.get(key, 0))
+	_slots[key] = n + 1
+	if n == 0:
+		_mounts.append(["fife", Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), at)])
+	return at + side * [0.12, -0.12, 0.34, -0.34][n % 4] + Vector3(0, 0.62, 0)
+
+
+const MOUNTS: Array[String] = ["pinrail", "fife", "cleat"]
 
 
 func _string_all() -> void:
 	if _ropes.is_empty():
+		for id in MOUNTS:
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = MultiMesh.new()
+			n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			n.multimesh.mesh = _mount(id)
+			n.material_override = G.mat("solid")
+			Shade.cast(n, false)
+			add_child(n)
+			_holds.append(n)
 		for i in 3:
 			var n := MultiMeshInstance3D.new()
 			n.multimesh = MultiMesh.new()
 			n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			n.multimesh.use_colors = true
-			n.multimesh.mesh = [_mesh_of("tube"), Props.mesh("pulley"), G.mesh("rope")][i]
+			n.multimesh.mesh = [_mesh_of("tube"), Props.mesh("block"), Shaped.lean(G.mesh("rope"), 1)][i]
 			n.material_override = G.mat("multi:built")
 			Shade.cast(n, i == 0)
 			add_child(n)
 			_ropes.append(n)
+	_mounts.clear()
+	_slots.clear()
 	var tubes: Array[Transform3D] = []
 	var tint := PackedColorArray()
 	var blocks: Array[Transform3D] = []
@@ -353,6 +453,7 @@ func _string_all() -> void:
 		var w := path(p)
 		for q: Array in w[0]:
 			var pts: Array = q[0]
+			var wide := float(q[1]) * _fat
 			for i in pts.size() - 1:
 				var a: Vector3 = pts[i]
 				var b: Vector3 = pts[i + 1]
@@ -360,7 +461,7 @@ func _string_all() -> void:
 				var len := maxf(x.length(), 0.01)
 				x /= len
 				var z := x.cross(Vector3.UP if absf(x.y) < 0.95 else Vector3.RIGHT).normalized()
-				tubes.append(Transform3D(Basis(x * len, z.cross(x) * float(q[1]), z * float(q[1])), (a + b) * 0.5))
+				tubes.append(Transform3D(Basis(x * len, z.cross(x) * wide, z * wide), (a + b) * 0.5))
 				tint.append(Color(0.42, 0.44, 0.48) if p.data.get("iron", false) else HEMP)
 		for at: Vector3 in w[1]:
 			blocks.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.62), at + Vector3(0, 0.05, 0)))
@@ -374,16 +475,73 @@ func _string_all() -> void:
 		for k in list.size():
 			m.set_instance_transform(k, list[k])
 			m.set_instance_color(k, tint[k] if i == 0 else Color.WHITE)
+	for i in MOUNTS.size():
+		var list := _mounts.filter(func(q: Array) -> bool: return q[0] == MOUNTS[i])
+		var m := _holds[i].multimesh
+		if m.instance_count != list.size():
+			m.instance_count = list.size()
+		for k in list.size():
+			m.set_instance_transform(k, list[k][1])
 
 
-## Перерисовать канаты, только когда рея повернулась или поднялась.
-func _strings() -> void:
+static var _mount_of: Dictionary = {}
+
+
+## Крепления снастей: поручень с нагелями на планшире, кофель-планка у мачты, утка на палубе.
+static func _mount(id: String) -> ArrayMesh:
+	if _mount_of.has(id):
+		return _mount_of[id]
+	var s := Shaped.Soup.new()
+	var wood := Shaped.RAIL
+	# Точёная палочка: точки, толщина в каждой.
+	var rod := func(at: Array, r: Array, c: Color, kind := 0.0, sides := 8) -> void:
+		var x := ((at[-1] as Vector3) - (at[0] as Vector3)).normalized()
+		var u := x.cross(Vector3.BACK if absf(x.z) < 0.9 else Vector3.UP).normalized()
+		Shaped.tube(s, PackedVector3Array(at), r.map(func(q: float) -> Vector3: return u * q), r.map(func(q: float) -> Vector3: return x.cross(u) * q), c, kind, sides, 0.9, 0.6)
+	# Нагель сквозь планку: ручка сверху, хвост снизу. Узел: три оборота каната вокруг планки.
+	var pin := func(x: float, y: float) -> void:
+		rod.call([Vector3(x, y - 0.17, 0), Vector3(x, y + 0.05, 0)], [0.014, 0.017], Shaped.HONEY)
+		rod.call([Vector3(x, y + 0.04, 0), Vector3(x, y + 0.09, 0), Vector3(x, y + 0.17, 0)], [0.020, 0.033, 0.024], Shaped.HONEY)
+	var knot := func(x: float, y: float, r: float) -> void:
+		for k: float in [-0.030, 0.0, 0.030]:
+			rod.call([Vector3(x + k - 0.015, y, 0), Vector3(x + k + 0.015, y, 0)], [r, r], Shaped.ROPE)
+	match id:
+		"pinrail":
+			for x: float in [-0.29, 0.29]:
+				rod.call([Vector3(x, -0.08, 0), Vector3(x, 0.02, 0), Vector3(x, 0.12, 0), Vector3(x, 0.25, 0)], [0.050, 0.044, 0.030, 0.040], wood, 19.0)
+			rod.call([Vector3(-0.38, 0.24, 0), Vector3(0, 0.25, 0), Vector3(0.38, 0.24, 0)], [0.036, 0.042, 0.036], wood, 12.0)
+			for x: float in [-0.17, 0.0, 0.17]:
+				knot.call(x, 0.246, 0.056)
+		"fife":
+			for x: float in [-0.44, 0.44]:
+				rod.call([Vector3(x, 0, 0), Vector3(x, 0.10, 0), Vector3(x, 0.50, 0), Vector3(x, 0.62, 0), Vector3(x, 0.74, 0)], [0.070, 0.050, 0.046, 0.062, 0.040], wood, 19.0)
+			rod.call([Vector3(-0.56, 0.60, 0), Vector3(0, 0.61, 0), Vector3(0.56, 0.60, 0)], [0.048, 0.054, 0.048], wood, 12.0)
+			for x: float in [-0.34, -0.12, 0.12, 0.34]:
+				pin.call(x, 0.62)
+		"cleat":
+			rod.call([Vector3(0, -0.01, 0), Vector3(0, 0.08, 0)], [0.052, 0.036], wood)
+			rod.call([Vector3(-0.17, 0.125, 0), Vector3(-0.06, 0.090, 0), Vector3(0.06, 0.090, 0), Vector3(0.17, 0.125, 0)], [0.018, 0.032, 0.032, 0.018], wood, 12.0)
+			knot.call(0.0, 0.09, 0.050)
+	_mount_of[id] = Shaped.stepped(s)
+	return _mount_of[id]
+
+
+## Перерисовать канаты, только когда рея повернулась или поднялась, или судно стало заметно дальше: издали канат толще, иначе он
+## тоньше точки на экране и рассыпается пунктиром. Блоков и бухт оттуда не видно вовсе.
+func _strings(away := _away) -> void:
+	_away = away
 	var g := float(lines.size()) * 7.0
 	for p in spars:
 		g += float(p.data.get("turn", 0.0)) * 3.1 + float(p.data.get("up", 0.0)) * 5.3 + (float(p.data.sail.h) if p.data.has("sail") else 0.0)
-	if absf(g - _sig) > 0.004:
+	# Порог с запасом: на самой границе канаты не мигают.
+	var slack := 0.92 if _fat > 1.0 else 1.0
+	var fat := 1.0 if away < 20.0 * slack else 1.5 if away < 34.0 * slack else 2.3 if away < 60.0 * slack else 3.4
+	if absf(g - _sig) > 0.004 or fat != _fat:
 		_sig = g
+		_fat = fat
 		_string_all()
+		for n: MultiMeshInstance3D in [_ropes[1], _ropes[2]] + _holds:
+			n.visible = fat < 2.0
 
 
 ## Косой парус на штаге: галсовый угол у бушприта, верх под мачтой, шкотовый ходит под ветер.
@@ -451,6 +609,12 @@ func _pose_spar(p: Build.Piece, blow: float) -> void:
 	var out := d.cross(Vector3.UP).normalized()
 	var r := 0.10 + 0.20 * (1.0 - up)
 	if p.fix == "yard":
+		var mast := mast_of(p)
+		if mast and upright(mast):
+			# Встречный ветер прижимает парус к мачте, но не сквозь неё.
+			var gap := ((mast.xf.origin - t.origin) * Vector3(1, 0, 1)).dot(out)
+			if gap * blow > 0.0:
+				blow = signf(blow) * minf(absf(blow), maxf(0.02, absf(gap) - maxf(mast.size.y, mast.size.z) * 0.56 - 0.02))
 		(v[1] as MeshInstance3D).transform = Transform3D(Basis(d * L * 0.92, Vector3.UP * h * up, out * blow), t.origin - Vector3(0, p.size.y * 0.5, 0))
 		_stretch(v[2], t * Vector3(-L * 0.44, -0.10, 0), t * Vector3(L * 0.44, -0.10, 0), r)
 	else:
@@ -477,45 +641,133 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 				var a := i * TAU / 6.0
 				v.append(Vector3(e - 0.5, cos(a) * 0.5, sin(a) * 0.5))
 				n.append(Vector3(0, cos(a), sin(a)))
-				c.append(Color(0.96, 0.96, 0.96).lerp(Color(0.80, 0.78, 0.76), 0.5 - 0.5 * cos(a)))
+				c.append(Color(1.0, 1.0, 1.0, 0.6))
 				uv.append(Vector2.ZERO)
 		for i in 6:
-			idx.append_array([i, i + 1, i + 7, i + 1, i + 8, i + 7])
+			idx.append_array([i, i + 7, i + 1, i + 1, i + 7, i + 8])
+	elif kind in ["mast", "spar"]:
+		# Рангоут - пластилиновая колбаска единичной длины: к концам тоньше, у мачты ещё и тёмные бугели.
+		var form := [[-0.5, 0.0], [-0.5, 0.36], [-0.494, 0.46], [-0.2, 0.52], [0.0, 0.54], [0.2, 0.52], [0.494, 0.46], [0.5, 0.36], [0.5, 0.0]]
+		if kind == "spar":
+			form = [[-0.5, 0.0], [-0.5, 0.18], [-0.488, 0.27], [-0.3, 0.44], [-0.1, 0.55], [0.1, 0.55], [0.3, 0.44], [0.488, 0.27], [0.5, 0.18], [0.5, 0.0]]
+		var ring := func(rows: Array, col: Color, k: float) -> void:
+			var from := v.size()
+			for i in rows.size():
+				for g in 13:
+					var w := g * TAU / 12.0
+					v.append(Vector3(rows[i][0], cos(w) * rows[i][1], sin(w) * rows[i][1]))
+					var e: float = -1.5 if i < 2 else 1.5 if i >= rows.size() - 2 else 0.0
+					n.append(Vector3(e, cos(w), sin(w)).normalized())
+					c.append(Color(col.r, col.g, col.b, 0.62))
+					uv.append(Vector2(k, 0.0))
+			for i in rows.size() - 1:
+				for g in 12:
+					var a := from + i * 13 + g
+					idx.append_array([a, a + 13, a + 1, a + 1, a + 13, a + 14])
+		ring.call(form, Shaped.HONEY if kind == "mast" else Shaped.OAK, 12.0)
+		if kind == "mast":
+			for x: float in [-0.30, -0.14, 0.02, 0.18]:
+				ring.call([[x - 0.0075, 0.42], [x - 0.0070, 0.56], [x - 0.0045, 0.62], [x + 0.0045, 0.62], [x + 0.0070, 0.56], [x + 0.0075, 0.42]], Color("6a4630"), 0.0)
+	elif kind == "furl":
+		# Убранный парус - пухлый валик, перехваченный верёвками.
+		for e in 9:
+			for i in 7:
+				var a := i * TAU / 6.0
+				var fat := 0.30 if e in [0, 8] else 0.56 if e % 2 else 0.40
+				v.append(Vector3(e / 8.0 - 0.5, cos(a) * fat, sin(a) * fat))
+				n.append(Vector3(-0.35 if e in [0, 8] else 0.0, cos(a), sin(a)).normalized())
+				c.append(Color(0.93, 0.905, 0.855, 0.60 if e % 2 else 0.34))
+				uv.append(Vector2.ZERO)
+		for e in 8:
+			for i in 6:
+				var o := e * 7 + i
+				idx.append_array([o, o + 7, o + 1, o + 1, o + 7, o + 8])
 	else:
+		# Полотнище из пяти сшитых полос: полоса пухлая, на швах мягкая тень. Нормали считаются из самого изгиба.
 		const N := 8
+		const P := 7  # полос
+		const K := 3  # граней на полосу
+		const M := P * K
+		var at := func(s: float, t: float) -> Vector3:
+			var belly := sin(PI * s) * sin(PI * minf(0.12 + t * 0.88, 1.0))
+			var q := Vector3(s - 0.5, -t, belly)
+			if kind == "slant":
+				return Vector3(s * (1.0 - t), t, sin(PI * s) * (1.0 - t) * (0.35 + 0.65 * minf(1.0, t * 3.0 + 0.3)))
+			if kind == "gaff":
+				# Четырёхугольник: у мачты ниже, к концу гафеля выше, задняя шкаторина чуть внутрь.
+				return Vector3(s * lerpf(1.0, 0.74, t), t * (0.70 + 0.30 * s), belly * 0.8)
+			if kind == "square":
+				# Низ шире верха, боковые шкаторины чуть внутрь, пузо ближе к низу.
+				q.x *= (0.90 + 0.20 * t) * (1.0 - 0.07 * sin(PI * t))
+			# Нижняя кромка дугой.
+			q.y += (0.09 if kind == "square" else 0.07) * sin(PI * s) * smoothstep(0.7, 1.0, t)
+			return q
+		# Сетка растягивается под рей: по ширине метров на шесть, по высоте на четыре, пузо - метра полтора.
+		var real := Vector3(6.0, 4.0, 1.1)
 		for side: float in [1.0, -1.0]:
 			var base := v.size()
 			for j in N + 1:
-				for i in N + 1:
-					var s := float(i) / N
+				for i in M + 1:
+					var s := float(i) / M
 					var t := float(j) / N
-					var belly := sin(PI * s) * sin(PI * minf(0.12 + t * 0.88, 1.0))
-					var q := Vector3(s - 0.5, -t, belly)
-					if kind == "slant":
-						belly = sin(PI * s) * (1.0 - t) * (0.35 + 0.65 * minf(1.0, t * 3.0 + 0.3))
-						q = Vector3(s * (1.0 - t), t, belly)
-					elif kind == "gaff":
-						# Четырёхугольник: у мачты ниже, к концу гафеля выше, задняя шкаторина чуть внутрь.
-						q = Vector3(s * lerpf(1.0, 0.74, t), t * (0.70 + 0.30 * s), belly * 0.8)
-					elif kind == "square":
-						# Низ шире верха, боковые шкаторины чуть внутрь, пузо ближе к низу.
-						q.x *= (0.90 + 0.20 * t) * (1.0 - 0.07 * sin(PI * t))
-						if j == N:
-							q.y += 0.09 * sin(PI * s)
-					elif j == N:
-						q.y += 0.07 * sin(PI * s)  # нижняя кромка дугой
+					var q: Vector3 = at.call(s, t)
+					var dx: Vector3 = (at.call(minf(s + 0.02, 1.0), t) - at.call(maxf(s - 0.02, 0.0), t)) * real
+					var dy: Vector3 = (at.call(s, minf(t + 0.02, 1.0)) - at.call(s, maxf(t - 0.02, 0.0))) * real
+					if dx.length_squared() < 1e-6:
+						dx = Vector3.RIGHT
+					var nn := dx.cross(dy).normalized()
+					if nn.z < 0.0:
+						nn = -nn
+					# Каждая полоса полотна чуть надута сама по себе, на шве складка.
+					var u := fmod(s * P, 1.0)
+					var seam: bool = i % K == 0
+					nn = ((nn + Vector3(0, 0, 0.12) + dx.normalized() * (0.0 if seam else (u - 0.5) * 0.9)) * side + Vector3(0, 0.12, 0)).normalized()
+					q.z += 0.0 if seam else 0.022
 					v.append(q)
-					n.append(Vector3(0, 0, side))
-					var k := (1.0 if i % 2 == 0 else 0.94) * (1.0 - 0.10 * belly) * (1.0 if side > 0.0 else 0.92)
-					c.append(Color(k, k, k))
-					uv.append(Vector2(15.0, belly * 0.8))
+					# Растяжение под рей снимает шейдер (kind 15, дробь 0.2 - парус, а не пальма): нормаль верна и у тугого, и у обвисшего паруса.
+					n.append((nn * real).normalized())
+					var edge: bool = i == 0 or i == M or j == 0 or j == N
+					var strip := 0.955 + 0.045 * fmod(floorf(minf(s * P, P - 0.01)) * 0.618, 1.0)
+					c.append(Color(0.96 * strip, 0.945 * strip, 0.92 * strip, (0.66 if edge else 0.70 if seam else 0.92) * (0.82 + 0.18 * smoothstep(0.0, 0.25, t))))
+					uv.append(Vector2(15.2, clampf(q.z, 0.0, 1.0) * 0.8))
 			for j in N:
-				for i in N:
-					var a := base + j * (N + 1) + i
-					var quad := [a, a + 1, a + N + 2, a, a + N + 2, a + N + 1]
+				for i in M:
+					var a := base + j * (M + 1) + i
+					var quad := [a, a + 1, a + M + 2, a, a + M + 2, a + M + 1]
 					if (side < 0.0) != (kind in ["slant", "gaff"]):
 						quad.reverse()
 					idx.append_array(quad)
+		# Ликтрос: по кромкам толстый канат.
+		var hem := []
+		for j in N + 1:
+			hem.append(at.call(0.0, float(j) / N))
+		for i in range(1, 11):
+			if kind == "square" or kind == "":
+				hem.append(at.call(i / 10.0, 1.0))
+		if kind in ["slant", "gaff"]:
+			hem.reverse()
+			for i in range(1, 11):
+				hem.append(at.call(i / 10.0, 0.0))
+			for j in range(1, N + 1):
+				hem.append(at.call(1.0, float(j) / N))
+		else:
+			for j in range(N - 1, -1, -1):
+				hem.append(at.call(1.0, float(j) / N))
+		var from := v.size()
+		for i in hem.size():
+			var x: Vector3 = (((hem[mini(i + 1, hem.size() - 1)] as Vector3) - hem[maxi(i - 1, 0)]) * real).normalized()
+			var o: Vector3 = x.cross(Vector3.BACK).normalized()
+			for g in 6:
+				var w := g * TAU / 5.0
+				var r: Vector3 = (o * cos(w) + Vector3.BACK * sin(w)) * 0.055
+				v.append((hem[i] as Vector3) + r / real)
+				n.append((r * real).normalized())
+				c.append(Color(0.80, 0.745, 0.63, 0.5))
+				uv.append(Vector2(15.2, clampf((hem[i] as Vector3).z, 0.0, 1.0) * 0.8))
+		for i in hem.size() - 1:
+			for g in 5:
+				var a := from + i * 6 + g
+				idx.append_array([a, a + 1, a + 6, a + 1, a + 7, a + 6])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
@@ -523,8 +775,11 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 	arr[Mesh.ARRAY_COLOR] = c
 	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if kind in ["square", "slant", "gaff"]:
+		im.generate_lods(60.0, -1.0, [])
+	var m := im.get_mesh()
 	_meshes[kind] = m
 	return m
 
@@ -543,13 +798,24 @@ func _wind() -> Vector3:
 
 func _process(dt: float) -> void:
 	if dirty:
+		var fresh := _ropes.is_empty()
 		refresh()
+		if fresh:
+			return
+	elif _ropes.is_empty() and not lines.is_empty():
+		_strings()
 	if spars.is_empty() and crane.pulleys.is_empty() and not lines.any(func(l: Build.Piece) -> bool: return l.data.role == "stay") or G.player == null:
 		return
 	var here := (get_parent() as Node3D).global_transform * (pivot(spars[0]) if not spars.is_empty() else crane.pulleys[0].xf.origin if not crane.pulleys.is_empty() else lines[0].xf.origin)
 	var far := here.distance_squared_to(G.player.global_position)
 	if far > 40000.0:
 		return
+	# Паруса чужих судов поодаль колышутся реже: на глаз то же, а пять судов в порту стоили бы по мачте на кадр.
+	_lag += dt
+	if _lag < (0.0 if far < 900.0 else 0.045 if far < 8100.0 else 0.12):
+		return
+	dt = _lag
+	_lag = 0.0
 	var w := _wind()
 	_flap += dt
 	for p in spars:
@@ -568,7 +834,7 @@ func _process(dt: float) -> void:
 			if p.data.has("sail"):
 				_swing_jib(p, w, dt)
 			_pose_jib(p, _views[p][0])
-	_strings()
+	_strings(sqrt(far))
 
 
 func _physics_process(dt: float) -> void:
@@ -888,7 +1154,7 @@ static func tie(a: Dictionary, b: Dictionary) -> String:
 	var pb: Vector3 = (now(b.p) if soft(b.p) else (b.p as Build.Piece).xf) * (b.e as Vector3)
 	var len := pa.distance_to(pb)
 	var need := ceili(len / 5.0)
-	if len > 14.0:
+	if len > 80.0:
 		return Lang.t("Слишком далеко для каната")
 	if G.player.bag.have("rope") < need:
 		return Lang.t("Нужно верёвок: %d") % need

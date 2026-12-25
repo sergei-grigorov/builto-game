@@ -21,7 +21,7 @@ uniform vec3 fog_col : source_color;
 // Плавное считается в вершинах купола (кольца гуще к горизонту - Sky3D._ball), в точке - только то, у чего есть край.
 varying vec3 dir;
 varying vec3 base; // цвет неба
-varying vec4 part; // x - лучи, y - сила облаков, z - дымка на облаках, w - звёзды
+varying vec4 part; // x - запас, y - сила облаков, z - дымка на облаках, w - звёзды
 varying float turn; // доля круга по горизонту: шар уже знает её, арктангенс не нужен
 
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.71, 31.17))) * 4375.85); }
@@ -38,11 +38,6 @@ void vertex() {
 
 void fragment() {
 	vec3 c = base;
-	// Еле заметные косые лучи.
-	if (part.x > 0.001) {
-		float ray = sin(turn * 12.5664 + dir.y * 5.0) * 0.5 + 0.5;
-		c += (c * 0.12 + 0.02) * clamp((ray - 0.62) * 25.0, 0.0, 1.0) * clamp((0.98 - ray) * 6.0, 0.0, 1.0) * part.x;
-	}
 	float ang = length(dir - disc_dir);
 	float g = max(1.0 - ang * 0.80, 0.0);
 	g *= g;

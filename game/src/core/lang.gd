@@ -4,9 +4,11 @@ class_name Lang
 
 const NAMES: Array = [["en", "English"], ["ru", "Русский"], ["uk", "Українська"], ["de", "Deutsch"], ["es", "Español"], ["fr", "Français"], ["it", "Italiano"], ["pt", "Português"], ["pl", "Polski"], ["tr", "Türkçe"], ["id", "Bahasa Indonesia"], ["nl", "Nederlands"], ["cs", "Čeština"], ["zh", "中文"], ["ja", "日本語"], ["ko", "한국어"]]
 const DIR := "res://lang/"
+const SAVED := "user://options.json"  # как в Options. Других классов здесь не звать: их таблицы переводятся, пока этот ещё грузится
 
 static var code := ""
 static var _tr: Dictionary = {}
+static var _made: Array[Array] = []  # [русская таблица, готовая]: при смене языка готовые переписываются на месте
 
 
 ## Языки, для которых есть перевод: [[код, название], ...].
@@ -26,13 +28,42 @@ static func _start() -> void:
 	var i := OS.get_cmdline_user_args().find("--lang")
 	if i >= 0:
 		want = OS.get_cmdline_user_args()[i + 1]
-	elif FileAccess.file_exists(Options.PATH):
-		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Options.PATH))
+	elif FileAccess.file_exists(SAVED):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVED))
 		if d is Dictionary and str((d as Dictionary).get("lang", "")) != "":
 			want = d.lang
 	if want in ["be", "kk", "ky", "uz", "tg", "hy", "az"] and not _has(want):
 		want = "ru"
-	code = want if _has(want) else "en" if _has("en") else "ru"
+	_read(want if _has(want) else "en" if _has("en") else "ru")
+
+
+## Сменить язык на ходу: и надписи, и готовые таблицы. Снаружи зовут Options.speak.
+static func pick(k: String) -> void:
+	if code == "":
+		_start()
+	if k == code or not _has(k):
+		return
+	_read(k)
+	for q in _made:
+		_renew(q[0], q[1])
+
+
+static func _renew(from: Variant, to: Variant) -> void:
+	var keys: Variant = (from as Dictionary).keys() if from is Dictionary else range((from as Array).size())
+	if from is Array and (from as Array).size() != (to as Array).size():
+		return
+	for k: Variant in keys:
+		if to is Dictionary and not (to as Dictionary).has(k):
+			continue
+		if from[k] is String:
+			to[k] = t(from[k])
+		elif from[k] is Dictionary or from[k] is Array:
+			_renew(from[k], to[k])
+
+
+static func _read(want: String) -> void:
+	code = want
+	_tr = {}
 	if code == "ru":
 		return
 	var a := FileAccess.get_file_as_string(DIR + "ru.txt").split("\n")
@@ -50,15 +81,22 @@ static func t(s: String) -> String:
 
 ## Перевести все надписи внутри таблицы. Ключи не трогаем.
 static func deep(v: Variant) -> Variant:
+	var out: Variant = _deep(v)
+	if out is Dictionary or out is Array:
+		_made.append([v, out])
+	return out
+
+
+static func _deep(v: Variant) -> Variant:
 	if v is String:
 		return t(v)
 	if v is Dictionary:
 		var d := {}
 		for k: Variant in v:
-			d[k] = deep(v[k])
+			d[k] = _deep(v[k])
 		return d
 	if v is Array:
-		return (v as Array).map(func(x: Variant) -> Variant: return deep(x))
+		return (v as Array).map(func(x: Variant) -> Variant: return _deep(x))
 	return v
 
 
@@ -66,18 +104,21 @@ static func list(v: Array) -> Array[String]:
 	var out: Array[String] = []
 	for s: String in v:
 		out.append(t(s))
+	_made.append([v, out])
 	return out
 
 
 static func rows(v: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	out.assign(v.map(func(x: Variant) -> Variant: return deep(x)))
+	out.assign(v.map(func(x: Variant) -> Variant: return _deep(x)))
+	_made.append([v, out])
 	return out
 
 
 static func table(v: Array) -> Array[Array]:
 	var out: Array[Array] = []
-	out.assign(v.map(func(x: Variant) -> Variant: return deep(x)))
+	out.assign(v.map(func(x: Variant) -> Variant: return _deep(x)))
+	_made.append([v, out])
 	return out
 
 

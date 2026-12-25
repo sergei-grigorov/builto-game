@@ -26,10 +26,12 @@ var _got: Array[Dictionary] = []
 var _hurt := 0.0
 var _sel_t := 0.0
 var _safe := Vector4()
-var _gap := Vector2()  # свободное место наверху: от дощечки с датой до шкал справа
 var _press := 0.0
 var _hold := {}
 var _main_scale := 1.0
+var _toss_t := 0.0
+var _toss_id := ""
+const DRIFT := 16.0  # сдвинулся дальше - это уже не нажатие
 var _faces: Dictionary = {}
 var _c: CanvasItem  # куда рисуем сейчас
 
@@ -63,12 +65,31 @@ func main_at() -> Vector2:
 	return Vector2(size.x - 158 - _safe.z, size.y - 160)
 
 
+## Вторая большая кнопка: следующее по важности действие, над главной.
+func second_at() -> Vector2:
+	return main_at() - Vector2(0, 160)
+
+
+## Третья - ещё выше, под рюкзаком.
+func third_at() -> Vector2:
+	return main_at() - Vector2(0, 314)
+
+
 func _jump_at() -> Vector2:
-	return main_at() + Vector2.from_angle(deg_to_rad(-101)) * 122.0
+	return main_at() + Vector2(-126, -92)
 
 
 func _crouch_at() -> Vector2:
-	return main_at() + Vector2.from_angle(deg_to_rad(-163)) * 122.0
+	return main_at() + Vector2(-126, 18)
+
+
+## Выбросить то, что в руках: большая кнопка левее прыжка и приседа, над поясом.
+func _toss_at() -> Vector2:
+	return main_at() + Vector2(-248, -34)
+
+
+func _can_toss() -> bool:
+	return not G.player.bag.hand().is_empty()
 
 
 func _bag_at() -> Vector2:
@@ -103,8 +124,8 @@ func _slot_rect(i: int) -> Rect2:
 
 
 func _pill_rect(i: int, w: float) -> Rect2:
-	# Выше прыжка и ниже рюкзака, чтобы ни на что не наезжать.
-	return Rect2(size.x - 26 - _safe.z - w, size.y - 376 - i * 48, w, 42)
+	# Левее второй большой кнопки и выше прыжка, чтобы ни на что не наезжать.
+	return Rect2(second_at().x - 74 - w, second_at().y - 28 - i * 48, w, 42)
 
 
 func _pill_w(a: Dictionary) -> float:
@@ -114,10 +135,17 @@ func _pill_w(a: Dictionary) -> float:
 func _what(p: Vector2) -> String:
 	if p.distance_to(main_at()) < 78.0:
 		return "main"
+	var l := G.player.acts.list
+	if l.size() > 1 and p.distance_to(second_at()) < 66.0:
+		return "act1"
+	if l.size() > 2 and p.distance_to(third_at()) < 64.0:
+		return "act2"
 	if p.distance_to(_jump_at()) < 46.0:
 		return "jump"
 	if p.distance_to(_crouch_at()) < 46.0:
 		return "crouch"
+	if _can_toss() and p.distance_to(_toss_at()) < 62.0:
+		return "toss"
 	if p.distance_to(_bag_at()) < 40.0 or _left_rect().has_point(p):
 		return "bag"
 	if _has_men() and p.distance_to(_order_at()) < 40.0:
@@ -127,9 +155,8 @@ func _what(p: Vector2) -> String:
 	for i in 7:
 		if _slot_rect(i).grow_individual(4, 10, 4, 20).has_point(p):
 			return "slot%d" % i
-	var l := G.player.acts.list
-	for i in range(1, mini(5, l.size())):
-		if _pill_rect(i - 1, _pill_w(l[i])).grow(4).has_point(p):
+	for i in range(3, mini(7, l.size())):
+		if _pill_rect(i - 3, _pill_w(l[i])).grow(4).has_point(p):
 			return "act%d" % i
 	return ""
 
@@ -147,7 +174,7 @@ func _input(e: InputEvent) -> void:
 		var d := e as InputEventScreenDrag
 		if d.index == _move_id:
 			_stick = (d.position - _move_at) / R
-		elif d.index == _look_id or _btn.get(d.index, "") in ["main", "jump", "crouch"]:
+		elif d.index == _look_id or _btn.get(d.index, "") in ["main", "act1", "act2", "jump", "crouch", "toss"]:
 			G.player.aim_by(d.relative)
 			if _tap.has(d.index):
 				_tap[d.index][2] += d.relative.length()
@@ -171,6 +198,11 @@ func _touch(i: int, p: Vector2) -> void:
 				G.player.want_jump = true
 			"crouch":
 				G.player.want_crouch = true
+			"toss":
+				# Бросает отдельное нажатие: повёл пальцем - значит, осматривается.
+				_toss_t = 0.45
+				_toss_id = G.player.bag.hand().id
+				_tap[i] = [p, Time.get_ticks_msec(), 0.0]
 			"bag":
 				_clear_fingers()
 				G.hud.open("bag")
@@ -228,10 +260,14 @@ func _lift(i: int) -> void:
 				G.player.want_jump = false
 			"crouch":
 				G.player.want_crouch = false
+			"toss":
+				if _toss_t > 0.0 and _tap.has(i) and _tap[i][2] < DRIFT and Time.get_ticks_msec() - _tap[i][1] < 430 and _can_toss() and G.player.bag.hand().id == _toss_id:
+					G.player.acts.toss_hand()
 	_tap.erase(i)
 
 
 func _clear_fingers() -> void:
+	_toss_t = 0.0
 	for i: int in _btn.keys():
 		_lift(i)
 	_move_id = -1
@@ -267,6 +303,9 @@ func _key(e: InputEventKey) -> void:
 				G.player.acts.press(0)
 			else:
 				G.player.acts.release()
+		KEY_Q:
+			if e.pressed:
+				G.player.acts.toss_hand()
 		KEY_TAB:
 			if e.pressed:
 				G.hud.open("bag")
@@ -320,6 +359,15 @@ func _process(dt: float) -> void:
 			s = Vector2.ZERO
 		p.stick = s if s != Vector2.ZERO else kb.limit_length(1.0)
 	_press = move_toward(_press, 0.0, dt * 5.0)
+	if _hold.has("toss"):
+		# Держишь - вылетает одно за другим, пока такое же не кончится.
+		_toss_t -= dt
+		for i: int in _btn:
+			if _btn[i] == "toss" and _tap.has(i) and _tap[i][2] >= DRIFT:
+				_hold.erase("toss")  # палец ушёл: это взгляд
+		if _hold.has("toss") and _toss_t <= 0.0 and _can_toss() and p.bag.hand().id == _toss_id:
+			_toss_t = 0.16
+			p.acts.toss_hand()
 	_sel_t = maxf(0.0, _sel_t - dt)
 	_hurt = move_toward(_hurt, 0.0, dt * 0.7)
 	for t in _toasts.duplicate():
@@ -368,7 +416,7 @@ func _look_of(n: String) -> Array:
 	var a := p.acts
 	match n:
 		"veil":
-			return [snappedf(_hurt, 0.03), snappedf(minf(p.warmth, 30.0), 1.0)]
+			return [snappedf(_hurt, 0.03), snappedf(minf(p.warmth, 30.0), 1.0), snappedf(p.doze, 0.03)]
 		"panels":
 			var q: Array = [snappedf(p.bag.weight(), 0.3), G.sky.clock_text(), G.sky.date_text(), snappedf(G.sky.hour(), 0.034)]
 			var low := false
@@ -376,8 +424,10 @@ func _look_of(n: String) -> Array:
 				q.append(snappedf(_gauge[k][0], 0.008))
 				low = low or _gauge[k][0] < 0.22 and k != "air" and k != "heart"
 			q.append(snappedf(clampf(_gauge.air[1] * 2.0, 0.0, 1.0), 0.1))
+			q.append(snappedf(p.top_energy(), 1.0))
 			q.append(fmod(Time.get_ticks_msec() * 0.001, 0.8) < 0.4 if low else false)
 			q.append(_hold.has("bag"))
+			q.append(Regard.here())
 			q.append(_has_men())
 			q.append(_hold.has("order"))
 			if p.bag.count("compass") > 0:
@@ -390,12 +440,12 @@ func _look_of(n: String) -> Array:
 		"belt":
 			return [p.bag.left, p.bag.slots.slice(0, 6), p.bag.sel, snappedf(minf(_sel_t, 0.6), 0.05), _got.is_empty()]
 		"main":
-			var q: Array = [snappedf(_main_scale, 0.004), _hold.keys(), p.in_water]
-			for x: Dictionary in a.list.slice(0, 5):
+			var q: Array = [snappedf(_main_scale, 0.004), _hold.keys(), p.in_water, _can_toss()]
+			for x: Dictionary in a.list.slice(0, 6):
 				q.append([x.n, x.ic])
 			return q
 		"talk":
-			var q: Array = [_gap, G.hud.tips.text(), snappedf(G.hud.tips.progress(), 0.02)]
+			var q: Array = [G.hud.tips.text(), snappedf(G.hud.tips.progress(), 0.02)]
 			for t in _toasts:
 				q.append([t.text, snappedf(minf(t.t, 0.5), 0.04)])
 			for g in _got:
@@ -426,6 +476,18 @@ func _veil() -> void:
 			_c.draw_rect(Rect2(0, 0, W, H).grow(-i * 26.0), Color(0.75, 0.08, 0.05, _hurt * 0.13), false, 30.0)
 	if G.player.warmth < 30.0:
 		_c.draw_rect(Rect2(0, 0, W, H).grow(-10), Color(0.75, 0.88, 1.0, (30.0 - G.player.warmth) / 100.0), false, 44.0)
+	if G.player.doze > 0.0:
+		# Веки тяжелеют: темнота с мягким краем сходится сверху и снизу, середина остаётся видна.
+		var k := smoothstep(0.0, 1.0, G.player.doze)
+		var h := H * 0.42 * k
+		var dark := Color(0.05, 0.03, 0.04, 0.92 * k)
+		var clear := Color(dark, 0.0)
+		for s: float in [0.0, 1.0]:
+			var y0 := H * s
+			var y1 := y0 + h * 0.45 * (1.0 - s * 2.0)
+			var y2 := y0 + h * (1.0 - s * 2.0)
+			_c.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(W, y0), Vector2(W, y1), Vector2(0, y1)]), PackedColorArray([dark, dark, dark, dark]))
+			_c.draw_polygon(PackedVector2Array([Vector2(0, y1), Vector2(W, y1), Vector2(W, y2), Vector2(0, y2)]), PackedColorArray([dark, dark, clear, clear]))
 
 
 ## Прицел и подпись.
@@ -550,12 +612,12 @@ func _panels() -> void:
 	var f := Kit.font()
 	var w := maxf(118.0, f.get_string_size(date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 24.0)
 	var r := Rect2(c.x + 44.0, 24, w, 56)
-	_gap = Vector2(r.end.x + 14.0, _right_rect().position.x - (14.0 if _gauge.air[1] <= 0.0 else 78.0))
 	_c.draw_style_box(Kit.wood("plate", 0), r)
 	_c.draw_string(f, r.position + Vector2(12, 26), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Kit.BROWN)
 	_c.draw_string(f, r.position + Vector2(12, 44), date, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Kit.BROWN, 0.9))
 	var tw := f.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	Kit.glyph(_c, ["bud", "sun", "leaf", "cold"][G.sky.season()], r.position + Vector2(12 + tw + 18, 19), 0.72, [Color("5a9a2a"), Color("d98a14"), Color("c8581c"), Color("4a86b8")][G.sky.season()])
+	_regard(r.end.x, _right_rect().position.x - (0.0 if _gauge.air[1] <= 0.0 else 64.0))
 	if p.bag.count("compass") > 0:
 		var a := p.yaw
 		if p.vehicle:
@@ -583,6 +645,8 @@ func _panels() -> void:
 			_c.draw_texture_rect_region(t, Rect2(at, Vector2(cut, h) * RK), Rect2(0, 0, cut, h))
 			_c.draw_texture_rect_region(t, Rect2(at + Vector2(cut * RK, 0), Vector2(wide - cut * 2.0, h) * RK), Rect2(cut, 0, 38, h))
 			_c.draw_texture_rect_region(t, Rect2(at + Vector2((wide - cut) * RK, 0), Vector2(cut, h) * RK), Rect2(112.0 - cut, 0, cut, h))
+		if k == "bolt" and p.top_energy() < 98.5:
+			_spent(rr.position + Vector2(q[2], q[1]) * RK, (float(q[3]) - float(q[2])) * RK, h * RK, p.top_energy() / 100.0)
 		var g := Kit.pic("g_" + str(q[4]))
 		Kit.put(_c, "g_" + str(q[4]), rr.position + q[0] * RK, minf(104.0 / g.get_height(), 104.0 / g.get_width()) * RK, Color(1, 1, 1, 0.35) if v < 0.22 and blink else Color.WHITE)
 	# Воздух под водой.
@@ -603,7 +667,36 @@ func _panels() -> void:
 		Kit.icon(_c, "@talk", op, 44.0, Kit.BROWN)
 
 
-## Дощечка с текстом посередине экрана, но не дальше свободного места free.
+## Усталость отъела конец полоски сил: он серый и заштрихован, туда силы не дойдут, пока не поспишь.
+func _spent(at: Vector2, wide: float, h: float, cap: float) -> void:
+	var r := Rect2(at + Vector2(wide * cap + 2.0, 0), Vector2(maxf(6.0, wide * (1.0 - cap) - 4.0), h))
+	_c.draw_style_box(Kit.box(Color("8d8074"), int(h * 0.5), 0), r)
+	var x := r.position.x + h * 0.35
+	while x < r.end.x - h * 0.30:
+		_c.draw_line(Vector2(x, r.end.y - 3.0), Vector2(minf(x + h * 0.55, r.end.x - 2.0), r.position.y + 3.0), Color(Kit.DARK, 0.45), 2.0, true)
+		x += 7.0
+
+
+## Как относятся к игроку там, где он сейчас: шкала между дощечками, как у здоровья, и под ней имя деревни или отряда.
+## Посередине шкалы - чужак. Один в глуши - ничего нет.
+func _regard(from: float, to: float) -> void:
+	var here := Regard.here()
+	if here.is_empty() or to - from < 160.0:
+		return
+	var h := 68.0 * LK
+	var bar := Rect2(from + 22.0, 24.0, to - from - 44.0, h)
+	var name_y := bar.position.y + 14.0
+	if here.size() > 1:
+		var pic := Kit.pic("hud_bar")
+		var cap := 39.0 * LK
+		_c.draw_texture_rect_region(pic, Rect2(bar.position, Vector2(cap, h)), Rect2(0, 0, 39, 69))
+		_c.draw_texture_rect_region(pic, Rect2(bar.position + Vector2(cap, 0), Vector2(bar.size.x - cap * 2.0, h)), Rect2(39, 0, 442, 69))
+		_c.draw_texture_rect_region(pic, Rect2(Vector2(bar.end.x - cap, bar.position.y), Vector2(cap, h)), Rect2(481, 0, 39, 69))
+		Kit.put(_c, "marker", bar.position + Vector2(lerpf(10.0, bar.size.x - 10.0, here[1] * 0.5 + 0.5), h * 0.5), LK)
+		name_y = bar.end.y + 22.0
+	_text(here[0], Vector2(bar.get_center().x, name_y), 18, 0.5)
+
+
 func _belt() -> void:
 	var b := G.player.bag
 	for i in 7:
@@ -667,10 +760,27 @@ func _main() -> void:
 		if G.player.in_water:
 			g = "up" if g == "jump" else "down"
 		Kit.glyph(_c, g, q[0] + Vector2(0, 1), 0.95, Kit.BROWN)
-	for i in range(1, mini(5, acts.list.size())):
+	if _can_toss():
+		var s := _toss_at()
+		var k := 0.93 if _hold.has("toss") else 1.0
+		Kit.put(_c, "round_on" if _hold.has("toss") else "round", s, 50.0 * k / 92.0, Color(1, 1, 1, 0.97))
+		Kit.glyph(_c, "toss", s + Vector2(0, -2), 1.45 * k, Kit.BROWN)
+		_text(Lang.t("Выбросить"), s + Vector2(0, 50 + 23), 16, 0.5)
+	for i in range(1, mini(3, acts.list.size())):
+		var s := second_at() if i == 1 else third_at()
+		var q := acts.list[i]
+		var on := _hold.has("act%d" % i)
+		var k := 0.93 if on else 1.0
+		Kit.put(_c, "round_on" if on else "round", s, 54.0 * k / 92.0, Color(1, 1, 1, 0.97))
+		Kit.icon(_c, q.ic, s + Vector2(0, -2), 62.0 * k, Kit.BROWN)
+		# Длинная подпись сдвигается вправо, чтобы не лечь на прыжок и плашки.
+		var wide := Kit.font().get_string_size(q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var mid := clampf(s.x, s.x - 84.0 + wide * 0.5, maxf(s.x - 84.0 + wide * 0.5, size.x - 8.0 - wide * 0.5))
+		_text(q.n, Vector2(mid, s.y + 54 + 24), 17, 0.5)
+	for i in range(3, mini(7, acts.list.size())):
 		var q := acts.list[i]
 		var w := _pill_w(q)
-		var rc := _pill_rect(i - 1, w)
+		var rc := _pill_rect(i - 3, w)
 		var on := _hold.has("act%d" % i)
 		_c.draw_style_box(Kit.wood("plate_on" if on else "plate", 0), rc)
 		Kit.icon(_c, q.ic, rc.position + Vector2(26, 20), 28.0, Kit.BROWN)

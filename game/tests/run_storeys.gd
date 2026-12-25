@@ -1,0 +1,179 @@
+extends RefCounted
+## Верхние этажи: жильцы утром сами сходят по лестнице на улицу, а вечером поднимаются к себе. Никто не прыгает через перила и не
+## застревает на галерее.
+
+
+func run(t: Node, seed_v: int) -> void:
+	var H: RefCounted = load("res://tests/run_homes.gd").new()
+	await t.begin(seed_v)
+	G.opt.tips = false
+	G.sky.set_weather("clear", 90.0)
+	G.sky.time = 3.5
+	var F := G.folk
+	var v: Dictionary = {}
+	for q in F.around(G.player.global_position, 3):
+		if q.style in ["wood", "stone"] and v.is_empty():
+			v = q
+	await t.put(v.p + Vector3(40, 1, 0))
+	await t.sec(5.0)
+	v.pop = 14
+	(v.queue as Array).clear()
+	F.era = {"brick": true, "iron": true, "tiles": true}
+	var flats := []
+	await _ways(t, H, v)
+	for k: String in ["house", "tall", "tower3", "stone2"]:
+		v.erase("next")
+		H._start(F, v, k)
+		F._finish(v)
+		var at := G.vec(v.plots[-1])
+		var n := F.dwellings(v).filter(func(p: Vector3) -> bool: return G.flat(p - at).length() < 0.1 and (p.y > at.y + 1.0 or k == "house"))
+		for p: Vector3 in n:
+			flats.append([k, p])
+	print("    квартир: ", flats.size())
+	var c := G.vec(v.plots[-3]).lerp(G.vec(v.plots[-1]), 0.5)
+	await t.put(c + Vector3(0, 14.0, 0))
+	G.player.set_physics_process(false)
+	var trace := OS.get_cmdline_user_args().size() > 3
+	await t.sec(10.0)
+	F._people(v)
+	var who := []
+	for q: Person in F.people:
+		while who.size() < flats.size() and not G.terrain.loaded(flats[who.size()][1]):
+			flats.remove_at(who.size())  # дом далеко: там жизнь не идёт
+		if q.village == v and not q.guest and not q.kid and who.size() < flats.size():
+			q.home = (flats[who.size()][1] as Vector3) + Vector3(0, 0.4, 0)
+			q.global_position = q.home
+			q.state = "sleep"
+			who.append(q)
+	G.sky.time = 4.0 + 5.3 / 24.0
+	await t.sec(3.0)
+	for i in who.size():
+		print("    ", flats[i][0], " спит на ", snappedf(who[i].global_position.y - G.world.top(who[i].global_position.x, who[i].global_position.z), 0.1), " м")
+	G.sky.time = 4.0 + 8.3 / 24.0
+	for q: Person in who:
+		q._t = 0.0
+	var down := {}
+	var fall := {}
+	var last := {}
+	for s in 300:
+		await t.sec(0.1)
+		G.sky.time = 4.0 + 8.3 / 24.0
+		for i in who.size():
+			var q: Person = who[i]
+			var p := q.global_position
+			var h := p.y - G.world.top(p.x, p.z)
+			if q.velocity.y < -5.5:
+				fall[i] = minf(float(fall.get(i, 0.0)), q.velocity.y)
+			if not down.has(i) and h < 0.9 and G.flat(p - q.home).length() > 4.2:
+				down[i] = s * 0.1
+				print("    ", flats[i][0], " вышел за ", s * 0.1, " с")
+			last[i] = p
+			if trace and s % 100 == 0 and not down.has(i):
+				print("      ", s / 10, " ", i, " ", q.state, " ", (p - q.home).snappedf(0.1), " ", q._way.size(), " d ", snappedf(p.distance_to(G.player.global_position), 0.1))
+		if down.size() == who.size():
+			break
+	for i in who.size():
+		if not down.has(i):
+			var q: Person = who[i]
+			print("      ", q.brain, " ", G.terrain.loaded(q.global_position), " ", q.is_physics_processing(), " ", q._lying, " ", q.dead, " ", q._t, " ", q.is_inside_tree(), " ", q.guest)
+			print("    не вышел ", flats[i][0], ": ", q.state, " ", q.global_position - q.home, " цель ", q._goal - q.global_position)
+	t.ok(down.size() == who.size(), "утром спустились %d из %d" % [down.size(), who.size()])
+	t.ok(fall.is_empty(), "никто не падал: %s" % fall)
+	await t.sec(1.5)
+	var held := F.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q._held).size()
+	t.ok(_open(c) <= held, "двери за собой закрывают: открыто %d, проходят сейчас %d" % [_open(c), held])
+	# Вечер.
+	var up := {}
+	for s in 900:
+		G.sky.time = 4.0 + 23.2 / 24.0
+		await t.sec(0.1)
+		for i in who.size():
+			var q: Person = who[i]
+			if s == 0:
+				q._t = 0.0
+				q._steps.clear()
+			if not up.has(i) and q.state == "sleep" and absf(q.global_position.y - q.home.y) < 1.2 and G.flat(q.global_position - q.home).length() < 4.0:
+				up[i] = s * 0.1
+				print("    ", flats[i][0], " лёг за ", s * 0.1, " с")
+			elif trace and s % 100 == 0 and not up.has(i):
+				print("      ", s / 10, " ", i, " ", q.state, " ", (q.global_position - q.home).snappedf(0.1), " ", q._way.size(), " d ", snappedf(q.global_position.distance_to(G.player.global_position), 0.1), " цель ", (q._goal - q.home).snappedf(0.1), " ", snappedf(q._stuck, 0.1), " ", q.brain)
+		if up.size() == who.size():
+			break
+	for i in who.size():
+		if not up.has(i):
+			var q: Person = who[i]
+			var near := {}
+			for id in G.build.structure.near(q.global_position, 3.0):
+				var b: Build.Piece = G.build.parts.get(id)
+				if b:
+					near[b.item] = (b.xf.origin - q.global_position).snappedf(0.1)
+			print("    не дошёл ", flats[i][0], ": ", q.state, " ", (q.global_position - q.home).snappedf(0.1), " рядом ", near, " ", q._dodge, " ", G.ray(q.global_position + Vector3(0, 0.6, 0), q.global_position + Vector3(0, 0.6, 0) + ((q._goal - q.global_position) * Vector3(1, 0, 1)).normalized() * 1.5, q.collision_mask, [q.get_rid()]))
+	t.ok(up.size() == who.size(), "к ночи поднялись и легли %d из %d" % [up.size(), who.size()])
+
+
+func _open(c: Vector3) -> int:
+	var n := 0
+	for id in G.build.structure.near(c, 40.0):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.item == "door" and q.data.get("open", false):
+			n += 1
+	return n
+
+
+## Дорожка у каждого вида домов: под ногами опора, а на пути ни столбов, ни стен.
+func _ways(t: Node, H: RefCounted, v: Dictionary) -> void:
+	var trace := OS.get_cmdline_user_args().size() > 3
+	var F := G.folk
+	var was: String = v.style
+	var knows: Dictionary = v.knows
+	for m: String in ["house", "rich", "barrack", "tall", "tower3", "manor", "loft", "tall/log", "tower3/log", "manor/log", "stone2", "stone3", "stilt"]:
+		if trace and not m in ["house", "loft"]:
+			continue
+		var k := m.get_slice("/", 0)
+		v.knows = knows.duplicate()
+		if m.ends_with("log"):
+			(v.knows as Dictionary).erase("brick")
+		v.style = "stilt" if k == "stilt" else was
+		H._start(F, v, "house" if k == "stilt" else k)
+		var made: Array = (v.queue as Array).duplicate(true)
+		F._finish(v)
+		var i: int = v.plots.size() - 1 if k != "loft" else int((v.loft as Dictionary).keys()[0])
+		var at := G.vec(v.plots[i])
+		await t.put(at + Vector3(0, 16.0, 0))
+		await t.sec(4.0)
+		await t.till(func() -> bool: return G.terrain.loaded(at) and not G.ray(at + Vector3(0, 30, 0), at - Vector3(0, 5, 0), G.LAYER_TERRAIN).is_empty(), 20.0)
+		var bad := PackedStringArray()
+		var n := 0
+		for q: Array in made:
+			var o: Vector3 = (q[1] as Transform3D).origin
+			if not Array(G.build.structure.near(o, 0.4)).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].item == q[0] and G.build.parts[id].xf.origin.distance_to(o) < 0.05):
+				bad.append("выпала %s %s %s" % [q[0], ((v.get("_f", Transform3D.IDENTITY) as Transform3D).affine_inverse() * o).snappedf(0.01), q[2]])
+		for home: Vector3 in F.dwellings(v):
+			if G.flat(home - at).length() > 3.0:
+				continue
+			var d := Doorway.of(v, home + Vector3(0, 0.4, 0))
+			if d.is_empty():
+				bad.append("нет дороги")
+				continue
+			n += 1
+			var way: PackedVector3Array = d.way
+			var ball := SphereShape3D.new()
+			ball.radius = 0.17
+			var sp := PhysicsShapeQueryParameters3D.new()
+			sp.shape = ball
+			sp.collision_mask = G.LAYER_BUILD
+			for j in way.size() - 1:
+				var legs := ceili(way[j].distance_to(way[j + 1]) / 0.2)
+				var steep := absf(way[j + 1].y - way[j].y) > 2.0 and G.flat(way[j + 1] - way[j]).length() < 0.2
+				for s in legs + 1:
+					var p := way[j].lerp(way[j + 1], float(s) / legs)
+					if not steep and G.ray(p + Vector3(0.12, 0.45, 0.12), p + Vector3(0.12, -0.75, 0.12), G.SOLID).is_empty() and not (j < way.size() - 2 and way[j + 1].y - way[j + 2].y > 2.0 and G.flat(way[j + 1] - way[j + 2]).length() < 0.2 and s > 0) and G.ray(p + Vector3(0, 0.45, 0), p - Vector3(0, 0.75, 0), G.SOLID).is_empty():
+						bad.append("нет опоры %d/%d %s" % [j, way.size(), ((d.f as Transform3D).affine_inverse() * p).snappedf(0.01)])
+					sp.transform.origin = p + Vector3(0, 1.0, 0)
+					for h: Dictionary in G.game.get_world_3d().direct_space_state.intersect_shape(sp, 4):
+						var q := G.build.piece_at(h.collider, h.shape)
+						if q == null or q.item != "door" and not (steep and q.item in ["ladder", "plank"]):
+							bad.append("%s на %d/%d %s" % [q.item if q else str(h.collider), j, way.size(), (d.f as Transform3D).affine_inverse() * p])
+		v.style = was
+		v.knows = knows
+		t.ok(bad.is_empty() and n > 0, "%s: дорог %d, помех %d %s" % [m, n, bad.size(), ", ".join(bad.slice(0, 5 if n else 60))])

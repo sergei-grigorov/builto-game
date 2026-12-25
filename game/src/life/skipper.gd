@@ -17,13 +17,15 @@ var _wait := 0.0
 var _said := false
 var _close := 0.0
 var _life := 420.0
+var plan := ""  # по какому чертежу судно
+var lane := {}  # путь торговца к ближайшему порту: {to, spot, way}
 
 
 func launch(at: Vector3, foe: Vehicle) -> void:
 	var to := (foe.global_position - at) * Vector3(1, 0, 1)
 	_way = to.normalized().rotated(Vector3.UP, 0.7 if kind == "trader" else 0.1)
-	var plan := "cutter" if foe._len < 14.0 else "ketch" if kind == "trader" or foe._len < 20.0 else "brig"
-	v = Shipwright.spawn(plan, Transform3D(Basis.looking_at(_way, Vector3.UP), at + Vector3(0, 0.1, 0)))
+	var model := "cutter" if foe._len < 14.0 else "ketch" if kind == "trader" or foe._len < 20.0 else "brig"
+	v = Shipwright.spawn(model, Transform3D(Basis.looking_at(_way, Vector3.UP), at + Vector3(0, 0.1, 0)))
 	v.folk = "sea"
 	if kind == "pirate":
 		for p in v.parts:
@@ -44,6 +46,8 @@ func launch(at: Vector3, foe: Vehicle) -> void:
 		b.helm = i == 0
 		var q := Brain.spawn(village, i, "trader" if kind == "trader" else "hunter", at, b)
 		men.append(q)
+	if kind == "trader":
+		G.folk.dockside.guide(self, model)
 
 
 func _physics_process(dt: float) -> void:
@@ -69,6 +73,14 @@ func _physics_process(dt: float) -> void:
 		if _wait > 0.0:
 			_wait -= dt
 			sp = 0.0
+		# Идёт не куда глаза глядят, а в порт.
+		if lane.has("way") and not (lane.way as Array).is_empty():
+			var o := ((lane.way[0] as Vector3) - v.global_position) * Vector3(1, 0, 1)
+			if o.length() < 16.0 and (lane.way as Array).size() > 1:
+				(lane.way as Array).pop_front()
+			elif o.length() > 1.0:
+				way = o.normalized()
+				_way = way
 		if far < 85.0 and not _said:
 			_said = true
 			G.say(Lang.t("Торговое судно. Посмотри на него и окликни: остановятся и поторгуют"), "ok")
@@ -187,6 +199,8 @@ func _lost() -> void:
 func _leave() -> void:
 	gone = true
 	_men_off()
+	if kind == "trader" and G.folk.dockside.adopt(self):
+		return
 	v.lost = true
 	v.queue_free()
 

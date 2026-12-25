@@ -31,6 +31,9 @@ func _ready() -> void:
 	_motes.initial_velocity_min = 0.05
 	_motes.initial_velocity_max = 0.22
 	_bubbles = _specks(34, 1.3, 0.055, Color(0.90, 1.0, 1.0, 0.85))
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://shaders/bubble.gdshader")
+	(_bubbles.mesh as QuadMesh).material = skin
 	_bubbles.one_shot = true
 	_bubbles.explosiveness = 0.75
 	_bubbles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -71,6 +74,9 @@ func follow(dt: float, eye: Vector3, water: float) -> void:
 		_bubbles.restart()
 	elif _was and not under:
 		_wet = 1.0
+	if under != _was:
+		for m: String in ["water:near", "water:mid", "water:far", "water:sea"]:
+			G.mat(m).set_shader_parameter("under", 1.0 if under else 0.0)
 	_was = under
 	_bubbles.visible = under
 	if not under:

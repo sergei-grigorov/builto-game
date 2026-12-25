@@ -104,7 +104,7 @@ def dashes(path):
 
 
 def clouds(path):
-    """Лента облаков по кругу неба: белые овалы разной высоты на ровном основании, к низу лиловее.
+    """Лента облаков по кругу неба: пухлые кучевые шапки горкой на ровном основании, к низу лиловее.
 
     R - белизна, G - порядок появления, A - форма.
     """
@@ -126,26 +126,33 @@ def clouds(path):
         x, y = dx / w, (base - Y) / w
         box = (np.abs(x) < 1.7) & (y > -0.2) & (y < 1.3)
         x, y = x[box], y[box]
-        L, A = np.zeros_like(x), np.zeros_like(x)
         s = 1.4 / w
-        n = int(r.integers(4, 7))
-        tall = int(r.integers(1, n - 1))
-        # Подушка снизу и овалы на ней; каждый следующий ложится поверх.
-        shapes = [(0.0, 0.05, 1.40, 0.075, 0.0)]
+        n = int(r.integers(5, 8))
+        peak = r.uniform(-0.35, 0.35)
+        # Шары горкой: внизу широкий ряд, над ним поменьше, макушка сбита набок. Каждый освещён как настоящий шар.
+        shapes = []
         for q in range(n):
             u = (q + 0.5) / n * 2 - 1
-            hgt = (0.62 if q == tall else r.uniform(0.18, 0.40)) * (1 - 0.35 * u * u)
-            shapes.append((u * 0.92, hgt * 0.42, r.uniform(0.24, 0.34) * (1.2 if q == tall else 1), hgt * 0.72, r.uniform(-0.25, 0.25)))
-        order_ = [0] + list(1 + r.permutation(n))
-        for q in order_:
-            px, py, rx, ry, tilt = shapes[q]
-            ex, ey = x - px, y - py
-            ex, ey = ex * np.cos(tilt) + ey * np.sin(tilt), -ex * np.sin(tilt) + ey * np.cos(tilt)
-            d = (np.hypot(ex / rx, ey / ry) - 1) * min(rx, ry)
-            a = ss(s, -s, d) * ss(-s, s, y + 0.012)
-            tone = ss(-0.10, 0.34 if q else 0.9, y) * 0.9 + 0.10
-            L = L * (1 - a) + tone * a
-            A = np.maximum(A, a)
+            tall = 1 - abs((u - peak) / 1.4) ** 1.6
+            shapes.append((u * 1.02, 0.09, r.uniform(-0.1, 0.1), 0.20 + 0.15 * tall + r.uniform(-0.02, 0.03)))
+            if tall > 0.35:
+                shapes.append((u * 0.78 + peak * 0.2, 0.20 + 0.22 * tall, r.uniform(-0.1, 0.06), 0.19 + 0.10 * tall))
+            if tall > 0.80:
+                shapes.append((u * 0.45 + peak * 0.6, 0.42 + 0.24 * tall + r.uniform(-0.04, 0.05), r.uniform(-0.1, 0.0), r.uniform(0.19, 0.25)))
+        Z, L, A = np.full_like(x, -9.0), np.zeros_like(x), np.zeros_like(x)
+        for px, py, pz, rad in shapes:
+            ex, ey = x - px, (y - py) * 1.06
+            q = rad * rad - ex * ex - ey * ey
+            nz = np.sqrt(np.clip(q, 0, None))
+            z = nz + pz
+            nx, ny, nz = ex / rad, ey / rad, nz / rad
+            lum = 0.5 + 0.5 * (nx * -0.38 + ny * 0.78 + nz * 0.42)
+            # Стыки шаров мягкие: ближний плавно перекрывает дальний.
+            k = ss(-0.035, 0.035, z - Z) * (q > 0)
+            L, Z = np.where(q > 0, L * (1 - k) + lum * k, L), np.where(q > 0, np.maximum(Z, z), Z)
+            A = np.maximum(A, ss(s, -s, np.hypot(ex, ey) - rad))
+        L = L * ss(-0.10, 0.42, y + 0.10) * 0.80 + 0.20
+        A = A * ss(-s, s * 2, y + 0.03 + 0.012 * np.sin(x * 9) - 0.13 * np.clip(np.abs(x) / 1.28, 0, 1) ** 7)
         light[box] = np.where(A > 0.004, L, light[box])
         order[box] = np.where(A > 0.004, rank, order[box])
         alpha[box] = np.maximum(alpha[box], A)

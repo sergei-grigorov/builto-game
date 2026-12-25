@@ -260,15 +260,13 @@ func _describe() -> void:
 					return)
 	add.call(Lang.t("Выбросить") if int(st.n) < 2 else Lang.t("Выбросить всё"), func() -> void:
 		sl.set_st.call({})
-		var p := G.player
-		var f := Vector3(-sin(p.yaw), 0, -cos(p.yaw))
 		if d.has("part") and not d.part.get("real", false) and int(st.n) <= 6 or int(st.n) == 1:
 			for i in int(st.n):
 				var x := st.duplicate()
 				x.n = 1
-				G.loose.spawn(x, Transform3D(Basis(Vector3.UP, p.yaw), p.global_position + f * 1.3 + Vector3(0, 0.9 + i * 0.35, 0)), f * 1.2)
+				Acts.toss(x).position.y += i * 0.35
 		else:
-			G.loose.drop(st, p.global_position + f * 1.1 + Vector3(0, 1.0, 0), f * 1.6))
+			Acts.toss(st))
 
 
 func _process(dt: float) -> void:
@@ -491,7 +489,10 @@ func _finish() -> void:
 			t.d = float(t.get("d", Items.get_def(t.id).dur)) - 2.0
 			if t.d <= 0.0:
 				t.d = 1.0
-	b.gain({"id": r.out, "n": int(r.n)})
+	var got := {"id": r.out, "n": int(r.n)}
+	if Scrap.mark(r) != "":
+		got.of = Scrap.mark(r)  # кирпичная печь и на лом пойдёт кирпичами
+	b.gain(got)
 	if r.has("back"):
 		for k: String in r.back:
 			b.gain({"id": k, "n": int(r.back[k])})

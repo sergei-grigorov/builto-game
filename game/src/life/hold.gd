@@ -81,13 +81,16 @@ static func stow(v: Vehicle, id: String, n: int) -> int:
 const AISLE := 0.55  # половина прохода посередине
 const DOOR := 1.05  # сколько чисто у переборки с дверью
 
-static var _racks: Dictionary = {}  # судно -> [сколько деталей, места]
+static var _racks: Dictionary = {}  # судно -> [сколько деталей и людей, места]
 
 
 ## Места под груз на нижней палубе: рядами вдоль бортов, с проходом посередине, без мачт, камбуза и подходов к дверям.
 static func racks(v: Vehicle) -> Array:
+	var own := G.folk.fleet.of(v)
+	var men := maxi(4, own.mates.size() if own else 0)
+	var key := v.parts.size() * 1000 + men  # набрали людей - гамакам и столам нужно больше места
 	var was: Array = _racks.get(v.get_instance_id(), [])
-	if not was.is_empty() and int(was[0]) == v.parts.size():
+	if not was.is_empty() and int(was[0]) == key:
 		return was[1]
 	var out := []
 	var all := Berth.levels(v)
@@ -110,8 +113,6 @@ static func racks(v: Vehicle) -> Array:
 	var rows := 1 if tall < 1.75 else 2 if tall < 2.6 else 3
 	if is_same(Berth.quarters(v), deck):
 		# Отдельной палубы для команды нет: груз держат в середине, нос и корма под гамаки.
-		var own := G.folk.fleet.of(v)
-		var men := maxi(4, own.mates.size() if own else 0)
 		shun.append_array((Berth.plan(v, men).beds as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.xf.origin.x, b.xf.origin.z), 0.9]))
 		shun.append_array((Berth.plan(v, men).tables as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.at.x, b.at.z), 0.9]))
 	var keys := wide.keys()
@@ -147,7 +148,7 @@ static func racks(v: Vehicle) -> Array:
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.row) * 100.0 - float(a.col) * 4.0 - absf(a.at.z) < float(b.row) * 100.0 - float(b.col) * 4.0 - absf(b.at.z))
 	if _racks.size() > 12:
 		_racks.clear()
-	_racks[v.get_instance_id()] = [v.parts.size(), out]
+	_racks[v.get_instance_id()] = [key, out]
 	return out
 
 

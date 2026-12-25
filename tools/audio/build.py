@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Собирает звуки игры: берёт записи CC0 с OpenGameArt и досинтезирует недостающее.
+"""Собирает звуки игры из живых записей: шаги, удары, звери, вода, огонь и речь. Все записи - CC0.
 
-  build.py <папка с распакованными наборами> <куда положить ogg>
+  build.py <папка со скачанными записями> <куда положить ogg>
 
-Источники (все CC0): RPG Sounds (Kenney), 100 CC0 SFX, 100 CC0 metal and wood SFX,
-80 CC0 creature SFX, 40 CC0 water/splash/slime SFX (rubberduck), Different steps (kddekadenz),
-Rain loopable, Forest Ambience, Wind Whoosh Loop, Crickets, Winter Wind.
+Что скачать - sources.txt (сами записи в репозитории не лежат), что из чего вырезать - cuts.txt. Синтезируются только
+музыка, звуки интерфейса, боцманская дудка и паровая машина. Авторы записей - docs/credits.md.
 """
 import glob
 import os
@@ -13,50 +12,110 @@ import subprocess
 import sys
 
 import numpy as np
+from scipy.signal import butter, istft, sosfilt, sosfiltfilt, stft
 
-SRC, DST = sys.argv[1], sys.argv[2]
+HERE = os.path.dirname(os.path.abspath(__file__))
 SR = 32000
+LOUD = -16.0  # громкость самой громкой десятой доли секунды: по ней все звуки сведены друг с другом
+# Чему быть тише или громче остальных, дБ.
+LEVEL = {"step_": -3, "drip": -4, "boom": 4, "shot": 3, "thunder": 4, "treefall": 3, "collapse": 3, "rumble": 3, "cloth": -3, "page": -4, "take": -3, "drop": -3, "bag": -3, "equip": -4, "bird": -1, "snore": -3, "sigh": -3, "ui": 0, "wings": -3}
 rng = np.random.default_rng(7)
+SRC, DST = sys.argv[1], sys.argv[2]
+FILES = [p.replace(os.sep, "/") for p in glob.glob(f"{SRC}/**/*", recursive=True) if os.path.isfile(p)]
+_cache = {}
 
 
 def load(name):
-    hits = [p for p in glob.glob(f"{SRC}/**/*", recursive=True) if os.path.basename(p) == name]
-    if not hits:
-        sys.exit(f"нет файла {name}")
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", hits[0], "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.float32).copy()
+    """Запись по номеру или по концу пути: в разных наборах имена бывают одинаковые."""
+    if name not in _cache:
+        tail = "/" + (name + ".wav" if name.isdigit() else name)
+        hits = sorted(p for p in FILES if p.endswith(tail))
+        if not hits:
+            sys.exit(f"нет записи {name}")
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", hits[0], "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+        _cache[name] = np.frombuffer(raw, np.float32).astype(float)
+    return _cache[name]
+
+
+def encode(name, x, q):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", str(q), f"{DST}/{name}.ogg"], input=np.asarray(x, np.float32).tobytes(), check=True)
 
 
 def save(name, x, q=3, peak=0.85):
-    x = np.asarray(x, np.float32)
-    x = x / (np.abs(x).max() + 1e-6) * peak
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", str(q), f"{DST}/{name}.ogg"], input=x.tobytes(), check=True)
+    encode(name, x / (np.abs(x).max() + 1e-6) * peak, q)
 
 
-def trim(x, limit=2.5):
-    e = np.where(np.abs(x) > 0.01 * np.abs(x).max())[0]
-    x = x[max(0, e[0] - 60):e[-1] + 800][: int(limit * SR)]
-    n = min(len(x), 900)
-    x[-n:] *= np.linspace(1, 0, n)
-    return x
+def loudness(x):
+    y = sosfilt(butter(2, 150, "high", fs=SR, output="sos"), x)
+    n = int(0.1 * SR)
+    c = np.cumsum(np.r_[0, y * y])
+    return 10 * np.log10((np.max(c[n:] - c[:-n]) if len(y) > n else c[-1]) / n + 1e-9)
 
 
-def pitch(x, k):
-    i = np.arange(0, len(x) - 1, k)
-    return np.interp(i, np.arange(len(x)), x)
+def even(name, x, q=3):
+    """Свести по громкости; острые пики мягко прижать, а не обрезать."""
+    x = x * 10 ** ((LOUD + next((v for k, v in LEVEL.items() if name.startswith(k)), 0) - loudness(x)) / 20)
+    a = np.abs(x)
+    x = np.where(a > 0.6, np.sign(x) * (0.6 + 0.35 * np.tanh((a - 0.6) / 0.35)), x)
+    encode(name, x, q)
 
 
 def lowpass(x, hz):
     a = np.exp(-2 * np.pi * hz / SR)
-    try:
-        from scipy.signal import lfilter
-        return lfilter([1 - a], [1, -a], x)
-    except ImportError:
-        out, y = np.empty_like(x), 0.0
-        for i, v in enumerate(x):
-            y = y * a + v * (1 - a)
-            out[i] = y
-        return out
+    from scipy.signal import lfilter
+    return lfilter([1 - a], [1, -a], x)
+
+
+def cutoff(x, lo, hi):
+    if lo:
+        x = sosfiltfilt(butter(2, lo, "high", fs=SR, output="sos"), x) if len(x) > 60 else x
+    if hi:
+        x = sosfiltfilt(butter(2, hi, "low", fs=SR, output="sos"), x) if len(x) > 60 else x
+    return x
+
+
+_hiss = {}
+
+
+def clean(name, a, b, db):
+    """Ровный шум записи (ветер, микрофон, улица) - тише на db: его образец берём там, где тише всего."""
+    x = load(name)
+    if db <= 0 or len(x) < SR:
+        return x[a:b].copy()
+    if name not in _hiss:
+        _, _, Z = stft(x, SR, nperseg=1024, noverlap=768)
+        e = (np.abs(Z) ** 2).mean(0)
+        _hiss[name] = np.sqrt((np.abs(Z[:, e <= np.percentile(e, 10)]) ** 2).mean(1, keepdims=True))
+    p, q = max(0, a - 2048), min(len(x), b + 2048)
+    _, _, Z = stft(x[p:q], SR, nperseg=1024, noverlap=768)
+    m = np.abs(Z)
+    g = np.clip(1 - (1.6 * _hiss[name] / (m + 1e-9)) ** 2, 0, 1) ** 0.5
+    g = (g + np.roll(g, 1, 1) + np.roll(g, -1, 1) + np.roll(g, 1, 0) + np.roll(g, -1, 0)) / 5  # иначе булькает
+    _, y = istft(Z * np.maximum(g, 10 ** (-db / 20)), SR, nperseg=1024, noverlap=768)
+    y = np.pad(y, (0, max(0, b - p - len(y))))
+    return y[a - p:b - p]
+
+
+def pitch(x, k):
+    return x if k == 1 else np.interp(np.arange(0, len(x) - 1, k), np.arange(len(x)), x)
+
+
+def snip(row):
+    """Кусок записи по строке таблицы."""
+    _, src, a, b, k, lo, hi, db, _, fade, back, nr = row
+    x = load(src)
+    i, j = int(float(a) * SR), min(len(x), int(float(b) * SR))
+    y = pitch(cutoff(clean(src, i, j, float(nr)), float(lo), float(hi)), float(k))
+    if back == "1":
+        y = y[::-1].copy()  # толпа задом наперёд: гул тот же, а слов не разобрать
+    return y * 10 ** (float(db) / 20), int(float(fade) * SR)
+
+
+def soften(y, fade):
+    n, m = min(len(y), 96), min(len(y), max(fade, 64))
+    y[:n] *= np.linspace(0, 1, n)
+    y[-m:] *= np.linspace(1, 0, m) ** 1.5
+    return y
 
 
 def env(n, a, d):
@@ -67,12 +126,6 @@ def env(n, a, d):
 def noise(sec):
     return rng.normal(0, 1, int(sec * SR))
 
-
-def loop(x, fade=1.0):
-    n = int(fade * SR)
-    t = np.linspace(0, 1, n)
-    head = x[:n] * np.sqrt(t) + x[-n:] * np.sqrt(1 - t)
-    return np.concatenate([head, x[n:-n]])
 
 
 def mixdown(parts):
@@ -133,127 +186,133 @@ def song(seed, root, scale, chords, bars, beat):
     return wet
 
 
+def ring(x, fade):
+    """Петля: конец плавно переходит в начало."""
+    n = min(fade, len(x) // 3)
+    t = np.linspace(0, 1, n)
+    return np.concatenate([x[:n] * np.sqrt(t) + x[-n:] * np.sqrt(1 - t), x[n:-n]])
+
+
+# --- речь
+
+
+def syllables(x):
+    """Разбить запись голоса на слоги: режем там, где голос тише всего между гласными."""
+    e = np.sqrt(np.convolve(cutoff(x, 250, 3500) ** 2, np.ones(int(0.02 * SR)) / int(0.02 * SR), "same"))[:: SR // 200]
+    top = np.percentile(e, 95)
+    peaks = []
+    for i in range(1, len(e) - 1):
+        if e[i] >= e[i - 1] and e[i] > e[i + 1] and e[i] > 0.16 * top:
+            if peaks and i - peaks[-1] < 18:
+                if e[i] > e[peaks[-1]]:
+                    peaks[-1] = i
+            elif peaks and e[peaks[-1]:i].min() > 0.72 * min(e[i], e[peaks[-1]]):
+                if e[i] > e[peaks[-1]]:
+                    peaks[-1] = i
+            else:
+                peaks.append(i)
+    out = []
+    for n, p in enumerate(peaks):
+        a = peaks[n - 1] + int(np.argmin(e[peaks[n - 1]:p])) if n else max(0, p - 24)
+        b = p + int(np.argmin(e[p:peaks[n + 1]])) if n + 1 < len(peaks) else min(len(e) - 1, p + 40)
+        while a < p and e[a] < 0.05 * top:
+            a += 1
+        while b > p and e[b] < 0.05 * top:
+            b -= 1
+        a, b = max(a, p - 26), min(b, p + 30)  # слог не длиннее четверти секунды с небольшим
+        if b - a >= 14:
+            y = x[a * SR // 200:b * SR // 200].copy()
+            out.append(y / (np.sqrt((y * y).mean()) + 1e-6) * 0.12)
+    return out
+
+
+def phrase(bag, r, words, tune):
+    """Тарабарщина: слоги одного голоса вперемешку, по словам, с мелодией речи. Слов в ней нет, а говорят по-человечески."""
+    total = sum(words)
+    out, last, i = np.zeros(int(0.02 * SR)), [], 0
+    for w, count in enumerate(words):
+        for k in range(count):
+            free = [q for q in range(len(bag)) if q not in last and q - 1 not in last[-1:]] or list(range(len(bag)))
+            q = int(r.choice(free))
+            last = (last + [q])[-7:]
+            t = i / max(1, total - 1)
+            y = pitch(bag[q], (1.05 - 0.12 * t if tune == "say" else 0.97 + 0.20 * max(0.0, t - 0.55) / 0.45) * r.uniform(0.965, 1.035))
+            n = min(len(y) // 3, int(0.016 * SR))
+            y = y * r.uniform(0.75, 1.0) * (1.15 if k == 0 else 1.0)
+            y[:n] *= np.linspace(0, 1, n)
+            y[-n:] *= np.linspace(1, 0, n)
+            if k == 0 and w:
+                out = np.concatenate([out, np.zeros(int(r.uniform(0.02, 0.07) * SR))])
+                out = np.concatenate([out, y])
+            else:
+                m = min(n, len(out))
+                out = np.concatenate([out[:-m], out[-m:] + y[:m], y[m:]]) if m else y
+            i += 1
+    return np.concatenate([out, np.zeros(int(0.03 * SR))])
+
+
+SPEECH = {"hi": ("say", 3, (2, 3)), "talk": ("say", 5, (6, 10)), "ask": ("ask", 3, (4, 7)), "mm": ("say", 2, (1, 2))}  # лад, сколько, слогов
+
+
+def speak(who, bag, seed):
+    r = np.random.default_rng(seed)
+    for kind, (tune, count, (lo, hi)) in SPEECH.items():
+        for n in range(count):
+            left, words = int(r.integers(lo, hi + 1)), []
+            while left > 0:
+                words.append(int(min(left, r.integers(1, 4))))
+                left -= words[-1]
+            even(f"say_{who}_{kind}{n + 1}", phrase(bag, r, words, tune))
+
+
+# --- сборка
+
 os.makedirs(DST, exist_ok=True)
-take = {
-    "chop1": "wood_hit_01.ogg", "chop2": "wood_hit_02.ogg", "chop3": "wood_hit_03.ogg",
-}
-names = {os.path.basename(p) for p in glob.glob(f"{SRC}/**/*.ogg", recursive=True)}
+for p in glob.glob(f"{DST}/*.ogg"):
+    os.remove(p)
+table = {}
+for line in open(f"{HERE}/cuts.txt", encoding="utf-8"):
+    if line.strip() and line[0] != "#":
+        row = line.rstrip("\n").split("\t")
+        table.setdefault(row[0], []).append(row)
+for num, (name, rows) in enumerate(table.items()):
+    if name.startswith("voice_"):
+        bag = [s for r in rows for s in syllables(snip(r)[0])]
+        speak(name[6:], bag, 100 + num)
+        print(name, len(bag), "слогов")
+    elif name.startswith("loop_"):
+        parts = [ring(*snip(r)) for r in rows]
+        n = max(map(len, parts))
+        x = np.zeros(n)
+        for y, r in zip(parts, rows):
+            f = SR // 2
+            tile = np.concatenate([y] * (n // len(y) + 2))[: n + f]
+            x += ring(tile, f)[:n] if len(y) != n else y
+        even(name, x, 2)
+    else:
+        even(name, mixdown([(float(r[8]), soften(*snip(r))) for r in rows]))
 
+# --- что живьём не записано: интерфейс, паровая машина, дудка, музыка
 
-def pick(out, *cands, k=1.0, limit=2.5):
-    for c in cands:
-        if c in names:
-            save(out, trim(pitch(load(c), k), limit))
-            return
-    sys.exit(f"не из чего собрать {out}: {cands}")
-
-
-chop = load("chop.ogg")
-for i, k in enumerate((1.0, 0.92, 1.1)):
-    body = lowpass(noise(0.16), 900) * env(int(0.16 * SR), 0.001, 0.03) * 1.5
-    save(f"chop{i + 1}", mixdown([(0, trim(pitch(chop, k))), (0, body)]))
-for i, c in enumerate(("hit_01.ogg", "hit_02.ogg", "hit_03.ogg")):
-    n = int(0.34 * SR)
-    ring = sum(np.sin(2 * np.pi * f * np.arange(n) / SR) * env(n, 0.0005, d) for f, d in ((2100 + 170 * i, 0.05), (3650, 0.03), (1240, 0.04)))
-    save(f"pick{i + 1}", mixdown([(0, trim(load(c), 0.6)), (0, ring * 0.35)]))
-for i in range(3):
-    n = int(0.42 * SR)
-    grit = lowpass(noise(0.42), 1700 + 300 * i) * (env(n, 0.05, 0.11) + 0.5 * np.roll(env(n, 0.01, 0.07), int(0.12 * SR)))
-    save(f"dig{i + 1}", grit)
-for i in range(2):
-    n = int(0.7 * SR)
-    save(f"pour{i + 1}", sum(np.roll(lowpass(noise(0.7), 900 + 500 * j) * env(n, 0.02, 0.10), int(j * 0.09 * SR)) for j in range(4)))
-for i, c in enumerate(("leaves01.ogg", "leaves02.ogg")):
-    pick(f"step_grass{i + 1}", c)
-pick("step_stone1", "stone01.ogg"); pick("step_stone2", "stone01.ogg", k=1.12)
-for i, c in enumerate(("wood01.ogg", "wood02.ogg", "wood03.ogg")):
-    pick(f"step_wood{i + 1}", c)
-pick("step_dirt1", "gravel.ogg"); pick("step_dirt2", "gravel.ogg", k=1.1)
-pick("step_mud1", "mud02.ogg")
-n = int(0.28 * SR)
-for i in range(2):
-    save(f"step_snow{i + 1}", lowpass(noise(0.28), 2600) * env(n, 0.03, 0.06) * (1 + 0.6 * np.sin(np.arange(n) / SR * 2 * np.pi * (70 + 20 * i))))
-for i, c in enumerate(("creak1.ogg", "creak2.ogg", "creak3.ogg")):
-    pick(f"creak{i + 1}", c, k=0.85)
-crack = mixdown([(t, lowpass(noise(0.09), 5200) * env(int(0.09 * SR), 0.0005, 0.012) * g) for t, g in ((0, 1), (0.05, 0.6), (0.13, 0.9), (0.21, 0.4), (0.26, 1.1))])
-save("crack", crack)
-n = int(2.4 * SR)
-save("treefall", mixdown([(0, crack), (0.35, lowpass(noise(1.5), 1500) * np.linspace(0, 1, int(1.5 * SR)) ** 2 * 0.6), (1.75, lowpass(noise(1.2), 240) * env(int(1.2 * SR), 0.003, 0.22) * 5), (1.78, lowpass(noise(0.9), 2500) * env(int(0.9 * SR), 0.01, 0.2))]))
-save("rumble", lowpass(noise(2.6), 130) * env(int(2.6 * SR), 0.2, 0.9) * 4 + lowpass(noise(2.6), 900) * env(int(2.6 * SR), 0.4, 0.6) * 0.7)
-save("collapse", mixdown([(0, crack), (0.1, lowpass(noise(2.2), 200) * env(int(2.2 * SR), 0.01, 0.5) * 5), (0.2, lowpass(noise(1.8), 1900) * env(int(1.8 * SR), 0.02, 0.4))]))
-pick("thud", "slam_02.ogg", k=0.9); pick("place_wood", "wooden_01.ogg", "wooden_02.ogg"); pick("place_stone", "hit_04.ogg"); pick("place_wood2", "wooden_03.ogg")
-pick("nail", "tools_03.ogg", "tools_01.ogg"); pick("saw", "tools_02.ogg", "noise_01.ogg")
-pick("glass", "glass_01.ogg"); pick("glass_break", "glass_05.ogg", "glass_03.ogg")
-pick("anvil1", "metal_01.ogg"); pick("anvil2", "metal_04.ogg", k=1.1); pick("metal", "metal_07.ogg")
-pick("coin", "handleCoins.ogg", "handleCoins2.ogg"); pick("take", "handleSmallLeather.ogg"); pick("drop", "handleSmallLeather2.ogg"); pick("bag", "cloth2.ogg", "cloth4.ogg")
-pick("equip", "beltHandle2.ogg", "beltHandle1.ogg"); pick("knife", "knifeSlice.ogg", "drawKnife2.ogg"); pick("page", "bookFlip1.ogg"); pick("book_open", "bookOpen.ogg", "bookFlip3.ogg"); pick("book_close", "bookClose.ogg")
-pick("door_open", "doorOpen_1.ogg", "door_open.ogg"); pick("door_close", "doorClose_1.ogg", "door_close_01.ogg"); pick("chest", "wooded_box_open.ogg"); pick("pot", "metalPot1.ogg", "pot_01.ogg")
-for i, c in enumerate(("splash_01.ogg", "splash_05.ogg", "splash_09.ogg")):
-    pick(f"splash{i + 1}", c)
-pick("bubble", "bubble_01.ogg"); pick("swim", "splash_12.ogg"); pick("eat1", "eat_01.ogg"); pick("eat2", "eat_02.ogg"); pick("drink", "bubble_02.ogg", k=1.2)
-pick("shot", "shot_01.ogg", k=0.8); pick("boom", "explosion.ogg", limit=3.5); pick("machine", "machine_01.ogg", limit=6)
-pick("hurt1", "hurt_01.ogg"); pick("hurt2", "hurt_03.ogg"); pick("howl", "howl.ogg", limit=4); pick("bark", "barking_01.ogg"); pick("growl", "monster_02.ogg", k=1.1); pick("bear", "roar_01.ogg", limit=3); pick("grunt", "grunt_02.ogg"); pick("snort", "grunt_04.ogg"); pick("squeal", "scream_02.ogg", k=1.2)
-pick("npc1", "ooh.ogg"); pick("npc2", "grunt_01.ogg", k=1.15); pick("npc3", "misc_02.ogg")
 t = np.arange(int(0.5 * SR)) / SR
-save("bow", mixdown([(0, np.sin(2 * np.pi * (150 * t - 60 * t * t)) * np.exp(-t / 0.05)), (0.01, lowpass(noise(0.3), 3800) * env(int(0.3 * SR), 0.03, 0.07) * 0.5)]))
-save("swing", lowpass(noise(0.32), 1500) * np.sin(np.pi * np.clip(np.arange(int(0.32 * SR)) / SR / 0.32, 0, 1)) ** 2)
-baa = np.sign(np.sin(2 * np.pi * 330 * t + 5 * np.sin(2 * np.pi * 9 * t))) * np.sin(np.pi * np.clip(t / 0.5, 0, 1))
-save("sheep", lowpass(baa, 1300))
-t = np.arange(int(1.1 * SR)) / SR
-save("cow", lowpass(np.sign(np.sin(2 * np.pi * (118 * t + 14 * np.sin(np.pi * t / 1.1)))) * np.sin(np.pi * t / 1.1) ** 0.6, 520))
-for i in range(4):  # птицы
-    ps = []
-    f0 = (2900, 3700, 2300, 4300)[i]
-    for j in range((4, 7, 3, 9)[i]):
-        d = 0.08 + 0.05 * rng.random()
-        tt = np.arange(int(d * SR)) / SR
-        ps.append((j * (0.16, 0.10, 0.30, 0.075)[i], np.sin(2 * np.pi * (f0 * tt + rng.uniform(-9000, 9000) * tt * tt)) * np.sin(np.pi * tt / d)))
-    save(f"bird{i + 1}", mixdown(ps), peak=0.5)
-t = np.arange(int(1.3 * SR)) / SR
-save("gull", lowpass(np.sign(np.sin(2 * np.pi * (1050 * t - 260 * t * t))) * (0.5 + 0.5 * np.sin(2 * np.pi * 4.5 * t)) * np.sin(np.pi * t / 1.3), 2400), peak=0.45)
-save("chicken", mixdown([(j * 0.13, lowpass(np.sign(np.sin(2 * np.pi * (520 + 260 * (j == 3)) * np.arange(int(0.08 * SR)) / SR)) * env(int(0.08 * SR), 0.01, 0.03), 1900)) for j in range(4)]), peak=0.5)
-save("bee", lowpass(np.sign(np.sin(2 * np.pi * 210 * np.arange(SR) / SR + 3 * np.sin(np.arange(SR) / SR * 30))), 900), peak=0.3)
 save("ui", np.sin(2 * np.pi * 740 * np.arange(int(0.07 * SR)) / SR) * env(int(0.07 * SR), 0.002, 0.018), peak=0.4)
 save("ui_ok", mixdown([(0, 0.7 * pluck(523, 0.5, 0.6)), (0.07, pluck(784, 0.7, 0.6))]), peak=0.5)
 save("ui_no", mixdown([(0, pluck(233, 0.3, 0.3)), (0.08, pluck(196, 0.4, 0.3))]), peak=0.5)
 save("learn", mixdown([(0, pluck(392, 1.2, 0.6)), (0.12, pluck(494, 1.2, 0.6)), (0.24, pluck(587, 1.2, 0.6)), (0.36, pluck(784, 1.6, 0.6))]), peak=0.6)
-save("ignite", mixdown([(0, lowpass(noise(0.9), 900) * env(int(0.9 * SR), 0.12, 0.25)), (0.05, crack * 0.2)]))
-save("hiss", (lambda x: x - lowpass(x, 2500))(noise(1.4)) * env(int(1.4 * SR), 0.02, 0.4))
-save("spark", (lambda x: x - lowpass(x, 3000))(noise(0.12)) * env(int(0.12 * SR), 0.001, 0.02))
-save("rub", lowpass(noise(0.35), 2600) * np.sin(np.pi * np.clip(np.arange(int(0.35 * SR)) / SR / 0.35, 0, 1)), peak=0.5)
-save("steam", (lambda x: x - lowpass(x, 1500))(noise(0.5)) * env(int(0.5 * SR), 0.02, 0.12), peak=0.5)
-thunder = lowpass(noise(5.5), 170) * (env(int(5.5 * SR), 0.02, 0.5) + 0.6 * np.roll(env(int(5.5 * SR), 0.3, 0.9), int(0.9 * SR))) * 4 + lowpass(noise(5.5), 1600) * env(int(5.5 * SR), 0.005, 0.12)
-save("thunder", thunder)
-# Петли
-fire = lowpass(noise(7), 420) * (0.7 + 0.3 * np.interp(np.arange(7 * SR), np.linspace(0, 7 * SR, 40), rng.random(40))) * 1.6
-for _ in range(95):
-    i = int(rng.uniform(0, 6.8) * SR)
-    c = lowpass(noise(0.03), 7000) * env(int(0.03 * SR), 0.0004, 0.004) * rng.uniform(0.5, 3.2)
-    fire[i:i + len(c)] += c
-save("loop_fire", loop(fire))
 engine = np.zeros(4 * SR)
 for j in range(40):
     p = lowpass(noise(0.1), 260) * env(int(0.1 * SR), 0.004, 0.025) * (3 if j % 2 else 2.2)
     engine[j * SR // 10:j * SR // 10 + len(p)] += p
 save("loop_engine", engine)
-save("loop_wind", loop(load("wind%20woosh%20loop_0.ogg"))[: 24 * SR], q=2)
-save("loop_storm", loop(load("winter-wind_0.mp3")[: 32 * SR]), q=2)
-save("loop_crickets", loop(load("crickets_1.mp3")[: 20 * SR]), q=2, peak=0.5)
-save("loop_forest", loop(load("Forest_Ambience_0.mp3")[: 45 * SR], 2), q=2, peak=0.7)
-rain = sorted(glob.glob(f"{SRC}/x_Rain*/**/*.ogg", recursive=True))
-save("loop_rain", loop(load(os.path.basename(rain[0]))[: 24 * SR]), q=2)
-save("loop_river", loop(load("loop_water_02.ogg")), q=2)
-wave = lowpass(noise(20), 1100) * (0.25 + 0.75 * np.maximum(0, np.sin(np.arange(20 * SR) / SR * 2 * np.pi / 5)) ** 2)
-save("loop_sea", loop(wave), q=2)
 # Музыка: щипковые и мягкие подложки
 save("music_day", song(3, 146.8, [0, 2, 4, 7, 9, 12, 14, 16], [(0, 4, 7), (9, 12, 16), (5, 9, 12), (7, 11, 14)], 32, 0.62), q=3, peak=0.7)
 save("music_calm", song(8, 130.8, [0, 2, 3, 7, 10, 12, 14, 15], [(0, 3, 7), (8, 12, 15), (3, 7, 10), (10, 14, 17)], 28, 0.78), q=3, peak=0.7)
 save("music_night", song(14, 110.0, [0, 3, 5, 7, 10, 12, 15], [(0, 7, 10), (5, 8, 12), (0, 3, 7), (7, 10, 14)], 24, 0.92), q=3, peak=0.6)
 save("music_sea", song(21, 164.8, [0, 2, 4, 5, 7, 9, 12, 14], [(0, 4, 7), (5, 9, 12), (0, 4, 7), (7, 11, 14)], 32, 0.55), q=3, peak=0.7)
-print(len(os.listdir(DST)), "файлов")
 # Боцманская дудка: ровный тон, подъём с трелью, спад.
 wt = np.arange(int(1.9 * SR)) / SR
 wf = 2050 + 900 * np.clip((wt - 0.55) / 0.12, 0, 1) - 900 * np.clip((wt - 1.45) / 0.35, 0, 1) + 110 * np.sin(2 * np.pi * 17 * wt) * ((wt > 0.68) & (wt < 1.4))
 wp = 2 * np.pi * np.cumsum(wf) / SR
 wa = np.clip(wt / 0.04, 0, 1) * np.clip((1.9 - wt) / 0.2, 0, 1) * (1 - 0.8 * np.exp(-((wt - 0.52) / 0.03) ** 2))
 save("whistle", (np.sin(wp) + 0.18 * np.sin(2 * wp) + 0.05 * lowpass(noise(1.9), 5000)[: len(wt)]) * wa, peak=0.5)
+print(len(glob.glob(f"{DST}/*.ogg")), "звуков,", sum(map(os.path.getsize, glob.glob(f"{DST}/*.ogg"))) // 1024, "КБ")

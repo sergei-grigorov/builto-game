@@ -23,8 +23,11 @@ func add(kind: String, p: Vector3) -> Creature:
 
 
 ## Тушу сняли с плеча: снова лежит на земле.
-func lay(st: Dictionary, p: Vector3) -> void:
+func lay(st: Dictionary, p: Vector3, yaw := INF) -> void:
 	var c := add(st.kind, p)
+	if yaw != INF:
+		c._yaw = yaw
+		c.rotation.y = yaw
 	c.dead = true
 	c.hp = 0.0
 	c.state = "dead"
@@ -37,6 +40,93 @@ func lay(st: Dictionary, p: Vector3) -> void:
 	if c.skinned:
 		for n: Node in c._body.find_children("*", "MeshInstance3D", true, false):
 			(n as MeshInstance3D).set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+		c._sk.strip(st.kind)
+		Remains.dress(c._sk, float(c.meat_left) / Remains.full(st.kind))
+
+
+const STAINS := 64  # капель на земле разом
+const STAIN_LIFE := 200.0  # секунд до того, как капля впитается
+
+static var _dab: Mesh = null
+var _stains: MultiMeshInstance3D = null
+var _stain_at := 0
+var _stain_t := PackedFloat32Array()
+
+
+## Комок красного: и отметина на боку, и капля на земле.
+func dab() -> Mesh:
+	if _dab == null:
+		var m := SphereMesh.new()
+		m.radius = 1.0
+		m.height = 2.0
+		m.radial_segments = 9
+		m.rings = 4
+		m.material = Fx._flat(Creature.RED.darkened(0.25))
+		_dab = m
+	return _dab
+
+
+## Капля крови на земле: след раненого.
+func stain(p: Vector3, big := 1.0) -> void:
+	if _stains == null:
+		_stains = MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = dab()
+		mm.instance_count = STAINS
+		for i in STAINS:
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		_stains.multimesh = mm
+		_stains.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_stain_t.resize(STAINS)
+		Shade.cast(_stains, false)
+		add_child(_stains)
+	var y := G.world.surface(p.x, p.z, p.y + 1.0)
+	if absf(y - p.y) > 1.2 or G.world.water_level(p.x, p.z) > y:
+		return  # на мосту и в воде следа нет
+	var r := 0.055 * big * G.rng.randf_range(0.7, 1.3)
+	var n := Vector3(y - G.world.surface(p.x + 0.4, p.z, p.y + 1.0), 0.4, y - G.world.surface(p.x, p.z + 0.4, p.y + 1.0)).normalized()
+	var x := n.cross(Vector3.FORWARD.rotated(Vector3.UP, G.rng.randf() * TAU)).normalized()
+	var b := Basis(x, n, x.cross(n)) * Basis.from_scale(Vector3(r * 1.35, 0.02 + r * 0.25, r))
+	_stains.multimesh.set_instance_transform(_stain_at, Transform3D(b, Vector3(p.x, y + 0.025, p.z)))
+	_stain_t[_stain_at] = STAIN_LIFE
+	_stain_at = (_stain_at + 1) % STAINS
+
+
+func _dry(dt: float) -> void:
+	for i in _stain_t.size():
+		if _stain_t[i] > 0.0:
+			_stain_t[i] -= dt * (4.0 if G.sky.rain > 0.3 else 1.0)
+			if _stain_t[i] <= 0.0:
+				_stains.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
+## На кого смотрит игрок: луч задевает тело, а не один только столбик под ним. Того, кто нападает или уже ранен,
+## в схватке ловим и рядом с прицелом. Возвращает зверя или null, near - дальше этого не ищем.
+func aimed(from: Vector3, dir: Vector3, near: float, brawl: bool) -> Creature:
+	var out: Creature = null
+	var best := near
+	for c in list:
+		if c.dead or c.rider or c.global_position.distance_squared_to(from) > 36.0:
+			continue
+		var s := c.struck(from, from + dir * near)
+		if s >= 0.0 and s < best:
+			best = s
+			out = c
+	if out != null or not brawl:
+		return out
+	var most := 0.80
+	for c in list:
+		if c.dead or c.tame or c.state != "hunt" and c.hp >= float(c.d.hp):
+			continue
+		var to := c.global_position + Vector3(0, c.height(), 0) - from
+		if to.length() > near + c.length() * 0.5:
+			continue
+		var k := to.normalized().dot(dir)
+		if k > most:
+			most = k
+			out = c
+	return out
 
 
 func turn_into(c: Creature, kind: String) -> void:
@@ -81,6 +171,8 @@ func _process(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.8
+	if not _stain_t.is_empty():
+		_dry(0.8)
 	var p := G.player.global_position
 	var wild := 0
 	var close := 0  # только те, что рядом: убежавшие места не занимают

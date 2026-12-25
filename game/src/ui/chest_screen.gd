@@ -5,6 +5,7 @@ extends Control
 const N := 24
 var piece: Build.Piece
 var _slots: Array[Slot] = []
+var _had := 0  # сколько лежало, когда открыли
 
 
 func _items() -> Array:
@@ -15,6 +16,8 @@ func _items() -> Array:
 
 
 func _ready() -> void:
+	G.snd.ui("rummage", -10.0)
+	_had = _sum(piece.data.items)
 	var c := CenterContainer.new()
 	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(c)
@@ -79,7 +82,13 @@ func _process(_dt: float) -> void:
 		s.queue_redraw()
 
 
+static func _sum(a: Array) -> int:
+	return a.reduce(func(n: int, q: Dictionary) -> int: return n + int(q.get("n", 1)) if not q.is_empty() else n, 0)
+
+
 func _exit_tree() -> void:
 	var a: Array = piece.data.items
+	if piece.folk > 0 and _sum(a) < _had:
+		G.folk.gossip.spoil(piece.xf.origin, "steal", clampi(2 + (_had - _sum(a)) / 3, 3, 10))
 	while not a.is_empty() and (a[-1] as Dictionary).is_empty():
 		a.pop_back()

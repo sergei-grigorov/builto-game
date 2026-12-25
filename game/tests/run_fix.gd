@@ -33,14 +33,14 @@ func run(t: Node, seed_v: int) -> void:
 	await t.aim(o + Vector3(0.6, 1.2, 1.95))
 	print("    ", t.names())
 	var n0 := G.build.parts.size()
-	await t.do("Положить")
+	await t.do("Строить")
 	t.ok(G.build.parts.size() == n0, "без клиньев доска не держится")
 	t.give("wedge", 20)
-	await t.do("Положить")
+	await t.do("Строить")
 	t.ok(G.build.parts.size() == n0 + 1 and P.bag.count("wedge") == 19, "клин ушёл, доска прибита")
 	await t.aim(o + Vector3(1.9, 1.2, 1.95))
 	print("    ", t.names())
-	await t.do("Положить")
+	await t.do("Строить")
 	await t.shot("x_corner")
 	var last: Build.Piece = G.build.parts.values()[-1]
 	var edge := -9.0

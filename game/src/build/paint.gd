@@ -10,7 +10,7 @@ static var GROUPS: Array = Lang.deep([
 	["Известь", ["lime"], [["f2ecdf", "белая"]]],
 ])
 const DROP := 40  # сколько частей покроет одна мера краски
-static var PART: Dictionary = Lang.deep({"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "cloth": "полотнище"})
+static var PART: Dictionary = Lang.deep({"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "cloth": "полотнище", "stripe": "полоса", "gilt": "позолота"})
 
 static var _avg: Dictionary = {}
 
@@ -30,23 +30,29 @@ static func name_of(c: Color) -> String:
 
 ## Множитель к рисунку дерева или камня, чтобы вышел нужный цвет.
 static func tint(p: Build.Piece, mesh: String) -> Color:
-	if not p.data.has("paint"):
+	if not p.data.has("paint") or mesh.begins_with("p_awn"):  # у навеса полосы уже в модели
 		return Color.WHITE
 	return over(Color(str(p.data.paint)), G.mesh(mesh.trim_prefix("~")), mesh)
+
+
+## Запомнить средний цвет модели: краска кладётся относительно него.
+static func learn(key: String, colors: Variant) -> void:
+	if _avg.has(key):
+		return
+	var s := Vector3.ZERO
+	var n := 0
+	if colors is PackedColorArray:
+		for i in range(0, (colors as PackedColorArray).size(), 3):
+			s += Vector3(colors[i].r, colors[i].g, colors[i].b)
+			n += 1
+	_avg[key] = s / n if n > 0 else Vector3.ONE * 0.7
 
 
 static func over(c: Color, m: Mesh, key: String) -> Color:
 	if m == null:
 		return c
 	if not _avg.has(key):
-		var a: Variant = m.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-		var s := Vector3.ZERO
-		var n := 0
-		if a is PackedColorArray:
-			for i in range(0, (a as PackedColorArray).size(), 3):
-				s += Vector3(a[i].r, a[i].g, a[i].b)
-				n += 1
-		_avg[key] = s / n if n > 0 else Vector3.ONE * 0.7
+		learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR])
 	var g: Vector3 = _avg[key]
 	return Color(clampf(c.r / maxf(g.x, 0.12), 0.05, 4.0), clampf(c.g / maxf(g.y, 0.12), 0.05, 4.0), clampf(c.b / maxf(g.z, 0.12), 0.05, 4.0))
 
@@ -56,6 +62,8 @@ static func put(q: Build.Piece, c: String) -> bool:
 	var p: Build.Piece = q.v._real(q) if q.v else q
 	if p == null or str(p.data.get("paint", "")) == c and not p.data.has("paints"):
 		return false
+	if p.data.has("lot"):
+		G.folk.quarter.hurt(p.data.lot)
 	p.data.erase("paints")
 	if c == "":
 		p.data.erase("paint")
@@ -117,6 +125,7 @@ static func _fresh(q: Build.Piece, p: Build.Piece) -> void:
 	if Shaped.of(p.data):
 		p.data.ver = int(p.data.get("ver", 0)) + 1
 		p.view = null
+		p.away = null
 	if p.node is Machine:
 		(p.node as Machine).repaint()
 	if q.v:

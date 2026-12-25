@@ -59,6 +59,7 @@ struct Column {
     float river = 0;    // 0..1
     float table = 0;    // уровень грунтовых вод
     float lava = -1000; // уровень лавы в кратере
+    bool salt = false; // вода здесь морская; в реках, озёрах и болотах - пресная
     Biome biome = B_MEADOW;
 };
 
@@ -76,16 +77,22 @@ struct Scatter {
 /// Всё, что известно о мире из одного сида. Состояния нет - можно звать из любых потоков.
 class Generator {
 public:
-    /// version - правила мира: 1 - как в 1.0, 2 - пологие песчаные берега. Старым мирам нужны
-    /// старые.
-    /// 3 - материки, океаны, острова и реки от моря до моря.
-    explicit Generator(std::uint32_t seed, int version = 3);
+    /// version - правила мира, старым мирам нужны старые: 1 - как в 1.0, 2 - пологие песчаные
+    /// берега, 3 - материки, океаны, острова и реки от моря до моря, 4 - берег реки сходит к воде
+    /// песчаной полосой, 5 - холмы отступают от моря и рек, у воды прибрежная равнина.
+    explicit Generator(std::uint32_t seed, int version = 5);
     [[nodiscard]] std::uint32_t seed() const { return seed_; }
     [[nodiscard]] int version() const { return version_; }
     [[nodiscard]] Column column(float x, float z) const;
     [[nodiscard]] float height(float x, float z) const { return column(x, z).height; }
     /// Плотность: больше нуля - земля, меньше - воздух. Примерно расстояние до поверхности в
     /// метрах.
+    /// Устье пещеры: земля здесь провалилась ниже своей высоты без лопаты. step - шаг точек породы:
+    /// провал есть, если пуста самая верхняя из них, иначе корка тоньше шага числилась бы целой, а
+    /// в сетке там дыра.
+    [[nodiscard]] bool mouth(float x, float z, const Column& c, float step) const;
+    /// Бывают ли устья на этом квадрате. Дёшево: почти везде их нет.
+    [[nodiscard]] bool mouths(float x, float z, float size) const;
     [[nodiscard]] float density(float x, float y, float z, const Column& c) const;
     [[nodiscard]] Mat material(float x, float y, float z, const Column& c) const;
     /// Насколько здесь песчаный берег, 0..1; меняется плавно, граница - на 0,5.
@@ -100,10 +107,13 @@ public:
     /// одиночное.
     [[nodiscard]] std::vector<Scatter> groves(std::int32_t cx, std::int32_t cz, float size) const;
 
+    /// Расстояние до середины ближайшей реки и её полуширина, м.
+    [[nodiscard]] float river_at(float x, float z, float& half) const;
+
 private:
     [[nodiscard]] float cave(float x, float y, float z, const Column& c) const;
+    [[nodiscard]] float gate(float x, float z) const;
     [[nodiscard]] float stream(float x, float z, int family) const;
-    [[nodiscard]] float river_at(float x, float z, float& half) const;
     [[nodiscard]] float land(float x, float z, float wx, float wz) const;
     std::uint32_t seed_;
     int version_;

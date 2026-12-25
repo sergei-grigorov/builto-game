@@ -4,6 +4,7 @@ extends Node3D
 
 const TILE := 256.0
 const FAR_VILLAGE := 900.0
+const FLAT := 95.0  # ближе картинка дома стоит, только пока настоящий ещё не нарисован
 
 var _woods: Dictionary = {}  # Vector2i -> узел
 var _wait: Dictionary = {}
@@ -71,7 +72,7 @@ func _done(k: Vector2i, b: PackedFloat32Array) -> void:
 ## Одна деревня за раз: чья очередь - ту и сверяем.
 func _villages(p: Vector3) -> void:
 	var near := {}
-	for v: Dictionary in G.folk.around(p, 2):
+	for v: Dictionary in G.folk.around(p, 2, true, true):
 		if G.flat(v.p).distance_to(G.flat(p)) < FAR_VILLAGE:
 			near[v.id] = v
 	for id: String in _homes.keys():
@@ -89,7 +90,8 @@ func _villages(p: Vector3) -> void:
 		var seen := PackedFloat32Array()
 		for i in (h.spots as Array).size():
 			var at: Vector3 = h.spots[i]
-			if not G.build.shown(at + Vector3(0, 1.0, 0)):
+			var d := G.flat(at).distance_to(G.flat(p))
+			if not G.build.shown(at + Vector3(0, 1.0, 0)) and (d > FLAT or d > 20.0 and G.build.waits(at + Vector3(0, 1.0, 0))):
 				seen.append(i)
 		var key := hash([seen, G.sky.night > 0.45])
 		if key != h.key:
@@ -109,12 +111,12 @@ func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array) -> void:
 		var i := int(q)
 		var at: Vector3 = h.spots[i]
 		Scape.push(b, pic, at - Vector3(0, 0.3, 0), 0.8 if v.style == "tent" else 1.0, fmod(i * 0.37, 1.0), Scape.HOME)
-		if i % 2 == 0 and v.style != "adobe":
+		if i % 2 == 0 and v.style != "adobe" and not v.has("empty"):
 			Scape.push(b, "smoke", at + Vector3(0.5, 4.2, 0), 1.0, fmod(i * 0.37, 1.0), Scape.SMOKE)
 		for s: float in [-1.3, 1.5]:
 			lamps.append(Transform3D(Basis(), at + Vector3(s, 1.5, s)))
 	h.node.add_child(Scape.node(b, "homes"))
-	if G.sky.night > 0.45:
+	if G.sky.night > 0.45 and not v.has("empty"):
 		var lights := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -133,7 +135,7 @@ func _draw(v: Dictionary, h: Dictionary, seen: PackedFloat32Array) -> void:
 func _settle(v: Dictionary) -> Dictionary:
 	var spots: Array = []
 	for i in mini((v.plots as Array).size(), (v.done as Array).size()):
-		if v.done[i] in ["house", "rich", "craft", "smith"] and v.plots[i] is Array:
+		if v.done[i] in ["house", "rich", "craft", "smith", "barrack", "tall", "tower3", "manor", "barn"] and v.plots[i] is Array:
 			spots.append(G.vec(v.plots[i]))
 	if spots.is_empty():
 		# Сюда ещё никто не доходил: дворы стоят вокруг костра.

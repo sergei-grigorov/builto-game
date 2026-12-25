@@ -2378,3 +2378,578 @@ Demir orak
 Çelik orak
 Dil
 Dil, oyunu kapatıp yeniden açınca değişir
+Top lombara: tekerlekler güvertede, namlu dışarıda
+Tahtalara ayır
+Tahtalara ayır...
+Görüntü
+Oyun
+Ses
+Kendi gemi boyun, m
+Kızak, %d m
+Omurga, %d m
+Boyu uymadı mı? Omurgayı ya da postayı balta veya çekiçle parçala: tahta ve çubuk kalır. Geminin boyunu ve enini kütük sayısından başka hiçbir şey sınırlamaz.
+Topu açık bir lombara yanaştır: tekerlekleri üstünde, namlusu dışarıda durur. Bir atış 2 barut ve bir taş ister.
+Salda yer yok
+Gemide filika yok, sal bağlayacak şey de yok: ambarda 5 kütük ya da 12 tahta ve bir halat gerek
+sal
+Suda gidecek şey yok: %d sal ya da filika gerek, %d var. Kamp kurup sal bağlıyoruz
+Suda peşinden geliyoruz, sal: %d
+%s: sallar hazır, %d. Kampı topla ve yol göster
+%s: sal bağlandı
+%s: karaya çıktık, salları kıyıda bıraktık. Emrin nedir?
+Sal bağlıyoruz: %d, sonra suda bırakacağız. Gemide: %s
+Sal yap
+Al
+Güvertede açık ateş yakılmaz: kuzine koy
+Serbest durur, kamasız
+Demetlerden sal: %d
+Salları çöz
+Salları bağla
+Önce salın üstündeki her şeyi sök
+Eline kütük ya da tahta al. “Yap” parçayı komşularına bağlar, “Koy” serbest bırakır
+Yapmak ile istiflemek ayrıdır. “Koy” kütüğü ya da tahtayı kamasız, serbest bırakır: yan yana, üstte oluklara. Köylüler yanı başlarında duranı toplar.
+Demetten sal olur: kıyıda ya da doğrudan suda “Sal yap”a bas. Üstüne barınak, yatak, şişli ocak, yelkenli direk ve erzak sığar.
+Yan yana iki salı halatla bağla, tek büyük sal olur. Demeti kıyıya ardından halatla ya da ırgatla çekebilirsin.
+Yük: %d / %d kg
+%s: sen yokken %d yeni yapı kuruldu. Şimdi nüfus: %d
+Parçala
+Kemikler: 
+Kemikleri topla
+%s: o kadar uzun yoktun ki evi sahipsiz saydılar. Şimdi orada bir aile yaşıyor
+%s, %s köyünden
+Yiyeceğimiz bitti. Verebildiğini paylaş
+Evimiz yıkıldı, yapacak malzeme yok. Bize malzeme ver
+Ver: %s
+\nSırt çantasında uygun bir şey yok
+Reddet
+%s: anladım. Bizimkilere böyle söylerim
+Zor durumdaki insanları geri çevirmen grubun hoşuna gitmedi
+Grup memnun: kimseyi zor durumda bırakmıyoruz
+%s: teşekkürler! %s köyünde seni unutmayacaklar
+%s: bu kadarına da sağ ol
+%s cevap alamadı ve eli boş döndü
+Yeniev
+Özgürce
+Sakinkıyı
+Gönülferah
+Sondurak
+Hayırlıev
+Hürköy
+Palamar
+Ayrıkevler
+Acıkıyı
+Küskünler
+Elpayı
+Kamp seni uzun zamandır görmedi. İnsanlar terk edildiklerini düşündü ve %s köyüne gidiyor
+Kamp seni uzun zamandır görmedi. İnsanlar terk edildiklerini düşündü ve yeni bir yer aramaya gidiyor
+%s: boş oturmaktan bıktık, %s köyüne gidiyoruz
+%s: boş oturmaktan bıktık, kendimize yer aramaya gidiyoruz
+%s: yeni köylüler geldi, %d
+%s da peşlerinden gidiyor: insan kendi adamına böyle yapmaz
+Kalanlar arkadaşları için kırgın: daha kötü çalışacaklar
+%s gruptan ayrılıyor
+%s artık çalışmıyor ama herkesle yiyor. Kara görününce filikayı alıp gidecek
+%s eşyalarını topluyor ve filikayı hazırlıyor
+Kovulanlar karaya çıktı. Burada senin için iyi söz duymazsın
+%s: filika yok, sal bağlayacak şey de yok. Kıyıya yaklaş
+%s: filikayı aldılar, kıyıya gidiyorlar
+%s: filikayı aldılar, %s ile kıyıya gidiyorlar
+Peki, seninle geliyoruz. Ama bir daha böyle yapma
+geceliyor
+yola hazırlanıyor
+ev için yer seçiyor
+yaşayacak yer arıyor
+%s köyüne gidiyor
+\nSeninle ancak kampta oturulur
+\nBizi terk ettin
+\nGit. Seninle konuşacak bir şeyimiz yok
+Özür dile: %d sikke
+Sikke yetmiyor: %d gerek
+“%s” gemisinde şimdi %d kişi var, tam yol için %d gerek
+düşman
+kızgın
+seni tartıyorlar
+seni tanıyorlar
+dost
+kendi köyün
+insanları dövüyormuşsun
+insanları öldürüyormuşsun
+evleri yakıyormuşsun
+başkasının malını kırıyormuşsun
+başkasının sandığından çalıyormuşsun
+kendi adamlarını denize atıyormuşsun
+kendi adamlarını terk ediyormuşsun
+%s: bunu gördüler. İtibar %d
+Kendi adamların yaptığını gördü. Grubun keyfi kaçtı
+%s: biz buna razı olmadık. Gidiyoruz
+%s: %s köyünden gelen konuklar anlattı: sen %s
+%s: buraya söylenti geldi: sen %s
+%s, %s köyüne gidip seni ele verdi
+%s bir yere gitmeye hazırlanıyor
+%s: peki, ben bir şey görmedim
+%s yerlilerle sohbete daldı ve hakkında her şeyi anlattı
+kovuldu, kara bekliyor
+, kırgın
+, memnun değil
+gördüğünü anlatmak için köye gidiyor
+Susmaya ikna et: 15 sikke
+Bizimkileri seninle göndermeyiz: insanlara ne yaptığını unutmadık
+Kamptaki adamların seni uzun zamandır görmedi, onları terk ettiğini söylüyorlar
+%s: başkaları seninle geziyor, ben hep kampta oturuyorum. Beni de götür
+%s av getiriyor: grubun karnı tok
+Yapı yığını: %s
+Şişte yalnız kemik kaldı
+Kemikleri al
+Köyün yığınına: yeni eve gidecek
+, kent
+, kıyıda
+Gemisiz
+Karada
+Grup: %d
+Burada henüz kimse yok. Bir köye yardım et ve halkıyla konuş: sohbette gruba çağırabilirsin. Seni ne kadar severlerse o kadar istekli gelirler.
+Seçilen: %d / %d
+Farklı yerlerdeki insanlar seçildi: yalnız bir arada olanlara iş verilebilir.
+Gr. %d
+gr. %d
+Görevi
+ ve %d kişi daha
+Karaya, yanıma
+%s: artık yanında
+Gemiye, %d m
+Görev yeri
+Grup %d
+Sefer grubuna al
+Gemiden kov
+Evine gönder
+Gerçekten kovulsun mu? Bunu affetmezler
+%s: artık grupta değil
+Bizimkileri denize attın. Sağken git.
+Seni kampta bekledik, gelmedin. Ne istiyorsan söyle.
+Kendi adamlarını nasıl terk ettiğini duyduk. Ne istiyorsun?
+Duyduk ki sen %s. Bak, bizde öyle şey olmaz.
+. Açız: erzak bitti. Yiyecek getirirsen unutmayız.
+seve seve gelirler
+belki razı olurlar
+pek gelmezler
+Evimi sat: %d sikke
+Anlaştık! Ev güzel, bir aile yerleştiririz. İşte %d sikke.
+ Kasada bundan fazlası yok.
+kalyon
+kalyon suya iniyor
+%s: gemiye mal yükleniyor, %s köyüne gidecek
+%s: mal yüklü gemi geldi, %s köyünden
+%s: gemi %s köyünden döndü
+Mürettebat gemiyi sığlıktan itti, yola devam
+%s köyünün gemisi karaya oturdu
+%s: karina yosun tuttu, gemi kızağa çekiliyor
+%s: postalardan kıstılar ve borda çöktü. Çekip yeniden yapacaklar
+%s: gemi yine suda
+%s: gemiye seninki gibi direkler dikildi
+sığlıkta oturuyor, suyun yükselmesini bekliyor
+ticaret yapıyor
+%s köyüne mal taşıyor
+%s: oduncular birkaç günlüğüne kütük kesmeye gidiyor
+%s: oduncular döndü, kütük: %d
+%s, oduncu, %s köyünden
+Kütükleri suyla eve götürüyoruz
+Yedek kereste hazırlıyoruz, kütük: %d
+%s: komşular yiyecek getirdi, %s köyünden
+Bir köye yardım et ve halkını gruba çağır. Grup tektir: kimi seninle gezer, kimi kampta yaşar, kimi gemilerde görev yapar. Kimin nerede olacağına emirlerde karar verirsin.
+Herkes razı olmaz: en önemlisi o köydeki iyi adın. Evlerinde sofraya koyduğun yiyecek de yardımcı olur.
+Bulutlu düğme emirleri açar. Bir kişiyi, birkaçını, bir grubu ya da bütün bir yeri seç, sonra emir ver. Gruplar seferler için kullanışlıdır: bir kısmı seninle gider, ötekiler kampı tutar.
+Uzun süre dönülmeyen kamp kendiliğinden toplanır: insanlar bildikleri köye gider ya da kendi köylerini kurar. Orada senin için iyi söz duymazsın.
+Seferlere hiç alınmayan hoşnutsuz olur: söylenir, kötü çalışır ve bir gün gider. İnsanları sırayla götür.
+Gemiden kovulan karayı bekler, filikayı alır ve kıyıya yerleşir. Ötekiler bunu unutmaz.
+İkinci gemiyi yaptıysan yanında dur ve emirlerden oraya insan gönder. İlk giden dümenci olur.
+Köyün erzağı ortaktır: tarlalar, balıkçılar ve avcılar doldurur. Bitince senden istemeye gelirler. Yardım iyi adını yükseltir, ret düşürür ve grubun keyfini kaçırır.
+Tanıklar önünde vurursan, yakarsan, başkasının malını kırarsan ya da sandığını açarsan komşular da duyar. Kendi adamların gördüyse gidip seni kendileri ele verir.
+Köydeki evini halkına satabilirsin. Uzun süre bırakırsan içine yerleşirler.
+iki ailelik uzun ev
+iki katlı ev
+üç katlı ev
+konak
+samanlık
+kiler
+eski evin üstüne ikinci kat
+Su bitiyor: gemi adaya yöneliyor
+Gemi kıyıya yanaştı: mürettebat geceliyor ve erzak topluyor
+%s: gemi karaya oturdu, kazıp kurtarmayı deniyorlar
+%s: gemi iyice saplandı, suyun içinde söküyorlar
+%s: gemi geçemiyor, kıyıya çekip sökecekler
+%s: gemi söküldü, tahtalar ve kütükler işe yarayacak
+%s: kazıp çıkardılar, gemi yine yüzüyor
+%s: su çekimi bu sulara göre değil, sökmek gerekecek
+Gemiden seni tanıdılar ve geçip gittiler: adın daha kötü olamaz
+%s köyünün gemisi seni fark etti ve yaklaşıyor
+Hey, sudaki! Çık yukarı, bırakalım seni. İstersen mürettebatta kal
+Gemiye, en yakın köye kadar
+Mürettebata yazıl
+Gerek yok, yolunuza gidin
+Hakkında kötü şeyler söylüyorlar ama denizde kimseyi bırakmayız. %s köyüne gidiyoruz
+Al ekmeği, ısın. %s köyüne gidiyoruz, istediğin zaman inebilirsin
+%s köyünden geçiyoruz: buraya gidiyorsan burada in
+Geldik. Gerisi sende, bol şans
+Vardık! Kaptan sana ödüyor: %d sikke
+Gemi sensiz vardı, ödeme yok
+%s: kaptan, adamlarımızı ayartıyor! Artık seninle konuşmuyorlar
+%s: kaptan, adamlarımızı ayartıyor!
+Kaptan seni filikaya bindirdi: kürek, ekmek ve nereye istersen git
+Ambara kapatıldın
+Yol boyunca seni ambarda tuttular, günde bir kez yemek verdiler. %s köyünde kıyıya ittiler
+Gemi ve yükü artık senin
+Kıyıdan her şeyi gördüler
+Kıyı görünmüyor, tanık yok
+kendini savunuyor
+molada
+%s: hakkında kötü konuşuyorlar, almayız
+%s: anlaştık. Bizimle sonuna kadar gel, orada öderiz
+%s: seni duyduk. Peki, gel bizimle ama daha az öderiz
+Mürettebata ikram et: %s %d
+%s: sağ ol, şimdilik tokuz
+%s: işte bu bize yakışır! Mürettebat sana daha çok güveniyor
+%s: sen artık bizdensin
+%s: olmaz, seferim var, ailem kıyıda
+Mürettebat karşı koydu
+Seni zindana kapattılar. Eşyaların nöbetçide. Cezanı çekersen bırakırlar, kaçmak da mümkün
+Adamlarını da seninle birlikte kapattılar: %d
+Adamların da taşıyor. Kalan ölçü: %d
+Adamların: senin yüzünden yattık. Seni artık tanımak istemiyoruz
+Dışarıdasın! Eşyaların nöbet yerinde ama nöbetçi yakında
+Özgürlüğe: %s gün
+%s: nöbetçi seni almaya geliyor. Teslim ol ya da kaç
+%s: defol, armağansız geri gelme!
+%s: peki, eskiyi unutalım... Ne zaman istersen gel
+Al sana balta ve ekmek. Daha kütük, tahta ya da taş getir, ölçü: %d. Uzaklaşma
+Hava karardı: baltayı bıraktın, yine hücreye. Akşam yemeği orada
+Nöbetçi: Nereye? Bir adım daha atarsan kaçış sayılır
+Alındı. Kalan ölçü: %d
+Nöbetçi kaçışı affetmedi
+Yakalayıp geri getirdiler. Artık daha uzun yatacaksın
+Cezanı çektin: seni bıraktılar ve eşyalarını verdiler. Ama unutmadılar
+Zindandan kaçtın! Bu köyde seni istemiyorlar
+, gevşetildi: %d%%
+Kapı dışarıdan kilitli
+Çalışarak ödemeyi öner
+Nöbetçi: Peki. Gündüz kütük ve taş taşırsın, gece burada yatarsın. Bitirince özgürsün
+Su iste
+Nöbetçi bir kepçe su uzattı
+Elle gevşet
+Ellerin kanadı
+seninle yatıyor
+nöbetçi
+Nöbetçi: Hey, o tıkırtı da ne?
+Getirilecek ölçü: %d
+Teslim et: %s
+Nöbetçi: Tutun şunu!
+Nöbetçi kapıya geliyor
+Nöbetçi: Tünel mi?! Yeter artık, buradan sağ çıkamazsın
+Nöbetçi tüneli buldu: dövdü, çukuru doldurdu ve cezanı uzattı
+Nöbetçi gevşek kütüğü fark etti, vurdu ve kütüğü sabitledi
+Nöbetçi içeri ekmek ve su uzattı
+Teslim ol
+Gözaltında
+Kapatacak yer yok: seni köyden kovdular
+Seni içeri almamamız söylendi. Armağan getirirsen başka
+Armağan et: %s %d
+%s: peki, akşama kadar kalabilirsin. İtibar %d
+%s: burada istenmiyorsun. Armağanla alırım, yoksa git buradan
+Köyden kovuldun
+Senin yüzünden zindanda yattım. Git
+Kıyı köyleri kendi gemilerini yapar ve ticarete çıkar. Rastladığın gemide mürettebata yazılabilirsin: yolun sonuna kadar gidersen öderler. Sudaysan ya da saldaysan seni alırlar.
+Başkasının mürettebatını kendine çekmek mi istiyorsun? Önce onlarla yiyeceğini paylaş. Erken çağırırsan kaptana söylerler: seni filikaya bindirir ya da limana kadar kapatır.
+Hırsızlık ve kavga yüzünden köyden kovulabilirsin. O zaman armağanla gel: yarım günlüğüne alırlar ve aranız yavaş yavaş düzelir.
+Cinayet ve kundakçılık için zindana atarlar. Cezanı çek, kapıda çalışmayı öner, bir kütüğü elle gevşet ya da duvarın altından tünel kaz. Nöbetçi yakındaki tıkırtıyı duyar ve içeri bakar.
+Grubundan yanında kim varsa seninle birlikte yatar, özgür kalınca da temelli gider.
+Taş duvar
+Sıvalı duvar
+%s: kıyıdaki teknenin kaplaması bitti, şimdi ziftliyorlar
+%s: yeni tekne kıyıdan suya indirildi
+%s: biten tekneyi kuruması için ötekilerin yanına ters çevirdiler
+Kütük al
+Tahta al
+İstife koy
+Malı al
+Hepsini götür
+Köye bırak
+%s: bir tekne ters çevrilmiş kuruyor
+Burası tekne için çok sığ
+fluyt
+Doğu Hindistan gemisi
+%s: denizciler anlatıyor, %s boşalmış
+%s: gemi eve döndü
+Burada bir gün kadar kalacağız. Mürettebatta kalırsan yola devam ederiz
+Kıyıya filikayla çıkılabilir
+Açıkta demirledi: %s, geldiği köy %s, malı filikalar taşıyor
+İskeleye yanaştı: %s, geldiği köy %s
+Bir saate kalkıyoruz, geç kalma
+Gemi sensiz gitti
+Halatları çöz! %s köyüne gidiyoruz
+Halatları çöz! Denize açılıyoruz
+%s: bir gemi yola çıkıyor, hedef %s köyü
+Kaptan: burada şehir vardı... Yalnız yıkıntı kalmış
+Kaptan: burada insanlar yaşardı... Yalnız yıkıntı kalmış
+Kaptan: kalanı toplayalım. Tahta ve taş işe yarar
+Mürettebat kıyıya çıkıyor: kamp, su, av ve terk edilmiş evlerden malzeme
+Kamp toplandı, ambar tahta ve taş dolu. Başka limana gidiyoruz
+nöbetçi tayfa
+Yük boşaltıyoruz
+Su ve yiyecek alıyoruz
+Birazdan kalkıyoruz
+Yıkıntıları söküyor, su ve av topluyoruz
+Denize açılıyoruz
+%s köyüne gidiyoruz
+%s köyünün gemisi
+Filikayla kıyıya
+Filikayla gemiye
+kürekçi
+filika reisi
+Kıyıya gidiyoruz
+Gemiden kıyıya mal taşıyoruz
+Gemiye su ve yiyecek götürüyoruz
+Yol için su ve av topluyoruz
+Terk edilmiş evlerin tahtası ve taşı onarıma gidecek
+hamal
+Malı depoya taşıyorum
+Erzağı gemiye taşıyorum
+%s yıkıldı. Kurtulanlar %s köyüne gidiyor
+%s yıkıldı. Kurtulanlar yerleşecek yer arıyor
+%s: kaçanlar evlerini senin yıktığını anlattı
+Bizi sen mahvettin. Git
+Köyümüz artık yok, insanların yanına gidiyoruz
+Yol için yiyecek ver: %s %d
+%s: sağ ol, iyi insan. Bunu unutmayacağız
+%s: önce karnımızı doyurup insanlara ulaşalım
+%s: iyi insan, bizi yanına al! Elimiz iş tutar ama evimiz kalmadı
+ticaret başka yerlere kaydı
+toprak ürün vermez oldu
+kuyular çekildi
+açlık bezdirdi
+evler yıkıldı
+komşular rahat vermiyor
+%s: seninle işler yoluna girdi, büyümeye devam
+%s: %s, insanlar gitmeye başladı
+%s: insanlar gitmekten vazgeçti
+Ayrıldıkları köy %s: %s
+%s: %d kişi daha eşyasını toplayıp gitti
+%s: son sakinler de gitti. Yer terk edildi
+%s: burada kimse yok. Diyorlar ki %s, insanlar gitmiş
+%s: yıkıntıyı söküyorlar, yerine yeni ev yapılacak
+%s: eski bir yapıyı onarıyorlar
+Terk edilmiş yere yerleşmeye gidiyoruz: %s
+Terk edilmiş %s için yerleşimcilerle bir gemi yola çıktı
+%s: yerleşimciler kıyıya çıktı
+%s köyü dar geldi, kendimize yer kuruyoruz
+%s: yer daraldı, gençler kendi yerlerini kurmaya gidiyor
+%s: terk edilmiş yer, burada kimse yaşamıyor
+%s: yeni ev yapıyorlar
+iki katlı taş ev
+üç katlı taş ev
+depo
+liman
+yürüme yollu iskele
+çan kulesi
+şehir suru
+meyhane
+ayılma odası
+meydanda kürsü
+zindan
+%s büyük bir şehir oldu
+gemi yapımcıları
+yolcular
+elebaşı
+Gemi yapıyoruz, el yetmiyor
+Yerden yere gezer, ormandan geçiniriz
+Madene adam gerek. Gelir misin?
+Gemi %d%% hazır
+Kütük ya da tahta getir, ölçü: %d
+Taş ya da kil getir, ölçü: %d
+Lif ya da halat getir, ölçü: %d
+Yiyecek bul, porsiyon: %d
+Madene payanda gerek, kütük: %d
+Madenden toprak ve taş çıkar, ölçü: %d
+Madende cevher kaz, parça: %d
+Kendi grubuna çağır
+%s: ben burada iyiyim
+Gruba katılmak iste
+Madene git
+Bana göre değil, başka iş ver
+Herkesle birlikte ye
+%s: otur, kazan ortak
+Başka iş ver
+Gruptan ayrıl
+%s: hadi güle güle. Ateşin yolunu biliyorsun
+%s: seni duyduk. Yok, bize dert gerekmez
+%s: fazladan el lazım. Bizimle yaşar, bizimle yersin, işi ben veririm
+%s: kalabalığız, o yüzden düzen sıkı. İş vaktinde biter, gece ateşin başında olunur, başkasının malına dokunulmaz
+%s: çalışmak istemiyorsan kendi yoluna git
+%s: %s. Bize böylesi gerekmez, git
+%s: %s. Payından keseceğim, sikke: %d
+%s: %s. Bir daha yapma
+iş yapılmadı, süre doldu
+hava karardı, sen ateşin başında yoksun
+%s: cevher kazmak istiyoruz. Kimi kayayı kırar, kimi payanda koyup toprak taşır. Gelir misin?
+%s: aferin. Senin payın: %d sikke
+%s artık seninle geliyor
+Elebaşı: damar arıyoruz. Bu arada payanda hazırla
+Kıyıda balta sesleri: %s köyünden insanlar gemi yapıyor
+Konak dumanı: %s köyünden yolcular
+Yolcular yola koyuluyor. Geri kalma
+Yolcular toplanıp yola devam etti
+Gemi suda! Güverteye çık: %s köyüne gidiyoruz, kazanç herkesin
+Meraklılar gemilerini indirdi, %s köyüne gidiyorlar
+Gemi suda! Şimdilik gidecek yer yok, sen de kullan
+Meraklılar gemilerini suya indirdi
+İşçiler kazancını elinden aldı, sikke: %d
+Grup artık seni tanımak istemiyor
+Yolculara kaçanlar katıldı, %d
+Hüküm idam, kalan gün: %s. Eşyaların nöbetçide. Malzemeyle kurtul ya da kaç
+Hüküm yerine getirildi
+hükümle idam edildi
+İdama kalan gün: %s
+hırsızlıktan
+kavgadan
+ambar yakmaktan
+borçtan
+sarhoşken ortalığı dağıtmaktan
+%s: kendilerinden birini zindana attılar, %s
+%s erzak çaldı, yer %s köyü. Hesabı senden sorulacak
+%s: burada bunun için zindana atarlar
+Yakalayıp geri getirdiler. Hüküm geçerli
+Kurtul: malzeme ölçüsü %d
+Fidye: malzeme ölçüsü %d, sende ve kampta %d
+Yatıyor, suçu %s
+%s: hemen şimdi! Çıkınca seninleyim
+Mahkûm: %d. Köye malzeme verirsen istediğini veririm, ölçü: %d
+Mahkûmu kurtar: %s
+Daha fazla insanı doyuramayız
+%s: al götür. Ama bir daha buraya getirme, köyün dışında beklesin
+köyün dışında bekliyor
+, eski mahkûm
+%s: eski kütük evi söküyorlar, yerine taş ev yapılacak
+Eve gidiyorum, akşam oldu
+Tekneye gidiyorum
+Gemiye yiyecek ve su götürüyoruz
+Ağı çekiyoruz
+Avı depoya götürüyoruz
+Denize hazırlanıyoruz
+kayıkçı
+İşçi takımı
+Meyhaneci: Sana bu kadar yeter bence
+Fazla kaçırmış
+Sabah, ayılma odası. %d sikke ceza öde, serbestsin
+Sabah, ayılma odası. Cezaya paran yok, bunu unutmazlar
+Sabah. Köyün dışında uyandın, %d sikke eksilmiş
+Kupalar havaya! Burada senden iyi söz edecekler. İtibar %d
+%s: meydanda hüküm okunuyor, hükümlü: %s. Cellattan kurtarılabilir
+%s: hüküm yerine getirildi
+meyhaneci kadın
+meyhaneci
+Senin gibilere içki vermeyiz
+Bir kupa iç: %d sikke
+Yemek ye: %d sikke
+%s: kazan boş, erzak bitti
+Sıcak çorba ve ekmek. Doyurucu
+Konuşmaları dinle
+Herkese ısmarla: %d sikke
+Geceyi geçir: %d sikke
+meyhanede dinleniyor
+meyhaneye gidiyor
+uyuyup ayılıyor
+ayılma odası bekçisi
+Turşu suyu iç
+%s: geçti mi? Bir daha elime düşme
+cellat
+Köye malzeme verirsen hükümlüyü bırakırım, ölçü: %d
+Hükümlüyü kurtar: %s
+%s: sen kazandın, al götür. Bu köye bir daha giremez
+hükümlü
+hükmü dinliyor
+Taşı sök
+, terk edilmiş
+kimse yaşamıyor
+, büyük şehir
+Her köy şehir olmaz: her yerin bir sınırı var, onu yalnız senin yardımın yükseltir. Açlık, yıkım ve kaçan ticaret insanları göç ettirir. Doyur, vazgeçerler. Terk edilmiş ev kimsenin değil ama oraya yeni insanlar gelebilir.
+Bir köyde üç cinayet ya da cinayetten sonra kaçış, idam hükmü demektir. Zindanın kapısında malzemeyle kurtul ya da vakit varken kaç.
+Şehir meyhanesinde içebilir, yiyebilir, haber alabilir, herkese ısmarlayıp geceleyebilirsin. Üst üste dört kupa, ayılma odasında uyanırsın.
+şerit
+yaldız
+Kıç feneri
+Demir feneri
+Güverte feneri
+Kamara lambası
+Teneke fener
+Kandil
+Şamdan
+Kollu şamdan
+Duvar şamdanı
+Tekerlek avize
+Avize
+Sokak lambası
+Mangal
+Balkabağı feneri
+Zincir
+Burası alçak: asılamaz
+As
+Kancaya as
+Dala as
+Sabitle
+Duvara çak
+Tavana, kirişe ya da serene asılır
+Duvara ya da bordaya takılır
+Düz yere konur
+Başka türlü: 
+Askı: %s m
+Daha alçağa asmak için ip ya da zincir gerek
+: yanıp bitti
+Yanacak bir şey yok: önce doldur
+Alçalt
+Yükselt
+Salla
+Borda yükseltmesi ayrı tahtadan: başı eğik kesilir, sonu postada biter
+Uzun yanar, yağmurdan korkmaz. Duvara, kirişe, serene ve dala asılır.
+En büyüğü: uzaktan görünür. Kıça ya da duvara takılır.
+Demirlemek için. Her yere asılır.
+Boynuzdan camları kırılmaz. Her yere asılır.
+Halkada asılı durur, gemi ne kadar yatarsa yatsın dik kalır.
+Delikli tenekenin ardında mum: rüzgâr söndüremez.
+Yağda bir fitil, bundan basiti yok.
+Masaya konur.
+Üç mum. Masaya konur.
+İki mum, duvara çakılır.
+Altı mum. Kirişe ya da tavana asılır.
+Zincirle tavana asılan altı mum.
+Sokağa dikilir.
+Köz sepeti. Odun kömürüyle yanar.
+İçinde bir mum var.
+Avize ve fenerleri daha alçağa asmaya yarar.
+%s: senin malzemenle yeni bir ev yapmaya başlıyorlar
+%s: teşekkürler! %s işe yarayacak
+Köylüler bunu inşaata taşıyacak
+zemin tümsekleri olmadan
+yapılar olmadan
+insanlar ve hayvanlar olmadan
+boş, netlik %50
+Yaklaşık %d saat daha dayanırsın
+Uykunu aldın: gücün daha hızlı dönüyor, yaralar iyileşiyor
+Kötü uyudun: yağmurda ıslandın
+Kötü uyudun: açlık ve susuzluk rahat vermedi
+İdare eder bir uyku: yer sert, yatak ya da hamak gerek
+Uykun geldi
+Uyumalısın: gücün yavaş dönüyor, yaraların iyileşmiyor
+Gözlerin kapanıyor. Yerde bile olsa uyu
+, dinlenmiş
+, uykulu
+Gün boyunca yorulursun; koşarsan, ağır çalışırsan ya da yaralanırsan daha çabuk. Güç çubuğunun gri ucu yorgunluktur: uyuyana dek gücün oraya ulaşmaz.
+Yatakta, serili yatakta ya da hamakta geçen bir gece yorgunluğun tamamını alır, çıplak yer ise bir kısmını. Soğuk, yağmur ve açlık uykuyu bozar. Uykunu alırsan birkaç saat boyunca gücün daha hızlı döner ve yaraların iyileşir.
+Başına nişan al: darbe daha güçlü olur. Yaralı hayvan topallar ve güçten düşer, kaçarsa yerdeki damlaları izle.
+önceki kenar yumuşatma
+çim kenarı yol gibi
+Sırt çantasında yer aç: kaya elde taşınır
+Külü boşalt
+Odun ıslak: sürtmek iki kat uzun sürer
+Bordadan merdiven sarkıyor: ona doğru yüz
+Borda yüksek ve merdiven sarkıtılmamış
+Tekneye çık
+Teknede basacak yer yok
+Tezgâh yap: 1 kütük, 4 sopa, 2 ip
+Yağmurda odun ıslaktır, ateş zayıflar ve daha çabuk tükenir, fırtına ise söndürür: üstüne sundurma yap.

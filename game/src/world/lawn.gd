@@ -1,0 +1,77 @@
+class_name Lawn
+extends RefCounted
+## Карта дёрна вокруг игрока: где кончается трава, с шагом 25 см. По ней шейдер земли рисует дёрн круглой подушкой выше дороги.
+## Картинка 128 x 128 м замкнута сама на себя: плитка мира (x, z) лежит в клетке (x mod 8, z mod 8).
+
+const SIDE := 8  # плиток на сторону
+const REACH := 3  # плиток вокруг игрока
+
+var _pic: Image
+var _tex: ImageTexture
+var _have := {}
+var _dirty := false
+var _held: Array[Callable] = []  # ждёт, пока сменится сама земля
+
+
+func _init() -> void:
+	var n := SIDE * 64
+	_pic = Image.create(n, n, false, Image.FORMAT_RG8)
+	_tex = ImageTexture.create_from_image(_pic)
+	for m: String in ["edge", "edge:fine", "terrain", "terrain:fine"]:
+		G.mat(m).set_shader_parameter("lawn_map", _tex)
+
+
+func around(c: Vector2i) -> void:
+	for k: Vector2i in _have.keys():
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > REACH:
+			_have.erase(k)
+	for r in REACH + 1:
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1):
+				var k := Vector2i(c.x + dx, c.y + dz)
+				if maxi(absi(dx), absi(dz)) == r and not _have.has(k):
+					ask(k)
+
+
+## Земля или дорога на плитке изменилась.
+func ask(k: Vector2i) -> void:
+	_have[k] = int(_have.get(k, 0)) + 1
+	var ver: int = _have[k]
+	var w := G.world
+	G.job(func() -> void:
+		var b := w.lawn(k.x, k.y)
+		_done.call_deferred(k, ver, b))
+
+
+## Проложили дорогу или срыли её. Плитку, которую ядро как раз считает, спрашиваем заново: в ней ещё старая трава.
+func redo(box: AABB) -> void:
+	var b := box.grow(2.0)
+	for x in range(floori(b.position.x / 16.0), floori(b.end.x / 16.0) + 1):
+		for z in range(floori(b.position.z / 16.0), floori(b.end.z / 16.0) + 1):
+			if _have.has(Vector2i(x, z)):
+				ask(Vector2i(x, z))
+
+
+func has(k: Vector2i) -> bool:
+	return _have.has(k)
+
+
+func _done(k: Vector2i, ver: int, b: PackedByteArray) -> void:
+	if G.world == null or _have.get(k, -1) != ver or b.size() != 8192:
+		return
+	if G.terrain.digging(k):
+		_held.append(_done.bind(k, ver, b))
+		return
+	_pic.blit_rect(Image.create_from_data(64, 64, false, Image.FORMAT_RG8, b), Rect2i(0, 0, 64, 64), Vector2i(posmod(k.x, SIDE), posmod(k.y, SIDE)) * 64)
+	_dirty = true
+
+
+## Раз за кадр: всё пришедшее уходит в видеопамять одной отправкой.
+func flush() -> void:
+	var held := _held
+	_held = []
+	for f: Callable in held:
+		f.call()
+	if _dirty:
+		_dirty = false
+		_tex.update(_pic)

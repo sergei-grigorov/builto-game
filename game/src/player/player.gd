@@ -14,6 +14,7 @@ var asleep := false
 var dead := false
 var bag := Bag.new()
 var hands: Hands
+var body: Body
 var acts: Acts
 var camera: Camera3D
 var yaw := 0.0
@@ -31,6 +32,12 @@ var warmth := 100.0  # 0 замёрз, 100 тепло
 var air := 100.0
 var ill := 0.0
 var fed_warm := 0.0  # тепло от горячей еды, секунды
+var drunk := 0.0  # хмель: 0 трезв, 1 еле стоит
+var fresh := 100.0  # бодрость: тает за день, возвращает её только сон
+var rested := 0.0  # сколько ещё секунд ты «выспался»
+var doze := 0.0  # веки: 0 открыты, 1 слиплись
+var _nod := 0.0
+var _sleepy := 0
 
 var underwater := false
 var eye_water := -1000.0  # высота воды у глаз, -1000 - сухо
@@ -42,6 +49,7 @@ var deck: Vehicle = null  # на чём стоим
 var mount: Creature = null
 var climbing := false
 var _let_go := 0.0
+var _held: Dictionary = {}  # за что держались в прошлом кадре, см. Climb
 var turn_rate := Vector2.ZERO
 var rest := ""  # sit - сидит, lie - лежит
 var _tip := 0.0
@@ -53,13 +61,16 @@ var _crouch := 0.0
 var _crawl := 0.0  # ползком: в шалаш и под низкое
 var _crawl_t := 0.0
 var _low := false
+var _crept := false  # выползает из шалаша: снаружи встанет сам
 var _shake := 0.0
 var _vy_was := 0.0
 var _step := 0.0
 var _slow := 0.0
 var _roof_t := 0.0
 var _roof_load := 0.0
+const SIT := 1.10  # глаза сидящего над тем, на чём он сидит
 var _eye := 1.62
+var _sit_eye := SIT
 var _seat := Transform3D.IDENTITY
 var _was_deck := Transform3D.IDENTITY
 var _hurt_say := 0.0
@@ -70,7 +81,7 @@ var _bob := 0.0
 
 func _ready() -> void:
 	collision_layer = G.LAYER_BODY
-	collision_mask = G.SOLID
+	collision_mask = G.SOLID | G.LAYER_WARD
 	_cap = CapsuleShape3D.new()
 	_cap.radius = 0.30
 	_cap.height = 1.76
@@ -93,6 +104,8 @@ func _ready() -> void:
 	camera.current = true
 	hands = Hands.new()
 	camera.add_child(hands)
+	body = Body.new()
+	add_child(body)
 	acts = Acts.new()
 	add_child(acts)
 	bag.changed.connect(func() -> void:
@@ -120,10 +133,17 @@ func aim_by(d: Vector2) -> void:
 
 
 ## Сесть или лечь: p - место на поверхности. Годится всё, что держит: земля, бревно, стул, кровать, палуба.
-func settle(how: String, p: Vector3) -> void:
+## to - куда лежать ногами (угол), если место само это задаёт.
+func settle(how: String, p: Vector3, to := INF) -> void:
 	rest = how
 	velocity = Vector3.ZERO
 	global_position = p
+	# Глаза сидящего вровень с другими сидящими, а в шалаше - ниже перекладины.
+	var top := G.ray(p + Vector3(0, 0.25, 0), p + Vector3(0, 1.35, 0), G.SOLID, [get_rid()])
+	_sit_eye = SIT if top.is_empty() else clampf((top.position as Vector3).y - p.y - 0.14, 0.55, SIT)
+	if to != INF:
+		yaw = to
+	body.face(yaw)
 	reset_physics_interpolation()
 	G.snd.ui("take", -10.0, 0.0, 0.7)
 	if how == "lie":
@@ -137,7 +157,7 @@ func stand_up() -> void:
 	global_position.y += 0.12
 	if Camp.low_near(global_position):
 		# Из шалаша выползают.
-		want_crouch = true
+		_crept = true
 		_crouch = 1.0
 		_crawl = 1.0
 		_low = true
@@ -163,9 +183,58 @@ func _resting(dt: float) -> void:
 	if deck == null and not _supported():
 		stand_up()  # опору выбили
 		return
-	energy = minf(100.0, energy + dt * (4.0 if rest == "sit" else 7.0))
-	if food > 25.0 and thirst > 25.0:
+	refill(dt * (4.0 if rest == "sit" else 7.0))
+	if food > 25.0 and thirst > 25.0 and fresh >= 25.0:
 		health = minf(100.0, health + dt * (0.25 if rest == "sit" else 0.45))
+
+
+# --- бодрость
+
+
+const AWAKE := 20.0  # игровых часов спокойной ходьбы от полной бодрости до нуля; в беготне и работе - меньше
+const PEP := 60.0  # ниже этого усталость уже отъедает полоску сил
+
+
+## Выше этого силы не наберёшь, пока не поспишь.
+func top_energy() -> float:
+	return lerpf(35.0, 100.0, clampf(fresh / PEP, 0.0, 1.0))
+
+
+## Силы прибавляются: выспавшемуся быстрее, сонному медленнее.
+func refill(v: float) -> void:
+	energy = minf(top_energy(), energy + v * (1.5 if rested > 0.0 else 1.0 if fresh >= 50.0 else 0.65 if fresh >= 25.0 else 0.4))
+
+
+## Во сколько раз дольше взмах у того, кто валится с ног.
+func slack() -> float:
+	return 1.0 if fresh >= 25.0 else 1.35
+
+
+func _tire_out(dt: float) -> void:
+	var work := 1.0 + (0.3 if ground_speed() > 4.5 else 0.0) + (0.35 if hands.busy else 0.0)
+	if rest != "":
+		work = 0.5 if rest == "sit" else 0.3
+	fresh = maxf(0.0, fresh - dt / Sky3D.DAY * 24.0 / AWAKE * 100.0 * work)
+	rested = maxf(0.0, rested - dt)
+	energy = minf(energy, top_energy())
+	var now := 3 if fresh <= 0.0 else 2 if fresh < 25.0 else 1 if fresh < 45.0 else 0
+	if now > _sleepy:
+		G.say([Lang.t("Хочется спать"), Lang.t("Хочется спать: силы возвращаются плохо, раны не заживают"), Lang.t("Глаза слипаются. Поспи хоть на земле")][now - 1], "" if now < 3 else "bad")
+	_sleepy = now
+
+
+## Валится с ног: раз в четверть минуты зевает, и веки на миг тяжелеют.
+func _yawn(dt: float) -> void:
+	if fresh > 0.0 or asleep or dead or not active:
+		_nod = 4.0
+		doze = move_toward(doze, 0.0, dt * 2.0)
+		return
+	_nod -= dt
+	if _nod < 0.0:
+		_nod = G.rng.randf_range(13.0, 20.0)
+		G.snd.ui("sigh_m", -7.0, 0.0, 0.78)
+	# Веки ползут вниз в начале и поднимаются за две секунды.
+	doze = move_toward(doze, 1.0 if _nod > 0.0 and _nod < 1.6 else 0.0, dt * 1.3)
 
 
 func shake(k: float) -> void:
@@ -175,10 +244,11 @@ func shake(k: float) -> void:
 func _process(dt: float) -> void:
 	turn_rate = turn_rate.lerp(Vector2.ZERO, 1.0 - exp(-dt * 8.0))
 	_shake = move_toward(_shake, 0.0, dt * 1.6)
+	_yawn(dt)
 	var o := get_global_transform_interpolated().origin
 	var eye_want := 1.62 - _crouch * 0.72 - _crawl * 0.38
 	if rest != "":
-		eye_want = 0.80 if rest == "sit" else 0.30
+		eye_want = _sit_eye if rest == "sit" else 0.44
 	_eye = lerpf(_eye, eye_want, 1.0 - exp(-dt * 12.0))
 	var sp := ground_speed()
 	_bob += dt * sp * 2.1
@@ -198,11 +268,20 @@ func _process(dt: float) -> void:
 		# На палубе видно, как качает.
 		var up := deck.global_basis.y
 		roll += up.dot(camera.global_basis.x) * -0.35
-	var b := base * Basis.from_euler(Vector3(pitch, yaw + base_yaw, 0)) * Basis(Vector3.BACK, roll)
+	var nod := 0.0
+	if drunk > 0.02:
+		# Хмель: взгляд плавно ведёт из стороны в сторону, без рывков.
+		var k := smoothstep(0.1, 1.1, drunk)
+		var w := Time.get_ticks_msec() * 0.001
+		roll += sin(w * 0.9) * 0.075 * k
+		base_yaw += sin(w * 0.53) * 0.045 * k
+		nod = sin(w * 0.7 + 1.0) * 0.025 * k
+	var b := base * Basis.from_euler(Vector3(pitch + nod, yaw + base_yaw, 0)) * Basis(Vector3.BACK, roll)
 	if _shake > 0.0:
 		var q := Time.get_ticks_msec() * 0.03
 		b = b * Basis.from_euler(Vector3(sin(q * 1.7), sin(q * 2.3), sin(q * 1.3)) * _shake * 0.035)
 	camera.global_transform = Transform3D(b.orthonormalized(), o + Vector3(0, _eye + bob, 0))
+	body.follow(self, o, _eye, dt)
 	var z := 72.0 + (6.0 if want_run and sp > 4.5 else 0.0)
 	z = acts.zoom(z)
 	_zoom = lerpf(_zoom, z, 1.0 - exp(-dt * 8.0))
@@ -271,6 +350,22 @@ func _ride_deck() -> void:
 		deck = null
 
 
+## Перелезть через борт: на свободное место внутри, и дальше стоишь, пока сам не шагнёшь.
+func come_aboard(v: Vehicle) -> bool:
+	var at := Climb.berth(v)
+	if at == Vector3.INF:
+		return false
+	global_position = at + Vector3(0, 0.04, 0)
+	velocity = v.linear_velocity
+	want_jump = false
+	in_water = false
+	deck = v
+	_was_deck = v.global_transform
+	reset_physics_interpolation()
+	G.snd.at("step_wood1", at, -2.0)
+	return true
+
+
 func _find_deck() -> void:
 	var v: Vehicle = null
 	for i in get_slide_collision_count():
@@ -288,13 +383,15 @@ func _find_deck() -> void:
 
 func _move(dt: float) -> void:
 	var can_stand := true
-	if _crouch > 0.3 and not want_crouch:
+	var down := want_crouch or _crept
+	if _crouch > 0.3 and not down:
 		can_stand = not test_move(global_transform, Vector3(0, 1.72 - _cap.height, 0))
-	_crouch = move_toward(_crouch, 1.0 if want_crouch and not in_water or not can_stand else 0.0, dt * 6.0)
+	_crouch = move_toward(_crouch, 1.0 if down and not in_water or not can_stand else 0.0, dt * 6.0)
 	_crawl_t -= dt
 	if _crawl_t < 0.0:
 		_crawl_t = 0.25
 		_low = _crouch > 0.5 and Camp.low_near(global_position)
+		_crept = _crept and _low
 	_crawl = move_toward(_crawl, 1.0 if _low and _crouch > 0.5 else 0.0, dt * 6.0)
 	_cap.radius = 0.30 - _crawl * 0.12
 	_cap.height = 1.76 - _crouch * 0.66 - _crawl * 0.52
@@ -304,6 +401,8 @@ func _move(dt: float) -> void:
 	var dir := f * -stick.y + s * stick.x
 	if dir.length() > 1.0:
 		dir = dir.normalized()
+	if drunk > 0.15:
+		dir = dir.rotated(Vector3.UP, sin(Time.get_ticks_msec() * 0.0011) * 0.42 * smoothstep(0.1, 1.1, drunk))
 	var over := clampf((bag.weight() - Bag.COMFORT) / (Bag.LIMIT - Bag.COMFORT), 0.0, 1.0)
 	if acts.hand_id() == "boulder":
 		over = maxf(over, 0.5)
@@ -323,10 +422,14 @@ func _move(dt: float) -> void:
 	_let_go -= dt
 	var grip := {}
 	if _let_go <= 0.0:
-		grip = Climb.find(global_position + Vector3(0, 0.9, 0), not is_on_floor() or deck != null)
+		grip = Climb.next(global_position + Vector3(0, 0.9, 0), _held, stick, not is_on_floor() or deck != null, in_water)
 		# С земли или палубы - только если идём к опоре, иначе мимо неё не пройти.
 		if not grip.is_empty() and is_on_floor() and (dir.dot(-(grip.n as Vector3)) < 0.3 or grip.has("along")):
 			grip = {}
+		# Плывя мимо, за ванты не цепляются: тоже только если плыть прямо на них.
+		if in_water and _held.is_empty() and grip.get("net", false) and dir.dot(-(grip.n as Vector3)) < 0.3:
+			grip = {}
+	_held = grip
 	if not grip.is_empty():
 		climbing = true
 		_climb(grip, dir, s)
@@ -368,6 +471,7 @@ func _move(dt: float) -> void:
 		if _step > (1.9 if run else 1.55):
 			_step = 0.0
 			_foot(0.0)
+			G.trails.step(global_position, 3.0)
 	if global_position.y < -90.0:
 		global_position.y = G.world.top(global_position.x, global_position.z) + 1.0
 
@@ -397,8 +501,10 @@ func _climb(g: Dictionary, dir: Vector3, side: Vector3) -> void:
 	if float(g.t) > 0.94 and up > 0.2 and not g.get("net", false):
 		# Верх: переваливаемся через край.
 		velocity = Vector3(0, 2.6, 0) - n * 2.4
-	if float(g.t) < 0.04 and up < -0.2:
+	if float(g.t) < (0.12 if g.get("net", false) else 0.04) and up < -0.2:
 		_let_go = 0.4
+		if g.get("net", false):
+			velocity = n * 2.4 + Vector3(0, 1.8, 0)  # с руслени - шаг через планширь на палубу
 	energy = maxf(0.0, energy - absf(up) * 0.02)
 	if g.has("v"):
 		if deck != g.v:
@@ -413,44 +519,25 @@ func _stair(dt: float) -> void:
 	var m := Vector3(velocity.x, 0, velocity.z) * dt
 	if m.length() < 0.004:
 		return
-	var probe := m.normalized() * maxf(m.length(), 0.06)
-	if not test_move(global_transform, probe):
+	var to := m.normalized()
+	if not test_move(global_transform, to * maxf(m.length(), 0.06)):
 		return
-	for h: float in [0.22, 0.42, 0.56]:
-		var t := global_transform.translated(Vector3(0, h, 0))
-		if not test_move(global_transform, Vector3(0, h, 0)) and not test_move(t, probe):
+	# Место на ступени ищем в глубине, а не у самого края: на ребро круглый низ тела ложится косо, и лестница казалась бы стеной.
+	for far: float in [0.20, 0.06]:
+		for h: float in [0.22, 0.30, 0.42, 0.56]:
+			var t := global_transform.translated(Vector3(0, h, 0))
+			if test_move(global_transform, Vector3(0, h, 0)) or test_move(t, to * far):
+				continue
 			var k := KinematicCollision3D.new()
-			if test_move(t.translated(probe), Vector3(0, -h, 0), k) and k.get_normal().y > 0.7:
-				global_position.y += h + k.get_remainder().y * 0.0 - (h - k.get_travel().length()) * 0.0 - k.get_travel().length() + 0.02
+			if test_move(t.translated(to * far), Vector3(0, -h, 0), k) and k.get_normal().y > 0.7 and k.get_travel().length() < h - 0.01:
+				global_position.y += h - k.get_travel().length() + 0.02
 				return
 
 
 func _foot(db: float) -> void:
 	var p := global_position
-	var n := "step_grass"
-	if in_water:
-		n = "splash"
-	elif deck:
-		n = "step_wood"
-	else:
-		var r := G.ray(p + Vector3(0, 0.3, 0), p - Vector3(0, 0.4, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
-		if not r.is_empty() and r.collider.collision_layer == G.LAYER_BUILD:
-			var q := G.build.piece_at(r.collider, r.shape)
-			n = "step_wood" if q and q.stuff in ["wood", "thatch", "cloth"] else "step_stone"
-		else:
-			var m := G.world.material(p - Vector3(0, 0.35, 0))
-			if m == 1:
-				n = "step_snow" if G.sky.snow_cover > 0.5 else "step_grass"
-			elif m in [7, 17]:
-				n = "step_snow"
-			elif m == 19:
-				n = "step_mud1"
-			elif m in [2, 3, 4, 18, 21]:
-				n = "step_dirt"
-			else:
-				n = "step_stone"
-	var cnt: int = {"step_wood": 3, "step_mud1": 0, "splash": 3}.get(n, 2)
-	G.snd.at(n if cnt == 0 else n + str(1 + randi() % cnt), p, -13.0 + db * 3.0 - _crouch * 8.0)
+	var n := "water" if in_water else "wood" if deck else Snd.ground(p)
+	G.snd.at("step_" + n, p, -14.0 + db * 3.0 - _crouch * 8.0)
 
 
 # --- вода
@@ -516,6 +603,7 @@ func _needs(dt: float) -> void:
 	closed_in = _enclosed() if deep > 2.0 else 0.0
 	if asleep:
 		return
+	_tire_out(dt)
 	var d := dt / Sky3D.DAY
 	var work := 1.0 + (0.8 if ground_speed() > 4.5 else 0.0) + (0.6 if hands.busy else 0.0)
 	food = maxf(0.0, food - d * 62.0 * work)
@@ -532,6 +620,9 @@ func _needs(dt: float) -> void:
 	elif G.sky.rain > 0.2 and not G.sky.sheltered():
 		t -= 4.0
 	fed_warm = maxf(0.0, fed_warm - dt)
+	if drunk > 0.0:
+		drunk = maxf(0.0, drunk - dt / 160.0)
+		t += 3.0
 	if hands.lit() and bag.left.get("id", "") == "torch":
 		t += 3.0
 	var felt := t + (w.x if t < 20.0 else 0.0) + (6.0 if fed_warm > 0.0 else 0.0)
@@ -561,9 +652,9 @@ func _needs(dt: float) -> void:
 			Fx.burst(Vector3(global_position.x, lv + 0.2, global_position.z), Color("ffa030"), 10, 2.4, 0.06, 1.6)
 			G.snd.at("hiss", global_position, -4.0)
 	if not hands.busy and ground_speed() < 4.5 and not in_water:
-		energy = minf(100.0, energy + dt * (7.0 if food > 20.0 and thirst > 20.0 else 2.5))
-	if health < 100.0 and food > 40.0 and thirst > 40.0 and ill <= 0.0 and warmth > 20.0:
-		health = minf(100.0, health + dt * 0.35)
+		refill(dt * (7.0 if food > 20.0 and thirst > 20.0 else 2.5))
+	if health < 100.0 and food > 40.0 and thirst > 40.0 and ill <= 0.0 and warmth > 20.0 and fresh >= 25.0:
+		health = minf(100.0, health + dt * (0.35 if rested <= 0.0 else 0.9))
 	bag.age(dt, global_position)
 	_burn_lights(dt)
 	G.hud.tips.watch()
@@ -593,7 +684,7 @@ func _burn_lights(dt: float) -> void:
 		if s.is_empty() or not s.get("lit", false):
 			continue
 		var d := Items.get_def(s.id)
-		if d.get("light", {}).get("flame", false) and (underwater or in_water or G.sky.rain > 0.5 and not G.sky.sheltered() and G.rng.randf() < 0.03):
+		if underwater and Lamps.has(s.id) or d.get("light", {}).get("flame", false) and (underwater or in_water or G.sky.rain > 0.5 and not G.sky.sheltered() and G.rng.randf() < 0.03):
 			s.lit = false
 			if s.id == "brand":
 				s.id = "stick"
@@ -630,8 +721,9 @@ func hurt(dmg: float, why: String) -> void:
 		G.hud.flash(dmg)
 		if _hurt_say < Time.get_ticks_msec():
 			_hurt_say = Time.get_ticks_msec() + 500
-			G.snd.ui("hurt%d" % (1 + randi() % 2), -3.0)
+			G.snd.ui("hurt_m", -3.0)
 	if dmg > 2.0:
+		fresh = maxf(0.0, fresh - dmg * 0.15)  # рана выматывает
 		stand_up()
 	if asleep and dmg > 1.0:
 		asleep = false
@@ -668,9 +760,11 @@ func respawn() -> void:
 	food = maxf(food, 45.0)
 	thirst = maxf(thirst, 45.0)
 	warmth = 100.0
+	fresh = maxf(fresh, PEP)
 	energy = 100.0
 	air = 100.0
 	ill = 0.0
+	drunk = 0.0
 	dead = false
 
 
@@ -800,7 +894,7 @@ func crushed(dmg: float) -> void:
 
 
 func save() -> Dictionary:
-	return {"p": G.arr(global_position), "yaw": yaw, "pitch": pitch, "health": health, "food": food, "thirst": thirst, "energy": energy, "warmth": warmth, "ill": ill, "home": null if home == Vector3.INF else G.arr(home), "bag": bag.save()}
+	return {"p": G.arr(global_position), "yaw": yaw, "pitch": pitch, "health": health, "food": food, "thirst": thirst, "energy": energy, "fresh": fresh, "rested": rested, "warmth": warmth, "ill": ill, "home": null if home == Vector3.INF else G.arr(home), "bag": bag.save()}
 
 
 func restore(d: Dictionary) -> void:
@@ -811,6 +905,9 @@ func restore(d: Dictionary) -> void:
 	food = d.food
 	thirst = d.thirst
 	energy = d.energy
+	fresh = float(d.get("fresh", 100.0))
+	rested = float(d.get("rested", 0.0))
+	_sleepy = 1 if fresh < 45.0 else 0
 	warmth = d.warmth
 	ill = d.ill
 	home = Vector3.INF if d.home == null else G.vec(d.home)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Рисует значки предметов из их же моделей.
-## xvfb-run godot --path game --script res://tools/make_icons.gd
+## xvfb-run godot --path game --script res://tools/make_icons.gd [-- только эти предметы]
 
 const N := 128
 
@@ -30,6 +30,7 @@ func _run() -> void:
 	env.ambient_light_energy = 0.95
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 4.5
+	env.tonemap_exposure = 1.2
 	var we := WorldEnvironment.new()
 	we.environment = env
 	vp.add_child(we)
@@ -46,6 +47,9 @@ func _run() -> void:
 	# Мешочки рисуются последними: на них кладётся готовый значок урожая.
 	var bags := ids.filter(func(id: String) -> bool: return id.begins_with("seed_") or id.begins_with("sap_"))
 	ids = ids.filter(func(id: String) -> bool: return id not in bags) + bags
+	var only := OS.get_cmdline_user_args()
+	if not only.is_empty():
+		ids = ids.filter(func(id: String) -> bool: return id in only)
 	var sheet: Array[Image] = []
 	for id: String in ids:
 		var root_n := Node3D.new()
@@ -59,7 +63,11 @@ func _run() -> void:
 		var mi: MeshInstance3D = G.item_model({"id": id, "n": 1}, root_n) if id != "flame" else G.model("flame", root_n)
 		var kind: String = d.get("tool", {}).get("kind", "")
 		var b := Basis.from_euler(Vector3(0, 0.62, 0))
-		if kind in ["axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "sickle", "spear", "paddle", "rod"] or id in ["torch", "brush", "brand"]:
+		if Lamps.has(id) and not str(d.m).begins_with("f_"):
+			Lamps.flames(id, mi)
+			if id in ["pumpkin_lamp", "sconce"]:
+				b = Basis.from_euler(Vector3(0, PI + 0.45, 0))
+		if kind in ["axe", "pick", "shovel", "hoe", "hammer", "knife", "saw", "sickle", "spear", "paddle", "rod"] or id in ["torch", "brush", "brand", "chain"]:
 			b = Basis(Vector3(0, 0, 1), -0.72) * Basis(Vector3.UP, 1.25)
 		elif kind in ["gun", "bow"]:
 			b = Basis(Vector3(0, 0, 1), 0.6) * Basis(Vector3.UP, 1.35)
@@ -75,10 +83,11 @@ func _run() -> void:
 		# Точный охват по вершинам, чтобы значок занимал всю ячейку.
 		var lo := Vector3.INF
 		var hi := -Vector3.INF
-		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			var q := view.inverse() * (mi.global_transform * v)
-			lo = lo.min(q)
-			hi = hi.max(q)
+		for part: Array in _parts(mi):
+			for v: Vector3 in (part[0] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var q := view.inverse() * ((part[1] as Transform3D) * v)
+				lo = lo.min(q)
+				hi = hi.max(q)
 		var c := (lo + hi) * 0.5
 		cam.size = maxf(hi.x - lo.x, hi.y - lo.y) * 1.08
 		cam.global_transform = Transform3D(view, view * Vector3(c.x, c.y, hi.z + 3.0))
@@ -97,20 +106,12 @@ func _run() -> void:
 			if q:
 				q.resize(66, 66, Image.INTERPOLATE_LANCZOS)
 				im.blend_rect(q, Rect2i(0, 0, 66, 66), Vector2i(58, 58))
-		if id == "beads":
-			# Низка: ракушки дугой на нитке.
-			var one := im.duplicate() as Image
-			one.resize(34, 34, Image.INTERPOLATE_LANCZOS)
-			im.fill(Color(0, 0, 0, 0))
-			for i in 7:
-				var bend := PI * (0.02 + 0.96 * i / 6.0)
-				im.blend_rect(one, Rect2i(0, 0, 34, 34), Vector2i(int(47 + cos(bend) * 44), int(26 + sin(bend) * 62)))
 		im.save_png("res://assets/icons/%s.png" % id)
 		sheet.append(im)
 		root_n.free()
 	var cols := 16
 	var big := Image.create(cols * N, ceili(sheet.size() / float(cols)) * N, false, Image.FORMAT_RGBA8)
-	big.fill(Color("3a3a34"))
+	big.fill(Color("d9b483"))
 	for i in sheet.size():
 		big.blend_rect(sheet[i], Rect2i(0, 0, N, N), Vector2i(i % cols * N, i / cols * N))
 	big.save_png("/tmp/icons.png")
@@ -118,7 +119,20 @@ func _run() -> void:
 	quit()
 
 
-## Тонкая тёмная тень по краю: значок читается и на светлом.
+## Модель со всем, что на ней: [сетка, место].
+func _parts(mi: MeshInstance3D) -> Array:
+	var out := [[mi.mesh, mi.global_transform]]
+	for c in mi.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+			out.append([(c as MeshInstance3D).mesh, (c as MeshInstance3D).global_transform])
+		elif c is MultiMeshInstance3D:
+			var mm := (c as MultiMeshInstance3D).multimesh
+			for i in mm.instance_count:
+				out.append([mm.mesh, (c as MultiMeshInstance3D).global_transform * mm.get_instance_transform(i)])
+	return out
+
+
+## Тонкая тёплая тень по краю: значок читается и на светлом дереве ячейки.
 func _rim(im: Image) -> void:
 	var src := im.duplicate() as Image
 	for y in N:
@@ -131,7 +145,7 @@ func _rim(im: Image) -> void:
 				var p := Vector2i(x, y) + o
 				if p.x >= 0 and p.y >= 0 and p.x < N and p.y < N:
 					m = maxf(m, src.get_pixel(p.x, p.y).a)
-			var k := m * 0.55 * (1.0 - c.a)
+			var k := m * 0.42 * (1.0 - c.a)
 			var a := c.a + k
 			if a > 0.0:
-				im.set_pixel(x, y, Color(c.r * c.a / a, c.g * c.a / a, c.b * c.a / a, a))
+				im.set_pixel(x, y, Color((c.r * c.a + 0.27 * k) / a, (c.g * c.a + 0.15 * k) / a, (c.b * c.a + 0.07 * k) / a, a))

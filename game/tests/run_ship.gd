@@ -34,7 +34,7 @@ func run(tt: Node, seed_v: int) -> void:
 		if not P.acts._plan.is_empty() and absf((P.acts._plan.xf.basis.x as Vector3).dot(d)) > 0.9:
 			break
 		await t.do("Повернуть")
-	await t.do("Положить")
+	await t.do("Строить")
 	var q: Build.Piece = G.build.parts.values()[-1]
 	t.ok(q.item == "log" and Slip.rail(q), "бревно легло по склону: наклон %.1f°" % rad_to_deg(asin(absf(q.xf.basis.x.y))))
 	G.build.remove(q.id)
@@ -73,7 +73,7 @@ func run(tt: Node, seed_v: int) -> void:
 	t.hold("yard")
 	await t.aim(base * Vector3(0, 1.75, -0.6))
 	print("    ", t.names())
-	await t.do("Положить")
+	await t.do("Строить")
 	t.ok(G.build.rig.spars.size() == 1, "рея висит на мачте")
 	t.hold("sailcloth", 20)
 	await t.sec(0.3)

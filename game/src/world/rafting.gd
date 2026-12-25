@@ -48,7 +48,8 @@ static func untie(r: LooseItem) -> void:
 
 
 ## Залезть на связку: брёвна становятся плотом, на нём стоят и гребут веслом или толкаются шестом.
-static func board(r: LooseItem) -> Vehicle:
+## step - сразу встать на него; на берегу плот сперва обустраивают, а потом сталкивают на воду.
+static func board(r: LooseItem, step := true) -> Vehicle:
 	var logs: Array = r.st.logs
 	var out := []
 	for i in logs.size():
@@ -63,15 +64,19 @@ static func board(r: LooseItem) -> Vehicle:
 	Vehicle.restore({"xf": G.xf_arr(t), "parts": out, "water": 0.0, "moored": false, "sunk": false, "on": []})
 	var v := G.game.vehicles.get_child(-1) as Vehicle
 	v.freeze = false
-	G.player.global_position = t.origin + Vector3(0, 0.35, 0)
-	G.player.velocity = Vector3.ZERO
-	G.player.reset_physics_interpolation()
-	G.snd.any("splash", 3, t.origin, -6.0)
+	if step:
+		G.player.global_position = t.origin + Vector3(0, 0.35, 0)
+		G.player.velocity = Vector3.ZERO
+		G.player.reset_physics_interpolation()
+	G.snd.any("splash" if step else "creak", 3, t.origin, -6.0)
 	return v
 
 
 ## Плот снова становится связкой: её можно тянуть и развязать.
 static func loosen(v: Vehicle) -> void:
+	if v.laden():
+		G.say(Lang.t("Сначала разбери всё, что стоит на плоту"), "bad")
+		return
 	var logs := []
 	var kg := 0.0
 	for p in v.parts:
@@ -82,6 +87,212 @@ static func loosen(v: Vehicle) -> void:
 	v.lost = true
 	v.queue_free()
 	var r := G.loose.spawn({"id": "lograft", "n": 1, "logs": logs, "mass": kg}, t * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 0.05, 0)), Vector3.ZERO)
+	r.wake()
+
+
+# --- плоты, связанные вместе
+
+
+const JOINED := 8  # столько связок в одном плоту
+const GAP := 0.05
+
+
+## Прямоугольники связок плота в его осях: {номер: Rect2 по x и z}.
+static func rects(v: Vehicle) -> Dictionary:
+	var out := {}
+	for p in v.parts:
+		if not p.data.has("raft"):
+			continue
+		var k := int(p.data.get("rg", 0))
+		var x := absf(p.xf.basis.x.x) * p.size.x + absf(p.xf.basis.z.x) * p.size.z
+		var z := absf(p.xf.basis.x.z) * p.size.x + absf(p.xf.basis.z.z) * p.size.z
+		var r := Rect2(p.xf.origin.x - x * 0.5, p.xf.origin.z - z * 0.5, x, z)
+		out[k] = (out[k] as Rect2).merge(r) if out.has(k) else r
+	return out
+
+
+## Груз и сколько его держат брёвна, кг: [лежит, предел].
+static func burden(v: Vehicle) -> Vector2i:
+	var own := 0.0
+	var lift := 0.0
+	for p in v.parts:
+		if p.data.has("raft"):
+			var m := G.build._props(p).x
+			own += m
+			lift += p.size.x * p.size.y * p.size.z * float(Items.get_def(p.item).part.get("fill", 1.0)) * 1000.0 - m
+	return Vector2i(roundi(maxf(0.0, v.mass - own)), roundi(lift))
+
+
+static func _whole(v: Vehicle) -> Rect2:
+	var all := rects(v)
+	var out: Rect2 = all.values()[0]
+	for r: Rect2 in all.values():
+		out = out.merge(r)
+	return out
+
+
+## Ближний плот, до которого можно добросить верёвку.
+static func mate(v: Vehicle) -> Vehicle:
+	var best: Vehicle = null
+	var bd := 4.0
+	var a := _whole(v)
+	for c: Node in G.game.vehicles.get_children():
+		var o := c as Vehicle
+		if o == null or o == v or o.lost or o.sunk or o.is_queued_for_deletion() or o.global_position.distance_to(v.global_position) > 40.0 or not o.is_raft() or rects(o).size() + rects(v).size() > JOINED:
+			continue
+		var b := _whole(o)
+		var q := v.global_transform.affine_inverse() * (o.global_transform * Vector3(b.get_center().x, 0, b.get_center().y))
+		var d := maxf(absf(q.x - a.get_center().x) - (a.size.x + b.size.x) * 0.5, absf(q.z - a.get_center().y) - (a.size.y + b.size.y) * 0.5)
+		if d < bd and absf(q.y) < 1.5:
+			bd = d
+			best = o
+	return best
+
+
+## Притянуть второй плот вплотную, бок к боку или торец к торцу, и связать: дальше это один плот.
+static func join(v: Vehicle, o: Vehicle) -> void:
+	var b := _whole(o)
+	var rel := v.global_transform.affine_inverse() * o.global_transform
+	var turn := Basis.IDENTITY if rel.basis.z.z >= 0.0 else Basis(Vector3.UP, PI)
+	var c3 := rel * Vector3(b.get_center().x, 0, b.get_center().y)
+	var want := Vector2(c3.x, c3.z)
+	var mine := rects(v)
+	var best := Vector2.INF
+	for r: Rect2 in mine.values():
+		var h := (r.size + b.size) * 0.5 + Vector2.ONE * GAP
+		for d: Vector2 in [Vector2(h.x, 0), Vector2(-h.x, 0), Vector2(0, h.y), Vector2(0, -h.y)]:
+			var c := r.get_center() + d
+			var box := Rect2(c - b.size * 0.5, b.size)
+			if mine.values().any(func(e: Rect2) -> bool: return e.intersects(box)):
+				continue
+			if c.distance_to(want) < best.distance_to(want):
+				best = c
+	var mid := turn * Vector3(b.get_center().x, 0, b.get_center().y)
+	var t := v.global_transform * Transform3D(turn, Vector3(best.x, 0, best.y) - mid)
+	var p := G.player
+	if p.deck == o:
+		p.global_position = t * (o.global_transform.affine_inverse() * p.global_position) + Vector3(0, 0.05, 0)
+		p.deck = v
+		p._was_deck = v.global_transform
+		p.reset_physics_interpolation()
+	var k0 := int(mine.keys().max()) + 1
+	for q in o.parts:
+		if q.data.has("raft"):
+			q.data.rg = int(q.data.get("rg", 0)) + k0
+		v.attach(q.item, t * q.xf, q.size, q.data)
+		v.parts[-1].hp = q.hp
+	for f in G.fires.aboard(o):
+		f.global_transform = t * f._seat
+		f.ride(v)
+	o.lost = true
+	o.queue_free()
+	G.snd.at("place_wood2", t.origin)
+	G.snd.any("splash", 3, t.origin, -6.0)
+
+
+## Развязать: каждая связка снова сама по себе, вещи остаются на той, где стоят. Возвращает, сколько плотов вышло.
+static func split(v: Vehicle) -> int:
+	var all := rects(v)
+	var me := v.global_transform.affine_inverse() * G.player.global_position
+	var stay := _over(all, me)
+	for k: int in all.keys():
+		if k == stay:
+			continue
+		var c := (all[k] as Rect2).get_center()
+		var t := Transform3D(Basis.IDENTITY, Vector3(c.x, 0, c.y))
+		var out := []
+		for p: Build.Piece in v.parts.duplicate():
+			if int(p.data.get("rg", 0)) != k if p.data.has("raft") else _over(all, p.xf.origin) != k:
+				continue
+			var data := p.data.duplicate()
+			data.erase("rg")
+			out.append([p.item, G.xf_arr(t.affine_inverse() * p.xf), G.arr(p.size), data, p.hp])
+			v._free_part(p, true)
+		Vehicle.restore({"xf": G.xf_arr(v.global_transform * t), "parts": out, "water": 0.0, "moored": false, "sunk": false, "on": []})
+		var n := G.game.vehicles.get_child(-1) as Vehicle
+		n.freeze = false
+		for f in G.fires.aboard(v):
+			if _over(all, f._seat.origin) == k:
+				f.ride(n)
+		var from: Vector2 = c - (all[stay] as Rect2).get_center()
+		n.linear_velocity = v.linear_velocity + v.global_basis * Vector3(from.x, 0, from.y).normalized() * 0.5
+	return all.size()
+
+
+## Над какой связкой точка: ближняя по плану.
+static func _over(all: Dictionary, p: Vector3) -> int:
+	var best := 0
+	var bd := 1e9
+	for k: int in all:
+		var r: Rect2 = all[k]
+		var q := Vector2(p.x, p.z)
+		var d := q.distance_to(q.clamp(r.position, r.end))
+		if d < bd:
+			bd = d
+			best = k
+	return best
+
+
+## Вязка: по два каната поперёк каждой связки и петли между соседними.
+static func ropes(v: Vehicle) -> ArrayMesh:
+	var s := Shaped.Soup.new()
+	var all := rects(v)
+	var y := 0.17
+	for k: int in all:
+		var r: Rect2 = all[k]
+		for e: float in [0.18, 0.82]:
+			var z := lerpf(r.position.y, r.end.y, e)
+			Props.bar(s, Vector3(r.position.x - 0.02, y, z), Vector3(r.end.x + 0.02, y, z), 0.025, 0.02, Shaped.ROPE)
+			for x: float in [r.position.x - 0.02, r.end.x + 0.02]:
+				Props.bar(s, Vector3(x, y, z), Vector3(x, -0.1, z), 0.025, 0.02, Shaped.ROPE)
+		for j: int in all:
+			if j <= k:
+				continue
+			var q: Rect2 = all[j]
+			var near := r.grow(GAP * 1.6).intersection(q)
+			if near.size.x < 0.01 or near.size.y < 0.01:
+				continue
+			for e: float in [0.2, 0.5, 0.8]:
+				var c := near.get_center()
+				var side := near.size.x < near.size.y
+				var a := Vector3(c.x - 0.35, y + 0.01, lerpf(near.position.y, near.end.y, e)) if side else Vector3(lerpf(near.position.x, near.end.x, e), y + 0.01, c.y - 0.35)
+				Props.bar(s, a, a + (Vector3(0.7, 0, 0.12) if side else Vector3(0.12, 0, 0.7)), 0.025, 0.025, Shaped.ROPE)
+	return Shaped.to_mesh(s)
+
+
+## Из чего отряд свяжет плот: брёвна, брусья, на худой конец доски. have - сколько есть. Пусто - не из чего.
+static func recipe(have: Callable) -> Dictionary:
+	if int(have.call("rope")) < 1:
+		return {}
+	for q: Array in [["log", 5], ["log_clean", 5], ["log_birch", 5], ["beam", 5], ["plank", 12]]:
+		if int(have.call(q[0])) >= int(q[1]):
+			return {q[0]: q[1], "rope": 1}
+	return {}
+
+
+static func bundle(id := "log") -> Dictionary:
+	var logs := []
+	var kg := 0.0
+	for i in 5:
+		logs.append({"id": id, "n": 1})
+		kg += Items.weight(logs[-1])
+	return {"id": "lograft", "n": 1, "logs": logs, "mass": kg}
+
+
+## Плот отряда: брёвна вдоль хода, верх на высоте 0.26 над началом узла.
+static func craft(st: Dictionary) -> Node3D:
+	var n := Node3D.new()
+	var b := Node3D.new()
+	b.rotation.y = PI * 0.5
+	b.position.y = 0.10
+	n.add_child(b)
+	show(st, b)
+	return n
+
+
+## Бросить плот на воде: его подберёт кто угодно.
+static func leave(st: Dictionary, at: Transform3D) -> void:
+	var r := G.loose.spawn(st, at * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 0.12, 0)), Vector3.ZERO)
 	r.wake()
 
 
@@ -162,11 +373,8 @@ static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
 					show(st, node)
 				else:
 					# Без брёвен - шлюпка.
-					var m := MeshInstance3D.new()
-					m.mesh = Squad.boat_mesh()
-					m.material_override = G.mat("solid")
+					var m := Squad.boat_node()
 					m.rotation.y = -PI * 0.5
-					Shade.cast(m, true)
 					node.add_child(m)
 				box.n = node
 				G.snd.any("splash", 3, a, -4.0)

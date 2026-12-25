@@ -19,7 +19,7 @@ var _villages: Array[Dictionary] = []
 func _ready() -> void:
 	_c = G.flat(G.player.global_position)
 	clip_contents = true
-	_villages = G.folk.around(G.player.global_position, 3)
+	_villages = G.folk.around(G.player.global_position, 3, false, true)
 	_paper = G.player.bag.count("map") > 0
 	var v := VBoxContainer.new()
 	v.position = Vector2(14, 14)
@@ -105,7 +105,7 @@ func _draw() -> void:
 		for q: Array in [[-9, 4], [6, 6], [-1, -6]]:
 			Kit.shape(self, p + Vector2(q[0], q[1]), 0.55, [[-9, 0], [0, -10], [9, 0], [9, 9], [-9, 9]], Color("8a3f2c") if v.seen else Color(0.54, 0.25, 0.17, 0.45))
 		if v.seen:
-			_tag(f, p + Vector2(0, 28), v.name)
+			_tag(f, p + Vector2(0, 28), str(v.name) + (Lang.t(", брошено") if v.has("empty") else ""))
 		else:
 			_tag(f, p + Vector2(0, 28), "?")
 	if G.player.home != Vector3.INF:

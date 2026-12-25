@@ -77,6 +77,8 @@ TIMBER = set()  # цвета дерева: у брусков такого цве
 
 
 class Mesh:
+    FINE = 1.0  # во сколько раз гуще грани у точёных и круглых тел: для мелочи, которую подносят к глазам
+
     def __init__(self, seed=1):
         self.P, self.N, self.C, self.U, self.F, self.n = [], [], [], [], [], 0
         self.rng = np.random.default_rng(seed)
@@ -358,6 +360,36 @@ def octa(N):
     return a * 0.5 + 0.5
 
 
+_dome = []
+for _i in range(18):
+    _y = (_i + 0.5) / 18
+    _a = _i * 2.399963
+    _dome.append((math.cos(_a) * math.sqrt(1 - _y), math.sqrt(_y), math.sin(_a) * math.sqrt(1 - _y)))
+
+
+def nooks(P, N, F, reach=0.35, eps=0.004):
+    """Мягкие тени в углах: сколько неба видно из каждой вершины, 0.15..1. Ложатся в альфу цвета."""
+    size = float((P.max(0) - P.min(0)).max()) if len(P) else 0
+    if len(F) < 20 or size <= 0:
+        return np.ones(len(P))
+    reach = max(reach, size * 0.16)
+    tree = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(int(i) for i in f) for f in F])
+    out, seen = np.ones(len(P)), {}
+    for i in range(len(P)):
+        key = (round(P[i][0], 3), round(P[i][1], 3), round(P[i][2], 3), round(N[i][0], 1), round(N[i][1], 1), round(N[i][2], 1))
+        if key in seen:
+            out[i] = seen[key]
+            continue
+        n, u, w = frame(N[i])
+        o = Vector(P[i] + n * max(eps, size * 0.004))
+        s = 0.0
+        for a, b, c in _dome:
+            hit = tree.ray_cast(o, Vector(u * a + n * b + w * c), reach)
+            s += 1.0 if hit[0] is None else 0.55 * hit[3] / reach
+        out[i] = seen[key] = max(0.15, min(1.0, (s / len(_dome)) * 1.12))
+    return out
+
+
 def write(path, meshes):
     """Простой двоичный пакет; Godot-скрипт import_models.gd превращает его в MeshLibrary."""
     with open(path, "wb") as f:
@@ -369,7 +401,17 @@ def write(path, meshes):
             f.write(b)
             P.astype(np.float32).tofile(f)
             N.astype(np.float32).tofile(f)
-            np.concatenate([C, np.ones((len(C), 1))], 1).astype(np.float32).tofile(f)
+            ao = nooks(P, N, F, getattr(m, "reach", 0.35))
+            ao = ao + (1 - ao) * getattr(m, "open", 0.0)  # на открытом месте углы светлее
+            # dim: вид -> во сколько раз гуще тень. Круглое на рендерах набора лежит в густой тени, поэтому и цвета там сочные.
+            for k, q in getattr(m, "dim", {}).items():
+                ao[U[:, 0] == k] *= q
+            if hasattr(m, "fade"):  # (ось, где кончается шов, насколько темно)
+                ao = np.where(P[:, m.fade[0]] < m.fade[1], m.fade[2], 1.0)
+            if hasattr(m, "shade"):  # своя правка: (точки, нормали, виды) -> множитель
+                q = m.shade(P, N, U)
+                ao = np.where(q < 1, q * (0.45 + 0.55 * ao), ao * q)  # у круглого тень почти ровная, как у набора
+            np.concatenate([C, ao[:, None]], 1).astype(np.float32).tofile(f)
             U.astype(np.float32).tofile(f)
             octa(outline_normals(P, N)).astype(np.float32).tofile(f)
             F[:, ::-1].astype(np.int32).tofile(f)

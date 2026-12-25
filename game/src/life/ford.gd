@@ -1,0 +1,176 @@
+class_name Ford
+## Дорога в обход воды: мост, мостки, брод, берег вокруг заводи. Ищется по клеткам понемногу за кадр, по одной на всех,
+## и помнится: следующий носильщик идёт по готовой.
+
+const CELL := 2.0
+const DEEP := 1.0  # глубже этого уже плывут
+const TIME := 220  # столько микросекунд поиск тратит за один раз
+const KEEP := 60.0  # секунд дорога считается верной
+const NEAR: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+
+static var _known := {}  # [откуда, куда, втрое ли] -> [до каких пор, дорога]
+static var _job := {}  # что ищем сейчас
+
+
+## Глубоко ли здесь. Мост и мостки над водой - уже не вода.
+static func deep(x: float, z: float) -> bool:
+	var l := G.world.water_level(x, z)
+	if l < -900.0 or l - G.world.top(x, z) < DEEP:
+		return false
+	return G.ray(Vector3(x, l + 3.2, z), Vector3(x, l - 0.7, z), G.LAYER_BUILD).is_empty()
+
+
+## Лежит ли глубокая вода на прямой от a до b.
+static func crosses(a: Vector3, b: Vector3) -> bool:
+	var n := ceili(G.flat(b - a).length() / 1.8)
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / n)
+		if deep(p.x, p.z):
+			return true
+	return false
+
+
+## Высота, на которой здесь идут: земля, дно брода или настил, и настил ли это. -1000 - глубокая вода.
+static func _height(x: float, z: float) -> Vector2:
+	var l := G.world.water_level(x, z)
+	var y := G.world.top(x, z)
+	if l < -900.0:
+		return Vector2(y, 0.0)
+	var h := G.ray(Vector3(x, l + 3.2, z), Vector3(x, maxf(l - 0.7, y + 0.05), z), G.LAYER_BUILD)
+	return Vector2((h.position as Vector3).y, 1.0) if not h.is_empty() else Vector2(-1000.0 if l - y > DEEP else y, 0.0)
+
+
+## Перейдёт ли с одной высоты на другую. По земле - хоть в горку, на настил - только с такого же уровня.
+static func _step(a: Vector2, b: Vector2, far: float) -> bool:
+	return a.x > -900.0 and b.x > -900.0 and absf(a.x - b.x) < (0.55 if a.y != b.y else 0.9 * far)
+
+
+## Дойти ли по прямой: ни глубины, ни уступа выше шага - на мост входят с его конца, а не сбоку из воды.
+static func _open(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(1, ceili(G.flat(b - a).length()))
+	var y := _height(a.x, a.z)
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n)
+		var h := _height(p.x, p.z)
+		if not _step(y, h, 1.0):
+			return false
+		y = h
+	return true
+
+
+static func _key(a: Vector3, b: Vector3, k: float) -> Vector4i:
+	return Vector4i(floori(a.x / 6.0), floori(a.z / 6.0), hash(Vector2i(floori(b.x / 3.0), floori(b.z / 3.0))), int(k * 10.0))
+
+
+## Дорога посуху от a до b не длиннее k прямых. null - ещё ищем, пусто - такой нет.
+static func ask(a: Vector3, b: Vector3, k: float) -> Variant:
+	var key := _key(a, b, k)
+	var now := Route._now()
+	var was: Array = _known.get(key, [])
+	if not was.is_empty() and float(was[0]) > now:
+		return was[1]
+	if _job.is_empty() or float(_job.seen) < now - 1.0:
+		_start(key, a, b, k)
+	if _job.key == key:
+		_job.seen = now
+		_look()
+		if _job.has("way"):
+			var way: PackedVector3Array = _job.way
+			_job = {}
+			if _known.size() > 60:
+				_known.clear()
+			_known[key] = [now + KEEP, way]
+			return way
+	return null
+
+
+static func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(roundi(p.x / CELL), roundi(p.z / CELL))
+
+
+static func _start(key: Vector4i, a: Vector3, b: Vector3, k: float) -> void:
+	var c := _cell(a)
+	var straight := G.flat(b - a).length()
+	_job = {"key": key, "a": a, "b": b, "to": _cell(b), "most": straight * k + 10.0, "g": {c: 0.0}, "from": {}, "shut": {}, "y": {}, "open": {0: [c]}, "at": 0, "seen": Route._now(), "n": 0}
+
+
+## Кусок поиска: ближние к цели клетки разбирают первыми.
+static func _look() -> void:
+	var t0 := Time.get_ticks_usec()
+	var g: Dictionary = _job.g
+	var shut: Dictionary = _job.shut
+	var open: Dictionary = _job.open
+	var to: Vector2i = _job.to
+	var most: float = _job.most
+	while Time.get_ticks_usec() - t0 < TIME:
+		while not open.has(_job.at):
+			_job.at += 1
+			if _job.at * CELL > most:
+				_job.way = PackedVector3Array()
+				return
+		var row: Array = open[_job.at]
+		var c: Vector2i = row.pop_back()
+		if row.is_empty():
+			open.erase(_job.at)
+		if shut.has(c):
+			continue
+		shut[c] = true
+		_job.n += 1
+		if maxi(absi(c.x - to.x), absi(c.y - to.y)) <= 1:
+			_done(c)
+			return
+		if int(_job.n) > 6000:
+			_job.way = PackedVector3Array()
+			return
+		var y := _floor(c)
+		for d in NEAR:
+			var q := c + d
+			if shut.has(q):
+				continue
+			var h := _floor(q)
+			if not _step(y, h, d.length() * CELL):
+				continue
+			var s: float = float(g[c]) + d.length() * CELL
+			if s >= float(g.get(q, 1e9)):
+				continue
+			g[q] = s
+			_job.from[q] = c
+			var at := maxi(int((s + Vector2(q - to).length() * CELL) / CELL), _job.at)
+			if at * CELL <= most:
+				(open.get_or_add(at, []) as Array).append(q)
+
+
+static func _floor(c: Vector2i) -> Vector2:
+	var y: Dictionary = _job.y
+	if not y.has(c):
+		y[c] = _height(c.x * CELL, c.y * CELL)
+	return y[c]
+
+
+## Клетки дороги спрямляются: остаются только повороты у воды.
+static func _done(c: Vector2i) -> void:
+	var all: Array[Vector3] = []
+	while _job.from.has(c):
+		all.append(Vector3(c.x * CELL, 0, c.y * CELL))
+		c = _job.from[c]
+	all.reverse()
+	all.append(_job.b)
+	var way := PackedVector3Array()
+	var p: Vector3 = _job.a
+	var i := 0
+	while i < all.size():
+		# Дальняя точка, до которой отсюда видно посуху: шагом вдвое, потом назад.
+		var j := i
+		var step := 1
+		while j + step < all.size() and _open(p, all[j + step]):
+			j += step
+			step *= 2
+		while step > 1:
+			step /= 2
+			if j + step < all.size() and _open(p, all[j + step]):
+				j += step
+		p = all[j]
+		p.y = G.world.top(p.x, p.z)
+		way.append(p)
+		i = j + 1
+	_job.way = way

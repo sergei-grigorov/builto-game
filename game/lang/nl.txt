@@ -1307,7 +1307,7 @@ Eten
 %s: gemaakt voor de voorraad: %s
 \nLeeg, het kamp is vertrokken
 Pakken
-Erin leggen
+Neerleggen
 Het water is meer dan zeventig meter weg: een helling bouw je aan de oever
 %s: de helling is klaar, leg er de kiel op
 %d sloepen nodig, %d aanwezig. We slaan een kamp op en bouwen
@@ -2378,3 +2378,578 @@ IJzeren sikkel
 Stalen sikkel
 Taal
 De taal verandert als je het spel sluit en weer opent
+Kanon naar de poort: wielen op dek, monding naar buiten
+In planken breken
+In planken breken...
+Beeld
+Spel
+Geluid
+Eigen scheepslengte, m
+Helling, %d m
+Kiel, %d m
+Verkeerde maat? Breek de kiel of het spant met bijl of hamer: er blijven planken en stokken over. Alleen het aantal stammen beperkt de lengte en breedte van een schip.
+Rol een kanon naar een open poort: het staat dan op zijn wielen, monding naar buiten. Eén schot kost 2 buskruit en een steen.
+Geen plaats op het vlot
+Geen sloepen aan boord en niets om een vlot van te binden: 5 stammen of 12 planken en een touw in het ruim nodig
+vlot
+Niets om op te varen: %d vlotten of sloepen nodig, er zijn er %d. We slaan een kamp op en binden vlotten
+We volgen je over het water, vlotten: %d
+%s: de vlotten zijn klaar, %d. Breek het kamp op en ga voor
+%s: vlot gebonden
+%s: geland, de vlotten liggen bij de oever. Wat nu?
+We binden vlotten: %d, later laten we ze op het water. Op het schip: %s
+Maak er een vlot van
+Pakken
+Geen open vuur aan dek: zet een kombuis neer
+Ligt los, zonder wiggen
+Vlot van %d bundels
+Vlotten losmaken
+Vlotten verbinden
+Haal eerst alles van het vlot
+Neem een stam of plank in de hand. “Bouwen” zet hem vast aan de buren, “Neerleggen” legt hem los neer
+Bouwen en stapelen is niet hetzelfde. “Neerleggen” legt een stam of plank los neer, zonder wiggen: rij naast rij, daarboven in de groeven. Dorpelingen pakken wat vlak bij hen ligt.
+Een bundel wordt een vlot: druk op “Maak er een vlot van” op de oever of gewoon op het water. Er passen een hut, een bed, een vuurplaats met spit, een mast met zeil en voorraad op.
+Bind twee vlotten naast elkaar met een touw tot één groot vlot. Een bundel trek je aan land met een touw achter je aan of met een lier.
+Lading: %d van %d kg
+%s: terwijl je weg was zijn er %d bouwsels bij gekomen. Inwoners nu: %d
+In stukken breken
+Botten: 
+Botten verzamelen
+%s: je was zo lang weg dat je huis verlaten leek. Er woont nu een gezin
+%s uit het dorp %s
+Ons eten is op. Deel wat je kunt missen
+Een van onze huizen is een ruïne en we hebben niets om mee te bouwen. Geef ons materiaal
+Geven: %s
+\nEr zit niets geschikts in de rugzak
+Weigeren
+%s: ik snap het. Dat zal ik mijn mensen vertellen
+De groep vindt het niet goed dat je mensen in nood hebt weggestuurd
+De groep is tevreden: we laten niemand in nood zitten
+%s: dank je! In het dorp %s vergeten ze je niet
+%s: ook daarvoor bedankt, beter iets dan niets
+%s kreeg geen antwoord en ging met lege handen terug
+Nieuwhuis
+Vrije Wil
+Stille Oever
+Blijheim
+Laatste Rust
+Nieuwintrek
+Vrijdorp
+Aanlegplaats
+Buitenhoeve
+Bittere Oever
+Wrokdorp
+Andermans Lot
+Het kamp heeft je lang niet gezien. De mensen denken dat je ze in de steek liet en gaan naar het dorp %s
+Het kamp heeft je lang niet gezien. De mensen denken dat je ze in de steek liet en zoeken een nieuwe plek
+%s: genoeg van het nietsdoen, we gaan naar het dorp %s
+%s: genoeg van het nietsdoen, we gaan onze eigen plek zoeken
+%s: er zijn nieuwe bewoners gekomen, %d
+%s gaat mee weg: zo behandel je je eigen mensen niet
+De anderen zijn gekwetst om hun vrienden: ze zullen slechter werken
+%s verlaat de groep
+%s werkt niet meer, maar eet wel mee. Zodra er land in zicht is, pakt hij een sloep en vertrekt
+%s pakt zijn spullen en maakt een sloep klaar
+De verstotenen zijn geland. Hier zegt niemand iets goeds over je
+%s: er is geen sloep en niets om een vlot van te binden. Kom dichter bij de oever
+%s: ze namen de sloep en gaan naar de oever
+%s: ze namen de sloep, %s en gaan naar de oever
+Goed, we gaan met je mee. Maar doe dat nooit meer
+overnacht
+maakt zich klaar voor de reis
+kiest een plek voor een huis
+zoekt een plek om te wonen
+gaat naar het dorp %s
+\nMet jou zit je alleen maar in het kamp
+\nJe hebt ons in de steek gelaten
+\nGa weg. We hebben niets te bespreken
+Excuses aanbieden: %d munten
+Te weinig munten: %d nodig
+Op de “%s” zijn nu %d mensen, voor volle vaart zijn er %d nodig
+vijanden
+boos
+houden je in de gaten
+kennen je
+vrienden
+geboortedorp
+mensen slaat
+mensen doodt
+huizen in brand steekt
+andermans spullen vernielt
+uit andermans kisten steelt
+je eigen mensen overboord gooit
+je eigen mensen in de steek laat
+%s: ze hebben het gezien. Reputatie %d
+Je eigen mensen zagen wat je deed. De groep is somber geworden
+%s: hier hebben we niet voor getekend. We gaan
+%s: gasten uit het dorp %s vertelden dat je %s
+%s: hier gaat het gerucht dat je %s
+%s ging naar het dorp %s en heeft je verraden
+%s wil ineens ergens heen
+%s: goed, ik heb niets gezien
+%s raakte aan de praat met de mensen hier en vertelde alles over je
+verstoten, wacht op land
+, gekwetst
+, ontevreden
+gaat naar het dorp om te vertellen wat hij zag
+Overhalen te zwijgen: 15 munten
+Onze mensen laten we niet met jou meegaan: we weten nog hoe je met mensen omging
+Je mensen in het kamp hebben je lang niet gezien en zeggen dat je ze in de steek liet
+%s: anderen gaan met je mee en ik zit maar in het kamp. Neem mij ook eens mee
+%s zorgt voor wild: de groep heeft genoeg te eten
+Bouwstapel: %s
+Er zitten alleen nog botten aan het spit
+Botten eraf halen
+Op de stapel van het dorp: dat wordt een nieuw huis
+, stad
+, op de oever
+Zonder schip
+Aan land
+Groep: %d
+Hier is nog niemand. Help een dorp en praat met de bewoners: in een gesprek kun je ze voor je groep vragen. Hoe beter ze over je denken, hoe liever ze meegaan.
+Gekozen: %d van %d
+Deze mensen zijn op verschillende plekken: je kunt alleen een taak geven aan wie bij elkaar is.
+Pl. %d
+pl. %d
+Functie
+ en nog %d
+Aan land, bij mij
+%s: nu bij jou
+Naar het schip, %d m
+Standplaats
+Ploeg %d
+In een ploeg voor uitstapjes
+Van het schip zetten
+Naar huis laten gaan
+Echt verstoten? Dat vergeven ze je niet
+%s: niet meer in de groep
+Je gooide onze mensen overboord. Ga weg nu het nog kan.
+We wachtten op je in het kamp en je kwam niet. Zeg wat je wilt.
+We hoorden hoe je je eigen mensen in de steek liet. Wat wil je?
+We hoorden dat je %s. Pas op, hier niet.
+. We hebben honger: de voorraad is op. Breng eten en we vergeten het niet.
+gaan graag mee
+zeggen misschien ja
+gaan waarschijnlijk niet mee
+Mijn huis verkopen: %d munten
+Afgesproken! Een goed huis, daar komt een gezin in. Hier zijn %d munten.
+ Meer zit er niet in de kas.
+een galjoen
+er gaat een galjoen te water
+%s: een schip wordt met waren geladen en gaat naar het dorp %s
+%s: er kwam een schip met waren uit het dorp %s
+%s: het schip is terug uit het dorp %s
+De bemanning duwde het schip van de zandbank, ze varen verder
+Het schip uit het dorp %s is vastgelopen
+%s: de romp is vuil, het schip gaat de helling op
+%s: ze bespaarden op spanten en het boord brak in. Ze halen het eruit en bouwen het om
+%s: het schip ligt weer in het water
+%s: het schip kreeg masten zoals die van jou
+zit vast, wacht op hoger water
+drijft handel
+brengt waren naar het dorp %s
+%s: de houthakkers gaan een paar dagen weg om stammen te halen
+%s: de houthakkers zijn terug, stammen: %d
+%s, houthakker uit het dorp %s
+We vlotten de stammen naar huis
+We hakken hout op voorraad, stammen: %d
+%s: de buren uit het dorp %s brachten eten
+Help een dorp en vraag de bewoners voor je groep. Er is maar één groep: sommigen gaan met je mee, sommigen wonen in het kamp, sommigen dienen op schepen. Wie waar is, bepaal je bij de bevelen.
+Niet iedereen zegt ja: het belangrijkst is je goede naam in dat dorp. Ook het eten dat je bij hen thuis op tafel legt helpt.
+De knop met het wolkje opent de bevelen. Kies er een, meer, een ploeg of de hele plek en geef dan het bevel. Ploegen zijn handig voor uitstapjes: de een gaat met je mee, de ander past op het kamp.
+Een kamp waar lang niemand terugkomt, breekt zichzelf op: de mensen gaan naar een bekend dorp of stichten er zelf een. Daar zegt niemand iets goeds over je.
+Wie nooit mee mag op uitstapjes raakt ontevreden: hij moppert, werkt slechter en vertrekt op een dag. Wissel de mensen af.
+Wie van een schip is gezet, wacht op land, pakt een sloep en gaat op de oever wonen. De anderen vergeten dat niet.
+Een tweede schip gebouwd? Ga ernaast staan en stuur er via de bevelen mensen heen. De eerste wordt roerganger.
+De voorraad van een dorp is van iedereen: velden, vissers en jagers vullen hem aan. Raakt hij op, dan komt iemand je om hulp vragen. Helpen verbetert je naam, weigeren schaadt hem en bederft de stemming in de groep.
+Heb je iemand geslagen, brand gesticht, andermans spullen vernield of een kist geopend waar getuigen bij waren, dan horen de buren het ook. Zagen je eigen mensen het, dan gaan ze je zelf verraden.
+Je huis in een dorp kun je aan de bewoners verkopen. Laat je het lang staan, dan trekken zij erin.
+een dubbel huis voor twee gezinnen
+een huis van twee verdiepingen
+een huis van drie verdiepingen
+een landhuis
+een schuur
+een kelder
+een bovenverdieping op een oud huis
+Het water raakt op: het schip vaart naar een eiland
+Het schip ligt aan de oever: de bemanning overnacht en vult de voorraad aan
+%s: het schip is vastgelopen, ze proberen het uit te graven
+%s: het schip zit voorgoed vast en wordt in het water gesloopt
+%s: het schip komt er niet door, ze trekken het aan land en slopen het
+%s: het schip is gesloopt, planken en stammen komen van pas
+%s: uitgegraven, het schip drijft weer
+%s: te veel diepgang voor dit water, het moet gesloopt worden
+Op het schip herkenden ze je en ze voeren door: een slechtere naam bestaat niet
+Een schip uit het dorp %s heeft je gezien en komt dichterbij
+Hé, daar in het water! Kom aan boord, je kunt meevaren. Of blijf bij de bemanning als je wilt
+Aan boord, tot het dichtstbijzijnde dorp
+Aanmonsteren bij de bemanning
+Niet nodig, vaar maar door
+Ze praten slecht over je, maar op zee laten we niemand achter. We gaan naar het dorp %s
+Hier is brood, warm je op. We gaan naar het dorp %s, je kunt van boord wanneer je wilt
+We varen langs het dorp %s: moet je daarheen, ga dan hier van boord
+We zijn er. Vanaf hier red je het zelf, succes
+We zijn er! De kapitein betaalt je: %d munten
+Het schip kwam zonder jou aan, je krijgt geen loon
+%s: kapitein, onze mensen worden weggelokt! Ze praten niet meer met je
+%s: kapitein, onze mensen worden weggelokt!
+De kapitein zette je in een sloep: een peddel, brood, en vaar maar waarheen je wilt
+Opgesloten in het ruim
+De hele reis zat je in het ruim en kreeg je één keer per dag eten. In het dorp %s duwden ze je aan land
+Het schip en de lading zijn nu van jou
+Vanaf de oever hebben ze alles gezien
+Geen oever in zicht, geen getuigen
+verdedigt zich
+houdt halt
+%s: ze praten slecht over je, we nemen je niet mee
+%s: afgesproken. Vaar met ons mee tot het einde, daar betalen we
+%s: we hebben over je gehoord. Goed, kom maar mee, maar je krijgt minder
+De bemanning trakteren: %s %d
+%s: dank je, we zitten nog vol
+%s: zo mogen we het zien! De bemanning vertrouwt je meer
+%s: je bent een van ons
+%s: nee, ik heb een reis en een gezin aan wal
+De bemanning verweerde zich
+Je zit in de gevangenis. De bewaker heeft je spullen. Zit je straf uit en je komt vrij, of ontsnap
+Je mensen zijn samen met jou opgesloten: %d
+Je mensen dragen ook. Nog nodige maten: %d
+Je mensen: door jou zaten wij vast. We willen je niet meer kennen
+Je bent buiten! Je spullen liggen bij de post, maar de bewaker is dichtbij
+Tot de vrijheid: %s dagen
+%s: een bewaker komt je arresteren. Geef je over of ren
+%s: verdwijn en kom niet terug zonder geschenken!
+%s: goed, zand erover... Kom wanneer je wilt
+Hier is een bijl en brood. Breng nog stammen, planken of steen, maten: %d. Ga niet ver weg
+Het is donker: bijl ingeleverd en terug naar de cel. Daar staat het avondeten
+Bewaker: Waar ga jij heen? Nog één stap en het is een ontsnapping
+Aangenomen. Nog nodige maten: %d
+De bewaker vergaf de ontsnapping niet
+Gepakt en teruggebracht. Nu zit je langer vast
+Je straf zit erop: je bent vrij en hebt je spullen terug. Maar ze vergeten het niet
+Je bent uit de gevangenis ontsnapt! In dit dorp ben je niet welkom
+, voor %d%% los
+De deur zit van buiten op slot
+Aanbieden te werken
+Bewaker: Goed. Overdag draag je stammen en steen, 's nachts slaap je hier. Is het klaar, dan ben je vrij
+Om water vragen
+De bewaker gaf je een schep water
+Met de handen loswrikken
+Je handen zijn bebloed
+zit samen met jou vast
+bewaker
+Bewaker: Hé, wat is dat voor geklop?
+Nog te brengen maten: %d
+Inleveren: %s
+Bewaker: Pak hem!
+De bewaker loopt naar de deur
+Bewaker: Een tunnel?! Nu is het genoeg, hier kom je niet levend uit
+De bewaker vond de tunnel: hij sloeg je, gooide hem dicht en verlengde je straf
+De bewaker zag de losse stam, sloeg je en zette hem vast
+De bewaker schoof brood en water naar binnen
+Je overgeven
+Gearresteerd
+Er is geen plek om je op te sluiten: je bent het dorp uitgejaagd
+Ik mag je hier niet binnenlaten. Tenzij je geschenken hebt
+Als geschenk geven: %s %d
+%s: goed, tot de avond mag je blijven. Reputatie %d
+%s: je bent hier niet welkom. Met geschenken laat ik je erin, anders wegwezen
+Het dorp uitgezet
+Door jou zat ik in de gevangenis. Ga weg
+Dorpen aan de kust bouwen zelf schepen en drijven handel. Kom je een schip tegen, dan kun je aanmonsteren: vaar mee tot het einde en je wordt betaald. Lig je in het water of zit je op een vlot, dan pikken ze je op.
+Wil je andermans bemanning voor je winnen, deel dan eerst je eten met hen. Vraag je te vroeg, dan vertellen ze het de kapitein: hij zet je in een sloep of sluit je op tot de haven.
+Voor diefstal en vechten kun je uit een dorp gezet worden. Kom dan met geschenken: je mag er een halve dag in en langzaam komt het weer goed.
+Voor moord en brandstichting ga je de gevangenis in. Zit je straf uit, bied bij de deur aan te werken, wrik een stam los met je handen of graaf een tunnel onder de muur. De bewaker hoort geklop in de buurt en kijkt naar binnen.
+Wie van de groep in de buurt was, zit samen met jou vast en vertrekt daarna voorgoed.
+Metselwerk
+Gepleisterde muur
+%s: de sloep op de oever is beplankt, nu wordt hij geteerd
+%s: een nieuwe sloep is te water gelaten
+%s: de voltooide sloep ligt omgekeerd te drogen naast de andere
+Stam pakken
+Planken pakken
+Op de stapel leggen
+Goederen pakken
+Helemaal meenemen
+Aan het dorp laten
+%s: een sloep droogt met de kiel omhoog
+Hier is het te ondiep voor een sloep
+een fluit
+een Oost-Indiëvaarder
+%s: zeelui vertellen dat %s verlaten is
+%s: het schip is thuisgekomen
+We liggen hier ongeveer een dag. Blijf je bij de bemanning, dan varen we verder
+Je kunt met de sloep aan land
+Op de rede ligt: %s uit het dorp %s, sloepen brengen de goederen
+Aan de steiger ligt: %s uit het dorp %s
+We vertrekken over een uur, kom niet te laat
+Het schip is zonder jou vertrokken
+Trossen los! We varen naar het dorp %s
+Trossen los! We kiezen zee
+%s: een schip vertrekt naar het dorp %s
+Kapitein: hier was toch een stad... Alleen ruïnes
+Kapitein: hier woonden toch mensen... Alleen ruïnes
+Kapitein: we nemen mee wat er over is. Hout en steen komen van pas
+De bemanning gaat aan land: kamp, water, wild en materiaal uit verlaten huizen
+Kamp opgebroken, het ruim is vol hout en steen. Op naar een andere haven
+wachtsman
+We lossen
+We nemen water en eten in
+We vertrekken zo
+We slopen de ruïnes, halen water en wild
+We kiezen zee
+We varen naar het dorp %s
+Schip uit het dorp %s
+Met de sloep aan land
+Met de sloep naar het schip
+roeier
+stuurman van de sloep
+We gaan aan land
+We brengen goederen van het schip aan land
+We brengen water en eten naar het schip
+We halen water en wild voor onderweg
+Hout en steen van verlaten huizen gaan naar de reparatie
+sjouwer
+Ik breng goederen naar het pakhuis
+Ik breng voorraden naar het schip
+%s is verwoest. De overlevenden trekken naar het dorp %s
+%s is verwoest. De overlevenden zoeken een plek om te wonen
+%s: vluchtelingen vertelden dat jij hun huizen hebt verwoest
+Jij hebt ons geruïneerd. Ga weg
+Ons dorp bestaat niet meer, we zoeken mensen op
+Eten voor onderweg geven: %s %d
+%s: dank je, goed mens. Dit vergeten we niet
+%s: eerst eten en bij mensen zien te komen
+%s: goed mens, neem ons mee! Handen hebben we, een huis niet meer
+de handel is elders heen
+de grond geeft niets meer
+de putten zijn opgedroogd
+de honger put iedereen uit
+de huizen zijn verwoest
+de buren laten hen niet met rust
+%s: met jou gaat het beter, we groeien verder
+%s: %s, mensen beginnen te vertrekken
+%s: de mensen blijven toch
+Vertrokken uit het dorp %s: %s
+%s: nog eens %d mensen pakten hun spullen en gingen
+%s: de laatste bewoners zijn weg. De plek is verlaten
+%s: niemand hier. Men zegt: %s, en de mensen vertrokken
+%s: een ruïne wordt gesloopt, er komt een nieuw huis
+%s: een oud gebouw wordt hersteld
+We gaan een verlaten plek bewonen: %s
+Naar de verlaten plek %s vertrok een schip met kolonisten
+%s: de kolonisten zijn aan land gegaan
+In het dorp %s is het krap, we bouwen zelf iets
+%s: het werd krap, de jongeren gaan zelf iets bouwen
+%s: verlaten plek, hier woont niemand
+%s: er wordt een nieuw huis gebouwd
+een stenen huis met twee verdiepingen
+een stenen huis met drie verdiepingen
+een pakhuis
+een haven
+een steiger met loopplanken
+een klokkentoren
+een stadsmuur
+een taverne
+een ontnuchteringscel
+een schavot op het plein
+een gevangenis
+%s is een grote stad geworden
+scheepsbouwers
+reizigers
+leider
+We bouwen een schip, we komen handen tekort
+We trekken van plek naar plek en leven van het bos
+We zoeken mensen voor de mijn. Ga je mee?
+Het schip is voor %d%% klaar
+Breng stammen of planken, maten: %d
+Breng steen of klei, maten: %d
+Breng vezels of touwen, maten: %d
+Zorg voor eten, porties: %d
+De mijn heeft stutten nodig, stammen: %d
+Draag aarde en steen uit de mijn, maten: %d
+Hak erts in de gang, stukken: %d
+In je groep vragen
+%s: ik zit hier goed
+Vragen of je bij de groep mag
+Naar de mijn gaan
+Niets voor mij, geef me iets anders
+Met iedereen eten
+%s: ga zitten, de ketel is van ons allemaal
+Geef me ander werk
+De groep verlaten
+%s: nou, het beste. Je weet de weg naar het vuur
+%s: we hebben over je gehoord. Nee, we willen geen ellende
+%s: extra handen zijn welkom. Je woont en eet met ons, ik geef het werk
+%s: we zijn met velen, dus de orde is streng. Werk op tijd, 's nachts bij het vuur en van andermans spullen afblijven
+%s: wil je niet werken, ga dan je eigen weg
+%s: %s. Zo iemand hebben we niet nodig, ga weg
+%s: %s. Ik houd het in op je deel, munten: %d
+%s: %s. Doe dat niet meer
+het werk is niet gedaan en de tijd is om
+het is donker en je bent niet bij het vuur
+%s: we willen naar erts graven. De een hakt rots, de ander zet stutten en sleept aarde. Ga je mee?
+%s: goed gedaan. Jouw deel: %d munten
+%s gaat nu met je mee
+Leider: we zoeken een ader. Maak intussen stutten klaar
+Op de oever klinken bijlen: mensen uit het dorp %s bouwen een schip
+Rook van een kamp: reizigers uit het dorp %s
+De reizigers breken op. Blijf niet achter
+De reizigers zijn verder getrokken
+Het schip is te water! Kom aan boord: we varen naar het dorp %s, de opbrengst is voor iedereen
+De liefhebbers hebben hun schip te water gelaten en varen naar het dorp %s
+Het schip is te water! We kunnen nog nergens heen, gebruik het gerust ook
+De liefhebbers hebben hun schip te water gelaten
+De arbeiders pakten je verdiensten af, munten: %d
+De groep wil je niet meer kennen
+Vluchtelingen sloten zich bij de reizigers aan, %d
+Het vonnis is de dood, dagen te gaan: %s. Je spullen liggen bij de bewaker. Koop je vrij met materiaal of vlucht
+Het vonnis is voltrokken
+terechtgesteld volgens vonnis
+Dagen tot de terechtstelling: %s
+wegens diefstal
+wegens vechten
+wegens het verbranden van een schuur
+wegens schulden
+wegens vernielingen in dronkenschap
+%s: een van hun eigen mensen zit vast, %s
+%s heeft voorraden gestolen in het dorp %s. Jij moet ervoor boeten
+%s: hiervoor ga je hier de gevangenis in
+Gepakt en teruggebracht. Het vonnis blijft staan
+Jezelf vrijkopen: maten materiaal %d
+Losgeld: maten materiaal %d, jij en het kamp hebben %d
+Zit vast %s
+%s: nu meteen! Als we buiten zijn, ga ik met je mee
+Gevangenen: %d. Ik geef je er een voor materiaal voor het dorp, maten: %d
+Gevangene vrijkopen: %s
+Meer mensen kunnen we niet voeden
+%s: neem maar mee. Maar breng hem hier niet meer, laat hem buiten het dorp wachten
+wacht buiten het dorp
+, voormalig gevangene
+%s: een oud blokhuis wordt gesloopt, er komt een stenen huis
+Ik ga naar huis, het is avond
+Ik ga naar de sloep
+We brengen eten en water naar het schip
+We halen het net binnen
+We brengen de vangst naar het pakhuis
+We maken ons klaar om uit te varen
+schuitenvoerder
+Werkploeg
+Waard: Ik denk dat je genoeg hebt gehad
+Te veel gedronken
+Ochtend in de ontnuchteringscel. %d munten boete en je bent vrij
+Ochtend in de ontnuchteringscel. Geen geld voor de boete, dat onthouden ze
+Ochtend. Je werd buiten het dorp wakker, %d munten armer
+Kroezen omhoog! Hier zal men goed over je spreken. Reputatie %d
+%s: op het plein wordt een vonnis gelezen, veroordeeld: %s. Bij de beul kun je hem vrijkopen
+%s: het vonnis is voltrokken
+waardin
+waard
+Mensen zoals jij schenken we niet
+Een kroes drinken: %d munten
+Eten: %d munten
+%s: de ketel is leeg, de voorraden zijn op
+Hete soep met brood. Vult goed
+Naar de gesprekken luisteren
+Iedereen trakteren: %d munten
+Overnachten: %d munten
+rust uit in de taverne
+gaat naar de taverne
+slaapt zijn roes uit
+bewaker van de ontnuchteringscel
+Pekelwater drinken
+%s: gaat het beter? En laat je niet meer pakken
+beul
+Ik laat de veroordeelde vrij voor materiaal voor het dorp, maten: %d
+Veroordeelde vrijkopen: %s
+%s: jij wint, neem hem mee. In dit dorp mag hij niet meer komen
+veroordeeld
+luistert naar het vonnis
+Steen eruit slaan
+, verlaten
+niemand woont hier
+, grote stad
+Niet elk dorp wordt een stad: een plek heeft een grens, en alleen jouw hulp kan die verhogen. Honger, verwoesting en verloren handel jagen mensen weg. Geef ze te eten en ze blijven. Een verlaten huis is van niemand, maar er kunnen nieuwe bewoners komen.
+Drie moorden in één dorp, of een ontsnapping na een moord, en je wordt ter dood veroordeeld. Koop je vrij met materiaal bij de gevangenisdeur of vlucht zolang het kan.
+In een stadstaverne kun je drinken, eten, nieuws horen, iedereen trakteren en overnachten. Vier kroezen achter elkaar en je wordt wakker in de ontnuchteringscel.
+streep
+verguldsel
+Heklantaarn
+Ankerlantaarn
+Deklantaarn
+Hutlamp
+Blikken lantaarn
+Oliebakje
+Kandelaar
+Kandelaber
+Wandkandelaar
+Wielkroonluchter
+Kroonluchter
+Straatlantaarn
+Vuurkorf
+Pompoenlantaarn
+Ketting
+Te laag: hier kan niets hangen
+Ophangen
+Aan de haak hangen
+Aan de tak hangen
+Vastzetten
+Aan de muur spijkeren
+Hangt onder een plafond, balk of ra
+Komt aan een muur of scheepswand
+Staat op een vlakke plek
+Anders: 
+Ophanging: %s m
+Lager hangen vraagt een touw of ketting
+: opgebrand
+Niets te branden: vul eerst bij
+Lager
+Hoger
+Laten schommelen
+Verhoogd boord uit een eigen plank: begin schuin afgezaagd, eind op het spant
+Brandt lang en kan tegen regen. Hangt aan muur, balk, ra of tak.
+De grootste: van ver te zien. Komt op de achtersteven of een muur.
+Voor de ankerplaats. Hangt overal.
+Ruitjes van hoorn: onbreekbaar. Hangt overal.
+Hangt in een ring en blijft recht, hoe het schip ook helt.
+Een kaars achter geperforeerd blik: de wind blaast hem niet uit.
+Een pit in vet, eenvoudiger kan niet.
+Staat op tafel.
+Drie kaarsen. Staat op tafel.
+Twee kaarsen, wordt aan de muur gespijkerd.
+Zes kaarsen. Hangt onder een balk of plafond.
+Zes kaarsen aan een ketting onder het plafond.
+Staat op straat.
+Een mand met gloeiende kolen. Brandt op houtskool.
+Met een kaars erin.
+Hiermee hang je luchters en lantaarns lager.
+%s: van jouw materiaal beginnen ze aan een nieuw huis
+%s: bedankt! %s wordt goed gebruikt
+De dorpelingen brengen dit naar de bouwplaats
+zonder bobbels in de grond
+zonder gebouwen
+zonder mensen en dieren
+leeg, scherpte 50%
+Je houdt het nog ongeveer %d uur vol
+Uitgerust: kracht komt sneller terug, wonden genezen
+Slecht geslapen: je bent natgeregend
+Slecht geslapen: honger en dorst hielden je wakker
+Matig geslapen: de grond is hard, je hebt een slaapmat of hangmat nodig
+Je krijgt slaap
+Je moet slapen: kracht komt traag terug, wonden genezen niet
+Je ogen vallen dicht. Ga slapen, desnoods op de grond
+, uitgerust
+, slaperig
+In de loop van de dag word je moe, sneller door rennen, zwaar werk en wonden. Het grijze eind van de krachtbalk is vermoeidheid: zover komt je kracht pas weer na een slaap.
+Een nacht in een bed, op een slaapmat of in een hangmat neemt alle vermoeidheid weg, de kale grond maar een deel. Kou, regen en honger verstoren de slaap. Ben je uitgerust, dan komt je kracht een paar uur sneller terug en genezen wonden.
+Mik op de kop: dan komt de klap harder aan. Een gewond dier hinkt en verzwakt, en als het ontsnapt, volg dan de druppels op de grond.
+vorige randverzachting
+graskant als weg
+Maak een vak in je rugzak vrij: een rotsblok draag je in je handen
+As uitscheppen
+Nat hout: wrijven duurt twee keer zo lang
+Er hangt een ladder langs de boeg: zwem erheen
+De boord is hoog en er hangt geen ladder
+Aan boord klimmen
+Aan boord is geen plek om te staan
+Maak een werkbank: 1 stam, 4 stokken, 2 touwen
+In de regen is het hout nat, het vuur zwakker en sneller opgebrand, en onweer dooft het: bouw een afdak.

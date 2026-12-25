@@ -80,7 +80,8 @@ func _row(e: Dictionary) -> Control:
 		if bad != "":
 			G.say(bad, "bad")
 		else:
-			G.snd.any("creak", 3, G.player.global_position, -4.0)
+			G.snd.at("creak", G.player.global_position, -4.0)
+			G.snd.at("sail", G.player.global_position + Vector3(0, 4, 0), 0.0, 0.0, 0.5)
 			G.hud.tips.did("rig")
 		_again())
 	go.disabled = not ok

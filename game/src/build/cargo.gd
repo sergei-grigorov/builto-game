@@ -219,7 +219,8 @@ static func lash(b: LooseItem) -> void:
 
 static func untie(q: Build.Piece) -> LooseItem:
 	var st: Dictionary = q.data.st
-	G.player.bag.gain({"id": "rope", "n": int(q.data.get("ropes", 1))}, q.xf.origin)
+	if int(q.data.get("ropes", 1)) > 0:
+		G.player.bag.gain({"id": "rope", "n": int(q.data.get("ropes", 1))}, q.xf.origin)
 	if q.v:
 		q.v.detach(q)
 	else:
@@ -234,6 +235,9 @@ static func untie(q: Build.Piece) -> LooseItem:
 ## Вид привязанной вещи: она сама и две петли каната поверх.
 static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 	var st: Dictionary = p.data.st
+	if int(p.data.get("ropes", 1)) == 0 and not p.data.has("camp_box") and not st.id in OPEN:
+		Lay.show_heap(st, parent)
+		return
 	var m := G.item_model(st, parent)
 	if m.mesh and not str(Items.get_def(st.id).m).begins_with("p_"):
 		var a := m.mesh.get_aabb()
@@ -242,6 +246,8 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 	if st.id in OPEN and st.has("load"):
 		show(st, parent, h.y)
 		h.y += 0.40
+	if int(p.data.get("ropes", 1)) == 0 and not p.data.has("camp_box"):
+		return  # просто лежит в штабеле
 	var s := Shaped.Soup.new()
 	for x: float in [-h.x * 0.5, h.x * 0.5]:
 		var q := [Vector3(x * 1.35, -p.size.y * 0.5, -h.z - 0.22), Vector3(x, h.y + 0.02, -h.z * 0.8), Vector3(x, h.y + 0.02, h.z * 0.8), Vector3(x * 1.35, -p.size.y * 0.5, h.z + 0.22)]

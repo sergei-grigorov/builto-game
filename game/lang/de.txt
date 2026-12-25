@@ -1307,7 +1307,7 @@ Essen
 %s: auf Vorrat gemacht: %s
 \nLeer, das Lager ist weitergezogen
 Nehmen
-Hineinlegen
+Ablegen
 Das Wasser ist über siebzig Meter weg: Eine Helling baut man am Ufer
 %s: Die Helling ist fertig, leg den Kiel darauf
 %d Boote nötig, %d vorhanden. Wir schlagen ein Lager auf und bauen
@@ -2378,3 +2378,578 @@ Eisensichel
 Stahlsichel
 Sprache
 Die Sprache wechselt, wenn du das Spiel schließt und neu öffnest
+Kanone an die Pforte: Räder an Deck, Mündung nach außen
+In Bretter zerlegen
+In Bretter zerlegen...
+Bild
+Spiel
+Ton
+Eigene Schiffslänge, m
+Helling, %d m
+Kiel, %d m
+Falsche Größe? Zerschlage Kiel oder Spant mit Axt oder Hammer: Bretter und Stöcke bleiben übrig. Länge und Breite des Schiffs begrenzt nur die Zahl der Stämme.
+Rolle eine Kanone an eine offene Pforte: Sie steht dann auf Rädern, Mündung nach außen. Ein Schuss braucht 2 Schießpulver und einen Stein.
+Auf dem Floß ist kein Platz
+Keine Boote an Bord und nichts für ein Floß: 5 Stämme oder 12 Bretter und ein Seil im Laderaum nötig
+Floß
+Nichts zum Fahren: %d Flöße oder Boote nötig, %d vorhanden. Wir schlagen ein Lager auf und binden Flöße
+Wir folgen dir auf dem Wasser, Flöße: %d
+%s: Die Flöße sind fertig, %d. Brich das Lager ab und führ uns
+%s: Ein Floß ist gebunden
+%s: Wir sind gelandet, die Flöße liegen am Ufer. Was nun?
+Wir binden Flöße: %d, später lassen wir sie auf dem Wasser. Auf dem Schiff: %s
+Zum Floß machen
+Nehmen
+Kein offenes Feuer an Deck: Stell eine Kombüse auf
+Liegt lose, ohne Keile
+Floß aus %d Bündeln
+Flöße trennen
+Flöße verbinden
+Räum erst alles vom Floß ab
+Nimm einen Stamm oder ein Brett in die Hand. „Bauen“ befestigt es an den Nachbarn, „Ablegen“ legt es lose hin
+Bauen und Stapeln ist zweierlei. „Ablegen“ legt Stamm oder Brett lose hin, ohne Keile: Reihe an Reihe, oben in die Mulden. Dorfbewohner nehmen, was direkt bei ihnen liegt.
+Aus einem Bündel wird ein Floß: Drück „Zum Floß machen“ am Ufer oder direkt auf dem Wasser. Darauf passen Unterstand, Bett, Feuerstelle mit Spieß, Mast mit Segel und Vorräte.
+Binde zwei Flöße nebeneinander mit einem Seil zu einem großen. Ans Ufer ziehst du ein Bündel am Seil hinter dir her oder mit einer Winde.
+Ladung: %d von %d kg
+%s: Während du weg warst, kamen %d Bauten dazu. Einwohner jetzt: %d
+Zerlegen
+Knochen: 
+Knochen einsammeln
+%s: Du warst so lange weg, dass dein Haus als herrenlos galt. Dort wohnt jetzt eine Familie
+%s aus dem Dorf %s
+Uns ist das Essen ausgegangen. Teil mit uns, was du kannst
+Eines unserer Häuser ist zerstört, und uns fehlt Baumaterial. Gib uns etwas
+Geben: %s
+\nIm Rucksack ist nichts Passendes
+Ablehnen
+%s: Verstehe. Ich werde es meinen Leuten sagen
+Der Gruppe gefällt nicht, dass du Menschen in Not abgewiesen hast
+Die Gruppe ist zufrieden: Wir lassen niemanden in Not allein
+%s: Danke! Im Dorf %s wird man dich nicht vergessen
+%s: Auch dafür danke, besser als nichts
+%s bekam keine Antwort und ging mit leeren Händen zurück
+Neuheim
+Freiwille
+Stillufer
+Herzensfreud
+Letzte Rast
+Neueinzug
+Freidorf
+Anlegeplatz
+Außenhof
+Bitterufer
+Grollheim
+Fremdes Los
+Das Lager hat dich lange nicht gesehen. Die Leute glauben, du hast sie verlassen, und ziehen ins Dorf %s
+Das Lager hat dich lange nicht gesehen. Die Leute glauben, du hast sie verlassen, und suchen einen neuen Ort
+%s: Wir haben genug vom Herumsitzen und ziehen ins Dorf %s
+%s: Wir haben genug vom Herumsitzen und suchen uns einen eigenen Ort
+%s: Neue Bewohner sind gekommen, %d
+%s geht mit: So behandelt man seine Leute nicht
+Die anderen sind gekränkt wegen ihrer Freunde und arbeiten schlechter
+%s verlässt die Gruppe
+%s arbeitet nicht mehr, isst aber mit. Sobald Land in Sicht ist, nimmt er ein Boot und geht
+%s packt und macht ein Boot bereit
+Die Verstoßenen sind gelandet. Ein gutes Wort über dich hört man hier nicht
+%s: Es gibt kein Boot und nichts für ein Floß. Fahr näher ans Ufer
+%s: Sie haben das Boot genommen und halten aufs Ufer zu
+%s: Sie haben das Boot genommen, dazu %s, und halten aufs Ufer zu
+Gut, wir kommen mit dir. Aber mach das nicht noch einmal
+übernachtet
+macht sich reisefertig
+sucht einen Platz für ein Haus
+sucht einen Ort zum Leben
+geht ins Dorf %s
+\nMit dir sitzt man nur im Lager herum
+\nDu hast uns im Stich gelassen
+\nGeh weg. Wir haben nichts zu bereden
+Sich entschuldigen: %d Münzen
+Zu wenig Münzen: %d nötig
+Auf der „%s“ sind jetzt %d Leute, für volle Fahrt braucht es %d
+Feinde
+verärgert
+beobachten dich
+kennen dich
+Freunde
+Heimatdorf
+Leute schlägst
+Leute tötest
+Häuser anzündest
+fremdes Eigentum zerstörst
+aus fremden Truhen stiehlst
+deine eigenen Leute über Bord wirfst
+deine eigenen Leute im Stich lässt
+%s: Das hat man gesehen. Ansehen %d
+Deine Leute haben gesehen, was du getan hast. Die Stimmung ist gedrückt
+%s: Dafür sind wir nicht mitgekommen. Wir gehen
+%s: Gäste aus dem Dorf %s haben erzählt, dass du %s
+%s: Hier geht das Gerücht, dass du %s
+%s ging ins Dorf %s und hat dich verraten
+%s will plötzlich irgendwohin
+%s: Na gut, ich habe nichts gesehen
+%s kam mit den Leuten hier ins Gespräch und hat alles über dich erzählt
+verstoßen, wartet auf Land
+, gekränkt
+, unzufrieden
+geht ins Dorf, um zu erzählen, was er gesehen hat
+Zum Schweigen überreden: 15 Münzen
+Unsere Leute lassen wir nicht mit dir gehen: Wir wissen noch, wie du mit Menschen umgehst
+Deine Leute im Lager haben dich lange nicht gesehen und sagen, du hättest sie verlassen
+%s: Andere ziehen mit dir los, und ich sitze nur im Lager. Nimm mich auch mal mit
+%s bringt Wild: Die Gruppe ist satt
+Baustapel: %s
+Am Spieß sind nur noch Knochen
+Knochen abnehmen
+Auf den Stapel des Dorfes: Das wird ein neues Haus
+, Stadt
+, am Ufer
+Ohne Schiff
+An Land
+Gruppe: %d
+Noch ist niemand da. Hilf einem Dorf und rede mit den Leuten: Im Gespräch kannst du sie in die Gruppe holen. Je besser sie von dir denken, desto lieber kommen sie mit.
+Ausgewählt: %d von %d
+Diese Leute sind an verschiedenen Orten: Eine Aufgabe geht nur für Leute, die beisammen sind.
+Tr. %d
+Tr. %d
+Posten
+ und noch %d
+An Land, zu mir
+%s: jetzt bei dir
+Aufs Schiff, %d m
+Einsatzort
+Trupp %d
+In einen Trupp für Ausflüge
+Vom Schiff werfen
+Nach Hause lassen
+Wirklich verstoßen? Das verzeihen sie nicht
+%s: nicht mehr in der Gruppe
+Du hast unsere Leute über Bord geworfen. Geh, solange du noch kannst.
+Wir haben im Lager auf dich gewartet, und du kamst nicht. Sag, was du willst.
+Wir haben gehört, wie du deine Leute verlassen hast. Was willst du?
+Wir haben gehört, dass du %s. Pass auf, bei uns nicht.
+. Wir hungern: Die Vorräte sind alle. Bringst du Essen, vergessen wir das nicht.
+kommen gern mit
+sagen vielleicht ja
+kommen kaum mit
+Mein Haus verkaufen: %d Münzen
+Abgemacht! Ein gutes Haus, da zieht eine Familie ein. Hier sind %d Münzen.
+ Mehr ist nicht in der Kasse.
+eine Galeone
+Eine Galeone läuft vom Stapel
+%s: Ein Schiff wird mit Waren beladen und fährt ins Dorf %s
+%s: Ein Schiff mit Waren kam aus dem Dorf %s
+%s: Das Schiff ist aus dem Dorf %s zurück
+Die Mannschaft hat das Schiff von der Untiefe geschoben, es geht weiter
+Das Schiff aus dem Dorf %s ist aufgelaufen
+%s: Der Boden ist bewachsen, das Schiff kommt auf die Helling
+%s: Zu wenig Spanten, die Bordwand ist eingebrochen. Sie holen es heraus und bauen es um
+%s: Das Schiff ist wieder im Wasser
+%s: Das Schiff hat jetzt Masten wie deins
+sitzt fest, wartet auf Wasser
+handelt
+bringt Waren ins Dorf %s
+%s: Die Holzfäller ziehen für ein paar Tage los, um Stämme zu holen
+%s: Die Holzfäller sind zurück, Stämme: %d
+%s, Holzfäller aus dem Dorf %s
+Wir flößen die Stämme nach Hause
+Wir schlagen Holz auf Vorrat, Stämme: %d
+%s: Die Nachbarn aus dem Dorf %s haben Essen gebracht
+Hilf einem Dorf und hol die Leute in deine Gruppe. Es gibt nur eine Gruppe: Manche ziehen mit dir, manche leben im Lager, manche dienen auf Schiffen. Wer wo ist, legst du bei den Befehlen fest.
+Nicht jeder sagt ja: Am wichtigsten ist dein guter Ruf in diesem Dorf. Es hilft auch Essen, das du den Leuten zu Hause auf den Tisch legst.
+Der Knopf mit der Wolke öffnet die Befehle. Wähle einen, mehrere, einen Trupp oder den ganzen Ort und gib dann den Befehl. Trupps sind praktisch für Ausflüge: Die einen gehen mit dir, die anderen halten das Lager.
+Ein Lager, zu dem lange niemand zurückkehrt, löst sich auf: Die Leute ziehen in ein bekanntes Dorf oder gründen ein eigenes. Ein gutes Wort über dich hört man dort nicht.
+Wer nie auf Ausflüge mitdarf, wird unzufrieden: Er murrt, arbeitet schlechter und geht eines Tages. Wechsle die Leute ab.
+Wer vom Schiff verstoßen wurde, wartet auf Land, nimmt ein Boot und lässt sich am Ufer nieder. Die anderen vergessen das nicht.
+Zweites Schiff gebaut? Stell dich daneben und schick über die Befehle Leute darauf. Der Erste wird Steuermann.
+Die Vorräte eines Dorfes gehören allen: Felder, Fischer und Jäger füllen sie auf. Gehen sie aus, kommt jemand mit einer Bitte zu dir. Hilfe stärkt deinen Ruf, eine Absage schadet ihm und der Stimmung der Gruppe.
+Hast du jemanden geschlagen, Feuer gelegt, Fremdes zerstört oder vor Zeugen eine Truhe geöffnet, erfahren es auch die Nachbarn. Haben es deine Leute gesehen, gehen sie hin und verraten dich selbst.
+Dein Haus im Dorf kannst du den Bewohnern verkaufen. Lässt du es lange leer stehen, ziehen sie ein.
+ein Doppelhaus für zwei Familien
+ein Haus mit zwei Stockwerken
+ein Haus mit drei Stockwerken
+eine Villa
+ein Schuppen
+ein Keller
+ein Obergeschoss auf einem alten Haus
+Das Wasser geht zur Neige: Das Schiff hält auf eine Insel zu
+Das Schiff liegt am Ufer: Die Mannschaft übernachtet und füllt die Vorräte auf
+%s: Das Schiff ist aufgelaufen, sie versuchen es freizugraben
+%s: Das Schiff sitzt endgültig fest und wird im Wasser zerlegt
+%s: Das Schiff kommt nicht durch, es wird an Land gezogen und zerlegt
+%s: Das Schiff ist zerlegt, Bretter und Stämme werden gebraucht
+%s: Freigegraben, das Schiff schwimmt wieder
+%s: Zu viel Tiefgang für dieses Gewässer, es muss zerlegt werden
+Auf dem Schiff hat man dich erkannt und ist vorbeigefahren: Schlechter kann ein Ruf nicht sein
+Ein Schiff aus dem Dorf %s hat dich entdeckt und kommt näher
+He, da im Wasser! Komm rauf, wir nehmen dich mit. Oder bleib gleich in der Mannschaft
+An Bord, bis zum nächsten Dorf
+In der Mannschaft anheuern
+Nicht nötig, fahrt weiter
+Man redet schlecht über dich, aber auf See lassen wir keinen zurück. Wir fahren ins Dorf %s
+Hier, nimm Brot und wärm dich auf. Wir fahren ins Dorf %s, du kannst jederzeit aussteigen
+Wir kommen am Dorf %s vorbei: Willst du dorthin, steig hier aus
+Wir sind da. Ab hier allein, viel Glück
+Angekommen! Der Kapitän zahlt dir: %d Münzen
+Das Schiff kam ohne dich an, es gibt keinen Lohn
+%s: Kapitän, hier wirbt jemand unsere Leute ab! Mit dir redet man nicht mehr
+%s: Kapitän, hier wirbt jemand unsere Leute ab!
+Der Kapitän hat dich in ein Boot gesetzt: Paddel, Brot, und fahr, wohin du willst
+Im Laderaum eingesperrt
+Du warst die ganze Fahrt im Laderaum und bekamst einmal am Tag zu essen. Im Dorf %s hat man dich an Land gestoßen
+Schiff und Ladung gehören jetzt dir
+Vom Ufer aus hat man alles gesehen
+Kein Ufer in Sicht, keine Zeugen
+wehrt sich
+macht Rast
+%s: Man redet schlecht über dich, wir nehmen dich nicht
+%s: Abgemacht. Fahr mit uns bis ans Ziel, dort zahlen wir
+%s: Wir haben von dir gehört. Na gut, komm mit, aber es gibt weniger Lohn
+Mannschaft bewirten: %s %d
+%s: Danke, wir sind noch satt
+%s: So gefällt uns das! Die Mannschaft vertraut dir mehr
+%s: Du bist wie einer von uns
+%s: Nein, ich habe eine Fahrt vor mir und Familie an Land
+Die Mannschaft hat sich gewehrt
+Du sitzt im Kerker. Deine Sachen hat der Wächter. Sitz die Zeit ab, dann lassen sie dich frei, oder flieh
+Deine Leute sitzen mit dir ein: %d
+Deine Leute tragen auch. Noch nötige Maß: %d
+Deine Leute: Wegen dir saßen wir im Kerker. Wir wollen dich nicht mehr kennen
+Du bist draußen! Deine Sachen liegen am Posten, aber der Wächter ist nah
+Bis zur Freiheit: %s Tage
+%s: Ein Wächter kommt, um dich festzunehmen. Ergib dich oder lauf
+%s: Verschwinde und komm nicht ohne Geschenke zurück!
+%s: Na gut, Schwamm drüber... Komm, wann du willst
+Hier sind Axt und Brot. Bring noch Stämme, Bretter oder Stein, Maß: %d. Geh nicht weit weg
+Es ist dunkel: Axt abgegeben und zurück in die Zelle. Dort gibt es Abendessen
+Wächter: Wohin so eilig? Noch ein Schritt, und es ist Flucht
+Angenommen. Noch nötige Maß: %d
+Der Wächter hat dir die Flucht nicht verziehen
+Gefasst und zurückgebracht. Jetzt sitzt du länger
+Du hast deine Strafe verbüßt: Du bist frei und hast deine Sachen wieder. Aber man vergisst es nicht
+Du bist aus dem Kerker geflohen! In diesem Dorf bist du nicht willkommen
+, zu %d%% gelockert
+Die Tür ist von außen verschlossen
+Abarbeiten anbieten
+Wächter: Na gut. Tagsüber trägst du Stämme und Stein, nachts schläfst du hier. Ist es geschafft, bist du frei
+Um Wasser bitten
+Der Wächter reichte dir eine Kelle Wasser
+Mit den Händen lockern
+Deine Hände sind blutig
+sitzt mit dir ein
+Wächter
+Wächter: He, was klopft da?
+Noch zu bringen, Maß: %d
+Abgeben: %s
+Wächter: Haltet ihn!
+Der Wächter kommt zur Tür
+Wächter: Ein Tunnel?! Jetzt reicht es, hier kommst du nicht lebend raus
+Der Wächter hat den Tunnel entdeckt: Schläge, Loch zugeschüttet, mehr Haft
+Der Wächter hat den lockeren Stamm bemerkt, dich geschlagen und ihn befestigt
+Der Wächter schob Brot und Wasser herein
+Sich ergeben
+In Haft
+Nirgends Platz zum Einsperren: Man hat dich aus dem Dorf gejagt
+Du darfst hier nicht rein. Höchstens mit Geschenken
+Schenken: %s %d
+%s: Na gut, bis zum Abend darfst du bleiben. Ansehen %d
+%s: Du bist hier nicht willkommen. Mit Geschenken lasse ich dich rein, sonst verschwinde
+Aus dem Dorf gejagt
+Wegen dir saß ich im Kerker. Geh weg
+Dörfer an der Küste bauen selbst Schiffe und treiben Handel. Triffst du ein Schiff, kannst du in der Mannschaft anheuern: Fährst du bis ans Ziel mit, wirst du bezahlt. Bist du im Wasser oder auf einem Floß, nimmt man dich auf.
+Willst du eine fremde Mannschaft für dich gewinnen, teile erst dein Essen mit ihr. Fragst du zu früh, verraten sie dich dem Kapitän: Er setzt dich in ein Boot oder sperrt dich bis zum Hafen ein.
+Für Diebstahl und Schlägereien kann man dich aus dem Dorf jagen. Komm dann mit Geschenken: Man lässt dich für einen halben Tag rein, und nach und nach wird es wieder gut.
+Für Mord und Brandstiftung kommst du in den Kerker. Sitz die Zeit ab, biete an der Tür an, sie abzuarbeiten, lockere einen Stamm mit den Händen oder grab einen Tunnel unter der Wand. Der Wächter hört Klopfen in der Nähe und schaut herein.
+Wer von der Gruppe in der Nähe war, sitzt mit dir ein und geht danach für immer.
+Mauerwerk
+Verputzte Wand
+%s: Das Boot am Ufer ist beplankt, jetzt wird es geteert
+%s: Ein neues Boot wurde vom Ufer ins Wasser gelassen
+%s: Das fertige Boot liegt umgedreht zum Trocknen neben den anderen
+Stamm nehmen
+Bretter nehmen
+Auf den Stapel legen
+Ware nehmen
+Ganz wegtragen
+Dem Dorf lassen
+%s: Ein Boot trocknet kieloben
+Hier ist es zu flach für ein Boot
+eine Fleute
+ein Ostindienfahrer
+%s: Seeleute erzählen, dass %s verlassen ist
+%s: Das Schiff ist heimgekehrt
+Wir liegen hier etwa einen Tag. Bleibst du in der Mannschaft, geht es weiter
+An Land kommst du mit dem Boot
+Auf Reede liegt: %s aus dem Dorf %s, Boote bringen die Ware
+Am Anleger liegt: %s aus dem Dorf %s
+Wir legen in einer Stunde ab, komm nicht zu spät
+Das Schiff ist ohne dich ausgelaufen
+Leinen los! Kurs auf das Dorf %s
+Leinen los! Wir stechen in See
+%s: Ein Schiff läuft aus ins Dorf %s
+Kapitän: Hier war doch eine Stadt... Nur noch Ruinen
+Kapitän: Hier haben doch Leute gelebt... Nur noch Ruinen
+Kapitän: Wir nehmen, was übrig ist. Holz und Stein können wir brauchen
+Die Mannschaft geht an Land: Lager, Wasser, Wild und Material aus den verlassenen Häusern
+Das Lager ist abgebrochen, der Laderaum voll Holz und Stein. Auf zum nächsten Hafen
+Wachmann
+Wir löschen die Ladung
+Wir nehmen Wasser und Essen auf
+Wir legen bald ab
+Wir räumen die Ruinen aus, holen Wasser und Wild
+Wir stechen in See
+Kurs auf das Dorf %s
+Schiff aus dem Dorf %s
+Mit dem Boot an Land
+Mit dem Boot zum Schiff
+Ruderer
+Bootsführer
+Wir fahren an Land
+Wir bringen Ware vom Schiff an Land
+Wir bringen Wasser und Essen aufs Schiff
+Wir holen Wasser und Wild für die Fahrt
+Holz und Stein der verlassenen Häuser dienen der Reparatur
+Hafenarbeiter
+Ich trage Ware ins Lagerhaus
+Ich trage Vorräte aufs Schiff
+%s ist zerstört. Die Überlebenden ziehen ins Dorf %s
+%s ist zerstört. Die Überlebenden suchen eine neue Bleibe
+%s: Flüchtlinge erzählten, dass du ihre Häuser zerstört hast
+Du hast uns zugrunde gerichtet. Geh weg
+Unser Dorf gibt es nicht mehr, wir suchen Anschluss
+Essen für den Weg geben: %s %d
+%s: Danke, guter Mensch. Das vergessen wir nicht
+%s: Erst einmal essen und zu Leuten kommen
+%s: Guter Mensch, nimm uns mit! Hände haben wir, ein Zuhause nicht mehr
+der Handel ist weitergezogen
+der Boden trägt nichts mehr
+die Brunnen sind versiegt
+der Hunger plagt alle
+die Häuser sind zerstört
+die Nachbarn geben keine Ruhe
+%s: Mit dir geht es bergauf, wir wachsen weiter
+%s: %s, die Leute ziehen allmählich fort
+%s: Die Leute bleiben nun doch
+Aus dem Dorf %s fortgezogen: %s
+%s: Weitere %d Leute haben gepackt und sind fort
+%s: Die letzten Bewohner sind fort. Der Ort ist verlassen
+%s: Niemand hier. Man sagt, %s, und die Leute zogen fort
+%s: Eine Ruine wird abgetragen, dort kommt ein neues Haus hin
+%s: Ein altes Gebäude wird ausgebessert
+Wir besiedeln einen verlassenen Ort: %s
+Zum verlassenen Ort %s fährt ein Schiff mit Siedlern
+%s: Die Siedler sind an Land gegangen
+Im Dorf %s ist es eng, wir bauen unser eigenes
+%s: Es wurde eng, die Jungen gehen und bauen ihr eigenes Dorf
+%s: ein verlassener Ort, hier wohnt niemand
+%s: Ein neues Haus wird gebaut
+ein Steinhaus mit zwei Stockwerken
+ein Steinhaus mit drei Stockwerken
+ein Lagerhaus
+ein Hafen
+ein Anleger mit Stegen
+ein Glockenturm
+eine Stadtmauer
+eine Taverne
+eine Ausnüchterungszelle
+ein Podest auf dem Platz
+ein Kerker
+%s ist eine große Stadt geworden
+Schiffbauer
+Wanderer
+Anführer
+Wir bauen ein Schiff, uns fehlen Hände
+Wir ziehen von Ort zu Ort und leben vom Wald
+Wir brauchen Leute für die Mine. Kommst du mit?
+Das Schiff ist zu %d%% fertig
+Bring Stämme oder Bretter, Maß: %d
+Bring Stein oder Lehm, Maß: %d
+Bring Fasern oder Seile, Maß: %d
+Besorge Essen, Portionen: %d
+Die Mine braucht Stützen, Stämme: %d
+Schaff Erde und Stein aus der Mine, Maß: %d
+Baue Erz im Stollen ab, Stücke: %d
+In deinen Trupp holen
+%s: Mir geht es hier gut
+Um Aufnahme in den Trupp bitten
+In die Mine gehen
+Nichts für mich, gib mir etwas anderes
+Mit allen essen
+%s: Setz dich, der Kessel ist für alle
+Gib mir eine andere Arbeit
+Den Trupp verlassen
+%s: Na dann, mach's gut. Den Weg zum Feuer kennst du
+%s: Wir haben von dir gehört. Nein, Ärger brauchen wir nicht
+%s: Hände können wir brauchen. Du lebst und isst mit uns, die Arbeit gebe ich
+%s: Wir sind viele, darum ist die Ordnung streng. Arbeit pünktlich, nachts am Feuer, nichts Fremdes nehmen
+%s: Wenn du nicht arbeiten willst, geh deiner Wege
+%s: %s. So jemanden brauchen wir nicht, geh
+%s: %s. Ich ziehe es dir vom Anteil ab, Münzen: %d
+%s: %s. Mach das nicht wieder
+die Arbeit ist nicht getan und die Zeit ist um
+es ist dunkel und du bist nicht am Feuer
+%s: Wir wollen nach Erz graben. Die einen brechen Fels, die anderen setzen Stützen und schleppen Erde. Kommst du mit?
+%s: Gut gemacht. Dein Anteil: %d Münzen
+%s zieht jetzt mit dir
+Anführer: Wir suchen eine Ader. Mach solange Stützen bereit
+Am Ufer klingen Äxte: Leute aus dem Dorf %s bauen ein Schiff
+Rauch eines Lagers: Wanderer aus dem Dorf %s
+Die Wanderer brechen auf. Bleib nicht zurück
+Die Wanderer sind weitergezogen
+Das Schiff ist im Wasser! Komm an Bord: Wir fahren ins Dorf %s, der Erlös ist für alle
+Die Schiffsbauer haben ihr Schiff zu Wasser gelassen und fahren ins Dorf %s
+Das Schiff ist im Wasser! Noch gibt es kein Ziel, nutze es ruhig mit
+Die Schiffsbauer haben ihr Schiff zu Wasser gelassen
+Die Arbeiter nahmen dir deinen Lohn weg, Münzen: %d
+Der Trupp will nichts mehr von dir wissen
+Flüchtlinge schlossen sich den Wanderern an, %d
+Das Urteil ist der Tod, Tage bis dahin: %s. Deine Sachen hat der Wächter. Kauf dich mit Material frei oder flieh
+Das Urteil ist vollstreckt
+hingerichtet nach dem Urteil
+Tage bis zur Hinrichtung: %s
+wegen Diebstahls
+wegen einer Schlägerei
+wegen eines angezündeten Schuppens
+wegen Schulden
+wegen Randalierens im Suff
+%s: Einer von ihnen kam in den Kerker, %s
+%s hat Vorräte im Dorf %s gestohlen. Dafür musst du geradestehen
+%s: Dafür kommt man hier in den Kerker
+Gefasst und zurückgebracht. Das Urteil gilt weiter
+Freikaufen: Maß Material %d
+Lösegeld: Maß Material %d, du und das Lager haben %d
+Sitzt %s
+%s: Sofort! Sind wir draußen, gehe ich mit dir
+Gefangene: %d. Jeden gebe ich für Material an das Dorf frei, Maß: %d
+Gefangenen freikaufen: %s
+Mehr Leute können wir nicht ernähren
+%s: Nimm ihn mit. Aber bring ihn nie wieder her, er soll vor dem Dorf warten
+wartet vor dem Dorf
+, ehemaliger Gefangener
+%s: Ein altes Blockhaus wird abgetragen, dort entsteht eines aus Stein
+Ich gehe heim, es ist Abend
+Ich gehe zum Boot
+Wir bringen Essen und Wasser aufs Schiff
+Wir holen das Netz ein
+Wir bringen den Fang ins Lagerhaus
+Wir machen uns klar zum Auslaufen
+Bootsmann
+Arbeitstrupp
+Wirt: Ich glaube, du hast genug
+Zu viel getrunken
+Morgen in der Ausnüchterungszelle. %d Münzen Strafe, und du bist frei
+Morgen in der Ausnüchterungszelle. Kein Geld für die Strafe, das merkt man sich
+Morgen. Du bist vor dem Dorf aufgewacht, um %d Münzen ärmer
+Krüge hoch! Hier wird man gut von dir reden. Ansehen %d
+%s: Auf dem Platz wird ein Urteil verlesen, verurteilt: %s. Beim Henker kann man ihn freikaufen
+%s: Das Urteil ist vollstreckt
+Wirtin
+Wirt
+Leuten wie dir schenken wir nichts ein
+Einen Krug trinken: %d Münzen
+Essen: %d Münzen
+%s: Der Kessel ist leer, die Vorräte sind aus
+Heiße Suppe mit Brot. Macht satt
+Den Gesprächen lauschen
+Alle einladen: %d Münzen
+Übernachten: %d Münzen
+sitzt in der Taverne
+geht in die Taverne
+schläft den Rausch aus
+Aufseher der Ausnüchterungszelle
+Gurkenwasser trinken
+%s: Geht's besser? Und lass dich nicht wieder erwischen
+Henker
+Ich lasse den Verurteilten für Material an das Dorf frei, Maß: %d
+Verurteilten freikaufen: %s
+%s: Du hast gewonnen, nimm ihn. In dieses Dorf darf er nie zurück
+verurteilt
+hört das Urteil
+Stein herausschlagen
+, verlassen
+niemand wohnt hier
+, große Stadt
+Nicht jedes Dorf wird zur Stadt: Ein Ort hat seine Grenze, und nur deine Hilfe kann sie anheben. Hunger, Zerstörung und verlorener Handel treiben die Leute fort. Gib ihnen zu essen, dann bleiben sie. Ein verlassenes Haus gehört niemandem, aber neue Bewohner können kommen.
+Drei Morde in einem Dorf oder eine Flucht nach einem Mord, und du wirst zum Tode verurteilt. Kauf dich an der Kerkertür mit Material frei oder flieh, solange Zeit ist.
+In der Taverne einer Stadt kannst du trinken, essen, Neues hören, alle einladen und übernachten. Vier Krüge hintereinander, und du wachst in der Ausnüchterungszelle auf.
+Streifen
+Vergoldung
+Hecklaterne
+Ankerlaterne
+Deckslaterne
+Kajütenlampe
+Blechlaterne
+Ölschale
+Kerzenhalter
+Kerzenleuchter
+Wandleuchter
+Radleuchter
+Kronleuchter
+Straßenlaterne
+Feuerkorb
+Kürbislaterne
+Kette
+Zu niedrig: hier hängt nichts
+Aufhängen
+An den Haken hängen
+An den Ast hängen
+Befestigen
+An die Wand nageln
+Hängt unter Decke, Balken oder Rah
+Kommt an Wand oder Bordwand
+Steht auf ebenem Grund
+Anders: 
+Aufhängung: %s m
+Tiefer hängen braucht ein Seil oder eine Kette
+: ausgebrannt
+Nichts zu verbrennen: erst nachfüllen
+Tiefer
+Höher
+Anstoßen
+Bordwand-Erhöhung aus eigener Planke: Anfang schräg geschnitten, Ende auf dem Spant
+Leuchtet lange und trotzt dem Regen. Hängt an Wand, Balken, Rah und Ast.
+Die größte: weithin sichtbar. Kommt ans Heck oder an die Wand.
+Für den Ankerplatz. Hängt überall.
+Fenster aus Horn: unzerbrechlich. Hängt überall.
+Hängt im Ring und bleibt gerade, wie sehr das Schiff auch krängt.
+Kerze hinter Lochblech: kein Wind bläst sie aus.
+Ein Docht im Fett, einfacher geht es nicht.
+Steht auf dem Tisch.
+Drei Kerzen. Steht auf dem Tisch.
+Zwei Kerzen, wird an die Wand genagelt.
+Sechs Kerzen. Hängt unter Balken oder Decke.
+Sechs Kerzen an einer Kette unter die Decke.
+Steht auf der Straße.
+Ein Korb voll Glut. Brennt mit Holzkohle.
+Mit einer Kerze darin.
+Daran hängen Leuchter und Laternen tiefer.
+%s: Aus deinem Material wird ein neues Haus begonnen
+%s: Danke! %s wird gleich verbaut
+Die Dorfbewohner bringen das zur Baustelle
+ohne Bodenhügel
+ohne Gebäude
+ohne Menschen und Tiere
+leer, Schärfe 50%
+Du hältst noch etwa %d Stunden durch
+Ausgeschlafen: Kraft kommt schneller zurück, Wunden heilen
+Schlecht geschlafen: Der Regen hat dich durchnässt
+Schlecht geschlafen: Hunger und Durst haben gestört
+Notdürftig geschlafen: Der Boden ist hart, du brauchst ein Lager oder eine Hängematte
+Du wirst müde
+Du brauchst Schlaf: Kraft kommt langsam zurück, Wunden heilen nicht
+Dir fallen die Augen zu. Schlaf, notfalls auf dem Boden
+, ausgeschlafen
+, müde
+Über den Tag wirst du müde, beim Rennen, bei schwerer Arbeit und durch Wunden schneller. Das graue Ende der Kraftleiste ist Erschöpfung: Bis dorthin kommt die Kraft erst nach dem Schlafen.
+Eine Nacht im Bett, auf einem Lager oder in der Hängematte nimmt die ganze Müdigkeit, der blanke Boden nur einen Teil. Kälte, Regen und Hunger stören den Schlaf. Ausgeschlafen gewinnst du einige Stunden lang schneller Kraft, und Wunden heilen.
+Ziel auf den Kopf: So trifft der Schlag härter. Ein verwundetes Tier hinkt und wird schwächer, und wenn es entkommt, folge den Tropfen am Boden.
+bisherige Kantenglättung
+Rasenkante wie Weg
+Mach einen Platz im Rucksack frei: Einen Felsbrocken trägt man in den Händen
+Asche ausräumen
+Nasses Holz: Reiben dauert doppelt so lange
+Eine Leiter hängt an der Bordwand: schwimm hin
+Die Bordwand ist hoch, und keine Leiter hängt herab
+An Bord klettern
+An Bord ist kein Platz zum Stehen
+Bau eine Werkbank: 1 Baumstamm, 4 Stöcke, 2 Seile
+Bei Regen ist das Holz nass, das Feuer schwächer und schneller heruntergebrannt, und ein Gewitter löscht es: Bau ein Schutzdach.

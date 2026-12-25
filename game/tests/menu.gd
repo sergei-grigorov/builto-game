@@ -61,6 +61,14 @@ func _go() -> void:
 	await shot("n_home")
 	await tap("Настройки")
 	await shot("n_set")
+	# Язык включается сразу, как коснёшься, и окно тут же на нём.
+	var was := Lang.code
+	await tap("Язык")
+	await tap("Deutsch")
+	await shot("n_lang")
+	print("  ", "ok  " if Lang.code == "de" and find("Назад").text == "Zurück" and G.opt.lang == "de" else "FAIL", " язык сменился на ходу")
+	await tap(Lang.all().filter(func(q: Array) -> bool: return q[0] == was)[0][1])
+	print("  ", "ok  " if Lang.code == was else "FAIL", " и обратно: ", Lang.code)
 	await tap("Назад")
 	await tap("Новый мир")
 	await shot("n_new")

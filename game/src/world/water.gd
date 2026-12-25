@@ -96,6 +96,9 @@ func set_hole(which: String, r: Vector4) -> void:
 		"near":
 			G.mat("water:near").set_shader_parameter("hole", r)
 			G.mat("water:mid").set_shader_parameter("hole", r)
+			# Большие сетки прорезаны по вершинам и только когда догрузилась вся даль: без этого море стояло бы и в трюме.
+			G.mat("water:far").set_shader_parameter("cut", r)
+			G.mat("water:sea").set_shader_parameter("cut", r)
 		"mid":
 			G.mat("water:far").set_shader_parameter("hole", r)
 		"far":
@@ -212,5 +215,6 @@ func covers(p: Vector3) -> bool:
 	return G.world.surface(p.x, p.z, l + 0.5) < p.y + 0.6 or G.world.top(p.x, p.z) < p.y + 0.6
 
 
+## Солёная ли здесь вода. Река до самого устья, озеро, болото и яма с грунтовой водой - пресные.
 func is_sea(p: Vector3) -> bool:
-	return absf(G.world.water_level(p.x, p.z)) < 0.01 and G.world.column(p.x, p.z).river < 0.3
+	return absf(G.world.water_level(p.x, p.z)) < 0.01 and G.world.column(p.x, p.z).salt

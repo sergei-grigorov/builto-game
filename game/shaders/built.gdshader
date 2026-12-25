@@ -1,0 +1,67 @@
+shader_type spatial;
+// Детали построек из дерева, камня и кирпича: брёвна, доски, дранка, булыжник. Домов в деревне на полэкрана, поэтому здесь только
+// то, что им нужно; кладка с рисунком, черепица и штукатурка (виды 28-31), листва и огонь - в multi.gdshader. Формулы света те же.
+render_mode unshaded, fog_disabled, cull_back;
+#include "toon.gdshaderinc"
+
+uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
+uniform sampler2D shade_map : repeat_disable, filter_linear;
+global uniform vec4 shade_x;
+global uniform vec4 shade_y;
+
+varying flat float kind;
+varying vec3 spot; // место на детали в метрах
+varying vec3 face;
+varying vec4 dim; // свет неба, земли и огней вместе с запечёнными углами, w - туман
+varying vec4 beam; // солнце вместе с падающей тенью, w - уровень рисунка
+varying vec4 gleam; // блик, w - к небу: где лежит снег
+
+void vertex() {
+	kind = floor(UV.x + 0.5);
+	face = NORMAL;
+	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	bool cut = (kind == 17.0 || kind == 20.0) && abs(NORMAL.x) > 0.8;
+	// У каждой доски и бревна свой кусок рисунка, а спил - ровно посередине торца.
+	spot = cut ? VERTEX : VERTEX * size;
+	if (kind >= 12.0 && !cut) spot += fract(dot(MODEL_MATRIX[3].xyz, vec3(0.37, 0.71, 0.53))) * (kind >= 17.0 ? vec3(3.1, 0.0, 0.0) : vec3(3.1, 1.7, 2.3));
+	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec4 world = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	vec3 look = CAMERA_POSITION_WORLD - world.xyz;
+	float away = length(look);
+	float sun = sun_at(shade_map, vec2(dot(world, shade_x), dot(world, shade_y)), world.y, 0.7);
+	dim = vec4(fill_at(n, COLOR.a), fog_at(away));
+	beam = vec4(beam_at(n) * sun, log2(away * 0.85 + 0.01));
+	// Плоские дальние стены и кровли (дробь у вида) не белеют всей плоскостью: у пухлых блестит только край.
+	gleam = vec4(gleam_at(n, look / away, COLOR.a, kind == 16.0 ? 4.0 : 1.0) * (sun * (fract(UV.x + 0.5) > 0.65 ? 0.22 : 1.0)), n.y);
+	if (amb_light.w > 0.5) dim.rgb += fires_on(world.xyz, n, COLOR.a);
+}
+
+/// Едва заметные волокна на досках и кольца на спилах. Лежачее бревно, камень и кирпич - чистая краска: объём даёт сама форма.
+vec3 grain(vec3 c, float lod) {
+	vec3 n = abs(face);
+	vec3 at;
+	if (kind == 17.0 || kind == 20.0) {
+		if (n.x < 0.8) return c;
+		at = vec3(spot.yz + 0.5, 10.0);
+	} else if (kind == 12.0) at = n.x > 0.8 ? vec3(spot.yz * 2.0, 10.0) : vec3(spot.x * 0.6, (n.y > 0.7 ? spot.z : spot.y) * 0.9, 9.0);
+	else if (kind == 18.0) at = vec3(spot.y * 0.6, (n.x > 0.7 ? spot.z : spot.x) * 0.9, 9.0);
+	else if (kind == 19.0) at = vec3(spot.z * 0.6, (n.y > 0.7 ? spot.x : spot.y) * 0.9, 9.0);
+	else {
+		vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? spot.zy : spot.xy;
+		at = vec3(q.y * 2.2, q.x * 3.0, 9.0);
+		lod += 1.4;
+	}
+	return c * mix(vec3(1.0), textureLod(ground, at, lod).rgb * 2.0, 0.35);
+}
+
+void fragment() {
+	vec3 c = COLOR.rgb;
+	// Мелкий рисунок вдали не виден, и считать его незачем.
+	if (kind >= 12.0 && kind != 13.0 && kind != 16.0 && kind < 21.0 && beam.w < 5.67 || kind == 25.0 && beam.w < 5.67) c = grain(c, beam.w);
+	if (season_b.x > 0.01) {
+		// Снежная шапка не бледнеет, а съёживается к макушке; по нижнему краю - голубая тень.
+		float up = gleam.w - 0.30 - (1.0 - season_b.x) * 0.62;
+		c = mix(c, mix(vec3(0.79, 0.86, 1.0), vec3(0.96, 0.98, 1.0), clamp((up - 0.13) * 14.0, 0.0, 1.0)), clamp(up * 14.0, 0.0, 1.0));
+	}
+	ALBEDO = shine_wet(c, dim.rgb + beam.rgb, gleam.rgb, dim.w);
+}

@@ -26,6 +26,8 @@ public:
     [[nodiscard]] static godot::PackedFloat32Array
     scan_hull(const godot::TypedArray<godot::Transform3D>& xf,
               const godot::PackedVector3Array& sizes, double cell);
+    /// Сколько мкс процессора съел этот поток. Для замеров: на занятой машине часы врут.
+    [[nodiscard]] static std::int64_t cpu_time();
 
 protected:
     static void _bind_methods();

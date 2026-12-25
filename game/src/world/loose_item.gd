@@ -12,6 +12,7 @@ var notch: Dictionary = {}
 var _mi: MeshInstance3D
 var _cut: Dictionary = {}
 var _was := Vector3.ZERO  # скорость до удара
+var _smudge: MeshInstance3D = null  # тень вплотную под лежащей вещью
 
 
 func setup(s: Dictionary, size: Vector3) -> void:
@@ -72,10 +73,13 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		if G.player:
 			add_collision_exception_with(G.player)
 		body_shape_entered.connect(_strike)
+	mi.set_instance_shader_parameter("lift", clampf(0.55 - size.y, 0.0, 0.5))
 	var real: bool = not str(d.m).begins_with("p_")
-	if real:
+	if real and mi.mesh:
 		var a := mi.mesh.get_aabb()
 		mi.position = -(a.position + a.size * 0.5) * mi.scale
+	if s.get("lit", false) and Lamps.has(s.id):
+		Lamps.Drop.on(self)
 	if s.has("load"):
 		refresh_mass()
 		Cargo.show(s, self, size.y * 0.5)
@@ -149,11 +153,52 @@ func crack(power: float, at: Vector3) -> bool:
 
 ## Показать зарубку на лежащем бревне.
 func hew(at: Vector3, saw: bool, k: float) -> void:
-	Notch.chop(_cut, _size, global_transform.affine_inverse() * at, k, saw)
-	_cut.cuts = [_cut.cuts[-1]]
-	_cut.cuts[0][1] = minf(0.98, float(notch.k))
-	_mi.mesh = Notch.make(st.id, _size, _cut.cuts, st.get("tips", [0.0, 0.0]))
+	# У каждой зарубки своя глубина: в этом месте бревно всё тоньше, а начатое рядом никуда не девается.
+	notch.k = Notch.chop(_cut, _size, global_transform.affine_inverse() * at, k, saw)
+	_hewn()
+
+
+func _hewn() -> void:
+	_mi.mesh = Notch.make(st.id, _size, _cut.get("cuts", []), st.get("tips", [0.0, 0.0]))
 	_mi.scale = Vector3.ONE
+
+
+## Глубина зарубки под рукой: по ней видно, сколько осталось рубить.
+func hacked(at: Vector3) -> float:
+	var x := (global_transform.affine_inverse() * at).x
+	for c: Array in _cut.get("cuts", []):
+		if absf(float(c[0]) - x) < 0.24:
+			return float(c[1])
+	return 0.0
+
+
+## У какого острого конца стоит точка: 0 - левый, 1 - правый, -1 - торец цел или до него далеко.
+func tip_at(at: Vector3) -> int:
+	var x := (global_transform.affine_inverse() * at).x
+	var end := 0 if x < 0.0 else 1
+	return end if float((st.get("tips", [0.0, 0.0]) as Array)[end]) > 0.0 and _size.x * 0.5 - absf(x) < 0.6 else -1
+
+
+## Подтесать острый конец: остриё уходит за несколько ударов, под конец торец ровный, как в срубе. Возвращает, готов ли.
+func dress(end: int, k: float) -> bool:
+	var tips: Array = (st.tips as Array).duplicate()
+	tips[end] = maxf(0.0, float(tips[end]) - k)
+	var off := minf(maxf(_size.y, _size.z) * 0.75, _size.x * 0.4) * 0.72 * minf(k, float(st.tips[end]))
+	st = st.duplicate()
+	st.tips = tips
+	if tips[0] + tips[1] <= 0.0:
+		st.erase("tips")
+	_size.x -= off
+	st.l = snappedf(_size.x, 0.01)
+	var side := 0.5 if end == 1 else -0.5
+	for c: Array in _cut.get("cuts", []):
+		c[0] = float(c[0]) + off * side
+	global_position -= global_basis.x * off * side
+	for c: Node in get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape is CylinderShape3D:
+			((c as CollisionShape3D).shape as CylinderShape3D).height = _size.x
+	_hewn()
+	return tips[end] <= 0.0
 
 
 func _bump(_b: Node) -> void:
@@ -256,6 +301,7 @@ func _physics_process(dt: float) -> void:
 		_calm += dt
 		if _calm > 1.5:
 			freeze = true
+			_settle()
 	else:
 		_calm = 0.0
 
@@ -274,7 +320,58 @@ func _rise() -> void:
 			return
 
 
+func _exit_tree() -> void:
+	if not has_meta("far") and G.game and G.loose and is_instance_valid(G.loose) and mass > 1.0:
+		G.loose.stir.call_deferred(global_position if is_inside_tree() else position, _size.length() * 0.5)
+
+
+## Легла - под ней появляется мягкое тёмное пятно по её размеру.
+func _settle() -> void:
+	if _smudge != null or _size.y > 0.9 or _mi == null or _mi.mesh == null or _size.x > 2.2:
+		return
+	var box := _mi.mesh.get_aabb()
+	var t := _mi.global_transform
+	var x := (global_basis.x * Vector3(1, 0, 1))
+	x = (x if x.length() > 0.4 else global_basis.z * Vector3(1, 0, 1)).normalized()
+	var z := x.cross(Vector3.UP)
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for i in 8:
+		var p := t * box.get_endpoint(i)
+		var q := Vector3(p.dot(x), p.y, p.dot(z))
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var c := (lo + hi) * 0.5
+	var at := x * c.x + z * c.z + Vector3(0, lo.y, 0)
+	var up := Vector3.UP
+	if absf(G.world.surface(at.x, at.z, at.y + 0.5) - at.y) < 0.2:
+		up = G.terrain.normal(at)
+	_smudge = MeshInstance3D.new()
+	_smudge.mesh = _spot()
+	_smudge.material_override = G.mat("smudge")
+	_smudge.top_level = true
+	_smudge.visibility_range_end = 17.0
+	Shade.cast(_smudge, false)
+	add_child(_smudge)
+	x = (x - up * x.dot(up)).normalized()
+	_smudge.global_transform = Transform3D(Basis(x * ((hi.x - lo.x) * 1.12 + 0.10), up, x.cross(up) * ((hi.z - lo.z) * 1.12 + 0.10)), at + up * clampf((hi.y - lo.y) * 0.25, 0.004, 0.025))
+	_smudge.reset_physics_interpolation()
+
+
+static var _flat: PlaneMesh = null
+
+
+static func _spot() -> PlaneMesh:
+	if _flat == null:
+		_flat = PlaneMesh.new()
+		_flat.size = Vector2.ONE
+	return _flat
+
+
 func wake() -> void:
+	if _smudge != null:
+		_smudge.queue_free()
+		_smudge = null
 	freeze = false
 	sleeping = false
 	_calm = 0.0
@@ -286,7 +383,10 @@ func split(at: Vector3) -> void:
 	var a := _size.x * 0.5 + x
 	var b := _size.x - a
 	var tips: Array = st.get("tips", [0.0, 0.0])
-	var sharp := 0.0 if not _cut.is_empty() and _cut.cuts[0][4] > 0.5 else 1.0
+	var sharp := 1.0
+	for c: Array in _cut.get("cuts", []):
+		if absf(float(c[0]) - x) < 0.3 and c[4] > 0.5:
+			sharp = 0.0
 	for q: Array in [[a, -_size.x * 0.5 + a * 0.5, -1.0], [b, _size.x * 0.5 - b * 0.5, 1.0]]:
 		var s := st.duplicate()
 		s.tips = [tips[0], sharp] if q[2] < 0.0 else [sharp, tips[1]]

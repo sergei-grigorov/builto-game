@@ -1,13 +1,12 @@
 class_name Options
 ## Настройки игрока: хранение и применение. Чёткость «Сама» подстраивается под частоту кадров.
 
-const PATH := "user://options.json"
+const PATH := Lang.SAVED
 const BASE: Dictionary = {"quality": 1, "scale": 0.0, "grass": 1, "fps": 60, "shadows": true, "ink": false, "stats": false, "tips": true, "tap": true, "sens": 1.0, "sound": 0.9, "music": 0.55, "invert": false, "auto60": 0, "lang": ""}
 
-## Чем жертвовать, когда телефон не успевает. Замер на Adreno 619 (24.12): чёткость ниже 75% почти ничего не даёт,
-## только портит картинку, поэтому дальше уходит густота травы вдали, а тени - в самом конце.
-## Чёткость, доля травы, тени, сглаживание краёв.
-const LADDER: Array = [[1.00, 1.0, true, true], [0.92, 1.0, true, true], [0.85, 1.0, true, true], [0.80, 1.0, true, true], [0.75, 1.0, true, true], [0.75, 0.7, true, true], [0.75, 0.6, true, false], [0.75, 0.5, false, false], [0.68, 0.4, false, false]]
+## Чем жертвовать, когда телефон не успевает. Замер на Adreno 619: чёткость ниже 75% почти ничего не даёт, дальше уходит
+## густота травы вдали, а тени - в самом конце. Чёткость, доля травы, тени.
+const LADDER: Array = [[1.00, 1.0, true], [0.92, 1.0, true], [0.85, 1.0, true], [0.80, 1.0, true], [0.78, 0.8, true], [0.75, 0.6, true], [0.75, 0.45, true], [0.75, 0.35, false]]
 const START := 3
 
 static var shadows_fit := true
@@ -19,6 +18,9 @@ static var _wait := 4.0
 static var _good := 0
 static var _gpu := 0.0
 static var _block := 0.0
+static var _was := -1.0  # сколько брал видеочип до последней ступени вниз
+static var _from := START
+static var _deaf := 0.0  # столько секунд ступени вниз под запретом: от них нет толку
 
 
 static func load_all() -> void:
@@ -39,6 +41,15 @@ static func save() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(G.opt))
+
+
+## Выбран язык: запомнить и сразу заговорить на нём.
+static func speak(k: String) -> void:
+	G.opt.lang = k
+	save()
+	Lang.pick(k)
+	Items.rename()
+	Kit.refont()
 
 
 static func apply() -> void:
@@ -70,10 +81,17 @@ static func _fit(auto: bool) -> void:
 	var was := shadows_fit
 	grass_fit = q[1]
 	shadows_fit = q[2]
-	G.tree.root.msaa_3d = Viewport.MSAA_2X if int(G.opt.quality) > 0 and q[3] else Viewport.MSAA_DISABLED
+	smooth(int(G.opt.quality))
 	G.ink(bool(G.opt.get("ink", false)))
 	if was != shadows_fit and G.sky:
 		G.sky.apply_quality()
+
+
+## Сглаживание краёв. По готовой картинке (1) края ровнее, даль при повороте дрожит вдвое меньше, а стоит это одного прохода;
+## двойные точки (2) заставляют видеочип рисовать каждый край дважды.
+static func smooth(kind: int) -> void:
+	G.tree.root.msaa_3d = Viewport.MSAA_2X if kind > 1 else Viewport.MSAA_DISABLED
+	G.tree.root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if kind == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 
 
 ## Держит частоту. Решает по времени видеочипа: если не успевает он - меньше точек, сразу на сколько нужно.
@@ -100,7 +118,21 @@ static func tune(dt: float) -> void:
 	_gpu = 0.0
 	var goal := float(G.opt.fps)
 	var room := 1000.0 / goal * 0.86
-	if fps < goal * 0.95 and _step < LADDER.size() - 1 and (gpu > room or gpu < 0.01):
+	# Ступень вниз не помогла: видеочип ждал процессор и сам сбавил ход. Возвращаем картинку и больше её не трогаем.
+	if _was > 0.0:
+		if gpu > _was * 0.94 and _step > 0 and fps < goal * 0.95:
+			_was = -1.0
+			_step = _from
+			_block = 90.0
+			_deaf = 90.0
+			_good = 0
+			_fit(true)
+			return
+		_was = -1.0
+	_deaf -= 1.2
+	if fps < goal * 0.95 and _step < LADDER.size() - 1 and (gpu > room or gpu < 0.01) and _deaf <= 0.0:
+		_was = gpu if gpu > 0.01 else -1.0
+		_from = _step
 		if _good < 0:
 			_block = 60.0  # только что поднялись и не потянули - больше не дёргаемся
 		var want: float = LADDER[_step][0] * sqrt(room / maxf(gpu, room * 1.02))

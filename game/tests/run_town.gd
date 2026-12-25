@@ -22,7 +22,9 @@ func run(t: Node, seed_v: int) -> void:
 	var kinds := {}
 	while not v.get("ready", false):
 		F._found_step(v)
-	for i in 34:
+	for i in 70:
+		if kinds.has("rebuild"):
+			break
 		var n0 := G.build.parts.size()
 		F._start_next(v)
 		F._finish(v)

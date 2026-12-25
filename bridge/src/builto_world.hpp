@@ -16,6 +16,11 @@ public:
     void setup(int64_t seed, int version);
     [[nodiscard]] godot::Array build_chunk(godot::Vector3i key) const;
     [[nodiscard]] godot::Array build_part(godot::Vector3i key) const;
+    [[nodiscard]] godot::Array ground_cells(const godot::Array& land, double cell) const;
+    static void set_lumps(const godot::PackedByteArray& height, int size);
+    [[nodiscard]] godot::Array relief(const godot::Array& land, const godot::Array& cells,
+                                      double cell, godot::Vector3i fine, godot::Vector3 at,
+                                      const godot::PackedFloat32Array& walls) const;
     [[nodiscard]] bool split(godot::Vector3i key) const;
     [[nodiscard]] godot::Array build_far(double x, double z, double size, int res) const;
     [[nodiscard]] godot::Dictionary column(double x, double z) const;
@@ -26,10 +31,17 @@ public:
     [[nodiscard]] int material(godot::Vector3 p) const;
     [[nodiscard]] double surface(double x, double z, double from) const;
     [[nodiscard]] double top(double x, double z) const;
+    godot::Dictionary dent(godot::Vector3 p, double r, double deep);
     godot::Dictionary dig(godot::Vector3 p, double r, double max_hard, double squash);
     godot::Dictionary pour(godot::Vector3 p, double volume, int mat);
     godot::Dictionary pack(godot::Vector3 p, double r);
     godot::Dictionary paint(godot::Vector3 p, double r, int mat);
+    void set_roads(int id, const godot::PackedFloat32Array& data);
+    [[nodiscard]] double road(double x, double z) const;
+    void set_soft(bool on);
+    [[nodiscard]] godot::PackedFloat32Array cobbles(int cx, int cz) const;
+    [[nodiscard]] godot::PackedByteArray lawn(int cx, int cz) const;
+    [[nodiscard]] godot::Array rims(int cx, int cz) const;
     [[nodiscard]] godot::Dictionary roof(godot::Vector3 p) const;
     [[nodiscard]] double water_level(double x, double z) const;
     godot::Array flood(double x, double z, double r);

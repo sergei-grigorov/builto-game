@@ -2378,3 +2378,578 @@ Faucille en fer
 Faucille en acier
 Langue
 La langue changera quand tu fermeras le jeu et le rouvriras
+Canon au sabord : roues sur le pont, bouche dehors
+Casser en planches
+Casser en planches...
+Image
+Jeu
+Son
+Ta longueur de navire, m
+Cale, %d m
+Quille, %d m
+Mauvaise taille ? Casse la quille ou le couple à la hache ou au marteau : il reste des planches et des bâtons. Rien ne limite la longueur et la largeur du navire, sauf le nombre de rondins.
+Roule un canon vers un sabord ouvert : il se place sur ses roues, bouche dehors. Un tir demande 2 poudres et une pierre.
+Pas assez de place sur le radeau
+Pas de canot à bord ni de quoi lier un radeau : il faut 5 rondins ou 12 planches et une corde en cale
+radeau
+Rien pour naviguer : il faut %d radeaux ou canots, il y en a %d. On campe et on lie des radeaux
+On te suit sur l'eau, radeaux : %d
+%s : les radeaux sont prêts, %d. Lève le camp et guide-nous
+%s : un radeau est lié
+%s : débarqués, radeaux laissés près du rivage. Tes ordres ?
+On lie des radeaux : %d, on les laissera ensuite sur l'eau. À bord : %s
+En faire un radeau
+Prendre
+Pas de feu ouvert sur le pont : installe une cuisine de bord
+Posé libre, sans coins
+Radeau de fagots : %d
+Séparer les radeaux
+Lier les radeaux
+Démonte d'abord tout ce qui est sur le radeau
+Prends un rondin ou une planche en main. « Construire » le fixe aux voisins, « Déposer » le pose libre
+Construire et empiler, ce n'est pas pareil. « Déposer » pose le rondin ou la planche sans coins : rang contre rang, puis dans les creux. Les villageois ramassent ce qui traîne près d'eux.
+Un fagot devient un radeau : appuie sur « En faire un radeau » sur la rive ou sur l'eau. On y met un abri, un lit, un foyer avec broche, un mât avec voile et des vivres.
+Lie deux radeaux côte à côte avec une corde pour en faire un grand. Pour tirer un fagot à terre : une corde derrière toi ou un treuil.
+Charge : %d sur %d kg
+%s : en ton absence, %d constructions nouvelles. Habitants : %d
+Casser en morceaux
+Os : 
+Ramasser les os
+%s : tu es parti si longtemps que ta maison a été jugée abandonnée. Une famille y vit maintenant
+%s, du village de %s
+Nous n'avons plus rien à manger. Partage ce que tu peux
+Une de nos maisons est en ruine et nous n'avons rien pour bâtir. Donne-nous des matériaux
+Donner : %s
+\nRien qui convienne dans le sac
+Refuser
+%s : je comprends. Je le dirai aux miens
+Le groupe n'aime pas que tu refuses d'aider des gens dans le besoin
+Le groupe est content : on n'abandonne personne dans le besoin
+%s : merci ! Au village de %s on ne t'oubliera pas
+%s : merci quand même, c'est déjà ça
+%s n'a pas eu de réponse et repart les mains vides
+Nouveau Foyer
+Libre Vouloir
+Rive Calme
+Douce Joie
+Dernière Halte
+Crémaillère
+La Franche
+L'Embarcadère
+Les Écarts
+Rive Amère
+La Rancune
+Sort d'Autrui
+Le camp ne t'a pas vu depuis longtemps. Les gens se croient abandonnés et partent au village de %s
+Le camp ne t'a pas vu depuis longtemps. Les gens se croient abandonnés et partent chercher un nouvel endroit
+%s : assez de rester sans rien faire, nous partons au village de %s
+%s : assez de rester sans rien faire, nous partons chercher notre propre endroit
+%s : de nouveaux habitants sont arrivés, %d
+%s part aussi : on ne traite pas les siens ainsi
+Les autres sont vexés pour leurs amis : ils travailleront moins bien
+%s quitte le groupe
+%s ne travaille plus, mais mange avec tout le monde. Dès qu'une terre sera en vue, il prendra un canot et partira
+%s fait ses affaires et prépare un canot
+Les bannis ont débarqué. On ne dira rien de bon sur toi ici
+%s : pas de canot ni de quoi lier un radeau. Approche-toi du rivage
+%s : ils ont pris le canot et vont vers le rivage
+%s : ils ont pris le canot, %s et vont vers le rivage
+D'accord, on vient avec toi. Mais ne refais jamais ça
+passe la nuit
+se prépare au départ
+choisit un endroit pour une maison
+cherche où vivre
+va au village de %s
+\nAvec toi, on ne fait que rester au camp
+\nTu nous as abandonnés
+\nVa-t'en. On n'a rien à se dire
+S'excuser : %d pièces
+Pas assez de pièces : il en faut %d
+Sur « %s » il y a maintenant %d personnes, pour aller à pleine allure il en faut %d
+ennemis
+fâchés
+se méfient
+te connaissent
+amis
+village natal
+frappes les gens
+tues des gens
+brûles des maisons
+casses ce qui n'est pas à toi
+voles dans les coffres des autres
+jettes les tiens par-dessus bord
+abandonnes les tiens
+%s : on t'a vu faire. Réputation %d
+Les tiens ont vu ce que tu as fait. Le groupe s'est assombri
+%s : on n'a pas signé pour ça. On s'en va
+%s : des visiteurs de %s ont raconté que tu %s
+%s : la rumeur est arrivée ici que tu %s
+%s est allé au village de %s et t'a dénoncé
+%s se prépare à aller quelque part
+%s : d'accord, je n'ai rien vu
+%s a bavardé avec les gens d'ici et a tout raconté sur toi
+banni, attend la terre
+, vexé
+, mécontent
+va au village raconter ce qu'il a vu
+Convaincre de se taire : 15 pièces
+Nous ne laisserons pas les nôtres partir avec toi : on se souvient comment tu as traité les gens
+Tes gens au camp ne t'ont pas vu depuis longtemps et disent que tu les as abandonnés
+%s : les autres sortent avec toi, et moi je reste au camp. Emmène-moi aussi
+%s rapporte du gibier : le groupe mange à sa faim
+Tas de chantier : %s
+Il ne reste que des os sur la broche
+Retirer les os
+Sur le tas du village : ça servira à une nouvelle maison
+, ville
+, au rivage
+Sans navire
+À terre
+Groupe : %d
+Personne ici pour l'instant. Aide un village et parle à ses habitants : tu peux les inviter dans ton groupe en discutant. Plus ils pensent du bien de toi, plus ils viennent volontiers.
+Choisis : %d sur %d
+Ces gens sont à des endroits différents : on ne peut donner une tâche qu'à ceux qui sont ensemble.
+Éq. %d
+éq. %d
+Fonction
+ et %d de plus
+À terre, avec moi
+%s : maintenant avec toi
+Sur le navire, %d m
+Lieu de service
+Équipe %d
+Dans une équipe de sortie
+Chasser du navire
+Laisser rentrer chez lui
+Vraiment bannir ? On ne te le pardonnera pas
+%s : n'est plus dans le groupe
+Tu as jeté les nôtres par-dessus bord. Pars tant que tu peux.
+On t'a attendu au camp et tu n'es pas venu. Dis ce que tu veux.
+On sait comment tu as abandonné les tiens. Qu'est-ce que tu veux ?
+On a entendu dire que tu %s. Attention, pas de ça chez nous.
+. On a faim : il n'y a plus de vivres. Apporte à manger, on ne l'oubliera pas.
+viendront volontiers
+accepteront peut-être
+ne viendront sans doute pas
+Vendre ma maison : %d pièces
+Marché conclu ! Une bonne maison, une famille y logera. Voici %d pièces.
+ La caisse est vide.
+un galion
+on met un galion à l'eau
+%s : on charge un navire de marchandises et on l'envoie au village de %s
+%s : un navire de marchandises est arrivé du village de %s
+%s : le navire est rentré du village de %s
+L'équipage a dégagé le navire du haut-fond, on repart
+Le navire du village de %s s'est échoué
+%s : la coque est sale, on hisse le navire sur la cale
+%s : trop peu de couples, le bord s'est enfoncé. On va le sortir et le refaire
+%s : le navire est de nouveau à l'eau
+%s : le navire a reçu des mâts comme les tiens
+échoué, attend l'eau
+fait du commerce
+porte des marchandises au village de %s
+%s : les bûcherons partent quelques jours chercher des rondins
+%s : les bûcherons sont de retour, rondins : %d
+%s, bûcheron du village de %s
+On ramène les rondins par flottage
+On prépare du bois d'avance, rondins : %d
+%s : les voisins du village de %s ont apporté à manger
+Aide un village et invite ses habitants dans ton groupe. Il n'y a qu'un groupe : certains te suivent, d'autres vivent au camp ou servent sur les navires. Tu décides de la place de chacun dans les ordres.
+Tous n'accepteront pas : le principal, c'est ta réputation dans ce village. La nourriture que tu déposes sur leur table aide aussi.
+Le bouton au nuage ouvre les ordres. Choisis une personne, plusieurs, une équipe ou tout un lieu, puis donne l'ordre. Les équipes sont utiles pour les sorties : les uns te suivent, les autres gardent le camp.
+Un camp où l'on ne revient pas longtemps se lève tout seul : les gens partent dans un village connu ou fondent le leur. On n'y dira rien de bon sur toi.
+Celui qu'on n'emmène jamais en sortie devient mécontent : il râle, travaille moins bien et un jour s'en va. Alterne les gens.
+Celui qu'on chasse d'un navire attend la terre, prend un canot et s'installe sur la rive. Les autres ne l'oublieront pas.
+Tu as bâti un second navire ? Mets-toi à côté et envoies-y des gens depuis les ordres. Le premier sera timonier.
+Les vivres d'un village sont à tous : les champs, les pêcheurs et les chasseurs les remplissent. S'ils viennent à manquer, on viendra te demander de l'aide. Aider améliore ta réputation, refuser la fait baisser et attriste le groupe.
+Si tu as frappé, brûlé, cassé le bien d'autrui ou ouvert un coffre devant témoins, les voisins l'apprendront aussi. Si les tiens l'ont vu, ils iront te dénoncer eux-mêmes.
+Tu peux vendre ta maison à ceux du village. Si tu la laisses longtemps, ils l'occuperont.
+une maison double pour deux familles
+une maison à deux niveaux
+une maison à trois niveaux
+un manoir
+une remise
+une cave
+un étage sur une vieille maison
+L'eau manque : le navire se tourne vers une île
+Le navire a accosté : l'équipage passe la nuit et refait ses réserves
+%s : le navire s'est échoué, on essaie de le dégager
+%s : le navire est coincé pour de bon, on le démonte dans l'eau
+%s : le navire ne passe pas, on va le tirer à terre et le démonter
+%s : le navire est démonté, planches et rondins serviront
+%s : dégagé, le navire flotte de nouveau
+%s : trop de tirant d'eau pour ces eaux, il faudra le démonter
+Du navire on t'a reconnu et on est passé sans s'arrêter : pire réputation, ça n'existe pas
+Un navire du village de %s t'a vu et approche
+Ohé, dans l'eau ! Monte, on t'emmène. Et si tu veux, reste dans l'équipage
+À bord, jusqu'au village le plus proche
+S'engager dans l'équipage
+Pas la peine, continuez
+On dit du mal de toi, mais en mer on n'abandonne personne. On va au village de %s
+Prends du pain et réchauffe-toi. On va au village de %s, tu peux descendre quand tu veux
+On passe le village de %s : si c'est là que tu vas, descends ici
+On est arrivés. À toi de jouer, bonne chance
+Arrivés ! Le capitaine te paie : %d pièces
+Le navire est arrivé sans toi, pas de paie
+%s : capitaine, on débauche nos gens ! On ne te parle plus
+%s : capitaine, on débauche nos gens !
+Le capitaine t'a mis dans un canot : une pagaie, du pain, et va où tu veux
+Enfermé dans la cale
+Tout le voyage tu es resté enfermé en cale, nourri une fois par jour. Au village de %s on t'a poussé à terre
+Le navire et sa cargaison sont à toi
+Du rivage, on a tout vu
+Pas de rivage en vue, pas de témoins
+se défend
+fait halte
+%s : on dit du mal de toi, on ne te prend pas
+%s : marché conclu. Viens avec nous jusqu'au bout, on te paiera là-bas
+%s : on a entendu parler de toi. Bon, viens, mais on paiera moins
+Régaler l'équipage : %s %d
+%s : merci, on n'a plus faim pour l'instant
+%s : voilà qui est bien ! L'équipage te fait plus confiance
+%s : tu es des nôtres
+%s : non, j'ai un voyage et une famille à terre
+L'équipage s'est défendu
+On t'a enfermé au cachot. Le gardien a tes affaires. Purge ta peine et on te relâchera, ou bien évade-toi
+Tes gens sont enfermés avec toi : %d
+Tes gens portent aussi. Mesures restantes : %d
+Tes gens : à cause de toi on a fait du cachot. On ne veut plus te connaître
+Tu es dehors ! Tes affaires sont au poste, mais le gardien est tout près
+Avant la liberté : %s jours
+%s : un gardien vient t'arrêter. Rends-toi ou fuis
+%s : dehors, et ne reviens pas sans cadeaux !
+%s : bon, oublions le passé... Viens quand tu veux
+Tiens, une hache et du pain. Apporte encore des rondins, des planches ou de la pierre, mesures : %d. Ne t'éloigne pas
+Il fait nuit : tu rends la hache et tu retournes en cellule. Le dîner t'y attend
+Gardien : Où vas-tu ? Encore un pas et c'est une évasion
+Accepté. Mesures restantes : %d
+Le gardien n'a pas pardonné l'évasion
+Rattrapé et ramené. La peine est plus longue maintenant
+Tu as purgé ta peine : on t'a relâché et rendu tes affaires. Mais on n'oublie pas
+Tu t'es évadé du cachot ! Tu n'es pas le bienvenu dans ce village
+, descellé à %d%%
+La porte est fermée de l'extérieur
+Proposer de travailler
+Gardien : D'accord. Le jour tu portes du bois et de la pierre, la nuit tu dors ici. Une fois fini, tu es libre
+Demander de l'eau
+Le gardien t'a tendu une louche d'eau
+Desceller à la main
+Tes mains sont en sang
+enfermé avec toi
+gardien
+Gardien : Hé, c'est quoi ces coups ?
+Mesures restant à apporter : %d
+Remettre : %s
+Gardien : Attrapez-le !
+Le gardien vient à la porte
+Gardien : Un tunnel ?! Cette fois, tu n'en sortiras pas vivant
+Le gardien a trouvé le tunnel : il t'a frappé, l'a rebouché et a rallongé ta peine
+Le gardien a remarqué le rondin descellé, t'a frappé et l'a refixé
+Le gardien a glissé du pain et de l'eau
+Se rendre
+En état d'arrestation
+Nulle part où t'enfermer : on t'a chassé du village
+Je ne dois pas te laisser entrer. Sauf avec des cadeaux
+Offrir : %s %d
+%s : bon, tu peux rester jusqu'au soir. Réputation %d
+%s : tu n'es pas le bienvenu ici. Avec des cadeaux je te laisse entrer, sinon va-t'en
+Chassé du village
+J'ai fait du cachot à cause de toi. Va-t'en
+Les villages côtiers bâtissent leurs navires et font du commerce. Sur un navire croisé en route, tu peux t'engager : va avec eux jusqu'au bout et tu seras payé. Si tu es dans l'eau ou sur un radeau, on te repêchera.
+Tu veux débaucher un autre équipage ? Partage d'abord ta nourriture. Si tu invites trop tôt, on te dénoncera au capitaine : il te mettra dans un canot ou t'enfermera jusqu'au port.
+Pour des vols et des bagarres, on peut te chasser d'un village. Reviens alors avec des cadeaux : on te laissera entrer une demi-journée, et tout s'arrangera peu à peu.
+Pour un meurtre ou un incendie, c'est le cachot. Purge ta peine, propose à la porte de travailler, descelle un rondin à la main ou creuse un tunnel sous le mur. Le gardien entend les coups tout près et jette un œil.
+Ceux du groupe qui étaient tout près sont enfermés avec toi et, une fois libres, partent pour toujours.
+Maçonnerie
+Mur enduit
+%s : le canot du rivage est bordé, on le goudronne
+%s : un nouveau canot a été mis à l'eau
+%s : le canot terminé sèche à l'envers à côté des autres
+Prendre un rondin
+Prendre des planches
+Poser sur la pile
+Prendre la marchandise
+Tout emporter
+Laisser au village
+%s : un canot sèche, coque en l'air
+Pas assez de fond ici pour un canot
+une flûte
+un navire des Indes orientales
+%s : des marins racontent que %s est déserté
+%s : le navire est rentré
+On reste ici environ une journée. Reste dans l'équipage et on repartira
+On peut aller à terre en canot
+Au mouillage : %s de %s, les canots transportent la marchandise
+À quai : %s de %s
+On part dans une heure, ne sois pas en retard
+Le navire est parti sans toi
+Larguez les amarres ! Cap sur %s
+Larguez les amarres ! On prend la mer
+%s : un navire part pour %s
+Capitaine : il y avait une ville ici... Rien que des ruines
+Capitaine : des gens vivaient ici... Rien que des ruines
+Capitaine : prenons ce qui reste. Le bois et la pierre serviront
+L'équipage va à terre : camp, eau, gibier et récupération dans les maisons abandonnées
+Camp levé, la cale est pleine de bois et de pierre. Cap sur un autre port
+homme de quart
+On décharge
+On embarque de l'eau et des vivres
+On part bientôt
+On récupère dans les ruines, on prend de l'eau et du gibier
+On prend la mer
+Cap sur %s
+Navire de %s
+À terre en canot
+Au navire en canot
+rameur
+patron du canot
+On va à terre
+On porte la marchandise du navire à terre
+On porte de l'eau et des vivres au navire
+On prend de l'eau et du gibier pour la route
+Le bois et la pierre des maisons abandonnées serviront aux réparations
+docker
+Je porte la marchandise à l'entrepôt
+Je porte des vivres au navire
+%s est ravagé. Les survivants partent pour %s
+%s est ravagé. Les survivants cherchent où s'installer
+%s : des réfugiés ont raconté que tu as détruit leurs maisons
+C'est toi qui nous as ruinés. Va-t'en
+Notre village n'existe plus, nous cherchons où vivre
+Donner à manger pour la route : %s %d
+%s : merci, brave cœur. Nous ne l'oublierons pas
+%s : d'abord manger et rejoindre des gens
+%s : brave cœur, emmène-nous ! Nous avons des bras, mais plus de maison
+le commerce est parti ailleurs
+la terre ne donne plus rien
+les puits se sont taris
+la faim les épuise
+les maisons sont détruites
+les voisins ne les laissent pas en paix
+%s : avec toi, tout va mieux, nous allons encore grandir
+%s : %s, les gens commencent à partir
+%s : les gens ont renoncé à partir
+Partis de %s : %s
+%s : encore %d personnes ont plié bagage
+%s : les derniers habitants sont partis. L'endroit est abandonné
+%s : personne ici. On dit que %s, et les gens sont partis
+%s : on démonte une ruine, une nouvelle maison la remplacera
+%s : on répare un vieux bâtiment
+On va repeupler un endroit abandonné : %s
+Vers l'endroit abandonné %s part un navire de colons
+%s : les colons ont débarqué
+On est à l'étroit à %s, on bâtit chez nous
+%s : trop à l'étroit, les jeunes partent bâtir ailleurs
+%s : endroit abandonné, personne n'y vit
+%s : on construit une nouvelle maison
+une maison en pierre à deux niveaux
+une maison en pierre à trois niveaux
+un entrepôt
+un port
+un embarcadère à passerelles
+un clocher
+un rempart
+une taverne
+une cellule de dégrisement
+une estrade sur la place
+un cachot
+%s est devenu une grande ville
+constructeurs de navires
+voyageurs
+chef
+On construit un navire, on manque de bras
+On va d'un endroit à l'autre, on vit de la forêt
+Il faut du monde à la mine. Tu viens ?
+Navire prêt à %d%%
+Apporte des rondins ou des planches, mesures : %d
+Apporte de la pierre ou de l'argile, mesures : %d
+Apporte de la fibre ou des cordes, mesures : %d
+Trouve à manger, portions : %d
+Il faut des étais à la mine, rondins : %d
+Sors la terre et la pierre de la mine, mesures : %d
+Extrais du minerai au front de taille, morceaux : %d
+Inviter dans ton groupe
+%s : je suis bien ici
+Demander à rejoindre le groupe
+Aller à la mine
+Pas pour moi, donne-moi autre chose
+Manger avec tous
+%s : assieds-toi, la marmite est à tous
+Donne-moi un autre travail
+Quitter le groupe
+%s : eh bien, adieu. Tu connais le chemin du feu
+%s : on a entendu parler de toi. Non, pas d'ennuis chez nous
+%s : on a besoin de bras. Tu vis et tu manges avec nous, je donne le travail
+%s : on est nombreux, alors l'ordre est strict. Travail à l'heure, au feu avant la nuit, et on ne prend pas le bien d'autrui
+%s : si tu ne veux pas travailler, passe ton chemin
+%s : %s. On n'a pas besoin de ça ici, pars
+%s : %s. Je le retiens sur ta part, pièces : %d
+%s : %s. Ne recommence pas
+le travail n'est pas fait et le délai est passé
+il fait nuit et tu n'es pas au feu
+%s : on veut chercher du minerai. Les uns cassent la roche, les autres posent les étais et sortent la terre. Tu viens ?
+%s : bien joué. Ta part : %d pièces
+%s te suit désormais
+Chef : on cherche un filon. En attendant, prépare des étais
+Des haches résonnent au rivage : des gens de %s construisent un navire
+Fumée de campement : des voyageurs de %s
+Les voyageurs se remettent en route. Ne traîne pas
+Les voyageurs ont levé le camp
+Navire à l'eau ! Monte à bord : cap sur %s, le gain est pour tous
+Les passionnés ont mis leur navire à l'eau et partent pour %s
+Navire à l'eau ! Nulle part où aller pour l'instant, sers-t'en aussi
+Les passionnés ont mis leur navire à l'eau
+Les ouvriers t'ont repris ton gain, pièces : %d
+Le groupe ne veut plus entendre parler de toi
+Des réfugiés ont rejoint les voyageurs, %d
+La sentence est la mort, jours restants : %s. Tes affaires sont chez le gardien. Rachète-toi avec des matériaux ou fuis
+La sentence a été exécutée
+exécuté par sentence
+Jours avant l'exécution : %s
+pour vol
+pour bagarre
+pour avoir brûlé une grange
+pour dettes
+pour saccage en état d'ivresse
+%s : un des leurs est au cachot, %s
+%s a volé des vivres à %s. C'est toi qui en répondras
+%s : ici, on enferme pour ça
+Repris et ramené. La sentence tient toujours
+Se racheter : mesures de matériaux %d
+Rançon : mesures de matériaux %d, toi et le camp en avez %d
+Enfermé %s
+%s : tout de suite ! Une fois dehors, je te suis
+Prisonniers : %d. Je t'en cède un contre des matériaux pour le village, mesures : %d
+Racheter un prisonnier : %s
+On ne peut pas nourrir plus de monde
+%s : emmène-le. Mais ne le ramène plus ici, qu'il attende hors du village
+attend hors du village
+, ancien prisonnier
+%s : on démonte une vieille maison en rondins, une maison en pierre la remplacera
+Je rentre, c'est le soir
+Je vais au canot
+On porte des vivres et de l'eau au navire
+On remonte le filet
+On porte la pêche à l'entrepôt
+On se prépare à prendre la mer
+batelier
+Équipe d'ouvriers
+Tavernier : Je crois que tu as assez bu
+Trop bu
+Matin en cellule de dégrisement. %d pièces d'amende et tu es libre
+Matin en cellule de dégrisement. Pas d'argent pour l'amende, on s'en souviendra
+Matin. Tu t'es réveillé hors du village, avec %d pièces en moins
+Levons nos chopes ! On dira du bien de toi ici. Réputation %d
+%s : on lit une sentence sur la place, condamné : %s. On peut le racheter au bourreau
+%s : la sentence a été exécutée
+tavernière
+tavernier
+On ne sert pas les gens comme toi
+Boire une chope : %d pièces
+Manger : %d pièces
+%s : la marmite est vide, plus de vivres
+Soupe chaude et pain. Ça cale
+Écouter les conversations
+Offrir une tournée : %d pièces
+Passer la nuit : %d pièces
+se repose à la taverne
+va à la taverne
+cuve son vin
+gardien de la cellule de dégrisement
+Boire de la saumure
+%s : ça va mieux ? Et qu'on ne t'y reprenne plus
+bourreau
+Je relâche le condamné contre des matériaux pour le village, mesures : %d
+Racheter le condamné : %s
+%s : tu as gagné, emmène-le. Ce village lui est interdit
+condamné
+écoute la sentence
+Déloger une pierre
+, abandonné
+personne n'y vit
+, grande ville
+Tous les villages ne deviendront pas des villes : un lieu a sa limite, et seule ton aide peut la relever. La faim, la ruine et le commerce perdu chassent les gens. Nourris-les et ils resteront. Une maison abandonnée n'est à personne, mais de nouveaux habitants peuvent venir.
+Trois meurtres dans un village, ou une évasion après un meurtre, et c'est la condamnation à mort. Rachète-toi avec des matériaux à la porte du cachot ou fuis tant qu'il est temps.
+Dans la taverne d'une ville, on peut boire, manger, entendre les nouvelles, offrir une tournée et passer la nuit. Quatre chopes d'affilée et tu te réveilles en cellule de dégrisement.
+bande
+dorure
+Fanal de poupe
+Lanterne de mouillage
+Lanterne de pont
+Lampe de cabine
+Lanterne en fer-blanc
+Coupelle à huile
+Bougeoir
+Candélabre
+Applique à bougies
+Lustre en roue
+Lustre
+Réverbère
+Brasero
+Lanterne citrouille
+Chaîne
+Trop bas ici : rien ne peut pendre
+Suspendre
+Accrocher au crochet
+Accrocher à la branche
+Fixer
+Clouer au mur
+Se suspend au plafond, à une poutre ou à une vergue
+Se fixe au mur ou au bordage
+Se pose sur une surface plane
+Autrement : 
+Suspension : %s m
+Pour l'accrocher plus bas, il faut une corde ou une chaîne
+: consumé
+Rien à brûler : recharge d'abord
+Plus bas
+Plus haut
+Balancer
+Rehausse du bord en planche séparée : début taillé en biais, fin sur le couple
+Éclaire longtemps et ne craint pas la pluie. S'accroche au mur, à une poutre, une vergue ou une branche.
+Le plus grand : visible de loin. Se fixe à la poupe ou au mur.
+Pour le mouillage. S'accroche partout.
+Vitres en corne : incassables. S'accroche partout.
+Suspendue dans un anneau, elle reste droite même quand le navire gîte.
+Une bougie derrière du fer-blanc percé : le vent ne l'éteint pas.
+Une mèche dans la graisse, on ne fait pas plus simple.
+Se pose sur la table.
+Trois bougies. Se pose sur la table.
+Deux bougies, se cloue au mur.
+Six bougies. Se suspend à une poutre ou au plafond.
+Six bougies sur une chaîne, au plafond.
+Se dresse dans la rue.
+Un panier de braises. Brûle du charbon de bois.
+Une bougie à l'intérieur.
+Sert à suspendre lustres et lanternes plus bas.
+%s : une nouvelle maison commence avec tes matériaux
+%s : merci ! %s servira au chantier
+Les villageois porteront ça au chantier
+sans bosses du sol
+sans constructions
+sans gens ni animaux
+vide, netteté 50%
+Tu tiendras encore environ %d heures
+Bien reposé : les forces reviennent plus vite, les blessures guérissent
+Mal dormi : la pluie t'a trempé
+Mal dormi : la faim et la soif t'ont gêné
+Dormi tant bien que mal : le sol est dur, il faut une couche ou un hamac
+Tu as sommeil
+Il faut dormir : les forces reviennent mal, les blessures ne guérissent pas
+Tes yeux se ferment. Dors, même par terre
+, bien reposé
+, sommeil
+La fatigue vient au fil de la journée, plus vite si tu cours, travailles dur ou es blessé. Le bout gris de la barre d'énergie, c'est la fatigue : les forces n'y reviendront qu'après le sommeil.
+Une nuit dans un lit, sur une couche ou dans un hamac efface toute la fatigue, à même le sol une partie seulement. Le froid, la pluie et la faim gênent le sommeil. Bien reposé, tu reprends des forces plus vite et tes blessures guérissent pendant quelques heures.
+Vise la tête : le coup est plus fort. Un animal blessé boite et s'affaiblit, et s'il s'enfuit, suis les gouttes au sol.
+lissage précédent
+bord du gazon comme un chemin
+Libère une case dans le sac : un rocher se porte à deux mains
+Retirer les cendres
+Bois mouillé : frotter prend deux fois plus de temps
+Une échelle pend au flanc : nage jusqu'à elle
+Le bord est haut et aucune échelle ne pend
+Monter à bord
+Pas de place où poser le pied à bord
+Fabrique un établi : 1 rondin, 4 bâtons, 2 cordes
+Sous la pluie, le bois est mouillé, le feu plus faible et se consume plus vite, et l'orage l'éteint : construis un abri.

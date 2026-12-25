@@ -21,7 +21,7 @@ vec3 unpack(vec2 e) {
 void vertex() {
 	kind = floor(UV.x + 0.5);
 	vec4 col = COLOR;
-	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME, CAMERA_POSITION_WORLD);
+	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME);
 	vec3 n = own_normal > 0.5 ? NORMAL : unpack(UV2);
 	vec4 p = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	float z = max(-p.z, 0.05);
