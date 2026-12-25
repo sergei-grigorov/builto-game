@@ -424,7 +424,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 		dir = dir.rotated(Vector3.UP, _way_off)
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp
-	var v := Vector3(velocity.x, 0, velocity.z).lerp(f, 1.0 - exp(-dt * (18.0 if _bar and state == "hunt" else 7.0)))  # у воды упирается всеми лапами
+	var v := Vector3(velocity.x, 0, velocity.z).lerp(f, 1.0 - exp(-dt * 7.0))
 	velocity = Vector3(v.x, velocity.y - 13.0 * dt, v.z)
 	if _afloat:
 		velocity.y = clampf((_wet - draft()) * 4.0, -1.2, 2.0)
@@ -662,13 +662,9 @@ func _barred() -> bool:
 		return true
 	if kind == "croc" or flat.length() < 0.4:
 		return false
-	# С разбега не встать как вкопанному, поэтому смотрит на четыре метра вперёд. Стоя - так же: иначе встал, запрет снялся, пошёл глубже.
-	for far: float in [0.9, 1.8, 2.7, 4.0]:
-		var p := global_position + flat.normalized() * minf(far, flat.length())
-		var l := G.world.water_level(p.x, p.z)
-		if l > -900.0 and l - G.world.surface(p.x, p.z, global_position.y + 1.5) > _ford() and G.water.covers(Vector3(p.x, l - 0.3, p.z)):
-			return true
-	return false
+	var p := global_position + flat.normalized() * minf(1.8, flat.length())
+	var l := G.world.water_level(p.x, p.z)
+	return l > -900.0 and l - G.world.surface(p.x, p.z, global_position.y + 1.5) > _ford() and G.water.covers(Vector3(p.x, l - 0.3, p.z))
 
 
 ## До какой глубины зверь заходит в воду сам: за добычей - по пояс.
@@ -817,7 +813,7 @@ func _hunt(dt: float) -> void:
 			return
 	_bar_t -= dt
 	if _bar_t < 0.0:
-		_bar_t = 0.1  # на бегу за десятую долю секунды - полметра вглубь
+		_bar_t = 0.2
 		_bar = _barred()
 	if gap < reach and _bite <= 0.0 and _foe.global_position.y - global_position.y < height() * 1.3 + 0.7:
 		if _walled(_foe.global_position):

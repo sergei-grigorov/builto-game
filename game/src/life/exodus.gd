@@ -346,10 +346,6 @@ func _step(b: Dictionary, dt: float) -> void:
 	var from := Rim.entry(p) if not on and Seaway.depth(p) < 0.4 else Vector3.INF
 	var near := Rim.near(p, true) if on else from != Vector3.INF
 	if near and not on:
-		if G.flat(from).distance_to(G.flat(p)) > 4.0 and not (b.way as Array).is_empty():
-			(b.way as Array).push_front(b.at)  # вошли сбоку: сперва на свою дорогу, а не мимо неё
-			p = from
-			b.at = G.arr(p)
 		_show(b, from)
 	elif not near and _men.has(b.id):
 		_hide(b)
