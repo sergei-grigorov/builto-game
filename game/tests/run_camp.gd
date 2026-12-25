@@ -12,6 +12,10 @@ func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "cow"
 	var home: Vector3 = await Y._flat(t)
+	for c in G.fauna.list.duplicate():
+		c.queue_free()
+	G.fauna.list.clear()
+	G.fauna._t = 1e9  # игрок стоит смирно у печи: случайный медведь его задирал
 	if only.contains("c"):
 		await _shelter(t, Y, home)
 	if only.contains("o"):

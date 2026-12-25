@@ -747,7 +747,8 @@ func _u(t: Node) -> void:
 	await t.sec(1.0)
 	t.ok(not K.low.ask.is_empty(), "три дня без толку: %s" % t.names())
 	K.low.reply(K.crew(), true)
-	t.ok(b.me and not b.job.is_empty(), "согласился работать: %s" % b.job.get("what", "-"))
+	# Дают поручение или, если уже доверяют, зовут с собой копать руду.
+	t.ok(b.me and (not b.job.is_empty() or b.ask == "mine"), "согласился работать: %s" % b.job.get("what", b.ask if b.ask != "" else "-"))
 	b.worked = G.sky.time - 3.2
 	await t.sec(1.0)
 	K.low.reply(K.crew(), false)

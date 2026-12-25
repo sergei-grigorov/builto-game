@@ -6,7 +6,7 @@
 
 Пачка: «сценарий,буквы,минуты,пометки» через точку с запятой. Полный список - check.list. Строка «прогоны: elder jes; shop o; menu»
 в сообщении коммита оставляет только названное; «save +BUILTO_RELOAD» - то же с такой переменной окружения, «shipyard k13 =1700» - с таким
-пределом в секундах.
+пределом в секундах, «defend c @11» - с зерном 11, «camp @7б» - повтор с обычным зерном (у него своё имя в журналах).
 """
 import json
 import os
@@ -48,8 +48,8 @@ def wanted(full, text):
         return full
     out = []
     for p in asked:
-        env = [w[1:] for w in p if re.fullmatch(r"\+BUILTO_\w+", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}", w)]
-        p = [w for w in p if w[0] not in "+="]
+        env = [w[1:] for w in p if re.fullmatch(r"\+BUILTO_\w+", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}|@\d{1,6}\w?", w)]
+        p = [w for w in p if w[0] not in "+=@"]
         was = len(out)
         same = [q for q in full if q[0] == p[0]]
         if len(p) == 1:
@@ -85,7 +85,8 @@ def plan():
 
 def play(what, letters, flags, log):
     """Один заход: (код, секунды, весь вывод)."""
-    args = ["--menu"] if what == "menu" else ["--auto", what, SEED] + ([letters] if letters else [])
+    seed = next((re.match(r"@(\d+)", k)[1] for k in flags if k[0] == "@"), SEED)
+    args = ["--menu"] if what == "menu" else ["--auto", what, seed] + ([letters] if letters else [])
     t = time.monotonic()
     with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
         # Своя папка у каждого: миры и настройки соседей не мешают.
@@ -138,7 +139,7 @@ def check(job):
     what, letters, _, flags = job
     flags = flags.split()
     smoke = "дым" in flags
-    tag = " ".join([letters] * bool(letters) + [k for k in flags if k.startswith("BUILTO_")])
+    tag = " ".join([letters] * bool(letters) + [k for k in flags if k.startswith(("BUILTO_", "@"))])
     if what != "menu" and not os.path.exists(f"{ROOT}/game/tests/run_{what}.gd"):
         return row(what, tag, 0, 0, 0, "пропуск: нет такого прогона", [], []), True, ""
     total = 0

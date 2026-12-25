@@ -454,9 +454,19 @@ func _fled(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	F.squad.mates.clear()
 	men = E._men.get(b.id, [])
 	b.step = "walk"
-	var from := G.vec(b.at)
 	Engine.time_scale = 3.0
-	await t.sec(18.0)
+	# Сперва просятся к игроку: стоят перед ним, пока ждут ответа. Не ответил - идут своей дорогой.
+	await t.sec(0.5)
+	t.ok(await t.till(func() -> bool: return not b.has("ring"), 30.0), "подождали ответа и пошли")
+	var from := G.vec(b.at)
+	for i in 9:
+		await t.sec(2.0)
+		if OS.has_environment("TRACE") and is_instance_valid(men[0]):
+			var o: Person = men[0]
+			print("      > шаг %s говорит %.1f сторонится %s вид %s скорость %s кадр %d: " % [b.step, o._talk, o._aside, o.state, o.velocity.snappedf(0.1), Engine.get_physics_frames()], "%s дорога %s, в обход воды %s, помехи %s, внутри %s, стена %s, упор %.1f, раз %d, выход %d" % [o.global_position.snappedf(0.1), Array(o._path).map(func(q: Vector3) -> Vector3: return q.snappedf(0.1)), Array(o._bank).slice(0, 2), Detour.near(o.global_position, o.global_position + Vector3(6, 0, 6)).map(func(r: Array) -> String: return "%s %.1f %.1f x %.1f" % [r[5], Route.gap(r, o.global_position), r[1], r[2]]), G.folk.at(o.global_position, 80.0).get("name", "-"), o.is_on_wall(), o._mark_t, o._path_v, o._way.size()])
+			for k in o.get_slide_collision_count():
+				var h := o.get_slide_collision(k)
+				print("          задел %s норм %s в %s" % [h.get_collider(), h.get_normal().snappedf(0.1), h.get_position().snappedf(0.1)])
 	Engine.time_scale = 1.0
 	if G.vec(b.at).distance_to(from) <= 8.0:
 		for o: Variant in men:

@@ -122,6 +122,7 @@ func _watch(c: Creature, secs: float, seen: Dictionary) -> bool:
 		if not is_instance_valid(instance_from_id(id)) or c.dead or c.state == "flee" and c._sulk > 20.0:
 			seen["итог"] = "убит" if not is_instance_valid(instance_from_id(id)) or c.dead else "прогнан"
 			return true
+	print("    зверь: ", c.state, " здоровье ", c.hp, " сердит до ", c._sulk, " до людей ", s.mates.map(func(m: Dictionary) -> int: return int(s.person(m).global_position.distance_to(c.global_position)) if s.person(m) else -1), " тревог ", G.folk.defend.now.size())
 	return false
 
 
@@ -235,7 +236,7 @@ func _halt() -> void:
 	var ready: bool = await T.till(func() -> bool: return s.halt.fire() != null and s.halt.done >= 2, 30.0)
 	T.ok(ready, "костёр горит, шалашей %d" % s.halt.done)
 	var fed: bool = await T.till(func() -> bool: return s.mates.all(func(m: Dictionary) -> bool: return m.has("supper")), 20.0)
-	T.ok(fed and s.count("bread") <= 8, "поужинали из ноши, осталось хлеба %d" % s.count("bread"))
+	T.ok(fed and s.count("bread") <= 8, "поужинали из ноши, осталось хлеба %d, не ели %s" % [s.count("bread"), s.mates.filter(func(m: Dictionary) -> bool: return not m.has("supper")).map(_who)])
 	_clock(23.0)
 	await T.sec(60.0)
 	print("    ночью: ", _all())

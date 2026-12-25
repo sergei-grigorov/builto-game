@@ -184,6 +184,10 @@ func _step(w: Dictionary, id: int) -> void:
 		w.calm += BEAT
 	if w.calm > 2.4 or w.t > 90.0:
 		now.erase(id)
+		if ok and _on.any(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person).alarm.get("id", 0) == id and (q as Person).alarm.do == "fight"):
+			c._sulk = maxf(c._sulk, 90.0)  # получил отпор или выдохся: на этих людей сегодня не пойдёт
+			if c.state != "flee":
+				drive_off(c, w.base)
 		if is_instance_valid(w.c) and (w.c as Creature).dead:
 			_spoils(w.c)
 		return

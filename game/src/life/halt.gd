@@ -230,7 +230,8 @@ func drive(b: Mate, q: Person, dt: float) -> Array:
 	var a := i * TAU / maxf(5.0, men().size()) + 0.6
 	var seat := at + Vector3(cos(a), 0, sin(a)) * (2.6 if night else 1.9)
 	var v := Brain.to(q, seat)
-	if v.length() > 0.8 and not q.state in ["sit", "sleep"]:
+	b._late = b._late + dt if v.length() < 4.0 and v.length() > 0.8 and q.state == "walk" else 0.0
+	if v.length() > 0.8 and b._late < 10.0 and not q.state in ["sit", "sleep"]:  # место занято или загорожено - садится, где стоит
 		q.state = "walk"
 		return [v, 1.8 if v.length() < 12.0 else 3.6]
 	if q.state != "sleep":
