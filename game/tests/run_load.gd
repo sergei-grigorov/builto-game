@@ -90,15 +90,6 @@ func _h() -> void:
 			u = Time.get_ticks_usec()
 			v._measure()
 			print("    обмер без новой обшивки %.1f мс" % ((Time.get_ticks_usec() - u) / 1000.0))
-		if EngineDebugger.is_active():
-			print("@@ обмер ", kind)
-			EngineDebugger.profiler_enable("scripts", true)
-			for i in 10:
-				v._measure()
-				v._redraw()
-				await T.get_tree().process_frame
-			EngineDebugger.profiler_enable("scripts", false)
-			print("@@ конец")
 		v.queue_free()
 		await T.sec(0.5)
 

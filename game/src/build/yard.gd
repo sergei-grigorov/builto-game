@@ -388,11 +388,7 @@ static func helps(id: String, t: Build.Piece) -> bool:
 
 static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, turn: float) -> Dictionary:
 	if st.id == "keel":
-		var q := _plan_keel(st, hit, t, yaw + deg_to_rad(turn))
-		# На уложенный раньше стапель киль кладут где бы он ни лежал.
-		if q.bad == "" and _rail(hit.position) == null and not (t and t.v == null and t.data.get("form", "") == "slipway"):
-			q.bad = Slip.site(hit.position, float((q.size as Vector3).x)).bad
-		return q
+		return _plan_keel(st, hit, t, yaw + deg_to_rad(turn))
 	if st.id == "slipway":
 		return Fittings_dress(Fittings.plan_slip(hit, t, yaw + deg_to_rad(turn)), st.id)
 	if st.id == "hammock":

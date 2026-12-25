@@ -259,12 +259,9 @@ func _order() -> void:
 	if laid:
 		_say(Lang.t("Киль лежит: длина %s м. Ширину и высоту задаёт первый шпангоут: борт %s м, ширина %s м. Надстройки, палубы, мачты и цвет меняются дальше.") % [G.fmt(float(o.l)), G.fmt(float(o.h)), G.fmt(float(o.w) * 2.0)])
 	else:
-		_row(Lang.t("По образцу"), [["dinghy", Lang.t("Шлюпка, 6 м")], ["sloop", Lang.t("Шлюп, 7 м")], ["longboat", Lang.t("Баркас, 9 м")], ["cutter", Lang.t("Тендер, 10 м")], ["ketch", Lang.t("Кеч, 13 м")], ["brig", Lang.t("Бриг, 17 м")], ["galleon", Lang.t("Галеон, 24 м")]].map(func(q: Array) -> Array: return [q[1], func() -> void:
+		_row(Lang.t("По образцу"), [["dinghy", Lang.t("Шлюпка, 6 м")], ["sloop", Lang.t("Шлюп, 7 м")], ["longboat", Lang.t("Баркас, 9 м")], ["cutter", Lang.t("Тендер, 10 м")], ["ketch", Lang.t("Кеч, 13 м")], ["brig", Lang.t("Бриг, 17 м")], ["galleon", Lang.t("Галеон, 24 м")], ["indiaman", Lang.t("Ост-индец, 34 м")]].map(func(q: Array) -> Array: return [q[1], func() -> void:
 			y.order(0.0, q[0])
 			_show(), o.model == q[0]]))
-		_row(Lang.t("Большие корабли"), [["indiaman", Lang.t("Индиаман, 2 палубы")], ["indiaman3", Lang.t("Индиаман, 3 палубы")], ["indiaman4", Lang.t("Индиаман, 4 палубы")], ["liner50", Lang.t("50-пушечный")], ["liner64", Lang.t("64-пушечный")], ["liner74", Lang.t("74-пушечный")], ["liner2", Lang.t("Линейный 2-го ранга")], ["liner1", Lang.t("Линейный 1-го ранга")]].map(func(q: Array) -> Array: return [q[1], func() -> void:
-			y.order(0.0, q[0])
-			_show(), o.model == q[0]]), 2)
 		_step(Lang.t("Длина киля"), Lang.t("%s м") % G.fmt(float(o.l)), _long(-1.0), _long(1.0), ["−5", _long(-5.0), "+5", _long(5.0)])
 	if not laid or y.ship().ribs.is_empty():
 		_step(Lang.t("Ширина корпуса"), Lang.t("%s м") % G.fmt(float(o.w) * 2.0), _size("w", -0.1), _size("w", 0.1))
@@ -300,13 +297,7 @@ func _order() -> void:
 
 func _long(d: float) -> Callable:
 	return func() -> void:
-		var l := clampf(snappedf(float(y.o.l) + d, 1.0), 6.0, 60.0)
-		var was := str(y.o.model)
-		var own := Shipwright.RATED.has(was) and l >= 26.0
-		if own and l < Draft.least(float(Draft.model(was, l).h)):
-			_tell(Lang.t("Столько палуб держит судно от %d м") % Draft.least(float(Draft.model(was, l).h)), "bad")
-			return
-		y.order(l, was if own else "")  # палуб у большого корабля столько же и на другой длине
+		y.order(clampf(snappedf(float(y.o.l) + d, 1.0), 6.0, 40.0))
 		_show()
 
 
@@ -318,10 +309,9 @@ func _size(k: String, d: float) -> Callable:
 		if k == "w":
 			v = clampf(v, maxf(0.7, l * 0.10), l * 0.24)
 		else:
-			v = clampf(v, 0.8, l * Draft.TALL)
+			v = clampf(v, 0.8, l * 0.30)
 			# Палубы остаются на том же расстоянии от кромки борта.
 			var ds: Array = (y.o.decks as Array).map(func(q: float) -> float: return snappedf(q + v - was, 0.05)).filter(func(q: float) -> bool: return q > 0.3)
-			y.o.ports = Draft.shift(y.o.ports, ds.size() - (y.o.decks as Array).size())
 			y.o.decks = ds if not ds.is_empty() else [snappedf(v * 0.5, 0.05)]
 		y.set_opt(k, v)
 		_show()
@@ -692,7 +682,6 @@ func _decks() -> void:
 		var n := ds.duplicate()
 		if d < 0 and n.size() > 1:
 			n.pop_front()
-			y.o.ports = Draft.shift(o.ports, -1)
 		elif d > 0:
 			var low := snappedf(float(n[0]) - Draft.HEAD, 0.05)
 			var need := (sole + Draft.HEAD if sole > 0.0 else 1.6) - low
@@ -700,16 +689,12 @@ func _decks() -> void:
 				if y.ship() and not y.ship().ribs.is_empty():
 					_tell(Lang.t("Палубе в рост не хватает %s м высоты, а шпангоуты уже стоят") % G.fmt(need), "bad")
 					return
-				if Draft.least(float(o.h) + need) > float(o.l):
-					_tell(Lang.t("Столько палуб держит судно от %d м") % Draft.least(float(o.h) + need), "bad")
-					return
 				# Шпангоутов ещё нет: борт просто закладывают выше.
 				n = n.map(func(v: float) -> float: return snappedf(v + need, 0.05))
 				low = snappedf(low + need, 0.05)
 				y.o.h = snappedf(float(o.h) + need, 0.05)
 				G.say(Lang.t("Борт поднят до %s м, чтобы под каждой палубой ходить в рост") % G.fmt(float(y.o.h)), "ok")
 			n.push_front(low)
-			y.o.ports = Draft.shift(o.ports, 1)
 		y.set_opt("decks", n)
 		_show()
 	_step(Lang.t("Палуб под ней"), str(ds.size() - 1), more.call(-1), more.call(1))
@@ -1007,7 +992,7 @@ func _ports() -> void:
 	var all := 0
 	for i in range(ds.size() - 1, -1, -1):
 		var key := "deck%d" % i
-		var name := Lang.t("Главная палуба") if i == ds.size() - 1 else Lang.t("Палуба под ней") if i == ds.size() - 2 else Lang.t("Средняя палуба") if i > 0 else Lang.t("Нижняя палуба")
+		var name := Lang.t("Главная палуба") if i == ds.size() - 1 else Lang.t("Палуба под ней") if i == ds.size() - 2 else Lang.t("Нижняя палуба")
 		var now := int(o.ports[i]) if i < (o.ports as Array).size() else 0
 		_guns_row(key, name, now, func(v: int) -> void:
 			var n: Array = (o.ports as Array).duplicate()

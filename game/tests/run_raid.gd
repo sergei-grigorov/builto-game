@@ -318,9 +318,15 @@ func _z() -> void:
 	W.declare(home, prey, "проверка")
 	T.ok(S.foray.order("raid", prey, S.mates)[0], "ушли")
 	Engine.time_scale = 2.0
-	await T.sec(6.0)
-	var far := S.person(S.mates[0]).global_position.distance_to(G.vec(S.foray.now.from))
+	var from: Vector3 = S.person(S.mates[0]).global_position
+	for i in 5:
+		await T.sec(2.0)
+		var o := S.person(S.mates[0])
+		if o:
+			print("    идёт: %s, %s, скорость %.1f, до цели %.0f м, путь %d, выход %d, обход воды %d, бой %s, шаг %s" % [o.global_position.snappedf(0.1), o.state, o.velocity.length(), G.flat(o.global_position - G.vec(S.foray.now.at)).length(), o._path.size(), o._way.size(), o._bank.size(), (o.brain as Mate).trip != null, S.foray.now.stage])
+	var far := S.person(S.mates[0]).global_position.distance_to(from)
 	S.foray.recall()
+	T.ok(far > 8.0, "до того шли: %.0f м" % far)
 	T.ok(S.foray.now.stage == "back", "отозвали с полдороги: %.0f м" % far)
 	var ok: bool = await T.till(func() -> bool: return not S.foray.on(), 60.0)
 	T.ok(ok and S.mates.size() == 4 and int(prey.rep) == 20 and not S.mates.any(func(m: Dictionary) -> bool: return m.has("foray") or m.has("shame")), "вернулись, ничего не сделав: имя %d" % int(prey.rep))
@@ -363,6 +369,8 @@ func _u() -> void:
 		b.pressed.emit()
 	await T.sec(0.3)
 	T.ok(S.foray.on() and S.foray.now.v == prey.id, "кнопка послала людей: %s" % S.foray.note())
+	G.hud.open("squad")  # послали - экран закрылся
+	await T.sec(0.4)
 	b = _find(G.hud.screen, Lang.t("Чужая деревня..."))
 	if b:
 		b.pressed.emit()
