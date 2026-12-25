@@ -209,11 +209,7 @@ func _install(t: Node) -> void:
 	var where := {}
 	var seen := {}
 	var roped := 0
-	# Предел - по шагам физики, а не по кадрам: быстрой игре на ту же погрузку нужно больше кадров, а не больше времени.
-	var from_step := Engine.get_physics_frames()
-	var turns := 0
-	while Engine.get_physics_frames() - from_step < 60 * 90:
-		turns += 1
+	for i in 900:
 		await t.get_tree().process_frame
 		if l.over or not is_instance_valid(l.node):
 			if l.over:
@@ -235,7 +231,6 @@ func _install(t: Node) -> void:
 		deep = minf(deep, p.y) if n == "down" else deep
 		await t.sec(0.05)
 	Engine.time_scale = 1.0
-	print("    погрузка: шагов физики %d, проходов проверки %d (раньше предел был 900)" % [Engine.get_physics_frames() - from_step, turns])
 	var y := float(Berth.levels(v)[d].y)
 	t.ok(l.over and l.end == "", "довезли: %s" % l.end)
 	t.ok(["strap", "up", "over", "down", "draw", "free", "roll", "lash"].all(func(q: String) -> bool: return seen.has(q)), "все шаги были: %s" % [seen.keys()])

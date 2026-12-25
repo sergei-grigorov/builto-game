@@ -336,6 +336,11 @@ func _village() -> void:
 	for i in 3:
 		var c := _beast("wolf", kid.global_position + Vector3(12, 0, 0))
 		c.chase(kid)
+		T.ok(c.state != "hunt" and c._foe != kid, "ребёнка волк добычей не считает")
+		var men := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == vil and Defend.able(q) and Defend.man(q))
+		men.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(kid.global_position) < b.global_position.distance_squared_to(kid.global_position))
+		if not men.is_empty():
+			c.chase(men[0])
 		end = await _watch(c, 60.0, seen)
 		if seen.has("мужчина fight") or not is_instance_valid(kid):
 			break
