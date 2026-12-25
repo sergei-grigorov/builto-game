@@ -4,7 +4,6 @@ extends RigidBody3D
 ## набирает воду через пробоины и тонет; затонувшее остаётся лежать на дне.
 
 const CELL := 0.4
-const GUN_BAY := 6.0  # м борта на одну кучку пушек
 
 var parts: Array[Build.Piece] = []  # xf - местное положение
 var water := 0.0  # кубометры в трюме
@@ -994,10 +993,9 @@ func _redraw() -> void:
 		if Notch.of(p.data):
 			hewn[p] = p
 			continue
-		# У большого судна пушки лежат кучками по ряду и куску борта: ближняя кучка подробная, дальние проще, а с верхней палубы нижних
-		# не видно вовсе. По одной они стоили бы стопушечному кораблю сотни вызовов.
+		# У большого судна каждая пушка сама по себе: ближняя подробная, дальние проще, а с верхней палубы нижних не видно вовсе.
 		# Обстановка каюты видна только изнутри и в окна кормы.
-		var key := p.mesh + ("@%d:%d" % [roundi(p.xf.origin.y * 2.0), floori(p.xf.origin.z / GUN_BAY)] if p.fix == "cannon" and parts.size() > 600 else "#" if p.data.get("cabin", false) else "")
+		var key := p.mesh + ("@%d" % p.get_instance_id() if p.fix == "cannon" and parts.size() > 600 else "#" if p.data.get("cabin", false) else "")
 		if not g.has(key):
 			g[key] = []
 			tints[key] = PackedColorArray()
@@ -1417,7 +1415,7 @@ func _under_canvas() -> void:
 	if led:
 		return  # ход держит капитан в строю
 	var c := G.folk.fleet.of(self)
-	var k := (lerpf(0.45, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
+	var k := (lerpf(0.45 if hands() <= 12.0 else 0.22, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
 	# У больших судов полотна тянут сильнее: иначе тридцать тонн под всеми парусами еле ползут.
 	k *= lerpf(1.0, 2.1, smoothstep(3000.0, 30000.0, mass))
 	apply_central_force(Vector3(f.x, 0, f.z) * k)
@@ -1507,7 +1505,7 @@ func _mast_strain() -> void:
 
 ## Сколько рук нужно, чтобы судно шло в полную силу.
 func hands() -> float:
-	return 1.0 if _len < 10.0 else ceilf((_len - 5.0) / 2.6)
+	return float(Complement.of(self).work)
 
 
 ## Сила упряжки: повозку тянут запряжённые звери, по две верёвки на каждого.

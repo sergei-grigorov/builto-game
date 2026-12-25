@@ -256,7 +256,7 @@ func _mine() -> Squad:
 
 ## На сколько суток хватит еды.
 static func days(c: Squad) -> float:
-	return c.court.mutiny._meals() * Squad.MEAL / maxf(1.0, c.mates.size())
+	return c.court.mutiny._meals() * Squad.MEAL / maxf(1.0, c.heads())
 
 
 static func _voice(c: Squad) -> String:
