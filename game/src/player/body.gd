@@ -4,7 +4,8 @@ extends Node3D
 ## Видно, когда смотришь вниз, сидишь, лежишь или едешь верхом.
 
 const BACK := 0.22  # на столько тело позади глаз, чтобы не заглядывать внутрь рубахи
-const NECK := 1.62  # высота глаз лежащего вдоль тела
+const BOW := 0.20  # и ещё на столько, когда смотришь под ноги
+const NECK := 1.44  # где вдоль тела глаза лежащего: ворот остаётся за краем взгляда
 
 var _sk: Limbs
 var _walk := 0.0
@@ -81,4 +82,7 @@ func follow(p: Player, o: Vector3, eye: float, dt: float) -> void:
 				_sk.pose("leg" + q, Vector3(s * swing * a * (-1.0 if q == "R" else 1.0) + bend * 0.9, 0, 0), k)
 			_sk.pose("chest", Vector3(-bend * 0.25, s * 0.06 * a, 0), k)
 	_sk.shift("hips", Vector3(0, -down, 0), k)
-	global_transform = Transform3D(turn, o + turn * Vector3(0, 0, BACK if how == "stand" else -0.04 if how != "ride" else 0.05))
+	# Глядя под ноги, человек вытягивает шею вперёд: туловище остаётся позади глаз, и видна грудь спереди, а не ворот изнутри.
+	var bow := smoothstep(0.5, 1.4, -p.pitch)
+	var back := BACK if how != "ride" else 0.12
+	global_transform = Transform3D(turn, o + turn * Vector3(0, -0.04 * bow, back + BOW * bow))
