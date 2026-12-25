@@ -1,0 +1,49 @@
+Builto
+Copyright (c) 2026 Sergei Grigorov (Сергей Григоров), https://github.com/sergei-grigorov
+Все права защищены. All rights reserved.
+
+ПО-РУССКИ
+
+Исходный код, модели, картинки, тексты и иные материалы этого репозитория
+(далее - Материалы) принадлежат автору. Репозиторий открыт для просмотра.
+Это не открытая лицензия.
+
+Без предварительного письменного разрешения автора запрещено:
+- использовать Материалы целиком или частями, в том числе в своих проектах;
+- копировать, изменять, переводить и перерабатывать их;
+- собирать из них игру, распространять, публиковать, продавать и передавать
+  Материалы или сборки третьим лицам;
+- использовать название Builto и оформление игры.
+
+Права, которые пользователи GitHub получают по условиям самого GitHub
+(просмотр и форк средствами сайта), сохраняются и других прав не дают.
+
+Чужие составляющие (движок Godot, godot-cpp, шрифты, звуки и другие, см.
+docs/credits.md) распространяются по собственным лицензиям, и этот файл
+их не ограничивает.
+
+Материалы предоставляются «как есть», без каких-либо гарантий.
+За разрешением обращайтесь к автору: https://github.com/sergei-grigorov
+
+IN ENGLISH
+
+The source code, models, images, texts and other materials in this repository
+(the "Materials") belong to the author. The repository is public for viewing
+only. This is not an open source license.
+
+Without the author's prior written permission you may not:
+- use the Materials, in whole or in part, including in your own projects;
+- copy, modify, translate or create derivative works of them;
+- build the game from them, or distribute, publish, sell or transfer the
+  Materials or any builds to third parties;
+- use the Builto name or the look of the game.
+
+Rights granted to GitHub users by the GitHub Terms of Service (viewing and
+forking through the site) remain in effect and grant nothing beyond that.
+
+Third-party components (the Godot engine, godot-cpp, fonts, sounds and others,
+see docs/credits.md) are covered by their own licenses, which this file does
+not restrict.
+
+The Materials are provided "as is", without warranty of any kind.
+For permission, contact the author: https://github.com/sergei-grigorov
