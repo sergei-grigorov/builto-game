@@ -82,6 +82,10 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(0.2)
 		if not c in F.lumber.list:
 			break
+	# Игрок рядом с дорогой - последний отрезок идут ногами, это не по часам.
+	Engine.time_scale = 4.0
+	await t.till(func() -> bool: return not c in F.lumber.list, 300.0)
+	Engine.time_scale = 1.0
 	var got: float = (v.crew as Crew).pile if is_instance_valid(v.get("crew")) else float(v.pile)
 	t.ok(not c in F.lumber.list and got > 20.0 and not v.has("cut"), "дома брёвен прибавилось: %.0f" % got)
 	var e: Dictionary = F.save()
