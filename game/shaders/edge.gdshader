@@ -35,7 +35,10 @@ void fragment() {
 	if (kind.z > 0.0) {
 		vec2 here = textureLod(lawn_map, place.xz / 128.0, 0.0).rg;
 		float sure = kind.z * clamp(here.y * 4.0 - 1.0, 0.0, 1.0);
-		if (sure > 0.02) {
+		if (here.x < 0.004 || here.x > 0.996) {
+			// До края больше полуметра: ни круглого бока, ни тени от дёрна здесь нет.
+			if (sure > 0.5) grass = step(0.5, here.x);
+		} else if (sure > 0.02) {
 			vec3 q = turf_edge(place, CAMERA_POSITION_WORLD, here, sure, top_at, low, bend);
 			grass = sure > 0.5 ? q.x : grass;
 			dark = q.y;
