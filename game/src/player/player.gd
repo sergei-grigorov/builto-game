@@ -911,6 +911,16 @@ func crushed(dmg: float) -> void:
 	hurt(clampf(dmg, 2.0, 30.0), Lang.t("завалило в шахте") if deep > 1.0 else Lang.t("придавило"))
 
 
+## Ударило по ногам: толкнуло, а с разгона и сбило с ног.
+func felled(dmg: float, push: Vector3, why: String) -> void:
+	hurt(dmg, why)
+	if dead or not active:
+		return
+	velocity += push * 0.8
+	if dmg > 14.0 and is_on_floor() and not in_water and rest == "" and deck == null and not climbing:
+		settle("lie", global_position)
+
+
 func save() -> Dictionary:
 	return {"p": G.arr(global_position), "yaw": yaw, "pitch": pitch, "health": health, "food": food, "thirst": thirst, "energy": energy, "fresh": fresh, "rested": rested, "warmth": warmth, "ill": ill, "home": null if home == Vector3.INF else G.arr(home), "bag": bag.save()}
 
