@@ -245,71 +245,15 @@ static func scroll() -> ScrollContainer:
 
 
 static func line(c: CanvasItem, p: Vector2, s: float, pts: Array, w: float, col: Color) -> void:
-	var pen := Pen.new()
-	pen.line(p, s, pts, w, col)
-	pen.put(c)
-
-
-## Несколько штрихов одной сеткой. Движок каждую черту и каждый кружок рисует отдельным вызовом, и значок бега стоил их восемнадцать.
-## Край мягкий на FEATHER точек, как у самого движка.
-class Pen:
-	const FEATHER := 1.5
-	const IN := 0.5  # подобрано наложением на то, как рисует черту сам движок
-	const ROUND := 32
-	var _p := PackedVector2Array()
-	var _c := PackedColorArray()
-	var _i := PackedInt32Array()
-
-	func put(c: CanvasItem) -> void:
-		if not _i.is_empty():
-			RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), _i, _p, _c)
-
-	func _dot(at: Vector2, col: Color) -> int:
-		_p.append(at)
-		_c.append(col)
-		return _p.size() - 1
-
-	func disc(o: Vector2, r: float, col: Color) -> void:
-		r -= IN
-		var clear := Color(col, 0.0)
-		var at := _p.size()
-		for k in ROUND:
-			var d := Vector2.from_angle(k * TAU / ROUND)
-			_dot(o + d * r, col)
-			_dot(o + d * (r + FEATHER), clear)
-		for k in ROUND:
-			var a := at + k * 2
-			var b := at + (k + 1) % ROUND * 2
-			if k > 0 and k < ROUND - 1:
-				_i.append_array([at, a, b])
-			_i.append_array([a, a + 1, b + 1, a, b + 1, b])
-
-	## Ломаная: на сгибе бока сходятся углом, концы и сгибы закрыты кружками.
-	func line(p: Vector2, s: float, pts: Array, w: float, col: Color) -> void:
-		var a := PackedVector2Array()
-		for q: Array in pts:
-			a.append(p + Vector2(q[0], q[1]) * s)
-		var h := w * s * 0.5 - IN
-		var clear := Color(col, 0.0)
-		var n := a.size()
-		var at := _p.size()
-		for k in n:
-			var x0 := (a[k] - a[maxi(k - 1, 0)]).normalized()
-			var x1 := (a[mini(k + 1, n - 1)] - a[k]).normalized()
-			if k == 0:
-				x0 = x1
-			elif k == n - 1:
-				x1 = x0
-			var y := (x0.orthogonal() + x1.orthogonal()).normalized()
-			y /= maxf(0.35, y.dot(x0.orthogonal()))
-			for e: float in [h + FEATHER, h, -h, -h - FEATHER]:
-				_dot(a[k] + y * e, col if absf(e) <= h else clear)
-		for k in n - 1:
-			for j in 3:
-				var q := at + k * 4 + j
-				_i.append_array([q, q + 4, q + 5, q, q + 5, q + 1])
-		for q in a:
-			disc(q, w * s * 0.5, col)
+	var a := PackedVector2Array()
+	for q: Array in pts:
+		a.append(p + Vector2(q[0], q[1]) * s)
+	if a.size() == 2:
+		c.draw_line(a[0], a[1], col, w * s, true)
+	else:
+		c.draw_polyline(a, col, w * s, true)
+	for q in a:
+		c.draw_circle(q, w * s * 0.5, col, true, -1.0, true)
 
 
 static func shape(c: CanvasItem, p: Vector2, s: float, pts: Array, col: Color) -> void:
@@ -324,10 +268,8 @@ static func shape(c: CanvasItem, p: Vector2, s: float, pts: Array, col: Color) -
 static func glyph(c: CanvasItem, n: String, p: Vector2, s: float, col := IV) -> void:
 	match n:
 		"hand":
-			var pen := Pen.new()
 			for q: Array in [[[-7, 2], [-8, -11]], [[-2, 0], [-2, -15]], [[3.3, 0], [4, -13]], [[8, 3], [9.5, -7]], [[-9, 8], [-15, 1]]]:
-				pen.line(p, s, q, 4.6, col)
-			pen.put(c)
+				line(c, p, s, q, 4.6, col)
 			c.draw_style_box(box(col, 7 * s, 0), Rect2(p + Vector2(-10, -1) * s, Vector2(20.5, 16) * s))
 		"bag":
 			c.draw_arc(p + Vector2(0, -11) * s, 5.6 * s, PI, TAU, 12, col, 2.8 * s, true)
@@ -398,12 +340,10 @@ static func glyph(c: CanvasItem, n: String, p: Vector2, s: float, col := IV) -> 
 				c.draw_circle(p + Vector2(-6 + x * 6, -2) * s, 1.9 * s, INK, true, -1.0, true)
 		"jump", "crouch":
 			var j := n == "jump"
-			var pen := Pen.new()
-			pen.disc(p + Vector2(2 if j else 5, -17) * s, 4.7 * s, col)
+			c.draw_circle(p + Vector2(2 if j else 5, -17) * s, 4.7 * s, col, true, -1.0, true)
 			var g: Array = [[[1, -9], [-1, 3]], [[-1, 3], [7, 8], [4, 16]], [[-1, 3], [-7, 9], [-13, 8]], [[1, -8], [10, -12], [12, -19]], [[1, -8], [-7, -5], [-11, -11]]] if j else [[[2, -9], [-6, 3]], [[-6, 3], [6, 4], [4, 15], [9, 15]], [[-6, 3], [-4, 14], [-12, 14]], [[2, -8], [10, 0], [14, -3]]]
 			for q: Array in g:
-				pen.line(p, s, q, 4.6, col)
-			pen.put(c)
+				line(c, p, s, q, 4.6, col)
 		"check":
 			line(c, p, s, [[-9, 1], [-3, 8], [10, -7]], 4.0, col)
 		"more":

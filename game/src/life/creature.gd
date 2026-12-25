@@ -590,17 +590,7 @@ func _walled(p: Vector3) -> bool:
 
 
 ## Зол, но сперва даёт уйти.
-## Детей зверь добычей не считает: ребёнок убежит, а он займётся другим.
-func _spares(foe: Node3D) -> bool:
-	if foe is Person and (foe as Person).kid:
-		(foe as Person).startle(global_position)
-		return true
-	return false
-
-
 func _growl(foe: Node3D) -> void:
-	if _spares(foe):
-		return
 	_foe = foe
 	state = "warn"
 	_t = d.warn
@@ -633,8 +623,6 @@ func _warn(dt: float) -> void:
 
 ## Погнался.
 func chase(foe: Node3D) -> void:
-	if _spares(foe):
-		return
 	state = "hunt"
 	_foe = foe
 	_chase = 0.0

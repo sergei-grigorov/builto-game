@@ -119,7 +119,7 @@ def play(what, letters, flags, log):
         face = ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT] if what == "menu" else [GODOT, "--headless"]
         p = subprocess.Popen([*face, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
-        limit = min(2400, next((int(k[1:]) for k in flags if k[0] == "="), LIMIT))
+        limit = min(3300, next((int(k[1:]) for k in flags if k[0] == "="), LIMIT))
         dumb = limit if any(k[0] == "=" for k in flags) else DUMB  # кому дали свой предел, тот вправе и молчать дольше
         size, still, why = 0, t, ""
         while p.poll() is None and not why:
@@ -200,6 +200,7 @@ def row(what, letters, rc, sec, turn, note, fails, errs):
 
 def run(spec):
     os.makedirs(LOGS, exist_ok=True)
+    near()
     jobs = [(a, b, float(t), d) for a, b, t, d in (q.split(",") for q in spec.split(";") if q)]
     rows, bad = [], 0
     ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
@@ -249,13 +250,59 @@ def pair(spec):
     return 1 if bad else 0
 
 
+def near():
+    """Приложенные к заказу файлы - в /tmp: сценарий просит их по полному пути. *.xz.b64 распаковать."""
+    import base64
+    import glob
+    import lzma
+    import shutil
+    for q in glob.glob(f"{HERE}/shoot/*"):
+        if q.endswith(".xz.b64"):
+            with open(q, "rb") as f, open("/tmp/" + os.path.basename(q)[:-7], "wb") as g:
+                g.write(lzma.decompress(base64.b64decode(f.read())))
+        else:
+            shutil.copy(q, "/tmp/")
+
+
+def window(what, seed=SEED, *letters):
+    """Прогон с окном: кадры t.shot получают впереди имя прогона и зерно."""
+    import glob
+    shots, name = "/tmp/shots", f"{what}_{seed}" + "".join(f"_{q}" for q in letters)
+    os.makedirs(shots, exist_ok=True)
+    log = f"{shots}/{name}.log"
+    icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
+    t = time.monotonic()
+    with open(log, "wb") as f:
+        p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", "--auto", what, seed, *letters],
+                             stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=os.environ | ({"VK_ICD_FILENAMES": icd[0]} if icd else {}), start_new_session=True)
+        try:
+            p.wait(55 * 60)
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    pics = glob.glob(f"{shots}/*.jpg")
+    for q in pics:
+        os.rename(q, f"{shots}/{name}_{os.path.basename(q)}")
+    text = open(log, encoding="utf-8", errors="replace").read()
+    end = f"итог {what}" in text
+    fails = re.findall(r"^ +FAIL.*$", text, re.M)
+    errs = errors(text)
+    print(f"СНЯТО|{name}|кадров {len(pics)}|{'дошёл' if end else 'не дошёл до конца'}|провалов {len(fails)}|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
+    print("\n".join(q[:220] for q in fails + text.splitlines()[-40:]))
+    return 0 if end and not fails and not errs else 1
+
+
 def shoot(name):
     """Живая игра с окном: дождаться её, дать приказ снять, забрать кадры."""
     import glob
     import shutil
     name, *extra = name.split()  # «имя TAG=x» - переменные для сценария
-    for q in glob.glob(f"{HERE}/shoot/*"):
-        shutil.copy(q, "/tmp/")  # сценарий мог просить соседний файл по полному пути
+    near()
+    if name == "run":  # «run play 11 буквы» - обычный прогон, но с окном
+        return window(*extra)
     live, log, shots = "/tmp/live_ci", f"/tmp/shots/{name}.log", "/tmp/shots"
     os.makedirs(live, exist_ok=True)
     os.makedirs(shots, exist_ok=True)

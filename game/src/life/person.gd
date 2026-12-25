@@ -197,85 +197,6 @@ func flee(from: Vector3) -> void:
 	_goal = global_position + ((global_position - from) * Vector3(1, 0, 1)).normalized() * 14.0
 
 
-## Детей ранить нельзя никому и ничем: ребёнок пугается, кричит и бежит к взрослым. who - кто напугал, если это игрок, взрослые вступятся.
-## hit - задел самого ребёнка, а не замахнулся рядом.
-func startle(from: Vector3, who: Node3D = null, hit := true) -> void:
-	if not kid or dead:
-		return
-	var fresh := _scare < 2.0
-	if alarm.is_empty() and not tied and collision_layer != 0:
-		if state in ["sleep", "sit"] or _lying:
-			_get_up()
-		state = "walk"
-		_talk = 0.0
-		var to := _to_grown(from)
-		if to == Vector3.INF:
-			flee(from if G.flat(from - global_position).length() > 0.3 else global_position + global_basis.z)
-		else:
-			_drop_steps()
-			_goal = to
-			_scare = clampf(G.flat(to - global_position).length() / 4.6 + 1.0, 3.5, 9.0)
-	if not fresh:
-		return
-	G.snd.say(self, "hurt", 4.0)
-	if who == G.player:
-		_defended(hit)
-
-
-## К кому бежать: ближайший взрослый, но не мимо того, кто напугал. Встать у него за спиной.
-func _to_grown(from: Vector3) -> Vector3:
-	var best := Vector3.INF
-	var bd := 34.0
-	var off := (global_position - from) * Vector3(1, 0, 1)
-	for q in G.folk.people:
-		if not is_instance_valid(q) or q.kid or q.guest or q.dead or not is_same(q.village, village) or q.brain is War.Warrior:
-			continue
-		var v := (q.global_position - global_position) * Vector3(1, 0, 1)
-		if v.length() > bd or off.length() < 12.0 and v.length() > 1.0 and v.normalized().dot(off.normalized()) < -0.2:
-			continue
-		bd = v.length()
-		best = q.global_position + ((q.global_position - from) * Vector3(1, 0, 1)).normalized() * 1.4
-	return best
-
-
-## Взрослые вступаются за ребёнка: на замах злятся, за попадание спрос как за удар.
-func _defended(hit: bool) -> void:
-	if village.is_empty() or guest or not G.folk.trial.now.is_empty():
-		return
-	var near: Array[Person] = []
-	for q in G.folk.people:
-		if is_instance_valid(q) and _adult_near(q):
-			near.append(q)
-	if near.is_empty():
-		return
-	near.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
-	G.snd.say(near[0], "no", 3.0)
-	G.say(Lang.t("%s: не тронь ребёнка!") % near[0].pname, "bad")
-	village.rep = int(village.rep) - (15 if hit else 4)
-	if hit:
-		G.folk.gossip.bad(village, "hit", 15, true, {"saw": near[0].index, "victim": index, "proof": 1.0})
-	if G.folk.trial.now.is_empty():
-		_rile(12.0 if hit else 5.0)
-
-
-func _adult_near(q: Person) -> bool:
-	return is_same(q.village, village) and not q.kid and not q.guest and not q.dead and q.brain == null and q.state != "sleep" and q.global_position.distance_to(global_position) < 18.0
-
-
-## Взрослые рядом злятся. Дети не дерутся: им бы за чью-нибудь спину.
-func _rile(t: float) -> void:
-	for q in G.folk.people:
-		if is_instance_valid(q) and q.village == village and not q.kid and q.global_position.distance_to(global_position) < 18.0:
-			q._angry = t
-
-
-## Игрок замахнулся на человека: дети рядом разбегаются.
-static func scatter(at: Vector3) -> void:
-	for q: Person in G.folk.people.duplicate():
-		if is_instance_valid(q) and q.kid and not q.dead and q.global_position.distance_to(at) < 6.0:
-			q.startle(G.player.global_position, G.player, false)
-
-
 var _leap := 0.0  # отбегает от падающего дерева
 var _leap_to := Vector3.ZERO
 
@@ -315,7 +236,6 @@ func _want_tool() -> String:
 	return "rod" if role == "fisher" else Folk.arm(village, {"farmer": "hoe", "builder": "hammer", "smith": "hammer", "hunter": "axe"}.get(role, ""))
 
 
-var hover := 0.0  # сколько ещё ждать, пока под ногами появится мостовая
 var _acc := 0.0
 var _dodge := 0.0
 var _hand := 1.0
@@ -336,12 +256,6 @@ func _physics_process(dt: float) -> void:
 			return
 		dt = _acc
 		_acc = 0.0
-	if hover > 0.0:
-		# Стоит на мостовой, а её плит ещё нет: мир только собирается. Ждёт, а не проваливается на дно под набережной.
-		hover -= dt
-		if G.ray(global_position + Vector3(0, 0.5, 0), global_position - Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty():
-			return
-		hover = 0.0
 	if not G.terrain.loaded(global_position):
 		if not _way.is_empty():
 			# Дома, к чьей двери шёл, здесь ещё нет. Иначе на краю построенной земли его водило бы туда-сюда: дорожкой к двери, делом обратно.
@@ -1995,9 +1909,6 @@ func _arrive() -> void:
 
 
 func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
-	if kid:
-		startle(_from, who)
-		return
 	if who is Person and (brain is War.Warrior or (who as Person).brain is War.Warrior):
 		dmg = G.folk.war.soften(self, dmg)
 		if dmg <= 0.0:
@@ -2019,7 +1930,9 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		G.folk.gossip.bad(village, "hit", 15, true, how)
 		if G.folk.trial.now.is_empty():  # повели к старосте - самосуда не будет
 			_angry = 14.0
-			_rile(12.0)
+			for q in G.folk.people:
+				if q.village == village and q.global_position.distance_to(global_position) < 18.0:
+					q._angry = 12.0
 		G.say(Lang.t("Жители это запомнят"), "bad")
 	if hp <= 0.0:
 		dead = true
