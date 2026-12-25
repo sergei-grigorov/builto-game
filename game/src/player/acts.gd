@@ -1660,6 +1660,11 @@ func _o_fire(f: Fire) -> void:
 		list.append(act(Lang.t("Снять"), f.slots[0].st.id, "take", 0.4, func() -> void:
 			if not f.slots.is_empty():
 				b.gain(f.take(0), f.global_position + Vector3(0, 0.6, 0))))
+	if f.ash > 0 and not f.lit and f.coals <= 0.0:
+		list.append(act(Lang.t("Выгрести золу"), "ash", "take", 0.6, func() -> void:
+			b.gain({"id": "ash", "n": f.ash}, f.global_position + Vector3(0, 0.3, 0))
+			f.ash = 0
+			f._draw_wood()))
 	if f.lit:
 		list.append(act(Lang.t("Потушить"), "@drop", "", 0.0, f.put_out))
 	elif f.slots.is_empty():
@@ -1680,6 +1685,8 @@ func _o_fire(f: Fire) -> void:
 				Scrap.spread(parts, f.global_transform.translated(Vector3(0, 0.3, 0)), Vector3.ONE)
 				G.fires.drop(f), true))
 		list.append(act(Lang.t("Разобрать"), "@hand", "take", 0.5, func() -> void:
+			if f.ash > 0:
+				b.gain({"id": "ash", "n": f.ash})
 			if f.kind != "pile":
 				b.gain({"id": f.kind, "n": 1} if f.made == "" else {"id": f.kind, "n": 1, "of": f.made})
 			if f.on != "":
@@ -1702,14 +1709,14 @@ func _lit(f: Fire) -> void:
 func _rub(f: Fire) -> void:
 	_tire(1.3)
 	var wet := G.sky.rain > 0.3 and not G.sky.sheltered()
-	f.heat += 0.115 * (0.35 if wet else 1.0)
+	f.heat += 0.115 * (0.62 if wet else 1.0)
 	G.snd.at("rub", f.global_position, -4.0, f.heat * 0.3)
 	if f.heat > 0.35:
 		Fx.dust(f.global_position + Vector3(0, 0.35, 0), 0.4, Color("a5a3a0"))
 	if f.heat >= 1.0:
 		_lit(f)
 	elif wet and G.rng.randf() < 0.2:
-		G.say(Lang.t("Дрова сырые: лучше под навесом"))
+		G.say(Lang.t("Дрова сырые: тереть вдвое дольше"))
 
 
 func _spark(f: Fire) -> void:
@@ -1717,7 +1724,7 @@ func _spark(f: Fire) -> void:
 	G.snd.at("spark", f.global_position, -2.0)
 	Fx.burst(f.global_position + Vector3(0, 0.45, 0), Color("ffd070"), 12, 2.4, 0.016, 3.0, Vector3.DOWN)
 	var wet := G.sky.rain > 0.3 and not G.sky.sheltered()
-	if G.rng.randf() < (0.30 + f.heat * 0.6) * (0.3 if wet else 1.0):
+	if G.rng.randf() < (0.30 + f.heat * 0.6) * (0.5 if wet else 1.0):
 		_lit(f)
 	else:
 		f.heat = minf(0.9, f.heat + 0.12)

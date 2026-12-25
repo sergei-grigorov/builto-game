@@ -13,6 +13,8 @@ var coals := 0.0  # секунды, сколько ещё тлеют угли
 var folk := false  # деревенская печь: топят сами
 var heat := 0.0  # разгорание от трения
 var blow := 0.0
+var ash := 0  # зола на дне, выгребают руками
+var _soak := 0.0  # секунды под грозой
 var slots: Array[Dictionary] = []  # {st, p, over, bad}
 var pot: Dictionary = {}  # {water, ing, p, ready}
 var _nodes: Array[Node3D] = []
@@ -24,6 +26,7 @@ var _wood: MeshInstance3D
 var _more: Array[MeshInstance3D] = []  # поленья, подкинутые сверху
 var _embers: MeshInstance3D
 var _ember_mat: StandardMaterial3D
+var _ash: MeshInstance3D
 var _look: Array[MeshInstance3D] = []
 var hole: Dictionary = {}  # проём в стене, в который вставлена печь
 var _pipe: MeshInstance3D
@@ -32,6 +35,7 @@ var _pipe_to := 0.0
 var _collar := 0.0
 var _tick := 0.0
 var _slow := 0.0
+const SOAK := 75.0  # столько открытый огонь держится под грозой
 var made := ""  # из чего сложена, если печь бывает разной
 var host: Vehicle = null  # плот или лодка, на которой стоит огонь
 var _seat := Transform3D.IDENTITY
@@ -136,6 +140,8 @@ func rebuild() -> void:
 		m.rotation.y = i * 0.7
 		_more.append(m)
 		_nodes.append(m)
+	_ash = G.model("ash", self)
+	_nodes.append(_ash)
 	_embers = MeshInstance3D.new()
 	_embers.mesh = G.mesh("f_coals")
 	_ember_mat = StandardMaterial3D.new()
@@ -147,7 +153,7 @@ func rebuild() -> void:
 	var mouth := Vector3(0, 0.13, -0.40) if kind == "stove" else Oven.of(kind).get("fire", Vector3.ZERO) as Vector3
 	if boxed():
 		# Огонь внутри топки: видно в проёме.
-		for m: Node3D in [_wood, _embers]:
+		for m: Node3D in [_wood, _embers, _ash]:
 			m.scale = Vector3.ONE * 0.42
 			m.position = mouth
 	if on != "":
@@ -170,6 +176,9 @@ func _draw_wood() -> void:
 	for i in 2:
 		_more[i].visible = not stove and fuel > 420.0 + 420.0 * i
 	_embers.visible = coals > 0.0
+	_ash.visible = ash > 0 and coals <= 0.0
+	if ash > 0 and not stove:
+		_ash.scale = Vector3(1.0, 0.55, 1.0) * lerpf(1.1, 1.6, clampf((ash - 1) / 4.0, 0.0, 1.0))
 	if coals > 0.0:
 		# Жар сходит от рыжего к тёмно-красному, потом остаётся серая зола.
 		var hot_k := clampf(coals / 240.0, 0.0, 1.0)
@@ -303,17 +312,18 @@ func _process(dt: float) -> void:
 	blow = maxf(0.0, blow - step * 0.25)
 	if not lit and coals > 0.0:
 		# Угли: жара меньше, зато ровный. Под дождём гаснут быстро.
-		coals -= step * (4.0 if G.sky.rain > 0.35 and G.fires._open_sky(global_position) else 1.0)
+		coals -= step * (1.0 + 2.0 * _wet())
 		temp = move_toward(temp, 180.0 + 200.0 * clampf(coals / 240.0, 0.0, 1.0) + blow * 120.0, step * 22.0)
 		if coals <= 0.0:
 			coals = 0.0
-			G.loose.drop({"id": "ash", "n": 1}, global_position + Vector3(0, 0.3, 0))
+			ash = mini(ash + 1, 6)
+			_draw_wood()
 	elif not lit:
 		temp = move_toward(temp, 20.0, step * 14.0)
 		if heat > 0.0:
 			heat = maxf(0.0, heat - step * 0.05)
 	else:
-		fuel -= step * (1.0 + closed * 0.25 + blow)
+		fuel -= step * (1.0 + closed * 0.25 + blow + 0.6 * _wet())
 		coals = minf(coals + step * 0.8 * float(Oven.of(kind).get("keep", 1.0)), 420.0 * float(Oven.of(kind).get("keep", 1.0)))
 		var base := 620.0
 		var top := maxf(hot, 1000.0) if hot > 0.0 else 1000.0
@@ -338,6 +348,11 @@ func _process(dt: float) -> void:
 	_show(near)
 	if lit and G.player.global_position.distance_to(global_position + Vector3(0, 0.2, 0)) < 0.55:
 		G.player.hurt(5.0 * step, Lang.t("обожгло огнём"))
+
+
+## Сколько на огонь льёт: 0 - сухо или под крышей, 0,6 - дождь, 1 - гроза.
+func _wet() -> float:
+	return G.sky.rain if G.sky.rain > 0.3 and not boxed() and G.fires._open_sky(global_position) else 0.0
 
 
 func _survey() -> void:
@@ -372,10 +387,14 @@ func _survey() -> void:
 		put_out()
 		if G.player.global_position.distance_to(global_position) < 8.0:
 			G.say(Lang.t("Огонь задохнулся: оставь щель для воздуха"))
-	if lit and G.sky.rain > 0.35 and G.fires._open_sky(global_position):
-		temp -= 160.0
-		if temp < 260.0 or G.sky.rain > 0.8 and G.rng.randf() < 0.4:
-			put_out()
+	# Дождь только сбивает жар, и дрова уходят быстрее. Гасит гроза, и то не сразу.
+	var wet := _wet()
+	if lit and wet > 0.0:
+		temp -= 70.0 * wet
+	_soak = maxf(0.0, _soak + (3.0 if wet > 0.8 else -6.0))
+	if lit and _soak > SOAK:
+		_soak = 0.0
+		put_out()
 	if lit and temp > 450.0:
 		for id in G.build.structure.near(global_position + Vector3(0, 0.4, 0), 0.95 if kind == "pile" else 0.35):
 			var p: Build.Piece = G.build.parts.get(id)
@@ -492,7 +511,7 @@ func _show(near: bool) -> void:
 
 
 func save() -> Dictionary:
-	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "folk": folk, "hole": _pack(), "pipe": _pipe_h, "made": made, "on_v": G.arr_seat(host, _seat)}
+	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "ash": ash, "folk": folk, "hole": _pack(), "pipe": _pipe_h, "made": made, "on_v": G.arr_seat(host, _seat)}
 
 
 func _pack() -> Dictionary:
@@ -509,6 +528,7 @@ func restore(q: Dictionary) -> void:
 	temp = q.temp
 	pot = q.pot
 	coals = q.get("coals", 0.0)
+	ash = int(q.get("ash", 0))
 	folk = q.get("folk", false)
 	made = q.get("made", "")
 	slots.assign(q.slots)

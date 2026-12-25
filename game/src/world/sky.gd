@@ -17,6 +17,7 @@ var ice := 0.0
 var night := 0.0
 var snow_cover := 0.0
 var _next_weather := 0.25
+var _dry_till := 1.2  # раньше этого дождя не будет
 var sun_from := Vector3.UP  # откуда светит
 var _shade: Shade
 var dive: Dive
@@ -209,23 +210,31 @@ func temperature(p: Vector3) -> float:
 # --- погода
 
 
+## Дождь идёт два-четыре часа, гроза и того меньше, потом не меньше суток сухо; где влажно - чаще. Перед дождём затягивает облаками.
 func _pick_weather() -> void:
-	var c: Dictionary = G.world.column(G.player.global_position.x, G.player.global_position.z) if G.player else {"moist": 0.0, "temp": 0.0}
-	var wet := 0.30 + float(c.moist) * 0.28 + (0.10 if season() == 2 else 0.0)
-	var r := G.rng.randf()
-	if weather == "storm" and G.flora:
-		G.flora.tide_in()
-	if r < wet * 0.30:
-		weather = "storm"
-	elif r < wet:
-		weather = "rain"
-	elif r < wet + 0.10:
-		weather = "fog"
-	elif r < wet + 0.32:
+	var c: Dictionary = G.world.column(G.player.global_position.x, G.player.global_position.z) if G.player else {"moist": 0.5}
+	var from := maxf(_next_weather, time - 3.0)
+	if weather in ["rain", "storm"]:
+		if weather == "storm" and G.flora:
+			G.flora.tide_in()
+		_dry_till = from + G.rng.randf_range(1.0, 2.8) * lerpf(1.35, 0.85, clampf(float(c.moist), 0.0, 1.0)) * [1.0, 1.15, 0.85, 1.0][season()]
 		weather = "clouds"
-	else:
-		weather = "clear"
-	_next_weather = time + G.rng.randf_range(0.12, 0.40)
+		_next_weather = from + G.rng.randf_range(0.04, 0.10)
+		return
+	if from >= _dry_till:
+		if weather != "clouds":
+			weather = "clouds"
+			_next_weather = from + G.rng.randf_range(0.04, 0.08)
+		elif G.rng.randf() < 0.22:
+			weather = "storm"
+			_next_weather = from + G.rng.randf_range(0.04, 0.09)
+		else:
+			weather = "rain"
+			_next_weather = from + G.rng.randf_range(0.083, 0.167)
+		return
+	var r := G.rng.randf()
+	weather = "fog" if r < 0.08 else "clouds" if r < 0.30 else "clear"
+	_next_weather = minf(from + G.rng.randf_range(0.12, 0.40), maxf(_dry_till, from + 0.05))
 
 
 func set_weather(w: String, days := 0.3) -> void:
@@ -240,9 +249,8 @@ func _process(dt: float) -> void:
 		time += dt / DAY * speed
 	if time > _next_weather:
 		_pick_weather()
-	var want_rain: float = {"rain": 0.6, "storm": 1.0}.get(weather, 0.0)
 	var want_wind: float = {"clear": 0.3, "clouds": 0.5, "rain": 0.8, "storm": 2.2, "fog": 0.1}[weather]
-	rain = move_toward(rain, want_rain, dt * 0.05 * speed)
+	rain = move_toward(rain, _want_rain(), dt * 0.05 * speed)
 	wind = move_toward(wind, want_wind, dt * 0.08 * speed)
 	fog = move_toward(fog, 1.0 if weather == "fog" else 0.35 * rain, dt * 0.04 * speed)
 	G.water.amp = move_toward(G.water.amp, 0.14 + wind * 0.62, dt * 0.05 * speed)
@@ -317,7 +325,7 @@ func _apply() -> void:
 	dir = dir.normalized()
 	sun_from = dir
 	var low := clampf(1.0 - elev / 26.0, 0.0, 1.0)  # золотой час
-	var over := clampf(rain * 0.9 + (0.45 if weather == "clouds" else 0.0) + fog * 0.4, 0.0, 1.0)
+	var over := clampf(rain * 1.35 + (0.45 if weather == "clouds" else 0.0) + fog * 0.4, 0.0, 1.0)
 	var up := smoothstep(-3.0, 7.0, elev)  # сколько солнца над краем земли
 	# Тень и свет складываются в единицу: белое на солнце остаётся белым. Числа линейные.
 	var shade := Vector3(0.475, 0.425, 0.575).lerp(Vector3(0.330, 0.270, 0.330), low * 0.75).lerp(Vector3(0.500, 0.550, 0.600), over * 0.8)
@@ -390,26 +398,37 @@ func _apply() -> void:
 		RenderingServer.global_shader_parameter_set("wide", Vector4(pp.x, gr, pp.z, h))
 
 
-## Промотать время (сон).
+## Промотать время (сон): погода за это время сменяется сколько положено, и просыпаешься уже в новой.
 func skip(hours: float) -> void:
 	var d := hours / 24.0
 	var was := season()
 	time += d
-	if time > _next_weather:
+	for i in 40:
+		if time <= _next_weather:
+			break
 		_pick_weather()
+	rain = _want_rain()
+	fog = 1.0 if weather == "fog" else 0.35 * rain
 	if season() != was:
 		G.flora.refresh_season()
 	snow_cover = 1.0 if temperature(G.player.global_position) < -1.0 else minf(snow_cover, 0.3)
 
 
+func _want_rain() -> float:
+	return {"rain": 0.6, "storm": 1.0}.get(weather, 0.0)
+
+
 func save() -> Dictionary:
-	return {"time": time, "weather": weather, "next": _next_weather, "snow": snow_cover, "ice": ice}
+	return {"time": time, "weather": weather, "next": _next_weather, "dry": _dry_till, "snow": snow_cover, "ice": ice}
 
 
 func restore(d: Dictionary) -> void:
 	time = d.time
 	weather = d.weather
 	_next_weather = d.next
+	_dry_till = d.get("dry", time)
+	if not d.has("dry") and weather in ["rain", "storm"]:
+		_next_weather = minf(_next_weather, time + 0.04)  # в прежних мирах дожди тянулись сутками
 	snow_cover = d.snow
 	ice = d.ice
-	rain = 0.6 if weather == "rain" else 1.0 if weather == "storm" else 0.0
+	rain = _want_rain()
