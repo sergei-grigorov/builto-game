@@ -105,6 +105,17 @@ func _toss(t: Node) -> void:
 	await t.sec(1.5)
 	t.ok(P.bag.count("log") == had - 1 and near.call("log") == logs + 1, "бревно с плеча лежит рядом")
 	await t.shot("u_toss2")
+	t.hold("axe_iron")
+	var spare: Dictionary = P.bag.left
+	P.bag.left = {}
+	t.ok(P.acts.shoulder({"id": "log", "n": 1}) and P.bag.hand().id == "log" and P.bag.left.get("id", "") == "axe_iron", "взвалил бревно - топор в другой руке")
+	await t.sec(0.6)
+	await t.shot("u_other")
+	pad._touch(7, pad._toss_at())
+	pad._lift(7)
+	await t.sec(1.0)
+	t.ok(P.bag.hand().get("id", "") == "axe_iron" and P.bag.left.is_empty(), "сбросил - топор снова в рабочей")
+	P.bag.left = spare
 	t.hold("brick", 6)
 	await t.sec(0.2)
 	pad._touch(7, pad._toss_at())

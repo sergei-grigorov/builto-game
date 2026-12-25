@@ -90,6 +90,8 @@ func _process(dt: float) -> void:
 	if not p.active or p.dead or p.asleep:
 		_ghost.visible = false
 		return
+	if not _lent.is_empty():
+		_give_back()
 	_reload = maxf(0.0, _reload - dt)
 	_wait -= dt
 	_tick -= dt
@@ -1004,6 +1006,23 @@ func _make(o: Dictionary) -> void:
 	Heap.build(o)
 
 
+var _lent: Array = []  # [что переложено в левую руку, из какой петли]
+
+
+## Ноши больше нет - инструмент снова в рабочей руке. Занял петлю или левую руку чем-то другим - пусть лежит, где лежит.
+func _give_back() -> void:
+	var b := G.player.bag
+	if b.left.get("id", "") != _lent[0]:
+		_lent = []
+	elif b.slots[_lent[1]].is_empty() and not G.player.hands.busy:
+		b.slots[_lent[1]] = b.left
+		b.left = {}
+		_lent = []
+		b.touch()
+	elif not Hands.on_shoulder(b.slots[_lent[1]]) and not b.slots[_lent[1]].is_empty():
+		_lent = []
+
+
 ## Взвалить на плечо: длинное бревно, киль, туша. Несут в руках, поэтому нужна ячейка на поясе.
 func shoulder(st: Dictionary) -> bool:
 	var b := G.player.bag
@@ -1011,6 +1030,12 @@ func shoulder(st: Dictionary) -> bool:
 		G.say(Lang.t("Слишком тяжело: выложи что-нибудь"), "bad")
 		return false
 	var at := -1
+	# Топор из рабочей руки не прячется, а перекладывается в левую: ношу держит рабочая. Положил ношу - топор вернулся.
+	var h := b.hand()
+	if not h.is_empty() and b.left.is_empty() and int(h.get("n", 1)) == 1 and (Items.get_def(h.id).has("tool") or Items.get_def(h.id).has("light")):
+		b.left = h
+		b.slots[b.sel] = {}
+		_lent = [h.id, b.sel]
 	if b.hand().is_empty():
 		at = b.sel
 	else:
