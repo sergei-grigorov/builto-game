@@ -165,17 +165,8 @@ func _sail(kind: String, n: int, name: String, go: bool) -> void:
 	await T.sec(1.0)
 
 
-## l - то же на линейном первого ранга: постановка, 24 человека.
-func _l() -> void:
-	await _packed("liner1", [24])
-
-
 ## m - много людей на одной палубе: сколько стоит каждый следующий.
 func _m() -> void:
-	await _packed("galleon", [10, 20, 35, 60])
-
-
-func _packed(kind: String, crews: Array) -> void:
 	var Y: RefCounted = load("res://tests/run_yard.gd").new()
 	var v: Dictionary = G.folk.around(G.player.global_position, 3)[0]
 	var s := G.folk.squad
@@ -183,22 +174,15 @@ func _packed(kind: String, crews: Array) -> void:
 	G.player.set_physics_process(false)
 	G.player.global_position = sea + Vector3(0, 8, 20)
 	await T.sec(10.0)
-	var u := Time.get_ticks_usec()
-	var ship := Shipwright.spawn(kind, Transform3D(Basis(Vector3.UP, 0.4), sea + Vector3(0, -1.6, 0)))
-	print("   %s: постановка %.0f мс" % [kind, (Time.get_ticks_usec() - u) / 1000.0])
-	var top := 0.0
-	for i in 240:
-		var f := BuiltoStructure.cpu_time()
-		await T.get_tree().process_frame
-		top = maxf(top, (BuiltoStructure.cpu_time() - f) / 1000.0)
-	print("   худший кадр после постановки %.1f мс" % top)
+	var ship := Shipwright.spawn("galleon", Transform3D(Basis(Vector3.UP, 0.4), sea + Vector3(0, -1.6, 0)))
+	await T.sec(4.0)
 	G.player.global_position = ship.global_position + Vector3(0, 9, 14)
 	await T.sec(4.0)
 	print("   форм у корпуса %d, деталей %d" % [ship.get_shape_owners().size(), ship.parts.size()])
-	await _see(kind + ", людей 0")
+	await _see("галеон, людей 0")
 	var roles := ["sail", "sail", "gun", "gun", "carp", "guard", "gun", "sail", "cook", "look"]
 	s.sea = true
-	for n: int in crews:
+	for n: int in [10, 20, 35, 60]:
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
 			if q:
@@ -210,7 +194,7 @@ func _packed(kind: String, crews: Array) -> void:
 		s.go = true
 		s.course = ship.global_rotation.y
 		await T.sec(20.0)
-		await _see("%s, людей %d" % [kind, n])
+		await _see("галеон, людей %d" % n)
 
 
 func _crowd(v: Dictionary, n: int) -> void:

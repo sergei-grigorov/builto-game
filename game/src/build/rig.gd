@@ -216,7 +216,7 @@ func mast_of(spar: Build.Piece) -> Build.Piece:
 static func area(p: Build.Piece) -> float:
 	if not p.data.has("sail"):
 		return 0.0
-	return p.size.x * float(p.data.sail.h) * (0.92 if p.fix == "yard" else 0.62 if p.data.sail.get("cut", "") == "lateen" else 0.8 if p.data.sail.has("gaff") else 0.5)
+	return p.size.x * float(p.data.sail.h) * (0.92 if p.fix == "yard" else 0.8 if p.data.sail.has("gaff") else 0.5)
 
 
 ## Верх мачты, на которой висит рея: брёвна могут стоять одно на другом.
@@ -269,7 +269,7 @@ func _view_spar(p: Build.Piece) -> void:
 		for n: MeshInstance3D in [s, c, r]:
 			Shade.cast(n, true)
 		_views[p] = [s, c, r]
-	(_views[p][1] as MeshInstance3D).mesh = _mesh_of("square" if p.fix == "yard" else str(p.data.sail.get("cut", "gaff")) if p.data.get("sail", {}).has("gaff") else "slant")
+	(_views[p][1] as MeshInstance3D).mesh = _mesh_of("square" if p.fix == "yard" else "gaff" if p.data.get("sail", {}).has("gaff") else "slant")
 	if p.data.get("sail", {}).has("gaff") and _views[p].size() == 3:
 		var g := G.model("", self)
 		g.mesh = _mesh_of("spar")
@@ -361,14 +361,6 @@ func path(p: Build.Piece) -> Array:
 			var z := v.cross(Vector3.UP)
 			var out := []
 			var bl := []
-			if a.y - b.y > 0.95:
-				# Штурвал на крыше каюты: канаты уходят в палубу у его ног, идут в коробе и выходят у головы руля. В каюте чисто.
-				for e: float in [-1.0, 1.0]:
-					var q0 := a + z * 0.42 * e + Vector3(0, -0.16, 0)
-					out.append([[a, q0, q0 + Vector3(0, -0.20, 0)], 0.028])
-					out.append([[b, b + z * 0.30 * e - v * 0.16], 0.028])
-					bl.append(q0)
-				return [out, bl, []]
 			for e: float in [-1.0, 1.0]:
 				var q0 := a + z * 0.55 * e
 				var q1 := Vector3(b.x, lerpf(a.y, b.y, 0.6), b.z) + z * 0.50 * e - v * 0.45
@@ -631,14 +623,6 @@ func _pose_spar(p: Build.Piece, blow: float) -> void:
 				blow = signf(blow) * minf(absf(blow), maxf(0.02, absf(gap) - maxf(mast.size.y, mast.size.z) * 0.56 - 0.02))
 		(v[1] as MeshInstance3D).transform = Transform3D(Basis(d * L * 0.92, Vector3.UP * h * up, out * blow), t.origin - Vector3(0, p.size.y * 0.5, 0))
 		_stretch(v[2], t * Vector3(-L * 0.44, -0.10, 0), t * Vector3(L * 0.44, -0.10, 0), r)
-	elif p.data.sail.has("cut"):
-		# Латинский и люгерный: гика нет, полотно висит на косом рее, который пересекает мачту сбоку.
-		var q := oblique(p, blow)
-		(v[1] as MeshInstance3D).transform = q.sail
-		_stretch(v[0], q.a, q.b, q.w)
-		_stretch(v[2], q.a, q.b, r + 0.06)
-		if v.size() > 3:
-			v[3].visible = false
 	else:
 		(v[1] as MeshInstance3D).transform = Transform3D(Basis(d * L * 0.94, Vector3.UP * h * up, out * blow), pivot(p) + d * 0.10 + Vector3(0, p.size.y * 0.5, 0))
 		_stretch(v[2], t * Vector3(-L * 0.42, 0.12, 0), t * Vector3(L * 0.44, 0.12, 0), r)
@@ -646,25 +630,6 @@ func _pose_spar(p: Build.Piece, blow: float) -> void:
 			# Гафель держит верх паруса и поднимается вместе с ним.
 			var o := pivot(p) + d * 0.10 + Vector3(0, p.size.y * 0.5, 0)
 			_stretch(v[3], o + Vector3.UP * h * up * 0.70 + Vector3(0, 0.06, 0), o + d * L * 0.70 + Vector3.UP * h * up + Vector3(0, 0.10, 0), 0.10)
-
-
-const SLOPE: Dictionary = {"lateen": [0.0, 0.86], "lug": [0.62, 0.92]}  # косой рей: насколько поднят его передний конец и где задний
-
-## Место косого паруса и его рея: {sail, a, b - концы рея, w - толщина}. Передняя часть полотна - впереди мачты.
-static func oblique(p: Build.Piece, blow: float) -> Dictionary:
-	return oblique_at(p, pivot(p), now(p).basis.x, float(p.data.get("up", 0.0)), blow)
-
-
-static func oblique_at(p: Build.Piece, from: Vector3, d: Vector3, up: float, blow: float) -> Dictionary:
-	var out := d.cross(Vector3.UP).normalized()
-	var L := p.size.x / 0.72  # гик меряют от мачты, а парус начинается ещё впереди неё
-	var h := float(p.data.sail.h)
-	var o := from - d * L * 0.27 + out * (float(p.data.get("off", 0.16)) + 0.10) + Vector3(0, p.size.y * 0.5, 0)
-	var k: Array = SLOPE[p.data.sail.cut]
-	# Рей опускают вместе с парусом: убранный лежит над палубой вдоль судна.
-	var a := o + Vector3.UP * h * float(k[0]) * up + d * L * (0.06 if p.data.sail.cut == "lug" else -0.02)
-	var b := o + Vector3.UP * h * maxf(up, 0.06) * 1.02 + d * L * float(k[1])
-	return {"sail": Transform3D(Basis(d * L, Vector3.UP * h * up, out * blow), o), "a": a, "b": b + (b - a).normalized() * 0.25, "w": 0.11 + L * 0.009}
 
 
 ## Полотнища: ткань с изгибом, который растягивается по z - насколько надул ветер.
@@ -737,11 +702,6 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 			if kind == "gaff":
 				# Четырёхугольник: у мачты ниже, к концу гафеля выше, задняя шкаторина чуть внутрь.
 				return Vector3(s * lerpf(1.0, 0.74, t), t * (0.70 + 0.30 * s), belly * 0.8)
-			if kind == "lateen":
-				# Треугольник под длинным косым реем: от галса у носа вверх к ноку за мачтой.
-				return Vector3(s * (1.0 - 0.14 * t), t * s, sin(PI * s) * sin(PI * minf(0.15 + t * 0.85, 1.0)) * 0.8)
-			if kind == "lug":
-				return Vector3(lerpf(s, 0.06 + s * 0.86, t), t * (0.62 + 0.38 * s), belly * 0.8)
 			if kind == "square":
 				# Низ шире верха, боковые шкаторины чуть внутрь, пузо ближе к низу.
 				q.x *= (0.90 + 0.20 * t) * (1.0 - 0.07 * sin(PI * t))
@@ -780,7 +740,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 				for i in M:
 					var a := base + j * (M + 1) + i
 					var quad := [a, a + 1, a + M + 2, a, a + M + 2, a + M + 1]
-					if (side < 0.0) != (kind in ["slant", "gaff", "lateen", "lug"]):
+					if (side < 0.0) != (kind in ["slant", "gaff"]):
 						quad.reverse()
 					idx.append_array(quad)
 		# Ликтрос: по кромкам толстый канат.
@@ -790,7 +750,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 		for i in range(1, 11):
 			if kind == "square" or kind == "":
 				hem.append(at.call(i / 10.0, 1.0))
-		if kind in ["slant", "gaff", "lateen", "lug"]:
+		if kind in ["slant", "gaff"]:
 			hem.reverse()
 			for i in range(1, 11):
 				hem.append(at.call(i / 10.0, 0.0))
@@ -823,7 +783,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 	arr[Mesh.ARRAY_INDEX] = idx
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
-	if kind in ["square", "slant", "gaff", "lateen", "lug"]:
+	if kind in ["square", "slant", "gaff"]:
 		im.generate_lods(60.0, -1.0, [])
 	var m := im.get_mesh()
 	_meshes[kind] = m

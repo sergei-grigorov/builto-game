@@ -998,14 +998,7 @@ func _load_ballast(c: Vector3) -> void:
 	for p in parts:
 		if p.data.get("form", "") != "keel":
 			continue
-		var want := 200.0 * _room
-		if p.data.has("draw"):
-			# Большой корабль грузят до его ватерлинии: нижние порты над водой на столько, на сколько стояли у настоящего.
-			want = 0.0
-			var line := p.xf.origin.y + Shaped.KEEL.x * 0.5 + float(p.data.draw)
-			for i in _cols.size() / 5:
-				want += clampf(line - _cols[i * 5 + 2], 0.0, _cols[i * 5 + 3] - _cols[i * 5 + 2]) * _cols[i * 5 + 4] * 1000.0
-		var b := maxf(float(p.data.get("ballast", 0.0)), want - (mass - _stones))
+		var b := maxf(float(p.data.get("ballast", 0.0)), 200.0 * _room - (mass - _stones))
 		p.data.ballast = snappedf(b, 1.0)
 		if b > 0.0:
 			var low := p.xf.origin + Vector3(0, 0.35, 0)

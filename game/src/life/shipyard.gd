@@ -1417,8 +1417,6 @@ func keel_plan() -> Dictionary:
 		yaw = atan2((sl.dir as Vector3).z, -(sl.dir as Vector3).x) - PI * 0.5
 	var r := Yard._plan_keel({"id": "keel", "n": 1, "l": float(o.l)}, {"position": c, "normal": Vector3.UP}, null, yaw)
 	r.data.hull = int(o.hull)
-	if o.has("draw"):
-		r.data.draw = o.draw
 	return r
 
 
