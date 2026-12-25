@@ -38,7 +38,7 @@ _now = ""
 def trunk(m, kind, h, r, lean, lod):
     if lod == 0:
         TRUNKS[_now] = {"h": float(h), "r": float(r), "lean": [float(lean[0]), float(lean[1])], "kind": bark_kind(kind), "col": hx(BARK[kind]).round(3).tolist()}
-    n, seg = ((15, 9), (9, 5), (5, 2))[lod]
+    n, seg = ((15, 9), (9, 5), (6, 3))[lod]
     ys = np.concatenate([[-0.30], (np.linspace(0, 1, seg) ** 1.55) * h])
     a = np.arange(n) * 2 * np.pi / n
     V = []
@@ -112,15 +112,16 @@ def crown(m, balls, col, kind, lod, seed, squash=0.88, sway=1.0, fine=1.0, amp=0
     for q, (c, r) in enumerate(zip(C, R)):
         big = math.sqrt(r / R.max())
         # Вблизи край шапки гладкий, проще её делает import_models._steps - по размеру на экране.
-        su = max((18, 12, 5)[lod], round((24, 16, 5)[lod] * big * fine))
-        sv = max((10, 7, 3)[lod], round((14, 9, 3)[lod] * big * fine))
-        V, F = knob(c, np.array([1.0, squash, 1.0]) * r, su, sv, seed * 3 + q, amp * (0.9, 0.8, 0.0)[lod])
-        # Шапка внутри соседей не видна.
-        hid = np.zeros(len(V), bool)
+        su = max((18, 12, 7)[lod], round((24, 16, 9)[lod] * big * fine))
+        sv = max((10, 7, 4)[lod], round((14, 9, 5)[lod] * big * fine))
+        V, F = knob(c, np.array([1.0, squash, 1.0]) * r, su, sv, seed * 3 + q, amp * (0.9, 0.8, 0.8)[lod])
+        # Шапка внутри соседей не видна. Грань прячется, только когда вся лежит в одном соседе: если углы утонули в разных,
+        # середина торчит наружу, и без неё в кроне дыра.
+        hid = np.zeros(len(F), bool)
         for k in range(len(C)):
             if k != q:
-                hid |= np.linalg.norm((V - C[k]) / [1.0, squash, 1.0], axis=1) < R[k] * (0.90, 0.95, 0.98)[lod]
-        F = F[~hid[F].all(1)]
+                hid |= (np.linalg.norm((V - C[k]) / [1.0, squash, 1.0], axis=1) < R[k] * (0.90, 0.90, 0.88)[lod])[F].all(1)
+        F = F[~hid]
         if not len(F):
             continue
         N = np.zeros_like(V)
@@ -216,10 +217,10 @@ def fir(seed, lod, wood=True, leaves=True, pine=False):
         u = q / 4
         yb, ht, R = 0.75 + 3.45 * u, 2.05 - 0.60 * u, 1.55 - 1.03 * u
         n = 9 - q
-        M = (n * 4, n * 3, max(6, 9 - q))[lod]
+        M = (n * 4, n * 3, n * 2)[lod]
         ph = g.uniform(0, 6.28)
         a = np.arange(M) * 2 * np.pi / M + ph
-        w = np.abs(np.sin((a - ph) * n / 2)) ** 0.6 if lod == 0 else np.where(np.arange(M) % 3 == 0, 0.0, 0.93) if lod == 1 else np.full(M, 0.62)
+        w = np.abs(np.sin((a - ph) * n / 2)) ** 0.6 if lod == 0 else np.where(np.arange(M) % 3 == 0, 0.0, 0.93) if lod == 1 else np.arange(M) % 2 * 0.90
         P = []
         for i in keep:
             r, y, h = prof[i]

@@ -75,7 +75,7 @@ void fragment() {
 		// Что здесь вместо травы: чего больше среди остального.
 		float rest = max(1.0 - UV.x, 0.05) * 0.5;
 		bool rock = cap ? UV.y + nz.x * 0.95 > 0.5 : UV.y + nz.y * 0.16 > rest;
-		bool sand = melt || cap || UV2.x + nz.y * 0.18 + 0.6 * step(0.05, UV2.x) * step(COLOR.a, 0.03) > rest;
+		bool sand = melt || cap || (COLOR.a < 0.03 ? gritty(sandy(UV, UV2), place.xz, near.x - 1.0, near.y) > 0.5 : UV2.x + nz.y * 0.18 > rest);
 		// Насыпь, верхняя земля и слои почвы на срезе ямы переходят друг в друга плавно: по ясной границе их видно заплатами.
 		float heap = rock || sand ? 0.0 : st(-0.16, 0.16, UV2.y + nz.y * 0.10 - rest);
 		float strata = rock || sand ? 0.0 : st(0.78, 0.46, face.y + nz.y * 0.16) * st(0.01, 0.06, COLOR.a) * st(0.64, 0.36, turf.w) * (1.0 - heap);

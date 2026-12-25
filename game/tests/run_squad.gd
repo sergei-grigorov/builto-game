@@ -74,9 +74,18 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(bad == "", "место под киль: " + bad)
 	s.order(s.mates[0], "keel", true)
 	Engine.time_scale = 4.0
+	for i in 12:
+		await t.sec(3.0)
+		if s.ship():
+			break
+	await t.sec(8.0)
+	t.ok(s.ship() != null and s.ship().ribs.is_empty() and s.mates[0].job != "ribs", "киль лежит, а шпангоуты без приказа не ставят: %s" % s.mates[0].job)
+	s.order(s.mates[0], "ribs", true)
 	for i in 80:
 		await t.sec(3.0)
 		var sh := s.ship()
+		if sh and sh.ribs.size() >= 5 and s.mates[0].job in ["stay", "own"]:
+			s.order(s.mates[0], "skin", true)
 		if i % 8 == 0:
 			print("      ", s.mates[0].job, " рёбер ", sh.ribs.size() if sh else 0, " досок ", sh.skins.size() if sh else 0, " палуба ", sh.decks.size() if sh else 0)
 		if sh and sh.skins.size() > 26:

@@ -18,8 +18,8 @@ func _ready() -> void:
 	p.anchor_bottom = 0.5
 	p.offset_left = 60
 	p.offset_right = 520
-	p.offset_top = -290
-	p.offset_bottom = 290
+	p.offset_top = -325
+	p.offset_bottom = 325
 	add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
@@ -27,12 +27,16 @@ func _ready() -> void:
 	v.add_child(Kit.label(who.pname, 26, Kit.IV, true))
 	v.add_child(Kit.label("%s, %s" % [who.title().split(", ")[1], _v.name], 16, Color(Kit.IV, 0.7)))
 	_text = Kit.wrap(_hello(), 18)
-	_text.custom_minimum_size = Vector2(0, 110)
+	_text.custom_minimum_size = Vector2(0, 84)
 	v.add_child(_text)
+	# Дел с жителем бывает много: не влезли - список листают, а край панели остаётся на экране.
+	var sc := Kit.scroll()
+	v.add_child(sc)
 	_acts = VBoxContainer.new()
+	_acts.size_flags_horizontal = SIZE_EXPAND_FILL
 	_acts.add_theme_constant_override("separation", 8)
-	v.add_child(_acts)
-	v.add_child(Kit.spacer())
+	_acts.child_entered_tree.connect(func(b: Node) -> void: (b as Control).mouse_filter = MOUSE_FILTER_PASS)
+	sc.add_child(_acts)
 	_coins = Kit.label("", 16, Kit.AC, true)
 	v.add_child(_coins)
 	_side = PanelContainer.new()
@@ -41,8 +45,8 @@ func _ready() -> void:
 	_side.anchor_bottom = 0.5
 	_side.offset_left = 536
 	_side.offset_right = -60
-	_side.offset_top = -290
-	_side.offset_bottom = 290
+	_side.offset_top = -325
+	_side.offset_bottom = 325
 	_side.visible = false
 	add_child(_side)
 	_menu()
@@ -54,8 +58,17 @@ func _hello() -> String:
 	var t := Lang.t("Доброе утро") if h > 4 and h < 11 else Lang.t("Добрый день") if h < 18 else Lang.t("Добрый вечер")
 	if _v.has("lord") and G.folk.villages.has(_v.lord) and G.rng.randf() < 0.5:
 		return Lang.t("%s. Теперь мы платим дань деревне %s. Тяжело, но живём.") % [t, G.folk.villages[_v.lord].name]
+	if G.folk.elder.lives(_v):
+		if Larder.hungry(_v):
+			return t + Lang.t(". Голодно нам, сосед. Надо что-то делать.")
+		return t + (Lang.t("! Что прикажешь?") if G.folk.elder.me.head else [Lang.t(", сосед!"), Lang.t(", сосед! Как спалось на новом месте?"), Lang.t("! Заходи вечером к огню, посидим.")][(who.seed_v + G.sky.day()) % 3])
+	var cold := G.folk.grudge.word(_v)
+	if cold != "":
+		return cold
 	if _v.get("bitter", "") == "cast":
 		return Lang.t("Ты вышвырнул наших за борт. Уходи, пока цел.")
+	if _v.get("bitter", "") == "riot" and r < 25:
+		return Lang.t("%s. Слыхали мы, как от тебя свои же взбунтовались. Не жди, что с тобой пойдут.") % t
 	if _v.get("bitter", "") == "left" and r < 25:
 		return Lang.t("Мы ждали тебя в лагере, а ты не пришёл. Говори, чего надо.") if who.index < (_v.get("folks", []) as Array).size() else Lang.t("Слышали мы, как ты своих бросил. Чего надо?")
 	if r < -20:
@@ -81,8 +94,23 @@ func _hello() -> String:
 func _menu() -> void:
 	Kit.clear(_acts)
 	_coins.text = Lang.t("Монет у тебя: %d, у деревни: %d") % [G.player.bag.count("coin"), int(_v.coins)]
+	var F := G.folk.grudge
+	if F.plea(_v):
+		_acts.add_child(Kit.button(Lang.t("Пожаловаться: меня ограбили"), func() -> void:
+			_text.text = F.complain(_v)
+			_menu(), true))
+	if not F.owed(_v).is_empty():
+		_acts.add_child(Kit.button(Lang.t("Вернуть отнятое"), func() -> void:
+			_text.text = F.give_back(_v)
+			_menu(), true))
+	_own()
 	if int(_v.rep) >= -20:
-		_acts.add_child(Kit.button(Lang.t("Торговать"), _trade, true))
+		if not F.shuns(_v):
+			_acts.add_child(Kit.button(Lang.t("Торговать"), _trade, true))
+			var ship := Freight.ship_at(_v) if not who.guest and not who.kid else null
+			if ship:
+				var c := G.folk.fleet.of(ship)
+				_acts.add_child(Kit.button(Lang.t("Торговать с судна «%s»") % G.folk.fleet.title(c) if c else Lang.t("Торговать с судна"), func() -> void: G.hud.open("deal", [_v, ship])))
 		var q := G.folk.quest_of(_v)
 		_acts.add_child(Kit.button(Lang.t("Чем помочь?"), _quest.bind(q)))
 	var id := G.player.acts.hand_id()
@@ -93,7 +121,7 @@ func _menu() -> void:
 			_text.text = Lang.t("Вот оно как! Спасибо, теперь и мы сумеем. Возьми на память.")
 			G.player.bag.gain({"id": "coin", "n": 18})
 			_menu()))
-	if not who.kid and not who.guest and int(_v.rep) >= -20:
+	if not who.kid and not who.guest and int(_v.rep) >= -20 and not G.folk.elder.is_chief(who):
 		var k_ := Squad.chance(_v)
 		var hope := Lang.t("пойдут охотно") if k_ > 0.6 else Lang.t("могут согласиться") if k_ > 0.3 else Lang.t("вряд ли пойдут")
 		_acts.add_child(Kit.button(Lang.t("Позвать в отряд") + " (%s)" % hope, func() -> void:
@@ -118,6 +146,37 @@ func _menu() -> void:
 				_menu()))
 	_acts.add_child(Kit.button(Lang.t("Что слышно вокруг?"), _rumor))
 	_acts.add_child(Kit.button(Lang.t("Пока"), G.hud.close))
+
+
+## Дела своей деревни: попроситься в жители, взять паёк, позвать сход, а старосте - приказывать.
+func _own() -> void:
+	var E := G.folk.elder
+	if who.guest or who.kid:
+		return
+	var say := func(text: String) -> void:
+		_text.text = text + ("" if text.ends_with("!") or text.ends_with(".") else ".")
+		_menu()
+	if E.heads(_v):
+		_acts.add_child(Kit.button(Lang.t("Дела города") if Elder.size(_v) > 0 else Lang.t("Дела деревни"), G.hud.open.bind("village", _v), true))
+	if E.lives(_v):
+		_acts.add_child(Kit.button(Lang.t("Взять паёк"), func() -> void: say.call(E.ration(_v))))
+		if not E.me.head:
+			_acts.add_child(Kit.button(Lang.t("Общий запас и мои дела"), G.hud.open.bind("village", _v)))
+	if E.is_chief(who):
+		if E.lives(_v):
+			_acts.add_child(Kit.button(Lang.t("Предложить себя в старшие") + " (%s)" % Elder.hope_word(E.hope(_v)), func() -> void:
+				var no := E.run(_v)
+				if no != "":
+					say.call(no)
+					return
+				G.hud.close()))
+		elif int(_v.rep) >= 0:
+			_acts.add_child(Kit.button(Lang.t("Попроситься в жители"), func() -> void: say.call(E.join(_v))))
+	elif not E.lives(_v) and int(_v.rep) >= Elder.JOIN and Elder.chief(_v) >= 0:
+		_acts.add_child(Kit.button(Lang.t("Кто у вас старший?"), func() -> void:
+			var q := Elder.person(_v, Elder.chief(_v))
+			var near := q != null and q.global_position.distance_to(who.global_position) < 200.0
+			say.call(Lang.t("Старший у нас %s") % Elder.name_at(_v, Elder.chief(_v)) + (Lang.t(". Ищи на %s, метрах в %d") % [side(q.global_position - who.global_position), maxi(2, roundi(q.global_position.distance_to(who.global_position)))] if near else Lang.t(". Вечером сидит у огня")))))
 
 
 func _quest(q: Dictionary) -> void:
@@ -173,7 +232,6 @@ func _trade() -> void:
 	h.add_theme_constant_override("separation", 16)
 	_side.add_child(h)
 	var b := G.player.bag
-	var good := clampf(1.0 - float(_v.rep) * 0.002, 0.75, 1.2)
 	for s in 2:
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -196,8 +254,7 @@ func _trade() -> void:
 				if not q.is_empty() and q.id != "coin" and Folk.price(q.id) > 0:
 					ids[q.id] = b.count(q.id)
 		for id: String in ids:
-			var wanted: bool = (Folk.STYLE[_v.style].buy as Array).has(id)
-			var cost := maxi(1, int(ceilf(Folk.price(id) * 1.25 * good))) if s == 0 else maxi(1, int(floorf(Folk.price(id) * (1.0 if wanted else 0.65))))
+			var cost := Market.ask(_v, id, 1) if s == 0 else Market.bid(_v, id, 1)
 			var r := Kit.button("", func() -> void:
 				if s == 0:
 					if not b.take("coin", cost):
@@ -207,6 +264,7 @@ func _trade() -> void:
 					_v.stock[id] = int(_v.stock[id]) - 1
 					_v.coins = int(_v.coins) + cost
 					b.gain({"id": id, "n": 1})
+					G.folk.grudge.traded(_v, id, cost)
 				else:
 					if int(_v.coins) < cost:
 						_text.text = Lang.t("Монеты у нас кончились. Загляни завтра.")
@@ -216,7 +274,8 @@ func _trade() -> void:
 					_v.coins = int(_v.coins) - cost
 					_v.stock[id] = int(_v.stock.get(id, 0)) + 1
 					G.folk.feed(_v, id, 1, true)
-					b.gain({"id": "coin", "n": cost})
+					G.folk.grudge.traded(_v, id, cost)
+					b.gain({"id": "coin", "n": Debt.earn({"village": _v.id}, cost)})
 				G.snd.ui("coin", -6.0)
 				_menu()
 				_trade())

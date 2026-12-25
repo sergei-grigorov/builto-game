@@ -5,7 +5,7 @@ const HANG := 1.28  # на какой высоте висит гамак над 
 const BODY := 0.34
 const DAY_MEAL := 14.0  # сколько едят, с
 
-static var _was: Dictionary = {}  # судно -> [деталей, настилы]
+static var _was: Dictionary = {}  # судно -> [правка, настилы]
 
 
 # --- устройство судна
@@ -14,7 +14,7 @@ static var _was: Dictionary = {}  # судно -> [деталей, настил�
 ## Настилы судна снизу вверх: {y, above, wide: {клетка вдоль: [x0, x1]}, walls: [z], guns}.
 static func levels(v: Vehicle) -> Array:
 	var was: Array = _was.get(v.get_instance_id(), [])
-	if not was.is_empty() and int(was[0]) == v.parts.size():
+	if not was.is_empty() and int(was[0]) == v.rev:
 		return was[1]
 	var by := {}
 	for p in v.parts:
@@ -74,7 +74,7 @@ static func levels(v: Vehicle) -> Array:
 		l.walls.sort()
 	if _was.size() > 12:
 		_was.clear()
-	_was[v.get_instance_id()] = [v.parts.size(), out]
+	_was[v.get_instance_id()] = [v.rev, out]
 	return out
 
 
@@ -185,12 +185,12 @@ static func quarters(v: Vehicle) -> Dictionary:
 static func plan(v: Vehicle, n: int) -> Dictionary:
 	var key := "%d:%d" % [v.get_instance_id(), n]
 	var was: Array = _plans.get(key, [])
-	if not was.is_empty() and int(was[0]) == v.parts.size():
+	if not was.is_empty() and int(was[0]) == v.rev:
 		return was[1]
 	var out := _plan(v, n)
 	if _plans.size() > 16:
 		_plans.clear()
-	_plans[key] = [v.parts.size(), out]
+	_plans[key] = [v.rev, out]
 	return out
 
 
@@ -221,7 +221,15 @@ static func _plan(v: Vehicle, n: int) -> Dictionary:
 			shun.append([Vector2(o.x, o.z), 0.35])
 		elif absf(o.y - y - 0.5) < 1.1 and not p.data.has("berth"):
 			if p.item == "cannon":
-				shun.append([Vector2(o.x, o.z), -1.0])
+				# Пушку у люка закатывают внутрь: держим свободным и место у борта, и то, куда она откатится.
+				var q := v.battery.slot_of(p)
+				if q.is_empty():
+					shun.append([Vector2(o.x, o.z), -1.0])
+				else:
+					var f := Battery.flat(p)
+					for k: float in [0.0, float(p.data.get("roll", v.battery._reach(q)))]:
+						var a := f * Vector3(0, 0, k)
+						shun.append([Vector2(a.x, a.z), -1.0])
 			elif p.data.get("form", "") == "galley" or p.fix in ["helm", "table", "bed", "ladder", "pump", "chest", "barrel", "bench", "sit", "workbench"]:
 				shun.append([Vector2(o.x, o.z), maxf(p.size.x, p.size.z) * 0.5 + 0.25])
 	var clear := func(a: Vector2, r: float, guns: bool) -> bool:
@@ -403,6 +411,12 @@ static func bunk(v: Vehicle, k: int, n: int, captain: bool) -> Dictionary:
 		if b:
 			return {"at": b.xf.origin + Vector3(0, b.size.y * 0.5 - 0.06, 0), "yaw": b.xf.basis.get_euler().y}
 	var p := _built(v, "b%d" % k)
+	if p == null and k < n and G.folk.refit.bare(v):
+		# Гамаки на берегу: спят на досках там, где они висели.
+		var beds: Array = plan(v, n).beds
+		if k < beds.size():
+			var o: Vector3 = (beds[k].xf as Transform3D).origin
+			return {"at": Vector3(o.x, float(level_at(v, o.y).get("y", o.y)) + 0.02, o.z), "yaw": (beds[k].xf as Transform3D).basis.get_euler().y}
 	if p == null or k >= n:
 		return {}
 	return {"at": p.xf.origin + Vector3(0, -0.10 if p.fix == "sling" else 0.02, 0), "yaw": p.xf.basis.get_euler().y}
@@ -433,6 +447,17 @@ static func way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 			out.append(Vector3(lane, float(up.y), a.z))
 			out.append(Vector3(lane, float(up.y), b.z))
 	else:
+		var hops := stairs(v, la, lb, a)
+		if not hops.is_empty():
+			var from := a
+			var path := []
+			for q: Array in hops:
+				path.append(Vector3(lane, from.y, from.z))
+				path.append(Vector3(lane, from.y, (q[0] as Vector3).z))
+				path.append_array(q)
+				from = q[1]
+			path.append_array([Vector3(lane, b.y, from.z), Vector3(lane, b.y, b.z), b])
+			return path
 		# Трап или люк, что ближе; нет ни того ни другого - у мачты.
 		var hatch := INF
 		for p in v.parts:
@@ -445,6 +470,42 @@ static func way(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	out.append(Vector3(lane, b.y, b.z))
 	out.append(b)
 	return out
+
+
+## Лестницы от настила к настилу по порядку: [[низ или верх, откуда ступают, и другой конец]...]. Пусто - сплошной дороги нет.
+static func stairs(v: Vehicle, la: Dictionary, lb: Dictionary, near: Vector3) -> Array:
+	var all := levels(v)
+	var links := []  # [настил, настил, конец у первого, конец у второго]
+	for p in v.parts:
+		if p.item != "ladder":
+			continue
+		var ends := [p.xf * Vector3(0, -p.size.y * 0.5, 0), p.xf * Vector3(0, p.size.y * 0.5, 0)]
+		if (ends[0] as Vector3).y > (ends[1] as Vector3).y:
+			ends.reverse()
+		var on := [-1, -1]
+		for k in 2:
+			for i in all.size():
+				var d := absf(float(all[i].y) - (ends[k] as Vector3).y)
+				if d < 0.65 and (int(on[k]) < 0 or d < absf(float(all[on[k]].y) - (ends[k] as Vector3).y)):
+					on[k] = i
+		if int(on[0]) >= 0 and int(on[1]) > int(on[0]):
+			links.append([on[0], on[1], Vector3(ends[0].x, all[on[0]].y, ends[0].z), Vector3(ends[1].x, all[on[1]].y, ends[1].z)])
+	var from := all.find(la)
+	var to := all.find(lb)
+	var seen := {from: []}
+	var line := [[0.0, from, near]]
+	while not line.is_empty():
+		line.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		var q: Array = line.pop_front()
+		if int(q[1]) == to:
+			return seen[to]
+		for e: Array in links:
+			for k in 2:
+				if int(e[k]) != int(q[1]) or seen.has(int(e[1 - k])):
+					continue
+				seen[int(e[1 - k])] = (seen[int(q[1])] as Array) + [[e[2 + k], e[3 - k]]]
+				line.append([float(q[0]) + absf((e[2 + k] as Vector3).z - (q[2] as Vector3).z) + 2.0, int(e[1 - k]), e[3 - k]])
+	return []
 
 
 # --- гамак

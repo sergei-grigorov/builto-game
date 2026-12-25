@@ -1,8 +1,10 @@
 extends RefCounted
-## Живой просмотр: игра стоит на месте и ждёт приказов из /tmp/live/cmd. Строка: shot имя x y z dx dy dz (от костра деревни) | shaders |
-## time t | put x y z | sec t | quit. После каждого - /tmp/live/done.
+## Живой просмотр: игра стоит на месте и ждёт приказов из <папка>/cmd (LIVE_DIR или /tmp/live). Строка: shot имя x y z dx dy dz (от костра деревни) | shaders |
+## time t | put x y z | sec t | quit. После каждого - <папка>/done.
 
 const FROM := "/home/claude/n/game/shaders/"
+
+var _dir := OS.get_environment("LIVE_DIR") if OS.has_environment("LIVE_DIR") else "/tmp/live"
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -19,19 +21,19 @@ func run(t: Node, seed_v: int) -> void:
 	await t.put(w.p + Vector3(6, 1.0, 6))
 	await t.sec(9.0)
 	var f: Vector3 = w.fire
-	DirAccess.make_dir_recursive_absolute("/tmp/live")
+	DirAccess.make_dir_recursive_absolute(_dir)
 	print("ГОТОВ")
-	var out := FileAccess.open("/tmp/live/done", FileAccess.WRITE)
+	var out := FileAccess.open(_dir + "/done", FileAccess.WRITE)
 	out.store_string("готов")
 	out.close()
 	while true:
 		await t.get_tree().process_frame
-		if not FileAccess.file_exists("/tmp/live/cmd"):
+		if not FileAccess.file_exists(_dir + "/cmd"):
 			Engine.max_fps = 3  # ждём приказа - не жжём процессор
 			continue
 		Engine.max_fps = 0
-		var s := FileAccess.get_file_as_string("/tmp/live/cmd")
-		DirAccess.remove_absolute("/tmp/live/cmd")
+		var s := FileAccess.get_file_as_string(_dir + "/cmd")
+		DirAccess.remove_absolute(_dir + "/cmd")
 		for l in s.split("\n", false):
 			var a := l.split(" ", false)
 			match a[0]:
@@ -57,7 +59,7 @@ func run(t: Node, seed_v: int) -> void:
 					await t.put(f + Vector3(float(a[1]), float(a[2]), float(a[3])))
 				"shot":
 					await Y._look(t, f + Vector3(float(a[2]), float(a[3]), float(a[4])), Vector3(float(a[5]), float(a[6]), float(a[7])), a[1])
-		out = FileAccess.open("/tmp/live/done", FileAccess.WRITE)
+		out = FileAccess.open(_dir + "/done", FileAccess.WRITE)
 		out.store_string("ок")
 		out.close()
 

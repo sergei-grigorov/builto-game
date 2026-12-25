@@ -87,13 +87,16 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(b.job.what != was, "другая работа: %s -> %s" % [was, b.job.what])
 		b.trust = 4
 		P.food = 20.0
+		var hour := G.sky.time
+		G.sky.time = floorf(G.sky.time) + 7.0 / 24.0  # пайку раздают утром и вечером
 		_acts(P, q0)
 		for o: Dictionary in P.acts.list:
-			if o.n == "Поесть со всеми":
+			if o.n == "Взять пайку":
 				(o.fn as Callable).call()
 		t.ok(P.food > 50.0, "накормили: %.0f" % P.food)
 		_acts(P, q0)
-		t.ok(not P.acts.list.any(func(o: Dictionary) -> bool: return o.n == "Поесть со всеми"), "второй раз подряд не кормят")
+		t.ok(not P.acts.list.any(func(o: Dictionary) -> bool: return o.n == "Взять пайку"), "второй раз подряд не кормят")
+		G.sky.time = hour
 		# Живут по-своему.
 		var saw := {}
 		Engine.time_scale = 3.0
@@ -131,6 +134,10 @@ func run(t: Node, seed_v: int) -> void:
 				print("    дошли за ", i * 3, " с")
 				break
 		Engine.time_scale = 1.0
+		for m: Dictionary in b.squad.mates:
+			var q := b.squad.person(m)
+			if G.vec(m.at).distance_to(b.at) >= 45.0:
+				print("      отстал ", m.name, " до места ", snappedf(G.vec(m.at).distance_to(b.at), 1), " м, приказ ", m.job, " ", "%s %s %s" % [q.brain.task, q.state, str(q._steps.slice(0, 2)).left(400)] if q else "вдали", " ", q.global_position if q else G.vec(m.at), " место ", b.at)
 		t.ok(near >= b.squad.mates.size() - 1, "дошли: %d из %d" % [near, b.squad.mates.size()])
 		_acts(P, q0)
 		for o: Dictionary in P.acts.list:
@@ -151,8 +158,11 @@ func run(t: Node, seed_v: int) -> void:
 		b = N.list[0]
 		t.ok(b.me and b.squad.mates.size() == n and b.squad.host == b and b.job.what == "wood", "сохранение: людей %d" % b.squad.mates.size())
 		await t.put(b.at + Vector3(7, 1.0, 7))
-		await t.sec(5.0)
-		t.ok(b.squad.person(b.lead()) != null, "после загрузки вожак на месте")
+		# Вожак мог отстать при переходе: доходит сам.
+		Engine.time_scale = 3.0
+		await t.till(func() -> bool: return b.squad.person(b.lead()) != null and b.squad.person(b.lead()).global_position.distance_to(b.at) < 45.0, 60.0)
+		Engine.time_scale = 1.0
+		t.ok(b.squad.person(b.lead()) != null, "после загрузки вожак на месте: %.0f м" % G.vec(b.lead().at).distance_to(b.at))
 	if only.contains("m"):
 		await t.put(b.at + Vector3(7, 1.0, 7))
 		await t.sec(3.0)

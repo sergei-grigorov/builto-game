@@ -475,7 +475,7 @@ TEST_CASE("Устье пещеры: трава кончается у края, �
             const std::vector<std::uint8_t> map = w.lawn(cx, cz);
             const auto u = static_cast<std::size_t>((x / CHUNK - static_cast<float>(cx)) * LAWN),
                        q = static_cast<std::size_t>((z / CHUNK - static_cast<float>(cz)) * LAWN);
-            CHECK(map[(q * LAWN + u) * 2] < 90);
+            CHECK(map[(q * LAWN + u) * 4] < 90);
             const MeshData m =
                 w.build_chunk({cx, static_cast<std::int32_t>(std::floor(c.height / CHUNK)), cz});
             for (std::size_t k = 0; k < m.pos.size() / 3; ++k) {
@@ -517,10 +517,10 @@ TEST_CASE("Карта дёрна: на лугу трава, на дороге е
     const auto at = [&](const std::vector<std::uint8_t>& m, float x, float z) {
         const auto i = static_cast<std::size_t>((x / CHUNK - static_cast<float>(cx)) * LAWN),
                    j = static_cast<std::size_t>((z / CHUNK - static_cast<float>(cz)) * LAWN);
-        return static_cast<int>(m[(j * LAWN + i) * 2]);
+        return static_cast<int>(m[(j * LAWN + i) * 4]);
     };
     auto m = w.lawn(cx, cz);
-    REQUIRE(m.size() == static_cast<std::size_t>(LAWN * LAWN * 2));
+    REQUIRE(m.size() == static_cast<std::size_t>(LAWN * LAWN * 4));
     CHECK(at(m, p.x, p.z) > 200);
     CHECK(w.rims(cx, cz).idx.empty());
     // Камней на полосе будущей дороги; на камень по 16 чисел, место - 3 и 11.

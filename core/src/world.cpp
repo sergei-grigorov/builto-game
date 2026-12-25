@@ -1490,9 +1490,10 @@ void blur(std::vector<float>& g) {
 } // namespace
 
 /// Где копали и насыпали: kept - сколько дёрна осталось (край на половине), drop - на сколько земля
-/// ушла вниз.
+/// ушла вниз. grit - песок ли сверху там, где земля не прежняя, fresh - насколько она не прежняя.
 bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
-                 std::vector<float>& drop) const {
+                 std::vector<float>& drop, std::vector<float>* grit,
+                 std::vector<float>* fresh) const {
     const std::shared_lock lock(mutex_);
     bool touched = false;
     for (const auto& [k, e] : edits_)
@@ -1504,7 +1505,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
     constexpr int V = CN + 7; // столбики породы с запасом
     const std::int32_t bx = near_point(x0) - 2, bz = near_point(z0) - 2;
     std::vector<Column> cols(V * V);
-    std::vector<float> live(V * V, 1.0F), sunk(V * V);
+    std::vector<float> live(V * V, 1.0F), sunk(V * V), sand(V * V);
     std::vector<bool> hit(V * V);
     const auto vid = [](int i, int j) { return static_cast<std::size_t>(j * V + i); };
     bool any = false;
@@ -1521,6 +1522,7 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                  top == gen_.material(x, fl(near_point(y - 0.15F)) * VOX, z, cols[vid(i, j)])))
                 continue;
             hit[vid(i, j)] = any = true;
+            sand[vid(i, j)] = top == M_SAND ? 1.0F : 0.0F;
             sunk[vid(i, j)] = h - y;
             if (top != M_TURF || h - y > 0.25F)
                 live[vid(i, j)] = 0;
@@ -1537,11 +1539,16 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                         v = (z0 + fl(j) * LSTEP) / VOX - fl(bz);
             const int iu = std::clamp(static_cast<int>(std::lround(u)), 1, V - 2),
                       iv = std::clamp(static_cast<int>(std::lround(v)), 1, V - 2);
-            float w = 0, most = 0;
+            float w = 0, most = 0, dug = 0, gold = 0;
             bool near = false;
             for (int q = iv - 1; q <= iv + 1; ++q)
                 for (int r = iu - 1; r <= iu + 1; ++r) {
-                    w += spline(fl(r) - u) * spline(fl(q) - v) * live[vid(r, q)];
+                    const float one = spline(fl(r) - u) * spline(fl(q) - v);
+                    w += one * live[vid(r, q)];
+                    if (hit[vid(r, q)]) {
+                        dug += one;
+                        gold += one * sand[vid(r, q)];
+                    }
                     near = near || hit[vid(r, q)];
                     // Чуть осевший дёрн рядом с ямой цел: режем его только там, где земля и правда
                     // ушла.
@@ -1550,6 +1557,10 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
                 }
             if (!near)
                 continue;
+            if (grit != nullptr && fresh != nullptr && dug > 0) {
+                (*grit)[lid(i, j)] = gold / dug;
+                (*fresh)[lid(i, j)] = clamp01(dug);
+            }
             // Насколько поверхность здесь ниже прежней: край ямы там, где земля пошла вниз.
             const int a = std::clamp(static_cast<int>(u), 0, V - 2),
                       c = std::clamp(static_cast<int>(v), 0, V - 2);
@@ -1587,13 +1598,14 @@ bool World::pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
 
 std::vector<std::uint8_t> World::lawn(std::int32_t cx, std::int32_t cz) const {
     std::vector<Column> cols(LN * LN);
-    std::vector<float> g(LN * LN), raw(LN * LN), kept(LN * LN, 1.0F), drop(LN * LN);
+    std::vector<float> g(LN * LN), raw(LN * LN), kept(LN * LN, 1.0F), drop(LN * LN), sand(LN * LN),
+        grit(LN * LN), fresh(LN * LN);
     const float x0 = fl(cx) * CHUNK + (0.5F - fl(LM)) * LSTEP,
                 z0 = fl(cz) * CHUNK + (0.5F - fl(LM)) * LSTEP;
     for (int j = 0; j < LN; ++j)
         for (int i = 0; i < LN; ++i)
             cols[lid(i, j)] = gen_.column(x0 + fl(i) * LSTEP, z0 + fl(j) * LSTEP);
-    const bool touched = pits(cx, cz, kept, drop);
+    const bool touched = pits(cx, cz, kept, drop, &grit, &fresh);
     for (int j = 0; j < LN; ++j)
         for (int i = 0; i < LN; ++i) {
             const Column& c = cols[lid(i, j)];
@@ -1606,6 +1618,18 @@ std::vector<std::uint8_t> World::lawn(std::int32_t cx, std::int32_t cz) const {
             const float x = x0 + fl(i) * LSTEP, z = z0 + fl(j) * LSTEP;
             const float slope = 1 - 1 / std::sqrt(1 + gx * gx + gz * gz);
             raw[lid(i, j)] = cover(x, z, c, slope);
+            // Доля песка среди того, что не трава, - как в look: по ней стык песка с землёй идёт по
+            // краям комьев.
+            const float rd = road_share(x, z), lawn = raw[lid(i, j)] * (1 - rd);
+            float s = 0;
+            if (c.lava <= -900) {
+                const float b = gen_.beach(x, z, c), flat = smooth(0.48F, 0.20F, slope);
+                s = c.biome == B_DESERT || c.height < -0.3F
+                        ? 1.0F
+                        : std::min(1.0F, b + (1 - flat) * smooth(0.0F, 0.12F, b));
+            }
+            s = std::min(s, 1 - raw[lid(i, j)]) * (1 - rd) / std::max(1 - lawn, 0.08F);
+            sand[lid(i, j)] = lerp(clamp01(s), grit[lid(i, j)], fresh[lid(i, j)]);
         }
     // Шейдеру нужно расстояние до края: доля дёрна меняется то резко, то на многих метрах, а валик
     // по краю везде одной ширины.
@@ -1629,12 +1653,14 @@ std::vector<std::uint8_t> World::lawn(std::int32_t cx, std::int32_t cz) const {
     if (touched)
         blur(kept);
     std::vector<std::uint8_t> out;
-    out.reserve(LAWN * LAWN * 2);
+    out.reserve(LAWN * LAWN * 4);
     for (int j = LM; j < LN - LM; ++j)
         for (int i = LM; i < LN - LM; ++i) {
             out.push_back(static_cast<std::uint8_t>(std::lround(clamp01(g[lid(i, j)]) * 255)));
             out.push_back(
                 static_cast<std::uint8_t>(127 + std::lround(clamp01(kept[lid(i, j)]) * 128)));
+            out.push_back(static_cast<std::uint8_t>(std::lround(sand[lid(i, j)] * 255)));
+            out.push_back(255);
         }
     return out;
 }

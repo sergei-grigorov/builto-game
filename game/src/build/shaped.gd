@@ -544,11 +544,17 @@ static func arm(data: Dictionary, right: bool, top: float) -> PackedVector2Array
 	return out
 
 
+## Докуда ветвь шпангоута стоит на самом деле: под круглой башней её подрезают вровень с палубой, а верх борта остаётся прежним.
+static func reach(data: Dictionary, k: int) -> float:
+	var top := float(data.top[k])
+	return minf(top, float(data.nip[k])) if data.has("nip") else top
+
+
 static func _rib(s: Soup, size: Vector3, data: Dictionary) -> void:
 	# На шлюпке шпангоуты тоньше, на корабле - в полный брус.
 	var g := lerpf(0.52, 1.0, smoothstep(0.8, 2.4, float(data.w))) if data.m is Array else 1.0
 	for k in 2:
-		var pts := arm(data, k == 1, float(data.top[k]))
+		var pts := arm(data, k == 1, reach(data, k))
 		var path := PackedVector3Array()
 		var side := []
 		var up := []
@@ -753,7 +759,7 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 		"skin", "deck", "inner", "trim":
 			_board(s, data, item == "plank_dark")
 		"port":
-			_port(s, data)
+			_port(s, data, afloat)
 		"bulk":
 			_bulk(s, size, data)
 		"net":
@@ -776,6 +782,8 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 			Fittings.figure(s, data.kind, float(data.get("k", 1.0)))
 		"balcony":
 			Balcony.soup(s, data)
+		"turret":
+			Turret.soup(s, data)
 		"galley":
 			Galley.soup(s, data)
 		"mech":
@@ -819,6 +827,8 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 				tube(s, at, wide, deep_, RAIL, 19.0, 8, 0.7, 0.5)
 		"leaf":
 			Balcony._door(s, data)
+		"scaf":
+			Scaffold.soup(s, size, data)
 		"chart":
 			Props.chart(s)
 	var bare := PackedColorArray()
@@ -858,8 +868,43 @@ static func _coat(s: Soup, i: int, c: Color) -> void:
 	s.c[i] = Color(c.r * g, c.g * g, c.b * g, s.c[i].a).lerp(s.c[i], 0.06)
 
 
-## Пушечный люк: рама и крышка на петлях сверху.
-static func _port(s: Soup, data: Dictionary) -> void:
+## Окно каюты: толстая светлая рама, переплёт и стекло. Стекло прозрачное, его выдают косые блики.
+static func _pane(s: Soup, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var out := Vector3(0, 1, 0)
+	var x := (c - a).normalized()
+	var up := (b - a).normalized()
+	var fr := 0
+	for q: Array in [[a, c, up], [b, d, -up], [a, b, x], [c, d, -x]]:
+		var side: Vector3 = q[2]
+		s.mark("frame:%d" % fr)
+		fr += 1
+		tube(s, PackedVector3Array([(q[0] as Vector3) + side * 0.03 + out * 0.03, (q[1] as Vector3) + side * 0.03 + out * 0.03]), [side * 0.070, side * 0.070], [out * 0.095, out * 0.095], CREAM, 0.0, 6, 0.8, 0.6)
+	# Подоконник чуть шире рамы.
+	s.mark("frame:4")
+	_beam(s, PackedVector3Array([a - x * 0.07 + out * 0.10 - up * 0.03, c + x * 0.07 + out * 0.10 - up * 0.03]), [out * 0.07, out * 0.07], [up * 0.035, up * 0.035], CREAM, 0.0)
+	s.mark("glass")
+	if s.far:
+		s.quad(a, c, d, b, out, Color("86bccb"), 0.0, (a + d) * 0.5, 0.0)
+		return
+	s.mark("sash")
+	var wide := a.distance_to(c)
+	var m := maxi(2, roundi(wide / 0.32))
+	for i in range(1, m):
+		var p := a.lerp(c, float(i) / m)
+		var q := b.lerp(d, float(i) / m)
+		_beam(s, PackedVector3Array([p + up * 0.05, q - up * 0.05]), [x * 0.020, x * 0.020], [out * 0.032, out * 0.032], CREAM, 0.0)
+	_beam(s, PackedVector3Array([a.lerp(b, 0.58) + x * 0.05, c.lerp(d, 0.58) - x * 0.05]), [up * 0.020, up * 0.020], [out * 0.032, out * 0.032], CREAM, 0.0)
+	s.mark("glass")
+	for i in m:
+		for e: Array in [[0.24, 0.52, 0.12], [0.46, 0.70, 0.05]]:
+			var v := []
+			for g: Array in [[e[0], 0.14], [e[0] + e[2], 0.14], [e[1] + e[2], 0.50], [e[1], 0.50]]:
+				v.append(a.lerp(c, (i + float(g[0])) / m).lerp(b.lerp(d, (i + float(g[0])) / m), g[1]))
+			s.quad(v[0], v[1], v[2], v[3], out, Color("d9eef0"), 0.0, (v[0] + v[2]) * 0.5, 0.0)
+
+
+## Пушечный люк: рама и крышка на петлях сверху. loose - судно на ходу: там крышки подвижные, и лепит их Battery.
+static func _port(s: Soup, data: Dictionary, loose := false) -> void:
 	var e: Array = data.e
 	var a := Vector3(e[0], e[1], e[2])
 	var b := Vector3(e[3], e[4], e[5])
@@ -874,6 +919,9 @@ static func _port(s: Soup, data: Dictionary) -> void:
 		t = c
 		c = d
 		d = t
+	if data.has("pane"):
+		_pane(s, a, b, c, d)
+		return
 	var out := Vector3(0, 1, 0)
 	var x := (c - a).normalized()
 	var up := (b - a).normalized()
@@ -883,6 +931,8 @@ static func _port(s: Soup, data: Dictionary) -> void:
 		s.mark("frame:%d" % fr)
 		fr += 1
 		tube(s, PackedVector3Array([(q[0] as Vector3) + side * 0.02, (q[1] as Vector3) + side * 0.02]), [side * 0.062, side * 0.062], [out * 0.090, out * 0.090], DARK, 12.0, 6, 0.8, 0.6)
+	if loose and not data.has("pane"):
+		return
 	s.mark("lid")
 	# Крышка - пухлая подушка на петлях сверху, открытая торчит козырьком наружу.
 	var tall := a.distance_to(b)
@@ -919,6 +969,31 @@ const DOOR := Vector2(0.84, 1.86)
 
 
 ## Переборка: доски стоймя по форме корпуса, с дверью или без.
+## Двери переборки поперёк судна, от левого борта к правому. В прежних записях дверь одна, посередине.
+static func doors_of(data: Dictionary) -> Array:
+	return data.get("doors", [0.0]) if data.get("door", false) else []
+
+
+## Открыта ли дверь с этим номером: у стены с несколькими входами каждая ходит сама.
+static func ajar(data: Dictionary, i: int) -> bool:
+	return (data.ajar as Dictionary).get(str(i), false) if data.has("ajar") else data.get("open", false)
+
+
+## Куски стены между дверями: [от, до] поперёк судна.
+static func between(doors: Array, half: float) -> Array:
+	var list := doors.duplicate()
+	list.sort()
+	var out := []
+	var from := -half
+	for d: float in list:
+		if d - DOOR.x * 0.5 - from > 0.02:
+			out.append([from, d - DOOR.x * 0.5])
+		from = d + DOOR.x * 0.5
+	if half - from > 0.02:
+		out.append([from, half])
+	return out
+
+
 static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 	var y0 := float(data.y0)
 	var y1 := float(data.y1)
@@ -926,13 +1001,22 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 	var n := maxi(2, ceili(half * 2.0 / 0.27))
 	var w := half * 2.0 / n
 	var mid := (y0 + y1) * 0.5
-	var door: bool = data.get("door", false)
-	for i in n:
-		var z := -half + (i + 0.5) * w
+	var doors := doors_of(data)
+	var walls := []  # доски ложатся ровно до косяков, у дверей узкие
+	for q: Array in between(doors, half):
+		var many := maxi(1, roundi((float(q[1]) - float(q[0])) / w))
+		for k in many:
+			walls.append([lerpf(q[0], q[1], (k + 0.5) / many), (float(q[1]) - float(q[0])) / many, false])
+	for d: float in doors:
+		for k in 3:
+			walls.append([d + (k - 1.0) * DOOR.x / 3.0, DOOR.x / 3.0, true])
+	for i in walls.size():
+		var z := float(walls[i][0])
+		w = float(walls[i][1])
 		var low := maxf(y0, maxf(rise_at(data, absf(z) + w * 0.4), 0.0))
 		s.mark("board:%d" % i)
 		var spans := [[low, y1]]
-		if door and absf(z) < DOOR.x * 0.5 + w * 0.3:
+		if walls[i][2]:
 			spans = [[y0 + DOOR.y + 0.12, y1]]
 			if y0 > 0.05:
 				spans.append([y0, y0 + 0.12])
@@ -947,22 +1031,46 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 	for y: float in [lerpf(y0, y1, 0.22), lerpf(y0, y1, 0.86)]:
 		s.mark("rail")
 		var b := breadth(data, y) - 0.10
-		for e: float in [-1.0, 1.0]:
-			var from := DOOR.x * 0.5 + 0.05 if door and y < y0 + DOOR.y + 0.12 else 0.0
-			if b - from > 0.1:
-				_beam(s, PackedVector3Array([Vector3(0.05, y - mid, from * e), Vector3(0.05, y - mid, b * e)]), [Vector3(0.025, 0, 0), Vector3(0.025, 0, 0)], [Vector3(0, 0.06, 0), Vector3(0, 0.06, 0)], DARK, 19.0)
-	if door:
+		for q: Array in between(doors if y < y0 + DOOR.y + 0.12 else [], b):
+			var from := float(q[0]) + (0.05 if float(q[0]) > -b + 0.01 else 0.0)
+			var to := float(q[1]) - (0.05 if float(q[1]) < b - 0.01 else 0.0)
+			if to - from > 0.1:
+				_beam(s, PackedVector3Array([Vector3(0.05, y - mid, from), Vector3(0.05, y - mid, to)]), [Vector3(0.025, 0, 0), Vector3(0.025, 0, 0)], [Vector3(0, 0.06, 0), Vector3(0, 0.06, 0)], DARK, 19.0)
+	for j in doors.size():
 		var h := DOOR.y - 0.04
-		var o := Vector3(0, y0 + 0.12 - mid, -DOOR.x * 0.5)
-		var turn := Basis(Vector3.UP, 1.75 if data.get("open", false) else 0.0)
+		var o := Vector3(0, y0 + 0.12 - mid, float(doors[j]) - DOOR.x * 0.5)
+		var turn := Basis(Vector3.UP, 1.75 if ajar(data, j) else 0.0)
+		var hang := o
+		if data.has("twin") and j == 1:
+			# Вторая створка двойной двери висит на своём косяке и открывается навстречу первой.
+			hang = o + Vector3(0, 0, DOOR.x)
+			turn = Basis(Vector3.UP, PI - (1.75 if ajar(data, j) else 0.0))
+		var torn: bool = (data.get("broke", []) as Array).any(func(k: Variant) -> bool: return int(k) == j)
+		if torn:
+			# Выбита: висит на нижней петле, одной доски нет.
+			turn = turn * Basis(Vector3.RIGHT, 0.13)
+			hang += Vector3(0, -0.07, 0)
+		# Косяки и притолока: дверь стоит в раме, а не в досках.
+		s.mark("jamb:%d" % j)
+		for e: float in ([-0.035, DOOR.x + 0.035] if not data.has("twin") else [-0.035] if j == 0 else [DOOR.x + 0.035]):
+			_beam(s, PackedVector3Array([o + Vector3(0, -0.12, e), o + Vector3(0, h + 0.05, e)]), [Vector3(0, 0, 0.04), Vector3(0, 0, 0.04)], [Vector3(0.055, 0, 0), Vector3(0.055, 0, 0)], SAPWOOD, 19.0)
+		_beam(s, PackedVector3Array([o + Vector3(0, h + 0.05, -0.09), o + Vector3(0, h + 0.05, DOOR.x + 0.09)]), [Vector3(0.06, 0, 0), Vector3(0.06, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
 		for k in 4:
-			s.mark("door:%d" % k)
+			if torn and k == 2:
+				continue
+			s.mark("door:%d" % (j * 4 + k))
 			var z := (k + 0.5) * DOOR.x / 4.0
-			var p := o + turn * Vector3(0, 0, z)
+			var p := hang + turn * Vector3(0, 0, z)
 			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005), turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
 		s.mark("bar")
 		for y: float in [0.25, h - 0.25]:
-			_beam(s, PackedVector3Array([o + turn * Vector3(0.035, y, 0.04), o + turn * Vector3(0.035, y, DOOR.x - 0.05)]), [turn * Vector3(0.015, 0, 0), turn * Vector3(0.015, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
+			_beam(s, PackedVector3Array([hang + turn * Vector3(0.035, y, 0.04), hang + turn * Vector3(0.035, y, DOOR.x - 0.05)]), [turn * Vector3(0.015, 0, 0), turn * Vector3(0.015, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
+		var bolt := int((data.get("bolt", {}) as Dictionary).get(str(j), 0))
+		if bolt != 0 and not ajar(data, j):
+			# Засов поперёк двери с той стороны, где его задвинули.
+			s.mark("bolt")
+			var at := o + Vector3(0.09 * bolt, h * 0.55, 0)
+			_beam(s, PackedVector3Array([at + Vector3(0, 0, -0.10), at + Vector3(0, 0, DOOR.x + 0.10)]), [Vector3(0.026, 0, 0), Vector3(0.026, 0, 0)], [Vector3(0, 0.045, 0), Vector3(0, 0.045, 0)], SAPWOOD, 18.0)
 
 
 ## Венец над кормой: золотая дуга, под ней щит с солнцем, по сторонам и сверху фонари. p - дуга от борта до борта.
@@ -1437,9 +1545,11 @@ static func _half(p: Build.Piece) -> Soup:
 
 static func _stamp(item: String, size: Vector3, data: Dictionary, afloat: bool) -> int:
 	var d := data.duplicate()
-	for k: String in ["keel", "rid", "ver", "hp", "rot", "sea"]:
+	for k: String in ["keel", "rid", "ver", "hp", "rot", "sea", "scaf", "key", "lv", "n", "tie"] if data.form == "scaf" else ["keel", "rid", "ver", "hp", "rot", "sea"]:
 		d.erase(k)
-	return hash([item, size, d.hash(), afloat and data.form == "keel"])
+	if afloat and data.form == "port" and not data.has("pane"):
+		d.erase("open")
+	return hash([item, size, d.hash(), afloat and data.form in ["keel", "port"]])
 
 
 static func _mould(key: int) -> Array:
@@ -1529,9 +1639,12 @@ static func prepare(v: Vehicle) -> Dictionary:
 ## Оси киля этой кучи деталей и метка её состояния.
 static func _head(list: Array) -> Array:
 	var base: Transform3D = (list[0] as Build.Piece).xf
+	var rank := 0  # киль главнее, без него ведёт первый шпангоут
 	var ids := []
 	for p: Build.Piece in list:
-		if p.data.form == "keel" or p.data.form == "rib" and base == (list[0] as Build.Piece).xf:
+		var r: int = {"keel": 2, "rib": 1}.get(p.data.form, 0)
+		if r > rank:
+			rank = r
 			base = p.xf
 		ids.append([p.get_instance_id(), p.data.get("ver", 0)])
 	return [base, hash(ids)]
@@ -1601,7 +1714,7 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 				out.append(_hull_of(Vector3(-p.size.x * 0.5, y, 0), Vector3(p.size.x * 0.5 - 0.2, y, 0), Vector3(0, 0, KEEL.y * 0.42), Vector3(0, low * 0.5, 0)))
 		"rib":
 			for k in 2:
-				var a := arm(p.data, k == 1, float(p.data.top[k]))
+				var a := arm(p.data, k == 1, reach(p.data, k))
 				for i in range(0, a.size() - 1, 2):
 					var b := a[mini(i + 2, a.size() - 1)]
 					var t := (b - a[i]).normalized()
@@ -1612,34 +1725,42 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 		"bulk":
 			var half := p.size.z * 0.5
 			var mid := (float(p.data.y0) + float(p.data.y1)) * 0.5
-			var door: bool = p.data.get("door", false)
-			for e: float in [-1.0, 1.0]:
-				var from := DOOR.x * 0.5 if door else 0.0
-				var pts := PackedVector3Array()
-				for x: float in [-0.04, 0.04]:
-					pts.append(Vector3(x, float(p.data.y1) - mid, from * e))
-					pts.append(Vector3(x, float(p.data.y1) - mid, half * e))
-					for k in 6:
-						var z := lerpf(from, half, k / 5.0)
-						pts.append(Vector3(x, maxf(float(p.data.y0), rise_at(p.data, z)) - mid, z * e))
-				var c := ConvexPolygonShape3D.new()
-				c.points = pts
-				out.append(c)
-			if door:
+			var doors := doors_of(p.data)
+			for q: Array in between(doors if not doors.is_empty() else [], half):
+				# Кусок через ось судна делят пополам: дно там вогнуто, одной выпуклой фигурой его не взять.
+				for g: Array in ([[q[0], 0.0], [0.0, q[1]]] if float(q[0]) < -0.02 and float(q[1]) > 0.02 else [q]):
+					var pts := PackedVector3Array()
+					for x: float in [-0.04, 0.04]:
+						for k in 6:
+							var z := lerpf(g[0], g[1], k / 5.0)
+							pts.append(Vector3(x, maxf(float(p.data.y0), rise_at(p.data, absf(z))) - mid, z))
+						pts.append(Vector3(x, float(p.data.y1) - mid, g[0]))
+						pts.append(Vector3(x, float(p.data.y1) - mid, g[1]))
+					var c := ConvexPolygonShape3D.new()
+					c.points = pts
+					out.append(c)
+			for j in doors.size():
 				var top := float(p.data.y1) - mid
 				var sill := float(p.data.y0) + DOOR.y + 0.12 - mid
 				if top - sill > 0.05:
-					out.append(_hull_of(Vector3(0, sill, 0), Vector3(0, top, 0), Vector3(0.04, 0, 0), Vector3(0, 0, DOOR.x * 0.5)))
-				var o := Vector3(0, float(p.data.y0) + 0.12 - mid, -DOOR.x * 0.5)
-				var turn := Basis(Vector3.UP, 1.75 if p.data.get("open", false) else 0.0)
+					out.append(_hull_of(Vector3(0, sill, float(doors[j])), Vector3(0, top, float(doors[j])), Vector3(0.04, 0, 0), Vector3(0, 0, DOOR.x * 0.5)))
+				var o := Vector3(0, float(p.data.y0) + 0.12 - mid, float(doors[j]) - DOOR.x * 0.5)
+				var turn := Basis(Vector3.UP, 1.75 if ajar(p.data, j) else 0.0)
+				if p.data.has("twin") and j == 1:
+					o.z += DOOR.x
+					turn = Basis(Vector3.UP, PI - (1.75 if ajar(p.data, j) else 0.0))
 				var c := o + turn * Vector3(0, 0, DOOR.x * 0.5)
 				out.append(_hull_of(c, c + Vector3(0, DOOR.y, 0), turn * Vector3(0.03, 0, 0), turn * Vector3(0, 0, DOOR.x * 0.5)))
 		"nest":
 			out = Fittings.nest_shapes()
 		"balcony":
 			out = Balcony.shapes(p.data)
+		"turret":
+			out = Turret.shapes(p.data)
 		"leaf":
 			out.append(Balcony.leaf(p.data))
+		"scaf":
+			out = Scaffold.shapes(p.size, p.data)
 		"mech":
 			out = Machine.shapes(p.data)
 		"net", "hang", "flag", "cap", "oars", "lock", "chart":
@@ -1651,11 +1772,26 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 				var c := ConvexPolygonShape3D.new()
 				c.points = PackedVector3Array([Vector3(0.05, -p.size.y * 0.5, 0.05), Vector3(0.05, p.size.y * 0.5, 0.05), Vector3(-p.size.x, -p.size.y * 0.4, 0.05), Vector3(-p.size.x, p.size.y * 0.3, 0.05), Vector3(0.05, -p.size.y * 0.5, -0.05), Vector3(0.05, p.size.y * 0.5, -0.05), Vector3(-p.size.x, -p.size.y * 0.4, -0.05), Vector3(-p.size.x, p.size.y * 0.3, -0.05)])
 				out.append(c)
+				if p.data.get("tiller", false):
+					out.append(_hull_of(Vector3(-0.05, p.size.y * 0.51, 0), Vector3(0.90, p.size.y * 0.595, 0), Vector3(0, 0.045, 0), Vector3(0, 0, 0.045)))  # румпель: за него берутся
 			else:
 				out.append(b)
 		"skin", "deck", "inner", "trim", "port":
 			var e: Array = p.data.e
 			if p.data.get("open", false):
+				if p.data.form == "port" and not p.data.has("pane"):
+					# Проём свободен, но за раму и поднятую крышку можно взяться.
+					var h := Battery.hinge(p.data)
+					var x: Vector3 = h.x
+					var up: Vector3 = h.up
+					var lo: Vector3 = h.top - up * float(h.tall)
+					var far := x * float(h.wide)
+					var thick := Vector3(0, 0.06, 0)
+					out.append(_hull_of(lo, lo + far, up * 0.05, thick))
+					for a: Vector3 in [Vector3.ZERO, far]:
+						out.append(_hull_of(lo + a, (h.top as Vector3) + a, x * 0.05, thick))
+					var t := p.xf.affine_inverse() * Battery.hung(p, 1.0)
+					out.append(_hull_of(t * Vector3(0, 0, -0.02), t * Vector3(0, 0, -Battery.LID.y), t.basis * Vector3(Battery.LID.x * 0.5, 0, 0), t.basis * Vector3(0, 0.04, 0)))
 				return out
 			if p.data.has("arc"):
 				# Гнутая дугой: выпуклая оболочка целиком закрыла бы место за ней, поэтому кусками.
@@ -1712,6 +1848,8 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return 0.7
 		"galley", "leaf", "mech":
 			return 0.12
-		"balcony":
+		"balcony", "turret":
 			return 0.02 * float(data.get("n", 4))
+		"scaf":
+			return 0.012 * float(data.get("n", 1))
 	return size.x * size.z * THICK

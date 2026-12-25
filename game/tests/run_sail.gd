@@ -32,7 +32,7 @@ func run(t: Node, seed_v: int) -> void:
 	# Лодка с парусом.
 	var p := s + Vector3(9, 0.3, 0)
 	var wd := Vehicle.wind_dir()
-	G.folk.spawn_boat(Transform3D(Basis(Vector3.UP, atan2(-wd.x, -wd.z) + 0.5), p), 5.4, 1.9, true)
+	G.folk.spawn_boat(Transform3D(Basis(Vector3.UP, atan2(-wd.x, -wd.z) + 0.5), p), "sailboat")
 	var boat: Vehicle = G.game.vehicles.get_child(1)
 	await t.sec(5.0)
 	print("    столбиков ", boat._cols.size() / 5, " объём ", snappedf(boat._room, 0.01), " масса ", int(boat.mass), " y ", snappedf(boat.global_position.y, 0.01), " вода ", snappedf(boat.water, 0.001), " наклон ", snappedf(boat.global_basis.y.y, 0.01))
@@ -40,25 +40,18 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(boat.water < 0.05 and boat.global_basis.y.y > 0.9, "лодка сухая и ровная")
 	boat.moored = false
 	await t.shot("v_rig0")
-	t.ok(boat.rig.spars.size() == 1 and boat.rig.lines.size() == 5, "у лодки рея и пять канатов: %d, %d" % [boat.rig.spars.size(), boat.rig.lines.size()])
+	t.ok(boat.rig.spars.size() == 1 and boat.rig.lines.size() == 3, "у лодки рея и три каната: %d, %d" % [boat.rig.spars.size(), boat.rig.lines.size()])
 	var yard: Build.Piece = boat.rig.spars[0]
 	var roles := {}
 	for q in boat.rig.lines:
 		roles[q.data.role] = int(roles.get(q.data.role, 0)) + 1
-	t.ok(roles.get("halyard", 0) == 1 and roles.get("brace", 0) == 2 and roles.get("shroud", 0) == 2, "фал, два браса, две ванты: %s" % roles)
+	t.ok(roles.get("halyard", 0) == 1 and roles.get("brace", 0) == 2, "фал и два браса: %s" % roles)
 	for i in 6:
 		boat.rig.hoist(yard, 0.17)
 	t.ok(float(yard.data.up) > 0.99, "парус поднят")
-	var helm: Build.Piece = null
-	for q in boat.parts:
-		if q.item == "helm":
-			helm = q
-	boat.board(boat._world(helm)) if false else null
-	var hq := Build.Piece.new()
-	hq.xf = boat.global_transform * helm.xf
-	hq.size = helm.size
-	hq.item = "helm"
-	boat.board(hq)
+	t.ok(not boat.parts.any(func(q: Build.Piece) -> bool: return q.item == "helm"), "штурвала у лодки нет")
+	var fin: Build.Piece = boat.parts.filter(func(q: Build.Piece) -> bool: return q.data.get("form", "") == "rudder")[0]
+	boat.board(boat.piece_at(boat.shape_owner_get_shape_index(fin.owner_id, 0)))
 	await t.sec(0.6)
 	P.stick = Vector2(0, -1)
 	a = boat.global_position
@@ -67,13 +60,13 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", t.names())
 	t.ok(boat.global_position.distance_to(a) > 6.0, "под парусом прошла %.1f м за 8 с" % boat.global_position.distance_to(a))
 	t.ok(boat.global_basis.y.y > 0.75, "не перевернулась: %.2f" % boat.global_basis.y.y)
-	var turn := float(yard.data.turn)
+	var turn := float(yard.data.get("turn", 0.0))
 	for q in boat.rig.lines:
 		if q.data.role == "brace":
 			for i in 4:
 				boat.rig.pull(q, 0.14)
 			break
-	t.ok(absf(float(yard.data.turn) - turn) > 0.4, "брас развернул рею на %.2f рад" % absf(float(yard.data.turn) - turn))
+	t.ok(absf(float(yard.data.get("turn", 0.0)) - turn) > 0.4, "брас развернул рею на %.2f рад" % absf(float(yard.data.get("turn", 0.0)) - turn))
 	await t.sec(1.0)
 	await t.shot("v_brace")
 	yard.data.turn = 0.0
@@ -95,11 +88,10 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.wind = 0.3
 	await t.sec(3.0)
 	boat.flood(0.0)
-	# Пробоина: вышибаем доску днища.
+	# Пробоина: вышибаем пояс обшивки у киля.
 	for q in boat.parts.duplicate():
-		if q.item == "plank" and absf(q.xf.origin.y - boat.parts[0].xf.origin.y) < 0.1 and q.size.x > 3.0:
+		if q.data.get("form", "") == "skin" and int(q.data.side) > 0 and int(q.data.row) == 1:
 			boat._burst(q)
-			break
 	var t0 := Time.get_ticks_msec()
 	var w1 := 0.0
 	for i in 70:

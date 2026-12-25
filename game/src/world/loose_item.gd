@@ -36,6 +36,11 @@ func setup(s: Dictionary, size: Vector3) -> void:
 		c.height = size.x
 		cs.shape = c
 		cs.rotation.z = PI * 0.5
+	elif Haul.rolls(s.id):
+		var c := CylinderShape3D.new()
+		c.radius = size.x * 0.5
+		c.height = size.y
+		cs.shape = c
 	else:
 		var b := BoxShape3D.new()
 		b.size = size
@@ -217,6 +222,9 @@ func size() -> Vector3:
 
 ## На буксире: верёвка в руке игрока. Идёт он, плывёт или правит лодкой - связка тянется следом.
 var towed := false
+var rolled := false  # катят перед собой, а не тянут
+var last := Vector3.ZERO  # где был кадр назад
+var gone := 0.0  # сколько протащили с прошлого шороха
 var _line: MeshInstance3D
 
 
@@ -226,7 +234,10 @@ func tow() -> void:
 			(c as LooseItem).let_go()
 	towed = true
 	wake()
+	last = global_position
 	add_collision_exception_with(G.player)
+	if rolled:
+		return
 	_line = MeshInstance3D.new()
 	_line.mesh = G.mesh("p_peeled1")
 	_line.material_override = G.mat("solid")
@@ -237,13 +248,30 @@ func tow() -> void:
 
 func let_go() -> void:
 	towed = false
+	rolled = false
+	if Haul.now == self:
+		Haul.now = null
 	remove_collision_exception_with(G.player)
 	if is_instance_valid(_line):
 		_line.queue_free()
 	_line = null
 
 
+## Верёвка от груза до руки.
+func line(a: Vector3, b: Vector3) -> void:
+	var l := a.distance_to(b)
+	if is_instance_valid(_line) and l > 0.2:
+		var x := (b - a) / l
+		var z := x.cross(Vector3.UP).normalized()
+		_line.global_transform = Transform3D(Basis(x * l, z.cross(x) * 0.035, z * 0.035), (a + b) * 0.5)
+
+
 func _drag(dt: float) -> void:
+	if st.id != "lograft":
+		if not Haul.step(self, dt) and towed:
+			let_go()
+		last = global_position
+		return
 	var p := G.player.global_position + Vector3(0, 0.9, 0)
 	var nose := global_transform * Vector3(_size.x * 0.5 * signf((p - global_position).dot(global_basis.x) + 0.001), 0.1, 0)
 	var to := p - nose
@@ -252,10 +280,7 @@ func _drag(dt: float) -> void:
 		G.say(Lang.t("Верёвка выскользнула: связка осталась позади"), "bad")
 		let_go()
 		return
-	if is_instance_valid(_line) and l > 0.2:
-		var x := to / l
-		var z := x.cross(Vector3.UP).normalized()
-		_line.global_transform = Transform3D(Basis(x * l, z.cross(x) * 0.035, z * 0.035), (p + nose) * 0.5)
+	line(nose, p)
 	if l < 2.6:
 		return
 	wake()

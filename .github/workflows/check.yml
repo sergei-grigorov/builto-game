@@ -1,0 +1,208 @@
+name: Прогоны
+
+# Автопрогоны без картинки на нескольких машинах сразу. Что и сколько гонять - tools/ci/check.list; строка «прогоны: elder jes; shop o»
+# в сообщении коммита оставляет только названное. Итог каждого - строка «РЕЗ|...» в выводе работы.
+
+on:
+  push:
+    branches: ['check/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # В одну ветку приходят заявки от разных людей, поэтому прежний запуск гасится только для того же коммита.
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prep:
+    name: Подготовка
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      machines: ${{ steps.plan.outputs.machines }}
+      tree: ${{ steps.plan.outputs.tree }}
+      godot: ${{ steps.plan.outputs.godot }}
+    env:
+      ART_PATHS: |
+        build/assets
+        game/assets
+        game/icon.png
+        game/icons_app
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Кому что
+        id: plan
+        env:
+          GODOT_KEY: godot-${{ hashFiles('tools/ci/install_godot.sh') }}
+        run: |
+          echo "godot=$GODOT_KEY" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          python3 tools/ci/check.py plan
+
+      - name: Готова ли эта игра
+        id: ready
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            game
+            tools/ci
+          key: play-${{ steps.plan.outputs.tree }}
+          lookup-only: true
+
+      - name: Кэш Godot
+        if: steps.ready.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: ${{ steps.plan.outputs.godot }}
+
+      - name: Кэш связки
+        if: steps.ready.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with: # Папки те же, что в ci.yml: иначе это другой кэш.
+          path: |
+            build/bridge-linux
+            build/bridge-android-release
+          key: bridge-${{ hashFiles('cmake/**', 'CMakeLists.txt', 'CMakePresets.json') }}
+
+      - name: Кэш моделей, звуков и картинок
+        id: art
+        if: steps.ready.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.ART_PATHS }}
+          key: art-${{ hashFiles('art/**', 'tools/art/**', 'tools/tex_import.py', 'tools/audio/**', 'tools/assets.sh', 'game/tools/**', 'game/shaders/**', 'game/src/defs/items.gd', 'game/src/life/blueprint.gd') }}
+
+      - name: Кэш моделей и звуков
+        # Без значков: они зависят от списка предметов и шейдеров, а те меняются каждый день.
+        id: base
+        if: steps.ready.outputs.cache-hit != 'true' && steps.art.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.ART_PATHS }}
+          key: base-${{ hashFiles('art/**', 'tools/art/**', 'tools/tex_import.py', 'tools/audio/**', 'tools/assets.sh', 'game/tools/import_models.gd') }}
+
+      - uses: actions/setup-python@v6
+        if: steps.ready.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.13'
+
+      - name: Godot, связка и всё для сборки
+        if: steps.ready.outputs.cache-hit != 'true'
+        env:
+          ART: ${{ steps.art.outputs.cache-hit }}
+          BASE: ${{ steps.base.outputs.cache-hit }}
+        run: |
+          set -eo pipefail
+          tools/ci/install_godot.sh "$HOME/godot"
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+          waits=()
+          if [[ "$ART" != true ]]; then
+            (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb ffmpeg libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1) > /tmp/apt.log 2>&1 & waits+=($!)
+          fi
+          packs=(fonttools brotli)
+          [[ "$ART" == true ]] || packs+=(numpy opencv-python-headless)
+          [[ "$ART" == true || "$BASE" == true ]] || packs+=(bpy==5.3.1 scipy scikit-image cairocffi)
+          python3 -m venv ~/py && ~/py/bin/pip install -q "${packs[@]}" & waits+=($!)
+          echo "$HOME/py/bin" >> "$GITHUB_PATH"
+          cmake --preset bridge-linux
+          cmake --build --preset bridge-linux
+          for p in "${waits[@]}"; do wait "$p" || { cat /tmp/apt.log | tail -20; exit 1; }; done
+
+      - name: Модели и звуки
+        if: steps.ready.outputs.cache-hit != 'true' && steps.art.outputs.cache-hit != 'true' && steps.base.outputs.cache-hit != 'true'
+        run: |
+          tools/assets.sh audio > /tmp/audio.log 2>&1 & audio=$!
+          tools/assets.sh models
+          wait "$audio" || { tail -30 /tmp/audio.log; exit 1; }
+
+      - name: Запомнить модели и звуки
+        if: steps.ready.outputs.cache-hit != 'true' && steps.art.outputs.cache-hit != 'true' && steps.base.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.ART_PATHS }}
+          key: ${{ steps.base.outputs.cache-primary-key }}
+
+      - name: Картинки
+        if: steps.ready.outputs.cache-hit != 'true' && steps.art.outputs.cache-hit != 'true'
+        run: tools/assets.sh pictures
+
+      - name: Запомнить картинки
+        if: steps.ready.outputs.cache-hit != 'true' && steps.art.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.ART_PATHS }}
+          key: ${{ steps.art.outputs.cache-primary-key }}
+
+      - name: Шрифты, импорт и разбор
+        if: steps.ready.outputs.cache-hit != 'true'
+        run: |
+          tools/assets.sh fonts
+          mkdir -p game/.godot
+          echo 'res://native/builto.gdextension' > game/.godot/extension_list.cfg
+          godot --headless --path game --import > /tmp/import.log 2>&1 || { tail -40 /tmp/import.log; exit 1; }
+          godot --headless --path game --script res://tests/load_all.gd > /tmp/load.log 2>&1 || true
+          grep -aE 'ERROR|BAD|bad=|at:' /tmp/load.log | cut -c1-220 > /tmp/load.txt || true
+          sed -n 1,80p /tmp/load.txt
+          grep -q 'scripts bad=0' /tmp/load.log
+
+      - name: Запомнить готовую игру
+        if: steps.ready.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            game
+            tools/ci
+          key: play-${{ steps.plan.outputs.tree }}
+
+  play:
+    name: Машина ${{ matrix.m.n }}
+    needs: prep
+    if: needs.prep.outputs.machines != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        m: ${{ fromJSON(needs.prep.outputs.machines) }}
+    steps:
+      - name: Godot
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: ${{ needs.prep.outputs.godot }}
+          fail-on-cache-miss: true
+
+      - name: Игра
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            game
+            tools/ci
+          key: play-${{ needs.prep.outputs.tree }}
+          fail-on-cache-miss: true
+
+      - name: Прогоны
+        env:
+          JOBS: ${{ matrix.m.jobs }}
+        run: GODOT="$HOME/godot/godot" python3 tools/ci/check.py run "$JOBS"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-${{ matrix.m.n }}
+          path: /tmp/check
+          if-no-files-found: ignore
+          retention-days: 2

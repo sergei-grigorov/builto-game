@@ -1,7 +1,9 @@
 class_name Gossip
 extends RefCounted
 ## Молва о проступках игрока. В дальние деревни слух доходит через столько суток, сколько до них идти, а по соседству с игроком
-## его приносят только люди: сходили в гости и рассказали. С каждым пересказом он слабеет, через месяц его забывают.
+## его приносят только люди: сходили в гости и рассказали. С каждым пересказом он слабеет, через месяц его забывают. А тяжёлое, пока
+## за него не ответили, не забывают нигде: рано или поздно о нём узнают в каждом месте, а между портами вести везут суда. Ответил -
+## больше не ищут нигде и слух дальше не идёт, но там, где его уже слышали, имя надо возвращать делами. См. Trial.
 
 const SPEED := 240.0  # м в сутки
 const NEAR := 900.0  # ближе к игроку новости носят ногами
@@ -10,48 +12,145 @@ const FADE := 0.62  # что остаётся от слуха после пер�
 const WALK := 520.0  # ближе этого свои сами сходят и сдадут
 const PASS := 260.0  # чужая деревня на пути: завернут, если она не дальше
 const EYES := 45.0  # с такого расстояния видят, что творится
-static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих"})
+const SAIL := 2.5  # во столько раз быстрее вести идут от порта к порту
+const HOLD := 0.5  # слабее этого слух о тяжёлом не становится
+const GRAVE: Array[String] = ["steal", "wreck", "fire", "kill", "riot", "fled", "debt"]  # об этом помнят, пока не ответил
+static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих", "riot": "довёл своих до бунта", "fled": "сбежал из-под стражи", "wreck": "рушит дома", "debt": "не платит долгов"})
 
 # Свои видели: [насколько портится настроение, с какой вероятностью уходит].
-const SHOCK: Dictionary = {"steal": [0.14, 0.03], "break": [0.14, 0.03], "hit": [0.28, 0.12], "fire": [0.38, 0.20], "kill": [0.60, 0.42]}
+const SHOCK: Dictionary = {"steal": [0.14, 0.03], "break": [0.14, 0.03], "hit": [0.28, 0.12], "fire": [0.38, 0.20], "wreck": [0.36, 0.16], "kill": [0.60, 0.42]}
 
-var acts: Array = []  # {id, t, v, at: [x, z], k, what}
+var acts: Array = []  # {id, t, v, at: [x, z], k, what, open - ещё не ответил, tried - уже судили, shut - когда закрыли}
+var good: Array = []  # чем игрок помогал деревням, what у всех aid. Само по себе не дурно, но слушают и враги этих деревень. См. Grudge
 var _calm: Dictionary = {}  # деревня и проступок -> когда следующий раз считать
 var _tick := 3.0
 
 
-## Игрок набедокурил у деревни v. k - насколько упадёт там его имя. known - уже вычли, осталось пустить слух.
-func bad(v: Dictionary, what: String, k: int, known := false) -> void:
+## Игрок набедокурил у деревни v. k - насколько упадёт там его имя. known - уже вычли, осталось пустить слух. info - подробности для
+## суда: см. Trial.
+func bad(v: Dictionary, what: String, k: int, known := false, info := {}) -> void:
 	if v.is_empty() or not G.folk.villages.has(v.get("id", "")):
 		return
+	if G.folk.trial.hush(v, what, k, known, info):
+		return  # мелочь: окрикнули и ждут, что исправит
+	var was := int(v.rep)
 	var key := str(v.id) + what
 	if not known:
 		if float(_calm.get(key, -1.0)) > G.sky.time:
 			return
 		_calm[key] = G.sky.time + 0.012
-		v.rep = int(v.rep) - k
+		v.rep = int(v.rep) - toll(v, what, k)
 		G.say(Lang.t("%s: это видели. Репутация %d") % [v.name, int(v.rep)], "bad")
 	if what in ["kill", "fire"]:
 		v.wanted = G.sky.time  # за такое берут под стражу: см. Jail
 		if what == "kill":
 			v.kills = int(v.get("kills", 0)) + 1
-	elif what in ["steal", "break", "hit"]:
+	var id := _note(v, what, k, true, not info.get("petty", false))
+	if what in Trial.KINDS and not G.folk.trial.charge(v, what, k if known else was - int(v.rep), info, id) and not what in ["kill", "fire"]:
 		Jail.ban(v)
-	_note(v, what, k, true)
 	_mates(v, what)
 
 
-## Запомнить проступок. here - в самой деревне о нём уже знают.
-func _note(v: Dictionary, what: String, k: int, here: bool) -> void:
+## Что за игроком здесь помнят и ещё не простили.
+func sins(v: Dictionary) -> Array:
+	var told: Dictionary = v.get("told", {})
+	return acts.filter(func(a: Dictionary) -> bool: return told.has(a.id) and not a.has("shut") and float(a.t) > float(v.get("clean", -1.0)) and (a.get("open", false) or G.sky.time - float(a.t) < OLD))
+
+
+## Во что обходится проступок: чем лучше о тебе думали, тем больше теряешь, а за повтор спрашивают строже.
+func toll(v: Dictionary, what: String, k: int) -> int:
+	var part: float = {"kill": 0.8, "fire": 0.6, "wreck": 0.5}.get(what, 0.25)
+	return maxi(roundi(k * (1.0 if sins(v).is_empty() else 1.3)), roundi(k * 0.5 + maxf(0.0, float(v.rep)) * part))
+
+
+## Запомнить проступок. here - в самой деревне о нём уже знают. Возвращает его номер.
+func _note(v: Dictionary, what: String, k: int, here: bool, grave := true) -> String:
 	# Одинаковые выходки подряд - один слух, только громче.
 	for a: Dictionary in acts:
-		if a.v == v.id and a.what == what and G.sky.time - float(a.t) < 0.5:
+		if a.v == v.id and a.what == what and not a.has("shut") and G.sky.time - float(a.t) < 0.5:
 			a.k = mini(int(a.k) + k, 60)
-			return
+			return a.id
 	var id := "%x" % (randi() & 0xffffff)
-	acts.append({"id": id, "t": snappedf(G.sky.time, 0.01), "v": v.id, "at": [roundf(v.p.x), roundf(v.p.z)], "k": k, "what": what})
+	acts.append({"id": id, "t": snappedf(G.sky.time, 0.01), "v": v.id, "at": [roundf(v.p.x), roundf(v.p.z)], "k": k, "what": what, "open": grave and what in GRAVE})
 	if here:
 		(v.get_or_add("told", {}) as Dictionary)[id] = 1.0
+	return id
+
+
+## Отдельная весть, которую не складывают с прежними: просроченный долг, побег из-под суда.
+func mark(v: Dictionary, what: String, k: int) -> String:
+	for a: Dictionary in acts:
+		if a.v == v.id and a.what == what and not a.has("shut"):
+			return a.id
+	return _note(v, what, k, true)
+
+
+## За эти проступки ответил: заплатил или отсидел. Больше за них не ищут нигде.
+func settle(ids: Array, tell := true) -> void:
+	var n := 0
+	for a: Dictionary in acts:
+		if a.id in ids and not a.has("shut"):
+			n += 1 if a.get("open", false) else 0
+			a.open = false
+			a.shut = G.sky.time
+	if n < 1 or not tell:
+		return
+	var rest := acts.filter(func(a: Dictionary) -> bool: return a.get("open", false))
+	if rest.is_empty():
+		G.say(Lang.t("Расплатился сполна: тебя больше нигде не ищут. Но доброе имя придётся возвращать делами"), "ok")
+		return
+	var where := {}
+	for a: Dictionary in rest:
+		where[G.folk.villages.get(a.v, {}).get("name", "?")] = true
+	G.say(Lang.t("За это тебя больше не ищут. Осталось дел: %d, %s") % [rest.size(), ", ".join(where.keys().slice(0, 4))], "ok")
+
+
+## Отсидел здесь: за всё, что натворил в этой деревне, ответил. Долги остаются.
+func served(v: Dictionary) -> void:
+	settle(acts.filter(func(a: Dictionary) -> bool: return a.v == v.id and a.what != "debt" or (v.get("judged", {}) as Dictionary).has(a.id) and a.what != "debt").map(func(a: Dictionary) -> String: return a.id))
+
+
+## Сколько суток идёт весть о проступке до этой деревни.
+func lag(v: Dictionary, a: Dictionary) -> float:
+	var from: Dictionary = G.folk.villages.get(a.v, {})
+	var by_sea: bool = "port" in v.get("done", []) and "port" in from.get("done", [])
+	return G.flat(v.p).distance_to(Vector2(a.at[0], a.at[1])) / (SPEED * (SAIL if by_sea else 1.0))
+
+
+## Что здесь знают такого, за что спросят, как только увидят: не ответил и скрылся или не платит. Кого уже судили, того за то же не
+## трогают.
+func open_here(v: Dictionary) -> Array:
+	var told: Dictionary = v.get("told", {})
+	var past: Dictionary = v.get("judged", {})
+	return acts.filter(func(a: Dictionary) -> bool:
+		return a.get("open", false) and told.has(a.id) and not past.has(a.id) and (a.what == "debt" or not a.get("tried", false)))
+
+
+## Игрок помог деревне делом. Помощь одного дня - одна новость.
+func aid(v: Dictionary, k: float) -> void:
+	for a: Dictionary in good:
+		if a.v == v.id and G.sky.time - float(a.t) < 0.5:
+			a.k = minf(float(a.k) + k, 6.0)
+			a.u = G.sky.time  # помогал и позже: войну могли объявить днём
+			return
+	var id := "%x" % (randi() & 0xffffff)
+	good.append({"id": id, "t": snappedf(G.sky.time, 0.01), "v": v.id, "at": [roundf(v.p.x), roundf(v.p.z)], "k": k, "what": "aid"})
+	(v.get_or_add("told", {}) as Dictionary)[id] = 1.0
+
+
+const BRAVE := 14  # на столько растёт имя там, где услышали
+
+
+## Капитан остался на гибнущем судне: добрая весть, идёт по всем деревням. Начинают её те, кто ближе.
+func brave(p: Vector3) -> void:
+	var id := "%x" % (randi() & 0xffffff)
+	var first: Array = G.folk.around(p, 2)
+	if first.is_empty():
+		return
+	var a := {"id": id, "t": snappedf(G.sky.time, 0.01), "v": "", "at": [roundf(p.x), roundf(p.z)], "k": BRAVE, "what": "brave"}
+	good.append(a)
+	for v: Dictionary in first:
+		hear(v, a, 1.0)
 
 
 ## Кто из отряда это видел: настроение падает, а кто-то собирает вещи. Ушедший расскажет там, где осядет.
@@ -89,12 +188,16 @@ func _mates(v: Dictionary, what: String) -> bool:
 
 
 ## Чужую вещь тронули: считается, только если это видел кто-то из жителей.
-func spoil(p: Vector3, what: String, k: int) -> void:
+func spoil(p: Vector3, what: String, k: int, info := {}) -> void:
 	var v := G.folk.at(p, 60.0)
 	if v.is_empty():
 		return
+	info.at = p
+	if what == "break" and not info.has("parts"):
+		G.folk.trial.hacked(v, p)  # ломают по бревну, а судят по дому: сперва посмотрят, что осталось
+		return
 	if seen_by(v, p):
-		bad(v, what, k)
+		bad(v, what, k, false, info)
 	elif float(_calm.get("own" + what, -1.0)) < G.sky.time:
 		_calm["own" + what] = G.sky.time + 0.012
 		if _mates(v, what):
@@ -120,10 +223,20 @@ static func seen_by(v: Dictionary, p: Vector3) -> bool:
 ## Деревня узнала. loud - какой доли слух дошёл.
 func hear(v: Dictionary, a: Dictionary, loud: float, from := "") -> void:
 	(v.get_or_add("told", {}) as Dictionary)[a.id] = loud
+	if a.what == "aid":
+		G.folk.grudge.heard(v, a, from)
+		return
+	if a.what == "brave":
+		v.rep = int(v.rep) + maxi(4, roundi(BRAVE * loud))
+		if v.get("seen", false):
+			G.say(Lang.t("%s: здесь рассказывают, как капитан не бросил своё судно. Репутация %d") % [v.name, int(v.rep)], "ok")
+		return
+	if a.has("shut"):
+		return  # за это он уже ответил: дальше не рассказывают
 	var k := roundi(int(a.k) * loud)
 	if k <= 0:
 		return
-	v.rep = int(v.rep) - k
+	v.rep = int(v.rep) - roundi(toll(v, a.what, int(a.k)) * loud)
 	v.rumor = {"what": a.what, "t": G.sky.time}
 	if v.get("seen", false):
 		G.say(Lang.t("%s: гости из деревни %s рассказали, что ты %s") % [v.name, from, WHAT[a.what]] if from != "" else Lang.t("%s: сюда дошли слухи, что ты %s") % [v.name, WHAT[a.what]], "bad")
@@ -133,9 +246,14 @@ func hear(v: Dictionary, a: Dictionary, loud: float, from := "") -> void:
 func visit(a: Dictionary, b: Dictionary) -> void:
 	for q: Array in [[a, b], [b, a]]:
 		var told: Dictionary = q[0].get("told", {})
-		for act: Dictionary in acts:
-			if told.has(act.id) and not (q[1].get("told", {}) as Dictionary).has(act.id):
-				hear(q[1], act, float(told[act.id]) * FADE, q[0].name)
+		for act: Dictionary in acts + good:
+			if told.has(act.id) and not act.has("shut") and not (q[1].get("told", {}) as Dictionary).has(act.id):
+				hear(q[1], act, _thin(act, float(told[act.id]) * FADE), q[0].name)
+
+
+## Тяжёлое, за что не ответили, пересказывают почти без потерь.
+static func _thin(a: Dictionary, loud: float) -> float:
+	return maxf(HOLD, loud) if a.get("open", false) else loud
 
 
 ## Есть ли у a свежая новость для b: тогда к ним и пойдут в гости.
@@ -231,24 +349,27 @@ func _chatter() -> void:
 ## Дошёл ли слух сам, без гостей: только туда, где игрока рядом нет или давно не было.
 func catch_up(v: Dictionary) -> void:
 	var told: Dictionary = v.get_or_add("told", {})
-	for a: Dictionary in acts:
-		if told.has(a.id):
+	for a: Dictionary in acts + good:
+		if told.has(a.id) or a.has("shut"):
 			continue
 		var d := G.flat(v.p).distance_to(Vector2(a.at[0], a.at[1]))
-		var late := d / SPEED + 0.5
+		var late := lag(v, a) + 0.5
 		if d < NEAR and G.flat(v.p).distance_to(G.flat(G.player.global_position)) < NEAR:
 			late = maxf(late * 4.0, 4.0)  # рядом ждём гостей, но не вечно
+		if a.what == "aid" and G.folk.grudge.foes(v, a.v):
+			late = 0.3 + d / SPEED * 0.7  # за врагом присматривают: гостей не ждут, но и сразу не узнают
 		if G.sky.time - float(a.t) >= late:
-			hear(v, a, maxf(0.15, pow(FADE, 1.0 + d / 700.0)))
+			hear(v, a, _thin(a, maxf(0.15, pow(FADE, 1.0 + d / 700.0))))
 
 
 func tick(dt: float) -> void:
 	_tick -= dt
-	if _tick > 0.0 or acts.is_empty():
+	if _tick > 0.0 or acts.is_empty() and good.is_empty():
 		return
 	_tick = 6.0
+	good = good.filter(func(a: Dictionary) -> bool: return G.sky.time - float(a.t) < Grudge.MEMORY)
 	for a: Dictionary in acts.duplicate():
-		if G.sky.time - float(a.t) > OLD:
+		if G.sky.time - float(a.get("shut", a.t)) > OLD and not a.get("open", false):
 			acts.erase(a)
 	_walkers()
 	_chatter()
@@ -258,8 +379,9 @@ func tick(dt: float) -> void:
 
 
 func save() -> Array:
-	return acts
+	return acts + good
 
 
 func restore(a: Array) -> void:
-	acts = a
+	acts = a.filter(func(q: Dictionary) -> bool: return not q.what in ["aid", "brave"])
+	good = a.filter(func(q: Dictionary) -> bool: return q.what in ["aid", "brave"])

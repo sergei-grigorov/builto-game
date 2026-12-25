@@ -25,7 +25,35 @@ static func hungry(v: Dictionary) -> bool:
 
 
 static func add(v: Dictionary, n: float) -> void:
-	v.food = clampf(food(v) + n, 0.0, KEEP * eaters(v))
+	v.food = clampf(food(v) + n, 0.0, keep(v) * eaters(v))
+
+
+## Сколько суток еды помещается впрок. Амбары и погреба прибавляют места, если за запасом следит староста-игрок.
+static func keep(v: Dictionary) -> float:
+	if G.folk == null or not G.folk.elder.heads(v):
+		return KEEP
+	return KEEP + 2.0 * mini(4, (v.done as Array).count("barn") + (v.done as Array).count("cellar"))
+
+
+## Порций в одной штуке. Сырое идёт в общий котёл, поэтому ценят его почти как готовое, а горсть зерна - как ложку каши.
+const POT: Dictionary = {"grain": 0.12, "rice": 0.12, "flour": 0.18, "dough": 0.45, "milk": 0.4}
+
+
+static func worth(id: String) -> float:
+	var d := Items.get_def(id)
+	if not d.has("food"):
+		return 0.0
+	var fill := float(d.food.fill)
+	var heat: Array = d.get("heat", [])
+	if not heat.is_empty():
+		fill = maxf(fill, 0.85 * float(Items.get_def(str(heat[0].get("to", ""))).get("food", {}).get("fill", 0.0)))
+	return maxf(fill / 45.0, float(POT.get(id, 0.0)))
+
+
+## Насколько дорога здесь еда: голодным каждый кусок за три, у сытых и своего вдоволь.
+static func dear(v: Dictionary) -> float:
+	var d := days(v)
+	return 2.8 if d < 0.8 else 1.8 if d < 2.0 else 1.0 if d < 5.0 else 0.6
 
 
 ## Прожить dt суток. При игроке охотники добывают сами, поэтому в счёт идёт только малая часть их доли.
@@ -37,6 +65,7 @@ static func live(v: Dictionary, dt: float, seen: bool) -> void:
 	got += int(v.pop) * 0.35  # ягоды, грибы, коренья
 	if lean(v):
 		got *= 0.12
+	got *= G.folk.elder.steward.yields(v)
 	add(v, (got - eaters(v)) * dt)
 
 
@@ -77,14 +106,25 @@ static func hunt(q: Person, home: Vector3, reach: float, fn: Callable) -> Array:
 				Shot.fire(from + to.normalized() * 0.6, to.normalized() * 30.0, "arrow", 0.0, q)
 				G.snd.at("bow", from)
 				it.hurt(it.hp + 1.0 if G.rng.randf() < 0.55 else it.hp * 0.6, from, q)})
+	var last := {"go": home, "r": 2.6, "do": "drop", "t": 0.8, "face": home, "carry": "carcass"}
 	steps.append({"go": at, "track": prey, "r": 1.9, "do": "cut", "t": 5.0, "face": at, "carry": "", "undo": free, "fn": func() -> void:
 		if is_instance_valid(box.it) and (box.it as Creature).dead:
-			q.set_meta("catch", maxi(1, int((box.it as Creature).d.meat)))
-			(box.it as Node).queue_free()
+			var it := box.it as Creature
+			q.set_meta("catch", maxi(1, int(it.d.meat)))
+			if not it.skinned:
+				it.flay()
+			last.beast = it.as_load()
+			if Kitchen.fits(it.kind):
+				last.carry = "beast"  # небольшого несёт целиком
+			G.fauna.list.erase(it)
+			it.queue_free()
 		else:
 			q._drop_steps()})
-	steps.append({"go": home, "r": 2.6, "do": "drop", "t": 0.8, "face": home, "carry": "carcass", "fn": func() -> void:
+	steps.append(last)
+	last.merge({"fn": func() -> void:
 		var n := float(q.get_meta("catch", 1))
 		q.remove_meta("catch")
-		fn.call(n)})
+		q.set_meta("game", last.get("beast", {}))
+		fn.call(n)
+		q.remove_meta("game")})
 	return steps

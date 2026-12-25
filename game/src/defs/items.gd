@@ -50,7 +50,10 @@ static func weight(st: Dictionary) -> float:
 	w *= float(st.get("k", 1))
 	if st.id in ["keel", "rib", "mast", "yard"]:
 		w = minf(w, DRAG)  # крупное тащат волоком и катят, поэтому нести можно хоть киль в сто метров
-	return w * float(st.n)
+	w *= float(st.get("n", 1))
+	for q: Dictionary in st.get("load", []):
+		w += weight(q)
+	return w
 
 
 static func _add(id: String, n: String, w: float, c: String, x: Dictionary = {}) -> void:
@@ -151,7 +154,7 @@ static func _raw() -> void:
 	_add("wax", Lang.t("Воск"), 0.3, "raw", {"fuel": 60})
 	_add("resin", Lang.t("Смола"), 0.3, "raw", {"fuel": 120})
 	_add("stone", Lang.t("Камень"), 6.0, "raw", {"part": {"stuff": "stone", "size": Vector3(0.42, 0.26, 0.32), "mesh": "p_stone", "vary": 3}, "tool": {"kind": "rock", "power": 0.4, "hard": 0.2, "dmg": 6.0}})
-	_add("lograft", Lang.t("Связка брёвен"), 60.0, "raw", {"st": 1, "m": "p_log1", "part": {"stuff": "wood", "size": Vector3(4.0, 0.32, 0.32), "mesh": "p_log1"}})
+	_add("lograft", Lang.t("Связка брёвен"), 60.0, "raw", {"st": 1, "m": "p_log", "part": {"stuff": "wood", "size": Vector3(4.0, 0.32, 0.32), "mesh": "p_log"}})
 	_add("carcass", Lang.t("Туша"), 20.0, "raw", {"st": 1, "m": "meat", "heat": [{"at": 150, "t": 80, "to": "roast"}]})
 	_add("roast", Lang.t("Жареная туша"), 14.0, "raw", {"st": 1, "m": "meat_cooked"})
 	_add("boulder", Lang.t("Валун"), 26.0, "raw", {"st": 1, "heavy": true})

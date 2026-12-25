@@ -1,7 +1,7 @@
 // Дёрн - круглая подушка выше голой земли. Луч от глаз идёт сквозь слой, где она лежит, и мы ищем, где он в неё упрётся:
 // сверху, в круглый бок или мимо, в землю. Сетку земли для этого не ломаем.
 
-uniform sampler2D lawn_map : repeat_enable, filter_linear; // карта дёрна вокруг игрока - Lawn; x - трава, y - высота уступа (0 - карты нет, 0,5 - ровно, 1 - полный)
+#include "clods.gdshaderinc"
 
 const float LEDGE = 0.20; // на сколько дёрн выше голой земли, метров
 const float ROUND = 0.26; // ширина скруглённого края дёрна
@@ -11,6 +11,17 @@ const float REACH = 1.2; // метров в единице карты дёрна
 float dome(float m) {
 	float e = clamp((m - 0.5) * (REACH / ROUND), 0.0, 1.0);
 	return sqrt(e * (2.0 - e));
+}
+
+/// На какой высоте (1 - верх) луч упирается в круглый бок: a - где край у земли, b - на сколько он ближе у верха. Меньше нуля - мимо.
+float meet(float a, float b) {
+	if (a + b >= 1.0) return 1.0;
+	float k = 1.0 + b * b;
+	float p = b * (1.0 - a);
+	float d = p * p - k * a * (a - 2.0);
+	if (d < 0.0) return -1.0;
+	float h = (p + sqrt(d)) / k;
+	return a + b * h > 0.0 && h >= 0.0 ? min(h, 1.0) : -1.0;
 }
 
 /// here - карта в этой точке, sure - насколько ей верить. Отдаёт: x - трава ли здесь, y - тень дёрна на земле рядом.
@@ -23,29 +34,26 @@ vec3 turf_edge(vec3 place, vec3 eye, vec2 here, float sure, inout vec2 top_at, i
 	const float FULL = 0.5 + ROUND / REACH;
 	bool on = here.x > 0.5;
 	if (tall > 0.012 && min(here.x, top) < FULL && max(here.x, top) > 0.5) {
-		// Идём по лучу сверху вниз, потом два уточнения пополам: иначе бок идёт ступеньками.
-		on = false;
-		float was = 1.0;
-		float h = 1.0;
-		for (int i = 0; i < 6; i++) {
-			h = 1.0 - float(i) * 0.2;
-			float q = textureLod(lawn_map, (place.xz + lean * h) / 128.0, 0.0).r;
-			if (q > 0.5 && h <= dome(q)) {
-				on = true;
-				break;
-			}
-			was = h;
+		// До края карта дёрна растёт ровно, а бок подушки - четверть круга, поэтому встреча луча с ним - корень квадратного
+		// уравнения. Один раз поправляем по самой карте: у мысков и островков она изгибается.
+		float a = (here.x - 0.5) * (REACH / ROUND);
+		float b = (top - 0.5) * (REACH / ROUND) - a;
+		float h = meet(a, b);
+		if (h >= 0.0) {
+			float e = (textureLod(lawn_map, (place.xz + lean * h) / 128.0, 0.0).r - 0.5) * (REACH / ROUND) - (a + b * h);
+			a += e;
+			h = meet(a, b);
 		}
+		on = h >= 0.0;
 		if (on) {
-			for (int k = 0; k < 2; k++) {
-				float mid = 0.5 * (h + was);
-				if (mid <= dome(textureLod(lawn_map, (place.xz + lean * mid) / 128.0, 0.0).r)) h = mid; else was = mid;
-			}
 			top_at = place.xz + lean * h;
 			low = h;
-			vec2 off = vec2(textureLod(lawn_map, (top_at - vec2(0.25, 0.0)) / 128.0, 0.0).r - textureLod(lawn_map, (top_at + vec2(0.25, 0.0)) / 128.0, 0.0).r,
-				textureLod(lawn_map, (top_at - vec2(0.0, 0.25)) / 128.0, 0.0).r - textureLod(lawn_map, (top_at + vec2(0.0, 0.25)) / 128.0, 0.0).r);
-			bend = vec3(off / max(length(off), 0.001), sqrt(max(1.0 - h * h, 0.0)));
+			// Куда клонится бок - по трём местам вокруг. Крутизну берём из карты, а не из найденной высоты: у самого верха малая
+			// ошибка высоты видна полосами.
+			vec2 off = vec2(-1.0, 0.0) * textureLod(lawn_map, (top_at + vec2(0.25, 0.0)) / 128.0, 0.0).r
+				+ vec2(0.5, -0.866) * textureLod(lawn_map, (top_at + vec2(-0.125, 0.2165)) / 128.0, 0.0).r
+				+ vec2(0.5, 0.866) * textureLod(lawn_map, (top_at + vec2(-0.125, -0.2165)) / 128.0, 0.0).r;
+			bend = vec3(off / max(length(off), 0.001), 1.0 - clamp(a + b * h, 0.0, 1.0));
 		}
 	}
 	if (on) return vec3(1.0, 1.0, 0.0);

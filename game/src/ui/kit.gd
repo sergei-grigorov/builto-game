@@ -204,11 +204,15 @@ static func loading(title: String) -> ColorRect:
 	bar.custom_minimum_size = Vector2(620, 92)
 	v.add_child(bar)
 	back.set_meta("bar", bar)
-	var q: Array = Tips.GUIDE[randi() % Tips.GUIDE.size()]
-	var t := Kit.wrap(q[1][randi() % (q[1] as Array).size()], 17, Color(IV, 0.75))
-	t.custom_minimum_size = Vector2(700, 90)
+	var t := Kit.wrap(Tips.wise(), 20, Color(IV, 0.9))
+	t.custom_minimum_size = Vector2(760, 96)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
+	var beat := Timer.new()
+	beat.wait_time = 7.0
+	beat.autostart = true
+	beat.timeout.connect(func() -> void: t.text = Tips.wise(true))
+	back.add_child(beat)
 	return back
 
 

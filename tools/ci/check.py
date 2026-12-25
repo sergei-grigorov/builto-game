@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Прогоны игры на нескольких машинах.
+
+  check.py plan             разложить список по машинам, итог - в GITHUB_OUTPUT
+  check.py run "<пачка>"    прогнать пачку на этой машине, по три сразу
+
+Пачка: «сценарий,буквы,минуты,дым» через точку с запятой. Полный список - check.list. Строка «прогоны: elder jes; shop o; menu»
+в сообщении коммита оставляет только названное.
+"""
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+GODOT = os.environ.get("GODOT", "godot")
+SEED = "7"
+LANES = 3  # прогонов сразу: ядер два, но половину времени прогон ждёт часов
+AIM = 11  # минут на машину
+MOST = 14  # машин
+LIMIT = 20 * 60  # секунд на прогон
+QUIET = 240  # после ошибки в коде прогон часто замирает: столько ждём вывода и снимаем
+LOGS = os.environ.get("CHECK_LOGS", "/tmp/check")
+
+
+def read_list():
+    out = []
+    for line in open(f"{HERE}/check.list", encoding="utf-8"):
+        p = line.split("#")[0].split()
+        if p:
+            out.append((p[0], "" if p[1] == "-" else p[1], float(p[2]), "дым" if "дым" in p[3:] else ""))
+    return out
+
+
+def wanted(full, text):
+    """Названное в сообщении коммита. Веса - из списка, незнакомому дают три минуты."""
+    asked = [w.split() for m in re.findall(r"^прогоны:(.*)$", text, re.M) for w in m.split(";") if w.strip()]
+    if not asked:
+        return full
+    out = []
+    for p in asked:
+        same = [q for q in full if q[0] == p[0]]
+        if len(p) == 1:
+            out += same or [(p[0], "", 3.0, "")]
+        for part in p[1:]:
+            out += [q for q in same if q[1] == part] or [(p[0], part, max(2.0, 1.2 * len(part)), "")]
+    return out
+
+
+def spread(jobs):
+    """Жадно: самое долгое - на самую свободную дорожку."""
+    n = max(1, min(MOST, -(-sum(j[2] for j in jobs) // (LANES * AIM)))) if jobs else 0
+    lanes = [[0.0, i % int(n)] for i in range(int(n) * LANES)] if n else []
+    out = [[] for _ in range(int(n))]
+    for j in sorted(jobs, key=lambda q: -q[2]):
+        k = min(lanes, key=lambda q: q[0])
+        k[0] += j[2]
+        out[k[1]].append(j)
+    return [m for m in out if m]
+
+
+def plan():
+    text = subprocess.run(["git", "log", "-1", "--format=%B"], capture_output=True, text=True, cwd=ROOT).stdout
+    machines = spread(wanted(read_list(), text))
+    rows = [{"n": i + 1, "jobs": ";".join(f"{a},{b},{t:g},{d}" for a, b, t, d in m)} for i, m in enumerate(machines)]
+    for r in rows:
+        print(r["n"], r["jobs"])
+    with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as f:
+        f.write("machines=" + json.dumps(rows, ensure_ascii=False) + "\n")
+
+
+def play(what, letters, log):
+    """Один заход: (код, секунды, весь вывод)."""
+    args = ["--menu"] if what == "menu" else ["--auto", what, SEED] + ([letters] if letters else [])
+    t = time.monotonic()
+    with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
+        # Своя папка у каждого: миры и настройки соседей не мешают.
+        env = os.environ | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
+        p = subprocess.Popen([GODOT, "--headless", "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
+                             stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+        size, still, why = 0, t, ""
+        while p.poll() is None and not why:
+            time.sleep(0.5)
+            now, was = time.monotonic(), size
+            size = os.path.getsize(log)
+            still = now if size != was else still
+            if now - t > LIMIT:
+                why = "не уложился"
+            elif now - still > 20 and (b := open(log, "rb").read()) and (b"'new' on a null value" in b or now - still > QUIET and b"SCRIPT ERROR" in b):
+                why = "замер после ошибки"
+        if why:
+            os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+    text = open(log, encoding="utf-8", errors="replace").read()
+    return (124 if why else p.returncode), int(time.monotonic() - t), text, why
+
+
+def errors(text):
+    """Ошибки в коде: текст, место, сколько раз."""
+    out = {}
+    lines = text.splitlines()
+    for i, s in enumerate(lines):
+        if "SCRIPT ERROR" in s:
+            at = next((m[1] for q in lines[i + 1:i + 3] if (m := re.search(r"\(res://(\S+:\d+)\)", q))), "")
+            k = f"{s.split('SCRIPT ERROR:')[-1].strip()[:150]} @{at}".replace("|", "/")
+            out[k] = out.get(k, 0) + 1
+    return [f"{n}x {k}" if n > 1 else k for k, n in out.items()]
+
+
+def check(job):
+    what, letters, _, smoke = job
+    if what != "menu" and not os.path.exists(f"{ROOT}/game/tests/run_{what}.gd"):
+        return row(what, letters, 0, 0, 0, "пропуск: нет такого прогона", [], []), True, ""
+    total = 0
+    first = ""
+    for turn in (1, 2):
+        log = f"{LOGS}/{what}_{letters or 'all'}_{turn}.log"
+        rc, sec, text, why = play(what, letters, log)
+        total += sec
+        fails = [q.strip()[4:].strip().replace("|", "/") for q in re.findall(r"^ +FAIL.*$", text, re.M)]
+        good = len(re.findall(r"^ +ok ", text, re.M))
+        errs = errors(text)
+        if rc and not why:
+            why = "упал движок"
+        elif not why and what != "menu" and f"итог {what}" not in text:
+            why = "не дошёл до конца"
+        elif not why and not good and not fails and not smoke:
+            why = "ни одной проверки"
+        bad = bool(fails or errs or why)
+        note = f"{'провал' if bad else 'случайное' if turn == 2 else 'ок'}: {good}/{len(fails)}{' ' + why if why else ''}"
+        if not bad:
+            return row(what, letters, rc, total, turn, note, [first] if first else [], []), True, ""
+        # Ошибка в коде случайной не бывает, а замерший прогон второй раз съест столько же.
+        if errs or rc == 124 or turn == 2:
+            return row(what, letters, rc, total, turn, note, fails, errs), False, text
+        first = "заход 1: " + "; ".join(fails or [why])
+    raise AssertionError
+
+
+def row(what, letters, rc, sec, turn, note, fails, errs):
+    s = "|".join(["РЕЗ", what, letters or "-", str(rc), str(sec), str(turn), note, "; ".join(fails)[:330], "; ".join(errs)[:330]])
+    return s.replace("\n", " ")[:700]
+
+
+def run(spec):
+    os.makedirs(LOGS, exist_ok=True)
+    jobs = [(a, b, float(t), d) for a, b, t, d in (q.split(",") for q in spec.split(";") if q)]
+    rows, bad = [], 0
+    with ThreadPoolExecutor(LANES) as pool:
+        for r in [pool.submit(check, j) for j in sorted(jobs, key=lambda q: -q[2])]:
+            s, fine, text = r.result()
+            rows.append(s)
+            print(s, flush=True)
+            if not fine:
+                bad += 1
+                print("::group::хвост " + " ".join(s.split("|")[1:3]))
+                print("\n".join(q[:220] for q in text.splitlines()[-60:]))
+                print("::endgroup::", flush=True)
+    with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a", encoding="utf-8") as f:
+        f.write("| прогон | буквы | код | сек | заход | итог | провалы | ошибки |\n|---|---|---|---|---|---|---|---|\n")
+        for s in rows:
+            f.write("| " + " | ".join(s.split("|")[1:]) + " |\n")
+    print(f"всего {len(rows)}, провалов {bad}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(plan() if sys.argv[1] == "plan" else run(sys.argv[2]))

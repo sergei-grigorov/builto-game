@@ -161,7 +161,7 @@ class Spoiler extends Brain:
 				b.use_hand(n)
 				Feud.settle(q)
 				(q.village.feuds as Array).erase(feud)  # пришёл родственник - мир со всей семьёй
-				q.village.rep = int(q.village.rep) + 10
+				G.folk.thanks(q.village, 10.0)
 				G.say(Lang.t("%s: мир. Больше не трону") % q.pname, "ok")
 				done = true))
 		else:

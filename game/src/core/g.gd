@@ -383,6 +383,15 @@ static func bye() -> void:
 	Squad._boat_far = null
 	Berth._made.clear()
 	Beach._made.clear()
+	LogRaft._made.clear()
+	Crossing._far.clear()
+	Wares.Gangway._made.clear()
+	Freight._hatches.clear()
+	Beach._plans.clear()
+	Dinghy._flat = null
+	Dinghy._coat.clear()
+	Bilge._caps.clear()
+	Rowing._oar.clear()
 	Berth._ghost = ["", null]
 	Quarter._cold.clear()
 	Ores._eggs.clear()
@@ -407,10 +416,10 @@ static func people(name: String) -> Mesh:
 
 
 const PAINTS: Dictionary = {
-	"terrain": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"terrain": {"ground": "ground", "noise_map": "noise", "lumps": "lumps", "clods": "clods"},
 	"turf": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
-	"bare": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
-	"edge": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
+	"bare": {"ground": "ground", "noise_map": "noise", "lumps": "lumps", "clods": "clods"},
+	"edge": {"ground": "ground", "noise_map": "noise", "lumps": "lumps", "clods": "clods"},
 	"rock": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise"},
@@ -549,7 +558,7 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 		# Содержимое миски или ведра.
 		var a := mi.mesh.get_aabb()
 		var c := MeshInstance3D.new()
-		c.mesh = mesh("p_log1")
+		c.mesh = mesh("p_log")
 		c.material_override = mat("solid:liq")
 		c.set_instance_shader_parameter("tint", d.liq)
 		c.scale = Vector3(0.012, a.size.x * float(d.liq_w), a.size.x * float(d.liq_w))

@@ -691,7 +691,7 @@ func hurt(dmg: float, from: Vector3, who: Node3D, at := Vector3.INF) -> void:
 	if is_on_floor() and yoke == null and not rider:
 		velocity += ((global_position - from) * Vector3(1, 0, 1)).normalized() * clampf(0.5 / float(d.rad), 0.8, 2.4)
 	if who == G.player and not tame and Gossip.theirs(global_position, "pen"):
-		G.folk.gossip.spoil(global_position, "steal", 8)
+		G.folk.gossip.spoil(global_position, "steal", 8, {"beast": true, "cost": float(Folk.price("meat")) * 8.0})
 	if hp <= 0.0:
 		_die()
 		return
@@ -868,9 +868,29 @@ func kilos() -> float:
 	return snappedf(clampf(float(meat_left) * 3.2 + (0.0 if skinned else float(d.get("hide", 0)) * 2.0) + float(d.get("bone", 0)) * 1.2, 1.5, 62.0) * lerpf(0.4, 1.0, grown), 0.1)
 
 
+## Шкура снята: видно мясо.
+func flay() -> void:
+	skinned = true
+	for n: Node in _body.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
+	_sk.strip(kind)
+
+
+## Срезать один кусок: туша худеет до костей.
+func slice() -> void:
+	meat_left -= 1
+	Fx.burst(global_position + Vector3(0, 0.4, 0), Color("b03a30"), 5, 1.0, 0.03)
+	Remains.dress(_sk, float(meat_left) / Remains.full(kind))
+
+
+## Туша как вещь: на плечо, на вертел.
+func as_load() -> Dictionary:
+	return {"id": "carcass", "n": 1, "kind": kind, "bare": skinned, "meat": meat_left, "kg": kilos(), "grown": grown, "age": snappedf(_t, 1.0)}
+
+
 func shoulder() -> void:
 	var a := G.player.acts
-	if a.shoulder({"id": "carcass", "n": 1, "kind": kind, "bare": skinned, "meat": meat_left, "kg": kilos(), "grown": grown, "age": snappedf(_t, 1.0)}):
+	if a.shoulder(as_load()):
 		G.fauna.list.erase(self)
 		queue_free()
 
@@ -895,11 +915,8 @@ func _carcass(a: Acts) -> void:
 	var clean := 1.0 if not b.tool_of("knife").is_empty() else 0.6
 	if not skinned:
 		a.list.append(Acts.act(Lang.t("Ощипать") if d.has("feather") else Lang.t("Снять шкуру"), "feather" if d.has("feather") else "hide", "stab", 1.6, func() -> void:
-			skinned = true
+			flay()
 			G.snd.at("knife", global_position)
-			for n: Node in _body.find_children("*", "MeshInstance3D", true, false):
-				(n as MeshInstance3D).set_instance_shader_parameter("tint", Color(0.95, 0.42, 0.36))
-			_sk.strip(kind)
 			if d.has("feather"):
 				b.gain({"id": "feather", "n": int(d.feather)}, global_position)
 			var h := maxi(1, int(round(float(d.get("hide", 0)) * clean)))
@@ -909,9 +926,8 @@ func _carcass(a: Acts) -> void:
 	elif meat_left > 0:
 		a.label += Lang.t(", кусков мяса: %d") % meat_left
 		a.list.append(Acts.act(Lang.t("Разделать"), "poultry" if d.has("poultry") else "meat", "stab", 0.9, func() -> void:
-			meat_left -= 1
 			G.snd.at("knife", global_position, -3.0)
-			Fx.burst(global_position + Vector3(0, 0.4, 0), Color("b03a30"), 5, 1.0, 0.03)
+			slice()
 			b.gain({"id": "poultry" if d.has("poultry") else "meat", "n": 1, "f": clampf(1.0 - _t / Sky3D.DAY, 0.15, 1.0)}, global_position)
 			if meat_left <= 0:
 				if d.has("fat"):
@@ -919,9 +935,7 @@ func _carcass(a: Acts) -> void:
 				_t = 0.0
 				if int(d.get("bone", 0)) <= 0:
 					G.fauna.list.erase(self)
-					queue_free()
-					return
-			Remains.dress(_sk, float(meat_left) / Remains.full(kind)), true))
+					queue_free(), true))
 	if a.hand_kind() == "knife" or a.hand_id() == "flint":
 		# Нож уже в руке: значит, разделывают, а не несут.
 		a.list.push_front(a.list.pop_back())

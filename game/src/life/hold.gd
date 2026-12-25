@@ -15,12 +15,12 @@ static func boxes(v: Vehicle) -> Array:
 		return was[1]
 	var out := []
 	for p in v.parts:
-		if p.fix == "lashed" and p.data.has("st") and Cargo.is_cargo(p.data.st.id):
+		if p.fix == "lashed" and p.data.has("st") and Cargo.is_cargo(p.data.st.id) and not Ration.private(p.data.st):
 			out.append(p.data.st)
 	var inv := v.global_transform.affine_inverse()
 	for n: Node in G.loose.get_children():
 		var b := n as LooseItem
-		if b == null or b.is_queued_for_deletion() or not Cargo.is_cargo(b.st.id):
+		if b == null or b.is_queued_for_deletion() or not Cargo.is_cargo(b.st.id) or Ration.private(b.st):
 			continue
 		var q := inv * b.global_position
 		if absf(q.x) < v._wide * 0.5 + 0.4 and absf(q.z) < v._len * 0.5 + 0.5 and q.y > -3.0 and q.y < 14.0:
@@ -88,7 +88,7 @@ static var _racks: Dictionary = {}  # судно -> [сколько детале
 static func racks(v: Vehicle) -> Array:
 	var own := G.folk.fleet.of(v)
 	var men := maxi(4, own.mates.size() if own else 0)
-	var key := v.parts.size() * 1000 + men  # набрали людей - гамакам и столам нужно больше места
+	var key := v.rev * 1000 + men  # набрали людей - гамакам и столам нужно больше места
 	var was: Array = _racks.get(v.get_instance_id(), [])
 	if not was.is_empty() and int(was[0]) == key:
 		return was[1]
@@ -144,6 +144,14 @@ static func racks(v: Vehicle) -> Array:
 							out.append({"at": Vector3(at.x, y, at.y), "row": r, "side": side, "col": x})
 					x -= W
 		z += L
+	if out.is_empty() and all.size() == 1:
+		# Малое судно без трюма: коробки ставят посередине палубы, в один ярус.
+		z = float(keys[0]) * 0.25 + 1.0
+		while z < last - 0.3:
+			var w: Array = wide.get(floori(z / 0.25), [0.0, 0.0])
+			if float(w[1]) - float(w[0]) > 1.2 and shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(Vector2(0, z)) > float(s[1]) + 0.36):
+				out.append({"at": Vector3(0, y, z), "row": 0, "side": 1.0, "col": 0.0})
+			z += L
 	# Сначала нижний ярус у бортов, от кормы и носа к середине.
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.row) * 100.0 - float(a.col) * 4.0 - absf(a.at.z) < float(b.row) * 100.0 - float(b.col) * 4.0 - absf(b.at.z))
 	if _racks.size() > 12:
@@ -199,6 +207,16 @@ static func more(v: Vehicle, id := "bale") -> bool:
 	v.attach("lashed", v.global_transform * Transform3D(turn, best.at), size, {"st": {"id": id, "n": 1, "load": []}, "ropes": 1})
 	_seen.erase(v.get_instance_id())
 	return true
+
+
+## Сколько ещё войдёт, кг: в тару, что уже стоит, и в ту, для которой есть место, но не больше, чем судно унесёт.
+static func room(v: Vehicle) -> float:
+	var free := 0.0
+	for st: Dictionary in boxes(v):
+		free += maxf(0.0, float(Cargo.KG[st.id]) - Cargo.weight(st))
+	var held := v.parts.filter(func(p: Build.Piece) -> bool: return p.fix == "lashed").size()
+	free += maxi(0, racks(v).size() - held) * 125.0
+	return clampf(minf(free, v._room * 540.0 - maxf(0.0, v.mass - v._room * 200.0)), 0.0, 60000.0)
 
 
 static func food(v: Vehicle) -> int:

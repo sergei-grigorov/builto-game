@@ -51,6 +51,8 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok((v.beach.spots as Array).size() > 8, "у городка берег больше: мест %d" % (v.beach.spots as Array).size())
 		t.ok(absi(Beach.count(v, "box") - int(had[0])) < 3 and Beach.count(v, "hull") == int(had[3]), "добро осталось: было %s, стало %s" % [had, [Beach.count(v, "box"), Beach.count(v, "log"), Beach.count(v, "plank"), Beach.count(v, "hull")]])
 		await _view(t, Y, v)
+	if only.contains("o"):
+		await _old(t, v)
 	if only.contains("p"):
 		await _far(t, v)
 
@@ -190,6 +192,12 @@ func _launch(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	await t.sec(2.0)
 	t.ok(Beach.standing(s).size() == Beach.parts(v, s).size(), "стоит на козлах и не разваливается")
 	await Y._look(t, c + Vector3(0, 0.7, 0), G.arr_xf(s.xf).basis * Vector3(4.0, 1.8, 3.6), "strand_ready")
+	t.ok(Beach.standing(s).values().all(func(p: Build.Piece) -> bool: return p.item != "helm"), "корабельного штурвала на лодке нет")
+	# Одну доску игрок покрасил: с этой доской лодка и должна уйти.
+	var red: Build.Piece = Beach.standing(s).values().filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "skin")[7]
+	Paint.put(red, "8a3626")
+	var plan := Dinghy.survey(Beach.standing(s).values())
+	t.ok(plan.size() == Dinghy.sample("boat").size() and Dinghy.altered(plan), "на козлах вся лодка, %d деталей, одна доска крашеная" % plan.size())
 	var had: int = G.game.vehicles.get_child_count()
 	s.t = G.sky.time
 	for i in 20:
@@ -204,11 +212,12 @@ func _launch(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		await t.sec(22.0)
 		t.ok(b._afloat and not b.sunk, "на плаву, у берега %.0f м, на якоре %s" % [b.global_position.distance_to(c), b.moored])
 		t.ok(b.folk == str(v.id), "числится за деревней")
+		t.ok(Dinghy.same(Dinghy.survey(b.parts), plan), "на воде деталь в деталь то, что стояло на козлах")
+		t.ok(b.helm_link() == "" and Dinghy.of(b), "правят вёслами и румпелем")
 	t.ok(Beach.standing(s).is_empty(), "козлы пусты, следующая не сразу: %s" % s.st)
 	# Своих на воде хватает.
 	for i in 3:
-		G.folk.spawn_boat(Transform3D(Basis.IDENTITY, Beach.mooring(c, G.arr_xf(s.xf).basis * Vector3.FORWARD, i + 1)), 4.2, 1.5, false)
-		(G.game.vehicles.get_child(-1) as Vehicle).folk = str(v.id)
+		G.folk.spawn_boat(Transform3D(Basis.IDENTITY, Beach.mooring(c, G.arr_xf(s.xf).basis * Vector3.FORWARD, i + 1))).folk = str(v.id)
 	for h: Dictionary in Beach.spots(v, "hull"):
 		h.n = 0
 	s.st = "build"
@@ -218,12 +227,131 @@ func _launch(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		await t.sec(1.0)
 		if s.st == "dry":
 			break
+	Paint.put(Beach.standing(s).values().filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "skin")[3], "2b292b")
+	plan = Dinghy.survey(Beach.standing(s).values())
 	s.t = G.sky.time
 	for i in 20:
 		await t.sec(1.0)
 		if s.st == "wait":
 			break
 	t.ok(Beach.count(v, "hull") == 1 and Beach.standing(s).is_empty(), "лишнюю перевернули: на берегу %d" % Beach.count(v, "hull"))
+	var h: Dictionary = Beach.spots(v, "hull").filter(func(q: Dictionary) -> bool: return int(q.n) > 0)[0]
+	t.ok(Dinghy.same(Beach.hull_of(h), plan), "вверх днищем лежит она же, с крашеной доской")
+	await t.sec(1.0)
+	await Y._look(t, _at(h) + Vector3(0, 0.3, 0), G.arr_xf(h.xf).basis * Vector3(3.0, 1.8, 2.6), "strand_own")
+	t.hold("")
+	await t.put(_at(h) + G.arr_xf(h.xf).basis * Vector3(1.9, 0.6, 0.6))
+	await t.aim(_at(h) + Vector3(0, 0.4, 0))
+	had = G.game.vehicles.get_child_count()
+	t.ok(await t.do("Столкнуть на воду"), "игрок столкнул её")
+	t.ok(await t.till(func() -> bool: return G.game.vehicles.get_child_count() > had, 6.0), "лодка пошла")
+	if G.game.vehicles.get_child_count() > had:
+		var b: Vehicle = G.game.vehicles.get_child(-1)
+		t.ok(Dinghy.same(Dinghy.survey(b.parts), plan), "и на воде те же детали и та же краска")
+		t.ok(await t.till(func() -> bool: return b._afloat and not b.hauling, 40.0), "сама съехала по песку и поплыла")
+		await t.sec(2.0)
+		for o: Vehicle in G.game.vehicles.get_children():
+			if o != b:
+				o.queue_free()  # соседние лодки стоят прямо по носу
+		var sea := -b.global_basis.z * Vector3(1, 0, 1)
+		for i in 30:
+			if Beach._open(b.global_position + sea * i) and Beach._open(b.global_position + sea * (i + 5)):
+				b.global_position += sea * i  # и подводные камни у берега тоже
+				b.reset_physics_interpolation()
+				break
+		await t.sec(1.0)
+		await _row(t, b)
+
+
+## Сесть в лодку и поплыть: вёслами с банки и румпелем с кормы.
+func _row(t: Node, b: Vehicle) -> void:
+	var P := G.player
+	b.moored = false
+	var start := b.global_transform
+	for form: String in ["thwart", "rudder"]:
+		b.global_transform = start  # с чистой воды: первая проба могла уйти на камни
+		b.linear_velocity = Vector3.ZERO
+		b.angular_velocity = Vector3.ZERO
+		b.reset_physics_interpolation()
+		P.set_physics_process(true)
+		await t.put(b.global_transform * Vector3(0, 0.6, 0.55))
+		await t.sec(1.0)
+		var q: Build.Piece = b.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == form)[-1]
+		await t.aim(b.global_transform * (q.xf * (Vector3.ZERO if form == "thwart" else Vector3(0.6, q.size.y * 0.57, 0))))
+		print("    кнопки: ", t.names())
+		var act: String = "За вёсла" if form == "thwart" else "За румпель"
+		if not await t.do(act):
+			b.board(b.piece_at(b.shape_owner_get_shape_index(q.owner_id, 0)))
+			t.ok(false, "нет действия " + act)
+		await t.sec(0.5)
+		t.ok(P.vehicle == b, act + ": сел")
+		var last := b.global_position
+		var yaw := b.global_rotation.y
+		var way := 0.0
+		P.energy = 100.0
+		for i in 60:
+			P.stick = Vector2(0.4 if form == "rudder" else 0.0, -1)
+			await t.sec(0.1)
+			way += G.flat(b.global_position - last).length()
+			last = b.global_position
+		P.stick = Vector2.ZERO
+		t.ok(way > 2.0, "проплыл %.1f м" % way)
+		if form == "rudder":
+			t.ok(absf(angle_difference(yaw, b.global_rotation.y)) > 0.3, "румпель поворачивает: %.0f°" % rad_to_deg(angle_difference(yaw, b.global_rotation.y)))
+		P.leave_vehicle()
+
+
+## Лодка прежних версий: дощатый ящик со штурвалом, у парусника ещё рея.
+func _crate(sail: bool) -> Array:
+	var out := []
+	for q: Array in [["plank", Vector3(0, 0, 0), Vector3(3.7, 0.06, 1.6)], ["plank", Vector3(0.8, 0.17, 0), Vector3(3.8, 0.3, 0.06)], ["plank", Vector3(0.8, 0.47, 0), Vector3(3.8, 0.3, 0.06)], ["plank", Vector3(-0.8, 0.17, 0), Vector3(3.8, 0.3, 0.06)], ["plank", Vector3(-0.8, 0.47, 0), Vector3(3.8, 0.3, 0.06)], ["beam", Vector3(0, 0.07, 0), Vector3(3.6, 0.08, 0.12)], ["helm", Vector3(0, 0.73, 1.45), Vector3(0.5, 1.4, 0.3)]] + ([["yard", Vector3(0, 1.25, -0.6), Vector3(2.4, 0.11, 0.11)]] if sail else []):
+		out.append([q[0], Transform3D(Basis(Vector3.UP, 0.0 if q[0] in ["helm", "yard"] else PI * 0.5), q[1]), q[2], {"nail": true}])
+	return out
+
+
+## Мир прежней версии: лодки деревни становятся настоящими, лодка игрока остаётся какой была, начатое достраивают по-новому.
+func _old(t: Node, v: Dictionary) -> void:
+	var s: Dictionary = Beach.spots(v, "skiff")[0]
+	var c := _at(s)
+	var sea := Beach.mooring(c, G.arr_xf(s.xf).basis * Vector3.FORWARD)
+	for q: Array in [["boat", false, str(v.id)], ["sailboat", true, str(v.id)], ["", false, ""]]:
+		Vehicle.restore({"xf": G.xf_arr(Transform3D(Basis(Vector3.UP, 0.4), sea)), "water": 0.0, "moored": true, "sunk": false, "folk": q[2], "parts": _crate(q[1]).map(func(e: Array) -> Array: return [e[0], G.xf_arr(e[1]), G.arr(e[2]), e[3], 120.0])})
+		var b: Vehicle = G.game.vehicles.get_child(-1)
+		var helm := b.parts.any(func(p: Build.Piece) -> bool: return p.item == "helm")
+		if q[0] == "":
+			t.ok(helm and b.parts.size() == 7, "лодку игрока не тронули: деталей %d" % b.parts.size())
+		else:
+			t.ok(Dinghy.stock(b) == q[0] and not helm and b.moored and b.folk == str(v.id) and b.global_position.distance_to(sea) < 0.1, "старая лодка деревни стала настоящей: %s" % Dinghy.stock(b))
+		b.queue_free()
+	# На козлах семь досок из пятнадцати, на стапеле - половина ящика.
+	G.folk.beach._strip(Beach.standing(s))
+	for i in 7:
+		var e: Array = _crate(false)[i % 6]
+		G.build.add(e[0], Transform3D(Basis.IDENTITY, c + Vector3(0, 0.6, 0)) * (e[1] as Transform3D), e[2], {"nail": true, "folk": 1, "skiff": i + 5}, true)
+	s.n = 7
+	s.on = 7
+	s.st = "build"
+	s.erase("rid")
+	var y: Array = G.folk._yard(v)
+	if not y.is_empty():
+		var base := Transform3D(Basis.IDENTITY, Vector3(y[0], G.world.height(y[0], y[1]) + 0.42, y[1]))
+		v.done.append("boat")
+		v.plots.append(G.arr(base.origin))
+		v.site = base.origin
+		v.keel = G.xf_arr(base)
+		v.queue = _crate(false).slice(3).map(func(e: Array) -> Array: return [e[0], base * (e[1] as Transform3D), e[2], {"nail": true, "hull": 1}])
+		for e: Array in _crate(false).slice(0, 3):
+			G.build.add(e[0], base * (e[1] as Transform3D), e[2], {"nail": true, "folk": 1, "hull": 1}, true)
+	Dinghy.renew()
+	t.ok(not G.build.parts.values().any(func(p: Build.Piece) -> bool: return p.item != "log" and p.folk > 0 and (p.data.has("skiff") or p.data.has("hull")) and not p.data.has("form")), "старых досок на козлах и стапеле не осталось")
+	t.ok(int(s.n) > 20 and int(s.n) < Beach.parts(v, s).size(), "лодку на козлах продолжат с середины: %d из %d" % [int(s.n), Beach.parts(v, s).size()])
+	if not y.is_empty():
+		t.ok((v.queue as Array).size() == Dinghy.sample("boat").size() and v.queue[0][0] == "keel", "на стапеле заложили новую: деталей %d" % (v.queue as Array).size())
+		v.queue = []
+		v.done.pop_back()
+		v.plots.pop_back()
+	await t.sec(5.0)
+	t.ok(Beach.standing(s).size() == int(s.n), "и она встала на козлы: %d" % Beach.standing(s).size())
 
 
 ## Весь товар вместе с тем, что у воды: от переноски его не прибывает.
@@ -240,9 +368,9 @@ func _goods(v: Dictionary) -> int:
 func _take(t: Node, v: Dictionary) -> void:
 	var B := G.folk.beach
 	var s: Dictionary = Beach.spots(v, "box")[0]
-	if (s.got as Array).is_empty():
-		B.put_box(v, ["cheese", 4, "f"])
-		B.put_box(v, ["rope", 3, "s"])
+	# Что именно вынесли, решает случай, а инструмент деревня назад не берёт: кладём известное.
+	s.got = [["cheese", 4, "f"], ["rope", 3, "s"]]
+	B.touch(v)
 	await t.sec(1.0)
 	t.hold("")
 	var n0 := Beach.count(v, "box")

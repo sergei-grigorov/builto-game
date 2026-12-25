@@ -11,6 +11,9 @@ func sec(t: float) -> void:
 
 
 func shot(n: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("/tmp/shots/%s.jpg" % n, 0.9)
 

@@ -28,6 +28,8 @@ func _init(of: Object) -> void:
 	_box.shape = BoxShape3D.new()
 	_box.disabled = true
 	add_child(_box)
+	if not of is Crew:
+		add_to_group("hurdle")  # кучи артели обходят и так, см. Route.stacks
 
 
 # --- как что складывают
@@ -113,6 +115,10 @@ func put_at(xf: Transform3D) -> void:
 
 func _enter_tree() -> void:
 	global_transform = _at
+
+
+func hurdle() -> Array:
+	return Detour.box(self, _box)
 
 
 func amount() -> int:

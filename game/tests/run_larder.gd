@@ -101,37 +101,82 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(s.mates.size() == 3 and s.mates.all(func(m: Dictionary) -> bool: return G.sky.time - float(m.fed) < Squad.MEAL * 1.4), "отряд прокормился сам")
 
 
-## Повара у огня, а кому не хватило места - свой костёр: развёл, пожарил, залил.
+## Повара у общего огня: в две закладки хватает на девятерых, поэтому новых костров нет. Отстряпали днём - огонь залит, зола
+## выгребена. А когда ртов втрое больше, чем мест, разводят ещё один, не впритирку, и потом заливают.
 func _kitchen(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	v.food = 60.0
 	v.pop = maxi(int(v.pop), 9)
 	G.folk._people(v)
-	G.sky.time = floorf(G.sky.time) + 11.3 / 24.0
+	for f in G.fires.list.duplicate():
+		if f.global_position.distance_to(v.fire) > 2.0 and f.global_position.distance_to(v.fire) < 40.0:
+			G.fires.drop(f)
+	var hearth: Fire = G.fires.list.filter(func(f: Fire) -> bool: return f.global_position.distance_to(v.fire) < 2.0)[0]
+	hearth.ash = 0
 	await t.put(v.fire + Vector3(6, 1, 6))
-	v.erase("cooks")
-	var busy := 0
-	var own := 0
-	var meat := 0
-	var stops: int = G.folk.exodus.stops.size()
-	var look := false
-	Engine.time_scale = 2.0
-	for i in 70:
-		await t.sec(2.0)
-		var fires := G.fires.list.filter(func(f: Fire) -> bool: return f.has_meta("cook"))
-		busy = maxi(busy, fires.size())
-		own = maxi(own, fires.filter(func(f: Fire) -> bool: return f.kind == "campfire").size())
-		for f: Fire in fires:
-			meat = maxi(meat, f.slots.size())
-			if not look and f.slots.size() > 1 and not f.boxed():
-				look = true
-				Engine.time_scale = 1.0
-				await _see(t, Y, f.global_position + Vector3(0, 0.8, 0), 2.6, 1.3, "la_cook")
-				Engine.time_scale = 2.0
-		if G.folk.exodus.stops.size() > stops:
-			break
-	Engine.time_scale = 1.0
-	t.ok(busy > 1 and meat > 1, "готовят: у огня %d поваров, на вертеле %d куска" % [busy, meat])
-	t.ok(own > 0 and G.folk.exodus.stops.size() > stops, "кому не хватило места, развёл свой костёр и залил его")
+	var kept := int(v.pop)
+	for many: bool in [false, true]:
+		v.pop = 9 if not many else 40
+		G.sky.time = floorf(G.sky.time) + (11.3 if not many else 35.3) / 24.0
+		v.erase("cooks")
+		for q in G.folk.people:
+			if is_instance_valid(q) and q.village == v and q.brain == null:
+				q._drop_steps()
+		var busy := {}
+		var own := {}
+		var meat := 0
+		var close := 1e9
+		var acts := {}
+		var look := false
+		Engine.time_scale = 2.0
+		for i in 130:
+			await t.sec(1.0)
+			G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 12.9 / 24.0)
+			for f in G.fires.list:
+				if f.global_position.distance_to(v.fire) > 40.0:
+					continue
+				var men := Kitchen._at(f)
+				for e: Array in men:
+					busy[e[0]] = true
+				meat = maxi(meat, f.slots.size())
+				if f != hearth and f.has_meta("cook"):
+					own[f.get_instance_id()] = true
+					close = minf(close, f.global_position.distance_to(hearth.global_position))
+				if not look and f.slots.size() > 1 and not f.boxed():
+					look = true
+					Engine.time_scale = 1.0
+					await _see(t, Y, f.global_position + Vector3(0, 0.8, 0), 2.6, 1.3, "la_cook")
+					Engine.time_scale = 2.0
+			for q in G.folk.people:
+				if is_instance_valid(q) and q.village == v and q._on and not q._steps.is_empty():
+					acts[q._steps[0].do] = true
+			if acts.has("rake") and not hearth.lit and hearth.ash == 0 and (not many or not own.is_empty() and G.fires.list.all(func(f: Fire) -> bool: return not f.has_meta("cook"))):
+				break
+		Engine.time_scale = 1.0
+		print("    ртов %d: поваров %d, своих костров %d, на огне до %d кусков, дела %s" % [v.pop, busy.size(), own.size(), meat, acts.keys()])
+		t.ok(busy.size() > 0 and meat > 1, "готовят: поваров %d, на вертеле %d куска" % [busy.size(), meat])
+		if not many:
+			t.ok(own.is_empty(), "мест хватает - нового костра нет")
+			t.ok(acts.has("quench") and not hearth.lit and hearth.coals <= 0.0, "после готовки огонь залили")
+			t.ok(acts.has("rake") and hearth.ash == 0, "и золу выгребли")
+			t.ok(hearth.fuel > 0.0 and hearth.ignite(), "разжечь можно снова")
+			hearth.put_out()
+			hearth.coals = 0.0
+		else:
+			t.ok(own.size() > 0 and close >= Kitchen.GAP, "сорока мало одного: своих костров %d, ближний в %.1f м" % [own.size(), close])
+	v.pop = kept
+	# Вечером у общего огня сидят: его не гасят.
+	G.sky.time = floorf(G.sky.time) + 18.0 / 24.0
+	hearth.fuel = 300.0
+	hearth.ignite()
+	t.ok(Kitchen.needed(hearth, null), "вечером общий огонь не гасят")
+	G.sky.time = floorf(G.sky.time) + 11.5 / 24.0
+	t.ok(not Kitchen.needed(hearth, null), "а днём не нужен")
+	hearth.set_meta("hero", true)
+	t.ok(Kitchen.needed(hearth, null), "разжёг игрок и стоит рядом - не трогают")
+	hearth.remove_meta("hero")
+	hearth.put({"id": "meat", "n": 1})
+	t.ok(Kitchen.needed(hearth, null), "на огне еда игрока - не трогают")
+	hearth.take(0)
 
 
 ## Гонец с просьбой: помог - доброе имя растёт, отказал - падает.

@@ -246,6 +246,12 @@ func sleep(q: Build.Piece, room := false) -> void:
 	if not night and p.fresh > 70.0:
 		G.say((Lang.t("Место для сна запомнено. Спать пока не хочется") if q else Lang.t("Спать пока не хочется")) + ". " + Lang.t("Бодрости хватит ещё часов на %d") % roundi((p.fresh - 25.0) / 100.0 * Player.AWAKE), "ok")
 		return
+	if G.folk.jail.on.has("go"):
+		G.say(Lang.t("Стражник ждёт, не до сна"), "bad")
+		return
+	if G.folk.report.alarm() != "":
+		G.say(G.folk.report.alarm(), "bad")
+		return
 	for c in G.fauna.list:
 		if not c.dead and c.state == "hunt" and c.global_position.distance_to(p.global_position) < 25.0:
 			G.say(Lang.t("Рядом опасно, не уснуть"), "bad")
@@ -256,6 +262,13 @@ func sleep(q: Build.Piece, room := false) -> void:
 	var warm := room or (0.0 if q else -4.0) + G.sky.temperature(p.global_position) + G.fires.warmth(p.global_position) + p.bag.warm().x + (8.0 if G.sky.sheltered() else 0.0) > 6.0
 	var s := slumber(p.fresh, h, room or q != null, warm, p.food < 15.0 or p.thirst < 15.0, not room and G.sky.rain > 0.2 and not G.sky.sheltered())
 	var hours: float = s.hours
+	var meal := minf(G.folk.jail.till_meal(), G.folk.culprit.penance.till_meal())
+	if hours > meal:
+		# В остроге к миске будят, хоть ночь, хоть только лёг.
+		s.fresh = lerpf(p.fresh, s.fresh, meal / hours)
+		s.good = false
+		s.why = Lang.t("Стражник стучит в дверь: подъём, еда!") if not G.folk.jail.on.is_empty() else Lang.t("Толкают в плечо: подъём, еда!")
+		hours = meal
 	G.hud.fade(Lang.t("Сон"), func() -> void:
 		G.sky.skip(hours)
 		G.flora.skip(hours / 24.0)
@@ -374,6 +387,7 @@ func _restore() -> void:
 			var v := vehicles.get_child(i) as Vehicle
 			v.stow(vehicles.get_child(int(on[0])))
 			v._berth = G.arr_xf(on[1])
+	Dinghy.renew()
 	G.folk.harbor.reunite()
 	G.fires.reseat()
 	for q: Array in d.game.sacks:

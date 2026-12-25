@@ -11,10 +11,7 @@ static func is_cargo(id: String) -> bool:
 
 ## Настоящий вес вещи вместе с тем, что в ней.
 static func weight(st: Dictionary) -> float:
-	var w := Items.weight(st)
-	for q: Dictionary in st.get("load", []):
-		w += Items.weight(q)
-	return w
+	return Items.weight(st)
 
 
 static func note(st: Dictionary) -> String:
@@ -68,89 +65,65 @@ static func pack(st: Dictionary, q: Dictionary) -> int:
 	return left
 
 
-## Сложить из рюкзака всё этого рода. Пояс с инструментом в руках не трогаем.
-static func fill(st: Dictionary, sorts: Array) -> int:
-	var b := G.player.bag
-	var done := 0
-	for i in range(Bag.BELT, Bag.SIZE):
-		var q := b.slots[i]
-		if q.is_empty() or not Items.get_def(q.id).c in sorts or is_cargo(q.id):
-			continue
-		var left := pack(st, q)
-		done += int(q.get("n", 1)) - left
-		if left <= 0:
-			b.slots[i] = {}
-		else:
-			q.n = left
-	b.touch()
-	return done
-
-
-## Кнопки груза: одинаковы для лежащего, привязанного и висящего на гаке.
-static func pack_acts(a: Acts, st: Dictionary, at: Vector3, after: Callable) -> void:
+## Кнопки вместилища, одинаковые для лежащего груза, привязанного к палубе и запаса отряда: положить то, что в руке, открыть,
+## взвалить целиком, забрать всё. lift делает своё, когда груз подняли на плечо.
+static func keep_acts(a: Acts, k: Keep, id: String, lift := Callable()) -> void:
 	var bag := G.player.bag
-	for q: Array in SORTS:
-		var any := false
-		for i in range(Bag.BELT, Bag.SIZE):
-			var c := bag.slots[i]
-			any = any or not c.is_empty() and Items.get_def(c.id).c in q[1] and not is_cargo(c.id)
-		if any:
-			a.list.append(Acts.act(Lang.t("Уложить: %s") % Lang.low(q[0]), st.id, "put", 0.8, func() -> void:
-				var n := fill(st, q[1])
-				G.say(Lang.t("Уложено: %d. %s") % [n, Lang.up(note(st))] if n > 0 else Lang.t("Больше не влезает: предел %d кг") % int(KG[st.id]), "ok" if n > 0 else "bad")
-				G.snd.at("place_wood2", at, -5.0)
-				after.call()))
-	if not (st.get("load", []) as Array).is_empty():
-		a.list.append(Acts.act(Lang.t("Забрать всё"), "@hand", "take", 0.8, func() -> void:
-			var load: Array = st.load
-			while not load.is_empty():
-				var c: Dictionary = load[-1]
-				var one := Items.weight({"id": c.id, "n": 1})
-				var n := mini(int(c.get("n", 1)), mini(bag.room_for(c), int((Bag.LIMIT - bag.weight()) / maxf(one, 0.01))))
-				if n <= 0:
-					G.say(Lang.t("Рюкзак полон, остальное осталось в грузе"))
-					break
-				var g := c.duplicate(true)
-				g.n = n
-				bag.gain(g, at)
-				c.n = int(c.get("n", 1)) - n
-				if int(c.n) <= 0:
-					load.pop_back()
-			after.call()))
+	var held := bag.hand()
+	if not held.is_empty() and k.refuse(held) == "" and held.id != "rope" and Items.get_def(held.id).get("c", "") != "tool":
+		a.list.append(Acts.act(Lang.t("Положить: %s") % Lang.low(Items.title(held.id)), held.id, "put", 0.4, func() -> void:
+			var h := bag.hand()
+			if h.is_empty() or k.refuse(h) != "":
+				return
+			var left := k.put(h.duplicate(true))
+			if left <= 0:
+				bag.slots[bag.sel] = {}
+			else:
+				h.n = left
+				G.say(Lang.t("Больше не влезает"), "bad")
+			bag.touch()
+			G.snd.at("place_wood", k.at(), -3.0), true))
+	a.list.append(Acts.act(Lang.t("Открыть"), "chest", "take", 0.3, func() -> void:
+		G.snd.at("chest", k.at(), -4.0)
+		G.hud.open("chest", k)))
+	if lift.is_valid() and not id in OPEN:
+		# Тяжёлое не взваливают: бочонок выкатывают, остальное тянут на верёвке.
+		var big := bag.weight() + k.weight() > Bag.LIMIT
+		a.list.append(Acts.act(Lang.t("Унести чужое") if k.foreign() else Lang.t("Взвалить") if not big else Lang.t("Катить") if Haul.rolls(id) else Lang.t("Тащить волоком"), id if not big or Haul.rolls(id) else "rope", "take", 0.7, func() -> void: lift.call()))
+	if not k.list().is_empty():
+		a.list.append(Acts.act(Lang.t("Забрать всё") if not k.foreign() else Lang.t("Стащить всё"), "@hand", "take", 0.8, func() -> void:
+			var some := false
+			var i := 0
+			while i < k.list().size():
+				var c: Dictionary = k.list()[i]
+				var one := Items.weight(c) / maxf(float(c.get("n", 1)), 1.0)
+				var n := mini(int(c.get("n", 1)), mini(bag.room_for(c), int(maxf(0.0, Bag.LIMIT - bag.weight()) / maxf(one, 0.001))))
+				if n < int(c.get("n", 1)):
+					i += 1
+				if n > 0:
+					some = true
+					bag.gain(k.take(i if n >= int(c.get("n", 1)) else i - 1, n), k.at())
+			if i > 0:
+				G.say(Lang.t("Рюкзак полон, остальное осталось на месте"), "ok" if some else "bad")
+			G.snd.at("chest", k.at(), -4.0)))
 
 
 static func options(a: Acts, b: LooseItem) -> void:
 	var st := b.st
 	var id := a.hand_id()
 	var bag := G.player.bag
-	a.label = "%s: %s" % [Items.title(st.id), note(st)]
-	var load: Array = st.get("load", [])
-	if id != "" and id != "rope" and not is_cargo(id) and id != "boulder":
-		a.list.append(Acts.act(Lang.t("Погрузить"), id, "put", 0.4, func() -> void:
-			var h := bag.hand()
-			var left := pack(st, h)
-			if left == int(h.get("n", 1)):
-				G.say(Lang.t("Не влезает: предел %d кг и %d видов вещей") % [int(KG[st.id]), PLACES], "bad")
-				return
-			if left <= 0:
-				bag.slots[bag.sel] = {}
-			else:
-				h.n = left
-			bag.touch()
-			G.snd.at("place_wood", b.global_position, -3.0)
+	a.label = "%s\n%s" % [Ration.title(st), note(st)]
+	var after := func() -> void:
+		if is_instance_valid(b):
 			b.wake()
-			dress(b), true))
-	if not load.is_empty():
-		a.list.append(Acts.act(Lang.t("Выгрузить"), str(load[-1].id), "take", 0.4, func() -> void:
-			var q: Dictionary = (st.load as Array).pop_back()
-			bag.gain(q, b.global_position + Vector3(0, 0.6, 0))
-			b.wake()
-			dress(b), true))
-	pack_acts(a, st, b.global_position, func() -> void:
-		b.wake()
-		dress(b))
-	if load.is_empty() and id == "":
-		a.list.append(Acts.act(Lang.t("Поднять"), "@hand", "take", 0.5, func() -> void: a._take(b)))
+			dress(b)
+	keep_acts(a, Keep.Load.new(st, b.global_position, after), st.id, Callable() if Haul.heavy(st) or b.towed else func() -> bool:
+		if not is_instance_valid(b) or b.is_queued_for_deletion() or not a.shoulder(st):
+			return false
+		b.queue_free()
+		return true)
+	Haul.acts(a, b)
+	Ration.owner_acts(a, st, b.global_position, after)
 
 
 ## Показать груз: каждая вещь своей моделью, рядами.
@@ -246,8 +219,8 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 	if st.id in OPEN and st.has("load"):
 		show(st, parent, h.y)
 		h.y += 0.40
-	if int(p.data.get("ropes", 1)) == 0 and not p.data.has("camp_box"):
-		return  # просто лежит в штабеле
+	if int(p.data.get("ropes", 1)) == 0:
+		return  # просто стоит: на земле, в лагере, в штабеле
 	var s := Shaped.Soup.new()
 	for x: float in [-h.x * 0.5, h.x * 0.5]:
 		var q := [Vector3(x * 1.35, -p.size.y * 0.5, -h.z - 0.22), Vector3(x, h.y + 0.02, -h.z * 0.8), Vector3(x, h.y + 0.02, h.z * 0.8), Vector3(x * 1.35, -p.size.y * 0.5, h.z + 0.22)]
@@ -264,7 +237,8 @@ static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 static func tied(parent: Node3D, load: Array, n: int) -> void:
 	var u := Shaped.Soup.new()
 	for i in n:
-		var id := box_for(str(load[i % load.size()][0]), i)
+		var id := str(load[i % load.size()][0])
+		id = id if id == "cannon" else box_for(id, i)
 		var m := G.item_model({"id": id, "n": 1}, parent)
 		if m.mesh == null:
 			continue

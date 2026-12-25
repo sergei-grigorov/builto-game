@@ -10,7 +10,7 @@ static var GROUPS: Array = Lang.deep([
 	["Известь", ["lime"], [["f2ecdf", "белая"]]],
 ])
 const DROP := 40  # сколько частей покроет одна мера краски
-static var PART: Dictionary = Lang.deep({"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "cloth": "полотнище", "stripe": "полоса", "gilt": "позолота"})
+static var PART: Dictionary = Lang.deep({"floor": "доска настила", "rim": "обвязка", "knee": "кронштейн", "post": "столбик", "hand": "поручень", "leg": "ножка перил", "arch": "арка", "rope": "канат", "carve": "резьба", "frame": "окантовка", "lid": "крышка", "door": "доска двери", "bar": "петли", "row": "доска", "board": "доска", "rail": "брус", "wall": "доска стены", "glass": "стекло", "sash": "рама окна", "frieze": "фриз", "cornice": "карниз", "roof": "доска крыши", "dome": "крыша башни", "corbel": "кронштейн башни", "rib": "ребро", "ball": "шарик", "belt": "поясок", "ceil": "доска потолка", "ladder": "трап", "cloth": "полотнище", "stripe": "полоса", "gilt": "позолота"})
 
 static var _avg: Dictionary = {}
 
@@ -97,7 +97,7 @@ static func parts(q: Build.Piece, at: Vector3) -> Dictionary:
 	var p: Build.Piece = q.v._real(q) if q.v else q
 	if p == null:
 		return {}
-	var s: Shaped.Soup = p.view
+	var s: Shaped.Soup = p.view if p.data.form != "port" else Shaped.soup(p.item, p.size, p.data)  # у люка на судне крышка отдельно, а красят её вместе
 	if s == null:
 		s = Shaped.soup(p.item, p.size, p.data, p.v != null)
 		p.view = s

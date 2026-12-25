@@ -50,25 +50,30 @@ static func untie(r: LooseItem) -> void:
 ## Залезть на связку: брёвна становятся плотом, на нём стоят и гребут веслом или толкаются шестом.
 ## step - сразу встать на него; на берегу плот сперва обустраивают, а потом сталкивают на воду.
 static func board(r: LooseItem, step := true) -> Vehicle:
-	var logs: Array = r.st.logs
+	var t := Transform3D(Basis(Vector3.UP, r.global_rotation.y - PI * 0.5), r.global_position)
+	if r.towed:
+		r.let_go()
+	r.queue_free()
+	var v := launch(r.st.logs, t)
+	if step:
+		G.player.global_position = t.origin + Vector3(0, 0.35, 0)
+		G.player.velocity = Vector3.ZERO
+		G.player.reset_physics_interpolation()
+	G.snd.any("splash" if step else "creak", 3, t.origin, -6.0)
+	return v
+
+
+## Плот из этих брёвен: они лежат вдоль, нос - по -Z.
+static func launch(logs: Array, t: Transform3D) -> Vehicle:
 	var out := []
 	for i in logs.size():
 		var st: Dictionary = logs[i]
 		var part: Dictionary = Items.get_def(st.id).part
 		var s := Vector3(float(st.get("l", part.size.x)), part.size.y, part.size.z)
 		out.append([st.id, G.xf_arr(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3((i - (logs.size() - 1) * 0.5) * 0.33, 0, 0))), G.arr(s), {"nail": true, "raft": st.duplicate()}, 200.0])
-	var t := Transform3D(Basis(Vector3.UP, r.global_rotation.y - PI * 0.5), r.global_position)
-	if r.towed:
-		r.let_go()
-	r.queue_free()
 	Vehicle.restore({"xf": G.xf_arr(t), "parts": out, "water": 0.0, "moored": false, "sunk": false, "on": []})
 	var v := G.game.vehicles.get_child(-1) as Vehicle
 	v.freeze = false
-	if step:
-		G.player.global_position = t.origin + Vector3(0, 0.35, 0)
-		G.player.velocity = Vector3.ZERO
-		G.player.reset_physics_interpolation()
-	G.snd.any("splash" if step else "creak", 3, t.origin, -6.0)
 	return v
 
 
@@ -287,6 +292,7 @@ static func craft(st: Dictionary) -> Node3D:
 	b.position.y = 0.10
 	n.add_child(b)
 	show(st, b)
+	LogRaft.steer(n, size_of(st).x * 0.5, 0.10)
 	return n
 
 
@@ -331,7 +337,7 @@ static func route(from: Vector3, home: Vector3) -> Dictionary:
 	for i in n:
 		var p := a.lerp(b, float(i) / n)
 		var l := G.world.water_level(p.x, p.z)
-		if l < -900.0 or absf(l - a.y) > 0.4:
+		if l < -900.0 or absf(l - a.y) > 0.4 or l - G.world.height(p.x, p.z) < 0.45:
 			return {}
 	return {"a": a, "b": b}
 
@@ -356,38 +362,45 @@ static func _bank(p: Vector3, to: Vector3, far: float) -> Vector3:
 	return best
 
 
-## Перегон: житель стоит на связке и толкается шестом. Возвращает шаг для Person.
+## Перегон: житель стоит на корме связки и правит рулевым веслом. Возвращает шаг для Person.
 static func ride(a: Vector3, b: Vector3, n := 3) -> Dictionary:
-	var st := {"id": "lograft", "n": 1, "logs": []}
-	for i in n:
-		st.logs.append({"id": "log", "n": 1})
-	var box := {"n": null, "k": 0.0}
-	return {"go": Vector3.INF, "r": 1.0, "do": "row", "t": 999.0, "carry": "", "fn": Callable(), "undo": func() -> void:
+	var box := {"n": null, "k": 0.0, "a": a, "b": b}
+	return {"go": Vector3.INF, "r": 1.0, "do": "helm" if n > 0 else "row", "t": 999.0, "carry": "", "fn": Callable(), "undo": func() -> void:
 			if is_instance_valid(box.n):
 				(box.n as Node).queue_free(),
 		"ride": func(q: Person, dt: float) -> bool:
 			if not is_instance_valid(box.n):
-				var node := Node3D.new()
-				G.loose.get_parent().add_child(node)
 				if n > 0:
-					show(st, node)
+					var yaw := atan2(-(b - a).x, -(b - a).z)
+					box.a = LogRaft.off(a, yaw, b - a, a.distance_to(b) * 0.45)
+					box.b = LogRaft.off(b, yaw, a - b, a.distance_to(b) * 0.45)
+					var logs := LogRaft.new(q.seed_v)
+					logs.laid = n
+					logs.going = true
+					logs.fresh()
+					box.n = logs
 				else:
 					# Без брёвен - шлюпка.
+					box.n = Node3D.new()
 					var m := Squad.boat_node()
 					m.rotation.y = -PI * 0.5
-					node.add_child(m)
-				box.n = node
+					(box.n as Node3D).add_child(m)
+				G.loose.get_parent().add_child(box.n)
 				G.snd.any("splash", 3, a, -4.0)
 			box.k = float(box.k) + dt * 1.9 / a.distance_to(b)
-			var p := a.lerp(b, minf(1.0, box.k))
+			var p: Vector3 = (box.a as Vector3).lerp(box.b, minf(1.0, box.k))
 			var l := G.water.level(p)
 			p.y = (l if l > -900.0 else a.y) + 0.06
 			var x := (b - a) * Vector3(1, 0, 1)
 			x = x.normalized()
-			(box.n as Node3D).global_transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), p)
-			q.global_position = p + (Vector3(0, 0.16, 0) - x * 1.1 if n > 0 else Vector3(0, 0.30, 0) - x * 0.3)
+			if n > 0:
+				(box.n as LogRaft).put(p, atan2(-x.x, -x.z), float(box.k) < 0.02)
+				LogRaft.stand(q, (box.n as LogRaft).global_transform, 0)
+			else:
+				(box.n as Node3D).global_transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), p)
+				q.global_position = p + Vector3(0, 0.30, 0) - x * 0.3
+				q._yaw = atan2(-x.x, -x.z)
 			q.velocity = Vector3.ZERO
-			q._yaw = atan2(-x.x, -x.z)
 			if float(box.k) >= 1.0:
 				(box.n as Node).queue_free()
 				q.global_position = b + Vector3(0, 0.6, 0)

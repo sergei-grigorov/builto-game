@@ -14,7 +14,7 @@ const STYLE: Dictionary = {
 	"stilt": {"wall": "bamboo", "roof": "thatch", "cloth": [Color("d9653a"), Color("3f8a6a"), Color("e2c15a"), Color("8a3a5a"), Color("4a6a9a")], "skin": Color(0.80, 0.63, 0.48), "crop": ["rice", "tea", "corn"], "sell": ["bamboo", "rice", "tea", "banana", "fish_smoked", "medicine"], "buy": ["ingot_iron", "salt", "glass"], "pet": "chicken"},
 	"tent": {"wall": "tent", "roof": "", "cloth": [Color("8a6a4c"), Color("c9b08a"), Color("6a5444"), Color("a4553a"), Color("d8d0c0")], "skin": Color(0.90, 0.76, 0.64), "crop": ["cabbage"], "sell": ["hide", "coat_fur", "meat_smoked", "bone", "fat", "hat_fur"], "buy": ["firewood", "grain", "tea"], "pet": "dog"},
 }
-const PRICE: Dictionary = {"candle": 2, "lamp": 5, "lamp_dish": 3, "candlestick": 12, "candelabra": 30, "sconce": 18, "lantern_wall": 36, "lantern_post": 38, "lamp_tin": 20, "lamp_deck": 22, "lamp_anchor": 44, "lamp_cabin": 50, "lamp_stern": 110, "lamp_street": 50, "chandelier_wheel": 40, "chandelier": 90, "brazier": 36, "pumpkin_lamp": 6, "chain": 8, "shell": 1, "beads": 12, "log": 4, "plank": 1, "hide": 5, "leather": 9, "honey": 8, "bread": 5, "rope": 2, "salt": 4, "glass": 7, "block": 2, "coal": 3, "ore_iron": 6, "ore_copper": 4, "ore_tin": 5, "ore_gold": 22, "cheese": 9, "wool": 4, "mortar": 2, "cloth": 9, "adobe": 1, "brick": 1, "cotton": 3, "melon": 5, "sand": 1, "pot": 4, "bamboo": 1, "rice": 2, "tea": 4, "banana": 2, "medicine": 30, "coat_fur": 60, "hat_fur": 18, "bone": 2, "fat": 3, "firewood": 1, "grain": 1, "ingot_iron": 14, "ingot_copper": 9, "ingot_bronze": 13, "ingot_tin": 9, "ingot_steel": 34, "ingot_gold": 60, "crystal": 18, "map": 15, "book": 14, "lantern": 34, "musket": 190, "gunpowder": 5, "bullet": 1, "arrow": 1, "bow": 20, "compass": 40, "spyglass": 60, "saddle": 48, "nails": 1, "stick": 0, "stone": 0, "dirt": 0, "fiber": 0, "gravel": 0, "clay": 1, "feather": 1, "meat": 4, "meat_cooked": 6, "meat_smoked": 6, "fish_smoked": 6, "bucket_water": 3, "window": 20, "door": 9, "brick_raw": 0, "berries": 1, "coin": 1}
+const PRICE: Dictionary = {"candle": 2, "lamp": 5, "lamp_dish": 3, "candlestick": 12, "candelabra": 30, "sconce": 18, "lantern_wall": 36, "lantern_post": 38, "lamp_tin": 20, "lamp_deck": 22, "lamp_anchor": 44, "lamp_cabin": 50, "lamp_stern": 110, "lamp_street": 50, "chandelier_wheel": 40, "chandelier": 90, "brazier": 36, "pumpkin_lamp": 6, "chain": 8, "shell": 1, "beads": 12, "log": 4, "plank": 1, "hide": 5, "leather": 9, "honey": 8, "bread": 5, "rope": 2, "salt": 4, "glass": 7, "block": 2, "coal": 3, "ore_iron": 6, "ore_copper": 4, "ore_tin": 5, "ore_gold": 22, "cheese": 9, "wool": 4, "mortar": 2, "cloth": 9, "adobe": 1, "brick": 1, "cotton": 3, "melon": 5, "sand": 1, "pot": 4, "bamboo": 1, "rice": 2, "tea": 4, "banana": 2, "medicine": 30, "coat_fur": 60, "hat_fur": 18, "bone": 2, "fat": 3, "firewood": 1, "grain": 1, "ingot_iron": 14, "ingot_copper": 9, "ingot_bronze": 13, "ingot_tin": 9, "ingot_steel": 34, "ingot_gold": 60, "crystal": 18, "map": 15, "book": 14, "lantern": 34, "musket": 190, "cannon": 150, "anvil": 60, "gunpowder": 5, "bullet": 1, "arrow": 1, "bow": 20, "compass": 40, "spyglass": 60, "saddle": 48, "nails": 1, "stick": 0, "stone": 0, "dirt": 0, "fiber": 0, "gravel": 0, "clay": 1, "feather": 1, "meat": 4, "meat_cooked": 6, "meat_smoked": 6, "fish_smoked": 6, "bucket_water": 3, "window": 20, "door": 9, "brick_raw": 0, "berries": 1, "coin": 1}
 static var KNOW: Dictionary = Lang.deep({"brick": "обжигать кирпич", "glass": "делать окна со стеклом", "iron": "плавить железо", "ship": "строить корабли", "tiles": "крыть черепицей", "lamp": "делать фонари"})
 
 var villages: Dictionary = {}  # "x,z" -> данные
@@ -31,12 +31,23 @@ var war := War.new()
 var trek := Trek.new()
 var exodus := Exodus.new()
 var gossip := Gossip.new()
+var grudge := Grudge.new()
+var lading := Lading.new()
+var refit := Refit.new()  # снарядить судно с берега и разгрузить до корпуса
+var shops := Shops.new()
 var lumber := Lumber.new()
+var caravan := Caravan.new()
 var harbor := Harbor.new()
 var deeds := Deed.new()
+var trespass := Trespass.new()
+var culprit := Culprit.new()
 var jail := Jail.new()
+var trial := Trial.new()  # суд у старосты
+var debts := Debt.new()  # штрафы и отработка, см. Debt
 var dockside := Dockside.new()
 var beach := Beach.new()
+var freight := Freight.new()
+var parcel := Parcel.new()  # покупки из лавок в пути
 var tavern := Tavern.new()
 var gang := Gang.new()
 var quarter := Quarter.new()
@@ -44,6 +55,8 @@ var wharf_of := ""  # для проверок: из чего ставить мо
 var _scouting := {}  # деревни, которым сейчас ищут место под порт
 var fate := Fate.new()
 var throng := Throng.new()
+var elder := Elder.new()
+var report := Report.new()
 var squad := Squad.new()
 var crew := Squad.new(true)
 var fleet := Flotilla.new()
@@ -279,6 +292,7 @@ func _physics_process(dt: float) -> void:
 	if G.player and G.player.active:
 		fleet.sail(dt)
 		dockside.drift(dt)
+		lading.pull()
 
 
 func _exit_tree() -> void:
@@ -307,19 +321,32 @@ func _process(dt: float) -> void:
 	trek.tick(dt)
 	exodus.tick(dt)
 	deeds.tick(dt)
+	trespass.tick(dt)
 	jail.tick(dt)
+	trial.tick(dt)
+	debts.tick(dt)
 	tavern.tick(dt)
 	gang.tick(dt)
+	culprit.tick(dt)
 	quarter.tick(dt)
 	G.trails.tick(dt)
 	fate.tick(dt)
 	throng.tick(dt)
 	Envoy.watch(dt)
 	gossip.tick(dt)
+	grudge.tick(dt)
+	lading.tick(dt)
+	refit.tick(dt)
+	shops.tick(dt)
 	lumber.tick(dt)
+	caravan.tick(dt)
 	harbor.tick(dt)
 	dockside.tick(dt)
 	beach.tick(dt)
+	freight.tick(dt)
+	parcel.tick(dt)
+	elder.tick(dt)
+	report.tick(dt)
 	squad.tick(dt)
 	crew.tick(dt)
 	fleet.tick(dt)
@@ -463,6 +490,15 @@ func _grow(v: Dictionary) -> void:
 	if v.has("tear"):
 		_tear(v)
 		return
+	if (v.queue as Array).is_empty() and v.get("stage", "") == "" and elder.steward.waits(v):
+		# Приказ старосты: берутся сразу, не дожидаясь своей очереди.
+		v.work = 0.0
+		var was := (v.done as Array).size()
+		_start_next(v)
+		if (v.done as Array).size() > was and v.get("crew") and not (v.queue as Array).is_empty():
+			(v.crew as Crew).begin(v.done[-1])
+			_begun(v)
+		return
 	if G.rng.randf() < 0.2:
 		_ruins(v)
 		if v.has("tear"):
@@ -508,7 +544,7 @@ func _grow(v: Dictionary) -> void:
 ## Сказать игроку, что строят.
 func _begun(v: Dictionary) -> void:
 	if not (v.queue as Array).is_empty() and _live.has(v.id):
-		G.say(Lang.t("%s: начали строить %s") % [v.name, {"house": Lang.t("дом"), "rich": Lang.t("новый дом"), "field": Lang.t("огород"), "well": Lang.t("колодец"), "pen": Lang.t("загон"), "smith": Lang.t("кузницу"), "craft": Lang.t("мастерскую"), "tower": Lang.t("вышку"), "pier": Lang.t("пристань"), "boat": Lang.t("лодку"), "sailboat": Lang.t("парусник"), "dinghy": Lang.t("шлюпку"), "sloop": Lang.t("шлюп"), "cutter": Lang.t("тендер"), "ketch": Lang.t("кеч"), "brig": Lang.t("бриг"), "galleon": Lang.t("галеон"), "annex": Lang.t("пристройку к дому"), "rebuild": Lang.t("новый дом на месте старого"), "market": Lang.t("рынок"), "hall": Lang.t("ратушу"), "wall": Lang.t("ограду вокруг города"), "barrack": Lang.t("барак на две семьи"), "tall": Lang.t("дом в два этажа"), "tower3": Lang.t("дом в три этажа"), "manor": Lang.t("особняк"), "barn": Lang.t("сарай"), "cellar": Lang.t("погреб"), "stone2": Lang.t("каменный дом в два этажа"), "stone3": Lang.t("каменный дом в три этажа"), "store": Lang.t("склад"), "port": Lang.t("порт"), "wharf": Lang.t("пристань с мостками"), "belfry": Lang.t("колокольню"), "ring": Lang.t("городскую стену"), "pub": Lang.t("таверну"), "sober": Lang.t("вытрезвитель"), "block": Lang.t("помост на площади"), "jail": Lang.t("острог"), "loft": Lang.t("второй этаж над старым домом")}.get(v.done[-1], Lang.t("что-то"))])
+		G.say(Lang.t("%s: начали строить %s") % [v.name, {"house": Lang.t("дом"), "rich": Lang.t("новый дом"), "field": Lang.t("огород"), "well": Lang.t("колодец"), "pen": Lang.t("загон"), "smith": Lang.t("кузницу"), "craft": Lang.t("мастерскую"), "tower": Lang.t("вышку"), "pier": Lang.t("пристань"), "boat": Lang.t("лодку"), "sailboat": Lang.t("парусник"), "dinghy": Lang.t("шлюпку"), "sloop": Lang.t("шлюп"), "cutter": Lang.t("тендер"), "ketch": Lang.t("кеч"), "brig": Lang.t("бриг"), "galleon": Lang.t("галеон"), "annex": Lang.t("пристройку к дому"), "rebuild": Lang.t("новый дом на месте старого"), "market": Lang.t("рынок"), "stall_food": Lang.t("прилавок со снедью"), "stall_craft": Lang.t("прилавок мастера"), "shop_food": Lang.t("съестную лавку"), "shop_craft": Lang.t("лавку мастера"), "shop_goods": Lang.t("лавку всякой всячины"), "store_big": Lang.t("большой магазин"), "store_craft": Lang.t("большую мастерскую"), "hall": Lang.t("ратушу"), "wall": Lang.t("ограду вокруг города"), "barrack": Lang.t("барак на две семьи"), "tall": Lang.t("дом в два этажа"), "tower3": Lang.t("дом в три этажа"), "manor": Lang.t("особняк"), "barn": Lang.t("сарай"), "cellar": Lang.t("погреб"), "stone2": Lang.t("каменный дом в два этажа"), "stone3": Lang.t("каменный дом в три этажа"), "store": Lang.t("склад"), "port": Lang.t("порт"), "wharf": Lang.t("пристань с мостками"), "belfry": Lang.t("колокольню"), "ring": Lang.t("городскую стену"), "pub": Lang.t("таверну"), "sober": Lang.t("вытрезвитель"), "block": Lang.t("помост на площади"), "jail": Lang.t("острог"), "loft": Lang.t("второй этаж над старым домом")}.get(v.done[-1], Lang.t("что-то"))])
 
 
 ## Игрок принёс материал, а стройки нет: сразу выбирают место и закладывают дом. Деревне больше некуда расти - чинят старое
@@ -573,7 +609,7 @@ func _lost(v: Dictionary) -> int:
 
 
 ## Сгорел или развален чей-то дом: развалины разбирают, семья перебирается в гамак или шалаш, потом дом ставят заново.
-func _ruins(v: Dictionary) -> void:
+func _ruins(v: Dictionary, force := -1) -> void:
 	var whole: Dictionary = v.get_or_add("whole", {})
 	var lost: Dictionary = v.get_or_add("lost", {})
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
@@ -584,10 +620,10 @@ func _ruins(v: Dictionary) -> void:
 			continue  # его сейчас строят
 		var ids := _walls(at)
 		var was := int(whole.get(str(i), 0))
-		if ids.size() >= was:
+		if ids.size() >= was and i != force:
 			whole[str(i)] = ids.size()
 			continue
-		if was < 5 or ids.size() > was * 0.45:
+		if was < 5 or ids.size() > was * 0.45 and i != force:
 			continue
 		var r := _refuge(v, at)
 		lost[str(i)] = r
@@ -675,6 +711,7 @@ func _close(v: Dictionary) -> void:
 			q._drop_steps()
 	if v.get("crew"):
 		v.queue = (v.crew as Crew).rest()
+		(v.crew as Crew).leave()
 		(v.crew as Crew).queue_free()
 	v.erase("crew")
 	v.flaw = false
@@ -742,6 +779,7 @@ static func crowd(v: Dictionary) -> int:
 ## Семьи: есть место в домах - рождаются дети, вырастают и берутся за дело.
 func _kin(v: Dictionary, dt: float) -> void:
 	Larder.live(v, dt, _live.has(v.id))
+	elder.steward.pass_time(v, dt)
 	var kids: Array = v.get_or_add("kids", [])
 	for i in range(kids.size() - 1, -1, -1):
 		if Ages.now() - float(kids[i]) > GROWN:
@@ -796,6 +834,7 @@ func built(v: Dictionary) -> void:
 		v.erase("new")
 		_housed(v)
 	deeds.enlist(v)
+	elder.built(v, v.done[-1])
 	if UNITS.has(v.done[-1]):
 		v.pop = maxi(int(v.pop), mini(homes(v) * 3, int(v.pop) + int(UNITS[v.done[-1]])))
 		if _live.has(v.id):
@@ -814,6 +853,9 @@ var force := ""  # проверкам: построить именно это
 func _next_kind(v: Dictionary) -> String:
 	if force != "":
 		return force
+	var own := elder.steward.next(v)
+	if own != "":
+		return own
 	if v.get("want") is String and Fate.fits(v, v.want):
 		return Fate.grant(v)
 	if _lost(v) >= 0:
@@ -830,10 +872,13 @@ func _next_kind(v: Dictionary) -> String:
 	var ship := _fleet_next(v)
 	if ship != "":
 		return ship
+	var shop := Shops.next(v)
+	if shop != "":
+		return shop
 	# Суда и причал вне очереди: на порядок домов они не влияют.
 	var i := 0
 	for q: String in v.done:
-		i += 0 if FLEET.has(q) else 1
+		i += 0 if FLEET.has(q) or Shops.KINDS.has(q) else 1
 	i = maxi(0, i - int(v.get("bonus", 0)))  # подаренные дома очередь не сдвигают
 	if i >= plan.size():
 		return _town(v, i - plan.size())
@@ -1100,52 +1145,8 @@ func _find_place(v: Dictionary, half: float, big: bool) -> Vector3:
 	return best
 
 
-func _start_next(v: Dictionary) -> void:
-	var k := _next_kind(v)
-	if k == "":
-		return
-	v.done.append(k)
-	var c: Vector3 = v.p
-	var i: int = v.plots.size()
-	if k == "fire":
-		c.y = G.world.top(c.x, c.z)
-		v.fire = c
-		v.plots.append(G.arr(c))
-		var f := G.fires.make(c, "hearth", 0.0)
-		f.on = "spit"
-		f.fuel = 900.0
-		f.rebuild()
-		f.ignite()
-		return
-	if k in ["pier", "port", "wharf"] or FLEET.has(k):
-		_water_work(v, k)
-		return
-	var again := _lost(v) if k == "rebuild" else -1
-	if again >= 0:
-		v.fix = again
-		k = v.done[again]
-		i = again
-	elif k in ["annex", "rebuild", "loft"]:
-		_renew(v, k)
-		return
-	if k == "wall":
-		v.plots.append(G.arr(v.fire))
-		v.queue = _palisade(v)
-		v.site = v.fire
-		_roads(v)
-		return
-	var big := k in ["hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "pub", "block", "belfry"]
-	var half := 4.4 if big else 3.8 if k == "store" else 3.4 if k == "barn" else 3.4 if k in ["house", "rich", "market", "sober"] else 2.4
-	var best := G.vec(v.plots[again]) if again >= 0 else _find_place(v, half, big)
-	if k == "belfry" and v.has("church"):
-		best = G.vec(v.church)
-		v.erase("church")
-	if best == Vector3.INF:
-		v.plots.append(G.arr(v.fire))  # место занято: номера участков и построек должны совпадать
-		return
-	v.plots.append(G.arr(best))
-	var yaw := atan2(best.x - v.p.x, best.z - v.p.z)  # фасадом к огню
-	var s := _slope(best, half)
+## Из чего сложена постройка этого рода в этой деревне: [детали в её осях, стоит ли на каменном цоколе]. i - номер участка.
+func drawing(v: Dictionary, k: String, i: int) -> Array:
 	var st: Dictionary = STYLE[v.style]
 	var list := []
 	var plinth := true
@@ -1208,9 +1209,66 @@ func _start_next(v: Dictionary) -> void:
 		"tower":
 			list = Blueprint.tower()
 			plinth = false
-		"field":
-			_field(v, best)
-			return
+		_ when Shops.KINDS.has(k):
+			var wood: bool = v.style in ["tent", "stilt"]
+			list = ShopPlan.drawing(Shops.KINDS[k][0], Shops.KINDS[k][1], "log" if wood else str(st.wall), "thatch" if wood else str(st.roof))
+			plinth = int(Shops.KINDS[k][1]) > 0
+	return [list, plinth]
+
+
+func _start_next(v: Dictionary) -> void:
+	var k := _next_kind(v)
+	if k == "":
+		return
+	v.done.append(k)
+	var c: Vector3 = v.p
+	var i: int = v.plots.size()
+	if k == "fire":
+		c.y = G.world.top(c.x, c.z)
+		v.fire = c
+		v.plots.append(G.arr(c))
+		var f := G.fires.make(c, "hearth", 0.0)
+		f.on = "spit"
+		f.fuel = 900.0
+		f.rebuild()
+		f.ignite()
+		return
+	if k in ["pier", "port", "wharf"] or FLEET.has(k):
+		_water_work(v, k)
+		return
+	var again := _lost(v) if k == "rebuild" else -1
+	if again >= 0:
+		v.fix = again
+		k = v.done[again]
+		i = again
+	elif k in ["annex", "rebuild", "loft"]:
+		_renew(v, k)
+		return
+	if k == "wall":
+		v.plots.append(G.arr(v.fire))
+		v.queue = _palisade(v)
+		v.site = v.fire
+		_roads(v)
+		return
+	var big := k in ["hall", "barrack", "tall", "tower3", "manor", "stone2", "stone3", "pub", "block", "belfry", "store_big", "store_craft"]
+	var half := 5.2 if k.begins_with("store_") else 4.0 if k.begins_with("shop_") else 4.4 if big else 3.8 if k == "store" else 3.4 if k == "barn" else 3.4 if k in ["house", "rich", "market", "sober"] else 2.4
+	var best := G.vec(v.plots[again]) if again >= 0 else _find_place(v, half, big)
+	if k == "belfry" and v.has("church"):
+		best = G.vec(v.church)
+		v.erase("church")
+	if best == Vector3.INF:
+		v.plots.append(G.arr(v.fire))  # место занято: номера участков и построек должны совпадать
+		return
+	v.plots.append(G.arr(best))
+	var yaw := atan2(best.x - v.p.x, best.z - v.p.z)  # фасадом к огню
+	var s := _slope(best, half)
+	if k == "field":
+		_field(v, best)
+		return
+	var st: Dictionary = STYLE[v.style]
+	var plan := drawing(v, k, i)
+	var list: Array = plan[0]
+	var plinth: bool = plan[1]
 	var y := s.y + (0.16 if plinth else 0.0)
 	if not plinth and k != "tower":
 		y = (s.x + s.y) * 0.5
@@ -1219,7 +1277,7 @@ func _start_next(v: Dictionary) -> void:
 	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(best.x, y, best.z))
 	if plinth:
 		var h := s.y - s.x + 0.7
-		var w := 10.2 if k == "barrack" else 8.8 if big else 6.9 if k == "rich" else 5.9
+		var w := 10.2 if k == "barrack" else 9.6 if k.begins_with("store_") else 6.4 if k.begins_with("shop_") else 8.8 if big else 6.9 if k == "rich" else 5.9
 		var base := Blueprint.foot(list, Vector2(w, w - 1.1))
 		list.push_front(Blueprint._p("block", Vector3(0, -h * 0.5, 0), Vector3(base.x, h, base.y)))
 		list.append(Blueprint._p("block", Vector3(-0.05, -h * 0.5 - 0.14, -base.y * 0.5 - 0.35), Vector3(1.4, h, 0.9)))
@@ -1231,6 +1289,10 @@ func _start_next(v: Dictionary) -> void:
 		(v.get_or_add("pubs", []) as Array).append([G.arr(t.origin), yaw])
 	elif k in ["sober", "block"]:
 		v[k] = [G.arr(t.origin), yaw]
+	elif Shops.KINDS.has(k):
+		Shops.found(v, k, t, yaw)
+		if k == "shop_food":
+			_shop_stove(t)
 	if k == "cellar":
 		for z: float in [-0.9, 0.0, 0.9]:
 			for f in 2:
@@ -1248,6 +1310,14 @@ func _start_next(v: Dictionary) -> void:
 	if k == "pen":
 		for n in 2 + i % 2:
 			G.fauna._pets.append({"k": st.pet, "p": G.arr(t.origin + Vector3(n - 0.8, 0.6, 0.4)), "hp": 40.0, "tame": true, "trust": 9.0, "grown": 1.0, "sad": false, "milk": -9, "wool": -9})
+
+
+## Печь съестной лавки: в рабочем углу, устьем к лавочнику.
+func _shop_stove(t: Transform3D) -> void:
+	var f := G.fires.make(t * Vector3(-1.75, 0.06, ShopPlan.DEPTH * 0.5 - 0.62), "stove", t.basis.get_euler().y)
+	f.folk = true
+	f.fuel = 300.0
+	f.rebuild()
 
 
 func _stove(t: Transform3D, w: float, d: float) -> void:
@@ -1529,9 +1599,7 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 	var o := Vector3(y[0], 0, y[1])
 	var side := d.cross(Vector3.UP)
 	var kind := k
-	var hull := Shipwright.PLANS.has(k)
-	var many: int = (v.done as Array).count("boat")
-	var size: Vector2 = Vector2(float(Shipwright.PLANS[k].l), Yard.rib_half(float(Shipwright.PLANS[k].k)) * 1.3) if hull else {"boat": [Vector2(4.6, 1.6), Vector2(3.8, 1.4), Vector2(5.4, 1.8)][many % 3], "sailboat": Vector2(5.6, 1.9)}[k]
+	var size := Vector2(float(Shipwright.PLANS[k].l), Yard.rib_half(float(Shipwright.PLANS[k].k)) * 1.3)
 	var at := func(p: Vector3) -> Vector3: return Vector3(p.x, G.world.height(p.x, p.z), p.z)
 	var list := []
 	if not v.get("rails", false):
@@ -1549,12 +1617,15 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 	for i in range(-7, 8):
 		top = maxf(top, (at.call(o + d * i * size.x / 15.0) as Vector3).y)
 	var base := Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), Vector3(o.x, top + 0.42, o.z))
+	var lift := 0.28 if size.x < Dinghy.SHORT else 0.0  # у лодки скула круглая, подпорка достаёт выше
 	for x: float in [-0.42 * size.y, 0.42 * size.y]:
 		for zz: float in [-0.31 * size.x, 0.30 * size.x]:
-			var p := base * Vector3(x, 0, zz)
+			var p := base * Vector3(x, lift, zz)
 			var h := p.y - 0.03 - G.world.height(p.x, p.z) + 0.2
 			list.append(["log", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(p.x, p.y - 0.03 - h * 0.5, p.z)), Vector3(h, 0.24, 0.24), {"prop": 1}])
-	if hull:
+	if kind in Dinghy.KINDS:
+		list.append_array(Dinghy.laid(kind, base))
+	else:
 		var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, Shaped.KEEL.x * 0.5 - 0.03, 0))
 		var name := harbor.tuned(v, kind)
 		v.draft = name
@@ -1564,11 +1635,6 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 			data.nail = true
 			data.hull = 1
 			list.append([p.item, base * turn * p.xf, p.size, data])
-	for e: Array in Blueprint.vessel(k, size.x, size.y) if not hull else []:
-		e[1] = base * (e[1] as Transform3D)
-		e[3].nail = true
-		e[3].hull = 1
-		list.append(e)
 	v.queue = list
 	v.site = base.origin
 	v.keel = G.xf_arr(base)
@@ -1609,7 +1675,7 @@ func launch(v: Dictionary, seen: bool) -> void:
 	if ship == null:
 		return
 	ship.folk = str(v.id)
-	if v.has("draft") and big > 0.0:
+	if v.has("draft"):
 		(v.get_or_add("plans", {}) as Dictionary)[Harbor._key(ship)] = v.draft
 		if not harbor.fits(v, v.done[-1]):
 			# Не рассчитали осадку: сядет у самого причала. Впредь такое не строят.
@@ -1627,7 +1693,6 @@ func launch(v: Dictionary, seen: bool) -> void:
 	# По обе стороны причала, каждое следующее дальше от берега.
 	var spot := Vector3(s[0], 0, s[1]) + out * (6.0 + ((n - 1) / 2) * 7.0) + Vector3(-out.z, 0, out.x) * (3.2 + big * 0.22 if n % 2 == 0 else -3.2 - big * 0.22) + out * big * 0.6
 	spot.y = G.world.water_level(s[0], s[1]) + 0.25
-	var d := Vector3(v.yard[2], 0, v.yard[3])
 	if seen:
 		ship.berth = spot
 		# Стапель по другую сторону причала: судно обводят вокруг его конца.
@@ -1637,10 +1702,7 @@ func launch(v: Dictionary, seen: bool) -> void:
 		if v.done.has("pier") and here != signf((spot - pier).dot(across)):
 			for side: float in [here, -here]:
 				ship.berth_by.append(pier + out * (PIER + 2.0 + big * 0.5) + across * side * (1.8 + big * 0.22))
-		if big > 0.0:
-			ship.go_water(true)
-		else:
-			ship.slide((d + Vector3(0, -0.12, 0)).normalized())
+		ship.go_water(true)
 		G.snd.any("creak", 3, ship.global_position, 4.0)
 		G.snd.at("crack", ship.global_position, 1.0)
 		if G.player.global_position.distance_to(c) < 70.0:
@@ -1651,12 +1713,11 @@ func launch(v: Dictionary, seen: bool) -> void:
 		ship.reset_physics_interpolation()
 
 
-func spawn_boat(t: Transform3D, L: float, w: float, sail: bool) -> void:
-	var parts := []
-	for q: Array in Blueprint.boat(L, w, sail):
-		q[3].nail = true
-		parts.append([q[0], G.xf_arr(q[1]), G.arr(q[2]), q[3], 120.0])
-	Vehicle.restore({"xf": G.xf_arr(t), "water": 0.0, "moored": true, "sunk": false, "folk": str(at(t.origin, 200.0).get("id", "")), "parts": parts})
+## Лодка на якоре: вёсельная или с мачтой. Числится за ближней деревней.
+func spawn_boat(t: Transform3D, kind := "boat") -> Vehicle:
+	var b := Dinghy.launch(Dinghy.fresh(kind), t, str(at(t.origin, 200.0).get("id", "")))
+	b.moored = true
+	return b
 
 
 func _finish(v: Dictionary) -> void:
@@ -1727,7 +1788,7 @@ func _people(v: Dictionary, most := 99) -> bool:
 				small += 1
 			else:
 				have += 1
-	var homes_at := dwellings(v)
+	var homes_at := elder.vacant(v, dwellings(v))
 	var folks: Array = v.get("folks", [])
 	if homes_at.is_empty() and (v.get("lost", {}) as Dictionary).has(CAMP):
 		homes_at.append(G.vec(v.lost[CAMP].at))
@@ -1826,7 +1887,7 @@ func _restock(v: Dictionary) -> void:
 			s[sid] = 4
 		elif Items.has(c):
 			s[c] = 4
-	v.stock = s
+	v.stock = elder.steward.stocked(v, s)
 	v.coins = maxi(int(v.coins), 50 + 14 * int(v.done.size()))
 
 
@@ -1843,29 +1904,63 @@ func quest_of(v: Dictionary) -> Dictionary:
 
 
 ## Еда от игрока ложится в общие припасы. paid - продана, а не подарена.
-func feed(v: Dictionary, id: String, n: int, paid := false) -> void:
-	if Items.get_def(id).has("food"):
-		var k := float(Items.get_def(id).food.fill) / 45.0 * n
-		Larder.add(v, k)
-		if not paid:
-			thanks(v, 1.2 * k)
+func feed(v: Dictionary, id: String, n: int, paid := false, fresh := 1.0) -> void:
+	var one := Larder.worth(id) * lerpf(0.5, 1.0, clampf(fresh * 1.6, 0.0, 1.0))
+	if one <= 0.0:
+		return
+	var k := one * n
+	var dear := Larder.dear(v)
+	var over := Larder.food(v) + k - Larder.keep(v) * Larder.eaters(v)
+	Larder.add(v, k)
+	if paid:
+		return
+	if over >= one:
+		# В погреб больше не лезет: лишнее идёт в лавку.
+		v.stock[id] = int(v.stock.get(id, 0)) + mini(n, floori(over / one))
+	thanks(v, 1.2 * k * dear, "food")
+	Envoy.eased(v, id, n, k)
 
 
-## Помощь поднимает доброе имя здесь, и только здесь: по крохам, пока не наберётся на целое очко.
-func thanks(v: Dictionary, k: float) -> void:
-	v.thank = float(v.get("thank", 0.0)) + k
+const WASH := 7.0  # на сколько за сутки можно поднять имя, пока оно ниже нуля
+
+
+## Доброе имя растёт только отсюда: здесь, в этой деревне, по крохам, пока не наберётся на целое очко. what - чем помог (см.
+## Grudge.WEIGHT): об этом узнают враги деревни. Кто помогает обеим сторонам войны, тому обе верят хуже.
+func thanks(v: Dictionary, k: float, what := "") -> void:
+	grudge.helped(v, what, k)
+	elder.credit(v, k)
+	v.thank = float(v.get("thank", 0.0)) + _wash(v, k * grudge.trust(v))
 	var n := floori(float(v.thank))
 	if n > 0:
 		v.thank = float(v.thank) - n
-		v.rep = mini(100, int(v.rep) + n)
+		v.rep = maxi(int(v.rep), mini(100, int(v.rep) + n))
+
+
+## Отмываться долго: пока имя ниже нуля, верят вполсилы, а при свежей дурной славе ещё меньше, и за сутки зачтут немного,
+## сколько ни вывали. Подорвать доверие куда быстрее: см. Gossip.toll.
+func _wash(v: Dictionary, k: float) -> float:
+	if int(v.rep) >= 0:
+		return k
+	k *= 0.5 if gossip.sins(v).is_empty() else 0.35
+	var day := G.sky.day()
+	var had: Array = v.get("wash", [day, 0.0])
+	var got := float(had[1]) if int(had[0]) == day else 0.0
+	k = clampf(WASH - got, 0.0, k)
+	v.wash = [day, snappedf(got + k, 0.01)]
+	return k
+
+
+## Тепло к игроку: угощение на столе, круг в таверне. От него охотнее идут в отряд.
+func warm(v: Dictionary, k: float) -> void:
+	v.kind = minf(4.0, float(v.get("kind", 0.0)) + k * grudge.trust(v))
 
 
 func do_quest(v: Dictionary) -> bool:
 	var q := quest_of(v)
 	if not G.player.bag.take(q.id, q.n):
 		return false
-	G.player.bag.gain({"id": "coin", "n": q.pay})
-	v.rep = int(v.rep) + 12
+	G.player.bag.gain({"id": "coin", "n": Debt.earn({"village": v.id}, int(q.pay))})
+	thanks(v, 12.0, "food" if Items.get_def(q.id).has("food") else "cure" if q.id in ["medicine", "bandage"] else "stuff")
 	v.work += 0.9
 	feed(v, q.id, int(q.n), true)
 	v.quest = {}
@@ -1894,7 +1989,7 @@ func teach(v: Dictionary, k: String) -> void:
 	if k != "ship":
 		Ages.learn(k, v.p)
 	v.knows[k] = true
-	v.rep = int(v.rep) + 15
+	thanks(v, 15.0, "teach")
 	v.work += 1.0
 	G.snd.ui("learn")
 
@@ -1914,7 +2009,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_gang": gang.save(), "_gossip": gossip.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
+	var out := {"_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_debts": debts.save(), "_gang": gang.save(), "_culprit": culprit.save(), "_gossip": gossip.save(), "_grudge": grudge.save(), "_lading": lading.save(), "_refit": refit.save(), "_shops": shops.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_freight": freight.save(), "_parcel": parcel.save(), "_elder": elder.save(), "_report": report.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -1946,17 +2041,36 @@ func restore(d: Dictionary) -> void:
 	d.erase("_exodus")
 	d.erase("_deeds")
 	jail.restore(d.get("_jail", {}))
+	debts.restore(d.get("_debts", []))
 	d.erase("_jail")
 	gang.restore(d.get("_gang", []))
 	d.erase("_gang")
+	culprit.restore(d.get("_culprit", {}))
+	d.erase("_culprit")
 	gossip.restore(d.get("_gossip", []))
 	d.erase("_gossip")
+	grudge.restore(d.get("_grudge", {}))
+	d.erase("_grudge")
+	lading.restore(d.get("_lading", []))
+	d.erase("_lading")
+	refit.restore(d.get("_refit", []))
+	d.erase("_refit")
+	shops.restore(d.get("_shops", []))
+	d.erase("_shops")
 	lumber.restore(d.get("_lumber", []))
 	d.erase("_lumber")
 	harbor.restore(d.get("_harbor", {}))
 	d.erase("_harbor")
 	dockside.restore(d.get("_dockside", {}))
 	d.erase("_dockside")
+	freight.restore(d.get("_freight", []))
+	d.erase("_freight")
+	parcel.restore(d.get("_parcel", []))
+	d.erase("_parcel")
+	elder.restore(d.get("_elder", {}))
+	d.erase("_elder")
+	report.restore(d.get("_report", {}))
+	d.erase("_report")
 	squad.restore(d.get("_squad", {}))
 	d.erase("_squad")
 	crew.restore(d.get("_crew", {}))

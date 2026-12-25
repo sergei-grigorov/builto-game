@@ -75,7 +75,7 @@ func sell(v: Dictionary, h: Dictionary) -> int:
 	var pay := mini(int(h.price), int(v.coins))
 	v.coins = int(v.coins) - pay
 	G.player.bag.gain({"id": "coin", "n": pay})
-	v.rep = int(v.rep) + 4
+	G.folk.thanks(v, 4.0, "trade")
 	_hand_over(v, h)
 	G.snd.ui("coin")
 	return pay

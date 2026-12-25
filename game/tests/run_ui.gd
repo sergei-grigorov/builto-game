@@ -74,7 +74,7 @@ func run(t: Node, seed_v: int) -> void:
 		(G.hud.screen as ChestScreen)._move((G.hud.screen as ChestScreen)._slots[24 + 2], 1)
 		await t.sec(0.2)
 		var full := 0
-		for s: Dictionary in (G.hud.screen as ChestScreen).piece.data.items:
+		for s: Dictionary in (G.hud.screen as ChestScreen).keep.list():
 			full += int(not s.is_empty())
 		t.ok(full == 1, "вещь переложена в сундук")
 	G.hud.close()

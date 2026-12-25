@@ -24,9 +24,12 @@ static func make(p: Build.Piece) -> Rowing:
 	return o
 
 
-func _build(half: float) -> void:
-	for e: float in [-1.0, 1.0]:
-		var n := MeshInstance3D.new()
+static var _oar := {}  # вёсла одной длины - одна сетка
+
+
+static func _blade(half: float, e: float) -> ArrayMesh:
+	var key := Vector2(snappedf(half, 0.01), e)
+	if not _oar.has(key):
 		var s := Shaped.Soup.new()
 		var l := clampf(half * 2.6, 1.7, 3.4)
 		# Весло: рукоять, веретено и лопасть. Начало - в уключине.
@@ -36,7 +39,15 @@ func _build(half: float) -> void:
 		Props.bar(s, a, a.lerp(b, 0.10), 0.018, 0.018, Shaped.DARK, 0.0)
 		Props.bar(s, a.lerp(b, 0.10), m, 0.026, 0.026, Shaped.SAPWOOD, 12.0)
 		Props.bar(s, m, b, 0.075, 0.016, Shaped.SAPWOOD * 1.05, 12.0)
-		n.mesh = Shaped.to_mesh(s)
+		_oar[key] = Shaped.to_mesh(s)
+	return _oar[key]
+
+
+func _build(half: float) -> void:
+	for e: float in [-1.0, 1.0]:
+		var n := MeshInstance3D.new()
+		n.mesh = _blade(half, e)
+		n.visibility_range_end = 70.0
 		n.material_override = G.mat("solid")
 		Shade.cast(n, true)
 		n.position = Vector3(0, 0.06, half * e)

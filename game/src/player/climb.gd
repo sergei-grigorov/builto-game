@@ -93,6 +93,18 @@ static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) ->
 		a = xf * Vector3(0, -p.size.y * 0.5, 0)
 		b = xf * Vector3(0, p.size.y * 0.5, 0)
 		n = xf.basis.x.normalized()
+	elif p.data.get("form", "") == "turret" and p.data.has("climb"):
+		# Трап внутри башни: из нескольких ярусов берём ближний.
+		var near := INF
+		for l: Array in p.data.climb:
+			var lo := xf * Turret._at(p.data, l[0], float(l[2]), l[1])
+			var hi := xf * Turret._at(p.data, l[0], float(l[3]) + 0.45, l[1])
+			var k := Geometry3D.get_closest_point_to_segment(c, lo, hi).distance_to(c)
+			if k < near:
+				near = k
+				a = lo
+				b = hi
+		n = xf.basis.x.normalized()
 	elif p.data.get("form", "") == "net" and float(p.data.get("done", 1.0)) >= 1.0:
 		var q: Array = p.data.q
 		var lo := (G.vec(q[0]) + G.vec(q[1])) * 0.5

@@ -397,10 +397,11 @@ func _rail(q: Build.Piece, lo: Vector3) -> Dictionary:
 				deep = minf(deep, maxf(0.0, top - k[3]))
 		_deep[key] = deep
 	var big := float(q.data.w) > 2.8 and deep > 0.62
+	var k := 0.5 if float(q.data.w) < 1.2 else 1.0  # на лодке и снасть лодочная
 	if n == 0:
-		_mounts.append(["pinrail", Transform3D(Basis(x, up, x.cross(up)), at - out * 0.23 - up * 0.58 if big else at)])
-	at += x * [0.17, -0.17, 0.0][n % 3]  # мимо головы шпангоута
-	return {"block": at + up * (0.10 if big else 0.34), "over": at - out * 0.22 + up * 0.05, "pin": at - out * 0.27 - up * (0.34 if big else minf(0.22, deep))}
+		_mounts.append(["pinrail", Transform3D(Basis(x, up, x.cross(up)) * Basis.from_scale(Vector3.ONE * k), at - out * 0.23 - up * 0.58 if big else at)])
+	at += x * [0.17, -0.17, 0.0][n % 3] * k  # мимо головы шпангоута
+	return {"block": at + up * (0.10 if big else 0.34 * k), "over": at - out * 0.22 * k + up * 0.05, "pin": at - out * 0.27 * k - up * (0.34 if big else minf(0.22, deep) * k)}
 
 
 ## Нагель на кофель-планке за мачтой. o - ось мачты на высоте рея, lo - где канат привязали к палубе.
@@ -410,13 +411,14 @@ func _fife(s: Build.Piece, o: Vector3, lo: Vector3) -> Vector3:
 	var aft := side.cross(Vector3.UP)
 	if aft.dot(lo - o) < 0.0:
 		aft = -aft
-	var at := Vector3(o.x, lo.y - 0.03, o.z) + aft * 0.62
+	var k := 0.55 if s.size.x < 3.0 else 1.0
+	var at := Vector3(o.x, lo.y - 0.03, o.z) + aft * 0.62 * k
 	var key := ["fife", (at * 2.0).round()]
 	var n := int(_slots.get(key, 0))
 	_slots[key] = n + 1
 	if n == 0:
-		_mounts.append(["fife", Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), at)])
-	return at + side * [0.12, -0.12, 0.34, -0.34][n % 4] + Vector3(0, 0.62, 0)
+		_mounts.append(["fife", Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)) * Basis.from_scale(Vector3.ONE * k), at)])
+	return at + side * [0.12, -0.12, 0.34, -0.34][n % 4] * k + Vector3(0, 0.62 * k, 0)
 
 
 const MOUNTS: Array[String] = ["pinrail", "fife", "cleat"]

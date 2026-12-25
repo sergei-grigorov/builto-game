@@ -4,16 +4,20 @@ class_name Balcony
 ## правым бортом к корме, по транцу и левым бортом обратно к носу.
 
 static var STYLES: Array[String] = Lang.list(["прямые", "точёные", "крест-накрест", "арки", "верёвочные", "резной щит"])
-static var SHAPES: Array[String] = Lang.list(["по борту", "дугой"])
+static var SHAPES: Array[String] = Lang.list(["по борту", "дугой", "на всю корму"])
 const DEPS: Array[float] = [0.8, 1.1, 1.5, 0.55]
 const HIGH := 0.96  # высота перил
 const ROOM := 2.05  # высота закрытой галереи без яруса над ней
-static var WALL: Dictionary = Lang.deep({"": "перила", "win": "окно", "wall": "глухая стена"})
+static var WALL: Dictionary = Lang.deep({"": "перила", "win": "окно", "wall": "глухая стена", "exit": "выход на балкон"})
 const DOOR := Vector2(0.80, 1.84)
 
 static var style := 1
 static var shape := 0
 static var dep := 0
+static var exits_ := 1  # сколько выходов на балкон во всю корму
+static var place := 0  # и где они
+const WHERE: Array[String] = ["even", "mid", "sides"]
+static var SPOTS: Array[String] = Lang.list(["поровну", "посередине", "по бортам"])
 
 
 # --- контур судна
@@ -183,33 +187,99 @@ static func build(s: Yard.Ship, c: Dictionary, o: Dictionary) -> Dictionary:
 		var w := []
 		for k in stops.size() - 1:
 			var c0 := (stops[k] + stops[k + 1]) * 0.5
-			var got := ""
+			var got := [""]
 			for q: Array in o.walls:
 				if c0 > float(q[0]) and c0 < float(q[1]):
-					got = q[2]
-			w.append([snappedf(stops[k], 0.01), snappedf(stops[k + 1], 0.01), got])
+					got = q.slice(2)
+			w.append([snappedf(stops[k], 0.01), snappedf(stops[k + 1], 0.01)] + got)
 		data.walls = w
 	for k: String in ["paint", "paints", "pegs", "nail"]:
 		if o.has(k):
 			data[k] = o[k]
+	var rows := Jamb.lines(s, y) if not (data.doors as Array).is_empty() else []
 	for q: Dictionary in data.doors:
-		_hang_door(s, c, data, q, org)
+		_hang_door(s, c, rows, y, q, org)
 	var len := b - a
 	var cost := ceili(len * 1.2) if only else ceili(len * (1.4 + d * 1.6))
 	data.n = cost
 	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, org), "size": Vector3(maxf(0.1, hi.x - lo.x), 1.0, maxf(0.1, hi.y - lo.y)), "data": data, "bad": "", "cost": cost, "len": len}
 
 
-## Дверь стоит на внутреннем крае и повторяет наклон борта.
-static func _hang_door(s: Yard.Ship, c: Dictionary, data: Dictionary, q: Dictionary, org: Vector3) -> void:
-	var p := at(c, float(q.u))
-	var x := (at(c, float(q.u) + 0.2) - at(c, float(q.u) - 0.2)).normalized()
-	var top := path(s, float(data.y) + DOOR.y)
-	var r := at(top, near(top, p))
-	var nn := Vector3(x.z, 0, -x.x)
-	q.p = [snappedf(p.x - org.x, 0.001), snappedf(p.z - org.z, 0.001)]
-	q.x = [snappedf(x.x, 0.001), snappedf(x.z, 0.001)]
-	q.lean = snappedf((r - p).dot(nn), 0.01)
+## Дверь повторяет борт: его промеряют у обоих косяков.
+static func _hang_door(s: Yard.Ship, c: Dictionary, rows: Array, y: float, q: Dictionary, org: Vector3) -> void:
+	var g := _measure(s, c, rows, y, float(q.u))
+	q.merge(g, true)
+	q.p = [snappedf(float(g.p[0]) - org.x, 0.001), snappedf(float(g.p[1]) - org.z, 0.001)]
+
+
+## Промер стены судна под дверь у этого места пути (см. Jamb.make), место - в осях киля.
+static func _measure(s: Yard.Ship, c: Dictionary, rows: Array, y: float, u: float) -> Dictionary:
+	var p := at(c, u)
+	var x := (at(c, u + 0.25) - at(c, u - 0.25)).normalized()
+	var brim := 1e6
+	for e: float in [-0.5, 0.0, 0.5]:
+		var o := at(c, u + e)
+		if o.x < float(s.stations[0].x) + 0.1:
+			brim = minf(brim, minf(float(s.stations[0].top[0]), float(s.stations[0].top[1])))
+			continue
+		var i := Yard._segment(s, o.x)
+		brim = minf(brim, Yard._brim(s, i, 1 if o.z > 0.0 else 0, clampf((o.x - float(s.stations[i].x)) / maxf(float(s.stations[i + 1].x) - float(s.stations[i].x), 0.05), 0.0, 1.0)))
+	# Вторая обшивка изнутри: стена толще, и косяк во всю её толщину.
+	var thick := s.inner.any(func(q: Build.Piece) -> bool: return q.data.form == "inner" and absf(Turret._local(s, q).origin.x - p.x) < 1.2 and Turret._local(s, q).origin.z * p.z > 0.0 and absf(Turret._local(s, q).origin.y - y - 1.0) < 1.0)
+	return Jamb.make(rows, Vector2(p.x, p.z), Vector2(x.x, x.z), Jamb.WIDE, brim - y, Shaped.THICK + (0.22 if thick else 0.01))
+
+
+## Где на этом уровне можно прорубить дверь: середины пролётов борта и середина кормы. Стена там почти ровная, до угла судна
+## не меньше полуметра с лишним, под дверью палуба, перед ней хватает места. room - вынос балкона без перил.
+static func spots(s: Yard.Ship, y: float, room: float, soft := false) -> Array:
+	var c := path(s, y)
+	var rows := Jamb.lines(s, y)
+	var m: PackedFloat32Array = c.marks
+	var stern := _stern(s, c)
+	var list := []
+	for k in m.size() - 1:
+		var u := (m[k] + m[k + 1]) * 0.5
+		if m[k + 1] - m[k] > 1.25 and (u < stern.x or u > stern.y):
+			list.append(u)
+	if stern.y > stern.x:
+		# Посередине кормы, а где туда поднимается старнпост с рулём - по обе стороны от него.
+		var post := float(s.keel.data.get("rise", 1.0))
+		for p in s.other:
+			if p.data.form == "rudder":
+				post = maxf(post, Turret._local(s, p).origin.y + p.size.y * 0.5 - Shaped.KEEL.x * 0.5)
+		var mid := (stern.x + stern.y) * 0.5
+		if y > post:
+			list.append(mid)
+		else:
+			list.append_array([mid - 0.72, mid + 0.72])
+	var out := []
+	for u: float in list:
+		if minf(absf(u - stern.x), absf(u - stern.y)) < Jamb.WIDE * 0.5 + Jamb.FREE:
+			continue
+		var p := at(c, u)
+		var deck := s.decks.is_empty() or s.decks.any(func(q: Build.Piece) -> bool: return absf(float(q.data.y) - y) < 0.2 and float(q.data.at[0]) - 0.6 < p.x and float(q.data.at[1]) + 0.6 > p.x)
+		if not deck or s.other.any(func(q: Build.Piece) -> bool: return q.data.form == "turret" and Turret.level(q.data, y) and (Turret.covers(q.data, y, at(c, u - 0.7)) or Turret.covers(q.data, y, p) or Turret.covers(q.data, y, at(c, u + 0.7)))):
+			continue
+		if s.skins.any(func(q: Build.Piece) -> bool:
+			if q.data.form != "port":
+				return false
+			var o := Turret._local(s, q).origin
+			return absf(o.x - p.x) < q.size.x * 0.5 + 0.55 and o.z * p.z > 0.0 and absf(o.y - y - 1.0) < 1.2):
+			continue
+		var q := _measure(s, c, rows, y, u)
+		if Jamb.fits(q, room, soft):
+			out.append({"u": u, "q": q})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.u < b.u)
+	return out
+
+
+## Где на пути начинается и кончается транец.
+static func _stern(s: Yard.Ship, c: Dictionary) -> Vector2:
+	var out := Vector2(1e9, -1e9)
+	for k in (c.p as PackedVector3Array).size():
+		if c.p[k].x < float(s.stations[0].x) + 0.05:
+			out = Vector2(minf(out.x, c.u[k]), maxf(out.y, c.u[k]))
+	return out
 
 
 # --- куда ставить
@@ -246,6 +316,8 @@ static func plan(s: Yard.Ship, q: Vector3) -> Dictionary:
 	var y := _level(s, q.y - Shaped.KEEL.x * 0.5)
 	if y < 0.4:
 		return Yard._no(s, Lang.t("Балкон крепят к балкам: наведись на борт у палубы или поперечной балки"))
+	if shape == 2:
+		return whole(s, y, {"dep": DEPS[dep], "style": style, "n": exits_, "where": WHERE[place]})
 	var c := path(s, y)
 	var u := near(c, q)
 	var m: PackedFloat32Array = c.marks
@@ -298,6 +370,318 @@ static func plan(s: Yard.Ship, q: Vector3) -> Dictionary:
 	r.swap = swap
 	r.why = Lang.t("Балкон на уровне палубы, перила %s") % STYLES[int(o.style)] if swap.is_empty() else Lang.t("Продолжение галереи: пролёт %s м") % G.fmt(b - a)
 	return r
+
+
+## Балкон на всю корму этого этажа одним приказом: вдоль транца и с заходом на борта. Закрытая галерея остаётся на месте,
+## балкон идёт снаружи неё, а в её стене открываются выходы; нет галереи - двери прорублены в самой корме.
+## o: {dep - вынос, style - перила, n - сколько выходов, where - "even" поровну, "mid" посередине, "sides" по бортам, side - пролётов по бортам}.
+static func whole(s: Yard.Ship, y: float, o := {}) -> Dictionary:
+	if not Yard.transom(s) or s.ribs.size() < 3:
+		return Yard._no(s, Lang.t("Балкон во всю корму вешают на срезанную корму: поставь кормовой шпангоут"))
+	var lv := _level(s, y)
+	if lv < 0.4:
+		return Yard._no(s, Lang.t("Балкон крепят к балкам: сначала палуба или поперечные балки"))
+	y = lv
+	var c := path(s, y)
+	var d := clampf(float(o.get("dep", 0.8)), 0.55, 1.5)
+	var n := clampi(int(o.get("n", 1)), 0, 6)
+	var where := str(o.get("where", "even"))
+	var stern := _stern(s, c)
+	var gallery: Build.Piece = null
+	var swap: Array[Build.Piece] = []
+	var had := 0
+	for p in _all(s):
+		if p.data.get("only", false) or absf(float(p.data.y) - y) > 0.3 or float(p.data.a) > stern.y or float(p.data.b) < stern.x:
+			continue
+		if p.data.get("over", false):
+			if not o.get("redo", false):
+				return Yard._no(s, Lang.t("Балкон на всю корму здесь уже есть"))
+		elif p.data.has("walls") and (p.data.walls as Array).any(func(w: Array) -> bool: return str(w[2]) != ""):
+			if gallery == null or float(p.data.b) - float(p.data.a) > float(gallery.data.b) - float(gallery.data.a):
+				gallery = p
+		else:
+			swap.append(p)
+			had += int(p.data.get("n", 0))
+	var r := _plain(s, c, y, d, n, where, stern, o) if gallery == null else _around(s, c, y, d, n, where, gallery, o)
+	if not r.has("data"):
+		return r
+	r.swap = swap if gallery == null else [] as Array[Build.Piece]
+	if gallery == null:
+		for p in swap:
+			for k: String in ["paint", "paints"]:
+				if p.data.has(k):
+					r.data[k] = p.data[k]
+		r.cost = maxi(1, int(r.cost) - had)
+	elif gallery.data.has("paints"):
+		r.data.paints = (gallery.data.paints as Dictionary).duplicate()
+	r.why = Lang.t("Балкон на всю корму снаружи галереи, выходов: %d") % (r.data.exits as Array).size() if gallery else Lang.t("Балкон на всю корму, дверей: %d") % (r.data.doors as Array).size()
+	return r
+
+
+## Места выходов на отрезке пути: middle - середина кормы, sides - где кончаются борта.
+static func _doors_at(list: Array, n: int, where: String, stern: Vector2) -> Array:
+	# list: места, где дверь возможна, по порядку вдоль пути.
+	var able := list.duplicate()
+	var mid := (stern.x + stern.y) * 0.5
+	if where == "sides":
+		able = list.filter(func(u: float) -> bool: return u < stern.x or u > stern.y)
+	elif where == "mid":
+		able = list.filter(func(u: float) -> bool: return u > stern.x and u < stern.y)
+	if able.is_empty():
+		able = list.duplicate()
+	n = mini(n, able.size())
+	var out := []
+	if where == "mid" or n == 1 and where != "sides":
+		able.sort_custom(func(a: float, b: float) -> bool: return absf(a - mid) < absf(b - mid))
+		out = able.slice(0, n)
+	else:
+		for k in n:
+			var i := clampi(floori((k + 0.5) * able.size() / n), 0, able.size() - 1)
+			if n == 2:
+				i = 0 if k == 0 else able.size() - 1
+			out.append(able[i])
+	out.sort()
+	return out
+
+
+## Корма без закрытой галереи: обычный балкон, двери - сквозь борт.
+static func _plain(s: Yard.Ship, c: Dictionary, y: float, d: float, n: int, where: String, stern: Vector2, o: Dictionary) -> Dictionary:
+	var m: PackedFloat32Array = c.marks
+	var a := m.size() - 1
+	var b := 0
+	for k in m.size():
+		if m[k] > stern.x - 0.05 and m[k] < stern.y + 0.05:
+			a = mini(a, k)
+			b = maxi(b, k)
+	var more := maxi(0, int(o.get("side", 1)))
+	a = maxi(0, a - more)
+	b = mini(m.size() - 1, b + more)
+	# Сперва двери: где стена ровная. Для двери посередине кормы, что нависает, балкон можно сделать и глубже.
+	var found := []
+	var deep := d
+	for w: float in [d, maxf(d, 1.1), maxf(d, 1.35)] if where == "mid" else [d]:
+		found = spots(s, y, w - 0.07)
+		if where != "mid" or found.any(func(g: Dictionary) -> bool: return g.u > stern.x and g.u < stern.y):
+			deep = w
+			break
+	# Кормовой балкон не тянут до середины судна: двери ищем у кормы.
+	var aft := func(g: Dictionary) -> bool: return g.u > stern.x - 4.2 and g.u < stern.y + 4.2
+	found = found.filter(aft)
+	if found.is_empty():
+		found = spots(s, y, d - 0.07, true).filter(aft)
+	if found.any(func(g: Dictionary) -> bool: return g.u > stern.x and g.u < stern.y) and where == "mid":
+		d = deep
+	var doors := []
+	var cuts := []
+	var ua := m[a]
+	var ub := m[b]
+	var half := (stern.x + stern.y) * 0.5
+	var picks := found.map(func(g: Dictionary) -> float: return g.u)
+	if where != "even" and picks.any(func(u: float) -> bool: return (u > stern.x and u < stern.y) == (where == "mid")):
+		picks = picks.filter(func(u: float) -> bool: return (u > stern.x and u < stern.y) == (where == "mid"))
+	picks.sort_custom(func(p: float, q: float) -> bool: return absf(p - half) < absf(q - half) - 0.01)
+	for u: float in picks.slice(0, n):
+		for g: Dictionary in found:
+			if g.u == u:
+				cuts.append(g.q)
+		doors.append({"u": snappedf(u, 0.01), "open": false})
+		# Балкон продолжается за дверь: косяк не у самых перил.
+		ua = minf(ua, u - Jamb.WIDE * 0.5 - Jamb.FREE - 0.25)
+		ub = maxf(ub, u + Jamb.WIDE * 0.5 + Jamb.FREE + 0.25)
+	ua = maxf(ua, m[0])
+	ub = minf(ub, m[-1])
+	for p in s.other:
+		if p.data.form == "turret" and Turret.level(p.data, y):
+			# Балкон кончается у стены башни.
+			var u := ua
+			while u < ub:
+				if Turret.covers(p.data, y, at(c, u)):
+					if u < (stern.x + stern.y) * 0.5:
+						ua = u + 0.05
+					else:
+						ub = u - 0.05
+						break
+				u += 0.05
+	if ub - ua < 1.0:
+		return Yard._no(s, Lang.t("Здесь балкону нет места"))
+	var r := build(s, c, {"y": y, "a": ua, "b": ub, "dep": d, "shape": 0, "style": int(o.get("style", 1)), "doors": doors, "tall": _above(s, y, Vector2(ua, ub))})
+	if not cuts.is_empty():
+		r.data.cut = cuts
+	return r
+
+
+## Балкон снаружи закрытой галереи: край отступает от её стены на вынос и по концам приходит к борту.
+static func _around(s: Yard.Ship, c: Dictionary, y: float, d: float, n: int, where: String, g: Build.Piece, o: Dictionary) -> Dictionary:
+	var t := Turret._local(s, g)
+	# Стена галереи отклонена вместе с кормой: на балконе под ней должно хватить места в полный рост.
+	var able := _straight_bays(g)
+	var over := 0.0
+	for k: int in able:
+		var n_ := _way(g.data, k)
+		over = maxf(over, ((n_.up as Vector3) * (1.76 / maxf((n_.up as Vector3).y, 0.2))).dot(n_.to))
+	d = clampf(maxf(d, Jamb.BODY + 0.07 + over), 0.55, 1.6)
+	var wall := PackedVector2Array()
+	var ring := PackedVector2Array()
+	for p in _pts(g.data.o):
+		var q := t * p
+		wall.append(Vector2(q.x, q.z))
+	ring.append_array(wall)
+	var back := _pts(g.data.i)
+	back.reverse()
+	for p in back:
+		var q := t * p
+		if ring[-1].distance_to(Vector2(q.x, q.z)) > 0.05:
+			ring.append(Vector2(q.x, q.z))
+	var hull := PackedVector2Array()
+	for p: Vector3 in c.p:
+		hull.append(Vector2(p.x, p.z))
+	var towers := s.other.filter(func(p: Build.Piece) -> bool: return p.data.form == "turret" and Turret.level(p.data, y))
+	# Край: всё, что от раздутой галереи осталось снаружи судна и башен.
+	var best := PackedVector2Array()
+	for poly in Geometry2D.offset_polygon(ring, d, Geometry2D.JOIN_ROUND):
+		var fine := PackedVector2Array()
+		for i in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			var m := maxi(1, ceili(a.distance_to(b) / 0.06))
+			for k in m:
+				fine.append(a.lerp(b, float(k) / m))
+		var free := func(q: Vector2) -> bool: return not Geometry2D.is_point_in_polygon(q, hull) and not towers.any(func(p: Build.Piece) -> bool: return Turret.covers(p.data, y, Vector3(q.x, 0, q.y)))
+		var from := -1
+		for i in fine.size():
+			if not free.call(fine[i]) and free.call(fine[(i + 1) % fine.size()]):
+				from = i + 1
+				var run := PackedVector2Array()
+				while run.size() < fine.size() and free.call(fine[(from + run.size()) % fine.size()]):
+					run.append(fine[(from + run.size()) % fine.size()])
+				if run.size() > best.size():
+					best = run
+	if best.size() < 12:
+		return Yard._no(s, Lang.t("Здесь балкону нет места"))
+	# Идём как и все галереи: от правого борта к левому.
+	if best[0].y < best[-1].y:
+		best.reverse()
+	if wall[0].y < wall[-1].y:
+		wall.reverse()
+	# Внутренний край: борт до галереи, её стена и снова борт.
+	var inner := PackedVector2Array()
+	var ua := float(g.data.a)
+	var ub := float(g.data.b)
+	for k in range(6, 0, -1):
+		var q := at(c, ua - (d + 0.3) * k / 6.0)
+		inner.append(Vector2(q.x, q.z))
+	inner.append_array(wall)
+	for k in range(1, 7):
+		var q := at(c, ub + (d + 0.3) * k / 6.0)
+		inner.append(Vector2(q.x, q.z))
+	var far := PackedFloat32Array([0.0])
+	for i in range(1, inner.size()):
+		far.append(far[-1] + inner[i].distance_to(inner[i - 1]))
+	var long := 0.0
+	for i in range(1, best.size()):
+		long += best[i].distance_to(best[i - 1])
+	var bays := maxi(2, roundi(long / 1.25))
+	var step := maxi(2, ceili(long / bays / 0.24))
+	var ins := PackedVector3Array()
+	var outs := PackedVector3Array()
+	var posts := []
+	var run := 0.0
+	var j := 0
+	var last := 0.0
+	var mid := Vector3.ZERO
+	for i in bays * step + 1:
+		var want := long * i / (bays * step)
+		while j < best.size() - 2 and run + best[j].distance_to(best[j + 1]) < want:
+			run += best[j].distance_to(best[j + 1])
+			j += 1
+		var q := best[j].lerp(best[j + 1], clampf((want - run) / maxf(best[j].distance_to(best[j + 1]), 0.001), 0.0, 1.0))
+		var near_ := last
+		var bd := 1e9
+		for k in inner.size() - 1:
+			if far[k + 1] < last - 0.001:
+				continue
+			var w := Geometry2D.get_closest_point_to_segment(q, inner[k], inner[k + 1])
+			var u := far[k] + w.distance_to(inner[k])
+			if u >= last - 0.001 and w.distance_to(q) < bd - 0.001:
+				bd = w.distance_to(q)
+				near_ = u
+		last = near_
+		var e := clampi(far.bsearch(last) - 1, 0, inner.size() - 2)
+		var w := inner[e].lerp(inner[e + 1], clampf((last - far[e]) / maxf(far[e + 1] - far[e], 0.001), 0.0, 1.0))
+		ins.append(Vector3(w.x, 0, w.y))
+		outs.append(Vector3(q.x, 0, q.y))
+		mid += (ins[-1] + outs[-1]) * 0.5 / (bays * step + 1)
+		if i % step == 0:
+			posts.append(i)
+	var pack := func(v: PackedVector3Array) -> Array:
+		var l := []
+		for p in v:
+			l.append_array([snappedf(p.x - mid.x, 0.001), snappedf(p.z - mid.z, 0.001)])
+		return l
+	# Подкосы упираются в борт под галереей, а не в воздух у её края.
+	var under := path(s, maxf(0.3, y - 0.5))
+	var root := PackedVector3Array()
+	for i: int in posts:
+		root.append(at(under, near(under, ins[i])))
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for p in outs + ins:
+		lo = lo.min(Vector2(p.x, p.z))
+		hi = hi.max(Vector2(p.x, p.z))
+	var ways := able.map(func(k: int) -> float: return (float(g.data.walls[k][0]) + float(g.data.walls[k][1])) * 0.5)
+	var data := {"form": "balcony", "keel": s.rid, "y": snappedf(y, 0.01), "a": snappedf(ua - d, 0.01), "b": snappedf(ub + d, 0.01), "dep": d, "shape": 0, "style": int(o.get("style", 1)), "i": pack.call(ins), "o": pack.call(outs), "posts": posts, "h": HIGH, "doors": [], "over": true, "root": pack.call(root), "exits": _doors_at(ways, n, where, _stern(s, c)).map(func(u: float) -> float: return snappedf(u, 0.01)), "where": where}
+	for k: String in ["paint", "paints", "pegs", "nail"]:
+		if o.has(k):
+			data[k] = o[k]
+	var cost := ceili(long * (1.4 + d * 1.6))
+	data.n = cost
+	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(mid.x, Shaped.KEEL.x * 0.5 + y, mid.z)), "size": Vector3(maxf(0.1, hi.x - lo.x), 1.0, maxf(0.1, hi.y - lo.y)), "data": data, "bad": "", "cost": cost, "len": long}
+
+
+## Пролёты закрытой галереи, где стена прямая и до её угла от косяка не меньше полуметра: там ставят выходы.
+static func _straight_bays(g: Build.Piece) -> Array:
+	var outs := _pts(g.data.o)
+	var far := PackedFloat32Array([0.0])
+	for i in range(1, outs.size()):
+		far.append(far[-1] + outs[i].distance_to(outs[i - 1]))
+	var out := []
+	for reach: float in [Jamb.WIDE * 0.5 + 0.60, Jamb.WIDE * 0.5 + 0.25]:
+		for k in (g.data.walls as Array).size():
+			if str(g.data.walls[k][2]) == "" or k + 1 >= (g.data.posts as Array).size():
+				continue
+			var a := far[int(g.data.posts[k])]
+			var b := far[int(g.data.posts[k + 1])]
+			var m := (a + b) * 0.5
+			if b - a < 1.1 or m - reach < 0.0 or m + reach > far[-1]:
+				continue
+			var p: Vector3 = _go(outs, far, m - reach)[0]
+			var q: Vector3 = _go(outs, far, m + reach)[0]
+			if range(1, 8).all(func(i: int) -> bool: return Geometry3D.get_closest_point_to_segment(_go(outs, far, m - reach + reach * i / 4.0)[0], p, q).distance_to(_go(outs, far, m - reach + reach * i / 4.0)[0]) < 0.04):
+				out.append(k)
+		if not out.is_empty():
+			break
+	return out
+
+
+## В стене галереи под этим балконом открыть выходы, лишние снова застеклить. Возвращает галерею с новыми стенами или пусто.
+static func openings(s: Yard.Ship, data: Dictionary) -> Array:
+	for p in _all(s):
+		if p.data.get("only", false) or p.data.get("over", false) or not p.data.has("walls") or absf(float(p.data.y) - float(data.y)) > 0.3:
+			continue
+		var w: Array = p.data.walls.duplicate(true)
+		var turned := false
+		for q: Array in w:
+			var here: bool = (data.exits as Array).any(func(u: float) -> bool: return u > float(q[0]) and u < float(q[1]))
+			if here and str(q[2]) != "exit":
+				q[2] = "exit"
+				turned = true
+			elif not here and str(q[2]) == "exit":
+				q.resize(3)
+				q[2] = "win"
+				turned = true
+		if turned:
+			return [p, w]
+	return []
 
 
 ## Перила: у борта - по его верху, посреди палубы - поперёк от борта до борта.
@@ -397,6 +781,19 @@ static func _above(s: Yard.Ship, y: float, ab: Vector2) -> float:
 static func placed(s: Yard.Ship, data: Dictionary) -> void:
 	if data.get("only", false):
 		return
+	if data.get("over", false):
+		var got := openings(s, data)
+		if not got.is_empty():
+			remake(s, got[0], {"walls": got[1]})
+		return
+	if data.has("cut"):
+		var list: Array = data.cut
+		data.erase("cut")
+		for q: Dictionary in list:
+			cut(s, q, float(data.y))
+			Yard.touch()
+			s = Yard.ship_of(s.keel if s.host == null else s.host.piece_at(s.host.shape_owner_get_shape_index(s.keel.owner_id, 0)))
+		Jamb.make_way(s, list.map(func(q: Dictionary) -> Array: return [Vector2(q.p[0], q.p[1]), -Vector2(q.x[1], -float(q.x[0]))]), float(data.y))
 	for p in _all(s):
 		if p.data.get("only", false) or p.data.has("tall") or float(p.data.y) > float(data.y) - 1.4:
 			continue
@@ -416,6 +813,9 @@ static func remake(s: Yard.Ship, p: Build.Piece, with: Dictionary) -> void:
 		Yard.replace(p, s.host, o)
 		Yard.touch()
 		return
+	if p.data.get("over", false):
+		_reset(s, p, o)
+		return
 	var r := build(s, path(s, float(o.y)), o)
 	var xf: Transform3D = r.xf
 	if s.host:
@@ -424,73 +824,60 @@ static func remake(s: Yard.Ship, p: Build.Piece, with: Dictionary) -> void:
 	Yard.touch()
 
 
-## Прорубить в борту дверь на балкон. at - точка взгляда в осях киля.
+## Балкон поверх галереи пересчитывается целиком: другой вынос, другие выходы.
+static func _reset(s: Yard.Ship, p: Build.Piece, o: Dictionary) -> void:
+	var q := {"redo": true, "n": int(o.get("count", (o.exits as Array).size())), "where": o.get("where", "even")}
+	for k: String in ["dep", "style", "paint", "paints", "pegs", "nail"]:
+		if o.has(k):
+			q[k] = o[k]
+	var r := whole(s, float(o.y), q)
+	if not r.has("data") or not r.data.has("over"):
+		return
+	r.data.n = p.data.n
+	var xf: Transform3D = r.xf
+	if s.host:
+		xf = s.host.global_transform.affine_inverse() * xf
+	Yard.replace(p, s.host, r.data, r.size, xf)
+	Yard.touch()
+	placed(s, r.data)
+
+
+## Прорубить в борту дверь на балкон. q - точка взгляда в осях киля: дверь встаёт в ближайшее годное место этого балкона.
 static func door(s: Yard.Ship, p: Build.Piece, q: Vector3) -> void:
-	var c := path(s, float(p.data.y))
+	var y := float(p.data.y)
+	var c := path(s, y)
 	var u := near(c, q)
-	var best := -1.0
-	var m: PackedFloat32Array = c.marks
-	for i in m.size() - 1:
-		if m[i] < float(p.data.a) - 0.05 or m[i + 1] > float(p.data.b) + 0.05 or m[i + 1] - m[i] < 0.72:
-			continue
-		var x := (m[i] + m[i + 1]) * 0.5
-		var w := at(c, x)
-		if absf(w.z) < 0.55 and w.x < 0.0 and float(p.data.y) < float(s.keel.data.get("rise", 1.0)):
-			x += 0.62 if u > x else -0.62  # посередине транца стоит старнпост
-		if best < 0.0 or absf(x - u) < absf(best - u):
-			best = x
-	if best < 0.0:
-		G.say(Lang.t("Между шпангоутами тесно для двери"), "bad")
+	var best := {}
+	var edge := false
+	for soft: bool in [false, true]:
+		for g: Dictionary in spots(s, y, float(p.data.dep) - 0.07, soft):
+			if g.u < float(p.data.a) + 0.1 or g.u > float(p.data.b) - 0.1:
+				continue
+			if g.u < float(p.data.a) + Jamb.WIDE * 0.5 + Jamb.FREE or g.u > float(p.data.b) - Jamb.WIDE * 0.5 - Jamb.FREE:
+				edge = true  # у самого конца балкона дверь не ставят: перила у косяка
+				continue
+			if best.is_empty() or absf(g.u - u) < absf(best.u - u):
+				best = g
+		if not best.is_empty():
+			break
+	if best.is_empty():
+		G.say(Lang.t("Дверь вышла бы у самого края балкона: продолжи его ещё на пролёт") if edge else Lang.t("Здесь борт слишком изогнут или тесен для двери"), "bad")
 		return
 	var all: Array = (p.data.doors as Array).duplicate(true)
 	for d: Dictionary in all:
-		if absf(float(d.u) - best) < 0.3:
+		if absf(float(d.u) - best.u) < Jamb.WIDE + 0.3:
 			G.say(Lang.t("Дверь здесь уже есть"), "bad")
 			return
-	var o := at(c, best)
-	var x := (at(c, best + 0.2) - at(c, best - 0.2)).normalized()
-	cut(s, Vector3(o.x, float(p.data.y) + Shaped.KEEL.x * 0.5, o.z), x)
-	all.append({"u": snappedf(best, 0.01), "open": false})
+	cut(s, best.q, y)
+	all.append({"u": snappedf(best.u, 0.01), "open": false})
 	remake(s, p, {"doors": all})
-	G.snd.at("crack", s.xf * Vector3(o.x, float(p.data.y), o.z))
+	G.snd.at("crack", s.xf * Vector3(best.q.p[0], y, best.q.p[1]))
 
 
-## Вырезать в обшивке проём шириной с дверь.
-static func cut(s: Yard.Ship, o: Vector3, x: Vector3) -> void:
-	var half := DOOR.x * 0.5
-	var nn := Vector3(x.z, 0, -x.x)
-	for p in s.skins + s.inner:
-		if p.data.form == "port":
-			continue
-		var xf := p.xf if s.host == null else s.host.global_transform * p.xf
-		var t := s.xf.affine_inverse() * xf
-		var e: Array = p.data.e
-		var lo := PackedVector3Array()
-		var hi := PackedVector3Array()
-		var far := PackedFloat32Array([0.0])
-		for i in e.size() / 6:
-			lo.append(Vector3(e[i * 6], e[i * 6 + 1], e[i * 6 + 2]))
-			hi.append(Vector3(e[i * 6 + 3], e[i * 6 + 4], e[i * 6 + 5]))
-			if i > 0:
-				far.append(far[-1] + (lo[i] + hi[i]).distance_to(lo[i - 1] + hi[i - 1]) * 0.5)
-		var a := 1e9
-		var b := -1e9
-		for k in 41:
-			var f := far[-1] * k / 40.0
-			var q := t * ((Yard._along(lo, far, f) + Yard._along(hi, far, f)) * 0.5) - o
-			if absf(q.dot(x)) < half and absf(q.dot(nn)) < 1.0 and q.y > 0.02 and q.y < DOOR.y + 0.06:
-				a = minf(a, f)
-				b = maxf(b, f)
-		if b < a:
-			continue
-		var tips: Array = p.data.get("tips", [0.0, 0.0])
-		var keep := []
-		if a > 0.1:
-			keep.append([0.0, a, [tips[0], 0.0]])
-		if far[-1] - b > 0.1:
-			keep.append([b, far[-1], [0.0, tips[1]]])
-		Yard._rebuild(p, s.host, xf, lo, hi, far, keep)
-	Yard.touch()
+## Вырезать в обшивке проём под эту дверь: доски всех поясов режутся ровно по косякам, порогу и притолоке.
+static func cut(s: Yard.Ship, q: Dictionary, y: float) -> void:
+	var side := 1.0 if float(q.p[1]) >= 0.0 else -1.0
+	Turret.carve(s, [Jamb.hole(q, y, side)], side)
 
 
 # --- вид
@@ -512,7 +899,7 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 		_floor(s, ins, outs)
 		_knees(s, data, ins, outs)
 	for q: Dictionary in data.get("doors", []):
-		_door(s, q)
+		Jamb.soup(s, q, 1, q.get("open", false))
 	_rail(s, data, outs if not only else _mid(ins, outs), n)
 	if data.has("walls"):
 		_walls(s, data, ins, outs)
@@ -545,6 +932,13 @@ static func _floor(s: Shaped.Soup, ins: PackedVector3Array, outs: PackedVector3A
 			s.quad(p[0], p[1], p[2], p[3], Vector3.UP, col, 12.0, mid)
 			var dn := Vector3(0, -t, 0)
 			s.quad(p[0] + dn, p[1] + dn, p[2] + dn, p[3] + dn, Vector3.DOWN, col.darkened(0.15), 12.0, mid)
+	if not s.far:
+		# Под щелями досок тёмная подкладка: море в них не светит.
+		s.mark("floor:99")
+		for i in n - 1:
+			var y := Vector3(0, -t * 0.5, 0)
+			for e: float in [1.0, -1.0]:
+				s.quad(ins[i] + y, ins[i + 1] + y, outs[i + 1] + y, outs[i] + y, Vector3(0, e, 0), Color(Shaped.DARK, 0.4), 12.0, ins[i], 0.0)
 	s.mark("rim")
 	var y := Vector3(0, -t * 0.5 - 0.02, 0)
 	strip(s, outs, y, 0.095, 0.105, Shaped.DARK.lightened(0.10), 12.0, 0.7)
@@ -571,29 +965,32 @@ static func strip(s: Shaped.Soup, p: PackedVector3Array, up: Vector3, w: float, 
 ## Гнутые кронштейны под полом.
 static func _knees(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, outs: PackedVector3Array) -> void:
 	var k := 0
-	for i: int in data.posts:
-		var d := outs[i] - ins[i]
-		var L := d.length()
-		if L < 0.25:
+	var root := _pts(data.get("root", []))
+	for n in (data.posts as Array).size():
+		var i := int(data.posts[n])
+		if ins[i].distance_to(outs[i]) < 0.25:
 			continue
+		var foot := root[n] if n < root.size() else ins[i]
+		var d := outs[i] - foot
+		var L := d.length()
 		s.mark("knee:%d" % k)
 		k += 1
 		var x := d / L
 		var z := Vector3(-x.z, 0, x.x)
-		var H := L * 0.85
+		var H := minf(L * 0.85, 1.35)
 		var path := PackedVector3Array()
 		var side := []
 		var up := []
 		for c in 7:
 			var a := c / 6.0 * PI * 0.5
 			# Дуга от борта вверх и наружу, у борта толще.
-			path.append(ins[i] + x * (-0.10 + (L * 0.94 + 0.10) * (1.0 - cos(a))) + Vector3(0, -0.16 - H * (1.0 - sin(a)), 0))
+			path.append(foot + x * (-0.10 + (L * 0.94 + 0.10) * (1.0 - cos(a))) + Vector3(0, -0.16 - H * (1.0 - sin(a)), 0))
 		for c in 7:
 			var t := (path[mini(c + 1, 6)] - path[maxi(c - 1, 0)]).normalized()
 			side.append(z * 0.05)
 			up.append(t.cross(z).normalized() * lerpf(0.10, 0.05, c / 6.0))
 		Shaped._beam(s, path, side, up, Shaped.DARK.lightened(0.06), 18.0)
-		Shaped._beam(s, PackedVector3Array([ins[i] - x * 0.12 + Vector3(0, -0.13, 0), outs[i] - x * 0.04 + Vector3(0, -0.13, 0)]), [z * 0.05, z * 0.05], [Vector3(0, 0.06, 0), Vector3(0, 0.06, 0)], Shaped.SAPWOOD.darkened(0.12), 18.0)
+		Shaped._beam(s, PackedVector3Array([foot - x * 0.12 + Vector3(0, -0.13, 0), outs[i] - x * 0.04 + Vector3(0, -0.13, 0)]), [z * 0.05, z * 0.05], [Vector3(0, 0.06, 0), Vector3(0, 0.06, 0)], Shaped.SAPWOOD.darkened(0.12), 18.0)
 
 
 ## Точка ломаной на расстоянии u.
@@ -630,6 +1027,7 @@ static func _rail(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, n: in
 		far.append(far[-1] + p[i].distance_to(p[i - 1]))
 	var posts: Array = data.posts
 	var gap := int(data.get("gap", -1))
+	var more := (data.get("also", []) as Array).map(func(g: Variant) -> int: return int(g))  # проходы у второй лестницы
 	var ins := _pts(data.i)
 	var k := 0
 	for i in posts.size():
@@ -657,7 +1055,7 @@ static func _rail(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, n: in
 		else:
 			turned(s, at, x, hh, hh + 0.15, [Vector2(0, 0.55), Vector2(0.14, 1.0), Vector2(0.36, 1.42), Vector2(0.60, 1.50), Vector2(0.82, 1.12), Vector2(1.0, 0.25)], 0.055, Shaped.DARK.lightened(0.12))
 	for i in posts.size() - 1:
-		if i == gap or _shut(data, i):
+		if i == gap or i in more or _shut(data, i):
 			continue
 		var a := far[int(posts[i])]
 		var b := far[int(posts[i + 1])]
@@ -793,6 +1191,9 @@ static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 			p.append(outs[j])
 			q.append(ins[j])
 			t.append(lean[j])
+		if data.walls[i][2] == "exit":
+			_exit(s, data, i, p, q, t, H)
+			continue
 		var win: bool = data.walls[i][2] == "win"
 		var lo := 0.72 if win else H
 		var n := 1 if s.far else 3 if win else 8
@@ -838,26 +1239,90 @@ static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 				Shaped._beam(s, PackedVector3Array([(g[0] as Vector3) + t[k] * (lo / H) + Vector3(0, lo, 0), (g[0] as Vector3) + t[k] * (hi / H) + Vector3(0, hi, 0)]), [x * w, x * w], [z * (0.075 if j in [0, m] else 0.042), z * (0.075 if j in [0, m] else 0.042)], c, 0.0)
 			s.mark("frieze:%d" % i)
 			_plump(s, p, t, H, hi + 0.04, H - 0.06, 0.050, Shaped.SAPWOOD, 12.0)
-		s.mark("cornice")
-		_plump(s, p, t, H, H - 0.13, H + 0.03, 0.130, Shaped.DARK.lightened(0.08), 12.0)
-		if data.has("tall"):
+		_eaves(s, data, p, q, t, H)
+
+
+## Пролёт с дверью на наружный балкон: простенки, притолока и остеклённое полотно.
+static func _exit(s: Shaped.Soup, data: Dictionary, i: int, p: PackedVector3Array, q: PackedVector3Array, t: PackedVector3Array, H: float) -> void:
+	var g := _way(data, i)
+	var far: PackedFloat32Array = g.far
+	for e in 2:
+		var a := 0.0 if e == 0 else float(g.u1)
+		var b := float(g.u0) if e == 0 else far[-1]
+		if b - a < 0.05:
 			continue
-		# Крыша скатом от борта.
-		for r in 4:
-			s.mark("roof:%d" % r)
-			for j in p.size() - 1:
-				var v := []
-				for k: int in [j, j + 1]:
-					var o := p[k] + t[k] + (p[k] - q[k]).normalized() * 0.14 + Vector3(0, H - 0.02, 0)
-					var u := q[k] + t[k] + Vector3(0, H + 0.42, 0)
-					v.append(o.lerp(u, r / 4.0) + Vector3(0, 0.03 * r, 0))
-					v.append(o.lerp(u, (r + 1.08) / 4.0) + Vector3(0, 0.03 * r, 0))
-				var col := Shaped.DARK.lightened(0.05 + 0.05 * (r % 2))
-				var mid: Vector3 = (v[0] + v[3]) * 0.5
-				s.quad(v[0], v[2], v[3], v[1], Vector3.UP, col, 12.0, mid)
-				var dn := Vector3(0, -0.045, 0)
-				s.quad(v[0] + dn, v[2] + dn, v[3] + dn, v[1] + dn, Vector3.DOWN, col.darkened(0.2), 12.0, mid)
-				s.quad(v[0], v[2], v[2] + dn, v[0] + dn, (p[j] - q[j]).normalized(), col.darkened(0.12), 12.0, mid)
+		var side := PackedVector3Array()
+		var lean := PackedVector3Array()
+		for k in 4:
+			var u := lerpf(a, b, k / 3.0)
+			side.append(_go(p, far, u)[0])
+			lean.append(t[clampi(roundi(u / far[-1] * (p.size() - 1)), 0, p.size() - 1)])
+		for r in 1 if s.far else 4:
+			s.mark("wall:%d" % (i * 20 + r + e * 10))
+			var n := 1 if s.far else 4
+			_plump(s, side, lean, H, 0.01 + (H - 0.05) * r / n, 0.01 + (H - 0.05) * (r + 1) / n + 0.006, 0.045, Shaped.BOARD * Color(0.92 + 0.03 * r, 0.92 + 0.03 * r, 0.92 + 0.03 * r), 12.0)
+	var over := PackedVector3Array()
+	var lean := PackedVector3Array()
+	for k in 4:
+		var u := lerpf(float(g.u0), float(g.u1), k / 3.0)
+		over.append(_go(p, far, u)[0])
+		lean.append(t[clampi(roundi(u / far[-1] * (p.size() - 1)), 0, p.size() - 1)])
+	s.mark("frieze:%d" % i)
+	_plump(s, over, lean, H, DOOR.y + 0.06, H - 0.04, 0.050, Shaped.SAPWOOD, 12.0)
+	s.mark("sash:%d" % i)
+	_plump(s, over, lean, H, DOOR.y, DOOR.y + 0.11, 0.085, Shaped.CREAM, 0.0)
+	for u: float in [g.u0, g.u1]:
+		var o: Vector3 = _go(p, far, u)[0]
+		var x: Vector3 = g.x
+		var z := Vector3(-x.z, 0, x.x)
+		var l := t[clampi(roundi(u / far[-1] * (p.size() - 1)), 0, p.size() - 1)]
+		Shaped._beam(s, PackedVector3Array([o, o + l * (DOOR.y / H) + Vector3(0, DOOR.y + 0.04, 0)]), [x * 0.05, x * 0.05], [z * 0.075, z * 0.075], Shaped.CREAM, 0.0)
+	Turret._leaf(s, g)
+	_eaves(s, data, p, q, t, H)
+
+
+## Дверь в пролёте галереи: где проём, куда отворяется, открыта ли. Полотно - как у башни.
+static func _way(data: Dictionary, i: int) -> Dictionary:
+	var outs := _pts(data.o)
+	var p := outs.slice(int(data.posts[i]), int(data.posts[i + 1]) + 1)
+	var t := _pts(data.t).slice(int(data.posts[i]), int(data.posts[i + 1]) + 1)
+	var far := PackedFloat32Array([0.0])
+	for j in range(1, p.size()):
+		far.append(far[-1] + p[j].distance_to(p[j - 1]))
+	var w := minf(DOOR.x + 0.04, far[-1] - 0.14)
+	var a := (far[-1] - w) * 0.5
+	var pa: Vector3 = _go(p, far, a)[0]
+	var pb: Vector3 = _go(p, far, a + w)[0]
+	var x := (pb - pa).normalized()
+	var H := float(data.get("tall", ROOM))
+	var l := t[clampi(p.size() / 2, 0, t.size() - 1)]
+	var ins := _pts(data.i)
+	var out := ((pa + pb) * 0.5 - ins[int(data.posts[i])].lerp(ins[int(data.posts[i + 1])], 0.5)) * Vector3(1, 0, 1)
+	var n := Vector3(-x.z, 0, x.x)
+	return {"id": "w%d" % i, "u0": a, "u1": a + w, "far": far, "p": (pa + pb) * 0.5, "x": x, "up": (l / H + Vector3.UP).normalized(), "w": w - 0.11, "n": 1, "to": n if n.dot(out) > 0.0 else -n, "a": 2.3, "glazed": true, "open": (data.walls[i] as Array).size() > 3 and data.walls[i][3]}
+
+
+## Карниз, а где выше нет яруса - скат крыши от борта.
+static func _eaves(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, q: PackedVector3Array, t: PackedVector3Array, H: float) -> void:
+	s.mark("cornice")
+	_plump(s, p, t, H, H - 0.13, H + 0.03, 0.130, Shaped.DARK.lightened(0.08), 12.0)
+	if data.has("tall"):
+		return
+	for r in 4:
+		s.mark("roof:%d" % r)
+		for j in p.size() - 1:
+			var v := []
+			for k: int in [j, j + 1]:
+				var o := p[k] + t[k] + (p[k] - q[k]).normalized() * 0.14 + Vector3(0, H - 0.02, 0)
+				var u := q[k] + t[k] + Vector3(0, H + 0.42, 0)
+				v.append(o.lerp(u, r / 4.0) + Vector3(0, 0.03 * r, 0))
+				v.append(o.lerp(u, (r + 1.08) / 4.0) + Vector3(0, 0.03 * r, 0))
+			var col := Shaped.DARK.lightened(0.05 + 0.05 * (r % 2))
+			var mid: Vector3 = (v[0] + v[3]) * 0.5
+			s.quad(v[0], v[2], v[3], v[1], Vector3.UP, col, 12.0, mid)
+			var dn := Vector3(0, -0.045, 0)
+			s.quad(v[0] + dn, v[2] + dn, v[3] + dn, v[1] + dn, Vector3.DOWN, col.darkened(0.2), 12.0, mid)
+			s.quad(v[0], v[2], v[2] + dn, v[0] + dn, (p[j] - q[j]).normalized(), col.darkened(0.12), 12.0, mid)
 
 
 static func _door(s: Shaped.Soup, q: Dictionary) -> void:
@@ -894,8 +1359,9 @@ static func shapes(data: Dictionary) -> Array[Shape3D]:
 	var only: bool = data.get("only", false)
 	var h := float(data.h)
 	var n := outs.size()
-	var posts: Array = data.posts
+	var posts: Array = (data.posts as Array).map(func(k: float) -> int: return int(k))  # после загрузки числа дробные, и номер столба в списке не нашёлся бы
 	var gap := int(data.get("gap", -1))
+	var more := (data.get("also", []) as Array).map(func(g: Variant) -> int: return int(g))  # проходы у второй лестницы
 	var i := 0
 	while i < n - 1:
 		var j := mini(i + 1, n - 1)
@@ -905,7 +1371,9 @@ static func shapes(data: Dictionary) -> Array[Shape3D]:
 			var c := ConvexPolygonShape3D.new()
 			c.points = PackedVector3Array([ins[i], ins[j], outs[i], outs[j], ins[i] - Vector3(0, 0.12, 0), ins[j] - Vector3(0, 0.12, 0), outs[i] - Vector3(0, 0.12, 0), outs[j] - Vector3(0, 0.12, 0)])
 			out.append(c)
-		var open := gap >= 0 and i >= int(posts[gap]) and j <= int(posts[gap + 1])
+		var open := false
+		for g: int in ([gap] if gap >= 0 else []) + more:
+			open = open or i >= int(posts[g]) and j <= int(posts[g + 1])
 		if not open and (only or outs[i].distance_to(ins[i]) > 0.2 or outs[j].distance_to(ins[j]) > 0.2):
 			var a := outs[i] if not only else (ins[i] + outs[i]) * 0.5
 			var b := outs[j] if not only else (ins[j] + outs[j]) * 0.5
@@ -916,13 +1384,15 @@ static func shapes(data: Dictionary) -> Array[Shape3D]:
 			if _shut(data, bay):
 				var H := float(data.get("tall", ROOM))
 				var c := _wall(a, b, H)
+				var way: bool = data.walls[bay][2] == "exit"
 				var pts := c.points
 				var ta := Vector3(data.t[i * 2], 0, data.t[i * 2 + 1])
 				var tb := Vector3(data.t[j * 2], 0, data.t[j * 2 + 1])
 				for k in 4:
 					pts[4 + k] += ta if k < 2 else tb
 				c.points = pts
-				out.append(c)
+				if not way:
+					out.append(c)
 				if not data.has("tall"):
 					var roof := ConvexPolygonShape3D.new()
 					var u := Vector3(0, H + 0.42, 0)
@@ -933,8 +1403,35 @@ static func shapes(data: Dictionary) -> Array[Shape3D]:
 				out.append(_wall(a, b, h))
 		i = j
 	for q: Dictionary in data.get("doors", []):
-		out.append(leaf(q))
+		out.append_array(Jamb.shapes(q, 1, q.get("open", false)))
+	for k in (data.get("walls", []) as Array).size():
+		if data.walls[k][2] == "exit" and k < posts.size() - 1:
+			_way_shapes(data, k, out)
 	return out
+
+
+## Пролёт с выходом: простенки по бокам, притолока и полотно двери.
+static func _way_shapes(data: Dictionary, i: int, out: Array[Shape3D]) -> void:
+	var g := _way(data, i)
+	var outs := _pts(data.o)
+	var H := float(data.get("tall", ROOM))
+	var p0 := outs[int(data.posts[i])]
+	var p1 := outs[int(data.posts[i + 1])]
+	var up: Vector3 = (g.up as Vector3) / maxf((g.up as Vector3).y, 0.2)
+	var a: Vector3 = (g.p as Vector3) - (g.x as Vector3) * (float(g.u1) - float(g.u0)) * 0.5
+	var b: Vector3 = (g.p as Vector3) + (g.x as Vector3) * (float(g.u1) - float(g.u0)) * 0.5
+	for q: Array in [[p0, a, 0.0], [b, p1, 0.0], [a, b, DOOR.y + 0.08]]:
+		if (q[0] as Vector3).distance_to(q[1]) < 0.06:
+			continue
+		var c := _wall(q[0], q[1], H - float(q[2]))
+		var pts := c.points
+		for k in pts.size():
+			pts[k] += up * float(q[2]) + ((up - Vector3.UP) * (H - float(q[2])) if k > 3 else Vector3.ZERO)
+		c.points = pts
+		out.append(c)
+	for w: Array in Turret._wings(g):
+		var o: Vector3 = w[0] + (w[1] as Vector3) * float(w[3]) * 0.5
+		out.append(Shaped._hull_of(o + (g.up as Vector3) * 0.03, o + (g.up as Vector3) * DOOR.y, (w[1] as Vector3) * float(w[3]) * 0.5, (w[2] as Vector3) * 0.03))
 
 
 static func leaf(q: Dictionary) -> ConvexPolygonShape3D:
@@ -954,6 +1451,20 @@ static func _wall(a: Vector3, b: Vector3, h: float) -> ConvexPolygonShape3D:
 	var c := ConvexPolygonShape3D.new()
 	c.points = PackedVector3Array([a + z, a - z, b + z, b - z, a + z + Vector3(0, h, 0), a - z + Vector3(0, h, 0), b + z + Vector3(0, h, 0), b - z + Vector3(0, h, 0)])
 	return c
+
+
+## Пол балкона под точкой в его осях, или -999.
+static func floor_at(data: Dictionary, p: Vector3, pad: float) -> float:
+	if data.get("only", false) or p.y < -0.12:
+		return -999.0
+	var q := Vector2(p.x, p.z)
+	var ins := _pts(data.i)
+	var outs := _pts(data.o)
+	for i in ins.size() - 1:
+		var f := PackedVector2Array([Vector2(ins[i].x, ins[i].z), Vector2(ins[i + 1].x, ins[i + 1].z), Vector2(outs[i + 1].x, outs[i + 1].z), Vector2(outs[i].x, outs[i].z)])
+		if pad > 1.0 or Geometry2D.is_point_in_polygon(q, f):
+			return 0.0
+	return -999.0
 
 
 # --- кнопки
@@ -1018,6 +1529,9 @@ static func modes(a: Acts, rail: bool) -> void:
 	if not rail:
 		a.list.append(Acts.act(Lang.t("Вынос %s м") % G.fmt(DEPS[dep]), "@tilt", "", 0.0, func() -> void: dep = (dep + 1) % DEPS.size()))
 		a.list.append(Acts.act(Lang.t("Форма: %s") % SHAPES[shape], "@tilt", "", 0.0, func() -> void: shape = (shape + 1) % SHAPES.size()))
+		if shape == 2:
+			a.list.append(Acts.act(Lang.t("Выходов: %d") % exits_, "@tilt", "", 0.0, func() -> void: exits_ = (exits_ + 1) % 5))
+			a.list.append(Acts.act(Lang.t("Выходы: %s") % SPOTS[place], "@tilt", "", 0.0, func() -> void: place = (place + 1) % SPOTS.size()))
 
 
 ## Готовый балкон: поменять перила и вынос, прорубить дверь, открыть её.
@@ -1040,7 +1554,30 @@ static func options(a: Acts, q: Build.Piece) -> void:
 				Yard.replace(p, s.host, o)
 				Yard.touch()
 				G.snd.at("door_close" if open else "door_open", q.xf.origin), true))
+	if p.data.get("over", false):
+		a.label += Lang.t(", на всю корму\nВыходов из галереи: %d") % (p.data.exits as Array).size()
+		if a.hand_kind() in ["axe", "saw", "hammer"]:
+			var n := (p.data.exits as Array).size() % 4 + 1
+			a.list.append(Acts.act(Lang.t("Сменить перила"), "@turn", "", 0.4, func() -> void: remake(s, p, {"style": (int(p.data.style) + 1) % STYLES.size()})))
+			a.list.append(Acts.act(Lang.t("Выходов: %d") % n, "@turn", "", 0.5, func() -> void: remake(s, p, {"count": n})))
+			var w := (WHERE.find(str(p.data.where)) + 1) % WHERE.size()
+			a.list.append(Acts.act(Lang.t("Выходы: %s") % SPOTS[w], "@turn", "", 0.5, func() -> void: remake(s, p, {"where": WHERE[w]})))
+		return
 	if not only:
+		for i in (p.data.get("walls", []) as Array).size():
+			if p.data.walls[i][2] != "exit":
+				continue
+			var g := _way(p.data, i)
+			var o := me - (g.p as Vector3)
+			if Vector2(o.x, o.z).length() < 1.0 and me.y > 0.06:
+				a.list.append(Acts.act(Lang.t("Закрыть") if g.open else Lang.t("Открыть"), "@hand", "take", 0.3, func() -> void:
+					var d: Dictionary = p.data.duplicate(true)
+					d.walls[i].resize(3)
+					if not g.open:
+						d.walls[i].append(true)
+					Yard.replace(p, s.host, d)
+					Yard.touch()
+					G.snd.at("door_close" if g.open else "door_open", q.xf.origin), true))
 		var bay := bay_at(p.data, me)
 		var cur: String = str(p.data.walls[bay][2]) if _shut(p.data, bay) else ""
 		var next: String = ["", "win", "wall"][(["", "win", "wall"].find(cur) + 1) % 3]
@@ -1052,5 +1589,36 @@ static func options(a: Acts, q: Build.Piece) -> void:
 		a.list.append(Acts.act(Lang.t("Сменить перила"), "@turn", "", 0.4, func() -> void: remake(s, p, {"style": (int(p.data.style) + 1) % STYLES.size()})))
 		if not only:
 			a.list.append(Acts.act(Lang.t("Прорубить дверь"), a.hand_id(), "strike", 1.0, func() -> void: door(s, p, hit)))
+			if (p.data.get("walls", []) as Array).any(func(w: Array) -> bool: return str(w[2]) in ["win", "wall"]) and not _all(s).any(func(o: Build.Piece) -> bool: return o.data.get("over", false) and absf(float(o.data.y) - float(p.data.y)) < 0.3):
+				a.list.append(Acts.act(Lang.t("Балкон снаружи галереи"), "plank", "put", 1.4, func() -> void: girdle(s, p)))
 	elif p.data.has("gap"):
 		a.list.append(Acts.act(Lang.t("Проход дальше"), "@turn", "", 0.3, func() -> void: remake(s, p, {"gap": (int(p.data.gap) + 1) % ((p.data.posts as Array).size() - 1)})))
+
+
+## Обвести закрытую галерею балконом из досок в рюкзаке.
+static func girdle(s: Yard.Ship, p: Build.Piece) -> void:
+	var r := whole(s, float(p.data.y), {"dep": DEPS[dep], "style": style, "n": maxi(1, exits_), "where": WHERE[place]})
+	if not r.has("data"):
+		G.say(str(r.bad), "bad")
+		return
+	if not G.player.bag.spend("plank", int(r.cost)):
+		G.say(Lang.t("Нужно досок: %d") % int(r.cost), "bad")
+		return
+	if s.host:
+		s.host.attach("plank", r.xf, r.size, r.data)
+	else:
+		G.build.add("plank", r.xf, r.size, r.data)
+	Yard.touch()
+	placed(s, r.data)
+	Yard.touch()
+	G.snd.at("nail", G.player.global_position)
+
+
+## Балкон снаружи галереи сняли: выходы в её стене снова окна.
+static func shut(q: Build.Piece) -> void:
+	var s := Yard.ship_of(q)
+	if s == null or not q.data.get("over", false):
+		return
+	var got := openings(s, {"y": q.data.y, "exits": []})
+	if not got.is_empty():
+		remake(s, got[0], {"walls": got[1]})

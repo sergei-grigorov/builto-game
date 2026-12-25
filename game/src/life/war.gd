@@ -51,6 +51,8 @@ func tick(dt: float) -> void:
 				var t := a
 				a = b
 				b = t
+			if G.folk.elder.heads(a):
+				continue  # в поход ведёт только приказ старосты: см. Ties.march
 			strike(a, b)
 
 
@@ -244,6 +246,8 @@ func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> 
 	a.pop = maxi(2, int(a.pop) - lost_a)
 	b.pop = maxi(2, int(b.pop) - lost_b)
 	var known: bool = (a.seen or b.seen) and not quiet
+	if not quiet:
+		G.folk.elder.ties.fought.call_deferred(a, b, win)
 	if win:
 		b.lord = a.id
 		for k: String in a.knows:
@@ -277,7 +281,8 @@ func touched(q: Person) -> void:
 	if raid.is_empty():
 		return
 	var side: Dictionary = raid.b if q.village == raid.a else raid.a
-	side.rep = int(side.rep) + 6
+	G.folk.thanks(side, 6.0, "fight")
+	G.folk.grudge.saw(q.village, side)
 	q.village.rep = int(q.village.rep) - 8
 	for o: Person in _alive(raid.men if q.village == raid.a else raid.foes):
 		(o.brain as Warrior).mad = true

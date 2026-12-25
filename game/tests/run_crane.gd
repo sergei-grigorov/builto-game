@@ -76,11 +76,11 @@ func run(t: Node, seed_v: int) -> void:
 	P.bag.touch()
 	await t.aim(pal.global_position)
 	print("    ", t.names())
-	await t.do("Погрузить")
+	await t.do("Положить: ")
 	P.bag.slots[3] = {"id": "ore_iron", "n": 12}
-	await t.do("Погрузить")
+	await t.do("Положить: ")
 	P.bag.slots[3] = {"id": "log", "n": 2}
-	await t.do("Погрузить")
+	await t.do("Положить: ")
 	t.ok(int(Cargo.weight(pal.st)) > 100, "на палете " + Cargo.note(pal.st))
 	P.bag.sel = 4
 	P.bag.touch()

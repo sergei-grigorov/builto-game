@@ -28,6 +28,7 @@ func options(_a: Acts, _q: Person) -> bool:
 
 
 static func to(q: Person, p: Vector3) -> Vector3:
+	q._ask = p
 	return (p - q.global_position) * Vector3(1, 0, 1)
 
 
@@ -47,7 +48,7 @@ static func _wear(b: Brain) -> String:
 	var ship: Variant = b.get("ship")
 	if ship is Vehicle:
 		return "captain" if b.get("helm") == true and (ship as Vehicle)._len > 9.0 else "sailor"
-	return "sailor" if b is Dockside.Oarsman or b is Skiff.Boatman else ""
+	return "sailor" if b is Tender.Oarsman or b is Skiff.Boatman else ""
 
 
 ## Поставить жителя на землю в этом месте.

@@ -202,7 +202,7 @@ static func owe(v: Dictionary) -> void:
 	v.erase("parted")
 	G.folk.war.apart(v)
 	var n := (v.done as Array).size()
-	v.owed = {"t": v.last, "n": clampi(int(gone * pace(v) + float(v.work) * 0.6), 0, maxi(0, limit(v) - count(v))), "k": 0, "was": n}
+	v.owed = {"t": v.last, "n": clampi(int(gone * pace(v) + float(v.work) * 0.6), 0, maxi(G.folk.elder.steward.line(v), limit(v) - count(v))), "k": 0, "was": n}
 	v.work = 0.0
 	Ruins.pass_days(v, gone)
 	v.last = G.sky.time

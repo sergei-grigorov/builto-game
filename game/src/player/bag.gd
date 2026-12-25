@@ -72,6 +72,7 @@ func gain(st: Dictionary, at := Vector3.INF) -> void:
 	st = st.duplicate()
 	if not Items.has(st.id):
 		return
+	Ration.claim(st)
 	var was: int = st.n
 	if not left.is_empty() and same(left, st) and limit_of(st) > 1:
 		st.n = merge(left, st)

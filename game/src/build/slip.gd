@@ -7,6 +7,62 @@ const LIMIT := 60000
 static var _look := {"id": -1, "t": 0, "d": {}}
 
 
+## Весь стапель, которому принадлежит секция: {top, low - концы, dir - вниз к воде, len, dry - сколько от верха до воды}.
+static func line(p: Build.Piece) -> Dictionary:
+	var x := (p.xf.basis.x * Vector3(1, 0, 1)).normalized()
+	var all: Array[Build.Piece] = [p]
+	var i := 0
+	while i < all.size():
+		for id in G.build.structure.near(all[i].xf.origin, Fittings.SLIP.x + 0.6):
+			var q: Build.Piece = G.build.parts.get(id)
+			if q and not q in all and q.data.get("form", "") == "slipway" and absf((q.xf.basis.x * Vector3(1, 0, 1)).normalized().dot(x)) > 0.94:
+				var d := (q.xf.origin - all[i].xf.origin) * Vector3(1, 0, 1)
+				if d.length() < Fittings.SLIP.x + 0.5 and absf(d.dot(x)) > d.length() * 0.9:
+					all.append(q)
+		i += 1
+	var a := Vector3.INF
+	var b := Vector3.INF
+	for q in all:
+		for s: float in [-0.5, 0.5]:
+			var e := q.xf * Vector3(q.size.x * s, 0, 0)
+			if a == Vector3.INF or (e - a).dot(x) < 0.0:
+				a = e
+			if b == Vector3.INF or (e - b).dot(x) > 0.0:
+				b = e
+	var top := a if a.y >= b.y else b
+	var low := b if a.y >= b.y else a
+	var dir := ((low - top) * Vector3(1, 0, 1)).normalized()
+	var l := G.flat(low - top).length()
+	var dry := 0.0
+	while dry < l:
+		var q := top + dir * dry
+		var w := G.world.water_level(q.x, q.z)
+		if w > -900.0 and w > G.world.top(q.x, q.z) + 0.1:
+			break
+		dry += 0.5
+	return {"top": top, "low": low, "dir": dir, "len": l, "dry": minf(dry, l), "ids": all.map(func(q: Build.Piece) -> int: return q.id)}
+
+
+## Ближайший стапель игрока.
+static func close(p: Vector3, r: float) -> Dictionary:
+	var best: Build.Piece = null
+	for id in G.build.structure.near(p, r):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.folk == 0 and q.data.get("form", "") == "slipway" and (best == null or q.xf.origin.distance_to(p) < best.xf.origin.distance_to(p)):
+			best = q
+	return line(best) if best else {}
+
+
+## Где на стапеле середина судна такой длины: целиком на полозьях, у верхнего конца, чтобы корма не висела над водой.
+static func berth(d: Dictionary, l: float) -> Vector3:
+	return (d.top as Vector3) + (d.dir as Vector3) * (l * 0.5 + 0.4 if float(d.len) > l + 0.8 else float(d.len) * 0.5)
+
+
+## Сколько секций добавить вверх по берегу, чтобы судно встало на сушу целиком.
+static func short(d: Dictionary, l: float) -> int:
+	return maxi(0, ceili((l + 0.4 - float(d.dry)) / Fittings.SLIP.x - 0.2))
+
+
 ## Полоз: длинное бревно или брус на земле, заметно наклонённое.
 static func rail(p: Build.Piece) -> bool:
 	if p.data.get("form", "") == "slipway":
@@ -28,8 +84,8 @@ static func survey(id: int) -> Dictionary:
 	var keel := false
 	for i in ids:
 		var p: Build.Piece = b.parts.get(i)
-		if p == null or p.folk > 0 or p.data.has("poly"):
-			continue
+		if p == null or p.folk > 0 or p.data.has("poly") or p.data.has("scaf"):
+			continue  # леса - не корпус, не подпорка и не полоз
 		if Shaped.of(p.data) and p.data.form != "slipway":
 			hull[i] = true
 			keel = keel or p.data.form == "keel"
@@ -86,7 +142,8 @@ static func hint(p: Build.Piece) -> String:
 		return ""
 	if p.id in d.props:
 		var n: int = (d.props as Array).size()
-		return Lang.t("Подпорка: выбьешь - судно пойдёт в воду") if n <= 2 else Lang.t("Подпорка: держит судно, всего их %d") % n
+		var woods := Lang.t(". Вокруг леса: сперва убери леса") if (d.hull as Dictionary).keys().any(func(i: int) -> bool: return G.build.parts.has(i) and (G.build.parts[i] as Build.Piece).item == "keel" and Scaffold.around(G.build.parts[i])) else ""
+		return (Lang.t("Подпорка: выбьешь - судно пойдёт в воду") if n <= 2 else Lang.t("Подпорка: держит судно, всего их %d") % n) + woods
 	if p.id in d.rails:
 		return Lang.t("Полоз стапеля. Подпорок осталось: %d") % (d.props as Array).size()
 	return ""

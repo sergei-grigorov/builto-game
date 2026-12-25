@@ -127,7 +127,7 @@ func tick(dt: float) -> void:
 			_resume()
 	var me := lead()
 	for s in crews():
-		if s != me and line and s.vessel and me.vessel:
+		if s != me and line and s.vessel and me.vessel and s.court.mutiny.riot.is_empty():
 			# Паруса и якорь - как у флагмана.
 			s.go = not me.vessel.moored and halted <= 0.0
 			s.canvas = me.canvas

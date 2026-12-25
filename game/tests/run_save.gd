@@ -16,7 +16,7 @@ func run(t: Node, seed_v: int) -> void:
 	f.fuel = 300.0
 	f.ignite()
 	f.put({"id": "meat", "n": 1, "f": 1.0})
-	G.folk.spawn_boat(Transform3D(Basis.IDENTITY, o + Vector3(0, 3, -6)), 4.6, 1.6, false)
+	G.folk.spawn_boat(Transform3D(Basis.IDENTITY, o + Vector3(0, 3, -6)))
 	var cow := G.fauna.add("cow", o + Vector3(3, 1, 3))
 	cow.tame = true
 	await t.sec(1.5)

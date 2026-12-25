@@ -53,10 +53,21 @@ func run(t: Node, seed_v: int) -> void:
 		v.stock = {"plank": 20, "bread": 12, "rope": 6}
 		var coins := int(v.coins)
 		var ok := H.set_out(v, w, ship)
-		t.ok(ok, "рейс снаряжён: %s" % (str(H.trips[0].load) if ok else ""))
+		t.ok(ok, "рейс снаряжён")
 		if ok:
 			var tr: Dictionary = H.trips[0]
+			var load := F.freight.of_trip(tr)
+			t.ok(load != null and load.lots.size() > 2 and int(v.stock.plank) < 20, "товар выносят к судну: нош %d" % (load.lots.size() if load else 0))
 			tr.t = 0.0
+			Engine.time_scale = 4.0
+			var ashore := 0
+			for i in 300:
+				await t.sec(2.0)
+				ashore += load.count("shore")
+				if tr.leg == "out":
+					break
+			Engine.time_scale = 1.0
+			t.ok(load.over and ashore > 0 and int((tr.load as Dictionary).get("plank", 0)) > 0, "погрузили с берега: %s, на берегу лежало %d замеров" % [tr.load, ashore])
 			await t.sec(12.0)
 			t.ok(tr.leg == "out" and G.flat(ship.global_position).distance_to(G.flat(G.vec(tr.home))) > 5.0, "в пути, прошли %.0f м, людей %d" % [G.flat(ship.global_position).distance_to(G.flat(G.vec(tr.home))), (H._men.get(tr.id, []) as Array).size()])
 			await Y._look(t, ship.global_position + Vector3(0, 0.8, 0), Vector3(5, 3, 5), "ha_trip")
@@ -70,7 +81,17 @@ func run(t: Node, seed_v: int) -> void:
 			if tr.leg != "stay":
 				print("    fresh ", tr.get("fresh"), " way ", tr.way)
 				print("    рейс: ", tr.leg, " точек ", (tr.way as Array).size(), " мель ", tr.stuck, " час ", G.sky.hour(), " t ", tr.t)
-			t.ok(tr.leg == "stay" and int((w.get("stock", {}) as Dictionary).get("plank", 0)) > 0, "дошли, товар на прилавке соседей")
+			var was := int((w.get("stock", {}) as Dictionary).get("plank", 0))
+			w.stock_day = G.sky.day()
+			var out := F.freight.of_trip(tr)
+			t.ok(tr.leg == "stay" and out != null, "дошли, разгружаются")
+			for i in 100:
+				G.sky.time += 0.01
+				w.stock_day = G.sky.day()
+				await t.sec(0.6)
+				if out == null or out.over:
+					break
+			t.ok(out.over and int((w.get("stock", {}) as Dictionary).get("plank", 0)) > was, "товар на прилавке соседей: досок %d -> %d" % [was, int((w.get("stock", {}) as Dictionary).get("plank", 0))])
 			for i in 260:
 				G.sky.time += 0.02
 				await t.sec(0.05)
@@ -173,6 +194,7 @@ func run(t: Node, seed_v: int) -> void:
 		H.trips.clear()
 		if H.set_out(v, w, ship):
 			var tr: Dictionary = H.trips[-1]
+			F.freight._clock(F.freight.of_trip(tr), 9.0)  # погрузка здесь ни при чём
 			tr.t = 0.0
 			await t.sec(3.0)
 			await _near(t, ship)
@@ -224,6 +246,7 @@ func run(t: Node, seed_v: int) -> void:
 		H.trips.clear()
 		if H.set_out(v, w, ship):
 			var tr: Dictionary = H.trips[-1]
+			F.freight._clock(F.freight.of_trip(tr), 9.0)
 			tr.t = 9.0
 			P.set_physics_process(true)
 			P.bag.gain({"id": "bread", "n": 12})
@@ -266,6 +289,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(3.0)
 		if H.set_out(v, w, ship):
 			var tr: Dictionary = H.trips[-1]
+			F.freight._clock(F.freight.of_trip(tr), 9.0)
 			tr.t = 9.0
 			P.set_physics_process(false)
 			P.global_position = ship.global_position + Vector3(0, 7, 0)
@@ -310,6 +334,7 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	if not ok:
 		return
 	var tr: Dictionary = H.trips[-1]
+	G.folk.freight._clock(G.folk.freight.of_trip(tr), 9.0)
 	tr.t = 0.0
 	await t.sec(3.0)
 	await _near(t, ship)

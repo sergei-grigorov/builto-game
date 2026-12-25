@@ -196,8 +196,8 @@ static func _edge(v: Dictionary) -> Vector3:
 ## Угостить всех, кто сидит: добрая слава и люди охотнее идут в отряд.
 func treat(v: Dictionary, t: Transform3D) -> void:
 	v.treat = G.sky.day()
-	v.rep = int(v.rep) + 3
-	v.kind = minf(4.0, float(v.get("kind", 0.0)) + 0.5)
+	G.folk.thanks(v, 3.0, "food")
+	G.folk.warm(v, 0.5)
 	for q: Person in guests(t):
 		q.dine(14.0)
 	G.snd.ui("coin")

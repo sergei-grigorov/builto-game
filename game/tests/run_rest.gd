@@ -45,6 +45,33 @@ func run(t: Node, seed_v: int) -> void:
 	await t.do("Сесть")
 	t.ok(P.rest == "sit", "сел на стул")
 	P.stand_up()
+	# Еда сидя и лёжа, у огня - жарить и снимать, не вставая.
+	await t.put(t.ground(o.x, o.z) + Vector3(0, 0.3, 0))
+	var fp: Vector3 = t.ground(o.x + 1.5, o.z)
+	var f := G.fires.make(fp + Vector3(0, 0.02, 0), "campfire")
+	f.on = "spit"
+	f.fuel = 600.0
+	f.rebuild()
+	f.ignite()
+	for how: String in ["sit", "lie"]:
+		P.settle(how, P.global_position)
+		t.hold("meat_cooked", 3)
+		P.food = 30.0
+		await t.sec(1.2)
+		await t.aim(t.ground(o.x - 1.4, o.z + 0.4))
+		var first: String = G.player.acts.list[0].n
+		await t.do("Съесть")
+		await t.sec(0.3)
+		t.ok(first == "Съесть" and P.food > 40.0 and P.rest == how, "%s: ест, сытость %.0f, кнопки: %s" % [how, P.food, t.names()])
+		await t.shot("r_eat_" + how)
+	P.settle("sit", P.global_position)
+	t.hold("meat", 2)
+	await t.sec(1.0)
+	await t.aim(f.global_position + Vector3(0, 0.15, 0))
+	print("    сырое у огня: ", t.names())
+	t.ok(G.player.acts.target == f and t.has_act("Встать") >= 0 and t.has_act("Встать") < 3, "сидя видно огонь, «Встать» под рукой")
+	P.stand_up()
+	G.fires.drop(f)
 	# Сон на земле.
 	await t.put(t.ground(o.x, o.z) + Vector3(0, 0.3, 0))
 	G.sky.time = floorf(G.sky.time) + 0.95

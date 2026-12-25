@@ -156,8 +156,8 @@ private:
     [[nodiscard]] float road_gap(float x, float z) const;
     void clods(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const;
     void pebbles(std::int32_t cx, std::int32_t cz, std::vector<float>& out) const;
-    bool pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept,
-              std::vector<float>& drop) const;
+    bool pits(std::int32_t cx, std::int32_t cz, std::vector<float>& kept, std::vector<float>& drop,
+              std::vector<float>* grit = nullptr, std::vector<float>* fresh = nullptr) const;
     [[nodiscard]] float road_share(float x, float z) const;
     /// Лежит ли здесь дёрн или снег на нетронутой земле: 0,5 - край, у скал, пляжей и круч -
     /// меньше.

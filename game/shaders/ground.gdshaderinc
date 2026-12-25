@@ -32,6 +32,11 @@ float bump(vec2 uv, vec3 n, float fresh, float deep, vec2 made, float dist) {
 	return -(stony * st(0.66, 0.36, uv.x) * SINK + (1.0 - stony) * st(0.70, 0.40, uv.x) * mix(LOOSE, CLOD, bank)) * close;
 }
 
+/// Доля песка среди того, что не трава: граница с землёй идёт плавной линией, а не по рёбрам сетки.
+float sandy(vec2 uv, vec2 uv2) {
+	return uv2.x > 1.01 ? uv2.x : min(uv2.x / max(1.0 - uv.x, 0.08), 1.0);
+}
+
 /// Уровень картинки считаем сами: на стыке слоёв у движка он скачет, и по краю бежит кайма.
 float level_at(vec3 look, float dist, vec3 n, float zoom, float rows) {
 	return log2(dot_size(dist, abs(dot(look, n)) / dist, zoom, rows) * (TILE * 1024.0));

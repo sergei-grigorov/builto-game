@@ -23,7 +23,7 @@ static func _look() -> Array:
 		return []
 	var v := F.at(p.global_position, 70.0, true)
 	if not v.is_empty() and not v.has("empty"):
-		return [str(v.name) + (Lang.t(", большой город") if v.get("city", false) else Lang.t(", город") if v.get("town", false) else ""), fame(v)]
+		return [str(v.name) + (Lang.t(", большой город") if v.get("city", false) else Lang.t(", город") if v.get("town", false) else "") + F.elder.tag(v), fame(v)]
 	if p.deck != null:
 		var crew := F.fleet.of(p.deck)
 		if crew != null and not crew.mates.is_empty():
@@ -46,9 +46,9 @@ static func fame(v: Dictionary) -> float:
 	return clampf(int(v.get("rep", 0)) / 100.0, -1.0, 1.0)
 
 
-## Настроение своих: обиженные, засидевшиеся в лагере и голодные тянут вниз.
+## Настроение своих: обиженные, засидевшиеся в лагере и голодные тянут вниз, а ещё помнят, по делу ли наказывали: см. Court.
 static func spirit(s: Squad) -> float:
 	var sum := 0.0
 	for m: Dictionary in s.mates:
 		sum += clampf(1.0 - 1.55 * float(m.get("stale", 0.0)) - (0.8 if Exodus.is_sore(m) else 0.0) - (0.4 if m.get("weak", false) else 0.0), -1.0, 1.0)
-	return snappedf(sum / maxi(1, s.mates.size()), 0.01)
+	return snappedf(clampf(sum / maxi(1, s.mates.size()) + s.court.air(), -1.0, 1.0), 0.01)

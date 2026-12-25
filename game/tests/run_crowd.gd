@@ -1,0 +1,155 @@
+extends RefCounted
+## Люди не стоят друг в друге и во весь рост в шалаше: двое из одной точки расходятся (p), вечер у костра деревни (e),
+## лагерь отряда вечером, ночью и утром (c).
+
+
+func run(t: Node, seed_v: int) -> void:
+	await t.begin(seed_v)
+	G.opt.tips = false
+	G.sky.set_weather("clear", 60.0)
+	var a := OS.get_cmdline_user_args()
+	var only: String = a[3] if a.size() > 3 else "pec"
+	for c: String in only:
+		await call("_" + c, t)
+
+
+func _gap(a: Person, b: Person) -> float:
+	return G.flat(a.global_position - b.global_position).length()
+
+
+func _p(t: Node) -> void:
+	var v: Dictionary = G.folk.around(G.player.global_position, 2)[0]
+	var Y: RefCounted = load("res://tests/run_yard.gd").new()
+	var o: Vector3 = await Y._flat(t)
+	await t.stand(o + Vector3(6, 0.4, 0))
+	G.sky.time = floorf(G.sky.time) + 0.42
+	var men: Array[Person] = []
+	for i in 5:
+		var q := Brain.spawn(v, 900 + i, "trader", o, Brain.new())
+		q.global_position = o + Vector3(0, 0.2, 0)
+		men.append(q)
+	await t.sec(5.0)
+	var least := 9.0
+	for i in 5:
+		for j in i:
+			least = minf(least, _gap(men[i], men[j]))
+	t.ok(least > 0.5, "пятеро из одной точки разошлись: ближе всего %.2f м" % least)
+	var far := 0.0
+	for q in men:
+		far = maxf(far, G.flat(q.global_position - o).length())
+	t.ok(far < 2.5, "но остались рядом: дальше всех %.1f м" % far)
+	for q in men:
+		G.folk.people.erase(q)
+		q.queue_free()
+
+
+## Замер по всем парам раз в четверть секунды: [пар-замеров, слившихся (ближе 0,35 м), худший случай, замеров подряд, кто].
+func _watch(t: Node, men: Callable, sec: float) -> Array:
+	var n := 0
+	var bad := 0
+	var least := 9.0
+	var hold := {}  # пара -> сколько замеров подряд вместе
+	var long := 0
+	var who := {}
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < sec * 1000.0:
+		await t.sec(0.25)
+		var all: Array = men.call()
+		for i in all.size():
+			for j in i:
+				var a: Person = all[i]
+				var b: Person = all[j]
+				if a._lying or b._lying or absf(a.global_position.y - b.global_position.y) > 1.2 or not a._way.is_empty() or not b._way.is_empty():
+					continue
+				n += 1
+				var g := _gap(a, b)
+				var k := "%d:%d" % [a.get_instance_id(), b.get_instance_id()]
+				if g < 0.35:
+					bad += 1
+					hold[k] = int(hold.get(k, 0)) + 1
+					long = maxi(long, hold[k])
+					if int(hold[k]) > 2:
+						who["%s %s %s | %s %s %s, до дома %.1f и %.1f" % [a.role, a.state, a._steps.map(func(e: Dictionary) -> String: return e.do), b.role, b.state, b._steps.map(func(e: Dictionary) -> String: return e.do), a.global_position.distance_to(a.home), b.global_position.distance_to(b.home)]] = hold[k]
+				else:
+					hold.erase(k)
+				least = minf(least, g)
+	return [n, bad, least, long, who]
+
+
+func _e(t: Node) -> void:
+	var v := {}
+	for q in G.folk.around(G.player.global_position, 14):
+		if q.style == "wood" and not q.has("empty") and not Fate.holds(q):
+			Ages.hurry(q)
+			if int(q.pop) > 5:
+				v = q
+				break
+	G.sky.time = floorf(G.sky.time) + 0.70
+	await t.stand(t.ground(v.fire.x + 7, v.fire.z + 5) + Vector3(0, 0.6, 0))
+	var men := func() -> Array: return G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and q.is_inside_tree())
+	await t.till(func() -> bool: return (men.call() as Array).size() > 4, 30.0)
+	Engine.time_scale = 2.0
+	await t.sec(20.0)
+	G.sky.time = floorf(G.sky.time) + 0.79
+	var most := [0]
+	var fireside := func() -> Array:
+		G.sky.time = minf(G.sky.time, floorf(G.sky.time) + 0.83)
+		most[0] = maxi(most[0], (men.call() as Array).filter(func(q: Person) -> bool: return q.state == "sit" and q.global_position.distance_to(v.fire) < 4.5).size())
+		return men.call()
+	var w := await _watch(t, fireside, 35.0)
+	print("    людей %d, у огня сидят %d, замеров %d, слились %d, ближе всего %.2f м, дольше всего %d замеров подряд" % [(men.call() as Array).size(), most[0], w[0], w[1], w[2], w[3]])
+	t.ok(most[0] > 1, "вечером сидят у огня: %d" % most[0])
+	t.ok(w[3] < 6 and float(w[1]) < 0.01 * maxf(1.0, float(w[0])), "не сидят и не стоят друг в друге: %d из %d %s" % [w[1], w[0], w[4]])
+	G.sky.time = floorf(G.sky.time) + 0.86
+	w = await _watch(t, men, 25.0)
+	Engine.time_scale = 1.0
+	t.ok(w[3] < 6 and float(w[1]) < 0.01 * maxf(1.0, float(w[0])), "и дома тоже: %d из %d %s" % [w[1], w[0], w[4]])
+
+
+func _c(t: Node) -> void:
+	var Y: RefCounted = load("res://tests/run_yard.gd").new()
+	var o: Vector3 = await Y._flat(t)
+	await t.stand(o + Vector3(0, 0.4, 0))
+	var s := G.folk.squad
+	s.mates.clear()
+	var v: Dictionary = G.folk.around(o, 2)[0]
+	G.sky.time = floorf(G.sky.time) + 0.36
+	for i in 6:
+		s.mates.append({"village": v.id, "index": 40 + i, "name": "Мирон%d" % i, "trade": ["cook", "build", "wood", "hunt", "mine", "guard"][i], "role": "", "job": "own", "work": "hunter", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(o), "post": G.arr(o), "since": G.sky.time, "near": G.sky.time})
+	await t.sec(1.0)
+	s.make_camp(t.ground(o.x + 5, o.z))
+	s.store = {"log": 30, "bread": 60, "plank": 60, "fiber": 60, "stone": 40, "stick": 40}
+	Engine.time_scale = 4.0
+	await t.till(func() -> bool:
+		G.sky.time = floorf(G.sky.time) + minf(fposmod(G.sky.time, 1.0), 0.6)
+		for m: Dictionary in s.mates:
+			m.near = G.sky.time
+		return s.camp.get("fire", false) and int(s.camp.huts) >= 2 and s._camp_next().is_empty(), 60.0)
+	t.ok(int(s.camp.huts) >= 2, "шалаши стоят: %d" % int(s.camp.huts))
+	var men := func() -> Array: return s.mates.map(func(m: Dictionary) -> Person: return s.person(m)).filter(func(q: Variant) -> bool: return q != null)
+	var bad := [0, 0, ""]
+	var look := func() -> void:
+		for q: Person in men.call():
+			var r := Detour.hut_at(q.global_position, -0.1)
+			if r.is_empty():
+				continue
+			bad[1] += 1
+			if not q._lying and q.state != "sit" and not (q._under and q.state == "idle") and q._duck < 0.55:
+				bad[0] += 1
+				bad[2] = "%s %s %.2f" % [q.state, q._steps.map(func(e: Dictionary) -> String: return e.do), q._duck]
+	var worst := 0
+	var close := 9.0
+	for e: Array in [[0.90, 14.0, "вечер"], [0.98, 14.0, "ночь"], [1.24, 16.0, "утро"]]:
+		G.sky.time = floorf(G.sky.time) + float(e[0])
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < float(e[1]) * 1000.0:
+			var w := await _watch(t, men, 0.6)
+			worst = maxi(worst, int(w[3]))
+			close = minf(close, float(w[2]))
+			look.call()
+		print("    %s: %s" % [e[2], (men.call() as Array).map(func(q: Person) -> String: return q.state)])
+	Engine.time_scale = 1.0
+	t.ok(bad[1] > 0 and bad[0] <= bad[1] / 20, "в шалаше лежат, сидят или согнуты: во весь рост %d из %d %s" % bad)
+	t.ok(worst < 3, "в лагере не стоят друг в друге: ближе всего %.2f м" % close)
+	s.mates.clear()
+	s.camp = {}

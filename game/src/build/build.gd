@@ -36,6 +36,7 @@ class Piece:
 
 var parts: Dictionary = {}  # id -> Piece
 var structure := BuiltoStructure.new()
+var keels: Array[int] = []  # заложенные суда
 var _next := 1
 var _regions: Dictionary = {}  # Vector3i -> {body, bodies, ids, mm, dirty}
 var _shapes: Dictionary = {}
@@ -79,13 +80,13 @@ func _props(p: Piece) -> Vector4:
 	var vol := p.size.x * p.size.y * p.size.z
 	var mass: float = vol * float(s.rho) * fill
 	if d.get("c", "") == "home" or d.get("c", "") == "machine":
-		mass = float(d.w) * 2.0
+		mass = float(p.data.get("kg", float(d.w) * 2.0))
 	if p.item == "mast":
 		# В степсе на киле мачта стоит намертво, на палубе её держат только клинья.
 		return Vector4(vol * float(s.rho) * 0.6, 1e8, 1e8, 40000.0 if p.data.get("step", "") == "keel" else 6000.0)
 	var h := maxf(minf(p.size.y, p.size.z), 0.05)
 	var b := maxf(p.size.y, p.size.z)
-	var firm := 4.0 if p.folk > 0 else 1.0  # жители подбирают прямослойное дерево: полы свайных домов не трещат
+	var firm := 4.0 * float(p.data.get("cab", 1)) if p.folk > 0 or p.data.has("cab") else 1.0  # жители и строители отряда подбирают прямослойное дерево: полы не трещат
 	return Vector4(maxf(mass, 0.5), float(s.bend) * b * h * h * firm, float(s.crush) * maxf(0.02, minf(p.size.x, 1.0) * p.size.z), float(s.joint) * (0.2 if p.data.has("sev") else 1.0) * (4.0 if p.nailed else 1.6 if p.data.has("pegs") else 1.0) * clampf(vol * 30.0, 0.35, 3.0))
 
 
@@ -93,7 +94,7 @@ func _props(p: Piece) -> Vector4:
 func _press(p: Piece) -> float:
 	if p.data.has("poly") or p.fix != "" or Shaped.of(p.data):
 		return 1e6
-	return float(Items.STUFF[p.stuff].press) * (1.5 if p.nailed else 1.0)
+	return float(Items.STUFF[p.stuff].press) * (1.5 if p.nailed else 1.0) * float(p.data.get("cab", 1))
 
 
 ## Отдать деталь расчёту прочности.
@@ -142,7 +143,7 @@ func _grounded(p: Piece) -> bool:
 		return false
 	if p.data.get("tree", false) or p.fix == "lamp" and (p.data.has("how") or p.data.has("hold")):
 		return true
-	if p.data.get("form", "") == "keel" and float(p.data.get("legs", 0.0)) > 0.0:
+	if p.data.get("form", "") == "keel" and float(p.data.get("legs", 0.0)) > 0.0 or p.data.has("scaf") and p.data.has("foot"):
 		return true
 	var h := p.size * 0.5
 	for x: float in [-0.92, -0.45, 0.0, 0.45, 0.92]:
@@ -185,6 +186,11 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	p.rk = region_of(p.xf.origin)
 	var r := _region(p.rk)
 	r.ids.append(p.id)
+	if p.folk == 0 or data.has("trek") or data.has("tent"):
+		r.free.append(p.id)  # не деревенское: такое люди обходят, см. Detour
+		r.rev += 1
+	if data.get("form", "") == "keel":
+		keels.append(p.id)
 	if data.has("lot"):
 		r.solo = true
 	if Rig.soft(p):
@@ -248,7 +254,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "dirty": false, "lod": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -435,7 +441,7 @@ static func coat(p: Piece) -> Array:
 static func wear(kind: String, full: bool, lod: int) -> String:
 	if kind == "p_arc":
 		return kind if G.has_mesh(kind) else ""  # круглая башня круглая и издали
-	if kind == "p_ring":
+	if kind == "p_ring" or kind.begins_with("p_sign"):
 		return kind if lod < 3 and G.has_mesh(kind) else ""
 	if kind in FINE:
 		# Мостовая, плиты, углы и пояса: под ногами круглые, дальше те же камни проще, совсем вдали - лист с рисунком или сама деталь.
@@ -561,6 +567,8 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 	if item == "plank" and data.has("wares"):
 		# Прилавок палатки: доски спереди и корзины с товаром.
 		return ["p_wares%d" % int(data.wares), [Transform3D(Basis(b.x * (s.x / (2.5 if int(data.wares) < 3 else 1.75)), b.y, b.z), xf.origin + b.y * s.y * 0.5)]]
+	if item == "plank" and data.has("shop"):
+		return [ShopPlan.sign_mesh(data.shop), [Transform3D(b, xf.origin)]]  # вывеска лавки на кронштейне
 	if item == "plank" and data.has("bar"):
 		# Таверна: 0 - стойка в пухлой облицовке с кружками и бочонком, 1 - полка с бутылками.
 		return ["p_bar%d" % int(data.bar), [Transform3D(b, xf.origin + b.y * s.y * 0.5)]]
@@ -661,7 +669,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			continue
 		if Shaped.of(p.data):
-			var g := int(p.data.get("keel", p.data.get("rid", 0)))
+			var g := int(p.data.get("keel", p.data.get("rid", -int(p.data.get("scaf", 0)))))  # у лесов своя сетка: ставят их не вместе с судном
 			if not j.forms.has(g):
 				j.forms[g] = []
 			j.forms[g].append(p)
@@ -722,7 +730,7 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 			at.basis = at.basis * over
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
-	if not sm.begins_with("p_belt") and sm != "p_ring":
+	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign"):
 		out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
 	if sm == "p_course" and lod > 1:
 		out.append(["p_course0", _pack(skin[1], painted, Paint.tint(p, "p_course0") if painted else Color.WHITE)])
@@ -912,11 +920,15 @@ func remove(id: int, burnt := false) -> void:
 			_dirty[q] = true
 	if burnt and not lifting:
 		Wall.check.call_deferred(p)
-	if not lifting and not near.is_empty() and G.player and G.player.active and p.xf.origin.distance_squared_to(G.player.global_position) < 1600.0 and _grounded(p):
+	if not lifting and not near.is_empty() and G.player and G.player.active and p.xf.origin.distance_squared_to(G.player.global_position) < 1600.0 and not p.data.has("scaf") and _grounded(p):
 		_loosed.append_array(near)
 	structure.remove(id)
 	var r: Dictionary = _regions[p.rk]
 	r.ids.erase(id)
+	keels.erase(id)
+	if r.free.has(id):
+		r.free.erase(id)
+		r.rev += 1
 	if r.live:
 		if p.owner_id >= 0:
 			p.body.remove_shape_owner(p.owner_id)
@@ -964,6 +976,9 @@ func stack_of(p: Piece) -> Dictionary:
 	if p.fix == "lamp":
 		return Lamps.stack(p)
 	var st := {"id": p.item, "n": 1}
+	if p.data.has("scaf"):
+		st.n = int(p.data.get("n", 1))
+		return st
 	if Shaped.of(p.data):
 		if p.item == "keel":
 			st.l = p.size.x
@@ -1665,6 +1680,10 @@ func _plan_spar(id: String, size: Vector3, pos: Vector3, n: Vector3, target: Pie
 
 ## Можно ли поставить: не внутри другого и есть на что опереться.
 func check(st: Dictionary, q: Dictionary) -> String:
+	if st.id == "cannon":
+		var no := RaftGun.refuse(q.get("target"))
+		if no != "":
+			return no
 	if st.id in Rig.SOFT or q.has("yard"):
 		return q.get("bad", "")
 	var xf: Transform3D = q.xf

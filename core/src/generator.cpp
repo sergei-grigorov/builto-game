@@ -483,7 +483,27 @@ Mat Generator::material(float x, float y, float z, const Column& c) const {
     return noise3(x / 47, y / 13, z / 47, seed_ + 47) > 0.30F ? M_LIMESTONE : M_STONE;
 }
 
+/// Кромка песка без клочков: островок травы или проплешина меньше пары шагов сливается с тем, что
+/// вокруг. У такого клочка поле едва переваливает за середину, поэтому соседей спрашиваем только в
+/// узкой полосе у самой кромки.
 float Generator::beach(float x, float z, const Column& c) const {
+    const float b = shore(x, z, c);
+    if (std::fabs(b - 0.5F) > 0.035F)
+        return b;
+    int sand = 0;
+    for (int i = 0; i < 4; ++i) {
+        const float px = x + (i == 0   ? 1.6F
+                              : i == 1 ? -1.6F
+                                       : 0.0F),
+                    pz = z + (i == 2   ? 1.6F
+                              : i == 3 ? -1.6F
+                                       : 0.0F);
+        sand += shore(px, pz, column(px, pz)) > 0.5F ? 1 : 0;
+    }
+    return sand == 4 ? std::max(b, 0.535F) : sand == 0 ? std::min(b, 0.465F) : b;
+}
+
+float Generator::shore(float x, float z, const Column& c) const {
     if (c.biome == B_SWAMP || c.biome == B_TUNDRA)
         return 0;
     const float a = noise2(x / 7.5F, z / 7.5F, seed_ + 50);

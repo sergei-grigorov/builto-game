@@ -34,7 +34,11 @@ var _steps: Array = []  # что делает по поручению артел
 var _on := false  # дошёл и работает
 var _left := 0.0
 var _beat_t := 0.0
+var _bench := false  # поставил перед собой козлы: уберёт, как закончит, см. Toil
+var _struck := 0.0  # сколько прошло с прошлой проверки, есть ли что бить
 var _load: MeshInstance3D
+var stroll := 0.0  # с какой скоростью шагает, пока его ведёт общее дело (шаг «ride»)
+var bearing := false  # держит на плечах конец общей ноши
 var _scare := 0.0
 
 
@@ -111,7 +115,7 @@ func setup(v: Dictionary, i: int) -> void:
 	_tool.rotation = Vector3(deg_to_rad(-80), 0, 0)
 	at.add_child(_tool)
 	_yaw = float(seed_v % 628) / 100.0
-	_load = G.model("p_log1", self)
+	_load = G.model("p_log", self)
 	_load.visible = false
 
 
@@ -121,10 +125,19 @@ var cup := false  # вместо миски кружка: в таверне
 
 
 ## Сесть за еду: миска в левой руке, правой подносит ко рту. В голодной деревне мисок не видно.
-func dine(t: float) -> void:
+func dine(t: float, what := "") -> void:
 	if brain == null and Larder.hungry(village):
 		return
 	_dine = t
+	if what == "":
+		what = MENU[absi(hash([seed_v, G.sky.day(), int(G.sky.hour()) / 5])) % MENU.size()]
+	if what != _food:
+		_food = what
+		_bowl(false)
+
+
+const MENU: Array[String] = ["stew", "soup", "bread", "porridge", "meat_cooked", "stew", "fish_cooked", "soup", "potato_baked"]
+var _food := "stew"  # что ест: это и видно в руке
 
 
 func _bowl(on: bool) -> void:
@@ -143,10 +156,21 @@ func _bowl(on: bool) -> void:
 		c.position = Vector3(0, -0.04, -0.09)
 		c.rotation.x = deg_to_rad(-75.0)
 		return
-	var m := G.model("stew" if seed_v % 2 else "soup", _dish)
-	m.position = Vector3(0, -0.02, -0.10)
+	var d := Items.get_def(_food)
+	if d.get("back", "") == "bowl":
+		var m := G.item_model({"id": _food, "n": 1}, _dish)
+		m.position = Vector3(0, -0.02, -0.10)
+		m.rotation.x = deg_to_rad(-75.0)
+		m.scale = Vector3.ONE * 1.25
+		return
+	# Хлеб, мясо, рыбу и яблоко держат правой и подносят ко рту.
+	(_dish as BoneAttachment3D).bone_name = "handR"
+	var m := G.item_model({"id": _food, "n": 1}, _dish)
+	var a := m.mesh.get_aabb()
+	var k := clampf(0.26 / maxf(a.size.x, maxf(a.size.y, a.size.z)), 0.6, 1.6)
+	m.scale *= k
 	m.rotation.x = deg_to_rad(-75.0)
-	m.scale = Vector3.ONE * 1.25
+	m.position = Vector3(0, -0.05, -0.05) - m.basis * a.get_center()
 
 
 ## Ребёнок: ростом меньше, работать не ходит, бегает по деревне.
@@ -169,16 +193,25 @@ func flee(from: Vector3) -> void:
 func title() -> String:
 	if kid:
 		return pname + (Lang.t(", девочка") if woman else Lang.t(", мальчик"))
+	var post := G.folk.elder.rank(self)
+	if post != "":
+		return "%s, %s" % [pname, post]
 	return "%s, %s" % [pname, {"farmer": Lang.t("земледелец"), "builder": Lang.t("строитель"), "trader": Lang.t("торговец"), "smith": Lang.t("кузнец"), "hunter": Lang.t("охотник"), "fisher": Lang.t("рыбак"), "weaver": Lang.t("ткач")}.get(role, Lang.t("житель")) if not woman else {"farmer": Lang.t("земледелица"), "builder": Lang.t("строитель"), "trader": Lang.t("торговка"), "smith": Lang.t("кузнец"), "hunter": Lang.t("охотница"), "fisher": Lang.t("рыбачка"), "weaver": Lang.t("ткачиха")}.get(role, Lang.t("жительница"))]
 
 
 func _want_tool() -> String:
 	if brain and _steps.is_empty():
 		return brain.tool
+	if not _steps.is_empty() and _on and _steps[0].do == "eat":
+		return str(_steps[0].food)  # ест с руки
+	if not _steps.is_empty() and _on and _steps[0].do == "quench":
+		return "bucket" if _steps[0].wet else Folk.arm(village, "shovel")
 	if not _steps.is_empty():
-		return Folk.arm(village, {"chop": "axe", "cut": "axe", "dig": "pick", "ore": "pick", "saw": "saw", "build": "hammer", "forge": "hammer"}.get(_steps[0].do, "")) if _on and _steps[0].do != "aim" else "bow" if _steps[0].has("track") else ""
+		return Folk.arm(village, {"chop": "axe", "cut": "axe", "dig": "pick", "ore": "pick", "saw": "saw", "build": "hammer", "forge": "hammer", "paint": "brush"}.get(_steps[0].do, "")) if _on and _steps[0].do != "aim" else "bow" if _steps[0].has("track") else ""
 	if state != "work":
 		return "torch" if G.sky.is_night() and state == "walk" else ""
+	if _deed != "":
+		return ""
 	return "rod" if role == "fisher" else Folk.arm(village, {"farmer": "hoe", "builder": "hammer", "smith": "hammer", "hunter": "axe"}.get(role, ""))
 
 
@@ -201,18 +234,33 @@ func _physics_process(dt: float) -> void:
 		dt = _acc
 		_acc = 0.0
 	if not G.terrain.loaded(global_position):
+		if not _way.is_empty():
+			# Дома, к чьей двери шёл, здесь ещё нет. Иначе на краю построенной земли его водило бы туда-сюда: дорожкой к двери, делом обратно.
+			_way.clear()
+			_exit = false
+			_shut()
 		if brain:
 			# Земля здесь ещё не построена, но путь известен: идёт по высоте рельефа.
 			var o := brain.drive(self, dt)
+			if o[0] == Vector3.INF:
+				return  # везут или ведут по палубе
 			_yaw = Creature.glide(self, (o[0] as Vector3).normalized(), _wade(o[1], dt), _yaw, dt, DRAFT * scale.y)
 			state = "walk" if float(o[1]) > 0.0 else state
 			if brain.done:
 				_free_will()
+		elif not _steps.is_empty() and not dead and _crew_ok():
+			# Артель у воды, а человек ещё у кучи: поручение несёт и там, где земля не построена.
+			var to := _follow(dt)
+			if to != Vector3.INF:
+				_yaw = Creature.glide(self, to.normalized(), _wade(1.25 if _load.visible else 1.6, dt) if to != Vector3.ZERO else 0.0, _yaw, dt, DRAFT * scale.y)
 		return
 	_t -= dt
 	if collision_mask == 0 and not brain is Tavern.Guest:
 		collision_mask = G.SOLID  # встал из-за стола
 	Creature._unstick(self)
+	if _bench and not _on:
+		_bench = false
+		Toil.clear(self)
 	_bite -= dt
 	_angry = maxf(0.0, _angry - dt)
 	_talk = maxf(0.0, _talk - dt)
@@ -223,7 +271,7 @@ func _physics_process(dt: float) -> void:
 	var p := G.player
 	var d := global_position.distance_to(p.global_position)
 	if not _way.is_empty():
-		if brain == null and not dead:
+		if (brain == null or _exit) and not dead:
 			_tread(dt, d)
 			return
 		_way.clear()
@@ -236,6 +284,13 @@ func _physics_process(dt: float) -> void:
 		var o := brain.drive(self, dt)
 		dir = o[0]
 		sp = o[1]
+		if dir == Vector3.INF:
+			# Сидит в лодке, идёт по сходням или по палубе, несёт вдвоём: место ему уже задано.
+			rotation.y = _yaw
+			_animate(dt, maxf(stroll, _riding(sp)), d)
+			if brain and brain.done:
+				_free_will()
+			return
 		if brain is Mate and (brain as Mate).riding():
 			rotation.y = _yaw
 			if state == "sleep":
@@ -250,7 +305,7 @@ func _physics_process(dt: float) -> void:
 		if brain is Mate:
 			state = "work" if brain.task != "" and sp <= 0.0 else state
 		elif state != "sit" or sp > 0.0:
-			state = "work" if brain.task != "" and sp <= 0.0 else "walk" if sp > 0.0 else state if state in ["sit", "sleep"] else "idle"
+			state = "work" if (brain.task != "" or _on and not _steps.is_empty()) and sp <= 0.0 else "walk" if sp > 0.0 else state if state in ["sit", "sleep"] else "idle"
 		if brain.done:
 			_free_will()
 			if is_queued_for_deletion():
@@ -274,9 +329,9 @@ func _physics_process(dt: float) -> void:
 		dir = _follow(dt)
 		if dir == Vector3.INF:
 			rotation.y = _yaw
-			_animate(dt, 0.0, d)
+			_animate(dt, _riding(0.0), d)
 			return
-		sp = (1.25 if _load.visible else 3.3 if not _steps.is_empty() and _steps[0].has("track") and dir.length() > 15.0 else 1.6) if dir != Vector3.ZERO else 0.0
+		sp = (1.25 if _load.visible else 3.3 if not _steps.is_empty() and (_steps[0].has("track") and dir.length() > 15.0 or _steps[0].get("haste", false) and dir.length() > 1.5) else 1.6) if dir != Vector3.ZERO else 0.0
 	else:
 		_plan()
 		dir = (_goal - global_position) * Vector3(1, 0, 1)
@@ -289,8 +344,9 @@ func _physics_process(dt: float) -> void:
 			_arrive()
 		if d < 6.0 and _meet < 0.0 and int(village.rep) > -20 and state != "sleep":
 			_meet = 60.0
-			_wave = 1.6
-			G.snd.say(self, "hi", -5.0)
+			if not G.folk.grudge.scowl(self):
+				_wave = 1.6
+				G.snd.say(self, "hi", -5.0)
 			_yaw = atan2(-(p.global_position.x - global_position.x), -(p.global_position.z - global_position.z))
 	if state == "sleep":
 		if not _lying:
@@ -302,6 +358,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if _lying:
 		_get_up()
+	if not dir.is_finite():
+		dir = Vector3.ZERO  # цели нет: лучше постоять, чем уйти в никуда
+		sp = 0.0
 	if sp > 0.0 and brain == null:
 		dir = _doorway(dir)
 		if not _way.is_empty():
@@ -311,18 +370,39 @@ func _physics_process(dt: float) -> void:
 			return
 		if dir == Vector3.ZERO:
 			sp = 0.0
-	elif sp > 0.0 and brain.bound != Vector3.INF:
-		var by := _over_land(brain.bound, dt)
-		if by != brain.bound:
-			dir = (by - global_position) * Vector3(1, 0, 1)
+	elif sp > 0.0:
+		if brain.bound != Vector3.INF:
+			var by := _over_land(brain.bound, dt)
+			if by != brain.bound:
+				dir = (by - global_position) * Vector3(1, 0, 1)
+		var go := _bypass(_whither(dir), dt)
+		if not _way.is_empty():
+			return
+		dir = go if go != Vector3.ZERO else dir
 	var aside := Vector3.ZERO
 	if d < 3.4 and not off:
 		var g := _give_way(dir, sp)
 		dir = g[0]
 		sp = g[1]
 		aside = g[2]
+	if not off:
+		var e := _elbow(dt)
+		if e != Vector3.ZERO:
+			if sp > 0.0:
+				dir = dir.normalized() * dir.length() if aside != Vector3.ZERO else dir + e * minf(dir.length(), 1.0) * 0.8
+			elif not (state in ["sit", "sleep"]) and (not _on or _steps.is_empty() or not _steps[0].do in Toil.HARD or e.length() > 0.55):
+				# Занятого делом с места не сталкивают, разве что другой встал прямо в него.
+				dir = e
+				sp = 0.8
+				aside = e.normalized()
 	sp = _wade(sp, dt)
 	if off:
+		if sp <= 0.0 and d < 70.0 and not (state in ["sit", "sleep"]):
+			# Издали тоже видно, когда двое стоят в одной точке.
+			var e := _elbow(dt, 0.8)
+			if e != Vector3.ZERO:
+				var p2 := global_position + e * 0.8 * dt
+				global_position = Vector3(p2.x, G.world.surface(p2.x, p2.z, p2.y + 1.0) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
@@ -364,7 +444,7 @@ func _physics_process(dt: float) -> void:
 		var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
 		if _afloat and not Creature.bank(global_position, fwd, _wet):
 			velocity.y = 1.1  # камень под водой: проплывает поверху
-		elif G.ray(global_position + Vector3(0, 0.72, 0), global_position + Vector3(0, 0.72, 0) + fwd * 0.75, collision_mask, [get_rid()]).is_empty():
+		elif G.ray(global_position + Vector3(0, 0.72, 0), global_position + Vector3(0, 0.72, 0) + fwd * 0.75, collision_mask, [get_rid()]).is_empty() and Detour.ship_at(global_position + fwd * 0.5, 0.05).is_empty():
 			velocity.y = 3.9
 	_trod += Vector2(was.x - global_position.x, was.z - global_position.z).length()
 	if _trod > 1.4:
@@ -384,7 +464,7 @@ func _physics_process(dt: float) -> void:
 		_goal = global_position + dir.normalized().rotated(Vector3.UP, _hand * G.rng.randf_range(1.2, 2.2)) * G.rng.randf_range(5.0, 9.0)
 	elif sp > 0.0 and aside == Vector3.ZERO and was.distance_to(global_position) < sp * dt * 0.3:
 		_stuck += dt
-		if _stuck > 1.6 and brain == null and (not _steps.is_empty() or _path_v < 2):
+		if _stuck > 1.6 and (brain != null or not _steps.is_empty() or _path_v < 2):
 			_stuck = 0.0
 			_baffled()
 		elif _stuck > 2.5:
@@ -492,6 +572,58 @@ func _crawl(dt: float, sp: float, dist: float) -> void:
 		var h := global_transform * Vector3(0.22 if _oar > PI else -0.22, top + 0.02, -1.25)
 		Fx.burst(h, Color("e4f3f4"), 4, 1.1, 0.03)
 		G.snd.any("splash", 3, h, -20.0)
+
+
+const SHOULDER := 0.62  # ближе друг к другу не стоят
+
+var _crowd_t := 0.0
+var _crowd := Vector3.ZERO
+
+
+## Двое не занимают одно место: чуть расходятся, не поворачиваясь. Отдаёт, куда посторониться, 0..1.
+func _elbow(dt: float, every := 0.18) -> Vector3:
+	_crowd_t -= dt
+	if _crowd_t > 0.0:
+		return _crowd
+	_crowd_t = every + float(seed_v % 5) * 0.01
+	_crowd = Vector3.ZERO
+	if collision_layer == 0 or _afloat or _lying:
+		return _crowd
+	for q in G.folk.people:
+		if q == self or not is_instance_valid(q) or q._lying or q.collision_layer == 0 or not q.is_inside_tree():
+			continue
+		var d := (global_position - q.global_position) * Vector3(1, 0, 1)
+		if absf(d.x) > SHOULDER or absf(d.z) > SHOULDER or absf(global_position.y - q.global_position.y) > 1.2:
+			continue
+		var l := d.length()
+		var need := SHOULDER * (0.8 if kid or q.kid else 1.0)
+		if l >= need:
+			continue
+		if l < 0.04:
+			var a := float(seed_v % 628) / 100.0 + (0.0 if get_instance_id() < q.get_instance_id() else PI)
+			d = Vector3(cos(a), 0, sin(a))
+		_crowd += d.normalized() * clampf((need - l) / need * 1.6, 0.25, 1.0)
+	_crowd = _crowd.limit_length(1.0)
+	# Не в огонь и не в стену.
+	if _crowd != Vector3.ZERO:
+		var c := global_position + Vector3(0, 0.6, 0)
+		if not G.ray(c, c + _crowd.normalized() * 0.5, collision_mask, [get_rid()]).is_empty() or G.fires.list.any(func(f: Fire) -> bool: return f.lit and f.global_position.distance_to(global_position + _crowd * 0.4) < 0.75):
+			_crowd = _crowd.cross(Vector3.UP)
+	return _crowd
+
+
+var _duck := 0.0  # насколько пригнулся под низкой крышей
+var _duck_t := 0.0
+var _under := false
+
+
+## В шалаше не стоят во весь рост: входят и выходят согнувшись, а замешкался - сидят.
+func _stoop(dt: float) -> void:
+	_duck_t -= dt
+	if _duck_t <= 0.0:
+		_duck_t = 0.25
+		_under = not Detour.hut_at(global_position, 0.12).is_empty()
+	_duck = move_toward(_duck, 1.0 if _under and not _lying else 0.0, dt * 3.5)
 
 
 ## Своим и просителям не положено лезть в лицо: идут мимо игрока, а не сквозь него, встают в двух шагах и расступаются,
@@ -637,8 +769,23 @@ func _lying_near() -> Array:
 var _path := PackedVector3Array()  # углы, мимо которых идёт, последняя точка - цель
 var _path_to := Vector3.INF
 var _path_t := 0.0
+var _path_long := 0.0
+var _ask := Vector3.INF  # о какой точке в последний раз думал разум, см. Brain.to
+var _exit := false  # выбирается из остова или шалаша, даже если у него свой разум
 var _path_v := 0  # сколько раз застрял на этом пути
 var _block: Array = []  # [след, до каких пор]: место, где не пробился
+
+
+## Куда идёт человек со своим разумом: направление часто дают без длины, а обходить надо, зная место.
+func _whither(dir: Vector3) -> Vector3:
+	if absf(dir.length() - 1.0) > 0.02:
+		return dir
+	for p: Vector3 in [_ask, brain.bound]:
+		if p != Vector3.INF:
+			var v := (p - global_position) * Vector3(1, 0, 1)
+			if v.length() > 0.8 and v.normalized().dot(dir) > 0.995:
+				return v
+	return dir
 
 
 ## Куда идти сейчас: к цели или к углу дома, стройки, штабеля, который надо обогнуть.
@@ -646,23 +793,57 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	if _angry > 0.0 or _scare > 0.0 or dir.length() < 0.8 or village.is_empty():
 		_path.clear()
 		return dir
-	var to := _over_land(global_position + dir, dt)
+	var to := global_position + dir
+	if brain == null:
+		to = _over_land(to, dt)
 	if to == global_position:
 		return Vector3.ZERO  # у воды с ношей: дорога ещё ищется
 	_path_t -= dt
-	if _path.is_empty() or G.flat(to - _path_to).length() > 0.6 or _path_t <= 0.0:
+	# За движущейся целью путь пересчитывают не каждый кадр.
+	if _path.is_empty() or G.flat(to - _path_to).length() > 0.6 and _path_t < _path_long - 0.35 or _path_t <= 0.0:
 		if G.flat(to - _path_to).length() > 1.5:
 			_path_v = 0
 		_path_to = to
 		_path_t = 4.0 + float(seed_v % 10) * 0.1
-		var all := Route.yards(village, global_position)
-		var site: Array = Route.plot(village)
-		if not site.is_empty() and Route.gap(site, global_position) < -0.12:
+		_path_long = _path_t
+		var home_v: Dictionary = village if brain == null else G.folk.at(global_position, 80.0)
+		var all := Route.yards(home_v, global_position) if not home_v.is_empty() else []
+		var site: Array = Route.plot(home_v) if not home_v.is_empty() else []
+		if brain == null and not site.is_empty() and Route.gap(site, global_position) < -0.12:
 			_path.clear()
 			_way = Route.leave(site, global_position)  # стены выросли вокруг: выбирается наружу
 			_pause = 0.0
 			return dir
-		for r: Array in all:
+		var more := Detour.near(global_position, to)
+		for r: Array in more:
+			if r[5] == "ship":
+				if Route.gap(r, to) < 0.1:
+					to = Detour.stand(r, to, global_position)  # цель внутри остова: останавливается у борта
+				if Route.gap(r, global_position) < -0.15:
+					# Оказался между шпангоутами: выбирается наружу, а не топчется у киля.
+					_way = Detour.leave(r, global_position)
+					_gate = {}
+					_exit = true
+					_path.clear()
+					_pause = 0.0
+					return dir
+			elif r[5] == "hut":
+				# В шалаш и из него - через открытый торец, пригнувшись, а не сквозь лапник.
+				var in_ := Route.gap(r, global_position) < -0.05
+				var into := Route.gap(r, to) < -0.05
+				if in_ == into:
+					continue
+				var e := Detour.mouth(r, global_position if into else to)
+				if into and G.flat(e - global_position).length() > 0.6:
+					to = e
+					continue
+				_way = PackedVector3Array([Vector3(to.x, G.world.top(to.x, to.z) + 0.03, to.z) if into else e])
+				_gate = {}
+				_exit = true
+				_path.clear()
+				_pause = 0.0
+				return dir
+		for r: Array in all if brain == null else []:
 			if Route.gap(r, global_position) < -0.15 and Route.gap(r, to) > 0.0:
 				# В чужом доме: гостил, стряпал или работал. Выходит в дверь, а не ломится сквозь стену.
 				var g := _door_of(r)
@@ -672,7 +853,9 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 					_path.clear()
 					_pause = 0.0
 					return dir
-		all.append_array(Route.stacks(village))
+		if not home_v.is_empty():
+			all.append_array(Route.stacks(home_v))
+		all.append_array(more)
 		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
 		for h: Array in _high:
 			all.append(h[0])
@@ -682,6 +865,8 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 			else:
 				_block.clear()
 		_path = Route.around(global_position, to, all)
+	elif _path.size() == 1 and brain != null:
+		_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму
 	while _path.size() > 1 and G.flat(_path[0] - global_position).length() < 0.55:
 		_path.remove_at(0)
 		_aimed = Vector3.INF
@@ -826,6 +1011,9 @@ func _tread(dt: float, d: float) -> void:
 	else:
 		global_position = _way[0]
 		_way.remove_at(0)
+		if _way.is_empty():
+			_exit = false
+			_path_t = 0.0
 		if _way.is_empty() and _goal == home:
 			_t = 0.0  # пришёл домой: дальше по распорядку
 		if _way.is_empty() and _held:
@@ -880,7 +1068,7 @@ func _past_pens(dir: Vector3) -> Vector3:
 ## Пока идёт работа днём и не гроза, поручение выполняется до конца. Обычный дождь делу не помеха.
 func _crew_ok() -> bool:
 	var h := G.sky.hour()
-	if h > 5.8 and h < 20.0 and not Folk.storm() and village.get("crew") != null:
+	if (h > 5.8 and h < 20.0 and not Folk.storm() or _steps[0].get("late", false)) and village.get("crew") != null:
 		return true
 	_drop_steps()
 	return false
@@ -898,9 +1086,11 @@ func _free_will() -> void:
 
 
 func _drop_steps() -> void:
+	bearing = false
 	for s: Dictionary in _steps:
 		if s.has("undo"):
 			(s.undo as Callable).call()
+	Toil.clear(self)
 	_steps.clear()
 	_on = false
 	_load.visible = false
@@ -922,7 +1112,7 @@ func _follow(dt: float) -> Vector3:
 			_on = false
 			return Vector3.ZERO
 	if s.has("ride"):
-		_carry("")
+		_carry(s.get("carry", ""))
 		state = "idle"
 		_left = 1.0
 		if (s.ride as Callable).call(self, dt):
@@ -936,6 +1126,9 @@ func _follow(dt: float) -> Vector3:
 			var yard := Route.plot(village)
 			if s.go != Vector3.INF and not s.has("track") and not yard.is_empty() and Route.gap(yard, s.go) < 0.55:
 				s.go = Route.outside(yard, s.go)
+			var hull := Detour.ship_at(s.go, 0.35) if s.go != Vector3.INF and not s.has("track") else []
+			if not hull.is_empty():
+				s.go = Detour.stand(hull, s.go, global_position)  # к судну подходят снаружи
 		_carry(s.get("carry", ""))
 		state = "walk"
 		var to: Vector3 = (s.go - global_position) * Vector3(1, 0, 1) if s.go != Vector3.INF else Vector3.ZERO
@@ -947,12 +1140,25 @@ func _follow(dt: float) -> Vector3:
 				if _left < float(s.get("wait", 45.0)):
 					return to
 				# Не пробиться: вырастает у цели, если на него не смотрят.
-				if not s.has("wait") and global_position.distance_to(G.player.global_position) > 22.0:
+				if not s.has("wait") and (global_position.distance_to(G.player.global_position) > 22.0 or s.do in Toil.HARD and not Brain.seen(global_position + Vector3(0, 1, 0)) and not Brain.seen(s.go + Vector3(0, 1, 0))):
 					global_position = Vector3(s.go.x, G.world.surface(s.go.x, s.go.z, minf(s.go.y, G.world.top(s.go.x, s.go.z)) + 1.0) + 0.1, s.go.z)
+				elif s.do in Toil.HARD and to.length() > float(s.r) + 3.0:
+					_drop_steps()  # махать за десять шагов от дела незачем
+					return Vector3.ZERO
+		if s.do in Toil.HARD:
+			# Ещё шаг-другой, чтобы топор доставал до дерева, а не до воздуха перед ним.
+			var gap := Toil.short(self, s)
+			if gap > 0.0 and float(s.get("near", 0.0)) < 2.2 and not s.has("track"):
+				s.near = float(s.get("near", 0.0)) + dt
+				return ((s.face as Vector3) - global_position) * Vector3(1, 0, 1)
+			if not Toil.begin(self, s):
+				_drop_steps()
+				return Vector3.ZERO
 		_on = true
 		_left = float(s.t)
 		_work = 0.0
 		_beat_t = 0.0
+		_struck = 0.0
 		return Vector3.ZERO
 	state = "work"
 	if s.has("face"):
@@ -960,12 +1166,25 @@ func _follow(dt: float) -> Vector3:
 		_yaw = lerp_angle(_yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 8.0))
 	_left -= dt
 	var end := _left <= 0.0
+	if s.do in Toil.HARD:
+		_struck += dt
+		if _struck > 1.15:
+			_struck = 0.0
+			if not Toil.beat(self, s) and not end:
+				if s.has("each"):
+					end = (s.each as Callable).call()  # шаг сам знает, что считать концом
+				if not end:
+					_drop_steps()  # бить больше нечего
+					return Vector3.ZERO
 	if s.has("each"):
 		_beat_t += dt
 		if _beat_t > 1.15:
 			_beat_t = 0.0
 			end = end or (s.each as Callable).call()
 	if end:
+		Toil.clear(self)
+		if s.do == "dig":
+			Toil.scar(global_position + Vector3(-sin(_yaw), 0, -cos(_yaw)) * 1.0, str(s.get("soil", "dirt")))
 		_steps.pop_front()
 		_on = false
 		_left = 0.0
@@ -978,10 +1197,22 @@ func _follow(dt: float) -> Vector3:
 	return Vector3.ZERO
 
 
+## С какой скоростью переставляет ноги тот, чьё место задано: по сходням идёт, на плоту стоит.
+func _riding(sp: float) -> float:
+	return float(_steps[0].get("pace", 0.0)) if not _steps.is_empty() and _steps[0].has("ride") else sp
+
+
 ## Ноша на плече или в руках.
 func _carry(kind: String) -> void:
 	_load.visible = kind != ""
+	if kind != "beast" and _prey:
+		_prey.queue_free()
+		_prey = null
 	if kind == "":
+		return
+	if kind == "beast":
+		_shoulder(_steps[0].beast)
+		_load.position.y += _hop
 		return
 	if kind in Beach.CARRY:
 		if _load.mesh != Beach.mesh(kind):
@@ -992,12 +1223,40 @@ func _carry(kind: String) -> void:
 	_load.position.y += _hop
 
 
+var _prey: Node3D = null
+
+
+## Туша на плече в свою величину: брюхом на плече, ноги свисают.
+func _shoulder(st: Dictionary) -> void:
+	_load.mesh = null
+	_load.transform = Transform3D(Basis.IDENTITY, Vector3(0.16, 1.50, 0.04))
+	if _prey:
+		return
+	_prey = Creature.prop(st.kind, st.get("bare", false), float(st.get("meat", 1)) / Remains.full(st.kind))
+	_load.add_child(_prey)
+	var m: Dictionary = G.meta.animals[st.kind]
+	var k := minf(1.0, 1.35 / float(m.len)) * float(st.get("grown", 1.0))
+	_prey.scale = Vector3.ONE * k
+	_prey.rotation = Vector3(0.10, 0.12, -0.25)
+	_prey.position = Vector3(0.06, -float(m.h) * k * 0.80, 0.10)
+
+
 func _bear(kind: String) -> void:
 	if kind == "carcass":
 		_load.mesh = G.mesh("meat")
 		_load.transform = Transform3D(Basis.from_scale(Vector3.ONE * 2.2), Vector3(0.05, 1.42, 0.12))
 		return
+	if kind == "cannon":
+		# Пушку катят перед собой на её колёсах.
+		_load.mesh = G.mesh("f_cannon")
+		_load.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.25))
+		return
 	# Несёт ровно то, что взял: длинное на плече, остальное перед собой.
+	if kind == "sandbag":
+		# Мешок носят на плече.
+		_load.mesh = G.mesh(kind)
+		_load.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, 0.14), Vector3(0.27, 1.40, 0.03))
+		return
 	var s := SitePile.size_of(kind)
 	var as_ := SitePile.look(kind)
 	_load.mesh = as_[0]
@@ -1042,6 +1301,14 @@ func _plan() -> void:
 	if _own != Vector3.INF and _roofed(_own):
 		home = _own  # свой дом готов: погостил у соседей - и домой
 		_own = Vector3.INF
+	var afar: Variant = village.get("crew")
+	if _steps.is_empty() and is_instance_valid(afar) and (afar as Crew).over.holds(self):
+		# Уплыл с артелью за добычей: ни обед, ни дом, ни другое дело его сейчас не зовут.
+		_steps = (afar as Crew).over.next(self)
+		_on = false
+		_left = 0.0
+		_t = 1.0
+		return
 	var storm := Folk.storm()
 	if _steps.is_empty() and not storm:
 		_steps = Kitchen.village(self)
@@ -1067,14 +1334,25 @@ func _plan() -> void:
 				reset_physics_interpolation()
 			_yaw = spot.yaw
 			state = spot.do
+			_deed = "cook" if spot.do == "work" else ""  # у печи помешивают в котле, а не бьют молотком
 			if spot.do == "sit" and (not storm or seed_v % 3 == G.sky.day() % 3):
 				dine(14.0)
 			_t = G.rng.randf_range(9.0, 20.0)
 			return
 	if h > 18.6:
-		var a := float(seed_v % 628) / 100.0
-		var c: Vector3 = village.fire + Vector3(cos(a), 0, sin(a)) * 2.2
-		if global_position.distance_to(c) > 1.6:
+		# У каждого своё место в кругу: по порядку, через одного, чтобы сидели ровно и не друг в друге.
+		var i := 0
+		for q in G.folk.people:
+			if q == self:
+				break
+			i += int(is_instance_valid(q) and q.village == village and not q.guest)
+		var c := Vector3.ZERO
+		for k in 14:
+			var a := float(village.a0) + ((i + k) * 5 % 14) * TAU / 14.0 + (i / 14) * 0.22
+			c = village.fire + Vector3(cos(a), 0, sin(a)) * (2.2 + 0.95 * (i / 14))
+			if _vacant(c):
+				break
+		if G.flat(global_position - c).length() > 0.8:
 			_go(c)
 		else:
 			if state != "sit" and h < 20.0:
@@ -1099,10 +1377,15 @@ func _plan() -> void:
 		var a := G.rng.randf() * TAU
 		_go(village.fire + Vector3(cos(a), 0, sin(a)) * G.rng.randf_range(3.0, 10.0))
 		return
+	var post := Toil.place(self)
+	if not post.is_empty():
+		_go(post.at)
+		_post = post.face
+		return
+	# Поля, кузницы или воды нет - и махать нечем: ходит по деревне, смотрит, как строят.
 	var site: Vector3 = village.get("site", Vector3.INF)
-	var j := site if role == "builder" and site != Vector3.INF else job
-	var r := 1.8 if role != "farmer" else 3.0
-	_go(j + Vector3(G.rng.randf_range(-r, r), 0, G.rng.randf_range(-r, r)))
+	var j: Vector3 = site if role == "builder" and site != Vector3.INF else job if role in ["trader", "hunter"] else village.fire + (job - (village.fire as Vector3)) * 0.4
+	_go(j + Vector3(G.rng.randf_range(-1.8, 1.8), 0, G.rng.randf_range(-1.8, 1.8)))
 
 
 ## Грозу пережидают сидя, лицом к середине: в чуме и там, где ни стула, ни половика.
@@ -1119,7 +1402,6 @@ func _at_home() -> Dictionary:
 			break
 		if q.village == village and q.home == home:
 			me += 1
-	var floor_y := home.y - 0.34
 	if me == 1:
 		for f in G.fires.list:
 			if f.kind == "stove" and f.global_position.distance_to(home) < 4.5 and absf(f.global_position.y - home.y) < 1.7:
@@ -1131,15 +1413,28 @@ func _at_home() -> Dictionary:
 			continue
 		if me == 0 and q.item == "chair":
 			var f := q.xf.basis.z
-			return {"p": q.xf.origin - Vector3(0, q.size.y * 0.5 - 0.10, 0), "yaw": atan2(f.x, f.z), "do": "sit"}
+			var at := q.xf.origin - Vector3(0, q.size.y * 0.5 - 0.10, 0)
+			if _vacant(at):
+				return {"p": at, "yaw": atan2(f.x, f.z), "do": "sit"}
 		if me > 1 and q.item == "rug":
-			var a := me * 2.1
-			return {"p": q.xf.origin + Vector3(cos(a), 0.02, sin(a)) * 0.45, "yaw": a, "do": "sit"}
-	return {} if me == 0 and home.y < floor_y else {}
+			for k in 3:
+				var a := (me + k) * 2.1
+				var at := q.xf.origin + Vector3(cos(a), 0.02, sin(a)) * 0.45
+				if _vacant(at):
+					return {"p": at, "yaw": a, "do": "sit"}
+	return {}
+
+
+## Не сидит ли здесь уже кто-то другой.
+func _vacant(p: Vector3) -> bool:
+	return not G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and q != self and q.state in ["sit", "work"] and absf(q.global_position.x - p.x) < 0.5 and absf(q.global_position.z - p.z) < 0.5 and absf(q.global_position.y - p.y) < 1.4)
 
 
 var _lying := false
 var lodging: Variant = null  # своё место для сна, если оно не дома: шалаш, гамак
+var tied := false  # руки связаны: см. Convoy
+var tray := false  # несёт миску и кружку перед собой
+var rolled := false  # на этом месте кровати нет: стелет свою лежанку
 
 
 var _own := Vector3.INF  # свой дом, пока ночует у соседей
@@ -1221,6 +1516,7 @@ func _bunk() -> Transform3D:
 	_padded = false
 	_hat_at = Vector3.INF
 	if lodging != null:
+		_padded = rolled
 		return lodging
 	if brain != null:
 		_padded = true
@@ -1410,6 +1706,7 @@ func _get_up() -> void:
 		return
 	_lying = false
 	lodging = null
+	rolled = false
 	collision_layer = G.LAYER_BODY
 	_sk.rotation = Vector3.ZERO
 	_sk.position = Vector3.ZERO
@@ -1420,6 +1717,10 @@ func _get_up() -> void:
 		_hat.visible = false
 	if _sk._name.ends_with("_bare"):
 		_sk.become(_sk._name.trim_suffix("_bare"))
+	if not Detour.hut_at(global_position, 0.12).is_empty():
+		_duck = 1.0  # выпрямится уже снаружи
+		_under = true
+		_duck_t = 0.25
 	global_position.y += 0.3
 	reset_physics_interpolation()
 
@@ -1428,16 +1729,27 @@ func _go(p: Vector3) -> void:
 	var yard := Route.plot(village)
 	if not yard.is_empty() and p != home and Route.gap(yard, p) < 0.3:
 		p = Route.outside(yard, p, 0.9)  # на стройку смотрят снаружи
+	var hull := Detour.ship_at(p, 0.2)
+	if not hull.is_empty():
+		p = Detour.stand(hull, p, global_position)
 	_goal = p
+	_post = Vector3.INF
 	state = "walk"
 	_t = 26.0
 
 
+var _post := Vector3.INF  # лицом к чему работает: грядка, наковальня, вода. INF - шёл не работать
+
+
 func _arrive() -> void:
 	var h := G.sky.hour()
-	var at_job := _goal.distance_to(job) < 5.0 or role == "builder"
-	# С топором и молотком просто так не машут: рубят дерево и бьют по стройке шаги артели.
-	state = "work" if at_job and h > 5.8 and h < 18.6 and not role in ["trader", "hunter", "builder"] else "idle"
+	# Мотыгой, молотом и удочкой машут только там, где есть грядка, наковальня или вода. Раньше так «работал» всякий, кто
+	# подошёл к своему месту, даже ребёнок у костра, - и бил воздух.
+	var to := (_post - global_position) * Vector3(1, 0, 1) if _post != Vector3.INF else Vector3.INF
+	state = "work" if _post != Vector3.INF and to.length() < 3.4 and h > 5.8 and h < 18.6 else "idle"
+	_deed = ""
+	if state == "work":
+		_yaw = atan2(-to.x, -to.z)
 	_t = G.rng.randf_range(7.0, 16.0)
 
 
@@ -1447,15 +1759,21 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 	Fx.burst(global_position + Vector3(0, 1.2, 0), Color("a8332a"), 6, 1.6, 0.03)
 	if brain:
 		brain.hurt(self, who)
-	if who == G.player and not guest:
-		Feud.add(self, 1)
+	if who == G.player and not guest and not brain is Grudge.Bully:
+		Feud.add(self, 1)  # сами полезли - обижаться не на что
 	if who == G.player and brain == null:
+		var how := G.folk.trial.blow(self, dmg)
+		if hp > 0.0 and G.folk.trial.hush(village, "hit", 15, false, how):
+			state = "idle"  # один удар без ран: окрикнули, и пока всё
+			_t = 4.0
+			return
 		village.rep = int(village.rep) - 15
-		G.folk.gossip.bad(village, "hit", 15, true)
-		_angry = 14.0
-		for q in G.folk.people:
-			if q.village == village and q.global_position.distance_to(global_position) < 18.0:
-				q._angry = 12.0
+		G.folk.gossip.bad(village, "hit", 15, true, how)
+		if G.folk.trial.now.is_empty():  # повели к старосте - самосуда не будет
+			_angry = 14.0
+			for q in G.folk.people:
+				if q.village == village and q.global_position.distance_to(global_position) < 18.0:
+					q._angry = 12.0
 		G.say(Lang.t("Жители это запомнят"), "bad")
 	if hp <= 0.0:
 		dead = true
@@ -1484,6 +1802,20 @@ func _pose(b: String, r: Vector3, k: float) -> void:
 	_sk.pose(b, r, k)
 
 
+var tip := 0.0  # ведро: 0 - висит ровно, 1 - опрокинуто
+
+
+## Ведро висит на дужке отвесно, как бы ни махала рука, а выливая, его наклоняют от себя.
+func _pail(on: bool) -> void:
+	if on:
+		_tool.top_level = true
+		var b := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -2.0 * tip)
+		_tool.global_transform = Transform3D(b * Basis.from_scale(scale), (_tool.get_parent() as Node3D).global_position - b.y * lerpf(0.33, 0.12, tip) * scale.y)
+	elif _tool.top_level:
+		_tool.top_level = false
+		_tool.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-80)), Vector3(0, -0.02, -0.06))
+
+
 func _animate(dt: float, sp: float, dist: float) -> void:
 	_sk.near(dist < 11.0)
 	if dist > 60.0 or Creature.unseen(self):
@@ -1493,6 +1825,7 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		_tool.mesh = null
 	elif G.mesh(Items.get_def(w).get("m", w)) != _tool.mesh:
 		_tool.mesh = G.mesh(Items.get_def(w).get("m", w))
+	_pail(w.begins_with("bucket"))
 	_work += dt
 	var a := clampf(sp / 0.9, 0.0, 1.0)
 	var run := clampf((sp - 2.2) / 2.2, 0.0, 1.0)
@@ -1509,6 +1842,8 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	if dist < 7.0:
 		var to := G.player.global_position - global_position
 		look = clampf(angle_difference(_yaw, atan2(-to.x, -to.z)), -1.1, 1.1)
+		if brain is Mate and (brain as Mate).s.breaker.guilty():
+			look = 0.75 if look <= 0.0 else -0.75  # виноват: прячет глаза
 	if _swim > 0.0:
 		_crawl(dt, sp, dist)
 		if _swim > 0.35:
@@ -1516,7 +1851,8 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 			return
 	_dine = maxf(0.0, _dine - dt) if state == "sit" else 0.0
 	_bowl(_dine > 0.0 and dist < 30.0)
-	if state == "sit" and sp < 0.2:
+	_stoop(dt)
+	if (state == "sit" or _under and state == "idle") and sp < 0.2:
 		# Сидит у огня: ноги вперёд, руки на коленях.
 		_sk.shift("hips", Vector3(0, -0.53, 0), k)
 		_pose("hips", Vector3.ZERO, k)
@@ -1530,12 +1866,58 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 				_pose("arm" + q, Vector3(1.25 - 0.35 * f, 0, 0.12 * o), 1.0)
 				_pose("chest", Vector3(0.22 * f, 0, 0), 1.0)
 				continue
+			if brain and brain.task == "nail":
+				# На качелях у борта: левой держит доску, правой бьёт.
+				var hit := smoothstep(0.0, 0.55, fmod(tm, 0.75) / 0.75)
+				_pose("arm" + q, Vector3(2.05 - 0.75 * hit * hit, 0, -0.10) if q == "R" else Vector3(1.55, 0, 0.12), 1.0)
+				continue
 			if _dine > 0.0:
 				var up := smoothstep(0.35, 0.95, sin(tm * 1.9))
 				_pose("arm" + q, Vector3(1.20 + (0.85 * up if q == "R" else 0.0), 0, -0.22 * o - (0.12 * up if q == "R" else 0.0)), k)
 				continue
-			_pose("arm" + q, Vector3(0.85, 0, 0.05 * o), k)
+			_pose("arm" + q, Vector3(0.95, 0, -0.42 * o) if tied else Vector3(0.85, 0, 0.05 * o), k)
+		if _dine > 0.0:
+			# Наклоняется к куску, потом жуёт.
+			var bite := smoothstep(0.35, 0.95, sin(tm * 1.9))
+			_pose("head", Vector3(-0.10 - 0.14 * bite + sin(tm * 8.5) * 0.03 * (1.0 - bite), look * 0.35 * (1.0 - bite), 0), k)
+			return
 		_pose("head", Vector3(-0.10 + sin(tm * 0.6) * 0.06, look * 0.8, 0), 1.0 - exp(-dt * 4.0))
+		return
+	if _duck > 0.02 and _swim <= 0.0 and state != "work":
+		# Согнулся под скатом: ноги в коленях не гнутся, поэтому идёт на полуприседе, руками касаясь земли.
+		_sk.shift("hips", Vector3(0, -0.40 * _duck, 0), k)
+		_pose("hips", Vector3(-0.25 * _duck, 0, 0), k)
+		_pose("legL", Vector3(0.85 * _duck + s * 0.30 * a, 0, 0), k)
+		_pose("legR", Vector3(-0.55 * _duck - s * 0.30 * a, 0, 0), k)
+		_pose("chest", Vector3(-0.80 * _duck, 0, 0), k)
+		_pose("armL", Vector3(1.35 * _duck - s * 0.25 * a, 0, 0.08), k)
+		_pose("armR", Vector3(1.35 * _duck + s * 0.25 * a, 0, -0.08), k)
+		_pose("head", Vector3(0.55 * _duck, 0, 0), k)
+		return
+	if state == "work" and sp < 0.2 and (_on and not _steps.is_empty() and _steps[0].do in ["rake", "wrap"] or brain and brain.task == "stuff" and _steps.is_empty()):
+		# Присел у кострища и выгребает золу обеими руками.
+		var pull := sin(tm * 3.4)
+		_sk.shift("hips", Vector3(0, -0.36, 0), k)
+		_pose("hips", Vector3(-0.18, 0, 0), k)
+		_pose("legL", Vector3(1.25, -0.12, 0), k)
+		_pose("legR", Vector3(-0.55, 0, 0), k)
+		_pose("chest", Vector3(-0.62 - 0.10 * pull, 0, 0), k)
+		_pose("armL", Vector3(1.15 + 0.28 * pull, 0, 0.10), k)
+		_pose("armR", Vector3(1.15 + 0.28 * pull, 0, -0.10), k)
+		_pose("head", Vector3(0.20, 0, 0), k)
+		return
+	if state == "work" and sp < 0.2 and brain and brain.task == "climb" and _steps.is_empty():
+		# По приставному трапу: рука и нога накрест, ноша или ведро - в правой.
+		var r := sin(tm * 6.2)
+		var full := _load.visible or w.begins_with("bucket")
+		_sk.shift("hips", Vector3(0, 0.03 * absf(r), 0), k)
+		_pose("hips", Vector3(-0.08, 0.10 * r, 0), k)
+		_pose("legL", Vector3(0.45 + 0.42 * r, 0, 0), k)
+		_pose("legR", Vector3(0.45 - 0.42 * r, 0, 0), k)
+		_pose("chest", Vector3(-0.05, 0.08 * r, 0), k)
+		_pose("armL", Vector3(2.15 - 0.40 * r, 0, 0.05), k)
+		_pose("armR", Vector3(2.30, 0, 0.10) if _load.visible else Vector3(0.10, 0, 0.32) if full else Vector3(2.15 + 0.40 * r, 0, -0.05), k)
+		_pose("head", Vector3(0.18, 0, 0), k)
 		return
 	# Ноги и руки - цельные бруски: качаются от бедра и плеча крест-накрест, тело подпрыгивает в такт.
 	_sk.shift("hips", Vector3(0, -leg * (1.0 - cos(s * swing)) * a, 0), k)
@@ -1546,6 +1928,22 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		_labour(dt, k, dist)
 		return
 	_pose("chest", Vector3(0, s * 0.09 * a, 0), k)
+	if bearing:
+		_pose("armL", Vector3(2.75, 0, 0.14), k)
+		_pose("armR", Vector3(2.75, 0, -0.14), k)
+		_pose("head", Vector3(-0.05, 0, 0), k)
+		return
+	if tray:
+		_pose("armL", Vector3(1.05, 0, 0.10), k)
+		_pose("armR", Vector3(1.05, 0, -0.10), k)
+		_pose("head", Vector3(-0.12, look * 0.3, 0), 1.0 - exp(-dt * 5.0))
+		return
+	if tied:
+		# Руки перед собой, запястья вместе, голова опущена.
+		_pose("armL", Vector3(0.62, 0, 0.40), k)
+		_pose("armR", Vector3(0.62, 0, -0.40), k)
+		_pose("head", Vector3(-0.30, look * 0.4, 0), 1.0 - exp(-dt * 5.0))
+		return
 	var calm := sin(tm * 1.7)
 	for q: String in ["L", "R"]:
 		var o := 1.0 if q == "R" else -1.0
@@ -1561,10 +1959,18 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	_pose("head", Vector3(sin(tm * 0.7) * 0.05 + run * 0.06, look - s * 0.06 * a, sin(tm * 0.43) * 0.03), 1.0 - exp(-dt * 5.0))
 
 
+var _deed := ""  # чем занят без поручения: cook - стряпает у своей печи
+
+
+## Каким движением сейчас работает. Пусто - своим ремеслом: мотыга, молот, удочка.
+func toil() -> String:
+	return brain.task if brain and _steps.is_empty() else str(_steps[0].do) if not _steps.is_empty() else _deed
+
+
 ## Работа: замах медленный, удар быстрый, отдача короткая. У каждого ремесла свой ход.
 func _labour(_dt: float, k: float, dist: float) -> void:
 	var tm := Time.get_ticks_msec() * 0.001
-	var what: String = brain.task if brain and _steps.is_empty() else str(_steps[0].do) if not _steps.is_empty() else ""
+	var what := toil()
 	if what == "aim":
 		# Лук или ружьё наготове: левая рука вперёд, правая у щеки.
 		_pose("chest", Vector3(0, -0.45, 0), k)
@@ -1579,6 +1985,22 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 		_pose("armL", Vector3(1.20 - turn, 0, 0.18), k)
 		_pose("head", Vector3(0.02, sin(tm * 0.3) * 0.4, 0), k)
 		return
+	if what in ["pole", "tie"]:
+		# Шест: упёрся и навалился, перехватил. Верёвка: согнулся над жердью, руки ходят врозь.
+		var f := Rowing.phase() * 0.62
+		var pole := what == "pole"
+		var push := sin(f) if pole else sin(tm * 4.2)
+		_pose("chest", Vector3(-0.12 - 0.20 * maxf(0.0, push), 0, 0) if pole else Vector3(-0.80, push * 0.08, 0), k)
+		_pose("armR", Vector3(1.45 - 0.35 * push, 0, -0.10) if pole else Vector3(1.20 + 0.25 * push, 0, 0.10 + 0.12 * push), k)
+		_pose("armL", Vector3(1.05 - 0.35 * push, 0, -0.28) if pole else Vector3(1.20 - 0.25 * push, 0, -0.10 + 0.12 * push), k)
+		_pose("head", Vector3(-0.05 if pole else 0.20, 0, 0), k)
+		return
+	if what == "wait":
+		_pose("chest", Vector3(0, sin(tm * 0.5) * 0.10, 0), k)
+		_pose("armR", Vector3(0.10, 0, 0.06), k)
+		_pose("armL", Vector3(0.10, 0, -0.06), k)
+		_pose("head", Vector3(0.02, sin(tm * 0.4) * 0.35, 0), k)
+		return
 	if what == "haul":
 		# Тянут канат: руки вперёд, тело откидывается назад рывком.
 		var f := maxf(0.0, sin(Time.get_ticks_msec() * 0.003))
@@ -1592,6 +2014,45 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 		_pose("armR", Vector3(0.95 - mv * 0.55, 0, 0.0), k)
 		_pose("armL", Vector3(0.95 - mv * 0.55, 0, 0.1), k)
 		_pose("head", Vector3(-0.1, 0, 0), k)
+		return
+	if what == "wring":
+		# Выжимает тряпку: кулаки у груди крутятся навстречу.
+		var tw := sin(tm * 4.2) * 0.35
+		_pose("chest", Vector3(-0.22, 0, 0), k)
+		_pose("armR", Vector3(1.25 + tw, 0, -0.42), k)
+		_pose("armL", Vector3(1.25 - tw, 0, 0.42), k)
+		_pose("head", Vector3(-0.2, 0, 0), k)
+		return
+	if what == "sew":
+		# Шьёт мешок: левая держит ткань, правая тянет нитку.
+		var pull := smoothstep(-0.2, 0.9, sin(tm * 3.1))
+		_pose("chest", Vector3(-0.20, 0, 0), k)
+		_pose("armL", Vector3(1.05, 0, 0.30), k)
+		_pose("armR", Vector3(1.05 + 0.55 * pull, 0, -0.35 + 0.45 * pull), k)
+		_pose("head", Vector3(-0.25, 0, 0), k)
+		return
+	if what == "pour":
+		# Поднял ведро над планширем, вынес за борт и опрокинул.
+		_pose("chest", Vector3(-0.10 - 0.16 * tip, 0, 0), k)
+		_pose("armR", Vector3(1.95 - 0.10 * tip, 0, -0.16), k)
+		_pose("armL", Vector3(1.85 - 0.10 * tip, 0, 0.34), k)
+		_pose("head", Vector3(-0.18, 0, 0), k)
+		return
+	if what == "quench":
+		# Замах ведром и плеск под ноги огню.
+		var u := smoothstep(0.35, 0.75, fmod(_work, 1.3) / 1.3)
+		_pose("chest", Vector3(0.10 - 0.42 * u, 0, 0), k)
+		_pose("armR", Vector3(1.75 - 0.75 * u, 0, -0.12), k)
+		_pose("armL", Vector3(1.60 - 0.70 * u, 0, 0.12), k)
+		_pose("head", Vector3(-0.15 - 0.15 * u, 0, 0), k)
+		return
+	if what == "eat":
+		# Подносит ко рту, откусывает, жуёт.
+		var up := smoothstep(-0.2, 0.7, sin(tm * 2.1))
+		_pose("chest", Vector3(-0.06, 0, 0), k)
+		_pose("armR", Vector3(1.15 + 0.95 * up, 0, -0.30 - 0.12 * up), k)
+		_pose("armL", Vector3(0.35, 0, 0.06), k)
+		_pose("head", Vector3(-0.16 * up + sin(tm * 9.0) * 0.035 * (1.0 - up), 0, 0), k)
 		return
 	if what == "cook":
 		_pose("chest", Vector3(-0.18, 0, 0), k)
@@ -1613,6 +2074,21 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 		_pose("armR", Vector3(1.25, 0, 0.05), k)
 		_pose("armL", Vector3(1.25, 0, -0.05), k)
 		_pose("head", Vector3(0.25, 0, 0), k)
+		return
+	if bearing:
+		# Подают наверх: руки вытянуты, взгляд на ношу.
+		_pose("chest", Vector3(0.10, 0, 0), k)
+		_pose("armR", Vector3(2.55 + sin(tm * 3.0) * 0.10, 0, -0.10), k)
+		_pose("armL", Vector3(2.55 + sin(tm * 3.0 + 0.8) * 0.10, 0, 0.10), k)
+		_pose("head", Vector3(0.45, 0, 0), k)
+		return
+	if what == "paint":
+		# Кисть ходит вверх-вниз по доске.
+		var mv := sin(tm * 4.2)
+		_pose("chest", Vector3(-0.10, mv * 0.08, 0), k)
+		_pose("armR", Vector3(1.35 + mv * 0.55, 0, 0.05), k)
+		_pose("armL", Vector3(0.55, 0, 0.15), k)
+		_pose("head", Vector3(0.05 + mv * 0.15, 0, 0), k)
 		return
 	if what == "saw":
 		var mv := sin(tm * 7.0)

@@ -1,8 +1,77 @@
 extends RefCounted
-## Острог: взяли под стражу, вещи отобрали, стена, подкоп, работа, побег, свобода.
+## Острог: взяли под стражу, вещи отобрали, стена, подкоп, работа, побег, свобода. Узника нигде не переносят: до камеры, на работу
+## и обратно он в прогоне идёт ногами, через дверь.
+
+var T: Node
+var J: Jail
+
+
+## Поставить игрока, где нужно проверке. Сам острог так не делает.
+func _stand(p: Vector3) -> void:
+	G.player.velocity = Vector3.ZERO
+	G.player.global_position = p
+	G.player.reset_physics_interpolation()
+
+
+## Дойти ногами: стик вперёд, лицом к точке; упёрся - обойти сбоку. Возвращает, дошёл ли.
+func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
+	var P := G.player
+	P.set_physics_process(true)
+	var last := P.global_position
+	var bend := 0.0
+	var side := 1.0
+	var t := 0.0
+	var tick := 0.0
+	while t < limit:
+		var d := (to - P.global_position) * Vector3(1, 0, 1)
+		if d.length() < near:
+			break
+		P.energy = 100.0
+		P.yaw = atan2(-d.x, -d.z) + (side * 1.2 if bend > 0.0 else 0.0)
+		P.stick = Vector2(0, -1)
+		await T.sec(0.1)
+		t += 0.1
+		bend -= 0.1
+		tick += 0.1
+		if tick > 1.0:
+			tick = 0.0
+			if G.flat(P.global_position - last).length() < 0.5 and bend <= 0.0:
+				bend = 1.6
+				side = -side
+			last = P.global_position
+	P.stick = Vector2.ZERO
+	return G.flat(P.global_position - to).length() < near + 0.3
+
+
+## В камеру через дверь и подождать, пока запрут.
+func _enter() -> bool:
+	var f := J._frame()
+	var ok := await _walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 90.0)
+	ok = await _walk(f * Vector3(0, 0, -0.4), 0.5, 15.0) and ok
+	for i in 50:
+		if not J.on.has("go"):
+			break
+		await T.sec(1.0)
+	return ok
+
+
+## Дождаться, пока стражник откроет дверь.
+func _called() -> bool:
+	for i in 40:
+		await T.sec(1.0)
+		if J.on.get("go", "") == "out" and J.on.get("open", false):
+			return true
+	return false
+
+
+func _leave() -> bool:
+	var f := J._frame()
+	await _walk(f * Jail.IN, 0.35, 12.0)
+	return await _walk(f * (Jail.OUT + Vector3(0, 0, -1.2)), 0.6, 20.0)
 
 
 func run(t: Node, seed_v: int) -> void:
+	T = t
 	var Y: RefCounted = load("res://tests/run_yard.gd").new()
 	await t.begin(seed_v)
 	G.opt.tips = false
@@ -10,7 +79,8 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = 3.40
 	var P := G.player
 	var F := G.folk
-	var J := F.jail
+	J = F.jail
+	F.trial.off = true  # здесь только острог: суд у старосты проверяет run_trial
 	var v: Dictionary = {}
 	for q in F.around(P.global_position, 3):
 		if q.style != "tent" and v.is_empty():
@@ -31,9 +101,34 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(not J.on.is_empty(), "взяли под стражу")
 	if J.on.is_empty():
 		return
-	await t.sec(4.0)
-	t.ok(J.inside(P.global_position) and P.global_position.y > G.vec(J.on.at).y - 0.6, "сидит внутри: %s" % str(P.global_position - G.vec(J.on.at)))
-	t.ok(P.bag.count("coin") == 0 and (J.on.things as Array).size() > 0, "вещи отобрали: %d" % (J.on.things as Array).size())
+	var here := P.global_position
+	await t.sec(1.5)
+	t.ok(J.on.get("go", "") == "in" and not J.inside(P.global_position) and P.global_position.distance_to(here) < 3.0, "никуда не перенесли, идти самому: %.0f м" % G.flat(P.global_position - J.goal()).length())
+	t.ok(P.bag.count("coin") == 0 and (J.on.things as Array).size() > 0, "вещи отобрали на месте: %d" % (J.on.things as Array).size())
+	t.ok(J.on.get("open", false) and is_instance_valid(J.gate.get("node")), "решётка распахнута")
+	t.ok(is_instance_valid(J.goad._mark) and (J.goad._mark.get_node("far") as Label3D).text != "", "метка места: %s" % (J.goad._mark.get_node("far") as Label3D).text)
+	# Упёрся: окрик, ещё окрик, удар.
+	P.health = 100.0
+	for i in 70:
+		await t.sec(1.0)
+		if J.goad.blows > 0:
+			break
+	t.ok(J.goad.blows > 0 and P.health < 99.0 and P.health > 50.0, "не пошёл - получил: здоровье %d" % int(P.health))
+	t.ok(J.on.get("go", "") == "in" and not J.inside(P.global_position), "и всё ещё идти самому")
+	# Записали посреди дороги.
+	var mid: Dictionary = bytes_to_var(var_to_bytes(J.save()))
+	F.people.erase(J.guard)
+	J.guard.queue_free()
+	J.restore(mid)
+	await t.sec(2.0)
+	t.ok(J.on.get("go", "") == "in" and is_instance_valid(J.guard) and J.guard.global_position.distance_to(P.global_position) < 12.0 and is_instance_valid(J.gate.get("node")), "после загрузки конвой идёт дальше")
+	await Y._look(t, P.global_position + Vector3(0, 1.0, 0), Vector3(3.5, 2.6, 4.5), "ja_walk")
+	var blows := J.goad.blows
+	t.ok(await _enter(), "дошёл сам")
+	t.ok(J.goad.blows == blows, "идущего не бьют")
+	t.ok(J.inside(P.global_position) and P.global_position.y > G.vec(J.on.at).y - 0.6 and not J.on.has("go"), "сидит внутри: %s" % str(P.global_position - G.vec(J.on.at)))
+	await t.sec(2.0)
+	t.ok(J.gate.is_empty() and (J.on.ids as Array).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].data.has("gate")), "дверь заперли")
 	var up := 0
 	for id: int in J.on.ids:
 		if G.build.parts.has(id):
@@ -43,15 +138,36 @@ func run(t: Node, seed_v: int) -> void:
 	print("    яма до копки: ", J.hole())
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_hut")
 	J.on.out = false
-	J._door(G.vec(J.on.at) + Vector3(0, 0.5, 0))
+	_stand(G.vec(J.on.at) + Vector3(0, 0.5, 0))
+	P.set_physics_process(true)
 	await t.sec(1.0)
-	J.on.look = 0.0
-	var bread: int = P.bag.count("bread")
-	for i in 30:
+	t.ok(not J.on.get("day", false) and not J.on.has("go"), "в первый день ещё не работают")
+	# Лёг сразу, как стемнело: к ужину разбудили.
+	G.sky.time = floorf(G.sky.time) + 0.80
+	J.on.last = G.sky.time
+	P.fresh = 40.0
+	P.food = 45.0
+	P.thirst = 40.0
+	G.game.sleep(null)
+	await t.sec(3.0)
+	t.ok(G.sky.hour() > 20.0 and G.sky.hour() < 20.6, "разбудили к ужину: %.1f ч" % G.sky.hour())
+	for i in 40:
 		await t.sec(1.0)
-		if P.bag.count("bread") > bread:
+		if P.thirst > 60.0:
 			break
-	t.ok(P.bag.count("bread") == bread + 1, "принесли поесть")
+	t.ok(P.thirst > 60.0 and P.food > 60.0, "принесли миску и ковш: еда %.0f, вода %.0f" % [P.food, P.thirst])
+	var full := P.thirst
+	J.on.look = 0.0
+	await t.sec(15.0)
+	t.ok(P.thirst <= full, "второй раз не кормят")
+	P.fresh = 40.0
+	G.game.sleep(null)
+	await t.sec(3.0)
+	t.ok(G.sky.hour() > 6.0 and G.sky.hour() < 6.6, "разбудили к завтраку: %.1f ч" % G.sky.hour())
+	G.sky.time = floorf(G.sky.time) + 0.80
+	J.on.last = G.sky.time
+	J.on.fed = Jail._meal_no()
+	J.on.left = 1.5
 	# Стена руками.
 	var log: Build.Piece = null
 	for id: int in J.on.ids:
@@ -83,21 +199,45 @@ func run(t: Node, seed_v: int) -> void:
 	J.on.work = 0.0
 	G.sky.time = floorf(G.sky.time) + 1.4
 	J.on.last = G.sky.time
+	J.on.fed = Jail._meal_no()
 	P.health = 100.0
-	await t.sec(3.0)
-	t.ok(J.on.get("day", false) and not J.inside(P.global_position), "вывели на работу")
-	t.ok(P.bag.count("axe_stone") == 1, "дали топор")
+	var dry := P.thirst
+	_stand(J._bay())
+	t.ok(await _called() and J.inside(P.global_position), "утром стражник распахнул решётку, из камеры не вынесли")
+	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.0, 0), Vector3(-3.5, 2.4, -7.5).rotated(Vector3.UP, float(J.on.yaw)), "ja_open")
+	_stand(J._bay())
+	P.set_physics_process(true)
+	var hurt := J.goad.blows
+	for i in 80:
+		await t.sec(1.0)
+		if J.goad.blows > hurt or not J.on.has("go"):
+			break
+	t.ok(J.goad.blows > hurt and J.inside(P.global_position) and not J.on.get("day", false), "не вышел - стражник зашёл и ударил: ударов %d, в камере %s, велено %s, дверь %s" % [J.goad.blows - hurt, J.inside(P.global_position), J.on.get("go", "-"), J.on.get("open", false)])
+	P.health = 100.0
+	t.ok(await _leave(), "вышел на работу сам")
+	await t.sec(1.0)
+	t.ok(J.on.get("day", false) and not J.inside(P.global_position), "работает снаружи")
+	t.ok(P.bag.count("axe_stone") == 1 and P.bag.count("bread") == 0 and P.thirst <= dry, "дали топор, а есть и пить нет")
 	await t.sec(8.0)
-	t.ok(J.guard.global_position.distance_to(P.global_position) < 20.0, "стражник рядом: %.0f м" % J.guard.global_position.distance_to(P.global_position))
+	t.ok(J.guard.global_position.distance_to(P.global_position) < 20.0 and not J.inside(J.guard.global_position), "стражник рядом: %.0f м" % J.guard.global_position.distance_to(P.global_position))
+	await _walk(J._frame() * (Jail.OUT + Vector3(2.0, 0, -9.0)), 1.0, 15.0)
 	G.sky.time = floorf(G.sky.time) + 0.85
 	await t.sec(2.0)
-	t.ok(J.inside(P.global_position) and P.bag.count("axe_stone") == 0, "ночью в камеру, топор сдал")
+	t.ok(J.on.get("go", "") == "in" and not J.inside(P.global_position) and P.bag.count("axe_stone") == 1, "вечером зовут в камеру, но не переносят")
+	t.ok(await _enter() and J.inside(P.global_position) and P.bag.count("axe_stone") == 0, "вернулся сам, топор сдал у двери")
+	t.ok(J.on.get("half", false), "нормы нет: ужин вполовину")
 	G.sky.time = floorf(G.sky.time) + 1.35
-	await t.sec(2.0)
+	J.on.last = G.sky.time
+	await _called()
+	await _leave()
+	await t.sec(1.0)
 	J.on.work = 11.5
 	P.bag.gain({"id": "plank", "n": 4})
 	t.ok(not J._haul().is_empty(), "есть что сдать")
 	J.deliver()
+	await t.sec(1.0)
+	t.ok(J.on.get("go", "") == "free" and P.bag.count("coin") == 0, "отработал: вещи ждут у поста")
+	await _walk(G.vec(J.on.post), 1.8, 30.0)
 	await t.sec(1.0)
 	t.ok(J.on.is_empty() and P.bag.count("coin") == coins, "отпустили с вещами, монет %d" % P.bag.count("coin"))
 	t.ok(int(v.rep) == -15 and not v.has("wanted"), "простили в меру: %d" % int(v.rep))
@@ -108,41 +248,59 @@ func run(t: Node, seed_v: int) -> void:
 		q.global_position = P.global_position + Vector3(1.5, 0.3, 0)
 	await t.sec(1.0)
 	var names: Array = men.map(func(q: Person) -> String: return q.pname)
+	var at0: Array = men.map(func(q: Person) -> Vector3: return q.global_position)
 	J.lock(v)
-	await t.sec(4.0)
+	await t.sec(1.0)
+	t.ok(J._cell.size() == 2 and is_same(J._cell[0], men[0]) and (men[0] as Person).global_position.distance_to(at0[0]) < 4.0, "люди те же и на том же месте")
+	t.ok(await _enter(), "пришёл с ними")
 	t.ok((J.on.mates as Array).size() == 2 and F.squad.mates.is_empty(), "людей посадили тоже: %d" % (J.on.mates as Array).size())
 	t.ok(J._cell.filter(func(q: Variant) -> bool: return is_instance_valid(q) and J.inside(q.global_position)).size() == 2, "сидят в той же камере")
 	t.ok(J.need() == 22.0, "норма на троих: %.0f" % J.need())
-	J._door(G.vec(J.on.at) + Vector3(0, 0.5, 0))
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_men")
 	J.on.out = false
 	J.on.work = 0.0
+	_stand(J._bay())
+	P.set_physics_process(true)
 	G.sky.time = floorf(G.sky.time) + 1.4
 	J.on.last = G.sky.time
-	J._door(G.vec(J.on.at) + Vector3(0, 0.5, 0))
+	await _called()
+	await _leave()
 	await t.sec(14.0)
 	t.ok(float(J.on.work) > 0.2, "сами носят: %.2f" % float(J.on.get("work", 0.0)))
+	t.ok(J._cell.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not J.inside(q.global_position)).size() == 2, "и сами вышли")
 	J.on.erase("work")
 	J.on.day = false
-	J._door(G.vec(J.on.post) + Vector3(2, 0.3, 0))
+	P.bag.take("axe_stone", 1)
+	J._open(false)
+	await t.sec(2.0)
+	_stand(G.vec(J.on.post) + Vector3(2, 0.3, 0))
 	await t.sec(0.1)
 	t.ok(J.on.out, "заметили, что снаружи")
 	for i in 25:
 		await t.sec(1.0)
 		if not J.on.out:
 			break
-	t.ok(not J.on.out and J.inside(P.global_position), "поймали и вернули, сидеть %.1f сут." % float(J.on.left))
+	t.ok(not J.on.out and J.on.get("go", "") == "in" and not J.inside(P.global_position), "поймали, назад идёт сам, сидеть %.1f сут." % float(J.on.left))
 	var whole := 0
 	for id: int in J.on.ids:
 		whole += 1 if G.build.parts.has(id) else 0
 	t.ok(whole == (J.on.ids as Array).size(), "сруб поставили заново: %d из %d" % [whole, (J.on.ids as Array).size()])
+	P.health = 100.0
+	t.ok(await _enter() and J.inside(P.global_position), "вернулся в камеру ногами")
+	await t.sec(2.0)
+	_stand(G.vec(J.on.post) + Vector3(2, 0.3, 0))
+	for i in 25:
+		await t.sec(1.0)
+		if J.on.has("go"):
+			break
+	t.ok(J.on.get("go", "") == "in", "снова поймали")
 	var keep := J.save()
 	t.ok(JSON.stringify(keep).length() > 50, "пишется в сохранение")
 	P.set_physics_process(false)
 	P.global_position = G.vec(J.on.at) + Vector3(130, 20, 0)
 	await t.sec(2.0)
 	P.set_physics_process(true)
-	t.ok(J.on.is_empty() and v.has("wanted"), "сбежал, ищут")
+	t.ok(J.on.is_empty() and v.has("wanted"), "убежал из-под конвоя, ищут")
 	t.ok(F.exodus.foes.size() == 2 and F.exodus.bands.any(func(b: Dictionary) -> bool: return b.kind == "jail"), "люди обиделись навсегда")
 	t.ok(int(v.rep) <= -45, "репутация на грани: %d" % int(v.rep))
 	t.ok(G.game.sacks.size() > 0, "вещи остались мешком у поста")
@@ -168,7 +326,7 @@ func run(t: Node, seed_v: int) -> void:
 	var r0 := int(v.rep)
 	if not P.acts.list.is_empty():
 		(P.acts.list[0].fn as Callable).call()
-	t.ok(int(v.rep) == r0 + 4 and v.has("pass"), "приняли дар: %d -> %d" % [r0, int(v.rep)])
+	t.ok(int(v.rep) > r0 and int(v.rep) < r0 + 4 and v.has("pass"), "приняли дар: %d -> %d" % [r0, int(v.rep)])
 	# Свои сидельцы у деревни.
 	await t.sec(2.0)
 	v.erase("banned")
@@ -202,3 +360,53 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(20.0)
 	var th := F.squad.person(F.squad.mates[-1])
 	t.ok(th != null and G.flat(th.global_position).distance_to(G.flat(v.p)) > 40.0, "ждёт на околице: %.0f м" % (G.flat(th.global_position).distance_to(G.flat(v.p)) if th else 0.0))
+	# Острог у деревни есть, старая кража не забыта: ищут, пока имя не отмыто; отсиженное не вспоминают.
+	F.squad.mates.clear()
+	v.erase("wanted")
+	v.erase("banned")
+	v.queue = []
+	G.sky.time = floorf(G.sky.time) + 1.4
+	F.gossip.acts.clear()
+	F.gossip._note(v, "steal", 6, true)
+	v.rep = 3
+	J._recall(v)
+	t.ok(not v.has("wanted"), "с добрым именем за старое не ищут")
+	v.rep = -9
+	J._recall(v)
+	t.ok(v.has("wanted") and v.get("petty", false), "имя упало - вспомнили и ищут")
+	v.rep = 2
+	J._recall(v)
+	t.ok(v.has("wanted"), "едва выше нуля - ещё ищут")
+	v.rep = Jail.CLEAN
+	J._recall(v)
+	t.ok(not v.has("wanted"), "отмылся - забыли")
+	v.rep = -9
+	v.clean = G.sky.time
+	J._recall(v)
+	t.ok(not v.has("wanted"), "за отсиженное второй раз не берут")
+	v.erase("clean")
+	F.gossip.acts[0].t = G.sky.time - 40.0
+	J._recall(v)
+	t.ok(v.has("wanted"), "за что не ответил, помнят и через сорок суток")
+	v.erase("wanted")
+	v.erase("petty")
+	F.gossip.acts[0].open = false
+	J._recall(v)
+	t.ok(not v.has("wanted"), "через сорок суток не помнят")
+	# Подорвать доверие легко, вернуть трудно.
+	F.gossip.acts[0].t = G.sky.time - 0.1
+	v.rep = -10
+	v.thank = 0.0
+	v.erase("wash")
+	for i in 3:
+		F.thanks(v, 30.0)
+	t.ok(int(v.rep) > -10 and int(v.rep) <= -3, "за сутки отмылся немного: %d" % int(v.rep))
+	F.gossip.acts.clear()
+	v.rep = 60
+	F.gossip._calm.clear()
+	F.gossip.bad(v, "steal", 6)
+	t.ok(int(v.rep) <= 45, "одна кража стоит доброго имени: %d" % int(v.rep))
+	F.gossip._calm.clear()
+	var was: int = v.rep
+	F.gossip.bad(v, "hit", 10)
+	t.ok(was - int(v.rep) >= 13, "за повтор спросили строже: %d -> %d" % [was, int(v.rep)])

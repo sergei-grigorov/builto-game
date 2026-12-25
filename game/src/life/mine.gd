@@ -39,6 +39,18 @@ static func start(s: Squad, id: String, n: int) -> String:
 	return Lang.t("%s: ищем жилу, %s") % [s.word(), Lang.low(ORES[id])]
 
 
+## Руда понадобилась мастерам: ищут и копают они сами, остальных от дел не отрывают.
+static func dig_for(s: Squad, id: String, n: int) -> void:
+	var near := s.depot
+	var w := G.world
+	var m := mat_of(id)
+	s.mine = {"id": id, "n": n, "got": 0, "seek": true}
+	var mine := s.mine
+	G.job(func() -> void:
+		var at := vein(w, near, m, SEEK)
+		_found.call_deferred(s, mine, at))
+
+
 ## Ближайшая жила: считаем и дорогу по земле, и глубину. Глубже грунтовых вод не лезут.
 static func vein(w: BuiltoWorld, c: Vector3, m: int, far: float) -> Vector3:
 	var best := Vector3.INF

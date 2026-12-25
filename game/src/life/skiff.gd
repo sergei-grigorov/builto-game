@@ -1,7 +1,7 @@
 class_name Skiff
 extends Node3D
-## Лодка жителей у берега: двое выходят на ней с утра, гребут или ставят парус. Одни ловят сетью рыбу и везут её на склад, другие
-## возят свежую еду и воду судам на рейде. К ночи возвращаются и идут домой. Вблизи в лодке настоящие жители, издали - фигурки.
+## Лодка жителей у берега: двое выходят на ней с утра, гребут или ставят парус, ловят сетью рыбу и везут её на склад. Груз на рейд
+## возят другие лодки, см. Freight. К ночи возвращаются и идут домой. Вблизи в лодке настоящие жители, издали - фигурки.
 
 const PACE := 1.9
 const SAIL := 2.5
@@ -17,7 +17,6 @@ var done := false
 var crewed := 0  # 0 - пустая, 1 - люди идут к ней, 2 - на борту
 var men: Array[Person] = []
 var step := "wait"
-var duty := "fish"
 var sail := false
 var _t := 0.0
 var _way: Array = []
@@ -31,7 +30,6 @@ var _net: MeshInstance3D
 var _pile: Node3D = null
 var _load := ""
 var _goal := Vector3.INF
-var _for: Dictionary = {}  # какому судну везут припасы
 var _wake := 0.0
 var _v := 0.0
 
@@ -160,7 +158,7 @@ func _put(p: Vector3, yaw: float) -> void:
 
 func seat(i: int) -> Array:
 	var yaw := global_rotation.y
-	if step == "work" and duty == "fish":
+	if step == "work":
 		return [global_transform * Vector3(0.12, 0.24, 0.6 if i == 0 else 1.7), yaw - PI * 0.5, "work", "haul"]
 	if step == "unload" and i == 1:
 		return [global_transform * Vector3(0, 0.24, 0.9), yaw, "work", "lift"]
@@ -253,34 +251,18 @@ func drop() -> void:
 	queue_free()
 
 
-## Чем заняться: судно на рейде ждёт припасов - туда, иначе за рыбой.
+## За рыбой: туда, где поглубже и нет чужой сети.
 func _plan() -> void:
-	_for = {}
-	duty = "fish"
-	var free := host.hungry_ship(v, self)
-	if not free.is_empty():
-		duty = "sell"
-		_for = free
-		_goal = _board(free.ship)
-	else:
-		_goal = host.ground(v, self)
-		if _goal == Vector3.INF:
-			_t = 20.0
-			return
+	_goal = host.ground(v, self)
+	if _goal == Vector3.INF:
+		_t = 20.0
+		return
 	step = "ask"
 	var a := _exit()
 	var b := _goal
 	var q := {"way": null}
 	_ask = q
 	G.job(func() -> void: q.way = Harbor.fairway(a, b, 0.7))
-
-
-## Место у борта судна на рейде: с другой стороны от его шлюпки.
-func _board(s: Vehicle) -> Vector3:
-	var to := (place() - s.global_position) * Vector3(1, 0, 1)
-	var x := (s.global_basis.x * Vector3(1, 0, 1)).normalized()
-	x *= -1.0 if x.dot(to) > 0.0 else 1.0
-	return s.global_position + x * (s._wide * 0.5 + 1.6) + (s.global_basis.z * Vector3(1, 0, 1)).normalized() * 2.0
 
 
 ## Отошли от стенки: отсюда уже можно идти куда угодно.
@@ -302,9 +284,6 @@ func _set_off() -> void:
 	_back.append(place())
 	_way = way
 	step = "out"
-	if duty == "sell":
-		_load = "water"
-		_pack([["water", 1], ["bread", 1], ["cabbage", 1]], 3)
 
 
 func _pack(what: Array, n: int) -> void:
@@ -331,22 +310,14 @@ func _physics_process(dt: float) -> void:
 		"out":
 			if not _move(dt):
 				step = "work"
-				_t = G.rng.randf_range(45.0, 80.0) if duty == "fish" else 24.0
-				_net.visible = duty == "fish"
+				_t = G.rng.randf_range(45.0, 80.0)
+				_net.visible = true
 		"work":
 			_ease(global_position, global_rotation.y, dt)
-			if duty == "sell" and (not is_instance_valid(_for.get("ship")) or _for.leg != "stay"):
-				_t = 0.0
 			if _t <= 0.0 or not _day():
-				if duty == "sell":
-					if is_instance_valid(_for.get("ship")) and _for.leg == "stay":
-						_for.up = maxi(0, int(_for.up) - 2)
-					_pack([], 0)
-					_load = ""
-				else:
-					_load = "fish_cod"
-					_pack([["fish_cod", 1]], 2)
-					G.snd.any("splash", 3, global_position, -10.0)
+				_load = "fish_cod"
+				_pack([["fish_cod", 1]], 2)
+				G.snd.any("splash", 3, global_position, -10.0)
 				_net.visible = false
 				_way = _back
 				step = "back"
@@ -377,7 +348,7 @@ func _move(dt: float) -> bool:
 	if to.length() < (0.9 if _way.size() == 1 else 3.0):
 		_way.pop_front()
 		return not _way.is_empty()
-	var d := to.normalized() + host.shun(global_position, _for.get("ship") if duty == "sell" and to.length() < 14.0 else null)
+	var d := to.normalized() + host.shun(global_position, null)
 	d = d.normalized()
 	var want := atan2(-d.x, -d.z)
 	var off := absf(angle_difference(global_rotation.y, want))
@@ -403,7 +374,7 @@ class Boatman extends Brain:
 	var _late := 0.0
 
 	func label(q: Person) -> String:
-		var what := Lang.t("Иду домой, вечер") if off else Lang.t("Иду к лодке") if not in_boat else Lang.t("Везём еду и воду на судно") if is_instance_valid(boat) and boat.duty == "sell" and boat.step in ["out", "work"] else Lang.t("Тянем сеть") if is_instance_valid(boat) and boat.step == "work" else Lang.t("Везём улов на склад") if is_instance_valid(boat) and boat.step in ["back", "unload"] and boat.duty == "fish" else Lang.t("Собираемся в море")
+		var what := Lang.t("Иду домой, вечер") if off else Lang.t("Иду к лодке") if not in_boat else Lang.t("Тянем сеть") if is_instance_valid(boat) and boat.step == "work" else Lang.t("Везём улов на склад") if is_instance_valid(boat) and boat.step in ["back", "unload"] else Lang.t("Собираемся в море")
 		return "%s, %s\n%s" % [q.pname, Lang.t("лодочник"), what]
 
 	func options(_a: Acts, _q: Person) -> bool:

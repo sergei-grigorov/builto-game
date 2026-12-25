@@ -136,17 +136,18 @@ func run(t: Node, seed_v: int) -> void:
 	G.flora.refresh_season()
 	for z: float in [-1.4, 1.4]:
 		B.add("log", Transform3D(Basis.IDENTITY, y + Vector3(0, 0.14, z)), Vector3(3.4, 0.32, 0.32))
-	var helm := -1
-	for q: Array in Blueprint.boat(5.0, 1.7, false):
-		var id := B.add(q[0], Transform3D(Basis.IDENTITY, y + Vector3(0, 0.34, 0)) * (q[1] as Transform3D), q[2], {"nail": true}, true)
-		if q[0] == "helm":
-			helm = id
+	var keel := -1
+	var plan := Dinghy.laid("boat", Transform3D(Basis.IDENTITY, y + Vector3(0, 0.52, 0)))
+	for q: Array in plan:
+		var id := B.add(q[0], q[1], q[2], q[3], true)
+		if q[0] == "keel":
+			keel = id
 	await t.put(y + Vector3(2.4, 0.3, 0))
 	await t.sec(1.0)
 	await t.aim(y + Vector3(0, 0.5, 0))
 	await t.shot("m_slip")
-	Vehicle.launch(B.parts[helm])
+	Vehicle.launch(B.parts[keel])
 	await t.sec(1.0)
 	var v: Vehicle = G.game.vehicles.get_child(0)
-	t.ok(v.parts.size() == Blueprint.boat(5.0, 1.7, false).size(), "судно без стапелей: %d деталей" % v.parts.size())
+	t.ok(v.parts.size() == plan.size(), "судно без стапелей: %d деталей" % v.parts.size())
 	t.ok(v._room > 0.8, "корпус цел: %.1f м3" % v._room)

@@ -29,6 +29,8 @@ var _light: Glow
 var _top: Node3D  # плечо
 var _both: Node3D  # то, что держат двумя руками перед собой
 var pull := 0.0  # натяжение лука 0..1
+var _bound := 0.0  # запястья связаны и сведены вместе: см. Culprit
+var _cord: Node3D = null
 var busy: bool:
 	get: return _dur > 0.0
 
@@ -141,7 +143,7 @@ func lit() -> bool:
 static func on_shoulder(st: Dictionary) -> bool:
 	if st.is_empty():
 		return false
-	if st.id == "carcass":
+	if st.id == "carcass" or Cargo.is_cargo(st.id) and not st.id in Cargo.OPEN:
 		return true
 	var d := Items.get_def(st.id)
 	if not d.has("part") or d.part.stuff != "wood":
@@ -164,6 +166,18 @@ func _load(st: Dictionary) -> Node3D:
 		# Брюхом на плече, ноги свисают по бокам, морда вперёд.
 		q.rotation = Vector3(0.10, 0.12, -0.25)
 		q.position = Vector3(0.24, -float(m.h) * k * 0.95, -0.16)
+		return n
+	if Cargo.is_cargo(st.id):
+		# Бочонок, тюк или ящик держат на плече одной рукой, боком к себе.
+		var m := G.item_model(st, n, false)
+		var a := m.mesh.get_aabb()
+		m.rotation = Vector3(0, PI * 0.5, 0) if st.id != "keg" else Vector3(PI * 0.5, 0, 0)
+		# У самой щеки полный размер закрыл бы пол-экрана: показываем меньше и чуть позади плеча.
+		m.scale *= 0.62
+		m.position = Vector3(0.26, 0.02, -0.16) - Basis.from_euler(m.rotation) * ((a.position + a.size * 0.5) * m.scale)
+		for q: Node in n.find_children("*", "MeshInstance3D", true, false):
+			if (q as MeshInstance3D).material_override == G.mat("solid"):
+				(q as MeshInstance3D).material_override = G.mat("solid:hand")
 		return n
 	for i in mini(int(st.get("n", 1)), 3):
 		var m := G.item_model(st, n, false)
@@ -227,6 +241,40 @@ func redraw() -> void:
 	_rid = "-"
 	_lid = "-"
 	refresh()
+
+
+## Верёвка на запястьях: три витка. Что было в руках, пока не видно.
+func _tie(dt: float) -> void:
+	var on := G.folk != null and G.folk.culprit.tied()
+	_bound = move_toward(_bound, 1.0 if on else 0.0, dt * 2.5)
+	for n: Node3D in [_ri, _li]:
+		if n:
+			n.visible = _bound < 0.5
+	if _bound <= 0.0:
+		if _cord:
+			_cord.queue_free()
+			_cord = null
+		return
+	if _cord == null:
+		_cord = Node3D.new()
+		add_child(_cord)
+		for i in 3:
+			var o := MeshInstance3D.new()
+			var t := TorusMesh.new()
+			t.inner_radius = 0.052
+			t.outer_radius = 0.070
+			t.rings = 20
+			t.ring_segments = 6
+			o.mesh = Convoy.Bonds.soft(t)
+			Convoy.Bonds.dye(o, Convoy.Bonds.ROPE)
+			o.layers = 2
+			Shade.cast(o, false)
+			o.position = Vector3(0, 0, i * 0.020 - 0.020)
+			o.rotation = Vector3(PI * 0.5 + 0.10 * (i - 1), 0, 0)
+			o.scale = Vector3(2.0, 1.0, 1.0)
+			_cord.add_child(o)
+	_cord.visible = _bound > 0.6
+	_cord.position = (_r.position + _l.position) * 0.5 + Vector3(0, 0.0, 0.10)
 
 
 ## Взмах: на середине движения вызывается fn.
@@ -381,6 +429,13 @@ func _process(dt: float) -> void:
 		_top.rotation = Vector3(0.035 + sin(_bob) * amp * 0.5, 0.10, sin(_bob) * amp * 0.8)
 		rp = at + Vector3(-0.03, -0.15, -0.36)
 		rr = Vector3(0.75, 0.30, 0.55)
+	_tie(dt)
+	if _bound > 0.0:
+		rp = rp.lerp(Vector3(0.062, -0.215, -0.50) + b * 1.4, _bound)
+		lp = lp.lerp(Vector3(-0.062, -0.215, -0.50) + b * 1.4, _bound)
+		rr = rr.lerp(Vector3(0.22, 0.34, 0.10), _bound)
+		lr = lr.lerp(Vector3(0.22, -0.34, -0.10), _bound)
+		join = 0.0
 	rp += Vector3(-_sway.x, _sway.y, 0)
 	lp += Vector3(-_sway.x, _sway.y, 0)
 	_r.position = rp

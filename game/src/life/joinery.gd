@@ -1,0 +1,560 @@
+class_name Joinery
+extends Node3D
+## Козлы у стапеля: здесь бревно на глазах становится шпангоутом, мачтой или реей, а доски сходят из-под пилы. Готовое вдвоём
+## несут к килю, поднимают и крепят. Что и когда делать, решает Shipyard, здесь - место, вид и движение.
+## Работа: {op, bench, state: feed - носят брёвна, hew - тешут, ready - ждёт рук, haul - несут, set - крепят, done}.
+
+const HIGH := 0.66  # верх козел
+const BEAT := 1.15  # взмах топора
+const FAR := 70.0  # дальше форму по ходу дела не лепят
+
+var yard: Shipyard
+var benches: Array = []  # [{xf, op - чем занят, legs}]
+var jobs: Array = []
+var saws: Array = []  # пильные козлы: {xf, busy, log, stack, k}
+var _store: Node3D = null  # заготовки впрок у стапеля
+
+
+## Нужны ли этой детали козлы: тешут из брёвен и несут вдвоём.
+static func heavy(op: Dictionary) -> bool:
+	return op.op == "add" and (op.item in Draft.BIG or op.item in Fittings.FIGURES) or op.op == "rig" and op.kind in ["yard", "boom"]
+
+
+static func long(op: Dictionary) -> float:
+	var s: Vector3 = op.size
+	return maxf(s.x, s.z)
+
+
+# --- место
+
+
+## Расставить козлы вокруг судна: сухо, ровно, ничего не стоит и не растёт, поближе к складу.
+func settle(n: int) -> void:
+	var spots := places(n * 2)
+	for i in spots.size():
+		var b := {"xf": spots[i]}
+		_legs(b, 0.95)
+		# Первые козлы под топор, вторые под пилу, дальше по очереди.
+		if i % 2:
+			saws.append(b)
+		else:
+			benches.append(b)
+
+
+func places(n: int) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var x := yard.axis()
+	var c := yard.at
+	var side := x.cross(Vector3.UP)
+	var w := float(yard.o.get("w", 1.5))
+	var L := float(yard.o.get("l", 9.0))
+	var all := []
+	for e: float in [1.0, -1.0]:
+		for i in 7:
+			for k in 3:
+				var p := c + x * L * (i / 6.0 - 0.5) * 0.8 + side * e * (w * 1.25 + 2.9 + k * 1.7)
+				p.y = G.world.top(p.x, p.z)
+				if G.world.water_level(p.x, p.z) > -900.0:
+					continue
+				var rough := 0.0
+				for d: Vector3 in [x, -x, side, -side]:
+					rough = maxf(rough, absf(G.world.top(p.x + d.x * 1.6, p.z + d.z * 1.6) - p.y))
+				if rough > 0.75 or not G.build.structure.near(p + Vector3(0, 0.6, 0), 1.7).is_empty() or _tree(p):
+					continue
+				all.append([G.flat(p - yard.s.depot).length() + rough * 6.0 + k * 0.8, p])
+	all.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for q: Array in all:
+		if out.size() >= n:
+			break
+		if out.any(func(t: Transform3D) -> bool: return t.origin.distance_to(q[1]) < maxf(3.4, w * 1.3 + 1.2)) or benches.any(func(b: Dictionary) -> bool: return (b.xf as Transform3D).origin.distance_to(q[1]) < 3.4) or G.flat((q[1] as Vector3) - yard.s.depot).length() < 2.6:
+			continue
+		out.append(Transform3D(Basis(x, Vector3.UP, side), q[1]))
+	if out.is_empty() and benches.is_empty():
+		var p := yard.s.depot + side * 2.8
+		p.y = G.world.top(p.x, p.z)
+		out.append(Transform3D(Basis(x, Vector3.UP, side), p))  # тесно: прямо у склада
+	return out
+
+
+static func _tree(p: Vector3) -> bool:
+	var k0 := Flora.cell(p)
+	for k: Vector2i in [k0, k0 + Vector2i(1, 0), k0 + Vector2i(-1, 0), k0 + Vector2i(0, 1), k0 + Vector2i(0, -1)]:
+		if G.flora._near.has(k):
+			for it: Dictionary in G.flora._near[k].items:
+				if FloraDefs.LIST[it.k].t in ["tree", "rock"] and not G.flora.gone.has(it.id) and (it.p as Vector3).distance_to(p) < 2.0:
+					return true
+	return false
+
+
+## Двое козел: стоят на земле каждые по-своему, на ширине заготовки.
+func _legs(b: Dictionary, half: float) -> void:
+	if not b.has("legs"):
+		b.legs = []
+		for i in 2:
+			var m := MeshInstance3D.new()
+			m.mesh = trestle()
+			m.material_override = G.mat("solid")
+			Shade.cast(m, true)
+			add_child(m)
+			b.legs.append(m)
+	for i in 2:
+		var p := (b.xf as Transform3D) * Vector3(half * (1.0 if i else -1.0), 0, 0)
+		p.y = G.world.top(p.x, p.z)
+		(b.legs[i] as MeshInstance3D).global_transform = Transform3D((b.xf as Transform3D).basis, p)
+
+
+static var _mesh: ArrayMesh
+
+
+## Козлы: перекладина на четырёх ногах враскос, под ней щепа.
+static func trestle() -> ArrayMesh:
+	if _mesh == null:
+		var s := Shaped.Soup.new()
+		var c := Shaped.OAK
+		Props.bar(s, Vector3(0, HIGH - 0.07, -0.55), Vector3(0, HIGH - 0.07, 0.55), 0.075, 0.075, c, 19.0)
+		for z: float in [-0.42, 0.42]:
+			for x: float in [-1.0, 1.0]:
+				Props.bar(s, Vector3(0.05 * x, HIGH - 0.04, z), Vector3(0.27 * x, -0.12, z * 1.18), 0.05, 0.05, c * 0.9, 18.0)
+			Props.bar(s, Vector3(-0.17, 0.26, z * 1.10), Vector3(0.17, 0.26, z * 1.10), 0.035, 0.035, c * 0.84, 12.0)
+		_mesh = Shaped.to_mesh(s)
+	return _mesh
+
+
+# --- работа
+
+
+func free_bench() -> Dictionary:
+	for b in benches:
+		if not b.has("job"):
+			return b
+	return {}
+
+
+## Взяться за деталь. Киль тешут прямо на месте, остальное - на козлах. Нет свободных - пусто.
+func start(op: Dictionary) -> Dictionary:
+	var j := {"op": op, "state": "feed", "logs": 0, "carry": 0, "men": [], "hewers": 0, "k": 0.0, "shown": -1.0}
+	if op.item != "keel":
+		var b := free_bench()
+		if b.is_empty():
+			return {}
+		b.job = j
+		j.bench = b
+	var logs := int((op.need as Dictionary).get("log", 1))
+	j.feed = clampi(logs, 1, 3)
+	var l := long(op)
+	j.total = clampf(5.0 + l * 1.1 + logs * 1.6, 8.0, 34.0)  # секунд работы топором
+	j.left = j.total
+	j.node = Node3D.new()
+	add_child(j.node)
+	(j.node as Node3D).global_transform = _lying(j)
+	if j.has("bench"):
+		_legs(j.bench, clampf(l * 0.30, 0.7, 3.2))
+	jobs.append(j)
+	return j
+
+
+## Как заготовка лежит на козлах: шпангоут плашмя, брус вдоль.
+func _lying(j: Dictionary) -> Transform3D:
+	var op: Dictionary = j.op
+	if op.item == "keel":
+		return op.xf
+	var b: Transform3D = j.bench.xf
+	var p := b.origin + Vector3(0, HIGH + 0.12, 0)
+	if op.item == "rib":
+		return Transform3D(Basis(Vector3.UP, b.basis.z, b.basis.x), p)
+	return Transform3D(b.basis, p)
+
+
+## Бревно легло на козлы.
+func feed(j: Dictionary) -> void:
+	j.logs = int(j.logs) + 1
+	if int(j.logs) >= int(j.feed):
+		j.state = "hew"
+	_shape(j)
+	G.snd.at("place_wood", (j.node as Node3D).global_position, -5.0)
+
+
+## Один взмах: щепа летит, заготовка меняется. true - готово.
+func hew(j: Dictionary, q: Person, power := 1.0) -> bool:
+	if j.state != "hew":
+		return true
+	j.left = float(j.left) - BEAT * power
+	j.k = clampf(1.0 - float(j.left) / float(j.total), 0.0, 1.0)
+	_shape(j)
+	var near := G.player.global_position.distance_to(q.global_position) < FAR
+	if near:
+		var f := q.global_position + Vector3(-sin(q._yaw), 0, -cos(q._yaw)) * 0.75
+		f.y = (j.node as Node3D).global_position.y + 0.1
+		Fx.burst(f, Color("e6bd84"), 7, 1.7, 0.045)
+	if float(j.left) <= 0.0:
+		j.state = "ready"
+		j.t = 0.0
+		if j.op.item == "keel":
+			finish(j)
+		return true
+	return false
+
+
+## Где стоять с топором: по обе стороны от заготовки, каждый на своём конце.
+func side(j: Dictionary, i: int) -> Vector3:
+	var t := (j.node as Node3D).global_transform
+	var l := long(j.op)
+	var ax := t.basis.z if j.op.item == "rib" else t.basis.x
+	ax = (ax * Vector3(1, 0, 1)).normalized()
+	var e := 1.0 if i % 2 else -1.0
+	var out := ax.cross(Vector3.UP) * e
+	var far: float = 0.22 if j.op.item != "keel" else [0.32, 0.32, 0.05, 0.05][i % 4]
+	var p := t.origin + ax * l * far * (1.0 if i % 4 < 2 else -1.0) * e + out * (0.95 if j.op.item != "keel" else 0.8)
+	p.y = G.world.top(p.x, p.z)
+	return p
+
+
+func finish(j: Dictionary) -> void:
+	if j.state == "done":
+		return
+	j.state = "done"
+	jobs.erase(j)
+	if j.has("bench"):
+		(j.bench as Dictionary).erase("job")
+		_legs(j.bench, 0.95)
+	if is_instance_valid(j.node):
+		(j.node as Node).queue_free()
+	yard.fitted(j.op)
+
+
+## Бросить: материал вернётся в запас.
+func cancel(j: Dictionary) -> void:
+	j.state = "done"
+	jobs.erase(j)
+	if j.has("bench"):
+		(j.bench as Dictionary).erase("job")
+	if is_instance_valid(j.node):
+		(j.node as Node).queue_free()
+
+
+# --- вид заготовки
+
+
+## Вылепить то, что есть сейчас: брёвна рядком, наполовину тёсаный брус, гнутую ветвь.
+func _shape(j: Dictionary) -> void:
+	var k := float(j.k)
+	if j.state == "hew" and k - float(j.shown) < 0.11 and k < 1.0 and float(j.shown) >= 0.0:
+		return
+	j.shown = k if j.state != "feed" else -1.0
+	var n: Node3D = j.node
+	if n.global_position.distance_to(G.player.global_position) > FAR and k < 1.0:
+		return
+	for c in n.get_children():
+		c.queue_free()
+	var op: Dictionary = j.op
+	if j.state == "feed" or k >= 1.0:
+		if k >= 1.0:
+			_final(j)
+			return
+		var l := long(op)
+		for i in int(j.logs):
+			# Короткие брёвна под длинную деталь лежат встык, под остальные - рядом.
+			var one := minf(4.0, l)
+			var at := Vector3((i - (int(j.feed) - 1) * 0.5) * minf(one, l / int(j.feed)), 0, 0) if l > 5.0 else Vector3(0, 0, (i - (int(j.feed) - 1) * 0.5) * 0.31)
+			var m := G.model("p_log1", n)
+			m.transform = Transform3D((Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, 0.0)) if op.item == "rib" else Basis.IDENTITY, Vector3(at.z, at.y, at.x) if op.item == "rib" else at) * Transform3D(Basis.from_scale(Vector3(maxf(one, l / int(j.feed)), 0.28, 0.28)), Vector3.ZERO)
+		return
+	var m := MeshInstance3D.new()
+	m.material_override = G.mat("solid")
+	m.mesh = _half(op, k)
+	Shade.cast(m, true)
+	n.add_child(m)
+
+
+## Наполовину готовое: слева уже тёсаный брус, справа ещё бревно в коре. Шпангоут при этом понемногу гнётся в свой обвод.
+static func _half(op: Dictionary, k: float) -> ArrayMesh:
+	var s := Shaped.Soup.new()
+	var pts := PackedVector3Array()
+	var bent: bool = op.item == "rib"
+	var l := long(op)
+	if bent:
+		var d: Dictionary = op.data
+		var a := Shaped.arm(d, false, float(d.top[0]))
+		var b := Shaped.arm(d, true, float(d.top[1]))
+		var c := PackedVector2Array()
+		for i in range(a.size() - 1, 0, -1):
+			c.append(a[i])
+		c.append_array(b)
+		var far := PackedFloat32Array([0.0])
+		for i in range(1, c.size()):
+			far.append(far[-1] + c[i].distance_to(c[i - 1]))
+		# Дуга распрямляется в бревно той же длины.
+		var e := smoothstep(0.15, 0.95, k)
+		for i in c.size():
+			var curve := Vector2(c[i].x, c[i].y - float(d.top[0]) * 0.5)
+			var line := Vector2(far[i] - far[-1] * 0.5, 0)
+			var q := line.lerp(curve, e)
+			pts.append(Vector3(0, q.y, q.x))
+	else:
+		for i in 9:
+			pts.append(Vector3(l * (i / 8.0 - 0.5), 0, 0))
+	var at := clampf(k * 1.1, 0.06, 0.98) * (pts.size() - 1)
+	var cut := pts[int(at)].lerp(pts[mini(int(at) + 1, pts.size() - 1)], at - int(at))
+	var clean := PackedVector3Array()
+	var raw := PackedVector3Array()
+	for i in pts.size():
+		if i < at - 0.02:
+			clean.append(pts[i])
+	clean.append(cut)
+	raw.append(cut)
+	for i in pts.size():
+		if i > at + 0.02:
+			raw.append(pts[i])
+	var sz: Vector3 = op.size
+	var r := Vector2(Shaped.RIB.x, Shaped.RIB.y) * 0.5 if bent else Vector2(maxf(sz.y, 0.1), maxf(sz.z if op.item != "keel" else sz.z, 0.1)) * 0.5
+	for q: Array in [[clean, r, Shaped.FRAME, 0.55], [raw, Vector2.ONE * maxf(maxf(r.x, r.y) * 1.18, 0.15), Shaped.BARK, 1.0]]:
+		var path: PackedVector3Array = q[0]
+		if path.size() < 2:
+			continue
+		var sd := []
+		var up := []
+		for i in path.size():
+			var x := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
+			var n := Vector3.RIGHT if bent else Vector3.UP
+			sd.append(n * (q[1] as Vector2).x)
+			up.append(x.cross(n).normalized() * (q[1] as Vector2).y)
+		Shaped.tube(s, path, sd, up, q[2], Shaped.along(path[-1] - path[0]), 8, q[3], 0.4)
+	return Shaped.to_mesh(s)
+
+
+## Готовая деталь: такая же, какой встанет на судно.
+func _final(j: Dictionary) -> void:
+	var op: Dictionary = j.op
+	var n: Node3D = j.node
+	if Shaped.of(op.data):
+		var m := MeshInstance3D.new()
+		m.material_override = G.mat("solid")
+		m.mesh = Shaped.mesh(op.item, op.size, op.data)
+		Shade.cast(m, true)
+		n.add_child(m)
+	else:
+		var m := G.item_model({"id": op.item, "n": 1, "l": (op.size as Vector3).x}, n)
+		if op.item != "mast":
+			m.scale = op.size if not op.item in ["yard", "boom"] else Vector3((op.size as Vector3).x, m.scale.y, m.scale.z)
+
+
+# --- несут вдвоём
+
+
+## Плечи под ношу: где стоит i-й носильщик, пока её поднимают и несут.
+func grip(j: Dictionary, i: int) -> Vector3:
+	var t := (j.node as Node3D).global_transform
+	var ax := ((t.basis.z if j.op.item == "rib" else t.basis.x) * Vector3(1, 0, 1)).normalized()
+	var l := long(j.op)
+	var p := t.origin + ax * minf(l * 0.34, 3.4) * (1.0 if i == 0 else -1.0)
+	p.y = G.world.top(p.x, p.z)
+	return p
+
+
+## Шаг «несём»: ведёт первый, второй держит свой конец.
+func ride(q: Person, dt: float, j: Dictionary) -> bool:
+	if j.state == "done" or not is_instance_valid(j.node):
+		q.bearing = false
+		q.stroll = 0.0
+		return true
+	var men: Array = j.men
+	var i := men.find(q)
+	if i < 0:
+		q.bearing = false
+		q.stroll = 0.0
+		return true
+	for k in range(men.size() - 1, -1, -1):
+		if not is_instance_valid(men[k]) or (men[k] as Person)._steps.is_empty() or not men[k] == q and (men[k] as Person)._steps[0].get("haul") != j and j.state != "ready":
+			men.remove_at(k)  # отвлекли: дальше без него
+	if men.is_empty() or men[0] == q:
+		_move(j, dt)
+	if j.state == "done":
+		q.bearing = false
+		q.stroll = 0.0
+		return true
+	var n: Node3D = j.node
+	q.bearing = j.state != "ready"
+	if j.state == "set":
+		# Стоят у борта и подают наверх.
+		q.stroll = 0.0
+		q.state = "work"
+		var v := n.global_position - q.global_position
+		q._yaw = lerp_angle(q._yaw, atan2(-v.x, -v.z), 1.0 - exp(-dt * 6.0))
+		return false
+	var at := grip(j, i)
+	var was := q.global_position
+	var go := (at - was) * Vector3(1, 0, 1)
+	var p := was + go.limit_length(dt * 2.4)
+	p.y = G.world.surface(p.x, p.z, was.y + 1.0)
+	q.global_position = p
+	q.velocity = Vector3.ZERO
+	q.stroll = lerpf(q.stroll, G.flat(p - was).length() / maxf(dt, 0.001), 1.0 - exp(-dt * 8.0))
+	q.state = "walk"
+	if q.stroll > 0.25:
+		var f := (p - was) * Vector3(1, 0, 1)
+		q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 6.0))
+	return false
+
+
+func _move(j: Dictionary, dt: float) -> void:
+	var n: Node3D = j.node
+	j.t = float(j.get("t", 0.0)) + dt
+	var to: Transform3D = j.op.xf
+	var by := yard.aside(to.origin, (n.global_position if j.state == "ready" else j.way[-1] as Vector3), Scaffold.girth(yard.ship()))
+	match str(j.state):
+		"ready":
+			# Ждут второго, но не вечно: один дотащит и сам.
+			if yard.men() < 2:
+				j.t = 9.0
+			var here := (j.men as Array).filter(func(q: Person) -> bool: return is_instance_valid(q) and not q._steps.is_empty() and q._steps[0].get("haul") == j).size()
+			if here < 2 and float(j.t) < 9.0:
+				return
+			j.state = "haul"
+			j.t = 0.0
+			j.from = n.global_transform
+			var c := n.global_position
+			# Сперва вдоль борта, потом к месту: сквозь стапель не ходят.
+			var x := yard.axis()
+			var along := c + x * (by - c).dot(x)
+			j.way = [along, by] if G.flat(along - c).length() > 0.6 else [by]
+			G.snd.any("creak", 3, c, -8.0)
+		"haul":
+			var goal: Vector3 = j.way[0]
+			var p := n.global_position
+			var v := (goal - p) * Vector3(1, 0, 1)
+			var pace := 1.25 if (j.men as Array).size() > 1 else 0.75
+			p += v.limit_length(pace * dt)
+			var up := G.world.top(p.x, p.z) + 1.28
+			p.y = lerpf(n.global_position.y, up, 1.0 - exp(-dt * 3.0))
+			# Разворачивают на ходу так, как ей стоять.
+			var b := _carried(j)
+			n.global_transform = Transform3D(n.global_basis.orthonormalized().slerp(b, 1.0 - exp(-dt * 0.9)), p)
+			if v.length() < 0.12:
+				(j.way as Array).pop_front()
+				if (j.way as Array).is_empty():
+					j.way = [by]
+					j.state = "set"
+					j.t = 0.0
+					j.from = n.global_transform
+		"set":
+			var span := clampf(2.0 + long(j.op) * 0.12, 2.2, 4.2)
+			var k := smoothstep(0.0, 1.0, clampf(float(j.t) / span, 0.0, 1.0))
+			var from: Transform3D = j.from
+			# Через верх борта: поднимают, доводят над место и опускают.
+			var top := maxf(from.origin.y, to.origin.y) + (0.5 if j.op.item == "rib" else 1.0 + (j.op.size as Vector3).y)
+			var mid := Vector3(lerpf(from.origin.x, to.origin.x, 0.5), top, lerpf(from.origin.z, to.origin.z, 0.5))
+			var a := from.origin.lerp(mid, k)
+			n.global_transform = Transform3D(from.basis.orthonormalized().slerp(to.basis.orthonormalized(), smoothstep(0.05, 0.75, k)), a.lerp(mid.lerp(to.origin, k), k))
+			if float(j.t) >= span:
+				Heap.cloud(to.origin - Vector3(0, minf((j.op.size as Vector3).y * 0.3, 1.0), 0), 0.8, "place_wood2")
+				finish(j)
+
+
+## Ноша на плечах: шпангоут плашмя поперёк судна, брус вдоль.
+func _carried(j: Dictionary) -> Basis:
+	var to: Basis = (j.op.xf as Transform3D).basis.orthonormalized()
+	if j.op.item == "rib":
+		return Basis(Vector3.UP, to.z.cross(Vector3.UP), to.z).orthonormalized()
+	var x := yard.axis()
+	return Basis(x, Vector3.UP, x.cross(Vector3.UP))
+
+
+# --- пила
+
+
+## Свободные пильные козлы. -1 - все заняты.
+func free_saw() -> int:
+	for i in saws.size():
+		if not saws[i].get("busy", false):
+			return i
+	return -1
+
+
+func hold_saw(i: int, on: bool) -> void:
+	saws[i].busy = on
+	if not on and saws[i].has("log"):
+		(saws[i].log as Node3D).visible = false
+
+
+## Где стоит пильщик и куда смотрит.
+func saw_at(i: int) -> Vector3:
+	return (saws[i].xf as Transform3D) * Vector3(0.35, 0, 0.85)
+
+
+func saw_face(i: int) -> Vector3:
+	return (saws[i].xf as Transform3D) * Vector3(0.35, HIGH, 0)
+
+
+## Бревно на козлах, рядом растёт стопка: on - легло, off - распилено.
+func saw(i: int, on: bool) -> void:
+	var q: Dictionary = saws[i]
+	if on:
+		if not q.has("log"):
+			q.log = G.model("p_log1", self)
+			q.stack = Node3D.new()
+			add_child(q.stack)
+			var t := (q.xf as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.95))
+			t.origin.y = G.world.top(t.origin.x, t.origin.z)
+			(q.stack as Node3D).global_transform = t
+		q.k = 0.0
+		var m: MeshInstance3D = q.log
+		m.visible = true
+		m.global_transform = (q.xf as Transform3D) * Transform3D(Basis.from_scale(Vector3(2.6, 0.28, 0.28)), Vector3(0, HIGH + 0.13, 0))
+		for c in (q.stack as Node3D).get_children():
+			c.queue_free()
+	elif q.has("log"):
+		(q.log as Node3D).visible = false
+
+
+## Взмах пилы: от бревна отходит ещё доска.
+func rasp(i: int, by: Person) -> void:
+	var q: Dictionary = saws[i]
+	if not q.has("log") or not (q.log as Node3D).visible:
+		return
+	q.k = float(q.k) + 0.2
+	var left := maxf(0.12, 1.0 - float(q.k))
+	(q.log as Node3D).global_transform = (q.xf as Transform3D) * Transform3D(Basis.from_scale(Vector3(2.6, 0.28, 0.28 * left)), Vector3(0, HIGH + 0.13, 0.14 * (1.0 - left)))
+	var st: Node3D = q.stack
+	if by.global_position.distance_to(G.player.global_position) < FAR and st.get_child_count() < 8:
+		var n := st.get_child_count()
+		var m := G.model("p_plank", st)
+		m.transform = Transform3D(Basis(Vector3.UP, 0.05 * sin(n * 2.3)) * Basis.from_scale(Vector3(2.4, 0.05, 0.28)), Vector3(0, 0.05 + 0.055 * (n / 2), (n % 2) * 0.31 - 0.15))
+		Fx.burst((q.xf as Transform3D) * Vector3(0.35, HIGH, 0.1), Color("e8c795"), 8, 0.8, 0.03)
+
+
+# --- заготовки впрок
+
+
+## Готовые шпангоуты и мачты лежат рядком у стапеля и ждут своего часа.
+func stack(list: Array) -> void:
+	if _store == null:
+		_store = Node3D.new()
+		add_child(_store)
+		var x := yard.axis()
+		var e := 1.0 if (yard.s.depot - yard.at).dot(x.cross(Vector3.UP)) >= 0.0 else -1.0
+		var p := yard.at + x * (float(yard.o.l) * 0.5 + float(yard.o.w) + 2.4) + x.cross(Vector3.UP) * e * 1.0
+		p.y = G.world.top(p.x, p.z)
+		_store.global_transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), p)
+	for c in _store.get_children():
+		c.queue_free()
+	var ribs := 0
+	var bars := 0
+	for r: Dictionary in list:
+		var op := {"item": r.item, "size": G.vec(r.size), "data": r.data}
+		var n := Node3D.new()
+		_store.add_child(n)
+		if r.item == "rib":
+			n.transform = Transform3D(Basis(Vector3.UP, Vector3.RIGHT, Vector3.BACK).orthonormalized(), Vector3(0, 0.12 + ribs * 0.19, 0))
+			ribs += 1
+		else:
+			n.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.16, float(yard.o.w) + 1.0 + bars * 0.5))
+			bars += 1
+		_final({"op": op, "node": n})
+
+
+func unstack(_item: String) -> void:
+	stack(yard.ready)
+
+
+func _exit_tree() -> void:
+	jobs.clear()

@@ -97,6 +97,8 @@ public:
     [[nodiscard]] Mat material(float x, float y, float z, const Column& c) const;
     /// Насколько здесь песчаный берег, 0..1; меняется плавно, граница - на 0,5.
     [[nodiscard]] float beach(float x, float z, const Column& c) const;
+    [[nodiscard]] float shore(float x, float z,
+                              const Column& c) const; // то же поле до уборки клочков
     [[nodiscard]] static float cliff(const Column& c, float slope);
     [[nodiscard]] Rgb rock_color(float x, float z, const Column& c) const;
     /// Цвет травы (в пустыне - песка) без берега и скал.

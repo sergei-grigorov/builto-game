@@ -180,11 +180,16 @@ func _go() -> void:
 	var what: String = a[i + 1] if a.size() > i + 1 else "look"
 	var seed_v := int(a[i + 2]) if a.size() > i + 2 else 7
 	var s: GDScript = load("res://tests/run_%s.gd" % what)
+	if s == null:
+		print("нет такого прогона: ", what)
+		get_tree().quit()
+		return
 	var r: RefCounted = s.new()
 	await r.run(self, seed_v)
 	print("итог ", what, ": проверок ", _n, ", провалов ", _bad)
 	P = null
-	await game.dispose()
+	if game:
+		await game.dispose()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	G.bye()

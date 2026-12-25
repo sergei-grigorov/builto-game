@@ -56,13 +56,46 @@ func open(what: String, arg: Variant = null) -> void:
 			screen = m
 		"chest":
 			screen = ChestScreen.new()
-			(screen as ChestScreen).piece = arg
+			(screen as ChestScreen).keep = arg if arg is Keep else Keep.Chest.new(arg)
 		"talk":
 			screen = TalkScreen.new()
 			(screen as TalkScreen).who = arg
+		"rob":
+			screen = RobScreen.new()
+			(screen as RobScreen).row = arg
+		"abandon":
+			screen = CaptainScreen.new()
+			(screen as CaptainScreen).b = arg
+		"trial":
+			screen = TrialScreen.new()
+			(screen as TrialScreen).trial = arg
+		"court":
+			screen = CourtScreen.new()
+			(screen as CourtScreen).setup(arg)
+		"shop":
+			screen = ShopScreen.new()
+			(screen as ShopScreen).v = arg[0]
+			(screen as ShopScreen).i = arg[1]
+			(screen as ShopScreen).page = arg[2] if (arg as Array).size() > 2 else ""
+		"deal":
+			screen = DealScreen.new()
+			(screen as DealScreen).v = arg[0]
+			(screen as DealScreen).ship = arg[1]
+		"village":
+			screen = VillageScreen.new()
+			(screen as VillageScreen).setup(arg)
 		"squad":
 			screen = SquadScreen.new()
 			(screen as SquadScreen).who = arg
+		"ship":
+			screen = ShipScreen.new()
+			(screen as ShipScreen).s = arg
+		"order":
+			screen = OrderScreen.new()
+			(screen as OrderScreen).setup(arg.s, arg.who)
+		"house":
+			screen = HouseScreen.new()
+			(screen as HouseScreen).setup(arg)
 		"paint":
 			screen = PaintScreen.new()
 		"rig":

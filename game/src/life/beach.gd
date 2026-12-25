@@ -26,6 +26,7 @@ var _views := {}  # деревня -> Strand
 var _jobs := {}  # человек -> {v, q, back}: что у него в руках и как вернуть, если он пропадёт
 var _asked := {}  # чей берег сейчас размечает рабочий поток
 var _sweep: Array = []  # места, с которых ещё не убраны кусты
+var _lay: Array = []  # детали лодок, что ждут очереди встать на козлы: [деревня, деталь]
 var _t := 0.0
 var _turn := 0  # через ход: то дальние поселения, то лодка и штабели ближнего
 var _near: Array[Dictionary] = []
@@ -83,6 +84,10 @@ func tick(dt: float) -> void:
 	for j: Dictionary in _jobs.values():
 		if is_instance_valid(j.q) and not (j.q as Person)._steps.is_empty() and not G.terrain.loaded((j.q as Person).global_position):
 			_march(j.q, dt)
+	for i in mini(5, _lay.size()):
+		var e: Array = _lay.pop_front()
+		if G.folk.villages.has(e[0].id) and not standing_at(e[1]):
+			_nail(e[0], e[1])
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -95,6 +100,8 @@ func tick(dt: float) -> void:
 			(j.back as Callable).call()
 	if not _sweep.is_empty():
 		_clean(_sweep.pop_back())
+	if not Dinghy.ready():
+		return
 	var me := G.player.global_position
 	_turn = (_turn + 1) % 5
 	if _turn == 0:
@@ -235,6 +242,7 @@ func _settle(v: Dictionary, list: Array, old: Array, rank: int, port: bool) -> v
 		var logs := 0
 		var planks := 0
 		var hulls := 0
+		var own := []
 		for s: Dictionary in old:
 			match str(s.k):
 				"log":
@@ -243,6 +251,8 @@ func _settle(v: Dictionary, list: Array, old: Array, rank: int, port: bool) -> v
 					planks += int(s.n)
 				"hull":
 					hulls += int(s.n)
+					if int(s.n) > 0 and s.has("own"):
+						own.append(s.own)
 				"box":
 					for b: Array in s.got:
 						if not put_box(v, b):
@@ -250,6 +260,9 @@ func _settle(v: Dictionary, list: Array, old: Array, rank: int, port: bool) -> v
 		add(v, "log", logs)
 		add(v, "plank", planks)
 		add(v, "hull", hulls)
+		for s: Dictionary in spots(v, "hull"):
+			if int(s.n) > 0 and not own.is_empty():
+				s.own = own.pop_back()
 	touch(v)
 
 
@@ -264,7 +277,7 @@ func _first(v: Dictionary) -> void:
 	for s: Dictionary in spots(v, "hull"):
 		s.n = 1 if r.randf() < 0.75 else 0
 	for s: Dictionary in spots(v, "skiff"):
-		s.n = r.randi() % 11 if (v.done as Array).size() > 3 else 0
+		s.n = upto(parts(v, s), r.randi() % 12) if (v.done as Array).size() > 3 else 0
 	var sell: Array = Folk.STYLE[v.style].sell
 	for i in want(v):
 		var id: String = sell[r.randi() % sell.size()]
@@ -450,8 +463,8 @@ static func _fill(id: String) -> float:
 
 
 ## Взять со склада, что можно вынести к воде. Последнее не трогают.
-func _pull(v: Dictionary, food := true) -> Array:
-	if food and Larder.days(v) > 2.6 and G.rng.randf() < 0.4:
+func _pull(v: Dictionary) -> Array:
+	if Larder.days(v) > 2.6 and G.rng.randf() < 0.4:
 		var id: String = (["fish_salted", "bread", "grain", "potato"] as Array)[G.rng.randi() % 4]
 		if Items.has(id) and _fill(id) > 0.0:
 			var n := clampi(int(3.0 / _fill(id)), 2, 8)
@@ -517,12 +530,13 @@ func _pass(v: Dictionary) -> void:
 		if count(v, "plank") < cap(v, "plank") / 2 and add(v, "log", -1) > 0:
 			add(v, "plank", BUNCH)
 		for s: Dictionary in spots(v, "skiff"):
-			var most := parts(v, s).size()
-			if s.st == "build" and add(v, "plank", -1) > 0:
-				s.n = mini(int(s.n) + 1, most)
-				if int(s.n) >= most:
-					s.st = "dry"
-					s.t = G.sky.time + 0.1
+			for j in 2:
+				if s.st == "build" and add(v, "plank", -1) > 0:
+					var all := parts(v, s)
+					s.n = upto(all, int(all[mini(int(s.n), all.size() - 1)][4]))
+					if int(s.n) >= all.size():
+						s.st = "dry"
+						s.t = G.sky.time + 0.1
 
 
 # --- лодка на козлах
@@ -531,41 +545,61 @@ func _pass(v: Dictionary) -> void:
 static var _plans := {}
 
 
-## Детали лодки в мире, снизу вверх: четыре стойки, днище, борта, нос.
+## Детали лодки в мире в порядке постройки: козлы, а на них та самая лодка, что потом сойдёт на воду. У детали пятым - шаг работы.
 static func parts(v: Dictionary, s: Dictionary) -> Array:
-	var key := "%s %s" % [v.id, s.xf[9]]
+	if int(s.get("rid", 0)) == 0:
+		s.rid = Rig.fresh()  # номер киля: по нему доски узнают свою лодку и после загрузки
+	var key := "%s %d" % [v.id, int(s.rid)]
 	if not _plans.has(key):
 		if _plans.size() > 6:
 			_plans.clear()
-		_plans[key] = _draw(v, s)
+		_plans[key] = _draw(s)
 	return _plans[key]
 
 
-static func _draw(v: Dictionary, s: Dictionary) -> Array:
+## Сколько деталей стоит, когда этот шаг закончен.
+static func upto(all: Array, step: int) -> int:
+	var n := 0
+	while n < all.size() and int(all[n][4]) <= step:
+		n += 1
+	return n
+
+
+const TABLE := 0.30  # на сколько киль поднят над песком
+const TRESTLES := 3  # шагов работы на козлы
+
+
+static func _draw(s: Dictionary) -> Array:
 	var f := G.arr_xf(s.xf)
-	var r := absi(hash(str(v.id) + "skiff"))
-	var l: float = [4.2, 4.6, 3.9][r % 3]
-	var w: float = [1.5, 1.6, 1.4][r % 3]
-	var yaw := f.basis.get_euler().y
+	var flat := Basis(Vector3.UP, f.basis.get_euler().y)
+	var boat := Dinghy.fresh("boat", int(s.rid))
+	var keel: Array = boat[0]
+	var l := (keel[2] as Vector3).x
 	var top := -1e9
-	var flat := Basis(Vector3.UP, yaw)
 	for z in range(-3, 4):
-		for x: float in [-0.6, 0.6]:
+		for x: float in [-0.7, 0.7]:
 			var p := f.origin + flat * Vector3(x, 0, z * l / 6.0)
 			top = maxf(top, G.world.height(p.x, p.z))
-	var base := Transform3D(flat, Vector3(f.origin.x, top + 0.5, f.origin.z))
+	var low := Shaped.KEEL.x * 0.5 + Shaped.deep(keel[3], l)
+	var base := Transform3D(flat, Vector3(f.origin.x, top + TABLE + low, f.origin.z))
 	var out := []
+	var ground := func(p: Vector3) -> Vector3: return Vector3(p.x, G.world.height(p.x, p.z) - 0.12, p.z)
+	var bar := func(a: Vector3, b: Vector3, thick: float, step: int) -> void:
+		var x := (b - a).normalized()
+		var z := x.cross(Vector3.UP if absf(x.y) < 0.8 else flat.z).normalized()
+		out.append(["log", Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5), Vector3(a.distance_to(b), thick, thick), {"prop": 1, "v2": 1}, step])
+	var i := 0
 	for z: float in [-0.30 * l, 0.30 * l]:
-		for x: float in [-0.40 * w, 0.40 * w]:
-			var p := base * Vector3(x, 0, z)
-			var h := p.y - 0.03 - G.world.height(p.x, p.z) + 0.2
-			out.append(["log", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(p.x, p.y - 0.03 - h * 0.5, p.z)), Vector3(h, 0.2, 0.2), {"prop": 1}])
-	for e: Array in Blueprint.boat(l, w, false):
-		e[1] = base * (e[1] as Transform3D)
-		e[3].nail = true
-		out.append(e)
-	for i in out.size():
-		out[i][3].skiff = i + 1
+		# Козлы: поперечина под килем на двух расставленных ногах, а верх ног держит днище с боков.
+		var y := -low - 0.09
+		bar.call(base * Vector3(-0.78, y, z), base * Vector3(0.78, y, z), 0.18, i)
+		for e: float in [-1.0, 1.0]:
+			bar.call(ground.call(base * Vector3(0.98 * e, 0, z)), base * Vector3(0.60 * e, 0.16, z), 0.15, i)
+		i += 1
+	for q: Array in boat:
+		out.append([q[0], base * Dinghy.TURN * (q[1] as Transform3D), q[2], q[3], int(q[4]) + TRESTLES - 1])
+	for k in out.size():
+		out[k][3].skiff = k + 1
 	return out
 
 
@@ -579,35 +613,42 @@ static func standing(s: Dictionary) -> Dictionary:
 	return out
 
 
+static func standing_at(e: Array) -> bool:
+	for id in G.build.structure.near((e[1] as Transform3D).origin, 0.3):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and int(p.data.get("skiff", 0)) == int(e[3].skiff):
+			return true
+	return false
+
+
 ## Поселение рядом: лодка из записи встаёт деталями, а готовая сходит на воду.
 func _live(v: Dictionary, me: Vector3) -> void:
 	v.beach.t = G.sky.time
-	_landing(v)
 	_call(v)
 	for s: Dictionary in spots(v, "skiff"):
 		if s.st == "wait":
 			if G.sky.time > float(s.t):
 				s.st = "build"
-				s.n = 0
+				_anew(s)
 			continue
 		var all := parts(v, s)
 		var up := standing(s)
 		var on := int(s.get("on", 0))
-		if on > 3 and up.size() < on / 2:
+		if on > 3 and up.size() < on / 2 and _lay.is_empty():
 			# Лодку разнесли: остатки убирают и начинают заново.
 			_strip(up)
-			s.n = 0
-			s.on = 0
+			_anew(s)
 			s.st = "build"
 			continue
 		if on < int(s.n):
-			# Без игрока успели больше: ставим по нескольку деталей, чтобы не было рывка.
-			var put := 0
-			for i in mini(all.size(), int(s.n)):
-				if not up.has(i) and put < 4:
-					_nail(v, all[i])
-					put += 1
-			s.on = int(s.n) if put < 4 else mini(int(s.n), up.size() + put)
+			# Без игрока успели больше: ставим понемногу за кадр, чтобы не было рывка.
+			if _lay.is_empty():
+				for i in mini(all.size(), int(s.n)):
+					if not up.has(i):
+						_lay.append([v, all[i]])
+				s.on = int(s.n)
+			continue
+		if not _lay.is_empty():
 			continue
 		s.on = up.size()
 		s.n = up.size()
@@ -627,7 +668,12 @@ func _finish(v: Dictionary, s: Dictionary, up: Dictionary) -> void:
 	var c := Vector3(s.xf[9], s.xf[10], s.xf[11])
 	var own: int = G.game.vehicles.get_children().filter(func(q: Node) -> bool: return q is Vehicle and (q as Vehicle).folk == str(v.id) and (q as Vehicle).global_position.distance_to(c) < 120.0).size()
 	var near := G.player.global_position.distance_to(c) < 70.0
-	var spot := mooring(c, G.arr_xf(s.xf).basis * Vector3.FORWARD, own)
+	var spot := Vector3.INF
+	for i in 5:
+		var p := mooring(c, G.arr_xf(s.xf).basis * Vector3.FORWARD, own + i)
+		if p != Vector3.INF and _open(p):
+			spot = p
+			break
 	if own < 3 and spot != Vector3.INF:
 		var hull: Array[int] = []
 		for i: int in up:
@@ -652,8 +698,16 @@ func _finish(v: Dictionary, s: Dictionary, up: Dictionary) -> void:
 				ship.moored = true
 				ship.reset_physics_interpolation()
 	elif count(v, "hull") < cap(v, "hull"):
+		var it := Dinghy.survey(up.values())
 		_strip(up)
-		add(v, "hull", 1)
+		for h: Dictionary in spots(v, "hull"):
+			if int(h.n) == 0:
+				h.n = 1
+				h.erase("own")
+				if Dinghy.altered(it):
+					h.own = Dinghy.pack(it)
+				break
+		touch(v)
 		if near:
 			G.say(Lang.t("%s: готовую лодку перевернули сушиться рядом с остальными") % v.name)
 	elif not near or not Brain.seen(c + Vector3(0, 1, 0), 90.0):
@@ -662,9 +716,20 @@ func _finish(v: Dictionary, s: Dictionary, up: Dictionary) -> void:
 	else:
 		return
 	s.st = "wait"
+	_anew(s)
+	s.t = G.sky.time + 0.15 + G.rng.randf() * 0.3
+
+
+## Козлы пусты: следующая лодка - другая, со своим номером киля.
+static func _anew(s: Dictionary) -> void:
 	s.n = 0
 	s.on = 0
-	s.t = G.sky.time + 0.15 + G.rng.randf() * 0.3
+	s.erase("rid")
+
+
+## Детали перевёрнутой лодки: свои, если её переделали, иначе по чертежу.
+static func hull_of(s: Dictionary) -> Array:
+	return Dinghy.copy(Dinghy.unpack(s.own), Rig.fresh()) if s.has("own") else Dinghy.fresh("boat")
 
 
 func _nail(v: Dictionary, e: Array) -> void:
@@ -690,16 +755,13 @@ static func mooring(c: Vector3, d: Vector3, i := 0) -> Vector3:
 	return Vector3.INF
 
 
-## Судно привезло товар - он сперва ложится на берег. Приход видно по тому, что прилавок вдруг пополнел.
-func _landing(v: Dictionary) -> void:
-	var b: Dictionary = v.beach
-	var n := 0
-	for id: String in v.get("stock", {}):
-		n += int(v.stock[id])
-	if b.has("sum") and int(b.get("day", -1)) == int(v.get("stock_day", -1)) and n > int(b.sum) + 7:
-		b.rush = mini(6, int(b.get("rush", 0)) + (n - int(b.sum)) / 4)
-	b.sum = n
-	b.day = v.get("stock_day", -1)
+## Нет ли здесь подводных камней и чужих лодок. Дальше от игрока ничего этого ещё нет, там верим на слово.
+static func _open(p: Vector3) -> bool:
+	for i in 9:
+		var q := p + Vector3((i % 3 - 1) * 1.6, 0, (i / 3 - 1) * 1.6)
+		if not G.ray(q + Vector3(0, 0.8, 0), q - Vector3(0, 0.75, 0), G.LAYER_TREE | G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty():
+			return false
+	return true
 
 
 # --- работа жителей
@@ -742,8 +804,6 @@ func next(v: Dictionary, q: Person) -> Array:
 	# Кто уже у воды, остаётся там; кто в деревне, идёт не с пустыми руками.
 	var here := G.flat(q.global_position).distance_to(Vector2(v.beach.spots[0].xf[9], v.beach.spots[0].xf[11])) < 24.0
 	var ways: Array = [_sew, _wood, _shift] if here and G.rng.randf() < 0.7 else [_shift, _sew, _wood]
-	if int(v.beach.get("rush", 0)) > 0:
-		ways.push_front(_shift)
 	for f: Callable in ways:
 		var steps: Array = f.call(v, q)
 		if not steps.is_empty():
@@ -755,8 +815,7 @@ func next(v: Dictionary, q: Person) -> Array:
 func _trip(v: Dictionary, q: Person, from: Vector3, to: Vector3, box: Callable, take: Callable, give: Callable, back: Callable) -> Array:
 	var id := q.get_instance_id()
 	var got := [false]
-	if _jobs.has(id):
-		(_jobs[id].back as Callable).call()  # прежнюю ношу бросил на полпути
+	_leave(id)
 	_jobs[id] = {"v": v.id, "q": q, "back": func() -> void:
 		if got[0]:
 			got[0] = false
@@ -778,25 +837,26 @@ func _trip(v: Dictionary, q: Person, from: Vector3, to: Vector3, box: Callable, 
 				Fx.dust(to, 0.35)}]
 
 
+## Взялся за новое, не донеся прежнего: ноша возвращается, откуда взята.
+func _leave(id: int) -> void:
+	if _jobs.has(id):
+		var back: Callable = _jobs[id].back
+		_jobs.erase(id)
+		back.call()
+
+
 ## Товар: к воде или обратно на склад, смотря чего там больше положенного.
 func _shift(v: Dictionary, q: Person) -> Array:
 	var d := want(v) - count(v, "box")
-	var rush := int(v.beach.get("rush", 0)) > 0
 	var hold := []
 	var name := func() -> String: return pack_of(hold[0][0], int(hold[0][1]))
 	var home := store(v)
-	if d > 0 or rush:
+	if d > 0:
 		var to := _spot(v, "box", false)
 		if to == Vector3.INF:
-			v.beach.erase("rush")
 			return []
-		var from := home
-		if rush:
-			v.beach.rush = int(v.beach.rush) - 1
-			from = Vector3(v.shore[0], 0, v.shore[1]) - Vector3(cos(float(v.shore[2])), 0, sin(float(v.shore[2]))) * 3.0
-			from.y = G.world.top(from.x, from.z)
-		return _trip(v, q, from, to, name, func() -> bool:
-			var b := _pull(v, not rush)
+		return _trip(v, q, home, to, name, func() -> bool:
+			var b := _pull(v)
 			if not b.is_empty():
 				hold.append(b)
 			return not b.is_empty(), func() -> void:
@@ -825,6 +885,7 @@ func _wood(v: Dictionary, q: Person) -> Array:
 	if logs > 0 and planks < cap(v, "plank") * 0.6:
 		# Распилить у штабеля.
 		var to := _spot(v, "plank", false)
+		_leave(q.get_instance_id())
 		_jobs[q.get_instance_id()] = {"v": v.id, "q": q, "back": func() -> void: pass}
 		var saw := {"go": pile, "r": 2.3, "do": "saw", "t": 6.0, "face": pile, "carry": "", "fn": func() -> void:
 			if add(v, "log", -1) < 1:
@@ -869,26 +930,35 @@ func _sew(v: Dictionary, q: Person) -> Array:
 		for i in all.size():
 			if up.has(i):
 				continue
-			var e: Array = all[i]
-			var kind := "log" if e[3].has("prop") else "plank"
+			# Один шаг - пояс обшивки целиком, пара шпангоутов, банка: за раз несут и прибивают всё, что к нему относится.
+			var todo := all.filter(func(e: Array) -> bool: return e[4] == all[i][4] and not up.has(int(e[3].skiff) - 1))
+			var kind := "log" if str(all[i][0]) in ["log", "keel", "mast"] else "plank"
 			var from := _spot(v, kind, true)
 			if from == Vector3.INF:
 				return []
-			var p: Vector3 = (e[1] as Transform3D).origin
+			var p := Vector3.ZERO
+			for e: Array in todo:
+				p += (e[1] as Transform3D).origin / todo.size()
 			var c := Vector3(s.xf[9], s.xf[10], s.xf[11])
 			# Встаёт у борта, а не внутри корпуса.
-			var side := G.arr_xf(s.xf).basis.x * Vector3(1, 0, 1)
-			var at := p + side.normalized() * (1.5 if (p - c).dot(side) >= 0.0 else -1.5)
+			var side := (G.arr_xf(s.xf).basis.x * Vector3(1, 0, 1)).normalized()
+			var off := (p - c).dot(side)
+			var at := p + side * ((1.75 if off >= 0.0 else -1.75) - off)
 			at.y = G.world.top(at.x, at.z)
+			var rid := int(s.rid)
 			var steps := _trip(v, q, from, at, func() -> String: return kind, func() -> bool: return add(v, kind, -1) > 0, func() -> void:
-				if not standing(s).has(i):
-					_nail(v, e)
-					s.n = int(s.n) + 1
-					s.on = int(s.get("on", 0)) + 1
-					G.snd.at("nail", p, -4.0), func() -> void: add(v, kind, 1))
+				if int(s.get("rid", 0)) != rid:
+					return
+				var now := standing(s)
+				for e: Array in todo:
+					if not now.has(int(e[3].skiff) - 1):
+						_nail(v, e)
+						s.n = int(s.n) + 1
+						s.on = int(s.get("on", 0)) + 1
+				G.snd.at("nail", p, -4.0), func() -> void: add(v, kind, 1))
 			_jobs[q.get_instance_id()].sew = true
 			steps[1].do = "build"
-			steps[1].t = 3.2
+			steps[1].t = 5.0
 			steps[1].face = p
 			steps[1].r = 0.8
 			return steps
@@ -926,20 +996,12 @@ static func mesh(k: String) -> Mesh:
 				_made[k] = G.mesh("f_barrel")
 			"trunk":
 				_made[k] = G.mesh("f_chest")
+			"cannon":
+				_made[k] = G.mesh("f_cannon")
 			"sack":
 				_made[k] = _sack()
 			"hull":
-				# Перевёрнутая лодка: тот же ладный корпус, что у шлюпок, только вверх днищем и поменьше.
-				var hull := Squad._boat(false)
-				var box := AABB(hull.v[0], Vector3.ZERO)
-				for p: Vector3 in hull.v:
-					box = box.expand(p)
-				var m := Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3.ONE * (4.2 / maxf(box.size.x, box.size.z)))
-				var c := box.get_center()
-				var turn := Transform3D(m, m * -Vector3(c.x, box.end.y, c.z))
-				hull.v = turn * hull.v
-				hull.n = Transform3D(m.orthonormalized(), Vector3.ZERO) * hull.n
-				_made[k] = Shaped.stepped(hull)
+				_made[k] = Dinghy.flipped()
 			"net":
 				_made[k] = _net()
 			_:
@@ -1024,8 +1086,16 @@ static func layout(s: Dictionary) -> Array:
 				out.append([name, Transform3D(turn * Basis.from_scale(Vector3.ONE * k), at - turn * Vector3(c.x, a.position.y, c.z) * k)])
 		"hull":
 			if int(s.n) > 0:
-				out.append(["hull", Transform3D(Basis(Vector3.UP, 0.25), Vector3(0, 0.02, 0))])
-				out.append(["oars", Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.35, 0.05, 0.1))])
+				var key := "hull"
+				var pairs := 2
+				if s.has("own"):
+					key = "hull:%d" % hash(s.own)
+					if not _made.has(key):
+						_made[key] = Dinghy.flipped(Dinghy.unpack(s.own))
+					pairs = (s.own as Array).filter(func(q: Array) -> bool: return str(q[0]) == "oars").size()
+				out.append([key, Transform3D(Basis(Vector3.UP, 0.12), Vector3(0, -0.02, 0))])
+				for i in pairs:
+					out.append(["oars", Transform3D(Basis(Vector3.UP, 0.32 + 0.14 * i), Vector3(1.45 + 0.30 * i, 0.05, 0.2 - 0.25 * i))])
 		"net":
 			out.append(["net", Transform3D.IDENTITY])
 	return out
@@ -1100,6 +1170,10 @@ class Stack extends StaticBody3D:
 		_box.shape = BoxShape3D.new()
 		_box.disabled = true
 		add_child(_box)
+		add_to_group("hurdle")
+
+	func hurdle() -> Array:
+		return Detour.box(self, _box)
 
 	func fit(of: Dictionary, f: Transform3D, list: Array) -> void:
 		s = of
@@ -1123,21 +1197,21 @@ class Stack extends StaticBody3D:
 		if own > 0:
 			mine[id] = int(mine[id]) - own  # своё же и забрал
 		if n > own and Beach._alive(v):
-			_theft(v, clampi(2 + Folk.price(id) * (n - own) / 10, 2, 10))
+			_theft(v, clampi(2 + Folk.price(id) * (n - own) / 10, 2, 10), {"things": {id: n - own}})
 		strand.host.touch(v)
 
 	## Берег бывает далеко от середины деревни, но хозяева у добра те же.
-	func _theft(v: Dictionary, k: int) -> void:
+	func _theft(v: Dictionary, k: int, info := {}) -> void:
 		if G.folk.at(global_position, 60.0) == v:
-			G.folk.gossip.spoil(global_position, "steal", k)
+			G.folk.gossip.spoil(global_position, "steal", k, info)
 		elif Gossip.seen_by(v, global_position):
-			G.folk.gossip.bad(v, "steal", k)
+			G.folk.gossip.bad(v, "steal", k, false, info)
 
 	func _given(v: Dictionary, id: String, n: int) -> void:
 		var mine: Dictionary = v.beach.mine
 		mine[id] = int(mine.get(id, 0)) + n
 		if Beach._alive(v):
-			G.folk.thanks(v, 0.06 * maxi(1, Folk.price(id)) * n)
+			G.folk.thanks(v, 0.06 * maxi(1, Folk.price(id)) * n, "stuff")
 		G.snd.at("place_wood", global_position, -4.0)
 		strand.host.touch(v)
 
@@ -1194,7 +1268,7 @@ class Stack extends StaticBody3D:
 								_out(i)
 								_gone(v, b[0], int(b[1]))))
 				var c: String = Items.get_def(id).get("c", "") if id != "" else ""
-				if c in ["food", "raw", "build"] and not Cargo.is_cargo(id) and got.size() < Beach.FULL and hand.size() == 2:
+				if c in ["food", "raw", "build"] and not Cargo.is_cargo(id) and got.size() < Beach.FULL and hand.keys().all(func(k: String) -> bool: return k in ["id", "n", "f"]) and Food.fresh(hand) > 0.25:
 					a.list.append(Acts.act(Lang.t("Оставить деревне"), id, "put", 0.5, func() -> void:
 						var h := bag.hand()
 						if h.get("id", "") != id or got.size() >= Beach.FULL:
@@ -1213,13 +1287,12 @@ class Stack extends StaticBody3D:
 						return
 					if int(s.n) < 1:
 						return
+					# Ту самую лодку ставят на киль, и она едет по песку в воду.
+					var b := Dinghy.launch(Beach.hull_of(s), Transform3D(Basis(Vector3.UP, f.basis.get_euler().y), f.origin + Vector3(0, 0.55, 0)))
 					s.n = 0
-					var parts := []
-					for q: Array in Blueprint.boat(4.2, 1.5, false):
-						q[3].nail = true
-						parts.append([q[0], G.xf_arr(q[1]), G.arr(q[2]), q[3], 120.0])
-					Vehicle.restore({"xf": G.xf_arr(Transform3D(Basis(Vector3.UP, f.basis.get_euler().y), at)), "water": 0.0, "moored": false, "sunk": false, "folk": "", "parts": parts})
-					G.snd.any("splash", 3, at, 0.0)
+					s.erase("own")
+					b.go_water(true)
+					G.snd.any("creak", 3, f.origin, 2.0)
 					if Beach._alive(v):
 						_theft(v, 10)
 					strand.host.touch(v)))

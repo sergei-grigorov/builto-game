@@ -62,7 +62,7 @@ func run(t: Node, seed_v: int) -> void:
 			if Balcony.at(pth, m[i]).x < float(s.stations[0].x) + 0.1:
 				first = i
 				break
-		var u := (m[first - 1 + k] + m[first + k]) * 0.5
+		var u := (m[first - 3 + k] + m[first - 2 + k]) * 0.5  # от второго пролёта борта к корме
 		var at := s.xf * (Balcony.at(pth, u) + Vector3(0, lv + 0.15, 0))
 		var o := s.xf.basis * Balcony.out_of(pth, u, 0.1)
 		P.set_physics_process(false)
@@ -85,15 +85,17 @@ func run(t: Node, seed_v: int) -> void:
 	var mid := s.xf * Vector3(-7.5, 2.0, 0.6)
 	await Y._look(t, mid, s.xf.basis * Vector3(-4.0, 1.4, 4.0), "bl_hand")
 	P.set_physics_process(false)
-	Balcony.door(Yard.ship_of(q), bp, Vector3(-7.0, 2.0, 0.0))
+	Balcony.door(Yard.ship_of(q), bp, Vector3(-4.1, 2.0, 1.9))
 	await t.sec(0.4)
 	var skins2 := v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "skin").size()
 	bal = v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "balcony")
 	t.ok((bal[0].data.doors as Array).size() == 1, "дверь прорублена: досок было %d, стало %d" % [skins, skins2])
-	await Y._look(t, mid, s.xf.basis * Vector3(-4.0, 1.4, 1.0), "bl_door")
+	var d0: Dictionary = bal[0].data.doors[0]
+	t.ok(d0.has("l") and float(d0.u) - Jamb.WIDE * 0.5 - float(bal[0].data.a) > 0.6 and float(bal[0].data.b) - float(d0.u) - Jamb.WIDE * 0.5 > 0.6, "дверь стоит по борту и не у самых перил")
+	await Y._look(t, s.xf * Vector3(-4.1, 2.3, 2.0), s.xf.basis * Vector3(-1.2, 0.8, 3.0), "bl_door")
 	P.set_physics_process(false)
 	# Встать на балкон и открыть дверь.
-	P.global_position = s.xf * Vector3(-7.15, 1.25 + 0.4, 0.0)
+	P.global_position = s.xf * Vector3(-7.0, 1.25 + 0.4, 0.9)
 	P.reset_physics_interpolation()
 	P.set_physics_process(true)
 	await t.sec(0.8)

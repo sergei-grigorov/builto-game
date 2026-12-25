@@ -21,22 +21,59 @@ var _goal: Dictionary = {}  # куда идёт по судну: {at, yaw}
 var _path: Array = []
 var _meal := 0.0  # сколько ещё сидит за столом
 var _dish: Node3D = null
+var _menu := "stew"  # что сегодня на обед
 var _setup := 0.0
+var _haste := 0.0  # позвали: бежит, не отвлекаясь на еду, сон и привал
+var _calm := 0.0  # только что пришёл на зов: сам на промысел не отпрашивается
+var _far := 0.0  # насколько близко уже подошёл
+var _late := 0.0  # сколько топчется, не приближаясь
 var shore := false  # сошёл на берег за припасами
+var high: Dictionary = {}  # стоит на строительных лесах: {rid, lv, y, t}, см. Scaffold
+var chore: Dictionary = {}  # борется за судно: мешок, ведро, качели, см. Repair
+var ask := 0.0
+var visit: Dictionary = {}  # идёт к игроку через двери и трапы: см. Knock
+var _mart := 10.0
+var haul: Lading.Hand = null  # на погрузке: у груза, на канате или с ношей (Refit)
+var trip: Trip = null  # идёт дорожкой: в дверь, по лестнице, вниз с крыши
+var road := PackedVector3Array()  # углы домов, мимо которых идёт: см. Cabin.lead
+var road_to := Vector3.INF
+var road_t := 0.0
+var ferry: Ferry = null  # гребёт на грузовой лодке, см. Freight
+var stow: Freight.Stower = null  # носит груз между палубой и трюмом
 
 
 func _init() -> void:
 	polite = true
 
 
+## Позвали: проснуться, встать и бежать.
+func hail(q: Person) -> void:
+	_haste = 90.0
+	_calm = 120.0
+	_rest = 0.0
+	_wait = 0.0
+	_far = 1e9
+	_late = 0.0
+	m.erase("wait")
+	q.lodging = null
+	if q.state in ["sleep", "sit"]:
+		q.state = "idle"
+
+
 func label(q: Person) -> String:
 	if s.host:
 		return s.host.label(q, m) + (", " + Lang.t("спит") if q.state == "sleep" else "")
-	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), Lang.t("спутник")), Squad.JOBS.get(m.job, "")]
+	var t: String = "%s, %s" % [Squad.TRADES.get(m.get("trade", ""), Lang.t("спутник")), Workshop.note(s, m) if m.job == "craft" else Squad.JOBS.get(m.job, "")]
 	if s.sea:
 		t = Squad.ROLES[m.role] + (Lang.t(", на берегу за припасами") if shore else "")
+	if not chore.is_empty():
+		t += ", " + Repair.word(chore)
 	if m.get("out", false):
 		t = Lang.t("выгнан, ждёт землю")
+	if m.get("chief", false):
+		t = Lang.t("старший") + ", " + t
+	if m.has("held"):
+		return "%s, %s" % [m.name, Court.word(m)]
 	if Exodus.is_sore(m):
 		t += Lang.t(", обижен")
 	elif float(m.get("stale", 0.0)) >= 0.45:
@@ -68,6 +105,13 @@ func options(a: Acts, q: Person) -> bool:
 			else:
 				G.say(Lang.t("Не хватает монет: нужно %d") % 15, "bad")))
 	a.list.append(Acts.act(Lang.t("Поручить"), "@talk", "", 0.0, func() -> void: G.hud.open("squad", q)))
+	s.breaker.options(a)
+	s.court.options(a, m)
+	if m.has("held"):
+		return true
+	if (not s.sea or s.ashore) and s.yard.at != Vector3.INF and s.yard.at.distance_to(q.global_position) < 60.0:
+		a.list.append(Acts.act(Lang.t("Постройка судна"), "helm", "", 0.0, func() -> void: G.hud.open("ship", s)))
+	a.list.append(Acts.act(Lang.t("Сделай вещь..."), "hammer_stone", "", 0.0, func() -> void: G.hud.open("order", {"s": s, "who": [m]})))
 	return true
 
 
@@ -76,16 +120,61 @@ func hurt(q: Person, who: Node3D) -> void:
 		if who == G.player:
 			s.host.hurt(q, m)
 		return
-	if who == G.player:
+	if who == G.player and s.court.mutiny.struck(q, m):
+		return
+	if who == G.player and not leave:
 		s.mates.erase(m)
 		G.say(Lang.t("%s бросает твой отряд") % m.name, "bad")
 		q.village.pop = int(q.village.pop) + 1
 		leave = true
+		s.court.hit_own()
 
 
 func drive(q: Person, dt: float) -> Array:
+	if haul != null:
+		if haul.go(dt):
+			return [Vector3.INF, 0.0]
+		haul = null
+	if trip:
+		if not trip.go(q, dt):
+			return [Vector3.INF, 0.0]
+		trip = null
+		came = led
+	var o := _drive(q, dt)
+	if s.cabins.houses.is_empty() or o[0] == Vector3.INF or o[0] == Vector3.ZERO or trip:
+		return o
+	# Между делом и человеком дом: в дверь, из двери или в обход.
+	var to := _aim(q)
+	if to == Vector3.INF:
+		return o
+	var p := s.cabins.lead(q, self, to)
+	if trip:
+		return [Vector3.INF, 0.0]
+	return [Brain.to(q, p).normalized(), o[1]] if p != to or road.size() > 1 else o
+
+
+## Куда сейчас идёт: место шага, кровать, игрок или пост.
+func _aim(q: Person) -> Vector3:
+	if not q._steps.is_empty():
+		return q._steps[0].go if not q._on else Vector3.INF
+	if _bed_at != Vector3.INF:
+		return _bed_at
+	if m.job == "follow":
+		return G.player.global_position
+	if m.job == "guard" or m.job == "own" and m.has("walk"):
+		return G.vec(m.get("walk", m.get("post", G.arr(q.global_position))))
+	return G.vec(m.post) if m.job == "stay" else Vector3.INF
+
+
+var _bed_at := Vector3.INF  # к какой кровати идёт
+var led := Vector3.INF  # к какому месту в доме ведёт дорожка
+var came := Vector3.INF  # к какому по ней пришёл: ближе мебель не пускает
+
+
+func _drive(q: Person, dt: float) -> Array:
 	tool = ""
 	task = ""
+	_bed_at = Vector3.INF
 	if leave:
 		var home: Vector3 = q.village.p
 		var v := Brain.to(q, home)
@@ -93,6 +182,8 @@ func drive(q: Person, dt: float) -> Array:
 			ghost = true
 			done = true
 		return [v.normalized(), 1.8]
+	if is_instance_valid(ferry):
+		return ferry.hand(q, maxi(0, ferry._mates.find(m)), dt)
 	if shore:
 		for l in s.boats:
 			var a := l.seat(m)
@@ -101,7 +192,7 @@ func drive(q: Person, dt: float) -> Array:
 				q._yaw = float(a[1])
 				q.velocity = Vector3.ZERO
 				q.collision_layer = 0
-				q.state = "sit"
+				q.state = str(a[3]) if a.size() > 3 else "sit"  # кому не хватило банки, держится за борт
 				task = "row" if a[2] else ""
 				return [Vector3.ZERO, 0.0]
 			if l._step == "board" and m in l.men:
@@ -109,6 +200,10 @@ func drive(q: Person, dt: float) -> Array:
 				var v := Brain.to(q, l.global_position)
 				q.state = "walk" if v.length() > 2.6 else "idle"
 				return [v.normalized(), 3.4 if v.length() > 2.6 else 0.0]
+	if not high.is_empty():
+		var down := Scaffold.tend(self, q, dt)
+		if not down.is_empty():
+			return down
 	if s.afloat and m.job == "follow":
 		var a := s.seat(m, dt)
 		if not a.is_empty():
@@ -133,17 +228,43 @@ func drive(q: Person, dt: float) -> Array:
 	if s.sea and not shore and is_instance_valid(ship) and not ship.lost and not ship.sunk:
 		return _aboard(q, dt)
 	ship = null
+	var duel := G.folk.grudge.stand_by(self, q, dt)
+	if not duel.is_empty():
+		return duel
+	var guard := s.court.drive(self, q, dt)
+	if not guard.is_empty():
+		return guard
+	bound = Vector3.INF
+	var fair := s.trade.drive(self, q, dt)
+	if not fair.is_empty():
+		return fair
 	var job := str(m.job)
 	if not q._steps.is_empty() and q._steps[0].has("ride") or shore and not q._steps.is_empty() and job == "follow":
 		# В шлюпке между судном и берегом.
 		var f := q._follow(dt)
 		return [f, 2.1 if f != Vector3.ZERO else 0.0]
-	if G.sky.time - float(m.fed) > Squad.MEAL:
+	_calm -= dt
+	if job == "follow" and _haste > 0.0:
+		return _run(q, dt)
+	_haste = 0.0
+	if G.sky.time - float(m.fed) > s.meal():
 		_eat(q)
+	if not s.gifts.is_empty() and q._steps.is_empty():
+		q._steps.assign(Workshop.bring(s, q))
+		q._on = false
+		q._left = 0.0
+	if not q._steps.is_empty() and q._steps[0].has("gift"):
+		var by := q._follow(dt)
+		return [by, 2.4 if by != Vector3.ZERO else 0.0]
 	if job == "follow" and not q._steps.is_empty():
 		var go := q._follow(dt)
 		return [go, 2.6 if go != Vector3.ZERO else 0.0]
-	if job == "follow" and _rest <= 0.0 and G.sky.time - float(m.fed) > Squad.MEAL * 1.4 and G.sky.hour() > 6.0 and G.sky.hour() < 20.0 and _alone():
+	_mart -= dt
+	if _mart < 0.0:
+		_mart = 25.0
+		if s.host == null and _rest <= 0.0 and q._steps.is_empty() and job != "guard":
+			G.folk.shops.mate_buys(s, m, q)  # лавка рядом: купить поесть или чего не хватает
+	if job == "follow" and _rest <= 0.0 and _calm <= 0.0 and G.sky.time - float(m.fed) > Squad.MEAL * 1.4 and G.sky.hour() > 6.0 and G.sky.hour() < 20.0 and _alone():
 		q._steps = s.forage(q)
 		q._on = false
 		q._left = 0.0
@@ -191,10 +312,14 @@ func drive(q: Person, dt: float) -> Array:
 		return _guard(q, dt)
 	if Folk.storm():
 		# Грозу пережидают под навесом шалаша.
-		var b := s.bed_of(m) if not s.camp.is_empty() else null
+		var b := s.bed_of(m) if not s.camp.is_empty() or s.cabins.lives() else null
 		if b:
 			s._free(q)
 			return _to_bed(q, b, "sit")
+		var n: Variant = s.cabins.nook(m)
+		if n != null:
+			s._free(q)
+			return _to_floor(q, n, "sit")
 		return [Vector3.ZERO, 0.0]
 	if q._steps.is_empty():
 		_wait -= dt
@@ -204,16 +329,50 @@ func drive(q: Person, dt: float) -> Array:
 				m.tired = 0.0
 				_rest = 14.0  # присел передохнуть
 				return [Vector3.ZERO, 0.0]
-			_wait = 2.5
-			q._steps = s._camp_step(q)
+			_wait = 0.7 if job in ["house", "furnish"] else 2.5
+			q._steps = Fare.camp(s, q)
+			if q._steps.is_empty():
+				q._steps = s._camp_step(q)
 			if q._steps.is_empty():
 				q._steps = s.work(q, job)
+			if q._steps.is_empty() and job == "own" and not s.sea and not s.camp.is_empty() and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 24.0:
+				# Дел нет, а лагерь уже в другом месте: идёт к своим, а не стоит на старом кострище.
+				q._steps = [{"go": (s.camp.at as Vector3) + Vector3(2.6, 0, 2.2), "r": 3.0, "do": "wait", "t": 1.0, "carry": "", "wait": 240.0, "fn": Callable()}]
 			q._on = false
 			q._left = 0.0
 		return [Vector3.ZERO, 0.0]
 	# Обиженный за своих работает вполсилы.
 	var d := q._follow(dt * Squad.zeal(m))
 	return [d, (1.4 if q._load.visible else 2.1) if d != Vector3.ZERO else 0.0]
+
+
+## Бежит на зов. Донёс начатое - и напрямик к игроку, в обход стен и судов; совсем застрял с глаз долой - выходит с другой стороны.
+func _run(q: Person, dt: float) -> Array:
+	if not q._steps.is_empty() and not q._steps[0].has("last"):
+		s._free(q)
+	if not q._steps.is_empty():
+		var go := q._follow(dt)
+		return [go, 2.8 if go != Vector3.ZERO else 0.0]
+	_haste -= dt
+	var me := G.player.global_position
+	var v := Brain.to(q, me)
+	var d := v.length()
+	if d < 3.2 and absf(me.y - q.global_position.y) < 3.0:
+		_haste = 0.0
+		q.wave()
+		return [Vector3.ZERO, 0.0]
+	_late += dt
+	if d < _far - 1.0:
+		_far = d
+		_late = 0.0
+	elif d > _far + 3.0:
+		_far = d  # игрок сам уходит
+	if _late > 7.0 and d > 7.0 and (d > 25.0 or not Brain.seen(q.global_position + Vector3(0, 1, 0))):
+		s._warp(q)
+		_far = 1e9
+		_late = 0.0
+	q.state = "walk"
+	return [v, 5.2 if d > 6.0 else 3.4]  # обход домов, судов и штабелей - в Person._bypass
 
 
 ## За добычей ходят по одному, остальные ждут.
@@ -246,19 +405,22 @@ func _eat(q: Person) -> void:
 	if sea:
 		# Сначала горячее с камбуза, потом что есть в тюках.
 		var g := Galley.of(sea)
-		if g and Galley.serve(g) != "":
+		var hot := Galley.serve(g) if g else ""
+		if hot != "":
 			m.fed = G.sky.time
+			_menu = hot
 			return
 		for id in Squad.EAT:
 			if Hold.take(sea, id):
 				m.fed = G.sky.time
+				_menu = id
 				return
 	for id in Squad.EAT:
 		if sea == null and s.count(id) > 0:
 			s.store[id] = s.count(id) - 1
 			m.fed = G.sky.time
 			_rest = 11.0
-			q.dine(11.0)
+			q.dine(11.0, id)
 			return
 	if s.host:
 		m.fed = G.sky.time  # поели из своего котла
@@ -270,7 +432,7 @@ func _eat(q: Person) -> void:
 			G.player.bag.take(id, 1)
 			m.fed = G.sky.time
 			_rest = 11.0
-			q.dine(11.0)
+			q.dine(11.0, id)
 			G.say(Lang.t("%s берёт из рюкзака: %s") % [m.name, Lang.low(Items.title(id))])
 			return
 	if not s.sea and G.sky.time - float(m.fed) > Squad.MEAL * 4.0:
@@ -283,10 +445,14 @@ func _eat(q: Person) -> void:
 ## Ночь: спят у костра рядом с игроком или у места работы.
 func _night(q: Person) -> Array:
 	s._free(q)
-	if m.job != "follow" and not s.camp.is_empty():
-		var b := s.bed_of(m)
+	var how := "sit" if G.sky.hour() < 22.6 and G.sky.hour() > 12.0 else "sleep"
+	if m.job != "follow" and not s.camp.is_empty() or s.cabins.lives():
+		var b := s.bed_of(m) if m.job != "follow" else s.cabins.bed_of(m)
 		if b:
-			return _to_bed(q, b, "sit" if G.sky.hour() < 22.6 and G.sky.hour() > 12.0 else "sleep")
+			return _to_bed(q, b, how)
+		var n: Variant = s.cabins.nook(m)
+		if n != null:
+			return _to_floor(q, n, how)
 	q.lodging = null
 	var c: Vector3 = G.player.global_position if m.job == "follow" or s.depot == Vector3.INF else s.depot
 	var f := G.fires.near_lit(c, 16.0)
@@ -304,10 +470,31 @@ func _night(q: Person) -> Array:
 	return [Vector3.ZERO, 0.0]
 
 
+## Под крышу, а кровати не досталось: стелет на полу лежанку. Свёрнутую носит с собой, на первую уходит волокно из запаса.
+func _to_floor(q: Person, x: Transform3D, how: String) -> Array:
+	var at := x.origin
+	var v := Brain.to(q, at)
+	if v.length() > (1.2 if came.distance_to(at) < 0.1 else 0.5) or absf(q.global_position.y - at.y) > 1.5:
+		q.state = "walk"
+		_bed_at = at
+		return [v.normalized(), 1.8]
+	if how == "sleep" and q.state != "sleep":
+		if not m.has("roll"):
+			m.roll = 1
+			s.add("fiber", -mini(s.count("fiber"), int(Furnish.COST.bedroll.fiber)))
+			G.snd.at("place_wood2", at, -14.0)
+		q.lodging = Transform3D(Basis(Vector3.UP, x.basis.get_euler().y), at)
+		q.rolled = true
+	q.home = q.global_position
+	q.state = how
+	return [Vector3.ZERO, 0.0]
+
+
 func _to_bed(q: Person, b: Build.Piece, how: String) -> Array:
 	var v := Brain.to(q, b.xf.origin)
-	if v.length() > 1.3 and not q.state in ["sleep", "sit"]:
+	if v.length() > (2.6 if came.distance_to(b.xf.origin) < 0.1 else 1.55) or absf(q.global_position.y - b.xf.origin.y) > 1.6:
 		q.state = "walk"
+		_bed_at = b.xf.origin
 		return [v.normalized(), 1.8]
 	if how == "sleep":
 		q.lodging = Berth.lie(b)
@@ -387,7 +574,15 @@ func _aboard(q: Person, dt: float) -> Array:
 	q.global_position = ship.global_transform * (post.at as Vector3)
 	q._yaw = ship.global_rotation.y + float(post.yaw)
 	q.velocity = Vector3.ZERO
-	if _home_life(q, dt):
+	if s.breaker.hand(self, q, dt):
+		return [Vector3.ZERO, 0.0]
+	if s.court.aboard(self, q, dt):
+		return [Vector3.ZERO, 0.0]
+	if G.folk.report.hand(self, q, dt):
+		return [Vector3.ZERO, 0.0]
+	if s.mend.hand(self, q, dt):
+		return [Vector3.ZERO, 0.0]
+	if _serve(q, dt) or _home_life(q, dt):
 		return [Vector3.ZERO, 0.0]
 	if m.get("watch", false) and s.ashore:
 		# Караул: обходит палубу, отбивается и откачивает воду.
@@ -416,6 +611,40 @@ func _aboard(q: Person, dt: float) -> Array:
 		"gun":
 			_gunner(q, dt)
 	return [Vector3.ZERO, 0.0]
+
+
+var _served := false  # был у пушек, надо вернуться на пост
+
+
+## Люки и пушки: по приказу поднимают крышки, накатывают и откатывают. Рулевой на ходу и капитан не отвлекаются. true - занят этим.
+func _serve(q: Person, dt: float) -> bool:
+	var B := ship.battery
+	if m.role == "helm" and s.go or m.get("out", false) or _captain(m) and s.mates.size() > 1:
+		return false
+	var j := B.take(m, post.at) if B.busy() else {}
+	if j.is_empty():
+		if _served:
+			_served = not _walk(q, _station_now(), dt)
+			if not _served:
+				_goal = {}
+				_post = {}
+		return _served
+	_served = true
+	_meal = 0.0
+	_clear_dish()
+	if is_same(s.setup.get("who"), m):
+		s.setup = {}
+	stride = 0.0
+	var to := B.stand(j, m)
+	if j.gun != null and B.moving(j.gun) and (post.at as Vector3).distance_to(to.at) < 0.5:
+		post.at = to.at  # идёт вместе с пушкой
+		post.yaw = lerp_angle(float(post.yaw), float(to.yaw), 1.0 - exp(-dt * 9.0))
+	elif not _walk(q, to, dt):
+		return true
+	q.state = "work"
+	task = "haul"
+	B.work(j)
+	return true
 
 
 ## Общее дело команды: матросы оснащают мачты, плотники шьют корпус, на берегу все скребут днище.
@@ -461,27 +690,13 @@ func _common(q: Person, dt: float, can: Array) -> bool:
 	return true
 
 
-func _yard() -> Yard.Ship:
-	return Yard.ship_of(ship.piece_at(ship.shape_owner_get_shape_index(ship.bilge.keel_piece.owner_id, 0))) if ship.bilge.keel_piece else null
-
-
-## Плотник: заделывает пробоины, откачивает воду, ведёт достройку.
+## Плотник: ведёт достройку. Течь и воду берут на себя все, кого позовёт Repair.
 func _carpenter(q: Person, dt: float) -> void:
 	q.state = "idle"
-	_fix -= dt * s.pace(ship)
-	if _fix < 0.0:
-		_fix = 6.0
-		_plug()
-	if ship.water > 0.03:
-		_bail(q, dt)
-	else:
-		_common(q, dt, ["rig"])
+	_common(q, dt, ["rig"])  # течь и воду берёт на себя Repair
 
 
 func _watch(q: Person, dt: float) -> void:
-	if ship.water > 0.03:
-		_bail(q, dt)
-		return
 	if _shoot(q, dt, 40.0):
 		return
 	q.state = "idle"
@@ -489,18 +704,6 @@ func _watch(q: Person, dt: float) -> void:
 	if _think < 0.0:
 		_think = G.rng.randf_range(9.0, 18.0)
 		post = {"at": on_deck(ship, Vector3(G.rng.randf_range(-0.25, 0.25) * ship._wide, 0, G.rng.randf_range(-0.34, 0.34) * ship._len)), "yaw": G.rng.randf() * TAU}
-
-
-func _bail(q: Person, dt: float) -> void:
-	q.state = "work"
-	task = "bail"
-	var room := {}
-	for o in ship.bilge.rooms:
-		if room.is_empty() or float(o.water) > float(room.water):
-			room = o
-	if not room.is_empty():
-		room.water = maxf(0.0, float(room.water) - dt * 0.05)
-		ship.bilge.total(ship)
 
 
 ## Вперёдсмотрящий: землю, мель и чужое судно видит раньше всех.
@@ -516,14 +719,7 @@ func _lookout(q: Person, dt: float) -> void:
 		for r: float in [120.0, 220.0, 340.0]:
 			var p := ship.global_position + d * r
 			if G.world.water_level(p.x, p.z) < -900.0:
-				if _said != Lang.t("земля"):
-					_said = Lang.t("земля")
-					G.say(Lang.t("%s: земля %s!") % [m.name, Lang.t("прямо по курсу") if absi(i - 4) < 2 else Lang.t("справа") if i < 4 else Lang.t("слева")], "ok")
-				return
-	_said = ""
-
-
-var _said := ""
+				return  # о земле кричат и бегут к капитану: см. Report
 
 
 ## Пост на судне: у штурвала, у мачты, у пушки, на носу. Выбираем палубу под открытым небом.
@@ -554,25 +750,29 @@ func _home_life(q: Person, dt: float) -> bool:
 		elif _walk(q, c, dt):
 			q.state = "sit"
 			_meal -= dt
-			if _dish == null:
-				_dish = Node3D.new()
+			q.dine(maxf(_meal, 0.1), _menu)
+			if _dish == null and Items.get_def(_menu).get("back", "") != "bowl":
+				_dish = Node3D.new()  # миску держит в руке, а к хлебу и мясу на столе стоит кружка
 				ship.add_child(_dish)
 				_dish.position = c.bowl
-				G.item_model({"id": "stew", "n": 1}, _dish)
+				G.item_model({"id": "tea_cup", "n": 1}, _dish)
 			if _meal <= 0.0:
 				_clear_dish()
 		if _meal > 0.0:
 			return true
-	elif G.sky.time - float(m.fed) > Squad.MEAL:
+	elif G.sky.time - float(m.fed) > s.meal():
 		var was := float(m.fed)
 		_eat(q)
 		if float(m.fed) != was and not held and not Berth.seat(ship, i, n).is_empty():
 			_meal = Berth.DAY_MEAL
 			return true
+	# Заказ на перевозку: опускают купленное в трюм, поднимают проданное.
+	if not held and not night and m.role != "helm" and not m.get("out", false) and G.folk.freight.on_deck(self, q, dt):
+		return true
 	# Обживают палубу: гамак, лежанка, стол с лавками. Своё у каждого с собой, на стол нужны доски.
 	if s.setup.has("on") and s.setup.on != ship.get_instance_id():
 		s.setup = {}  # перешли на другое судно
-	if s.setup.is_empty() and not held and not night and m.role != "helm" and not _captain(m):
+	if s.setup.is_empty() and not held and not night and m.role != "helm" and not _captain(m) and not G.folk.refit.bare(ship):
 		_setup -= dt
 		if _setup <= 0.0:
 			_setup = 6.0 + randf() * 5.0
@@ -641,7 +841,7 @@ func _clear_dish() -> void:
 
 
 ## Дойти по судну до места. true - уже там.
-func _walk(q: Person, to: Dictionary, dt: float) -> bool:
+func _walk(q: Person, to: Dictionary, dt: float, sp := 1.7) -> bool:
 	if _goal.is_empty() or (_goal.at as Vector3).distance_to(to.at) > 0.05:
 		_goal = {"at": to.at, "yaw": to.yaw}
 		_path = Berth.way(ship, post.at, to.at)
@@ -650,7 +850,7 @@ func _walk(q: Person, to: Dictionary, dt: float) -> bool:
 		return true
 	var p: Vector3 = post.at
 	var v: Vector3 = (_path[0] as Vector3) - p
-	stride = 1.7
+	stride = sp
 	var step := stride * dt
 	if v.length() <= step:
 		post.at = _path[0]
@@ -689,8 +889,12 @@ func _station() -> Dictionary:
 			var guns := ship.parts.filter(func(p: Build.Piece) -> bool: return p.item == "cannon")
 			if not guns.is_empty():
 				var p: Build.Piece = guns[n % guns.size()]
-				want = p.xf.origin + p.xf.basis.z * 1.1
 				yaw = p.xf.basis.get_euler().y
+				if not ship.battery.slot_of(p).is_empty():
+					# Сбоку от лафета: назад пушка катится при отдаче и когда её закатывают.
+					var o := Battery.flat(p)
+					return {"at": o * Vector3(0.74, -p.size.y * 0.5 + 0.02, 0.45), "yaw": yaw}
+				want = p.xf.origin + p.xf.basis.z * 1.1
 				return {"at": want - Vector3(0, p.size.y * 0.5 - 0.02, 0), "yaw": yaw}
 		"guard":
 			want = Vector3(0.7 if n % 2 else -0.7, 0, -ship._len * (0.28 - 0.12 * (n / 2)))
@@ -720,7 +924,9 @@ func _station() -> Dictionary:
 static func on_deck(ship: Vehicle, want: Vector3) -> Vector3:
 	var at := Vector3.ZERO
 	want.z = clampf(want.z, -ship._len * 0.42, ship._len * 0.42)
-	var top := ship.global_transform * Vector3(want.x, 9.0, want.z)
+	var floors := Berth.levels(ship)
+	var high := maxf(9.0, float(floors[-1].y) + 2.3) if not floors.is_empty() else 9.0  # у галеона ют выше девяти метров
+	var top := ship.global_transform * Vector3(want.x, high, want.z)
 	var best := -INF
 	for i in 4:
 		var o := top + ship.global_basis * Vector3((i % 2) * 0.4 - 0.2, 0, (i / 2) * 0.4 - 0.2)
@@ -812,13 +1018,6 @@ func _sailor(q: Person, dt: float) -> void:
 	var r := ship.rig
 	var w := r._wind()
 	var fw := Vector3(0, 0, -1)
-	if ship.water > 0.03:
-		_bail(q, dt)
-	_fix -= dt
-	if _fix < 0.0:
-		_fix = 9.0
-		if not s.mates.any(func(o: Dictionary) -> bool: return o.role == "carp"):
-			_plug()
 	if _common(q, dt, ["rig"]):
 		return
 	# Чем меньше рук, тем дольше тянут снасти.
@@ -848,30 +1047,6 @@ func _sailor(q: Person, dt: float) -> void:
 			# Шкот: чем острее к ветру, тем туже.
 			var k := clampf(0.5 + w.normalized().dot(fw) * 0.5, 0.0, 1.0)
 			p.data.sheet = move_toward(float(p.data.get("sheet", 0.5)), lerpf(0.16, 1.15, k), dt * 0.2)
-
-
-func _plug() -> void:
-	if ship.bilge.holes.is_empty() or ship.bilge.ship == null:
-		return
-	var have := Hold.count(ship, "plank") > 0 or s.count("plank") > 0 or G.player.bag.count("plank") > 0
-	if not have:
-		return
-	var y := Yard.ship_of(ship.piece_at(ship.shape_owner_get_shape_index(ship.bilge.keel_piece.owner_id, 0))) if ship.bilge.keel_piece else null
-	if y == null:
-		return
-	var p := s.next_part(y, "skin")
-	if p.is_empty():
-		return
-	if Hold.take(ship, "plank"):
-		pass
-	elif s.count("plank") > 0:
-		s.store.plank = s.count("plank") - 1
-	else:
-		G.player.bag.take("plank", 1)
-	ship.attach("plank", p.xf, p.size, p.data)
-	Yard.touch()
-	G.snd.at("nail", (p.xf as Transform3D).origin)
-	G.say(Lang.t("%s заделывает пробоину") % m.name, "ok")
 
 
 ## Кок: сырое превращает в обед для всей команды.
@@ -920,6 +1095,8 @@ func _gunner(q: Person, dt: float) -> void:
 					b.take("gunpowder", 2)
 					b.take("stone", 1)
 					p.data.load = true
+				if p.data.get("load", false):
+					ship.battery.loaded(p)
 			return
 
 
@@ -937,18 +1114,28 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 	G.snd.at("boom", t.origin, 6.0)
 	Fx.dust(t * MOUTH, 2.2, Color("d8d4cc"))
 	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)
-	v.apply_central_impulse(-f * 900.0)
+	RaftGun.recoil(v, t.origin, f)
+	v.battery.recoil(p)
 
 
+## Залп бортом, куда смотрит игрок. Бьют только выкаченные; закрытые люки того борта сперва открывают, пушки накатывают, и они стреляют следом.
 func fire_all() -> int:
 	var n := 0
+	var B := ship.battery
+	B.hot = true
 	for p in ship.parts:
-		if p.item != "cannon" or not p.data.get("load", false):
+		if p.item != "cannon":
 			continue
 		var t := ship.global_transform * p.xf
 		var f := -t.basis.z
 		if f.dot(G.player.look()) < 0.2:
 			continue  # этот борт смотрит в другую сторону
+		var j := B.slot_of(p)
+		if not j.is_empty() and not B.ready(j):
+			B.aim(j)
+			continue
+		if not p.data.get("load", false):
+			continue
 		p.data.load = false
 		n += 1
 		_bang(ship, p, n * 0.09)

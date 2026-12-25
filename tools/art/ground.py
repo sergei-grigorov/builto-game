@@ -535,7 +535,7 @@ def tone(a, want, keep, chroma=1.0):
     return o.astype(np.uint8)
 
 
-def lumps(n=512, tile=2.6):
+def lumps(n=512, tile=2.6, whose=False):
     """Каменная стена из пухлых валунов: в красном и зелёном - наклон, в синем - насколько точка открыта (щели тёмные), в прозрачности - высота: по ней камни у ног поднимаются по-настоящему."""
     rng = np.random.default_rng(11)
     y, x = np.mgrid[0:n, 0:n] * (tile / n)
@@ -549,7 +549,11 @@ def lumps(n=512, tile=2.6):
             if all(math.hypot(*[min(abs(a - b), tile - abs(a - b)) for a, b in zip(p, q)]) > (r + s) * 0.80 for q, s in spots):
                 spots.append((p, r))
                 count -= 1
-    for p, r in spots:
+    near, own = np.full((n, n), 1e9), np.zeros((n, n, 3))
+    dice = np.random.default_rng(5).permutation(len(spots)) / max(len(spots) - 1, 1)
+    for i, (p, r) in enumerate(spots):
+        if whose:
+            p = np.round(p * n / tile) * tile / n
         a, e, lift = rng.uniform(0, math.pi), rng.uniform(0.78, 1.0), rng.uniform(-0.03, 0.05)
         dx = (x - p[0] + tile / 2) % tile - tile / 2
         dy = (y - p[1] + tile / 2) % tile - tile / 2
@@ -557,7 +561,14 @@ def lumps(n=512, tile=2.6):
         d = np.sqrt(u * u + v * v) / r
         d = np.clip(d * (1 + 0.05 * np.sin(np.arctan2(v, u) * 3 + p[0] * 9)), 0, None)
         cap = np.where(d < 1.06, r * 0.75 * np.sqrt(np.clip(1.06 - d ** 2.4, 0, None)) + lift, -1.0)
+        # Чей это ком: тот, что здесь выше, а в щели - ближний.
+        mine = np.where(cap > -0.5, -cap - 10, d)
+        won = mine < near
+        near[won] = mine[won]
+        own[won] = np.stack([np.round(-dx * n / tile) + 128, np.round(-dy * n / tile) + 128, np.full_like(dx, 5 + 245 * dice[i])], -1)[won]
         h = np.maximum(h, cap)
+    if whose:
+        return np.clip(own + 0.5, 0, 255).astype(np.uint8)
     h = np.maximum(h, -0.02 + 0.02 * np.sin(x * 2 * math.pi / tile * 3) * np.sin(y * 2 * math.pi / tile * 2))
     pad = lambda a: np.pad(a, 24, mode="wrap")
     cut = lambda a: a[24:-24, 24:-24]
@@ -569,6 +580,11 @@ def lumps(n=512, tile=2.6):
     high = 0.1 + 0.9 * np.clip((soft_h + 0.04) / 0.36, 0, 1)  # не меньше 0.1: у прозрачных точек импорт портит цвет
     pic = np.stack([-gx / k * 0.5 + 0.5, -gy / k * 0.5 + 0.5, ao, high], -1)
     return np.clip(pic * 255, 0, 255).astype(np.uint8)
+
+
+def clods():
+    """Какому кому принадлежит точка картинки lumps: в красном и зелёном - сколько точек до его середины (128 - ноль), в синем - жребий. Точки целые: иначе один ком решал бы вразнобой. По ней песок и земля делят комья целиком."""
+    return lumps(whose=True)
 
 
 def main(src, out):
@@ -584,6 +600,7 @@ def main(src, out):
     os.makedirs(out, exist_ok=True)
     cv2.imwrite(f"{out}/ground.png", np.concatenate(rows)[..., ::-1])
     cv2.imwrite(f"{out}/lumps.png", lumps()[..., [2, 1, 0, 3]])
+    cv2.imwrite(f"{out}/clods.png", clods()[..., ::-1])
 
 
 if __name__ == "__main__":

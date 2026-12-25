@@ -1,5 +1,5 @@
 extends RefCounted
-## Шлюпки: обводы, набор, гребля (r), сборка руками (b), канаты (t), лагерь с гамаками (c), дом заново (v).
+## Шлюпки: обводы, набор, гребля (r), море внутри лодок (w), сборка руками (b), канаты (t), лагерь с гамаками (c), дом заново (v).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -64,6 +64,8 @@ func run(t: Node, seed_v: int) -> void:
 		P.leave_vehicle()
 		v.lost = true
 		v.queue_free()
+	if only.contains("w"):
+		await _dry_inside(t, Y)
 	if only.contains("t"):
 		var c: Vector3 = await Y._flat(t)
 		var s: Vector3 = _bay()
@@ -214,3 +216,66 @@ func _dry(s: Vector3) -> Vector3:
 				p.y = G.world.top(p.x, p.z)
 				return p
 	return s
+
+
+## В лодках у берега не видно моря, сколько бы их ни стояло и куда бы ни шёл игрок, а вода в пробитой лодке не мигает на волне.
+func _dry_inside(t: Node, Y: RefCounted) -> void:
+	var P := G.player
+	var s: Vector3 = Y._sea()
+	P.set_physics_process(false)
+	P.global_position = s + Vector3(0, 2.0, 7)
+	await t.sec(3.0)
+	for i in 6:
+		G.folk.spawn_boat(Transform3D(Basis(Vector3.UP, i * 0.7), s + Vector3((i - 2.5) * 4.6, 0.3, (i % 2) * 4.0)), "sailboat" if i == 2 else "boat")
+	# Дощатый ящик, какой сколачивает игрок: без киля, трюм меряется по клеткам.
+	var parts := []
+	for q: Array in [[Vector3(0, 0, 0), Vector3(3.6, 0.06, 1.6), 0.0], [Vector3(0, 0.33, 0.8), Vector3(3.6, 0.6, 0.06), 0.0], [Vector3(0, 0.33, -0.8), Vector3(3.6, 0.6, 0.06), 0.0], [Vector3(1.8, 0.33, 0), Vector3(1.6, 0.6, 0.06), PI * 0.5], [Vector3(-1.8, 0.33, 0), Vector3(1.6, 0.6, 0.06), PI * 0.5]]:
+		parts.append(["plank", G.xf_arr(Transform3D(Basis(Vector3.UP, q[2]), q[0])), G.arr(q[1]), {"nail": true}, 120.0])
+	Vehicle.restore({"xf": G.xf_arr(Transform3D(Basis.IDENTITY, s + Vector3(2.0, 0.3, -5.0))), "water": 0.0, "moored": true, "sunk": false, "folk": "", "parts": parts})
+	var box: Vehicle = G.game.vehicles.get_child(-1)
+	await t.sec(5.0)
+	G.water.amp = 0.45
+	var all: Array = G.game.vehicles.get_children()
+	var bare := 0
+	var cuts := 0
+	var frames := 0
+	for i in 400:
+		await t.get_tree().process_frame
+		await t.get_tree().physics_frame
+		P.global_position = s + Vector3(sin(i * 0.03) * 9.0, 2.0, 7.0)
+		if i < 5:
+			continue
+		frames += 1
+		cuts = maxi(cuts, Bilge._cut)
+		for v: Vehicle in all:
+			var b := v.bilge
+			if b.held and not b.slot and (b._lid == null or not b._lid.visible):
+				bare += 1
+	t.ok(box.bilge.held and all.size() == 7, "корпусов с воздухом внутри: %d" % all.filter(func(v: Vehicle) -> bool: return v.bilge.held).size())
+	t.ok(bare == 0, "за %d кадров моря внутри лодок не было ни разу (%d)" % [frames, bare])
+	t.ok(cuts == 0, "и шейдеру воды резать нечего: вырезов %d" % cuts)
+	# Глаза ниже борта: крышка бы мешала, вода вырезается в шейдере.
+	var low: Vehicle = all[3]
+	P.global_position = low.global_transform * Vector3(0, 0.45, 0.4) - Vector3(0, P._eye, 0)
+	P.reset_physics_interpolation()
+	await t.sec(0.5)
+	t.ok(low.bilge.slot and not low.bilge._lid.visible, "лёг на дно лодки - вырез вместо крышки")
+	# Пробоина: вода прибывает, пока не сравняется с морем. Туда-сюда на волне она не прыгает.
+	P.global_position = s + Vector3(0, 2.0, 7)
+	box._burst(box.parts[1])
+	box.flood(0.0)
+	for k: float in [0.3, 0.6, 0.85, 0.95]:
+		var was: bool = box.bilge.full
+		var flips := 0
+		for i in 240:
+			box.flood(k)  # держим уровень, море качает вокруг
+			await t.get_tree().physics_frame
+			await t.get_tree().process_frame
+			if box.bilge.full != was:
+				flips += 1
+				was = box.bilge.full
+		t.ok(flips <= 1, "вода в разбитом корпусе на %d%%: переключений %d" % [int(k * 100.0), flips])
+	G.water.amp = 0.18
+	for v: Vehicle in all:
+		v.lost = true
+		v.queue_free()

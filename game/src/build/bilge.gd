@@ -1,12 +1,23 @@
 class_name Bilge
 extends RefCounted
 ## Трюм: внутри корпуса моря не видно, а набранная вода лежит своей гладью и поднимается вместе с течью.
+## Море убирают двумя способами. Снаружи и сверху хватает невидимой крышки по кромке борта: она рисуется раньше воды и заслоняет её,
+## стоит один вызов на судно, и судов таких сколько угодно. Когда глаза внутри корпуса или борт с дырами, вода обрезается в шейдере по
+## картинке обводов - таких мест три.
 
 const W := 56
 const H := 40
 const SHIPS := 3
 
-var tex: ImageTexture
+var tex: ImageTexture  # обводы картинкой; пока она никому не нужна, её нет: см. picture
+var held := false  # корпус держит воздух: есть что вырезать из моря
+var slot := false  # обрезан в шейдере, крышка не нужна
+var _lid: MeshInstance3D = null
+var _cap: ArrayMesh = null  # сетка крышки: меряется и в рабочем потоке, а узел заводит кадр
+var _wet := false
+var _gap := -1.0  # насколько вода внутри выше моря, сглажено
+var _brim := 0.0  # самое высокое место кромки в осях судна
+var _raw := Callable()  # чем испечь картинку
 var keel := false
 var base := Transform3D.IDENTITY  # оси картинки в осях судна
 var box := Vector4.ZERO
@@ -20,13 +31,17 @@ var walls: Array[Dictionary] = []  # переборки: {x, top - докуда 
 var _nodes: Array[MeshInstance3D] = []
 var _sign := 0
 var _wait := 0.0
+var _aged := 0.0  # сколько физика живёт с прошлого замера уровней
 
 
 func measure(v: Vehicle) -> void:
 	keel = false
-	if v._room < 0.05:
+	held = v._room >= 0.05
+	if not held:
 		tex = null
+		_raw = Callable()
 		rooms.clear()
+		_cap = null
 		return
 	_divide(v)
 	for p in v.parts:
@@ -39,12 +54,93 @@ func measure(v: Vehicle) -> void:
 				break
 			ship = s
 			var now := hash(s.ribs.map(func(q: Build.Piece) -> Array: return [q.data.x, q.data.top]))
-			if now != _sign or tex == null:
+			if now != _sign or _cap == null:
 				_sign = now
-				_bake_keel(s)
+				_frame_keel(s)
+				_cover(hash([now, p.xf]), _rim_keel.bind(s))
+			else:
+				base = base * Transform3D(Basis.IDENTITY, Vector3(0, Shaped.KEEL.x * 0.5, 0))
 			return
 	base = Transform3D.IDENTITY
-	_bake_plan(v)
+	ship = null
+	_frame_plan(v)
+	_cover(0, _rim_plan.bind(v))
+
+
+## Картинка обводов: пекут, когда понадобилась.
+func picture() -> ImageTexture:
+	if _raw.is_valid():
+		_raw.call()
+		_raw = Callable()
+	return tex
+
+
+static var _caps := {}  # крышки одинаковых лодок общие: метка -> [сетка, высота]
+static var _lock := Mutex.new()
+
+
+## Крышка: сетка по кромке борта в осях судна. key 0 - не запоминать.
+func _cover(key: int, rim: Callable) -> void:
+	_lock.lock()
+	var had: Array = _caps.get(key, [])
+	_lock.unlock()
+	if had.is_empty():
+		var pts: PackedVector3Array = rim.call()
+		var top := -INF
+		for p in pts:
+			top = maxf(top, p.y)
+		var m: ArrayMesh = null
+		if not pts.is_empty():
+			var a := []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = pts
+			m = ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		had = [m, top]
+		if key != 0:
+			_lock.lock()
+			if _caps.size() > 40:
+				_caps.clear()
+			_caps[key] = had
+			_lock.unlock()
+	_cap = had[0]
+	_brim = had[1]
+
+
+## Кромка судна на киле: по планширю от транца до штевня, полосой поперёк.
+func _rim_keel(s: Yard.Ship) -> PackedVector3Array:
+	var row := PackedVector3Array()
+	var up := s.keel.xf
+	for i in s.stations.size() - 1:
+		var last := i == s.stations.size() - 2
+		var n := 6 if last else 3
+		for c in n + int(last):
+			var t := Yard._along_bow(s, i, float(c) / n)
+			for k in 2:
+				var y := Yard._brim(s, i, k, t)
+				var p := Yard._bend(s, i, t, func(st: Dictionary) -> Vector3: return Vector3(float(st.x) + Shaped.fore(st, y), y + Shaped.KEEL.x * 0.5, Shaped.breadth(st, y)))
+				row.append(up * Vector3(p.x, p.y - 0.02, maxf(p.z - 0.01, 0.0) * (k * 2 - 1)))
+	var out := PackedVector3Array()
+	for i in row.size() / 2 - 1:
+		var j := i * 2
+		out.append_array([row[j], row[j + 1], row[j + 3], row[j], row[j + 3], row[j + 2]])
+	return out
+
+
+## Кромка дощатого корпуса: по клетке на столбик обмера.
+func _rim_plan(v: Vehicle) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var c := v._cols
+	var h := Vehicle.CELL * 0.5 + 0.03
+	for i in c.size() / 5:
+		if c[i * 5 + 3] - c[i * 5 + 2] < 0.1:
+			continue
+		var o := Vector3(c[i * 5], c[i * 5 + 3] - 0.03, c[i * 5 + 1])
+		var a := o + Vector3(-h, 0, -h)
+		var b := o + Vector3(h, 0, -h)
+		var e := o + Vector3(h, 0, h)
+		out.append_array([a, b, e, a, e, o + Vector3(-h, 0, h)])
+	return out
 
 
 ## Трюм судна на киле считается по обводам, а не по клеткам: дно и борт в каждом столбике. Пусто - обшито меньше
@@ -116,14 +212,22 @@ static func _ship(v: Vehicle, k: Build.Piece) -> Yard.Ship:
 	return s
 
 
-## Полуширина корпуса на каждой длине и высоте.
-func _bake_keel(s: Yard.Ship) -> void:
+## Размах картинки судна на киле.
+func _frame_keel(s: Yard.Ship) -> void:
 	var tall := 0.0
 	for p in s.ribs:
 		tall = maxf(tall, maxf(float(p.data.top[0]), float(p.data.top[1])))
 	tall += 0.3
 	var x0 := float(s.stations[0].x) - 0.02 + minf(0.0, Shaped.fore(s.stations[0], tall))
 	var x1 := float(s.stations[-1].x) + Shaped.fore(s.stations[-1], tall)
+	box = Vector4(x0, 0.0, 1.0 / (x1 - x0), 1.0 / tall)
+	# Высоту меряем от верха киля.
+	base = base * Transform3D(Basis.IDENTITY, Vector3(0, Shaped.KEEL.x * 0.5, 0))
+	_raw = _bake_keel.bind(s, tall, x0, x1)
+
+
+## Полуширина корпуса на каждой длине и высоте.
+func _bake_keel(s: Yard.Ship, tall: float, x0: float, x1: float) -> void:
 	var im := Image.create_empty(W, H, false, Image.FORMAT_RGBAH)
 	# Обводы самих станций считаем один раз на строку.
 	for j in H:
@@ -150,13 +254,10 @@ func _bake_keel(s: Yard.Ship) -> void:
 			var top := lerpf(minf(minf(float(a.top[0]), float(a.top[1])), tall), minf(minf(float(e.top[0]), float(e.top[1])), tall), clampf(t, 0.0, 1.0))
 			im.set_pixel(i, j, Color(half, top + 0.15, 1.0))
 	tex = ImageTexture.create_from_image(im)
-	box = Vector4(x0, 0.0, 1.0 / (x1 - x0), 1.0 / tall)
-	# Высоту меряем от верха киля.
-	base = base * Transform3D(Basis.IDENTITY, Vector3(0, Shaped.KEEL.x * 0.5, 0))
 
 
 ## Простой корпус из досок: дно и борт по столбикам обмера.
-func _bake_plan(v: Vehicle) -> void:
+func _frame_plan(v: Vehicle) -> void:
 	var c := v._cols
 	var lo := Vector2.INF
 	var hi := -Vector2.INF
@@ -166,14 +267,18 @@ func _bake_plan(v: Vehicle) -> void:
 		hi = hi.max(p)
 	var n := Vector2i(((hi - lo) / Vehicle.CELL).round()) + Vector2i(3, 3)
 	n = n.clamp(Vector2i(3, 3), Vector2i(200, 200))
+	var a := lo - Vector2.ONE * Vehicle.CELL * 1.5
+	box = Vector4(a.x, a.y, 1.0 / (n.x * Vehicle.CELL), 1.0 / (n.y * Vehicle.CELL))
+	_raw = _bake_plan.bind(c, lo, n)
+
+
+func _bake_plan(c: PackedFloat32Array, lo: Vector2, n: Vector2i) -> void:
 	var im := Image.create_empty(n.x, n.y, false, Image.FORMAT_RGBAH)
 	for i in c.size() / 5:
 		var p := Vector2i(((Vector2(c[i * 5], c[i * 5 + 1]) - lo) / Vehicle.CELL).round()) + Vector2i.ONE
 		if c[i * 5 + 3] - c[i * 5 + 2] > 0.1:
 			im.set_pixelv(p.clamp(Vector2i.ZERO, n - Vector2i.ONE), Color(c[i * 5 + 2], c[i * 5 + 3], 1.0))
 	tex = ImageTexture.create_from_image(im)
-	var a := lo - Vector2.ONE * Vehicle.CELL * 1.5
-	box = Vector4(a.x, a.y, 1.0 / (n.x * Vehicle.CELL), 1.0 / (n.y * Vehicle.CELL))
 
 
 ## Разделить трюм по переборкам. Вода остаётся там, где была.
@@ -302,10 +407,27 @@ func _fill(v: Vehicle, r: Dictionary) -> void:
 	r.level = lo
 
 
+## Уровни для физики. Меряют их раз в 0,1 с, а между замерами вода ходит вместе с судном: останься она на прежней мировой
+## высоте, при долгом кадре судно лишилось бы опоры и черпнуло бортом.
+func _gauge(v: Vehicle, dt: float) -> void:
+	var y := v.global_position.y
+	_aged += dt
+	if _aged > 0.1:
+		_aged = 0.0
+		for r in rooms:
+			_fill(v, r)
+			r.lift = float(r.level) - y
+	else:
+		for r in rooms:
+			if float(r.level) > -1e5 and r.has("lift"):
+				r.level = y + float(r.lift)
+
+
 ## Течь, перелив через двери и щели, уровни. inflow - сколько пришло в каждый отсек, м3/с.
 func flow(v: Vehicle, dt: float) -> void:
 	if rooms.is_empty():
 		return
+	_gauge(v, dt)
 	var t := v.global_transform * _keel_xf(v)
 	for q in holes:
 		var p := v.global_transform * Vector3(q.x, q.y, q.z)
@@ -364,71 +486,131 @@ func inverse(v: Vehicle) -> Transform3D:
 func show(v: Vehicle, dt: float) -> void:
 	leaking = maxf(0.0, leaking - dt)
 	_wait -= dt
-	if tex == null or v._room < 0.05 or v.water < 0.02:
+	_wet = held and v.water > (0.012 if _wet else 0.02)
+	if not _wet:
 		full = false
+		_gap = -1.0
 		for n in _nodes:
 			n.visible = false
+		_shut(v)
 		return
+	var y := v.global_position.y
 	if _wait < 0.0:
 		_wait = 0.1
+		_aged = 0.0
 		for r in rooms:
 			_fill(v, r)
+			r.lift = float(r.level) - y  # между замерами гладь качается вместе с судном, а не висит над слани и не ныряет под неё
 	if rush > 0.3 and _tick < Time.get_ticks_msec():
 		_tick = Time.get_ticks_msec() + 900
 		G.snd.any("splash", 3, v.global_position, clampf(-6.0 + rush * 2.0, -6.0, 6.0))
 	rush = maxf(0.0, rush - dt * 2.0)
 	var sea := G.water.level(v.global_position)
-	full = sea > -900.0 and rooms.all(func(r: Dictionary) -> bool: return float(r.level) > sea - 0.03 or float(r.room) < 0.05)
+	if sea > -900.0:
+		# Сравнялась ли вода внутри с морем, судим не по каждой волне и с запасом: иначе гладь мигает.
+		var low := 1.0
+		for r in rooms:
+			if float(r.room) >= 0.05:
+				low = minf(low, y + float(r.get("lift", -1.0)) - sea)
+		_gap = lerpf(_gap, low, 1.0 - exp(-dt * 1.5))
+		full = _gap > (-0.12 if full else -0.03)
+	else:
+		full = false
+	_shut(v)
 	while _nodes.size() < rooms.size():
 		var n := MeshInstance3D.new()
 		n.mesh = PlaneMesh.new()
 		n.material_override = G.mat("bilge").duplicate()
+		n.material_override.render_priority = -2  # раньше крышки, а то скрылась бы под ней
 		n.top_level = true
 		Shade.cast(n, false)
 		v.add_child(n)
 		_nodes.append(n)
 	var inv := Projection(inverse(v))
+	var wide := Vector2.ONE * (v._len + v._wide + 3.0)
 	for i in _nodes.size():
 		var n := _nodes[i]
 		n.visible = not full and i < rooms.size() and float(rooms[i].level) > -1e5
 		if not n.visible:
 			continue
 		var r := rooms[i]
-		(n.mesh as PlaneMesh).size = Vector2.ONE * (v._len + v._wide + 3.0)
-		n.global_position = Vector3(v.global_position.x, float(r.level), v.global_position.z)
+		if (n.mesh as PlaneMesh).size != wide:
+			(n.mesh as PlaneMesh).size = wide
+		n.global_position = Vector3(v.global_position.x, y + float(r.lift), v.global_position.z)
 		var m := n.material_override as ShaderMaterial
 		m.set_shader_parameter("hull_inv", [inv, Projection(), Projection()])
 		m.set_shader_parameter("hull_box", [box, box, box])
 		m.set_shader_parameter("hull_kind", Vector4(1.0 if keel else 0.0, 0, 0, 0))
-		m.set_shader_parameter("hull0", tex)
+		m.set_shader_parameter("hull0", picture())
 		m.set_shader_parameter("part", Vector2(maxf(r.a, -1e4), minf(r.b, 1e4)) if keel else Vector2(-1e4, 1e4))
 
 
-## Три ближайших корпуса вырезаны из моря.
+## Крышка лежит, пока внутри сухо и судно не обрезано в шейдере.
+func _shut(v: Vehicle) -> void:
+	var on := held and _cap != null and not full and not slot and not v.sunk and v.global_basis.y.y > 0.3
+	if _lid == null:
+		if not on:
+			return
+		_lid = MeshInstance3D.new()
+		_lid.material_override = G.mat("lid")
+		_lid.material_override.render_priority = -1  # до воды, но после глади в трюме
+		Shade.cast(_lid, false)
+		v.add_child(_lid)
+	if _lid.mesh != _cap:
+		_lid.mesh = _cap
+	_lid.visible = on
+
+
+## Нужен ли судну вырез в шейдере: 2 - глаза внутри ниже борта или в борту дыры, 1 - большое, море видно и в порты, 0 - хватит крышки.
+func _needs(v: Vehicle, eye: Vector3) -> int:
+	if not holes.is_empty() or _cap == null:
+		return 2
+	var o := v.global_transform.affine_inverse() * eye
+	if o.y < _brim + 0.15 and absf(o.z) < v._len * 0.5 + 1.0 and absf(o.x) < v._wide * 0.5 + 0.3:
+		return 2
+	return 1 if v._len > Dinghy.SHORT else 0
+
+
+## Кого из ближних вырезать из моря в шейдере. Больше трёх не выйдет, остальных закрывает крышка. Занятое место уступают не сразу.
 static func sync() -> void:
 	if G.player == null or G.game == null:
 		return
-	var near: Array[Vehicle] = []
+	var near := []
 	var eye := G.player.camera.global_position
 	for q: Node in G.game.vehicles.get_children():
 		var v := q as Vehicle
-		if v and v.bilge.tex and not v.sunk and not v.bilge.full and v.global_position.distance_squared_to(eye) < 6400.0:
-			near.append(v)
-	near.sort_custom(func(a: Vehicle, b: Vehicle) -> bool: return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
+		if v == null:
+			continue
+		var b := v.bilge
+		var d := v.global_position.distance_to(eye)
+		var k := b._needs(v, eye) if b.held and not v.sunk and not b.full and d < 80.0 else 0
+		if k > 0:
+			near.append([(k - 2) * -1000.0 + d - (4.0 if b.slot else 0.0), v])
+		else:
+			b.slot = false
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in near.size():
+		(near[i][1] as Vehicle).bilge.slot = i < SHIPS
 	var m := G.mat("water:near")
 	var n := mini(near.size(), SHIPS)
-	m.set_shader_parameter("hulls", n)
+	if n > 0 or _cut > 0:
+		m.set_shader_parameter("hulls", n)
+	_cut = n
 	if n == 0:
 		return
 	var inv: Array[Projection] = []
 	var boxes: Array[Vector4] = []
 	var kind := Vector4.ZERO
 	for i in SHIPS:
-		var b := near[mini(i, n - 1)].bilge
-		inv.append(Projection(b.inverse(near[mini(i, n - 1)])))
+		var v: Vehicle = near[mini(i, n - 1)][1]
+		var b := v.bilge
+		inv.append(Projection(b.inverse(v)))
 		boxes.append(b.box)
 		kind[i] = 1.0 if b.keel else 0.0
-		m.set_shader_parameter("hull%d" % i, b.tex)
+		m.set_shader_parameter("hull%d" % i, b.picture())
 	m.set_shader_parameter("hull_inv", inv)
 	m.set_shader_parameter("hull_box", boxes)
 	m.set_shader_parameter("hull_kind", kind)
+
+
+static var _cut := 0  # сколько вырезов стоит в шейдере сейчас

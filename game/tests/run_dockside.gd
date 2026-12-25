@@ -135,7 +135,8 @@ func _routes(w: Dictionary) -> void:
 
 func _state(w: Dictionary) -> void:
 	for t: Dictionary in G.folk.dockside.ships_at(w.id):
-		print("      ", t.plan, " место ", t.slot, " нога ", t.leg, " снять ", t.down, " взять ", t.up, " уйдёт через %.2f" % float(t.t))
+		var n := G.folk.freight.left(t)
+		print("      ", t.plan, " место ", t.slot, " нога ", t.leg, " снять ", n.x, " взять ", n.y, " уйдёт через %.2f" % float(t.t))
 
 
 ## Подход издалека: в порту уже кто-то есть, у каждого судна команда.
@@ -193,14 +194,16 @@ func _work(w: Dictionary) -> void:
 	var seen := {}
 	for t: Dictionary in D.ships_at(w.id):
 		if t.leg == "stay":
-			D._goods(t, t.ship)
+			if G.folk.freight.of_trip(t) == null:
+				D._goods(t, t.ship)
 			t.t = 0.03
-			seen[t.id] = [t, int(t.down), int(t.up)]
+			seen[t.id] = [t, G.folk.freight.of_trip(t)]
 	T.ok(not seen.is_empty(), "стоят под разгрузкой: %d" % seen.size())
 	Engine.time_scale = 4.0
 	var steps := {}
 	var carried := 0
 	var left_at := {}
+	var ashore := 0
 	for i in 340:  # четверо носят по тюку: на трёх судах работы на четверть часа
 		await T.sec(2.0)
 		for id: int in seen:
@@ -210,16 +213,18 @@ func _work(w: Dictionary) -> void:
 			if is_instance_valid(n):
 				steps[n._step] = true
 		for q: Variant in D._gangs.get(w.id, []):
-			if is_instance_valid(q) and ((q as Person).brain as Dockside.Porter)._have:
+			if is_instance_valid(q) and (q as Person)._load.visible:
 				carried += 1
 		var left := 0
 		for id: int in seen:
-			left += int(seen[id][0].down) + int(seen[id][0].up) if seen[id][0].leg == "stay" else 0
+			left += (seen[id][1] as Freight.Order).left().size()
+			ashore += (seen[id][1] as Freight.Order).count("shore")
+		G.sky.time = floorf(G.sky.time) + clampf(fposmod(G.sky.time, 1.0), 0.30, 0.76)
 		if i % 15 == 0:
-			print("    осталось ", left, " ", seen.values().map(func(q: Array) -> String: return "%s: снять %d, подать %d" % [q[0].leg, int(q[0].down), int(q[0].up)]), " грузчиков ", (D._gangs.get(w.id, []) as Array).size(), " шаги шлюпок ", steps.keys(), " с ношей ", carried)
+			print("    осталось ", left, " ", seen.values().map(func(q: Array) -> String: return "%s: %s" % [q[0].leg, G.folk.freight.note(q[1]).get_slice("\n", 1)]), " грузчиков ", (D._gangs.get(w.id, []) as Array).size(), " шаги лодок ", steps.keys(), " с ношей ", carried)
 			for n in D.tenders:
 				if is_instance_valid(n):
-					print("      шлюпка ", n._step, " тюков ", n.left, " занято ", n.claim, " до причала %.0f" % n.global_position.distance_to(n._quay()), " точек ", n._way.size())
+					print("      лодка ", n._step, " нош ", n.left, " до причала %.0f" % n.global_position.distance_to(n._quay()), " точек ", n._way.size())
 		if i == 20:
 			Engine.time_scale = 1.0
 			await Y._look(T, f * Vector3(0, 1, 0), f.basis * Vector3(12, 5, 14), "do_work")
@@ -229,9 +234,9 @@ func _work(w: Dictionary) -> void:
 	Engine.time_scale = 1.0
 	var all := true
 	for id: int in seen:
-		all = all and (seen[id][0].leg != "stay" or int(seen[id][0].down) + int(seen[id][0].up) == 0)
+		all = all and (seen[id][1] as Freight.Order).over
 	T.ok(all, "разгрузили и снабдили всех")
-	T.ok(carried > 0, "грузчики носят: %d замеров" % carried)
+	T.ok(carried > 0 and ashore > 0, "грузчики носят: %d замеров, товар лежал на берегу: %d" % [carried, ashore])
 	# Отход.
 	G.sky.time = floorf(G.sky.time) + 1.4
 	G.sky.wind = 0.3
@@ -275,8 +280,9 @@ func _roadstead(w: Dictionary) -> void:
 	var got := [{}]
 	D._lay("brig", Dockside._pose(spot, "brig"), func(s: Vehicle) -> void:
 		var q := D._trip(D._owner(w), w, s, "brig", spot)
-		D._goods(q, s)
+		q.load = {"plank": 14, "salt": 8, "cloth": 8}
 		G.folk.harbor._cargo(s, q.load)
+		D._goods(q, s)
 		got[0] = q)
 	for i in 300:
 		await T.sec(0.5)
@@ -290,39 +296,44 @@ func _roadstead(w: Dictionary) -> void:
 		return
 	var t: Dictionary = got[0]
 	var s: Vehicle = t.ship
-	t.down = 4
-	t.up = 4
 	t.t = 0.9
+	var o := G.folk.freight.of_trip(t)
+	w.stock_day = G.sky.day()
+	var stock := int(w.stock.get("plank", 0))
+	print("      ", Freight.tell(o.plan), " ", o.plan)
 	await Y._look(T, s.global_position + Vector3(0, 2, 0), s.global_basis * Vector3(16, 8, 14), "do_brig")
 	await T.put(f * Vector3(0, 1.5, 4.0))
 	Engine.time_scale = 4.0
 	var steps := {}
 	var near := 99.0
-	for i in 130:
+	for i in 420:
 		await T.sec(2.0)
 		G.sky.time = floorf(G.sky.time) + clampf(fposmod(G.sky.time, 1.0), 0.36, 0.7)
 		for n in D.tenders:
 			if is_instance_valid(n):
 				steps[n._step] = int(steps.get(n._step, 0)) + 1
 				near = minf(near, n.global_position.distance_to(n._quay()))
-		for o in (D.craft[w.id] as Dockside.Craft).boats if D.craft.has(w.id) else []:
-			if o.duty == "sell":
-				steps["лодка " + o.step] = int(steps.get("лодка " + o.step, 0)) + 1
+				if (n as Ferry).craft.kind != "ship" if n is Ferry else false:
+					steps["лодка с берега"] = int(steps.get("лодка с берега", 0)) + 1
 		if i % 20 == 0:
-			print("      снять ", t.down, " взять ", t.up, " ", steps, " до лестницы %.1f" % near)
+			print("      ", G.folk.freight.note(o).get_slice("\n", 1), " ", steps, " до места %.1f" % near)
 		if i == 24 and not D.tenders.is_empty():
 			Engine.time_scale = 1.0
 			await Y._look(T, D.tenders[0].global_position + Vector3(0, 0.8, 0), Vector3(5, 3, 5), "do_tender")
 			await T.put(f * Vector3(0, 1.5, 4.0))
 			Engine.time_scale = 4.0
-		if t.sold and t.laden and D.tenders.is_empty():
+		w.stock_day = G.sky.day()
+		if o.over and D.tenders.is_empty():
 			break
 	Engine.time_scale = 1.0
 	D._next.erase(w.id)
 	print("      ", steps)
-	T.ok(steps.has("unload") and near < 2.0, "шлюпка дошла до лестницы и разгружается")
-	T.ok(steps.has("home") and steps.has("raise"), "вернулась с припасами и поднята на борт")
-	T.ok(int(t.down) + int(t.up) == 0 and t.laden, "судно на рейде разгрузили и снабдили")
+	T.ok(steps.has("unload") and near < 2.0, "шлюпка дошла до берега и разгружается")
+	T.ok(steps.has("home") and (steps.has("raise") or steps.has("park")), "вернулась и убрана: своя на борт, деревенская к причалу")
+	T.ok(steps.has("лодка с берега"), "помогают лодки деревни")
+	D._stay(t, s, w, 0.0)
+	T.ok(o.over and t.laden, "судно на рейде разгрузили и снабдили")
+	T.ok(int(w.stock.get("plank", 0)) >= stock, "товар с судна на складе: досок %d -> %d" % [stock, int(w.stock.get("plank", 0))])
 
 
 func _small(w: Dictionary) -> void:
@@ -348,10 +359,10 @@ func _small(w: Dictionary) -> void:
 		await T.sec(2.0)
 		w.food = maxf(5.0, float(w.food))
 		for o in c.boats:
-			seen[o.step + ":" + o.duty] = int(seen.get(o.step + ":" + o.duty, 0)) + 1
+			seen[o.step] = int(seen.get(o.step, 0)) + 1
 		if i % 20 == 0:
 			for o in c.boats:
-				print("      лодка ", o.no, " ", o.step, " ", o.duty, " людей ", o.men.size(), " экипаж ", o.crewed, " t %.0f" % o._t, " точек ", o._way.size(), " от места %.0f" % o.global_position.distance_to(o.place()), " до игрока %.0f" % o.global_position.distance_to(G.player.global_position))
+				print("      лодка ", o.no, " ", o.step, " людей ", o.men.size(), " экипаж ", o.crewed, " t %.0f" % o._t, " точек ", o._way.size(), " от места %.0f" % o.global_position.distance_to(o.place()), " до игрока %.0f" % o.global_position.distance_to(G.player.global_position))
 		if i in [14, 40]:
 			Engine.time_scale = 1.0
 			var o: Skiff = c.boats[0]
@@ -364,8 +375,8 @@ func _small(w: Dictionary) -> void:
 			Engine.time_scale = 4.0
 	Engine.time_scale = 1.0
 	print("    ", seen)
-	T.ok(seen.has("work:fish"), "ловят рыбу")
-	T.ok(seen.has("unload:fish"), "привезли улов, еда %.1f -> %.1f" % [food, Larder.food(w)])
+	T.ok(seen.has("work"), "ловят рыбу")
+	T.ok(seen.has("unload"), "привезли улов, еда %.1f -> %.1f" % [food, Larder.food(w)])
 	var at: Vector3 = c._idle[0][0]
 	await T.put(Dockside.bank(w, at) + Vector3(0, 0.6, 0))
 	for i in 60:

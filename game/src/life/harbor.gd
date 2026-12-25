@@ -98,6 +98,8 @@ static func water(v: Dictionary, r: float) -> float:
 func tuned(v: Dictionary, kind: String) -> String:
 	var base := float(Shipwright.PLANS[kind].l)
 	var best := {}
+	if kind in Dinghy.KINDS:
+		return kind  # лодка у всех одна
 	for h: Dictionary in hulls:
 		if heard(v, h) and float(h.l) / base > 0.78 and float(h.l) / base < 1.28 and (best.is_empty() or absf(float(h.l) - base) < absf(float(best.l) - base)):
 			best = h
@@ -136,6 +138,8 @@ func tick(dt: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 8.0
+	for t: Dictionary in trips:
+		Temper.sail(t)
 	_watch()
 	_plan_trip()
 	_plan_job()
@@ -162,8 +166,8 @@ func _plan_trip() -> void:
 		if not a.born or a.get("shore") == null or G.sky.time - float(a.get("sailed", -99.0)) < EVERY or G.rng.randf() < 0.5:
 			continue
 		var free := ships_of(a).filter(_idle)
-		if free.is_empty():
-			continue
+		if free.is_empty() or a.get("stay_home", false) and G.folk.elder.heads(a):
+			continue  # староста велел без приказа не ходить
 		# Крупному у соседней деревни делать нечего: оно идёт от порта к порту.
 		for s: Vehicle in free:
 			if G.folk.dockside.roam(a, s):
@@ -205,8 +209,11 @@ func _answer() -> void:
 		return
 	var q := _seek
 	_seek = {}
-	if is_instance_valid(q.s) and _idle(q.s) and not (q.way as Array).is_empty():
-		set_out(q.a, q.b, q.s, q.way)
+	var ok: bool = is_instance_valid(q.s) and _idle(q.s) and not (q.way as Array).is_empty()
+	if ok:
+		ok = set_out(q.a, q.b, q.s, q.way, q.get("deal", {}))
+	if q.has("deal"):
+		G.folk.elder.ties.found(q.deal, ok)
 
 
 ## Путь по воде клетками по 12 м, до полутора километров. Берега обходит, глубину берёт с запасом need. Годится для потока.
@@ -265,7 +272,8 @@ static func fairway(a: Vector3, b: Vector3, need: float) -> Array:
 
 
 ## Снарядить рейс. Бывалый капитан обходит мели, а неумелый порой режет путь и садится.
-func set_out(a: Dictionary, b: Dictionary, s: Vehicle, way := []) -> bool:
+## deal - приказ старосты: что везти и что взять взамен, см. Ties.
+func set_out(a: Dictionary, b: Dictionary, s: Vehicle, way := [], deal := {}) -> bool:
 	a.sailed = G.sky.time
 	var from := s.global_position
 	var need := s.draft() + 0.15
@@ -276,25 +284,57 @@ func set_out(a: Dictionary, b: Dictionary, s: Vehicle, way := []) -> bool:
 	var t := {"id": randi() & 0xffffff, "from": a.id, "to": b.id, "ship": s, "at": G.arr(from), "home": G.arr(from), "yaw": s.global_rotation.y, "way": way.map(func(p: Vector3) -> Array: return G.arr(p)), "back": way.map(func(p: Vector3) -> Array: return G.arr(p)), "leg": "load", "t": 0.025, "last": G.sky.time, "need": need, "load": {}, "stuck": 0.0}
 	(t.back as Array).reverse()
 	(t.back as Array).append(G.arr(from))
-	_lade(t, a, s)
 	trips.append(t)
+	# Товар выносят к воде и грузят люди: отойдут, когда всё на борту.
+	var goods := pick(a, s)
+	if not deal.is_empty():
+		t.deal = deal
+		goods = (deal.sell as Dictionary).keys().map(func(id: String) -> Array: return [id, int(deal.sell[id]), "s"])
+		for q: Array in goods:
+			a.stock[q[0]] = int(a.stock.get(q[0], 0)) + int(q[1])  # со склада его сейчас снимет сама погрузка
+	G.folk.freight.carry(a, s, [], goods, t)
 	if a.seen and G.folk._live.has(a.id):
 		G.say(Lang.t("%s: судно грузят товаром и отправляют в деревню %s") % [a.name, b.name])
 	return true
 
 
-## Товар на борт: чего у своих в избытке. Сытые везут голодным еду.
-func _lade(t: Dictionary, v: Dictionary, s: Vehicle) -> void:
-	t.load = {}
+## Что деревня отдаёт на судно: чего у своих в избытке, а сытые везут голодным еду. [вещь, сколько, откуда], см. Freight.
+static func pick(v: Dictionary, s: Vehicle, keep_food := false) -> Array:
+	var out := []
 	var room := clampi(int(s._len * 1.6), 6, 40)
 	for id: String in v.get("stock", {}):
 		var n := int(v.stock[id]) / 2
-		if n > 0 and (t.load as Dictionary).size() < 4:
-			t.load[id] = mini(n, room / 3)
-			v.stock[id] = int(v.stock[id]) - int(t.load[id])
-	if Larder.days(v) > 3.0:
-		t.food = minf(room * 0.5, Larder.food(v) * 0.25)
-		v.food = Larder.food(v) - float(t.food)
+		if n > 0 and out.size() < 4 and id != "coin":
+			out.append([id, mini(n, room / 3), "s"])
+	if Larder.days(v) > 3.0 and not keep_food:
+		var n := int(minf(room * 0.5, Larder.food(v) * 0.25) / maxf(0.1, Beach._fill("bread")))
+		if n > 0:
+			out.append(["bread", n, "f"])
+	return out
+
+
+## Что судно привезло.
+static func unload(t: Dictionary) -> Array:
+	var out := []
+	for id: String in t.load:
+		if int(t.load[id]) > 0 and Items.has(id):
+			out.append([id, int(t.load[id]), "s"])
+	var n := roundi(float(t.get("food", 0.0)) / maxf(0.1, Beach._fill("bread")))
+	if n > 0:
+		out.append(["bread", n, "f"])
+	return out
+
+
+## Судно грузилось там, где его никто не видел: товар уже на борту.
+func _lade(t: Dictionary, v: Dictionary, s: Vehicle) -> void:
+	t.load = {}
+	for q: Array in pick(v, s):
+		if q[2] == "f":
+			t.food = Beach._fill(q[0]) * int(q[1])
+			v.food = Larder.food(v) - float(t.food)
+		else:
+			t.load[q[0]] = int(q[1])
+			v.stock[q[0]] = int(v.stock[q[0]]) - int(q[1])
 	_cargo(s, t.load)
 
 
@@ -313,16 +353,8 @@ func _cargo(s: Vehicle, load: Dictionary) -> void:
 	Cargo.tied(n, load.keys().map(func(id: String) -> Array: return [id, load[id]]), clampi(load.size() + 1, 1, 4 if s._len > 6.5 else 2))
 
 
-## Пришли с товаром: прилавок полнее, казна легче, новости общие.
-func _trade(t: Dictionary, v: Dictionary, from: Dictionary) -> void:
-	for id: String in t.load:
-		v.get_or_add("stock", {})[id] = int(v.stock.get(id, 0)) + int(t.load[id])
-	var pay := mini(12, int(v.coins) / 4)
-	v.coins = int(v.coins) - pay
-	from.coins = int(from.coins) + pay
-	if t.has("food"):
-		Larder.add(v, float(t.food))
-		t.erase("food")
+## Пришли с товаром: новости общие, соседи дружнее. Сам товар и монеты переходят по мере того, как его выносят на берег.
+func _trade(_t: Dictionary, v: Dictionary, from: Dictionary) -> void:
 	for id: String in from.knows:
 		v.knows[id] = true
 	G.folk.war.shift(from, v, 5)
@@ -351,7 +383,7 @@ func _sail(t: Dictionary, dt: float) -> void:
 		return
 	var gone := maxf(0.0, G.sky.time - float(t.last))
 	t.last = G.sky.time
-	var near := s.global_position.distance_to(G.player.global_position) < (SHOW if not t.get("tramp", false) else SHOW + 35.0)
+	var near := s.global_position.distance_to(G.player.global_position) < (SHOW if not t.get("tramp", false) else SHOW + 35.0) or G.folk.culprit.keeps(t)
 	if near != _men.has(t.id):
 		if near:
 			_crew_on(t, s, a)
@@ -366,11 +398,22 @@ func _sail(t: Dictionary, dt: float) -> void:
 	match t.leg:
 		"load", "stay":
 			t.t = float(t.t) - gone
-			if float(t.t) > 0.0 or G.sky.is_night():
+			var o := G.folk.freight.of_trip(t)
+			if o and float(t.t) < -0.35 and not t.get("late", false):
+				t.late = true
+				G.folk.freight.cancel(o)
+			if float(t.t) > 0.0 or G.sky.is_night() or o != null:
 				return
-			if t.leg == "stay":
-				t.way = t.back
-			t.leg = "out" if t.leg == "load" else "home"
+			if t.leg == "stay" and t.has("deal") and t.deal.what == "tour":
+				var next := G.folk.elder.ties.sail_on(t, s)
+				if next == "wait":
+					return
+				t.leg = next
+			else:
+				if t.leg == "stay":
+					t.way = t.back
+				t.leg = "out" if t.leg == "load" else "home"
+			t.erase("late")
 			s.moored = false
 			s.berth = Vector3.INF
 		"ashore":
@@ -409,6 +452,9 @@ func _sail(t: Dictionary, dt: float) -> void:
 					return
 			if near and _meet(t, s, a, dt):
 				return
+			if t.get("stop", false):
+				s.linear_velocity = s.linear_velocity.move_toward(Vector3(0, s.linear_velocity.y, 0), dt * 2.0)  # в дрейфе: спускают шлюпку
+				return
 			if _go(t, s, maxf(dt, gone * Sky3D.DAY)):
 				return
 			s.moored = true
@@ -419,14 +465,22 @@ func _sail(t: Dictionary, dt: float) -> void:
 				_tell(t)
 				_trade(t, b, a)
 				b.traffic = float(b.get("traffic", 0.0)) + 1.0  # поток судов: см. Fate.press
-				_lade(t, b, s)
+				if t.has("deal"):
+					var r := G.folk.elder.ties.settle(t.deal, a, b, t.load, true)
+					G.folk.freight.carry(b, s, r.out, r.into, t, int(r.pay), a.id)
+				else:
+					G.folk.freight.carry(b, s, unload(t), pick(b, s), t, mini(12, int(b.coins) / 4), a.id)
 				if b.seen and G.folk._live.has(b.id):
 					G.say(Lang.t("%s: пришло судно с товаром из деревни %s") % [b.name, a.name], "ok")
 			else:
 				_trade(t, a, b)
 				_wage(t, s, a)
 				_tell(t)
-				_cargo(s, {})
+				var home := unload(t)
+				if not home.is_empty():
+					G.folk.freight.carry(a, s, home, [], t, mini(12, int(a.coins) / 4) if not t.has("deal") else 0, b.id)
+				if t.has("deal"):
+					G.folk.elder.ties.home(t.deal, a, t.load, true)
 				s.moored = false
 				s.berth = G.vec(t.home)
 				trips.erase(t)
@@ -514,7 +568,7 @@ func _crew_on(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
 		b.ship = s
 		b.helm = i == 0
 		b.trip = t
-		b.at = Mate.on_deck(s, Vector3([0.0, 0.5, -0.5, 0.3][i] * s._wide * 0.4, 0, [0.34, -0.12, 0.08, -0.28][i] * s._len)) if s._len > 6.5 else Vector3(0, 0.05, [0.22, -0.12][i % 2] * s._len)
+		b.at = Mate.on_deck(s, Vector3([0.0, 0.5, -0.5, 0.3][i] * s._wide * 0.4, 0, [0.34, -0.12, 0.08, -0.28][i] * s._len)) if s._len > 6.5 else Dinghy.post(s, i)[0]
 		men.append(Brain.spawn(v, 10 + i, "fisher" if i else "trader", s.global_position, b))
 	_men[t.id] = men
 
@@ -869,6 +923,7 @@ func reunite() -> void:
 				break
 	_lost = []
 	G.folk.dockside.reunite()
+	G.folk.freight.reunite()
 
 
 ## Совсем пропащая слава: такого не подберут даже из воды.
@@ -942,6 +997,8 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 
 ## Кнопки, пока судно ждёт ответа.
 func hail(a: Acts) -> void:
+	G.folk.report.hail(a)
+	G.folk.elder.voyage.hail(a)
 	G.folk.dockside.hail(a)
 	for t: Dictionary in trips:
 		if not t.get("told", false) or float(t.get("hail", 0.0)) <= 0.0 or not is_instance_valid(t.ship):
@@ -1003,11 +1060,11 @@ func _wage(t: Dictionary, s: Vehicle, v: Dictionary) -> void:
 			G.say(Lang.t("Пришли. Дальше сам, удачи"), "ok")
 	if not t.get("hired", false):
 		return
-	var pay := 14 if int(v.rep) >= -5 else 6
+	var pay := maxi(1, 14 if int(v.rep) >= -5 else 6)
 	if G.player.global_position.distance_to(s.global_position) < s._len * 0.5 + 9.0:
 		pay += int(t.get("share", 0))
-		G.player.bag.gain({"id": "coin", "n": pay})
-		G.folk.thanks(v, 4.0)
+		G.player.bag.gain({"id": "coin", "n": Debt.earn(Culprit.debtor(Culprit.key(t)), pay)})
+		G.folk.thanks(v, 4.0, "work")
 		G.say(Lang.t("Дошли! Капитан платит тебе: %d монет") % pay, "ok")
 	else:
 		G.say(Lang.t("Судно пришло без тебя, платы не будет"), "bad")
@@ -1086,14 +1143,14 @@ func _hold(t: Dictionary, s: Vehicle) -> void:
 			s.reset_physics_interpolation()
 			t.way = []
 		t.last = G.sky.time
-		if G.rng.randf() < 0.5 and G.folk.jail.lock(v):
-			return
 		var o: Vector3 = v.p.lerp(Vector3(v.shore[0], v.p.y, v.shore[1]), 0.6) if v.get("shore") != null else v.p
 		o.y = G.world.top(o.x, o.z) + 0.4
-		Jail.grudge(Jail.near_mates(), v, o)
 		p.velocity = Vector3.ZERO
 		p.global_position = o
 		p.reset_physics_interpolation()
+		if G.rng.randf() < 0.5 and G.folk.jail.lock(v):
+			return  # сдали страже на берегу, до острога он идёт сам
+		Jail.grudge(Jail.near_mates(), v, o)
 		G.say(Lang.t("Всю дорогу тебя держали в трюме и кормили раз в день. В деревне %s вытолкали на берег") % v.name, "bad"), 1.6)
 
 
@@ -1107,6 +1164,7 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 	v.pop = maxi(1, int(v.pop) - int(t.blood))
 	t.prize = true
 	s.folk = ""
+	Breaker.mark(s, "prize")
 	s.moored = false
 	var c := s.get_node_or_null("cargo")
 	if c:
@@ -1154,6 +1212,12 @@ class Hand extends Brain:
 	func options(a: Acts, q: Person) -> bool:
 		if trip.get("foe", false):
 			return true
+		if G.folk.elder.heads(q.village):
+			a.list.append(Acts.act(Lang.t("Иду с вами, командую я"), "helm", "", 0.0, func() -> void:
+				var no := G.folk.elder.voyage.take(q.village, ship)
+				if no != "":
+					G.say(no, "bad")))
+			return true
 		if not trip.get("hired", false):
 			a.list.append(Acts.act(Lang.t("Наняться в команду"), "@talk", "", 0.0, func() -> void:
 				if int(q.village.rep) < Harbor.DREGS:
@@ -1161,6 +1225,17 @@ class Hand extends Brain:
 					return
 				trip.hired = true
 				G.say((Lang.t("%s: по рукам. Иди с нами до места, там заплатим") if int(q.village.rep) >= -5 else Lang.t("%s: слышали мы про тебя. Ладно, иди с нами, но заплатим меньше")) % q.pname, "ok")))
+			if not G.folk.culprit.stain().is_empty():
+				a.list.append(Acts.act(Lang.t("Наняться и признаться, что ушёл от прежних"), "@talk", "", 0.0, func() -> void:
+					if int(q.village.rep) >= Harbor.DREGS and G.folk.culprit.low.confess(Culprit.key(trip), q):
+						trip.hired = true))
+		else:
+			Ration.offer(a, G.folk.culprit.crew(), q.pname)
+		if trip.get("hired", false) or trip.get("lift", false):
+			Debt.options(a, Culprit.debtor(Culprit.key(trip)))
+		G.folk.culprit.low.options(a, trip, q)
+		if trip.get("hired", false):
+			G.folk.culprit.plot.options(a, G.folk.culprit.crew(), q, helm)
 		var meal := Harbor.treat(int((G.folk.harbor._men.get(trip.id, []) as Array).size()))
 		if not meal.is_empty():
 			a.list.append(Acts.act(Lang.t("Угостить команду: %s %d") % [Lang.low(Items.title(meal[0])), meal[1]], meal[0], "put", 0.6, func() -> void:
@@ -1169,6 +1244,7 @@ class Hand extends Brain:
 				elif G.player.bag.take(meal[0], meal[1]):
 					trip.sated = G.sky.time + 0.06
 					q.village.bond = minf(4.0, float(q.village.get("bond", 0.0)) + 1.0)
+					trip.faith = float(trip.get("faith", 0.0)) + 1.0
 					G.snd.any("eat", 1, q.global_position)
 					G.say(Lang.t("%s: вот это по-нашему! Команда доверяет тебе больше") % q.pname if float(q.village.bond) < Harbor.TRUST else Lang.t("%s: ты нам как свой") % q.pname, "ok")))
 		a.list.append(Acts.act(Lang.t("Позвать в отряд"), "coin", "", 0.0, func() -> void:
@@ -1190,6 +1266,8 @@ class Hand extends Brain:
 
 	func hurt(q: Person, who: Node3D) -> void:
 		if who != G.player:
+			return
+		if q.hp > 0.0 and (trip.get("hired", false) or trip.get("lift", false)) and G.folk.culprit.hit(Culprit.key(trip)):
 			return
 		trip.foe = true
 		if q.hp <= 0.0:
@@ -1246,5 +1324,14 @@ class Hand extends Brain:
 		q._yaw = ship.global_rotation.y
 		var small := ship._len < 6.5
 		q.state = "sit" if small else "work" if helm else "idle"
-		task = "row" if small and trip.leg in ["out", "home"] and ship.rig.spars.is_empty() else "helm" if helm and not small else ""
+		task = "helm" if helm and not small else ""
+		if small:
+			# В лодке один на вёслах, спиной к носу, другой у румпеля.
+			var seat := Dinghy.post(ship, 0 if helm else 1)
+			at = seat[0]
+			if seat[1]:
+				q._yaw += PI
+				if trip.leg in ["out", "home"] and float(trip.stuck) <= 0.0:
+					task = "row"
+					ship.rowed = 0.5
 		return [Vector3.ZERO, 0.0]

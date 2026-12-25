@@ -34,7 +34,7 @@ static func watch(dt: float) -> void:
 		return
 	for v in G.folk.around(me, 1, true):
 		var d := G.flat(v.p).distance_to(G.flat(me))
-		if d > NEAR or not v.get("ready", false) or not v.get("seen", false) or int(v.rep) < -20 or v.has("bitter") or G.sky.time - float(v.get("asked", -99.0)) < EVERY:
+		if d > NEAR or not v.get("ready", false) or not v.get("seen", false) or int(v.rep) < -20 or v.has("bitter") or G.folk.grudge.shuns(v) or G.sky.time - float(v.get("asked", -99.0)) < EVERY:
 			continue
 		var what := trouble(v)
 		if what == "":
@@ -87,11 +87,11 @@ func offer(v: Dictionary) -> Array:
 	var ids: Array = STUFF[v.style] if not food else []
 	if food:
 		for s in bag.slots:
-			if not s.is_empty() and Items.get_def(s.id).has("food") and not s.id in ids and float(Items.get_def(s.id).food.fill) > 3.0:
+			if not s.is_empty() and not s.id in ids and Larder.worth(s.id) > 0.066:
 				ids.append(s.id)
 		ids.sort_custom(func(a: String, b: String) -> bool: return Folk.price(a) < Folk.price(b))
 	for id: String in ids:
-		var one: float = float(Items.get_def(id).food.fill) / 45.0 if food else float(WEIGHT[id])
+		var one: float = Larder.worth(id) if food else float(WEIGHT[id])
 		var n := mini(bag.count(id), ceili(left / one))
 		if n > 0 and left > 0.05:
 			out.append([id, n, one * n])
@@ -145,12 +145,37 @@ func give(q: Person, have: Array) -> void:
 	if food:
 		Larder.add(v, sum)
 	var k := clampf(sum / need, 0.15, 1.0)
-	v.rep = int(v.rep) + maxi(2, roundi(14.0 * k))
-	v.kind = minf(4.0, float(v.get("kind", 0.0)) + 0.5 * k)
+	G.folk.thanks(v, maxf(2.0, 14.0 * k), "food" if food else "stuff")
+	G.folk.warm(v, 0.5 * k)
 	G.say(Lang.t("%s: спасибо! В деревне %s тебя не забудут") % [q.pname, v.name] if k > 0.9 else Lang.t("%s: и на том спасибо, сколько есть") % q.pname, "ok")
 	G.snd.ui("coin")
 	cheer(v, -0.15 * k)
 	leave()
+
+
+## Еду принесли в деревню сами, мимо гонца: просьба выполнена. Бумага на то же самое из лавки гасится тоже.
+static func eased(v: Dictionary, id: String, n: int, k: float) -> void:
+	for q in G.folk.people:
+		if not is_instance_valid(q) or q.village != v or not q.brain is Envoy or not (q.brain as Envoy).food or (q.brain as Envoy).gone:
+			continue
+		var b := q.brain as Envoy
+		b.need -= k
+		if b.need < 0.35:
+			G.folk.thanks(v, 8.0, "food")
+			G.folk.warm(v, 0.4)
+			G.say(Lang.t("%s: спасибо! В деревне %s тебя не забудут") % [q.pname, v.name], "ok")
+			cheer(v, -0.15)
+			b.leave()
+	var ask: Dictionary = v.get("quest", {})
+	if str(ask.get("id", "")) != id:
+		return
+	ask.n = int(ask.n) - n
+	if int(ask.n) <= 0:
+		G.player.bag.gain({"id": "coin", "n": int(ask.pay)})
+		G.folk.thanks(v, 6.0, "food")
+		v.quest = {}
+		G.snd.ui("coin")
+		G.say(Lang.t("%s: как просили, так и принёс. Вот плата, монет: %d") % [v.name, int(ask.pay)], "ok")
 
 
 func leave() -> void:

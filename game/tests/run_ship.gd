@@ -51,12 +51,11 @@ func run(tt: Node, seed_v: int) -> void:
 	for i in range(-6, 7):
 		top = maxf(top, _at(o + d * i * 0.5).y)
 	var base := Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), Vector3(o.x, top + 0.40, o.z))
-	for e: Array in Blueprint.boat(5.4, 1.9, false):
-		e[3].nail = true
-		G.build.add(e[0], base * e[1], e[2], e[3], true)
-	for x: float in [-0.75, 0.75]:
-		for zz: float in [-1.7, 1.6]:
-			var at := base * Vector3(x, 0, zz)
+	for e: Array in Dinghy.laid("boat", base):
+		G.build.add(e[0], e[1], e[2], e[3], true)
+	for x: float in [-0.45, 0.45]:
+		for zz: float in [-1.3, 1.3]:
+			var at := base * Vector3(x, 0.28, zz)
 			var g: float = G.world.top(at.x, at.z)
 			var h := at.y - 0.03 - g + 0.2
 			G.build.add("log", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(at.x, at.y - 0.03 - h * 0.5, at.z)), Vector3(h, 0.24, 0.24), {}, true)
@@ -93,7 +92,7 @@ func run(tt: Node, seed_v: int) -> void:
 	await t.aim(Rig.now(sp) * Vector3(1.3, 0, 0))
 	print("    нок ", Rig.now(sp) * Vector3(1.3, 0, 0), " глаза ", P.eye(), " ", t.names(), " ", P.acts.hit.get("position"), Rig.look_at_rig(P.eye(), P.look(), 4.0).get("d"))
 	await t.do("Привязать канат")
-	await t.aim(base * Vector3(0.93, 0.45, 0.9))
+	await t.aim(base * Vector3(0.80, 0.86, 0.9))
 	await t.do("Натянуть сюда")
 	await t.sec(0.3)
 	var roles := []
@@ -114,7 +113,7 @@ func run(tt: Node, seed_v: int) -> void:
 	for i in 6:
 		var info := {}
 		for p: Build.Piece in G.build.parts.values():
-			if p.fix == "helm":
+			if p.item == "keel":
 				info = Slip.survey(p.id)
 		if info.is_empty() or (info.props as Array).is_empty():
 			print("    конец: ", info, " судов ", G.game.vehicles.get_child_count(), " обречено ", G.build._doom.size())

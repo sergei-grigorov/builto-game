@@ -320,7 +320,9 @@ func _physics_process(dt: float) -> void:
 	if rest != "":
 		_resting(dt)
 		return
+	G.folk.culprit.curb(self)
 	_move(dt)
+	G.folk.culprit.pin(self)
 	_unbury()
 	_roof_t -= dt
 	if _roof_t < 0.0:
@@ -412,9 +414,12 @@ func _move(dt: float) -> void:
 			over = maxf(over, 0.12)
 	if loaded:
 		over = maxf(over, 0.28)
-	var run := not loaded and want_run and energy > 3.0 and stick.y < -0.4 and _crouch < 0.3
+	var tug: bool = Haul.busy() and not Haul.now._wet and Haul.now.st.id != "lograft"
+	var run: bool = not loaded and not tug and want_run and energy > 3.0 and stick.y < -0.4 and _crouch < 0.3
 	var sp := (RUN if run else WALK) * (1.0 - over * 0.65)
 	sp = lerpf(sp, CROUCH, _crouch)
+	if tug:
+		sp = minf(sp, Haul.pace(Haul.now) * 1.12) * (1.0 - Haul.holds(self, dir))
 	if food < 5.0 or thirst < 5.0:
 		sp *= 0.7
 	# Лестница.

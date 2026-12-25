@@ -33,7 +33,8 @@ func tick(dt: float) -> void:
 
 
 ## Дорога по суше: если прямая уходит в воду, в поход не идут.
-func start(a: Dictionary, b: Dictionary) -> Dictionary:
+## men и deal - по приказу старосты: сколько человек и с чем, см. Ties.
+func start(a: Dictionary, b: Dictionary, men := 0, deal := {}) -> Dictionary:
 	var len := G.flat(a.p).distance_to(G.flat(b.p))
 	if len > 900.0 or len < 40.0:
 		return {}
@@ -48,6 +49,11 @@ func start(a: Dictionary, b: Dictionary) -> Dictionary:
 	if not by.is_empty():
 		t.a = G.arr(by.a)
 		t.b = G.arr(by.b)
+	if not deal.is_empty():
+		t.n = men
+		t.deal = deal
+		list.append(t)
+		return t
 	# Везут голодным соседям еды.
 	if Larder.days(b) < 1.5 and Larder.days(a) > 3.5 and not G.folk.war.at_war(a, b):
 		t.food = 0.3 * Larder.food(a)
@@ -96,7 +102,15 @@ func _step(t: Dictionary, dt: float) -> void:
 			t.at += PACE * dt
 	if float(t.at) > float(t.way) - 12.0 and float(t.stay) <= 0.0:
 		if t.back:
+			if t.has("deal"):
+				G.folk.elder.ties.home(t.deal, a, _sum(t.deal.get("left", {}), t.deal.got), false)
 			_drop(t)
+			return
+		if t.has("deal") and t.deal.what == "war":
+			# Дошли с оружием: дальше бой, а не гости.
+			_drop(t)
+			if G.folk.war.at_war(a, b) and G.folk.war.raid.is_empty():
+				G.folk.war.strike(a, b)
 			return
 		_visit(t, a, b)
 	if near and float(t.stay) <= 0.0:
@@ -105,7 +119,7 @@ func _step(t: Dictionary, dt: float) -> void:
 		_hide(t)
 	if t.camp and near and not _camps.has(t.id):
 		_pitch(t, p)
-	elif _camps.has(t.id) and (not t.camp or not near):
+	elif _camps.has(t.id) and (not near or not t.camp and _leave(t)):
 		_strike(t)
 
 
@@ -121,6 +135,13 @@ func _visit(t: Dictionary, a: Dictionary, b: Dictionary) -> void:
 		if a.seen or b.seen:
 			G.say(Lang.t("%s: соседи из деревни %s привезли еды") % [b.name, a.name], "ok")
 	_hide(t)
+	if t.has("deal"):
+		var have: Dictionary = t.deal.sell
+		t.deal.left = have.duplicate()
+		for q: Array in G.folk.elder.ties.settle(t.deal, a, b, have, false).out:
+			t.deal.left[q[0]] = int(t.deal.left[q[0]]) - int(q[1])
+		t.deal.sell = {}
+		return
 	if G.rng.randf() < 0.22:
 		G.folk.war.shift(a, b, -28)
 		if b.seen or a.seen:
@@ -134,6 +155,15 @@ func _visit(t: Dictionary, a: Dictionary, b: Dictionary) -> void:
 				b.knows[k] = true
 
 
+static func _sum(a: Dictionary, b: Dictionary) -> Dictionary:
+	var out := {}
+	for d: Dictionary in [a, b]:
+		for id: String in d:
+			if int(d[id]) > 0:
+				out[id] = int(out.get(id, 0)) + int(d[id])
+	return out
+
+
 func _show(t: Dictionary, p: Vector3, a: Dictionary) -> void:
 	if _men.has(t.id):
 		return
@@ -143,6 +173,8 @@ func _show(t: Dictionary, p: Vector3, a: Dictionary) -> void:
 		w.trek = t
 		w.host = self
 		w.i = i
+		if t.has("deal"):
+			w.arm(t.deal, a)
 		men.append(Brain.spawn(a, 300 + i + int(t.id) % 40, ["hunter", "trader", "farmer"][i % 3], p + Vector3(i * 1.1, 0, (i % 2) * 1.2), w))
 	_men[t.id] = men
 
@@ -177,20 +209,41 @@ func _pitch(t: Dictionary, p: Vector3) -> void:
 ## Шалаш: два козелка, жердь и лапник скатами. Возвращает номера деталей.
 static func shelter(b: Transform3D, data: Dictionary) -> Array[int]:
 	var ids: Array[int] = []
+	for q: Array in frame():
+		ids.append(G.build.add(q[0], b * (q[1] as Transform3D), q[2], data.duplicate(), true))
+	return ids
+
+
+## Из чего он сложен: [вещь, место в осях шалаша, размер]. По тому же чертежу ставят шалаш и на плот.
+static func frame() -> Array:
+	var out := []
 	var ridge := 1.45
 	for x: float in [-1.25, 1.25]:
 		for e: float in [-1.0, 1.0]:
 			var foot := Vector3(x, -0.1, e * 0.95)
 			var top := Vector3(x, ridge + 0.12, -e * 0.08)
 			var ax := (top - foot).normalized()
-			ids.append(G.build.add("stick", b * Transform3D(Basis(ax, Vector3.RIGHT.cross(ax), Vector3.RIGHT), (foot + top) * 0.5), Vector3(foot.distance_to(top), 0.08, 0.08), data.duplicate(), true))
-	ids.append(G.build.add("stick", b * Transform3D(Basis.IDENTITY, Vector3(0, ridge, 0)), Vector3(2.9, 0.09, 0.09), data.duplicate(), true))
+			out.append(["stick", Transform3D(Basis(ax, Vector3.RIGHT.cross(ax), Vector3.RIGHT), (foot + top) * 0.5), Vector3(foot.distance_to(top), 0.08, 0.08)])
+	out.append(["stick", Transform3D(Basis.IDENTITY, Vector3(0, ridge, 0)), Vector3(2.9, 0.09, 0.09)])
 	for e: float in [-1.0, 1.0]:
 		for i in 3:
 			var c := Vector3((i - 1) * 0.82, ridge * 0.5 + 0.05, e * 0.55)
 			var z := Vector3(0, ridge, -e * 0.95).normalized()
-			ids.append(G.build.add("bough_fir", b * Transform3D(Basis(z, z.cross(Vector3.RIGHT) * 1.0, Vector3.RIGHT).orthonormalized(), c), Vector3(1.75, Camp.BOUGH.y, 0.95), data.duplicate(), true))
-	return ids
+			out.append(["bough_fir", Transform3D(Basis(z, z.cross(Vector3.RIGHT) * 1.0, Vector3.RIGHT).orthonormalized(), c), Vector3(1.75, Camp.BOUGH.y, 0.95)])
+	return out
+
+
+## Уходя, передний заливает костёр. true - огонь погашен, лагерь можно снимать.
+func _leave(t: Dictionary) -> bool:
+	var c: Dictionary = _camps[t.id]
+	var f: Variant = c.fire
+	var men: Array = _men.get(t.id, [])
+	if not is_instance_valid(f) or not (f as Fire).lit or men.is_empty() or not is_instance_valid(men[0]) or int(c.get("out", 1 << 60)) < Time.get_ticks_msec():
+		return true
+	if not c.has("out"):
+		c.out = Time.get_ticks_msec() + 15000
+		Kitchen.send(men[0], f)
+	return false
 
 
 func _strike(t: Dictionary) -> void:
@@ -203,7 +256,10 @@ func _strike(t: Dictionary) -> void:
 			G.build.remove(id)
 	G.build.lifting = false
 	if is_instance_valid(c.fire):
-		G.fires.drop(c.fire)
+		if t.camp:
+			G.fires.drop(c.fire)
+		else:
+			Kitchen.douse(c.fire)  # ушли - осталось кострище
 	_camps.erase(t.id)
 
 
@@ -233,11 +289,37 @@ class Walker extends Brain:
 	var host: Trek
 	var i := 0
 	var _swam: Variant = null  # в какую сторону уже переправился
+	var _pack := ""  # что на плече у носильщика
 
 	func _init() -> void:
 		polite = true
 
+	## По приказу старосты идут не с пустыми руками: воин с оружием, носильщик с грузом, мастер с молотком.
+	func arm(deal: Dictionary, v: Dictionary) -> void:
+		if deal.what == "war":
+			tool = "bow" if i % 3 == 1 else Folk.arm(v, "spear" if i % 2 == 0 else "axe")
+		elif deal.what == "hands":
+			tool = Folk.arm(v, "hammer")
+		elif deal.what == "order":
+			_pack = (deal.sell as Dictionary).keys()[0] if i == 0 and not (deal.sell as Dictionary).is_empty() else ""  # пушку катят
+		else:
+			var goods: Array = ((deal.sell if not (deal.sell as Dictionary).is_empty() else deal.got) as Dictionary).keys()
+			_pack = Wares.look(goods[i % goods.size()], i) if not goods.is_empty() else ""
+
 	func label(q: Person) -> String:
+		if trek.has("deal") and not trek.back:
+			var to: String = G.folk.villages[trek.to].name
+			match str(trek.deal.what):
+				"war":
+					return Lang.t("%s, идёт войной на деревню %s") % [q.pname, to]
+				"hands":
+					return Lang.t("%s, идёт помогать в деревню %s") % [q.pname, to]
+				"aid":
+					return Lang.t("%s, несёт помощь в деревню %s") % [q.pname, to]
+				"trade":
+					return Lang.t("%s, несёт товар в деревню %s") % [q.pname, to]
+				"order":
+					return Lang.t("%s, везёт заказ в деревню %s") % [q.pname, to]
 		return Lang.t("%s, %s в деревню %s") % [q.pname, Lang.t("идёт") if not trek.back else Lang.t("возвращается"), G.folk.villages[trek.from if trek.back else trek.to].name]
 
 	func hurt(q: Person, who: Node3D) -> void:
@@ -246,6 +328,11 @@ class Walker extends Brain:
 
 	func drive(q: Person, _dt: float) -> Array:
 		bound = Vector3.INF
+		if _pack != "":
+			q._carry(_pack if q.state == "walk" else "")
+		if not q._steps.is_empty() and not trek.has("a"):
+			var by := q._follow(_dt)
+			return [by, 1.6 if by != Vector3.ZERO else 0.0]
 		var camp: Dictionary = host._camps.get(trek.id, {})
 		if trek.camp and not camp.is_empty():
 			var h := G.sky.hour()

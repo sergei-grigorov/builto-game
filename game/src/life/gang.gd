@@ -41,6 +41,8 @@ class Band:
 	var late := 0  # провинности
 	var fine := 0  # сколько удержат из доли
 	var roll := -1  # в какой день была перекличка
+	var mock := false  # был над ними старшим: подшучивают, см. Underdog
+	var worked := -1.0  # когда от игрока был толк
 
 	func lead() -> Dictionary:
 		return squad.mates[0] if not squad.mates.is_empty() else {}
@@ -59,6 +61,8 @@ class Band:
 		if m != lead():
 			return "%s, %s" % [q.pname, title()]
 		var s := "%s, %s" % [q.pname, Lang.t("вожак")]
+		if me:
+			s += " (%s)" % Temper.word(m)  # кто живёт с ним рядом, тот его нрав знает
 		if not me:
 			return s + "\n" + (Lang.t("Строим судно, рук не хватает") if kind == "ship" else Lang.t("Ходим от места к месту, живём лесом"))
 		if ask != "":
@@ -79,16 +83,30 @@ class Band:
 			"ore": Lang.t("Добудь руду в забое, кусков: %d")}[job.what] % ceili(left)
 
 	func options(a: Acts, q: Person, m: Dictionary) -> bool:
+		if me and G.folk.culprit.mine(squad):
+			return true  # не до поручений
 		if m != lead():
+			if me and str(m.get("trade", "")) == "cook":
+				Ration.offer(a, G.folk.culprit.crew(), q.pname)
+				Debt.options(a, Culprit.debtor(id))
+			if me:
+				G.folk.culprit.plot.options(a, G.folk.culprit.crew(), q, false)
 			if me and trust >= 4 and G.folk.squad.mates.size() < Squad.MOST:
 				a.list.append(Acts.act(Lang.t("Позвать к себе в отряд"), "@talk", "", 0.0, func() -> void:
-					if absi(hash([q.seed_v, G.sky.day()])) % 10 < 4 + trust:
+					var sly := G.folk.grudge.split(q.village)
+					if absi(hash([q.seed_v, G.sky.day()])) % 10 < 4 + trust - roundi(7.0 * sly):
 						join_me(q, m)
+					elif sly > 0.0:
+						G.say("%s: %s" % [q.pname, Grudge.both(q)], "bad")
 					else:
 						G.say(Lang.t("%s: мне и здесь хорошо") % q.pname)))
 			return true
 		if not me:
 			a.list.append(Acts.act(Lang.t("Попроситься в отряд"), "@talk", "", 0.0, func() -> void: enlist(q)))
+			if not G.folk.culprit.stain().is_empty():
+				a.list.append(Acts.act(Lang.t("Попроситься и признаться, что ушёл от прежних"), "@talk", "", 0.0, func() -> void:
+					if G.folk.culprit.low.confess(id, q):
+						enlist(q)))
 			return true
 		if ask != "":
 			a.list.append(Acts.act(Lang.t("Пойти в шахту"), "pick_stone", "", 0.0, func() -> void: dig()))
@@ -100,13 +118,8 @@ class Band:
 		var have := haul()
 		if not have.is_empty():
 			a.list.append(Acts.act(Lang.t("Сдать: %s") % ", ".join(have.map(func(e: Array) -> String: return "%s %d" % [Lang.low(Items.title(e[0])), e[1]])), have[0][0], "put", 0.6, func() -> void: deliver(q)))
-		if G.sky.time > meal:
-			a.list.append(Acts.act(Lang.t("Поесть со всеми"), "stew", "", 0.0, func() -> void:
-				meal = G.sky.time + 0.35
-				G.player.food = minf(100.0, G.player.food + 38.0)
-				G.player.thirst = minf(100.0, G.player.thirst + 25.0)
-				G.snd.ui("take")
-				G.say(Lang.t("%s: садись, котёл общий") % q.pname, "ok")))
+		Ration.offer(a, G.folk.culprit.crew(), q.pname)
+		Debt.options(a, Culprit.debtor(id))
 		a.list.append(Acts.act(Lang.t("Дай другую работу"), "@talk", "", 0.0, func() -> void: refuse(q)))
 		a.list.append(Acts.act(Lang.t("Уйти из отряда"), "@down", "", 0.0, func() -> void:
 			me = false
@@ -125,6 +138,7 @@ class Band:
 				b.job = {}
 		me = true
 		late = 0
+		worked = G.sky.time
 		G.say(Lang.t("%s: лишние руки нужны. Живёшь с нами, ешь с нами, работу дам я") % q.pname, "ok")
 		if strict() > 1.0:
 			G.say(Lang.t("%s: нас много, потому и порядок строгий. Дело в срок, к ночи быть у костра, чужого не брать") % q.pname)
@@ -153,6 +167,9 @@ class Band:
 		var who: String = q.pname if q else str(lead().get("name", ""))
 		late += 1
 		if late > (4 if strict() < 1.2 else 2):
+			if strict() > 1.2 and G.folk.culprit.strikes(id) == 0:
+				G.folk.culprit.charge(id, "idle")  # в строгом отряде сперва наказывают, а гонят потом
+				return
 			kick(Lang.t("%s: %s. Нам такой не нужен, уходи") % [who, what])
 			return
 		if strict() > 1.2:
@@ -235,9 +252,9 @@ class Band:
 		var cut := mini(fine, pay - 1)
 		fine -= cut
 		pay -= cut
-		G.player.bag.gain({"id": "coin", "n": pay})
+		G.player.bag.gain({"id": "coin", "n": Debt.earn(Culprit.debtor(id), pay)})
 		if not home().is_empty():
-			home().rep = int(home().rep) + 2
+			G.folk.thanks(home(), 2.0, "work")
 		G.say(Lang.t("%s: молодец. Твоя доля: %d монет") % [q.pname, pay], "ok")
 		give_job(q)
 
@@ -309,11 +326,11 @@ class Band:
 				give_job(q)
 		if squad.mine.is_empty() and G.flat(squad.depot).distance_to(G.flat(at)) > 20.0:
 			squad.depot = _pile()  # шахта кончилась: запас снова складывают у костра
-		if me:
+		if me and not G.folk.culprit.mine(squad):
 			_order(d)
 		if kind == "ship":
 			_build(d)
-		elif G.sky.time > move and squad.mine.is_empty() and G.sky.hour() > 7.0 and G.sky.hour() < 13.0 and d < 90.0:
+		elif G.sky.time > move and not G.folk.culprit.mine(squad) and squad.mine.is_empty() and G.sky.hour() > 7.0 and G.sky.hour() < 13.0 and d < 90.0:
 			_shift()
 
 	func _pile() -> Vector3:
@@ -431,6 +448,8 @@ class Band:
 		squad.mates.clear()
 
 	func hurt(q: Person, m: Dictionary) -> void:
+		if me and q.hp > 0.0 and G.folk.culprit.hit(id):
+			return
 		if me and strict() > 1.2:
 			# Поднял руку на своих: в большом отряде заработанное отбирают.
 			var n := mini(G.player.bag.count("coin"), roundi(20.0 * strict()))
@@ -563,7 +582,7 @@ func start(v: Dictionary, kind: String, p: Vector3) -> bool:
 func save() -> Array:
 	return list.map(func(b: Band) -> Dictionary:
 		var h := b.hull.duplicate(true)
-		return {"id": b.id, "kind": b.kind, "v": b.v, "at": G.arr(b.at), "squad": b.squad.save(), "me": b.me, "trust": b.trust, "job": b.job, "ask": b.ask, "move": b.move, "meal": b.meal, "hull": h, "seen": b.seen, "late": b.late, "fine": b.fine})
+		return {"id": b.id, "kind": b.kind, "v": b.v, "at": G.arr(b.at), "squad": b.squad.save(), "me": b.me, "trust": b.trust, "job": b.job, "ask": b.ask, "move": b.move, "meal": b.meal, "hull": h, "seen": b.seen, "late": b.late, "fine": b.fine, "mock": b.mock, "worked": b.worked})
 
 
 func restore(d: Array) -> void:
@@ -574,6 +593,8 @@ func restore(d: Array) -> void:
 			b.set(k, q[k])
 		b.late = int(q.get("late", 0))
 		b.fine = int(q.get("fine", 0))
+		b.mock = q.get("mock", false)
+		b.worked = float(q.get("worked", -1.0))
 		b.at = G.vec(q.at)
 		b.squad = Squad.new()
 		b.squad.host = b

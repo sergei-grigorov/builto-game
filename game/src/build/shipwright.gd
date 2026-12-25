@@ -7,6 +7,8 @@ const PLANS: Dictionary = {
 	"longboat": {"l": 9.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.6], "masts": [[0.10, 7.0, 1]]},
 	"fluyt": {"l": 22.0, "k": 8.0, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.45, true], [9.0, 0.0, false]], "decks": [1.4, 3.3, 5.3], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.0, 1]], "cabin": true},
 	"indiaman": {"name": "indiaman", "zones": [[-0.20, 8.36, true], [0.17, 7.05, false], [0.355, 8.36, true], [9.0, 6.9, false]], "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [1.7, 3.9, 6.1, 8.2], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
+	"boat": {"l": 4.4, "k": 0.95, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 2},
+	"sailboat": {"l": 5.4, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [[0.225, 4.0, 1]], "rows": 1, "bench": 3},
 	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 3},
 	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.28, "stern": 0.28, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
 	"brig": {"l": 17.0, "k": 5.6, "bow": 0.28, "stern": 0.56, "decks": [0.45, 2.15], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.0, 2], [-0.16, 13.0, 2]], "cabin": true},
@@ -177,7 +179,7 @@ static func parts(name: String, stage := 3) -> Array:
 		var q := Fittings.plan_figure(s, c.figure)
 		out.append(_piece(c.figure, q.xf, q.size, q.data))
 	if c.has("rows"):
-		_oared(out, s, int(c.rows))
+		_oared(out, s, int(c.rows), int(c.get("bench", int(c.rows) + 1)))
 		_small(out, s)
 		return out
 	if L > 8.0:
@@ -271,17 +273,18 @@ static func _crest(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 
 
 ## Гребная шлюпка: банки, уключины, вёсла, решётка в носу и руль с румпелем. Штурвала нет.
-static func _oared(out: Array, s: Yard.Ship, n: int) -> void:
+static func _oared(out: Array, s: Yard.Ship, n: int, bench: int) -> void:
+	var x0 := minf(0.95, s.len() * 0.17)
 	var put := func(item: String, r: Dictionary) -> void:
 		if r.has("data"):
 			var p := _piece(item, r.xf, r.size, r.data)
 			out.append(p)
 			s.other.append(p)
-	for i in n + 1:
-		put.call("plank", Rowing.plan_thwart(s, Vector3(0.95 - i * 0.95, 0, 0)))
+	for i in bench:
+		put.call("plank", Rowing.plan_thwart(s, Vector3(x0 - i * 0.95, 0, 0)))
 	for i in n:
-		put.call("log", Rowing.plan_lock(s, Vector3(0.95 - i * 0.95 - 0.3, 0, 0)))
-		put.call("oars", Rowing.plan_oars(s, Vector3(0.95 - i * 0.95 - 0.3, 0, 0)))
+		put.call("log", Rowing.plan_lock(s, Vector3(x0 - i * 0.95 - 0.3, 0, 0)))
+		put.call("oars", Rowing.plan_oars(s, Vector3(x0 - i * 0.95 - 0.3, 0, 0)))
 	var o := Rowing.spot(s, s.len() * 0.5 - 0.95)
 	if not o.is_empty():
 		out.append(_piece("hatchnet", Transform3D(Basis.IDENTITY, Vector3(s.len() * 0.5 - 0.98, Shaped.KEEL.x * 0.5 + float(o.seat) - 0.02, 0)), Vector3(0.62, 0.05, float(o["in"]) * 1.5), {"form": "grate", "keel": s.rid, "x": s.len() * 0.5 - 0.95, "y": float(o.seat)}))
@@ -651,9 +654,13 @@ static func _bulkheads(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 static func _mast(out: Array, s: Yard.Ship, x: float, l: float, yards: int, deck: Callable) -> void:
 	var th := Yard.mast_thick(l)
 	var y0 := Shaped.KEEL.x * 0.5
+	# Мимо шпангоутов: у лодки они часто, и мачта встаёт ровно между ними.
+	var off := 0.34
+	if s.ribs.size() > 1:
+		off = minf(off, absf(float(s.ribs[1].data.x) - float(s.ribs[0].data.x)) * 0.48)
 	for p in s.ribs:
-		if absf(float(p.data.x) - x) < 0.34:
-			x = float(p.data.x) + 0.34
+		if absf(float(p.data.x) - x) < off:
+			x = float(p.data.x) + off
 	var mast := _piece("mast", Transform3D(Basis(Vector3.UP, Vector3.LEFT, Vector3.BACK), Vector3(x, y0 + l * 0.5, 0)), Vector3(l, th, th), {"keel": s.rid, "x": x, "step": "keel", "rid": Rig.fresh()})
 	out.append(mast)
 	s.masts.append(mast)

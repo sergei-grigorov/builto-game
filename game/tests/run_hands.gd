@@ -108,8 +108,8 @@ func _board(t: Node, s: Vector3) -> void:
 			v = Shipwright.spawn("dinghy", Transform3D(Basis.IDENTITY, s + Vector3(0, 0.3, 0)))
 		else:
 			var ids: Array[int] = []
-			for e: Array in Blueprint.boat(4.6, 1.5, false):
-				ids.append(G.build.add(e[0], Transform3D(Basis.IDENTITY, s + Vector3(0, 0.3, 0)) * (e[1] as Transform3D), e[2], {"nail": true}, true))
+			for e: Array in Dinghy.laid("boat", Transform3D(Basis.IDENTITY, s + Vector3(0, 0.3, 0))):
+				ids.append(G.build.add(e[0], e[1], e[2], e[3], true))
 			v = Vehicle.from_pieces(ids, null)
 			G.folk.harbor._cargo(v, {"plank": 10, "cloth": 4})
 			var h := Harbor.Hand.new()

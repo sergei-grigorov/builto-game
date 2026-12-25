@@ -11,6 +11,7 @@ var temp := 20.0
 var closed := 0.0  # насколько обложен 0..1
 var coals := 0.0  # секунды, сколько ещё тлеют угли
 var folk := false  # деревенская печь: топят сами
+var camp := false  # развёл повар отряда: уйдёт вместе с лагерем
 var heat := 0.0  # разгорание от трения
 var blow := 0.0
 var ash := 0  # зола на дне, выгребают руками
@@ -302,6 +303,19 @@ func put_out() -> void:
 	G.snd.at("hiss", global_position, -4.0)
 
 
+## Залили или засыпали: угли гаснут сразу, пар столбом, остаются головешки и зола. Разжечь можно снова.
+func quench() -> void:
+	if not lit and coals <= 0.0:
+		return
+	ash = mini(ash + 1, 6)
+	put_out()
+	coals = 0.0
+	temp = minf(temp, 60.0)
+	_draw_wood()
+	for i in 3:
+		Fx.dust(global_position + Vector3(0, 0.35 + i * 0.35, 0), 1.0 + 0.25 * i, Color("e6e4e0"))
+
+
 func _process(dt: float) -> void:
 	if is_instance_valid(_beast) and temp > 80.0:
 		(_beast as Node3D).rotate_object_local(Vector3.FORWARD, dt * 0.35)
@@ -517,7 +531,7 @@ func _show(near: bool) -> void:
 
 
 func save() -> Dictionary:
-	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "ash": ash, "folk": folk, "hole": _pack(), "pipe": _pipe_h, "made": made, "on_v": G.arr_seat(host, _seat)}
+	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "ash": ash, "folk": folk, "camp": camp, "hole": _pack(), "pipe": _pipe_h, "made": made, "on_v": G.arr_seat(host, _seat)}
 
 
 func _pack() -> Dictionary:
@@ -536,6 +550,7 @@ func restore(q: Dictionary) -> void:
 	coals = q.get("coals", 0.0)
 	ash = int(q.get("ash", 0))
 	folk = q.get("folk", false)
+	camp = q.get("camp", false)
 	made = q.get("made", "")
 	slots.assign(q.slots)
 	lit = q.lit

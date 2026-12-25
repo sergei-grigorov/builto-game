@@ -91,7 +91,73 @@ func depart(men: Array, at: Vector3, kind: String, met := []) -> Dictionary:
 	bands.append(b)
 	for m: Dictionary in men:
 		_take(b, m)
+	_by_water(b, at)
 	return b
+
+
+const AFLOAT := 3  # втроём уже можно вести плоты
+const LONG := 140.0  # короче этого дороги плоты вязать незачем
+
+
+## Дорога лежит вдоль воды - уходят плотами: шалаш, костёр, пожитки. Фарватер ищет рабочий поток, пока люди собираются.
+func _by_water(b: Dictionary, at: Vector3) -> void:
+	if (b.men as Array).size() < AFLOAT or b.kind == "cast" or (b.way as Array).is_empty():
+		return
+	var from := Squad.bank_of(at, 90.0)
+	var last := G.vec(b.way[-1])
+	var v: Dictionary = G.folk.villages.get(b.to, {})
+	var to := Harbor.dock(v, 4.0) if not v.is_empty() and v.get("shore") != null else Squad.bank_of(last, 70.0) if v.is_empty() else Vector3.INF
+	if from == Vector3.INF or to == Vector3.INF or G.flat(from).distance_to(G.flat(to)) < LONG:
+		return
+	G.job(func() -> void:
+		var way := Harbor.fairway(from, to, 0.5)
+		(func() -> void:
+			if way.size() > 1 and b.step == "talk":
+				b.by = way.map(func(p: Vector3) -> Array: return G.arr(p))).call_deferred())
+
+
+## Ватага на плотах: вяжут, плывут, ночуют на воде, а у места сходят и дальше идут пешком.
+func _float(b: Dictionary, dt: float) -> void:
+	b.last = G.sky.time
+	var f: Dictionary = b.raft
+	var over := G.folk.caravan.step(f, dt)
+	G.folk.caravan.draw(f, dt, Lang.t("Ищут новое место") if b.to == "" else Lang.t("Плывут в деревню %s") % G.folk.villages[b.to].name)
+	var p := Caravan.head(f)
+	b.at = G.arr(p)
+	var near := G.flat(p).distance_to(G.flat(G.player.global_position)) < (SHOW + 14.0 if _men.has(b.id) else SHOW)
+	if near and not _men.has(b.id):
+		_show(b, G.folk.caravan._dry(f, p, 0) if f.stage == "tie" else p)
+		for i in (b.men as Array).size() if f.stage != "tie" else 0:
+			G.folk.caravan.aboard(f, i)
+	elif not near and _men.has(b.id):
+		_hide(b)
+	if not over:
+		return
+	for q: Variant in _men.get(b.id, []):
+		if is_instance_valid(q) and (q as Person).brain is Nomad:
+			G.folk.caravan.land(f, q, ((q as Person).brain as Nomad).i)
+	b.at = G.arr(_inland(G.folk.caravan._dry(f, p, 1)))  # лагерь ставят повыше, а не у самой воды
+	G.folk.caravan.drop(f)
+	b.erase("raft")
+	b.way = [G.arr(G.folk.villages[b.to].p)] if b.to != "" else []
+	b.step = "walk"
+
+
+## Место подальше от кромки: вокруг сухо на два шалаша.
+static func _inland(p: Vector3) -> Vector3:
+	for i in 12:
+		for k in 8:
+			var q := p + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * i * 1.5
+			var wet := false
+			for j in 8:
+				var o := q + Vector3(cos(j * TAU / 8.0), 0, sin(j * TAU / 8.0)) * 5.5
+				wet = wet or G.world.water_level(o.x, o.z) > -900.0
+			if not wet and land(q.x, q.z):
+				q.y = G.world.top(q.x, q.z)
+				return q
+			if i == 0:
+				break
+	return p
 
 
 ## Деревню разорили: кто уцелел, уходит к соседям, лучше всего в город. blame - это сделал игрок.
@@ -271,6 +337,9 @@ func down_river(from: Vector3) -> Dictionary:
 
 
 func _step(b: Dictionary, dt: float) -> void:
+	if b.step == "float":
+		_float(b, dt)
+		return
 	var gone := maxf(0.0, G.sky.time - float(b.last))
 	b.last = G.sky.time
 	var h := G.sky.hour()
@@ -291,7 +360,11 @@ func _step(b: Dictionary, dt: float) -> void:
 	match b.step:
 		"talk":
 			b.t = float(b.t) - gone
-			if float(b.t) <= 0.0 and not night:
+			if float(b.t) <= 0.0 and not night and b.has("by"):
+				b.raft = Caravan.make((b.by as Array).map(func(q: Array) -> Vector3: return G.vec(q)), ["tent", "fire", "goods"], (b.men as Array).size())
+				b.erase("by")
+				b.step = "float"
+			elif float(b.t) <= 0.0 and not night:
 				b.step = "walk" if not (b.way as Array).is_empty() else "look"
 				b.t = 0.04
 		"walk":
@@ -376,6 +449,11 @@ static func bitter(v: Dictionary, kind: String) -> void:
 			v.rep = mini(r - 10, clampi(r - 30, -18, 8))
 			v.bitter = kind
 			G.folk.gossip.bad(v, "left", 20, true)
+		"riot":
+			# Довёл своих до бунта: таким старшим здесь не доверяют.
+			v.rep = mini(r - 20, clampi(r - 40, -35, -5))
+			v.bitter = kind
+			G.folk.gossip.bad(v, "riot", 30, true)
 		"bored":
 			v.rep = r - 4
 		"fled":
@@ -656,6 +734,11 @@ func _quench(b: Dictionary) -> void:
 		if s.id == b.nap:
 			s.live = false
 			s.t = G.sky.time
+			var f: Variant = _seen.get(s.id, {}).get("fire")
+			for q: Variant in _men.get(b.id, []):
+				if is_instance_valid(f) and is_instance_valid(q) and (q as Person).global_position.distance_to((f as Fire).global_position) < 20.0:
+					Kitchen.send(q, f)
+					break
 	b.nap = ""
 
 
@@ -692,6 +775,8 @@ func _camps() -> void:
 		var k := ruin(s)
 		var d := G.flat(G.vec(s.at)).distance_to(G.flat(G.player.global_position))
 		var was: Dictionary = _seen.get(s.id, {})
+		if k == 1 and not was.is_empty() and was.stage == 0 and is_instance_valid(was.get("fire")) and (was.fire as Fire).lit and G.sky.time - float(s.t) < 0.012:
+			continue  # костёр как раз заливают
 		if not was.is_empty() and (d > 120.0 or was.stage != k):
 			_wipe(s.id)
 		if k == 4:
@@ -795,7 +880,7 @@ class Nomad extends Brain:
 	func label(q: Person) -> String:
 		var t := Lang.t("ночует")
 		if band.nap == "":
-			t = {"talk": Lang.t("собирается в дорогу"), "look": Lang.t("выбирает место для дома"), "end": Lang.t("выбирает место для дома")}.get(band.step, Lang.t("ищет, где жить") if band.to == "" else Lang.t("идёт в деревню %s") % G.folk.villages[band.to].name)
+			t = {"talk": Lang.t("собирается в дорогу"), "float": Lang.t("уходит по воде искать новое место") if band.to == "" else Lang.t("плывёт в деревню %s") % G.folk.villages[band.to].name, "look": Lang.t("выбирает место для дома"), "end": Lang.t("выбирает место для дома")}.get(band.step, Lang.t("ищет, где жить") if band.to == "" else Lang.t("идёт в деревню %s") % G.folk.villages[band.to].name)
 		if band.kind == "fled":
 			return "%s, %s\n%s" % [q.pname, t, Lang.t("Это ты нас разорил. Уходи") if band.get("blame", false) else Lang.t("Нашей деревни больше нет, идём к людям")]
 		return "%s, %s" % [q.pname, t] + ("\n" + str(band.why) if band.has("why") else "" if band.kind == "free" else Lang.t("\nС тобой только в лагере сидеть") if band.kind == "bored" else Lang.t("\nТы нас бросил") if band.kind == "left" else Lang.t("\nУходи. Нам с тобой говорить не о чем"))
@@ -809,7 +894,7 @@ class Nomad extends Brain:
 					if G.player.bag.take(meal[0], meal[1]):
 						band.fed = true
 						if band.to != "":
-							G.folk.thanks(G.folk.villages[band.to], 6.0)
+							G.folk.thanks(G.folk.villages[band.to], 6.0, "food")
 						G.say(Lang.t("%s: спасибо, добрый человек. Мы этого не забудем") % _q.pname, "ok")))
 			if G.folk.squad.mates.size() < Squad.MOST:
 				a.list.append(Acts.act(Lang.t("Позвать в отряд"), "@talk", "", 0.0, func() -> void:
@@ -864,6 +949,12 @@ class Nomad extends Brain:
 			_beg(q)
 		var at := G.vec(band.at)
 		bound = Vector3.INF
+		if not q._steps.is_empty():
+			q._get_up()
+			var by := q._follow(dt)
+			return [by, 1.6 if by != Vector3.ZERO and by != Vector3.INF else 0.0]
+		if band.step == "float":
+			return G.folk.caravan.serve(band.raft, q, i, Vector3.INF)
 		if band.has("ring"):
 			return _plead(q, dt)
 		if band.nap != "" or band.step == "talk":

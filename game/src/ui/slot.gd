@@ -73,8 +73,7 @@ static func swap(a: Slot, b: Slot) -> void:
 		return
 	if not y.is_empty() and Bag.same(x, y) and Bag.limit_of(x) > 1:
 		x.n = Bag.merge(y, x)
-		if int(x.n) <= 0:
-			a.set_st.call({})
+		a.set_st.call({} if int(x.n) <= 0 else x)
 	else:
 		a.set_st.call(y)
 		b.set_st.call(x)

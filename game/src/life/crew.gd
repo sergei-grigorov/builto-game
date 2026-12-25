@@ -13,11 +13,13 @@ var v: Dictionary
 var pile := 0.0
 var heap: SitePile
 var gifts: Gifts
+var fare: Fare
 var _spot := Transform3D.IDENTITY  # где лежит куча
 var _spot_at := Vector3.INF  # у какой стройки
 var _taken: Dictionary = {}  # деревья и вещи, за которые уже взялись
 var _logs: Array[LooseItem] = []
 var _crash := 0.0
+var over := Crossing.new()  # плоты за лесом, камнем и дичью на тот берег
 
 
 func setup(village: Dictionary) -> void:
@@ -27,6 +29,41 @@ func setup(village: Dictionary) -> void:
 	add_child(heap)
 	gifts = Gifts.new(self)
 	add_child(gifts)
+	over.host = self
+	over.restore(v.get_or_add("rafts", []))
+	fare = Fare.new(self)
+	add_child(fare)
+
+
+## Что артель отвечает переправе, см. Crossing.
+func raft_way(what: String, id: String, n: int) -> Variant:
+	match what:
+		"home":
+			return store()
+		"have":
+			return Beach.count(v, "log") + (int(pile / STEP) if raw() == "log" else 0)
+		"take":
+			if raw() == "log" and pile >= STEP * n:
+				pile -= STEP * n
+				return true
+			return G.folk.beach.add(v, "log", -n) >= n
+		"give":
+			if id == "meat":
+				Larder.add(v, n * 0.8)
+				v.stock["hide"] = int(v.stock.get("hide", 0)) + 1
+			elif id == raw():
+				pile += Gifts.unit(id) * n
+			elif id == "log":
+				G.folk.beach.add(v, "log", n)
+			else:
+				v.stock[id] = int(v.stock.get(id, 0)) + n
+		"need":
+			return 12 if id == "meat" else maxi(LogRaft.fits(id, {}, Crossing.MEN), ceili((minf(need(), ROOM) - pile) / Gifts.unit(id)))
+		"hands":
+			return clampi(int(v.pop) / 2, 1, 6)
+		"word":
+			return v.name
+	return 0
 
 
 func raw() -> String:
@@ -98,6 +135,7 @@ func _process(dt: float) -> void:
 		place()
 	v.pile = pile
 	heap.show_pile(raw(), pile)
+	over.tick(dt)
 	if _crash > 0.0:
 		_crash -= dt
 		if _crash <= 0.0:
@@ -120,10 +158,10 @@ func gift(st: Dictionary) -> void:
 func owe(worth: float) -> void:
 	v.gift = float(v.get("gift", 0.0)) + worth
 	v.push = float(v.get("push", 0.0)) + worth
-	G.folk.thanks(v, worth * Gifts.FAME * clampf(1.0 - int(v.rep) / 140.0, 0.3, 1.3))
+	G.folk.thanks(v, worth * Gifts.FAME * clampf(1.0 - int(v.rep) / 140.0, 0.3, 1.3), "stuff")
 	if float(v.gift) >= Folk.GIFT and not v.get("extra", false):
 		v.extra = true
-		v.rep = mini(100, int(v.rep) + 8)
+		G.folk.thanks(v, 8.0, "stuff")
 		G.say(Lang.t("%s: из твоих брёвен строим ещё один дом. Спасибо!") % v.name, "ok")
 
 
@@ -152,6 +190,9 @@ func next(q: Person) -> Array:
 		return []
 	if stage == "clear":
 		return _clearing()
+	var away := over.next(q)
+	if not away.is_empty():
+		return away
 	var got := gifts.job(q)
 	if not got.is_empty():
 		return got
@@ -159,11 +200,18 @@ func next(q: Person) -> Array:
 		return _forging(q)
 	if q.role == "hunter" and not _taken.has("hunt") and Larder.want(v):
 		var trip := Larder.hunt(q, v.fire, 75.0, func(n: float) -> void:
-			Larder.add(v, n * 0.8)
+			if not Kitchen.feast(q, v, q.get_meta("game", {})):
+				Larder.add(v, n * 0.8)
 			v.stock["hide"] = int(v.stock.get("hide", 0)) + 1
 			G.snd.at("thud", v.fire, -6.0))
 		if not trip.is_empty():
 			return trip
+		trip = _hunt_over(q)
+		if not trip.is_empty():
+			return trip
+	var own := G.folk.elder.steward.chore(self, q)
+	if not own.is_empty():
+		return own
 	var given := _given()
 	if not given.is_empty():
 		return given
@@ -225,18 +273,15 @@ func lay() -> Array:
 
 ## Кузнец: ломает руду у скалы, несёт в горн, куёт. Три ходки - и вся деревня переходит на новый металл.
 func _forging(q: Person) -> Array:
-	var rock := _wild(q)
-	for k: Vector2i in G.flora._near:
-		for it: Dictionary in G.flora._near[k].items:
-			if FloraDefs.LIST[it.k].t == "rock" and (it.p as Vector3).distance_to(v.p) < 60.0 and (it.p as Vector3).distance_to(q.global_position) < rock.distance_to(q.global_position):
-				rock = it.p
-	var fire: Vector3 = v.fire
-	for i in (v.done as Array).size():
-		if v.done[i] == "smith" and i < (v.plots as Array).size():
-			fire = G.vec(v.plots[i])
+	var src := Toil.source(v, "block", q.global_position, {})
+	if src.do != "ore":
+		return []  # руду ломают у скалы, а голую землю киркой не бьют
+	var rock: Vector3 = src.at
+	var wide := float(FloraDefs.LIST[src.it.k].get("r", 0.5))
+	var fire: Vector3 = Toil.anvil(v)
 	var metal: String = Items.METALS.keys()[Folk.tier(v) + 1]
-	return [{"go": rock, "r": 2.1, "do": "ore", "t": 9.0, "face": rock, "carry": "", "fn": func() -> void: G.snd.any("pick", 3, rock, -4.0)},
-		{"go": fire, "r": 2.0, "do": "forge", "t": 8.0, "face": fire, "carry": "block", "fn": func() -> void:
+	return [{"go": rock, "r": 1.4 + wide, "do": "ore", "t": 9.0, "face": rock, "carry": "", "fn": func() -> void: G.snd.any("pick", 3, rock, -4.0)},
+		{"go": fire, "r": 1.5, "do": "forge", "t": 8.0, "face": fire, "carry": "block", "fn": func() -> void:
 			v.forge = int(v.get("forge", 0)) + 1
 			G.snd.at("anvil1", fire, -2.0)
 			if int(v.forge) >= 3:
@@ -246,11 +291,19 @@ func _forging(q: Person) -> Array:
 				G.say(Lang.t("%s: кузнец сделал инструмент, теперь у всех %s") % [v.name, {"copper": Lang.t("медный"), "bronze": Lang.t("бронзовый"), "iron": Lang.t("железный"), "steel": Lang.t("стальной")}[metal]], "ok")}]
 
 
-func _fetching(q: Person) -> Array:
+## kind и put - добыть не на стройку, а в запас деревни: что и как это записать.
+func _fetching(q: Person, kind := "", put := Callable()) -> Array:
 	var steps := []
-	var home := store()
-	var kind := raw()
+	var hoard := put.is_valid()
+	var home := store() if not hoard else Beach.store(v)
+	if not hoard:
+		kind = raw()
+		var ready := G.folk.elder.steward.draw(self)
+		if not ready.is_empty():
+			return ready
 	if kind == "log" and v.style != "tent" or v.style == "tent":
+		if not _aim.is_empty() and (G.flora.gone.has(_aim.id) or _taken.has(_aim.id)):
+			_aim = {}
 		_logs.assign(_logs.filter(func(o: Variant) -> bool: return is_instance_valid(o)))
 		for b in _logs.duplicate():
 			if not _taken.has(b):
@@ -262,7 +315,7 @@ func _fetching(q: Person) -> Array:
 						b.queue_free()}]
 				break
 		if steps.is_empty():
-			var it := _tree(q)
+			var it := _tree(q) if _aim.is_empty() else _aim
 			if it.is_empty():
 				v.bare = true  # рядом вырублено: пора собирать лесоповал
 				if G.rng.randf() < 0.45:
@@ -270,11 +323,21 @@ func _fetching(q: Person) -> Array:
 					if not p.is_empty():
 						return [p]
 				it = _far_tree(q)
+			if not it.is_empty() and hoard and Ford.crosses(home, it.p):
+				return []  # за рекой берут лес только на стройку
 			if not it.is_empty():
+				var far: Variant = Crossing.beyond(home, it.p)
+				_aim = it if far == null else {}
+				if far == null:
+					return [{"go": Vector3.INF, "r": 1.0, "do": "wait", "t": 1.5, "carry": "", "fn": Callable()}]  # прикидывает, как туда пройти
+				if far:
+					var by := over.open("log", it.p, q)
+					if not by.is_empty():
+						return by
 				_taken[it.id] = true
 				var beats := [0]
 				var side := (home - (it.p as Vector3)) * Vector3(1, 0, 1)
-				return [{"go": (it.p as Vector3) + side.normalized() * 0.9, "r": 1.4, "do": "chop", "t": 40.0, "face": it.p, "carry": "", "each": func() -> bool:
+				return [{"go": (it.p as Vector3) + side.normalized() * 0.9, "r": 1.4, "do": "chop", "t": 40.0, "face": it.p, "carry": "", "undo": func() -> void: _taken.erase(it.id), "each": func() -> bool:
 					if G.flora.gone.has(it.id):
 						return true
 					if not G.flora._near.has(Flora.cell(it.p)):
@@ -289,11 +352,28 @@ func _fetching(q: Person) -> Array:
 					_mark_logs(it)}] + _way_home(it, home)
 			return []  # живых деревьев не видно: ищут дальше, а воздух не рубят
 	else:
-		steps = [{"go": _wild(q), "r": 2.0, "do": "cut" if kind == "bamboo" else "dig", "t": 7.0, "carry": "", "fn": Callable()}]
+		# Глину копают в глинище, камень бьют у валуна, бамбук рубят: ходка пустой не бывает.
+		var src := Toil.source(v, kind, q.global_position, _taken)
+		if src.is_empty():
+			return []
+		var at: Vector3 = src.at
+		if src.do == "chop":
+			var it: Dictionary = src.it
+			_taken[it.id] = true
+			var side := (home - at) * Vector3(1, 0, 1)
+			steps = [{"go": at + side.normalized() * 0.8, "r": 1.4, "do": "chop", "t": 30.0, "face": at, "carry": "", "undo": func() -> void: _taken.erase(it.id), "each": func() -> bool:
+				return G.flora.gone.has(it.id) or not G.flora._near.has(Flora.cell(it.p)) or G.flora.chop(it, q.global_position, 2.3, true) <= 0.0, "fn": func() -> void: _taken.erase(it.id)}]
+		else:
+			var out := (q.global_position - at) * Vector3(1, 0, 1)
+			var wide := float(FloraDefs.LIST[src.it.k].get("r", 0.5)) if src.has("it") else 0.2
+			steps = [{"go": at + (out.normalized() if out.length() > 0.5 else Vector3.RIGHT) * (wide + 0.8), "r": 1.0, "do": src.do, "t": 7.0, "face": at, "soil": "stone" if kind == "block" else "clay", "carry": "", "fn": Callable()}]
 	steps.append({"go": home, "r": 1.9, "do": "drop", "t": 0.6, "carry": kind, "fn": func() -> void:
-		pile += TRIP
+		if hoard:
+			put.call()
+		else:
+			pile += TRIP
 		G.snd.at("place_wood" if kind in ["log", "bamboo"] else "place_stone", home, -4.0)})
-	if kind == "log" and G.rng.randf() < SAW and not (v.queue as Array).is_empty():
+	if kind == "log" and not hoard and G.rng.randf() < SAW and not (v.queue as Array).is_empty():
 		steps.append({"go": home, "r": 2.2, "do": "saw", "t": 5.0, "face": home, "carry": "", "fn": func() -> void: Fx.burst(home + Vector3(0, 0.8, 0), Color("e3b878"), 10, 1.0)})
 	return steps
 
@@ -313,7 +393,6 @@ func _plant() -> Dictionary:
 			G.snd.at("step_dirt1", p, -6.0)}
 
 
-## Свободное дерево не в самой деревне, ближнее к складу.
 ## Дерево свалено далеко: брёвна несут к воде, связывают и сплавляют к деревне. И сажают новое на место срубленного.
 func _way_home(it: Dictionary, home: Vector3) -> Array:
 	var out := []
@@ -322,6 +401,7 @@ func _way_home(it: Dictionary, home: Vector3) -> Array:
 		out = [{"go": r.a, "r": 2.6, "do": "drop", "t": 1.2, "carry": "log", "fn": func() -> void: G.snd.any("splash", 3, r.a, -4.0)},
 			Rafting.ride(r.a, r.b),
 			{"go": home, "r": 1.9, "do": "drop", "t": 0.6, "carry": "log", "fn": func() -> void:
+				over.adopt(r.a, r.b, 3)
 				pile += TRIP * 1.5
 				G.snd.at("place_wood", home, -4.0)}]
 	var p := Rafting.replant(it)
@@ -331,6 +411,13 @@ func _way_home(it: Dictionary, home: Vector3) -> Array:
 
 
 var _seek: Dictionary = {}
+var _aim := {}  # дерево, к которому ищут дорогу: пока не ясно, за рекой ли оно
+
+
+## Артель расходится: переправа окончена, всё добытое в куче.
+func leave() -> void:
+	over.drop()
+	v.pile = pile
 
 
 ## Всё рядом вырублено: идут к ближайшему живому дереву, как бы далеко оно ни росло.
@@ -345,10 +432,25 @@ func _far_tree(q: Person) -> Dictionary:
 	return it
 
 
+## Дичи на своём берегу нет, а за рекой она ходит: туда охотники плывут плотом, втроём и с ножами.
+func _hunt_over(q: Person) -> Array:
+	for c in G.fauna.list:
+		var p := c.global_position
+		if c.dead or c.tame or int(c.d.get("meat", 0)) <= 0 or int(c.d.get("dmg", 0)) > 13 or c.has_meta("hunted") or G.flat(p - v.fire).length() > 140.0 or G.world.water_level(p.x, p.z) > -900.0:
+			continue
+		if Crossing.beyond(store(), p) == true:
+			return over.open("meat", p, q)
+	return []
+
+
+## Свободное дерево не в самой деревне, ближнее к складу. За реку - только когда на своём берегу пусто.
 func _tree(q: Person) -> Dictionary:
 	var best := {}
 	var bs := 58.0
+	var other := {}
+	var bo := 58.0
 	var c: Vector3 = v.p
+	var home := store()
 	for k: Vector2i in G.flora._near:
 		if G.flat(Vector3((k.x + 0.5) * Flora.CELL, 0, (k.y + 0.5) * Flora.CELL) - q.global_position).length() > 60.0:
 			continue
@@ -359,10 +461,16 @@ func _tree(q: Person) -> Dictionary:
 			if G.flat(it.p - c).length() < 13.0 or absf(it.p.y - c.y) > 9.0 or G.flat(it.p - G.player.global_position).length() < 5.0:
 				continue
 			var s := G.flat(it.p - q.global_position).length()
-			if s < bs:
+			if s >= bs and s >= bo:
+				continue
+			if Ford.crosses(home, it.p):
+				if s < bo:
+					bo = s
+					other = it
+			elif s < bs:
 				bs = s
 				best = it
-	return best
+	return best if not best.is_empty() else other
 
 
 ## Дерево упало: запомнить его брёвна, чтобы унести именно их, а не те, что лежат у игрока.
@@ -372,16 +480,6 @@ func _mark_logs(it: Dictionary) -> void:
 		if b is LooseItem and str(b.st.id).begins_with("log") and b.global_position.distance_to(it.p) < 14.0 and not b in _logs and not b.has_meta("mine"):
 			_logs.append(b)
 			break
-
-
-func _wild(q: Person) -> Vector3:
-	var a := float(q.seed_v % 628) / 100.0
-	for i in 8:
-		var p: Vector3 = v.p + Vector3(cos(a + i * 0.8), 0, sin(a + i * 0.8)) * 33.0
-		if G.world.water_level(p.x, p.z) < -900.0:
-			p.y = G.world.top(p.x, p.z)
-			return p
-	return q.global_position
 
 
 # --- ошибка, обвал, переделка
@@ -400,7 +498,7 @@ func begin(kind: String, solid := false) -> void:
 	v.flaw = false
 	if solid:
 		return
-	if Shipwright.PLANS.has(kind) and kind != "dinghy" and G.rng.randf() < 0.45 - skill() * 0.12:
+	if Shipwright.PLANS.has(kind) and kind != "dinghy" and not kind in Dinghy.KINDS and G.rng.randf() < 0.45 - skill() * 0.12:
 		# Пожалели шпангоутов: через один. На берегу стоит, а на воде борт не выдержит.
 		var ribs := [0]
 		v.leaky = true

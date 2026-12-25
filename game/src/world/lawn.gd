@@ -1,6 +1,7 @@
 class_name Lawn
 extends RefCounted
 ## Карта дёрна вокруг игрока: где кончается трава, с шагом 25 см. По ней шейдер земли рисует дёрн круглой подушкой выше дороги.
+## Там же доля песка: стык песка с землёй идёт по краям комьев, см. clods.gdshaderinc.
 ## Картинка 128 x 128 м замкнута сама на себя: плитка мира (x, z) лежит в клетке (x mod 8, z mod 8).
 
 const SIDE := 8  # плиток на сторону
@@ -15,9 +16,9 @@ var _held: Array[Callable] = []  # ждёт, пока сменится сама 
 
 func _init() -> void:
 	var n := SIDE * 64
-	_pic = Image.create(n, n, false, Image.FORMAT_RG8)
+	_pic = Image.create(n, n, false, Image.FORMAT_RGBA8)
 	_tex = ImageTexture.create_from_image(_pic)
-	for m: String in ["edge", "edge:fine", "terrain", "terrain:fine"]:
+	for m: String in ["edge", "edge:fine", "terrain", "terrain:fine", "bare", "bare:fine"]:
 		G.mat(m).set_shader_parameter("lawn_map", _tex)
 
 
@@ -57,12 +58,12 @@ func has(k: Vector2i) -> bool:
 
 
 func _done(k: Vector2i, ver: int, b: PackedByteArray) -> void:
-	if G.world == null or _have.get(k, -1) != ver or b.size() != 8192:
+	if G.world == null or _have.get(k, -1) != ver or b.size() != 16384:
 		return
 	if G.terrain.digging(k):
 		_held.append(_done.bind(k, ver, b))
 		return
-	_pic.blit_rect(Image.create_from_data(64, 64, false, Image.FORMAT_RG8, b), Rect2i(0, 0, 64, 64), Vector2i(posmod(k.x, SIDE), posmod(k.y, SIDE)) * 64)
+	_pic.blit_rect(Image.create_from_data(64, 64, false, Image.FORMAT_RGBA8, b), Rect2i(0, 0, 64, 64), Vector2i(posmod(k.x, SIDE), posmod(k.y, SIDE)) * 64)
 	_dirty = true
 
 
