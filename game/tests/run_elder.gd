@@ -579,8 +579,11 @@ func _rush(t: Dictionary) -> void:
 func _tour() -> void:
 	if not await _harbour():
 		return
-	# К врагам в порт не заходят: берём тех, с кем мир.
-	var list := E.ties.ports(v).filter(func(w: Dictionary) -> bool: return not G.folk.war.at_war(v, w))
+	# К врагам в порт не заходят, а куда мелко, тот порт пропускают: берём мирных с глубокой водой.
+	var list := []
+	for w: Dictionary in E.ties.ports(v):
+		if list.size() < 2 and not G.folk.war.at_war(v, w) and not Harbor.fairway(_ship.global_position, Harbor.dock(w, _ship._len), 1.6).is_empty():
+			list.append(w)
 	v.stock = {"rope": 60, "honey": 20, "log": 12}
 	v.stock_day = G.sky.day()
 	for w: Dictionary in list:

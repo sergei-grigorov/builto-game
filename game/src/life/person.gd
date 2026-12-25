@@ -1911,7 +1911,7 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 			G.folk.defend.mourn(self, who)
 		if who == G.player and Kin.has(village, index):
 			(village.get_or_add("taken", []) as Array).append([snappedf(G.sky.time, 0.01), woman, index])
-		Kin.die(village, index)
+		Kin.die(village, index, _killer(who))
 		if who == G.player and not brain is Harbor.Hand:  # на судне свои счёты: там узнают, только если останутся свидетели
 			village.rep = int(village.rep) - 30
 			G.folk.gossip.bad(village, "kill", 40, true)
@@ -1919,6 +1919,19 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		_drop_steps()  # что нёс, то не пропадает вместе с ним
 		G.folk.people.erase(self)
 		queue_free()
+
+
+## Отчего погиб: это потом напишут на кресте. Пометку fate ставит то, у чего нет хозяина, - упавшее дерево.
+func _killer(who: Node3D) -> String:
+	if who is Creature:
+		return "beast:" + (who as Creature).kind
+	if who == null:
+		return str(get_meta("fate", ""))
+	if who == G.player:
+		return "player"
+	if brain is War.Warrior:
+		return "march" if (brain as War.Warrior).attack else "raid"
+	return "raid" if who is Person and (who as Person).brain is War.Warrior else ""
 
 
 func listen() -> void:

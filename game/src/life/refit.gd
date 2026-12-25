@@ -301,12 +301,13 @@ class Job extends RefCounted:
 
 	## До записи стояли у этих же сходней: место под краном сейчас занято снятой вещью, но причал-то на месте.
 	func _same_gate(was: Dictionary, spot_: Dictionary) -> void:
-		var foot := v.global_transform * (was.foot as Vector3)
-		if G.ray(foot + Vector3(0, 0.8, 0), foot - Vector3(0, 0.8, 0), G.LAYER_TERRAIN | G.LAYER_BUILD).is_empty():
+		# Под самым бортом щель, поэтому щупаем настил там, куда опускает кран.
+		var at: Vector3 = spot_.p
+		if G.ray(at + Vector3(0, 2.5, 0), at - Vector3(0, 1.0, 0), G.LAYER_TERRAIN | G.LAYER_BUILD).is_empty():
 			return
 		gate = was
 		land = spot_
-		_exit = _off_pier(foot)
+		_exit = _off_pier(v.global_transform * (was.foot as Vector3))
 
 	## С причала сходят на сушу, а не в воду. INF - уже на суше или прямой дороги нет.
 	func _off_pier(a: Vector3) -> Vector3:

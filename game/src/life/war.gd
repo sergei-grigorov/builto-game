@@ -323,8 +323,8 @@ func _raid(dt: float) -> void:
 
 
 func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> void:
-	Kin.lose(a, mini(lost_a, int(a.pop) / 6), FEW)
-	Kin.lose(b, mini(lost_b, int(b.pop) / 6), FEW)
+	Kin.lose(a, mini(lost_a, int(a.pop) / 6), FEW, "march")
+	Kin.lose(b, mini(lost_b, int(b.pop) / 6), FEW, "raid")
 	var known: bool = (a.seen or b.seen) and not quiet
 	if not quiet:
 		G.folk.elder.ties.fought.call_deferred(a, b, win)

@@ -453,7 +453,7 @@ func _week(k: int) -> void:
 	Kin.spy = func(what: String, w: Dictionary, r: Dictionary) -> void:
 		if not is_same(w, v):
 			return
-		var why := what + (": " + _why(int(r.i), w) if what in ["выбыл", "убавили", "пришёл"] else "")
+		var why := what + (": " + _why(int(r.i), w) if what in ["выбыл", "убавили", "пришёл"] else ": " + str(r.get("why", "")) if what == "умер" else "")
 		sums[why] = int(sums.get(why, 0)) + 1
 		book.append("%.2f %s №%d %.0f лет" % [G.sky.time, why, int(r.i), Kin.age(r) if r.has("b") else -1.0])
 	G.folk.defend.lost.clear()
