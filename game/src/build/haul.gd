@@ -13,7 +13,7 @@ static func busy() -> bool:
 
 
 static func rolls(id: String) -> bool:
-	return id in ["keg", "powderkeg"]
+	return id == "keg"
 
 
 ## Не поднять: вместе с рюкзаком выходит больше, чем человек унесёт.

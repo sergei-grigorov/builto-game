@@ -324,8 +324,6 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 			Engine.time_scale = 5.0
 		if not s.mates.any(func(m: Dictionary) -> bool: return m.job == "scaffold"):
 			print("    поставили за ", i * 2, " с")
-			if s.ship() == null:
-				print("    судна нет: склад ", s.depot, " был киль ", sh.xf.origin, " он цел ", G.build.parts.has(sh.keel.id), " дела ", s.mates.map(func(m: Dictionary) -> String: return m.job))
 			break
 	Engine.time_scale = 1.0
 	t.ok(all(sh.rid).size() == plan.parts.size(), "леса стоят: деталей %d из %d, в запасе %s" % [all(sh.rid).size(), plan.parts.size(), s.store])
@@ -340,7 +338,6 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 	s.order({}, "skin", true)
 	var nailed := 0
 	var from_deck := 0
-	var miss: Array[String] = []  # как шили мимо настила
 	var was := s.ship().skins.size()
 	Engine.time_scale = 4.0
 	for i in 500:
@@ -360,14 +357,9 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 							Engine.time_scale = 1.0
 							await Y._look(t, q.global_position + Vector3(0, 0.8, 0), sh.xf.basis.z * 4.5 + sh.xf.basis.x * 2.0 + Vector3(0, 1.4, 0), "sc_nail")
 							Engine.time_scale = 4.0
-					elif miss.size() < 14:
-						var st := Scaffold.stand(sh, face)
-						miss.append("%s на лесах %s, доска %.1f, человек %.1f, до доски %.1f, место на %.1f в %.1f" % [m.name, not (q.brain as Mate).high.is_empty(), face.y - gy, q.global_position.y - gy, G.flat(q.global_position - face).length(), (st.at as Vector3).y - gy, G.flat((st.at as Vector3) - face).length()])
 		if from_deck > 12:
 			break
 	Engine.time_scale = 1.0
-	for w in miss:
-		print("      ", w)
 	t.ok(from_deck > 3 and from_deck > nailed * 0.8, "верхние доски шьют с настила: %d взглядов из %d" % [from_deck, nailed])
 	t.ok(s.ship().skins.size() > was, "и доски ложатся: было %d, стало %d" % [was, s.ship().skins.size()])
 	# --- разборка: сверху вниз, материал в запас
@@ -401,7 +393,7 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 	await t.sec(1.0)
 	t.ok(all(sh.rid).is_empty(), "лесов нет, осталось %d" % all(sh.rid).size())
 	t.ok(above, "разбирали сверху вниз")
-	var lost := []
+	var miss := []
 	# Леса сняты - люди сразу вернулись к обшивке и доски уже взяли.
 	had["plank"] = int(had.get("plank", 0)) - (s.ship().skins.size() - sewn)
 	for f: Dictionary in s.yard._flight.values():
@@ -409,8 +401,8 @@ func _crew(t: Node, s: Squad, sh: Yard.Ship) -> void:
 			had[id] = int(had.get(id, 0)) - int(f.need[id])
 	for id: String in back:
 		if s.count(id) - int(had.get(id, 0)) != int(back[id]):
-			lost.append("%s: ждали %d, вернули %d" % [id, back[id], s.count(id) - int(had.get(id, 0))])
-	t.ok(lost.is_empty(), "весь материал в запасе %s %s" % [back, lost])
+			miss.append("%s: ждали %d, вернули %d" % [id, back[id], s.count(id) - int(had.get(id, 0))])
+	t.ok(miss.is_empty(), "весь материал в запасе %s %s" % [back, miss])
 	t.ok(not s.ship().keel.data.has("scaf_plan"), "у киля о лесах ничего не осталось")
 	t.ok(_loose(sh) <= lay, "ничего не упало: на земле было %d, стало %d" % [lay, _loose(sh)])
 	for m: Dictionary in s.mates:

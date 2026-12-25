@@ -330,6 +330,11 @@ static func glyph(c: CanvasItem, n: String, p: Vector2, s: float, col := IV) -> 
 			c.draw_arc(p, 9.5 * s, -PI * 0.9, PI * 0.55, 24, col, 3.4 * s, true)
 			var e := p + Vector2.from_angle(PI * 0.55) * 9.5 * s
 			shape(c, e, s, [[-7, 0], [3, -6], [3, 6]], col)
+		"tilt":
+			c.draw_set_transform(p, -0.6)
+			c.draw_style_box(box(col, 2 * s, 0), Rect2(Vector2(-13, -3.5) * s, Vector2(26, 7) * s))
+			c.draw_set_transform(Vector2.ZERO)
+			line(c, p, s, [[-12, 12], [12, 12]], 2.6, col)
 		"free":
 			for q: Array in [[-7, -7], [7, -7], [-7, 7], [7, 7]]:
 				c.draw_style_box(box(Color(0, 0, 0, 0), 2 * s, 0, 2, col), Rect2(p + (Vector2(q[0], q[1]) - Vector2(5, 5)) * s, Vector2(10, 10) * s))
@@ -349,8 +354,6 @@ static func glyph(c: CanvasItem, n: String, p: Vector2, s: float, col := IV) -> 
 		"more":
 			for x in 3:
 				c.draw_circle(p + Vector2(-9 + x * 9, 0) * s, 3.2 * s, col, true, -1.0, true)
-		_:
-			Glyphs.draw(c, n, p, s, col)
 
 
 ## Значок действия или предмета.

@@ -77,7 +77,7 @@ static func worth(p: Build.Piece) -> Dictionary:
 	elif p.item in ["yard", "boom"]:
 		out.log = maxi(1, ceili(p.size.x / 4.2))
 	elif p.item == "mast":
-		out.log = maxi(1, roundi(maxf(p.size.x, p.size.y) / 4.0))  # мачта бывает записана и вдоль, и стоймя
+		out.log = maxi(1, roundi(p.size.y / 4.0))
 	elif form == "keel" or p.item == "keel":
 		out.log = maxi(2, roundi(p.size.x / 4.0) * 2)
 	elif form == "rib" or p.item == "rib":
@@ -135,7 +135,6 @@ var _road: Array[Dictionary] = []  # что сейчас несут по схо�
 var _late: Dictionary = {}  # из записи: было в руках и на канатах
 var _pier: Array = []  # берег и сходни: искать их лучами каждый кадр дорого
 var _pier_t := -9999
-var _last := 0.0  # сколько секунд ждут последнюю шлюпку
 
 
 func _parts() -> Array:
@@ -210,7 +209,6 @@ func order(where: String) -> String:
 	if no != "":
 		return no
 	how = where
-	_last = 0.0
 	_seen = -9999
 	got = {}
 	n = 0
@@ -362,9 +360,6 @@ func _take_tick() -> void:
 			return
 		_boats()
 	if _next(Vector3.INF).is_empty() and _busy.is_empty() and _mast.is_empty() and not s.mend.chores.any(func(j: Dictionary) -> bool: return j.k in ["pry", "lower"]):
-		_last += 1.0
-		if how == "sea" and _last < 300.0 and s.breaker.boats.any(func(l: Lifeboat) -> bool: return l.trip or not l.freight.is_empty()):
-			return  # последнюю ношу ещё везут к берегу
 		_done()
 		return
 	# Игрок далеко и людей не видно: то же самое по часам.
@@ -690,9 +685,8 @@ func _boats() -> void:
 	for l: Lifeboat in s.breaker.boats:
 		if l._step != "hang" or l.freight.is_empty():
 			continue
-		var idle := _next(Vector3.INF).is_empty() and _busy.is_empty() and _mast.is_empty()
+		var idle := _next(Vector3.INF).is_empty() and _busy.is_empty()
 		if l.weight() < Breaker.LOAD * 0.75 and not idle:
-			l.set_meta("call", false)  # работа ещё есть: у борта не ждут
 			continue
 		var men := s.breaker.people(s.vessel).filter(func(m: Dictionary) -> bool: return (s.person(m).brain as Mate).chore.is_empty() and s.breaker._far(m, l) < 2.0)
 		if men.is_empty():

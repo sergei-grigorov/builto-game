@@ -62,7 +62,7 @@ void vertex() {
 		float a = st(INSTANCE_CUSTOM.z * 0.5, INSTANCE_CUSTOM.z * 0.5 + 0.5, season_a.w);
 		rust = mix(vec3(1.0), mix(vec3(1.75, 0.78, 0.30), vec3(1.55, 1.02, 0.36), fract(INSTANCE_CUSTOM.z * 7.3)), a);
 	}
-	mist = fog_at(dist) * mix(1.0, haze, st(36.0, 70.0, dist)); // у границы с моделями дымка та же, что у них
+	mist = fog_at(dist) * mix(1.0, haze, st(40.0, 120.0, dist)); // у границы с моделями дымка та же, что у них
 }
 
 void fragment() {

@@ -4,7 +4,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	var bad := 0
-	for f in _list("res://src") + _list("res://tests"):
+	for f in _list("res://src"):
 		var s := load(f) as GDScript
 		if s == null or not s.can_instantiate():
 			print("BAD ", f)

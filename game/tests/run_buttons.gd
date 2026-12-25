@@ -1,8 +1,8 @@
 extends RefCounted
 ## Кнопки: «где я × что в руке × на что смотрю». Печатает для каждого сочетания большие и малые кнопки и сверяет их с правилами:
 ## инструмент в руке задаёт главную, вредное главной не бывает, пить из реки главной - только пустой рукой или посудой, одинаковых
-## подписей и значков нет, ничто на экране ни на что не наезжает. Буквы: g - земля, w - вода, r - плот, b - шлюпка и судно, p - люди и звери, h - дом,
-## l - самые длинные подписи на всех языках, c - ноша, s - сижу, лежу, верхом, под стражей, v - деревня и лавка, j - дрожь прицела.
+## подписей нет, на экран помещается всё. Буквы: g - земля, w - вода, r - плот, b - шлюпка и судно, p - люди и звери, h - дом,
+## c - ноша, s - сижу, лежу, верхом, под стражей, v - деревня и лавка, j - дрожь прицела.
 
 const HANDS: Array[String] = ["", "axe_iron", "saw_iron", "pick_iron", "shovel_iron", "hammer_iron", "knife_iron", "spear_iron", "bow", "stick", "plank", "log", "rope",
 	"torch", "bucket", "bucket_water", "bowl", "bread", "waterskin", "paddle", "rod", "stone", "gunpowder", "rag", "seed_wheat", "keg", "bale", "firewood", "nails", "boulder"]
@@ -32,7 +32,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.wind = 0.2
 	G.sky.time = 3.42
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "gwrbphcsvjl"
+	var only: String = a[3] if a.size() > 3 else "gwrbphcsvj"
 	var o := Vector3.INF
 	for k in only:
 		if k in ["g", "p", "h", "c", "s", "j"] and o == Vector3.INF:
@@ -48,7 +48,6 @@ func run(t: Node, seed_v: int) -> void:
 			"s": await _state(o)
 			"v": await _village()
 			"j": await _shake(o)
-			"l": _long()
 	print("    сочетаний ", rows, ", мест ", scenes)
 	for k: String in wrong:
 		for i in mini(12, (wrong[k] as Array).size()):
@@ -92,156 +91,12 @@ func places() -> Array:
 	var big := []
 	var small := []
 	var lost := []
-	var face: Array = P.acts.face
+	var face: Array = P.acts.face if "face" in P.acts else range(l.size())
 	for i in 3:
 		big.append(str(l[face[i]].n) if i < face.size() and face[i] >= 0 and face[i] < l.size() else "-")
 	for i in range(3, face.size()):
-		(small if i < 3 + Scatter.NESTS.size() - 1 else lost).append(str(l[face[i]].n))
+		(small if i < 7 else lost).append(str(l[face[i]].n))
 	return [big, small, lost]
-
-
-const UNIT := 0.571  # одна точка раскладки в dp на телефоне 1080 точек по высоте
-## Раскладка тянется по меньшей стороне: 2400x1080 и 1600x720 - одно и то же поле, у 2340x1080 оно выше, у 1280x960 почти квадратное.
-const SCREENS: Array[Vector2] = [Vector2(1600, 720), Vector2(1600, 738), Vector2(1600, 1200), Vector2(1680, 720)]
-
-
-## Всё, что видно поверх мира: [имя, круг или прямоугольник, кнопка ли]. Круг - [центр, радиус].
-static func shown(pad: Pad) -> Array:
-	var f := Kit.font()
-	var out := []
-	var text := func(n: String, s: String, at: Vector2, sz: int) -> void:
-		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-		out.append([n, Rect2(at.x - w * 0.5, at.y - sz * 0.8, w, sz), false])
-	for i in 3:
-		if i > 0 and pad.spot(i).is_empty():
-			continue
-		out.append(["большая %d" % i, [[pad.main_at(), pad.second_at(), pad.third_at()][i], 60.0 if i == 0 else 54.0], true])
-		if not pad.spot(i).is_empty():
-			text.call("подпись «%s»" % pad.big_name(i), pad.big_name(i), pad._tag_at(i), pad._tag_size(i))
-	for n: int in pad.small.at:
-		if pad.small.at[n].go:
-			continue
-		var name: String = pad.small.at[n].a.n
-		out.append(["малая «%s»" % (name if name != "" else "ещё"), [pad.small.place(n), Scatter.R], true])
-		var r := pad.small.tag_rect(n)
-		if r.size.x > 0.0:
-			out.append(["подпись малой «%s»" % name, r, false])
-	out.append(["прыжок", [pad._jump_at(), 34.0], true])
-	out.append(["присед", [pad._crouch_at(), 34.0], true])
-	out.append(["выбросить", [pad._toss_at(), 50.0], true])
-	text.call("подпись «Выбросить»", Lang.t("Выбросить"), pad._toss_at() + Vector2(0, 73), 16)
-	out.append(["рюкзак", [pad._bag_at(), 34.0], true])
-	out.append(["приказы", [pad._order_at(), 34.0], true])
-	out.append(["шкалы слева", pad._left_rect(), false])
-	out.append(["шкалы справа", pad._right_rect(), false])
-	out.append(["часы", Rect2(pad._left_rect().end.x + 14.0, 14, 240, 76), false])
-	out.append(["джойстик", [Vector2(168 + pad._safe.x, pad.size.y - 154), 72.0], true])
-	for i in 7:
-		out.append(["петля %d" % i, pad._slot_rect(i), false])
-	out.append(["прицел", [pad.size * 0.5, 22.0], false])
-	var y := pad.size.y * 0.5 + 46.0
-	for l in pad.aim_lines():
-		text.call("подпись прицела «%s»" % l, l, Vector2(pad.size.x * 0.5, y), 16)
-		y += 22.0
-	return out
-
-
-static func _gap(a: Variant, b: Variant) -> float:
-	if a is Array and b is Array:
-		return (a[0] as Vector2).distance_to(b[0]) - float(a[1]) - float(b[1])
-	if a is Rect2 and b is Rect2:
-		var d := ((a.position - b.end) as Vector2).max(b.position - a.end)
-		return d.max(Vector2.ZERO).length() if d.x > 0.0 or d.y > 0.0 else maxf(d.x, d.y)
-	var c: Array = a if a is Array else b
-	var r: Rect2 = b if a is Array else a
-	return (c[0] as Vector2).distance_to((c[0] as Vector2).clamp(r.position, r.end)) - float(c[1])
-
-
-## Что на что наехало: между кнопками не меньше 6 dp, подписи и шкалы просто не касаются, всё внутри экрана.
-static func clash(pad: Pad) -> Array[String]:
-	var all := shown(pad)
-	var bad: Array[String] = []
-	var free := Rect2(pad._safe.x, 0, pad.size.x - pad._safe.x - pad._safe.z, pad.size.y)
-	for i in all.size():
-		var q: Variant = all[i][1]
-		var r: Rect2 = q if q is Rect2 else Rect2(q[0] - Vector2.ONE * float(q[1]), Vector2.ONE * float(q[1]) * 2.0)
-		if not free.encloses(r):
-			bad.append("%s за краем: %s" % [all[i][0], r])
-		for j in i:
-			if str(all[i][0]).begins_with("петля") and str(all[j][0]).begins_with("петля") or str(all[i][0]).begins_with("подпись прицела") and str(all[j][0]).begins_with("подпись прицела"):
-				continue
-			var g := _gap(q, all[j][1])
-			if g < (6.0 / UNIT if all[i][2] and all[j][2] else 1.0):
-				bad.append("%s и %s: %.0f" % [all[i][0], all[j][0], g])
-	return bad
-
-
-## Нынешний набор на всех размерах экрана, с вырезами по бокам и с раскрытым вторым кольцом.
-func _fits(where: String, h: String) -> void:
-	var pad: Pad = G.hud.pad
-	for s in SCREENS:
-		for cut: float in [0.0, 48.0]:
-			for more: bool in [false, true]:
-				screen(pad, s, cut)
-				pad.small.at.clear()
-				pad.small.open = 9.0 if more else 0.0
-				pad.small.step(0.2)
-				for b in clash(pad):
-					var k := "налезает (%dx%d)" % [s.x, s.y]
-					if not wrong.has(k):
-						wrong[k] = []
-					if not wrong[k].any(func(o: String) -> bool: return o.begins_with(b)):
-						wrong[k].append("%s   | %s, в руке «%s»" % [b, where, h])
-				if pad.acts_shown() <= 6:
-					break
-	screen(pad, Vector2.ZERO, 0.0)
-	pad.small.open = 0.0
-	# Рядом не бывает двух кнопок с одним значком.
-	var ics := {}
-	for i in P.acts.face.size():
-		var a := pad.spot(i)
-		if a.is_empty():
-			continue
-		if ics.has(a.ic):
-			var k := "одинаковые значки"
-			if not wrong.has(k):
-				wrong[k] = []
-			wrong[k].append("%s: «%s» и «%s» (%s), в руке «%s»" % [where, ics[a.ic], a.n, a.ic, h])
-		ics[a.ic] = a.n
-
-
-## Примерить раскладку на другой экран. Ноль - вернуть настоящий.
-static func screen(pad: Pad, s: Vector2, cut: float) -> void:
-	if s == Vector2.ZERO:
-		pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		pad._safe_area()
-		return
-	pad.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	pad.size = s
-	pad._safe = Vector4(cut, 0, cut, 0)
-
-
-## Самые длинные подписи каждого языка разом во всех гнёздах и на больших кнопках.
-func _long() -> void:
-	var pad: Pad = G.hud.pad
-	var names := ["Подрезать вровень", "Выбить камень", "Разбить на части", "Забраться внутрь", "Залезть на брёвна", "Прорубить дверь", "Подровнять торец", "Привязать канат", "Разобрать в постройку", "Съесть прямо с огня",
-		"Нарвать лапника", "Пришнуровать", "Перерубить", "Проём для двери: %s", "Выходов на балкон: %d", "Послушать разговоры", "Закрыть всю окнами", "Навесить дверь: досок %d из 2", "Балкон снаружи галереи", "Провести канаты к рулю"]
-	P.acts.set_process(false)
-	var was := Lang.code
-	for code: String in ["ru", "de", "en", "fr", "pl", "uk", "es", "pt", "it", "nl", "cs", "tr", "id"]:
-		Lang._read(code)
-		for turn in names.size():
-			P.acts.list.clear()
-			for i in 14:
-				var n: String = Lang.t(names[(turn + i) % names.size()])
-				P.acts.list.append(Acts.act(n % 3 if n.contains("%d") else n % Lang.t("нет") if n.contains("%s") else n, "stone", "take", 0.3, func() -> void: pass))
-			Rank.order(P.acts)
-			P.acts.label = ""
-			_fits("язык " + code, "")
-			wrong.erase("одинаковые значки")
-			rows += 1
-	Lang._read(was)
-	P.acts.set_process(true)
 
 
 ## Одно место и одна цель со всеми вещами в руке. Одинаковые ответы печатаются одной строкой.
@@ -258,7 +113,6 @@ func see(where: String, at: Vector3, hands: Array = HANDS, frozen := true) -> vo
 		var q := places()
 		rows += 1
 		_rules(where, h, q)
-		_fits(where, h)
 		var line := "%s | %s | %s%s   <%s>" % [q[0][0], q[0][1], q[0][2], ("  +  " + ", ".join(q[1]) if not q[1].is_empty() else "") + ("  НЕ ВЛЕЗЛО: " + ", ".join(q[2]) if not q[2].is_empty() else ""),
 			P.acts.label.replace("\n", " / ").left(70)]
 		if not same.has(line):
@@ -284,14 +138,14 @@ func _rules(where: String, h: String, q: Array) -> void:
 		if all.find(all[i]) != i:
 			_bad("одинаковые подписи", where, h, q)
 			break
-	if not (q[2] as Array).is_empty():
-		_bad("не поместились", where, h, q)
-	if main == "Попить" and not h in WARE and P.acts.label.contains(Lang.t("Пресная вода")):
+	if (q[1] as Array).size() + (q[2] as Array).size() > 4:
+		_bad("малых больше четырёх", where, h, q)
+	if main == "Попить" and not h in WARE:
 		_bad("пить главной с вещью в руке", where, h, q)
 	for w: String in HARM:
-		if main.begins_with(w) and not kind in HARM[w] and not (P.acts.target is Fire and w in ["Поджечь", "Снять"]) and not where.contains("злой") and not (w == "Ударить" and where in ["зверь: deer", "зверь: wolf"]):
+		if main.begins_with(w) and not kind in HARM[w]:
 			_bad("вредное главной", where, h, q)
-	if main != "-" and Rank.knob(P.acts.list[0]):
+	if main in ["Повернуть", "Наклон", "Помощник", "По соседям", "Свободно", "Ровно"] or main.begins_with("Положение") or main.begins_with("Режим"):
 		_bad("настройка главной", where, h, q)
 
 

@@ -177,19 +177,14 @@ func _again(t: Node, Y: RefCounted) -> void:
 	var r := G.vec(v.lost[str(k)].at)
 	await Y._look(t, r + Vector3(0, 0.6, 0), Vector3(5, 3.5, 5), "bo_refuge")
 	Engine.time_scale = 4.0
-	var cast := false
 	for i in 160:
 		await t.sec(4.0)
 		G.sky.time = floorf(G.sky.time) + 0.42
 		v.work += 0.2
 		if i == 6:
 			t.ok(G.folk._walls(at).size() < was * 0.2 or not (v.queue as Array).is_empty(), "развалины разобраны, осталось %d" % G.folk._walls(at).size())
-		if i % 20 == 19:
-			print("    ", (i + 1) * 4, " с: ", v.get("stage", ""), " уложено ", G.folk._walls(at).size(), " в очереди ", (v.queue as Array).size(), " брёвен ", snappedf((v.crew as Crew).pile, 0.1), " ", G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v).map(func(q: Person) -> String: return "%s %s %.0f м" % [q.role, (str(q._steps[0].do) + ("!" if q._on else "")) if not q._steps.is_empty() else q.state, G.flat(q.global_position - at).length()]))
-		# Брёвна сперва валят и носят из леса: первые венцы ложатся не сразу.
-		if not cast and (i >= 40 and G.folk._walls(at).size() > 5 or i == 130) and v.lost.has(str(k)) and not (v.queue as Array).is_empty():
-			cast = true
-			print("    люди успели уложить: ", G.folk._walls(at).size(), " за ", i * 4, " с, дальше достроит деревня")
+		if i == 40 and v.lost.has(str(k)) and not (v.queue as Array).is_empty():
+			print("    люди успели уложить: ", G.folk._walls(at).size(), ", дальше достроит деревня")
 			t.ok(G.folk._walls(at).size() > 5, "дом строят на прежнем месте")
 			G.folk._finish(v)
 			v.crew._end() if v.crew.has_method("_end") else G.folk.built(v)

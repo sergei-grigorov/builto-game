@@ -5,7 +5,7 @@ extends SubViewport
 
 const LAYER := 1 << 9
 const SPAN := 84.0  # метров по стороне
-const REACH := 33.0  # дальше тени не видно: она растаяла, см. shade_left в toon.gdshaderinc
+const REACH := 36.0  # дальше тени не видно: она растаяла, см. shade_left в toon.gdshaderinc
 
 var _cam: Camera3D
 var _tick := 0
@@ -25,8 +25,6 @@ func _init() -> void:
 	_cam.near = 1.0
 	_cam.far = 260.0
 	_cam.cull_mask = LAYER
-	# Снимок делается в том же кадре, где сдвинута камера: со сглаживанием движения она отставала бы, и тени на ходу дрожали.
-	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK

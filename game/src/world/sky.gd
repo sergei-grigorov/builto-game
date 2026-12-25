@@ -344,7 +344,7 @@ func _apply() -> void:
 	var mid := Color("a9d2ea").lerp(Color("deb09a"), low * 0.85).lerp(Color("9fb0bd"), over * 0.85).lerp(Color("22305f"), night)
 	var zen := Color("4f9bd6").lerp(Color("a488bc"), low * 0.90).lerp(Color("7f92a2"), over * 0.85).lerp(Color("101a40"), night)
 	var fog_c := hor.lerp(mid, 0.50)
-	var begin := lerpf(40.0, 3.0, fog)  # чуть раньше, чем прежде: сразу за последними моделями. Ближе нельзя, даль бледнеет
+	var begin := lerpf(24.0, 3.0, fog)  # дымка начинается там, где подробное сменяется простым: сперва едва заметная
 	var end := lerpf([330.0, 460.0, 620.0][clampi(G.opt.get("quality", 1), 0, 2)], 80.0, fog)
 	var thick := lerpf(0.90, 1.0, maxf(fog, over * 0.6))
 	if dive.amount > 0.0:

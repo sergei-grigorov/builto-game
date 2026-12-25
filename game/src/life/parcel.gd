@@ -564,22 +564,10 @@ func _tie(p: Dictionary, sec: float) -> void:
 		if Freight.working():
 			p.k = float(p.k) + sec / TIE
 	elif is_instance_valid(r.get("q")) and not (r.q as Person)._steps.is_empty() and str((r.q as Person)._steps[0].do) == "wrap":
-		r.wait = 0.0
-		r.walk = float(r.get("walk", 0.0)) + sec if float(p.k) < float(r.get("was", 0.0)) + 0.02 else 0.0
-		if float(r.walk) > float(r.get("far", 60.0)):
-			(r.q as Person)._drop_steps()  # кружит в обход воды или упёрся
-			r.vain = 9
-			r.q = null
+		r.wait = 0.0  # отозвали на другое дело - зовут другого
 	else:
-		# Отозвали на другое дело - зовут другого. Трое подряд не взялись или к тюку не подступиться - увяжет сам лавочник.
-		if r.get("had", false):
-			r.vain = 0 if float(p.k) >= float(r.was) + 0.02 else int(r.get("vain", 0)) + 1
-		r.q = _hire(v, at) if int(r.get("vain", 0)) < 3 else null
-		r.had = r.q != null
-		r.was = float(p.k)
-		r.walk = 0.0
+		r.q = _hire(v, at)
 		if r.q:
-			r.far = 30.0 + G.flat((r.q as Person).global_position).distance_to(G.flat(at))
 			(r.q as Person).assign([_wrap(p, r.q)])
 		else:
 			# Все заняты: вяжет сам лавочник, понемногу.

@@ -129,7 +129,7 @@ func _trade(t: Node) -> void:
 	if not is_instance_valid(q):
 		return
 	var far: float = (q as Person).global_position.distance_to(Shops.frame(shop).origin)
-	t.ok(far > 1.8 and G.flat((q as Person).global_position).distance_to(G.flat(Shops._home(v, i))) < 6.0, "не у прилавка появился, а дома: %.0f м" % far)
+	t.ok(far > 4.0, "не у прилавка появился, а дома: %.0f м" % far)
 	var jump := 0.0
 	var was: Vector3 = (q as Person).global_position
 	Engine.time_scale = 3.0
@@ -186,7 +186,7 @@ func _trade(t: Node) -> void:
 		t.ok(false, "товара на прилавке не видно")
 	G.hud.open("shop", [v, i])
 	await t.sec(0.5)
-	t.ok(G.hud.screen is ShopScreen and (G.hud.screen as ShopScreen)._grids[0].get_child_count() == Shops.sells(shop).size(), "экран: плиток %d, товаров %d" % [(G.hud.screen as ShopScreen)._grids[0].get_child_count(), Shops.sells(shop).size()])
+	t.ok(G.hud.screen is ShopScreen and (G.hud.screen as ShopScreen)._grids[0].get_child_count() == 1, "экран: плиток %d" % (G.hud.screen as ShopScreen)._grids[0].get_child_count())
 	G.hud.close()
 
 

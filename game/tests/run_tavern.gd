@@ -150,10 +150,6 @@ func run(t: Node, seed_v: int) -> void:
 	print("    ", P.acts.list.map(func(q: Dictionary) -> String: return q.n))
 	t.ok(P.acts.list.any(func(q: Dictionary) -> bool: return Lang.like(q.n, "Выкупиться")), "можно выкупиться")
 	J.bail()
-	# Решётка открыта, вещи отдают у поста, туда идут самому.
-	await t.sec(1.0)
-	await t.stand(G.vec(J.on.post) + Vector3(0, 0.5, 0))
-	await t.till(func() -> bool: return J.on.is_empty(), 15.0)
 	await t.sec(1.0)
 	t.ok(J.on.is_empty() and not v.has("wanted") and int(v.kills) == 0 and P.bag.count("plank") < 100, "выкупился, досок осталось %d" % P.bag.count("plank"))
 	# Приговор исполнен.

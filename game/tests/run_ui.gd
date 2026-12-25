@@ -87,50 +87,29 @@ func run(t: Node, seed_v: int) -> void:
 
 
 ## Кнопка «Выбросить»: нажатие - одна штука, держишь - одна за другой, с плеча тоже; сквозь стену ничего не уходит.
-## Три большие кнопки: первые три действия, дальше малые россыпью; ничто ни на что не наезжает.
+## Три большие кнопки: первые три действия, дальше плашки; ничто ни на что не наезжает.
 func _three(t: Node) -> void:
 	var pad: Pad = G.hud.pad
 	var acts := G.player.acts
 	acts.set_process(false)
 	acts.list.clear()
-	var ran := []
-	for n: String in ["Забраться внутрь", "Съесть прямо с огня", "Подрезать вровень", "Снять", "Повернуть", "Сделать из кучи", "Лечь", "Сесть", "Поднять"]:
-		acts.list.append(Acts.act(n, "@hand", "", 0.0, func() -> void: ran.append(n)))
+	for n: String in ["Забраться внутрь", "Съесть прямо с огня", "Подрезать вровень", "Снять", "Повернуть", "Сделать из кучи", "Лечь", "Сесть"]:
+		acts.list.append(Acts.act(n, "@hand", "", 0.0, func() -> void: pass))
 	Rank.order(acts)
-	await t.sec(0.5)
-	var B: RefCounted = load("res://tests/run_buttons.gd").new()
-	var bad: Array[String] = B.clash(pad)
-	t.ok(bad.is_empty(), "кнопки и подписи не наезжают друг на друга: %s" % str(bad.slice(0, 4)))
-	t.ok(pad._what(pad.main_at()) == "main" and pad._what(pad.second_at()) == "act1" and pad._what(pad.third_at()) == "act2" and pad._what(pad.small.place(0)) == "act3", "три большие и малая кнопки нажимаются")
-	t.ok(pad.small.at.size() == 6 and pad._what(pad.small.place(0) + Vector2(-34, 20)) == "act3", "шесть малых, палец попадает и чуть мимо")
-	var sat: String = pad.small.at[1].a.n
-	acts.list.assign(acts.list.filter(func(a: Dictionary) -> bool: return a.n != pad.small.at[0].a.n))
-	Rank.order(acts)
-	await t.sec(0.4)
-	t.ok(pad.small.at[1].a.n == sat and not pad.small.at.has(0), "соседняя пропала - остальные на своих местах")
-	for n: String in ["Качнуть", "Ниже", "Выше", "Прибить"]:
-		acts.list.append(Acts.act(n, "@hand", "", 0.0, func() -> void: ran.append(n)))
-	Rank.order(acts)
-	await t.sec(0.4)
-	t.ok(pad.small.at.size() == 6 and pad._what(pad.small.place(5)) == "more", "не поместились - последняя «ещё»")
-	pad._touch(5, pad.small.place(5))
-	pad._lift(5)
-	await t.sec(0.4)
-	bad = B.clash(pad)
-	t.ok(pad.small.at.size() == acts.list.size() - 3 + 1 and bad.is_empty(), "раскрылось второе кольцо, мест %d: %s" % [pad.small.at.size(), str(bad.slice(0, 4))])
-	await t.shot("u_more")
-	var last: int = pad.small.at.keys().max()
-	pad._touch(5, pad.small.place(last))
-	pad._lift(5)
-	await t.sec(0.4)
-	t.ok(ran.size() == 1 and pad.small.at.size() == 6, "нажал во втором кольце - сделано, кольцо закрылось: %s" % str(ran))
-	pad._touch(5, pad.small.place(5))
-	pad._lift(5)
-	await t.sec(Scatter.OPEN + 0.6)
-	t.ok(pad.small.at.size() == 6, "кольцо закрывается само")
+	var at := [pad.main_at(), pad.second_at(), pad.third_at(), pad._jump_at(), pad._crouch_at(), pad._toss_at(), pad._bag_at()]
+	var r := [60.0, 54.0, 54.0, 34.0, 34.0, 50.0, 34.0]
+	var bad := 0
+	for i in at.size():
+		for j in i:
+			bad += int((at[i] as Vector2).distance_to(at[j]) < r[i] + r[j] + 2.0)
+		for k in Rank.PILLS:
+			var q := pad._pill_rect(k, pad._pill_w(acts.list[3 + k]))
+			bad += int(((at[i] as Vector2).clamp(q.position, q.end)).distance_to(at[i]) < r[i])
+	t.ok(bad == 0 and pad.third_at().y - 54.0 > pad._right_rect().end.y, "большие кнопки и плашки не наезжают друг на друга: %d" % bad)
+	t.ok(pad._what(pad.main_at()) == "main" and pad._what(pad.second_at()) == "act1" and pad._what(pad.third_at()) == "act2" and pad._what(pad._pill_rect(0, pad._pill_w(acts.list[3])).get_center()) == "act3" and pad._what(pad._pill_rect(4, pad._pill_w(acts.list[7])).get_center()) == "act7", "три большие кнопки и пять плашек нажимаются")
 	Rank.small(acts.list[0])
 	Rank.order(acts)
-	t.ok(pad.spot(0).n == "Съесть прямо с огня", "то, что не должно попасть под палец, уходит на малую")
+	t.ok(pad.spot(0).n == "Съесть прямо с огня" and pad.spot(7).n == "Забраться внутрь", "то, что не должно попасть под палец, уходит на плашку")
 	for a: Dictionary in acts.list:
 		Rank.small(a)
 	Rank.order(acts)

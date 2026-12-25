@@ -559,7 +559,7 @@ func _keep(t: Node) -> void:
 	_aid(2.0)
 	F.grudge.robbed = {"v": v.id, "foe": pal.id, "t": G.sky.time, "sum": 50.0}
 	pal.rep = 40
-	F.gossip.bad(pal, "steal", 12, false, {"cost": 90.0})  # мелкую кражу прощают окриком, она и в память не идёт
+	F.gossip.bad(pal, "steal", 12)  # мелкую кражу прощают окриком, она и в память не идёт
 	var d: Dictionary = bytes_to_var(var_to_bytes({"g": F.grudge.save(), "s": F.gossip.save()}))
 	var lvl := int(F.grudge.mood(v).lvl)
 	F.grudge.restore({})
@@ -567,5 +567,5 @@ func _keep(t: Node) -> void:
 	t.ok(int(F.grudge.mood(v).lvl) == Grudge.NONE and not F.grudge.plea(pal), "без записи пусто, прежний мир открывается")
 	F.grudge.restore(d.g)
 	F.gossip.restore(d.s)
-	t.ok(int(F.grudge.mood(v).lvl) == lvl and F.grudge.plea(pal) and F.gossip.acts.size() == 1 and F.gossip.good.size() == 1, "после загрузки всё помнят: обида %d из %d, пожаловаться %s, имя %d, проступков %d, добрых дел %d" % [int(F.grudge.mood(v).lvl), lvl, F.grudge.plea(pal), int(pal.rep), F.gossip.acts.size(), F.gossip.good.size()])
+	t.ok(int(F.grudge.mood(v).lvl) == lvl and F.grudge.plea(pal) and F.gossip.acts.size() == 1 and F.gossip.good.size() == 1, "после загрузки всё помнят")
 	await t.sec(0.1)

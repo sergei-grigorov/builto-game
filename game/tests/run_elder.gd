@@ -385,7 +385,6 @@ func _aid() -> void:
 	v.stock = {"bread": 20, "log": 10}
 	w.food = 1.0
 	w.rep = 0
-	G.folk.gossip.acts.clear()  # гонцы с едой рассказали бы и о прежних буквах прогона
 	w.erase("wash")
 	var was := G.folk.war.value(v, w)
 	var no := E.ties.aid(v, w, {"bread": 12})

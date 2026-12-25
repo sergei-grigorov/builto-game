@@ -140,7 +140,7 @@ static func weigh(p: Build.Piece, k: String) -> float:
 		"gun":
 			return Lading.GUN
 		"load", "powder":
-			return Cargo.weight(p.data.st) - float(p.data.st.get("water", 0.0))  # воду из бочки перед тем выплеснут
+			return Cargo.weight(p.data.st)
 		"spar":
 			return p.size.x * p.size.y * p.size.z * 560.0 + Rig.area(p) * 0.45
 		"rope":
@@ -431,11 +431,6 @@ class Job extends RefCounted:
 	func needs() -> Dictionary:
 		var guns := Lading.Guns.guns(v).size() + things.filter(func(t: Dictionary) -> bool: return t.k == "gun" and t.w in ["shore", "land", "hand", "boat"]).size()
 		var out := {"gunpowder": guns * 6, "stone": guns * 3, "plank": 12 if s.mates.size() < 8 else 24, "rope": 6, "sailcloth": 6}
-		if s.vessel == v:
-			# И то, что велено держать на палубе у пушек.
-			var more := s.stock.wants()
-			for id: String in more:
-				out[id] = maxi(int(out.get(id, 0)), int(more[id])) if id in ["gunpowder", "stone"] else int(out.get(id, 0)) + int(more[id])
 		for q: Array in _slack():
 			out[q[0]] = int(out.get(q[0], 0)) + int(q[1])
 		return out
@@ -593,8 +588,6 @@ class Job extends RefCounted:
 				continue
 			if p.item == "cannon":
 				_arm(p.xf, false)
-			if p.data.has("st") and Stock.has(p.data.st.id):
-				Stock.lighten(p)
 			t.recs.append({"i": p.item, "xf": p.xf, "size": p.size, "d": p.data})
 			p.data = p.data.duplicate()
 			p.data.erase("items")  # то, что внутри, уезжает вместе с вещью

@@ -63,7 +63,7 @@ func run(t: Node, seed_v: int) -> void:
 		(row[1] as Limbs).pose("armR", Vector3.ZERO, 1.0)
 		await Y._look(t, o + Vector3(-1.1, 1.38, 0), Vector3(0.25, 0.10, 1.75), "fo_close")
 		for s: Limbs in row:
-			s.near(99.0, 11.0)
+			s.near(false)
 		await Y._look(t, o + Vector3(0, 0.95, 0), Vector3(0, 0.5, 9.0), "fo_far")
 		clean.call()
 	if only.contains("r"):

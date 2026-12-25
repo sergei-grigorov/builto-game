@@ -1304,11 +1304,6 @@ func _helped(o: Order, l: Dictionary) -> void:
 
 func _lay(o: Order, l: Dictionary, to: String) -> void:
 	var from: String = l.at
-	if from == "boat":
-		# В лодке её больше нет, иначе лодка ждала бы разгрузки без конца.
-		var f := _of_boat(o, l)
-		if f:
-			f.let_go(l)
 	for k: String in ["busy", "held", "sling", "f", "wait"]:
 		l.erase(k)
 	if not l["in"] and from in ["hold", "camp"] and to != "hold" and not _unship(o, l, from):

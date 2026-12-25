@@ -36,11 +36,6 @@ static func cell(p: Vector3) -> Vector2i:
 func update_around(p: Vector3) -> void:
 	var c := cell(p)
 	if c == _center and G.flat(p - _at).length_squared() < 4.0:
-		if _groups.has(BY) and G.flat(p - _by_at).length_squared() > 1.5:
-			_by_at = p
-			_at.x = p.x  # см. _closest: список ближних - вокруг нынешнего места
-			_at.z = p.z
-			_stale[BY] = true
 		return
 	_at = p
 	var r := domain()
@@ -206,14 +201,12 @@ func _free_cell(k: Vector2i) -> void:
 
 
 # --- ступени подробности
-# Растения одного вида, стоящие рядом, рисует один MultiMesh. Средняя ступень собрана по клетке, дальние и мелочь - по четыре
-# клетки разом: вызовов отрисовки меньше, чем было по одной. Самых подробных у игрока единицы, они в одном множестве, см. _closest.
-# Где ступени встречаются, стоят обе, и каждое дерево само выбирает свою: сменяются они по одному, а не целым рядом клеток.
+# Растения одного вида, стоящие рядом, рисует один MultiMesh. Ближние ступени собраны по клетке, дальние и мелочь - по четыре
+# клетки разом: вызовов отрисовки меньше, чем было по одной. Где ступени встречаются, стоят обе, и каждое дерево само
+# выбирает свою: сменяются они по одному, а не целым рядом клеток.
 
-const BODY := 7.0  # до скольких метров дерево самое подробное
-const FORM := 15.0  # а до скольких - среднее
-const OWN := 0.16  # у каждого растения своя поправка к расстоянию, см. reach_of в reach.gdshaderinc
-const MELT := 1.5  # за сколько метров картинка проступает: коротко, чтобы, стоя на месте, не видеть вокруг деревьев в ряби
+const BODY := 10.0  # до скольких метров дерево самое подробное
+const FORM := 19.0  # а до скольких - среднее
 const LOW := 2  # ступень простых моделей, поверх которых проступает картинка
 const FADE := 3  # простые, у которых картинки нет: к краю уменьшаются до нуля
 const SMALL := 4  # цветы, палки, камешки: одна модель, к краю уменьшаются
@@ -233,7 +226,7 @@ static func _side(step: int) -> int:
 
 ## Где кончается последняя модель: картинка к этому месту проступила вся.
 static func _edge() -> float:
-	return domain() * (1.0 - OWN)
+	return domain() * 0.875
 
 
 func _spans() -> void:
@@ -242,16 +235,17 @@ func _spans() -> void:
 	for i in all.size():
 		for m: String in ["leaf", "multi", "ink"]:
 			G.mat("%s:%d" % [m, i]).set_shader_parameter("span", all[i])
-	Scape.mat("trees").set_shader_parameter("melt", Vector2(e - MELT, e))
+	Scape.mat("trees").set_shader_parameter("melt", Vector2(e * 0.84, e))
 
 
 ## Какие ступени нужны вокруг игрока. Чуть с запасом, а убираем позже, чем ставим: на границе ничего не мигает.
 func _choose(p: Vector3) -> void:
+	const OWN := 0.88  # у растения своя поправка к расстоянию, см. reach_of
 	var need := {}
-	for step: int in [1, LOW, FADE, SMALL]:
+	for step: int in [0, 1, LOW, FADE, SMALL]:
 		var t := _side(step)
 		var from: float = [0.0, BODY, FORM, FORM, 0.0][step]
-		var to: float = [BODY / (1.0 - OWN), FORM / (1.0 - OWN), _domain, _domain, _domain][step]
+		var to: float = [BODY / OWN, FORM / OWN, _domain, _domain, _domain][step]
 		var lo := cell((p - Vector3.ONE * (to + 5.0)) / t)
 		var hi := cell((p + Vector3.ONE * (to + 5.0)) / t)
 		for x in range(lo.x, hi.x + 1):
@@ -261,7 +255,6 @@ func _choose(p: Vector3) -> void:
 				var d := _gap(Vector2i(x, z), t, p)
 				if d.y > from - slack and d.x < to + slack:
 					need[g] = true
-	need[BY] = true
 	for g: Vector3i in _groups.keys():
 		if not need.has(g):
 			for n: Node in _groups[g].values():
@@ -277,13 +270,11 @@ func _choose(p: Vector3) -> void:
 
 ## В клетке что-то сменилось: пересобрать всё, во что она входит.
 func _touch(k: Vector2i) -> void:
-	for step: int in [1, LOW, FADE, SMALL]:
+	for step: int in [0, 1, LOW, FADE, SMALL]:
 		var t := _side(step)
 		var g := Vector3i(floori(float(k.x) / t), step, floori(float(k.y) / t))
 		if _groups.has(g):
 			_stale[g] = true
-	if _groups.has(BY) and _gap(k, 1, _at).x < BODY + 5.0:
-		_stale[BY] = true
 	_dim = true
 
 
@@ -295,7 +286,7 @@ func _show() -> void:
 		var best: Vector3i
 		var bd := INF
 		for g: Vector3i in _stale:
-			var d := _gap(Vector2i(g.x, g.z), _side(g.y), _at).x + g.y if g != BY else -1.0
+			var d := _gap(Vector2i(g.x, g.z), _side(g.y), _at).x + g.y
 			if d < bd:
 				bd = d
 				best = g
@@ -311,8 +302,8 @@ func _show() -> void:
 func _assemble(g: Vector3i) -> void:
 	_stale.erase(g)
 	var t := _side(g.y)
-	var all := _closest() if g == BY else {}
-	for x in t if g != BY else 0:
+	var all := {}
+	for x in t:
 		for z in t:
 			var sets: Dictionary = _near.get(Vector2i(g.x * t + x, g.z * t + z), {}).get("sets", {})
 			for n: String in sets:
@@ -333,39 +324,6 @@ func _assemble(g: Vector3i) -> void:
 			was[m] = _crowd(m, G.live_mat(m, true, g.y))
 			Shade.cast(was[m], false)
 		_fill(was[m], all[m])
-
-
-const BY := Vector3i(0, 0, 0)  # самая подробная ступень одна на всех, а не по клеткам
-
-
-## Кто стоит так близко, что рисуется самым подробным. С запасом на полтора шага: дальше список собирается заново.
-func _closest() -> Dictionary:
-	_by_at = _at
-	var out := {}
-	for k: Vector2i in _near:
-		if _gap(k, 1, _at).x > (BODY + 2.5) / (1.0 - OWN):
-			continue
-		var sets: Dictionary = _near[k].sets
-		for n: String in sets:
-			if not _stepped(n):
-				continue
-			var b: PackedFloat32Array = sets[n]
-			var m := n + "_l0"
-			for i in range(0, b.size(), 12):
-				if reach_of(b[i + 3], b[i + 11], _at) < BODY + 2.5:
-					if not out.has(m):
-						out[m] = PackedFloat32Array()
-					out[m].append_array(b.slice(i, i + 12))
-	return out
-
-
-var _by_at := Vector3(1e6, 0, 1e6)
-
-
-## То же, что reach_of в reach.gdshaderinc.
-static func reach_of(x: float, z: float, p: Vector3) -> float:
-	var own := x * 1.0015 + z * 1.4108
-	return Vector2(x - p.x, z - p.z).length() * (1.0 - OWN * (own - floorf(own)))
 
 
 ## Какая картинка заменяет растение вдали: ягод на кусте оттуда не видно, морские скалы похожи.
@@ -406,7 +364,7 @@ func _shadows() -> void:
 		for n: String in sets:
 			if n in BARE:
 				continue
-			var m := n + ("_l1" if d < 4.0 else "_l2") if _stepped(n) else n + "_l1" if G.has_mesh(n + "_l1") else n
+			var m := n + ("_l1" if d < 9.0 else "_l2") if _stepped(n) else n + "_l1" if G.has_mesh(n + "_l1") else n
 			if all.has(m):
 				all[m].append_array(sets[n])
 			else:
@@ -478,9 +436,7 @@ var _half: Dictionary = {}  # клетка, в которой растения �
 
 func _build_cell(k: Vector2i) -> void:
 	_plant_cell(_plan_cell(k))
-	if _stale.has(BY):
-		_assemble(BY)
-	for step: int in [1, LOW, FADE, SMALL]:
+	for step: int in [0, 1, LOW, FADE, SMALL]:
 		var t := _side(step)
 		var g := Vector3i(floori(float(k.x) / t), step, floori(float(k.y) / t))
 		if _stale.has(g):

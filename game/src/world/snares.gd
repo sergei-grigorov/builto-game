@@ -33,7 +33,6 @@ class Snare:
 
 	var r: Dictionary
 	var calm := true  # людей и огня рядом нет
-	var fair := true  # то же, не считая самого игрока: он отойдёт
 	var _rod: MeshInstance3D
 	var _base: MeshInstance3D
 	var _bit: MeshInstance3D = null
@@ -162,7 +161,7 @@ class Snare:
 					a.label += ". " + Lang.t("Приманка: ") + Lang.low(Items.title(r.bait))
 				elif BAIT.has(id):
 					a.list.append(Acts.act(Lang.t("Положить приманку"), id, "put", 0.6, func() -> void: G.snares.lay_bait(self)))
-				if not fair:
+				if not calm:
 					a.label += Lang.t(". Рядом люди или огонь: зверь не подойдёт")
 				elif r.get("bait", "") == "" and float(r.get("place", 0.5)) < 0.3:
 					a.label += Lang.t(". Место голое: нужна приманка")
@@ -170,10 +169,10 @@ class Snare:
 			"held":
 				var one := Lang.low(Species.ALL[r.k].n)
 				if rotten():
-					a.label += Lang.t(". В петле ") + one + Lang.t(", уже протухло")
+					a.label += ": " + one + Lang.t(", протух")
 					a.list.append(Acts.act(Lang.t("Выбросить"), "bone", "take", 0.6, func() -> void: G.snares.empty(self)))
 					return
-				a.label += Lang.t(". В петле ") + one + (Lang.t(", бьётся") if alive() else "")
+				a.label += Lang.t(". Попался: ") + one + (Lang.t(", живой") if alive() else "")
 				if alive() and not small():
 					a.list.append(Acts.act(Lang.t("Добить"), id if id != "" else "@hand", "stab", 0.7, func() -> void: G.snares.finish(self)))
 				else:
@@ -259,9 +258,9 @@ static func place(p: Vector3) -> float:
 	return clampf(n / 4.0 + (0.25 if wet else 0.0), 0.0, 1.0)
 
 
-## Нет ли рядом людей, огня и лагеря. me - считать ли самого игрока.
-static func quiet(p: Vector3, me := true) -> bool:
-	if G.fires.near_lit(p, QUIET) or G.folk.inside(p, QUIET) or me and not G.player.asleep and G.player.global_position.distance_to(p) < QUIET:
+## Нет ли рядом людей, огня и лагеря.
+static func quiet(p: Vector3) -> bool:
+	if G.fires.near_lit(p, QUIET) or G.folk.inside(p, QUIET) or not G.player.asleep and G.player.global_position.distance_to(p) < QUIET:
 		return false
 	for s: Squad in [G.folk.squad, G.folk.crew]:
 		if not s.camp.is_empty() and G.flat(s.camp.at - p).length() < QUIET:
@@ -282,8 +281,7 @@ func _process(dt: float) -> void:
 		for q in list:
 			if q.global_position.distance_to(G.player.global_position) < 60.0:
 				_near.append(q)
-				q.fair = quiet(q.global_position, false)
-				q.calm = q.fair and quiet(q.global_position)
+				q.calm = quiet(q.global_position)
 				_strangers(q)
 	_clock -= dt
 	if _clock < 0.0:
@@ -507,7 +505,7 @@ func offer(a: Acts, at: Vector3, n: Vector3) -> void:
 		a.label = no
 		return
 	a.label = Lang.t("Хорошее место: зверь тут ходит") if place(at) > 0.55 else a.label
-	if not quiet(at, false):
+	if not quiet_but_me(at):
 		a.label = Lang.t("Рядом люди или огонь: зверь не подойдёт")
 	a.list.push_front(Acts.act(Lang.t("Поставить"), id, "put", 1.2, func() -> void:
 		if refuse(at, n) == "" and G.player.bag.take(id, 1):
@@ -515,6 +513,10 @@ func offer(a: Acts, at: Vector3, n: Vector3) -> void:
 			G.snd.at("creak", at, -8.0, 0.3)
 			G.snd.at("step_leaves", at, -6.0)
 			G.hud.tips.did("snare")))
+
+
+static func quiet_but_me(p: Vector3) -> bool:
+	return not G.fires.near_lit(p, QUIET) and not G.folk.inside(p, QUIET)
 
 
 func lay_bait(q: Snare) -> void:

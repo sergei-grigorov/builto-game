@@ -218,14 +218,6 @@ func _bump(_b: Node) -> void:
 		G.snd.at("thud", global_position, clampf(-12.0 + v * 2.0, -12.0, 3.0))
 
 
-## Воды в бочке прибыло или убыло.
-func look_again() -> void:
-	if _mi and Stock.has(st.id):
-		_mi.mesh = Stock.mesh(st)
-	refresh_mass()
-	wake()
-
-
 func refresh_mass() -> void:
 	mass = clampf(Cargo.weight(st), 0.3, 320.0)
 

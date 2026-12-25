@@ -258,10 +258,7 @@ func run(t: Node, seed_v: int) -> void:
 			print("    ", P.acts.list.map(func(q: Dictionary) -> String: return q.n))
 			for i in 2:
 				tr.sated = 0.0
-				for q: Dictionary in P.acts.list:
-					if q.n == Lang.t("Угостить команду: %s %d") % [Lang.low(Items.title("bread")), int(Harbor.treat(men.size())[1])]:
-						(q.fn as Callable).call()
-						break
+				(P.acts.list[0].fn as Callable).call()
 			t.ok(float(v.get("bond", 0.0)) >= 2.0, "накормил дважды: доверие %.0f" % float(v.get("bond", 0.0)))
 			tr.hired = true
 			t.ok(H._adrift_off(ship, v), "высадили в шлюпку")
@@ -355,7 +352,7 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	tr.told = false
 	await t.till(func() -> bool: return tr.told, 40.0)
 	t.ok(tr.told, "подошли и окликнули")
-	await t.till(func() -> bool: return ship.side_ladder != null and not ship.side_ladder.pieces.is_empty(), 30.0)
+	await t.till(func() -> bool: return ship.side_ladder != null and not ship.side_ladder.pieces.is_empty(), 12.0)
 	var got: Array = ship.side_ladder.pieces if ship.side_ladder else []
 	await t.sec(2.0)
 	t.ok(not got.is_empty(), "легли в дрейф и спустили трапов: %d, скорость %.2f" % [got.size(), ship.linear_velocity.length()])
@@ -383,10 +380,9 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	P.stick = Vector2.ZERO
 	t.ok(P.deck == ship and P.is_on_floor(), "доплыл и влез по трапу сам, ждать ещё %.0f с" % float(tr.hail))
 	t.ok(tr.told and float(tr.hail) > 0.0, "судно ждёт, что скажет человек")
-	# Судно дрейфует и качается, поэтому место человека смотрим в осях судна.
-	var was := ship.to_local(P.global_position)
+	var was := P.global_position
 	await t.till(func() -> bool: return tr.get("lift", false), 16.0)
-	t.ok(tr.get("lift", false) and ship.to_local(P.global_position).distance_to(was) < 1.5, "промолчал - взяли попутчиком и с места не сдёрнули: %.1f м" % ship.to_local(P.global_position).distance_to(was))
+	t.ok(tr.get("lift", false) and P.global_position.distance_to(was) < 1.5, "промолчал - взяли попутчиком и с места не сдёрнули: %.1f м" % P.global_position.distance_to(was))
 	var from := ship.global_position
 	await t.till(func() -> bool: return ship.side_ladder.pieces.is_empty() and ship.global_position.distance_to(from) > 4.0, 40.0)
 	t.ok(ship.side_ladder.pieces.is_empty(), "пошли дальше и подняли трап: прошли %.0f м, ход %.1f м/с" % [ship.global_position.distance_to(from), ship.linear_velocity.length()])

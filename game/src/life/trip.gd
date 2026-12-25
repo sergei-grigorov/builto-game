@@ -72,7 +72,6 @@ func go(q: Person, dt: float) -> bool:
 		_back = true
 		pts = _done.duplicate()
 		pts.reverse()
-		_doors = _find(q.global_position)  # пока работал, дверь могли навесить: назад идёт уже через неё
 		_i = 0
 		carry = ""
 		return false

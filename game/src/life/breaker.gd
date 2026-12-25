@@ -120,11 +120,6 @@ static func goods(v: Vehicle) -> Array:
 	for st: Dictionary in Hold.boxes(v):
 		for q: Dictionary in st.get("load", []):
 			sum[q.id] = int(sum.get(q.id, 0)) + int(q.get("n", 1))
-	var wet := pails(v)
-	if wet > 0:
-		# Открытую бочку в шлюпку не возьмёшь: воду из неё берут вёдрами.
-		sum.bucket_water = int(sum.get("bucket_water", 0)) + wet
-		sum.bucket = int(sum.bucket) - wet
 	var out := []
 	for id: String in sum:
 		if Items.has(id) and int(sum[id]) > 0:
@@ -134,29 +129,6 @@ static func goods(v: Vehicle) -> Array:
 		var y := rank(b[0])
 		return x < y if x != y else Court.value(a[0]) / _kg(a[0]) > Court.value(b[0]) / _kg(b[0]))
 	return out
-
-
-const PAILS := 6  # больше вёдер воды в шлюпки не ставят
-
-
-static func pails(v: Vehicle) -> int:
-	return mini(PAILS, mini(Stock.pails(v), Hold.count(v, "bucket")))
-
-
-static func have(v: Vehicle, id: String) -> int:
-	return Hold.count(v, id) + (pails(v) if id == "bucket_water" else 0)
-
-
-static func take(v: Vehicle, id: String, n: int) -> bool:
-	if have(v, id) < n:
-		return false
-	var k := mini(n, Hold.count(v, id))
-	if k > 0:
-		Hold.take(v, id, k)
-	if n > k:
-		Hold.take(v, "bucket", n - k)
-		Stock.scoop(v, n - k)
-	return true
 
 
 ## Сколько мест, сколько людей, что войдёт и что уйдёт на дно. quick - бегут: ходок до берега не будет.
@@ -350,7 +322,6 @@ func _begin(k: String, v: Vehicle, save: bool) -> void:
 	s.court.runs_stop_all()
 	for j: Dictionary in s.mend.chores.duplicate():
 		s.mend.drop(j)
-	s.stock.halt()
 	for l in s.boats.duplicate():
 		if l._step != "land":
 			l._drop()
@@ -1348,8 +1319,8 @@ func _pick_load() -> Dictionary:
 	while not list.is_empty():
 		var id: String = list[0][0]
 		var one := _kg(id)
-		var there := have(job.v, id)
-		if there <= 0 or int(list[0][1]) <= 0:
+		var have := Hold.count(job.v, id)
+		if have <= 0 or int(list[0][1]) <= 0:
 			list.pop_front()
 			continue
 		var to: Lifeboat = null
@@ -1369,7 +1340,7 @@ func _pick_load() -> Dictionary:
 				return {}
 			list.pop_front()  # крупное не влезло: может, войдёт что помельче
 			continue
-		var n := mini(mini(there, int(list[0][1])), maxi(1, floori(minf(CARRY, room) / one)))
+		var n := mini(mini(have, int(list[0][1])), maxi(1, floori(minf(CARRY, room) / one)))
 		list[0][1] = int(list[0][1]) - n
 		return {"k": "save", "id": id, "n": n, "to": to, "p": "store"}
 	return {}
@@ -1399,11 +1370,10 @@ func _save(mind: Mate, q: Person, j: Dictionary, dt: float) -> void:
 		return
 	if j.p == "store":
 		if not j.has("box"):
-			var butt: Build.Piece = Stock.near(v, "water", mind.post.at, int(Stock.PAIL)) if j.id == "bucket_water" and Hold.count(v, j.id) == 0 else null
-			j.box = Magazine.beside(v, butt) if butt else s.mend._store(v, mind.post.at)
+			j.box = s.mend._store(v, mind.post.at)
 		if s.mend._go(mind, q, j, dt, j.box, 0.0, 2.3) and s.mend._work(mind, q, j, dt, "lift", 0.9):
-			var n := mini(int(j.n), have(v, j.id))
-			if n <= 0 or not take(v, j.id, n):
+			var n := mini(int(j.n), Hold.count(v, j.id))
+			if n <= 0 or not Hold.take(v, j.id, n):
 				j.done = true
 				return
 			j.n = n

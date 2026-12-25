@@ -1,7 +1,7 @@
 class_name Cargo
 ## Груз: палеты и тюки, в которые складывают вещи, и крепление чего угодно верёвкой к палубе.
 
-const KG: Dictionary = {"pallet": 420.0, "bale": 130.0, "crate": 240.0, "trunk": 180.0, "keg": 160.0, "shotbox": 260.0, "powderkeg": 60.0}
+const KG: Dictionary = {"pallet": 420.0, "bale": 130.0, "crate": 240.0, "trunk": 180.0, "keg": 160.0}
 const OPEN: Array[String] = ["pallet"]  # груз лежит поверх, у остальных он внутри
 
 
@@ -15,8 +15,6 @@ static func weight(st: Dictionary) -> float:
 
 
 static func note(st: Dictionary) -> String:
-	if Stock.has(st.id):
-		return Stock.note(st)
 	var a: Array = st.get("load", [])
 	if a.is_empty():
 		return Lang.t("пусто")
@@ -39,7 +37,7 @@ static func box_for(id: String, i := 0) -> String:
 
 
 static func size(id: String) -> Vector3:
-	return Stock.SIZE[id] if Stock.has(id) else {"crate": Vector3(0.82, 0.62, 0.62), "trunk": Vector3(0.92, 0.66, 0.54), "keg": Vector3(0.62, 0.84, 0.62)}.get(id, Props.size(id) if Props.has(id) else Vector3.ONE)
+	return {"crate": Vector3(0.82, 0.62, 0.62), "trunk": Vector3(0.92, 0.66, 0.54), "keg": Vector3(0.62, 0.84, 0.62)}.get(id, Props.size(id) if Props.has(id) else Vector3.ONE)
 
 
 static var SORTS: Array = Lang.deep([["Еду", ["food"]], ["Материалы", ["raw", "build"]], ["Инструмент и снаряжение", ["tool", "gear", "wear", "home", "machine"]]])
@@ -47,12 +45,8 @@ static var SORTS: Array = Lang.deep([["Еду", ["food"]], ["Материалы"
 
 ## Уложить стопку в груз. Возвращает, сколько не влезло.
 static func pack(st: Dictionary, q: Dictionary) -> int:
-	if not Stock.takes(st.id, q.id):
-		return int(q.get("n", 1))
 	var one := Items.weight({"id": q.id, "n": 1})
 	var n := mini(int(q.get("n", 1)), int((KG[st.id] - weight(st)) / maxf(one, 0.01)))
-	if Stock.KIND.has(st.id):
-		n = mini(n, Stock.space(st))
 	var left := int(q.get("n", 1)) - maxi(n, 0)
 	if n <= 0:
 		return left
@@ -220,9 +214,6 @@ static func untie(q: Build.Piece) -> LooseItem:
 ## Вид привязанной вещи: она сама и две петли каната поверх.
 static func lashed_view(p: Build.Piece, parent: Node3D) -> void:
 	var st: Dictionary = p.data.st
-	if Stock.has(st.id):
-		Stock.view(p, parent)
-		return
 	if int(p.data.get("ropes", 1)) == 0 and not p.data.has("camp_box") and not st.id in OPEN:
 		Lay.show_heap(st, parent)
 		return
