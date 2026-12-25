@@ -2430,9 +2430,8 @@ func _warn(q: Build.Piece) -> bool:
 ## Неподходящий киль или шпангоут разбивают прямо на месте: доски и палки ложатся рядом.
 ## Чужая постройка: при свидетелях это проступок, и о нём расскажут соседям.
 func _wrong(q: Build.Piece, what := "break", k := 5) -> void:
-	G.folk.hole.touch(q, hit.get("position", q.xf.origin))
 	if q.v and q.v.folk != "":
-		G.folk.culprit.broke(q.v, Hole.hull(q))
+		G.folk.culprit.broke(q.v)
 	Ruin.hit(q)
 	if q.folk > 0 and not q.data.has("trek") and not q.data.has("jail"):
 		G.folk.gossip.spoil(q.xf.origin, what, k)
@@ -2487,7 +2486,6 @@ func _dismantle(q: Build.Piece) -> void:
 	if q.fix == "lamp":
 		Lamps.take(q)
 		return
-	G.folk.hole.touch(q, hit.get("position", q.xf.origin))
 	Ruin.hit(q)
 	var b := G.player.bag
 	q = G.build.strip(q, hit.get("position", q.xf.origin))
