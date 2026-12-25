@@ -99,6 +99,9 @@ func _watch(limit: int, stop := Callable(), s: Vehicle = null) -> Dictionary:
 				o.last = G.sky.time
 		if s and not _strangers(s).is_empty():
 			seen["чужих"] = int(seen["чужих"]) + 1
+			if int(seen["чужих"]) < 4:
+				for q: Person in _strangers(s):
+					print("      чужой на борту: %s, %s, шаги %s, " % [q.pname, q.state, q._steps.map(func(x: Dictionary) -> String: return str(x.get("do", "")))], q.brain, " ", q.brain.get_script().get_global_name() if q.brain else "-", " в осях судна ", s.global_transform.affine_inverse() * q.global_position, " гость ", q.has_meta("guest"))
 		for p: Dictionary in K.list:
 			var k: String = p.st
 			if k == "ship":

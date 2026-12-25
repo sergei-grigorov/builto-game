@@ -846,6 +846,10 @@ func _wreck(t: Node) -> void:
 	t.ok(c.slips.is_empty() and absf(Regard.spirit(s) - was) < 0.05, "снять лагерь по приказу - никто не в обиде: дух %.2f" % Regard.spirit(s))
 
 
+func c_(s: Squad) -> String:
+	return str(s.court.mutiny.riot.get("step", "нет"))
+
+
 ## Ушёл с частью людей: судно ждёт, пока вдали стоит лагерь. Снял лагерь и не идёт - считают дни, повернул назад - счёт сначала.
 func _vigil(t: Node) -> void:
 	await fresh(t, 0)
@@ -876,6 +880,11 @@ func _vigil(t: Node) -> void:
 	land.camp = {"at": G.player.global_position, "huts": 1, "ids": [], "fire": true, "lent": false}
 	pass_.call(9.0)
 	await t.sec(1.5)
+	if s.vigil.out.is_empty():
+		print("    не ждут: судно %s, ход %s, ведут %s, палуба %s, бунт %s, людей %d" % [is_instance_valid(s.vessel), s.go, v.driven, G.player.deck == v, c_(s), s.mates.size()])
+	t.ok(not s.vigil.out.is_empty(), "команда на вахте ожидания")
+	if s.vigil.out.is_empty():
+		return
 	t.ok(s.mates.size() == 4 and is_instance_valid(v) and v.folk == "" and s.vigil.out.camp, "лагерь стоит девять суток - ждут: %s" % s.vigil.note())
 	t.ok(s.mates.all(func(m: Dictionary) -> bool: return G.sky.time - float(m.fed) < Squad.MEAL * 2.0 and float(m.get("stale", 0.0)) < 0.6), "едят из трюма: хлеба %d, засиделись на %.2f" % [Hold.count(v, "bread"), float(s.mates[0].get("stale", 0.0))])
 	land.camp = {}

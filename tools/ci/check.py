@@ -5,7 +5,8 @@
   check.py run "<пачка>"    прогнать пачку на этой машине, по три сразу
 
 Пачка: «сценарий,буквы,минуты,пометки» через точку с запятой. Полный список - check.list. Строка «прогоны: elder jes; shop o; menu»
-в сообщении коммита оставляет только названное; «save +BUILTO_RELOAD» - то же с такой переменной окружения.
+в сообщении коммита оставляет только названное; «save +BUILTO_RELOAD» - то же с такой переменной окружения, «shipyard k13 =1700» - с таким
+пределом в секундах.
 """
 import json
 import os
@@ -24,7 +25,8 @@ SEED = "7"
 LANES = 3  # прогонов сразу: ядер два, но половину времени прогон ждёт часов
 AIM = 11  # минут на машину
 MOST = 14  # машин
-LIMIT = 20 * 60  # секунд на прогон
+LIMIT = 20 * 60  # секунд на прогон, если не сказано иное
+AGAIN = 15 * 60  # провал дольше этого второй раз не гоняем: машине отпущено 45 минут
 QUIET = 240  # после ошибки в коде прогон часто замирает: столько ждём вывода и снимаем
 LOGS = os.environ.get("CHECK_LOGS", "/tmp/check")
 
@@ -45,15 +47,16 @@ def wanted(full, text):
         return full
     out = []
     for p in asked:
-        env = [w[1:] for w in p if re.fullmatch(r"\+BUILTO_\w+", w)]
-        p = [w for w in p if w[0] != "+"]
+        env = [w[1:] for w in p if re.fullmatch(r"\+BUILTO_\w+", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}", w)]
+        p = [w for w in p if w[0] not in "+="]
         was = len(out)
         same = [q for q in full if q[0] == p[0]]
         if len(p) == 1:
             out += same or [(p[0], "", 3.0, "")]
         for part in p[1:]:
             out += [q for q in same if q[1] == part] or [(p[0], part, max(2.0, 1.2 * len(part)), "")]
-        out[was:] = [(a, b, t, " ".join([d] * bool(d) + env)) for a, b, t, d in out[was:]]
+        least = max([int(w[1:]) / 120 for w in env if w[0] == "="], default=0.0)  # просят долгий предел - значит, долгий
+        out[was:] = [(a, b, max(t, least), " ".join([d] * bool(d) + env)) for a, b, t, d in out[was:]]
     return out
 
 
@@ -85,16 +88,17 @@ def play(what, letters, flags, log):
     t = time.monotonic()
     with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
         # Своя папка у каждого: миры и настройки соседей не мешают.
-        env = os.environ | {k: "1" for k in flags if k != "дым"} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
+        env = os.environ | {k: "1" for k in flags if k.startswith("BUILTO_")} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
         p = subprocess.Popen([GODOT, "--headless", "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+        limit = min(2100, next((int(k[1:]) for k in flags if k[0] == "="), LIMIT))
         size, still, why = 0, t, ""
         while p.poll() is None and not why:
             time.sleep(0.5)
             now, was = time.monotonic(), size
             size = os.path.getsize(log)
             still = now if size != was else still
-            if now - t > LIMIT:
+            if now - t > limit:
                 why = "не уложился"
             elif now - still > 20 and (b := open(log, "rb").read()) and (b"'new' on a null value" in b or now - still > QUIET and b"SCRIPT ERROR" in b):
                 why = "замер после ошибки"
@@ -121,7 +125,7 @@ def check(job):
     what, letters, _, flags = job
     flags = flags.split()
     smoke = "дым" in flags
-    tag = " ".join([letters] * bool(letters) + [k for k in flags if k != "дым"])
+    tag = " ".join([letters] * bool(letters) + [k for k in flags if k.startswith("BUILTO_")])
     if what != "menu" and not os.path.exists(f"{ROOT}/game/tests/run_{what}.gd"):
         return row(what, tag, 0, 0, 0, "пропуск: нет такого прогона", [], []), True, ""
     total = 0
@@ -144,7 +148,7 @@ def check(job):
         if not bad:
             return row(what, tag, rc, total, turn, note, [first] if first else [], []), True, ""
         # Ошибка в коде случайной не бывает, а замерший прогон второй раз съест столько же.
-        if errs or rc == 124 or turn == 2:
+        if errs or rc == 124 or turn == 2 or sec > AGAIN:
             return row(what, tag, rc, total, turn, note, fails, errs), False, text
         first = "заход 1: " + "; ".join(fails or [why])
     raise AssertionError

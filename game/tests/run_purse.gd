@@ -61,6 +61,14 @@ func _land(only: String) -> void:
 	T.ok(s.make_camp(at) == "", "лагерь в %.0f м от деревни" % G.flat(at).distance_to(G.flat(v.fire)))
 	if s.depot == Vector3.INF:
 		s.depot = Parcel.camp_at(s)
+	# Дойти и разбить лагерь: до того заняты.
+	Engine.time_scale = 4.0
+	for i in 200:
+		await T.sec(1.0)
+		if s.trade._hands().size() >= 3 and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null and G.flat(s.person(m).global_position).distance_to(G.flat(s.depot)) < 20.0):
+			break
+	Engine.time_scale = 1.0
+	print("    свободны: ", s.trade._hands().size(), " дела: ", s.mates.map(func(m: Dictionary) -> Array: return [m.job, m.get("out", false), m.get("away", false), m.has("held"), m.get("watch", false), m.get("weak", false), s.person(m) != null]))
 	if only.contains("a"):
 		_sums(v, s)
 	if only.contains("t"):
@@ -218,6 +226,10 @@ func _shop(v: Dictionary, s: Squad) -> void:
 	shop.merge({"k": "goods", "shelf": {"rope": 10, "bread": 10}, "raw": {}}, true)
 	v.shops = [shop]
 	var S := G.folk.shops
+	for i in 120:
+		if S.refuse(v, shop) == "":
+			break
+		await T.sec(1.0)
 	T.ok(s in Errand.purses(P.global_position), "казна отряда видна у прилавка")
 	var no := S.deal(v, shop, {"rope": 4}, {}, true, 0, s)
 	T.ok(no != "" and P.bag.count("rope") == 0 and s.count("coin") == 200, "себе купленное на казну не забрать: %s" % no)

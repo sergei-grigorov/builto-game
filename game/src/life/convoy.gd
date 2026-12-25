@@ -316,7 +316,8 @@ func _mind_me(r: Run, dt: float) -> void:
 		"lead":
 			if h.how == "rope" and not h.has("spot"):
 				h.spot = G.arr(_spot(r))
-			if p.distance_to(to) < 1.5:
+			# У костра точное место не важно: сел рядом - и ладно.
+			if p.distance_to(to) < (2.4 if h.how == "rope" else 1.5):
 				_arrived(r)
 		"out":
 			if to == Vector3.INF or p.distance_to(to) < 1.6:

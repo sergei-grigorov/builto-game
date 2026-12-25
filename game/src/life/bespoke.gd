@@ -49,15 +49,20 @@ static func source(v: Dictionary) -> Dictionary:
 	return best
 
 
+## Сколько такое стоит в городе. Тяжёлое держат поштучно, поэтому от запаса цена не скачет.
+static func town(v: Dictionary, id: String) -> float:
+	return Folk.price(id) * Market.MARGIN * clampf(1.0 - float(v.rep) * 0.002, 0.75, 1.2) * G.folk.grudge.dear(v)
+
+
 ## Условия: {cost, down - задаток, days, by, from} или {no}.
 static func terms(v: Dictionary, id: String) -> Dictionary:
-	var town := Folk.price(id) * Market.MARGIN * clampf(1.0 - float(v.rep) * 0.002, 0.75, 1.2) * G.folk.grudge.dear(v)
+	var there := town(v, id)
 	if smith(v):
-		return _terms(town * 1.6, 2.0, "forge", "")
+		return _terms(there * 1.6, 2.0, "forge", "")
 	var s := source(v)
 	if s.is_empty():
 		return {"no": Lang.t("Сами такого не куют, а привезти неоткуда: до города ни дороги, ни судна")}
-	return _terms(town * lerpf(1.7, 2.0, float(s.days) - 2.0), s.days, "town", s.v.id)
+	return _terms(there * lerpf(1.7, 2.0, float(s.days) - 2.0), s.days, "town", s.v.id)
 
 
 static func _terms(cost: float, days: float, by: String, from: String) -> Dictionary:

@@ -22,7 +22,7 @@ const WATER: Array[String] = ["waterskin", "bucket_water", "water_bowl"]
 const DEAR: Array[String] = ["coin", "gunpowder", "arrow", "rope", "cloth", "sailcloth"]
 const MINE: Array[String] = ["tackle", "save", "hew", "step", "leap", "fetch"]
 
-static var DOES: Dictionary = Lang.deep({"tackle": "спускает шлюпку", "save": "несёт припас в шлюпку", "hew": "рубит днище", "step": "идёт к шлюпке", "leap": "прыгает за борт", "fetch": "идёт за капитаном"})
+static var DOES: Dictionary = Lang.deep({"tackle": "спускает шлюпку", "save": "несёт припас в шлюпку", "hew": "рубит днище", "step": "идёт к шлюпке", "leap": "прыгает за борт", "fetch": "идёт за капитаном", "pry": "разбирает судно", "lower": "спускает мачту", "wait": "ждёт у шлюпки"})
 static var SORRY: Array[String] = Lang.list(["Простите, капитан. Не могли мы вас там оставить", "Хоть накажите - а вас бы не бросили", "Любим мы вас, вот и всё", "Зато живой"])
 
 var s: Squad
@@ -232,6 +232,8 @@ static func marked(v: Vehicle, what: String) -> bool:
 func refuse(v: Vehicle) -> String:
 	if on():
 		return Lang.t("Уже этим заняты")
+	if s.strip.on():
+		return Lang.t("Судно разбирают: сперва прикажи отставить")
 	if s.mates.is_empty():
 		return Lang.t("Приказывать некому: набери команду в деревнях")
 	if not s.court.mutiny.riot.is_empty():
@@ -259,6 +261,8 @@ func sink(save: bool) -> String:
 
 
 func _begin(k: String, v: Vehicle, save: bool) -> void:
+	if s.strip.on():
+		s.strip._quit()
 	var p := plan(v, k == "flee")
 	s.go = false
 	v.driven = false
@@ -484,11 +488,11 @@ func back(l: Lifeboat) -> void:
 func _out_of(l: Lifeboat, m: Dictionary) -> void:
 	l.men.erase(m)
 	var q := s.person(m)
-	if q == null or ship() == null:
+	if q == null or not is_instance_valid(l.v):
 		return
 	var mind := q.brain as Mate
 	mind.shore = false
-	mind.ship = job.v
+	mind.ship = l.v
 	mind.post = {"at": l.rim, "yaw": 0.0}
 	mind._goal = {}
 	mind.visit = {}

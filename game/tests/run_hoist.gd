@@ -186,6 +186,7 @@ func _install(t: Node) -> void:
 	var deep := 1e9
 	var peak := -1e9
 	var under := 0
+	var where := {}
 	var seen := {}
 	var roped := 0
 	for i in 900:
@@ -206,6 +207,7 @@ func _install(t: Node) -> void:
 			for h: Lading.Hand in l.hands:
 				if is_instance_valid(h.q) and h.q.global_position.y < l.node.global_position.y - 0.6 and G.flat(h.q.global_position).distance_to(G.flat(l.node.global_position)) < 0.9:
 					under += 1
+					where["%s %d" % [n, h.role]] = int(where.get("%s %d" % [n, h.role], 0)) + 1
 		deep = minf(deep, p.y) if n == "down" else deep
 		await t.sec(0.05)
 	Engine.time_scale = 1.0
@@ -214,7 +216,7 @@ func _install(t: Node) -> void:
 	t.ok(["strap", "up", "over", "down", "draw", "free", "roll", "lash"].all(func(q: String) -> bool: return seen.has(q)), "все шаги были: %s" % [seen.keys()])
 	t.ok(peak > float(Berth.levels(v)[d + 1].y) + 0.8 and deep < y + 1.6, "прошла над палубой и сквозь люк: %.1f -> %.1f, палуба %.1f" % [peak, deep, y])
 	t.ok(roped >= 3, "на канате %d" % roped)
-	t.ok(under == 0, "под грузом никто не стоял: %d" % under)
+	t.ok(under == 0, "под грузом никто не стоял: %d %s" % [under, where])
 	t.ok(Lading.Guns.guns(v).size() == had + 1 and Lading.Guns.guns(v).any(func(p: Build.Piece) -> bool: return Lading.Guns.level(v, p.xf.origin.y) == d and p.xf.origin.x > 0.0), "пушка у люка: %d" % Lading.Guns.guns(v).size())
 	await t.till(func() -> bool: return F.lading.of(v) == null, 40.0)
 	t.ok(F.squad.mates.all(func(m: Dictionary) -> bool: return F.squad.person(m) != null and (F.squad.person(m).brain as Mate).haul == null), "люди свободны")
@@ -345,10 +347,17 @@ func _frame(t: Node, l: Lading.Lift, n: String) -> void:
 	Engine.time_scale = 3.0
 
 
+## Разрывы в пути груза: конец отрезка не там, где начало следующего. Кадры на занятой машине редкие, по ним рывка не измерить.
+func _gaps(l: Lading.Lift) -> float:
+	var most := 0.0
+	for i in l.legs.size() - 1:
+		most = maxf(most, l._at(l.legs[i].b).distance_to(l._at(l.legs[i + 1].a)))
+	return most
+
+
 ## Ход подъёма до конца: сколько раз чужой оказался на борту, стропил ли кто из чужих, что за шаги были.
 func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
-	var r := {"over": 0, "aid": 0, "legs": {}, "jump": 0.0, "out": 0}
-	var was := Vector3.INF
+	var r := {"over": 0, "aid": 0, "legs": {}, "jump": _gaps(l), "out": 0}
 	Engine.time_scale = 3.0
 	var end: float = Time.get_ticks_msec() + most * 1000.0
 	while not l.over and Time.get_ticks_msec() < end:
@@ -357,13 +366,10 @@ func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
 		for q: Variant in aliens:
 			if is_instance_valid(q) and Lading.aboard(v, (q as Person).global_position):
 				r.over += 1
-		if l.now().n == "strap" and l.leg == 0 and l.aids.any(func(h: Lading.Hand) -> bool: return h.there):
+		if l.now().n == "strap" and l.leg == l._shore_end() and l.aids.any(func(h: Lading.Hand) -> bool: return h.there):
 			r.aid += 1
 		if is_instance_valid(l.node):
 			var p := v.global_transform.affine_inverse() * l.node.global_position
-			if was != Vector3.INF:
-				r.jump = maxf(r.jump, p.distance_to(was))
-			was = p
 			r.out += int(absf(p.x) > v._wide * 0.5 + 0.2)
 	Engine.time_scale = 1.0
 	return r
@@ -393,7 +399,7 @@ func _receive(t: Node) -> void:
 	var r := await _watch(t, l, men)
 	t.ok(r.over == 0, "чужих на борту не было: %d" % r.over)
 	t.ok(r.aid > 0, "застропили они: %d" % r.aid)
-	t.ok(l.end == "" and r.jump < 0.5, "груз шёл без скачков: %.2f %s" % [r.jump, l.end])
+	t.ok(l.end == "" and r.jump < 0.2, "груз шёл без скачков: %.2f %s" % [r.jump, l.end])
 	await t.till(func() -> bool: return not got.is_empty(), 20.0)
 	t.ok(got == ["port"] and Lading.Guns.guns(v).size() == had + 1, "встала к пустому люку: %s" % [got])
 	t.ok(men.all(func(q: Variant) -> bool: return is_instance_valid(q) and (q as Person)._steps.is_empty()), "грузчики свободны")
@@ -424,7 +430,13 @@ func _receive(t: Node) -> void:
 	# Появился пустой люк: из трюма её поднимают люком, за борт не вынося.
 	await t.till(func() -> bool: return F.lading.lifts.is_empty(), 30.0)
 	F.crew.vessel = v
-	for q in _guns_at(d, 1.0).slice(0, 1):
+	var up := d
+	for i in range(1, Berth.levels(v).size()):
+		if not _guns_at(i, 1.0).is_empty() and Lading.can(v, i, Lading.GUN, Lading.size({"id": "cannon"})) == "":
+			up = i
+	print("    новый люк на палубе ", up, " из ", Berth.levels(v).size())
+	t.ok(up > 0, "есть пушечная палуба выше трюма: %d" % up)
+	for q in _guns_at(up, 1.0).slice(0, 1):
 		v._free_part(q)
 	var guns := Lading.Guns.guns(v).size()
 	await t.till(func() -> bool: return not F.lading.lifts.is_empty(), 40.0)
@@ -439,7 +451,7 @@ func _receive(t: Node) -> void:
 	r = await _watch(t, l, men)
 	await t.till(func() -> bool: return F.lading.jobs.is_empty(), 30.0)
 	t.ok(l.end == "" and Lading.Guns.guns(v).size() == guns + 1 and Lading.held(v).size() == had, "из трюма встала к люку: пушек %d, в трюме %d %s" % [Lading.Guns.guns(v).size(), Lading.held(v).size(), l.end])
-	t.ok(r.out == 0 and r.jump < 0.5, "через люк, не через борт: за бортом %d, рывок %.2f" % [r.out, r.jump])
+	t.ok(r.out == 0 and r.jump < 0.2 and (up == 0 or r.legs.has("up")), "через люк, не через борт: за бортом %d, разрыв %.2f, %s" % [r.out, r.jump, r.legs.keys()])
 
 
 func _guns_at(d: int, side: float) -> Array:

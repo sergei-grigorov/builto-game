@@ -594,6 +594,8 @@ func _aboard(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	if s.mend.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
+	if s.strip.hand(self, q, dt):
+		return [Vector3.ZERO, 0.0]
 	if _serve(q, dt) or _home_life(q, dt):
 		return [Vector3.ZERO, 0.0]
 	if m.get("watch", false) and s.ashore:

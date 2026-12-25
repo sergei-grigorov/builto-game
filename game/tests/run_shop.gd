@@ -148,9 +148,9 @@ func _trade(t: Node) -> void:
 	for k in 12:
 		S._praise(v, 60)
 	t.ok(float(v.shopped[1]) <= 1.001 and int(v.rep) <= 1, "за сутки имя растёт не больше очка: %.2f" % float(v.shopped[1]))
-	var few := Shops.ask(v, shop, "bread", 1)
+	var few := Shops.ask(v, shop, "bread", 6)
 	shop.shelf.bread = 60
-	t.ok(Shops.ask(v, shop, "bread", 1) <= few, "много - дешевле: %d и %d" % [few, Shops.ask(v, shop, "bread", 1)])
+	t.ok(Shops.ask(v, shop, "bread", 6) < few, "много - дешевле: шесть хлебов %d и %d" % [few, Shops.ask(v, shop, "bread", 6)])
 	shop.shelf.bread = 6
 	v.rep = -40
 	t.ok(S.refuse(v, shop) != "", "дурному не продают")
@@ -158,10 +158,16 @@ func _trade(t: Node) -> void:
 	G.sky.time = floorf(G.sky.time) + 12.9 / 24.0
 	t.ok(S.refuse(v, shop).contains("Обед"), "обед: %s" % S.refuse(v, shop))
 	G.sky.time = floorf(G.sky.time) + 0.42
-	t.ok(S.deliver(v, [{"id": "bread", "n": 1}], {"p": P.global_position}) != "" or true, "доставка: точка есть")
-	await t.sec(1.2)
+	await t.stand(Shops.frame(shop) * Vector3(0.8, 0.6, -3.3))
+	await t.sec(1.5)
 	await t.aim((S.keeper(v, shop) as Person).global_position + Vector3(0, 1.3, 0) if S.keeper(v, shop) else was)
-	print("    ", t.names())
+	t.ok(str(t.names()).contains("Торговать"), "у лавочника есть «Торговать»: %s" % t.names())
+	var goods: Variant = S._views.get("%s:%d" % [v.id, i])
+	if is_instance_valid(goods) and (goods as Node).get_child_count() > 0:
+		await t.aim(((goods as Node).get_child(0) as Node3D).global_position + Vector3(0, 0.08, 0))
+		t.ok(str(t.names()).contains("Купить"), "вещь на прилавке продают: %s" % t.names())
+	else:
+		t.ok(false, "товара на прилавке не видно")
 	G.hud.open("shop", [v, i])
 	await t.sec(0.5)
 	t.ok(G.hud.screen is ShopScreen and (G.hud.screen as ShopScreen)._grids[0].get_child_count() == 1, "экран: плиток %d" % (G.hud.screen as ShopScreen)._grids[0].get_child_count())
@@ -178,12 +184,13 @@ func _work(t: Node) -> void:
 	await t.stand(Shops.frame(shop) * Vector3(4.0, 0.6, -13.0))
 	G.sky.time = floorf(G.sky.time) + 0.44
 	Engine.time_scale = 4.0
-	var busy := false
+	var seen := {}  # лямбда меняет только словарь: простые переменные она берёт копией
 	await t.till(func() -> bool:
-		busy = busy or shop.has("job")
+		if shop.has("job"):
+			seen[shop.job.out] = true
 		return Shops.on_shelf(shop, "meat_cooked") >= 3 and Shops.on_shelf(shop, "bread") >= 1, 60.0)
 	Engine.time_scale = 1.0
-	t.ok(busy and Shops.on_shelf(shop, "meat_cooked") >= 3 and Shops.on_shelf(shop, "bread") >= 1 and (shop.raw as Dictionary).is_empty(), "сырое стало жареным и хлебом: %s, сырья %s" % [shop.shelf, shop.raw])
+	t.ok(seen.has("meat_cooked") and seen.has("bread") and Shops.on_shelf(shop, "meat_cooked") >= 3 and Shops.on_shelf(shop, "bread") >= 1 and (shop.raw as Dictionary).is_empty(), "сырое стало жареным и хлебом: %s, сырья %s" % [shop.shelf, shop.raw])
 	var craft := _shop("craft")
 	craft.raw = {"stick": 6, "stone": 6, "fiber": 12, "feather": 4}
 	craft.shelf = {}
@@ -305,13 +312,14 @@ func _bespoke(t: Node) -> void:
 	t.ok(shop.order.st == "make" and B.collect(v, shop) != "", "раньше срока не отдают")
 	# Срок подошёл: выкатывают люди.
 	G.sky.time = ceilf(float(shop.order.due)) + 0.42
-	var rolled := false
+	var rolled := {}
 	Engine.time_scale = 3.0
 	await t.till(func() -> bool:
-		rolled = rolled or F.people.any(func(p: Variant) -> bool: return is_instance_valid(p) and (p as Person).village == v and not (p as Person)._steps.is_empty() and str((p as Person)._steps[0].get("carry", "")) == "cannon")
+		if F.people.any(func(p: Variant) -> bool: return is_instance_valid(p) and (p as Person).village == v and not (p as Person)._steps.is_empty() and str((p as Person)._steps[0].get("carry", "")) == "cannon"):
+			rolled.on = true
 		return shop.order.st == "ready", 90.0)
 	Engine.time_scale = 1.0
-	t.ok(shop.order.st == "ready" and rolled, "готова, к мастерской её выкатил человек: %s" % shop.order.st)
+	t.ok(shop.order.st == "ready" and rolled.has("on"), "готова, к мастерской её выкатил человек: %s" % shop.order.st)
 	await t.sec(2.5)
 	t.ok(is_instance_valid(B._r(shop.order).get("node")), "стоит на виду: %s" % Bespoke.say(v, shop.order))
 	await _open(t, shop)
@@ -365,20 +373,21 @@ func _bespoke(t: Node) -> void:
 		return
 	on[0].at = float(on[0].way) - 40.0
 	Engine.time_scale = 3.0
-	var seen := false
+	var seen := {}
 	await t.till(func() -> bool:
 		for m: Variant in F.trek._men.get(on[0].id, []):
-			seen = seen or is_instance_valid(m) and (m as Person).brain._pack == "cannon"
+			if is_instance_valid(m) and (m as Person).brain._pack == "cannon":
+				seen.on = true
 		return shop.order.st == "ready", 150.0)
 	Engine.time_scale = 1.0
 	t.ok(shop.order.st == "ready", "довезли и выкатили к мастерской: %s, на складе %d" % [shop.order.st, Market.have(v, "cannon")])
-	print("    путников с пушкой видели: ", seen)
+	t.ok(seen.has("on"), "пушку катит путник, его видно")
 	# В городе пушка стоит готовая и дешевле.
 	shop.erase("order")
 	v.city = true
 	t.ok(Bespoke.offers(v, shop).is_empty() and Shops.pick_job(v, shop).get("out", "") == "cannon", "в городе льют про запас")
 	shop.shelf.cannon = 1
-	t.ok(Shops.ask(v, shop, "cannon", 1) < int(q.cost), "в городе дешевле: %d и %d" % [Shops.ask(v, shop, "cannon", 1), int(q.cost)])
+	t.ok(Shops.ask(v, shop, "cannon", 1) * 1.6 <= int(q.cost), "в городе дешевле: %d и %d" % [Shops.ask(v, shop, "cannon", 1), int(q.cost)])
 	v.city = false
 
 
@@ -435,4 +444,28 @@ func _shots(t: Node) -> void:
 	w._where()
 	await t.sec(0.4)
 	await t.shot("sh_send")
+	G.hud.close()
+	# Заказ пушки: экран, готовая у мастерской.
+	var cs := _shop("craft")
+	v.city = false
+	v.knows.iron = true
+	t.give("coin", 400)
+	await _open(t, cs)
+	G.hud.open("shop", [v, (v.shops as Array).find(cs), "order"])
+	await t.sec(0.6)
+	await t.shot("sh_order")
+	G.hud.close()
+	t.ok(S.bespoke.place(v, cs, "cannon") == "", "заказ принят")
+	cs.order.tie = {"k": "none"}
+	cs.order.st = "roll"
+	cs.order.held = G.sky.time
+	cs.order.at = G.arr(Bespoke._yard(cs, Items.get_def("cannon").part.size))
+	cs.order.st = "ready"
+	await t.sec(2.6)
+	var at := G.vec(cs.order.at)
+	var from := at + (Shops.frame(cs) * Vector3(0, 0, -7.0) - Shops.frame(cs).origin).normalized() * 4.2 + Vector3(0, 1.7, 0)
+	await _look(t, from, at + Vector3(0, 0.5, 0), "sh_ready")
+	G.hud.open("shop", [v, (v.shops as Array).find(cs), "order"])
+	await t.sec(0.6)
+	await t.shot("sh_order2")
 	G.hud.close()

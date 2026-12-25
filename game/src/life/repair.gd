@@ -385,6 +385,8 @@ static func word(j: Dictionary) -> String:
 
 ## Главный вход: зовёт Mate, когда человек на борту. true - занят борьбой за судно, прочее подождёт.
 func hand(mind: Mate, q: Person, dt: float) -> bool:
+	if not mind.chore.is_empty() and mind.chore.k in Strip.MINE:
+		return false  # разбирает судно, дело недолгое
 	if mind.chore.is_empty():
 		if leaks.is_empty() and mind.ship.water < DRY:
 			return false
@@ -571,7 +573,13 @@ static func openings(v: Vehicle) -> Array:
 	var masts := []
 	for p in v.parts:
 		var form: String = p.data.get("form", "")
-		if p.item == "ladder":
+		if p.item == "ladder" and p.data.has("tilt"):
+			# Наклонная: лезут с той стороны, куда она спускается, а к верху подходят с другой - там нет поручня.
+			var head := p.xf * Vector3(0, p.size.y * 0.5, 0)
+			var run := (p.xf * Vector3(0, -p.size.y * 0.5, 0) - head) * Vector3(1, 0, 1)
+			var n := run.normalized() if run.length() > 0.05 else (p.xf.basis.z * Vector3(1, 0, 1)).normalized()
+			out.append({"at": head + n * 0.38, "n": n, "own": true, "in": head - n * 0.5})
+		elif p.item == "ladder":
 			var n := (p.xf.basis.z * Vector3(1, 0, 1)).normalized()
 			out.append({"at": p.xf.origin + n * 0.38 + Vector3(0, p.size.y * 0.5, 0), "n": n, "own": true})
 		elif form == "mast" or p.item == "mast":
@@ -640,7 +648,7 @@ static func route(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	if absf(a.y - b.y) < 0.75:
 		if Vector2(a.x - b.x, a.z - b.z).length() < 1.8:
 			return [b]
-		return [Vector3(lane, a.y, a.z), Vector3(lane, b.y, b.z), b]
+		return Berth.clear(v, a, [Vector3(lane, a.y, a.z), Vector3(lane, b.y, b.z), b])
 	var up := b.y > a.y
 	var mid := []
 	for l: Dictionary in Berth.levels(v):
@@ -653,16 +661,22 @@ static func route(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	var out := []
 	var at := a
 	for i in mid.size():
-		var h: Vector3 = shaft(v, (at.z + b.z) * 0.5, mid[i]).at
+		var o := shaft(v, (at.z + b.z) * 0.5, mid[i])
+		var h: Vector3 = o.at
 		var to: float = b.y if i == mid.size() - 1 else mid[i] if up else mid[i + 1]
 		if Vector2(at.x - h.x, at.z - h.z).length() > 1.4:
 			out.append(Vector3(lane, at.y, at.z))
+		if not up and o.has("in"):
+			out.append(Vector3(o["in"].x, at.y, o["in"].z))
 		out.append_array([Vector3(h.x, at.y, h.z), Vector3(h.x, to, h.z)])
 		at = Vector3(h.x, to, h.z)
+		if up and o.has("in"):
+			at = Vector3(o["in"].x, to, o["in"].z)
+			out.append(at)
 	if Vector2(b.x - at.x, b.z - at.z).length() > 1.4:
 		out.append(Vector3(lane, b.y, b.z))
 	out.append(b)
-	return out
+	return Berth.clear(v, a, out)
 
 
 var _rungs := {}  # приставные трапы, что спустили в люки на время работ

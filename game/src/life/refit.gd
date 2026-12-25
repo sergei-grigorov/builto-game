@@ -206,6 +206,7 @@ class Job extends RefCounted:
 	var _look := -1
 	var _fresh := false  # только что загрузили: караул уже у вещей
 	var _pyre := -1.0
+	var stones := -1.0  # камни в трюме до разгрузки: без груза их подсыпают, потом лишнее выбрасывают
 	var _exit := Vector3.INF
 	var _can: Dictionary = {}
 	var _held := {"heavy": true, "rope": true, "spar": true}  # чего ещё ждут остальные
@@ -248,6 +249,8 @@ class Job extends RefCounted:
 				s.task = "rig"
 				return Lang.t("Судно укомплектовано, осталось оснастить мачты. Материал берём из трюма")
 			return Lang.t("Судно и так укомплектовано") if no.is_empty() else Lang.t("Нести нечего. Не хватает: %s") % Refit.names(no)
+		if what == "out" and stones < 0.0:
+			stones = float(_keel().get("ballast", -1.0))
 		mode = what
 		stop = false
 		things.append_array(add)
@@ -260,6 +263,12 @@ class Job extends RefCounted:
 		n = 0
 		v.moored = true
 		return ""
+
+	func _keel() -> Dictionary:
+		for p in v.parts:
+			if p.data.get("form", "") == "keel":
+				return p.data
+		return {}
 
 	func aboard(q: Person) -> bool:
 		var o := v.global_transform.affine_inverse() * q.global_position
@@ -1354,6 +1363,10 @@ class Job extends RefCounted:
 			G.say(Lang.t("Судно разгружено до корпуса, всё на берегу под караулом") + tail, "ok")
 			things.assign(things.filter(func(t: Dictionary) -> bool: return t.w == "shore"))
 			return
+		if stones >= 0.0 and not any(["shore"]) and _keel().has("ballast"):
+			_keel().ballast = minf(stones, float(_keel().ballast))
+			v._load_dirty = true
+			stones = -1.0
 		var no := lacks()
 		if _bare_masts():
 			s.task = "rig"
@@ -1494,7 +1507,7 @@ class Job extends RefCounted:
 				q.at = t.at
 				q.lying = true
 			list.append(q)
-		return {"id": id, "at": v.global_position, "len": v._len, "mode": mode, "stop": stop, "yard": yard, "total": total, "n": n, "next": _next, "things": list, "sea": s != null and s.sea}
+		return {"id": id, "at": v.global_position, "len": v._len, "mode": mode, "stop": stop, "yard": yard, "total": total, "n": n, "next": _next, "stones": stones, "things": list, "sea": s != null and s.sea}
 
 	## Мир загружен: найти своё судно и продолжить. Что было в руках, лежит там, куда несли.
 	func _revive(dt: float) -> void:
@@ -1515,6 +1528,7 @@ class Job extends RefCounted:
 			total = int(wake.total)
 			n = int(wake.n)
 			_next = int(wake.next)
+			stones = float(wake.get("stones", -1.0))
 			things.assign(wake.things)
 			wake = {}
 			_fresh = true

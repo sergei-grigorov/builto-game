@@ -96,7 +96,7 @@ static func sells(shop: Dictionary) -> Array:
 
 ## Цена с учётом того, что лежит на прилавке: чего много - дешевле.
 static func ask(v: Dictionary, shop: Dictionary, id: String, n: int) -> int:
-	return Market.ask(v, id, n, on_shelf(shop, id))
+	return ceili(Bespoke.town(v, id) * n) if id in Bespoke.HEAVY else Market.ask(v, id, n, on_shelf(shop, id))
 
 
 static func bid(v: Dictionary, shop: Dictionary, id: String, n: int) -> int:

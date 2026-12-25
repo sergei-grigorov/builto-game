@@ -63,6 +63,12 @@ func run(t: Node, seed_v: int) -> void:
 		await t.get_tree().physics_frame
 		await t.get_tree().process_frame
 		P.acts._scan()
+		if not P.acts.label.contains(Lang.t("Морская вода")):
+			var eye := P.eye()
+			var d := P.look()
+			var ray := G.ray(eye, eye + d * 3.6, G.LAYER_VEHICLE | G.LAYER_BUILD | G.LAYER_TERRAIN)
+			var on: Variant = ray.get("collider")
+			print("      глаза ", v.global_transform.affine_inverse() * eye, " взгляд ", d, " вода ", G.world.water_level(P.global_position.x, P.global_position.z), " глаз над ней ", eye.y - G.world.water_level(eye.x, eye.z), " точка ", P.acts._water_hit(eye, d), " луч ", ray.get("position", "-"), " ", on, " ", (on as Vehicle).piece_at(int(ray.shape)).item if on is Vehicle and (on as Vehicle).piece_at(int(ray.shape)) else "-", " в воде ", P.in_water, " прицел ", P.acts.hit)
 		t.ok(P.acts.label.contains(Lang.t("Морская вода")), "%s: за бортом вода есть: %s" % [name, P.acts.label.get_slice("\n", 0)])
 		v.lost = true
 		v.queue_free()

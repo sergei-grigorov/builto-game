@@ -239,9 +239,32 @@ shipyard k13 10
 report wfs 3
 report lcpb 4
 
-# Появятся, когда вольются
-magazine - 3
-purse - 3
-refit - 3
-breaker - 3
-wait - 3
+# Новое в 1.5.0
+ledger - 3
+air vs 3
+air gkl 4
+purse at 4
+purse sh 4
+purse l 3
+purse gd 4
+purse e 3
+refit k 3
+refit q 5
+refit b 4
+refit ng 3
+breaker k 3
+breaker sn 4
+breaker fc 4
+breaker yh 4
+breaker r 3
+breaker dw 4
+
+# Появятся, когда вольются: чего нет в коде, то пропускается само
+magazine m 4
+magazine f 3
+magazine w 4
+magazine a 4
+magazine sd 4
+wait - 4
+pole - 3
+court - 4

@@ -820,6 +820,7 @@ func _send_man(p: Dictionary, r: Dictionary) -> void:
 		q.state = "idle"
 		q.brain = w
 		p.man = G.arr(q.global_position)
+		p.held = false  # новый человек сперва дойдёт до ноши
 	else:
 		if Brain.seen(at + Vector3(0, 1, 0), 45.0):
 			return  # на глазах из воздуха не появляются

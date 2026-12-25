@@ -198,6 +198,9 @@ func _show() -> void:
 		"sink":
 			_sinking()
 			return
+		"apart":
+			_apart()
+			return
 	if _s.breaker.on():
 		_leaving()
 		return
@@ -515,7 +518,7 @@ func _ship_orders(ship: Vehicle) -> void:
 	_rows(Lang.t("Конец судна"), [[Lang.t("Пустить ко дну..."), func() -> void:
 		_page = "sink"
 		_sure = false
-		_show()]], 2)
+		_show()], [Lang.t("Разобрать судно..."), _apart_page, _s.strip.on()]], 2)
 
 
 var _save_goods := true  # спасать ли имущество
@@ -550,6 +553,58 @@ func _sinking() -> void:
 		_show()]], 2)
 
 
+func _apart_page() -> void:
+	_page = "apart"
+	_sure = false
+	_show()
+
+
+var _where := "slip"  # где разбирать: slip - на стапеле, sea - на воде
+
+
+## Разобрать судно: где, что вернётся, и точно ли. Идёт работа - остановить.
+func _apart() -> void:
+	var b := _s.strip
+	_box.add_child(Kit.label(Lang.t("Разобрать судно"), 18, Kit.IV, true))
+	if b.on():
+		_box.add_child(Kit.wrap(Lang.up(b.note()), 17, Kit.IV))
+		_rows("", [[Lang.t("Отставить разборку"), func() -> void:
+			_page = ""
+			_say(b.stop())], [Lang.t("Назад"), func() -> void:
+			_page = ""
+			_show()]], 2)
+		return
+	var y := b.hull()
+	if y == null:
+		_page = ""
+		_say(Lang.t("Судна рядом нет"), "bad", true)
+		return
+	if y.host == null:
+		_where = "slip"
+	var pick := func(where: String) -> void:
+		_where = where
+		_sure = false
+		_show()
+	_rows(Lang.t("Где"), [[Lang.t("На стапеле"), pick.bind("slip"), _where == "slip"], [Lang.t("На воде"), pick.bind("sea"), _where == "sea"]], 2)
+	_box.add_child(Kit.wrap(b.brief(_where), 17, Kit.IV))
+	_rows("", [[Lang.t("Точно? Судна не станет") if _sure else Lang.t("Разобрать"), func() -> void:
+		var no := b.refuse(_where)
+		if no != "":
+			_say(no, "bad")
+			return
+		if not _sure:
+			_sure = true
+			_show()
+			return
+		_sure = false
+		_page = ""
+		var r := b.order(_where)
+		_say(r, "ok" if b.on() else "bad"), _sure], [Lang.t("Назад"), func() -> void:
+		_page = ""
+		_sure = false
+		_show()]], 2)
+
+
 ## Уходят с судна: куда плыть шлюпкам и не передумать ли.
 func _leaving() -> void:
 	var b := _s.breaker
@@ -576,6 +631,10 @@ func _refit(ship: Vehicle) -> void:
 ## Пушечные люки: открыть и выкатить пушки или закатить и задраить. Всё судно разом или одна палуба.
 func _hatches(ship: Vehicle) -> void:
 	var B := ship.battery
+	var covers := Hatch.lids(ship, true).size()
+	var both := covers + Hatch.lids(ship, false).size()
+	if both > 0:
+		_rows(Lang.t("Люки в палубах: открыто %d из %d") % [covers, both], [[Lang.t("Откинуть крышки"), _covers.bind(false), covers == both], [Lang.t("Закрыть крышки"), _covers.bind(true), covers == 0]], 2)
 	if B.slots.is_empty():
 		return
 	var up := Battery.open_ports(ship).size()
@@ -586,6 +645,14 @@ func _hatches(ship: Vehicle) -> void:
 	for i in rows.size():
 		var name: String = Lang.t("Нижняя палуба") if i == 0 else Lang.t("Верхняя палуба") if i == rows.size() - 1 else Lang.t("Средняя палуба") if rows.size() == 3 else Lang.t("%d-я палуба снизу") % (i + 1)
 		_rows("", [[Lang.t("%s: открыть") % name, _lids.bind("open", rows[i])], [Lang.t("%s: задраить") % name, _lids.bind("shut", rows[i])]], 2)
+
+
+func _covers(shut: bool) -> void:
+	if _s.ashore:
+		_say(Lang.t("Сначала все на борт"), "bad")
+		return
+	var n := _s.vessel.battery.cover(shut)
+	_say(Lang.t("Люки в палубах и так закрыты") if n == 0 and shut else Lang.t("Люки в палубах и так открыты") if n == 0 else Lang.t("Закрыть люки в палубах: %d") % n if shut else Lang.t("Открыть люки в палубах: %d") % n)
 
 
 func _lids(what: String, row: int) -> void:
@@ -784,10 +851,8 @@ func _fair() -> void:
 		_many.of = "%s:%d" % [v.id, days]
 		_many.sell = t.offer(v, days)
 		_many.buy = {}
-	var k := -1
-	_rows(Lang.t("С кем торговать"), towns.map(func(q: Dictionary) -> Array:
-		k += 1
-		var n := k
+	_rows(Lang.t("С кем торговать"), range(towns.size()).map(func(n: int) -> Array:
+		var q: Dictionary = towns[n]
 		return [Lang.t("%s, %d м") % [q.name, roundi(G.flat(q.fire).distance_to(G.flat(from)))], func() -> void:
 			_many.town = n
 			_show(), n == i]))
@@ -872,6 +937,8 @@ func _land_orders(ship: Vehicle) -> void:
 		var holes := Repair.survey(dry)
 		if not holes.is_empty():
 			_rows(Lang.t("Судно на стапеле. %s") % _s.mend.note(holes), [[Lang.t("Заделать пробоины"), func() -> void: _lay(_s.mend.lay(), "mend")]], 2)
+	if _s.strip.on() or dry != null or ship != null and _s.can_dock():
+		_rows(Lang.t("Конец судна"), [[Lang.t("Разобрать судно..."), _apart_page, _s.strip.on()]], 2)
 	_rows(Lang.t("Лодка"), [[Lang.t("Построить шлюпку"), _boat], [Lang.t("Вытащить на берег"), func() -> void: _tug(true)], [Lang.t("Спустить на воду"), func() -> void: _tug(false)]])
 	_rows(Lang.t("Плот"), [[Lang.t("Связать плот"), func() -> void: _lay(RaftOrder.lay(_s, false), "raft"), not _s.plot.is_empty() and not _s.plot.gun], [Lang.t("Плот с пушкой"), func() -> void: _lay(RaftOrder.lay(_s, true), "raft"), not _s.plot.is_empty() and _s.plot.gun]])
 	if _s.sea and ship:

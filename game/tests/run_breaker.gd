@@ -1,7 +1,7 @@
 extends RefCounted
 ## Конец судна. k - к игроку в каюту: стучат, входят, запертую дверь выбивают; s - пустили ко дну с припасом; n - у берега, ходками;
 ## f - судно гибнет, команда уходит сама, молчащего капитана вяжут, уводят и винятся; c - то же, а он заперся в каюте;
-## y - окрикнул и остался: подобрали, имя выросло; h - «держаться»; r - запись посередине.
+## y - окрикнул и остался: подобрали, имя выросло; h - «держаться»; r - запись посередине; d - разобрали на стапеле, w - на воде.
 
 var T: Node
 var Y: RefCounted
@@ -21,7 +21,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.wind = 0.1
 	G.sky.time = 3.40
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "ksnfcyhr"
+	var only: String = a[3] if a.size() > 3 else "ksnfcyhrdw"
 	_from = G.player.global_position
 	for c: String in only:
 		print("--- ", c)
@@ -46,6 +46,7 @@ func _clean() -> void:
 	crew.mates.clear()
 	crew.mend = Repair.new(crew)
 	crew.breaker = Breaker.new(crew)
+	crew.strip = Strip.new(crew)
 	crew.court = Court.new(crew)
 	crew.store = {}
 	crew.ashore = false
@@ -396,3 +397,118 @@ func _r() -> void:
 	T.ok(B.on() and B.boats.size() == 2 and B.boats.any(func(l: Lifeboat) -> bool: return l.me) and B.boats.reduce(func(n: int, l: Lifeboat) -> int: return n + l.men.size(), 0) == 5, "после загрузки все в тех же шлюпках")
 	var ok: bool = await _wait(func() -> bool: return not B.on(), 900.0, 6.0)
 	T.ok(ok, "и доплыли")
+
+
+func _d() -> void:
+	crew = G.folk.crew
+	var F: RefCounted = load("res://tests/run_scaffold.gd").new()
+	F.S = load("res://tests/run_slipway.gd").new()
+	F.O = O
+	F.Y = Y
+	var P := G.player
+	P.set_physics_process(false)
+	P.global_position = _from + Vector3(0, 6, 0)
+	await T.sec(5.0)
+	var land: Vector3 = F.S._shore(T)
+	T.ok(land != Vector3.INF, "берег нашёлся")
+	if land == Vector3.INF:
+		return
+	P.set_physics_process(false)
+	P.global_position = land + Vector3(0, 6, 0)
+	await T.sec(6.0)
+	P.set_physics_process(true)
+	await T.put(Vector3(land.x, G.world.top(land.x, land.z) + 0.4, land.z))
+	var s := G.folk.squad
+	O._hire(s, G.folk.around(P.global_position, 3)[0], 6)
+	s.order({}, "stay", true)
+	var sh: Yard.Ship = F.yard(s, 9.0)
+	F.frame(s, "skin", 60)
+	F.frame(s, "deck", 12)
+	sh = s.ship()
+	Scaffold.build(sh, {})
+	Yard.touch()
+	s.store = {}
+	var X := s.strip
+	var all := X.parts().size()
+	var want := X.plan("slip")
+	print("    ", X.brief("slip"))
+	T.ok(all > 60 and X.parts().all(func(p: Build.Piece) -> bool: return not p.data.has("scaf") and p.data.get("form", "") != "slipway"), "разбирать деталей %d, леса и стапель не в счёт" % all)
+	var said := X.order("slip")
+	T.ok(X.on() and X.step == "take", "приказ принят: %s" % said)
+	var high := {"n": 0}
+	Engine.time_scale = 5.0
+	var look := func() -> void:
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q:
+				high.n += 1 if not (q.brain as Mate).high.is_empty() else 0
+	for i in 400:
+		await T.sec(1.0)
+		look.call()
+		if X.n > all * 0.3:
+			break
+	T.ok(X.n > all * 0.3, "треть снята: %d из %d" % [X.n, all])
+	T.ok(int(high.n) > 0, "работают с лесов")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(X.save()))
+	X.stop()
+	var stay := X.parts().size()
+	await T.sec(4.0)
+	T.ok(not X.on() and s.ship() != null and X.parts().size() == stay and stay == all - X.n, "остановили: стоит недоразобранным, деталей %d" % stay)
+	X.restore(d)
+	X._go_work()
+	T.ok(X.on() and X.n == int(d.n), "продолжили с того же места")
+	for i in 1500:
+		await T.sec(1.0)
+		if i % 100 == 99:
+			print("      %4d с: снято %d, осталось %d, %s | %s" % [i + 1, X.n, X.parts().size(), X.got, s.mates.map(func(m: Dictionary) -> String:
+				var q := s.person(m)
+				return "-" if q == null else str(q._steps[0].do) if not q._steps.is_empty() else q.state)])
+		if not X.on():
+			break
+	Engine.time_scale = 1.0
+	T.ok(not X.on() and s.ship() == null, "судна больше нет")
+	var bad := []
+	for id: String in want:
+		if Strip.raw(id) and absi(int(X.got.get(id, 0)) - int(want[id])) > 1:
+			bad.append("%s %d вместо %d" % [id, int(X.got.get(id, 0)), int(want[id])])
+	T.ok(bad.is_empty(), "материал сошёлся: %s" % (str(X.got) if bad.is_empty() else ", ".join(bad)))
+	T.ok(s.count("plank") >= int(X.got.get("plank", 0)) and s.mates.any(func(m: Dictionary) -> bool: return m.job == "unscaf") or Scaffold.standing(0, land, 60.0).is_empty(), "леса разбирают следом")
+	s.mates.clear()
+
+
+func _w() -> void:
+	var at := Vector3.INF
+	var sea: Vector3 = Y._sea()
+	var land := Breaker.shore_near(sea)
+	for k in 40:
+		var p := land.lerp(sea, k / 40.0)
+		if Seaway.depth(p) > 2.6 and p.distance_to(land) > 22.0:
+			at = p
+			break
+	T.ok(at != Vector3.INF, "место у берега")
+	if at == Vector3.INF:
+		return
+	var v: Vehicle = await _ship("cutter", at, 6, 1, [])
+	var X := crew.strip
+	print("    ", X.brief("sea"))
+	var all := X.parts().size()
+	var masts := v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "mast").size()
+	var said := X.order("sea")
+	T.ok(X.on(), "приказ принят: %s, доля с детали %.2f" % [said, X.share])
+	Engine.time_scale = 6.0
+	var fell := false
+	for i in 1600:
+		await T.sec(1.0)
+		G.player.health = 100.0
+		fell = fell or not X._mast.is_empty() and X._mast.has("node")
+		if i % 80 == 79:
+			print("      %4d с: %s, снято %d из %d, вода %.2f, шлюпки %s | %s" % [i + 1, X.step, X.n, all, v.water if is_instance_valid(v) else -1.0, crew.breaker.boats.map(func(l: Lifeboat) -> String: return "%s %.0f" % [l._step, l.weight()]), crew.mates.map(func(m: Dictionary) -> String:
+				var q := crew.person(m)
+				return "-" if q == null else "%s:%s" % [(q.brain as Mate).chore.get("k", q.state), (q.brain as Mate).chore.get("do", "")])])
+		if not X.on():
+			break
+	Engine.time_scale = 1.0
+	T.ok(not X.on(), "верх снят: %d" % X.n)
+	T.ok(masts == 0 or fell and v.parts.all(func(p: Build.Piece) -> bool: return p.item != "mast"), "мачты спустили на канатах")
+	T.ok(crew.count("plank") + crew.count("log") > 10, "штабели на берегу: досок %d, брёвен %d" % [crew.count("plank"), crew.count("log")])
+	T.ok(crew.breaker.on(), "остов пускают ко дну")

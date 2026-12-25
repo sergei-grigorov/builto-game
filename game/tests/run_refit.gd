@@ -45,6 +45,8 @@ func run(t: Node, seed_v: int) -> void:
 
 ## Никто не прыгает с места на место.
 func _watch() -> void:
+	if G.player == null or F == null:
+		return
 	var dt := minf(0.25, G.player.get_process_delta_time())
 	for j in F.jobs:
 		for w in j.men:
@@ -131,8 +133,9 @@ func ship(t: Node, kind: String, dock: bool, men := 9) -> void:
 		if w.is_empty():
 			break
 		(w.put as Callable).call()
-	Hold.put(v, "gunpowder", 30)
-	await t.sec(1.0)
+	for q: Array in [["gunpowder", 30], ["pulley", 2], ["hook", 1], ["rope", 8]]:
+		Hold.stow(v, q[0], q[1])
+	await t.sec(4.0)
 	jump = 0.0
 
 
@@ -176,8 +179,8 @@ func _k(t: Node) -> void:
 	var left := v.parts.filter(func(p: Build.Piece) -> bool: return Refit.kind(p) != "").map(func(p: Build.Piece) -> String: return p.item)
 	t.ok(j.mode == "" and left.is_empty(), "на борту один корпус, осталось: %s" % [left])
 	t.ok(v.parts.any(func(p: Build.Piece) -> bool: return p.item == "mast") and v.parts.any(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "balcony") and v.parts.any(func(p: Build.Piece) -> bool: return p.item == "helm"), "мачты, балконы и штурвал на месте")
-	await t.sec(1.0)
-	t.ok(v.mass < mass - 500.0, "судно полегчало: %d -> %d" % [int(mass), int(v.mass)])
+	await t.sec(4.0)
+	t.ok(v.mass < mass + 50.0 and v._hull_kg > 0.0, "без вещей судно держат камни в трюме: %d -> %d" % [int(mass), int(v.mass)])
 	var on := G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.data.has("refit"))
 	t.ok(on.size() == j.things.size() and on.size() > 20, "на берегу вещей: %d из %d" % [on.size(), j.things.size()])
 	var keep := F.save()
@@ -197,8 +200,8 @@ func _k(t: Node) -> void:
 	var now := sign_of()
 	t.ok(off(was, now).is_empty() and off(now, was).is_empty(), "всё на прежних местах, нет: %s, лишнее: %s" % [off(was, now).slice(0, 6), off(now, was).slice(0, 6)])
 	t.ok(not G.build.parts.values().any(func(p: Build.Piece) -> bool: return p.data.has("refit")), "на берегу ничего не забыли")
-	await t.sec(1.0)
-	t.ok(absf(v.mass - mass) < 30.0, "масса прежняя: %d и %d" % [int(mass), int(v.mass)])
+	await t.sec(4.0)
+	t.ok(absf(v.mass - mass) < 120.0, "масса прежняя: %d и %d" % [int(mass), int(v.mass)])
 
 
 func _q(t: Node) -> void:

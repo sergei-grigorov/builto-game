@@ -573,7 +573,7 @@ func _take_in(e: Dictionary) -> void:
 	short.v = v
 	short._by_z = clampf(float(route(v, d, s, to.p).stages[-1].h.z), -v._len * 0.3, v._len * 0.3)
 	var land := short.landing()
-	if not l.from.has("boat") and not land.is_empty() and not land.has("boat"):
+	if not l.from.has("boat") and not short.under(l.from) and not land.is_empty() and not land.has("boat"):
 		l.trail = Lading.trail(o, land.p)
 		l.from = land
 	l.done = func(at: Transform3D) -> void:
@@ -1195,7 +1195,7 @@ class Lift extends RefCounted:
 	func _manned(n: String) -> bool:
 		if hands.is_empty():
 			return true
-		if leg == 0 and n == "strap" and not aids.is_empty():
+		if leg <= _shore_end() and not aids.is_empty():
 			return aids.all(func(h: Hand) -> bool: return h.there)
 		var pair := hands.filter(func(h: Hand) -> bool: return h.role < 2)
 		if n in ["up", "over", "down"]:
@@ -1363,7 +1363,8 @@ class Lift extends RefCounted:
 		h.q = q
 		if not Lading.own(v, q):
 			# Чужих на борт не пускают: застропят на причале и отойдут.
-			if from.has("deck") or legs[0].n != "strap" or leg > 0 or k > 0.0 or aids.size() >= 2 or Lading.aboard(v, q.global_position):
+			var last := _shore_end()
+			if leg > last or leg == last and k > 0.0 or aids.size() >= 2 or Lading.aboard(v, q.global_position):
 				return []
 			h.alien = true
 			h.role = aids.size()
@@ -1376,6 +1377,15 @@ class Lift extends RefCounted:
 			hands.append(h)
 			_roles()
 		return [{"ride": func(_q: Person, dt: float) -> bool: return not h.go(dt), "do": "haul", "go": Vector3.INF, "r": 1.0, "t": 0.0, "fn": Callable()}]
+
+	## Последний отрезок, который делают на берегу: докатили и застропили. -1 - груз поднимают не с берега.
+	func _shore_end() -> int:
+		if from.has("deck"):
+			return -1
+		for i in legs.size():
+			if legs[i].n == "strap":
+				return i
+		return -1
 
 	## Кто привёз и ещё стоит рядом, помогает застропить.
 	func hail_near() -> void:
@@ -1397,16 +1407,18 @@ class Lift extends RefCounted:
 		var l := now()
 		if h.alien:
 			var e_ := -1.0 if h.role == 0 else 1.0
-			if leg > 0 or l.n != "strap":
+			if leg > _shore_end():
 				return {"at": _beside(from, e_, 2.4), "face": _at(l.a), "task": ""}
-			return {"at": {"p": node.global_transform * Vector3(e_ * (_size().x * 0.5 + 0.42), -_size().y * 0.5, 0.0)} if is_instance_valid(node) else _beside(from, e_, 1.0), "face": _at(l.a), "task": "lift"}
+			if l.n == "roll" and is_instance_valid(node):
+				return {"at": {"p": node.global_transform * Vector3(e_ * (_size().x * 0.5 + 0.42), -_size().y * 0.5, 0.35)}, "face": node.global_position, "task": "", "pace": 0.85}
+			return {"at": _by_end(e_) if is_instance_valid(node) else _beside(from, e_, 1.0), "face": _at(l.a), "task": "lift"}
 		if h.role > 1:
 			var line: Array = _rigs[int(l.get("st", 0))].line
 			return {"at": line[mini(h.role - 2, line.size() - 1)], "face": _foot(), "task": "haul" if hangs() and k > 0.0 else ""}
 		var s := _size()
 		var e := -1.0 if h.role == 0 else 1.0
 		var into: bool = l.ins
-		if leg == 0 and l.n == "strap" and not aids.is_empty():
+		if leg <= _shore_end() and not aids.is_empty():
 			return {"at": _deck_leg()[0 if e < 0.0 else 1], "face": _at(l.a), "task": ""}  # стропят грузчики, свои ждут на палубе
 		if hangs() or l.n == "draw":
 			# Пока груз в воздухе, под ним никого: отходят, потом ждут там, где он ляжет, в стороне.
@@ -1421,7 +1433,15 @@ class Lift extends RefCounted:
 		var task: String = {"strap": "lift", "free": "lift", "cast": "bail", "lash": "build", "roll": ""}.get(l.n, "")
 		if (l.b as Dictionary).has("deck"):
 			return {"at": {"deck": 0, "p": v.global_transform.affine_inverse() * p}, "face": c.origin, "task": task, "pace": 0.8 if l.n == "roll" else 0.0}
+		if l.n in ["strap", "free"] and is_instance_valid(node):
+			return {"at": _by_end(e), "face": c.origin, "task": task}
 		return {"at": {"p": p}, "face": c.origin, "task": task, "pace": 0.85 if l.n == "roll" else 0.0}
+
+	## У груза на берегу стоят с его концов вдоль борта: оттуда отходят прямо в сторону, а не под ним.
+	func _by_end(e: float) -> Dictionary:
+		var z := v.global_basis.z.normalized()
+		var half := absf(node.global_basis.x.dot(z)) * _size().x * 0.5 + absf(node.global_basis.z.dot(z)) * _size().z * 0.5
+		return {"p": node.global_position + z * e * (half + 0.42) - Vector3(0, _size().y * 0.5, 0)}
 
 	## Место в стороне от груза на берегу или в лодке.
 	func _beside(place: Dictionary, e: float, r: float) -> Dictionary:
@@ -1431,7 +1451,7 @@ class Lift extends RefCounted:
 		out = out.normalized() if out.length() > 0.2 else Vector3.RIGHT
 		if place.has("boat"):
 			return {"p": p + v.global_basis.z.normalized() * e * minf(r, 1.2)}
-		p += out * r * 0.7 + v.global_basis.z.normalized() * e * r * 0.6
+		p += out * r * 0.25 + v.global_basis.z.normalized() * e * r
 		return {"p": p}
 
 	## Откуда тянут груз из просвета: за тем местом, куда он ляжет.
@@ -1550,7 +1570,8 @@ class Hand extends RefCounted:
 		if _gone or not is_instance_valid(l.v):
 			_free()
 			return false
-		var leave := l.over or alien and (l.leg > 1 or l.leg == 1 and l.k > 0.5)
+		var end := l._shore_end()
+		var leave := l.over or alien and (l.leg > end + 1 or l.leg == end + 1 and l.k > 0.5)
 		var s: Dictionary = {"at": _home, "face": Vector3.INF, "task": ""} if leave else l.spot(self)
 		var goal: Vector3 = _world(s.at)
 		if _to == Vector3.INF or _to.distance_to(goal) > (0.9 if there and s.get("pace", 0.0) > 0.0 else 0.35):
@@ -1925,16 +1946,16 @@ class Guns extends RefCounted:
 		var src: Dictionary = from[0]
 		var place: Dictionary = src.at
 		var way := []
-		if not place.has("deck") and not (place.has("boat") and _reaches(place)):
+		if not place.has("deck") and not under(place):
 			way = Lading.trail(Lading.world(v, place), Lading.world(v, _land))
 			place = _land
 		_fetch(src)
 		_start(xf, port, d, place, way)
 
-	## Достанет ли до этого плота рея: он стоит у самого борта.
-	func _reaches(place: Dictionary) -> bool:
+	## Достанет ли сюда рея: груз у самого борта, против своего люка.
+	func under(place: Dictionary) -> bool:
 		var o := v.global_transform.affine_inverse() * Lading.world(v, place)
-		return absf(o.x) < v._wide * 0.5 + 4.2 and absf(o.z) < v._len * 0.4
+		return absf(o.x) < v._wide * 0.5 + 4.2 and absf(o.x) > v._wide * 0.5 + 0.7 and absf(o.z - _by_z) < 4.0
 
 	## Снятые откатывают в ряд, чтобы не мешали следующей.
 	func _row() -> Array:
