@@ -671,11 +671,11 @@ func _regard(from: float, to: float) -> void:
 	var bar := Rect2(from + 22.0, 24.0, to - from - 44.0, h)
 	var name_y := bar.position.y + 14.0
 	if here.size() > 1:
-		var pic := Kit.pic("hud_left")
+		var pic := Kit.pic("hud_bar")
 		var cap := 39.0 * LK
-		_c.draw_texture_rect_region(pic, Rect2(bar.position, Vector2(cap, h)), Rect2(198, 184, 39, 68))
-		_c.draw_texture_rect_region(pic, Rect2(bar.position + Vector2(cap, 0), Vector2(bar.size.x - cap * 2.0, h)), Rect2(237, 184, 442, 68))
-		_c.draw_texture_rect_region(pic, Rect2(Vector2(bar.end.x - cap, bar.position.y), Vector2(cap, h)), Rect2(679, 184, 39, 68))
+		_c.draw_texture_rect_region(pic, Rect2(bar.position, Vector2(cap, h)), Rect2(0, 0, 39, 69))
+		_c.draw_texture_rect_region(pic, Rect2(bar.position + Vector2(cap, 0), Vector2(bar.size.x - cap * 2.0, h)), Rect2(39, 0, 442, 69))
+		_c.draw_texture_rect_region(pic, Rect2(Vector2(bar.end.x - cap, bar.position.y), Vector2(cap, h)), Rect2(481, 0, 39, 69))
 		Kit.put(_c, "marker", bar.position + Vector2(lerpf(10.0, bar.size.x - 10.0, here[1] * 0.5 + 0.5), h * 0.5), LK)
 		name_y = bar.end.y + 22.0
 	_text(here[0], Vector2(bar.get_center().x, name_y), 18, 0.5)

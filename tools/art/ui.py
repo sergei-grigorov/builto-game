@@ -265,6 +265,9 @@ def left_board(src, bag, heart):
     for (x0, x1, y0, y1), pic, y in (((162, 712, 60, 129), bag, 94), ((165, 715, 184, 253), heart, 218)):
         bar = cv2.resize(src[y0:y1, x0:x1], (520, y1 - y0), interpolation=cv2.INTER_AREA)
         over_at(base, bar, capsule(y1 - y0, 520, 34), 198, y0)
+        if y0 > 150:
+            # Та же полоска без дощечки: шкала отношения посреди экрана.
+            save(f"{OUT}/hud_bar.png", np.dstack([bar[..., :3], capsule(y1 - y0, 520, 34)]))
         k = 104 / pic.shape[0]
         q = cv2.resize(pic, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
         over_at(base, q, q[..., 3], 100 - q.shape[1] // 2, y - q.shape[0] // 2)
