@@ -267,12 +267,10 @@ func _strict(t: Node, b: Gang.Band, v: Dictionary) -> void:
 	b._wait = 0.0
 	await t.sec(1.5)
 	t.ok(b.late == 1, "ночью не у костра - замечание")
-	b.job.due = G.sky.time - 0.1
-	b._wait = 0.0
-	await t.sec(1.0)
-	b.job.due = G.sky.time - 0.1
-	b._wait = 0.0
-	await t.sec(1.0)
+	for i in 2:  # прежнее дело сдано, а новое ночью могут и не дать
+		b.job = {"what": "stone", "got": 0.0, "need": 4.0, "due": G.sky.time - 0.1}
+		b._wait = 0.0
+		await t.sec(1.0)
 	t.ok(not b.me, "на третий раз прогнали")
 	P.set_physics_process(true)
 	G.sky.time = ceilf(G.sky.time) + 0.36
