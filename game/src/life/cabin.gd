@@ -613,6 +613,8 @@ func _stand(e: Array, q: Person) -> Dictionary:
 		return _lift(h, _beside(h, c), c)  # пояс, углы и брус снаружи верхнего этажа
 	if f > 0:
 		return _inside(h, f, c, q)
+	if e[0] == "door":
+		return _inside(h, 0, c, q)  # навешивают изнутри, пройдя в проём: снаружи мешает крыльцо
 	# Нижний этаж: с улицы, с того конца, что ближе к краю и где свободно.
 	var best := {}
 	var bs := 1e9

@@ -1377,17 +1377,25 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 				box = one if box.size == Vector3.ZERO else box.merge(one)
 			q.reach = clampf(box.size.length() * 1.6, 18.0, AWAY)
 			for g: float in q.n:
-				q.n[g][0].visibility_range_end = q.reach if q.n[g][3] == null else CLOSE
-				q.n[g][1].visibility_range_begin = q.reach
+				ranged(q.n[g][0], 0.0, q.reach if q.n[g][3] == null else CLOSE)
+				ranged(q.n[g][1], q.reach, 0.0)
 				if q.n[g][3]:
-					q.n[g][3].visibility_range_begin = CLOSE
-					q.n[g][3].visibility_range_end = q.reach
+					ranged(q.n[g][3], CLOSE, q.reach)
 		out[k] = q
 	for k: int in was:
 		if not out.has(k):
 			for g: float in was[k].n:
 				_drop(was[k].n[g])
 	return out
+
+
+## От скольких до скольких метров видна сетка, 0 - без предела. Туда и обратно ступени сменяются на разных расстояниях: у самой границы,
+## на качке, вид судна не мигает.
+static func ranged(n: GeometryInstance3D, from: float, to: float) -> void:
+	n.visibility_range_begin = from
+	n.visibility_range_begin_margin = from * 0.07
+	n.visibility_range_end = to
+	n.visibility_range_end_margin = to * 0.07
 
 
 static func _drop(q: Array) -> void:
@@ -1412,7 +1420,7 @@ static func focus(was: Dictionary, eye: Vector3) -> void:
 			var near := y > box.position.y - 2.8 and y < box.end.y + 4.8
 			if n.visible != near:
 				n.visible = near
-				q.n[g][1].visibility_range_begin = q.reach if near else 0.0
+				ranged(q.n[g][1], q.reach if near else 0.0, 0.0)
 
 
 const SHELL := -99.0  # всё, кроме палуб: сам борт с перилами; у большого судна делится вдоль киля, ниже по числу

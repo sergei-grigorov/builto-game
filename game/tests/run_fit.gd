@@ -91,7 +91,14 @@ func run(t: Node, seed_v: int) -> void:
 	t.hold("bucket")
 	await t.aim(kx.call(Vector3(float(rib.data.x) - 1.0, 1.3, 1.2)))
 	print("    ", t.names())
+	print("    щели: ", v.bilge.holes)
 	v.bilge.holes.clear()
+	var tell := func(when: String) -> void:
+		var tr := v.global_transform
+		print("    ", when, ": вода ", snappedf(v.water, 0.01), " y ", snappedf(v.global_position.y, 0.01), " ход вверх ", snappedf(v.linear_velocity.y, 0.01), " крен ", snappedf(v.global_basis.x.y, 0.001), " дифферент ", snappedf(v.global_basis.z.y, 0.001), " щелей ", v.bilge.holes.size(), " течь ", v.bilge.leaking, " в люки ", snappedf(v.surge.rate, 0.001), " проёмы ", v.surge._list.map(func(q: Array) -> float: return snappedf((tr * (q[0] as Vector3)).y, 0.01)), " волна ", snappedf(G.water.amp, 0.01))
+	tell.call("всплыло")
+	await t.sec(3.0)
+	tell.call("через 3 с")
 	var w0 := v.water
 	await t.do("Вычерпать", 4)
 	t.ok(v.water < w0 - 0.1, "вычерпали %.2f м3" % (w0 - v.water))

@@ -2,7 +2,7 @@
 """Прогоны игры на нескольких машинах.
 
   check.py plan             разложить список по машинам, итог - в GITHUB_OUTPUT
-  check.py run "<пачка>"    прогнать пачку на этой машине, по три сразу
+  check.py run "<пачка>"    прогнать пачку на этой машине, по числу ядер и ещё один сразу
 
 Пачка: «сценарий,буквы,минуты,пометки» через точку с запятой. Полный список - check.list. Строка «прогоны: elder jes; shop o; menu»
 в сообщении коммита оставляет только названное; «save +BUILTO_RELOAD» - то же с такой переменной окружения, «shipyard k13 =1700» - с таким
@@ -22,11 +22,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 GODOT = os.environ.get("GODOT", "godot")
 SEED = "7"
-LANES = 3  # прогонов сразу: ядер два, но половину времени прогон ждёт часов
-AIM = 11  # минут на машину
-MOST = 14  # машин
+LANES = (os.cpu_count() or 2) + 1  # прогонов сразу: ядер у машин четыре (подготовка идёт на такой же), но половину времени прогон ждёт часов
+AIM = 3  # минут на дорожку; дольше идут только неделимые прогоны. Вес в списке - минуты прогона на занятой машине
+MOST = 18  # машин: одновременно работ не больше двадцати, место нужно и подготовке
 LIMIT = 20 * 60  # секунд на прогон, если не сказано иное
-AGAIN = 15 * 60  # провал дольше этого второй раз не гоняем: машине отпущено 50 минут
+AGAIN = 8 * 60  # провал дольше этого второй раз не гоняем: машине отпущено 50 минут
 QUIET = 240  # после ошибки в коде прогон часто замирает: столько ждём вывода и снимаем
 DUMB = 360  # и без ошибки столько молчат только зависшие
 LOGS = os.environ.get("CHECK_LOGS", "/tmp/check")
@@ -176,6 +176,8 @@ def run(spec):
     os.makedirs(LOGS, exist_ok=True)
     jobs = [(a, b, float(t), d) for a, b, t, d in (q.split(",") for q in spec.split(";") if q)]
     rows, bad = [], 0
+    ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    print(f"ядер {os.cpu_count()}, памяти {ram:.1f} ГБ, сразу {LANES}, прогонов {len(jobs)}", flush=True)
     with ThreadPoolExecutor(LANES) as pool:
         for r in [pool.submit(check, j) for j in sorted(jobs, key=lambda q: -q[2])]:
             s, fine, text = r.result()

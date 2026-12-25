@@ -8,6 +8,7 @@ var o: Dictionary = {}
 func _ready() -> void:
 	_frame(o.who, o.about, o.terms, func() -> float: return 1.0)
 	_bar.visible = false
+	_hug()
 	_say.add_theme_color_override("font_color", Kit.IV)
 	var mine := Enlist.fate()
 	if mine != "":
@@ -19,6 +20,17 @@ func _ready() -> void:
 	if (o.ride as Callable).is_valid():
 		_choice(Lang.t("Нет, только пассажиром"), Lang.t("До берега, без службы и без платы"), _go.bind(o.ride), true)
 	_choice(Lang.t("Нет"), Lang.t("Останешься сам себе хозяин"), G.hud.close, not (o.ride as Callable).is_valid())
+
+
+## Панель по росту того, что в ней: ответов бывает два, а бывает четыре. Не влезли - список листают.
+func _hug() -> void:
+	var p := get_child(0) as Control
+	p.offset_top = 0.0
+	p.offset_bottom = 0.0
+	var sc := _acts.get_parent() as Control
+	var fit := func() -> void: sc.custom_minimum_size.y = minf(_acts.get_combined_minimum_size().y + 4.0, 360.0)
+	_acts.minimum_size_changed.connect(fit)
+	fit.call_deferred()
 
 
 func _go(fn: Callable) -> void:

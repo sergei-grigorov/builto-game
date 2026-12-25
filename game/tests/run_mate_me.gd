@@ -662,7 +662,8 @@ func _b(t: Node) -> void:
 	t.ok(b.step == "wait" and is_instance_valid(b.boat) and n >= 10 and n <= 15, "в одиночку за %d движений, по секунде каждое" % n)
 	b._down()
 	await t.sec(1.0)
-	t.ok(b.step == "off" and P.global_position.distance_to(b.boat.global_position) < 3.0, "слез в шлюпку")
+	# За эту секунду его могли и заметить: тогда уже погоня.
+	t.ok(b.step in ["off", "chase"] and P.global_position.distance_to(b.boat.global_position) < 3.0, "слез в шлюпку: шаг «%s», до неё %.1f м, в воде %s" % [b.step, P.global_position.distance_to(b.boat.global_position), P.in_water])
 	b.boat.global_position += v.global_basis.x * 40.0
 	P.global_position = b.boat.global_position + Vector3(0, 0.8, 0)
 	b._alert(K._men(K.crew())[1])

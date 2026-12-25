@@ -59,7 +59,7 @@ func _air(s: Squad) -> Array:
 			continue
 		var p := q.global_position
 		if q.state != "sleep" and G.ray(p + Vector3(0, 0.5, 0), p - Vector3(0, 0.9, 0), G.SOLID | G.LAYER_LOOSE).is_empty() and absf(q.velocity.y) < 0.1:
-			out.append("%s висит на %.1f" % [m.name, p.y - G.world.top(p.x, p.z)])
+			out.append("%s висит на %.1f: %s %s" % [m.name, p.y - G.world.top(p.x, p.z), q.state, q._steps[0].do if not q._steps.is_empty() else "-"])
 	return out
 
 

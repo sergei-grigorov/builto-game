@@ -435,8 +435,8 @@ static func bunk(v: Vehicle, k: int, n: int, captain: bool) -> Dictionary:
 		if b:
 			return {"at": b.xf.origin + Vector3(0, b.size.y * 0.5 - 0.06, 0), "yaw": b.xf.basis.get_euler().y}
 	var p := _built(v, "b%d" % k)
-	if p == null and k < n and G.folk.refit.bare(v):
-		# Гамаки на берегу: спят на досках там, где они висели.
+	if p == null and k < n:
+		# Гамаков ещё не повесили или они на берегу: спят на досках там, где им висеть, а не стоят всю ночь.
 		var beds: Array = plan(v, n).beds
 		if k < beds.size():
 			var o: Vector3 = (beds[k].xf as Transform3D).origin

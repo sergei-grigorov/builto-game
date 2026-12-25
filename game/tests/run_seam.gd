@@ -1,7 +1,7 @@
 extends RefCounted
 ## Границы подробности: насколько заметно, когда ближний вид сменяется дальним. Игрок идёт, а смотрим неподвижной камерой с места, откуда
 ## он вышел: всё, что изменилось между соседними шагами, - смена вида, а не ход. Нужна картинка (xvfb).
-## Арг: f лес, h дома; k - ещё и кадры глазами игрока через границу. c - без картинки: на ходу каждое дерево нарисовано ровно одним видом.
+## Арг: f лес, h дома, s судно; k - ещё и кадры глазами игрока через границу. c - без картинки: на ходу каждое дерево нарисовано ровно одним видом.
 
 const STEP := 1.0
 const LOUD := 12  # на сколько из 255 должен сдвинуться цвет точки, чтобы глаз это поймал
@@ -34,6 +34,8 @@ func run(tt: Node, seed_v: int) -> void:
 		await _forest(only.contains("k"))
 	if only.contains("h"):
 		await _village(only.contains("k"))
+	if only.contains("s"):
+		await _ship(only.contains("k"))
 
 
 ## Идём через лес: ни одно дерево, куст или скала не должны ни пропасть между ступенями, ни остаться без картинки.
@@ -70,8 +72,7 @@ func _whole() -> void:
 					continue
 				var d: Dictionary = FloraDefs.LIST[it.k]
 				var n: String = F._kin(d, it)
-				var x := (float(it.p.x) * 1.0015 + float(it.p.z) * 1.4108)
-				var e := G.flat(it.p).distance_to(G.flat(p)) * (1.0 - 0.12 * (x - floorf(x)))
+				var e := Flora.reach_of(it.p.x, it.p.z, p)
 				var edge := Flora._edge()
 				var pic: bool = Scape.has(Flora.picture(n)) and d.t != "pick"
 				var step: int = Flora.SMALL if not Flora._stepped(n) else 0 if e < Flora.BODY else 1 if e < Flora.FORM else Flora.LOW if pic else Flora.FADE
@@ -91,23 +92,26 @@ func _whole() -> void:
 	t.ok(bare == 0, "у каждого дерева, куста и скалы есть картинка вдали: без неё %d" % bare)
 	print("клеток с растениями не больше ", most)
 	# Срубили - картинки вдали тоже нет.
-	var tree := {}
-	for k: Vector2i in G.flora._near:
-		for it: Dictionary in G.flora._near[k].items:
-			if tree.is_empty() and FloraDefs.LIST[it.k].t == "tree" and not G.flora.planted.has(it.id):
-				tree = it
-	var seen := func() -> bool:
-		var k := Vector2i(floori(tree.p.x / Flora.FAR), floori(tree.p.z / Flora.FAR))
+	var seen := func(p: Vector3) -> bool:
+		var k := Vector2i(floori(p.x / Flora.FAR), floori(p.z / Flora.FAR))
 		var mm: MultiMesh = G.flora._far[k].multimesh
 		if mm == null:
 			return false
-		for i in mm.instance_count:
-			if G.flat(mm.get_instance_transform(i).origin).distance_to(G.flat(tree.p)) < 0.1:
+		var b: PackedFloat32Array = mm.buffer  # get_instance_transform без картинки всегда отвечает нулём
+		for q in range(0, b.size(), 16):
+			if Vector2(b[q + 3] - p.x, b[q + 11] - p.z).length() < 0.1:
 				return true
 		return false
-	t.ok(seen.call(), "у дерева есть картинка")
+	var tree := {}
+	for k: Vector2i in G.flora._near:
+		for it: Dictionary in G.flora._near[k].items:
+			if tree.is_empty() and FloraDefs.LIST[it.k].t == "tree" and seen.call(it.p):
+				tree = it
+	t.ok(not tree.is_empty(), "у дерева есть картинка")
+	if tree.is_empty():
+		return
 	G.flora.remove(tree, 0)
-	t.ok(await t.till(func() -> bool: return not seen.call(), 8.0), "срубили - картинка вдали пропала")
+	t.ok(await t.till(func() -> bool: return not seen.call(tree.p), 8.0), "срубили - картинка вдали пропала")
 
 
 ## Лес погуще недалеко от начала.
@@ -130,6 +134,17 @@ func _forest(eyes: bool) -> void:
 	print("лес: ", spot.snapped(Vector3.ONE), ", деревьев впереди ", best, ", биом ", G.world.biome(spot.x, spot.z))
 	var from := Vector3(floorf(spot.x / 16.0) * 16.0 + 8.0, 0, floorf(spot.z / 16.0) * 16.0 + 8.0)
 	await _walk("лес", from, Vector3.RIGHT, 18, eyes)
+
+
+## К большому судну по воде.
+func _ship(eyes: bool) -> void:
+	var sea: Vector3 = load("res://tests/run_yard.gd").new()._sea()
+	_at(sea + Vector3(0, 0, 20), Vector3.FORWARD)
+	await t.sec(6.0)
+	var s := Shipwright.spawn("galleon", Transform3D(Basis(Vector3.UP, 0.5), sea + Vector3(0, -1.6, 0)))
+	await t.sec(5.0)
+	s.freeze = true
+	await _walk("судно", sea + Vector3(0, 0, 76.0), Vector3.FORWARD, 32, eyes, 2.0)
 
 
 ## К дому и мимо него: стены, кровля, окна.
@@ -178,7 +193,7 @@ func _frame() -> Image:
 	return im
 
 
-func _walk(name: String, from: Vector3, dir: Vector3, steps: int, eyes: bool) -> void:
+func _walk(name: String, from: Vector3, dir: Vector3, steps: int, eyes: bool, step := STEP) -> void:
 	_at(from, dir)
 	await t.sec(5.0)
 	_still()
@@ -193,11 +208,12 @@ func _walk(name: String, from: Vector3, dir: Vector3, steps: int, eyes: bool) ->
 	var top := [0.0, 0.0, 0, 0.0]
 	var sum := 0.0
 	for i in steps:
-		_at(from + dir * i * STEP, dir)
+		_at(from + dir * i * step, dir)
+		P.visible = false
 		_still()
 		await _calm()
 		var im := await _frame()
-		im.save_jpg("/tmp/shots/seam_%s_%02d.jpg" % [{"лес": "f", "деревня": "h"}[name], i], 0.92)
+		im.save_jpg("/tmp/shots/" + OS.get_environment("SEAM") + "seam_%s_%02d.jpg" % [{"лес": "f", "деревня": "h", "судно": "s"}[name], i], 0.92)
 		if was != null:
 			var d := _differ(was, im)
 			sum += d[0]
@@ -211,12 +227,12 @@ func _walk(name: String, from: Vector3, dir: Vector3, steps: int, eyes: bool) ->
 	P.camera.make_current()
 	if eyes:
 		# То же глазами игрока: шесть кадров через границу.
-		var mid := from + dir * (float(top[2]) - 0.5) * STEP
+		var mid := from + dir * (float(top[2]) - 0.5) * step
 		for i in 6:
 			_at(mid + dir * (i - 2.5) * 3.0, dir)
 			_still()
 			await _calm()
-			await t.shot("seamk_%s_%d" % [{"лес": "f", "деревня": "h"}[name], i])
+			await t.shot(OS.get_environment("SEAM") + "seamk_%s_%d" % [{"лес": "f", "деревня": "h", "судно": "s"}[name], i])
 
 
 ## Сколько точек сменило цвет, в процентах, насколько они в среднем стали ярче и какова сама разница.

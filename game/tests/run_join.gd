@@ -159,7 +159,7 @@ func _p() -> void:
 	var jump := 0.0
 	var last := P.global_position
 	await T.do("На борт, пассажиром")
-	for i in 500:
+	for i in 1400:
 		await T.get_tree().physics_frame
 		jump = maxf(jump, P.global_position.distance_to(last))
 		last = P.global_position

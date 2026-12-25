@@ -33,6 +33,7 @@ var _toss_t := 0.0
 var _toss_id := ""
 const DRIFT := 16.0  # сдвинулся дальше - это уже не нажатие
 var _faces: Dictionary = {}
+var small := Scatter.new(self)
 var _shown: Dictionary = {}  # место -> подпись
 var _new: Dictionary = {}  # место -> до какой миллисекунды подпись считается новой
 var _c: CanvasItem  # куда рисуем сейчас
@@ -64,7 +65,7 @@ func _safe_area() -> void:
 
 
 func main_at() -> Vector2:
-	return Vector2(size.x - 158 - _safe.z, size.y - 160)
+	return Vector2(size.x - 158 - _safe.z, size.y - 146)
 
 
 ## Вторая большая кнопка: следующее по важности действие, над главной.
@@ -125,15 +126,6 @@ func _slot_rect(i: int) -> Rect2:
 	return Rect2(_belt_x() + i * (SLOT + GAP) + (18.0 if i > 0 else 0.0), size.y - 80, SLOT, SLOT)
 
 
-func _pill_rect(i: int, w: float) -> Rect2:
-	# Левее второй большой кнопки и выше прыжка, чтобы ни на что не наезжать.
-	return Rect2(second_at().x - 74 - w, second_at().y - 28 - i * 48, w, 42)
-
-
-func _pill_w(a: Dictionary) -> float:
-	return Kit.font().get_string_size(a.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 64.0
-
-
 func _what(p: Vector2) -> String:
 	if p.distance_to(main_at()) < 78.0:
 		return "main"
@@ -156,27 +148,54 @@ func _what(p: Vector2) -> String:
 	for i in 7:
 		if _slot_rect(i).grow_individual(4, 10, 4, 20).has_point(p):
 			return "slot%d" % i
-	for i in range(Rank.BIG, Rank.BIG + Rank.PILLS):
-		if not spot(i).is_empty() and _pill_rect(i - Rank.BIG, _pill_w(spot(i))).grow_individual(4, 3, 4, 3).has_point(p):
-			return "act%d" % i
-	return ""
+	return small.what(p)
 
 
-## Действие на этом месте: 0 - главная, 1 и 2 - большие над ней, дальше плашки снизу вверх. Пусто - кнопки нет.
+## Подпись большой кнопки: без уточнений в скобках.
+func big_name(i: int) -> String:
+	var s := str(spot(i).n).get_slice(" (", 0)
+	# Не влезает целиком - остаётся само дело, без подробностей после двоеточия.
+	return s.get_slice(":", 0) if s.contains(":") and Kit.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > _tag_room(i) else s
+
+
+func _tag_room(i: int) -> float:
+	return 340.0 if i == 0 else size.x - _safe.z - 8.0 - (main_at().x - 84.0)
+
+
+## Середина строки подписи. Длинная сдвигается: у главной влево от края экрана, у верхних вправо, чтобы не лечь на прыжок и малые.
+func _tag_at(i: int) -> Vector2:
+	var s: Vector2 = [main_at(), second_at(), third_at()][i]
+	var half := Kit.font().get_string_size(big_name(i), HORIZONTAL_ALIGNMENT_LEFT, -1, _tag_size(i)).x * 0.5
+	var y := s.y + (60.0 * _main_scale + 26.0 if i == 0 else 78.0)
+	var far := size.x - _safe.z - 8.0 - half
+	return Vector2(minf(s.x, far) if i == 0 else maxf(minf(s.x, far), s.x - 84.0 + half), y)
+
+
+## Не помещается и со сдвигом - мельче.
+func _tag_size(i: int) -> int:
+	var wide := Kit.font().get_string_size(big_name(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	return 17 if wide <= _tag_room(i) else maxi(11, int(17.0 * _tag_room(i) / wide))
+
+
+## Действие на этом месте: 0 - главная, 1 и 2 - большие над ней, дальше малые, см. Scatter. Пусто - кнопки нет.
 func spot(i: int) -> Dictionary:
 	var a := G.player.acts
 	return a.list[a.face[i]] if i < a.face.size() and a.face[i] >= 0 and a.face[i] < a.list.size() else {}
 
 
+func acts_shown() -> int:
+	return maxi(0, G.player.acts.face.size() - Rank.BIG)
+
+
 ## Кнопка только что сменилась на такую, которую случайно нажимать жалко: палец летел к прежней.
 func _sudden(i: int) -> bool:
 	var a := spot(i)
-	return Time.get_ticks_msec() < int(_new.get(i, 0)) and (a.get("small", false) or a.get("low", false)) and not Rank.knob(a)
+	return (Time.get_ticks_msec() < int(_new.get(i, 0)) if i < Rank.BIG else small.sudden(i)) and (a.get("small", false) or a.get("low", false)) and not Rank.knob(a)
 
 
 ## Запомнить, где подпись сменилась.
 func _watch() -> void:
-	for i in Rank.BIG + Rank.PILLS:
+	for i in Rank.BIG:
 		var n: String = spot(i).get("n", "")
 		if n != _shown.get(i, ""):
 			if _shown.get(i, "") != "" and n != "":
@@ -236,6 +255,10 @@ func _touch(i: int, p: Vector2) -> void:
 				if w.begins_with("act"):
 					if not _sudden(int(w.substr(3))):
 						G.player.acts.tap(int(w.substr(3)))
+					small.open = 0.0
+				elif w == "more":
+					small.toggle()
+					G.snd.ui("ui", -16.0)
 				elif w == "slot0":
 					_swap_left()
 				else:
@@ -410,6 +433,7 @@ func _process(dt: float) -> void:
 			g[1] = maxf(g[1], 0.6)
 		g[1] = maxf(0.0, g[1] - dt)
 	_watch()
+	small.step(dt)
 	_refresh()
 
 
@@ -429,7 +453,7 @@ func _ring(p: Vector2, r: float, v: float, c: Color, w := 4.0) -> void:
 
 ## Слои экрана: каждый перерисовывается, только когда поменялось то, что он показывает.
 func _layers() -> Dictionary:
-	return {"veil": _veil, "panels": _panels, "aim": _aim, "stick": _stick_view, "belt": _belt, "main": _main, "talk": _talk}
+	return {"veil": _veil, "panels": _panels, "aim": _aim, "stick": _stick_view, "belt": _belt, "main": _main, "small": func() -> void: small.draw(_c), "talk": _talk}
 
 
 ## От чего зависит вид слоя. Плавные величины огрублены до заметного глазу шага.
@@ -463,10 +487,12 @@ func _look_of(n: String) -> Array:
 			return [p.bag.left, p.bag.slots.slice(0, 6), p.bag.sel, snappedf(minf(_sel_t, 0.6), 0.05), _got.is_empty()]
 		"main":
 			var q: Array = [snappedf(_main_scale, 0.004), _hold.keys(), p.in_water, _can_toss()]
-			for i in Rank.BIG + Rank.PILLS:
+			for i in Rank.BIG:
 				var x := spot(i)
 				q.append([x.get("n", ""), x.get("ic", ""), x.has("off")])
 			return q
+		"small":
+			return small.seen()
 		"talk":
 			var q: Array = [G.hud.tips.text(), snappedf(G.hud.tips.progress(), 0.02)]
 			for t in _toasts:
@@ -513,6 +539,17 @@ func _veil() -> void:
 			_c.draw_polygon(PackedVector2Array([Vector2(0, y1), Vector2(W, y1), Vector2(W, y2), Vector2(0, y2)]), PackedColorArray([dark, dark, clear, clear]))
 
 
+const AIM_W := 480.0
+
+
+## Подпись под прицелом. Длинная строка переносится: по бокам от неё место кнопок.
+func aim_lines() -> PackedStringArray:
+	var out := PackedStringArray()
+	for l in G.player.acts.label.split("\n"):
+		out.append_array(_wrap(Kit.font(), l, 16, AIM_W))
+	return out
+
+
 ## Прицел и подпись.
 func _aim() -> void:
 	var mid := size * 0.5
@@ -523,7 +560,7 @@ func _aim() -> void:
 		_ring(mid, 20, acts._draw, Kit.AC, 3.0)
 	if acts.label != "":
 		var y := mid.y + 46.0
-		for l in acts.label.split("\n"):
+		for l in aim_lines():
 			_text(l, Vector2(mid.x, y), 16, 0.5, Color(Kit.IV, 0.95))
 			y += 22.0
 	if acts.bar >= 0.0:
@@ -579,12 +616,12 @@ const NOTE_W := 330.0
 
 
 ## Строки не длиннее столбика; длинное слово не режем.
-func _wrap(f: Font, text: String) -> PackedStringArray:
+func _wrap(f: Font, text: String, sz := 14, room := NOTE_W) -> PackedStringArray:
 	var out := PackedStringArray()
 	var line := ""
 	for w in text.split(" "):
 		var next := w if line == "" else line + " " + w
-		if line != "" and f.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > NOTE_W:
+		if line != "" and f.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > room:
 			out.append(line)
 			line = w
 		else:
@@ -774,10 +811,10 @@ func _main() -> void:
 	Kit.put(_c, "round_on" if has and not off else "round", a + Vector2(0, 2), r / 92.0, Color(1, 1, 1, 1.0 if has and not off else 0.62))
 	if off:
 		Kit.icon(_c, m.ic, a + Vector2(0, -2), 74.0 * _main_scale, Color(Kit.BROWN, 0.45), 0.45)
-		_text(m.n, a + Vector2(0, r + 26), 17, 0.5, Color(Kit.IV, 0.6))
+		_text(big_name(0), _tag_at(0), _tag_size(0), 0.5, Color(Kit.IV, 0.6))
 	elif has:
 		Kit.icon(_c, m.ic, a + Vector2(0, -2), 74.0 * _main_scale)
-		_text(m.n, a + Vector2(0, r + 26), 17, 0.5)
+		_text(big_name(0), _tag_at(0), _tag_size(0), 0.5)
 	else:
 		Kit.glyph(_c, "hand", a, 1.5, Color(Kit.BROWN, 0.55))
 	for q: Array in [[_jump_at(), "jump"], [_crouch_at(), "crouch"]]:
@@ -800,22 +837,10 @@ func _main() -> void:
 			continue
 		var on := _hold.has("act%d" % i)
 		var k := 0.93 if on else 1.0
-		Kit.put(_c, "round_on" if on else "round", s, 54.0 * k / 92.0, Color(1, 1, 1, 0.97))
-		Kit.icon(_c, q.ic, s + Vector2(0, -2), 62.0 * k, Kit.BROWN)
-		# Длинная подпись сдвигается вправо, чтобы не лечь на прыжок и плашки.
-		var wide := Kit.font().get_string_size(q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		var mid := clampf(s.x, s.x - 84.0 + wide * 0.5, maxf(s.x - 84.0 + wide * 0.5, size.x - 8.0 - wide * 0.5))
-		_text(q.n, Vector2(mid, s.y + 54 + 24), 17, 0.5)
-	for i in range(Rank.BIG, Rank.BIG + Rank.PILLS):
-		var q := spot(i)
-		if q.is_empty():
-			break
-		var w := _pill_w(q)
-		var rc := _pill_rect(i - Rank.BIG, w)
-		var on := _hold.has("act%d" % i)
-		_c.draw_style_box(Kit.wood("plate_on" if on else "plate", 0), rc)
-		Kit.icon(_c, q.ic, rc.position + Vector2(26, 20), 28.0, Kit.BROWN)
-		_c.draw_string(Kit.font(), rc.position + Vector2(48, 27), q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Kit.BROWN)
+		var fade := 0.5 if q.has("off") else 1.0
+		Kit.put(_c, "round_on" if on else "round", s, 54.0 * k / 92.0, Color(1, 1, 1, 0.97 if fade == 1.0 else 0.62))
+		Kit.icon(_c, q.ic, s + Vector2(0, -2), 62.0 * k, Color(Kit.BROWN, fade), fade)
+		_text(big_name(i), _tag_at(i), _tag_size(i), 0.5, Color(Kit.IV, fade))
 
 
 ## Один слой экрана.

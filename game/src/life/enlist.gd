@@ -48,7 +48,7 @@ static func whereabouts(s: Squad) -> String:
 	var d := G.flat(at).distance_to(G.flat(G.player.global_position))
 	if s.mates.any(func(m: Dictionary) -> bool: return m.job == "follow"):
 		return Lang.t("с тобой")
-	return (Lang.t("в лагере") if not s.camp.is_empty() else Lang.t("ждут на берегу") if s.mates.any(func(m: Dictionary) -> bool: return m.get("back", false)) else Lang.t("на земле")) + (Lang.t(", %d м отсюда") % roundi(d) if d > 40.0 else "")
+	return (Lang.t("в лагере") if not s.camp.is_empty() else Lang.t("ждут на берегу") if s.mates.any(func(m: Dictionary) -> bool: return m.get("back", false)) else Lang.t("на земле")) + (Lang.t(", %d м") % roundi(d) if d > 40.0 else "")
 
 
 ## Что будет с отрядом, если игрок уйдёт к чужим.

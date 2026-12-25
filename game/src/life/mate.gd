@@ -31,6 +31,9 @@ var shore := false  # сошёл на берег за припасами
 var high: Dictionary = {}  # стоит на строительных лесах: {rid, lv, y, t}, см. Scaffold
 var chore: Dictionary = {}  # борется за судно: мешок, ведро, качели, см. Repair
 var ask := 0.0
+var duty: Dictionary = {}  # занят припасом на палубе, см. Magazine
+var duty_t := 0.0
+var down := 0.0  # сбило с ног: сколько ещё лежит
 var visit: Dictionary = {}  # идёт к игроку через двери и трапы: см. Knock
 var _mart := 10.0
 var haul: Lading.Hand = null  # на погрузке: у груза, на канате или с ношей (Refit)
@@ -68,6 +71,8 @@ func label(q: Person) -> String:
 		t = Squad.ROLES[m.role] + (Lang.t(", на берегу за припасами") if shore else "")
 	if not chore.is_empty():
 		t += ", " + Repair.word(chore)
+	elif not duty.is_empty():
+		t += ", " + str(Magazine.DOES.get(str(duty.k), ""))
 	if m.get("out", false):
 		t = Lang.t("выгнан, ждёт землю")
 	if m.get("chief", false):
@@ -600,6 +605,20 @@ func riding() -> bool:
 	return m.role != "" and is_instance_valid(ship) and not post.is_empty()
 
 
+## Сбило с ног: полежит и встанет. false - уже лежит, второй раз не бьёт.
+func floored(q: Person, secs: float, dmg: float) -> bool:
+	if down > 0.0:
+		return false
+	down = secs
+	if not duty.is_empty():
+		s.stock.drop(duty)
+		duty = {}
+	q._carry("")
+	q.hp = maxf(5.0, q.hp - dmg)
+	G.snd.say(q, "hurt", 1.0)
+	return true
+
+
 func _aboard(q: Person, dt: float) -> Array:
 	if post.is_empty():
 		post = _station()
@@ -609,13 +628,19 @@ func _aboard(q: Person, dt: float) -> Array:
 	q.global_position = ship.global_transform * (post.at as Vector3)
 	q._yaw = ship.global_rotation.y + float(post.yaw)
 	q.velocity = Vector3.ZERO
+	if down > 0.0:
+		down -= dt
+		q.state = "sleep"
+		return [Vector3.ZERO, 0.0]
 	if s.breaker.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if s.court.aboard(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if G.folk.report.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
-	if s.mend.hand(self, q, dt):
+	if duty.is_empty() and s.mend.hand(self, q, dt):
+		return [Vector3.ZERO, 0.0]
+	if s.stock.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if s.strip.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
@@ -1119,9 +1144,9 @@ func _gunner(q: Person, dt: float) -> void:
 			if _fix < 0.0:
 				_fix = 5.0 / s.pace(ship)
 				var b := G.player.bag
-				if Hold.count(ship, "gunpowder") >= 2 and Hold.count(ship, "stone") >= 1:
-					Hold.take(ship, "gunpowder", 2)
-					Hold.take(ship, "stone")
+				var took := Stock.charge(ship, p)  # из ближнего кранца - быстро, из трюма - пока сбегают
+				if took > 0.0:
+					_fix = took / s.pace(ship)
 					p.data.load = true
 				elif s.count("gunpowder") >= 2 and s.count("stone") >= 1:
 					s.spend({"gunpowder": 2, "stone": 1})

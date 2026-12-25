@@ -120,6 +120,10 @@ func _watch(limit: int, stop := Callable(), s: Vehicle = null) -> Dictionary:
 				seen.back = true
 		if i % 24 == 0:
 			print("      ", K.list.map(func(p: Dictionary) -> String: return "%s %.2f %s" % [p.st, float(p.k), G.folk.freight.lot_of(int(p.id)).get("at", "")]), " минут ", K.list.map(func(p: Dictionary) -> int: return K.eta(p)), " людей ", G.folk.freight._jobs.size())
+			for p: Dictionary in K.list:
+				var q: Variant = K._r(p).get("q")
+				if p.st == "tie" and float(p.k) < 0.05 and is_instance_valid(q):
+					print("        вяжет ", (q as Person).pname, " ", (q as Person).state, " до тюка ", snappedf((q as Person).global_position.distance_to(G.vec(p.shop)), 0.1), " где ", (q as Person).global_position.snappedf(0.1), " тюк ", G.vec(p.shop).snappedf(0.1), " шаги ", (q as Person)._steps.map(func(x: Dictionary) -> Array: return [x.do, x.go, x.get("wait", 0)]), " ждёт ", snappedf((q as Person)._left, 0.1), " не дошли ", K._r(p).get("vain", 0))
 		if K.list.is_empty() or stop.is_valid() and stop.call():
 			break
 	Engine.time_scale = 1.0
