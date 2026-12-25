@@ -72,8 +72,9 @@ func _physics_process(dt: float) -> void:
 	var h := G.ray(a, b, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
 	var far: float = (h.position as Vector3).distance_to(a) if not h.is_empty() else 1e9
 	for q in G.fauna.list:
-		if q != who and not q.dead and q.global_position.distance_to(a) < 60.0 and q.crossed(a, b) and q.global_position.distance_to(a) - q.length() < far:
-			q.hurt(dmg * (1.6 if b.y > q.global_position.y + q.height() * 1.25 else 1.0), a, who)
+		if q != who and not q.dead and q.global_position.distance_to(a) < 60.0 and q.struck(a, b) >= 0.0 and q.global_position.distance_to(a) - q.length() < far:
+			var on_head := q.at_head(a, b)
+			q.hurt(dmg * (Acts.HEAD if on_head else 1.0), a, who, q.head() if on_head else Vector3.INF)
 			if kind == "arrow" and G.rng.randf() < 0.6:
 				G.loose.drop({"id": "arrow", "n": 1}, q.global_position + Vector3(0, 0.6, 0))
 			queue_free()
@@ -95,8 +96,8 @@ func _physics_process(dt: float) -> void:
 	var c: Object = h.collider
 	if c is Creature or c is Player or c is Person:
 		var k := 1.0
-		if c is Creature and h.position.y > (c as Creature).global_position.y + (c as Creature).height() * 0.95:
-			k = 1.6
+		if c is Creature and (c as Creature).at_head(a, b):
+			k = Acts.HEAD
 		if c is Player:
 			(c as Player).hurt(dmg, Lang.t("подстрелили"))
 		else:

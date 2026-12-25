@@ -38,6 +38,10 @@ var _ride_yaw := 0.0
 var _ride_run := false
 var _ride_jump := false
 var _eggs := 0.0
+var _bleed := 0.0  # сколько здоровья ещё вытечет из ран
+var _drops := 0.0  # метров до следующей капли на земле
+var _flinch := 0.0  # вздрогнул от удара: 1 - только что
+var _marks: Array[Node3D] = []
 var _sink := 0.0
 
 
@@ -88,6 +92,33 @@ func crossed(a: Vector3, b: Vector3) -> bool:
 	var c := global_position + Vector3(0, height() * (1.05 if not dead else 0.3), 0)
 	var q := Geometry3D.get_closest_points_between_segments(a, b, c - f, c + f)
 	return q[0].distance_to(q[1]) < float(d.rad) * 1.15
+
+
+## Где голова: туда бьют сильнее.
+func head() -> Vector3:
+	var b: int = _sk._idx["head"]
+	return _sk.global_transform * _sk.get_bone_global_pose(b).origin
+
+
+## Попал ли взмах: в тело или в голову. Возвращает, на каком метре отрезка, и -1, если мимо.
+func struck(a: Vector3, b: Vector3) -> float:
+	var h := head()
+	var q := Geometry3D.get_closest_point_to_segment(h, a, b)
+	if q.distance_to(h) < float(d.rad) * 0.62 + 0.05:
+		return q.distance_to(a)
+	return (Geometry3D.get_closest_point_to_segment(global_position + Vector3(0, height() * 1.05, 0), a, b)).distance_to(a) if crossed(a, b) else -1.0
+
+
+## Удар пришёлся в голову или в шею.
+func at_head(a: Vector3, b: Vector3) -> bool:
+	var h := head()
+	return Geometry3D.get_closest_point_to_segment(h, a, b).distance_to(h) < float(d.rad) * 0.62 + 0.05
+
+
+## Во сколько раз раненый медленнее. Хищник терпит дольше.
+func limp() -> float:
+	var k := smoothstep(0.0, 0.9, hp / float(d.hp))
+	return lerpf(0.78 if d.mood == "wild" else 0.48, 1.0, k)
 
 
 func title() -> String:
@@ -165,6 +196,8 @@ func _physics_process(dt: float) -> void:
 			return
 		dt = _acc
 		_acc = 0.0
+	if _bleed > 0.0 and not dead and _ooze(dt):
+		return
 	if not G.terrain.loaded(global_position):
 		velocity = Vector3.ZERO
 		return
@@ -206,6 +239,8 @@ func _physics_process(dt: float) -> void:
 				dir = _fear
 			if dir.length() < 0.5:
 				sp = 0.0
+			if state != "walk":
+				sp *= limp()
 	if off:
 		_turn_t -= dt
 		if sp > 0.0 and _turn_t < 0.0:
@@ -309,6 +344,11 @@ const LEGS: Array[String] = ["fl", "fr", "bl", "br"]
 
 
 func _animate(dt: float, sp: float) -> void:
+	if _flinch > 0.0:
+		# Всем телом от удара: дёрнулся и выпрямился.
+		_flinch = maxf(0.0, _flinch - dt * 3.6)
+		var j := sin(_flinch * _flinch * PI)
+		_body.rotation = Vector3(0.10 * j, 0.0, 0.16 * j * (1.0 if get_instance_id() % 2 == 0 else -1.0))
 	var dist := global_position.distance_to(G.player.global_position)
 	if unseen(self):
 		return
@@ -488,12 +528,77 @@ func scare(from: Vector3) -> void:
 	_t = G.rng.randf_range(3.0, 6.0)
 
 
-func hurt(dmg: float, from: Vector3, who: Node3D) -> void:
+const RED := Color("a8332a")
+
+
+## Рана ещё кровит: зверь слабеет на бегу, а на земле остаются капли - по ним его и находят. Отдаёт, умер ли.
+func _ooze(dt: float) -> bool:
+	var v := minf(_bleed, dt * maxf(0.12, _bleed * 0.035))
+	_bleed -= v
+	if _bleed < 0.05:
+		_bleed = 0.0
+	hp -= v
+	_drops -= maxf(velocity.length(), float(d.r) * 0.5 if state == "flee" else 0.0) * dt
+	if _drops < 0.0 and v > 0.0:
+		_drops = G.rng.randf_range(1.0, 1.9)
+		G.fauna.stain(global_position, 0.6 + 0.5 * float(d.rad))
+	if hp > 0.0:
+		return false
+	_die()
+	return true
+
+
+static var _hides: Dictionary = {}  # вид -> грани простого тела, по ним ищем место раны
+
+
+## Точка на шкуре, куда приходится удар со стороны from в точку to: [место, наружу].
+func _skin(from: Vector3, to: Vector3) -> Array:
+	if not _hides.has(kind):
+		_hides[kind] = G.people("a_" + kind + "_far").generate_triangle_mesh()
+	var tm: TriangleMesh = _hides[kind]
+	var xf := _sk.mi.global_transform
+	var inv := xf.affine_inverse()
+	var out := (from - to).normalized() if from.distance_to(to) > 0.01 else Vector3.UP
+	var h := tm.intersect_segment(inv * (to + out * 2.5), inv * to) if tm else {}
+	return [to + out * float(d.rad) * 0.7, out] if h.is_empty() else [xf * (h.position as Vector3), (xf.basis * (h.normal as Vector3)).normalized()]
+
+
+## Отметина от удара: комок красного пластилина на шкуре. Больше трёх не лепим.
+func _mark(p: Vector3, out: Vector3) -> void:
+	if _marks.size() > 2:
+		var old: Node3D = _marks.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+	var bone := BoneAttachment3D.new()
+	_sk.add_child(bone)
+	bone.bone_name = "head" if p.distance_to(head()) < float(d.rad) * 0.7 else "chest" if to_local(p).z < 0.0 else "root"
+	var n := MeshInstance3D.new()
+	n.mesh = G.fauna.dab()
+	Shade.cast(n, false)
+	bone.add_child(n)
+	var big := clampf(float(d.rad) * 0.12, 0.018, 0.055) * G.rng.randf_range(0.85, 1.15)
+	var side := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
+	n.global_transform = Transform3D(Basis(side, out, side.cross(out)) * Basis.from_scale(Vector3(big * 1.3, big * 0.35, big)), p)
+	_marks.append(bone)
+
+
+## at - куда пришёлся удар, INF - неважно.
+func hurt(dmg: float, from: Vector3, who: Node3D, at := Vector3.INF) -> void:
 	if dead:
 		return
 	hp -= dmg
-	Fx.burst(global_position + Vector3(0, height() * 0.8, 0), Color("a8332a"), 7, 1.8, 0.035)
+	_bleed = minf(float(d.hp) * 0.45, _bleed + dmg * (0.22 if d.mood == "wild" else 0.55))
+	_flinch = 1.0
+	_bite = maxf(_bite, 0.30)
+	var wound := _skin(from + Vector3(0, 1.3, 0), at if at != Vector3.INF else global_position + Vector3(0, height() * 1.05, 0))
+	var to: Vector3 = wound[0]
+	Fx.burst(to, RED, 9, 2.0, 0.035)
+	G.snd.at("thud", to, -5.0, 0.25)
 	voice(2.0, d.has("cry") and kind == "horse", 0.12)
+	_mark(to, wound[1])
+	G.fauna.stain(global_position + Vector3(G.rng.randf_range(-0.3, 0.3), 0, G.rng.randf_range(-0.3, 0.3)), 0.7 + 0.6 * float(d.rad))
+	if is_on_floor() and yoke == null and not rider:
+		velocity += ((global_position - from) * Vector3(1, 0, 1)).normalized() * clampf(0.5 / float(d.rad), 0.8, 2.4)
 	if who == G.player and not tame and Gossip.theirs(global_position, "pen"):
 		G.folk.gossip.spoil(global_position, "steal", 8)
 	if hp <= 0.0:
@@ -521,6 +626,9 @@ func _die() -> void:
 	hp = 0.0
 	state = "dead"
 	_t = 0.0
+	_bleed = 0.0
+	_flinch = 0.0
+	_body.rotation = Vector3.ZERO
 	collision_mask = G.LAYER_TERRAIN | G.LAYER_BUILD
 	if rider:
 		G.player.dismount()
@@ -562,7 +670,7 @@ func options(a: Acts) -> void:
 		_carcass(a)
 		return
 	if hp < float(d.hp):
-		a.bar = hp / float(d.hp)
+		a.bar = clampf(hp / float(d.hp), 0.0, 1.0)
 	if d.has("feed") and (d.feed as Array).has(id):
 		a.list.append(Acts.act(Lang.t("Покормить"), id, "put", 0.5, func() -> void: _feed(id)))
 	if tame and grown >= 1.0:
@@ -611,6 +719,7 @@ func _feed(id: String) -> void:
 	G.player.bag.use_hand()
 	G.snd.at("eat1", global_position, -4.0)
 	hp = minf(d.hp, hp + 15.0)
+	_bleed = 0.0
 	trust += 1.0
 	if not tame and trust >= float(d.tame):
 		tame = true

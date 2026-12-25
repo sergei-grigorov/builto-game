@@ -253,6 +253,11 @@ func _scan() -> void:
 	hit = G.ray(from, from + dir * REACH, G.SOLID | G.LAYER_BODY | G.LAYER_LOOSE, skip)
 	if not hit.is_empty() and hit.collider is Vehicle:
 		_flat_raft(hit.collider)
+	if hit.is_empty() or not hit.collider is Creature:
+		# Морда, круп и шея торчат из столбика столкновений: смотришь на зверя - значит, на него.
+		var beast := G.fauna.aimed(from, dir, minf(REACH, from.distance_to(hit.position) + 0.05) if not hit.is_empty() else REACH, hit.is_empty() or hit.collider is LooseItem or hit.collider.collision_layer & G.LAYER_TERRAIN)
+		if beast != null:
+			hit = {"collider": beast, "position": beast.global_position + Vector3(0, beast.height(), 0), "normal": -dir, "shape": 0, "rid": beast.get_rid()}
 	if angler.busy():
 		angler.options(self)
 		return
@@ -2612,15 +2617,27 @@ func _o_person(q: Person) -> void:
 		list.append(act(Lang.t("Ударить"), hand_id(), "chop", 0.7, func() -> void: q.hurt(float(hand_tool().dmg), G.player.global_position, G.player)))
 
 
+const HEAD := 1.6  # во сколько раз сильнее удар в голову
+
+
+## Удар по зверю. Пока топор летел, зверь мог сдвинуться, а под удар - встать другой: бьём того, кто перед нами.
 func strike(c: Creature) -> void:
-	if not is_instance_valid(c):
-		return
-	var t := hand_tool()
-	var dmg: float = t.get("dmg", 4.0)
+	var p := G.player
+	var a := p.eye()
+	var b := a + p.look() * (REACH + 0.5)
 	_tire(2.0)
-	G.player.bag.wear_hand()
-	if c.global_position.distance_to(G.player.global_position) < REACH + c.length() * 0.5:
-		c.hurt(dmg, G.player.global_position, G.player)
+	var now := G.fauna.aimed(a, p.look(), REACH + 0.5, false)
+	if now == null and is_instance_valid(c) and not c.dead and c.global_position.distance_to(p.global_position) < REACH + c.length() * 0.5:
+		now = c
+	if now == null:
+		G.snd.ui("swing", -9.0)
+		return
+	p.bag.wear_hand()
+	var on_head := now.at_head(a, b)
+	var at := Vector3.INF
+	if on_head:
+		at = now.head()
+	now.hurt(float(hand_tool().get("dmg", 5.0)) * (HEAD if on_head else 1.0), p.global_position, p, at)
 
 
 ## В открытом море: окликнуть торговца или метнуть копьё в морского зверя.

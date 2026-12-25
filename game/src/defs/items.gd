@@ -4,11 +4,11 @@ class_name Items
 ## tool инструмент, part деталь постройки, fix обстановка, plant что сажает, wear одежда, light свет.
 
 const METALS: Dictionary = {
-	"stone": {"n": "Каменн", "power": 1.0, "hard": 0.55, "dur": 170, "dmg": 1.0},
-	"copper": {"n": "Медн", "power": 1.35, "hard": 0.60, "dur": 260, "dmg": 1.25},
-	"bronze": {"n": "Бронзов", "power": 1.65, "hard": 0.70, "dur": 420, "dmg": 1.5},
+	"stone": {"n": "Каменн", "power": 1.0, "hard": 0.55, "dur": 170, "dmg": 1.2},
+	"copper": {"n": "Медн", "power": 1.35, "hard": 0.60, "dur": 260, "dmg": 1.35},
+	"bronze": {"n": "Бронзов", "power": 1.65, "hard": 0.70, "dur": 420, "dmg": 1.55},
 	"iron": {"n": "Железн", "power": 2.0, "hard": 0.80, "dur": 650, "dmg": 1.8},
-	"steel": {"n": "Стальн", "power": 2.6, "hard": 0.95, "dur": 1200, "dmg": 2.3},
+	"steel": {"n": "Стальн", "power": 2.6, "hard": 0.95, "dur": 1200, "dmg": 2.2},
 }
 ## Материал детали: плотность кг/м3, изгиб (груз в кг на пролёт в м делим на b*h2), сжатие кг/м2, связь кг, горит ли.
 const STUFF: Dictionary = {
@@ -207,7 +207,7 @@ static func _tools() -> void:
 	_tool("shovel", "лопата", "ая", {"w": 1.8, "dmg": 10.0})
 	_tool("hoe", "мотыга", "ая", {"w": 1.5, "dmg": 8.0})
 	_tool("hammer", "молоток", "ый", {"w": 1.4, "dmg": 12.0})
-	_tool("knife", "нож", "ый", {"w": 0.4, "dmg": 11.0})
+	_tool("knife", "нож", "ый", {"w": 0.4, "dmg": 9.0})
 	_tool("saw", "пила", "ая", {"w": 1.0, "dmg": 6.0})
 	_tool("spear", "копьё", "ое", {"w": 1.6, "dmg": 22.0})
 	_tool("sickle", "серп", "", {"w": 0.6, "dmg": 9.0})
