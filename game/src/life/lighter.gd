@@ -254,8 +254,6 @@ func _physics_process(dt: float) -> void:
 				_step = "lower"
 				_t = 0.0
 				back = false
-	if me and G.player.dead:
-		_free_me(G.player.global_position)  # умер в шлюпке: очнётся на берегу, а не на вёслах
 	if me and _step != "land" and _step != "board":
 		var p := G.player
 		p.global_position = global_transform * Vector3(0, 0.30, _len * 0.34)
@@ -362,6 +360,7 @@ func _aboard() -> void:
 		_stow_freight()
 	if not errand.is_empty() and int(errand.n) > 0:
 		_unload(s)
+	s.stock.ferried(land)
 	for m: Dictionary in men:
 		var q := s.person(m)
 		if q and q.brain is Mate:

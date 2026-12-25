@@ -230,7 +230,7 @@ func _show(c: Dictionary, v: Dictionary, at: Vector3, men := []) -> Array:
 				p = G.folk.caravan._dry(c.raft, at, 0) + Vector3(i * 1.2, 0, 0)
 			else:
 				G.folk.caravan.aboard(c.raft, i)
-		men.append(Brain.spawn(v, 6 + i if not Brain.hired(v, 6 + i) else 106 + i, "builder", p, w))
+		men.append(Brain.spawn(v, 6 + i, "builder", p, w))
 	_men[c.id] = men
 	return men
 
@@ -429,7 +429,7 @@ class Woodsman extends Brain:
 			{"go": it.p, "r": 3.0, "do": "lift", "t": 6.0, "face": it.p, "carry": "", "fn": func() -> void:
 				# Уносит то, что упало с этого дерева.
 				for b: Node in G.loose.get_children():
-					if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 14.0 and b.has_meta("own") and not b.is_queued_for_deletion():
+					if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 14.0 and not b.has_meta("mine"):
 						b.queue_free()
 						break},
 			{"go": heap, "r": 2.2, "do": "drop", "t": 0.7, "face": heap, "carry": "log", "fn": func() -> void:

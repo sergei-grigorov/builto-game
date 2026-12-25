@@ -357,12 +357,12 @@ static func glyph(c: CanvasItem, n: String, p: Vector2, s: float, col := IV) -> 
 
 
 ## Значок действия или предмета.
-static func icon(c: CanvasItem, id: String, p: Vector2, size: float, col := IV, faint := 1.0) -> void:
+static func icon(c: CanvasItem, id: String, p: Vector2, size: float, col := IV) -> void:
 	if id.begins_with("@"):
 		glyph(c, id.substr(1), p, size / 34.0, col)
 		return
 	var t := G.icon("flame" if id == "f_fire" else id)
 	if t:
-		c.draw_texture_rect(t, Rect2(p - Vector2(size, size) * 0.5, Vector2(size, size)), false, Color(1, 1, 1, faint))
+		c.draw_texture_rect(t, Rect2(p - Vector2(size, size) * 0.5, Vector2(size, size)), false)
 	else:
 		glyph(c, "hand", p, size / 34.0, col)

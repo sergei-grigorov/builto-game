@@ -51,14 +51,6 @@ static func _wear(b: Brain) -> String:
 	return "sailor" if b is Tender.Oarsman or b is Skiff.Boatman else ""
 
 
-## Ушёл из деревни в чей-то отряд: его имя и лицо второй раз не выпускают.
-static func hired(v: Dictionary, i: int) -> bool:
-	var all: Array = [G.folk.squad] + G.folk.fleet.crews()
-	for b in G.folk.gang.list:
-		all.append(b.squad)
-	return all.any(func(s: Squad) -> bool: return s != null and s.mates.any(func(m: Dictionary) -> bool: return m.get("village", "") == v.id and int(m.get("index", -1)) == i))
-
-
 ## Поставить жителя на землю в этом месте.
 static func spawn(v: Dictionary, i: int, role: String, p: Vector3, b: Brain) -> Person:
 	var q := Person.new()

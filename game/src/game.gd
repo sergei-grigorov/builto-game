@@ -253,7 +253,7 @@ func sleep(q: Build.Piece, room := false) -> void:
 		G.say(G.folk.report.alarm(), "bad")
 		return
 	for c in G.fauna.list:
-		if not c.dead and c.state in ["hunt", "warn"] and c.global_position.distance_to(p.global_position) < 25.0:
+		if not c.dead and c.state == "hunt" and c.global_position.distance_to(p.global_position) < 25.0:
 			G.say(Lang.t("Рядом опасно, не уснуть"), "bad")
 			return
 	p.asleep = true

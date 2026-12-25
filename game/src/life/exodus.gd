@@ -137,7 +137,7 @@ func _float(b: Dictionary, dt: float) -> void:
 		if is_instance_valid(q) and (q as Person).brain is Nomad:
 			G.folk.caravan.land(f, q, ((q as Person).brain as Nomad).i)
 	b.at = G.arr(_inland(G.folk.caravan._dry(f, p, 1)))  # лагерь ставят повыше, а не у самой воды
-	G.folk.caravan.leave(f)
+	G.folk.caravan.drop(f)
 	b.erase("raft")
 	b.way = [G.arr(G.folk.villages[b.to].p)] if b.to != "" else []
 	b.step = "walk"

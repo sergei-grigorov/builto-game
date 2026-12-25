@@ -282,15 +282,13 @@ func _stow() -> Array:
 
 var _bed_at := Vector3.INF
 var _bed_y := -1e9
-var _bed_yaw := 0.0
 
 
 ## Самое высокое место дна под плотом: через перекат он переползает, а не идёт сквозь него.
 func _bed(p: Vector3, yaw: float, l: float) -> float:
-	if _bed_at != Vector3.INF and G.flat(p).distance_to(G.flat(_bed_at)) < 0.12 and absf(angle_difference(yaw, _bed_yaw)) < 0.05:
+	if G.flat(p).distance_to(G.flat(_bed_at)) < 0.25 and _bed_at != Vector3.INF:
 		return _bed_y
 	_bed_at = p
-	_bed_yaw = yaw
 	_bed_y = G.world.height(p.x, p.z)
 	if l - _bed_y > 2.5:
 		return _bed_y
@@ -298,26 +296,22 @@ func _bed(p: Vector3, yaw: float, l: float) -> float:
 	for x: float in [-1.0, 0.0, 1.0]:
 		for z: float in [-1.0, 0.0, 1.0]:
 			var q := p + b * Vector3(x * laid * PITCH * 0.5, 0, z * LONG * 0.5)
-			_bed_y = maxf(_bed_y, minf(G.world.top(q.x, q.z), l + 0.3))
+			_bed_y = maxf(_bed_y, minf(G.world.top(q.x, q.z), l + 0.1))
 	return _bed_y
 
 
 ## Поставить на воду или на песок у воды. p - где, yaw - куда нос.
 func put(p: Vector3, yaw: float, snap := false) -> void:
 	var l := G.water.level(p)
-	# Дно меряют там, где плот сейчас, а не там, куда его ведут: иначе на откосе он на миг уходит в песок.
-	var far := snap or global_position.distance_to(p) > 6.0
-	var at := p if far else global_position.lerp(p, 0.5)
-	var y := G.world.top(at.x, at.z) + 0.17
-	var swims := l > -900.0
-	if swims:
-		var up := l + 0.03 - minf(0.09, weight(load) / 16000.0)
-		var low := _bed(at, yaw, l) + 0.17
-		swims = low < up  # на мели не качает
-		y = maxf(up if far else lerpf(global_position.y, up, 0.5), low)
+	var y := p.y
+	if l > -900.0:
+		y = maxf(l + 0.03 - minf(0.09, weight(load) / 16000.0), _bed(p, yaw, l) + 0.17)
+	else:
+		y = G.world.top(p.x, p.z) + 0.17
 	var tm := Time.get_ticks_msec() * 0.001 + float(_seed % 7)
-	var rock := Basis(Vector3.BACK, sin(tm * 0.8) * 0.012) * Basis(Vector3.RIGHT, sin(tm * 0.63 + 1.0) * 0.010) if swims else Basis.IDENTITY
-	global_transform = Transform3D(Basis(Vector3.UP, yaw) * rock, Vector3(at.x, y, at.z))
+	var rock := Basis(Vector3.BACK, sin(tm * 0.8) * 0.012) * Basis(Vector3.RIGHT, sin(tm * 0.63 + 1.0) * 0.010) if l > -900.0 else Basis.IDENTITY
+	var to := Transform3D(Basis(Vector3.UP, yaw) * rock, Vector3(p.x, y, p.z))
+	global_transform = to if snap or global_position.distance_to(to.origin) > 6.0 else Transform3D(to.basis, global_position.lerp(to.origin, 0.5))
 
 
 ## Вся ли связка на воде: промер под углами, бортами и торцами.

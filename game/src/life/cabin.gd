@@ -332,7 +332,7 @@ func _fell(q: Person, it: Dictionary) -> Array:
 			G.flora.grub(str(it.id))
 			var n := 0
 			for b in G.loose.get_children():
-				if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 13.0 and n < 3 and not b.has_meta("own") and not b.is_queued_for_deletion():
+				if b is LooseItem and str((b as LooseItem).st.id).begins_with("log") and (b as LooseItem).global_position.distance_to(it.p) < 13.0 and n < 3 and not b.is_queued_for_deletion():
 					n += 1
 					b.queue_free()}, s._put_step(q, "log", 3, "log")]
 
@@ -342,19 +342,13 @@ func _tidy(q: Person, b: LooseItem) -> Array:
 	var i := b.get_instance_id()
 	_taken[i] = true
 	var st := [{}]
-	var due := {}  # в руках: см. Squad.in_hand
 	return [{"go": b.global_position, "r": 1.7, "do": "lift", "t": 0.8, "face": b.global_position, "carry": "", "undo": func() -> void: _taken.erase(i), "fn": func() -> void:
 			_taken.erase(i)
 			if is_instance_valid(b) and not b.is_queued_for_deletion():
 				st[0] = b.st
-				due[b.st.id] = int(b.st.get("n", 1))
 				b.queue_free()},
-		{"go": s._by_depot(q), "r": 1.6, "do": "drop", "t": 0.5, "face": s.depot, "carry": "block", "due": due, "undo": func() -> void:
-			if not (st[0] as Dictionary).is_empty():
-				G.loose.drop(st[0], q.global_position + Vector3(0, 0.8, 0))  # отвлекли по дороге: положил, где стоял
-				st[0] = {}, "fn": func() -> void:
+		{"go": s._by_depot(q), "r": 1.6, "do": "drop", "t": 0.5, "face": s.depot, "carry": "block", "fn": func() -> void:
 			_stop_t = 0
-			due.clear()
 			if (st[0] as Dictionary).is_empty():
 				return
 			if (st[0] as Dictionary).size() <= 2 and Items.get_def(st[0].id).c in ["raw", "build", "food"]:

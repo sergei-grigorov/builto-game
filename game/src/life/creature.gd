@@ -43,17 +43,6 @@ var _drops := 0.0  # метров до следующей капли на зем
 var _flinch := 0.0  # вздрогнул от удара: 1 - только что
 var _marks: Array[Node3D] = []
 var _sink := 0.0
-var wind := 1.0  # дыхание: 1 - свеж, 0 - выдохся
-var blown := false  # загнан: пока не отдышится, рывка не будет
-var _puff := 0.0  # тяжело дышит: голова ниже, бока ходят
-var _zig := 0.0
-var _away := Vector3.ZERO  # куда бежал бы по прямой
-var _chase := 0.0  # секунд погони без удара
-var _gap := 0.0  # с какого расстояния погнался
-var _bar := false  # до добычи не добраться: вода, стена или она наверху
-var _bar_t := 0.0
-var _sulk := 0.0  # бросил погоню и ещё не отошёл
-var _rear := 0.0  # встал на дыбы, пугает
 
 
 ## Съеденная или разделанная туша исчезает сама: из общего списка её убирают тут же, пока по нему не прошёлся охотник.
@@ -146,29 +135,6 @@ func struck(a: Vector3, b: Vector3) -> float:
 func at_head(a: Vector3, b: Vector3) -> bool:
 	var h := head()
 	return Geometry3D.get_closest_point_to_segment(h, a, b).distance_to(h) < float(d.rad) * 0.62 + 0.05
-
-
-## Как быстро бежит сейчас: рывок короткий, выдохшийся еле трусит.
-func pace() -> float:
-	return lerpf(d.tired, d.r, smoothstep(0.0, 0.3, wind)) if d.has("burst") else float(d.r)
-
-
-## Дыхание тает на бегу и возвращается, когда стоишь. Раненый выдыхается быстрее.
-func _breathe(sp: float, dt: float) -> void:
-	if not d.has("burst"):
-		return
-	if sp > float(d.w) * 1.7:
-		wind = maxf(0.0, wind - dt / float(d.burst) * (1.0 + (1.0 - limp()) * 2.5))
-		blown = blown or wind <= 0.0
-	else:
-		wind = minf(1.0, wind + dt / (float(d.burst) * (4.0 if sp <= 0.0 else 7.0)))
-		blown = blown and wind < 0.55
-	_puff = move_toward(_puff, 1.0 if blown and sp <= 0.0 else 0.0, dt * 1.6)
-	if blown and float(d.rad) > 0.28:
-		_zig -= dt
-		if _zig < 0.0:
-			_zig = G.rng.randf_range(1.5, 2.2)
-			G.snd.at("snort", global_position + Vector3(0, 0.6, 0), -15.0, -0.22 if float(d.rad) > 0.5 else 0.05)
 
 
 ## Во сколько раз раненый медленнее. Хищник терпит дольше.
@@ -292,7 +258,7 @@ func _physics_process(dt: float) -> void:
 	match state:
 		"walk", "follow", "hunt", "flee":
 			dir = (_goal - global_position) * Vector3(1, 0, 1)
-			sp = d.w if state == "walk" else pace()
+			sp = d.w if state == "walk" else d.r
 			if state == "follow":
 				sp = d.w * 1.4 if dir.length() < 7.0 else d.r * 0.85
 			if state == "flee":
@@ -301,16 +267,6 @@ func _physics_process(dt: float) -> void:
 				sp = 0.0
 			if state != "walk":
 				sp *= limp()
-			if state == "hunt":
-				if _bar:
-					sp = 0.0
-				elif _bite > 0.5:
-					sp *= 0.6  # ударил - сбился с шага
-				if sp <= 0.0 and dir.length() > 0.5:
-					_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
-					rotation.y = _yaw
-	_breathe(sp, dt)
-	_sulk -= dt
 	sp = _wade(sp, dt)
 	if _afloat and sp <= 0.0 and rider == false:
 		# В воде не отдыхают: к берегу.
@@ -435,7 +391,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 	move_and_slide()
 	if is_on_wall() and sp > 0.0 and (is_on_floor() or _afloat):
 		# Перескочить порог или выбраться на берег, а камень под водой проплыть поверху.
-		velocity.y = (4.4 if state != "hunt" or _hop() else velocity.y) if not _afloat or bank(global_position, Vector3(-sin(_yaw), 0, -cos(_yaw)), _wet) else 1.1
+		velocity.y = 4.4 if not _afloat or bank(global_position, Vector3(-sin(_yaw), 0, -cos(_yaw)), _wet) else 1.1
 	if sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.25:
 		_stuck += dt
 		if _stuck > 1.2:
@@ -447,12 +403,6 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 	_animate(dt, was.distance_to(global_position) / dt)
 
 
-## Впереди порог, а не стена и не закрытая дверь: в погоне на стену не прыгают.
-func _hop() -> bool:
-	var c := global_position + Vector3(0, 0.95, 0)
-	return G.ray(c, c + Vector3(-sin(_yaw), 0, -cos(_yaw)) * (float(d.rad) + 0.7), G.LAYER_BUILD).is_empty()
-
-
 ## Не лезть в воду и с обрыва.
 func _avoid(dir: Vector3) -> Vector3:
 	if _afloat:
@@ -462,7 +412,7 @@ func _avoid(dir: Vector3) -> Vector3:
 		var p := global_position + q * 1.8
 		var y := G.world.surface(p.x, p.z, global_position.y + 1.8)
 		var l := G.world.water_level(p.x, p.z)
-		var wet := l > -900.0 and l - y > _ford() and kind != "croc" and not (state == "hunt" and a == 0.0)
+		var wet := l > -900.0 and l - y > height() * 0.8 and kind != "croc"
 		if not tame and state == "walk" and Fauna.built(p, 0.7):
 			continue  # в чужой дом дикий зверь сам не заходит
 		if y > global_position.y - 2.2 and not wet:
@@ -505,9 +455,6 @@ func _animate(dt: float, sp: float) -> void:
 		_odd = not _odd
 		G.snd.step(global_position, lerpf(-23.0, -15.0, fast), 0.18)
 	var k := 1.0 - exp(-dt * 16.0)
-	if _rear > 0.0:
-		_stand(h, tm, k)
-		return
 	var gait: Array[float] = TROT if _sea > 0.5 else GALLOP if fast > 0.45 or hop else TROT if fast > 0.05 else WALK
 	var two := kind == "chicken"
 	for i in 4:
@@ -530,18 +477,17 @@ func _animate(dt: float, sp: float) -> void:
 		# Плывёт: нос чуть вверх, спину качает волной, ноги бегут под водой.
 		pitch = lerpf(pitch, 0.10, _sea)
 		bob = lerpf(bob, sin(tm * 2.1) * h * 0.03, _sea)
-	var gasp := sin(tm * 8.5) * _puff
-	_sk.shift("root", Vector3(0, bob + (gasp * 0.018 - _puff * 0.02) * h, 0), k)
+	_sk.shift("root", Vector3(0, bob, 0), k)
 	var side := sin(_walk) * move * (1.0 - fast)
 	var hunted := state == "hunt" and _bite > 0.0
 	var lunge := smoothstep(1.15, 1.02, _bite) * smoothstep(0.55, 0.95, _bite) if hunted else 0.0
 	var want := 0.0
-	if state == "idle" and move < 0.1 and d.mood in ["flee", "calm", "angry"] and fmod(tm, 13.0) > 5.0 and dist > 5.0 and _puff <= 0.0:
+	if state == "idle" and move < 0.1 and d.mood in ["flee", "calm", "angry"] and fmod(tm, 13.0) > 5.0 and dist > 5.0:
 		want = float(G.meta.animals[kind].graze)
 	_graze = lerpf(_graze, want, 1.0 - exp(-dt * 2.6))
-	_alarm = lerpf(_alarm, 1.0 if state in ["hunt", "flee", "warn"] else 0.0, 1.0 - exp(-dt * 5.0))
+	_alarm = lerpf(_alarm, 1.0 if state in ["hunt", "flee"] else 0.0, 1.0 - exp(-dt * 5.0))
 	_sk.pose("root", Vector3(pitch - _graze * 0.05 + lunge * 0.06, side * 0.05 if not low else side * 0.16, -side * 0.035), k)
-	_sk.pose("chest", Vector3(-pitch * 1.25 - _graze * 0.05 + gasp * 0.05, -side * 0.05 if not low else side * -0.20, side * 0.02), k)
+	_sk.pose("chest", Vector3(-pitch * 1.25 - _graze * 0.05, -side * 0.05 if not low else side * -0.20, side * 0.02), k)
 	var nod := sin(_walk * 2.0) * 0.05 * move * (1.0 - fast)
 	var chew := sin(tm * 7.0) * 0.05 if _graze > 0.5 else 0.0
 	var look := (sin(tm * 0.43) * 0.45 + sin(tm * 0.17) * 0.25) * (1.0 - move) * (1.0 - minf(1.0, _graze))
@@ -549,7 +495,7 @@ func _animate(dt: float, sp: float) -> void:
 		# Курица кивает: голова замирает и догоняет тело.
 		nod = sin(_walk * 2.0) * 0.45 * move
 		chew = maxf(0.0, sin(tm * 5.0)) * -0.35 if _graze > 0.5 else 0.0
-	_sk.pose("neck", Vector3(-_graze * 0.70 - _alarm * 0.12 * fast - pitch * 0.5 + nod - lunge * 0.35 + chew + _sea * 0.22 - _puff * 0.42 + gasp * 0.05, look * 0.45, 0), k)
+	_sk.pose("neck", Vector3(-_graze * 0.70 - _alarm * 0.12 * fast - pitch * 0.5 + nod - lunge * 0.35 + chew + _sea * 0.22, look * 0.45, 0), k)
 	_sk.pose("head", Vector3(-_graze * 0.30 + _alarm * 0.10 - nod * 0.8 + lunge * 0.55 - pitch * 0.2 - _sea * 0.12, look * 0.55, sin(tm * 0.6) * 0.06 * (1.0 - move)), k)
 	var wag := 9.0 if kind == "dog" and tame else 2.4
 	var amp := 0.55 if kind == "dog" and tame else 0.22
@@ -561,132 +507,23 @@ func _animate(dt: float, sp: float) -> void:
 		_sk.pose("tail2", Vector3(0.30 * fast, sin(tm * wag - 0.9) * amp * 1.2, 0), k)
 
 
-## Предупреждает: медведь встаёт на задние лапы, кабан наклоняет голову и роет землю.
-func _stand(h: float, tm: float, k: float) -> void:
-	var up := _rear if float(d.rad) > 0.5 else 0.0
-	var paw := sin(tm * 9.0) * _rear
-	_sk.shift("root", Vector3(0, h * 0.42 * up, 0), k)
-	_sk.pose("root", Vector3(0.95 * up - 0.06 * _rear * (1.0 - up), 0, 0), k)
-	_sk.pose("chest", Vector3(0.10 * up, 0, 0), k)
-	_sk.pose("neck", Vector3(-0.55 * up - 0.45 * _rear * (1.0 - up), sin(tm * 5.0) * 0.12, 0), k)
-	_sk.pose("head", Vector3(-0.15 * up, 0, sin(tm * 6.0) * 0.08), k)
-	for i in 4:
-		var back := i > 1
-		_sk.pose(LEGS[i] + "1", Vector3(-0.95 * up if back else -0.55 * up + (0.5 * maxf(0.0, paw) * (1.0 - up) if i == 0 else 0.10 * paw * up), 0, 0), k)
-		_sk.pose(LEGS[i] + "2", Vector3(0.0 if back else -0.5 * up - (0.7 * maxf(0.0, paw) * (1.0 - up) if i == 0 else 0.0), 0, 0), k)
-
-
-## Горящий факел или головня в руке игрока: с огнём не спорят.
-static func torch() -> bool:
-	for s: Dictionary in [G.player.bag.left, G.player.bag.hand()]:
-		if s.get("lit", false) and s.get("id", "") in ["torch", "brand"]:
-			return true
-	return false
-
-
-## Между зверем и этим местом стена или закрытая дверь.
-func _walled(p: Vector3) -> bool:
-	return not G.ray(global_position + Vector3(0, minf(1.0, height() + float(d.rad)), 0), p + Vector3(0, 0.9, 0), G.LAYER_BUILD | G.LAYER_TERRAIN).is_empty()
-
-
-## Зол, но сперва даёт уйти.
-func _growl(foe: Node3D) -> void:
-	_foe = foe
-	state = "warn"
-	_t = d.warn
-	voice(4.0, true, -0.06)
-	if foe == G.player and Time.get_ticks_msec() > _told:
-		_told = Time.get_ticks_msec() + 90000
-		G.say(Lang.t("%s рычит: уходи!") % d.n, "bad")
-
-
-static var _told := 0
-
-
-func _warn(dt: float) -> void:
-	if not is_instance_valid(_foe) or _foe.dead:
-		state = "idle"
-		_t = 2.0
-		return
-	var to := _foe.global_position - global_position
-	_yaw = lerp_angle(_yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 7.0))
-	rotation.y = _yaw
-	if _foe == G.player and torch():
-		scare(_foe.global_position)
-	elif _t < 0.0:
-		if to.length() < 14.0 and not (_foe == G.player and (G.player.vehicle or G.player.deck)):
-			chase(_foe)
-		else:
-			state = "idle"
-			_t = 3.0
-
-
-## Погнался.
-func chase(foe: Node3D) -> void:
-	state = "hunt"
-	_foe = foe
-	_chase = 0.0
-	_bar = false
-	_bar_t = 0.0
-	_gap = foe.global_position.distance_to(global_position)
-
-
-## Бросил погоню: разворачивается и уходит, пока не отдышится.
-func _drop_it() -> void:
-	var from := _foe.global_position if is_instance_valid(_foe) else global_position
-	state = "walk"
-	_foe = null
-	_bar = false
-	_sulk = 12.0
-	_t = 7.0
-	_goal = global_position + ((global_position - from) * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, G.rng.randf_range(-0.6, 0.6)) * 12.0
-
-
-## Можно ли до добычи дойти: в воду глубже пояса, на лестницу и сквозь стену зверь не лезет.
-func _barred() -> bool:
-	var to := _foe.global_position - global_position
-	var flat := to * Vector3(1, 0, 1)
-	if to.y > height() * 1.3 + 0.7 + flat.length() * 0.9 and flat.length() < 3.5:
-		return true
-	if kind == "croc" or flat.length() < 0.4:
-		return false
-	var p := global_position + flat.normalized() * minf(1.8, flat.length())
-	var l := G.world.water_level(p.x, p.z)
-	return l > -900.0 and l - G.world.surface(p.x, p.z, global_position.y + 1.5) > _ford() and G.water.covers(Vector3(p.x, l - 0.3, p.z))
-
-
-## До какой глубины зверь заходит в воду сам: за добычей - по пояс.
-func _ford() -> float:
-	return minf(0.95, draft() * 0.85) if state == "hunt" else height() * 0.8
-
-
 func _think(dt: float) -> void:
 	var p := G.player
 	var dist := global_position.distance_to(p.global_position)
-	_rear = move_toward(_rear, 1.0 if state == "warn" else 0.0, dt * 3.5)
 	if state == "hunt":
 		_hunt(dt)
 		return
-	if state == "warn":
-		_warn(dt)
-		return
 	if state == "flee":
-		if d.has("zig"):
-			# Петляет: каждые полсекунды в другую сторону.
-			_zig -= dt
-			if _zig < 0.0:
-				_zig = G.rng.randf_range(0.45, 0.9)
-				_odd_way = -_odd_way
-				_fear = _away.rotated(Vector3.UP, _odd_way * G.rng.randf_range(0.5, 1.1))
-		if _t < 0.0 or blown and dist > 10.0:
+		if _t < 0.0:
 			state = "idle"
 			_t = 3.0
 		return
 	if tame:
 		if kind == "dog":
 			for q in G.fauna.list:
-				if not q.dead and q.state in ["hunt", "warn"] and q._foe == p and q.global_position.distance_to(global_position) < 18.0:
-					chase(q)
+				if not q.dead and q.state == "hunt" and q._foe == p and q.global_position.distance_to(global_position) < 18.0:
+					state = "hunt"
+					_foe = q
 					return
 			if dist > 5.0:
 				state = "follow"
@@ -709,8 +546,7 @@ func _think(dt: float) -> void:
 	var stealth := 0.45 if p.want_crouch else 1.4 if p.want_run and p.ground_speed() > 4.0 else 1.0
 	match str(d.mood):
 		"flee":
-			# Загнанный подпускает ближе: стоит, оглядывается, дышит.
-			if dist < 13.0 * stealth * (lerpf(0.55, 0.8, wind) if blown else 1.0) and not tame:
+			if dist < 13.0 * stealth and not tame:
 				scare(p.global_position)
 				return
 		"wild":
@@ -720,21 +556,22 @@ func _think(dt: float) -> void:
 				state = "flee"
 				_t = 2.5
 				return
-			if dist < (20.0 if G.sky.is_night() else 13.0) * stealth and _roused(p, dist):
-				if d.has("warn"):
-					_growl(p)
-				else:
-					chase(p)
-					voice(0.0, true)
+			if dist < (20.0 if G.sky.is_night() else 13.0) * stealth and not p.dead and p.vehicle == null and (p.deck == null) and not (p.hands.lit() and p.acts.hand_id() == "torch"):
+				state = "hunt"
+				_foe = p
+				voice(0.0, true)
 				return
 			if G.rng.randf() < dt * 0.05:
 				for q in G.fauna.list:
-					if not q.dead and q.d.mood in ["flee", "calm"] and not q.tame and _sulk <= 0.0 and q.global_position.distance_to(global_position) < 22.0:
-						chase(q)
+					if not q.dead and q.d.mood in ["flee", "calm"] and not q.tame and q.global_position.distance_to(global_position) < 22.0:
+						state = "hunt"
+						_foe = q
 						return
 		"angry":
-			if dist < 4.5 * stealth and not tame and _roused(p, dist):
-				_growl(p)
+			if dist < 4.5 * stealth and p.vehicle == null and not p.dead and not tame:
+				state = "hunt"
+				_foe = p
+				voice(0.0)
 				return
 	if _t < 0.0:
 		if state == "idle" and not (G.sky.is_night() and d.mood != "wild" and G.rng.randf() < 0.8):
@@ -751,54 +588,22 @@ func _think(dt: float) -> void:
 		_t = G.rng.randf_range(3.0, 10.0)
 
 
-## Готов ли броситься на игрока. Только что бросивший погоню не лезет снова, пока к нему не подойдут вплотную.
-func _roused(p: Player, dist: float) -> bool:
-	if p.dead or p.vehicle or p.deck or _sulk > 0.0 and dist > 3.0 or blown and dist > 4.0 or torch():
-		return false
-	_bar_t -= 1.0
-	if _bar_t > 0.0:
-		return false
-	_bar_t = 12.0  # сквозь стену не видит, а щупать её каждый шаг незачем
-	if _walled(p.global_position):
-		return false
-	_bar_t = 0.0
-	return true
-
-
-func _hunt(dt: float) -> void:
-	var far := maxf(float(d.get("quit", 34.0)), _gap + 4.0)
-	var gap := _foe.global_position.distance_to(global_position) if is_instance_valid(_foe) else 1e9
-	if gap > minf(far, 40.0) or _foe.dead or _foe == G.player and (G.player.vehicle or G.player.deck):
-		_drop_it()
-		return
-	_gap = minf(_gap, gap)
-	_chase += dt * (2.5 if _bar else 1.0)
-	if _chase > float(d.get("chase", 30.0)):
-		_drop_it()
+func _hunt(_dt: float) -> void:
+	if not is_instance_valid(_foe) or _foe.dead or _foe.global_position.distance_to(global_position) > 34.0 or _foe == G.player and (G.player.vehicle or G.player.deck):
+		state = "idle"
+		_foe = null
+		_t = 3.0
 		return
 	_goal = _foe.global_position
 	var reach := length() * 0.5 + float(d.rad) + 0.85
 	if hp < float(d.hp) * 0.25 and d.mood != "pet":
 		scare(_foe.global_position)
 		return
-	if d.mood in ["wild", "angry"]:
-		var fire := G.fires.near_lit(global_position, 5.5)
-		if fire:
-			scare(fire.global_position)
-			return
-		if gap < 6.0 and _foe == G.player and torch():
-			scare(_foe.global_position)
-			return
-	_bar_t -= dt
-	if _bar_t < 0.0:
-		_bar_t = 0.2
-		_bar = _barred()
-	if gap < reach and _bite <= 0.0 and _foe.global_position.y - global_position.y < height() * 1.3 + 0.7:
-		if _walled(_foe.global_position):
-			_bar = true
-			return
+	if d.mood == "wild" and G.fires.near_lit(global_position, 5.5):
+		scare(G.fires.near_lit(global_position, 5.5).global_position)
+		return
+	if _foe.global_position.distance_to(global_position) < reach and _bite <= 0.0:
 		_bite = 1.15
-		_chase = 0.0
 		voice(0.0, false, 0.05)
 		if _foe == G.player:
 			G.player.hurt(float(d.dmg) * G.rng.randf_range(0.8, 1.2), Lang.t("убил ") + Lang.low(d.n))
@@ -806,14 +611,10 @@ func _hunt(dt: float) -> void:
 			_foe.hurt(float(d.get("dmg", 8)) * 1.5, global_position, self)
 
 
-var _odd_way := 1.0
-
-
 func scare(from: Vector3) -> void:
 	if dead or tame and d.mood == "pet":
 		return
-	_away = ((global_position - from) * Vector3(1, 0, 1)).normalized()
-	_fear = _away.rotated(Vector3.UP, G.rng.randf_range(-0.4, 0.4))
+	_fear = ((global_position - from) * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, G.rng.randf_range(-0.4, 0.4))
 	state = "flee"
 	_t = G.rng.randf_range(3.0, 6.0)
 
@@ -898,12 +699,12 @@ func hurt(dmg: float, from: Vector3, who: Node3D, at := Vector3.INF) -> void:
 		tame = false
 		trust = 0.0
 	if d.mood in ["wild", "angry", "pet"] and who:
-		if state != "hunt" or _foe != who:
-			chase(who)
-		_chase = 0.0
+		state = "hunt"
+		_foe = who
 		for q in G.fauna.list:
 			if q.kind == kind and not q.dead and q.global_position.distance_to(global_position) < 14.0 and q.state != "hunt":
-				q.chase(who)
+				q.state = "hunt"
+				q._foe = who
 	else:
 		scare(from)
 		for q in G.fauna.list:

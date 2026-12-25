@@ -627,10 +627,7 @@ class Shelf extends Node3D:
 
 	func lay(shop: Dictionary) -> void:
 		var list := Shops.sells(shop)
-		# В большом магазине на верхней полке лежит запас того, чего много: зал не пустует.
-		var more: Array = ShopPlan.spots(int(shop.size)).get("more", [])
-		var many := list.filter(func(id: String) -> bool: return Shops.on_shelf(shop, id) >= 3 and not id in Bespoke.HEAVY) if not more.is_empty() else []
-		var now := hash([list, many])
+		var now := hash(list)
 		if now == _sign:
 			return
 		_sign = now
@@ -644,13 +641,6 @@ class Shelf extends Node3D:
 			add_child(w)
 			w.position = at[k]
 			w.build(k)
-		for k in mini(more.size(), many.size() * 3):
-			var w := Good.new()
-			w.shelf = self
-			w.id = many[k % many.size()]
-			add_child(w)
-			w.position = more[k]
-			w.build(k + 2)
 
 
 ## Одна вещь на прилавке.

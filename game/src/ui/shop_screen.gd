@@ -29,7 +29,7 @@ func _ready() -> void:
 	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(c)
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(1480, 650)  # в шапке рядом название, счёт, казна и заказ
+	p.custom_minimum_size = Vector2(1300, 650)
 	c.add_child(p)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 8)

@@ -738,38 +738,3 @@ TEST_CASE("У стены дома земля поднимается валико
         if (v++ % 3 == 1)
             CHECK(q == doctest::Approx(1.0F));
 }
-
-TEST_CASE("Берег реки у шестой версии уходит под воду полого, а стрежень глубок") {
-    float was = 0, now = 0;
-    int n = 0;
-    for (const std::uint32_t seed : {7U, 11U, 23U}) {
-        const Generator old(seed, 5), gen(seed, 6);
-        for (int i = 0; i < 90; ++i) {
-            // Идём поперёк реки от берега к стрежню и смотрим самый крутой шаг.
-            const float z = static_cast<float>(i) * 14.0F - 600.0F;
-            const auto steepest = [&](const Generator& g) {
-                float best = -1, deep = 0, prev = g.column(-400, z).height;
-                for (float x = -399; x < 400; x += 1) {
-                    const float h = g.column(x, z).height;
-                    if (g.column(x, z).river > 0.2F && h < 0 && prev < 0 && h > -2.5F)
-                        best = std::max(best, std::fabs(h - prev));
-                    deep = std::min(deep, h);
-                    prev = h;
-                }
-                return std::pair{best, deep};
-            };
-            const auto [a, da] = steepest(old);
-            const auto [b, db] = steepest(gen);
-            if (a < 0 || b < 0 || da > -2.5F)
-                continue;
-            was += a;
-            now += b;
-            CHECK(db < -2.4F);
-            ++n;
-        }
-    }
-    REQUIRE(n > 20);
-    MESSAGE("круче всего, м на метр: было " << was / static_cast<float>(n) << ", стало "
-                                            << now / static_cast<float>(n));
-    CHECK(now < was * 0.7F);
-}

@@ -148,8 +148,7 @@ class Grid:
 	var g := PackedByteArray()
 	var start := Vector2i.ZERO
 	var must: Array = []  # к чему должен остаться проход: Rect2i
-	var _sum := PackedInt32Array()  # сколько свободных клеток левее и выше
-	var _full := PackedInt32Array()  # то же для занятых, вместе с каймой в клетку вокруг комнаты: стена за краем - тоже опора
+	var _sum := PackedInt32Array()
 
 	func twin() -> Grid:
 		var q := Grid.new()
@@ -192,13 +191,6 @@ class Grid:
 			for i in nx:
 				line += int(g[j * nx + i] == 1)
 				_sum[(j + 1) * (nx + 1) + i + 1] = _sum[j * (nx + 1) + i + 1] + line
-		_full.resize((nx + 3) * (nz + 3))
-		_full.fill(0)
-		for j in nz + 2:
-			var line := 0
-			for i in nx + 2:
-				line += int(i == 0 or j == 0 or i > nx or j > nz or g[(j - 1) * nx + i - 1] == 0)
-				_full[(j + 1) * (nx + 3) + i + 1] = _full[j * (nx + 3) + i + 1] + line
 
 	func open(i: int, j: int, w: int, l: int) -> int:
 		var i0 := clampi(i, 0, nx)
@@ -206,27 +198,6 @@ class Grid:
 		var i1 := clampi(i + w, 0, nx)
 		var j1 := clampi(j + l, 0, nz)
 		return _sum[j1 * (nx + 1) + i1] - _sum[j0 * (nx + 1) + i1] - _sum[j1 * (nx + 1) + i0] + _sum[j0 * (nx + 1) + i0]
-
-	## Сколько клеток занято в прямоугольнике: край комнаты и клетка за ним годятся, дальше не смотрят.
-	func shut(i: int, j: int, w: int, l: int) -> int:
-		var m := nx + 3
-		var a0 := (j + 1) * m
-		var a1 := (j + 1 + l) * m
-		return _full[a1 + i + 1 + w] - _full[a0 + i + 1 + w] - _full[a1 + i + 1] + _full[a0 + i + 1]
-
-	## Где пройдёт человек: 1 - квадрат в три клетки с этим углом свободен.
-	func lanes() -> PackedByteArray:
-		var out := PackedByteArray()
-		out.resize(nx * nz)
-		var deep := PackedInt32Array()  # сколько рядов подряд вниз отсюда годны на всю ширину прохода
-		deep.resize(nx)
-		for j in range(nz - 1, -1, -1):
-			var run := 0
-			for i in range(nx - 1, -1, -1):
-				run = run + 1 if g[j * nx + i] != 0 else 0
-				deep[i] = deep[i] + 1 if run >= WALK else 0
-				out[j * nx + i] = int(deep[i] >= WALK)
-		return out
 
 	## Проход шириной в три клетки: куда можно дойти от двери. -1 - никак, иначе откуда пришёл.
 	func flood() -> PackedInt32Array:
@@ -237,25 +208,20 @@ class Grid:
 		if s < 0:
 			return from
 		from[s] = s
-		var free := lanes()
 		var line := PackedInt32Array([s])
 		var k := 0
 		while k < line.size():
 			var q := line[k]
 			k += 1
 			var i := q % nx
-			if i < nx - 1 and from[q + 1] < 0 and free[q + 1]:
-				from[q + 1] = q
-				line.append(q + 1)
-			if i > 0 and from[q - 1] < 0 and free[q - 1]:
-				from[q - 1] = q
-				line.append(q - 1)
-			if q + nx < free.size() and from[q + nx] < 0 and free[q + nx]:
-				from[q + nx] = q
-				line.append(q + nx)
-			if q >= nx and from[q - nx] < 0 and free[q - nx]:
-				from[q - nx] = q
-				line.append(q - nx)
+			var j := q / nx
+			for n: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var u := i + n.x
+				var v := j + n.y
+				if u < 0 or v < 0 or u > nx - WALK or v > nz - WALK or from[v * nx + u] >= 0 or not wide(u, v):
+					continue
+				from[v * nx + u] = q
+				line.append(v * nx + u)
 		return from
 
 	func wide(i: int, j: int) -> bool:
@@ -371,15 +337,11 @@ func _place(q: Grid, size: Vector3, score: Callable, wall := true) -> Dictionary
 			for i in q.nx - w + 1:
 				if q.open(i, j, w, l) < w * l:
 					continue
-				if wall:
-					var edge := w if k % 2 == 0 else l
-					var behind := q.shut(i, j + l, w, 1) if k == 0 else q.shut(i + w, j, 1, l) if k == 1 else q.shut(i, j - 1, w, 1) if k == 2 else q.shut(i - 1, j, 1, l)
-					if behind < edge * 0.7:
-						continue
-					var back := q.open(i, j + l, w, 1) if k == 0 else q.open(i + w, j, 1, l) if k == 1 else q.open(i, j - 1, w, 1) if k == 2 else q.open(i - 1, j, 1, l)
-					if back > edge * 0.3:
-						continue
-				var solid := [q.shut(i, j + l, w, 1), q.shut(i + w, j, 1, l), q.shut(i, j - 1, w, 1), q.shut(i - 1, j, 1, l)]
+				var back: int = [q.open(i, j + l, w, 1), q.open(i + w, j, 1, l), q.open(i, j - 1, w, 1), q.open(i - 1, j, 1, l)][k]
+				var edge := w if k % 2 == 0 else l
+				var solid := [_solid(q, i, j + l, w, 1), _solid(q, i + w, j, 1, l), _solid(q, i, j - 1, w, 1), _solid(q, i - 1, j, 1, l)]
+				if wall and (back > edge * 0.3 or int(solid[k]) < edge * 0.7):
+					continue
 				var m := q.mid(i + w * 0.5, j + l * 0.5)
 				var e := float(score.call(m, k))
 				# В углу и бок о бок вещи занимают меньше места.

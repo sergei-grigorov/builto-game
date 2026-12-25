@@ -19,7 +19,9 @@ static var _busy: Dictionary = {}  # дверь -> [кто у неё, когда
 static func gates(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 	var out := []
 	var e := signf(b.z - a.z)
-	for p in walls(v):
+	for p in v.parts:
+		if p.data.get("form", "") != "bulk":
+			continue
 		var o := p.xf.origin
 		if (a.z - o.z) * (b.z - o.z) >= 0.0 or absf(o.y - a.y - 0.9) > p.size.y * 0.5:
 			continue
@@ -38,22 +40,10 @@ static func gates(v: Vehicle, a: Vector3, b: Vector3) -> Array:
 
 
 static func leaf(v: Vehicle, g: Dictionary) -> Build.Piece:
-	for p in walls(v):
-		if is_equal_approx(float(p.data.x), g.x) and is_equal_approx(float(p.data.y0), g.y0):
+	for p in v.parts:
+		if p.data.get("form", "") == "bulk" and is_equal_approx(float(p.data.x), g.x) and is_equal_approx(float(p.data.y0), g.y0):
 			return p
 	return null
-
-
-static var _walls: Array = []  # [судно, его rev, переборки]: дорогу к игроку ищут часто, а переборок десяток на полторы тысячи деталей
-
-
-static func walls(v: Vehicle) -> Array[Build.Piece]:
-	var id := v.get_instance_id()
-	if _walls.is_empty() or _walls[0] != id or _walls[1] != v.rev:
-		var out: Array[Build.Piece] = []
-		out.assign(v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "bulk"))
-		_walls = [id, v.rev, out]
-	return _walls[2]
 
 
 static func shut(v: Vehicle, g: Dictionary) -> bool:

@@ -51,7 +51,6 @@ var row_power := 0.0  # -1..1: как гребут сейчас
 var rowed := 0.0  # сколько секунд ещё машут вёслами гребцы деревни
 var _paddle := 0.0
 var _paddle_dir := Vector3.ZERO
-var _paddle_n := 420.0  # с какой силой, Н
 var _tick := 0.0
 var _leak_say := 0.0
 var _forward := Vector3(0, 0, -1)
@@ -78,6 +77,7 @@ var deck_kg := 0.0  # груз на палубе у люка, который е�
 var _hull_kg := 0.0  # вес судна без груза и сумма моментов: груз кладут часто, а обмерять корпус заново дорого
 var _hull_c := Vector3.ZERO
 var _load_dirty := false
+var adrift: Adrift = null  # незакреплённый груз в качку: ползёт, катится, бьёт
 var rev := 0  # растёт, когда меняется само судно, а не груз на нём: по нему помнят настилы, места в трюме, люк
 
 
@@ -1088,6 +1088,10 @@ func _physics_process(dt: float) -> void:
 			_sway(dt)
 		return
 	_nap = false
+	if adrift == null and Battery.rough():
+		adrift = Adrift.new(self)
+	if adrift:
+		adrift.step(dt)
 	if stowed:
 		if is_instance_valid(stowed) and not stowed.lost and not stowed.sunk:
 			global_transform = stowed.global_transform * _berth
@@ -1123,7 +1127,7 @@ func _physics_process(dt: float) -> void:
 	if _paddle > 0.0:
 		_paddle -= dt
 		if _afloat:
-			apply_central_force(_paddle_dir * _paddle_n)
+			apply_central_force(_paddle_dir * 420.0)
 			var turn := global_basis.x.dot(_paddle_dir)
 			apply_torque(Vector3.UP * -turn * 260.0 * _len)
 	if _afloat and not moored:
@@ -1685,20 +1689,9 @@ var _splash := 0.0
 
 func paddle(dir: Vector3) -> void:
 	_paddle = 0.7
-	_paddle_n = 420.0
 	_paddle_dir = Vector3(dir.x, 0, dir.z).normalized()
 	G.snd.any("splash", 3, G.player.global_position, -9.0)
 	G.player.energy = maxf(0.0, G.player.energy - 1.2)
-
-
-## Толчок шестом от дна или от берега: крепче, чем веслом. Севшее краем на песок сдвигает с места.
-func punt(dir: Vector3) -> void:
-	_paddle = 0.55
-	_paddle_n = clampf(330.0 + mass * 1.1, 420.0, 1500.0)
-	_paddle_dir = Vector3(dir.x, 0, dir.z).normalized()
-	sleeping = false
-	if _afloat and linear_velocity.length() < 0.25:
-		linear_velocity += _paddle_dir * 0.35 + Vector3(0, 0.25, 0)
 
 
 func options(a: Acts) -> void:

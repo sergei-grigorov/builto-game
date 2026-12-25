@@ -2080,8 +2080,6 @@ func restore(d: Dictionary) -> void:
 	d.erase("_war")
 	d.erase("_trek")
 	for k: String in d:
-		if k.begins_with("_"):
-			continue  # это записи общих дел, а не деревни
 		var v: Dictionary = d[k]
 		v.p = G.vec(v.p)
 		v.fire = G.vec(v.fire)
