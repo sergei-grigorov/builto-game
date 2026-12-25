@@ -786,6 +786,14 @@ func respawn() -> void:
 	dead = false
 
 
+## Везут: тело замирает, место каждый кадр ставит тот, кто везёт. Вода считается в физике, а она стоит, поэтому «в воде» снимаем сами:
+## иначе выловленного из воды всю дорогу кусали бы акулы.
+func carried() -> void:
+	in_water = false
+	eye_water = -1000.0
+	set_physics_process(false)
+
+
 func sit(v: Vehicle, seat: Transform3D) -> void:
 	vehicle = v
 	_seat = seat
