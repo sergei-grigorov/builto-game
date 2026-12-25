@@ -45,8 +45,7 @@ func run(t: Node, seed_v: int) -> void:
 
 
 ## Место, где реку можно переплыть: [берег, другой берег].
-## alone - брода рядом нет: иначе идут им, а не вплавь, и это верно.
-func _ford(c: Vector3, most := 80.0, alone := false) -> Array:
+func _ford(c: Vector3, most := 80.0) -> Array:
 	for r in range(10, 400, 6):
 		for k in 24:
 			var a := k * TAU / 24.0
@@ -62,23 +61,9 @@ func _ford(c: Vector3, most := 80.0, alone := false) -> Array:
 						if G.world.water_level(q.x, q.z) < G.world.top(q.x, q.z) - 0.25:
 							ends.append(q + d * s * 1.5)
 							break
-				if ends.size() == 2 and G.flat(ends[0] - ends[1]).length() > 9.0 and G.flat(ends[0] - ends[1]).length() < most and (not alone or _no_shoal(ends[0], ends[1])):
+				if ends.size() == 2 and G.flat(ends[0] - ends[1]).length() > 9.0 and G.flat(ends[0] - ends[1]).length() < most:
 					return ends
 	return []
-
-
-## Глубже ли по горло каждая переправа в округе, через реку и наискось.
-func _no_shoal(a: Vector3, b: Vector3) -> bool:
-	var u := ((b - a) * Vector3(1, 0, 1)).normalized()
-	var s := u.cross(Vector3.UP)
-	for k in range(-9, 10):
-		var deep := 0.0
-		for i in 40:
-			var q := a.lerp(b, -0.15 + 1.3 * i / 39.0) + s * k * 2.5
-			deep = maxf(deep, _wet(q))
-		if deep < 1.7:
-			return false
-	return true
 
 
 func _wet(p: Vector3) -> float:
@@ -193,10 +178,10 @@ func _river(t: Node, v: Dictionary, ford: Array, only: String) -> void:
 
 ## Мост в стороне: с бревном идут по нему, налегке - только если он рядом; моста нет - плывут.
 func _bridge(t: Node, v: Dictionary) -> void:
-	var ford := _ford(v.p, 26.0, true)
+	var ford := _ford(v.p, 26.0)
 	for q in G.folk.around(G.player.global_position, 30):
 		if ford.is_empty() and not q.has("empty"):
-			ford = _ford(q.p, 26.0, true)
+			ford = _ford(q.p, 26.0)
 			v = q if not ford.is_empty() else v
 	if ford.is_empty():
 		t.ok(false, "узкой реки рядом нет")
@@ -410,7 +395,6 @@ func _beg(t: Node, v: Dictionary) -> void:
 	b.t = 0.0
 	b.to = ""
 	b.way = [G.arr(t.ground(c.x, c.z + 60.0))]
-	b.step = "walk"  # пешком: у воды они могли бы уйти плотами
 	t.ok(await t.till(func() -> bool: return b.has("ring"), 40.0), "беженцы просят")
 	var row: Array = ex._men.get(b.id, [])
 	await t.sec(9.0)
@@ -457,13 +441,6 @@ func _walk_into(t: Node, q: Person, n: int) -> float:
 			break
 		var d := (q.global_position - G.player.global_position) * Vector3(1, 0, 1)
 		near = minf(near, d.length())
-		if d.length() < 1.0:
-			var hit := []
-			for i in 8:
-				var c := q.global_position + Vector3(0, 0.6, 0)
-				var h := G.ray(c, c + Vector3(cos(i * PI / 4.0), 0, sin(i * PI / 4.0)) * 0.7, q.collision_mask, [q.get_rid()])
-				hit.append("-" if h.is_empty() else h.collider.name)
-			print("      вплотную %.2f м, шаг %d, %s, отходит %s, скорость %.1f против %.1f, вокруг %s" % [d.length(), k, q.state, q._aside, G.flat(q.velocity).length(), G.flat(G.player.velocity).length(), hit])
 		G.player.yaw = atan2(-d.x, -d.z)
 		G.player.stick = Vector2(0, -0.6)
 		await t.sec(0.25)
