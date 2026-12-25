@@ -1573,6 +1573,7 @@ func _vacant(p: Vector3) -> bool:
 
 var _lying := false
 var lodging: Variant = null  # своё место для сна, если оно не дома: шалаш, гамак
+var hearth := Vector3.INF  # из отряда, а ночует у себя дома в деревне: см. Lodger
 var tied := false  # руки связаны: см. Convoy
 var tray := false  # несёт миску и кружку перед собой
 var rolled := false  # на этом месте кровати нет: стелет свою лежанку
@@ -1659,7 +1660,7 @@ func _bunk() -> Transform3D:
 	if lodging != null:
 		_padded = rolled
 		return lodging
-	if brain != null:
+	if brain != null and hearth == Vector3.INF:
 		_padded = true
 		return _on_ground(global_position, _yaw)
 	var r := _refuge()
