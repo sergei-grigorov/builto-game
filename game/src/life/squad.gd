@@ -173,11 +173,7 @@ func meal() -> float:
 func can_hire(q: Person) -> String:
 	if q.kid or q.guest:
 		return Lang.t("нет")
-	var who := "%s:%d" % [q.village.get("id", ""), q.index]
-	for f: Dictionary in q.village.get("folks", []):
-		if f.name == q.pname:
-			who = "%s:%d" % [f.village, int(f.index)]
-	if G.folk.exodus.foes.has(who):
+	if G.folk.exodus.foes.has(Kin.key(q.village, q.index)):
 		return Lang.t("Из-за тебя я в остроге сидел. Уходи")
 	if G.folk.elder.is_chief(q):
 		return Lang.t("Я здесь старший, мне людей не бросить")
@@ -185,6 +181,8 @@ func can_hire(q: Person) -> String:
 		return Lang.t("%s: %d человек, больше не прокормить") % [word(), mates.size()]
 	if int(q.village.rep) < 10:
 		return Lang.t("Своих с тобой не отпустим: помним, как ты с людьми обошёлся") if q.village.has("bitter") else Lang.t("Сначала помоги деревне: нам нужно доверие")
+	if Kin.is_old(q.village, q.index):
+		return Lang.t("Стар я для походов. Зови молодых")
 	var no := G.folk.grudge.refusal(q)
 	if no != "":
 		return no
@@ -200,7 +198,7 @@ func can_hire(q: Person) -> String:
 ## Насколько охотно здесь идут с игроком, 0..1. Главное - доброе имя: у чужих соглашается один из шести, в родной деревне почти
 ## каждый. Помогают угощение на столе и размер деревни, мешает слава человека, который бросает своих или служит и нашим, и вашим.
 static func chance(v: Dictionary) -> float:
-	return clampf((-0.25 if v.get("bitter", "") == "riot" else 0.0) + 0.04 + 0.010 * float(v.pop) + 0.0075 * float(v.rep) + 0.14 * float(v.get("kind", 0.0)) - minf(0.25, 0.04 * G.folk.exodus.count), 0.02, 0.96) * G.folk.grudge.lure(v)
+	return clampf((-0.25 if v.get("bitter", "") == "riot" else 0.0) + 0.04 + 0.010 * float(v.pop) + 0.0075 * float(v.rep) + 0.14 * float(v.get("kind", 0.0)) - minf(0.25, 0.04 * G.folk.exodus.count) - (0.12 if v.has("told") and G.folk.gossip.sins(v).any(func(a: Dictionary) -> bool: return a.what == "drain") else 0.0), 0.02, 0.96) * G.folk.grudge.lure(v)
 
 
 ## Согласится ли: решает на сутки, но услуга деревне может передумать и сегодня.
@@ -209,17 +207,22 @@ static func willing(q: Person) -> bool:
 
 
 static func is_woman(m: Dictionary) -> bool:
-	return hash([m.village, int(m.index)]) % 2 == 0
+	return Kin.woman(G.folk.villages.get(m.village, {"id": m.village}), int(m.index))
 
 
-func hire(q: Person) -> void:
+## Человек идёт с игроком. out - запись того, кто из своей деревни уже ушёл: сиделец, беглец.
+func hire(q: Person, out := {}) -> void:
 	q._drop_steps()
 	q._get_up()
-	q.village.pop = int(q.village.pop) - 1
 	q.guest = true
 	var m := {"village": q.village.id, "index": q.index, "name": q.pname, "trade": _trade_of(q), "role": "", "job": "follow", "work": q.role, "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(q.global_position), "since": G.sky.time, "near": G.sky.time}
+	if out.is_empty():
+		Kin.hired(q.village, m, q)
+	elif out.has("who"):
+		m.who = out.who
 	known[q.village.id] = true
-	mates.append(m)
+	mates.append(Kin.sole(m))
+	q.pname = m.name
 	var b := Mate.new()
 	b.m = m
 	b.s = self
@@ -320,7 +323,7 @@ func pace(v: Vehicle) -> float:
 func dismiss(q: Person) -> void:
 	var b := q.brain as Mate
 	mates.erase(b.m)
-	q.village.pop = int(q.village.pop) + 1
+	q.index = Kin.back(q.village, b.m)
 	q.collision_layer = G.LAYER_BODY
 	b.ship = null
 	b.shore = true
@@ -351,6 +354,7 @@ func order(m: Dictionary, job: String, all := false, at := Vector3.INF) -> void:
 			trade.turn_back()
 			continue
 		o.job = job
+		o.erase("back")
 		o.post = G.arr(G.player.global_position)
 		o.erase("deal") if job != "craft" else null
 		var q := person(o)
@@ -409,6 +413,12 @@ func _free(q: Person) -> void:
 	if b and b.stow:
 		b.stow.drop(q)
 		b.stow = null
+	if b and b.trip:
+		# Нёс по дорожке: ноша в запасе, а дорогу он дойдёт.
+		for a: Dictionary in b.trip.acts:
+			if a.has("undo"):
+				(a.undo as Callable).call()
+		b.trip.acts = b.trip.acts.filter(func(a: Dictionary) -> bool: return not a.has("undo"))
 	q._on = false
 	q._load.visible = false
 	q.bearing = false
@@ -2652,7 +2662,7 @@ func save() -> Dictionary:
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])
-	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "vigil": vigil.save(), "rafts": over.rafts.duplicate(true), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
+	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "rafts": over.rafts.duplicate(true), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:

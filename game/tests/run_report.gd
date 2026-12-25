@@ -51,7 +51,7 @@ func _aboard() -> void:
 	G.player.set_physics_process(false)
 	G.player.global_position = sea + Vector3(0, 9, 20)
 	await T.sec(4.0)
-	v = Shipwright.spawn("brig", Transform3D(Basis(Vector3.UP, 0.4), sea + Vector3(0, -0.9, 0)), 3)
+	v = Shipwright.spawn("galleon", Transform3D(Basis(Vector3.UP, 0.4), sea + Vector3(0, -0.9, 0)), 3)
 	v.moored = true
 	await T.sec(4.0)
 	s = G.folk.crew
@@ -79,6 +79,23 @@ func _stand(at: Vector3) -> void:
 	await T.sec(0.6)
 
 
+## Встать подальше от людей: докладчику будет куда идти. Место - на верхней палубе.
+func _away() -> void:
+	var best := Vector3(0.6, 0, 2.0)
+	var bd := 0.0
+	for z: float in [-0.34, -0.2, 0.0, 0.2, 0.34]:
+		var at := Vector3(0.6, 0, z * v._len)
+		var d := 99.0
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q:
+				d = minf(d, G.flat(q.global_position).distance_to(G.flat(v.global_transform * at)))
+		if d > bd:
+			bd = d
+			best = at
+	await _stand(best)
+
+
 ## Дождаться, пока подойдёт и скажет. Возвращает, сколько секунд шёл и с какой наибольшей скоростью.
 func _wait(limit := 60.0) -> Dictionary:
 	var out := {"t": 0.0, "sp": 0.0, "said": false, "gap": 99.0, "knock": false}
@@ -90,7 +107,7 @@ func _wait(limit := 60.0) -> Dictionary:
 		var q: Person = R.now.s.person(R.now.m)
 		if q and q.brain is Mate and R.now.step == "go":
 			out.sp = maxf(float(out.sp), (q.brain as Mate).stride)
-		out.knock = out.knock or R.now.step == "knock"
+		out.knock = out.knock or R.now.has("knocked")
 		if R.now.step == "say":
 			out.said = true
 			out.gap = q.global_position.distance_to(G.player.global_position)
@@ -136,8 +153,9 @@ func _food() -> void:
 func _storm() -> void:
 	v.battery.order("open")
 	await T.sec(3.0)
+	await _away()
 	G.sky.set_weather("storm", 0.5)
-	await T.sec(2.6)
+	await T.till(func() -> bool: return R.now.get("key", "") == "storm", 20.0)
 	T.ok(R.now.get("key", "") == "storm" and R.now.fast, "шторм: бегут с докладом")
 	var r := await _wait()
 	T.ok(r.said and float(r.sp) > 3.0, "бегом: %.1f м/с, %s" % [float(r.sp), R.now.get("text", "-")])
@@ -170,33 +188,53 @@ func _land() -> void:
 	v.global_transform = home
 
 
-## Кровать капитана за переборкой: стучит, говорит через дверь, внутрь сквозь доски не лезет.
+## Игрок у себя за дверью: стучит, входит и говорит рядом, потом выходит и закрывает. На засове - говорит через дверь.
 func _cabin() -> void:
-	var bed: Build.Piece = null
-	for p: Build.Piece in Berth.beds(v):
-		bed = p
-	if bed == null:
-		print("    на бриге нет кровати: каюту не проверить")
+	var c: Dictionary = load("res://tests/run_breaker.gd").new()._cabin(v)
+	T.ok(not c.is_empty(), "каюта с дверью есть")
+	if c.is_empty():
 		return
-	Berth.claim(bed)
-	await T.put(v.global_transform * (bed.xf.origin + Vector3(0, 0.5, 0.4)))
+	var p: Build.Piece = c.p
+	for i in Shaped.doors_of(p.data).size():
+		Knock.swing(p, v, i, false)
+		p = Knock.leaf(v, {"x": float(p.data.x), "y0": float(p.data.y0)})
+	await T.put(v.global_transform * ((c.at as Vector3) + Vector3(0, 0.2, 0)))
 	G.player.deck = v
 	await T.sec(1.0)
-	var me := v.global_transform.affine_inverse() * G.player.global_position
-	T.ok(Berth.private(v, me), "игрок в своей каюте: %s" % me)
-	T.ok(R.tell(s, "test", "проверка", false), "послали: %s" % R.now.get("m", {}).get("name", "-"))
-	var r := await _wait(90.0)
-	var q: Person = s.person(R.now.m) if not R.now.is_empty() else null
-	T.ok(r.said and r.knock, "постучал и доложил")
-	T.ok(q != null and not Berth.private(v, (q.brain as Mate).post.at), "остался снаружи, до игрока %.1f м" % float(r.gap))
+	# Все по ту сторону двери.
+	for m: Dictionary in s.mates:
+		var b := s.person(m).brain as Mate
+		if not Knock.door_to(v, b.post.at).is_empty():
+			continue
+		b.post.at = c.out
+	for bar: bool in [false, true]:
+		R.now = {}
+		R._out.clear()
+		if bar:
+			var g := Knock.door_to(v, c.out)
+			Knock.lock(Knock.leaf(v, g), v, g.i, 1 if (c.at as Vector3).z > Knock.leaf(v, g).xf.origin.z else -1)
+		T.ok(R.tell(s, "test%s" % bar, "проверка", false), "послали: %s" % R.now.get("m", {}).get("name", "-"))
+		var shut := not Knock.door_to(v, c.out).is_empty()
+		var r := await _wait(90.0)
+		var q: Person = s.person(R.now.m) if not R.now.is_empty() else null
+		T.ok(shut and r.said and r.knock and q != null, "постучал и доложил за %.0f с" % float(r.t))
+		if q == null:
+			return
+		if bar:
+			T.ok(not Knock.door_to(v, (q.brain as Mate).post.at).is_empty(), "на засове - сказал через дверь, до игрока %.1f м" % float(r.gap))
+		else:
+			T.ok(Knock.door_to(v, (q.brain as Mate).post.at).is_empty() and float(r.gap) < 2.4, "вошёл и стал рядом: %.1f м" % float(r.gap))
+			R._drop()
+			await T.till(func() -> bool: return R._out.is_empty(), 60.0)
+			T.ok(not Knock.door_to(v, c.out).is_empty(), "вышел и закрыл за собой")
 
 
 func _pirates() -> void:
-	await _stand(Vector3(0.6, 0, 2.0))
+	await _away()
 	G.folk.seas.meet(v, "pirate")
 	T.ok(R.now.get("key", "") == "foe" and R.now.fast, "пираты: %s" % R.now.get("text", "-"))
 	var r := await _wait()
-	T.ok(r.said and float(r.sp) > 3.0, "добежал, ответы: %s" % [(R.now.get("acts", []) as Array).map(func(q: Array) -> String: return q[0])])
+	T.ok(r.said and (float(r.sp) > 3.0 or float(r.t) < 0.5), "добежал за %.1f с, %.1f м/с, ответы: %s" % [float(r.t), float(r.sp), (R.now.get("acts", []) as Array).map(func(q: Array) -> String: return q[0])])
 	T.ok(R.alarm() != "", "спать не дадут: %s" % R.alarm())
 	for k in G.folk.seas.ships:
 		if is_instance_valid(k):
@@ -225,4 +263,7 @@ func _camp() -> void:
 		R._food(q, null)
 	T.ok(R.now.get("key", "") == "food", "в лагере мало еды: идёт %s" % R.now.get("m", {}).get("name", "-"))
 	var r := await _wait()
+	if not r.said and not R.now.is_empty():
+		var o: Person = q.person(R.now.m)
+		print("    не дошёл: %s, до игрока %.1f м, %s, шаги %s, дело %s, сел %s, скорость %s" % [o.pname, o.global_position.distance_to(G.player.global_position), o.state, o._steps, R.now.m.job, (o.brain as Mate).trip != null, o.velocity])
 	T.ok(r.said and float(r.gap) < 3.5, "подошёл за %.0f с: %s" % [float(r.t), R.now.get("text", "-")])

@@ -1412,4 +1412,4 @@ func finished(v: Dictionary) -> void:
 				ids.append(id)
 	t.real[i] = {"ids": ids, "todo": [], "done": true, "r": s.length() + 1.0}
 	t.dirty = true
-	v.pop = mini(int(v.pop) + 2, Folk.crowd(v))
+	v.moved = float(v.get("moved", 0.0)) + 0.3  # в новый дом переедет семья: своя или от соседей

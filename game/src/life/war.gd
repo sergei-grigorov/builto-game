@@ -73,7 +73,7 @@ func _past(a: Dictionary, b: Dictionary) -> void:
 		return
 	for e: Dictionary in [a, b]:
 		if not e.get("ready", false):
-			e.pop = maxi(int(e.pop), Ages.souls(e))
+			Kin.found(e, Ages.souls(e))
 	var had := at_war(a, b)
 	var lords := [a.get("lord", ""), b.get("lord", "")]
 	quiet = true
@@ -179,6 +179,8 @@ func strike(a: Dictionary, b: Dictionary) -> void:
 	dir = dir.normalized()
 	var men: Array[Person] = []
 	var n := clampi(int(a.pop) / 2 + 1, 3, 7)
+	var who := Kin.pick(a, n)  # идут настоящие жители: кто не вернётся, того в деревне больше нет
+	n = who.size()
 	for i in n:
 		var p: Vector3 = b.p + dir.rotated(Vector3.UP, (i - n * 0.5) * 0.09) * (52.0 + (i % 3) * 2.0)
 		if G.world.water_level(p.x, p.z) > -900.0:
@@ -188,7 +190,7 @@ func strike(a: Dictionary, b: Dictionary) -> void:
 		w.foe = b
 		w.attack = true
 		w.setup(a, i)
-		men.append(Brain.spawn(a, 200 + i, ["hunter", "builder", "smith"][i % 3], p, w))
+		men.append(Brain.spawn(a, who[i], ["hunter", "builder", "smith"][i % 3], p, w))
 	var foes: Array[Person] = []
 	for q in G.folk.people:
 		if q.village == b and not q.guest:
@@ -236,15 +238,13 @@ func _raid(dt: float) -> void:
 		(q.brain as Warrior).retreat = true
 	for q: Person in foes:
 		q.brain = null
-	var dead_a := int(raid.n) - men.size()
-	var dead_b := int(raid.m) - foes.size()
 	raid = {}
-	_end(a, b, over == "win", dead_a, 0 if dead_b > 0 else 0)
+	_end(a, b, over == "win", 0, 0)  # погибших уже вычли: см. Person.hurt
 
 
 func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> void:
-	a.pop = maxi(2, int(a.pop) - lost_a)
-	b.pop = maxi(2, int(b.pop) - lost_b)
+	Kin.lose(a, lost_a)
+	Kin.lose(b, lost_b)
 	var known: bool = (a.seen or b.seen) and not quiet
 	if not quiet:
 		G.folk.elder.ties.fought.call_deferred(a, b, win)
@@ -264,7 +264,7 @@ func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> 
 		if known:
 			G.say(Lang.t("%s захватила %s") % [a.name, b.name], "bad")
 		if G.rng.randf() < 0.3:
-			G.folk.exodus.raze(b, false)
+			G.folk.exodus.raze(b, false, true)
 	else:
 		b.tired = G.sky.time
 		if G.rng.randf() < 0.45 or int(a.pop) < 4:
@@ -273,7 +273,8 @@ func _end(a: Dictionary, b: Dictionary, win: bool, lost_a: int, lost_b: int) -> 
 				G.say(Lang.t("%s отбилась. %s просит мира") % [b.name, a.name], "ok")
 		elif known:
 			G.say(Lang.t("%s отбила набег") % b.name, "ok")
-	G.folk._forget(b)
+	if G.folk._live.has(b.id):
+		G.folk._people(b)
 
 
 ## Игрок вмешался: ударил воина или вступился.

@@ -17,6 +17,7 @@ var _box: VBoxContainer
 var _men: VBoxContainer
 var _note: Label
 var _tabs: HBoxContainer
+var _mine: VBoxContainer  # кем игрок сейчас у чужих: см. Enlist
 
 
 func _ready() -> void:
@@ -43,6 +44,9 @@ func _ready() -> void:
 	_tabs = HBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 8)
 	v.add_child(_tabs)
+	_mine = VBoxContainer.new()
+	_mine.add_theme_constant_override("separation", 4)
+	v.add_child(_mine)
 	_note = Kit.wrap("", 16, Color(Kit.IV, 0.85))
 	v.add_child(_note)
 	var h := HBoxContainer.new()
@@ -91,7 +95,34 @@ func _place_name(s: Squad) -> String:
 		return "«%s»" % G.folk.fleet.title(s) + (Lang.t(", на берегу") if s.ashore else "")
 	if s.sea:
 		return Lang.t("Без судна")
-	return Lang.t("На земле")
+	return Lang.up(Enlist.whereabouts(s)) if not s.mates.is_empty() else Lang.t("На земле")
+
+
+## Кто игрок у чужих людей и как от них уйти. Свой отряд при этом остаётся ниже, отдельным списком.
+func _abroad() -> bool:
+	Kit.clear(_mine)
+	var st := Enlist.status()
+	_mine.visible = not st.is_empty()
+	if st.is_empty():
+		return false
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	_mine.add_child(h)
+	var l := Kit.wrap(st.line, 18, Kit.AC)
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	l.size_flags_vertical = SIZE_SHRINK_CENTER
+	h.add_child(l)
+	for q: Array in st.acts:
+		var b := Kit.button(q[0], func() -> void:
+			(q[1] as Callable).call()
+			if G.hud.screen == self:
+				_show())
+		b.custom_minimum_size = Vector2(120, 42)
+		b.add_theme_font_size_override("font_size", 15)
+		h.add_child(b)
+	if st.hint != "":
+		_mine.add_child(Kit.wrap(st.hint, 15, Color(Kit.IV, 0.75)))
+	return true
 
 
 func _is_picked(m: Dictionary) -> bool:
@@ -127,6 +158,7 @@ func _show() -> void:
 	Kit.clear(_men)
 	Kit.clear(_box)
 	var F := G.folk.fleet
+	var abroad := _abroad()
 	var places := _places()
 	var total := 0
 	for s in places:
@@ -147,7 +179,7 @@ func _show() -> void:
 		return
 	if total == 0:
 		_note.text = ""
-		_box.add_child(Kit.wrap(Lang.t("Здесь пока никого. Помоги деревне и поговори с её жителями: в разговоре можно позвать в отряд. Чем лучше о тебе думают, тем охотнее идут."), 17))
+		_box.add_child(Kit.wrap((Lang.t("Своих людей у тебя нет.") + " " if abroad else "") + Lang.t("Здесь пока никого. Помоги деревне и поговори с её жителями: в разговоре можно позвать в отряд. Чем лучше о тебе думают, тем охотнее идут."), 17))
 		return
 	_pick = _pick.filter(func(m: Dictionary) -> bool: return F.holder(m) != null)
 	if _pick.is_empty():
@@ -239,7 +271,7 @@ func _people(places: Array[Squad], total: int) -> void:
 	for t in range(1, TEAMS + 1):
 		chip.call(Lang.t("Гр. %d") % t, all.filter(func(m: Dictionary) -> bool: return int(m.get("team", 0)) == t))
 	for s in places:
-		if places.size() > 1:
+		if places.size() > 1 or _mine.visible:
 			_men.add_child(_man("%s: %d" % [_place_name(s), s.mates.size()], s.mates.all(_is_picked), _choose.bind(s.mates.duplicate()), true))
 		for m: Dictionary in s.mates:
 			_men.add_child(_man("%s: %s" % [m.name, _state(m, s)], _is_picked(m), _touch.bind(m, s)))
@@ -258,6 +290,8 @@ func _state(m: Dictionary, s: Squad) -> String:
 		what = Lang.t("старший") + ", " + what
 	if m.has("held"):
 		return Court.word(m)
+	if m.get("back", false):
+		what = Lang.t("ждёт тебя")
 	if int(m.get("team", 0)) > 0:
 		what = Lang.t("гр. %d") % int(m.team) + ", " + what
 	if Exodus.is_sore(m):
@@ -1097,6 +1131,9 @@ func _rows(name: String, list: Array, per := 3) -> void:
 func _order(job: String) -> void:
 	if _s.court.mutiny.balk(job) != "":
 		_say(_s.court.mutiny.balk(job), "bad")
+		return
+	if job == "follow" and Enlist.at_sea():
+		_say(Lang.t("Ты на чужом судне. Люди ждут на берегу"), "bad")
 		return
 	_s.afloat = false if job != "follow" else _s.afloat
 	if _s.afloat:

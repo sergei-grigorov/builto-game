@@ -201,7 +201,7 @@ static func come(mind: Mate, q: Person, dt: float, to: Vector3, how := STORM, wo
 		mind.stride = 0.0
 		q.state = "idle"
 		return false
-	if _stride(mind, q, dt, path[0].at, PACE if how != POLITE else 1.6):
+	if _stride(mind, q, dt, path[0].at, float(c.get("pace", PACE if how != POLITE else 1.6))):
 		if not g.is_empty():
 			c.passed = c.get("passed", []) + [g]
 		path.pop_front()
@@ -374,7 +374,8 @@ class Visit:
 			at_door = at_door or not Knock.door_to(v, mind.post.at).is_empty()
 		if urgent and not mind.visit.is_empty():
 			mind.visit.fast = 1.0
-		if Knock.come(mind, q, dt * (1.5 if urgent else 1.0), _to, Knock.POLITE):
+			mind.visit.pace = 3.4  # бегом, и ноги бегут с той же скоростью
+		if Knock.come(mind, q, dt, _to, Knock.POLITE):
 			state = "in"
 			mind.post.yaw = lerp_angle(float(mind.post.yaw), Repair._face(me - (mind.post.at as Vector3)), 1.0 - exp(-dt * 8.0))
 			return true

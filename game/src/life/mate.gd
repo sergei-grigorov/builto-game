@@ -125,7 +125,7 @@ func hurt(q: Person, who: Node3D) -> void:
 	if who == G.player and not leave:
 		s.mates.erase(m)
 		G.say(Lang.t("%s бросает твой отряд") % m.name, "bad")
-		q.village.pop = int(q.village.pop) + 1
+		q.index = Kin.enter(q.village, m)
 		leave = true
 		s.court.hit_own()
 
@@ -155,6 +155,8 @@ func drive(q: Person, dt: float) -> Array:
 
 ## Куда сейчас идёт: место шага, кровать, игрок или пост.
 func _aim(q: Person) -> Vector3:
+	if G.folk.report.walks(m):
+		return G.player.global_position
 	if not q._steps.is_empty():
 		return q._steps[0].go if not q._on else Vector3.INF
 	if _bed_at != Vector3.INF:
@@ -238,6 +240,10 @@ func _drive(q: Person, dt: float) -> Array:
 	var fair := s.trade.drive(self, q, dt)
 	if not fair.is_empty():
 		return fair
+	if q._steps.is_empty() or not shore and not q._steps[0].has("ride"):
+		var word := G.folk.report.march(self, q)
+		if not word.is_empty():
+			return word
 	var job := str(m.job)
 	if not q._steps.is_empty() and q._steps[0].has("ride") or shore and not q._steps.is_empty() and job == "follow":
 		# В шлюпке между судном и берегом.
@@ -275,6 +281,8 @@ func _drive(q: Person, dt: float) -> Array:
 		_rest -= dt
 		q.state = "sit"
 		return [Vector3.ZERO, 0.0]
+	if q.state in ["sit", "sleep"] and not Folk.storm():
+		q.state = "idle"  # ночь или привал позади: встаёт сам, есть дело или нет, рядом игрок или далеко
 	m.erase("wait")
 	if job == "follow" and m.has("barred"):
 		# Туда, где сидел, его не пускают: ждёт на околице.
@@ -324,7 +332,6 @@ func _drive(q: Person, dt: float) -> Array:
 	if q._steps.is_empty():
 		_wait -= dt
 		if _wait <= 0.0:
-			m.tired = float(m.tired) + 1.0
 			if float(m.tired) > 9.0:
 				m.tired = 0.0
 				_rest = 14.0  # присел передохнуть
@@ -338,6 +345,8 @@ func _drive(q: Person, dt: float) -> Array:
 			if q._steps.is_empty() and job == "own" and not s.sea and not s.camp.is_empty() and G.flat(q.global_position - (s.camp.at as Vector3)).length() > 24.0:
 				# Дел нет, а лагерь уже в другом месте: идёт к своим, а не стоит на старом кострище.
 				q._steps = [{"go": (s.camp.at as Vector3) + Vector3(2.6, 0, 2.2), "r": 3.0, "do": "wait", "t": 1.0, "carry": "", "wait": 240.0, "fn": Callable()}]
+			# Устают от дела, а не от безделья: иначе свободный полдня «отдыхает».
+			m.tired = maxf(0.0, float(m.tired) + (1.0 if not q._steps.is_empty() else -1.0))
 			q._on = false
 			q._left = 0.0
 		return [Vector3.ZERO, 0.0]
@@ -396,6 +405,7 @@ func _follow(q: Person) -> Array:
 	if d < 3.4 and G.flat(me.velocity).length() < 0.5 or v.length() < 0.6:
 		q.state = "idle" if q.state == "walk" else q.state
 		return [Vector3.ZERO, 0.0]
+	q.state = "walk"
 	return [v.normalized(), 1.7 if d < 5.0 else 3.4 if d < 12.0 else 4.8]
 
 
@@ -473,9 +483,11 @@ func _night(q: Person) -> Array:
 	var a := float(s.mates.find(m)) * 1.05 + 0.6
 	var bed := c + Vector3(cos(a), 0, sin(a)) * 2.4
 	var v := Brain.to(q, bed)
+	if m.job == "follow" and v.length() > 28.0 and q.state in ["sit", "sleep"]:
+		q.state = "walk"  # игрок снялся с места среди ночи: спутник не досыпает, а догоняет
 	if v.length() > 1.0 and q.state != "sleep":
 		q.state = "walk"
-		return [v.normalized(), 1.8]
+		return [v.normalized(), 1.8 if v.length() < 12.0 else 4.0]
 	if q.state != "sleep" and v.length() <= 1.0:
 		q.home = q.global_position
 		q.state = "sit" if G.sky.hour() < 23.0 and G.sky.hour() > 12.0 else "sleep"

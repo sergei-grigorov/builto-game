@@ -1231,7 +1231,7 @@ func crew(t: Dictionary, s: Vehicle, v: Dictionary) -> Array:
 		_hire.append(func() -> void:
 			# Пока очередь дошла, судно могло и уйти из виду.
 			if is_instance_valid(s) and not s.lost and is_same(G.folk.harbor._men.get(t.id), out):
-				out.append(Brain.spawn(v, 30 + (int(t.id) + i * 7) % 60, "trader" if i == 0 else "fisher", s.global_transform * b.at, b))
+				out.append(Brain.spawn(v, 430 + (int(t.id) + i * 7) % 60, "trader" if i == 0 else "fisher", s.global_transform * b.at, b))
 				_dolls(t, s, n))
 	return out
 

@@ -576,7 +576,7 @@ static func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) ->
 
 static func say(text: String, kind := "") -> void:
 	if hud:
-		hud.toast(text, kind)
+		hud.toast(Kin.brief(text), kind)
 
 
 static func fmt(v: float) -> String:

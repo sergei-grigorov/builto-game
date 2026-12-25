@@ -30,6 +30,7 @@ var _odd := false  # какой ногой ступил последний ра�
 var _wave := 0.0
 var _meet := 0.0
 var kid := false
+var _full := 1.0  # рост взрослым
 var _steps: Array = []  # что делает по поручению артели: см. Crew
 var _on := false  # дошёл и работает
 var _left := 0.0
@@ -67,18 +68,17 @@ static func mane(s: int, v: Dictionary, young := false) -> Color:
 
 ## Имя жителя номер i, когда самого человека ещё нет.
 static func name_of(v: Dictionary, i: int) -> String:
-	var s := hash([v.id, i])
-	var names: Array = Folk.NAMES_F if s % 2 == 0 else Folk.NAMES_M
-	return names[(s / 7) % names.size()]
+	return Kin.name_of(v, i)
 
 
 func setup(v: Dictionary, i: int) -> void:
 	village = v
 	index = i
-	seed_v = hash([v.id, i])
+	seed_v = Kin.seed_of(v, i)
 	woman = seed_v % 2 == 0 and wear == ""
-	var names: Array = Folk.NAMES_F if woman else Folk.NAMES_M
-	pname = names[(seed_v / 7) % names.size()]
+	pname = Kin.name_of(v, i)
+	if seed_v % 2 == 0 and not woman:
+		pname = Kin.full(Kin._by_seed(seed_v + 1, i))  # стражу и матросов по номеру женщины играет мужчина
 	collision_layer = G.LAYER_BODY
 	collision_mask = G.SOLID
 	platform_floor_layers = 0
@@ -103,8 +103,9 @@ func setup(v: Dictionary, i: int) -> void:
 	mi.set_instance_shader_parameter("shirt", Color(UNIFORM[body][0]) if UNIFORM.has(body) else top(seed_v, body, pal))
 	mi.set_instance_shader_parameter("pants", Color(UNIFORM[body][1]) if UNIFORM.has(body) else legwear(seed_v, woman))
 	mi.set_instance_shader_parameter("skin", Folk.STYLE[v.style].skin * lerpf(0.92, 1.0, float(seed_v % 100) / 100.0))
-	mi.set_instance_shader_parameter("hair", mane(seed_v, v))
-	scale = Vector3.ONE * lerpf(0.94, 1.04, float((seed_v / 19) % 100) / 100.0)
+	mi.set_instance_shader_parameter("hair", Color(HAIR[-1]) if Kin.grey(v, i) else mane(seed_v, v))
+	_full = lerpf(0.94, 1.04, float((seed_v / 19) % 100) / 100.0)
+	scale = Vector3.ONE * _full
 	var at := BoneAttachment3D.new()
 	_sk.add_child(at)
 	at.bone_name = "handR"
@@ -177,11 +178,16 @@ func _bowl(on: bool) -> void:
 func make_kid(k: float) -> void:
 	kid = true
 	role = "child"
-	scale *= lerpf(0.50, 0.85, k)
+	grow(k)
 	_sk.become("girl" if woman else "boy")
-	_sk.mi.set_instance_shader_parameter("hair", mane(seed_v, village, true))
+	_sk.mi.set_instance_shader_parameter("hair", mane(seed_v, village))
 	if woman:
 		_sk.mi.set_instance_shader_parameter("shirt", top(seed_v, "woman0", []))
+
+
+## Ребёнок растёт: k - сколько успел, 0..1.
+func grow(k: float) -> void:
+	scale = Vector3.ONE * _full * lerpf(0.46, 0.86, k)
 
 
 func flee(from: Vector3) -> void:
@@ -1800,8 +1806,9 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		G.say(Lang.t("Жители это запомнят"), "bad")
 	if hp <= 0.0:
 		dead = true
-		if not guest:
-			village.pop = maxi(1, int(village.pop) - 1)
+		if who == G.player and Kin.has(village, index):
+			(village.get_or_add("taken", []) as Array).append([snappedf(G.sky.time, 0.01), woman, index])
+		Kin.die(village, index)
 		if who == G.player and not brain is Harbor.Hand:  # на судне свои счёты: там узнают, только если останутся свидетели
 			village.rep = int(village.rep) - 30
 			G.folk.gossip.bad(village, "kill", 40, true)

@@ -58,18 +58,18 @@ func near(v: Dictionary) -> bool:
 static func chief(v: Dictionary) -> int:
 	if v.is_empty() or v.has("empty") or int(v.get("pop", 0)) < 1:
 		return -1
-	if not v.has("chief") or int(v.chief) >= maxi(1, int(v.pop)):
+	if not v.has("chief") or not Kin.of(v).any(func(r: Dictionary) -> bool: return int(r.i) == int(v.chief)):
 		v.chief = _pick(v)
 	return int(v.chief)
 
 
 ## Нулевой торгует, ему не до того: старшим зовут кого-то из первых за ним.
 static func _pick(v: Dictionary, but := -1) -> int:
-	var n := clampi(int(v.pop) - 1, 1, 4)
-	var i := 1 + absi(hash([v.id, "chief", but])) % n
-	if i == but:
-		i = 1 + i % n
-	return mini(i, maxi(0, int(v.pop) - 1))
+	var list := Kin.ids(v)
+	if list.is_empty():
+		return -1
+	var some := list.slice(1, 5).filter(func(i: int) -> bool: return i != but)
+	return int(some[absi(hash([v.id, "chief", but])) % some.size()]) if not some.is_empty() else list[0]
 
 
 ## Человек с этим номером, если он сейчас на виду.
@@ -84,8 +84,7 @@ static func name_at(v: Dictionary, i: int) -> String:
 	var q := person(v, i)
 	if q:
 		return q.pname
-	var known: Array = v.get("folks", [])
-	return str(known[i].name) if i >= 0 and i < known.size() else Person.name_of(v, i)
+	return Person.name_of(v, i)
 
 
 func is_chief(q: Person) -> bool:
@@ -323,11 +322,11 @@ func _pull(v: Dictionary) -> float:
 
 ## Доля голосов за: чтобы заранее знать, стоит ли.
 func hope(v: Dictionary) -> float:
-	var n := maxi(1, int(v.pop))
+	var all := Kin.voters(v)
 	var k := 0
-	for i in n:
+	for i in all:
 		k += 1 if backs(v, i) else 0
-	return float(k) / n
+	return float(k) / maxi(1, all.size())
 
 
 static func hope_word(k: float) -> String:

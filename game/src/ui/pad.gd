@@ -102,7 +102,7 @@ func _order_at() -> Vector2:
 
 
 func _has_men() -> bool:
-	return G.folk != null and (not G.folk.squad.mates.is_empty() or G.folk.fleet.crews().any(func(s: Squad) -> bool: return not s.mates.is_empty()))
+	return G.folk != null and (Enlist.on or not G.folk.squad.mates.is_empty() or G.folk.fleet.crews().any(func(s: Squad) -> bool: return not s.mates.is_empty()))
 
 
 func _left_rect() -> Rect2:

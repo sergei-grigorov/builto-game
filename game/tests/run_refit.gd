@@ -45,7 +45,7 @@ func run(t: Node, seed_v: int) -> void:
 
 ## Никто не прыгает с места на место.
 func _watch() -> void:
-	if G.player == null or F == null:
+	if not is_instance_valid(G.player) or F == null:
 		return
 	var dt := minf(0.25, G.player.get_process_delta_time())
 	for j in F.jobs:
@@ -158,6 +158,9 @@ func _note(w: String) -> void:
 	for q in j.things:
 		var k := "%s/%s/%s" % [q.k, q.w, q.get("how", "")]
 		by[k] = int(by.get(k, 0)) + 1
+	var no := j.things.filter(func(q: Dictionary) -> bool: return q.has("no")).map(func(q: Dictionary) -> String: return "%s: %s" % [q.k, q.no])
+	if not no.is_empty():
+		print("    не взять: ", no)
 	print("    ", w, ": ", j.mode, " ", j.n, "/", j.total, " ", by, " люди ", j.men.map(func(p: Refit.Porter) -> String: return "%s%s" % [p.post, p.seat if p.seat >= 0 else ""]), " шлюпка ", j.skiff._step if j.skiff else "-", " сходни ", not j.gate.is_empty(), " час %.1f" % G.sky.hour())
 
 

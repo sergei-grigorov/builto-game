@@ -146,19 +146,15 @@ func rule(v: Dictionary, what: String) -> String:
 			v.stock[Steward.wood_of(v)] = int(v.stock.get(Steward.wood_of(v), 0)) + 4
 		"jail":
 			var rec := {"index": int(c.j), "why": 0 if c.kind in ["bread", "axe", "store"] else 1, "t": G.sky.time + 1.5, "name": c.b}
+			rec.who = Kin.leave(v, int(c.j))
 			(v.get_or_add("convicts", []) as Array).append(rec)
-			v.pop = maxi(1, int(v.pop) - 1)
 			if b:
 				men.erase(b)
 				G.folk.jail.admit(v, rec, b)
 		"exile":
-			v.pop = maxi(1, int(v.pop) - 1)
 			var at: Vector3 = b.global_position if b else v.fire
-			if b:
-				men.erase(b)
-				G.folk.people.erase(b)
-				b.queue_free()
-			G.folk.exodus.depart([{"village": v.id, "index": int(c.j), "name": c.b, "role": "", "at": G.arr(at)}], at, "free")
+			men.erase(b)
+			G.folk.exodus.depart([Kin.take(v, int(c.j))], at, "free")
 	_E().me.erase("case")
 	_part()
 	_E().me.verdicts = int(_E().me.get("verdicts", 0)) + 1
@@ -175,7 +171,7 @@ func _part() -> void:
 ## Выпустить сидельца раньше срока.
 func release(v: Dictionary, c: Dictionary) -> void:
 	(v.convicts as Array).erase(c)
-	v.pop = int(v.pop) + 1
+	Jail.freed(v, c)
 	_E().feel(Lang.t("простил сидельца"), 1.0 if float(c.t) - G.sky.time < 0.8 else -3.0)
 
 

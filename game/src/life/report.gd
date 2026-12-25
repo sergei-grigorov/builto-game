@@ -52,6 +52,8 @@ func _runner(s: Squad, fast: bool) -> Dictionary:
 		var b := q.brain as Mate
 		if not b.chore.is_empty() or b.haul != null or b.stow != null or b.trip != null or is_instance_valid(b.ferry) or q.state == "sleep" and not fast:
 			continue
+		if not q._steps.is_empty() and (b.shore or q._steps[0].has("ride")) or s.boats.any(func(l: Lighter) -> bool: return not l.seat(m).is_empty()):
+			continue  # на трапе или в шлюпке
 		if s.sea and not s.ashore and (b.ship == null or b.ship != s.vessel or b.shore):
 			continue
 		var d := q.global_position.distance_to(G.player.global_position)
@@ -241,6 +243,11 @@ func march(b: Mate, q: Person) -> Array:
 	q.state = "idle"
 	q._yaw = lerp_angle(q._yaw, atan2(-d.x, -d.z), 0.12)
 	return [d.normalized(), 1.6] if d.length() > 4.5 else [Vector3.ZERO, 0.0]
+
+
+## Этот человек сейчас идёт к игроку с докладом.
+func walks(m: Dictionary) -> bool:
+	return not now.is_empty() and is_same(now.m, m) and now.step == "go"
 
 
 ## Ответы, пока человек стоит перед игроком: см. Harbor.hail.

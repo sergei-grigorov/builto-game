@@ -9,7 +9,7 @@ const LOST := 16.0  # дальше выскальзывает из рук
 const REST := 2.6  # короче этого, просто подходя к грузу, не подбирают
 const LEAST := 0.9
 const CLOSE := 0.55  # груз у самых ног: выбирать больше нечего
-const HAND := Vector3(0.13, -0.30, -0.50)  # где верёвка входит в руку, в осях взгляда
+const HAND := Vector3(0.13, -0.265, -0.50)  # где верёвка входит в руку, в осях взгляда
 const REACH := 0.44  # на столько дальше берётся передняя рука
 const BITS := 12  # из скольких кусков нарисована верёвка
 
@@ -186,7 +186,7 @@ func offer(a: Acts) -> void:
 	if not busy():
 		return
 	var p := G.player
-	var free := Acts.act(Lang.t("Отпустить"), "rope", "take", 0.2, drop)
+	var free := Acts.act(Lang.t("Отпустить"), "@free", "take", 0.2, drop)
 	free.next = true
 	if p.vehicle or p.mount or p.rest != "":
 		a.list.append(free)
@@ -211,7 +211,7 @@ func _bars(a: Acts) -> String:
 		return Lang.t("Руки заняты")
 	if not footing():
 		return Lang.t("Нет опоры под ногами")
-	if _sea < 0.3 and body.mass > 1200.0:
+	if _sea < 0.3 and _kg() > 1200.0:
 		return Lang.t("Не сдвинуть: тяжело")
 	if G.player.energy < 1.5:
 		return Lang.t("Нет сил, передохни")
@@ -240,25 +240,30 @@ func gap() -> float:
 # --- выбирают верёвку
 
 
+## Каким тяжёлым груз чувствуется в руках, кг: связку считаем мокрым лесом, а не сухим весом брёвен.
+func _kg() -> float:
+	return body.mass * (1.0 if cargo or body is Vehicle else 3.2)
+
+
 ## Один перехват, секунд: тяжёлое по земле - медленнее.
 func _beat() -> float:
-	return lerpf(clampf(0.8 + body.mass * 0.0012, 0.85, 1.5), 0.85, _sea)
+	return lerpf(clampf(0.8 + _kg() * 0.0012, 0.85, 1.5), 0.85, _sea)
 
 
 ## Сколько верёвки выбирают за перехват.
 func _bite() -> float:
-	return lerpf(clampf(150.0 / body.mass, 0.26, 0.60), clampf(420.0 / body.mass, 0.40, 0.75), _sea)
+	return lerpf(clampf(150.0 / _kg(), 0.26, 0.60), clampf(420.0 / _kg(), 0.40, 0.75), _sea)
 
 
 ## Середина перехвата: силы и звук.
 func _stroke() -> void:
 	if not busy():
 		return
-	G.player.acts._tire(lerpf(clampf(body.mass * 0.006, 0.6, 3.6), clampf(body.mass * 0.0012, 0.3, 0.9), _sea))
+	G.player.acts._tire(lerpf(clampf(_kg() * 0.006, 0.6, 3.6), clampf(_kg() * 0.0012, 0.3, 0.9), _sea))
 	G.snd.at("cloth", G.player.eye() + G.player.look() * 0.4, -15.0, -0.1)
 	if _sea > 0.5:
 		G.snd.any("splash", 3, _nose(), -14.0)
-	elif body.mass > 150.0:
+	elif _kg() > 150.0:
 		G.snd.any("creak", 3, _nose(), -12.0)
 
 
@@ -310,7 +315,7 @@ func holds(p: Player, dir: Vector3) -> float:
 func _pace() -> float:
 	if cargo:
 		return Haul.pace(body as LooseItem) * lerpf(1.0, 2.2, _sea)
-	return lerpf(clampf(210.0 / body.mass, 0.35, 1.1), 9.0, _sea)
+	return lerpf(clampf(210.0 / _kg(), 0.35, 1.1), 9.0, _sea)
 
 
 # --- натянутая верёвка тащит
@@ -394,11 +399,11 @@ func _pull(d: Vector3, nose: Vector3, l: float, got: float, dt: float) -> void:
 	# Разворачивается за верёвкой: место привязи смотрит на того, кто тянет. Тяжёлое - медленно.
 	var arm := (nose - b.global_transform * b.center_of_mass) * Vector3(1, 0, 1)
 	if arm.length() > 0.25:
-		var most := lerpf(clampf(110.0 / b.mass, 0.15, 0.7), clampf(260.0 / b.mass, 0.35, 1.0), _sea) * clampf(want / 0.4, 0.0, 1.0)
+		var most := lerpf(clampf(110.0 / _kg(), 0.15, 0.7), clampf(260.0 / _kg(), 0.35, 1.0), _sea) * clampf(want / 0.4, 0.0, 1.0)
 		var w := clampf(arm.signed_angle_to(d, Vector3.UP) * 1.5, -1.0, 1.0) * most
 		b.angular_velocity.y = lerpf(b.angular_velocity.y, w, 1.0 - exp(-dt * 3.0))
 	if not hauling and dry > 0.5 and got > 0.25:
-		p.energy = maxf(0.0, p.energy - dt * b.mass * (0.014 if cargo else 0.005))
+		p.energy = maxf(0.0, p.energy - dt * _kg() * (0.014 if cargo else 0.005))
 		if p.energy <= 0.5:
 			G.say(Lang.t("Сил больше нет: передохни"), "bad")
 			drop()
@@ -531,7 +536,7 @@ static func coil(n: int) -> Mesh:
 		for k in n:
 			var p := PackedVector3Array()
 			var wide := 0.052 + 0.006 * (k % 3)
-			var long := 0.105 + 0.012 * ((k * 2) % 3)
+			var long := 0.088 + 0.010 * ((k * 2) % 3)
 			for i in 19:
 				var t := i * TAU / 18.0
 				p.append(Vector3(sin(t) * wide + 0.010 * (k - n * 0.5), cos(t) * long - long, (k - (n - 1) * 0.5) * 0.026 + sin(t * 2.0) * 0.006))

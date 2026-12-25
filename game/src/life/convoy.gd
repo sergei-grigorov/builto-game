@@ -755,8 +755,9 @@ func _handover(r: Run) -> void:
 		return
 	var q := c.s.person(m)
 	var rec := {"index": int(m.index), "from": m.village, "name": m.name, "why": int(Court.KINDS[h.k].crime), "t": G.sky.time + (4.0 if Court.KINDS[h.k].heavy else 2.0)}
+	if m.has("who"):
+		rec.who = m.who
 	(v.get_or_add("convicts", []) as Array).append(rec)
-	v.pop = maxi(1, int(v.pop) - 1)  # выйдет - прибавят: см. Jail._warden
 	m.erase("held")
 	c.s.mates.erase(m)
 	if h.just:

@@ -302,7 +302,7 @@ func _on_rope(p: Player, dt: float) -> void:
 		add_child(_coil)
 	if tug.busy():
 		_coil.mesh = Hawser.coil(tug.loops())
-	_coil.transform = Transform3D(Basis(Vector3.UP, 0.5), f.origin + Vector3(0.0, 0.01, 0.03))
+	_coil.transform = Transform3D(Basis(Vector3.UP, 0.5), f.origin + Vector3(0.085 * signf(f.origin.x), 0.03, -0.02))
 
 
 ## Обе руки на шесте: правая сверху, левая ниже.
