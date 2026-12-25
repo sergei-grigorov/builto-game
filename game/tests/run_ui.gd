@@ -43,6 +43,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(0.3)
 	await t.shot("u_pause")
 	G.hud.close()
+	await _three(t)
 	await _toss(t)
 	t.give("log", 1)
 	# Примерка и укладка рукой.
@@ -86,6 +87,31 @@ func run(t: Node, seed_v: int) -> void:
 
 
 ## Кнопка «Выбросить»: нажатие - одна штука, держишь - одна за другой, с плеча тоже; сквозь стену ничего не уходит.
+## Три большие кнопки: первые три действия, дальше плашки; ничто ни на что не наезжает.
+func _three(t: Node) -> void:
+	var pad: Pad = G.hud.pad
+	var acts := G.player.acts
+	acts.set_process(false)
+	acts.list.clear()
+	for n: String in ["Забраться внутрь", "Съесть прямо с огня", "Подрезать вровень", "Снять", "Повернуть", "Сделать из кучи", "Лечь"]:
+		acts.list.append(Acts.act(n, "@hand", "", 0.0, func() -> void: pass))
+	var at := [pad.main_at(), pad.second_at(), pad.third_at(), pad._jump_at(), pad._crouch_at(), pad._toss_at(), pad._bag_at()]
+	var r := [60.0, 54.0, 54.0, 34.0, 34.0, 50.0, 34.0]
+	var bad := 0
+	for i in at.size():
+		for j in i:
+			bad += int((at[i] as Vector2).distance_to(at[j]) < r[i] + r[j] + 2.0)
+		for k in 4:
+			var q := pad._pill_rect(k, pad._pill_w(acts.list[3 + k]))
+			bad += int(((at[i] as Vector2).clamp(q.position, q.end)).distance_to(at[i]) < r[i])
+	t.ok(bad == 0 and pad.third_at().y - 54.0 > pad._right_rect().end.y, "большие кнопки и плашки не наезжают друг на друга: %d" % bad)
+	t.ok(pad._what(pad.main_at()) == "main" and pad._what(pad.second_at()) == "act1" and pad._what(pad.third_at()) == "act2" and pad._what(pad._pill_rect(0, pad._pill_w(acts.list[3])).get_center()) == "act3", "три большие кнопки нажимаются")
+	for f: Control in pad._faces.values():
+		f.queue_redraw()
+	await t.shot("u_three")
+	acts.set_process(true)
+
+
 func _toss(t: Node) -> void:
 	var P := G.player
 	var pad: Pad = G.hud.pad
@@ -118,6 +144,17 @@ func _toss(t: Node) -> void:
 	P.bag.left = spare
 	t.hold("brick", 6)
 	await t.sec(0.2)
+	# Повёл пальцем прямо с кнопки: смотрит по сторонам, а не бросает.
+	pad._touch(7, pad._toss_at())
+	var turn := InputEventScreenDrag.new()
+	turn.index = 7
+	turn.position = pad._toss_at() + Vector2(60, 0)
+	turn.relative = Vector2(60, 0)
+	var yaw := P.yaw
+	pad._input(turn)
+	await t.sec(0.9)
+	pad._lift(7)
+	t.ok(int(P.bag.hand().get("n", 0)) == 6 and absf(P.yaw - yaw) > 0.05, "повёл пальцем с кнопки «Выбросить» - вещь в руке, взгляд повернулся")
 	pad._touch(7, pad._toss_at())
 	pad._lift(7)
 	await t.sec(0.3)
