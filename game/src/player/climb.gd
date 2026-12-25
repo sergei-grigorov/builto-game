@@ -78,10 +78,7 @@ static func next(c: Vector3, was: Dictionary, stick: Vector2, rigs: bool, wet :=
 		var y := yard(c, STEP)
 		if not y.is_empty():
 			return y
-	var q := find(c, rigs, wet)
-	if not was.is_empty() and q.get("net", false):
-		return {}  # с верхней ступени шагают на настил, а не на ванты рядом
-	return q
+	return find(c, rigs, wet)
 
 
 static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) -> Dictionary:

@@ -107,8 +107,11 @@ func _alone() -> void:
 			var p := c + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * r
 			if at == Vector3.INF and Dockside._floats(p, 0.0, 60.0, 8.0) and Dockside._floats(p, PI * 0.5, 60.0, 8.0):
 				at = Vector3(p.x, G.world.water_level(p.x, p.z), p.z)
-	for k: String in ["brig", "galleon"]:
-		_face(at + Vector3(20, 4, 14), at)
+	for k: String in ["brig", "galleon", "indiaman3", "liner74", "liner1"]:
+		if not Shipwright.PLANS.has(k):
+			continue
+		var far := maxf(1.0, float(Shipwright.PLANS[k].l) / 24.0)
+		_face(at + Vector3(20, 4, 14) * far, at)
 		await T.sec(4.0)
 		var s := Shipwright.spawn(k, Transform3D(Basis.IDENTITY, at + Vector3(0, float(Dockside.LINE.get(k, 0.5)), 0)), 3)
 		s.freeze = true
@@ -116,10 +119,11 @@ func _alone() -> void:
 		G.sky.time = floorf(G.sky.time) + 0.45
 		await _still("судно %s" % k, true, s)
 		var decks: Array = Shipwright.PLANS[k].decks
-		for i: int in [decks.size() - 1, 0]:
-			_face(s.global_transform * Vector3(0.9, float(decks[i]) + 1.9, 3.0), s.global_transform * Vector3(0, float(decks[i]) + 1.6, -6.0))
+		print("   пушек %d, деталей %d" % [s.parts.filter(func(p: Build.Piece) -> bool: return p.item == "cannon").size(), s.parts.size()])
+		for i: int in [decks.size() - 1, decks.size() / 2, 0]:
+			_face(s.global_transform * Vector3(0.9, float(decks[i]) + 0.2, 3.0), s.global_transform * Vector3(0, float(decks[i]) + 1.6, -6.0))
 			await T.sec(3.0)
-			await _still("%s %s" % [k, "трюм" if i == 0 else "палуба"], true, s)
+			await _still("%s палуба %d" % [k, i], true, s)
 		s.lost = true
 		s.queue_free()
 
@@ -199,6 +203,12 @@ func _still(what: String, deep := false, only: Node = null) -> void:
 			print("   рейс %s: %s %s, до глаз %.0f м" % [q.get("plan", "?"), q.get("leg", "?"), q.get("slot", "?"), (q.ship as Node3D).global_position.distance_to(G.player.global_position)])
 	await T.shot("sp_%s_%s" % [OS.get_environment("TAG"), what.replace(" ", "_")])
 	print("   из них плоского на экране: %d вызовов" % RenderingServer.viewport_get_render_info(T.get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+	var why := {}
+	for q: Variant in G.build.parts.values():
+		if q.node is Fitted and q.node.is_visible_in_tree():
+			var k := "%s краска %s открыто %s углов %d поодаль %s подробность %d" % [q.item, q.data.has("paint"), q.data.get("open", false), q.data.poly.size(), not q.node.afar().is_empty(), G.build._regions[q.rk].lod]
+			why[k] = int(why.get(k, 0)) + 1
+	print("   окна и двери своими узлами: ", why)
 	if deep and _letters.contains("h"):
 		await _faces()
 	if deep and _letters.contains("t"):
@@ -283,6 +293,19 @@ func _twin(what: String) -> void:
 			Shade.cast(n, true, true)
 			B.add_child(n)
 			old.append(n)
+	var frames := []
+	for k: Vector3i in B._regions:
+		for id: int in B._regions[k].ids:
+			var o: Variant = B.parts[id].node
+			if o is Fitted and o._frame and o.is_visible_in_tree() and not o._frame.layers & Shade.LAYER:
+				frames.append(o._frame)
+				Shade.cast(o._frame, true)
+	var homes := []
+	for t: Variant in G.folk.quarter.towns.values():
+		for m: String in t.mm:
+			if m.begins_with("~"):
+				homes.append([t.mm[m].multimesh, t.mm[m].multimesh.mesh])
+				t.mm[m].multimesh.mesh = Quarter.model(m.trim_prefix("~").get_slice("#", 0))[1]
 	for n in hid:
 		n.set_meta("was", n.visible)
 		n.visible = false
@@ -298,6 +321,10 @@ func _twin(what: String) -> void:
 	cam.far = nf.y
 	for n in old:
 		n.queue_free()
+	for n: MeshInstance3D in frames:
+		Shade.cast(n, false)
+	for q: Array in homes:
+		q[0].mesh = q[1]
 	for n in hid:
 		n.visible = n.get_meta("was")
 	await _now()
