@@ -204,13 +204,6 @@ func _ask(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	t.give("bread", 14)
 	await t.put(v.p + Vector3(120, 1, 0))
 	await t.sec(4.0)
-	# Гонец, которого послали ещё от сорока ртов, просил бы втрое больше.
-	for o in G.folk.people:
-		if is_instance_valid(o) and o.brain is Envoy:
-			o.brain.done = true
-	Envoy._wait = 5.0
-	await t.sec(1.5)
-	v.erase("asked")
 	Envoy._near = 100.0
 	Envoy._wait = 0.0
 	await t.sec(0.6)
