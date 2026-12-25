@@ -1583,6 +1583,9 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 		var v := -_speed_in.dot(n)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
+			var o := s.get_contact_collider_object(i) as Vehicle
+			if o and folk != "" and (G.player.vehicle == o or o.folk == "" and G.player.deck == o):
+				G.folk.hole.struck.call_deferred(self, s.get_contact_local_position(i))  # таранят судном игрока
 			_crash.call_deferred(sh, v, s.get_contact_local_position(i))
 			break
 

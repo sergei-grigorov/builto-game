@@ -32,6 +32,7 @@ var exodus := Exodus.new()
 var gossip := Gossip.new()
 var grudge := Grudge.new()
 var defend := Defend.new()
+var hole := Hole.new()
 var graves := Graves.new()
 var lading := Lading.new()
 var refit := Refit.new()  # снарядить судно с берега и разгрузить до корпуса
@@ -342,6 +343,7 @@ func _process(dt: float) -> void:
 	gossip.tick(dt)
 	grudge.tick(dt)
 	defend.tick(dt)
+	hole.tick(dt)
 	graves.tick(dt)
 	lading.tick(dt)
 	refit.tick(dt)
@@ -2005,7 +2007,7 @@ func watched(kind: String, item: String, p: Vector3) -> void:
 
 
 func save() -> Dictionary:
-	var out := {"_kin": 1, "_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_debts": debts.save(), "_gang": gang.save(), "_culprit": culprit.save(), "_gossip": gossip.save(), "_grudge": grudge.save(), "_lading": lading.save(), "_refit": refit.save(), "_shops": shops.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_freight": freight.save(), "_parcel": parcel.save(), "_elder": elder.save(), "_report": report.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
+	var out := {"_kin": 1, "_era": era, "_war": war.save(), "_trek": trek.save(), "_exodus": exodus.save(), "_deeds": deeds.save(), "_jail": jail.save(), "_debts": debts.save(), "_gang": gang.save(), "_culprit": culprit.save(), "_hole": hole.save(), "_gossip": gossip.save(), "_grudge": grudge.save(), "_lading": lading.save(), "_refit": refit.save(), "_shops": shops.save(), "_lumber": lumber.save(), "_harbor": harbor.save(), "_dockside": dockside.save(), "_freight": freight.save(), "_parcel": parcel.save(), "_elder": elder.save(), "_report": report.save(), "_squad": squad.save(), "_crew": crew.save(), "_fleet": fleet.save()}
 	for k: String in villages:
 		var v: Dictionary = villages[k]
 		if not v.born:
@@ -2045,6 +2047,8 @@ func restore(d: Dictionary) -> void:
 	d.erase("_gang")
 	culprit.restore(d.get("_culprit", {}))
 	d.erase("_culprit")
+	hole.restore(d.get("_hole", {}))
+	d.erase("_hole")
 	gossip.restore(d.get("_gossip", []))
 	d.erase("_gossip")
 	grudge.restore(d.get("_grudge", {}))

@@ -628,7 +628,7 @@ static func _well_xs(s: Yard.Ship, c: Dictionary, shaft: Dictionary) -> Array:
 	var out: Array = range((c.decks as Array).size()).map(func(di: int) -> float: return L * (0.12 - 0.22 * (di % 2)))
 	if shaft.is_empty():
 		return out
-	for di in range(1, out.size()):
+	for di in range(1, _top_deck(s, c, (float(shaft.x0) + float(shaft.x1)) * 0.5) + 1):
 		if not _bay(s, out[di], float(shaft.x0) - 0.15, float(shaft.x1) + 0.15):
 			continue
 		for k: float in [0.18, -0.22, 0.06, -0.06, 0.28, -0.36]:

@@ -856,16 +856,7 @@ func _home_life(q: Person, dt: float) -> bool:
 		_setup -= dt
 		if _setup <= 0.0:
 			_setup = 6.0 + randf() * 5.0
-			var w := Berth.missing(ship, n)
-			if not w.is_empty():
-				var short := false
-				for id: String in w.need:
-					short = short or Hold.count(ship, id) + (s.count(id) if s.depot != Vector3.INF and s.depot.distance_to(ship.global_position) < 40.0 else 0) < int(w.need[id])
-				if not short:
-					w.who = m
-					w.on = ship.get_instance_id()
-					w.t = 5.0
-					s.setup = w
+			_next_berth(n)
 	if not s.setup.is_empty() and is_same(s.setup.get("who"), m):
 		var w := s.setup
 		if held or night:
@@ -889,7 +880,7 @@ func _home_life(q: Person, dt: float) -> bool:
 				(w.put as Callable).call()
 				G.snd.at("place_wood2", q.global_position, -4.0)
 				s.setup = {}
-				_setup = 0.0  # раз спустился с инструментом, берётся и за следующее, а не ходит за каждым гамаком заново
+				_next_berth(n)  # раз спустился с инструментом, берётся и за следующее, а не ходят за каждым гамаком по очереди
 		return true
 	# Вернуться на свой пост.
 	if _goal.is_empty():
@@ -899,6 +890,20 @@ func _home_life(q: Person, dt: float) -> bool:
 		_post = {}
 		return false
 	return true
+
+
+## Взяться за то, чего ещё не хватает для житья: гамак, лежанку, стол. Досок нет - оставляет до поры.
+func _next_berth(n: int) -> void:
+	var w := Berth.missing(ship, n)
+	for id: String in w.get("need", {}):
+		if Hold.count(ship, id) + (s.count(id) if s.depot != Vector3.INF and s.depot.distance_to(ship.global_position) < 40.0 else 0) < int(w.need[id]):
+			return
+	if w.is_empty():
+		return
+	w.who = m
+	w.on = ship.get_instance_id()
+	w.t = 5.0
+	s.setup = w
 
 
 var _post: Dictionary = {}
@@ -1194,7 +1199,7 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 	var f := -t.basis.z
 	G.snd.at("boom", t.origin, 6.0)
 	Fx.dust(t * MOUTH, 2.2, Color("d8d4cc"))
-	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)
+	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null).mine = v.folk == "" and G.folk.fleet.of(v) != null and G.folk.fleet.of(v).host == null
 	RaftGun.recoil(v, t.origin, f)
 	v.battery.recoil(p)
 

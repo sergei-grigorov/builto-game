@@ -29,6 +29,16 @@ func shift(a: Dictionary, b: Dictionary, k: int) -> void:
 	rel[key(a, b)] = clampi(value(a, b) + k, -100, 100)
 
 
+## Кем пострадавшая деревня приходится деревне игрока: own - она же, foe - враг, peace - сосед, none - игрок ничей. Одно правило на
+## всё, что он натворил: у врага - дело военное и дома не судят, у соседа - судят и дома, а деревни ссорятся. См. Gossip.
+static func stance(home: Dictionary, victim: Dictionary) -> String:
+	if home.is_empty() or victim.is_empty():
+		return "none"
+	if home.id == victim.id:
+		return "own"
+	return "foe" if G.folk.war.at_war(home, victim) else "peace"
+
+
 func at_war(a: Dictionary, b: Dictionary) -> bool:
 	return wars.any(func(w: Dictionary) -> bool: return w.a == a.id and w.b == b.id or w.a == b.id and w.b == a.id)
 
@@ -193,7 +203,7 @@ func _yield(a: Dictionary, b: Dictionary) -> void:
 	b.raided = snappedf(G.sky.time, 0.01)
 	b.lord = a.id  # данник, а не враг
 	peace(a, b, -5)
-	G.folk.elder.ties.fought.call_deferred(a, b, true)
+	G.folk.elder.ties.bought_off.call_deferred(a, b, gift)
 	if a.seen or b.seen:
 		G.say(Lang.t("%s отдаёт дань деревне %s, набега не будет") % [b.name, a.name], "ok")
 

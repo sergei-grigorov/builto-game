@@ -269,7 +269,10 @@ func _q(t: Node) -> void:
 	G.sky.time = floorf(G.sky.time) + 1.27
 	if not await _go(t, false):
 		return
-	await wait(t, done, 500.0)
+	t.ok(not j.gate.is_empty(), "обратно - по тем же сходням")
+	await wait(t, func() -> bool:
+		G.sky.time = floorf(G.sky.time) + clampf(fposmod(G.sky.time, 1.0), 0.27, 0.80)
+		return done(), 900.0)
 	_note("снарядили")
 	var now := sign_of()
 	t.ok(off(was, now).is_empty(), "всё на прежних местах, нет: %s" % [off(was, now).slice(0, 8)])

@@ -290,6 +290,8 @@ class Job extends RefCounted:
 		if land.has("boat"):
 			land = {}
 		gate = {}
+		if land.is_empty() and _same_gate():
+			return true
 		if land.is_empty():
 			return s.vessel == v and s.bank() != Vector3.INF
 		var l := Lading.Lift.new()
@@ -297,17 +299,23 @@ class Job extends RefCounted:
 		l._gate(land, v.global_transform.affine_inverse() * (land.p as Vector3))
 		gate = l.gate
 		_exit = _off_pier(v.global_transform * (gate.foot as Vector3))
+		_dock = {"at": v.global_position, "gate": gate, "land": land}
 		return true
 
-	## До записи стояли у этих же сходней: место под краном сейчас занято снятой вещью, но причал-то на месте.
-	func _same_gate(was: Dictionary, spot_: Dictionary) -> void:
+	var _dock: Dictionary = {}  # где стояли у причала: {at, gate, land}
+
+	## Стоим у тех же сходней: место под краном сейчас занято снятой вещью, но причал-то на месте.
+	func _same_gate() -> bool:
+		if _dock.is_empty() or v.global_position.distance_to(_dock.at) > 1.0:
+			return false
 		# Под самым бортом щель, поэтому щупаем настил там, куда опускает кран.
-		var at: Vector3 = spot_.p
+		var at: Vector3 = _dock.land.p
 		if G.ray(at + Vector3(0, 2.5, 0), at - Vector3(0, 1.0, 0), G.LAYER_TERRAIN | G.LAYER_BUILD).is_empty():
-			return
-		gate = was
-		land = spot_
-		_exit = _off_pier(v.global_transform * (was.foot as Vector3))
+			return false
+		gate = _dock.gate
+		land = _dock.land
+		_exit = _off_pier(v.global_transform * (gate.foot as Vector3))
+		return true
 
 	## С причала сходят на сушу, а не в воду. INF - уже на суше или прямой дороги нет.
 	func _off_pier(a: Vector3) -> Vector3:
@@ -1563,7 +1571,7 @@ class Job extends RefCounted:
 				q.at = t.at
 				q.lying = true
 			list.append(q)
-		return {"id": id, "at": v.global_position, "len": v._len, "mode": mode, "stop": stop, "yard": yard, "total": total, "n": n, "next": _next, "stones": stones, "things": list, "sea": s != null and s.sea, "gate": gate, "land": land, "nets": _lift.nets if _lift != null and not _lift.over else []}
+		return {"id": id, "at": v.global_position, "len": v._len, "mode": mode, "stop": stop, "yard": yard, "total": total, "n": n, "next": _next, "stones": stones, "things": list, "sea": s != null and s.sea, "dock": _dock, "nets": _lift.nets if _lift != null and not _lift.over else []}
 
 	## Мир загружен: найти своё судно и продолжить. Что было в руках, лежит там, куда несли.
 	func _revive(dt: float) -> void:
@@ -1587,14 +1595,10 @@ class Job extends RefCounted:
 			stones = float(wake.get("stones", -1.0))
 			things.assign(wake.things)
 			Lading.close_nets(v, wake.get("nets", []))
-			var stood := v.global_position.distance_to(wake.at) < 1.0
-			var was: Dictionary = wake.get("gate", {})
-			var spot_: Dictionary = wake.get("land", {})
+			_dock = wake.get("dock", {})
 			wake = {}
 			_fresh = true
 			_reach()
-			if land.is_empty() and stood and not was.is_empty() and spot_.has("p"):
-				_same_gate(was, spot_)
 			var hand := things.filter(func(t: Dictionary) -> bool: return t.w in ["hand", "boat"])
 			for t in things:
 				t.how = ""
