@@ -385,7 +385,7 @@ func _watch(t: Node, l: Lading.Lift, aliens: Array, most := 90.0) -> Dictionary:
 		await t.get_tree().physics_frame
 		r.legs[l.now().n] = true
 		for q: Variant in aliens:
-			if is_instance_valid(q) and ((q as Person).global_position.y > G.water.level(v.global_position) - 0.3 or v.keeps_dry((q as Person).global_position - Vector3(0, 0.6, 0))) and Lading.aboard(v, (q as Person).global_position) and G.ray((q as Person).global_position + Vector3(0, 0.3, 0), (q as Person).global_position - Vector3(0, 0.5, 0), G.LAYER_VEHICLE).get("collider") == v:  # стоит на палубе, а не плывёт у борта
+			if is_instance_valid(q) and ((q as Person).global_position.y > G.water.level(v.global_position) - 0.3 or v.keeps_dry((q as Person).global_position)) and Lading.aboard(v, (q as Person).global_position) and G.ray((q as Person).global_position + Vector3(0, 0.3, 0), (q as Person).global_position - Vector3(0, 0.5, 0), G.LAYER_VEHICLE).get("collider") == v:  # стоит на палубе, а не плывёт у борта
 				r.over += 1
 				if r.over == 1:
 					print("      чужой на борту: в осях судна ", v.global_transform.affine_inverse() * (q as Person).global_position, " полуширина ", v._wide * 0.5, " причал ", v.global_transform.affine_inverse() * quay.global_position, " отрезок ", l.now().n, " стропит ", l.aids.any(func(h: Lading.Hand) -> bool: return h.q == q))

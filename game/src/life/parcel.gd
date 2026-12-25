@@ -566,7 +566,7 @@ func _tie(p: Dictionary, sec: float) -> void:
 	if not near:
 		if Freight.working():
 			p.k = float(p.k) + sec / TIE
-	elif is_instance_valid(r.get("q")) and (r.q as Person)._steps.any(func(s: Dictionary) -> bool: return str(s.do) == "wrap"):
+	elif is_instance_valid(r.get("q")) and not (r.q as Person)._steps.is_empty() and str((r.q as Person)._steps[0].do) == "wrap":
 		r.wait = 0.0
 		r.walk = float(r.get("walk", 0.0)) + sec if float(p.k) < float(r.get("was", 0.0)) + 0.02 else 0.0
 		if float(r.walk) > float(r.get("far", 60.0)):
@@ -583,8 +583,7 @@ func _tie(p: Dictionary, sec: float) -> void:
 		r.walk = 0.0
 		if r.q:
 			r.far = 30.0 + G.flat((r.q as Person).global_position).distance_to(G.flat(at))
-			var by := Dockside.road(v, (r.q as Person).global_position, at).slice(0, -1).map(func(w: Vector3) -> Dictionary: return Freight._step(w, "", 0.0, ""))
-			(r.q as Person).assign(by + [_wrap(p, r.q)])
+			(r.q as Person).assign([_wrap(p, r.q)])
 		else:
 			# Все заняты: вяжет сам лавочник, понемногу.
 			r.wait = float(r.get("wait", 0.0)) + sec

@@ -431,8 +431,7 @@ func _war() -> void:
 	G.folk.war.declare(v, w, "проверка")
 	G.folk.war.strike(v, w)
 	await T.sec(0.3)
-	print("    откуп: война %s, дань %s, доверие %.2f -> %.2f" % [G.folk.war.at_war(v, w), w.get("lord", "-"), trust, E.trust()])
-	T.ok(not G.folk.war.at_war(v, w) and w.get("lord", "") != v.id and int(v.coins) == 120 and int(w.coins) == 40 and E.trust() > trust, "малая деревня откупилась: монет %d и %d, доверие %.0f -> %.0f" % [int(v.coins), int(w.coins), trust, E.trust()])
+	T.ok(not G.folk.war.at_war(v, w) and not w.has("lord") and int(v.coins) == 120 and int(w.coins) == 40 and E.trust() > trust, "малая деревня откупилась: монет %d и %d, доверие %.0f -> %.0f" % [int(v.coins), int(w.coins), trust, E.trust()])
 	G.folk.war.declare(v, w, "проверка")
 	v.erase("peace_at")
 	v.coins = 200
