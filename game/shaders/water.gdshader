@@ -12,6 +12,7 @@ global uniform vec4 lamp;
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 uniform vec4 hole = vec4(0.0);
 uniform float near_tile = 0.0;
+uniform float under = 0.0; // 1 - глаза под водой, см. Dive
 uniform vec4 cut = vec4(0.0); // где уже лежит ближняя вода: дальняя там не рисуется, даже если даль ещё грузится
 
 varying vec3 w;
@@ -73,7 +74,7 @@ void fragment() {
 	float t = sea.y;
 	float depth = way.x;
 	float shore = way.y;
-	bool below = CAMERA_POSITION_WORLD.y < w.y;
+	bool below = under > 0.5; // не по высоте точки: волна вдали бывает выше глаз, а видим мы её сверху
 	float day = 1.0 - sea.z * 0.70;
 	vec4 slow = texture(noise_map, vec2(dot(w.xz, vec2(0.0040, 0.0025)) + t * 0.0012, dot(w.xz, vec2(-0.014, 0.022)) - t * 0.0030), 1.0);
 	vec3 c;

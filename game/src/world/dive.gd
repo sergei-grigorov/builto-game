@@ -74,6 +74,9 @@ func follow(dt: float, eye: Vector3, water: float) -> void:
 		_bubbles.restart()
 	elif _was and not under:
 		_wet = 1.0
+	if under != _was:
+		for m: String in ["water:near", "water:mid", "water:far", "water:sea"]:
+			G.mat(m).set_shader_parameter("under", 1.0 if under else 0.0)
 	_was = under
 	_bubbles.visible = under
 	if not under:
