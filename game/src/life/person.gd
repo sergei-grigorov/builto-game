@@ -197,6 +197,18 @@ func flee(from: Vector3) -> void:
 	_goal = global_position + ((global_position - from) * Vector3(1, 0, 1)).normalized() * 14.0
 
 
+var _leap := 0.0  # отбегает от падающего дерева
+var _leap_to := Vector3.ZERO
+
+
+## Дерево валится сюда: в сторону, а потом снова за дело.
+func leap(side: Vector3) -> void:
+	if dead or tied or _lying or state == "sleep" or collision_layer == 0:
+		return
+	_leap = 1.1
+	_leap_to = side
+
+
 func title() -> String:
 	if kid:
 		return pname + (Lang.t(", девочка") if woman else Lang.t(", мальчик"))
@@ -302,6 +314,11 @@ func _physics_process(dt: float) -> void:
 			return
 		if brain:
 			brain.bound = Vector3.INF
+	elif _leap > 0.0:
+		_leap -= dt
+		dir = _leap_to * 4.0
+		sp = 3.8
+		state = "walk"
 	elif _talk > 0.0:
 		dir = p.global_position - global_position
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), dt * 5.0)

@@ -365,7 +365,7 @@ func _heap(c: Dictionary, v: Dictionary, _at: Vector3, near: bool) -> void:
 func away(v: Dictionary) -> Array:
 	for c: Dictionary in list:
 		if c.v == v.id:
-			return c.get("who", [])
+			return (c.get("who", []) as Array).map(func(i: Variant) -> int: return int(i))  # из записи номера приходят дробными
 	v.erase("cut")
 	return []
 

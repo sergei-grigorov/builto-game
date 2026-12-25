@@ -1,7 +1,7 @@
 extends RefCounted
 ## Люди против зверя и привал в пути. Буквы: c - волк у лагеря ночью, b - медведь на рубщика, v - волк и ребёнок в деревне,
 ## h - привал в дороге и утро, w - мирный олень и женщина в отряде, s - запись посреди привала, z - запись посреди боя,
-## r - три набега соседей подряд: раненых много, погибших единицы, 1..4 - неделя в деревне с таким номером, игрок рядом и ничего не делает, 0 - тридцать дней четырёх деревень без игрока.
+## t - дерево валится на людей: отбегают и живы, r - три набега соседей подряд: раненых много, погибших единицы, 1..4 - неделя в деревне с таким номером, игрок рядом и ничего не делает, 0 - тридцать дней четырёх деревень без игрока.
 
 var T: Node
 var P: Player
@@ -40,6 +40,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _saved_halt()
 	if only.contains("z"):
 		await _saved_fight()
+	if only.contains("t"):
+		await _timber()
 	if only.contains("r"):
 		await _raids()
 	for k in 5:
@@ -574,3 +576,43 @@ func _raids() -> void:
 	F.war.strike(foe, vil)
 	T.ok(F.war.raid.is_empty() and not F.war.at_war(foe, vil) and int(vil.pop) == 4, "на четверых не нападают: дань и мир")
 	Engine.time_scale = 1.0
+
+
+## Валят дерево, а на его пути стоят люди: свои валят в другую сторону, а от чужого отбегают.
+func _timber() -> void:
+	print("  дерево на людей")
+	_clear()
+	_clock(10.0)
+	for folk: bool in [false, true]:
+		await T.stand(home + Vector3(0, 0.3, 0))
+		await T.sec(2.0)
+		var it := {}
+		for k: Vector2i in G.flora._near:
+			for o: Dictionary in G.flora._near[k].items:
+				var d: Dictionary = FloraDefs.LIST[o.k]
+				if d.t == "tree" and float(d.len) > 4.0 and not G.flora.gone.has(o.id) and (it.is_empty() or G.flat(o.p).distance_to(G.flat(home)) < G.flat(it.p).distance_to(G.flat(home))):
+					it = o
+		T.ok(not it.is_empty(), "дерево нашлось")
+		if it.is_empty():
+			return
+		var dir := Vector3.RIGHT
+		_crew([["м", "wood", "stay"], ["м", "hunt", "stay"], ["ж", "cook", "stay"]], it.p)
+		for i in 3:
+			var p: Vector3 = it.p + dir * (2.0 + i * 1.6)
+			p.y = G.world.top(p.x, p.z)
+			s.mates[i].at = G.arr(p)
+			s.mates[i].post = G.arr(p)
+		await T.stand(it.p + Vector3(-9, 0.5, 6))
+		await T.sec(3.0)
+		if folk:
+			var man := s.person(s.mates[0])
+			var n := 0
+			while not G.flora.gone.has(it.id) and n < 14:
+				n += 1
+				G.flora.chop(it, it.p - dir * 0.9 if n % 2 else man.global_position, 60.0, true)
+				await T.sec(1.0)
+			T.ok(G.flora.gone.has(it.id), "дерево свалили, ждали ударов: %d" % n)
+		else:
+			G.flora.fell(it, dir, false)
+		await T.sec(9.0)
+		T.ok(s.mates.size() == 3 and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).hp > 50.0), "%s: никого не придавило, %s" % ["валят свои" if folk else "валит игрок", _all()])
