@@ -415,7 +415,7 @@ class Job extends RefCounted:
 			out.append(t)
 		if from == Vector3.INF:
 			return out
-		var want := needs()
+		var want := needs(out.size())  # пушки, что берут этим же приказом, тоже просят пороха и ядер
 		for id: String in want:
 			var k := mini(int(want[id]) - Hold.count(v, id), s.count(id))
 			var one := maxf(0.05, Items.weight({"id": id, "n": 1}))
@@ -428,8 +428,8 @@ class Job extends RefCounted:
 		return out
 
 	## Сколько чего держать в трюме: к пушкам - порох и камень, к парусам - верёвку и парусину, людям - еду и доски на починку.
-	func needs() -> Dictionary:
-		var guns := Lading.Guns.guns(v).size() + things.filter(func(t: Dictionary) -> bool: return t.k == "gun" and t.w in ["shore", "land", "hand", "boat"]).size()
+	func needs(more_guns := 0) -> Dictionary:
+		var guns := more_guns + Lading.Guns.guns(v).size() + things.filter(func(t: Dictionary) -> bool: return t.k == "gun" and t.w in ["shore", "land", "hand", "boat"]).size()
 		var out := {"gunpowder": guns * 6, "stone": guns * 3, "plank": 12 if s.mates.size() < 8 else 24, "rope": 6, "sailcloth": 6}
 		if s.vessel == v:
 			# И то, что велено держать на палубе у пушек.
