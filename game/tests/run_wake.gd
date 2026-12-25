@@ -205,6 +205,7 @@ func _aboard() -> void:
 	Engine.time_scale = 4.0
 	await T.sec(60.0)
 	print("    ночью: ", _where())
+	print("    на борту: ", {"час": G.sky.hour(), "вода": ship.water, "тревога": cw.alert, "судно то": cw.vessel == ship, "коек": range(5).map(func(i: int) -> bool: return not Berth.bunk(ship, i, 5, false).is_empty()), "дело": s.mates.map(func(m: Dictionary) -> Array: return [(s.person(m).brain as Mate).chore.get("k", "-"), (s.person(m).brain as Mate).duty.get("k", "-"), (s.person(m).brain as Mate).task] if s.person(m) else []), "доклад": G.folk.report.now.get("key", "-")})
 	T.ok(_down() >= 2, "вахта сменилась, спят %d" % _down())
 	_clock(5.2)
 	await T.sec(80.0)

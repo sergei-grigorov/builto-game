@@ -11,7 +11,8 @@ static var _seen: Dictionary = {}  # судно -> [когда смотрели,
 static func boxes(v: Vehicle) -> Array:
 	var now := Time.get_ticks_msec()
 	var was: Array = _seen.get(v.get_instance_id(), [])
-	if not was.is_empty() and now < int(was[0]):
+	# Поставили или сняли ящик - считаем заново сразу: иначе только что внесённого в трюме будто нет.
+	if not was.is_empty() and now < int(was[0]) and int(was[2]) == v.parts.size() and int(was[3]) == G.loose.get_child_count():
 		return was[1]
 	var out := []
 	for p in v.parts:
@@ -27,7 +28,7 @@ static func boxes(v: Vehicle) -> Array:
 			out.append(b.st)
 	if _seen.size() > 12:
 		_seen.clear()
-	_seen[v.get_instance_id()] = [now + 1500, out]
+	_seen[v.get_instance_id()] = [now + 1500, out, v.parts.size(), G.loose.get_child_count()]
 	return out
 
 

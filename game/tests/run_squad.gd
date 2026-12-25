@@ -146,6 +146,14 @@ func run(t: Node, seed_v: int) -> void:
 		P.global_position = ship.global_position + Vector3(4, 8, 0)
 	Engine.time_scale = 1.0
 	t.ok(ship.water < w0 or w0 < 0.05, "матрос откачал: %.2f -> %.2f" % [w0, ship.water])
+	# Сперва всей командой черпают, паруса поднимают, когда отлегло.
+	Engine.time_scale = 4.0
+	for i in 60:
+		if ship.rig.spars.is_empty() or float(ship.rig.spars[0].data.up) > 0.8:
+			break
+		await t.sec(2.0)
+		P.global_position = ship.global_position + Vector3(4, 8, 0)
+	Engine.time_scale = 1.0
 	t.ok(ship.rig.spars.is_empty() or float(ship.rig.spars[0].data.up) > 0.8, "паруса подняты: %.2f" % float(ship.rig.spars[0].data.up))
 	t.ok(G.flat(ship.global_position - p0).length() > 6.0, "судно прошло %.0f м, курс держит на %.0f°" % [G.flat(ship.global_position - p0).length(), rad_to_deg(absf(angle_difference(ship.global_rotation.y, cw.course)))])
 	await Y._look(t, ship.global_position + Vector3(0, 2.0, 0), ship.global_basis * Vector3(9, 4, 9), "z_sail")

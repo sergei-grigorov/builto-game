@@ -1229,6 +1229,7 @@ class Job extends RefCounted:
 		var here := men.filter(func(w: Porter) -> bool: return w.post == "guard")
 		var need := mode == "out" or any(["shore", "land"])
 		if not need:
+			_fresh = false
 			for w: Porter in here:
 				if skiff == null or w.at.has("deck"):
 					w.post = ""
@@ -1236,6 +1237,7 @@ class Job extends RefCounted:
 		var all := crew(true).size()
 		var want := 1 if all < 4 else 2 if all < 9 else 4
 		if here.size() >= want:
+			_fresh = false  # все уже на местах: следующий сменщик дойдёт ногами
 			return
 		if gate.is_empty() and not _fresh and (skiff == null or skiff._step not in ["wait", "land"]):
 			return
@@ -1627,6 +1629,8 @@ class Porter extends Lading.Hand:
 		var o := j.v.global_transform.affine_inverse() * q.global_position
 		at = {"deck": -1, "p": o} if j.aboard(q) else {"p": q.global_position}
 		_home = at.duplicate()
+		if not at.has("deck") and not j.gate.is_empty() and j.s.sea and j.s.vessel == j.v:
+			_home = {"deck": -1, "p": Mate.on_deck(j.v, Vector3(0.7, 0, 0))}  # матрос с берега кончает дело на судне: по сходням, а не разом
 		q._drop_steps()
 		q._get_up()
 		var b := q.brain as Mate
@@ -1713,7 +1717,7 @@ class Porter extends Lading.Hand:
 			else:
 				_idle += dt
 				# Постоял без дела - к себе, на палубу или где был.
-				if _idle > (1e9 if post != "" else 0.2 if j._call_up else 12.0 if j.skiff else 2.5) and not _last:
+				if _idle > (1e9 if post != "" else 0.2 if j._call_up else 1e9 if j.skiff and not at.has("deck") and j.s.sea else 12.0 if j.skiff else 2.5) and not _last:
 					_last = true
 					acts = [{"to": _home, "t": 0.0, "do": "", "fn": free_him}]
 				else:
@@ -1793,7 +1797,8 @@ class Porter extends Lading.Hand:
 		q._load.transform.origin.y = 1.5 if g.t.size.x > 2.4 else 1.0
 		q._load.visible = true
 		_do("")
-		q.global_position = p
+		# Ждали не всех: опоздавший догоняет ношу шагом, а не оказывается у неё разом.
+		q.global_position = p if q.global_position.distance_to(p) < 0.5 else q.global_position.move_toward(p, 3.4 * dt)
 		return true
 
 	func _do(what: String) -> void:

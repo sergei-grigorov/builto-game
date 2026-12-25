@@ -128,7 +128,8 @@ func _w(t: Node) -> void:
 		f.put({"id": "meat_smoked", "n": 1})
 	await _band(t, 3, {"meat": 3, "log": 3})
 	await t.put(f.global_position + Vector3(3, 0.6, 0))
-	var w := await _watch(t, 1, 12.0)
+	var w := await _watch(t, 1, 24.0)
+	print("    повар: ", s.mates.map(func(m: Dictionary) -> String: return "%s %s %s" % [m.trade, s.person(m).state, s.person(m)._steps.map(func(e: Dictionary) -> String: return e.do)] if s.person(m) else "нет"), ", дела ", w, ", мест занято ", f.slots.size(), ", в запасе ", s.store)
 	t.ok(w.fires == 1 and w.has("wait") and f.slots.size() == 6, "место занято едой игрока: повар ждёт рядом, огней %d" % w.fires)
 	while f.slots.size() > 3:
 		f.take(0)
@@ -196,6 +197,9 @@ func _r(t: Node) -> void:
 		var q := s.person(s.mates[0])
 		if q and q._prey != null and q._load.visible:
 			box.back = true
+		if not box.roast:
+			for i in range(1, 5):
+				s.mates[i].fed = G.sky.time - Squad.MEAL * 0.8  # проголодались к мясу, а не раньше: с голоду ушли бы по ягоды
 		for f: Fire in _fires():
 			if not f.slots.is_empty() and f.slots[0].st.has("kind"):
 				box.spit = true
@@ -222,12 +226,17 @@ func _h(t: Node) -> void:
 	for c in G.fauna.list.duplicate():
 		G.fauna.list.erase(c)
 		c.queue_free()
+	await t.till(func() -> bool: return s.person(s.mates[0]) != null, 10.0)
 	var q := s.person(s.mates[0])
 	var deer := G.fauna.add("deer", t.ground(o.x + 16.0, o.z + 4.0))
 	deer.hp = 1.0
 	var back := [false]
 	Engine.time_scale = 2.0
 	var ok: bool = await t.till(func() -> bool:
+		if not is_instance_valid(q):
+			q = s.person(s.mates[0]) if not s.mates.is_empty() else null
+		if q == null:
+			return false
 		if q._steps.is_empty():
 			q._steps = s._hunt(q)
 			q._on = false

@@ -155,6 +155,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.stand(G.vec(J.on.post) + Vector3(0, 0.5, 0))
 	await t.till(func() -> bool: return J.on.is_empty(), 15.0)
 	await t.sec(1.0)
+	print("    выкуп: ", {"дело": J.on.get("go", "-"), "открыто": J.on.get("open"), "ищут": v.has("wanted"), "убитых": v.kills, "до поста": G.flat(P.global_position - G.vec(J.on.post)).length() if J.on.has("post") else -1.0, "мёртв": P.dead})
 	t.ok(J.on.is_empty() and not v.has("wanted") and int(v.kills) == 0 and P.bag.count("plank") < 100, "выкупился, досок осталось %d" % P.bag.count("plank"))
 	# Приговор исполнен.
 	v.kills = 1
@@ -165,6 +166,7 @@ func run(t: Node, seed_v: int) -> void:
 	await _enter(t, J)
 	J.on.left = 0.0
 	await t.sec(4.0)
+	print("    приговор: ", {"дело": J.on.get("go", "-"), "over": J.on.get("over"), "ищут": v.has("wanted"), "мёртв": P.dead})
 	t.ok(P.dead and J.on.is_empty() and not v.has("wanted"), "приговор исполнен")
 	P.respawn()
 	G.hud.close()

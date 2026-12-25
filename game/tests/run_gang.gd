@@ -462,7 +462,7 @@ func _fled(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		for o: Variant in men:
 			if is_instance_valid(o):
 				var w: Brain = (o as Person).brain
-				print("      стоят: %s №%s %s, шаг %s, ночлег «%s», круг %s, дорога %s, застрял %.1f, просьба %s, видит землю %s" % [o.pname, w.get("i") if w else "-", o.state, b.step, b.nap, b.has("ring"), (b.way as Array).slice(0, 2), o._stuck, o._steps.size(), G.terrain.loaded(o.global_position)])
+				print("      стоят: %s №%s %s, шаг %s, ночлег «%s», круг %s, дорога %s, застрял %.1f, просьба %s, видит землю %s" % [o.pname, w.get("i") if w else "-", o.state, b.step, b.nap, b.has("ring"), (b.way as Array).slice(0, 2), o._stuck, o._steps.size(), G.terrain.loaded(o.global_position)], {"говорит": o._talk, "сторонится": o._aside, "до игрока": o.global_position.distance_to(P.global_position), "скорость": o.velocity, "обход": o._block.size(), "путь": o._path.size(), "кадры": o.is_physics_processing()})
 	t.ok(G.vec(b.at).distance_to(from) > 8.0, "без первого идут дальше: %.0f м" % G.vec(b.at).distance_to(from))
 	# Дошли до места: без вины имя не страдает.
 	var to: Dictionary = F.villages[b.to]

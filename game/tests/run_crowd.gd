@@ -194,6 +194,7 @@ func _y(t: Node) -> void:
 		jump[0] = maxf(jump[0], (jump[1] as Vector3).distance_to(q.global_position))
 		jump[1] = q.global_position
 		return G.flat(q.global_position - b.to_).length() < 2.0, 60.0)
+	print("    где он: от середины %.1f м, ниже края на %.1f, на земле %s, шаг %s, застрял %.1f, путь %d, рельеф под ним %.1f" % [G.flat(q.global_position - c).length(), c.y - q.global_position.y, q.is_on_floor(), q.state, q._stuck, q._path.size(), c.y - G.world.top(q.global_position.x, q.global_position.z)])
 	t.ok(c.y - low > 1.6 and out, "вылез из ямы и дошёл: осталось %.1f м" % G.flat(q.global_position - b.to_).length())
 	t.ok(float(jump[0]) < 1.5, "без скачков: за кадр не больше %.2f м" % float(jump[0]))
 	G.folk.people.erase(q)

@@ -678,6 +678,10 @@ func _helm() -> void:
 		G.sky.wind = 0.45
 		if E.voyage.pilot.is_empty():
 			break
+		if i % 20 == 0:
+			var a: Vector3 = E.voyage.pilot.way[0]
+			var act := c.mates.map(func(m: Dictionary) -> String: return "%s %s %s" % [m.role, c.person(m).state if c.person(m) else "нет", (c.person(m).brain as Mate).task if c.person(m) else ""])
+			print("      до точки %.0f м из %d, курс %.2f нос %.2f, ход %.1f, паруса %.1f, поднято %s, вода %.2f, люди %s" % [G.flat(a - _ship.global_position).length(), E.voyage.pilot.way.size(), c.course, _ship.global_rotation.y, _ship.linear_velocity.length(), c.canvas, _ship.rig.spars.map(func(p: Build.Piece) -> float: return snappedf(p.data.get("up", -1.0), 0.1)), _ship.water, act])
 	Engine.time_scale = 1.0
 	var left := G.flat(_ship.global_position).distance_to(G.flat(dock))
 	T.ok(left < far * 0.7, "подошли: было %.0f м, стало %.0f, на якоре %s" % [far, left, _ship.moored])

@@ -259,6 +259,8 @@ func _q(t: Node, v: Dictionary) -> void:
 	_drop("potato", 4, p)
 	G.fauna.lay({"id": "carcass", "n": 1, "kind": "deer", "bare": false, "meat": 4, "kg": 30.0, "grown": 1.0, "age": 2.0}, p + Vector3(-3, 0.1, 2))
 	t.ok(await t.till(func() -> bool: return s.count("potato") == 4, 60.0), "картошку у лагеря убрали в запас: %d" % s.count("potato"))
-	t.ok(await t.till(func() -> bool: return s.count("meat") + s.count("meat_cooked") > 2, 90.0), "тушу разделали в запас: мяса %d, шкур %d" % [s.count("meat"), s.count("hide")])
+	var cut: bool = await t.till(func() -> bool: return s.count("meat") + s.count("meat_cooked") > 2, 90.0)
+	print("    туша: ", {"запас": s.store, "лежат": G.fauna.list.filter(func(q: Creature) -> bool: return q.dead).map(func(q: Creature) -> Array: return [q.kind, q.meat_left, q.global_position.distance_to(s.depot)]), "люди": s.mates.map(func(m: Dictionary) -> String: return "%s %s" % [s.person(m).state, s.person(m)._steps.map(func(e: Dictionary) -> String: return e.do)] if s.person(m) else "нет")})
+	t.ok(cut, "тушу разделали в запас: мяса %d, шкур %d" % [s.count("meat"), s.count("hide")])
 	s.mates.clear()
 	s.camp = {}

@@ -11,6 +11,7 @@ var F: Refit
 var quay: StaticBody3D
 var _was := {}
 var jump := 0.0
+var _step := 0
 var strangers := 0
 
 
@@ -47,7 +48,10 @@ func run(t: Node, seed_v: int) -> void:
 func _watch() -> void:
 	if not is_instance_valid(G.player) or F == null:
 		return
-	var dt := minf(0.25, G.player.get_process_delta_time())
+	# На медленной машине кадр бывает и в две секунды игры: меряем по шагам физики, люди ходят ими.
+	var step := Engine.get_physics_frames()
+	var dt := maxf(1.0, step - _step) / Engine.physics_ticks_per_second
+	_step = step
 	var old := _was
 	_was = {}  # кто отходил от дела, того меряют заново
 	for j in F.jobs:
@@ -228,6 +232,7 @@ func _q(t: Node) -> void:
 	var keep: Variant = bytes_to_var(var_to_bytes(F.save()))
 	F.restore(keep)
 	await t.sec(1.0)
+	jump = 0.0  # после загрузки часовые сразу у вещей
 	j = F.of(v)
 	t.ok(j != null and j.mode == "out", "запись посреди: дело идёт дальше")
 	if j == null:
@@ -250,6 +255,8 @@ func _q(t: Node) -> void:
 	_note("снарядили")
 	var now := sign_of()
 	t.ok(off(was, now).is_empty(), "всё на прежних местах, нет: %s" % [off(was, now).slice(0, 8)])
+	if not off(was, now).is_empty():
+		print("    запас ", s.store, ", в трюме ", Hold.boxes(v).map(func(q: Dictionary) -> String: return "%s %s" % [q.id, (q.get("load", []) as Array).map(func(o: Dictionary) -> String: return "%s %d" % [o.id, int(o.get("n", 1))])]), ", на земле ", G.loose.get_children().filter(func(q: Node) -> bool: return q is LooseItem).map(func(q: LooseItem) -> String: return "%s %s" % [q.st.id, q.global_position.round()]).slice(0, 12))
 	await t.shot("rf_back")
 	await wait(t, func() -> bool: return F.of(v) == null, 60.0)
 	t.ok(F.of(v) == null, "караул вернулся, дело закрыто")

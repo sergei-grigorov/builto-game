@@ -224,8 +224,12 @@ func _cabin() -> void:
 			T.ok(not Knock.door_to(v, (q.brain as Mate).post.at).is_empty(), "на засове - сказал через дверь, до игрока %.1f м" % float(r.gap))
 		else:
 			T.ok(Knock.door_to(v, (q.brain as Mate).post.at).is_empty() and float(r.gap) < 2.4, "вошёл и стал рядом: %.1f м" % float(r.gap))
+			var vis: Knock.Visit = R.now.visit
+			print("    у игрока: ", {"двери": vis._shuts.size(), "at_door": vis.at_door, "пройдено": (q.brain as Mate).visit.get("passed", []).size(), "дом": vis.home.at, "сам": (q.brain as Mate).post.at})
 			R._drop()
 			await T.till(func() -> bool: return R._out.is_empty(), 60.0)
+			var own: Build.Piece = Knock.leaf(v, {"x": float(c.p.data.x), "y0": float(c.p.data.y0)}) if is_instance_valid(v) else null
+			print("    ушёл: ", {"ждут ещё": R._out.size(), "состояние": vis.state, "сам": (q.brain as Mate).post.get("at"), "двери": vis._shuts.size(), "створка": Shaped.ajar(own.data, 0) if own else "нет", "судно": v.rev, "переборка": own.xf.origin if own else null})
 			T.ok(not Knock.door_to(v, c.out).is_empty(), "вышел и закрыл за собой")
 
 

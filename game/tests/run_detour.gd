@@ -155,6 +155,7 @@ func _m(t: Node) -> void:
 	var q := s.person(m)
 	var best := _way(a, b)
 	var g := await _go(t, q, a, b, k)
+	print("    прошёл %.1f м, дошёл %s, дело %s, внутри %d" % [g[1], g[4], m.job, g[2]])
 	t.ok(g[4] and g[0] < best / 1.8 * 1.25 + 3.0 and g[2] == 0, "«Жди там» через судно: прямо %.1f м, кругом %.1f, дошёл за %.1f с" % [G.flat(a - b).length(), best, g[0]])
 	# Идёт за игроком.
 	m.job = "follow"
