@@ -39,8 +39,10 @@ func run(t: Node, seed_v: int) -> void:
 	var n0: int = v.queue.size()
 	var saw := {}
 	var shot := {}
-	for i in 100:
+	for i in 240:
 		await t.sec(1.0)
+		if i > 60 and saw.has("build") and v.queue.size() < n0:
+			break
 		for q in G.folk.people:
 			if not q._steps.is_empty():
 				saw[q._steps[0].do] = true

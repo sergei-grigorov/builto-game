@@ -172,8 +172,10 @@ func drive(q: Person, dt: float) -> Array:
 		var home := Brain.to(q, q.village.p)
 		if home.length() < 14.0 or q.global_position.distance_to(me) > 55.0 or _t > 90.0:
 			done = true
+		bound = q.village.p
 		return [home.normalized(), 2.0]
 	var d := Brain.to(q, me)
+	bound = me if d.length() > 8.0 else Vector3.INF
 	if d.length() > 2.6:
 		if _met and _t > 45.0 or _t > 150.0:
 			# Игрок ушёл, не дослушав. Не догнал вовсе - не его вина.

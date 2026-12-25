@@ -206,7 +206,8 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	p.y = G.world.surface(p.x, p.z, n.global_position.y + 2.0)
 	var l := G.water.level(p)
 	if l > -900.0 and l - p.y > draft:
-		p.y = move_toward(clampf(n.global_position.y, p.y, l), l - draft, 1.2 * dt)
+		var deck := G.ray(Vector3(p.x, l + 3.0, p.z), Vector3(p.x, l - 0.5, p.z), G.LAYER_BUILD)
+		p.y = (deck.position as Vector3).y if not deck.is_empty() else move_toward(clampf(n.global_position.y, p.y, l), l - draft, 1.2 * dt)
 	n.rotation.y = yaw
 	n.global_position = p
 	n.velocity = Vector3.ZERO
@@ -310,6 +311,16 @@ func _wade(sp: float, dt: float) -> float:
 	return clampf(sp * 0.55, minf(sp, 1.2), 2.3) if _afloat else sp * lerpf(1.0, 0.65, smoothstep(0.3, 1.0, _wet / draft()))
 
 
+## Впереди берег или мостки, на которые можно выбраться, а не камень на дне. wet - сколько воды над подошвами плывущего.
+static func bank(p: Vector3, fwd: Vector3, wet: float) -> bool:
+	var l := p.y + wet
+	for r: float in [0.7, 1.3]:
+		var q := p + fwd * r
+		if G.world.top(q.x, q.z) > l - 0.5:
+			return true
+	return not G.ray(Vector3(p.x, l + 0.15, p.z), Vector3(p.x, l + 0.15, p.z) + fwd * 1.1, G.LAYER_BUILD).is_empty()
+
+
 ## Куда плыть: к ближнему берегу, лучше к тому, что по пути.
 func _ashore(dir: Vector3) -> Vector3:
 	_shore_t -= 1.0
@@ -379,7 +390,8 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 	var was := global_position
 	move_and_slide()
 	if is_on_wall() and sp > 0.0 and (is_on_floor() or _afloat):
-		velocity.y = 4.4  # перескочить порог, выбраться на берег
+		# Перескочить порог или выбраться на берег, а камень под водой проплыть поверху.
+		velocity.y = 4.4 if not _afloat or bank(global_position, Vector3(-sin(_yaw), 0, -cos(_yaw)), _wet) else 1.1
 	if sp > 0.0 and was.distance_to(global_position) < sp * dt * 0.25:
 		_stuck += dt
 		if _stuck > 1.2:

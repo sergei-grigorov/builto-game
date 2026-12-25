@@ -245,6 +245,7 @@ class Walker extends Brain:
 			Feud.add(q, 1)
 
 	func drive(q: Person, _dt: float) -> Array:
+		bound = Vector3.INF
 		var camp: Dictionary = host._camps.get(trek.id, {})
 		if trek.camp and not camp.is_empty():
 			var h := G.sky.hour()
@@ -290,4 +291,5 @@ class Walker extends Brain:
 			var lead: Person = host._men[trek.id][0]
 			v = Brain.to(q, lead.global_position + lead.global_basis.z * 1.3 * i + lead.global_basis.x * (0.8 if i % 2 else -0.8))
 			return [v.normalized(), 1.35 if v.length() < 3.0 else 2.6] if v.length() > 0.5 else [Vector3.ZERO, 0.0]
+		bound = end
 		return [v.normalized(), Trek.PACE]

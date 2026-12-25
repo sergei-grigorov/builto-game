@@ -309,6 +309,12 @@ func _physics_process(dt: float) -> void:
 		dir = _bypass(dir, dt)
 		if not _way.is_empty():
 			return
+		if dir == Vector3.ZERO:
+			sp = 0.0
+	elif sp > 0.0 and brain.bound != Vector3.INF:
+		var by := _over_land(brain.bound, dt)
+		if by != brain.bound:
+			dir = (by - global_position) * Vector3(1, 0, 1)
 	var aside := Vector3.ZERO
 	if d < 3.4 and not off:
 		var g := _give_way(dir, sp)
@@ -356,7 +362,9 @@ func _physics_process(dt: float) -> void:
 	if is_on_wall() and sp > 0.0 and (is_on_floor() or _afloat):
 		# Запрыгивает только на ступень или цоколь. Раньше прыгал у любой стены - и забирался внутрь недостроенного сруба.
 		var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
-		if G.ray(global_position + Vector3(0, 0.72, 0), global_position + Vector3(0, 0.72, 0) + fwd * 0.75, collision_mask, [get_rid()]).is_empty():
+		if _afloat and not Creature.bank(global_position, fwd, _wet):
+			velocity.y = 1.1  # камень под водой: проплывает поверху
+		elif G.ray(global_position + Vector3(0, 0.72, 0), global_position + Vector3(0, 0.72, 0) + fwd * 0.75, collision_mask, [get_rid()]).is_empty():
 			velocity.y = 3.9
 	_trod += Vector2(was.x - global_position.x, was.z - global_position.z).length()
 	if _trod > 1.4:
@@ -501,7 +509,9 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 	var me := (global_position - p.global_position) * Vector3(1, 0, 1)
 	var r := me.length()
 	var out := me / r if r > 0.05 else global_basis.z
-	var room := 0.95 if not _gate.is_empty() and Doorway.inside(_gate, global_position) else ELBOW
+	# Занятый делом подойдёт к штабелю и стройке, даже если игрок стоит у самого места: обойдёт его, но не будет ждать.
+	var busy := not _steps.is_empty()
+	var room := 0.80 if busy else 0.95 if not _gate.is_empty() and Doorway.inside(_gate, global_position) else ELBOW
 	var u := dir.normalized()
 	if sp > 0.0 and u != Vector3.ZERO:
 		_aside = false
@@ -512,7 +522,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		var on := -me.dot(u)  # сколько до самого близкого места на пути
 		if on <= 0.0:
 			return [dir, sp, Vector3.ZERO]
-		if on > dir.length() - 0.2 and (me + dir).length() < room:
+		if not busy and on > dir.length() - 0.2 and (me + dir).length() < room:
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), 0.1)
 			return [Vector3.ZERO, 0.0, Vector3.ZERO]  # цель у самых ног игрока: ждёт в двух шагах
 		if (me + u * on).length() < room and r < room + 1.4:
@@ -523,11 +533,13 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		_aside = false
 		return [dir, sp, Vector3.ZERO]
 	var run := G.flat(p.velocity)
+	var near := smoothstep(0.9, 1.5, r)
 	var step := out
 	if run.length() > 0.6:
 		var way := Vector3(run.x, 0, run.y).normalized()
 		var across := Vector3.UP.cross(way)
-		step = (out * 0.5 + across * (1.0 if out.dot(across) >= 0.0 else -1.0)).normalized()
+		# Чем ближе подошли, тем прямее пятится: кто поворачивает следом, всё равно не упрётся в лицо.
+		step = (out * lerpf(2.2, 0.5, near) + across * (1.0 if out.dot(across) >= 0.0 else -1.0)).normalized()
 	for a: float in [0.0, 0.9, -0.9, 1.6, -1.6]:
 		var q := step.rotated(Vector3.UP, a)
 		var c := global_position + Vector3(0, 0.6, 0)
@@ -535,7 +547,7 @@ func _give_way(dir: Vector3, sp: float) -> Array:
 		if q.dot(out) > -0.3 and G.world.water_level(at.x, at.z) < G.world.surface(at.x, at.z, global_position.y + 1.0) + 0.7 and G.ray(c, c + q * 0.7, collision_mask, [get_rid()]).is_empty():
 			_aside = true
 			_yaw = lerp_angle(_yaw, atan2(me.x, me.z), 0.12)
-			return [q, clampf(run.length() * 0.9, 1.2, 2.6), q]
+			return [q, clampf(run.length() * lerpf(1.25, 0.95, near), 1.2, 3.2), q]
 	return [dir, sp, Vector3.ZERO]
 
 
@@ -634,7 +646,9 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	if _angry > 0.0 or _scare > 0.0 or dir.length() < 0.8 or village.is_empty():
 		_path.clear()
 		return dir
-	var to := global_position + dir
+	var to := _over_land(global_position + dir, dt)
+	if to == global_position:
+		return Vector3.ZERO  # у воды с ношей: дорога ещё ищется
 	_path_t -= dt
 	if _path.is_empty() or G.flat(to - _path_to).length() > 0.6 or _path_t <= 0.0:
 		if G.flat(to - _path_to).length() > 1.5:
@@ -675,6 +689,45 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 	return go if go.length() > 0.05 else dir
 
 
+var _bank := PackedVector3Array()  # повороты дороги в обход воды
+var _bank_to := Vector3.INF
+var _bank_t := 0.0
+
+
+## Впереди вода. С ношей идут мостом, бродом или берегом, если выходит не длиннее трёх прямых путей, налегке - если почти по дороге.
+## Отдаёт, куда идти сейчас. Своё же место - стоит и ждёт, пока дорога найдётся.
+func _over_land(to: Vector3, dt: float) -> Vector3:
+	_bank_t -= dt
+	if G.flat(to - _bank_to).length() > 3.0:
+		_bank.clear()
+		_bank_to = to
+		_bank_t = minf(_bank_t, 0.0)
+	if not _bank.is_empty():
+		while not _bank.is_empty() and G.flat(_bank[0] - global_position).length() < 1.1:
+			_bank.remove_at(0)
+		if not _bank.is_empty():
+			return _bank[0]
+		_bank_t = 2.0
+		return to
+	if _bank_t > 0.0 or _afloat or G.flat(to - global_position).length() < 5.0:
+		return to
+	var heavy := _load.visible
+	if Ford.deep(to.x, to.z) or not Ford.crosses(global_position, to):
+		_bank_t = 2.5 + float(seed_v % 10) * 0.1
+		return to
+	var way: Variant = Ford.ask(global_position, to, 3.0 if heavy else 1.4)
+	if way == null:
+		# Ищется: пока до воды далеко, идёт как шёл.
+		var p := global_position + (to - global_position).normalized() * 2.5
+		return global_position if heavy and Ford.deep(p.x, p.z) else to
+	_bank = (way as PackedVector3Array).duplicate()
+	_bank_t = 25.0
+	# Дорога могла быть найдена для соседа: в начало не возвращается.
+	while _bank.size() > 1 and not Ford.crosses(global_position, _bank[1]):
+		_bank.remove_at(0)
+	return _bank[0] if not _bank.is_empty() else to
+
+
 ## Дорога наружу из дома с таким следом.
 func _door_of(r: Array) -> Dictionary:
 	var c := (r[3] as Transform3D).origin
@@ -686,6 +739,9 @@ func _door_of(r: Array) -> Dictionary:
 
 ## Упёрся и стоит: сперва ищет другую дорогу, в третий раз кладёт ношу и отходит.
 func _baffled() -> void:
+	if not _bank.is_empty():
+		_bank.clear()
+		_bank_t = 20.0
 	_path.clear()
 	_path_t = 0.0
 	_path_v += 1
@@ -886,7 +942,8 @@ func _follow(dt: float) -> Vector3:
 		if s.go != Vector3.INF:
 			_goal = s.go
 			if to.length() > float(s.r):
-				_left += dt
+				if _bank.is_empty():
+					_left += dt  # в обход воды идут, сколько нужно
 				if _left < float(s.get("wait", 45.0)):
 					return to
 				# Не пробиться: вырастает у цели, если на него не смотрят.

@@ -863,6 +863,7 @@ class Nomad extends Brain:
 			band.at = G.arr(q.global_position)
 			_beg(q)
 		var at := G.vec(band.at)
+		bound = Vector3.INF
 		if band.has("ring"):
 			return _plead(q, dt)
 		if band.nap != "" or band.step == "talk":
@@ -895,7 +896,8 @@ class Nomad extends Brain:
 		if i == 0 or not host._men.has(band.id) or not is_instance_valid(host._men[band.id][0]):
 			if (band.way as Array).is_empty():
 				return [Vector3.ZERO, 0.0]
-			return [Brain.to(q, G.vec(band.way[0])).normalized(), Trek.PACE]
+			bound = G.vec(band.way[0])
+			return [Brain.to(q, bound).normalized(), Trek.PACE]
 		var lead: Person = host._men[band.id][0]
 		var v := Brain.to(q, lead.global_position + lead.global_basis.z * (1.2 + 0.8 * i) + lead.global_basis.x * (0.8 if i % 2 else -0.8))
 		return [v.normalized(), 1.35 if v.length() < 3.0 else 2.6] if v.length() > 0.5 else [Vector3.ZERO, 0.0]

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Вода, гроза и вежливость: через реку жители и звери плывут, а не идут по дну; в дождь деревня работает, в грозу сидит по домам;
 ## в чуме спят внутри; просители не лезут в лицо.
-## run_wade.gd <сид> [буквы частей: s вплавь, f издали, k ребёнок и женщина, l с ношей, d зверь, r дождь, t чум, b просители]
+## run_wade.gd <сид> [буквы частей: s вплавь, f издали, k ребёнок и женщина, l с ношей, d зверь, r дождь, t чум, b просители, w мост вместо брода]
 
 
 class Goer extends Brain:
@@ -15,7 +15,7 @@ class Goer extends Brain:
 
 func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "sfkldrtb"
+	var only: String = a[3] if a.size() > 3 else "sfkldrtbw"
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 5.0)
@@ -31,6 +31,8 @@ func run(t: Node, seed_v: int) -> void:
 			t.ok(false, "реки рядом нет")
 		else:
 			await _river(t, v, ford, only)
+	if "w" in only:
+		await _bridge(t, v)
 	if "r" in only:
 		await _rain(t, v)
 	if "t" in only:
@@ -43,7 +45,7 @@ func run(t: Node, seed_v: int) -> void:
 
 
 ## Место, где реку можно переплыть: [берег, другой берег].
-func _ford(c: Vector3) -> Array:
+func _ford(c: Vector3, most := 80.0) -> Array:
 	for r in range(10, 400, 6):
 		for k in 24:
 			var a := k * TAU / 24.0
@@ -59,7 +61,7 @@ func _ford(c: Vector3) -> Array:
 						if G.world.water_level(q.x, q.z) < G.world.top(q.x, q.z) - 0.25:
 							ends.append(q + d * s * 1.5)
 							break
-				if ends.size() == 2 and G.flat(ends[0] - ends[1]).length() > 9.0:
+				if ends.size() == 2 and G.flat(ends[0] - ends[1]).length() > 9.0 and G.flat(ends[0] - ends[1]).length() < most:
 					return ends
 	return []
 
@@ -141,7 +143,7 @@ func _river(t: Node, v: Dictionary, ford: Array, only: String) -> void:
 			q.queue_free()
 	if "d" in only:
 		for far: bool in [false, true]:
-			G.player.global_position = mid + (b - a).cross(Vector3.UP).normalized() * (26.0 if far else 6.0) + Vector3(0, 1.0, 0)
+			G.player.global_position = mid + (b - a).cross(Vector3.UP).normalized() * (24.0 if far else 6.0) + Vector3(0, 1.0, 0)
 			await t.sec(0.5)
 			var c: Creature = G.fauna.add("deer", Vector3(mid.x, G.water.level(mid) - 0.8, mid.z))
 			var bed := 0
@@ -158,7 +160,9 @@ func _river(t: Node, v: Dictionary, ford: Array, only: String) -> void:
 					await t.shot("wade_deer")
 			t.ok(bed == 0 and over == 0, "олень %s плывёт: на дне %d, над водой %d" % ["вдали" if far else "рядом", bed, over])
 			var land := false
-			for k in 160:
+			for k in 200:
+				if far and is_instance_valid(c):
+					G.player.global_position = Vector3(c.global_position.x, G.water.level(mid) + 1.0, c.global_position.z) + (b - a).cross(Vector3.UP).normalized() * 24.0
 				if not is_instance_valid(c) or _wet(c.global_position) < 0.3:
 					land = true
 					break
@@ -170,6 +174,77 @@ func _river(t: Node, v: Dictionary, ford: Array, only: String) -> void:
 				G.fauna.list.erase(c)
 				c.queue_free()
 	G.player.set_physics_process(true)
+
+
+## Мост в стороне: с бревном идут по нему, налегке - только если он рядом; моста нет - плывут.
+func _bridge(t: Node, v: Dictionary) -> void:
+	var ford := _ford(v.p, 26.0)
+	if ford.is_empty():
+		t.ok(false, "узкой реки рядом нет")
+		return
+	var a: Vector3 = t.ground(ford[0].x, ford[0].z)
+	var b: Vector3 = t.ground(ford[1].x, ford[1].z)
+	var u := ((b - a) * Vector3(1, 0, 1)).normalized()
+	var s := u.cross(Vector3.UP)
+	var l := G.world.water_level((a.x + b.x) * 0.5, (a.z + b.z) * 0.5)
+	await t.stand(a + Vector3(0, 0.5, 0) - u * 3.0)
+	G.sky.time = floorf(G.sky.time) + 1.40
+	await t.sec(2.0)
+	for off: float in [14.0, 0.0]:
+		var ids := []
+		if off > 0.0:
+			# Настил в стороне, от сухого до сухого.
+			var c := (a + b) * 0.5 + s * off
+			for k in range(-14, 15):
+				var p := c + u * k * 2.0
+				if G.world.top(p.x, p.z) < l + 0.35 and absf(k * 2.0) < G.flat(a - b).length() * 0.5 + 12.0:
+					# Сваи под каждой доской: без опоры настил рухнет.
+					var bed := G.world.top(p.x, p.z) - 0.5
+					for e: float in [-0.8, 0.8]:
+						ids.append(G.build.add("log", Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(p.x, (l + 0.25 + bed) * 0.5, p.z) + s * e), Vector3(l + 0.25 - bed, 0.26, 0.26), {"nail": true}, true))
+					ids.append(G.build.add("plank", Transform3D(Basis(Vector3.UP, atan2(-u.z, u.x)), Vector3(p.x, l + 0.30, p.z)), Vector3(2.06, 0.10, 2.2), {"nail": true}, true))
+			await t.sec(1.0)
+			print("    мост: досок ", ids.size(), " в ", off, " м, река ", snappedf(G.flat(a - b).length(), 0.1), " настил держит ", not Ford.deep(c.x, c.z))
+		for heavy: bool in [true, false]:
+			Ford._known.clear()
+			var g := Goer.new()
+			g.to_ = b + u * 6.0
+			g.bound = g.to_
+			var q := Brain.spawn(v, 90, "farmer", a - u * 9.0, g)
+			if heavy:
+				q._load.visible = true
+				q._bear("log")
+			var swam := 0
+			var T := 0.0
+			var way := 0.0
+			var p := q.global_position
+			var most := 0
+			while T < 110.0 and G.flat(q.global_position - g.to_).length() > 1.4:
+				await t.sec(0.2)
+				T += 0.2
+				way += G.flat(q.global_position - p).length()
+				p = q.global_position
+				swam += int(q._afloat)
+				if OS.has_environment("WADE") and off > 0.0 and heavy and int(T * 5.0) % 5 == 0:
+					var e := q.global_position - (a + b) * 0.5
+					print("      ", snappedf(T, 0.1), " вдоль ", snappedf(e.dot(u), 0.1), " вбок ", snappedf(e.dot(s), 0.1), " над водой ", snappedf(q.global_position.y - l, 0.01), " ", q._afloat, " точек ", Array(q._bank).map(func(o: Vector3) -> Array: return [snappedf((o - (a + b) * 0.5).dot(u), 0.1), snappedf((o - (a + b) * 0.5).dot(s), 0.1), snappedf(o.y - l, 0.1)]))
+				if not Ford._job.is_empty():
+					most = maxi(most, int(Ford._job.n))
+			var there := G.flat(q.global_position - g.to_).length() < 1.5
+			print("    ", "с бревном" if heavy else "налегке", ": прошёл ", snappedf(way, 0.1), " м за ", snappedf(T, 0.1), " с, вплавь ", snappedf(swam * 0.2, 0.1), " с, клеток ", most)
+			if off > 0.0:
+				print("    досок осталось ", ids.filter(func(id: int) -> bool: return G.build.parts.has(id)).size(), " из ", ids.size())
+			if off > 0.0 and heavy:
+				t.ok(there and swam == 0, "с бревном - мостом, не вплавь")
+				await t.shot("wade_bridge")
+			elif off > 0.0:
+				t.ok(there, "налегке дошёл")
+			else:
+				t.ok(there and swam > 0, "моста нет - вплавь" + (" с бревном" if heavy else ""))
+			G.folk.people.erase(q)
+			q.queue_free()
+		for id: int in ids:
+			G.build.remove(id)
 
 
 func _men(v: Dictionary) -> Array:
@@ -270,6 +345,8 @@ func _beg(t: Node, v: Dictionary) -> void:
 	var c: Vector3 = t.ground(v.fire.x + 24.0, v.fire.z + 9.0)
 	for k in 40:
 		var q: Vector3 = t.ground(v.fire.x + cos(k * 2.4) * (22.0 + k), v.fire.z + sin(k * 2.4) * (22.0 + k))
+		if range(16).any(func(i: int) -> bool: return not G.ray(q + Vector3(0, 0.45, 0), q + Vector3(cos(i * PI / 8.0) * 4.5, 0.45, sin(i * PI / 8.0) * 4.5), G.SOLID | G.LAYER_LOOSE).is_empty()):
+			continue
 		if G.world.water_level(q.x, q.z) < -900.0 and absf(q.y - G.world.top(q.x + 5.0, q.z)) + absf(q.y - G.world.top(q.x, q.z + 5.0)) + absf(q.y - G.world.top(q.x - 5.0, q.z)) < 1.6:
 			c = q
 			break
@@ -290,6 +367,18 @@ func _beg(t: Node, v: Dictionary) -> void:
 	await t.shot("wade_envoy")
 	G.folk.people.erase(g)
 	g.queue_free()
+	# Носильщик подойдёт к своему месту, даже если игрок стоит у самого штабеля.
+	await t.stand(c + Vector3(0, 0.6, 0))
+	await t.till(func() -> bool: return v.get("crew") != null, 30.0)
+	var w := Brain.spawn(v, 72, "builder", t.ground(c.x + 1.0, c.z - 12.0), Brain.new())
+	w.brain = null
+	var box := [0]
+	w.assign([{"go": t.ground(c.x, c.z - 0.9), "r": 1.5, "do": "drop", "t": 0.5, "face": c, "carry": "log", "fn": func() -> void: box[0] = 1}])
+	var t0 := Time.get_ticks_msec()
+	var came: bool = await t.till(func() -> bool: return box[0] == 1, 22.0)
+	t.ok(came, "к штабелю подошёл, хотя там стоит игрок: %.1f с" % ((Time.get_ticks_msec() - t0) * 0.001))
+	G.folk.people.erase(w)
+	w.queue_free()
 	# Беженцы.
 	await t.stand(c + Vector3(0, 0.6, 0))
 	G.player.yaw = 0.0
@@ -329,6 +418,19 @@ func _beg(t: Node, v: Dictionary) -> void:
 ## Игрок идёт прямо на человека. Отдаёт, как близко тот оказался.
 func _walk_into(t: Node, q: Person, n: int) -> float:
 	var near := 9.0
+	# С чистой стороны: в деревне у игрока за спиной то бревно, то дерево.
+	for i in 16:
+		var a := i * TAU / 16.0
+		var o: Vector3 = t.ground(q.global_position.x + cos(a) * 3.2, q.global_position.z + sin(a) * 3.2) + Vector3(0, 0.1, 0)
+		var clear := absf(o.y - q.global_position.y) < 0.6
+		for h: float in [0.35, 1.2]:
+			for side: float in [-0.3, 0.3]:
+				var off := Vector3(-sin(a) * side, h, cos(a) * side)
+				clear = clear and G.ray(o + off, q.global_position + off, G.SOLID | G.LAYER_LOOSE | G.LAYER_BODY, [q.get_rid(), G.player.get_rid()]).is_empty()
+		if clear:
+			G.player.global_position = o
+			G.player.reset_physics_interpolation()
+			break
 	var from := G.player.global_position
 	for k in n:
 		if not is_instance_valid(q):
@@ -336,8 +438,8 @@ func _walk_into(t: Node, q: Person, n: int) -> float:
 		var d := (q.global_position - G.player.global_position) * Vector3(1, 0, 1)
 		near = minf(near, d.length())
 		G.player.yaw = atan2(-d.x, -d.z)
-		G.hud.pad._stick = Vector2(0, -0.6)
+		G.player.stick = Vector2(0, -0.6)
 		await t.sec(0.25)
-	G.hud.pad._stick = Vector2.ZERO
-	print("    игрок шёл на него: %.1f м" % G.flat(G.player.global_position - from).length())
+	G.player.stick = Vector2.ZERO
+	t.ok(G.flat(G.player.global_position - from).length() > 1.5, "игрок шёл на него: %.1f м" % G.flat(G.player.global_position - from).length())
 	return near

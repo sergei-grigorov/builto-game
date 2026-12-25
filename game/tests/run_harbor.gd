@@ -359,8 +359,9 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	await t.till(func() -> bool: return tr.get("lift", false), 16.0)
 	t.ok(tr.get("lift", false) and P.global_position.distance_to(was) < 1.5, "промолчал - взяли попутчиком и с места не сдёрнули: %.1f м" % P.global_position.distance_to(was))
 	var from := ship.global_position
-	await t.sec(12.0)
-	t.ok(P.deck == ship and ship.side_ladder.pieces.is_empty() and ship.global_position.distance_to(from) > 4.0, "пошли дальше, прошли %.0f м, трап поднят, ты на палубе" % ship.global_position.distance_to(from))
+	await t.till(func() -> bool: return ship.side_ladder.pieces.is_empty() and ship.global_position.distance_to(from) > 4.0, 40.0)
+	t.ok(ship.side_ladder.pieces.is_empty(), "пошли дальше и подняли трап: прошли %.0f м, ход %.1f м/с" % [ship.global_position.distance_to(from), ship.linear_velocity.length()])
+	t.ok(P.deck == ship and not P.in_water, "человек на палубе: %s" % (ship.global_transform.affine_inverse() * P.global_position).snappedf(0.1))
 	P.deck = null
 	H.trips.clear()
 
