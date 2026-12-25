@@ -1725,25 +1725,13 @@ func board(q: Build.Piece) -> void:
 				aft = p
 		if aft:
 			seat.origin = aft.xf.origin
-	_mine = -1
-	if q.data.get("form", "") in ["thwart", "oars"] and not rows.is_empty():
-		_mine = _pair_at(local.origin.z)
-		if rows[_mine].piece.data.has("lay"):
-			for p in parts:
-				if p.data.get("form", "") == "thwart" and absf(float(p.data.x) - float(rows[_mine].piece.data.at)) < 0.1:
-					seat.origin = p.xf.origin + Vector3(0, 0, 0.72)
-	elif not rows.is_empty() and q.fix != "helm" and not rows[0].piece.data.has("lay"):
-		_mine = 0  # в шлюпке от румпеля до вёсел рукой подать
 	G.player.sit(self, seat)
 	G.snd.ui("equip")
-	if _mine >= 0 and rows[_mine].piece.data.has("lay"):
-		G.say(Lang.t("За вёслами. Стик вперёд - грести, в стороны - поворот"))
-		return
 	if not rig.spars.is_empty() and helm_link() == "" and _rudder and _rudder.data.get("tiller", false):
 		G.say(Lang.t("За румпелем. Парус поднимают фалом, ветер сделает остальное"))
 	if _power() > 0.0 or _sail > 0.0 or not rig.spars.is_empty():
 		return
-	if _mine >= 0:
+	if not rows.is_empty():
 		G.say(Lang.t("За вёслами. Стик вперёд - грести, в стороны - поворот"))
 		return
 	if not _wheels.is_empty() and not _afloat:
@@ -1754,16 +1742,6 @@ func board(q: Build.Piece) -> void:
 
 func release() -> void:
 	driven = false
-	_mine = -1
-
-
-## Ближняя к этому месту пара вёсел.
-func _pair_at(z: float) -> int:
-	var best := 0
-	for i in rows.size():
-		if absf(rows[i].position.z - 0.32 - z) < absf(rows[best].position.z - 0.32 - z):
-			best = i
-	return best
 
 
 func drive(stick: Vector2, dt: float) -> void:
@@ -1771,45 +1749,7 @@ func drive(stick: Vector2, dt: float) -> void:
 	throttle = move_toward(throttle, clampf(-stick.y, -0.5, 1.0), dt * 0.8)
 
 
-var _mine := -1  # пара вёсел, за которой сидит игрок
-var _hands := {}  # пара -> сколько секунд за ней ещё гребёт команда
-var _call := 0.0  # сколько ещё звать людей на вёсла
-var _ask := 0.0
-
-
-## Человек команды гребёт этой парой: напоминает о себе каждый кадр.
-func man(i: int) -> void:
-	_hands[i] = 0.3
-
-
-## Сидит ли игрок за вёслами.
-func at_oars() -> bool:
-	return _mine >= 0
-
-
-## Какими парами грести команде: все, кроме той, что взял игрок. Пусто - на вёсла не зовут.
-func oar_call() -> Array:
-	return range(rows.size()).filter(func(i: int) -> bool: return i != _mine) if _call > 0.0 else []
-
-
-## Зовут на вёсла, когда гребёт сам игрок, когда парусов нет или когда они подняты, а ветер от них толку не даёт.
-func _need_oars() -> bool:
-	if not _afloat or moored or sunk or not driven or led:
-		return false
-	if _mine >= 0:
-		return absf(throttle) > 0.1
-	if throttle < 0.1:
-		return false
-	var up := 0.0
-	var cloth := false
-	for p: Build.Piece in rig.spars + rig.lines:
-		if p.data.has("sail"):
-			cloth = true
-			up = maxf(up, float(p.data.get("up", 0.0)))
-	return not cloth or up > 0.3 and (rig.force()[0] as Vector3).dot(-global_basis.z) < mass * 0.035
-
-
-## Гребут: каждая занятая пара толкает лодку, поворачивают разной силой бортов и румпелем.
+## Гребут: игрок за вёслами толкает лодку своей парой, поворачивает разной силой бортов и румпелем.
 func _rowing(dt: float) -> void:
 	rows = rows.filter(func(o: Rowing) -> bool: return is_instance_valid(o) and not o.is_queued_for_deletion())
 	rowed = maxf(0.0, rowed - dt)
@@ -1817,38 +1757,22 @@ func _rowing(dt: float) -> void:
 		for i in rows.size():
 			rows[i].active = i == 0
 		return
-	var mine := driven and _afloat and not moored and G.player.vehicle == self and _mine >= 0
-	_ask -= dt
-	_call = maxf(0.0, _call - dt)
-	if _ask < 0.0:
-		_ask = 0.5
-		if _need_oars():
-			_call = 8.0
-	for i: int in _hands.keys():
-		_hands[i] = float(_hands[i]) - dt
-		if float(_hands[i]) <= 0.0:
-			_hands.erase(i)
-	var crew := _hands.size() if driven and _afloat and not moored else 0
-	if mine and G.player.energy <= 1.0:
-		mine = false
-	var on := mine or crew > 0
+	var on := driven and _afloat and not moored and G.player.vehicle == self and G.player.energy > 1.0
 	row_power = move_toward(row_power, throttle if on else 0.0, dt * 2.0)
 	var turning := absf(_steer) > 0.15 and on
-	var going := absf(row_power) > 0.08 or turning
 	for i in rows.size():
-		rows[i].active = going and (i == _mine and mine or crew > 0 and _hands.has(i))
-	if not on or not going:
+		rows[i].active = (absf(row_power) > 0.08 or turning) and i == 0
+	if not on:
 		return
-	if mine:
+	if absf(row_power) > 0.05 or turning:
 		G.player.energy = maxf(0.0, G.player.energy - dt * 0.35)
-	var beat := 0.55 + 0.9 * maxf(0.0, -cos(Rowing.phase()))
-	var k := 0.65 + 0.35 * (crew + int(mine))
-	apply_central_force(-global_basis.z * row_power * (250.0 + mass * 0.42) * beat * k)
-	apply_torque(Vector3.UP * -_steer * (mass * _len * 0.55 + 160.0) * beat)
-	if sin(Rowing.phase()) > 0.97 and _splash <= 0.0:
-		_splash = 1.0
-		G.snd.any("splash", 3, global_position, -13.0)
-	_splash -= dt
+		var beat := 0.55 + 0.9 * maxf(0.0, -cos(Rowing.phase()))
+		apply_central_force(-global_basis.z * row_power * (250.0 + mass * 0.42) * beat)
+		apply_torque(Vector3.UP * -_steer * (mass * _len * 0.55 + 160.0) * beat)
+		if sin(Rowing.phase()) > 0.97 and _splash <= 0.0:
+			_splash = 1.0
+			G.snd.any("splash", 3, global_position, -13.0)
+		_splash -= dt
 
 
 var _splash := 0.0

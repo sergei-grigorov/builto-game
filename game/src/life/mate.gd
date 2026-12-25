@@ -679,7 +679,7 @@ func _aboard(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	if s.strip.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
-	if _row(q, dt) or _serve(q, dt) or _home_life(q, dt):
+	if _serve(q, dt) or _home_life(q, dt):
 		return [Vector3.ZERO, 0.0]
 	if m.get("watch", false) and s.ashore:
 		# Караул: обходит палубу, отбивается и откачивает воду.
@@ -708,32 +708,6 @@ func _aboard(q: Person, dt: float) -> Array:
 		"gun":
 			_gunner(q, dt)
 	return [Vector3.ZERO, 0.0]
-
-
-## На вёслах: своего весла не нужно, их хватает у судна. Садятся по двое на банку, спиной к носу. true - занят этим.
-func _row(q: Person, dt: float) -> bool:
-	if ship.rows.is_empty() or m.role == "helm" and G.player.vehicle != ship or s.alert != "" or m.get("out", false) or m.has("held") or ship.water > 0.12:
-		return false
-	var free := ship.oar_call()
-	if free.is_empty():
-		return false
-	var men := s.mates.filter(func(o: Dictionary) -> bool: return not (o.role == "helm" and G.player.vehicle != ship) and not o.get("out", false) and not o.has("held"))
-	var i := -1
-	for k in men.size():
-		if is_same(men[k], m):
-			i = k
-	if i < 0 or i >= free.size() * 2:
-		return false
-	# Сперва по одному на каждую пару, потом вторым номером.
-	var pair: int = free[i % free.size()]
-	var seat := Rowing.seat_at(ship.parts, ship.rows[pair], 1.0 if i < free.size() else -1.0)
-	if seat == Vector3.INF:
-		return false
-	if _walk(q, {"at": seat, "yaw": PI}, dt):
-		q.state = "sit"
-		task = "row"
-		ship.man(pair)
-	return true
 
 
 var _served := false  # был у пушек, надо вернуться на пост

@@ -2093,10 +2093,6 @@ func restore(d: Dictionary) -> void:
 		o.none = (o.get("none", []) as Array) + ["hold", "ballast"]
 	if not o.has("hatches"):
 		o.hatches = "keep"
-	if not o.has("oars"):
-		# В заказе прежней сборки вёсел не было: его и достраивают таким.
-		o.oars = []
-		o.none = (o.get("none", []) as Array) + ["oars"]
 	o.merge(Draft.model(str(o.model), float(o.l)) if Shipwright.PLANS.has(o.get("model", "")) else Draft.like(float(o.l)))
 	line = d.get("line", [])
 	at = G.vec(d.at) if not (d.get("at", []) as Array).is_empty() else Vector3.INF
