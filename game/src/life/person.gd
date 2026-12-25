@@ -1167,6 +1167,9 @@ func _free_will() -> void:
 	state = "idle"
 	_t = 0.0
 	if b.ghost:
+		if Leaver.wants(self, b):
+			Leaver.send(self)
+			return
 		G.folk.people.erase(self)
 		queue_free()
 

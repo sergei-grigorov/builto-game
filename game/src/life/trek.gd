@@ -4,7 +4,6 @@ extends RefCounted
 ## Вдали от игрока это только место на дороге, рядом - живые люди.
 
 const PACE := 1.35  # м/с
-const SHOW := 70.0
 
 var list: Array = []  # {from, to, n, way, at, back, stay, camp}
 var _tick := 0.0
@@ -19,6 +18,7 @@ func tick(dt: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 9.0
+	_stir()
 	if list.size() < 3 and G.sky.hour() > 6.5 and G.sky.hour() < 15.0 and G.rng.randf() < (0.05 if G.folk.gossip.acts.is_empty() else 0.12):
 		var near := G.folk.around(G.player.global_position, 2, true).filter(func(v: Dictionary) -> bool: return v.born)
 		if near.size() > 1:
@@ -30,6 +30,45 @@ func tick(dt: float) -> void:
 					b = q
 			if a != b and not G.folk.war.at_war(a, b) and int(a.pop) > 3:
 				start(a, b)
+
+
+const QUIET := 0.07  # суток без единого путника в округе - пора кому-нибудь пройти
+
+var _calm := 0.0  # с какого времени вокруг игрока никого
+
+
+## В округе игрока дороги не пустуют: пока он не смотрит, между соседними деревнями кто-нибудь уже идёт, и путь его лежит мимо.
+func _stir() -> void:
+	var me := G.player.global_position
+	if G.sky.hour() < 7.0 or G.sky.hour() > 17.5 or list.size() > 4 or list.any(func(t: Dictionary) -> bool: return G.flat(place(t)).distance_to(G.flat(me)) < 320.0):
+		_calm = G.sky.time
+		return
+	if G.sky.time - _calm < QUIET:
+		return
+	_calm = G.sky.time
+	var near := G.folk.around(me, 2, true).filter(func(v: Dictionary) -> bool: return v.get("born", false) and int(v.pop) > 3 and not v.has("dead"))
+	near.shuffle()
+	for a: Dictionary in near:
+		for b: Dictionary in near:
+			if a.id == b.id or G.folk.war.at_war(a, b):
+				continue
+			var way := G.flat(b.p) - G.flat(a.p)
+			var to := G.flat(me) - G.flat(a.p)
+			var len := way.length()
+			if len < 160.0 or len > 900.0:
+				continue
+			var k := to.dot(way / len)
+			if k < 60.0 or k > len - 30.0 or absf(to.cross(way / len)) > 110.0:
+				continue  # мимо игрока эта дорога не идёт
+			var at := maxf(20.0, k - 190.0)
+			var p := a.p.lerp(b.p, at / len) as Vector3
+			p.y = G.world.top(p.x, p.z)
+			if not Rim.unseen(p) or Seaway.depth(p) > 0.4:
+				continue
+			var t := start(a, b)
+			if not t.is_empty():
+				t.at = at
+				return
 
 
 ## Дорога по суше: если прямая уходит в воду, в поход не идут.
@@ -82,9 +121,16 @@ func _step(t: Dictionary, dt: float) -> void:
 	var h := G.sky.hour()
 	var night := h > 19.0 or h < 6.0
 	var p := place(t)
-	var near := G.flat(p).distance_to(G.flat(G.player.global_position)) < (SHOW + 14.0 if _men.has(t.id) or _camps.has(t.id) else SHOW)
+	var on := _men.has(t.id) or _camps.has(t.id)
+	# На виду никто не появляется: пока игрок смотрит, путник идёт по часам. Посреди реки его тоже не ставят.
+	var near := Rim.near(p, on) and (on or Seaway.depth(p) < 0.4)
+	var gone := maxf(0.0, G.sky.time - float(t.get("last", G.sky.time)))
+	t.last = G.sky.time
+	if gone > 0.25:
+		gone *= 0.55  # проспали сутки: ночью никто не шёл
+	var go := PACE * maxf(gone * Sky3D.DAY, dt)
 	if float(t.stay) > 0.0:
-		t.stay -= dt / Sky3D.DAY
+		t.stay -= gone
 		if t.stay <= 0.0 and not night:
 			t.back = true
 			t.at = 10.0
@@ -94,12 +140,12 @@ func _step(t: Dictionary, dt: float) -> void:
 		if not t.camp and float(t.at) > 26.0 and float(t.way) - float(t.at) > 26.0:
 			t.camp = true
 		elif not t.camp:
-			t.at += PACE * dt
+			t.at += go
 	else:
 		t.camp = false
 		# Рядом с игроком шаг задают сами люди.
 		if not _men.has(t.id):
-			t.at += PACE * dt
+			t.at += go
 	if float(t.at) > float(t.way) - 12.0 and float(t.stay) <= 0.0:
 		if t.back:
 			if t.has("deal"):
@@ -293,6 +339,7 @@ class Walker extends Brain:
 
 	func _init() -> void:
 		polite = true
+		walks = true
 
 	## По приказу старосты идут не с пустыми руками: воин с оружием, носильщик с грузом, мастер с молотком.
 	func arm(deal: Dictionary, v: Dictionary) -> void:

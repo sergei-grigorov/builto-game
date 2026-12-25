@@ -3,7 +3,7 @@ extends RefCounted
 ## Лесоповал: двое-трое из деревни уходят в лес на несколько дней, ставят лагерь, валят деревья, складывают брёвна впрок и
 ## сплавляют их домой. Если лес у воды, туда и обратно идут караваном плотов: шалаш, костёр, припасы, а домой - ещё и брёвна. Вдали от игрока это только счёт брёвен по дням, рядом - живые люди, куча и костёр.
 
-const SHOW := 85.0
+const HOME := 0.12  # суток на дорогу домой пешком, см. where
 const DAILY := 7.0  # брёвен в сутки на человека
 const EACH := 8  # столько запасают на каждого и везут домой
 const EVERY := 5.0  # суток между вылазками одной деревни
@@ -125,19 +125,19 @@ func _step(c: Dictionary, dt := 0.0) -> void:
 	c.last = G.sky.time
 	var f: Dictionary = c.get("raft", {})
 	var afloat: bool = c.stage in ["float", "haul"] and not f.is_empty()
-	var at := Caravan.head(f) if afloat else G.vec(c.at)
+	var at := Caravan.head(f) if afloat else where(c, v)
 	if not f.is_empty():
 		G.folk.caravan.draw(f, dt, Lang.t("Лесорубы деревни %s") % v.name)
-	var near := G.flat(at).distance_to(G.flat(G.player.global_position)) < SHOW
 	var men: Array = (_men.get(c.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q))
-	if near and (c.stage == "work" or afloat) and men.size() < int(c.n):
+	var near := Rim.near(at, not men.is_empty())
+	if near and (c.stage == "work" or afloat or c.stage == "haul" and Seaway.depth(at) < 0.4) and men.size() < int(c.n) and Rim.near(at, false):
 		# Кто отстал в дороге и пропал из виду, тот уже на месте.
 		men = _show(c, v, at, men)
-	elif not near and not men.is_empty() and men.all(func(q: Person) -> bool: return q.global_position.distance_to(G.player.global_position) > SHOW + 15.0):
+	elif not near and not men.is_empty() and men.all(func(q: Person) -> bool: return q.global_position.distance_to(G.player.global_position) > Rim.MAN + 14.0):
 		for q: Person in men:
 			q.brain.done = true
 		_men.erase(c.id)
-	_heap(c, v, at, G.flat(G.vec(c.at)).distance_to(G.flat(G.player.global_position)) < SHOW and c.stage != "float")
+	_heap(c, v, at, Rim.near(G.vec(c.at), is_instance_valid(_heaps.get(c.id))) and c.stage != "float")
 	if afloat:
 		if G.folk.caravan.step(f, dt):
 			for q: Person in men:
@@ -169,8 +169,17 @@ func _step(c: Dictionary, dt := 0.0) -> void:
 				if s.id == c.stop:
 					s.live = false
 					s.t = G.sky.time
-	elif not near and G.sky.time - float(c.t) > 0.12 or G.sky.time - float(c.t) > 0.6:
+	elif not near and G.sky.time - float(c.t) > HOME or G.sky.time - float(c.t) > 0.6 or not men.is_empty() and men.all(func(q: Person) -> bool: return q.brain is Woodsman and (q.brain as Woodsman)._home and q._steps.is_empty()):
 		finish(c, v)
+
+
+## Где они сейчас: в лесу или, по часам, на дороге домой с брёвнами.
+static func where(c: Dictionary, v: Dictionary) -> Vector3:
+	if c.stage != "haul" or c.has("a"):
+		return G.vec(c.at)
+	var p := G.vec(c.at).lerp(v.fire if v.has("fire") else v.p, clampf((G.sky.time - float(c.t)) / HOME, 0.0, 1.0))
+	p.y = G.world.top(p.x, p.z)
+	return p
 
 
 ## Собрались домой: брёвна на грузовой плот под завязку, из остальных вяжут ещё плоты. Они и сами - брёвна.
@@ -210,7 +219,20 @@ func finish(c: Dictionary, v: Dictionary) -> void:
 	if G.folk._live.has(v.id):
 		G.say(Lang.t("%s: лесорубы вернулись, брёвен: %d") % [v.name, n], "ok")
 	for q: Variant in _men.get(c.id, []):
-		if is_instance_valid(q) and (q as Person).brain is Woodsman:
+		if not is_instance_valid(q) or not (q as Person).brain is Woodsman:
+			continue
+		if G.folk._live.has(v.id) and not (q as Person).dead and G.flat((q as Person).global_position).distance_to(G.flat(v.p)) < 90.0 and Kin.of(v).any(func(r: Dictionary) -> bool: return int(r.i) == (q as Person).index):
+			# Пришёл домой: это тот же житель, дальше живёт у себя, а не исчезает.
+			(q as Person)._drop_steps()
+			(q as Person)._get_up()
+			(q as Person).brain = null
+			(q as Person).guest = false
+			(q as Person).state = "idle"
+			(q as Person).job = G.folk._job(v, (q as Person).role, (q as Person).index)
+			var all := G.folk.elder.vacant(v, G.folk.dwellings(v))
+			if not all.is_empty():
+				(q as Person).home = (all[(q as Person).index % all.size()] as Vector3) + Vector3(0, 0.4, 0)
+		else:
 			(q as Person).brain.done = true
 	_men.erase(c.id)
 	_heap(c, v, G.vec(c.at), false)
@@ -308,6 +330,9 @@ class Woodsman extends Brain:
 	var _home := false
 	var _late := 0.0  # сколько не может добраться до лежанки
 
+	func _init() -> void:
+		walks = true
+
 	func label(q: Person) -> String:
 		return Lang.t("%s, лесоруб из деревни %s") % [q.pname, G.folk.villages[cut.v].name] + "\n" + (Lang.t("Идём плотами в лес за брёвнами") if cut.stage == "float" else Lang.t("Сплавляем брёвна домой") if cut.stage in ["haul", "unload"] else Lang.t("Готовим лес впрок, брёвен: %d") % int(cut.logs))
 
@@ -338,7 +363,7 @@ class Woodsman extends Brain:
 				var d := q._follow(dt)
 				return [d, (1.4 if q._load.visible else 1.9) if d != Vector3.ZERO and d != Vector3.INF else 0.0]
 		if _home:
-			done = true
+			done = not cut in host.list  # дошёл: ждёт остальных, см. finish
 			return [Vector3.ZERO, 0.0]
 		if cut.stage == "unload":
 			return [Vector3.ZERO, 0.0]
@@ -353,7 +378,9 @@ class Woodsman extends Brain:
 				var side := (G.vec(cut.b) - G.vec(cut.a)).normalized().cross(Vector3.UP) * (i - 1) * 2.2
 				q._steps = [{"go": host.pile_at(cut), "r": 2.4, "do": "lift", "t": 1.5 + i * 3.0, "carry": "", "fn": Callable()}, {"go": G.vec(cut.a) + side, "r": 2.8, "do": "drop", "t": 1.4, "carry": "log", "fn": Callable()}, Rafting.ride(G.vec(cut.a) + side, G.vec(cut.b) + side, 5)]
 			else:
-				q._steps = [{"go": host.pile_at(cut), "r": 2.4, "do": "lift", "t": 1.5 + i, "carry": "", "fn": Callable()}, {"go": v.fire, "r": 8.0, "do": "drop", "t": 1.0, "carry": "log", "wait": 400.0, "fn": Callable()}]
+				q._steps = [{"go": v.fire, "r": 8.0, "do": "drop", "t": 1.0, "carry": "log", "wait": 400.0, "fn": Callable()}]
+				if Brain.to(q, at).length() < 30.0:  # застали уже в дороге - бревно на плече
+					q._steps.push_front({"go": host.pile_at(cut), "r": 2.4, "do": "lift", "t": 1.5 + i, "carry": "", "fn": Callable()})
 			q._on = false
 			q._left = 0.0
 			return [Vector3.ZERO, 0.0]

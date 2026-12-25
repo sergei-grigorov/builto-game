@@ -309,6 +309,7 @@ func _enter_tree() -> void:
 func _process(dt: float) -> void:
 	if G.player == null or not G.player.active:
 		return
+	Rim.tick(dt)
 	_t -= dt
 	_bt -= dt
 	_at -= dt
