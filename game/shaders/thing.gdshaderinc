@@ -17,17 +17,18 @@ varying vec3 dim; // свет неба, земли и огней вместе с
 varying vec3 beam; // солнце по форме, без падающих теней
 varying vec3 gleam; // блик поверх краски
 
-/// Ветки расступаются перед глазами: в крону можно зайти, и вокруг не стены из листвы, а просвет.
+/// Ветки расступаются перед глазами: в крону можно зайти, и вокруг не стены из листвы, а просвет. Со стороны глаз ветки уходят
+/// в самую середину ствола и пропадают, а не мнутся гармошкой вокруг него; дальше по кругу крона цела.
 void part(inout vec3 v, mat4 mm, vec3 eye) {
 	vec3 to = eye - mm[3].xyz;
 	float d = length(to.xz);
-	if (d > 7.0 || mm[1].y < 0.9 * length(mm[1].xyz)) return;
+	if (d > 2.7 || mm[1].y < 0.9 * length(mm[1].xyz)) return;
 	vec3 w = mat3(mm) * v;
-	float r = length(w.xz);
-	float turn = st(-0.75, 0.05, dot(w.xz, to.xz) / max(r * d, 0.01));
-	float tall = 1.0 - st(1.5, 2.6, abs(w.y - to.y));
-	float keep = min(r, max(d - 1.1, 0.12));
-	w.xz *= mix(1.0, keep / max(r, 0.01), turn * tall);
+	// Пока до ствола далеко, крона на месте; подошёл - вся сторона открывается разом, за полшага.
+	float near = 1.0 - st(2.2, 2.7, d);
+	float turn = st(-0.45, -0.05, dot(w.xz, to.xz) / max(length(w.xz) * d, 0.01));
+	float tall = 1.0 - st(1.6, 2.3, abs(w.y - to.y));
+	w.xz *= 1.0 - near * turn * tall;
 	v = w * mat3(mm) / max(0.01, dot(mm[0].xyz, mm[0].xyz));
 }
 
