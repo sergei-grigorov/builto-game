@@ -266,4 +266,8 @@ func _camp() -> void:
 	if not r.said and not R.now.is_empty():
 		var o: Person = q.person(R.now.m)
 		print("    не дошёл: %s, до игрока %.1f м, %s, шаги %s, дело %s, сел %s, скорость %s" % [o.pname, o.global_position.distance_to(G.player.global_position), o.state, o._steps, R.now.m.job, (o.brain as Mate).trip != null, o.velocity])
+	if r.said and float(r.gap) > 2.6:
+		var o: Person = q.person(R.now.m)
+		var hit := G.ray(o.global_position + Vector3(0, 0.4, 0), G.player.global_position + Vector3(0, 0.4, 0), G.SOLID | G.LAYER_LOOSE)
+		print("    стал не вплотную: он %s, игрок %s, земля %.1f, между ними %s" % [o.global_position, G.player.global_position, G.world.top(o.global_position.x, o.global_position.z), hit.get("collider", "-")])
 	T.ok(r.said and float(r.gap) < 3.5, "подошёл за %.0f с: %s" % [float(r.t), R.now.get("text", "-")])

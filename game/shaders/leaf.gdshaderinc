@@ -1,6 +1,6 @@
 // Тело шейдеров leaf и leaf_near. NEAR - дерево рядом с игроком: листва у самых глаз тает.
 uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
-global uniform vec4 wide; // xz - где игрок, y - дальность травы, w - время суток
+#include "reach.gdshaderinc"
 
 varying flat float kind;
 varying vec3 spot; // место на стволе в метрах
@@ -23,6 +23,7 @@ void vertex() {
 		VERTEX *= 1.0 - st(wide.y * 0.70, wide.y, distance(MODEL_MATRIX[3].xz, wide.xz));
 		col.rgb = mix(col.rgb, vec3(0.80, 0.62, 0.24) * (0.4 + dot(col.rgb, vec3(0.35))), season_a.w * 0.6);
 	}
+	float size = seen(MODEL_MATRIX[3].xz);
 #ifndef NEAR
 	vec4 here = MODEL_MATRIX[3].xzxz;
 	vec4 by_a = abs(near_a - here);
@@ -30,7 +31,7 @@ void vertex() {
 	if (min(min(by_a.x + by_a.y, by_a.z + by_a.w), min(by_b.x + by_b.y, by_b.z + by_b.w)) < 0.02) show = 0.0;
 #endif
 	COLOR = col;
-	VERTEX *= step(0.001, show);
+	VERTEX *= step(0.001, show) * size;
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

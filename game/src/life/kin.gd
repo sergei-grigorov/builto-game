@@ -29,8 +29,8 @@ static var SURS_F: Array[String] = Lang.list(["Белова", "Лесина", "�
 
 ## Взрослые деревни. Если число жителей поменяли со стороны, список под него подгоняют.
 static func of(v: Dictionary) -> Array:
-	if not v.has("pop") or not v.has("id"):
-		return []
+	if not v.has("pop") or not v.has("id") or not v.has("kin") and not G.folk.villages.has(v.id):
+		return []  # не деревня: торговое судно, пираты
 	var list: Array = v.get_or_add("kin", [])
 	var have := size(v)
 	var want := maxi(0, int(v.pop))
@@ -934,7 +934,8 @@ static func upgrade(d: Dictionary) -> void:
 					men.append(c)
 				(gone.get_or_add(c.get("from", k), {}) as Dictionary)[int(c.index)] = true
 	for m: Dictionary in men:
-		(gone.get_or_add(str(m.village), {}) as Dictionary)[int(m.index)] = true
+		if m.has("at"):  # в отряде или в дороге; у должника и ответчика места нет - они дома
+			(gone.get_or_add(str(m.village), {}) as Dictionary)[int(m.index)] = true
 	var used := {}
 	for k: String in d:
 		if not k.begins_with("_"):
@@ -945,6 +946,10 @@ static func upgrade(d: Dictionary) -> void:
 		var id := "%s:%d:%s" % [m.village, int(m.index), m.name]
 		if not names.has(id):
 			var v: Dictionary = d.get(m.village, {"id": m.village})
+			var own := (v.get("kin", []) as Array).filter(func(o: Dictionary) -> bool: return int(o.i) == int(m.index))
+			if not own.is_empty() and full(own[0]).begins_with(str(m.name) + " "):
+				names[id] = full(own[0])
+				continue
 			var r := _by_seed(seed_of(v, int(m.index)), int(m.index), LEGACY)
 			_named(r, str(m.name))
 			for x in SURS_M.size():

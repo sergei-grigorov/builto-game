@@ -10,7 +10,7 @@ func _ready() -> void:
 	_cap = b.cap
 	var late: bool = _cap in ["fetch", "beg"]
 	var said := Lang.t("Капитана не бросим. Идём за тобой") if late else Lang.t("Капитан, судно тонет, в шлюпку!") if b.job.k == "flee" else Lang.t("Днище пробито, капитан, в шлюпку!")
-	_frame(b.s.word(), b.brief_short(), said, func() -> float: return clampf(1.0 - b.cap_t / (Breaker.BEG if _cap == "beg" else Breaker.ASK), 0.0, 1.0))
+	_frame(b.s.word(), b.brief_short(), said, func() -> float: return clampf(1.0 - b.cap_t / b.term(), 0.0, 1.0))
 	if late:
 		_choice(Lang.t("Окрикнуть: не трогать!"), Lang.t("Отступят, отдадут честь и уйдут без тебя. Судно твоё до конца"), b.answer.bind("shout"), true)
 		_choice(Lang.t("Иду сам"), Lang.t("Вязать не станут"), b.answer.bind("sit"))

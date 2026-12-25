@@ -214,19 +214,18 @@ func _hare() -> void:
 func _water() -> void:
 	var at := Vector3.INF
 	var dry := Vector3.INF
-	for r in range(10, 900, 6):
-		for k in 16:
-			var p := _o + Vector3(cos(k * TAU / 16.0 + r), 0, sin(k * TAU / 16.0 + r)) * r
-			var l := G.world.water_level(p.x, p.z)
-			if l < -900.0 or l - G.world.top(p.x, p.z) < 1.35 or l - G.world.top(p.x, p.z) > 2.6 or G.folk.inside(p, 60.0):
-				continue
-			for i in 8:
-				var q := p + Vector3(cos(i * PI / 4), 0, sin(i * PI / 4)) * 5.0
-				var up := G.world.top(q.x, q.z) - l
-				if up > 0.2 and up < 1.6:
-					at = Vector3(p.x, G.world.top(p.x, p.z), p.z)
-					dry = Vector3(q.x, G.world.top(q.x, q.z), q.z)
-			if at != Vector3.INF:
+	for i in 9000:
+		# Точка в воде по шею, а от неё рядом - сухой берег, на котором медведю есть где стоять.
+		var p := G.game.spawn as Vector3 + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * sqrt(i) * 12.0
+		var l := G.world.water_level(p.x, p.z)
+		if l < -900.0 or l - G.world.top(p.x, p.z) < 1.3 or l - G.world.top(p.x, p.z) > 3.0 or G.folk.inside(p, 60.0):
+			continue
+		for k in 40:
+			var q := p + Vector3(cos(k * PI / 4), 0, sin(k * PI / 4)) * (3.0 + (k / 8) * 1.2)
+			var up := G.world.top(q.x, q.z) - l
+			if up > 0.15 and up < 1.8 and G.world.water_level(q.x, q.z) < -900.0:
+				at = Vector3(p.x, G.world.top(p.x, p.z), p.z)
+				dry = Vector3(q.x, G.world.top(q.x, q.z), q.z)
 				break
 		if at != Vector3.INF:
 			break

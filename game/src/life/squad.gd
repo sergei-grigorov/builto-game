@@ -14,7 +14,7 @@ static var TRADES: Dictionary = Lang.deep({"cook": "повар", "guard": "ох�
 const USE: Dictionary = {"sail": [["rope", "sailcloth", "fiber"], 1.5], "carp": [["plank", "log"], 1.0], "guard": [["arrow", "stick"], 1.0], "gun": [["stone", "gunpowder"], 2.0], "wood": [["stone", "flint"], 1.5], "mine": [["stick", "log"], 1.5], "build": [["plank", "log"], 1.5], "hunt": [["rope", "fiber"], 1.5]}
 # Моряк на берегу занят тем же, чем похожее сухопутное ремесло.
 const LIKE: Dictionary = {"cook": "cook", "carp": "build", "sail": "hunt", "guard": "guard", "gun": "mine", "look": "hunt", "helm": "hunt", "": "hunt"}
-static var JOBS: Dictionary = Lang.deep({"follow": "идёт за тобой", "stay": "ждёт на месте", "log": "рубит лес", "plant": "сажает лес", "stone": "добывает камень", "food": "собирает еду", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы", "own": "занят своим ремеслом", "make": "готовит материал", "slip": "строит стапель", "boats": "готовит шлюпки", "raft": "вяжет плот", "load": "грузит судно", "freight": "носит купленный и проданный груз", "trade": "торгует для отряда", "strike": "снимает лагерь", "scrape": "чистит днище", "mine": "копает шахту", "craft": "мастерит", "ship": "строит судно", "timber": "готовит лес под судно", "furnish": "обставляет дом", "scaffold": "ставит леса", "unscaf": "разбирает леса", "mend": "заделывает пробоины", "strip": "разбирает судно"})
+static var JOBS: Dictionary = Lang.deep({"follow": "идёт за тобой", "stay": "ждёт на месте", "log": "рубит лес", "plant": "сажает лес", "stone": "добывает камень", "food": "собирает еду", "snare": "ставит силки", "unsnare": "собирает силки", "fiber": "собирает волокно", "plank": "пилит доски", "house": "строит дом", "keel": "закладывает киль", "ribs": "ставит шпангоуты", "skin": "обшивает корпус", "deck": "стелет палубу", "guard": "охраняет", "stock": "делает запасы", "own": "занят своим ремеслом", "make": "готовит материал", "slip": "строит стапель", "boats": "готовит шлюпки", "raft": "вяжет плот", "load": "грузит судно", "freight": "носит купленный и проданный груз", "trade": "торгует для отряда", "strike": "снимает лагерь", "scrape": "чистит днище", "mine": "копает шахту", "craft": "мастерит", "ship": "строит судно", "timber": "готовит лес под судно", "furnish": "обставляет дом", "scaffold": "ставит леса", "unscaf": "разбирает леса", "mend": "заделывает пробоины", "strip": "разбирает судно"})
 const EAT: Array[String] = ["bread", "stew", "meat_cooked", "poultry_cooked", "fish_cooked", "meat_smoked", "fish_smoked", "berries", "carrot", "apple", "potato", "corn", "banana", "mushroom", "coconut"]
 # Что умеют готовить впрок: [из чего, сколько выходит]. Пусто - добывают.
 const CRAFT: Dictionary = {"log": [], "stone": [], "fiber": [], "food": [], "beam": [{"log": 1}, 1], "plank": [{"log": 1}, 6], "stick": [{"log": 1}, 12], "wedge": [{"stick": 1}, 6], "firewood": [{"log": 1}, 6], "rope": [{"fiber": 4}, 1], "cloth": [{"fiber": 6}, 1], "sailcloth": [{"cloth": 2, "rope": 1}, 2], "bale": [{"cloth": 2, "rope": 1}, 1], "arrow": [{"stick": 1, "stone": 1}, 8]}
@@ -766,6 +766,10 @@ func work(q: Person, job: String) -> Array:
 			return _stones(q)
 		"food", "fiber":
 			return _pick(q, job)
+		"snare":
+			return Trapper.work(self, q)
+		"unsnare":
+			return Trapper.pack(self, q)
 		"plank":
 			var near := _fetch(q, "plank")
 			if not near.is_empty():
@@ -1083,7 +1087,7 @@ func _pick(q: Person, what: String) -> Array:
 		if d.t != "pick" or not d.has("give"):
 			return false
 		for id: String in d.give:
-			if what == "fiber" and id == "fiber" or what == "food" and id in EAT:
+			if what in ["fiber", "stick"] and id == what or what == "food" and id in EAT:
 				return true
 		return false
 	var it := _near(q, grows, 80.0)
@@ -1450,6 +1454,7 @@ func strike_camp() -> String:
 		var q := person(m)
 		if q and not _aboard(q):
 			_free(q)
+	Trapper.gather(self)
 	return ""
 
 

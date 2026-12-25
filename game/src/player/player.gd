@@ -917,7 +917,7 @@ func felled(dmg: float, push: Vector3, why: String) -> void:
 	if dead or not active:
 		return
 	velocity += push * 0.8
-	if dmg > 14.0 and is_on_floor() and not in_water and rest == "" and deck == null and not climbing:
+	if dmg > 10.0 and is_on_floor() and not in_water and rest == "" and deck == null and not climbing:
 		settle("lie", global_position)
 
 

@@ -1833,15 +1833,30 @@ func around(b: Dictionary, way: Array) -> Array:
 ## Куда отвернуть, чтобы не задеть судно.
 func shun(p: Vector3, but: Variant) -> Vector3:
 	var out := Vector3.ZERO
-	for t: Dictionary in G.folk.harbor.trips:
-		var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
-		if s == null or is_same(s, but) or absf(s.global_position.x - p.x) > 32.0 or absf(s.global_position.z - p.z) > 32.0:
+	# Все суда, а не только торговые: судно игрока у причала - тоже преграда.
+	for n: Node in G.game.vehicles.get_children():
+		var s := n as Vehicle
+		if s == null or is_same(s, but) or s.lost or s._len < 6.0 or absf(s.global_position.x - p.x) > 32.0 or absf(s.global_position.z - p.z) > 32.0:
 			continue
 		var q := s.global_transform.affine_inverse() * p
 		var k := Vector2(q.x / (s._wide * 0.5 + 2.6), q.z / (s._len * 0.5 + 4.0)).length()
 		if k < 1.35:
 			out += s.global_basis.x * (1.0 if q.x >= 0.0 else -1.0) * (1.35 - k) * 3.0
+			# Упёрлась в борт поперёк - обходит ближним концом, а не толчётся на месте.
+			out += s.global_basis.z * (1.0 if q.z >= 0.0 else -1.0) * (1.35 - k) * 1.2
 	return out * Vector3(1, 0, 1)
+
+
+## Судно, чей корпус стоит над этой точкой.
+static func hull_at(p: Vector3, gap := 0.0) -> Vehicle:
+	for n: Node in G.game.vehicles.get_children():
+		var s := n as Vehicle
+		if s == null or s.lost or s._len < 6.0 or absf(s.global_position.x - p.x) > 32.0 or absf(s.global_position.z - p.z) > 32.0:
+			continue
+		var q := s.global_transform.affine_inverse() * p
+		if absf(q.x) < s._wide * 0.5 + gap and absf(q.z) < s._len * 0.5 + gap:
+			return s
+	return null
 
 
 ## Лодки одного поселения: рабочие с людьми и пустые у причала. Пустая вблизи - настоящая лодка: в неё можно сесть и отвязать.
@@ -1994,6 +2009,9 @@ class Craft:
 					(s as Vehicle).queue_free()
 					_real.erase(i)
 					_show(i, true)
+			elif far < REAL + 20.0 and Dockside.hull_at(at, 0.9) != null:
+				_out[i] = G.sky.time  # на её место встало судно: лодку увели
+				_show(i, false)
 			elif far < REAL and host._laying.is_empty():
 				var n := i
 				_real[i] = null

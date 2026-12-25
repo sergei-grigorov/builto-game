@@ -186,7 +186,7 @@ func offer(a: Acts) -> void:
 	if not busy():
 		return
 	var p := G.player
-	var free := Acts.act(Lang.t("Отпустить"), "@free", "take", 0.2, drop)
+	var free := Acts.act(Lang.t("Отпустить"), "@hand", "take", 0.2, drop)
 	free.next = true
 	if p.vehicle or p.mount or p.rest != "":
 		a.list.append(free)

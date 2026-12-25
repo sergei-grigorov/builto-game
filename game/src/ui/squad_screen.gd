@@ -224,9 +224,6 @@ func _show() -> void:
 		"cannons":
 			_cannons()
 			return
-		"fair":
-			_fair()
-			return
 		"sink":
 			_sinking()
 			return
@@ -941,6 +938,7 @@ func _land_orders(ship: Vehicle) -> void:
 			return
 		var bad := _s.strike_camp() if had else _s.make_camp(_s.spot(5.0))
 		_say(bad if bad != "" else Lang.t("Снимаем лагерь, идём за тобой") if had else Lang.t("Ставим лагерь: костёр, шалаши, лежанки"), "bad" if bad != "" else "ok")], [Lang.t("Каждый своим делом"), _order.bind("own")], [Lang.t("Охранять"), _order.bind("guard")]])
+	_rows(Lang.t("Охота"), _snare_row())
 	_rows(Lang.t("Мастерить"), [[Lang.t("Сделать любую вещь..."), func() -> void: G.hud.open("order", {"s": _s, "who": _pick.duplicate()}), not _s.deals.is_empty()]])
 	_rows(Lang.t("Готовить и складывать здесь"), [[Lang.t("Материалы..."), func() -> void:
 		_page = "make"
@@ -974,6 +972,15 @@ func _land_orders(ship: Vehicle) -> void:
 			list.append([Lang.t("Судно на стапель"), _cmd.bind("dock")])
 		_rows(Lang.t("Судно на якоре"), list)
 		_refit(ship)
+
+
+func _snare_row() -> Array:
+	var out := [[Lang.t("Ставить силки"), _order.bind("snare"), _s.mates.any(func(m: Dictionary) -> bool: return m.job == "snare")]]
+	if not G.snares.of(Trapper.tag(_s)).is_empty():
+		out.append([Lang.t("Собрать силки"), func() -> void:
+			Trapper.gather(_s)
+			_say(Lang.t("Силки соберут и сложат в запас"))])
+	return out
 
 
 ## Материалы впрок: сколько штук и на каком месте складывать.

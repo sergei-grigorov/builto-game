@@ -350,6 +350,8 @@ func _scan() -> void:
 			_o_creature(c)
 		elif c is Fire:
 			_o_fire(c)
+		elif c is Snares.Snare:
+			(c as Snares.Snare).hail(self)
 		elif c is Sack:
 			label = Lang.t("Мешок с вещами")
 			list.append(act(Lang.t("Забрать"), "@bag", "take", 0.35, (c as Sack).take))
@@ -390,6 +392,8 @@ func _scan() -> void:
 	elif target is LooseItem and def.has("part") and can_lay(def) and Lay.long_(G.loose.size_of(h)) and Lay.long_((target as LooseItem).size()):
 		# С бревном в руках смотришь на лежащее бревно: значит, складываешь штабель.
 		_o_lay(h, def, false)
+	if id in ["snare", "snare_big"] and not hit.is_empty() and hit.collider.collision_layer & G.LAYER_TERRAIN:
+		G.snares.offer(self, at, hit.normal)
 	if id == "carcass" and h.has("kind") and not hit.is_empty() and (hit.normal as Vector3).y > 0.5 and (target is StaticBody3D and not target is Fire):
 		_o_carcass(h)
 	if Cargo.is_cargo(id) and not hit.is_empty() and (hit.normal as Vector3).y > 0.6 and (target is StaticBody3D and not target is Fire or target is Vehicle):

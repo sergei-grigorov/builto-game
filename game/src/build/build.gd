@@ -264,11 +264,42 @@ func _region_dist(k: Vector3i) -> float:
 	return ((Vector3(k) + Vector3.ONE * 0.5) * REGION).distance_to(G.player.global_position)
 
 
+## До ближней грани участка: по середине выходило, что дом у самого угла участка рисуется простым, хотя до него рукой подать.
+func _region_gap(k: Vector3i) -> float:
+	var lo := Vector3(k) * REGION
+	var p := G.player.global_position
+	return p.distance_to(p.clamp(lo, lo + Vector3.ONE * REGION))
+
+
+const STEPS: Array[float] = [3.6, 7.2, 30.0]  # до скольких метров какая подробность
+const CLAD := 19.0
+const LAG := 1.15  # назад, к простому виду, участок уходит дальше, чем подошёл: на границе ничего не мигает
+
+
+## Выбрать участку подробность по расстоянию. Правда - она сменилась.
+func _refine(k: Vector3i, r: Dictionary) -> bool:
+	var gap := _region_gap(k)
+	var fresh: bool = not r.get("ready", false)
+	var lod := STEPS.size()
+	for i in STEPS.size():
+		if gap < STEPS[i] * (LAG if r.lod <= i and not fresh else 1.0):
+			lod = i
+			break
+	var clad := gap < CLAD * (LAG if r.get("clad", true) and not fresh else 1.0)  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
+	if r.lod == lod and r.get("clad", true) == clad:
+		return false
+	r.lod = lod
+	r.clad = clad
+	return true
+
+
 func _wake_region(k: Vector3i) -> void:
 	var r: Dictionary = _regions[k]
 	if r.live:
 		return
 	r.live = true
+	if G.player:
+		_refine(k, r)  # сразу в том виде, что нужен отсюда: иначе дальний участок собирался бы дважды
 	r.body = _slab(r, k)
 	if _region_dist(k) > 2.5 * REGION and r.ids.size() > 40 and G.player.active:
 		# Далеко, спешить некуда: встаёт по частям, см. _rouse.
@@ -568,7 +599,7 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 		# Прилавок палатки: доски спереди и корзины с товаром.
 		return ["p_wares%d" % int(data.wares), [Transform3D(Basis(b.x * (s.x / (2.5 if int(data.wares) < 3 else 1.75)), b.y, b.z), xf.origin + b.y * s.y * 0.5)]]
 	if item == "plank" and data.has("shop"):
-		return [ShopPlan.sign_mesh(data.shop), [Transform3D(b, xf.origin)]]  # вывеска лавки на кронштейне
+		return [ShopPlan.fascia_mesh(data.shop) if data.has("flat") else ShopPlan.sign_mesh(data.shop), [Transform3D(b, xf.origin)]]  # вывеска лавки на кронштейне
 	if item == "plank" and data.has("bar"):
 		# Таверна: 0 - стойка в пухлой облицовке с кружками и бочонком, 1 - полка с бутылками.
 		return ["p_bar%d" % int(data.bar), [Transform3D(b, xf.origin + b.y * s.y * 0.5)]]
@@ -743,9 +774,8 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 				out.append(["%s%d" % [sm, e], _pack(half, painted, Paint.tint(p, "%s%d" % [sm, e]) if painted else Color.WHITE)])
 	elif sm != "":
 		out.append([sm, _pack(skin[1], painted, Paint.tint(p, sm) if painted else Color.WHITE)])
-	if lod < 3:
-		# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше.
-		out.append(["~" + far_mesh(p.item, p.mesh), _pack([visual_xf(p)], false, Color.WHITE)])
+	# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше. На каком расстоянии ей пропасть, решает шейдер.
+	out.append(["~" + far_mesh(p.item, p.mesh), _pack([visual_xf(p)], false, Color.WHITE)])
 	return out
 
 
@@ -775,7 +805,7 @@ func _finish(j: Dictionary) -> void:
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
 			n = MultiMeshInstance3D.new()
-			n.material_override = G.built_mat(m) if not shade else G.mat("multi:plain")
+			n.material_override = G.built_mat(m) if not shade else G.mat("caster")
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = j.painted and not shade
@@ -1384,14 +1414,9 @@ func _patrol() -> void:
 			continue
 		if r.get("ready", false) and not r.get("seen", false):
 			_reveal(k)
-		var lod := 0 if d < 0.8 * REGION else 1 if d < 1.05 * REGION else 2 if d < 2.5 * REGION else 3
-		var clad := d < 1.8 * REGION  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
-		if r.lod != lod or r.get("clad", true) != clad:
-			r.lod = lod
-			r.clad = clad
-			if not r.dirty:
-				_soil(r)
-				r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
+		if _refine(k, r) and not r.dirty:
+			_soil(r)
+			r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
 	if not _beat.is_empty() or _asleep.is_empty():
 		return
 	# Ближние участки просыпаются первыми и без очереди, дальние - по одному за раз.

@@ -2,11 +2,12 @@ extends SceneTree
 ## Рисует лист дали: каждое дерево, роща и дом сняты с настоящих моделей, а вдали ставятся плоскими
 ## картинками. Так даль такая же пухлая, как вблизи, и почти ничего не стоит видеочипу.
 ## xvfb-run godot --path game --script res://tools/make_far.gd
-## Лист 2048x1024, клетка 256: два ряда деревьев, ряд рощ (по две клетки), ряд домов и дым.
+## Лист 2048x1024, клетка 256: два ряда деревьев, ряд рощ (по две клетки), ряд домов, дым, куст и скалы.
 
 const CELL := 256
 const TREES: Array[String] = ["oak0", "oak1", "birch0", "birch1", "fir0", "fir1", "pine0", "palm0", "jungle0", "jungle1", "acacia0", "willow0", "apple0", "banana0", "bamboo0", "dead0"]
 const GROVES: Array = [["oak0", "birch0", "oak1", "birch1", "oak0", "fir0"], ["fir0", "fir1", "pine0", "fir1", "fir0", "fir1"], ["jungle0", "jungle1", "palm0", "jungle0", "jungle1", "palm0"], ["fir0", "birch0", "oak1", "fir1", "birch1", "oak0"]]
+const LOW: Array[String] = ["bush0", "rock_big0", "stack0"]  # куст и скалы: чтобы у границы моделей они не вырастали из ничего
 const HOMES: Array = [["log", "thatch"], ["block", "tiles"], ["adobe", "flat"], ["bamboo", "thatch"]]
 
 var vp: SubViewport
@@ -60,6 +61,10 @@ func _run() -> void:
 		r.rotation.y = PI + 0.62
 		await _shot(r, Rect2i(i * CELL, CELL * 3, CELL, CELL), "home%d" % i)
 	_smoke(Rect2i(4 * CELL, CELL * 3, CELL, CELL))
+	for i in LOW.size():
+		var r := Node3D.new()
+		_put(r, LOW[i] + "_l0", Vector3.ZERO, 0.7, 1.0)
+		await _shot(r, Rect2i((5 + i) * CELL, CELL * 3, CELL, CELL), LOW[i])
 	_bleed()
 	sheet.save_png("res://assets/tex/far.png")
 	var f := FileAccess.open("res://assets/tex/far.json", FileAccess.WRITE)

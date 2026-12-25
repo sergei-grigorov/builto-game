@@ -51,7 +51,7 @@ func save() -> void:
 		return
 	var st := {
 		"v": 1, "sky": G.sky.save(), "player": G.player.save(), "flora": G.flora.save(), "loose": G.loose.save(), "fires": G.fires.save(),
-		"build": G.build.save(), "folk": G.folk.save(), "fauna": G.fauna.save(), "game": G.game.save(), "tips": G.hud.tips.save(), "trails": G.trails.save()}
+		"build": G.build.save(), "folk": G.folk.save(), "fauna": G.fauna.save(), "snares": G.snares.save(), "game": G.game.save(), "tips": G.hud.tips.save(), "trails": G.trails.save()}
 	var chunks := {}
 	for k: Vector3i in G.world.edited():
 		chunks[k] = G.world.save_chunk(k)
