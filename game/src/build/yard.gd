@@ -1832,42 +1832,43 @@ static func gaps(s: Ship) -> Array:
 	var miss := 0.0
 	var whole := 0.0
 	var rows := s.rows()
-	# Доски заранее разложены по борту и поясу: перебирать всю обшивку на каждый пояс стоило галеону двух секунд.
-	var belts: Array[Dictionary] = [{}, {}]  # пояс -> отрезки по длине
-	for p: Build.Piece in s.skins + s.inner:
-		if not p.data.has("row") or int(p.data.get("side", 0)) == 0:
-			continue
-		var belt := belts[1 if float(p.data.side) > 0.0 else 0]
-		for j in range(int(p.data.row), int(p.data.row) + int(p.data.get("rows", 1))):
-			if not belt.has(j):
-				belt[j] = PackedVector2Array()
-			belt[j] = belt[j] + PackedVector2Array([Vector2(float(p.data.at[0]), float(p.data.at[1]))])
+	# Доски разложены по бортам и поясам заранее: перебирать все тысячу досок на каждый клочок борта - полторы секунды на бриг.
+	var laid := [{}, {}]  # борт -> {пояс: [отрезки по длине]}. Открытый люк не пробоина: волну в него считает Surge
+	for list: Array in [s.skins, s.inner]:
+		for p: Build.Piece in list:
+			if not p.data.has("row") or p.data.side == 0:
+				continue
+			var by: Dictionary = laid[1 if float(p.data.side) > 0.0 else 0]
+			for r in range(int(p.data.row), int(p.data.row) + int(p.data.get("rows", 1))):
+				(by.get_or_add(r, []) as Array).append(Vector2(float(p.data.at[0]), float(p.data.at[1])))
+	var towers := s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "turret")
 	for i in s.stations.size() - 1:
 		var a := s.stations[i]
 		var b := s.stations[i + 1]
 		var xa := float(a.x)
 		var xb := float(b.x)
-		var line: Array[Vector3] = [_bend(s, i, 0.5, func(st: Dictionary) -> Vector3: return Shaped.spot(st, 0, rows))]  # границы поясов, у бортов они одни
+		var edge: Array[Vector3] = []  # края поясов посреди пролёта: у обоих бортов одни и те же
 		for side: float in [-1.0, 1.0]:
 			var k := 1 if side > 0.0 else 0
 			var top := minf(float(a.top[k]), float(b.top[k]))
 			for j in rows + 60:
-				if line.size() < j + 2:
-					line.append(_bend(s, i, 0.5, func(st: Dictionary) -> Vector3: return Shaped.spot(st, j + 1, rows)))
-				var lo := line[j]
-				var hi := line[j + 1]
+				while edge.size() < j + 2:
+					var e := edge.size()
+					edge.append(_bend(s, i, 0.5, func(st: Dictionary) -> Vector3: return Shaped.spot(st, e, rows)))
+				var lo := edge[j]
+				var hi := edge[j + 1]
 				if hi.y - Shaped.KEEL.x * 0.5 > top + 0.2 or even(s) and lo.y - Shaped.KEEL.x * 0.5 > top - SLIVER:
 					break
 				var wide := lo.distance_to(hi)
 				var len := maxf(xb - xa, 0.05)
 				whole += wide * len
-				var taken := []  # и открытый люк не пробоина: волну в него считает Surge
-				for q: Vector2 in belts[k].get(j, PackedVector2Array()):
-					var from_ := maxf(q.x, xa)
-					var till := minf(q.y, xb)
-					if till - from_ > 0.02:
-						taken.append(Vector2(from_, till))
-				taken.append_array(Turret.spans(s, i, j, side))  # за проходом сама башня
+				var taken := []
+				for q: Vector2 in (laid[k] as Dictionary).get(j, []):
+					var u := Vector2(maxf(q.x, xa), minf(q.y, xb))
+					if u.y - u.x > 0.02:
+						taken.append(u)
+				if towers:
+					taken.append_array(Turret.spans(s, i, j, side))  # за проходом сама башня
 				taken.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
 				# Верхняя доска сходит на нет у самого планширя: короткий клин над ней - не дыра.
 				var least := 0.6 if hi.y - Shaped.KEEL.x * 0.5 > top else 0.05
@@ -1880,7 +1881,6 @@ static func gaps(s: Ship) -> Array:
 					from = maxf(from, q.y)
 	if (s.len() >= BIG or modern(s)) and not s.ribs.is_empty():
 		var a := s.stations[0]
-		var back: Array[Build.Piece] = s.skins.filter(func(p: Build.Piece) -> bool: return p.data.has("row") and int(p.data.side) == 0)
 		for j in rows + 60:
 			var lo := Shaped.spot(a, j, rows)
 			var hi := Shaped.spot(a, j + 1, rows)
@@ -1890,7 +1890,7 @@ static func gaps(s: Ship) -> Array:
 				continue
 			var area := (lo.z + hi.z) * (hi.y - lo.y)
 			whole += area
-			if _taken(back, -1e6, 1e6, func(d: Dictionary) -> bool: return d.side == 0 and int(d.row) == j).is_empty():
+			if _taken(s.skins, -1e6, 1e6, func(d: Dictionary) -> bool: return d.side == 0 and int(d.row) == j).is_empty():
 				out.append([Vector3(float(a.x), (lo.y + hi.y) * 0.5, 0), area, -1, 0.0, j, float(a.x), float(a.x), area])
 				miss += area
 	# Мешок с песком затыкает дыру рядом с собой, но немного сочится.
