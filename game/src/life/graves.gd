@@ -4,7 +4,8 @@ extends RefCounted
 ## изгнанные могил не оставляют: см. Kin.die и Kin.leave. Место выбирают один раз, стройка его обходит: см. taken.
 ## Всё лежит в записи деревни: v.graves = {n - скольких похоронили, p - [x, z], yaw, s - годные места, at - день, когда искали место,
 ## list - [{k - место или -1, если могилы ещё нет, n - имя, w, a - возраст, d - день, y - причина, old - была до игрока,
-## h - высота земли до копки (значит, раскопана), c - где стоит крест, s - скелет показался, b - кости забрали}]}.
+## h - высота земли до копки (значит, раскопана), c - где стоит крест, s - скелет показался, b - кости забрали,
+## m - раскопал игрок, никто не видел: когда заметят, u - до какого дня ищут, кто это сделал}]}.
 
 const MOST := 60
 const PITCH := Vector2(1.75, 2.9)
@@ -19,13 +20,14 @@ const SHOW := 125.0
 const TOUCH := 45.0  # ближе крест твёрдый и на нём читается имя
 const GREEN := 25.0  # за столько суток холмик зарастает
 const CLAY := Color("8a5f3e")
-const SOD := Color("7d9447")
+const SOD := Color("86ab3d")
 const WOOD: Array[Color] = [Color("a87a4c"), Color("93714f")]
 const SPOTS: Array[Vector2] = [Vector2(0, -0.72), Vector2(0, -0.35), Vector2(0, 0.0), Vector2(0, 0.42), Vector2(0, 0.78)]  # голова, грудь, таз, колени, стопы
 
 var yards := {}  # деревня -> Rows
 var _t := 0.0
 var _hunt := {}  # ищем место: {v, list, best, score}
+var mine := false  # копает сам игрок, см. Acts._dig
 static var _mesh := {}
 
 
@@ -246,6 +248,7 @@ func tick(dt: float) -> void:
 			if _hunt.is_empty() and G.sky.time - float(g.get("at", -9.0)) > 1.0 and (not v.has("folks") or not (g.list as Array).is_empty()):
 				_start(v)
 			continue
+		_search(v, g)
 		var at := Vector3(g.p[0], G.world.height(g.p[0], g.p[1]), g.p[1])
 		var d := G.flat(at).distance_to(G.flat(me))
 		var y: Rows = yards.get(v.id)
@@ -328,6 +331,96 @@ func glades(c: Vector3, r: float) -> Array:
 			for i in 4:
 				out.append(Vector2(g.p[0] + (4.5 if i % 2 else -4.5), g.p[1] + (4.5 if i / 2 else -4.5)))
 	return out
+
+
+# --- потревожил мёртвых
+
+
+const HARM := 28
+const LOOK := 6.0  # суток ищут, кто раскопал
+const FOUND := 8.0  # с такого расстояния видят, что за кости несут
+const MORN := 7.5 / 24.0
+
+
+## Игрок вскрыл могилу до скелета. Видели - хватают, не видели - утром найдут. Кладбище вымершей деревни ничьё.
+func opened(v: Dictionary, e: Dictionary, p: Vector3) -> void:
+	if v.has("empty") or int(v.pop) < 1:
+		return
+	G.folk.culprit.grave()
+	if int(Trial._witness(v, p)[0]) >= 0:
+		_blame(v, e, {"at": p})
+		return
+	var day := floorf(G.sky.time)
+	e.m = snappedf(day + MORN + (0.0 if G.sky.time < day + MORN else 1.0), 0.01)
+	var J := G.folk.gossip
+	if J._mates(v, "grave"):
+		J._note(v, "grave", HARM, false)  # деревня узнает потом, через своих
+		J._send(v, J.acts.filter(func(a: Dictionary) -> bool: return a.v == v.id and a.what == "grave")[-1])
+
+
+func _blame(v: Dictionary, e: Dictionary, info: Dictionary) -> void:
+	e.erase("m")
+	e.erase("u")
+	info.cost = 10.0
+	info.family = _kin_of(v, e)
+	var q := Kin.body(v, int(info.family)) if int(info.family) >= 0 else null
+	if q:
+		Feud.add(q, 2)  # родня этого не забудет
+	if v.get("city", false):
+		v.wanted = G.sky.time  # старосты там нет: стража сразу ведёт в острог
+	G.folk.gossip.bad(v, "grave", HARM, false, info)
+
+
+## Кто из живых той же семьи, что и покойный. -1 - никого или имя стёрлось.
+static func _kin_of(v: Dictionary, e: Dictionary) -> int:
+	var f := (Kin.SURS_F if e.w else Kin.SURS_M).find(str(e.n).get_slice(" ", 1)) if str(e.n).contains(" ") else -1
+	for r: Dictionary in Kin.of(v):
+		if f >= 0 and int(r.f) == f:
+			return int(r.i)
+	return -1
+
+
+## Утром раскопанное находят. Кто это сделал, не знают и наугад не винят, но с костями в мешке попадаться нельзя.
+func _search(v: Dictionary, g: Dictionary) -> void:
+	for e: Dictionary in g.list:
+		if e.has("m") and G.sky.time >= float(e.m):
+			e.erase("m")
+			if v.has("empty"):
+				continue
+			e.u = snappedf(G.sky.time + LOOK, 0.01)
+			if G.folk._live.has(v.id):
+				G.say(Lang.t("%s: на кладбище раскопали могилу. Ищут, кто потревожил мёртвых") % v.name, "bad")
+		elif e.has("u"):
+			if G.sky.time > float(e.u) or v.has("empty"):
+				e.erase("u")
+			elif e.get("b", false) and G.player.bag.count("bone") > 0 and G.folk._live.has(v.id):
+				var q := _spies(v, FOUND)
+				if q:
+					_evidence(v, e, q)
+					return
+
+
+static func _spies(v: Dictionary, far: float) -> Person:
+	return G.folk.culprit.witness(G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same(q.village, v) and not q.kid and not q.guest and not q.dead), far)
+
+
+func _evidence(v: Dictionary, e: Dictionary, q: Person, sure := 0.45) -> void:
+	if G.folk.trial.off or not G.folk.trial.now.is_empty() or not G.folk.jail.on.is_empty() or G.player.dead:
+		return
+	G.say(Lang.t("%s: а кости у тебя откуда? С нашего кладбища!") % q.pname, "bad")
+	_blame(v, e, {"at": G.player.global_position, "saw": q.index, "proof": sure, "things": {"bone": mini(4, G.player.bag.count("bone"))}})
+
+
+## Принёс кости на продажу туда, где ищут, кто раскопал могилу.
+func offered(v: Dictionary, id: String) -> void:
+	if id != "bone":
+		return
+	for e: Dictionary in (v.get("graves", {}) as Dictionary).get("list", []):
+		if e.has("u") and e.get("b", false):
+			var q := _spies(v, 16.0)
+			if q:
+				_evidence(v, e, q, 0.8)
+			return
 
 
 # --- как выглядит
@@ -556,6 +649,8 @@ class Rows extends StaticBody3D:
 				if G.world.top(s.x, s.z) < float(e.h) - Graves.DEEP + 0.14:
 					e.s = true
 					G.say(Lang.t("В земле лежит скелет"))
+					if G.folk.graves.mine:
+						G.folk.graves.opened(v, e, Vector3(f.origin.x, float(e.h), f.origin.z))
 					break
 
 	## Вблизи крест твёрдый: в него упирается и взгляд, и человек.

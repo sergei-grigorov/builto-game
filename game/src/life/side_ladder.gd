@@ -22,6 +22,7 @@ var v: Vehicle
 var pieces: Array[Build.Piece] = []  # то, по чему лезут: в осях судна, но не среди его деталей
 var _was := Vector3.INF
 var _calm := 0.0
+var _high := -1.0  # борт у середины над водой, в среднем: на волне он то выше, то ниже
 var _side := 0.0  # с какого борта ищем место
 var _seen := 0  # сколько деталей уже перебрали
 var _guns: Array[Vector3] = []
@@ -57,6 +58,9 @@ func _look(sec: float) -> void:
 	_was = at
 	# Место у судов в рейсе меняют напрямую, скорости у тела при этом нет: ход виден только по пройденному.
 	_calm = _calm + sec if sp < (STILL if pieces.is_empty() else GOES) else 0.0
+	if not v._cols.is_empty():
+		var h := (v.global_transform * Vector3(0, _top(0.0), 0)).y - G.water.level(at)
+		_high = h if _high < 0.0 else lerpf(_high, h, 0.2)
 	if _side != 0.0:
 		if _calm == 0.0 or not _fit():
 			furl()
@@ -153,7 +157,7 @@ func _top(z: float) -> float:
 
 ## Места вдоль борта, где нет ни пушек, ни вант: сперва ближние к середине. Через низкую середину перелезут и так, трап ни к чему.
 func _free(side: float) -> Array[float]:
-	if (v.global_transform * Vector3(0, _top(0.0), 0)).y - G.water.level(v.global_position) <= Climb.LOW:
+	if _high <= Climb.LOW:
 		return []
 	var shut: Array[Vector2] = []  # занято: от и до
 	for o in _guns:
@@ -188,7 +192,7 @@ func _try(z: float, side: float) -> Array:
 		return []
 	var foot := t * Vector3((v._wide * 0.5 + 0.6) * side, 0, z)
 	var level := G.water.level(foot)
-	if level < -900.0 or (t * top).y - level <= Climb.LOW or Seaway.depth(foot) < 1.0:
+	if level < -900.0 or top.y - _top(0.0) + _high <= Climb.LOW or Seaway.depth(foot) < 1.0:
 		return []
 	var line := _line(top, (t.affine_inverse() * Vector3(foot.x, level - DEEP, foot.z)).y, side)
 	return line if not line.is_empty() and _clear(line, side) else []

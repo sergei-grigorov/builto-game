@@ -15,6 +15,7 @@ static var KINDS: Dictionary = Lang.deep({
 	"past": {"n": "старые грехи", "heavy": true, "all": false, "crime": 0},
 	"incite": {"n": "подстрекательство", "heavy": true, "all": false, "crime": 4},
 	"mutiny": {"n": "дурное командование", "heavy": true, "all": true, "crime": 1},
+	"grave": {"n": "раскопанная могила", "heavy": true, "all": false, "crime": 0},
 	"break": {"n": "порча жилья или судна", "heavy": true, "all": true, "crime": 4},
 })
 const LOOT: Array[String] = ["coin", "bread", "stew", "meat_cooked", "meat_smoked", "fish_cooked", "fish_smoked", "berries", "apple", "honey", "rope", "cloth", "gunpowder", "arrow"]
