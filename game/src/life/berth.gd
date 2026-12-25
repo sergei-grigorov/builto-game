@@ -16,17 +16,8 @@ static func levels(v: Vehicle) -> Array:
 	var was: Array = _was.get(v.get_instance_id(), [])
 	if not was.is_empty() and int(was[0]) == v.rev:
 		return was[1]
-	var out := _levels(v.parts)
-	if _was.size() > 12:
-		_was.clear()
-	_was[v.get_instance_id()] = [v.rev, out]
-	return out
-
-
-## То же по одному списку деталей в осях судна: годится и для чертежа, которого в мире ещё нет.
-static func _levels(parts: Array) -> Array:
 	var by := {}
-	for p: Build.Piece in parts:
+	for p in v.parts:
 		var form: String = p.data.get("form", "")
 		if form != "deck" and not (form == "" and p.fix == "" and p.item in ["plank", "plank_dark"] and p.xf.basis.y.y > 0.95):
 			continue
@@ -67,7 +58,7 @@ static func _levels(parts: Array) -> Array:
 			out[i - 1].above = float(out[i].y) - Shaped.THICK
 	for l: Dictionary in out:
 		var rows := {}
-		for p: Build.Piece in parts:
+		for p in v.parts:
 			var o := p.xf.origin
 			if p.data.get("form", "") == "bulk":
 				if o.y - p.size.y * 0.5 < float(l.y) + 0.8 and o.y + p.size.y * 0.5 > float(l.y) + 0.8:
@@ -83,9 +74,12 @@ static func _levels(parts: Array) -> Array:
 		l.walls.sort()
 		# Проёмы люков: [x0, x1, z0, z1]. Их обходят.
 		l.pits = []
-		for p: Build.Piece in parts:
+		for p in v.parts:
 			if p.data.get("form", "") == "coam" and absf(p.xf.origin.y - float(l.y)) < 0.5:
 				l.pits.append([p.xf.origin.x - p.size.z * 0.5, p.xf.origin.x + p.size.z * 0.5, p.xf.origin.z - p.size.x * 0.5, p.xf.origin.z + p.size.x * 0.5])
+	if _was.size() > 12:
+		_was.clear()
+	_was[v.get_instance_id()] = [v.rev, out]
 	return out
 
 
@@ -196,12 +190,9 @@ static func private(v: Vehicle, at: Vector3) -> bool:
 
 ## Настил для команды: под палубой, но над трюмом, лучше всего с пушками. Нет такого - нос или корма трюма.
 static func quarters(v: Vehicle) -> Dictionary:
-	return _quarters(levels(v))
-
-
-static func _quarters(all: Array) -> Dictionary:
 	var best := {}
 	var bs := -1e9
+	var all := levels(v)
 	for i in all.size():
 		var l: Dictionary = all[i]
 		var tall := float(l.above) - float(l.y)
@@ -225,7 +216,7 @@ static func plan(v: Vehicle, n: int) -> Dictionary:
 	var was: Array = _plans.get(key, [])
 	if not was.is_empty() and int(was[0]) == v.rev:
 		return was[1]
-	var out := _settled(v, n)
+	var out := _plan(v, n)
 	if _plans.size() > 16:
 		_plans.clear()
 	_plans[key] = [v.rev, out]
@@ -236,35 +227,9 @@ static var _plans: Dictionary = {}
 static var _seats: Dictionary = {}
 
 
-## Судно, что вышло с верфи обжитым, помнит свои места: гамаки и столы висят и стоят там же, сколько бы ни было людей.
-static func _settled(v: Vehicle, n: int) -> Dictionary:
-	var home := {}
-	for p in v.parts:
-		if p.data.has("home"):
-			home = p.data.home
-	if home.is_empty() or n <= 0:
-		return _plan(v, v.parts, levels(v), n)
+static func _plan(v: Vehicle, n: int) -> Dictionary:
 	var out := {"beds": [], "tables": []}
-	for q: Array in home.b:
-		if q.size() < 6:
-			out.beds.append({"kind": "bedroll", "xf": Transform3D(Basis.IDENTITY, Vector3(q[0], q[1], q[2])), "row": 0.0})
-			continue
-		out.beds.append({"kind": "hammock", "xf": Transform3D(Basis.IDENTITY, Vector3(q[0], q[1], q[2])), "ends": [q[3], q[4], q[5]], "row": 0.0})
-	for q: Array in home.t:
-		out.tables.append({"at": Vector3(q[0], q[1], q[2]), "side": float(q[3]), "both": bool(q[4]), "c": 0.0})
-	if n > out.beds.size():
-		# Людей больше, чем гамаков: остальным ищут место рядом.
-		for b: Dictionary in _plan(v, v.parts, levels(v), n + 8).beds:
-			var o: Vector3 = b.xf.origin
-			if out.beds.size() < n and not (out.beds as Array).any(func(e: Dictionary) -> bool: return absf(e.xf.origin.x - o.x) < 0.7 and absf(e.xf.origin.z - o.z) < 2.2) and not (out.tables as Array).any(func(e: Dictionary) -> bool: return Vector2(e.at.x - o.x, e.at.z - o.z).length() < 1.3):
-				out.beds.append(b)
-	return out
-
-
-## v - пусто, когда размечают чертёж: пушки тогда считают откатившимися на полный ход, а проёмы люков обходят с запасом.
-static func _plan(v: Vehicle, parts: Array, all: Array, n: int, hang := true) -> Dictionary:
-	var out := {"beds": [], "tables": []}
-	var l := _quarters(all)
+	var l := quarters(v)
 	if l.is_empty() or n <= 0:
 		return out
 	var y := float(l.y)
@@ -273,7 +238,7 @@ static func _plan(v: Vehicle, parts: Array, all: Array, n: int, hang := true) ->
 	var ribs: Array[float] = []
 	var cross: Array[float] = []
 	var posts := []
-	for p: Build.Piece in parts:
+	for p in v.parts:
 		var o := p.xf.origin
 		if p.data.get("form", "") == "rib":
 			ribs.append(o.z)
@@ -286,12 +251,12 @@ static func _plan(v: Vehicle, parts: Array, all: Array, n: int, hang := true) ->
 		elif absf(o.y - y - 0.5) < 1.1 and not p.data.has("berth"):
 			if p.item == "cannon":
 				# Пушку у люка закатывают внутрь: держим свободным и место у борта, и то, куда она откатится.
-				var q := v.battery.slot_of(p) if v else {"plan": true}
+				var q := v.battery.slot_of(p)
 				if q.is_empty():
 					shun.append([Vector2(o.x, o.z), -1.0])
 				else:
 					var f := Battery.flat(p)
-					for k: float in [0.0, float(p.data.get("roll", v.battery._reach(q))) if v else 0.95]:
+					for k: float in [0.0, float(p.data.get("roll", v.battery._reach(q)))]:
 						var a := f * Vector3(0, 0, k)
 						shun.append([Vector2(a.x, a.z), -1.0])
 			elif p.data.get("form", "") == "galley" or p.fix in ["helm", "table", "bed", "ladder", "pump", "chest", "barrel", "bench", "sit", "workbench"]:
@@ -303,11 +268,8 @@ static func _plan(v: Vehicle, parts: Array, all: Array, n: int, hang := true) ->
 				d = 0.8 if guns else -1e9
 			if a.distance_to(s[0]) < d + r:
 				return false
-		for q: Array in l.pits if v == null else []:
-			var near := Vector2(clampf(a.x, q[0], q[1]), clampf(a.y, q[2], q[3]))
-			if absf(near.x - a.x) < r * 0.6 + 0.12 and absf(near.y - a.y) < (r if guns else 1.0) + 0.45:
-				return false
 		return true
+	var all := levels(v)
 	var roofed := func(x: float, z0: float, z1: float) -> bool:
 		# Не под открытым небом: над этим местом должна лежать палуба.
 		for z: float in [z0, (z0 + z1) * 0.5, z1]:
@@ -323,7 +285,7 @@ static func _plan(v: Vehicle, parts: Array, all: Array, n: int, hang := true) ->
 		for w: float in l.walls:
 			if w > z0 - 0.35 and w < z1 + 0.35:
 				return false
-		return v == null or not private(v, Vector3(0, y, z0)) and not private(v, Vector3(0, y, z1))
+		return not private(v, Vector3(0, y, z0)) and not private(v, Vector3(0, y, z1))
 	# Столы ставят первыми: у борта, проход остаётся.
 	var z := float((l.wide.keys() as Array).min()) * 0.25 + 1.0
 	var end := float((l.wide.keys() as Array).max()) * 0.25 - 1.0
@@ -353,9 +315,8 @@ static func _plan(v: Vehicle, parts: Array, all: Array, n: int, hang := true) ->
 	# Гамаки: от бруса до бруса вдоль судна, рядами от борта к проходу.
 	ribs.sort()
 	cross.sort()
-	if hang and tall >= 1.55:
-		# На судне с верфи гамаки выше: днём под ними у пушек работают.
-		var high := y + minf(HANG if v else 1.62, tall - 0.62)
+	if tall >= 1.55:
+		var high := y + minf(HANG, tall - 0.62)
 		for beams: bool in [true, false]:
 			var at: Array[float] = cross if beams else ribs
 			var i := 0

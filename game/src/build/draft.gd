@@ -16,6 +16,7 @@ const RIG: Array[String] = ["yards", "shrouds", "stays", "sails", "ropes", "nest
 const BIG: Array[String] = ["keel", "rib", "mast", "yard", "boom"]  # тешут из целых брёвен
 const GAPS: Array[float] = [1.6, 1.25, 1.0]  # редкие шпангоуты, обычные, частые
 const HEAD := 2.35  # от палубы до палубы: под балками остаётся 2,1 м, в рост с запасом
+const TALL := 0.32  # выше этой доли длины борт не закладывают: судно было бы валким
 const LIP := 0.22  # насколько борт надстройки выше её палубы
 
 ## Чем обходится отряд, если вещь можно сделать без кузницы. Остальное - по общим рецептам.
@@ -98,6 +99,11 @@ static func model(name: String, l := 0.0) -> Dictionary:
 		o.aft[0].doors = 4
 		for q: Dictionary in o.aft:
 			q.side = 3 if l < 20.0 else 4  # окна светят в каждую каюту; лишние расчёт просто не поставит
+	if c.has("tiers"):
+		o.pitch = c.gap
+		o.draw = c.draw
+		o.nose = c.beak
+		o.fore[0].ports = int(c.fc)
 	o.masts = (c.masts as Array).map(func(q: Array) -> Array: return [float(q[0]), snappedf(float(q[1]) * f, 0.5)])
 	if name == "galleon":
 		# Грот у самого юта, бак короче: между ними открытый шкафут под грузовой люк с людскими по обе стороны.
@@ -118,7 +124,9 @@ static func model(name: String, l := 0.0) -> Dictionary:
 			o.none.append(q[0])
 	# Люки: на верхних палубах по одному через пролёт, сколько именно влезет, скажет расчёт.
 	for i in (o.decks as Array).size():
-		o.ports.append(maxi(1, roundi(l * 0.20)) if i >= (o.decks as Array).size() - int(c.get("guns", 0)) else 0)
+		var tier := i - (o.decks as Array).size() + int(c.get("guns", 0))
+		# У больших кораблей портов столько, сколько стояло на настоящих; на другой длине - с тем же шагом.
+		o.ports.append(0 if tier < 0 else maxi(1, roundi(float(c.tiers[tier]) * f)) if c.has("tiers") else maxi(1, roundi(l * 0.20)))
 	if int(c.get("guns", 0)) == 0:
 		o.none.append_array(["ports", "guns"])
 	o.none.append("tower")
@@ -246,6 +254,22 @@ static func like(l: float) -> Dictionary:
 	if best in ["galleon", "indiaman"] and l < 21.0:
 		o = model("brig", l)
 	return o
+
+
+## Счёт пушечных люков по палубам, когда снизу прибавили палуб или убрали: каждый ряд остаётся при своей.
+static func shift(ports: Array, d: int) -> Array:
+	var out_ := ports.duplicate()
+	for i in absi(d):
+		if d > 0:
+			out_.push_front(0)
+		elif not out_.is_empty():
+			out_.pop_front()
+	return out_
+
+
+## С какой длины судно держит такой борт.
+static func least(h: float) -> int:
+	return ceili(h / TALL - 0.01)
 
 
 ## Киль уже лежит, шпангоуты могут стоять: заказ подстраивается под них.
@@ -747,7 +771,7 @@ func _ribs() -> void:
 	var h := float(s.keel.data.h)
 	var a := -L * 0.5 + (0.25 if L >= Yard.BIG or Yard.modern(s) else 0.8)
 	var b := Yard.nose(s)
-	var n := maxi(3, roundi((b - a) / GAPS[clampi(int(o.gap), 0, 2)]))
+	var n := maxi(3, roundi((b - a) / (float(o.pitch) if o.has("pitch") and int(o.gap) == 1 else GAPS[clampi(int(o.gap), 0, 2)])))
 	var order := range(n + 1)
 	order.sort_custom(func(i: int, j: int) -> bool: return absf(i - n * 0.5) < absf(j - n * 0.5))
 	for i: int in order:
@@ -1176,6 +1200,8 @@ func _gun_row(y: float, x := 0.0) -> int:
 
 ## Где вода у полностью гружёного судна, м над килем: своё, балласт и полный трюм против объёма корпуса.
 func waterline() -> float:
+	if o.has("draw"):
+		return float(o.draw) + 0.25  # балласт кладут под эту осадку, четверть метра - на груз
 	var top := float(o.h)
 	var vol := func(y: float) -> float:
 		var sum := 0.0
@@ -2553,7 +2579,7 @@ func _rig() -> void:
 		var wide := float(Yard.design(s, p.xf.origin.x, float(s.keel.data.w), float(s.keel.data.h)).w)
 		guess.call("shrouds", 2, {"rope": clampi(ceili(free * 0.8), 4, 14)})
 		for t: Array in Rigging.tiers(free):
-			var l := clampf(wide * 2.9, 2.4, 15.0) * float(t[2])
+			var l := clampf(wide * 2.9, 2.4, 24.0) * float(t[2])
 			if o.square:
 				guess.call("yards", 1, {"log": maxi(1, ceili(l / 4.2)), "rope": 1})
 				guess.call("sails", 1, {"sailcloth": maxi(1, ceili(l * float(t[1]) * Rigging.SAIL_K)), "rope": 1})

@@ -1,0 +1,212 @@
+extends RefCounted
+## Большие корабли: индиаманы в 2, 3 и 4 палубы и линейный корабль. Четвёртый параметр - образцы через запятую, пятый - что смотреть:
+## r - готовое судно (рост под палубами, лестницы, на воде ровно и сухо, порты над водой), o - то же по заказу отряда, w - залп,
+## m - запись, q - шторм.
+
+const ALL: Array[String] = ["indiaman", "indiaman3", "indiaman4", "liner50", "liner74", "liner1"]
+var Y: RefCounted
+var S: RefCounted
+
+
+func run(t: Node, seed_v: int) -> void:
+	Y = load("res://tests/run_yard.gd").new()
+	S = load("res://tests/run_shipyard.gd").new()
+	S.Y = Y
+	await t.begin(seed_v)
+	G.opt.tips = false
+	G.sky.set_weather("clear", 9.0)
+	G.sky.wind = 0.2
+	G.sky.time = 3.42
+	var a := OS.get_cmdline_user_args()
+	var names: Array = Array(a[3].split(",")) if a.size() > 3 and a[3] != "" else ALL
+	var only: String = a[4] if a.size() > 4 else "rwmq"
+	_limits(t)
+	for n: String in names:
+		print("=== ", n)
+		if only.contains("r") or only.contains("w") or only.contains("m") or only.contains("q"):
+			await _ready_ship(t, n, only)
+		if only.contains("o"):
+			await _ordered(t, n)
+
+
+## Что позволяет заказ: четыре палубы от 34 м, пушек от двадцати до шестидесяти с лишним.
+func _limits(t: Node) -> void:
+	for n: String in Shipwright.RATED:
+		var o := Draft.model(n)
+		var guns := 0
+		for k: int in o.ports:
+			guns += k * 2
+		t.ok(Draft.least(float(o.h)) <= float(o.l) and float(o.h) <= float(o.l) * Draft.TALL, "%s: борт %.2f м держит судно от %d м" % [n, o.h, Draft.least(float(o.h))])
+		var want := 0
+		for k: int in Shipwright.RATED[n].tiers:
+			want += k * 2
+		t.ok(guns == want and guns >= 20 and (o.gal as Dictionary).size() >= 2, "%s: палуб %d, пушек заказано %d из %d, этажей кормы %d" % [n, (o.decks as Array).size(), guns, want, (o.gal as Dictionary).size()])
+
+
+func _ready_ship(t: Node, n: String, only: String) -> void:
+	var P := G.player
+	var sea: Vector3 = Y._sea()
+	P.set_physics_process(false)
+	P.global_position = sea + Vector3(0, 14, 34)
+	await t.sec(4.0)
+	var t0 := Time.get_ticks_msec()
+	var v := Shipwright.spawn(n, Transform3D(Basis.IDENTITY, sea + Vector3(0, -2.0, 0)))
+	print("   собрано за ", Time.get_ticks_msec() - t0, " мс, деталей ", v.parts.size())
+	await t.sec(14.0)
+	_afloat(t, v, n)
+	if only.contains("w"):
+		await _volley(t, v)
+	if only.contains("q"):
+		await _storm(t, v)
+	if only.contains("m"):
+		_saved(t, v)
+	v.lost = true
+	v.queue_free()
+	await t.sec(0.5)
+
+
+func _clear(v: Vehicle) -> Array:
+	var out := []
+	var all := Berth.levels(v)
+	for i in all.size() - 1:
+		var worst := 9.0
+		for z: float in [-0.22, -0.1, 0.02, 0.13, 0.24]:
+			for x: float in [0.0, 0.9, -0.9, 2.2, -2.2]:
+				var from := v.global_transform * Vector3(x, float(all[i].y) + 0.1, v._len * z)
+				var h := G.ray(from, from + v.global_basis.y * 6.0, G.LAYER_VEHICLE)
+				var q := v.piece_at(h.shape) if not h.is_empty() and h.collider == v else null
+				if q and q.data.get("form", "") in ["deck", "grate"] or q and q.data.has("beam"):
+					worst = minf(worst, (h.position as Vector3).distance_to(from) + 0.1)
+		out.append(snappedf(worst, 0.01))
+	return out
+
+
+func _afloat(t: Node, v: Vehicle, n: String) -> void:
+	var got := _clear(v)
+	t.ok(got.size() > 2 and got.min() > 2.0, "%s: в рост под каждой палубой: %s" % [n, got])
+	var tiers := Berth.levels(v)
+	var main: Dictionary = tiers.filter(func(l: Dictionary) -> bool: return (l.wide as Dictionary).size() > v._len * 2.4)[-1]
+	var hops := Berth.stairs(v, main, tiers[0], Vector3.ZERO)
+	t.ok(hops.size() == tiers.find(main), "%s: с верхней палубы в трюм %d пролётов, настилов %d, лестниц %d" % [n, hops.size(), tiers.size(), v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "ladder").size()])
+	t.ok(v.global_basis.y.y > 0.97 and v.water < v._room * 0.02 and v._stones > 500.0, "%s: стоит ровно (%.3f), сухо (%.1f), камней %d кг" % [n, v.global_basis.y.y, v.water, int(v._stones)])
+	var low := INF
+	var by := {}
+	for p in Battery.ports(v):
+		var c := v.global_transform * (p.xf * Battery.centre(p))
+		low = minf(low, c.y - Yard.BELT - G.water.level(c))
+		by[int(p.data.row)] = int(by.get(int(p.data.row), 0)) + 1
+	var guns := v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "cannon").size()
+	t.ok(low > 0.5, "%s: нижние порты над водой на %.2f м" % [n, low])
+	print("   осадка y ", snappedf(v.global_position.y, 0.01), " масса ", int(v.mass), " объём ", int(v._room), " тяжесть на ", snappedf(v.center_of_mass.y, 0.01), " ширина ", snappedf(v._wide, 0.1), " люки по рядам ", by, " пушек ", guns, " мест спать ", Berth.beds(v).size())
+	t.ok(guns >= 20 and guns == Battery.ports(v).size(), "%s: у каждого люка пушка: %d из %d" % [n, guns, Battery.ports(v).size()])
+
+
+## Залп одним бортом: сколько заряжено, столько и бьёт.
+func _volley(t: Node, v: Vehicle) -> void:
+	var O: RefCounted = load("res://tests/run_orders.gd").new()
+	var P := G.player
+	var s := G.folk.crew
+	v.moored = true
+	s.vessel = v
+	s._vessel_at = v.global_position
+	s.mates.clear()
+	O._hire(s, G.folk.around(P.global_position, 3)[0], 6)
+	for i in s.mates.size():
+		s.set_role(s.mates[i], ["gun", "gun", "gun", "sail", "helm", "gun"][i], v)
+	Hold.stow(v, "gunpowder", 60)
+	Hold.stow(v, "stone", 40)
+	P.deck = v
+	Engine.time_scale = 4.0
+	await t.sec(90.0)
+	Engine.time_scale = 1.0
+	var guns := v.battery.guns
+	var ready := guns.filter(func(p: Build.Piece) -> bool: return p.data.get("load", false)).size()
+	t.ok(ready >= 5, "людей мало, а заряжают по очереди: %d из %d" % [ready, guns.size()])
+	for p in guns:
+		p.data.load = true
+	var side := 0
+	for p in guns:
+		if (-(v.global_transform * p.xf).basis.z).dot(P.look()) > 0.2:
+			side += 1
+	if side == 0:
+		P.yaw += PI
+	var t0 := Time.get_ticks_usec()
+	var n: int = _fire(v)
+	print("   приказ огня занял ", Time.get_ticks_usec() - t0, " мкс, выстрелов ", n)
+	t.ok(n * 2 >= guns.size() - 6, "залп борта: %d из %d" % [n, guns.size()])
+	await t.sec(6.0)
+	t.ok(v.global_basis.y.y > 0.95 and v.water < v._room * 0.03, "после залпа ровно и сухо: %.3f" % v.global_basis.y.y)
+
+
+func _fire(v: Vehicle) -> int:
+	var m := Mate.new()
+	m.ship = v
+	return m.fire_all()
+
+
+## Шторм: открытых люков нет, верхом не черпает, на борт не ложится.
+func _storm(t: Node, v: Vehicle) -> void:
+	for p in Battery.ports(v):
+		p.data.open = false
+	G.sky.set_weather("storm", 9.0)
+	G.sky.wind = 1.0
+	var lean := 1.0
+	Engine.time_scale = 2.0
+	for i in 60:
+		await t.sec(1.0)
+		lean = minf(lean, v.global_basis.y.y)
+	Engine.time_scale = 1.0
+	t.ok(lean > 0.80 and v.water < v._room * 0.06, "шторм: крен до %.0f°, воды %.1f из %.0f" % [rad_to_deg(acos(lean)), v.water, v._room])
+	G.sky.set_weather("clear", 9.0)
+	G.sky.wind = 0.2
+
+
+func _saved(t: Node, v: Vehicle) -> void:
+	var t0 := Time.get_ticks_msec()
+	var d: Dictionary = JSON.parse_string(JSON.stringify(v.save()))
+	var n := G.game.vehicles.get_child_count()
+	Vehicle.restore(d)
+	t.ok(G.game.vehicles.get_child_count() == n + 1, "запись открылась за %d мс" % (Time.get_ticks_msec() - t0))
+	var c: Vehicle = G.game.vehicles.get_child(n)
+	t.ok(c.parts.size() == v.parts.size(), "деталей после записи %d из %d" % [c.parts.size(), v.parts.size()])
+	c.lost = true
+	c.queue_free()
+
+
+## Заказ отряда одной кнопкой: сперва цена и время расчёта, потом корпус целиком.
+func _ordered(t: Node, n: String) -> void:
+	var P := G.player
+	P.set_physics_process(true)
+	var y: Shipyard = await S._hull(t, 0.0, ["ribs", "skin", "beams", "ballast", "hold", "deck", "hatch", "aft", "fore", "cabin", "gallery", "rail", "ports", "guns", "masts", "sprit", "helm", "figure", "lamps", "pump", "galley"], n)
+	for st: String in y.o.on:
+		if y.left(st) > 0:
+			t.ok(false, "%s: этап %s не доделан, осталось %d" % [n, st, y.left(st)])
+	y.now = false
+	y.replan()
+	var worst := 0
+	var was := Time.get_ticks_usec()
+	var began := was
+	while y._job and Time.get_ticks_usec() - began < 60000000:
+		await t.get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		worst = maxi(worst, now - was)
+		was = now
+	print("   пересчёт заказа ", (Time.get_ticks_usec() - began) / 1000, " мс, худший кадр ", worst / 1000)
+	var v: Vehicle = Y.lift(y.keel())
+	v.freeze = true
+	var sea: Vector3 = Y._sea()
+	P.set_physics_process(false)
+	P.global_position = sea + Vector3(0, 14, 34)
+	await t.sec(5.0)
+	v.global_transform = Transform3D(Basis(Vector3.UP, v.global_rotation.y), sea)
+	for p: Build.Piece in v.parts:
+		if p.data.get("form", "") == "keel":
+			v.global_position.y -= p.xf.origin.y + 2.0
+	v.freeze = false
+	await t.sec(14.0)
+	_afloat(t, v, n + " по заказу")
+	v.lost = true
+	v.queue_free()
+	y.o = {}
+	y.s.mates.clear()
+	await t.sec(0.5)

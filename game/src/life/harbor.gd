@@ -355,14 +355,13 @@ func _cargo(s: Vehicle, load: Dictionary) -> void:
 	if old:
 		s.remove_child(old)
 		old.queue_free()
-	s.set_meta("load", load.duplicate())
 	if load.is_empty():
 		return
 	var n := Node3D.new()
 	n.name = "cargo"
 	n.position = Mate.on_deck(s, Vector3(0, 0, 0)) if s._len > 6.5 else Vector3(0, 0.1, 0)
 	s.add_child(n)
-	Cargo.tied(n, load.keys().map(func(id: String) -> Array: return [id, load[id]]), 1 if Abode.holds(s) else clampi(load.size() + 1, 1, 4 if s._len > 6.5 else 2))
+	Cargo.tied(n, load.keys().map(func(id: String) -> Array: return [id, load[id]]), clampi(load.size() + 1, 1, 4 if s._len > 6.5 else 2))
 
 
 ## Пришли с товаром: новости общие, соседи дружнее. Сам товар и монеты переходят по мере того, как его выносят на берег.
@@ -1199,7 +1198,6 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 	var v: Dictionary = G.folk.villages[t.from]
 	Kin.lose(v, int(t.blood), 1, "player")
 	t.prize = true
-	s.remove_meta("load")
 	s.folk = ""
 	Breaker.mark(s, "prize")
 	s.moored = false
@@ -1208,7 +1206,7 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 		c.queue_free()
 	var items := []
 	for id: String in t.load:
-		var n := Hold.stow(s, id, int(t.load[id]))
+		var n := Hold.put(s, id, int(t.load[id]))
 		if n > 0:
 			items.append({"id": id, "n": n})
 	if not items.is_empty():
