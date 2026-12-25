@@ -81,7 +81,7 @@ func run(t: Node, seed_v: int) -> void:
 			P.deck = v
 			G.sky.wind = 2.0
 			await t.sec(0.1)
-			heard = heard or G.hud.pad._toasts.any(func(m: Dictionary) -> bool: return str(m.text).contains("задраить"))
+			heard = heard or G.hud.pad._toasts.any(func(m: Dictionary) -> bool: return str(m.text).contains("задраить")) or G.folk.report.now.get("key", "") == "storm"  # или человек уже идёт с этим к капитану
 		t.ok(heard, "в начале шторма команда спрашивает про люки")
 		G.sky.set_weather("clear", 9.0)
 		G.sky.wind = 0.2
@@ -288,7 +288,7 @@ func _hands(t: Node) -> void:
 	t.ok(press.call(g, "Откатить пушку"), "откатить рукой")
 	await t.sec(3.0)
 	B.loaded(g)
-	t.ok(not Battery.is_out(g) and not B.busy(), "откаченную самим команда не трогает")
+	t.ok(not Battery.is_out(g) and not B.busy(), "откаченную самим команда не трогает: выкачена %s, держим %s, ждут %s" % [Battery.is_out(g), g.data.get("hold"), B.slots.filter(func(o: Dictionary) -> bool: return o.todo != "").map(func(o: Dictionary) -> Array: return [o.todo, o.row, o.side, is_same(o.gun, g)])])
 	# Пока игрок стоит за пушкой, она на него не едет.
 	press.call(g, "Накатить пушку")
 	await t.sec(3.0)

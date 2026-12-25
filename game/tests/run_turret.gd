@@ -43,6 +43,11 @@ func _spawn(t: Node, name: String, at: Vector3) -> Vehicle:
 	return v
 
 
+## Высота настила по чертежу: 1 - верхний, 2 - под ним и так далее.
+static func _y(name: String, i := 1) -> float:
+	return float(Shipwright.PLANS[name].decks[-i])
+
+
 func _gone(t: Node, v: Vehicle) -> void:
 	P.set_physics_process(false)
 	P.global_position += Vector3(0, 30, 0)
@@ -158,21 +163,22 @@ func _swing(v: Vehicle, form: String, key: String, y: float) -> void:
 func _stern(t: Node, c: Vector3) -> void:
 	var v := await _spawn(t, "galleon", c)
 	var s := _ship(v)
-	var before := _leaks(v, s, 1.0, -11.9, -7.0, 2.4, 7.4).size()
+	var low := _y("galleon", 3)
+	var before := _leaks(v, s, 1.0, -11.9, -7.0, low - 1.0, low + 4.0).size()
 	var skins := _all(v, "skin").size()
 	var chest := Vector3.ZERO
 	for q in v.parts:
 		if q.item == "chest" and q.data.get("cabin", false):
 			chest = q.xf.origin
 	var gaps0: float = Yard.gaps(s)[-1]
-	var p := _tower(v, {"side": 1, "x": -12.0, "y": 3.4, "r": 1.1, "tiers": 2, "roof": "dome", "doors": 1, "walk": {"n": 1, "tier": 1}})
-	var p2 := _tower(v, {"side": -1, "x": -12.0, "y": 3.4, "r": 1.1, "tiers": 2, "roof": "cone", "doors": 0})
+	var p := _tower(v, {"side": 1, "x": -12.0, "y": low, "r": 1.1, "tiers": 2, "roof": "dome", "doors": 1, "walk": {"n": 1, "tier": 1}})
+	var p2 := _tower(v, {"side": -1, "x": -12.0, "y": low, "r": 1.1, "tiers": 2, "roof": "cone", "doors": 0})
 	t.ok(p != null and p2 != null and _all(v, "turret").size() == 2, "у кормы две башни, с обоих бортов")
 	t.ok(not p.data.has("again"), "обрезки досок вернулись на место: обшивки было %d, стало %d" % [skins, _all(v, "skin").size()])
 	s = _ship(v)
 	t.ok(Turret.blocks(s, Turret.of(s, _all(v, "turret")[0])).is_empty(), "после установки ничего не мешает")
 	await t.sec(0.6)
-	var after := _leaks(v, s, 1.0, -11.9, -7.0, 2.4, 7.4)
+	var after := _leaks(v, s, 1.0, -11.9, -7.0, low - 1.0, low + 4.0)
 	# Проход каждого яруса закрыт дверью, поэтому щелей не прибавилось.
 	t.ok(after.size() <= before + 6, "борт вокруг прохода закрыт: лучей наружу было %d, стало %d" % [before, after.size()])
 	if after.size() > before + 6:
@@ -190,7 +196,7 @@ func _stern(t: Node, c: Vector3) -> void:
 	t.ok(into == 0, "проход не зашивают обратно")
 	await Y._look(t, _pt(v, p, 0, 1.5, 0.4), s.xf.basis * Vector3(-6.0, 1.6, 6.0), "tu_stern")
 	await Y._look(t, _pt(v, p, 0, 1.5, 0.4), s.xf.basis * Vector3(2.0, 1.0, 7.0), "tu_side")
-	await Y._look(t, s.xf * Vector3(-12.0, 5.2, 0), s.xf.basis * Vector3(-9.0, 2.0, 0.6), "tu_back")
+	await Y._look(t, s.xf * Vector3(-12.0, low + 1.8, 0), s.xf.basis * Vector3(-9.0, 2.0, 0.6), "tu_back")
 	await Y._look(t, _pt(v, p, 0, -0.4, 0.3), s.xf.basis * Vector3(-2.4, -1.4, 3.2), "tu_below")
 	# Вход: открытый проход с левого борта.
 	var in_ := _pt(v, p2, float(g.p[0]) + 0.3, 0.0, float(g.q) - 1.6)
@@ -198,7 +204,7 @@ func _stern(t: Node, c: Vector3) -> void:
 	await t.aim(_pt(v, p2, float(g.p[0]), 1.2, 0.3))
 	await t.shot("tu_inside")
 	t.ok(await _walk(t, _pt(v, p2, float(g.p[0]) * 0.5, 0.0, 0.25)), "через открытый проход входят в башню")
-	var y := (s.xf.affine_inverse() * P.global_position).y - 0.15 - 3.4
+	var y := (s.xf.affine_inverse() * P.global_position).y - 0.15 - low
 	t.ok(absf(y) < 0.12, "пол башни вровень с палубой: %.2f" % y)
 	await t.shot("tu_room")
 	t.ok(await _walk(t, in_), "и выходят обратно")
@@ -220,7 +226,7 @@ func _stern(t: Node, c: Vector3) -> void:
 	await t.shot("tu_door")
 	t.ok(await _walk(t, _pt(v, p, float(g.p[0]) * 0.5, 0.0, 0.25)), "через открытую дверь входят")
 	# Второй ярус: дверь, выход на балкон, перила держат.
-	_swing(v, "turret", "g1", 3.4)
+	_swing(v, "turret", "g1", low)
 	p = _all(v, "turret").filter(func(q: Build.Piece) -> bool: return int(q.data.side) == 1)[0]
 	var way: Dictionary = {}
 	for l: Dictionary in Turret.leaves(p.data):
@@ -247,7 +253,7 @@ func _stern(t: Node, c: Vector3) -> void:
 		await t.sec(0.9)
 	P.stick = Vector2.ZERO
 	P.want_run = false
-	y = (s.xf.affine_inverse() * P.global_position).y - 0.15 - 5.5
+	y = (s.xf.affine_inverse() * P.global_position).y - 0.15 - low - float(T.v)
 	t.ok(absf(y) < 0.2, "перила держат, с балкона не падают: %.2f" % y)
 	P.set_physics_process(false)
 	var walk := _pt(v, p, float(T.c[0]), float(T.v) + 0.9, float(T.c[1]) + 1.2)
@@ -292,9 +298,9 @@ func _stern(t: Node, c: Vector3) -> void:
 
 func _poop(t: Node, c: Vector3) -> void:
 	var v := await _spawn(t, "galleon", c)
-	var p := _tower(v, {"side": 1, "x": -12.0, "y": 7.6, "r": 1.0, "tiers": 1, "roof": "dome", "doors": 1})
-	var q := _tower(v, {"side": 1, "x": 7.0, "y": 5.5, "r": 0.9, "tiers": 1, "roof": "cone", "doors": 0})
-	var m := _tower(v, {"side": -1, "x": -4.6, "y": 3.4, "r": 1.0, "tiers": 1, "roof": "deck", "doors": 1})
+	var p := _tower(v, {"side": 1, "x": -12.0, "y": _y("galleon", 1), "r": 1.0, "tiers": 1, "roof": "dome", "doors": 1})
+	var q := _tower(v, {"side": 1, "x": 7.0, "y": _y("galleon", 2), "r": 0.9, "tiers": 1, "roof": "cone", "doors": 0})
+	var m := _tower(v, {"side": -1, "x": -4.6, "y": _y("galleon", 3), "r": 1.0, "tiers": 1, "roof": "deck", "doors": 1})
 	t.ok(p != null, "башня на верхней палубе юта")
 	t.ok(q != null, "башня на баке")
 	t.ok(m != null, "башня у миделя")
@@ -325,8 +331,9 @@ func _poop(t: Node, c: Vector3) -> void:
 
 func _brig(t: Node, c: Vector3) -> void:
 	var v := await _spawn(t, "brig", c)
-	var p := _tower(v, {"side": 1, "x": -8.5, "y": 2.15, "r": 1.0, "tiers": 1, "roof": "deck", "doors": 0})
-	var q := _tower(v, {"side": -1, "x": -8.5, "y": 2.15, "r": 1.0, "tiers": 1, "roof": "dome", "doors": 1})
+	var low := _y("brig")
+	var p := _tower(v, {"side": 1, "x": -8.5, "y": low, "r": 1.0, "tiers": 1, "roof": "deck", "doors": 0})
+	var q := _tower(v, {"side": -1, "x": -8.5, "y": low, "r": 1.0, "tiers": 1, "roof": "dome", "doors": 1})
 	t.ok(p != null and q != null, "на бриге башни по обоим углам кормы")
 	var s := _ship(v)
 	await t.sec(0.4)
@@ -349,11 +356,11 @@ func _brig(t: Node, c: Vector3) -> void:
 		P.stick = Vector2(0, -1)
 		P.energy = 100.0
 		await t.get_tree().physics_frame
-		top = (s.xf.affine_inverse() * P.global_position).y - 0.15 - 2.15
+		top = (s.xf.affine_inverse() * P.global_position).y - 0.15 - low
 	await t.sec(0.4)
 	P.stick = Vector2.ZERO
 	await t.sec(0.5)
-	top = (s.xf.affine_inverse() * P.global_position).y - 0.15 - 2.15
+	top = (s.xf.affine_inverse() * P.global_position).y - 0.15 - low
 	t.ok(absf(top - float(p.data.v)) < 0.25, "по трапу поднялись на площадку: %.2f из %.2f" % [top, p.data.v])
 	await t.shot("tu_top")
 	for k in 6:
@@ -361,7 +368,7 @@ func _brig(t: Node, c: Vector3) -> void:
 		P.stick = Vector2(0, -1)
 		await t.sec(0.5)
 	P.stick = Vector2.ZERO
-	top = (s.xf.affine_inverse() * P.global_position).y - 0.15 - 2.15
+	top = (s.xf.affine_inverse() * P.global_position).y - 0.15 - low
 	t.ok(top > -0.3, "с площадки за борт не падают: %.2f" % top)
 	await _gone(t, v)
 
@@ -369,14 +376,15 @@ func _brig(t: Node, c: Vector3) -> void:
 func _whole(t: Node, c: Vector3) -> void:
 	var v := await _spawn(t, "galleon", c)
 	var s := _ship(v)
-	var r := Balcony.whole(s, 3.4, {"n": 3, "where": "even"})
+	var low := _y("galleon", 3)
+	var r := Balcony.whole(s, low, {"n": 3, "where": "even"})
 	t.ok(r.has("data") and r.data.get("over", false), "балкон на всю корму поверх галереи: " + str(r.get("why", r.get("bad", ""))))
 	v.attach("plank", r.xf, r.size, r.data)
 	Yard.placed("plank", r.data, _keel(v))
 	var gal: Build.Piece = null
 	var over: Build.Piece = null
 	for p: Build.Piece in _all(v, "balcony"):
-		if absf(float(p.data.y) - 3.4) < 0.1 and p.data.has("walls"):
+		if absf(float(p.data.y) - low) < 0.1 and p.data.has("walls"):
 			gal = p
 		if p.data.get("over", false):
 			over = p
@@ -386,10 +394,10 @@ func _whole(t: Node, c: Vector3) -> void:
 	var flat := Balcony._straight_bays(gal)
 	t.ok(ways.size() >= 2 and ways.size() == (r.data.exits as Array).size() and ways.all(func(i: int) -> bool: return i in flat), "в стене галереи выходы, где есть место: %s из ровных %s" % [ways, flat])
 	s = _ship(v)
-	t.ok(not Balcony.whole(s, 3.4, {}).has("data"), "второй такой же не вешают")
+	t.ok(not Balcony.whole(s, low, {}).has("data"), "второй такой же не вешают")
 	await t.sec(0.4)
-	await Y._look(t, s.xf * Vector3(-12.6, 4.4, 0), s.xf.basis * Vector3(-7.0, 2.0, 6.0), "tu_whole")
-	await Y._look(t, s.xf * Vector3(-12.6, 4.0, 2.0), s.xf.basis * Vector3(-3.0, 1.2, 4.6), "tu_whole2")
+	await Y._look(t, s.xf * Vector3(-12.6, low + 1.0, 0), s.xf.basis * Vector3(-7.0, 2.0, 6.0), "tu_whole")
+	await Y._look(t, s.xf * Vector3(-12.6, low + 0.6, 2.0), s.xf.basis * Vector3(-3.0, 1.2, 4.6), "tu_whole2")
 	# Из каюты через галерею на балкон.
 	var i: int = ways[1]
 	var g := Balcony._way(gal.data, i)
@@ -412,7 +420,7 @@ func _whole(t: Node, c: Vector3) -> void:
 		await t.sec(0.9)
 	P.stick = Vector2.ZERO
 	P.want_run = false
-	var y := (s.xf.affine_inverse() * P.global_position).y - 0.15 - 3.4
+	var y := (s.xf.affine_inverse() * P.global_position).y - 0.15 - low
 	t.ok(absf(y) < 0.2, "перила балкона держат: %.2f" % y)
 	P.set_physics_process(false)
 	# Сняли балкон - выходы снова окна.
@@ -426,7 +434,7 @@ func _whole(t: Node, c: Vector3) -> void:
 	# Кеч: закрытой галереи нет, двери - сквозь борт.
 	v = await _spawn(t, "ketch", c)
 	s = _ship(v)
-	r = Balcony.whole(s, 1.25, {"n": 2, "where": "sides"})
+	r = Balcony.whole(s, _y("ketch"), {"n": 2, "where": "sides"})
 	t.ok(r.has("data") and not r.data.has("over") and (r.data.doors as Array).size() == 2, "на судне без галереи - балкон с двумя дверями в борту")
 	v.attach("plank", r.xf, r.size, r.data)
 	Yard.placed("plank", r.data, _keel(v))
@@ -438,7 +446,7 @@ func _whole(t: Node, c: Vector3) -> void:
 	Yard.replace(b, v, b.data.duplicate(true))
 	b = _all(v, "balcony")[0]
 	await t.sec(0.3)
-	await Y._look(t, s.xf * Vector3(-6.4, 2.4, 0), s.xf.basis * Vector3(-4.0, 1.8, 5.0), "tu_whole4")
+	await Y._look(t, s.xf * Vector3(-6.4, _y("ketch") + 1.15, 0), s.xf.basis * Vector3(-4.0, 1.8, 5.0), "tu_whole4")
 	var bx: Transform3D = v.global_transform * b.xf
 	var n := Vector3(door.x[1], 0, -float(door.x[0]))
 	await _stand(t, bx * (Vector3(door.p[0], 0, door.p[1]) + n * 0.4))
@@ -469,9 +477,9 @@ func _home(t: Node, c: Vector3) -> void:
 	Turret.tiers = 1
 	Turret.doors_ = 0
 	# Снаружи, глядя на борт у кормы.
-	var look := s.xf * Vector3(-5.9, 1.25 + 0.45, 1.7)
+	var look := s.xf * Vector3(-5.9, _y("ketch") + 0.45, 1.7)
 	P.set_physics_process(false)
-	P.global_position = s.xf * Vector3(-6.6, 1.6, 4.4) - Vector3(0, P._eye, 0)
+	P.global_position = s.xf * Vector3(-6.6, _y("ketch") + 0.35, 4.4) - Vector3(0, P._eye, 0)
 	P.reset_physics_interpolation()
 	await t.aim(look)
 	print("    ", t.names())
@@ -539,8 +547,8 @@ func _afloat(t: Node) -> void:
 	v.freeze = true
 	await t.sec(0.5)
 	for e: int in [1, -1]:
-		_tower(v, {"side": e, "x": -12.0, "y": 3.4, "r": 1.1, "tiers": 2, "roof": "dome", "doors": 0})
-	var r := Balcony.whole(_ship(v), 3.4, {"n": 2, "where": "mid"})
+		_tower(v, {"side": e, "x": -12.0, "y": _y("galleon", 3), "r": 1.1, "tiers": 2, "roof": "dome", "doors": 0})
+	var r := Balcony.whole(_ship(v), _y("galleon", 3), {"n": 2, "where": "mid"})
 	t.ok(r.has("data"), "между башнями балкон на всю корму")
 	if r.has("data"):
 		v.attach("plank", r.xf, r.size, r.data)

@@ -1050,10 +1050,12 @@ func _tack(dt: float) -> float:
 		_board_t = -1.0
 		return s.course
 	if _board_t < 0.0:
-		_board = signf(d + 0.01)
+		# Курс почти точно на ветер: ложатся на тот борт, куда нос уже смотрит.
+		_board = signf((d if absf(d) > 0.3 else angle_difference(up, ship.global_rotation.y)) + 0.01)
 		_board_t = 38.0
 		G.say(Lang.t("%s: ветер в лоб, идём галсами") % m.name)
-	_board_t -= dt
+	# Тяжёлое судно уваливает долго: время галса идёт, когда оно уже легло на него. Иначе рулевой крутит носом у ветра и стоит.
+	_board_t -= dt * (1.0 if absf(angle_difference(ship.global_rotation.y, up + 1.12 * _board)) < 0.5 else 0.25)
 	if _board_t <= 0.0:
 		_board = -_board
 		_board_t = 38.0

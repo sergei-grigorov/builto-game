@@ -155,6 +155,8 @@ static func rise(v: Vehicle, at: Vector3) -> float:
 ## Спущено ли с борта до воды то, по чему лезут.
 static func let_down(v: Vehicle) -> bool:
 	for p in v.climbs:
+		if p.data.has("of"):
+			continue  # прибита внутри судна: лестница из люка в трюм
 		if p.item == "ladder" or p.data.get("form", "") == "hang":
 			var b := v.global_transform * p.xf * Vector3(0, -p.size.y * 0.5, 0)
 			if b.y < G.water.level(b) + 0.7:

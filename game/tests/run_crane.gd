@@ -130,10 +130,7 @@ func run(t: Node, seed_v: int) -> void:
 	var ys := {}
 	for q in ship.decks:
 		ys[q.data.y] = true
-	var top := 0.0
-	for y: float in ys:
-		if y < 5.0:
-			top = maxf(top, y)
+	var top := float(Shipwright.PLANS.galleon.decks[-3])  # главная палуба: выше только юты
 	for q in ship.decks:
 		if q.data.y == top and absf(float(q.data.at[0]) - 1.0) < 1.3 and int(q.data.strip) == Yard.strips(ship) / 2:
 			hole = q
@@ -161,7 +158,8 @@ func run(t: Node, seed_v: int) -> void:
 	if tied.size() == 1:
 		await Y._look(t, v.global_transform * (tied[0] as Build.Piece).xf.origin, v.global_basis * Vector3(2, 1.8, 1.6), "c_lash")
 	# Гак над люком снимает сетку.
-	var net: Build.Piece = load("res://tests/run_fit.gd").new()._part(v, "grate")
+	var nets := v.parts.filter(func(q: Build.Piece) -> bool: return q.data.get("form", "") == "grate" and not q.data.has("sump"))
+	var net: Build.Piece = nets[0] if not nets.is_empty() else null
 	if net:
 		v.rig.put("pulley", Transform3D.IDENTITY, Props.size("pulley"), {"on": [int(v.rig.spars[0].data.rid), 0, 0, 0], "rid": Rig.fresh(), "len": 1.0})
 		await t.sec(0.5)
@@ -172,4 +170,4 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(near.get("name", "") == "сетку люка", "гак видит сетку")
 		v.rig.crane.hook(pl)
 		await t.sec(0.3)
-		t.ok(load("res://tests/run_fit.gd").new()._part(v, "grate") == null, "сетка снята краном")
+		t.ok(not net in v.parts, "сетка снята краном")

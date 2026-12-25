@@ -214,7 +214,7 @@ func _wave() -> void:
 		v.flood(0.0)
 		for i in 40:
 			await T.sec(0.5)
-			G.water.amp = 0.9
+			G.water.amp = 0.14 + 2.2 * 0.62  # как в настоящий шторм, см. Sky
 		got["storm%d" % int(open)] = v.water
 		for i in 24:
 			G.water.amp = 0.32

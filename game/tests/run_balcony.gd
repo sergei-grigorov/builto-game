@@ -50,7 +50,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.give("wedge", 200)
 	Yard.place = "out"
 	Yard.mode["out"] = (Yard.MODES.out as Array).find("balcony")
-	var lv := 1.25
+	var lv := float(Shipwright.PLANS.ketch.decks[-1])
 	var n := 0
 	for k in 5:
 		Yard.touch()
@@ -82,25 +82,25 @@ func run(t: Node, seed_v: int) -> void:
 		return
 	var skins := v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "skin").size()
 	var bp: Build.Piece = bal[0]
-	var mid := s.xf * Vector3(-7.5, 2.0, 0.6)
+	var mid := s.xf * Vector3(-7.5, lv + 0.75, 0.6)
 	await Y._look(t, mid, s.xf.basis * Vector3(-4.0, 1.4, 4.0), "bl_hand")
 	P.set_physics_process(false)
-	Balcony.door(Yard.ship_of(q), bp, Vector3(-4.1, 2.0, 1.9))
+	Balcony.door(Yard.ship_of(q), bp, Vector3(-4.1, lv + 0.75, 1.9))
 	await t.sec(0.4)
 	var skins2 := v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "skin").size()
 	bal = v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "balcony")
 	t.ok((bal[0].data.doors as Array).size() == 1, "дверь прорублена: досок было %d, стало %d" % [skins, skins2])
 	var d0: Dictionary = bal[0].data.doors[0]
 	t.ok(d0.has("l") and float(d0.u) - Jamb.WIDE * 0.5 - float(bal[0].data.a) > 0.6 and float(bal[0].data.b) - float(d0.u) - Jamb.WIDE * 0.5 > 0.6, "дверь стоит по борту и не у самых перил")
-	await Y._look(t, s.xf * Vector3(-4.1, 2.3, 2.0), s.xf.basis * Vector3(-1.2, 0.8, 3.0), "bl_door")
+	await Y._look(t, s.xf * Vector3(-4.1, lv + 1.05, 2.0), s.xf.basis * Vector3(-1.2, 0.8, 3.0), "bl_door")
 	P.set_physics_process(false)
 	# Встать на балкон и открыть дверь.
-	P.global_position = s.xf * Vector3(-7.0, 1.25 + 0.4, 0.9)
+	P.global_position = s.xf * Vector3(-7.0, lv + 0.4, 0.9)
 	P.reset_physics_interpolation()
 	P.set_physics_process(true)
 	await t.sec(0.8)
 	var y := (s.xf.affine_inverse() * P.global_position).y
-	t.ok(absf(y - 1.40) < 0.2, "игрок стоит на балконе: %.2f" % y)
+	t.ok(absf(y - lv - 0.15) < 0.2, "игрок стоит на балконе: %.2f" % y)
 	t.hold("")
 	var dd: Dictionary = bal[0].data.doors[0]
 	var dt: Transform3D = s.host.global_transform * (bal[0] as Build.Piece).xf

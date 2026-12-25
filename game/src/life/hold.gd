@@ -116,6 +116,7 @@ static func racks(v: Vehicle) -> Array:
 	var wide: Dictionary = deck.wide
 	# Что обходим.
 	var shun := []
+	var beds := []  # спят вдоль судна: два метра от головы до ног, поперёк узко
 	for p in v.parts:
 		var o := p.xf.origin
 		if absf(o.y - y) > 2.6 and p.item != "mast":
@@ -130,7 +131,7 @@ static func racks(v: Vehicle) -> Array:
 	var rows := 1 if tall < 1.75 else 2 if tall < 2.6 else 3
 	if is_same(Berth.quarters(v), deck):
 		# Отдельной палубы для команды нет: груз держат в середине, нос и корма под гамаки.
-		shun.append_array((Berth.plan(v, men).beds as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.xf.origin.x, b.xf.origin.z), 0.9]))
+		beds = (Berth.plan(v, men).beds as Array).map(func(b: Dictionary) -> Vector2: return Vector2(b.xf.origin.x, b.xf.origin.z))
 		shun.append_array((Berth.plan(v, men).tables as Array).map(func(b: Dictionary) -> Array: return [Vector2(b.at.x, b.at.z), 0.9]))
 	var keys := wide.keys()
 	keys.sort()
@@ -156,7 +157,7 @@ static func racks(v: Vehicle) -> Array:
 				var x := (x1 if side > 0.0 else -x0) - 0.18 - W * 0.5
 				while x - W * 0.5 > AISLE:
 					var at := Vector2(x * side, z)
-					if shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(at) > float(s[1]) + 0.36):
+					if shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(at) > float(s[1]) + 0.36) and beds.all(func(b: Vector2) -> bool: return absf(b.x - at.x) > 0.38 + W * 0.5 or absf(b.y - at.y) > 1.0 + L * 0.5):
 						for r in rows:
 							out.append({"at": Vector3(at.x, y, at.y), "row": r, "side": side, "col": x})
 					x -= W

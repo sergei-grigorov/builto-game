@@ -319,6 +319,8 @@ func _storm(s: Squad, v: Vehicle) -> bool:
 	var up := not v.battery.open_ports(v).is_empty()
 	var acts := []
 	var shut := func() -> void:
+		if not is_instance_valid(v) or not Battery.rough():
+			return  # пока ждали ответа, шторм прошёл
 		v.battery.order("shut")
 		G.say(Lang.t("Есть задраить люки!"))
 	if up:
