@@ -275,7 +275,7 @@ func sleep(q: Build.Piece, room := false) -> void:
 		p.asleep = false
 		G.saver.save()
 		if warm:
-			G.say((Lang.t("Утро. ") if night else "") + G.sky.date_text(), "ok")
+			G.say((Lang.t("Утро. ") if absf(G.sky.hour() - 7.5) < 2.0 else "") + G.sky.date_text(), "ok")
 		if s.why != "":
 			G.say(s.why, "bad" if s.fresh < 75.0 else "")
 		elif s.good:
@@ -290,7 +290,10 @@ static func slumber(fresh: float, h: float, soft: bool, warm: bool, hungry: bool
 	var rate := (14.0 if soft else 8.5) * (1.0 if warm else 0.6) * (0.75 if hungry else 1.0) * (0.8 if wet else 1.0)
 	var top := 100.0 if soft else 80.0
 	var need := maxf(0.0, top - fresh) / rate
-	var hours := maxf(fposmod(7.0 - h, 24.0), minf(need, 6.0)) if h > 18.5 or h < 5.5 else clampf(need, 2.0, 9.0)
+	var till := fposmod(7.0 - h, 24.0)
+	var hours := maxf(till, minf(need, 6.0)) if h > 18.5 or h < 5.5 else clampf(need, 2.0, 9.0)
+	if h > 5.5 and h < 18.6 and h + hours > 19.5:
+		hours = till if h > 14.5 else 19.5 - h  # лёг под вечер - спит до утра, а не до полуночи; лёг днём - встанет вечером
 	var out := maxf(fresh, minf(top, fresh + hours * rate))
 	var why := ""
 	if not warm:

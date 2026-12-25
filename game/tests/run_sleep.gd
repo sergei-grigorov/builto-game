@@ -106,6 +106,15 @@ func run(t: Node, seed_v: int) -> void:
 	var s := func(soft: bool, warm: bool, hungry: bool, wet: bool) -> float: return Game.slumber(10.0, 22.0, soft, warm, hungry, wet).fresh
 	print("    ночь с 22 до 7 с бодрости 10: кровать %.0f, голодным %.0f, в холоде %.0f, земля %.0f, земля и холод %.0f, земля под дождём %.0f" % [s.call(true, true, false, false), s.call(true, true, true, false), s.call(true, false, false, false), s.call(false, true, false, false), s.call(false, false, false, false), s.call(false, true, false, true)])
 	t.ok(s.call(true, true, false, false) == 100.0 and s.call(false, true, false, false) < 82.0 and s.call(false, false, false, false) < s.call(false, true, false, true), "холод, голод и дождь мешают")
+	# Среди ночи после вечернего сна не вскакивают.
+	var ends := PackedStringArray()
+	var odd := 0
+	for hh: float in [6.0, 9.0, 12.0, 14.0, 15.0, 17.6, 18.4, 19.0, 23.0, 3.0]:
+		for f: float in [5.0, 40.0, 65.0]:
+			var up := fposmod(hh + float(Game.slumber(f, hh, false, true, false, false).hours), 24.0)
+			ends.append("%.0f->%.1f" % [hh, up])
+			odd += int(up > 19.6 or up < 5.4)
+	t.ok(odd == 0, "просыпается утром или днём: %s" % ", ".join(ends))
 	# Гамак.
 	G.sky.time = floorf(G.sky.time) + 22.0 / 24.0
 	P.fresh = 30.0
