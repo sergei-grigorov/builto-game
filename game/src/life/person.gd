@@ -497,6 +497,16 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 			_way = Route.leave(site, global_position)  # стены выросли вокруг: выбирается наружу
 			_pause = 0.0
 			return dir
+		for r: Array in all:
+			if Route.gap(r, global_position) < -0.15 and Route.gap(r, to) > 0.0:
+				# В чужом доме: гостил, стряпал или работал. Выходит в дверь, а не ломится сквозь стену.
+				var g := _door_of(r)
+				_way = Doorway.out(g, global_position) if not g.is_empty() and Doorway.inside(g, global_position) else Route.leave(r, global_position)
+				if not _way.is_empty():
+					_gate = g
+					_path.clear()
+					_pause = 0.0
+					return dir
 		all.append_array(Route.stacks(village))
 		_high = _high.filter(func(h: Array) -> bool: return float(h[1]) > Route._now())
 		for h: Array in _high:
@@ -512,6 +522,15 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 		_aimed = Vector3.INF
 	var go := (_path[0] - global_position) * Vector3(1, 0, 1)
 	return go if go.length() > 0.05 else dir
+
+
+## Дорога наружу из дома с таким следом.
+func _door_of(r: Array) -> Dictionary:
+	var c := (r[3] as Transform3D).origin
+	for d: Vector3 in G.folk.dwellings(village):
+		if G.flat(d - c).length() < 2.6 and absf(d.y + 0.4 - global_position.y) < 1.7:
+			return Doorway.of(village, d + Vector3(0, 0.4, 0))
+	return {}
 
 
 ## Упёрся и стоит: сперва ищет другую дорогу, в третий раз кладёт ношу и отходит.

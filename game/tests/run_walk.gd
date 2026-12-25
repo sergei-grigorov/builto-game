@@ -103,6 +103,26 @@ func _routes(t: Node, v: Dictionary) -> void:
 			most = maxf(most, way / maxf(4.0, G.flat(from - to).length()))
 			if way >= 160.0:
 				bad.append([from, to, trace.slice(0, 40).map(func(e: Array) -> Array: return [snapped((e[0] as Vector3).x - v.fire.x, 0.1), snapped((e[0] as Vector3).z - v.fire.z, 0.1), e[1]])])
+	# Вплотную к стройке и к домам: ни одна прямая не режет стен.
+	var cut := 0
+	for r: Array in all.slice(0, 6):
+		for k in 400:
+			var pts := []
+			for e in 2:
+				var a := float(hash([k, e])  % 6283) / 1000.0
+				var d := Vector3(cos(a), 0, sin(a)) * 9.0
+				var p: Vector3 = (r[3] as Transform3D) * d
+				var o := Route.outside(r, (r[3] as Transform3D).origin.lerp(p, float(hash([e, k]) % 100) / 100.0), 0.05 + float(hash([k, e, 1]) % 100) / 80.0)
+				pts.append(o)
+			var p: Vector3 = pts[0]
+			for q in Route.around(pts[0], pts[1], all):
+				if Route.crosses(r, p, q, -0.2):
+					cut += 1
+					if cut < 5:
+						print("    режет: ", r[0] * pts[0], " -> ", r[0] * pts[1], " запас ", Route.gap(r, pts[0]), " ", Route.gap(r, pts[1]), " путь ", Array(Route.around(pts[0], pts[1], all)).map(func(e: Vector3) -> Vector3: return r[0] * e), " соседи ", all.map(func(o: Array) -> float: return snappedf(minf(Route.gap(o, pts[0]), Route.gap(o, pts[1])), 0.01)), " след ", r[1], " ", r[2])
+					break
+				p = q
+	t.ok(cut == 0, "от самой стены путь не режет дом: %d раз" % cut)
 	var t0 := Time.get_ticks_usec()
 	for k in 200:
 		Route.around(v.fire + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * (6.0 + k * 0.1), doors[k % doors.size()], all)
@@ -248,6 +268,7 @@ func _site(t: Node, v: Dictionary) -> void:
 		var p: Vector3 = t.ground(f.x + cos(i * 0.8) * 4.0, f.z + sin(i * 0.8) * 4.0)
 		G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis(Vector3.UP, i * 0.8), p + Vector3(0, 0.3, 0)), Vector3.ZERO)
 	var inside := {}
+	var last := {}
 	var air := {}
 	var walk := {}
 	var stuck := {}
@@ -263,8 +284,11 @@ func _site(t: Node, v: Dictionary) -> void:
 		G.sky.time = floorf(G.sky.time) + 0.45
 		for q: Person in _men(v):
 			var k := q.get_instance_id()
-			if Route.gap(site, q.global_position) < -0.15 and G.flat(q.global_position - G.player.global_position).length() < 21.0:
+			if Route.gap(site, q.global_position) < -0.45 and G.flat(q.global_position - G.player.global_position).length() < 21.0:
+				if not inside.has(k):
+					print("    внутри: %s %s, шаг %s, цель от стены %.1f, стена %.2f, углов %d, дорожка %d, упирался %d, на полу %s, у стены %s, высота %.2f, был %s" % [q.pname, q.state, str(q._steps[0].do) if not q._steps.is_empty() else "-", Route.gap(site, q._goal), Route.gap(site, q.global_position), q._path.size(), q._way.size(), q._path_v, q.is_on_floor(), q.is_on_wall(), q.global_position.y - G.world.top(q.global_position.x, q.global_position.z), last.get(k, "")])
 				inside[k] = float(inside.get(k, 0.0)) + 0.2
+			last[k] = "%.1f %s %d" % [Route.gap(site, q.global_position), str(q._steps[0].do) if not q._steps.is_empty() else q.state, q._path.size()]
 			var y := G.world.top(q.global_position.x, q.global_position.z)
 			if q.global_position.y - y > 0.75 and Route.gap(site, q.global_position) < 1.5:
 				air[k] = float(air.get(k, 0.0)) + 0.2

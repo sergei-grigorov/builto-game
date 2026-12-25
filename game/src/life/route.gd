@@ -201,7 +201,28 @@ static func crosses(r: Array, a: Vector3, b: Vector3, m: float) -> bool:
 
 ## Точки пути от a до b в обход следов, кратчайшие. b в списке последняя.
 ## Берутся только те дома, которые правда мешают: задел новый по дороге - добавляется и он, и путь ищется заново.
-static func around(a: Vector3, b: Vector3, all: Array) -> PackedVector3Array:
+static func around(from: Vector3, to: Vector3, all: Array) -> PackedVector3Array:
+	# След берётся с запасом, по торцам брёвен: кто прижался к стене, тот формально уже в нём. Сперва отходит на шаг.
+	var a := _off(from, all)
+	var b := _off(to, all)
+	var out := _between(a, b, all)
+	if a != from:
+		out.insert(0, a)
+	if b != to:
+		out.append(to)
+	return out
+
+
+static func _off(p: Vector3, all: Array) -> Vector3:
+	for r: Array in all:
+		var g := gap(r, p)
+		if g > -0.45 and g < 0.04:
+			var o := outside(r, p, 0.16)
+			return p if all.any(func(e: Array) -> bool: return gap(e, o) < 0.04) else o  # дома стоят вплотную: отходить некуда
+	return p
+
+
+static func _between(a: Vector3, b: Vector3, all: Array) -> PackedVector3Array:
 	var near := []
 	for r: Array in all:
 		if gap(r, a) >= 0.0 and gap(r, b) >= 0.0:
@@ -230,7 +251,13 @@ static func around(a: Vector3, b: Vector3, all: Array) -> PackedVector3Array:
 
 ## Мешает ли дом идти от p к q. Кто стоит вплотную к стене, тому запас меньше: иначе от неё не отойти и к ней не подойти.
 static func _hits(r: Array, p: Vector3, q: Vector3) -> bool:
-	return crosses(r, p, q, clampf(minf(gap(r, p), gap(r, q)) - 0.03, 0.0, WIDE))
+	return crosses(r, p, q, clampf(minf(_side(r, p), _side(r, q)) - 0.03, 0.0, WIDE))
+
+
+## Запас по прямым сторонам: раздутый след - прямоугольник, и у угла круглое расстояние соврало бы.
+static func _side(r: Array, p: Vector3) -> float:
+	var q: Vector3 = (r[0] as Transform3D) * p
+	return maxf(absf(q.x) - float(r[1]), absf(q.z) - float(r[2]))
 
 
 ## Кратчайший путь по углам домов on. Не нашёлся - напрямик.
