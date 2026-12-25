@@ -94,6 +94,10 @@ func _process(dt: float) -> void:
 				_build_cell(k)
 			quota -= 1
 	_fall(dt)
+	_veil_t -= dt
+	if _veil_t < 0.0 and G.player != null:
+		_veil_t = 0.12
+		_veil(G.player.eye())
 	if not _fresh.is_empty():
 		_fresh_t -= dt
 		if _fresh_t < 0.0:
@@ -171,6 +175,48 @@ func _free_cell(k: Vector2i) -> void:
 ## 0 - рядом, 1 - поодаль с тенью, 2 - дальше, без тени (вид тот же, что у 1).
 func _lod_of(ring: int) -> int:
 	return ring if ring < 2 else 2
+
+
+var _veiled: Array[MeshInstance3D] = []  # деревья рядом с игроком: стоят отдельно от своей клетки
+var _veil_t := 0.0
+
+
+## Деревья, до кроны которых рукой подать, рисует свой материал: у него листва вплотную к глазам тает, и в ель можно зайти.
+## Из общего множества такое дерево на это время пропадает - по месту, см. near_a в leaf.gdshaderinc.
+func _veil(eye: Vector3) -> void:
+	var near := []
+	var c := cell(eye)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var k := c + Vector2i(dx, dz)
+			for it: Dictionary in _near.get(k, {}).get("items", []):
+				var d: Dictionary = FloraDefs.LIST[it.k]
+				if d.t != "tree" or chops.has(it.id):
+					continue
+				var far := G.flat(it.p - eye).length() - float(CROWN.get(d.m, 1.5)) * float(it.s)
+				if far < 1.6 and absf(it.p.y - eye.y) < 12.0:
+					near.append([far, _mesh_name(d, it, _near[k].lod), item_xf(it)])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var at := PackedVector2Array()
+	for i in 4:
+		if i >= near.size() or not G.live_mat(near[i][1], true) == G.mat("leaf"):
+			at.append(Vector2(1e9, 1e9))
+			if i < _veiled.size():
+				_veiled[i].visible = false
+			continue
+		if i >= _veiled.size():
+			var n := MeshInstance3D.new()
+			n.material_override = G.mat("leaf_near")
+			Shade.cast(n, false)
+			add_child(n)
+			_veiled.append(n)
+		_veiled[i].mesh = G.mesh(near[i][1])
+		_veiled[i].transform = near[i][2]
+		_veiled[i].visible = true
+		at.append(G.flat((near[i][2] as Transform3D).origin))
+	var m := G.mat("leaf")
+	m.set_shader_parameter("near_a", Vector4(at[0].x, at[0].y, at[1].x, at[1].y))
+	m.set_shader_parameter("near_b", Vector4(at[2].x, at[2].y, at[3].x, at[3].y))
 
 
 var _half: Dictionary = {}  # клетка, в которой растения уже посчитаны, но ещё не расставлены: {k, ...}
@@ -1004,7 +1050,9 @@ func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
 	n.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
-		G.model(cn, n)
+		var crown := G.model(cn, n)
+		if G.live_mat(cn, true) == G.mat("leaf"):
+			crown.material_override = G.mat("leaf_near")
 	return n
 
 

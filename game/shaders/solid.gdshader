@@ -11,7 +11,7 @@ uniform float gloss = 1.0; // во сколько раз ярче блик: у �
 void vertex() {
 	kind = floor(UV.x + 0.5);
 	vec4 col = COLOR;
-	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME, CAMERA_POSITION_WORLD);
+	float show = sway(VERTEX, col, UV, MODEL_MATRIX, kind, TIME);
 	COLOR = col;
 	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
