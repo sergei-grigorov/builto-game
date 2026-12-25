@@ -36,7 +36,6 @@ static func look(q: Build.Piece) -> Dictionary:
 	var deck := (sx.affine_inverse() * ((d.p as Build.Piece).xf * (d.e as Vector3))).y if not d.is_empty() else 1.0
 	var fore: Build.Piece = null
 	var last := true
-	var room := x + s.len() * 0.5 + 1.4  # до кормы или до следующей мачты
 	for p in s.masts:
 		if p == mast or p.data.has("beam") or p.item != "mast" and p.data.get("step", "") == "":
 			continue
@@ -44,41 +43,11 @@ static func look(q: Build.Piece) -> Dictionary:
 			fore = p
 		if float(p.data.get("x", 0.0)) < x - 0.3:
 			last = false
-			room = minf(room, x - float(p.data.x) - 0.55)
-	return {"mast": mast, "rig": rig, "s": s, "sx": sx, "x": x, "deck": deck, "top": o.y + mast.size.x * 0.5, "th": maxf(mast.size.y, mast.size.z), "fore": fore, "last": last, "room": room, "kind": str(mast.data.get("rig", "")), "wide": float(Yard.design(s, x, float(s.keel.data.get("w", 1.0)), float(s.keel.data.get("h", 1.0))).w)}
+	return {"mast": mast, "rig": rig, "s": s, "sx": sx, "x": x, "deck": deck, "top": o.y + mast.size.x * 0.5, "th": maxf(mast.size.y, mast.size.z), "fore": fore, "last": last, "wide": float(Yard.design(s, x, float(s.keel.data.get("w", 1.0)), float(s.keel.data.get("h", 1.0))).w)}
 
 
 static func yard_long(k: Dictionary, t: Array) -> float:
-	return clampf(float(k.wide) * 2.9, 2.4, 24.0) * float(t[2])
-
-
-## Вид парусов мачты: пусто - прямые, а у последней ещё и бизань. topgaff - гафельный, над ним прямой марсель.
-static var KINDS: Dictionary = Lang.deep({"": "Прямые", "gaff": "Гафельный", "topgaff": "Гафель и марсель", "cog": "Один большой", "lateen": "Латинский", "lug": "Люгерный"})
-
-
-## С какого яруса на мачте прямые паруса. 9 - их нет.
-static func from_tier(kind: String) -> int:
-	return {"": 0, "cog": 0, "topgaff": 1}.get(kind, 9)
-
-
-static func has_boom(kind: String, last: bool) -> bool:
-	return kind != "cog" and (kind != "" or last)
-
-
-## Ярусы рей этой мачты. У старинной - один большой парус во всю высоту.
-static func rows(kind: String, free: float) -> Array:
-	return [[free - 1.1, minf(free - 2.9, 11.0), 1.12]] if kind == "cog" else tiers(free)
-
-
-## Косой парус мачты: {l - гик, y - его высота, sail - что записать парусу}.
-static func aftsail(s: Yard.Ship, kind: String, x: float, room: float, deck: float, top: float) -> Dictionary:
-	var by := boom_y(s, x, deck, room)
-	var l := snappedf(clampf(room * (0.94 if kind in ["lateen", "lug"] else 1.0), 1.6, 9.0 if kind == "" else 14.0), 0.1)
-	var h := maxf(1.2, (top - by - 0.4) * ((0.60 if tiers(top - deck).size() > 1 else 0.8) if kind == "" else float({"gaff": 0.88, "topgaff": 0.62, "lateen": 1.14, "lug": 0.96}[kind])))
-	var sail := {"h": snappedf(h, 0.01), "n": maxi(2, ceili(l * h * 0.8 * SAIL_K)), "gaff": true}
-	if kind in ["lateen", "lug"]:
-		sail.cut = kind
-	return {"l": l, "y": by, "sail": sail}
+	return clampf(float(k.wide) * 2.9, 2.4, 15.0) * float(t[2])
 
 
 ## Всё, что можно сделать с этой мачтой, по порядку: {k - вид, name, sort, need: {вещь: сколько}, done, fn}.
@@ -132,8 +101,8 @@ static func all(q: Build.Piece) -> Array:
 				have.data.up = 0.0
 				rig.dirty = true})
 	# Реи и прямые паруса ярусами.
-	var t := rows(k.kind, float(k.top) - float(k.deck))
-	for i in range(from_tier(k.kind), t.size()):
+	var t := tiers(float(k.top) - float(k.deck))
+	for i in t.size():
 		var e: Array = t[i]
 		var y := float(k.deck) + float(e[0])
 		var p := _spar(rig, sx, rid, y, float(k.top) - float(k.deck), i)
@@ -148,20 +117,20 @@ static func all(q: Build.Piece) -> Array:
 			p.data.sail = {"h": snappedf(h, 0.01), "n": maxi(1, ceili(L * h * SAIL_K))}
 			rig.dirty = true})
 	# Бизань: гик и гафель позади последней мачты.
-	if has_boom(k.kind, k.last):
-		var cut := aftsail(s, k.kind, x, float(k.room), float(k.deck), float(k.top))
-		var L := float(cut.l)
-		var bare: bool = k.kind in ["lateen", "lug"]
+	if k.last:
+		var room := x + s.len() * 0.5 + 1.4
+		var L := snappedf(clampf(room, 1.6, 9.0), 0.1)
+		var by := boom_y(s, x, float(k.deck))
+		var h := maxf(1.2, (float(k.top) - by - 0.4) * (0.60 if t.size() > 1 else 0.8))
 		var p: Build.Piece = null
 		for o in rig.spars:
 			if o.fix == "boom" and int(o.data.get("mast", -1)) == rid:
 				p = o
-		var at := sx * Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - float(k.th) * 0.5 - 0.05 - L * 0.5, float(cut.y), 0))
-		out.append({"k": "boom", "xf": at, "size": Vector3(L, 0.13, 0.13), "name": Lang.t("Косой рей") if bare else Lang.t("Гик бизани") if k.last else Lang.t("Гик"), "sort": Lang.t("Реи и паруса"), "need": {"log": maxi(1, ceili(L / 4.2)), "rope": 1}, "done": p != null, "fn": func() -> void:
-			rig.put("boom", at, Vector3(L, 0.13, 0.13), {"mast": rid, "rid": Rig.fresh(), "up": 0.0, "off": snappedf(float(k.th) * 0.5, 0.01)})})
-		var name := Lang.t("Латинский парус") if k.kind == "lateen" else Lang.t("Люгерный парус") if k.kind == "lug" else Lang.t("Бизань с гафелем") if k.last else Lang.t("Гафельный парус")
-		out.append({"k": "gaff", "name": name, "sort": Lang.t("Паруса"), "need": {"sailcloth": int(cut.sail.n), "log": 1, "rope": 1}, "done": p != null and p.data.has("sail"), "no": "" if p else Lang.t("сначала косой рей") if bare else Lang.t("сначала гик"), "fn": func() -> void:
-			p.data.sail = (cut.sail as Dictionary).duplicate()
+		var at := sx * Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - float(k.th) * 0.5 - 0.05 - L * 0.5, by, 0))
+		out.append({"k": "boom", "xf": at, "size": Vector3(L, 0.13, 0.13), "name": Lang.t("Гик бизани"), "sort": Lang.t("Реи и паруса"), "need": {"log": maxi(1, ceili(L / 4.2)), "rope": 1}, "done": p != null, "fn": func() -> void:
+			rig.put("boom", at, Vector3(L, 0.13, 0.13), {"mast": rid, "rid": Rig.fresh(), "up": 0.0})})
+		out.append({"k": "gaff", "name": Lang.t("Бизань с гафелем"), "sort": Lang.t("Паруса"), "need": {"sailcloth": maxi(2, ceili(L * h * 0.8 * SAIL_K)), "log": 1, "rope": 1}, "done": p != null and p.data.has("sail"), "no": "" if p else Lang.t("сначала гик"), "fn": func() -> void:
+			p.data.sail = {"h": snappedf(h, 0.01), "n": maxi(2, ceili(L * h * 0.8 * SAIL_K)), "gaff": true}
 			rig.dirty = true})
 	# Бегучий такелаж к тому, что уже висит.
 	for r: Dictionary in running(q):
@@ -186,10 +155,10 @@ static func all(q: Build.Piece) -> Array:
 
 
 ## Высота гика: над палубой с запасом на рост и выше борта и перил юта, над которыми он ходит.
-static func boom_y(s: Yard.Ship, x: float, deck: float, room := INF) -> float:
+static func boom_y(s: Yard.Ship, x: float, deck: float) -> float:
 	var y := deck + 1.75
 	for st in s.stations:
-		if st.has("p") and float(st.x) < x and float(st.x) > x - room - 0.3:
+		if st.has("p") and float(st.x) < x:
 			y = maxf(y, minf(float(st.top[0]), float(st.top[1])) + Shaped.KEEL.x * 0.5 + 1.2)
 	return y
 

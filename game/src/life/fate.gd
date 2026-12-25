@@ -198,33 +198,12 @@ static func haven(v: Dictionary) -> Dictionary:
 	return best
 
 
-## Дети остались без взрослых: их берут к себе ближайшие соседи. b.kids - кто, skip - откуда ушли.
-static func shelter(b: Dictionary, p: Vector3, skip := "") -> void:
-	var list: Array = b.get("kids", [])
-	b.erase("kids")
-	if list.is_empty():
-		return
-	var to := haven({"id": skip, "p": p})
-	if to.is_empty():
-		var bd := INF
-		for w in G.folk.around(p, 4):
-			var d := G.flat(w.p).distance_to(G.flat(p))
-			if w.id != skip and d < bd:
-				bd = d
-				to = w
-	if not to.is_empty():
-		Kin.settle_kids(to, list)
-
-
 ## Последние ушли: место ничьё. Репутации, долгов и вражды здесь больше нет.
 static func desert(v: Dictionary, t: float) -> void:
 	var why: String = v.ebb.why if v.has("ebb") else "trade"
 	v.empty = t
 	v.left = why
 	Kin.blame(v, why if int(v.pop) > 0 or v.has("ebb") else "alone")
-	var left := {}
-	Kin.bring(v, left)
-	shelter(left, v.p, v.id)
 	Kin.clear(v)
 	v.quest = {}
 	v.rep = 0

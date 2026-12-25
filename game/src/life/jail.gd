@@ -674,9 +674,6 @@ func _warden(dt: float) -> void:
 
 ## Отсидел: снова житель. Чужой, которого сюда сдал отряд, тоже остаётся здесь.
 static func freed(v: Dictionary, c: Dictionary) -> void:
-	if c.has("mate"):
-		Foray.let_out(Foray._key(c))  # человек из отряда игрока: ему есть куда возвращаться
-		return
 	var m := {"village": c.get("from", v.id), "index": int(c.index), "name": c.get("name", "")}
 	if c.has("who"):
 		m.who = c.who
@@ -756,9 +753,6 @@ func admit(v: Dictionary, rec: Dictionary, q: Person) -> void:
 
 ## Забрать сидельца в отряд. at - где он окажется.
 func take(v: Dictionary, c: Dictionary, at: Vector3) -> void:
-	if c.has("mate"):
-		Foray.let_out(Foray._key(c))
-		return
 	(v.convicts as Array).erase(c)
 	var q: Person = null
 	for o: Variant in _held.get(v.id, []):

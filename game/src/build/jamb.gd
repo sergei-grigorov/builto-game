@@ -6,7 +6,7 @@ class_name Jamb
 ## косяков на высотах SPAN * k / STEPS, top - есть ли притолока (в низком фальшборте её нет), deep - толщина стены}.
 
 const WIDE := 0.80
-const TALL := 1.95
+const TALL := 1.84
 const SPAN := 2.10
 const STEPS := 6
 const FREE := 0.65  # от косяка до угла судна и до конца балкона
@@ -317,7 +317,6 @@ static func make_way(s: Yard.Ship, doors: Array, y: float) -> void:
 				stand[q] = _shift(stand[q], go)
 		v._dirty = true
 		v.rev += 1
-		v.deck_rev += 1
 
 
 static func _free(s: Yard.Ship, p: Build.Piece, group: Array, to: PackedVector2Array, keep: Array[PackedVector2Array], stand: Dictionary, walls: Array[float], by: Vector2, low: float) -> bool:

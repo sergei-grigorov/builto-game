@@ -1347,8 +1347,6 @@ class Job extends RefCounted:
 		if _t > 0.0:
 			return
 		_t = 0.4
-		if not gate.is_empty() and not _dock.is_empty():
-			_dock.at = v.global_position  # на швартовых судно понемногу ходит, сходни ходят с ним
 		_gates()
 		_canopy()
 		if not gate.is_empty() and mode != "" and (_plank == null or not is_instance_valid(_plank)) and not men.is_empty():

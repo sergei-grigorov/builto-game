@@ -71,7 +71,7 @@ func lack() -> int:
 ## Свободные для ходки. Кто на привале, под стражей, в карауле или ослаб, остаётся.
 func _spare() -> Array:
 	var s: Squad = _s.get_ref()
-	return s.mates.filter(func(m: Dictionary) -> bool: return m.job in JOBS and not m.has("haul_away") and not m.has("foray") and not m.has("halt") and not m.has("held") and not m.get("out", false) and not m.get("weak", false) and not m.get("watch", false) and not m.get("away", false) and s.person(m) != null)
+	return s.mates.filter(func(m: Dictionary) -> bool: return m.job in JOBS and not m.has("haul_away") and not m.has("halt") and not m.has("held") and not m.get("out", false) and not m.get("weak", false) and not m.get("watch", false) and not m.get("away", false) and s.person(m) != null)
 
 
 ## Собраться за лесом. true - ходка идёт или собирается, самому туда бежать не надо.
