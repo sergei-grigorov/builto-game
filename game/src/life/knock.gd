@@ -404,8 +404,10 @@ class Visit:
 	func _leave(dt: float) -> bool:
 		var there := Knock.come(mind, q, dt, home.at, Knock.STORM)
 		for g: Dictionary in _shuts.duplicate():
-			# Отошёл за порог - прикрыл дверь.
-			if there or ((mind.post.at as Vector3).z - (g.from as Vector3).z) * float(g.e) < 0.05:
+			# Отошёл за порог - прикрыл дверь. Не дошагнул - ещё не закрывает: иначе тут же открыл бы её снова и оставил настежь.
+			var way_: Array = mind.visit.get("path", [])
+			var in_door: bool = not way_.is_empty() and way_[0].has("gate")
+			if there or not in_door and ((mind.post.at as Vector3).z - (g.from as Vector3).z) * float(g.e) < 0.05:
 				_shuts.erase(g)
 				var p := Knock.leaf(v, g)
 				if p and Shaped.ajar(p.data, g.i) and not Knock.broke(p.data, g.i):

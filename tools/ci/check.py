@@ -6,7 +6,8 @@
 
 Пачка: «сценарий,буквы,минуты,пометки» через точку с запятой. Полный список - check.list. Строка «прогоны: elder jes; shop o; menu»
 в сообщении коммита оставляет только названное; «save +BUILTO_RELOAD» - то же с такой переменной окружения, «shipyard k13 =1700» - с таким
-пределом в секундах, «defend c @11» - с зерном 11, «camp @7б» - повтор с обычным зерном (у него своё имя в журналах).
+пределом в секундах, «defend c @11» - с зерном 11, «camp @7б» - повтор с обычным зерном (у него своё имя в журналах),
+отдельный «!» - один заход, даже если провал.
 """
 import json
 import os
@@ -48,8 +49,8 @@ def wanted(full, text):
         return full
     out = []
     for p in asked:
-        env = [w[1:] for w in p if re.fullmatch(r"\+BUILTO_\w+", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}|@\d{1,6}\w?", w)]
-        p = [w for w in p if w[0] not in "+=@"]
+        env = [w[1:] for w in p if re.fullmatch(r"\+BUILTO_\w+", w)] + [w for w in p if re.fullmatch(r"=\d{2,4}|@\d{1,6}\w?|!", w)]
+        p = [w for w in p if w[0] not in "+=@!"]
         was = len(out)
         same = [q for q in full if q[0] == p[0]]
         if len(p) == 1:
@@ -162,7 +163,7 @@ def check(job):
         if not bad:
             return row(what, tag, rc, total, turn, note, [first] if first else [], []), True, ""
         # Ошибка в коде случайной не бывает, а замерший прогон второй раз съест столько же.
-        if errs or rc == 124 or turn == 2 or sec > AGAIN:
+        if errs or rc == 124 or turn == 2 or sec > AGAIN or "!" in flags:
             return row(what, tag, rc, total, turn, note, fails, errs), False, text
         first = "заход 1: " + "; ".join(fails or [why])
     raise AssertionError

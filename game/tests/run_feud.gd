@@ -44,7 +44,7 @@ func _feud(t: Node, v: Dictionary) -> void:
 	await t.sec(1.0)
 	var q: Person = null
 	for o in G.folk.people:
-		if not o.kid and not o.woman:
+		if not o.kid and not o.woman and is_same(o.village, v) and not o.guest:
 			q = o
 	q.hurt(4.0, P.global_position, P)
 	t.ok((v.feuds as Array).size() == 1, "обида записана: %s" % str(v.feuds))

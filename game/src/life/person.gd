@@ -264,6 +264,12 @@ func _physics_process(dt: float) -> void:
 			var to := _follow(dt)
 			if to != Vector3.INF:
 				_yaw = Creature.glide(self, to.normalized(), _wade(1.25 if _load.visible else 1.6, dt) if to != Vector3.ZERO else 0.0, _yaw, dt, DRAFT * scale.y)
+		elif not dead and _steps.is_empty() and state != "sleep" and village.has("fire") and G.flat((village.fire as Vector3) - global_position).length() > 30.0:
+			# Дело в лесу кончилось, а земля тут ещё не построена: идёт домой, а не стоит столбом, пока не подойдёт игрок.
+			var home_ := _over_land(village.fire, dt)
+			if home_ != global_position:
+				state = "walk"
+				_yaw = Creature.glide(self, ((home_ - global_position) * Vector3(1, 0, 1)).normalized(), _wade(1.45, dt), _yaw, dt, DRAFT * scale.y)
 		return
 	_t -= dt
 	if collision_mask == 0 and not brain is Tavern.Guest:
@@ -1169,6 +1175,9 @@ func _free_will() -> void:
 	state = "idle"
 	_t = 0.0
 	if b.ghost:
+		if Leaver.wants(self, b):
+			Leaver.send(self)
+			return
 		G.folk.people.erase(self)
 		queue_free()
 

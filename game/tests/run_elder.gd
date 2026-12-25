@@ -670,8 +670,13 @@ func _helm() -> void:
 	print("    ", c.command("go"))
 	E.voyage._told.clear()
 	E.voyage._look()
-	T.ok(E.voyage.ask.get("v", "") != "", "доклад: порт %s, метров %s" % [G.folk.villages.get(E.voyage.ask.get("v", ""), {}).get("name", "-"), E.voyage.ask.get("far")])
-	E.voyage.answer(false)
+	# Свободный матрос идёт с этим к главе сам; послать некого - спрашивают с места.
+	var told: String = str(G.folk.report.now.get("key", ""))
+	T.ok(E.voyage.ask.get("v", "") != "" or told.begins_with("port"), "доклад: %s; порт %s, метров %s" % [told, G.folk.villages.get(E.voyage.ask.get("v", ""), {}).get("name", "-"), E.voyage.ask.get("far")])
+	if E.voyage.ask.is_empty():
+		G.folk.report._drop()
+	else:
+		E.voyage.answer(false)
 	T.ok(E.voyage.pilot.is_empty() and E.voyage._path.is_empty(), "мимо - значит мимо")
 	E.voyage.ask = {"v": w.id, "t": 1.0, "why": "food", "far": 100}
 	G.player.deck = _ship
@@ -701,6 +706,7 @@ func _helm() -> void:
 	_ship.linear_velocity = Vector3.ZERO
 	await T.sec(1.0)
 	var bread := int(v.stock.get("bread", 0))
+	G.sky.time = floorf(G.sky.time) + 1.34  # ночью не разгружают
 	print("    перед сдачей в трюме хлеба %d, запас команды %s" % [Hold.count(_ship, "bread"), c.store])
 	no = E.voyage.give_back()
 	print("    несут: ", G.folk.freight.of_ship(_ship).lots.size() if G.folk.freight.of_ship(_ship) else -1)

@@ -250,7 +250,7 @@ func _may() -> bool:
 	if p.global_position.y < G.world.top(p.global_position.x, p.global_position.z) - 3.0:
 		return false
 	return not G.folk.people.any(func(q: Person) -> bool:
-		return is_instance_valid(q) and q.brain != null and q.global_position.distance_to(p.global_position) < 40.0 and (q.brain is Envoy or q.brain is Jail.Taker or q.brain is Jail.Usher or q.brain is Exodus.Nomad and (q.brain as Exodus.Nomad).band.has("ring")))
+		return is_instance_valid(q) and q.brain != null and q.global_position.distance_to(p.global_position) < 40.0 and (q.brain is Envoy and not (q.brain as Envoy).gone or q.brain is Jail.Taker or q.brain is Jail.Usher or q.brain is Exodus.Nomad and (q.brain as Exodus.Nomad).band.has("ring")))
 
 
 static func wide(v: Dictionary) -> float:

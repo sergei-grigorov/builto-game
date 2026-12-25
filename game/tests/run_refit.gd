@@ -332,6 +332,7 @@ func _g(t: Node) -> void:
 	if not await _go(t, false):
 		return
 	var j := F.of(v)
+	print("    взялись: ", j.things.map(func(q: Dictionary) -> String: return "%s %s %d %s" % [q.k, q.st.id, int(q.st.get("n", 1)), q.w]), " место у пороха ", Hold.stow(v, "gunpowder", 0), " тара ", Hold.boxes(v).size(), " стеллажи ", Hold.racks(v).size(), " склад рядом ", s.depot.distance_to(v.global_position))
 	for i in 400:
 		j._by_clock(40.0)
 		if j.mode == "":

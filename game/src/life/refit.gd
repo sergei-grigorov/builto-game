@@ -227,7 +227,7 @@ class Job extends RefCounted:
 			return Lang.t("На берегу под караулом: %d") % things.filter(func(t: Dictionary) -> bool: return t.w in ["shore", "land"]).size()
 		if stop:
 			return Lang.t("Заканчиваем начатое")
-		return (Lang.t("Выносим на берег: %d из %d") if mode == "out" else Lang.t("Ставим на места: %d из %d")) % [n, total]
+		return (Lang.t("Выносим на берег: %d из %d") if mode == "out" else Lang.t("Ставим на места: %d из %d")) % [mini(n, total), total]
 
 	func word() -> String:
 		return (Lang.t("Разгружаем до корпуса, снять %d. Складываем рядами на берегу, у вещей караул") if mode == "out" else Lang.t("Снаряжаем судно: перенести %d, каждую вещь на своё место")) % total

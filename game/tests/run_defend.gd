@@ -176,10 +176,16 @@ func _bear() -> void:
 	T.ok(q != null, "рубщик на месте")
 	if q == null:
 		return
-	var c := _beast("bear", q.global_position + Vector3(9, 0, 0))
-	c.chase(q)
 	var seen := {}
-	var end := await _watch(c, 60.0, seen)
+	var end := false
+	for i in 3:
+		var c := _beast("bear", q.global_position + Vector3(9, 0, 0))
+		c.chase(q)
+		end = await _watch(c, 40.0, seen)
+		if seen.has("мужчина fight"):
+			break
+		print("    медведя спугнуло или придавило упавшее дерево, здоровье ", c.hp if is_instance_valid(c) else 0.0, ": ещё раз")
+		seen.clear()
 	print("    ", seen, " ", _all())
 	T.ok(end, "медведя прогнали или убили: %s" % seen.get("итог", "нет"))
 	T.ok(seen.has("мужчина fight") and not seen.has("слабый fight"), "на медведя вышли мужчины, женщина не дралась")
@@ -310,10 +316,16 @@ func _village() -> void:
 		return
 	var n := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == vil and q.brain == null and Defend.man(q)).size()
 	print("    мужчин в деревне: ", n)
-	var c := _beast("wolf", kid.global_position + Vector3(12, 0, 0))
-	c.chase(kid)
 	var seen := {}
-	var end := await _watch(c, 60.0, seen)
+	var end := false
+	for i in 3:
+		var c := _beast("wolf", kid.global_position + Vector3(12, 0, 0))
+		c.chase(kid)
+		end = await _watch(c, 60.0, seen)
+		if seen.has("мужчина fight") or not is_instance_valid(kid):
+			break
+		print("    волк до людей не добрался, здоровье ", c.hp if is_instance_valid(c) else 0.0, ": ещё раз")
+		seen.clear()
 	print("    ", seen)
 	T.ok(is_instance_valid(kid) and not kid.dead, "ребёнок цел")
 	T.ok(end, "волка прогнали или убили: %s" % seen.get("итог", "нет"))

@@ -227,19 +227,37 @@ func refresh(force := false) -> void:
 	var v := s.vessel
 	if not is_instance_valid(v) or v.bilge.keel_piece == null:
 		leaks = []
+		_hull_was = 0
 		return
 	var k := [v.get_instance_id(), v.rev]
 	if k != _key or force:
 		_key = k
 		wrecks = broken(v)
-		var was := {}
-		for l: Dictionary in leaks:
-			was[l.key] = l.get("low", false)
-		leaks = survey(yard())
-		for l: Dictionary in leaks:
-			l.low = was.get(l.key, false)
+		# Обмер борта у большого судна долгий. Внесли бочку или повесили гамак - борт прежний, мерить нечего.
+		var hull := _hull(v)
+		if hull != _hull_was or force:
+			_hull_was = hull
+			var was := {}
+			for l: Dictionary in leaks:
+				was[l.key] = l.get("low", false)
+			leaks = survey(yard())
+			for l: Dictionary in leaks:
+				l.low = was.get(l.key, false)
 	for l: Dictionary in leaks:
 		l.low = low(l)
+
+
+var _hull_was := 0
+
+
+## Приметы одного корпуса: доски, люки, шпангоуты, мешки в пробоинах. Вещи и снасти сюда не входят.
+static func _hull(v: Vehicle) -> int:
+	var h := hash(v.get_instance_id())
+	for p in v.parts:
+		var form: String = p.data.get("form", "")
+		if form != "" and not form in ["net", "flag", "chart"]:
+			h = hash([h, p.get_instance_id(), p.data.get("open", false), p.data.get("tips", 0), p.data.get("at", 0)])
+	return h
 
 
 var wrecks: Array = []  # выломанные перила и двери: {k, p, i, at}, см. Adrift
