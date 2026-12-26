@@ -152,9 +152,6 @@ func _survey() -> void:
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
 		if not v.done[i] in ["fire", "wall", "pier", "port", "mend"] and not Folk.FLEET.has(v.done[i]):
 			job.plots.append([v.plots[i][0], v.plots[i][2], 4.4 if v.done[i] in ["hall", "barrack", "tall", "tower3", "manor", "belfry", "store", "pub", "stone2", "stone3"] else 3.4])
-	for e: Array in v.get("acres", []):
-		if int(e[5]) == 0:
-			job.plots.append([e[0], e[1], minf(e[3], e[4]) * 0.45])
 	var whose := town
 	G.job(func() -> void:
 		var net := chart(job)
@@ -182,7 +179,7 @@ static func chart(job: Dictionary) -> Dictionary:
 	var half: Array[Vector2] = []
 	for l: Array in lots:
 		back.append(Quarter.xf(l).affine_inverse())
-		half.append(Quarter.size_of(l[4]) * 0.5 + Vector2(0.45, 0.45) if not (l[4] as String).begins_with("pgate") else Vector2(-1, -1))  # в ворота проходят
+		half.append(Quarter.size_of(l[4]) * 0.5 + Vector2(0.45, 0.45))
 	for i in lots.size():
 		var f := Quarter.xf(lots[i])
 		add.call(f * Vector3(0, 0, -6.4))

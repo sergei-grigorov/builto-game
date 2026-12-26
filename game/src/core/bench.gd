@@ -58,7 +58,7 @@ func _ready() -> void:
 		[Lang.t("без рук"), func() -> Callable: return _hide([G.player.hands])],
 		[Lang.t("без травы"), func() -> Callable: return _hide(G.flora._grass.values())],
 		[Lang.t("без ближних деревьев"), func() -> Callable: return _hide(_plants())],
-		[Lang.t("без дальнего леса"), func() -> Callable: return _hide(G.flora._far.values())],
+		[Lang.t("без дальнего леса"), func() -> Callable: return _hide([G.flora.field.node])],
 		[Lang.t("без бугров земли"), func() -> Callable: return _hide(_lumps())],
 		[Lang.t("без построек"), func() -> Callable: return _hide([G.build, G.fires])],
 		[Lang.t("без людей и зверей"), func() -> Callable: return _hide([G.folk, G.fauna, G.loose])],
@@ -133,7 +133,7 @@ func _swap(pairs: Dictionary) -> Callable:
 
 
 func _all() -> Array:
-	return G.flora._grass.values() + _plants() + G.flora._far.values() + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.loose, G.fires, G.hud.pad]
+	return G.flora._grass.values() + _plants() + [G.flora.field.node] + _chunks() + G.terrain._tiles.values() + _water() + [G.sky._dome, G.player.hands, G.fauna, G.folk, G.build, G.loose, G.fires, G.hud.pad]
 
 
 ## Мелкая сетка земли у ног, см. Bumps.
