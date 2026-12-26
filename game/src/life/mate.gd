@@ -257,6 +257,8 @@ func _drive(q: Person, dt: float) -> Array:
 		for l in s.boats:
 			var a := l.seat(m)
 			if not a.is_empty():
+				if Boarding.join(q, a[0], l, s.vessel if is_instance_valid(s.vessel) else null):
+					return [Vector3.ZERO, 0.0]
 				q.global_position = a[0]
 				q._yaw = float(a[1])
 				q.velocity = Vector3.ZERO
@@ -276,6 +278,8 @@ func _drive(q: Person, dt: float) -> Array:
 	if s.afloat and m.job == "follow":
 		var a := s.seat(m, dt)
 		if not a.is_empty():
+			if Boarding.join(q, a[0], s._fleet[s.mates.find(m) / 4]):
+				return [Vector3.ZERO, 0.0]
 			q.global_position = a[0]
 			q._yaw = float(a[1])
 			q.velocity = Vector3.ZERO
@@ -286,14 +290,7 @@ func _drive(q: Person, dt: float) -> Array:
 	if is_instance_valid(s.tug):
 		var a := s.tug.seat(m)
 		if not a.is_empty() and q._steps.is_empty():
-			var v := Brain.to(q, a.at)
-			if v.length() > 0.5:
-				q.state = "walk"
-				return [v.normalized(), 3.0 if v.length() > 4.0 else 1.5]
-			q._yaw = float(a.yaw)
-			q.state = "work"
-			task = "haul"
-			return [Vector3.ZERO, 0.0]
+			return Haulers.stand(self, q, a)
 	if s.sea and not shore and is_instance_valid(ship) and not ship.lost and not ship.sunk:
 		return _aboard(q, dt)
 	ship = null
@@ -717,11 +714,13 @@ func _aboard(q: Person, dt: float) -> Array:
 		down -= dt
 		q.state = "sleep"
 		return [Vector3.ZERO, 0.0]
-	if s.breaker.hand(self, q, dt):
+	if Raid.defend(self, q, dt) or s.breaker.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if s.court.aboard(self, q, dt):
 		return [Vector3.ZERO, 0.0]
-	if ship.side_ladder and ship.side_ladder.mate(self, q, dt) or Falls.mate(self, q, dt) or Weigh.mate(self, q, dt):
+	if ship.side_ladder and ship.side_ladder.mate(self, q, dt) or Falls.mate(self, q, dt) or Weigh.mate(self, q, dt) or DeckLine.mate(self, q, dt):
+		return [Vector3.ZERO, 0.0]
+	if duty.is_empty() and _tote(q, dt):
 		return [Vector3.ZERO, 0.0]
 	if duty.is_empty() and _canvas_due():
 		_sailor(q, dt)
@@ -779,7 +778,7 @@ func _canvas_due() -> bool:
 
 ## Сколько этого паруса нужно сейчас. Круто к ветру прямые паруса только толкают назад: их убирают и идут под косыми.
 func _cloth(p: Build.Piece) -> float:
-	if not s.go:
+	if not s.go or s.lee:
 		return 0.0
 	var want := s.canvas if G.sky.wind < 0.85 else minf(s.canvas, 0.35)
 	if p.fix == "yard":
@@ -818,6 +817,7 @@ func _row(q: Person, dt: float) -> bool:
 	return true
 
 
+var lined := false  # у каната или с шестом
 var weighing := false  # у якорного каната
 var _served := false  # был у пушек, надо вернуться на пост
 
@@ -853,16 +853,59 @@ func _serve(q: Person, dt: float) -> bool:
 	return true
 
 
+var _rig_at: Dictionary = {}  # где стоит, пока вяжет ванты
+
+
+## Место у мачты, которой ещё не хватает снастей: у борта, где крепятся ванты.
+func _rig_place() -> Dictionary:
+	for p: Build.Piece in ship.parts:
+		if p.item != "mast" or p.owner_id < 0 or p.data.get("step", "") == "bow":
+			continue
+		if Rigging.all(ship.piece_at(ship.shape_owner_get_shape_index(p.owner_id, 0))).any(func(e: Dictionary) -> bool: return not e.done and str(e.get("no", "")) == ""):
+			var e := 1.0 if G.rng.randf() < 0.5 else -1.0
+			return {"at": Mate.on_deck(ship, Vector3(e * ship._wide * 0.32, 0, p.xf.origin.z + 0.6)), "yaw": -e * PI * 0.5}
+	return {}
+
+
+## Привезённое шлюпкой несёт с палубы в трюм сам. true - занят этим. Ноша записана за ним: уйдёт из виду - не пропадёт.
+func _tote(q: Person, dt: float) -> bool:
+	if not m.has("tote"):
+		return false
+	var a: Array = m.tote
+	q._carry(str(a[0]))
+	var h := Freight.hatch_of(ship)
+	if not _walk(q, {"at": h.deck if h.flat else h.hold, "yaw": float(post.yaw)}, dt):
+		return true
+	q._carry("")
+	m.erase("tote")
+	var left := Hold.stow(ship, a[0], int(a[1]))
+	G.snd.at("place_wood2", q.global_position, -6.0)
+	if left > 0:
+		s.add(a[0], left)
+		s.hold_full = true
+		if Time.get_ticks_msec() > s._full:
+			s._full = Time.get_ticks_msec() + 30000
+			G.say(Lang.t("Трюм полон, остальное осталось в лагере"), "bad")
+	return true
+
+
 ## Общее дело команды: матросы оснащают мачты, плотники шьют корпус, на берегу все скребут днище.
 func _common(q: Person, dt: float, can: Array) -> bool:
 	if not s.task in can:
 		return false
+	if s.task == "rig":
+		# Такелажат у самой мачты, а не с поста.
+		if _rig_at.is_empty():
+			_rig_at = _rig_place()
+		if not _rig_at.is_empty() and not _walk(q, _rig_at, dt):
+			return true
 	q.state = "work"
-	task = "bail"
+	task = "tie" if s.task == "rig" else "bail"
 	_job -= dt * s.pace(ship)
 	if _job > 0.0:
 		return true
 	_job = 7.0
+	_rig_at = {}
 	var b := G.player.bag
 	var near := G.player.deck == ship or G.player.vehicle == ship
 	var camp := s.depot != Vector3.INF and s.depot.distance_to(ship.global_position) < 40.0
@@ -1201,25 +1244,34 @@ var _board := 1.0
 var _board_t := -1.0
 
 
-## Прямо против ветра под парусами не пройти: рулевой идёт галсами, то одним бортом к ветру, то другим.
+## Прямо против ветра под парусами не пройти: рулевой идёт галсами, то одним бортом к ветру, то другим. Косые паруса тянут под 64° к
+## ветру, а прямые так круто не стоят: с реями ложатся шире, иначе матросы их уберут и судно встанет.
 func _tack(dt: float) -> float:
 	var w := Vehicle.wind_dir()
 	var up := atan2(w.x, w.z)  # куда смотреть, чтобы идти ровно на ветер
 	var d := angle_difference(up, s.course)
-	if absf(d) > 1.05:
+	var wide := _wide()
+	var square := wide > 1.2
+	if absf(d) > wide - 0.07:
 		_board_t = -1.0
 		return s.course
+	var leg := 38.0 + (ship._len * 1.5 if square else 0.0)
 	if _board_t < 0.0:
 		# Курс почти точно на ветер: ложатся на тот борт, куда нос уже смотрит.
 		_board = signf((d if absf(d) > 0.3 else angle_difference(up, ship.global_rotation.y)) + 0.01)
-		_board_t = 38.0
+		_board_t = leg
 		G.say(Lang.t("%s: ветер в лоб, идём галсами") % m.name)
 	# Тяжёлое судно уваливает долго: время галса идёт, когда оно уже легло на него. Иначе рулевой крутит носом у ветра и стоит.
-	_board_t -= dt * (1.0 if absf(angle_difference(ship.global_rotation.y, up + 1.12 * _board)) < 0.5 else 0.25)
+	_board_t -= dt * (1.0 if absf(angle_difference(ship.global_rotation.y, up + wide * _board)) < 0.5 else 0.12)
 	if _board_t <= 0.0:
 		_board = -_board
-		_board_t = 38.0
-	return up + 1.12 * _board
+		_board_t = leg
+	return up + wide * _board
+
+
+## Круче этого к ветру судно не идёт.
+func _wide() -> float:
+	return 1.34 if ship.rig.trim()[1].any(func(o: Build.Piece) -> bool: return o.fix == "yard" and o.data.has("sail")) else 1.12
 
 
 ## Рулевой держит курс. Идти или стоять, решает игрок.
@@ -1234,23 +1286,19 @@ func _steer(q: Person, dt: float) -> void:
 		ship.throttle = move_toward(ship.throttle, 0.0, dt)
 		return
 	ship.moored = false
-	var off := angle_difference(ship.global_rotation.y, _tack(dt))
+	var fw := -ship.global_basis.z
+	var off := angle_difference(ship.global_rotation.y, _shoal(_tack(dt), fw, dt))
 	if ship.led:
 		return
-	var fw := -ship.global_basis.z
 	# Судно впереди: берёт в обход.
 	var free := Flotilla.clear(ship, ship.linear_velocity * Vector3(1, 0, 1), dt)
 	var aside := (free[0] as Vector3) + (free[1] as Vector3) * 2.0
 	if aside.distance_to(ship.linear_velocity * Vector3(1, 0, 1)) > 0.4 and aside.length() > 0.3:
 		off += clampf((fw * Vector3(1, 0, 1)).signed_angle_to(aside, Vector3.UP), -1.2, 1.2)
 		ship.apply_central_force((free[1] as Vector3) * ship.mass * 0.3)
-	# Мель впереди: отворачивает сам.
-	for a: float in [0.0, 0.5, -0.5]:
-		var p := ship.global_position + fw.rotated(Vector3.UP, a) * (ship._len * 0.5 + 14.0)
-		var l := G.world.water_level(p.x, p.z)
-		if l < -900.0 or l - G.world.top(p.x, p.z) < 1.0:
-			off += -1.4 if a >= 0.0 else 1.4
-			break
+	if s.lee and ship.linear_velocity.dot(fw) > 0.15:
+		ship.apply_central_force(-fw * ship.mass * 0.12)  # паруса обстенили: ход гасят, пока нос не отвернёт
+	_pay_off(off, dt)
 	_push_off(dt)
 	if ship.linear_velocity.dot(fw) < -0.3:
 		off = -off  # судно пятится под обстененными парусами: руль работает наоборот
@@ -1258,44 +1306,219 @@ func _steer(q: Person, dt: float) -> void:
 	ship.throttle = move_toward(ship.throttle, 0.8, dt * 0.5)
 
 
+var _shoal_t := 0.0
+var _alt := INF  # курс в обход мели, пока на нужном мелко
+var _cried := 0.0  # когда последний раз кричали о мели
+
+
+## Мель на пути: рулевой смотрит дальше, чем судно пройдёт, пока слушается руля, и глубину меряет по своей осадке. На нужном курсе
+## мелко - берёт ближайший к нему, где глубоко и куда пускает ветер; негде - паруса убирают и ложатся в дрейф. want - курс, к
+## которому поворачивают; отдаёт его или обходной.
+func _shoal(want: float, fw: Vector3, dt: float) -> float:
+	_shoal_t -= dt
+	if _shoal_t > 0.0:
+		return want if _alt == INF else _alt
+	_shoal_t = 0.5
+	var need := ship.draft() + 0.9
+	var way := maxf(0.0, ship.linear_velocity.dot(fw))
+	var far := ship._len * 0.5 + 12.0 + way * clampf(ship._len * 0.6, 7.0, 16.0)
+	var here := _deep(Vector3.ZERO, 0.0)
+	s.lee = here >= need and _deep(fw, ship._len * 0.5 + 6.0 + way * 5.0) < need
+	if here < need or _clear(want, far) >= need:
+		_alt = INF
+		return want  # уже на мелком: выводит _push_off или паруса
+	if _alt != INF and _clear(_alt, far) >= need and _sails_to(_alt):
+		return _alt
+	for i in range(1, 16):
+		# Сперва в ту сторону, куда нос уже смотрит.
+		var near := 1.0 if angle_difference(want, ship.global_rotation.y) >= 0.0 else -1.0
+		for side: float in [near, -near]:
+			var yaw := wrapf(want + side * i * 0.2, -PI, PI)
+			if _clear(yaw, far) < need or not _sails_to(yaw):
+				continue
+			if _alt == INF and G.sky.time - _cried > 0.02:
+				_cried = G.sky.time
+				G.say(Lang.t("%s: впереди мелко, беру левее") % m.name if side > 0.0 else Lang.t("%s: впереди мелко, беру правее") % m.name)
+			_alt = yaw
+			return yaw
+	s.go = false
+	_alt = INF
+	G.say(Lang.t("%s: кругом мель, дальше не пойдём! Ложимся в дрейф") % m.name, "bad")
+	return want
+
+
+## Самое мелкое место на этом курсе и чуть по сторонам от него.
+func _clear(yaw: float, far: float) -> float:
+	var d := Vector3(-sin(yaw), 0, -cos(yaw))
+	return minf(_deep(d, far), minf(_deep(d.rotated(Vector3.UP, 0.2), far), _deep(d.rotated(Vector3.UP, -0.2), far)))
+
+
+## Пускает ли туда ветер: на вёслах - куда угодно.
+func _sails_to(yaw: float) -> bool:
+	if ship.rig.spars.is_empty() or not ship.rows.is_empty():
+		return true
+	var w := Vehicle.wind_dir()
+	return absf(angle_difference(atan2(w.x, w.z), yaw)) > _wide() - 0.1
+
+
+## Самое мелкое место на этом пути.
+func _deep(dir: Vector3, far: float) -> float:
+	var least := INF
+	for k: float in [0.4, 0.7, 1.0] if far > 0.0 else [0.0]:
+		var p := ship.global_position + dir * far * k
+		var l := G.world.water_level(p.x, p.z)
+		least = minf(least, l - G.world.top(p.x, p.z) if l > -900.0 else -1.0)
+	return least
+
+
+## Судно стоит носом у ветра и руля не слушается: матросы выносят кливер на ветер, и нос уваливает.
+func _pay_off(off: float, dt: float) -> void:
+	# Паруса убраны из-за мели под носом: довернуть надо до конца, хода у судна нет и руль не поможет.
+	if absf(off) < (0.04 if s.lee else 0.35) or -ship.linear_velocity.dot(ship.global_basis.z) > 1.2 or ship.rig.spars.is_empty() or ship.stuck:
+		return
+	var want := signf(off) * clampf(0.09 - ship._len * 0.0008, 0.03, 0.08) * clampf(s.pace(ship), 0.3, 1.0)
+	ship.apply_torque(Vector3.UP * ship.mass * ship._len * ship._len / 12.0 * clampf(want - ship.angular_velocity.y, -0.05, 0.05) * 6.0)
+
+
 var _still := 0.0  # сколько секунд велено идти, а судно стоит
 var _shove := Vector3.ZERO
+var _from := Vector3.ZERO  # откуда начали отталкиваться
+var _moan := -9.0  # когда жаловался, что не отойти
 
 
-## Малое судно скребёт дно у берега: команда упирается шестами и выводит его туда, где глубже.
+## Велено идти, а судно стоит: скребёт дно, упёрлось носом в берег или прижато к причалу. Команда упирается шестами и выводит его туда,
+## где глубже и просторнее, хотя бы и кормой вперёд. Судно побольше тянут воротом за верп, завезённый на шлюпке: медленнее, но сдвинут любое.
 func _push_off(dt: float) -> void:
-	if ship._len > 16.0:
-		return
 	var slow := G.flat(ship.linear_velocity).length() < 0.35
-	_still = _still + dt if slow else maxf(0.0, _still - dt * 2.0)
+	_still = _still + dt if slow or _shove != Vector3.ZERO else maxf(0.0, _still - dt * 2.0)
 	if _still < 7.0:
-		_shove = Vector3.ZERO
 		return
+	var c := ship.global_position
 	if _shove == Vector3.ZERO:
-		var c := ship.global_position
-		var here := G.world.water_level(c.x, c.z) - G.world.top(c.x, c.z)
-		if here > ship.draft() + 1.2:
-			_still = 0.0  # под килем глубоко: дело не в дне
+		if _roomy():
+			_still = 0.0  # развернуться есть где: дело не в этом
 			return
-		var best := here
+		var here := _deep(Vector3.ZERO, 0.0)
+		var need := minf(ship.draft() + 0.5, here + 0.05)
+		var best := 0.0
+		var near := INF
 		for i in 16:
 			var d := Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0))
-			var least := INF
-			for r: float in [0.6, 1.0, 1.6]:
-				var p := c + d * ship._len * r
-				var l := G.world.water_level(p.x, p.z)
-				least = minf(least, l - G.world.top(p.x, p.z) if l > -900.0 else -1.0)
-			if least > best:
-				best = least
+			# Сколько судно пройдёт в эту сторону всей своей шириной: по глубине и до причала. Где по пути хватит места развернуться,
+			# туда и ведут, к ближайшему такому месту; нет его - туда, где пройти можно дальше.
+			var lead := absf(d.dot(ship.global_basis.z)) * ship._len * 0.5 + absf(d.dot(ship.global_basis.x)) * ship._wide * 0.5
+			var half := absf(d.dot(ship.global_basis.x)) * ship._len * 0.45 + absf(d.dot(ship.global_basis.z)) * ship._wide * 0.45
+			var across := d.cross(Vector3.UP) * half
+			var stop := _open(d)
+			var room := 0.0
+			var step := maxf(2.0, ship._len * 0.12)
+			# Вдоль киля судно идёт легче, чем боком.
+			var ease_ := 0.6 + 0.4 * absf(d.dot(ship.global_basis.z))
+			while room < ship._len * 3.0 and lead + room + 1.0 < stop:
+				var at := c + d * (lead + room + step)
+				if minf(_water_at(at), minf(_water_at(at + across), _water_at(at - across))) < need:
+					break
+				room += step
+				if room / ease_ < near and _swings(c + d * room):
+					near = room / ease_
+					best = room
+					_shove = d
+					break
+			if near == INF and room * ease_ > best:
+				best = room * ease_
 				_shove = d
-		if _shove == Vector3.ZERO:
+		if best < 4.0:
+			_shove = Vector3.ZERO
 			_still = 0.0
 			return
-		s.course = atan2(-_shove.x, -_shove.z)
+		_from = c
+		if ship._len >= 24.0:
+			var no := Kedge.start(s, _shove)
+			if no != "":
+				_shove = Vector3.ZERO
+				_still = -45.0  # стоим, где стояли; паруса и ветер ещё могут снять, а нет - попробуем снова
+				if G.player.deck == ship and G.sky.time - _moan > 0.05:
+					_moan = G.sky.time
+					G.say(Lang.t("%s: своим ходом не отойти, %s. Стоим") % [m.name, no], "bad")
+				return
+			if ship.kedge.fast:
+				if G.player.deck == ship:
+					G.say(Lang.t("%s: заводим канат туда, где есть за что взяться, и вытягиваемся") % m.name)
+				return
 		if G.player.deck == ship:
-			G.say(Lang.t("%s: скребём дно, отталкиваемся шестами") % m.name)
+			G.say((Lang.t("%s: отталкиваемся шестами, выводим на чистую воду") if ship._len < 24.0 else Lang.t("%s: завозим верп, вытягиваемся на чистую воду")) % m.name)
+	var gone := (c - _from).dot(_shove)
+	if gone > ship._len * 3.2 or _still > 240.0 or gone > 2.0 and _roomy():
+		_shove = Vector3.ZERO
+		_still = 0.0
+		return
 	ship.sleeping = false
-	ship.apply_central_force(_shove * ship.mass * 1.4)
+	if not _hauled(dt):
+		return
+	# Разгоняют до шага, не больше.
+	var pull := 0.7 if ship._len < 24.0 else 0.5
+	ship.apply_central_force(_shove * ship.mass * clampf(pull - ship.linear_velocity.dot(_shove), 0.0, pull) * 4.0)
+
+
+## Держат ли судно руки: у борта с шестами или на палубе у каната верпа. Пока люди идут к месту, а шлюпка завозит верп, оно стоит.
+func _hauled(dt: float) -> bool:
+	if ship._len >= 24.0:
+		if not is_instance_valid(ship.kedge):
+			_shove = Vector3.ZERO  # завезти не вышло: начнут сначала
+			_still = 0.0
+			return false
+		if ship.kedge.ready():
+			return true
+		_still -= dt
+		return false
+	if DeckLine.able(ship) == 0:
+		return true  # на борту один рулевой, он и толкает
+	var l := DeckLine.hold(ship, "pole", _shove)
+	l.draw()
+	if l.count() > 0 or Time.get_ticks_msec() - l.since > 20000:
+		return true
+	_still -= dt
+	return false
+
+
+## Есть ли где развернуться на месте: вокруг глубоко и пусто.
+func _roomy() -> bool:
+	if ship == null:
+		return true
+	var far := ship._len * 0.5 + 3.0
+	for i in 12:
+		var d := Vector3(cos(i * TAU / 12.0), 0, sin(i * TAU / 12.0))
+		if _deep(d, far) < ship.draft() + 0.5 or _open(d) < far:
+			return false
+	return true
+
+
+## Хватит ли на этом месте глубины вокруг, чтобы развернуться.
+func _swings(p: Vector3) -> bool:
+	var far := ship._len * 0.5 + 4.0
+	for i in 8:
+		if _water_at(p + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * far) < ship.draft() + 0.6:
+			return false
+	return true
+
+
+func _water_at(p: Vector3) -> float:
+	var l := G.world.water_level(p.x, p.z)
+	return l - G.world.top(p.x, p.z) if l > -900.0 else -1.0
+
+
+## До чего ближе в эту сторону: причал, сваи, чужое судно. Меряется от середины, а смотрят по всей ширине, которой судно туда пойдёт.
+func _open(d: Vector3) -> float:
+	var half := absf(d.dot(ship.global_basis.x)) * ship._len * 0.48 + absf(d.dot(ship.global_basis.z)) * ship._wide * 0.45
+	var least := 90.0
+	for up: float in [0.3, 1.0]:
+		for side: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			var a := ship.global_position + d.cross(Vector3.UP) * half * side
+			a.y = G.water.level(ship.global_position) + up
+			var h := G.ray(a, a + d * 90.0, G.LAYER_BUILD | G.LAYER_VEHICLE, [ship.get_rid()])
+			if not h.is_empty():
+				least = minf(least, a.distance_to(h.position))
+	return least
 
 
 ## Матрос: паруса по ветру, вода за борт, доски в пробоины.

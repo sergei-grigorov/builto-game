@@ -404,7 +404,26 @@ static func _bar3(st: SurfaceTool, a: Vector2, b: Vector2, w: float, d: float, c
 	_bar(st, a + Vector2(off.x, off.y), b + Vector2(off.x, off.y), w, d, c)
 
 
-func toggle(alone := false) -> void:
+## Тяжёлое в проёме: створка в него упирается.
+func jammed() -> LooseItem:
+	var s := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(piece.size.x * 0.86, piece.size.y * 0.94, 0.12)
+	s.shape = box
+	s.transform = Transform3D(global_basis.orthonormalized(), piece.xf.origin)
+	s.collision_mask = G.LAYER_LOOSE
+	for h in get_world_3d().direct_space_state.intersect_shape(s, 6):
+		var q := h.collider as LooseItem
+		if q and (q.size().x > 1.2 or Items.weight(q.st) > 9.0):
+			return q
+	return null
+
+
+## Открыть или закрыть. false - закрыть не дало то, что лежит в проёме.
+func toggle(alone := false) -> bool:
+	if piece.item != "window" and piece.data.get("open", false) and not alone and jammed():
+		G.snd.at("place_wood", global_position, -4.0)
+		return false
 	piece.data.open = not piece.data.get("open", false)
 	if piece.data.has("pair") and not alone:
 		# Двустворчатая дверь распахивается вся.
@@ -415,6 +434,7 @@ func toggle(alone := false) -> void:
 	if lean:
 		G.build.fresh(piece)
 	G.snd.at("door_open" if piece.data.open else "door_close", global_position)
+	return true
 
 
 func _process(dt: float) -> void:
