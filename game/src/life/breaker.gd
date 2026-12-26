@@ -1034,7 +1034,7 @@ func _bind() -> void:
 	var way := Knock.way(v, _at, boats[0].rim)
 	Knock.clear(v, way)
 	_path = way.map(func(n: Dictionary) -> Vector3: return n.at)
-	G.player.set_physics_process(false)
+	G.player.carried()
 	G.snd.any("creak", 3, G.player.global_position, -6.0)
 	G.say(Lang.t("Тебе связали руки и ведут к шлюпке"), "bad")
 

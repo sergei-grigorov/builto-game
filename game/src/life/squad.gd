@@ -98,6 +98,7 @@ func raft_way(what: String, id: String, n: int) -> Variant:
 
 
 var trips := LogTrip.new(self)  # ходки за дальним лесом
+var foray := Foray.new(self)  # набег или суда чужой деревни
 var over := Crossing.new()  # плоты за добычей на тот берег
 const BY_RAFT: Array[String] = ["own", "make", "stock", "log", "stone", "food", "fiber", "plank", "timber"]
 
@@ -354,6 +355,9 @@ func order(m: Dictionary, job: String, all := false, at := Vector3.INF) -> void:
 		halt.go_on()
 	for o: Dictionary in ((only if not only.is_empty() else mates) if all else [m]):
 		o.near = G.sky.time
+		if o.has("foray"):
+			foray.recall()  # ушедших на дело сперва ждут назад
+			continue
 		if ashore and o.get("watch", false):
 			continue  # караул остаётся на судне
 		if o.job == "trade" and job != "trade" and not trade.now.is_empty():
@@ -449,6 +453,7 @@ func tick(dt: float) -> void:
 	_t = 1.0
 	yard.tick(1.0)
 	trips.tick()
+	foray.tick()
 	cabins.tick(1.0)
 	court.tick(1.0)
 	trade.tick()
@@ -461,7 +466,7 @@ func tick(dt: float) -> void:
 	for m: Dictionary in mates:
 		_supply(m)
 		var q := person(m)
-		if m.has("haul_away"):
+		if m.has("haul_away") or m.has("foray"):
 			if q:
 				m.at = G.arr(q.global_position)
 			continue  # ушёл за лесом: см. LogTrip
@@ -1229,6 +1234,15 @@ func lay_keel(l := 9.0) -> String:
 			return ""
 		c = Slip.berth(sl, l)
 		yaw = atan2(-(sl.dir as Vector3).z, -(sl.dir as Vector3).x) * -1.0 - PI * 0.5
+	elif not Slip.anywhere and Slip.site(c, l).bad != "":
+		# Здесь киль не заложить: ищут ближний берег и идут туда.
+		var to := Slip.look(c, l, SHORE)
+		if to.bad != "":
+			return to.bad
+		var go := maxf(0.0, float(to.edge) - l * 0.5 - 1.5)
+		c += (to.dir as Vector3) * go
+		yaw = atan2(-(to.dir as Vector3).z, -(to.dir as Vector3).x) * -1.0 - PI * 0.5
+		G.say(Lang.t("%s: идём к берегу, %d м %s") % [word(), int(go), Vehicle.side_of(to.dir)], "ok")
 	c.y = G.world.top(c.x, c.z)
 	var st := {"id": "keel", "n": 1, "l": l}
 	var q := Yard._plan_keel(st, {"position": c, "normal": Vector3.UP}, null, yaw)
@@ -1809,22 +1823,25 @@ static func box_options(a: Acts, p: Build.Piece) -> void:
 
 
 ## Стапель под судно с килем такой длины: первая секция перед игроком, дальше вниз до воды.
+const SHORE := 150.0  # дальше этого берег под судно не ищут
+
+
 func lay_slip(l: float) -> String:
 	var at := spot(4.0)
-	var best := Vector3.ZERO
-	var far := 1e9
-	for i in 32:
-		var d := Vector3(cos(i * TAU / 32.0), 0, sin(i * TAU / 32.0))
-		var r := 3.0
-		while r < 70.0 and r < far:
-			var p := at + d * r
-			var w := G.world.water_level(p.x, p.z)
-			if w > -900.0 and w - G.world.top(p.x, p.z) > 0.8:
-				far = r
-				best = d
-			r += 2.0
-	if best == Vector3.ZERO:
-		return Lang.t("До воды дальше семидесяти метров: стапель ставят у берега")
+	var to := Slip.look(at, l, SHORE)
+	if to.bad != "":
+		return to.bad
+	var best: Vector3 = to.dir
+	var far := float(to.edge)
+	while far > 0.5 and Slip._deep(at + best * (far - 0.5)) > 0.05:
+		far -= 0.5  # до самой кромки: судно стоит целиком на сухом
+	# Берег не под ногами: место выбирают у самой воды, туда и идут.
+	if far > l * 2.0:
+		var go := far - l - 0.8
+		at += best * go
+		at.y = G.world.top(at.x, at.z)
+		far -= go
+		G.say(Lang.t("%s: идём к берегу, %d м %s") % [word(), int(go), Vehicle.side_of(best)], "ok")
 	# Судно стоит вдоль полозьев и целиком на берегу: не хватает места до воды - стапель начинают выше.
 	if far < l + 0.8:
 		var back := l + 0.8 - far
@@ -2748,7 +2765,7 @@ func save() -> Dictionary:
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])
-	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
+	return {"name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
@@ -2792,6 +2809,7 @@ func restore(d: Dictionary) -> void:
 	halt.restore(d.get("halt", {}))
 	over.restore(d.get("rafts", []))
 	trips.restore(d.get("trips", {}))
+	foray.restore(d.get("foray", {}))
 	var c: Dictionary = d.get("camp", {})
 	if not c.is_empty():
 		camp = {"at": G.vec(c.at), "huts": int(c.huts), "fire": c.fire, "lent": c.get("lent", false), "ids": []}

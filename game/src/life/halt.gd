@@ -64,7 +64,7 @@ func _stop() -> void:
 	if s.cabins.houses.any(func(h: Dictionary) -> bool: return h.built and near.call((h.t as Transform3D).origin)):
 		return
 	var all := s.mates.filter(func(m: Dictionary) -> bool:
-		if not m.job in JOBS or m.has("held") or m.has("haul_away") or m.get("away", false) or m.get("wait", false) or m.get("out", false):
+		if not m.job in JOBS or m.has("held") or m.has("haul_away") or m.has("foray") or m.get("away", false) or m.get("wait", false) or m.get("out", false):
 			return false
 		var q := s.person(m)
 		return q != null and Defend.able(q) and q.alarm.is_empty() and q.global_position.distance_to(me) < REACH)

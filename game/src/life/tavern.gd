@@ -250,10 +250,11 @@ func gather(v: Dictionary) -> void:
 	v.show = G.sky.time + G.rng.randf_range(2.0, 5.0)
 	var list: Array = v.get_or_add("convicts", [])
 	var c: Dictionary
-	if list.is_empty():
+	var own := list.filter(func(o: Dictionary) -> bool: return not o.has("mate"))  # за грабёж не казнят
+	if own.is_empty():
 		c = {"index": 70 + G.rng.randi() % 400, "why": 0, "t": G.sky.time + 1.0}  # пойманный на дороге, не здешний
 	else:
-		c = list[0]
+		c = own[0]
 		list.erase(c)
 	var t := _frame(v.block)
 	var up := Blueprint.DECK + 0.05

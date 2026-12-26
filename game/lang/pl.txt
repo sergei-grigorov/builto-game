@@ -2953,3 +2953,3093 @@ Wejdź na pokład
 Na pokładzie nie ma gdzie stanąć
 Zrób warsztat: 1 kłoda, 4 kije, 2 liny
 W deszczu drewno jest mokre, ogień słabszy i szybciej się wypala, a burza go gasi: zbuduj zadaszenie.
+Przewróciło beczkę z wodą: cała woda na pokładzie
+Zerwało %s i wyłamało balustradę
+%s - za burtę
+skrzynię z kulami
+baryłkę prochu
+beczkę z wodą
+baryłkę
+belę
+skrzynię
+kufer
+Zerwany ładunek wybił drzwi grodzi
+spadł z hamaka
+Zerwany ładunek rozdarł hamak
+Rozbiło baryłkę: proch rozsypał się po pokładzie
+Rozbiło beczkę: woda rozlała się po pokładzie
+Rozłupało %s: zawartość się potoczyła
+na całą rufę
+wyjście na balkon
+po równo
+pośrodku
+po burtach
+Balkon na całą rufę wiesza się na ściętej rufie: postaw wręgę rufową
+Balkon mocuje się do belek: najpierw pokład albo pokładniki
+Balkon na całą rufę już tu jest
+Balkon na całą rufę przed galerią, wyjść: %d
+Balkon na całą rufę, drzwi: %d
+Tu nie ma miejsca na balkon
+Drzwi wypadłyby na samym skraju balkonu: przedłuż go o jedno przęsło
+Tu burta jest zbyt wygięta lub za ciasna na drzwi
+Wyjść: %d
+Wyjścia: %s
+, na całą rufę\nWyjść z galerii: %d
+Balkon przed galerią
+%s: idzie sztorm, a furty otwarte. Każesz zamknąć? „Drużyna” - „Furty działowe”
+Połóż: %s
+Wynieś cudze
+Tocz
+Ciągnij po ziemi
+Ukradnij wszystko
+Plecak pełny, reszta została na miejscu
+Pochylnia
+Rusztowanie
+Belki
+Podłoga w ładowni
+Pokłady
+Luki i trapy
+Kasztel dziobowy
+Rufówka i szańce
+Grodzie
+Kajuty
+Galerie i balkony
+Okrągła wieża
+Nadburcie i balustrada
+Furty działowe
+Armaty
+Maszty
+Bukszpryt
+Reje
+Sztagi
+Fały i brasy
+Koło i ster
+Kotwice
+Galion
+Rzeźby i bandery
+Latarnie
+Pompa
+Szalupa z żurawikiem
+Kambuz
+Malowanie
+Wodowanie
+Część podwodna
+Burta
+Rufówka i pawęż
+Od środka
+Dno
+Pas pod nadburciem
+Górna krawędź
+Nadbudówki
+Stępka, ster, nadburcie
+Balustrada i galeria
+Pokrywy furt
+Burta od środka
+Ciepła
+Paradna
+Morska
+Ciemna
+najpierw stępka
+najpierw wręgi: na nich leżą kamienie i podłoga
+najpierw wręgi na rufie
+najpierw wręgi
+najpierw poszycie burty
+najpierw pokład
+najpierw kryta rufówka lub kasztel: kajuta pod ich pokładem
+najpierw furty działowe
+najpierw maszty
+najpierw bukszpryt albo drugi maszt
+najpierw reje
+maszt za krótki: nad nowym pokładem zostanie %s m
+armata stoi przy furcie, która zniknie razem z burtą
+armata stoi na pokładzie, który ma zniknąć
+armata stoi w miejscu przedniej ściany
+armata znalazłaby się pod dachem
+pokład tuż nad wodą: załadowanemu statkowi zaleje furty
+wręgi stoją zbyt gęsto
+burta nad pokładem za niska
+pokład za wąski: za odtoczoną armatą nie da się przejść
+miejsce zajęte przez wanty, galerię lub wieżę
+na szalupie nie stawia się armat
+przy zbędnej furcie stoi armata
+piętro za niskie na okna
+na rufie tego piętra jest zamknięta galeria: ma własne okna
+deski rufy są już wycięte pod coś innego
+masztem
+fokmasztem
+grotmasztem
+bezanmasztem
+pierwszym masztem
+drugim masztem
+trzecim masztem
+czwartym masztem
+przy dziobie
+przy rufie
+przed rufówką
+przed kasztelem
+Cały pokład
+Między %s a %s
+Przed %s, %s
+Za %s, %s
+luk ładunkowy jest na górnym pokładzie, w dół idzie sam
+luk ładunkowy się tu nie zmieści: potrzeba co najmniej %s m
+Luk wycina się w pokładzie: najpierw go ułóż
+To podłoga ładowni: pod nią jest tylko balast
+Luk ładunkowy robi się w pokładzie głównym, nie na nadbudówce
+Luk ładunkowy wycina się z góry, z głównego pokładu: w dół idzie sam
+Nad tym miejscem jest pokład: luk ładunkowy wymaga otwartego nieba
+Luk ładunkowy się tu nie zmieści: potrzeba co najmniej %s m
+Za blisko burty
+Tu jest maszt
+Tu już jest luk
+Luk ładunkowy, %s m na %s, przez wszystkie pokłady aż do ładowni. Z góry przykrywa go krata
+Luk dla ludzi z pokrywą. Potem wstaw w niego drabinę: sama sięgnie dolnego pokładu
+W tym luku już stoi drabina
+Drabina do luku: %s m w dół
+Postaw na dnie
+Ciężkie, %d kg: potrzebna lina, dowleczesz
+Nie masz już sił: odpocznij
+Baryłka wytoczyła się z rąk
+%d kg z %d
+%s: tu tego nie położysz
+Tu wkłada się tylko: %s
+Więcej się nie zmieści: %d różnych rzeczy
+Zapasy: %s
+Wspólne, nie twoje: wkładać można, brać to kradzież
+Całe zapasy drużyny
+Z zapasów drużyny
+%s: tego nie daje się do wspólnych zapasów
+%s: trzyma się w czym innym: %s
+Nie przejdzie: luk za wąski, trzeba prześwitu co najmniej %s na %s m
+Na ten pokład nie ma luku ładunkowego: zostaw otwór w górnych pokładach i zakryj go kratą
+Nie ma czym podnieść: trzeba masztu z reją i bloczkiem albo żurawia portowego przy nabrzeżu
+Nie ma czym podnieść: trzeba masztu z reją szerszą niż burta albo żurawia portowego przy nabrzeżu
+Na rei nie ma bloczka z hakiem. Przynieś na statek albo powieś: %s
+Na statku nie ma jeszcze pokładu
+To nosi się w rękach
+Łódź z ładunkiem odpłynęła
+Ładunek leży przy burcie: nie ma komu podnieść, trzeba co najmniej trzech swoich
+Ładunek leży przy burcie: na statku nie ma dla niego miejsca
+Armata w ładowni, umocowana: stanie przy pierwszej wolnej furcie
+Ładunek na pokładzie, umocowany: %s
+Armaty już się ładuje: poczekaj albo powiedz „Odwołaj”
+Zdejmujemy armaty, razem %d
+Ustawiamy armaty, razem %d
+Statek nie stoi w miejscu: ładunek trzeba było opuścić
+Odejdź, ładunek nad głową!
+Na szalupie nie postawisz armaty: wywróci ją
+Nie ma czego zdejmować: tam nie ma armat
+Nie ma tam wolnych furt
+Nie ma czego ustawiać: armaty muszą leżeć na brzegu obok, w ładowni lub w zapasach
+Za mało rąk: do liny i zawiesi trzeba co najmniej trzech, lepiej sześciu
+Nie ma gdzie postawić armaty: podpłyń do nabrzeża, do stromego brzegu albo podstaw tratwę do burty
+Armaty zdjęte: %d
+Armaty na miejscach i umocowane: %d
+Podnoszenie się nie udaje
+Armata na brzegu: %d z %d
+Armata na miejscu: %d z %d
+dach wieży
+wspornik wieży
+żebro
+kulka
+opaska
+deska sufitu
+trap
+Tratwa za mała: pod armatę trzeba pni %d, a tu jest %d
+Tratwa nie uniesie więcej armat: zwiąż dwie tratwy razem
+Dwie armaty na tratwę to granica: trzecia ją zatopi
+Na szalupie nie stawia się armaty: odrzut przebije burtę i ją wywróci. Postaw ją na tratwie albo większym statku
+Rusztowanie stawia się wokół statku na brzegu
+Rusztowaniu przeszkadza budowla obok statku
+Rusztowanie: %d %s, części: %d
+piętro
+piętra
+pięter
+Burta niska: do góry sięgną z ziemi
+Nie ma w pobliżu statku na pochylni: najpierw połóż stępkę
+Stoi tu stare rusztowanie: najpierw każ je rozebrać
+Rusztowanie sięga już samej góry
+Nie ma w pobliżu rusztowania
+rusztowanie rozebrane, żerdzie i deski w zapasach
+rusztowanie stoi. Po drabinach wejdziesz na samą górę
+na pochylni nie ma statku, nie ma przy czym stawiać rusztowania
+%s: zejdź z rusztowania, rozbieramy to piętro
+Wokół statku stoi rusztowanie: najpierw je usuń. Każ drużynie „Rozebrać rusztowanie” albo naciśnij jeszcze raz, by wodować tak
+
+
+
+
+. Wokół rusztowanie: najpierw je usuń
+pusto: wlej wiadro słodkiej wody
+słona woda, nie do picia: wylej ją
+słodka woda, wiader: %d z %d
+Wlej do beczki
+To woda morska: z beczki już się nie napijesz, można ją tylko wylać
+Wylej
+%s: fala wali w otwarte furty, każ je zamknąć
+Fala wali w otwarte furty działowe. Zamknij je
+kopuła
+stożek
+platforma
+otwarte przejście
+drzwi
+drzwi dwuskrzydłowe
+Wieżę mocuje się do gotowej burty: potrzebne wręgi i pokład
+Wieżę stawia się na poziomie pokładu: najpierw go ułóż
+Za nisko: fale zaleją wieżę
+Między wręgami za ciasno na wejście: przesuń wieżę albo weź większą
+Wieża, pięter: %d, szczyt - %s. Wejście: %s
+Wieża już tu jest
+Przeszkadzają wanty: przesuń wieżę
+Przeszkadza żurawik: przesuń wieżę
+Potrzeba szkła: %d
+Promień %s m
+Pięter: %d
+Szczyt: %s
+Wejście: %s
+Wieża, szczyt - %s
+\nZ balkonem, wyjść: %d
+Wyjść na balkon: %d
+Usuń balkon
+Balkon wokół wieży
+Przy rumplu. Żagiel stawiasz fałem, wiatr zrobi resztę
+Luk z pokrywą
+Luk ładunkowy
+Wieża
+Pochylnia za krótka na stępkę %s m: na brzegu leży %s. Dołóż na górze odcinków: %d
+Stępka %s m ułoży się wzdłuż pochylni
+Sidła
+Duże sidła
+Stojak na kule
+Baryłka prochu
+Otwarta beczka
+Strażnik czeka, nie pora na sen
+Strażnik stuka do drzwi: pobudka, jedzenie!
+Szturchają cię w ramię: pobudka, jedzenie!
+Sami takiego nie kują, a przywieźć nie ma skąd: do miasta ani drogi, ani statku
+Majster jest zajęty twoim poprzednim zamówieniem
+Takich tu nie robią
+Brakuje na zadatek: %d
+nikt się po nie nie zgłosił
+trafiłeś pod straż
+statku już nie ma
+statek odpłynął
+obóz zwinięty
+%s: zamówienie jeszcze niegotowe, %s. Odejdziesz - przepadnie razem z zadatkiem %d. Jeśli i tak odchodzisz, rozkaż jeszcze raz
+%s: zamówienie przepadło w drodze, wiozą nowe
+%s: zamówienie gotowe, stoi przy warsztacie: %s. Zostało do zapłaty %d
+Zamówienie w warsztacie, %s, przepadło razem z zadatkiem %d: %s
+Zamówienie jeszcze niegotowe
+Brakuje monet: %d
+została niecała doba
+zostało dni: %d
+%s: kują tutaj, %s
+%s: wiozą z osady %s, %s
+%s: szykują w osadzie %s, %s
+%s: wytaczają przed warsztat
+%s: gotowe, stoi przy warsztacie. Zostało do zapłaty %d. Poczekają jeszcze %d dni
+Zapłać %d i zabierz
+Zabieraj: stoi przy warsztacie
+Dostarcz...
+Spuść szalupę
+Statek płynie: szalupę może zalać. Luzuj ostrożnie
+Szalupa: dziób %d%%, rufa %d%%
+Luzuj dziób
+Luzuj rufę
+Szalupa na wodzie
+Zejdź po talii
+Dogonili. Co robić?
+Wejdź do nich
+Broń się
+Szalupa na wodzie, wiosło w środku. Zejdź po talii
+W szalupie jest chleb i bukłak wody, na jakieś dwa dni. Powodzenia
+%s: kto tam przy szalupie? Stój!
+Wachtowy
+%s: hej, na szalupie! Z powrotem, bo strzelamy!
+Ze statku
+Dogonili cię: %s. Wchodź, bez głupstw
+Strzelają! Pierwszy strzał obok, na postrach
+oberwał wiosłem
+%s: mówię ostatni raz, wchodź!
+Szalupę przebito, a ciebie wyłowiono z wody
+Odpuścili. Szalupa jest teraz twoja, ale jeszcze o niej usłyszysz
+spuszcza szalupę
+niesie zapasy do szalupy
+rąbie dno
+idzie do szalupy
+skacze za burtę
+idzie po kapitana
+rozbiera statek
+kładzie maszt
+czeka przy szalupie
+Proszę wybaczyć, kapitanie. Nie mogliśmy pana tam zostawić
+Może nas pan ukarać, ale byśmy pana nie zostawili
+Lubimy pana, i tyle
+Za to żywy
+i jeszcze rzeczy: %d
+Szalup %d, miejsc %d, ludzi %d
+. Miejsc nie starczy: %d os. zostanie w wodzie i będzie się trzymać burty
+jedzenie
+cenne rzeczy
+reszta
+. Zapasów wejdzie %d kg
+. Brzeg blisko: zrobimy kilka kursów
+. Pójdzie na dno: %s
+. Pójdzie na dno wszystko z ładowni: %s
+. Statek jest cudzy: wioska %s uzna to za zło nie mniejsze niż podpalenie
+Załoga ciężko to przyjmie
+Ładownia zalana w %d%%
+, do końca około %d s
+Już się tym zajmują
+Statek jest rozbierany: najpierw to odwołaj
+Załoga cię nie słucha
+Zatopić można tylko to, co pływa
+Nie ma szalup: rąbiemy dno i skaczemy za burtę, będziemy się trzymać szczątków
+Szalupy za burtę! Ratujemy zapasy, potem rąbiemy dno
+Szalupy za burtę! Rąbiemy dno
+%s: siekiery w dłoń, rąbiemy dno
+Wszyscy do szalup!
+Wszyscy za burtę!
+Rzucaj ładunek, do szalup!
+Kapitan w wodzie! Mocniej!
+Człowiek za burtą! Mocniej!
+Statek poszedł pod wodę
+statek przepadł
+nasz dom posłano na dno
+Statek przepadł, ludzie są przybici
+Statek posłano na dno, ludzie są przybici
+Wiosłujemy do brzegu, zostało %d m
+Szalupy jeszcze przy burcie
+Wiosła z wody! Trzymamy się razem
+W tamtej stronie nie widać brzegu
+Tak jest! Wiosłujemy tam
+Wszyscy na brzegu, zapasy złożone obok
+Uratowani. Zapasy złożone obok
+Nie do uratowania! Szalupy na wodę!
+Nie do uratowania! Za burtę, trzymać się szczątków!
+Za późno, kapitanie: wody przybywa szybciej, niż wybieramy
+Trzymamy się! Wszyscy do pomp i wiader
+Tutaj, kapitanie, do szalupy!
+Kapitanie, odchodzimy. Proszę nas nie zmuszać do wiązania
+Kapitanie, statek tonie, do szalupy!
+Na co czekasz? Do szalupy!
+Szalupa przy burcie: podejdź, a przejdziesz do niej
+Nie ma czasu czekać, odbijamy!
+Kapitana nie zostawimy. Poszli po niego
+Związali ci ręce i prowadzą do szalupy
+W szalupie od razu cię rozwiązali. Ludzie spuszczają wzrok
+Tak jest, kapitanie. To był zaszczyt
+kapitan został na statku
+Cofnęli się, zasalutowali i idą do szalup. Statek jest twój do końca
+Żyje! Ręka, kapitanie. Drugiego takiego ze świecą szukać
+Kapitan nie opuścił statku. Opowiedzą o tym w każdym porcie
+Proszę wziąć, kapitanie: %s
+kapitan wybaczył, że zabrano go siłą
+Dziękuję, kapitanie. Kamień z serca
+ukarał tych, którzy go uratowali
+Wybaczam
+Odpływajcie beze mnie. Zostaję na swoim statku
+Za nierówno: różnica %s m, a może być do %s
+Za blisko innego domu: potrzebne przejście
+Tu jest ognisko: odsuń się od ognia
+Tu jest skład drużyny
+Przeszkadza wiejski dom
+Przeszkadza budowla: %s
+Przeszkadza statek
+%s: brakuje na dom, a w pobliżu nie ma: %s. Przynieś, to będziemy kontynuować
+%s: w pobliżu nie ma: %s. Zamiast tego bierzemy co innego: %s
+%s: odsuń się, stoisz na placu budowy
+%s: %s - gotowe. Każ umeblować i można mieszkać
+wytyczanie
+fundament
+strop
+schody
+ściany
+dach
+drzwi i okna
+ganek
+Chatka
+Jedna izba, piec i drzwi na dwór
+Barak
+Długi dom: izby w rzędzie, każda z własnymi drzwiami
+Kamienny dom
+Grube mury, schody w środku, izba na każdym piętrze
+Dom mieszkalny
+Na każdym piętrze mieszkanie, wejście z galerii po schodach
+Pnie
+Deski
+Kamień pod tynkiem
+Kamień i belki
+Płaski
+Mały
+Średni
+Duży
+Twój dom
+, pięter: %d
+%s: doigrałeś się, dowódco? I ja razem z tobą
+%s: mówiłem im, żeby wytrzymali. A ty ciągle dolewałeś oliwy
+%s: tyle lat pływam, a we własnej ładowni siedzę pierwszy raz
+%s: lepiej milcz. Przez twoje słowa tu siedzimy
+%s: moja wina. Nie dopilnowałem ludzi
+%s: wybacz, dowódco. Poskąpiłem, a siedzimy obaj
+%s: wydostaniemy się, to się odwdzięczę
+%s: trzeba było słuchać, co mówi załoga. A ja nie słuchałem
+%s: wiosłuj, nie oglądaj się
+%s: do lądu razem, a tam się zobaczy
+%s: cicho bądź. Głos nad wodą daleko niesie
+%s: to ty doprowadziłeś do tego ludzi, a siedziałem i ja. Więcej mnie nie najmiesz, a w domu wszystko opowiem
+%s: no to żegnaj, dowódco. Wina moja i pamiętam o niej. Jak się spotkamy, odpłacę
+kapitan, zamknięty z tobą
+płynie z tobą do lądu
+%s: wstawaj, do roboty. Zjesz wieczorem
+Spuszczamy szalupę: %s, z nim eskorta
+%s: prowadzą na brzeg po trapie
+%s: cóż, zasłużyłem. Żegnajcie
+%s: za nic mnie wyganiasz. Zapamiętam
+%s: straż przejęła, %s. Posiedzi dni: %d
+%s: dowódco, rozsądź. %s: %s, %s
+%s: znaleźli przy nim %s
+%s: widział to %s
+%s: sam nie widziałem, ale nikt inny nie mógł
+to nie ja! Zapytaj, kogo chcesz
+głodno było, to wziąłem. Moja wina
+myślałem, że nie zauważą. Oddam, co zostało
+wszyscy biorą, a wpadłem ja
+on pierwszy zaczął
+poniosło mnie. Więcej go nie ruszę
+dostał za swoje
+zmęczyłem się, dowódco. Moja wina
+każdemu się zdarza
+to się więcej nie powtórzy
+przed chwilą
+dzisiaj
+wczoraj
+dni temu: %d
+%s: trzymaj go! Uciekł!
+%s uciekł i ślad po nim zaginął. Do drużyny nie wróci
+kradzież z zapasów
+pijaństwo przy baryłce
+bójka z towarzyszem
+spanie na wachcie
+obijanie się zamiast pracy
+bunt
+niespłacony dług
+stare grzechy
+podżeganie
+złe dowodzenie
+rozkopany grób
+niszczenie domu lub statku
+zatopiony statek sąsiadów
+bijesz swoich
+%s: swoich bić? Jeszcze raz i sam trafisz pod klucz
+%s: dowódco, tak już nie można
+%s: już nie jest starszym
+%s jest starszym grupy %d. Zwiąże winnych i przyprowadzi do ciebie
+%s jest starszym drużyny. Zwiąże winnych i przyprowadzi do ciebie
+Obóz: 
+głodno
+urażeni
+zasiedzieli się
+rześki
+spokojny
+narzekają
+złoszczą się
+zaraz się zbuntują
+Załoga milczy: za coś takiego można było łagodniej
+Ludzie milczą: za coś takiego można było łagodniej
+ukarany słusznie
+%s: i słusznie, swoich się nie okrada
+%s: dawno trzeba było. Teraz będzie spokojniej
+%s: słusznie. Dzięki, dowódco
+%s: słusznie
+%s: sam się prosił
+%s: sprawiedliwie
+ukarany bez winy
+%s: za co go? Nic nie zrobił
+%s: tak i na mnie przyjdzie kolej. Tak się nie robi
+%s: winy nie ma, a człowieka zabrali
+%s opowiada: %s
+wybrano nowego starszego
+Ludzie wybrali nowego starszego: %s. Poprzedni, %s, jest teraz jak wszyscy
+%s nie chce ustąpić. Wiążą go i wypędzają
+wszyscy
+wybrano cię starszym
+Ludzie wybrali cię starszym. Jest ich %d, obóz i zapasy są teraz twoje
+ręce same się lepią
+głodny
+urażony
+zasiedział się
+dawno nie był na lądzie
+wybierasz wspólne zapasy
+%s: dowódco, a co zostanie dla nas?
+%s: to wspólne, a ty garściami bierzesz
+%s: tak niedługo kocioł będzie pusty
+ty sam
+%s: %s. Widziałeś to na własne oczy
+%s widział: %s, %s
+Z zapasów zniknęło: %s. Kręcili się przy nich: %s
+%s: w worku znalazło się: %s
+rewizja
+%s: patrz, jak nie wierzysz. Niczego cudzego nie mam
+%s i tak jest pod strażą
+%s już się pakuje
+Potrzebna lina: w zapasach nie ma ani liny, ani włókna na nią
+Ty
+%s: każe zamknąć w ładowni. %s, %s
+%s: nie ma ładowni, każe przywiązać do masztu. %s, %s
+%s: każe związać. %s, %s
+nie znaleziono winy
+Nie ma komu prowadzić: radź sobie sam
+Mało ludzi: poprowadzi jeden, warty nie będzie
+%s: dwóch prowadzi do ładowni
+%s: dwóch prowadzi do masztu
+%s: dwóch idzie wiązać
+%s nie jest pod strażą
+Nie znamy w pobliżu lochu: nie ma komu oddać
+Nie ma czego zwracać: winy nie znaleziono
+%s zdecydował: %s, areszt, dni: %d
+%s zdecydował: %s odchodzi z załogi, gdy będzie ląd
+%s: areszt, dni: %d
+%s: wysadzą, jak tylko pokaże się ląd
+%s: rozwiążą i idź, dokąd chcesz
+%s: oddadzą do lochu, wioska %s
+%s zdecydował: %s zwróci, %d monet ze swojej doli
+%s zwróci: %d monet ze swojej doli
+%s naprawił szałas, który zepsuł
+winny wszystko zwrócił
+%s rozliczył się z człowiekiem imieniem %s
+%s rozliczył się ze wspólnymi zapasami
+wyjaśniono i puszczono
+puściłeś złodzieja
+puściłeś to płazem
+%s: dzięki, dowódco. Więcej się nie powtórzy
+%s: czyli można kraść i nic za to nie będzie?
+%s: jadł nasze, a jego po główce głaszczą
+%s: następnym razem i ja wezmę
+%s: znowu puścił! Cierpliwość ludzi nie jest wieczna
+%s: tak dalej być nie może, dowódco
+%s wyszedł z aresztu: zrozumiałem, więcej tak nie zrobię
+%s wyszedł z aresztu i z nikim nie rozmawia
+%s: trzymali za nic. Odchodzę
+%s przetarł linę i ucieka!
+%s wydostał się spod klucza i ucieka!
+%s: złapany, znowu pod strażą. Racja obcięta%s
+, kara dłuższa o dzień
+%s: druga ucieczka. Wysadzimy go, jak będzie ląd
+%s: druga ucieczka. Zdecyduj, dowódco: wygnać go czy do lochu
+%s uciekał dwa razy. Areszt to dla niego za mało: wysadzić albo do lochu
+%s: daleko nie uciekł
+%s: %s nie wpadł pierwszy raz. Wysadzić, do lochu czy do aresztu - ty decyduj
+mniej niż dzień
+%d dzień
+%d dni
+%d dni
+biorą pod straż
+prowadzą pod strażą
+prowadzą do ciebie na sąd
+czeka na twoje słowo
+wyprowadzają
+wiozą na brzeg
+prowadzą do lochu
+puszczają na brzegu
+uciekł, gonią go
+zamknięty w ładowni
+przywiązany do masztu
+związany
+pracuje pod nadzorem
+na obciętej racji
+jeszcze %s
+wysadzą przy brzegu
+niedługo go wypędzą
+czeka na loch
+czeka na decyzję
+Zamknij w ładowni
+Przywiąż do masztu
+Zwiąż
+Mów z buntownikami
+Odpowiedz na żądanie
+Zdecyduj, co z nim zrobić
+Wyjaśnij: %s
+%s warczy: odejdź!
+Kapitan
+%s: hej, to nie twoje! Złodziej!
+%s: przyniosłeś dla wszystkich? To po naszemu
+cała załoga
+cała drużyna
+%s: swoich bić? Zaraz to załatwimy
+%s: hej! Co ty bierzesz ze wspólnego?
+%s: co ty wyprawiasz? Zaraz powiem starszemu
+Ze wspólnego zniknęło: %s. Kto wziął, nie wiadomo. Patrzą na siebie spode łba
+%s idzie do ciebie: trzeba pogadać
+%s: trzymaj go! Przerąbał burtę, topi statek!
+Kapitan %s
+%s: stój, kiedy do ciebie mówią!
+%s: %s widział, jak brałeś ze wspólnego: %s. Co powiesz?
+%s: ze wspólnego zniknęło: %s. Kręciłeś się tam. Twoja robota?
+%s: u nas swoich się nie bije. Co powiesz?
+%s: niszczysz statek, którym płyniesz. Co powiesz?
+%s: burta przerąbana od środka, wióry świeże, a siekierę masz ty. Twoja robota?
+%s: przedziurawiłeś statek sąsiadom? Teraz na nas wszystkich krzywo patrzą. Co powiesz?
+%s: termin minął, a długu jak nie oddałeś, tak nie oddałeś. Co powiesz?
+%s: doszło do nas, jak odszedłeś od poprzednich. I nic nie mówiłeś. Co powiesz?
+%s: za moimi plecami ludzi buntujesz? Co powiesz?
+%s: niepokoiłeś zmarłych. My tak nie żyjemy. Co powiesz?
+%s: twoja wachta, a ty śpisz albo się włóczysz. Co powiesz?
+%s: wszyscy pracują, a ty nie. Co powiesz?
+%s: dobra, wierzę. Ale mam cię na oku
+%s: jeszcze kłamiesz! A co masz w worku?
+%s: jeszcze kłamiesz! Ludzie widzieli
+%s: pierwszy raz wybaczam. Zepsułeś, to napraw, i grzywna, monet: %d
+%s: pierwszy raz wybaczam. Grzywna, monet: %d
+%s: na łodzi nie ma aresztu. Dalej bez ciebie
+gracz
+do ładowni
+do masztu
+do ognia, pod nadzór
+%s: pójdziesz %s, dni: %d
+%s: takich nam nie trzeba. Posiedzisz pod kluczem, a jak będzie ląd, wysadzimy cię
+%s: takich nam nie trzeba. Rano cię odprowadzimy i żeby tu śladu po tobie nie było
+%s: dość. Oddam cię straży, do lochu
+Nie ma cię już kto pilnować
+%s: idź do ładowni. Sam, bez głupstw
+%s: idź do masztu
+%s: dawaj ręce. Teraz idź, gdzie prowadzą
+Rygiel zasunięty. Siedzieć %s
+Przywiązali cię. Siedzieć %s
+Rygiel zasunięty. Wypuszczą, gdy pokaże się ląd
+Związali cię. Siedzisz, póki nie zdecydują
+%s: wychodź. Na pokład
+%s: wstawaj, rozwiążemy cię
+%s: wsiadaj do szalupy. Dalej bez nas
+%s: idź do straży, tam jest brama
+Alarm! Szukają cię: odejdź daleko i zejdź z oczu
+%s: głuchy jesteś? Idź!
+%s: wychodź, nie guzdraj się
+%s: ruszaj!
+%s: ostatni raz mówię. Idź, bo będzie gorzej
+oberwał od eskorty
+%s: rusz się!
+%s: dociera czy nie?
+%s: dobra, dość. Do szalupy z nim i niech płynie, dokąd chce
+%s: wstawaj i wynocha. Jak cię jeszcze zobaczę, pożałujesz
+%s: do lochu nie doszliśmy. Wysadzimy cię na pierwszym lądzie
+Do lochu nie doszliście. Wysadzą cię na pierwszym lądzie
+Do lochu daleko. Odsiedzisz tutaj, dni: %d
+%s: wstawaj. Jedziesz z nami na brzeg
+%s: zwijamy się. Idź do szalupy
+%s: znowu? Jeszcze dzień i pół miski
+%s: ręce precz od rygla! Siadaj
+%s: nie wierć się, widzę!
+Rygiel puścił. Cicho: nie budź śpiącego, nie daj się zobaczyć
+Węzeł rozplątany. Odejdź cicho, póki się nie zorientują
+Mijają godziny
+%s: człowiek za burtą! Łap go!
+%s: dokąd to? Z powrotem. Pół miski dziennie i dłuższa odsiadka
+%s: trzeci raz. Niech straż się tobą zajmie
+%s: druga ucieczka. Areszt ci nie starcza: wysadzimy cię i koniec
+%s: odsiedziałeś i dobrze. Bierz się do roboty i żeby to się nie powtórzyło
+Zgubiłeś ich. Nie ma po co do nich wracać, a plotka cię wyprzedzi
+%s: idź. I nie pokazuj się nam na oczy
+%s: nie ma cię kto przyjąć. Wynocha
+%s: zaraz, zaraz. To o tobie mówili!
+%s: zmiana. Wachtę odstałeś uczciwie, oto dodatek
+%s: dziś twoja wachta, od dziesiątej do północy. Nie śpij i nie odchodź daleko
+%s czeka na odpowiedź
+Przyznaj się i oddaj
+Przyznaj się
+Okaż skruchę
+Wypieraj się
+Idzie do ciebie eskorta
+Idź do ładowni
+Idź do masztu
+Idź, gdzie prowadzą
+Wejdź na pokład
+Rozwiązują cię
+Idź do straży, do bramy lochu
+Idź do szalupy
+Uciekaj: szukają cię
+Cicho: jeszcze się nie zorientowali
+Przywiązany do masztu
+Związany
+czekasz na ląd
+Zabij czas
+Odsuń rygiel
+Rozplącz węzeł
+Zwróć do ładunku: %s
+Weź po kryjomu: %s
+Zabrano ci monet: %d
+Masz dług: %s. Oddać: %s, termin %s dni
+%s, wioska %s
+wioska %s
+monet %d
+miar materiału %d
+nic
+%s: widzę, że się starasz. Część daruję
+Przyjęte. Zostało: %s
+Dług spłacony: %s
+Na poczet długu potrącono monet: %d. Zostało: %s
+Dług wciąż na tobie: %s. Na spłatę %s dni, nie oddasz - posadzą znowu
+Oddaj dług: %d %s
+moneta
+Jesteś winien: %s, %s
+po odsiadce
+termin minął
+jeszcze %s dni
+Dług: %s. Komu: %s, %s
+Przypominają o długu: %s. Komu: %s, %s
+Termin minął, a dług niespłacony: %s. Pójdą plotki, a za to się siedzi
+Dług: %d
+%s: zginął mieszkaniec, %s. Napadło zwierzę: %s
+%s: zwierz blisko! %s!
+%s: %s! Wszyscy tutaj!
+Noszę ładunek
+Idę po ładunek
+Handluj ze statku
+sołtys
+burmistrz
+zastępca sołtysa
+, jesteś: %s
+, jesteś mieszkańcem
+I tak jesteś nasz
+Po tym, co narobiłeś? Nie
+Z przyjaciółmi naszych wrogów pod jednym dachem nie mieszkamy
+Mało cię znamy. Pomóż wiosce, wtedy pogadamy
+Mieszkasz już w wiosce %s. Najpierw się tam pożegnaj
+Od nas samych ludzie odchodzą. To nie miejsce na nowe życie
+Zamieszkaj z nami! Pustego domu teraz nie ma, postawimy ci nowy, a na razie nocuj przy ogniu
+Zamieszkaj z nami! Twój dom na ciebie czekał
+Zamieszkaj z nami! Jest dla ciebie pusty dom. Kierunek: %s, metrów stąd: %d
+Dom dla ciebie gotowy
+zbudowali, co zamierzali
+Dzisiaj swoje już dostałeś. Przyjdź jutro
+Sami nie mamy co jeść. Wytrzymaj razem z nami
+Trzymaj, to twoja część: %s, 2 szt.
+Tego nie ma w zapasach
+Na dziś starczy: zapasy są wspólne
+To cenna rzecz, za darmo nie oddamy
+zagarniasz wspólne dla siebie
+%s: szczęśliwej drogi. Zaglądaj jak swój
+Najpierw pomieszkaj z nami
+I tak jesteś starszym
+Jesteś tu od niedawna. Pomieszkaj jeszcze %d %s
+Nie wszyscy ci ufają. Zrób więcej dla ludzi
+Za mało jeszcze zrobiłeś: przynieś jedzenie, drewno, pomóż w budowie
+Wiec niedawno zdecydował. Daj ludziom czas na zmianę zdania
+Wiec już się zbiera
+Wiec zwołuje się za dnia i przy dobrej pogodzie
+raczej wybiorą
+mogą wybrać
+raczej nie wybiorą
+%s: starszym pozostaje dotychczasowy, %s
+%s: jesteś teraz: %s. Sprawy załatwia się w rozmowie z dowolnym ze swoich
+%s: złożyłeś urząd. Starszym wybrano kogoś innego: %s
+%s: wiec cię odwołał. Starszym jest teraz %s. Żyj jak wszyscy
+%s: wiec cię odwołał i kazał opuścić wioskę
+%s: wioski już nie ma i nie jesteś już jej głową
+%s: wioski, w której mieszkałeś, już nie ma
+%s: dowiedzieli się tu o buncie na twoim statku. Starszym wybrano kogoś innego: %s
+murem za tobą
+ufają ci
+chcą innego
+ludzie głodują
+jedzenia na dnie
+jedzenia w bród
+wspólne zapasy puste
+płacimy daninę
+budowa ponad siły
+Ludzie się uspokoili: widzą, że się starasz
+dali ci jeszcze jedną szansę
+%s: wiec dał ci jeszcze jedną szansę
+Ludzie są niezadowoleni: %s. Masz dwa dni, żeby to naprawić, potem zdecyduje wiec
+wyniosłeś prawie całe wspólne zapasy
+Skład pusty i wszyscy widzieli, kto go opróżnił. Oddaj natychmiast, bo zwołamy wiec
+zwróciłeś, co wziąłeś
+Oddałeś i dobrze. Ale ludzie zapamiętają
+nie oddałeś skradzionego
+%s: wiec cię odwołał za kradzież wspólnego dobra. Starszym jest teraz %s i on będzie sądził
+%s: pod twoją nieobecność zebrało się wieści: %d. Ostatnia: %s
+%s: ze starszego są niezadowoleni i proszą ciebie na jego miejsce
+%s: poprzedniego starszego odwołano, teraz jest nim %s
+Sąsiedzi narzekają: mieszkasz z nami, a roboty twojej nie widać. Przynieś jedzenie lub drewno, pomóż w budowie
+Sąsiedzi się złoszczą: jeszcze trzy dni bez roboty i każą ci się wynieść
+%s: darmozjadów nam nie trzeba. Dom oddano tym, którzy pracują
+Rozumiem
+Sprawy wioski
+z tobą
+w obozie
+czekają na brzegu
+na ziemi
+, %d m
+Twoja drużyna, ludzi: %d. Czekają na ciebie przy obozie, dowodzi za ciebie %s
+Twoja drużyna, ludzi: %d. Czekają na ciebie na brzegu, dowodzi za ciebie %s
+Statek „%s”, ludzi: %d. Stoi i czeka, kapitan %s
+statek z wioski %s, płynie do wioski %s
+Jako marynarz: rozkazuje kapitan, robota i wachty należą do ciebie. Karmią, w porcie płacą monet: %d
+Odejść można w każdej chwili
+Jesteś pod strażą: %s
+Jesteś w cudzej drużynie: %s, przywódca %s, ludzi: %d
+Jesteś marynarzem na statku z wioski %s
+Jesteś pasażerem na statku z wioski %s
+, płyniecie do wioski %s
+Odejdź z załogi
+Dajcie szalupę
+Kapitan: wolna wola. Spuszczamy
+Wysadźcie mnie przy lądzie
+Kapitan: jak pokaże się brzeg, staniemy w dryf i spuścimy szalupę
+Gdy pokaże się brzeg, wysadzą cię
+Łódź mała, szalupy nie ma: zejdziesz, gdy przybiją, albo skacz za burtę
+Postój: teraz można zejść na brzeg
+Kapitan: twoja wola. Dowieziemy cię jako pasażera, zejdziesz na brzegu
+Kapitan: twoja wola. Powodzenia
+Zszedłeś na brzeg. Dalej radzisz sobie sam
+Statek odpłynął. Dalej radzisz sobie sam
+%s: wróciłeś! Czekaliśmy. Idziemy z tobą
+%s: przynoszę, jak było umówione. Oto zapłata, monet: %d
+Ludzie już poszli handlować: %s
+Nie ma czego sprzedać i nie wybrano, co kupić
+%s: tam nie będą z nami handlować
+Za późno na drogę: pójdziemy rano
+Nie ma komu iść: trzeba co najmniej dwóch wolnych na brzegu
+Tam się nie dojdzie: dookoła woda
+%s: poszli handlować, %d os.
+ Wszystkiego nie uniosą, reszta następnym razem
+Wrócili z wioski %s: utargowali %d
+, kupili: %s
+. W kasie jest %d monet
+Handlarze wrócili z niczym
+Ci, którzy poszli handlować, nie wrócili: ładunek i monety przepadły
+szykują się na handel: %s
+idą handlować: %s
+handlują: %s
+wracają z targu: %s
+Załoga: jest armata i pusta furta, ustawiamy
+Szukają nowego miejsca
+Płyną do wioski %s
+odpływa szukać nowego miejsca
+płynie do wioski %s
+%s: to już zgnilizna, tego i świnie nie ruszą
+%s: jedzenie! Dzięki ci, dzieci już nam głodują
+%s: %s - na wspólny stół. Dziękujemy za poczęstunek!
+Wspólny stół: %s
+Zapasów na %s dni
+Zgnilizny tu nie zjedzą
+Oddaj tuszę wiosce
+Poczęstuj: %s
+Oddaj wiosce: %s
+%s: ale poczęstunek! Dzięki
+%s: %s, %d - do wspólnych zapasów
+nie zostało żadnej rodziny
+Wozimy ładunek ze statku na brzeg
+Wozimy ładunek na statek
+Odstawiamy łódź na miejsce
+Szykujemy się po ładunek
+Łódź z twoim zamówieniem odpłynęła do brzegu: nie ma komu odebrać
+Idę do domu
+Jegor
+Foma
+Gordiej
+Zachar
+Prochor
+Jelisiej
+Nazar
+Matwiej
+Gleb
+Demian
+Ignat
+Makar
+Siemion
+Fiodor
+Arsen
+Daniła
+Warwara
+Daria
+Anfisa
+Wasylisa
+Praskowia
+Ksenia
+Sofia
+Wiera
+Lubawa
+Nastazja
+Pelagia
+Alona
+Rada
+Miła
+Faina
+Olga
+stragan z jedzeniem
+stragan rzemieślnika
+sklepik z jedzeniem
+sklepik rzemieślnika
+sklepik ze wszystkim
+duży sklep
+duży warsztat
+wróg
+spokojna
+obca
+swoja
+Ludzie są już w akcji
+Najpierw zejdźcie na brzeg
+%s: jeszcze liżą rany, nie ma czego brać
+%s: nie widać statków przy brzegu
+Lądem się do nich nie dojdzie
+posyłasz na spokojnych ludzi
+Nie ma komu iść: trzeba co najmniej dwóch
+%s: na coś takiego nie pójdziemy
+Idziemy niszczyć statki: %s. Poczekamy do zmroku
+Idziemy na napad: %s
+Odmówili: %s
+Pod strażą: %s, wypuszczą %s
+W akcji: idą do wioski %s
+W akcji: czekają zmroku przy wiosce %s
+W akcji: %s
+Wracają z akcji
+Zauważyli nas! Uciekamy
+twoja drużyna
+%s: napad! Idą twoi ludzie
+%s: przy statkach się biją
+%s ginie w napadzie
+%s: twoi wzięli górę, niosą łupy
+%s: napad odparty, twoi odchodzą z niczym
+Łupy w zapasach: %s
+%s: kto przerąbał statki, tam nie wiedzą
+%s: %s schwytany i trafi do lochu
+%s: %s schwytany i będzie odpracowywać
+%s znów na wolności, wraca do drużyny
+%s: %s, poznałem cię! To ty nas rabowałeś. Precz stąd
+odpracowuje
+I tak was dużo
+To nie dla mnie
+Boję się. Wołaj kogoś odważniejszego
+namawiasz do bicia sąsiadów
+To nasi przyjaciele! Sołtys się o tym dowie
+Nie, beze mnie
+Chodźmy. Kiedy powiesz, jestem z tobą
+%s wraca do domu, do wioski %s
+twój statek
+statek z wioski %s
+jedną łodzią
+dwiema łodziami
+trzema łodziami
+czterema łodziami
+pięcioma łodziami
+sześcioma łodziami
+dwie tratwy
+trzy tratwy
+cztery tratwy
+pięć tratw
+sześć tratw
+W wiosce nie ma łodzi. Do związania: %s - na tym powozimy
+Ładunku na %d %s, a łodzi %d: wozimy, a do związania jeszcze: %s
+kurs
+kursy
+kursów
+kurs
+zaczniemy rano
+skończymy do południa
+skończymy do wieczora
+skończymy jutro
+skończymy za jakieś %d dni
+W pobliżu nie ma osady: nie ma z kim handlować
+%s: nikt tu nie mieszka, nie ma z kim handlować
+%s: nasi wylecieli przez ciebie za burtę. Nie będą z tobą handlować
+%s: źle tu o tobie mówią. Nie będą handlować, póki nie naprawisz winy
+Do brzegu daleko: podpłyń bliżej o jakieś %d m
+%s: noc, wszyscy śpią. Dobijemy targu rano
+Na statek wciąż wożą poprzednie zamówienie: poczekaj albo anuluj resztę
+Tyle na statku nie ma: %s
+Tyle im nie trzeba: %s, wezmą %d
+Tyle tu nie ma: %s
+Wybierz, co sprzedać lub kupić
+Tyle się w ładowni nie zmieści: wolne %d kg
+Brakuje monet: %d. Dołóż towaru na wymianę
+Nie mają tylu monet, tylko %d. Różnicę weź w towarze
+Łodzie nie dopłyną do statku: wszędzie mielizna. Stań gdzie indziej
+%s: umowa stoi. Ładunek poniosą po trapie
+%s: umowa stoi. %s
+%s: na statku zabrakło obiecanego towaru, liczymy to, co dowieziono
+%s: rozliczone za poprzedni towar, monet: %d
+statek odpływa
+%s: reszta anulowana. Co już w drodze, dowiozą
+%s: %s. Rozliczamy to, co zdążyli przewieźć
+Ładunek na pokładzie, kapitanie, wszystko policzone. Umowa zamknięta: %s
+%s: wszystko przewiezione. Transakcja zamknięta
+%s: rozliczone za dostarczone
+%s: tratwa gotowa, wozimy też na niej
+, wiążemy następną
+w składzie
+przy burcie
+w łodziach
+na pokładzie
+jeszcze w ładowni
+Ładunek: %s
+Przewieziono %d z %d
+Tylko posłania
+Słoma i płótno na podłodze, za to szybko
+Skromnie
+Łóżka, stół z ławą, kufer, świeca i piecyk z rurą
+Przytulnie
+Łóżka, piec z płytą, stół z krzesłami, półka, kufer, beczka, światło i chodnik
+Nie ma w pobliżu domu: podejdź do niego albo wejdź do środka
+Dom jeszcze niedokończony: najpierw ściany i dach, potem meble
+Urządzanie: zostało %d
+%s: dom umeblowany. Miejsc do spania: %d
+Jeszcze %d się nie zmieściło: trzeba drugiego domu albo obozu. Na razie rozłożą posłania na podłodze
+Poproś o przyjęcie...
+ludzi: %d
+Mieszkasz i jesz z nimi, robotę daje przywódca i za nią płaci. Odejść można w każdej chwili
+doprowadziłeś swoich do buntu
+uciekłeś spod straży
+burzysz domy
+zatapiasz cudze statki
+nie spłacasz długów
+zabrałeś ludzi i wioska opustoszała
+niepokoisz zmarłych
+wasz mieszkaniec narobił u nas szkód
+Spłacono wszystko: nigdzie już cię nie szukają. Ale dobre imię trzeba odzyskać czynami
+Za to już cię nie szukają. Zostało spraw: %d, %s
+%s: opowiadają tu, jak kapitan nie opuścił swojego statku. Reputacja %d
+Imię się zatarło
+rok
+lata
+lat
+Dzień %d: %s
+dożyła swoich lat
+dożył swoich lat
+zginęła w napadzie
+zginął w napadzie
+nie wróciła z wyprawy
+nie wrócił z wyprawy
+przygniotło drzewo
+zginęła z twojej ręki
+zginął z twojej ręki
+rozszarpał niedźwiedź
+zagryzły wilki
+rozszarpał tygrys
+napadł dzik
+napadło zwierzę: %s
+napadło zwierzę
+zginęła
+zginął
+Szkielet
+Weź kości
+%s: na cmentarzu rozkopano grób. Szukają, kto zakłócił spokój zmarłych
+%s: a kości skąd masz? Z naszego cmentarza!
+W ziemi leży szkielet
+%s: goście z wioski %s mówili, że trzymasz z wioską %s. A one są skłócone
+%s: doszło tu, że trzymasz z wioską %s. A one są skłócone
+I z nami, i z nimi... Nie, nie pójdę
+Dziś jesteś z nami, jutro z nimi. Nie, wolę zostać w domu
+Najpierw się zdecyduj, z kim trzymasz, a potem wołaj ludzi
+Dzielisz chleb z wioską %s. Tam szukaj ludzi
+Dzielisz chleb z wioską %s, a to nasi wrogowie. Nie będziemy z tobą handlować.
+Słyszeliśmy, że trzymasz z wioską %s. Mów szybko i idź.
+I z nami, i z nimi... Nie wiadomo, z kim trzymasz. No, mów, po co przyszedłeś.
+Słyszeliśmy, jak przetrzepałeś skórę naszym wrogom. Swój człowiek, wchodź!
+i z nami, i z nimi... Z kim ty w ogóle trzymasz?
+patrzcie, kto przyszedł. Kumpel wioski %s
+Twoje dawno się rozeszło: coś zjedliśmy, coś sprzedaliśmy. Nie miej żalu.
+Przetrząsnęliśmy im wszystko. Oto twoje, bierz.
+Co ocalało, jest twoje. Takie były czasy, nie miej żalu.
+Swoich nie zostawiamy! Zbieramy ludzi, wioska %s za to odpowie.
+Ucierpiałeś przez nas. Nie mamy teraz siły ich bić, ale weź: %s.
+chleb i %d monet
+chleb
+%s: nasi ruszyli na wioskę %s, upomną się o ciebie
+%s: słyszeliśmy, jak przetrzepałeś ludzi z wioski %s. Zuch, dzięki!
+Dzielisz chleb z wioską %s. Odejdź, póki jasno
+A, kumpel wioski %s! No, chodź no tu
+Trzymasz z wioską %s? Oddawaj wszystko albo zabijemy
+Powiedziałem: odejdź. Trzeci raz nie powtórzę
+Sam się prosiłeś!
+Stój! Trzymaj go!
+zabity w bójce
+%s porzuca bójkę i ucieka
+pewnie się uda
+może się udać
+raczej się nie uda
+Nie chcę nic słyszeć. Idź stąd
+Nie mydl oczu! Teraz będzie drożej
+Dobra, nie dziś. Ale jeszcze się spotkamy
+No, sam wybrałeś. Bij go!
+To idź. Odprowadzę cię
+Milczysz? Sami weźmiemy!
+Wynoś się. Więcej cię nie ruszymy
+Ujdzie. Idź, póki puszczamy
+Dobra, gadane to ty masz. Idź
+Dobra, zostań do wieczora. Ale mamy cię na oku
+No i idź
+I żeby cię tu więcej nie było!
+Poszedł... Nic, jeszcze się spotkamy
+Odparte! W wiosce %s cię nie polubią, ale sami zaczęli
+Rabusie zabrali z worka to, co najcenniejsze
+Dobra, idę
+Wyjaśnij
+Odpowiedz
+Uderz pięścią
+%s: ciemnieje, stajemy na noc
+Świta, drużyna wstaje
+Idź dalej
+Wstajemy, idziemy dalej
+Hej, na wodzie! Wchodź, dowieziemy do brzegu
+Na pokład, jako pasażer do brzegu
+Masz chleb i grzej się. Jesteś naszym pasażerem do wioski %s, wysiąść możesz, kiedy chcesz
+Idę z wami, dowodzę ja
+Zaciągnij się do załogi...
+Burta przerąbana od środka, wióry świeże. Kto to zrobił, nie wiadomo
+ktoś niszczy statek
+przerąbałeś burtę pod nami
+%s: topisz pod nami statek? Dość, dawaj ręce
+%s: dowódco, po coś przerąbał burtę? Przecież cieknie! Zaraz załatamy. Drugi raz tego nie ścierpimy
+%s: burta przerąbana, wióry świeże, a siekierę masz ty. Po co? Załatamy, ale drugi raz nie ścierpimy
+%s: statek ma przerąbaną burtę, wióry świeże. Kto to zrobił, nie wiadomo
+Wrogi statek jest na dnie albo zaraz będzie. W domu, w wiosce %s, za to nagrodzą
+%s: dzięki za wrogi statek. Twoja nagroda: %s
+%s: dzięki za wrogi statek. Na razie nie mamy czym nagrodzić
+Widziałeś: %s
+Opowiedz: %s
+Podburz przeciw starszemu
+Zaproponuj wybory
+Nowy
+%s: ja też to zauważyłem. No, ten starszy...
+%s: tobie wierzę. Trzeba ludziom powiedzieć
+%s: ledwo do nas przyszedłeś, a już starszego obgadujesz
+%s: no to dziękuję. Swój człowiek, nie to co niektórzy
+%s: dzięki
+%s: już o tym mówiliśmy. Daj pomyśleć
+%s: i mnie on stoi kością w gardle. Powiem swoim
+%s: daj mi z tym spokój. Powiem starszemu
+%s: to nie moja sprawa
+%s: dzisiaj już decydowaliśmy
+%s: ten nam pasuje. Nie mąć wody
+Wybrali ciebie! Teraz to twoja drużyna
+Załoga wybrała innego kapitana: %s
+Podrzuć starszemu: %s
+%s: co ty starszemu podkładasz? Stój no!
+Podrzucone. Jak znajdą, on się będzie tłumaczył
+Pod posłaniem starszego znaleziono zgubę: %s
+Jemu nie można przekazać dowodzenia
+Statek i ludzie należą do wioski: zwróć ich jej, a nie przekazuj
+Teraz nie pora na to: ludzie czekają na odpowiedź
+%s jest teraz starszym. Jesteś w drużynie jak wszyscy: robotę da on
+%s jest teraz starszym. Odchodzisz sam, oni zostają żyć po swojemu
+Najpierw zbierz wszystkich na pokładzie
+Nie mają dokąd iść: w pobliżu nie ma wiosek z brzegiem. Podpłyń bliżej portu
+%s jest teraz kapitanem. Jesteś na statku zwykłym marynarzem
+%s jest teraz kapitanem. Statek odpływa z nimi, a ty schodzisz
+Strażnik: Chodźmy. Twoje rzeczy na razie są u mnie. Loch jest tam, gdzie znak, kroków %d. Idź sam, nie każ się popędzać
+Strażnik zabrał siekierę
+Strażnik: Wychodź, mówię! Robota czeka
+Strażnik: Czego stoisz? Idź do lochu!
+Strażnik: Ostatni raz mówię: idź, bo będzie gorzej
+Strażnik nie lubi upartych
+Strażnik: Rusz się!
+Strażnik: Dociera czy nie?
+Strażnik: Sam się prosiłeś
+Strażnik: Uparty? Posiedzisz dłużej
+Zamknięto cię w lochu. Rzeczy ma strażnik. Od rana do roboty, karmią rano i wieczorem. Zrobisz wszystko albo odsiedzisz i cię puszczą, a można też uciec
+Znowu pod kluczem. Wyrok pozostaje w mocy
+Znowu pod kluczem. Teraz posiedzisz dłużej
+Drzwi zamknięte. Normy nie ma: pół kolacji, kara dłuższa
+Drzwi zamknięte. Norma jest, kolacja o ósmej
+Strażnik: Do roboty! Wychodź
+Strażnik: Masz siekierę. Norma na dziś %d miar, w sumie zostało %d. Pnie, deski, kamień. Nie odchodź daleko, zjesz wieczorem
+%s: dawne sprawy zapomniane, już cię nie szukają
+%s: teraz jest tu loch, a twoje sprawki pamiętają. Odkup się dobrem albo trzymaj się z daleka
+Strażnik: Jedz. Normy nie zrobiłeś, to masz pół miski i pół czerpaka
+Strażnik wsunął miskę kaszy i czerpak wody
+Strażnik: Ściemniło się, do celi. Siekierę oddasz przy drzwiach
+Strażnik: Czego stoisz? Pracuj!
+Strażnik nie lubi próżniaków
+Strażnik: Mam cię! Z powrotem, i to już
+Strażnik: Odsiedziałeś swoje, wychodź. Rzeczy odbierz przy posterunku
+Strażnik: Oto twoje rzeczy. Ale imię masz złe: odejdź, wpuszczą cię tylko z darami
+Strażnik: Oto twoje rzeczy. Idź, ale my pamiętamy
+Uciekłeś spod straży! W tej wiosce nie jesteś mile widziany
+Jeść i pić dają rano i wieczorem, w dzień praca
+Strażnik zajrzał do celi i poszedł
+%s: nie ma cię gdzie zamknąć. Wynocha z wioski i żeby śladu po tobie nie było
+Biełow
+Lesin
+Jerszow
+Gordiejew
+Sawin
+Tumanow
+Wietrow
+Zorin
+Sniegow
+Roszczin
+Sokołow
+Żurawlow
+Orłow
+Lebiediew
+Woronow
+Kalinin
+Bieriozin
+Dubow
+Klenow
+Ruczjow
+Ozierow
+Gromow
+Morozow
+Kryłow
+Zimin
+Wieszniakow
+Sierow
+Riabow
+Tichonow
+Frołow
+Nazarow
+Łarin
+Panin
+Judin
+Siewierow
+Gorin
+Kotow
+Wołkow
+Stiepanow
+Malinin
+Riabinin
+Trawin
+Czajkin
+Osokin
+Miedwiediew
+Jasieniew
+Ustinow
+Drozdow
+Biełowa
+Lesina
+Jerszowa
+Gordiejewa
+Sawina
+Tumanowa
+Wietrowa
+Zorina
+Sniegowa
+Roszczina
+Sokołowa
+Żurawlowa
+Orłowa
+Lebiediewa
+Woronowa
+Kalinina
+Bieriozina
+Dubowa
+Klenowa
+Ruczjowa
+Ozierowa
+Gromowa
+Morozowa
+Kryłowa
+Zimina
+Wieszniakowa
+Sierowa
+Riabowa
+Tichonowa
+Frołowa
+Nazarowa
+Łarina
+Panina
+Judina
+Siewierowa
+Gorina
+Kotowa
+Wołkowa
+Stiepanowa
+Malinina
+Riabinina
+Trawina
+Czajkina
+Osokina
+Miedwiediewa
+Jasieniewa
+Ustinowa
+Drozdowa
+ubyło
+urodził się
+przybył
+odszedł
+umarł
+dorósł
+%s: %s dorosła i bierze się do pracy
+%s: %s dorósł i bierze się do pracy
+%s: %s dożyła swoich lat, żegnała ją cała wioska
+%s: %s dożył swoich lat, żegnała go cała wioska
+%s: urodziła się dziewczynka, %s
+%s: urodził się chłopiec, %s
+%s: znów ma kto wychowywać dzieci
+%s: zostali sami mężczyźni. Dzieci nie będzie, wioska opustoszeje
+%s: zostały same kobiety. Dzieci nie będzie, wioska opustoszeje
+Idę mieszkać do wioski %s: zapraszali
+Przenosimy się do wioski %s: stoją tam puste domy
+Zostaną bez myśliwego
+Zostaną bez rzemieślnika
+A kto teraz zwierzynę upoluje?
+A kto teraz będzie majsterkował?
+I tak mało nas zostało
+A kto teraz będzie orał?
+Zabierzesz ich, a wioska się nie podniesie
+Zostaną sami mężczyźni
+Zostaną same kobiety
+Same chłopy zostały. To już nie życie, tylko dożywanie
+Same kobiety zostały. To już nie życie, tylko dożywanie
+%s: dzięki, żeś ich przyprowadził. Teraz pożyjemy!
+%s: gotowe, %s z rożna! Kto głodny, do ognia
+%s zza drzwi: %s
+Drzwi zamknięte, wyłamują je
+Drzwi wyłamane
+Wybacz
+Grzywna do wspólnych zapasów
+Praca dla wioski
+Do lochu
+Wygnaj
+Zginął chleb
+W spiżarni brakuje chleba. Oskarża {a}, a odpowiada {b}.
+Wszystko na moich oczach: pełno za pazuchą i biegiem za róg.
+Tak, mam ten chleb. Dzieci nie miały co jeść, a prosić wstyd.
+To moja część na tydzień, wczoraj przy wszystkich ją odłożono!
+Tak właśnie było: chleb wynoszono po kryjomu, a potem były łzy.
+Część naprawdę odłożono przy wszystkich. To pomyłka.
+Cudza siekiera
+{a} nie może znaleźć swojej siekiery i wini sąsiadów. Przed sądem {b}.
+Wieczorem byli goście, a rano siekiery nie ma. Któż by inny?
+Siekiera jest u mnie. Moja się złamała, myślę sobie, oddam później.
+Nie mam jej! Razem byliśmy nad rzeką, tam trzeba szukać.
+Widzieliśmy tę siekierę, stoi za cudzym piecem.
+Siekiera leży na brzegu, przy kładce. Tam jej zapomniano.
+Bójka
+{a} pokazuje rozbitą wargę. Obok {b}, wzrok w ziemię.
+Ani jednego złego słowa, a od razu pięści!
+Tak, to ja. Nie mam już siły znosić tych żartów.
+Pierwszy cios nie był mój, zapytaj, kogo chcesz.
+Tak było: uderzenie za nic.
+Bójki zaczyna ten, kto teraz się skarży.
+Stary dług
+{a} żąda sześciu monet pożyczonych jeszcze wiosną. Dłużnik: {b}.
+Obiecali oddać do jesieni, a teraz śmieją się w oczy.
+Dług jest, nie będę się spierać. Oddam, jak będzie z czego.
+Wszystko oddane w drewnie, dwa tygodnie wożenia!
+Nic nie oddano, wszyscy to wiedzą.
+Drewno wożono, cały stos. Dług spłacony.
+Kozy w kapuście
+Kozy objadły cudzą kapustę. Ogród ma {a}, kozy - {b}.
+Furtka stała otworem, to i przyszły.
+Furtka została otwarta, moja wina.
+Furtka była zamknięta! To chłopaki wyciągnęły żerdź.
+Ta furtka wiecznie stoi otworem.
+Dzieci się tam bawiły i zabrały żerdź, widzieliśmy.
+O mało nie spłonęliśmy
+W nocy zajęła się słoma przy spichlerzu. Alarm podnosi {a}, a ognia pilnuje {b}.
+Przy ogniu się spało! Jeszcze trochę i zostalibyśmy bez zapasów.
+Sen mnie zmorzył, przyznaję. Cały dzień przy wyrębie lasu.
+Nikt nie spał! Wiatr rzucił iskrę, a gasić przyszło właśnie mnie.
+Chrapanie przy ogniu słychać było w całej wiosce.
+Kto pilnował, ten i ugasił. O, ręce poparzone.
+Nocą przy składzie
+{a} prowadzi przed sąd osobę złapaną nocą w składzie. To {b}, w worku liny i gwoździe.
+To już drugi raz i znowu w nocy.
+Chciało się wymienić u przejezdnych. Diabeł podkusił.
+Posłali mnie po linę, łódź uwiązać! Przecież wiało.
+Nie pierwszy raz ktoś tam nocami myszkuje, i ciągle ta sama twarz.
+Prawda, była taka prośba. Łódź od tamtej pory uwiązana.
+Zła plotka
+{a} bije na alarm: {b} sypie coś do studni.
+Z woreczka, prosto do wody! A potem brzuch boli.
+Sól się wysypała, a strach było powiedzieć. Woda słona, tak.
+To popiół z wiadra. Woda czysta, codziennie ją piję.
+Trzy dni nie dało się pić wody, a nikt się nie przyznawał.
+Woda jak woda. A brzuch to od wczorajszych grzybów.
+nie chciałeś sądzić, poradzili sobie sami
+w wiosce nie ma lochu
+i tak nas mało
+osądziłeś sprawiedliwie
+skazałeś niewinnego
+darowałeś winnemu
+zbyt surowy
+osądziłeś łagodnie
+Ludzie mówią: %s
+ułaskawiłeś więźnia
+Rozsądź nas
+Czeka na sąd
+Wysłuchaj i rozsądź
+rozsądź nas! %s
+%s, wraca do domu
+Tratwa
+Wiążą: pni %d z %d
+zapasy
+szałas na nocleg
+ognisko na glinie
+pusty, uwiązany
+nad ranem
+koło południa
+pod wieczór
+na noc
+dziś %s
+jutro %s
+za %d dni %s
+Po drewno: %s, wrócą %s
+Drwale z wioski %s
+Płyniemy tratwami do lasu po pnie
+szykuje amunicję na pokładzie
+nosi amunicję do armat
+nosi słodką wodę
+mocuje ładunek liną
+znosi zbędne do ładowni
+pije wodę
+gasi pożar
+Górny pokład
+Kasztel i rufówka
+Pokład działowy %d
+Ładownia
+Dolny pokład
+kul pod ręką %d, prochu na %d strzałów, wody %d wiader
+nieumocowane: %d
+ładunek nieumocowany, a liny nie ma
+nie ma z czego zbić: %s. Potrzeba desek %d, lin %d
+beczki na wodę puste, a słodkiej wody w pobliżu nie ma: podpłyń do brzegu z rzeką lub studnią
+Szalupa przywiozła słodką wodę, wiader: %d
+starszy
+nocuje u siebie w domu
+niesie pnie z dalekiego lasu
+idzie do dalekiego lasu
+rąbie daleki las
+w akcji
+Budowa statku
+Zrób rzecz...
+%s zginął w walce ze zwierzem
+%s zginęła od zwierza
+%s i %s wzięli się za łby!
+%s: ja tylko popatrzeć!
+%s: ja tylko łyczek...
+%s: nie śpię! Tylko oczy przymknąłem
+%s: a niech to wszystko szlag!
+%s: ja tylko przysiadłem
+%s: wszystkich wołają na wiec przy ognisku
+%s: wiec się rozszedł, nie doczekali się ciebie
+Za %d, przeciw %d
+Sąsiedzi! Jest wśród nas człowiek, który chce prowadzić wioskę. Kto za nim, niech podniesie rękę
+Sąsiedzi! Starszy wyniósł wspólne zapasy i nie oddał. Kto za tym, żeby został, niech podniesie rękę
+Sąsiedzi! Źle z nami. Kto za tym, żeby starszy został, niech podniesie rękę
+Za tobą
+Przeciw tobie
+Za
+Przeciw
+zmień kapitana, %s do niczego się nie nadaje
+oddaj do wspólnych zapasów, co zabrałeś
+ukarz złodzieja, którego puściłeś: %s
+nakarm ludzi do syta, po dwie porcje na każdego
+przybij do brzegu i pozwól ludziom zejść
+podziel się dobrem, po 3 monety każdemu
+Nie słuchają cię już: na statku bunt
+Nie słuchają cię już
+Ludzie odmawiają ciężkiej roboty: %s
+Ludzie narzekają: %s
+Ludzie się złoszczą i odmawiają ciężkiej roboty: %s
+wszystko nie tak
+Ludzie poweselali, przestali narzekać
+Ludzie wybrali jednego za wszystkich. %s mówi: %s. Termin: do jutra wieczorem
+zrobiłeś, o co prosili
+Ludzie czekają na odpowiedź. Nie będzie do wieczora - sam sobie będziesz winien: %s
+wysłannika nawet nie chciałeś słuchać
+%s: no, uważaj. Prosiliśmy po dobroci
+Ludzie są zadowoleni: %s
+%s i jeszcze %d sami wiążą złodzieja: %s. Nie ukarzesz - będzie bunt
+Bunt! %s odchodzą, ale zapasów im nie dano: wierni stanęli przy tobie
+Bunt! Starszym jest teraz %s. Biorą cię pod straż
+Bunt! %s zabrali swoją część i odeszli: %s
+część wszystkich zapasów
+niezadowoleni odeszli
+Twoi dawni ludzie zwinęli obóz i odchodzą żyć po swojemu
+Bunt na statku! %s i jeszcze %d idą do ciebie. Dogaduj się, walcz albo skacz za burtę
+Bunt na statku! %s i jeszcze %d zamknęli kapitana i uprowadzają statek. Dogoń go i wejdź na pokład
+%s: znowu? Raz wybaczyliśmy. Dość, dawaj ręce
+%s: stój. To było dla wszystkich. Odkładaj, ale już
+%s: stój. Zostawiłeś nas bez dachu. Daj do zapasów drewno na nowy: sześć pni albo dwa tuziny desek
+dałeś drewno na nowe mieszkanie
+Drewno wzięliśmy. Ale więcej tak nie rób
+okradłeś swoich, ale oddałeś
+Odłożyłeś, więc się rozeszli. Ale zapamiętali
+%s: ostatni raz mówię: oddaj do zapasów
+%s: ostatni raz mówię: kładź drewno do zapasów
+Doprowadziłeś załogę do ostateczności, nie jesteś już starszym. Kapitanem jest teraz %s
+Doprowadziłeś drużynę do ostateczności, nie jesteś już starszym. Teraz jest nim %s i on rozsądzi
+starszy jest teraz inny
+Wiernych tobie wysadzono na brzeg, czekają tam: %s
+Statek „%s” jest teraz ich, kapitanem jest %s, a ty zwykłym marynarzem
+Statek „%s” jest teraz w rękach buntowników, kapitanem jest %s. Odzyskać go można tylko siłą
+Buntownicy cię otoczyli: przewodzi %s
+%s jest teraz kapitanem: do ładowni z nim!
+bunt się skończył
+Bunt się skończył. Prowodyra wzięto pod straż, reszta znów cię słucha
+Potrzeba %d monet: po %d każdemu
+Mało jedzenia: trzeba %d porcji
+Złodzieja już tu nie ma
+%s: bij go!
+%s: dobra, dobra, poddaję się
+pobity przez buntowników
+%s: ma dość
+%s: mówię za wszystkich. %s
+Na statek: %s
+Do obozu
+Do twojego domu
+Poczekaj na dostawę: odpłyniesz albo zwiniesz obóz, zamówienie przepadnie
+Twój kufer
+rzeczy: %d
+Wioska nie ma dostępu do wody
+Statek stoi daleko: łodzie nie dopłyną
+Za daleko: tyle nie będą nieść
+%s: nie da się zapakować, zabieraj tak
+Nie ma czego albo dokąd wieźć
+Kupione z kasy, czyli wspólne: wiozą do obozu albo na statek, nie do ciebie
+Na pokładzie nie ma miejsca: uprzątnij przejście
+%s: zapakujemy i wyślemy. %s
+statek, na którym służysz
+Beli jeszcze nie przywieźli, zostało około %d min. Odejdziesz dalej - przepadnie
+Zamówienie ze sklepiku, %s, przepadło: %s
+Zakupy ze sklepiku, %s, przełożono do twoich pojemników
+%s przy burcie: dalej ustawia załoga
+%s przy burcie, na nabrzeżu. Załogi na statku nie ma: załaduj sam, póki nie odbiłeś
+Wciągnij na linie: %s
+Wspólna armata
+Wspólna bela
+Wspólna baryłka
+Wspólny kufer
+Twoja armata
+Twoja bela
+Twoja baryłka
+Nie wszystko się zmieściło w twoich pojemnikach, reszta w beli
+burza
+noc
+wystraszono tragarza
+Kupione z kasy, we wspólnych zapasach: %s
+przy domu
+Beli jeszcze nie przywieźli, zostało około %d min. Odejdziesz - przepadnie. Jeśli i tak odchodzisz, rozkaż jeszcze raz
+To kupione z kasy, jest wspólne
+Zabrałeś sam, więcej nieść nie będą
+Zamówienie przepadło: %s. Wróci do sklepiku
+Szykują do drogi: %d%%
+Pakują: %d%%
+Czeka, aż zapakują
+Zostawiono tutaj: %s. Potem poniosą dalej
+Wiozą na statek: %s, minut %d
+Niosą do obozu, minut %d
+Niosą do domu, minut %d
+Zabierz sam
+%s, tragarz
+Idzie po twoją belę
+%s: pobudka, jedzenie. Pół miski i pół kubka, na więcej nie zarobiłeś
+%s: pobudka, jedzenie. Kasza i woda
+. Ręce rozwiązałem, jedz przy mnie
+%s: zjadłeś, to dawaj ręce z powrotem
+%s: nie chcesz, twoja sprawa. Zabieram miskę do następnego razu
+%s: jedz, nie będę czekać
+%s: do roboty! %s. Karmią wieczorem
+W ładowni woda: wybierz ją
+Burta cieknie: zatkaj workami
+Burta przebita: przybij deskę
+Wyszorujesz pokład
+Noś pnie, żerdzie lub deski
+Noś kamień lub glinę
+Przeciek zatkany
+Dziura załatana
+%s: na dziś starczy. Z powrotem
+%s: ciemnieje. Z powrotem i pół kolacji: trzeba było pracować
+%s: ciemnieje. Z powrotem
+%s: dokąd to? Jeszcze krok i to ucieczka
+%s: czego stoisz? Pracuj!
+%s: na dziś wszystko zrobione. Odpoczywaj
+%s: tak jest. %s
+%s: dobrze. Dołożę ci do twojej doli
+Jedz kaszę
+Pij wodę
+Wybieraj wodę
+Zatykaj przeciek
+Przybijaj deskę
+Szoruj pokład
+%s: zostaw dziecko!
+Nie ma drużyny
+Nie ma armaty: zamów ją („Zrób dowolną rzecz”) albo przynieś do zapasów
+Tratwę wiąże się przy wodzie: podejdź do brzegu
+pni %d z %d
+tratwa związana, ale armaty w zapasach już nie ma
+tratwa z armatą gotowa, stoi przy brzegu
+tratwa odpłynęła, armata w zapasach
+tratwa gotowa, stoi przy brzegu
+Weź rację
+Poproś o jedzenie
+%s: gęste dla tych, co zasłużyli. Tobie, co zostało
+%s: trzymaj rację, twoja część
+%s: kocioł prawie pusty. Czym chata bogata
+%s: na wydawanie się nie spóźniaj. Masz, co zostało
+%s: wydają rano i wieczorem. Zaspałeś, to cierp
+Twoja skrzynia
+%s, twoje
+Wspólne, niech biorą
+Osobiste, nie ruszać
+To twoje, załoga nie ruszy
+Teraz bierze stąd cała załoga
+Oddaj do wspólnych zapasów
+Trafiło do wspólnych zapasów: %s
+Odwołane: doniesiemy, co zaczęte, i starczy. Reszta czeka na rozkaz
+Najpierw doniesiemy, co mamy w rękach. Potem rozkaż jeszcze raz
+Najpierw skończymy z armatami
+Najpierw zwrócimy rzeczy: na brzegu zostało %d. Jeśli i tak odpływasz, rozkaż jeszcze raz, zostaną tam bez warty
+Na brzegu pod strażą: %d
+Kończymy, co zaczęte
+Wynosimy na brzeg: %d z %d
+Ustawiamy na miejsca: %d z %d
+Rozładowujemy do kadłuba, do zdjęcia %d. Układamy rzędami na brzegu, przy rzeczach warta
+Wyposażamy statek: do przeniesienia %d, każda rzecz na swoje miejsce
+Brak rąk: załoga daleko albo zajęta
+Brzeg daleko: podpłyń do nabrzeża albo bliżej niż pięćdziesiąt metrów
+Najpierw sprowadź ludzi na pokład: na statku nikogo, nie ma kto przyjąć rzeczy
+Zdjęte rzeczy leżą daleko: podprowadź statek tam, gdzie go rozładowano
+Nie ma czego zdejmować: ze statku został sam kadłub
+Statek wyposażony, zostało otaklować maszty. Materiał bierzemy z ładowni
+Statek już jest wyposażony
+Nie ma czego nieść. Brakuje: %s
+mało rąk
+podnoszenie się nie udaje
+Robota przerwana. Na brzegu pod strażą: %d
+Robota przerwana
+. Nie daliśmy rady: %s (%s)
+Statek rozładowany do kadłuba, wszystko na brzegu pod strażą
+Statek wyposażony
+. Brakuje: %s
+Wyłamanych odcinków balustrady: %d
+Wyrwanych drzwi: %d
+. Potrzeba desek: %d, jest %d
+Dziur nie ma
+Dziur: %d
+, poniżej wody %d, zatkanych workami %d
+Przerwij naprawę
+Nie ma czego naprawiać: dziur brak
+Nie pora: pod ostrzałem za burtę nie wejdziemy. Poniżej wody zatkamy workami, reszta po walce
+Wywieszamy ławki burtowe, naprawiamy w ruchu
+Wywieszamy ławki burtowe i z nich naprawiamy
+Poniżej wody naprawiamy, brodząc: deska z zewnątrz, deska od środka
+Zanurzenie %s m, a brodząc sięgamy do %s m: poniżej wody naprawa tylko na pochylni. Worki trzymają
+Poniżej wody naprawia się na płyciźnie: podprowadź statek do brzegu i rzuć kotwicę
+Tu głęboko, brodząc nie sięgniemy dziury: trzeba głębokości do %s m albo pochylni. Worki trzymają
+%s: dziury załatane, burta cała
+rzucamy naprawę, wszyscy na pokład!
+niesie worek do przecieku
+wynosi wodę wiadrami
+zbiera wodę szmatą
+pompuje
+naprawia burtę z ławki
+podaje deski za burtę
+naprawia burtę, brodząc
+podpiera deskę od środka
+naprawia balustrady i drzwi
+nie ma czym zatkać przecieku: trzeba worków z piaskiem, a nie ma ani worków, ani tkaniny, ani włókna
+nie ma czym wybierać wody: trzeba wiadra albo trzech desek i liny na nowe
+nie ma czym zebrać resztek wody: trzeba szmaty, tkaniny lub włókna
+nie ma czym naprawić balustrad i drzwi: trzeba desek
+za mało desek: trzeba %d, jest %d
+przeciek zatkany workami, wypompowujemy wodę
+w ładowni sucho, wiader za burtę: %d
+W pobliżu nie ma statku na pochylni
+%s: dziury wysoko, najpierw stawiamy rusztowanie
+%s: burta poszyta nowymi deskami, worki usunięte. Można wodować
+Pan pozwoli, kapitanie?
+Nie zaśniesz: stukają do drzwi, sprawa pilna
+Nie pora spać: czekają na twoją odpowiedź
+Kapitanie, przeciek! Wody w ładowni przybywa
+Kapitanie, przeciek! Dziur poniżej wody: %d, wody przybywa
+Napraw
+Wszyscy do pomp
+Tak jest, zamknąć furty!
+Zamknij furty
+Zwiń żagle
+Idzie sztorm, kapitanie! Mocujemy ładunek.
+ Zamknąć furty?
+%s: jedzenia znów w bród, racja jak dawniej
+Obetnij rację
+obciąłeś rację
+%s: tak jest, obcinamy rację. Dłużej pociągniemy
+Płyń do najbliższego portu: %s
+Jedzenie się skończyło, kapitanie. Ludzie głodni
+Jedzenia zostało na %s dni, kapitanie. Co pan rozkaże?
+Woda do picia się skończyła, kapitanie
+Wody do picia zostało na %s dni, kapitanie
+Złapany, kapitanie: %s jest pod strażą. Co z nim zrobić?
+Zdecyduj teraz
+Żagiel %s, kapitanie. Wygląda na kupca
+Do boju
+Uciekamy, wszystkie żagle
+Obcy żagiel %s, czarna bandera! Piraci, kapitanie!
+za rufą
+z lewej przed dziobem
+z prawej przed dziobem
+z lewej burty
+z prawej burty
+%s: ziemia! Ziemia %s!
+Steruj do brzegu
+do brzegu
+Omiń: przed nami płycizna
+Tak jest, omijamy! Bierzemy w %s
+Kapitanie, ziemia! %s, metrów %d. %s
+Domy stoją, a dymu nie ma: chyba opuszczone
+miasto
+wioska
+Dym nad dachami, to %s
+Dym nad dachami: tam %s, nazwy nie znamy
+Wyspa, dymu nie widać
+Brzeg pusty, strony nieznane
+Brzeg pusty, dymu nie widać
+niszczysz nasze mieszkanie
+%s: hej, przecież my tam śpimy!
+%s: dowódco, co ty? Zostaw ścianę
+zostawiłeś nas bez posłania
+zniszczyłeś nasz statek
+zniszczyłeś nasz obóz
+Szałas się rozpadł: to ty go zepsułeś. Drugi raz nie ścierpią
+W domu już się nie da mieszkać: to ty go zniszczyłeś. Drugi raz nie ścierpią
+Pokład rozwalony: to ty go zniszczyłeś. Drugi raz nie ścierpią
+Ludzie nie mają gdzie spać: to ty zabrałeś miejsca. Drugi raz nie ścierpią
+%s: i gdzie teraz mamy spać?
+%s: własnymi rękami wszystko rozwalił
+deski burty
+deski od środka
+deski pokładu
+nadburcie
+balustrady i balkony
+grodzie
+furty
+wanty
+drzwi
+wieże
+kotwice i żurawiki
+bandera
+olinowanie masztów
+balast
+kraty luków
+%s: rozebrane, %s
+. Dalej w rozkazie: %s
+. Można zaczynać: %s. Czekamy na rozkaz
+. Czekamy na rozkaz
+przeszkadza: %s
+%s: %s czeka, sami nie zdobędziemy: %s. Przynieś
+%s: nie da się położyć stępki. %s
+najpierw poszycie burty, inaczej zaleje
+najpierw pochylnia do wody
+najpierw usuń rusztowanie
+%s: zapas na statek gotowy. Rusztowanie %d z %d pni, desek %d
+%s: %s czeka, %s
+Sklepik z jedzeniem
+Warsztat
+Sklepik ze wszystkim
+Warsztat: broń
+Duży sklep z jedzeniem
+Duży warsztat
+Duży sklep
+Źle tu o tobie mówią. Nie będą handlować, póki nie naprawisz winy
+Obiad: sklepikarz wróci na pierwszą
+Zamknięte. Sklepik działa od ósmej do siódmej wieczorem
+Sklepikarz odszedł, zaraz wróci
+Kupione z kasy, czyli wspólne. Dla siebie nie weźmiesz: zamów dostawę do obozu albo na statek
+Tyle na ladzie nie ma: %s
+Tyle nie weźmiemy: %s
+Tylu monet w kasie nie ma, tylko %d. Weź różnicę w towarze
+%s: stoi przy warsztacie, zabieraj
+%s: patrz, patrz. Należy się %d monet, jeśli bierzesz
+Odszedłeś bez płacenia: %d monet
+%s ×%d, %d monet za sztukę
+Kup: %d monet
+Cały towar
+Weź do ręki
+sklepikarka
+sklepikarz
+Zapłać: %d monet
+Odłóż na ladę
+zastawia sidła
+zbiera sidła
+wiąże tratwę
+nosi kupiony i sprzedany towar
+handluje dla drużyny
+majstruje
+buduje statek
+szykuje drewno na statek
+mebluje dom
+stawia rusztowanie
+rozbiera rusztowanie
+łata dziury
+Jestem tu starszym, nie mogę zostawić ludzi
+Za stary jestem na wyprawy. Wołaj młodych
+%s: las wokół się skończył, pni nie ma skąd wziąć. Przywieź albo posadź nowy
+%s: trawy na włókno wokół już nie ma. Przywieź
+%s: pochylnia za krótka na stępkę %s m, najpierw ją wydłużymy. Odcinków: %d
+
+Pochylnia potrzebuje %s m równego brzegu, a tu tyle nie ma
+Pochylni przeszkadza budowla: trzeba %s m wolnego brzegu
+Nie teraz: opuszczamy statek
+Poczekaj, ludzie są na brzegu z wiadrami. Już biegną z powrotem
+Do zapasów
+Ukradnij
+Całe zapasy
+Przestronny dom
+Dom dla dwóch rodzin
+Dom piętrowy
+Zagroda
+Spichlerz
+Piwnica
+Magazyn
+Kuźnia
+Rynek
+Tawerna
+Ratusz
+Loch
+Wieża strażnicza
+Ogrodzenie
+Przystań
+Pomosty przystani
+Szalupa
+Żaglówka
+Slup
+Kuter
+Kecz
+Bryg
+Galeon
+miejsce dla rodziny
+miejsce dla rodziny, z piecem
+miejsce dla dwóch rodzin
+więcej jedzenia latem i jesienią
+mięso i mleko przez cały rok
+woda przy domu
+zapas jedzenia na dwa dni dłużej
+więcej miejsca na zapasy
+liny, tkaniny, sprzęty
+narzędzia i gwoździe
+dziennie więcej towaru i jedzenia
+wieczorami ludziom weselej
+dom na wiec i sprawy miasta
+gdzie zamknąć złodzieja
+wroga widać z daleka
+ogrodzenie wokół domów
+ryby i miejsce dla łodzi
+miejsce dla statków
+łowić ryby i wozić ładunek
+wozić ładunek
+pływać pod żaglami
+handlować z sąsiadami
+handlować, bierze dużo
+duży statek handlowy
+największy statek
+Po równo
+Drewno
+tak się tu nie buduje
+więcej nie trzeba
+ludzie odchodzą, nie ma komu budować
+trzy wystarczą
+potrzeba 9 mieszkańców
+potrzeba 14 mieszkańców
+brak wody w pobliżu
+najpierw przystań
+nie ma gdzie
+takich tu jeszcze nie widziano
+nie ma miejsca na pochylnię
+płytko, osiądzie na mieliźnie
+Rozkazuje tu sołtys
+W kolejce już %d. Najpierw daj dokończyć
+%s: w wiosce nie znalazło się miejsce
+nie ma miejsca
+%s: nie da się zbudować, %s
+Na pochylni rozbiorą do ostatniej deski, wróci prawie wszystko
+Na wodzie zdejmą wszystko powyżej linii wodnej, resztę kadłuba zatopią. Dłużej, w sztorm stoją, mniej materiału
+Już rozbieramy
+Statek nie jest twój, tylko wioski: rozbierać nie będziemy
+Statek na pochylni: rozbiera się go na miejscu
+Brzeg daleko: na wodzie rozbiera się przy brzegu lub nabrzeżu
+Nie ma czym wozić materiału: trzeba szalupy albo nabrzeża
+Rozbieramy na wodzie: najpierw wyładujemy wszystko z pokładu
+Rozbieramy na wodzie, z góry na dół
+Stawiamy rusztowanie, potem rozbieramy
+Rozbieramy, z góry na dół
+Rozbiórka przerwana. Statek zostaje, jak jest: rozebrano części %d
+%s: statek nie wszedł na pochylnię, rozbiórka odłożona
+%s: statek rozebrany. W stosach: %s
+Resztek poniżej wody nie sięgniemy, posyłamy je na dno
+%s: sztorm, rozbiórka czeka
+prowadzimy na pochylnię
+stawiamy rusztowanie
+wyładowujemy wszystko z pokładu
+zdjęto %d, zostało %d
+chciwy
+gburowaty
+tchórzliwy
+niezdara
+lubi wypić
+sprawiedliwy
+starszy zagarnia wspólne dla siebie
+starszy zatrzymał czyjąś dolę
+starszy ukarał niewinnego
+starszy puścił kumplowi kradzież płazem
+starszy okradł swoich
+starszy stchórzył
+starszy zmarnował zapasy
+starszy wprowadził statek na mieliznę
+starszy czekał, aż kocioł będzie pusty
+starszy po pijanemu przespał wachtę
+starszy dzieli po równo
+%s: %s opowiada, %s
+Marynarze szepczą: %s
+Załoga odwołała kapitana i wybrała innego: %s
+płacą nam daninę
+płacimy im daninę
+wojna
+przyjaźń
+dobre stosunki
+patrzymy na siebie krzywo
+na noże
+Jest z nimi wojna
+Już tam wyruszyli. Poczekaj, aż wrócą
+Nie da się tam dotrzeć: ani statku, ani drogi
+Wybierz, co wieźć
+Samym brakuje nam rąk
+Tyle się nie zabierze: najwyżej %d kg
+Tyle w składzie nie ma: %s
+Statek zajęty
+Nie znamy żadnych portów: nie ma dokąd płynąć
+szykuje się do drogi
+ładuje, popłynie do %s
+płynie do %s, będzie za około %d godz.
+, potem jeszcze portów: %d
+stoi w porcie %s
+przybił do brzegu po wodę i jedzenie
+wraca do domu, czekać za około %d godz.
+naprawiają na brzegu
+przy nabrzeżu
+Statek nie wypłynął: do żadnego portu nie da się podejść, płytko
+Do wioski %s nie da się przejść, wrócili z połowy drogi
+%s: sąsiedzi z wioski %s przyszli z pomocą
+Statek wrócił z rejsu. Monet do kasy: %s%s
+, przywieźli: %s
+handel idzie
+Wrócili z wioski %s. Monet do kasy: %s%s
+Wrócili z wioski %s: dziękują ci tam
+oddałeś sąsiadom, gdy samym brakuje
+pomogliśmy sąsiadom
+jesteśmy dużo silniejsi
+jesteśmy silniejsi
+siły równe
+oni są silniejsi
+Wojna już trwa
+Nie ma komu walczyć
+tak zdecydował %s
+wciągnąłeś nas w wojnę
+Najpierw wypowiedz wojnę
+Oddział jest już w drodze
+%s: mężczyźni biorą broń i ruszają na wioskę %s
+I tak nie ma wojny
+Goniec dopiero co wrócił. Spróbuj jutro
+Tyle w kasie nie ma
+%s: o pokoju nie chcą nawet słyszeć. Dary by pomogły
+Z wioską %s jest teraz pokój
+w wiosce pokój
+zwycięstwo
+wyprawa się nie powiodła
+Zwycięstwo! %s płaci nam teraz daninę
+%s się obroniła, nasi wrócili z niczym
+przegrana wojna
+odparty napad
+Pobili nas: płacimy daninę wiosce %s
+Odparto napad z wioski %s
+%s wykupiła się bez walki, monet: %d. Teraz płaci nam daninę
+Za mało nas, by walczyć. Płacimy daninę wiosce %s, monet: %d
+%s przynosi zdobycz z sideł: %s
+%s, idzie na wojnę z wioską %s
+%s, idzie pomóc wiosce %s
+%s, niesie pomoc do wioski %s
+%s, niesie towar do wioski %s
+%s, wiezie zamówienie do wioski %s
+Mamo! Tu jest ktoś obcy!
+Tato, a kto to u nas w domu?
+Czego tu? Idź, przyjdź rano
+Noc na dworze! Idź, rano pogadamy
+Kto tu?.. No idź stąd, daj ludziom spać
+Znowu ty! Przecież mówiłem: rano
+W czym pomóc?
+Szukasz kogoś?
+Wejdź, skoro już jesteś. Jaka sprawa?
+Znowu ty? Czego chcesz u nas w domu?
+Nie żartuję. Idź, dzieci śpią
+Słyszysz mnie? Drzwi są tam
+No dobra, dość!
+To w sumie mój dom
+Ja tu mieszkam, jakby co. Długo jeszcze?
+U siebie tak chodź, a tu jest moje
+Ostatni raz proszę: wyjdź po dobroci
+No dobra, sam się prosiłeś!
+Obcego bym wyrzucił. Miej sumienie, wyjdź
+Dalej stoisz? Przyjaciele tak nie robią
+Ech. A myślałem, że się dogadujemy
+wypchnięty przez gospodarza
+%s: precz z mojego domu! Reputacja %d
+No i świetnie. Przyjdź rano
+No, tak lepiej
+Hej, odłóż to! Oddaj albo zapłać i po sprawie
+Hej, nie niszcz! Zapłać za to i po sprawie
+Czego się bijesz? Przeproś, bo pójdziemy do sołtysa
+Oddaj: %s
+Przeproś
+Zapłać: %d
+%s: dobra, zapominamy. Ale drugi raz do sołtysa
+niszczysz cudze rzeczy
+przerąbałeś statek
+zburzyłeś dom
+niepokoiłeś zmarłych
+łamiesz prawo
+%s: starszy, a krzywdzi swoich! Ludzie żądają wiecu
+%s: dość. Nie jesteś już starszym i będą cię sądzić jak wszystkich
+%s: stój! Trzeba pogadać
+Eskorty już nie ma w pobliżu
+%s: chodźmy do sołtysa. Idź sam, tam jest znak
+%s: idź. Bez darów nie wracaj
+%s: czego stoisz? Idziemy!
+%s: ostatni raz mówię: idź, bo będzie gorzej
+Doszła plotka z wioski %s: %s
+podniósł rękę na nasze bydło, na moich oczach
+ktoś ruszył nasze bydło, a on tam był
+cudze dobro
+wszystko na moich oczach: wziął %s
+zginęło: %s. Z daleka był do niego podobny
+niszczył naszą budowlę, i to przy mnie
+słyszę, że niszczą, wychodzę, a on odchodzi
+zburzył dom! Ludzie nie mają gdzie spać
+przerąbał nasz statek, przy mnie woda chlusnęła
+burta przerąbana, wióry świeże, a z siekierą był tam on
+posłał cudzy statek na dno
+rzucił się na mnie z pięściami, pobił
+uderzył mnie, za nic
+zabił człowieka
+podpalił dom
+nie oddaje długu, a termin minął
+uciekł przed sądem
+doprowadził swoich do buntu
+niepokoił zmarłych: rozkopał grób, na moich oczach
+grób rozkopany, zmarli zaniepokojeni. Myślimy, że to on
+skarżą się na niego
+Zapłać teraz: %d
+Przekażą, komu jesteś winien, i po sprawie
+Przyznaję się
+Dług zostanie, ale najpierw odsiedzisz
+Oddam rzecz
+Kto się przyzna, tego sądzą łagodniej
+Zapłacę: %d
+Od razu i za wszystko, poszkodowanemu
+To nie ja
+Uwierzą, jeśli słabo widzieli
+Dobrze ci się przyjrzano
+Zgadzam się na wszystko
+Bez gadania, od razu do rzeczy
+Słabo widzieli, winy nie da się dowieść. Idź, ale mamy cię na oku
+Pierwszy raz wybaczam. Zobaczę jeszcze raz, pogadamy inaczej
+Widzę winę. Cudze oddać, i grzywna: monet %d
+Widzę winę. Zapłacisz: monet %d
+Odpracujesz dla wioski. Przyniesiesz miar materiału: %d i monet %d dla poszkodowanego
+Zburzyłeś, to odbudujesz. Noś na dom: %s. I monet %d ludziom, co zostali bez dachu
+Pieniądze przekażemy. Więcej w długi nie wpadaj
+Zmarłych nikomu niepokoić nie dam. Do lochu z nim
+Do lochu z nim
+Takich nam nie trzeba. Odprowadźcie go za wioskę i bez darów nie wpuszczać
+Skradzione odebrano: %s
+Kości zabrano i pochowano na nowo
+przerąbany statek
+zburzony dom
+grzywna
+odpracowanie
+%s: nie ma cię gdzie zamknąć. Wynoś się
+%s: nie masz tu już gdzie mieszkać
+Uciekłeś przed sądem. Zapytają cię o to wszędzie, gdzie się dowiedzą
+%s: dotarło tu, co narobiłeś. Nie jesteś już starszym
+Uciekłeś z robót. Zapytają cię o to wszędzie, gdzie się dowiedzą
+Nie odchodź daleko: póki nie odpracowałeś, to ucieczka
+Prowadzi do sołtysa
+Pilnuje, żebyś nie uciekł
+Rzuciłeś się na eskortę
+Sądzi
+Świadek
+Słucha
+Wdałeś się w bójkę w sądzie
+Pilnuje, jak pracujesz
+ścieżka z punktem bez miejsca: %s
+%s: dobra, co było, to było. Jesteś swój
+%s: patrzcie, sam dowódca niesie wiadro
+%s: rozkaż mu coś. A nie, teraz już nie rozkażesz
+%s: wasza miłość, miska wystygnie
+%s: ręce nie bolą, tak z nieprzyzwyczajenia?
+%s: dawniej palcem pokazywałeś, teraz tym palcem skrob
+%s: patrzcie no, i pracować umie, jak go zmuszą
+%s: rozkazywać było łatwiej, co?
+%s: miejsce dla szefa! O, tam, przy pomyjach
+%s: nie spiesz się tak, bo znowu wybiją cię na starszego
+%s: opowiedz nam jeszcze, jak to się robi
+%s: kapitanie, a kapitanie? Gdzie twój szwabr?
+%s: starszy, a starszy? Dorzuciłbyś drewna
+%s: nic, przywykniesz. My też przywykliśmy
+%s: za darmo wozić nie będziemy. Zejdź na brzeg albo dołóż się do roboty
+%s: któryś dzień jesz z nami, a pożytku z ciebie żadnego. Pracuj albo idź
+%s: no to idź. Bez urazy
+%s: to powodzenia. Rzeczy nie zapomnij
+%s: za szczerość dzięki, ale takich nam nie trzeba
+%s: dobrze, że sam powiedziałeś. Ale z oka cię nie spuszczę
+Jest robota?
+Odchodzę, dajcie szalupę
+%s: wolna wola. Spuszczamy
+%s: jak pokaże się brzeg, staniemy w dryf i spuścimy szalupę
+%s: oto twój ląd. Szalupa przy burcie
+Dajcie robotę
+Zejdę tutaj
+Odejdę
+Wieść z „%s”: stoimy %s, ciebie nie widać. Załoga przebąkuje, że nie wrócisz
+przy wiosce %s
+%d m stąd, %s
+Statek czeka %s, ludzi %d, %s
+jedzenia na %d %s
+jedzenia na mniej niż dzień
+. Odpłyną za %s dni, jeśli nie wrócisz
+Załoga „%s” uznała, że nie wrócisz, i odprowadziła statek do domu
+Załoga „%s” uznała, że nie wrócisz, i zeszła na brzeg. Statek stoi na kotwicy
+Statek wioski słucha jej sołtysa
+Już prowadzisz statek wioski
+Ten statek nie jest na chodzie
+Statek jeszcze ładują, poczekaj
+W wiosce mało ludzi, nie ma kto płynąć
+%s, kapitan: zbieram ludzi, zaraz wszyscy będą na pokładzie. Kajuta twoja, prowadź. Milczysz - steruję ja
+%s, kapitan: witaj na pokładzie. Kajuta twoja, prowadź. Milczysz - steruję ja
+Nie masz statku wioski
+Ludzie już schodzą na brzeg
+Nie ma już komu zwracać: statek i ludzie są teraz twoi
+Statku już nie ma
+Najpierw doprowadź statek do domu
+%s: statek w domu. Ładunek niosą do magazynu, ludzie schodzą na brzeg
+nie wszyscy wrócili z morza
+statek wrócił z dobytkiem
+statek wrócił cały
+%s, kapitan
+%s, obserwator
+Przed nami port %s, metrów %d. Wpływamy?
+ Tylko że nie są nam tam radzi: wojna
+%s: tak jest, płyniemy dawnym kursem
+Wpłyń do portu: %s
+Płyniemy dalej
+%s: no to dalej
+%s: milczenie to zgoda. Wpływamy, bez jedzenia daleko nie zajdziemy
+na port %s
+%s: tam nie da się podejść, płytko
+%s: biorę kurs %s
+%s: dopłynęliśmy%s. Kotwica rzucona
+%s: przecież to głowa wrogów! Brać go!
+%s: odejdź, pókiś cały. Z twoją wioską jest wojna
+%s, %s: radzi widzimy gościa z wioski %s!
+ Dom dla ciebie: kierunek %s, metrów %d.
+ Ludzi twoich nakarmimy
+%s i %s się pogodziły: nie ma komu walczyć
+%s oddaje daninę wiosce %s, napadu nie będzie
+Weź na siebie: %s ×%d
+Jak idzie załadunek
+Ukradnij: %s ×%d
+Nie ma komu zlecić
+%s: nie ma z czego. Sami nie zdobędziemy: %s. Przynieś, a zrobimy
+Na statku tego nie zrobimy: zejdziemy na brzeg
+%s: idę sprawdzić, czy nas wystarczy
+%s: zrobię, ale wezmę ze sobą jeszcze %d
+%s: zrobimy. %s
+%s: zrobię. %s
+robi: %s
+%s: %s - nie damy rady. Trzeba %d %s, a nas jest %d. Najmij więcej, to zrobimy
+osób
+osoby
+%s: na pokładzie nie ma: %s. Zejdziemy na brzeg, to zdobędziemy
+%s: sam nie podniosę, biorę ze sobą: %s
+%s: %s - nie damy rady, reszta zajęta. Trzeba %d %s
+%s: do „%s” nie znaleźliśmy w pobliżu: %s. Przynieś albo zaprowadź nas tam, gdzie to jest
+%s: %s, gotowe. Stoi przy składzie
+%s: %s, gotowe. Odłożone do zapasów
+%s: %s, gotowe. Niosę
+%s: proszę, trzymaj - %s
+Zleć drużynie
+Przywiąż
+, przywiązana
+Krata nad balastem: pod nią woda w ładowni
+Luk z drabiną w dół
+Zamknij pokrywę
+Otwórz pokrywę
+Ster z rumplem
+Do rumpla
+: armata wytoczona
+: armata wtoczona
+Zamknij furtę
+Otwórz furtę
+Okno kajuty
+Zawieś drzwi: desek %d z 2
+Potrzeba 2 desek
+Drzwi zamknięte od środka
+Zamknij na rygiel
+Odtocz armatę
+Wytocz armatę
+: wtoczona, furta otwarta
+: wtoczona, furta zamknięta
+\nWokół rusztowanie: najpierw je usuń
+Drużyno: rozebrać rusztowanie
+Przyciągnij
+Najpierw podnieś kotwicę
+Ręce zajęte
+Brak oparcia pod nogami
+Nie da się ruszyć: za ciężkie
+Brak sił, odpocznij chwilę
+Lina wyślizgnęła się z rąk
+Odepchnij się
+Dna nie sięgniesz
+Kijem można odepchnąć się od dna
+Tryb: *
+Inaczej: *
+Zwis: *
+Ściana: *
+Otwór na drzwi: *
+Wysięg *
+Kształt: *
+Wyjść: *
+Wyjść na balkon: *
+Wyjścia: *
+Balustrada: *
+Szczyt: *
+Wejście: *
+Promień *
+Pięter: *
+Nie buduj
+Tu nie można
+Inny dom
+Połóż: *
+Kapitana nie zostawimy. Idziemy po ciebie
+Dno przebite, kapitanie, do szalupy!
+Krzyknij: nie ruszać mnie!
+Cofną się, zasalutują i odejdą bez ciebie. Statek twój do końca
+Idę sam
+Wiązać nie będą
+Wsiądź do szalupy
+Podejdź do burty, szalupa czeka
+Zostaję
+Ludzie przyjdą namawiać, a potem i wiązać
+Odpłyną bez ciebie
+Trzymać się! Wszyscy do pomp
+Jest jeszcze nadzieja
+Górny rząd - pas
+Stos
+Połowę
+Po jednej
+Złóż: %s
+To wspólne, nie twoje. Weźmiesz, to kradzież. Naciśnij jeszcze raz, jeśli się zdecydowałeś
+Ułożono: %d
+W plecaku tego nie ma
+Buntowników: %d, za tobą: %d
+Mówi za wszystkich: %s
+Duch ludzi: %s. %s
+Termin: %s. Nie spełnisz - będzie bunt
+podzieliłeś się dobrem
+Ukarz: %s
+Wezmą go pod straż i ludzie się uspokoją. Potem zdecydujesz: areszt, wysadzenie czy loch
+Nakarm ludzi
+Trzeba porcji: %d, w zapasach i ładowni %d. Nie starczy, to wezmą z twojego plecaka
+Niech wybiorą innego
+Poprzedni zostanie zwykłym marynarzem, jeśli się nie uprze
+Oddaj, co wziąłem
+Otworzą się wspólne zapasy: włóż tam jedzenie i rzeczy
+Podpłyń do brzegu i rozkaż „Wszyscy na ląd”
+Rozdaj po %d monety
+Potrzeba %d, macie razem %d
+Walcz
+Wierni staną obok. Kto dostanie swoje, podda się
+Zamkną cię w ładowni, sądzić będzie nowy kapitan: areszt, a potem wysadzą. Można uciec
+Zastanowię się
+Czas płynie. Odpowiedzieć można z ekranu drużyny
+Termin się skróci, a ludzie rozzłoszczą się bardziej
+Nic na niego nie ma. Weźmiesz bez winy, a reszta się obrazi, jakbyś go wygnał za nic.
+Widział: %s
+Z zapasów zniknęło: %s, %s
+Kręcił się obok, ale nikt nie widział, kto wziął
+Powód: %s
+Dwóch sprowadzi go na dół i zamknie kratę, przy wejściu stanie wartownik
+Na statku nie ma ładowni. Dwóch go odprowadzi, obok stanie wartownik
+Dwóch zwiąże mu ręce. Usiądzie przy ogniu pod nadzorem, w drodze pójdzie na linie
+Pokaż, co masz w worku
+Znajdzie się cudze, wina dowiedziona. Nie znajdzie się, trochę się obrazi
+. Znaleziono przy nim: %s
+Winy u niego nie znaleziono. Reszta jest urażona, i im dłużej siedzi, tym gorzej
+Jest już w drodze: za późno na zmianę decyzji
+Areszt: odsiedzi i wróci do pracy. Im dłużej, tym pewniej się poprawi
+Zwrot: %d %s
+Wypuszczą od razu, a oddawać będzie po trochu ze swojej doli. Zepsuł, to sam naprawi
+. Za taką drobnostkę nikt nie podziękuje
+Wysadź, gdy będzie ląd
+Eskorta zawiezie go szalupą do pierwszego brzegu i odejdzie z drużyny
+Rozwiążą go i niech idzie. Do drużyny nie wróci
+Oddaj do lochu
+Oddaj do lochu: %s
+W znanych wioskach nie ma lochu: trzeba miasta albo większej wioski
+Loch blisko: dwóch zaprowadzi do straży
+Do lochu %d m. Posiedzi pod strażą, póki nie podejdziemy
+Wzięty niesłusznie: lepiej puścić od razu
+Reszta będzie niezadowolona: brał wspólne
+Reszta ponarzeka
+. W ostatnich dniach to już %d. raz
+Z kasy: %d
+Płacę swoimi
+Twój statek
+Stosem
+Połowami
+Na statku: sprzedaż
+W osadzie: kupno
+Umowa stoi
+W ładowni nie ma nic na sprzedaż
+jest %d
+jest %d, więcej nie trzeba
+jest %d, wezmą %d
+Wybierz, co sprzedać lub kupić. Monet w kasie załogi: %d, u nich: %d
+Wybierz, co sprzedać lub kupić. Twoje monety: %d, ich: %d
+Sprzedajesz za %d, kupujesz za %d: 
+dopłacisz %d z %d
+dostaniesz %d z %d
+równa wymiana
+Na statek %d kg, zmieści się %d
+Statek przy pomoście: ładunek poniosą po trapie
+Ładunek: %s - %s
+Anuluj resztę
+Na brzeg: %s
+%d z %d
+Drzew i kamieni na miejscu: %d, drużyna je usunie
+Dobre miejsce
+Załóż tutaj
+%s: zakładamy. %s
+Zbuduj
+Umebluj
+Zbuduj dom
+Ściany
+Dach
+%s, miejsc: %d
+Rozmiar
+Pięter
+Domów w rzędzie
+Ganek z daszkiem
+Piwniczka z boku
+Dodaj
+Miejsc do spania: %d. Ludzi: %d, zajmie około %d min
+Teraz budują: %s. Nowy dom zaczną zaraz potem
+Wybierz miejsce
+Nie ma komu budować: zbierz ludzi w wioskach
+Potrzeba i już jest
+Czego brakuje, drużyna zdobędzie sama: najpierw weźmie z zapasów i z ziemi obok
+Umebluj dom
+Nie ma w pobliżu domu. Podejdź do drzwi albo wejdź: drużyna umebluje i swój dom, i ten, który zbudowałeś sam. Potrzebne podłoga, dach i drzwi.
+Który dom
+%s, do niego %d m
+%s wciąż w budowie. Umeblować można, gdy skończą
+Co postawić
+Izb: %d. Ludzi razem z tobą: %d, miejsc do spania będzie: %d. Drzwi i przejścia zostaną wolne
+drugie piętro prycz
+Zrobią: 
+Nie ma komu meblować: zbierz ludzi w wioskach
+%s: majstrujemy meble i wnosimy do domu
+Rysujemy dom...
+Tak, idę do nich
+Tam nie ty dowodzisz. Odejść można na ekranie drużyny
+Tam nie ty dowodzisz. Odejść można w każdej chwili
+Tak, i przyznać, że odszedłem od poprzednich
+Mogą nie wziąć, za to potem nie wypomną
+Nie, tylko jako pasażer
+Do brzegu, bez służby i bez zapłaty
+Zostaniesz sam sobie panem
+jesteś marynarzem
+jesteś pasażerem
+twoja drużyna: %d
+twoja kompania
+Na statek
+Zleć: %s
+Zleć wybranym: %d
+Wybierz rzecz. Czego brakuje, ludzie zdobędą i zrobią sami. Ciężkie robią razem: jeden zawoła innych, a gdy rąk mało, powie.
+Z pni: %d
+Sztuk: %d
+Potrzeba ludzi: %d, jest %d
+%d / %d, zdobędą
+%d / %d, przynieś
+Sami nie zdobędą: %s
+Anuluj
+%s i jeszcze %d
+wioska %s, wszyscy z bronią
+Oddaj wszystko
+Plecak i pas. Odejdą i przez kilka dni dadzą spokój
+Wykup się
+Zagadaj
+Odmów
+Będzie bójka, swoi się wstawią
+Będzie bójka. Ich %d, ty sam
+Uciekaj
+Pogonią, ale niedaleko
+Budowa statku: %s m
+Kolejka pusta, ludzie czekają na rozkaz
+Robią: %s
+, potem %s
+Ludzi przy statku: %d
+Rusztowanie: %d z %d pni
+Wymiary, wzór i drewno
+założona
+Kolejka prac
+pominięto
+brak: %s
+trwa, jeszcze %d
+w kolejce %d
+gotowe
+stoi %d, jeszcze %d
+%s: potrzeba %d, jest %d
+Jaki statek
+Stępka leży: długość %s m. Szerokość i wysokość wyznacza pierwsza wręga: burta %s m, szerokość %s m. Nadbudówki, pokłady, maszty i kolor zmienisz dalej.
+Według wzoru
+Szalupa, 6 m
+Barkas, 9 m
+Indiaman, 34 m
+Długość stępki
+Szerokość kadłuba
+Wysokość burty
+Wąski i wysoki: na bocznej fali będzie kołysać
+Szeroki i niski: stateczny, ale fale go zalewają
+Kształt
+Drewno na statek
+Potrzeba pni: %d, jest: %d (licząc deski i gotowe części). Składa się je tam, gdzie legnie stępka.
+Miejsce jeszcze niewybrane: stań na brzegu, gdzie ma być pochylnia, i patrz tam.
+%s: szykujemy na statek: %s
+drewno
+Składuj drewno
+Drewno i deski
+Ciosaj wręgi
+Maszty na zapas
+Gotowe części: wręg %d, masztów %d
+Wszystko naraz
+Zbudują od początku do końca według tego zamówienia, bez nowych pytań. Każdy etap można po drodze zmienić, anulować albo pominąć.
+Zbuduj w całości
+Zamów inny statek
+%s: budujemy cały statek, %d m. Etapów: %d
+Pusto. Wybierz etap z lewej i każ go wykonać: zrobią i poczekają na następny rozkaz. Można zlecić kilka naraz, zrobią je po kolei.
+Robią od góry do dołu. Gdy następnemu czegoś brakuje, biorą się za to, co można.
+Anuluj wszystko
+Szyny od suchego brzegu do głębi, gdzie statek wypłynie. Bez nich woduje się tylko statki do dziewięciu metrów.
+Kręgosłup statku. Ciosany na miejscu z całych pni.
+Każdą ciosają na kozłach przy pochylni, we dwóch niosą do stępki i stawiają.
+Pomost wokół kadłuba z drabinami: z niego sięga się do szczytu burty.
+Poprzeczne belki od burty do burty: na nich leży pokład, a fale nie złożą burt.
+Deski z zewnątrz, pas za pasem od stępki w górę.
+Druga warstwa desek od środka: trzyma wodę, gdy przebije zewnętrzną.
+Kamienie pod podłogą ładowni, wzdłuż samej stępki: im niżej ciężar, tym pewniej statek stoi na fali. Ile ich trzeba, decyduje wielkość.
+Równa podłoga nad balastem, od burty do burty: chodzi się po niej i stawia ładunek. Przy maszcie ma klapkę pod kratą, stamtąd wybiera się wodę.
+Główny pokład i te pod nim. Od pokładu do pokładu co najmniej dwa metry trzydzieści pięć: chodzi się wyprostowanym.
+Luk ładunkowy: pośrodku między masztami i przez wszystkie pokłady do ładowni, pod kratą. Luki dla ludzi: z pokrywą, poręczą z trzech stron i drabiną w dół. Do tego drabinka linowa za burtę.
+Podniesiony dziób. Wysoki kasztel jest kryty, z pokładem na górze i drzwiami do środka.
+Podniesiona rufa: szańce, nad nimi rufówka i górna rufówka. Kryte piętro mieści kajuty.
+Ściany w poprzek ładowni. Przebicie zaleje jeden przedział, nie cały statek.
+Izby pod rufówką i ich wyposażenie: łóżko, stół, krzesło, kufer.
+Na każdym piętrze co innego: nic, otwarty balkon albo zamknięta galeria z oknami. Przejście do środka wytną sami.
+Okrągła wieża z oknami przy burcie: przy rufie, przy kasztelu albo pośrodku. Burtę pod nią rozbiorą, wejście wytną od środka.
+Belka po krawędzi burty i balustrady na kasztelu i rufówce.
+Otwory z pokrywami w burcie. Na każdym pokładzie swoja liczba, wszystkie powyżej wody nawet u załadowanego statku. Armaty do nich to osobny etap.
+Po armacie do każdej furty. Brązu na nie sami nie zdobędą.
+Stoją na stępce i przechodzą przez pokłady.
+Ukośna belka nad dziobem: od niej idą sztagi pod kliwry.
+Reje piętrami i bom bezana.
+Sieci od burt do szczytu masztu: trzymają go i można po nich się wspinać.
+Liny do przodu, do bukszprytu albo sąsiedniego masztu.
+Żagle rejowe na reje, skośne na bom i sztagi.
+Fały podnoszą żagle, brasy obracają reje.
+Platforma na maszcie dla obserwatora.
+Koło sterowe, ster i napęd do niego.
+Na belce przy burcie, bliżej dziobu.
+Rzeźbią na kozłach z całego pnia i stawiają na dziobnicy.
+Deski ozdobne wzdłuż burty, rzeźbiony wieniec nad rufą, proporczyki i bandera.
+Na rufie i masztach. Nocą zapala je załoga.
+Drewniana pompa przy maszcie: z nią wodę wypompowuje się dwa razy szybciej.
+Dwa żurawiki przy burcie i szalupa do nich. Będzie czekać przy brzegu.
+Piec dla kucharza: ciepłe dla całej załogi.
+Farbę warzą sami: z trawy, gliny, węgla i wapna. Jeden garnek starcza na czterdzieści desek.
+Wybiją podpory i statek zejdzie na wodę dokładnie taki, jaki zbudowano.
+Stoi: %d, zostało: %d
+. Najpierw rozbiorą to, co przeszkadza: %s. Materiał wróci do zapasów
+Potrzeba co najmniej %d ludzi, jest %d. Roboty na około %d min
+Przeszkadza: %s. Bez twojego słowa nie zdejmą
+Zdejmij i to
+Nie ma komu rozkazywać: w drużynie nie ma ludzi na lądzie
+Przerób
+%s: rozbieramy i robimy od nowa, %s
+%s: rozbieramy, %s
+Zrób najpierw
+%s: odwołane, %s
+Zrób
+Do kolejki
+Zrób teraz
+Przywróć
+Pomiń
+. Poczeka: %s
+Ile grodzi
+Na którym piętrze kajuta kapitana
+Ile izb w rzędzie
+Balustrady na dziobie i rufie
+Niepotrzebne
+Długość
+Jakie żagle
+Rejowe
+Skośny bezan
+Kliwry, sztaksle
+Jaki
+Kamienny
+Drewniany
+Żelazny
+Ile
+Deski wzdłuż burty
+Wieniec nad rufą
+Proste, z deski i kości
+Miedziane, ze szkłem
+Z kamienia
+Z gliny
+Jak często
+rzadko
+zwykle
+często
+Miejsca od rufy do dziobu. Ciemne już stoją, zaznaczone postawią, reszta poczeka
+Wszystkie miejsca
+Z której burty
+Z obu
+Z lewej
+Z prawej
+Dookoła
+Wokół dziobu
+Wokół rufy
+Ile pięter
+Do góry
+Do którego pasa, razem jest ich %d
+cała burta
+Deski ozdobne na szwach
+górny pas
+co trzeci pas
+Gdzie
+Cała burta
+Tylko ładownia
+Tylko nad pokładem
+Jasna deska
+Z innej deski: miejsc %d. Przy wymianie zdejmą stare i położą nowe, potrzeba desek: %d. Stare wrócą do zapasów.
+Wymień
+%s: wymieniamy, %s
+Pokład główny nad stępką
+Nadburcie nad nim %s m, pod nim do stępki %s m
+. Pod pokładnikami na wysokość: %s m
+Pokładowi brakuje %s m wysokości, a wręgi już stoją
+Burta podniesiona do %s m, żeby pod każdym pokładem chodzić wyprostowanym
+Pokładów pod nim
+Niżej jest podłoga ładowni na wysokości %s m, pod nią balast: to osobne etapy
+szańce
+rufówka
+górna rufówka
+kasztel dziobowy
+górny kasztel dziobowy
+trzecie piętro kasztelu
+Piętra od dołu do góry
++1 piętro
+−1 piętro
+Nad burtą, w pasach
+Kryte: na górze własny pokład, w środku %s m
+. Na drzwi trzeba dwóch metrów: podnieś o jeszcze jeden pas
+Po prostu wysoka burta. Żeby zmieściła się pod nią kajuta, trzeba pasów: %d
+Długość wzdłuż statku
+Dziób przed kasztelem
+Kasztel do samej dziobnicy
+Platforma do bukszprytu
+Furt działowych na burtę
+Na górze nadbudówki: koło sterowe
+Na górze
+Na dole, przed kajutą
+Nie ruszać
+Balustrada na brzegach
+Osobny etap
+Latarni rufowych
+Schody na górę, po bokach drzwi
+Dwie
+Jedna
+Bez schodów
+Bez wejścia
+Jedno
+Podwójne drzwi
+Dwa, po bokach
+Trzy
+Wejść z pokładu
+Wejść z pokładu, na razie zostawiono, jak jest
+Gdzie wejście
+Z lewej
+Pośrodku
+Z prawej
+Ściana wąska: miejsca tylko na jedne drzwi pośrodku
+Okien na rufie tego piętra
+Okien na każdą burtę
+Pokłady już były, gdy drużyna wzięła się za statek: otwory w nich zostawiono, jak są.
+Wytnij według zamówienia
+Główny
+Pod głównym
+Dolny
+Liczymy...
+Najpierw wręgi i maszty w zamówieniu: luki umieszcza się między masztami
+Odstęp, od dziobu do rufy
+Luk ładunkowy, %s m na %s, przez wszystkie pokłady
+Tu jest otwór luku ładunkowego górnego pokładu.
+Luków dla ludzi przed nim
+Luków dla ludzi za nim
+nie zmieszczą się, za ciasno
+jeden, w osi
+dwa obok siebie
+Luków dla ludzi
+Przy którym maszcie
+Przy przednim
+Przy tylnym
+Czym schodzić
+Drabina przystawna
+Schody z poręczą
+nie można, %s
+%s, można do %d
+Główny pokład
+Pokład pod nim
+Furty kasztelu zamawia się na stronie kasztelu
+Furt na obu burtach: %d. Desek na nie %d, po jednej armacie do każdej: %d, nie trzeba ich ustawiać
+Pokład pod głównym
+Piętro rufówki
+Piętro górnej rufówki
+Nie ma na czym zawiesić: najpierw pokład przy rufie
+Piętro
+Otwarty balkon
+Zamknięta galeria
+Jak jest
+Co tu jest
+Wzdłuż obu burt kasztelu, z drzwiami w każdej.
+Zajście na burty
+tylko rufa
+na przęsło
+na dwa
+na cztery
+Na zewnątrz galerii
+Balkon na całą rufę
+Wyjść na balkon
+Gdzie wyjścia
+Wieża %d
+, do zdjęcia
+Wieże
+Na razie żadnej. Dodaj wieżę i wybierz jej miejsce.
+Przy rufie
+Przy kasztelu
+Lewa
+Prawa
+Od którego piętra
+Średnica
+Pięter
+Wejście od środka
+Balkon wokół, wyjść na niego
+bez balkonu
+Zostaw
+Zburz
+Usuń z zamówienia
+Maszty od dziobu do rufy
+Maszt %d
+Usuń ten
+Miejsce
+%s m ku dziobowi
+%s m ku rufie
+środek
+Wysokość od stępki
+Nad pokładem %s m, rej na nim: %d
+Malowanie
+Albo częściami: wybierz część, potem kolor
+drewno
+Zamów...
+Sprzedaj: tu biorą
+Lada pusta: towar jeszcze niosą
+W zapasach drużyny nie ma tego, co tu biorą: %s
+W plecaku nie ma tego, co tu biorą: %s
+mięso, ryby, ziarno, warzywa, sól, drewno
+patyki, kamień, pnie, deski, ruda, sztabki, skóra
+tkanina, wełna, lampy, naczynia, pojemniki, nasiona
+, bierzesz %d
+, oddajesz %d
+, wezmą %d
+Płaci kasa drużyny: %d monet, w wiosce %d. Kupione jest wspólne: dostarczą do obozu albo na statek
+Dotknij towaru. Monet masz: %d, w kasie: %d
+Bierzesz za %d, oddajesz za %d: 
+dostaniesz %d monet
+Zabierz teraz
+Wymień
+Na zamówienie: %s
+Zapłać %d i zabierz sam
+Dostawa, %s: %d z drogą
+Zapłacono %d z %d. Odpłyniesz, zwiniesz obóz albo trafisz pod straż przed terminem - zamówienie przepadnie razem z zadatkiem.
+Takich rzeczy na ladzie nie ma. Zadatek to połowa, reszta, gdy będzie gotowe. Odpłyniesz, zwiniesz obóz albo trafisz pod straż przed terminem - zamówienie przepadnie razem z zadatkiem. W dużych miastach to samo stoi gotowe i taniej.
+kują tutaj
+przywiozą z osady %s
+%s: %d, zadatek %d, dni %d, %s
+Monet masz: %d
+Do lady
+Dostawa: dokąd i w co zapakować
+Nie ma dokąd wieźć: w pobliżu nie ma ani twojego statku, ani obozu drużyny.
+Dokąd
+W co zapakować: pojemnik zostanie twój
+%s: dostawa %d monet
+Z dostawą: do zapłaty %d, jest %d
+Z dostawą: dostaniesz %d, jest %d
+Dostarcz
+Zapakujemy i przywieziemy. Zapłacono: %d
+Nie masz swoich ludzi.
+. Statek: %s
+poszedł po drewno
+czeka na ciebie
+Duch: %s
+Bunt: ludźmi dowodzi %s. Wejdź na pokład i dogadaj się albo odbij statek
+Żądają: %s. Zostało: %s
+czas minął
+%s: podejrzany
+Porządek
+Pomocnik pod moją nieobecność
+Zdegraduj, niech wybiorą innego
+Nowy kapitan: %s
+Nie ma z kogo wybierać
+Zamknij kapitana
+Nie ma kogo postawić na jego miejsce
+Mianuj kapitanem
+Pomocnik pilnuje ludzi, gdy cię nie ma: wiąże winnego i przyprowadza do ciebie na sąd. Dowodzisz ty
+Winnych sądzi kapitan
+Winnych bierze pod straż starszy
+Sam
+Najpierw mnie zapyta
+Statek, ładownia i wszystko na pokładzie zostanie u nich. Naciśnij jeszcze raz, jeśli się zdecydowałeś
+Obóz i wspólne zapasy zostaną u nich. Naciśnij jeszcze raz, jeśli się zdecydowałeś
+odwołano złego kapitana
+kapitana odwołano za nic
+Kapitanem jest teraz %s
+, a %s jest zwykłym marynarzem
+Na pewno? Nie da się cofnąć
+I zostań szeregowym
+I odejdź sam
+Oddaj załogę na dobre: dowodzić będzie %s
+Oddaj drużynę na dobre: dowodzić będzie %s
+Statek, ładownia i wszystko na pokładzie zostanie u nich
+Obóz i wspólne zapasy zostaną u nich
+Zwróć statek wiosce %s
+Naprawa. %s. Naprawiają sami, gdy się uspokoi
+Naprawa. %s
+Załataj dziury
+Wstrzymaj ogień
+Amunicja na pokładzie: %s
+Amunicja do armat i woda...
+Ustaw lub zdejmij armaty...
+Koniec statku
+Poślij na dno...
+Rozbierz statek...
+Poślij statek na dno
+Ratować dobytek?
+Tak, ile się zmieści
+Nie, rąbać od razu
+Na pewno? Statku nie da się odzyskać
+Poślij na dno
+Rozbierz statek
+Przerwij rozbiórkę
+Na pochylni
+Na wodzie
+Na pewno? Statku już nie będzie
+Załoga opuszcza statek
+Szalupom
+Do najbliższego brzegu
+Tam, gdzie patrzę
+Trzymać się razem, czekać
+Wyposażenie. %s
+Odwołaj
+Wyposaż statek
+Rozładuj do kadłuba
+Rozładuj - na brzeg trafi wszystko prócz kadłuba, masztów i drzwi. Wyposaż - wróci na miejsca i uzupełnią z zapasów obozu
+Luki w pokładach: otwarte %d z %d
+Podnieś pokrywy
+Zamknij pokrywy
+Furty działowe: otwarte %d z %d
+Otwórz furty
+Środkowy pokład
+%d. pokład od dołu
+%s: otwórz
+%s: zamknij
+Luki w pokładach są już zamknięte
+Luki w pokładach są już otwarte
+Zamknij luki w pokładach: %d
+Otwórz luki w pokładach: %d
+Furty już otwarte, armaty wytoczone
+Furty już zamknięte
+Otworzyć furty! Armaty do burty: %d
+Zamknąć furty! Armaty do środka: %d
+Wstrzymać ogień! Sztorm: wtaczamy armaty, zamykamy furty
+Wstrzymać ogień! Furty zostawiamy otwarte
+Wstrzymać ogień!
+Załoga zbije skrzynie i beczki, przywiąże je do pokładu i napełni: kule i proch z ładowni, woda z brzegu wiadrami. Z bliskiej skrzyni ładuje się szybciej. Teraz: %s.
+Kule: %s, skrzyń
+Proch, baryłek
+Z dala od ognia
+Gdzie trzymać proch
+Woda na górnym pokładzie, otwartych beczek
+Deszcz dolewa do otwartej beczki, sztorm rozchlapuje. Morskiej nie lej: nie będzie do picia
+Armatę opasuje się zawiesiami, podnosi reją z bloczkiem lub żurawiem, opuszcza w luk ładunkowy i ciągnie linami na pokład. Armat na statku: %d, wolnych furt: %d, armat pod ręką: %d.
+Wszystkie pokłady
+Górny
+Środkowy
+Środkowy %d
+Pokład: ile stoi armat
+Obie
+Praca trwa: %d z %d
+Odwołaj: skończyć z tą i starczy
+Tę doprowadzimy do końca i kończymy
+Ustaw armaty
+Zdejmij armaty
+Handel. Monet w kasie załogi: %d
+Handluj: %s
+Ładunek: %s, jak idzie
+Eskadra otwiera furty. Salwa: %d, jeszcze %d wystrzeli, gdy tylko wytoczą
+Furt w użyciu: %d
+Furty działowe
+Kasa drużyny: %d monet
+Zawróć handlarzy
+Wracajcie! Czego nie sprzedaliście, nieście z powrotem
+Handluj z wioską...
+Odwołaj
+Wołamy z powrotem
+Nie znasz jeszcze żadnej obcej wioski
+Wioska
+Twoja wioska z nią wojuje: w domu nikt cię za to nie rozliczy
+Wojny z nią nie ma: ludzie pójdą niechętnie, a odpowiadać będziesz ty
+Niszcz statki
+Napad
+W pobliżu nie ma znanej wioski, do której da się dojść
+Z kim handlować
+%s, %d m
+Zostaw jedzenia dla siebie na dni: %d
+Sprzedaż: dotknięcie zmienia liczbę
+Kup za utarg i z kasy
+Sprzedadzą za około %d, kupią za %d. W kasie %d, w wiosce %d. Niosą %d kg, jeden bierze do %d
+Wyślij na handel
+nic
+, %d mon.
+Polowanie
+Akcja
+Obca wioska...
+Majsterkuj
+Zrób dowolną rzecz...
+Dom...
+Umebluj dom...
+Chatka tutaj
+Statek...
+Postaw rusztowanie...
+Rozbierz rusztowanie
+Statek na pochylni. %s
+Załataj dziury
+Zwiąż tratwę
+Tratwa z armatą
+Pomóż w przewozie
+Otwórz...
+Zastaw sidła
+Zbierz sidła
+Sidła zbiorą i złożą w zapasach
+Pochylnia, stępka i cała reszta na statek danej wielkości są na stronie „Statek”: tam też zapas drewna i gotowe części.
+%s %d, jest %d
+%s. Potrzeba: %s. Czego brak, zdobędą sami, po rozbiórce wszystko wróci do zapasów.
+Postaw rusztowanie
+Jesteś na cudzym statku. Ludzie czekają na brzegu
+Salwa: %d. Jeszcze %d wystrzeli, gdy tylko wytoczą
+Otworzyć furty, armaty do burty! Naładowanych: %d, wystrzelą, gdy tylko wytoczą
+. I jeszcze długów: %d
+. Głodno nam, sąsiedzie. Trzeba coś zrobić.
+! Co rozkażesz?
+, sąsiedzie!
+, sąsiedzie! Jak się spało na nowym miejscu?
+! Wpadnij wieczorem do ognia, posiedzimy.
+%s. Słyszeliśmy, jak zbuntowali się przeciw tobie twoi ludzie. Nie licz, że ktoś z tobą pójdzie.
+Poskarż się: okradli mnie
+Zwróć zabrane
+Handluj ze statku „%s”
+Dobre imię tu ucierpi. Mimo to wołasz?
+Sprawy miasta
+Weź rację
+Wspólne zapasy i moje sprawy
+Idziemy na akcję: %s
+Zgłoś się na starszego
+Poproś o osiedlenie
+Kto jest u was starszym?
+Naszym starszym jest %s
+. Szukaj, kierunek %s, metrów około %d
+. Wieczorem siedzi przy ogniu
+Żyj po ludzku i myśl głową.
+Wszystko jest dostępne od razu. Brakuje rąk - najmij ludzi albo zrób sam.
+Pomogłeś wiosce - zapamiętają. Okradłeś - też zapamiętają i opowiedzą sąsiadom.
+Na dobre imię pracuje się tygodniami, a traci je w jeden wieczór.
+Plotka idzie za tobą: pieszo od wioski do wioski, a statkami szybciej.
+Spłaciłeś - już cię nie szukają. A dobre imię odzyskuj czynami.
+Głodna załoga się buntuje. Syta wybacza.
+Puściłeś złodzieja - reszta uzna, że wszystkim wolno.
+Dowódca bierze ostatni. Inaczej dowódcą zostanie ktoś inny.
+Ciężkiego nie noś na grzbiecie: beczkę się toczy, belę wlecze, armatę podnosi żurawiem.
+Zamykaj furty przed sztormem, a nie w trakcie.
+Zanim odbijesz, sprawdź, ile wody jest w beczkach.
+Dom bez podpór runie. Ten nad twoją głową też.
+Strop w kopalni trzymają stemple, a nie nadzieja.
+Ognisko w deszczu zjada więcej drewna.
+Wyśpij się. Zmęczony rąbie dłużej i częściej się rani.
+Zabłądziłeś - idź wzdłuż rzeki: nad wodą mieszkają ludzie.
+Wioska, której pomagasz, kiedyś zbuduje loch. Pomyśl, kto trafi tam pierwszy.
+Morze nie wybacza dziur poniżej wody. Miej pod ręką worki z piaskiem.
+Chcesz dowodzić - najpierw popracuj razem ze wszystkimi.
+Cudzy dom to nie karczma. Zwłaszcza nocą.
+Ranne zwierzę zostawia krople na ziemi. Idź po nich.
+Poproś o miejsce na przepływającym statku: świat jest większy, niż wydaje się z brzegu.
+Ściąłeś drzewo - posadź nowe. Potem sam sobie podziękujesz.
+Wziąć cudzą łódź bez pytania - to się inaczej nazywa.
+Sądzą po czynach, a nie po słowach. I ciebie, i twojego kapitana.
+Sprawiedliwy starszy jest cenniejszy niż pełny spichlerz.
+Nie wiesz, jak to zrobić - pomyśl, jak zrobiłbyś to w domu. Pewnie zadziała.
+W sklepiku można wymieniać: oddałeś surowe mięso, wziąłeś pieczone. Wziąłeś rzecz do ręki, to zapłać albo odłóż na ladę: wyjdziesz z nią, uznają cię za złodzieja.
+Armatę w wiosce kują na zamówienie: zadatek to połowa, termin dwa-trzy dni. Odpłyniesz wcześniej, przepadnie i ona, i zadatek. W mieście to samo stoi gotowe i taniej.
+Wioski walczą ze sobą, a pomoc jednej to obraza dla drugiej. Plotka nie dochodzi od razu: najpierw patrzą krzywo i nie handlują, potem każą odejść, biją, a nawet witają z bronią. Oddaj, wykup się, zagadaj, uciekaj albo walcz - ty decydujesz.
+Z drużyną za plecami nikt cię nie obrabuje. Gdy okradną, poskarż się przyjaciołom: zbiorą ludzi albo się podzielą. A po wojnie część zabranego można odzyskać. Pomaganie obu stronom też się nie opłaca: i tu, i tam będą ufać mniej.
+Za zabójstwo i podpalenie trafia się do lochu. Idziesz tam sam, do znaku, strażnik obok: staniesz albo skręcisz, to krzyknie, potem uderzy. Odsiedź karę, odpracuj za dnia, obluzuj pień rękami albo kop pod ścianą. Strażnik słyszy stukanie w pobliżu i zagląda do środka.
+Kule tuż przy armacie: ładuje się szybciej. Przywiąż liną.
+Trzymaj z dala od ognia. Przywiąż liną.
+Słodka woda na pokładzie. Lej wiadrem, pij, gaś pożar.
+Stawiaj przy krzakach, z dala od ludzi i ognia, włóż przynętę. Łapie zająca, lisa, kurę, małpę.
+Na sarnę i jelenia. Dzik i wilk zrywają pętlę.
+sądzi, wioska %s
+Prowadź
+Statki
+Handel
+Pomoc
+Wojna
+Prawo
+Jesteś daleko, zastępuje cię %s. Dawne rozkazy wykonują, nowe usłyszą, gdy wrócisz
+Co się działo w wiosce w ostatnich dniach
+Powiedz, co budować następne. Z prawej: ile jest materiału i ile trzeba, brakujący zdobędą
+Dotknij wolnego statku, żeby wysłać go w drogę. Nowe budują takie, jakie już tu widziano
+Wybierz sąsiadów, potem dotykaj towaru: ile wieziemy i co wziąć w zamian
+Sąsiedzi pamiętają dobro: poślij im jedzenie, materiał lub ludzi do pomocy
+Wojna kosztuje ludzi i zaufanie. Przegrasz, będziemy płacić daninę
+Wysłuchaj wszystkich i rozstrzygnij według winy. Skażesz niewinnego albo darujesz złodziejowi, ludzie zapamiętają
+Na co kłaść nacisk i ile trzymać jedzenia. Dotknij rzeczy, żeby ją wziąć lub oddać
+Wspólne zapasy: dziennie można wziąć po trochu. Swoje oddaje się też tutaj, to się liczy
+Dorosłych %d, dzieci %d
+Mężczyzn %d, kobiet %d
+Miejsc dla rodzin: %d
+Jedzenia na %s %s
+dni
+Ludzie: %s
+Wiec zbierze się %s
+jutro
+za dwa dni
+Zastępca: %s
+Złóż urząd
+Na pewno? Dotknij jeszcze raz
+Wybiorą innego, a ty zostaniesz mieszkańcem. Dobre imię nie ucierpi
+Twoja część pracy: %d z %d
+Sprawdzą za %s %s. Jedzenie, materiał i pomoc wiosce się liczą
+Dom: metrów stąd %d
+Dom ci jeszcze budują, nocuj przy ogniu
+Wyjedź z wioski
+Dom oddadzą innym, a dobre imię zostanie przy tobie
+Na razie spokój
+%d dni temu
+Teraz i dalej
+Teraz nic się nie buduje
+Wcześniej
+Domy
+Gospodarka
+%s: gotowe w %d%%
+%s: rozkaz przyjęty
+Na co kłaść nacisk
+Trzymaj jedzenia na %d %s
+Wspólne zapasy: weź
+Wzięto: %s
+Swoje: oddaj
+Oddano: %s
+Pusto
+Nasze statki
+Łódź, %s m
+Statek, %d m
+w drogę
+Bez rozkazu nie pływają w rejsy
+Pływają w rejsy także sami
+Sąsiadów jeszcze nie znamy
+Popłynie statek, bierze %d kg
+Poniosą na plecach, najwyżej %d kg
+. Wybrano %d kg
+Nic
+Wyślij: zarobimy %d, wydamy %d
+W naszej kasie %s, u nich %s
+Wieziemy na sprzedaż
+dadzą %d
+Kup u nich
+chcą %d
+Rozkaz przyjęty: szykują się do wioski %s
+głodno tam, czekają na jedzenie
+budują się, materiał i ręce się przydadzą
+żyją bez biedy, ale z prezentu się ucieszą
+Poślij wybrane
+Poślij trzech do pomocy, bez ładunku
+Co posłać
+%s: mieszkańców %d. Jeśli dojdzie do walki, %s
+Wypowiedz wojnę
+Na pewno wypowiedzieć? Dotknij jeszcze raz
+Handel z nimi stanie, ich przyjaciele się odwrócą, nasi będą narzekać
+Wojna wypowiedziana
+Poprowadź ludzi na wyprawę
+Pójdzie do %d ludzi. Wygramy, zaczną płacić daninę
+Ludzie biorą broń i wyruszają
+Dary: %s
+Zaproponuj pokój
+Z darami zgodzą się chętniej
+Pogodzili się
+Teraz nie ma kogo sądzić. Przyjdą ze sporem, to zawołają
+Zapytaj: %s
+Wypytaj sąsiadów
+Sąsiedzi
+Twoja decyzja: %s
+Puść w pokoju
+Sześć monet do kasy
+Rąbać drewno i budować dla wszystkich
+Półtora dnia pod kluczem
+Odejdzie i nie wróci
+Siedzą w lochu
+wyjdzie za %s %s. Dotknij, żeby wypuścić
+Wyślij w drogę
+Wyślij do najbliższych portów
+Rozkaz przyjęty: ładują i ruszają. Można płynąć z nimi, wejdź na pokład przed odbiciem
+Porty po kolei
+Portów jeszcze nie znamy
+Co wieźć, %d kg
+%s: uwaga, drzewo!
+przewrócony przez pień
+ drużyny
+ załogi
+cudze
+, zastawione
+Przynęta: 
+Włóż przynętę
+. Obok ludzie albo ogień: zwierzę nie podejdzie
+. Miejsce puste: trzeba przynęty
+. W pętli 
+, już zepsute
+, szarpie się
+Dobij
+, zadziałały na próżno
+, puste
+Zastaw
+, pętla zerwana
+Napraw
+Więcej niż %d sideł nie obejdziesz: zdejmij stare
+Tu jest mokro
+Zbyt stromo
+Sidła zastawia się pod gołym niebem, na ziemi
+Obok już są sidła
+Sidła zadziałały: %s!
+potknięcie
+Potknąłeś się o sidła
+Dobre miejsce: zwierzę tędy chodzi
+Obok ludzie albo ogień: zwierzę nie podejdzie

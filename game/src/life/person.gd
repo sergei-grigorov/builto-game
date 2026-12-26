@@ -532,7 +532,7 @@ func _physics_process(dt: float) -> void:
 			var e := _elbow(dt, 0.8)
 			if e != Vector3.ZERO:
 				var p2 := global_position + e * 0.8 * dt
-				global_position = Vector3(p2.x, G.world.surface(p2.x, p2.z, p2.y + 1.0) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
+				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - 1.3 else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
