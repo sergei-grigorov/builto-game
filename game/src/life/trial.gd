@@ -1101,7 +1101,7 @@ class Bailiff extends Brain:
 			return
 		Feud.add(q, 1)
 		for o in G.folk.people:
-			if is_instance_valid(o) and is_same(o.village, q.village) and o.global_position.distance_to(q.global_position) < 18.0:
+			if is_instance_valid(o) and not o.kid and is_same(o.village, q.village) and o.global_position.distance_to(q.global_position) < 18.0:
 				o._angry = 10.0
 		trial._ran(q.village, Lang.t("Ты полез на конвоира"))
 

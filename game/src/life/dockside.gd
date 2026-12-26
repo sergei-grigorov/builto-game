@@ -225,15 +225,16 @@ static func beach(b: Dictionary) -> Array:
 static var _ramps := {}  # деревня -> [[x, насколько земля ниже набережной]...]
 
 ## Где с берега взойти на набережную: не там, где до неё ступень по грудь и под настил уходит вода. INF - идти и так можно.
-static func _ascent(b: Dictionary, p: Dictionary, from: Vector3, to: Vector3) -> Vector3:
+static func ascent(b: Dictionary, from: Vector3, to: Vector3) -> Vector3:
+	var p := _port(b)
 	if not p.has("len"):
 		return Vector3.INF
 	var x := G.arr_xf(p.xf)
 	var a := x.affine_inverse() * from
 	var c := x.affine_inverse() * to
 	var half := float(p.len) * 0.5 - 1.0
-	if c.z > Port.DEEP or c.y < -0.7 or a.y > -0.35 and a.z < Port.DEEP + 0.6:
-		return Vector3.INF  # не на набережную или уже на ней
+	if c.z > Port.DEEP or c.y < -0.7 or a.z < Port.DEEP:
+		return Vector3.INF  # не на набережную, уже на ней или с воды: оттуда в обход берега не гоняют
 	var r: Array = _ramps.get(b.id, [])
 	if r.is_empty():
 		for k in int(half * 2.0) + 1:
@@ -256,9 +257,6 @@ static func road(b: Dictionary, from: Vector3, to: Vector3) -> Array:
 	if p.is_empty():
 		return [to]
 	var out := []
-	var up := _ascent(b, p, from, to)
-	if up != Vector3.INF:
-		out.append(up)
 	var a := _pier_of(p, from)
 	var c := _pier_of(p, to)
 	if a != c:

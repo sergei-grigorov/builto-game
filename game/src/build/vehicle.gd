@@ -1291,6 +1291,7 @@ func _buoy(dt: float) -> float:
 	var crest := most + G.water.amp + 1.2
 	var lean := absf(t.basis.x.y) * _solid_reach.x + absf(t.basis.z.y) * _solid_reach.y
 	var rise := t.basis.y.y
+	var deep := G.water.amp + 0.2
 	if rise < 0.3:
 		crest = INF  # лежит на боку: считаем всё
 	var f := Vector3.ZERO
@@ -1298,13 +1299,17 @@ func _buoy(dt: float) -> float:
 	var wet := 0.0
 	var total := _solid_sum
 	var com := t * center_of_mass
+	var sea := G.water
 	for s in _solid:
 		if o.y + rise * s.y - lean > crest:
 			break
 		var p := t * Vector3(s.x, s.y, s.z)
 		if p.y > crest:
 			continue
-		var l := G.water.level(p)
+		# То же, что Water.level, но у самого дна гребни волн не считают: там дерево под водой целиком при любой волне.
+		var l := world.water_level(p.x, p.z)
+		if absf(l) < 0.01 and p.y > l - deep:
+			l += sea.wave(p.x, p.z)
 		if l < -900.0:
 			continue
 		var k := clampf((l - p.y) / 0.34 + 0.5, 0.0, 1.0)

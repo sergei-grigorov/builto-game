@@ -77,8 +77,8 @@ class Order extends RefCounted:
 	var toil := 0.0
 	var land_toil := 0.0
 	var still := 0.0
-	var short := false
-	var idle := 0  # сколько раз подряд не нашлось свободных рук  # лодка есть, а грести некому: новых дел на берегу пока не раздают
+	var short := false  # лодка есть, а грести некому: новых дел на берегу пока не раздают
+	var idle := 0  # сколько раз подряд не нашлось свободных рук
 	var away := 0.0
 	var fit := 0.0
 	var hands := 0  # сколько своих на палубе

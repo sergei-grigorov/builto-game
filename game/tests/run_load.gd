@@ -187,6 +187,10 @@ func _see(name: String) -> void:
 	var near := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.global_position.distance_to(G.player.global_position) < 40.0).size()
 	print("== %s: людей %d (ближе 40 м %d), зверей %d, судов %d, вещей %d, деталей %d, узлов %d" % [name, G.folk.people.size(), near, G.fauna.list.size(), G.game.vehicles.get_child_count(), G.loose.get_child_count(), G.build.parts.size(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 	print("   физика: в движении %d, пар %d, групп %d" % [Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)])
+	var dbg := EngineDebugger.is_active()
+	if dbg:
+		print("@@ ", name)
+		EngineDebugger.profiler_enable("scripts", true)
 	var ms: Array[float] = []
 	for i in 600:
 		var u := BuiltoStructure.cpu_time()
@@ -195,10 +199,6 @@ func _see(name: String) -> void:
 	var worst := ms.duplicate()
 	worst.sort()
 	print("   кадр: среднее %.2f мс, середина %.2f, p95 %.2f, p99 %.2f, худшие %s, дольше 16 мс %d, дольше 30 мс %d" % [ms.reduce(func(k: float, e: float) -> float: return k + e, 0.0) / 600.0, worst[300], worst[570], worst[594], str(worst.slice(-4).map(func(e: float) -> float: return snappedf(e, 0.1))), worst.filter(func(e: float) -> bool: return e > 16.0).size(), worst.filter(func(e: float) -> bool: return e > 30.0).size()])
-	if EngineDebugger.is_active():
-		print("@@ ", name)
-		EngineDebugger.profiler_enable("scripts", true)
-		for i in 300:
-			await T.get_tree().process_frame
+	if dbg:
 		EngineDebugger.profiler_enable("scripts", false)
 		print("@@ конец")
