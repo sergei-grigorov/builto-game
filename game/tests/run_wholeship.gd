@@ -71,7 +71,7 @@ func _one(k: String, at: Vector3) -> void:
 		u = Time.get_ticks_usec()
 	var h := holes(v)
 	print("    %s: деталей %d, поставлено за %d мс, видно через %d мс, худший кадр ожидания %.0f мс" % [k, v.parts.size(), made, Time.get_ticks_msec() - from, worst])
-	T.ok(v.visible and early <= 1 and h.x == 0 and h.y == want, "%s: первый видимый кадр - все куски на месте: %d из %d, пустых кадров с одними мачтами %d" % [k, h.y - h.x, want, maxi(0, early - 1)])
+	T.ok(v.visible and early == 0 and h.x == 0 and h.y == want, "%s: первый видимый кадр - все куски на месте: %d из %d, пустых кадров с одними мачтами %d" % [k, h.y - h.x, want, early])
 	var bad := 0
 	for i in 120:
 		# Подход и отход: оба порога, туда и обратно, и с прыжком.

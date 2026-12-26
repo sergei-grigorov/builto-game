@@ -1608,6 +1608,9 @@ static func _plan_beak(s: Ship, i: int, q: Vector3) -> Dictionary:
 		if open and off > 0.0:
 			var u := off / wide
 			spans = [Vector2(-1, -u - g), Vector2(-u + g, u - g), Vector2(u + g, 1)]
+		if r > 0.0 and s.keel.data.has("draw"):
+			# Концы досок дальше разводят по синусу, поэтому края проёма берут обратным счётом: иначе он уезжает мимо двери.
+			spans = spans.map(func(e: Vector2) -> Vector2: return Vector2(asin(clampf(e.x, -1.0, 1.0)), asin(clampf(e.y, -1.0, 1.0))) * 2.0 / PI)
 		for e: Vector2 in spans:
 			if not _taken(s.skins, e.x + 0.02, e.y - 0.02, func(d: Dictionary) -> bool: return d.side == 0 and int(d.row) == 1000 + j).is_empty():
 				continue

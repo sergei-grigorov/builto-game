@@ -317,7 +317,7 @@ func _crowd(s: Squad) -> void:
 		if guns > 0:
 			say.call(Lang.t("Матросов у пушек: %d") % guns)
 	else:
-		say.call(Lang.t("Ещё людей в отряде: %d") % s.rest.size())
+		say.call(Lang.t("Лагерем на берегу ждут судна: %d") % s.rest.size())
 	if s.ranks.starved():
 		say.call(Lang.t("Люди голодают и работают вполсилы"))
 
@@ -340,31 +340,27 @@ func _ranks() -> void:
 		for o: Vehicle in G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle):
 			var c := G.folk.fleet.of(o)
 			if o.folk == "" and o._afloat and not o.lost and not o.sunk and o.stowed == null and o._len > 6.0 and o.global_position.distance_to(G.player.global_position) < 260.0 and ships.size() < 4:
-				ships.append([Lang.t("На «%s», мест %d") % [G.folk.fleet.title(c), Passage.room(o)] if c else Lang.t("На судно, %d м, мест %d") % [int(o._len), Passage.room(o)], func() -> void: _say(_s.passage.embark(o), "ok", true), _s.passage.call_ == o])
+				ships.append([Lang.t("На «%s», мест %d") % [G.folk.fleet.title(c), Passage.room(o)] if c else Lang.t("На судно, %d м, мест %d") % [int(o._len), Passage.room(o)], func() -> void: _say(Passage.embark(_s, o), "ok", true)])
 		if not ships.is_empty():
 			_rows(Lang.t("Всем на борт"), ships, 2)
 			_rows("", [[Lang.t("Запас лагеря берём с собой"), func() -> void:
-				_s.passage.cargo = true
-				_show(), _s.passage.cargo], [Lang.t("Запас оставляем"), func() -> void:
-				_s.passage.cargo = false
-				_show(), not _s.passage.cargo]], 2)
-	var v := Complement.market(G.player.global_position)
-	if not v.is_empty():
-		var most := mini(Complement.pool(v), Complement.MOST - _s.heads())
-		var list := []
-		for n: int in [5, 20, most]:
-			if n <= most and n > 0 and not list.any(func(q: Array) -> bool: return q[2] == n):
-				list.append([Lang.t("Взять %d, монет %d") % [n, n * Complement.fee(v)], func() -> void:
-					var k := Complement.enlist(_s, v, n)
-					_say(Lang.t("Записались: %d. Людей теперь %d") % [k, _s.heads()] if k > 0 else Lang.t("На задаток не хватает монет"), "ok" if k > 0 else "bad", true), n])
-		for q: Array in list:
-			q[2] = false
-		if not list.is_empty():
-			_rows(Lang.t("%s: ищут работу %d") % [v.name, Complement.pool(v)], list)
+				G.folk.crew.passage.cargo = true
+				_show(), G.folk.crew.passage.cargo], [Lang.t("Запас оставляем"), func() -> void:
+				G.folk.crew.passage.cargo = false
+				_show(), not G.folk.crew.passage.cargo]], 2)
+	for camp: Squad in ([G.folk.squad] + G.folk.fleet.crews()) if _s.sea and is_instance_valid(_s.vessel) else []:
+		if camp != _s and camp.vessel == null and not camp.passage.ashore().is_empty():
+			_rows("", [[Lang.t("Взять из лагеря на берегу: %d") % camp.passage.ashore().size(), func() -> void: _say(_s.passage.take_camp(camp), "ok", true)]])
+	if not _s.sea or not is_instance_valid(_s.vessel):
+		return
+	var v := Complement.market(_s.vessel.global_position)
+	if v.is_empty():
+		return
+	var need := Passage.room(_s.vessel)
+	if need > 0 or _s.passage.fill != "":
+		_rows(Lang.t("%s: ищут работу %d, задаток каждому %d") % [v.name, Complement.pool(v), Complement.fee(v)], [[Lang.t("Набрать до полной, %d") % need, func() -> void: _say(_s.passage.hire(v), "ok", true), _s.passage.fill != ""]])
 	if _s.rest.size() > 0:
-		_rows("", [[Lang.t("Рассчитать пятерых"), func() -> void:
-			_say(Lang.t("Сошли на берег: %d") % r.pay_off(5), "ok", true)], [Lang.t("Рассчитать половину"), func() -> void:
-			_say(Lang.t("Сошли на берег: %d") % r.pay_off(ceili(_s.rest.size() * 0.5)), "ok", true)]] if not v.is_empty() else [])
+		_rows("", [[Lang.t("Рассчитать пятерых"), func() -> void: _say(Lang.t("Сошли на берег: %d") % r.pay_off(5), "ok", true)], [Lang.t("Рассчитать половину"), func() -> void: _say(Lang.t("Сошли на берег: %d") % r.pay_off(ceili(_s.rest.size() * 0.5)), "ok", true)]])
 
 
 ## Чем занят и каков: одной строкой.
@@ -622,12 +618,12 @@ func _ship_orders(ship: Vehicle) -> void:
 	_rows("", [[Lang.t("Поднять якорь") if ship.moored else Lang.t("Отдать якорь"), _cmd.bind("moor"), ship.moored], [Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), _cmd.bind("long"), G.folk.seas.long]])
 	_port(ship)
 	_rows(Lang.t("Шлюпки"), [[Lang.t("Сколотить шлюпку"), _boat], [Lang.t("Встать на рейд"), _cmd.bind("roads")]], 2)
-	var n := _s.rest.size()
-	var land := func(k: int, at := false) -> void:
+	var land := func(k: int, who := "", at := false) -> void:
 		_s.landing = k
+		_s.pick = who
 		_s.aim = at
 		_cmd("shore")
-	_rows(Lang.t("Высадка. Вахта останется на судне"), [[Lang.t("Спустить шлюпки, на берег"), land.bind(999)], [Lang.t("Туда, куда смотрю"), land.bind(999, true)]] + ([[Lang.t("Старшие и ещё %d") % (n / 2), land.bind(n / 2)], [Lang.t("Только старшие"), land.bind(0)]] if n > 3 else []))
+	_rows(Lang.t("Высадка. Вахта останется на судне"), [[Lang.t("Все, кто может, до %d") % Complement.BAND, land.bind(Complement.BAND)], [Lang.t("Туда, куда смотрю"), land.bind(Complement.BAND, "", true)], [Lang.t("Шестеро"), land.bind(6)], [Lang.t("Стрелки и пушкари"), land.bind(12, "guns")], [Lang.t("Матросы"), land.bind(12, "sail")]])
 	_rows(Lang.t("Команда"), [[Lang.t("По местам") if _s.alert == "all" else Lang.t("Свистать всех наверх"), _cmd.bind("all"), _s.alert == "all"], [Lang.t("Оснастить мачты"), _cmd.bind("rig"), _s.task == "rig"]], 2)
 	_refit(ship)
 	_s.mend.refresh(true)

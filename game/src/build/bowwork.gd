@@ -49,7 +49,19 @@ static func plan(s: Yard.Ship, at: Vector3, main: float) -> Dictionary:
 				w = minf(w, Shaped.breadth(s.stations[Yard._segment(s, x) + 1], main + 0.2))
 			if w > 1.3 and x < L * 0.5 - 1.0:
 				seats.append([snappedf(x - at.x, 0.01), snappedf(main + Shaped.KEEL.x * 0.5 - at.y, 0.01), snappedf(w - 0.42, 0.01)])
-	return {"knee": knee, "rails": rails, "seats": seats}
+	# Кат-балки: торчат за борт у стены бака, под ними на стопоре висит якорь.
+	var cats := []
+	if bk >= 0:
+		var x := float(s.stations[bk].x) + 0.7
+		var y := main + Shipwright.PROW + 0.22
+		var w := Shaped.breadth(s.stations[bk], y)
+		var ax := L * 0.30
+		var st_ := s.stations[Yard._segment(s, ax)]
+		var ay := minf(float(st_.top[0]), float(st_.top[1])) - 0.35
+		var base := Shaped.KEEL.x * 0.5
+		for p: Vector3 in [Vector3(x - 1.1, y + base, w - 1.0), Vector3(x + 0.55, y + base + 0.32, w + 1.15), Vector3(ax, ay + base, Shaped.breadth(st_, ay) + 0.22)]:
+			cats.append_array([snappedf(p.x - at.x, 0.01), snappedf(p.y - at.y, 0.01), snappedf(p.z, 0.01)])
+	return {"knee": knee, "rails": rails, "seats": seats, "cats": cats}
 
 
 ## Точка верхнего регеля, t - от борта (0) до фигуры (12).
@@ -196,6 +208,22 @@ static func soup(s: Shaped.Soup, d: Dictionary) -> void:
 				for h: float in [0.50, 0.93]:
 					Shaped._cord(s, last + Vector3(0, h, 0), p + Vector3(0, h, 0), 0.02)
 			last = p
+	var cats: Array = d.get("cats", [])
+	if cats.size() == 9:
+		for e: float in [1.0, -1.0]:
+			var a := Vector3(cats[0], cats[1], float(cats[2]) * e)
+			var b := Vector3(cats[3], cats[4], float(cats[5]) * e)
+			var ring := Vector3(cats[6], cats[7], float(cats[8]) * e)
+			var x := (b - a).normalized()
+			var n := x.cross(Vector3.UP).normalized()
+			s.mark("cathead")
+			Shaped._beam(s, PackedVector3Array([a, b]), [n * 0.13, n * 0.13], [n.cross(x) * 0.13, n.cross(x) * 0.13], Shaped.DARK, 12.0)
+			Shaped._beam(s, PackedVector3Array([b - x * 0.03, b + x * 0.05]), [n * 0.15, n * 0.15], [n.cross(x) * 0.15, n.cross(x) * 0.15], gold, 12.0)
+			# Подпорка снизу, стопор от конца балки и найтов у борта.
+			var foot := a.lerp(b, 0.45) + Vector3(0, -0.75, -0.25 * e)
+			Shaped._beam(s, PackedVector3Array([foot, a.lerp(b, 0.75) - Vector3(0, 0.12, 0)]), [n * 0.07, n * 0.07], [x * 0.09, x * 0.09], Shaped.DARK, 12.0)
+			Shaped._cord(s, b - Vector3(0, 0.12, 0), ring, 0.035)
+			Shaped._cord(s, a + Vector3(0, 0.10, 0), ring + Vector3(-0.25, 0.15, 0), 0.028)
 	for q: Array in d.get("seats", []):
 		for e: float in [1.0, -1.0]:
 			s.mark("seat")

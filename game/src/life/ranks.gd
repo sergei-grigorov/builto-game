@@ -94,90 +94,6 @@ func pay_off(n: int) -> int:
 	return n
 
 
-## Все рядовые переходят в другое место.
-func pass_to(to: Squad) -> void:
-	while not s.rest.is_empty() and not Complement.crowded(to):
-		to.rest.append(s.rest.pop_front())
-	to.ranks.share()
-
-
-# --- дело на суше
-
-
-const RATE: Dictionary = {"log": 150.0, "stone": 60.0, "food": 90.0, "fiber": 40.0, "plank": 40.0}  # с на одну штуку одним человеком
-const TRADE: Dictionary = {"wood": "log", "mine": "stone", "hunt": "food", "cook": "food", "build": "plank"}
-var _got: Dictionary = {}
-
-
-## Рядовые добывают числом. Лес при этом убывает взаправду: падает дерево, которого игрок сейчас не видит.
-func _toil(dt: float) -> void:
-	if s.host != null or s.depot == Vector3.INF or G.sky.hour() < 5.5 or G.sky.hour() > 21.0:
-		return
-	var men := {}
-	for m: Dictionary in s.passage.ashore() if s.sea else s.rest:
-		if m.has("foray"):
-			continue
-		var what := str(TRADE.get(m.get("trade", ""), "")) if m.job in ["own", "stock"] else str(m.job)
-		if RATE.has(what):
-			men[what] = int(men.get(what, 0)) + 1
-	for what: String in men:
-		_got[what] = float(_got.get(what, 0.0)) + dt * int(men[what]) / float(RATE[what]) * (0.45 if starved() else 1.0)
-		var n := int(_got[what])
-		if what == "log":
-			if n >= 3:
-				_got[what] = float(_got[what]) - 3.0
-				if _tree():
-					s.add("log", 3)
-		elif n >= 1:
-			_got[what] = float(_got[what]) - n
-			if what == "plank":
-				var logs := mini(ceili(n / 6.0), s.count("log"))
-				if logs > 0:
-					s.spend({"log": logs})
-					s.add("plank", mini(n, logs * 6))
-			elif what == "food":
-				s.add("berries", n)
-			else:
-				s.add(what, n)
-
-
-## Во сколько раз быстрее идёт дело, когда рядом те же руки: рядом с одним помещаются ещё двое.
-func help(m: Dictionary) -> float:
-	return float(_help.get(m.job, 1.0)) if not RATE.has(m.job) else 1.0
-
-
-var _help: Dictionary = {}
-
-
-func _count_help() -> void:
-	_help = {}
-	if s.sea and not s.ashore:
-		return
-	var own := {}
-	var more := {}
-	for m: Dictionary in s.mates:
-		own[m.job] = int(own.get(m.job, 0)) + 1
-	for m: Dictionary in s.passage.ashore() if s.sea else s.rest:
-		if not m.has("foray"):
-			more[m.job] = int(more.get(m.job, 0)) + 1
-	for job: String in more:
-		if own.has(job):
-			_help[job] = 1.0 + minf(2.0, float(more[job]) / float(own[job])) * (0.45 if starved() else 1.0)
-
-
-func _tree() -> bool:
-	for k: Vector2i in G.flora._near:
-		for o: Dictionary in G.flora._near[k].items:
-			var d: Dictionary = FloraDefs.LIST[o.k]
-			if d.t != "tree" or float(d.len) < 3.0 or G.flora.gone.has(o.id) or G.flat(o.p).distance_to(G.flat(s.depot)) > 160.0:
-				continue
-			if G.flat(o.p).distance_to(G.flat(G.player.global_position)) < 22.0 or Brain.seen(o.p + Vector3(0, 3, 0), 400.0) or Gossip.theirs(o.p, "pen"):
-				continue
-			G.flora.remove(o, 0)
-			return true
-	return false
-
-
 # --- ход времени
 
 
@@ -185,22 +101,37 @@ func tick(dt: float) -> void:
 	_eat()
 	s.passage.tick(dt)
 	if s.rest.is_empty():
-		_help = {}
 		return
 	# Живых не осталось - старшие из рядовых принимают дело.
-	while s.mates.size() < 6 and not s.rest.is_empty() and s.host == null:
-		var m: Dictionary = s.rest[0]
+	while s.sea and s.mates.size() < Complement.CORE and s.host == null and is_instance_valid(s.vessel) and not s.passage.aboard().is_empty():
+		var m: Dictionary = s.passage.aboard()[0]
 		if s.depot != Vector3.INF:
 			m.at = G.arr(s.depot)
 		wake(m)
 		m.role = ""
 		m.role = s.wanted() if s.sea else ""
-	_count_help()
-	if not s.sea or s.ashore:
-		_toil(dt)
+	_thin()
 	if s.sea and is_instance_valid(s.vessel):
 		_serve_guns(dt)
 		_pump(dt)
+
+
+## Лишних живых по одному возвращают в рядовые, пока на них не смотрят.
+func _thin() -> void:
+	if not s.sea or s.ashore or not is_instance_valid(s.vessel) or not s.boats.is_empty() or s.mates.size() <= Complement.live(s):
+		return
+	for i in range(s.mates.size() - 1, -1, -1):
+		var m: Dictionary = s.mates[i]
+		var q := s.person(m)
+		if not plain(m) or q and (not s._aboard(q) or q.global_position.distance_to(G.player.global_position) < 12.0 or Brain.seen(q.global_position + Vector3(0, 1, 0), 120.0)):
+			continue
+		if q:
+			m.at = G.arr(q.global_position)
+			s._free(q)
+			G.folk.people.erase(q)
+			q.queue_free()
+		retire(m)
+		return
 
 
 func _eat() -> void:

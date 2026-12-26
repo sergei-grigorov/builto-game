@@ -3,11 +3,12 @@ class_name Complement
 ## у фрегата 300 - здесь 45, у торгового брига 8. Соотношения между судами верные, а числа посильны и миру, и телефону.
 ## low - меньше не справятся, work - полный ход, full - есть кому и паруса тянуть, и бить обоими бортами.
 
-const MOST := 180  # больше людей разом игра не держит: предел устройства, а не отряда
-const LIVE := 24  # столько людей живут в полную силу, остальные - рядовые, см. Ranks
+const BAND := 24  # столько ходит с игроком по земле и сходит с судна
+const LIVE := 24  # столько людей рядом с игроком живут в полную силу, остальные - рядовые, см. Ranks
+const CORE := 6  # старшие на судах, что от игрока дальше
 const MANY := 8  # пушек больше - нужны люди сверх тех, что ведут судно
-const ADVANCE := 3  # монет задатка моряку
-const FRESH := 3.0  # за сколько суток в порт приходят новые
+const ADVANCE := 2  # монет задатка моряку
+const FRESH := 1.0  # за сколько суток в порт приходят новые
 
 static var _was: Dictionary = {}  # судно -> [правка, счёт]
 
@@ -56,9 +57,25 @@ static func guns(v: Vehicle) -> int:
 	return n
 
 
-## Больше сюда не взять. Своего предела у отряда нет: растёт, пока есть чем кормить.
+## Сколько людей берёт судно: полная команда, а малое - до двадцати четырёх, как и отряд.
+static func berths(v: Vehicle) -> int:
+	return maxi(BAND, int(of(v).full))
+
+
+## Больше сюда не взять.
 static func crowded(s: Squad) -> bool:
-	return s.heads() >= MOST
+	return s.heads() >= (berths(s.vessel) if s.sea and is_instance_valid(s.vessel) else BAND)
+
+
+## Сколько людей этой команды живёт в полную силу: у того, кто ближе к игроку, LIVE, у прочих судов только старшие.
+static func live(s: Squad) -> int:
+	if not s.sea or not is_instance_valid(s.vessel):
+		return LIVE
+	var d := s.vessel.global_position.distance_to(G.player.global_position)
+	for c in G.folk.fleet.crews():
+		if c != s and is_instance_valid(c.vessel) and c.heads() > 0 and c.vessel.global_position.distance_to(G.player.global_position) < d:
+			return CORE
+	return LIVE
 
 
 ## Чем плохо, что людей мало. Пусто - хватает.
@@ -92,11 +109,11 @@ static func pool(v: Dictionary) -> int:
 	if v.is_empty() or v.has("empty") or int(v.get("rep", 0)) < 0:
 		return 0
 	var done: Array = v.get("done", [])
-	var most := 60 if v.get("city", false) else 24 if v.get("town", false) else 0
+	var most := 120 if v.get("city", false) else 40 if v.get("town", false) else 0
 	if done.has("port") or done.has("wharf"):
-		most = maxi(most + 12, 16)
+		most = maxi(most + 24, 32)
 	elif done.has("pier") or done.has("pub"):
-		most = maxi(most, 6)
+		most = maxi(most, 8)
 	return maxi(0, most - _gone(v))
 
 
@@ -117,12 +134,13 @@ static func fee(v: Dictionary) -> int:
 	return ADVANCE - int(int(v.get("rep", 0)) >= 60)
 
 
-## Взять n моряков, отдаёт, сколько вышло. Платит казна отряда, чего не хватит - кошель игрока.
-static func enlist(s: Squad, v: Dictionary, n: int) -> int:
+## Записать до n моряков: отдаёт их записи. Платит казна отряда, чего не хватит - кошель игрока. Они ещё в порту: дорогу до судна
+## ведёт Passage.
+static func enlist(s: Squad, v: Dictionary, n: int) -> Array:
 	var purse := s.count("coin") + G.player.bag.count("coin")
-	n = mini(mini(n, pool(v)), mini(MOST - s.heads(), purse / fee(v)))
+	n = mini(mini(n, pool(v)), purse / fee(v))
 	if n <= 0:
-		return 0
+		return []
 	var due := n * fee(v)
 	var own := mini(due, s.count("coin"))
 	if own > 0:
@@ -130,16 +148,20 @@ static func enlist(s: Squad, v: Dictionary, n: int) -> int:
 	if due > own:
 		G.player.bag.take("coin", due - own)
 	v.press = {"n": _gone(v) + n, "t": snappedf(G.sky.time, 0.0001)}
+	var out := []
 	for k in n:
-		s.rest.append(sailor(v, s))
+		var m := sailor(v, s)
+		m.ashore = true
+		s.rest.append(m)
+		out.append(m)
 	s.ranks.share()
-	return n
+	return out
 
 
 ## Запись моряка: номера пришлых идут с пяти тысяч, с жителями не путаются.
-static func sailor(v: Dictionary, s: Squad) -> Dictionary:
+static func sailor(v: Dictionary, _s: Squad = null) -> Dictionary:
 	var i := int(v.get("sailed", 5000))
 	while Kin.woman(v, i):
 		i += 1
 	v.sailed = i + 1
-	return {"village": v.id, "index": i, "name": Person.name_of(v, i), "trade": "hunt", "role": "sail", "job": "follow", "work": "sailor", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(s.depot if s.depot != Vector3.INF else v.p), "since": G.sky.time, "near": G.sky.time, "press": true}
+	return {"village": v.id, "index": i, "name": Person.name_of(v, i), "trade": "hunt", "role": "sail", "job": "follow", "work": "sailor", "fed": G.sky.time, "use": G.sky.time, "tired": 0.0, "at": G.arr(v.get("fire", v.p)), "since": G.sky.time, "near": G.sky.time, "press": true}

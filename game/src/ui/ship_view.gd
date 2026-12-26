@@ -377,6 +377,8 @@ func _ready() -> void:
 	_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_wait.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_wait)
+	if not o.is_empty():
+		_draw_ghost()
 
 
 func _exit_tree() -> void:
@@ -421,6 +423,8 @@ func set_paint(p: Dictionary) -> void:
 ## Силуэт по обводам будущего корпуса: борт, штевни и мачты линиями. Готов сразу.
 func _draw_ghost() -> void:
 	_m = null
+	if _ghost == null:
+		return  # окна ещё нет: нарисуют, когда откроется
 	var im := ImmediateMesh.new()
 	var y := Yard.Ship.new()
 	y.rid = 1

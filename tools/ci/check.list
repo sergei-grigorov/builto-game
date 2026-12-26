@@ -351,3 +351,99 @@ buttons vjl 0.9
 defend r 1.8
 haulsave - 4.2
 graves - 1
+
+# Ночь 26 декабря: суда, дома, поселения, команда. Долгие - на своих машинах.
+hole cgx 4
+hole flpomuwne 9 =1700
+hole ks 1.5
+raid fnosr 1
+raid k 0.6
+raid b 1
+raid z 0.6
+raid x 0.5
+raid jpcu 1.5
+kids hob 1.5
+kids sd 1
+lodge - 3
+types v 0.6
+types km 2
+types s 1
+types schooner/lugger/warbrig 4 =1700
+types fluyt/caravel/galleon1 8 =1700
+types xebec/galley/yawl 4 =1700
+types corvette/frigate28 9 =1700
+types bark/cat/merchant 11 =1700
+types snow/brig/bomb 5 =1700
+types carrack/cog/pinnace 9 =1700
+types liner74 10 =1700
+types liner1 10 =1700
+types indiaman/frigate38 13 =1700
+types gig/barge/boat/dinghy/longboat 4 =1700
+types cutter/bermuda/hoy/smack/sloop 6 =1700
+wholeship indiaman3/liner1 1.5
+wholeship frigate44/indiaman4/liner74/liner80 2.5
+indiaman - 9 =1700
+fullrig - 2
+rigs awof 2
+rigs p 1
+sweeps ocd 6
+shipboats - 9 =1700
+headway r 2
+headway o 2
+headway k 2
+headway s 2
+ready k 0.8
+ready b 1
+ready f 1
+ready g 1.5
+ready i 1.8
+abode k 0.7
+abode b 0.8
+abode f 0.7
+abode g 0.8
+abode i 1.2
+slipway 57 17 =1700
+slipway 24 2
+slipway 13 1
+repaint - 3
+shipyard x 0.6
+shipyard y 0.6
+shipyard u 1.2
+complement t 1
+complement nr 0.5
+complement gs 0.6
+complement wl 0.6
+complement u 0.5
+complement f 3
+complement 1 10 =1500
+complement 2 10 =1500
+complement 3 10 =1500
+figures p 0.7
+figures d 1.5
+figures h 2
+figures l 3
+figures m 1.3
+dress msv 1.1
+folks gs 3
+houses kp 0.8
+houses w:kurna/izba/five/mezon/hata/cottage/cruck 2
+houses w:cape/farm/chalet/fisher/pile/longpile/mud 2
+houses w:terrace/court/timber/guild/dutch/brick/burgher 4
+houses w:shop/master/rent/trade/creole/gallery/manor 4
+towns - 1
+towns pwge 1.5
+public - 2
+rooms - 1
+cosy - 1.5
+cabin n 3.5
+wild fmrvbtc 8 =1700
+dockside k 13 =1700
+dockside vg 0.6
+dockside o 0.6
+dockside n 0.6
+load h 4
+play bvhckrg 14 =2400
+play psnl 8 =1800
+play lwx 7 =1800
+play omdjf 6 =1800
+defend 1 16 =1700
