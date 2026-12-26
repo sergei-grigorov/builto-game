@@ -285,8 +285,6 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
 ## Снарядить рейс. Бывалый капитан обходит мели, а неумелый порой режет путь и садится.
 ## deal - приказ старосты: что везти и что взять взамен, см. Ties.
 func set_out(a: Dictionary, b: Dictionary, s: Vehicle, way := [], deal := {}) -> bool:
-	if [a, b].any(func(v: Dictionary) -> bool: return Dockside._port(v).is_empty() and not G.folk._shore(v)):
-		return false  # рейс начинают и кончают у воды: деревне в глубине суши грузить судно негде
 	a.sailed = G.sky.time
 	var from := s.global_position
 	var need := s.draft() + 0.15

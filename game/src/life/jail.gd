@@ -715,7 +715,7 @@ func _man(v: Dictionary, list: Array) -> void:
 	var t := Transform3D(Basis(Vector3.UP, float(v.prison[1])), G.vec(v.prison[0]))
 	for k in list.size():
 		var c: Dictionary = list[k]
-		if men.any(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Convict and is_same((q.brain as Convict).c, c)):
+		if men.any(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Convict and is_same((q.brain as Convict).c, c)):
 			continue
 		var b := Convict.new()
 		b.c = c

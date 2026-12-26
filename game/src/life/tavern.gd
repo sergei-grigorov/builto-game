@@ -109,7 +109,7 @@ func _serve(v: Dictionary) -> void:
 		if host == null or h < EVENING or h > CLOSE:
 			continue
 		# Гости подходят по одному. Дома остаётся не меньше трети.
-		var free := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._talk <= 0.0 and q.state != "sleep" and (q.seed_v / 5) % pubs.size() == i)
+		var free := G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._talk <= 0.0 and q.state != "sleep" and (q.seed_v / 5) % pubs.size() == i)
 		var here := guests(t)
 		if free.size() <= here.size() / 2 or here.size() >= seats().size():
 			continue
@@ -130,7 +130,7 @@ func _serve(v: Dictionary) -> void:
 
 ## Кто сидит или идёт в эту таверну.
 static func guests(t: Transform3D) -> Array:
-	return G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Guest and (q.brain as Guest).t.origin.distance_to(t.origin) < 1.0)
+	return G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Guest and (q.brain as Guest).t.origin.distance_to(t.origin) < 1.0)
 
 
 ## Кружка хозяину: греет, веселит, а на четвёртой подряд засыпают прямо за столом.

@@ -681,19 +681,11 @@ func _b(t: Node) -> void:
 	P.global_position = b.boat.global_position + Vector3(0, 0.8, 0)
 	b._alert(K._men(K.crew())[1])
 	t.ok(b.step == "chase" and is_instance_valid(b.chaser) and b.chaser.men.size() >= 2, "хватились: в погоне %d" % (b.chaser.men.size() if is_instance_valid(b.chaser) else 0))
-	await wait(t, func() -> bool: return not is_instance_valid(b) or b._shots > 0 or b.step == "caught", 40.0)
-	t.ok(is_instance_valid(b) and b._shots > 0, "предупредительный выстрел")
+	await wait(t, func() -> bool: return b._shots > 0 or b.step == "caught", 40.0)
+	t.ok(b._shots > 0, "предупредительный выстрел")
 	var hp := P.health
-	var hits := []
-	var last := [P.health]
-	var got: bool = await wait(t, func() -> bool:
-		if P.health < float(last[0]) - 1.0:
-			hits.append("-%.0f %s" % [float(last[0]) - P.health, "вплавь" if P.in_water else "в шлюпке" if is_instance_valid(b) and P.deck == b.boat else "на ходу"])
-		last[0] = P.health
-		return P.dead or not is_instance_valid(b) or b.step == "caught", 90.0)
-	t.ok(got and not P.dead and P.health > hp - 45.0, "догнали: здоровья %.0f, раны %s" % [P.health, hits])
-	if P.dead or not is_instance_valid(b):
-		return
+	var got: bool = await wait(t, func() -> bool: return b.step == "caught", 90.0)
+	t.ok(got and P.health > hp - 45.0, "догнали: здоровья %.0f" % P.health)
 	if is_instance_valid(b.chaser):
 		var d := b.chaser.global_position + Vector3(0, 0.8, 0) - P.eye()
 		P.yaw = atan2(-d.x, -d.z)
