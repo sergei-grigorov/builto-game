@@ -242,7 +242,7 @@ func drawn(ids: Array) -> bool:
 		if parts.has(id):
 			seen[(parts[id] as Piece).rk] = true
 	for k: Vector3i in seen:
-		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k or not _regions[k].get("seen", false)):
+		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k or not _regions[k].get("seen", false) or int(_regions[k].get("whole", 0)) > Time.get_ticks_msec()):
 			return false
 	return true
 
@@ -261,7 +261,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -378,6 +378,7 @@ func _sleep_region(k: Vector3i) -> void:
 	for m: String in r.mm:
 		r.mm[m].queue_free()
 	r.mm.clear()
+	r.sums.clear()
 	r.erase("cast_key")
 	if r.get("cast"):
 		(r.cast as Node).queue_free()
@@ -838,10 +839,23 @@ func _finish(j: Dictionary) -> void:
 				cast[own[0]] = PackedFloat32Array()
 			cast[own[0]].append_array(_pack([own[1]], false, Color.WHITE))
 	_mould_shade(j.k, cast)
+	# Сменилась только подробность, а не постройка: прежний вид тает в новый.
+	var look := int(j.lod) * 2 + int(j.clad)
+	var soft: bool = r.get("seen", false) and r.get("look", look) != look
+	r.look = look
+	for n: Variant in r.get("ghosts", []):
+		if is_instance_valid(n):
+			(n as Node).queue_free()
+	r.ghosts = []
 	for m: String in r.mm.keys():
-		if not groups.has(m):
+		if soft and (not groups.has(m) or hash(groups[m]) != r.sums.get(m, 0)) and Melt.able(r.mm[m]):
+			r.ghosts.append(r.mm[m])
+			Melt.away(r.mm[m])
+			r.mm.erase(m)
+		elif not groups.has(m):
 			r.mm[m].queue_free()
 			r.mm.erase(m)
+	var born: Array[MultiMeshInstance3D] = []
 	for m: String in groups:
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
@@ -855,18 +869,30 @@ func _finish(j: Dictionary) -> void:
 			add_child(n)
 			r.mm[m] = n
 			Shade.cast(n, false)
+			born.append(n)
 		var tinted: bool = j.painted
 		if n.multimesh.use_colors != tinted:
 			n.multimesh.instance_count = 0
 			n.multimesh.use_colors = tinted
 		var f: PackedFloat32Array = groups[m]
-		n.multimesh.instance_count = f.size() / (16 if tinted else 12)
-		n.multimesh.buffer = f
+		var sum := hash(f)
+		if n.multimesh.instance_count == 0 or r.sums.get(m, 0) != sum:
+			n.multimesh.instance_count = f.size() / (16 if tinted else 12)
+			n.multimesh.buffer = f
+			r.sums[m] = sum
+	if soft:
+		for n in born:
+			Melt.show(n)
 	r.ready = true
 	if r.get("seen", false):
 		for n: Variant in j.nodes:
 			if is_instance_valid(n):
-				(n as Node3D).visible = not (n is Fitted and (n as Fitted).lean)
+				var own: bool = not (n is Fitted and (n as Fitted).lean)
+				if soft and not own and (n as Node3D).visible:
+					# Окно прячется, когда его простая модель проявилась вся.
+					(n as Node).create_tween().tween_callback(func() -> void: (n as Node3D).visible = (n as Node3D).visible and not (n as Fitted).lean).set_delay(Melt.LAST)
+				else:
+					(n as Node3D).visible = own
 	elif j.get("now", true) or r.get("solo", false) and _towns_only(r):
 		_veil(j.k, true)
 	else:
@@ -988,11 +1014,16 @@ func _shade_near(k: Vector3i, r: Dictionary) -> void:
 ## Показать или скрыть всё, что нарисовано на участке.
 func _veil(k: Vector3i, on: bool) -> void:
 	var r: Dictionary = _regions[k]
+	# Вдали постройка проступает, а не выскакивает; у самых ног ждать нечего.
+	var soft: bool = on and not r.get("seen", false) and G.player.active and _region_gap(k) > STEPS[1]
 	r.seen = on
 	if on:
 		r.erase("since")
 	for m: String in r.mm:
 		(r.mm[m] as Node3D).visible = on
+		if soft and not (r.mm[m] as Node).has_meta("melt"):
+			Melt.show(r.mm[m])
+			r.whole = Time.get_ticks_msec() + int(Melt.LAST * 1000.0) + 60
 	_shade_near(k, r)
 	if r.get("room") != null:
 		(r.room as Node3D).visible = on
@@ -1050,40 +1081,6 @@ func _reveal(k: Vector3i) -> void:
 		_veil(q, true)
 
 
-static var _carved: Dictionary = {}  # метка рубленой детали -> сетка
-
-
-static func _carve_key(p: Piece) -> int:
-	return hash([p.item, p.data.get("cuts"), p.data.get("tips"), p.size])
-
-
-## Готовы ли сетки рубленых деталей участка. Вырезать полсотни брёвен в одном кадре - рывок, поэтому режет поток.
-func _carve(j: Dictionary) -> bool:
-	if j.has("carving"):
-		return j.carving.done
-	var had: Dictionary = _regions[j.k].get("hewn", {})
-	var list := []
-	for k: Variant in j.hewn:
-		var p: Piece = j.hewn[k]
-		if not had.has(k) and not _carved.has(_carve_key(p)):
-			list.append([_carve_key(p), p.item, p.size, (p.data.get("cuts", []) as Array).duplicate(true), (p.data.get("tips", [0.0, 0.0]) as Array).duplicate()])
-	if list.size() < 3:
-		return true
-	var box := {"done": false}
-	j.carving = box
-	G.job(func() -> void:
-		var out := {}
-		for q: Array in list:
-			if not out.has(q[0]):
-				out[q[0]] = Notch.make(q[1], q[2], q[3], q[4])
-		(func() -> void:
-			if _carved.size() > 600:
-				_carved.clear()
-			_carved.merge(out)
-			box.done = true).call_deferred())
-	return false
-
-
 ## Рубленые детали рисуются каждая своей сеткой. was - прежние узлы: номер -> [узел, метка состояния].
 static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dictionary:
 	var out := {}
@@ -1099,7 +1096,7 @@ static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dicti
 			q = [n, 0]
 		if q[1] != sign_:
 			q[1] = sign_
-			q[0].mesh = _carved[_carve_key(p)] if _carved.has(_carve_key(p)) else Notch.make(p.item, p.size, p.data.get("cuts", []), p.data.get("tips", [0.0, 0.0]))
+			q[0].mesh = Notch.make(p.item, p.size, p.data.get("cuts", []), p.data.get("tips", [0.0, 0.0]))
 			q[0].transform = p.xf
 		if p.data.has("paint") or q.size() > 2:
 			q[0].set_instance_shader_parameter("tint", Paint.over(Color(str(p.data.paint)), q[0].mesh, "hewn" + p.item) if p.data.has("paint") else Color.WHITE)
@@ -1691,11 +1688,8 @@ func _process(dt: float) -> void:
 		elif _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))) and not (_slow.nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			var j := _slow
 			_slow = {}
-			if _carve(j):
-				j.now = false
-				_finish(j)
-			else:
-				_slow = j  # рубленые брёвна ещё режет рабочий поток: участок пока стоит прежним
+			j.now = false
+			_finish(j)
 		G.spent(began)
 
 

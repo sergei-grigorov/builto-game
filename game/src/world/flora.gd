@@ -66,7 +66,7 @@ func update_around(p: Vector3) -> void:
 		_lawn = Lawn.new()
 	# В игре - по шагу за кадр: всё сразу было бы рывком на каждой новой клетке.
 	_steps = [_far_around.bind(p), _stones_around.bind(c), _grass_around.bind(c), _lawn.around.bind(c)]
-	if G.player == null or not G.player.active and G.game.board == null:
+	if G.player == null or not G.player.active:
 		while not _steps.is_empty():
 			(_steps.pop_back() as Callable).call()
 
@@ -88,11 +88,6 @@ static func _gap(k: Vector2i, side: int, p: Vector3) -> Vector2:
 
 
 var _steps: Array[Callable] = []
-
-
-## Всё ли вокруг посажено: дощечка загрузки ждёт этого.
-func settled() -> bool:
-	return _queue.is_empty() and _steps.is_empty() and _half.is_empty()
 
 
 func _process(dt: float) -> void:
@@ -1427,7 +1422,7 @@ func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q)
-	Shade.cast(tr, true)
+	Shade.cast(tr, true, false, true)
 	n.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -1578,7 +1573,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := fals
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q, hy - 0.02 if not uproot else -0.30)
-	Shade.cast(tr, true)
+	Shade.cast(tr, true, false, true)
 	inner.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):

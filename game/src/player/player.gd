@@ -102,7 +102,7 @@ func _ready() -> void:
 	camera.top_level = true
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.near = 0.04
-	camera.cull_mask = 0xFFFFF & ~Shade.LAYER
+	camera.cull_mask = 0xFFFFF & ~(Shade.LAYER | Shade.LIVE)
 	camera.far = 2400.0
 	camera.fov = 72.0
 	add_child(camera)

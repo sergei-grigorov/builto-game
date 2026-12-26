@@ -47,6 +47,8 @@ class Town:
 	var tilled := -1
 	var bars := {}  # изгородь рядом с игроком: участок -> преграда
 	var far := {}  # участок -> {node, n}: порт издалека одной сеткой
+	var plain := {}  # дома, которые в прошлый раз стояли простой моделью
+	var rising := {}  # дома, чья подробная модель ещё проступает поверх простой: пока рисуем обе
 
 
 # --- какие бывают дома
@@ -1047,25 +1049,6 @@ func lay_out(v: Dictionary) -> void:
 	_settled(v, job, _drawn(job))
 
 
-var _marking: Dictionary = {}  # что сейчас размечает поток
-
-
-## То же не в кадре: true - место размечено.
-func lay_soon(v: Dictionary) -> bool:
-	if v.has("streets"):
-		return true
-	if _marking.has(v.id):
-		return false
-	_marking[v.id] = true
-	var job := _job(v)
-	G.job(func() -> void:
-		var got := _drawn(job)
-		(func() -> void:
-			_marking.erase(job.id)
-			_settled(v, job, got)).call_deferred())
-	return false
-
-
 ## Нужна ли разметка: место новое, стало тесно или поднялось на ступень.
 static func _due_plan(v: Dictionary) -> bool:
 	return not v.has("streets") or Layout.want(v) > int(v.get("asked_lots", 0)) or Layout.tier(v) > int(v.get("civic_t", 0))
@@ -1766,7 +1749,7 @@ func _skyline(t: Town) -> void:
 				x += 8.0
 	for k: Vector3i in t.rim:
 		var r: Dictionary = B._regions.get(k, {})
-		var need: bool = not r.is_empty() and (not r.live or not r.get("seen", false)) and not (r.ids as Array).is_empty()
+		var need: bool = not r.is_empty() and (not r.live or not r.get("seen", false) or int(r.get("whole", 0)) > Time.get_ticks_msec()) and not (r.ids as Array).is_empty()
 		var q: Dictionary = t.far.get(k, {})
 		if need and _cooking == "" and int(q.get("n", -1)) != (r.ids as Array).size():
 			var at := Vector3(k) * Build.REGION
@@ -1857,7 +1840,7 @@ func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
 	mm.instance_count = 1
 	mm.set_instance_transform(0, at)
 	n.multimesh = mm
-	n.material_override = G.mat("multi:built")
+	n.material_override = G.mat("house")
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	t.node.add_child(n)
 	return n
@@ -1865,6 +1848,7 @@ func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
 
 ## Модель дома на волос меньше самого дома: пока детали раскладываются, она прячется за ними, а не рябит сквозь стены.
 const SNUG := Transform3D(Vector3(0.996, 0, 0), Vector3(0, 0.997, 0), Vector3(0, 0, 0.996), Vector3.ZERO)
+const OVER := Transform3D(Vector3(1.004, 0, 0), Vector3(0, 1.003, 0), Vector3(0, 0, 1.004), Vector3.ZERO)  # а пока проступает поверх простой - на волос больше
 
 
 func _draw(t: Town, me: Vector3) -> void:
@@ -1874,6 +1858,7 @@ func _draw(t: Town, me: Vector3) -> void:
 			groups[name] = []
 		groups[name].append(at)
 	var seen := {}
+	var plain := {}
 	var lots: Array = t.v.get("lots", [])
 	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
 	for i in lots.size():
@@ -1888,10 +1873,19 @@ func _draw(t: Town, me: Vector3) -> void:
 			if one == null or one.multimesh.mesh != model(l[4])[0]:
 				if one:
 					one.queue_free()
-				t.fine[i] = _still(t, model(l[4])[0], f * SNUG)
+				var late: bool = one == null and t.plain.has(i) and G.player.active
+				one = _still(t, model(l[4])[0], f * (OVER if late else SNUG))
+				t.fine[i] = one
+				if late:
+					t.rising[i] = true
+					Melt.show(one, func() -> void:
+						one.multimesh.set_instance_transform(0, f * SNUG)
+						t.rising.erase(i)
+						t.dirty = true)
 			if G.flat(me).distance_to(Vector2(l[0], l[2])) < Shade.REACH + 15.0:  # дальше тени уже нет
 				put.call("~" + l[4] + "#4", f)
-		else:
+		if not fine or t.rising.has(i):
+			plain[i] = true
 			# По четвертям вокруг игрока: дома за спиной лежат отдельной кучей и не рисуются.
 			var side := (1 if float(l[0]) > me.x else 0) + (2 if float(l[2]) > me.z else 0)
 			put.call("%s#%d@%d" % [l[4], 1 if G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)] else 3, side], f)
@@ -1902,8 +1896,14 @@ func _draw(t: Town, me: Vector3) -> void:
 			put.call(l[4] + "#2", f)
 	for i: int in t.fine.keys():
 		if not seen.has(i):
-			(t.fine[i] as Node).queue_free()
+			if plain.has(i) and G.player.active:
+				(t.fine[i] as MultiMeshInstance3D).multimesh.set_instance_transform(0, xf(lots[i]) * OVER)
+				Melt.away(t.fine[i])
+			else:
+				(t.fine[i] as Node).queue_free()
 			t.fine.erase(i)
+			t.rising.erase(i)
+	t.plain = plain
 	for name: String in t.mm.keys():
 		if not groups.has(name):
 			(t.mm[name] as Node).queue_free()
@@ -1917,7 +1917,7 @@ func _draw(t: Town, me: Vector3) -> void:
 			var bare := name.trim_prefix("~").get_slice("@", 0)
 			mm.mesh = G.mesh(Build.far_mesh("ashlar", "p_ashlar")) if name == "base_s" else G.mesh(Build.far_mesh("block", "p_block")) if name == "base_l" else model(bare.get_slice("#", 0))[int(bare.get_slice("#", 1))]
 			n.multimesh = mm
-			n.material_override = G.mat("caster" if name.begins_with("~") else "multi:plain" if name.ends_with("#2") else "multi:built")
+			n.material_override = G.mat("caster" if name.begins_with("~") else "multi:plain" if name.ends_with("#2") else "house")
 			t.node.add_child(n)
 			Shade.cast(n, name.begins_with("~"), name.begins_with("~"))
 			t.mm[name] = n

@@ -100,7 +100,7 @@ static func _ball() -> ArrayMesh:
 
 func apply_quality() -> void:
 	var q: int = clampi(G.opt.get("quality", 1), 0, 2)
-	_shade.setup(G.opt.get("shadows", true) and Options.shadows_fit, [768, 1024, 1536][q])
+	_shade.setup(G.opt.get("shadows", true) and Options.shadows_fit, [576, 768, 1152][q])
 
 
 func _rainfall(snow: bool) -> CPUParticles3D:
