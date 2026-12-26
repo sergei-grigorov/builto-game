@@ -407,6 +407,7 @@ func _region_gap(k: Vector3i) -> float:
 	return p.distance_to(p.clamp(lo, lo + Vector3.ONE * REGION))
 
 
+const CLOSE := 8.0  # до участка ближе - рисуется первым и своего кадра не ждёт
 const STEPS: Array[float] = [3.6, 7.2, 30.0]  # до скольких метров какая подробность
 const CLAD := 19.0
 const LAG := 1.15  # назад, к простому виду, участок уходит дальше, чем подошёл: на границе ничего не мигает
@@ -424,6 +425,10 @@ func _refine(k: Vector3i, r: Dictionary) -> bool:
 			lod = i
 			break
 	var clad := gap < CLAD * (LAG if r.get("clad", true) and not fresh else 1.0)  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
+	if r.get("solo", false):
+		# Дом города встаёт на место своей модели, а она в кирпиче и дранке: голая штукатурка вместо них бросалась бы в глаза.
+		lod = mini(lod, 2)
+		clad = true
 	if r.lod == lod and r.get("clad", true) == clad:
 		return false
 	r.lod = lod
@@ -887,6 +892,8 @@ func _begin(k: Vector3i) -> Dictionary:
 	var r: Dictionary = _regions[k]
 	r.dirty = false
 	r.erase("want")
+	if G.player:
+		_refine(k, r)  # подробность - по тому, где игрок сейчас: обход участков мог отстать, и дом у самых глаз рисовался бы как дальний
 	var painted := false
 	for id: int in r.ids:
 		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
@@ -1972,7 +1979,7 @@ func stand_on(p: Piece) -> void:
 func _patrol() -> void:
 	if _beat.is_empty():
 		_beat = _regions.keys()
-		_step = _beat.size() / 20 + 1
+		_step = int(_beat.size() / 20.0 * clampf(get_process_delta_time() * 60.0, 1.0, 4.0)) + 1  # трижды в секунду и на медленном телефоне
 	for i in _step if G.player.active else _beat.size():
 		if _beat.is_empty():
 			break
@@ -1996,6 +2003,8 @@ func _patrol() -> void:
 		if _refine(k, r) and not r.dirty:
 			_soil(r)
 			r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
+			if _region_gap(k) < CLOSE:
+				r.want = true
 	if not _beat.is_empty() or _asleep.is_empty():
 		return
 	# Ближние участки просыпаются первыми и без очереди, дальние - по одному за раз.
@@ -2059,7 +2068,7 @@ func _process(dt: float) -> void:
 		if r.get("calm", false):
 			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
 			if _slow.is_empty() and not r.has("waking") and (r.get("want", false) or Engine.get_process_frames() - int(r.get("hot", -9)) > 2):
-				var d := _region_dist(k)
+				var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 				if d < best:
 					best = d
 					next = k
@@ -2097,7 +2106,7 @@ func _process(dt: float) -> void:
 		if not (_regions.has(k) and _regions[k].live):
 			_drop_held(k)
 			continue
-		var d := _region_dist(k)
+		var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
 		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			best = d
@@ -2105,7 +2114,7 @@ func _process(dt: float) -> void:
 	if done != null:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
-		if _prepare(j, began + G.spare(2000, 1000)):
+		if _prepare(j, began + (G.spare(4000, 3000) if best <= CLOSE else G.spare(2000, 1000))):
 			_held.erase(done)
 			j.now = false
 			_finish(j)
