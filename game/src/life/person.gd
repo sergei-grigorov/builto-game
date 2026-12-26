@@ -106,7 +106,7 @@ func setup(v: Dictionary, i: int) -> void:
 	_sk.add_child(at)
 	at.bone_name = "handR"
 	_tool = MeshInstance3D.new()
-	Shade.cast(_tool, true)
+	Shade.cast(_tool, true, false, true)
 	_tool.material_override = G.mat("solid")
 	_tool.position = Vector3(0, -0.02, -0.06)
 	_tool.rotation = Vector3(deg_to_rad(-80), 0, 0)

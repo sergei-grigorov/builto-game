@@ -11,6 +11,8 @@ const KEEL := Vector2(0.30, 0.24)  # высота и ширина
 const CUTS := 24
 const SAPWOOD := Color("d9a062")
 const BOARD := Color("dfa562")
+const INSIDE := Color("99643c")  # борт изнутри: дерево как у брёвен, краска ложится только снаружи
+const CEIL := Color("6b4429")  # палуба снизу, она же потолок: темнее борта
 const DARK := Color(0.541, 0.380, 0.248)
 const BARK := Color(0.557, 0.364, 0.214)
 # Цвета корабля-образца (soft/ship_kit.gd).
@@ -532,6 +534,18 @@ static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> voi
 		side.append(Vector3(0, 0, KEEL.y * 0.5 * slim))
 		up.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.5 * slim * (1.0 + (0.10 + size.x * 0.007) * 2.6 * smoothstep(4.0, 6.0, float(i)) if int(data.get("v", 1)) >= 2 else 1.0))
 	_beam(s, path, side, up, BARK.lerp(SAPWOOD, 0.45), 12.0)
+	if not Yard.boat(data, size.x) and int(data.get("v", 1)) >= 2:
+		# Изнутри за форштевнем стоит второй брус: на нём сходятся концы досок обоих бортов.
+		var back := 0.02 + 0.10 + size.x * 0.007 + KEEL.x * 0.4
+		var inner := PackedVector3Array()
+		var wide := []
+		var deepk := []
+		for i in range(6, path.size()):
+			var t := (path[mini(i + 1, path.size() - 1)] - path[i - 1]).normalized()
+			inner.append(path[i] - Vector3(back, 0, 0))
+			wide.append(Vector3(0, 0, KEEL.y * 0.55))
+			deepk.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.42)
+		_beam(s, inner, wide, deepk, BARK.lerp(SAPWOOD, 0.45), 12.0)
 	var low := deep(data, size.x)
 	if low > 0.0:
 		var y := -KEEL.x * 0.5 - low * 0.5
@@ -686,8 +700,11 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 		var col := (DARK if dark else PLANK if data.form == "deck" else BOARD) * (0.88 + 0.18 * fmod(tone + r * 0.37, 1.0))
 		col.a = 1.0
 		var back := col
-		if data.has("lining"):
-			back = Color(str(data.lining)) * (0.92 + 0.14 * fmod(tone + r * 0.37, 1.0))
+		var lined: bool = data.form in ["skin", "deck"]
+		if lined:
+			# Своя краска изнутри записана с решёткой: прежние записи без неё красил сам чертёж, теперь там дерево.
+			var own := str(data.get("lining", ""))
+			back = (Color(own) if own.begins_with("#") else CEIL if data.form == "deck" else INSIDE) * (0.92 + 0.14 * fmod(tone + r * 0.37, 1.0))
 			back.a = 1.0
 		for i in n - 1:
 			var p := [lo[i].lerp(hi[i], a0), lo[i + 1].lerp(hi[i + 1], a0), lo[i + 1].lerp(hi[i + 1], a1), lo[i].lerp(hi[i], a1)]
@@ -705,7 +722,7 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 			if s.far:
 				# Издали доска - одна грань наружу и одна внутрь.
 				s.band([p[0] + u0, p[1] + u1, p[2] + u1, p[3] + u0], [z0, z1, z1, z0], [0.62, 0.62, 0.62, 0.62], col, 12.0, mid)
-				if data.has("lining"):
+				if lined:
 					s.safe.append([s.v.size(), s.v.size() + 6])
 				s.band([p[0] - u0, p[1] - u1, p[2] - u1, p[3] - u0], [-z0, -z1, -z1, -z0], [0.45, 0.45, 0.45, 0.45], back, 12.0, mid)
 				continue
@@ -728,7 +745,7 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 				s.band([c0, c1, (p[2] as Vector3) + u1 * 0.4 - w1 * 0.01, (p[3] as Vector3) + u0 * 0.4 - w0 * 0.01], [z0, z1, j1, j0], [0.90, 0.90, 0.42, 0.42], col, 12.0, mid)
 				var m0 := s.v.size()
 				s.quad(p[0] - u0 + w0 * 0.013, p[1] - u1 + w1 * 0.013, p[2] - u1 - w1 * 0.013, p[3] - u0 - w0 * 0.013, -u0, Color(back, 0.62), 12.0, mid, 0.40)
-				if data.has("lining"):
+				if lined:
 					s.safe.append([m0, s.v.size()])
 				continue
 			# Доска вылеплена: посередине пухлая, к краям круто уходит вниз, в стыке между поясами мягкая тень.
@@ -767,7 +784,7 @@ static func _board(s: Soup, data: Dictionary, dark: bool) -> void:
 			var b0 := x0 * 0.013
 			var b1 := x1 * 0.013
 			s.quad(p[0] - u0 + b0 + along0, p[1] - u1 + b1 + along1, p[2] - u1 - b1 + along1, p[3] - u0 - b0 + along0, -u0, Color(back, 0.62), 12.0, mid, 0.40)
-			if data.has("lining"):
+			if lined:
 				s.safe.append([from, s.v.size()])
 			# Боковины соседних досок одной детали не видны никогда.
 			if r == 0:

@@ -721,6 +721,8 @@ func _aboard(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	if s.court.aboard(self, q, dt):
 		return [Vector3.ZERO, 0.0]
+	if Weigh.mate(self, q, dt):
+		return [Vector3.ZERO, 0.0]
 	if duty.is_empty() and _canvas_due():
 		_sailor(q, dt)
 		return [Vector3.ZERO, 0.0]
@@ -816,6 +818,7 @@ func _row(q: Person, dt: float) -> bool:
 	return true
 
 
+var weighing := false  # у якорного каната
 var _served := false  # был у пушек, надо вернуться на пост
 
 

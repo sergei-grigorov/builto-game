@@ -2059,7 +2059,7 @@ func _o_piece(q: Build.Piece) -> void:
 	if id == "brush":
 		Paint.options(self, q)
 		return
-	if id == "rag" and q.data.has("paint"):
+	if id == "rag" and (q.data.has("paint") or q.data.has("back")):
 		list.append(act(Lang.t("Смыть краску"), "rag", "scoop", 0.5, func() -> void:
 			Paint.put(q, "")
 			G.snd.at("splash1", at, -8.0), true))
@@ -2312,7 +2312,7 @@ func _o_ship_part(q: Build.Piece) -> void:
 	if q.v and G.player.deck == q.v and not q.v.rows.is_empty() and form in ["rib", "deck", "grate", "keel", "inner", "skin", "cap", "kit"]:
 		# В лодке не выцеливают банку: стоишь рядом с парой вёсел - садись.
 		var here := q.v.global_transform.affine_inverse() * G.player.global_position
-		if q.v.rows.any(func(r: Rowing) -> bool: return is_instance_valid(r) and absf(r.position.z - 0.32 - here.z) < 1.3):
+		if q.v.rows.any(func(r: Rowing) -> bool: return is_instance_valid(r) and absf(r.position.z - 0.32 - here.z) < (2.2 if q.v._len < 5.0 else 1.3)):
 			var row := Build.Piece.new()
 			for p: Build.Piece in q.v.parts:
 				if p == q.v.rows[q.v._pair_at(here.z)].piece:
@@ -2619,8 +2619,10 @@ func _o_fixture(q: Build.Piece) -> void:
 						if wait != "":
 							G.say(wait, "bad")
 							return
-						q.v.moored = not q.v.moored
-						G.snd.at("metal", q.xf.origin)))
+						if not G.folk.seize.stops(q.v):
+							wait = Weigh.order(q.v, q.v.moored)
+							if wait != "":
+								G.say(wait)))
 		"trough":
 			if Items.get_def(id).has("food") or id == "fiber":
 				list.append(act(Lang.t("Насыпать корм"), id, "put", 0.4, func() -> void:

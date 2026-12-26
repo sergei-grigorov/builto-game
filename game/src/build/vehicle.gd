@@ -72,6 +72,7 @@ var _slip := 0.0
 var _slip_dir := Vector3.ZERO
 var _hurt_t := 0
 var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
+var weigh := {}  # якорь выбирают или отдают: см. Weigh
 var side_ladder: SideLadder = null  # трап, который чужая команда спускает на стоянке
 var _rudder: Build.Piece = null
 var _fin: MeshInstance3D
@@ -2089,8 +2090,10 @@ func options(a: Acts) -> void:
 		a.list.push_front(Acts.act(Lang.t("Грести"), a.hand_id(), "paddle", 0.9, func() -> void: paddle(-global_basis.z), true))
 	rig.helm_acts(a, global_transform.affine_inverse() * G.player.global_position)
 	a.list.append(Rank.low(Acts.act(Lang.t("На якорь") if not moored else Lang.t("Поднять якорь"), "anchor", "", 0.0, func() -> void:
-		moored = not moored
-		G.snd.at("metal", global_position))))
+		if not G.folk.seize.stops(self):
+			var w := Weigh.order(self, moored)
+			if w != "":
+				G.say(w))))
 	if G.folk.seas.open:
 		a.list.append(Rank.low(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle())))
 	var s := Lang.t("%d км/ч") % int(linear_velocity.length() * 3.6)
@@ -2149,6 +2152,14 @@ static func restore(d: Dictionary) -> void:
 		var at := Items.refit(q[0], G.arr_xf(q[1]), G.vec(q[2]))
 		v._shape(v._join(q[0], at[0], at[1], q[3]))
 		v.parts[-1].hp = q[4]
+	# До 2.223 готовым судам каталога забывали провести привод руля: один раз проводим, дальше перебитый - значит перебитый.
+	if not v.parts.any(func(p: Build.Piece) -> bool: return p.item == "helm" and p.data.has("wired")):
+		var line := Whole.steering(v.parts)
+		if line:
+			v._shape(v._join(line.item, line.xf, line.size, line.data))
+		for p in v.parts:
+			if p.item == "helm":
+				p.data.wired = 1
 	G.game.vehicles.add_child(v)
 	v.reset_physics_interpolation()
 	Yard.rearm(v)

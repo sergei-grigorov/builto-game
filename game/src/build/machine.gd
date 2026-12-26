@@ -404,7 +404,9 @@ func _drop_anchor(dt: float) -> void:
 		var tip := global_transform * Vector3(0, 0.1, 0.72)
 		var bed := G.world.surface(tip.x, tip.z, tip.y) if G.terrain.loaded(tip) else G.world.height(tip.x, tip.z)
 		hang = clampf(tip.y - bed - 1.0 * g, 0.3, 60.0)
-	var to := move_toward(_low, hang, dt * (float(KINDS[piece.data.kind].speed) if hang > _low else 2.0))
+		if not v.weigh.is_empty() and v.weigh.up:
+			hang = lerpf(hang, 0.30, float(v.weigh.k))  # канат идёт вместе с руками
+	var to := move_toward(_low, hang, dt * (float(KINDS[piece.data.kind].speed) if hang > _low else 4.0))
 	if absf(to - _low) > 0.0001 or _drawn < 0.0:
 		if _low < 1.4 and to >= 1.4:
 			Fx.splash(global_transform * Vector3(0, -1.6, 0.72), 1.0)
@@ -794,10 +796,7 @@ static func options(a: Acts, q: Build.Piece) -> void:
 			var v := m.ship()
 			if v:
 				a.label += Lang.t("\nКанат вытравлен на %d м") % int(m._low) if m._low > 1.0 else (Lang.t("\nДержит судно") if grip(v) >= 1.0 else Lang.t("\nСудну тяжёл: в ветер поползёт, нужен ещё якорь"))
-				a.list.append(Acts.act(Lang.t("Поднять якорь") if v.moored else Lang.t("Отдать якорь"), "anchor", "saw", 0.6, func() -> void:
-					v.moored = not v.moored
-					if v.moored:
-						v.driven = false))
+				Weigh.acts(a, v)
 
 
 func _go(a: Acts, up: String, down: String) -> void:

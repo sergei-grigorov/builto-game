@@ -14,7 +14,7 @@ bool hold(int i, vec3 at) {
 	if (m.x < 0.0 || m.y < 0.0 || m.x > 1.0 || m.y > 1.0) return false;
 	if (keel) {
 		// Обводы замерены в серединах точек, от первой до последней: без поправки низ корпуса выходил уже борта, и море виднелось изнутри.
-		const vec2 n = vec2(56.0, 40.0); // Bilge.W и Bilge.H: картинки судов на киле одного размера
+		const vec2 n = vec2(96.0, 40.0); // Bilge.W и Bilge.H: картинки судов на киле одного размера
 		m = (m * (n - 1.0) + 0.5) / n;
 	}
 	vec4 d = i == 0 ? textureLod(hull0, m, 0.0) : i == 1 ? textureLod(hull1, m, 0.0) : textureLod(hull2, m, 0.0);
