@@ -5,7 +5,7 @@ extends RefCounted
 ## нраву старосты: выговор, штраф, работа на деревню, отстроить порушенное, острог, изгнание. Сбежал - ищут везде, куда дошёл слух.
 ## В большом городе старосты нет: там сразу сажают.
 
-const KINDS: Array[String] = ["steal", "break", "hit", "wreck", "fleet", "kill", "fire", "grave"]
+const KINDS: Array[String] = ["steal", "break", "hit", "wreck", "fleet", "kill", "fire", "grave", "breakout"]
 # Что ещё мелочь: всё сразу.
 const CHEAP := 12.0  # монет за сутки
 const AGAIN := 3.0  # столько суток до этого ничего такого
@@ -15,7 +15,7 @@ const GRACE := 20.0  # секунд, чтобы вернуть или запла
 const BULK := 0.7  # унёс такую долю еды или нужного - обчистил
 const WRECK := 0.28  # порушил такую долю постройки - дома нет
 const SETTLE := 3.5  # столько ждут после удара: рухнет ли остальное
-const WEIGHT: Dictionary = {"steal": 2, "break": 2, "hit": 2, "wreck": 5, "fleet": 6, "fire": 5, "kill": 7, "debt": 3, "fled": 4, "riot": 3, "grave": 5}
+const WEIGHT: Dictionary = {"steal": 2, "break": 2, "hit": 2, "wreck": 5, "fleet": 6, "fire": 5, "kill": 7, "debt": 3, "fled": 4, "riot": 3, "grave": 5, "breakout": 5}
 const SAY := 25.0  # секунд на ответ
 const NORM := 6  # мерок материала за день работы
 const LEASH := 92.0  # дальше от огня под присмотром не отпускают
@@ -31,6 +31,7 @@ var sites := {}  # постройки, которые ломал: ключ -> {v
 var last := {}  # чем кончилось: для проверок
 var _blow := false
 var _wait := 0.0
+var _idle := 0.0  # сколько ждут старосту к решётке
 
 
 # --- кто здесь кто
@@ -194,6 +195,7 @@ func amend(v: Dictionary) -> void:
 	var c: Dictionary = small[v.id].c
 	c.cost = 0.0
 	_write(v, c)
+	Outcry.square(v)
 	small.erase(v.id)
 	G.say(Lang.t("%s: ладно, забыли. Но второй раз - к старосте") % v.name, "ok")
 
@@ -383,6 +385,9 @@ func charge(v: Dictionary, what: String, lost: int, info: Dictionary, id: String
 	c.lost = lost
 	c.act = [id]
 	_write(v, c)
+	if not G.folk.jail.on.is_empty() and G.folk.jail.on.v == v.id:
+		_file(v, c)  # уже под стражей: разберут у решётки, см. at_bars
+		return true
 	if what in ["kill", "fire"]:
 		_file(v, c)  # за таким придёт стражник: см. Jail._hunt
 		return true
@@ -514,6 +519,7 @@ func tick(dt: float) -> void:
 			_write(v, s.c)
 			G.folk.gossip.bad(v, s.c.k, int(s.k), false, {"petty": true, "at": G.vec(s.c.at)})
 	if now.is_empty():
+		_give_back()
 		_seek(dt)
 		return
 	var v: Dictionary = G.folk.villages[now.v]
@@ -526,9 +532,9 @@ func tick(dt: float) -> void:
 		return
 	match str(now.stage):
 		"fetch":
-			if warden.global_position.distance_to(G.player.global_position) < 2.3:
+			if warden.global_position.distance_to(G.player.global_position) < 2.3 and Chase.open(warden, G.player.global_position):
 				_lead(v)
-			elif float(now.t) > 60.0 or G.flat(G.player.global_position).distance_to(G.flat(v.fire)) > 130.0:
+			elif float(now.t) > 150.0 or (warden.brain as Bailiff).lost or G.flat(G.player.global_position).distance_to(G.flat(v.fire)) > 130.0:
 				_ran(v)
 		"lead", "out":
 			_drive_on(v, dt)
@@ -583,6 +589,13 @@ func _lead(v: Dictionary) -> void:
 		G.hud.close()
 	_step("lead")
 	goad.reset()
+	if now.c.k in ["break", "wreck", "breakout", "fire"]:
+		# Чем ломал, то отняли. Отпустят - вернут.
+		var had := Outcry.disarm()
+		if not had.is_empty():
+			(v.get_or_add("kept", []) as Array).append_array(had.filter(func(st: Dictionary) -> bool: return st.get("lent", "") == ""))
+			now.bind = true
+			G.say(Lang.t("%s: инструмент сюда. Руки!") % warden.pname, "bad")
 	var c: Vector3 = v.fire
 	var from := (G.player.global_position - c) * Vector3(1, 0, 1)
 	var d := from.normalized() if from.length() > 1.0 else Vector3.RIGHT
@@ -591,6 +604,71 @@ func _lead(v: Dictionary) -> void:
 	now.spot = G.arr(spot)
 	_gather(v, d)
 	G.say(Lang.t("%s: пойдём к старосте. Сам иди, вон метка") % warden.pname, "bad")
+
+
+## Отпустили - инструмент вернули. Не дошло до суда, потому что вышли из игры, - тоже.
+func _give_back() -> void:
+	if not G.folk.jail.on.is_empty():
+		return
+	for id: String in G.folk._live:
+		var v: Dictionary = G.folk.villages[id]
+		if v.has("kept") and not v.has("case") and G.flat(v.p).distance_to(G.flat(G.player.global_position)) < NEAR:
+			for st: Dictionary in v.kept:
+				G.player.bag.gain(st)
+			v.erase("kept")
+			G.say(Lang.t("%s: инструмент твой вот, забирай") % v.name)
+
+
+const IRONS := 1.2  # суток в кандалах за взлом острога
+
+
+## Узник провинился снова. Из-под замка к огню не водят: староста сам подходит к решётке и решает. Ночью ждут утра.
+func at_bars(v: Dictionary) -> void:
+	if off or not v.has("case") or not now.is_empty():
+		return
+	var j := G.folk.jail
+	var judge := Elder.person(v, Elder.chief(v))
+	if judge != null and judge.brain is Caller:
+		return
+	var h := G.sky.hour()
+	if h < 6.4 or h > 20.5:
+		return
+	_idle += 1.0 / 60.0
+	if judge == null or judge.brain != null or judge.state == "sleep" or judge.global_position.distance_to(G.vec(j.on.at)) > 110.0:
+		if _idle > 60.0:
+			pronounce(v, j.guard)  # старосты нет: объявит стражник
+		return
+	_idle = 0.0
+	judge._drop_steps()
+	judge._get_up()
+	var b := Caller.new()
+	b.trial = self
+	b.v = v
+	judge.brain = b
+
+
+## Приговор тому, кто уже сидит: срок длиннее, а за взлом ещё и кандалы.
+func pronounce(v: Dictionary, q: Person) -> void:
+	if not v.has("case") or G.folk.jail.on.is_empty():
+		return
+	_idle = 0.0
+	var c: Dictionary = v.case
+	var s := weigh(v, c, "own")
+	v.erase("case")
+	for id: String in c.act:
+		(v.get_or_add("judged", {}) as Dictionary)[id] = true
+		for a: Dictionary in G.folk.gossip.acts:
+			if a.id == id:
+				a.tried = true
+	Outcry.square(v)
+	var torn: bool = c.k == "breakout"
+	var days := snappedf(IRONS + 0.15 * maxi(0, int(s.level) - 5) if torn else 0.3 + 0.1 * int(s.level), 0.1)
+	G.folk.jail.sentence(days, torn)
+	last = {"how": "bars", "sent": s, "c": c, "v": v.id, "days": days}
+	var who := q.pname if is_instance_valid(q) else str(v.name)
+	if is_instance_valid(q):
+		G.snd.say(q, "no")
+	G.say((Lang.t("%s: острог ломал? Ещё %s сут., и всё это время в кандалах, без работы") if torn else Lang.t("%s: мало тебе? Ещё %s сут. сверху")) % [who, G.fmt(days)], "bad")
 
 
 ## Созвать к огню: старосту, свидетеля и двух-трёх зевак. Полукругом напротив игрока, староста посередине.
@@ -733,6 +811,8 @@ static func tale(c: Dictionary) -> String:
 			return Lang.t("он от суда сбежал")
 		"riot":
 			return Lang.t("он своих до бунта довёл")
+		"breakout":
+			return Lang.t("он острог ломал, на глазах у стражи")
 		"grave":
 			return Lang.t("он тревожил мёртвых: раскопал могилу, у меня на глазах") if sure else Lang.t("могилу раскопали, мёртвых потревожили. На него думаем")
 	return Lang.t("жалуются на него")
@@ -830,6 +910,10 @@ static func weigh(v: Dictionary, c: Dictionary, how: String, mood := nature(v)) 
 		out.coins = clampi(ceili(float(c.cost) / 3.0), 20, 160)
 		out.days = 8.0
 		out.what = "rebuild" if level <= 6 else "jail"
+	elif c.k == "breakout":
+		out.what = "jail" if v.has("prison") else "work"
+		if out.what == "work":
+			out.goods = {Debt.ANY: NORM * 2}
 	elif c.k == "grave":
 		out.what = "jail"  # мёртвых тревожить нельзя: ни штрафом, ни выговором не отделаться
 	elif level <= 1:
@@ -860,7 +944,7 @@ static func _words(c: Dictionary, s: Dictionary) -> String:
 		"debt":
 			return Lang.t("Деньги передадим. Больше в долги не влезай")
 		"jail":
-			return Lang.t("Мёртвых тревожить никому не дам. В острог его") if c.k == "grave" else Lang.t("В острог его")
+			return Lang.t("Мёртвых тревожить никому не дам. В острог его") if c.k == "grave" else Lang.t("Острог ломал? Посидишь в кандалах") if c.k == "breakout" else Lang.t("В острог его")
 	return Lang.t("Нам такие не нужны. Проводите его за околицу, и без даров не пускать")
 
 
@@ -881,6 +965,7 @@ func _carry(v: Dictionary) -> void:
 		G.folk.gossip.settle(c.act, false)
 		_over()
 		return
+	Outcry.square(v)
 	var who := _payee(v, c, s)
 	if c.k == "steal" and not c.has("from"):
 		var back := _on_me(c)
@@ -913,7 +998,10 @@ func _carry(v: Dictionary) -> void:
 			goad.point(Vector3.INF, 0.0)
 			if c.k in ["steal", "break", "wreck", "fleet", "hit"]:
 				_owe(who, int(s.coins), s.goods, float(s.days), why, c.act)
-			if not G.folk.jail.lock(v, q):
+			if G.folk.jail.lock(v, q):
+				if c.k == "breakout":
+					G.folk.jail.sentence(IRONS, true)
+			else:
 				v.banned = G.sky.time
 				q.brain.done = true
 				G.say(Lang.t("%s: запереть тебя негде. Убирайся") % v.name, "bad")
@@ -1100,6 +1188,8 @@ func _oversee() -> void:
 ## Ведёт к старосте, стоит за спиной, упрямого бьёт, изгнанного провожает.
 class Bailiff extends Brain:
 	var trial: Trial
+	var chase := Chase.new()
+	var lost := false
 	var _beat := 0.0
 
 	func label(q: Person) -> String:
@@ -1127,9 +1217,19 @@ class Bailiff extends Brain:
 		task = ""
 		var me := G.player.global_position
 		var to := Brain.to(q, me)
-		if trial.now.stage == "fetch":
-			q.state = "walk"
-			return [to.normalized(), 4.2 if to.length() > 5.0 else 2.4]
+		polite = trial.now.stage != "fetch" and not trial._blow
+		if trial.now.stage == "fetch" or chase.trip != null:
+			var on := chase.step(q, dt, 4.2 if to.length() > 5.0 else 2.6)
+			lost = on.is_empty()
+			return on if not lost else [Vector3.ZERO, 0.0]
+		if to.length() > 4.0 and Chase.roofed(me) and not Chase.open(q, me):
+			var on := chase.step(q, dt, 2.6)
+			if not on.is_empty():
+				return on
+		if Chase.roofed(q.global_position) and not Chase.roofed(me):
+			chase.trip = Chase.way_out(q)
+			if chase.trip:
+				return [Vector3.INF, 0.0]
 		if trial._blow and to.length() < 1.9 and _beat < 0.0:
 			_beat = 1.4
 			task = "stab"
@@ -1146,6 +1246,39 @@ class Bailiff extends Brain:
 			return [go.normalized(), 4.3 if trial._blow or go.length() > 8.0 else 2.8 if go.length() > 2.5 else 1.5]
 		q._yaw = atan2(-to.x, -to.z)
 		q.state = "idle"
+		return [Vector3.ZERO, 0.0]
+
+
+## Староста идёт к решётке сказать узнику, что решил.
+class Caller extends Brain:
+	var trial: Trial
+	var v: Dictionary
+	var _t := 0.0
+	var _said := 0.0
+
+	func label(q: Person) -> String:
+		return q.title() + "\n" + Lang.t("Судит")
+
+	func drive(q: Person, dt: float) -> Array:
+		_t += dt
+		var j := G.folk.jail
+		if j.on.is_empty() or _t > 90.0 or j.on.has("nab"):
+			done = true
+			return [Vector3.ZERO, 0.0]
+		var at := j._frame() * (Jail.OUT + Vector3(-1.1, 0, -0.5))
+		if j.on.has("yard"):
+			at = j._frame() * (Jail.YARD + Vector3(0, 0, -2.0))
+		var to := Brain.to(q, at)
+		if _said <= 0.0 and to.length() > 0.9:
+			q.state = "walk"
+			return [to.normalized(), 1.8]
+		var f := G.player.global_position - q.global_position
+		q._yaw = lerp_angle(q._yaw, atan2(-f.x, -f.z), minf(1.0, dt * 5.0))
+		_said += dt
+		if _said > 1.2 and v.has("case"):
+			trial.pronounce(v, q)
+		if _said > 4.0:
+			done = true
 		return [Vector3.ZERO, 0.0]
 
 

@@ -377,7 +377,7 @@ func _physics_process(dt: float) -> void:
 			_shut()
 		if brain:
 			# Земля здесь ещё не построена, но путь известен: идёт по высоте рельефа.
-			var o := brain.drive(self, dt)
+			var o := _will(dt)
 			if o[0] == Vector3.INF:
 				return  # везут или ведут по палубе
 			_yaw = Creature.glide(self, (o[0] as Vector3).normalized(), _wade(o[1], dt), _yaw, dt, DRAFT * scale.y)
@@ -412,6 +412,8 @@ func _physics_process(dt: float) -> void:
 	var sp := 0.0
 	var p := G.player
 	var d := global_position.distance_to(p.global_position)
+	if d < 1.2 and state != "sleep":
+		_off_eyes(dt)
 	if not _way.is_empty():
 		if (brain == null or _exit) and not dead:
 			_tread(dt, d)
@@ -438,7 +440,7 @@ func _physics_process(dt: float) -> void:
 		dir = Vector3.ZERO
 	elif brain:
 		_angry = 0.0
-		var o := brain.drive(self, dt)
+		var o := _will(dt)
 		dir = o[0]
 		sp = o[1]
 		if dir == Vector3.INF:
@@ -740,6 +742,24 @@ func _crawl(dt: float, sp: float, dist: float) -> void:
 		var h := global_transform * Vector3(0.22 if _oar > PI else -0.22, top + 0.02, -1.25)
 		Fx.burst(h, Color("e4f3f4"), 4, 1.1, 0.03)
 		G.snd.any("splash", 3, h, -20.0)
+
+
+const EYES := 0.52  # ближе этого голова уже в глазах у игрока
+
+
+## Чем бы ни был занят, в самое лицо игроку не лезет: сдвигается на полшага, если есть куда.
+func _off_eyes(dt: float) -> void:
+	var p := G.player
+	var v := (global_position - p.global_position) * Vector3(1, 0, 1)
+	if v.length() >= EYES or absf(global_position.y - p.global_position.y) > 1.2 or p.vehicle != null or p.deck != null or p.rest != "" or collision_layer == 0:
+		return
+	var out := v.normalized() if v.length() > 0.04 else global_basis.x
+	for a: float in [0.0, 0.9, -0.9, 1.6, -1.6]:
+		var w := out.rotated(Vector3.UP, a)
+		var c := global_position + Vector3(0, 0.7, 0)
+		if G.ray(c, c + w * 0.4, G.SOLID, [get_rid()]).is_empty():
+			global_position += w * minf(EYES - v.length() + 0.02, 1.6 * dt)
+			return
 
 
 const SHOULDER := 0.62  # ближе друг к другу не стоят
@@ -1357,18 +1377,58 @@ func _crew_ok() -> bool:
 	return false
 
 
-## Дело сделано: свой возвращается к распорядку, пришлый исчезает.
+var inbound := Vector3.INF  # вышел из-за угла: сперва дойти сюда, а уж потом за дело
+var _in_t := 0.0
+var _in_look := 0.0
+
+
+## Своя воля этого шага. Кого позвали издали, тот сперва доходит до места.
+func _will(dt: float) -> Array:
+	if inbound == Vector3.INF or brain.done:
+		return brain.drive(self, dt)
+	var v := Brain.to(self, inbound)
+	_in_t += dt
+	_in_look -= dt
+	if _in_look < 0.0:
+		_in_look = 1.0
+		if v.length() > 3.0 and Rim.unseen(global_position) and Rim.unseen(inbound):
+			global_position = inbound + Vector3(0, 0.1, 0)  # этого отрезка никто не видит
+			reset_physics_interpolation()
+			v = Vector3.ZERO
+	if v.length() < 0.8 or _in_t > Comings.LATE:
+		inbound = Vector3.INF
+		_in_t = 0.0
+		brain.bound = Vector3.INF
+		return brain.drive(self, dt)
+	brain.bound = inbound
+	return [v.normalized(), Comings.STEP]
+
+
+## Дело сделано: свой возвращается к распорядку, пришлый уходит, откуда пришёл.
 func _free_will() -> void:
 	var b := brain
 	brain = null
+	inbound = Vector3.INF
 	state = "idle"
 	_t = 0.0
-	if b.ghost:
-		if Leaver.wants(self, b):
-			Leaver.send(self)
-			return
+	if b is Leaver:
 		G.folk.people.erase(self)
 		queue_free()
+	elif b.ghost:
+		depart()
+
+
+## Больше здесь не нужен: уходит ногами, а пропадает, когда его не видно.
+func depart() -> void:
+	if is_queued_for_deletion():
+		return
+	guest = true
+	inbound = Vector3.INF
+	if Leaver.wants(self):
+		Leaver.send(self)
+		return
+	G.folk.people.erase(self)
+	queue_free()
 
 
 func _drop_steps() -> void:

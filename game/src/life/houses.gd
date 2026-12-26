@@ -159,6 +159,25 @@ static func yard(v: Dictionary, k: String, i: int) -> String:
 	return key_of(list[n % list.size()], n / list.size() + i)
 
 
+static var _ahead: Dictionary = {}  # дома, что чертит или уже начертил рабочий поток: ключ -> готов ли
+
+
+## Начерчены ли дома, один из которых встанет в деревне следующим; нет - их чертит рабочий поток. Дом с обстановкой разом - рывок.
+static func soon(v: Dictionary) -> bool:
+	var ok := true
+	for k: String in ["house", "rich"]:
+		var key := yard(v, k, (v.plots as Array).size())
+		if key == "" or _ahead.get(key, false):
+			continue
+		ok = false
+		if not _ahead.has(key):
+			_ahead[key] = false
+			G.job(func() -> void:
+				pieces(key, true)
+				(func() -> void: _ahead[key] = true).call_deferred())
+	return ok
+
+
 # --- дом по ключу
 
 
