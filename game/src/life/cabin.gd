@@ -1445,7 +1445,7 @@ class Works extends Node3D:
 			if n == null:
 				if not by.has(m):
 					continue
-				n = MultiMeshInstance3D.new()
+				n = G.many()
 				n.multimesh = MultiMesh.new()
 				n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 				n.multimesh.mesh = G.mesh(m)

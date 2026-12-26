@@ -312,7 +312,7 @@ func _look(eye: Vector3, lv: Array) -> void:
 	for m: String in ship._mm:
 		if m.contains("#"):
 			var n: MultiMeshInstance3D = ship._mm[m]
-			var at := n.get_aabb().get_center()
+			var at := (ship.boxes[m] as AABB).get_center()
 			n.visible = at.y > float(Berth.quarters(ship).get("above", 0.0)) or _seen(lv, bits, at)  # каюты видны и в окна
 	for p in ship.parts:
 		if p.node and (p.fix == "sling" or p.fix == "lashed"):
@@ -414,7 +414,7 @@ func _done(got: Array, goods: Dictionary) -> void:
 			c.position = b[0]
 			_body.add_child(c)
 	for k: String in goods:
-		var m := MultiMeshInstance3D.new()
+		var m := G.many()
 		m.multimesh = MultiMesh.new()
 		m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		m.multimesh.mesh = Beach.mesh(k)

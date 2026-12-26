@@ -9,12 +9,17 @@ const NOTE := "user://launch.txt"  # сколько чтение заняло в
 var _bar: Control
 var _wait: Array[String] = []
 var _kept: Array[Resource] = []  # прочитанное держим, пока его не возьмёт игра
+var _readers: Array[Thread] = []
+var _lock := Mutex.new()
+var _next := 0  # что читать следующим
+var _ready_n := 0  # сколько прочитано
 var _from := 0
 var _last := 6000.0
 
 
 func _ready() -> void:
 	var over := CanvasLayer.new()
+	over.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # см. G.sheet
 	add_child(over)
 	var pic := TextureRect.new()
 	pic.texture = load("res://assets/splash.png")
@@ -46,23 +51,44 @@ func _ready() -> void:
 				list.append(d + "/" + f)
 	for p in list:
 		if ResourceLoader.exists(p):
-			ResourceLoader.load_threaded_request(p)
 			_wait.append(p)
+	_kept.resize(_wait.size())
+	# Свои потоки, а не load_threaded_request: у движка чтение мог бы взять поток отрисовки, и шкала замерла бы.
+	for i in clampi(OS.get_processor_count() - 1, 1, 4):
+		var t := Thread.new()
+		t.start(_read)
+		_readers.append(t)
 	set_process(true)
 
 
+func _read() -> void:
+	while true:
+		_lock.lock()
+		var i := _next
+		_next += 1
+		_lock.unlock()
+		if i >= _wait.size():
+			return
+		var r := ResourceLoader.load(_wait[i])
+		_lock.lock()
+		_kept[i] = r
+		_ready_n += 1
+		_lock.unlock()
+
+
 func _process(_dt: float) -> void:
-	if _wait.is_empty():
+	if _readers.is_empty():
 		return
-	var ready_ := 0
-	for p in _wait:
-		ready_ += int(ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+	_lock.lock()
+	var ready_ := _ready_n
+	_lock.unlock()
 	var t := float(Time.get_ticks_msec() - _from)
 	_bar.set("value", 0.96 * maxf(1.0 - exp(-2.2 * t / _last), 0.5 * ready_ / _wait.size()))
 	if ready_ < _wait.size():
 		return
-	for p in _wait:
-		_kept.append(ResourceLoader.load_threaded_get(p))
+	for r in _readers:
+		r.wait_to_finish()
+	_readers.clear()
 	_wait.clear()
 	var f := FileAccess.open(NOTE, FileAccess.WRITE)
 	if f:

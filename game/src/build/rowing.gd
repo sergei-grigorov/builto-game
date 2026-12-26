@@ -355,11 +355,11 @@ static func _dup(n: Node3D, parent: Node3D, t: Transform3D) -> void:
 		m.transform = t
 		Shade.cast(m, true)
 		parent.add_child(m)
-		var tint: Variant = (n as MeshInstance3D).get_instance_shader_parameter("tint")
+		var tint: Variant = G.dyed(n as MeshInstance3D, "tint")
 		if tint != null:
-			m.set_instance_shader_parameter("tint", tint)
+			G.dye(m, "tint", tint)
 	elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh and n.visible:
-		var m := MultiMeshInstance3D.new()
+		var m := G.many()
 		m.multimesh = (n as MultiMeshInstance3D).multimesh
 		m.material_override = (n as MultiMeshInstance3D).material_override
 		m.transform = t
