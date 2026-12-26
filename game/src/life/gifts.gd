@@ -356,7 +356,6 @@ func _show() -> void:
 
 ## Принятое засчитано деревне игрока ради: имя растёт сразу, и дело для материала находится сразу. from - кто взял.
 func accept(id: String, n: float, from: Person = null) -> void:
-	n = G.folk.outcry.honest(v, id, n)  # своё же выломанное за подарок не сойдёт
 	var worth := float(WORTH.get(id, 0.0)) * n
 	if worth <= 0.0:
 		return
