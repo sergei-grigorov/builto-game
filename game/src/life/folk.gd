@@ -46,6 +46,7 @@ var trespass := Trespass.new()
 var culprit := Culprit.new()
 var enlist := Enlist.new()
 var jail := Jail.new()
+var outcry := Outcry.new()  # всё, что игрок делает не со своим: кто видел и кто что делает
 var trial := Trial.new()  # суд у старосты
 var debts := Debt.new()  # штрафы и отработка, см. Debt
 var dockside := Dockside.new()
@@ -323,6 +324,7 @@ func _exit_tree() -> void:
 func _enter_tree() -> void:
 	Dress.reset()
 	Rim.reset()
+	Chase.reset()
 	if seas.get_parent() == null:
 		add_child(seas)
 
@@ -347,6 +349,7 @@ func _process(dt: float) -> void:
 	exodus.tick(dt)
 	deeds.tick(dt)
 	trespass.tick(dt)
+	outcry.tick(dt)
 	jail.tick(dt)
 	trial.tick(dt)
 	debts.tick(dt)
@@ -417,7 +420,7 @@ func _process(dt: float) -> void:
 		var wide := 24.0 if v.get("city", false) or v.has("hist") and v.get("town", false) else 0.0
 		if d < 62.0 + wide and not _live.has(v.id):
 			_enter(v)
-		elif d > 95.0 + wide and _live.has(v.id):
+		elif d > 95.0 + wide and _live.has(v.id) and (d > Rim.MAN + 40.0 + wide or not _watched(v)):
 			_leave(v)
 		if d < 40.0 and int(squad.mates.size()) > 0:
 			squad.known[v.id] = true
@@ -459,6 +462,7 @@ func _enter(v: Dictionary) -> void:
 	if v.has("empty"):
 		fate.enter(v)
 		return
+	outcry.heal(v, gone)
 	Ages.scorch(v)
 	deeds.claim(v)
 	_shelter(v)
@@ -1923,10 +1927,7 @@ func _people(v: Dictionary, most := 99) -> bool:
 		q.job = _job(v, q.role, i)
 		add_child(q)
 		var a := float(q.seed_v % 628) / 100.0
-		var w: Vector3 = v.fire + Vector3(cos(a), 0, sin(a)) * (3.5 + i % 3)
-		w.y = G.world.top(w.x, w.z) + 0.3
-		q.global_position = w
-		q.reset_physics_interpolation()
+		_step_out(q, v.fire + Vector3(cos(a), 0, sin(a)) * (3.5 + i % 3))
 		people.append(q)
 		here[i] = q
 	var kids: Array = v.get("kids", [])
@@ -1950,11 +1951,33 @@ func _people(v: Dictionary, most := 99) -> bool:
 				break
 		q.job = v.fire
 		add_child(q)
-		var w: Vector3 = v.fire + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 3.0
-		w.y = G.world.top(w.x, w.z) + 0.3
-		q.global_position = w
-		q.reset_physics_interpolation()
+		_step_out(q, v.fire + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 3.0)
 		people.append(q)
+	return false
+
+
+## Житель у костра. Если это место на виду, он выходит из своего дома, а нет - из-за стены или из-за околицы.
+func _step_out(q: Person, w: Vector3) -> void:
+	w.y = G.world.top(w.x, w.z) + 0.3
+	q.global_position = w
+	if not Rim.hidden(w):
+		var own := q.home - Vector3(0, 0.4, 0)
+		if G.flat(own).distance_to(G.flat(w)) > 2.0 and Rim.hidden(q.home) and own.distance_to(G.player.global_position) > 3.6 and not Doorway.of(q.village, q.home).is_empty():
+			q.global_position = q.home + Vector3(0, 0.1, 0)  # из своего дома дорогу знает сам
+		else:
+			Comings.bring(q, w, true)
+			q.inbound = Vector3.INF
+		q._goal = w
+		q.state = "walk"
+		q._t = 25.0
+	q.reset_physics_interpolation()
+
+
+## Виден ли игроку кто-нибудь из жителей: пока видно, деревню не сворачивают.
+func _watched(v: Dictionary) -> bool:
+	for q: Variant in people:
+		if is_instance_valid(q) and is_same((q as Person).village, v) and (q as Person).brain == null and not Rim.unseen((q as Person).global_position):
+			return true
 	return false
 
 
@@ -2030,6 +2053,9 @@ func feed(v: Dictionary, id: String, n: int, paid := false, fresh := 1.0) -> voi
 	if one <= 0.0:
 		return
 	var k := one * n
+	if not paid and outcry.honest(v, id, n) < 0.5:
+		Larder.add(v, k)
+		return  # краденое вернул: в погреб, а не в заслугу
 	var dear := Larder.dear(v)
 	var over := Larder.food(v) + k - Larder.keep(v) * Larder.eaters(v)
 	Larder.add(v, k)

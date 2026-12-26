@@ -80,6 +80,7 @@ static func art_steps() -> Array[Callable]:
 			if _models.has(n):
 				_models[n + "_far"] = _prism(_models[n], 7))
 	out.append(func() -> void: _models["p_mast"] = Rig._mesh_of("mast"))
+	out.append(Flooring.bake)
 	out.append(Snares.keep)
 	out.append(Stock.keep)
 	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
@@ -660,7 +661,12 @@ static func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) ->
 	return game.get_world_3d().direct_space_state.intersect_ray(q)
 
 
+static var told: PackedStringArray = []  # что говорили: только для проверок
+
+
 static func say(text: String, kind := "") -> void:
+	if game and game.auto:
+		told.append(text)
 	if hud:
 		hud.toast(Kin.brief(text), kind)
 
