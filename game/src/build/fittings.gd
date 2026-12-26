@@ -3,6 +3,9 @@ class_name Fittings
 
 const FIGURES: Array[String] = ["figure_dragon", "figure_horse", "figure_eagle"]
 const SLIP := Vector3(3.0, 0.42, 2.3)  # одна секция стапеля
+## Стапели по судну: до какой длины киля, размер секции и сколько брёвен она стоит. Под шлюпом два полоза на жердях, под линейным -
+## дорога из толстых брусьев с блоками под киль. Прежние секции - первые.
+const SLIPS: Array = [{"l": 14.0, "size": SLIP, "logs": 3}, {"l": 30.0, "size": Vector3(3.6, 0.60, 3.8), "logs": 6}, {"l": 64.0, "size": Vector3(4.5, 0.80, 6.0), "logs": 12}]
 const NEST := 1.04  # радиус площадки
 
 
@@ -65,37 +68,59 @@ static func floats(deep: float) -> float:
 	return maxf(4.0, (deep - 0.45) / 0.085)
 
 
+## Глубина у конца полозьев. Крупное судно спускают пустым: ни пушек, ни балласта, и сидит оно куда мельче, чем в море.
 static func deep_for(l: float) -> float:
-	return 0.45 + l * 0.085
+	return 0.45 + l * 0.085 if l <= 30.0 else 3.0 + (l - 30.0) * 0.033
+
+
+## Глубина, где оно встанет уже гружёным.
+static func full_for(l: float, draw := 0.0) -> float:
+	return maxf(0.45 + l * 0.085, draw + 0.7 if draw > 0.0 else 0.0)
+
+
+## Какой по счёту стапель нужен судну такой длины.
+static func slip_for(l: float) -> int:
+	for i in SLIPS.size():
+		if l <= float(SLIPS[i].l) + 0.01:
+			return i
+	return SLIPS.size() - 1
+
+
+## Какой это стапель по ширине секции.
+static func slip_of(wide: float) -> int:
+	for i in range(SLIPS.size() - 1, 0, -1):
+		if wide > (SLIPS[i].size as Vector3).z - 0.3:
+			return i
+	return 0
 
 
 ## Секция стапеля ложится по склону; к готовой секции следующая встаёт торец в торец.
-static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float) -> Dictionary:
+static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float, g := 0) -> Dictionary:
 	var at: Vector3 = hit.position
 	var dir := Vector3(sin(yaw), 0, cos(yaw))
 	var why := Lang.t("Секция стапеля. Клади следующую к торцу, вниз к воде")
 	var best: Build.Piece = null
-	var bd := 3.2
-	for id in G.build.structure.near(at, 4.0):
+	var bd := 3.2 + g * 0.6
+	for id in G.build.structure.near(at, 4.0 + g):
 		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.data.get("form", "") == "slipway" and p.xf.origin.distance_to(at) < bd:
+		if p and p.data.get("form", "") == "slipway" and p.xf.origin.distance_to(at) < bd and slip_of(p.size.z) == g:
 			bd = p.xf.origin.distance_to(at)
 			best = p
-	var size := SLIP
+	var size: Vector3 = SLIPS[g].size
 	var x := Vector3.ZERO
 	if best:
 		x = best.xf.basis.x.normalized()
 		var side := 1.0 if (at - best.xf.origin).dot(x) >= 0.0 else -1.0
-		var edge := best.xf.origin + x * side * SLIP.x * 0.5
+		var edge := best.xf.origin + x * side * size.x * 0.5
 		var flat := (x * side * Vector3(1, 0, 1)).normalized()
-		var far := edge + flat * SLIP.x
-		far.y = bed(far, edge.y + 1.5) + SLIP.y * 0.5 - 0.06
+		var far := edge + flat * size.x
+		far.y = bed(far, edge.y + 1.5) + size.y * 0.5 - 0.06
 		# Дальний торец всегда на грунте, и на берегу, и под водой: секция ложится по дну, а не висит над ним.
-		var now := (far.y - edge.y) / SLIP.x
+		var now := (far.y - edge.y) / size.x
 		if absf(now) > 0.62:
 			return {"yard": true, "bad": Lang.t("Дальше дно обрывается: слишком круто") if now < 0.0 else Lang.t("Слишком круто для стапеля"), "xf": Transform3D(Basis.IDENTITY, edge), "size": Vector3.ONE * 0.05}
 		var d := (flat + Vector3(0, now, 0)).normalized()
-		at = edge + d * SLIP.x * 0.5
+		at = edge + d * size.x * 0.5
 		x = d
 		why = Lang.t("Продолжает стапель, наклон %d°") % int(rad_to_deg(asin(absf(d.y))))
 		var deep := G.water.level(far) - far.y if G.water.level(far) > -900.0 else 0.0
@@ -103,22 +128,22 @@ static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float) -> Dictionary
 			why += Lang.t(". Глубина %s м, всплывёт судно до %d м") % [G.fmt(deep), int(floats(deep))]
 		for id in G.build.structure.near(at, 1.0):
 			var p: Build.Piece = G.build.parts.get(id)
-			if p and p.data.get("form", "") == "slipway" and p.xf.origin.distance_to(at) < 1.6:
+			if p and p.data.get("form", "") == "slipway" and p.xf.origin.distance_to(at) < size.x * 0.53:
 				return {"yard": true, "bad": Lang.t("Здесь секция уже лежит"), "xf": best.xf, "size": Vector3.ONE * 0.05}
 	else:
 		# Первая секция: только у воды и сразу к ней лицом.
-		var to := Slip.site(at, 9.0)
+		var to := Slip.site(at, float([9.0, 24.0, 50.0][g]))
 		if to.bad != "":
 			return {"yard": true, "bad": to.bad, "xf": Transform3D(Basis(Vector3.UP, yaw), at), "size": size, "target": null, "data": {"form": "slipway"}}
 		if to.dir != Vector3.ZERO:
 			dir = to.dir
-		var a := at - dir * SLIP.x * 0.5
-		var b := at + dir * SLIP.x * 0.5
+		var a := at - dir * size.x * 0.5
+		var b := at + dir * size.x * 0.5
 		var ya := G.world.surface(a.x, a.z, at.y + 2.0)
 		var yb := G.world.surface(b.x, b.z, at.y + 2.0)
-		x = (dir * SLIP.x + Vector3(0, yb - ya, 0)).normalized()
-		at.y = (ya + yb) * 0.5 + SLIP.y * 0.5 - 0.06
-		if absf(yb - ya) > SLIP.x * 0.6:
+		x = (dir * size.x + Vector3(0, yb - ya, 0)).normalized()
+		at.y = (ya + yb) * 0.5 + size.y * 0.5 - 0.06
+		if absf(yb - ya) > size.x * 0.6:
 			return {"yard": true, "bad": Lang.t("Слишком круто для стапеля"), "xf": Transform3D(Basis.IDENTITY, at), "size": Vector3.ONE * 0.05}
 	var z := x.cross(Vector3.UP).normalized()
 	return {"yard": true, "xf": Transform3D(Basis(x, z.cross(x), z), at), "size": size, "target": null, "data": {"form": "slipway"}, "bad": "", "why": why}
@@ -128,12 +153,28 @@ static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float) -> Dictionary
 
 
 static func slipway(s: Shaped.Soup, size: Vector3) -> void:
-	for x: float in [-1.15, -0.4, 0.4, 1.15]:
-		_round(s, Vector3(x, -0.08, -size.z * 0.5), Vector3(x, -0.08, size.z * 0.5), 0.12, Shaped.BARK, 19.0)
-	for z: float in [-0.62, 0.62]:
-		Props.bar(s, Vector3(-size.x * 0.5, 0.10, z), Vector3(size.x * 0.5, 0.10, z), 0.12, 0.11, Shaped.SAPWOOD, 12.0)
-		for x: float in [-1.15, 1.15]:
-			Props.bar(s, Vector3(x, 0.10, z - 0.15), Vector3(x, 0.10, z + 0.15), 0.03, 0.125, Shaped.ROPE)
+	var k := size.y / SLIP.y
+	var xs: Array[float] = [-1.15, -0.4, 0.4, 1.15]
+	if size.x > SLIP.x + 0.01:
+		xs.clear()
+		var n := roundi(size.x / 0.9)
+		for i in n:
+			xs.append(lerpf(-0.5, 0.5, (i + 0.4) / (n - 0.2)) * size.x)
+	for x in xs:
+		_round(s, Vector3(x, -0.08 * k, -size.z * 0.5), Vector3(x, -0.08 * k, size.z * 0.5), 0.12 * k, Shaped.BARK, 19.0)
+	for z: float in [-0.27 * size.z, 0.27 * size.z]:
+		Props.bar(s, Vector3(-size.x * 0.5, 0.10 * k, z), Vector3(size.x * 0.5, 0.10 * k, z), 0.12 * k, 0.11 * k, Shaped.SAPWOOD, 12.0)
+		for x: float in [xs[0], xs[-1]]:
+			Props.bar(s, Vector3(x, 0.10 * k, z - 0.15 * k), Vector3(x, 0.10 * k, z + 0.15 * k), 0.03 * k, 0.125 * k, Shaped.ROPE)
+		if k > 1.6 and not s.far:
+			# Бортик полоза: крупное судно не должно с него сойти.
+			var out := z + signf(z) * 0.17 * k
+			Props.bar(s, Vector3(-size.x * 0.5, 0.16 * k, out), Vector3(size.x * 0.5, 0.16 * k, out), 0.045 * k, 0.13 * k, Shaped.BOARD, 12.0)
+	if k > 1.2:
+		# Блоки под киль.
+		for i in range(0, xs.size(), 2):
+			for q in 2:
+				Props.bar(s, Vector3(xs[i], (0.09 + q * 0.13) * k, -0.42 * k), Vector3(xs[i], (0.09 + q * 0.13) * k, 0.42 * k), 0.15 * k, 0.062 * k, Shaped.SAPWOOD.lerp(Shaped.BARK, 0.25 * q), 19.0)
 
 
 ## Поперечина стапеля: круглое бревно, у спилов окатанный край и светлый торец.
