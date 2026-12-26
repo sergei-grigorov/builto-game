@@ -304,6 +304,7 @@ func _exit_tree() -> void:
 
 
 func _enter_tree() -> void:
+	Dress.reset()
 	Rim.reset()
 	if seas.get_parent() == null:
 		add_child(seas)
@@ -322,6 +323,7 @@ func _process(dt: float) -> void:
 			Ages.work(_owing[0], 10)
 		else:
 			_owing.pop_front()
+	Dress.tick(dt)
 	feud.tick(dt)
 	war.tick(dt)
 	trek.tick(dt)

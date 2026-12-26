@@ -73,7 +73,7 @@ func run(t: Node, seed_v: int) -> void:
 				kinds[p.data.st.id] = int(kinds.get(p.data.st.id, 0)) + 1
 		t.ok(left == 0 if k != "b" else kinds.size() >= 2, "груз уложен: %s" % str(kinds))
 		Engine.time_scale = 4.0
-		for i in 60:  # по лестницам с палубы на палубу ходят всерьёз
+		for i in 40:
 			await t.sec(4.0)
 			G.sky.time = floorf(G.sky.time) + 0.45
 			if Berth.missing(v, 14).is_empty():
