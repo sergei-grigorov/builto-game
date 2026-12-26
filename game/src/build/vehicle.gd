@@ -268,13 +268,6 @@ func _init() -> void:
 	add_child(rig)
 
 
-## Только что вошло в мир: пока корпус не слеплен и не поставлен, судна не видно, иначе на кадр показались бы одни снасти.
-func _ready() -> void:
-	if visible and not parts.is_empty():
-		visible = false
-		set_meta("raw", true)
-
-
 func _setup() -> void:
 	for p in parts:
 		_shape(p)

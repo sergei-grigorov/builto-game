@@ -5,8 +5,10 @@ class_name Traders
 
 const MARK := "k/"
 const BIG := 26.0  # длиннее этого судно большое: деталей в нём тысячи
-## Сколько настоящих судов держит порт: [больших, всего] на слабом, среднем и сильном телефоне. Не замерено на телефоне: осторожный предел.
-const MOST: Array[Vector2i] = [Vector2i(1, 2), Vector2i(1, 4), Vector2i(2, 6)]
+const HUGE := 33.0  # а такое - целая улица каменного города: больше одного рядом не бывает
+## Сколько настоящих судов держит порт: [больших, всего] на слабом, среднем и сильном телефоне. На телефоне не замерено: предел
+## взят с запасом по счёту треугольников.
+const MOST: Array[Vector2i] = [Vector2i(1, 2), Vector2i(1, 3), Vector2i(2, 4)]
 const LONG: Array[float] = [33.0, 99.0, 99.0]  # на слабом телефоне самых больших нет
 const LANDS: Array[String] = ["english", "dutch", "french", "iberia", "north", "south", "west"]
 
@@ -105,6 +107,8 @@ static func sit(plan: String, v: Vehicle) -> void:
 		var t := 0.0
 		for i in v._cols.size() / 5:
 			t += clampf(y - v._cols[i * 5 + 2], 0.0, v._cols[i * 5 + 3] - v._cols[i * 5 + 2]) * v._cols[i * 5 + 4]
+		for q in v._solid:
+			t += q.w * clampf((y - q.y) / 0.34 + 0.5, 0.0, 1.0)  # дерево под водой тоже держит, см. Vehicle._buoy
 		if t * 1000.0 < v.mass:
 			lo = y
 		else:
@@ -144,7 +148,7 @@ static func often(id: String, v: Dictionary) -> float:
 	var c: Dictionary = Kinds.LIST[id]
 	var now := century(v)
 	var l := Kinds.size(id).x
-	if l < 6.5 or now < int(c.age[0]) or l > {15: 16.0, 16: 24.0, 17: 33.0, 18: 99.0}[now] or l > LONG[Dockside._rank()]:
+	if l < 6.5 or c.s == "boats" and c.sort == "war" or now < int(c.age[0]) or l > {15: 16.0, 16: 24.0, 17: 33.0, 18: 99.0}[now] or l > LONG[Dockside._rank()]:
 		return 0.0
 	var old := now - int(c.age[1])
 	var k := 1.0 if old <= 0 else 0.3 if old == 1 else 0.08
@@ -202,10 +206,12 @@ static func stranger(what: String, at: Vector3, foe: float) -> String:
 	return MARK + str(fast[G.rng.randi() % (2 if foe < 14.0 else 4 if foe < 22.0 else 6)])
 
 
-## Сколько ещё больших и сколько всего судов поместится в порту на этом телефоне.
-static func room(trips: Array) -> Vector2i:
-	var n := MOST[Dockside._rank()]
+## Длиннее какого судна порт сейчас не примет: рядом уже стоят или идут эти.
+static func longest(trips: Array) -> float:
+	var big := 0
+	var huge := 0
 	for t: Dictionary in trips:
-		if has(str(t.plan)):
-			n -= Vector2i(1 if float(of(t.plan).l) > BIG else 0, 1)
-	return n
+		var l := float(of(t.plan).l) if has(str(t.plan)) else 0.0
+		big += 1 if l > BIG else 0
+		huge += 1 if l > HUGE else 0
+	return BIG if big >= MOST[Dockside._rank()].x else HUGE if huge > 0 else 99.0

@@ -65,7 +65,6 @@ static func _make(of: Breaker, craft: Variant, k: int) -> Lifeboat:
 	l.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if l._own:
 		l._own.visible = false
-		l._own.remove_meta("raw")  # спрятана нарочно: сама не откроется
 	return l
 
 

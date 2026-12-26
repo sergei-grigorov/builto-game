@@ -254,6 +254,10 @@ func _cabin() -> void:
 func _pirates() -> void:
 	await _away()
 	G.folk.seas.meet(v, "pirate")
+	for i in 60:  # чертёж встречного готовит рабочий поток
+		if not G.folk.seas.ships.is_empty():
+			break
+		await T.sec(0.5)
 	T.ok(R.now.get("key", "") == "foe" and R.now.fast, "пираты: %s" % R.now.get("text", "-"))
 	var r := await _wait()
 	T.ok(r.said and (float(r.sp) > 3.0 or float(r.t) < 0.5), "добежал за %.1f с, %.1f м/с, ответы: %s" % [float(r.t), float(r.sp), (R.now.get("acts", []) as Array).map(func(q: Array) -> String: return q[0])])
