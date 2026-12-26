@@ -18,7 +18,7 @@ var _t := 0.0
 var _n := 0
 var _gpu := 0.0
 var _dark := 0.0  # видеочип на картах теней: в счёт главного вида они не входят
-var _rows: Array[Array] = []  # [название, кадр, видеочип, тени, расчёты, вывод, вызовов, тысяч треугольников], мс
+var _rows: Array[Array] = []  # [название, кадр, видеочип, тени, расчёты, вывод, вызовов, тысяч треугольников, физика, шагов физики на кадр], мс
 var _ready_at := SETTLE
 var _label: Label
 var _layer: CanvasLayer
@@ -27,6 +27,10 @@ var _was_scale := 1.0
 var _at := 0
 var _logic := 0.0  # расчёты игры
 var _draw := 0.0  # подготовка картинки вместе с ожиданием видеочипа
+var _step_at := 0  # когда начался первый шаг физики этого кадра
+var _step_n := 0
+var _phys := Vector2.ZERO  # шаги физики за замер: мс и сколько их; они идут до расчётов кадра
+var _phys_now := Vector2.ZERO  # то же за этот кадр
 
 
 static func run() -> void:
@@ -47,7 +51,14 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	# Кадр по частям: расчёты - до начала отрисовки, отрисовка - до отдачи кадра экрану.
-	get_tree().process_frame.connect(func() -> void: _at = Time.get_ticks_usec())
+	get_tree().physics_frame.connect(func() -> void:
+		_step_n += 1
+		if _step_n == 1:
+			_step_at = Time.get_ticks_usec())
+	get_tree().process_frame.connect(func() -> void:
+		_at = Time.get_ticks_usec()
+		_phys_now = Vector2((_at - _step_at) / 1000.0 if _step_n > 0 else 0.0, _step_n)
+		_step_n = 0)
 	RenderingServer.frame_pre_draw.connect(_pre)
 	RenderingServer.frame_post_draw.connect(_post)
 	for v: Viewport in [get_viewport(), G.sky._shade, G.sky._shade._still]:
@@ -66,6 +77,7 @@ func _ready() -> void:
 			return func() -> void: G.sky.apply_quality()],
 		[Lang.t("без интерфейса"), func() -> Callable: return _hide([G.hud.pad])],
 		[Lang.t("без заслонов"), _bared],
+		[Lang.t("прежний порядок рисования"), _backwards],
 		[Lang.t("сетки вчетверо грубее"), func() -> Callable:
 			get_viewport().mesh_lod_threshold = 4.0
 			return func() -> void: get_viewport().mesh_lod_threshold = 1.0],
@@ -78,9 +90,13 @@ func _ready() -> void:
 		[_same, func() -> Callable: return Callable()],
 		[Lang.t("без людей и зверей"), func() -> Callable: return _hide(_living())],
 		[Lang.t("без ближней земли"), func() -> Callable: return _hide(_chunks())],
-		[Lang.t("без дальней земли и воды"), func() -> Callable: return _hide(G.terrain._tiles.values() + _water())],
+		[Lang.t("без дальней земли"), _landless],
+		[Lang.t("без воды"), func() -> Callable: return _hide(_water())],
 		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
 		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"]), PAINT],
+		[Lang.t("вода одним цветом"), func() -> Callable: return _bony(Water.PAINTS), PAINT],
+		[Lang.t("дно под водой одним цветом"), func() -> Callable: return _recut(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"], _bed), PAINT * 3.0],  # шесть тяжёлых красок разом
+		[_same, func() -> Callable: return Callable(), PAINT],
 		[Lang.t("постройки одним цветом"), func() -> Callable: return _flat(WALLS), PAINT],
 		[Lang.t("постройки: только вершины"), func() -> Callable: return _bony(["house", "built"]), PAINT],
 		[Lang.t("мебель и вещи одним цветом"), func() -> Callable: return _flat(GOODS), PAINT],
@@ -93,6 +109,15 @@ func _ready() -> void:
 			return func() -> void:
 				back.call()
 				size.call()],
+		[_empty + Lang.t(", без сглаживания"), func() -> Callable:
+			var back := _hide(_all())
+			var soft := _smooth(0)
+			return func() -> void:
+				back.call()
+				soft.call()],
+		[Lang.t("со старым ожиданием экрана"), func() -> Callable: return _paced(DisplayServer.VSYNC_ENABLED)],
+		[Lang.t("как в игре, не больше 60"), func() -> Callable: return _paced(DisplayServer.VSYNC_MAILBOX)],
+		[Lang.t("без физики людей и зверей"), _still],
 		[Lang.t("без расчётов игры"), func() -> Callable:
 			var list: Array = [G.folk, G.fauna, G.build, G.flora, G.terrain, G.water, G.fires, G.player, G.loose, G.hud, G.snd]
 			for n: Node in list:
@@ -107,6 +132,15 @@ func _ready() -> void:
 func _scale(v: float) -> Callable:
 	get_viewport().scaling_3d_scale = v
 	return func() -> void: get_viewport().scaling_3d_scale = 0.75
+
+
+## Сколько теряет кадр, пока ждёт обновления экрана.
+func _paced(mode: DisplayServer.VSyncMode) -> Callable:
+	Engine.max_fps = 60
+	DisplayServer.window_set_vsync_mode(mode)
+	return func() -> void:
+		Engine.max_fps = 0
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 
 
 func _smooth(kind: int) -> Callable:
@@ -140,17 +174,66 @@ func _flat(names: Array) -> Callable:
 
 ## Те же вершины со всем их счётом, а точка берёт готовый цвет: разница с «одним цветом» - цена вершин, остальное - цена точек.
 func _bony(names: Array) -> Callable:
+	return _recut(names, func(code: String) -> String: return code.replace("render_mode", "#define BONY\nrender_mode"))
+
+
+## Перекроить сами шейдеры: change берёт код и отдаёт новый.
+func _recut(names: Array, change: Callable) -> Callable:
 	var was := {}
+	var made := {}  # у ближней и дальней воды шейдер один
 	for n: String in names:
 		var m := G.mat(n)
-		var s := Shader.new()
-		# У шейдера, собранного из строки, нет своей папки: куски зовём полным путём.
-		s.code = m.shader.code.replace("render_mode", "#define BONY\nrender_mode").replace("#include \"", "#include \"res://shaders/")
 		was[n] = m.shader
-		m.shader = s
+		if not made.has(m.shader):
+			var s := Shader.new()
+			# У шейдера, собранного из строки, нет своей папки: куски зовём полным путём.
+			s.code = str(change.call(m.shader.code)).replace("#include \"", "#include \"res://shaders/")
+			made[m.shader] = s
+		m.shader = made[m.shader]
 	return func() -> void:
 		for n: String in was:
 			G.mat(n).shader = was[n]
+
+
+## Земля ниже моря - одним цветом, выше - как была.
+static func _bed(code: String) -> String:
+	return code.replace("void fragment() {", "void fragment() {\n\tif (place.y < -0.15) {\n\t\tALBEDO = vec3(0.2, 0.2, 0.1);\n\t} else {") + "\n}"
+
+
+## Земля прячется слоем, а не целиком: на её плитках висит вода.
+func _landless() -> Callable:
+	var was := {}
+	for n: MeshInstance3D in G.terrain._tiles.values():
+		was[n] = n.layers
+		n.layers = 0
+	return func() -> void:
+		for n: Variant in was:
+			if is_instance_valid(n):
+				n.layers = was[n]
+
+
+## Люди и звери думают и рисуются, но шагов физики не делают.
+func _still() -> Callable:
+	var off: Array = []
+	for top: Node in [G.folk, G.fauna]:
+		for n: Node in [top] + top.find_children("*", "", true, false):
+			if n.is_physics_processing():
+				n.set_physics_process(false)
+				off.append(n)
+	return func() -> void:
+		for n: Variant in off:
+			if is_instance_valid(n):
+				n.set_physics_process(true)
+
+
+## Как рисовалось прежде: сперва даль, потом земля, вещи и руки. Закрытое при этом красится зря, если видеочип сам его не отсеет.
+static func _backwards() -> Callable:
+	var turn := func() -> void:
+		for m: ShaderMaterial in G._mats.values():
+			if absi(m.render_priority) in [10, 20, 30, 40]:
+				m.render_priority = -m.render_priority
+	turn.call()
+	return turn
 
 
 ## Что за стенами - тоже рисовать.
@@ -249,6 +332,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	if _i >= 0 and _i < _steps.size() and _t > _ready_at:
 		_n += 1
+		_phys += _phys_now
 		_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 		var s: Shade = G.sky._shade
 		for v: SubViewport in ([s] if s.drawn else []) + ([s._still] if s.shot else []):
@@ -257,7 +341,7 @@ func _process(dt: float) -> void:
 		return
 	if _i >= 0:
 		var k := float(maxi(1, _n))
-		_rows.append([_steps[_i][0], (_t - _ready_at) * 1000.0 / k, _gpu / k, _dark / k, _logic / k / 1000.0, _draw / k / 1000.0, _drawn(RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), _drawn(RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
+		_rows.append([_steps[_i][0], (_t - _ready_at) * 1000.0 / k, _gpu / k, _dark / k, _logic / k / 1000.0, _draw / k / 1000.0, _drawn(RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), _drawn(RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, _phys.x / k, _phys.y / k])
 		if _undo.is_valid():
 			_undo.call()
 	_i += 1
@@ -267,6 +351,7 @@ func _process(dt: float) -> void:
 	_dark = 0.0
 	_logic = 0.0
 	_draw = 0.0
+	_phys = Vector2.ZERO
 	if _i >= _steps.size():
 		_finish()
 		return
@@ -300,7 +385,7 @@ func _told() -> Array[String]:
 		var r: Array = _rows[i]
 		var more := "" if r[0] == _same else " (%+.1f)" % (r[1] - _level(i, 1))
 		var chip := "" if r[0] == _same else " (%+.1f)" % (r[2] - _level(i, 2))
-		out.append(Lang.t("%s: %.1f%s мс, видеочип %.1f%s, расчёты %.1f, вывод %.1f, вызовов %d, тыс. треугольников %d") % [r[0], r[1], more, r[2], chip, r[4], r[5], r[6], r[7]] + (Lang.t(", тени %.1f") % r[3] if dark else ""))
+		out.append(Lang.t("%s: %.1f%s мс, видеочип %.1f%s, расчёты %.1f, вывод %.1f, вызовов %d, тыс. треугольников %d") % [r[0], r[1], more, r[2], chip, r[4], r[5], r[6], r[7]] + Lang.t(", физика %.1f, шагов на кадр %.1f") % [r[8], r[9]] + (Lang.t(", тени %.1f") % r[3] if dark else ""))
 	if not dark:
 		out.append(Lang.t("Время теней этот видеочип отдельно не измеряет: смотри строку «без теней»."))
 	# Самое дорогое - первой строкой: ради неё замер и нужен.
@@ -317,17 +402,26 @@ func _finish() -> void:
 	text += "\n".join(_told())
 	print(text)
 	DisplayServer.clipboard_set(text)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	get_viewport().scaling_3d_scale = _was_scale
 	Options._wait = 4.0
 	Options.apply()
+	var win_ := get_viewport().get_visible_rect().size
 	var p := PanelContainer.new()
 	p.theme = Kit.theme()
-	p.position = Vector2(300, 20)
+	p.position = Vector2(300, 16)
+	p.size = Vector2(win_.x - 600.0, win_.y - 32.0)
 	_layer.add_child(p)
 	var v := VBoxContainer.new()
 	p.add_child(v)
 	_label.visible = false
+	# Рядов больше, чем помещается: список листается, а «Закрыть» всегда на виду.
+	var roll := ScrollContainer.new()
+	roll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(roll)
 	var l := Kit.label(text + Lang.t("\nИтог скопирован: вставь его в чат. Или пришли снимок экрана."), 13)
-	v.add_child(l)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	roll.add_child(l)
 	v.add_child(Kit.button(Lang.t("Закрыть"), queue_free, true))

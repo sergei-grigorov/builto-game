@@ -123,7 +123,7 @@ func _thin() -> void:
 	for i in range(s.mates.size() - 1, -1, -1):
 		var m: Dictionary = s.mates[i]
 		var q := s.person(m)
-		if not plain(m) or q and (not s._aboard(q) or q.global_position.distance_to(G.player.global_position) < 12.0 or Brain.seen(q.global_position + Vector3(0, 1, 0), 120.0)):
+		if not plain(m) or q and ((q.brain as Mate).mourn != null or not s._aboard(q) or q.global_position.distance_to(G.player.global_position) < 12.0 or Brain.seen(q.global_position + Vector3(0, 1, 0), 120.0)):
 			continue
 		if q:
 			m.at = G.arr(q.global_position)

@@ -251,7 +251,7 @@ func _dry_inside(t: Node, Y: RefCounted) -> void:
 		if i < 5:
 			continue
 		frames += 1
-		cuts = maxi(cuts, Bilge._cut)
+		cuts = maxi(cuts, int(Bilge._sent.get("hulls", 0)))
 		for v: Vehicle in all:
 			var b := v.bilge
 			if b.held and not b.slot and (b._lid == null or not b._lid.visible):

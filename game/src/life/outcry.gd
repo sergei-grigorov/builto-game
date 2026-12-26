@@ -568,6 +568,18 @@ class Hand extends Brain:
 			return [Vector3.ZERO, 0.0]
 		var me := G.player.global_position
 		var to := Brain.to(q, me)
+		var jail := G.folk.jail
+		if not jail.on.is_empty() and jail.inside(me) and not jail.on.out:
+			# Он в камере: внутрь входит стражник, а соседи ждут у двери.
+			var at := jail._frame() * (Jail.OUT + Vector3(-2.0 - i * 0.9, 0, -1.4))
+			var v := Brain.to(q, at)
+			chase.trip = null
+			if v.length() > 0.9:
+				q.state = "walk"
+				return [v.normalized(), 2.6 if v.length() > 5.0 else 1.6]
+			q._yaw = atan2(-to.x, -to.z)
+			q.state = "idle"
+			return [Vector3.ZERO, 0.0]
 		if chase.trip == null and i % 2 == 1 and Chase.roofed(me) and not Chase.roofed(q.global_position):
 			# Караулит выход: где игрок в последний раз был под открытым небом.
 			for k in range(Chase.last(), Chase.first - 1, -1):

@@ -167,6 +167,7 @@ func run(t: Node, seed_v: int) -> void:
 	print("    яма до копки: ", J.hole())
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_hut")
 	J.on.out = false
+	J.on.erase("nab")  # для снимка игрока выносили наружу, и стража успела поднять тревогу
 	_stand(G.vec(J.on.at) + Vector3(0, 0.5, 0))
 	P.set_physics_process(true)
 	await t.sec(1.0)
@@ -184,6 +185,11 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.0)
 		if J.on.has("bowl"):
 			break
+	if not J.on.has("bowl"):
+		var w: Person = J.ward.meal.get("q") if is_instance_valid(J.ward.meal.get("q")) else null
+		var on := J.on.duplicate()
+		on.erase("ids")
+		print("    без миски: игрок ", (J._frame().affine_inverse() * P.global_position).snappedf(0.1), " острог ", on, " неудач ", J.ward._fails, " несёт ", [w.pname, J.ward.meal.stage, J.ward.meal.t, (J._frame().affine_inverse() * w.global_position).snappedf(0.1), w.state, w.alarm, w.inbound] if w else [], " говорили ", Array(G.told).slice(-8))
 	t.ok(J.on.has("bowl") and P.food < 50.0, "миску принесли и поставили, а сытость прежняя: %.0f" % P.food)
 	await _walk(G.vec(J.on.get("bowl", {"at": J.on.at}).at), 0.9, 8.0)
 	J.ward.eat()

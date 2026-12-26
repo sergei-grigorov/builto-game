@@ -397,6 +397,7 @@ func _apply() -> void:
 	Fx.light(1.0 - night)
 	RenderingServer.global_shader_parameter_set("sun_dir", Vector4(dir.x, dir.y, dir.z, (1.0 - over) * (0.35 if moon else 1.0)))
 	RenderingServer.global_shader_parameter_set("sky_low", hor.lerp(mid, 0.4))
+	G.water.tint(sun, shade, Vector4(dir.x, dir.y, dir.z, (1.0 - over) * (0.35 if moon else 1.0)), hor.lerp(mid, 0.4), Vector4(fl.r, fl.g, fl.b, begin), Vector2(1.0 / maxf(end - begin, 1.0), thick), Vector3(lamp.x, lamp.y, lamp.z).min(Vector3.ONE))
 	var gr: float = [0.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] * Options.grass_fit
 	_wide = Vector2(gr, h)
 

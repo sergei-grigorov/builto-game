@@ -52,8 +52,15 @@ static func speak(k: String) -> void:
 	Kit.refont()
 
 
+## Кадр, что не успел к обновлению экрана, при обычной синхронизации ждёт следующего: 22 мс работы превращаются в 33, и вместо 45
+## кадров выходит ровно 30. С очередью из свежего кадра ждать нечего, а разрывов картинки по-прежнему нет.
+static func pace() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
+
+
 static func apply() -> void:
 	Engine.max_fps = int(G.opt.fps)
+	pace()
 	var vp := G.tree.root
 	var s: float = G.opt.scale
 	_fit(s <= 0.0)

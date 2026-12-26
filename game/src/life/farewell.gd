@@ -16,10 +16,37 @@ var _t := 0.0
 var _kept := []  # холмики, что ждут, пока у кладбища появится общая сетка: [деревня, [узлы]]
 
 
+## Снять шапку или надеть снова: у кого она снимается, как перед сном.
+static func doff(q: Variant, on: bool) -> void:
+	if not is_instance_valid(q) or (q as Person)._sk == null:
+		return
+	var sk := (q as Person)._sk
+	if on and not sk._name.ends_with("_bare"):
+		var bare := sk._name + "_bare"
+		if sk._name.begins_with("w:") or G._people.has(bare):
+			sk.become(bare)
+	elif not on and sk._name.ends_with("_bare") and not (q as Person)._lying:
+		sk.become(sk._name.trim_suffix("_bare"))
+
+
+## Доска, на которой несут по палубе.
+static func plank() -> ArrayMesh:
+	if not _mesh.has("plank"):
+		var s := Shaped.Soup.new()
+		Props.bar(s, Vector3(0, 0, -1.08), Vector3(0, 0, 1.08), 0.62, 0.05, Color("a8835a"), 12.0)
+		for z: float in [-0.75, 0.75]:
+			Props.bar(s, Vector3(-0.29, -0.045, z), Vector3(0.29, -0.045, z), 0.09, 0.05, Color("93714f"), 12.0)
+		_mesh["plank"] = Shaped.to_mesh(s)
+	return _mesh["plank"]
+
+
 ## Человек упал. Тело остаётся лежать. e - его запись на кладбище, пусто - хоронить не здесь. quiet - умер во сне.
 func fall(q: Person, e: Dictionary, quiet := false) -> void:
 	if not q.is_inside_tree() or not G.player.active or G.flat(q.global_position).distance_to(G.flat(G.player.global_position)) > Rim.MAN + 40.0:
 		return
+	if q.brain is Mate and (q.brain as Mate).ours:
+		(q.brain as Mate).s.burial.fell((q.brain as Mate).m, q, q._killer(q.slain))
+		return  # своих хоронят свои
 	var r := Rite.new()
 	r.host = self
 	r.e = e
@@ -61,7 +88,7 @@ func tick(dt: float) -> void:
 			_kept.remove_at(i)
 	var busy := {}
 	for r in list:
-		if not r.stage in ["lie", "left", "home"]:  # носилки у стены новым проводам не помеха
+		if r.crew == null and not r.mine and not r.stage in ["lie", "left", "home"]:  # носилки у стены новым проводам не помеха
 			busy[r.v.id] = true
 	for r in list.duplicate():
 		if r.stage == "lie":
@@ -131,6 +158,10 @@ static func _model(m: ArrayMesh, at: Node3D) -> MeshInstance3D:
 ## Одни проводы. Сам узел - середина носилок: -z смотрит на переднего, туда же головой лежит покойный.
 class Rite extends Node3D:
 	var host: Farewell
+	var crew: Squad = null  # хоронит отряд, а не деревня
+	var rec := {}  # запись отряда, см. Burial
+	var solo := false  # рук мало: могилу копают рядом и носилок не вяжут
+	var mine := false  # хоронит сам игрок
 	var own: Dictionary  # чей он был
 	var v: Dictionary = {}  # кто хоронит
 	var e: Dictionary  # запись на кладбище
@@ -179,11 +210,12 @@ class Rite extends Node3D:
 		var back := Basis(Vector3.UP, yaw)
 		global_transform = Transform3D(back, q.global_position - (Vector3.ZERO if quiet else back.z * 0.86))
 		_body.scale = q.scale
+		_solid()
 		_sk.reparent(_body, false)
 		visible = true
 		if quiet:
 			_drop = 1.0
-			_gate = Doorway.of(q.village, q.home)
+			_gate = Doorway.of(q.village, q.home) if crew == null else {}
 			if not _gate.is_empty() and not Doorway.inside(_gate, q.global_position):
 				_gate = {}
 		else:
@@ -222,6 +254,9 @@ class Rite extends Node3D:
 	## Лежит и ждёт. Двоих и копателя зовут, когда вокруг спокойно.
 	func wait(dt: float, busy: Dictionary, spare: bool) -> void:
 		_rest += dt
+		if crew:
+			_muster()
+			return
 		if _wet:
 			_body.position.y = -maxf(0.0, _rest - 3.0) * 0.12  # уходит под воду
 			if _body.position.y < -2.2:
@@ -290,6 +325,135 @@ class Rite extends Node3D:
 		_tries += 1
 		_go("call")
 
+	## Взгляд и рука игрока достают до тела, а ходить оно не мешает.
+	func _solid() -> void:
+		var b := Lying.new()
+		b.rite = self
+		b.collision_layer = G.LAYER_LOOSE
+		b.collision_mask = 0
+		var c := CollisionShape3D.new()
+		var x := BoxShape3D.new()
+		x.size = Vector3(0.7, 0.45, 1.8)
+		c.shape = x
+		c.position.y = 0.22
+		b.add_child(c)
+		_body.add_child(b)
+
+	## Он уже в могиле: в записи стоит крест, а не тело.
+	func settled() -> bool:
+		return stage in ["lower", "fill", "cross", "stand", "home", "left"]
+
+	func note(r: Dictionary) -> void:
+		r.at = G.arr(global_position)
+		r.yaw = global_basis.get_euler().y
+
+	## Отряд: ждут, пока станет спокойно, потом двое-трое берутся за лопаты. Мало рук - могилу копают рядом с телом.
+	func _muster() -> void:
+		if mine or _rest < Farewell.REST:
+			return
+		var here := global_position
+		if not crew.burial.hands():
+			if _rest > 60.0 and Rim.hidden(here) and here.distance_to(G.player.global_position) > 40.0:
+				crew.burial.over(rec)
+				queue_free()  # хоронить некому, а игрок ушёл
+			return
+		if here.distance_to(G.player.global_position) > Burial.SHOW + 25.0:
+			queue_free()  # запись осталась: вдали похоронят по часам
+			return
+		var h := G.sky.hour()
+		if h < 5.4 or h > 21.5 or Folk.storm() or crew.breaker.on() or crew.afloat:
+			return
+		for c in G.fauna.list:
+			if not c.dead and c.state in ["hunt", "warn"] and c.global_position.distance_to(here) < 30.0:
+				return
+		var free := []
+		for m: Dictionary in crew.mates:
+			var q := crew.person(m)
+			if q == null or not q.alarm.is_empty() or m.has("held") or m.has("foray") or crew._aboard(q) or q.global_position.distance_to(here) > 90.0:
+				continue
+			var b := q.brain as Mate
+			if b.free_ashore() and b.mourn == null and q.state != "sleep" and not q._steps.any(func(e: Dictionary) -> bool: return e.has("ride")):
+				free.append(q)
+		if free.is_empty():
+			return
+		_spot = Burial.plot(here, crew)
+		if _spot.origin == Vector3.INF:
+			_spot = Transform3D(global_basis.orthonormalized(), here)
+		solo = free.size() < 3
+		slot = 0
+		v = own
+		free.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(here) < b.global_position.distance_squared_to(here))
+		var part := ["spade", "k0"] if solo else ["front", "rear", "spade", "k0", "k1", "k2", "k3"]
+		if solo and G.flat(_spot.origin).distance_to(G.flat(here)) > 5.0:
+			# Нести некому: копают тут же, где лежит.
+			for r: float in [1.9, 2.6, 3.4]:
+				for i in 8:
+					var o := here + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * r
+					if G.flat(_spot.origin).distance_to(G.flat(here)) > 5.0 and Burial._fine(o, global_basis.orthonormalized()):
+						_spot = Transform3D(global_basis.orthonormalized(), Vector3(o.x, G.world.top(o.x, o.z), o.z))
+		for i in mini(part.size(), free.size()):
+			var q: Person = free[i]
+			crew._free(q)
+			q._get_up()
+			var hand := Hand.new()
+			hand.rite = self
+			hand.part = part[i]
+			(q.brain as Mate).mourn = hand
+			hands[part[i]] = q
+		_goal = _spot * Vector3(0, 0, -Farewell.GRIP)
+		_dug = 0.0
+		_got = _laid
+		_kit = here + Vector3(cos(_rest), 0, sin(_rest)) * 4.5
+		_go("call")
+
+	## Игрок один: могила выкопана рядом, и он хоронит сам.
+	func hail(a: Acts) -> void:
+		if stage != "lie":
+			a.label = who
+			return
+		a.label = who
+		if G.folk.squad.burial.hands() or crew and crew.burial.hands() or not G.folk.at(global_position, 95.0).is_empty() and _deck == null:
+			return
+		if _deck:
+			if crew:
+				a.list.append(Acts.act(Lang.t("Похоронить в море"), "@hand", "put", 1.2, func() -> void: (self as Object).call("bury_alone")))
+			return
+		var pit := _pit_near()
+		if pit == Vector3.INF:
+			a.label += "\n" + Lang.t("Выкопай рядом могилу лопатой, по колено и глубже")
+			return
+		a.list.append(Acts.act(Lang.t("Похоронить"), "@hand", "put", 1.4, func() -> void:
+			mine = true
+			slot = 0
+			v = own
+			solo = true
+			_spot = Transform3D(global_basis.orthonormalized(), Vector3(pit.x, pit.y, pit.z))
+			_pit_y = pit.y
+			if e.is_empty():
+				e = {"n": who, "w": she, "a": 30, "d": int(Ages.now()), "y": ""}
+			_drape_over()
+			_go("lower")))
+
+	var _pit_y := INF  # дно ямы, которую выкопал игрок
+
+	func _pit_near() -> Vector3:
+		var best := Vector3.INF
+		var deep := 0.45
+		for r: float in [0.8, 1.4, 2.0, 2.6]:
+			for i in 12:
+				var o := global_position + Vector3(cos(i * TAU / 12.0), 0, sin(i * TAU / 12.0)) * r
+				var y := G.world.top(o.x, o.z)
+				var d := G.world.height(o.x, o.z) - y
+				if d > deep:
+					deep = d
+					best = Vector3(o.x, y, o.z)
+		return best
+
+	func _drape_over() -> void:
+		if _cloth == null:
+			_cloth = Farewell._model(Farewell.shroud(), self)
+			_cloth.position.y = 0.03
+
 	## Чужого несут прочь из деревни, в сторону его дома.
 	func _away(from: Vector3) -> Vector3:
 		var d := ((own.get("p", from) as Vector3) - (v.p as Vector3)) * Vector3(1, 0, 1)
@@ -320,10 +484,16 @@ class Rite extends Node3D:
 
 	func _man(part: String) -> Person:
 		var q: Variant = hands.get(part)
+		if is_instance_valid(q) and not (q as Person).dead and (q as Person).brain is Mate:
+			var h := ((q as Person).brain as Mate).mourn
+			return q if h and is_same(h.rite, self) else null
 		return q if is_instance_valid(q) and not (q as Person).dead and (q as Person).brain is Hand and is_same(((q as Person).brain as Hand).rite, self) else null
 
 	## Помешали: опускают на землю, где стоят, и расходятся. Потом придут снова.
-	func halt() -> void:
+	var broke := ""  # почему прервались в последний раз: видно в проверках
+
+	func halt(why := "") -> void:
+		broke = "%s: %s" % [stage, why]
 		if stage in ["lie", "left"]:
 			return
 		if stage in ["stand", "home"]:
@@ -353,11 +523,17 @@ class Rite extends Node3D:
 
 	func _free_hands() -> void:
 		for part: String in hands:
+			if is_instance_valid(hands[part]):
+				(hands[part] as Person).poles = 0  # и тот, кого уже позвали в бой, руки освободил
 			var q := _man(part)
 			if q:
 				q.poles = 0
 				q._carry("")
-				q.brain.done = true
+				Farewell.doff(q, false)
+				if q.brain is Mate:
+					(q.brain as Mate).mourn = null
+				else:
+					q.brain.done = true
 		hands.clear()
 
 	## Носилки больше не нужны: лежат, где положили, пока на них смотрят.
@@ -397,18 +573,27 @@ class Rite extends Node3D:
 		var f := _man("front")
 		var r := _man("rear")
 		var s := _man("spade")
-		if f == null or stage != "home" and (r == null or slot >= 0 and s == null) or not G.folk._live.has(v.id):
-			halt()
+		if mine:
+			pass
+		elif solo and s == null or not solo and (f == null or stage != "home" and (r == null or slot >= 0 and s == null)) or crew == null and not G.folk._live.has(v.id):
+			halt("нет рук: %s %s %s" % [f != null, r != null, s != null])
 			return
 		match stage:
 			"call":
 				_dig(s, dt)
+				if solo:
+					if _dug >= 1.0 and _by(s, _spot * Vector3(0.95, 0, 0.2), 1.6):
+						_drape_over()
+						_go("lower")
+					elif _t > 240.0:
+						halt("долго копают")
+					return
 				if _got and not _laid:
 					_shoulder(f)
 				if _by(f, _end(true), 0.95) and _by(r, _end(false), 0.95) and (_got or _laid) or not _gate.is_empty() and _in(f) and _in(r):
 					_go("carry" if _laid else "lay")
 				elif _t > 150.0:
-					halt()
+					halt("не собрались")
 			"lay":
 				_dig(s, dt)
 				_lay()
@@ -422,7 +607,14 @@ class Rite extends Node3D:
 			"cross":
 				_raise()
 			"stand":
-				if _t > 9.0:
+				if _t > 0.4 and _t - dt <= 0.4:
+					for q: Variant in hands.values():
+						Farewell.doff(q, true)  # шапки долой
+				if _t > 9.0 and (solo or mine):
+					_say()
+					_free_hands()
+					queue_free()
+				elif _t > 9.0:
 					_say()
 					hands.erase("front")
 					_free_hands()
@@ -525,7 +717,7 @@ class Rite extends Node3D:
 		if _by(f, _goal, 0.8) and _by(r, _spot * Vector3(0, 0, Farewell.GRIP), 1.0) and _dug >= 1.0:
 			_go("lower")
 		elif _t > 420.0:
-			halt()
+			halt("долго несут")
 
 	## Встали: яма, канава, плетень. Дальше шаг за шагом прямо, по самой земле, задний за передним.
 	func _lead_out(f: Person, r: Person) -> void:
@@ -555,14 +747,8 @@ class Rite extends Node3D:
 		if _nodes.is_empty():
 			if not _by(s, _spot * Vector3(0.95, 0, 0.2), 1.1):
 				return
-			for m: ArrayMesh in [Farewell.pit(), Graves.mound(false), Graves.mound(false), Graves.cross(false)]:
-				var n := Farewell._model(m, G.folk)
-				n.visible = false
-				_nodes.append(n)
-			var c := _nodes[3]
-			c.visible = true
-			c.global_transform = Transform3D(_spot.basis * Basis(Vector3.RIGHT, PI * 0.5), _spot * Vector3(1.5, 0.06, -0.9))
-			G.snd.at("place_wood2", c.global_position, -10.0)
+			_lay_out()
+			G.snd.at("place_wood2", _nodes[3].global_position, -10.0)
 		if _dug >= 1.0 or not _by(s, _spot * Vector3(0.95, 0, 0.2), 1.3):
 			return
 		_dug = minf(1.0, _dug + dt / 24.0)
@@ -577,6 +763,9 @@ class Rite extends Node3D:
 		_nodes[1].global_transform = Transform3D(_spot.basis * tilt * Basis.from_scale(Vector3(1.15, 1.5, 0.9) * lerpf(0.25, 1.0, sqrt(_dug))), h)
 
 	func _lower() -> void:
+		if mine:
+			_into_pit()
+			return
 		var over := Transform3D(_spot.basis, _spot.origin + Vector3(0, 0.5, 0))
 		if _t < 1.4:
 			global_transform = _from.interpolate_with(over, smoothstep(0.0, 1.3, _t))
@@ -589,6 +778,40 @@ class Rite extends Node3D:
 			_body.visible = false
 			_cloth.visible = false
 			_go("fill")
+
+	## Игрок опускает его в яму, которую выкопал сам; земля встаёт обратно, сверху холмик.
+	func _into_pit() -> void:
+		var bed := Transform3D(_spot.basis, Vector3(_spot.origin.x, _pit_y + 0.03, _spot.origin.z))
+		var k := smoothstep(0.0, 2.2, _t)
+		global_transform = _from.interpolate_with(bed, k)
+		global_position.y += sin(k * PI) * 0.35
+		if _t > 3.0:
+			if _nodes.is_empty():
+				_lay_out()
+				_nodes[2].visible = true
+				G.snd.at("dig", _spot.origin, -4.0)
+			var grow := smoothstep(3.0, 6.0, _t)
+			var top := G.world.height(_spot.origin.x, _spot.origin.z)
+			_nodes[2].global_transform = Transform3D(_spot.basis * Basis.from_scale(Vector3(1.25, 1.0, 1.05)), Vector3(_spot.origin.x, lerpf(_pit_y, top, grow), _spot.origin.z))
+		if _t > 6.2:
+			_body.visible = false
+			_cloth.visible = false
+			_spot.origin.y = G.world.height(_spot.origin.x, _spot.origin.z)
+			G.folk.graves.close_pit(_spot.origin)
+			e.k = -1
+			G.folk.graves.add_lone(e, _spot)
+			_clear()
+			_go("stand")
+
+	## Яма, куча, холмик и крест: пока не видны, крест лежит рядом.
+	func _lay_out() -> void:
+		for m: ArrayMesh in [Farewell.pit(), Graves.mound(false), Graves.mound(false), Graves.cross(false)]:
+			var n := Farewell._model(m, G.folk)
+			n.visible = false
+			_nodes.append(n)
+		var c := _nodes[3]
+		c.visible = true
+		c.global_transform = Transform3D(_spot.basis * Basis(Vector3.RIGHT, PI * 0.5), _spot * Vector3(1.5, 0.06, -0.9))
 
 	func _fill() -> void:
 		var k := clampf((_t - 1.0) / 9.0, 0.0, 1.0)
@@ -618,6 +841,12 @@ class Rite extends Node3D:
 
 	## Могила готова: дальше она на общей сетке кладбища.
 	func _finish() -> void:
+		if crew or mine:
+			_spot.origin.y = G.world.top(_spot.origin.x, _spot.origin.z)
+			G.folk.graves.add_lone(e, _spot)
+			_clear()
+			_go("stand")
+			return
 		e.k = slot
 		var y: Graves.Rows = G.folk.graves.yards.get(v.id)
 		if y:
@@ -633,11 +862,19 @@ class Rite extends Node3D:
 		_go("stand")
 
 	func _say() -> void:
+		if crew:
+			rec.at = G.arr(_spot.origin)
+			crew.burial.said(rec)
+			crew.burial.over(rec)
+			return
 		if v.get("seen", false):
 			if aged:
 				G.say((Lang.t("%s: %s дожила свой век, её проводили всей деревней") if she else Lang.t("%s: %s дожил свой век, его проводили всей деревней")) % [v.name, who])
 			else:
 				G.say(Lang.t("%s: похоронили, %s") % [v.name, who])
+
+	func _arm(kind: String) -> String:
+		return Folk.arm(v, kind)
 
 	## Куда идти этому человеку сейчас.
 	func lead(part: String, b: Hand, q: Person, dt: float) -> Array:
@@ -667,7 +904,7 @@ class Rite extends Node3D:
 			"rear":
 				if stage in ["fill"]:
 					b.task = "dig"
-					b.tool = Folk.arm(v, "shovel")
+					b.tool = _arm("shovel")
 					q.poles = 0
 					return b.near(q, _spot * Vector3(-0.9, 0, 0.95), 0.6, _spot * Vector3(0, 0, 0.2))
 				if stage in ["cross", "stand"]:
@@ -682,16 +919,16 @@ class Rite extends Node3D:
 					q._load.visible = false
 					if _dug < 1.0:
 						b.task = "dig"
-						b.tool = Folk.arm(v, "shovel")
+						b.tool = _arm("shovel")
 						return b.near(q, _spot * Vector3(0.95, 0, 0.2), 0.9, _spot.origin)
 					return b.near(q, _spot * Vector3(1.8, 0, 1.2), 0.8, _spot.origin)
 				if stage == "fill":
 					b.task = "dig"
-					b.tool = Folk.arm(v, "shovel")
+					b.tool = _arm("shovel")
 					return b.near(q, _spot * Vector3(-1.7, 0, -0.4), 0.7, _spot * Vector3(-0.6, 0, 0))
 				if stage == "cross":
 					b.task = "build" if _t > 1.6 else "lift"
-					b.tool = Folk.arm(v, "hammer") if _t > 1.6 else ""
+					b.tool = _arm("hammer") if _t > 1.6 else ""
 					return b.near(q, _spot * Vector3(0.55, 0, -1.55), 0.7, _spot * Vector3(0, 0, -1.12))
 				return b.look(q, _spot.origin)
 		# Соседи: сперва собираются поодаль, потом идут следом и стоят вокруг.
@@ -755,6 +992,15 @@ class Rite extends Node3D:
 		return b.look(q, _spot.origin)
 
 
+## Тело под взглядом: имя, а для одинокого игрока - и дело.
+class Lying extends StaticBody3D:
+	var rite: Rite
+
+	func hail(a: Acts) -> void:
+		if is_instance_valid(rite):
+			rite.hail(a)
+
+
 ## Один из провожающих.
 class Hand extends Brain:
 	var rite: Rite
@@ -777,7 +1023,7 @@ class Hand extends Brain:
 
 	func hurt(_q: Person, _who: Node3D) -> void:
 		if is_instance_valid(rite):
-			rite.halt()
+			rite.halt("ударили")
 
 	func drive(q: Person, dt: float) -> Array:
 		task = ""

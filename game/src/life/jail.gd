@@ -238,12 +238,16 @@ func _walk(v: Dictionary, dt: float) -> void:
 			return
 		if _pause > 0.6 and (_pause > 40.0 or _all_in()) and not (is_instance_valid(guard) and inside(guard.global_position)) and (_pause > 25.0 or by_door()):
 			if on.get("open", false):
+				if _oust():
+					return
 				if ward.state(true) != "":
 					_examined()
 					return
 				_open(false)
 			elif gate.is_empty():
 				_locked()  # только когда створка встала на место
+			else:
+				_shutting(dt)
 		return
 	_pause = 0.0
 	if p.asleep or on.go == "in" and not on.get("open", false) and G.flat(p.global_position - _frame() * OUT).length() < 3.0:
@@ -389,6 +393,46 @@ func _swing(dt: float) -> void:
 	(gate.node as Node3D).global_transform = t * Transform3D(Basis(Vector3.UP, 1.8 * smoothstep(0.0, 1.0, float(gate.k))), Vector3(-0.5, -0.6, -HALF))
 	if float(gate.k) <= 0.0 and float(gate.want) <= 0.0:
 		_shut_gate()
+
+
+var _stay := 0.0  # сколько дверь не закрывается
+
+
+## Дверь закрывают, а она не идёт. Посторонних из камеры и с порога выводят, а мешает вещь - открывают снова и убирают её.
+func _shutting(dt: float) -> void:
+	_oust()
+	_stay = _stay + dt if gate.get("jam", false) else 0.0
+	if _stay > 3.0:
+		_stay = 0.0
+		_open(true)
+
+
+## Сосед, что помогал ловить, остался в камере или на пороге: выходит на улицу. true - кто-то ещё там.
+func _oust() -> bool:
+	var t := _frame()
+	var back := t.affine_inverse()
+	var any := false
+	for q in G.folk.people:
+		if not is_instance_valid(q) or q.dead or q.brain is Inmate or q.brain is Convict or q.brain is Watch or q.brain is Freed:
+			any = any or is_instance_valid(q) and q.brain is Freed and inside(q.global_position)
+			continue
+		var p := back * q.global_position
+		if absf(p.x) > HALF or p.z < -HALF - 0.6 or p.z > HALF or absf(p.y) > 1.8:
+			continue
+		any = true
+		var b := Freed.new()
+		b.home = true
+		b.ghost = q.guest
+		var side := t * (OUT + Vector3(-1.9, 0, -1.2))
+		side.y = G.world.top(side.x, side.z)
+		var way := PackedVector3Array([t * OUT, side])
+		if p.z > -HALF + 0.3:
+			way.insert(0, t * IN)
+		b.way = Trip.walk(way)
+		q._drop_steps()
+		q._get_up()
+		q.brain = b
+	return any
 
 
 ## Не даёт ли что закрыть дверь: вещь, деталь или человек в проёме.
@@ -2323,11 +2367,12 @@ class Convict extends Brain:
 
 ## Отпущенный: выходит за дверь и дальше живёт сам.
 class Freed extends Brain:
+	var home := false  # не сиделец, а сосед: его только вывели
 	var way: Trip = null
 	var fn := Callable()
 
 	func label(q: Person) -> String:
-		return "%s, %s" % [q.pname, Lang.t("отпущен")]
+		return "%s, %s" % [q.pname, Lang.t("отпущен")] if not home else q.title()
 
 	func drive(q: Person, dt: float) -> Array:
 		if way:
