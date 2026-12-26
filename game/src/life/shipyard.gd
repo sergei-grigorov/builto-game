@@ -59,16 +59,28 @@ func order(l: float, model := "") -> void:
 	if ship():
 		o.rid = was.get("rid", 0)
 		Draft.fit(o, ship())
-	elif s.site.has("slip") and int(s.site.slip.get("g", 0)) != Fittings.slip_for(float(o.l)):
-		# Судно в заказе стало другого размера, а полозья под прежнее: место выберут заново. Уложенное остаётся на берегу.
-		s.site.erase("slip")
-		at = Vector3.INF
 	line.clear()
 	todo.clear()
 	have.clear()
 	rough.clear()
 	lack.clear()
 	replan()
+
+
+## Заказ из каталога, см. Kinds. l - своя длина. Краски прежнего заказа берут, только если их велено оставить.
+func choose(kind: String, l := 0.0, paint := {}) -> void:
+	o = Kinds.order(kind, l)
+	if not paint.is_empty():
+		o.paint = paint.duplicate()
+	if ship():
+		Draft.fit(o, ship())
+	line.clear()
+	todo.clear()
+	have.clear()
+	rough.clear()
+	lack.clear()
+	replan()
+	ver += 1
 
 
 func keel() -> Build.Piece:
@@ -110,6 +122,10 @@ func take(p: Build.Piece) -> void:
 	Yard.touch()
 	if o.is_empty() or absf(float(o.l) - p.size.x) > 0.6:
 		o = Draft.like(p.size.x)
+		if Kinds.LIST.has(p.data.get("kind", "")):
+			# Киль закладывали под судно из каталога: его и достраивают, в тех же красках.
+			o = Kinds.order(p.data.kind, p.size.x)
+			o.paint.merge(p.data.get("look", {}), true)
 	o.rid = Rig.rid_of(p)
 	at = p.xf.origin
 	nose = p.xf.basis.x.normalized()
@@ -368,12 +384,6 @@ func place_slip() -> String:
 
 ## Киль: на стапель рядом, а малому судну - прямо на берег перед игроком. Короткий стапель сперва нарастят.
 func place_keel() -> String:
-	if float(o.l) > Vehicle.BOAT and Slip.close(s.spot(4.0), 45.0).is_empty():
-		# Крупное судно на голой земле не закладывают: сперва стапель, киль ляжет следом.
-		var no := place_slip()
-		if no == "" and not "slip" in line:
-			line.push_front("slip")
-		return no
 	var bad := s.lay_keel(float(o.l))
 	if bad != "":
 		return bad
@@ -383,7 +393,7 @@ func place_keel() -> String:
 		return ""
 	var p: Dictionary = s.site.slip
 	s.site.erase("long")
-	_settle((p.at as Vector3) + (p.dir as Vector3) * (int(p.n) * float((Fittings.SLIPS[int(p.get("g", 0))].size as Vector3).x) - float(o.l) * 0.5 - 0.4), p.dir)
+	_settle((p.at as Vector3) + (p.dir as Vector3) * (int(p.n) * Fittings.SLIP.x - float(o.l) * 0.5 - 0.4), p.dir)
 	if not "slip" in line:
 		line.push_front("slip")
 	return ""
@@ -407,7 +417,7 @@ func _slip_plan() -> Dictionary:
 	for i in 2:
 		var e := d * (1.0 if i == 0 else -1.0)
 		var r := 0.0
-		while r < 110.0 + l:
+		while r < 110.0:
 			var p := at + e * r
 			var w := G.world.water_level(p.x, p.z)
 			if w > -900.0 and w - G.world.top(p.x, p.z) > Fittings.deep_for(l):
@@ -418,13 +428,13 @@ func _slip_plan() -> Dictionary:
 		d = -d
 	var from := at - d * (l * 0.5 + 0.2)
 	from.y = G.world.top(from.x, from.z)
-	return {"at": from, "dir": d, "n": ceili((minf(far[0], far[1]) + l * 0.5) / float((Fittings.SLIPS[Fittings.slip_for(l)].size as Vector3).x)) + 1, "done": 0, "last": -1, "g": Fittings.slip_for(l)}
+	return {"at": from, "dir": d, "n": ceili((minf(far[0], far[1]) + l * 0.5) / Fittings.SLIP.x) + 1, "done": 0, "last": -1}
 
 
 func slipped() -> bool:
 	for id in G.build.structure.near(at, float(o.l) * 0.5 + 4.0):
 		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.data.get("form", "") == "slipway" and absf(((p.xf.origin - at) * Vector3(1, 0, 1)).dot(axis().cross(Vector3.UP))) < 2.0 and (ship() != null or Fittings.slip_of(p.size.z) >= Fittings.slip_for(float(o.l))):
+		if p and p.data.get("form", "") == "slipway" and absf(((p.xf.origin - at) * Vector3(1, 0, 1)).dot(axis().cross(Vector3.UP))) < 2.0:
 			return true
 	return false
 
@@ -604,7 +614,7 @@ func _rig_ops(fresh := false) -> void:
 		if p.item != "mast" or p.data.get("step", "") == "bow":
 			continue
 		for e: Dictionary in Rigging.all(p):
-			var st: String = {"net": "shrouds", "stay": "stays", "yard": "yards", "boom": "yards", "sail": "sails", "gaff": "sails", "jib": "sails", "run": "ropes", "nest": "nest", "flag": "carve"}[e.k]
+			var st: String = {"net": "shrouds", "back": "shrouds", "stay": "stays", "yard": "yards", "boom": "yards", "sail": "sails", "gaff": "sails", "jib": "sails", "run": "ropes", "nest": "nest", "flag": "carve"}[e.k]
 			if e.k in ["yard", "sail"] and not o.square or e.k in ["boom", "gaff"] and not o.boom or e.k == "jib" and not o.jibs:
 				continue
 			if e.done:
@@ -788,11 +798,7 @@ func state(st: String) -> Dictionary:
 			var plan: Dictionary = s.site.get("slip", {})
 			q.done = 1 if slipped() else 0
 			q.left = int(plan.n) - int(plan.done) if not plan.is_empty() else 0 if q.done or at == Vector3.INF else int(_slip_plan().n)
-			if int(q.left) == 0 and not q.done:
-				# Место ещё не выбрано: прикидка по длине.
-				q.need = {"log": ceili((float(o.l) * 1.45 + 16.0) / float((Fittings.SLIPS[Fittings.slip_for(float(o.l))].size as Vector3).x)) * int(Fittings.SLIPS[Fittings.slip_for(float(o.l))].logs)}
-				return q
-			q.need = {"log": int(q.left) * int(Fittings.SLIPS[int(plan.get("g", Fittings.slip_for(float(o.l))))].logs)}
+			q.need = {"log": int(q.left) * 3}
 			return q
 		"keel":
 			q.done = 1 if ship() else 0
@@ -1416,9 +1422,8 @@ func _slip(q: Person) -> Array:
 		return []
 	if p.get("busy", false):
 		return []
-	var logs := int(Fittings.SLIPS[int(p.get("g", 0))].logs)
-	if s.count("log") < logs:
-		return _supply(q, "log") if s.count("log") + _coming("log") < logs * 4 else []
+	if s.count("log") < 3:
+		return _supply(q, "log") if s.count("log") + _coming("log") < 12 else []
 	return s._slip(q)
 
 
@@ -1428,12 +1433,16 @@ func keel_plan() -> Dictionary:
 	var yaw := atan2(-nose.z, nose.x) - PI * 0.5
 	var sl := Slip.close(c, 12.0)
 	if not sl.is_empty():
-		if float(o.l) > Vehicle.BOAT and Fittings.slip_of(float(sl.wide)) < Fittings.slip_for(float(o.l)):
-			return {"bad": Slip.fits(sl, float(o.l))}
 		c = Slip.berth(sl, float(o.l))
 		yaw = atan2((sl.dir as Vector3).z, -(sl.dir as Vector3).x) - PI * 0.5
 	var r := Yard._plan_keel({"id": "keel", "n": 1, "l": float(o.l)}, {"position": c, "normal": Vector3.UP}, null, yaw)
 	r.data.hull = int(o.hull)
+	if o.has("draw"):
+		r.data.draw = o.draw
+	if o.has("souls"):
+		r.data.souls = o.souls
+	if o.has("kind"):
+		r.data.kind = o.kind
 	return r
 
 
@@ -2016,9 +2025,9 @@ func _far_step() -> bool:
 				s.site.erase("slip")
 				_finished("slip")
 				return true
-			if not _pay({"log": int(Fittings.SLIPS[int(p.get("g", 0))].logs)}, 8.0 + int(p.get("g", 0)) * 6.0):
+			if not _pay({"log": 3}, 8.0):
 				return false
-			s.add("log", int(Fittings.SLIPS[int(p.get("g", 0))].logs))
+			s.add("log", 3)
 			p.erase("busy")
 			var step := s._slip(null)
 			if step.is_empty() or not s.site.has("slip"):
@@ -2097,7 +2106,7 @@ func save() -> Dictionary:
 
 func _slip_save() -> Dictionary:
 	var p: Dictionary = s.site.get("slip", {})
-	return {"at": G.arr(p.at), "dir": G.arr(p.dir), "n": p.n, "done": p.done, "g": p.get("g", 0)} if not p.is_empty() and at != Vector3.INF else {}
+	return {"at": G.arr(p.at), "dir": G.arr(p.dir), "n": p.n, "done": p.done} if not p.is_empty() and at != Vector3.INF else {}
 
 
 func restore(d: Dictionary) -> void:
@@ -2110,7 +2119,17 @@ func restore(d: Dictionary) -> void:
 		o.none = (o.get("none", []) as Array) + ["hold", "ballast"]
 	if not o.has("hatches"):
 		o.hatches = "keep"
+	if not o.has("oars"):
+		# В заказе прежней сборки вёсел не было: его и достраивают таким.
+		o.oars = []
+		o.bench = []
+		o.kit = false
+		o.none = (o.get("none", []) as Array) + ["oars"]
+	var wheel: bool = not o.has("rig")  # заказ прежней сборки: штурвал и руль к нему могут уже стоять
 	o.merge(Draft.model(str(o.model), float(o.l)) if Shipwright.PLANS.has(o.get("model", "")) else Draft.like(float(o.l)))
+	if wheel:
+		o.erase("tiller")
+		o.erase("boats")  # там одна шлюпка у берега, как и заказывали
 	line = d.get("line", [])
 	at = G.vec(d.at) if not (d.get("at", []) as Array).is_empty() else Vector3.INF
 	nose = G.vec(d.get("nose", [1, 0, 0]))
@@ -2121,5 +2140,5 @@ func restore(d: Dictionary) -> void:
 		s.add(id, int(d.back[id]))
 	var p: Dictionary = d.get("slip", {})
 	if not p.is_empty():
-		s.site.slip = {"at": G.vec(p.at), "dir": G.vec(p.dir), "n": int(p.n), "done": int(p.done), "last": -1, "g": int(p.get("g", 0))}
+		s.site.slip = {"at": G.vec(p.at), "dir": G.vec(p.dir), "n": int(p.n), "done": int(p.done), "last": -1}
 	_again = true

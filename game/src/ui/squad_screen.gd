@@ -162,7 +162,7 @@ func _show() -> void:
 	var places := _places()
 	var total := 0
 	for s in places:
-		total += s.mates.size()
+		total += s.heads()
 	_tab(Lang.t("Отряд: %d") % total, not _all, func() -> void:
 		_all = false
 		_page = ""
@@ -190,7 +190,7 @@ func _show() -> void:
 	var ship := _s.vessel if _s.sea else null
 	_note.text = _s.note()
 	if ship:
-		_note.text = Lang.t("%s. Рук %d, для полного хода нужно %d. %s") % [Hold.note(ship), _s.mates.size(), int(ship.hands()), _s.note()]
+		_note.text = Lang.t("%s. Рук %d, для полного хода нужно %d. %s") % [Hold.note(ship), _s.heads(), int(ship.hands()), _s.note()]
 	if _s.vigil.note() != "":
 		_note.text = _s.vigil.note() + ". " + _note.text
 	if not _s.yard.line.is_empty():
@@ -249,11 +249,12 @@ func _show() -> void:
 	if _s.breaker.on():
 		_leaving()
 		return
-	_box.add_child(Kit.label(Lang.t("Выбрано: %d из %d") % [_pick.size(), total] if _pick.size() > 1 else str(_pick[0].name), 18, Kit.IV, true))
+	_box.add_child(Kit.label(Lang.t("Выбрано: %d из %d") % [_pick.size(), _mates_in(places)] if _pick.size() > 1 else str(_pick[0].name), 18, Kit.IV, true))
 	if one_place and (_pick.size() == 1 or _pick.size() < _s.mates.size()):
 		_trades(ship)
 	if one_place:
 		_order_rows()
+		_ranks()
 	_serve()
 	if not one_place:
 		_part()
@@ -264,6 +265,14 @@ func _show() -> void:
 	else:
 		_land_orders(ship)
 	_part()
+
+
+## Кому приказывают поимённо: рядовые идут следом за своими старшими.
+static func _mates_in(places: Array[Squad]) -> int:
+	var n := 0
+	for s in places:
+		n += s.mates.size()
+	return n
 
 
 func _people(places: Array[Squad], total: int) -> void:
@@ -288,6 +297,68 @@ func _people(places: Array[Squad], total: int) -> void:
 			_men.add_child(_man("%s: %d" % [_place_name(s), s.mates.size()], s.mates.all(_is_picked), _choose.bind(s.mates.duplicate()), true))
 		for m: Dictionary in s.mates:
 			_men.add_child(_man("%s: %s" % [m.name, _state(m, s)], _is_picked(m), _touch.bind(m, s)))
+		_crowd(s)
+
+
+## Рядовые - группами по службе, а не по одному: их бывает полторы сотни.
+func _crowd(s: Squad) -> void:
+	if s.rest.is_empty():
+		return
+	var guns := s.ranks.count("gun")
+	var left := s.rest.size() - guns
+	var say := func(text: String) -> void:
+		var l := Kit.wrap(text, 15, Color(Kit.IV, 0.85))
+		l.custom_minimum_size = Vector2(320, 0)
+		_men.add_child(l)
+	if s.sea and is_instance_valid(s.vessel):
+		say.call(Lang.t("Матросов у снастей: %d") % left)
+		if guns > 0:
+			say.call(Lang.t("Матросов у пушек: %d") % guns)
+	else:
+		say.call(Lang.t("Моряков в лагере: %d") % s.rest.size())
+	if s.ranks.starved():
+		say.call(Lang.t("Рядовые голодают и тянут вполсилы"))
+
+
+## Дела рядовых и набор в порту.
+func _ranks() -> void:
+	var r := _s.ranks
+	if _s.sea and is_instance_valid(_s.vessel):
+		var c := Complement.of(_s.vessel)
+		_box.add_child(Kit.wrap(Lang.t("Людей с тобой %d. Судну нужно: наименьшее %d, полный ход %d, полная команда %d") % [_s.heads() + 1, c.low, c.work, c.full], 15, Kit.BAD if _s.heads() + 1 < int(c.low) else Color(Kit.IV, 0.85)))
+	if not _s.rest.is_empty():
+		if _s.sea and is_instance_valid(_s.vessel) and Complement.guns(_s.vessel) > 0:
+			var put := func(k: int) -> void:
+				r.lean = k
+				r.share()
+				_say(Lang.t("У снастей %d, у пушек %d") % [_s.rest.size() - r.count("gun"), r.count("gun")], "ok", true)
+			_rows(Lang.t("Матросов по местам"), [[Lang.t("Больше к парусам"), put.bind(0), r.lean == 0], [Lang.t("Поровну"), put.bind(1), r.lean == 1], [Lang.t("Больше к пушкам"), put.bind(2), r.lean == 2]])
+		if not _s.sea:
+			var to := []
+			for o in G.folk.fleet.crews():
+				if is_instance_valid(o.vessel) and not o.mates.is_empty() and o.vessel.global_position.distance_to(_s.depot) < 300.0:
+					to.append([Lang.t("На «%s»") % G.folk.fleet.title(o), func() -> void:
+						r.pass_to(o)
+						_say(Lang.t("На «%s» теперь %d чел., для полного хода нужно %d") % [G.folk.fleet.title(o), o.heads(), int(o.vessel.hands())], "ok", true)])
+			if not to.is_empty():
+				_rows(Lang.t("Моряков из лагеря на судно"), to, 2)
+	var v := Complement.market(G.player.global_position)
+	if not v.is_empty():
+		var most := mini(Complement.pool(v), Complement.limit() - _s.heads())
+		var list := []
+		for n: int in [5, 20, most]:
+			if n <= most and n > 0 and not list.any(func(q: Array) -> bool: return q[2] == n):
+				list.append([Lang.t("Взять %d, монет %d") % [n, n * Complement.fee(v)], func() -> void:
+					var k := Complement.enlist(_s, v, n)
+					_say(Lang.t("Записались моряки: %d. Людей теперь %d") % [k, _s.heads()] if k > 0 else Lang.t("На задаток не хватает монет"), "ok" if k > 0 else "bad", true), n])
+		for q: Array in list:
+			q[2] = false
+		if not list.is_empty():
+			_rows(Lang.t("%s: моряков без судна %d") % [v.name, Complement.pool(v)], list)
+	if _s.rest.size() > 0:
+		_rows("", [[Lang.t("Рассчитать пятерых"), func() -> void:
+			_say(Lang.t("Сошли на берег: %d") % r.pay_off(5), "ok", true)], [Lang.t("Рассчитать половину"), func() -> void:
+			_say(Lang.t("Сошли на берег: %d") % r.pay_off(ceili(_s.rest.size() * 0.5)), "ok", true)]] if not v.is_empty() else [])
 
 
 ## Чем занят и каков: одной строкой.

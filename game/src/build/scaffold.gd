@@ -118,7 +118,6 @@ static func _frame(s: Yard.Ship, o: Dictionary, had: Dictionary) -> Dictionary:
 	var st := _stations(s)
 	var c := {"s": s, "o": o, "xf": xf, "st": st, "had": had, "parts": [], "bad": "", "bays": {}, "stairs": []}
 	var kept: Dictionary = s.keel.data.get("scaf_plan", {}) if not had.is_empty() else {}
-	c.mid = _mid(s)
 	c.ring = kept.get("ring", []) if not kept.is_empty() else _ring(s, st, float(o.get("wide", 0.0)))
 	_nodes(c)
 	c.lv = _levels(c, kept.get("lv", []))
@@ -166,19 +165,8 @@ static func _frame(s: Yard.Ship, o: Dictionary, had: Dictionary) -> Dictionary:
 	return c
 
 
-## Сколько места у штевней оставить стапелю: у большого судна он шире.
-static func _mid(s: Yard.Ship) -> float:
-	var wide := 0.0
-	for id in G.build.structure.near(s.xf.origin, s.len() * 0.5 + 3.0):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.data.get("form", "") == "slipway":
-			wide = maxf(wide, p.size.z)
-	return maxf(MID, wide * 0.5 + 0.17)
-
-
 ## Контур лесов в плане, половина от кормы к носу: [x, z, x, z...]. Берём выпуклую оболочку судна по всей высоте.
 static func _ring(s: Yard.Ship, st: Array, wide: float) -> Array:
-	var mid := _mid(s)
 	var pts := PackedVector2Array()
 	var put := func(p: Vector2) -> void:
 		pts.append(Vector2(p.x, absf(p.y)))
@@ -209,18 +197,18 @@ static func _ring(s: Yard.Ship, st: Array, wide: float) -> Array:
 		x0 = minf(x0, p.x)
 		x1 = maxf(x1, p.x)
 	for x: float in [x0, x1]:
-		put.call(Vector2(x, mid - gap))
+		put.call(Vector2(x, MID - gap))
 	var poly := Geometry2D.offset_polygon(Geometry2D.convex_hull(pts), gap, Geometry2D.JOIN_ROUND)[0]
 	x0 -= gap
 	x1 += gap
 	# Верхняя ветвь оболочки однозначна по x: по ней и идём.
 	var up: Array[Vector2] = []
 	for p in poly:
-		if p.y > mid + 0.02 and p.x > x0 + gap and p.x < x1 - 0.02:
+		if p.y > MID + 0.02 and p.x > x0 + gap and p.x < x1 - 0.02:
 			up.append(p)
 	up.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-	var last := Vector2(x1, mid)
-	var path: Array[Vector2] = [Vector2(x0, up[0].y if not up.is_empty() else mid)]
+	var last := Vector2(x1, MID)
+	var path: Array[Vector2] = [Vector2(x0, up[0].y if not up.is_empty() else MID)]
 	for p in up:
 		while path.size() > 1 and (path[-1] - path[-2]).cross(p - path[-1]) > 0.0:
 			path.pop_back()
@@ -297,12 +285,12 @@ static func _nodes(c: Dictionary) -> void:
 	var zi := half[0].z
 	var zo := outs[0].z
 	var zs: Array[float] = [-zo, -zi]
-	if zi > float(c.mid) + 0.6:
-		var k := maxi(1, ceili((zi - float(c.mid)) / BAY))
+	if zi > MID + 0.6:
+		var k := maxi(1, ceili((zi - MID) / BAY))
 		for i in k:
-			zs.append(-lerpf(float(c.mid), zi, float(k - 1 - i) / k))
+			zs.append(-lerpf(MID, zi, float(k - 1 - i) / k))
 		for i in k:
-			zs.append(lerpf(float(c.mid), zi, float(i) / k))
+			zs.append(lerpf(MID, zi, float(i) / k))
 	zs.append_array([zi, zo])
 	for i in zs.size():
 		c.inn[100 + i] = Vector3(x, 0, zs[i])
