@@ -199,16 +199,10 @@ static func fit(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 # --- вид
 
 
-static var _lock := Mutex.new()  # сетки лепит и рабочий поток, см. Dockside._raise
-
-
 ## Лодка одной сеткой в осях киля. Издали - без шпангоутов и фасок.
 static func mesh(kind: String, near: bool) -> ArrayMesh:
 	var key := [kind, near]
-	_lock.lock()
-	var had: ArrayMesh = _mesh.get(key)
-	_lock.unlock()
-	if had == null:
+	if not _mesh.has(key):
 		var all := Shaped.Soup.new()
 		for q: Array in Dinghy.sample(kind):
 			var d: Dictionary = q[3]
@@ -221,11 +215,8 @@ static func mesh(kind: String, near: bool) -> ArrayMesh:
 			all.c.append_array(s.c)
 			all.uv.append_array(s.uv)
 			all.uv2.append_array(s.uv2)
-		had = Shaped.stepped(all) if near else Shaped.to_mesh(all)
-		_lock.lock()
-		_mesh[key] = had
-		_lock.unlock()
-	return had
+		_mesh[key] = Shaped.stepped(all) if near else Shaped.to_mesh(all)
+	return _mesh[key]
 
 
 static func make(p: Build.Piece) -> Boats:

@@ -674,10 +674,8 @@ static func cap(s: Ship, side: float, row := -1) -> Dictionary:
 		# Угол кормы закрыт стоячим брусом, а у малых судов планширь огибает и транец.
 		var st := s.stations[0]
 		var back := float(st.x) - Shaped.RIB.x * 0.5 - 0.02
-		# Точек столько, чтобы на крутой скуле брус шёл по обводу: по редким он срезал угол и вылезал чёрной полосой внутрь.
-		var fine := clampi(rows * 2, 8, 26)
-		for c in fine + 1:
-			var v := lerpf(0.4, float(rows), c / float(fine))
+		for c in 9:
+			var v := lerpf(0.4, float(rows), c / 8.0)
 			var p := Shaped.spot(st, v, rows)
 			if p.y > pts[0].y - 0.05:
 				break
@@ -1776,10 +1774,6 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 		# На крутом завороте доски встречаются под углом: внахлёст, чтобы между ними не светило.
 		lo[0] -= (lo[1] - lo[0]).normalized() * 0.05
 		hi[0] -= (hi[1] - hi[0]).normalized() * 0.05
-	if kind == "skin" and i == 0 and transom(s) and span.x < float(a.x) + 0.02:
-		# Борт доходит до самого транца: он стоит позади кормового шпангоута, и между ними оставалась щель.
-		lo[0] += (lo[0] - lo[1]).normalized() * (Shaped.RIB.x * 0.5 + 0.03)
-		hi[0] += (hi[0] - hi[1]).normalized() * (Shaped.RIB.x * 0.5 + 0.03)
 	var out := _ribbon(s, lo, hi, Vector3(0, -0.35, side))
 	out.data.merge({"form": kind, "at": [snappedf(span.x, 0.01), snappedf(span.y, 0.01)], "side": int(side), "row": j})
 	if cut and even(s):

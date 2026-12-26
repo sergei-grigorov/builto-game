@@ -33,19 +33,19 @@ static var COATS: Dictionary = Lang.deep({"low": "Днище", "side": "Борт
 ## Готовые расцветки из красок, которые в игре и варят: [название, {часть: цвет}].
 static var DRESS: Dictionary = Lang.deep({
 	"warm": ["Тёплая", {"low": "6e4e38", "side": "", "belt": "7a8045", "edge": "f2ecdf", "up": "", "trim": "45362c", "rail": "f2ecdf", "lid": "b9502f", "in": "", "deck": "", "mast": "", "sail": ""}],
-	"royal": ["Парадная", {"low": "45362c", "side": "c98a2e", "belt": "56603a", "edge": "f2ecdf", "up": "e6b84a", "trim": "2b292b", "rail": "f2ecdf", "lid": "8a3626", "in": "", "deck": "", "mast": "", "sail": ""}],
-	"sea": ["Морская", {"low": "8a3626", "side": "f2ecdf", "belt": "55534f", "edge": "2b292b", "up": "b4b0a8", "trim": "2b292b", "rail": "f2ecdf", "lid": "8a3626", "in": "", "deck": "", "mast": "", "sail": ""}],
-	"dark": ["Тёмная", {"low": "2b292b", "side": "55534f", "belt": "8a3626", "edge": "e6b84a", "up": "45362c", "trim": "2b292b", "rail": "e6b84a", "lid": "8a3626", "in": "", "deck": "", "mast": "", "sail": ""}],
-	"yellow": ["Охра с чёрным", {"low": "6e4e38", "side": "c98a2e", "gun": "e6b84a", "belt": "2b292b", "edge": "2b292b", "up": "55534f", "trim": "2b292b", "rail": "f0d48a", "lid": "8a3626", "in": "", "deck": "", "mast": "", "sail": ""}],
-	"check": ["Чёрная с охрой", {"low": "6e4e38", "side": "2b292b", "gun": "e6b84a", "belt": "2b292b", "edge": "2b292b", "up": "2b292b", "trim": "2b292b", "rail": "e6b84a", "lid": "2b292b", "in": "", "deck": "", "mast": "", "sail": ""}],
-	"white2": ["Чёрная с белым", {"low": "8a3626", "side": "2b292b", "gun": "f2ecdf", "belt": "2b292b", "edge": "f2ecdf", "up": "2b292b", "trim": "2b292b", "rail": "f2ecdf", "lid": "2b292b", "in": "", "deck": "", "mast": "", "sail": ""}],
-	"blue": ["Серая с охрой", {"low": "f2ecdf", "side": "c98a2e", "gun": "e6b84a", "belt": "55534f", "edge": "e6b84a", "up": "85827d", "trim": "2b292b", "rail": "e6b84a", "lid": "b9502f", "in": "", "deck": "", "mast": "", "sail": ""}],
+	"royal": ["Парадная", {"low": "45362c", "side": "c98a2e", "belt": "56603a", "edge": "f2ecdf", "up": "e6b84a", "trim": "2b292b", "rail": "f2ecdf", "lid": "8a3626", "in": "b9502f", "deck": "", "mast": "", "sail": ""}],
+	"sea": ["Морская", {"low": "8a3626", "side": "f2ecdf", "belt": "55534f", "edge": "2b292b", "up": "b4b0a8", "trim": "2b292b", "rail": "f2ecdf", "lid": "8a3626", "in": "f2ecdf", "deck": "", "mast": "", "sail": ""}],
+	"dark": ["Тёмная", {"low": "2b292b", "side": "55534f", "belt": "8a3626", "edge": "e6b84a", "up": "45362c", "trim": "2b292b", "rail": "e6b84a", "lid": "8a3626", "in": "8a3626", "deck": "", "mast": "", "sail": ""}],
+	"yellow": ["Охра с чёрным", {"low": "6e4e38", "side": "c98a2e", "gun": "e6b84a", "belt": "2b292b", "edge": "2b292b", "up": "55534f", "trim": "2b292b", "rail": "f0d48a", "lid": "8a3626", "in": "8a3626", "deck": "", "mast": "", "sail": ""}],
+	"check": ["Чёрная с охрой", {"low": "6e4e38", "side": "2b292b", "gun": "e6b84a", "belt": "2b292b", "edge": "2b292b", "up": "2b292b", "trim": "2b292b", "rail": "e6b84a", "lid": "2b292b", "in": "8a3626", "deck": "", "mast": "", "sail": ""}],
+	"white2": ["Чёрная с белым", {"low": "8a3626", "side": "2b292b", "gun": "f2ecdf", "belt": "2b292b", "edge": "f2ecdf", "up": "2b292b", "trim": "2b292b", "rail": "f2ecdf", "lid": "2b292b", "in": "56603a", "deck": "", "mast": "", "sail": ""}],
+	"blue": ["Серая с охрой", {"low": "f2ecdf", "side": "c98a2e", "gun": "e6b84a", "belt": "55534f", "edge": "e6b84a", "up": "85827d", "trim": "2b292b", "rail": "e6b84a", "lid": "b9502f", "in": "b9502f", "deck": "", "mast": "", "sail": ""}],
 	"green": ["Зелёная", {"low": "45362c", "side": "", "gun": "", "belt": "56603a", "edge": "f0d48a", "up": "56603a", "trim": "45362c", "rail": "f0d48a", "lid": "8a3626", "in": "", "deck": "", "mast": "", "sail": ""}],
 	"olive": ["Оливковая", {"low": "2b292b", "side": "9a6a48", "gun": "", "belt": "7a8045", "edge": "f2ecdf", "up": "7a8045", "trim": "45362c", "rail": "f2ecdf", "lid": "7a8045", "in": "", "deck": "", "mast": "", "sail": ""}],
 	"red": ["Красная", {"low": "f2ecdf", "side": "", "gun": "", "belt": "b9502f", "edge": "e6b84a", "up": "b9502f", "trim": "45362c", "rail": "e6b84a", "lid": "b9502f", "in": "", "deck": "", "mast": "", "sail": ""}],
 	"tar": ["Смолёная", {"low": "2b292b", "side": "45362c", "gun": "45362c", "belt": "f2ecdf", "edge": "2b292b", "up": "6e4e38", "trim": "2b292b", "rail": "9a6a48", "lid": "8a3626", "in": "", "deck": "", "mast": "", "sail": ""}],
 	"white": ["Белый борт", {"low": "7a8045", "side": "f2ecdf", "gun": "f2ecdf", "belt": "2b292b", "edge": "c98a2e", "up": "f2ecdf", "trim": "2b292b", "rail": "f2ecdf", "lid": "2b292b", "in": "", "deck": "", "mast": "", "sail": ""}],
-	"line": ["Линейная", {"low": "8a5236", "side": "2b292b", "gun": "e6b84a", "belt": "2b292b", "edge": "2b292b", "up": "2b292b", "trim": "2b292b", "rail": "e6b84a", "lid": "2b292b", "in": "", "deck": "", "mast": "e6b84a", "sail": ""}],
+	"line": ["Линейная", {"low": "8a5236", "side": "2b292b", "gun": "e6b84a", "belt": "2b292b", "edge": "2b292b", "up": "2b292b", "trim": "2b292b", "rail": "e6b84a", "lid": "2b292b", "in": "b9502f", "deck": "", "mast": "e6b84a", "sail": ""}],
 	"plain": ["Дерево", {"low": "", "side": "", "belt": "", "edge": "", "up": "", "trim": "", "rail": "", "lid": "", "in": "", "deck": "", "mast": "", "sail": ""}],
 })
 
@@ -3214,7 +3214,7 @@ func coat(p: Build.Piece, crown: Dictionary, line: int) -> Dictionary:
 					key = "belt"
 				elif row < _wet:
 					key = "low"
-			got = {"paint": c[key], "lining": "#" + str(c["in"]) if str(c["in"]) != "" else ""}
+			got = {"paint": c[key], "lining": c["in"]}
 		"port":
 			got = {"paints": _tones({"frame": c.rail} if p.data.has("pane") else {"lid": c.lid, "frame": c.trim})}
 		"cap", "keel", "rudder":

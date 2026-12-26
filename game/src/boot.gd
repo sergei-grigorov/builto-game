@@ -5,8 +5,6 @@ var _ui: CanvasLayer
 var _root: Control
 var _game: Game
 var _ready_art := false
-var art := 0.0  # сколько моделей готово, 0..1
-var kept: Array[Resource] = []  # прочитано заранее, см. launch.gd
 
 
 func _ready() -> void:
@@ -14,28 +12,15 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	Options.load_all()
 	var a := OS.get_cmdline_user_args()
-	var steps: Array[Callable] = [Items.setup, Recipes.setup]
-	if a.has("--auto"):
-		steps.append_array(G.art_steps())
-		for f in steps:
-			f.call()
-	else:
-		# Меню уже на экране и живое, а модели лепятся под ним понемногу. Нажали «Играть» раньше - дощечка дождётся.
+	if not a.has("--auto"):
+		# Сперва показать меню, потом читать модели: иначе после запуска экран стоит пустым.
 		_menu()
 		await get_tree().process_frame
-		steps.append_array(G.art_steps())
-		steps.append_array(Warm.paints())
-		steps.append(func() -> void: Kit.loading(" ").free())  # буквы и дощечки готовы заранее
-		var until := Time.get_ticks_usec() + 14000
-		for i in steps.size():
-			steps[i].call()
-			art = float(i + 1) / steps.size()
-			if Time.get_ticks_usec() > until:
-				await get_tree().process_frame
-				until = Time.get_ticks_usec() + (8000 if _ui else 30000)  # меню отвечает пальцу, а под дощечкой спешим
+		await get_tree().process_frame
+	Items.setup()
+	Recipes.setup()
+	G.load_art()
 	Options.apply()
-	G.job(Dinghy.warm)
-	kept.clear()
 	_ready_art = true
 	if a.has("--auto"):
 		add_child((load("res://tests/auto.gd") as GDScript).new())
@@ -184,22 +169,20 @@ func _play(w: Dictionary) -> void:
 	# Экран загрузки - сразу под палец: мир начинает строиться только со следующего кадра.
 	var cover := CanvasLayer.new()
 	cover.layer = 25
-	var board := Kit.loading(w.name)
-	cover.add_child(board)
+	cover.add_child(Kit.loading(w.name))
 	add_child(cover)
 	_ui.queue_free()
 	_ui = null
 	while not _ready_art:
-		(board.get_meta("bar") as Fence).value = art * Game.ART
 		await get_tree().process_frame
-	(board.get_meta("bar") as Fence).value = Game.ART
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_game = Game.new()
-	_game.board = cover
 	add_child(_game)
 	_game.left.connect(_back)
 	_game.start(w.dir, w.name, int(w.seed), int(w.get("v", 1)))
+	await get_tree().process_frame
+	cover.queue_free()
 
 
 func _back() -> void:

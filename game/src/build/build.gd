@@ -242,7 +242,7 @@ func drawn(ids: Array) -> bool:
 		if parts.has(id):
 			seen[(parts[id] as Piece).rk] = true
 	for k: Vector3i in seen:
-		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k or not _regions[k].get("seen", false) or int(_regions[k].get("whole", 0)) > Time.get_ticks_msec()):
+		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k or not _regions[k].get("seen", false)):
 			return false
 	return true
 
@@ -261,7 +261,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -378,7 +378,6 @@ func _sleep_region(k: Vector3i) -> void:
 	for m: String in r.mm:
 		r.mm[m].queue_free()
 	r.mm.clear()
-	r.sums.clear()
 	r.erase("cast_key")
 	if r.get("cast"):
 		(r.cast as Node).queue_free()
@@ -684,7 +683,7 @@ func _begin(k: Vector3i) -> Dictionary:
 	r.dirty = false
 	var painted := false
 	for id: int in r.ids:
-		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
+		if (parts[id] as Piece).data.has("paint"):
 			painted = true
 			break
 	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
@@ -714,12 +713,12 @@ func _gather(j: Dictionary, until: float) -> bool:
 					if not groups.has(far[0]):
 						groups[far[0]] = PackedFloat32Array()
 					groups[far[0]].append_array(_pack([far[1]], painted, Color.WHITE))
-		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != Build._tone(p):
+		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != str(p.data.get("paint", "")):
 			p.looks.clear()
 			p.looks_xf = p.xf
 			p.looks_size = p.size
 			p.looks_mesh = p.mesh
-			p.looks_paint = Build._tone(p)
+			p.looks_paint = str(p.data.get("paint", ""))
 		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			continue
 		if Shaped.of(p.data):
@@ -745,21 +744,6 @@ func _gather(j: Dictionary, until: float) -> bool:
 				groups[q[0]] = (q[1] as PackedFloat32Array).duplicate()
 	j.i = i
 	return i >= ids.size()
-
-
-static func _tone(p: Piece) -> String:
-	return "%s%s%s" % [p.data.get("paint", ""), p.data.get("back", ""), p.data.get("face", "")]
-
-
-## Крашеная с одной стороны деталь - две половины: лицо своим цветом, изнанка своим.
-static func _sided(out: Array, p: Piece, m: String, at: Transform3D, painted: bool) -> void:
-	var f := int(p.data.get("face", 0))
-	if not painted or f == 0 or not p.data.has("paint") and not p.data.has("back"):
-		out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
-		return
-	for front: bool in [true, false]:
-		var c := str(p.data.get("paint" if front else "back", ""))
-		out.append([Paint.half(m, f, front), _pack([at], true, Paint.over(Color(c), G.mesh(m), m) if c != "" else Color.WHITE)])
 
 
 ## Из каких моделей складывается вид детали: [имя, числа для MultiMesh]. С «~» - то, что рисует только тень.
@@ -793,11 +777,6 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 			# Каменный дом изнутри оштукатурен: голая кладка выглядела бы рисунком на ровной стене.
 			var inn := p.xf.basis.z * -float(p.data.out)
 			out.append(["p_plaster_far", _pack([Transform3D(p.xf.basis * Basis.from_scale(snug("plaster", Vector3(p.size.x, p.size.y, 0.05))), p.xf.origin + inn * (p.size.z * 0.5 - 0.005))], painted, Color.WHITE)])
-	if lod < 2 and painted and str(p.data.get("skin", "")) == "board" and p.data.has("back"):
-		# Дощатый дом обшит и изнутри: некрашеными досками.
-		var inn := Trims.clad(p.xf, p.size, {"skin": "board", "out": -int(p.data.get("out", -1))})
-		if G.has_mesh(inn[0]):
-			out.append([inn[0], _pack(inn[1], true, Paint.over(Color(str(p.data.back)), G.mesh(inn[0]), inn[0]))])
 	if p.size.y < 0.6 and p.size.z < 0.6 and not p.data.has("ring") and G.has_mesh(p.mesh + "_grout"):
 		# Кладка: вблизи в швах виден раствор, дальше камни сходятся вплотную.
 		var over := Basis.from_scale(Vector3(1.0 + 0.016 / p.size.x, 1.0 + 0.012 / p.size.y, 1.0))
@@ -808,7 +787,7 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
 	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign") and not p.data.has("trim"):
-		_sided(out, p, m, at, painted)
+		out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
 	if sm == "p_course" and lod > 1:
 		out.append(["p_course0", _pack(skin[1], painted, Paint.tint(p, "p_course0") if painted else Color.WHITE)])
 	elif sm in ["p_curb", "p_course"]:
@@ -859,23 +838,10 @@ func _finish(j: Dictionary) -> void:
 				cast[own[0]] = PackedFloat32Array()
 			cast[own[0]].append_array(_pack([own[1]], false, Color.WHITE))
 	_mould_shade(j.k, cast)
-	# Сменилась только подробность, а не постройка: прежний вид тает в новый.
-	var look := int(j.lod) * 2 + int(j.clad)
-	var soft: bool = r.get("seen", false) and r.get("look", look) != look
-	r.look = look
-	for n: Variant in r.get("ghosts", []):
-		if is_instance_valid(n):
-			(n as Node).queue_free()
-	r.ghosts = []
 	for m: String in r.mm.keys():
-		if soft and (not groups.has(m) or hash(groups[m]) != r.sums.get(m, 0)) and Melt.able(r.mm[m]):
-			r.ghosts.append(r.mm[m])
-			Melt.away(r.mm[m])
-			r.mm.erase(m)
-		elif not groups.has(m):
+		if not groups.has(m):
 			r.mm[m].queue_free()
 			r.mm.erase(m)
-	var born: Array[MultiMeshInstance3D] = []
 	for m: String in groups:
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
@@ -889,30 +855,18 @@ func _finish(j: Dictionary) -> void:
 			add_child(n)
 			r.mm[m] = n
 			Shade.cast(n, false)
-			born.append(n)
 		var tinted: bool = j.painted
 		if n.multimesh.use_colors != tinted:
 			n.multimesh.instance_count = 0
 			n.multimesh.use_colors = tinted
 		var f: PackedFloat32Array = groups[m]
-		var sum := hash(f)
-		if n.multimesh.instance_count == 0 or r.sums.get(m, 0) != sum:
-			n.multimesh.instance_count = f.size() / (16 if tinted else 12)
-			n.multimesh.buffer = f
-			r.sums[m] = sum
-	if soft:
-		for n in born:
-			Melt.show(n)
+		n.multimesh.instance_count = f.size() / (16 if tinted else 12)
+		n.multimesh.buffer = f
 	r.ready = true
 	if r.get("seen", false):
 		for n: Variant in j.nodes:
 			if is_instance_valid(n):
-				var own: bool = not (n is Fitted and (n as Fitted).lean)
-				if soft and not own and (n as Node3D).visible:
-					# Окно прячется, когда его простая модель проявилась вся.
-					(n as Node).create_tween().tween_callback(func() -> void: (n as Node3D).visible = (n as Node3D).visible and not (n as Fitted).lean).set_delay(Melt.LAST)
-				else:
-					(n as Node3D).visible = own
+				(n as Node3D).visible = not (n is Fitted and (n as Fitted).lean)
 	elif j.get("now", true) or r.get("solo", false) and _towns_only(r):
 		_veil(j.k, true)
 	else:
@@ -1034,16 +988,11 @@ func _shade_near(k: Vector3i, r: Dictionary) -> void:
 ## Показать или скрыть всё, что нарисовано на участке.
 func _veil(k: Vector3i, on: bool) -> void:
 	var r: Dictionary = _regions[k]
-	# Вдали постройка проступает, а не выскакивает; у самых ног ждать нечего.
-	var soft: bool = on and not r.get("seen", false) and G.player.active and _region_gap(k) > STEPS[1]
 	r.seen = on
 	if on:
 		r.erase("since")
 	for m: String in r.mm:
 		(r.mm[m] as Node3D).visible = on
-		if soft and not (r.mm[m] as Node).has_meta("melt"):
-			Melt.show(r.mm[m])
-			r.whole = Time.get_ticks_msec() + int(Melt.LAST * 1000.0) + 60
 	_shade_near(k, r)
 	if r.get("room") != null:
 		(r.room as Node3D).visible = on
@@ -1101,47 +1050,12 @@ func _reveal(k: Vector3i) -> void:
 		_veil(q, true)
 
 
-static var _carved: Dictionary = {}  # метка рубленой детали -> сетка
-
-
-static func _carve_key(p: Piece) -> int:
-	return hash([p.item, p.data.get("cuts"), p.data.get("tips"), p.size])
-
-
-## Готовы ли сетки рубленых деталей участка. Вырезать полсотни брёвен в одном кадре - рывок, поэтому режет поток.
-func _carve(j: Dictionary) -> bool:
-	if j.has("carving"):
-		return j.carving.done
-	var had: Dictionary = _regions[j.k].get("hewn", {})
-	var list := []
-	for k: Variant in j.hewn:
-		var p: Piece = j.hewn[k]
-		if not had.has(k) and not _carved.has(_carve_key(p)):
-			list.append([_carve_key(p), p.item, p.size, (p.data.get("cuts", []) as Array).duplicate(true), (p.data.get("tips", [0.0, 0.0]) as Array).duplicate()])
-	if list.size() < 3:
-		return true
-	var box := {"done": false}
-	j.carving = box
-	G.job(func() -> void:
-		var out := {}
-		for q: Array in list:
-			if not out.has(q[0]):
-				out[q[0]] = Notch.make(q[1], q[2], q[3], q[4])
-		(func() -> void:
-			if _carved.size() > 600:
-				_carved.clear()
-			_carved.merge(out)
-			box.done = true).call_deferred())
-	return false
-
-
 ## Рубленые детали рисуются каждая своей сеткой. was - прежние узлы: номер -> [узел, метка состояния].
 static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dictionary:
 	var out := {}
 	for k: Variant in now:
 		var p: Piece = now[k]
-		var two: bool = p.data.has("face") and (p.data.has("paint") or p.data.has("back"))
-		var sign_ := hash([p.data.get("cuts"), p.data.get("tips"), p.size, Build._tone(p) if two else ""])
+		var sign_ := hash([p.data.get("cuts"), p.data.get("tips"), p.size])
 		var q: Array = was.get(k, [])
 		if q.is_empty():
 			var n := MeshInstance3D.new()
@@ -1151,15 +1065,9 @@ static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dicti
 			q = [n, 0]
 		if q[1] != sign_:
 			q[1] = sign_
-			q[0].mesh = _carved[_carve_key(p)] if _carved.has(_carve_key(p)) else Notch.make(p.item, p.size, p.data.get("cuts", []), p.data.get("tips", [0.0, 0.0]))
+			q[0].mesh = Notch.make(p.item, p.size, p.data.get("cuts", []), p.data.get("tips", [0.0, 0.0]))
 			q[0].transform = p.xf
-			if two:
-				q[0].mesh = Paint.baked(q[0].mesh, int(p.data.face), str(p.data.get("paint", "")), str(p.data.get("back", "")), "hewn" + p.item)
-		if two:
-			q[0].set_instance_shader_parameter("tint", Color.WHITE)
-			if q.size() < 3:
-				q.append(true)
-		elif p.data.has("paint") or q.size() > 2:
+		if p.data.has("paint") or q.size() > 2:
 			q[0].set_instance_shader_parameter("tint", Paint.over(Color(str(p.data.paint)), q[0].mesh, "hewn" + p.item) if p.data.has("paint") else Color.WHITE)
 			if q.size() < 3:
 				q.append(true)
@@ -1749,11 +1657,8 @@ func _process(dt: float) -> void:
 		elif _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))) and not (_slow.nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			var j := _slow
 			_slow = {}
-			if _carve(j):
-				j.now = false
-				_finish(j)
-			else:
-				_slow = j  # рубленые брёвна ещё режет рабочий поток: участок пока стоит прежним
+			j.now = false
+			_finish(j)
 		G.spent(began)
 
 
