@@ -90,14 +90,17 @@ func _arm(p: Node3D) -> MeshInstance3D:
 func shirt(c: Color) -> void:
 	_ar.set_instance_shader_parameter("shirt", c)
 	_al.set_instance_shader_parameter("shirt", c)
-	if G.player and G.player.body:
-		G.player.body.shirt(c)
+	if G.player and G.player.body and not G.player.bag.wear.body.is_empty():
+		G.player.body.shirt(c)  # своя куртка поверх формы
 
 
 ## Взять в руки то, что лежит в петле.
 func refresh() -> void:
 	var b := G.player.bag
-	var c := Color("6b7849")
+	var suit := Dress.mine()
+	var c := Dress.sleeve(suit)
+	if G.player.body:
+		G.player.body.don(suit)
 	if not b.wear.body.is_empty():
 		c = {"coat_fur": Color("7a5a3e"), "coat_leather": Color("8a5a34"), "shirt": Color("c9b48a")}.get(b.wear.body.id, c)
 	shirt(c)

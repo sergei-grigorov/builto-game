@@ -185,8 +185,8 @@ func brave(p: Vector3) -> void:
 
 ## Кто из отряда это видел: настроение падает, а кто-то собирает вещи. Ушедший расскажет там, где осядет.
 func _mates(v: Dictionary, what: String) -> bool:
-	if not SHOCK.has(what):
-		return false
+	if not SHOCK.has(what) or War.stance(G.folk.elder.village(), v) == "foe":
+		return false  # гражданин бьёт врагов своей деревни: люди это понимают
 	var me := G.player.global_position
 	var out := []
 	var saw := 0

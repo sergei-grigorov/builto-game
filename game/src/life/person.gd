@@ -51,6 +51,7 @@ const SKIRTS: Array[String] = ["b5583f", "4f8f8a", "35557f", "6b7f4a"]
 const HAIR: Array[String] = ["5b3a25", "2f2622", "a35a2c", "c9a05a", "8e8b88"]
 
 var wear := ""  # особая одежда: стражник, матрос, капитан
+var dressed := ""  # что на нём сейчас, см. Dress
 
 
 ## Рубаха; у молодой женщины этой краской идёт юбка, а светлая слилась бы с передником.
@@ -94,17 +95,11 @@ func setup(v: Dictionary, i: int) -> void:
 	add_child(cs)
 	_sk = Limbs.new()
 	add_child(_sk)
-	var look: Array = ["woman0", "woman1", "woman0"] if woman else ["man0", "man1", "man2"]
-	var body: String = look[(seed_v / 23) % 3]
-	if not woman:
-		body = wear if wear != "" else {"farmer": "man2", "smith": "smith", "fisher": "sailor"}.get(role, body)
-	_sk.setup(body, G.meta.rig, G.meta.parent, "person")
-	var pal: Array = Folk.STYLE[v.style].cloth
-	var mi := _sk.mi
-	mi.set_instance_shader_parameter("shirt", Color(UNIFORM[body][0]) if UNIFORM.has(body) else top(seed_v, body, pal))
-	mi.set_instance_shader_parameter("pants", Color(UNIFORM[body][1]) if UNIFORM.has(body) else legwear(seed_v, woman))
-	mi.set_instance_shader_parameter("skin", Folk.STYLE[v.style].skin * lerpf(0.92, 1.0, float(seed_v % 100) / 100.0))
-	mi.set_instance_shader_parameter("hair", Color(HAIR[-1]) if Kin.grey(v, i) else mane(seed_v, v))
+	var l := Dress.look(v, i, role, wear)
+	_sk.lazy = true
+	_sk.setup(l.name, G.meta.rig, G.meta.parent, "person")
+	Dress.paint(_sk.mi, l)
+	dressed = l.sign + l.name
 	_full = lerpf(0.94, 1.04, float((seed_v / 19) % 100) / 100.0)
 	scale = Vector3.ONE * _full
 	var at := BoneAttachment3D.new()
@@ -180,10 +175,7 @@ func make_kid(k: float) -> void:
 	kid = true
 	role = "child"
 	grow(k)
-	_sk.become("girl" if woman else "boy")
-	_sk.mi.set_instance_shader_parameter("hair", mane(seed_v, village))
-	if woman:
-		_sk.mi.set_instance_shader_parameter("shirt", top(seed_v, "woman0", []))
+	Dress.don(self, Dress.of(self))
 
 
 ## Ребёнок растёт: k - сколько успел, 0..1.
@@ -195,6 +187,85 @@ func flee(from: Vector3) -> void:
 	_drop_steps()
 	_scare = 3.5
 	_goal = global_position + ((global_position - from) * Vector3(1, 0, 1)).normalized() * 14.0
+
+
+## Детей ранить нельзя никому и ничем: ребёнок пугается, кричит и бежит к взрослым. who - кто напугал, если это игрок, взрослые вступятся.
+## hit - задел самого ребёнка, а не замахнулся рядом.
+func startle(from: Vector3, who: Node3D = null, hit := true) -> void:
+	if not kid or dead:
+		return
+	var fresh := _scare < 2.0
+	if alarm.is_empty() and not tied and collision_layer != 0:
+		if state in ["sleep", "sit"] or _lying:
+			_get_up()
+		state = "walk"
+		_talk = 0.0
+		var to := _to_grown(from)
+		if to == Vector3.INF:
+			flee(from if G.flat(from - global_position).length() > 0.3 else global_position + global_basis.z)
+		else:
+			_drop_steps()
+			_goal = to
+			_scare = clampf(G.flat(to - global_position).length() / 4.6 + 1.0, 3.5, 9.0)
+	if not fresh:
+		return
+	G.snd.say(self, "hurt", 4.0)
+	if who == G.player:
+		_defended(hit)
+
+
+## К кому бежать: ближайший взрослый, но не мимо того, кто напугал. Встать у него за спиной.
+func _to_grown(from: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var bd := 34.0
+	var off := (global_position - from) * Vector3(1, 0, 1)
+	for q in G.folk.people:
+		if not is_instance_valid(q) or q.kid or q.guest or q.dead or not is_same(q.village, village) or q.brain is War.Warrior:
+			continue
+		var v := (q.global_position - global_position) * Vector3(1, 0, 1)
+		if v.length() > bd or off.length() < 12.0 and v.length() > 1.0 and v.normalized().dot(off.normalized()) < -0.2:
+			continue
+		bd = v.length()
+		best = q.global_position + ((q.global_position - from) * Vector3(1, 0, 1)).normalized() * 1.4
+	return best
+
+
+## Взрослые вступаются за ребёнка: на замах злятся, за попадание спрос как за удар.
+func _defended(hit: bool) -> void:
+	if village.is_empty() or guest or not G.folk.trial.now.is_empty():
+		return
+	var near: Array[Person] = []
+	for q in G.folk.people:
+		if is_instance_valid(q) and _adult_near(q):
+			near.append(q)
+	if near.is_empty():
+		return
+	near.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+	G.snd.say(near[0], "no", 3.0)
+	G.say(Lang.t("%s: не тронь ребёнка!") % near[0].pname, "bad")
+	village.rep = int(village.rep) - (15 if hit else 4)
+	if hit:
+		G.folk.gossip.bad(village, "hit", 15, true, {"saw": near[0].index, "victim": index, "proof": 1.0})
+	if G.folk.trial.now.is_empty():
+		_rile(12.0 if hit else 5.0)
+
+
+func _adult_near(q: Person) -> bool:
+	return is_same(q.village, village) and not q.kid and not q.guest and not q.dead and q.brain == null and q.state != "sleep" and q.global_position.distance_to(global_position) < 18.0
+
+
+## Взрослые рядом злятся. Дети не дерутся: им бы за чью-нибудь спину.
+func _rile(t: float) -> void:
+	for q in G.folk.people:
+		if is_instance_valid(q) and q.village == village and not q.kid and q.global_position.distance_to(global_position) < 18.0:
+			q._angry = t
+
+
+## Игрок замахнулся на человека: дети рядом разбегаются.
+static func scatter(at: Vector3) -> void:
+	for q: Person in G.folk.people.duplicate():
+		if is_instance_valid(q) and q.kid and not q.dead and q.global_position.distance_to(at) < 6.0:
+			q.startle(G.player.global_position, G.player, false)
 
 
 var _leap := 0.0  # отбегает от падающего дерева
@@ -236,6 +307,7 @@ func _want_tool() -> String:
 	return "rod" if role == "fisher" else Folk.arm(village, {"farmer": "hoe", "builder": "hammer", "smith": "hammer", "hunter": "axe"}.get(role, ""))
 
 
+var hover := 0.0  # сколько ещё ждать, пока под ногами появится мостовая
 var _acc := 0.0
 var _dodge := 0.0
 var _hand := 1.0
@@ -256,6 +328,12 @@ func _physics_process(dt: float) -> void:
 			return
 		dt = _acc
 		_acc = 0.0
+	if hover > 0.0:
+		# Стоит на мостовой, а её плит ещё нет: мир только собирается. Ждёт, а не проваливается на дно под набережной.
+		hover -= dt
+		if G.ray(global_position + Vector3(0, 0.5, 0), global_position - Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty():
+			return
+		hover = 0.0
 	if not G.terrain.loaded(global_position):
 		if not _way.is_empty():
 			# Дома, к чьей двери шёл, здесь ещё нет. Иначе на краю построенной земли его водило бы туда-сюда: дорожкой к двери, делом обратно.
@@ -1746,7 +1824,7 @@ func _lie_down() -> void:
 	_yaw = rotation.y
 	_flat_out()
 	if _padded:
-		if _hat and _hat.visible or _sk._name == "man2_bare":
+		if _hat and _hat.visible or _sk._name == "man2_bare" or _sk._name.contains(":straw:") and _sk._name.ends_with("_bare"):
 			_hat.position = Vector3(0.62, 0.02, -0.55)
 			_hat.visible = true
 		if _pad == null:
@@ -1779,9 +1857,9 @@ func _flat_out() -> void:
 	_sk.shift("hips", Vector3.ZERO, 1.0)
 	_shut_eyes(true)
 	var bare := _sk._name + "_bare"
-	if G._people.has(bare):
+	if _sk._name.begins_with("w:") or G._people.has(bare):
 		_sk.become(bare)
-		if _hat == null and bare == "man2_bare":
+		if _hat == null and (bare == "man2_bare" or bare.contains(":straw:")):
 			_hat = G.model("hat", self)
 			_hat.visible = false
 		if _hat and _hat_at != Vector3.INF:
@@ -1909,6 +1987,9 @@ func _arrive() -> void:
 
 
 func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
+	if kid:
+		startle(_from, who)
+		return
 	if who is Person and (brain is War.Warrior or (who as Person).brain is War.Warrior):
 		dmg = G.folk.war.soften(self, dmg)
 		if dmg <= 0.0:
@@ -1930,9 +2011,7 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		G.folk.gossip.bad(village, "hit", 15, true, how)
 		if G.folk.trial.now.is_empty():  # повели к старосте - самосуда не будет
 			_angry = 14.0
-			for q in G.folk.people:
-				if q.village == village and q.global_position.distance_to(global_position) < 18.0:
-					q._angry = 12.0
+			_rile(12.0)
 		G.say(Lang.t("Жители это запомнят"), "bad")
 	if hp <= 0.0:
 		dead = true

@@ -422,7 +422,7 @@ func _war() -> void:
 			break
 	print("    после боя: дань %s, пусто %s, жителей %d, войны %s, отношение %d, день %.2f, последний счёт %s" % [w.get("lord", "-"), w.has("empty"), int(w.pop), G.folk.war.wars, G.folk.war.value(v, w), G.sky.time, G.folk.war.when.get(War.key(v, w), "-")])
 	T.ok(w.get("lord", "") == v.id and E.trust() > trust, "победили: %s, доверие %.0f -> %.0f" % [E.ties.regard(v, w), trust, E.trust()])
-	# Горстка людей не бьётся, а откупается: один раз, без дани на будущее.
+	# Горстка людей не бьётся, а откупается и дальше платит дань.
 	w.erase("lord")
 	w.pop = 3
 	w.coins = 60
@@ -432,7 +432,8 @@ func _war() -> void:
 	G.folk.war.strike(v, w)
 	await T.sec(0.3)
 	print("    откуп: война %s, дань %s, доверие %.2f -> %.2f" % [G.folk.war.at_war(v, w), w.get("lord", "-"), trust, E.trust()])
-	T.ok(not G.folk.war.at_war(v, w) and w.get("lord", "") != v.id and int(v.coins) == 120 and int(w.coins) == 40 and E.trust() > trust, "малая деревня откупилась: монет %d и %d, доверие %.0f -> %.0f" % [int(v.coins), int(w.coins), trust, E.trust()])
+	T.ok(not G.folk.war.at_war(v, w) and w.get("lord", "") == v.id and int(v.coins) == 120 and int(w.coins) == 40 and E.trust() > trust, "малая деревня откупилась: монет %d и %d, доверие %.0f -> %.0f" % [int(v.coins), int(w.coins), trust, E.trust()])
+	w.erase("lord")
 	G.folk.war.declare(v, w, "проверка")
 	v.erase("peace_at")
 	v.coins = 200

@@ -7,6 +7,7 @@ var names: Array = []
 var joints: PackedVector3Array
 var _name := ""
 var _far := false
+var lazy := false  # подробное тело складывать в стороне, а до того показывать простое: см. Dress.soon
 var _idx: Dictionary = {}
 
 
@@ -14,7 +15,8 @@ var _idx: Dictionary = {}
 func setup(name: String, bones: Array, parents: Dictionary, material: String) -> void:
 	_name = name
 	names = bones
-	var m := G.people(name)
+	_wait()
+	var m := G.people(name + ("_far" if _far else ""))
 	joints = m.get_meta("joints")
 	for b in bones.size():
 		_idx[bones[b]] = b
@@ -62,7 +64,13 @@ func strip(kind: String) -> void:
 ## Другое тело на тех же костях.
 func become(name: String) -> void:
 	_name = name
+	_wait()
 	mi.mesh = G.people(_name + ("_far" if _far else ""))
+
+
+func _wait() -> void:
+	if lazy and not _far and _name.begins_with("w:") and not Dress.soon(_name):
+		_far = true
 
 
 ## Близко ли глаза. Обратно к простому телу - на пару шагов дальше, чем к подробному: на границе никто не мигает.
@@ -71,7 +79,7 @@ func near(dist: float, edge: float) -> void:
 	if cast != (mi.layers & Shade.LAYER != 0):
 		Shade.cast(mi, cast)
 	var on := dist < edge * (1.0 if _far else 1.18)
-	if on == _far:
+	if on == _far and (not on or not _name.begins_with("w:") or Dress.soon(_name)):
 		_far = not on
 		mi.mesh = G.people(_name + ("_far" if _far else ""))
 

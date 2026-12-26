@@ -233,8 +233,8 @@ static func ascent(b: Dictionary, from: Vector3, to: Vector3) -> Vector3:
 	var a := x.affine_inverse() * from
 	var c := x.affine_inverse() * to
 	var half := float(p.len) * 0.5 - 1.0
-	if c.z > Port.DEEP or c.y < -0.7 or a.y > -0.35 and a.z < Port.DEEP + 0.6:
-		return Vector3.INF  # не на набережную или уже на ней
+	if c.z > Port.DEEP or c.y < -0.7 or a.z < Port.DEEP:
+		return Vector3.INF  # не на набережную, уже на ней или с воды: оттуда в обход берега не гоняют
 	var r: Array = _ramps.get(b.id, [])
 	if r.is_empty():
 		for k in int(half * 2.0) + 1:

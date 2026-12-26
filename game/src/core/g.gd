@@ -349,6 +349,7 @@ static func bye() -> void:
 		_mold_id = RID()
 	_models.clear()
 	_people.clear()
+	Dress.bye()
 	_mats.clear()
 	_icons.clear()
 	Kit._font = null
@@ -416,7 +417,7 @@ static func has_mesh(name: String) -> bool:
 
 
 static func people(name: String) -> Mesh:
-	return _people[name]
+	return Dress.mesh(name) if name.begins_with("w:") else _people[name]
 
 
 const PAINTS: Dictionary = {

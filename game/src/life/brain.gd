@@ -79,8 +79,12 @@ static func spawn(v: Dictionary, i: int, role: String, p: Vector3, b: Brain) -> 
 	q.brain = b
 	b.ghost = true
 	G.folk.add_child(q)
-	p.y = footing(p) + 0.3
+	var y := footing(p)
+	q.hover = 12.0 if y > G.world.top(p.x, p.z) + 0.05 else 0.0
+	p.y = y + 0.3
 	q.global_position = p
 	q.reset_physics_interpolation()
+	if b is Mate:
+		Dress.don(q, Dress.of(q))  # вернулся на глаза уже одетым
 	G.folk.people.append(q)
 	return q
