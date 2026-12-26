@@ -6,7 +6,7 @@ class_name Jamb
 ## косяков на высотах SPAN * k / STEPS, top - есть ли притолока (в низком фальшборте её нет), deep - толщина стены}.
 
 const WIDE := 0.80
-const TALL := 1.84
+const TALL := 1.95
 const SPAN := 2.10
 const STEPS := 6
 const FREE := 0.65  # от косяка до угла судна и до конца балкона

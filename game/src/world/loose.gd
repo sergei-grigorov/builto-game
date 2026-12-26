@@ -8,11 +8,6 @@ const FAR := 52.0
 
 var _far: Array[Dictionary] = []
 var _tick := 0.0
-var litter := Litter.new()
-
-
-func _ready() -> void:
-	add_child(litter, false, Node.INTERNAL_MODE_BACK)  # среди вещей его не видно
 
 
 func size_of(st: Dictionary) -> Vector3:
@@ -92,7 +87,6 @@ func _process(dt: float) -> void:
 		return
 	_tick = 0.5
 	var pp := G.player.global_position
-	var here: Array[LooseItem] = []
 	for c: Node in get_children():
 		var b := c as LooseItem
 		if b == null or b.is_queued_for_deletion():
@@ -103,13 +97,6 @@ func _process(dt: float) -> void:
 			b.queue_free()
 		else:
 			Food.age(b.st, 0.5, b.global_position)
-			here.append(b)
-			if b.packed.is_empty() and b._mi:
-				# Дальше тень растаяла: в снимок теней вещь не идёт.
-				var cast := b.global_position.distance_to(pp) < Shade.REACH + 3.0 + b._size.length()
-				if cast != (b._mi.layers & Shade.LAYER != 0):
-					Shade.cast(b._mi, cast)
-	litter.gather(here)
 	var n := 0
 	for i in range(_far.size() - 1, -1, -1):
 		if get_child_count() > LIMIT - 12:
