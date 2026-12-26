@@ -2257,6 +2257,7 @@ class Usher extends Brain:
 	var _wait := 14.0
 	var _said := false
 	var _beat := 0.0
+	var _by := 0.0  # сколько он уже рядом, а вплотную не подойти: между ними брёвна или забор
 	var chase := Chase.new()
 
 	func label(q: Person) -> String:
@@ -2290,10 +2291,12 @@ class Usher extends Brain:
 			return [Vector3.ZERO, 0.0]
 		var to := Brain.to(q, me)
 		var room := G.folk.trespass.where(me) if to.length() < 6.0 else {}
-		if to.length() < 2.4 and chase.reach(q, 2.6):
-			if not _said:
-				_said = true
-				G.say(Lang.t("%s: тебе здесь не рады. С дарами пущу, а нет - ступай прочь") % q.pname, "bad")
+		var near := to.length() < 2.4 and chase.reach(q, 2.6)
+		_by = _by + dt if to.length() < 5.0 else 0.0
+		if not _said and (near or _by > 3.0):
+			_said = true
+			G.say(Lang.t("%s: тебе здесь не рады. С дарами пущу, а нет - ступай прочь") % q.pname, "bad")
+		if near:
 			q._yaw = atan2(-to.x, -to.z)
 			_wait -= dt
 			if _wait < 0.0 and _beat < 0.0:
