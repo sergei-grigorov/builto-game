@@ -119,15 +119,22 @@ static func racks(v: Vehicle) -> Array:
 	var beds := []  # спят вдоль судна: два метра от головы до ног, поперёк узко
 	for p in v.parts:
 		var o := p.xf.origin
-		if (o.y > float(deck.above) + 0.05 or o.y < y - 2.6) and p.item != "mast":
+		if absf(o.y - y) > 2.6 and p.item != "mast":
 			continue
 		if p.item == "mast":
 			shun.append([Vector2(o.x, o.z), 0.42])
 		elif p.data.get("form", "") == "ballast" and o.y < y - 0.05 or p.data.has("sump"):
 			pass  # камни под полом грузу не мешают
 		elif p.data.get("form", "") in ["galley", "ballast"] or p.fix in ["helm", "table", "bed", "cannon", "ladder", "pump", "chest", "barrel", "bench", "chair", "sit"] or p.data.get("form", "") == "hang":
-			var lean := p.xf.basis.y * p.size.y if p.item == "ladder" else Vector3.ZERO  # трап стоит почти отвесно: пол под ним узкий
-			shun.append([Vector2(o.x, o.z), maxf(maxf(p.size.x, p.size.z), Vector2(lean.x, lean.z).length()) * 0.5 + 0.45])
+			shun.append([Vector2(o.x, o.z), maxf(p.size.x, p.size.z) * 0.5 + 0.45])
+	# Судно с верфи: в носу кладовая, в корме крюйт-камера, а под грузовым люком чисто.
+	var ends := [-1e9, 1e9]
+	var mouths := []
+	for p in v.parts:
+		if p.data.has("home"):
+			ends = (p.data.home.get("ends", ends) as Array).duplicate()
+			ends[0] = maxf(float(ends[0]), float(p.data.home.get("live", -1e9)) + 0.15)
+			mouths = all[1].pits if all.size() > 1 else []
 	var tall := float(deck.above) - y
 	var rows := 1 if tall < 1.75 else 2 if tall < 2.6 else 3
 	if is_same(Berth.quarters(v), deck):
@@ -149,7 +156,7 @@ static func racks(v: Vehicle) -> Array:
 			var w: Array = wide.get(c, [0.0, 0.0])
 			x0 = maxf(x0, w[0])
 			x1 = minf(x1, w[1])
-		var ok := true
+		var ok := z - L * 0.5 > float(ends[0]) and z + L * 0.5 < float(ends[1])
 		for g: float in deck.walls:
 			ok = ok and absf(z - g) > L * 0.5 + DOOR
 		ok = ok and not Berth.private(v, Vector3(0, y, z))
@@ -158,7 +165,7 @@ static func racks(v: Vehicle) -> Array:
 				var x := (x1 if side > 0.0 else -x0) - 0.18 - W * 0.5
 				while x - W * 0.5 > AISLE:
 					var at := Vector2(x * side, z)
-					if shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(at) > float(s[1]) + 0.36) and beds.all(func(b: Vector2) -> bool: return absf(b.x - at.x) > 0.38 + W * 0.5 or absf(b.y - at.y) > 1.0 + L * 0.5):
+					if shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(at) > float(s[1]) + 0.36) and beds.all(func(b: Vector2) -> bool: return absf(b.x - at.x) > 0.38 + W * 0.5 or absf(b.y - at.y) > 1.0 + L * 0.5) and not mouths.any(func(q: Array) -> bool: return at.x + W * 0.5 > float(q[0]) and at.x - W * 0.5 < float(q[1]) and at.y + L * 0.5 > float(q[2]) and at.y - L * 0.5 < float(q[3])):
 						for r in rows:
 							out.append({"at": Vector3(at.x, y, at.y), "row": r, "side": side, "col": x})
 					x -= W

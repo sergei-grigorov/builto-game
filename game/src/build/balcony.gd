@@ -3,7 +3,7 @@ class_name Balcony
 ## скруглён, соседние пролёты срастаются в одну галерею. Всё считается по контуру судна на этой высоте: путь идёт от носа
 ## правым бортом к корме, по транцу и левым бортом обратно к носу.
 
-static var STYLES: Array[String] = Lang.list(["прямые", "точёные", "крест-накрест", "арки", "верёвочные", "резной щит", "коечная сетка"])
+static var STYLES: Array[String] = Lang.list(["прямые", "точёные", "крест-накрест", "арки", "верёвочные", "резной щит"])
 static var SHAPES: Array[String] = Lang.list(["по борту", "дугой", "на всю корму"])
 const DEPS: Array[float] = [0.8, 1.1, 1.5, 0.55]
 const HIGH := 0.96  # высота перил
@@ -193,7 +193,7 @@ static func build(s: Yard.Ship, c: Dictionary, o: Dictionary) -> Dictionary:
 					got = q.slice(2)
 			w.append([snappedf(stops[k], 0.01), snappedf(stops[k + 1], 0.01)] + got)
 		data.walls = w
-	for k: String in ["paint", "paints", "pegs", "nail", "belly"]:
+	for k: String in ["paint", "paints", "pegs", "nail"]:
 		if o.has(k):
 			data[k] = o[k]
 	var rows := Jamb.lines(s, y) if not (data.doors as Array).is_empty() else []
@@ -207,13 +207,13 @@ static func build(s: Yard.Ship, c: Dictionary, o: Dictionary) -> Dictionary:
 
 ## Дверь повторяет борт: его промеряют у обоих косяков.
 static func _hang_door(s: Yard.Ship, c: Dictionary, rows: Array, y: float, q: Dictionary, org: Vector3) -> void:
-	var g := _measure(s, c, rows, y, float(q.u), float(q.get("w", Jamb.WIDE)))
+	var g := _measure(s, c, rows, y, float(q.u))
 	q.merge(g, true)
 	q.p = [snappedf(float(g.p[0]) - org.x, 0.001), snappedf(float(g.p[1]) - org.z, 0.001)]
 
 
 ## Промер стены судна под дверь у этого места пути (см. Jamb.make), место - в осях киля.
-static func _measure(s: Yard.Ship, c: Dictionary, rows: Array, y: float, u: float, wide := Jamb.WIDE) -> Dictionary:
+static func _measure(s: Yard.Ship, c: Dictionary, rows: Array, y: float, u: float) -> Dictionary:
 	var p := at(c, u)
 	var x := (at(c, u + 0.25) - at(c, u - 0.25)).normalized()
 	var brim := 1e6
@@ -226,17 +226,16 @@ static func _measure(s: Yard.Ship, c: Dictionary, rows: Array, y: float, u: floa
 		brim = minf(brim, Yard._brim(s, i, 1 if o.z > 0.0 else 0, clampf((o.x - float(s.stations[i].x)) / maxf(float(s.stations[i + 1].x) - float(s.stations[i].x), 0.05), 0.0, 1.0)))
 	# Вторая обшивка изнутри: стена толще, и косяк во всю её толщину.
 	var thick := s.inner.any(func(q: Build.Piece) -> bool: return q.data.form == "inner" and absf(Turret._local(s, q).origin.x - p.x) < 1.2 and Turret._local(s, q).origin.z * p.z > 0.0 and absf(Turret._local(s, q).origin.y - y - 1.0) < 1.0)
-	return Jamb.make(rows, Vector2(p.x, p.z), Vector2(x.x, x.z), wide, brim - y, Shaped.THICK + (0.22 if thick else 0.01))
+	return Jamb.make(rows, Vector2(p.x, p.z), Vector2(x.x, x.z), Jamb.WIDE, brim - y, Shaped.THICK + (0.22 if thick else 0.01))
 
 
 ## Где на этом уровне можно прорубить дверь: середины пролётов борта и середина кормы. Стена там почти ровная, до угла судна
 ## не меньше полуметра с лишним, под дверью палуба, перед ней хватает места. room - вынос балкона без перил.
-static func spots(s: Yard.Ship, y: float, room: float, soft := false, twin := false) -> Array:
+static func spots(s: Yard.Ship, y: float, room: float, soft := false) -> Array:
 	var c := path(s, y)
 	var rows := Jamb.lines(s, y)
 	var m: PackedFloat32Array = c.marks
 	var stern := _stern(s, c)
-	var high := INF  # выше этого дверь стоит посередине кормы
 	var list := []
 	for k in m.size() - 1:
 		var u := (m[k] + m[k + 1]) * 0.5
@@ -249,27 +248,25 @@ static func spots(s: Yard.Ship, y: float, room: float, soft := false, twin := fa
 			if p.data.form == "rudder":
 				post = maxf(post, Turret._local(s, p).origin.y + p.size.y * 0.5 - Shaped.KEEL.x * 0.5)
 		var mid := (stern.x + stern.y) * 0.5
-		high = post
 		if y > post:
 			list.append(mid)
 		else:
 			list.append_array([mid - 0.72, mid + 0.72])
 	var out := []
-	for u: float in list:  # корма нависает: палуба под её дверью кончается у шпангоута, поэтому запас там больше
+	for u: float in list:
 		if minf(absf(u - stern.x), absf(u - stern.y)) < Jamb.WIDE * 0.5 + Jamb.FREE:
 			continue
 		var p := at(c, u)
-		var deck := s.decks.is_empty() or s.decks.any(func(q: Build.Piece) -> bool: return absf(float(q.data.y) - y) < 0.2 and float(q.data.at[0]) - (1.8 if u > stern.x and u < stern.y else 0.6) < p.x and float(q.data.at[1]) + 0.6 > p.x)
+		var deck := s.decks.is_empty() or s.decks.any(func(q: Build.Piece) -> bool: return absf(float(q.data.y) - y) < 0.2 and float(q.data.at[0]) - 0.6 < p.x and float(q.data.at[1]) + 0.6 > p.x)
 		if not deck or s.other.any(func(q: Build.Piece) -> bool: return q.data.form == "turret" and Turret.level(q.data, y) and (Turret.covers(q.data, y, at(c, u - 0.7)) or Turret.covers(q.data, y, p) or Turret.covers(q.data, y, at(c, u + 0.7)))):
 			continue
 		if s.skins.any(func(q: Build.Piece) -> bool:
 			if q.data.form != "port":
 				return false
 			var o := Turret._local(s, q).origin
-			return absf(o.x - p.x) < q.size.x * 0.5 + 0.55 and absf(o.z - p.z) < q.size.x * 0.5 + 0.75 and absf(o.y - y - 1.0) < 1.2):
+			return absf(o.x - p.x) < q.size.x * 0.5 + 0.55 and o.z * p.z > 0.0 and absf(o.y - y - 1.0) < 1.2):
 			continue
-		var pair := twin and y > high and absf(u - (stern.x + stern.y) * 0.5) < 0.1 and stern.y - stern.x > Jamb.PAIR + 1.0  # хватает места двойной двери
-		var q := _measure(s, c, rows, y, u, Jamb.PAIR if pair else Jamb.WIDE)
+		var q := _measure(s, c, rows, y, u)
 		if Jamb.fits(q, room, soft):
 			out.append({"u": u, "q": q})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.u < b.u)
@@ -462,9 +459,8 @@ static func _plain(s: Yard.Ship, c: Dictionary, y: float, d: float, n: int, wher
 	# Сперва двери: где стена ровная. Для двери посередине кормы, что нависает, балкон можно сделать и глубже.
 	var found := []
 	var deep := d
-	var glass: bool = o.get("glass", false)  # застеклённые двери в ряду кормовых окон, посередине двойная
 	for w: float in [d, maxf(d, 1.1), maxf(d, 1.35)] if where == "mid" else [d]:
-		found = spots(s, y, w - 0.07, false, glass)
+		found = spots(s, y, w - 0.07)
 		if where != "mid" or found.any(func(g: Dictionary) -> bool: return g.u > stern.x and g.u < stern.y):
 			deep = w
 			break
@@ -472,7 +468,7 @@ static func _plain(s: Yard.Ship, c: Dictionary, y: float, d: float, n: int, wher
 	var aft := func(g: Dictionary) -> bool: return g.u > stern.x - 4.2 and g.u < stern.y + 4.2
 	found = found.filter(aft)
 	if found.is_empty():
-		found = spots(s, y, d - 0.07, true, glass).filter(aft)
+		found = spots(s, y, d - 0.07, true).filter(aft)
 	# Не к вантам: шагнул в дверь - и в руках верёвки, а не палуба. Другого места нет - пусть и там.
 	var off := found.filter(func(g: Dictionary) -> bool:
 		var p := at(c, g.u)
@@ -503,11 +499,6 @@ static func _plain(s: Yard.Ship, c: Dictionary, y: float, d: float, n: int, wher
 			if g.u == u:
 				cuts.append(g.q)
 		doors.append({"u": snappedf(u, 0.01), "open": false})
-		if glass:
-			doors[-1].glass = true
-			for g: Dictionary in found:
-				if g.u == u and float(g.q.w) > Jamb.WIDE + 0.1:
-					doors[-1].merge({"w": g.q.w, "wings": 2})
 		# Балкон продолжается за дверь: косяк не у самых перил.
 		ua = minf(ua, u - Jamb.WIDE * 0.5 - Jamb.FREE - 0.25)
 		ub = maxf(ub, u + Jamb.WIDE * 0.5 + Jamb.FREE + 0.25)
@@ -936,12 +927,10 @@ static func soup(s: Shaped.Soup, data: Dictionary) -> void:
 		_floor(s, ins, outs)
 		_knees(s, data, ins, outs)
 	for q: Dictionary in data.get("doors", []):
-		Jamb.soup(s, q, int(q.get("wings", 1)), q.get("open", false))
+		Jamb.soup(s, q, 1, q.get("open", false))
 	_rail(s, data, outs if not only else _mid(ins, outs), n)
 	if data.has("walls"):
 		_walls(s, data, ins, outs)
-		if data.get("belly", false):
-			Stern.belly(s, data, ins, outs)
 
 
 static func _mid(a: PackedVector3Array, b: PackedVector3Array) -> PackedVector3Array:
@@ -1159,40 +1148,6 @@ static func _rail(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, n: in
 						if last != Vector3.INF:
 							Shaped._cord(s, last, g, 0.026 if y == h else 0.018)
 						last = g
-			6:
-				# Сетка ромбами, натянутая между стойками: в неё укладывали скатанные койки.
-				var m := maxi(2, roundi(L / (0.34 if s.far else 0.15)))
-				s.mark("leg:%d" % k)
-				k += 1
-				var top := h - 0.02
-				for j in range(-2, m):
-					for e in 2:
-						var u0 := float(j)
-						var u1 := j + 2.0
-						var v0 := 0.09
-						var v1 := top
-						if u0 < 0.0:
-							v0 = lerpf(v0, top, -u0 / 2.0)
-							u0 = 0.0
-						if u1 > m:
-							v1 = lerpf(v1, 0.09, (u1 - m) / 2.0)
-							u1 = m
-						if u1 - u0 < 0.05:
-							continue
-						if e == 1:
-							var w := v0
-							v0 = 0.09 + top - v0
-							v1 = 0.09 + top - v1
-							w = 0.0
-						var g: Vector3 = _go(p, far, a + L * u0 / m)[0] + Vector3(0, v0, 0)
-						var q: Vector3 = _go(p, far, a + L * u1 / m)[0] + Vector3(0, v1, 0)
-						var x := (q - g).normalized()
-						var z := Vector3(-x.z, 0, x.x).normalized()
-						var y := x.cross(z).normalized() * 0.010
-						for o: float in [1.0, -1.0]:
-							var c := g + z * 0.01 * o
-							s.tri(g - y, g + y, q + y, z * o, Shaped.SAPWOOD.lightened(0.25), 12.0, c - z * o)
-							s.tri(g - y, q + y, q - y, z * o, Shaped.SAPWOOD.lightened(0.25), 12.0, c - z * o)
 			5:
 				var m := maxi(2, roundi(L / 0.27))
 				for j in m:
@@ -1268,7 +1223,7 @@ static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 			_exit(s, data, i, p, q, t, H)
 			continue
 		var win: bool = data.walls[i][2] == "win"
-		var lo := 0.60 if win else H
+		var lo := 0.72 if win else H
 		var n := 1 if s.far else 3 if win else 8
 		for r in n:
 			s.mark("wall:%d" % (i * 20 + r))
@@ -1276,7 +1231,7 @@ static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 			col.a = 1.0
 			_plump(s, p, t, H, 0.01 + (lo - 0.01) * r / n + 0.002, 0.01 + (lo - 0.01) * (r + 1) / n - 0.002, 0.045, col, 12.0)
 		if win:
-			var hi := H - 0.30
+			var hi := H - 0.34
 			s.mark("glass:%d" % i)
 			if s.far:
 				_band(s, p, t, H, lo, hi, 0.008, Color("86bccb"), 16.0)
@@ -1286,12 +1241,11 @@ static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 			_plump(s, p, t, H, lo - 0.05, lo + 0.07, 0.085, c, 0.0)
 			_plump(s, p, t, H, hi - 0.07, hi + 0.05, 0.085, c, 0.0)
 			if not s.far:
-				for f: float in [0.34, 0.67]:
-					_plump(s, p, t, H, lerpf(lo, hi, f) - 0.016, lerpf(lo, hi, f) + 0.016, 0.034, c, 0.0)
+				_plump(s, p, t, H, lerpf(lo, hi, 0.60) - 0.022, lerpf(lo, hi, 0.60) + 0.022, 0.040, c, 0.0)
 			var far := PackedFloat32Array([0.0])
 			for j in range(1, p.size()):
 				far.append(far[-1] + p[j].distance_to(p[j - 1]))
-			var m := 1 if s.far else maxi(2, roundi(far[-1] / 0.27))
+			var m := 1 if s.far else maxi(2, roundi(far[-1] / 0.36))
 			# Вблизи стекло прозрачное: видно и море из каюты, и каюту снаружи. Само стекло выдают косые блики.
 			s.mark("glass:%d" % i)
 			for j in 0 if s.far else m:
@@ -1309,7 +1263,7 @@ static func _walls(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 				var k := clampi(roundi(float(j) / m * (p.size() - 1)), 0, p.size() - 1)
 				var x: Vector3 = g[1]
 				var z := Vector3(-x.z, 0, x.x)
-				var w := 0.065 if j in [0, m] else 0.018
+				var w := 0.065 if j in [0, m] else 0.026
 				Shaped._beam(s, PackedVector3Array([(g[0] as Vector3) + t[k] * (lo / H) + Vector3(0, lo, 0), (g[0] as Vector3) + t[k] * (hi / H) + Vector3(0, hi, 0)]), [x * w, x * w], [z * (0.075 if j in [0, m] else 0.042), z * (0.075 if j in [0, m] else 0.042)], c, 0.0)
 			s.mark("frieze:%d" % i)
 			_plump(s, p, t, H, hi + 0.04, H - 0.06, 0.050, Shaped.SAPWOOD, 12.0)
@@ -1477,7 +1431,7 @@ static func shapes(data: Dictionary) -> Array[Shape3D]:
 				out.append(_wall(a, b, h))
 		i = j
 	for q: Dictionary in data.get("doors", []):
-		out.append_array(Jamb.shapes(q, int(q.get("wings", 1)), q.get("open", false)))
+		out.append_array(Jamb.shapes(q, 1, q.get("open", false)))
 	for k in (data.get("walls", []) as Array).size():
 		if data.walls[k][2] == "exit" and k < posts.size() - 1:
 			_way_shapes(data, k, out)

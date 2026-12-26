@@ -97,8 +97,6 @@ func label(q: Person) -> String:
 	var far := s.trips.trip(m) if m.has("haul_away") else {}
 	if not far.is_empty():
 		t = Lang.t("несёт брёвна из дальнего леса") if far.stage == "back" else Lang.t("идёт в дальний лес") if far.stage == "out" else Lang.t("рубит дальний лес")
-	if m.has("foray"):
-		t = Lang.t("на деле")
 	if m.get("weak", false):
 		t += Lang.t(", голоден")
 	elif str(m.get("lack", "")) != "":
@@ -264,8 +262,6 @@ func _drive(q: Person, dt: float) -> Array:
 	if not guard.is_empty():
 		return guard
 	bound = Vector3.INF
-	if m.has("foray") and s.foray.on():
-		return s.foray.drive(self, q, dt)
 	var fair := s.trade.drive(self, q, dt)
 	if not fair.is_empty():
 		return fair

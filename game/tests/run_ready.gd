@@ -67,8 +67,7 @@ func one(t: Node, kind: String, sea: Vector3) -> void:
 		t.ok(float(q.roof) - float(q.low) - Shaped.THICK > 2.1, "%s: в %s%d над головой %.2f м" % [kind, q.st, int(q.k), float(q.roof) - float(q.low) - Shaped.THICK])
 	if not rooms.is_empty():
 		t.ok(v.parts.filter(func(p: Build.Piece) -> bool: return p.data.has("pane")).size() >= 4, "%s: окна есть" % kind)
-		if c.has("gallery"):
-			t.ok(form.call("balcony").any(func(p: Build.Piece) -> bool: return not (p.data.get("doors", []) as Array).is_empty()), "%s: на балкон есть дверь" % kind)
+		t.ok(form.call("balcony").any(func(p: Build.Piece) -> bool: return not (p.data.get("doors", []) as Array).is_empty()), "%s: на балкон есть дверь" % kind)
 	# Настежь: дальше идём ногами.
 	for p: Build.Piece in v.parts.duplicate():
 		var d: Dictionary = p.data
@@ -119,15 +118,14 @@ func one(t: Node, kind: String, sea: Vector3) -> void:
 		var y := float(p.data.y)
 		var z := float(p.data.z)
 		var half := p.size.x * 0.5
-		var e := float(p.data.e)
-		await stand(t, Vector3(x + (half + 0.5) * e, y, z))
+		await stand(t, Vector3(x + half + 0.55, y, z))
 		var low := 0.0
 		for l: Dictionary in lv:
 			if float(l.y) - Shaped.KEEL.x * 0.5 < y - 0.6:
 				low = maxf(low, float(l.y) - Shaped.KEEL.x * 0.5)
-		t.ok(await climb(t, Vector3(x - (half + 0.15) * e, low, z), -0.9), "%s: люк %.1f/%.1f, вниз: %s" % [kind, x, y, at()])
-		await stand(t, Vector3(x - (half + 0.2) * e, low, z))
-		t.ok(await climb(t, Vector3(x + (half + 0.45) * e, y, z), 0.3), "%s: люк %.1f/%.1f, вверх: %s" % [kind, x, y, at()])
+		t.ok(await climb(t, Vector3(x - half - 0.15, low, z), -0.9), "%s: люк %.1f/%.1f, вниз: %s" % [kind, x, y, at()])
+		await stand(t, Vector3(x - half - 0.2, low, z))
+		t.ok(await climb(t, Vector3(x + half + 0.6, y, z), 0.3), "%s: люк %.1f/%.1f, вверх: %s" % [kind, x, y, at()])
 	P.set_physics_process(false)
 	P.global_position = sea + Vector3(0, 14, 24)
 	v.lost = true

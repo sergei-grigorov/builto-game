@@ -35,8 +35,6 @@ static func pick(o: Dictionary, k: String, gap: Dictionary, widest: bool) -> Dic
 	if own.has(gap.key):
 		return none().merged(own[gap.key], true)
 	var out := none()
-	if o.has("draw") and k != "0" and not widest and not gap.has("shaft") and 1 in gap.crew:
-		out.crew = 1  # на большом корабле трапы вниз есть в каждой части палубы
 	if not widest:
 		return out
 	if k == "0" and float(o.l) >= 16.0 and float(gap.cargo) > 0.0:
@@ -222,8 +220,6 @@ static func _seat(d: Draft, di: int, x: float, z: float, a: float, b: float, way
 			continue
 		if d.more.any(func(p: Build.Piece) -> bool: return p.item in ["helm", "pump", "cannon"] and absf(p.xf.origin.y - Shaped.KEEL.x * 0.5 - float(d.o.decks[di]) - 0.6) < 0.9 and p.xf.origin.x > float(q.x0) - 0.45 and p.xf.origin.x < float(q.x1) + 0.45 and p.xf.origin.z > float(q.z0) - 0.45 and p.xf.origin.z < float(q.z1) + 0.45):
 			continue
-		# Верх лестницы - с той стороны, где просторнее: подойти к ней мешает мачта.
-		q.e = 1.0 if b - float(q.x1) > float(q.x0) - a - 0.1 else -1.0
 		return q
 	return {}
 

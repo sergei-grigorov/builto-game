@@ -14,12 +14,11 @@ const STAY := 0.9  # суток у причала
 const HOUR := 0.0417
 const SPOIL := 12  # столько снимают с развалин за один заход
 ## Сколько воды нужно судну и где начало координат стоящего на воде судна над водой: замерено прогоном.
-const DEEP: Dictionary = {"sloop": 1.2, "cutter": 1.5, "ketch": 1.6, "brig": 2.0, "fluyt": 2.4, "galleon": 3.0, "indiaman": 3.6, "indiaman3": 3.7, "liner74": 5.9}
-const LINE: Dictionary = {"sloop": -0.55, "cutter": -0.78, "ketch": -0.80, "brig": -1.34, "fluyt": -1.45, "galleon": -2.04, "indiaman": -2.30, "indiaman3": -2.34, "liner74": -4.75}
-const RARE: Dictionary = {"indiaman3": 0.35, "liner74": 0.12}  # большие гости: как часто такой вообще приходит
+const DEEP: Dictionary = {"sloop": 1.2, "cutter": 1.5, "ketch": 1.6, "brig": 2.0, "fluyt": 2.4, "galleon": 3.0, "indiaman": 3.6}
+const LINE: Dictionary = {"sloop": -0.55, "cutter": -0.78, "ketch": -0.80, "brig": -1.34, "fluyt": -1.45, "galleon": -2.04, "indiaman": -1.86}
 const SMALL: Array[String] = ["sloop", "cutter", "ketch"]
-const KNOW: Dictionary = {"ketch": "hull2", "brig": "hull3", "fluyt": "hull3", "galleon": "hull4", "indiaman": "hull4", "indiaman3": "hull4", "liner74": "hull4"}
-static var KIND: Dictionary = Lang.deep({"sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "fluyt": "флейт", "galleon": "галеон", "indiaman": "ост-индский корабль", "indiaman3": "большой ост-индский корабль", "liner74": "линейный корабль"})
+const KNOW: Dictionary = {"ketch": "hull2", "brig": "hull3", "fluyt": "hull3", "galleon": "hull4", "indiaman": "hull4"}
+static var KIND: Dictionary = Lang.deep({"sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "fluyt": "флейт", "galleon": "галеон", "indiaman": "ост-индский корабль"})
 
 var tenders: Array[Tender] = []
 var news := {}  # опустевшие порты, о которых моряки уже рассказали: {t, x, z}
@@ -52,38 +51,6 @@ static func _piers(p: Dictionary) -> Array:
 ## Участки набережной: [кадр, длина].
 static func _quays(p: Dictionary) -> Array:
 	return [[G.arr_xf(p.xf), float(p.len)]] + (p.get("wings", []) as Array).map(func(q: Array) -> Array: return [G.arr_xf(q[0]), float(q[1])])
-
-
-static var _paves: Array = []  # мостовые и пирсы вокруг: [обратный кадр, полудлина, от, до, высота, середина]
-static var _paves_t := -1
-
-## Высота мостовой или пирса над этой точкой, -INF - их тут нет. Дальние идут без столкновений, и без этого уходили под набережную.
-static func pave(p: Vector3) -> float:
-	var now := Time.get_ticks_msec()
-	if _paves_t < 0 or now > _paves_t or now < _paves_t - 5000:
-		_paves_t = now + 1000
-		_paves.clear()
-		for id: String in G.folk._live if G.folk else {}:
-			var v: Dictionary = G.folk.villages.get(id, {})
-			var port := _port(v)
-			if not port.has("len") or dead(v):
-				continue
-			for q: Array in _quays(port):
-				var f: Transform3D = q[0]
-				_paves.append([f.affine_inverse(), float(q[1]) * 0.5, -0.2, Port.DEEP, f.origin.y, f.origin])
-			for q: Dictionary in _piers(port):
-				var a := G.vec(q.root)
-				var b := G.vec(q.tip)
-				var x := Transform3D(Basis.looking_at((b - a) * Vector3(1, 0, 1)), a)
-				_paves.append([x.affine_inverse(), float(q.wide) * 0.5, -G.flat(a).distance_to(G.flat(b)), 0.3, a.y, a])
-	var best := -INF
-	for q: Array in _paves:
-		if absf((q[5] as Vector3).x - p.x) > 90.0 or absf((q[5] as Vector3).z - p.z) > 90.0:
-			continue
-		var o: Vector3 = q[0] * p
-		if absf(o.x) < float(q[1]) and o.z > float(q[2]) and o.z < float(q[3]):
-			best = maxf(best, float(q[4]))
-	return best
 
 
 ## На каком пирсе стоит точка: номер или -1.
@@ -266,8 +233,8 @@ static func ascent(b: Dictionary, from: Vector3, to: Vector3) -> Vector3:
 	var a := x.affine_inverse() * from
 	var c := x.affine_inverse() * to
 	var half := float(p.len) * 0.5 - 1.0
-	if c.z > Port.DEEP or c.y < -0.7 or a.z < Port.DEEP:
-		return Vector3.INF  # не на набережную, уже на ней или с воды: оттуда в обход берега не гоняют
+	if c.z > Port.DEEP or c.y < -0.7 or a.y > -0.35 and a.z < Port.DEEP + 0.6:
+		return Vector3.INF  # не на набережную или уже на ней
 	var r: Array = _ramps.get(b.id, [])
 	if r.is_empty():
 		for k in int(half * 2.0) + 1:
@@ -520,8 +487,6 @@ func _pick(v: Dictionary, roads: bool, small := false) -> String:
 	for k: String in SMALL if small and not roads else DEEP.keys():
 		var c: Dictionary = Shipwright.PLANS[k]
 		if _exits.has(v.id) and float(_exits[v.id][0]) >= 0.0 and float(_exits[v.id][0]) < DEEP[k] or KNOW.has(k) and not Ages.heard(v, KNOW[k]) or _rank() == 0 and float(c.l) > 18.0 or roads and float(c.l) < 9.0:
-			continue
-		if RARE.has(k) and G.rng.randf() > RARE[k]:
 			continue
 		if not place(v, float(c.l), float(c.k), DEEP[k], "r" if roads else "b").is_empty():
 			list.append(k)

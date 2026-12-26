@@ -124,33 +124,13 @@ static func spot(st: Dictionary, v: float, n: int) -> Vector3:
 	var p: Vector2
 	if v <= n:
 		var c := curve(st.w, st.h, st.m)
-		var u := clampf(v / n, 0.0, 1.0)
-		if st.has("run"):
-			# Пояса большого корабля от ватерлинии вверх идут ровно вдоль палуб, а ниже сужаются к корме и носу.
-			var r: Array = st.run
-			if u >= float(r[0]):
-				var o: PackedVector2Array = r[2]
-				var g := u * CUTS
-				var k := mini(int(g), CUTS - 1)
-				p.y = lerpf(o[k].y, o[k + 1].y, g - k)
-				p.x = breadth(st, p.y)
-				return Vector3(float(st.x) + fore(st, p.y), p.y + KEEL.x * 0.5, p.x)
-			u *= float(r[1]) / float(r[0])
-		var f := u * CUTS
+		var f := clampf(v / n, 0.0, 1.0) * CUTS
 		var i := mini(int(f), CUTS - 1)
 		p = c[i].lerp(c[i + 1], f - i)
 	else:
 		p.y = float(st.h) + (v - n) * Yard.BELT
 		p.x = above(st, p.y)
 	return Vector3(float(st.x) + fore(st, p.y), p.y + KEEL.x * 0.5, p.x)
-
-
-## Какая доля обвода лежит ниже высоты y.
-static func share(c: PackedVector2Array, y: float) -> float:
-	for i in CUTS:
-		if c[i + 1].y >= y:
-			return (i + clampf((y - c[i].y) / maxf(c[i + 1].y - c[i].y, 1e-5), 0.0, 1.0)) / CUTS
-	return 1.0
 
 
 ## Полуширина на высоте y над килем.
@@ -800,14 +780,10 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 			Hatch.steps(s, size, data, float(data.get("tilt", 0.0)))
 		"slipway":
 			Fittings.slipway(s, size)
-		"stern":
-			Stern.soup(s, data)
 		"nest":
 			Fittings.nest(s, data)
 		"figure":
 			Fittings.figure(s, data.kind, float(data.get("k", 1.0)))
-			if data.has("head"):
-				Bowwork.soup(s, data.head)
 		"balcony":
 			Balcony.soup(s, data)
 		"turret":
@@ -1805,7 +1781,7 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out = Machine.shapes(p.data)
 		"coam":
 			out = Hatch.shapes(p.size, p.data)
-		"net", "hang", "flag", "cap", "oars", "lock", "chart", "steps", "stern":
+		"net", "hang", "flag", "cap", "oars", "lock", "chart", "steps":
 			pass  # по ним лезут, а не упираются
 		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley", "thwart":
 			var b := BoxShape3D.new()
@@ -1868,18 +1844,13 @@ static func _hull_of(a: Vector3, b: Vector3, x: Vector3, y: Vector3) -> ConvexPo
 
 
 ## Сколько в детали дерева, м3.
-const ODD := {"bag": 1, "balcony": 1, "ballast": 1, "bulk": 1, "cap": 1, "chart": 1, "coam": 1, "figure": 1, "flag": 1, "galley": 1, "grate": 1, "hang": 1, "keel": 1, "leaf": 1, "lock": 1, "mech": 1, "nest": 1, "net": 1, "oars": 1, "rib": 1, "rudder": 1, "scaf": 1, "slipway": 1, "steps": 1, "turret": 1}  # у кого объём свой, остальное - доски
-
-
 static func volume(size: Vector3, data: Dictionary) -> float:
-	if not ODD.has(str(data.form)):
-		return size.x * size.z * THICK
 	match str(data.form):
 		"keel":
 			return (size.x + float(data.get("rise", 1.0)) * 2.2) * KEEL.x * KEEL.y
 		"rib":
 			return (float(data.w) * 2.0 + float(data.top[0]) + float(data.top[1])) * RIB.x * RIB.y
-		"net", "hang", "flag", "cap", "oars", "lock", "chart", "stern":
+		"net", "hang", "flag", "cap", "oars", "lock", "chart":
 			return 0.01
 		"coam", "steps":
 			return 0.03
