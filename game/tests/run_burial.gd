@@ -138,6 +138,8 @@ func _sea() -> void:
 	var r := await _through(s, "left", 300.0)
 	Engine.time_scale = 1.0
 	T.ok(r.ok and ["fetch", "lay", "bear", "sew", "rest", "rail", "word", "tip", "stow"].all(func(k: String) -> bool: return k in r.saw), "по порядку: %s" % str(r.saw))
+	await T.sec(9.0)
+	T.ok(not G.folk.farewell.list.any(func(o: Variant) -> bool: return is_instance_valid(o) and o is Burial.Deck and o.stage != "left"), "второй раз не провожают")
 	T.ok(c0 - s.count("cloth") - Hold.count(v, "cloth") == 1, "парусины ушёл один кусок")
 	T.ok(float(r.jump) < 1.4, "тело не прыгало: %.2f" % r.jump)
 	T.ok(s.burial.list.is_empty(), "запись чиста")

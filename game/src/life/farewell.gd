@@ -399,7 +399,15 @@ class Rite extends Node3D:
 				free.append(q)
 		if free.is_empty():
 			return
-		_spot = Burial.plot(here, crew)
+		if _gate.is_empty() and not _laid:
+			# Погиб в чужом доме: выносят через дверь, а не сквозь стену.
+			var town := G.folk.at(here, 95.0, true)
+			for d: Vector3 in G.folk.dwellings(town) if not town.is_empty() else []:
+				if d.distance_to(here) < 9.0:
+					var g := Doorway.of(town, d + Vector3(0, 0.4, 0))
+					if not g.is_empty() and Doorway.inside(g, here):
+						_gate = g
+		_spot = Burial.plot(here if _gate.is_empty() else (_gate.way as PackedVector3Array)[-1], crew)
 		if _spot.origin == Vector3.INF:
 			_spot = Transform3D(global_basis.orthonormalized(), here)
 		solo = free.size() < 3
@@ -1066,7 +1074,7 @@ class Hand extends Brain:
 	func walk(q: Person, p: Vector3, sp: float) -> Array:
 		var v := Brain.to(q, p)
 		if v.length() < 3.5 and v.length() > 0.3:
-			_slow += q.get_physics_process_delta_time()
+			_slow += q.lived
 			if _slow > 5.0:
 				# Мешает соседний крест, куча земли, плетень: протискивается боком.
 				_slow = 0.0

@@ -304,23 +304,33 @@ def sheets(script, listing):
 
 
 def window(what, seed=SEED, *more):
-    """Прогон с окном: «run drawcount 7 pmtv TAG=x =1200 ~»; ~ - к именам кадров впереди добавить имя прогона и зерно."""
+    """Прогон с окном: «run drawcount 7 pmtv TAG=x =1200 ~»; ~ - к именам кадров впереди добавить имя прогона и зерно;
+    rt-safe - ключ движка --render-thread safe; ~2 - второй такой же прогон, отличается только именем."""
     import glob
     extra = dict(q.split("=", 1) for q in more if "=" in q[1:])
     limit = next((int(q[1:]) for q in more if q[0] == "="), 55 * 60)
-    letters = [q for q in more if "=" not in q and q != "~"]
-    shots, name = "/tmp/shots", f"{what}_{seed}" + "".join(f"_{q}" for q in letters)
+    keys = [w for q in more if q.startswith("rt-") for w in ("--render-thread", q[3:])]
+    letters = [q for q in more if "=" not in q and q[0] != "~" and not q.startswith("rt-")]
+    args = ["--menu"] if what == "menu" else ["--auto", what, seed, *letters]
+    shots, name = "/tmp/shots", f"{what}_{seed}" + "".join("_" + q.replace(":", "-") for q in more if "=" not in q and q != "~")
     os.makedirs(shots, exist_ok=True)
     log = f"{shots}/{name}.log"
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
     t = time.monotonic()
     with open(log, "wb") as f:
-        p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", "--auto", what, seed, *letters],
+        p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, *keys, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=os.environ | extra | ({"VK_ICD_FILENAMES": icd[0]} if icd else {}), start_new_session=True)
-        try:
-            p.wait(limit)
-        except subprocess.TimeoutExpired:
-            pass
+        size, still, why = 0, t, ""
+        while p.poll() is None and not why:
+            time.sleep(0.5)
+            now, was, size = time.monotonic(), size, os.path.getsize(log)
+            still = now if size != was else still
+            why = "не уложился" if now - t > limit else "замер" if now - still > DUMB else ""
+        if why:  # кто из потоков считает, а кто ждёт: по этому видно взаимную блокировку
+            pid = subprocess.run(["pgrep", "-g", str(os.getpgid(p.pid)), "-x", os.path.basename(GODOT)], capture_output=True, text=True).stdout.split()
+            with open(log, "ab") as g:
+                g.write(f"\nСНЯТ СЛУЖБОЙ: {why} на {int(time.monotonic() - t)} с, молчал {int(time.monotonic() - still)} с. Это не вылет.\n{threads(int(pid[-1])) if pid else ''}".encode())
+        code = p.poll()
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:
@@ -329,10 +339,13 @@ def window(what, seed=SEED, *more):
     for q in pics if "~" in more else []:
         os.rename(q, f"{shots}/{name}_{os.path.basename(q)}")
     text = open(log, encoding="utf-8", errors="replace").read()
-    end = f"итог {what}" in text
+    end = f"итог {what}" in text and not why
+    if code not in (0, None):
+        with open(log, "ab") as g:
+            g.write(f"\nКОД ВЫХОДА {code}\n".encode())
     fails = re.findall(r"^ +FAIL.*$", text, re.M)
     errs = errors(text)
-    print(f"СНЯТО|{name}|кадров {len(pics)}|{'дошёл' if end else 'не дошёл до конца'}|провалов {len(fails)}|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
+    print(f"СНЯТО|{name}|кадров {len(pics)}|{'дошёл' if end else 'не дошёл до конца'}{', ' + why if why else ''}, код {code}|провалов {len(fails)}|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
     print("\n".join(q[:220] for q in fails + text.splitlines()[-40:]))
     return 0 if end and not fails and not errs else 1
 

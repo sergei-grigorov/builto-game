@@ -85,9 +85,12 @@ static func solid(door: Dictionary) -> bool:
 
 
 const SINK := 0.2  # на столько заслон земли глубже неё самой: прореженная сетка нигде не вылезет наружу
+const FIRM := 0.04  # насколько в глубине породы обязан быть каждый угол листа и его середина
 
-## Земля одного куска: с поверхности не видно пещер, а из пещеры - города. a - ответ ядра, у каждого вида земли берём самую редкую сетку.
-static func land(a: Array) -> Array:
+## Земля одного куска: с поверхности не видно пещер, а из пещеры - города. a - ответ ядра, у каждого вида земли берём самую редкую сетку,
+## org - где кусок. Под дёрном над подкопом, у кромки ямы и в тонком своде лист, опущенный с одной стороны, вышел бы с другой и закрыл бы
+## стены: поэтому про каждый спрашиваем ядро, порода ли вокруг, и всё, что задевает воздух, не берём.
+static func land(w: BuiltoWorld, org: Vector3, a: Array) -> Array:
 	var v := PackedVector3Array()
 	var idx := PackedInt32Array()
 	for i in mini(a.size(), Terrain.KINDS.size()):
@@ -101,13 +104,22 @@ static func land(a: Array) -> Array:
 					thin = q
 		var p: PackedVector3Array = part[0]
 		var n: PackedVector3Array = part[1]
-		var at := {}
-		for k in thin:
-			if not at.has(k):
-				at[k] = v.size()
-				v.append(p[k] - n[k] * SINK)
-			idx.append(at[k])
-	return [v, idx]
+		var at := {}  # вершина ядра -> наша, -1 - в воздухе
+		for k in range(0, thin.size(), 3):
+			var tri := [0, 0, 0]
+			var ok := true
+			for e in 3:
+				var o := thin[k + e]
+				if not at.has(o):
+					var q := p[o] - n[o] * SINK
+					at[o] = v.size() if w.density(org + q) > FIRM else -1
+					if at[o] >= 0:
+						v.append(q)
+				tri[e] = at[o]
+				ok = ok and at[o] >= 0
+			if ok and w.density(org + (v[tri[0]] + v[tri[1]] + v[tri[2]]) / 3.0) > FIRM and w.density(org + (v[tri[0]] + v[tri[1]]) * 0.5) > FIRM and w.density(org + (v[tri[1]] + v[tri[2]]) * 0.5) > FIRM and w.density(org + (v[tri[2]] + v[tri[0]]) * 0.5) > FIRM:
+				idx.append_array(tri)
+	return [v, idx] if not idx.is_empty() else [PackedVector3Array(), idx]
 
 
 static func form(a: Array) -> ArrayOccluder3D:

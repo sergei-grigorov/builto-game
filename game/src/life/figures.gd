@@ -341,7 +341,7 @@ class Host:
 
 	func _of(key: String, body: Variant, step: int, need: int) -> Array:
 		if not sets.has(key):
-			var n := MultiMeshInstance3D.new()
+			var n := G.many()
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
@@ -351,7 +351,6 @@ class Host:
 			n.custom_aabb = box
 			Shade.cast(n, step < 2)
 			node.add_child(n)
-			RenderingServer.multimesh_set_physics_interpolated(mm.get_rid(), false)
 			sets[key] = [n, mm, 0]
 		var q: Array = sets[key]
 		if (q[1] as MultiMesh).instance_count < need:

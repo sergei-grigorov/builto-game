@@ -508,9 +508,18 @@ boat o 2.6
 seas a 2
 seas u 2.5
 gang r 0.6
-irons g 4
-irons g 4 @11
-irons g 4 @23
+irons g:sloop 3
+irons g:sloop 11 @23
+irons g:sloop 11 @31
+irons g:sloop 11 @47
+irons g:sloop 11 @5
+irons g:brig 11 @23
+burial b 2
+burial g 2
+burial n 2
+burial c 2
+rogue n 1.7
+rogue p 1
 burial o 2
 burial l 2
 burial d 2

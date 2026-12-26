@@ -58,7 +58,7 @@ static func show(host: Node3D, at: Transform3D, s: Yard.Ship, foul: float) -> vo
 	if node == null:
 		if n == 0:
 			return
-		node = MultiMeshInstance3D.new()
+		node = G.many()
 		node.name = name
 		node.multimesh = MultiMesh.new()
 		node.multimesh.transform_format = MultiMesh.TRANSFORM_3D

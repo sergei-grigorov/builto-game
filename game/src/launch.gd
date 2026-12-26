@@ -15,6 +15,7 @@ var _last := 6000.0
 
 func _ready() -> void:
 	var over := CanvasLayer.new()
+	over.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # см. G.sheet
 	add_child(over)
 	var pic := TextureRect.new()
 	pic.texture = load("res://assets/splash.png")
@@ -31,6 +32,7 @@ func _ready() -> void:
 	over.add_child(_bar)
 	if FileAccess.file_exists(NOTE):
 		_last = clampf(FileAccess.get_file_as_string(NOTE).to_float(), 500.0, 60000.0)
+	get_tree().root.add_child.call_deferred((load("res://src/core/crash.gd") as GDScript).new())
 	if OS.get_cmdline_user_args().has("--clock"):
 		add_sibling.call_deferred((load("res://tests/clock.gd") as GDScript).new())
 	_from = Time.get_ticks_msec()

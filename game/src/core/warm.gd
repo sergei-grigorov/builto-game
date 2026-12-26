@@ -6,10 +6,10 @@ extends Node3D
 
 const LAYER := 1 << 18  # слой, который видно только за дощечкой
 ## Материалы G.mat по сеткам: одни рисуются порознь, другие множеством.
-const ALONE: Array[String] = ["caster", "solid", "solid:hand", "solid:flip", "solid:liq", "solid:skin", "multi", "multi:built", "house", "built", "fused", "glass", "bilge", "lid", "lava", "halo", "smudge", "leaf_near", "leaf", "turf", "bare", "edge", "rock", "terrain", "terrain_far:mid", "terrain_far:far", "water:near", "water:mid", "water:far"]
+const ALONE: Array[String] = ["caster", "solid", "solid:hand", "solid:flip", "solid:liq", "solid:skin", "multi", "multi:built", "house", "built", "fused", "glass", "bilge", "lid", "lava", "halo", "smudge", "leaf_near", "leaf", "turf", "bare", "edge", "rock", "terrain", "terrain_far:mid", "terrain_far:far", "water", "water_hull", "water_mid", "water_mid_hull", "water_mid_thick", "water_far", "water_far_thick"]
 const CROWDS: Array[String] = ["caster", "solid", "solid:flip", "multi", "multi:built", "house", "melt", "multi:plain", "built", "smudge", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
 
-const LATER: Array[String] = ["sky", "dive", "view", "person", "person:hand", "water:sea"]  # эти мир заводит сам, но прочесть их стоит раньше
+const LATER: Array[String] = ["sky", "dive", "view", "person", "person:hand", "water_far:early", "water_far_thick:sea"]  # эти мир заводит сам, но прочесть их стоит раньше
 
 var _todo: Array[Callable] = []
 var _all := 1
@@ -112,7 +112,7 @@ func _alone(m: String, f: Mesh) -> void:
 
 
 func _crowd(m: String, f: Mesh, paint: bool) -> void:
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = paint
@@ -125,7 +125,7 @@ func _crowd(m: String, f: Mesh, paint: bool) -> void:
 
 
 func _figures(step_: int) -> void:
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

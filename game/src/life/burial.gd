@@ -252,7 +252,7 @@ class Deck extends Farewell.Rite:
 	var _lines: Array[MeshInstance3D] = []
 
 	func settled() -> bool:
-		return stage in ["tip", "stow"]
+		return stage in ["tip", "stow", "left"]
 
 	func note(r: Dictionary) -> void:
 		var v := ship()

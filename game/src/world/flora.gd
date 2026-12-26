@@ -389,7 +389,7 @@ func _crowd(mesh_name: String, m: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = G.mesh(mesh_name)
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	n.multimesh = mm
 	n.material_override = m
 	add_child(n)
@@ -611,7 +611,7 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 	mm.instance_count = list.size()
 	for i in list.size():
 		mm.set_instance_transform(i, list[i])
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	n.multimesh = mm
 	n.material_override = m
 	Shade.cast(n, false)
@@ -619,7 +619,7 @@ func _multi(mesh_name: String, list: Array, m: Material, shadow: bool) -> MultiM
 	if shadow:
 		# Тень рисует модель попроще и без контура: силуэт тот же, а граней втрое меньше.
 		var low := mesh_name.replace("_l0", "_l1")
-		var s := MultiMeshInstance3D.new()
+		var s := G.many()
 		s.multimesh = mm
 		if low != mesh_name and G.has_mesh(low):
 			var sm := MultiMesh.new()
@@ -771,7 +771,7 @@ func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	mm.mesh = _cobble()
 	mm.instance_count = b.size() / 16
 	mm.buffer = b
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	n.multimesh = mm
 	n.material_override = G.mat("multi:%d" % SMALL)
 	Shade.cast(n, false)
@@ -863,7 +863,7 @@ func _grass_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	mm.instance_count = b.size() / 16
 	mm.set_instance_transform(0, Transform3D())  # движок заводит копию у себя: без неё смена сетки читает видеопамять
 	mm.buffer = b
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	n.multimesh = mm
 	n.material_override = G.mat("leaf")
 	Shade.cast(n, false)

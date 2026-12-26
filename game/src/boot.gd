@@ -4,6 +4,7 @@ extends Node
 var _ui: CanvasLayer
 var _root: Control
 var _game: Game
+var _world := ""
 var _ready_art := false
 var art := 0.0  # сколько моделей готово, 0..1
 var kept: Array[Resource] = []  # прочитано заранее, см. launch.gd
@@ -13,6 +14,12 @@ func _ready() -> void:
 	G.tree = get_tree()
 	get_tree().quit_on_go_back = false
 	Options.load_all()
+	var watch := Timer.new()
+	watch.wait_time = 5.0
+	watch.autostart = true
+	watch.process_mode = Node.PROCESS_MODE_ALWAYS
+	watch.timeout.connect(_mark)
+	add_child(watch)
 	var a := OS.get_cmdline_user_args()
 	var steps: Array[Callable] = [Items.setup, Recipes.setup]
 	if a.has("--auto"):
@@ -45,7 +52,7 @@ func _ready() -> void:
 
 
 func _menu() -> void:
-	_ui = CanvasLayer.new()
+	_ui = G.sheet(1)
 	add_child(_ui)
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -91,6 +98,15 @@ func _home() -> void:
 	var v := _panel(m, 430)
 	v.add_child(Kit.label("Builto", 64, Kit.IV, true))
 	v.add_child(Kit.wrap(Lang.t("Мир, в котором всё сделано руками"), 17, Color(Kit.IV, 0.75)))
+	var fell := _crash()
+	if fell and fell.text == "" and _root:
+		var page := m.get_instance_id()  # журнал телефона дочитан уже при открытом меню
+		fell.told.connect(func() -> void:
+			if is_instance_id_valid(page) and _ui:
+				_home(), CONNECT_ONE_SHOT)
+	elif fell:
+		v.add_child(Kit.wrap(Lang.t("В прошлый раз игра упала. Лог падения уже в буфере обмена: вставь его в чат."), 17, Color("ffd68a")))
+		v.add_child(Kit.button(Lang.t("Скопировать ещё раз"), fell.copy))
 	v.add_child(Kit.spacer())
 	var ws := Saver.worlds()
 	if not ws.is_empty():
@@ -103,6 +119,24 @@ func _home() -> void:
 		_ui.queue_free()
 		G.bye()))
 	v.add_child(Kit.label(str(ProjectSettings.get_setting("application/config/version")), 18, Color(Kit.IV, 0.45)))
+
+
+func _crash() -> Node:
+	return get_node_or_null("/root/Crash")
+
+
+## Раз в несколько секунд - где мы: если игра упадёт, это будет последним, что о ней известно.
+func _mark() -> void:
+	var c := _crash()
+	if c == null:
+		return
+	if _game == null:
+		c.at("меню")
+	elif G.player == null or not G.player.active:
+		c.at("загрузка мира %s" % _world)
+	else:
+		var p := G.player.global_position
+		c.at("в мире, место %d %d %d, %s, %d к/с, вещей %d" % [p.x, p.y, p.z, "на судне" if G.player.deck else "на суше", Engine.get_frames_per_second(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 
 
 func _settings() -> void:
@@ -181,9 +215,9 @@ func _new() -> void:
 
 
 func _play(w: Dictionary) -> void:
+	_world = str(w.name)
 	# Экран загрузки - сразу под палец: мир начинает строиться только со следующего кадра.
-	var cover := CanvasLayer.new()
-	cover.layer = 25
+	var cover := G.sheet(25)
 	var board := Kit.loading(w.name)
 	cover.add_child(board)
 	add_child(cover)
@@ -212,3 +246,5 @@ func _back() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _ui:
 		_home()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_RESUMED:
+		RenderingServer.force_sync()  # телефон вот-вот заберёт или вернёт экран: отдельный поток отрисовки должен к этому мигу дорисовать

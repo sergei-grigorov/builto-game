@@ -209,7 +209,16 @@ func _launch(t: Node, Y: RefCounted, v: Dictionary) -> void:
 		var b: Vehicle = G.game.vehicles.get_child(-1)
 		await t.sec(4.0)
 		await Y._look(t, b.global_position, G.arr_xf(s.xf).basis * Vector3(4.0, 3.0, 9.0), "strand_launch")
-		await t.sec(22.0)
+		var most := 0
+		for i in 150:
+			await t.sec(1.0)
+			if is_instance_valid(b.hands_on):
+				most = maxi(most, b.hands_on.here())
+			if i % 20 == 0:
+				print("      спускают: ", b.hands_on.how if is_instance_valid(b.hands_on) else "-", " рук ", b.hands_on.here() if is_instance_valid(b.hands_on) else 0, " едет ", b.hauling, " на плаву ", b._afloat)
+			if b._afloat and not b.hauling and b.moored:
+				break
+		t.ok(most > 0, "спускали люди: %d" % most)
 		t.ok(b._afloat and not b.sunk, "на плаву, у берега %.0f м, на якоре %s" % [b.global_position.distance_to(c), b.moored])
 		t.ok(b.folk == str(v.id), "числится за деревней")
 		t.ok(Dinghy.same(Dinghy.survey(b.parts), plan), "на воде деталь в деталь то, что стояло на козлах")
@@ -430,7 +439,13 @@ func _take(t: Node, v: Dictionary) -> void:
 		t.ok(G.game.vehicles.get_child_count() == ships + 1 and int(h[0].n) == 0, "лодка на воде")
 		if G.game.vehicles.get_child_count() > ships:
 			var b: Vehicle = G.game.vehicles.get_child(-1)
-			t.ok(b._afloat or G.water.level(b.global_position) > -900.0, "держится на плаву")
+			for i in 200:
+				if not b.hauling:
+					break
+				G.player.global_position = b.global_position + b.global_basis.x * (b._wide * 0.5 + 0.9) + Vector3(0, 0.3, 0)
+				await t.sec(0.3)
+			await t.sec(2.0)
+			t.ok(b._afloat or G.water.level(b.global_position) > -900.0, "дотолкал, держится на плаву")
 
 
 ## Без людей: прошло два дня, потом запись и чтение.
