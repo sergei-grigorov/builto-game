@@ -740,7 +740,7 @@ func haul_out() -> void:
 	for id in G.build.structure.near(on, _len * 0.5 + 3.0):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.data.get("form", "") == "slipway" and G.flat(p.xf.origin - on).length() < _len * 0.5 + 1.5:
-			up = maxf(up, p.xf.origin.y + absf(p.xf.basis.x.y) * p.size.x * 0.5 + p.size.y * 0.5 + 0.02)
+			up = maxf(up, p.xf.origin.y + absf(p.xf.basis.x.y) * p.size.x * 0.5 + 0.23)
 	var from := global_transform
 	var to := Transform3D(Basis.looking_at(x, Vector3.UP), Vector3(on.x, up - low, on.z))
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC

@@ -119,14 +119,15 @@ static func racks(v: Vehicle) -> Array:
 	var beds := []  # спят вдоль судна: два метра от головы до ног, поперёк узко
 	for p in v.parts:
 		var o := p.xf.origin
-		if absf(o.y - y) > 2.6 and p.item != "mast":
+		if (o.y > float(deck.above) + 0.05 or o.y < y - 2.6) and p.item != "mast":
 			continue
 		if p.item == "mast":
 			shun.append([Vector2(o.x, o.z), 0.42])
 		elif p.data.get("form", "") == "ballast" and o.y < y - 0.05 or p.data.has("sump"):
 			pass  # камни под полом грузу не мешают
 		elif p.data.get("form", "") in ["galley", "ballast"] or p.fix in ["helm", "table", "bed", "cannon", "ladder", "pump", "chest", "barrel", "bench", "chair", "sit"] or p.data.get("form", "") == "hang":
-			shun.append([Vector2(o.x, o.z), maxf(p.size.x, p.size.z) * 0.5 + 0.45])
+			var lean := p.xf.basis.y * p.size.y if p.item == "ladder" else Vector3.ZERO  # трап стоит почти отвесно: пол под ним узкий
+			shun.append([Vector2(o.x, o.z), maxf(maxf(p.size.x, p.size.z), Vector2(lean.x, lean.z).length()) * 0.5 + 0.45])
 	var tall := float(deck.above) - y
 	var rows := 1 if tall < 1.75 else 2 if tall < 2.6 else 3
 	if is_same(Berth.quarters(v), deck):
