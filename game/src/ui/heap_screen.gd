@@ -30,6 +30,10 @@ func _row(o: Dictionary) -> Control:
 	b.custom_minimum_size = Vector2(620, 74)
 	b.disabled = o.no != ""
 	b.pressed.connect(func() -> void:
+		if o.st.id == "keel":
+			# Киль выбирают вместе с судном: каким оно выйдет, видно сразу.
+			G.hud.open("kinds", {"n": floorf(float(o.st.l - 4.0) / 3.0 + 1.01), "opt": o})
+			return
 		G.hud.close()
 		G.player.acts._make(o))
 	var h := HBoxContainer.new()

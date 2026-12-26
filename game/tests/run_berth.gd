@@ -81,6 +81,7 @@ func run(t: Node, seed_v: int) -> void:
 		if not Berth.missing(v, 14).is_empty():
 			print("    не сделано: ", Berth.missing(v, 14).title, " ", Berth.missing(v, 14).need, " в трюме досок ", Hold.count(v, "plank"), " люди: ", s.mates.map(func(m: Dictionary) -> String: return str(s.person(m).state) if s.person(m) else "-"))
 		t.ok(Berth.missing(v, 14).is_empty(), "команда обжилась: гамаков %d, лежанок %d, столов %d" % [v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "hammock").size(), v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "bedroll").size(), v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "table").size()])
+		_why(s, v, "перед обедом")
 		for m: Dictionary in s.mates:
 			m.fed = G.sky.time - 1.0
 		var ate := 0
@@ -97,6 +98,7 @@ func run(t: Node, seed_v: int) -> void:
 		Engine.time_scale = 4.0
 		await t.sec(60.0)
 		Engine.time_scale = 1.0
+		_why(s, v, "ночью")
 		var doze := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) and s.person(m).state == "sleep").size()
 		var trespass := s.mates.filter(func(m: Dictionary) -> bool: return s.person(m) and Berth.private(v, (s.person(m).brain as Mate).post.at)).size()
 		t.ok(doze >= 8, "ночью спят %d из 14" % doze)
@@ -109,6 +111,14 @@ func run(t: Node, seed_v: int) -> void:
 		v.lost = true
 		v.queue_free()
 		await t.sec(0.5)
+
+
+## Отчего не едят и не спят: вода, тревога, чем заняты.
+func _why(s: Squad, v: Vehicle, when: String) -> void:
+	print("    ", when, ": час ", snappedf(G.sky.hour(), 0.1), " вода ", snappedf(v.water, 0.01), " тревога «", s.alert, "» отсеки ", v.bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(float(r.water), 0.01)) if "rooms" in v.bilge else "", " крен ", snappedf(rad_to_deg(v.global_basis.y.angle_to(Vector3.UP)), 0.1))
+	for m: Dictionary in s.mates.slice(0, 5):
+		var q := s.person(m)
+		print("      ", m.name, " ", m.role, " ", q.state if q else "-", " сыт ", snappedf(G.sky.time - float(m.fed), 0.01), " ", (q.brain as Mate).task if q and q.brain is Mate else "", " ", (q.brain as Mate).post.at if q and q.brain is Mate else "", " цель ", (q.brain as Mate)._goal.get("at", "") if q and q.brain is Mate else "", " вахта ", m.get("watch", false))
 
 
 func _inside(t: Node, v: Vehicle, l: Dictionary, name: String, at: Vector3) -> void:

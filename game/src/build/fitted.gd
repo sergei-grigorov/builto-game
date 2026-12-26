@@ -33,7 +33,6 @@ func setup(p: Build.Piece) -> void:
 	add_child(_leaf)
 	var off := Vector3(-_leaf.position.x, 0, 0)
 	var frame := MeshInstance3D.new()
-	_frame = frame
 	Shade.cast(frame, true)
 	frame.material_override = G.mat("solid")
 	add_child(frame)
@@ -63,17 +62,6 @@ func setup(p: Build.Piece) -> void:
 	if p.data.get("open", false):
 		_angle = 1.7
 		_leaf.rotation.y = _angle
-
-
-var _frame: MeshInstance3D
-
-
-## Рама неподвижна: её тень входит в общую сетку участка, см. Build._mould_shade. Пусто - рама ещё лепится и пока бросает тень сама.
-func still_shade() -> Array:
-	if raw or _frame == null or _frame.mesh == null or _frame.mesh.get_surface_count() == 0:
-		return []
-	Shade.cast(_frame, false)
-	return [_frame.mesh, piece.xf]
 
 
 var lean := false  # поодаль вместо окна стоит его простая модель, общая на участок
@@ -204,40 +192,7 @@ static func _mold(item: String, data: Dictionary, poly: PackedVector2Array, door
 		_leaf_of(pane, lo, hi, off, item == "shutter")
 	elif door:
 		_planks(pane, poly, off, t)
-	var frame := _stepped(st)
-	if plain:
-		frame.set_meta("husk", [[0.0, _blocks(frame.get_faces())]])
-	return [frame, _stepped(pane)]
-
-
-## Наличник для снимка теней: вместо каждого пухлого бруска в 44 грани - ровный короб, а бруски тоньше точки карты не нужны вовсе.
-static func _blocks(f: PackedVector3Array) -> PackedVector3Array:
-	const ONE := 132  # точек в бруске, см. puff
-	if f.size() % ONE != 0:
-		return f
-	var out := PackedVector3Array()
-	for i in range(0, f.size(), ONE):
-		var box := AABB(f[i], Vector3.ZERO)
-		for k in range(1, ONE):
-			box = box.expand(f[i + k])
-		var dims := [box.size.x, box.size.y, box.size.z]
-		dims.sort()
-		if dims[0] < 0.08 and dims[1] < 0.08:
-			continue
-		for a in 3:
-			var u := (a + 1) % 3
-			var w := (a + 2) % 3
-			for e in 2:
-				var q := []
-				for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-					var p := box.position
-					p[a] += box.size[a] * e
-					p[u] += box.size[u] * c.x
-					p[w] += box.size[w] * c.y
-					q.append(p)
-				for k: int in ([0, 2, 1, 0, 3, 2] if e == 1 else [0, 1, 2, 0, 2, 3]):
-					out.append(q[k])
-	return out
+	return [_stepped(st), _stepped(pane)]
 
 
 ## Сетка с упрощёнными ступенями: у города сотни окон, и вдали они обходятся десятком граней.
