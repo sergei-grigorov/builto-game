@@ -780,6 +780,10 @@ static func soup(item: String, size: Vector3, data: Dictionary, afloat := false,
 			Hatch.steps(s, size, data, float(data.get("tilt", 0.0)))
 		"slipway":
 			Fittings.slipway(s, size)
+		"joinery":
+			Builtin.soup(s, size, data)
+		"stern":
+			Stern.soup(s, data)
 		"nest":
 			Fittings.nest(s, data)
 		"figure":
@@ -1028,11 +1032,14 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 		for q: Array in spans:
 			if q[1] - q[0] < 0.05:
 				continue
-			q[1] = minf(q[1], lid(data, absf(z), q[1]))
+			q[1] = minf(q[1], lid(data, absf(z), q[1])) + (0.03 if q[1] >= y1 else 0.0)  # под самую крышу
 			if q[1] - q[0] < 0.05:
 				continue
 			var tone := 0.90 + 0.14 * fmod(i * 0.61 + float(data.x), 1.0)
-			_beam(s, PackedVector3Array([Vector3(0, q[0] - mid, z), Vector3(0, q[1] - mid, z)]), [Vector3(0, 0, w * 0.5 - 0.006), Vector3(0, 0, w * 0.5 - 0.006)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
+			# Внахлёст, через одну чуть глубже: сквозь стену не светит.
+			var in_ := 0.014 * (i % 2 * 2 - 1)
+			var lap := w * 0.5 + (0.02 if walls[i][2] else 0.026)
+			_beam(s, PackedVector3Array([Vector3(in_, q[0] - mid, z), Vector3(in_, q[1] - mid, z)]), [Vector3(0, 0, lap), Vector3(0, 0, lap)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
 	for y: float in [lerpf(y0, y1, 0.22), lerpf(y0, y1, 0.86)]:
 		s.mark("rail")
 		var b := breadth(data, y) - 0.10
@@ -1066,7 +1073,7 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 			s.mark("door:%d" % (j * 4 + k))
 			var z := (k + 0.5) * DOOR.x / 4.0
 			var p := hang + turn * Vector3(0, 0, z)
-			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005), turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
+			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012), turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
 		s.mark("bar")
 		for y: float in [0.25, h - 0.25]:
 			_beam(s, PackedVector3Array([hang + turn * Vector3(0.035, y, 0.04), hang + turn * Vector3(0.035, y, DOOR.x - 0.05)]), [turn * Vector3(0.015, 0, 0), turn * Vector3(0.015, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
@@ -1776,9 +1783,11 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 			out = Scaffold.shapes(p.size, p.data)
 		"mech":
 			out = Machine.shapes(p.data)
+		"joinery":
+			out = Builtin.shapes(p.size, p.data)
 		"coam":
 			out = Hatch.shapes(p.size, p.data)
-		"net", "hang", "flag", "cap", "oars", "lock", "chart", "steps":
+		"net", "hang", "flag", "cap", "oars", "lock", "chart", "steps", "stern":
 			pass  # по ним лезут, а не упираются
 		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley", "thwart":
 			var b := BoxShape3D.new()
@@ -1852,7 +1861,7 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return (size.x + float(data.get("rise", 1.0)) * 2.2) * KEEL.x * KEEL.y
 		"rib":
 			return (float(data.w) * 2.0 + float(data.top[0]) + float(data.top[1])) * RIB.x * RIB.y
-		"net", "hang", "flag", "cap", "oars", "lock", "chart":
+		"net", "hang", "flag", "cap", "oars", "lock", "chart", "stern":
 			return 0.01
 		"coam", "steps":
 			return 0.03
@@ -1864,7 +1873,7 @@ static func volume(size: Vector3, data: Dictionary) -> float:
 			return 0.04 * float(data.get("k", 5))  # 60 кг на камень
 		"bag":
 			return 0.8
-		"grate", "figure", "nest":
+		"grate", "figure", "nest", "joinery":
 			return 0.12
 		"slipway":
 			return 0.7

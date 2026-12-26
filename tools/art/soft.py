@@ -61,7 +61,6 @@ class Body:
     def __init__(self, bones, seed=1):
         self.bones, self.J, self.q = bones, {}, []
         self.rng = np.random.default_rng(seed)
-        self.tag, self.tags, self.T = "", [], None  # чьё это: наряд, лицо, волосы, шляпа - чтобы потом разнять
 
     def joint(self, **kw):
         self.J |= {k: np.asarray(v, float) for k, v in kw.items()}
@@ -85,7 +84,6 @@ class Body:
             W[:, self.bones.index(bone)] = 1
             name = bone
         g = group or ("arm" + name[-1] if name[:3] in ("arm", "for", "han") else "leg" + name[-1] if name[:3] in ("leg", "shi", "foo") else "body")
-        self.tags.append(self.tag)
         self.q.append((V, np.asarray(N, float), C, np.full(len(V), float(kind)), np.asarray(F, int), W, np.zeros(len(V)) if rib is None else rib, g))
         return self
 
@@ -182,7 +180,6 @@ class Body:
             V.append(v), N.append(nn), C.append(c), K.append(np.stack([k, rib], 1)), F.append(f + n), W.append(w), G.append(np.full(len(v), g))
             n += len(v)
         V, N, C, K, F, W, G = (np.concatenate(x) for x in (V, N, C, K, F, W, G))
-        T = np.repeat(self.tags, [len(q[0]) for q in self.q])
         if bury:
             q = np.zeros(len(F), bool)
             for b in bury:
@@ -192,8 +189,6 @@ class Body:
             F = F[~q]
             used, inv = np.unique(F, return_inverse=True)
             V, N, C, K, W, G, F = V[used], N[used], C[used], K[used], W[used], G[used], inv.reshape(-1, 3)
-            T = T[used]
-        self.T = T
         # Руку и ногу затеняет только то, что рядом с ними при любой позе; туловище - всё, кроме рук.
         ao = np.ones(len(V))
         fg = G[F[:, 0]]

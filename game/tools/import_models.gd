@@ -5,12 +5,8 @@ extends SceneTree
 
 func _initialize() -> void:
 	var dir: String = OS.get_cmdline_user_args()[0]
-	if FileAccess.file_exists(dir + "/models.bin"):
-		_models(dir + "/models.bin")
+	_models(dir + "/models.bin")
 	_rigs(dir + "/rigs.bin")
-	if not FileAccess.file_exists(dir + "/meta.json"):
-		quit()
-		return
 	var f := FileAccess.open("res://assets/models/meta.json", FileAccess.WRITE)
 	f.store_string(FileAccess.get_file_as_string(dir + "/meta.json"))
 	f.close()
@@ -79,7 +75,6 @@ var _kept := 0
 
 ## Люди и звери: сетка с костями, места суставов - в пометке "joints".
 func _rigs(path: String) -> void:
-	var parts := {}
 	var b := FileAccess.get_file_as_bytes(path)
 	var lib := MeshLibrary.new()
 	var o := 4
@@ -111,9 +106,6 @@ func _rigs(path: String) -> void:
 		o += nf * 12
 		var joints := b.slice(o, o + nj * 12).to_vector3_array()
 		o += nj * 12
-		if name.begins_with("w_"):
-			parts[name.substr(2)] = {"a": a, "steps": _steps(a, name)}  # часть наряда: в сетку её сложит Dress
-			continue
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], _steps(a, name))
 		m.resource_name = name
@@ -121,9 +113,4 @@ func _rigs(path: String) -> void:
 		lib.create_item(i)
 		lib.set_item_name(i, name)
 		lib.set_item_mesh(i, m)
-	var dress := Resource.new()
-	dress.set_meta("parts", parts)
-	print("частей одежды ", parts.size(), " ", ResourceSaver.save(dress, "res://assets/models/dress.res", ResourceSaver.FLAG_COMPRESS))
-	if lib.get_item_list().is_empty():
-		return  # в пакете одни наряды
 	print("тел с костями ", lib.get_item_list().size(), " ", ResourceSaver.save(lib, "res://assets/models/people.res", ResourceSaver.FLAG_COMPRESS))
