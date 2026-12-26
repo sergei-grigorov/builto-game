@@ -433,9 +433,6 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	elif p.data.get("form", "") == "oars":
 		p.node = Rowing.make(p)
 		add_child(p.node)
-	elif p.data.get("form", "") == "boat":
-		p.node = Boats.make(p)
-		add_child(p.node)
 	if p.fix in ["lamp", "lashed", "sling"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
@@ -448,7 +445,7 @@ func visual_xf(p: Piece) -> Transform3D:
 	if d.part.get("real", false):
 		var off := Vector3.ZERO if p.mesh in MID else Vector3(0, -p.size.y * 0.5, 0)
 		return p.xf * Transform3D(Basis.IDENTITY, off)
-	return Spars.shown(p)
+	return Transform3D(p.xf.basis * Basis.from_scale(p.size), p.xf.origin)
 
 
 static func far_mesh(item: String, m: String) -> String:

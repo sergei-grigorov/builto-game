@@ -176,10 +176,6 @@ static func options(a: Acts, q: Build.Piece) -> void:
 	var left := int(h.get("x", 0))
 	a.label = Lang.t("%s\nКраска %s, хватит на %d") % [Items.title(q.item), name_of(Color(c)), left]
 	var spend := func(n: int) -> void:
-		if q.v and q.v.folk != "":
-			# Чужое судно без спроса не красят.
-			G.folk.culprit.broke(q.v, false)
-			G.folk.gossip.spoil(q.xf.origin, "break", 2, {"parts": n, "cost": 0.5 * n})
 		h.x = int(h.x) - n
 		if h.x <= 0:
 			h.erase("c")
