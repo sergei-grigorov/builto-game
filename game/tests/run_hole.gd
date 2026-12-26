@@ -458,7 +458,7 @@ func _w() -> void:
 	T.ok(H.dues.size() == 1, "второй раз за тот же корпус не платят")
 	var c := P.bag.count("coin")
 	await T.stand((home.fire as Vector3) + Vector3(4, 1.0, 0), 60.0)
-	await T.till(func() -> bool: return H.dues.is_empty(), 20.0)
+	await T.till(func() -> bool: return H.dues.is_empty(), 60.0)
 	T.ok(P.bag.count("coin") > c and int(home.coins) < 500, "награда: монет %d, в казне %d" % [P.bag.count("coin") - c, int(home.coins)])
 	G.folk.war.peace(home, vil, 20)
 

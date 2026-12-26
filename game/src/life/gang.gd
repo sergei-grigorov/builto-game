@@ -451,8 +451,7 @@ class Band:
 			var q := squad.person(m)
 			if q:
 				squad._free(q)
-				G.folk.people.erase(q)
-				q.queue_free()
+				q.depart()
 		if is_instance_valid(squad._heap):
 			squad._heap.queue_free()
 		squad.mates.clear()

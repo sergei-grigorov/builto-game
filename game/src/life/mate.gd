@@ -314,6 +314,10 @@ func _drive(q: Person, dt: float) -> Array:
 		if not word.is_empty():
 			return word
 	var job := str(m.job)
+	if _beg > 0.0 and q._steps.is_empty() and not q.state in ["sleep"]:
+		if q.state == "sit":
+			q._get_up()
+		return _to_bag(q, dt)
 	if m.has("halt") and s.halt.on():
 		return s.halt.drive(self, q, dt)
 	if not q._steps.is_empty() and q._steps[0].has("ride") or shore and not q._steps.is_empty() and job == "follow":
@@ -459,7 +463,7 @@ func _run(q: Person, dt: float) -> Array:
 		_late = 0.0
 	elif d > _far + 3.0:
 		_far = d  # игрок сам уходит
-	if _late > 7.0 and d > 7.0 and (d > 25.0 or not Brain.seen(q.global_position + Vector3(0, 1, 0))):
+	if _late > 7.0 and d > 7.0 and not Brain.seen(q.global_position + Vector3(0, 1, 0), Rim.MAN):
 		s._warp(q)
 		_far = 1e9
 		_late = 0.0
@@ -522,17 +526,42 @@ func _eat(q: Person) -> void:
 		return
 	for id in Squad.EAT:
 		if G.player.bag.count(id) > 0 and q.global_position.distance_to(G.player.global_position) < 20.0:
-			G.player.bag.take(id, 1)
-			m.fed = G.sky.time
-			_rest = 11.0
-			q.dine(11.0, id)
-			G.say(Lang.t("%s берёт из рюкзака: %s") % [m.name, Lang.low(Items.title(id))])
+			ask_food()  # сперва подойдёт, а возьмёт из рук
 			return
 	if not s.sea and G.sky.time - float(m.fed) > Squad.MEAL * 4.0:
 		G.say(Lang.t("%s уходит: в отряде нечего есть") % m.name, "bad")
 		s.dismiss(q)
 	elif G.rng.randf() < 0.1:
 		G.say(Lang.t("%s: я бы поел") % m.name)
+
+
+var _beg := 0.0  # с: идёт к игроку за едой
+
+
+func ask_food() -> void:
+	_beg = 25.0
+
+
+## Подошёл вплотную - взял из рюкзака, сел в стороне и ест.
+func _to_bag(q: Person, dt: float) -> Array:
+	_beg -= dt
+	var v := Brain.to(q, G.player.global_position)
+	if v.length() > 1.9 or absf(v.y) > 2.0:
+		if v.length() > 24.0:
+			_beg = 0.0
+		q.state = "walk"
+		return [v.normalized(), 2.4]
+	_beg = 0.0
+	for id in Squad.EAT:
+		if G.player.bag.count(id) > 0:
+			G.player.bag.take(id, 1)
+			m.fed = G.sky.time
+			_rest = 11.0
+			q.dine(11.0, id)
+			G.snd.at("pick", q.global_position, -8.0)
+			G.say(Lang.t("%s берёт из рюкзака: %s") % [m.name, Lang.low(Items.title(id))])
+			break
+	return [Vector3.ZERO, 0.0]
 
 
 var _gut := 0.0

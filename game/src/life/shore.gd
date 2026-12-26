@@ -283,7 +283,7 @@ func _wake(c: Party, h: Man) -> void:
 	b.m = h.m
 	b.s = c.s
 	b.shore = c.s.ashore
-	var q := Brain.spawn(G.folk.villages[h.m.village], int(h.m.index), str(h.m.work), h.at, b)
+	var q := Brain.spawn(G.folk.villages[h.m.village], int(h.m.index), str(h.m.work), h.at, b, true)
 	b.ghost = false
 	q.pname = h.m.name
 	q.global_position = h.at + Vector3(0, 0.05, 0)

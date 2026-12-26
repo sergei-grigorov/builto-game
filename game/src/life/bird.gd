@@ -13,11 +13,18 @@ var _h := 12.0
 var _c := Vector3.ZERO
 var _s := 1.0
 var _fall := Vector3.ZERO
+var _off := 1.0  # 1 - ещё далеко в небе, 0 - кружит на месте
+var _side := Vector3.ZERO  # откуда прилетела и куда улетит
+var _gone := false
+
+const LONG := 190.0
 
 
 func setup(k: String, c: Vector3) -> void:
 	kind = k
 	_c = c
+	var s := randf() * TAU
+	_side = Vector3(cos(s), 0.25, sin(s)) * LONG
 	_a = randf() * TAU
 	_r = randf_range(8.0, 24.0)
 	_h = randf_range(8.0, 22.0) + (16.0 if k == "eagle" else 0.0)
@@ -39,13 +46,23 @@ func _process(dt: float) -> void:
 			queue_free()
 		return
 	_a += dt * _s * 7.0 / _r
-	var p := _c + Vector3(cos(_a) * _r, _h + sin(_a * 2.3) * 1.6, sin(_a) * _r)
+	_off = clampf(_off + (dt if _gone else -dt) / 17.0, 0.0, 1.0)
+	if _gone and _off >= 1.0:
+		G.fauna.birds.erase(self)
+		queue_free()
+		return
+	var p := _side * _off + _c + Vector3(cos(_a) * _r, _h + sin(_a * 2.3) * 1.6, sin(_a) * _r)
 	var v := p - global_position
 	global_position = p
 	if v.length() > 0.001 and absf(v.normalized().y) < 0.9:
 		global_basis = Basis.looking_at(v.normalized()) * Basis(Vector3.BACK, 0.35 * signf(_s))
 	var glide := kind == "eagle" or sin(_a * 3.0) > 0.4
 	flap = sin(Time.get_ticks_msec() * (0.018 if kind != "eagle" else 0.006) + _r) * (0.12 if glide else 0.75)
+
+
+## Пора на покой: улетает за край неба.
+func leave() -> void:
+	_gone = true
 
 
 func hurt(_dmg: float, _from: Vector3, _who: Node3D) -> void:

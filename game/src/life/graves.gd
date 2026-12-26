@@ -28,6 +28,7 @@ const SPOTS: Array[Vector2] = [Vector2(0, -0.72), Vector2(0, -0.35), Vector2(0, 
 var yards := {}  # деревня -> Rows
 var _t := 0.0
 var _hunt := {}  # ищем место: {v, list, best, score}
+var fresh := {}  # последняя запись: по ней находят могилу тому, кто только что погиб, см. Farewell
 var mine := false  # копает сам игрок, см. Acts._dig
 static var _mesh := {}
 
@@ -43,7 +44,8 @@ static func book(v: Dictionary) -> Dictionary:
 func bury(v: Dictionary, r: Dictionary, why: String) -> void:
 	var g := book(v)
 	g.n = int(g.n) + 1
-	(g.list as Array).append({"k": -1, "n": Kin.full(r), "w": bool(r.w), "a": maxi(0, int(Kin.age(r))), "d": int(Ages.now()), "y": why})
+	fresh = {"k": -1, "n": Kin.full(r), "w": bool(r.w), "a": maxi(0, int(Kin.age(r))), "d": int(Ages.now()), "y": why}
+	(g.list as Array).append(fresh)
 	_trim(g)
 
 
@@ -261,7 +263,7 @@ func tick(dt: float) -> void:
 		if y:
 			y.solid(d < TOUCH)
 		# И кладбище, и новая могила появляются, только когда туда не смотрят.
-		var due: bool = y == null or (g.list as Array).any(func(e: Dictionary) -> bool: return int(e.k) < 0)
+		var due: bool = y == null or (g.list as Array).any(func(e: Dictionary) -> bool: return int(e.k) < 0 and not G.folk.farewell.cares(e))
 		if not due or d > BUILD or not Rim.unseen(at, SHOW):
 			continue
 		_dig_in(g)
@@ -277,13 +279,55 @@ func tick(dt: float) -> void:
 ## Дать место каждому, кто ждёт могилы.
 static func _dig_in(g: Dictionary) -> void:
 	_trim(g)
+	var free := _free(g)
+	for e: Dictionary in g.list:
+		if int(e.k) < 0 and not free.is_empty() and not G.folk.farewell.cares(e):
+			e.k = int(free.pop_front())
+
+
+## Места, где ещё никто не лежит и сейчас не копают.
+static func _free(g: Dictionary) -> Array:
 	var busy := {}
 	for e: Dictionary in g.list:
 		busy[int(e.k)] = true
-	var free := (g.s as Array).filter(func(k: Variant) -> bool: return not busy.has(int(k)))
-	for e: Dictionary in g.list:
-		if int(e.k) < 0 and not free.is_empty():
-			e.k = int(free.pop_front())
+		busy[G.folk.farewell.holds(e)] = true
+	return (g.s as Array).filter(func(k: Variant) -> bool: return not busy.has(int(k)))
+
+
+## Место для новой могилы. -1 - кладбище полно.
+static func vacant(g: Dictionary) -> int:
+	_trim(g)
+	var free := _free(g)
+	return int(free[0]) if not free.is_empty() else -1
+
+
+## Ряды неровные: каждую копали отдельно.
+static func spot(v: Dictionary, g: Dictionary, k: int) -> Transform3D:
+	var q := seat(k)
+	var s := absi(hash([v.id, k, "spot"]))
+	return frame(g) * Transform3D(Basis(Vector3.UP, (s % 100 - 50) * 0.0016), Vector3(q.x + (s / 100 % 100 - 50) * 0.002, 0, q.y + (s / 10000 % 100 - 50) * 0.003))
+
+
+## Холмик над местом f лежит по склону; по записи e он чуть больше или меньше.
+static func heap(v: Dictionary, e: Dictionary, f: Transform3D, k := -1, old := false) -> Transform3D:
+	var big := 0.9 + (_look(v, e, k) % 21) * 0.01
+	var a := f * Vector3(0, 0, -0.8)
+	var b := f * Vector3(0, 0, 0.8)
+	var tilt := atan2(G.world.top(a.x, a.z) - G.world.top(b.x, b.z), 1.6)
+	return f * Transform3D(Basis(Vector3.RIGHT, tilt) * Basis.from_scale(Vector3(big, (0.75 if old else 1.0) * big, big)), Vector3.ZERO)
+
+
+## Крест в головах стоит чуть криво. y - высота земли под ним.
+static func post(v: Dictionary, e: Dictionary, f: Transform3D, k: int, old := false, y := INF) -> Transform3D:
+	var s := _look(v, e, k)
+	var c := f * Vector3(0, 0, -1.12)
+	c.y = y if y != INF else G.world.top(c.x, c.z)
+	var lean := Basis(Vector3.UP, (s / 21 % 21 - 10) * 0.012) * Basis(Vector3.BACK, (s / 441 % 21 - 10) * (0.011 if old else 0.005)) * Basis(Vector3.RIGHT, (s / 9261 % 21 - 10) * 0.007)
+	return Transform3D(f.basis * lean * Basis.from_scale(Vector3.ONE * (0.92 + (s / 7 % 17) * 0.01)), c)
+
+
+static func _look(v: Dictionary, e: Dictionary, k: int) -> int:
+	return absi(hash([v.id, k, e.n]))
 
 
 # --- копка
@@ -521,11 +565,8 @@ class Rows extends StaticBody3D:
 	func _list() -> Array:
 		return (g.list as Array).filter(func(e: Dictionary) -> bool: return int(e.k) >= 0)
 
-	## Ряды неровные: каждую копали отдельно.
 	func _spot(k: int) -> Transform3D:
-		var q := Graves.seat(k)
-		var s := absi(hash([v.id, k, "spot"]))
-		return Graves.frame(g) * Transform3D(Basis(Vector3.UP, (s % 100 - 50) * 0.0016), Vector3(q.x + (s / 100 % 100 - 50) * 0.002, 0, q.y + (s / 10000 % 100 - 50) * 0.003))
+		return Graves.spot(v, g, k)
 
 	## Дёрн вокруг могил тоньше, как у дороги, см. Trails.
 	func _bare() -> void:
@@ -561,20 +602,11 @@ class Rows extends StaticBody3D:
 			var k := int(e.k)
 			var f := _spot(k)
 			var at := _height(e, f)
-			var s := absi(hash([v.id, k, e.n]))
-			var big := 0.9 + (s % 21) * 0.01
 			var old: bool = e.get("old", false) or G.sky.time - float(e.get("d", 0)) > Graves.GREEN
 			f.origin.y = at.x
 			if not e.has("h"):
-				# Холмик лежит по склону.
-				var a := f * Vector3(0, 0, -0.8)
-				var b := f * Vector3(0, 0, 0.8)
-				var tilt := atan2(G.world.top(a.x, a.z) - G.world.top(b.x, b.z), 1.6)
-				put["green" if old else "clay"].append(f * Transform3D(Basis(Vector3.RIGHT, tilt) * Basis.from_scale(Vector3(big, (0.75 if old else 1.0) * big, big)), Vector3.ZERO))
-			var c := f * Vector3(0, 0, -1.12)
-			c.y = at.y
-			var lean := Basis(Vector3.UP, (s / 21 % 21 - 10) * 0.012) * Basis(Vector3.BACK, (s / 441 % 21 - 10) * (0.011 if old else 0.005)) * Basis(Vector3.RIGHT, (s / 9261 % 21 - 10) * 0.007)
-			put["cross1" if old else "cross0"].append(Transform3D(f.basis * lean * Basis.from_scale(Vector3.ONE * (0.92 + (s / 7 % 17) * 0.01)), c))
+				put["green" if old else "clay"].append(Graves.heap(v, e, f, k, old))
+			put["cross1" if old else "cross0"].append(Graves.post(v, e, f, k, old, at.y))
 			_skeleton(e, f)
 		for n: String in put:
 			_fill(n, put[n])
