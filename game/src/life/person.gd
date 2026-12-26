@@ -339,7 +339,8 @@ func _physics_process(dt: float) -> void:
 	if hover > 0.0:
 		# Стоит на мостовой, а её плит ещё нет: мир только собирается. Ждёт, а не проваливается на дно под набережной.
 		hover -= dt
-		if G.ray(global_position + Vector3(0, 0.5, 0), global_position - Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty():
+		# А кто появился на судне, у того опора уже есть - палуба: ждать ему нечего, у него вахта, вёдра и течи.
+		if G.ray(global_position + Vector3(0, 0.5, 0), global_position - Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty() and G.ray(global_position + Vector3(0, 1.0, 0), global_position - Vector3(0, 7.0, 0), G.LAYER_VEHICLE).is_empty():
 			return
 		hover = 0.0
 	if not G.terrain.loaded(global_position):

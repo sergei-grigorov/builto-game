@@ -91,7 +91,7 @@ class Band:
 				Debt.options(a, Culprit.debtor(id))
 			if me:
 				G.folk.culprit.plot.options(a, G.folk.culprit.crew(), q, false)
-			if me and trust >= 4 and not Complement.crowded(G.folk.squad):
+			if me and trust >= 4 and G.folk.squad.mates.size() < Squad.MOST:
 				a.list.append(Acts.act(Lang.t("Позвать к себе в отряд"), "@talk", "", 0.0, func() -> void:
 					var sly := G.folk.grudge.split(q.village)
 					if absi(hash([q.seed_v, G.sky.day()])) % 10 < 4 + trust - roundi(7.0 * sly):
