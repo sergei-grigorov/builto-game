@@ -433,6 +433,9 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	elif p.data.get("form", "") == "oars":
 		p.node = Rowing.make(p)
 		add_child(p.node)
+	elif p.data.get("form", "") == "boat":
+		p.node = Boats.make(p)
+		add_child(p.node)
 	if p.fix in ["lamp", "lashed", "sling"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
@@ -445,7 +448,7 @@ func visual_xf(p: Piece) -> Transform3D:
 	if d.part.get("real", false):
 		var off := Vector3.ZERO if p.mesh in MID else Vector3(0, -p.size.y * 0.5, 0)
 		return p.xf * Transform3D(Basis.IDENTITY, off)
-	return Transform3D(p.xf.basis * Basis.from_scale(p.size), p.xf.origin)
+	return Spars.shown(p)
 
 
 static func far_mesh(item: String, m: String) -> String:
@@ -1046,6 +1049,7 @@ func remove(id: int, burnt := false) -> void:
 		for q in near:
 			_dirty[q] = true
 	if burnt and not lifting:
+		p.data.burnt = true
 		Wall.check.call_deferred(p)
 	if not lifting and not near.is_empty() and G.player and G.player.active and p.xf.origin.distance_squared_to(G.player.global_position) < 1600.0 and not p.data.has("scaf") and _grounded(p):
 		_loosed.append_array(near)
@@ -1512,6 +1516,8 @@ func _patrol() -> void:
 		if r.get("ready", false) and not r.get("seen", false):
 			_reveal(k)
 		_shade_near(k, r)
+		if not (r.get("forms", {}) as Dictionary).is_empty():
+			Shaped.focus(r.forms, G.player.camera.global_position)
 		if _refine(k, r) and not r.dirty:
 			_soil(r)
 			r.calm = true  # изменилась только подробность: можно и подождать кадр-другой

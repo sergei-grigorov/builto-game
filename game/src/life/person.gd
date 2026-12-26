@@ -1456,7 +1456,8 @@ func _follow(dt: float) -> Vector3:
 	if s.has("face"):
 		var f: Vector3 = s.face - global_position
 		_yaw = lerp_angle(_yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 8.0))
-	_left -= dt
+	var k := (brain as Mate).s.ranks.help((brain as Mate).m) if brain is Mate and s.do in ["build", "saw", "cut", "chop", "hew", "nail", "dig"] else 1.0
+	_left -= dt * k
 	var end := _left <= 0.0
 	if s.do in Toil.HARD:
 		_struck += dt
@@ -1469,7 +1470,7 @@ func _follow(dt: float) -> Vector3:
 					_drop_steps()  # бить больше нечего
 					return Vector3.ZERO
 	if s.has("each"):
-		_beat_t += dt
+		_beat_t += dt * k
 		if _beat_t > 1.15:
 			_beat_t = 0.0
 			end = end or (s.each as Callable).call()

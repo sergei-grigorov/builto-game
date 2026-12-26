@@ -234,6 +234,8 @@ func work(dt: float) -> void:
 
 ## Спустить с борта или поднять на борт. true - готово.
 func hang(_dt: float, up: bool) -> bool:
+	if not is_instance_valid(ship):
+		return true
 	var k := smoothstep(0.0, HANG, _t)
 	_put(_side(k if up else 1.0 - k), ship.global_rotation.y)
 	return _t > HANG
@@ -267,6 +269,7 @@ func _move(to: Vector3, dt: float) -> void:
 		_near = d.length()
 	else:
 		_vain += dt
+	d = (_skirt(to) - global_position) * Vector3(1, 0, 1)
 	var v := (d.normalized() + host.shun(global_position, ship) * clampf(2.0 - _vain * 0.25, 0.0, 1.0)).normalized() * ROW * (0.6 + 0.4 * absf(sin(_t * 1.25)))
 	var p := global_position + v * dt
 	var l := G.world.water_level(p.x, p.z)
@@ -276,6 +279,27 @@ func _move(to: Vector3, dt: float) -> void:
 	if _wake < 0.0:
 		_wake = 1.45
 		G.snd.any("splash", 3, p, -16.0)
+
+
+## Своё судно на пути к дальнему борту огибают с носа или кормы, а не гребут сквозь него. Отдаёт, куда править сейчас.
+func _skirt(to: Vector3) -> Vector3:
+	if not is_instance_valid(ship):
+		return to
+	var inv := ship.global_transform.affine_inverse()
+	var a := inv * global_position
+	var b_ := inv * to
+	var hw := ship._wide * 0.5 + 1.0
+	var hl := ship._len * 0.5 + 1.4
+	var hit := false
+	for i in 13:
+		var o := a.lerp(b_, i / 12.0)
+		hit = hit or absf(o.x) < hw - 0.5 and absf(o.z) < hl - 0.6
+	if not hit or absf(a.x) < hw - 0.5 and absf(a.z) < hl - 0.6:
+		return to  # свободно, или уже у самого борта: тогда прочь по прямой
+	var end := signf(a.z + b_.z) if absf(a.z + b_.z) > 0.2 else 1.0
+	var side := signf(b_.x) if absf(a.z) > hl - 0.7 else signf(a.x)
+	var out := ship.global_transform * Vector3(side * (hw + 0.4), 0, end * (hl + 0.4))
+	return Vector3(out.x, to.y, out.z)
 
 
 ## Вся шлюпка сходит к развалинам.

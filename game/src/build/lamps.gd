@@ -449,7 +449,7 @@ static func fit_out(out: Array, s: Yard.Ship, c: Dictionary, deck: Callable) -> 
 	if L > 16.0:
 		var m: Build.Piece = s.masts[mini(1, s.masts.size() - 1)]
 		for i in (c.decks as Array).size() - 1:
-			if float(c.decks[i + 1]) - float(c.decks[i]) > 1.7:
+			if float(c.decks[i + 1]) - float(c.decks[i]) > 1.7 and float(c.decks[i + 1]) + up < (deck.call(m.xf.origin.x) as float) + 0.1:
 				put.call(seat("lamp_deck", "hook", Vector3(m.xf.origin.x + m.size.y * 0.5, float(c.decks[i]) + up + 1.62, 0), Vector3.RIGHT), {"inner": true})
 
 
@@ -696,6 +696,8 @@ class Drop extends Node3D:
 		d.name = "Drop"
 		b.add_child(d)
 		var l: Dictionary = Items.get_def(b.st.id).light
+		if G.loose:
+			G.loose.litter.out(b)
 		Lamps.flames(b.st.id, b._mi)
 		d._glow = Glow.make(d, l.c, l.r, float(l.e) * 0.8, Vector3(0, 0.1, 0))
 		d.set_physics_process.call_deferred(true)

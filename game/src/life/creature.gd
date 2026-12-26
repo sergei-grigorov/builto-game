@@ -203,8 +203,16 @@ static func _unstick(b: CharacterBody3D) -> void:
 
 const FAR_OFF := 22.0  # дальше зверь идёт без столкновений и думает через два шага на третий
 
+const LAZY := 45.0  # дальше этого ноги переставляет вдвое реже: оттуда не разобрать
+const SPARE := 12  # через сколько шагов живёт тот, кого не видно и с кем ничего не происходит
+
 var _acc := 0.0
 var _turn_t := 0.0
+var _shut := false  # закрыт холмом, домом или стеной
+var _shut_t := 0.0
+var _slow := 0.0
+var _half := false
+var _lain := 0.0
 
 
 ## Копит время дальним: возвращает, сколько пора прожить, или 0 - рано. Очередь у каждого своя.
@@ -251,11 +259,34 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	return yaw
 
 
+## Далеко, не на глазах и ничем не занят: пасётся и бродит так же, но думает и шагает реже. Погоня, бегство, рана и вода - как всегда.
+func _idles() -> bool:
+	return state in ["idle", "walk"] and _bleed <= 0.0 and not _afloat and yoke == null and not tame and (_shut or unseen(self))
+
+
+## Закрыт ли от глаз: макушка, грудь и круп с запасом на шаг вперёд. Спрашиваем несколько раз в секунду, закрытого - чаще.
+func _look_out(dt: float, dist: float) -> void:
+	_shut_t -= dt
+	if _shut_t > 0.0:
+		return
+	_shut_t = 0.12 if _shut else 0.4
+	var was := _shut
+	_shut = false
+	if dist > 15.0 and rider == false and yoke == null:
+		var h := height() + float(d.rad)
+		var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * (length() * 0.5 + 0.7)
+		var p := global_position
+		var pts: Array[Vector3] = [p + Vector3(0, h * 1.15, 0), p + f + Vector3(0, h * 0.9, 0), p - f + Vector3(0, h * 0.7, 0), p + Vector3(0, h * 0.4, 0)]
+		_shut = Veil.hidden(G.player.camera.global_position, Veil.drift(0.25), pts)
+	if was != _shut:
+		_sk.shut = _shut
+
+
 func _physics_process(dt: float) -> void:
 	var off := global_position.distance_squared_to(G.player.global_position) > FAR_OFF * FAR_OFF and not dead and rider == false
 	if off:
 		_acc += dt
-		if ration(self, _acc):
+		if ration(self, _acc) or _idles() and (Engine.get_physics_frames() + get_instance_id()) % SPARE != 0 and _acc < 0.25:
 			return
 		dt = _acc
 		_acc = 0.0
@@ -489,9 +520,17 @@ func _animate(dt: float, sp: float) -> void:
 	var dist := global_position.distance_to(G.player.global_position)
 	if unseen(self):
 		return
+	_look_out(dt, dist)
 	_sk.near(dist, 15.0)
-	if dist > 70.0:
+	if dist > 70.0 or _shut and dist > Shade.REACH + 5.0:
 		return
+	if dist > LAZY:
+		_slow += dt
+		_half = not _half
+		if _half:
+			return
+		dt = _slow
+	_slow = 0.0
 	var h := height() / maxf(0.3, _body.scale.y)
 	var tm := Time.get_ticks_msec() * 0.001 + float(get_instance_id() % 97)
 	var move := clampf(sp / maxf(0.25, float(d.w) * 0.6), 0.0, 1.0)
@@ -943,6 +982,9 @@ func hurt(dmg: float, from: Vector3, who: Node3D, at := Vector3.INF) -> void:
 
 
 func _die() -> void:
+	_shut = false
+	_sk.shut = false
+	_sk.near(global_position.distance_to(G.player.global_position), 15.0)
 	dead = true
 	hp = 0.0
 	state = "dead"
@@ -959,6 +1001,9 @@ func _die() -> void:
 
 func _lie(dt: float) -> void:
 	_t += dt
+	_lain += dt
+	if _laid and _lain > 4.0 and _t < Sky3D.DAY * 1.2 and is_on_floor():
+		return  # улёгся: кости и бок уже на месте
 	_rot = minf(1.0, _rot + dt * 2.2)
 	_body.rotation.z = smoothstep(0.0, 1.0, _rot) * PI * 0.5
 	_body.position.y = smoothstep(0.0, 1.0, _rot) * float(d.rad) * 0.75

@@ -1,0 +1,122 @@
+class_name Litter
+extends Node3D
+## Одинаковые вещи, что легли и не шевелятся, рисуются одной сеткой на клетку: сложенные у костра поленья были по три вызова отрисовки каждое.
+## Тела остаются у вещей, меняется только то, кто рисует. Вещь тронули - она тут же рисует себя сама.
+
+const SIDE := 8.0
+
+var _sets: Dictionary = {}  # [сетка, приподнятость, клетка] -> {ids, node, spots}
+
+
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
+## Кого можно рисовать вместе: лежит, целая, своей краски и огонька на ней нет.
+static func calm(b: LooseItem) -> bool:
+	var m := b._mi
+	if not b.freeze or m == null:
+		return false
+	var tint: Variant = m.get_instance_shader_parameter("tint")  # не заданное движок отдаёт то пустым, то белым
+	return not b.towed and m.mesh != null and m.get_child_count() == 0 and m.material_override == G.mat("solid") and (tint == null or tint == Color.WHITE) and not b.st.get("lit", false) and not b.is_queued_for_deletion()
+
+
+func gather(items: Array[LooseItem]) -> void:
+	var by := {}
+	for b in items:
+		if calm(b):
+			var c := b.global_position / SIDE
+			var k := [b._mi.mesh, snappedf(float(b._mi.get_instance_shader_parameter("lift")), 0.02), Vector3i(floori(c.x), floori(c.y), floori(c.z))]
+			(by.get_or_add(k, []) as Array).append(b)
+	for k: Array in _sets.keys():
+		var list: Array = by.get(k, [])
+		if list.size() < 2 or list.map(func(b: LooseItem) -> int: return b.get_instance_id()) != _sets[k].ids:
+			_free(k)
+	for k: Array in by:
+		if (by[k] as Array).size() > 1 and not _sets.has(k):
+			_make(k, by[k])
+	var eye := G.player.global_position
+	for k: Array in _sets:
+		var n: MultiMeshInstance3D = _sets[k].node
+		var cast := eye.distance_to((Vector3(k[2]) + Vector3.ONE * 0.5) * SIDE) < Shade.REACH + SIDE
+		if cast != (n.layers & Shade.LAYER != 0):
+			Shade.cast(n, cast)
+
+
+func _make(k: Array, list: Array) -> void:
+	var at: Array[Transform3D] = []
+	var spots: Array[Transform3D] = []
+	var ids: Array = []
+	for b: LooseItem in list:
+		at.append(b._mi.global_transform)
+		ids.append(b.get_instance_id())
+		if b._smudge:
+			spots.append(b._smudge.global_transform)
+			b._smudge.visible = false
+		b._mi.visible = false
+		b.packed = k
+		b.set_meta("lay", b.global_transform)
+		b.set_notify_transform(true)
+	var n := _crowd(k[0], G.mat("solid"), at)
+	n.set_instance_shader_parameter("lift", k[1])
+	Shade.cast(n, true)
+	var s: MultiMeshInstance3D = null
+	if not spots.is_empty():
+		s = _crowd(LooseItem._spot(), G.mat("smudge"), spots)
+		s.visibility_range_end = 16.0 + SIDE  # пятно тает к шестнадцати метрам само
+		Shade.cast(s, false)
+	_sets[k] = {"ids": ids, "node": n, "spots": s}
+
+
+func _crowd(m: Mesh, paint: Material, at: Array[Transform3D]) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = m
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, at[i])
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = paint
+	add_child(n)
+	return n
+
+
+## Вещь тронули, забрали или перекрасили: вся её кучка снова рисует себя сама, до следующего сбора.
+func out(b: LooseItem) -> void:
+	if not b.packed.is_empty():
+		_free(b.packed)
+
+
+## Движок сообщает о месте и тогда, когда оно прежнее. Настоящий сдвиг - лежачую передвинули руками.
+func moved(b: LooseItem) -> void:
+	if not (b.get_meta("lay", Transform3D()) as Transform3D).is_equal_approx(b.global_transform):
+		out(b)
+
+
+func _free(k: Array) -> void:
+	var q: Dictionary = _sets.get(k, {})
+	if q.is_empty():
+		return
+	_sets.erase(k)
+	for id: int in q.ids:
+		var b := instance_from_id(id) as LooseItem
+		if b:
+			b.packed = []
+			b.set_notify_transform(false)
+			if is_instance_valid(b._mi):
+				b._mi.visible = true
+			if is_instance_valid(b._smudge):
+				b._smudge.visible = true
+	for n: Node3D in [q.node, q.spots]:
+		if n:
+			n.visible = false
+			n.queue_free()
+
+
+## Сколько вещей сейчас рисуется вместе и сколькими сетками: проверкам.
+func count() -> Vector2i:
+	var n := 0
+	for k: Array in _sets:
+		n += (_sets[k].ids as Array).size()
+	return Vector2i(n, _sets.size())

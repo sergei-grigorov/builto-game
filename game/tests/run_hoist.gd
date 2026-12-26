@@ -544,7 +544,9 @@ func _shafts(t: Node) -> void:
 			var k: Build.Piece = ship.bilge.keel_piece
 			Yard.touch()
 			var y := Yard.ship_of(ship.piece_at(ship.shape_owner_get_shape_index(k.owner_id, 0)))
-			var cut := Hatch.hand(y, Vector3(1.0, 2.80 + Shaped.KEEL.x * 0.5, 0.0), true)
+			Yard.snap = false  # между мачтами уже есть людской люк: грузовой рубят рядом с ним
+			var cut := Hatch.hand(y, Vector3(1.6, 2.80 + Shaped.KEEL.x * 0.5, 0.0), true)
+			Yard.snap = true
 			t.ok(cut.get("bad", "") == "" and cut.has("data"), "игрок прорубает грузовой люк: %s" % cut.get("bad", cut.get("why", "")))
 			if not cut.has("data"):
 				return
