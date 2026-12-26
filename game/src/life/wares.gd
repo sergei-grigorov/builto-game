@@ -88,7 +88,7 @@ func lay(list: Array) -> void:
 	for k: String in groups:
 		var n: MultiMeshInstance3D = _mm.get(k)
 		if n == null:
-			n = MultiMeshInstance3D.new()
+			n = G.many()
 			n.multimesh = MultiMesh.new()
 			n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			n.multimesh.mesh = Beach.mesh(k)

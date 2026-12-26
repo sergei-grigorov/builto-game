@@ -47,6 +47,19 @@ class Run:
 	var home := false  # конвой возвращается к шлюпке
 	var idle := 0.0  # сколько не идёт, куда ведут (игрок)
 	var left := 1e9  # сколько ему оставалось пройти
+	var pace := {}  # караульный и кок: [кто, ближе ещё не подходил, сколько топчется рядом]
+
+
+	## Дошёл ли: вплотную, а если место занято (лежанка, шалаш, человек) - две секунды рядом без толку тоже считаются.
+	func there(who: String, q: Person, d: float, close: float, dt: float) -> bool:
+		var e: Array = pace.get(who, [])
+		if d > 2.8 or e.is_empty() or e[0] != q.get_instance_id():
+			pace[who] = [q.get_instance_id(), d, 0.0]
+			return d <= close
+		if e[2] < 2.0:
+			e[2] = 0.0 if d < e[1] - 0.15 else e[2] + dt
+			e[1] = minf(e[1], d)
+		return d <= close or e[2] >= 2.0
 
 
 func _init(of: Court) -> void:
@@ -1284,7 +1297,7 @@ func land(b: Mate, q: Person, dt: float) -> Array:
 				return []
 			var to := p.global_position + Vector3(1.3, 0, 1.0)
 			var v := Brain.to(q, to)
-			if v.length() > 0.7:
+			if not r.there("warden", q, v.length(), 0.7, dt):
 				q.state = "walk"
 				return [v.normalized(), 1.7]
 			if q.has_meta("nods"):
@@ -1310,8 +1323,9 @@ func land(b: Mate, q: Person, dt: float) -> Array:
 				return [Vector3.ZERO, 0.0]
 			_tray(q, true)
 			var v := Brain.to(q, p.global_position)
-			_dish(r, q, v.length() < 1.1, dt)
-			if v.length() < 1.1:
+			var there := r.there("cook", q, v.length(), 1.1, dt)
+			_dish(r, q, there, dt)
+			if there:
 				return [Vector3.ZERO, 0.0]
 			q.state = "walk"
 			return [v.normalized(), 1.5]
@@ -1714,6 +1728,7 @@ func alarm(m: Dictionary) -> void:
 	var sea := c.how(m) != "rope"
 	_let_go(r)
 	_step(r, "run")
+	r.pace.clear()
 	r.from = c.s.vessel.global_position if sea else from
 	var q := body(m)
 	if q is Person:
@@ -1760,7 +1775,8 @@ func _pursue(r: Run, dt: float) -> void:
 		return
 	for o: Dictionary in r.hunters:
 		var q := c.s.person(o)
-		if q and q.global_position.distance_to(p.global_position) < 1.5:
+		# Связанный сидит среди лежанок: вплотную не подойти, а рукой достать можно.
+		if q and r.there("hunt%d" % r.hunters.find(o), q, q.global_position.distance_to(p.global_position), 1.5, dt) and (q.global_position.distance_to(p.global_position) < 1.5 or Vector3(p.get("velocity")).length() < 1.0 and Chase.open(q, p.global_position)):
 			_retaken(r)
 			return
 	if r.t > 70.0:
@@ -1876,7 +1892,7 @@ class Bonds extends Node3D:
 		_loop.mesh = soft(t)
 		dye(_loop, ROPE)
 		add_child(_loop)
-		_line = MultiMeshInstance3D.new()
+		_line = G.many()
 		_line.multimesh = MultiMesh.new()
 		_line.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		var k := CylinderMesh.new()
@@ -2039,7 +2055,7 @@ class Bonds extends Node3D:
 
 	static func _bars(to: Node3D, a: Vector3, b: Vector3, high: float) -> void:
 		var n := maxi(2, roundi(a.distance_to(b) / 0.2))
-		var mm := MultiMeshInstance3D.new()
+		var mm := G.many()
 		mm.multimesh = MultiMesh.new()
 		mm.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		var k := CylinderMesh.new()

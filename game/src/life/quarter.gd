@@ -58,6 +58,9 @@ class Town:
 	var cover := {}  # номер -> заслон дома, пока он модель, см. Cover
 	var near: Array = []  # дома рядом, которые ещё модели: [расстояние, номер], ближние первыми
 	var drafts := -1  # при скольких готовых чертежах их смотрели, см. _unfold
+	var spots := {}  # номер -> всё, что для рисовки дома считают один раз, см. _spot
+	var sums := {}  # куча -> кто в ней лежит: та же - видеосерверу слать нечего
+	var scan: Dictionary = {}  # недосмотренный обход домов: {i, near, next}, см. _scan
 	var rising := {}  # дома, чья подробная модель ещё проступает поверх простой: пока рисуем обе
 
 
@@ -1445,6 +1448,8 @@ func glades(c: Vector3, r: float) -> Array:
 # --- каждый кадр
 
 
+var _at := ""  # чьи дома сейчас обходим
+var _began := 0  # когда началась работа этого кадра
 var _lazy := 1.0  # во сколько раз кадр длиннее обычного: на медленном телефоне кадров мало, и за каждый дома раскладывают больше
 
 
@@ -1453,8 +1458,12 @@ func tick(dt: float) -> void:
 	_lazy = clampf(dt * 60.0, 1.0, 2.5)
 	var me := G.player.global_position
 	var began := Time.get_ticks_usec()
-	if not _due.is_empty():
-		_watch(_due.pop_back(), me)
+	_began = began
+	if towns.has(_at) and not (towns[_at] as Town).scan.is_empty():
+		_scan(towns[_at], me)
+	elif not _due.is_empty():
+		_at = _due.pop_back()
+		_watch(_at, me)
 	elif _t <= 0.0:
 		_t = 0.35
 		_look(me)
@@ -1498,7 +1507,7 @@ func _look(me: Vector3) -> void:
 ## Игрок появился посреди города: пока мир за дощечкой, дома рядом становятся настоящими.
 func arrived(dt: float) -> bool:
 	tick(dt)
-	if _eye == Vector3.INF or not _due.is_empty():
+	if _eye == Vector3.INF or not _due.is_empty() or towns.has(_at) and not (towns[_at] as Town).scan.is_empty():
 		return false
 	var me := G.player.global_position
 	for id: String in towns:
@@ -1539,15 +1548,29 @@ func _watch(id: String, me: Vector3) -> void:
 		t.dirty = true
 	if _moved and d < 300.0:
 		t.dirty = true
-	# Кто рядом - становится настоящим, ближние первыми.
-	var near := []
-	var next := []
-	for i in lots.size():
+	t.scan = {"i": 0, "near": [], "next": []}
+
+
+const SCAN := 900  # мкс на обход домов за кадр: их две с лишним сотни
+
+
+## Кто рядом - становится настоящим, ближние первыми. Обходим понемногу за кадр.
+func _scan(t: Town, me: Vector3) -> void:
+	var lots: Array = t.v.get("lots", [])
+	var near: Array = t.scan.near
+	var next: Array = t.scan.next
+	var here := G.flat(me)
+	var until := Time.get_ticks_usec() + SCAN
+	var from: int = t.scan.i
+	for i in range(from, lots.size()):
+		if i % 8 == 7 and i > from and Time.get_ticks_usec() > until:
+			t.scan.i = i
+			return
 		var l: Array = lots[i]
 		if int(l[6]) != 1:
 			continue
-		var q := G.flat(me).distance_to(Vector2(l[0], l[2]))
-		if q > SHOW * 0.25 and not t.real.has(i) and not t.ward.has(i):
+		var q := here.distance_to(Vector2(l[0], l[2]))
+		if q > AHEAD + 24.0 and not t.real.has(i) and not t.ward.has(i):
 			continue
 		var g := _gap(l, me)
 		var e := _turn(l, me)
@@ -1561,12 +1584,13 @@ func _watch(id: String, me: Vector3) -> void:
 			near.append([e, i])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	next.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	t.scan = {}
 	for q: Array in next:
 		if _drafting >= DRAFTS:
 			break
 		_sketched(lots[q[1]][4], q[1])
 	t.near = near
-	_unfold(t, me)
+	t.drafts = -1  # раскрываем их в _work
 
 
 const AHEAD := 64.0  # чертежи домов готовят отсюда, раньше, чем дом понадобится: см. NEAR
@@ -1586,7 +1610,7 @@ func _unfold(t: Town, me: Vector3) -> void:
 		if t.real.size() >= most:
 			# Мест нет: уступает самый дальний из раскрытых, если этот заметно ближе. Тому, у которого мы вот-вот окажемся, - сразу.
 			var far := -1
-			var fd := float(q[0]) + (2.0 if float(q[0]) < CLOSE else 9.0)
+			var fd := float(q[0]) + (2.0 if float(q[0]) < CLOSE + 4.0 else 5.0)
 			for i: int in t.real:
 				var e := _turn(lots[i], me)
 				if e > fd:
@@ -1602,7 +1626,7 @@ func _unfold(t: Town, me: Vector3) -> void:
 
 ## Пока дом рядом ещё не разложен на детали, вместо стен стоит простой короб: на бегу сквозь дом не проскочить.
 func _ward(t: Town, i: int, l: Array, q: float, me: Vector3) -> void:
-	var need: bool = q < 30.0 and not (t.real.has(i) and t.real[i].done and (t.real[i].rest as Array).is_empty())
+	var need: bool = q < 30.0 and not (t.real.has(i) and t.real[i].done and ((t.real[i].rest as Array).is_empty() or t.real[i].has("up")))
 	if t.ward.has(i) == need:
 		return
 	if not need:
@@ -1672,11 +1696,11 @@ func _open(t: Town, i: int) -> void:
 	if not list.is_empty():
 		_plans.erase(k)
 		_plans[k] = list
-	var r := {"ids": [], "todo": [], "rest": [], "done": false, "r": s.length() * 0.5 + 1.0, "warm": [], "fires": []}
+	var r := {"ids": [], "todo": [], "rest": [], "loft": [], "done": false, "r": s.length() * 0.5 + 1.0, "warm": [], "fires": []}
 	var whole: Array = list if not list.is_empty() else pieces(l[4], i)
 	if not bare(l[4]):
 		foot.append_array(_front(l, whole, i, t.v.lots))
-	r.plan = [foot + whole, f, "%s:%d" % [t.v.id, i], float(l[1]) + 0.35]
+	r.plan = [foot + whole, f, "%s:%d" % [t.v.id, i], float(l[1]) + 0.35, not Publics.is_key(l[4])]
 	t.real[i] = r
 	t.dirty = true
 	var plan: Array = r.plan
@@ -1685,9 +1709,9 @@ func _open(t: Town, i: int) -> void:
 		_cut_done.call_deferred(r, got))
 
 
-## Раскроить дом: детали на своих местах, с весом и прочностью, - [что снаружи, обстановка, очаги]. Считает рабочий поток, мира не трогает.
+## Раскроить дом: детали на своих местах, с весом и прочностью, - [что снаружи, обстановка низа, очаги, обстановка верхних этажей]. Считает рабочий поток, мира не трогает.
 static func _cut(plan: Array) -> Array:
-	var out := [[], [], []]
+	var out := [[], [], [], []]
 	var f: Transform3D = plan[1]
 	for q: Array in plan[0]:
 		var data: Dictionary = (q[3] as Dictionary).duplicate()
@@ -1703,7 +1727,11 @@ static func _cut(plan: Array) -> Array:
 		# Всё, что выше пола, земли не касается: участок ровняли по самой высокой точке.
 		var low := at.origin.y - 0.5 * (absf(at.basis.x.y) * s.x + absf(at.basis.y.y) * s.y + absf(at.basis.z.y) * s.z)
 		# Обстановку вносят потом: снаружи нужны стены, крыша, окна, двери и крыльцо. Полы и перегородки держат дом, они идут со стенами.
-		out[1 if data.has("room") or data.has("nook") else 0].append([Build.draw(q[0], at, s, data, true), low > float(plan[3])])
+		# Лампа видна и с улицы, поэтому она не ждёт, пока поднимутся. А в трактире и ратуше наверху свои дела у жителей.
+		var into := 0
+		if data.has("room") or data.has("nook"):
+			into = 3 if plan[4] and at.origin.y > float(plan[3]) + UPPER and not Items.get_def(q[0]).has("light") else 1
+		out[into].append([Build.draw(q[0], at, s, data, true), low > float(plan[3])])
 	return out
 
 
@@ -1713,6 +1741,7 @@ static func _cut_done(r: Dictionary, got: Array) -> void:
 		r.todo = got[0]
 		r.rest = got[1]
 		r.warm = got[2]
+		r.loft = got[3]
 
 
 ## Дом нужен целиком сейчас же, рабочего потока не ждём.
@@ -1743,11 +1772,12 @@ static func _front(l: Array, plan: Array, no: int, lots: Array) -> Array:
 		if at.y - (q[2] as Vector3).y * 0.5 > 0.6:
 			continue  # дверь верхнего этажа или балкона
 		var c := Vector3(at.x - b.origin.x, 0, at.z - b.origin.z)
-		var far := [half.z + c.z, half.z - c.z, half.x + c.x, half.x - c.x]
-		var near: float = far.min()
-		if near > 3.4:
-			continue  # внутренняя
-		var k := far.find(near)
+		var turned := absf((q[1] as Transform3D).basis.z.x) > 0.7
+		var body := size_of(l[4]) * 0.5
+		if absf((absf(at.x) if turned else absf(at.z)) - (body.x if turned else body.y)) > (0.55 if turned or at.z > 0.0 else 2.6):
+			continue  # внутренняя; спереди дверь бывает и утоплена - за портиком или аркадой
+		var k := (2 if at.x < 0.0 else 3) if turned else (0 if at.z < 0.0 else 1)
+		var near: float = [half.z + c.z, half.z - c.z, half.x + c.x, half.x - c.x][k]
 		var way: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][k]
 		var edge := Vector3(at.x, 0, at.z) + way * near
 		var wide := clampf((q[2] as Vector3).x + 0.7, 1.5, 2.6)
@@ -1839,7 +1869,8 @@ static func _foot(key: String) -> Vector2:
 
 
 func _work(t: Town, me: Vector3) -> void:
-	if t.dirty and t.node.is_inside_tree():
+	if t.dirty and t.node.is_inside_tree() and G.room(&"город", _began):
+		var u := Time.get_ticks_usec()
 		if _cooked(t):
 			t.dirty = false
 			t.baked = -1
@@ -1848,6 +1879,7 @@ func _work(t: Town, me: Vector3) -> void:
 			# Какие дома уже вылеплены, те и показываем, а не ждём все.
 			t.baked = _mesh.size()
 			_draw(t, me)
+		G.cost(&"город", u)
 	# Модель уходит, только когда детали уже нарисованы: иначе дом мигал бы. Проверяем до раскладки следующих:
 	# пока она идёт, готовые дома рисовались бы дважды.
 	for i: int in t.real:
@@ -1857,8 +1889,10 @@ func _work(t: Town, me: Vector3) -> void:
 		if r.done and not r.get("seen", false) and G.build.drawn(r.ids):
 			r.seen = true
 			t.dirty = true
-	if t.drafts != _drawings and not t.near.is_empty():
+	if t.drafts != _drawings and not t.near.is_empty() and G.room(&"дом", _began):
+		var u := Time.get_ticks_usec()
 		_unfold(t, me)
+		G.cost(&"дом", u)
 	# Ближний дом раскладываем первым. У самого дома торопимся, а впрок хватает и миллисекунды на кадр.
 	var order := t.real.keys().filter(func(i: int) -> bool: return not t.real[i].done)
 	if order.size() > 1:
@@ -1866,6 +1900,8 @@ func _work(t: Town, me: Vector3) -> void:
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
 	if not rush:
 		_clear(t, G.spare(500, 150))
+	if not rush and Time.get_ticks_usec() - _began > G.SHARE:
+		return  # на этот кадр хватит: дома у самого игрока ждать не будут, а дальним не к спеху
 	_furnish(t, me, not order.is_empty())
 	var until := Time.get_ticks_usec() + (G.spare(int(3000 * _lazy), int(1500 * _lazy)) if rush else G.spare(1500, 600))
 	for i: int in order:
@@ -1880,12 +1916,25 @@ func _work(t: Town, me: Vector3) -> void:
 		G.build.hurry(r.ids)
 
 
+const UPPER := 2.05  # выше пола на столько с запасом - уже второй этаж
+
+
+## Пора ли обставлять верх: вошли в дом или сами стоим высоко, вровень с его окнами. С улицы в верхних окнах виден один потолок.
+static func _aloft(l: Array, me: Vector3) -> bool:
+	var near := _gap(l, me) - 4.0
+	return near < 1.0 or near < 14.0 and me.y > float(l[1]) + 1.6
+
+
 ## Внести обстановку: стены уже нарисованы. Сперва туда, куда сейчас войдут, а поодаль - когда снаружи всё стоит.
 func _furnish(t: Town, me: Vector3, busy: bool) -> void:
 	var one := -1
 	var best := INF
 	for i: int in t.real:
 		var r: Dictionary = t.real[i]
+		if r.get("seen", false) and not (r.loft as Array).is_empty() and (r.rest as Array).is_empty() and _aloft(t.v.lots[i], me):
+			r.rest = r.loft
+			r.loft = []
+			r.up = true
 		if r.get("seen", false) and not (r.rest as Array).is_empty():
 			var d := _turn(t.v.lots[i], me)
 			if d < best:
@@ -1998,7 +2047,7 @@ func _clear(t: Town, us: float) -> void:
 func _keep(t: Town, i: int) -> void:
 	var r: Dictionary = t.real[i]
 	_now(r)
-	for q: Array in r.todo + r.rest:
+	for q: Array in r.todo + r.rest + r.loft:
 		r.ids.append(_put(q))
 	G.build.hurry(r.ids)
 	for id: int in r.ids:
@@ -2153,7 +2202,7 @@ func _till(t: Town, me: Vector3) -> void:
 
 
 func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
-	var n := MultiMeshInstance3D.new()
+	var n := G.many()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = m
@@ -2253,14 +2302,38 @@ static func _plot(l: Array, side: float) -> String:
 	return "@%d,%d" % [floori(float(l[0]) / side), floori(float(l[2]) / side)]
 
 
+## Место дома, его кучи и цоколь: считаются один раз, а не при каждой перерисовке города. Строк тут больше сотни, и на телефоне одна
+## перерисовка стоила десятков миллисекунд.
+func _spot(t: Town, i: int, l: Array) -> Dictionary:
+	var q: Dictionary = t.spots.get(i, {})
+	if not q.is_empty() and q.key == l[4] and q.y == l[1] and not q.bare:
+		return q
+	var f := xf(l)
+	var key: String = l[4]
+	q = {"key": key, "y": l[1], "bare": bare(key), "f": f, "at": Vector2(l[0], l[2]), "near": key + "#1" + _plot(l, PLOT), "far": key + "#3" + _plot(l, PLOT * 4.0), "lamp": key + "#2" + _plot(l, PLOT * 4.0), "shade": "~" + key + "#4", "lit": absi(hash([t.v.id, i])) % 10 < 7}
+	if not q.bare:
+		q.base = ("base_s" if key[0] in ["s", "p"] else "base_l") + _plot(l, PLOT * 4.0)
+		q.stone = f * _base(l)
+		q.sunk = Transform3D(Basis.IDENTITY, Vector3(0, -0.06, 0)) * (q.stone as Transform3D)
+	t.spots[i] = q
+	return q
+
+
+static func _put_in(groups: Dictionary, name: String, i: int, at: Transform3D) -> void:
+	var g: Variant = groups.get(name)
+	if g == null:
+		g = [[], []]
+		groups[name] = g
+	g[0].append(i)
+	g[1].append(at)
+
+
 func _draw(t: Town, me: Vector3) -> void:
 	var groups := {}
-	var put := func(name: String, at: Transform3D) -> void:
-		if not groups.has(name):
-			groups[name] = []
-		groups[name].append(at)
 	var seen := {}
 	var plain := {}
+	var here := G.flat(me)
+	var simple := BARE[clampi(G.opt.get("quality", 1), 0, 2)]
 	var lots: Array = t.v.get("lots", [])
 	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
 	var shut := {}
@@ -2268,14 +2341,16 @@ func _draw(t: Town, me: Vector3) -> void:
 		var l: Array = lots[i]
 		if int(l[6]) != 1 or not _mesh.has(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
 			continue
-		var f := xf(l)
-		if G.flat(me).distance_to(Vector2(l[0], l[2])) < SCREEN and _cover(l[4]) != null:
+		var spot := _spot(t, i, l)
+		var f: Transform3D = spot.f
+		var gap := here.distance_to(spot.at)
+		if gap < SCREEN and _cover(l[4]) != null:
 			shut[i] = true
 			if not t.cover.has(i) or (t.cover[i] as OccluderInstance3D).occluder != _cover(l[4]):
 				if t.cover.has(i):
 					(t.cover[i] as Node).free()
 				t.cover[i] = Cover.hang(t.node, _cover(l[4]), f)
-		var fine := G.flat(me).distance_to(Vector2(l[0], l[2])) < reach
+		var fine := gap < reach
 		if fine:
 			seen[i] = true
 			var one: MultiMeshInstance3D = t.fine.get(i)
@@ -2294,17 +2369,17 @@ func _draw(t: Town, me: Vector3) -> void:
 						one.multimesh.set_instance_transform(0, f * SNUG)
 						t.rising.erase(i)
 						t.dirty = true)
-			if G.flat(me).distance_to(Vector2(l[0], l[2])) < Shade.REACH + 15.0:  # дальше тени уже нет
-				put.call("~" + l[4] + "#4", f)
+			if gap < Shade.REACH + 15.0:  # дальше тени уже нет
+				_put_in(groups, spot.shade, i, f)
 		if not fine or t.rising.has(i):
 			plain[i] = true
-			var near: bool = G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)]
-			put.call("%s#%d%s" % [l[4], 1 if near else 3, _plot(l, PLOT if near else PLOT * 4.0)], f)
-		if not bare(l[4]):
+			_put_in(groups, spot.near if gap < simple else spot.far, i, f)
+		if not spot.bare:
 			# Детали уже раскладываются: общий камень уходит под плиты террасы, иначе рябит сквозь них.
-			put.call(("base_s" if (l[4] as String)[0] in ["s", "p"] else "base_l") + _plot(l, PLOT * 4.0), Transform3D(Basis.IDENTITY, Vector3(0, -0.06 if t.real.has(i) else 0.0, 0)) * f * _base(l))
-		if t.lit and absi(hash([t.v.id, i])) % 10 < 7:
-			put.call(l[4] + "#2" + _plot(l, PLOT * 4.0), f)
+			var sunk: bool = t.real.has(i)
+			_put_in(groups, spot.base, -1 - i if sunk else i, spot.sunk if sunk else spot.stone)
+		if t.lit and spot.lit:
+			_put_in(groups, spot.lamp, i, f)
 	for i: int in t.fine.keys():
 		if not seen.has(i):
 			if plain.has(i) and G.player.active:
@@ -2328,10 +2403,11 @@ func _draw(t: Town, me: Vector3) -> void:
 		if not groups.has(name):
 			(t.mm[name] as Node).queue_free()
 			t.mm.erase(name)
+			t.sums.erase(name)
 	for name: String in groups:
 		var n: MultiMeshInstance3D = t.mm.get(name)
 		if n == null:
-			n = MultiMeshInstance3D.new()
+			n = G.many()
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			var bare := name.trim_prefix("~").get_slice("@", 0)
@@ -2341,7 +2417,11 @@ func _draw(t: Town, me: Vector3) -> void:
 			t.node.add_child(n)
 			Shade.cast(n, name.begins_with("~"), name.begins_with("~"))
 			t.mm[name] = n
-		var list: Array = groups[name]
+		var sum := hash(groups[name][0])
+		if t.sums.get(name, 0) == sum:
+			continue
+		t.sums[name] = sum
+		var list: Array = groups[name][1]
 		n.multimesh.instance_count = list.size()
 		for i in list.size():
 			n.multimesh.set_instance_transform(i, list[i])
@@ -2402,6 +2482,6 @@ func finished(v: Dictionary) -> void:
 			if absf(o.x) < s.x + 0.7 and o.z < s.y + 1.8 and o.z > -front:
 				p.data.lot = "%s:%d" % [v.id, i]
 				ids.append(id)
-	t.real[i] = {"ids": ids, "todo": [], "rest": [], "done": true, "r": s.length() + 1.0, "warm": [], "fires": []}
+	t.real[i] = {"ids": ids, "todo": [], "rest": [], "loft": [], "done": true, "r": s.length() + 1.0, "warm": [], "fires": []}
 	t.dirty = true
 	v.moved = float(v.get("moved", 0.0)) + 0.3  # в новый дом переедет семья: своя или от соседей

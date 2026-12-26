@@ -1253,7 +1253,7 @@ class Lift extends RefCounted:
 			var r := MeshInstance3D.new()
 			r.mesh = Rig._mesh_of("tube")
 			r.material_override = G.mat("solid")
-			r.set_instance_shader_parameter("tint", Color("b99a63"))
+			G.dye(r, "tint", Color("b99a63"))
 			r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			Shade.cast(r, i < 1)
 			G.folk.add_child(r)
@@ -1728,7 +1728,7 @@ class Sling extends Node3D:
 			_rope = MeshInstance3D.new()
 			_rope.mesh = Rig._mesh_of("tube")
 			_rope.material_override = G.mat("solid")
-			_rope.set_instance_shader_parameter("tint", Color("b99a63"))
+			G.dye(_rope, "tint", Color("b99a63"))
 			_rope.top_level = true
 			Shade.cast(_rope, false)
 			add_child(_rope)

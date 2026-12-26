@@ -299,6 +299,9 @@ func _return(deal: Dictionary, a: Dictionary) -> void:
 ## Пришли: расторговались или отдали. have - что довезли. Возвращает, что снять, что взять с собой и сколько за это платят:
 ## {out, into, pay}. Пешие всё решают сразу, у судна это грузят и возят, см. Freight.carry.
 func settle(deal: Dictionary, a: Dictionary, b: Dictionary, have: Dictionary, by_ship: bool) -> Dictionary:
+	if deal.what == "peace":
+		_parley(deal, a, b)
+		return {"out": [], "into": [], "pay": 0}
 	var out := []
 	var into := []
 	var pay := 0
@@ -370,11 +373,19 @@ func home(deal: Dictionary, a: Dictionary, back: Dictionary, by_ship: bool) -> v
 	if not by_ship:
 		for id: String in back:
 			a.stock[id] = int(a.stock.get(id, 0)) + int(back[id])
+	if deal.what == "peace":
+		a.coins = int(a.coins) + int(deal.gift)  # не взятые дары гонец приносит назад
 	if not _E().heads(a):
 		return
 	var b: Dictionary = G.folk.villages.get(deal.to, {})
 	var names := ", ".join(back.keys().slice(0, 3).map(func(id: String) -> String: return "%s %d" % [Lang.low(Items.title(id)), int(back[id])]))
 	match str(deal.what):
+		"peace":
+			if deal.get("yes", false):
+				_E().note(Lang.t("Гонец вернулся: с деревней %s теперь мир") % b.get("name", "?"), "ok")
+				_E().feel(Lang.t("в деревне мир"), 6.0)
+			else:
+				_E().note(Lang.t("Гонец вернулся ни с чем: %s о мире и слышать не хочет. Дары помогли бы") % b.get("name", "?"), "bad")
 		"tour":
 			_E().note(Lang.t("Судно вернулось из плавания. Монет в казну: %s%s") % [("+%d" if int(deal.coins) >= 0 else "%d") % int(deal.coins), Lang.t(", привезли: %s") % names if names != "" else ""], "ok")
 			_E().feel(Lang.t("торговля идёт"), 4.0)
@@ -432,28 +443,40 @@ func march(v: Dictionary, w: Dictionary) -> String:
 	return ""
 
 
-## Мир предлагают словом или с дарами: чем больше отдают и чем мы сильнее, тем охотнее соглашаются. Пусто - помирились.
+## Мир предлагают словом или с дарами: чем больше отдают и чем мы сильнее, тем охотнее соглашаются. С предложением идёт гонец, ответ
+## будет, когда он вернётся. Посуху не пройти - договариваются с воды, сразу. Пусто - послали.
 func peace(v: Dictionary, w: Dictionary, coins := 0) -> String:
 	if not G.folk.war.at_war(v, w):
 		return Lang.t("Войны и так нет")
+	if _under_way(v, w):
+		return Lang.t("Туда уже отправились. Дождись, пока вернутся")
 	if G.sky.time < float(v.get("peace_at", 0.0)):
 		return Lang.t("Гонец только что вернулся. Попробуй завтра")
 	if int(v.coins) < coins:
 		return Lang.t("В казне столько нет")
+	var deal := {"what": "peace", "sell": {}, "buy": {}, "from": v.id, "to": w.id, "got": {}, "coins": 0, "gift": coins}
+	v.coins = int(v.coins) - coins
+	if not G.folk.trek.start(v, w, 1, deal).is_empty():
+		G.say(Lang.t("%s: гонец пошёл в деревню %s просить мира") % [v.name, w.name], "ok")
+		return ""
+	_parley(deal, v, w)
+	home(deal, v, {}, false)
+	return "" if deal.yes else Lang.t("%s: о мире и слышать не хотят. Дары помогли бы") % w.name
+
+
+## Гонец дошёл и говорит с чужим старшим.
+func _parley(deal: Dictionary, v: Dictionary, w: Dictionary) -> void:
 	var since := 0.0
 	for q: Dictionary in G.folk.war.wars:
 		if q.a in [v.id, w.id] and q.b in [v.id, w.id]:
 			since = G.sky.time - float(q.since)
-	var k := 0.15 + 0.35 * clampf(odds(v, w) - 0.7, 0.0, 1.0) + 0.006 * coins + 0.06 * since + (0.2 if w.has("tired") else 0.0)
+	var k := 0.15 + 0.35 * clampf(odds(v, w) - 0.7, 0.0, 1.0) + 0.006 * int(deal.gift) + 0.06 * since + (0.2 if w.has("tired") else 0.0)
 	v.peace_at = G.sky.time + CALM
-	if k < 0.45:
-		return Lang.t("%s: о мире и слышать не хотят. Дары помогли бы") % w.name
-	v.coins = int(v.coins) - coins
-	w.coins = int(w.coins) + coins
-	G.folk.war.peace(v, w, -5)
-	_E().note(Lang.t("С деревней %s теперь мир") % w.name, "ok")
-	_E().feel(Lang.t("в деревне мир"), 6.0)
-	return ""
+	deal.yes = k >= 0.45 or not G.folk.war.at_war(v, w)
+	if deal.yes and G.folk.war.at_war(v, w):
+		w.coins = int(w.coins) + int(deal.gift)
+		deal.gift = 0
+		G.folk.war.peace(v, w, -5)
 
 
 ## Чем кончился бой, где бился наш или на нас: см. War._end.
