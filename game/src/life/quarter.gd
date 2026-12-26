@@ -1743,12 +1743,11 @@ static func _front(l: Array, plan: Array, no: int, lots: Array) -> Array:
 		if at.y - (q[2] as Vector3).y * 0.5 > 0.6:
 			continue  # дверь верхнего этажа или балкона
 		var c := Vector3(at.x - b.origin.x, 0, at.z - b.origin.z)
-		var turned := absf((q[1] as Transform3D).basis.z.x) > 0.7
-		var body := size_of(l[4]) * 0.5
-		if absf((absf(at.x) if turned else absf(at.z)) - (body.x if turned else body.y)) > (0.55 if turned or at.z > 0.0 else 2.6):
-			continue  # внутренняя; спереди дверь бывает и утоплена - за портиком или аркадой
-		var k := (2 if at.x < 0.0 else 3) if turned else (0 if at.z < 0.0 else 1)
-		var near: float = [half.z + c.z, half.z - c.z, half.x + c.x, half.x - c.x][k]
+		var far := [half.z + c.z, half.z - c.z, half.x + c.x, half.x - c.x]
+		var near: float = far.min()
+		if near > 3.4:
+			continue  # внутренняя
+		var k := far.find(near)
 		var way: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][k]
 		var edge := Vector3(at.x, 0, at.z) + way * near
 		var wide := clampf((q[2] as Vector3).x + 0.7, 1.5, 2.6)
@@ -2154,7 +2153,7 @@ func _till(t: Town, me: Vector3) -> void:
 
 
 func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
-	var n := G.many()
+	var n := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = m
@@ -2332,7 +2331,7 @@ func _draw(t: Town, me: Vector3) -> void:
 	for name: String in groups:
 		var n: MultiMeshInstance3D = t.mm.get(name)
 		if n == null:
-			n = G.many()
+			n = MultiMeshInstance3D.new()
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			var bare := name.trim_prefix("~").get_slice("@", 0)

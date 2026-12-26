@@ -17,11 +17,6 @@ static var _n := 0
 static var _wait := 4.0
 static var _good := 0
 static var _gpu := 0.0
-static var _asked := 0  # сколько ответов видеочипа в _gpu
-static var _chip := 0.0  # последний ответ: сколько кадр занял у видеочипа, мс
-static var _hand := 0.0  # и у процессора на его подготовку
-static var _until := 0  # до какого кадра ответ кому-нибудь нужен
-static var _next := 0  # в каком кадре спросить снова
 static var _block := 0.0
 static var _was := -1.0  # сколько брал видеочип до последней ступени вниз
 static var _from := START
@@ -111,23 +106,24 @@ static func smooth(kind: int) -> void:
 ## Если задержался процессор (подгрузка, стройка) - чёткость ни при чём и не страдает.
 static func tune(dt: float) -> void:
 	if float(G.opt.get("scale", 0.0)) > 0.0:
-		_gpu = 0.0
-		_asked = 0
 		return
-	_heed(3)
+	var rid := G.tree.root.get_viewport_rid()
+	if not _measured:
+		_measured = true
+		RenderingServer.viewport_set_measure_render_time(rid, true)
 	_wait -= dt
 	_block -= dt
 	_acc += dt
 	_n += 1
-	if _wait > 0.0 or _asked == 0:
+	_gpu += RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	if _wait > 0.0:
 		return
 	_wait = 1.2
 	var fps := _n / maxf(_acc, 0.001)
-	var gpu := _gpu / _asked
+	var gpu := _gpu / _n
 	_acc = 0.0
 	_n = 0
 	_gpu = 0.0
-	_asked = 0
 	var goal := float(G.opt.fps)
 	var room := 1000.0 / goal * 0.86
 	# Ступень вниз не помогла: видеочип ждал процессор и сам сбавил ход. Возвращаем картинку и больше её не трогаем.
@@ -164,41 +160,15 @@ static func tune(dt: float) -> void:
 
 
 static var _measured := false
-const ASK := 7  # раз во столько кадров спрашиваем видеочип; простое число, чтобы не попадать в такт теням
-
-
-## Ближайшие n кадров время видеочипа кому-то нужно.
-static func _heed(n: int) -> void:
-	_until = Engine.get_process_frames() + n
-	if not _measured:
-		_measured = true
-		RenderingServer.viewport_set_measure_render_time(G.tree.root.get_viewport_rid(), true)
-		RenderingServer.frame_pre_draw.connect(_ask)
-
-
-## Спрашиваем перед самой отрисовкой: прошлый кадр к этому мигу дорисован, и ответ готов сразу. В любое другое время отдельный поток
-## отрисовки занят, и ради одного числа расчёты стояли бы до конца кадра.
-static func _ask() -> void:
-	var f := Engine.get_process_frames()
-	if f > _until or f < _next:
-		return
-	_next = f + ASK
-	var rid := G.tree.root.get_viewport_rid()
-	_chip = RenderingServer.viewport_get_measured_render_time_gpu(rid)
-	_hand = RenderingServer.viewport_get_measured_render_time_cpu(rid)
-	_gpu += _chip
-	_asked += 1
-
-
-## Рисует ли отдельный поток, пока главный считает следующий кадр (rendering/driver/threads/thread_model).
-static func apart() -> bool:
-	return not RenderingServer.is_on_render_thread()
 
 
 ## Строка показателей для настроек и отчётов.
 static func stats() -> String:
 	var tris := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	var calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
-	_heed(120)
+	var rid := G.tree.root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	var draw := RenderingServer.viewport_get_measured_render_time_cpu(rid)
 	var logic := (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
-	return Lang.t("%d к/с · видеочип %.1f мс · процессор %.1f + %.1f мс · чёткость %d%% · %d тыс. треугольников · %d вызовов · %s") % [Engine.get_frames_per_second(), _chip, logic, _hand, roundi(G.tree.root.scaling_3d_scale * 100.0), tris / 1000, calls, RenderingServer.get_video_adapter_name()]
+	return Lang.t("%d к/с · видеочип %.1f мс · процессор %.1f + %.1f мс · чёткость %d%% · %d тыс. треугольников · %d вызовов · %s") % [Engine.get_frames_per_second(), gpu, logic, draw, roundi(G.tree.root.scaling_3d_scale * 100.0), tris / 1000, calls, RenderingServer.get_video_adapter_name()]

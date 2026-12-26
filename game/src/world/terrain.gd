@@ -234,7 +234,7 @@ func _build(items: Array, chunk: Variant = null) -> void:
 				mesh = _mesh(a)
 				land = a[5]
 				ore = Ores.build(w, at, a)
-				cover = Cover.land(w, at, a)
+				cover = Cover.land(a)
 				if rocks:
 					stones = Bumps.prepare(w, a, mesh, at, q[1], eye, feet)
 			_lock.lock()
@@ -340,7 +340,7 @@ func _process(dt: float) -> void:
 	_tiles_got = _tiles_got.slice(land.size())
 	_lock.unlock()
 	for q: Array in land:
-		_tile_done(q[0], q[1], q[2], q[3])
+		_tile_done(q[0], q[1], q[2])
 	for b: Dictionary in raw:
 		_knead(b)
 	var n := 0
@@ -531,13 +531,12 @@ func _tiles_around(p: Vector3) -> void:
 			var w := G.world
 			G.job(func() -> void:
 				var a: Array = w.build_far(q[1] * q[0], q[2] * q[0], q[0], q[3])
-				var wet := Water.far_mesh(a, q[0])
 				_lock.lock()
-				_tiles_got.append([k, q, a, wet])
+				_tiles_got.append([k, q, a])
 				_lock.unlock())
 
 
-func _tile_done(k: String, q: Array, a: Array, wet: Array) -> void:
+func _tile_done(k: String, q: Array, a: Array) -> void:
 	_tile_wait.erase(k)
 	if G.world == null or _tiles.has(k):
 		return
@@ -550,7 +549,7 @@ func _tile_done(k: String, q: Array, a: Array, wet: Array) -> void:
 	mi.custom_aabb = m.get_aabb().grow(2.0)
 	add_child(mi)
 	_tiles[k] = mi
-	G.water.far_tile(mi, wet, q[0])
+	G.water.far_tile(mi, a, q[0])
 
 
 func _update_rects() -> void:

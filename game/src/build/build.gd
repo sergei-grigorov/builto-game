@@ -1028,7 +1028,7 @@ func _finish(j: Dictionary) -> void:
 	for m: String in groups:
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
-			n = G.many()
+			n = MultiMeshInstance3D.new()
 			n.material_override = G.built_mat(m)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
