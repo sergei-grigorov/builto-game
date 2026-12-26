@@ -1103,6 +1103,13 @@ func keeps_dry(p: Vector3) -> bool:
 	return false
 
 
+## Большое судно уходит совсем: детали и формы держим ещё немного, см. G.scrap.
+func _exit_tree() -> void:
+	if parts.size() > 300 and is_queued_for_deletion() and G.game:
+		G.scrap(parts)
+		G.scrap(solids())
+
+
 func _process(dt: float) -> void:
 	var drawn := false
 	if rig.dirty and parts.size() > 600 and has_meta("raw") and _mm.is_empty():
@@ -1118,7 +1125,8 @@ func _process(dt: float) -> void:
 			_redraw()
 			drawn = true
 	bilge.show(self, dt)
-	battery.tick(dt)
+	if not drawn or not battery._moves.is_empty():
+		battery.tick(dt)
 	_look -= dt
 	if _look < 0.0 and not _forms.is_empty() and not drawn:  # перерисовка и обход палуб в одном кадре - рывок
 		_look = 0.25
