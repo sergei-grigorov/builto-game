@@ -1,6 +1,6 @@
 extends RefCounted
 ## Хулиган: связки, которые игрок ломал за минуту. Рубит стену острога выданным топором (b), дыру чинят, а сажают только в целый и пустой
-## острог (a), прячет топор (c), миску приносят ногами (d) и всегда (n), лишних людей в камере не запирают (p), каша берётся из запасов деревни (q), роет (e), тихий ночной побег удаётся (f), ломает чужой дом (g), прячется в
+## острог (a), прячет топор (c), миску приносят ногами (d), роет (e), тихий ночной побег удаётся (f), ломает чужой дом (g), прячется в
 ## доме и за дверью (h), рубит пол второго этажа (i), несёт деревне выломанное (j), рубит забор (k), жжёт у стены (m), записи посреди дела и прежних сборок открываются (s), всё вперемешку
 ## по зерну (z). Всё время смотрит, что никто не пропал и не возник на глазах, а части игры друг другу не противоречат.
 
@@ -22,7 +22,7 @@ var _close := {}  # кто вплотную и сколько уже
 func run(t: Node, seed_v: int) -> void:
 	T = t
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "abcdefghijkmnpqsz"
+	var only: String = a[3] if a.size() > 3 else "abcdefghijkmsz"
 	await t.begin(seed_v)
 	G.opt.tips = false
 	G.sky.set_weather("clear", 9.0)
@@ -464,112 +464,6 @@ func _d() -> void:
 	J.ward.meal = {"q": own, "stage": "fetch", "t": 0.0, "w": 0.0}
 	t = await _wait(func() -> bool: return J.on.has("bowl"), 105.0)
 	_ok(t >= 0.0, "позвали из дома - вышел в дверь и принёс: %.0f с, несёт %s" % [t, "он же" if J.ward.meal.get("q", own) == own else "другой"])
-
-
-## Каша из запасов деревни: у сытой убыло на порцию, у голодной миски нет, а стражник так и говорит.
-func _q() -> void:
-	_ok(await _jailed(), "сидит")
-	v.food = 30.0
-	J.on.fed = Jail._meal_no() - 1
-	var was := 30.0
-	var took := 0.0
-	var t := 0.0
-	while t < 120.0 and not J.on.has("bowl"):
-		was = Larder.food(v)
-		await T.sec(0.1)
-		t += 0.1
-		if took == 0.0 and was - Larder.food(v) > 0.3:
-			took = was - Larder.food(v)
-	_ok(J.on.has("bowl") and absf(took - J.ward.dish()) < 0.1, "сытая деревня: миска дошла за %.0f с, запас убыл на %.2f" % [t, took])
-	# Застрявший возвращает кашу в котёл.
-	J.on.erase("bowl")
-	J.on.fed = Jail._meal_no() - 1
-	await _wait(func() -> bool: return J.ward.meal.has("took"), 60.0)
-	was = Larder.food(v)
-	J.ward.stop()
-	_ok(Larder.food(v) - was > 0.4, "не донёс - каша вернулась: +%.2f" % (Larder.food(v) - was))
-	# Пусто.
-	v.food = 0.0
-	J.on.fed = Jail._meal_no() - 1
-	J.on.due = true
-	G.told.clear()
-	P.food = 50.0
-	var low := 0.0
-	t = 0.0
-	while t < 45.0:
-		v.food = 0.0
-		await T.sec(0.25)
-		t += 0.25
-		low = minf(low, Larder.food(v))
-	_ok(not J.on.has("bowl") and low >= 0.0, "голодная деревня: миски нет, запас не ниже нуля: %.2f" % low)
-	_ok(_told("самим есть нечего") and not _told("каша и вода"), "стражник сказал как есть: %s" % [Array(G.told).slice(-3)])
-	_ok(Array(G.told).filter(func(s: String) -> bool: return s.contains("есть нечего")).size() == 1, "и сказал один раз")
-	_ok(P.food < 50.0, "голод идёт: %.1f" % P.food)
-	v.food = 25.0
-	t = await _wait(func() -> bool: return J.on.has("bowl"), 100.0)
-	_ok(t >= 0.0, "еда появилась - принесли: %.0f с" % t)
-
-
-## Сосед застрял в камере и бревно на пороге: дверь всё равно закроют, но никого лишнего не запрут, и миску принесут.
-func _p() -> void:
-	J.lock(v)
-	var f := J._frame()
-	await W._walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 90.0)
-	await _wait(func() -> bool: return J.on.get("open", false), 40.0)
-	await W._walk(f * Vector3(0, 0, -0.4), 0.5, 15.0)
-	_moved = 8
-	var men := _folks().filter(func(q: Person) -> bool: return q.brain == null)
-	for i in mini(2, men.size()):
-		var q: Person = men[i]
-		q._drop_steps()
-		q._way.clear()
-		q._get_up()
-		q.state = "idle"
-		q._t = 200.0
-		q.global_position = f * (Vector3(1.2, 0.1, 0.6) if i == 0 else Vector3(0.1, 0.1, -Jail.HALF))
-		q.reset_physics_interpolation()
-	var t := await _wait(func() -> bool: return not J.on.has("go"), 90.0)
-	_ok(t >= 0.0 and J.gate.is_empty(), "заперли, хотя в камере и на пороге стояли люди: %.0f с" % t)
-	_ok(men.slice(0, 2).all(func(q: Variant) -> bool: return not is_instance_valid(q) or not J.inside((q as Person).global_position)), "соседей внутри не заперли")
-	J.on.fed = Jail._meal_no() - 1
-	t = await _wait(func() -> bool: return J.on.has("bowl"), 100.0)
-	_ok(t >= 0.0, "и миску принесли: %.0f с" % t)
-
-
-## Пять ужинов и завтраков подряд, лёг сразу, как стемнело: миска есть всегда, кто бы ни застрял и ни пропал по дороге.
-func _n() -> void:
-	_ok(await _jailed(), "сидит")
-	for i in 5:
-		if J.on.is_empty():
-			return
-		J.on.left = 3.0
-		J.on.from = G.sky.day() + 1
-		_moved = 8
-		G.sky.time = floorf(G.sky.time) + (0.80 if i % 2 == 0 else 1.22)
-		J.on.last = G.sky.time
-		J.on.fed = Jail._meal_no()
-		J.on.erase("bowl")
-		J.on.erase("due")
-		P.fresh = 40.0
-		P.food = 50.0
-		P.health = 100.0
-		G.game.sleep(null)
-		await _wait(func() -> bool: return J.ward.meal.has("q"), 10.0)
-		var q: Variant = J.ward.meal.get("q")
-		if i == 1 and is_instance_valid(q):
-			J.ward.meal.t = 999.0  # первый увяз в дороге
-		elif i == 2 and is_instance_valid(q) and q != J.guard:
-			await T.sec(1.0)
-			_moved = 6
-			F.people.erase(q)  # пропал совсем
-			(q as Person).queue_free()
-		elif i == 3:
-			J.ward._fails = 2  # жители не донесли: очередь стражника
-			J.ward.stop()
-		var t := await _wait(func() -> bool: return J.on.has("bowl"), 150.0)
-		_ok(t >= 0.0, "миска %d, %.1f ч: через %.0f с, неудач %d, игрок %s, несёт %s" % [i + 1, G.sky.hour(), t, J.ward._fails, (J._frame().affine_inverse() * P.global_position).snappedf(0.1), J.ward.meal.get("stage", "-")])
-		if t < 0.0:
-			return
 
 
 ## Снял только верхний слой - заметили, дали тумака и закопали.

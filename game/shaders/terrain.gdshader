@@ -6,7 +6,6 @@ render_mode unshaded, fog_disabled, cull_back;
 #include "lawn.gdshaderinc"
 
 const vec3 LAWN = vec3(1.0);
-const vec3 BOUNCE = vec3(0.20, 0.17, 0.16); // отсвет в тени ямы, долей от света неба
 
 varying vec3 place;
 varying vec3 face;
@@ -30,8 +29,6 @@ void vertex() {
 }
 
 void fragment() {
-	// На изломе свода нормали соседних вершин смотрят навстречу и гасят друг друга: без запаса здесь вышло бы деление на ноль.
-	vec3 firm = normalize(face + vec3(0.0, 0.0001, 0.0));
 	// Края пород и пятна - плавные волны, без зазубрин: всё будто вылеплено.
 	vec2 nz = textureLod(noise_map, place.xz * 0.055 + place.y * 0.035, 3.0).rg - 0.5;
 	float lod = max(near.x, 5.2); // от рисунка берём только мягкие пятна
@@ -93,8 +90,7 @@ void fragment() {
 		if (!rock && !sand) bank = max(bank, 0.75 * st(0.6, 0.3, turf.w) * st(0.0, 0.03, COLOR.a) * (1.0 - grass));
 		if (rock || bank > 0.02) {
 			// Три проекции сходятся плавно, иначе на поворотах стены видны швы.
-			vec3 w = firm * firm;
-			w *= w * abs(firm);
+			vec3 w = pow(abs(face), vec3(5.0));
 			w /= w.x + w.y + w.z;
 			bool clod = !rock && turf.w < 0.5;
 			float size = rock ? STONE : clod ? 3.6 : 5.2;
@@ -103,11 +99,11 @@ void fragment() {
 			vec3 ky = w.y > 0.02 ? textureLod(lumps, place.xz / size, l).rgb : vec3(0.5);
 			vec3 kz = w.z > 0.02 ? textureLod(lumps, vec2(place.x, -place.y) / size + 0.37, l).rgb : vec3(0.5);
 			knob = clamp(1.55 - near.x * 0.22, 0.0, 1.15) * (rock ? mix(0.85, 1.0, st(0.0, 0.12, COLOR.a)) : 0.62 * bank);
-			knob_ao = clamp(mix(1.0, dot(vec3(kx.z, ky.z, kz.z), w), knob), 0.0, 1.0);
+			knob_ao = mix(1.0, dot(vec3(kx.z, ky.z, kz.z), w), knob);
 			kx = kx * 2.0 - 1.0;
 			ky = ky * 2.0 - 1.0;
 			kz = kz * 2.0 - 1.0;
-			out_n = normalize(firm * 0.75 + (vec3(0.0, -kx.y, kx.x) * w.x + vec3(ky.x, 0.0, ky.y) * w.y + vec3(kz.x, -kz.y, 0.0) * w.z) * knob);
+			out_n = normalize(face * 0.75 + (vec3(0.0, -kx.y, kx.x) * w.x + vec3(ky.x, 0.0, ky.y) * w.y + vec3(kz.x, -kz.y, 0.0) * w.z) * knob);
 		}
 		vec3 tint = (melt || cap) && !rock ? vec3(1.0) : mix(COLOR.rgb * 2.0, vec3(1.0), heap);
 		if (rock && UV.y > 1.01) {
@@ -124,12 +120,12 @@ void fragment() {
 		} else if (sand) {
 			if (melt || cap || UV2.x > 1.3) q = white;
 		} else if (!rock) {
-			// Глубже - темнее, но это сырая земля, а не темнота: темноту пещеры приносит общий свет, см. Sky3D.
-			q *= mix(vec3(1.0), vec3(0.74, 0.68, 0.74), clamp(COLOR.a * 1.5 - 0.12, 0.0, 1.0));
+			// Глубже - темнее: дно ямы уходит в тень.
+			q *= mix(vec3(1.0), vec3(0.56, 0.49, 0.62), clamp(COLOR.a * 1.5 - 0.12, 0.0, 1.0));
 			q *= LOAM * mix(vec3(1.0), vec3(0.86, 0.80, 0.76), heap) * (1.0 + nz.y * 0.4);
 			// Под козырьком дёрна стенка в мягкой тени.
 			float wall = st(0.84, 0.66, face.y) * st(0.0, 0.01, COLOR.a) * st(0.6, 0.4, turf.w);
-			if (wall > 0.0) q *= mix(vec3(1.0), vec3(0.62, 0.52, 0.52), wall * st(0.13, 0.02, COLOR.a));
+			if (wall > 0.0) q *= mix(vec3(1.0), vec3(0.46, 0.34, 0.36), wall * st(0.13, 0.02, COLOR.a));
 		}
 		q *= tint;
 		q *= mix(vec3(0.42, 0.22, 0.24), vec3(1.0), ledge_shade);
@@ -166,8 +162,5 @@ void fragment() {
 	}
 	if (nook > 0.0) c *= mix(vec3(1.0), vec3(0.42, 0.30, 0.34), nook);
 	light += glow * (0.35 + 0.75 * knob_ao);
-	// Стенки ямы светят друг на друга: в щелях и под козырьком не чернее этого. Заодно кривой цвета не достанется ни минуса, ни
-	// испорченного числа - на телефоне они выходили чистой синевой и чернотой вместо земли.
-	light = max(light + lit * sun, amb_light.rgb * BOUNCE);
-	ALBEDO = shine_wet(max(c, vec3(0.0)), light, max(wet, vec3(0.0)), shade.z) + emit;
+	ALBEDO = shine_wet(c, light + lit * sun, wet, shade.z) + emit;
 }

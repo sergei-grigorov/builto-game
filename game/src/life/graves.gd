@@ -28,8 +28,6 @@ const SPOTS: Array[Vector2] = [Vector2(0, -0.72), Vector2(0, -0.35), Vector2(0, 
 var yards := {}  # деревня -> Rows
 var _t := 0.0
 var _hunt := {}  # ищем место: {v, list, best, score}
-var lone: Array = []  # могилы вдали от деревень: товарищи и те, кого хоронил игрок: {n, w, a, d, y, p, yaw}
-var _stones := {}  # какие из них сейчас видны: запись -> Lone
 var fresh := {}  # последняя запись: по ней находят могилу тому, кто только что погиб, см. Farewell
 var mine := false  # копает сам игрок, см. Acts._dig
 static var _mesh := {}
@@ -244,7 +242,6 @@ func tick(dt: float) -> void:
 		return
 	_t = 0.5
 	var me := G.player.global_position
-	_lone(me)
 	for id: String in yards.keys():
 		if G.flat(me).distance_to(yards[id].mid()) > DROP:
 			yards[id].queue_free()
@@ -277,63 +274,6 @@ func tick(dt: float) -> void:
 			y.setup(v)
 		else:
 			y.redo()
-
-
-# --- одинокие могилы
-
-
-## Холмик и крест там, где похоронили. Узел появляется сразу: его ставят люди или игрок.
-func add_lone(e: Dictionary, f: Transform3D) -> void:
-	var o := e.duplicate()
-	o.erase("k")
-	o.p = G.arr(Vector3(f.origin.x, G.world.top(f.origin.x, f.origin.z), f.origin.z))
-	o.yaw = snappedf(f.basis.get_euler().y, 0.001)
-	lone.append(o)
-	if G.vec(o.p).distance_to(G.player.global_position) < SHOW:
-		_put_lone(o)
-
-
-func _put_lone(e: Dictionary) -> void:
-	var n := Lone.new()
-	n.e = e
-	_stones[e.p] = n
-	G.folk.add_child(n)
-	n.setup()
-
-
-func _lone(me: Vector3) -> void:
-	for e: Dictionary in lone:
-		var d := G.vec(e.p).distance_to(me)
-		var on := is_instance_valid(_stones.get(e.p))
-		if not on and d < SHOW - 5.0:
-			_put_lone(e)
-		elif on and d > SHOW + 10.0:
-			(_stones[e.p] as Node).queue_free()
-			_stones.erase(e.p)
-
-
-## Яму игрока засыпали: земля снова вровень.
-func close_pit(p: Vector3) -> void:
-	for k in 8:
-		for i in 9:
-			var x := p.x + (cos(i * TAU / 8.0) * 0.75 if i < 8 else 0.0)
-			var z := p.z + (sin(i * TAU / 8.0) * 0.75 if i < 8 else 0.0)
-			var y := G.world.top(x, z)
-			if y < G.world.height(x, z) - 0.06:
-				G.terrain.pour(Vector3(x, y, z), 0.10, 2)
-
-
-## В записи: и те, кого как раз опускают.
-func save_lone() -> Array:
-	var out := lone.duplicate(true)
-	for r: Variant in G.folk.farewell.list:
-		if is_instance_valid(r) and (r as Farewell.Rite).crew and not r is Burial.Deck and (r as Farewell.Rite).stage in ["lower", "fill", "cross"]:
-			var o: Dictionary = (r as Farewell.Rite).e.duplicate()
-			var f: Transform3D = (r as Farewell.Rite)._spot
-			o.p = G.arr(f.origin)
-			o.yaw = f.basis.get_euler().y
-			out.append(o)
-	return out
 
 
 ## Дать место каждому, кто ждёт могилы.
@@ -679,7 +619,7 @@ class Rows extends StaticBody3D:
 		if m == null:
 			if list.is_empty():
 				return
-			m = G.many()
+			m = MultiMeshInstance3D.new()
 			m.multimesh = MultiMesh.new()
 			m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			m.multimesh.mesh = Graves.cross(n == "cross1") if n.begins_with("cross") else Graves.mound(n == "green")
@@ -779,34 +719,3 @@ class Rows extends StaticBody3D:
 		var i := int(a.hit.get("shape", -1))
 		if i >= 0 and i < _who.size():
 			a.label = Graves.text(_who[i])
-
-
-## Одинокая могила: холмик и твёрдый крест с именем.
-class Lone extends StaticBody3D:
-	var e: Dictionary
-
-	func setup() -> void:
-		collision_layer = G.LAYER_BUILD
-		collision_mask = 0
-		var v := {"id": "lone"}
-		var f := Transform3D(Basis(Vector3.UP, float(e.yaw)), G.vec(e.p))
-		f.origin.y = G.world.top(f.origin.x, f.origin.z) if G.terrain.loaded(f.origin) else f.origin.y
-		var old := G.sky.time - float(e.get("d", 0)) > Graves.GREEN
-		for q: Array in [[Graves.mound(old), Graves.heap(v, e, f, 0, old)], [Graves.cross(old), Graves.post(v, e, f, 0, old)]]:
-			var m := MeshInstance3D.new()
-			m.mesh = q[0]
-			m.material_override = G.mat("solid")
-			m.visibility_range_end = Graves.SHOW
-			Shade.cast(m, true)
-			add_child(m)
-			m.global_transform = q[1]
-		var c := CollisionShape3D.new()
-		var x := BoxShape3D.new()
-		x.size = Vector3(0.5, 1.05, 0.12)
-		c.shape = x
-		add_child(c)
-		var o := f * Vector3(0, 0, -1.12)
-		c.global_transform = Transform3D(f.basis, Vector3(o.x, G.world.top(o.x, o.z) + 0.5, o.z))
-
-	func hail(a: Acts) -> void:
-		a.label = Graves.text(e)

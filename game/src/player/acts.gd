@@ -442,10 +442,6 @@ func _scan() -> void:
 				(c as Stash.Pile).options(self)
 		elif c is Graves.Rows:
 			(c as Graves.Rows).hail(self)
-		elif c is Graves.Lone:
-			(c as Graves.Lone).hail(self)
-		elif c is Farewell.Lying:
-			(c as Farewell.Lying).hail(self)
 		elif c is Shops.Good:
 			(c as Shops.Good).hail(self)
 		elif c is Bespoke.Stand:

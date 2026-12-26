@@ -632,7 +632,11 @@ func _part_ways(stay := false) -> void:
 static func sail_home(s: Squad, lead: Dictionary, stay: bool) -> void:
 	var v := s.vessel
 	var home: Dictionary = G.folk.villages.get(lead.get("village", ""), {})
-	var who := s.mates.map(func(m: Dictionary) -> Person: return s.person(m)).filter(func(q: Person) -> bool: return q != null)
+	for m: Dictionary in s.mates:
+		var q := s.person(m)
+		if q:
+			G.folk.people.erase(q)
+			q.queue_free()
 	s.court.runs_clear()
 	s.mates.clear()
 	s.rest.clear()
@@ -650,13 +654,8 @@ static func sail_home(s: Squad, lead: Dictionary, stay: bool) -> void:
 		if G.folk.harbor.set_out(ports[0], ports[i], v):
 			v.folk = ports[0].id
 			G.folk.harbor.trips[-1].hired = stay  # отсидел и остался матросом
-			G.folk.harbor.take_on(G.folk.harbor.trips[-1], v, who)
-			who = []
 			_owed_to("own", {"crew": str(int(G.folk.harbor.trips[-1].id)), "name": lead.get("name", "")})
 			break
-	for q: Person in who:
-		q._drop_steps()
-		Boarding.retire(q, v)
 	_owed_to("own", {"village": v.folk})  # в рейс не вышли: спросят в деревне капитана
 
 
