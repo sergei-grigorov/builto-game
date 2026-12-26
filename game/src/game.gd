@@ -424,7 +424,7 @@ func _restore() -> void:
 	await _breathe()
 	G.folk.restore(d.folk)
 	await _breathe()
-	G.build.restore(d.build)
+	G.folk.retear(G.build.restore(d.build))
 	await _breathe()
 	G.fires.restore(d.fires)
 	Trek.clean()

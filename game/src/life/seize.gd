@@ -95,8 +95,8 @@ func rammed(v: Vehicle) -> void:
 	if own.is_empty():
 		return
 	var r: Dictionary = book.get_or_add(v.get_instance_id(), {"t": -9.0})
-	var now := Time.get_ticks_msec()
-	if now - int(r.get("ram", -100000)) < 4000:
+	var now := Engine.get_physics_frames()
+	if now - int(r.get("ram", -100000)) < 4 * Engine.physics_ticks_per_second:
 		return  # тот же удар: борта ещё трутся
 	var again: bool = r.has("ram")
 	r.ram = now
