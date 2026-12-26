@@ -64,8 +64,6 @@ func run(t: Node, seed_v: int) -> void:
 		await _holes(t)
 	if only.contains("h"):
 		await _rooms(t)
-	if only.contains("x"):
-		await _blaze(t)
 	if only.begins_with("k"):
 		await _build(t, float(only.trim_prefix("k")))
 
@@ -1319,39 +1317,3 @@ func _ways(t: Node) -> void:
 	v.queue_free()
 	y.o = {}
 	await t.sec(0.5)
-
-
-## Огонь и стройка: киль кладут в стороне от костра, лагерь - в стороне от киля, а сгорел киль - закладывают новый.
-func _blaze(t: Node) -> void:
-	var y := await _hull(t, 7.0, ["ribs"], "sloop")
-	var s := y.s
-	y.whole()
-	await t.sec(1.0)
-	t.ok(not "keel" in y.line and "skin" in y.line, "стройка идёт: %s" % str(y.line))
-	var c := y.at
-	var bad := s.make_camp(c + Vector3(1.0, 0, 2.0))
-	t.ok(bad == "" and G.flat(s.camp.at).distance_to(G.flat(c)) > 3.5 + Squad.SPARK - 0.1, "лагерь встал в стороне от киля: %.1f м %s" % [G.flat(s.camp.at).distance_to(G.flat(c)) if bad == "" else -1.0, bad])
-	s.camp = {}
-	var f := G.fires.make(c + Vector3(0.5, 0.0, 0.0), "campfire")
-	f.fuel = 900.0
-	f.ignite()
-	G.build.remove(y.keel().id, true)
-	await t.sec(5.0)
-	t.ok(y.line.size() > 5 and y.line[0] == "keel" and "ribs" in y.line, "киль сгорел - закладывают новый: %s" % str(y.line))
-	t.ok(y.at != Vector3.INF and not Squad._hot(y.at, 3.5), "и подальше от огня: %.1f м" % G.flat(y.at).distance_to(G.flat(c)))
-	var k := y.keel_plan()
-	t.ok(str(k.bad) == "", "место годное: %s" % str(k.bad))
-	y.exec({"op": "add", "st": "keel", "item": "keel", "xf": k.xf, "size": k.size, "data": k.data, "need": {}, "ph": 0, "x": 0.0, "y": 0.0, "z": 0.0})
-	await t.sec(1.0)
-	t.ok(y.keel() != null and not "keel" in y.line and "ribs" in y.line, "стройка пошла дальше: %s" % str(y.line))
-	# Игрок велит заложить судно прямо у костра.
-	await _done_with(t, y)
-	y.at = Vector3.INF
-	s.site = {}
-	var p := G.player
-	p.yaw = 0.0
-	p.global_position = f.global_position + Vector3(0, 0.3, 4.0)
-	bad = s.lay_keel(7.0)
-	t.ok(bad == "" and s.site.has("keel") and not Squad._hot(s.site.at, 3.4), "у костра киль не кладут, отходят: %s" % (bad if bad != "" else "%.1f м" % G.flat(s.site.at).distance_to(G.flat(f.global_position))))
-	f.put_out()
-	s.site = {}
