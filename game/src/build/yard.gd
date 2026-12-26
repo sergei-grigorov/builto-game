@@ -170,7 +170,7 @@ static func _kin(at: Vector3, rid: int) -> Array[Build.Piece]:
 			if p and (int(p.data.get("keel", 0)) == rid or int(p.data.get("rid", 0)) == rid):
 				out.append(p)
 				if p.item == "keel":
-					need = p.xf.origin.distance_to(at) + p.size.x * 0.5 + 14.0
+					need = p.xf.origin.distance_to(at) + maxf(p.size.x * 0.5 + 14.0, p.size.x * 1.1 + 6.0)  # и до вымпела на клотике грот-мачты
 		if need <= r or r > 900.0:
 			break
 		r = need

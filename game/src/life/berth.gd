@@ -13,6 +13,8 @@ static var _was: Dictionary = {}  # судно -> [правка, настилы]
 
 ## Настилы судна снизу вверх: {y, above, wide: {клетка вдоль: [x0, x1]}, walls: [z], guns}.
 static func levels(v: Vehicle) -> Array:
+	if not is_instance_valid(v):
+		return []  # судно ушло или погибло, пока груз был в пути
 	var was: Array = _was.get(v.get_instance_id(), [])
 	if not was.is_empty() and int(was[0]) == v.deck_rev:
 		return was[1]

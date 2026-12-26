@@ -207,6 +207,7 @@ func _built(k: String) -> void:
 		return
 	var v: Vehicle = Y.lift(y.keel())
 	v.freeze = true
+	v.held = true  # как на подпорках: без них корпус, пока ждали, сползал с берега и черпал воду ещё до спуска
 	var sea: Vector3 = Y._sea()
 	P.set_physics_process(false)
 	P.global_position = sea + Vector3(0, 14, float(o.l) * 0.5 + 10.0)
@@ -215,6 +216,8 @@ func _built(k: String) -> void:
 	for p: Build.Piece in v.parts:
 		if p.data.get("form", "") == "keel":
 			v.global_position.y -= p.xf.origin.y + minf(1.6, Kinds.draught(k) * 0.9)  # сразу по осадке: лодка, брошенная на полтора метра вглубь, честно зачерпнёт
+	T.ok(v.water < 0.01, "%s: на берегу воды в трюме нет: %.1f" % [k, v.water])
+	v.held = false
 	v.freeze = false
 	await T.sec(16.0)
 	_check(k, v, o)
