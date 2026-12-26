@@ -521,21 +521,29 @@ static func _install(s: Squad, id: String) -> Array:
 	var xf := _spot(s, Vector2(size.x, size.z + 1.2))
 	if xf.origin == Vector3.INF:
 		return []
-	return [{"go": xf.origin + xf.basis.z * 1.2, "r": 1.4, "do": "build", "t": 4.0, "face": xf.origin, "carry": "", "fn": func() -> void:
+	# Берут готовую из запаса, несут к месту и ставят.
+	return [{"go": s.depot, "r": 2.2, "do": "lift", "t": 1.4, "face": s.depot, "carry": "", "fn": Callable()},
+		{"go": xf.origin + xf.basis.z * 1.2, "r": 1.4, "do": "drop", "t": 1.2, "face": xf.origin, "carry": id, "fn": func() -> void:
 		if s.spend({id: 1}):
 			G.build.add(id, xf.translated(Vector3(0, size.y * 0.5, 0)), size, {}, true)
-			Heap.cloud(xf.origin, 1.0, "place_wood2")}]
+			G.snd.at("place_wood2", xf.origin)}]
 
 
 static func _smelter(s: Squad) -> Array:
 	var xf := _spot(s, Vector2(2.2, 2.8))
 	if xf.origin == Vector3.INF:
 		return []
-	return [{"go": xf.origin - xf.basis.z * 1.5, "r": 1.4, "do": "build", "t": 14.0, "face": xf.origin, "carry": "", "fn": func() -> void:
+	var key := "smelt %d" % s.get_instance_id()
+	var put := [0]
+	return [{"go": xf.origin - xf.basis.z * 1.5, "r": 1.4, "do": "build", "t": 40.0, "face": xf.origin, "carry": "", "undo": Rising.done.bind(key), "each": func() -> bool:
+		put[0] += 1
+		Rising.at(key, xf, "stone", Oven.of("oven_smelt").body, put[0] / 14.0)
+		return put[0] >= 14, "fn": func() -> void:
+		Rising.done(key)
 		if s.spend({"stone": SMELTER}):
 			var f := G.fires.make(xf.origin + Vector3(0, 0.02, 0), "oven_smelt", xf.basis.get_euler().y)
 			f.folk = true
-			Heap.cloud(xf.origin, 1.6, "place_stone")}]
+			G.snd.at("place_stone", xf.origin)}]
 
 
 ## Свободное ровное место у склада.
@@ -578,10 +586,24 @@ static func _assemble(s: Squad, q: Person, o: Dictionary, men: Array, need: int)
 		if on < need:
 			return false
 		o.work = float(o.work) + 1.15 / float(need) * Squad.zeal(me)
+		_show(s, o, c, float(o.work) / long)
 		if float(o.work) < long:
 			return false
 		_done(s, q, o, c)
 		return true, "fn": func() -> void: here.erase(me.name)}]
+
+
+static func _key(o: Dictionary) -> String:
+	return "deal %s" % str(o.no)
+
+
+## Крупное видно с первых ударов: бревно на подкладках или кладка печи.
+static func _show(s: Squad, o: Dictionary, c: Vector3, k: float) -> void:
+	var live := func() -> bool: return s.deals.any(func(x: Dictionary) -> bool: return is_same(x, o))
+	if Oven.built(o.id):
+		Rising.at(_key(o), Transform3D(Basis.IDENTITY, c), "stone", Oven.of(o.id).body, k, live)
+	elif Squad.BIG.has(o.id):
+		Rising.at(_key(o), Transform3D(Basis(Vector3.UP, 0.3), c), "log", Vector3(Squad.big_len(o.id, int(o.k)), 0.34, 0.34), k, live)
 
 
 ## Сколько секунд общей работы на одну штуку.
@@ -617,7 +639,8 @@ static func _done(s: Squad, q: Person, o: Dictionary, c: Vector3) -> void:
 	else:
 		n = int(way(s, o.id).get("n", 1))
 		o.stock = int(o.get("stock", 0)) + n
-	Heap.cloud(c, 1.2, "place_wood")
+	Rising.done(_key(o))
+	G.snd.at("place_stone" if Oven.built(o.id) else "place_wood", c)
 	o.got = int(o.got) + 1
 	o.erase("spot")
 	if int(o.got) < int(o.n):

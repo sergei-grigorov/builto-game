@@ -256,7 +256,7 @@ func dress() -> void:
 			_lids = null
 		return
 	if _lids == null:
-		_lids = MultiMeshInstance3D.new()
+		_lids = G.many()
 		_lids.material_override = G.mat("multi")
 		Shade.cast(_lids, true)
 		v.add_child(_lids)
@@ -271,7 +271,6 @@ func dress() -> void:
 		mm.set_instance_color(i, Paint.over(Color(c), mm.mesh, "port_lid") if c != "" else Color.WHITE)
 		mm.set_instance_transform(i, hung(p, _ease(_now(p, 1.0 if p.data.get("open", false) else 0.0))))
 	_lids.multimesh = mm
-	mm.reset_instances_physics_interpolation()  # иначе крышки полсекунды летят на место из середины палубы
 	for p: Build.Piece in _moves:
 		if p.item == "cannon":
 			_draw_gun(p, at(_moves[p].flat, p, _ease(_moves[p].k)))

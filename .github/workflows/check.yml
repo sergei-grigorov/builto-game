@@ -171,20 +171,6 @@ jobs:
             tools/ci
           key: play-${{ steps.plan.outputs.tree }}
 
-  core:
-    # Строка заказа «ядро: да» - проверки ядра с проверками памяти, как в ci.yml.
-    name: Ядро
-    if: "contains(github.event.head_commit.message, 'ядро: да')"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-      - run: |
-          command -v ninja || (sudo apt-get update -q && sudo apt-get install -y -q ninja-build)
-          cmake --preset core
-          cmake --build --preset core
-          ctest --preset core --output-on-failure
-
   play:
     name: Машина ${{ matrix.m.n }}
     needs: prep
