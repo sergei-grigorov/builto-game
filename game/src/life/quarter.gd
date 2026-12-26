@@ -24,6 +24,10 @@ const DULL := 0.3  # дробь у вида материала: большая �
 static var _arrays := {}
 static var _mean := {}
 static var _mesh := {}  # вид -> [подробная, простая, окна]
+static var _leaves := {}  # вид -> листы заслона, см. Cover
+static var _covers := {}  # вид -> сам заслон, один на все такие дома
+const SCREEN := 110.0  # заслоняют дома не дальше: за ними закрывать уже нечего
+const PLOT := 32.0  # простые дома лежат кучами по столько метров, самые дальние - по вдвое большим: что за домами, то не рисуется
 
 
 class Town:
@@ -48,6 +52,7 @@ class Town:
 	var bars := {}  # изгородь рядом с игроком: участок -> преграда
 	var far := {}  # участок -> {node, n}: порт издалека одной сеткой
 	var plain := {}  # дома, которые в прошлый раз стояли простой моделью
+	var cover := {}  # номер -> заслон дома, пока он модель, см. Cover
 	var rising := {}  # дома, чья подробная модель ещё проступает поверх простой: пока рисуем обе
 
 
@@ -262,7 +267,8 @@ static func _stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 		if int(joints.get((t.origin + t.basis.x * (e - 0.5) * s.x).snapped(Vector3.ONE * 0.12), 0)) < 2:
 			sides.append(e * 6)
 	for from in sides:
-		for i in range(from, from + (6 if from < 24 else 54)):
+		for at in range(from, from + (6 if from < 24 else 54)):
+			var i: int = a[Mesh.ARRAY_INDEX][at]  # порядок граней прежний, а вершины у соседних общие
 			v.append(place * (a[Mesh.ARRAY_VERTEX][i] as Vector3))
 			n.append((place.basis * (a[Mesh.ARRAY_NORMAL][i] as Vector3)).normalized())
 			c.append((a[Mesh.ARRAY_COLOR][i] as Color) * tint)
@@ -642,8 +648,16 @@ static func _add(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 
 static func model(key: String) -> Array:
 	if not _mesh.has(key):
-		_mesh[key] = _make(key, pieces(key))
+		var list := pieces(key)
+		_mesh[key] = _make(key, list)
+		_leaves[key] = Cover.of(list)
 	return _mesh[key]
+
+
+static func _cover(key: String) -> ArrayOccluder3D:
+	if not _covers.has(key):
+		_covers[key] = Cover.form(_leaves[key]) if _leaves.has(key) else null
+	return _covers[key]
 
 
 ## Силуэт модели для снимка теней: одни точки, сросшиеся, со ступенями. Кладка и рамы в тени не видны, а граней у них больше половины.
@@ -716,8 +730,10 @@ static func cook(key: String) -> bool:
 	G.job(func() -> void:
 		var list := plain if key == whole else Ruins.make(key)
 		var made := _make(key, list)
+		var leaves := Cover.of(list)
 		(func() -> void:
 			_mesh[key] = made
+			_leaves[key] = leaves
 			if key != whole:
 				Ruins._kept[key] = list
 			_cooking = "").call_deferred())
@@ -766,7 +782,7 @@ static func _prime(m: Mesh, key: String) -> bool:
 		return false
 	if not _arrays.has(m):
 		_arrays[m] = m.surface_get_arrays(0)
-	Paint.learn(key, _arrays[m][Mesh.ARRAY_COLOR])
+	Paint.learn(key, _arrays[m][Mesh.ARRAY_COLOR], m)
 	_mean[key] = Paint._avg[key]
 	return true
 
@@ -1870,6 +1886,10 @@ const SNUG := Transform3D(Vector3(0.996, 0, 0), Vector3(0, 0.997, 0), Vector3(0,
 const OVER := Transform3D(Vector3(1.004, 0, 0), Vector3(0, 1.003, 0), Vector3(0, 0, 1.004), Vector3.ZERO)  # а пока проступает поверх простой - на волос больше
 
 
+static func _plot(l: Array, side: float) -> String:
+	return "@%d,%d" % [floori(float(l[0]) / side), floori(float(l[2]) / side)]
+
+
 func _draw(t: Town, me: Vector3) -> void:
 	var groups := {}
 	var put := func(name: String, at: Transform3D) -> void:
@@ -1880,11 +1900,18 @@ func _draw(t: Town, me: Vector3) -> void:
 	var plain := {}
 	var lots: Array = t.v.get("lots", [])
 	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
+	var shut := {}
 	for i in lots.size():
 		var l: Array = lots[i]
 		if int(l[6]) != 1 or not _mesh.has(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
 			continue
 		var f := xf(l)
+		if G.flat(me).distance_to(Vector2(l[0], l[2])) < SCREEN and _cover(l[4]) != null:
+			shut[i] = true
+			if not t.cover.has(i) or (t.cover[i] as OccluderInstance3D).occluder != _cover(l[4]):
+				if t.cover.has(i):
+					(t.cover[i] as Node).free()
+				t.cover[i] = Cover.hang(t.node, _cover(l[4]), f)
 		var fine := G.flat(me).distance_to(Vector2(l[0], l[2])) < reach
 		if fine:
 			seen[i] = true
@@ -1905,14 +1932,13 @@ func _draw(t: Town, me: Vector3) -> void:
 				put.call("~" + l[4] + "#4", f)
 		if not fine or t.rising.has(i):
 			plain[i] = true
-			# По четвертям вокруг игрока: дома за спиной лежат отдельной кучей и не рисуются.
-			var side := (1 if float(l[0]) > me.x else 0) + (2 if float(l[2]) > me.z else 0)
-			put.call("%s#%d@%d" % [l[4], 1 if G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)] else 3, side], f)
+			var near: bool = G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)]
+			put.call("%s#%d%s" % [l[4], 1 if near else 3, _plot(l, PLOT if near else PLOT * 2.0)], f)
 		if not bare(l[4]):
 			# Детали уже раскладываются: общий камень уходит под плиты террасы, иначе рябит сквозь них.
-			put.call("base_s" if (l[4] as String)[0] in ["s", "p"] else "base_l", Transform3D(Basis.IDENTITY, Vector3(0, -0.06 if t.real.has(i) else 0.0, 0)) * f * _base(l))
+			put.call(("base_s" if (l[4] as String)[0] in ["s", "p"] else "base_l") + _plot(l, PLOT * 2.0), Transform3D(Basis.IDENTITY, Vector3(0, -0.06 if t.real.has(i) else 0.0, 0)) * f * _base(l))
 		if t.lit and absi(hash([t.v.id, i])) % 10 < 7:
-			put.call(l[4] + "#2", f)
+			put.call(l[4] + "#2" + _plot(l, PLOT * 2.0), f)
 	for i: int in t.fine.keys():
 		if not seen.has(i):
 			if plain.has(i) and G.player.active:
@@ -1923,6 +1949,10 @@ func _draw(t: Town, me: Vector3) -> void:
 			t.fine.erase(i)
 			t.rising.erase(i)
 	t.plain = plain
+	for i: int in t.cover.keys():
+		if not shut.has(i):
+			(t.cover[i] as Node).free()
+			t.cover.erase(i)
 	for name: String in t.mm.keys():
 		if not groups.has(name):
 			(t.mm[name] as Node).queue_free()
@@ -1934,9 +1964,9 @@ func _draw(t: Town, me: Vector3) -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			var bare := name.trim_prefix("~").get_slice("@", 0)
-			mm.mesh = G.mesh(Build.far_mesh("ashlar", "p_ashlar")) if name == "base_s" else G.mesh(Build.far_mesh("block", "p_block")) if name == "base_l" else model(bare.get_slice("#", 0))[int(bare.get_slice("#", 1))]
+			mm.mesh = G.mesh(Build.far_mesh("ashlar", "p_ashlar")) if bare == "base_s" else G.mesh(Build.far_mesh("block", "p_block")) if bare == "base_l" else model(bare.get_slice("#", 0))[int(bare.get_slice("#", 1))]
 			n.multimesh = mm
-			n.material_override = G.mat("caster" if name.begins_with("~") else "multi:plain" if name.ends_with("#2") else "house")
+			n.material_override = G.mat("caster" if name.begins_with("~") else "multi:plain" if bare.ends_with("#2") else "house")
 			t.node.add_child(n)
 			Shade.cast(n, name.begins_with("~"), name.begins_with("~"))
 			t.mm[name] = n

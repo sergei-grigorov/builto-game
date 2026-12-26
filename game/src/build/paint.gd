@@ -36,23 +36,26 @@ static func tint(p: Build.Piece, mesh: String) -> Color:
 
 
 ## Запомнить средний цвет модели: краска кладётся относительно него.
-static func learn(key: String, colors: Variant) -> void:
-	if _avg.has(key):
-		return
+static func learn(key: String, colors: Variant, m: Mesh = null) -> void:
+	if not _avg.has(key):
+		_avg[key] = m.get_meta("tone") if m != null and m.has_meta("tone") else mean(colors)
+
+
+static func mean(colors: Variant) -> Vector3:
 	var s := Vector3.ZERO
 	var n := 0
 	if colors is PackedColorArray:
 		for i in range(0, (colors as PackedColorArray).size(), 3):
 			s += Vector3(colors[i].r, colors[i].g, colors[i].b)
 			n += 1
-	_avg[key] = s / n if n > 0 else Vector3.ONE * 0.7
+	return s / n if n > 0 else Vector3.ONE * 0.7
 
 
 static func over(c: Color, m: Mesh, key: String) -> Color:
 	if m == null:
 		return c
 	if not _avg.has(key):
-		learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR])
+		learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
 	var g: Vector3 = _avg[key]
 	return Color(clampf(c.r / maxf(g.x, 0.12), 0.05, 4.0), clampf(c.g / maxf(g.y, 0.12), 0.05, 4.0), clampf(c.b / maxf(g.z, 0.12), 0.05, 4.0))
 
@@ -83,7 +86,7 @@ static func half(name_: String, face: int, front: bool) -> String:
 	for s in m.get_surface_count():
 		var a := m.surface_get_arrays(s)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _cut(a, face, front))
-	learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR])
+	learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR], m)
 	G.keep_mesh(key, out)
 	return key
 
