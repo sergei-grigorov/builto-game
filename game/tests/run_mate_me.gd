@@ -219,10 +219,6 @@ func pick(t: Node) -> int:
 		if K.guarded() and n % 6 == 0:
 			var q := K.guarded()
 			print("      смотрит %s: %s, дело %s, до него %.1f м, час %.1f" % [q.pname, q.state, q._steps.map(func(e: Dictionary) -> String: return e.do), q.global_position.distance_to(G.player.global_position), G.sky.hour()])
-			if q.brain is Mate:
-				var w := q.brain as Mate
-				var bed := w.s.bed_of(w.m)
-				print("        приказ %s, держит %s, идёт к %s, стоит %s, кровать %s, лёг %s, путь %d, шалаш %s, лежанок %d" % [w.m.job, w.m.get("held", {}).get("how", "-"), q._ask, q.global_position, bed.xf.origin if bed else Vector3.INF, q._lying, q._way.size(), (w.s._hut.get("rest", []) as Array).size(), w.s.camp_beds()])
 		K.fiddle()
 		n += 1
 		await t.sec(0.1)

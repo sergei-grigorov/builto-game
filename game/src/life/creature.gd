@@ -249,14 +249,6 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	var pave := Dockside.pave(p)
 	if pave > p.y and n.global_position.y > pave - 2.0:
 		p.y = pave  # набережная и пирс - не дно под ними
-	if p.y > n.global_position.y + 0.7 and p.y < n.global_position.y + 2.1:
-		# Крутой уступ: сперва забирается, потом идёт дальше.
-		n.rotation.y = yaw
-		n.global_position.y += minf(4.0 * dt, p.y - n.global_position.y)
-		n.velocity = Vector3.ZERO
-		return yaw
-	if p.y < n.global_position.y - 0.6:
-		p.y = maxf(p.y, n.global_position.y - 6.0 * dt)  # с уступа сходит, а не проваливается
 	var l := G.water.level(p)
 	if l > -900.0 and l - p.y > draft:
 		var deck := G.ray(Vector3(p.x, l + 3.0, p.z), Vector3(p.x, l - 0.5, p.z), G.LAYER_BUILD)
@@ -757,12 +749,8 @@ func _think(dt: float) -> void:
 			if dist > 5.0:
 				state = "follow"
 				_goal = p.global_position
-				if dist > 45.0 and not Brain.seen(global_position + Vector3(0, 0.6, 0), Rim.MAN):
-					# Отстала: выбегает из-за спины, а не возникает у ног.
-					var back := G.player.camera.global_basis.z * Vector3(1, 0, 1)
-					var to := p.global_position + (back.normalized() if back.length() > 0.05 else Vector3.BACK) * 19.0
-					if G.world.water_level(to.x, to.z) < -900.0:
-						global_position = Vector3(to.x, G.world.top(to.x, to.z) + 0.3, to.z)
+				if dist > 45.0:
+					global_position = p.global_position + Vector3(2, 1, 2)
 			else:
 				state = "idle"
 			return
@@ -1040,7 +1028,7 @@ func _lie(dt: float) -> void:
 	if not is_on_floor() or _t < 2.0:
 		move_and_slide()
 	# Туша портится: через сутки мясо пропадает.
-	if _t > Sky3D.DAY * 1.2 and Rim.hidden(global_position):  # на глазах туша не тает
+	if _t > Sky3D.DAY * 1.2:
 		queue_free()
 		G.fauna.list.erase(self)
 
@@ -1124,8 +1112,6 @@ func _feed(id: String) -> void:
 func _breed() -> void:
 	for q in G.fauna.list:
 		if q != self and q.kind == kind and q.tame and not q.dead and q.love == love and q.grown >= 1.0 and q.global_position.distance_to(global_position) < 9.0:
-			if not Rim.hidden(global_position) and not Comings.behind(global_position):
-				return  # малыша увидят, когда отвернутся и придут снова
 			love = -9
 			q.love = -9
 			var c := G.fauna.add(kind, (global_position + q.global_position) * 0.5 + Vector3(0, 0.3, 0))

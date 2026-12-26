@@ -276,8 +276,7 @@ func _halt() -> void:
 	_clock(5.5)
 	var risen: bool = await T.till(func() -> bool: return not s.halt.on(), 20.0)
 	T.ok(risen and G.fires.near_lit(home, 20.0) == null, "утром поднялись, костёр залит")
-	var struck: bool = await T.till(func() -> bool: return not Array(G.build.structure.near(home, 24.0)).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].data.has("halt")), 45.0)
-	T.ok(struck, "шалаш разобран")
+	T.ok(not Array(G.build.structure.near(home, 24.0)).any(func(id: int) -> bool: return G.build.parts.has(id) and G.build.parts[id].data.has("halt")), "шалаш разобран")
 	var leap := 0.0
 	var last := {}
 	var came := false
