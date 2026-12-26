@@ -7,6 +7,7 @@ var names: Array = []
 var joints: PackedVector3Array
 var _name := ""
 var _far := false
+var shut := false  # закрыт от глаз: рисовать незачем, а тень из-за угла видна
 var _idx: Dictionary = {}
 
 
@@ -68,8 +69,10 @@ func become(name: String) -> void:
 ## Близко ли глаза. Обратно к простому телу - на пару шагов дальше, чем к подробному: на границе никто не мигает.
 func near(dist: float, edge: float) -> void:
 	var cast := dist < Shade.REACH + 5.0  # дальше тень растаяла: в снимок теней такое тело не идёт
-	if cast != (mi.layers & Shade.LAYER != 0):
-		Shade.cast(mi, cast)
+	var want := (0 if shut else 1) | (Shade.LAYER if cast else 0)
+	if want != mi.layers:
+		mi.layers = want
+		mi.visible = want != 0
 	var on := dist < edge * (1.0 if _far else 1.18)
 	if on == _far:
 		_far = not on

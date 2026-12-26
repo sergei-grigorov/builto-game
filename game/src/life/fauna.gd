@@ -10,6 +10,12 @@ var fishes: Array[Fish] = []
 var birds: Array[Bird] = []
 var _pets: Array = []  # ручные, оставшиеся далеко
 var _t := 3.0
+var flock: Flock
+
+
+func _ready() -> void:
+	flock = Flock.new()
+	add_child(flock)
 
 
 func add(kind: String, p: Vector3) -> Creature:
@@ -73,6 +79,7 @@ func stain(p: Vector3, big := 1.0) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = dab()
 		mm.instance_count = STAINS
+		mm.visible_instance_count = 0
 		for i in STAINS:
 			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 		_stains.multimesh = mm
@@ -89,15 +96,21 @@ func stain(p: Vector3, big := 1.0) -> void:
 	var b := Basis(x, n, x.cross(n)) * Basis.from_scale(Vector3(r * 1.35, 0.02 + r * 0.25, r))
 	_stains.multimesh.set_instance_transform(_stain_at, Transform3D(b, Vector3(p.x, y + 0.025, p.z)))
 	_stain_t[_stain_at] = STAIN_LIFE
+	_stains.multimesh.visible_instance_count = maxi(_stains.multimesh.visible_instance_count, _stain_at + 1)
 	_stain_at = (_stain_at + 1) % STAINS
 
 
 func _dry(dt: float) -> void:
+	var last := 0  # впитавшиеся в хвосте не рисуем: все шесть десятков стоили шесть тысяч треугольников и без единой капли
 	for i in _stain_t.size():
 		if _stain_t[i] > 0.0:
+			last = i + 1
 			_stain_t[i] -= dt * (4.0 if G.sky.rain > 0.3 else 1.0)
 			if _stain_t[i] <= 0.0:
 				_stains.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	_stains.multimesh.visible_instance_count = last
+	if last == 0:
+		_stain_at = 0
 
 
 ## На кого смотрит игрок: луч задевает тело, а не один только столбик под ним. Того, кто нападает или уже ранен,

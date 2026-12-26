@@ -462,12 +462,12 @@ class Job extends RefCounted:
 	func _slack() -> Array:
 		var cloth := 0
 		for p in v.rig.spars:
-			if not p.data.has("sail") and not p.data.has("bare"):
+			if not p.data.has("sail"):
 				cloth += int(v.rig.measure(p).n)
 		return [["sailcloth", cloth]] if cloth > 0 else []
 
 	func _bare_masts() -> bool:
-		return v.parts.any(func(p: Build.Piece) -> bool: return p.item == "mast") and (v.rig.spars.is_empty() or v.rig.spars.any(func(p: Build.Piece) -> bool: return not p.data.has("sail") and not p.data.has("bare")))
+		return v.parts.any(func(p: Build.Piece) -> bool: return p.item == "mast") and (v.rig.spars.is_empty() or v.rig.spars.any(func(p: Build.Piece) -> bool: return not p.data.has("sail")))
 
 	## Чего так и не нашлось: вещь -> сколько.
 	func lacks() -> Dictionary:
