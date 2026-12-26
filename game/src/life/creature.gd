@@ -238,6 +238,9 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	yaw = lerp_angle(yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
 	var p := n.global_position + Vector3(-sin(yaw), 0, -cos(yaw)) * sp * dt
 	p.y = G.world.surface(p.x, p.z, n.global_position.y + 2.0)
+	var pave := Dockside.pave(p)
+	if pave > p.y and n.global_position.y > pave - 1.3:
+		p.y = pave  # набережная и пирс - не дно под ними
 	var l := G.water.level(p)
 	if l > -900.0 and l - p.y > draft:
 		var deck := G.ray(Vector3(p.x, l + 3.0, p.z), Vector3(p.x, l - 0.5, p.z), G.LAYER_BUILD)

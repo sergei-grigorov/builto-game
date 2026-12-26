@@ -37,8 +37,8 @@ func _init(ship: Vehicle) -> void:
 ## Все пушечные люки судна, без окон.
 static func ports(ship: Vehicle) -> Array[Build.Piece]:
 	var out: Array[Build.Piece] = []
-	for p in ship.sort("form:port"):
-		if not p.data.has("pane"):
+	for p in ship.parts:
+		if p.data.get("form", "") == "port" and not p.data.has("pane"):
 			out.append(p)
 	return out
 
@@ -379,18 +379,6 @@ func cover(shut: bool) -> int:
 func _due(q: Dictionary, what: String) -> bool:
 	var open: bool = q.port.data.get("open", false)
 	return not open or q.gun != null and not is_out(q.gun) if what == "open" else open or q.gun != null and is_out(q.gun)
-
-
-func busy_now() -> bool:
-	# Спрашивает вся команда подряд: за один шаг ответ один.
-	if _busy_at != Engine.get_physics_frames():
-		_busy_at = Engine.get_physics_frames()
-		_busy = busy()
-	return _busy
-
-
-var _busy_at := -1
-var _busy := false
 
 
 func busy() -> bool:

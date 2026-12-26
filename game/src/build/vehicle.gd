@@ -387,7 +387,6 @@ func _burst(p: Build.Piece) -> void:
 func _free_part(p: Build.Piece, keep := false) -> void:
 	G.build.spill(_world(p))
 	parts.erase(p)
-	_sorts_n = -1
 	if p.data.has("rid") or Rig.soft(p):
 		rig.dirty = true
 	if p.owner_id >= 0:
@@ -395,15 +394,12 @@ func _free_part(p: Build.Piece, keep := false) -> void:
 		remove_shape_owner(p.owner_id)
 	if p.node:
 		p.node.queue_free()
-	if not p.fix in UNDRAWN:
-		_dirty = true
+	_dirty = true
 	if p.fix == "lashed":
 		_load_dirty = true
 	else:
 		_hull_dirty = true
 		rev += 1
-		if not _homely(p):
-			deck_rev += 1
 	if parts.is_empty() and not keep:
 		lost = true
 		queue_free()
@@ -444,114 +440,13 @@ func _join(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> Bu
 	p.nailed = data.get("nail", false)
 	p.hp = _tough(p)
 	parts.append(p)
-	if _sorts_n == parts.size() - 1:
-		_sort(p)
-	if not p.fix in UNDRAWN:
-		_dirty = true
+	_dirty = true
 	if p.fix == "lashed":
 		_load_dirty = true  # груз не меняет обводов, только осадку
 	else:
-		if not _add_light(p):
-			_hull_dirty = true
+		_hull_dirty = true
 		rev += 1
-		if not _homely(p):
-			deck_rev += 1
 	return p
-
-
-var _sorts := {}  # вид детали -> детали этого вида
-var _sorts_n := -1  # сколько деталей разложено
-
-
-## Детали одного вида: "form:port", "fix:lashed", "item:cannon". Раскладывают один раз, а не ищут по двум тысячам деталей на каждый
-## вопрос каждого матроса. Список общий: менять его нельзя.
-func sort(key: String) -> Array[Build.Piece]:
-	if _sorts_n != parts.size():
-		_sorts.clear()
-		_sorts_n = 0
-		for p in parts:
-			_sort(p)
-	if not _sorts.has(key):
-		var none: Array[Build.Piece] = []
-		_sorts[key] = none
-	return _sorts[key]
-
-
-func _sort(p: Build.Piece) -> void:
-	_sorts_n += 1
-	for key: String in ["item:" + p.item, "fix:" + p.fix, "form:" + str(p.data.get("form", ""))]:
-		if not _sorts.has(key):
-			var none: Array[Build.Piece] = []
-			_sorts[key] = none
-		(_sorts[key] as Array[Build.Piece]).append(p)
-
-
-const UNDRAWN: Array[String] = ["lashed", "sling"]  # у этих свой узел, в общий рисунок судна они не входят
-var deck_rev := 0  # правка палуб, переборок, трапов: быт команды её не сдвигает
-
-
-## Гамаки, столы и лавки команды: ни палуб, ни проходов, ни кроватей они не меняют.
-static func _homely(p: Build.Piece) -> bool:
-	return p.data.has("berth") and p.data.get("form", "") == "" and p.item in ["hammock", "table", "bench"]
-
-
-## Мебель на судне на киле обводов не меняет: прибавляем её к уже обмеренному, а не меряем две тысячи деталей заново.
-func _add_light(p: Build.Piece) -> bool:
-	if _hull_dirty or not _by_keel or not _homely(p):
-		return false
-	var w := G.build._props(p).x
-	_hull_c += p.xf.origin * w
-	_hull_kg += w
-	_soak_in(p, w)
-	_lo = _lo.min(p.xf.origin)
-	_hi = _hi.max(p.xf.origin)
-	_len = maxf(1.5, _hi.z - _lo.z)
-	_wide = maxf(1.0, _hi.x - _lo.x)
-	_pile_up()
-	_load_dirty = true
-	return true
-
-
-var _cells := {}  # клетка -> дерево в ней: место, умноженное на объём, и объём
-var _lo := Vector3.INF
-var _hi := -Vector3.INF
-var _by_keel := false  # трюм снят по обводам киля
-
-
-## Дерево детали - в клетки, по которым считают плавучесть.
-func _soak_in(p: Build.Piece, w: float) -> void:
-	var d := Items.get_def(p.item)
-	var vol: float = p.size.x * p.size.y * p.size.z if not p.data.has("st") and p.fix != "pulley" else 0.0
-	if d.part.get("real", false):
-		vol = w / 700.0
-	elif Shaped.of(p.data):
-		vol = Shaped.volume(p.size, p.data) * (0.4 if p.data.form == "keel" else 0.0 if p.data.form in ["ballast", "bag"] else 1.0)  # камни не плавают
-	vol *= float(d.part.get("fill", 1.0))
-	if p.size.x > 1.6:
-		# Длинное бревно держит воду по всей длине.
-		for i in 3:
-			var o := p.xf.origin + p.xf.basis.x * p.size.x * (i - 1) * 0.33
-			var kk := Vector3i((o / 1.1).floor())
-			var part := o * vol / 3.0
-			_cells[kk] = (_cells.get(kk, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol / 3.0)
-	else:
-		var k := Vector3i((p.xf.origin / 1.1).floor())
-		var part := p.xf.origin * vol
-		_cells[k] = (_cells.get(k, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol)
-
-
-func _pile_up() -> void:
-	_solid.clear()
-	for k: Vector3i in _cells:
-		var a: Vector4 = _cells[k]
-		var o := Vector3(a.x, a.y, a.z) / maxf(a.w, 0.0001)
-		_solid.append(Vector4(o.x, o.y, o.z, a.w))
-	_solid.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y < b.y)
-	_solid_sum = 0.0
-	_solid_reach = Vector2.ZERO
-	for q in _solid:
-		_solid_sum += q.w
-		_solid_reach = Vector2(maxf(_solid_reach.x, absf(q.x)), maxf(_solid_reach.y, absf(q.z)))
 
 
 static func _tough(p: Build.Piece) -> float:
@@ -905,6 +800,7 @@ func _measure() -> void:
 	_counted += 1
 	var c := Vector3.ZERO
 	var m := 0.0
+	_solid.clear()
 	_sail = 0.0
 	_wheels.clear()
 	_anchor = false
@@ -914,9 +810,9 @@ func _measure() -> void:
 	_stones = 0.0
 	var xf: Array[Transform3D] = []
 	var sz := PackedVector3Array()
-	_cells.clear()
-	_lo = Vector3.INF
-	_hi = -Vector3.INF
+	var cells := {}
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
 	for p in parts:
 		var w := G.build._props(p).x if p.fix != "lashed" else 0.0
 		c += p.xf.origin * w
@@ -937,10 +833,27 @@ func _measure() -> void:
 				_stones += w
 		if p.item == "ladder":
 			climbs.append(p)
-		_soak_in(p, w)
+		var d := Items.get_def(p.item)
+		var vol: float = p.size.x * p.size.y * p.size.z if not p.data.has("st") and p.fix != "pulley" else 0.0
+		if d.part.get("real", false):
+			vol = w / 700.0
+		elif Shaped.of(p.data):
+			vol = Shaped.volume(p.size, p.data) * (0.4 if p.data.form == "keel" else 0.0 if p.data.form in ["ballast", "bag"] else 1.0)  # камни не плавают
+		vol *= float(d.part.get("fill", 1.0))
+		var k := Vector3i((p.xf.origin / 1.1).floor())
+		if p.size.x > 1.6:
+			# Длинное бревно держит воду по всей длине.
+			for i in 3:
+				var o := p.xf.origin + p.xf.basis.x * p.size.x * (i - 1) * 0.33
+				var kk := Vector3i((o / 1.1).floor())
+				var part := o * vol / 3.0
+				cells[kk] = (cells.get(kk, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol / 3.0)
+		else:
+			var part := p.xf.origin * vol
+			cells[k] = (cells.get(k, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol)
 		if not Rig.soft(p):
-			_lo = _lo.min(p.xf.origin)
-			_hi = _hi.max(p.xf.origin)
+			lo = lo.min(p.xf.origin)
+			hi = hi.max(p.xf.origin)
 		match p.item:
 			"sail":
 				_sail += 9.0
@@ -950,13 +863,21 @@ func _measure() -> void:
 				_anchor = true
 	if side_ladder:
 		climbs.append_array(side_ladder.pieces)
-	_pile_up()
+	for k: Vector3i in cells:
+		var a: Vector4 = cells[k]
+		var o := Vector3(a.x, a.y, a.z) / maxf(a.w, 0.0001)
+		_solid.append(Vector4(o.x, o.y, o.z, a.w))
+	_solid.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y < b.y)
+	_solid_sum = 0.0
+	_solid_reach = Vector2.ZERO
+	for q in _solid:
+		_solid_sum += q.w
+		_solid_reach = Vector2(maxf(_solid_reach.x, absf(q.x)), maxf(_solid_reach.y, absf(q.z)))
 	_hull_kg = m
 	_hull_c = c
-	_len = maxf(1.5, _hi.z - _lo.z)
-	_wide = maxf(1.0, _hi.x - _lo.x)
+	_len = maxf(1.5, hi.z - lo.z)
+	_wide = maxf(1.0, hi.x - lo.x)
 	_cols = bilge.columns(self)
-	_by_keel = not _cols.is_empty()
 	if _cols.is_empty():
 		for p in parts:
 			if _planky(p):
@@ -1503,6 +1424,7 @@ func _under_canvas() -> void:
 
 var _weak: Array = []  # [доска без опоры, сколько шпангоутов её держит]
 var _weak_at := -1
+var _weak_n := 0
 
 
 ## Доски, которым не хватает шпангоутов. Меняется это только вместе с корпусом, поэтому ищут после обмера, а не каждую секунду.
@@ -1533,8 +1455,9 @@ func _pressure() -> void:
 	var s := bilge.ship
 	if s == null or not _afloat or not bilge.keel:
 		return
-	if _weak_at != _counted:
+	if _weak_at != _counted or _weak_n != parts.size():
 		_weak_at = _counted
+		_weak_n = parts.size()
 		_find_weak(s)
 	for e: Array in _weak:
 		var p: Build.Piece = e[0]
