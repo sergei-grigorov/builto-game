@@ -24,6 +24,10 @@ const DULL := 0.3  # дробь у вида материала: большая �
 static var _arrays := {}
 static var _mean := {}
 static var _mesh := {}  # вид -> [подробная, простая, окна]
+static var _leaves := {}  # вид -> листы заслона, см. Cover
+static var _covers := {}  # вид -> сам заслон, один на все такие дома
+const SCREEN := 110.0  # заслоняют дома не дальше: за ними закрывать уже нечего
+const PLOT := 32.0  # простые дома лежат кучами по столько метров, самые дальние, в триста граней, - по вчетверо большим: что за домами, то не рисуется
 
 
 class Town:
@@ -47,7 +51,9 @@ class Town:
 	var tilled := -1
 	var bars := {}  # изгородь рядом с игроком: участок -> преграда
 	var far := {}  # участок -> {node, n}: порт издалека одной сеткой
+	var curb := {}  # номер -> камни цоколя подробной модели
 	var plain := {}  # дома, которые в прошлый раз стояли простой моделью
+	var cover := {}  # номер -> заслон дома, пока он модель, см. Cover
 	var rising := {}  # дома, чья подробная модель ещё проступает поверх простой: пока рисуем обе
 
 
@@ -106,7 +112,7 @@ static func tall_of(key: String) -> float:
 
 
 ## Собрать дом в одну сетку: у дерева направление волокон переносим в вид материала, цвет краски - в вершины.
-static func bake(list: Array, windows := false, foot := Vector2.ZERO, street := false) -> ArrayMesh:
+static func bake(list: Array, windows := false, foot := Vector2.ZERO, street := false, split := false) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -183,13 +189,13 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO, street := 
 		if float(brickwork.get("top", 0.0)) > 0.5:
 			# За кладкой - тёмный короб: щели над перемычками и окнами не светятся насквозь.
 			_walls(v, n, c, uv, 0.0, brickwork.top, brickwork.far.x * 2.0, brickwork.far.y * 2.0, Color("3a2a20"), 0.0)
-		if foot != Vector2.ZERO and G.has_mesh("p_curb_l"):
+		if foot != Vector2.ZERO and not street and G.has_mesh("p_curb_l"):  # на улице камни цоколя лежат сами, см. _curb
 			for x: Transform3D in Build.clad("block", Transform3D(Basis.IDENTITY, Vector3(0, -0.85, 0)), Vector3(foot.x, 1.7, foot.y), {})[1]:  # три ряда: на склоне видно и нижние
 				_add(v, n, c, uv, G.mesh("p_curb_l"), x, x.basis, Color.WHITE)
 		var eave := _eave(list)
 		_slice(v, n, c, uv, eave - 0.75)
 		_nook(v, n, c, eave)
-	return _done(v, n, c, uv)
+	return _done(v, n, c, uv, split)
 
 
 ## Разрезать штукатурку по высоте y: тень под свесом лежит полосой, иначе высокие куски стены темнеют целиком и дом идёт заплатами.
@@ -262,7 +268,8 @@ static func _stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 		if int(joints.get((t.origin + t.basis.x * (e - 0.5) * s.x).snapped(Vector3.ONE * 0.12), 0)) < 2:
 			sides.append(e * 6)
 	for from in sides:
-		for i in range(from, from + (6 if from < 24 else 54)):
+		for at in range(from, from + (6 if from < 24 else 54)):
+			var i: int = a[Mesh.ARRAY_INDEX][at]  # порядок граней прежний, а вершины у соседних общие
 			v.append(place * (a[Mesh.ARRAY_VERTEX][i] as Vector3))
 			n.append((place.basis * (a[Mesh.ARRAY_NORMAL][i] as Vector3)).normalized())
 			c.append((a[Mesh.ARRAY_COLOR][i] as Color) * tint)
@@ -483,7 +490,7 @@ static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
 			if q[0] in ["log", "beam", "plank", "bamboo"] and (q[2] as Vector3).x > 1.6:
 				_box(v, n, c, uv, q[1], q[2], Color("a97b4c"), 12.0)
 	_nook(v, n, c, _eave(list))
-	return _done(v, n, c, uv)
+	return _done(v, n, c, uv, true)
 
 
 ## Стены и фронтоны дома из каталога по его объёмам.
@@ -552,10 +559,14 @@ static func _nothing() -> ArrayMesh:
 	return _done(PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]), PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]), PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE]), PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]))
 
 
-static func _done(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array) -> ArrayMesh:
+## split - дерево, камень и железо отдельно от кладки, черепицы и штукатурки: первых девять десятых, и рисует их built, у которого вершина
+## вдвое дешевле. Краски раздаёт _painted.
+static func _done(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, split := false) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	if v.is_empty():
 		return m
+	if split and v.size() >= 600:
+		return _parted(v, n, c, uv)
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
@@ -574,6 +585,58 @@ static func _done(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
 	im.generate_lods(60.0, -1.0, [])
 	return im.get_mesh()
+
+
+static func _parted(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array) -> ArrayMesh:
+	var im := ImporterMesh.new()
+	var plain: Array[bool] = []
+	var easy := 0
+	for q in uv:
+		easy += int(int(q.x + 0.5) in G.PLAIN_KINDS)
+	var whole := easy < 1200 and easy < v.size()  # делить не из-за чего: лишний вызов дороже
+	for simple: bool in [true, false] if not whole else [false]:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		var v2 := PackedVector3Array()
+		var n2 := PackedVector3Array()
+		var c2 := PackedColorArray()
+		var u2 := PackedVector2Array()
+		for i in range(0, v.size(), 3):
+			if whole or (int(uv[i].x + 0.5) in G.PLAIN_KINDS) == simple:
+				for k in 3:
+					v2.append(v[i + k])
+					n2.append(n[i + k])
+					c2.append(c[i + k])
+					u2.append(uv[i + k])
+		if v2.is_empty():
+			continue
+		a[Mesh.ARRAY_VERTEX] = v2
+		a[Mesh.ARRAY_NORMAL] = n2
+		a[Mesh.ARRAY_COLOR] = c2
+		a[Mesh.ARRAY_TEX_UV] = u2
+		var st := SurfaceTool.new()
+		st.create_from_arrays(a)
+		st.index()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+		plain.append(simple)
+	im.generate_lods(60.0, -1.0, [])
+	var m := im.get_mesh()
+	m.set_meta("plain", plain)
+	return m
+
+
+## Раздать краски частям модели: в рабочем потоке, где её лепят, материалов не трогаем.
+static func _painted(m: ArrayMesh) -> ArrayMesh:
+	if m != null and m.has_meta("plain"):
+		var plain: Array[bool] = m.get_meta("plain")
+		for i in plain.size():
+			m.surface_set_material(i, G.mat("built" if plain[i] else "house"))
+	return m
+
+
+## Чем красить узел с этой сеткой: null - у частей краски свои.
+static func _coat(m: Mesh) -> Material:
+	return null if m != null and m.has_meta("plain") else G.mat("house")
 
 
 static func _quad(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, t: Transform3D, w: float, h: float, col: Color, kind: float) -> void:
@@ -642,8 +705,18 @@ static func _add(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 
 static func model(key: String) -> Array:
 	if not _mesh.has(key):
-		_mesh[key] = _make(key, pieces(key))
+		var list := pieces(key)
+		_mesh[key] = _make(key, list)
+		for m: ArrayMesh in _mesh[key]:
+			_painted(m)
+		_leaves[key] = Cover.of(list)
 	return _mesh[key]
+
+
+static func _cover(key: String) -> ArrayOccluder3D:
+	if not _covers.has(key):
+		_covers[key] = Cover.form(_leaves[key]) if _leaves.has(key) else null
+	return _covers[key]
 
 
 ## Силуэт модели для снимка теней: одни точки, сросшиеся, со ступенями. Кладка и рамы в тени не видны, а граней у них больше половины.
@@ -677,7 +750,7 @@ static func _sides(key: String, list: Array) -> Array:
 		return [model(Ruins.plain(key))[0], model(Ruins.plain(key))[1], _nothing(), model(Ruins.plain(key))[3]]
 	# Обстановки и бочек внутри снаружи не видно.
 	list = list.filter(func(q: Array) -> bool: return q[0] != "barrel") if n < 0 else list
-	return [bake(list, false, _foot(key) if (key[0] != "s" or Houses.has(key)) and not bare(key) and not Publics.is_key(key) else Vector2.ZERO, true), shell(key, list), bake(list, true), shell(key, list, true)] if n < 0 else [bake(list), _heap(list), _nothing(), _heap(list)]
+	return [bake(list, false, _foot(key) if (key[0] != "s" or Houses.has(key)) and not bare(key) and not Publics.is_key(key) else Vector2.ZERO, true, true), shell(key, list), bake(list, true), shell(key, list, true)] if n < 0 else [bake(list), _heap(list), _nothing(), _heap(list)]
 
 
 static var _cooking := ""  # какую модель сейчас лепит рабочий поток
@@ -716,8 +789,12 @@ static func cook(key: String) -> bool:
 	G.job(func() -> void:
 		var list := plain if key == whole else Ruins.make(key)
 		var made := _make(key, list)
+		var leaves := Cover.of(list)
 		(func() -> void:
+			for m: ArrayMesh in made:
+				_painted(m)
 			_mesh[key] = made
+			_leaves[key] = leaves
 			if key != whole:
 				Ruins._kept[key] = list
 			_cooking = "").call_deferred())
@@ -766,7 +843,7 @@ static func _prime(m: Mesh, key: String) -> bool:
 		return false
 	if not _arrays.has(m):
 		_arrays[m] = m.surface_get_arrays(0)
-	Paint.learn(key, _arrays[m][Mesh.ARRAY_COLOR])
+	Paint.learn(key, _arrays[m][Mesh.ARRAY_COLOR], m)
 	_mean[key] = Paint._avg[key]
 	return true
 
@@ -1678,6 +1755,7 @@ func _fold(t: Town, i: int, quick := false) -> void:
 	elif not t.fine.has(i) and _mesh.has(t.v.lots[i][4]):
 		# Модель - сразу: до ближайшей перерисовки вместо дома зияло бы пустое место.
 		t.fine[i] = _still(t, model(t.v.lots[i][4])[0], xf(t.v.lots[i]) * SNUG)
+		_curb(t, i)
 	t.real.erase(i)
 	t.dirty = true
 
@@ -1788,7 +1866,7 @@ func _cast(t: Town, k: Vector3i, at: Vector3, list: Array, count: int) -> void:
 	_cooking = "port"
 	var id: String = t.v.id
 	G.job(func() -> void:
-		var m := bake(list) if not list.is_empty() else null
+		var m := bake(list, false, Vector2.ZERO, false, true) if not list.is_empty() else null
 		(func() -> void:
 			_cooking = ""
 			if towns.get(id) != t:
@@ -1796,7 +1874,7 @@ func _cast(t: Town, k: Vector3i, at: Vector3, list: Array, count: int) -> void:
 			var q: Dictionary = t.far.get(k, {})
 			if not q.is_empty() and q.node:
 				(q.node as Node).queue_free()
-			t.far[k] = {"n": count, "node": _still(t, m, Transform3D(Basis.IDENTITY, at)) if m else null}).call_deferred())
+			t.far[k] = {"n": count, "node": _still(t, _painted(m), Transform3D(Basis.IDENTITY, at)) if m else null}).call_deferred())
 
 
 ## Пашня и огороды: сетки лепит поток, заново - только со сменой зимы. Изгородь рядом с игроком держит.
@@ -1859,15 +1937,65 @@ func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
 	mm.instance_count = 1
 	mm.set_instance_transform(0, at)
 	n.multimesh = mm
-	n.material_override = G.mat("house")
+	n.material_override = _coat(m)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	t.node.add_child(n)
 	return n
 
 
+## Камни вокруг цоколя у подробной модели. В саму модель они не входят: там их три ряда, а два нижних почти везде в земле, и половина всех
+## граней дома рисовалась впустую. Кладём те, что видны, как у настоящего дома (Build.coat).
+func _curb(t: Town, i: int) -> void:
+	if t.curb.has(i):
+		(t.curb[i] as Node).queue_free()
+		t.curb.erase(i)
+	var l: Array = t.v.lots[i]
+	var key: String = l[4]
+	if Ruins.stage(key) > 0 or key[0] == "s" and not Houses.has(key) or bare(key) or Publics.is_key(key) or not G.has_mesh("p_curb_l"):
+		return
+	var foot := _foot(key)
+	var f := xf(l) * SNUG
+	var open: Array[Transform3D] = []
+	for q: Transform3D in Build.clad("block", Transform3D(Basis.IDENTITY, Vector3(0, -0.85, 0)), Vector3(foot.x, 1.7, foot.y), {})[1]:
+		var x := f * q
+		var low := 1e9
+		for o: Vector3 in [Vector3(-0.6, 0, 0.3), Vector3(0.6, 0, 0.3), Vector3(-0.6, 0, 0.9), Vector3(0.6, 0, 0.9)]:
+			var p := x * o
+			low = minf(low, minf(G.world.height(p.x, p.z), G.world.top(p.x, p.z)))  # землю у дома могли и срезать
+		if x.origin.y > low - 0.28:
+			open.append(x)
+	if open.is_empty():
+		return
+	var n := _still(t, _stones(), open[0])
+	n.multimesh.instance_count = open.size()
+	for k in open.size():
+		n.multimesh.set_instance_transform(k, open[k])
+	n.material_override = G.mat("built")
+	t.curb[i] = n
+
+
+static var _low: ArrayMesh = null
+
+
+## Камни цоколя с той же тенью у земли, что у всей модели, см. _nook.
+static func _stones() -> ArrayMesh:
+	if _low == null:
+		var a := G.mesh("p_curb_l").surface_get_arrays(0)
+		var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		_nook(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], c, 99.0)
+		a[Mesh.ARRAY_COLOR] = c
+		_low = ArrayMesh.new()
+		_low.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return _low
+
+
 ## Модель дома на волос меньше самого дома: пока детали раскладываются, она прячется за ними, а не рябит сквозь стены.
 const SNUG := Transform3D(Vector3(0.996, 0, 0), Vector3(0, 0.997, 0), Vector3(0, 0, 0.996), Vector3.ZERO)
 const OVER := Transform3D(Vector3(1.004, 0, 0), Vector3(0, 1.003, 0), Vector3(0, 0, 1.004), Vector3.ZERO)  # а пока проступает поверх простой - на волос больше
+
+
+static func _plot(l: Array, side: float) -> String:
+	return "@%d,%d" % [floori(float(l[0]) / side), floori(float(l[2]) / side)]
 
 
 func _draw(t: Town, me: Vector3) -> void:
@@ -1880,11 +2008,18 @@ func _draw(t: Town, me: Vector3) -> void:
 	var plain := {}
 	var lots: Array = t.v.get("lots", [])
 	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
+	var shut := {}
 	for i in lots.size():
 		var l: Array = lots[i]
 		if int(l[6]) != 1 or not _mesh.has(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
 			continue
 		var f := xf(l)
+		if G.flat(me).distance_to(Vector2(l[0], l[2])) < SCREEN and _cover(l[4]) != null:
+			shut[i] = true
+			if not t.cover.has(i) or (t.cover[i] as OccluderInstance3D).occluder != _cover(l[4]):
+				if t.cover.has(i):
+					(t.cover[i] as Node).free()
+				t.cover[i] = Cover.hang(t.node, _cover(l[4]), f)
 		var fine := G.flat(me).distance_to(Vector2(l[0], l[2])) < reach
 		if fine:
 			seen[i] = true
@@ -1895,7 +2030,10 @@ func _draw(t: Town, me: Vector3) -> void:
 				var late: bool = one == null and t.plain.has(i) and G.player.active
 				one = _still(t, model(l[4])[0], f * (OVER if late else SNUG))
 				t.fine[i] = one
+				_curb(t, i)
 				if late:
+					if t.curb.has(i):
+						Melt.show(t.curb[i])
 					t.rising[i] = true
 					Melt.show(one, func() -> void:
 						one.multimesh.set_instance_transform(0, f * SNUG)
@@ -1905,24 +2043,32 @@ func _draw(t: Town, me: Vector3) -> void:
 				put.call("~" + l[4] + "#4", f)
 		if not fine or t.rising.has(i):
 			plain[i] = true
-			# По четвертям вокруг игрока: дома за спиной лежат отдельной кучей и не рисуются.
-			var side := (1 if float(l[0]) > me.x else 0) + (2 if float(l[2]) > me.z else 0)
-			put.call("%s#%d@%d" % [l[4], 1 if G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)] else 3, side], f)
+			var near: bool = G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)]
+			put.call("%s#%d%s" % [l[4], 1 if near else 3, _plot(l, PLOT if near else PLOT * 4.0)], f)
 		if not bare(l[4]):
 			# Детали уже раскладываются: общий камень уходит под плиты террасы, иначе рябит сквозь них.
-			put.call("base_s" if (l[4] as String)[0] in ["s", "p"] else "base_l", Transform3D(Basis.IDENTITY, Vector3(0, -0.06 if t.real.has(i) else 0.0, 0)) * f * _base(l))
+			put.call(("base_s" if (l[4] as String)[0] in ["s", "p"] else "base_l") + _plot(l, PLOT * 4.0), Transform3D(Basis.IDENTITY, Vector3(0, -0.06 if t.real.has(i) else 0.0, 0)) * f * _base(l))
 		if t.lit and absi(hash([t.v.id, i])) % 10 < 7:
-			put.call(l[4] + "#2", f)
+			put.call(l[4] + "#2" + _plot(l, PLOT * 4.0), f)
 	for i: int in t.fine.keys():
 		if not seen.has(i):
 			if plain.has(i) and G.player.active:
 				(t.fine[i] as MultiMeshInstance3D).multimesh.set_instance_transform(0, xf(lots[i]) * OVER)
 				Melt.away(t.fine[i])
+				if t.curb.has(i):
+					Melt.away(t.curb[i])
 			else:
 				(t.fine[i] as Node).queue_free()
+				if t.curb.has(i):
+					(t.curb[i] as Node).queue_free()
+			t.curb.erase(i)
 			t.fine.erase(i)
 			t.rising.erase(i)
 	t.plain = plain
+	for i: int in t.cover.keys():
+		if not shut.has(i):
+			(t.cover[i] as Node).free()
+			t.cover.erase(i)
 	for name: String in t.mm.keys():
 		if not groups.has(name):
 			(t.mm[name] as Node).queue_free()
@@ -1934,9 +2080,9 @@ func _draw(t: Town, me: Vector3) -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			var bare := name.trim_prefix("~").get_slice("@", 0)
-			mm.mesh = G.mesh(Build.far_mesh("ashlar", "p_ashlar")) if name == "base_s" else G.mesh(Build.far_mesh("block", "p_block")) if name == "base_l" else model(bare.get_slice("#", 0))[int(bare.get_slice("#", 1))]
+			mm.mesh = G.mesh(Build.far_mesh("ashlar", "p_ashlar")) if bare == "base_s" else G.mesh(Build.far_mesh("block", "p_block")) if bare == "base_l" else model(bare.get_slice("#", 0))[int(bare.get_slice("#", 1))]
 			n.multimesh = mm
-			n.material_override = G.mat("caster" if name.begins_with("~") else "multi:plain" if name.ends_with("#2") else "house")
+			n.material_override = G.mat("caster" if name.begins_with("~") else "multi:plain") if name.begins_with("~") or bare.ends_with("#2") else _coat(mm.mesh)
 			t.node.add_child(n)
 			Shade.cast(n, name.begins_with("~"), name.begins_with("~"))
 			t.mm[name] = n

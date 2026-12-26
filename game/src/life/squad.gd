@@ -511,7 +511,7 @@ func tick(dt: float) -> void:
 		if m.job == "follow" or q.global_position.distance_to(G.player.global_position) < 110.0:
 			m.near = G.sky.time
 		# Отстал: догоняет незаметно, как и питомцы.
-		if m.job == "follow" and not breaker.on() and not m.get("away", false) and not m.get("wait", false) and not m.has("halt") and not m.has("catch") and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat and not Brain.seen(q.global_position + Vector3(0, 1, 0), Rim.MAN):
+		if m.job == "follow" and not breaker.on() and not m.get("away", false) and not m.get("wait", false) and not m.has("halt") and not m.has("catch") and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat:
 			_warp(q)
 	if afloat:
 		_flotilla()
@@ -1528,7 +1528,7 @@ func beds() -> Array:
 		return out
 	for id in G.build.structure.near(camp.at, 20.0):
 		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.fix in ["bed", "sling"] and p.folk == 0 and p.item != "bed" and not Tents.packed(p):
+		if p and p.fix in ["bed", "sling"] and p.folk == 0 and p.item != "bed":
 			out.append(p)
 	# Место игрока - его постель, а нет её, то последнее: своих на неё не кладут, пока есть другие.
 	var own := func(p: Build.Piece) -> bool: return not p.data.has("tent") or G.player.home != Vector3.INF and G.flat(G.player.home).distance_to(G.flat(p.xf.origin)) < 0.9
@@ -1557,13 +1557,7 @@ var _beds: Array = []
 var _beds_at := 0
 
 
-var _hut := {}  # шалаш, который сейчас ставят, см. Tents
-
-
 func _camp_step(q: Person) -> Array:
-	if not _hut.is_empty() and not camp.is_empty() and is_same(_hut.ids, camp.ids) and not (_hut.rest as Array).is_empty():
-		return G.folk.tents.steps(q, _hut) if Tents.hands(_hut) < Tents.HANDS else []
-	_hut = {}
 	var c := _camp_next()
 	if c.is_empty() or camp.get("busy", false):
 		return []
@@ -1571,17 +1565,7 @@ func _camp_step(q: Person) -> Array:
 	own.busy = true
 	var p: Vector3 = c.at
 	p.y = G.world.top(p.x, p.z)
-	if c.what == "hut":
-		own.busy = false
-		camp.huts = int(camp.huts) + 1
-		var up := func() -> void:
-			if is_same(own, camp) and _camp_next().is_empty():
-				_camped()
-		_hut = G.folk.tents.up(Tents.hut(c.xf, int(c.beds), {"nail": true, "tent": int(camp.huts)}), camp.ids, p, [q], up)
-		return q._steps if not _hut.is_empty() else []
-	var aside := p + Vector3(-4.0, 0, 3.0)
-	return [{"go": aside, "r": 1.6, "do": "lift", "t": 1.6, "face": aside, "carry": "", "wait": 15.0, "undo": func() -> void: own.busy = false, "fn": Callable()},
-		{"go": p + Vector3(0.9, 0, 0.9), "r": 1.8, "do": "tie", "t": 4.0, "face": p, "carry": "firewood" if c.what == "fire" else "bedroll", "undo": func() -> void: own.busy = false, "fn": func() -> void:
+	return [{"go": p + Vector3(0.9, 0, 0.9), "r": 1.8, "do": "build", "t": 6.0, "face": p, "carry": "", "undo": func() -> void: own.busy = false, "fn": func() -> void:
 		own.busy = false
 		if not is_same(own, camp):
 			return
@@ -1597,17 +1581,21 @@ func _camp_step(q: Person) -> Array:
 			(camp.ids as Array).append(G.build.add("hammock", c.plan.xf, c.plan.size, c.plan.data, true))
 		elif c.what == "bunk":
 			(camp.ids as Array).append(G.build.add("bedroll", c.xf, Items.get_def("bedroll").part.size, {"tent": 1}, true))
+		else:
+			camp.huts = int(camp.huts) + 1
+			var b: Transform3D = c.xf
+			(camp.ids as Array).append_array(Trek.shelter(b, {"nail": true, "tent": int(camp.huts)}))
+			for i in int(c.beds):
+				var bed := b * Vector3((i - (int(c.beds) - 1) * 0.5) * Pitch.BED, 0.09, 0)
+				bed.y = G.world.top(bed.x, bed.z) + 0.07
+				(camp.ids as Array).append(G.build.add("bedroll", Transform3D(b.basis, bed), Items.get_def("bedroll").part.size, {"tent": 1}, true))
 		G.snd.at("place_wood", p, -3.0)
 		if _camp_next().is_empty():
-			_camped()}]
-
-
-func _camped() -> void:
-	G.say(Lang.t("%s: лагерь разбит") % word(), "ok")
-	if not goal.is_empty():
-		for m: Dictionary in mates:
-			if m.job == "own":
-				m.job = "make"  # крыша есть - назад к заготовкам
+			G.say(Lang.t("%s: лагерь разбит") % word(), "ok")
+			if not goal.is_empty():
+				for m: Dictionary in mates:
+					if m.job == "own":
+						m.job = "make"}]  # крыша есть - назад к заготовкам
 
 
 func make_camp(at: Vector3) -> String:
@@ -1652,7 +1640,7 @@ func camp_ids() -> Array[int]:
 		if G.build.parts.has(id):
 			out.append(id)
 	for id in G.build.structure.near(camp.at, 16.0):
-		if (G.build.parts[id] as Build.Piece).data.has("tent") and not id in out and not Tents.packed(G.build.parts[id]):
+		if (G.build.parts[id] as Build.Piece).data.has("tent") and not id in out:
 			out.append(id)
 	return out
 
@@ -1661,12 +1649,10 @@ func camp_ids() -> Array[int]:
 func strike_camp() -> String:
 	if camp.is_empty():
 		return Lang.t("Лагеря нет")
-	if not _hut.is_empty():
-		G.folk.tents.drop(_hut)
-		_hut = {}
-	var packs := {}  # шалаш -> его детали
+	G.build.lifting = true
 	for id in camp_ids():
-		(packs.get_or_add(int((G.build.parts[id] as Build.Piece).data.get("tent", 0)), []) as Array).append(id)
+		G.build.remove(id)
+	G.build.lifting = false
 	for f in G.fires.list.duplicate():
 		if not f.folk and (f.camp and f.global_position.distance_to(camp.at) < 40.0 or not camp.get("lent", false) and f.global_position.distance_to(camp.at) < 0.6):
 			Kitchen.douse(f)
@@ -1686,17 +1672,6 @@ func strike_camp() -> String:
 		var q := person(m)
 		if q and not _aboard(q):
 			_free(q)
-	# Каждый шалаш разбирают двое-трое, потом догоняют.
-	var hands := mates.map(func(m: Dictionary) -> Person: return person(m)).filter(func(q: Person) -> bool: return q != null and not _aboard(q) and q.alarm.is_empty())
-	var k := 0
-	for n: int in packs:
-		var c := Vector3.ZERO
-		for id: int in packs[n]:
-			c += (G.build.parts[id] as Build.Piece).xf.origin / (packs[n] as Array).size()
-		c.y = G.world.top(c.x, c.z)
-		var size := maxi(1, ceili(float(hands.size()) / packs.size()))
-		G.folk.tents.down(packs[n], c, hands.slice(k * size, (k + 1) * size))
-		k += 1
 	Trapper.gather(self)
 	return ""
 

@@ -465,7 +465,7 @@ func _man(v: Dictionary, i: int, shop: Dictionary) -> void:
 	var h := G.sky.hour()
 	var want := h > OPEN - 0.35 and h < CLOSE
 	var q: Variant = men.get(i)
-	if is_instance_valid(q) and not (q as Person).dead and (q as Person).brain is Vendor:
+	if is_instance_valid(q) and not (q as Person).dead:
 		((q as Person).brain as Vendor).closing = not want
 		return
 	men.erase(i)
@@ -479,7 +479,7 @@ func _man(v: Dictionary, i: int, shop: Dictionary) -> void:
 	var seat: Vector3 = t * (ShopPlan.spots(int(shop.size)).at as Vector3)
 	var home := _home(v, i)
 	b.home = home
-	var far := seat.distance_to(G.player.global_position) > 34.0 and Rim.hidden(seat)  # не на глазах - уже за прилавком, а то выходит из дома
+	var far := seat.distance_to(G.player.global_position) > 34.0
 	var p := Brain.spawn(v, 80 + i, {"food": "farmer", "craft": "smith", "goods": "trader"}[shop.k], seat if far else home, b)
 	if far:
 		b.sit(p)

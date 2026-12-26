@@ -18,7 +18,6 @@ var skip := 0.0  # до этого часа привала не ставить: 
 var _busy: Dictionary = {}  # что сейчас делают: fire, hut
 var _none := false  # шалашу нет места
 var _beds: Array = []
-var _jobs: Array[Dictionary] = []  # шалаши, которые сейчас ставят
 
 
 func _init(of: Squad) -> void:
@@ -102,7 +101,7 @@ func _live() -> void:
 	_beds = []
 	for id in G.build.structure.near(at, 18.0):
 		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.data.has("halt") and not Tents.packed(p) and p.fix == "bed":
+		if p and p.data.has("halt") and p.fix == "bed":
 			_beds.append(p)
 	var f := fire()
 	if f and f.fuel < 150.0 and all.any(func(m: Dictionary) -> bool: return s.person(m) != null and s.person(m).global_position.distance_to(at) < 8.0):
@@ -128,19 +127,15 @@ func go_on() -> void:
 
 
 func _strike() -> void:
-	var huts := {}  # место шалаша -> его детали: у каждого свои руки
-	for id: int in G.build.structure.near(at, 18.0):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.data.has("halt") and not Tents.packed(p):
-			(huts.get_or_add(int(p.data.halt), []) as Array).append(id)
-	for j: Dictionary in _jobs:
-		G.folk.tents.drop(j)
-	_jobs.clear()
+	G.build.lifting = true
+	for id: int in G.build.structure.near(at, 18.0).duplicate():
+		if G.build.parts.has(id) and (G.build.parts[id] as Build.Piece).data.has("halt"):
+			G.build.remove(id)
+	G.build.lifting = false
 	for f in G.fires.list.duplicate():
 		if f.has_meta("halt") or f.camp and f.global_position.distance_to(at) < 1.0:
 			if f.global_position.distance_to(at) < 1.6:
 				Kitchen.douse(f)
-	var hands := []
 	for m: Dictionary in men():
 		m.erase("halt")
 		m.erase("supper")
@@ -154,16 +149,6 @@ func _strike() -> void:
 				q._get_up()
 				q.state = "idle"
 			(q.brain as Mate)._rest = 0.0
-			hands.append(q)
-	var k := 0
-	for n: int in huts:
-		var c := Vector3.ZERO
-		for id: int in huts[n]:
-			c += (G.build.parts[id] as Build.Piece).xf.origin / (huts[n] as Array).size()
-		c.y = G.world.top(c.x, c.z)
-		var part := hands.slice(k * hands.size() / huts.size(), maxi((k + 1) * hands.size() / huts.size(), k * hands.size() / huts.size() + 1))
-		G.folk.tents.down(huts[n], c, part)
-		k += 1
 	at = Vector3.INF
 	hut = Vector3.INF
 	_beds = []
@@ -181,23 +166,21 @@ func _task(q: Person) -> Array:
 				_busy.erase("fire")
 				if on():
 					_light()}]
-	for j: Dictionary in _jobs:
-		if not (j.rest as Array).is_empty() and Tents.hands(j) < Tents.HANDS:
-			return G.folk.tents.steps(q, j)  # шалаш уже ставят: вместе быстрее
 	var need := ceili(men().size() / 3.0)
-	if done < need and not _none:
+	if done < need and not _none and not _busy.has("hut"):
 		var xf := Pitch.spot(at, Pitch.HUT, 3.9, 14.0, 0.7 + done * 2.1)
 		if xf.origin == Vector3.INF:
 			_none = true
 			return []
+		_busy.hut = true
+		var free := func() -> void: _busy.erase("hut")
+		var side := xf.origin + Vector3(1.6, 0, 1.6)
 		var n := mini(3, men().size() - done * 3)
-		done += 1
-		hut = xf.origin
-		var j := G.folk.tents.up(Tents.hut(xf, n, {"nail": true, "halt": done}), [], xf.origin, [q])
-		if j.is_empty():
-			return []  # никто не видел: уже стоит
-		_jobs.append(j)
-		return q._steps
+		return [{"go": xf.origin + (xf.origin - at).normalized() * 3.0, "r": 1.6, "do": "lift", "t": 3.0, "face": xf.origin, "carry": "", "wait": 20.0, "undo": free, "fn": Callable()},
+			{"go": side, "r": 1.8, "do": "build", "t": 6.0, "face": xf.origin, "carry": "stick", "wait": 25.0, "undo": free, "fn": func() -> void:
+				_busy.erase("hut")
+				if on():
+					_raise(xf, n)}]
 	return []
 
 
@@ -210,6 +193,17 @@ func _light() -> void:
 	f.fuel = maxf(f.fuel, 420.0)
 	f.rebuild()
 	f.ignite()
+
+
+func _raise(b: Transform3D, n: int) -> void:
+	done += 1
+	hut = b.origin
+	Trek.shelter(b, {"nail": true, "halt": 1})
+	for i in n:
+		var bed := b * Vector3((i - (n - 1) * 0.5) * Pitch.BED, 0.09, 0)
+		bed.y = G.world.top(bed.x, bed.z) + 0.07
+		G.build.add("bedroll", Transform3D(b.basis, bed), Items.get_def("bedroll").part.size, {"halt": 1}, true)
+	G.snd.at("place_wood", b.origin, -3.0)
 
 
 ## Что делает на привале этот человек: [куда, как быстро].
@@ -255,8 +249,8 @@ func _supper(b: Mate, q: Person) -> void:
 	for id in Squad.EAT:
 		var ok := s.spend({id: 1})
 		if not ok and G.player.bag.count(id) > 0 and G.sky.time - float(b.m.fed) > s.meal() * 0.7 and q.global_position.distance_to(G.player.global_position) < 20.0:
-			b.ask_food()
-			return
+			G.player.bag.take(id, 1)
+			ok = true
 		if ok:
 			b.m.fed = G.sky.time
 			q.dine(16.0, id)
