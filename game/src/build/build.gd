@@ -1046,6 +1046,7 @@ func remove(id: int, burnt := false) -> void:
 		for q in near:
 			_dirty[q] = true
 	if burnt and not lifting:
+		p.data.burnt = true
 		Wall.check.call_deferred(p)
 	if not lifting and not near.is_empty() and G.player and G.player.active and p.xf.origin.distance_squared_to(G.player.global_position) < 1600.0 and not p.data.has("scaf") and _grounded(p):
 		_loosed.append_array(near)

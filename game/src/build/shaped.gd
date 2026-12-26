@@ -516,26 +516,6 @@ static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> voi
 		return
 	var n := maxi(2, roundi(size.x / 2.6))
 	var wide := maxf(0.5, float(data.get("w", 0.6)) * 0.8)
-	if size.x >= 20.0:
-		wide = minf(wide, 1.3)  # у крупного судна под килем клетки из брусьев, а скулы лежат на своих
-		var w := float(data.get("w", 3.0))
-		var body := {"w": w, "h": float(data.get("h", 3.0)), "m": Yard.lines(size.x, w, float(data.get("h", 3.0)), int(data.get("hull", 0))).mid}
-		var m := maxi(2, roundi(size.x / 7.0))
-		for e: float in [-0.46, 0.46]:
-			var roof := KEEL.x * 0.5 + rise_at(body, w * e) - THICK
-			var down := -KEEL.x * 0.5 - low - legs - 0.02
-			for i in m:
-				# Клетка: брусья ряд вдоль, ряд поперёк, пара - через один.
-				var c := Vector3((float(i) / (m - 1) - 0.5) * size.x * 0.40, 0, w * e)
-				var rows := maxi(1, roundi((roof - down) / 0.30))
-				var t := (roof - down) / rows
-				for r in rows:
-					var y := down + t * (r + 0.5)
-					var d := Vector3(0.62, 0, 0) if r % 2 else Vector3(0, 0, 0.62)
-					var o := Vector3(0, 0, 0.42) if r % 2 else Vector3(0.42, 0, 0)
-					for q: float in [-1.0, 1.0]:
-						var a := c + o * q + Vector3(0, y, 0)
-						_beam(s, PackedVector3Array([a - d, a + d]), [o.normalized() * 0.13, o.normalized() * 0.13], [Vector3(0, t * 0.5, 0), Vector3(0, t * 0.5, 0)], BARK.lerp(SAPWOOD, 0.15 * (r % 3)), 12.0)
 	for i in n:
 		var x := (float(i) / (n - 1) - 0.5) * size.x * 0.84
 		var y := -KEEL.x * 0.5 - low - legs * 0.5 - 0.02
