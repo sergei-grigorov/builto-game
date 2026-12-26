@@ -171,6 +171,20 @@ jobs:
             tools/ci
           key: play-${{ steps.plan.outputs.tree }}
 
+  core:
+    # Строка заказа «ядро: да» - проверки ядра с проверками памяти, как в ci.yml.
+    name: Ядро
+    if: "contains(github.event.head_commit.message, 'ядро: да')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          command -v ninja || (sudo apt-get update -q && sudo apt-get install -y -q ninja-build)
+          cmake --preset core
+          cmake --build --preset core
+          ctest --preset core --output-on-failure
+
   play:
     name: Машина ${{ matrix.m.n }}
     needs: prep
@@ -261,6 +275,11 @@ jobs:
             tools/ci
           key: play-${{ needs.prep.outputs.tree }}
           fail-on-cache-miss: true
+
+      - name: Экран
+        if: startsWith(matrix.p.what, 'shoot ')
+        run: |
+          (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
 
       - name: Замер
         env:
