@@ -15,8 +15,6 @@ config/icon="res://icon.png"
 
 [debug]
 
-file_logging/enable_file_logging=true
-file_logging/max_log_files=4
 gdscript/warnings/untyped_declaration=1
 
 [display]

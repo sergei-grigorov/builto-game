@@ -207,7 +207,7 @@ class Deck extends Farewell.Rite:
 	var _hail := false  # слово сказано
 
 	func settled() -> bool:
-		return stage in ["tip", "stow", "left"]
+		return stage in ["tip", "stow"]
 
 	func note(r: Dictionary) -> void:
 		r.at = G.arr(transform.origin)

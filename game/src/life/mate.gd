@@ -1417,7 +1417,6 @@ func _push_off(dt: float) -> void:
 				_still = 0.0  # развернуться есть где: дело не в этом
 				return
 			_scan = {"o": c, "seen": {Vector2i.ZERO: Vector2i.ZERO}, "turn": [Vector2i.ZERO] as Array[Vector2i], "i": 0, "need": minf(ship.draft() + 0.5, _deep(Vector3.ZERO, 0.0) + 0.05)}
-			_tried = _tried.filter(func(q: Vector3) -> bool: return G.flat(q - c).length() < 90.0)
 		if not _look():
 			return
 		if _lane.is_empty():
@@ -1568,7 +1567,6 @@ func _fend() -> float:
 const CELL := 4.0
 var _scan: Dictionary = {}  # поиск выхода: по нескольку клеток за кадр
 var _lane: Array = []  # куда ведут, точка за точкой
-var _tried: Array = []  # простор, который уже нашли, а судно всё равно встало: в другой раз ищут дальше
 
 
 ## Ближайшее место, где судно развернётся, и дорога к нему по воде. true - поиск кончен; не нашлось - дорога пуста.
@@ -1596,11 +1594,10 @@ func _look() -> bool:
 		var at := turn[int(_scan.i)]
 		_scan.i = int(_scan.i) + 1
 		var p := o + Vector3(at.x, 0, at.y) * CELL
-		if at != Vector2i.ZERO and _tried.all(func(q: Vector3) -> bool: return G.flat(q - p).length() > ship._len * 1.2 + 10.0) and _swings(p) and hulls.all(func(h: Array) -> bool: return _beside(h, p) > ship._len * 0.5 + 2.0):
+		if at != Vector2i.ZERO and _swings(p) and hulls.all(func(h: Array) -> bool: return _beside(h, p) > ship._len * 0.5 + 2.0):
 			_lane = _way_to(at, seen, o)
-			_tried.append(p)
 			if OS.has_environment("BUILTO_HELM"):
-				print("      РУЛЬ простор в ", at * CELL, " прежних ", _tried.size() - 1, " точек ", _lane.size())
+				print("      РУЛЬ простор в ", at * CELL, " точек ", _lane.size())
 			_scan = {}
 			return true
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
@@ -1643,13 +1640,11 @@ func _roomy() -> bool:
 	return true
 
 
-## Хватит ли на этом месте глубины вокруг, чтобы развернуться, и нет ли там свай и причала.
+## Хватит ли на этом месте глубины вокруг, чтобы развернуться.
 func _swings(p: Vector3) -> bool:
 	var far := ship._len * 0.5 + 4.0
-	var y := G.water.level(p) + 0.5
 	for i in 8:
-		var q := p + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * far
-		if _water_at(q) < ship.draft() + 0.6 or not G.ray(Vector3(p.x, y, p.z), Vector3(q.x, y, q.z), G.LAYER_BUILD).is_empty():
+		if _water_at(p + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * far) < ship.draft() + 0.6:
 			return false
 	return true
 

@@ -123,7 +123,6 @@ func _quay(t: Node, Y: RefCounted, k: String) -> void:
 	await t.sec(4.0)
 	var at := v.global_position
 	print("    ", c.command("go"), " место ", at.snappedf(0.1), " нос ", (-v.global_basis.z).snappedf(0.1), " длина ", v._len, " ширина ", v._wide)
-	OS.set_environment("BUILTO_HELM", "1")
 	var gone := -1
 	for i in 60:
 		await t.sec(5.0)
