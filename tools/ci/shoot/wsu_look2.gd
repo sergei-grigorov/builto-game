@@ -2,8 +2,17 @@ extends RefCounted
 ## Вода до и после: одни и те же виды, волна и свет застыли на одном мгновении. Кадры wat_<old|new>_<вид>, и сколько стоит кадр на этой машине.
 var T: Node
 var tag := "old"
+var pins := {}  # судно -> где оно должно стоять
+var under := -1000.0
 func look(p: Vector3, to: Vector3) -> void:
 	var P := G.player
+	P.eye_water = under
+	for b: Vehicle in pins:
+		b.freeze = true
+		b.linear_velocity = Vector3.ZERO
+		b.angular_velocity = Vector3.ZERO
+		b.global_transform = pins[b]
+		b.reset_physics_interpolation()
 	P.set_physics_process(false)
 	P.global_position = p - Vector3(0, P._eye, 0)
 	P.velocity = Vector3.ZERO
@@ -123,9 +132,13 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 	await snap("hill", coast - out * 60.0 + Vector3(0, 60.0, 0), coast + out * 90.0, {}, 14.0)
 	await snap("hill_eve", coast - out * 60.0 + Vector3(0, 60.0, 0), coast + out * 90.0, {"time": 3.74})
 	await snap("high", coast - out * 60.0 + Vector3(0, 160.0, 0), coast + out * 260.0)
+	under = 0.0
 	await snap("dive", coast + out * 40.0 + Vector3(0, -1.2, 0), coast + out * 60.0 + Vector3(0, -2.0, 0), {}, 10.0)
 	await snap("dive_up", coast + out * 40.0 + Vector3(0, -1.6, 0), coast + out * 52.0 + Vector3(0, 4.0, 0))
-	await snap("dive_edge", coast + out * 40.0 + Vector3(0, 0.0, 0), coast + out * 60.0 + Vector3(0, 0.0, 0))
+	await snap("dive_edge", coast + out * 40.0 + Vector3(0, -0.02, 0), coast + out * 60.0 + Vector3(0, 0.0, 0))
+	await snap("dive_edge2", coast + out * 40.0 + Vector3(0, 0.10, 0), coast + out * 44.0 + Vector3(0, -1.2, 0))
+	await snap("dive_sea", coast + out * 120.0 + Vector3(0, -3.0, 0), coast + out * 150.0 + Vector3(0, 4.0, 0), {}, 12.0)
+	under = -1000.0
 	# Открытое море и суда: бриг рядом, шлюпки поодаль - внутри них моря быть не должно.
 	var c := coast + out * 300.0
 	look(c + Vector3(0, 8, 0), c + out * 50.0)
@@ -137,14 +150,16 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 	await snap("sea_night", c + Vector3(0, 8.0, 0), c + out * 40.0, {"time": 3.95})
 	await snap("sea_grey", c + Vector3(0, 8.0, 0), c + out * 40.0, {"weather": "storm", "rain": 1.0, "fog": 0.35})
 	var brig := Shipwright.spawn("brig", Transform3D(Basis.IDENTITY, c + Vector3(0, float(Dockside.LINE.get("brig", 0.5)), 0)), 3)
-	brig.freeze = true
+	pins[brig] = brig.global_transform
 	var boats: Array = []
 	for i in 5:
 		var q := c + out * (30.0 + i * 16.0) + side * ((i % 3) * 7.0 - 7.0)
 		var b := Shipwright.spawn("dinghy" if i != 2 else "sloop", Transform3D(Basis(Vector3.UP, i * 0.8), q + Vector3(0, float(Dockside.LINE.get("dinghy", -0.15)), 0)), 3)
-		b.freeze = true
+		pins[b] = b.global_transform
 		boats.append(b)
+	look(c + Vector3(0, 14.0, 4.0), c)
 	await t.sec(12.0)
+	look(c + Vector3(0, 14.0, 4.0), c)
 	var tops: Array = Shipwright.PLANS["brig"].decks
 	var top := float(tops[tops.size() - 1])
 	var x := brig.global_transform
@@ -153,6 +168,9 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 	await snap("ship_side", c + out * 14.0 + side * 9.0 + Vector3(0, 2.0, 0), c + Vector3(0, 1.0, 0))
 	await snap("ship_hold", x * Vector3(0.6, float(tops[0]) + 1.6, 3.0), x * Vector3(0, float(tops[0]) + 1.0, -6.0))
 	await snap("ship_far", c - out * 70.0 + Vector3(0, 14.0, 0), c)
+	brig.flood(0.35)
+	await snap("ship_wet", x * Vector3(0.6, float(tops[0]) + 1.8, 3.0), x * Vector3(0, float(tops[0]) - 0.2, -4.0))
+	brig.flood(0.0)
 	var near: Vehicle = boats[0]
 	await snap("boat_in", near.global_transform * Vector3(0, 1.0, 1.2), near.global_transform * Vector3(0, 0.3, -2.0))
 	# Рывок на новое место: как встаёт даль, пока грузится.
