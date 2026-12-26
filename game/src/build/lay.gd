@@ -23,13 +23,46 @@ static func plan(st: Dictionary, hit: Dictionary, yaw: float, turn: float) -> Di
 		return heap.plan(st)
 	host = hit.get("collider") as Vehicle
 	if host == null:
-		return _plan(st, hit, yaw, turn)
+		return _clear(_plan(st, hit, yaw, turn))
 	# На плоту и на палубе вещь ложится на место в осях судна и едет вместе с ним.
 	var g := host.global_transform
 	var inv := g.affine_inverse()
 	var q := _plan(st, {"position": inv * (hit.position as Vector3), "normal": inv.basis * (hit.normal as Vector3)}, yaw - g.basis.get_euler().y, turn)
 	q.xf = g * (q.xf as Transform3D)
+	return _clear(q)
+
+
+## Что занято, сквозь то не кладут: крест-накрест вещь ложится поверх, у стены и в проёме поворачивается туда, где помещается, а негде -
+## {bad}. Низ в расчёт не идёт: пол и земля под вещью неровные.
+static func _clear(q: Dictionary) -> Dictionary:
+	var size: Vector3 = q.size
+	var xf: Transform3D = q.xf
+	if host and not long_(size) or _free(xf, size):
+		return q
+	var turns: Array[float] = [0.0]
+	if long_(size) and host == null:
+		turns.append_array([0.35, -0.35, 0.7, -0.7, 1.1, -1.1, PI * 0.5] as Array[float])
+	for a in turns:
+		var t := Transform3D(Basis(Vector3.UP, a) * xf.basis, xf.origin)
+		var up := 0.0
+		while up < 0.85:
+			if _free(t.translated(Vector3(0, up, 0)), size):
+				q.xf = t.translated(Vector3(0, up, 0))
+				q.still = false  # опустится и ляжет само, как придётся
+				return q
+			up += 0.03 if host else maxf(size.y * 0.3, 0.07)
+	q.bad = Lang.t("Здесь не поместится")
 	return q
+
+
+static func _free(xf: Transform3D, size: Vector3) -> bool:
+	var s := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(size.x * 0.97, size.y * 0.5, size.z * 0.86)
+	s.shape = box
+	s.transform = xf.translated_local(Vector3(0, size.y * 0.18, 0))
+	s.collision_mask = G.LAYER_BUILD | G.LAYER_LOOSE | G.LAYER_TREE | G.LAYER_VEHICLE
+	return G.player.get_world_3d().direct_space_state.intersect_shape(s, 1).is_empty()
 
 
 static func _plan(st: Dictionary, hit: Dictionary, yaw: float, turn: float) -> Dictionary:

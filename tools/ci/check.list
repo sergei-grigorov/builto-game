@@ -53,6 +53,13 @@ ask hksl 1.9
 gift - 8.4
 lay sg 1.6
 lay p 0.8
+lay x 2
+lay k 2
+lay d 2
+shove ws:boat/boat7/longboat/dinghy 4
+shove ws:gig/sloop/brig 4
+irons im:sloop/lugger/ketch 5
+irons im:brig/snow/frigate28 5
 trees - 0.6
 roads vt 0.5
 

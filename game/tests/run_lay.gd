@@ -1,5 +1,7 @@
 extends RefCounted
-## «Положить» и жители: штабель без клиньев (s), брёвна у деревни забирают (g), развалины увозят (r), загон обходят (p).
+## «Положить» и жители: штабель без клиньев (s), брёвна у деревни забирают (g), развалины увозят (r), загон обходят (p). Крест-накрест
+## вещь ложится поверх, в стену и в проём двери не лезет, бревно в проёме не даёт двери закрыться (x). Киль из кучи внутри дома не
+## сделать (k). Глину и утоптанную землю руки копают (d).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -50,9 +52,45 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(top.global_position.y < y0 - 0.1, "нижнее забрали, верхнее упало на %.2f" % (y0 - top.global_position.y))
 		for c in _logs():
 			c.queue_free()
+	if only.contains("x"):
+		await _cross(t, Y)
+	if only.contains("d"):
+		var o: Vector3 = await Y._flat(t)
+		P.set_physics_process(false)
+		for i in Bag.SIZE:
+			P.bag.slots[i] = {}
+		P.bag.touch()
+		for i in 5:
+			G.terrain.pour(Vector3(o.x, G.world.top(o.x, o.z) + 0.1, o.z), 0.5, 5)
+		var y0: float = G.world.top(o.x, o.z)
+		print("    сверху ", G.world.material(Vector3(o.x, y0 - 0.1, o.z)), ", твёрдость ", BuiltoWorld.material_hardness(G.world.material(Vector3(o.x, y0 - 0.1, o.z))))
+		P.acts.list.clear()
+		for i in 60:
+			var y: float = G.world.top(o.x, o.z)
+			P.acts._dig(Vector3(o.x, y, o.z), Vector3.UP, 0.2, 0.6)
+			P.energy = 100.0
+		t.ok(y0 - G.world.top(o.x, o.z) > 1.2, "руками за 60 горстей: яма %.2f м" % (y0 - G.world.top(o.x, o.z)))
+		for i in 3:
+			var y: float = G.world.top(o.x, o.z)
+			var d: Dictionary = G.terrain.dig(Vector3(o.x, y - 0.2, o.z), 0.5, 0.2, 1.0)
+			print("    дно ", snappedf(y, 0.01), ", снято ", Array(d.removed).max(), ", не далось ", d.blocked, ", под ним ", range(1, 6).map(func(k: int) -> int: return G.world.material(Vector3(o.x, y - k * 0.2, o.z))), ", вода ", G.water.level(Vector3(o.x, y, o.z)))
+		# В любом месте между точками земли яма должна углубляться.
+		var worst := INF
+		for k in 9:
+			var q := o + Vector3(6.0 + 2.0 * (k % 3) + 0.17 * (k % 3), 0, 2.0 * (k / 3) + 0.17 * (k / 3))
+			var h: float = G.world.top(q.x, q.z)
+			for i in 30:
+				P.acts._dig(Vector3(q.x, G.world.top(q.x, q.z), q.z), Vector3.UP, 0.2, 0.6)
+			worst = minf(worst, h - G.world.top(q.x, q.z))
+		t.ok(worst > 0.8, "девять ям по 30 горстей: самая мелкая %.2f м" % worst)
+		P.acts.list.clear()
+		P.acts._dig_option(o, Vector3.UP, 4)
+		P.set_physics_process(true)
 	P.set_physics_process(true)
 	await t.put(v.fire + Vector3(0, 1.0, 14.0))
 	await t.sec(8.0)
+	if only.contains("x") or only.contains("k"):
+		await _doorway(t, v)
 	if only.contains("g"):
 		for i in 4:
 			var p: Vector3 = v.fire + Vector3(-9.0 + i * 0.6, 0, 9.0)
@@ -128,6 +166,109 @@ func run(t: Node, seed_v: int) -> void:
 					if G.flat(q.global_position - c - go[2]).length() < 1.2:
 						break
 				t.ok(spent < 20.0, "%s загона за %.1f с" % [go[0], spent])
+
+
+## Глубже чем на 4 см одно в другом.
+func _sunk(b: LooseItem) -> bool:
+	var s := PhysicsShapeQueryParameters3D.new()
+	var turn := Basis.IDENTITY
+	if Lay.round_(b.st.id):
+		var rod := CylinderShape3D.new()
+		rod.radius = b.size().y * 0.5 - 0.04
+		rod.height = b.size().x - 0.08
+		s.shape = rod
+		turn = Basis(Vector3.BACK, PI * 0.5)
+	else:
+		var box := BoxShape3D.new()
+		box.size = Vector3(b.size().x - 0.08, b.size().y * 0.4, b.size().z - 0.08)
+		s.shape = box
+	s.transform = Transform3D(b.global_basis.orthonormalized() * turn, b.global_position)
+	s.collision_mask = G.LAYER_BUILD | G.LAYER_LOOSE
+	s.exclude = [b.get_rid()]
+	var hits := G.player.get_world_3d().direct_space_state.intersect_shape(s, 1)
+	if not hits.is_empty():
+		print("      ", b.st.id, " ", b.global_position.snappedf(0.01), " в ", hits[0].collider.st.id if hits[0].collider is LooseItem else hits[0].collider, " ", hits[0].collider.global_position.snappedf(0.01), ", заморожено ", b.freeze)
+	return not hits.is_empty()
+
+
+func _cross(t: Node, Y: RefCounted) -> void:
+	var o: Vector3 = await Y._flat(t)
+	for c in _logs():
+		c.queue_free()
+	await t.put(o + Vector3(0, 0.3, 4.0))
+	await t.sec(1.0)
+	for id: String in ["log", "log_birch", "plank"]:
+		var all: Array[LooseItem] = []
+		for i in 5:
+			var from := o + Vector3(0.3 * i - 0.6, 2.5, 0.25)
+			var h := G.ray(from, from + Vector3(0, -4, 0), G.LAYER_TERRAIN | G.LAYER_LOOSE)
+			var q := Lay.plan({"id": id, "n": 1}, h, i * PI * 0.5 + 0.2 * i, 45.0 if i == 3 else 0.0)
+			t.ok(not q.has("bad"), "%s %d: место есть" % [id, i])
+			all.append(Lay.put({"id": id, "n": 1}, q))
+			await t.sec(1.5)
+		await t.sec(3.0)
+		var bad := all.filter(func(b: LooseItem) -> bool: return is_instance_valid(b) and _sunk(b))
+		t.ok(bad.is_empty(), "%s крест-накрест: друг в друга вошли %d из %d" % [id, bad.size(), all.size()])
+		for b in all:
+			if is_instance_valid(b):
+				b.queue_free()
+		await t.sec(0.3)
+
+
+func _doorway(t: Node, v: Dictionary) -> void:
+	var P := G.player
+	var door: Build.Piece = null
+	for id: int in G.build.structure.near(v.fire, 45.0):
+		var q: Build.Piece = G.build.parts.get(id)
+		if q and q.fix == "door" and q.node is Fitted and not q.data.has("pair") and (door == null or q.xf.origin.distance_to(P.global_position) < door.xf.origin.distance_to(P.global_position)):
+			door = q
+	t.ok(door != null, "дверь рядом есть")
+	if door == null:
+		return
+	var f: Fitted = door.node
+	var side := door.xf.basis.orthonormalized().x
+	var out := side.cross(Vector3.UP).normalized()
+	await t.put(door.xf.origin + out * 2.6)
+	await t.sec(1.0)
+	if door.data.get("open", false):
+		f.toggle()
+		await t.sec(1.0)
+	var c := door.xf.origin
+	var foot := G.ray(c + Vector3(0, 0.2, 0) + out * 0.12, c + Vector3(0, -3, 0) + out * 0.12, G.LAYER_TERRAIN | G.LAYER_BUILD)
+	print("    порог ", foot.get("position", Vector3.INF) - c)
+	for yaw: float in [atan2(-side.z, side.x), atan2(-out.z, out.x)]:
+		var q := Lay.plan({"id": "log", "n": 1}, foot, yaw, 0.0)
+		t.ok(q.has("bad") or Lay._free(q.xf, q.size), "у закрытой двери: %s" % (q.bad if q.has("bad") else "ложится рядом, сдвиг %.2f" % (q.xf.origin as Vector3).distance_to(c)))
+	f.toggle()
+	await t.sec(1.0)
+	var along := Lay.plan({"id": "log", "n": 1}, foot, atan2(-out.z, out.x), 0.0)
+	print("    вдоль прохода: ", along.get("bad", "ложится"))
+	var b: LooseItem = Lay.put({"id": "log", "n": 1}, along) if not along.has("bad") else null
+	if b:
+		await t.sec(2.0)
+		t.ok(not _sunk(b), "в открытом проёме бревно стены не задело")
+		var shut := f.toggle()
+		t.ok(not shut and door.data.open, "бревно в проёме: дверь не закрылась")
+		b.queue_free()
+		await t.sec(0.3)
+		t.ok(f.toggle() and not door.data.open, "убрали - закрылась")
+	# Куча брёвен внутри дома: киль длиннее комнаты.
+	var mid := c - out * 2.2
+	if G.ray(mid, mid + Vector3(0, 6, 0), G.LAYER_BUILD).is_empty():
+		mid = c + out * 2.2
+	for i in 5:
+		G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), mid + Vector3(0, i * 0.35, 0)), Vector3.ZERO)
+	await t.sec(2.5)
+	var had := _logs().size()
+	var o: Array = Heap.options_at("log", _logs()[-1].global_position)
+	P.bag.gain({"id": "axe_stone", "n": 1})
+	o = Heap.options_at("log", _logs()[-1].global_position)
+	var keel: Dictionary = o.filter(func(x: Dictionary) -> bool: return x.st.id == "keel")[0]
+	await Heap.build(keel)
+	await t.sec(1.0)
+	var keels := G.loose.get_children().filter(func(x: Node) -> bool: return x is LooseItem and (x as LooseItem).st.id == "keel")
+	print("    киль ", G.fmt(float(keel.st.l)), " м, брёвен было ", had, ", стало ", _logs().size())
+	t.ok(keels.is_empty() and _logs().size() == had or keels.size() == 1 and not _sunk(keels[0]), "киль сквозь стену дома не встал: килей %d" % keels.size())
 
 
 func _logs() -> Array[LooseItem]:

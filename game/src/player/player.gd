@@ -476,7 +476,7 @@ func _move(dt: float) -> void:
 	var fly := not is_on_floor()
 	_stair(dt)
 	# Судно на ходу для пловца - не стена, и он для судна не камень: корпус отодвигает его, а сам идёт дальше.
-	var afloat := in_water and not climbing and deck == null and _rammed()
+	var afloat := (in_water or is_on_floor() and _wading()) and not climbing and deck == null and _rammed()
 	if afloat != _free_swim:
 		_free_swim = afloat
 		collision_mask = (collision_mask & ~G.LAYER_VEHICLE) if afloat else (collision_mask | G.LAYER_VEHICLE)
@@ -616,33 +616,51 @@ func _swim(dir: Vector3, dt: float, over: float) -> void:
 
 
 var _free_swim := false
+var _hull: Vehicle = null  # чей борт сейчас отодвигает
+
+
+## Стоит на дне по колено и глубже.
+func _wading() -> bool:
+	var l := G.water.level(global_position)
+	return l > global_position.y + 0.2 and G.water.covers(global_position + Vector3(0, 0.1, 0))
 
 
 ## Идёт ли на пловца судно. Кто внутри обводов - стоит в лодке или в залитом трюме, того борт и дно держат как всегда.
 func _rammed() -> bool:
 	for n: Node in G.game.vehicles.get_children():
 		var v := n as Vehicle
-		if v == null or not v._afloat or v._len < 4.0 or v.linear_velocity.length() < 0.3:
+		if v == null or not v._afloat or v._len < 2.4 or v.linear_velocity.length() < (0.1 if v == _hull else 0.3):
 			continue
 		var o := v.global_transform.affine_inverse() * global_position
 		var hl := v._len * 0.5
 		if absf(o.z) > hl + 2.0 or absf(o.x) > v._wide * 0.5 + 2.0:
 			continue
-		var k := absf(o.x) / maxf(v._wide * 0.5, 0.1) + pow(minf(absf(o.z) / hl, 1.2), 4.0)
-		if k > (0.72 if _free_swim else 0.95):
+		if _hull_k(v, o) > (0.6 if v == _hull else 0.95):
+			_hull = v
 			return true
+	_hull = null
 	return false
 
 
-## Корпус рядом выталкивает пловца наружу и ведёт перед собой.
+## Насколько далеко место от середины судна: 1 - на обводах.
+func _hull_k(v: Vehicle, o: Vector3) -> float:
+	return absf(o.x) / maxf(v._wide * 0.5, 0.1) + pow(minf(absf(o.z) / (v._len * 0.5), 1.2), 4.0)
+
+
+## Корпус рядом отодвигает и ведёт перед собой, но только наружу. Доска борта тоньше человека: ближний выход из неё бывает и внутрь
+## лодки, поэтому такой толчок заменяется толчком от судна.
 func _shove() -> void:
+	var o := _hull.global_transform.affine_inverse() * global_position
+	var hl := _hull._len * 0.5
+	var away := _hull.global_basis * Vector3(signf(o.x) / maxf(_hull._wide * 0.5, 0.1), 0, signf(o.z) * 4.0 * pow(minf(absf(o.z) / hl, 1.2), 3.0) / hl)
+	away = Vector3(away.x, 0, away.z).normalized()
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _cap
 	q.transform = _shape.global_transform
 	q.collision_mask = G.LAYER_VEHICLE
 	q.margin = 0.02
 	var push := Vector3.ZERO
-	for i in 3:
+	for i in 6:
 		var pts := get_world_3d().direct_space_state.collide_shape(q, 8)
 		if pts.is_empty():
 			break
@@ -653,12 +671,17 @@ func _shove() -> void:
 				best = d
 		if best.length() < 0.001:
 			break
+		# Вниз из-под днища - можно, а вверх нельзя: по развалу борта пловца поднимало бы через планширь.
+		if best.y > 0.0:
+			best = Vector3(best.x, 0, best.z)
+		if best.dot(away) < best.length() * 0.2 and best.y > -best.length() * 0.8 or best.length() < 0.02:
+			best = away * maxf(best.length(), 0.12)
 		push += best
 		q.transform.origin += best
 	if push != Vector3.ZERO:
-		global_position += push.limit_length(0.6)
+		global_position += push.limit_length(0.7)
 		var n := push.normalized()
-		velocity -= n * minf(0.0, velocity.dot(n))
+		velocity -= n * minf(0.0, velocity.dot(n) - _hull.linear_velocity.dot(n))
 
 
 func _wall_ahead() -> bool:
