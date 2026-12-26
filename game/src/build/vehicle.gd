@@ -4,7 +4,6 @@ extends RigidBody3D
 ## набирает воду через пробоины и тонет; затонувшее остаётся лежать на дне.
 
 const CELL := 0.4
-const GUN_BAY := 6.0  # м борта на одну кучку пушек
 
 var parts: Array[Build.Piece] = []  # xf - местное положение
 var water := 0.0  # кубометры в трюме
@@ -581,13 +580,13 @@ var hauling := false
 
 ## Осадка: сколько воды нужно под килем, чтобы судно всплыло.
 func draft() -> float:
-	return clampf(mass / 1000.0 / maxf(1.0, _len * _wide * 0.55), 0.25, 3.0) + 0.25
+	var d := clampf(mass / 1000.0 / maxf(1.0, _len * _wide * 0.55), 0.25, 3.0) + 0.25
+	return maxf(d, float(bilge.keel_piece.data.draw) + 0.35) if bilge.keel_piece and bilge.keel_piece.data.has("draw") else d
 
 
 ## Ближайшая вода, где судно всплывёт: {d - направление, r - метров, clear - путь свободен}. Пусто - воды рядом нет.
-func water_near(reach: float) -> Dictionary:
+func water_near(reach: float, need := draft()) -> Dictionary:
 	var c := global_position
-	var need := draft()
 	var best := {}
 	for i in 48:
 		var d := Vector3(cos(i * TAU / 48.0), 0, sin(i * TAU / 48.0))
@@ -624,7 +623,7 @@ func go_water(slip := false) -> void:
 	held = false
 	if hauling or _afloat:
 		return
-	var w := water_near(HAUL + _len * 0.5)
+	var w := water_near(HAUL + _len * 0.5, minf(draft(), Fittings.deep_for(_len)))
 	if w.is_empty():
 		var far := water_near(240.0)
 		G.say(Lang.t("Судно готово, но вода далеко") + ("" if far.is_empty() else Lang.t(": %d м %s") % [int(far.r), side_of(far.d)]) + Lang.t(". Скатить его можно с %d м") % int(HAUL), "bad")
@@ -654,7 +653,7 @@ func go_water(slip := false) -> void:
 	var far := _len >= 10.0 and folk == "" and berth == Vector3.INF
 	var deep := 1e9
 	var since := 0.0  # на каком метре дно последний раз было глубже
-	while gone < float(w.r) + _len + (90.0 if far else 0.0):
+	while gone < float(w.r) + _len + (150.0 if far else 0.0):
 		await get_tree().physics_frame
 		if not is_instance_valid(self) or lost:
 			return
@@ -699,7 +698,7 @@ func go_water(slip := false) -> void:
 			var bow := Vector3(at.x, l + 0.5, at.z)
 			if not G.ray(bow, bow + d * (_len * 0.5 + 5.0), G.LAYER_BUILD | G.LAYER_VEHICLE, [get_rid()]).is_empty():
 				break  # впереди причал или чужое судно
-		elif far and gone > float(w.r) + _len and gone - since > 6.0:
+		elif far and gone > float(w.r) + _len and gone - since > maxf(6.0, _len * 0.8):
 			break
 	hauling = false
 	set_physics_process(true)
@@ -741,7 +740,7 @@ func haul_out() -> void:
 	for id in G.build.structure.near(on, _len * 0.5 + 3.0):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.data.get("form", "") == "slipway" and G.flat(p.xf.origin - on).length() < _len * 0.5 + 1.5:
-			up = maxf(up, p.xf.origin.y + absf(p.xf.basis.x.y) * p.size.x * 0.5 + 0.23)
+			up = maxf(up, p.xf.origin.y + absf(p.xf.basis.x.y) * p.size.x * 0.5 + p.size.y * 0.5 + 0.02)
 	var from := global_transform
 	var to := Transform3D(Basis.looking_at(x, Vector3.UP), Vector3(on.x, up - low, on.z))
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -994,10 +993,9 @@ func _redraw() -> void:
 		if Notch.of(p.data):
 			hewn[p] = p
 			continue
-		# У большого судна пушки лежат кучками по ряду и куску борта: ближняя кучка подробная, дальние проще, а с верхней палубы нижних
-		# не видно вовсе. По одной они стоили бы стопушечному кораблю сотни вызовов.
+		# У большого судна каждая пушка сама по себе: ближняя подробная, дальние проще, а с верхней палубы нижних не видно вовсе.
 		# Обстановка каюты видна только изнутри и в окна кормы.
-		var key := p.mesh + ("@%d:%d" % [roundi(p.xf.origin.y * 2.0), floori(p.xf.origin.z / GUN_BAY)] if p.fix == "cannon" and parts.size() > 600 else "#" if p.data.get("cabin", false) else "")
+		var key := p.mesh + ("@%d" % p.get_instance_id() if p.fix == "cannon" and parts.size() > 600 else "#" if p.data.get("cabin", false) else "")
 		if not g.has(key):
 			g[key] = []
 			tints[key] = PackedColorArray()

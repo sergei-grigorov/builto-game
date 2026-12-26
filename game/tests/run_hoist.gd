@@ -45,8 +45,7 @@ func _harbor(t: Node) -> void:
 	await t.sec(4.0)
 	v = Shipwright.spawn(plan, Transform3D(Basis.IDENTITY, s + Vector3(0, -1.6, 0)))
 	v.moored = true
-	# Блок и гак у игрока: он рядом с судном, у причала. Ближе 22 м люди ходят как живые, а дальше - без столкновений, сквозь борт.
-	P.global_position = s + Vector3(13.0, 7.0, 10.0)
+	P.global_position = s + Vector3(0, 9, v._len * 0.5 + 8.0)  # блок и гак у игрока: он рядом с судном
 	await t.sec(5.0)
 	quay = StaticBody3D.new()
 	quay.collision_layer = G.LAYER_BUILD
