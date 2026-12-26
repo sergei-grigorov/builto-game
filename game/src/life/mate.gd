@@ -1330,7 +1330,8 @@ func _deep(dir: Vector3, far: float) -> float:
 
 ## Судно стоит носом у ветра и руля не слушается: матросы выносят кливер на ветер, и нос уваливает.
 func _pay_off(off: float, dt: float) -> void:
-	if absf(off) < 0.35 or -ship.linear_velocity.dot(ship.global_basis.z) > 1.2 or ship.rig.spars.is_empty() or ship.stuck:
+	# Паруса убраны из-за мели под носом: довернуть надо до конца, хода у судна нет и руль не поможет.
+	if absf(off) < (0.04 if s.lee else 0.35) or -ship.linear_velocity.dot(ship.global_basis.z) > 1.2 or ship.rig.spars.is_empty() or ship.stuck:
 		return
 	var want := signf(off) * clampf(0.09 - ship._len * 0.0008, 0.03, 0.08) * clampf(s.pace(ship), 0.3, 1.0)
 	ship.apply_torque(Vector3.UP * ship.mass * ship._len * ship._len / 12.0 * clampf(want - ship.angular_velocity.y, -0.05, 0.05) * 6.0)
