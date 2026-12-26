@@ -865,77 +865,29 @@ void World::mesh_fine(MeshData& out, ChunkKey part) const {
                 open[key] = {t[k], t[(k + 1) % 3]};
         }
     }
-    // Рядом крупная сетка: её крайние вершины лежат в той же полосе в полметра, но не там, где
-    // наши. Сшиваем кромку с ними: просто вытянутая наружу губа до них не доставала, и в кольцо
-    // стыка было видно небо.
-    std::unordered_map<std::int32_t, std::int32_t> knot; // клетка соседа -> наша копия его вершины
-    auto sew = [&](std::size_t v, const std::array<int, 3>& fix) {
-        std::array<int, 3> c{};
-        std::array<float, 3> at{};
-        for (std::size_t k = 0; k < 3; ++k) {
-            at[k] = out.pos[v * 3 + k] / VOX + 4;
-            c[k] = fix[k] != 0 ? (fix[k] < 0 ? 3 : HN + 3) : static_cast<int>(std::floor(at[k]));
-        }
-        std::int32_t best = -1;
-        float near = 1e9F;
-        Node got;
-        std::array<float, 3> spot{};
-        for (int i = 0; i < 27; ++i) {
-            const std::array<int, 3> d{i % 3 - 1, i / 9 - 1, i / 3 % 3 - 1};
-            std::array<int, 3> q{};
-            bool ok = true;
-            for (std::size_t k = 0; k < 3; ++k) {
-                q[k] = c[k] + d[k];
-                ok = ok && (fix[k] == 0 || d[k] == 0) && q[k] >= 0 && q[k] < P - 1;
-            }
-            if (!ok)
-                continue;
-            float g[8];
-            for (int k = 0; k < 8; ++k)
-                g[k] = den[id(q[0] + (k & 1), q[1] + ((k >> 1) & 1), q[2] + (k >> 2))];
-            Node n;
-            if (!cell_node(g, n))
-                continue;
-            const std::array<float, 3> to{fl(q[0]) + n.x, fl(q[1]) + n.y, fl(q[2]) + n.z};
-            const float far = (to[0] - at[0]) * (to[0] - at[0]) +
-                              (to[1] - at[1]) * (to[1] - at[1]) + (to[2] - at[2]) * (to[2] - at[2]);
-            if (far < near) {
-                near = far;
-                got = n;
-                spot = to;
-                best = (q[1] * P + q[2]) * P + q[0];
-            }
-        }
-        if (best < 0)
-            return static_cast<std::int32_t>(v);
-        const auto [it, fresh] =
-            knot.try_emplace(best, static_cast<std::int32_t>(out.pos.size() / 3));
-        if (fresh) {
-            for (const float x : spot)
-                out.pos.push_back((x - 4) * VOX);
-            copy_tail(out, v);
-            float* n = &out.nrm[out.nrm.size() - 3];
-            n[0] = got.nx;
-            n[1] = got.ny;
-            n[2] = got.nz;
-        }
-        return it->second;
-    };
+    // Рядом крупная сетка: кромка наружу и чуть вглубь закрывает щель на стыке.
     for (const auto& [unused, e] : open) {
         const auto p = static_cast<std::size_t>(e.first), q = static_cast<std::size_t>(e.second);
-        std::array<int, 3> fix{};
+        bool need = false;
+        std::array<float, 3> push{};
         for (std::size_t k = 0; k < 3; ++k)
             if (edge[p][k] != 0 && edge[p][k] == edge[q][k] &&
-                bare[k * 2 + (edge[p][k] > 0 ? 1U : 0U)])
-                fix[k] = edge[p][k];
-        if (fix[0] == 0 && fix[1] == 0 && fix[2] == 0)
+                bare[k * 2 + (edge[p][k] > 0 ? 1U : 0U)]) {
+                need = true;
+                push[k] = 0.30F * fl(edge[p][k]);
+            }
+        if (!need)
             continue;
-        const std::int32_t a = sew(p, fix), b = sew(q, fix);
-        // Полоса видна с обеих сторон: какая из них лицевая, зависит от того, чья кромка выше.
-        for (const std::array<std::int32_t, 3>& t :
-             {std::array{e.first, a, e.second}, std::array{e.second, a, b}})
-            if (t[0] != t[1] && t[1] != t[2] && t[0] != t[2])
-                out.idx.insert(out.idx.end(), {t[0], t[1], t[2], t[0], t[2], t[1]});
+        const auto base = static_cast<std::int32_t>(out.pos.size() / 3);
+        for (const std::size_t v : {p, q}) {
+            for (std::size_t k = 0; k < 3; ++k) {
+                const float t = out.pos[v * 3 + k] + push[k] * (1 - std::fabs(out.nrm[v * 3 + k]));
+                out.pos.push_back(t - out.nrm[v * 3 + k] * 0.012F);
+            }
+            copy_tail(out, v);
+        }
+        out.idx.insert(out.idx.end(), {e.first, base, e.second, e.second, base, base + 1, e.first,
+                                       e.second, base, e.second, base + 1, base});
     }
 }
 

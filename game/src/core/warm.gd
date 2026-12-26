@@ -112,7 +112,7 @@ func _alone(m: String, f: Mesh) -> void:
 
 
 func _crowd(m: String, f: Mesh, paint: bool) -> void:
-	var n := G.many()
+	var n := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = paint
@@ -125,7 +125,7 @@ func _crowd(m: String, f: Mesh, paint: bool) -> void:
 
 
 func _figures(step_: int) -> void:
-	var n := G.many()
+	var n := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

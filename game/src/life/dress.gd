@@ -404,7 +404,7 @@ static func far(k: String) -> Mesh:
 
 static func paint(mi: MeshInstance3D, l: Dictionary) -> void:
 	for k: String in ["shirt", "pants", "skin", "hair", "hat"]:
-		G.dye(mi, k, l[k])
+		mi.set_instance_shader_parameter(k, l[k])
 
 
 ## Во что этот человек должен быть одет прямо сейчас.

@@ -90,7 +90,7 @@ func _fell(why: String) -> bool:
 func _gather(why: String) -> String:
 	var gone := int(_was.get("pid", 0))
 	var out: Array[String] = ["Builto %s: лог падения" % _was.get("version", "?")]
-	out.append("%s, Андроид %s, %s, отрисовка: %s" % [OS.get_model_name(), OS.get_version(), RenderingServer.get_video_adapter_name(), ["в общем потоке", "в общем потоке", "в своём потоке"][clampi(int(ProjectSettings.get_setting_with_override("rendering/driver/threads/thread_model")), 0, 2)]])
+	out.append("%s, Андроид %s, %s, отрисовка: %s" % [OS.get_model_name(), OS.get_version(), RenderingServer.get_video_adapter_name(), ["в общем потоке", "в общем потоке", "в своём потоке"][clampi(int(ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1)), 0, 2)]])
 	out.append("запуск %s, последняя отметка %s, на экране: %s" % [_was.get("from", "?"), _was.get("last", "?"), "да" if _was.get("shown", false) else "нет"])
 	out.append("где: %s" % _was.get("where", "?"))
 	if why != "":

@@ -663,7 +663,7 @@ static func flames(id: String, m: Node3D) -> Array[Node3D]:
 	var w := wicks(id)
 	if w.size() > 2:
 		# Свечи люстры - одним вызовом.
-		var n := G.many()
+		var n := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = G.mesh("flame_drop")
