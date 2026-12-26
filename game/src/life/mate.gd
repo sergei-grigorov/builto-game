@@ -136,9 +136,20 @@ func options(a: Acts, q: Person) -> bool:
 	return true
 
 
+var mourn: Farewell.Hand = null  # хоронит товарища, см. Burial
+var ours := false  # погиб своим: хоронить отряду
+
+
 func hurt(q: Person, who: Node3D) -> void:
-	if who is Creature and q.hp <= 0.0:
+	if mourn and is_instance_valid(mourn.rite):
+		mourn.rite.halt("ударили")
+	if q.hp <= 0.0 and who != G.player:
+		ours = true
 		s.mates.erase(m)
+		if not who is Creature:
+			if s.host == null:
+				G.say((Lang.t("%s погибла") if q.woman else Lang.t("%s погиб")) % m.name, "bad")
+			return
 		if s.host == null:
 			G.say(Lang.t("%s погиб в бою со зверем") % m.name if not q.woman else Lang.t("%s погибла от зверя") % m.name, "bad")
 		return
@@ -157,6 +168,20 @@ func hurt(q: Person, who: Node3D) -> void:
 
 
 func drive(q: Person, dt: float) -> Array:
+	if mourn and not (mourn.rite is Burial.Deck):
+		if not is_instance_valid(mourn.rite) or mourn.rite.is_queued_for_deletion() or mourn.rite.stage == "lie":
+			mourn = null
+			q.poles = 0
+		else:
+			mourn.task = ""
+			mourn.tool = ""
+			mourn.bound = Vector3.INF
+			var go := mourn.rite.lead(mourn.part, mourn, q, dt)
+			task = mourn.task
+			tool = mourn.tool
+			bound = mourn.bound
+			q.state = "work" if task != "" and float(go[1]) <= 0.0 else "walk" if float(go[1]) > 0.0 else "idle"
+			return go
 	if haul != null:
 		if haul.go(dt):
 			return [Vector3.INF, 0.0]
@@ -711,12 +736,12 @@ func riding() -> bool:
 
 ## Ничем важным не занят: можно и в рядовые.
 func loose() -> bool:
-	return riding() and not _served and duty.is_empty() and chore.is_empty() and visit.is_empty() and down <= 0.0 and haul == null and stow == null and not shore and not is_same(s.setup.get("who"), m)
+	return mourn == null and riding() and not _served and duty.is_empty() and chore.is_empty() and visit.is_empty() and down <= 0.0 and haul == null and stow == null and not shore and not is_same(s.setup.get("who"), m)
 
 
 ## То же на суше: ни дела, ни ноши, ни дороги.
 func free_ashore() -> bool:
-	return not riding() and haul == null and trip == null and high.is_empty() and duty.is_empty() and chore.is_empty() and visit.is_empty() and not shore and not is_instance_valid(ferry)
+	return mourn == null and not riding() and haul == null and trip == null and high.is_empty() and duty.is_empty() and chore.is_empty() and visit.is_empty() and not shore and not is_instance_valid(ferry)
 
 
 ## Сбило с ног: полежит и встанет. false - уже лежит, второй раз не бьёт.
@@ -746,6 +771,13 @@ func _aboard(q: Person, dt: float) -> Array:
 		down -= dt
 		q.state = "sleep"
 		return [Vector3.ZERO, 0.0]
+	if mourn:
+		if not is_instance_valid(mourn.rite) or mourn.rite.is_queued_for_deletion() or mourn.rite.stage == "lie" or not mourn.rite is Burial.Deck:
+			mourn = null
+			q.poles = 0
+		else:
+			(mourn.rite as Burial.Deck).serve(self, q, mourn, dt)
+			return [Vector3.ZERO, 0.0]
 	if s.breaker.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if s.court.aboard(self, q, dt):

@@ -1636,6 +1636,7 @@ func _carry(kind: String) -> void:
 	_load.position.y += _hop
 
 
+var slain: Node3D = null  # от чьей руки погиб
 var poles := 0  # несёт носилки: 1 - передний, -1 - задний
 var _prey: Node3D = null
 
@@ -2263,6 +2264,7 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		G.say(Lang.t("Жители это запомнят"), "bad")
 	if hp <= 0.0:
 		dead = true
+		slain = who
 		if who is Creature:
 			G.folk.defend.mourn(self, who)
 		if who == G.player and Kin.has(village, index):
