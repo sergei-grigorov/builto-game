@@ -195,7 +195,7 @@ func _steal(things: Dictionary, more := {}) -> void:
 
 func _court() -> void:
 	var P := G.player
-	await T.put(v.p + Vector3(16, 1.0, 14))
+	await T.put(T.open(v.p + Vector3(16, 1.0, 14)))
 	await T.sec(1.0)
 	P.bag.gain({"id": "coin", "n": 9})
 	await _steal({"log": 5})
@@ -237,7 +237,7 @@ func _court() -> void:
 
 func _fight() -> void:
 	var P := G.player
-	await T.put(v.p + Vector3(18, 1.0, 16))
+	await T.put(T.open(v.p + Vector3(18, 1.0, 16)))
 	await T.sec(1.0)
 	await _steal({"log": 5})
 	for i in 90:
@@ -252,7 +252,7 @@ func _fight() -> void:
 	P.set_physics_process(true)
 	T.ok(K.now.is_empty() and v.has("case") and v.case.get("ran", false) and int(v.rep) < rep, "сбежал: дело осталось, имя упало")
 	T.ok(G.folk.gossip.acts.any(func(a: Dictionary) -> bool: return a.what == "fled" and a.open), "о побеге пойдёт слух")
-	await T.put(v.p + Vector3(6, 1.0, 6))
+	await T.put(T.open(v.p + Vector3(6, 1.0, 6)))
 	v.catch = 0.0
 	_eyes()
 	for i in 20:
@@ -263,7 +263,7 @@ func _fight() -> void:
 
 
 func _doubt() -> void:
-	await T.put(v.p + Vector3(12, 1.0, 10))
+	await T.put(T.open(v.p + Vector3(12, 1.0, 10)))
 	await T.sec(1.0)
 	var rep := int(v.rep)
 	await _steal({"log": 5}, {"proof": 0.4})
@@ -282,7 +282,7 @@ func _doubt() -> void:
 
 func _work() -> void:
 	var P := G.player
-	await T.put(v.p + Vector3(12, 1.0, 10))
+	await T.put(T.open(v.p + Vector3(12, 1.0, 10)))
 	await T.sec(1.0)
 	await _steal({"log": 12, "axe_iron": 1})
 	await _to_fire()
@@ -315,7 +315,7 @@ func _work() -> void:
 
 
 func _out() -> void:
-	await T.put(v.p + Vector3(12, 1.0, 10))
+	await T.put(T.open(v.p + Vector3(12, 1.0, 10)))
 	await T.sec(1.0)
 	await _steal({"log": 5})
 	await _to_fire()
@@ -460,7 +460,7 @@ func _own() -> void:
 	v.rep = 3
 	T.ok(Trial.petty(v, _c("steal", {"things": {"bread": 2}})), "жителю мелочь прощают и без славы")
 	T.ok(int(Trial.weigh(v, _c("steal", {"from": "x", "things": {"log": 5}}), "own", []).level) > far, "а дела на стороне - строже, чем чужаку")
-	await T.put(v.p + Vector3(12, 1.0, 10))
+	await T.put(T.open(v.p + Vector3(12, 1.0, 10)))
 	await T.sec(1.0)
 	v.rep = 60
 	E.me.head = true

@@ -77,8 +77,8 @@ static var _busy: Dictionary = {}  # какие сетки складывают 
 
 ## Готова ли сетка; если нет - её складывают в стороне, а человек пока простой. Без запинки кадра, когда подходишь к толпе.
 static func soon(name: String) -> bool:
-	if _made.has(name):
-		return true
+	if _made.has(name) or not name.begins_with("w:"):
+		return true  # прежние тела готовы всегда
 	if not _busy.has(name) and _busy.size() < 3:
 		_busy[name] = WorkerThreadPool.add_task(func() -> void: _put.call_deferred(name, _build(name)))
 	return false
@@ -106,7 +106,7 @@ static func _build(name: String) -> ArrayMesh:
 	var w := name.trim_suffix("_far")
 	var bare := w.ends_with("_bare")
 	var q := w.trim_suffix("_bare").split(":")
-	var hat := "" if bare else q[5]
+	var hat := "" if bare or q.size() < 6 else q[5]
 	var list: Array[String] = []
 	var sex := q[2]
 	if not _parts.has("d_%s_%s" % [q[1], sex]):

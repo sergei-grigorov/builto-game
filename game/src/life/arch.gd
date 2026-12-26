@@ -218,7 +218,7 @@ static func roof(k: Pack, mat: String, w: float, l: float, y: float, rise: float
 	for s: float in [-1.0, 1.0]:
 		k.all([p("beam", Vector3(s * (w * 0.26 if not curb else w * 0.5 - 0.86), y + rise * (0.48 if not curb else 0.68) - (0.11 if not curb else 0.06), (z0 + z1) * 0.5), Vector3(z1 - z0 - 0.1, 0.18, 0.18), PI * 0.5)], turn)
 		if not curb:
-			k.all([p("beam", Vector3(s * w * 0.40, y + rise * 0.20 - 0.12, (z0 + z1) * 0.5), Vector3(z1 - z0 - 0.1, 0.23, 0.22), PI * 0.5)], turn)  # нижний прогон держит край кровли
+			k.all([p("beam", Vector3(s * w * 0.40, y + rise * 0.20 - 0.12, (z0 + z1) * 0.5), Vector3(z1 - z0 - 0.1, 0.23, 0.22), PI * 0.5, {"cab": 2 if l < 6.0 else 5})], turn)  # нижний прогон держит край кровли
 	var n := maxi(2, roundi((z1 - z0) / 2.3))
 	for i in folds.size():
 		var f: Array = folds[i]

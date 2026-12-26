@@ -97,6 +97,10 @@ func _enter(key: String, f: Transform3D) -> Array:
 	var spot: Array = Publics.spots(key)
 	if spot.is_empty():
 		return []
+	# Где двери в фасаде нет: столбовка входит по лестнице сзади, в рядах и на канатном дворе идут между столбами.
+	var by: Array = {"windmill_post": [Vector3(0, 0, 7.0), Vector3(0, 2.9, 1.0)], "market_hall": [Vector3(1.6, 0, -6.0), Vector3(1.6, 0, -3.0)], "ropewalk": [Vector3(14.0, 0, -4.5), Vector3(14.0, 0, -1.3)]}.get(Publics.kind(key), [])
+	if not by.is_empty():
+		return [f * (by[0] as Vector3), f * (by[1] as Vector3)]
 	var door := Vector3.INF
 	for q: Array in Publics.pieces(key):
 		var o := (q[1] as Transform3D).origin
@@ -128,6 +132,13 @@ func _walk(t: Node, key: String, way: Array) -> void:
 		P.stick = Vector2(0, -1)
 		await t.sec(0.1)
 	P.stick = Vector2.ZERO
+	if not done:
+		var me := P.global_position
+		print("    стоит ", (me - (way[1] as Vector3)).snappedf(0.01))
+		for id: int in G.build.structure.near(me + Vector3(0, 0.9, 0), 1.3):
+			var p: Build.Piece = G.build.parts.get(id)
+			if p:
+				print("      рядом ", p.item, " ", (p.xf.origin - me).snappedf(0.01), " ", p.size.snappedf(0.01), " ", p.data.get("open", ""))
 	t.ok(done, "%s: вошёл ногами, не дошёл %.1f м" % [key, G.flat((way[1] as Vector3) - P.global_position).length()])
 
 

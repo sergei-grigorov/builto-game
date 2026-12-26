@@ -1930,6 +1930,6 @@ func finished(v: Dictionary) -> void:
 			if absf(o.x) < s.x + 0.7 and o.z < s.y + 1.8 and o.z > -front:
 				p.data.lot = "%s:%d" % [v.id, i]
 				ids.append(id)
-	t.real[i] = {"ids": ids, "todo": [], "done": true, "r": s.length() + 1.0}
+	t.real[i] = {"ids": ids, "todo": [], "done": true, "r": s.length() + 1.0, "warm": [], "fires": []}
 	t.dirty = true
 	v.moved = float(v.get("moved", 0.0)) + 0.3  # в новый дом переедет семья: своя или от соседей

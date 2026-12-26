@@ -25,7 +25,7 @@ func run(t: Node, seed_v: int) -> void:
 				yy = maxf(yy, h)
 				lo = minf(lo, h)
 		xf.origin.y = yy + 0.02
-		var list := Blueprint.house(kinds[i][0], kinds[i][1], 5.2, 4.2, 2.4, 1).filter(func(q: Array) -> bool: return not (q[3] as Dictionary).has("fire"))
+		var list := Blueprint.house(kinds[i][0], kinds[i][1], 5.2, 4.2, 2.4, 1).filter(func(q: Array) -> bool: return not (q[3] as Dictionary).has("room"))
 		list.push_front(Blueprint._p("block", Vector3(0, -(yy - lo + 0.7) * 0.5, 0), Vector3(5.9, yy - lo + 0.7, 4.8)))
 		for q: Array in list:
 			ids.append(B.add(q[0], xf * (q[1] as Transform3D), q[2], q[3], true))

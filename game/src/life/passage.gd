@@ -199,17 +199,8 @@ func _ferry() -> void:
 				_told = "storm"
 				G.say(Lang.t("Шторм: шлюпки ждут, пока стихнет"), "bad")
 			return
-		var real := s._stowed()
-		var hands := aboard()
-		for k in mini(mini(_craft(), 8), mini(ceili(wait.size() / 4.0), hands.size() / 2)):
-			var l := Lighter.launch(s, [], s.depot_at(wait[0]), k, real[k] if k < real.size() else null)
-			l.oar = hands.slice(k * 2, k * 2 + 2)
-			for m: Dictionary in l.oar:
-				m.afloat = true
-			l.at_ship = true
-			l.shuttle = true
-			l.doll()
-			s.boats.append(l)
+		_fetch(s.depot_at(wait[0]), ceili(wait.size() / 4.0), true)
+		if not s.boats.is_empty():
 			mode = "in"
 		return
 	if not s.boats.any(func(l: Lighter) -> bool: return l.shuttle):
@@ -230,17 +221,26 @@ func drive(l: Lighter, dt: float) -> void:
 				if l.at_ship:
 					_deliver(l.crowd, false, l.global_position)
 					l.crowd = []
+					l._step = "sit"
+					l._t = 0.0
+					l.doll()
 				else:
-					l.crowd = ashore().slice(0, maxi(1, l._seats.size() - l.oar.size()))
-					for m: Dictionary in l.crowd:
-						m.afloat = true
-				l._step = "sit"
-				l._t = 0.0
-				l.doll()
-				G.snd.at("thud", l.global_position, -10.0)
+					fetched(l)
 				return
 			l._way[-1] = to
 			l._move(l._way[0], dt)
+
+
+## Шлюпка ткнулась в берег: садятся те, кто ждёт.
+func fetched(l: Lighter) -> void:
+	l.at_ship = false
+	l.crowd = ashore().slice(0, maxi(1, l._seats.size() - l.oar.size() - l.men.size()))
+	for m: Dictionary in l.crowd:
+		m.afloat = true
+	l._step = "sit"
+	l._t = 0.0
+	l.doll()
+	G.snd.at("thud", l.global_position, -10.0)
 
 
 ## Отвалить. У борта и везти больше некого - шлюпку поднимают.
@@ -275,6 +275,7 @@ func empty(l: Lighter, land: bool) -> void:
 
 var cargo := true  # запас лагеря берут с собой
 var _me := false
+var late := false  # не все сели: за остальными ещё ходка
 var _plan := ""  # swim - двое плывут к судну, fetch - шлюпки идут за нами
 
 
@@ -349,7 +350,8 @@ func board(with_me: bool) -> String:
 	var out := _ashore_men()
 	if out.is_empty():
 		return ""
-	var at := s.bank()
+	var home: Dictionary = G.folk.villages.get(s.loan, {})
+	var at := _foot(home) if not home.is_empty() else s.bank()
 	if at != Vector3.INF and not _far(at):
 		if not s.camp.is_empty():
 			s.strike_camp()
@@ -383,6 +385,10 @@ func board(with_me: bool) -> String:
 		_plan = "fetch"
 		_fetch(at, ceili(out.size() / float(Lighter.SEATS)))
 		return Lang.t("С судна идут шлюпки, ждём на берегу")
+	if not home.is_empty() and G.flat(home.p).distance_to(G.flat(at)) < 260.0:
+		for i in ceili(out.size() / float(Lighter.SEATS)):
+			_beach(i, at, null)  # судно деревенское, и лодки у берега её же
+		return ""
 	var k := 0
 	while k * Lighter.SEATS < out.size():
 		var need := Rafting.recipe(s.count)
@@ -406,7 +412,7 @@ func _rowers() -> Array:
 
 
 ## Шлюпки с судна к берегу: на вёслах двое из тех, кто на борту.
-func _fetch(at: Vector3, n: int) -> void:
+func _fetch(at: Vector3, n: int, shuttle := false) -> void:
 	var real := s._stowed()
 	var men := _rowers()
 	var more := aboard()
@@ -429,6 +435,7 @@ func _fetch(at: Vector3, n: int) -> void:
 			m.afloat = true
 		var l := Lighter.launch(s, who, at, k, real[k] if k < real.size() else null)
 		l.oar = oar
+		l.shuttle = shuttle
 		l.doll()
 		s.boats.append(l)
 
@@ -474,8 +481,9 @@ func _embarking() -> void:
 				return
 			G.say(s._go_aboard(_me), "ok")
 		return
-	if s.ashore or not s.boats.is_empty() or mode != "" or s._then != "":
+	if not late or s.ashore or not s.boats.is_empty() or mode != "" or s._then != "" or s.breaker.on():
 		return
+	late = false
 	if s.mates.any(func(m: Dictionary) -> bool:
 			var q := s.person(m)
 			var b := q.brain as Mate if q else null

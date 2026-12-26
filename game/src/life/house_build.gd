@@ -603,9 +603,9 @@ static func _chimneys(k: Arch.Pack, h: Dictionary) -> void:
 			# Труба снаружи на торце: широкая у земли, уже кверху.
 			var x := w * 0.5 + 0.30
 			k.on("wall", 0)
-			for s: Array in [[-0.4, 1.9, 1.5, 0.72], [1.9, top + 0.3, 1.0, 0.66]]:
+			for s: Array in [[-1.4, 1.9, 1.5, 0.72], [1.9, top + 0.3, 1.0, 0.66]]:
 				var hh := float(s[1]) - float(s[0])
-				k.put(Arch.p("ashlar", Vector3(x, float(s[0]) + hh * 0.5, 0), Vector3(float(s[3]), hh, float(s[2])), 0.0, {"pipe": true}), 1.0 + float(s[0]))
+				k.put(Arch.p("ashlar", Vector3(x, float(s[0]) + hh * 0.5, 0), Vector3(float(s[3]), hh, float(s[2])), 0.0, {"pipe": true}), maxf(0.6, 1.0 + float(s[0])))
 			Arch.chimney(k, x, 0.0, top + 0.3, crest, "ashlar", 0.66)
 		"mid":
 			Arch.chimney(k, 0.0, 0.0, top + rise - 0.7, crest, skin, 0.86)

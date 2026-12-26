@@ -146,7 +146,9 @@ func _w(t: Node) -> void:
 	crew.stock.given = true
 	crew.stock.water = 1
 	var b := Magazine.put(v, {"id": "waterbutt", "n": 1, "water": 0.0}, Magazine.butts(v)[0], 1)
-	t.ok(is_same(Berth.level_at(v, b.xf.origin.y), Berth.levels(v)[-1]), "бочка на верхней палубе")
+	# Выше неё в этом месте палубы нет: ют и бак в счёт не идут, бочка стоит у мачты.
+	var row := floori(b.xf.origin.z / 0.25)
+	t.ok(Berth.levels(v).all(func(l: Dictionary) -> bool: return not l.wide.has(row) or float(l.y) < b.xf.origin.y), "бочка на верхней палубе")
 	await t.sec(3.0)
 	t.ok(crew.stock.source().is_empty(), "в открытом море пресной воды нет")
 	# Река под боком: ведро на верёвке из-за борта.
@@ -236,15 +238,17 @@ func _b(t: Node) -> void:
 		return
 	crew._free(man)
 	var far := 0.0
+	var back := false
 	var last := man.global_position
 	for i in 120:
 		await t.sec(0.25)
 		far = maxf(far, man.global_position.distance_to(last))
 		last = man.global_position
 		if not (man.brain as Mate).shore:
+			back = (man.brain as Mate).ship == v  # через миг он уже может пойти за новым ведром
 			break
 	await t.sec(1.0)
-	t.ok(not (man.brain as Mate).shore and (man.brain as Mate).ship == v, "отозванный вернулся на борт сам")
+	t.ok(back, "отозванный вернулся на борт сам")
 	t.ok(far < 3.0, "без скачков: самый длинный шаг %.1f м" % far)
 	var hands := 0
 	for j: Dictionary in crew.stock.jobs:

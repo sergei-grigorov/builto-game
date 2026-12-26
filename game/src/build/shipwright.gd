@@ -652,7 +652,14 @@ static func _pits(s: Yard.Ship, c: Dictionary, rooms: Array, shaft: Dictionary) 
 		for q: Dictionary in rooms:
 			if q.st == "aft" and int(q.k) == 0:
 				var at := L * -0.115
-				out[main + 1] = [{"x0": at - 0.9, "x1": at + 0.9, "z0": -0.65, "z1": 0.65, "crew": false, "lid": true}, {"x0": at + 1.6, "x1": at + 1.6 + Hatch.STAIRS, "z0": -Hatch.CREW * 0.5, "z1": Hatch.CREW * 0.5, "crew": true, "way": "stairs", "e": 1.0}]
+				var deck := [{"x0": at - 0.9, "x1": at + 0.9, "z0": -0.65, "z1": 0.65, "crew": false, "lid": true}]
+				for w: Array in [[at + 1.6, 0.0, 1.0], [at + 1.6, 1.75, 1.0], [at - 1.6 - Hatch.STAIRS, 0.0, -1.0]]:
+					var way := {"x0": float(w[0]), "x1": float(w[0]) + Hatch.STAIRS, "z0": float(w[1]) - Hatch.CREW * 0.5, "z1": float(w[1]) + Hatch.CREW * 0.5, "crew": true, "way": "stairs", "e": float(w[2])}
+					# Низ трапа - на палубу, а не на решётку грузового люка под ним.
+					if not (out.get(main, []) as Array).any(func(k: Dictionary) -> bool: return Hatch.meets(way, k, 0.3)) and Shaped.breadth(s.stations[Yard._segment(s, float(w[0]))], float(c.decks[main + 1])) > absf(float(w[1])) + 0.9:
+						deck.append(way)
+						break
+				out[main + 1] = deck
 	return out
 
 

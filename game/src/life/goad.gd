@@ -15,6 +15,8 @@ var _was := -1.0
 var _from := 0.0
 var _gone := 0.0
 var _t := 0.0
+var _at := Vector3.ZERO
+var _round := 0.0  # сколько уже идёт в обход
 var _mark: Node3D = null
 
 
@@ -24,6 +26,8 @@ func reset() -> void:
 	_was = -1.0
 	_gone = 0.0
 	_t = 0.0
+	_at = G.player.global_position
+	_round = 0.0
 
 
 ## Кадр под конвоем: to - куда велено идти, who - кто ведёт. Пусто - идёт, "call" - окрик, "last" - последнее слово, "hit" - пора
@@ -47,6 +51,15 @@ func push(to: Vector3, who: Node3D, dt: float, wait: Array = PATIENCE) -> String
 		_gone += step * s
 		if _gone > 6.0:
 			nag = 0  # пошёл - прежнее забыто
+	# Дом или забор на прямой: в обход идут боком, а то и прочь, и это не ослушание.
+	var went := G.flat(p - _at).length() / s
+	_at = p
+	if step <= 0.5 and went > 0.8 and not G.ray(p + Vector3(0, 1.0, 0), to + Vector3(0, 1.0, 0), G.LAYER_BUILD).is_empty():
+		_round += s
+		if _round < 25.0:
+			return ""
+	elif step > 0.5:
+		_round = maxf(0.0, _round - s)
 	return nudge(step > 0.5, s * (2.5 if step < -0.8 else 1.0), wait)
 
 

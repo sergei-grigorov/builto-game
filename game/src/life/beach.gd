@@ -173,6 +173,8 @@ static func _used(v: Dictionary) -> Array:
 	if v.has("prison"):
 		out.append([v.prison[0][0], v.prison[0][2], 7.0])
 	out.append([v.fire.x, v.fire.z, 7.0])
+	if v.get("shore") == null:
+		return out  # деревня без воды
 	var s: Array = v.shore
 	var d := Vector2(cos(float(s[2])), sin(float(s[2])))
 	for i in range(-3, 7):
@@ -195,6 +197,8 @@ static func _used(v: Dictionary) -> Array:
 
 func _survey(v: Dictionary) -> void:
 	_asked[v.id] = true
+	if v.get("shore") == null:
+		return
 	var used := _used(v)
 	var rank := _rank(v)
 	var port := v.has("port")

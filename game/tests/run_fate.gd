@@ -23,7 +23,7 @@ func run(t: Node, seed_v: int) -> void:
 		for v in all:
 			var r := Fate.birth(v)
 			n[r] += 1
-			if v.shore != null and Harbor.water(v, 14.0) > 1.8:
+			if v.get("shore") != null and Harbor.water(v, 14.0) > 1.8:
 				deep[r] += 1
 			var d := Fate.doom(v)
 			old += int(d < 0.0)

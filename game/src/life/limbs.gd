@@ -102,6 +102,7 @@ func _dissolve(was: Mesh) -> void:
 		return
 	if _melts.is_empty():
 		var code: String = (load("res://shaders/person.gdshader") as Shader).code
+		code = code.replace("#include \"", "#include \"res://shaders/").replace("res://shaders/res://", "res://")  # у собранного на ходу нет своей папки
 		code = code.replace("varying vec3 paint;", "instance uniform float melt = 0.0;\nuniform bool gone;\nvarying vec3 paint;")
 		code = code.replace("void fragment() {", "void fragment() {\n\tif (!for_shade(CAMERA_VISIBLE_LAYERS) && (melt > fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) == gone) discard;")
 		var sh := Shader.new()

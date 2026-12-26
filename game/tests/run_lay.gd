@@ -82,7 +82,7 @@ func run(t: Node, seed_v: int) -> void:
 		var n0 := _near(at)
 		var said := false
 		Engine.time_scale = 2.0
-		for k in 45:
+		for k in 75:
 			G.sky.time = floorf(G.sky.time) + 0.4
 			G.sky.rain = 0.0
 			G.folk._ruins(v)

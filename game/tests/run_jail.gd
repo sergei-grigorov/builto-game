@@ -22,10 +22,19 @@ func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
 	var side := 1.0
 	var t := 0.0
 	var tick := 0.0
+	var way := []
+	var tries := 0
 	while t < limit:
 		var d := (to - P.global_position) * Vector3(1, 0, 1)
 		if d.length() < near:
 			break
+		# Дома на дороге обходит, как обошёл бы человек.
+		if way.is_empty() or fmod(t, 2.0) < 0.1:
+			var v := G.folk.at(P.global_position, 160.0)
+			way = Array(Route.around(P.global_position, to, Detour.near(P.global_position, to) + (Route.yards(v, P.global_position) if not v.is_empty() else [])))
+		while way.size() > 1 and G.flat(P.global_position - (way[0] as Vector3)).length() < 0.6:
+			way.pop_front()
+		d = ((way[0] as Vector3) - P.global_position) * Vector3(1, 0, 1)
 		P.energy = 100.0
 		P.yaw = atan2(-d.x, -d.z) + (side * 1.2 if bend > 0.0 else 0.0)
 		P.stick = Vector2(0, -1)
@@ -36,10 +45,24 @@ func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
 		if tick > 1.0:
 			tick = 0.0
 			if G.flat(P.global_position - last).length() < 0.5 and bend <= 0.0:
-				bend = 1.6
+				# Упёрся: в сторону, а если и там тупик - в другую и дальше.
+				tries += 1
+				bend = 0.8 + 0.6 * tries
 				side = -side
+				if tries == 3:
+					var e := P.global_position + Vector3(0, 0.7, 0)
+					var by := []
+					for id in G.build.structure.near(e, 2.2):
+						var p: Build.Piece = G.build.parts.get(id)
+						if p:
+							by.append("%s %s жителей %d" % [p.item, p.xf.origin.snappedf(0.1), p.folk])
+					print("    упёрся: стоит %s, рядом %s, постройки %s" % [P.global_position.snappedf(0.1), by.slice(0, 6), G.folk.at(P.global_position, 160.0).get("done", [])])
 			last = P.global_position
 	P.stick = Vector2.ZERO
+	if t >= limit and G.flat(P.global_position - to).length() >= near + 0.3:
+		var e := P.global_position + Vector3(0, 0.7, 0)
+		var hit := G.ray(e, e + ((way[0] as Vector3) - P.global_position).normalized() * 1.5, G.SOLID) if not way.is_empty() else {}
+		print("    не дошёл: стоит %s, цель %s, дорога %s, упёрся в %s, рука на месте %s, экран %s" % [P.global_position.snappedf(0.1), to.snappedf(0.1), way.slice(0, 4), T.tell(hit.get("collider")), P.is_physics_processing(), G.hud.name_open])
 	return G.flat(P.global_position - to).length() < near + 0.3
 
 

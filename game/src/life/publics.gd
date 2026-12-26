@@ -26,7 +26,7 @@ static var T: Dictionary = {
 		["porch", Vector3(0, 0, -1.35), 2.2, 1.3, 2.25],
 		["cupola", Vector3(0, 4.9, 0.9), 0.95, 0.9, 1.3, true],
 		["altar", Vector3(0, 0.06, 2.0), 1.1],
-		["row", "bench", Vector3(0, 0.29, 0.3), Vector3(0, 0, -0.95), 2, Vector3(1.4, 0.46, 0.34)]],
+		["row", "bench", Vector3(-1.05, 0.29, 0.3), Vector3(0, 0, -0.95), 2, Vector3(1.1, 0.46, 0.34)], ["row", "bench", Vector3(1.05, 0.29, 0.3), Vector3(0, 0, -0.95), 2, Vector3(1.1, 0.46, 0.34)]],
 		"spots": [["pray", Vector3(0.9, 0.1, 1.0), PI]]},
 	"church_wood": {"n": "Деревянная церковь", "size": Vector2(6.9, 13.8), "plot": Vector2(12, 20), "tall": 15.0, "floors": 1, "do": [
 		["box", Vector3(0, 0, -5.0), 3.4, 3.2, 5.7, "log", {"f": [["door", 0, 0, 1.0, 2.0]], "l": [["win", 0, 3.6, 0.6, 0.9]], "r": [["win", 0, 3.6, 0.6, 0.9]], "skip": "b"}],
@@ -121,16 +121,16 @@ static var T: Dictionary = {
 		"spots": [["host", Vector3(0.0, 0.1, 1.62), PI]]},
 	"windmill": {"n": "Ветряная мельница", "size": Vector2(6.6, 6.6), "plot": Vector2(14, 14), "tall": 11.5, "floors": 3, "apart": true, "wind": [Vector3(0, 8.95, -3.35), 5.0], "do": [
 		["drum", O, 3.05, 2.15, 3, 2.7], ["ground", O, 4.0, 4.0],
-		["deck", Vector3(0, 2.62, 0), 3.6, 4.0, 1.1, 5.6], ["deck", Vector3(0, 5.45, 0), 3.2, 3.4, 1.0, 5.0],
-		["rungs", Vector3(1.2, 0.06, 1.85), 2.9], ["rungs", Vector3(1.05, 2.75, 1.55), 2.9],
+		["deck", Vector3(0, 2.76, 0), 3.6, 4.0, 1.1, 5.6], ["deck", Vector3(0, 5.45, 0), 3.2, 3.4, 1.0, 5.0],
+		["rungs", Vector3(1.2, 0.06, 1.85), 2.9], ["rungs", Vector3(1.05, 2.85, 1.55), 2.8],
 		["ringbeam", Vector3(0, 8.1, 0), 2.2],
 		["cap", Vector3(0, 8.2, 0), 4.7, 5.0, 2.5],
-		["stones", Vector3(-0.5, 5.5, -0.2)], ["sacks", Vector3(-1.1, 0.06, 0.9)], ["sacks", Vector3(-1.0, 2.71, 0.6)]],
+		["stones", Vector3(-0.5, 5.5, -0.2)], ["sacks", Vector3(-1.1, 0.06, 0.9)], ["sacks", Vector3(-1.0, 2.85, 0.6)]],
 		"spots": [["mill", Vector3(0.6, 0.1, -0.4), 1.5]]},
 	"windmill_post": {"n": "Мельница-столбовка", "size": Vector2(5.0, 5.2), "plot": Vector2(12, 13), "tall": 11.0, "floors": 2, "apart": true, "wind": [Vector3(0, 6.95, -2.75), 4.35], "do": [
 		["crib", O, 4.6, 2.4], ["trunk", Vector3(0, -0.4, 0), 3.0],
 		["ground", Vector3(0, 2.86, 0), 3.4, 3.8],
-		["box", Vector3(0, 2.90, 0), 3.4, 3.8, 5.1, "plank", {"b": [["door", 0, 0, 1.0, 2.0], ["win", 0, 3.3, 0.6, 0.6]], "l": [["win", 0, 1.2, 0.6, 0.6]], "r": [["win", 0, 3.3, 0.6, 0.6]]}, "", 0.12],
+		["box", Vector3(0, 2.90, 0), 3.4, 3.8, 5.1, "plank", {"b": [["door", 0, 0, 1.0, 2.0], ["win", 1.05, 3.3, 0.6, 0.6]], "l": [["win", 0, 1.2, 0.6, 0.6]], "r": [["win", 0, 3.3, 0.6, 0.6]]}, "", 0.12],
 		["deck", Vector3(0, 5.3, 0), 3.2, 3.4, 0.95], ["rungs", Vector3(1.15, 2.95, 1.6), 2.5],
 		["gable", Vector3(0, 8.0, 0), 3.4, 3.8, 1.9, "shingle", "plank"],
 		["steps", Vector3(0, -0.2, 5.1), Vector3(0, 2.92, 2.0), 1.1],
@@ -721,7 +721,7 @@ class Kit_:
 		var nx := maxi(1, roundi(w / 5.0))
 		for i in n:
 			for j in nx:
-				put(item, at + Vector3(((j + 0.5) / nx - 0.5) * w, 0.03, ((i + 0.5) / n - 0.5) * d), Vector3(w / nx - 0.004, 0.06, d / n - 0.004), 0.0, {} if item == "plank" else {"pipe": true})
+				put(item, at + Vector3(((j + 0.5) / nx - 0.5) * w, 0.03, ((i + 0.5) / n - 0.5) * d), Vector3(w / nx - 0.004, 0.06, d / n - 0.004), 0.0, {"cab": 2} if item == "plank" else {"pipe": true})
 
 	func beams(at: Vector3, w: float, d: float, n: int, girth := 0.22) -> void:
 		for i in n:
@@ -763,7 +763,7 @@ class Kit_:
 	func deck(at: Vector3, w: float, d: float, gap: float, reach := 0.0) -> void:
 		var n := 3 if d < 3.6 else 5
 		for i in n:
-			put("beam", at + Vector3(lerpf(-0.42, 0.5, i / (n - 1.0)) * (w - gap) - gap * 0.5, -0.14 if d < 3.6 else -0.24, 0), Vector3(reach if reach > 0.0 else d + 0.04, 0.28 if d < 3.6 else 0.36, 0.26 if d < 3.6 else 0.32), PI * 0.5, {"nail": true})
+			put("beam", at + Vector3(lerpf(-0.42, 0.5, i / (n - 1.0)) * (w - gap) - gap * 0.5, -0.14 if d < 3.6 else -0.24, 0), Vector3(reach if reach > 0.0 else d + 0.04, 0.28 if d < 3.6 else 0.36, 0.26 if d < 3.6 else 0.32), PI * 0.5, {"nail": true, "cab": 6 if reach > 0.0 else 1})
 		if gap <= 0.0:
 			put("plank", at + Vector3(0, 0.04, 0), Vector3(w, 0.09, d), 0.0, {"nail": true})
 			return
@@ -1268,7 +1268,7 @@ class Kit_:
 
 	## Столб, на котором поворачивается вся мельница, балки под полом и вал крыльев.
 	func trunk(at: Vector3, h: float) -> void:
-		post(at, h, 0.62, "log")
+		post(at + Vector3(0, 0.38, 0), h - 0.12, 0.62, "log", {"nail": true})  # от цоколя до самого пола
 		for s: float in [-1.0, 1.0]:
 			put("beam", at + Vector3(s * 1.5, 3.10, 0), Vector3(3.8, 0.30, 0.28), PI * 0.5, {"nail": true})
 			put("beam", at + Vector3(0, 3.0, s * 1.2), Vector3(3.5, 0.26, 0.26), 0.0, {"nail": true})

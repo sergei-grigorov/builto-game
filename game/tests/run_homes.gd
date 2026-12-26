@@ -20,6 +20,9 @@ func run(t: Node, seed_v: int) -> void:
 	F.era = {"brick": true, "iron": true, "tiles": true}
 	for k: String in ["jail", "stone2", "stone3", "store", "barrack", "tall", "tower3", "manor", "barn", "cellar", "loft"]:
 		v.erase("next")
+		if k == "loft" and F._old_house(v, "loft") < 0:
+			print("    надстраивать нечего: во дворах дома из каталога")
+			continue
 		var was: int = F.homes(v)
 		var n0: int = G.build.parts.size()
 		_start(F, v, k)

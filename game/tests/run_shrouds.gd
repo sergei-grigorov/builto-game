@@ -91,20 +91,22 @@ func _climb(t: Node, v: Vehicle, name: String, side: float) -> void:
 	t.ok(P.climbing and top > 0.9, "%s: долез до верха, доля пути %.2f, поднялся на %.1f м" % [tag, top, best - y0])
 	# Спускаемся до реи и переходим на неё.
 	var got := false
+	# У шлюпа с косым парусом рей нет вовсе: переходить не на что, только спуститься.
+	var yards := v.rig.spars.any(func(p: Build.Piece) -> bool: return p.fix == "yard" and not p.data.get("blind", false))
 	P.stick = Vector2(0, 1)
-	for i in 60:
+	for i in 60 if yards else 0:
 		await t.sec(0.1)
 		if not Climb.yard(P.global_position + Vector3(0, 0.9, 0), Climb.STEP).is_empty():
 			P.stick = Vector2(1, 0)
 			await t.sec(0.3)
 			got = P._held.has("along")
 			break
-	t.ok(got, tag + ": перешёл с вант на рею")
+	t.ok(got or not yards, tag + (": перешёл с вант на рею" if yards else ": рей у него нет"))
 	if side > 0.0:
 		await t.shot("sr_%s_yard" % name)
 	P.stick = Vector2.ZERO
 	await t.sec(0.6)
-	t.ok(P.climbing and P._held.has("along"), tag + ": на рее держится и без движения")
+	t.ok(P.climbing and (P._held.has("along") or not yards), tag + (": на рее держится и без движения" if yards else ": на вантах держится и без движения"))
 	P.stick = Vector2(0, 1)
 	for i in 80:
 		await t.sec(0.1)

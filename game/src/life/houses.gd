@@ -219,7 +219,7 @@ static func stand(id: String, t: Transform3D, _style := "", no := 0) -> Dictiona
 		var s := Quarter._foot(key)
 		list.append(["block", Transform3D(Basis.IDENTITY, Vector3(0, -0.9, 0)), Vector3(s.x, 1.8, s.y), {}])
 		if f > 0.0:
-			list.append(["block", Transform3D(Basis.IDENTITY, Vector3(0, -0.9, -(s.y + f) * 0.5)), Vector3(s.x, 1.8, f), {}])
+			list.append(["block", Transform3D(Basis.IDENTITY, Vector3(0, -1.8, -(s.y + f) * 0.5)), Vector3(s.x, 3.6, f), {}])
 		var x := (h.rooms[0].door as Vector3).x
 		for i in 3:
 			list.append(["block", Transform3D(Basis.IDENTITY, Vector3(x, -0.95 - i * 0.2, -s.y * 0.5 - f - 0.17 - i * 0.34)), Vector3(1.6, 1.5, 0.36), {}])

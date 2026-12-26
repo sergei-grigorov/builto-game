@@ -445,7 +445,13 @@ dockside o 0.6
 dockside n 0.6
 load h 4
 play bvhckrg 14 =2400
+play bvhckrg 14 =2400 @11
+play bvhckrg 14 =2400 @23
 play psnl 8 =1800
+play psnl 8 =1800 @11
+play kg 8 =1800
+lives f 12 =3000
+lives f5 6 =2400
 play lwx 7 =1800
 play omdjf 6 =1800
 defend 1 16 =1700

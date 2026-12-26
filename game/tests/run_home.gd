@@ -17,8 +17,8 @@ func _house(t: Node, at: Vector3) -> void:
 	await t.sec(1.0)
 	G.build.add("block", Transform3D(Basis.IDENTITY, o + Vector3(0, -0.6, 0)), Vector3(5.9, 1.2, 5.4), {}, true)
 	for q: Array in Blueprint.house("log", "thatch", 4.6, 4.2, 2.4, 0):
-		if (q[3] as Dictionary).has("fire"):
-			continue  # очаг - не деталь постройки
+		if (q[3] as Dictionary).has("room"):
+			continue  # проверяем стены и пол, а не обстановку
 		q[3].folk = 1
 		G.build.add(q[0], Transform3D(Basis.IDENTITY, o) * q[1], q[2], q[3], true)
 	await t.sec(1.0)
@@ -41,9 +41,15 @@ func run(t: Node, seed_v: int) -> void:
 	await _house(t, home + Vector3(9, 0, 3))
 	var all := G.build.parts.size()
 	# Толчок расчёту: всё, что построено правильно, стоит.
+	var kept := {}
 	for id: int in G.build.parts:
 		G.build._dirty[id] = true
+		var p: Build.Piece = G.build.parts[id]
+		kept[id] = "%s %s %s от дома %s, лот %s" % [p.item, p.size.snappedf(0.01), str(p.data).left(120), (p.xf.origin - o).snappedf(0.1), p.data.get("lot", "")]
 	await t.sec(2.5)
+	for id: int in kept:
+		if not G.build.parts.has(id):
+			print("    упало ", kept[id])
 	t.ok(G.build.parts.size() == all, "целый дом стоит сам: %d из %d" % [G.build.parts.size(), all])
 	# Пол снимаем по одной доске.
 	await t.put(o + Vector3(0, 0.1, 0.6))

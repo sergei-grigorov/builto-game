@@ -1281,21 +1281,23 @@ func lay_keel(l := 9.0) -> String:
 	c.y = G.world.top(c.x, c.z)
 	var st := {"id": "keel", "n": 1, "l": l}
 	var q := Yard._plan_keel(st, {"position": c, "normal": Vector3.UP}, null, yaw)
-	if sl.is_empty() and (q.bad != "" or _hot(c, l * 0.5)):
+	if sl.is_empty() and (q.bad != "" or _hot(c, l * 0.5) or _tight(c, l, yaw)):
 		# Под ногами косогор или рядом огонь - ищут место ровнее неподалёку, а не отказываются от всей постройки.
 		var g := _even(c, l, yaw)
 		if not g.is_empty():
 			var go := G.flat(g.at).distance_to(G.flat(c))
-			var hot: bool = q.bad == ""
+			var hot: bool = q.bad == "" and _hot(c, l * 0.5)
+			var tight: bool = q.bad == "" and not hot
 			q = Yard._plan_keel(st, {"position": g.at, "normal": Vector3.UP}, null, g.yaw)
 			if q.bad == "":
 				if go > 1.0:
-					G.say((Lang.t("%s: здесь огонь, киль положим в стороне, %d м %s") if hot else Lang.t("%s: здесь неровно, киль положим рядом, %d м %s")) % [word(), ceili(go), Vehicle.side_of((g.at - c).normalized())], "ok")
+					G.say((Lang.t("%s: здесь огонь, киль положим в стороне, %d м %s") if hot else Lang.t("%s: здесь тесно, киль положим рядом, %d м %s") if tight else Lang.t("%s: здесь неровно, киль положим рядом, %d м %s")) % [word(), ceili(go), Vehicle.side_of((g.at - c).normalized())], "ok")
 				c = g.at
 	if q.bad != "":
 		return q.bad
 	site = {"keel": q, "at": c, "need": {"log": ceili((l - 4.0) / 3.0) + 1}}
-	depot = c + (p.look() * Vector3(1, 0, 1)).normalized() * 3.6 if sl.is_empty() else c + (sl.dir as Vector3).cross(Vector3.UP) * _beside(l)
+	# Склад сбоку: киль ложится вдоль взгляда, и впереди брёвна оказались бы под самым корпусом.
+	depot = c + (((q.xf as Transform3D).basis.x if sl.is_empty() else sl.dir as Vector3) * Vector3(1, 0, 1)).normalized().cross(Vector3.UP) * _beside(l)
 	depot.y = G.world.top(depot.x, depot.z)
 	return ""
 
@@ -1333,10 +1335,23 @@ func _even(c: Vector3, l: float, yaw: float) -> Dictionary:
 					ok = ok and hi - lo < 1.2 and (w < -900.0 or w < g) and (j % 2 or G.build.structure.near(Vector3(o.x, g + 0.6, o.z), 1.6).is_empty())
 					if not ok:
 						break
+				ok = ok and not _tight(p, l, turn)
 				if ok and Slip.look(p, l, l * 0.5 + maxf(l * 1.5, 12.0)).bad == "" or ok and Slip.anywhere:
 					return {"at": p, "yaw": turn}
 		r += 3.0
 	return {}
+
+
+## Тесно ли килю: у борта с каждой стороны нужен проход, иначе за домом или забором люди не обойдут стройку.
+func _tight(c: Vector3, l: float, yaw: float) -> bool:
+	var x := Basis(Vector3.UP, yaw + PI * 0.5).x
+	var side := x.cross(Vector3.UP)
+	for i in 5:
+		for e: float in [-1.0, 0.0, 1.0]:
+			var o := c + x * l * (i / 4.0 - 0.5) + side * e * _beside(l)
+			if not G.build.structure.near(Vector3(o.x, G.world.top(o.x, o.z) + 0.6, o.z), 1.6).is_empty():
+				return true
+	return false
 
 
 ## Склад стройки сбоку от судна, не под его бортом.
@@ -2697,7 +2712,8 @@ func _go_aboard(with_me: bool) -> String:
 		while k < boats.size() and boats[k].men.size() + boats[k].oar.size() >= boats[k]._seats.size():
 			k += 1
 		if k >= boats.size():
-			break  # остальных возьмут следующей ходкой
+			passage.late = true  # остальных возьмут следующей ходкой
+			break
 		boats[k].men.append(out[i])
 	for k in boats.size():
 		boats[k].trip = false

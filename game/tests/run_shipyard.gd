@@ -1325,6 +1325,8 @@ func _ways(t: Node) -> void:
 func _blaze(t: Node) -> void:
 	var y := await _hull(t, 7.0, ["ribs"], "sloop")
 	var s := y.s
+	if s.mates.is_empty():
+		_hire(s, 1, y.at + Vector3(0, 0, 9))  # без людей верфь стоит
 	y.whole()
 	await t.sec(1.0)
 	t.ok(not "keel" in y.line and "skin" in y.line, "стройка идёт: %s" % str(y.line))

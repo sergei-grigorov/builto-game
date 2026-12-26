@@ -107,6 +107,8 @@ func run(tt: Node, seed_v: int) -> void:
 	await t.put(t.ground(o.x + side.x * 7.0 - d.x * 2.0, o.z + side.z * 7.0 - d.z * 2.0) + Vector3(0, 0.3, 0))
 	await t.aim(base.origin + Vector3(0, 1.6, 0))
 	await t.shot("y_yard1")
+	# Рядом бывают и чужие суда: своё - то, которого раньше не было.
+	var before: Array = G.game.vehicles.get_children()
 	# Выбиваем подпорки молотком.
 	t.hold("hammer_stone")
 	var left := -1
@@ -129,10 +131,10 @@ func run(tt: Node, seed_v: int) -> void:
 		if not await t.do("Выбить подпорку"):
 			G.build.knock(p.id)
 		await t.sec(0.3)
-	t.ok(G.game.vehicles.get_child_count() == 1, "без подпорок корпус стал судном")
-	if G.game.vehicles.get_child_count() == 0:
+	var v := _mine(base.origin, before)
+	t.ok(v != null, "без подпорок корпус стал судном")
+	if v == null:
 		return
-	var v: Vehicle = G.game.vehicles.get_child(0)
 	await t.put(t.ground(o.x + side.x * 7.0 + d.x * 3.0, o.z + side.z * 7.0 + d.z * 3.0) + Vector3(0, 0.6, 0))
 	await t.aim(v.global_position)
 	for i in 24:
@@ -179,3 +181,10 @@ func _shore() -> Array:
 				bs = cur
 				best = [p, d, (p.y - y1) / 7.0]
 	return best
+
+
+func _mine(at: Vector3, before: Array) -> Vehicle:
+	for q: Vehicle in G.game.vehicles.get_children():
+		if not q in before and G.flat(q.global_position).distance_to(G.flat(at)) < 15.0:
+			return q
+	return null

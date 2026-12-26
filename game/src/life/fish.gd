@@ -18,6 +18,7 @@ var _place := Vector3.ZERO  # своё место в косяке
 var _check := 0.0
 var _low := -999.0
 var _top := 0.0
+var _out := Vector3.ZERO  # прочь от борта: сквозь корпус не плавают
 
 
 func setup(k: String, lead: Fish = null) -> void:
@@ -75,6 +76,10 @@ func _process(dt: float) -> void:
 		else:
 			_low = floor_y + 0.35
 			_top = l - 0.35
+		_out = _under(to)
+	if _out != Vector3.ZERO:
+		_goal = global_position + _out
+		sp = 3.6
 	if _low > -900.0:
 		_goal.y = clampf(_goal.y, _low, maxf(_low, _top))
 	var dir := (_goal - global_position)
@@ -84,6 +89,18 @@ func _process(dt: float) -> void:
 	if _v.length() > 0.05:
 		var b := Basis.looking_at(_v.normalized() if absf(_v.normalized().y) < 0.95 else Vector3.FORWARD)
 		global_basis = b * Basis(Vector3.UP, sin(Time.get_ticks_msec() * 0.012 * (1.0 + _v.length()) + get_instance_id() % 9) * 0.16)
+
+
+## Впереди корпус судна: куда от него свернуть, вбок и вниз под киль. Ноль - путь чист.
+func _under(to: Vector3) -> Vector3:
+	for n in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v == null or v.global_position.distance_squared_to(to) > v._len * v._len * 0.5:
+			continue
+		if v.keeps_dry(to) or v.keeps_dry(global_position):
+			var side := v.to_local(global_position).x
+			return v.global_basis.x * (3.0 if side >= 0.0 else -3.0) + Vector3(0, -2.0, 0)
+	return Vector3.ZERO
 
 
 func hurt(dmg: float, _from: Vector3, _who: Node3D) -> void:

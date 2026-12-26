@@ -623,7 +623,7 @@ func _wait() -> void:
 ## Игрок в воде: за ним идёт ближняя свободная шлюпка. ship - судно ещё на плаву, и сквозь него не плывут. true - пошла.
 func _reach_me(v: Vehicle = null) -> bool:
 	var p := G.player
-	if p.dead or p.vehicle != null or p.is_on_floor() or Seaway.depth(p.global_position) <= 0.8 or v != null and rides(v) or boats.any(func(l: Lifeboat) -> bool: return l.me or l._want == p):
+	if p.dead or p.vehicle != null or p.is_on_floor() and not p.in_water or Seaway.depth(p.global_position) <= 0.8 or v != null and rides(v) or boats.any(func(l: Lifeboat) -> bool: return l.me or l._want == p):
 		return false
 	var best: Lifeboat = null
 	for l in boats:
@@ -706,6 +706,8 @@ func _pick() -> void:
 			return free[0] if not free.is_empty() and free[0].global_position.distance_to(at) < 260.0 else null
 		if _reach_me():
 			return
+		if cap == "stay" and not p.dead and p.vehicle == null and Seaway.depth(p.global_position) > 0.8 and by.call(p.global_position) != null and not boats.any(func(l: Lifeboat) -> bool: return l.me):
+			return  # капитан ещё не вынырнул: без него не уходят
 		for m: Dictionary in s.mates:
 			var q := s.person(m)
 			if q == null or holds(m) or Seaway.depth(q.global_position) < 0.8:

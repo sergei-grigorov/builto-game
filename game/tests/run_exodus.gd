@@ -52,6 +52,16 @@ func _pile(t: Node, v: Dictionary) -> void:
 	print("    ", P.acts.label, " ", t.names())
 	await t.shot("ex_pile0")
 	c.set_process(true)
+	await t.sec(0.5)
+	for i in 8:  # с одной стороны может стоять дом: подходим с той, откуда кучу видно
+		var o := Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * 2.6
+		var h: Vector3 = c.heap.global_position
+		await t.put(Vector3(h.x + o.x, G.world.top(h.x + o.x, h.z + o.z) + 0.3, h.z + o.z))
+		await t.aim(c.heap.to_global(SitePile.spot(c.raw(), 0)))
+		if P.acts.target == c.heap:
+			break
+	print("    ", P.acts.label, " | ", P.acts.target == c.heap, " ", c.pile)
+	was = all.call()
 	await t.do("Положить")
 	t.ok(P.acts.target is SitePile or all.call() > was, "смотрим на кучу деревни")
 	t.ok(all.call() > was + 0.2, "легло в кучу: %.1f -> %.1f" % [was, all.call()])
@@ -80,8 +90,8 @@ func _house(t: Node, v: Dictionary) -> void:
 	var none: Dictionary = G.folk.deeds.find(v)
 	t.ok(none.is_empty(), "пока своего дома нет")
 	for q: Array in Blueprint.house("log", "thatch", 4.6, 4.2, 2.4, 0):
-		if (q[3] as Dictionary).has("fire"):
-			continue  # очаг - не деталь постройки
+		if (q[3] as Dictionary).has("room"):
+			continue  # проверяем стены и пол, а не обстановку
 		var d: Dictionary = q[3].duplicate()
 		d.erase("folk")
 		G.build.add(q[0], Transform3D(Basis.IDENTITY, at) * (q[1] as Transform3D), q[2], d, true)
@@ -101,8 +111,8 @@ func _house(t: Node, v: Dictionary) -> void:
 	at += Vector3(9, 0, 0)
 	at.y = G.folk._slope(at, 3.4).y
 	for q: Array in Blueprint.house("log", "thatch", 4.6, 4.2, 2.4, 0):
-		if (q[3] as Dictionary).has("fire"):
-			continue  # очаг - не деталь постройки
+		if (q[3] as Dictionary).has("room"):
+			continue  # проверяем стены и пол, а не обстановку
 		var d: Dictionary = q[3].duplicate()
 		d.erase("folk")
 		G.build.add(q[0], Transform3D(Basis.IDENTITY, at) * (q[1] as Transform3D), q[2], d, true)
@@ -150,10 +160,10 @@ func _left(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary) -> void:
 	var spot: Vector3 = s.camp.at
 	print("    лагерь от выбранного места: %.1f м" % spot.distance_to(c))
 	s._wait_out()
-	t.ok(s.mates.is_empty() and ex.bands.size() == 1, "решили, что их бросили")
+	t.ok(s.mates.is_empty() and ex.bands.any(func(q: Dictionary) -> bool: return q.kind == "left"), "решили, что их бросили")
 	if ex.bands.is_empty():
 		return
-	var b: Dictionary = ex.bands[0]
+	var b: Dictionary = ex.bands.filter(func(q: Dictionary) -> bool: return q.kind == "left")[-1]  # в округе ходят и чужие ватаги
 	t.ok(b.to == v.id, "идут в знакомую деревню")
 	await t.sec(1.5)
 	t.ok((ex._men.get(b.id, []) as Array).size() == 4, "людей видно: %d" % (ex._men.get(b.id, []) as Array).size())
@@ -232,7 +242,7 @@ func _idle(t: Node, v: Dictionary) -> void:
 			left = i
 			break
 	t.ok(left > 18, "ушли сами на %.1f день: осталось %d" % [left * 0.25, s.mates.size()])
-	t.ok(G.folk.exodus.bands.size() == 1 and G.folk.exodus.bands[0].kind == "bored", "идут к людям: %s" % G.folk.exodus.bands[0].to)
+	t.ok(G.folk.exodus.bands.any(func(q: Dictionary) -> bool: return q.kind == "bored"), "идут к людям: %s" % [G.folk.exodus.bands.map(func(q: Dictionary) -> String: return "%s %s" % [q.kind, q.to])])
 	G.folk.exodus.bands.clear()
 
 
@@ -360,7 +370,7 @@ func _sea(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary, only: String) -
 		ship.moored = true
 	for i in 30:
 		await t.sec(0.5)
-		if not ex.boats.is_empty() or not ex.bands.is_empty():
+		if not ex.boats.is_empty():  # чужие ватаги в округе не в счёт
 			break
 	print("    ", ex.boats.size(), " ", ex.bands.size(), " берег ", Exodus.shore_near(ship.global_position), " сошли ", crew.ashore, " лодки ", crew.boats.size(), " на борту ", crew.mates.size(), " ", crew.mates.has(m), " ", G.folk.fleet.crews().size())
 	t.ok(not ex.boats.is_empty(), "спускают шлюпку")
@@ -384,18 +394,21 @@ func _sea(t: Node, Y: RefCounted, _O: RefCounted, v: Dictionary, only: String) -
 	Engine.time_scale = 1.0
 	t.ok(ex.boats.is_empty() and ex.bands.size() + G.folk.born.size() > 0, "высадились")
 	await t.sec(2.0)
-	if not ex.bands.is_empty():
-		ex.bands[0].to = ""
-		ex.bands[0].way = []
-		await Y._look(t, G.vec(ex.bands[0].at) + Vector3(0, 0.8, 0), Vector3(6, 3.5, 6), "ex_shore")
+	var ours := ex.bands.filter(func(q: Dictionary) -> bool: return (q.men as Array).size() == gone and G.flat(G.vec(q.at)).distance_to(G.flat(ship.global_position)) < 260.0)
+	var b0: Dictionary = ours[-1] if not ours.is_empty() else {}  # в округе ходят и чужие ватаги
+	if not b0.is_empty():
+		b0.to = ""
+		b0.way = []
+		await Y._look(t, G.vec(b0.at) + Vector3(0, 0.8, 0), Vector3(6, 3.5, 6), "ex_shore")
 	for i in 40:
-		if ex.bands.is_empty():
+		if not ex.bands.any(func(q: Dictionary) -> bool: return is_same(q, b0)):
 			break
 		G.sky.time += 0.02 if G.sky.hour() < 18.0 else 0.4
 		await t.sec(0.3)
-	t.ok(ex.bands.is_empty(), "нашли место")
+	t.ok(not ex.bands.any(func(q: Dictionary) -> bool: return is_same(q, b0)), "нашли место")
 	if not G.folk.born.is_empty():
-		var w: Dictionary = G.folk.villages[G.folk.born[-1]]
+		var bad := G.folk.born.filter(func(id: String) -> bool: return int(G.folk.villages[id].rep) <= -60)
+		var w: Dictionary = G.folk.villages[bad[-1] if not bad.is_empty() else G.folk.born[-1]]
 		t.ok(int(w.rep) <= -60 and int(w.pop) == gone, "%s: репутация %d, жителей %d" % [w.name, int(w.rep), int(w.pop)])
 		P.global_position = w.p + Vector3(0, 14, 12)
 		await t.sec(5.0)

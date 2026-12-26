@@ -182,8 +182,8 @@ static func loot() -> Dictionary:
 ## Глубокое место впереди по курсу на таком расстоянии.
 func _spot(v: Vehicle, far: float) -> Vector3:
 	var fw := -v.global_basis.z
-	for i in 12:
-		var d := fw.rotated(Vector3.UP, G.rng.randf_range(-1.1, 1.1))
+	for i in 36:
+		var d := fw.rotated(Vector3.UP, G.rng.randf_range(-1.1, 1.1) * (1.0 if i < 12 else 2.8))  # впереди берег - придёт с другой стороны
 		var p := v.global_position + d * far * G.rng.randf_range(0.85, 1.15)
 		if G.world.height(p.x, p.z) < -5.5:
 			return Vector3(p.x, 0, p.z)

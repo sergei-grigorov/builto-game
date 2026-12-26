@@ -218,6 +218,9 @@ func _physics_process(dt: float) -> void:
 					G.snd.at("place_wood2", global_position, -6.0)
 					return
 				_way[-1] = _beside(mate, s.vessel.global_position, 0.0)
+			if _way.is_empty() and shuttle:
+				s.passage.fetched(self)
+				return
 			if _way.is_empty():
 				_step = "land"
 				_t = 0.0
@@ -234,9 +237,14 @@ func _physics_process(dt: float) -> void:
 			var here := 0
 			for m: Dictionary in men:
 				var q := s.person(m)
-				if q == null or _t > 14.0 or q.global_position.distance_to(global_position) < 3.6:
+				if q == null or _t > (14.0 if m.has("held") or trip or not errand.is_empty() else 45.0) or q.global_position.distance_to(global_position) < 3.6:
 					here += 1
 			if here == men.size():
+				if not trip and errand.is_empty():
+					# Кто не дошёл, того возьмут следующей ходкой: по воздуху в шлюпку не попадают.
+					var all := men.size()
+					men = men.filter(func(m: Dictionary) -> bool: return s.person(m) == null or m.has("held") or s.person(m).global_position.distance_to(global_position) < 4.5)
+					s.passage.late = s.passage.late or men.size() < all
 				if me and G.player.global_position.distance_to(global_position) < 25.0:
 					_take_me()
 				else:
@@ -357,11 +365,17 @@ func _stow_freight() -> void:
 
 func _out() -> void:
 	var d := ((land - global_position) * Vector3(1, 0, 1)).normalized()
+	# Сходят тут же, где шлюпка ткнулась в берег, а не за десять шагов от неё.
+	var dry := land
+	for k in int(G.flat(land - global_position).length()):
+		if Seaway.depth(global_position + d * (k + 1.0)) < 0.35:
+			dry = global_position + d * (k + 1.0)
+			break
 	for i in men.size():
 		var q := s.person(men[i])
 		if q == null:
 			continue
-		var p := land + d.cross(Vector3.UP) * ((i % 3 - 1) * 1.3 + slot * 3.0) + d * (i / 3) * 1.3
+		var p := dry + d.cross(Vector3.UP) * ((i % 3 - 1) * 1.3) + d * (i / 3) * 1.3
 		p.y = G.world.top(p.x, p.z) + 0.1
 		q.global_position = p
 		q.collision_layer = G.LAYER_BODY
@@ -400,7 +414,9 @@ func _aboard() -> void:
 		if q and q.brain is Mate:
 			var b := q.brain as Mate
 			b.shore = false
-			b.post = {}
+			# Ступил на палубу у того борта, где подняли шлюпку, и дальше идёт сам.
+			var o := s.vessel.global_transform.affine_inverse() * global_position
+			b.post = {"at": Mate.on_deck(s.vessel, Vector3(signf(o.x) * s.vessel._wide * 0.3, 0, clampf(o.z, -s.vessel._len * 0.35, s.vessel._len * 0.35))), "yaw": q._yaw - s.vessel.global_rotation.y}
 			b.ship = s.vessel
 	if me:
 		_free_me(s.vessel.global_transform * (Mate.on_deck(s.vessel, Vector3(0.6, 0, s.vessel._len * 0.1)) + Vector3(0, 0.25, 0)))

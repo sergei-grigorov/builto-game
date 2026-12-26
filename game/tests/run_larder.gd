@@ -201,7 +201,7 @@ func _ask(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	P.health = 100.0
 	for i in Bag.SIZE:
 		P.bag.slots[i] = {}
-	t.give("bread", 14)
+	t.give("bread", ceili(6.0 + 0.6 * int(v.pop)))  # просят по числу ртов
 	await t.put(v.p + Vector3(120, 1, 0))
 	await t.sec(4.0)
 	# Гонец, которого послали ещё от сорока ртов, просил бы втрое больше.

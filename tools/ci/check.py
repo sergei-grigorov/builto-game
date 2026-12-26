@@ -45,14 +45,14 @@ def read_list():
     for line in open(f"{HERE}/check.list", encoding="utf-8"):
         p = line.split("#")[0].split()
         if p:
-            out.append((p[0], "" if p[1] == "-" else p[1], float(p[2]), " ".join(w for w in p[3:] if w == "дым" or w[0] == "=")))
+            out.append((p[0], "" if p[1] == "-" else p[1], float(p[2]), " ".join(w for w in p[3:] if w == "дым" or w[0] in "=@")))
     return out
 
 
 def wanted(full, text):
     """Названное в сообщении коммита. Веса - из списка, незнакомому дают три минуты."""
     asked = [w.split() for m in re.findall(r"^прогоны:(.*)$", text, re.M) for w in m.split(";") if w.strip()]
-    if not asked:
+    if not asked or asked == [["всё"]]:  # «прогоны: всё; снять: …» - полный и съёмка одним заказом
         return full
     out = []
     for p in asked:

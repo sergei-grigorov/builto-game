@@ -423,7 +423,9 @@ func _nights(t: Node, only := "") -> void:
 		if set_ >= 0:
 			var plan := s.cabins.fit.guess(0, set_)
 			s.cabins.fit.order(0, set_)
-			for k in 20:
+			for k in 150:
+				if k > 5 and not s.cabins.fit.busy():
+					break  # расстановку чертит рабочий поток: на занятой машине не сразу
 				await t.sec(0.1)
 				s.cabins.fit.tick(1.0)
 				for j: Dictionary in s.cabins.fit.jobs.duplicate():

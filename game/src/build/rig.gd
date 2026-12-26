@@ -499,7 +499,7 @@ func throat(p: Build.Piece) -> Vector3:
 ## Концы гафеля: у мачты и нок.
 static func gaff(p: Build.Piece) -> Array:
 	var d := now(p).basis.x
-	var h := float(p.data.sail.h) * float(p.data.get("up", 0.0))
+	var h := float(p.data.get("sail", {}).get("h", 0.0)) * float(p.data.get("up", 0.0))
 	var o := pivot(p) + d * 0.10 + Vector3(0, p.size.y * 0.5, 0)
 	return [o + Vector3(0, h * 0.70 + 0.06, 0), o + d * p.size.x * 0.70 + Vector3(0, h + 0.10, 0)]
 

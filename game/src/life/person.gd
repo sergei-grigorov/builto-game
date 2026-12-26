@@ -230,10 +230,14 @@ func _to_grown(from: Vector3) -> Vector3:
 	return best
 
 
+static var _scold := 0
+
+
 ## Взрослые вступаются за ребёнка: на замах злятся, за попадание спрос как за удар.
 func _defended(hit: bool) -> void:
-	if village.is_empty() or guest or not G.folk.trial.now.is_empty():
+	if village.is_empty() or guest or not G.folk.trial.now.is_empty() or not hit and Time.get_ticks_msec() < _scold:
 		return
+	_scold = Time.get_ticks_msec() + 3000  # один замах - один окрик, сколько бы детей ни испугалось
 	var near: Array[Person] = []
 	for q in G.folk.people:
 		if is_instance_valid(q) and _adult_near(q):

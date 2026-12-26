@@ -62,9 +62,10 @@ func _setup() -> bool:
 	for q in G.folk.around(v.p, 4):
 		if far.is_empty() and q.id != v.id:
 			far = q
+	var men := range(40, 200).filter(func(i: int) -> bool: return not Kin.woman(far, i))  # сторожат мужчины
 	for i in 2:
 		var o: Vector3 = T.ground(v.p.x + 10.0 + i, v.p.z + 9.0)
-		var m := {"village": far.id, "index": 40 + i, "name": ["Егор", "Лука"][i], "trade": "wood", "role": "", "job": "own", "work": "hunter", "fed": G.sky.time + 9.0, "use": G.sky.time, "tired": 0.0, "at": G.arr(o), "since": G.sky.time, "near": G.sky.time, "who": {"i": 40 + i, "w": false, "a": i, "f": i, "b": -30.0}}
+		var m := {"village": far.id, "index": int(men[i]), "name": ["Егор", "Лука"][i], "trade": "wood", "role": "", "job": "own", "work": "hunter", "fed": G.sky.time + 9.0, "use": G.sky.time, "tired": 0.0, "at": G.arr(o), "since": G.sky.time, "near": G.sky.time, "who": {"i": int(men[i]), "w": false, "a": i, "f": i, "b": -30.0}}
 		_s().mates.append(m)
 		_s()._body(m, o) if _s().has_method("_body") else null
 	for m: Dictionary in _s().mates:
@@ -197,7 +198,10 @@ func _reload(seed_v: int) -> void:
 	R.T = T
 	await R._again(seed_v)
 	v = G.folk.villages[id]
-	await T.sec(14.0)
+	for i in 60:  # кто дошёл до постели последним, ложится чуть позже
+		await T.sec(1.0)
+		if _home().size() >= n:
+			break
 	_tell()
 	T.ok(_home().map(func(m: Dictionary) -> String: return m.name) == who, "после загрузки дома те же: %d" % _home().size())
 	T.ok(_home().all(func(m: Dictionary) -> bool: return Doorway.inside(Doorway.of(v, _s().person(m).hearth), _s().person(m).global_position + Vector3(0, 0.3, 0))), "и лежат в своих комнатах")

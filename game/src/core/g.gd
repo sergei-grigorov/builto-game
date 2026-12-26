@@ -524,6 +524,9 @@ static func _only(model: String, kinds: Array[int]) -> bool:
 	if not _simple.has(key):
 		var ok := true
 		var m := mesh(model)
+		if m == null:
+			push_warning("нет сетки " + model)
+			return true
 		for s in m.get_surface_count():
 			for q: Vector2 in m.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV]:
 				if int(floor(q.x + 0.5)) not in kinds:

@@ -219,8 +219,12 @@ func _dig() -> void:
 	var e: Dictionary = {}
 	for q: Dictionary in g.list:
 		if int(q.k) >= 0 and not q.has("h"):
+			var o := _spot(q).origin
+			if range(2, 18).any(func(d: int) -> bool: return G.world.density(o - Vector3(0, d * 0.4, 0)) < 0.0):
+				continue  # под могилой пещера: яма провалилась бы в неё
 			e = q
 			break
+	T.ok(not e.is_empty(), "есть могила на сплошной земле")
 	var y: Graves.Rows = G.folk.graves.yards[v.id]
 	var f := _spot(e)
 	await T.stand(f * Vector3(1.25, 0.3, -0.3))
@@ -420,12 +424,13 @@ func _law() -> void:
 	P.bag.gain({"id": "bone", "n": 4})
 	# Ждём, как в игре: кладбище само смотрит дважды в секунду, а поднятый с лежанки встаёт не сразу.
 	for i in 12:
-		var q := _neighbour(P.global_position + Vector3(2.5 if i % 2 else -2.5, 0, 0))
+		var off := Vector3(cos(i * 0.8), 0, sin(i * 0.8)) * 2.5  # с одной стороны может заслонить крест
+		var q := _neighbour(T.ground(P.global_position.x + off.x, P.global_position.z + off.z))
 		await T.sec(0.7)
 		if _acts() > 0:
 			break
 		if q:
-			print("    не заметил: лежит %s, дремлет %s, до игрока %.1f, дело %s" % [q._lying, q.has_meta("nods"), q.global_position.distance_to(P.global_position), q.state])
+			print("    не заметил: лежит %s, дремлет %s, до игрока %.1f, дело %s, видит %s, костей %d, помечена %s, суд занят %s, острог %s" % [q._lying, q.has_meta("nods"), q.global_position.distance_to(P.global_position), q.state, G.folk.culprit.witness([q], 9.0) != null, P.bag.count("bone"), e.has("u"), not G.folk.trial.now.is_empty(), not G.folk.jail.on.is_empty()])
 	var told: Dictionary = K.now.get("c", v.get("case", {}))  # вести к старосте могут и чуть позже
 	T.ok(_acts() == 1 and told.get("k", "") == "grave", "с костями попался: %s" % (Trial.tale(told) if not told.is_empty() else "-"))
 	P.bag.take("bone", P.bag.count("bone"))

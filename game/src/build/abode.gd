@@ -103,12 +103,12 @@ static func furnish(out: Array, s: Yard.Ship, c: Dictionary, model := "") -> voi
 		if float(live[0]) < fore.y:
 			home.live = snappedf(live[0], 0.01)
 			home.wall = live[1]
-			_lamp(add, Vector3(0.0, float(low.above) - 0.12, lerpf(live[0], fore.y, 0.55)))
+			_lamp(add, Vector3(0.0, float(low.above) - 0.12, lerpf(live[0], fore.y, 0.55)), low)
 			if fore.y - float(live[0]) > 7.0:
 				home.ends = [-1e9, _rooms(list, low, fore)[1]]
 	else:
 		var z := middle(low)
-		_lamp(add, Vector3(0.0, float(low.above) - 0.12, z.x + (z.y - z.x) * 0.36))
+		_lamp(add, Vector3(0.0, float(low.above) - 0.12, z.x + (z.y - z.x) * 0.36), low)
 		if z.y - z.x > 11.0:
 			home.ends = _rooms(list, low, z)
 	s.keel.data.home = home
@@ -126,7 +126,13 @@ static func _bulkhead(list: Array, l: Dictionary, z: Vector2) -> Array:
 	return [want, false]
 
 
-static func _lamp(add: Callable, at: Vector3) -> void:
+## Лампа под палубой. l - ярус: над его проёмами и у их края лампу не вешают, по трапу ходят головой вперёд.
+static func _lamp(add: Callable, at: Vector3, l := {}) -> void:
+	var from := at.z
+	for i in 24:
+		at.z = from + ceili(i * 0.5) * 0.25 * (1.0 if i % 2 else -1.0)
+		if not (l.get("pits", []) as Array).any(func(e: Array) -> bool: return at.x > float(e[0]) - 0.3 and at.x < float(e[1]) + 0.3 and at.z > float(e[2]) - 1.2 and at.z < float(e[3]) + 1.2) and not (l.get("holes", []) as Array).any(func(e: Array) -> bool: return at.x > float(e[0]) - 0.3 and at.x < float(e[1]) + 0.3 and at.z > float(e[2]) - 1.2 and at.z < float(e[3]) + 1.2):
+			break
 	var q := Lamps.seat("lamp_cabin", "hang", at, Vector3.FORWARD, 0.10)
 	(q[3] as Dictionary).merge({"on": false, "watch": true, "firm": true, "inner": true})
 	add.call(q[0], q[1], q[2], q[3])
@@ -370,11 +376,14 @@ func _fresh(lv: Array) -> void:
 			how = "mess" if is_same(lv[i], q) else "hold" if i == 0 else "guns" if int(lv[i].guns) > 0 else "orlop" if i == 1 and lv.find(q) > 1 else ""
 		tiers.append({"l": lv[i], "s": Shaped.Soup.new(), "box": [], "busy": blocks(list, lv[i]), "how": how, "roof": lv.slice(i + 1).map(func(l: Dictionary) -> Dictionary: return l.wide)})
 	var goods := _goods(load, Hold.racks(ship) if not load.is_empty() else [], tiers[0].box)
+	var me := self
 	G.job(func() -> void:
 		for t: Dictionary in tiers:
 			AbodeKit.fill(t, hull, list, home)
 		var got := tiers.map(func(t: Dictionary) -> Array: return [Shaped.to_mesh(t.s), t.box, t.get("beds", [])])
-		_done.bind(got, goods).call_deferred())
+		(func() -> void:
+			if is_instance_valid(me):
+				me._done(got, goods)).call_deferred())
 
 
 func _done(got: Array, goods: Dictionary) -> void:

@@ -167,6 +167,8 @@ func _swing() -> void:
 	q = _ready_kid(Vector3(3, 0, 0))
 	for o in G.folk.people:
 		o._angry = 0.0
+	G.folk.trial.now = {}  # за прежние удары могли уже повести к старосте
+	Person._scold = 0
 	var rep := int(vil.rep)
 	var act: Dictionary = (hit[0] as Dictionary).duplicate()
 	act.fn = func() -> void: pass  # замахнулся и промахнулся

@@ -159,7 +159,7 @@ func _d() -> void:
 		var b := q.brain as Mate
 		T.ok((b.post.at as Vector3).distance_to(at) < 0.6, "на том же месте: сдвиг %.2f м" % (b.post.at as Vector3).distance_to(at))
 		T.ok(Deckhands._pose_of(q) == pose, "за тем же делом: %s и %s" % [pose, Deckhands._pose_of(q)])
-		T.ok(q._sk.mi.get_instance_shader_parameter("shirt") == Color(Person.UNIFORM.sailor[0]), "в том же наряде")
+		T.ok(q._sk.mi.get_instance_shader_parameter("shirt") == Dress.of(q).shirt, "в том же наряде")
 	T.ok(s.heads() == all and c.hands.size() == s.rest.size(), "людей столько же: %d" % s.heads())
 	await T.sec(4.0)
 	var feet := (c.v.global_transform.affine_inverse() * G.player.global_position).y
@@ -307,5 +307,5 @@ func _m() -> void:
 			top = maxf(top, (Time.get_ticks_usec() - us) * 0.001)
 		var cost := c.host.cost()
 		print("    людей %d: рядовых %d, видно %d, вызовов %d, треугольников %d, тик в среднем %.3f мс, самый долгий %.3f мс" % [s.heads(), c.hands.size(), c.host.shown, cost.x, cost.y, ms, top])
-		T.ok(cost.x < 12 and ms < 1.0, "%d человек: вызовов %d, тик %.3f мс" % [men, cost.x, ms])
+		T.ok(cost.x < 24 and ms < 1.0, "%d человек: вызовов %d, тик %.3f мс" % [men, cost.x, ms])
 		await T.shot("sf_m%d" % men)

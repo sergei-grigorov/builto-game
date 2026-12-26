@@ -674,7 +674,23 @@ class Row extends RefCounted:
 	func spot(i: int) -> Vector3:
 		var c := _at if step == "demand" else G.player.global_position
 		var a: float = _yaw + [0.0, 0.72, -0.72, 1.40, -1.40][i % 5]
-		return c + Vector3(sin(a), 0, cos(a)) * (2.1 if i == 0 else 2.4)
+		var r := 2.1 if i == 0 else 2.4
+		# За стеной не встают: у дома дуга сдвигается туда, откуда игрока видно.
+		var o: Array = _turn.get(i, [])
+		if o.is_empty() or Time.get_ticks_msec() > int(o[0]):
+			o = [Time.get_ticks_msec() + 700, 0.0]
+			for k: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]:
+				if _clear(c, c + Vector3(sin(a + k), 0, cos(a + k)) * r):
+					o[1] = k
+					break
+			_turn[i] = o
+		a += float(o[1])
+		return c + Vector3(sin(a), 0, cos(a)) * r
+
+	var _turn := {}  # кто на сколько сдвинулся от стены: номер -> [до каких пор, угол]
+
+	static func _clear(a: Vector3, b: Vector3) -> bool:
+		return G.ray(a + Vector3(0, 1.2, 0), b + Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty()
 
 	func run(dt: float) -> void:
 		_t += dt
@@ -697,7 +713,10 @@ class Row extends RefCounted:
 			"come":
 				_yaw = atan2(q.global_position.x - p.global_position.x, q.global_position.z - p.global_position.z)
 				var near := ready().filter(func(o: Person) -> bool: return o.global_position.distance_to(p.global_position) < 4.2).size()
-				if lvl < ROB and d < 3.2:
+				if (d < 3.2 or near > 0) and not _clear(q.global_position, p.global_position):
+					if _t > 45.0:
+						finish("off")  # игрок за стеной: постояли и ушли, сквозь стену не грозят
+				elif lvl < ROB and d < 3.2:
 					_open()
 				elif lvl == ROB and (near >= mini(3, ready().size()) or near >= 2 and _t > 16.0):
 					_open()

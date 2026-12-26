@@ -352,7 +352,7 @@ static func all(q: Build.Piece) -> Array:
 	var nest := false
 	var flag := false
 	for o in s.other:
-		if o.data.form in ["nest", "flag"] and absf((s.xf.affine_inverse() * (o.xf if s.host == null else s.host.global_transform * o.xf).origin).x - x) < 0.9:
+		if o.data.form in ["nest", "flag"] and absf((s.xf.affine_inverse() * (o.xf if s.host == null else s.host.global_transform * o.xf).origin).x - x - (Spars.truck(mast) if o.data.form == "flag" else 0.0)) < 0.9:
 			nest = nest or o.data.form == "nest"
 			flag = flag or o.data.form == "flag"
 	if float(k.top) - float(k.deck) > 5.0 and Spars.nest(mast):

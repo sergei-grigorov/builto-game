@@ -119,7 +119,8 @@ func _steer(way: Vector3, sp: float, dt: float) -> void:
 	v.moored = false
 	v.angular_velocity.y = lerpf(v.angular_velocity.y, turn * 0.34, dt * 1.5)
 	var want := fw * sp * (1.0 - 0.4 * absf(turn))
-	v.apply_central_force((want - v.linear_velocity * Vector3(1, 0, 1)) * v.mass * 0.7)
+	# Лёг в дрейф - держится на месте, а не уходит по ветру от того, кто его окликнул.
+	v.apply_central_force((want - v.linear_velocity * Vector3(1, 0, 1)) * v.mass * (0.7 if sp > 0.0 else 3.5))
 
 
 ## Пират: догоняет, встаёт бортом и бьёт залпами, вплотную тащит груз.

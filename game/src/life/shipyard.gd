@@ -493,7 +493,7 @@ func _loose(y: Yard.Ship) -> Array:
 	var inv := y.xf.affine_inverse()
 	for id in G.build.structure.near(at + Vector3(0, 2.0, 0), float(o.l) * 0.6 + 5.0):
 		var p: Build.Piece = G.build.parts.get(id)
-		if p == null or int(p.data.get("keel", 0)) == y.rid or not (p.data.has("frame") or p.item in ["helm", "pump", "cannon", "ladder", "bed", "table", "chair", "chest"] or Lamps.has(p.item)):
+		if p == null or int(p.data.get("keel", 0)) == y.rid or not (p.data.has("frame") or int(p.data.get("of", 0)) == y.rid or p.item in ["helm", "pump", "cannon", "ladder", "bed", "table", "chair", "chest"] or Lamps.has(p.item)):
 			continue
 		var q := inv * p.xf.origin
 		if absf(q.x) < y.len() * 0.5 + 2.0 + maxf(0.0, q.y) * 0.45 and absf(q.z) < float(o.w) + 1.6 and q.y > -0.3:

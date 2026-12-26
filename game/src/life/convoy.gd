@@ -665,7 +665,7 @@ static func gangway(v: Vehicle, to: Vector3) -> Array:
 			for i in range(3, 14):
 				var q := a + out * i * 0.5
 				var hit := G.ray(q + Vector3(0, 1.6, 0), q - Vector3(0, 3.2, 0), G.LAYER_BUILD | G.LAYER_TERRAIN)
-				if hit.is_empty() or (hit.position as Vector3).y < G.water.level(q) + 0.15:
+				if hit.is_empty() or _aboard(v, hit.collider, q) or (hit.position as Vector3).y < G.water.level(q) + 0.15:
 					continue
 				var d := i * 0.5 + (hit.position as Vector3).distance_to(to) * 0.05
 				if d < bd:
@@ -675,6 +675,18 @@ static func gangway(v: Vehicle, to: Vector3) -> Array:
 		if not best.is_empty():
 			return best
 	return best
+
+
+## Своё же судно за сушу не считают: ни борт с галереей, ни шлюпку на балках.
+static func _aboard(v: Vehicle, n: Node, at: Vector3) -> bool:
+	var p := v.global_transform.affine_inverse() * at
+	if absf(p.x) < v._wide * 0.5 + 0.2 and absf(p.z) < v._len * 0.5:
+		return true
+	while n:
+		if n is Vehicle or n is LooseItem:
+			return true
+		n = n.get_parent()
+	return false
 
 
 ## По сходням: сперва передний, за ним арестант, последним второй конвойный.

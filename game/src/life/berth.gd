@@ -83,9 +83,12 @@ static func _levels(parts: Array) -> Array:
 		l.walls.sort()
 		# Проёмы люков: [x0, x1, z0, z1]. Их обходят.
 		l.pits = []
+		l.holes = []  # и проёмы палубы над головой: под ними лампу не вешают
 		for p: Build.Piece in parts:
 			if p.data.get("form", "") == "coam" and absf(p.xf.origin.y - float(l.y)) < 0.5:
 				l.pits.append([p.xf.origin.x - p.size.z * 0.5, p.xf.origin.x + p.size.z * 0.5, p.xf.origin.z - p.size.x * 0.5, p.xf.origin.z + p.size.x * 0.5])
+			elif p.data.get("form", "") == "coam" and p.xf.origin.y > float(l.y) + 1.4 and p.xf.origin.y < float(l.y) + 3.1:
+				l.holes.append([p.xf.origin.x - p.size.z * 0.5, p.xf.origin.x + p.size.z * 0.5, p.xf.origin.z - p.size.x * 0.5, p.xf.origin.z + p.size.x * 0.5])
 	return out
 
 
@@ -335,7 +338,7 @@ static func _plan(v: Vehicle, parts: Array, all: Array, n: int, hang := true, ti
 		for side: float in [-1.0, 1.0]:
 			var half := (float(w[1]) if side > 0.0 else -float(w[0])) - 0.12
 			var both := half > 2.35
-			var x := 0.95 + 0.62 if both else half - 0.42
+			var x := 0.95 + 0.62 + clampf(half - 2.35, 0.0, 0.16) if both else half - 0.42  # лавка у прохода не заходит за край грузового люка
 			if x < 0.75:
 				continue
 			var at := Vector2(x * side, z)

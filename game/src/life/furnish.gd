@@ -839,10 +839,10 @@ func tick(_dt: float) -> void:
 			_drop(k)
 	if plans.is_empty():
 		return
-	# По комнате за раз и только вблизи: мерить нужно по стоящим стенам.
+	# По комнате за раз и только вблизи: мерить нужно по стоящим стенам. Пол щупаем не в самой середине: там бывает шов досок.
 	var p: Array = plans[0]
 	var o := (c.houses[p[0]].t as Transform3D).origin
-	if o.distance_to(G.player.global_position) < 62.0 and G.build._region(Build.region_of(o + Vector3(0, 1, 0))).live and not G.ray(o + Vector3(0, 1.0, 0), o - Vector3(0, 1.0, 0), G.LAYER_BUILD).is_empty():
+	if o.distance_to(G.player.global_position) < 62.0 and G.build._region(Build.region_of(o + Vector3(0, 1, 0))).live and not G.ray(o + Vector3(0.23, 1.0, 0.17), o + Vector3(0.23, -1.0, 0.17), G.LAYER_BUILD).is_empty():
 		plans.pop_front()
 		_plan(p[0], p[1], p[2], p[3] if p.size() > 3 else int(c.houses[p[0]].rooms[p[1]].get("beds", 2)))
 

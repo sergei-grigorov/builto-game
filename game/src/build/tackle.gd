@@ -435,7 +435,7 @@ func _boom_moves(p: Build.Piece, h: Dictionary, fine: Array) -> void:
 	if not h.has("peak"):
 		return
 	var g := rig.gaff(p)
-	if p.data.sail.has("gaff"):
+	if p.data.get("sail", {}).has("gaff"):
 		fine.append([(g[0] as Vector3).lerp(g[1], 0.92), h.peak, 0.024])
 		fine.append([(g[0] as Vector3).lerp(g[1], 0.48), h.peak, 0.024])
 	var t := Rig.now(p)

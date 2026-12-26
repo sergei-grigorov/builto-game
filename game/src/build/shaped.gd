@@ -1525,6 +1525,8 @@ static func _tiers(list: Array, base: Transform3D) -> Dictionary:
 	var inv := base.affine_inverse()
 	var by := {}
 	for p: Build.Piece in list:
+		if p.data.form == "boat":
+			continue  # у висящей шлюпки свои сетки, см. Boats: в корпусе от неё остался бы пустой кусок
 		var g := SHELL
 		if big:
 			g = snappedf(float(p.data.get("y", 0.0)), 0.5) if p.data.form == "deck" else SHELL - 10.0 - floorf((inv * p.xf.origin).x / BAY)

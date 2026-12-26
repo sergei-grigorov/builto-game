@@ -151,11 +151,11 @@ func _shift(s: Squad) -> Array:
 	var home := 0
 	for m: Dictionary in s.mates:
 		var q := s.person(m)
-		if q == null or not able(q) or q.hp < 30.0 or not man(q) or m.get("away", false) or m.get("wait", false):
-			continue
 		if m.has("abed"):
 			home += 1
 			continue  # ночует у себя, сторожат те, кто остался
+		if q == null or not able(q) or q.hp < 30.0 or not man(q) or m.get("away", false) or m.get("wait", false):
+			continue
 		if m.job == "guard":
 			return []
 		men.append(m)
