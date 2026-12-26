@@ -343,7 +343,7 @@ func veil(on: bool) -> void:
 		reset_physics_interpolation()
 
 
-var _thin := 0.0  # с: столько не доверяет сетке земли
+var boarding: Boarding = null  # перебирается через борт
 
 
 ## Издали подошёл близко: есть ли под ногами на что встать. Вдали он шёл по высоте рельефа, а сетка земли чуть иная - ставим на неё.
@@ -360,6 +360,15 @@ func _landed() -> bool:
 
 
 func _physics_process(dt: float) -> void:
+	if boarding:
+		var b := boarding
+		var on := not dead and b.step(self, dt)
+		rotation.y = _yaw
+		_animate(dt, b.sp, global_position.distance_to(G.player.global_position))
+		if not on and boarding == b:
+			boarding = null
+			b.finish()
+		return
 	if _veiled:
 		if brain is Mate and (brain as Mate).riding():
 			_idle_t += dt
@@ -377,9 +386,6 @@ func _physics_process(dt: float) -> void:
 	var off := global_position.distance_squared_to(G.player.global_position) > Creature.FAR_OFF * Creature.FAR_OFF
 	if not off and _afar and not _landed():
 		off = true  # сетки земли под ним ещё нет: идёт по высотам, иначе провалится
-	if _thin > 0.0:
-		_thin -= dt
-		off = true
 	if off:
 		_afar = true
 		_acc += dt
@@ -627,13 +633,6 @@ func _physics_process(dt: float) -> void:
 	rotation.y = _yaw
 	var was := global_position
 	move_and_slide()
-	if velocity.y < -2.5 and not is_on_floor():
-		var y := G.world.surface(global_position.x, global_position.z, global_position.y + 1.2)
-		if global_position.y < y - 0.2 and G.world.density(global_position + Vector3(0, 0.1, 0)) > 0.0:
-			# Земля здесь есть, а сетки под ногами ещё нет: дальше идёт по высотам, а не падает сквозь неё.
-			global_position.y = y + 0.03
-			velocity = Vector3.ZERO
-			_thin = 5.0
 	if is_on_wall() and sp > 0.0 and (is_on_floor() or _afloat):
 		# Запрыгивает только на ступень или цоколь. Раньше прыгал у любой стены - и забирался внутрь недостроенного сруба.
 		var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
@@ -2472,6 +2471,13 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		_pose("armR", Vector3(2.75, 0, -0.14), k)
 		_pose("head", Vector3(-0.05, 0, 0), k)
 		return
+	if brain and brain.task == "shove" and sp > 0.05:
+		# Налёг на борт и идёт вместе с лодкой.
+		_pose("chest", Vector3(-0.55, s * 0.05 * a, 0), k)
+		_pose("armL", Vector3(1.75, 0, 0.12), k)
+		_pose("armR", Vector3(1.75, 0, -0.12), k)
+		_pose("head", Vector3(0.35, 0, 0), k)
+		return
 	if poles != 0:
 		# Носилки: передний держит жерди за спиной, задний перед собой.
 		_pose("armL", Vector3(-0.42 if poles > 0 else 0.60, 0, -0.02), k)
@@ -2568,6 +2574,13 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 		_pose("chest", Vector3(-0.10 - 0.28 * f, 0, 0), k)
 		_pose("armL", Vector3(1.35 - 0.3 * f, 0, 0.10), k)
 		_pose("armR", Vector3(1.50 - 0.3 * f, 0, -0.10), k)
+		return
+	if what == "shove":
+		var f := maxf(0.0, sin(tm * 3.0))
+		_pose("chest", Vector3(-0.45 - 0.15 * f, 0, 0), k)
+		_pose("armL", Vector3(1.70, 0, 0.12), k)
+		_pose("armR", Vector3(1.70, 0, -0.12), k)
+		_pose("head", Vector3(0.30, 0, 0), k)
 		return
 	if what == "bail":
 		var mv := sin(tm * 2.6)
