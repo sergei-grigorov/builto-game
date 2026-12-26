@@ -197,6 +197,85 @@ func flee(from: Vector3) -> void:
 	_goal = global_position + ((global_position - from) * Vector3(1, 0, 1)).normalized() * 14.0
 
 
+## Детей ранить нельзя никому и ничем: ребёнок пугается, кричит и бежит к взрослым. who - кто напугал, если это игрок, взрослые вступятся.
+## hit - задел самого ребёнка, а не замахнулся рядом.
+func startle(from: Vector3, who: Node3D = null, hit := true) -> void:
+	if not kid or dead:
+		return
+	var fresh := _scare < 2.0
+	if alarm.is_empty() and not tied and collision_layer != 0:
+		if state in ["sleep", "sit"] or _lying:
+			_get_up()
+		state = "walk"
+		_talk = 0.0
+		var to := _to_grown(from)
+		if to == Vector3.INF:
+			flee(from if G.flat(from - global_position).length() > 0.3 else global_position + global_basis.z)
+		else:
+			_drop_steps()
+			_goal = to
+			_scare = clampf(G.flat(to - global_position).length() / 4.6 + 1.0, 3.5, 9.0)
+	if not fresh:
+		return
+	G.snd.say(self, "hurt", 4.0)
+	if who == G.player:
+		_defended(hit)
+
+
+## К кому бежать: ближайший взрослый, но не мимо того, кто напугал. Встать у него за спиной.
+func _to_grown(from: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var bd := 34.0
+	var off := (global_position - from) * Vector3(1, 0, 1)
+	for q in G.folk.people:
+		if not is_instance_valid(q) or q.kid or q.guest or q.dead or not is_same(q.village, village) or q.brain is War.Warrior:
+			continue
+		var v := (q.global_position - global_position) * Vector3(1, 0, 1)
+		if v.length() > bd or off.length() < 12.0 and v.length() > 1.0 and v.normalized().dot(off.normalized()) < -0.2:
+			continue
+		bd = v.length()
+		best = q.global_position + ((q.global_position - from) * Vector3(1, 0, 1)).normalized() * 1.4
+	return best
+
+
+## Взрослые вступаются за ребёнка: на замах злятся, за попадание спрос как за удар.
+func _defended(hit: bool) -> void:
+	if village.is_empty() or guest or not G.folk.trial.now.is_empty():
+		return
+	var near: Array[Person] = []
+	for q in G.folk.people:
+		if is_instance_valid(q) and _adult_near(q):
+			near.append(q)
+	if near.is_empty():
+		return
+	near.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+	G.snd.say(near[0], "no", 3.0)
+	G.say(Lang.t("%s: не тронь ребёнка!") % near[0].pname, "bad")
+	village.rep = int(village.rep) - (15 if hit else 4)
+	if hit:
+		G.folk.gossip.bad(village, "hit", 15, true, {"saw": near[0].index, "victim": index, "proof": 1.0})
+	if G.folk.trial.now.is_empty():
+		_rile(12.0 if hit else 5.0)
+
+
+func _adult_near(q: Person) -> bool:
+	return is_same(q.village, village) and not q.kid and not q.guest and not q.dead and q.brain == null and q.state != "sleep" and q.global_position.distance_to(global_position) < 18.0
+
+
+## Взрослые рядом злятся. Дети не дерутся: им бы за чью-нибудь спину.
+func _rile(t: float) -> void:
+	for q in G.folk.people:
+		if is_instance_valid(q) and q.village == village and not q.kid and q.global_position.distance_to(global_position) < 18.0:
+			q._angry = t
+
+
+## Игрок замахнулся на человека: дети рядом разбегаются.
+static func scatter(at: Vector3) -> void:
+	for q: Person in G.folk.people.duplicate():
+		if is_instance_valid(q) and q.kid and not q.dead and q.global_position.distance_to(at) < 6.0:
+			q.startle(G.player.global_position, G.player, false)
+
+
 var _leap := 0.0  # отбегает от падающего дерева
 var _leap_to := Vector3.ZERO
 
@@ -236,6 +315,7 @@ func _want_tool() -> String:
 	return "rod" if role == "fisher" else Folk.arm(village, {"farmer": "hoe", "builder": "hammer", "smith": "hammer", "hunter": "axe"}.get(role, ""))
 
 
+var hover := 0.0  # сколько ещё ждать, пока под ногами появится мостовая
 var _acc := 0.0
 var _dodge := 0.0
 var _hand := 1.0
@@ -256,6 +336,13 @@ func _physics_process(dt: float) -> void:
 			return
 		dt = _acc
 		_acc = 0.0
+	if hover > 0.0:
+		# Стоит на мостовой, а её плит ещё нет: мир только собирается. Ждёт, а не проваливается на дно под набережной.
+		hover -= dt
+		# А кто появился на судне, у того опора уже есть - палуба: ждать ему нечего, у него вахта, вёдра и течи.
+		if G.ray(global_position + Vector3(0, 0.5, 0), global_position - Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty() and G.ray(global_position + Vector3(0, 1.0, 0), global_position - Vector3(0, 7.0, 0), G.LAYER_VEHICLE).is_empty():
+			return
+		hover = 0.0
 	if not G.terrain.loaded(global_position):
 		if not _way.is_empty():
 			# Дома, к чьей двери шёл, здесь ещё нет. Иначе на краю построенной земли его водило бы туда-сюда: дорожкой к двери, делом обратно.
@@ -446,7 +533,7 @@ func _physics_process(dt: float) -> void:
 			var e := _elbow(dt, 0.8)
 			if e != Vector3.ZERO:
 				var p2 := global_position + e * 0.8 * dt
-				global_position = Vector3(p2.x, G.world.surface(p2.x, p2.z, p2.y + 1.0) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
+				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - 2.0 else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
@@ -991,7 +1078,7 @@ func _baffled() -> void:
 	_path.clear()
 	_path_t = 0.0
 	_path_v += 1
-	if _path_v >= 2 and _climb_out():
+	if _path_v >= 2 and (_climb_out() or _squeeze_out()):
 		return
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	if _path_v >= 3 and not _steps.is_empty():
@@ -1005,6 +1092,59 @@ func _baffled() -> void:
 	var at := Transform3D(Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + f * 0.95)
 	_block = [[at.affine_inverse(), 0.7, 0.35, at], Route._now() + 9.0]
 	_hand = -_hand
+
+
+static var _body: CapsuleShape3D = null
+
+
+## Поместится ли здесь человек в рост: не в прилавке, не в штабеле и не под низким настилом.
+static func fits(p: Vector3) -> bool:
+	if _body == null:
+		_body = CapsuleShape3D.new()
+		_body.radius = 0.28
+		_body.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _body
+	q.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 0.98, 0))
+	q.collision_mask = G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
+	return G.player.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Ближайшее к p свободное место на земле. Нет такого - само p.
+static func clear_spot(p: Vector3, far := 4.0) -> Vector3:
+	if not G.terrain.loaded(p) or fits(p):
+		return p
+	var r := 0.7
+	while r <= far:
+		for i in 12:
+			var a := i * TAU / 12.0
+			var o := p + Vector3(cos(a), 0, sin(a)) * r
+			o.y = G.world.top(o.x, o.z) + 0.05
+			if absf(o.y - p.y) < 1.2 and G.world.water_level(o.x, o.z) < -900.0 and fits(o):
+				return o
+		r += 0.55
+	return p
+
+
+## Зажат со всех сторон - в прилавке, между ящиками: перелезает туда, где свободно, а не топчется там вечно. true - полез.
+func _squeeze_out() -> bool:
+	var p := global_position
+	if _afloat or absf(G.world.top(p.x, p.z) - p.y) > 0.9:
+		return false
+	var open := 0
+	for i in 8:
+		var a := i * TAU / 8.0
+		open += int(fits(p + Vector3(cos(a), 0.04, sin(a)) * 0.6))
+	if open > 2:
+		return false
+	var o := clear_spot(p + Vector3(0, 0.04, 0), 3.4)
+	if G.flat(o - p).length() < 0.4:
+		return false
+	_way = PackedVector3Array([o])
+	_gate = {}
+	_exit = true
+	_pause = 0.0
+	return true
 
 
 const PIT := 0.75  # стенку выше этой сам не перепрыгнет
@@ -1909,6 +2049,9 @@ func _arrive() -> void:
 
 
 func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
+	if kid:
+		startle(_from, who)
+		return
 	if who is Person and (brain is War.Warrior or (who as Person).brain is War.Warrior):
 		dmg = G.folk.war.soften(self, dmg)
 		if dmg <= 0.0:
@@ -1930,9 +2073,7 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 		G.folk.gossip.bad(village, "hit", 15, true, how)
 		if G.folk.trial.now.is_empty():  # повели к старосте - самосуда не будет
 			_angry = 14.0
-			for q in G.folk.people:
-				if q.village == village and q.global_position.distance_to(global_position) < 18.0:
-					q._angry = 12.0
+			_rile(12.0)
 		G.say(Lang.t("Жители это запомнят"), "bad")
 	if hp <= 0.0:
 		dead = true
@@ -2010,7 +2151,8 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	_sk.near(dist, 11.0)
 	if dist > 60.0 or Creature.unseen(self):
 		return
-	var w := _want_tool() if _swim < 0.3 else ""
+	var hews := _afloat and brain != null and brain.task == "hew" and sp < 0.2  # рубит борт, держась на воде
+	var w := _want_tool() if _swim < 0.3 or hews else ""
 	if w == "":
 		_tool.mesh = null
 	elif G.mesh(Items.get_def(w).get("m", w)) != _tool.mesh:
@@ -2035,6 +2177,9 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		look = clampf(angle_difference(_yaw, atan2(-to.x, -to.z)), -1.1, 1.1)
 		if brain is Mate and (brain as Mate).s.breaker.guilty():
 			look = 0.75 if look <= 0.0 else -0.75  # виноват: прячет глаза
+	if hews:
+		_hew_afloat(k, tm)
+		return
 	if _swim > 0.0:
 		_crawl(dt, sp, dist)
 		if _swim > 0.35:
@@ -2148,6 +2293,20 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 			continue
 		_pose("arm" + q, Vector3(s * o * swing * 0.95 * a + calm * 0.03, 0, (0.05 + calm * 0.025 + 0.06 * run) * o), k)
 	_pose("head", Vector3(sin(tm * 0.7) * 0.05 + run * 0.06, look - s * 0.06 * a, sin(tm * 0.43) * 0.03), 1.0 - exp(-dt * 5.0))
+
+
+## На плаву стоймя: ногами держится на воде, левой за борт, правой бьёт топором. Удар в такт _work: 0 - топор только что вошёл.
+func _hew_afloat(k: float, tm: float) -> void:
+	_swim = maxf(0.0, _swim - 0.05)
+	var up := smoothstep(0.25, 0.95, _work)
+	_sk.shift("hips", Vector3.ZERO, k)
+	_pose("hips", Vector3(0.05, 0, 0), k)
+	_pose("chest", Vector3(-0.10 + 0.16 * up, 0.22 * up, 0), k)
+	_pose("head", Vector3(-0.08, 0, 0), k)
+	_pose("armL", Vector3(1.45, 0, 0.10), k)
+	_pose("armR", Vector3(1.15 + 1.35 * up, 0, -0.08), 1.0 - pow(1.0 - k, 2.0))
+	for q: String in ["L", "R"]:
+		_pose("leg" + q, Vector3(0.12 + sin(tm * 4.2 + (PI if q == "R" else 0.0)) * 0.34, 0, 0), k)
 
 
 var _deed := ""  # чем занят без поручения: cook - стряпает у своей печи

@@ -841,7 +841,7 @@ class Row extends RefCounted:
 
 	## Каков шанс уболтать. При людях и при своих за спиной игрока старший сговорчивее.
 	func charm() -> float:
-		var eyes := G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q in men and q.state != "sleep" and q.global_position.distance_to(G.player.global_position) < 18.0).size()
+		var eyes := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q in men and q.state != "sleep" and q.global_position.distance_to(G.player.global_position) < 18.0).size()
 		return clampf((0.42 if lvl == ASK else 0.20) + float(v.rep) / 160.0 + 0.06 * float(v.get("kind", 0.0)) + 0.05 * minf(Grudge.power(), 5.0) + 0.03 * mini(eyes, 5) - 0.3 * maxf(0.0, k - HARD[2]), 0.05, 0.85)
 
 	func hope() -> String:
@@ -1005,8 +1005,10 @@ class Bully extends Brain:
 			a.list.append(Acts.act(Lang.t("Ответить"), "@talk", "", 0.0, func() -> void: G.hud.open("rob", r)))
 		if a.hand_tool().get("dmg", 0.0) > 8.0 and a.hand_kind() in ["axe", "spear", "knife"]:
 			a.list.append(Acts.act(Lang.t("Ударить"), a.hand_id(), "chop", 0.7, func() -> void: q.hurt(float(a.hand_tool().get("dmg", 9.0)), G.player.global_position, G.player)))
+			a.list[-1].foe = true
 		elif r.step in ["menace", "demand", "fight"]:
 			a.list.append(Acts.act(Lang.t("Ударить кулаком"), "@hand", "strike", 0.55, func() -> void: q.hurt(8.0, G.player.global_position, G.player), true))
+			a.list[-1].foe = true
 		return true
 
 	func hurt(q: Person, who: Node3D) -> void:

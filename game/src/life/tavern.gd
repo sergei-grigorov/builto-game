@@ -109,7 +109,7 @@ func _serve(v: Dictionary) -> void:
 		if host == null or h < EVENING or h > CLOSE:
 			continue
 		# Гости подходят по одному. Дома остаётся не меньше трети.
-		var free := G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._talk <= 0.0 and q.state != "sleep" and (q.seed_v / 5) % pubs.size() == i)
+		var free := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._talk <= 0.0 and q.state != "sleep" and (q.seed_v / 5) % pubs.size() == i)
 		var here := guests(t)
 		if free.size() <= here.size() / 2 or here.size() >= seats().size():
 			continue
@@ -130,7 +130,7 @@ func _serve(v: Dictionary) -> void:
 
 ## Кто сидит или идёт в эту таверну.
 static func guests(t: Transform3D) -> Array:
-	return G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Guest and (q.brain as Guest).t.origin.distance_to(t.origin) < 1.0)
+	return G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Guest and (q.brain as Guest).t.origin.distance_to(t.origin) < 1.0)
 
 
 ## Кружка хозяину: греет, веселит, а на четвёртой подряд засыпают прямо за столом.
@@ -250,10 +250,11 @@ func gather(v: Dictionary) -> void:
 	v.show = G.sky.time + G.rng.randf_range(2.0, 5.0)
 	var list: Array = v.get_or_add("convicts", [])
 	var c: Dictionary
-	if list.is_empty():
+	var own := list.filter(func(o: Dictionary) -> bool: return not o.has("mate"))  # за грабёж не казнят
+	if own.is_empty():
 		c = {"index": 70 + G.rng.randi() % 400, "why": 0, "t": G.sky.time + 1.0}  # пойманный на дороге, не здешний
 	else:
-		c = list[0]
+		c = own[0]
 		list.erase(c)
 	var t := _frame(v.block)
 	var up := Blueprint.DECK + 0.05

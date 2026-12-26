@@ -418,8 +418,14 @@ func _law() -> void:
 	T.ok(K.now.is_empty(), "без костей не подозревают")
 	e.b = true
 	P.bag.gain({"id": "bone", "n": 4})
-	_neighbour(P.global_position + Vector3(2.5, 0, 0))
-	G.folk.graves._search(v, g)
+	# Ждём, как в игре: кладбище само смотрит дважды в секунду, а поднятый с лежанки встаёт не сразу.
+	for i in 12:
+		var q := _neighbour(P.global_position + Vector3(2.5 if i % 2 else -2.5, 0, 0))
+		await T.sec(0.7)
+		if _acts() > 0:
+			break
+		if q:
+			print("    не заметил: лежит %s, дремлет %s, до игрока %.1f, дело %s" % [q._lying, q.has_meta("nods"), q.global_position.distance_to(P.global_position), q.state])
 	var told: Dictionary = K.now.get("c", v.get("case", {}))  # вести к старосте могут и чуть позже
 	T.ok(_acts() == 1 and told.get("k", "") == "grave", "с костями попался: %s" % (Trial.tale(told) if not told.is_empty() else "-"))
 	P.bag.take("bone", P.bag.count("bone"))

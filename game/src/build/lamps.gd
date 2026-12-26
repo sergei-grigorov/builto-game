@@ -696,6 +696,8 @@ class Drop extends Node3D:
 		d.name = "Drop"
 		b.add_child(d)
 		var l: Dictionary = Items.get_def(b.st.id).light
+		if G.loose:
+			G.loose.litter.out(b)
 		Lamps.flames(b.st.id, b._mi)
 		d._glow = Glow.make(d, l.c, l.r, float(l.e) * 0.8, Vector3(0, 0.1, 0))
 		d.set_physics_process.call_deferred(true)
