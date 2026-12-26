@@ -328,37 +328,7 @@ var _mark_t := 0.0
 var _trod := 0.0  # сколько прошёл с прошлой отметки на тропе
 
 
-var snap := false  # только что появился вместо фигурки: сразу в нужной позе, без замаха
-var _veiled := false
-var _idle_t := 0.0
-
-
-## Под палубой, куда игрок не заглядывает: не рисуется и не двигает руками, а дело делает по-прежнему.
-func veil(on: bool) -> void:
-	if on == _veiled:
-		return
-	_veiled = on
-	visible = not on
-	snap = not on
-	if not on:
-		reset_physics_interpolation()
-
-
 func _physics_process(dt: float) -> void:
-	if _veiled:
-		if brain is Mate and (brain as Mate).riding():
-			_idle_t += dt
-			if (Engine.get_physics_frames() + get_instance_id()) % 8 != 0:
-				return
-			dt = _idle_t
-			_idle_t = 0.0
-			brain.drive(self, dt)
-			rotation.y = _yaw
-			if brain.done:
-				veil(false)
-				_free_will()
-			return
-		veil(false)
 	var off := global_position.distance_squared_to(G.player.global_position) > Creature.FAR_OFF * Creature.FAR_OFF
 	if off:
 		_acc += dt
@@ -2137,8 +2107,7 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	_work += dt
 	var a := clampf(sp / 0.9, 0.0, 1.0)
 	var run := clampf((sp - 2.2) / 2.2, 0.0, 1.0)
-	var k := 1.0 if snap else 1.0 - exp(-dt * 14.0)
-	snap = false
+	var k := 1.0 - exp(-dt * 14.0)
 	var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
 	var leg := 0.65
 	var swing := lerpf(0.55, 0.95, run) * lerpf(0.6, 1.0, a)

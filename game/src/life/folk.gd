@@ -58,7 +58,6 @@ var wharf_of := ""  # для проверок: из чего ставить мо
 var _scouting := {}  # деревни, которым сейчас ищут место под порт
 var fate := Fate.new()
 var throng := Throng.new()
-var deckhands := Deckhands.new()
 var elder := Elder.new()
 var report := Report.new()
 var squad := Squad.new()
@@ -302,7 +301,6 @@ func _physics_process(dt: float) -> void:
 
 func _exit_tree() -> void:
 	throng.clear()
-	deckhands.clear()
 
 
 func _enter_tree() -> void:
@@ -362,7 +360,6 @@ func _process(dt: float) -> void:
 	squad.tick(dt)
 	crew.tick(dt)
 	fleet.tick(dt)
-	deckhands.tick(dt)
 	if not _coming.is_empty():
 		if not _live.has(_coming[0].id) or not _people(_coming[0], 1):
 			_coming.pop_front()

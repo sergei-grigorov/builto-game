@@ -10,7 +10,9 @@ var _t := 0.0
 var _v := Vector3.ZERO
 var _hp := 1.0
 var _bite := 0.0
-var _m: Node3D
+var model := ""  # рисует её Flock, всех рыб разом
+var size := Basis.IDENTITY
+var _acc := 0.0
 var _lead: Fish  # за кем плывём; у вожака пусто
 var _place := Vector3.ZERO  # своё место в косяке
 var _check := 0.0
@@ -25,16 +27,21 @@ func setup(k: String, lead: Fish = null) -> void:
 	_check = G.rng.randf() * 0.3
 	shark = k == "shark"
 	_hp = 90.0 if shark else 1.0
-	_m = G.model("a_shark" if shark else "a_fish_" + k, self, false)
+	model = "a_shark" if shark else "a_fish_" + k
 	if not shark:
-		_m.scale = Vector3.ONE * G.rng.randf_range(1.25, 1.75)
+		size = Basis.from_scale(Vector3.ONE * G.rng.randf_range(1.25, 1.75))
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
 func _process(dt: float) -> void:
-	_t -= dt
 	var p := G.player
 	var d := global_position.distance_to(p.global_position)
+	_acc += dt
+	if d > 6.0 and not (shark and p.in_water) and (Engine.get_process_frames() + get_instance_id()) % 6 != 0 and _acc < 0.2 and Creature.unseen(self):
+		return  # за спиной плывёт теми же путями, только шаги реже
+	dt = _acc
+	_acc = 0.0
+	_t -= dt
 	if _t < 0.0:
 		_t = G.rng.randf_range(1.5, 4.0)
 		var a := G.rng.randf() * TAU

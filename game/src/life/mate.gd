@@ -34,7 +34,6 @@ var ask := 0.0
 var ask_strip := 0.0  # то же для разборки судна: общий счёт весь забирал бы ремонт
 var duty: Dictionary = {}  # занят припасом на палубе, см. Magazine
 var duty_t := 0.0
-var keep: Dictionary = {}  # был рядовым и доделывает начатое: {at, yaw, pose, duty, til}, см. Deckhands
 var down := 0.0  # сбило с ног: сколько ещё лежит
 var visit: Dictionary = {}  # идёт к игроку через двери и трапы: см. Knock
 var _mart := 10.0
@@ -641,11 +640,6 @@ func riding() -> bool:
 	return m.role != "" and is_instance_valid(ship) and not post.is_empty()
 
 
-## Ничем важным не занят: можно и в рядовые.
-func loose() -> bool:
-	return riding() and not _served and duty.is_empty() and chore.is_empty() and visit.is_empty() and down <= 0.0 and haul == null and stow == null and not shore and not is_same(s.setup.get("who"), m)
-
-
 ## Сбило с ног: полежит и встанет. false - уже лежит, второй раз не бьёт.
 func floored(q: Person, secs: float, dmg: float) -> bool:
 	if down > 0.0:
@@ -685,7 +679,7 @@ func _aboard(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	if s.strip.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
-	if _serve(q, dt) or not keep.is_empty() and Deckhands.hold(self, q, dt) or _home_life(q, dt):
+	if _serve(q, dt) or _home_life(q, dt):
 		return [Vector3.ZERO, 0.0]
 	if m.get("watch", false) and s.ashore:
 		# Караул: обходит палубу, отбивается и откачивает воду.
@@ -964,19 +958,15 @@ func _walk(q: Person, to: Dictionary, dt: float, sp := 1.7) -> bool:
 	if _path.is_empty():
 		post.yaw = lerp_angle(float(post.yaw), float(to.yaw), 1.0 - exp(-dt * 9.0))
 		return true
-	var v: Vector3 = (_path[0] as Vector3) - (post.at as Vector3)
+	var p: Vector3 = post.at
+	var v: Vector3 = (_path[0] as Vector3) - p
 	stride = sp
 	var step := stride * dt
-	# За один раз - сколько положено по времени, хоть и через несколько углов: кого не видно, думает реже, но ходит так же быстро.
-	while v.length() <= step:
-		step -= v.length()
+	if v.length() <= step:
 		post.at = _path[0]
 		_path.pop_front()
-		if _path.is_empty():
-			break
-		v = (_path[0] as Vector3) - (post.at as Vector3)
-	if not _path.is_empty():
-		post.at = (post.at as Vector3) + v.normalized() * step
+	else:
+		post.at = p + v.normalized() * step
 	if G.flat(v).length() > 0.05:
 		post.yaw = lerp_angle(float(post.yaw), atan2(-v.x, -v.z), 1.0 - exp(-dt * 9.0))
 	q.state = "walk"
@@ -1241,8 +1231,6 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 ## Залп бортом, куда смотрит игрок. Бьют только выкаченные; закрытые люки того борта сперва открывают, пушки накатывают, и они стреляют следом.
 func fire_all() -> int:
 	var n := 0
-	var most := Complement.salvo(s, ship)
-	var held := 0
 	var B := ship.battery
 	B.hot = true
 	for p in ship.parts:
@@ -1258,12 +1246,7 @@ func fire_all() -> int:
 			continue
 		if not p.data.get("load", false):
 			continue
-		if n >= most:
-			held += 1
-			continue
 		p.data.load = false
 		n += 1
 		_bang(ship, p, n * 0.09)
-	if held > 0:
-		G.say(Lang.t("Людей мало: бьют %d пушек из %d") % [n, n + held], "bad")
 	return n
