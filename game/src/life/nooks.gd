@@ -127,7 +127,7 @@ static func fuse(list: Array) -> ArrayMesh:
 		s.uv.append_array(o.uv)
 		if o.uv2.size() == o.v.size():
 			s.uv2.append_array(o.uv2)
-	return Shaped.stepped(s)  # через окно с улицы посуде хватает грубой ступени
+	return Shaped._welded(s)
 
 
 ## Коробочка с мягкими рёбрами: середина и полный размер.
