@@ -42,7 +42,9 @@ func run(t: Node, seed_v: int) -> void:
 			coins += int(s.get("n", 0))
 	t.ok(coins >= 5, "сундук не пуст")
 	t.ok(G.fires.list.any(func(q: Fire) -> bool: return q.slots.size() == 1), "очаг и мясо на месте")
-	t.ok(G.game.vehicles.get_child_count() == 1, "лодка на месте")
+	# Рядом может стоять и судно деревни: оно собирается в стороне и приходит когда успеет. Считаем лодки у нас.
+	var all: Array = G.game.vehicles.get_children().map(func(v: Node3D) -> Array: return [snappedf(v.global_position.distance_to(o), 0.1), (v as Vehicle).parts.size(), (v as Vehicle).get_meta_list()])
+	t.ok(all.filter(func(q: Array) -> bool: return float(q[0]) < 14.0).size() == 1, "лодка на месте: %s" % [all])
 	t.ok(absf(G.sky.time - tm) < 0.02, "время не сбилось")
 	await t.sec(3.0)
 	var cows := 0

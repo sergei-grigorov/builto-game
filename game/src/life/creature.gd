@@ -1122,6 +1122,29 @@ func _breed() -> void:
 			return
 
 
+static var _trunks: Dictionary = {}
+
+
+## Середина туловища, без ног, шеи и хвоста: сюда входит вертел.
+static func trunk(k: String) -> Vector3:
+	if not _trunks.has(k):
+		var a := G.people("a_" + k).surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var b: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var n := b.size() / maxi(1, v.size())
+		var box := AABB()
+		for i in v.size():
+			var top := 0
+			for j in n:
+				if w[i * n + j] > w[i * n + top]:
+					top = j
+			if b[i * n + top] < 2:
+				box = AABB(v[i], Vector3.ZERO) if box.size == Vector3.ZERO and box.position == Vector3.ZERO else box.expand(v[i])
+		_trunks[k] = Vector3(0, box.get_center().y, box.get_center().z)
+	return _trunks[k]
+
+
 ## Тело зверя без жизни: на плече, на вертеле. Длина и высота - из G.meta.
 static func prop(k: String, bare: bool, left := 1.0) -> Node3D:
 	var n := Node3D.new()

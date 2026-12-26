@@ -65,6 +65,7 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 	for q in parts:
 		q.set_process(false)
 	var way := from.distance_to(to)
+	var pipes := _pipes()
 	var sum := {}
 	var worst := {}
 	var slow := []
@@ -75,6 +76,10 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 	tail.process_physics_priority = 100000
 	t.add_child(tail)
 	t.get_tree().physics_frame.connect(tail.begin)
+	var dbg := EngineDebugger.is_active()  # ключ -d: ещё и функции, см. run_load
+	if dbg:
+		print("@@ проход")
+		EngineDebugger.profiler_enable("scripts", true)
 	while at < way:
 		tail.nodes = 0.0
 		tail.engine = 0.0
@@ -115,8 +120,12 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 			print("  ", n, " кадров, ", int(at), " из ", int(way), " м, ", Time.get_ticks_msec())
 		if all > 4000.0:
 			slow.append([all, top, tm, int(at)])
+	if dbg:
+		EngineDebugger.profiler_enable("scripts", false)
+		print("@@ конец")
 	t.get_tree().physics_frame.disconnect(tail.begin)
 	tail.queue_free()
+	print("красок собрано за проход (сетка, поверхность, при рисовании, уточнение): ", range(4).map(func(i: int) -> int: return _pipes()[i] - pipes[i]), ", до него ", pipes)
 	print("кадров %d, дольше 4 мс: %d, дольше 8 мс: %d, дольше 16 мс: %d, дольше 25 мс: %d" % ([n, slow.size()] + [8000.0, 16000.0, 25000.0].map(func(e: float) -> int: return slow.filter(func(q: Array) -> bool: return q[0] > e).size())))
 	var keys := sum.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool: return worst[a] > worst[b])
@@ -131,3 +140,8 @@ func walk(t: Node, from: Vector3, to: Vector3) -> Array:
 			q.set_process(true)
 	P.set_physics_process(true)
 	return slow
+
+
+## Сколько раз видеочип собирал краски. При рисовании - это и есть замерший кадр. Нужна картинка (xvfb).
+static func _pipes() -> Array:
+	return [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION].map(func(m: int) -> int: return int(Performance.get_monitor(m)))

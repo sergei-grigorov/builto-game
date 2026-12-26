@@ -15,7 +15,7 @@ uniform bool low; // это совсем простое, что проступа
 varying flat float ripe;
 #endif
 
-varying vec3 paint; // готовая краска: вдали хватает счёта в вершинах
+varying mediump vec3 paint; // готовая краска: вдали хватает счёта в вершинах
 varying vec2 far; // туман (а для карты теней - сила тени) и высота в мире
 
 vec3 dye_of(float v) {

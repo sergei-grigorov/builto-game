@@ -1774,6 +1774,10 @@ static func skin_at(s: Ship, i: int, side: float, j: int, x: float, kind := "ski
 		# На крутом завороте доски встречаются под углом: внахлёст, чтобы между ними не светило.
 		lo[0] -= (lo[1] - lo[0]).normalized() * 0.05
 		hi[0] -= (hi[1] - hi[0]).normalized() * 0.05
+	if kind == "skin" and i == 0 and transom(s) and span.x < float(a.x) + 0.02:
+		# Борт доходит до самого транца: он стоит позади кормового шпангоута, и между ними оставалась щель.
+		lo[0] += (lo[0] - lo[1]).normalized() * (Shaped.RIB.x * 0.5 + 0.03)
+		hi[0] += (hi[0] - hi[1]).normalized() * (Shaped.RIB.x * 0.5 + 0.03)
 	var out := _ribbon(s, lo, hi, Vector3(0, -0.35, side))
 	out.data.merge({"form": kind, "at": [snappedf(span.x, 0.01), snappedf(span.y, 0.01)], "side": int(side), "row": j})
 	if cut and even(s):

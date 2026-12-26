@@ -1,6 +1,8 @@
 // Общее для всех шейдеров: свет, туман, огонь и мелкие помощники.
 // Все материалы неосвещаемые: механизм света движка стоит на Adreno 619 триста команд на точку, здесь - два
 // десятка. Солнце, полутон, туман и до четырёх огней приходят общими параметрами из Sky3D.
+// Цвет и свет считаются с половинной точностью (mediump): видеочипу телефона такая точка стоит вдвое меньше, а на глаз она та же.
+// Места в мире, развёртки и высоты - с полной. Общие параметры сперва кладём в половинную переменную, иначе весь счёт станет полным.
 // Встроенный smoothstep с концами наоборот на видеочипах Adreno даёт мусор, поэтому везде st().
 
 global uniform vec4 season_a; // цвет осенней листвы, w - сколько осени 0..1
@@ -27,43 +29,49 @@ float st(float a, float b, float v) {
 }
 
 /// Из привычных чисел цвета в линейные. Многочлен вместо степени: разница незаметна, цена вчетверо меньше.
-vec3 lin(vec3 c) {
+mediump vec3 lin(mediump vec3 c) {
 	return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
 }
 
 // Свет мягкой игрушки, один в один как в рендерах-образцах (soft/clay.gdshader): рассеянный свет неба и отсвет земли
 // с запечёнными углами плюс широкое тёплое солнце, потом плёночная кривая. Первые две части считаются в вершинах.
-const vec3 KEY = vec3(1.58, 1.32, 1.50); // во сколько раз солнце образца сильнее дневного sun_light
+const mediump vec3 KEY = vec3(1.58, 1.32, 1.50); // во сколько раз солнце образца сильнее дневного sun_light
 
 /// Свет без солнца. n - нормаль в мире, ao - насколько точка открыта небу.
-vec3 fill_at(vec3 n, float ao) {
-	float up = n.y * 0.5 + 0.5;
-	vec3 c = mix(vec3(0.342, 0.243, 0.111), vec3(0.477, 0.725, 0.742), up * up * (3.0 - 2.0 * up));
-	return amb_light.rgb * c * mix(vec3(0.147, 0.051, 0.064), vec3(1.0), ao * ao * (3.0 - 2.0 * ao)) * mix(0.42, 1.0, ao);
+mediump vec3 fill_at(mediump vec3 n, mediump float ao) {
+	mediump vec3 sky = amb_light.rgb;
+	mediump float up = n.y * 0.5 + 0.5;
+	mediump vec3 c = mix(vec3(0.342, 0.243, 0.111), vec3(0.477, 0.725, 0.742), up * up * (3.0 - 2.0 * up));
+	return sky * c * mix(vec3(0.147, 0.051, 0.064), vec3(1.0), ao * ao * (3.0 - 2.0 * ao)) * mix(0.42, 1.0, ao);
 }
 
 /// Солнце по форме: граница света широкая, поэтому всё кажется пухлым.
-vec3 beam_at(vec3 n) {
-	float d = clamp((dot(n, sun_dir.xyz) + 0.30) / 1.30, 0.0, 1.0);
-	return sun_light.rgb * KEY * (d * d * (3.0 - 2.0 * d));
+mediump vec3 beam_at(mediump vec3 n) {
+	mediump vec3 way = sun_dir.xyz;
+	mediump vec3 warm = sun_light.rgb;
+	mediump float d = clamp(dot(n, way) * 0.76923 + 0.23077, 0.0, 1.0);
+	return warm * KEY * (d * d * (3.0 - 2.0 * d));
 }
 
 /// Блик пластилина: широкое мягкое пятно света и светлая кромка на краю формы. Считается в вершинах.
 /// n - нормаль, look - к глазам (единичный), gloss - 1 у обычной вещи, больше полутора у глазури и металла.
 /// Сила - 0,43 от солнца, как в образце (0,10 против 0,235 у рассеянного света).
-vec3 gleam_at(vec3 n, vec3 look, float ao, float gloss) {
-	float h = max(dot(n, normalize(look + sun_dir.xyz)), 0.0);
+mediump vec3 gleam_at(mediump vec3 n, mediump vec3 look, mediump float ao, mediump float gloss) {
+	mediump vec3 way = sun_dir.xyz;
+	mediump vec3 warm = sun_light.rgb;
+	mediump vec3 sky = amb_light.rgb;
+	mediump float h = max(dot(n, normalize(look + way)), 0.0);
 	h *= h;
 	h *= h;
 	h *= h * h; // двенадцатая степень
 	if (gloss > 1.5) h *= h * h * h; // металл и глазурь: пятно маленькое и ясное
-	float rim = 1.0 - clamp(dot(n, look), 0.0, 1.0);
+	mediump float rim = 1.0 - clamp(dot(n, look), 0.0, 1.0);
 	rim *= rim * rim * 0.055 * (0.35 + 0.65 * ao);
-	return sun_light.rgb * KEY * (h * 0.42 * min(gloss, 1.6)) + amb_light.rgb * rim;
+	return warm * KEY * (h * 0.42 * min(gloss, 1.6)) + sky * rim;
 }
 
 /// Плёночная кривая образца: светлое не выгорает, тёмное не проваливается.
-vec3 film(vec3 x) {
+mediump vec3 film(mediump vec3 x) {
 	return ((x * (0.88 * x + 0.06) + 0.002) / (x * (0.88 * x + 0.60) + 0.06) - 0.0333) * 1.341;
 }
 
@@ -73,7 +81,7 @@ float brush(float d, float half_w) {
 	return clamp((half_w - abs(d)) / px + 0.5, 0.0, 1.0) * clamp(half_w / px, 0.0, 1.0);
 }
 
-float fog_at(float dist) {
+mediump float fog_at(float dist) {
 	return clamp((dist - fog_tint.w) * fog_span.x, 0.0, 1.0) * fog_span.y;
 }
 
@@ -130,14 +138,14 @@ float shade_left(vec2 at) {
 }
 
 /// Сколько солнца доходит до точки: at - место на карте теней, y - высота, gap - насколько выше должна быть преграда.
-float sun_at(sampler2D shade_map, vec2 at, float y, float gap) {
+mediump float sun_at(sampler2D shade_map, vec2 at, float y, float gap) {
 	vec2 q = textureLod(shade_map, at, 0.0).rg;
 	float over = (q.g / max(q.r, 0.02) - 0.5) * 64.0 + shade_y0 - y - gap;
 	return 1.0 - 0.86 * st(0.16, 0.74, q.r) * clamp(over * 2.0, 0.0, 1.0);
 }
 
 /// То же с мягким краем: четыре пробы вокруг точки. Для земли - на ней тень видна вся.
-float sun_soft(sampler2D shade_map, vec2 at, float y, float gap) {
+mediump float sun_soft(sampler2D shade_map, vec2 at, float y, float gap) {
 	vec2 d = vec2(1.5, 0.6) / vec2(textureSize(shade_map, 0));
 	vec2 q = textureLod(shade_map, at + d, 0.0).rg + textureLod(shade_map, at - d, 0.0).rg
 		+ textureLod(shade_map, at + vec2(-d.y, d.x), 0.0).rg + textureLod(shade_map, at + vec2(d.y, -d.x), 0.0).rg;
@@ -147,33 +155,35 @@ float sun_soft(sampler2D shade_map, vec2 at, float y, float gap) {
 }
 
 /// Готовый цвет точки: c - краска, light - весь свет на ней, fog - туман.
-vec3 shine(vec3 c, vec3 light, float fog) {
-	return mix(film(lin(c) * light), fog_tint.rgb, fog);
+mediump vec3 shine(mediump vec3 c, mediump vec3 light, mediump float fog) {
+	mediump vec3 haze = fog_tint.rgb;
+	return mix(film(lin(c) * light), haze, fog);
 }
 
 /// То же с бликом поверх краски.
-vec3 shine_wet(vec3 c, vec3 light, vec3 gleam, float fog) {
-	return mix(film(lin(c) * light + gleam), fog_tint.rgb, fog);
+mediump vec3 shine_wet(mediump vec3 c, mediump vec3 light, mediump vec3 gleam, mediump float fog) {
+	mediump vec3 haze = fog_tint.rgb;
+	return mix(film(lin(c) * light + gleam), haze, fog);
 }
 
 /// Снег: намёты с голубой тенью, на склоне от солнца синее. big - большие пятна -0.5..0.5.
-vec3 snow_look(sampler2DArray pics, vec2 at, float lod, float big, float lit) {
-	vec3 s = textureLod(pics, vec3(at, 11.0), lod).rgb;
+mediump vec3 snow_look(sampler2DArray pics, vec2 at, float lod, mediump float big, mediump float lit) {
+	mediump vec3 s = textureLod(pics, vec3(at, 11.0), lod).rgb;
 	return s * mix(vec3(0.80, 0.87, 1.02), vec3(1.0), clamp(lit, 0.0, 1.0)) * (1.0 + big * vec3(0.10, 0.07, 0.02));
 }
 
 /// Где снег уже лёг: ложится и тает пятнами с ясным краем, а не белеет весь сразу. rag - шум -0.5..0.5.
-float snow_lies(float amount, float rag, float soft) {
+mediump float snow_lies(mediump float amount, mediump float rag, mediump float soft) {
 	return amount < 0.01 ? 0.0 : clamp((amount * 1.7 - 0.62 + rag) / soft + 0.5, 0.0, 1.0);
 }
 
 /// Дёрн и снег вылеплены рукой: мягкие вмятины и бугорки. at - место на земле, метры, step_l - log2 метров на точку.
 /// Возвращает нормаль, в w - насколько точка открыта.
-vec4 dented(sampler2D pics, vec2 at, vec3 n, float step_l, float deep) {
-	float fade = clamp(-0.55 * step_l - 2.4, 0.0, 1.0) * deep;
+mediump vec4 dented(sampler2D pics, vec2 at, mediump vec3 n, float step_l, mediump float deep) {
+	mediump float fade = clamp(-0.55 * step_l - 2.4, 0.0, 1.0) * deep;
 	if (fade < 0.02) return vec4(n, 1.0);
-	vec3 a = textureLod(pics, at / 3.3, max(step_l + 7.6, 3.4)).rgb;
-	vec3 b = textureLod(pics, at.yx / 1.27 + 0.31, max(step_l + 9.0, 3.6)).rgb;
-	vec2 k = (a.xy * 2.0 - 1.0) + (b.yx * 2.0 - 1.0) * 0.55;
+	mediump vec3 a = textureLod(pics, at / 3.3, max(step_l + 7.6, 3.4)).rgb;
+	mediump vec3 b = textureLod(pics, at.yx / 1.27 + 0.31, max(step_l + 9.0, 3.6)).rgb;
+	mediump vec2 k = (a.xy * 2.0 - 1.0) + (b.yx * 2.0 - 1.0) * 0.55;
 	return vec4(normalize(n + vec3(k.x, 0.0, k.y) * fade), mix(1.0, 0.55 + 0.5 * a.z * (0.6 + 0.4 * b.z), min(fade, 1.0)));
 }

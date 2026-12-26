@@ -507,6 +507,8 @@ static func mat(name: String) -> ShaderMaterial:
 				m.set_shader_parameter("reach", 34.0)
 			"ink:hand":
 				m.set_shader_parameter("width", 1.15)
+		# Плотное рисуем спереди назад, насколько это известно заранее: руки, вещи, земля под ними, даль. Закрытую точку видеочип не считает.
+		m.render_priority = 10 if name.ends_with(":hand") else -20 if base in ["turf", "bare", "edge", "rock", "terrain"] else -30 if base == "terrain_far" else 0
 		_mats[name] = m
 		if INK.has(name) and opt.get("ink", false):
 			m.next_pass = mat(INK[name])

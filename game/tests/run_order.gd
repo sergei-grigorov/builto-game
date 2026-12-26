@@ -436,6 +436,8 @@ func _anchor(t: Node) -> void:
 	t.ok(rode, "вывели на палубу, связали и посадили в шлюпку")
 	await wait(t, func() -> bool: return m.held.step == "in" and m.held.how == "rope", 200.0)
 	var q := s.person(m)
+	var run := c.convoy.of(m)
+	print("    шаг ", m.held, " где ", q.global_position.snappedf(0.1), " вода ", G.world.water_level(q.global_position.x, q.global_position.z), " земля ", G.world.top(q.global_position.x, q.global_position.z), " лагерь ", s.camp.get("at"), " берег ", shore.snappedf(0.1), " шлюпка ", run.boat._step if run and is_instance_valid(run.boat) else "-", " сидит ", q.state, q.tied)
 	t.ok(m.held.step == "in" and m.held.how == "rope" and G.world.water_level(q.global_position.x, q.global_position.z) < -900.0, "сидит в лагере: %s" % Court.word(m))
 	await shoot(t, s, m, "or_camp")
 	print("    ", s.command("aboard"))

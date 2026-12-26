@@ -10,20 +10,21 @@
 varying flat float kind;
 varying flat float tick; // секунды: в fragment() включаемых файлов TIME не виден
 varying vec3 spot; // место на модели в метрах
-varying vec3 face;
-varying vec4 lit; // rgb - свет огней, w - туман
+varying mediump vec3 face;
+varying mediump vec4 lit; // rgb - свет огней, w - туман
 // x - к солнцу или от него (у листвы - к небу), y - уровень рисунка, z - к небу, w - высота в мире для карты теней.
 varying vec4 tone;
-varying vec3 dim; // свет неба, земли и огней вместе с запечёнными углами
-varying vec3 beam; // солнце по форме, без падающих теней
-varying vec3 gleam; // блик поверх краски
+varying mediump vec4 ready; // готовый цвет вместе с туманом: хватает всему, на чём нет рисунка и снега; w - хватит ли его
+varying mediump vec3 dim; // свет неба, земли и огней вместе с запечёнными углами
+varying mediump vec3 beam; // солнце по форме, без падающих теней
+varying mediump vec3 gleam; // блик поверх краски
 
 uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
 
 /// Рисунок материала с нарисованного листа: кора, береста, рубцы пальмы, волокна, спил, сколы камня.
-vec3 marks(vec3 c) {
+mediump vec3 marks(mediump vec3 c) {
 	// Объём даёт сама форма, поэтому камень, лист, железо, лежачее бревно, глина, кожа и холст - чистая краска: и на видеочипе дешевле.
-	vec3 n = abs(face);
+	mediump vec3 n = abs(face);
 	if (kind == 13.0 || kind == 15.0 || kind == 16.0 || kind == 17.0 && n.x < 0.8 || kind > 21.5 && kind < 24.5) return c;
 	float lod = tone.y;
 	if (kind > 27.5) {
@@ -47,7 +48,7 @@ vec3 marks(vec3 c) {
 }
 
 /// Вода в ведре и колодце: два кольца расходятся от середины, в стороне белый блик мазком.
-vec3 pool(vec3 c) {
+mediump vec3 pool(mediump vec3 c) {
 	float big = kind == 27.0 ? 1.25 : 9.0;
 	vec2 q = spot.xz * big;
 	float r = length(q);
@@ -59,7 +60,7 @@ vec3 pool(vec3 c) {
 	return mix(c, vec3(0.93, 0.98, 0.98), clamp(shine * 9.0, 0.0, 1.0));
 }
 
-vec3 paint_thing(vec3 c) {
+mediump vec3 paint_thing(mediump vec3 c) {
 	if (kind == 26.0 || kind == 27.0) return pool(c);
 	if (kind >= 1.0 && kind <= 3.0) {
 		return c;
@@ -73,32 +74,39 @@ uniform sampler2D lumps : repeat_enable, filter_linear_mipmap; // пухлые �
 
 /// Штукатурка намазана рукой: мягкие вмятины и наплывы. way - солнце вдоль стены и вверх по ней (приходит в gleam).
 /// Возвращает, во сколько раз ярче рассеянный свет (x) и солнце (y), z - пятно краски.
-vec3 daub(vec3 way) {
-	vec3 n = abs(face);
+mediump vec3 daub(mediump vec3 way) {
+	mediump vec3 n = abs(face);
 	vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
-	float fade = clamp(1.45 - tone.y * 0.26, 0.0, 1.0);
+	mediump float fade = clamp(1.45 - tone.y * 0.26, 0.0, 1.0);
 	if (fade < 0.02) return vec3(1.34, 1.0, 1.0);
 	float l = tone.y - 2.0;
 	// Мелкость срезана нарочно: у глины под ладонью нет ни трещин, ни острых складок, как у камня. Листы делят 4,8 м нацело.
-	vec3 a = textureLod(lumps, q / 4.8, max(l + 0.4, 4.6)).rgb;
-	vec3 b = textureLod(lumps, q.yx / 2.4 + 0.31, max(l + 1.4, 4.4)).rgb;
-	vec2 k = ((a.xy * 2.0 - 1.0) * 1.2 + (b.yx * 2.0 - 1.0) * 0.6) * fade;
-	float open = mix(1.0, 0.90 + 0.18 * a.z, fade);
+	mediump vec3 a = textureLod(lumps, q / 4.8, max(l + 0.4, 4.6)).rgb;
+	mediump vec3 b = textureLod(lumps, q.yx / 2.4 + 0.31, max(l + 1.4, 4.4)).rgb;
+	mediump vec2 k = ((a.xy * 2.0 - 1.0) * 1.2 + (b.yx * 2.0 - 1.0) * 0.6) * fade;
+	mediump float open = mix(1.0, 0.90 + 0.18 * a.z, fade);
 	// В тени побелка не сереет: на неё ложится тёплый отсвет улицы, а вмятины там едва видны - иначе стена в облаках.
 	return vec3((1.34 - k.y * 0.20) * mix(1.0, open, 0.5), max(1.0 + (k.x * way.x - k.y * way.y) * 1.0, 0.15) * open, 1.0);
 }
 
 /// Язык пламени: чем прямее смотрим, тем ближе к жару.
-vec3 flame(float facing) {
-	vec3 c = mix(vec3(1.0, 0.52, 0.12), vec3(1.0, 0.78, 0.24), st(0.10, 0.72, facing));
+mediump vec3 flame(mediump float facing) {
+	mediump vec3 c = mix(vec3(1.0, 0.52, 0.12), vec3(1.0, 0.78, 0.24), st(0.10, 0.72, facing));
 	return mix(c, vec3(1.0, 0.94, 0.64), st(0.62, 1.0, facing) * 0.9);
 }
 
-vec3 snow_on(vec3 c, float amount) {
+mediump vec3 snow_on(mediump vec3 c, mediump float amount) {
 	if (amount < 0.01) return c;
 	// Шапка не бледнеет, а съёживается к макушке; по нижнему краю - голубая тень.
-	float up = tone.z - 0.30 - (1.0 - amount) * 0.62;
+	mediump float up = tone.z - 0.30 - (1.0 - amount) * 0.62;
 	return mix(c, mix(vec3(0.79, 0.86, 1.0), vec3(0.96, 0.98, 1.0), clamp((up - 0.13) * 14.0, 0.0, 1.0)), clamp(up * 14.0, 0.0, 1.0));
+}
+
+/// Есть ли на этом виде рисунок, вода, пламя или лепнина: тогда цвет считает точка, а не вершина. n - нормаль модели.
+bool drawn_on(float k, vec3 n) {
+	if (k == 5.0 || k > 24.5) return true;
+	if (k < 10.0 || k == 13.0 || k == 15.0 || k == 16.0 || k > 20.5) return false;
+	return !((k == 17.0) && abs(n.x) < 0.5);
 }
 
 /// Общий конец vertex(): тона, туман и свет огней. Макрос, потому что varying в функции менять нельзя.

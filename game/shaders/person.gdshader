@@ -11,7 +11,7 @@ instance uniform vec4 skin : source_color = vec4(1.0);
 instance uniform vec4 hair : source_color = vec4(0.42, 0.25, 0.13, 1.0);
 instance uniform vec4 hat : source_color = vec4(1.0);
 
-varying vec3 paint; // готовая краска: свет, тени в углах и огни посчитаны в вершинах
+varying mediump vec3 paint; // готовая краска: свет, тени в углах и огни посчитаны в вершинах
 varying vec2 rib; // рубчик вязки: место поперёк него и насколько он виден
 varying vec2 far; // туман (а для карты теней - сила тени) и высота в мире
 

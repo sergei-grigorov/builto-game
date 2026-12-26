@@ -47,17 +47,23 @@ func face(yaw: float) -> void:
 
 ## o - где стоят ступни, look - куда смотрит игрок, eye - высота глаз.
 func follow(p: Player, o: Vector3, eye: float, dt: float) -> void:
+	var look := p.camera.global_basis.get_euler().y if p.vehicle else p.yaw  # на судне взгляд считают от палубы
 	var how := "ride" if p.mount else "row" if p.vehicle and p.vehicle.at_oars() else p.rest if p.rest != "" else "stand"
 	visible = p._zoom > 60.0 and not p.in_water and (how != "stand" or p.pitch < -0.45)
 	if not visible:
-		_yaw = p.yaw
+		_yaw = look
 		return
 	var k := 1.0 - exp(-dt * 14.0) if how == _pose_was else 1.0
 	_pose_was = how
 	if how == "stand" or how == "ride":
-		_yaw = p.yaw
-	elif how == "sit" and absf(angle_difference(_yaw, p.yaw)) > 0.9:
-		_yaw = lerp_angle(_yaw, p.yaw, 1.0 - exp(-dt * 5.0))  # оглянулся через плечо - сидит на месте, повернулся совсем - пересел
+		_yaw = look
+	elif how == "sit" and absf(angle_difference(_yaw, look)) > 0.9:
+		_yaw = lerp_angle(_yaw, look, 1.0 - exp(-dt * 5.0))  # оглянулся через плечо - сидит на месте, повернулся совсем - пересел
+	if how in ["sit", "row"]:
+		# Оглянуться можно вполоборота, дальше поворачивается и туловище: иначе видишь собственный ворот со стороны.
+		var off := angle_difference(look, _yaw)
+		if absf(off) > 0.45:
+			_yaw = look + 0.45 * signf(off)
 	var turn := Basis(Vector3.UP, _yaw)
 	if how == "lie":
 		_sk.shift("hips", Vector3.ZERO, 1.0)
@@ -95,4 +101,5 @@ func follow(p: Player, o: Vector3, eye: float, dt: float) -> void:
 	# Глядя под ноги, человек вытягивает шею вперёд: туловище остаётся позади глаз, и видна грудь спереди, а не ворот изнутри.
 	var bow := smoothstep(0.5, 1.4, -p.pitch)
 	var back := BACK if how != "ride" else 0.12
-	global_transform = Transform3D(turn, o + turn * Vector3(0, -0.04 * bow, back + BOW * bow))
+	var lean := BOW + (0.14 if how in ["sit", "row"] else 0.0)
+	global_transform = Transform3D(turn, o + Basis(Vector3.UP, look) * Vector3(0, -0.04 * bow, back + lean * bow))

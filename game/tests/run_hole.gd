@@ -53,6 +53,13 @@ func _clean() -> void:
 	K.book.clear()
 	H.list.clear()
 	H._later.clear()
+	# У всех рейсов проверки один номер: без этого следующему достались бы люди прежнего, которых уже нет.
+	for id: Variant in G.folk.harbor._men.keys():
+		for q: Variant in G.folk.harbor._men[id]:
+			if is_instance_valid(q):
+				G.folk.people.erase(q)
+				(q as Person).queue_free()
+	G.folk.harbor._men.clear()
 	G.folk.harbor.trips.clear()
 	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
 		for m: Dictionary in s.mates.duplicate():
@@ -85,7 +92,7 @@ func _plank(v: Vehicle, deep: bool) -> Vector3:
 			continue
 		var at: Vector3 = v.global_transform * p.xf.origin
 		var d := G.water.level(at) - at.y
-		if deep and (d < 0.25 or d > 1.3) or not deep and (d > -0.45 or d < -1.6):
+		if deep and (d < 0.25 or d > 1.3) or not deep and (d > -0.95 or d < -2.1):
 			continue
 		var x := absf(p.xf.origin.z)
 		if x < bd:

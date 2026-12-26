@@ -455,3 +455,7 @@ lives f5 6 =2400
 play lwx 7 =1800
 play omdjf 6 =1800
 defend 1 16 =1700
+seize h 3
+seize k 3
+seize a 3
+seize s 3

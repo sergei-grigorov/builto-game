@@ -72,6 +72,7 @@ var _slip := 0.0
 var _slip_dir := Vector3.ZERO
 var _hurt_t := 0
 var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
+var weigh := {}  # якорь выбирают или отдают: см. Weigh
 var side_ladder: SideLadder = null  # трап, который чужая команда спускает на стоянке
 var _rudder: Build.Piece = null
 var _fin: MeshInstance3D
@@ -824,10 +825,12 @@ func go_water(slip := false) -> void:
 	# Большому судну мало всплыть у берега: киль тут же сел бы на мель. Его ведёт дальше, пока под килем не станет метр
 	# или дно не пойдёт вверх.
 	# Шлюпу и тендеру тоже: у самого берега они скребут дно и под всеми парусами не сходят с места.
-	var far := (_len >= 10.0 or _keeled and _len > 6.6) and folk == "" and berth == Vector3.INF
+	# Лодка тоже: столкнутая на мелководье, она вертелась бы на киле. Ей хватает полуметра под килем.
+	var far := (_len >= 10.0 or _keeled) and folk == "" and berth == Vector3.INF
+	var spare := 1.0 if _len > 6.6 else 0.45
 	var deep := 1e9
 	var since := 0.0  # на каком метре дно последний раз было глубже
-	while gone < float(w.r) + _len + (150.0 if far else 0.0):
+	while gone < float(w.r) + _len + (0.0 if not far else 150.0 if _len > 6.6 else 45.0):
 		await get_tree().physics_frame
 		if not is_instance_valid(self) or lost:
 			return
@@ -867,7 +870,7 @@ func go_water(slip := false) -> void:
 			deep = bed
 			since = gone
 		if bed < -draft():
-			if not far or bed < -draft() - 1.0 or gone - since > 3.0:
+			if not far or bed < -draft() - spare or gone - since > 3.0:
 				break
 			var bow := Vector3(at.x, l + 0.5, at.z)
 			if not G.ray(bow, bow + d * (_len * 0.5 + 5.0), G.LAYER_BUILD | G.LAYER_VEHICLE, [get_rid()]).is_empty():
@@ -1370,6 +1373,12 @@ func _physics_process(dt: float) -> void:
 		_check_sunk()
 	if not tow.is_empty():
 		_warp_in(dt)
+	if _heave_t > 0.0:
+		# Волоком: по дну корпус сам не скользит, его подают руками, пока под килем не станет свободно.
+		_heave_t -= dt
+		if _touch():
+			global_position += _heave * dt * 1.5 * minf(1.0, _heave_t * 3.0)
+			linear_velocity = Vector3(_heave.x * 0.6, maxf(linear_velocity.y, 0.0), _heave.z * 0.6)
 	if berth != Vector3.INF and (_afloat or _aground > 0.0):
 		var goal := berth if berth_by.is_empty() else berth_by[0]
 		var to := (goal - global_position) * Vector3(1, 0, 1)
@@ -2010,6 +2019,11 @@ func _rowing(dt: float) -> void:
 	var k := 0.65 + 0.35 * (crew + int(mine))
 	apply_central_force(-global_basis.z * row_power * (250.0 + mass * 0.42) * beat * k)
 	apply_torque(Vector3.UP * -_steer * (mass * _len * 0.55 + 160.0) * beat)
+	# Гребёт, а лодка ни с места: сидит на дне, и вёслами отталкиваются от грунта.
+	_scrape = _scrape + dt if mine and absf(row_power) > 0.3 and linear_velocity.length() < 0.2 and _touch() else 0.0
+	if _scrape > 1.0:
+		_scrape = 0.0
+		heave(-global_basis.z * signf(row_power))
 	if sin(Rowing.phase()) > 0.97 and _splash <= 0.0:
 		_splash = 1.0
 		G.snd.any("splash", 3, global_position, -13.0)
@@ -2017,6 +2031,32 @@ func _rowing(dt: float) -> void:
 
 
 var _splash := 0.0
+var _scrape := 0.0
+var _heave := Vector3.ZERO
+var _heave_t := 0.0
+
+
+## Лежит ли судно килем на дне: воды под ним меньше, чем оно сидит.
+func _touch() -> bool:
+	var p := global_position
+	for x: float in [-0.35, 0.0, 0.35]:
+		var q := p - global_basis.z * _len * x
+		var l := G.world.water_level(q.x, q.z)
+		if l < -900.0 or l - G.world.surface(q.x, q.z, p.y + 2.0) < draft() + 0.12:
+			return true
+	return false
+
+
+## Небольшую лодку сдвигают с мели руками или веслом: приподняли и подали вперёд.
+func heave(dir: Vector3) -> void:
+	sleeping = false
+	var d := Vector3(dir.x, 0, dir.z).normalized()
+	_heave = d
+	_heave_t = 0.9
+	if not _touch():
+		linear_velocity = d * maxf(1.3, linear_velocity.dot(d))
+	G.snd.any("creak", 3, global_position, 1.0)
+	G.snd.any("splash", 3, global_position, -8.0)
 
 
 func paddle(dir: Vector3) -> void:
@@ -2050,8 +2090,10 @@ func options(a: Acts) -> void:
 		a.list.push_front(Acts.act(Lang.t("Грести"), a.hand_id(), "paddle", 0.9, func() -> void: paddle(-global_basis.z), true))
 	rig.helm_acts(a, global_transform.affine_inverse() * G.player.global_position)
 	a.list.append(Rank.low(Acts.act(Lang.t("На якорь") if not moored else Lang.t("Поднять якорь"), "anchor", "", 0.0, func() -> void:
-		moored = not moored
-		G.snd.at("metal", global_position))))
+		if not G.folk.seize.stops(self):
+			var w := Weigh.order(self, moored)
+			if w != "":
+				G.say(w))))
 	if G.folk.seas.open:
 		a.list.append(Rank.low(Acts.act(Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), "compass", "", 0.0, func() -> void: G.folk.seas.toggle())))
 	var s := Lang.t("%d км/ч") % int(linear_velocity.length() * 3.6)
@@ -2110,6 +2152,14 @@ static func restore(d: Dictionary) -> void:
 		var at := Items.refit(q[0], G.arr_xf(q[1]), G.vec(q[2]))
 		v._shape(v._join(q[0], at[0], at[1], q[3]))
 		v.parts[-1].hp = q[4]
+	# До 2.223 готовым судам каталога забывали провести привод руля: один раз проводим, дальше перебитый - значит перебитый.
+	if not v.parts.any(func(p: Build.Piece) -> bool: return p.item == "helm" and p.data.has("wired")):
+		var line := Whole.steering(v.parts)
+		if line:
+			v._shape(v._join(line.item, line.xf, line.size, line.data))
+		for p in v.parts:
+			if p.item == "helm":
+				p.data.wired = 1
 	G.game.vehicles.add_child(v)
 	v.reset_physics_interpolation()
 	Yard.rearm(v)

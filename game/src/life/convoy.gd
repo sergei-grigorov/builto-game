@@ -1553,6 +1553,15 @@ func _spot(r: Run) -> Vector3:
 		q.y = G.world.top(q.x, q.z)
 		if Exodus.land(q.x, q.z) and absf(q.y - o.y) < 1.2 and G.ray(q + Vector3(0, 2.2, 0), q + Vector3(0, 0.4, 0), G.LAYER_BUILD | G.LAYER_TREE).is_empty():
 			return c.s.cabins.outside(q)
+	# Шлюпка встала на мели, а лагеря ещё нет: ведут на ближайшее сухое место, а не сажают в прибой.
+	if not Exodus.land(p.x, p.z):
+		for d: float in [6.0, 9.0, 13.0, 18.0, 24.0, 32.0, 42.0]:
+			for i in 16:
+				var a := i * TAU / 16.0
+				var q := p + Vector3(cos(a), 0, sin(a)) * d
+				q.y = G.world.top(q.x, q.z)
+				if Exodus.land(q.x, q.z) and absf(q.y - p.y) < 4.0 and Person.fits(q + Vector3(0, 0.05, 0)):
+					return q
 	return p
 
 

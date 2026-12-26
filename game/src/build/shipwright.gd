@@ -15,7 +15,7 @@ const OWN: Dictionary = {
 	"sailboat": {"l": 5.4, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [[0.225, 4.0, 1]], "rows": 1, "bench": 3, "rig": "lug", "kit": true},
 	"gig": {"l": 8.6, "k": 0.95, "h": 0.68, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 6, "rig": "none", "kit": true},
 	"barge": {"l": 7.6, "k": 1.7, "h": 0.86, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.16], "masts": [[0.20, 4.8, 1]], "rows": 4, "bench": 5, "rig": "lug", "kit": true},
-	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 3, "rig": "none", "kit": true},
+	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 2, "rig": "none", "kit": true},
 	"cutter": {"l": 10.0, "k": 3.0, "h": 1.75, "bow": 0.0, "stern": 0.0, "decks": [0.85], "masts": [[0.13, 11.0, 1]], "sprit": 4.8, "rig": "cutter", "tiller": 1.5, "kit": true, "oars": [-0.4, -1.6], "bench": [-4.0]},
 	"brig": {"l": 17.0, "k": 6.2, "h": 3.65, "floor": true, "zones": [[-0.205, 5.37, true], [9.0, 0.0, false]], "bow": 0.28, "stern": 1.72, "sheer": true, "decks": [0.42, 2.80, 5.15], "round": 1, "sprit": 5.0, "masts": [[0.22, 16.0, 0], [-0.16, 17.5, 0]], "cabin": true},
 	"sloop": {"l": 7.0, "k": 2.1, "h": 1.32, "bow": 0.0, "stern": 0.0, "decks": [0.52], "masts": [[0.14, 8.0, 1]], "sprit": 2.6, "rig": "sloop", "open": true, "tiller": 1.1, "kit": true, "oars": [0.0, -0.95], "bench": [-2.7]},
@@ -452,7 +452,6 @@ static func _small(out: Array, s: Yard.Ship) -> void:
 				var row := int(p.data.row)
 				var top := low if int(p.data.side) != 0 else maxi(low, stern - 1)
 				p.data.paint = "f1e3c6" if row == top and big else "4f8f8a" if row >= top - (2 if big else 0) else "a9693a"
-				p.data.lining = "c98a4b"
 			"cap", "keel", "rudder":
 				p.data.paint = "8a5636"
 			"balcony":
@@ -1088,9 +1087,6 @@ static func _colors(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 						if row >= g - 1 and row < g + band and i < guns.size():
 							paint = guns[i]
 				p.data.paint = paint
-				if row < 1000:
-					# Изнутри: у фальшборта красный, в трюме и каютах тёплое дерево.
-					p.data.lining = set["in"] if row >= side_top - 4 and not back and not _roofed(s, c, p.xf.origin.x) else "c98a4b"
 			"port":
 				p.data.paints = {"frame": set.edge} if p.data.has("pane") else {"lid": set.lid, "frame": set.belt}
 			"cap":

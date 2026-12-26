@@ -1813,6 +1813,7 @@ class Sailor extends Harbor.Hand:
 	var _t := 3.0
 	var _what := ""
 	var _stow: Freight.Stower = null  # носит груз между люком и трюмом
+	var _seek_t := 0.0  # когда снова посмотреть, нет ли груза на палубе
 
 	func label(q: Person) -> String:
 		if trip.get("foe", false):
@@ -1834,10 +1835,16 @@ class Sailor extends Harbor.Hand:
 	func drive(q: Person, dt: float) -> Array:
 		if not is_instance_valid(ship) or ship.lost or trip.get("foe", false) or trip.get("wreck", false):
 			return super(q, dt)
+		if _stow == null and chore(q, dt):
+			_go = 0
+			return [Vector3.ZERO, 0.0]
 		var close := q.global_position.distance_to(G.player.global_position) < 14.0
 		q.collision_layer = G.LAYER_BODY if close else 0
 		var quiet: bool = trip.leg in ["stay", "wait", "spoil"]
-		if _stow == null and quiet and role == "sail" and (Engine.get_physics_frames() + i * 7) % 30 == 0:
+		# По времени, а не по номеру кадра: дальних людей считают через несколько кадров, и нужный номер мог не выпасть никогда.
+		_seek_t -= dt
+		if _stow == null and quiet and role == "sail" and _seek_t <= 0.0:
+			_seek_t = 0.4 + 0.07 * i
 			var o := G.folk.freight.of_trip(trip)
 			if o and o.sea and not G.folk.freight.deck_job(o).is_empty():
 				_stow = Freight.Stower.new(o, at)

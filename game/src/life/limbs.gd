@@ -95,15 +95,11 @@ var _old: MeshInstance3D = null
 static var _melts: Array[ShaderMaterial] = []
 
 
-## Человек сменил подробность: прежнее тело тает, новое проступает по тому же зерну. Точки выбрасывать видеочипу дорого, поэтому особый
-## материал надет только на эти полсекунды, а сам он - тот же шейдер person с двумя добавками.
-func _dissolve(was: Mesh) -> void:
-	if not _met or _old != null or mi.material_override != G.mat("person") or not mi.is_visible_in_tree():
-		return
+static func melts() -> Array[ShaderMaterial]:
 	if _melts.is_empty():
 		var code: String = (load("res://shaders/person.gdshader") as Shader).code
 		code = code.replace("#include \"", "#include \"res://shaders/").replace("res://shaders/res://", "res://")  # у собранного на ходу нет своей папки
-		code = code.replace("varying vec3 paint;", "instance uniform float melt = 0.0;\nuniform bool gone;\nvarying vec3 paint;")
+		code = code.replace("void vertex() {", "instance uniform float melt = 0.0;\nuniform bool gone;\n\nvoid vertex() {")
 		code = code.replace("void fragment() {", "void fragment() {\n\tif (!for_shade(CAMERA_VISIBLE_LAYERS) && (melt > fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) == gone) discard;")
 		var sh := Shader.new()
 		sh.code = code
@@ -112,9 +108,17 @@ func _dissolve(was: Mesh) -> void:
 			m.shader = sh
 			m.set_shader_parameter("gone", gone)
 			_melts.append(m)
+	return _melts
+
+
+## Человек сменил подробность: прежнее тело тает, новое проступает по тому же зерну. Точки выбрасывать видеочипу дорого, поэтому особый
+## материал надет только на эти полсекунды, а сам он - тот же шейдер person с двумя добавками.
+func _dissolve(was: Mesh) -> void:
+	if not _met or _old != null or mi.material_override != G.mat("person") or not mi.is_visible_in_tree():
+		return
 	_old = MeshInstance3D.new()
 	_old.mesh = was
-	_old.material_override = _melts[1]
+	_old.material_override = melts()[1]
 	Shade.cast(_old, false)
 	add_child(_old)
 	_old.skin = mi.skin
@@ -124,7 +128,7 @@ func _dissolve(was: Mesh) -> void:
 		var c: Variant = mi.get_instance_shader_parameter(k)
 		if c != null:
 			_old.set_instance_shader_parameter(k, c)
-	mi.material_override = _melts[0]
+	mi.material_override = melts()[0]
 	var set_ := func(x: float) -> void:
 		mi.set_instance_shader_parameter("melt", x)
 		_old.set_instance_shader_parameter("melt", x)

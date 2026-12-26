@@ -3,7 +3,7 @@ extends RefCounted
 ## Земля вокруг домов: огороды за дворами, полосы пашни и выгон с изгородью. Участок: [x, z, поворот, ширина, глубина, что].
 ## Всё лежит по рельефу. Издали - одна плоская сетка на поселение, рядом - грядки, всходы и плетни отдельными кусками.
 
-const NEAR := 95.0  # с этого места видны борозды
+const NEAR := 70.0  # с этого места видны борозды
 const KINDS: Array[String] = ["garden", "field", "pasture"]
 const CROP: Array = [[Color("d9b64f"), 0.62], [Color("8fae4a"), 0.36], [Color("6f8f3e"), 0.44], [Color("c9a94e"), 0.55], [Color("7a5636"), 0.0], [Color("9db75c"), 0.30]]  # рожь, капуста, лён, ячмень, пар, горох
 const SOIL := Color("6e4d31")
@@ -127,12 +127,53 @@ class Ink:
 			tri(a, d, b, col, up)
 			tri(b, d, e, col, up)
 
+	## Грань с плавным светом: у каждой стороны своя нормаль.
+	func soft(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color, na: Vector3, nb: Vector3) -> void:
+		var face := (d - a).cross(b - a) if not a.is_equal_approx(b) else (d - a).cross(e - a)
+		var flip := face.dot(na + nb) < 0.0
+		for q: Array in ([[a, na], [d, na], [b, nb], [b, nb], [d, na], [e, nb]] if flip else [[a, na], [b, nb], [d, na], [b, nb], [e, nb], [d, na]]):
+			v.append((q[0] as Vector3) - at)
+			n.append(q[1])
+			c.append(col)
+			uv.append(Vector2.ZERO)
+
 	func done() -> ArrayMesh:
 		return Quarter._done(v, n, c, uv)
 
 
 static func _ground(x: float, z: float, up: float) -> Vector3:
 	return Vector3(x, G.world.height(x, z) + up, z)
+
+
+## Вскопанная земля: дёрн на полосах снят так же, как на дорогах, поэтому край у пашни живой, а не по линейке.
+static func dig(v: Dictionary, out: PackedFloat32Array, boxes: Array[AABB]) -> void:
+	for a: Array in v.get("acres", []):
+		var kind := int(a[5])
+		if kind == 2:
+			continue
+		var f := Transform3D(Basis(Vector3.UP, a[2]), Vector3(a[0], 0, a[1]))
+		var strips := maxi(1, roundi(float(a[3]) / 7.0)) if kind == 1 else 1
+		var w := float(a[3]) / strips
+		var half := w * 0.5 - 0.35
+		var y: float = (v.fire as Vector3).y
+		var box := AABB(Vector3(a[0], y - 1.0, a[1]), Vector3.ONE)
+		for i in strips:
+			var x := -float(a[3]) * 0.5 + (i + 0.5) * w
+			# Дорожка из кругов скругляет концы, поэтому полоса короче на полширины, а середина чуть гуляет.
+			var z := maxf(0.5, float(a[4]) * 0.5 - half * 0.55)
+			var last := f * Vector3(x + sway(-z, a), 0, -z)
+			for e in 4:
+				var to := -z + (e + 1) * z * 0.5
+				var p := f * Vector3(x + sway(to, a), 0, to)
+				out.append_array([last.x, last.z, p.x, p.z, half * (0.94 + 0.10 * float(absi(hash([x, e])) % 10) / 10.0)])
+				box = box.expand(Vector3(p.x, y, p.z))
+				last = p
+		boxes.append(box.grow(half + 1.0))
+
+
+## Пахарь ведёт борозду на глаз: ряды плавно гуляют, все вместе.
+static func sway(z: float, a: Array) -> float:
+	return sin(z * 0.19 + float(a[0])) * 0.30 + sin(z * 0.47 + float(a[1])) * 0.10 if int(a[5]) == 1 else 0.0
 
 
 ## Издали: полосы пашни и огороды ровными лоскутами.
@@ -148,7 +189,7 @@ static func flat(list: Array, at: Vector3, winter: bool) -> ArrayMesh:
 		var w := float(a[3]) / n
 		for i in n:
 			var crop: Array = CROP[(absi(hash([a[0], i])) if kind == 1 else 1) % CROP.size()]
-			_sheet(k, a, -float(a[3]) * 0.5 + i * w + (0.35 if n > 1 else 0.0), w - (0.7 if n > 1 else 0.0), SOIL.lerp(crop[0], 0.0 if winter else 0.75), 0.10)
+			_sheet(k, a, -float(a[3]) * 0.5 + i * w + (0.35 if n > 1 else 0.0), w - (0.7 if n > 1 else 0.0), SOIL.lerp(crop[0], 0.0 if winter else 0.30), 0.05)
 	return k.done()
 
 
@@ -184,30 +225,120 @@ static func close(a: Array, at: Vector3, winter: bool) -> ArrayMesh:
 		for j in rows:
 			var crop: Array = CROP[absi(hash([a[0], i if kind == 1 else j + 7])) % CROP.size()]
 			var x := -float(a[3]) * 0.5 + i * w + (w - inside) * 0.5 + (j + 0.5) * inside / rows
-			_ridge(k, f, x, long - (0.6 if kind == 1 else 1.4), inside / rows * 0.40, 0.24, SOIL, 0.0)
+			_ridge(k, f, a, x, long - (0.8 if kind == 1 else 1.4) - _short(x, kind), inside / rows * 0.46, 0.30, SOIL, 0.14)
 			if not winter and float(crop[1]) > 0.0:
-				_ridge(k, f, x, long - 1.2, inside / rows * (0.30 if kind == 1 else 0.24), 0.2 + float(crop[1]) * (1.0 if kind == 1 else 0.8), crop[0], 0.10)
+				_ridge(k, f, a, x, long - 1.8 - _short(x, kind), inside / rows * (0.27 if kind == 1 else 0.24), 0.2 + float(crop[1]) * (0.62 if kind == 1 else 0.5), crop[0] * Color(0.86, 0.86, 0.80), 0.10)
 	if kind == 0:
 		_rails(k, a, true)
 	return k.done()
 
 
-## Гряда или ряд всходов: покатый валик вдоль рельефа, верх чуть неровный.
-static func _ridge(k: Ink, f: Transform3D, x: float, long: float, half: float, tall: float, col: Color, wave: float) -> void:
-	var n := maxi(2, ceili(long / 2.4))
+## Сами растения, когда стоишь у поля: рожь и ячмень колосьями, остальное кустиками.
+static func plants(a: Array, at: Vector3) -> ArrayMesh:
+	var k := Ink.new()
+	k.at = at
+	var f := Transform3D(Basis(Vector3.UP, a[2]), Vector3(a[0], 0, a[1]))
+	var kind := int(a[5])
+	var long := float(a[4])
+	var strips := maxi(1, roundi(float(a[3]) / 7.0)) if kind == 1 else 1
+	var w := float(a[3]) / strips
+	for i in strips:
+		var inside := w - (0.9 if kind == 1 else 1.3)
+		var rows := maxi(1, int(inside / (1.15 if kind == 1 else 1.35)))
+		for j in rows:
+			var sort := absi(hash([a[0], i if kind == 1 else j + 7])) % CROP.size()
+			var crop: Array = CROP[sort]
+			if float(crop[1]) <= 0.0:
+				continue
+			var x := -float(a[3]) * 0.5 + i * w + (w - inside) * 0.5 + (j + 0.5) * inside / rows
+			var row := long - 2.1 - _short(x, kind)
+			var n := maxi(2, int(row / 0.56))
+			for e in n:
+				var r := float(absi(hash([x, e])) % 1000) / 1000.0
+				var z := (float(e) + 0.5 + (r - 0.5) * 0.4) / n * row - row * 0.5
+				var o := f * Vector3(x + sway(z, a) + (r - 0.5) * 0.16, 0, z)
+				o.y = G.world.height(o.x, o.z) + 0.16
+				var tall := (0.2 + float(crop[1])) * (0.88 + 0.26 * r)
+				if sort in [0, 3]:
+					_ears(k, o, tall, crop[0], r)
+				else:
+					_bush(k, o, tall * 0.62, crop[0], r)
+	return k.done()
+
+
+## Куст ржи: три стебля с тяжёлыми колосьями.
+static func _ears(k: Ink, o: Vector3, tall: float, col: Color, r: float) -> void:
+	for i in 3:
+		var a := i * 2.094 + r * 6.28
+		var d := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-d.z, 0, d.x)
+		var root := o + d * 0.05
+		var neck := o + d * 0.15 + Vector3(0, tall * 0.72, 0)
+		var tip := o + d * 0.24 + Vector3(0, tall * 1.18, 0)
+		var stem := Color(0.60, 0.66, 0.30)
+		k.soft(root - side * 0.022, root + side * 0.022, neck - side * 0.014, neck + side * 0.014, stem, d, d)
+		k.soft(root + side * 0.022, root - side * 0.022, neck + side * 0.014, neck - side * 0.014, stem, -d, -d)
+		var mid := neck.lerp(tip, 0.42)
+		var ring: Array[Vector3] = [d * 0.052, side * 0.052, -d * 0.052, -side * 0.052]
+		for e in 4:
+			var u := ring[e]
+			var v := ring[(e + 1) % 4]
+			var nu := (u.normalized() + Vector3(0, 0.25, 0)).normalized()
+			var nv := (v.normalized() + Vector3(0, 0.25, 0)).normalized()
+			k.soft(neck, neck, mid + u, mid + v, col, nu, nv)
+			k.soft(mid + u, mid + v, tip, tip, col * Color(1.08, 1.06, 1.0), nu, nv)
+
+
+## Пухлый кустик: капуста, горох, лён.
+static func _bush(k: Ink, o: Vector3, tall: float, col: Color, r: float) -> void:
+	var fat := tall * 0.62
+	var shade := col * (0.90 + 0.22 * r)
+	shade.a = 1.0
+	var rings: Array = [[0.0, 0.62], [0.42, 1.0], [0.82, 0.68], [1.0, 0.0]]
+	for i in 3:
+		for e in 6:
+			var c0 := Vector3(cos(e * PI / 3.0 + r * 6.0), 0, sin(e * PI / 3.0 + r * 6.0))
+			var c1 := Vector3(cos((e + 1) * PI / 3.0 + r * 6.0), 0, sin((e + 1) * PI / 3.0 + r * 6.0))
+			var lo: Array = rings[i]
+			var hi: Array = rings[i + 1]
+			var up := Vector3(0, float(lo[0]) * 1.1, 0)
+			k.soft(o + c0 * fat * float(lo[1]) + Vector3(0, tall * float(lo[0]), 0), o + c1 * fat * float(lo[1]) + Vector3(0, tall * float(lo[0]), 0),
+				o + c0 * fat * float(hi[1]) + Vector3(0, tall * float(hi[0]), 0), o + c1 * fat * float(hi[1]) + Vector3(0, tall * float(hi[0]), 0),
+				shade * (Color(0.84, 0.84, 0.84) if i == 0 else Color.WHITE), (c0 + up).normalized(), (c1 + up).normalized())
+
+
+## Гряда или ряд всходов: пухлый валик вдоль рельефа с круглым верхом. bump - на сколько он бугрится: земля
+## комьями, всходы кустиками, и видно, что это посев, а не доска.
+static func _short(x: float, kind: int) -> float:
+	return float(absi(hash(snappedf(x, 0.01))) % 100) / 100.0 * (1.3 if kind == 1 else 0.3)  # ряды кончаются не по нитке
+
+
+static func _ridge(k: Ink, f: Transform3D, a: Array, x: float, long: float, half: float, tall: float, col: Color, bump: float) -> void:
+	var step := 0.62 if bump > 0.2 else 1.1
+	var n := maxi(4, ceili(long / step))
 	var last: Array[Vector3] = []
+	var lean: Array[Vector3] = []
 	for i in n + 1:
-		var o := f * Vector3(x, 0, (float(i) / n - 0.5) * long)
+		var z := (float(i) / n - 0.5) * long
+		var r := float(absi(hash([i, x])) % 100) / 100.0
+		var o := f * Vector3(x + sway(z, a) + (r - 0.5) * half * 0.25, 0, z)
 		var h := G.world.height(o.x, o.z)
-		var up := tall * (1.0 - wave + 2.0 * wave * float(absi(hash([i, x])) % 100) / 100.0)
+		var end := 0.0 if i == 0 or i == n else 1.0  # к концам гряда сходит на нет
+		var up := tall * (1.0 - bump * (0.75 if i % 2 == 1 else 0.0) - bump * 0.35 * r) * lerpf(0.12, 1.0, end)
+		var fat := half * (1.0 - bump * (0.40 if i % 2 == 1 else 0.0)) * lerpf(0.55, 1.0, end)
 		var row: Array[Vector3] = []
-		for q: Vector2 in [Vector2(-half, 0.02), Vector2(-half * 0.62, up * 0.85), Vector2(half * 0.62, up * 0.85), Vector2(half, 0.02)]:
-			row.append(o + f.basis.x * q.x + Vector3(0, h + q.y, 0))
+		var out: Array[Vector3] = []
+		for e in 5:
+			var t := PI * (1.0 - e / 4.0)
+			row.append(o + f.basis.x * cos(t) * fat + Vector3(0, h - 0.12 + sin(t) * (up + 0.12), 0))
+			out.append((f.basis.x * cos(t) * 0.8 + Vector3(0, 0.35 + sin(t), 0)).normalized())
 		if not last.is_empty():
-			for e in 3:
-				var out: Vector3 = (f.basis.x * float([-0.8, 0.0, 0.8][e]) + Vector3(0, float([0.6, 1.0, 0.6][e]), 0)).normalized()
-				k.quad(last[e], last[e + 1], row[e], row[e + 1], col * ([0.86, 1.0, 0.92][e] as float), out)
+			var shade := col * (0.90 + 0.18 * r)
+			shade.a = 1.0
+			for e in 4:
+				k.soft(last[e], last[e + 1], row[e], row[e + 1], shade * Color(0.80, 0.80, 0.80) if e in [0, 3] else shade, lean[e], lean[e + 1])
 		last = row
+		lean = out
 
 
 ## Изгородь по краю: столбики и две жерди, у огорода плетень пониже. Со стороны дома проход.

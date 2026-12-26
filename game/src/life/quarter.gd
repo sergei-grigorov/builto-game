@@ -682,6 +682,9 @@ static var _cooking := ""  # какую модель сейчас лепит р�
 
 
 ## Готова ли модель; нет - лепим её в рабочем потоке, по одной за раз: в главном это рывок на два-три кадра.
+static var _drafts: Dictionary = {}  # вид дома -> начерченные детали, пока из них не слепили модель
+
+
 static func cook(key: String) -> bool:
 	if _mesh.has(key):
 		return true
@@ -694,11 +697,22 @@ static func cook(key: String) -> bool:
 		if cook(whole):
 			model(key)
 		return _mesh.has(key)
-	if not _ready_for(pieces(whole) + ([["ashlar"], ["block"], ["adobe"], ["log"], ["beam"]] if key != whole else [])):
+	# Чертёж дома на сотни деталей считает рабочий поток: в кадре каждый новый вид дома стоил рывка.
+	if not _drafts.has(key):
+		_cooking = key
+		G.job(func() -> void:
+			var list := pieces(whole)
+			(func() -> void:
+				_drafts[key] = {"list": list, "all": list + ([["ashlar"], ["block"], ["adobe"], ["log"], ["beam"]] if key != whole else []), "at": 0}
+				_cooking = "").call_deferred())
 		return false
+	if not _ready_part(_drafts[key], 1200):
+		return false
+	var plain: Array = _drafts[key].list
+	_drafts.erase(key)
 	_cooking = key
 	G.job(func() -> void:
-		var list := pieces(key) if key == whole else Ruins.make(key)
+		var list := plain if key == whole else Ruins.make(key)
 		var made := _make(key, list)
 		(func() -> void:
 			_mesh[key] = made
@@ -710,12 +724,22 @@ static func cook(key: String) -> bool:
 
 ## Известны ли числа всех деталей списка; нет - узнаём по две-три за раз.
 static func _ready_for(list: Array) -> bool:
+	return _ready_part({"all": list, "at": 0}, 1000000)
+
+
+static func _ready_part(draft: Dictionary, us: int) -> bool:
 	var got := 0
+	var until := Time.get_ticks_usec() + us  # дом на сотни деталей: проверяем частями, с того места, где остановились
+	var list: Array = draft.all
 	for k: String in ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_shake_l", "p_shake_brown_l", "p_tile_l", "p_curb_l", "p_shake_r", "p_shake_brown_r", "p_tile_r", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 		got += int(_prime(G.mesh(k), k)) if G.has_mesh(k) else 0
 	if got > 0:
 		return false
-	for q: Array in list:
+	while int(draft.at) < list.size():
+		if Time.get_ticks_usec() > until:
+			return false
+		var q: Array = list[draft.at]
+		draft.at = int(draft.at) + 1
 		if q.size() > 3 and (q[3] as Dictionary).has("room"):
 			continue  # обстановку снаружи не видно
 		if q.size() > 3 and q[3].has("shop"):
@@ -1246,6 +1270,7 @@ func _pave(v: Dictionary) -> void:
 		var a := f * Vector3(0, 0, -1.0)
 		var b := f * Vector3(0, 0, z)
 		out.append_array([a.x, a.z, b.x, b.z, 0.8])
+	Acres.dig(v, out, boxes)
 	var key := hash(out)
 	if int(v.get("paved", 0)) == key and G.world.road(fire.x, fire.z) > 0.1:
 		return
@@ -1764,9 +1789,13 @@ func _till(t: Town, me: Vector3) -> void:
 		var at: Vector3 = t.v.p
 		var bare: bool = cold == 1 or t.v.has("empty")
 		G.job(func() -> void:
-			var all := [Acres.flat(list, at, bare)]
+			var all := [Acres.flat(list.filter(func(a: Array) -> bool: return int(a[5]) == 2), at, bare)]
 			for a: Array in list:
 				all.append(Acres.close(a, at, bare) if int(a[5]) != 2 else null)
+			for a: Array in list:
+				all.append(Acres.plants(a, at) if int(a[5]) != 2 and not bare else null)
+			for a: Array in list:
+				all.append(Acres.flat([a], at, bare) if int(a[5]) != 2 else null)
 			(func() -> void:
 				_cooking = ""
 				if towns.get(id) != t:
@@ -1780,7 +1809,11 @@ func _till(t: Town, me: Vector3) -> void:
 						continue
 					var n := _still(t, all[i], Transform3D(Basis.IDENTITY, at))
 					if i > 0:
-						n.visibility_range_end = Acres.NEAR
+						var part := (i - 1) / list.size()
+						if part == 2:
+							n.visibility_range_begin = Acres.NEAR  # издали лоскутом, рядом - вскопанная земля
+						else:
+							n.visibility_range_end = Acres.NEAR if part == 0 else 38.0
 					t.land.append(n)).call_deferred())
 	for i in list.size():
 		var a: Array = list[i]

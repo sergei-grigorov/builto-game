@@ -4,9 +4,10 @@ uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои
 
 varying flat float kind;
 varying vec3 spot; // место на стволе в метрах
-varying vec4 dim; // свет неба, земли и огней вместе с запечёнными углами, w - туман
-varying vec4 beam; // солнце по форме, w - уровень рисунка
-varying vec4 gleam; // блик, w - к небу: где лежит снег
+varying mediump vec4 dim; // свет неба, земли и огней вместе с запечёнными углами, w - туман
+varying mediump vec4 beam; // солнце по форме, w - уровень рисунка
+varying mediump vec4 gleam; // блик, w - к небу: где лежит снег
+varying mediump vec4 ready; // готовый цвет вместе с туманом: хватает всему, на чём нет рисунка и снега; w - хватит ли его
 #ifdef NEAR
 varying vec4 veil; // от глаз до точки в метрах; w - листва ли это
 #else
@@ -56,6 +57,7 @@ void vertex() {
 	// Листва и хвоя матовее, и блик на них своего цвета: пятно светло-зелёное, а не белое.
 	if (kind > 0.5 && kind < 3.5 || blade) gleam.rgb *= 0.45 * (0.35 + COLOR.rgb);
 	if (amb_light.w > 0.5) dim.rgb += fires_on(world, n, ao);
+	ready = vec4(shine_wet(COLOR.rgb, dim.rgb + beam.rgb, gleam.rgb, dim.w), season_b.x < 0.01 && !(kind > 9.5 && kind < 14.5) ? 1.0 : 0.0);
 }
 
 void fragment() {
@@ -63,13 +65,19 @@ void fragment() {
 	// Листва вплотную к глазам не рисуется: вокруг чистое место с мягким краем, а форма дерева прежняя.
 	if (veil.w > 0.5 && length(veil.xyz) < 0.82 + 0.16 * fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) discard;
 #endif
-	vec3 c = COLOR.rgb;
-	// Кора, береста, рубцы пальмы. Вдали рисунок не виден, и считать его незачем.
-	if (kind > 9.5 && kind < 14.5 && beam.w < 5.67) c *= textureLod(ground, vec3(turn_of(spot.xz), spot.y * (kind == 14.0 ? 0.42 : 0.62), kind == 14.0 ? 8.0 : kind - 4.0), beam.w).rgb * 2.0;
-	if (season_b.x > 0.01) {
-		// Снежная шапка не бледнеет, а съёживается к макушке; по нижнему краю - голубая тень.
-		float up = gleam.w - 0.30 - (1.0 - season_b.x) * 0.62;
-		c = mix(c, mix(vec3(0.79, 0.86, 1.0), vec3(0.96, 0.98, 1.0), clamp((up - 0.13) * 14.0, 0.0, 1.0)), clamp(up * 14.0, 0.0, 1.0));
+	// Рисунок коры вдали не виден, и считать его незачем.
+	if (ready.w > 0.5 || beam.w >= 5.67 && season_b.x < 0.01) {
+		ALBEDO = ready.rgb;
+	} else {
+		mediump vec3 c = COLOR.rgb;
+		// Кора, береста, рубцы пальмы.
+		if (kind > 9.5 && kind < 14.5 && beam.w < 5.67) c *= textureLod(ground, vec3(turn_of(spot.xz), spot.y * (kind == 14.0 ? 0.42 : 0.62), kind == 14.0 ? 8.0 : kind - 4.0), beam.w).rgb * 2.0;
+		mediump float white = season_b.x;
+		if (white > 0.01) {
+			// Снежная шапка не бледнеет, а съёживается к макушке; по нижнему краю - голубая тень.
+			mediump float up = gleam.w - 0.30 - (1.0 - white) * 0.62;
+			c = mix(c, mix(vec3(0.79, 0.86, 1.0), vec3(0.96, 0.98, 1.0), clamp((up - 0.13) * 14.0, 0.0, 1.0)), clamp(up * 14.0, 0.0, 1.0));
+		}
+		ALBEDO = shine_wet(c, dim.rgb + beam.rgb, gleam.rgb, dim.w);
 	}
-	ALBEDO = shine_wet(c, dim.rgb + beam.rgb, gleam.rgb, dim.w);
 }

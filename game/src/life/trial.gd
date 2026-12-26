@@ -653,6 +653,11 @@ func _drive_on(v: Dictionary, dt: float) -> void:
 			_hear(v)
 		return
 	goad.point(to, dt)
+	# Сел в лодку - упирается, вышел - сдался: прежнее забыто, дальше снова ведут, а не бьют.
+	var sits := G.player.vehicle != null or G.player.rest != ""
+	if now.get("sits", false) and not sits:
+		_yield()
+	now.sits = sits
 	match goad.push(to, warden, dt):
 		"run":
 			_ran(v)
@@ -666,9 +671,18 @@ func _drive_on(v: Dictionary, dt: float) -> void:
 			_blow = true
 
 
+## Послушался: руки опускают и ведут дальше.
+func _yield() -> void:
+	if goad.nag > 0 or _blow:
+		G.say(Lang.t("%s: вот так-то лучше. Идём") % warden.pname)
+	_blow = false
+	goad.reset()
+
+
 func thrash(q: Person) -> void:
+	_blow = false  # один замах - один удар, достал или нет
 	if goad.strike(q, Lang.t("побили жители")):
-		_blow = false
+		goad.nag = 1  # ударил - и снова ждёт, пойдёт ли: сперва слово, потом рука
 		G.say(Lang.t("%s: сам напросился") % q.pname, "bad")
 
 
@@ -1122,7 +1136,10 @@ class Bailiff extends Brain:
 			trial.thrash(q)
 			return [Vector3.ZERO, 0.0]
 		var way := (G.vec(trial.now.spot) - me) * Vector3(1, 0, 1)
-		var by := me + (way.normalized().cross(Vector3.UP) * 1.7 - way.normalized() * 0.7 if way.length() > 1.8 else (me - (q.village.fire as Vector3)) * Vector3(1, 0, 1) * 0.5)
+		# Ведёт: идёт на пару шагов впереди и сбоку, а где дорогу закрыл дом - рядом.
+		var by := me + (way.normalized().cross(Vector3.UP) * 1.1 + way.normalized() * minf(2.4, way.length()) if way.length() > 1.8 else (me - (q.village.fire as Vector3)) * Vector3(1, 0, 1) * 0.5)
+		if way.length() > 1.8 and not G.ray(me + Vector3(0, 1, 0), by + Vector3(0, 1, 0), G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty():
+			by = me + way.normalized().cross(Vector3.UP) * 1.7 - way.normalized() * 0.7
 		var go := Brain.to(q, me if trial._blow else by)
 		if go.length() > 0.8:
 			q.state = "walk"

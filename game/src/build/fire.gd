@@ -36,6 +36,7 @@ var _pipe: MeshInstance3D
 var _pipe_h := 0.0
 var _pipe_to := 0.0
 var _collar := 0.0
+var _healed := false
 var _tick := 0.0
 var _slow := 0.0
 const SOAK := 75.0  # столько открытый огонь держится под грозой
@@ -237,6 +238,7 @@ func _draw_slots() -> void:
 		_look.append(m)
 
 
+const BAR := 1.15  # высота перекладины вертела, см. tools/art/items.py
 var _beast: Node3D
 
 
@@ -248,9 +250,9 @@ func _draw_beast(st: Dictionary) -> void:
 	var m: Dictionary = G.meta.animals[st.kind]
 	var k := minf(1.0, 0.98 / float(m.len)) * float(st.get("grown", 1.0))
 	_beast.scale = Vector3.ONE * k
-	_beast.position = Vector3(0, 1.0, 0)
+	_beast.position = Vector3(0, BAR, 0)
 	var sk := _beast.get_child(0) as Node3D
-	sk.position = Vector3(0, -float(m.h) * 0.78, 0)
+	sk.position = -Creature.trunk(st.kind)  # палка проходит сквозь середину туловища
 	_beast.rotation = Vector3(0, PI * 0.5, 0)
 	if st.id == "roast":
 		(sk as Limbs).mi.set_instance_shader_parameter("tint", Color(0.62, 0.36, 0.20))
@@ -380,12 +382,23 @@ func _process(dt: float) -> void:
 		G.player.hurt(5.0 * step, Lang.t("обожгло огнём"))
 
 
+## Прежние записи: дерево у камина успело обуглиться, хотя огонь стоит в кладке.
+func _heal() -> void:
+	for id in G.build.structure.near(global_position + Vector3(0, 0.4, 0), 0.6):
+		var p: Build.Piece = G.build.parts.get(id)
+		if p and p.data.has("char"):
+			p.data.erase("char")
+
+
 ## Сколько на огонь льёт: 0 - сухо или под крышей, 0,6 - дождь, 1 - гроза.
 func _wet() -> float:
 	return G.sky.rain if G.sky.rain > 0.3 and not boxed() and G.fires._open_sky(global_position) else 0.0
 
 
 func _survey() -> void:
+	if flue > 0.0 and not _healed:
+		_healed = true
+		_heal()
 	if Oven.built(kind):
 		var up := Oven.reach_up(global_transform * _flue(), [get_rid()])
 		_pipe_to = up[0]
@@ -425,7 +438,7 @@ func _survey() -> void:
 	if lit and _soak > SOAK:
 		_soak = 0.0
 		put_out()
-	if lit and temp > 450.0:
+	if lit and temp > 450.0 and flue <= 0.0:  # у камина кладка и дымоход: дом от него не занимается
 		for id in G.build.structure.near(global_position + Vector3(0, 0.4, 0), 0.95 if kind == "pile" else 0.35):
 			var p: Build.Piece = G.build.parts.get(id)
 			if p and Items.STUFF[p.stuff].burn:
