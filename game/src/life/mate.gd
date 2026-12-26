@@ -675,8 +675,6 @@ func _aboard(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	if duty.is_empty() and s.mend.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
-	if duty.is_empty() and s.recoat.hand(self, q, dt):
-		return [Vector3.ZERO, 0.0]
 	if s.stock.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if s.strip.hand(self, q, dt):
