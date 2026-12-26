@@ -1658,4 +1658,4 @@ static func shell(list: Array, bare_ := false) -> ArrayMesh:
 			continue
 		Quarter._box(v, n, c, uv, t, s, Color("b8603f") if d.has("skin") else Color(str(d.get("paint", FAR.get(q[0], "a86d40")))), {"ashlar": 28.0, "plaster": 30.0, "adobe": 30.0, "sailcloth": 0.0}.get(q[0], 12.0))
 	Quarter._nook(v, n, c, Quarter._eave(list))
-	return Quarter._done(v, n, c, uv, true)
+	return Quarter._done(v, n, c, uv)

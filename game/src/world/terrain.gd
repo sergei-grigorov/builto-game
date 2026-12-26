@@ -120,9 +120,6 @@ func _free_piece(q: Dictionary) -> void:
 		q.mi.queue_free()
 	if q.body:
 		q.body.queue_free()
-	if q.get("cover") != null:
-		(q.cover as Node).free()
-		q.erase("cover")
 	q.mi = null
 	q.body = null
 
@@ -228,17 +225,15 @@ func _build(items: Array, chunk: Variant = null) -> void:
 			var land := PackedVector3Array()
 			var ore: ArrayMesh = null
 			var stones: Array = []
-			var cover: Array = []
 			if not a.is_empty():
 				var at := Vector3(q[0]) * CHUNK * (0.5 if q[1] else 1.0)
 				mesh = _mesh(a)
 				land = a[5]
 				ore = Ores.build(w, at, a)
-				cover = Cover.land(a)
 				if rocks:
 					stones = Bumps.prepare(w, a, mesh, at, q[1], eye, feet)
 			_lock.lock()
-			batch.got.append([q[0], q[1], q[2], mesh, land, ore, stones, cover])
+			batch.got.append([q[0], q[1], q[2], mesh, land, ore, stones])
 			batch.left -= 1
 			if batch.left == 0:
 				_done.append(batch)
@@ -423,7 +418,7 @@ func _apply(batch: Dictionary) -> bool:
 			if not q.parts.has(k):
 				q.parts[k] = {"mi": null, "body": null}
 			q = q.parts[k]
-		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4], g[5], g[6], g[7])
+		_place(q, Vector3(k) * CHUNK * (0.5 if part else 1.0), g[3], g[4], g[5], g[6])
 		any = any or g[3] != null
 	# Пока не готовы все восемь частей, видна прежняя целая сетка.
 	for g: Array in batch.got:
@@ -439,7 +434,7 @@ func _apply(batch: Dictionary) -> bool:
 	return any
 
 
-func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePolygonShape3D], ore: ArrayMesh = null, stones: Array = [], cover: Array = []) -> void:
+func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePolygonShape3D], ore: ArrayMesh = null, stones: Array = []) -> void:
 	if mesh == null:
 		_free_piece(q)
 		return
@@ -454,9 +449,6 @@ func _place(q: Dictionary, at: Vector3, mesh: ArrayMesh, shape: Array[ConcavePol
 		q.mi.remove_child(n)
 		n.queue_free()
 	Bumps.lay(q.mi, stones)
-	if q.get("cover") != null:
-		(q.cover as Node).free()
-	q.cover = Cover.hang(self, Cover.form(cover), Transform3D(Basis.IDENTITY, at)) if not cover.is_empty() else null
 	if ore:
 		var o := MeshInstance3D.new()
 		o.mesh = ore
