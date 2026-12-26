@@ -480,10 +480,10 @@ func tick(dt: float) -> void:
 			_wait_out()
 			trade.arm()
 	_t -= dt
-	if _t > 0.0 or mates.is_empty() and rest.is_empty() and burial.list.is_empty():
+	if _t > 0.0 or mates.is_empty() and rest.is_empty() and burial.idle():
 		return
 	_t = 1.0
-	if not burial.list.is_empty():
+	if not burial.idle():
 		burial.tick()
 	if mates.is_empty() and rest.is_empty():
 		return
