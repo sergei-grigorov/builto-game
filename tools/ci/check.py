@@ -330,7 +330,8 @@ def shoot(name):
         return sheets(*extra)
     if name == "run":  # «run play 11 буквы» - обычный прогон, но с окном
         return window(*extra)
-    live, log, shots = "/tmp/live_ci", f"/tmp/shots/{name}.log", "/tmp/shots"
+    live, shots = "/tmp/live_ci", "/tmp/shots"
+    log = f"{shots}/{'_'.join([name, *extra]).replace('=', '')}.log"
     os.makedirs(live, exist_ok=True)
     os.makedirs(shots, exist_ok=True)
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))

@@ -689,7 +689,8 @@ const TIP := Vector3(0, 2.45, 0.55)
 ## Куда должна встать шлюпка: под концами стрел, вдоль судна.
 func _berth_now() -> Transform3D:
 	var tip := piece.xf * (_arms.transform * TIP)
-	return Transform3D(Basis.IDENTITY, tip - Vector3(0, _davit_rope(k()) + 0.55, 0))
+	# У кормовых балок шлюпка висит поперёк судна, у бортовых - вдоль.
+	return Transform3D(Basis(Vector3.UP, -PI * 0.5) if absf(piece.xf.basis.z.z) > 0.7 else Basis.IDENTITY, tip - Vector3(0, _davit_rope(k()) + 0.55, 0))
 
 
 func _davit(dt: float) -> void:
@@ -936,6 +937,15 @@ func _reel() -> void:
 
 func _o_davit(a: Acts) -> void:
 	if _boat == null:
+		var own := Boats.at_davit(ship(), self)
+		if own:
+			a.label += "\n" + Lang.t("Шлюпка висит за бортом, готова к спуску")
+			a.list.append(Acts.act(Lang.t("Спускать на воду"), "@down", "saw", 0.6, func() -> void:
+				if own in ship().parts:
+					hang_boat(Boats.unship(ship(), own))
+					piece.data.k = Boats.OUT
+					lower(0.12)))
+			return
 		var b := _near_boat()
 		if b == null:
 			a.label += Lang.t("\nПодведи шлюпку к борту и подвесь её на тали")
