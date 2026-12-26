@@ -46,20 +46,6 @@ static func unseen(p: Vector3, far := MAN, high := 1.0) -> bool:
 	return v.normalized().dot(-cam.basis.z) < 0.3 or hill(cam.origin, p + Vector3(0, high, 0))
 
 
-## То же, но прячут и стены: за домом или в закрытой комнате войти в круг можно и рядом. Лучи дороги, поэтому это только для мига
-## появления и ухода, не каждый кадр.
-static func hidden(p: Vector3, far := MAN) -> bool:
-	if unseen(p, far):
-		return true
-	var eye := G.player.camera.global_position
-	if eye.distance_to(p + Vector3(0, 1, 0)) < 3.2:
-		return false
-	for h: float in [1.65, 1.0, 0.4]:
-		if G.ray(eye, p + Vector3(0, h, 0), G.LAYER_TERRAIN | G.LAYER_BUILD | G.LAYER_WARD | G.LAYER_VEHICLE).is_empty():
-			return false
-	return true
-
-
 ## Закрывает ли рельеф одно место от другого. Земля вдали не построена, поэтому лучом не узнать: считаем по высотам.
 static func hill(a: Vector3, b: Vector3) -> bool:
 	for i in range(1, 16):

@@ -7,7 +7,8 @@ var task := ""  # каким движением работает
 var done := false  # закончил: житель возвращается к обычной жизни или уходит совсем
 var polite := false  # с игроком в ладу: не подходит вплотную и уступает дорогу
 var bound := Vector3.INF  # куда идёт, если это далеко: по дороге поищет мост или брод
-var ghost := false  # пришлый: закончив, уходит своими ногами и пропадает только вне взгляда, см. Leaver
+var ghost := false  # пришлый: закончив, исчезает
+var walks := false  # но не на глазах: сперва уходит своими ногами, см. Leaver
 
 
 ## Куда идти и как быстро: [направление, скорость].
@@ -67,18 +68,7 @@ static func footing(p: Vector3) -> float:
 	return p.y if l > -900.0 and top < l + 0.3 and p.y > l + 0.2 and p.y < l + 6.0 else top
 
 
-## Место p на виду - человек выходит из двери, из-за стены или из-за холма и идёт к нему сам, см. Comings. swap - он уже был здесь
-## фигуркой и становится настоящим на том же месте.
-static func spawn(v: Dictionary, i: int, role: String, p: Vector3, b: Brain, swap := false) -> Person:
-	var gate := not swap and G.player.active and not Comings.aboard(p)
-	var was := Comings.recall(v, i, role, _wear(b), p) if gate else null
-	if was:
-		b.ghost = true
-		was.home = p
-		was.job = p
-		was.brain = b
-		was.inbound = p if not b is Mate and G.flat(was.global_position).distance_to(G.flat(p)) > 1.5 else Vector3.INF
-		return was
+static func spawn(v: Dictionary, i: int, role: String, p: Vector3, b: Brain) -> Person:
 	var q := Person.new()
 	q.role = role
 	q.wear = _wear(b)
@@ -88,15 +78,11 @@ static func spawn(v: Dictionary, i: int, role: String, p: Vector3, b: Brain, swa
 	q.job = p
 	q.brain = b
 	b.ghost = true
-	if swap:
-		q.set_meta("swap", true)
 	G.folk.add_child(q)
 	var y := footing(p)
 	q.hover = 12.0 if y > G.world.top(p.x, p.z) + 0.05 else 0.0
 	p.y = y + 0.3
 	q.global_position = p
-	if gate:
-		Comings.bring(q, p, b is Mate)
 	q.reset_physics_interpolation()
 	if b is Mate:
 		Dress.don(q, Dress.of(q))  # вернулся на глаза уже одетым

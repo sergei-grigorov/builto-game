@@ -1,0 +1,187 @@
+class_name Flooring
+## Настил. Пока его не тронули, пол комнаты - один лист: он и рисуется, и считается одной деталью. Ударили по нему или выбили из-под него
+## опору - лист распадается на доски, как и лежал бы на деле: каждая от балки до балки, стыки на балках. Дальше решает расчёт прочности:
+## доска, у которой пропала балка под концом, падает.
+
+const THICK := 0.14
+const ROWS := 4  # досок в одном куске рисунка p_boards
+
+
+## Лист ли это из нескольких досок: лежит плашмя и шире обычной доски.
+static func sheet(p: Build.Piece) -> bool:
+	return wide(p) and absf(p.xf.basis.y.y) > 0.9
+
+
+## То же, но лежит или стоит - всё равно: дощатая стенка тоже из досок.
+static func wide(p: Build.Piece) -> bool:
+	if p.v or p.fix != "" or p.stuff != "wood" or p.size.y > THICK or p.size.x < 0.3 or not p.mesh.begins_with("p_plank"):
+		return false
+	for k: String in ["poly", "slat", "trim", "skin", "nook", "wares", "shop", "bar", "form", "scaf"]:
+		if p.data.has(k):
+			return false
+	return p.size.z >= (Items.get_def(p.item).part.size as Vector3).z * 1.8
+
+
+## Чем одеты доски листа вблизи: тем же рисунком, по ряду на доску. Правда - лист нарисован рядами p_boards, см. Build.clad.
+static func _drawn(p: Build.Piece) -> bool:
+	return p.item == "plank" and p.size.x > 1.2 and p.size.z > 0.8 and p.xf.basis.y.y > 0.95
+
+
+## Лежит ли лист на этой детали: она ниже и касается его.
+static func bears(q: Build.Piece, p: Build.Piece) -> bool:
+	return q.xf.origin.y < p.xf.origin.y - 0.02 and q.fix == ""
+
+
+## Балка или стена поперёк досок, на которой ложится стык: [где вдоль доски, от и до поперёк]. t, size - как лежит настил.
+static func joist(q: Build.Piece, t: Transform3D, size: Vector3) -> Array:
+	var o := t.affine_inverse() * q.xf.origin
+	if o.y * signf(t.basis.y.y) > -0.02 or q.fix != "":
+		return []
+	var b := q.xf.basis.orthonormalized()
+	var half := Mason.extent(b, q.size, t.basis.x)
+	var side := Mason.extent(b, q.size, t.basis.z)
+	var deep := size.z * 0.5
+	if half > 0.3 or side < 0.35 or minf(o.z + side, deep) - maxf(o.z - side, -deep) < minf(0.3, deep):
+		return []
+	return [o.x, o.z - side, o.z + side]
+
+
+## Разобрать лист на доски, пока всё, на чём он лежал, ещё на месте. Доски ложатся так, чтобы ничего не упало: стыками на балках, вдоль или
+## поперёк; если пол держался только своей цельностью - доски остаются сбитыми между собой (data.firm). Не выходит и так - из листа
+## вынимается одна доска под рукой (at), а остальное лежит как лежало.
+static func split(p: Build.Piece, at := Vector3.INF) -> Array[Build.Piece]:
+	var B := G.build
+	if p.data.has("lot"):
+		G.folk.quarter.hurt(p.data.lot)  # дом тронут: дальше он живёт в записи, а не в чертеже квартала
+	var under: Array[Build.Piece] = []
+	var around := B.structure.neighbors(p.id)
+	for id in around:
+		var q: Build.Piece = B.parts.get(id)
+		if q and bears(q, p):
+			under.append(q)
+	var before := _harm(PackedInt32Array([p.id]) + around)
+	var data := p.data.duplicate(true)
+	data.nail = p.nailed
+	if p.folk:
+		data.folk = p.folk
+	data.alt = int(p.mesh.begins_with("p_plank2"))
+	var turned := Transform3D(Basis(p.xf.basis.z, p.xf.basis.y, -p.xf.basis.x), p.xf.origin)
+	var across := Vector3(p.size.z, p.size.y, p.size.x)
+	var was := B.lifting
+	var high := B.aloft
+	var free := high or not B._grounded(p)
+	B.lifting = true
+	B.remove(p.id)
+	B.aloft = free
+	var out: Array[Build.Piece] = []
+	var ways: Array = [[p.xf, p.size, true, false], [turned, across, true, false], [p.xf, p.size, false, false], [turned, across, false, false], [p.xf, p.size, true, true]] if absf(p.xf.basis.y.y) > 0.9 and not under.is_empty() else [[p.xf, p.size, false, false]]
+	for way: Array in ways:
+		out = _lay(p, way, under, data)
+		if ways.size() == 1 or _harm(PackedInt32Array(out.map(func(q: Build.Piece) -> int: return q.id)) + around) <= before:
+			break
+		for q in out:
+			B.remove(q.id)
+		out.clear()
+	if out.is_empty():
+		out = _one(p, at, data)
+	B.lifting = was
+	B.aloft = high
+	return out
+
+
+## Вынуть из листа одну доску. Без места - просто положить лист обратно.
+static func _one(p: Build.Piece, at: Vector3, data: Dictionary) -> Array[Build.Piece]:
+	var hz := p.size.z * 0.5
+	var bands: Array = [[-hz, hz]]
+	if at != Vector3.INF:
+		var n := _rows(p, p.size)
+		var w := p.size.z / n
+		var row := clampi(floori(((p.xf.affine_inverse() * at).z + hz) / w), 0, n - 1)
+		bands = [[-hz, -hz + row * w], [-hz + row * w, -hz + (row + 1) * w, row], [-hz + (row + 1) * w, hz]]
+	var out: Array[Build.Piece] = []
+	for q: Array in bands:
+		if q[1] - q[0] < 0.05:
+			continue
+		var d := data.duplicate(true)
+		if q.size() > 2:
+			d.slat = int(q[2]) % ROWS if _drawn(p) else -1
+			d.firm = 1
+		var one: Build.Piece = G.build.parts[G.build.add(p.item, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, (q[0] + q[1]) * 0.5)), Vector3(p.size.x, p.size.y, q[1] - q[0] - 0.006), d, true)]
+		one.hp = minf(one.hp, p.hp)
+		out.append(one)
+	return out
+
+
+static func _rows(p: Build.Piece, size: Vector3) -> int:
+	return maxi(1, roundi(size.z / 1.2)) * ROWS if _drawn(p) else maxi(2, roundi(size.z / (Items.get_def(p.item).part.size as Vector3).z))
+
+
+## Сколько деталей не держится или трещит.
+static func _harm(ids: PackedInt32Array) -> int:
+	var v: Dictionary = G.build.structure.solve(ids)
+	return (v.fall as PackedInt32Array).size() + (v.crack as PackedInt32Array).size()
+
+
+## Настелить доски. way - [как лежат, размер настила, стыки ли на балках, сбиты ли между собой].
+static func _lay(p: Build.Piece, way: Array, under: Array[Build.Piece], data: Dictionary) -> Array[Build.Piece]:
+	var xf: Transform3D = way[0]
+	var size: Vector3 = way[1]
+	var lines: Array = []
+	if way[2]:
+		for q in under:
+			var j := joist(q, xf, size)
+			if not j.is_empty():
+				lines.append(j)
+	lines.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var drawn := _drawn(p)
+	var n := _rows(p, size)
+	var w := size.z / n
+	var out: Array[Build.Piece] = []
+	for i in n:
+		var z := -size.z * 0.5 + (i + 0.5) * w
+		var ends: Array[float] = [-size.x * 0.5]
+		for l: Array in lines:
+			if z > float(l[1]) and z < float(l[2]) and float(l[0]) - ends[-1] > 0.45 and size.x * 0.5 - float(l[0]) > 0.45:
+				ends.append(l[0])
+		ends.append(size.x * 0.5)
+		for k in ends.size() - 1:
+			var d := data.duplicate(true)
+			d.slat = i % ROWS if drawn else -1
+			if way[3]:
+				d.firm = 1
+			var q: Build.Piece = G.build.parts[G.build.add(p.item, xf * Transform3D(Basis.IDENTITY, Vector3((ends[k] + ends[k + 1]) * 0.5, 0, z)), Vector3(ends[k + 1] - ends[k] - 0.006, size.y, w - 0.006), d, true)]
+			q.hp = minf(q.hp, p.hp)
+			out.append(q)
+	return out
+
+
+## Ряд досок из p_boards отдельной сеткой, посередине своей ширины.
+static func bake() -> void:
+	var m := G.mesh("p_boards")
+	if m == null:
+		return
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for r in ROWS:
+		var z := (r + 0.5) * 0.3 - 0.6
+		var to := PackedInt32Array()
+		for i in range(0, idx.size(), 3):
+			if absf((v[idx[i]].z + v[idx[i + 1]].z + v[idx[i + 2]].z) / 3.0 - z) < 0.15:
+				to.append_array([idx[i], idx[i + 1], idx[i + 2]])
+		var b := a.duplicate()
+		b[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, Vector3(0, 0, -z)) * v
+		b[Mesh.ARRAY_INDEX] = to
+		var one := ArrayMesh.new()
+		one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+		G.keep_mesh("p_boards_%d" % r, one)
+
+
+## Вид доски, что была частью листа.
+static func clad(xf: Transform3D, s: Vector3, row: int) -> Array:
+	var b := xf.basis
+	var n := maxi(1, roundi(s.x / 2.0))
+	var out: Array[Transform3D] = []
+	for i in n:
+		out.append(Transform3D(Basis(b.x * (s.x / n / 2.0), b.y, b.z * (s.z / 0.294)), xf.origin + b.x * ((i + 0.5) / n - 0.5) * s.x + b.y * s.y * 0.5))
+	return ["p_boards_%d" % row, out]

@@ -377,7 +377,7 @@ func _physics_process(dt: float) -> void:
 			_shut()
 		if brain:
 			# Земля здесь ещё не построена, но путь известен: идёт по высоте рельефа.
-			var o := _will(dt)
+			var o := brain.drive(self, dt)
 			if o[0] == Vector3.INF:
 				return  # везут или ведут по палубе
 			_yaw = Creature.glide(self, (o[0] as Vector3).normalized(), _wade(o[1], dt), _yaw, dt, DRAFT * scale.y)
@@ -438,7 +438,7 @@ func _physics_process(dt: float) -> void:
 		dir = Vector3.ZERO
 	elif brain:
 		_angry = 0.0
-		var o := _will(dt)
+		var o := brain.drive(self, dt)
 		dir = o[0]
 		sp = o[1]
 		if dir == Vector3.INF:
@@ -1357,58 +1357,18 @@ func _crew_ok() -> bool:
 	return false
 
 
-var inbound := Vector3.INF  # вышел из-за угла: сперва дойти сюда, а уж потом за дело
-var _in_t := 0.0
-var _in_look := 0.0
-
-
-## Своя воля этого шага. Кого позвали издали, тот сперва доходит до места.
-func _will(dt: float) -> Array:
-	if inbound == Vector3.INF or brain.done:
-		return brain.drive(self, dt)
-	var v := Brain.to(self, inbound)
-	_in_t += dt
-	_in_look -= dt
-	if _in_look < 0.0:
-		_in_look = 1.0
-		if v.length() > 3.0 and Rim.unseen(global_position) and Rim.unseen(inbound):
-			global_position = inbound + Vector3(0, 0.1, 0)  # этого отрезка никто не видит
-			reset_physics_interpolation()
-			v = Vector3.ZERO
-	if v.length() < 0.8 or _in_t > Comings.LATE:
-		inbound = Vector3.INF
-		_in_t = 0.0
-		brain.bound = Vector3.INF
-		return brain.drive(self, dt)
-	brain.bound = inbound
-	return [v.normalized(), Comings.STEP]
-
-
-## Дело сделано: свой возвращается к распорядку, пришлый уходит, откуда пришёл.
+## Дело сделано: свой возвращается к распорядку, пришлый исчезает.
 func _free_will() -> void:
 	var b := brain
 	brain = null
-	inbound = Vector3.INF
 	state = "idle"
 	_t = 0.0
-	if b is Leaver:
+	if b.ghost:
+		if Leaver.wants(self, b):
+			Leaver.send(self)
+			return
 		G.folk.people.erase(self)
 		queue_free()
-	elif b.ghost:
-		depart()
-
-
-## Больше здесь не нужен: уходит ногами, а пропадает, когда его не видно.
-func depart() -> void:
-	if is_queued_for_deletion():
-		return
-	guest = true
-	inbound = Vector3.INF
-	if Leaver.wants(self):
-		Leaver.send(self)
-		return
-	G.folk.people.erase(self)
-	queue_free()
 
 
 func _drop_steps() -> void:

@@ -1184,14 +1184,14 @@ func _end(_fair: bool) -> void:
 			take(home, c, G.player.global_position + Vector3(1.2, 0, 1.2))
 
 
-## Дело для рук узника.
-func wall_acts(a: Acts, q: Build.Piece, at: Vector3) -> void:
+## Дело для рук узника. Правда - больше с этой деталью делать нечего; с топором, пилой или кайлом стену рубят как любую другую.
+func wall_acts(a: Acts, q: Build.Piece, at: Vector3) -> bool:
 	var s := float(q.data.get("shake", 0.0))
 	a.label = Items.title(q.item) + (Lang.t(", расшатано на %d%%") % int(s * 100.0) if s > 0.0 else "")
 	if q.data.has("gate"):
 		a.label = Lang.t("Дверь заперта снаружи")
 		if not inside(G.player.global_position):
-			return
+			return true
 		if on.has("doom"):
 			var pay := _wealth()
 			var sum := 0.0
@@ -1203,9 +1203,10 @@ func wall_acts(a: Acts, q: Build.Piece, at: Vector3) -> void:
 				a.label += "\n" + Lang.t("Выкуп: мерок материала %d, у тебя и в лагере %d") % [int(BAIL), int(sum)]
 		else:
 			a.label += "\n" + Lang.t("Кормят и поят утром и вечером, днём - работа")
-	elif not inside(G.player.global_position) and not on.out:
-		return
-	a.list.append(Acts.act(Lang.t("Расшатывать руками"), "@hand", "strike", 0.8, func() -> void:
+	var tool: bool = not q.data.has("gate") and a.hand_kind() in ["axe", "saw", "pick"]
+	if not q.data.has("gate") and not inside(G.player.global_position) and not on.out:
+		return not tool
+	var by_hand := Acts.act(Lang.t("Расшатывать руками"), "@hand", "shake", 0.8, func() -> void:
 		a._tire(1.2)
 		q.data.shake = float(q.data.get("shake", 0.0)) + (0.035 if not q.data.has("gate") else 0.022)
 		G.snd.any("chop", 3, at, -9.0)
@@ -1216,7 +1217,12 @@ func wall_acts(a: Acts, q: Build.Piece, at: Vector3) -> void:
 			(guard.brain as Watch).heard()
 		if float(q.data.shake) >= 1.0:
 			on.ids.erase(q.id)
-			G.build.knock(q.id, (at - G.vec(on.at)).normalized() * 1.5), true))
+			G.build.knock(q.id, (at - G.vec(on.at)).normalized() * 1.5), true)
+	if tool:
+		a._late.append(Rank.small(by_hand))
+	else:
+		a.list.append(by_hand)
+	return not tool
 
 
 func save() -> Dictionary:

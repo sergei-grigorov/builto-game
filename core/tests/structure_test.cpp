@@ -2,6 +2,8 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+
 using namespace builto;
 
 namespace {
@@ -121,4 +123,77 @@ TEST_CASE("Огромная постройка не падает по краю �
             s.add(id++, p);
         }
     CHECK(s.solve({89 * 100 + 50}).fall.empty());
+}
+
+TEST_CASE("Бревно не висит на том, что лежит на нём сверху") {
+    // Простенок между проёмами: четыре коротких бревна, верхнее держит перемычка.
+    auto pier = [](bool laid) {
+        Structure s;
+        for (int row = 0; row < 4; ++row) {
+            Part p =
+                box(0, 0.15F + static_cast<float>(row) * 0.3F, 0, 0.6F, 0.15F, 0.15F, 50, row == 0);
+            p.joint = 390;
+            s.add(row + 1, p);
+        }
+        Part top = box(0, 1.35F, 0, 3, 0.15F, 0.15F, 240);
+        top.joint = 390;
+        top.bend = 4000;
+        s.add(5, top);
+        s.add(6, box(-2.9F, 0.6F, 0, 0.1F, 0.6F, 0.1F, 30, true));
+        s.add(7, box(2.9F, 0.6F, 0, 0.1F, 0.6F, 0.1F, 30, true));
+        if (laid)
+            for (int i = 1; i <= 5; ++i)
+                s.set_loose(i, LAID);
+        s.remove(2);
+        return s.solve({1, 3}).fall;
+    };
+    CHECK(pier(false).empty());
+    const auto fall = pier(true);
+    CHECK(fall.size() == 2);
+    CHECK(std::find(fall.begin(), fall.end(), 5) == fall.end());
+}
+
+TEST_CASE("Перерубленное с двух сторон скатывается с бревна, а поперечина его держит") {
+    Structure s;
+    s.add(1, box(0, 0.15F, 0, 2, 0.15F, 0.15F, 200, true));
+    Part mid = box(0, 0.45F, 0, 0.5F, 0.15F, 0.15F, 50);
+    mid.joint = 80;
+    s.add(2, mid);
+    CHECK(s.solve({2}).fall.empty());
+    s.set_loose(2, LAID | SEVERED | STUB);
+    CHECK(s.solve({2}).fall.size() == 1);
+    s.add(3, box(0, 0.25F, 0, 0.15F, 0.1F, 2, 200, true));
+    CHECK(s.solve({2}).fall.empty());
+}
+
+TEST_CASE("Обрубок балки держится на одном конце, только пока короткий") {
+    auto stub = [](float half) {
+        Structure s;
+        Part wall = box(0, 2, 0, 0.1F, 0.3F, 0.5F, 300, true);
+        wall.joint = 390;
+        s.add(1, wall);
+        Part p = box(0.05F + half, 2, 0, half, 0.08F, 0.08F, half * 27);
+        p.joint = half * 40;
+        s.add(2, p);
+        s.set_loose(2, SEVERED);
+        return s.solve({2}).fall.size();
+    };
+    CHECK(stub(0.12F) == 0);
+    CHECK(stub(0.9F) == 1);
+}
+
+TEST_CASE("Балка, врубленная торцом в поперечину, пролётом считается до неё") {
+    Structure s;
+    s.add(1, box(-3, 1, 0, 0.1F, 1, 0.5F, 300, true));
+    Part head = box(3.1F, 2.1F, 0, 0.1F, 0.1F, 1, 40, true);
+    head.joint = 900;
+    s.add(2, head);
+    Part beam = box(0, 2.1F, 0, 3.0F, 0.1F, 0.1F, 40);
+    beam.joint = 900;
+    beam.extra = 40;
+    beam.bend = 500;
+    s.add(3, beam);
+    CHECK(s.solve({3}).crack.empty());
+    s.remove(2);
+    CHECK(!s.solve({3}).crack.empty() + !s.solve({3}).fall.empty() > 0);
 }

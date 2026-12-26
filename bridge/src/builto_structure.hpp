@@ -17,6 +17,7 @@ public:
     void remove(int id) { s_.remove(id); }
     void set_grounded(int id, bool v) { s_.set_grounded(id, v); }
     void set_extra(int id, double v) { s_.set_extra(id, static_cast<float>(v)); }
+    void set_loose(int id, int v) { s_.set_loose(id, static_cast<std::uint8_t>(v)); }
     [[nodiscard]] godot::PackedInt32Array neighbors(int id) const;
     [[nodiscard]] godot::PackedInt32Array cluster(int id, int limit) const;
     [[nodiscard]] godot::PackedInt32Array near(godot::Vector3 p, double r) const;

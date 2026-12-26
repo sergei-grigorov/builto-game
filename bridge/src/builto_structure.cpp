@@ -96,6 +96,7 @@ void BuiltoStructure::_bind_methods() {
     ClassDB::bind_method(D_METHOD("remove", "id"), &BuiltoStructure::remove);
     ClassDB::bind_method(D_METHOD("set_grounded", "id", "v"), &BuiltoStructure::set_grounded);
     ClassDB::bind_method(D_METHOD("set_extra", "id", "v"), &BuiltoStructure::set_extra);
+    ClassDB::bind_method(D_METHOD("set_loose", "id", "v"), &BuiltoStructure::set_loose);
     ClassDB::bind_method(D_METHOD("neighbors", "id"), &BuiltoStructure::neighbors);
     ClassDB::bind_method(D_METHOD("cluster", "id", "limit"), &BuiltoStructure::cluster);
     ClassDB::bind_method(D_METHOD("near", "p", "r"), &BuiltoStructure::near);

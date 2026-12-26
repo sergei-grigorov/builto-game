@@ -482,7 +482,7 @@ func _real(me: Vector3) -> void:
 	w.mind = Stroll.new()
 	w.mind.w = w
 	w.mind.crowd = self
-	w.q = Brain.spawn(town.v, w.i, w.role, w.at, w.mind, true)
+	w.q = Brain.spawn(town.v, w.i, w.role, w.at, w.mind)
 	w.q.pname = Person.name_of(town.v, w.i)
 	w.q.global_position = w.at + Vector3(0, 0.06, 0)
 	w.q._yaw = w.yaw

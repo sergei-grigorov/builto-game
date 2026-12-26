@@ -96,12 +96,22 @@ void Structure::add(std::int32_t id, const Part& p) {
                 n = {-n.x, -n.y, -n.z};
             under = dot(d, n) < 0;
         }
+        // Брус вдоль бруса. Стена и настил шире: на них лежат, а не катаются.
+        const auto thick = [](const Node& q) {
+            return q.axis == 0   ? std::max(q.p.half.y, q.p.half.z)
+                   : q.axis == 1 ? std::max(q.p.half.x, q.p.half.z)
+                                 : std::max(q.p.half.x, q.p.half.y);
+        };
+        const bool along =
+            std::fabs(dot(ax, it.p.ax[it.axis])) > 0.92F && thick(it) < thick(me) * 2.2F;
         return Link{it.id,
                     under,
                     std::max(-hl, c - w),
                     std::min(hl, c + w),
                     std::min(me.p.joint, it.p.joint),
-                    &it};
+                    &it,
+                    along,
+                    d.y > 0.35F * ey};
     };
     for (const auto oid : near(p.pos, radius(p) + 0.1F)) {
         Node& o = parts_.at(oid);
@@ -140,6 +150,11 @@ void Structure::set_extra(std::int32_t id, float v) {
     const auto it = parts_.find(id);
     if (it != parts_.end())
         it->second.p.extra = v;
+}
+void Structure::set_loose(std::int32_t id, std::uint8_t v) {
+    const auto it = parts_.find(id);
+    if (it != parts_.end())
+        it->second.p.loose = v;
 }
 std::vector<std::int32_t> Structure::neighbors(std::int32_t id) const {
     std::vector<std::int32_t> out;
@@ -316,21 +331,37 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
     auto has = [&](const Link& l) { return l.node->mark == round_ && held[l.node->slot]; };
     auto stands = [&](const Node& n) {
         float lo = 1e9F, hi = -1e9F, joint = 0;
+        float left = 1e9F, right = -1e9F; // за что держится сбоку и сверху
         for (const Link& l : n.links) {
             if (!has(l) || (n.p.roof && l.node->p.roof))
+                continue;
+            if (l.along && (n.p.loose & STUB) != 0)
                 continue;
             if (l.under) {
                 lo = std::min(lo, l.lo);
                 hi = std::max(hi, l.hi);
                 joint += l.gain * 0.5F;
-            } else
-                joint += l.gain;
+                continue;
+            }
+            const float hold = !l.along || (n.p.loose & LAID) == 0 ? 1.0F : l.over ? 0.0F : 0.25F;
+            if (hold <= 0)
+                continue;
+            joint += l.gain * hold;
+            left = std::min(left, l.lo);
+            right = std::max(right, l.hi);
         }
         const float w = n.p.mass + n.p.extra;
+        if ((n.p.loose & (SEVERED | BOARD)) != 0)
+            joint = std::min(joint,
+                             n.p.joint); // сколько бы соседей ни касалось конца, зажат он один раз
         if (n.p.roof)
             joint *= 0.12F; // солома и дранка просто лежат
-        if (lo > hi)
-            return joint >= w;
+        if (lo > hi) {
+            if ((n.p.loose & SEVERED) == 0 || left > right)
+                return joint >= w;
+            const float arm = left > 0 ? left : right < 0 ? -right : 0;
+            return joint >= w * (arm > 0.06F ? 0.6F + arm * 1.5F : 1.0F);
+        }
         if (lo <= 0.06F && hi >= -0.06F)
             return true; // центр тяжести над опорой
         const float over = lo > 0 ? lo : -hi;
@@ -375,9 +406,20 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
         }
         spans.clear();
         float wsum = 0;
+        // Стена стоит на нижней стене, а не на досках, что касаются её края. Дверь и перила - и на
+        // них.
+        const bool firm =
+            all > 120 && std::any_of(n.links.begin(), n.links.end(), [&](const Link& l) {
+                return l.under && (l.node->p.loose & BOARD) == 0 && has(l);
+            });
+        auto bears = [&](const Link& l) {
+            return l.under && has(l) && !(firm && (l.node->p.loose & BOARD) != 0);
+        };
         for (const Link& l : n.links)
             if (l.under && has(l)) {
                 spans.emplace_back(l.lo, l.hi);
+                if (!bears(l))
+                    continue;
                 wsum += 1 / (0.25F + std::fabs(l.lo > 0 ? l.lo : l.hi < 0 ? l.hi : 0.0F));
             }
         const float hl = n.axis == 0 ? n.p.half.x : n.axis == 1 ? n.p.half.y : n.p.half.z;
@@ -391,6 +433,10 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
                     len += std::max(0.25F, l.hi - l.lo);
             if (flat && !n.p.grounded)
                 worst = std::max(worst, all / (n.p.press * len));
+            // Балка врублена торцом в поперечину: на изгиб это такая же опора, как стена под ней.
+            for (const Link& l : n.links)
+                if (!l.under && !l.over && !l.along && l.gain >= all * 0.5F && has(l))
+                    spans.emplace_back(l.lo, l.hi);
             std::sort(spans.begin(), spans.end());
             float gap = std::max(0.0F, spans.front().first + hl) * 2, end = spans.front().second;
             for (const auto& s : spans) {
@@ -401,7 +447,7 @@ Verdict Structure::solve(const std::vector<std::int32_t>& seeds) const {
             if (flat && !n.p.grounded)
                 worst = std::max(worst, (n.p.mass * 0.5F + top + n.p.extra) * gap / n.p.bend);
             for (const Link& l : n.links)
-                if (l.under && has(l))
+                if (bears(l))
                     load[l.node->slot] += all *
                                           (1 / (0.25F + std::fabs(l.lo > 0   ? l.lo
                                                                   : l.hi < 0 ? l.hi
