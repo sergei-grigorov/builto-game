@@ -900,7 +900,6 @@ class Nomad extends Brain:
 
 	func _init() -> void:
 		polite = true
-		walks = true
 
 	func label(q: Person) -> String:
 		var t := Lang.t("ночует")
