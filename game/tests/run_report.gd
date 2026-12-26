@@ -96,6 +96,15 @@ func _away() -> void:
 	await _stand(best)
 
 
+## Почему некому идти.
+func _men() -> void:
+	print("    слушают игрока %s, пауза %.1f, палуба %s, жив %s, бунт %s, море %s, берег %s" % [Report.mine() == s, R._calm, G.player.deck == v, not G.player.dead, s.court.mutiny.riot, s.sea, s.ashore])
+	for m: Dictionary in s.mates:
+		var q := s.person(m)
+		var b := q.brain as Mate if q else null
+		print("    ", m.name, " ", "нет человека" if b == null else {"роль": m.role, "пост": b.post.get("at"), "судно": b.ship == v, "дело": b.chore.get("k", ""), "тянет": b.haul != null, "грузит": b.stow != null, "ходка": b.trip != null, "шаги": q._steps.size(), "берег": b.shore, "вид": q.state, "далеко": snappedf(q.global_position.distance_to(G.player.global_position), 0.1), "занят": [m.get("away", false), m.get("out", false), m.has("held"), m.has("barred")]})
+
+
 ## Дождаться, пока подойдёт и скажет. Возвращает, сколько секунд шёл и с какой наибольшей скоростью.
 func _wait(limit := 60.0) -> Dictionary:
 	var out := {"t": 0.0, "sp": 0.0, "said": false, "gap": 99.0, "knock": false}
@@ -218,7 +227,10 @@ func _cabin() -> void:
 			if g.is_empty():
 				return  # дверь осталась открытой: об этом уже сказано
 			Knock.lock(Knock.leaf(v, g), v, g.i, 1 if (c.at as Vector3).z > Knock.leaf(v, g).xf.origin.z else -1)
-		T.ok(R.tell(s, "test%s" % bar, "проверка", false), "послали: %s" % R.now.get("m", {}).get("name", "-"))
+		var sent := R.tell(s, "test%s" % bar, "проверка", false)
+		T.ok(sent, "послали: %s" % R.now.get("m", {}).get("name", "-"))
+		if not sent:
+			_men()
 		var shut := not Knock.door_to(v, c.out).is_empty()
 		var r := await _wait(90.0)
 		var q: Person = s.person(R.now.m) if not R.now.is_empty() else null

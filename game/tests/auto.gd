@@ -48,6 +48,7 @@ func begin(seed_v: int, dir := "", rules := Saver.NEW_WORLD) -> void:
 	game = Game.new()
 	add_child(game)
 	game.auto = true
+	Slip.anywhere = true  # корпуса в прогонах собирают на ровном месте; само правило «только у воды» смотрит run_slipway
 	Options._wait = 1e9  # на снимках картинка всегда полная
 	# На слабой машине кадров мало: физика должна догонять часы, иначе проверки не успевают.
 	Engine.max_physics_steps_per_frame = 120
@@ -228,6 +229,8 @@ func _go() -> void:
 		print("нет такого прогона: ", what)
 		get_tree().quit()
 		return
+	if OS.has_environment("BUILTO_METER"):
+		load("res://tests/meter.gd").put(self)
 	var r: RefCounted = s.new()
 	await r.run(self, seed_v)
 	if is_instance_valid(game) and is_instance_valid(G.player) and not G.player.dead:

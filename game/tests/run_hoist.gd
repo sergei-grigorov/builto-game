@@ -45,7 +45,8 @@ func _harbor(t: Node) -> void:
 	await t.sec(4.0)
 	v = Shipwright.spawn(plan, Transform3D(Basis.IDENTITY, s + Vector3(0, -1.6, 0)))
 	v.moored = true
-	P.global_position = s + Vector3(0, 9, v._len * 0.5 + 8.0)  # блок и гак у игрока: он рядом с судном
+	# Блок и гак у игрока: он рядом с судном, у причала. Ближе 22 м люди ходят как живые, а дальше - без столкновений, сквозь борт.
+	P.global_position = s + Vector3(13.0, 7.0, 10.0)
 	await t.sec(5.0)
 	quay = StaticBody3D.new()
 	quay.collision_layer = G.LAYER_BUILD
@@ -209,7 +210,11 @@ func _install(t: Node) -> void:
 	var where := {}
 	var seen := {}
 	var roped := 0
-	for i in 900:
+	# Предел - по шагам физики, а не по кадрам: быстрой игре на ту же погрузку нужно больше кадров, а не больше времени.
+	var from_step := Engine.get_physics_frames()
+	var turns := 0
+	while Engine.get_physics_frames() - from_step < 60 * 90:
+		turns += 1
 		await t.get_tree().process_frame
 		if l.over or not is_instance_valid(l.node):
 			if l.over:
@@ -231,6 +236,7 @@ func _install(t: Node) -> void:
 		deep = minf(deep, p.y) if n == "down" else deep
 		await t.sec(0.05)
 	Engine.time_scale = 1.0
+	print("    погрузка: шагов физики %d, проходов проверки %d (раньше предел был 900)" % [Engine.get_physics_frames() - from_step, turns])
 	var y := float(Berth.levels(v)[d].y)
 	t.ok(l.over and l.end == "", "довезли: %s" % l.end)
 	t.ok(["strap", "up", "over", "down", "draw", "free", "roll", "lash"].all(func(q: String) -> bool: return seen.has(q)), "все шаги были: %s" % [seen.keys()])
@@ -538,7 +544,9 @@ func _shafts(t: Node) -> void:
 			var k: Build.Piece = ship.bilge.keel_piece
 			Yard.touch()
 			var y := Yard.ship_of(ship.piece_at(ship.shape_owner_get_shape_index(k.owner_id, 0)))
-			var cut := Hatch.hand(y, Vector3(1.0, 2.80 + Shaped.KEEL.x * 0.5, 0.0), true)
+			Yard.snap = false  # между мачтами уже есть людской люк: грузовой рубят рядом с ним
+			var cut := Hatch.hand(y, Vector3(1.6, 2.80 + Shaped.KEEL.x * 0.5, 0.0), true)
+			Yard.snap = true
 			t.ok(cut.get("bad", "") == "" and cut.has("data"), "игрок прорубает грузовой люк: %s" % cut.get("bad", cut.get("why", "")))
 			if not cut.has("data"):
 				return

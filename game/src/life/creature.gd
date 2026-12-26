@@ -203,8 +203,16 @@ static func _unstick(b: CharacterBody3D) -> void:
 
 const FAR_OFF := 22.0  # дальше зверь идёт без столкновений и думает через два шага на третий
 
+const LAZY := 45.0  # дальше этого ноги переставляет вдвое реже: оттуда не разобрать
+const SPARE := 12  # через сколько шагов живёт тот, кого не видно и с кем ничего не происходит
+
 var _acc := 0.0
 var _turn_t := 0.0
+var _shut := false  # закрыт холмом, домом или стеной
+var _shut_t := 0.0
+var _slow := 0.0
+var _half := false
+var _lain := 0.0
 
 
 ## Копит время дальним: возвращает, сколько пора прожить, или 0 - рано. Очередь у каждого своя.
@@ -238,6 +246,9 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	yaw = lerp_angle(yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
 	var p := n.global_position + Vector3(-sin(yaw), 0, -cos(yaw)) * sp * dt
 	p.y = G.world.surface(p.x, p.z, n.global_position.y + 2.0)
+	var pave := Dockside.pave(p)
+	if pave > p.y and n.global_position.y > pave - 2.0:
+		p.y = pave  # набережная и пирс - не дно под ними
 	var l := G.water.level(p)
 	if l > -900.0 and l - p.y > draft:
 		var deck := G.ray(Vector3(p.x, l + 3.0, p.z), Vector3(p.x, l - 0.5, p.z), G.LAYER_BUILD)
@@ -248,11 +259,34 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	return yaw
 
 
+## Далеко, не на глазах и ничем не занят: пасётся и бродит так же, но думает и шагает реже. Погоня, бегство, рана и вода - как всегда.
+func _idles() -> bool:
+	return state in ["idle", "walk"] and _bleed <= 0.0 and not _afloat and yoke == null and not tame and (_shut or unseen(self))
+
+
+## Закрыт ли от глаз: макушка, грудь и круп с запасом на шаг вперёд. Спрашиваем несколько раз в секунду, закрытого - чаще.
+func _look_out(dt: float, dist: float) -> void:
+	_shut_t -= dt
+	if _shut_t > 0.0:
+		return
+	_shut_t = 0.12 if _shut else 0.4
+	var was := _shut
+	_shut = false
+	if dist > 15.0 and rider == false and yoke == null:
+		var h := height() + float(d.rad)
+		var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * (length() * 0.5 + 0.7)
+		var p := global_position
+		var pts: Array[Vector3] = [p + Vector3(0, h * 1.15, 0), p + f + Vector3(0, h * 0.9, 0), p - f + Vector3(0, h * 0.7, 0), p + Vector3(0, h * 0.4, 0)]
+		_shut = Veil.hidden(G.player.camera.global_position, Veil.drift(0.25), pts)
+	if was != _shut:
+		_sk.shut = _shut
+
+
 func _physics_process(dt: float) -> void:
 	var off := global_position.distance_squared_to(G.player.global_position) > FAR_OFF * FAR_OFF and not dead and rider == false
 	if off:
 		_acc += dt
-		if ration(self, _acc):
+		if ration(self, _acc) or _idles() and (Engine.get_physics_frames() + get_instance_id()) % SPARE != 0 and _acc < 0.25:
 			return
 		dt = _acc
 		_acc = 0.0
@@ -424,7 +458,7 @@ func _step(dir: Vector3, sp: float, dt: float) -> void:
 		dir = dir.rotated(Vector3.UP, _way_off)
 		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 6.0))
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw)) * sp
-	var v := Vector3(velocity.x, 0, velocity.z).lerp(f, 1.0 - exp(-dt * 7.0))
+	var v := Vector3(velocity.x, 0, velocity.z).lerp(f, 1.0 - exp(-dt * (18.0 if _bar and state == "hunt" else 7.0)))  # у воды упирается всеми лапами
 	velocity = Vector3(v.x, velocity.y - 13.0 * dt, v.z)
 	if _afloat:
 		velocity.y = clampf((_wet - draft()) * 4.0, -1.2, 2.0)
@@ -486,9 +520,17 @@ func _animate(dt: float, sp: float) -> void:
 	var dist := global_position.distance_to(G.player.global_position)
 	if unseen(self):
 		return
+	_look_out(dt, dist)
 	_sk.near(dist, 15.0)
-	if dist > 70.0:
+	if dist > 70.0 or _shut and dist > Shade.REACH + 5.0:
 		return
+	if dist > LAZY:
+		_slow += dt
+		_half = not _half
+		if _half:
+			return
+		dt = _slow
+	_slow = 0.0
 	var h := height() / maxf(0.3, _body.scale.y)
 	var tm := Time.get_ticks_msec() * 0.001 + float(get_instance_id() % 97)
 	var move := clampf(sp / maxf(0.25, float(d.w) * 0.6), 0.0, 1.0)
@@ -662,9 +704,13 @@ func _barred() -> bool:
 		return true
 	if kind == "croc" or flat.length() < 0.4:
 		return false
-	var p := global_position + flat.normalized() * minf(1.8, flat.length())
-	var l := G.world.water_level(p.x, p.z)
-	return l > -900.0 and l - G.world.surface(p.x, p.z, global_position.y + 1.5) > _ford() and G.water.covers(Vector3(p.x, l - 0.3, p.z))
+	# С разбега не встать как вкопанному, поэтому смотрит на четыре метра вперёд. Стоя - так же: иначе встал, запрет снялся, пошёл глубже.
+	for far: float in [0.9, 1.8, 2.7, 4.0]:
+		var p := global_position + flat.normalized() * minf(far, flat.length())
+		var l := G.world.water_level(p.x, p.z)
+		if l > -900.0 and l - G.world.surface(p.x, p.z, global_position.y + 1.5) > _ford() and G.water.covers(Vector3(p.x, l - 0.3, p.z)):
+			return true
+	return false
 
 
 ## До какой глубины зверь заходит в воду сам: за добычей - по пояс.
@@ -813,7 +859,7 @@ func _hunt(dt: float) -> void:
 			return
 	_bar_t -= dt
 	if _bar_t < 0.0:
-		_bar_t = 0.2
+		_bar_t = 0.1  # на бегу за десятую долю секунды - полметра вглубь
 		_bar = _barred()
 	if gap < reach and _bite <= 0.0 and _foe.global_position.y - global_position.y < height() * 1.3 + 0.7:
 		if _walled(_foe.global_position):
@@ -936,6 +982,9 @@ func hurt(dmg: float, from: Vector3, who: Node3D, at := Vector3.INF) -> void:
 
 
 func _die() -> void:
+	_shut = false
+	_sk.shut = false
+	_sk.near(global_position.distance_to(G.player.global_position), 15.0)
 	dead = true
 	hp = 0.0
 	state = "dead"
@@ -952,6 +1001,9 @@ func _die() -> void:
 
 func _lie(dt: float) -> void:
 	_t += dt
+	_lain += dt
+	if _laid and _lain > 4.0 and _t < Sky3D.DAY * 1.2 and is_on_floor():
+		return  # улёгся: кости и бок уже на месте
 	_rot = minf(1.0, _rot + dt * 2.2)
 	_body.rotation.z = smoothstep(0.0, 1.0, _rot) * PI * 0.5
 	_body.position.y = smoothstep(0.0, 1.0, _rot) * float(d.rad) * 0.75

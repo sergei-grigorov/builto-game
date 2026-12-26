@@ -36,6 +36,8 @@ var _wake := 0.0
 ## own - настоящая шлюпка, null - базовая, словарь - связка брёвен.
 static func launch(q: Squad, who: Array, at: Vector3, k: int, craft: Variant) -> Lighter:
 	var b := Lighter.new()
+	if craft is Build.Piece:
+		craft = Boats.unship(q.vessel, craft)
 	var own := craft as Vehicle if craft is Vehicle else null
 	if craft is Dictionary:
 		b.raft = craft
@@ -91,8 +93,10 @@ var _len := 5.6
 static func room(craft: Variant) -> int:
 	if craft is Dictionary:
 		return SEATS
+	if craft is Build.Piece:
+		return Boats.room((craft as Build.Piece).data.kind)
 	var own := craft as Vehicle if craft is Vehicle else null
-	return clampi(Rowing.seats(own.parts if own else Rowing.base(), Transform3D.IDENTITY).size(), 2, 10)
+	return clampi(Rowing.seats(own.parts if own else Rowing.base(), Transform3D.IDENTITY).size(), 2, 16)
 
 
 ## У борта судна со стороны берега: k от 0 (у воды) до 1 (вровень с палубой).

@@ -380,6 +380,14 @@ func _road() -> void:
 	await T.put(Freight.bank_near(v, s.global_position) + Vector3(0, 1.2, 0))
 	await T.sec(6.0)
 	T.ok(Freight.berth(v, s).is_empty(), "судно на рейде")
+	# Подогнали к другому берегу реки: он ближе, но туда с ношей не ходят.
+	var a := Freight.gate(v)
+	var d := ((s.global_position - a) * Vector3(1, 0, 1)).normalized()
+	for i in range(10, 60):
+		var o := a + d * i
+		if G.world.water_level(o.x, o.z) < -900.0 or G.world.top(o.x, o.z) > G.world.water_level(o.x, o.z) + 0.2:
+			T.ok(not Freight._our_bank(v, o), "за рекой - не наш берег: %.0f м" % i)
+			break
 	T.ok(Parcel.fee(v, _goods(), s) > int(Folk.price("bale")), "лодкой дороже: %d" % Parcel.fee(v, _goods(), s))
 	var no := Parcel.send(v, _shop(v), _goods(), s)
 	if no != "":

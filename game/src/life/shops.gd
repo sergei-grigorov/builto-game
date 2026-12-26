@@ -501,7 +501,7 @@ static func _home(v: Dictionary, i: int) -> Vector3:
 func _errand(v: Dictionary, shop: Dictionary) -> void:
 	var t := frame(shop)
 	var S := ShopPlan.spots(int(shop.size))
-	var free := G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._steps.is_empty() and q._talk <= 0.0 and q.state != "sleep")
+	var free := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._steps.is_empty() and q._talk <= 0.0 and q.state != "sleep")
 	if free.is_empty():
 		return
 	var q: Person = free[G.rng.randi() % free.size()]
