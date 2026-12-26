@@ -184,17 +184,12 @@ func drop(i: int) -> void:
 ## Шаги для этого жителя: куда идти, что делать, сколько и чем кончить. Пусто - дела нет.
 func next(q: Person) -> Array:
 	if v.has("tear"):
-		return _prying()
-	if v.has("pit"):
-		return _digging()
+		return []
 	var stage: String = v.get("stage", "")
 	if stage in ["crash", "launch"]:
 		return []
 	if stage == "clear":
 		return _clearing()
-	var torn := G.folk.outcry.mend(self, q)
-	if not torn.is_empty():
-		return torn
 	var away := over.next(q)
 	if not away.is_empty():
 		return away
@@ -270,103 +265,14 @@ func lay() -> Array:
 	if not src.is_empty():
 		var xf := G.arr_xf(src[0].xf)
 		steps.append({"go": Gifts.side(xf, src[0].id, stand), "r": 1.2, "wait": 14.0, "do": "lift", "t": 0.4, "face": xf.origin, "carry": "", "fn": Callable()})
-	elif not Rim.hidden(p):
-		# Своё берут из кучи стройки и несут на плече, а не достают из воздуха.
-		steps.append({"go": store(), "r": 1.9, "wait": 14.0, "do": "lift", "t": 0.5, "face": place().origin, "carry": "", "fn": Callable()})
 	for i in got.size():
 		var e: Array = got[i]
-		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9 if not large else 0.3, "face": e[1].origin, "carry": str(src[0].id) if i == 0 and not src.is_empty() else raw() if i == 0 and not steps.is_empty() else "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
+		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.5, "do": "build", "t": 0.9 if not large else 0.3, "face": e[1].origin, "carry": str(src[0].id) if i == 0 and not src.is_empty() else "", "undo": func() -> void: G.folk._put(v, e), "fn": func() -> void:
 			G.folk._put(v, e)
 			G.snd.at("place_wood" if Items.get_def(e[0]).get("part", {}).get("stuff", "wood") == "wood" else "place_stone", (e[1] as Transform3D).origin, -6.0)
 			if (v.queue as Array).is_empty() and i == got.size() - 1:
 				done()})
 	return steps
-
-
-## Яма под погреб или колодец: копают лопатами, по выемке.
-func _digging() -> Array:
-	if _taken.has("pit"):
-		return []
-	_taken["pit"] = true
-	var q: Array = v.pit[0]
-	var at := G.vec(q[0])
-	var out := ((v.fire as Vector3) - at) * Vector3(1, 0, 1)
-	var stand := at + (out.normalized() if out.length() > 0.5 else Vector3.RIGHT) * (float(q[1]) + 0.75)
-	stand.y = G.world.top(stand.x, stand.z)
-	return [{"go": stand, "r": 0.9, "do": "dig", "tool": "shovel", "t": 6.0, "face": at, "soil": "dirt", "carry": "", "undo": func() -> void: _taken.erase("pit"), "fn": func() -> void:
-		_taken.erase("pit")
-		G.folk.dig_out(v, 1)
-		G.snd.at("dig", at, -4.0)}]
-
-
-## Старый дом разбирают сверху вниз: киркой поддел, скинул на землю, набрал охапку и отнёс в кучу стройки. Каждая деталь снята рукой.
-func _prying() -> Array:
-	var ids: Array = v.tear
-	var got: Array[int] = []
-	var at := Vector3.INF
-	var most := 3 if ids.size() < 60 else 6 if ids.size() < 200 else 10
-	for id: int in ids:
-		if _taken.has("tear%d" % id) or not G.build.parts.has(id):
-			continue
-		var o: Vector3 = (G.build.parts[id] as Build.Piece).xf.origin
-		if at == Vector3.INF:
-			at = o
-		elif o.distance_to(at) > 3.0:
-			continue
-		got.append(id)
-		if got.size() >= most:
-			break
-	if got.is_empty():
-		return []
-	var c: Vector3 = v.get("site", at)
-	var out := (at - c) * Vector3(1, 0, 1)
-	if out.length() < 0.5:
-		out = (v.fire as Vector3 - c) * Vector3(1, 0, 1)
-	var stand := at + out.normalized() * 1.5
-	stand.y = G.world.top(stand.x, stand.z)
-	var steps := []
-	var down: Array[MeshInstance3D] = []  # что уже скинули
-	var clean := func() -> void:
-		for m in down:
-			if is_instance_valid(m):
-				m.queue_free()
-		down.clear()
-	for i in got.size():
-		var id := got[i]
-		_taken["tear%d" % id] = true
-		steps.append({"go": stand if i == 0 else Vector3.INF, "r": 1.6, "do": "build", "tool": "pick", "t": 1.7 if got.size() < 6 else 0.9, "face": at, "carry": "", "undo": func() -> void:
-			_taken.erase("tear%d" % id)
-			clean.call(), "fn": func() -> void:
-			_taken.erase("tear%d" % id)
-			_pry(id, stand, down)})
-	steps.append({"go": stand, "r": 1.6, "do": "lift", "t": 0.9, "face": at, "carry": "", "undo": clean, "fn": clean})
-	steps.append({"go": store(), "r": 2.0, "do": "drop", "t": 0.5, "carry": raw(), "undo": clean, "fn": func() -> void:
-		pile = minf(ROOM, pile + 0.25 * got.size())
-		G.snd.at("place_wood2", store(), -8.0)})
-	return steps
-
-
-## Снять деталь: она съезжает на землю к ногам того, кто её поддел.
-func _pry(id: int, to: Vector3, down: Array[MeshInstance3D]) -> void:
-	(v.get("tear", []) as Array).erase(id)
-	if G.build.parts.has(id):
-		var p: Build.Piece = G.build.parts[id]
-		if to.distance_to(G.player.global_position) < 70.0:
-			var look := SitePile.look(p.item)
-			var m := G.model("", G.folk)
-			m.mesh = look[0]
-			var size: Vector3 = p.size / SitePile.size_of(p.item)
-			m.global_transform = p.xf * Transform3D(Basis.from_scale(size), Vector3.ZERO) * (look[1] as Transform3D)
-			var o := to + Vector3(G.rng.randf_range(-0.7, 0.7), 0.12 + down.size() * 0.06, G.rng.randf_range(-0.7, 0.7))
-			var t := m.create_tween()
-			t.tween_property(m, "global_position", o, clampf(sqrt(maxf(0.1, p.xf.origin.y - o.y) / 4.9), 0.2, 1.1)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			down.append(m)
-			G.snd.at("place_wood2", p.xf.origin, -6.0)
-		G.build.lifting = true
-		G.build.remove(id)
-		G.build.lifting = false
-	if (v.get("tear", [0]) as Array).is_empty():
-		v.erase("tear")
 
 
 ## Кузнец: ломает руду у скалы, несёт в горн, куёт. Три ходки - и вся деревня переходит на новый металл.
@@ -644,10 +550,7 @@ func done() -> void:
 	if Folk.FLEET.has(v.done[-1]):
 		# Последний гвоздь забит: отходят, выбивают подпорки - и на воду.
 		v.stage = "launch"
-		_crash = 4.0
-		for q in G.folk.people:
-			if q.village == v and q.global_position.distance_to(v.site) < 6.0:
-				q.flee(v.site)
+		_crash = 1.0
 		return
 	v.stage = ""
 	G.folk.built(v)
@@ -725,10 +628,7 @@ func rest() -> Array:
 	if not v.has("plan") or not v.has("site"):
 		return v.queue
 	var stand := {}
-	var old: Array = v.get("tear", [])  # прежний дом ещё не разобран: его балки не в счёт
 	for id: int in _mine():
-		if id in old:
-			continue
 		var p: Build.Piece = G.build.parts[id]
 		stand[_slot(p.item, p.xf.origin)] = true
 	var left := []

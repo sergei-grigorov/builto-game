@@ -92,25 +92,8 @@ func depart(men: Array, at: Vector3, kind: String, met := []) -> Dictionary:
 	bands.append(b)
 	for m: Dictionary in men:
 		_take(b, m)
-	_gather(b, at)
 	_by_water(b, at)
 	return b
-
-
-## Жители уходят те самые, что здесь жили: кто на улице, идёт как есть, кто дома - выходит из двери.
-func _gather(b: Dictionary, at: Vector3) -> void:
-	for i in (b.men as Array).size():
-		var q := Comings.parting(str(b.men[i].village), int(b.men[i].index))
-		if q:
-			adopt(b, q, i)
-	var row: Array = _men.get(b.id, [])
-	if row.is_empty():
-		return
-	for i in mini((b.men as Array).size(), 8):
-		if not row.any(func(q: Variant) -> bool: return is_instance_valid(q) and ((q as Person).brain as Nomad).i == i):
-			_one(b, at, i, row)
-	row.sort_custom(func(x: Person, y: Person) -> bool: return (x.brain as Nomad).i < (y.brain as Nomad).i)
-	_men[b.id] = row
 
 
 const AFLOAT := 3  # втроём уже можно вести плоты
@@ -417,8 +400,6 @@ func _step(b: Dictionary, dt: float) -> void:
 
 
 func _arrive(b: Dictionary, p: Vector3) -> void:
-	if b.nap != "":
-		_quench(b)  # не оставлять за собой вечно живую стоянку
 	bands.erase(b)
 	if b.to == "":
 		# Рядом чья-то деревня: зачем строиться в поле, если пустят здесь.
@@ -429,10 +410,7 @@ func _arrive(b: Dictionary, p: Vector3) -> void:
 	if b.to != "" and G.folk.villages.has(b.to):
 		if b.get("led", false) and not G.folk.villages[b.to].has("empty"):
 			for m: Dictionary in b.men:
-				var q := shown(m)
-				var i := Kin.back(G.folk.villages[b.to], m)  # привёл игрок
-				if q:
-					Comings.settle(q, G.folk.villages[b.to], i)
+				Kin.back(G.folk.villages[b.to], m)  # привёл игрок
 			_met(G.folk.villages[b.to], (b.men as Array).size())
 		else:
 			join(G.folk.villages[b.to], b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
@@ -469,10 +447,7 @@ static func join(v: Dictionary, men: Array, kind: String) -> void:
 		Fate.revive(v)  # брошенное место снова заселяют
 	(v.get_or_add("folks", []) as Array).append_array(men.map(func(m: Dictionary) -> Dictionary: return {"village": m.village, "index": m.index, "name": m.name}))
 	for m: Dictionary in men:
-		var q := shown(m)
-		var i := Kin.enter(v, m)
-		if q:
-			Comings.settle(q, v, i)  # пришёл - и остался: тот же человек
+		Kin.enter(v, m)
 	bitter(v, kind)
 	_met(v, men.size())
 
@@ -719,32 +694,18 @@ static func _body(m: Dictionary) -> Person:
 func _show(b: Dictionary, p: Vector3) -> void:
 	var men := []
 	for i in mini((b.men as Array).size(), 8):
-		_one(b, p, i, men)
+		var m: Dictionary = b.men[i]
+		var v: Dictionary = G.folk.villages.get(m.village, {})
+		if v.is_empty():
+			continue
+		var w := Nomad.new()
+		w.band = b
+		w.host = self
+		w.i = i
+		var q := Brain.spawn(v, int(m.index), str(m.get("work", "hunter")), p + Vector3(cos(i * 1.9), 0, sin(i * 1.9)) * 1.6, w)
+		q.pname = m.name
+		men.append(q)
 	_men[b.id] = men
-
-
-func _one(b: Dictionary, p: Vector3, i: int, men: Array) -> void:
-	var m: Dictionary = b.men[i]
-	var v: Dictionary = G.folk.villages.get(m.village, {})
-	if v.is_empty():
-		return
-	var w := Nomad.new()
-	w.band = b
-	w.host = self
-	w.i = i
-	var q := Brain.spawn(v, int(m.index), str(m.get("work", "hunter")), p + Vector3(cos(i * 1.9), 0, sin(i * 1.9)) * 1.6, w)
-	q.pname = m.name
-	men.append(q)
-
-
-## Чьё это тело: запись m идёт в ватаге на глазах у игрока.
-static func shown(m: Dictionary) -> Person:
-	for q: Variant in G.folk.people:
-		if is_instance_valid(q) and (q as Person).brain is Nomad:
-			var w := (q as Person).brain as Nomad
-			if w.i < (w.band.men as Array).size() and is_same(w.band.men[w.i], m):
-				return q
-	return null
 
 
 func _hide(b: Dictionary) -> void:
@@ -803,28 +764,14 @@ func _quench(b: Dictionary) -> void:
 func _leave_camp(s: Squad, at: Vector3) -> void:
 	if not s.camp.is_empty():
 		var huts := int(s.camp.huts)
-		var hearth: Fire = null
+		G.build.lifting = true
+		for id in s.camp_ids():
+			G.build.remove(id)
+		G.build.lifting = false
 		for f in G.fires.list.duplicate():
 			if f.kind == "campfire" and f.global_position.distance_to(at) < 2.5:
-				if hearth == null and not Rim.hidden(at):
-					hearth = f
-					f.camp = false
-					f.folk = true
-					Kitchen.douse(f)
-				else:
-					G.fires.drop(f)
-		var id := str(randi() & 0xffffff)
-		if Rim.hidden(at):
-			G.folk.tents.down(s.camp_ids(), at, [])
-		else:
-			# Бросили как есть: те же шалаши и стоят, пока на них смотрят, а потом их возьмёт время.
-			var ids := s.camp_ids()
-			for i in ids:
-				var d := (G.build.parts[i] as Build.Piece).data
-				d.erase("tent")
-				d.trek = 1
-			_seen[id] = {"stage": 1, "ids": ids, "fire": hearth}
-		stops.append({"id": id, "at": G.arr(at), "yaw": 0.7, "huts": clampi(huts, 1, 6), "t": G.sky.time, "live": false})
+				G.fires.drop(f)
+		stops.append({"id": str(randi() & 0xffffff), "at": G.arr(at), "yaw": 0.7, "huts": clampi(huts, 1, 6), "t": G.sky.time, "live": false})
 	s.camp = {}
 	s.site = {}
 	s.goal = {}
@@ -852,7 +799,7 @@ func _camps() -> void:
 			_wipe(s.id)
 		if k == 4:
 			stops.erase(s)
-		elif d < 125.0 and not _seen.has(s.id) and (d > Rim.MAN - 6.0 or s.live or Rim.hidden(G.vec(s.at))):
+		elif d < 125.0 and not _seen.has(s.id) and (d > 100.0 or s.live or G.sky.time - float(s.t) < 0.02 or Rim.unseen(G.vec(s.at))):
 			_dress(s, k)
 
 
@@ -876,51 +823,10 @@ func hut(s: Dictionary, i: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -a + PI * 0.5), p)
 
 
-## Встали на ночлег на глазах: одни ставят шалаши, другой складывает костёр.
-func _by_hand(s: Dictionary, at: Vector3, data: Dictionary, ids: Array) -> void:
-	var men := []
-	for b in bands:
-		if b.nap == s.id:
-			men = (_men.get(b.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead)
-	var seen := {"stage": 0, "ids": ids, "fire": null}
-	_seen[s.id] = seen
-	var light := func() -> void:
-		if is_same(_seen.get(s.id), seen) and not is_instance_valid(seen.fire):
-			seen.fire = _hearth(at, 0)
-	if men.is_empty():
-		_seen.erase(s.id)  # людей не видно: поставят, когда отвернёшься
-		return
-	var hands := men.slice(1) if men.size() > 1 else men
-	var n := int(s.huts)
-	for i in n:
-		G.folk.tents.up(Tents.hut(hut(s, i), 2, data, 1.5), ids, hut(s, i).origin, hands.slice(i * hands.size() / n, maxi(i * hands.size() / n + 1, (i + 1) * hands.size() / n)), light if men.size() < 2 else Callable())
-	if men.size() > 1:
-		var o := at + Vector3(-4.4, 0, 2.0)
-		(men[0] as Person).assign([{"go": o, "r": 1.5, "do": "lift", "t": 2.4, "face": o, "carry": "", "wait": 20.0, "fn": Callable()},
-			{"go": at + Vector3(0.9, 0, 0.6), "r": 1.4, "do": "tie", "t": 3.0, "face": at, "carry": "firewood", "wait": 20.0, "undo": light, "fn": light}])
-
-
-static func _hearth(at: Vector3, stage: int) -> Fire:
-	var f := G.fires.make(at + Vector3(0, 0.02, 0), "campfire")
-	f.folk = true
-	f.fuel = 900.0 if stage == 0 else 0.0
-	f.on = "spit" if stage == 0 else ""
-	f.rebuild()
-	if stage == 0:
-		f.ignite()
-		for i in 2:
-			if f.put({"id": "meat_smoked", "n": 1}):
-				f.slots[-1].who = "band"
-	return f
-
-
 func _dress(s: Dictionary, stage: int) -> void:
 	var at := G.vec(s.at)
 	var data := {"folk": 1, "nail": true, "trek": 1}
 	var ids := []
-	if stage == 0 and not Rim.hidden(at):
-		_by_hand(s, at, data, ids)
-		return
 	for i in int(s.huts):
 		var b := hut(s, i)
 		if stage <= 2:
@@ -952,7 +858,16 @@ func _dress(s: Dictionary, stage: int) -> void:
 		ids.append(G.build.add("stick", Transform3D(Basis(Vector3.UP, a), o), Vector3(1.1 + k * 0.12, 0.08, 0.08), data.duplicate(), true))
 	var f: Fire = null
 	if stage < 3:
-		f = _hearth(at, stage)
+		f = G.fires.make(at + Vector3(0, 0.02, 0), "campfire")
+		f.folk = true
+		f.fuel = 900.0 if stage == 0 else 0.0
+		f.on = "spit" if stage == 0 else ""
+		f.rebuild()
+		if stage == 0:
+			f.ignite()
+			for i in 2:
+				if f.put({"id": "meat_smoked", "n": 1}):
+					f.slots[-1].who = "band"
 	_seen[s.id] = {"stage": stage, "ids": ids, "fire": f}
 
 
@@ -985,6 +900,7 @@ class Nomad extends Brain:
 
 	func _init() -> void:
 		polite = true
+		walks = true
 
 	func label(q: Person) -> String:
 		var t := Lang.t("ночует")
@@ -1024,8 +940,6 @@ class Nomad extends Brain:
 					G.folk.squad.hire(_q, m)
 					if (band.men as Array).is_empty():
 						Fate.shelter(band, G.vec(band.at))  # взрослых забрал отряд, дети идут к соседям
-						if band.nap != "":
-							host._quench(band)
 						host.bands.erase(band)))
 			return true
 		if band.kind != "left":
@@ -1058,11 +972,6 @@ class Nomad extends Brain:
 		if i == 0:
 			band.at = G.arr(q.global_position)
 			_beg(q)
-		if q._steps.is_empty():
-			# В дороге узел на плече, на привале он на земле.
-			var pack: bool = i % 3 != 2 and band.nap == "" and band.step == "walk" and band.kind != "cast"
-			if pack != q._load.visible:
-				q._carry("sandbag" if pack else "")
 		var at := G.vec(band.at)
 		bound = Vector3.INF
 		if not q._steps.is_empty():

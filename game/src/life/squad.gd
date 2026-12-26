@@ -33,6 +33,8 @@ var store: Dictionary = {}  # запас лагеря: вещь -> скольк�
 var depot := Vector3.INF
 var site: Dictionary = {}  # стройка: {queue, at} или киль
 var plot: Dictionary = {}  # плот, который вяжут по приказу, см. RaftOrder
+var skiff: Dictionary = {}  # шлюпка, которую строят на берегу, см. BoatOrder
+var wants_boats := false  # шлюпки нужны всему отряду, а не одна по приказу
 var scaf: Dictionary = {}  # леса, что ставят или разбирают: {o, rid, at, l, parts, busy}, см. Scaffold
 var mine: Dictionary = {}  # шахта: что добывают и где ход
 var goal: Dictionary = {}  # что готовят: {id, n, k, l}
@@ -511,7 +513,7 @@ func tick(dt: float) -> void:
 		if m.job == "follow" or q.global_position.distance_to(G.player.global_position) < 110.0:
 			m.near = G.sky.time
 		# Отстал: догоняет незаметно, как и питомцы.
-		if m.job == "follow" and not breaker.on() and not m.get("away", false) and not m.get("wait", false) and not m.has("halt") and not m.has("catch") and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat and not Brain.seen(q.global_position + Vector3(0, 1, 0), Rim.MAN):
+		if m.job == "follow" and not breaker.on() and not m.get("away", false) and not m.get("wait", false) and not m.has("halt") and not m.has("catch") and q.global_position.distance_to(G.player.global_position) > 60.0 and not afloat:
 			_warp(q)
 	if afloat:
 		_flotilla()
@@ -1528,7 +1530,7 @@ func beds() -> Array:
 		return out
 	for id in G.build.structure.near(camp.at, 20.0):
 		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.fix in ["bed", "sling"] and p.folk == 0 and p.item != "bed" and not Tents.packed(p):
+		if p and p.fix in ["bed", "sling"] and p.folk == 0 and p.item != "bed":
 			out.append(p)
 	# Место игрока - его постель, а нет её, то последнее: своих на неё не кладут, пока есть другие.
 	var own := func(p: Build.Piece) -> bool: return not p.data.has("tent") or G.player.home != Vector3.INF and G.flat(G.player.home).distance_to(G.flat(p.xf.origin)) < 0.9
@@ -1557,13 +1559,7 @@ var _beds: Array = []
 var _beds_at := 0
 
 
-var _hut := {}  # шалаш, который сейчас ставят, см. Tents
-
-
 func _camp_step(q: Person) -> Array:
-	if not _hut.is_empty() and not camp.is_empty() and is_same(_hut.ids, camp.ids) and not (_hut.rest as Array).is_empty():
-		return G.folk.tents.steps(q, _hut) if Tents.hands(_hut) < Tents.HANDS else []
-	_hut = {}
 	var c := _camp_next()
 	if c.is_empty() or camp.get("busy", false):
 		return []
@@ -1571,17 +1567,7 @@ func _camp_step(q: Person) -> Array:
 	own.busy = true
 	var p: Vector3 = c.at
 	p.y = G.world.top(p.x, p.z)
-	if c.what == "hut":
-		own.busy = false
-		camp.huts = int(camp.huts) + 1
-		var up := func() -> void:
-			if is_same(own, camp) and _camp_next().is_empty():
-				_camped()
-		_hut = G.folk.tents.up(Tents.hut(c.xf, int(c.beds), {"nail": true, "tent": int(camp.huts)}), camp.ids, p, [q], up)
-		return q._steps if not _hut.is_empty() else []
-	var aside := p + Vector3(-4.0, 0, 3.0)
-	return [{"go": aside, "r": 1.6, "do": "lift", "t": 1.6, "face": aside, "carry": "", "wait": 15.0, "undo": func() -> void: own.busy = false, "fn": Callable()},
-		{"go": p + Vector3(0.9, 0, 0.9), "r": 1.8, "do": "tie", "t": 4.0, "face": p, "carry": "firewood" if c.what == "fire" else "bedroll", "undo": func() -> void: own.busy = false, "fn": func() -> void:
+	return [{"go": p + Vector3(0.9, 0, 0.9), "r": 1.8, "do": "build", "t": 6.0, "face": p, "carry": "", "undo": func() -> void: own.busy = false, "fn": func() -> void:
 		own.busy = false
 		if not is_same(own, camp):
 			return
@@ -1597,17 +1583,21 @@ func _camp_step(q: Person) -> Array:
 			(camp.ids as Array).append(G.build.add("hammock", c.plan.xf, c.plan.size, c.plan.data, true))
 		elif c.what == "bunk":
 			(camp.ids as Array).append(G.build.add("bedroll", c.xf, Items.get_def("bedroll").part.size, {"tent": 1}, true))
+		else:
+			camp.huts = int(camp.huts) + 1
+			var b: Transform3D = c.xf
+			(camp.ids as Array).append_array(Trek.shelter(b, {"nail": true, "tent": int(camp.huts)}))
+			for i in int(c.beds):
+				var bed := b * Vector3((i - (int(c.beds) - 1) * 0.5) * Pitch.BED, 0.09, 0)
+				bed.y = G.world.top(bed.x, bed.z) + 0.07
+				(camp.ids as Array).append(G.build.add("bedroll", Transform3D(b.basis, bed), Items.get_def("bedroll").part.size, {"tent": 1}, true))
 		G.snd.at("place_wood", p, -3.0)
 		if _camp_next().is_empty():
-			_camped()}]
-
-
-func _camped() -> void:
-	G.say(Lang.t("%s: лагерь разбит") % word(), "ok")
-	if not goal.is_empty():
-		for m: Dictionary in mates:
-			if m.job == "own":
-				m.job = "make"  # крыша есть - назад к заготовкам
+			G.say(Lang.t("%s: лагерь разбит") % word(), "ok")
+			if not goal.is_empty():
+				for m: Dictionary in mates:
+					if m.job == "own":
+						m.job = "make"}]  # крыша есть - назад к заготовкам
 
 
 func make_camp(at: Vector3) -> String:
@@ -1652,7 +1642,7 @@ func camp_ids() -> Array[int]:
 		if G.build.parts.has(id):
 			out.append(id)
 	for id in G.build.structure.near(camp.at, 16.0):
-		if (G.build.parts[id] as Build.Piece).data.has("tent") and not id in out and not Tents.packed(G.build.parts[id]):
+		if (G.build.parts[id] as Build.Piece).data.has("tent") and not id in out:
 			out.append(id)
 	return out
 
@@ -1661,12 +1651,10 @@ func camp_ids() -> Array[int]:
 func strike_camp() -> String:
 	if camp.is_empty():
 		return Lang.t("Лагеря нет")
-	if not _hut.is_empty():
-		G.folk.tents.drop(_hut)
-		_hut = {}
-	var packs := {}  # шалаш -> его детали
+	G.build.lifting = true
 	for id in camp_ids():
-		(packs.get_or_add(int((G.build.parts[id] as Build.Piece).data.get("tent", 0)), []) as Array).append(id)
+		G.build.remove(id)
+	G.build.lifting = false
 	for f in G.fires.list.duplicate():
 		if not f.folk and (f.camp and f.global_position.distance_to(camp.at) < 40.0 or not camp.get("lent", false) and f.global_position.distance_to(camp.at) < 0.6):
 			Kitchen.douse(f)
@@ -1686,17 +1674,6 @@ func strike_camp() -> String:
 		var q := person(m)
 		if q and not _aboard(q):
 			_free(q)
-	# Каждый шалаш разбирают двое-трое, потом догоняют.
-	var hands := mates.map(func(m: Dictionary) -> Person: return person(m)).filter(func(q: Person) -> bool: return q != null and not _aboard(q) and q.alarm.is_empty())
-	var k := 0
-	for n: int in packs:
-		var c := Vector3.ZERO
-		for id: int in packs[n]:
-			c += (G.build.parts[id] as Build.Piece).xf.origin / (packs[n] as Array).size()
-		c.y = G.world.top(c.x, c.z)
-		var size := maxi(1, ceili(float(hands.size()) / packs.size()))
-		G.folk.tents.down(packs[n], c, hands.slice(k * size, (k + 1) * size))
-		k += 1
 	Trapper.gather(self)
 	return ""
 
@@ -2079,6 +2056,7 @@ func by_boat() -> String:
 			var bad := make_camp(spot(5.0))
 			if bad != "":
 				return bad
+		wants_boats = true
 		for m: Dictionary in mates:
 			m.job = "boats"
 		return Lang.t("Плыть не на чем: нужно плотов или шлюпок %d, есть %d. Разбиваем лагерь и вяжем плоты") % [need, crafts()]
@@ -2087,6 +2065,8 @@ func by_boat() -> String:
 	var w := bank_of(G.player.global_position, 60.0)
 	if w == Vector3.INF:
 		return Lang.t("Воды рядом нет: веди нас к реке или морю")
+	_claim(need)
+	wants_boats = false
 	afloat = true
 	for m: Dictionary in mates:
 		m.job = "follow"
@@ -2100,26 +2080,60 @@ func by_boat() -> String:
 
 ## На чём отряд может плыть: свои шлюпки и связанные плоты.
 func crafts() -> int:
-	return count("boat") + count("raft")
+	return count("boat") + count("raft") + _beached().size()
 
 
-## Недостающее берут из брошенных у берега связок, а нет их - вяжут из брёвен в запасе.
+## Свои пустые шлюпки и плоты у берега рядом: построенные стоят в воде, а не в запасе.
+func _beached() -> Array[Vehicle]:
+	var out: Array[Vehicle] = []
+	var c := depot if depot != Vector3.INF else G.player.global_position
+	for n: Node in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v and v.folk == "" and not v.lost and not v.sunk and not v.driven and v.stowed == null and v != vessel and v != G.player.deck and v._len < 6.6 and v._afloat and not v.hauling and v.rig.spars.is_empty() and not v.laden() and minf(v.global_position.distance_to(c), v.global_position.distance_to(G.player.global_position)) < 45.0:
+			out.append(v)
+	return out
+
+
+var _claimed: Array[Vector3] = []  # где стояли шлюпки, в которые садится отряд
+
+
+## Садятся в то, что стоит у берега.
+func _claim(need: int) -> void:
+	for v in _beached():
+		if count("boat") + count("raft") >= need:
+			return
+		var raft := v.is_raft()
+		add("raft" if raft else "boat", 1)
+		if raft:
+			_claimed.push_back(v.global_position)
+		else:
+			_claimed.push_front(v.global_position)
+		v.lost = true
+		v.queue_free()
+
+
+## Недостающее берут из брошенных у берега связок, а нет их - вяжут на глазах, см. _boats.
 func _gather_rafts(need: int) -> void:
 	for c: Node in G.loose.get_children():
 		var b := c as LooseItem
 		if crafts() < need and b and b.st.id == "lograft" and not b.towed and not b.is_queued_for_deletion() and b.global_position.distance_to(G.player.global_position) < 45.0:
 			b.queue_free()
 			add("raft", 1)
-	while crafts() < need:
-		var q := Rafting.recipe(count)
-		if q.is_empty() or not spend(q):
-			return
-		add("raft", 1)
 
 
 func _boats(q: Person) -> Array:
+	if not skiff.is_empty():
+		return BoatOrder.work(self, q)
+	if not plot.is_empty():
+		return RaftOrder.work(self, q)
+	if not wants_boats and not is_instance_valid(tug):
+		_advance("boats", _after())
+		return []
 	var need := ceili(mates.size() / 4.0)
+	if G.game.vehicles.get_children().any(func(n: Node) -> bool: return n is Vehicle and (n as Vehicle).hauling and (n as Vehicle).folk == ""):
+		return []  # одну ещё толкают в воду
 	if crafts() >= need:
+		wants_boats = false
 		G.say(Lang.t("%s: плоты готовы, %d. Снимай лагерь и веди") % [word(), crafts()], "ok")
 		_advance("boats", "own")
 		return []
@@ -2131,21 +2145,14 @@ func _boats(q: Person) -> Array:
 		var r := Rafting.recipe(count)
 		if r.is_empty():
 			return _craft(q, "log")
-		spend(r)
-		return [{"go": _by_depot(q), "r": 1.8, "do": "build", "t": 8.0, "face": depot, "carry": "", "due": r, "undo": func() -> void:
-			for id: String in r:
-				add(id, int(r[id])), "fn": func() -> void:
-			add("raft", 1)
-			G.snd.at("place_wood2", depot)
-			G.say(Lang.t("%s: плот связан") % word(), "ok")}]
-	if not spend({"plank": 24, "rope": 2}):
+		if RaftOrder.lay(self, false) != "":
+			return []
+		return RaftOrder.work(self, q)
+	if count("log") < 2:
+		return _craft(q, "log")
+	if BoatOrder.lay(self, G.player.global_position) != "":
 		return []
-	return [{"go": _by_depot(q), "r": 1.8, "do": "build", "t": 14.0, "face": depot, "carry": "", "due": {"plank": 24, "rope": 2}, "undo": func() -> void:
-		add("plank", 24)
-		add("rope", 2), "fn": func() -> void:
-		add("boat", 1)
-		Heap.cloud(depot + Vector3(-2.5, 0, 0), 2.0, "place_wood")
-		G.say(Lang.t("%s: шлюпка готова") % word(), "ok")}]
+	return BoatOrder.work(self, q)
 
 
 static var _boat_mesh: ArrayMesh
@@ -2219,7 +2226,9 @@ func _flotilla() -> void:
 		# Не под ногами у игрока: в воде позади него, а негде - у ближнего берега.
 		var back := G.player.global_position + Basis(Vector3.UP, G.player.yaw) * Vector3((_fleet.size() % 2) * 5.0 - 2.5, 0, 6.5 + _fleet.size() * 3.0)
 		var l := G.world.water_level(back.x, back.z)
-		if l > -900.0 and l - G.world.height(back.x, back.z) > 0.6:
+		if not _claimed.is_empty():
+			b.global_position = _claimed.pop_front()
+		elif l > -900.0 and l - G.world.height(back.x, back.z) > 0.6:
 			b.global_position = Vector3(back.x, l - 0.15, back.z)
 		else:
 			b.global_position = bank_of(G.player.global_position, 60.0) + Vector3(0, -0.15, _fleet.size() * 3.0)
@@ -2524,17 +2533,11 @@ func build_boat() -> String:
 			store[q[0]] = count(q[0]) - (int(q[1]) - k)
 		add("boat", 1)
 		return Lang.t("Сколотили шлюпку, лежит на рострах: спустим, когда пойдём на берег")
-	var w := bank_of(G.player.global_position, 45.0)
-	if w == Vector3.INF:
-		return Lang.t("Шлюпку строят у воды: подойди к берегу")
-	spend({"plank": 24, "log": 2, "rope": 2})
-	var d := ((w - G.player.global_position) * Vector3(1, 0, 1)).normalized()
-	var at := w + d * 1.5
-	at.y = w.y + 0.25
-	var b := Shipwright.spawn("dinghy", Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), at))
-	b.moored = true
-	Heap.cloud(at, 2.0, "place_wood")
-	return Lang.t("Шлюпка готова, стоит у берега")
+	if not skiff.is_empty():
+		return Lang.t("Шлюпку уже строим")
+	wants_boats = false
+	var bad := BoatOrder.lay(self, G.player.global_position)
+	return bad if bad != "" else Lang.t("Шлюпку закладываем у берега: киль, шпангоуты, обшивка, потом столкнём в воду")
 
 
 ## Настоящие шлюпки, которые судно везёт с собой: на палубе или на шлюпбалках.
@@ -3040,7 +3043,7 @@ func save() -> Dictionary:
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])
-	return {"recoat": recoat.save(), "name": name, "form": form, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
+	return {"recoat": recoat.save(), "name": name, "form": form, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "plot": RaftOrder.save(self), "skiff": BoatOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
@@ -3069,6 +3072,7 @@ func restore(d: Dictionary) -> void:
 	task = d.get("task", "")
 	ashore = d.get("ashore", false)
 	plot = RaftOrder.load_(d.get("plot", {}))
+	skiff = BoatOrder.load_(d.get("skiff", {}))
 	scaf = d.get("scaf", {})
 	if scaf.has("at"):
 		scaf.at = G.vec(scaf.at)

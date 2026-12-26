@@ -187,9 +187,6 @@ func _spot(e: Dictionary) -> Transform3D:
 
 func _read() -> void:
 	print("  крест")
-	for r in G.folk.farewell.list:
-		r.queue_free()  # проводы смотрит run_honest
-	await T.sec(1.0)
 	if Graves.count(v) == 0:
 		Kin.die(v, int(Kin.of(v)[-1].i), "beast:bear")
 	# Могила не встаёт на глазах: сперва смотрим на кладбище с двадцати шагов.

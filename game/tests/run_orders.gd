@@ -227,6 +227,8 @@ func _dock(t: Node, Y: RefCounted, v: Dictionary) -> void:
 	Engine.time_scale = 4.0
 	for i in 60:
 		await t.sec(4.0)
+		if i % 20 == 10:
+			print("      стапель ", {"готово": crew.site.get("slip", {}).get("done", -1), "из": crew.site.get("slip", {}).get("n", -1), "занят": crew.site.get("slip", {}).get("busy", false)}, crew.mates.map(func(m: Dictionary) -> String: return "%s нет" % m.job if crew.person(m) == null else "%s %s %s у %s лезет %s берег %s дело %s" % [m.job, crew.person(m).state, crew.person(m)._steps.map(func(x: Dictionary) -> String: return str(x.do)), crew.person(m).global_position.snapped(Vector3.ONE * 0.1), crew.person(m).boarding.pts if crew.person(m).boarding else "-", (crew.person(m).brain as Mate).shore, crew.person(m).brain.task]))
 		if not crew.site.has("slip"):
 			break
 	Engine.time_scale = 1.0

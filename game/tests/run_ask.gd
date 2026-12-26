@@ -186,9 +186,11 @@ func _ship(t: Node, c: Vector3) -> void:
 			G.flora.refresh_season()
 			await t.sec(4.0)
 			v.go_water()
-	for i in 30:
-		await t.sec(1.0)
-		if i in [2, 8, 16]:
+	for i in 80:
+		# Сама лодка не едет: толкает игрок.
+		P.global_position = v.global_position + v.global_basis.x * (v._wide * 0.5 + 0.8)
+		await t.sec(0.5)
+		if i in [4, 16, 32]:
 			await Y._look(t, v.global_position + Vector3(0, 1, 0), Vector3(11, 5, 9), "a_roll%d" % i)
 		if not v.hauling:
 			break
