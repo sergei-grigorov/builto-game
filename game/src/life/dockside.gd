@@ -737,6 +737,7 @@ func _lay(plan: String, at: Transform3D, fn: Callable, veil := false, drop := Ca
 		var later := v.assemble(Traders.parts(plan), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
 		Traders.sit(plan, v)
 		var pics := Shaped.prepare(v)
+		v.bilge.picture()  # обводы трюма: в кадре, где судно подходит близко, это рывок
 		for p in later:
 			if p.data.get("form", "") == "boat":
 				Boats.mesh(p.data.kind, true)

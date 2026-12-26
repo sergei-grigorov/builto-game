@@ -11,19 +11,34 @@ const TILTS: Array[float] = [0.0, 30.0, 45.0, 60.0, -30.0, -45.0]
 class Piece:
 	var id: int
 	var item: String
-	var xf: Transform3D  # середина детали
+	var xf: Transform3D:  # середина детали
+		set(v):
+			xf = v
+			_touch()
 	var size: Vector3
 	var stuff: String
 	var mesh: String
 	var fix := ""
-	var data: Dictionary = {}
-	var hp := 100.0
+	var data: Dictionary = {}:
+		set(v):
+			data = v
+			_touch()
+	var hp := 100.0:
+		set(v):
+			hp = v
+			_touch()
 	var rk: Vector3i
 	var owner_id := -1
 	var body: StaticBody3D = null  # тело участка, в котором лежит её форма
 	var node: Node3D = null
-	var nailed := false
-	var folk := 0  # чьей деревни
+	var nailed := false:
+		set(v):
+			nailed = v
+			_touch()
+	var folk := 0:  # чьей деревни
+		set(v):
+			folk = v
+			_touch()
 	var v: Vehicle = null  # судно, к которому прикручена
 	var view: RefCounted = null  # готовая сетка детали своей формы (Shaped)
 	var away: RefCounted = null  # она же издали, попроще
@@ -32,9 +47,25 @@ class Piece:
 	var looks_size: Vector3
 	var looks_mesh := ""
 	var looks_paint := ""
+	var pack: Pack = null  # с кем вместе лежит в записи
+
+	func _touch() -> void:
+		if pack:
+			pack.stale = true
+
+
+## Соседи по номеру, готовые к записи: пока ни одного не тронули, байты прежние.
+class Pack:
+	var ids: Array[int] = []
+	var inner := []  # содержимое (сундук, дверь, надпись) меняют изнутри, поэтому его сверяют по key перед каждой записью
+	var key := 0
+	var stale := true  # кого-то добавили, убрали, сдвинули, повредили, прибили или сменили хозяина
+	var many := 0  # сколько деталей легло в bytes
+	var bytes := PackedByteArray()
 
 
 var parts: Dictionary = {}  # id -> Piece
+var _packs: Dictionary = {}  # id >> 5 -> Pack
 var structure := BuiltoStructure.new()
 var keels: Array[int] = []  # заложенные суда
 var _next := 1
@@ -190,6 +221,11 @@ func add(item: String, xf: Transform3D, size: Vector3, data: Dictionary = {}, ca
 	p.folk = data.get("folk", 0)
 	p.hp = clampf(size.x * size.y * size.z * float(Items.STUFF[p.stuff].rho) * 0.9, 18.0, 260.0)
 	parts[p.id] = p
+	if not _packs.has(p.id >> 5):
+		_packs[p.id >> 5] = Pack.new()
+	p.pack = _packs[p.id >> 5]
+	p.pack.ids.append(p.id)
+	p.pack.stale = true
 	p.rk = region_of(p.xf.origin)
 	var r := _region(p.rk)
 	r.ids.append(p.id)
@@ -1222,6 +1258,12 @@ func remove(id: int, burnt := false) -> void:
 		if p.node:
 			p.node.queue_free()
 	parts.erase(id)
+	p.pack.ids.erase(id)
+	p.pack.inner = []
+	p.pack.stale = true
+	if p.pack.ids.is_empty():
+		_packs.erase(id >> 5)
+	p.pack = null
 	if G.loose and p.size.x > 0.3:
 		G.loose.stir(p.xf.origin, p.size.length() * 0.5)
 	if p.data.has("rid") or Rig.soft(p):
@@ -2147,15 +2189,66 @@ func add_fit(item: String, h: Dictionary) -> int:
 func save() -> Array:
 	var out := []
 	for id: int in parts:
+		if not parts[id].data.has("lot"):  # целый дом из квартала восстановится сам: см. Quarter
+			out.append(_row(parts[id], id))
+	return out
+
+
+static func _row(p: Piece, id: int) -> Array:
+	var x := p.data.duplicate()
+	if p.nailed:
+		x.nail = true
+	if p.folk:
+		x.folk = p.folk
+	return [p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1), id]
+
+
+var _due: Array = []  # до каких пачек перед записью ещё не дошли
+var _due_on := false
+
+
+## Кодирует пачку, если в ней хоть что-то сменилось.
+func _fresh(k: Pack) -> void:
+	if not k.stale and hash(k.inner) == k.key:
+		return
+	k.stale = false
+	k.inner = []
+	var out := []
+	for id in k.ids:
 		var p: Piece = parts[id]
-		if p.data.has("lot"):
-			continue  # целый дом из квартала восстановится сам: см. Quarter
-		var x := p.data.duplicate()
-		if p.nailed:
-			x.nail = true
-		if p.folk:
-			x.folk = p.folk
-		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1), id])
+		k.inner.append(p.data)
+		if not p.data.has("lot"):
+			out.append(_row(p, id))
+	k.key = hash(k.inner)
+	k.many = out.size()
+	k.bytes = var_to_bytes(out).slice(8)  # без заголовка списка: он будет один на всех
+
+
+## Подготовить запись загодя, не дольше most мкс за раз. true - все детали обойдены.
+func rows_step(most: int) -> bool:
+	if not _due_on:
+		_due_on = true
+		_due = _packs.values()
+	var t := Time.get_ticks_usec()
+	while not _due.is_empty():
+		var k: Pack = _due.pop_back()
+		if not k.ids.is_empty():
+			_fresh(k)
+		if Time.get_ticks_usec() - t > most:
+			return false
+	_due_on = false
+	return true
+
+
+## Все детали для записи: [сколько их, байты, байты…]. Верно и без rows_step, только дольше.
+func rows() -> Array:
+	var out := [0]
+	_due_on = false
+	_due = []
+	for k: Pack in _packs.values():
+		_fresh(k)
+		out[0] += k.many
+		out.append(k.bytes)
 	return out
 
 

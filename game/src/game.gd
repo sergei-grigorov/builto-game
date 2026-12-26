@@ -205,9 +205,11 @@ func _process(dt: float) -> void:
 	if not G.player.active:
 		return
 	_save_t -= dt
-	if _save_t < 0.0 and not G.player.dead:
-		_save_t = 120.0
-		G.saver.save()
+	if not G.player.dead:
+		if _save_t < 0.0:
+			_save_t = 120.0
+			G.saver.soon()
+		G.saver.step()
 
 
 ## Показатели прямо в игре: по ним видно, кто тормозит - видеочип или процессор.

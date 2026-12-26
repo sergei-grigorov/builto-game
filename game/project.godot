@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Builto"
-config/version="2.229.365"
+config/version="2.229.367"
 run/main_scene="res://src/launch.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/show_image=true

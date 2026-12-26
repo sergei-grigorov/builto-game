@@ -38,38 +38,136 @@ static func erase(d: String) -> void:
 
 
 static func _text(p: String, s: String) -> bool:
-	var f := FileAccess.open(p + ".tmp", FileAccess.WRITE)
-	if f == null:
+	if not _put(p + ".tmp", s.to_utf8_buffer()):
+		DirAccess.remove_absolute(p + ".tmp")
 		return false
-	f.store_string(s)
-	f.close()
 	return DirAccess.rename_absolute(p + ".tmp", p) == OK
 
 
+## Записать мир сейчас же: выход, сон, кнопка в меню, игру свернули.
 func save() -> void:
 	if path == "" or G.player == null:
 		return
-	var st := {
-		"v": 1, "sky": G.sky.save(), "player": G.player.save(), "flora": G.flora.save(), "loose": G.loose.save(), "fires": G.fires.save(),
-		"build": G.build.save(), "folk": G.folk.save(), "fauna": G.fauna.save(), "snares": G.snares.save(), "game": G.game.save(), "tips": G.hud.tips.save(), "trails": G.trails.save()}
+	_soon = false
+	_num += 1
+	if not _write(path, "/world.tmp", _num, _take(), _info()):
+		_failed()
+
+
+## Записать мир, не задержав кадра: детали построек кодируются загодя понемногу, остальное - разом в одном кадре, чтобы ничего
+## не пропало и не удвоилось, а сжатие и диск достаются рабочему потоку.
+func soon() -> void:
+	if path != "" and G.player != null:
+		_soon = true
+
+
+## Каждый кадр, пока запись готовится. Прошлая ещё ложится на диск - эта ждёт своей очереди.
+func step() -> void:
+	if not _soon or _busy:
+		return
+	var u := Time.get_ticks_usec()
+	var ready_ := G.build.rows_step(G.spare(1000))
+	G.spent(u)
+	if not ready_:
+		return
+	_soon = false
+	if path == "":
+		return
+	_num += 1
+	_busy = true
+	var to := path
+	var num := _num
+	var parts := _take()
+	var info := _info()
+	G.job(func() -> void: _done.call_deferred(_write(to, "/world.part", num, parts, info)))
+
+
+static var _num := 0  # какая запись по счёту
+static var _last: Dictionary = {}  # папка мира -> какая запись уже на диске: опоздавшая не ложится поверх свежей
+static var _lock := Mutex.new()  # держат, только пока меняют имена файлов: главный поток не ждёт рабочего
+static var _busy := false  # рабочий поток пишет
+var _soon := false
+
+
+static func _done(ok: bool) -> void:
+	_busy = false
+	if not ok:
+		_failed()
+
+
+static func _failed() -> void:
+	if G.hud:
+		G.say(Lang.t("Не получилось сохранить: нет места"), "bad")
+
+
+static func _info() -> String:
+	return JSON.stringify({"name": G.world_name, "seed": G.seed_value, "at": Time.get_unix_time_from_system(), "day": G.sky.day() + 1, "v": G.rules})
+
+
+## Снимок мира: имя части -> её байты. Живых ссылок в нём нет, поэтому дальше с ним работает кто угодно.
+## Постройки - готовыми кусками, см. Build.rows.
+static func _take() -> Dictionary:
+	var out := {"v": var_to_bytes(1), "folk": var_to_bytes(G.folk.save())}  # деревни первыми: перед записью они доделывают снос
+	for q: Array in [["sky", G.sky], ["player", G.player], ["flora", G.flora], ["loose", G.loose], ["fires", G.fires], ["fauna", G.fauna], ["snares", G.snares], ["game", G.game], ["tips", G.hud.tips], ["trails", G.trails]]:
+		out[q[0]] = var_to_bytes(q[1].save())
 	var chunks := {}
 	for k: Vector3i in G.world.edited():
 		chunks[k] = G.world.save_chunk(k)
-	st.chunks = chunks
-	st.ores = Ores.store()
-	st.water = G.world.save_water()
-	var f := FileAccess.open(path + "/world.tmp", FileAccess.WRITE)
+	out.chunks = var_to_bytes(chunks)
+	out.ores = var_to_bytes(Ores.store())
+	out.water = var_to_bytes(G.world.save_water())
+	out.build = G.build.rows()
+	return out
+
+
+## Те же байты, что дал бы var_to_bytes от всего словаря: прежние записи и новые читаются одинаково.
+static func pack(parts: Dictionary) -> PackedByteArray:
+	var raw := var_to_bytes({})
+	raw.encode_u32(4, parts.size())
+	for k: String in parts:
+		raw.append_array(var_to_bytes(k))
+		if parts[k] is PackedByteArray:
+			raw.append_array(parts[k])
+			continue
+		var head := var_to_bytes([])
+		head.encode_u32(4, parts[k][0])
+		raw.append_array(head)
+		for i in range(1, (parts[k] as Array).size()):
+			raw.append_array(parts[k][i])
+	return raw
+
+
+## Записать снимок в папку to через временный файл tmp: у главного потока и у рабочего они разные. Прежняя запись остаётся, пока
+## новая не легла целиком. false - не вышло, на диске то, что было.
+static func _write(to: String, tmp: String, num: int, parts: Dictionary, info: String) -> bool:
+	var raw := pack(parts)
+	var b := PackedByteArray([0, 0, 0, 0])
+	b.encode_u32(0, raw.size())
+	b.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
+	var ok := _put(to + tmp, b)
+	_lock.lock()
+	var late := num < int(_last.get(to, 0))
+	if ok and not late:
+		if FileAccess.file_exists(to + "/world.bin"):
+			DirAccess.rename_absolute(to + "/world.bin", to + "/world.old")
+		ok = DirAccess.rename_absolute(to + tmp, to + "/world.bin") == OK
+		if ok:
+			_last[to] = num
+			_text(to + "/info.json", info)
+	_lock.unlock()
+	if late or not ok:
+		DirAccess.remove_absolute(to + tmp)
+	return ok or late
+
+
+## Файл целиком. Нехватка места всплывает и при закрытии, поэтому длину сверяем с диска.
+static func _put(p: String, b: PackedByteArray) -> bool:
+	var f := FileAccess.open(p, FileAccess.WRITE)
 	if f == null:
-		G.say(Lang.t("Не получилось сохранить: нет места"), "bad")
-		return
-	var raw := var_to_bytes(st)
-	f.store_32(raw.size())
-	f.store_buffer(raw.compress(FileAccess.COMPRESSION_ZSTD))
+		return false
+	var ok := f.store_buffer(b)
 	f.close()
-	if FileAccess.file_exists(path + "/world.bin"):
-		DirAccess.rename_absolute(path + "/world.bin", path + "/world.old")
-	DirAccess.rename_absolute(path + "/world.tmp", path + "/world.bin")
-	_text(path + "/info.json", JSON.stringify({"name": G.world_name, "seed": G.seed_value, "at": Time.get_unix_time_from_system(), "day": G.sky.day() + 1, "v": G.rules}))
+	return ok and FileAccess.get_size(p) == b.size()
 
 
 func read() -> Dictionary:

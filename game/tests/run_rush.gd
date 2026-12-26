@@ -174,9 +174,19 @@ func _w(_v: Dictionary, _out: Vector3) -> void:
 		var a := BuiltoStructure.cpu_time()
 		var raw := var_to_bytes(part)
 		print("  часть %s: собрать %.1f мс, в байты %.1f мс, %d КБ" % [q[0], (a - u) / 1000.0, (BuiltoStructure.cpu_time() - a) / 1000.0, raw.size() / 1024])
+	var bare := 0
+	for id: int in G.build.parts:
+		bare += int(G.build.parts[id].data.is_empty())
+	for i in 3:
+		var u := BuiltoStructure.cpu_time()
+		var part := Saver._take()
+		print("  снимок целиком: %.1f мс, деталей %d, из них голых %d" % [(BuiltoStructure.cpu_time() - u) / 1000.0, part.build[0], bare])
+		var st: Dictionary = bytes_to_var(Saver.pack(part))
+		T.ok(var_to_bytes(st.build) == var_to_bytes(G.build.save()) and st.size() == 16 and var_to_bytes(st.player) == var_to_bytes(G.player.save()), "байты записи те же, что у словаря")
+	await T.sec(1.0)
 	for i in 3:
 		await _stay("запись", 1.0)
-		G.saver.save()
+		G.saver.soon()
 	await _stay("запись", 3.0)
 	print("запись: %d КБ" % (FileAccess.get_file_as_bytes(G.saver.path + "/world.bin").size() / 1024))
 	G.saver.path = ""
