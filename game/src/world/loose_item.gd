@@ -63,7 +63,7 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	_mi = mi
 	if s.has("tips"):
 		mi.mesh = Notch.make(s.id, size, [], s.tips)
-		mi.scale = size
+		mi.scale = Vector3.ONE
 	if d.get("heavy", false):
 		# Валун катится и бьёт: форма по самой модели, задевает и живых.
 		var c := mi.mesh.get_aabb()
@@ -173,7 +173,7 @@ func hew(at: Vector3, saw: bool, k: float) -> void:
 func _hewn() -> void:
 	G.loose.litter.out(self)
 	_mi.mesh = Notch.make(st.id, _size, _cut.get("cuts", []), st.get("tips", [0.0, 0.0]))
-	_mi.scale = _size
+	_mi.scale = Vector3.ONE
 
 
 ## Глубина зарубки под рукой: по ней видно, сколько осталось рубить.

@@ -362,13 +362,9 @@ func watch() -> void:
 			ok = _done.has("make_workbench") and b.count("workbench") == 0 or _done.has("make_plank") or _done.has("make_beam")
 		var k:
 			ok = _done.has(k)
-	# Кто уже свалил дерево или развёл огонь, того не учат собирать палки.
-	for i in range(step + 1, STEPS.size()):
-		ok = ok or step > 1 and _done.has(STEPS[i][0])
 	if ok or _done.has(STEPS[step][0]) or _knows(STEPS[step][0]):
-		if text() != "":
-			G.snd.ui("ui_ok", -12.0)
 		step += 1
+		G.snd.ui("ui_ok", -12.0)
 		if step == STEPS.size():
 			G.say(Lang.t("Дальше мир твой. Подсказки остались во вкладке «Как это делать»"), "ok")
 
@@ -376,12 +372,12 @@ func watch() -> void:
 func text() -> String:
 	if step >= STEPS.size() or not G.opt.get("tips", true):
 		return ""
-	# Как смотреть и ходить, видно всегда, остальное показывается на четверть минуты и напоминает о себе мельком раз в шесть минут.
+	# Первые шаги видны всегда, остальное показывается на четверть минуты и напоминает о себе мельком раз в шесть минут.
 	var now := Time.get_ticks_msec() * 0.001
 	if step != _at_step:
 		_at_step = step
 		_since = now
-	return STEPS[step][1] if step < 2 or now - _since < 14.0 or fmod(now - _since, 360.0) < 7.0 else ""
+	return STEPS[step][1] if step < 3 or now - _since < 14.0 or fmod(now - _since, 360.0) < 7.0 else ""
 
 
 var _at_step := -1
@@ -413,7 +409,7 @@ func _knows(key: String) -> bool:
 					return true
 		"make_rope":
 			return G.player.bag.count("rope") > 0
-		"stick", "stone", "fiber", "make_axe_stone", "chop":
+		"make_axe_stone", "chop":
 			return not G.player.bag.tool_of("axe").is_empty()
 	return false
 

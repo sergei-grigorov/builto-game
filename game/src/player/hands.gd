@@ -58,7 +58,6 @@ const SWING: Dictionary = {
 	"stab": [Vector3(0.04, 0.05, 0.22), Vector3(-0.95, -0.55, 0.0), Vector3(-0.17, 0.10, -0.42), Vector3(-1.25, -0.62, 0.05)],
 	"strike": [Vector3(-0.02, 0.14, 0.02), Vector3(0.45, -0.20, -0.20), Vector3(-0.24, 0.02, -0.12), Vector3(-0.60, 0.30, 0.40)],
 	"take": [Vector3(-0.04, 0.02, 0.05), Vector3(0.0, -0.50, -0.40), Vector3(-0.19, 0.10, -0.32), Vector3(-0.35, -0.62, -0.85)],
-	"shake": [Vector3(0.0, 0.0, 0.10), Vector3(0.10, -0.10, 0.0), Vector3(-0.06, 0.04, -0.14), Vector3(-0.15, 0.10, 0.0)],
 	"put": [Vector3(-0.05, 0.06, 0.06), Vector3(0.10, -0.40, -0.20), Vector3(-0.18, 0.05, -0.34), Vector3(-0.45, -0.60, -0.10)],
 }
 
@@ -443,16 +442,11 @@ func _process(dt: float) -> void:
 		if SWING.has(_kind):
 			var q: Array = SWING[_kind]
 			var w := _beat(t)
-			var idle := _kind == "shake" and _rid != ""  # толкают свободной рукой, занятая стоит на месте
-			if not idle:
-				rp += q[0] * w.x + q[2] * w.y
-				rr += q[1] * w.x + q[3] * w.y
-			if idle:
-				lp = lp.lerp(REST_L, smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.78, 1.0, t))) + (q[0] * w.x + q[2] * w.y) * Vector3(-1, 1, 1)
-				lr = ROT_L + (q[1] * w.x + q[3] * w.y) * Vector3(1, -1, -1)
-			elif _two and _kind != "stab":
+			rp += q[0] * w.x + q[2] * w.y
+			rr += q[1] * w.x + q[3] * w.y
+			if _two and _kind != "stab":
 				join = 1.0
-			elif _kind == "scoop" or _kind == "shake" and _lid == "" or _kind == "take" and _rid == "" and _lid == "":
+			elif _kind == "scoop" or _kind == "take" and _rid == "" and _lid == "":
 				# Обе ладони зачерпывают вместе.
 				var low := REST_L + Vector3(-0.05, -0.30, 0.05)
 				lp = low.lerp(REST_L, smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.78, 1.0, t)))
