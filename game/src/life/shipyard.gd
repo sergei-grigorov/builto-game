@@ -1862,11 +1862,8 @@ func tick(dt: float) -> void:
 	_check -= dt
 	if _check <= 0.0:
 		_check = 3.0
-		var was := _keel
 		var k := keel()
-		if k == null and was != null and was.data.has("burnt") and int(o.get("rid", 0)) != 0 and not line.is_empty():
-			_relay()
-		elif k == null and int(o.get("rid", 0)) != 0:
+		if k == null and int(o.get("rid", 0)) != 0:
 			# Судно спустили, разобрали или его унесло: заказ окончен.
 			o.rid = 0
 			line.clear()
@@ -1881,31 +1878,6 @@ func tick(dt: float) -> void:
 				replan()
 		_stall()
 	_clock()
-
-
-## Киль сгорел посреди стройки: об этом говорят и закладывают заново, в стороне от огня.
-func _relay() -> void:
-	G.say(Lang.t("%s: киль сгорел! Закладываем новый, подальше от огня") % s.word(), "bad")
-	o.rid = 0
-	_keel = null
-	clear_up()
-	have.clear()
-	s.site.erase("keel")
-	if Slip.close(at, 12.0).is_empty():
-		var yaw := atan2(-nose.z, nose.x) - PI * 0.5
-		var g := s._even(at, float(o.l), yaw)
-		if not g.is_empty():
-			at = g.at
-			nose = Basis(Vector3.UP, float(g.yaw) + PI * 0.5).x
-	for st in Draft.STAGES:
-		# Что стояло на киле, с ним и пропало: этапы идут сначала.
-		if (o.on as Dictionary).has(st) and not st in line and st != "slip" and st != "scaf":
-			line.append(st)
-	line.erase("keel")
-	line.sort_custom(func(a: String, b: String) -> bool: return Draft.STAGES.find(a) < Draft.STAGES.find(b))
-	line.insert(1 if line[0] == "slip" else 0, "keel")
-	replan()
-	ver += 1
 
 
 var halt := false  # всё, что осталось, ждёт материала или приказа

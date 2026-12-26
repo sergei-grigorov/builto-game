@@ -13,7 +13,6 @@ var _mi: MeshInstance3D
 var _cut: Dictionary = {}
 var _was := Vector3.ZERO  # скорость до удара
 var _smudge: MeshInstance3D = null  # тень вплотную под лежащей вещью
-var packed: Array = []  # с кем вместе её рисует Litter
 var _trunk := 0.0  # радиус бревна и другого длинного кругляка, 0 - вещь не из них
 
 
@@ -171,7 +170,6 @@ func hew(at: Vector3, saw: bool, k: float) -> void:
 
 
 func _hewn() -> void:
-	G.loose.litter.out(self)
 	_mi.mesh = Notch.make(st.id, _size, _cut.get("cuts", []), st.get("tips", [0.0, 0.0]))
 	_mi.scale = Vector3.ONE
 
@@ -222,7 +220,6 @@ func _bump(_b: Node) -> void:
 
 ## Воды в бочке прибыло или убыло.
 func look_again() -> void:
-	G.loose.litter.out(self)
 	if _mi and Stock.has(st.id):
 		_mi.mesh = Stock.mesh(st)
 	refresh_mass()
@@ -445,14 +442,7 @@ func _rise() -> void:
 			return
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSFORM_CHANGED and not packed.is_empty():
-		G.loose.litter.moved(self)
-
-
 func _exit_tree() -> void:
-	if not packed.is_empty() and G.loose and is_instance_valid(G.loose):
-		G.loose.litter.out(self)
 	if not has_meta("far") and G.game and G.loose and is_instance_valid(G.loose) and mass > 1.0:
 		G.loose.stir.call_deferred(global_position if is_inside_tree() else position, _size.length() * 0.5)
 
@@ -501,7 +491,6 @@ static func _spot() -> PlaneMesh:
 
 
 func wake() -> void:
-	G.loose.litter.out(self)
 	if _smudge != null:
 		_smudge.queue_free()
 		_smudge = null

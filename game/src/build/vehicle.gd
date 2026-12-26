@@ -4,7 +4,6 @@ extends RigidBody3D
 ## набирает воду через пробоины и тонет; затонувшее остаётся лежать на дне.
 
 const CELL := 0.4
-const GUN_BAY := 6.0  # м борта на одну кучку пушек
 
 var parts: Array[Build.Piece] = []  # xf - местное положение
 var water := 0.0  # кубометры в трюме
@@ -321,10 +320,7 @@ func _real(q: Build.Piece) -> Build.Piece:
 
 ## Плот из связки: на нём обживаются, как на земле.
 func is_raft() -> bool:
-	for p in parts:
-		if p.data.has("raft"):
-			return true
-	return false
+	return parts.any(func(p: Build.Piece) -> bool: return p.data.has("raft"))
 
 
 ## Есть ли под точкой (в осях судна) пол: бревно плота, настил, палуба. pad - насколько можно свеситься.
@@ -792,13 +788,8 @@ func dock() -> void:
 # --- обмер
 
 
-const MARKED := {"net": 1, "hang": 1, "turret": 1, "rudder": 1, "keel": 1, "ballast": 1}  # детали, о которых судно помнит отдельно
-
-
 func _measure() -> void:
 	_hull_dirty = false
-	_sized = Engine.get_process_frames()
-	_counted += 1
 	var c := Vector3.ZERO
 	var m := 0.0
 	_solid.clear()
@@ -818,8 +809,7 @@ func _measure() -> void:
 		var w := G.build._props(p).x if p.fix != "lashed" else 0.0
 		c += p.xf.origin * w
 		m += w
-		var form := str(p.data.get("form", ""))
-		match form if MARKED.has(form) else "":
+		match str(p.data.get("form", "")):
 			"net", "hang":
 				climbs.append(p)
 			"turret":
@@ -847,11 +837,14 @@ func _measure() -> void:
 			for i in 3:
 				var o := p.xf.origin + p.xf.basis.x * p.size.x * (i - 1) * 0.33
 				var kk := Vector3i((o / 1.1).floor())
-				var part := o * vol / 3.0
-				cells[kk] = (cells.get(kk, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol / 3.0)
+				var a: Array = cells.get(kk, [Vector3.ZERO, 0.0])
+				cells[kk] = [a[0] + o * vol / 3.0, a[1] + vol / 3.0]
 		else:
-			var part := p.xf.origin * vol
-			cells[k] = (cells.get(k, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol)
+			var a: Array = cells.get(k, [Vector3.ZERO, 0.0])
+			cells[k] = [a[0] + p.xf.origin * vol, a[1] + vol]
+		if _planky(p):
+			xf.append(p.xf)
+			sz.append(p.size)
 		if not Rig.soft(p):
 			lo = lo.min(p.xf.origin)
 			hi = hi.max(p.xf.origin)
@@ -865,9 +858,9 @@ func _measure() -> void:
 	if side_ladder:
 		climbs.append_array(side_ladder.pieces)
 	for k: Vector3i in cells:
-		var a: Vector4 = cells[k]
-		var o := Vector3(a.x, a.y, a.z) / maxf(a.w, 0.0001)
-		_solid.append(Vector4(o.x, o.y, o.z, a.w))
+		var a: Array = cells[k]
+		var o: Vector3 = a[0] / maxf(a[1], 0.0001)
+		_solid.append(Vector4(o.x, o.y, o.z, a[1]))
 	_solid.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y < b.y)
 	_solid_sum = 0.0
 	_solid_reach = Vector2.ZERO
@@ -880,10 +873,6 @@ func _measure() -> void:
 	_wide = maxf(1.0, hi.x - lo.x)
 	_cols = bilge.columns(self)
 	if _cols.is_empty():
-		for p in parts:
-			if _planky(p):
-				xf.append(p.xf)
-				sz.append(p.size)
 		_cols = BuiltoStructure.scan_hull(xf, sz, CELL)
 	_area = 0.0
 	_room = 0.0
@@ -941,13 +930,8 @@ func keeps_dry(p: Vector3) -> bool:
 
 func _process(dt: float) -> void:
 	if _dirty:
-		# Обмер и перерисовка большого судна в одном кадре складывались в рывок: рисуем кадром позже.
-		if _sized == Engine.get_process_frames() and not _late and parts.size() > 600 and not _mm.is_empty():
-			_late = true
-		else:
-			_late = false
-			_dirty = false
-			_redraw()
+		_dirty = false
+		_redraw()
 	bilge.show(self, dt)
 	battery.tick(dt)
 	_look -= dt
@@ -966,11 +950,6 @@ func _process(dt: float) -> void:
 		_fin.visible = _rudder != null
 		if _rudder:
 			_fin.transform = _rudder.xf * Transform3D(Basis(Vector3.UP, _steer * 0.55 if helm_link() == "" else 0.25), Vector3.ZERO)
-
-
-var _sized := -1  # в каком кадре обмерен корпус
-var _late := false
-var _counted := 0  # сколько раз корпус обмерен
 
 
 func _redraw() -> void:
@@ -994,10 +973,9 @@ func _redraw() -> void:
 		if Notch.of(p.data):
 			hewn[p] = p
 			continue
-		# У большого судна пушки лежат кучками по ряду и куску борта: ближняя кучка подробная, дальние проще, а с верхней палубы нижних
-		# не видно вовсе. По одной они стоили бы стопушечному кораблю сотни вызовов.
+		# У большого судна каждая пушка сама по себе: ближняя подробная, дальние проще, а с верхней палубы нижних не видно вовсе.
 		# Обстановка каюты видна только изнутри и в окна кормы.
-		var key := p.mesh + ("@%d:%d" % [roundi(p.xf.origin.y * 2.0), floori(p.xf.origin.z / GUN_BAY)] if p.fix == "cannon" and parts.size() > 600 else "#" if p.data.get("cabin", false) else "")
+		var key := p.mesh + ("@%d" % p.get_instance_id() if p.fix == "cannon" and parts.size() > 600 else "#" if p.data.get("cabin", false) else "")
 		if not g.has(key):
 			g[key] = []
 			tints[key] = PackedColorArray()
@@ -1186,6 +1164,13 @@ func _physics_process(dt: float) -> void:
 	if moored:
 		linear_velocity *= 1.0 - dt * 3.0 * maxf(0.12, _grip)
 		angular_velocity.y *= 1.0 - dt * 3.0
+		if has_meta("swing"):
+			# На рейде судно само встаёт носом к ветру.
+			var w := -wind_dir()
+			var off := angle_difference(global_rotation.y, atan2(-w.x, -w.z))
+			angular_velocity.y = clampf(off * 0.25, -0.05, 0.05)
+			if absf(off) < 0.05:
+				remove_meta("swing")
 		if _grip < 1.0 and _afloat:
 			apply_central_force(wind_dir() * (0.3 + G.sky.wind) * mass * 0.35 * (1.0 - _grip))
 	if not _wheels.is_empty() and not _afloat:
@@ -1417,39 +1402,11 @@ func _under_canvas() -> void:
 	if led:
 		return  # ход держит капитан в строю
 	var c := G.folk.fleet.of(self)
-	var k := (lerpf(0.45, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
+	var k := (lerpf(0.45 if hands() <= 12.0 else 0.22, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
 	# У больших судов полотна тянут сильнее: иначе тридцать тонн под всеми парусами еле ползут.
 	k *= lerpf(1.0, 2.1, smoothstep(3000.0, 30000.0, mass))
 	apply_central_force(Vector3(f.x, 0, f.z) * k)
 	apply_torque(global_basis.z * -float(q[1]) * 0.55)
-
-
-var _weak: Array = []  # [доска без опоры, сколько шпангоутов её держит]
-var _weak_at := -1
-var _weak_n := 0
-
-
-## Доски, которым не хватает шпангоутов. Меняется это только вместе с корпусом, поэтому ищут после обмера, а не каждую секунду.
-func _find_weak(s: Yard.Ship) -> void:
-	_weak.clear()
-	var xs: Array[float] = [-s.len() * 0.5, s.len() * 0.5]
-	for p in parts:
-		if p.data.get("form", "") == "rib":
-			xs.append(float(p.data.x))
-	for st in s.stations:
-		if not st.has("p"):
-			xs.append(float(st.x))  # полный нос держит сам штевень
-	for p in parts:
-		if p.data.get("form", "") != "skin" or int(p.data.side) == 0:
-			continue
-		var hold := 0
-		for x in xs:
-			if x > float(p.data.at[0]) - 0.2 and x < float(p.data.at[1]) + 0.2:
-				hold += 1
-		# Обломок у пробоины держится одним концом - так и задумано, его срывает не сразу.
-		if hold >= 2 or hold == 1 and p.size.x < 0.8:
-			continue
-		_weak.append([p, hold])
 
 
 ## Вода давит на борт. Доску держат шпангоуты с обоих концов: перерубили один - она трещит и вдавливается внутрь.
@@ -1457,18 +1414,26 @@ func _pressure() -> void:
 	var s := bilge.ship
 	if s == null or not _afloat or not bilge.keel:
 		return
-	if _weak_at != _counted or _weak_n != parts.size():
-		_weak_at = _counted
-		_weak_n = parts.size()
-		_find_weak(s)
-	for e: Array in _weak:
-		var p: Build.Piece = e[0]
-		var hold: int = e[1]
-		if not p in parts:
+	var xs: Array[float] = [-s.len() * 0.5, s.len() * 0.5]
+	for p in parts:
+		if p.data.get("form", "") == "rib":
+			xs.append(float(p.data.x))
+	for st in s.stations:
+		if not st.has("p"):
+			xs.append(float(st.x))  # полный нос держит сам штевень
+	for p: Build.Piece in parts.duplicate():
+		if p.data.get("form", "") != "skin" or int(p.data.side) == 0:
 			continue
 		var at: Vector3 = global_transform * p.xf.origin
 		var deep: float = G.water.level(at) - at.y
 		if deep < 0.15 or deep > 900.0:
+			continue
+		var hold := 0
+		for x in xs:
+			if x > float(p.data.at[0]) - 0.2 and x < float(p.data.at[1]) + 0.2:
+				hold += 1
+		# Обломок у пробоины держится одним концом - так и задумано, его срывает не сразу.
+		if hold >= 2 or hold == 1 and p.size.x < 0.8:
 			continue
 		p.hp -= (2.0 + deep * 9.0) * (2 - hold)
 		if G.rng.randf() < 0.3:
@@ -1507,7 +1472,7 @@ func _mast_strain() -> void:
 
 ## Сколько рук нужно, чтобы судно шло в полную силу.
 func hands() -> float:
-	return 1.0 if _len < 10.0 else ceilf((_len - 5.0) / 2.6)
+	return float(Complement.of(self).work)
 
 
 ## Сила упряжки: повозку тянут запряжённые звери, по две верёвки на каждого.

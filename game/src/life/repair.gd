@@ -327,28 +327,13 @@ func order() -> String:
 func shoal() -> String:
 	var v := s.vessel
 	if v.draft() > WADE and not v.stuck:
-		return Lang.t("Осадка %s м, а вброд достаём до %s м: ниже воды чинить только на стапеле") % [G.fmt(v.draft()), G.fmt(WADE)] + ". " + _bags()
+		return Lang.t("Осадка %s м, а вброд достаём до %s м: ниже воды чинить только на стапеле. Мешки держат") % [G.fmt(v.draft()), G.fmt(WADE)]
 	if not v.moored and not v.stuck:
 		return Lang.t("Ниже воды чинят на мелководье: подведи судно к берегу и отдай якорь")
 	for l: Dictionary in leaks:
 		if l.low and _bed(v, l).is_empty():
-			return Lang.t("Здесь глубоко, вброд до пробоины не достать: нужна глубина до %s м или стапель") % G.fmt(WADE) + ". " + _bags()
+			return Lang.t("Здесь глубоко, вброд до пробоины не достать: нужна глубина до %s м или стапель. Мешки держат") % G.fmt(WADE)
 	return ""
-
-
-## Чем живо судно, пока до пробоин не достать: держат ли мешки, чего нет и что делают люди.
-func _bags() -> String:
-	var v := s.vessel
-	var under := leaks.filter(func(l: Dictionary) -> bool: return l.low)
-	var shut := under.filter(func(l: Dictionary) -> bool: return l.bag).size()
-	var a := Lang.t("Мешки держат")
-	if shut < under.size():
-		a = Lang.t("Затыкаем мешками: готово %d из %d") % [shut, under.size()] if not _means("sandbag").is_empty() or _count("plug") > 0 else Lang.t("Заткнуть нечем: нужны мешки с песком, а нет ни мешков, ни ткани, ни волокна")
-	if v.water < DRY:
-		return a
-	if _pumps(v) != null or not _means("bucket").is_empty() or _count("pail") > 0:
-		return a + ". " + Lang.t("Воду откачиваем")
-	return a + ". " + Lang.t("Черпать нечем: нужно ведро, или три доски и верёвка на новое")
 
 
 ## Где стоять на дне снаружи у пробоины: {at - в мире}. Пусто - глубоко или не достать.
@@ -442,7 +427,7 @@ static func word(j: Dictionary) -> String:
 
 ## Главный вход: зовёт Mate, когда человек на борту. true - занят борьбой за судно, прочее подождёт.
 func hand(mind: Mate, q: Person, dt: float) -> bool:
-	if not mind.chore.is_empty() and (mind.chore.k in Strip.MINE or mind.chore.k == "coat"):
+	if not mind.chore.is_empty() and mind.chore.k in Strip.MINE:
 		return false  # разбирает судно, дело недолгое
 	if mind.chore.is_empty():
 		if leaks.is_empty() and wrecks.is_empty() and mind.ship.water < DRY:

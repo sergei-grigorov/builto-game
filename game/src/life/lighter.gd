@@ -17,6 +17,11 @@ const LOAD := 420.0  # сколько груза берёт шлюпка, кг
 
 var freight: Array = []  # груз лагеря для трюма: [[вещь, сколько], ...]
 var trip := false  # рейс с грузом: туда и обратно, без высадки команды
+var crowd: Array = []  # рядовые в шлюпке, см. Passage
+var oar: Array = []  # рядовые на вёслах, если старших в ней нет
+var at_ship := true
+var shuttle := false  # возит рядовых с берега, пока все не на борту
+var _dolls: MeshInstance3D = null
 var _all: Array = []  # кто закреплён за шлюпкой, пока гребёт часть людей
 var _pile: Node3D = null
 var slot := 0  # которая по счёту: чтобы не стояли друг на друге
@@ -173,7 +178,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_t += dt
 	for i in _oars.size():
-		_oars[i].active = _step in ["row", "home"] and i * 2 < men.size()
+		_oars[i].active = _step == "carry" and i < 2 or _step in ["row", "home"] and i * 2 < men.size() + crowd.size()
 	var mate: Vehicle = null
 	if not errand.is_empty():
 		mate = (errand.to as Squad).vessel
@@ -212,9 +217,12 @@ func _physics_process(dt: float) -> void:
 			if _way.is_empty():
 				_step = "land"
 				_t = 0.0
+				at_ship = false
 				_out()
 				return
 			_move(_way[0], dt)
+		"sit", "carry":
+			s.passage.drive(self, dt)
 		"land":
 			pass  # лежит на песке и ждёт
 		"board":
@@ -300,8 +308,27 @@ func seat(m: Dictionary) -> Array:
 	if i < 0 or _seats.is_empty():
 		return []
 	var a: Array = _seats[i % _seats.size()]
-	var row: bool = a[1] and _step in ["row", "home"]
+	var row: bool = a[1] and _step in ["row", "home", "carry"]
 	return [global_transform * ((a[0] as Vector3) - Vector3(0, 0.10, 0)), global_rotation.y + (PI if a[1] else 0.0), row]
+
+
+## Рядовые в шлюпке: простые фигуры на свободных банках.
+func doll() -> void:
+	if is_instance_valid(_dolls):
+		_dolls.queue_free()
+	_dolls = null
+	var n := oar.size() + crowd.size()
+	if n == 0 or _seats.is_empty():
+		return
+	var u := Shaped.Soup.new()
+	var from := men.size()
+	for i in n:
+		var a: Array = _seats[mini(from + i, _seats.size() - 1)]
+		Skiff.figure(u, (a[0] as Vector3) - Vector3(0, 0.10, 0) + Vector3(0, 0, 0.35 * maxi(0, from + i - _seats.size() + 1)), PI if a[1] else 0.0, false, i + slot)
+	_dolls = MeshInstance3D.new()
+	_dolls.mesh = Shaped.to_mesh(u)
+	_dolls.material_override = G.mat("solid")
+	add_child(_dolls)
 
 
 func _stow_freight() -> void:
@@ -363,6 +390,7 @@ func _aboard() -> void:
 	if not errand.is_empty() and int(errand.n) > 0:
 		_unload(s)
 	s.stock.ferried(land)
+	s.passage.empty(self, false)
 	for m: Dictionary in men:
 		var q := s.person(m)
 		if q and q.brain is Mate:
@@ -393,6 +421,8 @@ func _free_me(at: Vector3) -> void:
 
 
 func _drop() -> void:
+	if not crowd.is_empty() or not oar.is_empty():
+		s.passage.empty(self, not at_ship)
 	for q: Array in freight:
 		s.add(q[0], int(q[1]))
 	freight.clear()

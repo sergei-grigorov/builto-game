@@ -388,14 +388,11 @@ func _ship(t: Node) -> void:
 	if afloat:
 		var l := c.convoy.of(m).boat
 		await wait(t, func() -> bool: return is_instance_valid(l) and l._step == "row" and l._t > 4.0, 60.0)
-		var look := func() -> int: return s.mates.filter(func(o: Dictionary) -> bool:
+		var gaze := s.mates.filter(func(o: Dictionary) -> bool:
 			var q := s.person(o)
 			if q == null or (q.brain as Mate).post.is_empty():
 				return false
 			return Convoy._rail(v, 1.0).any(func(p: Vector3) -> bool: return p.distance_to((q.brain as Mate).post.at) < 0.3) or Convoy._rail(v, -1.0).any(func(p: Vector3) -> bool: return p.distance_to((q.brain as Mate).post.at) < 0.3)).size()
-		# Дело ночью: поднимаются из гамаков в трюме, и дойти до борта надо время.
-		await wait(t, func() -> bool: return look.call() >= 2 or not is_instance_valid(l) or l._step != "row", 40.0)
-		var gaze: int = look.call()
 		t.ok(l.men.size() == 3 and gaze >= 2, "в шлюпке %d, у борта смотрят %d" % [l.men.size(), gaze])
 		if is_instance_valid(l):
 			await Y._look(t, l.global_position + Vector3(0, 0.6, 0), Vector3(5.0, 3.0, 6.0), "or_boat")

@@ -401,7 +401,7 @@ func tick() -> void:
 		weather(v, p, 1.0)
 	if not seen and gone > 0.0 and gone < 30.0:
 		# Никого не видно: выпито и принесено по часам.
-		var l := minf(gone, 6.0) * DAY * s.mates.size()
+		var l := minf(gone, 6.0) * DAY * s.heads()
 		for p in Stock.all(v, "waterbutt"):
 			var k := minf(l, float(p.data.st.get("water", 0.0)))
 			if not p.data.st.get("salt", false):

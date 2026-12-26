@@ -366,7 +366,7 @@ func _show(t: Dictionary, men: Array, p: Vector3) -> void:
 	t.shy = 0
 	for i in men.size():
 		var m: Dictionary = men[i]
-		if s.person(m) or not G.folk.knows(m.village):
+		if s.person(m) or not G.folk.villages.has(m.village):
 			continue
 		var o := from + Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * (1.6 + i * 0.4)
 		var b := Mate.new()

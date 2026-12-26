@@ -198,6 +198,43 @@ var led := Vector3.INF  # к какому месту в доме ведёт до
 var came := Vector3.INF  # к какому по ней пришёл: ближе мебель не пускает
 
 
+var gang: Dictionary = {}  # идёт по сходням: {ship, on - на борт, p - где сходни касаются берега}
+
+
+## По сходням: сперва ногами к их началу, потом по доске на палубу или с палубы.
+func _gangway(q: Person, dt: float) -> Array:
+	var v: Variant = gang.ship
+	if not is_instance_valid(v):
+		gang = {}
+		q.collision_layer = G.LAYER_BODY
+		return [Vector3.ZERO, 0.0]
+	var foot: Vector3 = gang.p
+	if gang.on and not gang.has("up"):
+		var d := Brain.to(q, foot)
+		if d.length() > 1.6:
+			q.state = "walk"
+			return [d.normalized(), 2.6]
+		gang.up = true
+	var to_ship := v as Vehicle
+	var deck := Mate.on_deck(to_ship, Vector3(signf((to_ship.global_transform.affine_inverse() * foot).x) * to_ship._wide * 0.25, 0, (int(m.index) % 5 - 2) * 0.7))
+	var to := to_ship.global_transform * deck if gang.on else foot
+	var go := to - q.global_position
+	q.collision_layer = 0
+	q.velocity = Vector3.ZERO
+	q.state = "walk"
+	q._yaw = atan2(-go.x, -go.z)
+	q.global_position += go.limit_length(1.5 * dt)
+	if go.length() < 0.25:
+		shore = not gang.on
+		ship = to_ship if gang.on else null
+		post = {}
+		gang = {}
+		if shore:
+			q.collision_layer = G.LAYER_BODY
+			m.at = G.arr(q.global_position)
+	return [Vector3.ZERO, 0.0]
+
+
 func _drive(q: Person, dt: float) -> Array:
 	tool = ""
 	task = ""
@@ -211,6 +248,8 @@ func _drive(q: Person, dt: float) -> Array:
 			ghost = true
 			done = true
 		return [v.normalized(), 1.8]
+	if not gang.is_empty():
+		return _gangway(q, dt)
 	if is_instance_valid(ferry):
 		return ferry.hand(q, maxi(0, ferry._mates.find(m)), dt)
 	if shore:
@@ -674,8 +713,6 @@ func _aboard(q: Person, dt: float) -> Array:
 	if G.folk.report.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if duty.is_empty() and s.mend.hand(self, q, dt):
-		return [Vector3.ZERO, 0.0]
-	if duty.is_empty() and s.recoat.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if s.stock.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
@@ -1233,6 +1270,8 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 ## Залп бортом, куда смотрит игрок. Бьют только выкаченные; закрытые люки того борта сперва открывают, пушки накатывают, и они стреляют следом.
 func fire_all() -> int:
 	var n := 0
+	var most := Complement.salvo(s, ship)
+	var held := 0
 	var B := ship.battery
 	B.hot = true
 	for p in ship.parts:
@@ -1248,7 +1287,12 @@ func fire_all() -> int:
 			continue
 		if not p.data.get("load", false):
 			continue
+		if n >= most:
+			held += 1
+			continue
 		p.data.load = false
 		n += 1
 		_bang(ship, p, n * 0.09)
+	if held > 0:
+		G.say(Lang.t("Людей мало: бьют %d пушек из %d") % [n, n + held], "bad")
 	return n

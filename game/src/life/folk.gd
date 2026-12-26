@@ -160,18 +160,6 @@ func _scout(p: Vector3) -> void:
 					_lock.unlock())
 
 
-## Есть ли такая деревня. Матрос бывает родом оттуда, где игрок ещё не был: в записи её нет, но место и имя у неё те же от зерна мира.
-## Без этого после загрузки его не было бы на судне, а с ним - рук у вёдер и мешков.
-func knows(id: String) -> bool:
-	if villages.has(id):
-		return true
-	var second := id.ends_with("r")
-	var c := id.trim_suffix("r").split(",")
-	if c.size() != 2 or not c[0].is_valid_int() or not c[1].is_valid_int() or second and G.rules < 3:
-		return false
-	return not site(Vector2i(int(c[0]), int(c[1])), second).is_empty()
-
-
 ## Осмотрена ли клетка: нет - дело может подождать, пока до неё дойдут руки у потоков.
 func ready_at(c: Vector2i, second: bool) -> bool:
 	var k := "%d,%d" % [c.x, c.y] + ("r" if second else "")
@@ -316,7 +304,6 @@ func _exit_tree() -> void:
 
 
 func _enter_tree() -> void:
-	Dress.reset()
 	Rim.reset()
 	if seas.get_parent() == null:
 		add_child(seas)
@@ -335,7 +322,6 @@ func _process(dt: float) -> void:
 			Ages.work(_owing[0], 10)
 		else:
 			_owing.pop_front()
-	Dress.tick(dt)
 	feud.tick(dt)
 	war.tick(dt)
 	trek.tick(dt)

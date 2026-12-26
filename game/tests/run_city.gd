@@ -158,7 +158,7 @@ func _tris(town: Quarter.Town) -> int:
 	for k: String in town.mm.keys() + town.fine.keys().map(func(i: int) -> String: return "=%d" % i):
 		var mm: MultiMesh = (town.mm[k] if town.mm.has(k) else town.fine[int(k.substr(1))]).multimesh
 		if not k.begins_with("~") and mm.mesh.get_surface_count() > 0:
-			n += mm.instance_count * mm.mesh.get_faces().size() / 3
+			n += mm.instance_count * (mm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	return n
 
 

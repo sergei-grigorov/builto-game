@@ -201,7 +201,7 @@ jobs:
       - name: Экран для меню
         if: contains(matrix.m.jobs, 'menu,')
         run: |
-          (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
+          (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
 
       - name: Прогоны
         env:
@@ -306,7 +306,7 @@ jobs:
 
       - name: Экран
         run: |
-          (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
+          (sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers xvfb libxkbcommon0 libsm6 libxi6 libxfixes3 libgl1 imagemagick fonts-dejavu-core) > /tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 1; }
 
       - name: Съёмка
         env:
