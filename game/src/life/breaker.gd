@@ -88,9 +88,8 @@ static func _kg(id: String, n := 1) -> float:
 func craft(v: Vehicle) -> Array:
 	var out := []
 	for n: Node in G.game.vehicles.get_children():
-		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 10.6 and not (n as Vehicle).is_raft():
+		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 9.6 and not (n as Vehicle).is_raft():
 			out.append(n)
-	out.append_array(Boats.on(v))
 	for i in s.count("boat"):
 		out.append(null)
 	if out.is_empty() and s.host:
