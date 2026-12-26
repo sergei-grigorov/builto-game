@@ -1,7 +1,7 @@
 class_name Flooring
-## Настил. Пока его не тронули, пол комнаты - один лист: он и рисуется, и считается одной деталью. Ударили по нему - на доски распадается
-## полоса под рукой, взялись за балку под ним - весь лист, полоса за полосой по одной за кадр. Доски лежат как на деле: каждая от балки
-## до балки, стыки на балках. Дальше решает расчёт прочности: доска, у которой пропала балка под концом, падает.
+## Настил. Пока его не тронули, пол комнаты - один лист: он и рисуется, и считается одной деталью. Ударили по нему или выбили из-под него
+## опору - лист распадается на доски, как и лежал бы на деле: каждая от балки до балки, стыки на балках. Дальше решает расчёт прочности:
+## доска, у которой пропала балка под концом, падает.
 
 const THICK := 0.14
 const ROWS := 4  # досок в одном куске рисунка p_boards
@@ -46,15 +46,11 @@ static func joist(q: Build.Piece, t: Transform3D, size: Vector3) -> Array:
 	return [o.x, o.z - side, o.z + side]
 
 
-static var rest: Array[int] = []  # что осталось листом после split
-
-
-## Разобрать на доски полосу листа под рукой (at), пока всё, на чём он лежал, ещё на месте. Доски ложатся так, чтобы ничего не упало:
-## стыками на балках, вдоль или поперёк; если пол держался только своей цельностью - остаются сбитыми между собой (data.firm). Не выходит и
-## так - из полосы вынимается одна доска, а остальное лежит как лежало. Возвращает доски.
+## Разобрать лист на доски, пока всё, на чём он лежал, ещё на месте. Доски ложатся так, чтобы ничего не упало: стыками на балках, вдоль или
+## поперёк; если пол держался только своей цельностью - доски остаются сбитыми между собой (data.firm). Не выходит и так - из листа
+## вынимается одна доска под рукой (at), а остальное лежит как лежало.
 static func split(p: Build.Piece, at := Vector3.INF) -> Array[Build.Piece]:
 	var B := G.build
-	rest = []
 	if p.data.has("lot"):
 		G.folk.quarter.hurt(p.data.lot)  # дом тронут: дальше он живёт в записи, а не в чертеже квартала
 	var under: Array[Build.Piece] = []
@@ -63,86 +59,56 @@ static func split(p: Build.Piece, at := Vector3.INF) -> Array[Build.Piece]:
 		var q: Build.Piece = B.parts.get(id)
 		if q and bears(q, p):
 			under.append(q)
-	var flat := absf(p.xf.basis.y.y) > 0.9 and not under.is_empty()
-	var before := _harm(PackedInt32Array([p.id]) + around) if flat else 0
+	var before := _harm(PackedInt32Array([p.id]) + around)
 	var data := p.data.duplicate(true)
 	data.nail = p.nailed
 	if p.folk:
 		data.folk = p.folk
 	data.alt = int(p.mesh.begins_with("p_plank2"))
+	var turned := Transform3D(Basis(p.xf.basis.z, p.xf.basis.y, -p.xf.basis.x), p.xf.origin)
+	var across := Vector3(p.size.z, p.size.y, p.size.x)
 	var was := B.lifting
 	var high := B.aloft
 	var free := high or not B._grounded(p)
 	B.lifting = true
 	B.remove(p.id)
 	B.aloft = free
-	# Полоса - один кусок рисунка: у остатка доски видны там же, где были.
-	var many := _rows(p, p.size)
-	var w := p.size.z / many
-	var row := 0 if at == Vector3.INF else clampi(floori(((p.xf.affine_inverse() * at).z + p.size.z * 0.5) / w), 0, many - 1)
-	var from := row / ROWS * ROWS
-	var to := mini(from + ROWS, many)
-	if many - to < 2:
-		to = many
-	var hz := p.size.z * 0.5
-	var ends: Array = [Vector2(-hz, -hz + from * w), Vector2(-hz + to * w, hz)].filter(func(q: Vector2) -> bool: return q.y - q.x > 0.05)
-	var left: Array = ends.map(func(q: Vector2) -> int: return _put(p, q.x, q.y, data).id)
-	var band := Build.Piece.new()
-	band.item = p.item
-	band.mesh = p.mesh
-	band.hp = p.hp
-	band.size = Vector3(p.size.x, p.size.y, (to - from) * w)
-	band.xf = p.xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, -hz + (from + to) * 0.5 * w))
-	var turned := Transform3D(Basis(p.xf.basis.z, p.xf.basis.y, -p.xf.basis.x), band.xf.origin)
-	var across := Vector3(band.size.z, p.size.y, p.size.x)
-	var ways: Array = [[band.xf, band.size, true, false], [turned, across, true, false], [band.xf, band.size, false, false], [turned, across, false, false], [band.xf, band.size, true, true]] if flat else [[band.xf, band.size, false, false]]
-	var drawn := _drawn(p)
 	var out: Array[Build.Piece] = []
+	var ways: Array = [[p.xf, p.size, true, false], [turned, across, true, false], [p.xf, p.size, false, false], [turned, across, false, false], [p.xf, p.size, true, true]] if absf(p.xf.basis.y.y) > 0.9 and not under.is_empty() else [[p.xf, p.size, false, false]]
 	for way: Array in ways:
-		out = _lay(band, way, under, data, drawn)
+		out = _lay(p, way, under, data)
 		if ways.size() == 1 or _harm(PackedInt32Array(out.map(func(q: Build.Piece) -> int: return q.id)) + around) <= before:
 			break
 		for q in out:
 			B.remove(q.id)
 		out.clear()
 	if out.is_empty():
-		# Половинам не на что лечь: лист держали стены со всех сторон. Бьют по нему - доска вынимается, остальное прибито покрепче.
-		for id: int in left:
-			B.remove(id)
-		left = []
-		if at == Vector3.INF:
-			_put(p, -hz, hz, data)
-		else:
-			data.nail = true
-			left = ends.map(func(q: Vector2) -> int: return _put(p, q.x, q.y, data).id)
-			out = _one(band, at, data, drawn)
-	rest.assign(left.filter(func(id: int) -> bool: return sheet(B.parts[id])))
+		out = _one(p, at, data)
 	B.lifting = was
 	B.aloft = high
 	return out
 
 
-## Кусок того же листа от a до b поперёк досок.
-static func _put(p: Build.Piece, a: float, b: float, data: Dictionary) -> Build.Piece:
-	var q: Build.Piece = G.build.parts[G.build.add(p.item, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, (a + b) * 0.5)), Vector3(p.size.x, p.size.y, b - a), data.duplicate(true), true)]
-	q.hp = minf(q.hp, p.hp)
-	return q
-
-
-## Вынуть из полосы одну доску.
-static func _one(p: Build.Piece, at: Vector3, data: Dictionary, drawn: bool) -> Array[Build.Piece]:
+## Вынуть из листа одну доску. Без места - просто положить лист обратно.
+static func _one(p: Build.Piece, at: Vector3, data: Dictionary) -> Array[Build.Piece]:
 	var hz := p.size.z * 0.5
+	var bands: Array = [[-hz, hz]]
+	if at != Vector3.INF:
+		var n := _rows(p, p.size)
+		var w := p.size.z / n
+		var row := clampi(floori(((p.xf.affine_inverse() * at).z + hz) / w), 0, n - 1)
+		bands = [[-hz, -hz + row * w], [-hz + row * w, -hz + (row + 1) * w, row], [-hz + (row + 1) * w, hz]]
 	var out: Array[Build.Piece] = []
-	var n := _rows(p, p.size)
-	var w := p.size.z / n
-	var row := clampi(floori(((p.xf.affine_inverse() * at).z + hz) / w), 0, n - 1)
-	var d := data.duplicate(true)
-	d.slat = row % ROWS if drawn else -1
-	d.firm = 1
-	out.append(_put(p, -hz + row * w, -hz + (row + 1) * w - 0.006, d))
-	for q: Vector2 in [Vector2(-hz, -hz + row * w), Vector2(-hz + (row + 1) * w, hz)]:
-		if q.y - q.x > 0.05:
-			out.append(_put(p, q.x, q.y, data))
+	for q: Array in bands:
+		if q[1] - q[0] < 0.05:
+			continue
+		var d := data.duplicate(true)
+		if q.size() > 2:
+			d.slat = int(q[2]) % ROWS if _drawn(p) else -1
+			d.firm = 1
+		var one: Build.Piece = G.build.parts[G.build.add(p.item, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, (q[0] + q[1]) * 0.5)), Vector3(p.size.x, p.size.y, q[1] - q[0] - 0.006), d, true)]
+		one.hp = minf(one.hp, p.hp)
+		out.append(one)
 	return out
 
 
@@ -157,7 +123,7 @@ static func _harm(ids: PackedInt32Array) -> int:
 
 
 ## Настелить доски. way - [как лежат, размер настила, стыки ли на балках, сбиты ли между собой].
-static func _lay(p: Build.Piece, way: Array, under: Array[Build.Piece], data: Dictionary, drawn: bool) -> Array[Build.Piece]:
+static func _lay(p: Build.Piece, way: Array, under: Array[Build.Piece], data: Dictionary) -> Array[Build.Piece]:
 	var xf: Transform3D = way[0]
 	var size: Vector3 = way[1]
 	var lines: Array = []
@@ -167,6 +133,7 @@ static func _lay(p: Build.Piece, way: Array, under: Array[Build.Piece], data: Di
 			if not j.is_empty():
 				lines.append(j)
 	lines.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var drawn := _drawn(p)
 	var n := _rows(p, size)
 	var w := size.z / n
 	var out: Array[Build.Piece] = []

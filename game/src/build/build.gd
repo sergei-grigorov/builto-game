@@ -204,7 +204,6 @@ func strip(p: Piece, at: Vector3) -> Piece:
 		if d < least:
 			least = d
 			best = q
-	fresh(best)
 	return best
 
 
@@ -1253,7 +1252,10 @@ static func _hewn(n: MeshInstance3D, p: Piece, key: int) -> void:
 		return
 	var src := _wood(p)
 	if n.mesh == null:
-		n.mesh = Notch.carve(src[0], src[1], src[2], src[3], [], [0.0, 0.0])  # без среза, но со своей краской: резать почти нечего, это быстро
+		if p.data.has("paint") or p.data.has("back") or p.data.has("trim"):
+			n.mesh = Notch.carve.callv(src)
+			return
+		n.mesh = G.mesh(p.mesh)
 	G.job(func() -> void:
 		var m: ArrayMesh = Notch.carve.callv(src)
 		(func() -> void:
@@ -1310,10 +1312,7 @@ func remove(id: int, burnt := false) -> void:
 		for q in structure.neighbors(id):
 			var over: Piece = parts.get(q)
 			if over and Flooring.bears(p, over) and Flooring.sheet(over) and _regions[over.rk].live:
-				var left: Array[int] = [q]
-				while not left.is_empty():
-					Flooring.split(parts[left.pop_back()])
-					left.append_array(Flooring.rest)
+				Flooring.split(over)
 	var near := structure.neighbors(id)
 	# Свёрнутый дом уходит целиком: считать, держится ли его половина, незачем, да и рухнула бы она на глазах.
 	if not stream:
@@ -1326,7 +1325,7 @@ func remove(id: int, burnt := false) -> void:
 		_loosed.append_array(near)
 	structure.remove(id)
 	if not lifting and not stream and not p.data.has("nook"):
-		_shaken.append([p.xf.origin, p.size.length() * 0.5 + 1.8, Engine.get_physics_frames() + 2])
+		_shaken.append([p.xf.origin, p.size.length() * 0.5 + 1.8])
 	var r: Dictionary = _regions[p.rk]
 	r.ids.erase(id)
 	keels.erase(id)
@@ -1446,18 +1445,8 @@ func knock(id: int, push := Vector3.ZERO) -> void:
 	if (p.stuff in ["brick", "stone", "adobe"] or p.data.has("slat")) and G.rng.randf() < 0.45 and G.loose.get_child_count() > 40:
 		Fx.dust(p.xf.origin, 0.8)
 		return
-	var st := stack_of(p)
-	if p.data.has("tips"):
-		st.tips = p.data.tips  # упало таким, каким его срубили
-	var stuck := int(p.data.get("sev", 0)) == 3 and absf(p.xf.basis.x.y) < 0.5 and p.stuff == "wood" and not p.data.has("slat")
-	if stuck:
-		# Середина зажата между венцами: выкатывается из стены к тому, кто рубил.
-		var n := p.xf.basis.x.cross(Vector3.UP).normalized()
-		push = n * signf((G.player.global_position - p.xf.origin).dot(n) + 0.001) * 1.9
-	var b := G.loose.spawn(st, p.xf, push + Vector3(G.rng.randf_range(-0.3, 0.3), 0, G.rng.randf_range(-0.3, 0.3)))
-	b.angular_velocity = Vector3.ZERO if stuck else Vector3(G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1))
-	if stuck:
-		b.slip_out(maxf(p.size.y, p.size.z))
+	var b := G.loose.spawn(stack_of(p), p.xf, push + Vector3(G.rng.randf_range(-0.3, 0.3), 0, G.rng.randf_range(-0.3, 0.3)))
+	b.angular_velocity = Vector3(G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1), G.rng.randf_range(-1, 1))
 	if p.folk > 0:
 		b.set_meta("own", true)
 
@@ -1758,20 +1747,8 @@ func chew(p: Piece, at: Vector3, amount: float, saw := false) -> bool:
 	if p.v:
 		p.v._dirty = true
 	else:
-		fresh(p)
-		_unroll_over(p)
+		touch_region(p)
 	return false
-
-
-var _unroll: Array[int] = []  # листы настила, которые по полосе за кадр расходятся на доски: под ними рубят балку
-
-
-## Взялись за балку: пол над ней расходится на доски заранее, а не весь в тот миг, когда она переломится.
-func _unroll_over(p: Piece) -> void:
-	for id in structure.neighbors(p.id):
-		var q: Piece = parts.get(id)
-		if q and not id in _unroll and Flooring.bears(p, q) and Flooring.sheet(q):
-			_unroll.append(id)
 
 
 ## Скоро упадёт: t - через сколько секунд, push - куда поведёт.
@@ -1866,13 +1843,7 @@ func _process(dt: float) -> void:
 					Fx.dust(p.xf.origin, 0.9)
 				knock(id, _push.get(id, Vector3.ZERO))
 				_push.erase(id)
-	if not _unroll.is_empty():
-		var id: int = _unroll.pop_back()
-		if parts.has(id):
-			for q in Flooring.split(parts[id]):
-				fresh(q)
-			_unroll.append_array(Flooring.rest)
-	if _tick < 0.0 and not (_dirty.is_empty() and _shaken.is_empty()):
+	if _tick < 0.0 and not _dirty.is_empty():
 		_tick = 0.12
 		_solve()
 	_patrol()
@@ -1923,17 +1894,13 @@ func _process(dt: float) -> void:
 
 
 const STANDS: Array[String] = ["table", "bed", "chest", "barrel", "sit", "workbench", "rug"]  # стоит на полу, а не держится за стену
-var _shaken: Array = []  # где убрали деталь: [место, как далеко от неё смотреть утварь, с какого шага физики]
+var _shaken: Array = []  # где убрали деталь: [место, как далеко от неё смотреть утварь]
 
 
 ## Утварь, из-под которой выбили пол или стену, падает вместе с ними.
 func _topple() -> void:
-	# Тело убранной детали физика забывает на следующем шаге: раньше спрашивать, есть ли опора, рано.
-	var now := Engine.get_physics_frames()
-	var list := _shaken.filter(func(q: Array) -> bool: return int(q[2]) <= now)
-	if list.is_empty():
-		return
-	_shaken = _shaken.filter(func(q: Array) -> bool: return int(q[2]) > now)
+	var list := _shaken
+	_shaken = []
 	var seen := {}
 	for q: Array in list:
 		for id in structure.near(q[0], q[1]):
@@ -1961,31 +1928,14 @@ func _tumble(list: Array) -> void:
 			who.state = "idle"
 
 
-## Есть ли пол под вещью или стена за ней. Половик мягкий: дыра под любой его четвертью - и он проваливается.
+## Есть ли пол под вещью или стена за ней.
 func _propped(p: Piece) -> bool:
-	if p.fix == "rug":
-		for k: Vector2 in [Vector2(-0.3, -0.3), Vector2(0.3, -0.3), Vector2(-0.3, 0.3), Vector2(0.3, 0.3)]:
-			if not _rests(p, p.xf * Transform3D(Basis.IDENTITY, Vector3(p.size.x * k.x, -0.06, p.size.z * k.y)), Vector3(0.12, 0.16, 0.12)):
-				return false
-		return true
-	if p.stuff != "stone" and p.data.has("nook") and not p.data.has("perch") and not Nooks.hung(p.data.nook) or p.fix in STANDS and not p.nailed:
-		# Шкаф и кровать стоят на полу, а не держатся за стену: половины донца мало, если середина уже над дырой.
-		var legs := 0
-		for k: Vector2 in [Vector2(-0.35, -0.35), Vector2(0.35, -0.35), Vector2(-0.35, 0.35), Vector2(0.35, 0.35)]:
-			legs += int(_rests(p, p.xf * Transform3D(Basis.IDENTITY, Vector3(p.size.x * k.x, -p.size.y * 0.5 - 0.04, p.size.z * k.y)), Vector3(0.1, 0.2, 0.1)))
-		return legs > 2 or _rests(p, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, -p.size.y * 0.5 - 0.04, 0)), Vector3(0.1, 0.2, 0.1))
-	if p.nailed:
-		return _rests(p, p.xf, Nooks.held(p.size))
-	return _rests(p, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, -p.size.y * 0.5, 0)), Vector3(p.size.x * 0.8, 0.24, maxf(0.1, p.size.z * 0.8)))
-
-
-func _rests(p: Piece, at: Transform3D, size: Vector3) -> bool:
 	var box := BoxShape3D.new()
 	var sp := PhysicsShapeQueryParameters3D.new()
 	sp.shape = box
 	sp.collision_mask = G.LAYER_BUILD | G.LAYER_TERRAIN
-	box.size = size
-	sp.transform = at
+	box.size = Nooks.held(p.size) if p.nailed else Vector3(p.size.x * 0.8, 0.24, maxf(0.1, p.size.z * 0.8))
+	sp.transform = p.xf if p.nailed else p.xf * Transform3D(Basis.IDENTITY, Vector3(0, -p.size.y * 0.5, 0))
 	for hit in get_world_3d().direct_space_state.intersect_shape(sp, 24):
 		var b := piece_at(hit.collider, hit.shape)
 		if b == null and not (hit.collider as Node).has_meta("map") or b != null and b != p and (p.data.has("perch") or not b.data.has("nook")):

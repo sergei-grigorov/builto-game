@@ -25,32 +25,9 @@ static func lists(m: Mesh) -> Array:
 	return _arr[m]
 
 
-static var _done: Dictionary = {}  # что уже вырезано: метка -> сетка
-
-
-## Одеть лежащую вещь в рубленую сетку. Режет поток, а пока видна прежняя или целая. Сетка в долях размера: узел растягивают на size.
-static func dress(n: MeshInstance3D, item: String, size: Vector3, cuts: Array, tips: Array) -> void:
-	var key := hash([item, size, cuts, tips])
-	var first := not n.has_meta("cut")
-	n.set_meta("cut", key)
-	n.scale = size
-	if _done.has(key):
-		n.mesh = _done[key]
-		return
-	var whole := G.mesh(str(Items.get_def(item).part.mesh))
-	if first:
-		n.mesh = whole
-	var src := [[lists(whole), Transform3D.IDENTITY, Color.WHITE]]
-	var c := cuts.duplicate(true)
-	var t := tips.duplicate()
-	G.job(func() -> void:
-		var m := carve(src, size, 0.0, size.x, c, t)
-		(func() -> void:
-			if _done.size() > 200:
-				_done.clear()
-			_done[key] = m
-			if is_instance_valid(n) and n.get_meta("cut", 0) == key:
-				n.mesh = m).call_deferred())
+## Рубленая вещь, которая лежит сама по себе. Сетка в размерах модели: узел растягивают на size, как целую.
+static func make(item: String, size: Vector3, cuts: Array, tips: Array) -> ArrayMesh:
+	return carve([[lists(G.mesh(str(Items.get_def(item).part.mesh))), Transform3D.IDENTITY, Color.WHITE]], size, 0.0, size.x, cuts, tips)
 
 
 ## Вырезать из целого. src - [[списки сетки, где она в целом, краска]], full - размеры целого, x0 и long - середина и длина того куска,
@@ -65,7 +42,7 @@ static func carve(src: Array, full: Vector3, x0: float, long: float, cuts: Array
 	for c: Array in cuts:
 		var w := _width(rad, c)
 		var x := float(c[0]) + x0
-		zones.append([x - w * 2.0, x + w * 2.0, [x - w * 2.0, x - w, x - w * 0.55, x - w * 0.12, x + w * 0.12, x + w * 0.55, x + w, x + w * 2.0]] if c[4] < 0.5 else [x - w, x + w, [x - w, x - w * 0.98, x + w * 0.98, x + w]])
+		zones.append([x - w, x + w, [x - w, x - w * 0.55, x - w * 0.12, x + w * 0.12, x + w * 0.55, x + w] if c[4] < 0.5 else [x - w, x - w * 0.98, x + w * 0.98, x + w]])
 	if float(tips[0]) > 0.0:
 		zones.append([lo, lo + taper, [lo + taper * 0.02, lo + taper * 0.35, lo + taper * 0.7, lo + taper]])
 	if float(tips[1]) > 0.0:
@@ -170,7 +147,7 @@ static func carve(src: Array, full: Vector3, x0: float, long: float, cuts: Array
 					if hit:
 						g = _gone(o, full.x, x0, lo, hi, taper, cuts, tips, rad)
 					deep = maxf(deep, g)
-					at.append(Vector3(_lens(o, full.x, x0, cuts, rad) if hit else o.x, o.y * (1.0 - g), o.z * (1.0 - g)))
+					at.append(Vector3(o.x, o.y * (1.0 - g), o.z * (1.0 - g)))
 				if deep > 0.03:
 					for k in range(1, poly.size() - 1):
 						bare.append_array([at[0], at[k], at[k + 1]])
@@ -249,24 +226,6 @@ static func _gone(o: Vector3, len: float, x0: float, lo: float, hi: float, taper
 				var rag := 0.16 * sin(a * 3.0 + (x - x0) * 7.0 + t) + 0.10 * sin(a * 5.0 + 2.0)
 				g = maxf(g, clampf((1.0 - e / taper) * (0.80 + rag) * float(tips[t]), 0.0, 0.93))
 	return g
-
-
-## Затёс от топора - чечевицей: у края сходится на нет, а не опоясывает бревно лентой. Точки только съезжаются вдоль бревна.
-static func _lens(o: Vector3, len: float, x0: float, cuts: Array, rad: float) -> float:
-	var x := o.x * len
-	for c: Array in cuts:
-		if c[4] > 0.5:
-			continue
-		var mid := float(c[0]) + x0
-		var w := _width(rad, c)
-		var dx := absf(x - mid)
-		if dx > w * 2.0:
-			continue
-		var side := Vector2(o.y, o.z).normalized().dot(Vector2(c[2], c[3])) * 0.5 + 0.5
-		var full := maxf(0.01, float(c[1]) * 1.55)
-		var k := sqrt(clampf((full - (1.0 - side) * 0.85) / full, 0.06, 1.0))
-		x = mid + signf(x - mid) * (dx * k if dx <= w else lerpf(w * k, w * 2.0, (dx - w) / w))
-	return x / len
 
 
 ## Закрыть торец там, где кусок отрублен от целого: веером от оси до края среза.
