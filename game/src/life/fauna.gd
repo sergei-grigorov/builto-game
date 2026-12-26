@@ -194,7 +194,7 @@ func _process(dt: float) -> void:
 			list.remove_at(i)
 			continue
 		var d := c.global_position.distance_to(p)
-		if d > FAR and (d > Rim.MAN + 20.0 or Rim.unseen(c.global_position)) or c.global_position.y < -70.0:
+		if d > FAR or c.global_position.y < -70.0:
 			if c.tame:
 				_pets.append(c.save())
 			list.remove_at(i)
@@ -206,7 +206,7 @@ func _process(dt: float) -> void:
 			close += 1 if d < 56.0 else 0
 	for i in range(_pets.size() - 1, -1, -1):
 		var q: Vector3 = G.vec(_pets[i].p)
-		if q.distance_to(p) < FAR - 15.0 and G.terrain.loaded(q) and Rim.hidden(q):
+		if q.distance_to(p) < FAR - 15.0 and G.terrain.loaded(q):
 			var c := add(_pets[i].k, q + Vector3(0, 0.4, 0))
 			c.restore(_pets[i])
 			_pets.remove_at(i)
@@ -230,7 +230,7 @@ static func built(p: Vector3, r: float) -> bool:
 
 ## Дикий зверь под крышей: не на глазах - его тут и не было, на глазах - выбегает прочь.
 func _evict(c: Creature) -> void:
-	if Rim.hidden(c.global_position):
+	if Creature.unseen(c) or c.global_position.distance_to(G.player.global_position) > 25.0:
 		list.erase(c)
 		c.queue_free()
 		return
@@ -254,7 +254,7 @@ func _spawn(p: Vector3) -> void:
 	if G.folk.inside(q, 34.0):
 		return
 	# Не на глазах у игрока.
-	if not Comings.behind(q) and not Rim.hidden(Vector3(q.x, G.world.top(q.x, q.z), q.z)):
+	if (q - p).normalized().dot(G.player.look()) > 0.55 and r < 30.0:
 		return
 	var k := Species.pick(c.biome, G.sky.is_night())
 	if k == "" or not G.terrain.loaded(Vector3(q.x, c.height, q.z)):
@@ -288,9 +288,6 @@ func _fishes(p: Vector3) -> void:
 	var l := G.world.water_level(q.x, q.z)
 	if l < -900.0:
 		return
-	var ahead := (q - p).normalized().dot(G.player.look())
-	if ahead > 0.35 and G.player.active:
-		return  # косяк подплывает со стороны, а не возникает перед глазами
 	var fl := G.world.surface(q.x, q.z, l + 1.0)
 	if l - fl < 1.2:
 		return
@@ -318,7 +315,8 @@ func _birds(p: Vector3) -> void:
 		if not is_instance_valid(birds[i]):
 			birds.remove_at(i)
 		elif birds[i]._c.distance_to(p) > 80.0 or G.sky.is_night() or G.sky.rain > 0.4:
-			birds[i].leave()  # улетает, см. Bird
+			birds[i].queue_free()
+			birds.remove_at(i)
 	if birds.size() > 5 or G.sky.is_night() or G.sky.rain > 0.4 or G.player.deep > 2.0 or G.rng.randf() > 0.3:
 		return
 	var c := p + Vector3(G.rng.randf_range(-45, 45), 0, G.rng.randf_range(-45, 45))

@@ -105,7 +105,8 @@ func bye(q: Person) -> void:
 func leave(q: Person) -> void:
 	var at := q.global_position if q else G.player.global_position
 	if q:
-		q.depart()  # уходит ногами, а встретится снова - тот же человек
+		G.folk.people.erase(q)
+		q.queue_free()
 	_own.host = null
 	G.folk.culprit.pal = null
 	var keep := {}
