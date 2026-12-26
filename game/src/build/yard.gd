@@ -1559,6 +1559,11 @@ static func beak_low(s: Ship, i: int) -> float:
 	return y
 
 
+## У широкого бака большого корабля две двери по сторонам от бушприта: на сколько каждая отстоит от середины. 0 - дверь одна.
+static func beak_ways(s: Ship, i: int) -> float:
+	return 1.5 if s.keel.data.has("draw") and Shaped.breadth(s.stations[i], beak_low(s, i)) > 3.4 else 0.0
+
+
 ## Насколько стена выступает вперёд.
 static func beak_out(s: Ship, i: int, round: bool) -> float:
 	var a := s.stations[i]
@@ -1596,8 +1601,14 @@ static func _plan_beak(s: Ship, i: int, q: Vector3) -> Dictionary:
 	for j in ceili((top - low - 0.06) / BELT):
 		var y := low + j * BELT
 		var open := beak_door and y < low + BEAK_DOOR.y
-		var g := BEAK_DOOR.x * 0.5 / maxf(0.6, Shaped.breadth(a, y))
-		for e: Vector2 in [Vector2(-1, -g), Vector2(g, 1)] if open else [Vector2(-1, 1)]:
+		var wide := maxf(0.6, Shaped.breadth(a, y))
+		var g := BEAK_DOOR.x * 0.5 / wide
+		var spans: Array = [Vector2(-1, -g), Vector2(g, 1)] if open else [Vector2(-1, 1)]
+		var off := beak_ways(s, i)
+		if open and off > 0.0:
+			var u := off / wide
+			spans = [Vector2(-1, -u - g), Vector2(-u + g, u - g), Vector2(u + g, 1)]
+		for e: Vector2 in spans:
 			if not _taken(s.skins, e.x + 0.02, e.y - 0.02, func(d: Dictionary) -> bool: return d.side == 0 and int(d.row) == 1000 + j).is_empty():
 				continue
 			var mid := beak_at(s, i, (e.x + e.y) * 0.5, y + BELT * 0.5, r)
@@ -1654,10 +1665,19 @@ static func _beak_leaf(s: Ship, i: int) -> Dictionary:
 	for p in s.skins:
 		if int(p.data.get("row", 0)) == 1000 and float(p.data.at[0]) * float(p.data.at[1]) > 0.0:
 			r = float(p.data.get("arc", 0.0))
-	if r < 0.0 or s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "leaf"):
+	if r < 0.0:
 		return {}
 	var low := beak_low(s, i)
-	var at := beak_at(s, i, 0.0, low, r)
+	var off := beak_ways(s, i)
+	var inv := s.keel.xf.affine_inverse()
+	var at := Vector3.INF
+	for z: float in [off, -off] if off > 0.0 else [0.0]:
+		var c := beak_at(s, i, z / maxf(0.6, Shaped.breadth(s.stations[i], low)), low, r)
+		if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "leaf" and (off == 0.0 or absf((inv * p.xf.origin).z - z) < 0.8)):
+			at = c
+			break
+	if at == Vector3.INF:
+		return {}
 	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, at), "size": Vector3(0.15, BEAK_DOOR.y, BEAK_DOOR.x), "data": {"form": "leaf", "keel": s.rid, "p": [0.0, 0.0], "x": [0.0, 1.0], "lean": 0.0, "open": false}, "bad": "", "cost": 3, "why": Lang.t("Дверь из бака на носовую площадку")}
 
 
@@ -1769,7 +1789,7 @@ static func _plan_transom(s: Ship, q: Vector3) -> Dictionary:
 	for j in rows + 60:
 		var lo := Shaped.spot(a, j, rows)
 		var hi := Shaped.spot(a, j + 1, rows)
-		if hi.y - Shaped.KEEL.x * 0.5 > minf(float(a.top[0]), float(a.top[1])) + 0.14:
+		if hi.y - Shaped.KEEL.x * 0.5 > minf(float(a.top[0]), float(a.top[1])) + (0.20 if s.keel.data.has("draw") else 0.14):
 			break
 		if sewn.has(j) or hi.y - lo.y < 0.03:
 			continue

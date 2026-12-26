@@ -19,11 +19,11 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.time = 3.42
 	var a := OS.get_cmdline_user_args()
 	var names: Array = Array(a[3].split(",")) if a.size() > 3 and a[3] != "" else ALL
-	var only: String = a[4] if a.size() > 4 else "rwmq"
+	var only: String = a[4] if a.size() > 4 else "rnwmq"
 	_limits(t)
 	for n: String in names:
 		print("=== ", n)
-		if only.contains("r") or only.contains("w") or only.contains("m") or only.contains("q"):
+		if only.contains("r") or only.contains("n") or only.contains("w") or only.contains("m") or only.contains("q"):
 			await _ready_ship(t, n, only)
 		if only.contains("o"):
 			await _ordered(t, n)
@@ -55,6 +55,8 @@ func _ready_ship(t: Node, n: String, only: String) -> void:
 	await t.sec(14.0)
 	_afloat(t, v, n)
 	_cost(v)
+	if only.contains("n"):
+		await _head(t, v, n)
 	if only.contains("w"):
 		await _volley(t, v)
 	if only.contains("q"):
@@ -113,6 +115,47 @@ func _cost(v: Vehicle) -> void:
 			(q[1] as Callable).call()
 		row += "%s %d, " % [q[0], (Time.get_ticks_usec() - t0) / int(q[2])]
 	print("   мкс: ", row, "кучек дерева ", v._solid.size(), ", столбиков ", v._cols.size() / 5, ", деталей ", v.parts.size())
+
+
+## Ногами из-под бака на гальюн, на решётку к бушприту и обратно. Матросу туда тоже есть дорога.
+func _head(t: Node, v: Vehicle, n: String) -> void:
+	var R: RefCounted = load("res://tests/run_ready.gd").new()
+	R.v = v
+	R.P = G.player
+	v.moored = true
+	v.freeze = true
+	v.global_transform = Transform3D(Basis.IDENTITY, v.global_position)
+	for p: Build.Piece in v.parts.duplicate():
+		if p.data.get("form", "") == "leaf":
+			var d := p.data.duplicate(true)
+			d.open = true
+			Yard.replace(p, v, d)
+	Yard.touch()
+	await t.sec(1.0)
+	var leaves := v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "leaf")
+	var fig: Build.Piece = v.parts.filter(func(p: Build.Piece) -> bool: return p.data.has("head"))[0]
+	t.ok(leaves.size() == (2 if v._wide > 8.5 else 1), "%s: дверей из бака на нос %d" % [n, leaves.size()])
+	t.ok((fig.data.head.seats as Array).size() >= 1, "%s: отхожих мест %d" % [n, (fig.data.head.seats as Array).size() * 2])
+	var main := float(Shipwright.PLANS[n].h) - 1.25
+	for p: Build.Piece in leaves:
+		var x := -p.xf.origin.z
+		var z := p.xf.origin.x
+		await R.stand(t, Vector3(x - 1.3, main, z))
+		t.ok(await R.walk(t, Vector3(x + 1.2, main, z)), "%s: из бака на нос вышел: %s" % [n, R.at()])
+		var side := 1.0 if z >= 0.0 else -1.0
+		var ok := true
+		for k: float in [2.6, 5.0, 8.0]:
+			var w: Vector3 = v.global_transform * (fig.xf * (Bowwork._on(fig.data.head.rails[0], k) * Vector3(1, 1, 0.55 * side)))
+			ok = ok and await R.go(t, w, 8.0)
+		t.ok(ok, "%s: дошёл по решётке к бушприту: %s" % [n, R.at()])
+		await t.shot("indi_%s_nos" % n)
+		t.ok(await R.walk(t, Vector3(x + 1.2, main, z)) and await R.walk(t, Vector3(x - 1.2, main, z)), "%s: и обратно под бак: %s" % [n, R.at()])
+	var a := v.global_transform * Vector3(0.8, main + 0.2, 0)
+	var b: Vector3 = R.kx(Vector3(-(leaves[0] as Build.Piece).xf.origin.z + 1.0, main, 1.0))
+	var road := Berth.way(v, a - v.global_position, b - v.global_position)
+	t.ok(not road.is_empty(), "%s: матросу есть дорога на нос, точек %d" % [n, road.size()])
+	v.freeze = false
+	await t.sec(2.0)
 
 
 ## Залп одним бортом: сколько заряжено, столько и бьёт.

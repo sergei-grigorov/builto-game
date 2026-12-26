@@ -1842,6 +1842,8 @@ static func shapes(p: Build.Piece) -> Array[Shape3D]:
 				var z := Vector2(float(p.data.get("aisle", Rowing.AISLE)), float(p.data.half))
 				out.append(_hull_of(Vector3(0, -float(p.data.leg) * 0.5, z.x * e), Vector3(0, -float(p.data.leg) * 0.5, z.y * e), Vector3(0.12, 0, 0), Vector3(0, float(p.data.leg) * 0.5, 0)))
 		"rudder", "ballast", "bag", "grate", "slipway", "figure", "galley", "thwart":
+			if p.data.has("head"):
+				out = Bowwork.shapes(p.data.head)
 			var b := BoxShape3D.new()
 			b.size = p.size
 			if p.data.form == "rudder":

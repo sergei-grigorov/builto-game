@@ -26,18 +26,79 @@ static func plan(s: Yard.Ship, at: Vector3, main: float) -> Dictionary:
 			a = q
 	var rails := []
 	for r in 3:
-		var y := main + Shaped.KEEL.x * 0.5 + 0.75 - r * 0.85
+		var y := main + Shaped.KEEL.x * 0.5 + Shipwright.PROW + 0.10 - r * 0.75
 		var from := Vector3(float(a.x) + Shaped.fore(a, y) + 0.2, y, Shaped.breadth(a, y - Shaped.KEEL.x * 0.5) + 0.10)
-		var to := at + Vector3(-0.15, 0.10 - r * 0.42, 0.16)
+		var to := at + Vector3(-0.15, 0.55 - r * 0.42, 0.16)
 		# Скула полная: сперва регель огибает её, потом круто уходит к фигуре и провисает.
-		var bow := Vector3(L * 0.5 + Shaped.fore(st, y) - 0.1, y - 0.25, from.z * 0.80)
-		var mid := Vector3(lerpf(bow.x, to.x, 0.45), minf(y, to.y) - 0.45, from.z * 0.34)
+		var bow := Vector3(L * 0.5 + Shaped.fore(st, y) - 0.1, y - 0.03 * r, from.z * 0.80)
+		var mid := Vector3(lerpf(bow.x, to.x, 0.45), minf(y, to.y) - 0.10 - r * 0.15, from.z * 0.34)
 		var line := []
 		for i in 13:
 			var p := _bez(from, bow, mid, to, i / 12.0)
 			line.append_array([snappedf(p.x - at.x, 0.01), snappedf(p.y - at.y, 0.01), snappedf(p.z, 0.01)])
 		rails.append(line)
-	return {"knee": knee, "rails": rails}
+	# Отхожие места команды - у борта перед стеной бака, чем больше корабль, тем больше.
+	var seats := []
+	var bk := Yard.beak(s)
+	if bk >= 0:
+		var x0 := float(s.stations[bk].x) + Yard.beak_out(s, bk, true) + 0.9
+		for n in clampi(roundi((L - 24.0) / 11.0), 1, 3):
+			var x := x0 + n * 0.75
+			var w := Shaped.breadth(s.stations[Yard._segment(s, x)], main + 0.2)
+			if s.stations.size() > Yard._segment(s, x) + 1:
+				w = minf(w, Shaped.breadth(s.stations[Yard._segment(s, x) + 1], main + 0.2))
+			if w > 1.3 and x < L * 0.5 - 1.0:
+				seats.append([snappedf(x - at.x, 0.01), snappedf(main + Shaped.KEEL.x * 0.5 - at.y, 0.01), snappedf(w - 0.42, 0.01)])
+	return {"knee": knee, "rails": rails, "seats": seats}
+
+
+## Точка верхнего регеля, t - от борта (0) до фигуры (12).
+static func _on(l: Array, t: float) -> Vector3:
+	var i := clampi(int(t), 0, l.size() / 3 - 2)
+	return Vector3(l[i * 3], l[i * 3 + 1], l[i * 3 + 2]).lerp(Vector3(l[i * 3 + 3], l[i * 3 + 4], l[i * 3 + 5]), t - i)
+
+
+const FROM := 2.0  # решётка начинается ещё над бортом, чтобы на неё ступить с палубы
+const TO := 11.2
+
+
+## По решётке ходят, леера по краям держат, о сиденья спотыкаются.
+static func shapes(d: Dictionary) -> Array[Shape3D]:
+	var out: Array[Shape3D] = []
+	var l: Array = d.rails[0]
+	var up := Vector3(0, -0.05, 0)
+	for k in 6:
+		var a := _on(l, lerpf(FROM, TO, k / 6.0)) + up
+		var b := _on(l, lerpf(FROM, TO, (k + 1) / 6.0)) + up
+		var c := ConvexPolygonShape3D.new()
+		var pts := PackedVector3Array()
+		for p: Vector3 in [a, b]:
+			for e: float in [1.0, -1.0]:
+				pts.append(p * Vector3(1, 1, e))
+				pts.append(p * Vector3(1, 1, e) - Vector3(0, 0.10, 0))
+		c.points = pts
+		out.append(c)
+		if k > 0:
+			for e: float in [1.0, -1.0]:
+				var w := ConvexPolygonShape3D.new()
+				var q := PackedVector3Array()
+				for p: Vector3 in [a, b]:
+					for h: float in [0.0, 0.95]:
+						q.append(p * Vector3(1, 1, e) + Vector3(0, h, 0.03 * e))
+						q.append(p * Vector3(1, 1, e) + Vector3(0, h, -0.03 * e))
+				w.points = q
+				out.append(w)
+	for s: Array in d.get("seats", []):
+		for e: float in [1.0, -1.0]:
+			var b := ConvexPolygonShape3D.new()
+			var pts := PackedVector3Array()
+			for x: float in [-0.30, 0.30]:
+				for y: float in [0.0, 0.44]:
+					for z: float in [-0.27, 0.27]:
+						pts.append(Vector3(float(s[0]) + x, float(s[1]) + y, (float(s[2]) + z) * e))
+			b.points = pts
+			out.append(b)
+	return out
 
 
 static func _bez(a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: float) -> Vector3:
@@ -92,7 +153,7 @@ static func soup(s: Shaped.Soup, d: Dictionary) -> void:
 				uu.append(n.cross(t) * k * 1.3)
 			Shaped._beam(s, q, sd, uu, gold.darkened(0.06 * r), 12.0)
 	# Стойки гальюна поперёк регелей.
-	for i: int in [4, 6, 7, 8, 9, 10]:
+	for i: int in [3, 5, 6, 7, 8, 9, 10]:
 		for e: float in [1.0, -1.0]:
 			s.mark("timber")
 			var q := PackedVector3Array()
@@ -105,21 +166,44 @@ static func soup(s: Shaped.Soup, d: Dictionary) -> void:
 				sd.append(Vector3(0.065, 0, 0))
 				uu.append(Vector3(0, 0, 0.055))
 			Shaped._beam(s, q, sd, uu, gold.darkened(0.12), 12.0)
-	# Решётка: поперечины между верхними регелями и три продольных бруса.
-	var top: PackedVector3Array = all[0]
+	# Решётка: поперечины между верхними регелями и продольные бруски, по ней ходят.
+	var l: Array = d.rails[0]
 	s.mark("grating")
-	var bars := 8 if s.far else 18
+	var bars := 12 if s.far else 34
 	for i in bars:
-		var t := lerpf(4.0, 11.2, i / (bars - 1.0))
-		var p := top[int(t)].lerp(top[mini(int(t) + 1, 12)], t - int(t)) - Vector3(0, 0.10, 0)
+		var p := _on(l, lerpf(FROM, TO, i / (bars - 1.0))) - Vector3(0, 0.08, 0)
 		if p.z > 0.12:
-			Shaped._beam(s, PackedVector3Array([p, p * Vector3(1, 1, -1)]), [Vector3(0.03, 0, 0), Vector3(0.03, 0, 0)], [Vector3(0, 0.025, 0), Vector3(0, 0.025, 0)], Shaped.SAPWOOD, 18.0)
-	for f: float in [-0.5, 0.0, 0.5]:
+			Shaped._beam(s, PackedVector3Array([p, p * Vector3(1, 1, -1)]), [Vector3(0.035, 0, 0), Vector3(0.035, 0, 0)], [Vector3(0, 0.025, 0), Vector3(0, 0.025, 0)], Shaped.SAPWOOD, 18.0)
+	for f: float in [-0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75]:
+		if s.far:
+			break
 		var q := PackedVector3Array()
 		var sd := []
 		var uu := []
-		for i in range(4, 12):
-			q.append(top[i] * Vector3(1, 1, f) - Vector3(0, 0.07, 0))
+		for i in 9:
+			q.append(_on(l, lerpf(FROM, TO, i / 8.0)) * Vector3(1, 1, f) - Vector3(0, 0.055, 0))
 			sd.append(Vector3(0, 0, 0.03))
 			uu.append(Vector3(0, 0.025, 0))
 		Shaped._beam(s, q, sd, uu, Shaped.SAPWOOD, 18.0)
+	# Леер на стойках по краям.
+	for e: float in [1.0, -1.0]:
+		var last := Vector3.INF
+		for i in 6:
+			var p := _on(l, lerpf(3.6, TO, i / 5.0)) * Vector3(1, 1, e)
+			s.mark("stanchion")
+			Shaped._beam(s, PackedVector3Array([p, p + Vector3(0, 0.95, 0)]), [Vector3(0.022, 0, 0), Vector3(0.022, 0, 0)], [Vector3(0, 0, 0.022), Vector3(0, 0, 0.022)], Shaped.IRON, 16.0)
+			if last != Vector3.INF:
+				for h: float in [0.50, 0.93]:
+					Shaped._cord(s, last + Vector3(0, h, 0), p + Vector3(0, h, 0), 0.02)
+			last = p
+	for q: Array in d.get("seats", []):
+		for e: float in [1.0, -1.0]:
+			s.mark("seat")
+			var c := Vector3(float(q[0]), float(q[1]) + 0.21, float(q[2]) * e)
+			Shaped._beam(s, PackedVector3Array([c - Vector3(0.28, 0, 0), c + Vector3(0.28, 0, 0)]), [Vector3(0, 0, 0.25), Vector3(0, 0, 0.25)], [Vector3(0, 0.21, 0), Vector3(0, 0.21, 0)], Shaped.BOARD, 12.0)
+			# Доска с круглым отверстием.
+			var hole := c + Vector3(0, 0.235, 0)
+			for k in 10:
+				var u := Vector3(cos(k * TAU / 10.0), 0, sin(k * TAU / 10.0)) * 0.11
+				var v := Vector3(cos((k + 1) * TAU / 10.0), 0, sin((k + 1) * TAU / 10.0)) * 0.11
+				s.tri(hole, hole + u, hole + v, Vector3.UP, Color("1c1613"), 0.0, hole - Vector3(0, 0.1, 0))

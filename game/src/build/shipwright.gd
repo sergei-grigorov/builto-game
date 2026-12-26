@@ -26,7 +26,7 @@ const OWN: Dictionary = {
 
 ## Большие корабли по их настоящим размерам. l - длина по батарейной палубе и b - ширина, м; tiers - портов на борт снизу вверх,
 ## последний ярус стоит на открытой палубе; orlop - ниже батарей ещё жилая палуба; fc - лёгких пушек на борт в баке; poop - полуют;
-## gap - шаг шпангоутов, м, если портам тесно между люками палубы; qd - докуда вперёд идут шканцы, доля длины; qg - сколько на них лёгких пушек на борт; gallery - [этажей кормовых окон, пролётов по бортам]; sill - порты над водой, м.
+## gap - шаг шпангоутов, м, если портам тесно между люками палубы; qd - докуда вперёд идут шканцы, доля длины; qg - сколько на них лёгких пушек на борт; gallery - [этажей кормовых окон, пролётов по бортам]; sill - нижний косяк портов над водой, м.
 ## Мерили по известным судам: «Виктори» 57 x 15,8, «Беллона» 51 x 14,3, ост-индцы в 1400 тонн 53 x 13.
 const RATED: Dictionary = {
 	"indiaman": {"name": "indiaman", "gap": 1.62, "l": 36.0, "b": 10.0, "tiers": [9, 8], "fc": 1, "qd": -0.20, "poop": true, "gallery": [2, 3], "figure": "figure_horse"},
@@ -43,6 +43,7 @@ const RATED: Dictionary = {
 	"frigate44": {"name": "liner", "gap": 1.43, "l": 53.0, "b": 13.3, "tiers": [15], "orlop": true, "fc": 3, "qg": 4, "qd": -0.08, "hull": 2, "sill": 2.2, "gallery": [1, 3], "figure": "figure_eagle"},
 }
 const RAIL := 1.15  # борт вокруг шканцев большого корабля: по грудь, в нём порты лёгких пушек
+const PROW := 0.42  # борт перед баком большого корабля: через него ступают на гальюн
 const PITCH := 2.45  # от настила до настила на большом корабле: под балками в рост с запасом
 
 
@@ -69,11 +70,11 @@ static func rated(p: Dictionary) -> Dictionary:
 	if p.get("poop", false):
 		decks.append(roof + PITCH)
 		zones.append([minf(-0.34, qd - 0.10), roof + PITCH + Draft.LIP, true])
-	zones.append_array([[qd, roof + RAIL, true, RAIL], [0.20, main + 1.25, false], [0.365, roof + Draft.LIP, true], [9.0, main + 1.10, false]])
+	zones.append_array([[qd, roof + RAIL, true, RAIL], [0.20, main + 1.25, false], [0.365, roof + Draft.LIP, true], [9.0, main + PROW, false]])
 	var most := float(tiers.max())
 	var tall := main + float(p.b) * 3.0  # грот от киля до клотика: над палубой три ширины судна
 	return {"name": p.get("name", "liner"), "l": l, "k": (float(p.b) * 0.5 - 0.55) / 0.32, "h": main + 1.25, "gap": float(p.get("gap", snappedf(clampf(0.81 * l / most, 2.4, 3.4), 0.01))), "floor": true, "zones": zones, "beak": 0.365, "hull": int(p.get("hull", 1)), "bow": 2.2, "stern": 4.2,
-		"decks": decks, "round": 1, "gallery": p.gallery, "guns": tiers.size(), "tiers": tiers, "fc": int(p.get("fc", 0)), "qg": int(p.get("qg", 3)), "draw": snappedf(low + 0.23 - float(p.get("sill", 1.3)), 0.05), "sprit": snappedf(l * 0.29, 0.5), "figure": p.get("figure", "figure_eagle"),
+		"decks": decks, "round": 1, "gallery": p.gallery, "guns": tiers.size(), "tiers": tiers, "fc": int(p.get("fc", 0)), "qg": int(p.get("qg", 3)), "draw": snappedf(low + 0.23 - float(p.get("sill", 1.5)), 0.05), "sprit": snappedf(l * 0.29, 0.5), "figure": p.get("figure", "figure_eagle"),
 		"masts": [[0.29, snappedf(main + float(p.b) * 2.75, 0.5), 4], [0.03, snappedf(tall, 0.5), 4], [-0.27, snappedf(main + float(p.b) * 2.15, 0.5), 3, "cross"]], "rig": p.get("rig", "ship"), "cabin": true}
 
 
@@ -526,8 +527,10 @@ static func _beak(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 		if q.get("bad", "") != "":
 			break
 		_add(out, s, q, s.skins)
-	var d := Yard._beak_leaf(s, i)
-	if not d.is_empty():
+	for n in 2:
+		var d := Yard._beak_leaf(s, i)
+		if d.is_empty():
+			break
 		var p := _piece("plank", d.xf, d.size, d.data)
 		s.other.append(p)
 		out.append(p)

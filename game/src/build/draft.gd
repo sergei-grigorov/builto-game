@@ -398,7 +398,7 @@ static func zones(o: Dictionary, L: float) -> Array:
 			var y := maxf(h + up, h * (1.10 if beak else 1.22) + 0.08) if flat and not o.has("draw") else h + up
 			out.append({"a": end - L * float(list[i].len), "b": (end if beak else L) if i == list.size() - 1 else end - L * float(list[i + 1].len), "up": up, "flat": flat, "y": snappedf(y, 0.01), "roof": snappedf(y - LIP, 0.05) if flat else 0.0, "st": "fore", "k": i})
 		if beak:
-			out.append({"a": end, "b": L, "up": 0.0, "flat": true, "prow": true, "y": snappedf(minf(float(o.decks[-1]) + 0.95, float(out[-list.size()].y) - 0.95), 0.01), "roof": 0.0, "st": "fore"})
+			out.append({"a": end, "b": L, "up": 0.0, "flat": true, "prow": true, "y": snappedf(float(o.decks[-1]) + Shipwright.PROW if o.has("draw") else minf(float(o.decks[-1]) + 0.95, float(out[-list.size()].y) - 0.95), 0.01), "roof": 0.0, "st": "fore"})
 	return out
 
 
@@ -1514,7 +1514,7 @@ func _ports() -> void:
 					_shut(q.st, p)
 			for i: int in pick:
 				used.append(i)
-				_notch(plan(q.st, "plank", _hole(i, e, row, port_rows(), minf(float(s.stations[i + 1].x) - float(s.stations[i].x) - 0.24, 1.0 if o.has("draw") else 0.86)), {"plank": 2}, 0 if q.st == "ports" else 1))
+				_notch(plan(q.st, "plank", _hole(i, e, row, port_rows(), minf(float(s.stations[i + 1].x) - float(s.stations[i].x) - (0.44 if o.has("draw") else 0.24), 1.0 if o.has("draw") else 0.86)), {"plank": 2}, 0 if q.st == "ports" else 1))
 		below = used
 
 
@@ -2057,8 +2057,10 @@ func _walls() -> void:
 				break
 		Yard.beak_round = hand[0]
 		Yard.beak_door = hand[1]
-		var d := Yard._beak_leaf(s, bk)
-		if not d.is_empty():
+		for n in 2:
+			var d := Yard._beak_leaf(s, bk)
+			if d.is_empty():
+				break
 			plan("fore", "plank", d, {"plank": 3}, 4)
 		for q: Dictionary in z:
 			if q.st == "fore" and float(q.roof) > 0.0:
