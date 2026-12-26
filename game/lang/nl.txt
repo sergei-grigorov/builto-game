@@ -2953,3 +2953,3093 @@ Aan boord klimmen
 Aan boord is geen plek om te staan
 Maak een werkbank: 1 stam, 4 stokken, 2 touwen
 In de regen is het hout nat, het vuur zwakker en sneller opgebrand, en onweer dooft het: bouw een afdak.
+Het watervat is omgevallen: al het water ligt op het dek
+Losgeslagen: %s, de reling is vernield
+%s: overboord
+kist met kogels
+kruitvat
+watervat
+vaatje
+baal
+kist
+scheepskist
+Losgeslagen lading heeft de schotdeur eruit geramd
+uit de hangmat gevallen
+Losgeslagen lading heeft een hangmat gescheurd
+Een vat is stukgeslagen: het kruit ligt over het dek
+Een vat is stukgeslagen: het water stroomt over het dek
+Stukgeslagen: %s, de inhoud rolt alle kanten op
+over de hele achtersteven
+deur naar het balkon
+gelijkmatig
+in het midden
+aan de zijkanten
+Een balkon over de hele achtersteven vraagt een platte achterkant: zet een achterste spant
+Een balkon zet je vast aan balken: eerst een dek of dwarsbalken
+Hier zit al een balkon over de hele achtersteven
+Balkon over de hele achtersteven buiten de galerij, deuren: %d
+Balkon over de hele achtersteven, deuren: %d
+Hier is geen plek voor een balkon
+De deur komt pal aan de rand van het balkon: maak het één vak langer
+Hier is het boord te krom of te krap voor een deur
+Deuren: %d
+Deuren: %s
+, over de hele achtersteven\nDeuren uit de galerij: %d
+Balkon buiten de galerij
+%s: er komt storm en de poorten staan open. Zullen we ze sluiten? “Groep” - “Geschutspoorten”
+Neerleggen: %s
+Andermans spullen meenemen
+Rollen
+Slepen
+Alles stelen
+Rugzak vol, de rest is blijven liggen
+Helling
+Steigers
+Balken
+Vloer in het ruim
+Dekken
+Luiken en trappen
+Bak
+Kampanje en halfdek
+Schotten
+Hutten
+Galerijen en balkons
+Ronde toren
+Dolboord en reling
+Geschutspoorten
+Kanonnen
+Masten
+Boegspriet
+Ra's
+Stagen
+Vallen en brassen
+Stuurrad en roer
+Ankers
+Boegbeeld
+Snijwerk en vlaggen
+Lantaarns
+Pomp
+Sloep met davits
+Kombuis
+Verven
+Tewaterlating
+Onderwaterschip
+Boord
+Kampanje en spiegel
+Binnen
+Bodem
+Gang onder dolboord
+Bovenrand
+Opbouwen
+Kiel, roer, dolboord
+Reling en galerij
+Poortluiken
+Boord binnen
+Warm
+Statig
+Zeemans
+Donker
+eerst de kiel
+eerst de spanten: de stenen en de vloer liggen erop
+eerst de achterspanten
+eerst de spanten
+eerst de huid
+eerst het dek
+eerst een overdekte kampanje of bak: de hut komt onder dat dek
+eerst de geschutspoorten
+eerst de masten
+eerst een boegspriet of tweede mast
+eerst de ra's
+de mast is kort: boven het nieuwe dek blijft %s m over
+kanon bij een poort die met het boord verdwijnt
+kanon op een dek dat wordt weggehaald
+kanon op de plek van de voorwand
+kanon komt onder een dak te staan
+het dek ligt vlak boven water: geladen slaat het water door de poorten
+de spanten staan te dicht op elkaar
+het boord is te laag boven het dek
+het dek is smal: achter een ingehaald kanon kom je niet langs
+want, galerij of toren zit op die plek
+op een sloep zet je geen kanonnen
+kanon bij een overtollige poort
+de verdieping is te laag voor ramen
+achteraan op deze verdieping zit een dichte galerij: die heeft eigen ramen
+de spiegelplanken zijn al voor iets anders uitgezaagd
+de mast
+de fokkenmast
+de grote mast
+de bezaansmast
+de eerste mast
+de tweede mast
+de derde mast
+de vierde mast
+bij de boeg
+bij de achtersteven
+voor de kampanje
+achter de bak
+Hele dek
+Tussen %s en %s
+Voor %s, %s
+Achter %s, %s
+het laadluik zit in het bovendek, naar beneden gaat het vanzelf
+te krap voor een laadluik: minstens %s m nodig
+Een luik zaag je in een dek: leg eerst het dek
+Dit is de vloer van het ruim: daaronder ligt alleen ballast
+Een laadluik komt in het hoofddek, niet op een opbouw
+Een laadluik zaag je van boven, vanaf het hoofddek: naar beneden gaat het vanzelf
+Hierboven ligt een dek: een laadluik heeft open lucht nodig
+Hier is het te krap voor een laadluik: minstens %s m nodig
+Te dicht bij het boord
+Hier staat een mast
+Hier zit al een luik
+Laadluik, %s bij %s m, door alle dekken tot in het ruim. Bovenop ligt een rooster
+Mansluik met deksel. Zet er later een ladder in: die reikt vanzelf tot het dek eronder
+In dit luik staat al een ladder
+Ladder in het luik: %s m omlaag
+Rechtop zetten
+Zwaar, %d kg: met een touw kun je het slepen
+Geen kracht meer: rust even uit
+De ton rolde uit je handen
+%d kg van %d
+%s kan hier niet in
+Hier hoort alleen in: %s
+Meer past niet: %d verschillende dingen
+Voorraad: %s
+Gemeenschappelijk, niet van jou: erin leggen mag, pakken is diefstal
+Hele groepsvoorraad
+Uit de groepsvoorraad
+%s gaat niet in de groepsvoorraad
+%s bewaar je ergens anders in: %s
+Past er niet door: het luik is te nauw, er is minstens %s bij %s m nodig
+Geen laadluik naar dit dek: laat in de bovendekken een opening en leg er een rooster op
+Niets om mee te hijsen: je hebt een mast met ra en katrol nodig, of een havenkraan aan de steiger
+Niets om mee te hijsen: je hebt een mast nodig met een ra die buitenboord steekt, of een havenkraan aan de steiger
+Aan de ra hangt geen katrol met haak. Breng hem aan boord of hang hem zelf op: %s
+Het schip heeft nog geen dek
+Dit draag je met de hand
+De sloep met de lading is weg
+De lading ligt langszij: niemand om te hijsen, je hebt minstens drie eigen mensen nodig
+De lading ligt langszij: aan boord is er geen plaats voor
+Het kanon staat vast in het ruim: het gaat naar de eerste vrije poort
+Lading aan dek, vastgesjord: %s
+Er worden al kanonnen geladen: wacht of zeg “Afblazen”
+We halen kanonnen weg, in totaal %d
+We zetten kanonnen neer, in totaal %d
+Het schip ligt niet stil: de lading moest weer omlaag
+Opzij, last boven je hoofd!
+Een kanon kan niet op een sloep: die slaat om
+Niets weg te halen: daar staan geen kanonnen
+Daar zijn geen vrije geschutspoorten
+Niets om neer te zetten: kanonnen moeten op de oever vlakbij, in het ruim of in de voorraad liggen
+Te weinig handen: voor touw en stroppen zijn er minstens drie nodig, liever zes
+Het kanon kan nergens heen: ga naar een steiger, een steile oever of leg een vlot langszij
+Kanonnen weggehaald: %d
+Kanonnen staan vast op hun plek: %d
+Het hijsen lukt niet
+Kanon aan wal: %d van %d
+Kanon op zijn plek: %d van %d
+torendak
+torenconsole
+rib
+bol
+sierband
+plafondplank
+trap
+Het vlot is te klein: voor een kanon zijn %d stammen nodig, hier zijn er %d
+Meer kanonnen houdt het vlot niet: bind twee vlotten aan elkaar
+Twee kanonnen per vlot is het maximum: het derde laat het zinken
+Geen kanon op een sloep: de terugslag breekt het boord en gooit haar om. Zet het op een vlot of een groter schip
+Steigers zet je rond een schip aan wal
+Een bouwsel naast het schip zit de steigers in de weg
+Steigers %d %s, delen: %d
+laag
+lagen
+lagen
+Het boord is laag: vanaf de grond kun je erbij
+Geen schip op de helling in de buurt: leg eerst een kiel
+Hier staan oude steigers: laat ze eerst afbreken
+De steigers staan al tot bovenaan
+Geen steigers in de buurt
+steigers afgebroken, palen en planken liggen in de voorraad
+de steigers staan. Via de ladders kom je tot bovenaan
+geen schip op de helling, dus niets om steigers bij te zetten
+%s: kom van de steigers, we breken deze laag af
+Er staan steigers om het schip: eerst weg. Beveel “Steigers afbreken” of druk nog eens om zo te water te laten
+
+
+
+
+. Steigers eromheen: eerst weghalen
+leeg: giet er een emmer zoet water in
+zout water, niet drinkbaar: giet het weg
+zoet water, emmers: %d van %d
+In het vat gieten
+Dat is zeewater: uit dit vat valt niet meer te drinken, alleen weggieten kan nog
+Weggieten
+%s: de golven slaan door de open poorten, laat ze sluiten
+De golven slaan door de open geschutspoorten. Sluit ze
+koepel
+kegel
+platform
+open doorgang
+deur
+dubbele deur
+Een toren vraagt een afgewerkt boord: spanten en een dek zijn nodig
+Een toren komt op dekhoogte: leg eerst het dek
+Te laag: golven zouden de toren overspoelen
+Te krap voor een ingang tussen de spanten: verschuif de toren of neem hem groter
+Toren, lagen: %d, top: %s. Ingang: %s
+Hier staat al een toren
+Het want zit in de weg: verschuif de toren
+Een davit zit in de weg: verschuif de toren
+Glas nodig: %d
+Straal %s m
+Lagen: %d
+Top: %s
+Ingang: %s
+Toren, top: %s
+\nMet balkon, deuren: %d
+Balkondeuren: %d
+Balkon weghalen
+Balkon om de toren
+Aan de helmstok. Hijs het zeil met de val, de wind doet de rest
+Luik met deksel
+Laadluik
+Toren
+De helling is te kort voor een kiel van %s m: op de wal ligt %s m. Stukken bovenaan bijleggen: %d
+De kiel van %s m komt langs de helling
+Strik
+Grote strik
+Kogelrek
+Kruitvat
+Open ton
+De bewaker wacht, geen tijd om te slapen
+De bewaker klopt op de deur: opstaan, eten!
+Een duw tegen je schouder: opstaan, eten!
+Zoiets smeden ze hier niet, en brengen kan niemand het: geen weg en geen schip naar de stad
+De meester is nog bezig met je vorige bestelling
+Dat maken ze hier niet
+Te weinig voor de aanbetaling: %d
+niemand heeft het opgehaald
+je bent opgepakt
+het schip is er niet meer
+het schip is vertrokken
+het kamp is opgebroken
+%s: de bestelling is nog niet klaar, %s. Ga je weg, dan ben je haar kwijt, met de aanbetaling van %d. Wil je toch gaan, geef dan nog eens bevel
+%s: de bestelling is onderweg verloren gegaan, ze brengen een nieuwe
+%s: de bestelling is klaar, ze staat bij de werkplaats: %s. Nog te betalen: %d
+De bestelling in de werkplaats, %s, ben je kwijt, met de aanbetaling van %d: %s
+De bestelling is nog niet klaar
+Te weinig munten: %d
+nog minder dan een dag
+dagen te gaan: %d
+%s: wordt hier gesmeed, %s
+%s: komt uit de nederzetting %s, %s
+%s: wordt klaargemaakt in de nederzetting %s, %s
+%s: wordt naar de werkplaats gerold
+%s: klaar, staat bij de werkplaats. Nog te betalen: %d. Ze wachten nog %d dagen
+%d betalen en meenemen
+Haal het op: het staat bij de werkplaats
+Bezorgen...
+Sloep vieren
+Het schip vaart: de sloep kan vollopen. Vier voorzichtig
+Sloep: boeg %d%%, achtersteven %d%%
+Boeg vieren
+Achterkant vieren
+Sloep te water
+Langs de talies omlaag
+Ingehaald. Wat nu?
+Naar ze toe klimmen
+Van je af slaan
+De sloep ligt te water, de riem ligt erin. Klim langs de talies omlaag
+In de sloep liggen brood en een waterzak, voor een dag of twee. Het ga je goed
+%s: wie is daar bij de sloep? Halt!
+De wachtsman
+%s: hé, jij in die sloep! Terug, of we schieten!
+Vanaf het schip
+Ingehaald: %s. Kom naar boven, en geen gekheid
+Ze schieten! Het eerste schot gaat mis, als waarschuwing
+met een riem geslagen
+%s: ik zeg het voor de laatste keer, kom naar boven!
+Ze sloegen de sloep lek en visten jou uit het water
+Ze zijn achtergebleven. De sloep is nu van jou, maar men zal ervan horen
+viert de sloep
+brengt voorraad naar de sloep
+hakt de bodem open
+loopt naar de sloep
+springt overboord
+gaat de kapitein halen
+breekt het schip af
+strijkt de mast
+wacht bij de sloep
+Vergeef ons, kapitein. We konden u daar niet achterlaten
+Straf ons gerust, maar in de steek gelaten hadden we u nooit
+We houden van u, dat is alles
+U leeft tenminste nog
+en nog %d dingen
+Sloepen: %d, plaatsen: %d, mensen: %d
+. Te weinig plaatsen: %d blijven in het water en houden zich vast aan het boord
+eten
+kostbaarheden
+overige
+. Voorraad die erin past: %d kg
+. De oever is dichtbij: we varen een paar keer heen en weer
+. Gaat naar de bodem: %s
+. Alles in het ruim gaat naar de bodem: %s
+. Het schip is niet van jou: het dorp %s zal dit even erg vinden als brandstichting
+De bemanning zal dit zwaar opnemen
+Het ruim is voor %d%% ondergelopen
+, nog ongeveer %d s tot het einde
+Daar zijn ze al mee bezig
+Het schip wordt afgebroken: laat ze daar eerst mee stoppen
+De bemanning luistert niet naar je
+Je kunt alleen laten zinken wat drijft
+Geen sloepen: we hakken de bodem open, springen overboord en houden ons vast aan wrakhout
+Sloepen te water! Eerst de voorraad redden, dan de bodem openhakken
+Sloepen te water! Hak de bodem open
+%s: pak de bijlen, we hakken de bodem open
+Iedereen in de sloepen!
+Iedereen overboord!
+Laat de lading, de sloepen in!
+Kapitein in het water! Roeien, met alle macht!
+Man overboord! Roeien, met alle macht!
+Het schip is onder water verdwenen
+het schip is vergaan
+ons thuis is tot zinken gebracht
+Het schip is vergaan, de mensen zijn terneergeslagen
+Het schip is tot zinken gebracht, de mensen zijn terneergeslagen
+We roeien naar de oever, nog %d m
+De sloepen liggen nog langszij
+Riemen op! We blijven bij elkaar
+Die kant op is geen oever te zien
+Tot uw orders! We roeien erheen
+Iedereen is aan wal, de voorraad ligt ernaast
+Gered. De voorraad ligt ernaast
+Niet meer te redden! Sloepen te water!
+Niet meer te redden! Overboord, hou je vast aan het wrakhout!
+Te laat, kapitein: het water komt sneller binnen dan wij hozen
+Volhouden! Iedereen aan de pompen en emmers
+Hierheen, kapitein, de sloep in!
+Kapitein, we gaan. Dwing ons niet u vast te binden
+Kapitein, het schip zinkt, de sloep in!
+Wat sta je daar nou? De sloep in!
+De sloep ligt langszij: loop erheen, dan klim je erin
+Geen tijd om te wachten, we gaan!
+We laten de kapitein niet achter. We gaan hem halen
+Je handen zijn vastgebonden en je wordt naar de sloep gebracht
+In de sloep maakten ze je meteen los. Niemand kijkt je aan
+Tot uw orders, kapitein. Het was ons een eer
+de kapitein bleef op het schip
+Ze weken terug, salueerden en gaan naar de sloepen. Het schip is van jou tot het einde
+U leeft! Uw hand, kapitein. Zo iemand vind je geen tweede keer
+De kapitein liet het schip niet in de steek. Daar zal men in elke haven over vertellen
+Neem dit, kapitein: %s
+de kapitein vergaf dat hij met geweld werd meegenomen
+Dank u, kapitein. Dat is een pak van mijn hart
+strafte wie hem redde
+Ik vergeef jullie
+Ga zonder mij. Ik blijf op mijn schip
+Te ongelijk: %s m verschil, hoogstens %s mag
+Te dicht bij een ander huis: laat een doorgang vrij
+Hier is een kampvuur: ga bij het vuur vandaan
+Hier ligt de opslag van de groep
+Een dorpshuis staat in de weg
+Een bouwsel staat in de weg: %s
+Een schip ligt in de weg
+%s: te weinig voor het huis en hier niet te vinden: %s. Breng het, dan gaan we door
+%s: hier niet te vinden: %s. We nemen in plaats daarvan: %s
+%s: ga opzij, je staat op de bouwplek
+%s: %s is klaar. Laat het inrichten en je kunt er wonen
+uitzetten
+fundering
+verdiepingsvloer
+trap
+muren
+dak
+deuren en ramen
+stoep
+Huisje
+Eén kamer, een kachel en een deur naar buiten
+Barak
+Langhuis: kamers op een rij, elk met een eigen deur
+Stenen huis
+Dikke muren, trap binnen, een kamer per verdieping
+Woonhuis
+Op elke verdieping een woning, via de trap en de galerij
+Stammen
+Planken
+Gepleisterde steen
+Steen en balken
+Plat
+Klein
+Middel
+Groot
+Jouw huis
+, verdiepingen: %d
+%s: nou heb je het voor elkaar, baas. En ik zit er ook mooi mee
+%s: ik zei nog dat ze geduld moesten hebben. En jij bleef olie op het vuur gooien
+%s: zoveel jaren vaar ik al, en nu zit ik voor het eerst in mijn eigen ruim
+%s: hou liever je mond. Door jouw praatjes zitten we hier
+%s: mijn schuld. Ik heb niet op de mensen gelet
+%s: sorry, baas. Ik was hebberig, en nu zitten we allebei
+%s: als we hieruit komen, maak ik het goed
+%s: ik had moeten luisteren naar wat ze in het logies zeiden. Maar dat deed ik niet
+%s: roeien, niet omkijken
+%s: samen tot we land hebben, dan zien we wel
+%s: stil nou. Stemmen dragen ver over het water
+%s: jij hebt de mensen zover gebracht, en ik zat ook vast. Mij huur je niet meer in, en thuis vertel ik alles
+%s: nou, vaarwel, baas. De schuld is van mij, dat vergeet ik niet. Zien we elkaar weer, dan maak ik het goed
+kapitein, met jou opgesloten
+gaat met je mee tot aan land
+%s: opstaan, aan het werk. Eten krijg je vanavond
+We vieren de sloep: %s, met bewaking
+%s: wordt over de loopplank aan wal gebracht
+%s: tja, ik heb het verdiend. Vaarwel
+%s: je jaagt me voor niets weg. Dat onthoud ik
+%s: de wacht heeft overgenomen: %s. Dagen vast: %d
+%s: baas, oordeel jij. %s: %s, %s
+%s: dit is bij hem gevonden: %s
+%s: dit is gezien door %s
+%s: zelf heb ik het niet gezien, maar wie anders
+ik was het niet! Vraag het aan wie je wilt
+ik had honger, dus pakte ik het. Mijn schuld
+ik dacht dat niemand het zou merken. Ik geef terug wat er nog is
+iedereen pakt wat, en ik word gesnapt
+hij begon
+ik werd driftig. Ik raak hem niet meer aan
+hij had het verdiend
+ik ben moe, baas. Mijn schuld
+dat overkomt iedereen wel eens
+het gebeurt niet meer
+zojuist
+vandaag
+gisteren
+dagen geleden: %d
+%s: grijp hem! Hij is ontsnapt!
+%s is spoorloos ontsnapt en komt niet terug in de groep
+diefstal uit de voorraad
+dronkenschap bij het vat
+vechtpartij met een maat
+slapen op wacht
+luieren in plaats van werken
+muiterij
+onbetaalde schuld
+oude zonden
+opruiing
+slecht bevel
+een opengegraven graf
+schade aan huis of schip
+het gezonken schip van de buren
+je slaat je eigen mensen
+%s: je eigen mensen slaan? Nog één keer en je gaat zelf achter slot en grendel
+%s: baas, dit gaat te ver
+%s: geen aanvoerder meer
+%s leidt ploeg %d. Bindt de schuldigen en brengt ze bij je
+%s leidt de groep. Bindt de schuldigen en brengt ze bij je
+Kamp: 
+honger
+gekrenkt
+te lang op één plek
+opgewekt
+kalm
+ze morren
+ze zijn boos
+op het punt van muiterij
+De bemanning zwijgt: dit had wel wat milder gekund
+De mensen zwijgen: dit had wel wat milder gekund
+terecht gestraft
+%s: goed zo, van je eigen mensen steel je niet
+%s: het werd tijd. Nu wordt het rustiger
+%s: terecht. Dank je, baas
+%s: terecht
+%s: hij vroeg erom
+%s: dat is eerlijk
+zonder schuld gestraft
+%s: waarom hij? Hij heeft niets gedaan
+%s: zo kom ik ook aan de beurt. Dit is niet goed
+%s: hij is onschuldig, en toch is hij opgepakt
+%s vertelt: %s
+er is een nieuwe aanvoerder gekozen
+De mensen kozen een nieuwe aanvoerder: %s. De vorige, %s, is nu als ieder ander
+%s wil niet wijken. Hij wordt vastgebonden en weggejaagd
+allemaal
+jij bent tot aanvoerder gekozen
+De mensen kozen jou als aanvoerder. Ze zijn met %d, het kamp en de voorraad zijn nu van jou
+lange vingers
+heeft honger
+gekrenkt
+zit te lang stil
+is lang niet aan wal geweest
+je plundert de groepsvoorraad
+%s: baas, en wat blijft er voor ons over?
+%s: het is van iedereen, en jij graait met volle handen
+%s: zo is de ketel binnenkort leeg
+jijzelf
+%s: %s. Je hebt het zelf gezien
+%s zag: %s, %s
+Uit de voorraad verdwenen: %s. Daar hingen rond: %s
+%s: in de tas gevonden: %s
+doorzoeking
+%s: kijk maar, als je me niet gelooft. Hier zit niets van een ander
+%s staat al onder arrest
+%s pakt de spullen al in
+Er is touw nodig: in de voorraad ligt geen touw en ook geen vezel ervoor
+Jij
+%s: laat hem in het ruim opsluiten. %s, %s
+%s: er is geen ruim, laat hem aan de mast binden. %s, %s
+%s: laat hem vastbinden. %s, %s
+geen schuld gevonden
+Niemand om hem weg te brengen: doe het zelf
+Te weinig mensen: één brengt hem weg, bewaking is er niet
+%s: twee man brengen hem naar het ruim
+%s: twee man brengen hem naar de mast
+%s: twee man gaan hem vastbinden
+%s staat niet onder arrest
+We kennen hier geen gevangenis: we kunnen hem nergens overdragen
+Niets te vergoeden: er is geen schuld gevonden
+%s besliste: %s, arrest, dagen: %d
+%s besliste: %s verlaat de bemanning zodra er land is
+%s: arrest, dagen: %d
+%s: wordt afgezet zodra er land in zicht is
+%s: ze maken je los, en ga dan waarheen je wilt
+%s: gaat naar de gevangenis, dorp %s
+%s besliste: %s vergoedt %d munten uit het eigen deel
+%s vergoedt %d munten uit het eigen deel
+%s repareerde de vernielde hut
+de schuldige heeft alles vergoed
+%s heeft het vereffend met %s
+%s heeft het vereffend met de groepsvoorraad
+het is uitgezocht en hij mocht gaan
+liet een dief gaan
+zag het door de vingers
+%s: dank je, baas. Het gebeurt niet meer
+%s: dus je kunt gewoon stelen en er gebeurt niets?
+%s: hij at van ons eten en krijgt nog een aai over zijn bol
+%s: de volgende keer pak ik ook wat
+%s: alweer laten gaan! Het geduld van de mensen raakt een keer op
+%s: zo gaat het niet langer, baas
+%s is uit arrest: heeft het begrepen, zal het niet meer doen
+%s is uit arrest en praat met niemand
+%s: jullie hielden me voor niets vast. Ik ga weg
+%s heeft het touw doorgeschuurd en rent weg!
+%s is uit het slot ontsnapt en rent weg!
+%s: gepakt, weer onder arrest. Rantsoen gekort%s
+, een dag langer vast
+%s: tweede ontsnapping. We zetten hem af zodra er land is
+%s: tweede ontsnapping. Beslis, baas: wegjagen of naar de gevangenis
+%s is twee keer ontsnapt. Arrest is niet genoeg: afzetten of naar de gevangenis
+%s: ver kwam hij niet
+%s: %s is niet voor het eerst gepakt. Afzetten, gevangenis of arrest: beslis jij
+minder dan een dag
+%d dag
+%d dagen
+%d dagen
+wordt opgepakt
+wordt onder bewaking weggebracht
+wordt voor je oordeel bij je gebracht
+wacht op jouw woord
+wordt naar buiten gebracht
+wordt aan land gebracht
+wordt naar de gevangenis gebracht
+wordt aan land vrijgelaten
+ontsnapt, ze zitten erachteraan
+opgesloten in het ruim
+aan de mast gebonden
+vastgebonden
+werkt onder toezicht
+op gekort rantsoen
+nog %s
+wordt op de oever afgezet
+wordt binnenkort weggejaagd
+wacht op de gevangenis
+wacht op de beslissing
+In het ruim opsluiten
+Aan de mast binden
+Vastbinden
+Met de muiters praten
+Op de eis antwoorden
+Over hem beslissen
+Uitzoeken: %s
+%s gromt: ga weg!
+Kapitein
+%s: hé, dat is niet van jou! Dief!
+%s: voor iedereen meegebracht? Zo doen wij dat
+de hele bemanning
+de hele groep
+%s: je eigen mensen slaan? Dat gaan we uitzoeken
+%s: hé! Wat pak jij daar uit de groepsvoorraad?
+%s: wat doe jij nou? Ik zeg het tegen de aanvoerder
+Uit de groepsvoorraad verdwenen: %s. Wie het pakte, weet niemand. Ze kijken elkaar scheef aan
+%s komt naar je toe: er valt iets te bespreken
+%s: grijp hem! Hij heeft het boord opengehakt, hij laat het schip zinken!
+Kapitein %s
+%s: blijf staan als er tegen je gepraat wordt!
+%s: %s zag dat je uit de groepsvoorraad pakte: %s. Wat zeg je daarop?
+%s: uit de groepsvoorraad verdwenen: %s. Jij hing daar rond. Jouw werk?
+%s: bij ons slaan we onze eigen mensen niet. Wat zeg je daarop?
+%s: je sloopt het schip waarop je vaart. Wat zeg je daarop?
+%s: het boord is van binnenuit opengehakt, de spaanders zijn vers, en jij hebt de bijl. Jouw werk?
+%s: heb jij het schip van de buren lek geslagen? Nu kijken ze ons allemaal scheef aan. Wat zeg je daarop?
+%s: de termijn is om en je schuld is nog steeds niet betaald. Wat zeg je daarop?
+%s: we hoorden hoe je bij de vorigen bent weggegaan. En jij hield je mond. Wat zeg je daarop?
+%s: stook je de mensen op achter mijn rug? Wat zeg je daarop?
+%s: je hebt de doden gestoord. Zo leven wij niet. Wat zeg je daarop?
+%s: jij hebt de wacht, maar je slaapt of loopt rond. Wat zeg je daarop?
+%s: iedereen werkt, behalve jij. Wat zeg je daarop?
+%s: goed, ik geloof je. Maar ik hou je in de gaten
+%s: en nog liegen ook! En wat zit er dan in je tas?
+%s: en nog liegen ook! Je bent gezien
+%s: voor deze ene keer vergeef ik het je. Wat je brak, maak je weer heel, en boete in munten: %d
+%s: voor deze ene keer vergeef ik het je. Boete in munten: %d
+%s: op een sloep is geen cel. We gaan verder zonder jou
+speler
+naar het ruim
+naar de mast
+naar het vuur, onder toezicht
+%s: jij gaat %s, dagen: %d
+%s: zulke mensen hoeven we niet. Je zit achter slot, en zodra er land is, zetten we je af
+%s: zulke mensen hoeven we niet. Morgenvroeg brengen we je weg, en laat je hier nooit meer zien
+%s: genoeg. Ik lever je uit aan de wacht, naar de gevangenis
+Er is niemand meer om je te bewaken
+%s: ga naar het ruim. Uit jezelf, en geen gekheid
+%s: ga naar de mast
+%s: je handen, hier. Loop nu mee waar ze je brengen
+De grendel zit dicht. Vast voor: %s
+Je bent vastgebonden. Vast voor: %s
+De grendel zit dicht. Je mag eruit als er land in zicht komt
+Je bent vastgebonden. Je zit hier tot ze beslissen
+%s: kom eruit. Naar boven, aan dek
+%s: sta op, we maken je los
+%s: stap in de sloep. Met ons ga je niet verder
+%s: ga naar de wacht, daar is de poort
+Alarm! Ze zoeken je: ga ver weg en blijf uit het zicht
+%s: hoor je me niet? Lopen!
+%s: kom eruit, hou ons niet op
+%s: doorlopen!
+%s: ik zeg het voor de laatste keer. Lopen, of het wordt erger
+geslagen door de bewaking
+%s: schiet op!
+%s: dringt het door, of niet?
+%s: zo, genoeg. De sloep in met hem, en laat hem varen waarheen hij wil
+%s: sta op en maak dat je wegkomt. Zie ik je nog eens, dan krijg je spijt
+%s: we haalden de gevangenis niet. We zetten je af bij het eerste land
+De gevangenis is niet gehaald. Ze zetten je af bij het eerste land
+De gevangenis is ver weg. Je zit het hier uit, dagen: %d
+%s: sta op. Je gaat met ons mee naar de wal
+%s: we breken op. Ga naar de sloep
+%s: alweer? Nog een dag erbij, op een halve kom
+%s: handen af van die grendel! Zitten
+%s: blijf zitten, ik zie je wel!
+De grendel geeft mee. Stil: maak de slaper niet wakker, laat je niet zien
+De knoop is los. Sluip weg voor ze het merken
+De uren gaan voorbij
+%s: man overboord! Grijp hem!
+%s: waar dacht je heen te gaan? Terug. Een halve kom per dag, en je zit langer
+%s: de derde keer. Laat de wacht het maar met je uitzoeken
+%s: tweede ontsnapping. Arrest is je niet genoeg: we zetten je af, klaar ermee
+%s: je hebt het uitgezeten, goed. Aan het werk, en laat het nooit meer gebeuren
+Je bent ontkomen. Teruggaan heeft geen zin, en het nieuws reist je vooruit
+%s: ga. En blijf uit onze ogen
+%s: er is niemand die je overneemt. Wegwezen
+%s: wacht eens. Over jou hadden ze het!
+%s: aflossing. Je hebt eerlijk wacht gelopen, hier is wat extra
+%s: vanavond heb jij de wacht, van tien tot middernacht. Niet slapen en niet ver weggaan
+%s wacht op antwoord
+Bekennen en teruggeven
+Bekennen
+Spijt betuigen
+Ontkennen
+De bewaking komt je halen
+Ga naar het ruim
+Ga naar de mast
+Loop mee waar ze je brengen
+Ga naar het dek
+Je wordt losgemaakt
+Ga naar de wacht, bij de gevangenispoort
+Ga naar de sloep
+Ren: ze zoeken je
+Stil: ze hebben nog niets gemerkt
+Aan de mast gebonden
+Vastgebonden
+je wacht op land
+Tijd doden
+Grendel openen
+Knoop losmaken
+Terug bij de lading: %s
+Stiekem pakken: %s
+Munten van je afgenomen: %d
+Je schuld: %s. Te betalen aan: %s, termijn %s dagen
+%s, dorp %s
+dorp %s
+munten: %d
+maten materiaal: %d
+niets
+%s: ik zie dat je je best doet. Een deel scheld ik kwijt
+Aangenomen. Nog over: %s
+Schuld betaald: %s
+Voor de schuld ingehouden munten: %d. Nog over: %s
+Je bent nog schuldig: %s. %s dagen om te betalen, anders zit je weer vast
+Schuld betalen: %d %s
+munt
+Je schuld: %s, %s
+na de straf
+termijn verstreken
+nog %s dagen
+Schuld: %s. Aan: %s, %s
+Herinnering aan je schuld: %s. Aan: %s, %s
+De termijn is om en de schuld niet betaald: %s. Dat gaat rond, hiervoor kom je in de gevangenis
+Schuld: %d
+%s: er is een bewoner omgekomen, %s. Aangevallen door een dier: %s
+%s: een wild dier vlakbij! %s!
+%s: %s! Allemaal hierheen!
+Draag de lading
+Haal de lading
+Handelen vanaf schip
+dorpsoudste
+burgemeester
+plaatsvervangend oudste
+, je bent %s
+, je bent bewoner
+Je hoort al bij ons
+Na wat je hebt aangericht? Nee
+Met vrienden van onze vijanden wonen we niet onder één dak
+We kennen je nauwelijks. Help het dorp met daden, dan praten we verder
+Je woont al in het dorp %s. Neem daar eerst afscheid
+Onze eigen mensen trekken weg. Dit is geen plek voor een nieuw leven
+Kom bij ons wonen! Er is nu geen leeg huis, we bouwen er een voor je. Slaap zolang bij het vuur
+Kom bij ons wonen! Je huis stond op je te wachten
+Kom bij ons wonen! Er staat een huis voor je leeg. Het ligt in het %s, meters: %d
+Je huis is klaar
+gebouwd wat gepland was
+Je hebt je deel voor vandaag al gehad. Kom morgen terug
+We hebben zelf niets te eten. Hou het met ons vol
+Hier, dit is jouw deel: %s, 2 stuks
+Dat is niet op voorraad
+Genoeg voor vandaag: de voorraad is van iedereen
+Dat is kostbaar, voor niets geven we het niet weg
+je graait wat van iedereen is
+%s: goede reis. Kom gerust langs, je hoort bij ons
+Woon eerst een tijdje bij ons
+Je hebt al de leiding
+Je bent hier nog maar net. Woon hier nog %d %s
+Niet iedereen vertrouwt je. Doe meer voor de mensen
+Je hebt nog te weinig gedaan: breng eten, hout, help met bouwen
+De vergadering heeft pas beslist. Geef de mensen tijd om zich te bedenken
+De vergadering komt al bijeen
+De vergadering is overdag en bij goed weer
+kiezen je waarschijnlijk
+kiezen je misschien
+kiezen je vast niet
+%s: de leiding blijft gelijk, %s
+%s: nu ben je %s. Zaken regel je in een gesprek met wie dan ook van je mensen
+%s: je hebt je ambt neergelegd. Iemand anders is gekozen: %s
+%s: de vergadering heeft je afgezet. De leiding heeft nu %s. Leef zoals iedereen
+%s: de vergadering heeft je afgezet en het dorp uitgestuurd
+%s: het dorp bestaat niet meer, en jij bent er niet meer het hoofd van
+%s: het dorp waar je woonde bestaat niet meer
+%s: ze hoorden van de muiterij op je schip. Iemand anders is gekozen: %s
+staan pal achter je
+vertrouwen je
+willen een ander
+de mensen lijden honger
+het eten is bijna op
+volop eten
+de gezamenlijke voorraad is leeg
+we betalen schatting
+de bouw is te zwaar voor ons
+De mensen zijn gerustgesteld: ze zien dat je je best doet
+gaven je nog een kans
+%s: de vergadering gaf je nog een kans
+De mensen zijn ontevreden: %s. Je hebt twee dagen om het te herstellen, dan beslist de vergadering
+bijna de hele gezamenlijke voorraad weggehaald
+De opslag is leeg, en iedereen zag wie het deed. Breng het meteen terug, anders roepen we de vergadering bijeen
+het gepakte teruggebracht
+Teruggebracht, goed dan. Maar de mensen onthouden het
+het gestolene niet teruggebracht
+%s: de vergadering heeft je afgezet wegens diefstal van gemeengoed. De leiding heeft nu %s, die zal ook rechtspreken
+%s: nieuws tijdens je afwezigheid: %d. Het laatste: %s
+%s: ze zijn ontevreden over de leiding en vragen jou het over te nemen
+%s: de vorige leider is afgezet, nu is het %s
+De buren morren: je woont bij ons, maar van je werk zien we niets. Breng eten of hout, help met bouwen
+De buren zijn boos: nog drie dagen niets doen en je moet vertrekken
+%s: klaplopers hoeven we niet. Het huis is voor wie werkt
+Begrepen
+Dorpszaken
+bij jou
+in het kamp
+wachten op de oever
+op de grond
+, %d m
+Je groep, mensen: %d. Ze wachten bij het kamp, de leiding heeft %s
+Je groep, mensen: %d. Ze wachten op de oever, de leiding heeft %s
+Schip “%s”, mensen: %d. Ligt stil en wacht, kapitein %s
+schip van het dorp %s, op weg naar het dorp %s
+Als matroos: de kapitein beveelt, jij werkt en loopt wacht. Je krijgt eten en in de haven loon, munten: %d
+Je kunt elke dag weg
+Je staat onder arrest: %s
+Je zit in andermans groep: %s, aanvoerder %s, mensen: %d
+Je bent matroos op een schip van het dorp %s
+Je bent passagier op een schip van het dorp %s
+, jullie varen naar het dorp %s
+Bemanning verlaten
+Geef me een sloep
+Kapitein: wie weg wil, mag weg. We vieren de sloep
+Zet me aan land
+Kapitein: als er land in zicht komt, draaien we bij en vieren we een sloep
+Komt er land in zicht, dan zetten ze je af
+Het vaartuig is klein en heeft geen sloep: stap af als het aanlegt, of spring overboord
+Tussenstop: je kunt nu aan land
+Kapitein: zoals je wilt. We nemen je mee als passagier, aan de wal stap je af
+Kapitein: zoals je wilt. Het ga je goed
+Je bent aan land gegaan. Vanaf nu sta je er alleen voor
+Het schip is weg. Vanaf nu sta je er alleen voor
+%s: je bent terug! We hebben gewacht. We gaan mee
+%s: precies wat we vroegen. Hier je loon, munten: %d
+Er zijn al mensen aan het handelen: %s
+Niets te verkopen en niets gekozen om te kopen
+%s: daar willen ze niet met ons handelen
+Te laat om te gaan: we gaan morgenvroeg
+Niemand om te gaan: er zijn minstens twee vrije mensen aan wal nodig
+Daar kun je niet heen lopen: overal water
+%s: op weg om te handelen, mensen: %d.
+ Ze kunnen niet alles dragen, de rest komt een andere keer
+Terug uit het dorp %s: waar verkocht voor %d
+, gekocht: %s
+. In de kas zitten %d munten
+De handelaars kwamen met lege handen terug
+Wie ging handelen, kwam niet terug: waar en munten zijn verloren
+maken zich klaar om te handelen: %s
+gaan handelen: %s
+handelen: %s
+komen terug van het handelen: %s
+Bemanning: er is een kanon en een lege poort, we zetten het neer
+Ze zoeken een nieuwe plek
+Ze varen naar het dorp %s
+trekt over water weg op zoek naar een nieuwe plek
+vaart naar het dorp %s
+%s: dat is rot, dat eten varkens niet eens
+%s: eten! Dank je, onze kinderen hadden al honger
+%s: %s gaat naar de gezamenlijke tafel. Dank voor het onthaal!
+Gezamenlijke tafel: %s
+Voorraad voor %s dagen
+Rot eet hier niemand
+Karkas aan het dorp geven
+Trakteren: %s
+Aan het dorp geven: %s
+%s: wat een traktatie! Dank je
+%s: %s, %d naar de groepsvoorraad
+geen gezinnen meer over
+We brengen lading van het schip aan wal
+We brengen lading naar het schip
+We leggen de sloep terug
+We gaan de lading halen
+De sloep met je bestelling voer naar de oever: niemand neemt ze aan
+Ik ga naar huis
+Jegor
+Foma
+Gordej
+Zachar
+Prochor
+Jelisej
+Nazar
+Matvej
+Gleb
+Demjan
+Ignat
+Makar
+Semjon
+Fjodor
+Arsen
+Danila
+Varvara
+Darja
+Anfisa
+Vasilisa
+Praskovja
+Ksenia
+Sofja
+Vera
+Ljoebava
+Nastasja
+Pelageja
+Aljona
+Rada
+Mila
+Faina
+Olga
+eetkraam
+ambachtskraam
+een etenswinkel
+een ambachtswinkel
+een winkel van sinkel
+een grote winkel
+een grote werkplaats
+vijand
+vreedzaam
+vreemd
+eigen
+De mensen zijn al op pad
+Ga eerst aan land
+%s: daar likken ze hun wonden nog, er valt niets te halen
+%s: aan de oever zijn geen schepen te zien
+Over land kun je niet bij ze komen
+je stuurt ons op vreedzame mensen af
+Niemand om te gaan: minstens twee nodig
+%s: zoiets doen wij niet
+We gaan schepen vernielen: %s. We wachten tot het donker is
+We gaan op rooftocht: %s
+Geweigerd: %s
+Gevangen: %s, vrij %s
+Op pad: onderweg naar het dorp %s
+Op pad: wachten bij het dorp %s op het donker
+Op pad: %s
+Komen terug van de tocht
+Ze hebben ons gezien! Wegwezen
+je groep
+%s: een overval! Je mensen vallen aan
+%s: er wordt gevochten bij de schepen
+%s is omgekomen bij de overval
+%s: je mensen hebben gewonnen en brengen de buit
+%s: de overval is afgeslagen, je mensen gaan met lege handen weg
+Buit in de voorraad: %s
+%s: wie de schepen lek sloeg, weten ze daar niet
+%s: %s is gepakt en gaat naar de gevangenis
+%s: %s is gepakt en moet het afwerken
+%s is weer vrij en komt terug bij de groep
+%s: %s, ik herken jou! Jij hebt ons beroofd. Weg hier
+werkt de straf af
+Jullie zijn al met genoeg
+Dat is niets voor mij
+Ik ben bang. Vraag iemand die meer durft
+je roept op om de buren te slaan
+Dat zijn onze vrienden! De oudste zal dit horen
+Nee, zonder mij
+We gaan. Zeg maar wanneer, ik doe mee
+%s gaat naar huis, naar het dorp %s
+jouw schip
+een schip uit het dorp %s
+met één sloep
+met twee sloepen
+met drie sloepen
+met vier sloepen
+met vijf sloepen
+met zes sloepen
+twee vlotten
+drie vlotten
+vier vlotten
+vijf vlotten
+zes vlotten
+Geen sloepen in het dorp: we binden %s en varen daarmee
+Lading voor %d %s, maar sloepen: %d. We varen en binden er nog %s bij
+tocht
+tochten
+tochten
+tocht
+we beginnen morgenvroeg
+tegen de middag zijn we klaar
+tegen de avond zijn we klaar
+morgen zijn we klaar
+over %d dagen zijn we klaar
+Geen nederzetting in de buurt: niemand om mee te handelen
+%s: hier woont niemand, niemand om mee te handelen
+%s: je hebt onze mensen overboord gegooid. Niemand handelt met jou
+%s: hier spreekt men kwaad over je. Geen handel tot je het goedmaakt
+De oever is ver: kom zo'n %d m dichterbij
+%s: het is nacht, iedereen slaapt. Morgenvroeg handelen we
+De vorige bestelling wordt nog geladen: wacht of annuleer de rest
+Zoveel is er niet aan boord: %s
+Zoveel hebben ze niet nodig: %s, ze nemen er %d
+Zoveel is hier niet: %s
+Kies wat je verkoopt of koopt
+Dat past niet in het ruim: %d kg vrij
+Te weinig munten: %d. Leg er goederen bij
+Zoveel munten hebben ze niet, maar %d. Neem het verschil in goederen
+Sloepen kunnen niet bij het schip: overal ondiep. Ga ergens anders liggen
+%s: akkoord. De lading gaat over de loopplank
+%s: akkoord. %s
+%s: niet alle beloofde waar was aan boord, we rekenen af wat geleverd is
+%s: de vorige waar is betaald, munten: %d
+het schip vertrekt
+%s: de rest is geannuleerd. Wat onderweg is, komt nog
+%s: %s. We rekenen af wat al vervoerd is
+De lading is aan boord, kapitein, alles geteld. De koop met %s is rond
+%s: alles vervoerd. De koop is rond
+%s: het geleverde is betaald
+%s: het vlot is klaar, we gebruiken het ook
+, we binden het volgende
+in de opslag
+langszij
+in de sloepen
+aan dek
+nog in het ruim
+Lading: %s
+%d van %d vervoerd
+Alleen slaapmatten
+Stro en doek op de vloer, maar wel snel
+Eenvoudig
+Bedden, tafel met bank, kist, kaars en kacheltje met pijp
+Knus
+Bedden, fornuis, tafel met stoelen, plank, kist, ton, licht en een kleedje
+Geen huis in de buurt: loop erheen of ga naar binnen
+Het huis is nog niet af: eerst muren en dak, dan meubels
+Inrichting: nog %d
+%s: het huis is ingericht. Slaapplaatsen: %d
+%d pasten er niet meer in: er is een tweede huis of een kamp nodig. Voorlopig leggen ze matten op de vloer
+Vragen om mee te mogen...
+mensen: %d
+Je leeft en eet met ze, de aanvoerder geeft je werk en betaalt ervoor. Je kunt elke dag weg
+je eigen mensen tot muiterij dreef
+uit gevangenschap bent ontsnapt
+huizen vernielt
+andermans schepen laat zinken
+je schulden niet betaalt
+mensen weglokte waardoor een dorp leegliep
+de doden stoort
+een van jullie heeft bij ons ellende aangericht
+Je hebt alles vereffend: niemand zoekt je nog. Maar je goede naam moet je met daden terugwinnen
+Hiervoor zoeken ze je niet meer. Zaken over: %d, %s
+%s: hier vertellen ze hoe een kapitein zijn schip niet in de steek liet. Reputatie %d
+De naam is uitgesleten
+jaar
+jaar
+jaar
+Dag %d: %s
+van ouderdom gestorven
+van ouderdom gestorven
+omgekomen bij een overval
+omgekomen bij een overval
+niet teruggekeerd van een tocht
+niet teruggekeerd van een tocht
+verpletterd door een boom
+door jouw hand gestorven
+door jouw hand gestorven
+verscheurd door een beer
+doodgebeten door wolven
+verscheurd door een tijger
+gedood door een everzwijn
+gedood door een dier: %s
+gedood door een dier
+omgekomen
+omgekomen
+Geraamte
+Botten pakken
+%s: op het kerkhof is een graf opengegraven. Ze zoeken wie de doden stoorde
+%s: en hoe kom jij aan die botten? Van ons kerkhof!
+In de grond ligt een geraamte
+%s: gasten uit het dorp %s zeiden dat je omgaat met het dorp %s. En die zijn vijanden
+%s: hier hoorde men dat je omgaat met het dorp %s. En die zijn vijanden
+Met ons en met hen... Nee, ik ga niet
+Vandaag voor ons, morgen voor hen. Nee, ik blijf liever thuis
+Beslis eerst bij wie je hoort, en roep dan mensen
+Jij deelt je brood met het dorp %s. Zoek je mensen daar
+Jij deelt je brood met het dorp %s, en dat zijn onze vijanden. Wij handelen niet met jou.
+We hoorden dat je omgaat met het dorp %s. Zeg het snel en ga.
+Met ons en met hen... Van wie ben jij nou? Nou, waarom kom je?
+We hoorden hoe je onze vijanden aanpakte. Je hoort bij ons, kom binnen!
+met ons en met hen... Van wie ben jij eigenlijk?
+kijk wie we daar hebben. Een vriendje van het dorp %s
+Je spullen zijn allang weg: deels opgegeten, deels verkocht. Neem het ons niet kwalijk.
+We hebben alles bij hen omgekeerd. Hier is het jouwe, pak aan.
+Wat over is, is van jou. Het waren zware tijden, neem het ons niet kwalijk.
+We laten onze mensen niet vallen! We halen volk, het dorp %s zal hiervoor boeten.
+Jij hebt door ons geleden. We kunnen nu niet tegen ze vechten, maar hier: %s.
+brood en %d munten
+brood
+%s: onze mensen zijn naar het dorp %s getrokken om verhaal te halen voor jou
+%s: we hoorden hoe je de mensen uit het dorp %s aanpakte. Goed gedaan, dank!
+Jij deelt je brood met het dorp %s. Ga weg zolang het licht is
+Ha, een vriendje van het dorp %s! Kom eens hier
+Bevriend met het dorp %s? Geef alles, of we doden je
+Ik zei: ga weg. Een derde keer zeg ik het niet
+Je hebt erom gevraagd!
+Halt! Grijp hem!
+gedood in een gevecht
+%s geeft het gevecht op en rent weg
+lukt waarschijnlijk
+kan lukken
+lukt waarschijnlijk niet
+Ik wil niets horen. Ga weg
+Geen praatjes! Nu wordt het duurder
+Goed, niet vandaag. Maar we zien elkaar nog
+Nou, eigen keus. Pak hem!
+Ga dan maar. Ik loop met je mee
+Zwijg je? Dan pakken we het zelf!
+Wegwezen. We doen je niets meer
+Zo is het goed. Ga nu het nog mag
+Goed, praten kun je wel. Ga maar
+Goed, blijf tot de avond. Maar we houden je in het oog
+Ga dan maar
+En laat je hier nooit meer zien!
+Weg... Geeft niet, we zien elkaar nog
+Afgeslagen! Het dorp %s zal je niet mogen, maar zij begonnen
+Rovers pakten het kostbaarste uit je tas
+Goed, ik ga al
+Uitleggen
+Antwoorden
+Slaan
+%s: het wordt donker, we houden halt voor de nacht
+Het wordt licht, de groep staat op
+Verdergaan
+We staan op en gaan verder
+Hé, jij daar in het water! Klim aan boord, we brengen je naar de oever
+Aan boord, als passagier tot de oever
+Hier heb je brood, en warm je op. Je bent onze passagier tot het dorp %s, je kunt er altijd eerder af
+Ik ga mee, ik voer het bevel
+Aanmonsteren bij de bemanning...
+Het boord is van binnenuit opengehakt, de spaanders zijn vers. Wie het deed, weet niemand
+iemand vernielt het schip
+hakte het boord onder ons open
+%s: laat je het schip onder ons zinken? Genoeg, je handen, hier
+%s: baas, waarom heb je het boord opengehakt? Het lekt! We dichten het nu. Een tweede keer pikken we dit niet
+%s: het boord is opengehakt, de spaanders zijn vers, en jij hebt de bijl. Waarom? We dichten het, maar een tweede keer pikken we niet
+%s: bij een schip is het boord opengehakt, de spaanders zijn vers. Wie het deed, weet niemand
+Het vijandelijke schip ligt op de bodem, of bijna. Thuis, in het dorp %s, krijg je hiervoor een beloning
+%s: dank voor het vijandelijke schip. Je beloning: %s
+%s: dank voor het vijandelijke schip. Een beloning hebben we nu niet
+Je zag: %s
+Vertellen: %s
+Opstoken tegen de aanvoerder
+Verkiezing voorstellen
+Nieuweling
+%s: dat is mij ook opgevallen. Nou, die aanvoerder van ons...
+%s: jou geloof ik. Dat moeten de mensen weten
+%s: je bent hier nog maar net, en je maakt de aanvoerder al zwart
+%s: nou, dank je wel. Jij hoort bij ons, anders dan sommigen
+%s: dank je
+%s: we hebben het er al over gehad. Laat me nadenken
+%s: mij zit hij ook dwars. Ik zeg het tegen mijn maten
+%s: hou daarmee op. Ik zeg het tegen de aanvoerder
+%s: dat gaat mij niet aan
+%s: vandaag is er al beslist
+%s: met deze zijn we tevreden. Zaai geen onrust
+Je bent gekozen! Dit is nu jouw groep
+De bemanning koos een andere kapitein: %s
+Bij de aanvoerder verstoppen: %s
+%s: wat stop jij daar bij de aanvoerder? Blijf staan!
+Verstopt. Als ze het vinden, draait hij ervoor op
+Onder de slaapplaats van de aanvoerder is het vermiste gevonden: %s
+Aan hem kun je de leiding niet overdragen
+Schip en mensen horen bij het dorp: breng ze terug, draag ze niet over
+Nu niet: de mensen wachten op antwoord
+%s heeft nu de leiding. Jij zit in de groep zoals ieder ander en krijgt je werk van hem
+%s heeft nu de leiding. Jij gaat alleen weg, zij blijven en leiden hun eigen leven
+Breng eerst iedereen aan boord
+Ze kunnen nergens heen: er is geen dorp aan de oever in de buurt. Vaar dichter naar een haven
+%s is nu kapitein. Jij bent gewoon matroos op het schip
+%s is nu kapitein. Het schip vertrekt met hen, en jij gaat van boord
+Bewaker: Kom mee. Je spullen blijven zolang bij mij. De gevangenis is bij het merkteken, %d stappen. Loop uit jezelf, laat me je niet opjagen
+De bewaker heeft de bijl afgepakt
+Bewaker: Kom eruit, hoor je me niet! Het werk wacht
+Bewaker: Wat sta je daar? Naar de gevangenis!
+Bewaker: Ik zeg het voor de laatste keer: lopen, of het wordt erger
+De bewaker houdt niet van stijfkoppen
+Bewaker: Schiet op!
+Bewaker: Dringt het door, of niet?
+Bewaker: Je vroeg erom
+Bewaker: Koppig? Dan zit je maar wat langer
+Je zit opgesloten in de gevangenis. De bewaker heeft je spullen. 's Ochtends aan het werk, eten krijg je 's ochtends en 's avonds. Doe al het werk of zit je straf uit en je bent vrij, maar ontsnappen kan ook
+Weer achter slot. Het vonnis blijft staan
+Weer achter slot. Nu zit je langer
+De deur is op slot. Dagtaak niet gehaald: half avondeten, langere straf
+De deur is op slot. Dagtaak gehaald, avondeten om acht uur
+Bewaker: Aan het werk! Kom eruit
+Bewaker: Hier is een bijl. De dagtaak is %d maten, in totaal nog %d. Stammen, planken, steen. Ga niet ver weg, eten krijg je vanavond
+%s: het oude is vergeten, ze zoeken je niet meer
+%s: hier is nu een gevangenis, en ze weten nog wat je deed. Maak het goed of blijf uit de buurt
+Bewaker: Eet. Je haalde de dagtaak niet, dus een halve kom en een halve schep
+De bewaker schoof een kom pap en een schep water naar binnen
+Bewaker: Het is donker, de cel in. De bijl geef je af bij de deur
+Bewaker: Wat sta je daar? Werken!
+De bewaker houdt niet van luilakken
+Bewaker: Hebbes! Terug, en vlug
+Bewaker: Je straf zit erop, kom eruit. Haal je spullen op bij de post
+Bewaker: Hier zijn je spullen. Maar je naam is slecht: ga weg, je komt er alleen nog in met geschenken
+Bewaker: Hier zijn je spullen. Ga maar, maar wij vergeten het niet
+Je bent uit gevangenschap ontsnapt! In dit dorp ben je niet welkom
+Eten en water krijg je 's ochtends en 's avonds, overdag werk je
+De bewaker keek in de cel en ging weg
+%s: we kunnen je nergens opsluiten. Weg uit het dorp, en laat je hier nooit meer zien
+Belov
+Lesin
+Jersjov
+Gordejev
+Savin
+Toemanov
+Vetrov
+Zorin
+Snegov
+Rosjtsjin
+Sokolov
+Zjoeravljov
+Orlov
+Lebedev
+Voronov
+Kalinin
+Berjozin
+Doebov
+Klenov
+Roetsjov
+Ozerov
+Gromov
+Morozov
+Krylov
+Zimin
+Vesjnjakov
+Serov
+Rjabov
+Tichonov
+Frolov
+Nazarov
+Larin
+Panin
+Joedin
+Severov
+Gorin
+Kotov
+Volkov
+Stepanov
+Malinin
+Rjabinin
+Travin
+Tsjajkin
+Osokin
+Medvedev
+Jasenev
+Oestinov
+Drozdov
+Belova
+Lesina
+Jersjova
+Gordejeva
+Savina
+Toemanova
+Vetrova
+Zorina
+Snegova
+Rosjtsjina
+Sokolova
+Zjoeravljova
+Orlova
+Lebedeva
+Voronova
+Kalinina
+Berjozina
+Doebova
+Klenova
+Roetsjova
+Ozerova
+Gromova
+Morozova
+Krylova
+Zimina
+Vesjnjakova
+Serova
+Rjabova
+Tichonova
+Frolova
+Nazarova
+Larina
+Panina
+Joedina
+Severova
+Gorina
+Kotova
+Volkova
+Stepanova
+Malinina
+Rjabinina
+Travina
+Tsjajkina
+Osokina
+Medvedeva
+Jaseneva
+Oestinova
+Drozdova
+verminderd
+geboren
+aangekomen
+vertrokken
+overleden
+opgegroeid
+%s: %s is volwassen en gaat aan het werk
+%s: %s is volwassen en gaat aan het werk
+%s: %s stierf van ouderdom, het hele dorp deed haar uitgeleide
+%s: %s stierf van ouderdom, het hele dorp deed hem uitgeleide
+%s: er is een meisje geboren, %s
+%s: er is een jongen geboren, %s
+%s: er is weer iemand om kinderen groot te brengen
+%s: er zijn alleen mannen over. Er komen geen kinderen, het dorp loopt leeg
+%s: er zijn alleen vrouwen over. Er komen geen kinderen, het dorp loopt leeg
+Ik ga in het dorp %s wonen: ze hebben me gevraagd
+We verhuizen naar het dorp %s: daar staan huizen leeg
+Ze komen zonder jager te zitten
+Ze komen zonder ambachtsman te zitten
+Wie moet er nu nog jagen?
+Wie moet er nu nog spullen maken?
+We zijn toch al met zo weinig
+Wie moet er nu nog ploegen?
+Haal je ze weg, dan komt het dorp er niet bovenop
+Er blijven alleen mannen over
+Er blijven alleen vrouwen over
+Alleen mannen zijn er over. Dit is geen leven meer, alleen nog onze dagen uitzitten
+Alleen vrouwen zijn er over. Dit is geen leven meer, alleen nog onze dagen uitzitten
+%s: dank voor het brengen. Nu krijgen we het goed!
+%s: klaar, %s van het spit! Wie honger heeft, kom bij het vuur
+%s van achter de deur: %s
+De deur is op slot, ze breken haar open
+De deur is opengebroken
+Vergeven
+Boete aan de gezamenlijke voorraad
+Werk voor het dorp
+Naar de gevangenis
+Verbannen
+Brood verdwenen
+In de voorraadkamer ontbreekt brood. De aanklacht komt van {a}, en terecht staat {b}.
+Ik heb het zelf gezien: het hemd volgepropt, en vlug de hoek om.
+Ja, ik heb het brood. De kinderen hadden niets te eten, en vragen durfde ik niet.
+Dat is mijn deel voor de week, het is gisteren waar iedereen bij was opzijgelegd!
+Zo was het: het brood werd stiekem meegenomen, en daarna waren er tranen.
+Dat deel is echt waar iedereen bij was opzijgelegd. Dit is een vergissing.
+Andermans bijl
+{a} kan de eigen bijl niet vinden en geeft de buren de schuld. Terecht staat {b}.
+'s Avonds was er bezoek, en 's morgens was de bijl weg. Wie anders?
+Ik heb de bijl. De mijne was stuk, ik wilde hem later teruggeven.
+Ik heb hem niet! We zijn samen naar de rivier geweest, daar moet je zoeken.
+We hebben die bijl gezien, hij staat achter andermans oven.
+De bijl ligt op de oever, bij het vlondertje. Daar is hij vergeten.
+Vechtpartij
+{a} laat een kapotte lip zien. Ernaast staat {b}, met de ogen op de grond.
+Er viel geen kwaad woord, en meteen de vuisten!
+Ja, ik was het. Ik kan die grappen niet meer verdragen.
+De eerste klap was niet van mij, vraag het aan wie je wilt.
+Zo was het: geslagen om niets.
+Wie nu klaagt, begint altijd zelf met vechten.
+Oude schuld
+{a} eist zes munten terug, geleend in de lente. De schuldenaar is {b}.
+Tegen de herfst zou ik het terugkrijgen, en nu lachen ze me uit.
+Die schuld is er, dat ontken ik niet. Ik betaal zodra ik iets heb.
+Alles is met brandhout betaald, twee weken gesjouwd!
+Er is niets betaald, dat weet iedereen.
+Er is brandhout gebracht, een hele stapel. De schuld is vereffend.
+Gewasschade
+Geiten hebben andermans kool opgevreten. De moestuin is van {a}, de geiten van {b}.
+Het hek stond wagenwijd open, dus kwamen ze.
+Het hek bleef open, mijn schuld.
+Het hek was dicht! De jongens hebben de paal eruit getrokken.
+Dat hek staat altijd open.
+Er speelden daar kinderen en die namen de paal mee, we hebben het gezien.
+Bijna afgebrand
+'s Nachts vatte het stro bij de schuur vlam. Alarm slaat {a}, en de vuurwacht had {b}.
+Bij het vuur in slaap gevallen! Het scheelde weinig of we waren alle voorraad kwijt.
+De slaap won het, ik geef het toe. Ik had de hele dag bomen gekapt.
+Niemand sliep! De wind blies een vonk over, en ik moest het nog blussen ook.
+Het gesnurk bij het vuur was in het hele dorp te horen.
+Wie de wacht had, heeft ook geblust. Kijk maar naar die verbrande handen.
+'s Nachts bij de opslag
+{a} brengt iemand voor het gerecht die 's nachts bij de opslag is gepakt. Het is {b}, met touw en spijkers in de tas.
+Al de tweede keer, en weer 's nachts.
+Ik wilde het ruilen met reizigers. De duivel heeft me verleid.
+Ik was om een touw gestuurd, om de boot vast te leggen! Het waaide immers.
+Er wordt daar niet voor het eerst 's nachts gesnuffeld, en het is steeds hetzelfde gezicht.
+Het klopt, het was een opdracht. Sindsdien ligt de boot ook vast.
+Kwalijk gerucht
+{a} slaat alarm: {b} strooit iets in de put.
+Uit een zakje, zo in het water! En daarna krijg je buikpijn.
+Ik heb zout gemorst en durfde het niet te zeggen. Het water is zout, ja.
+Dat is as van de emmer. Het water is schoon, ik drink het elke dag.
+Drie dagen was het water niet te drinken, en niemand gaf het toe.
+Gewoon water. En die buikpijn komt van de paddenstoelen van gisteren.
+wilde niet oordelen, ze losten het zelf op
+het dorp heeft geen gevangenis
+we zijn al met zo weinig
+naar eer en geweten geoordeeld
+een onschuldige veroordeeld
+een schuldige laten gaan
+te streng
+mild geoordeeld
+De mensen zeggen: %s
+een gevangene vergeven
+Oordeel over ons
+Wacht op een oordeel
+Aanhoren en oordelen
+oordeel over ons! %s
+%s, op weg naar huis
+Vlot
+Binden: %d van %d stammen
+voorraad
+tent om te slapen
+vuur op klei
+leeg, vastgelegd
+tegen de ochtend
+tegen de middag
+tegen de avond
+tegen de nacht
+vandaag %s
+morgen %s
+over %d dagen %s
+Hout halen: %s, terug %s
+Houthakkers van het dorp %s
+We gaan met vlotten naar het bos om stammen
+maakt munitie klaar aan dek
+brengt munitie naar de kanonnen
+draagt zoet water
+sjort lading vast met touw
+ruimt het overtollige op in het ruim
+drinkt water
+blust de brand
+Bovendek
+Bak en kampanje
+Geschutdek %d
+Ruim
+Benedendek
+kogels bij de hand: %d, kruit voor %d schoten, water: %d emmers
+niet vastgesjord: %d
+de lading is niet vastgesjord en er is geen touw
+geen materiaal voor: %s. Nodige planken: %d, touwen: %d
+de watervaten zijn leeg en er is geen zoet water in de buurt: vaar naar een oever met een rivier of put
+De sloep heeft zoet water gebracht, emmers: %d
+aanvoerder
+slaapt thuis
+brengt stammen uit het verre bos
+gaat naar het verre bos
+kapt in het verre bos
+op pad
+Scheepsbouw
+Iets maken...
+%s stierf in gevecht met een wild dier
+%s is gedood door een wild dier
+%s en %s vliegen elkaar aan!
+%s: ik keek alleen maar!
+%s: maar een slokje...
+%s: ik slaap niet! Ik had alleen mijn ogen dicht
+%s: het kan me allemaal gestolen worden!
+%s: ik ging maar even zitten
+%s: iedereen wordt geroepen naar de vergadering bij het vuur
+%s: de vergadering ging uiteen, ze wachtten niet langer op je
+Voor %d, tegen %d
+Buren! Onder ons is iemand die het dorp wil leiden. Wie vóór is, steek je hand op
+Buren! De leider heeft de gezamenlijke voorraad weggehaald en niet teruggebracht. Wie wil dat hij blijft, steek je hand op
+Buren! Het gaat slecht met ons. Wie wil dat de leider blijft, steek je hand op
+Voor jou
+Tegen jou
+Voor
+Tegen
+vervang de kapitein, %s deugt nergens voor
+breng terug wat je uit de groepsvoorraad pakte
+straf de dief die je liet gaan: %s
+geef de mensen genoeg te eten, twee porties per persoon
+leg aan bij de oever en laat de mensen van boord
+deel je rijkdom, 3 munten voor ieder
+Ze luisteren niet meer naar je: muiterij aan boord
+Ze luisteren niet meer naar je
+De mensen weigeren zwaar werk: %s
+De mensen morren: %s
+De mensen zijn boos en weigeren zwaar werk: %s
+alles gaat verkeerd
+De mensen zijn weer opgewekt en morren niet meer
+De mensen kozen iemand als woordvoerder. %s zegt: %s. Je hebt tot morgenavond
+deed wat er gevraagd werd
+De mensen wachten op antwoord. Komt dat niet voor de avond, dan is het je eigen schuld: %s
+wilde hun woordvoerder niet eens aanhoren
+%s: nou, pas maar op. We vroegen het netjes
+De mensen zijn tevreden: %s
+%s en nog %d binden zelf de dief vast: %s. Straf je hem niet, dan komt er muiterij
+Muiterij! %s gaan weg, maar kregen geen voorraad mee: de trouwen kwamen naast je staan
+Muiterij! De leiding heeft nu %s. Jij wordt opgepakt
+Muiterij! %s namen hun deel en gingen weg: %s
+een deel van de hele voorraad
+de ontevredenen zijn weg
+Je vroegere mensen hebben het kamp opgebroken en gaan hun eigen weg
+Muiterij aan boord! %s en nog %d komen op je af. Onderhandel, vecht of spring overboord
+Muiterij aan boord! %s en nog %d sloten de kapitein op en nemen het schip mee. Haal het in en klim aan boord
+%s: alweer? Eén keer is het je vergeven. Genoeg, je handen, hier
+%s: halt. Dat was voor iedereen. Leg terug, en vlug
+%s: halt. Je hebt ons dak vernield. Leg hout voor een nieuw in de voorraad: zes stammen of twee dozijn planken
+gaf hout voor een nieuw onderkomen
+Het hout is aangenomen. Maar doe dat niet weer
+bestal de eigen mensen, maar gaf het terug
+Je legde het terug en daarmee was het klaar. Maar ze onthouden het
+%s: ik zeg het voor de laatste keer: leg het terug in de voorraad
+%s: ik zeg het voor de laatste keer: leg het hout in de voorraad
+Je hebt de bemanning te ver gedreven en hebt niets meer te zeggen. Kapitein is nu %s
+Je hebt de groep te ver gedreven en bent geen aanvoerder meer. Dat is nu %s, die zal ook oordelen
+een ander heeft nu de leiding
+Wie jou trouw bleef is aan land gezet en wacht daar: %s
+Het schip “%s” is nu van hen, kapitein is %s, en jij bent gewoon matroos
+Het schip “%s” is in handen van de muiters, kapitein is %s. Alleen met geweld krijg je het terug
+De muiters hebben je omsingeld: %s voert ze aan
+%s is nu kapitein: het ruim in met hem!
+de muiterij is voorbij
+De muiterij is voorbij. De aanstichter is opgepakt, de anderen luisteren weer naar je
+Er zijn %d munten nodig: %d voor ieder
+Te weinig eten: %d porties nodig
+De dief is hier niet meer
+%s: sla hem!
+%s: goed, goed, ik geef me over
+in elkaar geslagen door muiters
+%s: hij heeft genoeg gehad
+%s: ik spreek namens iedereen. %s
+Naar schip: %s
+Naar het kamp
+Naar jouw huis
+Wacht op de bezorging: vaar je weg of breek je het kamp op, dan ben je de bestelling kwijt
+Jouw kist
+spullen: %d
+Het dorp ligt niet aan het water
+Het schip ligt te ver weg: sloepen komen er niet
+Te ver: zoveel dragen ze niet
+%s is niet in te pakken: neem het zo mee
+Niets te bezorgen, of nergens heen
+Uit de kas betaald, dus van iedereen: het gaat naar het kamp of het schip, niet naar jou
+Geen plaats aan dek: maak een doorgang vrij
+%s: we binden het samen en sturen het op. %s
+het schip waarop je bent aangemonsterd
+De baal is er nog niet, nog ongeveer %d min. Ga je verder weg, dan ben je hem kwijt
+De bestelling uit de winkel, %s, ben je kwijt: %s
+De aankopen uit de winkel, %s, zijn in je kisten en vaten gelegd
+%s langszij: de rest doet de bemanning
+%s langszij, op de steiger. Er is geen bemanning aan boord: laad het zelf voor je afvaart
+Met touw ophijsen: %s
+Gezamenlijk kanon
+Gezamenlijke baal
+Gezamenlijk vat
+Gezamenlijke kist
+Jouw kanon
+Jouw baal
+Jouw vat
+Niet alles paste in je kisten en vaten, de rest zit in de baal
+onweer
+nacht
+de drager is weggejaagd
+Uit de kas gekocht, nu in de groepsvoorraad: %s
+bij het huis
+De baal is er nog niet, nog ongeveer %d min. Ga je weg, dan ben je hem kwijt. Wil je toch gaan, geef dan nog eens bevel
+Dit is uit de kas betaald, het is van iedereen
+Je hebt het zelf gepakt, ze dragen het niet meer
+Bestelling kwijt: %s. Ze gaat terug naar de winkel
+Wordt reisklaar gemaakt: %d%%
+Wordt gebonden: %d%%
+Wacht op het binden
+Hier neergezet: %s. Later gaan ze verder
+Onderweg naar het schip: %s, minuten: %d
+Onderweg naar het kamp, minuten: %d
+Onderweg naar het huis, minuten: %d
+Zelf meenemen
+%s, drager
+Haalt je baal op
+%s: opstaan, eten. Een halve kom en een halve kroes, meer heb je niet verdiend
+%s: opstaan, eten. Pap en water
+. Je handen zijn los, eet waar ik bij ben
+%s: klaar met eten? Dan je handen weer hier
+%s: wil je niet, dan niet. Ik neem de kom mee, tot de volgende keer
+%s: eet nou, ik blijf niet wachten
+%s: aan het werk! %s. Eten krijg je vanavond
+Water in het ruim: hoos het uit
+Het boord lekt: stop het met zakken
+Er zit een gat in het boord: spijker er een plank op
+Jij schrobt het dek
+Breng stammen, palen of planken
+Breng steen of klei
+Lek gedicht
+Gat dichtgespijkerd
+%s: genoeg voor vandaag. Terug
+%s: het wordt donker. Terug, en half avondeten: had je maar moeten werken
+%s: het wordt donker. Terug
+%s: waar ga jij heen? Nog één stap en het is ontsnappen
+%s: wat sta je daar? Werken!
+%s: voor vandaag is alles klaar. Rust maar uit
+%s: begrepen. %s
+%s: goed. Daarvoor krijg je een groter deel
+Pap eten
+Water drinken
+Hozen en weggieten
+Lek dichten
+Plank vastspijkeren
+Dek schrobben
+%s: laat dat kind met rust!
+Geen groep
+Geen kanon: bestel er een (“Iets maken”) of breng er een naar de voorraad
+Een vlot bind je bij het water: ga naar de oever
+stammen: %d van %d
+het vlot is gebonden, maar het kanon is al uit de voorraad
+het vlot met het kanon is klaar, het ligt bij de oever
+het vlot is weggedreven, het kanon ligt in de voorraad
+het vlot is klaar, het ligt bij de oever
+Rantsoen pakken
+Om eten vragen
+%s: het dikke is voor wie het verdiend heeft. Jij krijgt wat er over is
+%s: hier is je rantsoen, jouw deel
+%s: de ketel is bijna leeg. Meer hebben we niet
+%s: kom niet te laat voor het eten. Hier, wat er nog is
+%s: eten is er 's ochtends en 's avonds. Verslapen? Pech gehad
+Jouw kist
+%s, van jou
+Van iedereen, pak maar
+Eigen spullen, afblijven
+Dit is van jou, de bemanning blijft eraf
+Vanaf nu pakt de hele bemanning hieruit
+In de groepsvoorraad
+Naar de groepsvoorraad: %s
+Afblazen: waar we aan begonnen zijn maken we af, dan is het klaar. De rest wacht op bevel
+Eerst brengen we weg wat we vasthebben. Geef dan nog eens bevel
+Eerst maken we de kanonnen af
+Eerst halen we de spullen terug: er liggen er nog %d aan wal. Wil je toch gaan, geef dan nog eens bevel, dan blijven ze daar onbewaakt
+Aan wal onder bewaking: %d
+We maken af waar we aan begonnen
+We brengen aan wal: %d van %d
+We zetten op hun plek: %d van %d
+We halen alles weg tot op de romp, weg te halen: %d. We stapelen in rijen aan wal, met een wacht erbij
+We rusten het schip uit: %d te dragen, elk ding op zijn plek
+Geen handen: de bemanning is ver weg of bezig
+De oever is ver: ga naar een steiger of kom binnen vijftig meter
+Haal eerst de mensen aan boord: er is niemand op het schip om de spullen aan te nemen
+De weggehaalde spullen liggen ver weg: vaar het schip naar waar jullie losten
+Niets weg te halen: het schip is een kale romp
+Het schip is uitgerust, alleen de masten moeten nog opgetuigd. Materiaal halen we uit het ruim
+Het schip is al uitgerust
+Niets te dragen. Tekort: %s
+te weinig handen
+het hijsen lukt niet
+Werk gestaakt. Aan wal onder bewaking: %d
+Werk gestaakt
+. Niet gelukt: %s (%s)
+Het schip is leeg tot op de romp, alles ligt bewaakt aan wal
+Het schip is uitgerust
+. Tekort: %s
+Vernielde stukken reling: %d
+Afgerukte deuren: %d
+. Nodige planken: %d, er zijn %d
+Geen gaten
+Gaten: %d
+, onder water: %d, met zakken gedicht: %d
+Herstel staken
+Niets te herstellen: geen gaten
+Niet nu: onder vuur gaan we niet buitenboord. Onder water stoppen we met zakken, de rest na het gevecht
+We hangen stellingen uit en herstellen varend
+We hangen stellingen uit en herstellen vandaar
+Onder water herstellen we wadend: een plank buiten, een plank binnen
+De diepgang is %s m, wadend komen we tot %s m: onder water kan het alleen op de helling. De zakken houden
+Onder water herstel je in ondiep water: breng het schip naar de oever en gooi het anker uit
+Het is hier diep, wadend kom je niet bij het gat: nodig is een diepte tot %s m of een helling. De zakken houden
+%s: de gaten zijn dicht, het boord is weer heel
+stop het herstel, iedereen aan boord!
+brengt een zak naar het lek
+draagt water in emmers
+dweilt water op met een lap
+bedient de pomp
+herstelt het boord vanaf een stelling
+geeft planken buitenboord aan
+herstelt het boord wadend
+stut de plank van binnen
+herstelt reling en deuren
+niets om het lek te dichten: er zijn zandzakken nodig, maar er zijn geen zakken, geen stof en geen vezel
+niets om mee te hozen: er is een emmer nodig, of drie planken en een touw voor een nieuwe
+niets om het laatste water op te dweilen: er is een lap, stof of vezel nodig
+niets om reling en deuren te herstellen: er zijn planken nodig
+te weinig planken: nodig %d, er zijn %d
+het lek is met zakken gedicht, we pompen het water weg
+het ruim is droog, emmers overboord: %d
+Geen schip op een helling in de buurt
+%s: de gaten zitten hoog, eerst zetten we steigers
+%s: het boord heeft nieuwe planken, de zakken zijn weg. Het schip kan te water
+Mag ik, kapitein?
+Slapen lukt niet: er wordt geklopt, het is dringend
+Geen tijd om te slapen: ze wachten op je antwoord
+Kapitein, een lek! Het water in het ruim stijgt
+Kapitein, een lek! Gaten onder water: %d, het water stijgt
+Herstellen
+Iedereen aan de pompen
+Begrepen, poorten sluiten!
+Poorten sluiten
+Zeilen bergen
+Er komt storm, kapitein! We sjorren de lading vast.
+ Poorten sluiten?
+%s: er is weer genoeg eten, rantsoen als vanouds
+Rantsoen korten
+het rantsoen is gekort
+%s: begrepen, rantsoen korten. Zo houden we het langer uit
+Naar de dichtstbijzijnde haven: %s
+Het eten is op, kapitein. De mensen hebben honger
+Er is nog eten voor %s dagen, kapitein. Wat beveelt u?
+Het drinkwater is op, kapitein
+Er is nog drinkwater voor %s dagen, kapitein
+Gepakt, kapitein: %s staat onder arrest. Wat doen we met hem?
+Nu beslissen
+Een zeil %s, kapitein. Lijkt een koopvaarder
+Ten strijde
+Weg hier, alle zeilen
+Een vreemd zeil %s, zwarte vlag! Piraten, kapitein!
+achteruit
+aan bakboord vooruit
+aan stuurboord vooruit
+aan bakboord
+aan stuurboord
+%s: land! Land %s!
+Koers naar de oever
+naar de oever
+Eromheen: ondiepte vooruit
+Begrepen, eromheen! We houden %s
+Kapitein, land! %s, meters: %d. %s
+Er staan huizen, maar geen rook: verlaten, zo te zien
+een stad
+een dorp
+Rook boven de daken, dat is %s
+Rook boven de daken: daar ligt %s, de naam kennen we niet
+Een eiland, geen rook te zien
+Lege oever, onbekende streek
+Lege oever, geen rook te zien
+je sloopt ons onderkomen
+%s: hé, daar slapen we!
+%s: baas, wat doe je? Laat die muur staan
+liet ons zonder kooi zitten
+vernielde ons schip
+vernielde ons kamp
+De hut is ingestort: jij hebt hem vernield. Een tweede keer pikken ze het niet
+Het huis is onbewoonbaar: jij hebt het vernield. Een tweede keer pikken ze het niet
+Het dek ligt open: jij hebt het vernield. Een tweede keer pikken ze het niet
+De mensen kunnen nergens slapen: jij hebt de plekken weggehaald. Een tweede keer pikken ze het niet
+%s: en waar moeten we nu slapen?
+%s: alles met eigen handen kapotgemaakt
+huidplanken
+binnenplanken
+dekplanken
+dolboord
+reling en balkons
+schotten
+geschutspoorten
+want
+deuren
+torens
+ankers en davits
+vlag
+tuig van de masten
+ballast
+luikroosters
+%s: afgebroken, %s
+. Volgende opdracht: %s
+. We kunnen beginnen: %s. Wachten op bevel
+. Wachten op bevel
+in de weg: %s
+%s: %s wacht, zelf kunnen we niet komen aan: %s. Breng het
+%s: de kiel kan niet gelegd worden. %s
+eerst de huid, anders loopt er water in
+eerst de helling tot het water
+eerst de steigers weghalen
+%s: voorraad voor het schip is klaar. Steigers: %d van %d stammen, planken %d
+%s: %s wacht, %s
+Etenswinkel
+Werkplaats
+Winkel van sinkel
+Werkplaats: wapens
+Grote etenswinkel
+Grote werkplaats
+Grote winkel
+Hier spreekt men kwaad over je. Geen handel tot je het goedmaakt
+Middagpauze: om één uur is de winkel weer open
+Gesloten. De winkel is open van acht tot zeven uur 's avonds
+De winkelier is even weg en komt zo terug
+Uit de kas betaald, dus van iedereen. Zelf houden kan niet: laat het bezorgen in het kamp of op het schip
+Zoveel ligt er niet op de toonbank: %s
+Zoveel nemen we niet: %s
+Zoveel munten zitten er niet in de kas, maar %d. Neem het verschil in goederen
+%s: staat bij de werkplaats, haal het op
+%s: kijk maar, kijk maar. Dat kost %d munten als je het neemt
+Je bent weggegaan zonder te betalen: %d munten
+%s ×%d, %d munten per stuk
+Kopen: %d munten
+Alle waren
+In de hand nemen
+winkelierster
+winkelier
+Betalen: %d munten
+Terug op de toonbank
+zet strikken
+haalt strikken op
+bindt een vlot
+sjouwt verhandelde lading
+handelt voor de groep
+knutselt
+bouwt het schip
+bereidt hout voor het schip
+richt het huis in
+zet steigers op
+breekt steigers af
+dicht gaten
+Ik heb hier de leiding, ik kan mijn mensen niet achterlaten
+Ik ben te oud voor tochten. Vraag de jongeren
+%s: het bos hier is op, er zijn geen stammen meer. Breng er wat of plant nieuw bos
+%s: er is hier geen gras meer voor vezel. Breng wat
+%s: de helling is te kort voor een kiel van %s m, eerst verlengen we haar. Stukken: %d
+
+De helling vraagt %s m vlakke oever, zoveel is er hier niet
+Een bouwsel zit de helling in de weg: %s m vrije oever nodig
+Geen tijd daarvoor: we verlaten het schip
+Wacht, er zijn mensen met emmers aan wal. Ze rennen al terug
+In de voorraad
+Stelen
+Hele voorraad
+Ruim huis
+Barak voor twee gezinnen
+Huis van twee verdiepingen
+Kraal
+Schuur
+Kelder
+Opslag
+Smederij
+Markt
+Herberg
+Raadhuis
+Gevangenis
+Wachttoren
+Palissade
+Steiger
+Vlonder bij de steiger
+Sloep
+Zeilboot
+Sloepschip
+Kotter
+Kits
+Brik
+Galjoen
+plaats voor een gezin
+plaats voor een gezin, met oven
+plaats voor twee gezinnen
+meer eten in zomer en herfst
+het hele jaar vlees en melk
+water bij het huis
+eten in voorraad voor twee dagen extra
+meer plaats voor voorraad
+touw, stof, huisraad
+gereedschap en spijkers
+elke dag meer waar en eten
+vrolijker avonden voor de mensen
+een huis voor vergaderingen en stadszaken
+om een dief op te sluiten
+vijanden zie je van ver
+een palissade om de huizen
+vis en plaats voor boten
+plaats voor schepen
+om te vissen en lading te vervoeren
+om lading te vervoeren
+om te zeilen
+om met buren te handelen
+om te handelen, neemt veel mee
+een groot handelsschip
+het grootste schip
+Gelijkmatig
+Hout
+zo bouwen ze hier niet
+niet meer nodig
+mensen trekken weg, niemand om te bouwen
+drie is genoeg
+9 bewoners nodig
+14 bewoners nodig
+geen water in de buurt
+eerst een steiger
+nergens plaats
+zoiets kennen ze nog niet
+geen plaats voor een helling
+te ondiep, het loopt vast
+Hier beveelt de dorpsoudste
+Er staan er al %d in de wachtrij. Laat ons die eerst afbouwen
+%s: in het dorp was geen plek te vinden
+geen plaats
+%s: kan niet gebouwd worden, %s
+Op de helling breken ze het af tot de laatste plank, bijna alles komt terug
+Op het water halen ze alles boven de waterlijn weg en laten ze het wrak zinken. Het duurt langer, ligt stil bij storm en levert minder materiaal op
+We breken het al af
+Het schip is niet van jou maar van het dorp: we breken het niet af
+Het schip ligt op de helling: het wordt ter plekke afgebroken
+De oever is ver: op het water breek je af bij de oever of een steiger
+Niets om het materiaal mee te vervoeren: er is een sloep of steiger nodig
+We breken af op het water: eerst lossen we alles
+We breken af op het water, van boven naar beneden
+We zetten steigers, dan breken we af
+We breken af, van boven naar beneden
+Stop met afbreken. Het schip blijft zoals het is: verwijderde delen: %d
+%s: het schip kwam niet op de helling, het afbreken is uitgesteld
+%s: het schip is afgebroken. In de stapels: %s
+Bij de romp onder water kunnen we niet, we laten hem zinken
+%s: het stormt, we wachten met afbreken
+we brengen het naar de helling
+we zetten steigers
+we lossen alles
+weg %d, over %d
+hebberig
+bot
+bangelijk
+onhandig
+lust graag een slok
+rechtvaardig
+de aanvoerder graait wat van iedereen is
+de aanvoerder hield een deel achter
+de aanvoerder strafte een onschuldige
+de aanvoerder zag de diefstal van een vriend door de vingers
+de aanvoerder bestal zijn eigen mensen
+de aanvoerder durfde niet
+de aanvoerder liet de voorraad verloren gaan
+de aanvoerder zette het schip aan de grond
+de aanvoerder liet het tot een lege ketel komen
+de aanvoerder versliep dronken zijn wacht
+de aanvoerder verdeelt eerlijk
+%s: %s vertelt: %s
+De matrozen fluisteren: %s
+De bemanning zette de kapitein af en koos een ander: %s
+ze betalen ons schatting
+we betalen hun schatting
+in oorlog
+bevriend
+we kunnen het vinden
+we kijken elkaar scheef aan
+op voet van oorlog
+We zijn met hen in oorlog
+Er zijn al mensen daarheen. Wacht tot ze terug zijn
+Je komt er niet: geen schip en geen weg
+Kies wat er mee moet
+We komen zelf handen tekort
+Zoveel kan niet mee: hoogstens %d kg
+Zoveel ligt er niet in de opslag: %s
+Het schip is bezet
+We kennen geen havens: we kunnen nergens heen
+maakt zich reisklaar
+laadt, gaat naar %s
+vaart naar %s, komt aan over zo'n %d uur
+, daarna nog havens: %d
+ligt in de haven %s
+heeft aangelegd voor water en eten
+vaart naar huis, verwacht over zo'n %d uur
+wordt aan wal hersteld
+aan de steiger
+Het schip is niet vertrokken: geen haven is te bereiken, te ondiep
+Het dorp %s is niet te bereiken, ze keerden halverwege om
+%s: buren uit het dorp %s zijn komen helpen
+Het schip is terug van zijn reis. Munten voor de kas: %s%s
+, meegebracht: %s
+de handel loopt
+Terug uit het dorp %s. Munten voor de kas: %s%s
+Terug uit het dorp %s: ze bedanken je daar
+gaf aan de buren toen we zelf weinig hadden
+we hebben de buren geholpen
+wij zijn veel sterker
+wij zijn sterker
+even sterk
+zij zijn sterker
+Het is al oorlog
+Niemand om te vechten
+zo besliste %s
+sleepte ons een oorlog in
+Verklaar eerst de oorlog
+De krijgsbende is al onderweg
+%s: de mannen pakken de wapens en trekken op naar het dorp %s
+Er is niet eens oorlog
+De bode is net terug. Probeer het morgen
+Zoveel zit er niet in de kas
+%s: van vrede willen ze niets horen. Geschenken zouden helpen
+Met het dorp %s is het nu vrede
+er is vrede in het dorp
+we hebben gewonnen
+de veldtocht is mislukt
+Overwinning! %s betaalt ons nu schatting
+%s hield stand, onze mensen kwamen met lege handen terug
+we hebben de oorlog verloren
+we hebben een overval afgeslagen
+We zijn verslagen: we betalen schatting aan het dorp %s
+We hebben een overval uit het dorp %s afgeslagen
+%s kocht zich vrij zonder strijd, munten: %d. Nu betaalt het ons schatting
+We zijn met te weinig om te vechten. We betalen schatting aan het dorp %s, munten: %d
+%s bracht een vangst uit de strik: %s
+%s, trekt ten strijde tegen het dorp %s
+%s, gaat het dorp %s helpen
+%s, brengt hulp naar het dorp %s
+%s, brengt waar naar het dorp %s
+%s, brengt een bestelling naar het dorp %s
+Mama! Er is hier een vreemde!
+Papa, wie is dat bij ons in huis?
+Wat doe jij hier? Ga weg, kom morgenvroeg maar
+Het is midden in de nacht! Ga, we praten morgenvroeg
+Wie is daar?.. Weg hier, laat de mensen slapen
+Jij weer! Ik zei toch: morgenvroeg
+Kan ik je helpen?
+Zoek je iemand?
+Kom binnen, nu je er toch bent. Wat is er?
+Jij weer? Wat moet je bij ons in huis?
+Ik maak geen grapje. Ga weg, de kinderen slapen
+Hoor je me? Daar is de deur
+Zo, nu is het genoeg!
+Dit is wel mijn huis, hoor
+Ik woon hier, voor het geval je het niet wist. Duurt het nog lang?
+Loop zo maar in je eigen huis rond, dit is het mijne
+Ik vraag het voor de laatste keer: ga netjes weg
+Zo, je hebt erom gevraagd!
+Was je een vreemde, dan gooide ik je eruit. Wees fatsoenlijk en ga
+Sta je er nog? Zo doen vrienden niet
+Tja. En ik dacht dat we het konden vinden
+door de bewoner eruit gegooid
+%s: mijn huis uit! Reputatie %d
+Mooi zo. Kom morgenvroeg maar
+Zie je wel
+Hé, leg dat terug! Geef het terug of betaal, dan is het goed
+Hé, niet slopen! Betaal ervoor, dan is het goed
+Wat sla je nou? Zeg sorry, anders gaan we naar de oudste
+Teruggeven: %s
+Sorry zeggen
+Betalen: %d
+%s: goed, zand erover. Maar de volgende keer gaan we naar de oudste
+je vernielt andermans spullen
+een schip lek geslagen
+een huis vernield
+de doden gestoord
+je treedt het recht met voeten
+%s: jij leidt ons en je doet je eigen mensen kwaad! De mensen eisen een vergadering
+%s: genoeg. Je hebt de leiding niet meer, en je wordt berecht als ieder ander
+%s: halt! We moeten praten
+De bewaker is er niet meer
+%s: we gaan naar de oudste. Loop uit jezelf, daar is het merkteken
+%s: ga. Kom niet terug zonder geschenken
+%s: wat sta je daar? Kom mee!
+%s: ik zeg het voor de laatste keer: lopen, of het wordt erger
+Uit het dorp %s kwam het bericht: %s
+hij sloeg ons vee, voor mijn ogen
+iemand deed ons vee kwaad, en hij was daar
+andermans goed
+ik heb het zelf gezien: hij pakte %s
+verdwenen: %s. Van ver leek hij het wel
+hij sloopte ons bouwwerk, waar ik bij stond
+ik hoor slopen, ga naar buiten, en hij loopt weg
+hij heeft een huis vernield! De mensen kunnen nergens slapen
+hij sloeg ons schip lek, ik zag het water binnenstromen
+het boord is opengehakt, de spaanders zijn vers, en hij was daar met een bijl
+hij liet andermans schip zinken
+hij kwam met zijn vuisten op me af en sloeg me in elkaar
+hij sloeg me, om niets
+hij heeft een mens gedood
+hij heeft een huis in brand gestoken
+hij betaalt zijn schuld niet, en de termijn is om
+hij is voor het gerecht gevlucht
+hij dreef zijn eigen mensen tot muiterij
+hij stoorde de doden: groef een graf open, voor mijn ogen
+er is een graf opengegraven, de doden zijn gestoord. We verdenken hem
+er wordt over hem geklaagd
+Nu betalen: %d
+Het gaat naar wie je het schuldig bent, en de zaak is gesloten
+Ik geef het toe
+De schuld blijft, maar eerst zit je je straf uit
+Ik geef het terug
+Wie bekent, wordt milder berecht
+Ik betaal: %d
+Meteen en voor alles, aan het slachtoffer
+Ik was het niet
+Ze geloven je als ze het slecht zagen
+Ze hebben je goed gezien
+Ik ga met alles akkoord
+Geen gepraat, meteen ter zake
+Ze zagen het slecht, schuld is niet te bewijzen. Ga maar, maar we letten op je
+Voor deze ene keer vergeef ik het je. Zie ik het nog eens, dan praten we anders
+Ik zie schuld. Geef terug wat niet van jou is, en boete in munten: %d
+Ik zie schuld. Je betaalt, munten: %d
+Je werkt voor het dorp. Breng maten materiaal: %d, en %d munten voor het slachtoffer
+Wat je vernielde, bouw je weer op. Breng voor het huis: %s. En %d munten voor de mensen zonder dak
+We geven het geld door. Maak geen schulden meer
+Niemand stoort hier de doden. Naar de gevangenis met hem
+Naar de gevangenis met hem
+Zulke mensen hoeven we niet. Breng hem het dorp uit, en laat hem er niet in zonder geschenken
+Gestolen waar afgepakt: %s
+De botten zijn afgepakt en weer begraven
+het lek geslagen schip
+het vernielde huis
+boete
+werkstraf
+%s: we kunnen je nergens opsluiten. Hoepel op
+%s: je hebt hier geen thuis meer
+Je bent voor het gerecht gevlucht. Nu moet je je verantwoorden overal waar ze ervan horen
+%s: wat je hebt aangericht is ons ter ore gekomen. Je hebt de leiding niet meer
+Je bent van je werkstraf weggelopen. Nu moet je je verantwoorden overal waar ze ervan horen
+Ga niet ver weg: zolang je werkstraf loopt, is dat ontsnappen
+Brengt je naar de oudste
+Let op dat je niet ontsnapt
+Je viel de bewaker aan
+Spreekt recht
+Getuige
+Luistert
+Je begon te vechten tijdens het proces
+Houdt toezicht op je werk
+spoor met een punt zonder plek: %s
+%s: goed, zand erover. Je hoort bij ons
+%s: kijk, de baas draagt zelf een emmer
+%s: geef hem eens een bevel. O ja, dat gaat niet meer
+%s: uwe edelheid, je kom wordt koud
+%s: doen je handen geen pijn, zo zonder oefening?
+%s: vroeger wees je met die vinger, schrob er nu maar mee
+%s: kijk eens aan, werken kan hij ook, als het moet
+%s: bevelen geven was makkelijker, hè?
+%s: plaats voor meneer! Daarginds, bij het afval
+%s: niet zo haastig, straks word je weer aanvoerder
+%s: vertel ons nog eens hoe het moet
+%s: kapitein, hé, kapitein? Waar is je zwabber?
+%s: hé, ouwe baas? Gooi er eens wat hout op
+%s: geeft niet, het went wel. Bij ons ook
+%s: voor niets nemen we je niet mee. Ga aan wal of doe je deel
+%s: dag na dag eet je mee en we hebben niets aan je. Werk of ga weg
+%s: ga dan maar. Even goede vrienden
+%s: het ga je goed dan. Vergeet je spullen niet
+%s: dank voor je eerlijkheid, maar zoiets hoeven we niet
+%s: goed dat je het zelf zei. Maar ik verlies je niet uit het oog
+Is er werk?
+Ik ga weg, geef me een sloep
+%s: wie weg wil, mag weg. We vieren de sloep
+%s: als er land in zicht komt, draaien we bij en vieren we een sloep
+%s: hier is je land. De sloep ligt langszij
+Geef me werk
+Ik stap hier af
+Ik ga weg
+Bericht van de “%s”: we liggen %s, van jou geen spoor. De bemanning zegt dat je niet terugkomt
+bij het dorp %s
+%d m verderop, %s
+Het schip wacht %s, mensen: %d, %s
+eten voor %d %s
+eten voor minder dan een dag
+. Ze vertrekken over %s dagen als je niet terugkomt
+De bemanning van de “%s” denkt dat je niet terugkomt en is met het schip naar huis
+De bemanning van de “%s” denkt dat je niet terugkomt en is aan land gegaan. Het schip ligt voor anker
+Het schip van het dorp luistert naar de dorpsoudste
+Je voert al het bevel over een dorpsschip
+Dit schip kan niet varen
+Het schip wordt nog geladen, wacht even
+Er zijn weinig mensen in het dorp, niemand kan mee
+%s, kapitein: ik haal de mensen, zo is iedereen aan boord. De hut is van jou, neem de leiding. Zeg je niets, dan stuur ik
+%s, kapitein: welkom aan boord. De hut is van jou, neem de leiding. Zeg je niets, dan stuur ik
+Je hebt geen dorpsschip
+De mensen gaan al aan land
+Er is niemand meer om het aan terug te geven: schip en mensen zijn nu van jou
+Het schip is er niet meer
+Breng eerst het schip naar huis
+%s: het schip is thuis. De lading gaat naar de opslag, de mensen gaan aan land
+niet iedereen kwam terug van zee
+het schip kwam terug met goederen
+het schip kwam heelhuids terug
+%s, kapitein
+%s, uitkijk
+Vooruit de haven %s, meters: %d. Lopen we binnen?
+ Alleen zijn we daar niet welkom: we zijn in oorlog
+%s: begrepen, we houden koers
+Haven binnenlopen: %s
+We varen voorbij
+%s: voorbij dus
+%s: wie zwijgt, stemt toe. We lopen binnen, zonder eten komen we niet ver
+naar de haven %s
+%s: daar komen we niet, te ondiep
+%s: ik zet koers %s
+%s: we zijn er%s. Anker uitgegooid
+%s: dat is het hoofd van de vijand! Grijp hem!
+%s: ga weg zolang je nog heel bent. We zijn in oorlog met jouw dorp
+%s, %s: welkom, gast uit het dorp %s!
+ Een huis voor je ligt in het %s, meters: %d.
+ Je mensen krijgen te eten
+%s en %s hebben vrede gesloten: er is geen tegenstander
+%s betaalt schatting aan het dorp %s, er komt geen overval
+Zelf dragen: %s ×%d
+Voortgang van het laden
+Stelen: %s ×%d
+Niemand om in te zetten
+%s: geen materiaal. Zelf komen we niet aan: %s. Breng het, dan maken we het
+Dat kan niet aan boord: we gaan aan wal
+%s: ik kijk of we met genoeg zijn
+%s: ik doe het, maar ik neem er nog %d mee
+%s: we doen het. %s
+%s: ik doe het. %s
+maakt: %s
+%s: %s krijgen we niet weg. Nodig: %d %s, wij zijn met %d. Huur er meer in
+persoon
+personen
+%s: niet aan boord: %s. Aan wal halen we het
+%s: alleen niet te tillen, ik neem mee: %s
+%s: %s krijgen we niet weg, de rest is bezig. Nodig: %d %s
+%s: voor “%s” niet in de buurt: %s. Breng het of neem ons mee erheen
+%s: %s, klaar. Staat bij de opslag
+%s: %s, klaar. Ligt in de voorraad
+%s: %s, klaar. Ik breng het
+%s: hier, alsjeblieft: %s
+Aan de groep vragen
+Vastsjorren
+, vastgesjord
+Rooster boven de ballast: daaronder staat het water in het ruim
+Luik met ladder omlaag
+Deksel sluiten
+Deksel openen
+Roer met helmstok
+Aan de helmstok
+: kanon uitgereden
+: kanon ingehaald
+Poort sluiten
+Poort openen
+Hutraam
+Deur ophangen: planken %d van 2
+2 planken nodig
+De deur is van binnen vergrendeld
+Vergrendelen
+Kanon inhalen
+Kanon uitrijden
+: ingehaald, poort open
+: ingehaald, poort dicht
+\nSteigers eromheen: eerst weghalen
+Groep: steigers afbreken
+Aantrekken
+Licht eerst het anker
+Je handen zijn vol
+Geen steun onder je voeten
+Geen beweging in te krijgen: te zwaar
+Geen kracht meer, rust even uit
+Het touw glipte uit je handen
+Afzetten
+Je komt niet bij de bodem
+Met een stok kun je je van de bodem afzetten
+Modus: *
+Anders: *
+Ophanging: *
+Muur: *
+Deuropening: *
+Uitsteek *
+Vorm: *
+Deuren: *
+Balkondeuren: *
+Deuren: *
+Reling: *
+Top: *
+Ingang: *
+Straal *
+Lagen: *
+Niet bouwen
+Hier kan het niet
+Ander huis
+Neerleggen: *
+We laten de kapitein niet achter. We komen je halen
+De bodem is lek, kapitein, de sloep in!
+Roepen: afblijven!
+Ze wijken terug, salueren en gaan zonder jou. Het schip is van jou tot het einde
+Ik ga zelf
+Ze binden je niet vast
+In de sloep stappen
+Ga naar het boord, de sloep wacht
+Ik blijf
+De mensen komen je overhalen, en daarna vastbinden
+Ze varen weg zonder jou
+Volhouden! Iedereen aan de pompen
+Er is nog hoop
+Bovenste rij is de riem
+Stapel
+Helft
+Per stuk
+Opbergen: %s
+Dit is van iedereen, niet van jou. Pak je het, dan is het diefstal. Druk nog eens als je het zeker weet
+Opgeborgen: %d
+Niet in je rugzak
+Muiters: %d, voor jou: %d
+Hij spreekt namens iedereen: %s
+Stemming van de mensen: %s. %s
+Termijn: %s. Doe je het niet, dan komt er muiterij
+deelde de rijkdom
+Straffen: %s
+Hij wordt opgepakt en de mensen bedaren. Daarna beslis je: arrest, afzetten of gevangenis
+Mensen te eten geven
+Nodige porties: %d, in voorraad en ruim: %d. Is het te weinig, dan nemen ze uit je rugzak
+Laat ze een ander kiezen
+De vorige wordt gewoon matroos, als hij niet dwarsligt
+Teruggeven wat ik pakte
+De groepsvoorraad gaat open: leg er eten en spullen in
+Vaar naar de oever en beveel “Iedereen aan land”
+Munten uitdelen: %d ieder
+Nodig: %d, samen hebben jullie: %d
+Vechten
+De trouwen staan je bij. Wie genoeg heeft, geeft zich over
+Ze sluiten je op in het ruim en de nieuwe kapitein oordeelt: arrest, daarna word je afgezet. Ontsnappen kan
+Ik denk erover na
+De tijd loopt. Antwoorden kan via het groepsscherm
+Je krijgt minder tijd, en de mensen worden bozer
+Er is niets op hem aan te merken. Pak je hem zonder schuld op, dan zijn de anderen gekrenkt, alsof je hem voor niets wegjoeg.
+Gezien door: %s
+Uit de voorraad verdwenen: %s, %s
+Hij hing daar rond, maar niemand zag wie het pakte
+Reden: %s
+Twee man brengen hem naar beneden en sluiten het rooster, bij de ingang komt een schildwacht
+Het schip heeft geen ruim. Twee man brengen hem erheen, ernaast komt een schildwacht
+Twee man binden zijn handen. Hij zit onder toezicht bij het vuur, onderweg loopt hij aan een touw
+Tas laten zien
+Vinden ze andermans spullen, dan is de schuld bewezen. Zo niet, dan is hij wat gekrenkt
+. Bij hem gevonden: %s
+Er is geen schuld gevonden. De anderen zijn gekrenkt, en hoe langer hij zit, hoe erger
+Hij is al onderweg: te laat om de beslissing te veranderen
+Arrest: hij zit het uit en gaat weer aan het werk. Hoe langer, hoe zekerder hij zich betert
+Vergoeden: %d %s
+Hij komt meteen vrij en betaalt beetje bij beetje uit zijn deel. Wat hij brak, maakt hij zelf weer heel
+. Voor zo'n kleinigheid dankt niemand je
+Afzetten zodra er land is
+De bewaking brengt hem per sloep naar de eerste oever, en hij verlaat de groep
+Ze maken hem los en laten hem gaan. In de groep komt hij niet terug
+Naar de gevangenis
+Naar de gevangenis: %s
+De dorpen die we kennen hebben geen gevangenis: er is een stad of groter dorp nodig
+De gevangenis is dichtbij: twee man brengen hem naar de wacht
+Het is %d m naar de gevangenis. Hij zit onder bewaking tot we er zijn
+Ten onrechte opgepakt: laat hem liever meteen gaan
+De anderen zullen ontevreden zijn: hij pakte wat van iedereen is
+De anderen zullen wat morren
+. De laatste dagen al %d keer
+Uit de kas: %d
+Ik betaal zelf
+Jouw schip
+Per stapel
+Per helft
+Op het schip: verkopen
+In de nederzetting: kopen
+Akkoord
+Niets te koop in het ruim
+er zijn %d
+er zijn %d, niet meer nodig
+er zijn %d, ze nemen %d
+Kies wat je verkoopt of koopt. Munten in de kas van de bemanning: %d, bij hen: %d
+Kies wat je verkoopt of koopt. Jouw munten: %d, hun munten: %d
+Je verkoopt voor %d, koopt voor %d: 
+je betaalt %d van %d bij
+je krijgt %d van %d
+gelijk geruild
+%d kg naar het schip, %d past
+Schip aan de steiger: lading gaat over de loopplank
+Lading: %s - %s
+Rest annuleren
+Aan wal: %s
+%d van %d
+Bomen en stenen op de plek: %d, de groep ruimt ze op
+Goede plek
+Hier beginnen
+%s: we beginnen. %s
+Bouwen
+Inrichten
+Huis bouwen
+Muren
+Dak
+%s, plaatsen: %d
+Grootte
+Verdiepingen
+Huizen op rij
+Stoep met afdak
+Kelder opzij
+Toevoegen
+Slaapplaatsen: %d. Mensen: %d, duurt ongeveer %d min
+Nu in aanbouw: %s. Het nieuwe huis volgt daarna
+Plek kiezen
+Niemand om te bouwen: werf mensen in dorpen
+Nodig en al aanwezig
+Wat ontbreekt haalt de groep zelf: eerst uit de voorraad en van de grond eromheen
+Huis inrichten
+Geen huis in de buurt. Ga naar de deur of naar binnen: de groep richt haar eigen huis in en ook het jouwe. Vloer, dak en deur zijn nodig.
+Welk huis
+%s, %d m verderop
+%s is nog in aanbouw. Inrichten kan als het af is
+Wat neerzetten
+Kamers: %d. Mensen met jou erbij: %d, slaapplaatsen straks: %d. Deuren en doorgangen blijven vrij
+bovenste kooien
+Ze maken: 
+Niemand om in te richten: werf mensen in dorpen
+%s: we maken meubels en dragen ze naar binnen
+Huis wordt getekend...
+Ja, ik sluit me aan
+Daar ben jij niet de baas. Weggaan kan via het groepsscherm
+Daar ben jij niet de baas. Je kunt elke dag weg
+Ja, en toegeven dat ik bij de vorigen wegging
+Misschien weigeren ze, maar later krijg je geen verwijten
+Nee, alleen als passagier
+Tot de oever, zonder dienst en zonder loon
+Je blijft je eigen baas
+je bent matroos
+je bent passagier
+je groep: %d
+je werkploeg
+Voor het schip
+Opdragen: %s
+Aan gekozenen: %d
+Kies iets. Wat ontbreekt halen en maken de mensen zelf. Zwaar werk doen ze samen: één roept de anderen en zegt het als er handen tekort zijn.
+Uit stammen: %d
+Stuks: %d
+Mensen nodig: %d, er zijn %d
+%d / %d, halen zij
+%d / %d, breng jij
+Zelf niet te halen: %s
+Annuleren
+%s en nog %d
+dorp %s, allemaal gewapend
+Alles geven
+Rugzak en riem. Ze gaan weg en laten je dagen met rust
+Afkopen
+Ompraten
+Weigeren
+Er komt een gevecht, je mensen helpen
+Er komt een gevecht. Zij met %d, jij alleen
+Vluchten
+Ze komen achter je aan, maar niet ver
+Scheepsbouw: %s m
+Wachtrij leeg, de mensen wachten op bevel
+Bezig met: %s
+, daarna %s
+Mensen bij het schip: %d
+Steigers: %d van %d stammen
+Maten, model en hout
+gelegd
+Werklijst
+overgeslagen
+geen: %s
+bezig, nog %d
+in de rij %d
+klaar
+klaar %d, nog %d
+%s: nodig %d, er zijn %d
+Welk schip
+De kiel ligt: %s m lang. Het eerste spant bepaalt breedte en hoogte: boord %s m, breedte %s m. Opbouw, dekken, masten en kleur verander je later.
+Naar model
+Sloep, 6 m
+Barkas, 9 m
+Oostindiëvaarder, 34 m
+Kiellengte
+Rompbreedte
+Boordhoogte
+Smal en hoog: slingert bij golven van opzij
+Breed en laag: stabiel, maar golven slaan over
+Rompvorm
+Scheepshout
+Stammen nodig: %d, er zijn: %d (met planken en ruwe delen). Stapel ze waar de kiel komt.
+Nog geen plek gekozen: ga op de oever staan waar de helling komt en kijk daarheen.
+%s: we maken voor het schip klaar: %s
+hout
+Hout stapelen
+Hout en planken
+Spanten hakken
+Masten op voorraad
+Kant-en-klaar: spanten %d, masten %d
+Alles ineens
+Ze bouwen het van begin tot eind volgens deze opdracht, zonder nieuwe vragen. Elke fase kun je onderweg wijzigen, annuleren of overslaan.
+Alles bouwen
+Ander schip bestellen
+%s: we bouwen het hele schip, %d m. Fasen: %d
+Leeg. Kies links een fase en geef bevel: ze doen die en wachten op het volgende. Meerdere opdrachten gaan op volgorde.
+Van boven naar beneden. Mist de volgende nog iets, dan doen ze wat wel kan.
+Alles annuleren
+Glijbanen van de droge oever tot waar het schip drijft. Zonder deze gaan alleen schepen tot negen meter te water.
+De ruggengraat van het schip. Ter plekke uit hele stammen gehakt.
+Elk spant wordt op schragen bij de helling gehakt, met z'n tweeën naar de kiel gedragen en gezet.
+Vlonders met ladders rond de romp: vandaar kom je bij de bovenkant van het boord.
+Dwarsbalken van boord tot boord: het dek rust erop en golven drukken de boorden niet in.
+Planken buitenop, gang voor gang van de kiel omhoog.
+Tweede laag planken binnen: houdt water tegen als de buitenste lek raakt.
+Stenen onder de vloer van het ruim, pal langs de kiel: hoe lager het gewicht, hoe vaster het schip op de golven ligt. De grootte bepaalt hoeveel er nodig zijn.
+Een vlakke vloer boven de ballast, van boord tot boord: daar loop je op en stouw je lading. Bij de mast zit een luikje met rooster, daar hoos je het water uit.
+Het hoofddek en die eronder. Van dek tot dek minstens twee meter vijfendertig: je loopt er rechtop.
+Het laadluik zit midden tussen de masten en gaat door alle dekken tot in het ruim, onder een rooster. Mansluiken hebben een deksel, een leuning aan drie kanten en een ladder omlaag. En verder een touwladder over het boord.
+Verhoogde boeg. Een hoge bak is overdekt, met een dek erop en een deur naar binnen.
+Verhoogde achtersteven: halfdek, daarboven kampanje en bovenkampanje. Een dichte laag biedt plek aan hutten.
+Wanden dwars door het ruim. Een lek vult één vak, niet het hele schip.
+Kamers onder de kampanje met inrichting: bed, tafel, stoel, kist.
+Elke verdieping heeft iets eigens: niets, een open balkon of een dichte galerij met ramen. De doorgang naar binnen zagen ze zelf.
+Een ronde toren met ramen aan het boord: bij de achtersteven, bij de bak of in het midden. Het boord eronder gaat eruit, de ingang wordt van binnenuit gezaagd.
+Een balk over de boordrand en reling op bak en kampanje.
+Openingen met luiken in het boord. Elk dek heeft zijn eigen aantal, allemaal boven water, ook als het schip geladen is. De kanonnen ervoor zijn een aparte stap.
+Een kanon bij elke poort. Brons halen ze niet zelf.
+Ze staan op de kiel en gaan door de dekken.
+Schuine stam boven de boeg: vandaar lopen de stagen voor de fokken.
+Ra's boven elkaar en de bezaansgiek.
+Netten van de boorden naar de masttop: ze houden de mast en je klimt erin.
+Touwen naar voren, naar de boegspriet of de volgende mast.
+Razeilen aan de ra's, langsscheepse aan giek en stagen.
+Vallen hijsen de zeilen, brassen draaien de ra's.
+Platform aan de mast voor de uitkijk.
+Stuurrad, roer en de overbrenging ernaartoe.
+Aan een balk bij het boord, dicht bij de boeg.
+Op schragen uit een hele stam gesneden en op de voorsteven gezet.
+Berghouten langs het boord, een gesneden krans boven de achtersteven, wimpels en vlag.
+Achteraan en op de masten. 's Nachts steekt de bemanning ze aan.
+Houten pomp bij de mast: zo gaat het water twee keer zo snel weg.
+Twee davits bij het boord en een sloep erbij. Die wacht bij de oever.
+Fornuis voor de kok: warm eten voor de hele bemanning.
+Verf koken ze zelf: van gras, klei, kool en kalk. Eén pot is genoeg voor veertig planken.
+De stutten worden weggeslagen en het schip gaat te water precies zoals het gebouwd is.
+Klaar: %d, over: %d
+. Eerst gaat weg wat in de weg zit: %s. Het materiaal gaat terug in de voorraad
+Minstens %d mensen nodig, er zijn %d. Werk voor ongeveer %d min
+In de weg: %s. Zonder jouw woord halen ze het niet weg
+Dit ook weghalen
+Niemand om te bevelen: geen mensen aan land
+Overdoen
+%s: we breken af en maken opnieuw, %s
+%s: we breken af, %s
+Eerst doen
+%s: stop maar, %s
+Doen
+In de rij
+Nu doen
+Terugzetten
+Overslaan
+. Moet wachten: %s
+Hoeveel schotten
+Op welke verdieping de kapiteinshut zit
+Hoeveel kamers op rij
+Reling op bak en kampanje
+Niet nodig
+Lengte
+Welke zeilen
+Razeilen
+Bezaanzeil
+Fokken, stagzeilen
+Welk soort
+Stenen
+Houten
+IJzeren
+Hoeveel
+Berghouten
+Krans boven achtersteven
+Simpel, hout en bot
+Koper, met glas
+Van steen
+Van klei
+Hoe vaak
+zelden
+normaal
+vaak
+Plekken van achter naar voor. Donkere staan al, aangevinkte komen erbij, de rest wacht
+Alle plekken
+Welk boord
+Beide
+Links
+Rechts
+Eromheen
+Om de boeg
+Om de achtersteven
+Hoeveel lagen
+Tot bovenaan
+Tot welke gang, van %d
+hele boord
+Latten over de naden
+bovenste gang
+om de twee gangen
+Waar
+Hele boord
+Alleen ruim
+Alleen boven dek
+Lichte plank
+Op %d plekken ligt andere plank. Opnieuw beplanken: oude eraf, nieuwe erop, planken nodig: %d. De oude gaan terug in de voorraad.
+Herbeplanken
+%s: we beplanken opnieuw, %s
+Hoofddek boven kiel
+Verschansing erboven %s m, eronder tot de kiel %s m
+. Stahoogte onder de balken: %s m
+Het dek komt %s m stahoogte tekort, en de spanten staan al
+Het boord is verhoogd tot %s m, zodat je onder elk dek rechtop kunt lopen
+Dekken eronder
+Daaronder ligt de vloer van het ruim op %s m hoogte, met ballast eronder: dat zijn aparte stappen
+halfdek
+kampanje
+bovenkampanje
+bak
+bovenbak
+derde laag van de bak
+Verdiepingen van onder naar boven
++1 verdieping
+−1 verdieping
+Boven het boord, in gangen
+Overdekt: eigen dek erop, binnen %s m
+. Een deur vraagt twee meter: nog een gang hoger
+Alleen een hoog boord. Voor een hut eronder zijn gangen nodig: %d
+Lengte langs het schip
+Boeg voor de bak
+Bak tot aan de steven
+Platform naar boegspriet
+Geschutspoorten per boord
+Bovenop de opbouw: stuurrad
+Bovenop
+Beneden, voor de hut
+Laten staan
+Reling langs de randen
+Als aparte stap
+Heklantaarns
+Trappen omhoog, naast de deur
+Twee
+Eén
+Zonder trappen
+Zonder ingang
+Eén
+Dubbele deur
+Twee, aan de zijkanten
+Drie
+Ingangen vanaf het dek
+Ingangen vanaf het dek, nu gelaten zoals ze zijn
+Waar de ingang is
+Links
+In het midden
+Rechts
+De wand is smal: alleen plaats voor één deur in het midden
+Spiegelramen op deze verdieping
+Ramen per boord
+De dekken waren er al toen de groep aan het schip begon: de openingen erin blijven zoals ze zijn.
+Op bestelling zagen
+Hoofddek
+Onder hoofddek
+Benedenste
+Berekenen...
+Eerst spanten en masten in de bestelling: luiken komen tussen de masten
+Vak, van boeg naar achtersteven
+Laadluik, %s bij %s m, door alle dekken
+Hier is de opening van het laadluik in het bovendek.
+Mansluiken ervoor
+Mansluiken erachter
+past niet, te krap
+één, op de hartlijn
+twee naast elkaar
+Mansluiken
+Bij welke mast
+Bij de voorste
+Bij de achterste
+Waarmee omlaag
+Ladder
+Trap met leuning
+kan niet, %s
+%s, tot %d
+Hoofddek
+Dek eronder
+Luiken van de bak bestel je op de pagina van de bak
+Poorten aan beide boorden samen: %d. Planken ervoor: %d, elk één kanon: %d, dat hoeft niet
+Dek onder het hoofddek
+Verdieping van de kampanje
+Verdieping van de bovenkampanje
+Niets om het aan te hangen: eerst een dek bij de achtersteven
+Verdieping
+Open balkon
+Dichte galerij
+Zoals het is
+Wat hier komt
+Langs beide kanten van de bak, elk met een deur.
+Doorloop op boorden
+alleen achter
+één vak
+twee
+vier
+Buiten de galerij
+Balkon over de hele achtersteven
+Balkondeuren
+Waar de deuren zijn
+Toren %d
+, slopen
+Torens
+Nog geen. Voeg een toren toe en kies er een plek voor.
+Bij de achtersteven
+Bij de bak
+Bakboord
+Stuurboord
+Vanaf welke verdieping
+Doorsnede
+Lagen
+Ingang van binnen
+Balkon eromheen, deuren ernaartoe
+geen balkon
+Houden
+Slopen
+Uit de bestelling halen
+Masten van boeg tot achter
+Mast %d
+Deze weg
+Plek
+%s m naar voren
+%s m naar achteren
+midden
+Hoogte boven kiel
+%s m boven dek, ra's eraan: %d
+Kleuren
+Of per deel: kies een deel, dan een kleur
+hout
+Bestellen...
+Verkopen: ze nemen het hier
+De toonbank is leeg: de waar wordt nog gebracht
+In de groepsvoorraad zit niets wat ze hier nemen: %s
+In je rugzak zit niets wat ze hier nemen: %s
+vlees, vis, graan, groente, zout, brandhout
+stokken, steen, stammen, planken, erts, staven, leer
+stof, wol, lampen, vaatwerk, kisten en vaten, zaden
+, je neemt %d
+, je geeft %d
+, ze nemen %d
+De groepskas betaalt: %d munten, het dorp heeft er %d. Wat je koopt is van iedereen: het gaat naar het kamp of het schip
+Tik op een artikel. Jouw munten: %d, in de kas: %d
+Je neemt voor %d, geeft voor %d: 
+je krijgt %d munten
+Nu meenemen
+Ruilen
+Op bestelling: %s
+%d betalen en zelf ophalen
+Bezorgen, %s: %d met vervoer
+Betaald: %d van %d. Vaar je weg, breek je het kamp op of word je voor de termijn opgepakt, dan ben je de bestelling en de aanbetaling kwijt.
+Zoiets ligt niet op de toonbank. De helft betaal je aan, de rest als het klaar is. Vaar je weg, breek je het kamp op of word je voor de termijn opgepakt, dan ben je de bestelling en de aanbetaling kwijt. In grote steden staat het kant-en-klaar en is het goedkoper.
+hier gesmeed
+komt uit de nederzetting %s
+%s: %d, aanbetaling %d, dagen: %d, %s
+Jouw munten: %d
+Naar de toonbank
+Bezorging: waarheen en waarin verpakt
+Nergens om te bezorgen: je schip en het kamp van de groep zijn niet in de buurt.
+Waarheen
+Waarin verpakt: de kisten en vaten blijven van jou
+%s: bezorging %d munten
+Met bezorging: te betalen %d, er zijn %d
+Met bezorging: je krijgt %d, er zijn %d
+Bezorgen
+We pakken het in en brengen het. Betaald: %d
+Je hebt geen eigen mensen.
+. Schip: %s
+haalt hout
+wacht op je
+Stemming: %s
+Muiterij: het bevel over de mensen heeft %s. Klim aan boord en onderhandel, of herover het schip
+Ze eisen: %s. Nog over: %s
+de tijd is om
+%s: onder verdenking
+Orde
+Vervanger zonder mij
+Afzetten, laat ze een ander kiezen
+Nieuwe kapitein: %s
+Niemand om uit te kiezen
+Kapitein opsluiten
+Niemand om op zijn plek te zetten
+Tot kapitein benoemen
+De vervanger let op de mensen als jij er niet bent: bindt schuldigen vast en brengt ze voor een oordeel bij jou. Jij bent de baas
+Over schuldigen oordeelt de kapitein
+Schuldigen worden opgepakt door de aanvoerder
+Zelf
+Vraagt mij eerst
+Schip, ruim en alles aan boord blijft bij hen. Druk nog eens als je het zeker weet
+Kamp en groepsvoorraad blijven bij hen. Druk nog eens als je het zeker weet
+een slechte kapitein is afgezet
+de kapitein is voor niets afgezet
+Kapitein is nu %s
+, en %s is gewoon matroos
+Zeker? Er is geen weg terug
+En gewoon lid blijven
+En alleen weggaan
+Bemanning voorgoed overdragen: de leiding krijgt %s
+Groep voorgoed overdragen: de leiding krijgt %s
+Schip, ruim en alles aan boord blijft bij hen
+Kamp en groepsvoorraad blijven bij hen
+Schip teruggeven aan het dorp %s
+Herstel. %s. Ze doen het zelf zodra het rustig is
+Herstel. %s
+Gaten herstellen
+Vuren staken
+Munitie aan dek: %s
+Munitie en water bij de kanonnen...
+Kanonnen neerzetten of weghalen...
+Einde van het schip
+Laten zinken...
+Schip afbreken...
+Schip laten zinken
+Bezittingen redden?
+Ja, zoveel als erin past
+Nee, meteen hakken
+Zeker? Het schip krijg je niet terug
+Laten zinken
+Schip afbreken
+Stop met afbreken
+Op de helling
+Op het water
+Zeker? Het schip is dan weg
+De bemanning verlaat het schip
+Aan de sloepen
+Naar de dichtstbijzijnde oever
+Waar ik heen kijk
+Bij elkaar blijven, wachten
+Uitrusting. %s
+Afblazen
+Schip uitrusten
+Leeghalen tot de romp
+Leeghalen: alles behalve romp, masten en deuren gaat aan wal. Uitrusten: alles komt terug op zijn plek en wordt aangevuld uit de kampvoorraad
+Dekluiken: open %d van %d
+Deksels openen
+Deksels sluiten
+Geschutspoorten: open %d van %d
+Poorten openen
+Middendek
+%d-e dek van onder
+%s: openen
+%s: sluiten
+De dekluiken zijn al dicht
+De dekluiken zijn al open
+Dekluiken sluiten: %d
+Dekluiken openen: %d
+De poorten zijn al open, de kanonnen uitgereden
+De poorten zijn al dicht
+Poorten open! Kanonnen uitrijden: %d
+Poorten dicht! Kanonnen inhalen: %d
+Vuren staken! Storm: we halen de kanonnen in en sluiten de poorten
+Vuren staken! De poorten laten we open
+Vuren staken!
+De bemanning timmert kisten en vaten, sjort ze vast aan dek en vult ze: kogels en kruit uit het ruim, water met emmers van de oever. Uit een kist vlakbij laad je sneller. Nu: %s.
+Kogels: %s, kisten
+Kruit, vaten
+Ver van vuur
+Waar het kruit staat
+Water op het bovendek, open tonnen
+Regen vult een open ton bij, storm klotst haar leeg. Giet er geen zeewater in: dan kun je het niet meer drinken
+Een kanon wordt aangeslagen, met ra en katrol of met een kraan gehesen, in het laadluik neergelaten en met touwen over het dek getrokken. Kanonnen op het schip: %d, vrije poorten: %d, kanonnen bij de hand: %d.
+Alle dekken
+Bovenste
+Middelste
+Middelste %d
+Dek: geplaatste kanonnen
+Beide
+Werk bezig: %d van %d
+Afblazen: deze nog afmaken en dan klaar
+Deze maken we nog af, dan is het klaar
+Kanonnen neerzetten
+Kanonnen weghalen
+Handel. Munten in de kas van de bemanning: %d
+Handelen: %s
+Lading: %s, voortgang
+Het eskader opent de poorten. Volle laag: %d, nog %d vuren zodra ze zijn uitgereden
+Poorten in bewerking: %d
+Geschutspoorten
+Groepskas: %d munten
+Handelaars laten omkeren
+Kom terug! Wat niet verkocht is, neem je weer mee
+Met een dorp handelen...
+Terugroepen
+We roepen ze terug
+Je kent nog geen ander dorp
+Dorp
+Jouw dorp is ermee in oorlog: thuis verwijt niemand je iets
+Er is geen oorlog mee: de mensen gaan met tegenzin, en jij draait ervoor op
+Schepen vernielen
+Overval
+Geen bekend dorp binnen bereik
+Met wie handelen
+%s, %d m
+Eten voor onszelf houden, dagen: %d
+Verkopen: tikken verandert het aantal
+Kopen van de opbrengst en uit de kas
+Verkoop voor ongeveer %d, koop voor %d. In de kas zit %d, bij het dorp %d. Ze dragen %d kg, één persoon tot %d
+Laten handelen
+niets
+, munten: %d
+Jacht
+Overvallen
+Ander dorp...
+Knutselen
+Iets maken...
+Huis...
+Huis inrichten...
+Huisje hier
+Schip...
+Steigers zetten...
+Steigers afbreken
+Schip op de helling. %s
+Gaten dichten
+Vlot binden
+Vlot met kanon
+Helpen vervoeren
+Openen...
+Strikken zetten
+Strikken ophalen
+Ze halen de strikken op en leggen ze in de voorraad
+Helling, kiel en al het andere voor een schip van de juiste maat vind je op de pagina “Schip”, ook houtvoorraad en kant-en-klare delen.
+%s %d, er zijn %d
+%s. Nodig: %s. Wat ontbreekt halen ze zelf, na het afbreken gaat alles terug in de voorraad.
+Steigers zetten
+Je bent op andermans schip. De mensen wachten aan wal
+Volle laag: %d. Nog %d vuren zodra ze zijn uitgereden
+Poorten open, kanonnen uitrijden! Geladen: %d, ze vuren zodra ze zijn uitgereden
+. Nog meer schulden: %d
+. We lijden honger, buur. Er moet iets gebeuren.
+! Wat beveel je?
+, buur!
+, buur! Hoe heb je geslapen in je nieuwe huis?
+! Kom vanavond bij het vuur, dan zitten we wat.
+%s. We hebben gehoord hoe je eigen mensen tegen je in opstand kwamen. Reken er niet op dat iemand meegaat.
+Klagen: ik ben beroofd
+Terughalen
+Handelen vanaf schip “%s”
+Je goede naam zal hier lijden. Toch vragen?
+Stadszaken
+Rantsoen pakken
+Gezamenlijke voorraad en mijn zaken
+Kom mee op rooftocht: %s
+Jezelf voordragen als leider
+Vragen hier te wonen
+Wie heeft hier de leiding?
+Bij ons heeft de leiding %s
+. Zoek in het %s, zo'n %d m verderop
+. 's Avonds bij het vuur te vinden
+Leef fatsoenlijk en gebruik je hoofd.
+Alles kan meteen. Kom je handen tekort, huur dan mensen in of doe het zelf.
+Help je een dorp, dan onthouden ze het. Besteel je het, dan ook, en de buren horen ervan.
+Een goede naam kost weken en is in één avond verspeeld.
+Het nieuws volgt je: te voet van dorp tot dorp, met schepen sneller.
+Heb je betaald, dan zoekt niemand je meer. Je goede naam win je terug met daden.
+Een hongerige bemanning muit. Een verzadigde vergeeft.
+Laat je een dief gaan, dan denken de anderen dat iedereen het mag.
+Wie de leiding heeft, pakt als laatste. Anders krijgt een ander de leiding.
+Sjouw zware dingen niet op je rug: een ton rol je, een baal sleep je, een kanon hijs je met een kraan.
+Sluit de poorten vóór de storm, niet tijdens.
+Kijk voor het afvaren hoeveel water er in de vaten zit.
+Een huis zonder steunen stort in. Ook dat boven je eigen hoofd.
+Het dak van een mijn rust op palen, niet op hoop.
+Een vuur in de regen vreet meer hout.
+Slaap goed uit. Wie moe is, hakt trager en raakt vaker gewond.
+Ben je verdwaald, volg dan de rivier: bij water wonen mensen.
+Het dorp dat je helpt, bouwt ooit een gevangenis. Bedenk wie er als eerste in zit.
+De zee vergeeft geen gaten onder water. Hou zandzakken bij de hand.
+Wil je bevelen, werk dan eerst met iedereen mee.
+Andermans huis is geen doorloop. Zeker 's nachts niet.
+Een gewond dier laat druppels achter op de grond. Volg ze.
+Vraag een passerend schip om mee te mogen: de wereld is groter dan ze vanaf de oever lijkt.
+Kap je een boom, plant dan een nieuwe. Later ben je jezelf dankbaar.
+Andermans boot pakken zonder te vragen: daar bestaat een ander woord voor.
+Men oordeelt naar daden, niet naar woorden. Over jou en over je kapitein.
+Een rechtvaardige leider is meer waard dan een volle schuur.
+Weet je niet hoe het moet? Bedenk hoe je het thuis zou doen. Meestal werkt dat.
+In een winkel kun je ruilen: rauw vlees inleveren, gebraden meenemen. Heb je iets in de hand, betaal of leg het terug op de toonbank: loop je ermee weg, dan ben je een dief.
+In een dorp wordt een kanon op bestelling gesmeed: de helft vooraf, klaar in twee of drie dagen. Vaar je eerder weg, dan ben je het kanon en de aanbetaling kwijt. In een stad staat het kant-en-klaar en is het goedkoper.
+De dorpen voeren oorlog, en het ene helpen beledigt het andere. Het nieuws reist traag: eerst scheve blikken en geen handel, dan moet je weg, ze slaan of staan zelfs gewapend klaar. Geef, koop af, praat, vlucht of vecht: jij kiest.
+Met je groep achter je berooft niemand je. Toch beroofd? Klaag bij je vrienden: ze halen volk of delen met je. Na een oorlog kun je een deel terugkrijgen. Beide kanten helpen kost ook iets: beide vertrouwen je minder.
+Op moord en brandstichting staat gevangenis. Je loopt er zelf heen, naar het merkteken, met de bewaker naast je: sta je stil of sla je af, dan roept hij, daarna slaat hij. Zit je straf uit, werk haar overdag af, wrik met je handen een stam los of graaf je onder de muur door. De bewaker hoort geklop vlakbij en kijkt naar binnen.
+Kogels vlak bij het kanon: zo laad je sneller. Sjor ze vast met touw.
+Hou het ver van vuur. Sjor het vast met touw.
+Zoet water aan dek. Vul met een emmer, drink, blus brand.
+Zet hem bij struiken, ver van mensen en vuur, en leg er aas in. Vangt hazen, vossen, kippen en apen.
+Voor reeën en herten. Everzwijnen en wolven trekken de lus kapot.
+spreekt recht, dorp %s
+Nieuws
+Schepen
+Handel
+Hulp
+Oorlog
+Recht
+Je bent ver weg, de leiding heeft nu %s. Eerdere bevelen worden uitgevoerd, nieuwe horen ze als je terug bent
+Wat er de laatste dagen in het dorp is gebeurd
+Zeg wat er hierna gebouwd wordt. Rechts staat hoeveel materiaal er is en hoeveel er nodig is, wat ontbreekt halen ze
+Tik op een vrij schip om het op weg te sturen. Nieuw bouwen ze alleen wat ze hier al gezien hebben
+Kies de buren en tik dan op de waren: hoeveel we brengen en wat we ervoor terugnemen
+Buren onthouden goede daden: stuur ze eten, materiaal of mensen om te helpen
+Oorlog kost mensen en vertrouwen. Verlies je, dan betalen we schatting
+Hoor iedereen aan en beslis naar schuld. Veroordeel je een onschuldige of laat je een dief gaan, dan onthouden de mensen het
+Waar de nadruk ligt en hoeveel eten er blijft. Tik op iets om het te pakken of te geven
+Gezamenlijke voorraad: elke dag mag je wat pakken. Eigen spullen geef je ook hier, dat telt mee
+Volwassenen %d, kinderen %d
+Mannen %d, vrouwen %d
+Plaats voor gezinnen: %d
+Eten voor %s %s
+dagen
+Mensen: %s
+De vergadering is %s
+morgen
+over twee dagen
+Plaatsvervanger: %s
+Ambt neerleggen
+Zeker? Tik nog eens
+Ze kiezen een ander en jij blijft bewoner. Je goede naam lijdt er niet onder
+Jouw deel van het werk: %d van %d
+Ze kijken over %s %s. Eten, materiaal en hulp aan het dorp tellen mee
+Huis: meters hiervandaan: %d
+Je huis is nog in aanbouw, slaap bij het vuur
+Uit het dorp vertrekken
+Het huis gaat naar anderen, maar je goede naam blijft van jou
+Nog is alles rustig
+%d dagen geleden
+Nu en hierna
+Er wordt nu niets gebouwd
+Eerder
+Huizen
+Huishouding
+%s: %d%% klaar
+%s: bevel aangenomen
+Waar de nadruk ligt
+Eten bewaren voor %d %s
+Gezamenlijke voorraad: pakken
+Gepakt: %s
+Eigen spullen: geven
+Gegeven: %s
+Leeg
+Onze schepen
+Boot, %s m
+Schip, %d m
+op weg
+Zonder bevel varen ze niet uit
+Ze varen ook uit zichzelf uit
+We kennen nog geen buren
+Er gaat een schip, het draagt %d kg
+Ze dragen het op hun schouders, hoogstens %d kg
+. Gekozen: %d kg
+Niets
+Op weg sturen: opbrengst %d, uitgaven %d
+In onze kas %s, in die van hen %s
+Wat we verkopen
+ze geven %d
+Van hen kopen
+ze vragen %d
+Bevel aangenomen: ze maken zich klaar voor het dorp %s
+daar is honger, ze wachten op eten
+ze bouwen, materiaal en handen zijn welkom
+het ontbreekt ze aan niets, maar een geschenk is welkom
+Gekozene sturen
+Drie man hulp sturen, zonder lading
+Wat we sturen
+%s: bewoners: %d. Als het op vechten aankomt: %s
+Oorlog verklaren
+Echt verklaren? Tik nog eens
+De handel met hen stopt, hun vrienden keren zich af, onze mensen gaan morren
+De oorlog is verklaard
+Mensen ten strijde voeren
+Er gaan tot %d mensen mee. Winnen we, dan betalen ze schatting
+De mensen pakken de wapens en trekken op
+Geschenken: %s
+Vrede aanbieden
+Met geschenken stemmen ze eerder toe
+Vrede gesloten
+Er valt nu niets te berechten. Komt iemand met een geschil, dan roepen ze je
+Vragen: %s
+Buren ondervragen
+Buren
+Jouw beslissing: %s
+In vrede laten gaan
+Zes munten in de kas
+Hout kappen en bouwen voor iedereen
+Anderhalve dag achter slot
+Gaat weg en komt niet terug
+In de gevangenis zitten
+komt vrij over %s %s. Tik om vrij te laten
+Op weg sturen
+Naar de dichtstbijzijnde havens sturen
+Bevel aangenomen: ze laden en vertrekken dan. Je kunt mee, ga aan boord voor het vertrek
+Havens op volgorde
+We kennen nog geen havens
+Wat er mee moet, %d kg
+%s: pas op, een boom!
+omvergelopen door een stam
+ van de groep
+ van de bemanning
+van een ander
+, gespannen
+Aas: 
+Aas erin leggen
+. Mensen of vuur in de buurt: er komt geen dier
+. Kale plek: er is aas nodig
+. In de strik: 
+, al bedorven
+, spartelt
+Afmaken
+, voor niets dichtgeklapt
+, leeg
+Spannen
+, lus gescheurd
+Herstellen
+Meer dan %d strikken kun je niet langslopen: haal een oude weg
+Hier is het nat
+Te steil
+Een strik zet je onder de open lucht, op de grond
+Er staat al een strik in de buurt
+De strik heeft gevangen: %s!
+gestruikeld
+Over een strik gestruikeld
+Goede plek: hier komen dieren langs
+Mensen of vuur in de buurt: er komt geen dier

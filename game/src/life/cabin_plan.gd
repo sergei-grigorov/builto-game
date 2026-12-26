@@ -32,6 +32,10 @@ const ROOFING: Array[String] = ["thatch", "shingle", "tiles"]
 
 
 static func kind(id: String) -> Dictionary:
+	if Houses.BOOK.has(id):
+		var b: Dictionary = Houses.BOOK[id]
+		var fixed: bool = b.get("porch", "") in ["gallery", "portico"] or b.has("mez") or int(b.fl) == 1
+		return {"id": id, "n": Lang.t(b.n), "about": Lang.t(b.about), "walls": [b.skin[0]], "roofs": b.roof, "floors": int(b.fl) if fixed else maxi(3, int(b.fl)), "low": int(b.fl) if fixed else 2, "beds": [2, 3, 4], "book": true}
 	for q in KINDS:
 		if q.id == id:
 			return q
@@ -42,6 +46,17 @@ static func kind(id: String) -> Dictionary:
 static func tidy(o: Dictionary) -> Dictionary:
 	var k := kind(o.get("kind", "hut"))
 	o.kind = k.id
+	if k.has("book"):
+		if not o.get("roof", "") in k.roofs:
+			o.roof = k.roofs[0]
+		o.wall = k.walls[0]
+		o.size = clampi(int(o.get("size", 1)), 0, 2)
+		o.floors = clampi(int(o.get("floors", Houses.BOOK[k.id].fl)), int(k.low), int(k.floors))
+		o.n = clampi(int(o.get("n", 1)), 1, 5)
+		o.tone = posmod(int(o.get("tone", 0)), 4)
+		o.porch = false
+		o.cellar = bool(o.get("cellar", false))
+		return o
 	if not o.get("wall", "") in k.walls:
 		o.wall = k.walls[0]
 	if not o.get("roof", "") in k.roofs:
@@ -62,12 +77,37 @@ static func can_porch(o: Dictionary) -> bool:
 
 ## Сколько комнат в одном доме.
 static func units(o: Dictionary) -> int:
+	if Houses.BOOK.has(o.kind):
+		return _beds_of(o).size()
 	return int(o.size) + 2 if o.kind == "barrack" else int(o.floors)
 
 
 ## Сколько человек в нём ляжет.
 static func berths(o: Dictionary) -> int:
+	if Houses.BOOK.has(o.kind):
+		return _beds_of(o).reduce(func(a: int, b: int) -> int: return a + b, 0)
 	return units(o) * int(kind(o.kind).beds[int(o.size)])
+
+
+## Сколько кроватей встанет в каждой комнате дома из каталога.
+static func _beds_of(o: Dictionary) -> Array:
+	var q: Dictionary = Houses.BOOK[o.kind]
+	var key := "%s %d %d" % [o.kind, int(o.size), int(o.get("floors", q.fl))]
+	if not _berths.has(key):
+		_berths[key] = (HouseBuild.build({"kind": o.kind, "size": int(o.size) - 1, "floors": int(o.get("floors", q.fl))}).rooms as Array).map(_room_beds)
+	return _berths[key]
+
+
+static func _room_beds(r: Dictionary) -> int:
+	if r.use in ["hall", "shop"]:
+		return 0
+	var free := (r.half as Vector2).x * (r.half as Vector2).y * 4.0
+	for b: Rect2 in r.busy:
+		free -= b.get_area()
+	return clampi(int(free / 5.2), 1, 6)
+
+
+static var _berths: Dictionary = {}
 
 
 ## Одной строкой: «Каменный дом, 2 этажа».
@@ -88,6 +128,8 @@ static func level(_x: float, _z: float) -> float:
 
 ## Весь дом. gy(x, z) - земля в осях дома, считая от его пола. Возвращает {parts, rooms, foot, hx, hz, floors, step, ...}: см. _frame.
 static func make(o: Dictionary, gy: Callable = level, no := 0) -> Dictionary:
+	if Houses.BOOK.has(o.kind):
+		return _finish(_book(o, gy), o)
 	var h := {}
 	match str(o.kind):
 		"barrack":
@@ -121,14 +163,129 @@ static func make(o: Dictionary, gy: Callable = level, no := 0) -> Dictionary:
 			r.way = way
 	if o.get("cellar", false):
 		_cellar(h, gy)
+	return _finish(h, o)
+
+
+static func _finish(h: Dictionary, o: Dictionary) -> Dictionary:
+	var parts: Array = h.parts
 	for q: Array in parts:
 		(q[3] as Dictionary).nail = true
 		# Метка дома отряда. Балки и перемычки многоэтажного - дубовые: они вдвое крепче.
 		(q[3] as Dictionary).cab = 1 if q[0] != "beam" or int(h.floors) < 2 else 2 if (q[2] as Vector3).x > 0.6 else 4
 	parts.sort_custom(func(a: Array, b: Array) -> bool: return a[6] < b[6])
 	for r: Dictionary in h.rooms:
-		r.beds = int(kind(o.kind).beds[int(o.size)])
+		r.beds = int(kind(o.kind).beds[int(o.size)]) if not r.has("use") else _room_beds(r)
 	return h
+
+
+# --- дома из каталога, см. Houses
+
+
+## Дом каталога на этом месте: этапы стройки, фундамент под домом и крыльцом, ступени до земли и дорога из каждой комнаты на улицу.
+static func _book(o: Dictionary, gy: Callable) -> Dictionary:
+	var ask := {"kind": o.kind, "tone": o.get("tone", 0), "size": int(o.size) - 1, "floors": o.floors, "roof": o.roof}
+	for k: String in ["paint", "leaf"]:
+		if str(o.get(k, "")) != "":
+			ask[k] = o[k]
+	var b := HouseBuild.build(ask)
+	var w: float = b.w
+	var d: float = b.d
+	var lift: float = b.lift
+	var fore: float = b.fore
+	var inn := 0.0 if b.logs else Arch.T * 0.5
+	var h := _frame(w * 0.5 - inn, d * 0.5 - inn, int(b.floors) + (1 if float(b.mez) > 0.0 else 0), float(b.H))
+	h.book = o.kind
+	for q: Array in b.out:
+		if q[0] in MOVABLE:
+			continue
+		_put(h, q, q[4], q[5], q[6])
+	h.ridge = b.ridge
+	h.top = b.top
+	if b.mat == "flat":
+		h.ry = float(b.top) + 0.9
+	else:
+		h.slope = float(b.rise) / ((w if b.ridge == "z" else d) * 0.5)
+		h.ry = float(b.top) + float(b.rise) + 0.18
+	if lift <= 0.0:
+		_base(h, gy)
+		if fore > 1.0:
+			# Под крыльцом и верандой - свой каменный цоколь.
+			var x := (b.rooms[0].door as Vector3).x if Houses.BOOK[o.kind].porch == "porch" else 0.0
+			var half := 1.25 if Houses.BOOK[o.kind].porch == "porch" else w * 0.5 if Houses.BOOK[o.kind].porch != "portico" else 2.95
+			var low := 0.0
+			for px: float in [x - half, x, x + half]:
+				for pz: float in [-d * 0.5 - fore, -d * 0.5 - fore * 0.4]:
+					low = minf(low, gy.call(px, pz))
+			var hh := -low + 0.55
+			_put(h, Blueprint._p("block", Vector3(x, -hh * 0.5 - 0.02, -d * 0.5 - fore * 0.5 - 0.06), Vector3(half * 2.0, hh, fore + 0.06)), "base", 0, 5.0)
+	else:
+		for q: Array in h.parts:
+			if q[4] in ["floor", "porch"]:
+				_reach(q, gy)
+	var out := _out_of(h, b, gy, -d * 0.5 - maxf(fore, inn + RIM if lift <= 0.0 else 0.0))
+	for i in (b.rooms as Array).size():
+		var r: Dictionary = (b.rooms[i] as Dictionary).duplicate(true)
+		r.way = _indoors(b, i, out)
+		r.low = i == 0
+		h.rooms.append(r)
+	h.front = maxf(h.front, fore)
+	h.foot = Rect2(-w * 0.5 - 0.6, -d * 0.5 - fore - 1.3, w + 1.2, d + fore + 1.9).merge(h.foot)
+	if o.get("cellar", false):
+		_cellar(h, gy)
+	return h
+
+
+## От входной двери до земли: по крыльцу и ступеням. z - край крыльца. Ступени тут же и ставит.
+static func _out_of(h: Dictionary, b: Dictionary, gy: Callable, z: float) -> Array:
+	var door: Vector3 = b.rooms[0].door
+	var x := door.x
+	var out: Array = [door + Vector3(0, 0, 0.9), Vector3(x, float(b.lift) + 0.06, z + 0.2)]
+	if float(b.lift) > 0.0:
+		var foot := z - 2.35
+		out.append_array([Vector3(x, float(b.lift) + 0.06, z - 0.05), Vector3(x, -0.05, z - 2.0), Vector3(x, gy.call(x, foot - 0.4) + 0.05, foot - 0.4)])
+		h.foot = (h.foot as Rect2).merge(Rect2(x - 0.9, foot - 0.6, 1.8, 1.5))
+		return out
+	var n := 1
+	var drop: float = -minf(gy.call(x, z - 0.4), gy.call(x, z - 0.9))
+	for i in 3:
+		n = maxi(1, ceili((drop + 0.06) / 0.25) - 1)
+		drop = -gy.call(x, z - n * TREAD - 0.3)
+	var rise := (drop + 0.06) / (n + 1)
+	for k in range(1, n + 1):
+		var y := 0.06 - rise * k
+		var low: float = gy.call(x, z - k * TREAD) - 0.35
+		_put(h, Blueprint._p("block", Vector3(x, (y + low) * 0.5, z - (k - 0.5) * TREAD), Vector3(1.6, y - low, TREAD)), "porch", 0, (n - k) * 0.1)
+	var end := z - n * TREAD - 1.0
+	out.append_array([Vector3(x, -drop + 0.05, z - n * TREAD - 0.25), Vector3(x, gy.call(x, end) + 0.05, end)])
+	h.front = maxf(h.front, -float(h.hz) - (z - n * TREAD))
+	h.foot = (h.foot as Rect2).merge(Rect2(x - 0.9, end, 1.8, 1.0))
+	return out
+
+
+## Дорога из комнаты i до улицы: через сени, по лестнице вниз этаж за этажом.
+static func _indoors(b: Dictionary, i: int, out: Array) -> PackedVector3Array:
+	var r: Dictionary = b.rooms[i]
+	var way: Array = []
+	if r.get("inner", false):
+		var m: Vector3 = r.door
+		var s := signf((r.c as Vector3).x - m.x)
+		way = [m + Vector3(s * 0.75, 0, 0), m - Vector3(s * 0.55, 0, 0)]
+	elif r.has("start"):
+		var sx: Vector2 = b.sx
+		var sz: float = b.sz
+		var H: float = b.H
+		var y := (r.c as Vector3).y
+		var n := roundi((y - 0.06 - float(b.lift)) / H)
+		way = [r.start]
+		for f in range(n, 0, -1):
+			way.append_array([Vector3(sx.y - 0.42, y, sz), Vector3(sx.y + 0.05, y, sz), Vector3(sx.x, y - H, sz), Vector3(sx.x + 0.45, y - H, sz)])
+			y -= H
+			if f > 1:
+				way.append_array([Vector3(sx.x + 0.45, y, sz - 1.15), Vector3(sx.y - 0.42, y, sz - 1.15)])
+			else:
+				way.append(Vector3(sx.x + 0.45, y, sz - 1.15))
+	way.append_array(out)
+	return PackedVector3Array(way)
 
 
 ## Деталь на свой этап. y - от пола своего этажа.
@@ -179,7 +336,7 @@ static func _sort_house(h: Dictionary, list: Array, storey: int, high: float, la
 	var y0 := storey * float(h.step)
 	for q: Array in list:
 		var y := (q[1] as Transform3D).origin.y - y0
-		if q[0] in MOVABLE:
+		if q[0] in MOVABLE or (q[3] as Dictionary).has("room"):
 			continue
 		if q[0] in ["door", "window", "shutter"]:
 			_put(h, q, "fit", storey, 0.0 if q[0] == "door" else 0.2)
@@ -637,6 +794,8 @@ static func cost(item: String, s: Vector3) -> Array:
 			return ["log", 0.3]
 		"plank", "plank_dark":
 			return ["plank", maxf(0.2, s.x * s.z / 0.55)]
+		"sailcloth":
+			return ["fiber", 4.0]
 		"thatch":
 			return ["fiber", maxf(0.3, s.x * s.z * 0.9)]
 		"shingle":

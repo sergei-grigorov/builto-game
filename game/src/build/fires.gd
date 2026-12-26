@@ -335,7 +335,8 @@ func strike(p: Vector3) -> void:
 func save() -> Array:
 	var out := []
 	for f in list:
-		out.append(f.save())
+		if not f.lot:
+			out.append(f.save())
 	return out
 
 

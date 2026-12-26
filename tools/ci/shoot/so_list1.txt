@@ -1,0 +1,2 @@
+cat1 460 340 4 q,b,d,e "a|lkurna0;a|lizba1;a|lfive0;a|lmezon0;a|lhata0;a|scottage1;a|lcruck1"
+far1 300 220 7 q "a|lkurna0;a|lizba1;a|lfive0;a|lmezon0;a|lhata0;a|scottage1;a|lcruck1;b|lkurna0;b|lizba1;b|lfive0;b|lmezon0;b|lhata0;b|scottage1;b|lcruck1;c|lkurna0;c|lizba1;c|lfive0;c|lmezon0;c|lhata0;c|scottage1;c|lcruck1"

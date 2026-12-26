@@ -1,0 +1,2 @@
+cat4 460 340 4 q,b,d,e "a|sshop1;a|smaster2;a|srent0;a|strade1;a|lcreole2;a|sgallery0;a|lmanor0"
+far4 300 220 7 q "a|sshop1;a|smaster2;a|srent0;a|strade1;a|lcreole2;a|sgallery0;a|lmanor0;b|sshop1;b|smaster2;b|srent0;b|strade1;b|lcreole2;b|sgallery0;b|lmanor0;c|sshop1;c|smaster2;c|srent0;c|strade1;c|lcreole2;c|sgallery0;c|lmanor0"

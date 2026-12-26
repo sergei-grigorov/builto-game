@@ -1,0 +1,2 @@
+cat2 460 340 4 q,b,d,e "a|lcape2;a|sfarm0;a|schalet0;a|lfisher0;a|lpile0;a|llongpile1;a|lmud0"
+far2 300 220 7 q "a|lcape2;a|sfarm0;a|schalet0;a|lfisher0;a|lpile0;a|llongpile1;a|lmud0;b|lcape2;b|sfarm0;b|schalet0;b|lfisher0;b|lpile0;b|llongpile1;b|lmud0;c|lcape2;c|sfarm0;c|schalet0;c|lfisher0;c|lpile0;c|llongpile1;c|lmud0"

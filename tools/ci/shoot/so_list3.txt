@@ -1,0 +1,2 @@
+cat3 460 340 4 q,b,d,e "a|sterrace0;a|scourt1;a|stimber0;a|sguild2;a|sdutch0;a|sbrick0;a|sburgher0"
+far3 300 220 7 q "a|sterrace0;a|scourt1;a|stimber0;a|sguild2;a|sdutch0;a|sbrick0;a|sburgher0;b|sterrace0;b|scourt1;b|stimber0;b|sguild2;b|sdutch0;b|sbrick0;b|sburgher0;c|sterrace0;c|scourt1;c|stimber0;c|sguild2;c|sdutch0;c|sbrick0;c|sburgher0"

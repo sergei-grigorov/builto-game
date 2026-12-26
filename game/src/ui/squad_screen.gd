@@ -199,7 +199,7 @@ func _show() -> void:
 		_note.text += Lang.t(". Готовят: %s") % _s.goal_note()
 	if _s.trips.note() != "":
 		_note.text += ". " + _s.trips.note()
-	if _s.foray.on():
+	if _s.foray.note() != "":
 		_note.text += ". " + _s.foray.note()
 	if _s.cabins.note() != "":
 		_note.text += ". " + _s.cabins.note()
@@ -251,7 +251,6 @@ func _show() -> void:
 		_trades(ship)
 	if one_place:
 		_order_rows()
-	_rows(Lang.t("Одежда"), [[Lang.t("Форма: %s") % Dress.FORM[str(_s.form.get("f", ""))], func() -> void: G.hud.open("dress", {"s": _s}), not _s.form.is_empty()]], 1)
 	_serve()
 	if not one_place:
 		_part()

@@ -53,6 +53,38 @@ static func _quays(p: Dictionary) -> Array:
 	return [[G.arr_xf(p.xf), float(p.len)]] + (p.get("wings", []) as Array).map(func(q: Array) -> Array: return [G.arr_xf(q[0]), float(q[1])])
 
 
+static var _paves: Array = []  # мостовые и пирсы вокруг: [обратный кадр, полудлина, от, до, высота, середина]
+static var _paves_t := -1
+
+## Высота мостовой или пирса над этой точкой, -INF - их тут нет. Дальние идут без столкновений, и без этого уходили под набережную.
+static func pave(p: Vector3) -> float:
+	var now := Time.get_ticks_msec()
+	if _paves_t < 0 or now > _paves_t or now < _paves_t - 5000:
+		_paves_t = now + 1000
+		_paves.clear()
+		for id: String in G.folk._live if G.folk else {}:
+			var v: Dictionary = G.folk.villages.get(id, {})
+			var port := _port(v)
+			if not port.has("len") or dead(v):
+				continue
+			for q: Array in _quays(port):
+				var f: Transform3D = q[0]
+				_paves.append([f.affine_inverse(), float(q[1]) * 0.5, -0.2, Port.DEEP, f.origin.y, f.origin])
+			for q: Dictionary in _piers(port):
+				var a := G.vec(q.root)
+				var b := G.vec(q.tip)
+				var x := Transform3D(Basis.looking_at((b - a) * Vector3(1, 0, 1)), a)
+				_paves.append([x.affine_inverse(), float(q.wide) * 0.5, -G.flat(a).distance_to(G.flat(b)), 0.3, a.y, a])
+	var best := -INF
+	for q: Array in _paves:
+		if absf((q[5] as Vector3).x - p.x) > 90.0 or absf((q[5] as Vector3).z - p.z) > 90.0:
+			continue
+		var o: Vector3 = q[0] * p
+		if absf(o.x) < float(q[1]) and o.z > float(q[2]) and o.z < float(q[3]):
+			best = maxf(best, float(q[4]))
+	return best
+
+
 ## На каком пирсе стоит точка: номер или -1.
 static func _pier_of(p: Dictionary, o: Vector3) -> int:
 	var list := _piers(p)
