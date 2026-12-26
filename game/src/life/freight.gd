@@ -324,10 +324,6 @@ static func _stands(v: Dictionary, s: Vehicle, level: float) -> Array:
 			side *= 1.0 if side.dot(c - a) >= 0.0 else -1.0
 			for i in ceili(a.distance_to(b)):
 				out.append([a + d * i + side * (float(q.wide) * 0.5 - 0.5), [a - d * 1.0, a + d * i]])
-			var half := Dockside._head(p, Dockside._piers(p).find(q))
-			if half > 0.0:
-				for k: float in [-1.0, 0.5, 2.0]:  # площадка на конце пирса
-					out.append([b + d * k + side * (half - 0.6), [a - d * 1.0, b + d * k]])
 		for q: Array in Dockside._quays(p):
 			var f: Transform3D = q[0]
 			for i in ceili(float(q[1]) / 1.5):

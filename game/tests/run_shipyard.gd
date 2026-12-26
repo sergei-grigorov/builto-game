@@ -1011,11 +1011,11 @@ func _height(t: Node, model: String, l: float) -> void:
 			var worst := 9.0
 			for z: float in [-0.22, -0.1, 0.02, 0.13, 0.24]:
 				for x: float in [0.0, 0.7, -0.7]:
-					var from := v.global_transform * Vector3(x, float(all[i].y) + 0.35, v._len * z)  # выше решётки: она лежит на комингсе
+					var from := v.global_transform * Vector3(x, float(all[i].y) + 0.1, v._len * z)
 					var h := G.ray(from, from + v.global_basis.y * 6.0, G.LAYER_VEHICLE)
 					var q := v.piece_at(h.shape) if not h.is_empty() and h.collider == v else null
 					if q and q.data.get("form", "") in ["deck", "grate"] or q and q.data.has("beam"):
-						worst = minf(worst, (h.position as Vector3).distance_to(from) + 0.35)
+						worst = minf(worst, (h.position as Vector3).distance_to(from) + 0.1)
 			out.append(snappedf(worst, 0.01))
 		return out
 	var P := G.player
@@ -1033,11 +1033,11 @@ func _height(t: Node, model: String, l: float) -> void:
 	var got: Array = clear.call(v)
 	t.ok(got.size() > 0 and got.min() > 2.04, "%s деревни: в рост под каждой палубой: %s" % [model, str(got)])
 	var tiers := Berth.levels(v)
-	var steps := v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "ladder" and p.data.get("part", "") == "hatch")
+	var steps := v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "ladder")
 	if v._len > 9.0:
 		var main: Dictionary = tiers.filter(func(l_: Dictionary) -> bool: return (l_.wide as Dictionary).size() > v._len * 2.4)[-1]
 		var hops := Berth.stairs(v, main, tiers[0], Vector3.ZERO)
-		t.ok(hops.size() == tiers.find(main) and steps.size() >= hops.size(), "%s: лестниц %d, дорога с главной палубы в трюм в %d пролёта, настилов %d" % [model, steps.size(), hops.size(), tiers.size()])
+		t.ok(hops.size() == tiers.find(main) and steps.size() == hops.size(), "%s: лестниц %d, дорога с главной палубы в трюм в %d пролёта, настилов %d" % [model, steps.size(), hops.size(), tiers.size()])
 	print("   на воде: y ", snappedf(v.global_position.y, 0.01), " прямо ", snappedf(v.global_basis.y.y, 0.001), " масса ", int(v.mass), " камней ", int(v._stones), " объём ", snappedf(v._room, 0.1), " середина тяжести ", snappedf(v.center_of_mass.y, 0.01), " вода ", snappedf(v.water, 0.01))
 	t.ok(v.global_basis.y.y > 0.97 and v.water < v._room * 0.02 and v._stones > 500.0, "стоит ровно, сухо, с балластом")
 	v.lost = true

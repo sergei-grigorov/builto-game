@@ -243,7 +243,6 @@ static func _hand_ship(s: Squad, m: Dictionary, stay: bool) -> String:
 			q.queue_free()
 	s.court.runs_clear()
 	s.mates.clear()
-	s.rest.clear()
 	s.vessel = null
 	s._vessel_at = Vector3.INF
 	s.go = false

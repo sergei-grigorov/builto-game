@@ -401,7 +401,7 @@ func tick() -> void:
 		weather(v, p, 1.0)
 	if not seen and gone > 0.0 and gone < 30.0:
 		# Никого не видно: выпито и принесено по часам.
-		var l := minf(gone, 6.0) * DAY * s.heads()
+		var l := minf(gone, 6.0) * DAY * s.mates.size()
 		for p in Stock.all(v, "waterbutt"):
 			var k := minf(l, float(p.data.st.get("water", 0.0)))
 			if not p.data.st.get("salt", false):
@@ -557,7 +557,7 @@ func _assign(mind: Mate, q: Person) -> Dictionary:
 		return {}
 	var war := s.mend.battle()
 	# Незакреплённое перед штормом и в шторм - первым делом.
-	for p in v.sort("fix:lashed").duplicate():
+	for p in v.parts:
 		if Adrift.loose(p) and (p.data.get("stock", false) or brewing()) and not jobs.any(func(j: Dictionary) -> bool: return j.k == "tie" and is_same(j.p_, p)):
 			var n := Stock.ropes(p.data.st)
 			if s.mend.have("rope") >= n:

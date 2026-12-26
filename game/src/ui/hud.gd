@@ -87,15 +87,15 @@ func open(what: String, arg: Variant = null) -> void:
 		"village":
 			screen = VillageScreen.new()
 			(screen as VillageScreen).setup(arg)
+		"dress":
+			screen = DressScreen.new()
+			(screen as DressScreen).setup(arg)
 		"squad":
 			screen = SquadScreen.new()
 			(screen as SquadScreen).who = arg
 		"ship":
 			screen = ShipScreen.new()
 			(screen as ShipScreen).s = arg
-		"kinds":
-			screen = KindScreen.new()
-			(screen as KindScreen).setup(arg)
 		"order":
 			screen = OrderScreen.new()
 			(screen as OrderScreen).setup(arg.s, arg.who)

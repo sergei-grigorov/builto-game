@@ -66,7 +66,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.data.has("keel")).size() > 40, "не развалилось")
 	var helm: Build.Piece = null
 	for p: Build.Piece in G.build.parts.values():
-		if p.item == "helm" or p.data.get("form", "") == "rudder" and p.data.get("tiller", false):
+		if p.item == "helm":
 			helm = p
 	Vehicle.launch(helm)
 	await t.sec(3.0)
@@ -78,7 +78,7 @@ func run(t: Node, seed_v: int) -> void:
 	w.global_position = Vector3(s.x, 0.4, s.z)
 	await t.sec(2.0)
 	for p in w.parts:
-		if p.item == "helm" or p.data.get("form", "") == "rudder" and p.data.get("tiller", false):
+		if p.item == "helm":
 			w.board(w.piece_at(w.shape_owner_get_shape_index(p.owner_id, 0)))
 	await t.sec(0.6)
 	P.yaw = 0.0

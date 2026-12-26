@@ -360,7 +360,7 @@ func _drinks(s: Squad, v: Vehicle) -> void:
 	var n := Hold.count(v, "bucket_water")
 	if n < 1:
 		return
-	_dry += (s.heads() + 1) * DRINK * 2.0 * G.sky.speed / Sky3D.DAY
+	_dry += (s.mates.size() + 1) * DRINK * 2.0 * G.sky.speed / Sky3D.DAY
 	while _dry >= SIPS and n > 0:
 		_dry -= SIPS
 		n -= 1
@@ -372,7 +372,7 @@ func _drinks(s: Squad, v: Vehicle) -> void:
 func _water(s: Squad, v: Vehicle) -> bool:
 	if not v.has_meta("wet"):
 		return false  # воды с собой не брали
-	var d := (Hold.count(v, "bucket_water") * SIPS - _dry) / (DRINK * (s.heads() + 1))
+	var d := (Hold.count(v, "bucket_water") * SIPS - _dry) / (DRINK * (s.mates.size() + 1))
 	if d > LOW:
 		return false
 	var acts := []

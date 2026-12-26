@@ -26,6 +26,16 @@ func _ready() -> void:
 	visible = false
 
 
+## Наряд по должности: то же тело, что у людей, без головы.
+func don(s: Dictionary) -> void:
+	if not Dress.ready():
+		return
+	_sk.become(Dress.key(s.set, false, "-", "m"))
+	_sk.mi.set_instance_shader_parameter("pants", Color(str(s.legs)))
+	_sk.mi.set_instance_shader_parameter("hat", Color(str(s.hat)))
+	_sk.mi.set_instance_shader_parameter("shirt", Color(str(s.top)))
+
+
 func shirt(c: Color) -> void:
 	_sk.mi.set_instance_shader_parameter("shirt", c)
 
@@ -37,7 +47,7 @@ func face(yaw: float) -> void:
 
 ## o - где стоят ступни, look - куда смотрит игрок, eye - высота глаз.
 func follow(p: Player, o: Vector3, eye: float, dt: float) -> void:
-	var how := "ride" if p.mount else "row" if p.vehicle and p.vehicle.at_oars() else p.rest if p.rest != "" else "stand"
+	var how := "ride" if p.mount else "row" if p.vehicle and p.vehicle.rows.size() > 0 else p.rest if p.rest != "" else "stand"
 	visible = p._zoom > 60.0 and not p.in_water and (how != "stand" or p.pitch < -0.45)
 	if not visible:
 		_yaw = p.yaw

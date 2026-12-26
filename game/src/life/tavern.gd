@@ -543,7 +543,7 @@ class Headsman extends Brain:
 			a.label += "\n" + Lang.t("Отпущу осуждённого за материал деревне, мерок: %d") % int(Jail.RANSOM)
 			return true
 		a.list.append(Acts.act(Lang.t("Выкупить осуждённого: %s") % ", ".join(pay.map(func(e: Array) -> String: return "%s %d" % [Lang.low(Items.title(e[0])), e[1]])), pay[0][0], "put", 0.6, func() -> void:
-			if Complement.crowded(G.folk.squad):
+			if G.folk.squad.mates.size() >= Squad.MOST:
 				G.say(Lang.t("Больше людей не прокормить"), "bad")
 				return
 			house.buy_out(q.village, pay)

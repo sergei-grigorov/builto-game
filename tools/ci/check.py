@@ -369,6 +369,14 @@ def shoot(name):
         except ProcessLookupError:
             pass
     text = open(log, encoding="utf-8", errors="replace").read()
+    if "SHEET=1" in extra:  # склейки вместо отдельных кадров: забрать их вдесятеро легче
+        pics = sorted(glob.glob(f"{shots}/*.jpg"))
+        tag = "_".join([name, *extra]).replace("=", "").replace("_SHEET1", "")
+        for i in range(0, len(pics), 24):
+            subprocess.run(["montage", "-label", "%t", *pics[i:i + 24], "-tile", "3x8", "-geometry", "640x288+2+2", "-pointsize", "14", "-quality", "80", f"{shots}/sheet_{tag}_{i // 24}.jpg"], check=False)
+        if glob.glob(f"{shots}/sheet_*.jpg"):
+            for q in pics:
+                os.remove(q)
     n = len(glob.glob(f"{shots}/*.jpg"))
     errs = errors(text)
     print(f"СНЯТО|{' '.join([name, *extra])}|кадров {n}|{'сценарий дошёл' if fine else 'сценарий не дошёл' if ready else 'игра не поднялась'}|загрузка {int(t1)} с|всего {int(time.monotonic() - t)} с|{'; '.join(errs)[:400]}", flush=True)
