@@ -22,7 +22,7 @@ var _again := 0  # сколько кадров ещё снимать: в пер�
 
 
 static func key_of(q: Dictionary) -> String:
-	return "%s %s %s %d %d %s %s %s %s %s" % [q.kind, q.wall, q.roof, q.size, q.floors, q.porch, q.cellar, q.get("tone", 0), q.get("paint", ""), q.get("leaf", "")]
+	return "%s %s %s %d %d %s %s" % [q.kind, q.wall, q.roof, q.size, q.floors, q.porch, q.cellar]
 
 
 ## Модель и чертёж этого дома на ровном месте. Лепит рабочий поток; пока не готово - пусто.

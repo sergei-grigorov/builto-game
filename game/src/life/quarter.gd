@@ -52,40 +52,35 @@ static func style_of(key: String) -> String:
 	return Ruins.plain(key).substr(1).rstrip("0123456789")
 
 
-## Детали дома: начало - середина пола, фасад в -z.
-static func pieces(key: String) -> Array:
+## Детали дома: начало - середина пола, фасад в -z. lot - номер участка: снаружи дома одного вида одинаковы, а внутри у каждого своё.
+static func pieces(key: String, lot := 0) -> Array:
 	if Ruins.stage(key) >= 0:
 		return Ruins.pieces(key)
-	if Houses.has(key):
-		return Houses.pieces(key)
 	var i := int(key.right(1))
+	var no := i + lot % 12 * 5
 	var out: Array
 	if key[0] == "s":
 		var q: Array = STONE[i]
-		out = Port.house(q[0], DEPTH, q[1], Port.FACADE[q[2]], q[3], i)
+		out = Port.house(q[0], DEPTH, q[1], Port.FACADE[q[2]], q[3], no)
 	else:
 		var st: Dictionary = Folk.STYLE[style_of(key)]
 		match style_of(key):
 			"tent":
 				out = Blueprint.tent()
 			"stilt":
-				out = Blueprint.stilt(4.4, 3.8, i)
+				out = Blueprint.stilt(4.4, 3.8, no)
 			_:
-				out = Blueprint.tall(st.wall, st.roof, 6.0, 4.6, {"adobe": 2.4, "block": 2.52}.get(st.wall, 2.4), 2, 0, i) if i == 3 else Blueprint.house(st.wall, st.roof, [4.6, 5.2, 5.8][i % 3], 4.2, 2.4, 0, i)
+				out = Blueprint.tall(st.wall, st.roof, 6.0, 4.6, {"adobe": 2.4, "block": 2.52}.get(st.wall, 2.4), 2, 0, no) if i == 3 else Blueprint.house(st.wall, st.roof, [4.6, 5.2, 5.8][i % 3], 4.2, 2.4, 0, no)
 	return Blueprint.shutters(out.filter(func(q: Array) -> bool: return q[0] != "chest" or (q[3] as Dictionary).has("room")), i)
 
 
 static func size_of(key: String) -> Vector2:
-	if Houses.has(key):
-		return Houses.size(Houses.id_of(key))
 	if key[0] == "s":
 		return Vector2(STONE[int(key.right(1))][0], DEPTH)
 	return Vector2(6.0, 5.6) if key.ends_with("3") else Vector2(5.2, 4.8)
 
 
 static func tall_of(key: String) -> float:
-	if Houses.has(key):
-		return Houses.high(Houses.id_of(key))
 	return (2.8 * int(STONE[int(key.right(1))][1]) + 3.0) if key[0] == "s" else 7.4 if key.ends_with("3") else 4.8
 
 
@@ -119,10 +114,6 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 			continue
 		if windows or not d.has("part") or d.part.get("fix", "") != "" and q[0] != "barrel":
 			continue
-		if (q[3] as Dictionary).has("trim"):
-			var own: Array = Trims.clad(xf, size, q[3])
-			_add(v, n, c, uv, G.mesh(own[0]), own[1][0], xf.basis, _dye(q[3].paint, G.mesh(own[0]), own[0]) if q[3].has("paint") else Color.WHITE)
-			continue
 		var m: Mesh = G.mesh("p_gore" if (q[3] as Dictionary).has("gore") and G.has_mesh("p_gore") else Build.far_mesh(q[0], d.part.mesh))
 		if m == null:
 			continue
@@ -138,15 +129,6 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 		if not brickwork.is_empty() and MASONRY.has(q[0]) and _stone(v, n, c, uv, brickwork, q, tint):
 			continue
 		_add(v, n, c, uv, m, xf * Transform3D(Basis.from_scale(size if not d.part.get("real", false) else Vector3.ONE), Vector3.ZERO if not d.part.get("real", false) else Vector3(0, -size.y * 0.5, 0)), xf.basis, tint)
-		if q[3].has("skin"):
-			var brick: Array = Trims.clad(xf, size, q[3])
-			var face := xf.basis.z.normalized() * float(q[3].get("out", -1))
-			if face.z < -0.7:
-				for x: Transform3D in brick[1]:
-					_add(v, n, c, uv, G.mesh(brick[0]), x, x.basis, Color.WHITE)
-			else:
-				# Кирпичи поштучно - только по фасаду: бока и зад издали стоят в тени соседей.
-				_quad(v, n, c, uv, Transform3D(Basis(Vector3.UP.cross(face), Vector3.UP, face), xf.origin + face * (size.z * 0.5 + 0.004)), size.x, size.y, HouseBuild._shade("brick_" + str(q[3].skin), ""), 28.0)
 		if q[0] == "sailcloth" and q[3].has("awn") and G.has_mesh("p_awn0"):
 			var skin: Array = Build.clad(q[0], xf, size, q[3])
 			for x: Transform3D in skin[1]:
@@ -256,11 +238,6 @@ static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 	var size: Vector3 = q[2]
 	var win: bool = q[0] == "window"
 	var side := float((q[3] as Dictionary).get("out", 0))
-	if Sashes.of(q[3]):
-		var faces: Array = [side] if side != 0.0 else [-1.0, 1.0]
-		for e: float in faces:
-			Sashes.far(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, 0.0 if e > 0.0 else PI), Vector3.ZERO), size, win, q[3], flat)
-		return
 	var rim := Color("f1e3c6") if win else Color("c27d45")
 	var fill := Color("7fb6c9") if win else Color("cc864a")
 	var shut: Variant = Fitted.SHUT[int(q[3].shut) % Fitted.SHUT.size()] if win and (q[3] as Dictionary).has("shut") else null
@@ -419,9 +396,7 @@ static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
 		elif (q[3] as Dictionary).has("quoin") and not bare_:
 			for e in 2:
 				_quad(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, e * PI * 0.5), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(-0.06 if e == 0 else 0.06, 0, 0.20)), 0.52, (q[2] as Vector3).y, PALE, 0.0)
-	if Houses.has(key):
-		_volumes(v, n, c, uv, Houses.blocks(key), bare_)
-	elif key[0] == "s":
+	if key[0] == "s":
 		var p: Array = STONE[int(key.right(1))]
 		var w: float = p[0]
 		_walls(v, n, c, uv, 0.0, 2.8, w - 0.05, DEPTH - 0.05, Color("dcd4c8"), 28.0)
@@ -451,33 +426,6 @@ static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
 				_box(v, n, c, uv, q[1], q[2], Color("a97b4c"), 12.0)
 	_nook(v, n, c, _eave(list))
 	return _done(v, n, c, uv)
-
-
-## Стены и фронтоны дома из каталога по его объёмам.
-static func _volumes(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, blocks: Array, bare_: bool) -> void:
-	for b: Array in blocks:
-		var r: Rect2 = b[0]
-		var from := v.size()
-		var w := r.size.x
-		var d := r.size.y
-		if b[7] == "log" and not bare_:
-			_crowns(v, n, c, uv, float(b[2]) - float(b[1]), w, d, 0.0)
-		else:
-			_walls(v, n, c, uv, 0.0, float(b[2]) - float(b[1]), w - 0.04, d - 0.04, b[3], b[4])
-		if float(b[5]) > 0.0:
-			var high := float(b[2]) - float(b[1])
-			if b[6] == "z":
-				_roof_ends(v, n, c, uv, w - 0.04, d - 0.04, high, b[5], b[3], b[4])
-			else:
-				var at := v.size()
-				_roof_ends(v, n, c, uv, d - 0.04, w - 0.04, high, b[5], b[3], b[4])
-				var turn := Basis(Vector3.UP, PI * 0.5)
-				for i in range(at, v.size()):
-					v[i] = turn * v[i]
-					n[i] = turn * n[i]
-		var o := Vector3(r.get_center().x, b[1], r.get_center().y)
-		for i in range(from, v.size()):
-			v[i] += o
 
 
 ## Остатки дома издалека: только крупные куски.
@@ -593,7 +541,7 @@ static func _make(key: String, list: Array) -> Array:
 		return [model(Ruins.plain(key))[0], model(Ruins.plain(key))[1], _nothing(), model(Ruins.plain(key))[3]]
 	# Обстановки и бочек внутри снаружи не видно.
 	list = list.filter(func(q: Array) -> bool: return q[0] != "barrel") if n < 0 else list
-	return [bake(list, false, _foot(key) if (key[0] != "s" or Houses.has(key)) and not bare(key) else Vector2.ZERO), shell(key, list), bake(list, true), shell(key, list, true)] if n < 0 else [bake(list), _heap(list), _nothing(), _heap(list)]
+	return [bake(list, false, _foot(key) if key[0] != "s" and not bare(key) else Vector2.ZERO), shell(key, list), bake(list, true), shell(key, list, true)] if n < 0 else [bake(list), _heap(list), _nothing(), _heap(list)]
 
 
 static var _cooking := ""  # какую модель сейчас лепит рабочий поток
@@ -632,12 +580,8 @@ static func _ready_for(list: Array) -> bool:
 	if got > 0:
 		return false
 	for q: Array in list:
-		if q.size() > 3 and (q[3] as Dictionary).has("room"):
+		if (q[3] as Dictionary).has("room"):
 			continue  # обстановку снаружи не видно
-		var own := "" if q.size() < 4 else str(q[3].get("trim", "brick_" + str(q[3].skin) if q[3].has("skin") else ""))
-		if own != "":
-			var name := Trims.ready(own)
-			got += int(_prime(G.mesh(name), name))
 		var d: Dictionary = Items.get_def(q[0])
 		if d.has("part"):
 			got += int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), d.part.mesh)) + int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), q[0]))
@@ -719,7 +663,7 @@ static func xf(l: Array) -> Transform3D:
 
 ## Чум и дом на сваях стоят прямо на земле: ни цоколя, ни плиты под ними нет.
 static func bare(key: String) -> bool:
-	return key[0] != "s" and style_of(key) in ["tent", "stilt", "pile", "longpile"]
+	return key[0] != "s" and style_of(key) in ["tent", "stilt"]
 
 
 ## Высота такого дома: середина по его следу, чум - чуть глубже, чтобы полог доставал до земли и ниже по склону.
@@ -1127,7 +1071,7 @@ func _open(t: Town, i: int) -> void:
 	if not bare(l[4]):
 		todo.append(["ashlar" if (l[4] as String)[0] == "s" else "block", f * Transform3D(Basis.IDENTITY, _base(l).origin), _base(l).basis.get_scale(), {}])
 	var warm := []
-	for q: Array in pieces(l[4]):
+	for q: Array in pieces(l[4], i):
 		if (q[3] as Dictionary).has("fire"):
 			warm.append([q[0], f * (q[1] as Transform3D), q[3]])
 			continue
@@ -1141,16 +1085,12 @@ static func _base(l: Array) -> Transform3D:
 	var h := float(l[5]) + 0.05
 	var stone: bool = (l[4] as String)[0] == "s"
 	var walk := 1.5 if stone else 0.0
-	if Houses.has(l[4]):
-		walk = maxf(walk, Houses.fore(Houses.id_of(l[4])))
 	var s := _foot(l[4])
 	return Transform3D(Basis.from_scale(Vector3(s.x, h, s.y + walk)), Vector3(0, -h * 0.5 - 0.0, -walk * 0.5))
 
 
 ## Цоколь: у сруба и мазанки камни стоят прямо под стенами.
 static func _foot(key: String) -> Vector2:
-	if Houses.has(key):
-		return size_of(key) + (Vector2(0.4, 0.4) if key[0] != "s" else Vector2(0.24, 0.2))
 	if key[0] == "s":
 		return size_of(key) + Vector2(0.5, 0.2)
 	return Vector2(6.48, 5.08) if Ruins.plain(key).ends_with("3") else Vector2(float([4.6, 5.2, 5.8][int(key.right(1)) % 3]) + 0.48, 4.68)
@@ -1502,7 +1442,7 @@ func finished(v: Dictionary) -> void:
 	var ids := []
 	var back := xf(l).affine_inverse()
 	var s := size_of(l[4]) * 0.5
-	var front := s.y + Houses.fore(Houses.id_of(l[4])) + 1.0 if Houses.has(l[4]) else s.y + (2.5 if (l[4] as String).ends_with("3") else 1.8)  # у дома в два этажа спереди ещё лестница с перилами
+	var front := s.y + (2.5 if (l[4] as String).ends_with("3") else 1.8)  # у дома в два этажа спереди ещё лестница с перилами
 	for id in G.build.structure.near(Vector3(l[0], float(l[1]) + 2.0, l[2]), 9.0):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.folk > 0 and not p.data.has("lot"):

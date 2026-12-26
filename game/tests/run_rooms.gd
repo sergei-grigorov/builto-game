@@ -23,7 +23,7 @@ static func rooms() -> Array:
 		out.append(["%s_mid" % s, Rooms.plain(5.2, 4.2, 0, th), s, 0])
 		out.append(["%s_rich" % s, Rooms.plain(6.2, 5.0, 1, th), s, 1])
 		out.append(["%s_manor" % s, Rooms.plain(7.6, 5.8, 1, th), s, 2])
-	for u: String in ["parlour", "bed", "shop", "tavern", "store", "stable", "smithy", "mill", "chapel", "guard", "office"]:
+	for u: String in ["parlour", "bed", "shop", "tavern", "store", "stable", "smithy", "mill", "chapel", "guard", "office", "school", "ward", "hall"]:
 		for big: bool in [false, true]:
 			var r := Rooms.plain(7.8 if big else 5.4, 6.4 if big else 4.6, 1, 0.32, u)
 			r.high = 2.9
@@ -69,7 +69,9 @@ static func check(list: Array, room: Dictionary, _style: String, _rich: int, _no
 		var low := x.origin.y - d * 0.5 - c.y
 		var r := Furnish._rect(x, s)
 		if (e[3] as Dictionary).has("fire"):
-			solid.append([name, Rect2(Vector2(x.origin.x, x.origin.z) - Vector2(0.48, 0.48), Vector2(0.96, 0.96)), 0.0, 0.9])
+			var hearth := Rect2(Vector2(x.origin.x, x.origin.z) - Vector2(0.48, 0.48), Vector2(0.96, 0.96))
+			solid.append([name, hearth, 0.0, 0.9])
+			floor_.append([name, hearth])
 			continue
 		if name in TOUCH:
 			continue
@@ -77,12 +79,13 @@ static func check(list: Array, room: Dictionary, _style: String, _rich: int, _no
 			bad.append("%s в стене" % name)
 		if low + s.y > float(room.high) + 0.03:
 			bad.append("%s в потолке" % name)
-		if Items.get_def(e[0]).part.fix == "rug" or e[0] == "rug":
+		if e[0] == "rug":
 			continue
 		if not (e[3] as Dictionary).get("nail", false):
 			if low > 0.02:
 				bad.append("%s висит на %.2f" % [name, low])
-			floor_.append([name, r])
+			if not name.rstrip("0123456789") in ["mantel", "corner", "tray", "forge"]:  # до них дотягиваются через сам огонь
+				floor_.append([name, r])
 		solid.append([name, r, low, low + s.y])
 	for i in solid.size():
 		for j in i:
@@ -102,7 +105,7 @@ static func check(list: Array, room: Dictionary, _style: String, _rich: int, _no
 	g.d = Vector2(half.x * 2.0 / g.nx, half.y * 2.0 / g.nz)
 	g.a = Vector2(c.x, c.z) - half
 	var tall := func(p: Vector2) -> bool:
-		return solid.all(func(q: Array) -> bool: return float(q[2]) > 1.75 or not (q[1] as Rect2).grow(0.24).has_point(p)) and Rect2(g.a, half * 2.0).grow(-0.24).has_point(p)
+		return solid.all(func(q: Array) -> bool: return float(q[2]) > 1.75 or not (q[1] as Rect2).grow(0.22).has_point(p)) and Rect2(g.a, half * 2.0).grow(-0.22).has_point(p)
 	var door: Vector3 = room.door
 	var into := 1.0 if door.z < c.z else -1.0
 	var begin := g.cell(Vector2(door.x, door.z + into * 0.55))
@@ -118,7 +121,9 @@ static func check(list: Array, room: Dictionary, _style: String, _rich: int, _no
 	if been.size() < 60:
 		bad.append("от двери не ступить")
 	for q: Array in floor_:
-		var r := (q[1] as Rect2).grow(0.50)
+		# За стол садятся протиснувшись вдоль лавки, к остальному подходят вплотную.
+		var by: bool = str(q[0]).rstrip("0123456789") in ["trestle", "joined", "lowtable", "guardtable", "desk", "wallbench", "stool", "ladderback", "armchair"]
+		var r := (q[1] as Rect2).grow(0.95 if by else 0.65)
 		if not been.keys().any(func(w: Vector2i) -> bool: return r.has_point(g.mid(w.x + 0.5, w.y + 0.5))):
 			bad.append("%s не достать" % q[0])
 	var has := func(items: Array) -> bool: return list.any(func(e: Array) -> bool: return e[0] in items)

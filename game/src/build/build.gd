@@ -478,8 +478,6 @@ static func coat(p: Piece) -> Array:
 
 ## Какой сеткой одеть деталь отсюда: вблизи каждая дощечка и камень пухлые, дальше те же гранёные, совсем вдали - рядами.
 static func wear(kind: String, full: bool, lod: int) -> String:
-	if kind.begins_with("p_tr_"):
-		return "" if kind.begins_with("p_tr_brick") and lod > 2 else kind
 	if kind == "p_arc":
 		return kind if G.has_mesh(kind) else ""  # круглая башня круглая и издали
 	if kind == "p_ring" or kind.begins_with("p_sign"):
@@ -554,8 +552,6 @@ static func snug(item: String, size: Vector3) -> Vector3:
 
 
 static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) -> Array:
-	if data.has("trim") or data.has("skin"):
-		return Trims.clad(xf, s, data)
 	var b := xf.basis
 	var out: Array[Transform3D] = []
 	if PATCH.has(item):
@@ -776,7 +772,7 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 			at.basis = at.basis * over
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
-	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign") and not p.data.has("trim"):
+	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign"):
 		out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
 	if sm == "p_course" and lod > 1:
 		out.append(["p_course0", _pack(skin[1], painted, Paint.tint(p, "p_course0") if painted else Color.WHITE)])
@@ -788,7 +784,7 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 			if not half.is_empty():
 				out.append(["%s%d" % [sm, e], _pack(half, painted, Paint.tint(p, "%s%d" % [sm, e]) if painted else Color.WHITE)])
 	elif sm != "":
-		out.append([sm, _pack(skin[1], painted, Paint.tint(p, sm) if painted and not p.data.has("skin") else Color.WHITE)])
+		out.append([sm, _pack(skin[1], painted, Paint.tint(p, sm) if painted else Color.WHITE)])
 	# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше. На каком расстоянии ей пропасть, решает шейдер.
 	# Обстановка городского дома всегда под крышей: её тень всё равно накрыта тенью дома.
 	if not (p.data.has("lot") and p.mesh in ROOMY):

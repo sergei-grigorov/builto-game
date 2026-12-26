@@ -64,6 +64,36 @@ static func busy(list: Array, room: Dictionary) -> Array:
 	return out
 
 
+## Обставить комнаты готовой коробки: list - её детали (стены, окна, то, что уже стоит), rooms - {c, half, use, high} и вход: door, hatch
+## или start. Окна, двери и занятые места берёт с самих деталей; work - рабочие места, которые не загораживают. Возвращает только новое.
+static func fill(list: Array, rooms: Array, style: String, rich: int, no: int, work: Array = []) -> Array:
+	var out := []
+	for i in rooms.size():
+		var room: Dictionary = (rooms[i] as Dictionary).duplicate()
+		var c: Vector3 = room.c
+		var box := Rect2(Vector2(c.x, c.z) - room.half, (room.half as Vector2) * 2.0)
+		var holes: Array = room.get("holes", []).duplicate()
+		var keep: Array = room.get("keep", []).duplicate()
+		var solid := []
+		for q: Array in list:
+			var o := (q[1] as Transform3D).origin
+			var s: Vector3 = q[2]
+			if q[0] in ["window", "shutter"]:
+				if box.grow(0.55).has_point(Vector2(o.x, o.z)) and absf(o.y - c.y - 1.4) < 1.4:
+					holes.append([o.x, o.z, s.x, o.y - s.y * 0.5 - c.y, o.y + s.y * 0.5 - c.y])
+			elif q[0] == "door":
+				if box.grow(0.55).has_point(Vector2(o.x, o.z)) and absf(o.y - c.y - 1.0) < 0.8 and not (room.has("door") and Vector2(o.x, o.z).distance_to(Vector2(room.door.x, room.door.z)) < 0.6):
+					keep.append(Vector3(o.x, c.y, o.z))
+			else:
+				solid.append(q)
+		room.holes = holes
+		room.keep = keep
+		room.busy = busy(solid, room) + room.get("busy", [])
+		room.spots = work.filter(func(w: Vector3) -> bool: return absf(w.y - c.y) < 1.0 and box.has_point(Vector2(w.x, w.z)))
+		out.append_array(fit(room, style, rich, no + i * 7))
+	return out
+
+
 ## Комната обычного дома Blueprint.house: w, d - по осям стен, th - их толщина.
 static func plain(w: float, d: float, rich: int, th: float, use := "live") -> Dictionary:
 	var holes := [[w * 0.5, 0.0, 0.88, 1.0, 1.75]]
@@ -132,6 +162,8 @@ class Plan:
 			if not room.has("door"):
 				start = q + to * 0.95
 				door = q
+		for w: Vector3 in room.get("spots", []):
+			clear.append(Rect2(Vector2(w.x, w.z) - Vector2(0.4, 0.4), Vector2(0.8, 0.8)))
 		for r: Rect2 in room.get("busy", []):
 			rects.append([r, 2.0])
 			g.fill(r, 0)
@@ -165,6 +197,8 @@ class Plan:
 		if not Rect2(c - h, h * 2.0).grow(0.02).encloses(r):
 			return false
 		if clear.any(func(q: Rect2) -> bool: return q.intersects(s)) or rects.any(func(q: Array) -> bool: return (q[0] as Rect2).intersects(s)):
+			return false
+		if hung.any(func(q: Array) -> bool: return top > float(q[3]) and (q[5] as Rect2).intersects(s)):
 			return false
 		if top > 0.9:
 			for o: Array in room.get("holes", []):
@@ -227,7 +261,7 @@ class Plan:
 		return u > 0.0 if k in [1, 2] else u < 0.0
 
 	## Лучшее место посреди комнаты.
-	func amid(size: Vector3, score: Callable) -> Dictionary:
+	func amid(size: Vector3, score: Callable, fits := Callable()) -> Dictionary:
 		var list := []
 		for k in 2:
 			var e := Vector2(size.x, size.z) if k == 0 else Vector2(size.z, size.x)
@@ -244,7 +278,13 @@ class Plan:
 						list.append([float(score.call(m, k)), m, r, k])
 		list.sort_custom(func(a_: Array, b: Array) -> bool: return a_[0] < b[0])
 		for i in mini(list.size(), 14):
+			var was := g.g.duplicate()
 			if _take(list[i][2], size.y):
+				if fits.is_valid() and not fits.call(list[i][1], list[i][3]):
+					rects.pop_back()
+					g.must.pop_back()
+					g.g = was
+					continue
 				return {"m": list[i][1], "yaw": list[i][3] * PI * 0.5, "k": list[i][3], "r": list[i][2]}
 		return {}
 
@@ -305,9 +345,13 @@ class Plan:
 					bs = e
 					best = {"m": m, "yaw": turn(k), "k": k, "u": u}
 		if not best.is_empty():
-			hung.append([best.k, float(best.u) - size.x * 0.5, float(best.u) + size.x * 0.5, low, low + size.y])
+			_hook(best.k, best.u, size.x * 0.5, low, low + size.y, size.z)
 			put(id, best, low)
 		return best
+
+	func _hook(k: int, u: float, half: float, low: float, top: float, deep: float) -> void:
+		var e := Vector2(half, deep * 0.5) if k % 2 == 0 else Vector2(deep * 0.5, half)
+		hung.append([k, u - half, u + half, low, top, Rect2(_at(k, u, deep * 0.5) - e, e * 2.0)])
 
 	func _bare(k: int, u: float, half: float, low: float, top: float) -> bool:
 		for q: Array in hung:
@@ -354,7 +398,7 @@ class Plan:
 						best = [k, u]
 		if best.is_empty():
 			return
-		hung.append([best[0], float(best[1]) - 0.2, float(best[1]) + 0.2, 1.50, 2.05])
+		_hook(best[0], best[1], 0.2, 1.50, 2.05, 0.24)
 		var m := _at(best[0], best[1], 0.0)
 		var into := _inward(m)
 		out.append(Lamps.seat("sconce", "wall", Vector3(m.x, y + 1.72, m.y), Vector3(into.x, 0, into.y), 0.0, {"on": true, "room": 1}))
@@ -445,7 +489,24 @@ class Plan:
 		var f := _size(front)
 		var gap := 0.10  # на сколько сиденье задвинуто под стол
 		var all := Vector3(size.x, size.y, size.z + b.z + f.z - gap * 2.0)
-		var q := amid(all, score)
+		# Лавка прижата к стене; стульям с двух сторон, наоборот, нужно место отодвинуться.
+		var pressed := back in ["wallbench", "settle"]
+		var fit_ := func(m: Vector2, k: int) -> float:
+			var gap_ := (h.y - absf(m.y - c.y) if k == 0 else h.x - absf(m.x - c.x)) - all.z * 0.5
+			return float(score.call(m, k)) + (gap_ * 1.6 if pressed else maxf(0.0, 0.5 - gap_) * 2.5)
+		# К лавке у стены пробираются с торца стола: хоть один торец свободен.
+		var ends := func(m: Vector2, k: int) -> bool:
+			var from := g.flood()
+			var x := Vector2(1, 0) if k == 0 else Vector2(0, 1)
+			for e: float in [-1.0, 1.0]:
+				var u := g.cell(m + x * e * (size.x * 0.5 + 0.34) - g.d * (WALK - 1) * 0.5)
+				for i in range(maxi(0, u.x - 1), mini(g.nx, u.x + 2)):
+					for j in range(maxi(0, u.y - 1), mini(g.nz, u.y + 2)):
+						if from[j * g.nx + i] >= 0:
+							g.must.append(Rect2i(Vector2i(i, j) + Vector2i.ONE, Vector2i.ONE))  # и дальше его не займут
+							return true
+			return false
+		var q := amid(all, fit_, ends)
 		var both := not q.is_empty()
 		if not both:
 			q = amid(Vector3(size.x, size.y, size.z + f.z - gap), score)
@@ -485,7 +546,7 @@ class Plan:
 			var low := float(o[4]) + 0.12
 			if low + 0.05 < high:
 				put(id, {"m": _at(k, u, 0.07), "yaw": turn(k)}, low)
-				hung.append([k, u - 0.62, u + 0.62, float(o[3]) - 0.1, low + 0.05])
+				_hook(k, u, 0.62, float(o[3]) - 0.1, low + 0.05, 0.10)
 
 	# --- комнаты
 
@@ -511,6 +572,12 @@ class Plan:
 				_office()
 			"parlour":
 				_parlour()
+			"school":
+				_school()
+			"ward":
+				_ward()
+			"hall":
+				_hall()
 			"bed":
 				_bedroom()
 			_:
@@ -581,7 +648,8 @@ class Plan:
 			one = bed("%s%d" % ["canopy" if rich > 0 else "boxbed", no % 5], far(door, 0.6))
 			if one.is_empty():
 				one = bed("boxbed%d" % (no % 5), far(door, 0.6))
-		var x := dine("joined%d" % (no % 5), "ladderback", "ladderback", near(c, 0.7))
+		# В тесной комнате стол придвигают к стене, вдоль неё - лавка.
+		var x := dine("joined%d" % (no % 5), "ladderback" if h.x > 2.7 else "wallbench", "ladderback", near(c, 0.7))
 		if x.origin != Vector3.ZERO:
 			lamp("candelabra" if rich > 1 else "candlestick", x, Vector3(0.0, 0, -0.12))
 		wall("cupboard%d" % (no % 5 + 5), near(by, 0.5))
@@ -831,4 +899,57 @@ class Plan:
 		hang("wallmap", 1.25, any(132))
 		hang("portrait%d" % (no % 5), 1.30, any(133))
 		sconce(any(134))
+		rug("carpet%d" % (no % 5))
+
+	## Школа: скамьи рядами к кафедре, карта, книги.
+	func _school() -> void:
+		var q := wall("lectern", func(m: Vector2, _k: int) -> float: return -m.distance_to(door))
+		var to: Vector2 = q.get("m", opposite(door))
+		for i in clampi(roundi(h.x * h.y * 4.0 / 7.0), 2, 8):
+			var x := amid(_size("wallbench") + Vector3(0, 0, 0.45), near(to))
+			if x.is_empty():
+				break
+			var t := Transform3D(Basis(Vector3.UP, x.yaw), Vector3((x.m as Vector2).x, 0, (x.m as Vector2).y))
+			var away := t.basis.z.dot(Vector3(to.x, 0, to.y) - t.origin) > 0.0
+			put("wallbench", {"m": x.m, "yaw": float(x.yaw) + (PI if away else 0.0)})
+		wall("books%d" % (no % 3), any(140))
+		wall("coffer%d" % (no % 5), any(141))
+		hang("wallmap", 1.25, near(to))
+		hang("pegs%d" % (no % 5), 1.10, near(door))
+		sconce(any(142))
+
+	## Лазарет: койки вдоль стен, у входа стол лекаря, вода и травы.
+	func _ward() -> void:
+		for i in clampi(roundi(h.x * h.y * 4.0 / 7.0), 1, 12):
+			if bed("cot%d" % (i % 5), func(m: Vector2, _k: int) -> float: return -m.distance_to(door) * 0.2).is_empty():
+				break
+		var q := wall("desk%d" % (no % 5), near(door))
+		if not q.is_empty():
+			lamp("candlestick", out[-1][1], Vector3(0.40, 0, 0.18))
+		wall("washstand", any(150))
+		wall("tub", near(door))
+		wall("cupboard5", near(door))
+		hang("herbs%d" % (no % 3), 1.60, near(door))
+		curtains("curtain5")
+		sconce(any(151))
+		sconce(any(152))
+
+	## Зал совета или суда: длинный стол с креслами, скамьи у стен, портреты.
+	func _hall() -> void:
+		var x := dine("joined%d" % (no % 5), "armchair%d" % (no % 5), "armchair%d" % (no % 5), near(c))
+		if x.origin != Vector3.ZERO:
+			lamp("candelabra", x, Vector3(0, 0, -0.12))
+		for i in clampi(roundi(h.x), 1, 4):
+			wall("settle", any(160 + i))
+		wall("books%d" % (no % 3), any(165))
+		wall("strongbox", far(door, 0.4))
+		wall("clock", any(166))
+		curtains("curtain%d" % (no % 5))
+		for i in 3:
+			hang("portrait%d" % ((no + i) % 5), 1.30, any(167 + i))
+		hang("wallmap", 1.25, any(170))
+		sconce(any(171))
+		sconce(any(172))
+		if high > 2.65:
+			chandelier("chandelier")
 		rug("carpet%d" % (no % 5))
