@@ -6,8 +6,7 @@ class_name Jamb
 ## косяков на высотах SPAN * k / STEPS, top - есть ли притолока (в низком фальшборте её нет), deep - толщина стены}.
 
 const WIDE := 0.80
-const PAIR := 1.24  # двойная дверь посередине кормы
-const TALL := 1.95
+const TALL := 1.84
 const SPAN := 2.10
 const STEPS := 6
 const FREE := 0.65  # от косяка до угла судна и до конца балкона
@@ -228,9 +227,6 @@ static func _leaf(s: Shaped.Soup, q: Dictionary, wings: int, open: bool) -> void
 	for hinge in wings:
 		var w := (float(q.w) + 0.012) / wings
 		var turn := _turn(q, hinge, open)
-		if q.get("glass", false):
-			_glazed(s, q, hinge, turn, w, h)
-			continue
 		var many := 1 if s.far else maxi(2, roundi(w / 0.25))
 		var rows := 3 if s.far else 7
 		for k in many:
@@ -261,39 +257,6 @@ static func _leaf(s: Shaped.Soup, q: Dictionary, wings: int, open: bool) -> void
 			Shaped.ball(s, _swing(q, hinge, turn, w - 0.10, h * 0.53, 0.060 * e), Vector3(0.030, 0, 0), Vector3(0, 0.030, 0), Vector3(0, 0, 0.030), Shaped.GOLD, 16.0, 6)
 
 
-## Застеклённая створка: рама, понизу филёнка, выше мелкий переплёт. Стекло прозрачное, его выдают косые блики.
-static func _glazed(s: Shaped.Soup, q: Dictionary, hinge: int, turn: float, w: float, h: float) -> void:
-	var at_ := func(d: float, v: float, t := 0.0) -> Vector3: return _swing(q, hinge, turn, d, v, t)
-	var bar := func(mark: String, d0: float, v0: float, d1: float, v1: float, half: float, deep: float, col: Color) -> void:
-		s.mark(mark)
-		var a: Vector3 = at_.call(d0, v0)
-		var b: Vector3 = at_.call(d1, v1)
-		var n := ((at_.call(d0, v0, 0.1) as Vector3) - a).normalized()
-		var across := n.cross((b - a).normalized())
-		Shaped._beam(s, PackedVector3Array([a, b]), [across * half, across * half], [n * deep, n * deep], col, 0.0)
-	var pane := 0.62  # выше - стекло
-	bar.call("sash:0", w * 0.5, 0.02, w * 0.5, pane - 0.02, w * 0.5 - 0.03, 0.020, Shaped.BOARD)
-	for d: float in [0.045, w - 0.045]:
-		bar.call("sash:1", d, 0.01, d, h, 0.045, 0.030, Shaped.CREAM)
-	for v: float in [0.05, pane, h - 0.05]:
-		bar.call("sash:2", 0.02, v, w - 0.02, v, 0.045, 0.030, Shaped.CREAM)
-	s.mark("glass")
-	if s.far:
-		s.quad(at_.call(0.05, pane), at_.call(w - 0.05, pane), at_.call(w - 0.05, h - 0.05), at_.call(0.05, h - 0.05), _n(q), Color("86bccb"), 0.0, at_.call(w * 0.5, 1.2), 0.0)
-		return
-	var m := maxi(2, roundi(w / 0.24))
-	for i in range(1, m):
-		bar.call("sash:3", w * i / m, pane, w * i / m, h - 0.05, 0.013, 0.020, Shaped.CREAM)
-	for i in range(1, 4):
-		bar.call("sash:4", 0.05, lerpf(pane, h - 0.05, i / 4.0), w - 0.05, lerpf(pane, h - 0.05, i / 4.0), 0.013, 0.020, Shaped.CREAM)
-	s.mark("glass")
-	for e: float in [0.02, -0.02]:
-		s.quad(at_.call(w * 0.25, pane + 0.15, e), at_.call(w * 0.40, pane + 0.15, e), at_.call(w * 0.70, pane + 0.62, e), at_.call(w * 0.55, pane + 0.62, e), _n(q) * signf(e), Color("d9eef0"), 0.0, at_.call(w * 0.5, pane + 0.4), 0.0)
-	s.mark("ball:3")
-	for e: float in [-1.0, 1.0]:
-		Shaped.ball(s, at_.call(w - 0.05, pane + 0.32, 0.055 * e), Vector3(0.028, 0, 0), Vector3(0, 0.028, 0), Vector3(0, 0, 0.028), Shaped.GOLD, 16.0, 6)
-
-
 # --- подход к двери
 
 
@@ -308,7 +271,6 @@ static func make_way(s: Yard.Ship, doors: Array, y: float) -> void:
 		keep.append(_rect(d[0] + (d[1] as Vector2) * 0.95, d[1] * 1.10, (d[1] as Vector2).orthogonal() * 0.42))  # два метра прямого подхода
 	var low := y + Shaped.KEEL.x * 0.5
 	var goods: Array[Build.Piece] = []
-	var apart: Array[Build.Piece] = []
 	var stand := {}  # деталь -> след на полу
 	var walls: Array[float] = []
 	for p in v.parts:
@@ -316,14 +278,6 @@ static func make_way(s: Yard.Ship, doors: Array, y: float) -> void:
 		if p.data.get("form", "") == "bulk":
 			if absf(o.origin.y - low - 1.0) < 1.2:
 				walls.append(o.origin.x)
-			continue
-		if p.data.get("form", "") == "joinery":
-			# Рундук или шкаф прибит к борту: в новом проходе его разбирают на доски.
-			var bx := Vector2(o.basis.x.x, o.basis.x.z) * p.size.x * 0.5
-			var bz := Vector2(o.basis.z.x, o.basis.z.z) * p.size.z * 0.5
-			var foot := _rect(Vector2(o.origin.x, o.origin.z), bx, bz)
-			if absf(o.origin.y - p.size.y * 0.5 - low) < 0.3 and keep.any(func(k: PackedVector2Array) -> bool: return _meet(foot, k)):
-				apart.append(p)
 			continue
 		if p.owner_id < 0 or p.fix == "lamp" or p.fix == "" and p.item != "mast" or Shaped.of(p.data) or Rig.soft(p):
 			continue
@@ -335,9 +289,6 @@ static func make_way(s: Yard.Ship, doors: Array, y: float) -> void:
 		stand[p] = _rect(Vector2(o.origin.x, o.origin.z), bx, bz) if p.item != "mast" else _rect(Vector2(o.origin.x, o.origin.z), Vector2(0.3, 0), Vector2(0, 0.3))
 		if p.fix in ["chest", "barrel", "table", "bed", "bench", "sit", "chair", "shelf", "rack", "workbench"] and absf(bb.position.y - low) < 0.15:
 			goods.append(p)
-	for p in apart:
-		G.loose.drop({"id": "plank", "n": 3}, v.global_transform * p.xf.origin + Vector3(0, 0.3, 0), Vector3.ZERO)
-		Yard.drop(p, v)
 	var turn := v.global_transform.affine_inverse().basis * s.xf.basis
 	for p in goods:
 		if not keep.any(func(k: PackedVector2Array) -> bool: return _meet(stand[p], k)):

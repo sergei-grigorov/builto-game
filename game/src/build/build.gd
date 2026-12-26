@@ -103,6 +103,10 @@ func _weigh(p: Piece) -> void:
 		# Подвешенное держится за своё (Fixture) и само никого не подпирает.
 		structure.add(p.id, p.xf, Vector3.ONE * 0.04, _props(p), true, _press(p), false, false)
 		return
+	if Nooks.light(p.data, p.item, p.size):
+		# Картина, шкаф, камин стен не подпирают и сами под ними не ломаются. Упадут, когда под ними или за ними пусто: см. _topple.
+		structure.add(p.id, p.xf, Vector3.ONE * 0.04, _props(p), true, _press(p), false, false)
+		return
 	var thin := p.stuff == "wood" and p.fix == "" and Mason.sheet(p.size)
 	var pinned := thin and (p.nailed or p.data.has("pegs"))
 	# Клин достаёт до бревна и через щель: обшивка ложится на круглые брёвна не всей плоскостью.
@@ -375,6 +379,10 @@ func _sleep_region(k: Vector3i) -> void:
 	if r.get("cast"):
 		(r.cast as Node).queue_free()
 		r.erase("cast")
+	r.erase("room_key")
+	if r.get("room") != null:
+		(r.room as Node).queue_free()
+		r.erase("room")
 	r.hewn = show_hewn(self, r.get("hewn", {}), {})
 	r.forms = Shaped.show(self, r.get("forms", {}), {})
 	for id: int in r.ids:
@@ -433,9 +441,6 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	elif p.data.get("form", "") == "oars":
 		p.node = Rowing.make(p)
 		add_child(p.node)
-	elif p.data.get("form", "") == "boat":
-		p.node = Boats.make(p)
-		add_child(p.node)
 	if p.fix in ["lamp", "lashed", "sling"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
@@ -448,7 +453,7 @@ func visual_xf(p: Piece) -> Transform3D:
 	if d.part.get("real", false):
 		var off := Vector3.ZERO if p.mesh in MID else Vector3(0, -p.size.y * 0.5, 0)
 		return p.xf * Transform3D(Basis.IDENTITY, off)
-	return Spars.shown(p)
+	return Transform3D(p.xf.basis * Basis.from_scale(p.size), p.xf.origin)
 
 
 static func far_mesh(item: String, m: String) -> String:
@@ -477,6 +482,8 @@ static func coat(p: Piece) -> Array:
 
 ## Какой сеткой одеть деталь отсюда: вблизи каждая дощечка и камень пухлые, дальше те же гранёные, совсем вдали - рядами.
 static func wear(kind: String, full: bool, lod: int) -> String:
+	if kind.begins_with("p_tr_"):
+		return "" if (kind.begins_with("p_tr_brick") or kind == "p_tr_siding") and lod > 2 else kind + "_far" if lod > 1 and not kind.ends_with("_far") else kind
 	if kind == "p_arc":
 		return kind if G.has_mesh(kind) else ""  # круглая башня круглая и издали
 	if kind == "p_ring" or kind.begins_with("p_sign"):
@@ -551,6 +558,8 @@ static func snug(item: String, size: Vector3) -> Vector3:
 
 
 static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) -> Array:
+	if data.has("trim") or data.has("skin"):
+		return Trims.clad(xf, s, data)
 	var b := xf.basis
 	var out: Array[Transform3D] = []
 	if PATCH.has(item):
@@ -671,7 +680,7 @@ func _begin(k: Vector3i) -> Dictionary:
 		if (parts[id] as Piece).data.has("paint"):
 			painted = true
 			break
-	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
+	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
 
 
 ## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
@@ -714,6 +723,9 @@ func _gather(j: Dictionary, until: float) -> bool:
 			continue
 		if Notch.of(p.data):
 			j.hewn[p.id] = p
+			continue
+		if p.data.has("nook"):
+			j.rooms.append([p.data.nook, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, -p.size.y * 0.5, 0))])
 			continue
 		var look: Array = p.looks.get(kind, [])
 		if look.is_empty():
@@ -768,7 +780,7 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 			at.basis = at.basis * over
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
-	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign"):
+	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign") and not p.data.has("trim"):
 		out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
 	if sm == "p_course" and lod > 1:
 		out.append(["p_course0", _pack(skin[1], painted, Paint.tint(p, "p_course0") if painted else Color.WHITE)])
@@ -780,10 +792,12 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 			if not half.is_empty():
 				out.append(["%s%d" % [sm, e], _pack(half, painted, Paint.tint(p, "%s%d" % [sm, e]) if painted else Color.WHITE)])
 	elif sm != "":
-		out.append([sm, _pack(skin[1], painted, Paint.tint(p, sm) if painted else Color.WHITE)])
+		out.append([sm, _pack(skin[1], painted, Paint.tint(p, sm) if painted and str(p.data.get("skin", "board")) == "board" else Color.WHITE)])
 	# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше. На каком расстоянии ей пропасть, решает шейдер.
 	# Обстановка городского дома всегда под крышей: её тень всё равно накрыта тенью дома.
-	if not (p.data.has("lot") and p.mesh in ROOMY or p.mesh == "f_rug"):
+	if p.data.has("trim"):
+		out.append(["~" + str(skin[0]) + "_far", _pack(skin[1], false, Color.WHITE)])  # сквозь перила светит солнце
+	elif not (p.data.has("lot") and p.mesh in ROOMY or p.mesh == "f_rug"):
 		out.append(["~" + far_mesh(p.item, p.mesh), _pack([visual_xf(p)], false, Color.WHITE)])
 	return out
 
@@ -805,6 +819,7 @@ func _finish(j: Dictionary) -> void:
 	var groups: Dictionary = j.groups
 	r.hewn = Build.show_hewn(self, r.get("hewn", {}), j.hewn)
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
+	_fit_rooms(j.k, j.rooms)
 	var cast := {}
 	for m: String in groups.keys():
 		if m.begins_with("~"):
@@ -851,6 +866,38 @@ func _finish(j: Dictionary) -> void:
 	else:
 		_veil(j.k, false)
 		_reveal(j.k)
+
+
+const INDOOR := 30.0  # от середины участка: домашнюю утварь видно изнутри и через окно, дальше её не рисуем
+
+## Утварь участка (Nooks) - одна сетка на всё: видов вещей десятки, и отдельной кучей каждый - лишний вызов отрисовки. Лепит рабочий
+## поток. Смена подробности стен её не касается.
+func _fit_rooms(k: Vector3i, list: Array) -> void:
+	var r: Dictionary = _regions[k]
+	var key := 0 if list.is_empty() else list.hash()
+	if r.get("room_key", 0) == key:
+		return
+	r.room_key = key
+	if list.is_empty():
+		if r.get("room") != null:
+			(r.room as Node).queue_free()
+			r.room = null
+		return
+	G.job(func() -> void:
+		var m := Nooks.fuse(list)
+		(func() -> void:
+			if not _regions.has(k) or _regions[k] != r or r.get("room_key", 0) != key:
+				return
+			var n: MeshInstance3D = r.get("room")
+			if n == null:
+				n = MeshInstance3D.new()
+				n.material_override = G.mat("solid")
+				Shade.cast(n, false)
+				Shaped.ranged(n, 0.0, INDOOR)
+				n.visible = r.get("seen", false)
+				add_child(n)
+				r.room = n
+			n.mesh = m).call_deferred())
 
 
 ## Тени участка - одна сетка на все детали: силуэту ни цвет, ни узор не нужны, а вызовов на снимок уходило по одному на каждый вид
@@ -941,6 +988,8 @@ func _veil(k: Vector3i, on: bool) -> void:
 	for m: String in r.mm:
 		(r.mm[m] as Node3D).visible = on
 	_shade_near(k, r)
+	if r.get("room") != null:
+		(r.room as Node3D).visible = on
 	for q: Array in (r.get("hewn", {}) as Dictionary).values():
 		(q[0] as Node3D).visible = on
 	for q: Dictionary in (r.get("forms", {}) as Dictionary).values():
@@ -1053,6 +1102,8 @@ func remove(id: int, burnt := false) -> void:
 	if not lifting and not near.is_empty() and G.player and G.player.active and p.xf.origin.distance_squared_to(G.player.global_position) < 1600.0 and not p.data.has("scaf") and _grounded(p):
 		_loosed.append_array(near)
 	structure.remove(id)
+	if not lifting and not stream and not p.data.has("nook"):
+		_shaken.append([p.xf.origin, p.size.length() * 0.5 + 1.8])
 	var r: Dictionary = _regions[p.rk]
 	r.ids.erase(id)
 	keels.erase(id)
@@ -1602,7 +1653,42 @@ func _process(dt: float) -> void:
 		G.spent(began)
 
 
+var _shaken: Array = []  # где убрали деталь: [место, как далеко от неё смотреть утварь]
+
+
+## Утварь, из-под которой выбили пол или стену, падает вместе с ними.
+func _topple() -> void:
+	var list := _shaken
+	_shaken = []
+	var seen := {}
+	for q: Array in list:
+		for id in structure.near(q[0], q[1]):
+			var p: Piece = parts.get(id)
+			if p == null or seen.has(id) or _doom.has(id) or not Nooks.light(p.data, p.item, p.size) or not _regions[p.rk].live:
+				continue
+			seen[id] = true
+			if not _propped(p):
+				_doom[id] = G.rng.randf_range(0.04, 0.35)
+
+
+## Есть ли пол под вещью или стена за ней.
+func _propped(p: Piece) -> bool:
+	var box := BoxShape3D.new()
+	var sp := PhysicsShapeQueryParameters3D.new()
+	sp.shape = box
+	sp.collision_mask = G.LAYER_BUILD | G.LAYER_TERRAIN
+	box.size = Nooks.held(p.size) if p.nailed else Vector3(p.size.x * 0.8, 0.24, maxf(0.1, p.size.z * 0.8))
+	sp.transform = p.xf if p.nailed else p.xf * Transform3D(Basis.IDENTITY, Vector3(0, -p.size.y * 0.5, 0))
+	for hit in get_world_3d().direct_space_state.intersect_shape(sp, 24):
+		var b := piece_at(hit.collider, hit.shape)
+		if b == null and not (hit.collider as Node).has_meta("map") or b != null and b != p and (p.data.has("perch") or not b.data.has("nook")):
+			return true
+	return false
+
+
 func _solve() -> void:
+	if not _shaken.is_empty():
+		_topple()
 	var seeds := PackedInt32Array()
 	for id: int in _dirty:
 		if parts.has(id):
