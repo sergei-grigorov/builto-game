@@ -83,14 +83,18 @@ func run(t: Node, seed_v: int) -> void:
 			var at := v.global_position
 			print("    ", c.command("go"), " под килем ", Seaway.depth(at) - v.draft())
 			var gone := -1
-			for i in 40:
+			var hands_ := 0
+			for i in 40 if v._len <= 24.0 else 90:
 				await t.sec(5.0)
+				if v.deck_line:
+					hands_ = maxi(hands_, v.deck_line.count())
 				if i % 4 == 0:
-					print("      %d с: прошло %.0f м, ход %.2f, мель у носа %s, глубина %.1f" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), c.lee, Seaway.depth(v.global_position)])
+					print("      %d с: прошло %.0f м, ход %.2f, мель у носа %s, глубина %.1f, верп %s, шлюпок %d" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), c.lee, Seaway.depth(v.global_position), "%s %.0f м" % [v.kedge.step, G.flat(v.kedge.spot - v.global_position).length()] if is_instance_valid(v.kedge) else "-", c.boats.size()])
 				if G.flat(v.global_position - at).length() > 40.0:
 					gone = (i + 1) * 5
 					break
 			t.ok(gone > 0 and not v.stuck, "%s: от берега носом к нему ушло на 40 м за %d с" % [k, gone])
+			t.ok(hands_ > 0, "%s: у шестов или каната видно людей: %d" % [k, hands_])
 			await _away(t, v, c)
 
 
