@@ -113,12 +113,6 @@ static func options_at(id: String, at: Vector3) -> Array[Dictionary]:
 					var sl := _opt(Lang.t("Сделать секцию стапеля"), {"id": "slipway", "n": 1}, Lang.t("3 м полозьев, клади их торец к торцу до воды"), g, no)
 					sl.count = 3
 					out.append(sl)
-					for i in range(1, Fittings.SLIPS.size()):
-						var q: Dictionary = Fittings.SLIPS[i]
-						if n >= float(q.logs):
-							var big := _opt(Lang.t("Секция стапеля под судно до %d м") % int(q.l), {"id": "slipway", "n": 1, "g": i}, Lang.t("%s м полозьев, шириной %s") % [G.fmt((q.size as Vector3).x), G.fmt((q.size as Vector3).z)], g, no)
-							big.count = int(q.logs)
-							out.append(big)
 				var pal := _opt(Lang.t("Связать палету"), {"id": "pallet", "n": 1}, Lang.t("до %d кг груза") % int(Cargo.KG.pallet), g, no)
 				pal.count = 1
 				out.append(pal)

@@ -616,7 +616,7 @@ static func warm(us: int) -> bool:
 				_cold.append([m + str(i), m + str(i)])
 			if d.part.has("alt"):
 				_cold.append([d.part.alt, d.part.alt])
-		for b: String in Throng.BODY:
+		for b: String in ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor", "captain", "guard"]:
 			_cold.append(["", b])
 		for k: String in Build.PEEL + ["p_awn0", "p_awn1", "p_awn2", "p_arc", "p_course", "p_cobble", "p_boards", "p_belt", "p_quoin", "p_plank2", "p_block_mid", "p_adobe_mid", "p_brick_mid"]:
 			for e: String in ["", "0", "1", "_l", "_r"]:
@@ -627,7 +627,9 @@ static func warm(us: int) -> bool:
 			return false
 		var q: Array = _cold.pop_back()
 		if q[0] == "":
-			Throng.figure(q[1])
+			Figures.body_mesh(q[1])
+			Figures.body_mesh(q[1], true)
+			Figures.poses()
 		elif G.has_mesh(q[0]):
 			_prime(G.mesh(q[0]), q[1])
 	return true
