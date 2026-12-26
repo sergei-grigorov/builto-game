@@ -23,11 +23,6 @@ func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "p"
 	_letters = only
-	if only.contains("2"):
-		G.opt.quality = 2
-		Options.smooth(2)
-		G.sky.apply_quality()
-		T.get_tree().root.scaling_3d_scale = 0.75
 	if only.contains("c"):
 		await _alone()
 	if only.contains("p"):
@@ -180,16 +175,14 @@ func _fine(n: GeometryInstance3D) -> String:
 
 func _now() -> Array:
 	# Снимок теней идёт не каждый кадр: делаем его каждый раз сами.
-	G.sky._shade.fresh()
+	G.sky._shade.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	G.sky._shade.fresh()
+	G.sky._shade.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	var out := []
 	for v: RID in [T.get_viewport().get_viewport_rid(), G.sky._shade.get_viewport_rid()]:
 		for k in [RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME]:
 			out.append(RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, k))
-	for i in 2:  # снимок неподвижного - тоже тени
-		out[2 + i] += RenderingServer.viewport_get_render_info(G.sky._shade._still.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, [RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME][i])
 	return out
 
 
@@ -220,14 +213,6 @@ func _still(what: String, deep := false, only: Node = null) -> void:
 		await _faces()
 	if deep and _letters.contains("t"):
 		await _twin(what)
-	if deep and _letters.contains("l"):
-		var one: Array = await _pic()
-		for k: float in [1.0, 1.5, 2.0, 3.0]:
-			T.get_tree().root.mesh_lod_threshold = k
-			var q: Array = await _now()
-			print("   порог ступеней %.1f: %d вызовов %d тыс, тени %d тыс" % [k, q[0], q[1] / 1000, q[3] / 1000])
-			_diff("%s ступени %.1f" % [what, k], one[0], (await _pic())[0])
-		T.get_tree().root.mesh_lod_threshold = 1.0
 	if deep and _letters.contains("g"):
 		await _ground(what)
 	if deep and _letters.contains("q"):

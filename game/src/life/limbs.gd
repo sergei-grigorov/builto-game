@@ -31,7 +31,7 @@ func setup(name: String, bones: Array, parents: Dictionary, material: String) ->
 	mi = MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = G.mat(material)
-	Shade.cast(mi, true, false, true)
+	Shade.cast(mi, true)
 	add_child(mi)
 	mi.skin = create_skin_from_rest_transforms()
 	mi.skeleton = mi.get_path_to(self)
@@ -77,7 +77,7 @@ func _wait() -> void:
 ## Близко ли глаза. Обратно к простому телу - на пару шагов дальше, чем к подробному: на границе никто не мигает.
 func near(dist: float, edge: float) -> void:
 	var cast := dist < Shade.REACH + 5.0  # дальше тень растаяла: в снимок теней такое тело не идёт
-	var want := (0 if shut else 1) | (Shade.LIVE if cast else 0)
+	var want := (0 if shut else 1) | (Shade.LAYER if cast else 0)
 	if want != mi.layers:
 		mi.layers = want
 		mi.visible = want != 0
