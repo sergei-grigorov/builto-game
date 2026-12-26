@@ -419,13 +419,9 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 		spot = {"ship": v, "e": signf(o.x) if absf(o.x) > 0.1 else 1.0, "z": clampf(o.z, -v._len * 0.28, v._len * 0.28) + ((i / maxi(1, ships.size())) % 3 - 1) * 1.6, "n": 0}
 		_spots[key] = spot
 	var side := v.global_basis.x * float(spot.e)
-	if not spot.has("x"):
-		spot.x = _skin(v, float(spot.e), float(spot.z))
-	var edge := v.global_transform * Vector3(float(spot.e) * float(spot.x), 0, float(spot.z))
-	var goal := edge + side * 0.52
+	var goal := v.global_transform * Vector3(float(spot.e) * (v._wide * 0.5 + 0.35), 0, float(spot.z))
 	var d := (goal - q.global_position) * Vector3(1, 0, 1)
-	# Упёрся в обшивку или в соседа рядом с местом - рубит отсюда.
-	if d.length() > (0.75 if q.is_on_wall() else 0.3):
+	if d.length() > 1.3:
 		b.bound = Vector3.INF  # к борту по воде, а не в обход
 		q.state = "walk"
 		return [d.normalized(), 1.9]
@@ -437,7 +433,7 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 	_beat[key] = sec
 	q._work = 0.0
 	spot.n = int(spot.n) + 1
-	var at := edge
+	var at := goal - side * 0.35
 	at.y = maxf(q.global_position.y + 0.5, G.water.level(at))
 	G.snd.any("chop", 3, at, 0.0)
 	Fx.burst(at, Color("b98a58"), 5, 1.6, 0.04)
@@ -445,18 +441,7 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 		spot.n = 0
 		_breach(v, float(spot.e), float(spot.z))
 		spot.z = clampf(float(spot.z) + 1.8, -v._len * 0.3, v._len * 0.3)
-		spot.erase("x")
 	return [Vector3.ZERO, 0.0]
-
-
-## Где у воды кончается обшивка: к корме и носу корпус уже, чем посередине.
-static func _skin(v: Vehicle, e: float, z: float) -> float:
-	var inv := v.global_transform.affine_inverse()
-	var mid := v.global_transform * Vector3(0, 0, z)
-	mid.y = G.water.level(mid) + 0.25
-	var y := (inv * mid).y
-	var h := G.ray(v.global_transform * Vector3(e * (v._wide * 0.5 + 2.0), y, z), v.global_transform * Vector3(0, y, z), G.LAYER_VEHICLE)
-	return absf((inv * (h.position as Vector3)).x) if not h.is_empty() and h.collider == v else v._wide * 0.5
 
 
 ## Дыра у самой ватерлинии с этого борта. Довольно дыр - судно считают конченным.
