@@ -715,7 +715,7 @@ func _man(v: Dictionary, list: Array) -> void:
 	var t := Transform3D(Basis(Vector3.UP, float(v.prison[1])), G.vec(v.prison[0]))
 	for k in list.size():
 		var c: Dictionary = list[k]
-		if men.any(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Convict and is_same((q.brain as Convict).c, c)):
+		if men.any(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Convict and is_same((q.brain as Convict).c, c)):
 			continue
 		var b := Convict.new()
 		b.c = c
@@ -1180,7 +1180,7 @@ func _end(_fair: bool) -> void:
 	var home: Dictionary = G.folk.villages[on.v]
 	on = {}
 	for c: Dictionary in pals:
-		if G.folk.squad.mates.size() < Squad.MOST and not G.player.dead:
+		if not Complement.crowded(G.folk.squad) and not G.player.dead:
 			take(home, c, G.player.global_position + Vector3(1.2, 0, 1.2))
 
 
@@ -1706,7 +1706,7 @@ class Keeper extends Brain:
 			a.label += "\n" + Lang.t("Сидельцев: %d. Любого отдам за материал деревне, мерок: %d") % [list.size(), int(Jail.RANSOM)]
 			return true
 		a.list.append(Acts.act(Lang.t("Выкупить сидельца: %s") % ", ".join(pay.map(func(e: Array) -> String: return "%s %d" % [Lang.low(Items.title(e[0])), e[1]])), pay[0][0], "put", 0.6, func() -> void:
-			if G.folk.squad.mates.size() >= Squad.MOST or list.is_empty():
+			if Complement.crowded(G.folk.squad) or list.is_empty():
 				G.say(Lang.t("Больше людей не прокормить"), "bad")
 				return
 			Jail.take_pay(v, pay)

@@ -1034,9 +1034,6 @@ func piece_at(body: Object, shape: int) -> Piece:
 
 
 func remove(id: int, burnt := false) -> void:
-	if parts.has(id) and parts[id].data.get("form", "") == "keel":
-		print("DBG убрали киль ", id)
-		print_stack()
 	var p: Piece = parts.get(id)
 	if p == null:
 		return

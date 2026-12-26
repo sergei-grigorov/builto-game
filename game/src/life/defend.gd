@@ -456,7 +456,7 @@ func _hide(q: Person, a: Dictionary, c: Creature) -> Array:
 		a.roof = _roof(q, c)
 	var to: Vector3 = a.roof
 	if to == Vector3.INF:
-		var men := _on.filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.alarm.get("do", "") == "fight" and o.alarm.get("id", 0) == a.id)
+		var men := _on.filter(func(o: Person) -> bool: return is_instance_valid(o) and o.alarm.get("do", "") == "fight" and o.alarm.get("id", 0) == a.id)
 		var off := ((q.global_position - c.global_position) * Vector3(1, 0, 1)).normalized()
 		var far := q.global_position.distance_to(c.global_position)
 		var behind := men.any(func(o: Person) -> bool: return o.global_position.distance_to(c.global_position) < far - 3.0)

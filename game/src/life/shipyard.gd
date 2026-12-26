@@ -179,7 +179,6 @@ func whole() -> void:
 			continue
 		o.on[st] = true
 		line.append(st)
-	print("DBG line ", line, " none ", o.none)
 	hands("ship")
 	replan()
 	ver += 1
@@ -1476,7 +1475,6 @@ func _push_off(q: Person) -> Array:
 ## Подпорки прочь: все отходят, судно идёт на воду ровно таким, каким его собрали.
 func launch() -> String:
 	var why := _why_launch()
-	print("DBG спуск [", why, "] очередь ", line)
 	if why != "":
 		return why
 	var k := keel()
@@ -1555,7 +1553,6 @@ func exec(e: Dictionary) -> bool:
 		var p: Build.Piece = G.build.parts[id]
 		o.rid = int(p.data.rid)
 		at = p.xf.origin
-		print("DBG киль лёг ", id, " rid ", o.rid, " ", at, " размер ", e.size, " ноги ", p.data.get("legs"))
 		nose = p.xf.basis.x.normalized()
 		_keel = p
 		Yard.touch()
@@ -1868,7 +1865,6 @@ func tick(dt: float) -> void:
 		var k := keel()
 		if k == null and int(o.get("rid", 0)) != 0:
 			# Судно спустили, разобрали или его унесло: заказ окончен.
-			print("DBG киля нет: rid ", o.rid, " at ", at, " очередь ", line, " киль ", _keel, " рядом килей ", G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "keel").map(func(p: Build.Piece) -> Array: return [p.id, p.data.get("rid"), p.xf.origin]))
 			o.rid = 0
 			line.clear()
 			clear_up()

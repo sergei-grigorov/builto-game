@@ -110,14 +110,19 @@ func order(kind: String, v: Dictionary, list: Array) -> Array:
 	if go.size() < NEED:
 		return [false, Lang.t("Идти некому: нужно хотя бы двое") if stay.is_empty() else Lang.t("%s: на такое не пойдём") % names(stay)]
 	var home := G.folk.elder.village()
-	now = {"kind": kind, "v": v.id, "side": War.stance(home, v), "home": home.get("id", ""), "stage": "out", "k": 0.0, "from": G.arr(s.depot if s.depot != Vector3.INF else from), "start": G.arr(from), "at": G.arr(_goal(kind, v, from)), "got": {}, "cut": 0.0, "saw": false, "n": go.size(), "last": G.sky.time, "id": 1 + (randi() & 0xffffff)}
+	now = {"kind": kind, "v": v.id, "side": War.stance(home, v), "home": home.get("id", ""), "stage": "out", "k": 0.0, "from": G.arr(s.depot if s.depot != Vector3.INF else from), "start": G.arr(from), "at": G.arr(_goal(kind, v, from)), "troop": 0, "got": {}, "cut": 0.0, "saw": false, "n": go.size(), "last": G.sky.time, "id": 1 + (randi() & 0xffffff)}
 	for m: Dictionary in go:
 		var q := s.person(m)
 		s._free(q)
 		q._get_up()
 		m.foray = now.id
+	# За каждым из старших идут до трёх рядовых, но толпой больше шестидесяти не ходят.
+	for m: Dictionary in s.rest:
+		if int(now.troop) < mini(go.size() * 3, 60) and not s.sea and m.village != v.id and (foe or _agree(m, v, foe)):
+			m.foray = now.id
+			now.troop = int(now.troop) + 1
 	var word := Lang.t("Идём ломать суда: %s. Дождёмся темноты") if kind == "boats" else Lang.t("Идём набегом: %s")
-	return [true, word % v.name + ("" if stay.is_empty() else ". " + Lang.t("Отказались: %s") % names(stay))]
+	return [true, word % v.name + (Lang.t(". Всего идёт: %d") % (go.size() + int(now.troop)) if int(now.troop) > 0 else "") + ("" if stay.is_empty() else ". " + Lang.t("Отказались: %s") % names(stay))]
 
 
 ## Отозвать: идут назад с тем, что есть.
@@ -151,6 +156,11 @@ static func _ships(v: Dictionary) -> Array:
 func men() -> Array:
 	var s: Squad = _s.get_ref()
 	return s.mates.filter(func(m: Dictionary) -> bool: return on() and int(m.get("foray", 0)) == int(now.id))
+
+
+## Сколько рядовых пошло следом: в бою и под ношей их считают числом.
+func troop() -> int:
+	return int(now.get("troop", 0))
 
 
 func _ends() -> Array:
@@ -250,7 +260,7 @@ func _clock(sec: float, list: Array) -> void:
 			if _dark():
 				now.stage = "do"
 		"do":
-			now.cut = float(now.cut) + sec * list.size()
+			now.cut = float(now.cut) + sec * (list.size() + troop())
 			if now.kind == "boats":
 				var left := _ships(town(now))
 				if left.is_empty():
@@ -288,7 +298,7 @@ func _home() -> void:
 func _numbers(list: Array) -> void:
 	var v := town(now)
 	var foes := maxf(1.0, int(v.pop) * 0.5)
-	var win := list.size() * 1.3 * G.rng.randf_range(0.6, 1.4) > foes * (1.0 + 0.35 * Folk.tier(v))
+	var win := (list.size() + troop()) * 1.3 * G.rng.randf_range(0.6, 1.4) > foes * (1.0 + 0.35 * Folk.tier(v))
 	if win:
 		Kin.lose(v, G.rng.randi() % 2 if int(v.pop) >= 6 else 0, War.FEW, "raid")
 	else:
@@ -419,13 +429,9 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 		spot = {"ship": v, "e": signf(o.x) if absf(o.x) > 0.1 else 1.0, "z": clampf(o.z, -v._len * 0.28, v._len * 0.28) + ((i / maxi(1, ships.size())) % 3 - 1) * 1.6, "n": 0}
 		_spots[key] = spot
 	var side := v.global_basis.x * float(spot.e)
-	if not spot.has("x"):
-		spot.x = _skin(v, float(spot.e), float(spot.z))
-	var edge := v.global_transform * Vector3(float(spot.e) * float(spot.x), 0, float(spot.z))
-	var goal := edge + side * 0.52
+	var goal := v.global_transform * Vector3(float(spot.e) * (v._wide * 0.5 + 0.35), 0, float(spot.z))
 	var d := (goal - q.global_position) * Vector3(1, 0, 1)
-	# Упёрся в обшивку или в соседа рядом с местом - рубит отсюда.
-	if d.length() > (0.75 if q.is_on_wall() else 0.3):
+	if d.length() > 1.3:
 		b.bound = Vector3.INF  # к борту по воде, а не в обход
 		q.state = "walk"
 		return [d.normalized(), 1.9]
@@ -437,7 +443,7 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 	_beat[key] = sec
 	q._work = 0.0
 	spot.n = int(spot.n) + 1
-	var at := edge
+	var at := goal - side * 0.35
 	at.y = maxf(q.global_position.y + 0.5, G.water.level(at))
 	G.snd.any("chop", 3, at, 0.0)
 	Fx.burst(at, Color("b98a58"), 5, 1.6, 0.04)
@@ -445,18 +451,7 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 		spot.n = 0
 		_breach(v, float(spot.e), float(spot.z))
 		spot.z = clampf(float(spot.z) + 1.8, -v._len * 0.3, v._len * 0.3)
-		spot.erase("x")
 	return [Vector3.ZERO, 0.0]
-
-
-## Где у воды кончается обшивка: к корме и носу корпус уже, чем посередине.
-static func _skin(v: Vehicle, e: float, z: float) -> float:
-	var inv := v.global_transform.affine_inverse()
-	var mid := v.global_transform * Vector3(0, 0, z)
-	mid.y = G.water.level(mid) + 0.25
-	var y := (inv * mid).y
-	var h := G.ray(v.global_transform * Vector3(e * (v._wide * 0.5 + 2.0), y, z), v.global_transform * Vector3(0, y, z), G.LAYER_VEHICLE)
-	return absf((inv * (h.position as Vector3)).x) if not h.is_empty() and h.collider == v else v._wide * 0.5
 
 
 ## Дыра у самой ватерлинии с этого борта. Довольно дыр - судно считают конченным.
@@ -559,6 +554,8 @@ func _fought(win: bool) -> void:
 		b.m.at = G.arr((q as Person).global_position)
 	if not on() or now.stage != "do":
 		return
+	if not win and troop() * 1.3 > maxf(1.0, int(town(now).pop) * 0.5):
+		win = true  # первых потеснили, но следом подошли остальные
 	if now.kind == "raid":
 		_done(win)
 	elif not win:
@@ -584,7 +581,7 @@ static func _kg(id: String) -> float:
 
 ## Самое дорогое по весу вперёд, и не больше половины: людям надо на что-то жить.
 func _loot(v: Dictionary) -> void:
-	var left := CARRY * men().size()
+	var left := CARRY * (men().size() + troop())
 	var stock: Dictionary = v.get("stock", {})
 	var ids := stock.keys().filter(func(id: String) -> bool: return Items.has(id) and int(stock[id]) > 1)
 	ids.sort_custom(func(a: String, b: String) -> bool: return Folk.price(a) / _kg(a) > Folk.price(b) / _kg(b))
@@ -594,7 +591,7 @@ func _loot(v: Dictionary) -> void:
 			stock[id] = int(stock[id]) - n
 			now.got[id] = n
 			left -= n * _kg(id)
-	var coins := mini(int(v.coins) / 2, 20 * men().size())
+	var coins := mini(int(v.coins) / 2, 20 * (men().size() + troop()))
 	if coins > 0:
 		v.coins = int(v.coins) - coins
 		now.got.coin = int(now.got.get("coin", 0)) + coins
@@ -614,6 +611,8 @@ func _close() -> void:
 	now = {}
 	_spots.clear()
 	_beat.clear()
+	for m: Dictionary in s.rest:
+		m.erase("foray")
 	for m: Dictionary in s.mates:
 		if m.has("foray"):
 			m.was = m.foray
@@ -850,7 +849,7 @@ class Toiler extends Brain:
 func ask(q: Person, v: Dictionary) -> Array:
 	var s: Squad = _s.get_ref()
 	var home := q.village
-	if s.mates.size() >= Squad.MOST:
+	if Complement.crowded(s):
 		return [false, Lang.t("Вас и так много")]
 	if q.kid or q.woman or Kin.is_old(home, q.index) or G.folk.elder.is_chief(q) or int(home.pop) < 4:
 		return [false, Lang.t("Не по мне такое")]

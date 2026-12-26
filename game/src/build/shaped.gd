@@ -1841,12 +1841,7 @@ static func _hull_of(a: Vector3, b: Vector3, x: Vector3, y: Vector3) -> ConvexPo
 
 
 ## Сколько в детали дерева, м3.
-const ODD := {"bag": 1, "balcony": 1, "ballast": 1, "bulk": 1, "cap": 1, "chart": 1, "coam": 1, "figure": 1, "flag": 1, "galley": 1, "grate": 1, "hang": 1, "keel": 1, "leaf": 1, "lock": 1, "mech": 1, "nest": 1, "net": 1, "oars": 1, "rib": 1, "rudder": 1, "scaf": 1, "slipway": 1, "steps": 1, "turret": 1}  # у кого объём свой, остальное - доски
-
-
 static func volume(size: Vector3, data: Dictionary) -> float:
-	if not ODD.has(str(data.form)):
-		return size.x * size.z * THICK
 	match str(data.form):
 		"keel":
 			return (size.x + float(data.get("rise", 1.0)) * 2.2) * KEEL.x * KEEL.y
