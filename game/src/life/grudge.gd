@@ -163,6 +163,8 @@ func refusal(q: Person) -> String:
 
 ## Чем встретят в разговоре. Пусто - как всех.
 func word(v: Dictionary) -> String:
+	if outcast(v):
+		return Lang.t("Ты под стражей. Отсидишь, тогда и поговорим.") if not G.folk.jail.on.is_empty() else Lang.t("Тебя отсюда выгнали. Без даров разговора не будет.")
 	var m := mood(v)
 	if int(m.raw) >= ASK:
 		var pal: String = G.folk.villages[m.foe].name
@@ -174,8 +176,16 @@ func word(v: Dictionary) -> String:
 	return ""
 
 
+## Выгнан и ещё не прощён или сидит у них: какая уж тут торговля.
+static func outcast(v: Dictionary) -> bool:
+	var on := G.folk.jail.on
+	return v.has("banned") and G.sky.time >= float(v.get("pass", 0.0)) or not on.is_empty() and on.v == v.get("id", "")
+
+
 ## Не торгуют совсем.
 func shuns(v: Dictionary) -> bool:
+	if outcast(v):
+		return true
 	var m := mood(v)
 	return int(m.lvl) >= BEAT or int(m.lvl) >= ASK and v.has("spurn")
 

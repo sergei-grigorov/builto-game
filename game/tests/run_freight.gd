@@ -100,6 +100,12 @@ func _berth(w: Dictionary, plan: String, only := "b") -> Vehicle:
 	var at := Dockside._pose(spot, plan)
 	await T.put(Freight.bank_near(w, at.origin) + Vector3(0, 1.2, 0))
 	await T.sec(4.0)
+	# Лодки порта появляются, когда игрок рядом: место выбираем ещё раз, иначе корпус встал бы поверх чужой лодки.
+	spot = G.folk.dockside.place(w, float(c.l), float(c.k), Dockside.DEEP[plan], only)
+	T.ok(not spot.is_empty(), "%s: место на глазах %s" % [plan, spot.get("slot", "-")])
+	if spot.is_empty():
+		return null
+	at = Dockside._pose(spot, plan)
 	var s := Shipwright.spawn(plan, at, 3)
 	s.moored = true
 	await T.sec(4.0)

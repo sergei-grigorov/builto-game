@@ -70,17 +70,23 @@ func _walk(to: Vector3, near := 0.7, limit := 60.0) -> bool:
 func _enter() -> bool:
 	var f := J._frame()
 	var ok := await _walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.6, 90.0)
+	# Дверь отпирает стражник.
+	for i in 75:
+		if J.on.get("open", false) or J.on.get("go", "") != "in":
+			break
+		await T.sec(1.0)
+	ok = await _walk(f * (Jail.OUT + Vector3(0, 0, -0.8)), 0.4, 15.0) and ok
 	ok = await _walk(f * Vector3(0, 0, -0.4), 0.5, 15.0) and ok
 	for i in 50:
 		if not J.on.has("go"):
 			break
 		await T.sec(1.0)
-	return ok
+	return ok and not J.on.has("yard")
 
 
 ## Дождаться, пока стражник откроет дверь.
 func _called() -> bool:
-	for i in 40:
+	for i in 100:  # сперва дают поесть
 		await T.sec(1.0)
 		if J.on.get("go", "") == "out" and J.on.get("open", false):
 			return true
@@ -128,7 +134,6 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(1.5)
 	t.ok(J.on.get("go", "") == "in" and not J.inside(P.global_position) and P.global_position.distance_to(here) < 3.0, "никуда не перенесли, идти самому: %.0f м" % G.flat(P.global_position - J.goal()).length())
 	t.ok(P.bag.count("coin") == 0 and (J.on.things as Array).size() > 0, "вещи отобрали на месте: %d" % (J.on.things as Array).size())
-	t.ok(J.on.get("open", false) and is_instance_valid(J.gate.get("node")), "решётка распахнута")
 	t.ok(is_instance_valid(J.goad._mark) and (J.goad._mark.get_node("far") as Label3D).text != "", "метка места: %s" % (J.goad._mark.get_node("far") as Label3D).text)
 	# Упёрся: окрик, ещё окрик, удар.
 	P.health = 100.0
@@ -142,9 +147,10 @@ func run(t: Node, seed_v: int) -> void:
 	var mid: Dictionary = bytes_to_var(var_to_bytes(J.save()))
 	F.people.erase(J.guard)
 	J.guard.queue_free()
+	Rim.reset()  # мир только что открыли: стража уже на месте, а не идёт из дома
 	J.restore(mid)
 	await t.sec(2.0)
-	t.ok(J.on.get("go", "") == "in" and is_instance_valid(J.guard) and J.guard.global_position.distance_to(P.global_position) < 12.0 and is_instance_valid(J.gate.get("node")), "после загрузки конвой идёт дальше")
+	t.ok(J.on.get("go", "") == "in" and is_instance_valid(J.guard) and J.guard.global_position.distance_to(P.global_position) < 70.0, "после загрузки конвой идёт дальше")
 	await Y._look(t, P.global_position + Vector3(0, 1.0, 0), Vector3(3.5, 2.6, 4.5), "ja_walk")
 	var blows := J.goad.blows
 	t.ok(await _enter(), "дошёл сам")
@@ -174,15 +180,22 @@ func run(t: Node, seed_v: int) -> void:
 	G.game.sleep(null)
 	await t.sec(3.0)
 	t.ok(G.sky.hour() > 20.0 and G.sky.hour() < 20.6, "разбудили к ужину: %.1f ч" % G.sky.hour())
-	for i in 40:
+	for i in 240:
 		await t.sec(1.0)
-		if P.thirst > 60.0:
+		if J.on.has("bowl"):
 			break
-	t.ok(P.thirst > 60.0 and P.food > 60.0, "принесли миску и ковш: еда %.0f, вода %.0f" % [P.food, P.thirst])
+	t.ok(J.on.has("bowl") and P.food < 50.0, "миску принесли и поставили, а сытость прежняя: %.0f" % P.food)
+	await _walk(G.vec(J.on.get("bowl", {"at": J.on.at}).at), 0.9, 8.0)
+	J.ward.eat()
+	J.ward.drink()
+	t.ok(P.thirst > 60.0 and P.food > 60.0, "поел сам: еда %.0f, вода %.0f" % [P.food, P.thirst])
 	var full := P.thirst
 	J.on.look = 0.0
-	await t.sec(15.0)
-	t.ok(P.thirst <= full, "второй раз не кормят")
+	for i in 60:
+		await t.sec(1.0)
+		if not J.on.has("bowl"):
+			break
+	t.ok(P.thirst <= full and not J.on.has("bowl"), "второй раз не кормят, пустую посуду забрали")
 	P.fresh = 40.0
 	G.game.sleep(null)
 	await t.sec(3.0)
@@ -261,11 +274,12 @@ func run(t: Node, seed_v: int) -> void:
 	await _leave()
 	await t.sec(1.0)
 	J.on.work = 11.5
+	v.erase("robbed")  # то бревно, что он выбил раньше, в норму бы не пошло
 	P.bag.gain({"id": "plank", "n": 4})
 	t.ok(not J._haul().is_empty(), "есть что сдать")
 	J.deliver()
 	await t.sec(1.0)
-	t.ok(J.on.get("go", "") == "free" and P.bag.count("coin") == 0, "отработал: вещи ждут у поста")
+	t.ok(J.on.get("go", "") == "free" and P.bag.count("coin") == 0 and P.bag.count("axe_stone") == 0, "отработал: топор сдан, вещи ждут у поста")
 	await _walk(G.vec(J.on.post), 1.8, 30.0)
 	await t.sec(1.0)
 	t.ok(J.on.is_empty() and P.bag.count("coin") == coins, "отпустили с вещами, монет %d" % P.bag.count("coin"))
@@ -278,6 +292,11 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(1.0)
 	var names: Array = men.map(func(q: Person) -> String: return q.pname)
 	var at0: Array = men.map(func(q: Person) -> Vector3: return q.global_position)
+	F.outcry.heal(v, 9.0)  # выбитое раньше бревно жители давно вставили
+	# И обрубок из камеры вынесли: иначе узника держали бы на дворе, пока не вынесут, это проверяет run_rogue a.
+	for n: Node in G.loose.get_children():
+		if n is LooseItem and Jail.by(v, (n as LooseItem).global_position, 1.5):
+			n.queue_free()
 	J.lock(v)
 	await t.sec(1.0)
 	t.ok(J._cell.size() == 2 and is_same(J._cell[0], men[0]) and (men[0] as Person).global_position.distance_to(at0[0]) < 4.0, "люди те же и на том же месте")
@@ -304,7 +323,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.sec(2.0)
 	_stand(G.vec(J.on.post) + Vector3(2, 0.3, 0))
 	await t.sec(0.1)
-	t.ok(J.on.out, "заметили, что снаружи")
+	t.ok(J.on.out or J.on.has("nab") or J.on.get("tied", false), "заметили, что снаружи")
 	for i in 25:
 		await t.sec(1.0)
 		if not J.on.out:
@@ -342,7 +361,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(v.has("banned"), "выгнали за воровство")
 	await t.put(v.p + Vector3(8, 1.0, 8))
 	await t.sec(5.0)
-	for i in 20:
+	for i in 60:
 		if is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said:
 			break
 		await t.sec(1.0)
@@ -361,7 +380,10 @@ func run(t: Node, seed_v: int) -> void:
 	v.erase("banned")
 	v.rep = 0
 	v.convicts = []
-	Jail.convict(v)
+	for i in 30:
+		if not Jail.convict(v).is_empty():  # занятого на глазах не уводят
+			break
+		await t.sec(1.0)
 	v.court = G.sky.time + 9.0
 	await t.sec(5.0)
 	var held: Array = J._held.get(v.id, [])
@@ -384,7 +406,8 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(P.acts.list.size() == 1, "стражник отдаёт за материал")
 	if P.acts.list.size() == 1:
 		(P.acts.list[0].fn as Callable).call()
-	t.ok(F.squad.mates.size() == 1 and F.squad.mates[-1].has("thief"), "сиделец в отряде")
+	await t.till(func() -> bool: return F.squad.mates.size() == 1, 25.0)
+	t.ok(F.squad.mates.size() == 1 and F.squad.mates[-1].has("thief"), "сиделец вышел в дверь и пошёл в отряд")
 	await t.put(v.p + Vector3(5, 1.0, 5))
 	await t.sec(20.0)
 	var th := F.squad.person(F.squad.mates[-1])

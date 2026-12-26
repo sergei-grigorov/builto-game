@@ -508,3 +508,11 @@ boat o 2.6
 seas a 2
 seas u 2.5
 gang r 0.6
+irons g 4
+irons g 4 @11
+irons g 4 @23
+burial o 2
+burial l 2
+burial d 2
+burial spf 4
+honest l 2

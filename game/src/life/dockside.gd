@@ -2621,8 +2621,8 @@ class Craft:
 					(s as Vehicle).queue_free()
 					_real.erase(i)
 					_show(i, true)
-			elif far < REAL + 20.0 and Dockside.hull_at(at, 0.35) != null:
-				if Dockside.hull_at(at, 0.35).linear_velocity.length() < 0.4:
+			elif far < REAL + 20.0 and _met(i) != null:
+				if _met(i).linear_velocity.length() < 0.4:
 					_out[i] = G.sky.time  # на её место встало судно: лодку увели; проходящее мимо её не трогает
 					_show(i, false)
 			elif far < REAL and host._laying.is_empty():
@@ -2638,6 +2638,16 @@ class Craft:
 					if _mm:
 						_show(n, false))
 				return
+
+	## Чей корпус задел бы пустую лодку: смотрим по всей её длине, а не одну середину.
+	func _met(i: int) -> Vehicle:
+		var f := _pose(i)
+		for z: float in [0.0, -2.7, 2.7, -1.4, 1.4]:
+			var v := Dockside.hull_at(f * Vector3(0, 0, z), 0.35 if z == 0.0 else 0.8)
+			if v:
+				return v
+		return null
+
 
 	func free_all() -> void:
 		for o in boats:

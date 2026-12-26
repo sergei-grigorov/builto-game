@@ -1,6 +1,7 @@
 extends RefCounted
 ## Команда ведёт судно сама: носом прямо на ветер уваливает и уходит галсом (i), мель впереди обходит (m).
 ## Стоит носом к самому берегу - отталкивается шестами и уходит (b).
+## От причала в городском порту, между пирсом и чужими лодками, выходит само (g).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -16,6 +17,8 @@ func run(t: Node, seed_v: int) -> void:
 	P.set_physics_process(false)
 	P.global_position = sea + Vector3(0, 9, 22)
 	await t.sec(3.0)
+	if only.contains("g"):
+		await _quay(t, Y, kinds[0])
 	for k: String in kinds:
 		if only.contains("i"):
 			var w := Vehicle.wind_dir()
@@ -97,6 +100,48 @@ func run(t: Node, seed_v: int) -> void:
 					break
 			t.ok(gone > 0 and not v.stuck, "%s: стояло носом к берегу, вышло на глубокое и идёт под парусами через %d с" % [k, gone])
 			await _away(t, v, c)
+
+
+func _quay(t: Node, Y: RefCounted, k: String) -> void:
+	var R: RefCounted = load("res://tests/run_freight.gd").new()
+	R.T = t
+	R.Y = Y
+	R.F = G.folk.freight
+	var port: Dictionary = await R._city()
+	if port.is_empty() or not port.has("port"):
+		print("    порта рядом нет")
+		return
+	G.player.set_physics_process(true)
+	var v: Vehicle = await R._berth(port, k)
+	if v == null:
+		return
+	G.player.global_position = v.global_transform * Mate.on_deck(v, Vector3(0, 0, 1.0)) + Vector3(0, 0.3, 0)
+	await t.sec(1.0)
+	var c: Squad = G.folk.fleet.crews()[0] if not G.folk.fleet.crews().is_empty() else G.folk.fleet.lead()
+	load("res://tests/run_orders.gd").new()._hire(c, G.folk.around(G.player.global_position, 6)[0], clampi(ceili(v.hands()), 8, 20))
+	c.vessel = v
+	await t.sec(4.0)
+	var at := v.global_position
+	print("    ", c.command("go"), " место ", at.snappedf(0.1), " нос ", (-v.global_basis.z).snappedf(0.1), " длина ", v._len, " ширина ", v._wide)
+	var gone := -1
+	for i in 60:
+		await t.sec(5.0)
+		if i % 3 == 0:
+			var b: Mate = null
+			for q: Variant in G.folk.people:
+				if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).s == c and ((q as Person).brain as Mate).m.role == "helm":
+					b = (q as Person).brain
+			print("      %d с: прошло %.0f м, ход %.2f, место %s, нос %s, толкают %s, точек %d, дальше %s, y %.1f, глубина %.1f" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), v.global_position.snappedf(0.1), (-v.global_basis.z).snappedf(0.1), b._shove.snappedf(0.1) if b else "-", b._lane.size() if b else -1, (b._lane[0] as Vector3).snappedf(0.1) if b and not b._lane.is_empty() else "-", v.global_position.y, Seaway.depth(v.global_position)])
+			for o: Node in v.get_colliding_bodies():
+				if o is Vehicle:
+					var q: Vehicle = o
+					print("          упёрлось в судно ", snappedf(q._len, 0.1), " м, ", int(q.mass), " кг, якорь ", q.moored, ", где ", (q.global_position - v.global_position).snappedf(0.1), " нос ", (-q.global_basis.z).snappedf(0.1), " y ", snappedf(q.global_position.y, 0.1), " чьё ", q.folk, " вморожено ", q.freeze)
+				elif o is StaticBody3D:
+					print("          упёрлось в ", o.name, " ", o.get_parent().name)
+		if G.flat(v.global_position - at).length() > 60.0:
+			gone = (i + 1) * 5
+			break
+	t.ok(gone > 0, "%s: вышло из порта за %d с" % [k, gone])
 
 
 func _ship(t: Node, k: String, sea: Vector3, yaw: float) -> Array:
