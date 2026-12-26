@@ -14,11 +14,12 @@ const STAY := 0.9  # суток у причала
 const HOUR := 0.0417
 const SPOIL := 12  # столько снимают с развалин за один заход
 ## Сколько воды нужно судну и где начало координат стоящего на воде судна над водой: замерено прогоном.
-const DEEP: Dictionary = {"sloop": 1.2, "cutter": 1.5, "ketch": 1.6, "brig": 2.0, "fluyt": 2.4, "galleon": 3.0, "indiaman": 3.6}
-const LINE: Dictionary = {"sloop": -0.55, "cutter": -0.78, "ketch": -0.80, "brig": -1.34, "fluyt": -1.45, "galleon": -2.04, "indiaman": -1.86}
+const DEEP: Dictionary = {"sloop": 1.2, "cutter": 1.5, "ketch": 1.6, "brig": 2.0, "fluyt": 2.4, "galleon": 3.0, "indiaman": 3.6, "indiaman3": 3.7, "liner74": 5.9}
+const LINE: Dictionary = {"sloop": -0.55, "cutter": -0.78, "ketch": -0.80, "brig": -1.34, "fluyt": -1.45, "galleon": -2.04, "indiaman": -2.30, "indiaman3": -2.34, "liner74": -4.75}
+const RARE: Dictionary = {"indiaman3": 0.35, "liner74": 0.12}  # большие гости: как часто такой вообще приходит
 const SMALL: Array[String] = ["sloop", "cutter", "ketch"]
-const KNOW: Dictionary = {"ketch": "hull2", "brig": "hull3", "fluyt": "hull3", "galleon": "hull4", "indiaman": "hull4"}
-static var KIND: Dictionary = Lang.deep({"sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "fluyt": "флейт", "galleon": "галеон", "indiaman": "ост-индский корабль"})
+const KNOW: Dictionary = {"ketch": "hull2", "brig": "hull3", "fluyt": "hull3", "galleon": "hull4", "indiaman": "hull4", "indiaman3": "hull4", "liner74": "hull4"}
+static var KIND: Dictionary = Lang.deep({"sloop": "шлюп", "cutter": "тендер", "ketch": "кеч", "brig": "бриг", "fluyt": "флейт", "galleon": "галеон", "indiaman": "ост-индский корабль", "indiaman3": "большой ост-индский корабль", "liner74": "линейный корабль"})
 
 var tenders: Array[Tender] = []
 var news := {}  # опустевшие порты, о которых моряки уже рассказали: {t, x, z}
@@ -519,6 +520,8 @@ func _pick(v: Dictionary, roads: bool, small := false) -> String:
 	for k: String in SMALL if small and not roads else DEEP.keys():
 		var c: Dictionary = Shipwright.PLANS[k]
 		if _exits.has(v.id) and float(_exits[v.id][0]) >= 0.0 and float(_exits[v.id][0]) < DEEP[k] or KNOW.has(k) and not Ages.heard(v, KNOW[k]) or _rank() == 0 and float(c.l) > 18.0 or roads and float(c.l) < 9.0:
+			continue
+		if RARE.has(k) and G.rng.randf() > RARE[k]:
 			continue
 		if not place(v, float(c.l), float(c.k), DEEP[k], "r" if roads else "b").is_empty():
 			list.append(k)
@@ -1329,7 +1332,7 @@ func _arrive(t: Dictionary, s: Vehicle) -> void:
 
 
 func _busy(t: Dictionary) -> bool:
-	return tenders.any(func(n: Variant) -> bool: return is_instance_valid(n) and not (n as Tender).done and is_same((n as Tender).t, t))
+	return tenders.any(func(n: Tender) -> bool: return is_instance_valid(n) and not n.done and is_same(n.t, t))
 
 
 ## Стоянка: разгрузка, припасы, отход.
@@ -1796,7 +1799,7 @@ func _lower(t: Dictionary, s: Vehicle, b: Dictionary) -> void:
 	for i in n:
 		# У лестницы помещаются две шлюпки: остальные ждут на судне.
 		var lot := 0
-		while tenders.any(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Tender).done and (q as Tender).b.id == b.id and (q as Tender).lot == lot):
+		while tenders.any(func(q: Tender) -> bool: return is_instance_valid(q) and not q.done and q.b.id == b.id and q.lot == lot):
 			lot += 1
 		if lot > 1:
 			return

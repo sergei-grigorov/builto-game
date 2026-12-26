@@ -2330,17 +2330,12 @@ func build_boat() -> String:
 
 ## Настоящие шлюпки, которые судно везёт с собой: на палубе или на шлюпбалках.
 func _stowed() -> Array:
-	var out: Array = G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == vessel and (n as Vehicle)._len < 10.6)
-	if out.is_empty() and is_instance_valid(vessel):
-		for p: Build.Piece in Boats.on(vessel).slice(0, 1):
-			out.append(Boats.unship(vessel, p))  # первую берут с балок, остальные ждут на своих местах
-	return out
+	return G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == vessel and (n as Vehicle)._len < 9.6)
 
 
 ## Шлюпка для дела: с палубы, из запаса или сколоченная из досок. [настоящая или пусто]; нет - пустой список.
 func boat_for(men: int) -> Array:
 	var real := _stowed()
-	real.append_array(Boats.on(vessel))
 	var out := []
 	var left := men
 	for i in 8:

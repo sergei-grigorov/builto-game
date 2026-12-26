@@ -139,7 +139,7 @@ static func ship_of(t: Build.Piece) -> Ship:
 					s.trims.append(p)
 				"bulk":
 					s.bulks.append(p)
-				"net", "hang", "rudder", "ballast", "bag", "grate", "coam", "figure", "nest", "balcony", "turret", "galley", "mech", "flag", "leaf", "cap", "thwart", "lock", "oars", "chart", "kit", "skid", "boat":
+				"net", "hang", "rudder", "ballast", "bag", "grate", "coam", "figure", "nest", "balcony", "turret", "galley", "mech", "flag", "leaf", "cap", "thwart", "lock", "oars", "chart", "stern":
 					s.other.append(p)
 				"deck":
 					s.decks.append(p)
@@ -173,6 +173,18 @@ static func _kin(at: Vector3, rid: int) -> Array[Build.Piece]:
 
 
 static func _stations(s: Ship) -> void:
+	_frames(s)
+	if not s.keel.data.has("draw") or not s.keel.data.has("w"):
+		return
+	var d := design(s, 0.0, float(s.keel.data.w), float(s.keel.data.h))
+	var mid := Shaped.curve(d.w, d.h, d.m)
+	var y := float(s.keel.data.draw) - 0.5
+	var u := Shaped.share(mid, y)
+	for st in s.stations:
+		st.run = [u, Shaped.share(Shaped.curve(st.w, st.h, st.m), y), mid]
+
+
+static func _frames(s: Ship) -> void:
 	var L := s.len()
 	for p in s.ribs:
 		s.stations.append({"x": float(p.data.x), "w": p.data.w, "h": p.data.h, "m": p.data.m, "top": p.data.top, "p": p})
@@ -356,6 +368,8 @@ static func design(s: Ship, x: float, w: float, h: float) -> Dictionary:
 		# Вдоль судна меняются все черты разом. К корме низ поджимается, образуя две волны по сторонам старнпоста, а верх
 		# остаётся широким. К носу днище поднимается, скула округляется, борт перестаёт заваливаться внутрь.
 		var q := lines(L, w, h, 4 if boat(s.keel.data, L) else int(s.keel.data.get("hull", 0)))
+		if s.keel.data.has("draw"):
+			q.sheer = 0.0  # у большого корабля борт ровный: ряды портов идут вдоль палуб от кормы до носа
 		var mid: Array = q.mid
 		var end: Array = q.bow if k > 0.0 else q.stern
 		var e := pow(a, 4.0 if k > 0.0 else 3.2)
@@ -1047,8 +1061,6 @@ static func _plan_rudder(s: Ship, _q: Vector3) -> Dictionary:
 	var low := Shaped.deep(s.keel.data, s.len())
 	if boat(s.keel.data, s.len()):
 		return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.055, h * 0.46 - low * 0.5, 0)), "size": Vector3(0.36, h * 0.98 + low, 0.08), "data": {"form": "rudder", "keel": s.rid, "tiller": true}, "why": Lang.t("Руль с румпелем: штурвал шлюпке не нужен")}
-	if s.keel.data.has("tiller"):
-		return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.07, h * 0.46 - low * 0.5, 0)), "size": Vector3(0.36 + h * 0.10, h * 0.98 + low, 0.08), "data": {"form": "rudder", "keel": s.rid, "tiller": true, "arm": float(s.keel.data.tiller)}, "why": Lang.t("Руль с румпелем: штурвал малому судну не нужен")}
 	return {"xf": s.xf * Transform3D(Basis.IDENTITY, Vector3(-s.len() * 0.5 - 0.10 * h * 0.5 - 0.20, h * 0.42 - low * 0.5, 0)), "size": Vector3(clampf(0.35 + h * 0.18, 0.5, 1.6), h * 0.92 + low, 0.1), "data": {"form": "rudder", "keel": s.rid}, "why": Lang.t("Руль на ахтерштевень. Проведи к нему канаты от штурвала")}
 
 
