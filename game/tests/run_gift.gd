@@ -169,6 +169,8 @@ func _used(t: Node, v: Dictionary, c: Crew) -> void:
 		c.pile = 20.0 if v.style != "wood" else c.pile
 		await t.sec(0.5)
 	print("    дом: было %d деталей, осталось %d; брёвен %.1f -> %.1f, запас %.1f" % [n, v.queue.size(), was, _lots(v, "log"), c.pile])
+	if v.queue.size() >= n and not v.queue.is_empty():
+		print("    стоит: деталь ", v.queue[0].slice(0, 3), ", цена ", Crew.cost(v.queue[0]), ", хватает ", c.able(), ", час ", G.sky.hour(), ", дыр ", v.get("holes", []).size(), ", сносят ", v.has("tear"), ", люди ", G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q.kid).map(func(q: Person) -> Array: return [q.role, q.state, q.brain != null, q._steps.map(func(o: Dictionary) -> String: return str(o.get("do", "ride")))]))
 	t.ok(v.queue.size() < n, "дом кладут: %d деталей" % (n - v.queue.size()))
 	if v.style != "wood":
 		# Дерево нужно не с первой детали: досмотрим до балок, а промежуток сложим разом.

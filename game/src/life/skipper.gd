@@ -16,7 +16,6 @@ var _gun := 9.0
 var _wait := 0.0
 var _said := false
 var _close := 0.0
-var raid: Raid = null  # сцепились бортами
 var _life := 420.0
 var plan := ""  # по какому чертежу судно
 var model := ""  # вид встречного, см. Traders.stranger
@@ -75,11 +74,6 @@ func _physics_process(dt: float) -> void:
 	village.p = v.global_position
 	village.fire = v.global_position
 	var sp: float = SPEED[kind]
-	if raid:
-		if raid.tick(dt):
-			_away(raid.foe)
-			raid = null
-		return
 	var way := _way
 	if kind == "trader":
 		if _wait > 0.0:
@@ -148,8 +142,7 @@ func _hunt(foe: Vehicle, to: Vector3, far: float, dt: float) -> Vector3:
 	if far < 15.0 + foe._wide * 0.5:
 		_close += dt
 		if _close > 14.0:
-			_close = 0.0
-			raid = Raid.new(self, foe)
+			_rob(foe)
 	else:
 		_close = maxf(0.0, _close - dt)
 	return way
@@ -174,13 +167,20 @@ func _volley(side: float, foe: Vehicle, far: float) -> void:
 				Fx.dust(from, 2.2, Color("d8d4cc")))
 
 
-## После абордажа: отцепились и уходят прочь.
-func _away(foe: Vehicle) -> void:
+## Абордаж: утащили тюк и ушли.
+func _rob(foe: Vehicle) -> void:
+	var got := ""
+	for st: Dictionary in Hold.boxes(foe):
+		var load: Array = st.get("load", [])
+		if not load.is_empty():
+			got = Cargo.note(st)
+			st.load = []
+			break
+	G.say(Lang.t("Пираты перемахнули через борт и унесли груз: %s") % got if got != "" else Lang.t("Пираты обшарили трюм, ничего не нашли и отошли"), "bad")
 	kind = "trader"
 	_said = true
 	_wait = 0.0
-	if is_instance_valid(foe):
-		_way = -(foe.global_position - v.global_position).normalized() * Vector3(1, 0, 1)
+	_way = -(foe.global_position - v.global_position).normalized() * Vector3(1, 0, 1)
 	_life = 20.0
 
 
@@ -200,15 +200,6 @@ func _lost() -> void:
 	G.say(Lang.t("Судно пиратов идёт ко дну! Собирай, что всплыло") if kind == "pirate" else Lang.t("Чужое судно тонет"), "ok" if kind == "pirate" else "bad")
 	for i in 3:
 		G.loose.drop(Seas.loot(), v.global_position + Vector3(G.rng.randf_range(-4, 4), 1.2, G.rng.randf_range(-4, 4)))
-	if raid:
-		# Что успели награбить, всплывает вместе с ними.
-		if not raid.loot.is_empty():
-			G.game.drop_sack(v.global_position + Vector3(0, 1.6, 0), raid.loot.map(func(e: Array) -> Dictionary: return {"id": e[0], "n": int(e[1])}))
-		raid._over()
-		raid = null
-	for q in men:
-		if is_instance_valid(q) and not q.dead and not Boarding.hidden(q.global_position):
-			Raid.overboard(q, v)
 	_men_off()
 
 
@@ -223,7 +214,7 @@ func _leave() -> void:
 
 func _men_off() -> void:
 	for q in men:
-		if is_instance_valid(q) and q.brain and not q.brain is Raid.Swimmer:
+		if is_instance_valid(q) and q.brain:
 			q.brain.done = true
 			q.brain.ghost = true
 
@@ -234,65 +225,11 @@ class Deckhand:
 	var ship: Vehicle
 	var at := Vector3.ZERO
 	var helm := false
-	var raid: Raid = null
-	var bag: Array = []  # что несёт: [что, сколько]
-	var beat := 0.0
-	var dig := 0.0
-	var look := 0.0
-	var idle := 0.0
-	var _to := Vector3.INF
-	var _way: Array = []
 
-	func hurt(_q: Person, _who: Node3D) -> void:
-		if raid:
-			raid.fight = true
-
-	func stay(q: Person) -> void:
-		q.global_position = ship.global_transform * at
-		q.velocity = Vector3.ZERO
-		q.state = "idle"
-
-	## Перелезть на другое судно.
-	func cross(q: Person, to: Vehicle, p: Vector3) -> void:
-		var from := ship
-		ship = to
-		at = Mate.on_deck(to, p)
-		_to = Vector3.INF
-		var inv := from.global_transform.affine_inverse()
-		var e := 1.0 if (inv * to.global_position).x >= 0.0 else -1.0
-		var z := (inv * q.global_position).z
-		var a := from.global_transform * Vector3(e * from._wide * 0.46, Freight.brim(from, z) + 0.1, z)
-		var o := to.global_transform.affine_inverse() * a
-		var b := to.global_transform * Vector3(signf(o.x) * to._wide * 0.46, Freight.brim(to, o.z) + 0.1, o.z)
-		Boarding.walk(q, [a, b, to.global_transform * at], to)
-
-	## Дойти по палубе. true - на месте.
-	func go(q: Person, to: Vector3, dt: float, pace := 1.6) -> bool:
-		if _to.distance_to(to) > 0.6:
-			_to = to
-			_way = Berth.way(ship, at, to)
-		stay(q)
-		if _way.is_empty():
-			return true
-		var d: Vector3 = (_way[0] as Vector3) - at
-		if d.length() <= pace * dt:
-			at = _way.pop_front()
-		else:
-			at += d.normalized() * pace * dt
-		if G.flat(d).length() > 0.05:
-			var w := ship.global_basis * d
-			q._yaw = lerp_angle(q._yaw, atan2(-w.x, -w.z), 1.0 - exp(-dt * 8.0))
-		q.global_position = ship.global_transform * at
-		q.state = "walk"
-		return false
-
-	func drive(q: Person, dt: float) -> Array:
+	func drive(q: Person, _dt: float) -> Array:
 		if not is_instance_valid(ship) or ship.lost:
 			done = true
 			return [Vector3.ZERO, 0.0]
-		if raid:
-			raid.hand(self, q, dt)
-			return [Vector3.INF, 1.6 if q.state == "walk" else 0.0]
 		q.global_position = ship.global_transform * at
 		q._yaw = ship.global_rotation.y
 		q.velocity = Vector3.ZERO

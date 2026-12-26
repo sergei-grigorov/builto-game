@@ -343,9 +343,6 @@ func veil(on: bool) -> void:
 		reset_physics_interpolation()
 
 
-var boarding: Boarding = null  # перебирается через борт
-
-
 ## Издали подошёл близко: есть ли под ногами на что встать. Вдали он шёл по высоте рельефа, а сетка земли чуть иная - ставим на неё.
 func _landed() -> bool:
 	var p := global_position
@@ -360,15 +357,6 @@ func _landed() -> bool:
 
 
 func _physics_process(dt: float) -> void:
-	if boarding:
-		var b := boarding
-		var on := not dead and b.step(self, dt)
-		rotation.y = _yaw
-		_animate(dt, b.sp, global_position.distance_to(G.player.global_position))
-		if not on and boarding == b:
-			boarding = null
-			b.finish()
-		return
 	if _veiled:
 		if brain is Mate and (brain as Mate).riding():
 			_idle_t += dt
@@ -444,6 +432,8 @@ func _physics_process(dt: float) -> void:
 	var sp := 0.0
 	var p := G.player
 	var d := global_position.distance_to(p.global_position)
+	if d < 1.2 and state != "sleep":
+		_off_eyes(dt)
 	if not _way.is_empty():
 		if (brain == null or _exit) and not dead:
 			_tread(dt, d)
@@ -774,6 +764,24 @@ func _crawl(dt: float, sp: float, dist: float) -> void:
 		var h := global_transform * Vector3(0.22 if _oar > PI else -0.22, top + 0.02, -1.25)
 		Fx.burst(h, Color("e4f3f4"), 4, 1.1, 0.03)
 		G.snd.any("splash", 3, h, -20.0)
+
+
+const EYES := 0.52  # ближе этого голова уже в глазах у игрока
+
+
+## Чем бы ни был занят, в самое лицо игроку не лезет: сдвигается на полшага, если есть куда.
+func _off_eyes(dt: float) -> void:
+	var p := G.player
+	var v := (global_position - p.global_position) * Vector3(1, 0, 1)
+	if v.length() >= EYES or absf(global_position.y - p.global_position.y) > 1.2 or p.vehicle != null or p.deck != null or p.rest != "" or collision_layer == 0:
+		return
+	var out := v.normalized() if v.length() > 0.04 else global_basis.x
+	for a: float in [0.0, 0.9, -0.9, 1.6, -1.6]:
+		var w := out.rotated(Vector3.UP, a)
+		var c := global_position + Vector3(0, 0.7, 0)
+		if G.ray(c, c + w * 0.4, G.SOLID, [get_rid()]).is_empty():
+			global_position += w * minf(EYES - v.length() + 0.02, 1.6 * dt)
+			return
 
 
 const SHOULDER := 0.62  # ближе друг к другу не стоят
@@ -2449,13 +2457,6 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		_pose("armR", Vector3(2.75, 0, -0.14), k)
 		_pose("head", Vector3(-0.05, 0, 0), k)
 		return
-	if brain and brain.task == "shove" and sp > 0.05:
-		# Налёг на борт и идёт вместе с лодкой.
-		_pose("chest", Vector3(-0.55, s * 0.05 * a, 0), k)
-		_pose("armL", Vector3(1.75, 0, 0.12), k)
-		_pose("armR", Vector3(1.75, 0, -0.12), k)
-		_pose("head", Vector3(0.35, 0, 0), k)
-		return
 	if poles != 0:
 		# Носилки: передний держит жерди за спиной, задний перед собой.
 		_pose("armL", Vector3(-0.42 if poles > 0 else 0.60, 0, -0.02), k)
@@ -2552,13 +2553,6 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 		_pose("chest", Vector3(-0.10 - 0.28 * f, 0, 0), k)
 		_pose("armL", Vector3(1.35 - 0.3 * f, 0, 0.10), k)
 		_pose("armR", Vector3(1.50 - 0.3 * f, 0, -0.10), k)
-		return
-	if what == "shove":
-		var f := maxf(0.0, sin(tm * 3.0))
-		_pose("chest", Vector3(-0.45 - 0.15 * f, 0, 0), k)
-		_pose("armL", Vector3(1.70, 0, 0.12), k)
-		_pose("armR", Vector3(1.70, 0, -0.12), k)
-		_pose("head", Vector3(0.30, 0, 0), k)
 		return
 	if what == "bail":
 		var mv := sin(tm * 2.6)

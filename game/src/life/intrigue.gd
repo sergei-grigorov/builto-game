@@ -236,7 +236,11 @@ static func _hand_ship(s: Squad, m: Dictionary, stay: bool) -> String:
 	var t: Dictionary = G.folk.harbor.trips[-1]
 	t.hired = stay
 	t.faith = 3.0
-	G.folk.harbor.take_on(t, v, s.mates.map(func(o: Dictionary) -> Person: return s.person(o)))
+	for o: Dictionary in s.mates:
+		var q := s.person(o)
+		if q:
+			G.folk.people.erase(q)
+			q.queue_free()
 	s.court.runs_clear()
 	s.mates.clear()
 	s.rest.clear()
