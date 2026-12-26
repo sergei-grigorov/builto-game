@@ -272,7 +272,7 @@ func _house() -> void:
 	while s < 14.0 and c.state == "hunt":
 		s += await _tick()
 		near = minf(near, c.global_position.distance_to(P.global_position))
-	T.ok(P.health > 99.0 and c.state != "hunt" and near > 1.2, "за стеной не достал: подошёл на %.1f м, ушёл через %.0f с, здоровья %.0f, %s, не пройти %s, погоня %.1f с" % [near, s, P.health, c.state, c._bar, c._chase])
+	T.ok(P.health > 99.0 and c.state != "hunt" and near > 1.2, "за стеной не достал: подошёл на %.1f м, ушёл через %.0f с" % [near, s])
 	for id in ids:
 		G.build.remove(id)
 	await T.sec(0.3)
