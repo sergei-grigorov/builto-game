@@ -80,6 +80,7 @@ static func art_steps() -> Array[Callable]:
 			if _models.has(n):
 				_models[n + "_far"] = _prism(_models[n], 7))
 	out.append(func() -> void: _models["p_mast"] = Rig._mesh_of("mast"))
+	out.append(Flooring.bake)
 	out.append(Snares.keep)
 	out.append(Stock.keep)
 	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
@@ -428,6 +429,9 @@ static func bye() -> void:
 	Sight._tri.clear()
 	Shaped._moulds.clear()
 	Shaped._baked.clear()
+	Notch._done.clear()
+	Notch._arr.clear()
+	Build._carved.clear()
 	Figures.clear()
 	Quarter._arrays.clear()
 	Ruins._kept.clear()

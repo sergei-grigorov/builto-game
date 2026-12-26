@@ -361,7 +361,7 @@ func _ambush(v: Dictionary, n: int) -> Array[Person]:
 	var at := Vector3.INF
 	for i in 11:
 		var p := me + way.rotated(Vector3.UP, (i + 1) / 2 * 0.5 * (1 if i % 2 else -1)) * 30.0
-		if G.world.water_level(p.x, p.z) < -900.0 and not Brain.seen(Vector3(p.x, G.world.top(p.x, p.z) + 1.2, p.z)):
+		if G.world.water_level(p.x, p.z) < -900.0 and (Comings.behind(p) or Rim.hidden(Vector3(p.x, G.world.top(p.x, p.z), p.z))):
 			at = p
 			break
 	if at == Vector3.INF:
