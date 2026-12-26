@@ -100,12 +100,29 @@ def plan():
         f.write("pairs=" + json.dumps(two, ensure_ascii=False) + "\n")
 
 
+def threads(pid):
+    """Кто из потоков считает, а кто ждёт: по секунде работы ядра на поток. Все ждут - взаимная блокировка, кто-то считает - долгая работа."""
+    def busy():
+        out = {}
+        for q in os.listdir(f"/proc/{pid}/task"):
+            name, _, rest = open(f"/proc/{pid}/task/{q}/stat").read().partition(" (")[2].rpartition(") ")
+            w = rest.split()
+            out[q] = (name, w[0], int(w[11]) + int(w[12]))
+        return out
+    try:
+        a = busy()
+        time.sleep(1)
+        return "".join(f"  поток {n}: {s}, за секунду работал {(c - a[q][2]) / os.sysconf('SC_CLK_TCK'):.2f} с, всего {c / os.sysconf('SC_CLK_TCK'):.1f} с\n" for q, (n, s, c) in busy().items() if q in a)
+    except OSError:
+        return ""
+
+
 def play(what, letters, flags, log):
     """Один заход: (код, секунды, весь вывод)."""
     seed = next((re.match(r"@(\d+)", k)[1] for k in flags if k[0] == "@"), SEED)
     args = ["--menu"] if what == "menu" else ["--auto", what, seed] + (letters.replace("/", ",").split(":") if letters else [])
     t = time.monotonic()
-    with tempfile.TemporaryDirectory() as home, open(log, "wb") as f:
+    with tempfile.TemporaryDirectory() as home, open(log, "wb").close() or open(log, "ab") as f:  # дописывать в конец: туда же пишет и служба
         # Своя папка у каждого: миры и настройки соседей не мешают.
         env = os.environ | {k: "1" for k in flags if k.startswith(("BUILTO_", "TRACE"))} | {"BUILTO_LIGHT": "1", "XDG_DATA_HOME": f"{home}/data", "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache"}
         # Меню жмут пальцем, а без окна касания в кнопки не попадают.
@@ -127,6 +144,9 @@ def play(what, letters, flags, log):
             elif now - still > 20 and (b := open(log, "rb").read()) and (b"'new' on a null value" in b or now - still > QUIET and b"SCRIPT ERROR" in b):
                 why = "замер после ошибки"
         if why:
+            why += f", снят службой на {int(time.monotonic() - t)} с, молчал {int(time.monotonic() - still)} с"
+            with open(log, "ab") as g:
+                g.write(f"\nСНЯТ СЛУЖБОЙ: {why}. Signal 11 ниже послан нами, это не вылет.\n{threads(p.pid)}".encode())
             os.kill(p.pid, signal.SIGSEGV)  # на прощание движок печатает, где стоял скрипт
             try:
                 p.wait(15)

@@ -57,9 +57,81 @@ static func over(c: Color, m: Mesh, key: String) -> Color:
 	return Color(clampf(c.r / maxf(g.x, 0.12), 0.05, 4.0), clampf(c.g / maxf(g.y, 0.12), 0.05, 4.0), clampf(c.b / maxf(g.z, 0.12), 0.05, 4.0))
 
 
-## Окрасить деталь или смыть краску (c пусто).
+## С какой стороны стены или пола стоит маляр: ±1 - по толщине стены, ±2 - пол или потолок, 0 - красится вся деталь.
+static func side_of(p: Build.Piece, from: Vector3) -> int:
+	if p.v != null or p.item.begins_with("roof") or p.data.has("trim") or p.data.has("poly") or p.fix != "" or Shaped.of(p.data):
+		return 0
+	var o := p.xf.affine_inverse() * from
+	if absf(p.xf.basis.z.y) < 0.35 and absf(p.xf.basis.x.y) < 0.35 and p.size.x > p.size.z * 1.6 and (p.size.y > p.size.z * 0.7):
+		return 1 if o.z > 0.0 else -1
+	if absf(p.xf.basis.y.y) > 0.9 and p.size.y < 0.16 and p.size.x > 0.8:
+		return 2 if o.y > 0.0 else -2
+	return 0
+
+
+static var _halves: Dictionary = {}
+
+
+## Половина сетки: та, что смотрит в эту сторону. Торцы идут вместе с лицом.
+static func half(name_: String, face: int, front: bool) -> String:
+	var key := "%s|%d%s" % [name_, face, "f" if front else "b"]
+	if _halves.has(key):
+		return key
+	_halves[key] = true
+	var m := G.mesh(name_)
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _cut(a, face, front))
+	learn(key, m.surface_get_arrays(0)[Mesh.ARRAY_COLOR])
+	G.keep_mesh(key, out)
+	return key
+
+
+static func _cut(a: Array, face: int, front: bool) -> Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+	var to := PackedInt32Array()
+	var ax := 2 if absi(face) == 1 else 1
+	var e := signf(face)
+	for i in range(0, idx.size(), 3):
+		var k := (n[idx[i]][ax] + n[idx[i + 1]][ax] + n[idx[i + 2]][ax]) * e
+		if (k > -0.35) == front:
+			to.append_array([idx[i], idx[i + 1], idx[i + 2]])
+	if to.is_empty():
+		to = PackedInt32Array([0, 0, 0])
+	var out := a.duplicate()
+	out[Mesh.ARRAY_INDEX] = to
+	return out
+
+
+## Рубленая деталь: у неё своя сетка, поэтому обе краски кладутся прямо в цвета вершин.
+static func baked(m: Mesh, face: int, c: String, b: String, key: String) -> Mesh:
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
+		learn(key, a[Mesh.ARRAY_COLOR])
+		for front: bool in [true, false]:
+			var part := _cut(a, face, front)
+			var tone := c if front else b
+			if tone != "":
+				var k := over(Color(tone), m, key)
+				var col: PackedColorArray = (part[Mesh.ARRAY_COLOR] as PackedColorArray).duplicate()
+				for i in col.size():
+					col[i] = Color(col[i].r * k.r, col[i].g * k.g, col[i].b * k.b, col[i].a)
+				part[Mesh.ARRAY_COLOR] = col
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part)
+	return out
+
+
+## Окрасить деталь или смыть краску (c пусто). У стены и пола - только ту сторону, с которой стоят.
 static func put(q: Build.Piece, c: String) -> bool:
 	var p: Build.Piece = q.v._real(q) if q.v else q
+	if p != null and q.v == null and G.player != null:
+		var f := side_of(p, G.player.eye())
+		if f != 0:
+			return _side(q, p, c, f)
 	if p == null or str(p.data.get("paint", "")) == c and not p.data.has("paints"):
 		return false
 	if p.data.has("lot"):
@@ -69,6 +141,36 @@ static func put(q: Build.Piece, c: String) -> bool:
 		p.data.erase("paint")
 	else:
 		p.data.paint = c
+	_fresh(q, p)
+	return true
+
+
+static func _side(q: Build.Piece, p: Build.Piece, c: String, f: int) -> bool:
+	var was := int(p.data.get("face", 0))
+	var here := ""
+	var there := ""
+	if was == 0:
+		here = str(p.data.get("paint", ""))
+		there = here
+	elif was == f:
+		here = str(p.data.get("paint", ""))
+		there = str(p.data.get("back", ""))
+	else:
+		here = str(p.data.get("back", ""))
+		there = str(p.data.get("paint", ""))
+	if here == c:
+		return false
+	if p.data.has("lot"):
+		G.folk.quarter.hurt(p.data.lot)
+	for k: String in ["paint", "paints", "back", "face"]:
+		p.data.erase(k)
+	p.data.face = f
+	if c != "":
+		p.data.paint = c
+	if there != "":
+		p.data.back = there
+	if c == "" and there == "":
+		p.data.erase("face")
 	_fresh(q, p)
 	return true
 

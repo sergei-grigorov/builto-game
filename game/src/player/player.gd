@@ -475,6 +475,13 @@ func _move(dt: float) -> void:
 	_vy_was = velocity.y
 	var fly := not is_on_floor()
 	_stair(dt)
+	# Судно на ходу для пловца - не стена, и он для судна не камень: корпус отодвигает его, а сам идёт дальше.
+	var afloat := in_water and not climbing and deck == null and _rammed()
+	if afloat != _free_swim:
+		_free_swim = afloat
+		collision_mask = (collision_mask & ~G.LAYER_VEHICLE) if afloat else (collision_mask | G.LAYER_VEHICLE)
+	if afloat:
+		_shove()
 	move_and_slide()
 	_find_deck()
 	if is_on_floor() and fly and not in_water:
@@ -606,6 +613,52 @@ func _swim(dir: Vector3, dt: float, over: float) -> void:
 	if _step > 1.1:
 		_step = 0.0
 		G.snd.at("swim", global_position, -8.0)
+
+
+var _free_swim := false
+
+
+## Идёт ли на пловца судно. Кто внутри обводов - стоит в лодке или в залитом трюме, того борт и дно держат как всегда.
+func _rammed() -> bool:
+	for n: Node in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v == null or not v._afloat or v._len < 4.0 or v.linear_velocity.length() < 0.3:
+			continue
+		var o := v.global_transform.affine_inverse() * global_position
+		var hl := v._len * 0.5
+		if absf(o.z) > hl + 2.0 or absf(o.x) > v._wide * 0.5 + 2.0:
+			continue
+		var k := absf(o.x) / maxf(v._wide * 0.5, 0.1) + pow(minf(absf(o.z) / hl, 1.2), 4.0)
+		if k > (0.72 if _free_swim else 0.95):
+			return true
+	return false
+
+
+## Корпус рядом выталкивает пловца наружу и ведёт перед собой.
+func _shove() -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _cap
+	q.transform = _shape.global_transform
+	q.collision_mask = G.LAYER_VEHICLE
+	q.margin = 0.02
+	var push := Vector3.ZERO
+	for i in 3:
+		var pts := get_world_3d().direct_space_state.collide_shape(q, 8)
+		if pts.is_empty():
+			break
+		var best := Vector3.ZERO
+		for k in range(0, pts.size(), 2):
+			var d := pts[k + 1] - pts[k]
+			if d.length() > best.length():
+				best = d
+		if best.length() < 0.001:
+			break
+		push += best
+		q.transform.origin += best
+	if push != Vector3.ZERO:
+		global_position += push.limit_length(0.6)
+		var n := push.normalized()
+		velocity -= n * minf(0.0, velocity.dot(n))
 
 
 func _wall_ahead() -> bool:

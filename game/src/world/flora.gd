@@ -66,7 +66,7 @@ func update_around(p: Vector3) -> void:
 		_lawn = Lawn.new()
 	# В игре - по шагу за кадр: всё сразу было бы рывком на каждой новой клетке.
 	_steps = [_far_around.bind(p), _stones_around.bind(c), _grass_around.bind(c), _lawn.around.bind(c)]
-	if G.player == null or not G.player.active:
+	if G.player == null or not G.player.active and G.game.board == null:
 		while not _steps.is_empty():
 			(_steps.pop_back() as Callable).call()
 
@@ -88,6 +88,11 @@ static func _gap(k: Vector2i, side: int, p: Vector3) -> Vector2:
 
 
 var _steps: Array[Callable] = []
+
+
+## Всё ли вокруг посажено: дощечка загрузки ждёт этого.
+func settled() -> bool:
+	return _queue.is_empty() and _steps.is_empty() and _half.is_empty()
 
 
 func _process(dt: float) -> void:

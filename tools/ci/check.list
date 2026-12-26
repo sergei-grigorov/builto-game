@@ -227,7 +227,7 @@ hoist ni 2.1
 hoist ot 1.6
 hoist gr 4.6
 repair a 1.2
-repair s 2.9
+repair s 7 =1200
 repair h 0.9
 repair w 0.7
 repair d 6.2
@@ -267,7 +267,7 @@ purse d 1.5
 purse e 0.6
 refit k 0.9
 refit q 10.5 =1700
-refit b 7.6
+refit b 10 =1200
 refit n 0.6
 refit g 0.5
 breaker k 1.2

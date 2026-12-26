@@ -128,8 +128,8 @@ func _whole(t: Node, i: int, parts: Array) -> void:
 	var miss := PackedStringArray()
 	var ids := PackedInt32Array()
 	for q: Array in parts:
-		if str(q[0]).begins_with("@"):
-			continue
+		if str(q[0]).begins_with("@") or (q[3] as Dictionary).has("fire"):
+			continue  # очаг из чертежа - огонь, а не деталь
 		var p := (h.t as Transform3D) * (q[1] as Transform3D).origin
 		var got := -1
 		for id in G.build.structure.near(p, 0.3):

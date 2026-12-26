@@ -105,7 +105,7 @@ static func parts(name: String, stage := 3) -> Array:
 		had = _draw(name, stage)
 		_lock.lock()
 		if _kept.size() > 24:
-			_kept.clear()
+			_kept.erase(_kept.keys()[0])
 		_kept[key] = had
 		_lock.unlock()
 	return again(had)
@@ -452,7 +452,6 @@ static func _small(out: Array, s: Yard.Ship) -> void:
 				var row := int(p.data.row)
 				var top := low if int(p.data.side) != 0 else maxi(low, stern - 1)
 				p.data.paint = "f1e3c6" if row == top and big else "4f8f8a" if row >= top - (2 if big else 0) else "a9693a"
-				p.data.lining = "c98a4b"
 			"cap", "keel", "rudder":
 				p.data.paint = "8a5636"
 			"balcony":
@@ -1088,9 +1087,6 @@ static func _colors(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 						if row >= g - 1 and row < g + band and i < guns.size():
 							paint = guns[i]
 				p.data.paint = paint
-				if row < 1000:
-					# Изнутри: у фальшборта красный, в трюме и каютах тёплое дерево.
-					p.data.lining = set["in"] if row >= side_top - 4 and not back and not _roofed(s, c, p.xf.origin.x) else "c98a4b"
 			"port":
 				p.data.paints = {"frame": set.edge} if p.data.has("pane") else {"lid": set.lid, "frame": set.belt}
 			"cap":

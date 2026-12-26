@@ -54,8 +54,8 @@ ChunkKey Structure::bucket(Vec3 p) {
 
 std::vector<std::int32_t> Structure::near(Vec3 p, float r) const {
     std::vector<std::int32_t> out;
-    const ChunkKey a = bucket({p.x - r - 4, p.y - r - 4, p.z - r - 4}),
-                   b = bucket({p.x + r + 4, p.y + r + 4, p.z + r + 4});
+    const ChunkKey a = bucket({p.x - r - span_, p.y - r - span_, p.z - r - span_}),
+                   b = bucket({p.x + r + span_, p.y + r + span_, p.z + r + span_});
     for (std::int32_t x = a.x; x <= b.x; ++x)
         for (std::int32_t y = a.y; y <= b.y; ++y)
             for (std::int32_t z = a.z; z <= b.z; ++z) {
@@ -74,6 +74,7 @@ std::vector<std::int32_t> Structure::near(Vec3 p, float r) const {
 
 void Structure::add(std::int32_t id, const Part& p) {
     remove(id);
+    span_ = std::max(span_, radius(p));
     const int axis = p.half.x >= p.half.y && p.half.x >= p.half.z ? 0
                      : p.half.y >= p.half.z                       ? 1
                                                                   : 2;
@@ -128,6 +129,7 @@ void Structure::remove(std::int32_t id) {
 void Structure::clear() {
     parts_.clear();
     grid_.clear();
+    span_ = 4.0F;
 }
 void Structure::set_grounded(std::int32_t id, bool v) {
     const auto it = parts_.find(id);

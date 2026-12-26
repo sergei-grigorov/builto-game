@@ -558,7 +558,7 @@ static func _stone(o: Dictionary, no: int) -> Dictionary:
 	for q: Array in Port.house(s.x, s.z, floors, tone, false):
 		var p := (q[1] as Transform3D).origin
 		var size: Vector3 = q[2]
-		if q[0] in MOVABLE or q[3].has("pipe") or absf(size.x - 0.80) < 0.01 and absf(size.z - 0.80) < 0.01:
+		if q[0] in MOVABLE or q[3].has("pipe") or absf(size.x - 0.80) < 0.01 and absf(size.y - 0.18) < 0.01:
 			continue  # трубу выведет печь, когда её поставят
 		if q[0] == "beam" and absf(size.x - 0.52) < 0.001 and absf(p.x) < 0.3:
 			continue  # над проёмом концу балки не на чем лежать
