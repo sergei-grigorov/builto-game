@@ -1368,11 +1368,11 @@ func _pay_off(off: float, dt: float) -> void:
 
 var _still := 0.0  # сколько секунд велено идти, а судно стоит
 var _shove := Vector3.ZERO
-var _from := Vector3.ZERO  # откуда начали отталкиваться
 
 
-## Велено идти, а судно стоит: скребёт дно, упёрлось носом в берег или прижато к причалу. Команда упирается шестами и выводит его туда,
-## где глубже и просторнее, хотя бы и кормой вперёд. Судно побольше тянут воротом за верп, завезённый на шлюпке: медленнее, но сдвинут любое.
+## Велено идти, а судно стоит: скребёт дно, упёрлось носом в берег, прижато к причалу или стоит в узкой протоке, где не развернуться.
+## Рулевой ищет по воде ближайшее место, где хватит простора, и команда выводит туда судно: шестами, а побольше - воротом за верп,
+## завезённый на шлюпке. Ведут вдоль фарватера, носом или кормой вперёд, как ближе.
 func _push_off(dt: float) -> void:
 	var slow := G.flat(ship.linear_velocity).length() < 0.35
 	_still = _still + dt if slow or _shove != Vector3.ZERO else maxf(0.0, _still - dt * 2.0)
@@ -1380,54 +1380,87 @@ func _push_off(dt: float) -> void:
 		return
 	var c := ship.global_position
 	if _shove == Vector3.ZERO:
-		if _roomy():
-			_still = 0.0  # развернуться есть где: дело не в этом
+		if _scan.is_empty():
+			if _roomy():
+				_still = 0.0  # развернуться есть где: дело не в этом
+				return
+			_scan = {"o": c, "seen": {Vector2i.ZERO: Vector2i.ZERO}, "turn": [Vector2i.ZERO] as Array[Vector2i], "i": 0, "need": minf(ship.draft() + 0.5, _deep(Vector3.ZERO, 0.0) + 0.05)}
+		if not _look():
 			return
-		var here := _deep(Vector3.ZERO, 0.0)
-		var need := minf(ship.draft() + 0.5, here + 0.05)
-		var best := 0.0
-		var near := INF
-		for i in 16:
-			var d := Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0))
-			# Сколько судно пройдёт в эту сторону всей своей шириной: по глубине и до причала. Где по пути хватит места развернуться,
-			# туда и ведут, к ближайшему такому месту; нет его - туда, где пройти можно дальше.
-			var lead := absf(d.dot(ship.global_basis.z)) * ship._len * 0.5 + absf(d.dot(ship.global_basis.x)) * ship._wide * 0.5
-			var half := absf(d.dot(ship.global_basis.x)) * ship._len * 0.45 + absf(d.dot(ship.global_basis.z)) * ship._wide * 0.45
-			var across := d.cross(Vector3.UP) * half
-			var stop := _open(d)
-			var room := 0.0
-			var step := maxf(2.0, ship._len * 0.12)
-			# Вдоль киля судно идёт легче, чем боком.
-			var ease_ := 0.6 + 0.4 * absf(d.dot(ship.global_basis.z))
-			while room < ship._len * 3.0 and lead + room + 1.0 < stop:
-				var at := c + d * (lead + room + step)
-				if minf(_water_at(at), minf(_water_at(at + across), _water_at(at - across))) < need:
-					break
-				room += step
-				if room / ease_ < near and _swings(c + d * room):
-					near = room / ease_
-					best = room
-					_shove = d
-					break
-			if near == INF and room * ease_ > best:
-				best = room * ease_
-				_shove = d
-		if best < 4.0:
-			_shove = Vector3.ZERO
-			_still = 0.0
+		if _lane.is_empty():
+			_still = -20.0  # выхода не видно: паруса и ветер ещё могут снять
 			return
-		_from = c
 		if G.player.deck == ship:
 			G.say((Lang.t("%s: отталкиваемся шестами, выводим на чистую воду") if ship._len < 24.0 else Lang.t("%s: завозим верп, вытягиваемся на чистую воду")) % m.name)
-	var gone := (c - _from).dot(_shove)
-	if gone > ship._len * 3.2 or _still > 240.0 or gone > 2.0 and _roomy():
+	while not _lane.is_empty() and G.flat(_lane[0] - c).length() < (3.5 if _lane.size() > 1 else 2.0):
+		_lane.pop_front()
+	if _lane.is_empty() or _still > 300.0:
 		_shove = Vector3.ZERO
+		_lane = []
 		_still = 0.0
 		return
+	_shove = ((_lane[0] - c) * Vector3(1, 0, 1)).normalized()
 	ship.sleeping = false
 	# Разгоняют до шага, не больше.
 	var pull := 0.7 if ship._len < 24.0 else 0.5
 	ship.apply_central_force(_shove * ship.mass * clampf(pull - ship.linear_velocity.dot(_shove), 0.0, pull) * 4.0)
+	# Вдоль протоки: поперёк неё судно не пройдёт.
+	var z := ship.global_basis.z * Vector3(1, 0, 1)
+	var along := z if z.dot(_shove) >= 0.0 else -z
+	var off := along.normalized().signed_angle_to(_shove, Vector3.UP)
+	ship.apply_torque(Vector3.UP * ship.mass * ship._len * ship._len / 12.0 * clampf(clampf(off, -0.08, 0.08) - ship.angular_velocity.y, -0.08, 0.08) * 6.0)
+
+
+const CELL := 4.0
+var _scan: Dictionary = {}  # поиск выхода: по нескольку клеток за кадр
+var _lane: Array = []  # куда ведут, точка за точкой
+
+
+## Ближайшее место, где судно развернётся, и дорога к нему по воде. true - поиск кончен; не нашлось - дорога пуста.
+func _look() -> bool:
+	var o: Vector3 = _scan.o
+	var seen: Dictionary = _scan.seen
+	var turn: Array[Vector2i] = _scan.turn
+	var hulls := []
+	for n: Node in G.game.vehicles.get_children():
+		var v := n as Vehicle
+		if v and v != ship and v._afloat and v.global_position.distance_to(o) < 220.0:
+			hulls.append([v.global_transform.affine_inverse(), v._wide * 0.5, v._len * 0.5])
+	var y := G.water.level(o) + 0.5
+	for k in 40:
+		if int(_scan.i) >= turn.size() or int(_scan.i) > 3000:
+			_scan = {}
+			_lane = []
+			return true
+		var at := turn[int(_scan.i)]
+		_scan.i = int(_scan.i) + 1
+		var p := o + Vector3(at.x, 0, at.y) * CELL
+		if at != Vector2i.ZERO and _swings(p) and hulls.all(func(h: Array) -> bool: return _beside(h, p) > ship._len * 0.5 + 2.0):
+			_lane = [p]
+			while at != Vector2i.ZERO:
+				at = seen[at]
+				_lane.push_front(o + Vector3(at.x, 0, at.y) * CELL)
+			_lane.pop_front()
+			_scan = {}
+			return true
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var n := at + d
+			if seen.has(n) or n.length() > 55.0:
+				continue
+			var q := o + Vector3(n.x, 0, n.y) * CELL
+			if _water_at(q) < float(_scan.need) or hulls.any(func(h: Array) -> bool: return _beside(h, q) < ship._wide * 0.5):
+				continue
+			if not G.ray(Vector3(p.x, y, p.z), Vector3(q.x, y, q.z), G.LAYER_BUILD).is_empty():
+				continue
+			seen[n] = at
+			turn.append(n)
+	return false
+
+
+## Сколько воды до чужого борта: [обратное место, полширины, полдлины].
+func _beside(h: Array, p: Vector3) -> float:
+	var l: Vector3 = (h[0] as Transform3D) * p
+	return Vector2(maxf(absf(l.x) - float(h[1]), 0.0), maxf(absf(l.z) - float(h[2]), 0.0)).length()
 
 
 ## Есть ли где развернуться на месте: вокруг глубоко и пусто.

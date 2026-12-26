@@ -439,6 +439,31 @@ func _d() -> void:
 	if not J.on.is_empty():
 		J.on.look = 0.0
 	_ok(await _wait(func() -> bool: return not J.on.has("bowl"), 30.0) >= 0.0, "пустую посуду забрали на обходе")
+	# Вечером все по домам: понесёт тот, кто сидит у себя, и выйдет в свою дверь.
+	var r := _home()
+	if r.is_empty() or J.on.is_empty():
+		return
+	_moved = 6
+	var own: Person = null
+	for o: Person in _folks():
+		if o.brain == null and own == null:
+			own = o
+			o._drop_steps()
+			o._way.clear()
+			o.global_position = (r.gate.f as Transform3D) * Vector3(float(r.gate.get("mid", 0.0)), float(r.gate.y) + 0.1, float(r.gate.deep) * 0.6)
+			o.reset_physics_interpolation()
+	await T.sec(0.3)
+	J.on.fed = Jail._meal_no()
+	J.on.due = true
+	var b := Ward.Bearer.new()
+	b.ward = J.ward
+	own._drop_steps()
+	own._way.clear()
+	own._get_up()
+	own.brain = b
+	J.ward.meal = {"q": own, "stage": "fetch", "t": 0.0, "w": 0.0}
+	t = await _wait(func() -> bool: return J.on.has("bowl"), 105.0)
+	_ok(t >= 0.0, "позвали из дома - вышел в дверь и принёс: %.0f с, несёт %s" % [t, "он же" if J.ward.meal.get("q", own) == own else "другой"])
 
 
 ## Снял только верхний слой - заметили, дали тумака и закопали.

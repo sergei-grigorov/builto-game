@@ -333,6 +333,44 @@ static func job(fn: Callable, long := false) -> void:
 	_jobs.append(WorkerThreadPool.add_task(fn, long))
 
 
+static var _scrap: Array = []
+
+
+## Тысячи мелких вещей (детали ушедшего судна) отпускаем понемногу: разом это рывок.
+static func scrap(list: Array) -> void:
+	_scrap.append_array(list)
+
+
+static func sweep() -> void:
+	if not _scrap.is_empty():
+		_scrap.resize(maxi(0, _scrap.size() - 40))
+
+
+static var _urgent: Array[Callable] = []
+static var _racing := 0
+
+
+## Срочная мелочь для того, что у самых глаз (дом рядом, его окна): идёт впереди земли и травы. Но не вся сразу: физика считает на тех же
+## потоках, и, пока они все заняты, кадр стоит.
+static func rush(fn: Callable) -> void:
+	_urgent.append(fn)
+	_race()
+
+
+static func _race() -> void:
+	while _racing < (1 if OS.get_processor_count() < 6 else 2) and not _urgent.is_empty():
+		_racing += 1
+		var fn: Callable = _urgent.pop_front()
+		job(func() -> void:
+			fn.call()
+			_raced.call_deferred(), true)
+
+
+static func _raced() -> void:
+	_racing -= 1
+	_race()
+
+
 static var _mold: PhysicsDirectSpaceState3D  # пустое пространство, в котором формы лепятся загодя
 static var _mold_id := RID()
 static var _mold_lock := Mutex.new()
@@ -378,11 +416,12 @@ static func finish_jobs() -> bool:
 		if WorkerThreadPool.is_task_completed(_jobs[i]):
 			WorkerThreadPool.wait_for_task_completion(_jobs[i])
 			_jobs.remove_at(i)
-	return not _jobs.is_empty()
+	return not _jobs.is_empty() or not _urgent.is_empty()
 
 
 ## Отпустить всё, что держит мир. Без этого связка с ядром выгружается раньше своих объектов.
 static func clear() -> void:
+	_scrap.clear()
 	game = null
 	world = null
 	terrain = null

@@ -1255,12 +1255,22 @@ class Caller extends Brain:
 	var v: Dictionary
 	var _t := 0.0
 	var _said := 0.0
+	var _way: Trip = null
+	var _left := false
 
 	func label(q: Person) -> String:
 		return q.title() + "\n" + Lang.t("Судит")
 
 	func drive(q: Person, dt: float) -> Array:
 		_t += dt
+		if not _left:
+			_left = true
+			_way = Chase.way_out(q)  # застали дома: выходит в свою дверь
+		if _way:
+			if not _way.go(q, dt):
+				return [Vector3.INF, 0.0]
+			_way = null
+			q.velocity = Vector3.ZERO
 		var j := G.folk.jail
 		if j.on.is_empty() or _t > 90.0 or j.on.has("nab"):
 			done = true

@@ -70,6 +70,7 @@ var _beat := 0.0
 var _posts: Array = []
 var _look := 0.0
 var _said := false
+var _left := false  # вышел ли из дома, где его застал крик
 
 
 func _init() -> void:
@@ -106,6 +107,10 @@ func step(q: Person, dt: float, sp := 4.2) -> Array:
 	if _t <= 0.0:
 		_t = 0.35
 		_sense(q, me)
+	if not _left:
+		_left = true
+		if trip == null and roofed(q.global_position) and not open(q, me):
+			trip = way_out(q)
 	if trip:
 		trip.pace = minf(sp, 3.4)
 		if _breaking(q, dt):

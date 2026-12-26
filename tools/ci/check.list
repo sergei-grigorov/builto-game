@@ -58,8 +58,17 @@ lay k 2
 lay d 2
 shove ws:boat/boat7/longboat/dinghy 4
 shove ws:gig/sloop/brig 4
-irons im:sloop/lugger/ketch 5
-irons im:brig/snow/frigate28 5
+irons im:sloop 6
+irons im:lugger 6
+irons im:ketch 6
+irons im:brig 6
+irons im:snow 6
+irons im:frigate28 6
+irons b:sloop 4
+irons b:brig 4
+irons b:snow 4
+irons b:frigate28 4
+irons b:indiaman 4
 trees - 0.6
 roads vt 0.5
 
@@ -469,3 +478,33 @@ seize k 3
 seize a 3
 seize s 3
 seize r 3
+
+# По-честному, хулиган, рубка
+honest gsvc 4
+honest m 2.5
+honest o 2
+honest te 1.6
+honest d 4.5
+honest zw 0.7
+rogue a 1.4
+rogue b 2
+rogue c 1.8
+rogue d 1
+rogue e 1.2
+rogue f 2.6
+rogue g 0.7
+rogue h 1.2
+rogue i 0.5
+rogue jk 2
+rogue m 0.5
+rogue s 2.8
+rogue z 5.5
+rogue z 4.3 @11
+chop swbrt 0.8
+chop f:burgher/farm/manor 1
+boat n 0.8
+boat m 0.7
+boat o 2.6
+seas a 2
+seas u 2.5
+gang r 0.6

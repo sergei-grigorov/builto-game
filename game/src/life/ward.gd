@@ -347,7 +347,7 @@ func stop() -> void:
 	meal = {}
 
 
-## Кто понесёт: свободный житель поближе, а нет никого - сам стражник.
+## Кто понесёт: свободный житель поближе. Не донёс или нет никого - сам стражник: узник без еды не останется.
 func _bearer() -> Person:
 	var best: Person = null
 	var bd := 60.0
@@ -356,10 +356,11 @@ func _bearer() -> Person:
 		if not is_instance_valid(q) or not is_same(q.village, village()) or q.kid or q.guest or q.dead or q.brain != null or q.state == "sleep" or q.alarm.size() > 0 or _bad.has(q.index) or q.role == "trader" or q._load.visible:
 			continue
 		var d := q.global_position.distance_to(at)
+		d += 25.0 if Chase.roofed(q.global_position) else 0.0  # кто на улице, тот и ближе
 		if d < bd:
 			bd = d
 			best = q
-	if best:
+	if best and _bad.is_empty():
 		best._drop_steps()
 		best._get_up()
 		var b := Bearer.new()
@@ -372,11 +373,18 @@ func _bearer() -> Person:
 ## Кадр того, кто несёт: к огню, зачерпнуть, к решётке, просунуть.
 func carry(q: Person, dt: float) -> Array:
 	var v := village()
+	if not meal.has("out"):
+		meal.out = Chase.way_out(q)  # позвали из дома: сперва выйти в свою дверь
+	if meal.out != null:
+		if (meal.out as Trip).go(q, dt):
+			meal.out = null
+			q.velocity = Vector3.ZERO
+		return [Vector3.INF, 0.0]
 	meal.w = float(meal.w) + dt
 	match str(meal.stage):
 		"fetch":
 			var to := Brain.to(q, v.fire)
-			if to.length() > 2.2:
+			if to.length() > 2.2 and (to.length() > 4.0 or float(meal.w) < 45.0):  # у огня бывает тесно
 				q.state = "walk"
 				return [to.normalized(), 2.2]
 			meal.stage = "scoop"
@@ -387,10 +395,11 @@ func carry(q: Person, dt: float) -> Array:
 				Convoy._tray(q, true)
 				G.snd.at("splash1", q.global_position, -14.0)
 				meal.stage = "bring"
+				meal.w = 0.0
 		"bring":
 			var at := _place()
 			var to := Brain.to(q, at)
-			if to.length() > (1.15 if not j.on.has("yard") else 1.7):
+			if to.length() > (1.15 if not j.on.has("yard") else 1.7) and (to.length() > 2.0 or float(meal.w) < 60.0):
 				q.state = "walk"
 				return [to.normalized(), 1.7]
 			q._yaw = atan2(-to.x, -to.z)

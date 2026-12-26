@@ -173,7 +173,7 @@ func run(t: Node, seed_v: int) -> void:
 	c.items[0].n = 20
 	var pieces := B.parts.values().filter(func(p: Build.Piece) -> bool: return p.folk == 0).size()
 	# Считаем то, что идёт в запись: рейсовые суда и шлюпки разносчиков после загрузки рождаются сами.
-	var mine := func() -> Array: return G.game.vehicles.get_children().filter(func(n: Node) -> bool: return (n as Vehicle).folk == "").map(func(n: Node) -> String: return "%.1f м" % (n as Vehicle)._len)
+	var mine := func() -> Array: return G.game.vehicles.get_children().filter(func(n: Node) -> bool: return (n as Vehicle).folk == "" and not n.has_meta("plan")).map(func(n: Node) -> String: return "%.1f м" % (n as Vehicle)._len)
 	var boats: Array = mine.call()
 	G.saver.save()
 	t.P = null
