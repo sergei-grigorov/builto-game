@@ -340,19 +340,7 @@ func veil(on: bool) -> void:
 		reset_physics_interpolation()
 
 
-var boarding: Boarding = null  # перебирается через борт
-
-
 func _physics_process(dt: float) -> void:
-	if boarding:
-		var b := boarding
-		var on := not dead and b.step(self, dt)
-		rotation.y = _yaw
-		_animate(dt, b.sp, global_position.distance_to(G.player.global_position))
-		if not on and boarding == b:
-			boarding = null
-			b.finish()
-		return
 	if _veiled:
 		if brain is Mate and (brain as Mate).riding():
 			_idle_t += dt
@@ -389,7 +377,7 @@ func _physics_process(dt: float) -> void:
 			_shut()
 		if brain:
 			# Земля здесь ещё не построена, но путь известен: идёт по высоте рельефа.
-			var o := brain.drive(self, dt)
+			var o := _will(dt)
 			if o[0] == Vector3.INF:
 				return  # везут или ведут по палубе
 			_yaw = Creature.glide(self, (o[0] as Vector3).normalized(), _wade(o[1], dt), _yaw, dt, DRAFT * scale.y)
@@ -450,7 +438,7 @@ func _physics_process(dt: float) -> void:
 		dir = Vector3.ZERO
 	elif brain:
 		_angry = 0.0
-		var o := brain.drive(self, dt)
+		var o := _will(dt)
 		dir = o[0]
 		sp = o[1]
 		if dir == Vector3.INF:
@@ -1369,18 +1357,58 @@ func _crew_ok() -> bool:
 	return false
 
 
-## Дело сделано: свой возвращается к распорядку, пришлый исчезает.
+var inbound := Vector3.INF  # вышел из-за угла: сперва дойти сюда, а уж потом за дело
+var _in_t := 0.0
+var _in_look := 0.0
+
+
+## Своя воля этого шага. Кого позвали издали, тот сперва доходит до места.
+func _will(dt: float) -> Array:
+	if inbound == Vector3.INF or brain.done:
+		return brain.drive(self, dt)
+	var v := Brain.to(self, inbound)
+	_in_t += dt
+	_in_look -= dt
+	if _in_look < 0.0:
+		_in_look = 1.0
+		if v.length() > 3.0 and Rim.unseen(global_position) and Rim.unseen(inbound):
+			global_position = inbound + Vector3(0, 0.1, 0)  # этого отрезка никто не видит
+			reset_physics_interpolation()
+			v = Vector3.ZERO
+	if v.length() < 0.8 or _in_t > Comings.LATE:
+		inbound = Vector3.INF
+		_in_t = 0.0
+		brain.bound = Vector3.INF
+		return brain.drive(self, dt)
+	brain.bound = inbound
+	return [v.normalized(), Comings.STEP]
+
+
+## Дело сделано: свой возвращается к распорядку, пришлый уходит, откуда пришёл.
 func _free_will() -> void:
 	var b := brain
 	brain = null
+	inbound = Vector3.INF
 	state = "idle"
 	_t = 0.0
-	if b.ghost:
-		if Leaver.wants(self, b):
-			Leaver.send(self)
-			return
+	if b is Leaver:
 		G.folk.people.erase(self)
 		queue_free()
+	elif b.ghost:
+		depart()
+
+
+## Больше здесь не нужен: уходит ногами, а пропадает, когда его не видно.
+func depart() -> void:
+	if is_queued_for_deletion():
+		return
+	guest = true
+	inbound = Vector3.INF
+	if Leaver.wants(self):
+		Leaver.send(self)
+		return
+	G.folk.people.erase(self)
+	queue_free()
 
 
 func _drop_steps() -> void:
@@ -2312,13 +2340,6 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		_pose("armR", Vector3(2.75, 0, -0.14), k)
 		_pose("head", Vector3(-0.05, 0, 0), k)
 		return
-	if brain and brain.task == "shove" and sp > 0.05:
-		# Налёг на борт и идёт вместе с лодкой.
-		_pose("chest", Vector3(-0.55, s * 0.05 * a, 0), k)
-		_pose("armL", Vector3(1.75, 0, 0.12), k)
-		_pose("armR", Vector3(1.75, 0, -0.12), k)
-		_pose("head", Vector3(0.35, 0, 0), k)
-		return
 	if tray:
 		_pose("armL", Vector3(1.05, 0, 0.10), k)
 		_pose("armR", Vector3(1.05, 0, -0.10), k)
@@ -2409,13 +2430,6 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 		_pose("chest", Vector3(-0.10 - 0.28 * f, 0, 0), k)
 		_pose("armL", Vector3(1.35 - 0.3 * f, 0, 0.10), k)
 		_pose("armR", Vector3(1.50 - 0.3 * f, 0, -0.10), k)
-		return
-	if what == "shove":
-		var f := maxf(0.0, sin(tm * 3.0))
-		_pose("chest", Vector3(-0.45 - 0.15 * f, 0, 0), k)
-		_pose("armL", Vector3(1.70, 0, 0.12), k)
-		_pose("armR", Vector3(1.70, 0, -0.12), k)
-		_pose("head", Vector3(0.30, 0, 0), k)
 		return
 	if what == "bail":
 		var mv := sin(tm * 2.6)

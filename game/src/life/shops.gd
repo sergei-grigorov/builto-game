@@ -479,7 +479,7 @@ func _man(v: Dictionary, i: int, shop: Dictionary) -> void:
 	var seat: Vector3 = t * (ShopPlan.spots(int(shop.size)).at as Vector3)
 	var home := _home(v, i)
 	b.home = home
-	var far := seat.distance_to(G.player.global_position) > 34.0
+	var far := Rim.hidden(seat)  # не на глазах - уже за прилавком, а то выходит из дома
 	var p := Brain.spawn(v, 80 + i, {"food": "farmer", "craft": "smith", "goods": "trader"}[shop.k], seat if far else home, b)
 	if far:
 		b.sit(p)

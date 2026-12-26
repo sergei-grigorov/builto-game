@@ -1,5 +1,5 @@
 extends RefCounted
-## Открытое море: дальний ход, торговец (t), пираты (p), абордаж (a - отбились, u - некому отбиваться), гады (b), ракушки на днище (f).
+## Открытое море: дальний ход, торговец (t), пираты (p), гады (b), ракушки на днище (f).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -102,8 +102,6 @@ func run(t: Node, seed_v: int) -> void:
 		print("      отсеки ", q.v.bilge.rooms)
 		await t.sec(2.0)
 		t.ok(q == null or not is_instance_valid(q) or q.gone, "пираты потоплены, вода у нас была %.2f стала %.2f" % [holes, ship.water])
-	if only.contains("a") or only.contains("u"):
-		await _raid(t, ship, only.contains("a"))
 	if only.contains("b"):
 		for k: String in ["whale", "dolphin", "orca", "shark", "turtle", "ray"]:
 			for b in S.beasts:
@@ -136,71 +134,3 @@ func _look(P: Player, at: Vector3) -> void:
 	var d := at - P.eye()
 	P.yaw = atan2(-d.x, -d.z)
 	P.pitch = atan2(d.y, Vector2(d.x, d.z).length())
-
-
-## Абордаж: борта сошлись, люди перелезли, груз уносят на руках. Пока чужих на палубе нет, из трюма ничего не пропадает.
-func _raid(t: Node, ship: Vehicle, fight: bool) -> void:
-	var S: Seas = G.folk.seas
-	var crew := G.folk.crew
-	if not fight:
-		crew.mates.clear()
-	ship.rig.furl() if ship.rig.has_method("furl") else null
-	crew.command("stop")
-	ship.moored = true
-	if Hold.boxes(ship).is_empty():
-		G.loose.spawn({"id": "crate", "n": 1, "load": []}, Transform3D(Basis.IDENTITY, ship.global_transform * (Mate.on_deck(ship, Vector3(0.8, 0, 2.0)) + Vector3(0, 0.6, 0))), Vector3.ZERO)
-		await t.sec(1.0)
-	var left := Hold.stow(ship, "salt", 20)
-	var had := Hold.count(ship, "salt")
-	t.ok(had > 0, "в трюме соль: %d, не влезло %d" % [had, left])
-	S.ships.clear()
-	S.meet(ship, "pirate")
-	for i in 60:
-		if not S.ships.is_empty():
-			break
-		await t.sec(0.5)
-	var k: Skipper = S.ships[0]
-	k._gun = 1e6
-	k.v.global_transform = Transform3D(ship.global_basis, ship.global_position + ship.global_basis.x * (ship._wide + 9.0))
-	k.v.reset_physics_interpolation()
-	k._close = 13.0
-	var early := false
-	var crossed := 0
-	var jump := 0.0
-	var was := {}
-	var carried := 0
-	for i in 1500:
-		await t.sec(0.1)
-		if not is_instance_valid(k) or k.gone:
-			break
-		var over := 0
-		for q: Person in k.men:
-			if not is_instance_valid(q) or q.dead:
-				continue
-			var id := q.get_instance_id()
-			var at := q.global_position
-			if was.has(id):
-				jump = maxf(jump, at.distance_to(was[id]))
-			was[id] = at
-			if (q.brain is Skipper.Deckhand) and (q.brain as Skipper.Deckhand).ship == ship:
-				over += 1
-				carried += int(not (q.brain as Skipper.Deckhand).bag.is_empty())
-		crossed = maxi(crossed, over)
-		if crossed == 0 and Hold.count(ship, "salt") < had:
-			early = true
-		if i == 260:
-			await t.shot("se_raid")
-		if i % 50 == 0:
-			print("      ", k.raid.step if k.raid else "-", " просвет %.1f" % (k.raid.gap() if k.raid else -1.0), " у нас ", over, " соль ", Hold.count(ship, "salt"))
-		if k.raid == null and i > 60:
-			break
-	t.ok(crossed > 0, "перелезли через борт: %d" % crossed)
-	t.ok(not early, "без людей на борту груз на месте")
-	t.ok(jump < 1.6, "никто не прыгает: за десятую долю секунды %.2f м" % jump)
-	if fight:
-		var down := k.men.filter(func(q: Variant) -> bool: return not is_instance_valid(q) or (q as Person).dead or (q as Person).hp < 50.0).size()
-		t.ok(down > 0, "команда отбивается: ранено и убито %d" % down)
-	else:
-		t.ok(carried > 0 and Hold.count(ship, "salt") < had, "груз вынесли на руках: было %d, стало %d" % [had, Hold.count(ship, "salt")])
-	if is_instance_valid(k):
-		k._leave()

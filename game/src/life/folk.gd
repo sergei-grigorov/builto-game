@@ -417,7 +417,7 @@ func _process(dt: float) -> void:
 		var wide := 24.0 if v.get("city", false) or v.has("hist") and v.get("town", false) else 0.0
 		if d < 62.0 + wide and not _live.has(v.id):
 			_enter(v)
-		elif d > 95.0 + wide and _live.has(v.id):
+		elif d > 95.0 + wide and _live.has(v.id) and (d > Rim.MAN + 40.0 + wide or not _watched(v)):
 			_leave(v)
 		if d < 40.0 and int(squad.mates.size()) > 0:
 			squad.known[v.id] = true
@@ -1766,8 +1766,11 @@ func launch(v: Dictionary, seen: bool) -> void:
 			p.folk = 0
 			p.data.erase("folk")
 			p.data.erase("hull")
-	for id in props if not seen else []:
-		G.build.remove(id)
+	for id in props:
+		if seen:
+			G.build.knock(id)
+		else:
+			G.build.remove(id)
 	var ship := Vehicle.from_pieces(hull, null)
 	if ship == null:
 		return
@@ -1799,7 +1802,9 @@ func launch(v: Dictionary, seen: bool) -> void:
 		if v.done.has("pier") and here != signf((spot - pier).dot(across)):
 			for side: float in [here, -here]:
 				ship.berth_by.append(pier + out * (PIER + 2.0 + big * 0.5) + across * side * (1.8 + big * 0.22))
-		ship.go_water(true, props)  # подпорки выбивают люди
+		ship.go_water(true)
+		G.snd.any("creak", 3, ship.global_position, 4.0)
+		G.snd.at("crack", ship.global_position, 1.0)
 		if G.player.global_position.distance_to(c) < 70.0:
 			G.say(Lang.t("%s: %s на воду!") % [v.name, {"boat": Lang.t("спускают лодку"), "sailboat": Lang.t("спускают парусник"), "dinghy": Lang.t("спускают шлюпку"), "sloop": Lang.t("спускают шлюп"), "cutter": Lang.t("спускают тендер"), "ketch": Lang.t("спускают кеч"), "brig": Lang.t("спускают бриг"), "galleon": Lang.t("спускают галеон")}.get(v.done[-1], Lang.t("спускают судно"))], "ok")
 	else:
@@ -1918,10 +1923,7 @@ func _people(v: Dictionary, most := 99) -> bool:
 		q.job = _job(v, q.role, i)
 		add_child(q)
 		var a := float(q.seed_v % 628) / 100.0
-		var w: Vector3 = v.fire + Vector3(cos(a), 0, sin(a)) * (3.5 + i % 3)
-		w.y = G.world.top(w.x, w.z) + 0.3
-		q.global_position = w
-		q.reset_physics_interpolation()
+		_step_out(q, v.fire + Vector3(cos(a), 0, sin(a)) * (3.5 + i % 3))
 		people.append(q)
 		here[i] = q
 	var kids: Array = v.get("kids", [])
@@ -1945,11 +1947,33 @@ func _people(v: Dictionary, most := 99) -> bool:
 				break
 		q.job = v.fire
 		add_child(q)
-		var w: Vector3 = v.fire + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 3.0
-		w.y = G.world.top(w.x, w.z) + 0.3
-		q.global_position = w
-		q.reset_physics_interpolation()
+		_step_out(q, v.fire + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 3.0)
 		people.append(q)
+	return false
+
+
+## Житель у костра. Если это место на виду, он выходит из своего дома, а нет - из-за стены или из-за околицы.
+func _step_out(q: Person, w: Vector3) -> void:
+	w.y = G.world.top(w.x, w.z) + 0.3
+	q.global_position = w
+	if not Rim.hidden(w):
+		var own := q.home - Vector3(0, 0.4, 0)
+		if G.flat(own).distance_to(G.flat(w)) > 2.0 and Rim.hidden(q.home) and own.distance_to(G.player.global_position) > 3.6 and not Doorway.of(q.village, q.home).is_empty():
+			q.global_position = q.home + Vector3(0, 0.1, 0)  # из своего дома дорогу знает сам
+		else:
+			Comings.bring(q, w, true)
+			q.inbound = Vector3.INF
+		q._goal = w
+		q.state = "walk"
+		q._t = 25.0
+	q.reset_physics_interpolation()
+
+
+## Виден ли игроку кто-нибудь из жителей: пока видно, деревню не сворачивают.
+func _watched(v: Dictionary) -> bool:
+	for q: Variant in people:
+		if is_instance_valid(q) and is_same((q as Person).village, v) and (q as Person).brain == null and not Rim.unseen((q as Person).global_position):
+			return true
 	return false
 
 

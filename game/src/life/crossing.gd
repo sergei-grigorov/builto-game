@@ -338,15 +338,12 @@ func _sail(q: Person, id: int, to: int) -> bool:
 	m.seen = 0.0
 	if int(r.side) == to:
 		m.on = false
-		Boarding.send(q, shore(r, to) + Vector3(0.7 * (int(m.seat) - 1), 0.05, 0.3))
+		q.global_position = shore(r, to) + Vector3(0.7 * (int(m.seat) - 1), 0.35, 0.3)
+		q.reset_physics_interpolation()
 		return true
 	if not m.on:
 		m.on = true
 		G.snd.any("creak", 3, place(r), -10.0)
-		var on: LogRaft = _nodes.get(int(r.id)) if is_instance_valid(_nodes.get(int(r.id))) else null
-		if on:
-			Boarding.send(q, on.global_transform * (LogRaft.seat(m.seat)[0] as Vector3), on)
-			return false
 	var n: LogRaft = _nodes.get(int(r.id)) if is_instance_valid(_nodes.get(int(r.id))) else null
 	LogRaft.stand(q, n.global_transform if n else Transform3D(Basis(Vector3.UP, float(r.yaw)), place(r)), m.seat)
 	return false

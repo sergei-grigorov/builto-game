@@ -5,6 +5,7 @@ var _bad := 0
 var _n := 0
 var game: Game
 var P: Player
+var guard: Node  # смотрит, чтобы люди не возникали и не таяли на глазах
 
 
 func _ready() -> void:
@@ -54,6 +55,9 @@ func begin(seed_v: int, dir := "", rules := Saver.NEW_WORLD) -> void:
 	Engine.max_physics_steps_per_frame = 120
 	game.start(dir, "Проверка", seed_v, rules)
 	P = G.player
+	if guard == null:
+		guard = load("res://tests/guard.gd").new()
+		add_child(guard)
 	var t := Time.get_ticks_msec()
 	while not P.active:
 		await get_tree().process_frame
@@ -282,6 +286,9 @@ func _go() -> void:
 		_record()
 		if OS.has_environment("BUILTO_RELOAD"):
 			await _again(seed_v)
+	if guard:
+		guard.report()
+		guard.on = false
 	print("итог ", what, ": проверок ", _n, ", провалов ", _bad)
 	P = null
 	if game:

@@ -1089,7 +1089,6 @@ class Porter extends Brain:
 
 	func _init() -> void:
 		polite = true
-		walks = true
 
 	func label(q: Person) -> String:
 		if free:

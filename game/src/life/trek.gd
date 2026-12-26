@@ -340,7 +340,6 @@ class Walker extends Brain:
 
 	func _init() -> void:
 		polite = true
-		walks = true
 
 	## По приказу старосты идут не с пустыми руками: воин с оружием, носильщик с грузом, мастер с молотком.
 	func arm(deal: Dictionary, v: Dictionary) -> void:
