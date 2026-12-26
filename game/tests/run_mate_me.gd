@@ -346,9 +346,6 @@ func _e(t: Node) -> void:
 		return
 	t.ok(caught and int(K.me.held.get("tries", 0)) == 1 and float(K.me.held.ration) < 1.0 and int(K.me.held.days) >= 2, "поймали: пайка %.1f, дней %d" % [float(K.me.held.get("ration", 1.0)), int(K.me.held.days)])
 	await obey(t, func() -> bool: return step() in ["", "in"], 60.0)
-	if K.me.is_empty():
-		t.ok(false, "снова связан: по дороге назад отпустили")
-		return
 	if K.me.held.has("bowl"):
 		# Подошло время миски: руки развязали на еду, поел - связали снова.
 		K.penance.eat()

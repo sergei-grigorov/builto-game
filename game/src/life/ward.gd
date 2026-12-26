@@ -16,8 +16,6 @@ var _bad := {}  # кто не донёс
 var _fails := 0
 var _news := false  # еды нет: надо пойти и сказать
 var _walk := 0.0
-var _porter: Person = null  # несёт мешок с вещами узника
-var _bag: Node3D = null  # этот мешок у поста
 var _dish: Node3D = null
 var _state := ""
 var _ms := -9999
@@ -537,40 +535,6 @@ func _show() -> void:
 	G.item_model({"id": "tea_cup", "n": 1}, k)
 
 
-## Вещи узника видны: по дороге в острог мешок несёт стражник, потом мешок стоит у поста.
-func pack() -> void:
-	var on := j.on
-	var full: bool = not (on.things as Array).is_empty() and not on.out
-	var led: bool = full and on.get("go", "") in ["in", "yard"] and on.get("why", "") == "arrest" and is_instance_valid(j.guard) and chore.is_empty()
-	if led:
-		if _porter != j.guard:
-			_drop_pack()
-			_porter = j.guard
-		_porter._carry("sack")
-	elif _porter != null:
-		_drop_pack()
-	if not full or led:
-		if is_instance_valid(_bag):
-			_bag.queue_free()
-		_bag = null
-	elif not is_instance_valid(_bag):
-		_bag = Node3D.new()
-		G.folk.add_child(_bag)
-		var p := G.vec(on.post) + Basis(Vector3.UP, float(on.yaw)) * Vector3(0.7, 0, 0.3)
-		p.y = G.world.top(p.x, p.z)
-		_bag.global_position = p
-		G.model("sack", _bag)
-
-
-func _drop_pack() -> void:
-	if is_instance_valid(_porter):
-		_porter._carry("")
-	_porter = null
-	if is_instance_valid(_bag):
-		_bag.queue_free()
-	_bag = null
-
-
 func by_bowl() -> bool:
 	return j.on.has("bowl") and G.vec(j.on.bowl.at).distance_to(G.player.global_position) < 2.3
 
@@ -623,7 +587,6 @@ static func axe(q: Person, far := FIND) -> LooseItem:
 
 func clear() -> void:
 	stop()
-	_drop_pack()
 	_news = false
 	chore = {}
 	_bad.clear()
