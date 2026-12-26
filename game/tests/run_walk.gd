@@ -195,17 +195,24 @@ func _log(t: Node, v: Dictionary) -> void:
 	await t.put(c + Vector3(0, 0.2, 0) + d.cross(Vector3.UP) * 4.5)
 	await t.aim(c + Vector3(0, 0.5, 0))
 	var box := {"on": 0, "in": 9.0, "up": 0.0, "shot": 0}
+	var trail: Array[String] = []
+	var ticks := [0]
 	var top := b.global_position.y + b._size.y * 0.5
 	var ok: bool = await _send(t, q, way[0], way[1], func(m: Person) -> void:
 		var o := b.global_transform.affine_inverse() * m.global_position
 		var feet := m.global_position.y + m._sk.position.y * m.scale.y
 		box.up = maxf(box.up, feet - m.global_position.y)
+		ticks[0] += 1
+		if ticks[0] % 30 == 1 and trail.size() < 40:
+			trail.append("%.1f %.1f %.1f %s углов %d%s%s" % [o.x, o.y, o.z, m.state, m._path.size(), " тревога" if not m.alarm.is_empty() else "", " разум" if m.brain != null else ""])
 		if absf(o.x) < b._size.x * 0.5 and absf(o.z) < b._size.z * 0.5:
 			box.on = int(box.on) + 1
 			box["in"] = minf(box["in"], feet - top)
 			if int(box.shot) == 0:
 				box.shot = 1
 				t.shot("w_log"))
+	if not ok or int(box.on) == 0:
+		print("    дошёл: ", ok, ", бревно от середины дорожки ", b.global_position - c, " размер ", b._size, " путь мимо бревна (поперёк, вверх, вдоль): ", trail)
 	t.ok(ok and int(box.on) > 0, "перешёл через бревно: %d шагов над ним" % int(box.on))
 	t.ok(float(box["in"]) > -0.05, "ступни над бревном, а не в нём: %.2f м" % float(box["in"]))
 	await t.sec(0.6)

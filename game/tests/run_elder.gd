@@ -611,6 +611,7 @@ func _tour() -> void:
 	var seen := {}
 	var coins := int(v.coins)
 	G.sky.time = floorf(G.sky.time) + 1.34
+	G.folk.war._tick = 1e9  # пока судно в пути, соседи не ссорятся: к врагам в порт не заходят
 	for i in 240:
 		await T.sec(0.5)
 		var on := G.folk.harbor.trips.filter(func(t: Dictionary) -> bool: return is_same(t.get("ship"), _ship))
@@ -625,6 +626,7 @@ func _tour() -> void:
 		if G.sky.hour() > 17.0:
 			G.sky.time = floorf(G.sky.time) + 1.34
 	var ports := seen.keys().filter(func(k: String) -> bool: return k.begins_with("stay"))
+	print("    шли по портам: ", list.map(func(w: Dictionary) -> String: return "%s, мир %s, путь из дома %d" % [w.name, not G.folk.war.at_war(v, w), Harbor.fairway(_ship.global_position, Harbor.dock(w, _ship._len), 1.6).size()]), " побывали ", seen.keys())
 	T.ok(ports.size() == mini(2, list.size()) and not G.folk.harbor.trips.any(func(t: Dictionary) -> bool: return is_same(t.get("ship"), _ship)), "обошло портов %d и вернулось" % ports.size())
 	T.ok(int(v.coins) > coins or (v.stock as Dictionary).size() > 3, "с выручкой: монет %d -> %d, на складе %s" % [coins, int(v.coins), v.stock])
 	await _unload()

@@ -157,7 +157,18 @@ func sail_on(t: Dictionary, s: Vehicle) -> String:
 		var at := Harbor.dock(G.folk.villages[to], s._len) if to != "" else G.vec(t.home)
 		var need := float(t.need)
 		_legs[t.id] = leg
-		G.job(func() -> void: leg.way = Harbor.fairway(from, at, need))
+		var here := Harbor.dock(G.folk.villages[t.to], s._len) if G.folk.villages.has(t.to) else from
+		G.job(func() -> void:
+			var way := Harbor.fairway(from, at, need)
+			if way.is_empty():
+				# Судно развернуло или прижало к мели у причала: сперва на свой фарватер, а с него дальше.
+				way = Harbor.fairway(here, at, need)
+			if way.is_empty():
+				way = Harbor.fairway(at, here, need)
+				way.reverse()
+				if not way.is_empty():
+					way.append(at)
+			leg.way = way)
 		return "wait"
 	var leg: Dictionary = _legs[t.id]
 	if leg.way == null:

@@ -547,7 +547,17 @@ func _v() -> void:
 	await T.sec(6.0)
 	if not W.raid.is_empty():
 		var o: Person = W.raid.men[0]
-		await Y._look(T, o.global_position + Vector3(0, 1.0, 0), Vector3(7, 4, 7), "raid_day1")
+		for q_: Variant in W.raid.men:
+			if is_instance_valid(q_) and (q_ as Person).brain is War.Warrior and (q_ as Person).brain.task in ["hew", "stab"]:
+				o = q_
+		var mid := o.global_position + Vector3(0, 1.0, 0)
+		var off := Vector3(4, 2.4, 4)
+		for i in 12:
+			var e := Vector3(cos(i * TAU / 12.0) * 5.0, 2.2, sin(i * TAU / 12.0) * 5.0)
+			if G.ray(mid, mid + e * 1.1, G.SOLID).is_empty():
+				off = e
+				break
+		await Y._look(T, mid, off, "raid_day1")
 		await Y._look(T, prey.fire + Vector3(0, 1.0, 0), Vector3(16, 9, 16), "raid_day2")
 	T.ok(not W.raid.is_empty(), "набег в разгаре")
 
