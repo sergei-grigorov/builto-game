@@ -1216,18 +1216,20 @@ func lay_keel(l := 9.0) -> String:
 	var yaw := p.yaw
 	# Стапель рядом - киль кладут на него и вдоль него, носом от воды. Короткий стапель сперва наращивают вверх по берегу.
 	var sl := Slip.close(c, 45.0)
+	if not sl.is_empty() and l > Vehicle.BOAT and Fittings.slip_of(float(sl.wide)) < Fittings.slip_for(l):
+		return Slip.fits(sl, l)
 	if not sl.is_empty():
 		var more := Slip.short(sl, l)
 		if more > 0 and site.get("long", 0.0) != l:
 			var up: Vector3 = -(sl.dir as Vector3)
-			var bad := _shore(sl.top, up, more * Fittings.SLIP.x)
+			var bad := _shore(sl.top, up, more * float(sl.step))
 			if bad != "":
 				return bad
 			var last := -1
 			for id: int in sl.ids:
 				if last < 0 or (G.build.parts[id] as Build.Piece).xf.origin.y > (G.build.parts[last] as Build.Piece).xf.origin.y:
 					last = id
-			site = {"slip": {"at": sl.top, "dir": up, "n": more, "done": 0, "last": last}, "long": l}
+			site = {"slip": {"at": sl.top, "dir": up, "n": more, "done": 0, "last": last, "g": Fittings.slip_of(float(sl.wide))}, "long": l}
 			depot = (sl.top as Vector3) + (sl.dir as Vector3).cross(Vector3.UP) * _beside(l)
 			depot.y = G.world.top(depot.x, depot.z)
 			G.say(Lang.t("%s: стапель короток для киля %s м, сперва нарастим его. Секций: %d") % [word(), G.fmt(l), more], "ok")
@@ -1236,7 +1238,7 @@ func lay_keel(l := 9.0) -> String:
 		yaw = atan2(-(sl.dir as Vector3).z, -(sl.dir as Vector3).x) * -1.0 - PI * 0.5
 	elif not Slip.anywhere and Slip.site(c, l).bad != "":
 		# Здесь киль не заложить: ищут ближний берег и идут туда.
-		var to := Slip.look(c, l, SHORE)
+		var to := Slip.look(c, l, SHORE + l * 6.0)
 		if to.bad != "":
 			return to.bad
 		var go := maxf(0.0, float(to.edge) - l * 0.5 - 1.5)
@@ -1828,7 +1830,10 @@ const SHORE := 150.0  # дальше этого берег под судно н�
 
 func lay_slip(l: float) -> String:
 	var at := spot(4.0)
-	var to := Slip.look(at, l, SHORE)
+	var draw := float(yard.o.get("draw", 0.0)) if absf(float(yard.o.get("l", 0.0)) - l) < 0.6 else 0.0
+	var g := Fittings.slip_for(l)
+	var step := float((Fittings.SLIPS[g].size as Vector3).x)
+	var to := Slip.look(at, l, SHORE + l * 6.0, draw)
 	if to.bad != "":
 		return to.bad
 	var best: Vector3 = to.dir
@@ -1853,13 +1858,13 @@ func lay_slip(l: float) -> String:
 		far += back
 	# Полозья идут по дну до глубины, где судно всплывёт само.
 	var end := far
-	while end < far + 60.0:
+	while end < far + 60.0 + l:
 		var p := at + best * end
 		var w := G.world.water_level(p.x, p.z)
-		if w > -900.0 and w - G.world.top(p.x, p.z) > Fittings.deep_for(l):
+		if w > -900.0 and w - G.world.top(p.x, p.z) > Fittings.deep_for(l, draw):
 			break
 		end += 1.5
-	site = {"slip": {"at": at, "dir": best, "n": ceili(l * 0.45 / Fittings.SLIP.x) + ceili(end / Fittings.SLIP.x), "done": 0, "last": -1}}
+	site = {"slip": {"at": at, "dir": best, "n": ceili(l * 0.45 / step) + ceili(end / step), "done": 0, "last": -1, "g": g}}
 	depot = at + best * l * 0.4 + Vector3(-best.z, 0, best.x) * _beside(l)
 	depot.y = G.world.top(depot.x, depot.z)
 	return ""
@@ -1882,21 +1887,24 @@ func _slip(q: Person) -> Array:
 		G.say(Lang.t("%s: стапель готов, клади на него киль") % word(), "ok")
 		_advance("slip", _after())
 		return []
+	var g := int(s.get("g", 0))
+	var logs := int(Fittings.SLIPS[g].logs)
+	var sz: Vector3 = Fittings.SLIPS[g].size
 	if s.get("busy", false):
-		return _logs(q) if count("log") < 9 else []
-	if not spend({"log": 3}):
+		return _logs(q) if count("log") < logs * 3 else []
+	if not spend({"log": logs}):
 		return _logs(q)
 	s.busy = true
 	var d: Vector3 = s.dir
 	var last: Build.Piece = G.build.parts.get(int(s.last))
-	var hit: Vector3 = s.at if last == null else last.xf.origin + d * (Fittings.SLIP.x * 0.9)
+	var hit: Vector3 = s.at if last == null else last.xf.origin + d * (sz.x * 0.9)
 	hit.y = G.world.top(hit.x, hit.z)
 	var side := Vector3(-d.z, 0, d.x)
-	return [{"go": hit + side * 1.8, "r": 1.9, "do": "build", "t": 5.0, "face": hit, "carry": "log", "due": {"log": 3}, "undo": func() -> void:
+	return [{"go": hit + side * (sz.z * 0.5 + 0.65), "r": 1.9, "do": "build", "t": 5.0 + g * 3.0, "face": hit, "carry": "log", "due": {"log": logs}, "undo": func() -> void:
 		s.busy = false
-		add("log", 3), "fn": func() -> void:
+		add("log", logs), "fn": func() -> void:
 		s.busy = false
-		var r := Fittings.plan_slip({"position": hit, "normal": Vector3.UP}, last, atan2(d.x, d.z))
+		var r := Fittings.plan_slip({"position": hit, "normal": Vector3.UP}, last, atan2(d.x, d.z), g)
 		if r.get("bad", "") != "" or not r.has("data"):
 			s.done = int(s.n)
 			return
@@ -2496,11 +2504,13 @@ func _slip_for() -> Dictionary:
 	var a := 0.0
 	var b := 0.0
 	for p: Build.Piece in G.build.parts.values():
-		if p.data.get("form", "") == "slipway" and p.xf.origin.distance_to(low.xf.origin) < 60.0:
+		if p.data.get("form", "") == "slipway" and p.xf.origin.distance_to(low.xf.origin) < 60.0 + vessel._len and absf(p.size.z - low.size.z) < 0.3:
 			var o := (p.xf.origin - low.xf.origin) * Vector3(1, 0, 1)
 			if absf(o.dot(ax.cross(Vector3.UP))) < 2.5:
 				a = minf(a, o.dot(ax) - p.size.x * 0.5)
 				b = maxf(b, o.dot(ax) + p.size.x * 0.5)
+	if Fittings.slip_of(low.size.z) < Fittings.slip_for(vessel._len * 0.8):
+		return {"bad": Lang.t("Стапель узок: он под судно до %d м, а в этом %d") % [int(Fittings.SLIPS[Fittings.slip_of(low.size.z)].l), int(vessel._len)]}
 	if b - a < vessel._len * 0.7:
 		return {"bad": Lang.t("Стапель короткий, %d м: судну длиной %d м нужен подлиннее") % [int(b - a), int(vessel._len)]}
 	return {"p": low}

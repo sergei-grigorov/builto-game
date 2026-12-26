@@ -392,9 +392,13 @@ static func plan(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: float, tu
 		# На уложенный раньше стапель киль кладут где бы он ни лежал.
 		if q.bad == "" and _rail(hit.position) == null and not (t and t.v == null and t.data.get("form", "") == "slipway"):
 			q.bad = Slip.site(hit.position, float((q.size as Vector3).x)).bad
+		elif q.bad == "" and not Slip.anywhere:
+			var on: Build.Piece = t if t and t.v == null and t.data.get("form", "") == "slipway" else _rail(hit.position)
+			if on:
+				q.bad = Slip.fits(Slip.line(on), float((q.size as Vector3).x))
 		return q
 	if st.id == "slipway":
-		return Fittings_dress(Fittings.plan_slip(hit, t, yaw + deg_to_rad(turn)), st.id)
+		return Fittings_dress(Fittings.plan_slip(hit, t, yaw + deg_to_rad(turn), int(st.get("g", 0))), st.id)
 	if st.id == "hammock":
 		return Berth.try_hang(hit, t)
 	if Machine.is_kind(st.id):
@@ -1102,7 +1106,7 @@ static func _plan_keel(st: Dictionary, hit: Dictionary, t: Build.Piece, yaw: flo
 			for id in G.build.structure.near(p, 1.2):
 				var q: Build.Piece = G.build.parts.get(id)
 				if q and q.data.get("form", "") == "slipway":
-					y = maxf(y, q.xf.origin.y + absf(q.xf.basis.x.y) * q.size.x * 0.5 + 0.24)
+					y = maxf(y, q.xf.origin.y + absf(q.xf.basis.x.y) * q.size.x * 0.5 + q.size.y * 0.5 + 0.03)
 		var more := Slip.short(sl, size.x)
 		if more > 0:
 			why = Lang.t("Стапель короток для киля %s м: на берегу лежит %s. Добавь сверху секций: %d") % [G.fmt(size.x), G.fmt(sl.dry), more]
