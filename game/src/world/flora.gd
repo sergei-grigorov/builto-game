@@ -775,13 +775,11 @@ func _stones_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	n.multimesh = mm
 	n.material_override = G.mat("multi:%d" % SMALL)
 	Shade.cast(n, false)
-	n.lod_bias = PEBBLE  # ступень движок выбирает, будто галька метровая, а она с ладонь
 	add_child(n)
 	_stones[k] = n
 
 
 static var _pebble: ArrayMesh = null
-const PEBBLE := 0.32  # полуширина самого крупного камешка
 
 
 ## Галька: верх приплюснутого шара с мягкими вмятинами. Низ в земле, его нет; у земли - тень.
@@ -988,7 +986,6 @@ func refresh_grass(keys: Array) -> void:
 
 
 func reset_grass() -> void:
-	_crop_dirty = true
 	if _center.x == 99999:
 		return
 	for k: Vector2i in _grass:
@@ -1796,18 +1793,12 @@ func _draw_crops() -> void:
 	var groups := {}
 	for k: String in crops:
 		var q: Dictionary = crops[k]
-		# По клеткам: одно множество на все огороды мира рисовалось целиком, где бы ни стоял игрок.
-		var c := cell(q.p)
-		var mn := "crop_%s%d@%d,%d" % [q.k, mini(3, int(q.g * 3.0001)), c.x, c.y]
+		var mn := "crop_%s%d" % [q.k, mini(3, int(q.g * 3.0001))]
 		if not groups.has(mn):
 			groups[mn] = []
 		groups[mn].append(Transform3D(Basis(Vector3.UP, q.p.x * 13.0 + q.p.z * 7.0), q.p))
 	for mn: String in groups:
-		var m := mn.get_slice("@", 0)
-		_crop_nodes[mn] = _multi(m, groups[mn], G.live_mat(m, true), true)
-		if G.only(m, [4]):
-			# Колосья к краю травы уменьшаются до нуля сами (см. leaf.gdshaderinc), дальше их и не рисуем.
-			_crop_nodes[mn].visibility_range_end = ([20.0, 20.0, 30.0, 38.0][clampi(G.opt.get("grass", 1), 0, 3)] as float) + CELL * 0.75
+		_crop_nodes[mn] = _multi(mn, groups[mn], G.live_mat(mn, true), true)
 
 
 func save() -> Dictionary:

@@ -11,21 +11,13 @@ varying flat float kind;
 varying flat float tick; // секунды: в fragment() включаемых файлов TIME не виден
 varying vec3 spot; // место на модели в метрах
 varying mediump vec3 face;
-#ifndef WALLS
 varying mediump vec4 lit; // rgb - свет огней, w - туман
-#endif
 // x - к солнцу или от него (у листвы - к небу), y - уровень рисунка, z - к небу, w - высота в мире для карты теней.
 varying vec4 tone;
 varying mediump vec4 ready; // готовый цвет вместе с туманом: хватает всему, на чём нет рисунка и снега; w - хватит ли его
-#ifdef WALLS
-varying mediump vec4 dim; // то же, w - туман
-varying mediump vec4 beam; // то же, w - сколько солнца дошло
-varying mediump vec3 gleam;
-#else
 varying mediump vec3 dim; // свет неба, земли и огней вместе с запечёнными углами
 varying mediump vec3 beam; // солнце по форме, без падающих теней
 varying mediump vec3 gleam; // блик поверх краски
-#endif
 
 uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
 
