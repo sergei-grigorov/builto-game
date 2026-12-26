@@ -260,10 +260,10 @@ static func hoist(s: Vehicle) -> void:
 	var side := Vector3((s._wide * 0.5 + 0.5) * (signf(a.x) if a.x != 0.0 else 1.0), a.y, b.z)
 	var rail := Vector3(side.x, b.y + 1.1, b.z)
 	var pts: Array[Vector3] = [a, side, rail, b]
-	p.set_physics_process(false)
+	p.carried()
 	G.snd.any("creak", 3, p.global_position, -4.0)
 	unhoist()
-	p.set_physics_process(false)
+	p.carried()
 	var tw := p.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_climb = tw
 	var go := func(k: float) -> void:

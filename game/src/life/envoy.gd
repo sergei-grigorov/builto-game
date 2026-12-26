@@ -31,7 +31,7 @@ static func watch(dt: float) -> void:
 	_wait = 5.0
 	var me := G.player.global_position
 	var h := G.sky.hour()
-	if G.player.vehicle or h < 6.5 or h > 19.0 or G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Envoy):
+	if G.player.vehicle or h < 6.5 or h > 19.0 or G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Envoy):
 		return
 	for v in G.folk.around(me, 1, true):
 		var d := G.flat(v.p).distance_to(G.flat(me))

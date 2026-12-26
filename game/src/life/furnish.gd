@@ -7,16 +7,6 @@ static var SETS: Array[Dictionary] = Lang.rows([
 	{"n": "Только лежанки", "about": "Солома и ткань на полу, зато быстро"},
 	{"n": "Скромно", "about": "Кровати, стол со скамьёй, сундук, свеча и печурка с трубой"},
 	{"n": "Уютно", "about": "Кровати, печь с плитой, стол со стульями, полка, сундук, бочка, свет и половик"},
-	{"n": "Изба", "about": "Печь у входа, стол в дальнем углу, лавки вдоль стен, на них и спят. Сундук, полка с посудой, рушник", "style": "wood", "rich": 0, "use": "live", "trade": 0},
-	{"n": "Дом рыбака", "about": "То же, но на стене сеть, у двери бочка и кадка", "style": "wood", "rich": 0, "use": "live", "trade": 1},
-	{"n": "Мастеровой", "about": "Очаг с кожухом, кровати-короба, верстак и инструмент на стене", "style": "stone", "rich": 1, "use": "live", "trade": 2},
-	{"n": "Горожанин", "about": "Камин с полкой, точёный стол со стульями, кровать с пологом, шкаф, картины и занавески", "style": "town", "rich": 1, "use": "live"},
-	{"n": "Контора купца", "about": "Конторка с книгами, карта, денежный сундук, шкаф и часы. Спят в других комнатах", "style": "town", "rich": 1, "use": "office"},
-	{"n": "Гостиная", "about": "Камин, кресла вокруг стола, книги, портреты и зеркало. Спят в других комнатах", "style": "town", "rich": 2, "use": "parlour"},
-	{"n": "Спальня", "about": "Кровать с пологом, умывальник, шкаф, сундук, зеркало и ковёр", "style": "town", "rich": 1, "use": "bed"},
-	{"n": "Глинобитный дом", "about": "Угловой очаг, лежанки из глины, низкий стол, кувшины и циновка", "style": "adobe", "rich": 0, "use": "live"},
-	{"n": "Дом на сваях", "about": "Огонь на глиняном поду, циновки для сна, низкий столик, сети и травы", "style": "stilt", "rich": 0, "use": "live"},
-	{"n": "Казарма", "about": "Койки рядами, стойка с оружием, стол караула, вешалки", "style": "town", "rich": 0, "use": "guard"},
 ])
 ## Из чего делают: сырьё, которое отряд добывает сам.
 const COST: Dictionary = {"bedroll": {"fiber": 5}, "bed": {"plank": 5, "fiber": 5}, "table": {"plank": 5}, "chair": {"plank": 2}, "bench": {"plank": 2}, "shelf": {"plank": 3}, "chest": {"plank": 5}, "barrel": {"plank": 5}, "rug": {"fiber": 8}, "bunk": {"log": 1, "plank": 6, "fiber": 5}, "candle": {"fiber": 2}, "lamp_dish": {"clay": 2}, "oven_small": {"stone": 12}, "oven_range": {"stone": 20}}
@@ -42,19 +32,17 @@ func _init(of: Cabin) -> void:
 # --- приказ
 
 
-## Обставить дом или одну его комнату (room): номер набора из SETS. Возвращает, почему нельзя.
-func order(i: int, set_: int, room := -1) -> String:
+## Обставить дом: набор 0..2. Возвращает, почему нельзя.
+func order(i: int, set_: int) -> String:
 	if i < 0 or i >= c.houses.size():
 		return Lang.t("Дома рядом нет: подойди к нему или войди внутрь")
 	var h: Dictionary = c.houses[i]
 	if not h.built:
 		return Lang.t("Дом ещё не достроен: сперва стены и крыша, потом мебель")
-	jobs = jobs.filter(func(j: Dictionary) -> bool: return int(j.h) != i or room >= 0 and int(j.r) != room or _busy.has(j.i))
-	plans = plans.filter(func(p: Array) -> bool: return int(p[0]) != i or room >= 0 and int(p[1]) != room)
+	jobs = jobs.filter(func(j: Dictionary) -> bool: return int(j.h) != i or _busy.has(j.i))
+	plans = plans.filter(func(p: Array) -> bool: return int(p[0]) != i)
 	var by := share(i)
 	for r in (h.rooms as Array).size():
-		if room >= 0 and r != room:
-			continue
 		plans.append([i, r, set_, by[r]])
 	h.erase("tight")
 	h.set = set_
@@ -106,65 +94,9 @@ static func split(room: int, need: int, tiers: bool, lone := 0) -> Vector2i:
 	return Vector2i(low, maxi(0, need - low))
 
 
-## Обстановка комнаты в стиле набора, как она встала бы в пустой: для картинки и сметы. Детали в осях дома.
-func sample(i: int, set_: int, no: int) -> Array:
+## Что и сколько понадобится на дом: для страницы, без замера комнат.
+func guess(i: int, set_: int) -> Dictionary:
 	var h: Dictionary = c.houses[i]
-	var r: Dictionary = h.rooms[no]
-	var q: Dictionary = SETS[set_]
-	var room := {"c": r.c, "half": r.half, "use": q.use, "high": 2.35, "men": share(i)[no]}
-	if q.has("trade"):
-		room.trade = q.trade
-	if r.has("hatch"):
-		room.hatch = r.hatch
-	if not r.has("hatch") or float((r.c as Vector3).y) < 1.0:
-		room.door = r.door
-	return _homely(Rooms.fit(room, q.style, q.rich, _own_no(i, no)))
-
-
-## У каждой комнаты свой номер: соседние дома одного набора обставлены по-разному.
-func _own_no(i: int, no: int) -> int:
-	var o := (c.houses[i].t as Transform3D).origin
-	return absi(hash([roundi(o.x), roundi(o.z)])) % 60 + no * 7
-
-
-## Чего отряд сам не делает: металл. Вместо подсвечников - свечи, люстр и настенных светильников нет.
-static func _homely(list: Array) -> Array:
-	var out := []
-	for q: Array in list:
-		if q[0] in ["sconce", "chandelier", "chandelier_wheel"] or q[0] == "beam" and (q[3] as Dictionary).has("room"):
-			continue
-		if q[0] in ["candlestick", "candelabra"]:
-			var x: Transform3D = q[1]
-			var low: float = x.origin.y - Lamps.low(q[0])
-			q = ["candle", Transform3D(x.basis, Vector3(x.origin.x, low + Lamps.low("candle"), x.origin.z)), Items.get_def("candle").part.size, q[3]]
-		out.append(q)
-	return out
-
-
-## Название и цена вещи из чертежа: у домашней утвари свои.
-static func key_of(q: Array) -> String:
-	return str((q[3] as Dictionary).get("nook", q[0])).rstrip("0123456789")
-
-
-static func cost_of(id: String) -> Dictionary:
-	return Nooks.cost(id) if Nooks.KIND.has(id) else COST.get(id, {"stone": 12} if id in ["stove", "hearth"] else {"plank": 5})
-
-
-static func title_of(id: String) -> String:
-	return Lang.t("второй ярус нар") if id == "bunk" else Lang.low(Nooks.title(id) if Nooks.KIND.has(id) else Items.title(id))
-
-
-## Что и сколько понадобится на дом (или комнату room): для страницы, без замера комнат.
-func guess(i: int, set_: int, room := -1) -> Dictionary:
-	var h: Dictionary = c.houses[i]
-	if SETS[set_].has("style"):
-		var made := {}
-		for r in (h.rooms as Array).size():
-			if room < 0 or r == room:
-				for q: Array in sample(i, set_, r):
-					var k := key_of(q)
-					made[k] = int(made.get(k, 0)) + 1
-		return made
 	var by := share(i)
 	var rooms := by.size()
 	var list := {}
@@ -188,9 +120,8 @@ func guess(i: int, set_: int, room := -1) -> Dictionary:
 static func price(list: Dictionary) -> Dictionary:
 	var out := {}
 	for id: String in list:
-		var cost := cost_of(id)
-		for r: String in cost:
-			out[r] = int(out.get(r, 0)) + int(cost[r]) * int(list[id])
+		for r: String in COST[id]:
+			out[r] = int(out.get(r, 0)) + int(COST[id][r]) * int(list[id])
 	return out
 
 
@@ -517,15 +448,12 @@ func _plan(i: int, no: int, set_: int, most: int) -> void:
 			s().add("fiber", 4)
 		else:
 			had += 1
-			if p.item == "bed" and p.data.has("cab") and not str(p.data.get("nook", "")).begins_with("canopy") and not str(p.data.get("nook", "")).begins_with("boxbed"):
+			if p.item == "bed" and p.data.has("cab"):
 				old.append(t.affine_inverse() * p.xf)
 	# Над какими ещё нет второго яруса.
 	var lone := old.filter(func(x: Transform3D) -> bool: return x.origin.y < (r.c as Vector3).y + 0.8 and not old.any(func(y: Transform3D) -> bool: return y.origin.y > x.origin.y + 0.5 and G.flat(y.origin - x.origin).length() < 0.3))
 	var need := maxi(0, most - had)
 	var clean := survey(h, r)
-	if SETS[set_].has("style"):
-		_style(i, no, set_, need, clean)
-		return
 	var q := clean
 	var door := Vector2((r.door as Vector3).x, (r.door as Vector3).z)
 	if r.has("hatch") and float((r.c as Vector3).y) > 1.0:
@@ -588,7 +516,12 @@ func _plan(i: int, no: int, set_: int, most: int) -> void:
 		if short <= 0:
 			break
 	if short > 0:
-		_pass_on(i, h, short)
+		# Всё равно тесно: остальных - в следующую комнату этого дома.
+		var next := plans.filter(func(p: Array) -> bool: return int(p[0]) == i and p.size() > 3)
+		if next.is_empty():
+			h.tight = int(h.get("tight", 0)) + short
+		else:
+			next[0][3] = int(next[0][3]) + short
 	if set_ > 0:
 		var cs: Vector3 = Items.get_def("chest").part.size
 		var e := _place(q, cs, func(m: Vector2, _k: int) -> float: return _nearest(beds, m) * 0.5 - m.distance_to(door) * 0.1)
@@ -631,85 +564,6 @@ func _plan(i: int, no: int, set_: int, most: int) -> void:
 	if jobs.is_empty() and plans.is_empty():
 		_done(h)
 	c._beds_t = 0
-
-
-## Комната в выбранном стиле: места ищет Rooms по обмеру, а не по чертежу. Кому не хватило кровати, тому второй ярус или лежанка.
-func _style(i: int, no: int, set_: int, need: int, q: Grid) -> void:
-	var h: Dictionary = c.houses[i]
-	var r: Dictionary = h.rooms[no]
-	var look: Dictionary = SETS[set_]
-	var inv := (h.t as Transform3D).affine_inverse()
-	var o: Vector3 = Vector3((r.c as Vector3).x, q.y, (r.c as Vector3).z)
-	var room := {"c": o, "half": r.half, "use": look.use, "high": 2.35, "men": need, "grid": q, "cold": _has_stove(h, r)}
-	if look.has("trade"):
-		room.trade = look.trade
-	if r.has("hatch"):
-		room.hatch = r.hatch
-	if not r.has("hatch") or float((r.c as Vector3).y) < 1.0:
-		room.door = r.door
-	# Окна, двери и то, что уже висит, - с настоящих стен.
-	var list := []
-	for id in G.build.structure.near((h.t as Transform3D) * (o + Vector3(0, 1.2, 0)), (r.half as Vector2).length() + 0.6):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.item in ["window", "shutter", "door"]:
-			list.append([p.item, inv * p.xf, p.size, p.data])
-	Rooms.openings(list, room)
-	var plan := Rooms.Plan.new(room, look.style, look.rich, _own_no(i, no))
-	for id in G.build.structure.near((h.t as Transform3D) * (o + Vector3(0, 1.4, 0)), (r.half as Vector2).length() + 0.4):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.data.has("cab") and p.data.get("nail", false) and (inv * p.xf).origin.y > q.y + 0.9:
-			plan.busy_wall(inv * p.xf, p.size)
-	plan.furnish()
-	var rest: bool = look.use in ["live", "bed", "guard"]
-	while rest and plan.beds.size() < need and not plan.bed("lavka0" if look.style == "wood" else "cot%d" % (no % 5), func(m: Vector2, _k: int) -> float: return -m.distance_to(plan.door) * 0.3).is_empty():
-		pass
-	var made := []
-	for e: Array in _homely(plan.out + ([] if plan.fire.is_empty() else [[plan.fire.kind, plan.fire.t, Vector3(1.0, 0.9, 1.0), {"fire": plan.fire.flue}]])):
-		var data: Dictionary = (e[3] as Dictionary).duplicate()
-		data.erase("room")
-		if Items.get_def(e[0]).get("part", {}).get("fix", "") == "lamp":
-			data = {"on": false, "left": 1.0, "cab": 1}
-		elif e[0] in ["shelf", "barrel"]:
-			data.items = []
-		made.append({"h": i, "r": no, "item": e[0], "t": e[1], "data": data, "cost": cost_of(key_of(e)).duplicate(), "i": _next})
-		_next += 1
-	var short := need - plan.beds.size()
-	if rest:
-		# Над простой кроватью помещается второй ярус, над кроватью с пологом - нет.
-		for b: Array in plan.beds:
-			var job: Array = made.filter(func(j: Dictionary) -> bool: return j.t == b[0])
-			if short > 0 and not job.is_empty() and Nooks.base(job[0].data.get("nook", "")) in ["lavka", "cot"]:
-				made.append({"h": i, "r": no, "item": "bunk", "t": (b[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, TIER, 0)), "data": {}, "i": _next})
-				_next += 1
-				short -= 1
-		while short > 0 and not plan.bed("bedroll", func(_m: Vector2, _k: int) -> float: return 0.0).is_empty():
-			made.append({"h": i, "r": no, "item": "bedroll", "t": (plan.out[-1] as Array)[1], "data": {}, "i": _next})
-			_next += 1
-			short -= 1
-	if short > 0:
-		_pass_on(i, h, short)
-	var from := q.flood()
-	var paths := []
-	for b: Array in plan.beds:
-		paths.append([(b[0] as Transform3D).origin, _path(q, from, q.side(from, b[1]))])
-	for was: Array in r.get("paths", []):
-		if not paths.any(func(p: Array) -> bool: return (p[0] as Vector3).distance_to(was[0]) < 0.3):
-			paths.append(was)
-	r.paths = paths
-	r.fit = set_
-	jobs.append_array(made)
-	if jobs.is_empty() and plans.is_empty():
-		_done(h)
-	c._beds_t = 0
-
-
-## Всё равно тесно: остальных - в следующую комнату этого дома.
-func _pass_on(i: int, h: Dictionary, short: int) -> void:
-	var next := plans.filter(func(p: Array) -> bool: return int(p[0]) == i and p.size() > 3)
-	if next.is_empty():
-		h.tight = int(h.get("tight", 0)) + short
-	else:
-		next[0][3] = int(next[0][3]) + short
 
 
 static func _nearest(list: Array, m: Vector2) -> float:
@@ -870,9 +724,7 @@ func work(q: Person) -> Array:
 		# Мелочь - только на стоящий стол или сундук.
 		if j.item in ["candle", "lamp_dish", "bunk"] and jobs.any(func(o: Dictionary) -> bool: return o.h == j.h and o.r == j.r and o.item in (["bed"] if j.item == "bunk" else ["table", "chest"])):
 			continue
-		if (j.data as Dictionary).has("on") and jobs.any(func(o: Dictionary) -> bool: return o.h == j.h and o.r == j.r and not (o.data as Dictionary).has("on")):
-			continue  # свечи - напоследок, когда есть на что поставить
-		if not (j.data as Dictionary).has("nook") and s().count(j.item) > 0 and Items.get_def(j.item).has("part"):
+		if s().count(j.item) > 0 and Items.get_def(j.item).has("part"):
 			s().add(j.item, -1)
 			_busy[j.i] = {"m": m, "t": 0}
 			return _bring(q, j, {j.item: 1}, true)
@@ -920,7 +772,7 @@ func _bring(q: Person, j: Dictionary, paid: Dictionary, ready: bool) -> Array:
 	var spot := t * (j.t as Transform3D).origin
 	var k: int = j.i
 	var id: String = "bed" if j.item == "bunk" else str(j.item)
-	var oven: bool = id.begins_with("oven_") or (j.data as Dictionary).has("fire")
+	var oven := id.begins_with("oven_")
 	var bench := s()._by_depot(q) + ((s()._by_depot(q) - s().depot) * Vector3(1, 0, 1)).normalized() * 0.9
 	bench.y = G.world.top(bench.x, bench.z)
 	paid = paid.duplicate()  # поставил - пусто: см. Squad.in_hand
@@ -999,13 +851,7 @@ func _put(j: Dictionary) -> void:
 	jobs.erase(j)
 	var x := (c.houses[j.h].t as Transform3D) * (j.t as Transform3D)
 	var id: String = j.item
-	if (j.data as Dictionary).has("fire"):
-		var f := Rooms.kindle(id, x, j.data)
-		f.fuel = 0.0
-		f._draw_wood()
-		G.snd.at("place_stone", x.origin)
-		Fx.dust(x.origin + Vector3(0, 0.3, 0), 0.8)
-	elif id.begins_with("oven_"):
+	if id.begins_with("oven_"):
 		var f := G.fires.make(x.origin, id, x.basis.get_euler().y)
 		f.fuel = 0.0
 		f.rebuild()
@@ -1018,7 +864,7 @@ func _put(j: Dictionary) -> void:
 			id = "bed"
 			data.nail = true
 			_bunk(x)
-		G.build.add(id, x, Nooks.size(data.nook) if data.has("nook") else Items.get_def(id).part.size as Vector3, data, true)
+		G.build.add(id, x, Items.get_def(id).part.size, data, true)
 		G.snd.at("place_wood", x.origin, -5.0)
 	c._beds_t = 0
 	c.ver += 1

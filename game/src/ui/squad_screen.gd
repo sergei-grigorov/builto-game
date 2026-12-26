@@ -199,7 +199,7 @@ func _show() -> void:
 		_note.text += Lang.t(". Готовят: %s") % _s.goal_note()
 	if _s.trips.note() != "":
 		_note.text += ". " + _s.trips.note()
-	if _s.foray.on():
+	if _s.foray.note() != "":
 		_note.text += ". " + _s.foray.note()
 	if _s.cabins.note() != "":
 		_note.text += ". " + _s.cabins.note()
@@ -230,6 +230,9 @@ func _show() -> void:
 			return
 		"stock":
 			_stock()
+			return
+		"coat":
+			_recoating()
 			return
 		"fair":
 			_fair()
@@ -549,6 +552,7 @@ func _ship_orders(ship: Vehicle) -> void:
 		_hint(Lang.t("Ремонт. %s. Чинят сами, как стихнет") % _s.mend.note())
 	if _s.mend.on or not _s.mend.leaks.is_empty():
 		_rows(Lang.t("Ремонт. %s") % _s.mend.note(), [[Lang.t("Отставить ремонт") if _s.mend.on else Lang.t("Починить пробоины"), _cmd.bind("mend"), _s.mend.on]], 2)
+	_recoat_row()
 	_rows(Lang.t("Паруса"), [[Lang.t("Все"), _cmd.bind("full"), _s.canvas > 0.9], [Lang.t("Половина"), _cmd.bind("half"), _s.canvas > 0.1 and _s.canvas < 0.9], [Lang.t("Убрать"), _cmd.bind("furl"), _s.canvas < 0.1]])
 	if G.folk.fleet.crews().any(func(c: Squad) -> bool: return c != _s and c.vessel != null):
 		_rows(Lang.t("Груз между судами, шлюпкой"), [[Lang.t("Отвезти на другое судно..."), func() -> void:
@@ -666,6 +670,65 @@ func _leaving() -> void:
 			_say(r, "ok" if not b.on() else "bad")]], 1)
 	var go := func(what: String) -> void: _say(b.steer(what))
 	_rows(Lang.t("Шлюпкам"), [[Lang.t("К ближайшему берегу"), go.bind("near")], [Lang.t("Туда, куда смотрю"), go.bind("look")], [Lang.t("Держаться вместе, ждать"), go.bind("wait")]], 2)
+
+
+var _coats: Dictionary = {}  # какие цвета выбраны на странице покраски
+var _was: Dictionary = {}  # и какие на судне сейчас
+
+
+func _recoat_row() -> void:
+	var r := _s.recoat
+	_rows(Lang.t("Покраска") if not r.on else Lang.t("Покраска: %s") % r.note(), [[Lang.t("Перекрасить судно..."), func() -> void:
+		_page = "coat"
+		_was = Repaint.now(_s.mend.yard())
+		_coats = _was.merged(r.want, true) if r.on else _was.duplicate()
+		_show(), r.on]])
+
+
+## Перекрасить готовое судно: цвета, смета краски и приказ.
+func _recoating() -> void:
+	var r := _s.recoat
+	if _s.mend.yard() == null or _was.is_empty():
+		_page = ""
+		_show()
+		return
+	_box.add_child(Kit.label(Lang.t("Перекрасить судно"), 18, Kit.IV, true))
+	var list := {}
+	for k: String in _coats:
+		if str(_coats[k]) != str(_was[k]) or r.on and r.want.has(k):
+			list[k] = _coats[k]
+	var c := Coats.new()
+	c.paint = _coats
+	c.part = _coat_part
+	c.hint = func(id: String) -> String:
+		var n := _s.mend.have("paint_" + id)
+		return Lang.t("есть %d") % n if n > 0 else ""
+	c.changed.connect(func(n: Dictionary) -> void:
+		_coat_part = c.part
+		_coats = n
+		_show())
+	_box.add_child(Kit.wrap(r.brief(list) if not list.is_empty() else Lang.t("Выбери новые цвета. Борт красят с качелей, когда судно стоит, палубу и мачты - и на ходу. Ниже воды - только на стапеле"), 17, Kit.IV))
+	var go := func(fetch: bool) -> void:
+		var a := r.order(list, fetch)
+		_page = ""
+		_say(a, "ok" if r.on else "bad", not r.on)
+	var acts := []
+	if not list.is_empty():
+		acts.append([Lang.t("Красить"), go.bind(false)])
+		if not r.short(list).is_empty():
+			acts.append([Lang.t("Набрать краску и красить"), go.bind(true)])
+	if r.on:
+		acts.append([Lang.t("Отставить покраску"), func() -> void:
+			_page = ""
+			_say(r.stop())])
+	acts.append([Lang.t("Назад"), func() -> void:
+		_page = ""
+		_show()])
+	_rows("", acts, 2)
+	_box.add_child(c)  # смета и приказ над красками: до них не надо листать
+
+
+var _coat_part := "side"
 
 
 ## Снарядить судно с берега или вынести всё, кроме корпуса.
@@ -1070,6 +1133,7 @@ func _land_orders(ship: Vehicle) -> void:
 			list.append([Lang.t("Судно на стапель"), _cmd.bind("dock")])
 		_rows(Lang.t("Судно на якоре"), list)
 		_refit(ship)
+		_recoat_row()
 
 
 func _snare_row() -> Array:

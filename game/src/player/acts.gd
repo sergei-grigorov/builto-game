@@ -725,7 +725,7 @@ func _o_rig(from: Vector3, dir: Vector3, id: String) -> bool:
 						return
 					G.snd.at("place_wood2", from)))
 				list.append(act(Lang.t("Отвязать"), "@free", "", 0.0, func() -> void: _knot = {}))
-			label = _named(spot.p)
+			label = Items.title((spot.p as Build.Piece).item)
 			if not r.is_empty():
 				return true
 			return not _knot.is_empty()
@@ -2051,7 +2051,7 @@ func _o_piece(q: Build.Piece) -> void:
 	var k := hand_kind()
 	var t := hand_tool()
 	var at: Vector3 = hit.position
-	label = _named(q)
+	label = Items.title(q.item)
 	if q.data.has("shop"):
 		label = Shops.NAME[q.data.shop]
 	elif q.nailed:
@@ -3306,8 +3306,3 @@ func _loose_arrow(k: float) -> void:
 	_tire(2.0)
 	G.snd.ui("bow", -2.0)
 	Shot.fire(p.eye() + p.look() * 0.6 - Vector3(0, 0.06, 0), p.look() * lerpf(16.0, 46.0, k), "arrow", 34.0 * k, p)
-
-
-## Как называется вещь под рукой: у домашней утвари имя своё, хоть она и сделана из доски.
-static func _named(p: Build.Piece) -> String:
-	return Nooks.title(p.data.nook) if p.data.has("nook") else Items.title(p.item)
