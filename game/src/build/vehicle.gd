@@ -643,7 +643,12 @@ func go_water(slip := false) -> void:
 	var gone := 0.0
 	var tick := 0.0
 	var tilt := global_basis
-	while gone < float(w.r) + _len:
+	# Большому судну мало всплыть у берега: киль тут же сел бы на мель. Его ведёт дальше, пока под килем не станет метр
+	# или дно не пойдёт вверх.
+	var far := _len >= 10.0 and folk == "" and berth == Vector3.INF
+	var deep := 1e9
+	var since := 0.0  # на каком метре дно последний раз было глубже
+	while gone < float(w.r) + _len + (90.0 if far else 0.0):
 		await get_tree().physics_frame
 		if not is_instance_valid(self) or lost:
 			return
@@ -676,7 +681,19 @@ func go_water(slip := false) -> void:
 				Fx.dust(at + d * _len * 0.3 - Vector3(0, 0.3, 0), 1.2, Color("cdbb9d"))
 			else:
 				G.snd.any("splash", 3, at, -2.0)
-		if l > -900.0 and y - l < -draft():
+		var bed := y - l if l > -900.0 else 1e9
+		if far and l > -900.0:
+			bed = (ys.max() as float) - l  # на воде оно выпрямится: глубина нужна и под кормой, что ещё у самого берега
+		if bed < deep - 0.02:
+			deep = bed
+			since = gone
+		if bed < -draft():
+			if not far or bed < -draft() - 1.0 or gone - since > 3.0:
+				break
+			var bow := Vector3(at.x, l + 0.5, at.z)
+			if not G.ray(bow, bow + d * (_len * 0.5 + 5.0), G.LAYER_BUILD | G.LAYER_VEHICLE, [get_rid()]).is_empty():
+				break  # впереди причал или чужое судно
+		elif far and gone > float(w.r) + _len and gone - since > 6.0:
 			break
 	hauling = false
 	set_physics_process(true)

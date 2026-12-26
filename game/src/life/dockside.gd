@@ -2355,8 +2355,9 @@ class Craft:
 					_real.erase(i)
 					_show(i, true)
 			elif far < REAL + 20.0 and Dockside.hull_at(at, 0.35) != null:
-				_out[i] = G.sky.time  # на её место встало судно: лодку увели
-				_show(i, false)
+				if Dockside.hull_at(at, 0.35).linear_velocity.length() < 0.4:
+					_out[i] = G.sky.time  # на её место встало судно: лодку увели; проходящее мимо её не трогает
+					_show(i, false)
 			elif far < REAL and host._laying.is_empty():
 				var n := i
 				_real[i] = null
