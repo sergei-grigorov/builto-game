@@ -1357,31 +1357,22 @@ func _push_off(dt: float) -> void:
 		var here := _deep(Vector3.ZERO, 0.0)
 		var need := minf(ship.draft() + 0.5, here + 0.05)
 		var best := 0.0
-		var near := INF
-		for i in 16:
-			var d := Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0))
-			# Сколько судно пройдёт в эту сторону всей своей шириной: по глубине и до причала. Где по пути хватит места развернуться,
-			# туда и ведут, к ближайшему такому месту; нет его - туда, где пройти можно дальше.
+		for i in 24:
+			var d := Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0))
+			# Сколько судно пройдёт в эту сторону тем концом, что впереди: по глубине и до причала.
 			var lead := absf(d.dot(ship.global_basis.z)) * ship._len * 0.5 + absf(d.dot(ship.global_basis.x)) * ship._wide * 0.5
-			var half := absf(d.dot(ship.global_basis.x)) * ship._len * 0.45 + absf(d.dot(ship.global_basis.z)) * ship._wide * 0.45
-			var across := d.cross(Vector3.UP) * half
 			var stop := _open(d)
 			var room := 0.0
-			var step := maxf(2.0, ship._len * 0.12)
+			while room < ship._len * 2.5 and lead + room + 1.0 < stop:
+				var at := c + d * (lead + room + 2.0)
+				var l := G.world.water_level(at.x, at.z)
+				if l < -900.0 or l - G.world.top(at.x, at.z) < need:
+					break
+				room += 2.0
 			# Вдоль киля судно идёт легче, чем боком.
-			var ease_ := 0.6 + 0.4 * absf(d.dot(ship.global_basis.z))
-			while room < ship._len * 3.0 and lead + room + 1.0 < stop:
-				var at := c + d * (lead + room + step)
-				if minf(_water_at(at), minf(_water_at(at + across), _water_at(at - across))) < need:
-					break
-				room += step
-				if room / ease_ < near and _swings(c + d * room):
-					near = room / ease_
-					best = room
-					_shove = d
-					break
-			if near == INF and room * ease_ > best:
-				best = room * ease_
+			room *= 0.6 + 0.4 * absf(d.dot(ship.global_basis.z))
+			if room > best:
+				best = room
 				_shove = d
 		if best < 4.0:
 			_shove = Vector3.ZERO
@@ -1391,7 +1382,7 @@ func _push_off(dt: float) -> void:
 		if G.player.deck == ship:
 			G.say((Lang.t("%s: отталкиваемся шестами, выводим на чистую воду") if ship._len < 24.0 else Lang.t("%s: завозим верп, вытягиваемся на чистую воду")) % m.name)
 	var gone := (c - _from).dot(_shove)
-	if gone > ship._len * 3.2 or _still > 240.0 or gone > 2.0 and _roomy():
+	if gone > ship._len * 1.6 or _still > 150.0 or gone > 2.0 and _roomy():
 		_shove = Vector3.ZERO
 		_still = 0.0
 		return
@@ -1413,27 +1404,12 @@ func _roomy() -> bool:
 	return true
 
 
-## Хватит ли на этом месте глубины вокруг, чтобы развернуться.
-func _swings(p: Vector3) -> bool:
-	var far := ship._len * 0.5 + 4.0
-	for i in 8:
-		if _water_at(p + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * far) < ship.draft() + 0.6:
-			return false
-	return true
-
-
-func _water_at(p: Vector3) -> float:
-	var l := G.world.water_level(p.x, p.z)
-	return l - G.world.top(p.x, p.z) if l > -900.0 else -1.0
-
-
-## До чего ближе в эту сторону: причал, сваи, чужое судно. Меряется от середины, а смотрят по всей ширине, которой судно туда пойдёт.
+## До чего ближе в эту сторону: причал, сваи, дом у воды. Меряется от середины судна.
 func _open(d: Vector3) -> float:
-	var half := absf(d.dot(ship.global_basis.x)) * ship._len * 0.48 + absf(d.dot(ship.global_basis.z)) * ship._wide * 0.45
 	var least := 90.0
 	for up: float in [0.3, 1.0]:
-		for side: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
-			var a := ship.global_position + d.cross(Vector3.UP) * half * side
+		for side: float in [-0.35, 0.0, 0.35]:
+			var a := ship.global_position + d.cross(Vector3.UP) * ship._wide * side
 			a.y = G.water.level(ship.global_position) + up
 			var h := G.ray(a, a + d * 90.0, G.LAYER_BUILD | G.LAYER_VEHICLE, [ship.get_rid()])
 			if not h.is_empty():
