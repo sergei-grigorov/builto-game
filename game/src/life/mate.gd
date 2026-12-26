@@ -744,6 +744,11 @@ func free_ashore() -> bool:
 	return mourn == null and not riding() and haul == null and trip == null and high.is_empty() and duty.is_empty() and chore.is_empty() and visit.is_empty() and not shore and not is_instance_valid(ferry)
 
 
+## Сошёл с судна на берег и свободен: не в шлюпке и не у неё.
+func on_sand() -> bool:
+	return shore and s.ashore and mourn == null and not riding() and haul == null and trip == null and duty.is_empty() and chore.is_empty() and gang.is_empty() and not is_instance_valid(ferry) and not s.boats.any(func(l: Lighter) -> bool: return m in l.men and l._step != "land")
+
+
 ## Сбило с ног: полежит и встанет. false - уже лежит, второй раз не бьёт.
 func floored(q: Person, secs: float, dmg: float) -> bool:
 	if down > 0.0:
