@@ -10,7 +10,6 @@ signal told
 
 var text := ""  # лог прошлого падения; меню скажет о нём, см. boot.gd
 var _was := {}
-var _reader: Thread
 var _now := {}
 
 
@@ -29,8 +28,7 @@ func _ready() -> void:
 	var why := _reasons()
 	if _fell(why):
 		# Журнал телефона читается долго: заставку он держать не должен.
-		_reader = Thread.new()  # не общий поток движка: его мог бы взять поток отрисовки, см. Mill
-		_reader.start(func() -> void: _told.call_deferred(_gather(why)))
+		WorkerThreadPool.add_task(func() -> void: _told.call_deferred(_gather(why)))
 
 
 ## Где игрок и что вокруг: в лог попадёт последнее.
@@ -50,8 +48,6 @@ func bye() -> void:
 
 
 func _exit_tree() -> void:
-	if _reader:
-		_reader.wait_to_finish()
 	if not _now.is_empty():
 		bye()
 
@@ -150,8 +146,6 @@ func _own() -> Array[String]:
 
 
 func _told(t: String) -> void:
-	_reader.wait_to_finish()
-	_reader = null
 	text = t
 	var f := FileAccess.open(KEPT, FileAccess.WRITE)
 	if f:

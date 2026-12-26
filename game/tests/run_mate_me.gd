@@ -329,7 +329,7 @@ func _e(t: Node) -> void:
 	var s := b.squad
 	await lock(t, {})
 	await wait(t, func() -> bool: return warden() != null, 20.0)
-	await wait(t, func() -> bool: return K.guarded() != null, 20.0)  # караульный ещё идёт к нему
+	await t.sec(3.0)
 	K.fiddle()
 	t.ok(K._bolt <= 0.0 and int(K.me.held.get("fuss", 0)) == 1, "днём при караульном узел не распутать: окрикнул")
 	t.ok(await doze(t), "караульный задремал")
@@ -338,12 +338,8 @@ func _e(t: Node) -> void:
 	t.ok(K.me.held.get("loose", false) and not K.tied(), "узел распутан за %d рывков" % n)
 	s.court.convoy.alarm(K.me)
 	await t.sec(0.6)
-	# Караульный в двух шагах может схватить и сразу.
-	t.ok(step() == "run" or int(K.me.held.get("tries", 0)) == 1, "тревога: ищут %d, шаг «%s»" % [s.court.convoy.of(K.me).hunters.size(), step()])
+	t.ok(step() == "run", "тревога: ищут %d" % s.court.convoy.of(K.me).hunters.size())
 	var caught: bool = await wait(t, func() -> bool: return step() != "run", 60.0)
-	if K.me.is_empty():
-		t.ok(false, "поймали: ушёл, хотя стоял на месте")
-		return
 	t.ok(caught and int(K.me.held.get("tries", 0)) == 1 and float(K.me.held.ration) < 1.0 and int(K.me.held.days) >= 2, "поймали: пайка %.1f, дней %d" % [float(K.me.held.get("ration", 1.0)), int(K.me.held.days)])
 	await obey(t, func() -> bool: return step() in ["", "in"], 60.0)
 	if K.me.held.has("bowl"):

@@ -910,7 +910,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 	var kind := int(j.lod) * 4 + (2 if j.clad else 0) + (1 if painted else 0)
 	var i: int = j.i
 	while i < ids.size():
-		if i % 4 == 3 and Time.get_ticks_usec() > until:
+		if i % 16 == 15 and Time.get_ticks_usec() > until:
 			break
 		var p: Piece = parts.get(ids[i])
 		i += 1
@@ -1057,32 +1057,8 @@ static func _pack(list: Array, tinted: bool, c: Color) -> PackedFloat32Array:
 
 
 ## Участок показывается разом: и стены, и окна с дверями. До этого стоит прежний вид, а у нового участка - ничего.
-var _later: Array[Dictionary] = []  # участки, которым ещё отдать в работу тени, заслоны и утварь
-
-
-func _adorn(j: Dictionary) -> void:
-	if not _regions.has(j.k) or not _regions[j.k].live or int(_regions[j.k].get("no", 0)) != int(j.no):
-		return  # участок уснул или его уже перерисовали снова
-	_fit_rooms(j.k, j.rooms)
-	var cast: Dictionary = j.cast
-	for n: Variant in j.nodes:
-		var own: Array = (n as Fitted).still_shade() if is_instance_valid(n) and n is Fitted else []
-		if not own.is_empty():
-			if not cast.has(own[0]):
-				cast[own[0]] = PackedFloat32Array()
-			cast[own[0]].append_array(_pack([own[1]], false, Color.WHITE))
-	_mould_shade(j.k, cast)
-	_mould_cover(j.k, j.cover)
-
-
-var _times := 0  # сколько участков нарисовано
-
-
 func _finish(j: Dictionary) -> void:
 	var r: Dictionary = _regions[j.k]
-	_times += 1
-	r.no = _times
-	j.no = _times
 	r.upto = (j.ids as Array).max() if not (j.ids as Array).is_empty() else -1
 	var groups: Dictionary = j.groups
 	var logs: Dictionary = r.get("hewn", {})
@@ -1095,16 +1071,20 @@ func _finish(j: Dictionary) -> void:
 		j.logs = {}
 	r.hewn = Build.show_hewn(self, logs, j.hewn)
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
+	_fit_rooms(j.k, j.rooms)
 	var cast := {}
 	for m: String in groups.keys():
 		if m.begins_with("~"):
 			cast[G.mesh(m.trim_prefix("~"))] = groups[m]
 			groups.erase(m)
-	j.cast = cast
-	if j.get("now", true):
-		_adorn(j)
-	else:
-		_later.append(j)  # тени, заслоны и утварь - следующим кадром: их всё равно лепит рабочий поток
+	for n: Variant in j.nodes:
+		var own: Array = (n as Fitted).still_shade() if is_instance_valid(n) and n is Fitted else []
+		if not own.is_empty():
+			if not cast.has(own[0]):
+				cast[own[0]] = PackedFloat32Array()
+			cast[own[0]].append_array(_pack([own[1]], false, Color.WHITE))
+	_mould_shade(j.k, cast)
+	_mould_cover(j.k, j.cover)
 	# Сменилась только подробность, а не постройка: прежний вид тает в новый.
 	var look := int(j.lod) * 2 + int(j.clad)
 	var soft: bool = r.get("seen", false) and r.get("look", look) != look
@@ -2131,21 +2111,13 @@ func _process(dt: float) -> void:
 		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			best = d
 			done = k
-	if (done == null or _later.size() > 3) and not _later.is_empty() and G.room(&"тени"):
-		began = Time.get_ticks_usec()
-		_adorn(_later.pop_front())
-		G.cost(&"тени", began)
-		G.spent(began)
 	if done != null:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
-		var near := best <= CLOSE
-		if _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))) and (near or G.room(&"участок", began)):
+		if _prepare(j, began + (G.spare(4000, 3000) if best <= CLOSE else G.spare(2000, 1000))):
 			_held.erase(done)
 			j.now = false
-			var u := Time.get_ticks_usec()
 			_finish(j)
-			G.cost(&"участок", u)
 			for n: Node in (j.fresh as Dictionary).values():
 				n.queue_free()  # пока готовили, такую кучу участок уже завёл
 		G.spent(began)

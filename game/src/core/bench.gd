@@ -76,13 +76,6 @@ func _ready() -> void:
 		[Lang.t("чёткость 100%"), func() -> Callable: return _scale(1.0)],
 		[Lang.t("чёткость 50%"), func() -> Callable: return _scale(0.5)],
 		[Lang.t("без сглаживания"), func() -> Callable: return _smooth(0)],
-		[Lang.t("сглаживание: двойные точки"), func() -> Callable: return _smooth(2), PAINT],
-		[Lang.t("двойные точки, чёткость 67%"), func() -> Callable:
-			var soft := _smooth(2)
-			var size := _scale(0.67)
-			return func() -> void:
-				size.call()
-				soft.call(), PAINT],
 		[Lang.t("без теней"), func() -> Callable:
 			G.sky._shade.setup(false, 512)
 			return func() -> void: G.sky.apply_quality()],
@@ -241,7 +234,7 @@ func _still() -> Callable:
 static func _backwards() -> Callable:
 	var turn := func() -> void:
 		for m: ShaderMaterial in G._mats.values():
-			if absi(m.render_priority) >= 10 and absi(m.render_priority) <= 40:  # небо и плёнка на стекле - по краям, их не трогаем
+			if absi(m.render_priority) in [10, 20, 30, 40]:
 				m.render_priority = -m.render_priority
 	turn.call()
 	return turn

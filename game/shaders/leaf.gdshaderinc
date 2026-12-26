@@ -10,7 +10,6 @@ varying mediump vec4 gleam; // блик, w - к небу: где лежит сн
 varying mediump vec4 ready; // готовый цвет вместе с туманом: хватает всему, на чём нет рисунка и снега; w - хватит ли его
 #ifdef NEAR
 varying vec4 veil; // от глаз до точки в метрах; w - листва ли это
-instance uniform float into = 0.0; // насколько глаза внутри хвои, см. Flora._veil
 #else
 uniform vec4 near_a = vec4(1e9); // места деревьев, которые рядом с игроком рисует leaf_near: здесь их нет
 uniform vec4 near_b = vec4(1e9);
@@ -64,8 +63,7 @@ void vertex() {
 void fragment() {
 #ifdef NEAR
 	// Рвать крону дырой не нужно: снаружи листва сплошная, а изнутри её граней не видно. Убираем только то, что режет передний край кадра.
-	// Другое дело, когда глаза уже внутри ели: ярус, проходящий у лица, закрыл бы пол-экрана, поэтому он тает.
-	if (veil.w > 0.5 && length(veil.xyz) < 0.10 + 0.35 * into + (0.02 + 0.45 * into) * fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) discard;
+	if (veil.w > 0.5 && length(veil.xyz) < 0.10 + 0.02 * fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) discard;
 #endif
 	// Рисунок коры вдали не виден, и считать его незачем.
 	if (ready.w > 0.5 || beam.w >= 5.67 && season_b.x < 0.01) {

@@ -75,4 +75,4 @@ func flush() -> void:
 		f.call()
 	if _dirty:
 		_dirty = false
-		_tex.update(_pic.duplicate())  # отдельный поток отрисовки прочтёт её позже, а мы ещё будем в ней рисовать
+		_tex.update(_pic)
