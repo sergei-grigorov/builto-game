@@ -278,6 +278,7 @@ func _process(dt: float) -> void:
 		_dive_was = dive.amount
 		_apply()
 	_dome.global_position = cam
+	Cover.watch(cam)
 	_shade.follow(cam, sun_from)
 	_amb.w = Glow.push(cam, _room, dt)
 	RenderingServer.global_shader_parameter_set("amb_light", _amb)

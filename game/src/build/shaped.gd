@@ -1428,7 +1428,7 @@ static func show(parent: Node3D, was: Dictionary, groups: Dictionary) -> Diction
 			if q.is_empty():
 				q = {"n": {}, "base": base}
 			# Лепим заново только те части, где что-то изменилось.
-			var by := {} if (q.n as Dictionary).is_empty() else _tiers(list, base)
+			var by := _tiers(list, base)
 			var had := {}
 			for g: float in q.n:
 				if q.base == base:
@@ -1766,15 +1766,13 @@ static func prepare(v: Vehicle) -> Dictionary:
 static func _head(list: Array) -> Array:
 	var base: Transform3D = (list[0] as Build.Piece).xf
 	var rank := 0  # киль главнее, без него ведёт первый шпангоут
-	var ids := PackedInt64Array()
+	var ids := []
 	for p: Build.Piece in list:
-		var form: String = p.data.form
-		var r := 2 if form == "keel" else 1 if form == "rib" else 0
+		var r: int = {"keel": 2, "rib": 1}.get(p.data.form, 0)
 		if r > rank:
 			rank = r
 			base = p.xf
-		ids.append(p.get_instance_id())
-		ids.append(int(p.data.get("ver", 0)))
+		ids.append([p.get_instance_id(), p.data.get("ver", 0)])
 	return [base, hash(ids)]
 
 
