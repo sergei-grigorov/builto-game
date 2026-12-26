@@ -103,9 +103,7 @@ func assign(list: Array, v: Vehicle) -> String:
 		bad = from.move(m, s)
 		if bad != "":
 			break
-		if from.mates.is_empty():
-			from.ranks.pass_to(s)  # последний из старших увёл с собой и рядовых
-	return bad if bad != "" else Lang.t("На «%s» теперь %d чел., для полного хода нужно %d") % [title(s), s.heads(), int(v.hands())]
+	return bad if bad != "" else Lang.t("На «%s» теперь %d чел., для полного хода нужно %d") % [title(s), s.mates.size(), int(v.hands())]
 
 
 ## В каком месте числится человек.
@@ -120,7 +118,7 @@ func holder(m: Dictionary) -> Squad:
 func tick(dt: float) -> void:
 	for s: Squad in others.duplicate():
 		s.tick(dt)
-		if s.mates.is_empty() and s.rest.is_empty():
+		if s.mates.is_empty():
 			others.erase(s)
 	if halted > 0.0:
 		halted -= dt

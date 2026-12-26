@@ -261,6 +261,7 @@ func _fill(w: Dictionary, s: Vehicle) -> void:
 	w.stock = {"rope": 30, "salt": 24, "honey": 10, "plank": 40, "bread": 12}
 	w.coins = 400
 	w.food = 6.0
+	w.sailed = 1e9  # своё судно деревня с этим же товаром пока не шлёт: он ушёл бы мимо счёта
 	if w.has("beach"):
 		w.beach.spots = []  # береговой склад деревни сам берёт с прилавка: здесь он мешал бы счёту
 	Hold.stow(s, "cloth", 18)

@@ -17,7 +17,6 @@ var _note: Label
 var _seen := -1
 var _t := 0.0
 var _roll: ScrollContainer
-var _view: ShipView = null
 
 
 func _ready() -> void:
@@ -74,11 +73,6 @@ func _ready() -> void:
 	_show()
 
 
-func _exit_tree() -> void:
-	if _view and _view.get_parent() == null:
-		_view.free()
-
-
 func _tab(h: Control, name: String, fn: Callable, main := false) -> void:
 	var b := Kit.button(name, fn, main)
 	b.custom_minimum_size = Vector2(136, 46)
@@ -102,8 +96,6 @@ func _show() -> void:
 	var going := Lang.t("Очередь пуста, люди ждут приказа") if y.line.is_empty() else Lang.t("Делают: %s") % Lang.low(Draft.NAME[y.line[0]]) + (Lang.t(", дальше %s") % ", ".join(y.line.slice(1, 4).map(func(k: String) -> String: return Lang.low(Draft.NAME[k]))) if y.line.size() > 1 else "")
 	_note.text = "%s. %s. %s" % [going, Lang.t("Людей у судна: %d") % y.men(), Lang.t("Леса есть %d из %d брёвен") % [int(wood.have), int(wood.need)]]
 	Kit.clear(_list)
-	if _view and _view.get_parent():
-		_view.get_parent().remove_child(_view)  # картинку не пересобирают, она переезжает
 	Kit.clear(_box)
 	_item("order", Lang.t("Размеры, образец и лес"), Lang.t("заложено") if up else "")
 	_item("line", Lang.t("Очередь работ"), str(y.line.size()) if not y.line.is_empty() else "")
@@ -267,7 +259,9 @@ func _order() -> void:
 	if laid:
 		_say(Lang.t("Киль лежит: длина %s м. Ширину и высоту задаёт первый шпангоут: борт %s м, ширина %s м. Надстройки, палубы, мачты и цвет меняются дальше.") % [G.fmt(float(o.l)), G.fmt(float(o.h)), G.fmt(float(o.w) * 2.0)])
 	else:
-		_kind()
+		_row(Lang.t("По образцу"), [["dinghy", Lang.t("Шлюпка, 6 м")], ["sloop", Lang.t("Шлюп, 7 м")], ["longboat", Lang.t("Баркас, 9 м")], ["cutter", Lang.t("Тендер, 10 м")], ["ketch", Lang.t("Кеч, 13 м")], ["brig", Lang.t("Бриг, 17 м")], ["galleon", Lang.t("Галеон, 24 м")], ["indiaman", Lang.t("Ост-индец, 34 м")]].map(func(q: Array) -> Array: return [q[1], func() -> void:
+			y.order(0.0, q[0])
+			_show(), o.model == q[0]]))
 		_step(Lang.t("Длина киля"), Lang.t("%s м") % G.fmt(float(o.l)), _long(-1.0), _long(1.0), ["−5", _long(-5.0), "+5", _long(5.0)])
 	if not laid or y.ship().ribs.is_empty():
 		_step(Lang.t("Ширина корпуса"), Lang.t("%s м") % G.fmt(float(o.w) * 2.0), _size("w", -0.1), _size("w", 0.1))
@@ -301,25 +295,9 @@ func _order() -> void:
 	_row("", [[Lang.t("Построить целиком"), _whole, false, s.mates.is_empty()]] + ([[Lang.t("Заказать другое судно"), _anew]] if laid else []), 2)
 
 
-## Какое судно строим: картинка его же заказа и дорога в каталог.
-func _kind() -> void:
-	if _view == null:
-		_view = ShipView.new()
-		_view.custom_minimum_size = Vector2(0, 236)
-	_view.show_ship(y.o)
-	_box.add_child(_view)
-	var name: String = Kinds.NAME.get(y.o.get("kind", ""), Lang.t("по своим размерам"))
-	_row("", [[Lang.t("Сейчас: %s. Выбрать вид и цвета") % Lang.low(name), func() -> void: G.hud.open("kinds", s), true]], 1)
-
-
 func _long(d: float) -> Callable:
 	return func() -> void:
-		var most := maxf(5.0, Draft.least(1.0))
-		var l := clampf(snappedf(float(y.o.l) + d, 1.0), most, 60.0)
-		if Kinds.LIST.has(y.o.get("kind", "")):
-			y.choose(y.o.kind, l, y.o.paint)
-		else:
-			y.order(l)
+		y.order(clampf(snappedf(float(y.o.l) + d, 1.0), 6.0, 40.0))
 		_show()
 
 
@@ -331,10 +309,9 @@ func _size(k: String, d: float) -> Callable:
 		if k == "w":
 			v = clampf(v, maxf(0.7, l * 0.10), l * 0.24)
 		else:
-			v = clampf(v, 0.8, l * Draft.STEEP)
+			v = clampf(v, 0.8, l * 0.30)
 			# Палубы остаются на том же расстоянии от кромки борта.
 			var ds: Array = (y.o.decks as Array).map(func(q: float) -> float: return snappedf(q + v - was, 0.05)).filter(func(q: float) -> bool: return q > 0.3)
-			y.o.ports = Draft.shift(y.o.ports, ds.size() - (y.o.decks as Array).size())
 			y.o.decks = ds if not ds.is_empty() else [snappedf(v * 0.5, 0.05)]
 		y.set_opt(k, v)
 		_show()
@@ -440,13 +417,12 @@ static var ABOUT: Dictionary = Lang.deep({
 	"ropes": "Фалы поднимают паруса, брасы разворачивают реи.",
 	"nest": "Площадка на мачте для вперёдсмотрящего.",
 	"helm": "Штурвал, руль и привод к нему.",
-	"oars": "Скамьи гребцов, уключины и пара длинных вёсел на каждую. Парус не тянет - гребут сами и с командой.",
 	"anchor": "На балке у борта, ближе к носу.",
 	"figure": "Режут на козлах из цельного бревна и ставят на форштевень.",
 	"carve": "Вельсы вдоль борта, резной венец над кормой, вымпелы и флаг.",
 	"lamps": "На корме и на мачтах. Ночью их зажигает команда.",
 	"pump": "Деревянная помпа у мачты: с ней воду откачивают вдвое быстрее.",
-	"davit": "Большие шлюпки стоят на рострах, балках над палубой, малые висят у бортов и за кормой. Сколько их, решает род судна.",
+	"davit": "Две стрелы у борта и шлюпка к ним. Она будет ждать у берега.",
 	"galley": "Печь для кока: горячее на всю команду.",
 	"paint": "Краску варят сами: из травы, глины, угля и извести. Одного горшка хватает на сорок досок.",
 	"launch": "Выбьют подпорки, и судно пойдёт на воду ровно таким, каким его построили.",
@@ -540,7 +516,6 @@ func _options(st: String) -> void:
 	match st:
 		"keel":
 			if y.ship() == null:
-				_kind()
 				_step(Lang.t("Длина киля"), Lang.t("%s м") % G.fmt(float(o.l)), _long(-1.0), _long(1.0), ["−5", _long(-5.0), "+5", _long(5.0)])
 				_row(Lang.t("Обводы"), range(4).map(func(i: int) -> Array: return [Lang.up(Yard.HULLS[i]), _put("hull", i), int(o.hull) == i]), 2)
 		"ribs":
@@ -707,7 +682,6 @@ func _decks() -> void:
 		var n := ds.duplicate()
 		if d < 0 and n.size() > 1:
 			n.pop_front()
-			y.o.ports = Draft.shift(o.ports, -1)
 		elif d > 0:
 			var low := snappedf(float(n[0]) - Draft.HEAD, 0.05)
 			var need := (sole + Draft.HEAD if sole > 0.0 else 1.6) - low
@@ -715,16 +689,12 @@ func _decks() -> void:
 				if y.ship() and not y.ship().ribs.is_empty():
 					_tell(Lang.t("Палубе в рост не хватает %s м высоты, а шпангоуты уже стоят") % G.fmt(need), "bad")
 					return
-				if Draft.least(float(o.h) + need) > float(o.l):
-					_tell(Lang.t("Столько палуб держит судно от %d м") % Draft.least(float(o.h) + need), "bad")
-					return
 				# Шпангоутов ещё нет: борт просто закладывают выше.
 				n = n.map(func(v: float) -> float: return snappedf(v + need, 0.05))
 				low = snappedf(low + need, 0.05)
 				y.o.h = snappedf(float(o.h) + need, 0.05)
 				G.say(Lang.t("Борт поднят до %s м, чтобы под каждой палубой ходить в рост") % G.fmt(float(y.o.h)), "ok")
 			n.push_front(low)
-			y.o.ports = Draft.shift(o.ports, 1)
 		y.set_opt("decks", n)
 		_show()
 	_step(Lang.t("Палуб под ней"), str(ds.size() - 1), more.call(-1), more.call(1))
@@ -859,7 +829,7 @@ func _panes(i: int, by: String) -> void:
 	var side := int(lim.get("side", 0))
 	if back.size() > 1:
 		var now := int(q.get("back", 0))
-		_row(Lang.t("Окон в корме этого этажа"), back.map(func(n: int) -> Array: return [Lang.t("сплошной ряд") if n == Draft.ROW else str(n) if n > 0 else Lang.t("нет"), func() -> void: _tune("aft", i, "back", n, {"panes": by}), (int(lim.get("have_back", 0)) if now < 0 else now) == n]), 8)
+		_row(Lang.t("Окон в корме этого этажа"), back.map(func(n: int) -> Array: return [str(n) if n > 0 else Lang.t("нет"), func() -> void: _tune("aft", i, "back", n, {"panes": by}), (int(lim.get("have_back", 0)) if now < 0 else now) == n]), 8)
 	if side > 0:
 		var now := int(q.get("side", 0))
 		_row(Lang.t("Окон на каждый борт"), range(side + 1).map(func(n: int) -> Array: return [str(n) if n > 0 else Lang.t("нет"), func() -> void: _tune("aft", i, "side", n, {"panes": by}), (int(lim.get("have", 0)) if now < 0 else mini(now, side)) == n]), 8)
@@ -1022,7 +992,7 @@ func _ports() -> void:
 	var all := 0
 	for i in range(ds.size() - 1, -1, -1):
 		var key := "deck%d" % i
-		var name := Lang.t("Главная палуба") if i == ds.size() - 1 else Lang.t("Палуба под ней") if i == ds.size() - 2 else Lang.t("Средняя палуба") if i > 0 else Lang.t("Нижняя палуба")
+		var name := Lang.t("Главная палуба") if i == ds.size() - 1 else Lang.t("Палуба под ней") if i == ds.size() - 2 else Lang.t("Нижняя палуба")
 		var now := int(o.ports[i]) if i < (o.ports as Array).size() else 0
 		_guns_row(key, name, now, func(v: int) -> void:
 			var n: Array = (o.ports as Array).duplicate()
@@ -1167,13 +1137,6 @@ func _masts() -> void:
 	var x := float(q[0]) * float(y.o.l)
 	_step(Lang.t("Место"), Lang.t("%s м к носу") % G.fmt(x) if x > 0.05 else Lang.t("%s м к корме") % G.fmt(-x) if x < -0.05 else Lang.t("середина"), tune.call(0, -0.02, -0.40, 0.36), tune.call(0, 0.02, -0.40, 0.36))
 	_step(Lang.t("Высота от киля"), Lang.t("%s м") % G.fmt(float(q[1])), tune.call(1, -0.5, float(y.o.h) + 2.0, float(y.o.l) * 1.3), tune.call(1, 0.5, float(y.o.h) + 2.0, float(y.o.l) * 1.3))
-	_row(Lang.t("Паруса на ней"), Rigging.KINDS.keys().map(func(k: String) -> Array: return [Rigging.KINDS[k], func() -> void:
-		var n := list.duplicate(true)
-		while (n[_deal] as Array).size() < 3:
-			(n[_deal] as Array).append("")
-		n[_deal][2] = k
-		y.set_opt("masts", n)
-		_show(), (str(q[2]) if q.size() > 2 else "") == k]), 4)
 	var free := float(q[1]) - float(y.o.decks[-1])
 	_say(Lang.t("Над палубой %s м, рей на ней: %d") % [G.fmt(free), Rigging.tiers(free).size()])
 
