@@ -64,6 +64,8 @@ func _city(t: Node, Y: RefCounted, only: String) -> void:
 		Q.towns[w.id].node.queue_free()
 		Q.towns.erase(w.id)
 	w.erase("lots")
+	w.erase("streets")
+	w.erase("acres")
 	for i in 160:
 		await t.sec(0.5)
 		if w.has("lots") and not (w.lots as Array).is_empty():

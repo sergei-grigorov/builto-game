@@ -1007,9 +1007,9 @@ func _renew(v: Dictionary, k: String) -> void:
 		var wall := "brick" if v.knows.has("brick") else str(STYLE[v.style].wall)
 		if k == "loft":
 			wall = str(STYLE[v.style].wall)
-			list = Blueprint.tall(wall, STYLE[v.style].roof, 4.6 if i % 2 else 5.2, 4.2, _tall(v, "house"), 2, 0)
+			list = Blueprint.tall(wall, STYLE[v.style].roof, 4.6 if i % 2 else 5.2, 4.2, _tall(v, "house"), 2, 0, i)
 		else:
-			list = Blueprint.house(wall, "tiles" if v.knows.has("tiles") or wall == "brick" else STYLE[v.style].roof, 5.6, 4.6, 2.64 if wall == "brick" else 3.0, 1)
+			list = Blueprint.house(wall, "tiles" if v.knows.has("tiles") or wall == "brick" else STYLE[v.style].roof, 5.6, 4.6, 2.64 if wall == "brick" else 3.0, 1, i)
 		ids.sort_custom(func(a: int, b: int) -> bool: return (G.build.parts[a] as Build.Piece).xf.origin.y > (G.build.parts[b] as Build.Piece).xf.origin.y)
 		if _live.has(v.id):
 			v.tear = ids
@@ -1018,6 +1018,9 @@ func _renew(v: Dictionary, k: String) -> void:
 				if G.build.parts.has(id):
 					G.build.remove(id)
 		(v.get_or_add("fit", {}) as Dictionary)[str(i)] = 1
+		for f: Fire in G.fires.list.duplicate():
+			if f.folk and G.flat(f.global_position).distance_to(G.flat(at)) < 4.0:
+				G.fires.drop(f)  # старую печь разбирают вместе с домом, у нового своя
 	for q: Array in list:
 		q[1] = t * (q[1] as Transform3D)
 	v.queue = list
@@ -1112,7 +1115,7 @@ func _find_place(v: Dictionary, half: float, big: bool) -> Vector3:
 					busy = true
 			for o: Array in v.get("lots", []):
 				busy = busy or Vector2(o[0], o[2]).distance_to(G.flat(p)) < (9.6 if big else 8.0)
-			if busy or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half):
+			if busy or G.world.water_level(p.x, p.z) > -900.0 or Graves.taken(v, p.x, p.z, half) or v.has("hist") and (Layout.onto(v, p.x, p.z, half - 0.6) or v.get("acres", []).any(func(e: Array) -> bool: return Acres.spot(e).near(G.flat(p), half))):
 				continue
 			var s := _slope(p, half)
 			if s.y - s.x > 2.4:
@@ -1137,23 +1140,23 @@ func drawing(v: Dictionary, k: String, i: int) -> Array:
 				list = Blueprint.tent()
 				plinth = false
 			elif v.style == "stilt":
-				list = Blueprint.stilt(4.4, 3.8)
+				list = Blueprint.stilt(4.4, 3.8, i)
 				plinth = false
 			else:
-				list = Blueprint.house(st.wall, st.roof, 4.6 if i % 2 else 5.2, 4.2, 2.4, 0)
+				list = Blueprint.house(st.wall, st.roof, 4.6 if i % 2 else 5.2, 4.2, 2.4, 0, i)
 		"rich":
 			var wall := "brick" if v.knows.has("brick") or v.style == "stone" or i > 11 and Ages.heard(v, "brick", Ages.LAG) else str(st.wall)
-			list = Blueprint.house(wall, "tiles" if wall == "brick" else st.roof, 6.2, 5.0, 2.64 if wall == "brick" else 2.72, 1)
+			list = Blueprint.house(wall, "tiles" if wall == "brick" else st.roof, 6.2, 5.0, 2.64 if wall == "brick" else 2.72, 1, i)
 		"hall":
 			list = Blueprint.house("brick" if v.knows.has("brick") else st.wall, "tiles", 8.0, 6.2, 3.3 if v.knows.has("brick") else 3.32, 1)
 		"barrack":
-			list = Blueprint.barrack(st.wall, st.roof, 2)
+			list = Blueprint.barrack(st.wall, st.roof, 2, i)
 		"tall", "tower3":
-			list = Blueprint.tall(_mat(v, k), "tiles" if _mat(v, k) == "brick" else st.roof, 6.0, 4.6, _tall(v, k), 3 if k == "tower3" else 2, 0)
+			list = Blueprint.tall(_mat(v, k), "tiles" if _mat(v, k) == "brick" else st.roof, 6.0, 4.6, _tall(v, k), 3 if k == "tower3" else 2, 0, i)
 		"manor":
-			list = Blueprint.tall(_mat(v, k), "tiles" if _mat(v, k) == "brick" else st.roof, 7.6, 5.8, _tall(v, k), 2, 1)
+			list = Blueprint.tall(_mat(v, k), "tiles" if _mat(v, k) == "brick" else st.roof, 7.6, 5.8, _tall(v, k), 2, 2, i)
 		"stone2", "stone3":
-			list = Port.house(6.6 if i % 2 else 7.4, 6.0, 3 if k == "stone3" else 2, Port.FACADE[(i + v.done.size()) % Port.FACADE.size()], i % 3 == 0)
+			list = Port.house(6.6 if i % 2 else 7.4, 6.0, 3 if k == "stone3" else 2, Port.FACADE[(i + v.done.size()) % Port.FACADE.size()], i % 3 == 0, i)
 		"belfry":
 			list = Port.belfry()
 		"store":
@@ -1286,8 +1289,6 @@ func _start_next(v: Dictionary) -> void:
 			G.terrain.dig(Vector3(best.x, y - 1.0 - d * 0.8, best.z), 0.75, 0.9)
 	v.queue = Blueprint.shutters(list, (v.plots as Array).size())
 	v.site = t.origin
-	if k in ["house", "rich"] and not v.style in ["tent", "stilt"]:
-		_stove(t, 6.2 if k == "rich" else 4.6 if i % 2 else 5.2, 5.0 if k == "rich" else 4.2)
 	if k == "pen":
 		for n in 2 + i % 2:
 			G.fauna._pets.append({"k": st.pet, "p": G.arr(t.origin + Vector3(n - 0.8, 0.6, 0.4)), "hp": 40.0, "tame": true, "trust": 9.0, "grown": 1.0, "sad": false, "milk": -9, "wool": -9})
@@ -1347,9 +1348,8 @@ func _furnish(v: Dictionary) -> void:
 			var q: Build.Piece = G.build.parts.get(id)
 			if q and q.folk > 0 and q.item in ["bed", "bedroll", "chest", "table"]:
 				G.build.remove(id)
-		for q: Array in Blueprint.interior(w, d, 1 if k == "rich" else 0):
+		for q: Array in Blueprint.interior(w, d, 1 if k == "rich" else 0, float((Blueprint.S.get(STYLE[v.style].wall, Blueprint.S.log) as Array)[1]), Blueprint.STYLE_OF.get(STYLE[v.style].wall, "wood"), i):
 			_put(v, [q[0], t * (q[1] as Transform3D), q[2], q[3]])
-		_stove(t, w, d)
 
 
 ## Печи топят утром и вечером: в холод - весь день. Свечи зажигают в сумерках.
@@ -1357,7 +1357,7 @@ func _hearths(v: Dictionary) -> void:
 	var h := G.sky.hour()
 	var want := h > 5.5 and h < 8.5 or h > 17.0 and h < 22.5 or G.sky.temperature(v.p) < 4.0
 	for f in G.fires.list:
-		if f.folk and G.flat(f.global_position).distance_to(G.flat(v.p)) < 60.0:
+		if f.folk and (f.lot or G.flat(f.global_position).distance_to(G.flat(v.p)) < 60.0):
 			if want and not f.lit:
 				f.fuel = maxf(f.fuel, 260.0)
 				f.ignite()
@@ -1367,7 +1367,7 @@ func _hearths(v: Dictionary) -> void:
 				f.fuel = 20.0
 	var dark := h > 17.5 or h < 6.5
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
-		if v.done[i] in ["house", "rich", "pub", "sober"]:
+		if v.done[i] in ["house", "rich", "pub", "sober", "tall", "manor", "barrack", "stone2", "stone3"]:
 			for id in G.build.structure.near(G.vec(v.plots[i]) + Vector3(0, 1.2, 0), 5.2 if v.done[i] == "pub" else 3.4):
 				var q: Build.Piece = G.build.parts.get(id)
 				if q and q.folk > 0 and q.fix == "lamp":
@@ -1715,6 +1715,9 @@ func _finish(v: Dictionary) -> void:
 func _put(v: Dictionary, q: Array) -> void:
 	var data: Dictionary = q[3]
 	data.folk = 1
+	if data.has("fire"):
+		Rooms.kindle(q[0], q[1], data)
+		return
 	if q[0] in ["chest", "barrel", "shelf"]:
 		data.items = _loot(v) if q[0] == "chest" else _pantry(v, q[0])
 	G.build.add(q[0], q[1], q[2], data, true)
