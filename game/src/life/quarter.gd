@@ -52,26 +52,25 @@ static func style_of(key: String) -> String:
 	return Ruins.plain(key).substr(1).rstrip("0123456789")
 
 
-## Детали дома: начало - середина пола, фасад в -z. lot - номер участка: снаружи дома одного вида одинаковы, а внутри у каждого своё.
-static func pieces(key: String, lot := 0) -> Array:
+## Детали дома: начало - середина пола, фасад в -z.
+static func pieces(key: String) -> Array:
 	if Ruins.stage(key) >= 0:
 		return Ruins.pieces(key)
 	var i := int(key.right(1))
-	var no := i + lot % 12 * 5
 	var out: Array
 	if key[0] == "s":
 		var q: Array = STONE[i]
-		out = Port.house(q[0], DEPTH, q[1], Port.FACADE[q[2]], q[3], no)
+		out = Port.house(q[0], DEPTH, q[1], Port.FACADE[q[2]], q[3])
 	else:
 		var st: Dictionary = Folk.STYLE[style_of(key)]
 		match style_of(key):
 			"tent":
 				out = Blueprint.tent()
 			"stilt":
-				out = Blueprint.stilt(4.4, 3.8, no)
+				out = Blueprint.stilt(4.4, 3.8)
 			_:
-				out = Blueprint.tall(st.wall, st.roof, 6.0, 4.6, {"adobe": 2.4, "block": 2.52}.get(st.wall, 2.4), 2, 0, no) if i == 3 else Blueprint.house(st.wall, st.roof, [4.6, 5.2, 5.8][i % 3], 4.2, 2.4, 0, no)
-	return Blueprint.shutters(out.filter(func(q: Array) -> bool: return q[0] != "chest" or (q[3] as Dictionary).has("room")), i)
+				out = Blueprint.tall(st.wall, st.roof, 6.0, 4.6, {"adobe": 2.4, "block": 2.52}.get(st.wall, 2.4), 2, 0) if i == 3 else Blueprint.house(st.wall, st.roof, [4.6, 5.2, 5.8][i % 3], 4.2, 2.4, 0)
+	return Blueprint.shutters(out.filter(func(q: Array) -> bool: return q[0] != "chest"), i)
 
 
 static func size_of(key: String) -> Vector2:
@@ -95,8 +94,6 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 	var uv := PackedVector2Array()
 	var brickwork := _joints(list) if foot != Vector2.ZERO and not windows else {}
 	for q: Array in list:
-		if (q[3] as Dictionary).has("room"):
-			continue  # обстановку снаружи не видно
 		var d: Dictionary = Items.get_def(q[0])
 		var xf: Transform3D = q[1]
 		var size: Vector3 = q[2]
@@ -580,8 +577,6 @@ static func _ready_for(list: Array) -> bool:
 	if got > 0:
 		return false
 	for q: Array in list:
-		if (q[3] as Dictionary).has("room"):
-			continue  # обстановку снаружи не видно
 		var d: Dictionary = Items.get_def(q[0])
 		if d.has("part"):
 			got += int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), d.part.mesh)) + int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), q[0]))
@@ -1070,13 +1065,9 @@ func _open(t: Town, i: int) -> void:
 	var s := size_of(l[4])
 	if not bare(l[4]):
 		todo.append(["ashlar" if (l[4] as String)[0] == "s" else "block", f * Transform3D(Basis.IDENTITY, _base(l).origin), _base(l).basis.get_scale(), {}])
-	var warm := []
-	for q: Array in pieces(l[4], i):
-		if (q[3] as Dictionary).has("fire"):
-			warm.append([q[0], f * (q[1] as Transform3D), q[3]])
-			continue
+	for q: Array in pieces(l[4]):
 		todo.append([q[0], f * (q[1] as Transform3D), q[2], q[3]])
-	t.real[i] = {"ids": [], "todo": todo, "done": false, "r": s.length() * 0.5 + 1.0, "warm": warm, "fires": []}
+	t.real[i] = {"ids": [], "todo": todo, "done": false, "r": s.length() * 0.5 + 1.0}
 	t.dirty = true
 
 
@@ -1110,8 +1101,6 @@ func _work(t: Town, me: Vector3) -> void:
 	# пока она идёт, готовые дома рисовались бы дважды.
 	for i: int in t.real:
 		var r: Dictionary = t.real[i]
-		if Engine.get_process_frames() % 20 == i % 20:
-			_stoke(t, i, me)
 		if r.done and not r.get("seen", false) and G.build.drawn(r.ids):
 			r.seen = true
 			t.dirty = true
@@ -1154,29 +1143,6 @@ static func _off(t: Town, i: int, me: Vector3) -> float:
 	return G.flat(me).distance_squared_to(Vector2(l[0], l[2]))
 
 
-## Очаги домов рядом с игроком настоящие: горят, греют, на них готовят. Их не держат по всему кварталу: каждый - свет, дым и звук.
-func _stoke(t: Town, i: int, me: Vector3) -> void:
-	var r: Dictionary = t.real[i]
-	var d := _off(t, i, me)
-	if r.done and (r.fires as Array).is_empty() and not (r.warm as Array).is_empty() and d < 15.0 * 15.0:
-		for q: Array in r.warm:
-			var f := Rooms.kindle(q[0], q[1], {"fire": q[2].fire, "folk": 1})
-			f.lot = true
-			r.fires.append(f)
-			var h := G.sky.hour()
-			if h > 5.5 and h < 8.5 or h > 17.0 and h < 22.5 or G.sky.temperature(t.v.p) < 4.0:
-				f.ignite()
-	elif d > 23.0 * 23.0:
-		_cool(r)
-
-
-static func _cool(r: Dictionary) -> void:
-	for f: Variant in r.get("fires", []):
-		if is_instance_valid(f):
-			G.fires.drop(f)
-	r.fires = []
-
-
 ## Свернуть дом обратно в модель, если его никто не трогал.
 func _fold(t: Town, i: int, quick := false) -> void:
 	var r: Dictionary = t.real[i]
@@ -1191,7 +1157,6 @@ func _fold(t: Town, i: int, quick := false) -> void:
 			if p and not mine.has(id) and p.folk == 0:
 				_keep(t, i)
 				return
-	_cool(r)
 	t.drop.append_array(r.ids)
 	if quick:
 		_clear(t, 1e9)
@@ -1225,8 +1190,6 @@ func _keep(t: Town, i: int) -> void:
 	for id: int in r.ids:
 		if G.build.parts.has(id):
 			(G.build.parts[id] as Build.Piece).data.erase("lot")
-	for q: Array in r.get("warm", []):
-		(Rooms.kindle(q[0], q[1], {"fire": q[2].fire, "folk": 1}) as Fire).lot = false
 	t.v.lots[i][6] = 2
 	t.v.lots[i].resize(8)
 	t.v.lots[i][7] = snappedf(G.sky.time, 0.01)

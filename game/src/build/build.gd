@@ -375,10 +375,6 @@ func _sleep_region(k: Vector3i) -> void:
 	if r.get("cast"):
 		(r.cast as Node).queue_free()
 		r.erase("cast")
-	r.erase("room_key")
-	if r.get("room") != null:
-		(r.room as Node).queue_free()
-		r.erase("room")
 	r.hewn = show_hewn(self, r.get("hewn", {}), {})
 	r.forms = Shaped.show(self, r.get("forms", {}), {})
 	for id: int in r.ids:
@@ -449,7 +445,7 @@ func visual_xf(p: Piece) -> Transform3D:
 	if d.part.get("real", false):
 		var off := Vector3.ZERO if p.mesh in MID else Vector3(0, -p.size.y * 0.5, 0)
 		return p.xf * Transform3D(Basis.IDENTITY, off)
-	return Transform3D(p.xf.basis * Basis.from_scale(p.size), p.xf.origin)
+	return Spars.shown(p)
 
 
 static func far_mesh(item: String, m: String) -> String:
@@ -672,7 +668,7 @@ func _begin(k: Vector3i) -> Dictionary:
 		if (parts[id] as Piece).data.has("paint"):
 			painted = true
 			break
-	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
+	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
 
 
 ## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
@@ -715,9 +711,6 @@ func _gather(j: Dictionary, until: float) -> bool:
 			continue
 		if Notch.of(p.data):
 			j.hewn[p.id] = p
-			continue
-		if p.data.has("nook"):
-			j.rooms.append([p.data.nook, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, -p.size.y * 0.5, 0))])
 			continue
 		var look: Array = p.looks.get(kind, [])
 		if look.is_empty():
@@ -809,7 +802,6 @@ func _finish(j: Dictionary) -> void:
 	var groups: Dictionary = j.groups
 	r.hewn = Build.show_hewn(self, r.get("hewn", {}), j.hewn)
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
-	_fit_rooms(j.k, j.rooms)
 	var cast := {}
 	for m: String in groups.keys():
 		if m.begins_with("~"):
@@ -850,38 +842,6 @@ func _finish(j: Dictionary) -> void:
 	else:
 		_veil(j.k, false)
 		_reveal(j.k)
-
-
-const INDOOR := 30.0  # от середины участка: домашнюю утварь видно изнутри и через окно, дальше её не рисуем
-
-## Утварь участка (Nooks) - одна сетка на всё: видов вещей десятки, и отдельной кучей каждый - лишний вызов отрисовки. Лепит рабочий
-## поток. Смена подробности стен её не касается.
-func _fit_rooms(k: Vector3i, list: Array) -> void:
-	var r: Dictionary = _regions[k]
-	var key := 0 if list.is_empty() else list.hash()
-	if r.get("room_key", 0) == key:
-		return
-	r.room_key = key
-	if list.is_empty():
-		if r.get("room") != null:
-			(r.room as Node).queue_free()
-			r.room = null
-		return
-	G.job(func() -> void:
-		var m := Nooks.fuse(list)
-		(func() -> void:
-			if not _regions.has(k) or _regions[k] != r or r.get("room_key", 0) != key:
-				return
-			var n: MeshInstance3D = r.get("room")
-			if n == null:
-				n = MeshInstance3D.new()
-				n.material_override = G.mat("solid")
-				Shade.cast(n, false)
-				Shaped.ranged(n, 0.0, INDOOR)
-				n.visible = r.get("seen", false)
-				add_child(n)
-				r.room = n
-			n.mesh = m).call_deferred())
 
 
 ## Тени участка - одна сетка на все детали: силуэту ни цвет, ни узор не нужны, а вызовов на снимок уходило по одному на каждый вид
@@ -977,8 +937,6 @@ func _veil(k: Vector3i, on: bool) -> void:
 	for m: String in r.mm:
 		(r.mm[m] as Node3D).visible = on
 	_shade_near(k, r)
-	if r.get("room") != null:
-		(r.room as Node3D).visible = on
 	for q: Array in (r.get("hewn", {}) as Dictionary).values():
 		(q[0] as Node3D).visible = on
 	for q: Dictionary in (r.get("forms", {}) as Dictionary).values():

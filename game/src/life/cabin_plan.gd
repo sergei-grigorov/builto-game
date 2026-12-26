@@ -179,7 +179,7 @@ static func _sort_house(h: Dictionary, list: Array, storey: int, high: float, la
 	var y0 := storey * float(h.step)
 	for q: Array in list:
 		var y := (q[1] as Transform3D).origin.y - y0
-		if q[0] in MOVABLE or (q[3] as Dictionary).has("room"):
+		if q[0] in MOVABLE:
 			continue
 		if q[0] in ["door", "window", "shutter"]:
 			_put(h, q, "fit", storey, 0.0 if q[0] == "door" else 0.2)

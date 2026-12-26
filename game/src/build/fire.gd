@@ -10,8 +10,6 @@ var hot := 0.0  # жар топлива, если уголь
 var temp := 20.0
 var closed := 0.0  # насколько обложен 0..1
 var coals := 0.0  # секунды, сколько ещё тлеют угли
-var flue := 0.0  # очаг под кожухом: дым выходит над крышей на этой высоте
-var lot := false  # очаг городского дома: пока рядом никого, его нет, и в запись он не идёт
 var folk := false  # деревенская печь: топят сами
 var camp := false  # развёл повар отряда: уйдёт вместе с лагерем
 var heat := 0.0  # разгорание от трения
@@ -521,7 +519,7 @@ func _show(near: bool) -> void:
 			_flame.scale = Vector3(k * 1.25, minf(k * 1.25, 1.18 if on == "spit" else 0.95 if on == "tripod" else 9.0), k * 1.25)
 		if _light == null:
 			_light = Glow.make(self, Color(1.0, 0.68, 0.40), 8.0, 1.0, Vector3(0, 0.75, 0) if not boxed() else Vector3(0, 0.55, -0.95 if kind == "stove" else -(Oven.of(kind).body as Vector3).z * 0.5 - 0.5))
-			_smoke = Fx.smoke(self, Vector3(0, flue if flue > 0.0 else 0.75, 0) if not boxed() else Vector3(0.18, 3.8, 0.20) if kind == "stove" else _flue() + Vector3(0, _pipe_h + 0.1, 0))
+			_smoke = Fx.smoke(self, Vector3(0, 0.75, 0) if not boxed() else Vector3(0.18, 3.8, 0.20) if kind == "stove" else _flue() + Vector3(0, _pipe_h + 0.1, 0))
 			_hum = AudioStreamPlayer3D.new()
 			_hum.stream = G.snd.stream("loop_fire")
 			(_hum.stream as AudioStreamOggVorbis).loop = true
@@ -541,7 +539,7 @@ func _show(near: bool) -> void:
 
 
 func save() -> Dictionary:
-	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "ash": ash, "folk": folk, "flue": flue, "camp": camp, "hole": _pack(), "pipe": _pipe_h, "made": made, "on_v": G.arr_seat(host, _seat)}
+	return {"p": G.arr(global_position), "yaw": rotation.y, "kind": kind, "on": on, "lit": lit, "fuel": fuel, "hot": hot, "temp": temp, "slots": slots, "pot": pot, "coals": coals, "ash": ash, "folk": folk, "camp": camp, "hole": _pack(), "pipe": _pipe_h, "made": made, "on_v": G.arr_seat(host, _seat)}
 
 
 func _pack() -> Dictionary:
@@ -560,7 +558,6 @@ func restore(q: Dictionary) -> void:
 	coals = q.get("coals", 0.0)
 	ash = int(q.get("ash", 0))
 	folk = q.get("folk", false)
-	flue = q.get("flue", 0.0)
 	camp = q.get("camp", false)
 	made = q.get("made", "")
 	slots.assign(q.slots)
