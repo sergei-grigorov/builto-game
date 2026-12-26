@@ -46,9 +46,13 @@ static func unseen(p: Vector3, far := MAN, high := 1.0) -> bool:
 	return v.normalized().dot(-cam.basis.z) < 0.3 or hill(cam.origin, p + Vector3(0, high, 0))
 
 
+static var asked := 0  # сколько раз спросили: счёт для проверок
+
+
 ## То же, но прячут и стены: за домом или в закрытой комнате войти в круг можно и рядом. Лучи дороги, поэтому это только для мига
 ## появления и ухода, не каждый кадр.
 static func hidden(p: Vector3, far := MAN) -> bool:
+	asked += 1
 	if unseen(p, far):
 		return true
 	var eye := G.player.camera.global_position
