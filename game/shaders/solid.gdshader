@@ -16,7 +16,7 @@ void vertex() {
 	VERTEX *= step(0.001, show);
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	SETTLE
-	if (for_shade(CAMERA_VISIBLE_LAYERS)) lit.w = shade_left(world.xz); // карте теней туман не нужен
+	if (for_shade(CAMERA_VISIBLE_LAYERS)) lit.w = shade_share(CAMERA_VISIBLE_LAYERS, world.xz); // карте теней туман не нужен
 	gleam *= gloss;
 	ready = vec4(film(lin(COLOR.rgb) * tint.rgb * (dim + beam) + gleam), season_b.x < 0.01 && plain < 0.5 && !drawn_on(kind, NORMAL) ? 1.0 : 0.0);
 }

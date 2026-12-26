@@ -26,7 +26,7 @@ void vertex() {
 	VERTEX *= step(0.001, show) * size;
 	spot = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	SETTLE
-	if (for_shade(CAMERA_VISIBLE_LAYERS)) lit.w = shade_left(world.xz); // карте теней туман не нужен
+	if (for_shade(CAMERA_VISIBLE_LAYERS)) lit.w = shade_share(CAMERA_VISIBLE_LAYERS, world.xz); // карте теней туман не нужен
 	if (kind > 30.5) {
 		spot = (VERTEX + 0.9) * 1.3333; // булыжник издали: лист ложится ровно на лоскут, 1,8 м
 	} else if (kind > 27.5) {
