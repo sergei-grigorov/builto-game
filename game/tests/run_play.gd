@@ -649,6 +649,7 @@ func _away(need: float) -> void:
 		T.ok(false, "судно пропало на ходу")
 		return
 	var c := G.folk.fleet.of(ship)
+	print("    держит: касаний ", ship.get_contact_count(), " с ", ship.get_colliding_bodies().map(func(b: Node) -> String: return "%s %s" % [b.name, b.get_parent().name]), " место ", ship.global_position, " было ", at, " дно ", Seaway.depth(ship.global_position), " осадка ", ship.draft(), " спит ", ship.sleeping, " held ", ship.held, " докнуто ", ship.docked, " weigh ", ship.weigh, " масса ", ship.mass)
 	print("    ход: скорость %.2f, сила парусов %s, ветер %s, нос %s, рей %s, якорь %s, заморожено %s, тянут %s, приказ идти %s, полотна %.1f, рулевой %s" % [G.flat(ship.linear_velocity).length(), (ship.rig.force()[0] as Vector3).snappedf(1.0), Vehicle.wind_dir().snappedf(0.1), (-ship.global_basis.z).snappedf(0.1), ship.rig.spars.map(func(p: Build.Piece) -> String: return "%.1f/%.1f" % [float(p.data.get("up", -1.0)), float(p.data.get("turn", 0.0))]), ship.moored, ship.freeze, ship.hauling, c.go if c else "-", c.canvas if c else -1.0, c.mates.filter(func(m: Dictionary) -> bool: return m.role == "helm").size() if c else 0])
 	T.ok(G.flat(ship.global_position - at).length() > need * 0.5, "судно отошло на %.0f м, мель %s" % [G.flat(ship.global_position - at).length(), ship.stuck])
 	T.ok(P.deck == ship, "игрок остался на палубе")

@@ -172,7 +172,9 @@ func run(t: Node, seed_v: int) -> void:
 	_snap()
 	c.items[0].n = 20
 	var pieces := B.parts.values().filter(func(p: Build.Piece) -> bool: return p.folk == 0).size()
-	var boats: int = G.game.vehicles.get_child_count()
+	# Считаем то, что идёт в запись: рейсовые суда и шлюпки разносчиков после загрузки рождаются сами.
+	var mine := func() -> Array: return G.game.vehicles.get_children().filter(func(n: Node) -> bool: return (n as Vehicle).folk == "").map(func(n: Node) -> String: return "%.1f м" % (n as Vehicle)._len)
+	var boats: Array = mine.call()
 	G.saver.save()
 	t.P = null
 	await t.game.dispose()
@@ -184,7 +186,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(chest.size() == 1 and int(chest[0].data.items[0].n) == 20, "после выхода посреди записи в сундуке последнее")
 	var now_ := G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.folk == 0).size()
 	t.ok(now_ == pieces, "деталей столько же: %d и %d" % [now_, pieces])
-	t.ok(G.game.vehicles.get_child_count() >= boats, "лодка на месте")
+	t.ok(mine.call() == boats and not boats.is_empty(), "лодка на месте: %s -> %s" % [boats, mine.call()])
 	_pieces_ok("после загрузки")
 	G.saver.path = ""
 	Saver.erase(dir)
