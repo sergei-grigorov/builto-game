@@ -37,7 +37,7 @@ func tick(dt: float) -> void:
 		var v: Dictionary = G.folk.villages[id]
 		if v.has("empty"):
 			continue
-		if v.has("pubs"):
+		if not halls(v).is_empty():
 			_serve(v)
 		if v.has("sober"):
 			_ward(v)
@@ -93,9 +93,20 @@ static func seats() -> Array[Transform3D]:
 	return out
 
 
+## Залы места: таверны, что поставили сами жители, и те, что стоят в улицах, см. Publics. [[место, поворот]].
+static func halls(v: Dictionary) -> Array:
+	var out: Array = (v.get("pubs", []) as Array).duplicate()
+	for l: Array in v.get("lots", []):
+		if (l[4] as String)[0] == "p" and int(l[6]) != 0 and Ruins.stage(l[4]) < 0:
+			var at := Publics.pub(l[4])
+			if at != Vector3.INF:
+				out.append([G.arr(Quarter.xf(l) * at), float(l[3])])
+	return out
+
+
 func _serve(v: Dictionary) -> void:
 	var h := G.sky.hour()
-	var pubs: Array = v.pubs
+	var pubs := halls(v)
 	for i in pubs.size():
 		var t := _frame(pubs[i])
 		var ok := _stands(v, pubs[i])
@@ -216,7 +227,7 @@ func _ward(v: Dictionary) -> void:
 	var ok := _stands(v, v.sober)
 	var near: bool = G.player.global_position.distance_to(t.origin) < 7.0
 	# Местные тоже перебирают: сколько их сегодня, решает ночь.
-	var n := absi(hash([v.id, int(G.sky.time - 0.4)])) % 3 if v.has("pubs") else 0
+	var n := absi(hash([v.id, int(G.sky.time - 0.4)])) % 3 if not halls(v).is_empty() else 0
 	for i in 2:
 		var bunk := t * Transform3D(Basis.IDENTITY, Blueprint.bunk(3 - i) + Vector3(0, 0.20, 0))
 		_keep(v, "bed%d" % i, ok and night and i < n, 80 + absi(hash([v.id, int(G.sky.time - 0.4), i])) % 300, "builder", bunk.origin, func() -> Brain:
