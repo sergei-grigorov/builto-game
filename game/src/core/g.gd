@@ -80,11 +80,13 @@ static func art_steps() -> Array[Callable]:
 			if _models.has(n):
 				_models[n + "_far"] = _prism(_models[n], 7))
 	out.append(func() -> void: _models["p_mast"] = Rig._mesh_of("mast"))
-	out.append(Flooring.bake)
 	out.append(Snares.keep)
 	out.append(Stock.keep)
 	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
 		out.append(func() -> void: Rig._mesh_of(k))  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
+	out.append(func() -> void:
+		for n: String in _models:
+			_models[n] = shared(_models[n]))
 	out.append(func() -> void:
 		var pl: MeshLibrary = load("res://assets/models/people.res")
 		for i in pl.get_item_list():
@@ -471,7 +473,24 @@ static func mesh(name: String) -> Mesh:
 
 ## Сетка, слепленная по ходу игры, под своим именем.
 static func keep_mesh(name: String, m: Mesh) -> void:
-	_models[name] = m
+	_models[name] = shared(m)
+
+
+## Та же сетка, у которой соседние грани делят вершины. Слепленное треугольник за треугольником видеочип считал по три вершины на грань,
+## а домов и отделки на улице - половина всех вершин кадра.
+static func shared(m: Mesh) -> Mesh:
+	if not m is ArrayMesh or m.get_surface_count() != 1 or (m as ArrayMesh).surface_get_format(0) & (Mesh.ARRAY_FORMAT_INDEX | Mesh.ARRAY_FORMAT_CUSTOM0):
+		return m
+	var a := m.surface_get_arrays(0)
+	if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
+		return m
+	var st := SurfaceTool.new()
+	st.create_from_arrays(a)
+	st.index()
+	var out := st.commit()
+	out.resource_name = m.resource_name
+	out.set_meta("tone", Paint.mean(a[Mesh.ARRAY_COLOR]))  # краску считают от среднего цвета, а у сросшейся сетки он вышел бы другим
+	return out
 
 
 static func has_mesh(name: String) -> bool:
@@ -544,7 +563,7 @@ static var _simple: Dictionary = {}  # модель и список -> хват�
 
 
 ## Есть ли в модели только эти виды поверхности.
-static func _only(model: String, kinds: Array[int]) -> bool:
+static func only(model: String, kinds: Array[int]) -> bool:
 	var key := [model, kinds.size()]
 	if not _simple.has(key):
 		var ok := true
@@ -563,15 +582,15 @@ static func _only(model: String, kinds: Array[int]) -> bool:
 
 ## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - house, ветки и фонари - общим multi.
 static func built_mat(model: String) -> ShaderMaterial:
-	return mat("built" if _only(model, PLAIN_KINDS) else "house" if _only(model, HOUSE_KINDS) else "multi:built")
+	return mat("built" if only(model, PLAIN_KINDS) else "house" if only(model, HOUSE_KINDS) else "multi:built")
 
 
 ## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.
 ## step - ступень подробности: у каждой свой промежуток расстояний, см. Flora._spans.
 static func live_mat(model: String, near: bool, step := -1) -> ShaderMaterial:
 	if step >= 0:
-		return mat("%s:%d" % ["leaf" if _only(model, LIVE_KINDS) else "multi", step])
-	return mat("leaf" if _only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
+		return mat("%s:%d" % ["leaf" if only(model, LIVE_KINDS) else "multi", step])
+	return mat("leaf" if only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
 
 
 ## Включить или убрать контуры разом у всего.

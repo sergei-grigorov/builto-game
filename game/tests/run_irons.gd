@@ -30,7 +30,7 @@ func run(t: Node, seed_v: int) -> void:
 					for q: Variant in G.folk.people:
 						if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).s == c and ((q as Person).brain as Mate).m.role == "helm":
 							var b := (q as Person).brain as Mate
-							print("        рулевой ", q.state, " ", b.task, ", крутит ", snappedf(v.angular_velocity.y, 0.001), ", руль ", snappedf(v._steer, 0.1), ", хочет ", int(rad_to_deg(angle_difference(v.global_rotation.y, b._tack(0.0)))), "°, в обход ", -999 if b._alt == INF else int(rad_to_deg(angle_difference(v.global_rotation.y, b._alt))), "°, мель у носа ", c.lee, ", заморожено ", v.freeze, ", причален ", v.moored, ", сел ", v.stuck, ", идём ", c.go)
+							print("        рулевой ", q.state, " ", b.task, ", крутит ", snappedf(v.angular_velocity.y, 0.001), ", руль ", snappedf(v._steer, 0.1), ", хочет ", int(rad_to_deg(angle_difference(v.global_rotation.y, b._tack(0.0)))), "°, заморожено ", v.freeze, ", причален ", v.moored, ", сел ", v.stuck, ", идём ", c.go)
 					print("      %d с: от ветра %d°, ход %.2f, прошло %.0f м, реи %s" % [(i + 1) * 5, int(rad_to_deg(angle_difference(atan2(w.x, w.z), v.global_rotation.y))), G.flat(v.linear_velocity).length(), G.flat(v.global_position - at).length(), v.rig.spars.map(func(p: Build.Piece) -> String: return "%.1f" % float(p.data.get("up", -1.0)))])
 				if gone < 0 and G.flat(v.global_position - at).length() > 40.0:
 					gone = (i + 1) * 5
@@ -72,7 +72,7 @@ func _ship(t: Node, k: String, sea: Vector3, yaw: float) -> Array:
 	P.global_position = v.global_transform * Mate.on_deck(v, Vector3(0, 0, 1.0)) + Vector3(0, 0.3, 0)
 	await t.sec(1.0)
 	var c: Squad = G.folk.fleet.crews()[0] if not G.folk.fleet.crews().is_empty() else G.folk.fleet.lead()
-	load("res://tests/run_orders.gd").new()._hire(c, G.folk.around(P.global_position, 6)[0], clampi(ceili(v.hands()), 8, 20))
+	load("res://tests/run_orders.gd").new()._hire(c, G.folk.around(P.global_position, 6)[0], 8)
 	c.vessel = v
 	await t.sec(4.0)
 	return [v, c]

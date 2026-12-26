@@ -260,11 +260,9 @@ func _doorway(t: Node, v: Dictionary) -> void:
 		G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), mid + Vector3(0, i * 0.35, 0)), Vector3.ZERO)
 	await t.sec(2.5)
 	var had := _logs().size()
+	var o: Array = Heap.options_at("log", _logs()[-1].global_position)
 	P.bag.gain({"id": "axe_stone", "n": 1})
-	var near := _logs()
-	near.sort_custom(func(a: LooseItem, b: LooseItem) -> bool: return a.global_position.distance_to(mid) < b.global_position.distance_to(mid))
-	var o: Array = Heap.options_at("log", near[0].global_position)
-	print("    куча ", near[0].global_position.distance_to(mid), " м от места, ", o.size(), " дел")
+	o = Heap.options_at("log", _logs()[-1].global_position)
 	var keel: Dictionary = o.filter(func(x: Dictionary) -> bool: return x.st.id == "keel")[0]
 	await Heap.build(keel)
 	await t.sec(1.0)
