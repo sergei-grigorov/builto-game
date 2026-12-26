@@ -147,6 +147,8 @@ static func found(v: Dictionary, most := 100000) -> void:
 	if v.has("laying"):
 		_lay(v, most)
 		return
+	if most < 1000 and not Houses.soon(v):
+		return
 	if not v.born and Layout.fits(v):
 		if most < 1000 and not F.quarter.lay_soon(v):
 			return  # улицы размечает рабочий поток, до места ещё далеко

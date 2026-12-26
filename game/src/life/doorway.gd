@@ -147,4 +147,5 @@ static func swing(id: int, open: bool) -> bool:
 	var q: Build.Piece = G.build.parts.get(id)
 	if q == null or not q.node is Fitted or bool(q.data.get("open", false)) == open:
 		return false
-	return (q.node as Fitted).toggle()
+	(q.node as Fitted).toggle()
+	return true

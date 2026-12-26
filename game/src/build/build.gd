@@ -82,6 +82,7 @@ var _asleep: Array = []  # кого в этом обходе пора разбу
 var _waking: Array = []  # участки, что встают вдали: [место, номера, сколько уже]
 var _rousing := false
 var _slow: Dictionary = {}  # участок, который перерисовывается порциями
+var _held: Dictionary = {}  # участок -> собранный, но его окна или рубленые брёвна ещё лепит рабочий поток: остальных он не держит
 var _creak := 0.0
 var _under := -1
 var rig := Rig.new()
@@ -278,7 +279,7 @@ func drawn(ids: Array) -> bool:
 		if parts.has(id):
 			seen[(parts[id] as Piece).rk] = true
 	for k: Vector3i in seen:
-		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k or not _regions[k].get("seen", false) or int(_regions[k].get("whole", 0)) > Time.get_ticks_msec()):
+		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k or _held.has(k) or not _regions[k].get("seen", false) or int(_regions[k].get("whole", 0)) > Time.get_ticks_msec()):
 			return false
 	return true
 
@@ -1167,7 +1168,7 @@ func _carve(j: Dictionary) -> bool:
 			if _carved.size() > 600:
 				_carved.clear()
 			_carved.merge(out)
-			box.done = true).call_deferred())
+			box.done = true).call_deferred(), true)
 	return false
 
 
@@ -1777,10 +1778,12 @@ func _process(dt: float) -> void:
 			continue
 		if not _slow.is_empty() and _slow.k == k:
 			_slow = {}
+		_held.erase(k)
 		r.calm = false
 		_redraw(k)
 	if next != null and _slow.is_empty():
 		_regions[next].calm = false
+		_held.erase(next)
 		_slow = _begin(next)
 		_slow.ms = 1500 if best > 1.5 * REGION else 3000 if _regions[next].get("seen", false) else 5000
 		_slow.least = 700 if int(_slow.ms) < 5000 else 3000  # под боком ещё пусто: тут не до экономии
@@ -1788,14 +1791,28 @@ func _process(dt: float) -> void:
 		began = Time.get_ticks_usec()
 		if not (_regions.has(_slow.k) and _regions[_slow.k].live):
 			_slow = {}
-		elif _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))) and not (_slow.nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
-			var j := _slow
+		elif _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))):
+			_held[_slow.k] = _slow
 			_slow = {}
-			if _carve(j):
-				j.now = false
-				_finish(j)
-			else:
-				_slow = j  # рубленые брёвна ещё режет рабочий поток: участок пока стоит прежним
+		G.spent(began)
+	# За кадр встаёт один участок, ближний первым. Чего ещё ждут от рабочего потока, стоят прежними.
+	var done: Variant = null
+	best = INF
+	for k: Vector3i in _held.keys():
+		if not (_regions.has(k) and _regions[k].live):
+			_held.erase(k)
+			continue
+		var d := _region_dist(k)
+		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
+		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
+			best = d
+			done = k
+	if done != null:
+		began = Time.get_ticks_usec()
+		var j: Dictionary = _held[done]
+		_held.erase(done)
+		j.now = false
+		_finish(j)
 		G.spent(began)
 
 

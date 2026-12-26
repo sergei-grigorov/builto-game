@@ -448,6 +448,7 @@ static func bye() -> void:
 	Flora._pebble = null
 	Squad._boat_far = null
 	Berth._made.clear()
+	Magazine._big.clear()
 	Beach._made.clear()
 	LogRaft._made.clear()
 	Crossing._far.clear()
