@@ -102,8 +102,6 @@ static func _mould(tag_: String, far: bool) -> Array:
 			size = _roll(s, n)
 		"trap":
 			size = _trap(s, n)
-		"cheek":
-			size = _cheek(s)
 		_:
 			Props.plate(s, Vector3.ZERO, Vector3(0.5, 0.5, 0.5), WHITE)
 	return [size, Shaped.to_mesh(s)]
@@ -338,13 +336,6 @@ static func _siding(s: Shaped.Soup) -> Vector3:
 
 
 ## Ряд фронтона со скошенными краями: n - на сколько сотых длины верх уже низа. Кладка ложится ровно под скат, без ступенек.
-## Щека слухового окна: треугольник над скатом крыши. Спереди (-z) во всю высоту, к коньку сходит на нет.
-static func _cheek(s: Shaped.Soup) -> Vector3:
-	for e: float in [-0.5, 0.5]:
-		s.quad(Vector3(e, -0.5, -0.5), Vector3(e, 0.5, 0.5), Vector3(e, 0.5, 0.5), Vector3(e, 0.5, -0.5), Vector3(signf(e), 0, 0), WHITE, 30.0, Vector3.ZERO, 0.0)
-	return Vector3.ONE
-
-
 static func _trap(s: Shaped.Soup, n: int) -> Vector3:
 	var k := n * 0.0025
 	for e: float in [-1.0, 1.0]:

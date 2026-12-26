@@ -44,52 +44,37 @@ static var _jobs: Array[int] = []
 
 
 static func load_art() -> void:
-	for f in art_steps():
-		f.call()
-
-
-## То же по частям: каждую модель лепит свой шаг, чтобы меню и шкала под ним жили. Порядок важен.
-static func art_steps() -> Array[Callable]:
-	var out: Array[Callable] = []
 	if not _models.is_empty():
-		return out
-	out.append(func() -> void:
-		_mold_id = PhysicsServer3D.space_create()
-		_mold = PhysicsServer3D.space_get_direct_state(_mold_id)
-		var lib: MeshLibrary = load("res://assets/models/models.res")
-		for i in lib.get_item_list():
-			_models[lib.get_item_name(i)] = lib.get_item_mesh(i))
-	out.append(func() -> void:
-		var helm: Mesh = _models.get("f_helm")
-		if helm and _rim(helm) < 0.0:
-			_models["f_helm"] = _about(helm))  # слеплен колесом к носу: рулевой видел бы перед собой стойку
+		return
+	_mold_id = PhysicsServer3D.space_create()
+	_mold = PhysicsServer3D.space_get_direct_state(_mold_id)
+	var lib: MeshLibrary = load("res://assets/models/models.res")
+	for i in lib.get_item_list():
+		_models[lib.get_item_name(i)] = lib.get_item_mesh(i)
+	var helm: Mesh = _models.get("f_helm")
+	if helm and _rim(helm) < 0.0:
+		_models["f_helm"] = _about(helm)  # слеплен колесом к носу: рулевой видел бы перед собой стойку
 	for n: String in ["p_brick", "p_brick2", "p_plank", "p_plank_dark", "p_block", "p_ashlar", "p_plaster", "p_beam", "p_adobe", "p_tiles", "p_thatch", "p_shingle", "p_cloth", "p_ice", "p_metal"]:
-		out.append(func() -> void:
-			if _models.has(n):
-				_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0]))
-	out.append(func() -> void:
-		if _models.has("p_ashlar"):
-			_models["p_step"] = _plain(_models["p_ashlar"], 13.0))
+		if _models.has(n):
+			_models[n + "_far"] = _slab(_models[n], false, (PILLOW.get(n, [Vector3.ZERO]) as Array)[0])
+	if _models.has("p_ashlar"):
+		_models["p_step"] = _plain(_models["p_ashlar"], 13.0)
 	for n: String in PILLOW:
-		out.append(func() -> void:
-			if _models.has(n):
-				_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
-				_models[n + "_grout"] = _grout(_models[n + "_far"]))
+		if _models.has(n):
+			_models[n + "_mid"] = _pillow(_models[n], PILLOW[n][0], PILLOW[n][1])
+			_models[n + "_grout"] = _grout(_models[n + "_far"])
 	for n: String in ["p_log1", "p_peeled1", "p_bamboo", "p_stick"]:
-		out.append(func() -> void:
-			if _models.has(n):
-				_models[n + "_far"] = _prism(_models[n], 7))
-	out.append(func() -> void: _models["p_mast"] = Rig._mesh_of("mast"))
-	out.append(Snares.keep)
-	out.append(Stock.keep)
+		if _models.has(n):
+			_models[n + "_far"] = _prism(_models[n], 7)
+	_models["p_mast"] = Rig._mesh_of("mast")
+	Snares.keep()
+	Stock.keep()
 	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
-		out.append(func() -> void: Rig._mesh_of(k))  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
-	out.append(func() -> void:
-		var pl: MeshLibrary = load("res://assets/models/people.res")
-		for i in pl.get_item_list():
-			_people[pl.get_item_name(i)] = pl.get_item_mesh(i))
-	out.append(func() -> void: meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json")))
-	return out
+		Rig._mesh_of(k)  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
+	var pl: MeshLibrary = load("res://assets/models/people.res")
+	for i in pl.get_item_list():
+		_people[pl.get_item_name(i)] = pl.get_item_mesh(i)
+	meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/meta.json"))
 
 
 ## Где вдоль судна обод штурвала: выше стойки только он. Больше нуля - со стороны рулевого.

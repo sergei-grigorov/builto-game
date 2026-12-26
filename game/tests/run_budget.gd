@@ -96,10 +96,14 @@ func _city(t: Node, Y: RefCounted, only: String) -> void:
 
 
 func _info() -> Array:
-	var r := G.player.get_viewport().get_viewport_rid()
-	var s: RID = G.sky._shade.get_viewport_rid()
 	var V := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE
-	return [RenderingServer.viewport_get_render_info(r, V, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME), RenderingServer.viewport_get_render_info(r, V, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(s, V, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME), RenderingServer.viewport_get_render_info(s, V, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)]
+	var out := [0, 0, 0, 0]
+	# Карт теней две: живое снимается каждый кадр, неподвижное - редко, но в счёт идут обе.
+	for v: RID in [G.player.get_viewport().get_viewport_rid(), G.sky._shade.get_viewport_rid(), G.sky._shade._still.get_viewport_rid()]:
+		var i := 0 if v == G.player.get_viewport().get_viewport_rid() else 2
+		out[i] += RenderingServer.viewport_get_render_info(v, V, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		out[i + 1] += RenderingServer.viewport_get_render_info(v, V, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	return out
 
 
 func _see(t: Node, Y: RefCounted, at: Vector3, off: Vector3, name: String) -> void:

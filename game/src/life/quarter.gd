@@ -1049,25 +1049,6 @@ func lay_out(v: Dictionary) -> void:
 	_settled(v, job, _drawn(job))
 
 
-var _marking: Dictionary = {}  # что сейчас размечает поток
-
-
-## То же не в кадре: true - место размечено.
-func lay_soon(v: Dictionary) -> bool:
-	if v.has("streets"):
-		return true
-	if _marking.has(v.id):
-		return false
-	_marking[v.id] = true
-	var job := _job(v)
-	G.job(func() -> void:
-		var got := _drawn(job)
-		(func() -> void:
-			_marking.erase(job.id)
-			_settled(v, job, got)).call_deferred())
-	return false
-
-
 ## Нужна ли разметка: место новое, стало тесно или поднялось на ступень.
 static func _due_plan(v: Dictionary) -> bool:
 	return not v.has("streets") or Layout.want(v) > int(v.get("asked_lots", 0)) or Layout.tier(v) > int(v.get("civic_t", 0))

@@ -279,7 +279,7 @@ func _process(dt: float) -> void:
 		_apply()
 	_dome.global_position = cam
 	_shade.follow(cam, sun_from)
-	_amb.w = Glow.push(cam, _room)
+	_amb.w = Glow.push(cam, _room, dt)
 	RenderingServer.global_shader_parameter_set("amb_light", _amb)
 	# Каждый кадр: по этому месту растения вдали растут и сменяют друг друга, пять раз в секунду вышло бы дёргано.
 	var at := G.player.global_position
