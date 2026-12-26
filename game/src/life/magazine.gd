@@ -75,24 +75,6 @@ static func decks(v: Vehicle) -> Array:
 	return out
 
 
-static var _big: Dictionary = {}  # судно -> [правка, всё, что занимает место на палубах]
-
-
-## Мачты, пушки, утварь: доски корпуса отсеиваем один раз на судно, а не на каждую палубу.
-static func _bulky(v: Vehicle, sign_: int) -> Array[Build.Piece]:
-	var was: Array = _big.get(v.get_instance_id(), [])
-	if not was.is_empty() and int(was[0]) == sign_:
-		return was[1]
-	var out: Array[Build.Piece] = []
-	for p in v.parts:
-		if p.item in ["mast", "cannon"] or not p.fix in ["", "lamp", "line", "sling", "pulley"] or p.data.get("form", "") in ["galley", "mech", "leaf", "hang", "ballast"]:
-			out.append(p)
-	if _big.size() > 6:
-		_big.clear()
-	_big[v.get_instance_id()] = [sign_, out]
-	return out
-
-
 static var _seen: Dictionary = {}  # судно и палуба -> [правка, что обходить]
 
 
@@ -109,15 +91,16 @@ static func _shun(v: Vehicle, lv: Dictionary) -> Array:
 		var here := absf(o.at.y - float(lv.y)) < 1.0
 		if here or o.own:
 			round_.append([Vector2(o.at.x, o.at.z), 0.62 if here else 0.35])
-	for p in _bulky(v, sign_):
+	for p in v.parts:
 		var o := p.xf.origin
+		var form: String = p.data.get("form", "")
 		if p.item == "mast":
 			round_.append([Vector2(o.x, o.z), 0.34])
 			for x: float in [-0.42, 0.0, 0.42]:
 				for z: float in [-0.62, 0.62]:
 					round_.append([Vector2(o.x + x, o.z + z), 0.12])  # кофель-планка с фалами
 			continue
-		if absf(o.y - float(lv.y)) > 1.25:
+		if absf(o.y - float(lv.y)) > 1.25 or p.fix in ["", "lamp", "line", "sling", "pulley"] and p.item != "cannon" and not form in ["galley", "mech", "leaf", "hang", "ballast"]:
 			continue
 		if p.item == "cannon":
 			guns.append([Battery.flat(p).affine_inverse(), o.y])
@@ -287,32 +270,17 @@ static func cool(v: Vehicle) -> int:
 
 ## Судну деревни для вида: кранец с ядрами у пушек, бочка с водой у мачты. Стоит привязанным.
 static func dress(v: Vehicle) -> void:
-	if bare(v):
-		for part in 2:
-			for q: Array in outfit(v, part):
-				put(v, q[0], q[1], 1)
-
-
-## Нужен ли судну припас: большое и ещё пустое.
-static func bare(v: Vehicle) -> bool:
-	return is_instance_valid(v) and v._len >= 11.0 and Stock.all(v).is_empty()
-
-
-## Что и куда ставить: [[вещь, место]]. part 0 - ящики с ядрами, 1 - бочки с водой: их место ищут, когда ящики уже стоят.
-static func outfit(v: Vehicle, part: int) -> Array:
-	var out := []
-	if part == 0:
-		for d: Dictionary in decks(v):
-			if int(d.guns) < 2:
-				continue
-			for q: Dictionary in racks(v, int(d.lv), clampi(int(d.guns) / 4, 1, 3)):
-				var st := {"id": "shotbox", "n": 1, "load": []}
-				Stock.fill(st, 22)
-				out.append([st, q])
-	else:
-		for q: Dictionary in butts(v, 1 if v._len < 20.0 else 2):
-			out.append([{"id": "waterbutt", "n": 1, "water": 118.0}, q])
-	return out
+	if not is_instance_valid(v) or not Stock.all(v).is_empty() or v._len < 11.0:
+		return
+	for d: Dictionary in decks(v):
+		if int(d.guns) < 2:
+			continue
+		for q: Dictionary in racks(v, int(d.lv), clampi(int(d.guns) / 4, 1, 3)):
+			var st := {"id": "shotbox", "n": 1, "load": []}
+			Stock.fill(st, 22)
+			put(v, st, q, 1)
+	for q: Dictionary in butts(v, 1 if v._len < 20.0 else 2):
+		put(v, {"id": "waterbutt", "n": 1, "water": 118.0}, q, 1)
 
 
 static func put(v: Vehicle, st: Dictionary, q: Dictionary, ropes: int) -> Build.Piece:
