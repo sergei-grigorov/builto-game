@@ -361,6 +361,8 @@ class Walker extends Brain:
 			tool = "bow" if i % 3 == 1 else Folk.arm(v, "spear" if i % 2 == 0 else "axe")
 		elif deal.what == "hands":
 			tool = Folk.arm(v, "hammer")
+		elif deal.what == "peace":
+			_pack = "sandbag" if int(deal.get("gift", 0)) > 0 else ""  # дары в мешке
 		elif deal.what == "order":
 			_pack = (deal.sell as Dictionary).keys()[0] if i == 0 and not (deal.sell as Dictionary).is_empty() else ""  # пушку катят
 		else:
@@ -373,6 +375,8 @@ class Walker extends Brain:
 			match str(trek.deal.what):
 				"war":
 					return Lang.t("%s, идёт войной на деревню %s") % [q.pname, to]
+				"peace":
+					return Lang.t("%s, несёт в деревню %s предложение мира") % [q.pname, to]
 				"hands":
 					return Lang.t("%s, идёт помогать в деревню %s") % [q.pname, to]
 				"aid":

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Своих не бросают. Арг: l - погиб в глуши, хоронит отряд; o - двое и мало рук; d - погиб на палубе, в море; p - игрок один;
+## b - с рейда на берег: вопрос, шлюпка, могила, возврат; g - берег вплотную, по сходням; n - капитан молчит, утром в море; c - на чужом судне;
 ## s - запись посреди похорон, на суше и на палубе; f - игрок ушёл, вдали похоронили по часам.
 
 var T: Node
@@ -19,7 +20,7 @@ func run(t: Node, seed_v: int) -> void:
 	R.Y = Y
 	R.vil = G.folk.around(G.player.global_position, 1)[0]
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "lodpsf"
+	var only: String = a[3] if a.size() > 3 else "lodpsfbgnc"
 	for c in only:
 		match c:
 			"l":
@@ -34,6 +35,14 @@ func run(t: Node, seed_v: int) -> void:
 				await _saved()
 			"f":
 				await _far()
+			"b":
+				await _bank(false)
+			"g":
+				await _bank(true)
+			"n":
+				await _silent()
+			"c":
+				await _foreign()
 
 
 func _face(p: Vector3) -> void:
@@ -124,6 +133,7 @@ func _sea() -> void:
 	T.ok(on.size() >= 5, "команда на борту: %d" % on.size())
 	var got := _kill(s, s.mates.find(on[1]))
 	T.ok(s.burial.list.size() == 1 and s.burial.list[0].sea, "погиб %s, лежит на палубе" % got[0].name)
+	s.burial.list[0].ask = "sea"
 	Engine.time_scale = 4.0
 	var r := await _through(s, "left", 300.0)
 	Engine.time_scale = 1.0
@@ -216,6 +226,7 @@ func _saved() -> void:
 	await T.sec(0.2)
 	c.burial.restore(d.burial)
 	T.ok(await T.till(func() -> bool: return c.burial.of(c.burial.list[0].id) != null, 5.0), "после загрузки лежит на палубе")
+	c.burial.list[0].ask = "sea"
 	Engine.time_scale = 4.0
 	var r := await _through(c, "left", 200.0)
 	Engine.time_scale = 1.0
@@ -234,3 +245,136 @@ func _far() -> void:
 	G.sky.time += 0.2
 	T.ok(await T.till(func() -> bool: return s.burial.list.is_empty(), 20.0), "похоронили без нас")
 	T.ok(G.folk.graves.lone.size() == had + 1, "крест стоит")
+
+
+func _drop(s: Squad) -> void:
+	var v := s.vessel
+	v.lost = true
+	s.mates.clear()
+	s.vessel = null
+	v.queue_free()
+	await T.sec(1.0)
+
+
+## Велели на берег: тело несут с судна, хоронят на суше, и все возвращаются. close - судно стоит у самого берега.
+func _bank(close: bool) -> void:
+	print("  на берег, ", "по сходням" if close else "шлюпкой")
+	var s: Squad = await _ship()
+	G.sky.time = floorf(G.sky.time) + 1.0 + 9.0 / 24.0
+	var v := s.vessel
+	s.store["cloth"] = 3
+	s.store["rope"] = maxi(3, s.count("rope"))
+	s.store["stone"] = 3
+	var by := s.bank()
+	if by == Vector3.INF:
+		T.ok(false, "берега у судна нет")
+		return
+	if close:
+		# Бортом к берегу, на расстоянии доски: дно здесь ни при чём, проверяем дорогу.
+		var o := (v.global_position - by) * Vector3(1, 0, 1)
+		var to := by + o.normalized() * (v._wide * 0.5 + 4.5)
+		v.global_transform = Transform3D(Basis(Vector3.UP, atan2(o.x, o.z) + PI * 0.5), Vector3(to.x, v.global_position.y, to.z))
+		v.freeze = true
+		G.player.global_position = v.global_transform * (Mate.on_deck(v, Vector3.ZERO) + Vector3(0, 0.4, 0))
+		await T.sec(3.0)
+	var had := G.folk.graves.lone.size()
+	var n := s.mates.size()
+	var got := _kill(s, s.mates.find(s.mates.filter(func(m: Dictionary) -> bool: return s._aboard(s.person(m)) and m.role != "helm")[0]))
+	var id: int = s.burial.list[0].id
+	Engine.time_scale = 4.0
+	var r := await _through(s, "rest", 200.0)
+	T.ok(r.ok, "зашит и ждёт: %s" % str(r.saw))
+	T.ok(await T.till(func() -> bool: return str(s.burial.list[0].get("ask", "")) == "wait", 120.0), "старший спросил")
+	T.ok(await T.till(func() -> bool: return G.folk.report.now.get("step", "") == "say" and str(G.folk.report.now.key).begins_with("burial"), 60.0), "подошёл и ждёт ответа")
+	G.player.acts.list.clear()
+	G.folk.report.hail(G.player.acts)
+	var say := G.player.acts.list.filter(func(a: Dictionary) -> bool: return Lang.like(a.n, "На берег"))
+	T.ok(say.size() == 1, "есть ответ «На берег»")
+	if say.is_empty():
+		return
+	(say[0].fn as Callable).call()
+	T.ok(s.burial.list[0].ask == "shore", "велено на берег")
+	r = await _through(s, "gone", 260.0)
+	var want := ["heave", "bridge"] if close else ["heave", "hoist", "embark", "ride"]
+	T.ok(r.ok and want.all(func(k: String) -> bool: return k in r.saw), "с палубы на берег: %s" % str(r.saw))
+	T.ok(float(r.jump) < 1.6, "тело не прыгало: %.2f" % r.jump)
+	T.ok(s.burial.list.size() == 1 and not s.burial.list[0].sea, "дальше хоронят на суше")
+	if s.burial.list.is_empty() or s.burial.of(id) == null:
+		Engine.time_scale = 1.0
+		return
+	r = await _through(s, "left", 400.0)
+	T.ok(r.ok and ["carry", "lower", "fill", "cross", "stand"].all(func(k: String) -> bool: return k in r.saw), "могила: %s" % str(r.saw))
+	T.ok(G.folk.graves.lone.size() == had + 1 and str(G.folk.graves.lone[-1].n) == str(got[0].name), "крест с именем на берегу")
+	T.ok(await T.till(func() -> bool: return not s.ashore and s.boats.is_empty() and s.mates.all(func(m: Dictionary) -> bool: return s.person(m) == null or s._aboard(s.person(m))), 260.0), "все вернулись на судно")
+	T.ok(s.mates.size() == n - 1, "никто не потерялся: %d" % s.mates.size())
+	Engine.time_scale = 1.0
+	await _drop(s)
+
+
+## Не ответили до утра - провожают в море.
+func _silent() -> void:
+	print("  капитан молчит")
+	var s: Squad = await _ship()
+	G.sky.time = floorf(G.sky.time) + 1.0 + 9.0 / 24.0
+	_kill(s, 1)
+	Engine.time_scale = 4.0
+	var r := await _through(s, "rest", 200.0)
+	await T.till(func() -> bool: return str(s.burial.list[0].get("ask", "")) == "wait", 120.0)
+	var due: float = s.burial.list[0].get("due", 0.0)
+	T.ok(due > G.sky.time + 0.5, "ждут до утра")
+	await T.sec(20.0)
+	T.ok(s.burial.list.size() == 1 and s.burial.of(s.burial.list[0].id).stage == "rest", "днём не торопят")
+	G.sky.time = due + 0.02
+	r = await _through(s, "left", 260.0)
+	Engine.time_scale = 1.0
+	T.ok(r.ok and "tip" in r.saw, "утром проводили в море: %s" % str(r.saw))
+	await _drop(s)
+
+
+## Чужое судно рядом: двое своих зашивают погибшего и опускают за борт.
+func _foreign() -> void:
+	print("  на чужом судне")
+	var s: Squad = await _ship()
+	G.sky.time = floorf(G.sky.time) + 1.0 + 9.0 / 24.0
+	var k := Skipper.new()
+	G.folk.add_child(k)
+	k.home = G.folk.seas
+	k.launch(s.vessel.global_position + Vector3(38, 0, 0), s.vessel)
+	k._wait = 900.0
+	k._said = true
+	await T.sec(6.0)
+	var men := k.men.filter(func(q: Variant) -> bool: return is_instance_valid(q))
+	T.ok(men.size() == 4, "на торговце четверо")
+	if men.size() < 4:
+		return
+	var o: Person = men[2]
+	G.player.set_physics_process(false)
+	o.hurt(999.0, o.global_position, null)
+	await T.sec(1.5)
+	var r: Farewell.Rite = null
+	for x in G.folk.farewell.list:
+		if x is Shipmates:
+			r = x
+	T.ok(r != null, "лежит на палубе")
+	if r == null:
+		return
+	var ref: WeakRef = weakref(r)
+	var saw := []
+	Engine.time_scale = 3.0
+	T.ok(await T.till(func() -> bool:
+		var x: Shipmates = ref.get_ref() as Shipmates
+		if x == null or x.is_queued_for_deletion():
+			return true
+		if is_instance_valid(x._deck):
+			G.player.global_position = x._deck.global_position + Vector3(12, 6, 12)
+			_face(x.global_position)
+		if saw.is_empty() or saw[-1] != x.stage:
+			saw.append(x.stage)
+			print("      ", x.stage, " ", x.broke)
+		return false, 160.0), "проводили")
+	T.ok(["wrap", "sew", "grip", "rail", "word", "tip", "stow"].all(func(q: String) -> bool: return q in saw), "по порядку: %s" % str(saw))
+	T.ok(await T.till(func() -> bool: return men.all(func(q: Variant) -> bool: return not is_instance_valid(q) or q.dead or q.brain is Skipper.Deckhand), 40.0), "и вернулись на места")
+	Engine.time_scale = 1.0
+	G.player.set_physics_process(true)
+	k._leave()
+	await _drop(s)
