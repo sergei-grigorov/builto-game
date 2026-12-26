@@ -44,6 +44,7 @@ float level_at(vec3 look, float dist, vec3 n, float zoom, float rows) {
 
 /// Солнце на земле с мягким краем тени: две пробы наискось.
 float sun_on(vec2 at, float y) {
+	if (sun_light.g < 0.0005) return 0.0; // в пещере солнца нет: ни тень, ни блик искать незачем
 	const vec2 d = vec2(0.0009, 0.0005);
 	vec2 q = textureLod(shade_map, at + d, 0.0).rg + textureLod(shade_map, at - d, 0.0).rg;
 	float over = (q.y / max(q.x, 0.04) - 0.5) * 64.0 + shade_y0 - y - 0.1;

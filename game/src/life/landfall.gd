@@ -4,7 +4,6 @@ extends RefCounted
 ## тело спускают на верёвках в шлюпку, у причала и у крутого берега несут по сходням. Дальше обычная могила отряда, см. Farewell.Rite,
 ## и все возвращаются на судно. Молчит капитан до утра, штормит, не на чем или некому везти - провожают в море.
 
-const ON := true  # false - берега не предлагают, всех провожают в море
 const FAR := 1100.0  # дальше этого берег не ищут: полсуток хода
 const PARTY := 5  # гребцы и двое с лопатами
 const GAP := 2.0  # между теми, кто несёт
@@ -34,8 +33,6 @@ func _init(of: Burial.Deck) -> void:
 func tick() -> String:
 	var r := d.rec
 	var s := d.crew
-	if not ON:
-		r.ask = "sea"
 	if not r.has("due"):
 		var due := floorf(G.sky.time) + 6.6 / 24.0
 		while due < G.sky.time + 0.1:

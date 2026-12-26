@@ -442,6 +442,30 @@ var _veiled: Array[MeshInstance3D] = []  # деревья рядом с игро
 var _veil_t := 0.0
 
 
+static var _skirts: Dictionary = {}  # модель -> радиус хвои по высоте, через SKIRT метров
+const SKIRT := 0.25
+
+## Как далеко от ствола достаёт хвоя на этой высоте, в мерках модели.
+static func _skirt(name: String, y: float) -> float:
+	if not _skirts.has(name):
+		var a := G.mesh(name).surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var kind: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var out := PackedFloat32Array()
+		out.resize(80)
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+		for t in range(0, idx.size(), 3):
+			if roundi(kind[idx[t]].x) < 1 or roundi(kind[idx[t]].x) > 3:
+				continue
+			var p := [v[idx[t]], v[idx[t + 1]], v[idx[t + 2]]]
+			var far := maxf(Vector2(p[0].x, p[0].z).length(), maxf(Vector2(p[1].x, p[1].z).length(), Vector2(p[2].x, p[2].z).length()))
+			for k in range(clampi(floori(minf(p[0].y, minf(p[1].y, p[2].y)) / SKIRT), 0, 79), clampi(floori(maxf(p[0].y, maxf(p[1].y, p[2].y)) / SKIRT), 0, 79) + 1):
+				out[k] = maxf(out[k], far)
+		_skirts[name] = out
+	var k := floori(y / SKIRT)
+	return _skirts[name][k] if k >= 0 and k < 80 else 0.0
+
+
 ## Деревья, до кроны которых рукой подать, рисует свой материал: у него листва вплотную к глазам тает, и в ель можно зайти.
 ## Из общего множества такое дерево на это время пропадает - по месту, см. near_a в leaf.gdshaderinc.
 func _veil(eye: Vector3) -> void:
@@ -456,7 +480,7 @@ func _veil(eye: Vector3) -> void:
 					continue
 				var far := G.flat(it.p - eye).length() - float(CROWN.get(d.m, 1.5)) * float(it.s)
 				if far < 1.6 and absf(it.p.y - eye.y) < 12.0:
-					near.append([far, _mesh_name(d, it, 0), item_xf(it)])
+					near.append([far, _mesh_name(d, it, 0), item_xf(it), d.m in ["fir", "pine"]])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var at := PackedVector2Array()
 	for i in 4:
@@ -464,6 +488,7 @@ func _veil(eye: Vector3) -> void:
 			at.append(Vector2(1e9, 1e9))
 			if i < _veiled.size():
 				_veiled[i].visible = false
+				_veiled[i].set_meta("into", 0.0)
 			continue
 		if i >= _veiled.size():
 			var n := MeshInstance3D.new()
@@ -474,6 +499,12 @@ func _veil(eye: Vector3) -> void:
 		_veiled[i].mesh = G.mesh(near[i][1])
 		_veiled[i].transform = near[i][2]
 		_veiled[i].visible = true
+		# Снаружи хвоя сплошная. А когда глаза внутри конуса, ярусы проходят у самого лица: ветви рядом тают, ствол стоит.
+		var o := (near[i][2] as Transform3D).affine_inverse() * eye
+		var into := smoothstep(-0.05, 0.30, _skirt(near[i][1], o.y) - Vector2(o.x, o.z).length()) if near[i][3] else 0.0
+		into = move_toward(float(_veiled[i].get_meta("into", 0.0)), into, 0.25)
+		_veiled[i].set_meta("into", into)
+		_veiled[i].set_instance_shader_parameter("into", into)
 		at.append(G.flat((near[i][2] as Transform3D).origin))
 	var m := G.mat("leaf:0")
 	m.set_shader_parameter("near_a", Vector4(at[0].x, at[0].y, at[1].x, at[1].y))

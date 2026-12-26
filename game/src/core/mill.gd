@@ -17,8 +17,9 @@ static var _over := false
 static func add(fn: Callable, line: int) -> void:
 	if _hands.is_empty():
 		_over = false
+		var alone := DisplayServer.get_name() == "headless"  # запасной рисовальщик движка не терпит, когда сетки заводят сразу несколько потоков
 		for q: int in [PLAIN, LONG, RUSH, QUICK]:
-			for i in 1 if q == QUICK or q == PLAIN and OS.get_processor_count() < 6 else 2:
+			for i in 1 if q == QUICK or q == PLAIN and OS.get_processor_count() < 6 or alone else 2:
 				var t := Thread.new()
 				t.start(_work.bind(q))
 				_hands.append(t)

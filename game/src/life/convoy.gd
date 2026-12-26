@@ -1728,6 +1728,7 @@ func alarm(m: Dictionary) -> void:
 	var sea := c.how(m) != "rope"
 	_let_go(r)
 	_step(r, "run")
+	r.pace.clear()
 	r.from = c.s.vessel.global_position if sea else from
 	var q := body(m)
 	if q is Person:
@@ -1774,7 +1775,8 @@ func _pursue(r: Run, dt: float) -> void:
 		return
 	for o: Dictionary in r.hunters:
 		var q := c.s.person(o)
-		if q and q.global_position.distance_to(p.global_position) < 1.5:
+		# Связанный сидит среди лежанок: вплотную не подойти, а рукой достать можно.
+		if q and r.there("hunt%d" % r.hunters.find(o), q, q.global_position.distance_to(p.global_position), 1.5, dt) and (q.global_position.distance_to(p.global_position) < 1.5 or Vector3(p.get("velocity")).length() < 1.0 and Chase.open(q, p.global_position)):
 			_retaken(r)
 			return
 	if r.t > 70.0:

@@ -124,7 +124,6 @@ static func lay(mi: MeshInstance3D, tiles: Array) -> void:
 		o.set_meta("cell", t[0])
 		o.set_meta("walls", t[3])
 		o.material_override = G.mat(str(t[2]) + ":fine")
-		o.sorting_offset = 40.0  # сначала камни, потом земля под ними: закрытое не красится дважды
 		Shade.cast(o, false)
 		mi.add_child(o)
 
