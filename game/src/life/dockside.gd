@@ -403,7 +403,7 @@ func tick(dt: float) -> void:
 	if not _hire.is_empty() and _hired == 0:
 		_hired = 3
 		var next: Callable = _hire.pop_front()
-		if next.is_valid() and is_instance_valid(next.get_object()):  # лодка, что звала гребца, могла уже уйти из мира
+		if next.is_valid():  # лодка, что звала гребца, могла уже уйти из мира
 			next.call()
 	for n: Variant in tenders:
 		if is_instance_valid(n) and (n as Tender).done:
