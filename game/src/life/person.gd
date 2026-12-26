@@ -432,8 +432,6 @@ func _physics_process(dt: float) -> void:
 	var sp := 0.0
 	var p := G.player
 	var d := global_position.distance_to(p.global_position)
-	if d < 1.2 and state != "sleep":
-		_off_eyes(dt)
 	if not _way.is_empty():
 		if (brain == null or _exit) and not dead:
 			_tread(dt, d)
@@ -764,24 +762,6 @@ func _crawl(dt: float, sp: float, dist: float) -> void:
 		var h := global_transform * Vector3(0.22 if _oar > PI else -0.22, top + 0.02, -1.25)
 		Fx.burst(h, Color("e4f3f4"), 4, 1.1, 0.03)
 		G.snd.any("splash", 3, h, -20.0)
-
-
-const EYES := 0.52  # ближе этого голова уже в глазах у игрока
-
-
-## Чем бы ни был занят, в самое лицо игроку не лезет: сдвигается на полшага, если есть куда.
-func _off_eyes(dt: float) -> void:
-	var p := G.player
-	var v := (global_position - p.global_position) * Vector3(1, 0, 1)
-	if v.length() >= EYES or absf(global_position.y - p.global_position.y) > 1.2 or p.vehicle != null or p.deck != null or p.rest != "" or collision_layer == 0:
-		return
-	var out := v.normalized() if v.length() > 0.04 else global_basis.x
-	for a: float in [0.0, 0.9, -0.9, 1.6, -1.6]:
-		var w := out.rotated(Vector3.UP, a)
-		var c := global_position + Vector3(0, 0.7, 0)
-		if G.ray(c, c + w * 0.4, G.SOLID, [get_rid()]).is_empty():
-			global_position += w * minf(EYES - v.length() + 0.02, 1.6 * dt)
-			return
 
 
 const SHOULDER := 0.62  # ближе друг к другу не стоят
