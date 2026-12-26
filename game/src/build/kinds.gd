@@ -19,7 +19,7 @@ static var NAME: Dictionary = Lang.deep({
 	"bark": "Барк", "cat": "Угольщик", "merchant": "Торговый корабль",
 	"corvette": "Корвет", "frigate28": "Фрегат, 28 пушек", "frigate38": "Фрегат, 38 пушек", "frigate44": "Фрегат, 44 пушки",
 	"indiaman": "Индиаман, 2 палубы", "indiaman3": "Индиаман, 3 палубы", "indiaman4": "Индиаман, 4 палубы",
-	"liner50": "Линейный 4-го ранга", "liner64": "Линейный 3-го ранга, малый", "liner74": "Линейный 3-го ранга", "liner80": "Линейный 3-го ранга, большой", "liner2": "Линейный 2-го ранга", "liner1": "Линейный 1-го ранга",
+	"liner50": "4-й ранг, 50 пушек", "liner64": "3-й ранг, 64 пушки", "liner74": "3-й ранг, 74 пушки", "liner80": "3-й ранг, 80 пушек", "liner2": "2-й ранг, 90 пушек", "liner1": "1-й ранг, 100 пушек",
 })
 
 const LIST: Dictionary = {
@@ -220,7 +220,7 @@ static func guns(o: Dictionary) -> int:
 	var n := 0
 	for q: Variant in o.get("ports", []):
 		n += maxi(0, int(q)) * 2
-	for q: Dictionary in Draft.storeys(o, "aft") + Draft.storeys(o, "fore"):
+	for q: Dictionary in Draft.storeys(o, "fore"):
 		n += maxi(0, int(q.get("ports", 0))) * 2
 	return n if not "guns" in o.get("none", []) else 0
 

@@ -19,8 +19,8 @@ var freight: Array = []  # груз лагеря для трюма: [[вещь, 
 var trip := false  # рейс с грузом: туда и обратно, без высадки команды
 var crowd: Array = []  # рядовые в шлюпке, см. Passage
 var oar: Array = []  # рядовые на вёслах, если старших в ней нет
+var hands: Array = []  # старшие на вёслах, пока возят рядовых
 var at_ship := true
-var shuttle := false  # возит рядовых с берега, пока все не на борту
 var _dolls: MeshInstance3D = null
 var _all: Array = []  # кто закреплён за шлюпкой, пока гребёт часть людей
 var _pile: Node3D = null
@@ -222,10 +222,20 @@ func _physics_process(dt: float) -> void:
 				_step = "land"
 				_t = 0.0
 				at_ship = false
+				if not crowd.is_empty() and men.is_empty() and s.passage.quota > 0:
+					oar = crowd.slice(0, 2)  # эти двое гребут, пока не перевезут всех
+					crowd = crowd.slice(2)
+				s.passage._deliver(crowd, true, global_position)
+				crowd = []
+				doll()
+				if s.passage.mode == "out" and s.passage.quota > 0 and errand.is_empty() and not trip and not men.is_empty():
+					hands = men.slice(0, 2)
 				_out()
+				if not hands.is_empty() or not oar.is_empty():
+					s.passage.join(self)
 				return
 			_move(_way[0], dt)
-		"sit", "carry":
+		"hands", "sit", "carry":
 			s.passage.drive(self, dt)
 		"land":
 			pass  # лежит на песке и ждёт
@@ -306,9 +316,9 @@ func _put(p: Vector3, yaw: float) -> void:
 
 ## Место в шлюпке; пусто - человек ходит сам.
 func seat(m: Dictionary) -> Array:
-	if _step in ["land", "board"]:
+	if _step in ["land", "board", "hands"]:
 		return []
-	var i := men.find(m)
+	var i := men.find(m) if hands.is_empty() else hands.find(m)
 	if i < 0 or _seats.is_empty():
 		return []
 	var a: Array = _seats[i % _seats.size()]
@@ -325,7 +335,7 @@ func doll() -> void:
 	if n == 0 or _seats.is_empty():
 		return
 	var u := Shaped.Soup.new()
-	var from := men.size()
+	var from := hands.size() if not hands.is_empty() else men.size()
 	for i in n:
 		var a: Array = _seats[mini(from + i, _seats.size() - 1)]
 		Skiff.figure(u, (a[0] as Vector3) - Vector3(0, 0.10, 0) + Vector3(0, 0, 0.35 * maxi(0, from + i - _seats.size() + 1)), PI if a[1] else 0.0, false, i + slot)
@@ -359,7 +369,7 @@ func _out() -> void:
 	var d := ((land - global_position) * Vector3(1, 0, 1)).normalized()
 	for i in men.size():
 		var q := s.person(men[i])
-		if q == null:
+		if q == null or men[i] in hands:
 			continue
 		var p := land + d.cross(Vector3.UP) * ((i % 3 - 1) * 1.3 + slot * 3.0) + d * (i / 3) * 1.3
 		p.y = G.world.top(p.x, p.z) + 0.1

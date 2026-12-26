@@ -37,8 +37,8 @@ const RATED: Dictionary = {
 	"liner74": {"name": "liner", "l": 51.0, "b": 14.3, "tiers": [14, 11], "orlop": true, "fc": 3, "qg": 5, "poop": true, "gallery": [2, 3], "figure": "figure_eagle"},
 	"liner64": {"name": "liner", "gap": 1.51, "l": 48.5, "b": 13.5, "tiers": [13, 11], "orlop": true, "fc": 2, "poop": true, "gallery": [2, 3], "figure": "figure_eagle"},
 	"liner50": {"name": "liner", "gap": 1.64, "l": 44.5, "b": 12.3, "tiers": [11, 9], "orlop": true, "fc": 2, "poop": true, "gallery": [2, 3], "figure": "figure_eagle"},
-	"liner80": {"name": "liner", "l": 59.0, "b": 15.3, "tiers": [15, 14], "orlop": true, "fc": 3, "qg": 8, "poop": true, "hull": 2, "gallery": [2, 3], "figure": "figure_horse"},
-	"frigate28": {"name": "liner", "gap": 1.22, "l": 36.0, "b": 10.3, "tiers": [12], "orlop": true, "fc": 0, "qg": 2, "qd": -0.12, "hull": 2, "sill": 2.1, "gallery": [1, 1], "figure": "figure_horse"},
+	"liner80": {"name": "liner", "l": 59.0, "b": 15.3, "tiers": [15, 14], "orlop": true, "fc": 3, "qg": 6, "poop": true, "hull": 2, "gallery": [2, 3], "figure": "figure_horse"},
+	"frigate28": {"name": "liner", "gap": 1.22, "l": 36.0, "b": 10.3, "tiers": [12], "orlop": true, "fc": 0, "qd": -0.12, "hull": 2, "sill": 2.1, "gallery": [1, 1], "figure": "figure_horse"},
 	"frigate38": {"name": "liner", "gap": 1.33, "l": 46.0, "b": 12.0, "tiers": [14], "orlop": true, "fc": 2, "qg": 3, "qd": -0.10, "hull": 2, "sill": 2.1, "gallery": [1, 2], "figure": "figure_horse"},
 	"frigate44": {"name": "liner", "gap": 1.43, "l": 53.0, "b": 13.3, "tiers": [15], "orlop": true, "fc": 3, "qg": 4, "qd": -0.08, "hull": 2, "sill": 2.2, "gallery": [1, 3], "figure": "figure_eagle"},
 }

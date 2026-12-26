@@ -189,7 +189,7 @@ func can_hire(q: Person) -> String:
 	if G.folk.elder.is_chief(q):
 		return Lang.t("Я здесь старший, мне людей не бросить")
 	if Complement.crowded(self):
-		return Lang.t("%s: %d человек, больше не взять") % [word(), heads()]
+		return Lang.t("%s: %d человек. За большим числом уже не уследить") % [word(), heads()]
 	if int(q.village.rep) < 10:
 		return Lang.t("Своих с тобой не отпустим: помним, как ты с людьми обошёлся") if q.village.has("bitter") else Lang.t("Сначала помоги деревне: нам нужно доверие")
 	if Kin.is_old(q.village, q.index):
@@ -398,6 +398,10 @@ func order(m: Dictionary, job: String, all := false, at := Vector3.INF) -> void:
 				_hail(q)
 			else:
 				_free(q)
+	if all and only.is_empty():
+		for o: Dictionary in rest:
+			if not sea or o.get("ashore", false):
+				o.job = job
 	if at != Vector3.INF:
 		depot = at
 	elif not job in ["follow", "stay", "guard"] and (depot == Vector3.INF or camp.is_empty() and depot.distance_to(G.player.global_position) > 60.0):
@@ -650,7 +654,7 @@ func _posts() -> void:
 func _muster(m: Dictionary, q: Person) -> void:
 	var near := vessel.global_position.distance_to(G.player.global_position) < 110.0
 	if q == null:
-		if not near or not G.folk.knows(m.village):
+		if not near or not G.folk.villages.has(m.village):
 			return
 		var b := Mate.new()
 		b.m = m
@@ -693,7 +697,7 @@ func _supply(m: Dictionary) -> void:
 
 
 func _bring(m: Dictionary) -> void:
-	if not G.folk.knows(m.village):
+	if not G.folk.villages.has(m.village):
 		return
 	if m.job in ["ship", "timber"] and yard.host_far():
 		return  # остались у стапеля: там работа идёт по часам
@@ -2440,11 +2444,6 @@ func roads(v: Dictionary = {}) -> String:
 	return Lang.t("Идём на рейд, там отдадим якорь")
 
 
-## Где сейчас этот человек.
-func depot_at(m: Dictionary) -> Vector3:
-	return G.vec(m.at)
-
-
 ## Построить базовую шлюпку: на берегу она встанет у воды, на судне ляжет в запас и сойдёт на воду, когда понадобится.
 func build_boat() -> String:
 	var v := vessel if sea and is_instance_valid(vessel) and not ashore else null
@@ -2552,9 +2551,7 @@ func aimed_bank() -> Vector3:
 	return Vector3.INF
 
 
-var landing := 24  # скольких пускают на берег
-var pick := ""  # кого в первую очередь: guns, sail или всех подряд
-var beached := 0  # сколько шлюпок лежало на песке, когда записывали
+var landing := 999  # скольких рядовых пускают на берег
 
 
 func _go_ashore() -> String:
@@ -2571,12 +2568,7 @@ func _go_ashore() -> String:
 	var men := mates.duplicate()
 	var rank := {"helm": 0, "guard": 1, "gun": 2, "look": 3}
 	men.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(rank.get(a.role, 9)) > int(rank.get(b.role, 9)))
-	if pick != "":
-		var first := {"guns": ["gun", "guard"], "sail": ["sail", "look"]}[pick] as Array
-		men = men.filter(func(m: Dictionary) -> bool: return m.role in first) + men.filter(func(m: Dictionary) -> bool: return not m.role in first)
-	# Караул: каждый четвёртый, а где на борту остаются рядовые, сойти могут и все старшие, кроме рулевого.
-	var stay := 0 if men.size() < 3 else 1 if passage.aboard().size() >= int(Complement.of(vessel).low) else maxi(1, roundi(men.size() * 0.25))
-	stay = maxi(stay, men.size() - mini(landing, Complement.BAND))
+	var stay := 0 if men.size() < 3 else maxi(1, roundi(men.size() * 0.25))
 	# Кто под стражей, того конвой привезёт следом: до тех пор он на судне, и с ним двое. См. Convoy.
 	var bad := men.filter(func(m: Dictionary) -> bool: return m.has("held"))
 	if not bad.is_empty():
@@ -2589,13 +2581,14 @@ func _go_ashore() -> String:
 	if not close and Passage.storm():
 		_then = "shore"
 		return Lang.t("Шторм: шлюпки не спустить. Стихнет - пойдём на берег")
-	if close:
-		return _by_gang(at, men, going)
+	# Из рядовых на судне тоже остаётся вахта.
+	var troop := mini(landing, rest.size() - maxi(ceili(rest.size() * 0.15), mini(2, rest.size()))) if not rest.is_empty() else 0
+	passage.send(troop, close)
 	var made := count("boat")
-	var real := boat_for(going)
+	var real := boat_for(going + (0 if close else troop))
 	made = count("boat") - made
 	var have := real.size()
-	if have == 0:
+	if have == 0 and not close:
 		return Lang.t("Шлюпок на борту нет, и плот связать не из чего: нужны 5 брёвен или 12 досок и верёвка в трюме")
 	vessel.moored = true
 	ashore = true
@@ -2604,7 +2597,7 @@ func _go_ashore() -> String:
 	hold_full = false
 	_leave = false
 	var i := 0
-	for k in have:
+	for k in maxi(have, 1 if close else 0):
 		var who := []
 		while who.size() < Lighter.room(real[k] if k < real.size() else null) and i < going:
 			var m: Dictionary = men[i]
@@ -2619,51 +2612,37 @@ func _go_ashore() -> String:
 			b.ship = null
 			b.post = {}
 			who.append(m)
-		if who.is_empty():
+		var more := passage._take(Lighter.room(real[k] if k < real.size() else null) - who.size()) if not close else []
+		if who.is_empty() and more.is_empty():
 			break
 		var l := Lighter.launch(self, who, at, k, real[k] if k < real.size() else null)
+		l.crowd = more
+		l.doll()
 		boats.append(l)
 		if k == 0 and G.player.deck == vessel:
 			l._take_me()
 	for k in range(i, men.size()):
 		men[k].watch = true
-	var left := men.size() - i + passage.aboard().size()
+	var left := men.size() - i
 	var rafts := boats.filter(func(l: Lighter) -> bool: return not l.raft.is_empty()).size()
 	if rafts > 0:
 		return Lang.t("Вяжем плоты: %d, потом бросим их на воде. На судне %s") % [rafts, Lang.t("никого") if left <= 0 else Lang.t("караул, %d чел.") % left]
 	return Lang.t("Спускаем шлюпки: %d%s. На судне %s") % [boats.size(), Lang.t(", из них сколотили: %d") % made if made > 0 else "", Lang.t("никого") if left <= 0 else Lang.t("караул, %d чел.") % left]
 
 
-## У причала сходят по доске, один за другим.
-func _by_gang(at: Vector3, men: Array, going: int) -> String:
-	vessel.moored = true
-	ashore = true
-	depot = at
-	alert = ""
-	hold_full = false
-	_leave = false
-	var side := (at - vessel.global_position).cross(Vector3.UP).normalized()
-	for i in men.size():
-		var m: Dictionary = men[i]
-		m.watch = i >= going
-		var q := person(m)
-		if m.watch or q == null:
-			continue
-		m.job = "follow"
-		_free(q)
-		var p := at + side * ((i % 5 - 2) * 0.9) + side.cross(Vector3.UP) * (i / 5) * 0.9
-		p.y = G.world.top(p.x, p.z) + 0.1
-		(q.brain as Mate).gang = {"ship": vessel, "on": false, "p": p}
-	return Lang.t("Сходим по сходням: %d. На судне караул, %d чел.") % [going, men.size() - going + passage.aboard().size()]
-
-
 ## Все на борт: к шлюпкам, на вёслах к судну, шлюпки поднять.
 func _go_aboard(with_me: bool) -> String:
+	if is_instance_valid(vessel) and offshore() and Passage.storm():
+		_then = "aboard"
+		return Lang.t("Шторм: к судну на шлюпках не дойти. Стихнет - вернёмся")
+	var many := passage.bring(with_me)
+	if many != "":
+		if not camp.is_empty():
+			strike_camp()
+		goal = {}
+		return many
 	if not ashore and mates.all(func(m: Dictionary) -> bool: return person(m) == null or _aboard(person(m))):
 		return Lang.t("Все на борту")
-	var no := passage.board(with_me)
-	if no != "":
-		return no
 	if not camp.is_empty():
 		strike_camp()
 	ashore = false
@@ -2671,6 +2650,16 @@ func _go_aboard(with_me: bool) -> String:
 	for m: Dictionary in mates:
 		m.erase("watch")
 	var out := mates.filter(func(m: Dictionary) -> bool: return person(m) != null and not _aboard(person(m)))
+	# После загрузки игры шлюпок на песке нет: ставим заново.
+	if boats.is_empty():
+		var at := depot if depot != Vector3.INF and depot.distance_to(vessel.global_position) < 120.0 else bank()
+		if at == Vector3.INF:
+			at = G.player.global_position
+		for k in ceili(out.size() / float(Lighter.SEATS)):
+			var l := Lighter.launch(self, [], at, k, null if hoists() or k < count("boat") or not _stowed().is_empty() else Rafting.bundle())
+			l._put(l._shore() + Vector3(0, -0.1, 0), 0.0)
+			l._step = "land"
+			boats.append(l)
 	for l in boats:
 		l.men = []
 	# Арестант с конвоем садится в одну шлюпку, остальные - где есть место.
@@ -2681,10 +2670,8 @@ func _go_aboard(with_me: bool) -> String:
 	out = first + out.filter(func(o: Dictionary) -> bool: return not o in first)
 	for i in out.size():
 		var k := 0
-		while k < boats.size() and boats[k].men.size() + boats[k].oar.size() >= boats[k]._seats.size():
+		while k < boats.size() - 1 and boats[k].men.size() >= boats[k]._seats.size():
 			k += 1
-		if k >= boats.size():
-			break  # остальных возьмут следующей ходкой
 		boats[k].men.append(out[i])
 	for k in boats.size():
 		boats[k].trip = false
@@ -2976,19 +2963,13 @@ func save() -> Dictionary:
 	var held := in_hand()
 	for id: String in held:
 		store[id] = int(store.get(id, 0)) + int(held[id])
-	return {"recoat": recoat.save(), "name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "beached": boats.filter(func(l: Lighter) -> bool: return l._step == "land").size(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
+	return {"recoat": recoat.save(), "name": name, "loan": loan, "scant": scant, "known": known, "mates": mates.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "ranks": ranks.save(), "passage": passage.save(), "store": store, "depot": G.arr(depot) if depot != Vector3.INF else [], "ship": G.arr(_vessel_at) if _vessel_at != Vector3.INF else [], "canvas": canvas, "task": task, "ashore": ashore, "scaf": {"o": scaf.get("o", {}), "rid": scaf.get("rid", 0), "at": G.arr(scaf.at), "l": scaf.l} if scaf.has("at") else {}, "goal": goal, "mine": mine, "deals": deals.map(func(o: Dictionary) -> Dictionary: return {"no": o.no, "id": o.id, "n": o.n, "k": o.k, "got": o.got, "work": o.work, "stock": o.get("stock", 0)}), "gifts": gifts, "yard": yard.save(), "cabins": cabins.save(), "mend": mend.save(), "stock": stock.save(), "breaker": breaker.save(), "strip": strip.save(), "court": court.save(), "trade": trade.save(), "vigil": vigil.save(), "halt": halt.save(), "rafts": over.rafts.duplicate(true), "trips": trips.save(), "foray": foray.save(), "plot": RaftOrder.save(self), "camp": {"at": G.arr(camp.at), "huts": camp.huts, "fire": camp.fire, "lent": camp.get("lent", false)} if not camp.is_empty() else {}}
 
 
 func restore(d: Dictionary) -> void:
 	mates = d.get("mates", [])
 	ranks.restore(d.get("ranks", {}))
 	passage.restore(d.get("passage", {}))
-	beached = int(d.get("beached", 1 if d.get("ashore", false) else 0))
-	# В старых записях отряд бывал и больше: лишние ждут в лагере, пока их не возьмёт судно.
-	while not sea and mates.size() > Complement.BAND:
-		var m: Dictionary = mates.pop_back()
-		m.ashore = true
-		rest.append(m)
 	name = d.get("name", "")
 	loan = d.get("loan", "")
 	scant = d.get("scant", false)

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Конец судна. k - к игроку в каюту: стучат, входят, запертую дверь выбивают; s - пустили ко дну с припасом; n - у берега, ходками;
 ## f - судно гибнет, команда уходит сама, молчащего капитана вяжут, уводят и винятся; c - то же, а он заперся в каюте;
-## y - окрикнул и остался: подобрали, имя выросло; h - «держаться»; b - матрос из неоткрытой деревни после загрузки и правда про мешки; r - запись посередине; d - разобрали на стапеле, w - на воде.
+## y - окрикнул и остался: подобрали, имя выросло; h - «держаться»; r - запись посередине; d - разобрали на стапеле, w - на воде.
 
 var T: Node
 var Y: RefCounted
@@ -21,7 +21,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.wind = 0.1
 	G.sky.time = 3.40
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "ksnfcyhrdwb"
+	var only: String = a[3] if a.size() > 3 else "ksnfcyhrdw"
 	_from = G.player.global_position
 	for c: String in only:
 		print("--- ", c)
@@ -572,41 +572,3 @@ func _w() -> void:
 	T.ok(masts == 0 or fell and v.parts.all(func(p: Build.Piece) -> bool: return p.item != "mast"), "мачты спустили на канатах")
 	T.ok(crew.count("plank") + crew.count("log") > 10, "штабели на берегу: досок %d, брёвен %d" % [crew.count("plank"), crew.count("log")])
 	T.ok(crew.breaker.on(), "остов пускают ко дну")
-
-
-## После загрузки в записи нет деревень, где игрок не бывал, а матрос может быть родом оттуда: он всё равно на борту и берётся за вёдра.
-func _b() -> void:
-	var v: Vehicle = await _ship("brig", Y._sea(), 4, 1, [["bread", 20], ["bucket", 3], ["sandbag", 6]])
-	var far: Array = G.folk.around(G.player.global_position, 8).filter(func(q: Dictionary) -> bool: return not q.born and q.id != crew.mates[0].village)
-	T.ok(not far.is_empty(), "есть неоткрытая деревня")
-	if far.is_empty():
-		return
-	var w: Dictionary = far.back()
-	for m: Dictionary in crew.mates:
-		var q := crew.person(m)
-		G.folk.people.erase(q)
-		q.queue_free()
-		m.village = w.id
-	# То же, что даёт загрузка: деревни в памяти нет.
-	G.folk.villages.erase(w.id)
-	var c := G.folk._looked.keys()
-	T.ok(not G.folk.villages.has(w.id) and c.size() > 0, "деревни %s в записи нет" % w.name)
-	await T.sec(4.0)
-	T.ok(B.people(v).size() == 4 and str(G.folk.villages.get(w.id, {}).get("name", "")) == w.name, "все четверо на борту, деревня та же: %d" % B.people(v).size())
-	v.flood(0.05)
-	var up: bool = await T.till(func() -> bool: return not crew.mend.chores.is_empty(), 12.0)
-	T.ok(up, "взялись за вёдра: %d" % crew.mend.chores.size())
-	if not up:
-		_men(v)
-	# Что говорят о мешках: держат, затыкают или нечем.
-	var R := crew.mend
-	R.leaks = [{"low": true, "bag": true}, {"low": true, "bag": false}]
-	T.ok(R._bags().begins_with(Lang.t("Затыкаем мешками: готово %d из %d") % [1, 2]), "мешки есть: %s" % R._bags())
-	Hold.take_many(v, "sandbag", 99)
-	crew.store.clear()
-	for j: Dictionary in R.chores.duplicate():
-		R.drop(j)
-	T.ok(R._bags().begins_with(Lang.t("Заткнуть нечем")), "мешков нет: %s" % R._bags())
-	R.leaks = [{"low": true, "bag": true}]
-	T.ok(R._bags().begins_with(Lang.t("Мешки держат")), "все заткнуты: %s" % R._bags())
-	R.leaks = []

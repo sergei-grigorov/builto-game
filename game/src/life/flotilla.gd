@@ -103,6 +103,8 @@ func assign(list: Array, v: Vehicle) -> String:
 		bad = from.move(m, s)
 		if bad != "":
 			break
+		if from.mates.is_empty():
+			from.ranks.pass_to(s)  # последний из старших увёл с собой и рядовых
 	return bad if bad != "" else Lang.t("На «%s» теперь %d чел., для полного хода нужно %d") % [title(s), s.heads(), int(v.hands())]
 
 

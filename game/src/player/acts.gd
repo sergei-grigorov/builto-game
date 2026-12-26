@@ -2309,18 +2309,6 @@ func _o_ship_part(q: Build.Piece) -> void:
 				q.data.v = 3
 				Yard.touch()
 				G.say(Lang.t("Обводы: %s. %s") % [Yard.HULLS[q.data.hull], [Lang.t("Шлюпке - круглая скула, большому судну - плоское днище"), Lang.t("Больше груза, медленнее ход"), Lang.t("Быстрее ход, меньше места"), Lang.t("Борта заваливаются внутрь: пузатый трюм и узкая палуба"), Lang.t("Низкий борт, круглая скула, срезанная корма: под вёсла")][q.data.hull]], "ok")))
-	if q.v and G.player.deck == q.v and not q.v.rows.is_empty() and form in ["rib", "deck", "grate", "keel", "inner", "skin", "cap", "kit"]:
-		# В лодке не выцеливают банку: стоишь рядом с парой вёсел - садись.
-		var here := q.v.global_transform.affine_inverse() * G.player.global_position
-		if q.v.rows.any(func(r: Rowing) -> bool: return is_instance_valid(r) and absf(r.position.z - 0.32 - here.z) < 1.3):
-			var row := Build.Piece.new()
-			for p: Build.Piece in q.v.parts:
-				if p == q.v.rows[q.v._pair_at(here.z)].piece:
-					row.data = p.data
-					row.item = p.item
-					row.size = p.size
-					row.xf = q.v.global_transform * p.xf
-			list.append(act(Lang.t("За вёсла"), "oars", "", 0.0, func() -> void: q.v.board(row)))
 	if form in ["thwart", "oars", "lock"]:
 		label = {"thwart": Lang.t("Банка"), "oars": Lang.t("Вёсла"), "lock": Lang.t("Уключины")}[form]
 		if q.v and form != "lock":
