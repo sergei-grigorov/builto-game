@@ -1,6 +1,6 @@
 extends RefCounted
 ## Кладбища. Буквы: p - место и первые могилы, d - смерть каждой причины и уход, r - набег вдали, c - надпись на кресте, k - копка до
-## скелета и кости, m - не больше шестидесяти, s - запись и загрузка, o - запись без кладбища, g - город, j - потревожил мёртвых: суд и острог, v - кадры.
+## скелета и кости, m - не больше шестидесяти, s - запись и загрузка, o - запись без кладбища, g - город, v - кадры.
 
 var T: Node
 var P: Player
@@ -14,7 +14,7 @@ func run(t: Node, seed_v: int) -> void:
 	P = G.player
 	_calm()
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "pdrckmsojg"
+	var only: String = a[3] if a.size() > 3 else "pdrckmsog"
 	for q in G.folk.around(P.global_position, 2):
 		if v.is_empty() and not q.get("wild", false) and Fate.doom(q) > 100.0 and G.folk.homes(q) > 2:
 			v = q
@@ -34,7 +34,6 @@ func run(t: Node, seed_v: int) -> void:
 			"s": await _reload()
 			"o": await _old()
 			"g": await _city()
-			"j": await _law()
 			"v": await _views()
 
 
@@ -279,7 +278,7 @@ func _again(edit := Callable()) -> void:
 
 func _reload() -> void:
 	print("  запись и загрузка")
-	var shape := func() -> Array: return [int(g.n), (g.list as Array).map(func(e: Dictionary) -> Array: return [int(e.k), e.n, e.get("y", ""), e.has("h"), e.get("s", false), e.get("b", false), e.get("m", 0.0), e.get("u", 0.0)]), g.p]
+	var shape := func() -> Array: return [int(g.n), (g.list as Array).map(func(e: Dictionary) -> Array: return [int(e.k), e.n, e.get("y", ""), e.has("h"), e.get("s", false), e.get("b", false)]), g.p]
 	var was: Array = shape.call()
 	await _again()
 	T.ok(await _near(), "кладбище на месте")
@@ -318,155 +317,6 @@ func _city() -> void:
 	T.ok((g.list as Array).size() >= 18 and gap >= 19.0, "могил %d, домов %d, от центра %.0f м, до ближнего дома %.0f" % [(g.list as Array).size(), (w.get("lots", []) as Array).size(), c.distance_to(G.flat(w.p)), gap])
 
 
-## Вскрыть могилу до скелета, как это делает лопата игрока. side - насколько в стороне.
-func _open(e: Dictionary, side := 0.0) -> void:
-	var F := G.folk.graves
-	var s := _spot(e)
-	F.mine = true
-	for i in 6:
-		for z: float in [-0.7, -0.3, 0.1]:
-			var c := s * Vector3(side, 0, z)
-			G.terrain.dig(Vector3(c.x, G.world.top(c.x, c.z) - 0.05, c.z), 0.42 if side == 0.0 else 0.2, 0.9)
-	F.mine = false
-
-
-func _whole() -> Dictionary:
-	for e: Dictionary in g.list:
-		if int(e.k) >= 0 and not e.has("h"):
-			return e
-	return {}
-
-
-func _acts() -> int:
-	return G.folk.gossip.acts.filter(func(a: Dictionary) -> bool: return a.what == "grave" and a.v == v.id).size()
-
-
-func _quiet() -> void:
-	var K := G.folk.trial
-	K._over()
-	v.erase("case")
-	v.erase("wanted")
-	v.erase("feuds")
-	v.erase("banned")
-	G.folk.gossip.acts.clear()
-	G.folk.gossip._calm.clear()
-	v.rep = 0
-
-
-## Кто-то из жителей рядом с игроком, лицом к нему и не спит.
-func _neighbour(p: Vector3) -> Person:
-	for q in G.folk.people:
-		if is_instance_valid(q) and is_same(q.village, v) and not q.guest and not q.kid and q.brain == null and q.index != Elder.chief(v):
-			q._drop_steps()
-			q._get_up()
-			q.state = "idle"
-			q._t = 60.0
-			q.global_position = p + Vector3(0, 0.2, 0)
-			q._yaw = atan2(q.global_position.x - P.global_position.x, q.global_position.z - P.global_position.z)
-			q.reset_physics_interpolation()
-			return q
-	return null
-
-
-func _nobody() -> void:
-	for q in G.folk.people:
-		if is_instance_valid(q) and is_same(q.village, v) and q.global_position.distance_to(_at()) < 62.0:
-			q._drop_steps()
-			q.global_position = v.fire + Vector3(G.rng.randf_range(-4, 4), 0.4, G.rng.randf_range(-4, 4)) - (_at() - v.fire).normalized() * 14.0
-
-
-func _law() -> void:
-	print("  потревожил мёртвых")
-	_calm()
-	await _near()
-	Kin.found(v, 12)
-	G.folk._people(v)
-	_quiet()
-	var K := G.folk.trial
-	await T.stand(_at() + Vector3(0, 0.3, 0) - (_at() - (v.fire as Vector3)).normalized() * 8.0)
-	await T.sec(1.0)
-	# Рядом с могилой - не проступок.
-	_nobody()
-	var e := _whole()
-	_neighbour(_at() - (_at() - (v.fire as Vector3)).normalized() * 13.0)
-	_open(e, 0.875)
-	T.ok(not e.has("h") and _acts() == 0 and K.now.is_empty(), "копать рядом с могилой можно")
-	# Вымершая деревня.
-	v.empty = G.sky.time
-	_open(e)
-	v.erase("empty")
-	T.ok(e.get("s", false) and not e.has("m") and _acts() == 0, "кладбище вымершей деревни ничьё")
-	# Никто не видел.
-	_nobody()
-	e = _whole()
-	_open(e)
-	T.ok(e.get("s", false) and e.has("m") and _acts() == 0 and K.now.is_empty(), "никто не видел: пока тихо, скелет %s, проступков %d, суд %s, заметят в %.2f, сейчас %.2f" % [e.get("s", false), _acts(), K.now.get("stage", "-"), float(e.get("m", 0.0)), G.sky.time])
-	await _again()
-	await _near()
-	K = G.folk.trial
-	var left := (g.list as Array).filter(func(o: Dictionary) -> bool: return o.has("m"))
-	T.ok(left.size() == 1, "тайна пережила запись")
-	if left.is_empty():
-		return
-	e = left[0]
-	_nobody()
-	G.sky.time = float(e.m) + 0.02
-	G.folk.graves._search(v, g)
-	T.ok(e.has("u") and not e.has("m") and _acts() == 0 and K.now.is_empty(), "утром нашли, но наугад не винят")
-	_neighbour(P.global_position + Vector3(2.5, 0, 0))
-	G.folk.graves._search(v, g)
-	T.ok(K.now.is_empty(), "без костей не подозревают")
-	e.b = true
-	P.bag.gain({"id": "bone", "n": 4})
-	# Ждём, как в игре: кладбище само смотрит дважды в секунду, а поднятый с лежанки встаёт не сразу.
-	for i in 12:
-		var q := _neighbour(P.global_position + Vector3(2.5 if i % 2 else -2.5, 0, 0))
-		await T.sec(0.7)
-		if _acts() > 0:
-			break
-		if q:
-			print("    не заметил: лежит %s, дремлет %s, до игрока %.1f, дело %s" % [q._lying, q.has_meta("nods"), q.global_position.distance_to(P.global_position), q.state])
-	var told: Dictionary = K.now.get("c", v.get("case", {}))  # вести к старосте могут и чуть позже
-	T.ok(_acts() == 1 and told.get("k", "") == "grave", "с костями попался: %s" % (Trial.tale(told) if not told.is_empty() else "-"))
-	P.bag.take("bone", P.bag.count("bone"))
-	_quiet()
-	# Видели: одна могила - один проступок, родня помнит, старосту снимают.
-	await T.stand(_at() + Vector3(0, 0.3, 0) - (_at() - (v.fire as Vector3)).normalized() * 8.0)
-	v.rep = 0
-	e = _whole()
-	var kin: Person = _neighbour(P.global_position + Vector3(0, 0, 2.5))
-	e.n = Kin.name_of(v, kin.index)
-	e.w = kin.woman
-	G.folk.elder.me = {}
-	G.folk.elder.join(v)
-	if G.folk.elder.me.is_empty():
-		v.rep = 60
-		G.folk.elder.join(v)
-	G.folk.elder._win(v)
-	T.ok(Trial.heads(v), "игрок здесь старший")
-	var rep := int(v.rep)
-	_neighbour(P.global_position + Vector3(0, 0, 2.5))
-	_open(e)
-	_open(e)
-	T.ok(_acts() == 1 and int(G.folk.gossip.acts[-1].k) == Graves.HARM and not e.has("m"), "видели: проступок один, имя %d -> %d" % [rep, int(v.rep)])
-	T.ok(not Trial.heads(v), "старосту сняли")
-	T.ok((v.get("feuds", []) as Array).size() > 0, "родня помнит обиду")
-	T.ok(K.now.get("c", {}).get("k", "") == "grave", "ведут на суд")
-	var c: Dictionary = K.now.get("c", {})
-	if c.is_empty():
-		return
-	for how: String in ["own", "back", "deny", "silent"]:
-		var s := Trial.weigh(v, c, how, [])
-		T.ok(s.guilty and s.what == "jail", "ответ %s: %s" % [how, s.text])
-	K.now.stage = "ask"
-	K.now.spot = G.arr(P.global_position)
-	K.answer("own")
-	K._carry(v)
-	T.ok(not G.folk.jail.on.is_empty(), "сидит в остроге")
-	G.folk.jail._end(true)
-	T.ok(G.folk.gossip.open_here(v).filter(func(a: Dictionary) -> bool: return a.what == "grave").is_empty(), "отсидел - ответил")
-
-
 func _views() -> void:
 	for i in 3:
 		Kin.die(v, int(Kin.of(v)[-1].i), ["raid", "beast:bear", "age"][i])
@@ -487,7 +337,7 @@ func _views() -> void:
 				var c := s * Vector3(x, 0, z)
 				G.terrain.dig(Vector3(c.x, float(s.origin.y) - 0.12 - i * 0.2, c.z), 0.42, 0.9)
 	print("    скелет: ", e.get("s", false), " ", y._bones.keys())
-	await _eye(s * Vector3(0.35, 0, 0.75), 2.3, s * Vector3(0, 0, -0.05), -0.9, "gr_dug")
+	await _eye(s * Vector3(1.5, 0, 1.3), 1.7, s * Vector3(0, 0, -0.1), -0.9, "gr_dug")
 
 
 func _eye(p: Vector3, up: float, to: Vector3, high: float, n: String) -> void:

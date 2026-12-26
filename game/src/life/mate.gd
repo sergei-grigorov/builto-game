@@ -43,12 +43,6 @@ var road := PackedVector3Array()  # углы домов, мимо которых
 var road_to := Vector3.INF
 var road_t := 0.0
 var ferry: Ferry = null  # гребёт на грузовой лодке, см. Freight
-var door_at := Vector3.INF  # своя комната в родной деревне, см. Lodger
-var gate: Dictionary = {}
-var door_t := 0.0
-var walked := 0.0
-var local := false  # здешний: есть где ночевать без отряда
-var local_at := 0
 var stow: Freight.Stower = null  # носит груз между палубой и трюмом
 
 
@@ -90,15 +84,11 @@ func label(q: Person) -> String:
 		t += Lang.t(", обижен")
 	elif float(m.get("stale", 0.0)) >= 0.45:
 		t += Lang.t(", недоволен")
-	if m.has("abed"):
-		t = Lang.t("ночует у себя дома")
 	if m.get("away", false):
 		t = Lang.t("идёт в деревню рассказать, что видел")
 	var far := s.trips.trip(m) if m.has("haul_away") else {}
 	if not far.is_empty():
 		t = Lang.t("несёт брёвна из дальнего леса") if far.stage == "back" else Lang.t("идёт в дальний лес") if far.stage == "out" else Lang.t("рубит дальний лес")
-	if m.has("foray"):
-		t = Lang.t("на деле")
 	if m.get("weak", false):
 		t += Lang.t(", голоден")
 	elif str(m.get("lack", "")) != "":
@@ -202,8 +192,6 @@ func _drive(q: Person, dt: float) -> Array:
 	tool = ""
 	task = ""
 	_bed_at = Vector3.INF
-	if q.hearth != Vector3.INF and not Lodger.stays(self, q):
-		return Lodger.out(self, q)
 	if leave:
 		var home: Vector3 = q.village.p
 		var v := Brain.to(q, home)
@@ -264,8 +252,6 @@ func _drive(q: Person, dt: float) -> Array:
 	if not guard.is_empty():
 		return guard
 	bound = Vector3.INF
-	if m.has("foray") and s.foray.on():
-		return s.foray.drive(self, q, dt)
 	var fair := s.trade.drive(self, q, dt)
 	if not fair.is_empty():
 		return fair
@@ -515,9 +501,6 @@ func _night(q: Person, dt: float) -> Array:
 	s._free(q)
 	_toss += dt if q.state == "walk" else 0.0
 	var how := "sit" if G.sky.hour() < 22.6 and G.sky.hour() > 12.0 else "sleep"
-	var own := Lodger.drive(self, q, dt, how)
-	if not own.is_empty():
-		return own
 	if m.job != "follow" and not s.camp.is_empty() or s.cabins.lives():
 		var b := s.bed_of(m) if m.job != "follow" else s.cabins.bed_of(m)
 		if b and (_toss < 45.0 or q.lodging != null):
@@ -823,15 +806,8 @@ func _lookout(q: Person, dt: float) -> void:
 ## Быт на судне: ночью спят в гамаках, капитан в каюте, едят за столом из мисок, обживают палубу. true - занят этим.
 func _home_life(q: Person, dt: float) -> bool:
 	stride = 0.0
-	# Который он по счёту в команде без капитана и сколько их всего.
-	var i := 0
-	var n := 0
-	for o in s.mates:
-		if o.get("cap", false):
-			continue
-		if is_same(o, m):
-			i = n
-		n += 1
+	var i := maxi(0, s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).find(m))
+	var n := s.mates.filter(func(o: Dictionary) -> bool: return not _captain(o)).size()
 	var h := G.sky.hour()
 	var night := h > 22.0 or h < 5.4
 	var held: bool = s.alert != "" or m.get("watch", false) and s.ashore or m.role == "helm" and s.go or ship.water > 0.12
@@ -880,7 +856,16 @@ func _home_life(q: Person, dt: float) -> bool:
 		_setup -= dt
 		if _setup <= 0.0:
 			_setup = 6.0 + randf() * 5.0
-			_next_berth(n)
+			var w := Berth.missing(ship, n)
+			if not w.is_empty():
+				var short := false
+				for id: String in w.need:
+					short = short or Hold.count(ship, id) + (s.count(id) if s.depot != Vector3.INF and s.depot.distance_to(ship.global_position) < 40.0 else 0) < int(w.need[id])
+				if not short:
+					w.who = m
+					w.on = ship.get_instance_id()
+					w.t = 5.0
+					s.setup = w
 	if not s.setup.is_empty() and is_same(s.setup.get("who"), m):
 		var w := s.setup
 		if held or night:
@@ -904,7 +889,7 @@ func _home_life(q: Person, dt: float) -> bool:
 				(w.put as Callable).call()
 				G.snd.at("place_wood2", q.global_position, -4.0)
 				s.setup = {}
-				_next_berth(n)  # раз спустился с инструментом, берётся и за следующее, а не ходят за каждым гамаком по очереди
+				_setup = 0.0  # раз спустился с инструментом, берётся и за следующее, а не ходит за каждым гамаком заново
 		return true
 	# Вернуться на свой пост.
 	if _goal.is_empty():
@@ -914,20 +899,6 @@ func _home_life(q: Person, dt: float) -> bool:
 		_post = {}
 		return false
 	return true
-
-
-## Взяться за то, чего ещё не хватает для житья: гамак, лежанку, стол. Досок нет - оставляет до поры.
-func _next_berth(n: int) -> void:
-	var w := Berth.missing(ship, n)
-	for id: String in w.get("need", {}):
-		if Hold.count(ship, id) + (s.count(id) if s.depot != Vector3.INF and s.depot.distance_to(ship.global_position) < 40.0 else 0) < int(w.need[id]):
-			return
-	if w.is_empty():
-		return
-	w.who = m
-	w.on = ship.get_instance_id()
-	w.t = 5.0
-	s.setup = w
 
 
 var _post: Dictionary = {}
@@ -1223,7 +1194,7 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 	var f := -t.basis.z
 	G.snd.at("boom", t.origin, 6.0)
 	Fx.dust(t * MOUTH, 2.2, Color("d8d4cc"))
-	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null).mine = v.folk == "" and G.folk.fleet.of(v) != null and G.folk.fleet.of(v).host == null
+	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)
 	RaftGun.recoil(v, t.origin, f)
 	v.battery.recoil(p)
 

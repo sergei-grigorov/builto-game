@@ -157,20 +157,12 @@ func rebuild() -> void:
 		for m: Node3D in [_wood, _embers, _ash]:
 			m.scale = Vector3.ONE * 0.42
 			m.position = mouth
-	# Дрова, угли и зола мельче самой печи: издали в топке их не разобрать, а в городе очагов десятки.
-	if boxed():
-		for m: GeometryInstance3D in [_wood, _ash, _embers] + _more:
-			Shaped.ranged(m, 0.0, 22.0)
 	if on != "":
 		_nodes.append(G.model("f_" + on, self))
 	_flame = G.model("flame", self, false)
 	_flame.position = Vector3(0, 0.06, 0) if not boxed() else mouth + Vector3(0, 0.01, -0.02)
 	_flame.visible = lit
 	_nodes.append(_flame)
-	# Дома дальше сотни метров спят, а очаги деревни рисовались до самого горизонта. Ближе нельзя: по этой же дальности судит и снимок теней.
-	for m: Node in _nodes:
-		if m is GeometryInstance3D and m != _flame and (m as GeometryInstance3D).visibility_range_end == 0.0:
-			Shaped.ranged(m, 0.0, 190.0)
 	_draw_slots()
 	_draw_wood()
 

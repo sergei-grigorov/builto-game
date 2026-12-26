@@ -9,7 +9,7 @@ const SULK := 0.0  # ниже этого тяжёлой работы не бер
 const DEMAND := -0.25  # ниже этого шлют выборного
 const HATE := -0.85  # а тут уже ненавидят
 const TERM := 1.5  # суток на требование
-const HEAVY: Array[String] = ["log", "stone", "mine", "slip", "keel", "ribs", "skin", "deck", "house", "ship", "timber", "scrape", "plant", "freight", "furnish", "raid"]
+const HEAVY: Array[String] = ["log", "stone", "mine", "slip", "keel", "ribs", "skin", "deck", "house", "ship", "timber", "scrape", "plant", "freight", "furnish"]
 const PAY := 3  # монет каждому, когда просят поделиться
 const YIELD := 30.0  # с таким здоровьем в драке сдаются
 static var WANT: Dictionary = Lang.deep({
@@ -481,7 +481,7 @@ func _can() -> bool:
 
 ## Обобрал или оставил без крыши: тут не ворчат и не ждут выборного, а сразу подходят. Полминуты вернуть или дать лес на новое. now - это
 ## уже не первый раз: ответа не ждут, сразу под стражу.
-func surround(why: String, now := false, say := "") -> void:
+func surround(why: String, now := false) -> void:
 	if not _can():
 		return
 	var list := _by_me()
@@ -491,7 +491,7 @@ func surround(why: String, now := false, say := "") -> void:
 	stage = 3
 	snap = {"left": 9.0 if now else 35.0, "who": Court.key(m), "said": now, "why": why, "now": now, "t": G.sky.time}
 	var text: String = Lang.t("%s: опять? Один раз простили. Хватит, руки давай") if now else Lang.t("%s: стой. Это на всех было. Клади обратно, живо") if why == "steal" else Lang.t("%s: стой. Ты нас без крыши оставил. Клади в запас лес на новую: шесть брёвен или две дюжины досок")
-	c.note((say if say != "" else text) % m.name, Court.key(m))
+	c.note(text % m.name, Court.key(m))
 	G.snd.ui("ui_no")
 
 

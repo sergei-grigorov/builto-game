@@ -404,7 +404,7 @@ func _war() -> void:
 		return
 	v.pop = 12
 	v.tier = 3
-	w.pop = 6
+	w.pop = 4
 	w.tier = 0
 	T.ok(E.ties.march(v, w) != "", "без объявления в поход не идут")
 	T.ok(E.ties.declare(v, w) == "" and G.folk.war.at_war(v, w), "война объявлена")
@@ -422,17 +422,6 @@ func _war() -> void:
 			break
 	print("    после боя: дань %s, пусто %s, жителей %d, войны %s, отношение %d, день %.2f, последний счёт %s" % [w.get("lord", "-"), w.has("empty"), int(w.pop), G.folk.war.wars, G.folk.war.value(v, w), G.sky.time, G.folk.war.when.get(War.key(v, w), "-")])
 	T.ok(w.get("lord", "") == v.id and E.trust() > trust, "победили: %s, доверие %.0f -> %.0f" % [E.ties.regard(v, w), trust, E.trust()])
-	# Горстка людей не бьётся, а откупается и дальше платит дань.
-	w.erase("lord")
-	w.pop = 3
-	w.coins = 60
-	v.coins = 100
-	trust = E.trust()
-	G.folk.war.declare(v, w, "проверка")
-	G.folk.war.strike(v, w)
-	await T.sec(0.3)
-	print("    откуп: война %s, дань %s, доверие %.2f -> %.2f" % [G.folk.war.at_war(v, w), w.get("lord", "-"), trust, E.trust()])
-	T.ok(not G.folk.war.at_war(v, w) and w.get("lord", "") == v.id and int(v.coins) == 120 and int(w.coins) == 40 and E.trust() > trust, "малая деревня откупилась: монет %d и %d, доверие %.0f -> %.0f" % [int(v.coins), int(w.coins), trust, E.trust()])
 	w.erase("lord")
 	G.folk.war.declare(v, w, "проверка")
 	v.erase("peace_at")
@@ -529,9 +518,6 @@ var _ship: Vehicle = null
 
 
 ## Деревня у воды, от которой есть ход к соседям, и своё судно у неё на рейде.
-var _road: Dictionary = {}  # где судно поставили на рейд
-
-
 func _harbour() -> bool:
 	if is_instance_valid(_ship) and not _port_v.is_empty():
 		v = _port_v
@@ -562,7 +548,6 @@ func _harbour() -> bool:
 		for n: Vehicle in Harbor.ships_of(v):
 			n.lost = true
 			n.queue_free()
-		_road = spot
 		_ship = Shipwright.spawn("sloop", Dockside._pose(spot, "sloop"), 3)
 		_ship.folk = str(v.id)
 		_ship.moored = true
@@ -647,7 +632,7 @@ func _helm() -> void:
 	var c0: Dictionary = Shipwright.PLANS.sloop
 	var berth := G.folk.dockside.place(v, float(c0.l), float(c0.k), Dockside.DEEP.sloop, "r")
 	if berth.is_empty():
-		berth = _road  # рейд занимает само это судно, вернувшееся с обхода
+		berth = G.folk.dockside.place(v, float(c0.l), float(c0.k), Dockside.DEEP.sloop)  # рейд занят
 	T.ok(not berth.is_empty(), "место для судна есть")
 	if berth.is_empty():
 		return

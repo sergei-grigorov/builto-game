@@ -467,17 +467,6 @@ func fought(a: Dictionary, b: Dictionary, win: bool) -> void:
 		E.note((Lang.t("Нас разбили: платим дань деревне %s") if win else Lang.t("Отбили набег из деревни %s")) % a.name, "bad" if win else "ok")
 
 
-## Горстка людей откупилась без боя и стала данницей. См. War._yield.
-func bought_off(a: Dictionary, b: Dictionary, gift: int) -> void:
-	var E := _E()
-	if E.heads(a):
-		E.feel(Lang.t("победили"), 11.0)
-		E.note(Lang.t("%s откупилась без боя, монет: %d. Теперь платит нам дань") % [b.name, gift], "ok")
-	elif E.heads(b):
-		E.feel(Lang.t("проиграли войну"), -16.0)
-		E.note(Lang.t("Нас слишком мало, чтобы биться. Платим дань деревне %s, монет: %d") % [a.name, gift], "bad")
-
-
 func save() -> Array:
 	return wait.map(func(q: Dictionary) -> Dictionary: return {"deal": q.deal, "t": 0.0, "foot": q.foot and q.deal.what != "tour"})
 

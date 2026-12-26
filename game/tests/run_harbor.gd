@@ -361,7 +361,7 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 	t.ok(not got.is_empty(), "легли в дрейф и спустили трапов: %d, скорость %.2f" % [got.size(), ship.linear_velocity.length()])
 	if got.is_empty():
 		var l := ship.side_ladder
-		print("    трап ", l, " стоит с ", l._calm if l else -1.0, " можно ", l._fit() if l else false, " ищут ", l._side if l else 0.0, " до игрока %.0f" % ship.global_position.distance_to(P.global_position), " якорь ", ship.moored, " ждёт ", tr.hail, " окликнули ", tr.told, " в воде ", P.in_water, " | на плаву ", ship._afloat, " затонуло ", ship.sunk, " тянут ", ship.hauling, " на борту ", ship.stowed, " колёс ", ship._wheels.size(), " киль ", ship.bilge.keel_piece != null, " враг ", l._foe() if l else false, " флаг ", ship.folk, " слава ", v.rep, " ", w.rep, " держат ", ship.held, " стоп ", ship.freeze)
+		print("    трап ", l, " стоит с ", l._calm if l else -1.0, " можно ", l._fit() if l else false, " ищут ", l._side if l else 0.0, " до игрока %.0f" % ship.global_position.distance_to(P.global_position), " якорь ", ship.moored, " ждёт ", tr.hail, " окликнули ", tr.told, " в воде ", P.in_water)
 		return
 	var p: Build.Piece = got[0]
 	for q: Build.Piece in got:
@@ -375,15 +375,12 @@ func _climb_up(t: Node, v: Dictionary, w: Dictionary) -> void:
 			d = by - P.global_position
 			if G.flat(d).length() < 1.5:
 				by = Vector3.INF
-		var on := ship.to_local(P.global_position)
-		if P.deck == ship and not P.climbing:
-			d = ship.global_position - P.global_position  # с привального бруса и планширя - внутрь, а не стоять на краю
-		if P.deck != ship or not P.climbing:
+		if P.deck != ship:
 			P.yaw = atan2(-d.x, -d.z)
 		P.pitch = 0.2
 		P.stick = Vector2(0, -1)
 		await t.sec(0.1)
-		if P.deck == ship and P.is_on_floor() and not P.climbing and absf(on.x) < ship._wide * 0.5 - 0.5 and on.y > Mate.on_deck(ship, Vector3(0, 0, on.z)).y - 0.6:
+		if P.deck == ship and P.is_on_floor() and not P.climbing:
 			break
 	P.stick = Vector2.ZERO
 	t.ok(P.deck == ship and P.is_on_floor(), "доплыл и влез по трапу сам, ждать ещё %.0f с" % float(tr.hail))

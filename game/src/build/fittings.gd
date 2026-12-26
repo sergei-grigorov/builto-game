@@ -106,12 +106,6 @@ static func plan_slip(hit: Dictionary, t: Build.Piece, yaw: float) -> Dictionary
 			if p and p.data.get("form", "") == "slipway" and p.xf.origin.distance_to(at) < 1.6:
 				return {"yard": true, "bad": Lang.t("Здесь секция уже лежит"), "xf": best.xf, "size": Vector3.ONE * 0.05}
 	else:
-		# Первая секция: только у воды и сразу к ней лицом.
-		var to := Slip.site(at, 9.0)
-		if to.bad != "":
-			return {"yard": true, "bad": to.bad, "xf": Transform3D(Basis(Vector3.UP, yaw), at), "size": size, "target": null, "data": {"form": "slipway"}}
-		if to.dir != Vector3.ZERO:
-			dir = to.dir
 		var a := at - dir * SLIP.x * 0.5
 		var b := at + dir * SLIP.x * 0.5
 		var ya := G.world.surface(a.x, a.z, at.y + 2.0)

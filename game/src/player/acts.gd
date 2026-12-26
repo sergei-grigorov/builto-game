@@ -188,8 +188,6 @@ func press(i := 0) -> void:
 	if a.has("pull"):
 		_draw = 0.0
 		G.snd.ui("bow", -14.0, 0.0, 0.6)
-		if is_instance_valid(target) and target is Person and (target as Person).kid:
-			(target as Person).startle(G.player.global_position, G.player, false)  # целится в ребёнка
 		return
 	if not G.player.hands.busy:
 		_run(a)
@@ -216,8 +214,6 @@ func _run(a: Dictionary) -> void:
 		return
 	var slow := (1.0 if G.player.energy > 8.0 else 1.6) * G.player.slack()
 	_wait = 0.05
-	if a.has("foe"):
-		Person.scatter(G.player.global_position)
 	G.player.hands.swing(a.kind, float(a.t) * slow, func() -> void:
 		(a.fn as Callable).call()
 		dirty = true)
@@ -1628,9 +1624,7 @@ func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:
 	var r: float = {"shovel": 0.52, "pick": 0.46}.get(k, 0.36) * (1.0 + (pw - 1.0) * 0.10)
 	var c := at - n * r * 0.42
 	# Ровный пол удобнее рваного: вниз копаем чуть плоско.
-	G.folk.graves.mine = true
 	var d := G.terrain.dig(c, r, hard, 1.0 if n.y < 0.6 else 1.15)
-	G.folk.graves.mine = false
 	_tire({"shovel": 1.1, "pick": 1.8}.get(k, 1.5))
 	p.bag.wear_hand()
 	var main := 0
@@ -2436,9 +2430,8 @@ func _warn(q: Build.Piece) -> bool:
 ## Неподходящий киль или шпангоут разбивают прямо на месте: доски и палки ложатся рядом.
 ## Чужая постройка: при свидетелях это проступок, и о нём расскажут соседям.
 func _wrong(q: Build.Piece, what := "break", k := 5) -> void:
-	G.folk.hole.touch(q, hit.get("position", q.xf.origin))
 	if q.v and q.v.folk != "":
-		G.folk.culprit.broke(q.v, Hole.hull(q))
+		G.folk.culprit.broke(q.v)
 	Ruin.hit(q)
 	if q.folk > 0 and not q.data.has("trek") and not q.data.has("jail"):
 		G.folk.gossip.spoil(q.xf.origin, what, k)
@@ -2493,7 +2486,6 @@ func _dismantle(q: Build.Piece) -> void:
 	if q.fix == "lamp":
 		Lamps.take(q)
 		return
-	G.folk.hole.touch(q, hit.get("position", q.xf.origin))
 	Ruin.hit(q)
 	var b := G.player.bag
 	q = G.build.strip(q, hit.get("position", q.xf.origin))
@@ -2662,7 +2654,7 @@ func _o_fixture(q: Build.Piece) -> void:
 					p.shake(0.8)
 					var mouth := q.xf * Mate.MOUTH
 					Fx.dust(mouth, 2.2, Color("d8d4cc"))
-					Shot.fire(mouth, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null).mine = true
+					Shot.fire(mouth, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)
 					if q.v:
 						RaftGun.recoil(q.v, q.xf.origin, f)
 					if g:
@@ -3129,9 +3121,8 @@ func _o_person(q: Person) -> void:
 	G.folk.trial.options(self, q)
 	Fare.offer(self, q)
 	list.append(act(Lang.t("Поговорить"), "@talk", "", 0.0, func() -> void: G.hud.open("talk", q)))
-	if not q.kid and hand_tool().get("dmg", 0.0) > 8.0 and hand_kind() in ["axe", "spear", "knife"]:
+	if hand_tool().get("dmg", 0.0) > 8.0 and hand_kind() in ["axe", "spear", "knife"]:
 		var a := act(Lang.t("Ударить"), hand_id(), "chop", 0.7, func() -> void: q.hurt(float(hand_tool().dmg), G.player.global_position, G.player))
-		a.foe = true
 		if q._angry > 0.0:
 			list.push_front(a)
 		else:

@@ -25,9 +25,7 @@ var lost := false
 var driven := false
 var throttle := 0.0
 var _cols := PackedFloat32Array()
-var _solid: Array[Vector4] = []  # x, y, z, объём; снизу вверх
-var _solid_sum := 0.0
-var _solid_reach := Vector2.ZERO  # докуда дерево тянется вбок и вдоль от начала осей
+var _solid: Array[Vector4] = []  # x, y, z, объём
 var _owner: Dictionary = {}  # владелец формы -> деталь
 var _mm: Dictionary = {}
 var battery := Battery.new(self)  # пушечные люки и пушки у них
@@ -320,10 +318,7 @@ func _real(q: Build.Piece) -> Build.Piece:
 
 ## Плот из связки: на нём обживаются, как на земле.
 func is_raft() -> bool:
-	for p in parts:
-		if p.data.has("raft"):
-			return true
-	return false
+	return parts.any(func(p: Build.Piece) -> bool: return p.data.has("raft"))
 
 
 ## Есть ли под точкой (в осях судна) пол: бревно плота, настил, палуба. pad - насколько можно свеситься.
@@ -648,12 +643,7 @@ func go_water(slip := false) -> void:
 	var gone := 0.0
 	var tick := 0.0
 	var tilt := global_basis
-	# Большому судну мало всплыть у берега: киль тут же сел бы на мель. Его ведёт дальше, пока под килем не станет метр
-	# или дно не пойдёт вверх.
-	var far := _len >= 10.0 and folk == "" and berth == Vector3.INF
-	var deep := 1e9
-	var since := 0.0  # на каком метре дно последний раз было глубже
-	while gone < float(w.r) + _len + (90.0 if far else 0.0):
+	while gone < float(w.r) + _len:
 		await get_tree().physics_frame
 		if not is_instance_valid(self) or lost:
 			return
@@ -686,19 +676,7 @@ func go_water(slip := false) -> void:
 				Fx.dust(at + d * _len * 0.3 - Vector3(0, 0.3, 0), 1.2, Color("cdbb9d"))
 			else:
 				G.snd.any("splash", 3, at, -2.0)
-		var bed := y - l if l > -900.0 else 1e9
-		if far and l > -900.0:
-			bed = (ys.max() as float) - l  # на воде оно выпрямится: глубина нужна и под кормой, что ещё у самого берега
-		if bed < deep - 0.02:
-			deep = bed
-			since = gone
-		if bed < -draft():
-			if not far or bed < -draft() - 1.0 or gone - since > 3.0:
-				break
-			var bow := Vector3(at.x, l + 0.5, at.z)
-			if not G.ray(bow, bow + d * (_len * 0.5 + 5.0), G.LAYER_BUILD | G.LAYER_VEHICLE, [get_rid()]).is_empty():
-				break  # впереди причал или чужое судно
-		elif far and gone > float(w.r) + _len and gone - since > 6.0:
+		if l > -900.0 and y - l < -draft():
 			break
 	hauling = false
 	set_physics_process(true)
@@ -791,13 +769,8 @@ func dock() -> void:
 # --- обмер
 
 
-const MARKED := {"net": 1, "hang": 1, "turret": 1, "rudder": 1, "keel": 1, "ballast": 1}  # детали, о которых судно помнит отдельно
-
-
 func _measure() -> void:
 	_hull_dirty = false
-	_sized = Engine.get_process_frames()
-	_counted += 1
 	var c := Vector3.ZERO
 	var m := 0.0
 	_solid.clear()
@@ -817,8 +790,7 @@ func _measure() -> void:
 		var w := G.build._props(p).x if p.fix != "lashed" else 0.0
 		c += p.xf.origin * w
 		m += w
-		var form := str(p.data.get("form", ""))
-		match form if MARKED.has(form) else "":
+		match str(p.data.get("form", "")):
 			"net", "hang":
 				climbs.append(p)
 			"turret":
@@ -846,11 +818,14 @@ func _measure() -> void:
 			for i in 3:
 				var o := p.xf.origin + p.xf.basis.x * p.size.x * (i - 1) * 0.33
 				var kk := Vector3i((o / 1.1).floor())
-				var part := o * vol / 3.0
-				cells[kk] = (cells.get(kk, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol / 3.0)
+				var a: Array = cells.get(kk, [Vector3.ZERO, 0.0])
+				cells[kk] = [a[0] + o * vol / 3.0, a[1] + vol / 3.0]
 		else:
-			var part := p.xf.origin * vol
-			cells[k] = (cells.get(k, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol)
+			var a: Array = cells.get(k, [Vector3.ZERO, 0.0])
+			cells[k] = [a[0] + p.xf.origin * vol, a[1] + vol]
+		if _planky(p):
+			xf.append(p.xf)
+			sz.append(p.size)
 		if not Rig.soft(p):
 			lo = lo.min(p.xf.origin)
 			hi = hi.max(p.xf.origin)
@@ -864,25 +839,15 @@ func _measure() -> void:
 	if side_ladder:
 		climbs.append_array(side_ladder.pieces)
 	for k: Vector3i in cells:
-		var a: Vector4 = cells[k]
-		var o := Vector3(a.x, a.y, a.z) / maxf(a.w, 0.0001)
-		_solid.append(Vector4(o.x, o.y, o.z, a.w))
-	_solid.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y < b.y)
-	_solid_sum = 0.0
-	_solid_reach = Vector2.ZERO
-	for q in _solid:
-		_solid_sum += q.w
-		_solid_reach = Vector2(maxf(_solid_reach.x, absf(q.x)), maxf(_solid_reach.y, absf(q.z)))
+		var a: Array = cells[k]
+		var o: Vector3 = a[0] / maxf(a[1], 0.0001)
+		_solid.append(Vector4(o.x, o.y, o.z, a[1]))
 	_hull_kg = m
 	_hull_c = c
 	_len = maxf(1.5, hi.z - lo.z)
 	_wide = maxf(1.0, hi.x - lo.x)
 	_cols = bilge.columns(self)
 	if _cols.is_empty():
-		for p in parts:
-			if _planky(p):
-				xf.append(p.xf)
-				sz.append(p.size)
 		_cols = BuiltoStructure.scan_hull(xf, sz, CELL)
 	_area = 0.0
 	_room = 0.0
@@ -940,13 +905,8 @@ func keeps_dry(p: Vector3) -> bool:
 
 func _process(dt: float) -> void:
 	if _dirty:
-		# Обмер и перерисовка большого судна в одном кадре складывались в рывок: рисуем кадром позже.
-		if _sized == Engine.get_process_frames() and not _late and parts.size() > 600 and not _mm.is_empty():
-			_late = true
-		else:
-			_late = false
-			_dirty = false
-			_redraw()
+		_dirty = false
+		_redraw()
 	bilge.show(self, dt)
 	battery.tick(dt)
 	_look -= dt
@@ -965,11 +925,6 @@ func _process(dt: float) -> void:
 		_fin.visible = _rudder != null
 		if _rudder:
 			_fin.transform = _rudder.xf * Transform3D(Basis(Vector3.UP, _steer * 0.55 if helm_link() == "" else 0.25), Vector3.ZERO)
-
-
-var _sized := -1  # в каком кадре обмерен корпус
-var _late := false
-var _counted := 0  # сколько раз корпус обмерен
 
 
 func _redraw() -> void:
@@ -1297,39 +1252,17 @@ var _drag := 0.0
 func _buoy(dt: float) -> float:
 	var t := global_transform
 	var o := t.origin
-	var world := G.world
-	var half := _len * 0.5
-	var l0 := world.water_level(o.x, o.z)
-	var l1 := world.water_level(o.x + half, o.z)
-	var l2 := world.water_level(o.x - half, o.z)
-	var l3 := world.water_level(o.x, o.z + half)
-	var l4 := world.water_level(o.x, o.z - half)
-	var most := maxf(maxf(maxf(l0, l1), maxf(l2, l3)), l4)
-	if most < -900.0:
+	if G.water.level(o) < -900.0 and G.world.water_level(o.x + _len * 0.5, o.z) < -900.0 and G.world.water_level(o.x - _len * 0.5, o.z) < -900.0 and G.world.water_level(o.x, o.z + _len * 0.5) < -900.0 and G.world.water_level(o.x, o.z - _len * 0.5) < -900.0:
 		return 0.0
-	# Рангоут и надстройку вода не достаёт: выше гребня с запасом её уровень не спрашивают. Дерево лежит снизу вверх, дальше не идём.
-	var crest := most + G.water.amp + 1.2
-	var lean := absf(t.basis.x.y) * _solid_reach.x + absf(t.basis.z.y) * _solid_reach.y
-	var rise := t.basis.y.y
-	var deep := G.water.amp + 0.2
-	if rise < 0.3:
-		crest = INF  # лежит на боку: считаем всё
 	var f := Vector3.ZERO
 	var tq := Vector3.ZERO
 	var wet := 0.0
-	var total := _solid_sum
+	var total := 0.0
 	var com := t * center_of_mass
-	var sea := G.water
 	for s in _solid:
-		if o.y + rise * s.y - lean > crest:
-			break
 		var p := t * Vector3(s.x, s.y, s.z)
-		if p.y > crest:
-			continue
-		# То же, что Water.level, но у самого дна гребни волн не считают: там дерево под водой целиком при любой волне.
-		var l := world.water_level(p.x, p.z)
-		if absf(l) < 0.01 and p.y > l - deep:
-			l += sea.wave(p.x, p.z)
+		var l := G.water.level(p)
+		total += s.w
 		if l < -900.0:
 			continue
 		var k := clampf((l - p.y) / 0.34 + 0.5, 0.0, 1.0)
@@ -1422,14 +1355,11 @@ func _under_canvas() -> void:
 	apply_torque(global_basis.z * -float(q[1]) * 0.55)
 
 
-var _weak: Array = []  # [доска без опоры, сколько шпангоутов её держит]
-var _weak_at := -1
-var _weak_n := 0
-
-
-## Доски, которым не хватает шпангоутов. Меняется это только вместе с корпусом, поэтому ищут после обмера, а не каждую секунду.
-func _find_weak(s: Yard.Ship) -> void:
-	_weak.clear()
+## Вода давит на борт. Доску держат шпангоуты с обоих концов: перерубили один - она трещит и вдавливается внутрь.
+func _pressure() -> void:
+	var s := bilge.ship
+	if s == null or not _afloat or not bilge.keel:
+		return
 	var xs: Array[float] = [-s.len() * 0.5, s.len() * 0.5]
 	for p in parts:
 		if p.data.get("form", "") == "rib":
@@ -1437,8 +1367,12 @@ func _find_weak(s: Yard.Ship) -> void:
 	for st in s.stations:
 		if not st.has("p"):
 			xs.append(float(st.x))  # полный нос держит сам штевень
-	for p in parts:
+	for p: Build.Piece in parts.duplicate():
 		if p.data.get("form", "") != "skin" or int(p.data.side) == 0:
+			continue
+		var at: Vector3 = global_transform * p.xf.origin
+		var deep: float = G.water.level(at) - at.y
+		if deep < 0.15 or deep > 900.0:
 			continue
 		var hold := 0
 		for x in xs:
@@ -1446,27 +1380,6 @@ func _find_weak(s: Yard.Ship) -> void:
 				hold += 1
 		# Обломок у пробоины держится одним концом - так и задумано, его срывает не сразу.
 		if hold >= 2 or hold == 1 and p.size.x < 0.8:
-			continue
-		_weak.append([p, hold])
-
-
-## Вода давит на борт. Доску держат шпангоуты с обоих концов: перерубили один - она трещит и вдавливается внутрь.
-func _pressure() -> void:
-	var s := bilge.ship
-	if s == null or not _afloat or not bilge.keel:
-		return
-	if _weak_at != _counted or _weak_n != parts.size():
-		_weak_at = _counted
-		_weak_n = parts.size()
-		_find_weak(s)
-	for e: Array in _weak:
-		var p: Build.Piece = e[0]
-		var hold: int = e[1]
-		if not p in parts:
-			continue
-		var at: Vector3 = global_transform * p.xf.origin
-		var deep: float = G.water.level(at) - at.y
-		if deep < 0.15 or deep > 900.0:
 			continue
 		p.hp -= (2.0 + deep * 9.0) * (2 - hold)
 		if G.rng.randf() < 0.3:
@@ -1670,9 +1583,6 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 		var v := -_speed_in.dot(n)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
-			var o := s.get_contact_collider_object(i) as Vehicle
-			if o and folk != "" and (G.player.vehicle == o or o.folk == "" and G.player.deck == o):
-				G.folk.hole.struck.call_deferred(self, s.get_contact_local_position(i))  # таранят судном игрока
 			_crash.call_deferred(sh, v, s.get_contact_local_position(i))
 			break
 
