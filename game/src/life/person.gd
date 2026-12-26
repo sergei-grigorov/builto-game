@@ -302,6 +302,8 @@ func _want_tool() -> String:
 		return str(_steps[0].food)  # ест с руки
 	if not _steps.is_empty() and _on and _steps[0].do == "quench":
 		return "bucket" if _steps[0].wet else Folk.arm(village, "shovel")
+	if not _steps.is_empty() and _on and _steps[0].has("tool"):
+		return Folk.arm(village, _steps[0].tool)
 	if not _steps.is_empty():
 		return Folk.arm(village, {"chop": "axe", "cut": "axe", "dig": "pick", "ore": "pick", "saw": "saw", "build": "hammer", "forge": "hammer", "paint": "brush"}.get(_steps[0].do, "")) if _on and _steps[0].do != "aim" else "bow" if _steps[0].has("track") else ""
 	if state != "work":
@@ -313,6 +315,7 @@ func _want_tool() -> String:
 
 var hover := 0.0  # сколько ещё ждать, пока под ногами появится мостовая
 var _acc := 0.0
+var _afar := false
 var _dodge := 0.0
 var _hand := 1.0
 var _look_t := 0.0
@@ -340,19 +343,20 @@ func veil(on: bool) -> void:
 		reset_physics_interpolation()
 
 
-var boarding: Boarding = null  # перебирается через борт
+## Издали подошёл близко: есть ли под ногами на что встать. Вдали он шёл по высоте рельефа, а сетка земли чуть иная - ставим на неё.
+func _landed() -> bool:
+	var p := global_position
+	if absf(G.world.top(p.x, p.z) - p.y) > 1.2:
+		return true  # на палубе, на полу или на мостках: рельеф ни при чём
+	var g := G.ray(p + Vector3(0, 1.2, 0), p - Vector3(0, 1.6, 0), G.SOLID, [get_rid()])
+	if g.is_empty():
+		return false
+	velocity = Vector3.ZERO
+	global_position.y = maxf(p.y, (g.position as Vector3).y + 0.05)
+	return true
 
 
 func _physics_process(dt: float) -> void:
-	if boarding:
-		var b := boarding
-		var on := not dead and b.step(self, dt)
-		rotation.y = _yaw
-		_animate(dt, b.sp, global_position.distance_to(G.player.global_position))
-		if not on and boarding == b:
-			boarding = null
-			b.finish()
-		return
 	if _veiled:
 		if brain is Mate and (brain as Mate).riding():
 			_idle_t += dt
@@ -368,12 +372,16 @@ func _physics_process(dt: float) -> void:
 			return
 		veil(false)
 	var off := global_position.distance_squared_to(G.player.global_position) > Creature.FAR_OFF * Creature.FAR_OFF
+	if not off and _afar and not _landed():
+		off = true  # сетки земли под ним ещё нет: идёт по высотам, иначе провалится
 	if off:
+		_afar = true
 		_acc += dt
 		if Creature.ration(self, _acc):
 			return
 		dt = _acc
 		_acc = 0.0
+	_afar = off
 	if hover > 0.0:
 		# Стоит на мостовой, а её плит ещё нет: мир только собирается. Ждёт, а не проваливается на дно под набережной.
 		hover -= dt
@@ -389,7 +397,7 @@ func _physics_process(dt: float) -> void:
 			_shut()
 		if brain:
 			# Земля здесь ещё не построена, но путь известен: идёт по высоте рельефа.
-			var o := brain.drive(self, dt)
+			var o := _will(dt)
 			if o[0] == Vector3.INF:
 				return  # везут или ведут по палубе
 			_yaw = Creature.glide(self, (o[0] as Vector3).normalized(), _wade(o[1], dt), _yaw, dt, DRAFT * scale.y)
@@ -450,7 +458,7 @@ func _physics_process(dt: float) -> void:
 		dir = Vector3.ZERO
 	elif brain:
 		_angry = 0.0
-		var o := brain.drive(self, dt)
+		var o := _will(dt)
 		dir = o[0]
 		sp = o[1]
 		if dir == Vector3.INF:
@@ -519,6 +527,8 @@ func _physics_process(dt: float) -> void:
 			_yaw = atan2(-(p.global_position.x - global_position.x), -(p.global_position.z - global_position.z))
 	if state == "sleep":
 		if not _lying:
+			if brain == null and _to_bed(d):
+				return
 			_lie_down()
 		var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
 		visible = not _indoors or d < 16.0  # спит под крышей: издали его всё равно не видно
@@ -651,8 +661,8 @@ func _physics_process(dt: float) -> void:
 			_stuck = 0.0
 			# Застрял: выбирает другое место, а если далеко от чужих глаз - просто оказывается у цели.
 			if _goal == home and global_position.distance_to(home) < 7.5:
-				state = "sleep"  # дошёл до двери и вошёл
-			elif d > 25.0:
+				_enter_home()
+			elif d > 25.0 and Rim.hidden(global_position) and Rim.hidden(_goal):
 				global_position = _goal + Vector3(0, 0.5, 0)
 			else:
 				_goal = global_position + Vector3(G.rng.randf_range(-4, 4), 0, G.rng.randf_range(-4, 4))
@@ -1369,18 +1379,61 @@ func _crew_ok() -> bool:
 	return false
 
 
-## Дело сделано: свой возвращается к распорядку, пришлый исчезает.
+var inbound := Vector3.INF  # вышел из-за угла: сперва дойти сюда, а уж потом за дело
+var _in_t := 0.0
+var _in_look := 0.0
+var _in_for: Brain = null  # чьё это дело: сменилась воля - идти уже незачем
+
+
+## Своя воля этого шага. Кого позвали издали, тот сперва доходит до места.
+func _will(dt: float) -> Array:
+	if inbound != Vector3.INF and _in_for != brain:
+		inbound = Vector3.INF
+	if inbound == Vector3.INF or brain.done:
+		return brain.drive(self, dt)
+	var v := Brain.to(self, inbound)
+	_in_t += dt
+	_in_look -= dt
+	if _in_look < 0.0:
+		_in_look = 1.0
+		if v.length() > 3.0 and Rim.unseen(global_position) and Rim.unseen(inbound):
+			global_position = inbound + Vector3(0, 0.1, 0)  # этого отрезка никто не видит
+			reset_physics_interpolation()
+			v = Vector3.ZERO
+	if v.length() < 0.8 or _in_t > Comings.LATE:
+		inbound = Vector3.INF
+		_in_t = 0.0
+		brain.bound = Vector3.INF
+		return brain.drive(self, dt)
+	brain.bound = inbound
+	return [v.normalized(), Comings.STEP]
+
+
+## Дело сделано: свой возвращается к распорядку, пришлый уходит, откуда пришёл.
 func _free_will() -> void:
 	var b := brain
 	brain = null
+	inbound = Vector3.INF
 	state = "idle"
 	_t = 0.0
-	if b.ghost:
-		if Leaver.wants(self, b):
-			Leaver.send(self)
-			return
+	if b is Leaver:
 		G.folk.people.erase(self)
 		queue_free()
+	elif b.ghost:
+		depart(b.outward)
+
+
+## Больше здесь не нужен: уходит ногами, а пропадает, когда его не видно.
+func depart(out := false) -> void:
+	if is_queued_for_deletion():
+		return
+	guest = true
+	inbound = Vector3.INF
+	if Leaver.wants(self):
+		Leaver.send(self, out)
+		return
+	G.folk.people.erase(self)
+	queue_free()
 
 
 func _drop_steps() -> void:
@@ -1465,8 +1518,17 @@ func _follow(dt: float) -> Vector3:
 					_left += dt  # в обход воды идут, сколько нужно
 				if _left < float(s.get("wait", 45.0)):
 					return to
-				# Не пробиться: вырастает у цели, если на него не смотрят.
-				if not s.has("wait") and (global_position.distance_to(G.player.global_position) > 22.0 or s.do in Toil.HARD and not Brain.seen(global_position + Vector3(0, 1, 0)) and not Brain.seen(s.go + Vector3(0, 1, 0))):
+				# Не пробиться: если никто не видит ни его, ни цели, дальше считают, что дошёл. На виду ищет другую дорогу, а потом бросает.
+				var blind := not s.has("wait") and Rim.hidden(global_position) and Rim.hidden(s.go)
+				if not blind and not s.has("wait") and to.length() > float(s.r) + 1.5:
+					s.lost = int(s.get("lost", 0)) + 1
+					if int(s.lost) > 2:
+						_drop_steps()
+						return Vector3.ZERO
+					_left = 0.0
+					_baffled()
+					return to if not _steps.is_empty() else Vector3.ZERO
+				if blind:
 					var over := Brain.footing(s.go)
 					global_position = Vector3(s.go.x, (over if over > G.world.top(s.go.x, s.go.z) + 0.05 else G.world.surface(s.go.x, s.go.z, minf(s.go.y, over) + 1.0)) + 0.1, s.go.z)
 				elif s.do in Toil.HARD and to.length() > float(s.r) + 3.0:
@@ -1554,6 +1616,7 @@ func _carry(kind: String) -> void:
 	_load.position.y += _hop
 
 
+var poles := 0  # несёт носилки: 1 - передний, -1 - задний
 var _prey: Node3D = null
 
 
@@ -1621,7 +1684,7 @@ func _plan() -> void:
 		if state == "sleep":
 			return
 		var bed := _bed_time()
-		if global_position.distance_to(bed) < 2.5 or global_position.distance_to(G.player.global_position) > 30.0:
+		if global_position.distance_to(bed) < 2.5 or Rim.hidden(global_position) and Rim.hidden(bed):
 			state = "sleep"
 		else:
 			_go(bed)
@@ -1661,6 +1724,8 @@ func _plan() -> void:
 			return
 		else:
 			if global_position.distance_to(spot.p) > 0.25:
+				if not _slide(spot.p):
+					return  # до места ещё пара шагов
 				global_position = spot.p
 				reset_physics_interpolation()
 			_yaw = spot.yaw
@@ -1717,6 +1782,64 @@ func _plan() -> void:
 	var site: Vector3 = village.get("site", Vector3.INF)
 	var j: Vector3 = site if role == "builder" and site != Vector3.INF else job if role in ["trader", "hunter"] else village.fire + (job - (village.fire as Vector3)) * 0.4
 	_go(j + Vector3(G.rng.randf_range(-1.8, 1.8), 0, G.rng.randf_range(-1.8, 1.8)))
+
+
+## По комнате к самому месту - к кровати, к стулу - идёт, а не прыгает. true - уже там или никто не видит.
+func _slide(p: Vector3) -> bool:
+	if G.flat(p - global_position).length() < 0.3 or Rim.hidden(global_position) and Rim.hidden(p):
+		return true
+	_way = PackedVector3Array([p])
+	_gate = {}
+	_exit = false
+	_pause = 0.0
+	state = "walk"
+	_t = 0.0
+	return false
+
+
+## Кровать в двух шагах: подходит к ней и только потом ложится. true - ещё идёт.
+func _to_bed(d: float) -> bool:
+	if d > 45.0 or lodging != null:
+		return false
+	var bed := _bunk().origin
+	var far := G.flat(bed - global_position).length()
+	if far < 0.9 and absf(bed.y - global_position.y) < 1.6 or Rim.hidden(global_position) and Rim.hidden(bed):
+		_abed = 0
+		return false
+	_abed += 1
+	if _abed > 4:
+		_abed = 0
+		return false  # никак не дойти
+	var g := Doorway.of(village, home)
+	if not g.is_empty() and not Doorway.inside(g, global_position) and Doorway.inside(g, Vector3(bed.x, home.y, bed.z)):
+		# Ещё на улице или на другом этаже: сперва через дверь.
+		_gate = g
+		_gate_home = home
+		_way = Doorway.back(g)
+		_pause = 0.0
+		state = "walk"
+		_t = 0.0
+		return true
+	if far > 9.0:
+		state = "idle"
+		_go(bed)
+		return true
+	return not _slide(Vector3(bed.x, global_position.y, bed.z))
+
+
+var _abed := 0  # сколько раз подряд не дошёл до кровати
+
+
+## У двери не пускает косяк: входит по дорожке, как всегда. Двери нет или никто не видит - уже дома.
+func _enter_home() -> void:
+	var g := Doorway.of(village, home)
+	if g.is_empty() or Rim.hidden(global_position) or Doorway.inside(g, global_position):
+		state = "sleep"
+		return
+	_gate = g
+	_gate_home = home
+	_way = Doorway.back(g)
+	_pause = 0.0
 
 
 ## Грозу пережидают сидя, лицом к середине: в чуме и там, где ни стула, ни половика.
@@ -1802,7 +1925,7 @@ func _roofed(at: Vector3) -> bool:
 func _refuge() -> Dictionary:
 	var lost: Dictionary = village.get("lost", {})
 	for k: String in lost:
-		if (lost[k] as Dictionary).has("beds") and G.flat(home - G.vec(lost[k].at)).length() < 1.2:
+		if (lost[k] as Dictionary).has("beds") and not (lost[k].beds as Array).is_empty() and G.flat(home - G.vec(lost[k].at)).length() < 1.2:
 			return lost[k]
 	return {}
 
@@ -2101,6 +2224,7 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 	hp -= dmg
 	G.snd.say(self, "hurt", 2.0)
 	Fx.burst(global_position + Vector3(0, 1.2, 0), Color("a8332a"), 6, 1.6, 0.03)
+	inbound = Vector3.INF
 	if brain:
 		brain.hurt(self, who)
 	if who == G.player and not guest and not brain is Grudge.Bully:
@@ -2123,12 +2247,13 @@ func hurt(dmg: float, _from: Vector3, who: Node3D) -> void:
 			G.folk.defend.mourn(self, who)
 		if who == G.player and Kin.has(village, index):
 			(village.get_or_add("taken", []) as Array).append([snappedf(G.sky.time, 0.01), woman, index])
+		G.folk.graves.fresh = {}
 		Kin.die(village, index, _killer(who))
 		if who == G.player and not brain is Harbor.Hand:  # на судне свои счёты: там узнают, только если останутся свидетели
 			village.rep = int(village.rep) - 30
 			G.folk.gossip.bad(village, "kill", 40, true)
-		Fx.dust(global_position + Vector3(0, 0.8, 0), 1.6)
 		_drop_steps()  # что нёс, то не пропадает вместе с ним
+		G.folk.farewell.fall(self, G.folk.graves.fresh)
 		G.folk.people.erase(self)
 		queue_free()
 
@@ -2312,12 +2437,11 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		_pose("armR", Vector3(2.75, 0, -0.14), k)
 		_pose("head", Vector3(-0.05, 0, 0), k)
 		return
-	if brain and brain.task == "shove" and sp > 0.05:
-		# Налёг на борт и идёт вместе с лодкой.
-		_pose("chest", Vector3(-0.55, s * 0.05 * a, 0), k)
-		_pose("armL", Vector3(1.75, 0, 0.12), k)
-		_pose("armR", Vector3(1.75, 0, -0.12), k)
-		_pose("head", Vector3(0.35, 0, 0), k)
+	if poles != 0:
+		# Носилки: передний держит жерди за спиной, задний перед собой.
+		_pose("armL", Vector3(-0.42 if poles > 0 else 0.60, 0, -0.02), k)
+		_pose("armR", Vector3(-0.42 if poles > 0 else 0.60, 0, 0.02), k)
+		_pose("head", Vector3(-0.16, look * 0.2, 0), 1.0 - exp(-dt * 5.0))
 		return
 	if tray:
 		_pose("armL", Vector3(1.05, 0, 0.10), k)
@@ -2409,13 +2533,6 @@ func _labour(_dt: float, k: float, dist: float) -> void:
 		_pose("chest", Vector3(-0.10 - 0.28 * f, 0, 0), k)
 		_pose("armL", Vector3(1.35 - 0.3 * f, 0, 0.10), k)
 		_pose("armR", Vector3(1.50 - 0.3 * f, 0, -0.10), k)
-		return
-	if what == "shove":
-		var f := maxf(0.0, sin(tm * 3.0))
-		_pose("chest", Vector3(-0.45 - 0.15 * f, 0, 0), k)
-		_pose("armL", Vector3(1.70, 0, 0.12), k)
-		_pose("armR", Vector3(1.70, 0, -0.12), k)
-		_pose("head", Vector3(0.30, 0, 0), k)
 		return
 	if what == "bail":
 		var mv := sin(tm * 2.6)

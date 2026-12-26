@@ -257,8 +257,6 @@ func _drive(q: Person, dt: float) -> Array:
 		for l in s.boats:
 			var a := l.seat(m)
 			if not a.is_empty():
-				if Boarding.join(q, a[0], l, s.vessel if is_instance_valid(s.vessel) else null):
-					return [Vector3.ZERO, 0.0]
 				q.global_position = a[0]
 				q._yaw = float(a[1])
 				q.velocity = Vector3.ZERO
@@ -278,8 +276,6 @@ func _drive(q: Person, dt: float) -> Array:
 	if s.afloat and m.job == "follow":
 		var a := s.seat(m, dt)
 		if not a.is_empty():
-			if Boarding.join(q, a[0], s._fleet[s.mates.find(m) / 4]):
-				return [Vector3.ZERO, 0.0]
 			q.global_position = a[0]
 			q._yaw = float(a[1])
 			q.velocity = Vector3.ZERO
@@ -290,7 +286,14 @@ func _drive(q: Person, dt: float) -> Array:
 	if is_instance_valid(s.tug):
 		var a := s.tug.seat(m)
 		if not a.is_empty() and q._steps.is_empty():
-			return Haulers.stand(self, q, a)
+			var v := Brain.to(q, a.at)
+			if v.length() > 0.5:
+				q.state = "walk"
+				return [v.normalized(), 3.0 if v.length() > 4.0 else 1.5]
+			q._yaw = float(a.yaw)
+			q.state = "work"
+			task = "haul"
+			return [Vector3.ZERO, 0.0]
 	if s.sea and not shore and is_instance_valid(ship) and not ship.lost and not ship.sunk:
 		return _aboard(q, dt)
 	ship = null
@@ -311,6 +314,10 @@ func _drive(q: Person, dt: float) -> Array:
 		if not word.is_empty():
 			return word
 	var job := str(m.job)
+	if _beg > 0.0 and q._steps.is_empty() and not q.state in ["sleep"]:
+		if q.state == "sit":
+			q._get_up()
+		return _to_bag(q, dt)
 	if m.has("halt") and s.halt.on():
 		return s.halt.drive(self, q, dt)
 	if not q._steps.is_empty() and q._steps[0].has("ride") or shore and not q._steps.is_empty() and job == "follow":
@@ -456,7 +463,7 @@ func _run(q: Person, dt: float) -> Array:
 		_late = 0.0
 	elif d > _far + 3.0:
 		_far = d  # игрок сам уходит
-	if _late > 7.0 and d > 7.0 and (d > 25.0 or not Brain.seen(q.global_position + Vector3(0, 1, 0))):
+	if _late > 7.0 and d > 7.0 and not Brain.seen(q.global_position + Vector3(0, 1, 0), Rim.MAN):
 		s._warp(q)
 		_far = 1e9
 		_late = 0.0
@@ -519,17 +526,42 @@ func _eat(q: Person) -> void:
 		return
 	for id in Squad.EAT:
 		if G.player.bag.count(id) > 0 and q.global_position.distance_to(G.player.global_position) < 20.0:
-			G.player.bag.take(id, 1)
-			m.fed = G.sky.time
-			_rest = 11.0
-			q.dine(11.0, id)
-			G.say(Lang.t("%s берёт из рюкзака: %s") % [m.name, Lang.low(Items.title(id))])
+			ask_food()  # сперва подойдёт, а возьмёт из рук
 			return
 	if not s.sea and G.sky.time - float(m.fed) > Squad.MEAL * 4.0:
 		G.say(Lang.t("%s уходит: в отряде нечего есть") % m.name, "bad")
 		s.dismiss(q)
 	elif G.rng.randf() < 0.1:
 		G.say(Lang.t("%s: я бы поел") % m.name)
+
+
+var _beg := 0.0  # с: идёт к игроку за едой
+
+
+func ask_food() -> void:
+	_beg = 25.0
+
+
+## Подошёл вплотную - взял из рюкзака, сел в стороне и ест.
+func _to_bag(q: Person, dt: float) -> Array:
+	_beg -= dt
+	var v := Brain.to(q, G.player.global_position)
+	if v.length() > 1.9 or absf(v.y) > 2.0:
+		if v.length() > 24.0:
+			_beg = 0.0
+		q.state = "walk"
+		return [v.normalized(), 2.4]
+	_beg = 0.0
+	for id in Squad.EAT:
+		if G.player.bag.count(id) > 0:
+			G.player.bag.take(id, 1)
+			m.fed = G.sky.time
+			_rest = 11.0
+			q.dine(11.0, id)
+			G.snd.at("pick", q.global_position, -8.0)
+			G.say(Lang.t("%s берёт из рюкзака: %s") % [m.name, Lang.low(Items.title(id))])
+			break
+	return [Vector3.ZERO, 0.0]
 
 
 var _gut := 0.0
@@ -714,13 +746,11 @@ func _aboard(q: Person, dt: float) -> Array:
 		down -= dt
 		q.state = "sleep"
 		return [Vector3.ZERO, 0.0]
-	if Raid.defend(self, q, dt) or s.breaker.hand(self, q, dt):
+	if s.breaker.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if s.court.aboard(self, q, dt):
 		return [Vector3.ZERO, 0.0]
-	if ship.side_ladder and ship.side_ladder.mate(self, q, dt) or Falls.mate(self, q, dt) or Weigh.mate(self, q, dt) or DeckLine.mate(self, q, dt):
-		return [Vector3.ZERO, 0.0]
-	if duty.is_empty() and _tote(q, dt):
+	if ship.side_ladder and ship.side_ladder.mate(self, q, dt) or Falls.mate(self, q, dt) or Weigh.mate(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if duty.is_empty() and _canvas_due():
 		_sailor(q, dt)
@@ -817,7 +847,6 @@ func _row(q: Person, dt: float) -> bool:
 	return true
 
 
-var lined := false  # у каната или с шестом
 var weighing := false  # у якорного каната
 var _served := false  # был у пушек, надо вернуться на пост
 
@@ -853,59 +882,16 @@ func _serve(q: Person, dt: float) -> bool:
 	return true
 
 
-var _rig_at: Dictionary = {}  # где стоит, пока вяжет ванты
-
-
-## Место у мачты, которой ещё не хватает снастей: у борта, где крепятся ванты.
-func _rig_place() -> Dictionary:
-	for p: Build.Piece in ship.parts:
-		if p.item != "mast" or p.owner_id < 0 or p.data.get("step", "") == "bow":
-			continue
-		if Rigging.all(ship.piece_at(ship.shape_owner_get_shape_index(p.owner_id, 0))).any(func(e: Dictionary) -> bool: return not e.done and str(e.get("no", "")) == ""):
-			var e := 1.0 if G.rng.randf() < 0.5 else -1.0
-			return {"at": Mate.on_deck(ship, Vector3(e * ship._wide * 0.32, 0, p.xf.origin.z + 0.6)), "yaw": -e * PI * 0.5}
-	return {}
-
-
-## Привезённое шлюпкой несёт с палубы в трюм сам. true - занят этим. Ноша записана за ним: уйдёт из виду - не пропадёт.
-func _tote(q: Person, dt: float) -> bool:
-	if not m.has("tote"):
-		return false
-	var a: Array = m.tote
-	q._carry(str(a[0]))
-	var h := Freight.hatch_of(ship)
-	if not _walk(q, {"at": h.deck if h.flat else h.hold, "yaw": float(post.yaw)}, dt):
-		return true
-	q._carry("")
-	m.erase("tote")
-	var left := Hold.stow(ship, a[0], int(a[1]))
-	G.snd.at("place_wood2", q.global_position, -6.0)
-	if left > 0:
-		s.add(a[0], left)
-		s.hold_full = true
-		if Time.get_ticks_msec() > s._full:
-			s._full = Time.get_ticks_msec() + 30000
-			G.say(Lang.t("Трюм полон, остальное осталось в лагере"), "bad")
-	return true
-
-
 ## Общее дело команды: матросы оснащают мачты, плотники шьют корпус, на берегу все скребут днище.
 func _common(q: Person, dt: float, can: Array) -> bool:
 	if not s.task in can:
 		return false
-	if s.task == "rig":
-		# Такелажат у самой мачты, а не с поста.
-		if _rig_at.is_empty():
-			_rig_at = _rig_place()
-		if not _rig_at.is_empty() and not _walk(q, _rig_at, dt):
-			return true
 	q.state = "work"
-	task = "tie" if s.task == "rig" else "bail"
+	task = "bail"
 	_job -= dt * s.pace(ship)
 	if _job > 0.0:
 		return true
 	_job = 7.0
-	_rig_at = {}
 	var b := G.player.bag
 	var near := G.player.deck == ship or G.player.vehicle == ship
 	var camp := s.depot != Vector3.INF and s.depot.distance_to(ship.global_position) < 40.0
@@ -1383,7 +1369,6 @@ func _pay_off(off: float, dt: float) -> void:
 var _still := 0.0  # сколько секунд велено идти, а судно стоит
 var _shove := Vector3.ZERO
 var _from := Vector3.ZERO  # откуда начали отталкиваться
-var _moan := -9.0  # когда жаловался, что не отойти
 
 
 ## Велено идти, а судно стоит: скребёт дно, упёрлось носом в берег или прижато к причалу. Команда упирается шестами и выводит его туда,
@@ -1432,19 +1417,6 @@ func _push_off(dt: float) -> void:
 			_still = 0.0
 			return
 		_from = c
-		if ship._len >= 24.0:
-			var no := Kedge.start(s, _shove)
-			if no != "":
-				_shove = Vector3.ZERO
-				_still = -45.0  # стоим, где стояли; паруса и ветер ещё могут снять, а нет - попробуем снова
-				if G.player.deck == ship and G.sky.time - _moan > 0.05:
-					_moan = G.sky.time
-					G.say(Lang.t("%s: своим ходом не отойти, %s. Стоим") % [m.name, no], "bad")
-				return
-			if ship.kedge.fast:
-				if G.player.deck == ship:
-					G.say(Lang.t("%s: заводим канат туда, где есть за что взяться, и вытягиваемся") % m.name)
-				return
 		if G.player.deck == ship:
 			G.say((Lang.t("%s: отталкиваемся шестами, выводим на чистую воду") if ship._len < 24.0 else Lang.t("%s: завозим верп, вытягиваемся на чистую воду")) % m.name)
 	var gone := (c - _from).dot(_shove)
@@ -1453,32 +1425,9 @@ func _push_off(dt: float) -> void:
 		_still = 0.0
 		return
 	ship.sleeping = false
-	if not _hauled(dt):
-		return
 	# Разгоняют до шага, не больше.
 	var pull := 0.7 if ship._len < 24.0 else 0.5
 	ship.apply_central_force(_shove * ship.mass * clampf(pull - ship.linear_velocity.dot(_shove), 0.0, pull) * 4.0)
-
-
-## Держат ли судно руки: у борта с шестами или на палубе у каната верпа. Пока люди идут к месту, а шлюпка завозит верп, оно стоит.
-func _hauled(dt: float) -> bool:
-	if ship._len >= 24.0:
-		if not is_instance_valid(ship.kedge):
-			_shove = Vector3.ZERO  # завезти не вышло: начнут сначала
-			_still = 0.0
-			return false
-		if ship.kedge.ready():
-			return true
-		_still -= dt
-		return false
-	if DeckLine.able(ship) == 0:
-		return true  # на борту один рулевой, он и толкает
-	var l := DeckLine.hold(ship, "pole", _shove)
-	l.draw()
-	if l.count() > 0 or Time.get_ticks_msec() - l.since > 20000:
-		return true
-	_still -= dt
-	return false
 
 
 ## Есть ли где развернуться на месте: вокруг глубоко и пусто.

@@ -114,7 +114,7 @@ func _river(t: Node, v: Dictionary, ford: Array, only: String) -> void:
 		var i := 0
 		while part == "k" and hash([v.id, i]) % 2 != 0:
 			i += 1  # женщина
-		var q := Brain.spawn(v, i, "farmer", a + side, g)
+		var q := Brain.spawn(v, i, "farmer", a + side, g, true)
 		g.ghost = true
 		if part == "k":
 			q.make_kid(0.7)
@@ -229,7 +229,7 @@ func _bridge(t: Node, v: Dictionary) -> void:
 			var g := Goer.new()
 			g.to_ = b + u * 6.0
 			g.bound = g.to_
-			var q := Brain.spawn(v, 90, "farmer", a - u * 9.0, g)
+			var q := Brain.spawn(v, 90, "farmer", a - u * 9.0, g, true)
 			if heavy:
 				q._load.visible = true
 				q._bear("log")
@@ -376,7 +376,7 @@ func _beg(t: Node, v: Dictionary) -> void:
 	# Гонец.
 	var e := Envoy.new()
 	e.need = 5.0
-	var g := Brain.spawn(v, 71, "farmer", t.ground(c.x, c.z - 13.0), e)
+	var g := Brain.spawn(v, 71, "farmer", t.ground(c.x, c.z - 13.0), e, true)
 	t.ok(await t.till(func() -> bool: return is_instance_valid(g) and e._met, 40.0), "гонец дошёл")
 	var near := await _walk_into(t, g, 14)
 	t.ok(near > 0.95, "гонец не лезет в лицо: ближе всего %.2f м" % near)
@@ -389,7 +389,7 @@ func _beg(t: Node, v: Dictionary) -> void:
 	# Носильщик подойдёт к своему месту, даже если игрок стоит у самого штабеля.
 	await t.stand(c + Vector3(0, 0.6, 0))
 	await t.till(func() -> bool: return v.get("crew") != null, 30.0)
-	var w := Brain.spawn(v, 72, "builder", t.ground(c.x + 1.0, c.z - 12.0), Brain.new())
+	var w := Brain.spawn(v, 72, "builder", t.ground(c.x + 1.0, c.z - 12.0), Brain.new(), true)
 	w.brain = null
 	var box := [0]
 	w.assign([{"go": t.ground(c.x, c.z - 0.9), "r": 1.5, "do": "drop", "t": 0.5, "face": c, "carry": "log", "fn": func() -> void: box[0] = 1}])
