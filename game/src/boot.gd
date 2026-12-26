@@ -243,10 +243,6 @@ func _back() -> void:
 	await g.dispose()
 
 
-func _exit_tree() -> void:
-	Mill.close()  # как бы ни закрыли игру, потоки уходят раньше того, чем пользуются
-
-
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _ui:
 		_home()
