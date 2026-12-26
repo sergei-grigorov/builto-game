@@ -62,7 +62,7 @@ static func _made(what: String, r: float) -> bool:
 			continue
 		if not Quarter._ready_for(q[1]):
 			return false
-		_mesh[q[0]] = Quarter.bake(q[1])
+		_mesh[q[0]] = Quarter._painted(Quarter.bake(q[1], false, Vector2.ZERO, false, true))
 	return true
 
 
@@ -85,7 +85,7 @@ static func _hang(t: Quarter.Town, i: int, q: Dictionary, at: Transform3D) -> vo
 		mm.instance_count = 1
 		mm.set_instance_transform(0, Transform3D.IDENTITY)
 		n.multimesh = mm
-		n.material_override = G.mat("multi:built")
+		n.material_override = Quarter._coat(mm.mesh)
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.transform = at
 		t.node.add_child(n)
