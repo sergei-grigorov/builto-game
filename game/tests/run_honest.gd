@@ -3,7 +3,8 @@ extends RefCounted
 ## игрок смотрит, v - дорога в деревню и обратно, d - день в деревне, c - уходящие не копятся, m - проводы
 ## погибшего от носилок до креста, o - старик умер во сне, t - старый дом разбирают руками,
 ## e - семья собрала вещи и ушла, а пришедшие остались жить теми же людьми,
-## z - цена проверок взгляда, w - колодец копают лопатами.
+## l - вечером огни зажигают люди, z - цена проверок взгляда, w - колодец копают лопатами,
+## k - сутки в самом большом городе округи: сколько людей на ногах и не копятся ли к вечеру.
 
 var T: Node
 
@@ -18,8 +19,12 @@ func run(t: Node, seed_v: int) -> void:
 	var a := OS.get_cmdline_user_args()
 	var only: String = a[3] if a.size() > 3 else "gscvd"
 	var v := G.folk.around(G.player.global_position, 1, true)[0]
+	if only.contains("k"):
+		await _city()
 	if only.contains("v"):
 		await _road(v)
+	if only.replace("k", "") == "":
+		return
 	await _stand(v)
 	if only.contains("g"):
 		await _gone(v)
@@ -35,6 +40,8 @@ func run(t: Node, seed_v: int) -> void:
 		_cost(v)
 	if only.contains("w"):
 		await _dug(v)
+	if only.contains("l"):
+		await _dusk(v)
 	if only.contains("t"):
 		await _razed(v)
 	if only.contains("e"):
@@ -401,3 +408,84 @@ func _dug(v: Dictionary) -> void:
 	T.ok(ok and not men.is_empty(), "выкопали %d выемок: %s" % [n, men.keys()])
 	F._finish(v)
 	_clean("колодец")
+
+
+func _city() -> void:
+	var F := G.folk
+	var v: Dictionary = {}
+	for q in F.around(G.player.global_position, 5, true):
+		Ages.hurry(q)
+		if v.is_empty() or F.homes(q) > F.homes(v):
+			v = q
+	print("    %s: дворов %d, жителей %d, город %s" % [v.name, F.homes(v), int(v.pop), v.get("city", false)])
+	await _stand(v)
+	Engine.time_scale = 4.0
+	var rows := []
+	var first := -1
+	var last := 0
+	G.sky.time = floorf(G.sky.time) + 1.0 + 6.0 / 24.0
+	while G.sky.hour() < 23.0 and G.sky.hour() >= 5.9:
+		var t0 := G.sky.hour()
+		Rim.asked = 0
+		var f0 := Engine.get_physics_frames()
+		var most := [0, 0, 0]
+		while G.sky.hour() - t0 < 2.4 and G.sky.hour() >= t0:
+			_face(v.fire + Vector3(cos(t0 * 5.0), 0, sin(t0 * 5.0)) * 20.0)
+			await _watch(3.0)
+			var now := [0, 0, 0]
+			for q: Variant in F.people:
+				if is_instance_valid(q):
+					now[0] += 1
+					now[1] += int((q as Person).state == "walk")
+					now[2] += int((q as Person).brain is Leaver)
+			for i in 3:
+				most[i] = maxi(most[i], now[i])
+			last = now[0]
+		if first < 0:
+			first = most[0]
+		rows.append("%.0f ч: людей %d, на ногах %d, уходят %d, взглядов %.2f за шаг" % [t0, most[0], most[1], most[2], float(Rim.asked) / maxi(1, Engine.get_physics_frames() - f0)])
+		print("    ", rows[-1])
+	Engine.time_scale = 1.0
+	T.ok(last <= first + 6, "к вечеру не накопились: утром %d, вечером %d" % [first, last])
+	_clean("город")
+
+
+## Сумерки: свечи и костёр загораются, только когда рядом есть человек.
+func _dusk(v: Dictionary) -> void:
+	var F := G.folk
+	G.sky.time = floorf(G.sky.time) + 1.0 + 15.0 / 24.0
+	for f in G.fires.list:
+		if f.folk and f.global_position.distance_to(v.fire) < 60.0:
+			f.quench()
+	await _watch(4.0)
+	var lamps := []
+	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
+		for id in G.build.structure.near(G.vec(v.plots[i]) + Vector3(0, 1.2, 0), 3.4):
+			var p: Build.Piece = G.build.parts.get(id)
+			if p and p.folk > 0 and p.fix == "lamp":
+				p.data.on = false
+				lamps.append(id)
+	Engine.time_scale = 4.0
+	var was := {}
+	var alone := []
+	var lit := [0]
+	G.sky.time = floorf(G.sky.time) + 17.2 / 24.0
+	await _watch(150.0, func() -> bool:
+		for id: int in lamps:
+			var p: Build.Piece = G.build.parts.get(id)
+			if p and p.data.get("on", false) and not was.has(id):
+				was[id] = true
+				lit[0] += 1
+				if not F._someone(p.xf.origin, 6.5) and not Rim.hidden(p.xf.origin):
+					alone.append(p.xf.origin.snappedf(0.1))
+		for f in G.fires.list:
+			if f.folk and f.lit and not was.has(f.get_instance_id()) and f.global_position.distance_to(v.fire) < 60.0:
+				was[f.get_instance_id()] = true
+				lit[0] += 1
+				if not F._someone(f.global_position, 6.5) and not Rim.hidden(f.global_position):
+					alone.append(f.global_position.snappedf(0.1))
+		return false)
+	Engine.time_scale = 1.0
+	T.ok(int(lit[0]) > 1, "к ночи зажгли огней: %d из %d" % [lit[0], lamps.size()])
+	T.ok(alone.is_empty(), "сам собой ни один не загорелся: %s" % str(alone))
+	_clean("сумерки")

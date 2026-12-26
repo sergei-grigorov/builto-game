@@ -194,7 +194,17 @@ static func _unstick(b: CharacterBody3D) -> void:
 		return
 	var p := b.global_position + Vector3(0, 0.5, 0)
 	if G.world.density(p) > 0.25:
-		b.global_position.y = G.world.surface(p.x, p.z, p.y + 6.0) + 0.1
+		var up := G.world.surface(p.x, p.z, p.y + 6.0) + 0.1
+		if up - b.global_position.y > 1.2:
+			# Упёрся в стенку ямы: отступает от неё, а не взлетает наверх.
+			for r: float in [0.5, 0.9, 1.4]:
+				for i in 8:
+					var o := p + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * r
+					if G.world.density(o) < 0.1 and G.world.density(o + Vector3(0, 0.9, 0)) < 0.1:
+						b.global_position = Vector3(o.x, G.world.surface(o.x, o.z, p.y + 0.3) + 0.05, o.z)
+						b.velocity = Vector3.ZERO
+						return
+		b.global_position.y = up
 		b.velocity = Vector3.ZERO
 
 
@@ -249,7 +259,7 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	var pave := Dockside.pave(p)
 	if pave > p.y and n.global_position.y > pave - 2.0:
 		p.y = pave  # набережная и пирс - не дно под ними
-	if p.y > n.global_position.y + 0.7 and p.y < n.global_position.y + 2.1:
+	if p.y > n.global_position.y + 0.7:
 		# Крутой уступ: сперва забирается, потом идёт дальше.
 		n.rotation.y = yaw
 		n.global_position.y += minf(4.0 * dt, p.y - n.global_position.y)

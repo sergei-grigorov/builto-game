@@ -921,8 +921,11 @@ func _raise(d: Dictionary, quiet := false) -> void:
 		works().unpeg(e[7])
 		for a in G.fauna.list:
 			if not a.dead and _deep(h, (h.t as Transform3D).affine_inverse() * a.global_position) > 0.0:
-				a.global_position = outside(a.global_position) + Vector3(0, 0.2, 0)
-				a.reset_physics_interpolation()
+				if Rim.hidden(a.global_position):
+					a.global_position = outside(a.global_position) + Vector3(0, 0.2, 0)
+					a.reset_physics_interpolation()
+				else:
+					a.scare((h.t as Transform3D).origin)  # выбегает сам, стена ещё не сомкнулась
 	h.left = int(h.left) - 1
 	_check_done(int(e[7]))
 

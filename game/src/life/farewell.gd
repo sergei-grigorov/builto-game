@@ -61,7 +61,7 @@ func tick(dt: float) -> void:
 			_kept.remove_at(i)
 	var busy := {}
 	for r in list:
-		if r.stage != "lie":
+		if not r.stage in ["lie", "left", "home"]:  # носилки у стены новым проводам не помеха
 			busy[r.v.id] = true
 	for r in list.duplicate():
 		if r.stage == "lie":
@@ -244,6 +244,9 @@ class Rite extends Node3D:
 		if _rest < Farewell.REST or busy.has(town.id) or not Farewell.quiet(town):
 			return
 		var free := Freight.idlers(town)
+		if free.size() < 3 and _rest > Farewell.REST + 12.0:
+			# Все при деле: ради этого работу бросают. Ношу каждый сперва вернёт на место.
+			free = G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and is_same((q as Person).village, town) and q.brain == null and not q.guest and not q.kid and not q.dead and q.state != "sleep" and q._angry <= 0.0 and q._scare <= 0.0 and not q._steps.any(func(s: Dictionary) -> bool: return s.has("ride")))
 		if free.size() < 3:
 			return
 		var home := is_same(town, own) and not e.is_empty()
@@ -786,8 +789,23 @@ class Hand extends Brain:
 			return [Vector3.ZERO, 0.0]
 		return rite.lead(part, self, q, dt)
 
+	var _slow := 0.0  # с: место рядом, а не подойти
+
 	func walk(q: Person, p: Vector3, sp: float) -> Array:
 		var v := Brain.to(q, p)
+		if v.length() < 3.5 and v.length() > 0.3:
+			_slow += q.get_physics_process_delta_time()
+			if _slow > 5.0:
+				# Мешает соседний крест, куча земли, плетень: протискивается боком.
+				_slow = 0.0
+				var y := G.world.top(p.x, p.z) + 0.04
+				q._gate = {}
+				q._way = PackedVector3Array([Vector3(p.x, y if absf(y - q.global_position.y) < 1.2 else q.global_position.y, p.z)])
+				q._exit = true
+				q._pause = 0.0
+				return [Vector3.ZERO, 0.0]
+		else:
+			_slow = 0.0
 		bound = p if v.length() > 8.0 else Vector3.INF
 		return [v.normalized(), sp]
 

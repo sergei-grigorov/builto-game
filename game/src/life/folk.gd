@@ -578,7 +578,7 @@ func _grow(v: Dictionary) -> void:
 			fires += 1
 			if G.sky.hour() > 17.0 or G.sky.hour() < 6.0:
 				f.fuel = maxf(f.fuel, 300.0)
-				if not f.lit and not storm():
+				if not f.lit and not storm() and _tended(v, f):
 					f.ignite()
 	if G.rng.randf() < 0.25:
 		_hearths(v)
@@ -1470,6 +1470,8 @@ func _hearths(v: Dictionary) -> void:
 	for f in G.fires.list:
 		if f.folk and (f.lot or G.flat(f.global_position).distance_to(G.flat(v.p)) < 60.0):
 			if want and not f.lit:
+				if not f.lot and not _tended(v, f):
+					continue  # на глазах огонь сам не займётся: ждёт хозяев
 				f.fuel = maxf(f.fuel, 260.0)
 				f.ignite()
 			elif want:
@@ -1479,11 +1481,45 @@ func _hearths(v: Dictionary) -> void:
 	var dark := h > 17.5 or h < 6.5
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
 		if v.done[i] in ["house", "rich", "pub", "sober", "tall", "manor", "barrack", "stone2", "stone3"]:
+			var home_in := -1  # есть ли кто дома: спрашивают, только когда пора зажигать
 			for id in G.build.structure.near(G.vec(v.plots[i]) + Vector3(0, 1.2, 0), 5.2 if v.done[i] == "pub" else 3.4):
 				var q: Build.Piece = G.build.parts.get(id)
 				if q and q.folk > 0 and q.fix == "lamp":
-					q.data.on = dark and (h > 17.0 and h < 23.0 or h < 6.5 and h > 5.0)
+					var lit := dark and (h > 17.0 and h < 23.0 or h < 6.5 and h > 5.0)
+					if lit != bool(q.data.get("on", false)):
+						# Свечу зажигает и гасит тот, кто дома; пустой дом на виду стоит тёмным.
+						if home_in == -1:
+							home_in = int(_someone(G.vec(v.plots[i]), 4.6) or Rim.hidden(G.vec(v.plots[i]) + Vector3(0, 0.4, 0)))
+						if home_in == 0:
+							continue
+					q.data.on = lit
 					q.data.left = 1.0
+
+
+## Есть ли у огня человек. Нет, а место на виду, - посылают разжечь.
+func _tended(v: Dictionary, f: Fire) -> bool:
+	var at := f.global_position
+	if _someone(at, 4.2) or Rim.hidden(at):
+		return true
+	if f.boxed():
+		return false  # печь в доме: затопят, когда кто-нибудь вернётся
+	for q: Variant in people:
+		if is_instance_valid(q) and not (q as Person)._steps.is_empty() and (q as Person)._steps[-1].has("hearth"):
+			return false  # уже идут
+	var free := Freight.idlers(v)
+	if free.is_empty():
+		return false
+	free.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+	var box := {"f": f}
+	(free[0] as Person).assign([{"go": at, "r": 1.7, "do": "cook", "t": 2.6, "face": at, "carry": "firewood", "hearth": true, "fn": func() -> void:
+		if is_instance_valid(box.f):
+			(box.f as Fire).fuel = maxf((box.f as Fire).fuel, 260.0)
+			(box.f as Fire).ignite()}])
+	return false
+
+
+func _someone(at: Vector3, r: float) -> bool:
+	return people.any(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead and absf((q as Person).global_position.y - at.y) < 3.2 and G.flat((q as Person).global_position).distance_to(G.flat(at)) < r)
 
 
 func _slope(p: Vector3, r: float) -> Vector2:
@@ -1616,7 +1652,9 @@ func _port_job(v: Dictionary) -> Dictionary:
 ## Место под порт ищут заранее и в потоке. true - уже известно, есть ли оно.
 func _port_known(v: Dictionary) -> bool:
 	if v.has("port_site"):
-		return true
+		# Берег под набережную ровняют разом, поэтому начинают, когда туда не смотрят.
+		var q: Dictionary = v.port_site
+		return q.is_empty() or not _live.has(v.id) or Rim.unseen((q.f as Transform3D).origin)
 	if not _live.has(v.id):
 		v.port_site = Port.scout(_port_job(v))
 		return true
@@ -1810,8 +1848,11 @@ func launch(v: Dictionary, seen: bool) -> void:
 			p.folk = 0
 			p.data.erase("folk")
 			p.data.erase("hull")
-	for id in props if not seen else []:
-		G.build.remove(id)
+	for id in props:
+		if seen:
+			G.build.knock(id)
+		else:
+			G.build.remove(id)
 	var ship := Vehicle.from_pieces(hull, null)
 	if ship == null:
 		return
@@ -1843,7 +1884,9 @@ func launch(v: Dictionary, seen: bool) -> void:
 		if v.done.has("pier") and here != signf((spot - pier).dot(across)):
 			for side: float in [here, -here]:
 				ship.berth_by.append(pier + out * (PIER + 2.0 + big * 0.5) + across * side * (1.8 + big * 0.22))
-		ship.go_water(true, props)  # подпорки выбивают люди
+		ship.go_water(true)
+		G.snd.any("creak", 3, ship.global_position, 4.0)
+		G.snd.at("crack", ship.global_position, 1.0)
 		if G.player.global_position.distance_to(c) < 70.0:
 			G.say(Lang.t("%s: %s на воду!") % [v.name, {"boat": Lang.t("спускают лодку"), "sailboat": Lang.t("спускают парусник"), "dinghy": Lang.t("спускают шлюпку"), "sloop": Lang.t("спускают шлюп"), "cutter": Lang.t("спускают тендер"), "ketch": Lang.t("спускают кеч"), "brig": Lang.t("спускают бриг"), "galleon": Lang.t("спускают галеон")}.get(v.done[-1], Lang.t("спускают судно"))], "ok")
 	else:

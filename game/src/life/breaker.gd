@@ -1162,7 +1162,7 @@ func _treat(m: Dictionary) -> void:
 				s.store[id] = s.count(id) - 1
 			else:
 				continue
-			G.player.bag.add({"id": id, "n": 1})
+			s.gifts.append({"st": {"id": id, "n": 1}, "who": m.name})  # поднесёт и отдаст из рук, см. Workshop.bring
 			got.append(Lang.low(Items.title(id)))
 			break
 	if not got.is_empty():
