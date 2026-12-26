@@ -676,15 +676,11 @@ static func _wither(v: Dictionary, dt: float, here: bool) -> void:
 		var q := body(v, i) if here else null
 		if q and (q.brain != null or q.state != "sleep" and not Creature.unseen(q)):
 			continue
-		G.folk.graves.fresh = {}
-		die(v, i, "age")
 		if q:
-			# Утром его вынесут и проводят, см. Farewell.
-			G.folk.farewell.fall(q, G.folk.graves.fresh, true)
-			q.dead = true
 			G.folk.people.erase(q)
 			q.queue_free()
-		elif here and v.get("seen", false):
+		die(v, i, "age")
+		if here and v.get("seen", false):
 			G.say((Lang.t("%s: %s дожила свой век, её проводили всей деревней") if r.w else Lang.t("%s: %s дожил свой век, его проводили всей деревней")) % [v.name, full(r)])
 	var mob: Dictionary = v.get("mob", {})
 	if not mob.is_empty():
