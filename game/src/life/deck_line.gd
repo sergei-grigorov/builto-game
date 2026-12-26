@@ -1,0 +1,129 @@
+class_name DeckLine
+extends RefCounted
+## Работа всей палубой: выбирают канат, встав друг за другом у того конца, куда он уходит, или упираются шестами с борта. Пока дело
+## идёт, его каждый кадр подтверждает тот, кто ведёт судно: перестал - люди расходятся по местам.
+
+var v: Vehicle
+var kind := "line"  # line - канат, pole - шесты
+var to := Vector3.ZERO  # line - куда уходит канат, pole - куда выталкивают судно
+var since := 0  # когда начали
+var _men: Array = []
+var _spots: Array = []
+var _on := {}  # номер -> когда последний раз стоял на месте
+var _fresh := 0
+var _drawn := 0
+var _node: MeshInstance3D = null
+
+
+static func hold(ship: Vehicle, kind_: String, to_: Vector3) -> DeckLine:
+	var l := ship.deck_line
+	if l == null or l.kind != kind_ or not l.live():
+		if l:
+			l.clear()
+		l = DeckLine.new()
+		l.v = ship
+		l.kind = kind_
+		l.since = Time.get_ticks_msec()
+		ship.deck_line = l
+		l.to = to_
+	l.to = to_
+	l._fresh = Time.get_ticks_msec()
+	return l
+
+
+func live() -> bool:
+	return Time.get_ticks_msec() - _fresh < 1200
+
+
+func clear() -> void:
+	if is_instance_valid(_node):
+		_node.queue_free()
+
+
+## Сколько рук поместится.
+func most() -> int:
+	return clampi(2 + int(v._len / 12.0), 2, 4) if kind == "pole" else clampi(2 + int(v._len / 5.0), 2, 10)
+
+
+## Сколько стоит по местам.
+func count() -> int:
+	var now := Time.get_ticks_msec()
+	return _on.values().filter(func(t: int) -> bool: return now - t < 700).size()
+
+
+## Есть ли кому: свои на борту, кроме рулевого.
+static func able(ship: Vehicle) -> int:
+	return Weigh.crew(ship).filter(func(m: Dictionary) -> bool: return m.role != "helm").size()
+
+
+func _spot(i: int) -> Dictionary:
+	while _spots.size() <= i:
+		var n := _spots.size()
+		var e := 1.0 if n % 2 else -1.0
+		var d := (v.global_transform.basis.inverse() * to if kind == "pole" else v.global_transform.affine_inverse() * to) * Vector3(1, 0, 1)
+		d = d.normalized()
+		if kind == "line":
+			var z := signf(d.z) if absf(d.z) > 0.05 else -1.0
+			_spots.append({"at": Mate.on_deck(v, Vector3(e * 0.55, 0, z * (v._len * 0.30 - (n / 2) * 0.85))), "yaw": 0.0 if z < 0.0 else PI})
+			continue
+		# Шестом упираются в ту сторону, откуда уходят.
+		var out := -d
+		var row := (n / 2) * e + (0.5 if e > 0.0 else -0.5)
+		var at := Vector3(e * v._wide * 0.22, 0, signf(out.z) * (v._len * 0.36 - (n / 2) * 1.2)) if absf(out.z) > absf(out.x) else Vector3(signf(out.x) * v._wide * 0.40, 0, row * minf(3.0, v._len * 0.16))
+		_spots.append({"at": Mate.on_deck(v, at), "yaw": atan2(-out.x, -out.z)})
+	return _spots[i]
+
+
+## Занят ли этим матрос. Зовёт Mate каждый кадр.
+static func mate(b: Mate, q: Person, dt: float) -> bool:
+	var l := b.ship.deck_line
+	if l == null or not l.live():
+		if l:
+			l.clear()
+			b.ship.deck_line = null
+		if b.lined:
+			b.lined = not b._walk(q, b._station_now(), dt)
+			if not b.lined:
+				b._goal = {}
+				b._post = {}
+		return b.lined
+	var i := -1
+	for k in l._men.size():
+		if is_same(l._men[k], b.m):
+			i = k
+	if i < 0:
+		if l._men.size() >= l.most() or not Weigh._able(b.m) or b.m.role == "helm":
+			return false
+		i = l._men.size()
+		l._men.append(b.m)
+	b.lined = true
+	if not b._walk(q, l._spot(i), dt):
+		return true
+	q.state = "work"
+	b.task = "pole" if l.kind == "pole" else "haul"
+	l._on[i] = Time.get_ticks_msec()
+	return true
+
+
+## Шесты: от рук за борт, в дно или в причал.
+func draw() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _drawn < 60 or v.global_position.distance_to(G.player.global_position) > 90.0:
+		return
+	_drawn = now
+	if _node == null:
+		_node = MeshInstance3D.new()
+		_node.material_override = G.mat("solid")
+		v.add_child(_node)
+	var u := Shaped.Soup.new()
+	var out := (v.global_transform.basis.inverse() * -to * Vector3(1, 0, 1)).normalized()
+	var push := sin(Rowing.phase() * 0.62) * 0.25
+	var deep := v.to_local(Vector3(v.global_position.x, G.water.level(v.global_position), v.global_position.z)).y - 1.6
+	for i: int in _on:
+		if now - int(_on[i]) > 700:
+			continue
+		var a: Vector3 = _spots[i].at + Vector3(0, 1.15, 0) + out * (0.35 + push)
+		var k := 2.0 if absf(out.z) > absf(out.x) else 1.3
+		var b := Vector3(a.x + out.x * (k + 0.8), deep, a.z + out.z * (k + 0.8))
+		Props.bar(u, a - (b - a).normalized() * 0.9, b, 0.045, 0.035, Color("a9865a"))
+	_node.mesh = Shaped.to_mesh(u) if not _on.is_empty() and count() > 0 else null
