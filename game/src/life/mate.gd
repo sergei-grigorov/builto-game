@@ -1150,7 +1150,7 @@ func _sailor(q: Person, dt: float) -> void:
 			for k in 13:
 				var a := -Rig.SWING + Rig.SWING * k / 6.0
 				var n := rest.rotated(Vector3.UP, a).cross(Vector3.UP).normalized()
-				var f := w.dot(n) * n.dot(fw) * Rig.bite(true, absf(w.dot(n)) / maxf(w.length(), 0.01))
+				var f := w.dot(n) * n.dot(fw)
 				if f > bf:
 					bf = f
 					best = a

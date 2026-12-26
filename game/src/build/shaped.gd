@@ -1028,14 +1028,11 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 		for q: Array in spans:
 			if q[1] - q[0] < 0.05:
 				continue
-			q[1] = minf(q[1], lid(data, absf(z), q[1])) + (0.03 if q[1] >= y1 else 0.0)  # под самую крышу
+			q[1] = minf(q[1], lid(data, absf(z), q[1]))
 			if q[1] - q[0] < 0.05:
 				continue
 			var tone := 0.90 + 0.14 * fmod(i * 0.61 + float(data.x), 1.0)
-			# Внахлёст, через одну чуть глубже: сквозь стену не светит.
-			var in_ := 0.014 * (i % 2 * 2 - 1)
-			var lap := w * 0.5 + (0.02 if walls[i][2] else 0.026)
-			_beam(s, PackedVector3Array([Vector3(in_, q[0] - mid, z), Vector3(in_, q[1] - mid, z)]), [Vector3(0, 0, lap), Vector3(0, 0, lap)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
+			_beam(s, PackedVector3Array([Vector3(0, q[0] - mid, z), Vector3(0, q[1] - mid, z)]), [Vector3(0, 0, w * 0.5 - 0.006), Vector3(0, 0, w * 0.5 - 0.006)], [Vector3(0.028, 0, 0), Vector3(0.028, 0, 0)], BOARD * tone, 18.0)
 	for y: float in [lerpf(y0, y1, 0.22), lerpf(y0, y1, 0.86)]:
 		s.mark("rail")
 		var b := breadth(data, y) - 0.10
@@ -1069,7 +1066,7 @@ static func _bulk(s: Soup, size: Vector3, data: Dictionary) -> void:
 			s.mark("door:%d" % (j * 4 + k))
 			var z := (k + 0.5) * DOOR.x / 4.0
 			var p := hang + turn * Vector3(0, 0, z)
-			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012), turn * Vector3(0, 0, DOOR.x / 8.0 + 0.012)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
+			_beam(s, PackedVector3Array([p, p + Vector3(0, h, 0)]), [turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005), turn * Vector3(0, 0, DOOR.x / 8.0 - 0.005)], [turn * Vector3(0.025, 0, 0), turn * Vector3(0.025, 0, 0)], DARK * (1.0 + 0.10 * (k % 2)), 18.0)
 		s.mark("bar")
 		for y: float in [0.25, h - 0.25]:
 			_beam(s, PackedVector3Array([hang + turn * Vector3(0.035, y, 0.04), hang + turn * Vector3(0.035, y, DOOR.x - 0.05)]), [turn * Vector3(0.015, 0, 0), turn * Vector3(0.015, 0, 0)], [Vector3(0, 0.05, 0), Vector3(0, 0.05, 0)], SAPWOOD, 19.0)
@@ -1177,14 +1174,13 @@ static func _net(s: Soup, data: Dictionary) -> void:
 	var c := G.vec(q[2])
 	var d := G.vec(q[3])
 	var done := float(data.get("done", 1.0))
-	var m := int(data.get("n5", 5))
 	if data.has("shelf"):
-		_shelf(s, a, b, signf(a.z - c.z), m)
-	for i in m:
-		if i >= ceili(m * minf(1.0, done * 2.0)):
+		_shelf(s, a, b, signf(a.z - c.z))
+	for i in 5:
+		if i >= ceili(5.0 * minf(1.0, done * 2.0)):
 			break
-		var lo := a.lerp(b, float(i) / (m - 1))
-		var hi := c.lerp(d, float(i) / (m - 1))
+		var lo := a.lerp(b, i / 4.0)
+		var hi := c.lerp(d, i / 4.0)
 		var x := (hi - lo).normalized()
 		# Юферсы: нижний на борту, верхний на тросе, между ними тонкий талреп в три нитки.
 		_eye(s, lo + x * 0.10, x)
@@ -1202,7 +1198,7 @@ static func _net(s: Soup, data: Dictionary) -> void:
 
 
 ## Руслень: полка за бортом, на ней стоят нижние юферсы. Снизу кницы, а от юферсов вниз по борту - железные вант-путенсы.
-static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float, m := 5) -> void:
+static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float) -> void:
 	var x := (b - a).normalized()
 	var from := a - x * 0.20
 	var to := b + x * 0.20
@@ -1217,8 +1213,8 @@ static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float, m := 5) -> void
 	tube(s, path, wide, thick, RAIL, 12.0, 8, 0.5, 0.8)
 	if s.far:
 		return
-	for i in m:
-		var p := a.lerp(b, float(i) / (m - 1))
+	for i in 5:
+		var p := a.lerp(b, i / 4.0)
 		var foot := p + into * (SHELF_IN - 0.015) - Vector3(0, 0.46, 0)
 		_beam(s, PackedVector3Array([p + Vector3(0, 0.05, 0), p + into * 0.03 - Vector3(0, 0.09, 0), foot]), [x * 0.016, x * 0.016, x * 0.020], [into * 0.010, into * 0.010, into * 0.010], IRON, 0.0)
 		if i % 2 == 0:

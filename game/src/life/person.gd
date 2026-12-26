@@ -51,6 +51,7 @@ const SKIRTS: Array[String] = ["b5583f", "4f8f8a", "35557f", "6b7f4a"]
 const HAIR: Array[String] = ["5b3a25", "2f2622", "a35a2c", "c9a05a", "8e8b88"]
 
 var wear := ""  # особая одежда: стражник, матрос, капитан
+var dressed := ""  # что на нём сейчас, см. Dress
 
 
 ## Рубаха; у молодой женщины этой краской идёт юбка, а светлая слилась бы с передником.
@@ -94,17 +95,10 @@ func setup(v: Dictionary, i: int) -> void:
 	add_child(cs)
 	_sk = Limbs.new()
 	add_child(_sk)
-	var look: Array = ["woman0", "woman1", "woman0"] if woman else ["man0", "man1", "man2"]
-	var body: String = look[(seed_v / 23) % 3]
-	if not woman:
-		body = wear if wear != "" else {"farmer": "man2", "smith": "smith", "fisher": "sailor"}.get(role, body)
-	_sk.setup(body, G.meta.rig, G.meta.parent, "person")
-	var pal: Array = Folk.STYLE[v.style].cloth
-	var mi := _sk.mi
-	mi.set_instance_shader_parameter("shirt", Color(UNIFORM[body][0]) if UNIFORM.has(body) else top(seed_v, body, pal))
-	mi.set_instance_shader_parameter("pants", Color(UNIFORM[body][1]) if UNIFORM.has(body) else legwear(seed_v, woman))
-	mi.set_instance_shader_parameter("skin", Folk.STYLE[v.style].skin * lerpf(0.92, 1.0, float(seed_v % 100) / 100.0))
-	mi.set_instance_shader_parameter("hair", Color(HAIR[-1]) if Kin.grey(v, i) else mane(seed_v, v))
+	var l := Dress.look(v, i, role, wear)
+	_sk.setup(l.name, G.meta.rig, G.meta.parent, "person")
+	Dress.paint(_sk.mi, l)
+	dressed = l.sign + l.name
 	_full = lerpf(0.94, 1.04, float((seed_v / 19) % 100) / 100.0)
 	scale = Vector3.ONE * _full
 	var at := BoneAttachment3D.new()
@@ -180,10 +174,7 @@ func make_kid(k: float) -> void:
 	kid = true
 	role = "child"
 	grow(k)
-	_sk.become("girl" if woman else "boy")
-	_sk.mi.set_instance_shader_parameter("hair", mane(seed_v, village))
-	if woman:
-		_sk.mi.set_instance_shader_parameter("shirt", top(seed_v, "woman0", []))
+	Dress.don(self, Dress.of(self))
 
 
 ## Ребёнок растёт: k - сколько успел, 0..1.
@@ -1832,7 +1823,7 @@ func _lie_down() -> void:
 	_yaw = rotation.y
 	_flat_out()
 	if _padded:
-		if _hat and _hat.visible or _sk._name == "man2_bare":
+		if _hat and _hat.visible or _sk._name == "man2_bare" or _sk._name.contains(":straw:") and _sk._name.ends_with("_bare"):
 			_hat.position = Vector3(0.62, 0.02, -0.55)
 			_hat.visible = true
 		if _pad == null:
@@ -1865,9 +1856,9 @@ func _flat_out() -> void:
 	_sk.shift("hips", Vector3.ZERO, 1.0)
 	_shut_eyes(true)
 	var bare := _sk._name + "_bare"
-	if G._people.has(bare):
+	if _sk._name.begins_with("w:") or G._people.has(bare):
 		_sk.become(bare)
-		if _hat == null and bare == "man2_bare":
+		if _hat == null and (bare == "man2_bare" or bare.contains(":straw:")):
 			_hat = G.model("hat", self)
 			_hat.visible = false
 		if _hat and _hat_at != Vector3.INF:

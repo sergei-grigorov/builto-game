@@ -2038,65 +2038,36 @@ const SHELF := Vector2(0.27, 0.10)  # руслень: на сколько юфе
 
 
 ## Ванты с выбленками: сеть от двух соседних шпангоутов к верху мачты. По ней лезут, и мачту она держит за двоих.
-static func weave(mast: Build.Piece, side: float, s: Ship = null, lvl := 0) -> Dictionary:
+static func weave(mast: Build.Piece, side: float, s: Ship = null) -> Dictionary:
 	if s == null:
 		s = ship_of(mast)
 	if s == null or s.ribs.size() < 2:
 		return {"bad": Lang.t("Ванты крепят к шпангоутам: поставь их у мачты")}
-	for p in s.other:
-		if p.data.form == "net" and float(p.data.side) == side and int(p.data.mast) == int(mast.data.get("rid", -1)) and int(p.data.get("lvl", 0)) == lvl:
-			return {"bad": Lang.t("С этого борта ванты уже есть")} if float(p.data.get("done", 1.0)) >= 1.0 else {"more": p}
 	var x := float(mast.data.get("x", 0.0))
+	var list := s.ribs.duplicate()
+	list.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return absf(float(a.data.x) - x + 0.6) < absf(float(b.data.x) - x + 0.6))
+	var a: Build.Piece = list[0]
+	var b: Build.Piece = list[1]
+	if float(a.data.x) > float(b.data.x):
+		var t := a
+		a = b
+		b = t
+	for p in s.other:
+		if p.data.form == "net" and float(p.data.side) == side and int(p.data.mast) == int(mast.data.get("rid", -1)):
+			return {"bad": Lang.t("С этого борта ванты уже есть")} if float(p.data.get("done", 1.0)) >= 1.0 else {"more": p}
+	var k := 1 if side > 0.0 else 0
+	# Ванты садятся не в доски, а на руслень - полку снаружи борта под самым планширем.
+	var y := minf(float(a.data.top[k]), float(b.data.top[k])) - SHELF.y
+	var foot := func(r: Build.Piece) -> Vector3: return Vector3(float(r.data.x), Shaped.KEEL.x * 0.5 + y, (Shaped.breadth(r.data, y) + SHELF.x) * side)
 	var my := s.xf.affine_inverse() * (mast.xf if s.host == null or mast.v else s.host.global_transform * mast.xf).origin
-	var foot_y := my.y - mast.size.x * 0.5
-	var parts := Spars.parts(mast)
-	var c: Array[Vector3] = []
-	var more := {}
-	if lvl == 1:
-		# Стень-ванты: от краёв марса к салингу.
-		var ld := Spars.lead(maxf(mast.size.y, mast.size.z))
-		var lo := foot_y + float(parts[1]) - 0.32
-		var hi := foot_y + (float(parts[3]) - 0.02 if float(parts[3]) > 0.0 else mast.size.x - 1.1)
-		c = [Vector3(x - 0.50, lo, Spars.RIM * side), Vector3(x + 0.62, lo, Spars.RIM * side), Vector3(x + float(ld[1]) - 0.12, hi, 0.13 * side), Vector3(x + float(ld[1]) + 0.08, hi, 0.13 * side)]
-		more = {"lvl": 1, "n5": 4}
-	else:
-		var list := s.ribs.duplicate()
-		list.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return absf(float(a.data.x) - x + 0.6) < absf(float(b.data.x) - x + 0.6))
-		var a: Build.Piece = list[0]
-		var b: Build.Piece = list[1]
-		var top := foot_y + mast.size.x - 0.7
-		if not parts.is_empty():
-			# У большой мачты ванты идут веером: первая почти у самой мачты, последняя далеко в корму.
-			var wide := Rigging.spread(mast, 0.0)
-			for p: Build.Piece in list:
-				if absf(float(p.data.x) - x - 0.1) < absf(float(b.data.x) - x - 0.1):
-					b = p
-			a = null
-			for p: Build.Piece in list:
-				if float(p.data.x) < float(b.data.x) - 0.5 and (a == null or absf(float(p.data.x) - x + wide) < absf(float(a.data.x) - x + wide)):
-					a = p
-			if a == null:
-				a = list[0] if list[0] != b else list[1]
-			top = foot_y + minf(float(parts[1]) + 0.95, float(parts[2]) - 0.1)
-			more = {"n5": clampi(roundi(absf(float(b.data.x) - float(a.data.x)) / 0.55) + 1, 4, 10)}
-		if float(a.data.x) > float(b.data.x):
-			var t := a
-			a = b
-			b = t
-		var k := 1 if side > 0.0 else 0
-		# Ванты садятся не в доски, а на руслень - полку снаружи борта под самым планширем.
-		var y := minf(float(a.data.top[k]), float(b.data.top[k])) - SHELF.y
-		var foot := func(r: Build.Piece) -> Vector3: return Vector3(float(r.data.x), Shaped.KEEL.x * 0.5 + y, (Shaped.breadth(r.data, y) + SHELF.x) * side)
-		c = [foot.call(a), foot.call(b), Vector3(x - 0.16, top, 0.12 * side), Vector3(x + 0.16, top, 0.12 * side)]
-		more.shelf = true
+	var top := my.y + mast.size.x * 0.5 - 0.7
+	var c: Array[Vector3] = [foot.call(a), foot.call(b), Vector3(x - 0.16, top, 0.12 * side), Vector3(x + 0.16, top, 0.12 * side)]
 	var mid := (c[0] + c[1] + c[2] + c[3]) * 0.25
 	var q := []
 	for p: Vector3 in c:
 		q.append(G.arr(p - mid))
-	var h := c[2].y - mid.y
-	var data := {"form": "net", "keel": s.rid, "side": int(side), "mast": 0, "q": q, "x": x}
-	data.merge(more)
-	return {"xf": s.xf * Transform3D(Basis.IDENTITY, mid), "size": Vector3(0.3, h * 2.0, 0.6), "data": data, "cost": clampi(ceili(c[0].distance_to(c[2]) * 0.8), 4, 24)}
+	var h := top - mid.y
+	return {"xf": s.xf * Transform3D(Basis.IDENTITY, mid), "size": Vector3(0.3, h * 2.0, 0.6), "data": {"form": "net", "keel": s.rid, "side": int(side), "mast": 0, "q": q, "x": x, "shelf": true}, "cost": clampi(ceili(c[0].distance_to(c[2]) * 0.8), 4, 14)}
 
 
 ## Вырезать в обшивке окно под люк: доски этих поясов укорачиваются до его краёв.

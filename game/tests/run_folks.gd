@@ -179,7 +179,7 @@ func run(t: Node, seed_v: int) -> void:
 			if not J.on.is_empty() and is_instance_valid(J.guard):
 				break
 		var g: Person = J.guard if is_instance_valid(J.guard) else null
-		t.ok(g != null and g.wear == "guard" and g._sk._name.begins_with("guard"), "стражник в кирасе: %s" % (g.pname if g else "нет"))
+		t.ok(g != null and g.wear == "guard" and (g._sk._name.begins_with("guard") or g._sk._name.begins_with("w:marine")), "стражник в форме: %s" % (g.pname if g else "нет"))
 		if g:
 			await Y._look(t, g.global_position + Vector3(0, 1.0, 0), -g.global_transform.basis.z * 2.6 + Vector3(0.8, 0.4, 0), "fo_guard")
 		var ship := Vehicle.new()

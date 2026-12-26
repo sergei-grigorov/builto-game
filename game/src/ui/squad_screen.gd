@@ -251,6 +251,7 @@ func _show() -> void:
 		_trades(ship)
 	if one_place:
 		_order_rows()
+	_rows(Lang.t("Одежда"), [[Lang.t("Форма: %s") % Dress.FORM[str(_s.form.get("f", ""))], func() -> void: G.hud.open("dress", {"s": _s}), not _s.form.is_empty()]], 1)
 	_serve()
 	if not one_place:
 		_part()
