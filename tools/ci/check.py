@@ -9,6 +9,8 @@
 пределом в секундах, «defend c @11» - с зерном 11, «camp @7б» - повтор с обычным зерном (у него своё имя в журналах),
 отдельный «!» - один заход, даже если провал; «indiaman liner1:rwmq» - два слова сценарию (запятая внутри слова пишется «/», «-» - без букв).
 
+Строка «порознь: да» рядом с «прогоны:» - каждому прогону своя машина.
+
 Сравнение времени: строка «пара: <дерево> load g; load b» вместо «прогоны:» - по машине на прогон, ничего рядом; вперемежку прежняя игра
 (готовая, из кэша по её дереву) и эта, дважды, потом обе с отладчиком. Вместо дерева «-» - только эта.
 «hoist ni ~» - как обычный прогон, без ровных кадров и отладчика, трижды.
@@ -90,6 +92,8 @@ def plan():
     pair = re.search(r"^пара: +(-|[0-9a-f]{40}) +(.*)$", text, re.M)
     two = [{"what": " ".join(w.split()), "name": "-".join(w.replace("~", "").split()), "tree": "" if pair[1] == "-" else pair[1]} for w in pair[2].split(";") if w.strip()] if pair else []
     machines = [] if pair or re.search(r"^снять:", text, re.M) and not re.search(r"^прогоны:", text, re.M) else spread(wanted(read_list(), text))
+    if re.search(r"^порознь", text, re.M) and re.search(r"^прогоны:", text, re.M):  # каждому прогону своя машина, долгие вперёд
+        machines = [[j] for j in sorted(wanted(read_list(), text), key=lambda q: -q[2])]
     rows = [{"n": i + 1, "jobs": ";".join(f"{a},{b},{t:g},{d}" for a, b, t, d in m)} for i, m in enumerate(machines)]
     for r in rows:
         print(r["n"], r["jobs"])

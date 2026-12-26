@@ -1,7 +1,8 @@
 class_name SideLadder
 extends Node3D
-## Верёвочный трап чужого судна. Пока оно стоит - у причала, на рейде, на якоре, в дрейфе, - трап спущен с обоих бортов до воды, на
-## ходу поднят. Деталью судна он не считается: его нет ни в весе, ни в обшивке, ни в сохранении. А лезут по нему, как по любому.
+## Верёвочный трап. Чужая команда держит его спущенным с обоих бортов, пока судно стоит - у причала, на рейде, на якоре, в дрейфе, - и
+## поднимает на ходу. На своём судне сам он не шевелится: спускают и поднимают по приказу или своими руками у борта.
+## Деталью судна он не считается: его нет ни в весе, ни в обшивке, а в сохранении только метка. Лезут по нему, как по любому.
 
 const NEAR := 75.0  # дальше трап никто не разглядит
 const EVERY := 0.5
@@ -41,29 +42,27 @@ static func tick(dt: float) -> void:
 		var s := n as Vehicle
 		if s == null:
 			continue
-		if s.folk != "" and not s.lost and s.global_position.distance_to(G.player.global_position) < NEAR + s._len * 0.5:
-			if s.side_ladder == null:
-				s.side_ladder = SideLadder.new()
-				s.side_ladder.v = s
-				s.add_child(s.side_ladder)
-			s.side_ladder._look(sec)
+		if s.folk == "" and not s.lost:
+			if s.side_ladder or s.trap:
+				of(s)._own(sec)
+		elif s.folk != "" and not s.lost and s.global_position.distance_to(G.player.global_position) < NEAR + s._len * 0.5:
+			of(s)._look(sec)
 		elif s.side_ladder:
 			s.side_ladder.furl()
 			s.side_ladder.queue_free()
 			s.side_ladder = null
 
 
+static func of(s: Vehicle) -> SideLadder:
+	if s.side_ladder == null:
+		s.side_ladder = SideLadder.new()
+		s.side_ladder.v = s
+		s.add_child(s.side_ladder)
+	return s.side_ladder
+
+
 func _look(sec: float) -> void:
-	var at := v.global_position
-	var sp := 0.0 if _was == Vector3.INF else G.flat(at).distance_to(G.flat(_was)) / sec
-	_was = at
-	# Место у судов в рейсе меняют напрямую, скорости у тела при этом нет: ход виден только по пройденному.
-	_calm = _calm + sec if sp < (STILL if pieces.is_empty() else GOES) else 0.0
-	if _calm < 1.0:
-		_high = -1.0
-	elif not v._cols.is_empty():
-		var h := (v.global_transform * Vector3(0, _top(0.0), 0)).y - G.water.level(at)
-		_high = h if _high < 0.0 else lerpf(_high, h, 0.3)
+	_feel(sec)
 	_age += sec
 	if not _sound():
 		furl()  # тонет, на стапеле или на колёсах: трапа уже нет
@@ -77,12 +76,50 @@ func _look(sec: float) -> void:
 			_quit()
 	elif pieces.is_empty():
 		if _calm >= CALM and _fit() and not v._cols.is_empty() and not Climb.let_down(v):
-			_side = 1.0
-			_seen = 0
-			_guns.clear()
-			set_process(true)
+			_seek()
 	elif not _fit() or _calm == 0.0 and not _held():
 		_job = "up"  # поднимет матрос; некому - так и висит за бортом
+
+
+## Своё судно: спускают, только если приказали, а поднимать без приказа некому и незачем.
+func _own(sec: float) -> void:
+	_feel(sec)
+	_age += sec
+	if not _sound():
+		furl()
+		v.trap = false
+	elif _side != 0.0 or not v._cols.size():
+		return
+	elif v.trap:
+		if _job == "up":
+			_quit()
+		if _job == "" and pieces.is_empty() and _calm >= CALM:
+			_seek()
+	elif not pieces.is_empty():
+		_job = "up"
+	elif _job == "down":
+		_quit()
+
+
+func _seek() -> void:
+	_side = 1.0
+	_seen = 0
+	_guns.clear()
+	set_process(true)
+
+
+## Стоит ли судно и высоко ли борт над водой.
+func _feel(sec: float) -> void:
+	var at := v.global_position
+	var sp := 0.0 if _was == Vector3.INF else G.flat(at).distance_to(G.flat(_was)) / sec
+	_was = at
+	# Место у судов в рейсе меняют напрямую, скорости у тела при этом нет: ход виден только по пройденному.
+	_calm = _calm + sec if sp < (STILL if pieces.is_empty() else GOES) else 0.0
+	if _calm < 1.0:
+		_high = -1.0
+	elif not v._cols.is_empty():
+		var h := (v.global_transform * Vector3(0, _top(0.0), 0)).y - G.water.level(at)
+		_high = h if _high < 0.0 else lerpf(_high, h, 0.3)
 
 
 ## Кто поднимется, того не стряхивают: трап вытянут, когда он перелезет через борт.
@@ -126,7 +163,30 @@ func _unseen() -> bool:
 
 ## Чужой матрос спускает или поднимает трап: подошёл к борту и работает руками. true - занят этим.
 func hand(b: Harbor.Hand, q: Person, dt: float) -> bool:
-	if _job == "" or b.helm:
+	if b.helm or not _call(b):
+		return false
+	if b.go(q, {"at": _stand, "yaw": _yaw()}, dt):
+		q.state = "work"
+		b.task = "haul"
+		_haul(q.global_position, dt)
+	return true
+
+
+## То же свой матрос по приказу.
+func mate(b: Mate, q: Person, dt: float) -> bool:
+	if v.folk != "" or not Weigh._able(b.m) or b.m.role == "helm" and Weigh.crew(v).size() > 1 or not _call(b):
+		return false
+	b.weighing = true  # как и от якоря, на свой пост вернётся сам
+	if b._walk(q, {"at": _stand, "yaw": _yaw()}, dt):
+		q.state = "work"
+		b.task = "haul"
+		_haul(q.global_position, dt)
+	return true
+
+
+## Есть ли этому человеку работа у трапа: берётся первый и доводит до конца.
+func _call(b: Object) -> bool:
+	if _job == "":
 		return false
 	if _man == null or not is_instance_valid(_man):
 		_man = b
@@ -134,44 +194,141 @@ func hand(b: Harbor.Hand, q: Person, dt: float) -> bool:
 		_stand = Vector3.INF
 	if _man != b:
 		return false
-	var top := Vector3.INF
-	var side := 1.0
-	if _job == "down" and not _lines.is_empty():
-		top = _lines[0][0]
-		side = _lines[0][2]
-	elif _job == "up" and not pieces.is_empty():
-		var p := pieces[0]
-		top = p.xf * Vector3(0, p.size.y * 0.5, 0)
-		side = float(p.data.side)
-		if _held():
-			return false  # на нём человек
+	var top := _where()
 	if top == Vector3.INF:
 		_quit()
 		return false
+	if _job == "up" and _held():
+		return false  # на нём человек
 	if _stand == Vector3.INF:
-		_stand = Mate.on_deck(v, Vector3(top.x - side * 0.6, 0, top.z))  # один раз: на волне замер каждый раз чуть другой, и путь начинался бы заново
-	if not b.go(q, {"at": _stand, "yaw": -side * PI * 0.5}, dt):
-		return true
-	q.state = "work"
-	b.task = "haul"
+		_stand = Mate.on_deck(v, Vector3(top.x - signf(top.x) * 0.6, 0, top.z))  # один раз: на волне замер каждый раз чуть другой, и путь начинался бы заново
+	return true
+
+
+## Верх трапа, которым сейчас заняты, в осях судна.
+func _where() -> Vector3:
+	if _job == "down" and not _lines.is_empty():
+		return _lines[0][0]
+	if _job == "up" and not pieces.is_empty():
+		return pieces[0].xf * Vector3(0, pieces[0].size.y * 0.5, 0)
+	return Vector3.INF
+
+
+func _yaw() -> float:
+	return -signf(_where().x) * PI * 0.5
+
+
+## Работа руками: трап раскатывается вниз или сматывается, конец - за HAUL секунд.
+func _haul(at: Vector3, dt: float) -> void:
 	if _work == 0.0:
-		G.snd.any("creak", 3, q.global_position, -12.0)
+		G.snd.any("creak", 3, at, -12.0)
 		if _job == "down":
-			_hang(top, _lines[0][1], side)
+			_hang(_lines[0][0], _lines[0][1], _lines[0][2])
 			v.climbs.append(pieces[-1])
 	_work += dt
-	var roll: Node3D = _rolled.get(pieces[-1] if _job == "down" else pieces[0])
+	var roll: Variant = _rolled.get(pieces[-1] if _job == "down" else pieces[0])
 	if is_instance_valid(roll):
 		var k := clampf(_work / HAUL, 0.02, 1.0)
-		roll.scale.y = k if _job == "down" else maxf(0.02, 1.0 - k)
-	if _work >= HAUL:
-		_work = 0.0
-		_stand = Vector3.INF
-		if _job == "down":
-			_lines.pop_front()
-		else:
-			_take(pieces[0])
-	return true
+		(roll as Node3D).scale.y = k if _job == "down" else maxf(0.02, 1.0 - k)
+	if _work < HAUL:
+		return
+	_work = 0.0
+	_stand = Vector3.INF
+	if _job == "down":
+		_lines.pop_front()
+	else:
+		_take(pieces[0])
+
+
+# --- своё судно: приказ и свои руки
+
+
+## Приказ: спустить или поднять. Возвращает ответ команды.
+static func order(v: Vehicle, down: bool) -> String:
+	if not down and (v.side_ladder == null or v.side_ladder.pieces.is_empty()):
+		v.trap = false
+		return Lang.t("Трап и так на борту")
+	if Weigh.crew(v).is_empty():
+		return Lang.t("К трапу послать некого: подойди к борту и сделай сам")
+	if down:
+		var no := of(v)._refuse()
+		if no != "":
+			return no
+	of(v)._age = maxf(of(v)._age, 60.0)
+	v.trap = down
+	return Lang.t("Есть спустить трап!") if down else Lang.t("Есть поднять трап!")
+
+
+## Почему сейчас трап не спустить. Пусто - можно.
+func _refuse() -> String:
+	if not v._afloat or not _sound():
+		return Lang.t("Трап спускают на воде")
+	if v.linear_velocity.length() > GOES:
+		return Lang.t("На ходу трап не спускают: сперва в дрейф или на якорь")
+	if _rail() <= Climb.LOW:
+		return Lang.t("Борт низкий, влезут и без трапа")
+	return ""
+
+
+func _rail() -> float:
+	return (v.global_transform * Vector3(0, _top(0.0), 0)).y - G.water.level(v.global_position)
+
+
+## Сам у борта: спустить трап здесь или вытянуть висящий.
+static func acts(a: Acts) -> void:
+	var v := G.player.deck
+	if v == null or v.folk != "" or v._len < 6.5 or v._cols.is_empty():
+		return
+	var me := v.to_local(G.player.global_position)
+	var l := of(v)
+	for p in l.pieces:
+		var top := p.xf * Vector3(0, p.size.y * 0.5, 0)
+		if Vector2(top.x - me.x, top.z - me.z).length() < 1.5:
+			a.list.append(Acts.act(Lang.t("Поднять трап"), "@lift", "saw", HAUL, func() -> void:
+				if is_instance_valid(v) and l.pieces.has(p) and not l._held():
+					l._take(p)
+					v.trap = not l.pieces.is_empty()
+					l._quit()))
+			return
+	if absf(me.x) < l._half(me.z) - 1.3 or l._refuse() != "":
+		return
+	a.list.append(Acts.act(Lang.t("Спустить трап"), "ropeladder", "saw", HAUL, func() -> void:
+		if not is_instance_valid(v) or l._refuse() != "":
+			return
+		if not l._drop(me.z, signf(me.x)):
+			G.say(Lang.t("Здесь трап не повесить: мешают пушка, ванты или мель"), "bad")))
+
+
+## Полуширина судна по верху борта в этом месте.
+func _half(z: float) -> float:
+	var w := 0.0
+	for i in v._cols.size() / 5:
+		if absf(v._cols[i * 5 + 1] - z) < 0.8:
+			w = maxf(w, absf(v._cols[i * 5]))
+	return w
+
+
+## Повесить своими руками у места z с борта side. false - некуда.
+func _drop(z: float, side: float) -> bool:
+	_high = _rail()
+	_guns.clear()
+	for p in v.parts:
+		if p.item == "cannon":
+			_guns.append(p.xf.origin)
+	var near := _free(side).filter(func(o: float) -> bool: return absf(o - z) < 1.0)
+	near.sort_custom(func(a: float, b: float) -> bool: return absf(a - z) < absf(b - z))
+	for o: float in near:
+		var line := _try(o, side)
+		if not line.is_empty():
+			_quit()
+			_hang(line[0], line[1], side)
+			v.climbs.append(pieces[-1])
+			var roll: Node3D = _rolled[pieces[-1]]
+			roll.create_tween().tween_property(roll, "scale:y", 1.0, 0.7).set_ease(Tween.EASE_OUT)
+			G.snd.any("creak", 3, v.global_transform * (line[0] as Vector3), -12.0)
+			v.trap = true
+			return true
+	return false
 
 
 func _take(p: Build.Piece) -> void:
@@ -185,6 +342,8 @@ func _take(p: Build.Piece) -> void:
 
 ## Пираты и те, кто с игроком на ножах, трапа ему не спустят.
 func _foe() -> bool:
+	if v.folk == "":
+		return false
 	if v.folk == "sea":
 		return not G.folk.seas.ships.any(func(s: Variant) -> bool: return is_instance_valid(s) and is_same(s.v, v) and s.kind != "pirate" and int(s.village.rep) >= 0)
 	var b: Dictionary = G.folk.villages.get(v.folk, {})

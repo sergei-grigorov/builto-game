@@ -73,7 +73,8 @@ var _slip_dir := Vector3.ZERO
 var _hurt_t := 0
 var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
 var weigh := {}  # якорь выбирают или отдают: см. Weigh
-var side_ladder: SideLadder = null  # трап, который чужая команда спускает на стоянке
+var side_ladder: SideLadder = null  # верёвочный трап за бортом
+var trap := false  # на своём судне трап велено держать спущенным
 var _rudder: Build.Piece = null
 var _fin: MeshInstance3D
 var _tie: MeshInstance3D  # вязка плота
@@ -2114,7 +2115,7 @@ func save() -> Dictionary:
 		if p.nailed:
 			x.nail = true
 		out.append([p.item, G.xf_arr(p.xf), G.arr(p.size), x, snappedf(p.hp, 0.1)])
-	var d := {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "held": held, "sunk": sunk, "folk": folk,  "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
+	var d := {"xf": G.xf_arr(global_transform), "water": water, "rooms": bilge.rooms.map(func(r: Dictionary) -> float: return snappedf(r.water, 0.001)), "moored": moored, "trap": trap, "held": held, "sunk": sunk, "folk": folk,  "on": [stowed.get_index(), G.xf_arr(_berth)] if stowed and is_instance_valid(stowed) else [], "parts": out}
 	if kind != "":
 		var keel := Dinghy.keel_of(self)
 		d.boat = kind
@@ -2132,6 +2133,7 @@ static func restore(d: Dictionary) -> void:
 		var n := Dinghy.launch(Dinghy.fresh(kind), G.arr_xf(d.xf), d.folk)
 		n.freeze = true
 		n.moored = d.moored
+		n.trap = d.get("trap", false)
 		n.held = d.get("held", false)
 		return
 	if d.has("boat"):

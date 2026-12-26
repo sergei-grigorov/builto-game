@@ -721,7 +721,7 @@ func _aboard(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	if s.court.aboard(self, q, dt):
 		return [Vector3.ZERO, 0.0]
-	if Weigh.mate(self, q, dt):
+	if ship.side_ladder and ship.side_ladder.mate(self, q, dt) or Weigh.mate(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if duty.is_empty() and _canvas_due():
 		_sailor(q, dt)

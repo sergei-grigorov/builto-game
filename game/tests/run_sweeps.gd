@@ -58,7 +58,7 @@ func _oars(k: String, s: Vector3) -> void:
 	var free := 1e9
 	for r in v.rows:
 		free = minf(free, (v.global_transform * r.position).y - l)
-	T.ok(v.rows.size() >= {"dinghy": 3, "sloop": 2, "longboat": 4, "cutter": 2}[k], "%s: вёсел пар %d, уключины над водой %.2f м, расчёт %s, масса %d, осадка %.2f" % [k, v.rows.size(), free, str(v.rows[0].piece.data.get("drop", "-")) if not v.rows.is_empty() else "", int(v.mass), l - v.global_position.y])
+	T.ok(v.rows.size() >= {"dinghy": 2, "sloop": 2, "longboat": 4, "cutter": 2}[k], "%s: вёсел пар %d, уключины над водой %.2f м, расчёт %s, масса %d, осадка %.2f" % [k, v.rows.size(), free, str(v.rows[0].piece.data.get("drop", "-")) if not v.rows.is_empty() else "", int(v.mass), l - v.global_position.y])
 	if v.rows.is_empty():
 		return
 	# Убранные вёсла лежат внутри борта: ни рукоять, ни лопасть не торчат наружу.

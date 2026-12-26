@@ -139,6 +139,8 @@ func _look(now: bool) -> void:
 		"ghost": [_ghost.visible, _ghost.mesh, _ghost.global_transform, _ghost_mat.albedo_color]}
 	dirty = false
 	_scan()
+	if not HouseGhost.now and not angler.busy() and G.player.deck and G.player.vehicle == null and not G.player.climbing:
+		SideLadder.acts(self)
 	_grips()
 	Rank.order(self)
 	_had = is_instance_valid(target)

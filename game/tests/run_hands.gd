@@ -276,7 +276,7 @@ func _moods(t: Node, v: Vehicle, home: Dictionary, hung: Callable) -> void:
 		v.linear_velocity = -v.global_basis.z * 2.4
 		_off(v)
 		await t.sec(0.1)
-	t.ok((hung.call(v) as Array).is_empty() and not Climb.let_down(v), "на ходу трап поднят")
+	t.ok(v.side_ladder._job == "up", "на ходу трап велено поднять: людей на борту нет, поднять некому")
 	v.linear_velocity = Vector3.ZERO
 	v.moored = true
 	await t.till(func() -> bool: return Climb.let_down(v), 14.0)
@@ -286,7 +286,7 @@ func _moods(t: Node, v: Vehicle, home: Dictionary, hung: Callable) -> void:
 	t.ok(Climb.let_down(v) and not v._hull_dirty, "судно обмерили заново, трап на месте")
 	home.rep = Harbor.DREGS - 5
 	await t.sec(1.5)
-	t.ok(not Climb.let_down(v), "врагу трап не спускают")
+	t.ok(v.side_ladder._job == "up", "врагу трап не оставляют")
 	home.rep = 5
 	# Свой, повешенный руками: второй рядом не нужен.
 	var q: Build.Piece = v.side_ladder.pieces[0] if v.side_ladder and not v.side_ladder.pieces.is_empty() else null
@@ -330,6 +330,7 @@ func _strangers(t: Node, s: Vector3, hung: Callable) -> void:
 				t.ok(await _go_up(t, k.v, p[0]), "влез к торговцу")
 				k._wait = 0.0
 				await t.sec(8.0)
+				await t.till(func() -> bool: return (hung.call(k.v) as Array).is_empty(), 40.0)
 				t.ok(P.deck == k.v and not P.in_water and (hung.call(k.v) as Array).is_empty(), "торговец пошёл %.1f м/с, трап поднят, ты на палубе" % k.v.linear_velocity.length())
 		else:
 			k.set_physics_process(false)

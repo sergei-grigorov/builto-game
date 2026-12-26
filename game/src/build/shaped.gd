@@ -1660,7 +1660,8 @@ static func _cast(item: String, size: Vector3, data: Dictionary, afloat: bool) -
 
 ## Средняя сетка детали: нужна только большим судам, поэтому лепится отдельно.
 static func _half(p: Build.Piece) -> Soup:
-	var key := _stamp(p.item, p.size, p.data, p.v != null) ^ 0x5a5a5a
+	var key := _stamp(p.item, p.size, p.data, p.v != null)
+	key.append(true)
 	var had := _mould(key)
 	if had.is_empty():
 		had = [soup(p.item, p.size, p.data, p.v != null, false, true)]
@@ -1670,16 +1671,17 @@ static func _half(p: Build.Piece) -> Soup:
 	return had[0]
 
 
-static func _stamp(item: String, size: Vector3, data: Dictionary, afloat: bool) -> int:
+## Ключ целиком, а не одно число от него: на тысячах деталей линейного корабля числа совпадали, и доска получала чужую сетку.
+static func _stamp(item: String, size: Vector3, data: Dictionary, afloat: bool) -> Array:
 	var d := data.duplicate()
 	for k: String in ["keel", "rid", "ver", "hp", "rot", "sea", "scaf", "key", "lv", "n", "tie"] if data.form == "scaf" else ["keel", "rid", "ver", "hp", "rot", "sea"]:
 		d.erase(k)
 	if afloat and data.form == "port" and not data.has("pane"):
 		d.erase("open")
-	return hash([item, size, d.hash(), afloat and data.form in ["keel", "port"]])
+	return [item, size, d.hash(), str(data.form), d.size(), afloat and data.form in ["keel", "port"]]
 
 
-static func _mould(key: int) -> Array:
+static func _mould(key: Array) -> Array:
 	_lock.lock()
 	var had: Variant = _moulds.get(key)
 	_lock.unlock()

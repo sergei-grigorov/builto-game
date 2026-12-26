@@ -77,7 +77,7 @@ func _put(n: Node3D, own: GeometryInstance3D, shade := true) -> void:
 	n.position = Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), -2.0)
 	n.scale = Vector3.ONE * 0.01
 	own.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	own.layers = LAYER | (Shade.LAYER | Shade.LIVE if shade else 0)  # и в снимок теней тоже
+	own.layers = LAYER | (Shade.LAYER if shade else 0)  # и в снимок теней тоже
 	add_child(n)
 	_shown.append([n, 0])
 

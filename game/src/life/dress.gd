@@ -47,6 +47,11 @@ static func ready() -> bool:
 	return not _parts.is_empty()
 
 
+## Складывает ли ещё что-нибудь рабочий поток: с миром не прощаются, пока он не закончит.
+static func busy() -> bool:
+	return not _busy.is_empty()
+
+
 static func bye() -> void:
 	for k: String in _busy:
 		WorkerThreadPool.wait_for_task_completion(_busy[k])

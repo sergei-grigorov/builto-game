@@ -2374,6 +2374,8 @@ func command(what: String) -> String:
 		"moor":
 			go = false
 			return Weigh.order(vessel, vessel.moored)
+		"ladder":
+			return SideLadder.order(vessel, not vessel.trap)
 		"full", "half", "furl":
 			canvas = {"full": 1.0, "half": 0.45, "furl": 0.0}[what]
 			return {"full": Lang.t("Ставим все паруса"), "half": Lang.t("Берём рифы, половина парусов"), "furl": Lang.t("Паруса убираем")}[what]

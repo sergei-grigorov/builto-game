@@ -26,6 +26,7 @@ const STUFF: Dictionary = {
 const DRAG := 24.0
 
 static var all: Dictionary = {}
+static var _into: Dictionary = all  # куда сейчас записывают предметы: в сам список или в новый рядом с ним
 
 
 static func has(id: String) -> bool:
@@ -59,7 +60,7 @@ static func weight(st: Dictionary) -> float:
 static func _add(id: String, n: String, w: float, c: String, x: Dictionary = {}) -> void:
 	var d := {"id": id, "n": n, "w": w, "c": c, "m": id, "st": 20}
 	d.merge(x, true)
-	all[id] = d
+	_into[id] = d
 
 
 static func _tool(kind: String, stem: String, ending: String, x: Dictionary) -> void:
@@ -110,18 +111,24 @@ static func refit(id: String, xf: Transform3D, size: Vector3) -> Array:
 
 ## Язык сменился: у тех же предметов новые названия.
 static func rename() -> void:
+	# Рабочие потоки читают список всё это время, поэтому новый собирается рядом и пустым список не бывает.
 	var was := all
-	all = {}
-	setup()
-	for id: String in all:
+	_into = {}
+	_fill()
+	var now := _into
+	_into = all
+	for id: String in now:
 		if was.has(id):
-			was[id].n = all[id].n
-	all = was
+			was[id].n = now[id].n
 
 
 static func setup() -> void:
-	if not all.is_empty():
-		return
+	if all.is_empty():
+		_into = all
+		_fill()
+
+
+static func _fill() -> void:
 	_raw()
 	_tools()
 	_foods()
@@ -181,7 +188,7 @@ static func _raw() -> void:
 	_add("basalt", Lang.t("Базальт"), 7.0, "raw", {"m": "basalt", "part": {"stuff": "stone", "size": Vector3(0.42, 0.26, 0.32), "mesh": "p_stone", "vary": 3}})
 	for q: Array in [["copper", Lang.t("Слиток меди")], ["tin", Lang.t("Слиток олова")], ["bronze", Lang.t("Слиток бронзы")], ["iron", Lang.t("Железный слиток")], ["steel", Lang.t("Стальной слиток")], ["gold", Lang.t("Слиток золота")]]:
 		_add("ingot_" + str(q[0]), q[1], 2.0, "raw")
-	all.ingot_iron.heat = [{"at": 1150, "t": 120, "to": "ingot_steel", "closed": true}]
+	_into.ingot_iron.heat = [{"at": 1150, "t": 120, "to": "ingot_steel", "closed": true}]
 	_add("brick_raw", Lang.t("Сырой кирпич"), 3.5, "raw", {"heat": [{"at": 550, "t": 40, "to": "brick"}]})
 	_add("pot_raw", Lang.t("Сырой горшок"), 1.5, "raw", {"heat": [{"at": 550, "t": 45, "to": "pot"}]})
 	_add("bowl_raw", Lang.t("Сырая миска"), 0.6, "raw", {"m": "bowl", "heat": [{"at": 550, "t": 30, "to": "bowl"}]})
@@ -215,7 +222,7 @@ static func _tools() -> void:
 	_tool("spear", "копьё", "ое", {"w": 1.6, "dmg": 22.0})
 	_tool("sickle", "серп", "", {"w": 0.6, "dmg": 9.0})
 	for m: String in METALS:
-		all["sickle_" + m].n = Lang.t(METALS[m].n + "ый серп")
+		_into["sickle_" + m].n = Lang.t(METALS[m].n + "ый серп")
 
 
 static func _foods() -> void:
@@ -305,10 +312,10 @@ static func _gear() -> void:
 	_add("compass", Lang.t("Компас"), 0.2, "gear", {"st": 1})
 	_add("spyglass", Lang.t("Подзорная труба"), 0.7, "gear", {"st": 1})
 	_add("saddle", Lang.t("Седло"), 4.0, "gear", {"st": 1})
-	all.fish_soup.m = "soup"
-	all.mush_soup.m = "soup"
-	all.bucket_water.m = "bucket_water"
-	all.bucket_milk.m = "bucket_milk"
+	_into.fish_soup.m = "soup"
+	_into.mush_soup.m = "soup"
+	_into.bucket_water.m = "bucket_water"
+	_into.bucket_milk.m = "bucket_milk"
 	for q: Array in [["hat", Lang.t("Соломенная шляпа"), "head", 0.0, 6.0, 0.2], ["hat_fur", Lang.t("Меховая шапка"), "head", 7.0, -2.0, 0.6], ["shirt", Lang.t("Рубаха"), "body", 3.0, 0.0, 0.5], ["coat_leather", Lang.t("Кожаная куртка"), "body", 8.0, -1.0, 2.6], ["coat_fur", Lang.t("Шуба"), "body", 17.0, -6.0, 4.5], ["boots", Lang.t("Сапоги"), "feet", 5.0, 0.0, 1.2]]:
 		_add(q[0], q[1], q[5], "wear", {"st": 1, "wear": {"slot": q[2], "warm": q[3], "cool": q[4], "armor": 0.12 if str(q[0]).begins_with("coat") else 0.04}})
 

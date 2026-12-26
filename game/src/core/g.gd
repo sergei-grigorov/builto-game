@@ -370,10 +370,14 @@ static func spent(since: int) -> void:
 	_took += Time.get_ticks_usec() - since
 
 
-static func finish_jobs() -> void:
-	for i in _jobs:
-		WorkerThreadPool.wait_for_task_completion(i)
-	_jobs.clear()
+## Забрать всё, что досчитано. Стоя ждать нельзя: рабочий поток сам ждёт кадра, когда отдаёт сетку видеосерверу, и оба встали бы
+## навсегда. Возвращает, осталось ли что-нибудь в работе: тогда дают пройти кадру и спрашивают снова.
+static func finish_jobs() -> bool:
+	for i in range(_jobs.size() - 1, -1, -1):
+		if WorkerThreadPool.is_task_completed(_jobs[i]):
+			WorkerThreadPool.wait_for_task_completion(_jobs[i])
+			_jobs.remove_at(i)
+	return not _jobs.is_empty()
 
 
 ## Отпустить всё, что держит мир. Без этого связка с ядром выгружается раньше своих объектов.

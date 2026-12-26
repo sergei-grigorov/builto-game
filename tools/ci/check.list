@@ -390,6 +390,7 @@ rigs p 1
 sweeps ocd 6
 shipboats - 9 =1700
 shipboats a 4
+ladder ops 3
 headway r 2
 headway o 2
 headway k 2
