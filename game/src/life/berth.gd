@@ -25,12 +25,6 @@ static func levels(v: Vehicle) -> Array:
 	return out
 
 
-## Настилы нового судна уже обмерены в рабочем потоке: [при какой правке, настилы].
-static func know(v: Vehicle, floors: Array) -> void:
-	if not _was.has(v.get_instance_id()):
-		_was[v.get_instance_id()] = floors
-
-
 ## То же по одному списку деталей в осях судна: годится и для чертежа, которого в мире ещё нет.
 static func _levels(parts: Array) -> Array:
 	var by := {}
@@ -73,33 +67,16 @@ static func _levels(parts: Array) -> Array:
 		out[i].y = float(out[i].y) + Shaped.THICK * 0.5
 		if i > 0:
 			out[i - 1].above = float(out[i].y) - Shaped.THICK
-	# Перегородки, пушки, стоячие доски и комингсы отбираем одним проходом: на каждый настил по всем деталям - рывок у большого корабля.
-	var bulks: Array[Build.Piece] = []
-	var guns: Array[Build.Piece] = []
-	var upright: Array[Build.Piece] = []
-	var coams: Array[Build.Piece] = []
-	for p: Build.Piece in parts:
-		var form: String = p.data.get("form", "")
-		if form == "bulk":
-			bulks.append(p)
-		elif p.item == "cannon":
-			guns.append(p)
-		elif form == "" and p.fix == "" and p.item in ["plank", "plank_dark"] and absf(p.xf.basis.y.z) > 0.9:
-			upright.append(p)
-		if form == "coam":
-			coams.append(p)
 	for l: Dictionary in out:
 		var rows := {}
-		for p in bulks:
+		for p: Build.Piece in parts:
 			var o := p.xf.origin
-			if o.y - p.size.y * 0.5 < float(l.y) + 0.8 and o.y + p.size.y * 0.5 > float(l.y) + 0.8:
-				l.walls.append(o.z)
-		for p in guns:
-			if absf(p.xf.origin.y - float(l.y) - 0.5) < 1.0:
+			if p.data.get("form", "") == "bulk":
+				if o.y - p.size.y * 0.5 < float(l.y) + 0.8 and o.y + p.size.y * 0.5 > float(l.y) + 0.8:
+					l.walls.append(o.z)
+			elif p.item == "cannon" and absf(o.y - float(l.y) - 0.5) < 1.0:
 				l.guns = int(l.guns) + 1
-		for p in upright:
-			var o := p.xf.origin
-			if o.y > float(l.y) + 0.2 and o.y < float(l.y) + 2.4:
+			elif p.fix == "" and p.item in ["plank", "plank_dark"] and p.data.get("form", "") == "" and absf(p.xf.basis.y.z) > 0.9 and o.y > float(l.y) + 0.2 and o.y < float(l.y) + 2.4:
 				var k := roundi(o.z / 0.2)
 				rows[k] = float(rows.get(k, 0.0)) + p.size.z
 		for k: int in rows:
@@ -109,13 +86,11 @@ static func _levels(parts: Array) -> Array:
 		# Проёмы люков: [x0, x1, z0, z1]. Их обходят.
 		l.pits = []
 		l.holes = []  # и проёмы палубы над головой: под ними лампу не вешают
-		for p in coams:
-			var o := p.xf.origin
-			var hole := [o.x - p.size.z * 0.5, o.x + p.size.z * 0.5, o.z - p.size.x * 0.5, o.z + p.size.x * 0.5]
-			if absf(o.y - float(l.y)) < 0.5:
-				l.pits.append(hole)
-			elif o.y > float(l.y) + 1.4 and o.y < float(l.y) + 3.1:
-				l.holes.append(hole)
+		for p: Build.Piece in parts:
+			if p.data.get("form", "") == "coam" and absf(p.xf.origin.y - float(l.y)) < 0.5:
+				l.pits.append([p.xf.origin.x - p.size.z * 0.5, p.xf.origin.x + p.size.z * 0.5, p.xf.origin.z - p.size.x * 0.5, p.xf.origin.z + p.size.x * 0.5])
+			elif p.data.get("form", "") == "coam" and p.xf.origin.y > float(l.y) + 1.4 and p.xf.origin.y < float(l.y) + 3.1:
+				l.holes.append([p.xf.origin.x - p.size.z * 0.5, p.xf.origin.x + p.size.z * 0.5, p.xf.origin.z - p.size.x * 0.5, p.xf.origin.z + p.size.x * 0.5])
 	return out
 
 

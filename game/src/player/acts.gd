@@ -1582,7 +1582,7 @@ func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
 			label = Lang.t("%s в породе%s") % [Ores.KIND[q.m][3], Lang.t(", крупный кусок") if float(q.s) > 0.35 else ""]
 			if k == "pick" and hand_tool().hard >= hard:
 				list.append(act(Lang.t("Выбить"), hand_id(), "chop", clampf(0.55 + hard * 0.9 / float(hand_tool().power), 0.5, 1.1), func() -> void: _pry(q, at, n), true))
-	var can: float = {"shovel": 0.30, "pick": 0.0, "hammer": 0.2}.get(k, 0.12)
+	var can: float = {"shovel": 0.30, "pick": 0.0, "hammer": 0.2}.get(k, 0.2)  # глину и утоптанную землю руки тоже берут, только долго
 	if k == "pick":
 		can = hand_tool().hard
 	if hard > can:
@@ -1596,7 +1596,7 @@ func _dig_option(at: Vector3, n: Vector3, m: int) -> void:
 	var pw: float = hand_tool().get("power", 0.6)
 	var t := 0.72
 	if k == "":
-		t = 0.62
+		t = 0.62 if hard < 0.12 else 1.15
 	elif k == "pick":
 		t = clampf(0.55 + hard * 0.9 / pw, 0.5, 1.1)
 	elif k == "shovel":
@@ -1632,6 +1632,10 @@ func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:
 	# Ровный пол удобнее рваного: вниз копаем чуть плоско.
 	G.folk.graves.mine = true
 	var d := G.terrain.dig(c, r, hard, 1.0 if n.y < 0.6 else 1.15)
+	# Точки земли стоят через полметра: малая горсть между ними не снимала ничего, и яма дальше не углублялась.
+	while Array(d.removed).max() <= 0.02 and int(d.get("blocked", 0)) == 0 and r < 0.6:
+		r += 0.09
+		d = G.terrain.dig(at - n * r * 0.42, r, hard, 1.0 if n.y < 0.6 else 1.15)
 	G.folk.graves.mine = false
 	_tire({"shovel": 1.1, "pick": 1.8}.get(k, 1.5))
 	p.bag.wear_hand()
@@ -2935,13 +2939,13 @@ func _o_lay(h: Dictionary, def: Dictionary, raw_use: bool) -> void:
 	var q := Lay.plan(one, hit, G.player.yaw, turn)
 	var on := hit.get("collider") as Vehicle
 	var a := _lay_act(h, def, h.id)
-	_show_ghost(str(def.part.mesh) + ("0" if def.part.has("vary") else ""), q.xf, q.size, true)
+	_show_ghost(str(def.part.mesh) + ("0" if def.part.has("vary") else ""), q.xf, q.size, not q.has("bad"))
 	if raw_use:
 		list.append(a)
 	else:
 		list.push_front(a)
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
-	label = Items.title(h.id) + "\n" + (Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Жители унесут это на стройку") if on == null and Gifts.wants(h.id, (q.xf as Transform3D).origin) else Lang.t("Ляжет свободно, без клиньев"))
+	label = Items.title(h.id) + "\n" + (str(q.bad) if q.has("bad") else Lang.t("В кучу деревни: пойдёт на новый дом") if q.has("heap") else Lang.t("Жители унесут это на стройку") if on == null and Gifts.wants(h.id, (q.xf as Transform3D).origin) else Lang.t("Ляжет свободно, без клиньев"))
 
 
 ## Бочонок, тюк, ящик с плеча: стоймя туда, куда смотришь, на землю или на палубу.
@@ -2962,7 +2966,11 @@ func _o_set(h: Dictionary) -> void:
 		var on := hit.get("collider") as Vehicle
 		var one := st.duplicate(true)
 		one.n = 1
-		Lay.put(one, Lay.plan(one, hit, G.player.yaw, turn), on)
+		var way := Lay.plan(one, hit, G.player.yaw, turn)
+		if way.has("bad"):
+			G.say(way.bad, "bad")
+			return
+		Lay.put(one, way, on)
 		bag.use_hand()
 		G.snd.at("place_wood2", G.player.global_position + G.player.look(), -3.0), true))
 	list.append(act(Lang.t("Повернуть"), "@turn", "", 0.0, func() -> void: turn = fposmod(turn + 45.0, 360.0)))
@@ -2978,6 +2986,9 @@ func _lay_act(h: Dictionary, def: Dictionary, pic: String) -> Dictionary:
 		var one := bag.hand().duplicate()
 		one.n = 1
 		var q := Lay.plan(one, hit, G.player.yaw, turn)
+		if q.has("bad"):
+			G.say(q.bad, "bad")
+			return
 		Lay.put(one, q, hit.get("collider") as Vehicle)
 		bag.use_hand()
 		_tire(0.2)
