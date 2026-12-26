@@ -20,6 +20,10 @@ class Tick:
 	var host: RefCounted
 	var _cpu := 0
 	var _wall := 0
+	var steps := 0  # сколько шагов физики легло в кадр
+
+	func _physics_process(_dt: float) -> void:
+		steps += 1
 
 	func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
@@ -30,12 +34,13 @@ class Tick:
 	func _process(_dt: float) -> void:
 		var c := BuiltoStructure.cpu_time()
 		var w := Time.get_ticks_usec()
-		host.frame((c - _cpu) / 1000.0, (w - _wall) / 1000.0)
+		host.frame((c - _cpu) / 1000.0, (w - _wall) / 1000.0, steps)
+		steps = 0
 		_cpu = BuiltoStructure.cpu_time()
 		_wall = Time.get_ticks_usec()
 
 
-func frame(cpu: float, wall: float) -> void:
+func frame(cpu: float, wall: float, steps: int) -> void:
 	if now == "":
 		return
 	if not all.has(now):
@@ -45,7 +50,7 @@ func frame(cpu: float, wall: float) -> void:
 	all[now].append(ms)
 	if ms > LONG:
 		slow.append([ms, cpu, now, Engine.get_process_frames()])
-		print("ДОЛГО %.0f мс (считал %.0f) %s, у игрока %s" % [ms, cpu, now, P.global_position.round()])
+		print("ДОЛГО %.0f мс (считал %.0f, шагов физики %d) %s, у игрока %s" % [ms, cpu, steps, now, P.global_position.round()])
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -58,6 +63,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.sky.set_weather("clear", 60.0)
 	G.sky.time = 3.38
 	Engine.max_fps = 60
+	Engine.max_physics_steps_per_frame = int(ProjectSettings.get_setting("physics/common/max_physics_steps_per_frame"))  # как в игре: прогоны догоняют часы сотней шагов, и один долгий кадр тянул за собой десяток
 	var F := G.folk
 	F.era = {"brick": true, "iron": true, "tiles": true, "ship": true, "hull1": true, "hull2": true, "hull3": true, "hull4": true, "sail": true}
 	var got: Dictionary = load("res://tests/run_towns.gd").make(3)
