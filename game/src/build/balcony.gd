@@ -1023,13 +1023,13 @@ static func _knees(s: Shaped.Soup, data: Dictionary, ins: PackedVector3Array, ou
 		for c in 7:
 			var a := c / 6.0 * PI * 0.5
 			# Дуга от борта вверх и наружу, у борта толще.
-			path.append(foot + x * (0.05 + (L * 0.94 - 0.05) * (1.0 - cos(a))) + Vector3(0, -0.16 - H * (1.0 - sin(a)), 0))
+			path.append(foot + x * (-0.10 + (L * 0.94 + 0.10) * (1.0 - cos(a))) + Vector3(0, -0.16 - H * (1.0 - sin(a)), 0))
 		for c in 7:
 			var t := (path[mini(c + 1, 6)] - path[maxi(c - 1, 0)]).normalized()
 			side.append(z * 0.05)
 			up.append(t.cross(z).normalized() * lerpf(0.10, 0.05, c / 6.0))
 		Shaped._beam(s, path, side, up, Shaped.DARK.lightened(0.06), 18.0)
-		Shaped._beam(s, PackedVector3Array([foot - x * 0.02 + Vector3(0, -0.13, 0), outs[i] - x * 0.04 + Vector3(0, -0.13, 0)]), [z * 0.05, z * 0.05], [Vector3(0, 0.06, 0), Vector3(0, 0.06, 0)], Shaped.SAPWOOD.darkened(0.12), 18.0)
+		Shaped._beam(s, PackedVector3Array([foot - x * 0.12 + Vector3(0, -0.13, 0), outs[i] - x * 0.04 + Vector3(0, -0.13, 0)]), [z * 0.05, z * 0.05], [Vector3(0, 0.06, 0), Vector3(0, 0.06, 0)], Shaped.SAPWOOD.darkened(0.12), 18.0)
 
 
 ## Точка ломаной на расстоянии u.

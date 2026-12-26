@@ -61,8 +61,8 @@ static func panel(skin: String, at: Vector3, size: Vector3, paint: String, out: 
 			return p("plaster", at, size, 0.0, {"skin": skin.get_slice("_", 1) if skin.contains("_") else "red", "out": out})
 		"board":
 			# Рубленый короб, обшитый тёсом внахлёст.
-			return p("plank", at, size, 0.0, {"skin": "board", "out": out, "nail": true, "face": out, "back": "a06c40", "paint": paint if paint != "" else "c9a27a"})
-	return p("plaster", at, size, 0.0, tint({} if skin == "mud" else {"face": out, "back": "efe6d6"}, paint if paint != "" else "d6ab74" if skin == "mud" else "efe2c8"))
+			return p("plank", at, size, 0.0, {"skin": "board", "out": out, "nail": true, "paint": paint if paint != "" else "c9a27a"})
+	return p("plaster", at, size, 0.0, tint({}, paint if paint != "" else "d6ab74" if skin == "mud" else "efe2c8"))
 
 
 ## Стена вдоль x с проёмами [x0, x1, y0, y1]. Простенки цельные; у сруба - венцы.
@@ -309,17 +309,15 @@ static func dormer(k: Pack, at: Vector3, w: float, h: float, slope: float, mat: 
 
 
 ## Печная труба: из кровли от from до top, наверху расширение и поддувало.
-## deep и yaw - дымоход плашмя к стене, у которой стоит очаг.
-static func chimney(k: Pack, x: float, z: float, from: float, top: float, skin := "ashlar", s := 0.62, deep := 0.0, yaw := 0.0) -> void:
+static func chimney(k: Pack, x: float, z: float, from: float, top: float, skin := "ashlar", s := 0.62) -> void:
 	k.on("roof")
 	var h := top - from
-	var e := deep if deep > 0.0 else s
 	if skin == "ashlar":
-		k.put(p("ashlar", Vector3(x, from + h * 0.5, z), Vector3(s, h, e), yaw, {"pipe": true}), 60.0)
+		k.put(p("ashlar", Vector3(x, from + h * 0.5, z), Vector3(s, h, s), 0.0, {"pipe": true}), 60.0)
 	else:
-		k.put(p("brick", Vector3(x, from + h * 0.5, z), Vector3(s, h, e), yaw, {"paint": {"brick_brown": "8a4834", "brick_yellow": "d3aa66"}.get(skin, "ae5338")}), 60.0)
-	k.put(p("ashlar", Vector3(x, top + 0.06, z), Vector3(s + 0.20, 0.14, e + 0.20), yaw), 61.0)
-	k.put(p("ashlar", Vector3(x, top + 0.24, z), Vector3(s * 0.66, 0.24, e * 0.66), yaw, {"paint": "8d8478"}), 62.0)
+		k.put(p("brick", Vector3(x, from + h * 0.5, z), Vector3(s, h, s), 0.0, {"paint": {"brick_brown": "8a4834", "brick_yellow": "d3aa66"}.get(skin, "ae5338")}), 60.0)
+	k.put(p("ashlar", Vector3(x, top + 0.06, z), Vector3(s + 0.20, 0.14, s + 0.20)), 61.0)
+	k.put(p("ashlar", Vector3(x, top + 0.24, z), Vector3(s * 0.66, 0.24, s * 0.66), 0.0, {"paint": "8d8478"}), 62.0)
 
 
 # --- снаружи у двери

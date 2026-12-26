@@ -36,7 +36,6 @@ var _pipe: MeshInstance3D
 var _pipe_h := 0.0
 var _pipe_to := 0.0
 var _collar := 0.0
-var _healed := false
 var _tick := 0.0
 var _slow := 0.0
 const SOAK := 75.0  # столько открытый огонь держится под грозой
@@ -382,23 +381,12 @@ func _process(dt: float) -> void:
 		G.player.hurt(5.0 * step, Lang.t("обожгло огнём"))
 
 
-## Прежние записи: дерево у камина успело обуглиться, хотя огонь стоит в кладке.
-func _heal() -> void:
-	for id in G.build.structure.near(global_position + Vector3(0, 0.4, 0), 0.6):
-		var p: Build.Piece = G.build.parts.get(id)
-		if p and p.data.has("char"):
-			p.data.erase("char")
-
-
 ## Сколько на огонь льёт: 0 - сухо или под крышей, 0,6 - дождь, 1 - гроза.
 func _wet() -> float:
 	return G.sky.rain if G.sky.rain > 0.3 and not boxed() and G.fires._open_sky(global_position) else 0.0
 
 
 func _survey() -> void:
-	if flue > 0.0 and not _healed:
-		_healed = true
-		_heal()
 	if Oven.built(kind):
 		var up := Oven.reach_up(global_transform * _flue(), [get_rid()])
 		_pipe_to = up[0]
@@ -438,7 +426,7 @@ func _survey() -> void:
 	if lit and _soak > SOAK:
 		_soak = 0.0
 		put_out()
-	if lit and temp > 450.0 and flue <= 0.0:  # у камина кладка и дымоход: дом от него не занимается
+	if lit and temp > 450.0:
 		for id in G.build.structure.near(global_position + Vector3(0, 0.4, 0), 0.95 if kind == "pile" else 0.35):
 			var p: Build.Piece = G.build.parts.get(id)
 			if p and Items.STUFF[p.stuff].burn:

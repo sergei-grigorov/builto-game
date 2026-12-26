@@ -62,18 +62,6 @@ shader_compiler/shader_cache/enabled=true
 
 [shader_globals]
 
-ark_a={
-"type": "vec4",
-"value": Vector4(0, 0, 1, 1)
-}
-ark_b={
-"type": "vec4",
-"value": Vector4(0, 0, 1, 1)
-}
-ark_c={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
 season_a={
 "type": "vec4",
 "value": Vector4(0.8, 0.42, 0.14, 0)

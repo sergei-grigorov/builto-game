@@ -196,6 +196,9 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false,
 		# Карниз под фронтоном: по нему и глазу видно, где кончается стена.
 		for e: float in [-1.0, 1.0]:
 			out.append(_p("ashlar", Vector3(0, top - 0.02, e * (d * 0.5 + 0.06)), Vector3(w + 0.1, 0.22, 0.24), 0.0, {"belt": int(e), "nail": true}))
+	var pipe := Vector3(w * 0.27, top + w * 0.36 * 0.75, d * 0.2)
+	out.append(_p("ashlar", pipe, Vector3(0.6, 1.7, 0.6), 0.0, {"pipe": true}))
+	out.append(_p("ashlar", pipe + Vector3(0, 0.93, 0), Vector3(0.80, 0.18, 0.80)))
 	if shop:
 		out.append(Lamps.seat("lamp_anchor", "hook", Vector3(-0.85, 2.42, -d * 0.5), Vector3.FORWARD, 0.0, {"on": true, "watch": true}))
 	else:
@@ -205,7 +208,6 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false,
 		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.34), Vector3(w * 0.3, 2.35, -d * 0.5 - 0.62)), Vector3(1.9, 0.05, 1.3), {"paint": "c94f3a", "awn": 0}])
 		out.append(_p("table", Vector3(w * 0.3, 0.38, -d * 0.5 - 0.75), Vector3(1.3, 0.76, 0.7)))
 	var win := w * 0.30
-	var rooms := []
 	for f in floors:
 		# Внизу кухня с очагом или лавка, выше спальни. По лестнице у задней стены входят на каждый этаж.
 		var holes := []
@@ -218,17 +220,7 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false,
 			room.hatch = Vector2(w * 0.5 - T - 0.52, d * 0.5 - T - 0.55)
 		if f == 0:
 			room.door = Vector3(0, 0, -d * 0.5)
-		room.busy = []
-		rooms.append(room)
-	# Дымоход идёт от очага прямо вверх, через все этажи.
-	var crest := top + w * 0.36 + 0.7
-	for e: Dictionary in HouseBuild._hearths({"rooms": rooms, "q": {"rich": 1, "at": ["city"]}, "lift": 0.0, "skins": ["plaster"], "tone": no}):
-		var h := crest - float(e.from)
-		var yaw := atan2(float(e.n.x), float(e.n.y))
-		out.append(_p("ashlar", Vector3(e.at.x, float(e.from) + h * 0.5, e.at.y), Vector3(0.6, h, 0.46), yaw, {"pipe": true}))
-		out.append(_p("ashlar", Vector3(e.at.x, crest + 0.09, e.at.y), Vector3(0.80, 0.18, 0.66), yaw))
-	for f in rooms.size():
-		out.append_array(Rooms.fit(rooms[f], "town", 1, no + f * 7, T))
+		out.append_array(Rooms.fit(room, "town", 1, no + f * 7, T))
 	return out
 
 
