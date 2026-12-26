@@ -253,6 +253,15 @@ def pair(spec):
     free = "~" in letters
     letters = [q for q in letters if q != "~"]
     old = os.environ.get("BEFORE", "")
+    if what == "shoot":  # «пара: <дерево> shoot wsu_look2» - одна съёмка обеими играми подряд на одной машине
+        global ROOT
+        here, out = ROOT, 0
+        for n, g in [("до", os.path.dirname(old)), ("после", here)] if old else [("после", here)]:
+            ROOT = g
+            out += shoot(" ".join(letters))
+            os.rename("/tmp/shots", f"{LOGS}/{n}")
+        ROOT = here
+        return min(1, out)
     sides = ([("до", old)] if old else []) + [("после", f"{ROOT}/game")]
     order = [(n, g, i, False) for i in ((1, 2, 3) if free else (1, 2) if old else (1,)) for n, g in sides] + [(n, g, 1, True) for n, g in sides if not free]
     bad = 0
@@ -311,27 +320,38 @@ def sheets(script, listing):
 
 def window(what, seed=SEED, *more):
     """Прогон с окном: «run drawcount 7 pmtv TAG=x =1200 ~»; ~ - к именам кадров впереди добавить имя прогона и зерно;
-    rt-safe - ключ движка --render-thread safe; ~2 - второй такой же прогон, отличается только именем."""
+    rt-safe - ключ движка --render-thread safe; ~2 - второй такой же прогон, отличается только именем;
+    x10 - десять раз подряд на этой машине; !150 - столько секунд молчания считать зависанием; head - без окна."""
+    times = next((int(q[1:]) for q in more if re.fullmatch(r"x\d+", q)), 0)
+    more = [q for q in more if not re.fullmatch(r"x\d+", q)]
+    return max([once(what, seed, f"_{i + 1}" if times else "", *more) for i in range(max(1, times))])
+
+
+def once(what, seed, nth, *more):
     import glob
+    dumb = next((int(q[1:]) for q in more if q[0] == "!"), DUMB)
+    head = "head" in more
+    more = [q for q in more if q[0] != "!"]
     extra = dict(q.split("=", 1) for q in more if "=" in q[1:])
     limit = next((int(q[1:]) for q in more if q[0] == "="), 55 * 60)
     keys = [w for q in more if q.startswith("rt-") for w in ("--render-thread", q[3:])]
-    letters = [q for q in more if "=" not in q and q[0] != "~" and not q.startswith("rt-")]
+    letters = [q for q in more if "=" not in q and q[0] != "~" and q != "head" and not q.startswith("rt-")]
     args = ["--menu"] if what == "menu" else ["--auto", what, seed, *letters]
-    shots, name = "/tmp/shots", f"{what}_{seed}" + "".join("_" + q.replace(":", "-") for q in more if "=" not in q and q != "~")
+    shots, name = "/tmp/shots", f"{what}_{seed}" + "".join("_" + q.replace(":", "-") for q in more if "=" not in q and q != "~") + nth
     os.makedirs(shots, exist_ok=True)
     log = f"{shots}/{name}.log"
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
     t = time.monotonic()
+    face = [GODOT, "--headless", "--fixed-fps", "60"] if head else ["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT]
     with open(log, "wb") as f:
-        p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, *keys, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
+        p = subprocess.Popen([*face, *keys, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", *args],
                              stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=os.environ | extra | ({"VK_ICD_FILENAMES": icd[0]} if icd else {}), start_new_session=True)
         size, still, why = 0, t, ""
         while p.poll() is None and not why:
             time.sleep(0.5)
             now, was, size = time.monotonic(), size, os.path.getsize(log)
             still = now if size != was else still
-            why = "не уложился" if now - t > limit else "замер" if now - still > DUMB else ""
+            why = "не уложился" if now - t > limit else "замер" if now - still > dumb else ""
         if why:  # кто из потоков считает, а кто ждёт: по этому видно взаимную блокировку
             pid = subprocess.run(["pgrep", "-g", str(os.getpgid(p.pid)), "-x", os.path.basename(GODOT)], capture_output=True, text=True).stdout.split()
             with open(log, "ab") as g:

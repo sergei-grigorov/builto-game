@@ -1,7 +1,9 @@
 extends RefCounted
 ## Отдельный поток отрисовки. Ключ --render-thread separate или safe стоит до --path, сцены одни и те же, числа сравниваем.
 ## f - лес, v - деревня, c - город, s - судно в море, d - копка, z - окно меняет размер и сворачивается, w - запись, выход и загрузка
-## трижды подряд. Везде: сколько главный поток считал сам и сколько ждал отрисовку.
+## трижды подряд; t - ловушка: сорок секунд сетки рождаются и гаснут в рабочих потоках, пока главный спорит за них с отрисовкой;
+## o - та же ловушка по-старому, через общий пул движка: с отдельным потоком отрисовки обязана зависнуть, нужна, чтобы проверить
+## саму ловушку. Везде: сколько главный поток считал сам и сколько ждал отрисовку.
 
 var T: Node
 
@@ -139,6 +141,73 @@ func _z() -> void:
 		await T.sec(0.4)
 	T.ok(DisplayServer.window_get_size().x > 0, "окно пережило смену размера")
 	await _cost("после смены размера", 3.0)
+
+
+func _t() -> void:
+	await _trap(func(fn: Callable) -> void: G.job(fn))
+
+
+func _o() -> void:
+	var tasks: Array[int] = []
+	await _trap(func(fn: Callable) -> void:
+		for i in range(tasks.size() - 1, -1, -1):
+			if WorkerThreadPool.is_task_completed(tasks[i]):
+				WorkerThreadPool.wait_for_task_completion(tasks[i])
+				tasks.remove_at(i)
+		tasks.append(WorkerThreadPool.add_task(fn)))
+
+
+static func _piece(k: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 60:
+		st.set_normal(Vector3.UP)
+		st.set_color(Color.WHITE)
+		st.set_uv(Vector2.ZERO)
+		st.add_vertex(Vector3(sin(i * k), i % 3, cos(i * k)))
+	return st.commit()
+
+
+func _trap(give: Callable) -> void:
+	var done := [0]
+	var lock := Mutex.new()
+	var pic := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+	var tex := ImageTexture.create_from_image(pic)
+	var root := Node3D.new()
+	T.game.add_child(root)
+	var sent := 0
+	var frames := 0
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < 40000:
+		frames += 1
+		for j in 6:
+			if sent - int(done[0]) > 200:
+				break
+			sent += 1
+			# Сетка из главного потока, последняя ссылка на которую живёт только в деле, и ещё одна, рождённая в самом деле.
+			var held := [_piece(frames * 0.1 + j), _piece(j + 0.3)]
+			give.call(func() -> void:
+				var own := _piece(held.size() + 0.7)
+				var back := own.surface_get_arrays(0) if j == 0 else []  # ответ видеосервера рабочему потоку
+				lock.lock()
+				done[0] += 1 if back.size() >= 0 else 0
+				lock.unlock())
+		G.rush(func() -> void: _piece(0.2))
+		var n := MeshInstance3D.new()
+		n.mesh = _piece(frames * 0.01)
+		n.material_override = G.mat("solid")
+		root.add_child(n)
+		n.position = G.player.global_position + Vector3(sin(frames), 1.0, cos(frames)) * 4.0
+		if root.get_child_count() > 30:
+			root.get_child(0).free()
+		pic.set_pixel(frames % 256, 7, Color.RED)
+		tex.update(pic.duplicate())
+		if frames % 20 == 0:
+			G.terrain.dig(G.player.global_position + Vector3(sin(frames) * 8.0, -0.4, cos(frames) * 8.0), 1.0, 0.4)
+		await T.get_tree().process_frame
+	await T.till(func() -> bool: return done[0] == sent, 20.0)
+	root.queue_free()
+	T.ok(frames > 30 and done[0] == sent, "ловушка: кадров %d, дел отдано %d, вернулось %d" % [frames, sent, done[0]])
 
 
 func _w(seed_v: int) -> void:
