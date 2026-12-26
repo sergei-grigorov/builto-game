@@ -88,7 +88,9 @@ static func model(name: String, l := 0.0) -> Dictionary:
 	if c.has("zones"):
 		var was := -0.5
 		for z: Array in c.zones:
-			if z[2] and float(z[0]) < 0.0 or z[2] == false and float(z[1]) > 0.0 and float(z[0]) < 0.3:
+			if c.has("tiers") and not z[2]:
+				pass  # шкафут и так на высоте борта: лишним ярусом юта он не будет
+			elif z[2] and float(z[0]) < 0.0 or z[2] == false and float(z[1]) > 0.0 and float(z[0]) < 0.3:
 				aft.push_front({"up": snappedf((float(z[1]) - h0) * f, 0.01), "len": snappedf(float(z[0]) + 0.5, 0.01)})
 			elif z[2]:
 				fore = {"up": snappedf((float(z[1]) - h0) * f, 0.01), "len": snappedf(float(z[0]) - was, 0.01), "beak": true}
@@ -121,7 +123,11 @@ static func model(name: String, l := 0.0) -> Dictionary:
 		o.fore[0].ports = int(c.fc)
 	if c.get("name", "") == "liner":
 		o.paint = (DRESS.line[1] as Dictionary).duplicate()
-	o.masts = (c.masts as Array).map(func(q: Array) -> Array: return [float(q[0]), snappedf(float(q[1]) * f, 0.5)] if q.size() < 4 else [float(q[0]), snappedf(float(q[1]) * f, 0.5), str(q[3]), int(q[2])])
+	o.masts = []
+	for i in (c.masts as Array).size():
+		var q: Array = c.masts[i]
+		var kind := Rigging.kind_of(q, str(c.get("rig", "")), i)
+		o.masts.append([float(q[0]), snappedf(float(q[1]) * f, 0.5)] if kind == "" and int(q[2]) < 1 else [float(q[0]), snappedf(float(q[1]) * f, 0.5), kind, int(q[2])])
 	if name == "galleon":
 		# Грот у самого юта, бак короче: между ними открытый шкафут под грузовой люк с людскими по обе стороны.
 		o.masts[1][0] = -0.10
@@ -1953,6 +1959,8 @@ func _cell(i: int, j: int, m: int, y: float, pit: Array, here: Array[Build.Piece
 		else:
 			return  # палуба настелена сплошь, а люков ещё не приказывали
 	for c: Array in want:
+		if float(c[1]) - float(c[0]) < 0.08:
+			continue  # щепку у самого проёма не кладут
 		plan("deck" if fresh else "hatch", o.clad.deck, Hatch.board(s, i, j, m, y, c), {}, 0 if fresh else 1)
 
 
@@ -2717,7 +2725,7 @@ func _rig() -> void:
 				if not t.bare:
 					guess.call("sails", 1, {"sailcloth": maxi(1, ceili(l * float(t.h) * Rigging.SAIL_K)), "rope": 1})
 				guess.call("ropes", 3, {"rope": ceili(free / 5.0)})
-		if free > 5.0:
+		if free > 5.0 and Spars.nest(p):
 			guess.call("nest", 1, {"plank": 6, "rope": 2})
 		guess.call("carve", 1, {"cloth": 1, "stick": 1})
 	var bow := s.masts.any(func(p: Build.Piece) -> bool: return p.data.get("step", "") == "bow" and p.id >= 0)

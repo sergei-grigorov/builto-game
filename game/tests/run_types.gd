@@ -208,6 +208,18 @@ func _check(k: String, v: Vehicle, o: Dictionary) -> void:
 	if float(o.l) < OPEN:
 		return
 	var all := Berth.levels(v)
+	# Высота палубы и галереи над настоящей водой, а не по чертежу: у малых по колено над волной, у больших выше роста сидящего.
+	var L := float(o.l)
+	var least := 0.45 if o.has("oars") and not (o.oars as Array).is_empty() else 0.7 if L < 16.5 else 0.9 if L < 22.0 else 1.3 if L < 28.0 else 1.6
+	var sea := G.water.level(v.global_position)
+	var dry := (v.global_transform * Vector3(0, float(o.decks[-1]) + Shaped.KEEL.x * 0.5 + _keel_y(v), 0)).y - sea
+	T.ok(dry > least, "%s: верхняя палуба над водой на %.2f м, надо %.1f" % [k, dry, least])
+	var hang := INF
+	for p: Build.Piece in v.parts:
+		if p.data.get("form", "") == "balcony" and not p.data.get("only", false):
+			hang = minf(hang, (v.global_transform * Vector3(0, float(p.data.y) + Shaped.KEEL.x * 0.5 + _keel_y(v), 0)).y - sea)
+	if hang < INF:
+		T.ok(hang > minf(1.6, least + 0.3), "%s: пол галереи над водой на %.2f м" % [k, hang])
 	var room: Array = load("res://tests/run_indiaman.gd").new()._clear(v)
 	T.ok(not room.is_empty() and room.min() > RISE, "%s: в рост под каждой палубой: %s" % [k, room])
 	var wide := all.filter(func(l: Dictionary) -> bool: return (l.wide as Dictionary).size() > v._len * 1.6)
@@ -220,3 +232,10 @@ func _check(k: String, v: Vehicle, o: Dictionary) -> void:
 		if not is_same(l, main) and Berth.stairs(v, main, l, Vector3.ZERO).is_empty():
 			lost.append(snappedf(float(l.y), 0.1))
 	T.ok(lost.is_empty(), "%s: с верхней палубы трапы ведут на все настилы (%d), без трапа %s" % [k, all.size(), lost])
+
+
+static func _keel_y(v: Vehicle) -> float:
+	for p: Build.Piece in v.parts:
+		if p.data.get("form", "") == "keel":
+			return p.xf.origin.y
+	return 0.0

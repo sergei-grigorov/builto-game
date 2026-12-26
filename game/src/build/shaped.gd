@@ -121,6 +121,17 @@ static func arc(w: float, h: float, m: Variant) -> float:
 
 ## Точка обвода на поясе v (0 - у киля, n - верх обвода, выше - прямой борт). st - станция: {x, w, h, m, rake}.
 static func spot(st: Dictionary, v: float, n: int) -> Vector3:
+	if not st.has("memo"):
+		return _spot(st, v, n)
+	# На большом корабле одну и ту же точку пояса спрашивают сотни раз: помним её вместе со станцией.
+	var had: Variant = st.memo.get(v)
+	if had == null:
+		had = _spot(st, v, n)
+		st.memo[v] = had
+	return had
+
+
+static func _spot(st: Dictionary, v: float, n: int) -> Vector3:
 	var p: Vector2
 	if v <= n:
 		var c := curve(st.w, st.h, st.m)

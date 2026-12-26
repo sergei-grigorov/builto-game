@@ -53,6 +53,19 @@ static var KINDS: Dictionary = Lang.deep({"": "Прямые", "gaff": "Гафе�
 const SQUARE: Array[String] = ["", "cross", "mizzen", "snow", "cog", "topgaff"]  # у этих мачт есть реи
 
 
+## Вооружение всего судна одним словом: вид каждой мачты от носа к корме.
+const SHIP: Dictionary = {"sprit": ["sprit"], "lug": ["lug"], "sloop": ["gaff"], "bermuda": ["leg"], "cutter": ["topgaff"], "ketch": ["", "gaff"], "schooner": ["gaff", "gaff"], "tops_schooner": ["topgaff", "gaff"], "brigantine": ["", "gaff"], "snow": ["", "snow"], "brig": ["", ""],
+	"ship": ["", "", "cross"], "ship_old": ["", "", "mizzen"], "galleon": ["", "", "mizzen"], "carrack": ["cog", "", "lateen"], "caravel": ["lateen", "lateen", "lateen"], "xebec": ["lateen", "lateen", "lateen"], "galley": ["lateen", "lateen"], "lugger": ["lug", "lug", "lug"]}
+
+
+## Вид i-й мачты: свой, если записан, иначе по вооружению судна.
+static func kind_of(q: Array, rig: String, i: int) -> String:
+	if q.size() > 3:
+		return str(q[3])
+	var list: Array = SHIP.get(rig, [])
+	return str(list[mini(i, list.size() - 1)]) if not list.is_empty() else ""
+
+
 ## С какого яруса на мачте прямые паруса. 9 - их нет.
 static func from_tier(kind: String) -> int:
 	return {"": 0, "cog": 0, "cross": 0, "snow": 0, "topgaff": 1, "mizzen": 1}.get(kind, 9)
@@ -64,7 +77,7 @@ static func has_boom(kind: String, last: bool) -> bool:
 
 ## Ярусы рей этой мачты. У старинной - один большой парус во всю высоту.
 static func rows(kind: String, free: float) -> Array:
-	return [[free - 1.1, minf(free - 2.9, 11.0), 1.12]] if kind == "cog" else tiers(free)
+	return [[free - 1.1, minf(free - 2.9, 14.0), 1.12]] if kind == "cog" else tiers(free)
 
 
 ## Реи мачты: [{tier, y - высота над палубой с поднятым парусом, h - полотно, l - длина, lift - насколько рею спускают вместе с парусом,
@@ -73,7 +86,7 @@ static func yards(mast: Build.Piece, kind: String, free: float, wide: float) -> 
 	var out := []
 	var old := Spars.parts(mast).is_empty()
 	var t := rows(kind, free) if old and kind != "mizzen" else Spars.tiers(mast, kind, free)
-	var full := clampf(wide * 2.9, 2.4, 24.0) if old else clampf(minf(free * 0.62, wide * 3.8), 2.4, 32.0)
+	var full := clampf(wide * 2.9, 2.4, 24.0) if old else clampf(minf(free * 0.68, wide * 3.8), 2.4, 32.0)
 	for i in range(from_tier(kind), t.size()):
 		var bare := kind == "cross" and i == 0 and t.size() > 1
 		out.append({"tier": i, "y": float(t[i][0]), "h": snappedf(float(t[i][1]), 0.01), "l": snappedf(full * float(t[i][2]), 0.1), "lift": 0.0 if old or i == 0 else snappedf(float(t[i][1]) * 0.72, 0.01), "out": Spars.ahead(mast, i), "bare": bare})
@@ -132,7 +145,7 @@ static func stays(mast: Build.Piece, fore: Build.Piece, above: float, free: floa
 	var on: bool = kb in ["", "snow", "cog"] and ka in ["", "cross", "snow"] and not old_sort
 	h.reverse()
 	for i in h.size():
-		var y: float = above + 1.6
+		var y: float = maxf(above, mast.size.x - free) + 1.6  # не ниже палубы у своей мачты: стаксель не лежит на ступени юта
 		if i > 0:
 			y = float(f[1]) - 0.5 if i == 1 and not f.is_empty() else float(f[3]) if not f.is_empty() and float(f[3]) > 0.0 else -1.0
 			if y < 0.0:
@@ -147,6 +160,11 @@ static func stays(mast: Build.Piece, fore: Build.Piece, above: float, free: floa
 static func backs(mast: Build.Piece, ribs: Array, x: float, spread_: float) -> Array:
 	var aft := ribs.filter(func(p: Build.Piece) -> bool: return float(p.data.x) < x - spread_ - 0.25)
 	aft.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return float(a.data.x) > float(b.data.x))
+	if lone(mast) and not ribs.is_empty():
+		# Съёмную мачту шлюпки держит пара простых тросов к бортам, лезть по ним незачем.
+		var near := ribs.duplicate()
+		near.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return absf(float(a.data.x) - x + 0.45) < absf(float(b.data.x) - x + 0.45))
+		return [{"h": mast.size.x - 0.30, "rib": near[0]}]
 	if aft.is_empty() or mast.size.x <= 9.0:
 		return []
 	var h := Spars.heads(mast)
@@ -156,6 +174,11 @@ static func backs(mast: Build.Piece, ribs: Array, x: float, spread_: float) -> A
 	for i in h.size() - 1:
 		out.append({"h": float(h[h.size() - 2 - i]), "rib": aft[mini(i, aft.size() - 1)]})
 	return out
+
+
+## Мачта шлюпки: без вант с выбленками.
+static func lone(mast: Build.Piece) -> bool:
+	return str(mast.data.get("rig", "")) in ["sprit", "lug"] and mast.size.x < 7.5
 
 
 ## Насколько назад от мачты расходятся ванты.
@@ -178,6 +201,12 @@ static func nest_at(mast: Build.Piece, kind: String, free: float) -> float:
 static func aftsail(s: Yard.Ship, kind: String, x: float, room: float, deck: float, top: float, mast: Build.Piece = null) -> Dictionary:
 	var by := boom_y(s, x, deck, room)
 	var bare: bool = kind in ["lateen", "lug", "mizzen", "sprit"]
+	if bare and s.len() < 9.5:
+		# На шлюпке сидят, а не стоят: парус спущен ниже, чуть выше борта.
+		by = deck + 0.9
+		for st in s.stations:
+			if st.has("p") and float(st.x) < x and float(st.x) > x - room - 0.3:
+				by = maxf(by, minf(float(st.top[0]), float(st.top[1])) + Shaped.KEEL.x * 0.5 + 0.35)
 	var l := snappedf(clampf(room * (0.94 if bare else 1.0), 1.6, 9.0 if kind == "" else 16.0), 0.1)
 	var h := top - by - 0.4
 	var q := Spars.parts(mast)
@@ -194,6 +223,8 @@ static func aftsail(s: Yard.Ship, kind: String, x: float, room: float, deck: flo
 	h = maxf(1.2, h)
 	if kind in ["", "cross", "snow", "gaff", "topgaff"] and mast != null:
 		l = minf(l, h * 1.35)
+	elif kind in ["lug", "sprit"]:
+		l = minf(l, h * 1.25)
 	l = snappedf(l, 0.1)
 	var sail := {"h": snappedf(h, 0.01), "n": maxi(2, ceili(l * h * (0.55 if kind == "leg" else 0.8) * SAIL_K))}
 	if kind != "leg":
@@ -217,7 +248,7 @@ static func all(q: Build.Piece) -> Array:
 	var x := float(k.x)
 	# Ванты: без них мачта трещит в шторм, и по ним лезут наверх.
 	var free := float(k.top) - float(k.deck)
-	for lvl in 2 if not Spars.parts(mast).is_empty() and k.kind in SQUARE else 1:
+	for lvl in 0 if lone(mast) else 2 if not Spars.parts(mast).is_empty() and k.kind in SQUARE else 1:
 		for side: float in [1.0, -1.0]:
 			var w := Yard.weave(q, side, null, lvl)
 			var name := (Lang.t("Стень-ванты, %s борт") if lvl == 1 else Lang.t("Ванты, %s борт")) % (Lang.t("правый") if side > 0.0 else Lang.t("левый"))
@@ -238,7 +269,7 @@ static func all(q: Build.Piece) -> Array:
 						G.build.add("rope", w.xf, w.size, w.data, true)})
 			else:
 				out.append({"k": "net", "name": name, "sort": Lang.t("Стоячий такелаж"), "need": {}, "done": Lang.like(str(w.get("bad", "")), "уже", true), "no": w.get("bad", "")})
-	if not Spars.parts(mast).is_empty():
+	if not Spars.parts(mast).is_empty() or lone(mast):
 		for e: Dictionary in backs(mast, s.ribs, x, spread(mast, free)):
 			for side: float in [1.0, -1.0]:
 				var r: Build.Piece = e.rib
@@ -324,7 +355,7 @@ static func all(q: Build.Piece) -> Array:
 		if o.data.form in ["nest", "flag"] and absf((s.xf.affine_inverse() * (o.xf if s.host == null else s.host.global_transform * o.xf).origin).x - x) < 0.9:
 			nest = nest or o.data.form == "nest"
 			flag = flag or o.data.form == "flag"
-	if float(k.top) - float(k.deck) > 5.0:
+	if float(k.top) - float(k.deck) > 5.0 and Spars.nest(mast):
 		var y := float(k.deck) + nest_at(mast, k.kind, free)
 		out.append({"k": "nest", "name": Lang.t("Марс - площадка на мачте"), "sort": Lang.t("Прочее"), "need": {"plank": 6, "rope": 2}, "done": nest, "fn": func() -> void: _fix(q, "nest", s.xf * Transform3D(Basis.IDENTITY, Vector3(x, y, 0)), Vector3(2.1, 1.0, 2.1), {"form": "nest", "keel": s.rid, "r": float(k.th) * 0.5})})
 	out.append({"k": "flag", "name": Lang.t("Вымпел на верх мачты"), "sort": Lang.t("Прочее"), "need": {"cloth": 1, "stick": 1}, "done": flag, "fn": func() -> void: _fix(q, "plank", s.xf * Transform3D(Basis.IDENTITY, Vector3(x + Spars.truck(mast), float(k.top) + 0.35, 0)), Vector3(1.6, 0.7, 0.05), {"form": "flag", "keel": s.rid, "long": true, "n": 1, "paint": "b9502f"})})

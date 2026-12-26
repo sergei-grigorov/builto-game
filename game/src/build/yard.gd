@@ -187,6 +187,7 @@ static func _stations(s: Ship) -> void:
 	var y := float(s.keel.data.draw) - 0.5
 	var u := Shaped.share(mid, y)
 	for st in s.stations:
+		st.memo = {}
 		st.run = [u, Shaped.share(Shaped.curve(st.w, st.h, st.m), y), mid]
 
 
@@ -2122,7 +2123,7 @@ static func weave(mast: Build.Piece, side: float, s: Ship = null, lvl := 0) -> D
 		var ld := Spars.lead(maxf(mast.size.y, mast.size.z))
 		var lo := foot_y + float(parts[1]) - 0.32
 		var hi := foot_y + (float(parts[3]) - 0.02 if float(parts[3]) > 0.0 else mast.size.x - 1.1)
-		c = [Vector3(x - 0.50, lo, Spars.RIM * side), Vector3(x + 0.62, lo, Spars.RIM * side), Vector3(x + float(ld[1]) - 0.12, hi, 0.13 * side), Vector3(x + float(ld[1]) + 0.08, hi, 0.13 * side)]
+		c = [Vector3(x - 0.50, lo, Spars.rim(mast) * side), Vector3(x + 0.62, lo, Spars.rim(mast) * side), Vector3(x + float(ld[1]) - 0.12, hi, 0.13 * side), Vector3(x + float(ld[1]) + 0.08, hi, 0.13 * side)]
 		more = {"lvl": 1, "n5": 4}
 	else:
 		var list := s.ribs.duplicate()

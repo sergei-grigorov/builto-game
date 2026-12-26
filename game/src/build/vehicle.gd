@@ -1166,6 +1166,10 @@ func _physics_process(dt: float) -> void:
 			return
 		stowed = null
 		freeze = false
+	if not rows.is_empty() and (freeze or not driven and rowed <= 0.0):
+		for r in rows:
+			if is_instance_valid(r):
+				r.active = false  # судно замерло или встало: вёсла укладывают вдоль борта
 	if not G.terrain.loaded(global_position):
 		freeze = true
 		if not tow.is_empty():

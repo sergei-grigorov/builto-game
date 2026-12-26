@@ -206,7 +206,12 @@ func _ordered(t: Node, n: String) -> void:
 		worst = maxi(worst, now - was)
 		was = now
 	print("   пересчёт заказа ", (Time.get_ticks_usec() - began) / 1000, " мс, худший кадр ", worst / 1000)
+	var sh := y.ship()
+	var ports_ := sh.skins.filter(func(p: Build.Piece) -> bool: return p.data.form == "port" and not p.data.has("pane"))
+	t.ok(sh.skins.size() > 500 and float(Yard.gaps(sh)[-1]) > 0.985, "%s: обшивка целая, закрыто %.3f борта, портов %d" % [n, float(Yard.gaps(sh)[-1]), ports_.size()])
+	var t1 := Time.get_ticks_msec()
 	var v: Vehicle = Y.lift(y.keel())
+	print("   снято со стапеля за ", Time.get_ticks_msec() - t1, " мс, деталей ", v.parts.size())
 	v.freeze = true
 	var sea: Vector3 = Y._sea()
 	P.set_physics_process(false)

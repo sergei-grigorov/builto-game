@@ -4,6 +4,7 @@ class_name Spars
 ## Отсюда же берут места реи, паруса, ванты, штаги и канаты. Мачта без parts - цельная, как у лодок и в старых записях.
 
 const RIM := 1.0  # на таком расстоянии от мачты стоят юферсы стень-вант: край марса
+const RIB := 0.66  # а без марса - концы краспиц
 const SNOW := 0.30  # насколько трисель-мачта снау отстоит от грот-мачты
 const STEP: Array = [[1.0], [0.47, 0.53], [0.38, 0.38, 0.24], [0.335, 0.335, 0.20, 0.13]]  # доли ярусов снизу вверх
 
@@ -17,7 +18,7 @@ static func count(free: float, want := 0) -> int:
 ## Ярусы реи: [[высота реи над палубой, высота полотна, доля длины]].
 static func rows(free: float, want := 0, kind := "") -> Array:
 	var n := count(free, 2 if kind == "topgaff" else want)
-	var part: Array = [0.60, 0.40] if kind == "topgaff" and n == 2 else STEP[n - 1]
+	var part: Array = [0.60, 0.40] if n == 2 and (kind == "topgaff" or want == 2) else STEP[n - 1]  # старинный нижний парус больше марселя
 	var use := free - 1.35 - (0.45 if n < 3 else 0.9)
 	var out := []
 	var y := 1.35
@@ -54,7 +55,7 @@ static func _round(a: Array) -> Array:
 
 ## Бизань старого судна: латинский парус, над ним крюйсель. [верх латинского рея у мачты, рея крюйселя, высота его полотна].
 static func mizzen(free: float) -> Array:
-	var low := free * 0.58
+	var low := free * 0.66
 	var y := free - 0.55
 	return [low, y, y - low - 0.75]
 
@@ -62,11 +63,20 @@ static func mizzen(free: float) -> Array:
 ## Мачта с такими частями несёт реи каких ярусов: [[высота над палубой, полотно, доля]].
 static func tiers(mast: Build.Piece, kind: String, free: float) -> Array:
 	if kind == "cog":
-		return [[free - 1.1, minf(free - 2.9, 11.0), 1.12]]
+		return [[free - 1.1, minf(free - 2.9, 14.0), 1.12]]
 	if kind == "mizzen":
 		var r := mizzen(free)
 		return [[r[0], 0.0, 1.0], [r[1], r[2], 0.72]]
 	return rows(free, int(mast.data.get("n", 0)), kind)
+
+
+## Есть ли у мачты марс. На гафельных, латинских и люгерных его не было: только краспицы или вовсе голый топ.
+static func nest(p: Build.Piece) -> bool:
+	return str(p.data.get("rig", "")) in ["", "cross", "mizzen", "snow", "cog"]
+
+
+static func rim(p: Build.Piece) -> float:
+	return RIM if nest(p) else RIB
 
 
 static func parts(p: Build.Piece) -> Array:
@@ -180,6 +190,11 @@ static func carve(s: Shaped.Soup, p: Build.Piece, fwd: Vector3) -> void:
 	for e: float in [-1.0, 1.0]:
 		var c := foot + up * (float(q[1]) - 0.16) + side * e * (th * 0.5 + 0.06)
 		Props.bar(s, c - fwd * 0.75, c + fwd * 0.85, 0.05, 0.075, dark, 12.0)
+	if not nest(p):
+		# Без марса верхние ванты разводят краспицы: три поперечные планки.
+		for k: float in [-0.45, 0.05, 0.55]:
+			var c := foot + up * (float(q[1]) - 0.10) + fwd * k
+			Props.bar(s, c - side * (RIB + 0.06), c + side * (RIB + 0.06), 0.042, 0.036, dark, 12.0)
 	if str(p.data.get("rig", "")) == "snow":
 		# Трисель-мачта снау: тонкая, вплотную за гротом, от палубы до марса.
 		pole.call(foot + up * float(q[0]) - fwd * (th * 0.5 + SNOW * 0.5), foot + up * (float(q[1]) - 0.05) - fwd * (th * 0.5 + SNOW * 0.5), 0.085, 0.075, honey)

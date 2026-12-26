@@ -43,10 +43,10 @@ static func parts(q: Dictionary) -> Dictionary:
 		Shipwright._dress(gear, s, p, deck)
 		var top := p.xf.origin.y + p.size.x * 0.5
 		var dk: float = d.deck(p.xf.origin.x)
-		gear.append(Shipwright._piece("plank", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x, top + 0.45, 0)), Vector3(2.2, 0.8, 0.05), {"form": "flag", "keel": s.rid, "long": true, "n": 1, "paint": "b9502f"}))
+		gear.append(Shipwright._piece("plank", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x + Spars.truck(p), top + 0.45, 0)), Vector3(2.2, 0.8, 0.05), {"form": "flag", "keel": s.rid, "long": true, "n": 1, "paint": "b9502f"}))
 		if full.on.has("shrouds"):
 			Shipwright._nets(gear, s, p)
-		if full.on.has("nest") and top - dk > 5.6 and float(q.l) > 16.0:
+		if full.on.has("nest") and Spars.nest(p) and top - dk > 5.6 and float(q.l) > 16.0:
 			gear.append(Shipwright._piece("nest", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x, dk + Rigging.nest_at(p, str(p.data.get("rig", "")), top - dk), 0)), Vector3(2.1, 1.0, 2.1), {"form": "nest", "keel": s.rid, "r": p.size.y * 0.5}))
 	if not masts.is_empty():
 		if q.boom:

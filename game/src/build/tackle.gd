@@ -93,12 +93,10 @@ func pin(f: Dictionary, e: float) -> Vector3:
 	var key := [f.m, e]
 	var n := int(_pins.get(key, 0))
 	_pins[key] = n + 1
-	var row := (n / 2) % 2
-	var fore: bool = f.boom or row == 1
-	var wide := 0.62 if fore and f.boom and row == 1 else 0.0  # вторая пара - на планке подлиннее, у той же стойки
+	var fore: bool = f.boom or (n / 2) % 2 == 1
 	var k := clampf(float(f.th) / 0.36, 0.7, 1.35)
-	var at := on(f, f.deck, ((float(f.th) * 0.5 + 0.42) if fore else -(float(f.th) * 0.5 + 0.42)) + (0.34 if wide > 0.0 else 0.0))
-	var mount := [f.m, fore, wide > 0.0]
+	var at := on(f, f.deck, (float(f.th) * 0.5 + 0.42) * (1.0 if fore else -1.0))
+	var mount := [f.m, fore]
 	if not _pins.has(mount):
 		_pins[mount] = 1
 		rig._mounts.append(["fife", Transform3D(Basis(f.side, f.up, (f.side as Vector3).cross(f.up)) * Basis.from_scale(Vector3.ONE * k), at)])
@@ -185,6 +183,13 @@ func _line(l: Build.Piece) -> void:
 
 func _mast(f: Dictionary) -> void:
 	var q: Array = f.parts
+	if str(f.m.data.get("rig", "")) in ["cog", "sprit"] and not rig._masts.any(func(p: Build.Piece) -> bool: return p != f.m and p.data.get("keel", 0) == f.m.data.get("keel", -1) and (p.data.get("step", "") == "bow" or float(p.data.get("x", 0.0)) > float(f.x))):
+		# Бушприта нет: штаг идёт прямо к верху штевня.
+		var k: Build.Piece = f.keel
+		var tip := k.xf * (Shaped.stem(k.data, k.size.x)[-1] + Vector3(0, 0.05, 0))
+		var a := on(f, f.m.size.x - 0.35, float(f.th) * 0.5)
+		rope(a, tip, 0.045, TAR, 0)
+		blocks.append(tip.lerp(a, 0.05))
 	if q.is_empty():
 		return
 	var th := float(f.th)
@@ -194,7 +199,7 @@ func _mast(f: Dictionary) -> void:
 		if str(f.m.data.get("rig", "")) in Rigging.SQUARE:
 			# Путенс-ванты: от юферсов марса под площадку, к нижней мачте.
 			for k in 4:
-				rope(on(f, top - 0.32, -0.50 + 0.373 * k, Spars.RIM * e), on(f, top - 1.45, -0.10 + 0.07 * k, (th * 0.5 + 0.03) * e), 0.026, TAR)
+				rope(on(f, top - 0.32, -0.50 + 0.373 * k, Spars.rim(f.m) * e), on(f, top - 1.45, -0.10 + 0.07 * k, (th * 0.5 + 0.03) * e), 0.026, TAR)
 		if float(q[3]) > 0.0:
 			# Брам-ванты через концы краспиц салинга.
 			var hi := on(f, f.m.size.x - 0.75, ld[3], 0.05 * e)
@@ -324,8 +329,15 @@ func _jib(l: Build.Piece) -> void:
 	h.head = a if a.y > b.y else b
 	var j := rig.jib(l)
 	var c := _in(f, (j.tack as Vector3) + (j.foot as Vector3))
+	var half := float(f.keel.size.x) * 0.5
+	var lead := clampf(c.x - 0.5, -half + 0.6, half - 0.5)
+	# Шкот крепят на том же уступе борта, над которым висит угол паруса: иначе он резал бы край бака.
+	for dx: float in [0.6, 1.4, 2.4]:
+		if _in(f, edge(f.keel, lead, 1.0)).y > deck(f.keel, c.x) - 0.2:
+			break
+		lead = clampf(c.x + dx, -half + 0.6, half - 0.5)
 	for e: float in [-1.0, 1.0]:
-		h[["sheet", e]] = edge(f.keel, clampf(c.x - 1.6, -float(f.keel.size.x) * 0.5 + 0.6, float(f.keel.size.x) * 0.5 - 0.5), e)
+		h[["sheet", e]] = edge(f.keel, lead, e)
 		blocks.append(h[["sheet", e]])
 	if not (f.parts as Array).is_empty():
 		fall(f, h.head, 1.0 if int(l.data.get("stay", 0)) % 2 == 0 else -1.0)
@@ -416,7 +428,8 @@ func _yard_moves(p: Build.Piece, h: Dictionary, fine: Array, knobs: Array[Vector
 func _boom_moves(p: Build.Piece, h: Dictionary, fine: Array) -> void:
 	if h.has("tye"):
 		var q := Rig.oblique(p, 0.0)
-		fine.append([(q.a as Vector3).lerp(q.b, 0.36), h.tye, 0.032])
+		if not rig.has_role(p, "halyard"):
+			fine.append([(q.a as Vector3).lerp(q.b, 0.36), h.tye, 0.032])
 		fine.append([q.a, h.tack, 0.026])
 		return
 	if not h.has("peak"):

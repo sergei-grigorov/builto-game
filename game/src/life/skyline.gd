@@ -75,7 +75,7 @@ static func _of(plan: String) -> ArrayMesh:
 		var h := float(q[1]) - (float(c.draw) if c.has("square") else 0.0)
 		Props.bar(s, Vector3(0, 0, at), Vector3(0, h, at), 0.028 * h * 0.6, 0.028 * h * 0.6, trim)
 		var rig := str(q[2]) if q[2] is String else ""
-		if not rig in ["", "cross", "mizzen", "snow", "cog"]:
+		if not rig in ["", "cross", "mizzen", "cog"]:
 			# Косой парус: гафель, латинский рей или рейка люггера, сбоку он виден целиком.
 			var long := minf(l * 0.34, h * 0.62)
 			var hook := Vector3(0, h * (0.96 if rig == "lateen" else 0.90), at + (long * 0.62 if rig != "lateen" else long * 0.45))

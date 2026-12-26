@@ -10,7 +10,7 @@ static var PLANS: Dictionary = _plans()
 
 const OWN: Dictionary = {
 	"longboat": {"l": 9.0, "k": 2.6, "h": 1.15, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.18], "masts": [[0.17, 5.6, 1]], "rig": "sprit", "open": true, "kit": true, "oars": [2.5, 0.35, -0.55, -1.45, -2.35], "bench": [-3.4]},
-	"fluyt": {"l": 22.0, "k": 8.0, "h": 4.15, "floor": true, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.92, true], [9.0, 0.0, false]], "decks": [0.55, 3.30, 5.70], "round": 1, "sprit": 6.0, "masts": [[0.26, 18.0, 2], [0.0, 20.5, 0], [-0.30, 15.0, 0, "mizzen"]], "cabin": true},
+	"fluyt": {"age": "early", "l": 22.0, "k": 8.0, "h": 4.15, "floor": true, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.92, true], [9.0, 0.0, false]], "decks": [0.55, 3.30, 5.70], "round": 1, "sprit": 6.0, "masts": [[0.26, 18.0, 2], [0.0, 20.5, 0], [-0.30, 15.0, 0, "mizzen"]], "cabin": true},
 	"boat": {"l": 4.4, "k": 0.95, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 2, "rig": "none", "kit": true},
 	"sailboat": {"l": 5.4, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [[0.225, 4.0, 1]], "rows": 1, "bench": 3, "rig": "lug", "kit": true},
 	"gig": {"l": 8.6, "k": 0.95, "h": 0.68, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 6, "rig": "none", "kit": true},
@@ -72,7 +72,7 @@ static func rated(p: Dictionary) -> Dictionary:
 	zones.append_array([[qd, roof + RAIL, true, RAIL], [0.20, main + 1.25, false], [0.365, roof + Draft.LIP, true], [9.0, main + 1.10, false]])
 	var most := float(tiers.max())
 	var tall := main + float(p.b) * 3.0  # грот от киля до клотика: над палубой три ширины судна
-	return {"name": p.get("name", "liner"), "l": l, "k": (float(p.b) * 0.5 - 0.55) / 0.32, "h": main + 0.61, "gap": float(p.get("gap", snappedf(clampf(0.81 * l / most, 2.4, 3.4), 0.01))), "floor": true, "zones": zones, "beak": 0.365, "hull": int(p.get("hull", 1)), "bow": 2.2, "stern": 4.2,
+	return {"name": p.get("name", "liner"), "l": l, "k": (float(p.b) * 0.5 - 0.55) / 0.32, "h": main + 1.25, "gap": float(p.get("gap", snappedf(clampf(0.81 * l / most, 2.4, 3.4), 0.01))), "floor": true, "zones": zones, "beak": 0.365, "hull": int(p.get("hull", 1)), "bow": 2.2, "stern": 4.2,
 		"decks": decks, "round": 1, "gallery": p.gallery, "guns": tiers.size(), "tiers": tiers, "fc": int(p.get("fc", 0)), "qg": int(p.get("qg", 3)), "draw": snappedf(low + 0.23 - float(p.get("sill", 1.3)), 0.05), "sprit": snappedf(l * 0.29, 0.5), "figure": p.get("figure", "figure_eagle"),
 		"masts": [[0.29, snappedf(main + float(p.b) * 2.75, 0.5), 4], [0.03, snappedf(tall, 0.5), 4], [-0.27, snappedf(main + float(p.b) * 2.15, 0.5), 3, "cross"]], "rig": p.get("rig", "ship"), "cabin": true}
 
@@ -328,8 +328,9 @@ static func _draw(name: String, stage: int) -> Array:
 				y = maxf(y, float(p.data.y))
 		return y + Shaped.KEEL.x * 0.5
 	s.xf = Transform3D.IDENTITY
-	for q: Array in c.masts:
-		_mast(out, s, float(q[0]) * L, float(q[1]), int(q[2]), top_deck, str(q[3]) if q.size() > 3 else "")
+	for i in (c.masts as Array).size():
+		var q: Array = c.masts[i]
+		_mast(out, s, float(q[0]) * L, float(q[1]), int(q[2]), top_deck, Rigging.kind_of(q, str(c.get("rig", "")), i))
 	_booms(out, s, top_deck, s.masts.size() > 1 and L > 12.0)
 	var bow: Build.Piece = null
 	if c.has("sprit"):
@@ -381,7 +382,8 @@ static func _draw(name: String, stage: int) -> Array:
 	if L > 16.0:
 		for p in s.masts:
 			var dk: float = top_deck.call(float(p.data.x))
-			out.append(_piece("nest", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x, dk + Rigging.nest_at(p, str(p.data.get("rig", "")), p.xf.origin.y + p.size.x * 0.5 - dk), 0)), Vector3(2.1, 1.0, 2.1), {"form": "nest", "keel": s.rid, "r": p.size.y * 0.5}))
+			if Spars.nest(p):
+				out.append(_piece("nest", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x, dk + Rigging.nest_at(p, str(p.data.get("rig", "")), p.xf.origin.y + p.size.x * 0.5 - dk), 0)), Vector3(2.1, 1.0, 2.1), {"form": "nest", "keel": s.rid, "r": p.size.y * 0.5}))
 			out.append(_piece("plank", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x + Spars.truck(p), p.xf.origin.y + p.size.x * 0.5 + 0.55, 0)), Vector3(2.5, 0.95, 0.05), {"form": "flag", "keel": s.rid, "long": true, "n": 1, "paint": str(c.get("flag", "4f8f8a")) if p == s.masts[mini(1, s.masts.size() - 1)] else "c94f3a"}))
 	if L > 12.0:
 		var st := s.stations[0]
@@ -915,7 +917,7 @@ static func _fit(out: Array, s: Yard.Ship, r: Dictionary) -> void:
 
 ## Ванты и стень-ванты с обоих бортов.
 static func _nets(out: Array, s: Yard.Ship, p: Build.Piece) -> void:
-	for lvl in 2 if not Spars.parts(p).is_empty() and str(p.data.get("rig", "")) in Rigging.SQUARE else 1:
+	for lvl in 0 if Rigging.lone(p) else 2 if not Spars.parts(p).is_empty() and str(p.data.get("rig", "")) in Rigging.SQUARE else 1:
 		for e: float in [-1.0, 1.0]:
 			var net := Yard.weave(p, e, s, lvl)
 			if not net.has("bad"):
@@ -971,17 +973,33 @@ static func _spanker(out: Array, s: Yard.Ship, p: Build.Piece, deck: Callable, k
 	var top := p.xf.origin.y + p.size.x * 0.5
 	var room := x + s.len() * 0.5 + 1.4
 	for q in s.masts:
-		if q.item == "mast" and q.data.get("step", "") != "bow" and float(q.data.x) < x - 0.3:
+		if q.item == "mast" and not q.data.has("beam") and q.data.get("step", "") != "bow" and float(q.data.x) < x - 0.3:
 			room = minf(room, x - float(q.data.x) - 0.55)
 	var cut := Rigging.aftsail(s, kind, x, room, dk, top, p)
 	var l := float(cut.l)
 	var by := float(cut.y)
-	var boom := _piece("boom", Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - p.size.y * 0.5 - (0.05 if kind != "snow" else Spars.SNOW + 0.05) - l * 0.5, by, 0)), Vector3(l, 0.13, 0.13), {"mast": p.data.rid, "rid": Rig.fresh(), "up": 1.0, "sheet": 0.4, "off": snappedf(p.size.y * 0.5, 0.01), "sail": cut.sail})
+	var boom := _piece("boom", Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(x - p.size.y * 0.5 - (0.05 if kind != "snow" else Spars.SNOW + 0.05) - l * 0.5, by, 0)), Vector3(l, 0.13, 0.13), {"mast": p.data.rid, "rid": Rig.fresh(), "up": 1.0, "sheet": 0.4 if s.len() > 9.5 else 0.8, "off": snappedf(p.size.y * 0.5, 0.01), "sail": cut.sail})
 	out.append(boom)
-	var under: float = deck.call(x - l * 0.6)  # гик ходит над крышей юта: туда и шкот
+	var near: Build.Piece = null
 	for d in s.decks:
-		if absf(d.xf.origin.x - (x - l * 0.6)) < 1.0 and absf(d.xf.origin.z) < 1.0 and absf(float(d.data.y) + Shaped.KEEL.x * 0.5 - under) < 0.3:
-			var e := d.xf.affine_inverse() * Vector3(d.xf.origin.x, under + 0.03, 0.0)
+		if near == null or d.xf.origin.distance_to(Vector3(x - 0.7, dk, 0.3)) < near.xf.origin.distance_to(Vector3(x - 0.7, dk, 0.3)):
+			near = d
+	if near:
+		if not near.data.has("rid"):
+			near.data.rid = Rig.fresh()
+		var ea := Vector3(-l * 0.5 + 0.1, 0, 0)
+		var eb := near.xf.affine_inverse() * Vector3(x - 0.5, dk + 0.03, -0.25)
+		var pa := boom.xf * ea
+		out.append(_piece("line", Transform3D(Basis.IDENTITY, (pa + near.xf * eb) * 0.5), Vector3(pa.distance_to(near.xf * eb), 0.04, 0.04), {"a": [boom.data.rid, ea.x, 0, 0], "b": [near.data.rid, eb.x, eb.y, eb.z], "ropes": 2}))
+	# Шкот - на настил под самым ноком гика: так он не режет уступ палубы. Штурвал стоит у кормы, его обходят.
+	var hx := -s.len() * 0.5 + 1.4
+	var tx := maxf(x - l * 0.90, -s.len() * 0.5 + 0.55)
+	if s.len() > 9.5 and absf(tx - hx) < 0.9:
+		tx = hx + 1.0
+	var under: float = deck.call(tx)
+	for d in s.decks:
+		if tx > float(d.data.at[0]) - 0.05 and tx < float(d.data.at[1]) + 0.05 and absf(d.xf.origin.z) < 1.0 and absf(float(d.data.y) + Shaped.KEEL.x * 0.5 - under) < 0.3:
+			var e := d.xf.affine_inverse() * Vector3(tx, under + 0.03, 0.0)
 			var pa := boom.xf * Vector3(l * 0.44, 0, 0)
 			if not d.data.has("rid"):
 				d.data.rid = Rig.fresh()

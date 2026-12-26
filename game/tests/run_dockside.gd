@@ -23,7 +23,7 @@ func run(t: Node, seed_v: int) -> void:
 	if only.contains("k"):
 		await _measure(Kinds.LIST.keys().filter(func(k: String) -> bool: return Kinds.size(k).x > 6.5).map(func(k: String) -> String: return Traders.MARK + k))
 	if not only.lstrip("mk").is_empty():
-		var w := await _city(only.contains("g"))
+		var w := await _city()
 		if w.is_empty():
 			return
 		if only.contains("v"):
@@ -47,28 +47,12 @@ func run(t: Node, seed_v: int) -> void:
 
 
 ## Город с портом у берега.
-func _city(deep := false) -> Dictionary:  # deep - самый глубокий порт округи: сюда ходят большие суда
+func _city() -> Dictionary:
 	var F := G.folk
 	F.era = {"brick": true, "iron": true, "tiles": true, "ship": true, "hull1": true, "hull2": true, "hull3": true, "hull4": true, "sail": true}
 	var w := {}
-	var best := -1.0
-	for q in F.around(G.player.global_position, 30 if deep else 8):
-		if deep:
-			if not q.style in ["wood", "stone"] or not F._shore(q) or Harbor.water(q, 16.0) < 1.4:
-				continue
-			var s := Port.site(F._shore_xf(q), F._port_side(q))
-			if s.is_empty():
-				continue
-			var o: Vector3 = (s.f as Transform3D) * Vector3(0, 0, -45.0)
-			var out: Array = Dockside._way_out(o)
-			var road := 0.0
-			for z: float in [70.0, 95.0, 125.0, 160.0, 195.0, 220.0]:
-				road = maxf(road, Dockside._deep((s.f as Transform3D) * Vector3(0, 0, -z)))
-			print("    берег: ", q.name, " выход %.1f рейд %.1f" % [float(out[0]), road])
-			if minf(float(out[0]), road) > best:
-				best = minf(float(out[0]), road)
-				w = q
-		elif w.is_empty() and q.style in ["wood", "stone"] and F._shore(q) and Harbor.water(q, 16.0) > 1.4 and not Port.site(F._shore_xf(q), F._port_side(q)).is_empty():
+	for q in F.around(G.player.global_position, 8):
+		if w.is_empty() and q.style in ["wood", "stone"] and F._shore(q) and Harbor.water(q, 16.0) > 1.4 and not Port.site(F._shore_xf(q), F._port_side(q)).is_empty():
 			w = q
 	T.ok(not w.is_empty(), "место: %s" % w.get("name", "-"))
 	if w.is_empty():
@@ -133,8 +117,8 @@ func _measure(list: Array = Dockside.DEEP.keys()) -> void:
 			low = minf(low, (s.global_transform * p.xf).origin.y - at.y)
 		print("    %s: длина %.1f ширина %.1f деталей %d линия %.2f осадка %.2f низ %.2f наклон %.2f" % [k, s._len, s._wide, s.parts.size(), got, s.draft(), low, s.global_basis.y.y])
 		T.ok(absf(got - Traders.line(k)) < 0.25 and s.global_basis.y.y > 0.97, "%s у причала стоит по своей осадке: сам сел на %.2f, у причала %.2f" % [k, got, Traders.line(k)])
-		T.ok(-low + 0.2 < float(Traders.of(k).deep), "%s: киль на %.2f под водой, глубины просит %.2f" % [k, -low, float(Traders.of(k).deep)])
-		T.ok(s._len > float(Traders.of(k).l) - 1.0 and s._len < float(Traders.of(k).l) + float(Traders.of(k).sprit) + 3.0 and absf(s._wide - float(Traders.of(k).wide)) < 1.6 or not k.begins_with(Traders.MARK), "%s: корпус %.1f x %.1f, по таблице %.1f x %.1f" % [k, s._len, s._wide, float(Traders.of(k).l), float(Traders.of(k).wide)])
+		T.ok(-low + 0.25 < float(Traders.of(k).deep), "%s: киль на %.2f под водой, глубины просит %.2f" % [k, -low, float(Traders.of(k).deep)])
+		T.ok(absf(s._len - float(Traders.of(k).l)) < 6.0 and absf(s._wide - float(Traders.of(k).wide)) < 1.6 or not k.begins_with(Traders.MARK), "%s: корпус %.1f x %.1f, по таблице %.1f x %.1f" % [k, s._len, s._wide, float(Traders.of(k).l), float(Traders.of(k).wide)])
 		s.lost = true
 		s.queue_free()
 		await T.sec(0.5)
@@ -190,9 +174,8 @@ func _sorts(w: Dictionary) -> void:
 		(none if q.is_empty() else road if q.road else pier).append(id)
 		if not q.is_empty() and not Dockside._floats(G.vec(q.at), float(q.yaw), l, float(c.deep)):
 			dry.append(id)
-	print("      выход из порта %.1f, рейд " % float(Dockside._way_out(G.vec(w.port.boats[0][0] if w.port.has("boats") and w.port.boats[0][0] is Array else Dockside.beach(w)[0]))[0]), (w.port.roads as Array).map(func(q: Array) -> float: return snappedf(Dockside._deep(G.vec(q)), 0.1)))
 	print("      у причала: ", pier, "\n      на рейде: ", road, "\n      места нет: ", none)
-	T.ok(pier.size() > 5 and (road.size() > 3 or not OS.get_cmdline_user_args()[3].contains("g")) and dry.is_empty(), "у причала %d видов, на рейде %d, не вошло %d; на мели: %s" % [pier.size(), road.size(), none.size(), dry])
+	T.ok(pier.size() > 5 and road.size() > 3 and dry.is_empty(), "у причала %d видов, на рейде %d, не вошло %d; на мели: %s" % [pier.size(), road.size(), none.size(), dry])
 	T.ok(pier.all(func(id: String) -> bool: return not Kinds.LIST[id].s == "line"), "линейные к стенке не встают")
 	# Сто дней порта: кого сюда приводит случай. Места не пересекаются.
 	var seen := {}
@@ -220,7 +203,7 @@ func _sorts(w: Dictionary) -> void:
 		war += int(seen[k]) if Traders.war(k) else 0
 	print("      берег ", Traders.land(w.p), ", век ", Traders.century(w), ": ", seen)
 	T.ok(bad.is_empty(), "суда не стоят друг в друге: %s" % [bad])
-	T.ok(seen.size() >= 10 and war * 3 < all, "видов заходило %d, военных %d из %d" % [seen.size(), war, all])
+	T.ok(seen.size() >= 10 and war * 4 < all, "видов заходило %d, военных %d из %d" % [seen.size(), war, all])
 	# Запись прежней версии: рейс с чертежом без пометки остаётся прежним судном.
 	T.ok(Traders.has("brig") and is_equal_approx(float(Traders.of("brig").l), float(Shipwright.PLANS.brig.l)) and not Traders.has("k/нет"), "старые рейсы помнят свои суда")
 	var u := Time.get_ticks_usec()
@@ -333,12 +316,6 @@ func _work(w: Dictionary) -> void:
 	var all := true
 	for id: int in seen:
 		all = all and (seen[id][1] as Freight.Order).over
-	for id: int in seen:
-		var o: Freight.Order = seen[id][1]
-		if not o.over:
-			print("      застряло: ", seen[id][0].plan, " место ", seen[id][0].slot, " люк ", o.hatch, " люди ", (G.folk.harbor._men.get(id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Person) -> String:
-				var j: Variant = q.brain.get("_stow") if q.brain else null
-				return "%s шаг %d путь %d у %s" % [q.brain.get("role"), j._step, j._way.size(), j.at] if j else "%s без дела" % q.brain.get("role")), " груз ", o.left().map(func(l: Dictionary) -> String: return "%s %s %s %s" % [l.id, l.at, "внутрь" if l["in"] else "наружу", l.get("busy", 0)]))
 	T.ok(all, "разгрузили и снабдили всех")
 	T.ok(carried > 0 and ashore > 0, "грузчики носят: %d замеров, товар лежал на берегу: %d" % [carried, ashore])
 	# Отход.

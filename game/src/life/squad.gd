@@ -1258,12 +1258,51 @@ func lay_keel(l := 9.0) -> String:
 	c.y = G.world.top(c.x, c.z)
 	var st := {"id": "keel", "n": 1, "l": l}
 	var q := Yard._plan_keel(st, {"position": c, "normal": Vector3.UP}, null, yaw)
+	if q.bad != "" and sl.is_empty():
+		# Под ногами косогор - ищут место ровнее неподалёку, а не отказываются от всей постройки.
+		var g := _even(c, l, yaw)
+		if not g.is_empty():
+			var go := G.flat(g.at).distance_to(G.flat(c))
+			q = Yard._plan_keel(st, {"position": g.at, "normal": Vector3.UP}, null, g.yaw)
+			if q.bad == "":
+				if go > 1.0:
+					G.say(Lang.t("%s: здесь неровно, киль положим рядом, %d м %s") % [word(), ceili(go), Vehicle.side_of((g.at - c).normalized())], "ok")
+				c = g.at
 	if q.bad != "":
 		return q.bad
 	site = {"keel": q, "at": c, "need": {"log": ceili((l - 4.0) / 3.0) + 1}}
 	depot = c + (p.look() * Vector3(1, 0, 1)).normalized() * 3.6 if sl.is_empty() else c + (sl.dir as Vector3).cross(Vector3.UP) * _beside(l)
 	depot.y = G.world.top(depot.x, depot.z)
 	return ""
+
+
+## Ровное сухое место под киль вокруг c, ближайшее: {at, yaw}. Пусто - такого рядом нет.
+func _even(c: Vector3, l: float, yaw: float) -> Dictionary:
+	var r := 0.0
+	while r <= 36.0:
+		for i in 1 if r == 0.0 else 12:
+			var a := i * TAU / 12.0
+			var p := c + Vector3(cos(a), 0, sin(a)) * r
+			p.y = G.world.top(p.x, p.z)
+			for k in 4:
+				var turn := yaw + k * PI * 0.25
+				var x := Basis(Vector3.UP, turn + PI * 0.5).x
+				var lo := 1e9
+				var hi := -1e9
+				var ok := true
+				for j in 9:
+					var o := p + x * l * (j / 8.0 - 0.5)
+					var g := G.world.surface(o.x, o.z, p.y + 2.5)
+					lo = minf(lo, g)
+					hi = maxf(hi, g)
+					var w := G.world.water_level(o.x, o.z)
+					ok = ok and hi - lo < 1.2 and (w < -900.0 or w < g) and (j % 2 or G.build.structure.near(Vector3(o.x, g + 0.6, o.z), 1.6).is_empty())
+					if not ok:
+						break
+				if ok and Slip.look(p, l, l * 0.5 + maxf(l * 1.5, 12.0)).bad == "" or ok and Slip.anywhere:
+					return {"at": p, "yaw": turn}
+		r += 3.0
+	return {}
 
 
 ## Склад стройки сбоку от судна, не под его бортом.
@@ -1414,6 +1453,8 @@ func _camp_next() -> Dictionary:
 			var xf := Pitch.spot(at, Pitch.HUT, 3.9, 16.0, 0.7 + int(camp.huts) * 2.1, Pitch.GAP, Pitch.HEARTH, [[depot, 1.6]])
 			if xf.origin != Vector3.INF:
 				return {"what": "hut", "at": xf.origin, "xf": xf, "beds": mini(3, need - have)}
+		if have == 0 and int(camp.huts) == 0:
+			G.say(Lang.t("%s: шалашам здесь нет места, ляжем как придётся. Найди место поровнее") % word(), "bad")
 		camp.full = true  # тесно: больше шалашей не встанет, дальше гамаки
 	# Кому крыши не хватило, тем вешают гамаки, если рядом есть пара деревьев.
 	if not camp.get("slung", false):
@@ -1498,7 +1539,11 @@ func _camp_step(q: Person) -> Array:
 				(camp.ids as Array).append(G.build.add("bedroll", Transform3D(b.basis, bed), Items.get_def("bedroll").part.size, {"tent": 1}, true))
 		G.snd.at("place_wood", p, -3.0)
 		if _camp_next().is_empty():
-			G.say(Lang.t("%s: лагерь разбит") % word(), "ok")}]
+			G.say(Lang.t("%s: лагерь разбит") % word(), "ok")
+			if not goal.is_empty():
+				for m: Dictionary in mates:
+					if m.job == "own":
+						m.job = "make"}]  # крыша есть - назад к заготовкам
 
 
 func make_camp(at: Vector3) -> String:
@@ -1508,6 +1553,20 @@ func make_camp(at: Vector3) -> String:
 		return Lang.t("Лагерь уже стоит. Сними его, потом ставь новый")
 	# Костёр игрока рядом - лагерь ставят вокруг него, второго не разводят.
 	var f := Pitch.hearth(at, 13.0)
+	if f == null and Pitch.spot(at, Pitch.HUT, 3.9, 16.0, 0.7).origin == Vector3.INF:
+		# Шалаш здесь не поставить: косогор, лес или дома. Ищут место рядом, а нет его - говорят сразу.
+		var was := at
+		at = Vector3.INF
+		for i in 60:
+			var a := i * 2.4
+			var p := was + Vector3(cos(a), 0, sin(a)) * (8.0 + i * 0.7)
+			p.y = G.world.top(p.x, p.z)
+			if G.world.water_level(p.x, p.z) < -900.0 and absf(p.y - was.y) < 9.0 and Pitch.spot(p, Pitch.HUT, 3.9, 16.0, 0.7).origin != Vector3.INF:
+				at = p
+				break
+		if at == Vector3.INF:
+			return Lang.t("Здесь шалаш не поставить: неровно или тесно. Найди место поровнее")
+		G.say(Lang.t("%s: здесь тесно, встанем рядом, %d м %s") % [word(), ceili(G.flat(at).distance_to(G.flat(was))), Vehicle.side_of((at - was).normalized())], "ok")
 	camp = {"at": f.global_position if f else at, "huts": 0, "ids": [], "fire": f != null, "lent": f != null}
 	at = camp.at
 	# Штабеля - в стороне: до огня и шалашей от них тоже проход.
@@ -1515,7 +1574,7 @@ func make_camp(at: Vector3) -> String:
 	depot = xf.origin if xf.origin != Vector3.INF else at + Vector3(3.2, 0, -2.4)
 	depot.y = G.world.top(depot.x, depot.z)
 	for m: Dictionary in mates if only.is_empty() else only:
-		if m.job in ["follow", "stay"]:
+		if m.job in ["follow", "stay", "make"]:  # заготовки подождут крыши: потом к ним вернутся
 			m.job = "own"
 	return ""
 

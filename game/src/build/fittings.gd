@@ -52,7 +52,7 @@ static func plan_figure(s: Yard.Ship, id: String) -> Dictionary:
 	if s.keel.data.has("draw") and s.ribs.size() > 4 and s.keel.data.has("h"):
 		# У большого корабля фигура сидит на конце водореза, ниже бушприта.
 		k = 1.5 + clampf((s.len() - 36.0) / 30.0, 0.0, 0.7)
-		var main := float(s.keel.data.h) - 0.61
+		var main := float(s.keel.data.h) - 1.25
 		var at := Vector3(tip.x + Bowwork.jut(s.len()), Shaped.KEEL.x * 0.5 + main - 0.35, 0)
 		return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, at), "size": Vector3(0.9, 1.2, 0.4) * k, "data": {"form": "figure", "kind": id, "keel": s.rid, "k": snappedf(k, 0.01), "head": Bowwork.plan(s, at, main)}, "bad": "", "why": Lang.t("Гальюн с носовой фигурой")}
 	return {"yard": true, "xf": s.xf * Transform3D(Basis.IDENTITY, tip + Vector3(0.10 * k, 0.05, 0)), "size": Vector3(0.9, 1.2, 0.4) * k, "data": {"form": "figure", "kind": id, "keel": s.rid, "k": snappedf(k, 0.01)}, "bad": "", "why": Lang.t("Носовая фигура на форштевень")}

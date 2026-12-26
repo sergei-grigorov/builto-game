@@ -25,18 +25,20 @@ static func order(c: Dictionary) -> Array:
 		return c.boats
 	var L := float(c.l)
 	var masts := (c.get("masts", []) as Array).size()
-	var early: bool = c.has("beak") and not c.get("late", false) or str(c.get("name", "")) in ["galleon", "fluyt"]
-	if L < 12.0:
+	var guns := int(c.get("guns", 0))
+	var name := str(c.get("name", ""))
+	if L < 12.0 or c.has("rows"):
 		return []  # тендер и шлюп водят свой ялик на буксире, на палубе ему места нет
-	if L < 15.0:
+	if str(c.get("age", "")) == "early" or name in ["galleon", "fluyt"]:
+		# До шлюпбалок: одна-две на палубе, большую чаще вели на буксире.
+		return [["dinghy", "boom"]] if L < 22.0 else [["longboat", "boom"], ["dinghy", "boom"]]
+	if L < 16.0:
 		return [["boat", "stern"]]
-	if masts < 3:
+	if masts < 3 or L < 26.0:
 		return [["dinghy", "boom"], ["boat", "stern"]]
-	if early and int(c.get("guns", 0)) < 3 and L < 30.0:
-		return [["longboat", "boom"], ["dinghy", "boom"]]  # галеон и флейт: шлюпбалок ещё не знали
-	if L < 30.0:
+	if L < 34.0:
 		return [["longboat", "boom"], ["dinghy", "side"], ["dinghy", "side"], ["boat", "stern"]]
-	if L < 42.0 and int(c.get("guns", 0)) < 3:
+	if L < 42.0 or guns < 2 or name == "indiaman":
 		return [["longboat", "boom"], ["dinghy", "boom"], ["dinghy", "side"], ["dinghy", "side"], ["boat", "stern"]]
 	return [["longboat", "boom"], ["dinghy", "boom"], ["dinghy", "boom"], ["dinghy", "side"], ["dinghy", "side"], ["boat", "stern"]]
 
@@ -89,7 +91,10 @@ static func _booms(s: Yard.Ship, all: Array, masts: Array, kinds: Array) -> Arra
 		aft += 0.2
 	mid = (fore + aft) * 0.5
 	var room := fore - aft
+	var st := s.stations[Yard._segment(s, mid)]
+	var half := Shaped.breadth(st, y - Shaped.KEEL.x * 0.5) - 0.16
 	var fit: Array = []
+	var astride := 0.0  # мачты стоят тесно: лодки кладут по обе стороны от них
 	for k: String in kinds:
 		var kind := k
 		while (SIZE[kind] as Vector3).x > room + 0.2 and kind != "boat":
@@ -97,9 +102,9 @@ static func _booms(s: Yard.Ship, all: Array, masts: Array, kinds: Array) -> Arra
 		if (SIZE[kind] as Vector3).x <= room + 0.6:
 			fit.append(kind)
 	if fit.is_empty():
-		return []
-	var st := s.stations[Yard._segment(s, mid)]
-	var half := Shaped.breadth(st, y - Shaped.KEEL.x * 0.5) - 0.16
+		astride = 0.30
+		for k: String in kinds.slice(0, 2):
+			fit.append("dinghy" if (SIZE.dinghy as Vector3).z + astride < half + 0.3 else "boat")
 	# Рядами поперёк; что в ряд не встало, вкладывают одну в другую, как и делали.
 	var rows: Array = []
 	var wide := 0.0
@@ -113,6 +118,9 @@ static func _booms(s: Yard.Ship, all: Array, masts: Array, kinds: Array) -> Arra
 				if (SIZE[r[-1]] as Vector3).x > (SIZE[kind] as Vector3).x + 0.5 and r.size() < 2:
 					r.append(kind)
 					break
+	if astride > 0.0:
+		rows = rows.slice(0, 2)
+		wide += astride * 2.0
 	var out := []
 	var long: float = rows.map(func(r: Array) -> float: return (SIZE[r[0]] as Vector3).x).max()
 	var top := y + SKID + 0.16
@@ -123,6 +131,8 @@ static func _booms(s: Yard.Ship, all: Array, masts: Array, kinds: Array) -> Arra
 	var z := -wide * 0.5
 	for r: Array in rows:
 		var w := (SIZE[r[0]] as Vector3).z + 0.12
+		if astride > 0.0 and r == rows[-1] and out.size() > 2:
+			z = wide * 0.5 - w
 		z += w * 0.5
 		var h := top + Shaped.KEEL.x * 0.5 + 0.20
 		for kind: String in r:

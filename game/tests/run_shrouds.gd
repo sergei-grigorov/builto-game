@@ -42,7 +42,7 @@ func run(t: Node, seed_v: int) -> void:
 		var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.5), s - Vector3(0, float(Shipwright.PLANS[name].k) * 0.13, 0)))
 		await load("res://tests/run_ships.gd").ready(t, v)
 		await t.sec(4.0)
-		t.ok(v.climbs.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "net").size() == (Shipwright.PLANS[name].masts as Array).size() * 2, name + ": ванты с обоих бортов у каждой мачты")
+		t.ok(v.climbs.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") == "net").size() == v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "mast" and p.data.get("step", "") == "keel").reduce(func(n: int, p: Build.Piece) -> int: return n + (4 if not Spars.parts(p).is_empty() and str(p.data.get("rig", "")) in Rigging.SQUARE else 2), 0), name + ": ванты с обоих бортов у каждой мачты")
 		for q in v.rig.lines:
 			var low: Vector3 = v.rig.path(q)[0][0][0][-1]
 			if q.data.role in ["brace", "sheet"]:

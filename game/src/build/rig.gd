@@ -487,6 +487,11 @@ func sheet_end(s: Build.Piece, l: Build.Piece) -> Vector3:
 
 ## Пятка гафеля: место, за которое его поднимают.
 func throat(p: Build.Piece) -> Vector3:
+	if p.data.get("sail", {}).get("cut", "") in ["lateen", "lug"]:
+		var q := oblique(p, 0.0)
+		return (q.a as Vector3).lerp(q.b, 0.36)
+	if p.data.get("sail", {}).get("cut", "") == "sprit":
+		return pivot(p) + now(p).basis.x * 0.10 + Vector3(0, float(p.data.sail.h) * 0.70 * float(p.data.get("up", 0.0)), 0)
 	return gaff(p)[0] if p.data.has("sail") and p.data.sail.has("gaff") and p.data.sail.get("cut", "loose") == "loose" else pivot(p) + Vector3(0, float(p.data.get("sail", {}).get("h", 0.0)) * float(p.data.get("up", 0.0)), 0)
 
 
@@ -878,9 +883,10 @@ static func oblique(p: Build.Piece, blow: float) -> Dictionary:
 
 static func oblique_at(p: Build.Piece, from: Vector3, d: Vector3, up: float, blow: float) -> Dictionary:
 	var out := d.cross(Vector3.UP).normalized()
-	var L := p.size.x / 0.72  # гик меряют от мачты, а парус начинается ещё впереди неё
+	var ahead := 0.34 if p.data.sail.cut == "lateen" else 0.27
+	var L := p.size.x / (0.99 - ahead)  # гик меряют от мачты, а парус начинается ещё впереди неё
 	var h := float(p.data.sail.h)
-	var o := from - d * L * 0.27 + out * (float(p.data.get("off", 0.16)) + 0.10) + Vector3(0, p.size.y * 0.5, 0)
+	var o := from - d * L * ahead + out * (float(p.data.get("off", 0.16)) + 0.10) + Vector3(0, p.size.y * 0.5, 0)
 	var k: Array = SLOPE[p.data.sail.cut]
 	if p.data.sail.cut == "sprit":
 		# Шпринтов упирается в мачту внизу и распирает парус в дальний верхний угол; сам парус пришнурован к мачте.
@@ -1064,7 +1070,7 @@ static func _mesh_of(kind: String) -> ArrayMesh:
 				for i in 9:
 					var o: Vector3 = at.call((i + 0.75) / 9.5, t0 + (0.018 if skew == 0.0 else 0.0))
 					var down := Vector3(0.012, -0.075 if skew == 0.0 else -0.06, 0.012)
-					strip.call(o + Vector3(-0.005, 0, 0), o + Vector3(0.005, 0, 0), o + down + Vector3(0.004, 0, 0), o + down - Vector3(0.004, 0, 0), Color(0.70, 0.62, 0.48, 0.55))
+					strip.call(o + Vector3(-0.0032, 0, 0), o + Vector3(0.0032, 0, 0), o + down + Vector3(0.0024, 0, 0), o + down - Vector3(0.0024, 0, 0), Color(0.70, 0.62, 0.48, 0.55))
 		for i in hem.size() - 1:
 			for g in 5:
 				var a := from + i * 6 + g

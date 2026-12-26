@@ -131,6 +131,7 @@ func _crew(k: String, s: Vector3) -> void:
 	var busy := 0
 	for i in 30:
 		await T.sec(1.0)
+		P.global_position = v.global_position + Vector3(0, 8, 14)
 		G.sky.time = 3.42
 		busy = maxi(busy, v.rows.filter(func(r: Rowing) -> bool: return r.active).size())
 	var men := c.mates.filter(func(m: Dictionary) -> bool: return c.person(m) and (c.person(m).brain as Mate).task == "row").size()
