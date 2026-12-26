@@ -100,6 +100,19 @@ func run(t: Node, seed_v: int) -> void:
 		await t.till(func() -> bool: return ship.side_ladder == null or ship.side_ladder.pieces.is_empty(), 40.0)
 		t.ok(ship.side_ladder == null or ship.side_ladder.pieces.is_empty(), "трап подняли")
 	if only.contains("s"):
+		# Носом туда, где на сорок метров вперёд глубоко: мель тут ни при чём.
+		var best := -INF
+		var turn := 0.0
+		for i in 24:
+			var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 24.0)
+			var least := INF
+			for m in range(0, 45, 5):
+				least = minf(least, Seaway.depth(ship.global_position + d * m))
+			if least > best:
+				best = least
+				turn = TAU * i / 24.0
+		ship.global_basis = Basis(Vector3.UP, turn)
+		await t.sec(1.0)
 		var fw := -ship.global_basis.z
 		P.deck = null
 		var o := ship.global_position + fw * (ship._len * 0.5 + 6.0)

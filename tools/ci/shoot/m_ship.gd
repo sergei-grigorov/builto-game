@@ -20,7 +20,7 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 	G.player.set_physics_process(false)
 	G.player.global_position = sea + Vector3(0, 9, 22)
 	await t.sec(4.0)
-	for k: String in ["frigate28"]:
+	for k: String in ["snow", "brig", "frigate28"]:
 		var v := Whole.spawn(Kinds.order(k), Transform3D(Basis.IDENTITY, sea + Vector3(0, -0.2, 0)))
 		v.moored = true
 		await t.sec(12.0)

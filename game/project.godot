@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Builto"
 config/version="2.223.350"
-run/main_scene="res://src/boot.tscn"
+run/main_scene="res://src/launch.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/show_image=true
 boot_splash/image="res://assets/splash.png"

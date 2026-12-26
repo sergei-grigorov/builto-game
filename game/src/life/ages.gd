@@ -148,6 +148,8 @@ static func found(v: Dictionary, most := 100000) -> void:
 		_lay(v, most)
 		return
 	if not v.born and Layout.fits(v):
+		if most < 1000 and not F.quarter.lay_soon(v):
+			return  # улицы размечает рабочий поток, до места ещё далеко
 		F.quarter.lay_out(v)
 	v.born = true
 	v.last = G.sky.time
@@ -175,6 +177,8 @@ static func found(v: Dictionary, most := 100000) -> void:
 ## Детали очередной постройки ставим понемногу, чтобы кадр не вставал.
 static func _lay(v: Dictionary, most: int) -> void:
 	var F := G.folk
+	if most < 1000 and F.keel_waits(v):
+		return
 	if v.laying == "part":
 		# Очередную постройку застанут начатой: остальное доделает артель при игроке.
 		for i in most:

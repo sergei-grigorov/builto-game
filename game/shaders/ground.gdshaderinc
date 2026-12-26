@@ -43,7 +43,7 @@ float level_at(vec3 look, float dist, vec3 n, float zoom, float rows) {
 }
 
 /// Солнце на земле с мягким краем тени: две пробы наискось.
-mediump float sun_on(vec2 at, float y) {
+float sun_on(vec2 at, float y) {
 	const vec2 d = vec2(0.0009, 0.0005);
 	vec2 q = textureLod(shade_map, at + d, 0.0).rg + textureLod(shade_map, at - d, 0.0).rg;
 	float over = (q.y / max(q.x, 0.04) - 0.5) * 64.0 + shade_y0 - y - 0.1;
@@ -51,7 +51,7 @@ mediump float sun_on(vec2 at, float y) {
 }
 
 /// Под водой по дну бегут светлые прожилки.
-mediump vec3 veins(vec3 place, float time) {
+vec3 veins(vec3 place, float time) {
 	float a = textureLod(noise_map, place.xz * 0.27 + vec2(time * 0.018, time * 0.011), 0.0).g;
 	float b = textureLod(noise_map, place.xz * 0.22 - vec2(time * 0.014, -time * 0.016), 0.0).g;
 	return vec3(0.11, 0.125, 0.085) * clamp(1.0 - abs(a - b) * 16.0, 0.0, 1.0) * clamp(-place.y * 1.2, 0.0, 1.0);
@@ -61,6 +61,8 @@ mediump vec3 veins(vec3 place, float time) {
 const float SMOOTH = 4.1;
 
 /// Складка у стены дома: в ней тёплая тень.
-mediump vec3 tucked(mediump vec3 c, mediump float k) {
+vec3 tucked(vec3 c_in, float k_in) {
+	mediump vec3 c = c_in;
+	mediump float k = k_in;
 	return k > 0.0 ? c * mix(vec3(1.0), vec3(0.42, 0.30, 0.34), k) : c;
 }

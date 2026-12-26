@@ -534,6 +534,18 @@ static func _keel(s: Soup, size: Vector3, data: Dictionary, afloat: bool) -> voi
 		side.append(Vector3(0, 0, KEEL.y * 0.5 * slim))
 		up.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.5 * slim * (1.0 + (0.10 + size.x * 0.007) * 2.6 * smoothstep(4.0, 6.0, float(i)) if int(data.get("v", 1)) >= 2 else 1.0))
 	_beam(s, path, side, up, BARK.lerp(SAPWOOD, 0.45), 12.0)
+	if not Yard.boat(data, size.x) and int(data.get("v", 1)) >= 2:
+		# Изнутри за форштевнем стоит второй брус: на нём сходятся концы досок обоих бортов.
+		var back := 0.02 + 0.10 + size.x * 0.007 + KEEL.x * 0.4
+		var inner := PackedVector3Array()
+		var wide := []
+		var deepk := []
+		for i in range(6, path.size()):
+			var t := (path[mini(i + 1, path.size() - 1)] - path[i - 1]).normalized()
+			inner.append(path[i] - Vector3(back, 0, 0))
+			wide.append(Vector3(0, 0, KEEL.y * 0.55))
+			deepk.append(Vector3(-t.y, t.x, 0) * KEEL.x * 0.42)
+		_beam(s, inner, wide, deepk, BARK.lerp(SAPWOOD, 0.45), 12.0)
 	var low := deep(data, size.x)
 	if low > 0.0:
 		var y := -KEEL.x * 0.5 - low * 0.5

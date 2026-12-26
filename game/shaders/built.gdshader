@@ -40,7 +40,8 @@ void vertex() {
 }
 
 /// Едва заметные волокна на досках и кольца на спилах. Лежачее бревно, камень и кирпич - чистая краска: объём даёт сама форма.
-mediump vec3 grain(mediump vec3 c, float lod) {
+vec3 grain(vec3 c_in, float lod) {
+	mediump vec3 c = c_in;
 	mediump vec3 n = abs(face);
 	vec3 at;
 	if (kind == 17.0 || kind == 20.0) {
@@ -58,14 +59,14 @@ mediump vec3 grain(mediump vec3 c, float lod) {
 }
 
 void fragment() {
-	// Мелкий рисунок вдали не виден, и считать его незачем.
+	// Мелкий рисунок вдали не виден, и считать его незачем: к шестидесяти метрам он сходит на нет сам.
 	bool near = beam.w < 5.67;
 	mediump float white = season_b.x;
 	if (ready.w > 0.99 || !near && white < 0.01) {
 		ALBEDO = ready.rgb;
 	} else {
 		mediump vec3 c = COLOR.rgb;
-		if (near && (kind >= 12.0 && kind != 13.0 && kind != 16.0 && kind < 21.0 || kind == 25.0)) c = grain(c, beam.w);
+		if (near && (kind >= 12.0 && kind != 13.0 && kind != 16.0 && kind < 21.0 || kind == 25.0)) c = mix(grain(c, beam.w), c, clamp(beam.w * 2.0 - 10.34, 0.0, 1.0));
 		if (white > 0.01) {
 			// Снежная шапка не бледнеет, а съёживается к макушке; по нижнему краю - голубая тень.
 			mediump float up = gleam.w - 0.30 - (1.0 - white) * 0.62;
