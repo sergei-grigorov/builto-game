@@ -35,8 +35,6 @@ static func pick(o: Dictionary, k: String, gap: Dictionary, widest: bool) -> Dic
 	if own.has(gap.key):
 		return none().merged(own[gap.key], true)
 	var out := none()
-	if o.has("draw") and k != "0" and not widest and not gap.has("shaft") and 1 in gap.crew:
-		out.crew = 1  # на большом корабле трапы вниз есть в каждой части палубы
 	if not widest:
 		return out
 	if k == "0" and float(o.l) >= 16.0 and float(gap.cargo) > 0.0:

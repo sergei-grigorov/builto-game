@@ -308,6 +308,7 @@ static func make_way(s: Yard.Ship, doors: Array, y: float) -> void:
 		keep.append(_rect(d[0] + (d[1] as Vector2) * 0.95, d[1] * 1.10, (d[1] as Vector2).orthogonal() * 0.42))  # два метра прямого подхода
 	var low := y + Shaped.KEEL.x * 0.5
 	var goods: Array[Build.Piece] = []
+	var apart: Array[Build.Piece] = []
 	var stand := {}  # деталь -> след на полу
 	var walls: Array[float] = []
 	for p in v.parts:
@@ -315,6 +316,14 @@ static func make_way(s: Yard.Ship, doors: Array, y: float) -> void:
 		if p.data.get("form", "") == "bulk":
 			if absf(o.origin.y - low - 1.0) < 1.2:
 				walls.append(o.origin.x)
+			continue
+		if p.data.get("form", "") == "joinery":
+			# Рундук или шкаф прибит к борту: в новом проходе его разбирают на доски.
+			var bx := Vector2(o.basis.x.x, o.basis.x.z) * p.size.x * 0.5
+			var bz := Vector2(o.basis.z.x, o.basis.z.z) * p.size.z * 0.5
+			var foot := _rect(Vector2(o.origin.x, o.origin.z), bx, bz)
+			if absf(o.origin.y - p.size.y * 0.5 - low) < 0.3 and keep.any(func(k: PackedVector2Array) -> bool: return _meet(foot, k)):
+				apart.append(p)
 			continue
 		if p.owner_id < 0 or p.fix == "lamp" or p.fix == "" and p.item != "mast" or Shaped.of(p.data) or Rig.soft(p):
 			continue
@@ -326,6 +335,9 @@ static func make_way(s: Yard.Ship, doors: Array, y: float) -> void:
 		stand[p] = _rect(Vector2(o.origin.x, o.origin.z), bx, bz) if p.item != "mast" else _rect(Vector2(o.origin.x, o.origin.z), Vector2(0.3, 0), Vector2(0, 0.3))
 		if p.fix in ["chest", "barrel", "table", "bed", "bench", "sit", "chair", "shelf", "rack", "workbench"] and absf(bb.position.y - low) < 0.15:
 			goods.append(p)
+	for p in apart:
+		G.loose.drop({"id": "plank", "n": 3}, v.global_transform * p.xf.origin + Vector3(0, 0.3, 0), Vector3.ZERO)
+		Yard.drop(p, v)
 	var turn := v.global_transform.affine_inverse().basis * s.xf.basis
 	for p in goods:
 		if not keep.any(func(k: PackedVector2Array) -> bool: return _meet(stand[p], k)):

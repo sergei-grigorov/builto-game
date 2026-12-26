@@ -239,7 +239,7 @@ static func glide(n: CharacterBody3D, dir: Vector3, sp: float, yaw: float, dt: f
 	var p := n.global_position + Vector3(-sin(yaw), 0, -cos(yaw)) * sp * dt
 	p.y = G.world.surface(p.x, p.z, n.global_position.y + 2.0)
 	var pave := Dockside.pave(p)
-	if pave > p.y and n.global_position.y > pave - 1.3:
+	if pave > p.y and n.global_position.y > pave - 2.0:
 		p.y = pave  # набережная и пирс - не дно под ними
 	var l := G.water.level(p)
 	if l > -900.0 and l - p.y > draft:
