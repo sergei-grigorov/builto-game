@@ -680,25 +680,22 @@ func _finish(v: Dictionary, s: Dictionary, up: Dictionary) -> void:
 			break
 	if own < 3 and spot != Vector3.INF:
 		var hull: Array[int] = []
-		var props := []
 		for i: int in up:
 			var p: Build.Piece = up[i]
-			if p.data.has("prop"):
-				if near:
-					props.append(p.id)
-				else:
-					G.build.remove(p.id)
-				continue
 			p.folk = 0
 			p.data.erase("folk")
 			p.data.erase("skiff")
-			hull.append(p.id)
+			if p.data.has("prop"):
+				G.build.remove(p.id)
+			else:
+				hull.append(p.id)
 		var ship := Vehicle.from_pieces(hull, null)
 		if ship:
 			ship.folk = str(v.id)
 			if near:
 				ship.berth = spot
-				ship.go_water(true, props)
+				ship.go_water(true)
+				G.snd.any("creak", 3, c, 2.0)
 				G.say(Lang.t("%s: новую лодку спустили с берега на воду") % v.name, "ok")
 			else:
 				ship.global_position = spot

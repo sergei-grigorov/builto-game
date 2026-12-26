@@ -140,7 +140,7 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO, street := 
 					for e: float in [0.0, PI]:
 						_boards(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, e), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.155)), size.x, size.y)
 			continue
-		if windows or not d.has("part") or d.part.get("fix", "") != "" and q[0] != "barrel":
+		if windows or not d.has("part") or d.part.get("fix", "") != "" and q[0] != "barrel" and not q[3].has("terrace"):
 			continue
 		if (q[3] as Dictionary).has("shop"):
 			var sign_: Array = Build.clad(q[0], xf, size, q[3])
@@ -1798,11 +1798,11 @@ static func _front(l: Array, plan: Array, no: int, lots: Array) -> Array:
 	var turn := func(a: float) -> Basis: return Basis(Vector3.UP, a)
 	if free > 2.5:
 		var tz := (front + wall) * 0.5
-		out.append(["table", Transform3D(Basis.IDENTITY, Vector3(mid, 0.38, tz)), Vector3(1.1, 0.76, 0.7), {}])
+		out.append(["table", Transform3D(Basis.IDENTITY, Vector3(mid, 0.38, tz)), Vector3(1.1, 0.76, 0.7), {"terrace": true}])
 		for e: float in [-1.0, 1.0]:
-			out.append(["chair", Transform3D(turn.call(-e * PI * 0.5), Vector3(mid + e * 0.86, 0.45, tz)), Vector3(0.44, 0.9, 0.46), {}])
+			out.append(["chair", Transform3D(turn.call(-e * PI * 0.5), Vector3(mid + e * 0.86, 0.45, tz)), Vector3(0.44, 0.9, 0.46), {"terrace": true}])
 	elif free > 1.7:
-		out.append(["bench", Transform3D(Basis.IDENTITY, Vector3(mid, 0.23, wall - 0.26)), Vector3(1.4, 0.46, 0.34), {}])
+		out.append(["bench", Transform3D(Basis.IDENTITY, Vector3(mid, 0.23, wall - 0.26)), Vector3(1.4, 0.46, 0.34), {"terrace": true}])
 	return out
 
 
@@ -2195,6 +2195,38 @@ func _curb(t: Town, i: int) -> void:
 		n.multimesh.set_instance_transform(k, open[k])
 	n.material_override = G.mat("built")
 	t.curb[i] = n
+	_steps(t, i, n)
+
+
+## Ступени, перила и стол на цоколе у подробной модели: у каждого участка свой уклон, поэтому в модель дома они не входят.
+func _steps(t: Town, i: int, curb: MultiMeshInstance3D) -> void:
+	var l: Array = (t.v.lots[i] as Array).duplicate()
+	if int(l[6]) != 1:
+		return
+	G.rush(func() -> void:
+		var list := pieces(l[4], i)
+		(func() -> void:
+			if not is_instance_valid(curb) or not is_instance_valid(t.node) or curb.is_queued_for_deletion():
+				return
+			var front := _front(l, list, i, t.v.lots)
+			if front.is_empty():
+				return
+			G.rush(func() -> void:
+				var m := bake(front)
+				(func() -> void:
+					if not is_instance_valid(curb) or curb.is_queued_for_deletion() or t.curb.get(i) != curb:
+						return
+					var n := _still(t, m, xf(l) * SNUG)
+					n.reparent(curb)
+					if G.player.active:
+						Melt.show(n)).call_deferred())).call_deferred())
+
+
+## Убрать камни цоколя вместе со ступенями.
+static func _bare(curb: MultiMeshInstance3D) -> void:
+	for n in curb.get_children():
+		Melt.away(n)
+	Melt.away(curb)
 
 
 static var _low: ArrayMesh = null
@@ -2279,7 +2311,7 @@ func _draw(t: Town, me: Vector3) -> void:
 				(t.fine[i] as MultiMeshInstance3D).multimesh.set_instance_transform(0, xf(lots[i]) * OVER)
 				Melt.away(t.fine[i])
 				if t.curb.has(i):
-					Melt.away(t.curb[i])
+					_bare(t.curb[i])
 			else:
 				(t.fine[i] as Node).queue_free()
 				if t.curb.has(i):
