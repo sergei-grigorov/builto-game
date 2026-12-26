@@ -190,9 +190,6 @@ func next(q: Person) -> Array:
 		return []
 	if stage == "clear":
 		return _clearing()
-	var torn := G.folk.outcry.mend(self, q)
-	if not torn.is_empty():
-		return torn
 	var away := over.next(q)
 	if not away.is_empty():
 		return away
