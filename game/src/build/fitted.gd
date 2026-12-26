@@ -144,7 +144,7 @@ func _dress(p: Build.Piece, poly: PackedVector2Array, door: bool, off: Vector3, 
 	_wait[key] = [[get_instance_id(), give]]
 	var data := p.data.duplicate(true)
 	var item := p.item
-	G.rush(func() -> void:
+	G.job(func() -> void:
 		var got := _mold(item, data, poly, door, off)
 		(func() -> void:
 			_made[key] = got
