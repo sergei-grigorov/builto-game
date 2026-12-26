@@ -101,7 +101,7 @@ static func dye(c: Color) -> int:
 	var n := _dye.size()
 	_dye[k] = n
 	_dyes.set_pixel(n, 0, c)
-	_dye_tex.update(_dyes.duplicate())  # см. Lawn.flush
+	_dye_tex.update(_dyes)
 	return n
 
 

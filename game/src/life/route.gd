@@ -217,12 +217,6 @@ static func around(from: Vector3, to: Vector3, all: Array) -> PackedVector3Array
 	return out
 
 
-## Упрётся ли человек в чей-то след за первые шаги по прямой. Тогда ждать дорогу некогда.
-static func tight(from: Vector3, to: Vector3, all: Array) -> bool:
-	var end := from + ((to - from) * Vector3(1, 0, 1)).limit_length(1.2)
-	return all.any(func(r: Array) -> bool: return gap(r, from) >= 0.0 and crosses(r, from, end, 0.0))
-
-
 static func _off(p: Vector3, all: Array) -> Vector3:
 	for r: Array in all:
 		var g := gap(r, p)
