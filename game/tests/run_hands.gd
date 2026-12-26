@@ -191,7 +191,7 @@ func _go_up(t: Node, v: Vehicle, p: Build.Piece) -> bool:
 	P.set_physics_process(true)
 	P.deck = null
 	await t.put(Vector3(low.x, G.water.level(low) - 1.3, low.z))
-	for i in 130:
+	for i in 200:
 		# Смотрит на борт у трапа, а не на саму верёвку: у верха она уже за спиной. Перелез через край - дальше не бежит.
 		var o := v.global_transform.affine_inverse() * P.global_position
 		var d := v.global_transform * Vector3(0, o.y, p.xf.origin.z) - P.global_position
