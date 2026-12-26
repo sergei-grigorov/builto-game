@@ -1673,7 +1673,10 @@ func _open(t: Town, i: int) -> void:
 		_plans.erase(k)
 		_plans[k] = list
 	var r := {"ids": [], "todo": [], "rest": [], "done": false, "r": s.length() * 0.5 + 1.0, "warm": [], "fires": []}
-	r.plan = [foot + (list if not list.is_empty() else pieces(l[4], i)), f, "%s:%d" % [t.v.id, i], float(l[1]) + 0.35]
+	var whole: Array = list if not list.is_empty() else pieces(l[4], i)
+	if not bare(l[4]):
+		foot.append_array(_front(l, whole, i, t.v.lots))
+	r.plan = [foot + whole, f, "%s:%d" % [t.v.id, i], float(l[1]) + 0.35]
 	t.real[i] = r
 	t.dirty = true
 	var plan: Array = r.plan
@@ -1716,6 +1719,91 @@ static func _cut_done(r: Dictionary, got: Array) -> void:
 static func _now(r: Dictionary) -> void:
 	if r.has("plan"):
 		_cut_done(r, _cut(r.plan))
+
+
+const RISE := 0.19  # выше ступень уже не шаг
+
+
+## Что стоит на высоком цоколе перед домом: ступени от земли к каждой наружной двери (цоколь ровняют по высокой стороне участка, и с
+## низкой к порогу было не взойти), а у отдельного дома ещё перила по краю и стол со стульями или лавка.
+static func _front(l: Array, plan: Array, no: int, lots: Array) -> Array:
+	var out := []
+	var f := xf(l)
+	var b := _base(l)
+	var half := b.basis.get_scale() * 0.5
+	var item := "ashlar" if (l[4] as String)[0] in ["s", "p"] else "block"
+	var gaps: Array[Vector2] = []  # где по переднему краю ступени: [от, до]
+	var drop := func(x: float, z: float) -> float:
+		var g := f * Vector3(x, 0, z)
+		return f.origin.y - G.world.top(g.x, g.z)
+	for q: Array in plan:
+		if q[0] != "door":
+			continue
+		var at: Vector3 = (q[1] as Transform3D).origin
+		if at.y - (q[2] as Vector3).y * 0.5 > 0.6:
+			continue  # дверь верхнего этажа или балкона
+		var c := Vector3(at.x - b.origin.x, 0, at.z - b.origin.z)
+		var far := [half.z + c.z, half.z - c.z, half.x + c.x, half.x - c.x]
+		var near: float = far.min()
+		if near > 3.4:
+			continue  # внутренняя
+		var k := far.find(near)
+		var way: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][k]
+		var edge := Vector3(at.x, 0, at.z) + way * near
+		var wide := clampf((q[2] as Vector3).x + 0.7, 1.5, 2.6)
+		if k == 0:
+			gaps.append(Vector2(at.x - wide * 0.5 - 0.06, at.x + wide * 0.5 + 0.06))
+		for i in 12:
+			var top := -RISE * (i + 1)
+			var p := edge + way * 0.34 * (i + 0.5)
+			var land: float = -drop.call(p.x, p.z)
+			if land > top - 0.05:
+				break  # дальше уже земля
+			var low := minf(land, top) - 0.25
+			var size := Vector3(wide, top - low, 0.34) if k < 2 else Vector3(0.34, top - low, wide)
+			out.append([item, Transform3D(Basis.IDENTITY, p + Vector3(0, (top + low) * 0.5, 0)), size, {}])
+	# Терраса: у дома без своего крыльца, где перед дверью есть место, а край выше полуметра.
+	var front := b.origin.z - half.z
+	var wall := -size_of(l[4]).y * 0.5
+	if gaps.is_empty() or wall - front < 1.35 or Houses.has(l[4]) and Houses.fore(Houses.id_of(l[4])) > 1.0:
+		return out
+	if drop.call(-half.x * 0.6, front - 0.3) < 0.5 and drop.call(half.x * 0.6, front - 0.3) < 0.5:
+		return out
+	var back := f.affine_inverse()
+	for i in lots.size():
+		if i == no or int(lots[i][6]) != 1:
+			continue
+		var o := back * Vector3(lots[i][0], f.origin.y, lots[i][2])
+		if absf(o.z) < 6.0 and absf(o.x) < half.x + size_of(lots[i][4]).x * 0.5 + 1.2:
+			return out  # соседи стоят вплотную: по цоколям ходят как по тротуару
+	gaps.sort_custom(func(a: Vector2, c: Vector2) -> bool: return a.x < c.x)
+	var kind: String = ["turned", "slat", "cross"][no % 3]
+	var z := front + 0.09
+	var x := -half.x + 0.09
+	var runs: Array[Vector2] = []
+	for g in gaps:
+		runs.append(Vector2(x, g.x))
+		x = g.y
+	runs.append(Vector2(x, half.x - 0.09))
+	for r in runs:
+		if r.y - r.x > 0.35:
+			out.append(Arch.rail(Vector3(r.x, 0, z), Vector3(r.y, 0, z), kind))
+	for e: float in [-1.0, 1.0]:
+		if drop.call(e * (half.x + 0.3), (front + wall) * 0.5) > 0.4:
+			out.append(Arch.rail(Vector3(e * (half.x - 0.09), 0, z + 0.06), Vector3(e * (half.x - 0.09), 0, wall - 0.04), kind))
+	# Стол и два стула в самой просторной стороне от двери; тесно - лавка у стены.
+	runs.sort_custom(func(a: Vector2, c: Vector2) -> bool: return a.y - a.x > c.y - c.x)
+	var free := runs[0].y - runs[0].x
+	var mid := (runs[0].x + runs[0].y) * 0.5
+	var turn := func(a: float) -> Basis: return Basis(Vector3.UP, a)
+	if free > 2.5:
+		var tz := (front + wall) * 0.5
+		out.append(["table", Transform3D(Basis.IDENTITY, Vector3(mid, 0.38, tz)), Vector3(1.1, 0.76, 0.7), {}])
+		for e: float in [-1.0, 1.0]:
+			out.append(["chair", Transform3D(turn.call(-e * PI * 0.5), Vector3(mid + e * 0.86, 0.45, tz)), Vector3(0.44, 0.9, 0.46), {}])
+	elif free > 1.7:
+		out.append(["bench", Transform3D(Basis.IDENTITY, Vector3(mid, 0.23, wall - 0.26)), Vector3(1.4, 0.46, 0.34), {}])
+	return out
 
 
 ## Цоколь: под домом и на полтора шага перед ним, так что из соседних складывается тротуар ступенями.

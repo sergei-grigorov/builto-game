@@ -234,7 +234,7 @@ func _build(items: Array, chunk: Variant = null) -> void:
 				mesh = _mesh(a)
 				land = a[5]
 				ore = Ores.build(w, at, a)
-				cover = Cover.land(w, at, a)
+				cover = Cover.land(a)
 				if rocks:
 					stones = Bumps.prepare(w, a, mesh, at, q[1], eye, feet)
 			_lock.lock()
