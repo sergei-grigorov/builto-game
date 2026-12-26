@@ -58,6 +58,8 @@ class Town:
 	var cover := {}  # номер -> заслон дома, пока он модель, см. Cover
 	var near: Array = []  # дома рядом, которые ещё модели: [расстояние, номер], ближние первыми
 	var drafts := -1  # при скольких готовых чертежах их смотрели, см. _unfold
+	var spots := {}  # номер -> всё, что для рисовки дома считают один раз, см. _spot
+	var sums := {}  # куча -> кто в ней лежит: та же - видеосерверу слать нечего
 	var rising := {}  # дома, чья подробная модель ещё проступает поверх простой: пока рисуем обе
 
 
@@ -2254,14 +2256,38 @@ static func _plot(l: Array, side: float) -> String:
 	return "@%d,%d" % [floori(float(l[0]) / side), floori(float(l[2]) / side)]
 
 
+## Место дома, его кучи и цоколь: считаются один раз, а не при каждой перерисовке города. Строк тут больше сотни, и на телефоне одна
+## перерисовка стоила десятков миллисекунд.
+func _spot(t: Town, i: int, l: Array) -> Dictionary:
+	var q: Dictionary = t.spots.get(i, {})
+	if not q.is_empty() and q.key == l[4] and q.y == l[1] and not q.bare:
+		return q
+	var f := xf(l)
+	var key: String = l[4]
+	q = {"key": key, "y": l[1], "bare": bare(key), "f": f, "at": Vector2(l[0], l[2]), "near": key + "#1" + _plot(l, PLOT), "far": key + "#3" + _plot(l, PLOT * 4.0), "lamp": key + "#2" + _plot(l, PLOT * 4.0), "shade": "~" + key + "#4", "lit": absi(hash([t.v.id, i])) % 10 < 7}
+	if not q.bare:
+		q.base = ("base_s" if key[0] in ["s", "p"] else "base_l") + _plot(l, PLOT * 4.0)
+		q.stone = f * _base(l)
+		q.sunk = Transform3D(Basis.IDENTITY, Vector3(0, -0.06, 0)) * (q.stone as Transform3D)
+	t.spots[i] = q
+	return q
+
+
+static func _put_in(groups: Dictionary, name: String, i: int, at: Transform3D) -> void:
+	var g: Variant = groups.get(name)
+	if g == null:
+		g = [[], []]
+		groups[name] = g
+	g[0].append(i)
+	g[1].append(at)
+
+
 func _draw(t: Town, me: Vector3) -> void:
 	var groups := {}
-	var put := func(name: String, at: Transform3D) -> void:
-		if not groups.has(name):
-			groups[name] = []
-		groups[name].append(at)
 	var seen := {}
 	var plain := {}
+	var here := G.flat(me)
+	var simple := BARE[clampi(G.opt.get("quality", 1), 0, 2)]
 	var lots: Array = t.v.get("lots", [])
 	var reach := FINE[clampi(G.opt.get("quality", 1), 0, 2)]
 	var shut := {}
@@ -2269,14 +2295,16 @@ func _draw(t: Town, me: Vector3) -> void:
 		var l: Array = lots[i]
 		if int(l[6]) != 1 or not _mesh.has(l[4]) or t.real.has(i) and t.real[i].get("seen", false):
 			continue
-		var f := xf(l)
-		if G.flat(me).distance_to(Vector2(l[0], l[2])) < SCREEN and _cover(l[4]) != null:
+		var spot := _spot(t, i, l)
+		var f: Transform3D = spot.f
+		var gap := here.distance_to(spot.at)
+		if gap < SCREEN and _cover(l[4]) != null:
 			shut[i] = true
 			if not t.cover.has(i) or (t.cover[i] as OccluderInstance3D).occluder != _cover(l[4]):
 				if t.cover.has(i):
 					(t.cover[i] as Node).free()
 				t.cover[i] = Cover.hang(t.node, _cover(l[4]), f)
-		var fine := G.flat(me).distance_to(Vector2(l[0], l[2])) < reach
+		var fine := gap < reach
 		if fine:
 			seen[i] = true
 			var one: MultiMeshInstance3D = t.fine.get(i)
@@ -2295,17 +2323,17 @@ func _draw(t: Town, me: Vector3) -> void:
 						one.multimesh.set_instance_transform(0, f * SNUG)
 						t.rising.erase(i)
 						t.dirty = true)
-			if G.flat(me).distance_to(Vector2(l[0], l[2])) < Shade.REACH + 15.0:  # дальше тени уже нет
-				put.call("~" + l[4] + "#4", f)
+			if gap < Shade.REACH + 15.0:  # дальше тени уже нет
+				_put_in(groups, spot.shade, i, f)
 		if not fine or t.rising.has(i):
 			plain[i] = true
-			var near: bool = G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)]
-			put.call("%s#%d%s" % [l[4], 1 if near else 3, _plot(l, PLOT if near else PLOT * 4.0)], f)
-		if not bare(l[4]):
+			_put_in(groups, spot.near if gap < simple else spot.far, i, f)
+		if not spot.bare:
 			# Детали уже раскладываются: общий камень уходит под плиты террасы, иначе рябит сквозь них.
-			put.call(("base_s" if (l[4] as String)[0] in ["s", "p"] else "base_l") + _plot(l, PLOT * 4.0), Transform3D(Basis.IDENTITY, Vector3(0, -0.06 if t.real.has(i) else 0.0, 0)) * f * _base(l))
-		if t.lit and absi(hash([t.v.id, i])) % 10 < 7:
-			put.call(l[4] + "#2" + _plot(l, PLOT * 4.0), f)
+			var sunk: bool = t.real.has(i)
+			_put_in(groups, spot.base, -1 - i if sunk else i, spot.sunk if sunk else spot.stone)
+		if t.lit and spot.lit:
+			_put_in(groups, spot.lamp, i, f)
 	for i: int in t.fine.keys():
 		if not seen.has(i):
 			if plain.has(i) and G.player.active:
@@ -2329,6 +2357,7 @@ func _draw(t: Town, me: Vector3) -> void:
 		if not groups.has(name):
 			(t.mm[name] as Node).queue_free()
 			t.mm.erase(name)
+			t.sums.erase(name)
 	for name: String in groups:
 		var n: MultiMeshInstance3D = t.mm.get(name)
 		if n == null:
@@ -2342,7 +2371,11 @@ func _draw(t: Town, me: Vector3) -> void:
 			t.node.add_child(n)
 			Shade.cast(n, name.begins_with("~"), name.begins_with("~"))
 			t.mm[name] = n
-		var list: Array = groups[name]
+		var sum := hash(groups[name][0])
+		if t.sums.get(name, 0) == sum:
+			continue
+		t.sums[name] = sum
+		var list: Array = groups[name][1]
 		n.multimesh.instance_count = list.size()
 		for i in list.size():
 			n.multimesh.set_instance_transform(i, list[i])
