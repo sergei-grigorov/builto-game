@@ -3,13 +3,13 @@ class_name Balcony
 ## скруглён, соседние пролёты срастаются в одну галерею. Всё считается по контуру судна на этой высоте: путь идёт от носа
 ## правым бортом к корме, по транцу и левым бортом обратно к носу.
 
-static var STYLES: Array[String] = Lang.list(["прямые", "точёные", "крест-накрест", "арки", "верёвочные", "резной щит"])
+static var STYLES: Array[String] = Lang.list(["прямые", "точёные", "крест-накрест", "арки", "верёвочные", "резной щит", "коечная сетка"])
 static var SHAPES: Array[String] = Lang.list(["по борту", "дугой", "на всю корму"])
 const DEPS: Array[float] = [0.8, 1.1, 1.5, 0.55]
 const HIGH := 0.96  # высота перил
 const ROOM := 2.05  # высота закрытой галереи без яруса над ней
 static var WALL: Dictionary = Lang.deep({"": "перила", "win": "окно", "wall": "глухая стена", "exit": "выход на балкон"})
-const DOOR := Vector2(0.80, 1.84)
+const DOOR := Vector2(0.80, 1.95)
 
 static var style := 1
 static var shape := 0
@@ -1148,6 +1148,40 @@ static func _rail(s: Shaped.Soup, data: Dictionary, p: PackedVector3Array, n: in
 						if last != Vector3.INF:
 							Shaped._cord(s, last, g, 0.026 if y == h else 0.018)
 						last = g
+			6:
+				# Сетка ромбами, натянутая между стойками: в неё укладывали скатанные койки.
+				var m := maxi(2, roundi(L / (0.34 if s.far else 0.15)))
+				s.mark("leg:%d" % k)
+				k += 1
+				var top := h - 0.02
+				for j in range(-2, m):
+					for e in 2:
+						var u0 := float(j)
+						var u1 := j + 2.0
+						var v0 := 0.09
+						var v1 := top
+						if u0 < 0.0:
+							v0 = lerpf(v0, top, -u0 / 2.0)
+							u0 = 0.0
+						if u1 > m:
+							v1 = lerpf(v1, 0.09, (u1 - m) / 2.0)
+							u1 = m
+						if u1 - u0 < 0.05:
+							continue
+						if e == 1:
+							var w := v0
+							v0 = 0.09 + top - v0
+							v1 = 0.09 + top - v1
+							w = 0.0
+						var g: Vector3 = _go(p, far, a + L * u0 / m)[0] + Vector3(0, v0, 0)
+						var q: Vector3 = _go(p, far, a + L * u1 / m)[0] + Vector3(0, v1, 0)
+						var x := (q - g).normalized()
+						var z := Vector3(-x.z, 0, x.x).normalized()
+						var y := x.cross(z).normalized() * 0.010
+						for o: float in [1.0, -1.0]:
+							var c := g + z * 0.01 * o
+							s.tri(g - y, g + y, q + y, z * o, Shaped.SAPWOOD.lightened(0.25), 12.0, c - z * o)
+							s.tri(g - y, q + y, q - y, z * o, Shaped.SAPWOOD.lightened(0.25), 12.0, c - z * o)
 			5:
 				var m := maxi(2, roundi(L / 0.27))
 				for j in m:
