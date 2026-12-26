@@ -8,13 +8,18 @@ const REAL: Array[int] = [2, 4, 6]  # сколько из них рядом с �
 const SEE := 130.0
 const NEAR := 12.0
 const AWAY := 18.0
+const BODY: Array[String] = ["man0", "man1", "man2", "woman0", "woman1", "smith", "sailor"]
 const TRADE: Array[String] = ["trader", "builder", "weaver", "fisher", "hunter", "smith", "farmer"]
+
+static var _figure: Dictionary = {}  # тело -> сетка для множества
+
 
 class Walker:
 	var i := 0  # номер жителя: по нему имя, лицо и одежда
-	var fig := Figures.Fig.new()
+	var body := 0
 	var role := "builder"
 	var size := 1.0
+	var dress := Color()  # то, что уходит в шейдер
 	var at := Vector3.ZERO
 	var yaw := 0.0
 	var way := PackedVector3Array()
@@ -71,7 +76,7 @@ class Stroll extends Brain:
 var walkers: Array[Walker] = []
 var town: Quarter.Town = null
 var node: Node3D = null
-var host: Figures.Host = null
+var _mm: Array[MultiMeshInstance3D] = []
 var _star: AStar3D = null
 var _doors := PackedInt32Array()
 var _posts := PackedInt32Array()  # узлы вокруг площади, где стоят и разговаривают
@@ -79,22 +84,60 @@ var _made := 0  # сколько домов было, когда размеча�
 var _busy := false
 var _t := 0.0
 var _turn := 0
-var _lay := 0.0
-var _beat := 0
-var _count := 0
-var _dt := 0.0
 
 
 # --- фигурки
+
+
+## Простое тело с пометкой у каждой вершины: какой это брусок и на какой высоте у него сустав.
+static func figure(body: String) -> ArrayMesh:
+	if _figure.has(body):
+		return _figure[body]
+	var a := G.people(body + "_far").surface_get_arrays(0)
+	var joints: PackedVector3Array = G.people(body).get_meta("joints")
+	var rig: Array = G.meta.rig
+	var bones: Variant = a[Mesh.ARRAY_BONES]
+	var heft: Variant = a[Mesh.ARRAY_WEIGHTS]
+	var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var per: int = bones.size() / n
+	var uv := PackedVector2Array()
+	uv.resize(n)
+	for v in n:
+		var best := 0
+		for j in per:
+			if heft[v * per + j] > heft[v * per + best]:
+				best = j
+		var b: String = rig[int(bones[v * per + best])]
+		var side := 1.0 if b.ends_with("L") else -1.0
+		if b.begins_with("leg") or b.begins_with("shin") or b.begins_with("foot"):
+			uv[v] = Vector2(side, joints[rig.find("legL" if side > 0.0 else "legR")].y)
+		elif b.begins_with("arm") or b.begins_with("fore") or b.begins_with("hand"):
+			uv[v] = Vector2(-2.0 * side, joints[rig.find("armL" if side > 0.0 else "armR")].y)
+	a[Mesh.ARRAY_TEX_UV2] = uv
+	a[Mesh.ARRAY_BONES] = null
+	a[Mesh.ARRAY_WEIGHTS] = null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	_figure[body] = m
+	return m
+
+
+static func _pack(c: Color) -> float:
+	return float(c.r8 * 65536 + c.g8 * 256 + c.b8)
 
 
 ## Одежда и рост те же, что даст Person.setup жителю с этим номером.
 static func dress(w: Walker, v: Dictionary, i: int) -> void:
 	w.i = i
 	w.role = TRADE[i % TRADE.size()]
-	w.fig.look = Figures.look(v, i, w.role)
-	w.fig.phase = w.fig.look.phase
-	w.size = w.fig.look.size
+	var s := hash([v.id, i])
+	var woman := s % 2 == 0
+	w.body = [3, 4, 3][(s / 23) % 3] if woman else {"farmer": 2, "smith": 5, "fisher": 6}.get(w.role, (s / 23) % 3)
+	var pal: Array = Folk.STYLE[v.style].cloth
+	var look := BODY[w.body]
+	var suit: Array = Person.UNIFORM.get(look, [])
+	w.dress = Color(float(absi(s) % 100) / 100.0, _pack(Color(suit[0]) if suit else Person.top(s, look, pal)), _pack(Color(suit[1]) if suit else Person.legwear(s, woman)), _pack(Person.mane(s, v)))
+	w.size = lerpf(0.94, 1.04, float((s / 19) % 100) / 100.0)
 
 
 # --- улицы
@@ -246,7 +289,6 @@ func want() -> int:
 
 
 func tick(dt: float) -> void:
-	_dt = dt
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.5
@@ -299,15 +341,30 @@ func _choose() -> void:
 		return
 	node = Node3D.new()
 	G.folk.add_child(node)
-	node.global_position = town.v.p
-	host = Figures.Host.new(node, AABB(Vector3(-150, -40, -150), Vector3(300, 90, 300)))
+	var most: int = MOST[clampi(G.opt.get("quality", 1), 0, 2)]
+	for b in BODY:
+		var n := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = figure(b)
+		mm.instance_count = most
+		mm.visible_instance_count = 0
+		n.multimesh = mm
+		n.material_override = G.mat("crowd")
+		n.set_instance_shader_parameter("skin", Folk.STYLE[town.v.style].skin * 0.96)
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		n.custom_aabb = AABB(town.v.p - Vector3(150, 40, 150), Vector3(300, 90, 300))
+		Shade.cast(n, true)
+		node.add_child(n)
+		_mm.append(n)
 
 
 func clear() -> void:
 	for w in walkers:
 		_fold(w)
 	walkers.clear()
-	host = null
+	_mm.clear()
 	if is_instance_valid(node):
 		node.queue_free()
 	node = null
@@ -501,35 +558,19 @@ func _gone(w: Walker) -> void:
 	dress(w, town.v, 1000 + (w.i - 1000 + 7 * walkers.size()) % 2800)
 
 
-## Раз в пятую долю секунды толпу раскладывают по ступеням заново, а между тем двигают только идущих: дальних - через кадр-другой.
 func _draw(me: Vector3) -> void:
-	var o := node.global_position
-	_lay -= _dt
-	var all := _lay <= 0.0 or _count != walkers.size()
-	if all:
-		_lay = 0.2
-		_count = walkers.size()
-	_beat += 1
-	var figs: Array = []
+	var n: Array[int] = [0, 0, 0, 0, 0]
 	for w in walkers:
-		var f := w.fig
-		var on := w.q == null and w.state != "in" and w.at.distance_squared_to(me) < SEE * SEE
-		if on != f.shown:
-			f.shown = on
-			all = true
-		if not on:
+		if w.q or w.state == "in" or w.at.distance_squared_to(me) > SEE * SEE:
 			continue
-		f.at = w.at - o
-		f.yaw = w.yaw
-		var pose := "walk" if w.state == "walk" else "talk" if w.t > 0.0 and w.i % 2 else "idle"
-		if pose != f.pose:
-			f.pose = pose
-			all = true
-	if all:
-		for w in walkers:
-			figs.append(w.fig)
-		host.fill(figs, G.player.camera.global_position - o)
-		return
-	for w in walkers:
-		if w.fig.shown and (w.at.distance_squared_to(me) < 900.0 or (_beat + w.i / 7) % 3 == 0):
-			host.move(w.fig)
+		var mm := _mm[w.body].multimesh
+		if n[w.body] >= mm.instance_count:
+			continue
+		var c := w.dress
+		if w.state == "talk":
+			c.r = -c.r - 0.001
+		mm.set_instance_transform(n[w.body], Transform3D(Basis(Vector3.UP, w.yaw).scaled(Vector3.ONE * w.size), w.at))
+		mm.set_instance_custom_data(n[w.body], c)
+		n[w.body] += 1
+	for i in 5:
+		_mm[i].multimesh.visible_instance_count = n[i]

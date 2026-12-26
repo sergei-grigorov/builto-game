@@ -34,7 +34,6 @@ var ask := 0.0
 var ask_strip := 0.0  # то же для разборки судна: общий счёт весь забирал бы ремонт
 var duty: Dictionary = {}  # занят припасом на палубе, см. Magazine
 var duty_t := 0.0
-var keep: Dictionary = {}  # был рядовым и доделывает начатое: {at, yaw, pose, duty, til}, см. Deckhands
 var down := 0.0  # сбило с ног: сколько ещё лежит
 var visit: Dictionary = {}  # идёт к игроку через двери и трапы: см. Knock
 var _mart := 10.0
@@ -641,16 +640,6 @@ func riding() -> bool:
 	return m.role != "" and is_instance_valid(ship) and not post.is_empty()
 
 
-## Ничем важным не занят: можно и в рядовые.
-func loose() -> bool:
-	return riding() and not _served and duty.is_empty() and chore.is_empty() and visit.is_empty() and down <= 0.0 and haul == null and stow == null and not shore and not is_same(s.setup.get("who"), m)
-
-
-## То же на суше: ни дела, ни ноши, ни дороги.
-func free_ashore() -> bool:
-	return not riding() and haul == null and trip == null and high.is_empty() and duty.is_empty() and chore.is_empty() and visit.is_empty() and not shore and not is_instance_valid(ferry)
-
-
 ## Сбило с ног: полежит и встанет. false - уже лежит, второй раз не бьёт.
 func floored(q: Person, secs: float, dmg: float) -> bool:
 	if down > 0.0:
@@ -690,7 +679,7 @@ func _aboard(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	if s.strip.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
-	if _serve(q, dt) or not keep.is_empty() and Deckhands.hold(self, q, dt) or _home_life(q, dt):
+	if _row(q, dt) or _serve(q, dt) or _home_life(q, dt):
 		return [Vector3.ZERO, 0.0]
 	if m.get("watch", false) and s.ashore:
 		# Караул: обходит палубу, отбивается и откачивает воду.
@@ -719,6 +708,34 @@ func _aboard(q: Person, dt: float) -> Array:
 		"gun":
 			_gunner(q, dt)
 	return [Vector3.ZERO, 0.0]
+
+
+## На вёслах: своего весла не нужно, их хватает у судна. Садятся по двое на банку, спиной к носу. true - занят этим.
+func _row(q: Person, dt: float) -> bool:
+	if m.role == "helm" and not s.go and ship.driven and G.player.vehicle != ship:
+		ship.driven = false  # велено стоять: рулевой мог уйти обедать, а гребли бы дальше
+	if ship.rows.is_empty() or m.role == "helm" and G.player.vehicle != ship or s.alert != "" or m.get("out", false) or m.has("held") or ship.water > 0.12:
+		return false
+	var free := ship.oar_call()
+	if free.is_empty():
+		return false
+	var men := s.mates.filter(func(o: Dictionary) -> bool: return not (o.role == "helm" and G.player.vehicle != ship) and not o.get("out", false) and not o.has("held"))
+	var i := -1
+	for k in men.size():
+		if is_same(men[k], m):
+			i = k
+	if i < 0 or i >= free.size() * 2:
+		return false
+	# Сперва по одному на каждую пару, потом вторым номером.
+	var pair: int = free[i % free.size()]
+	var seat := Rowing.seat_at(ship.parts, ship.rows[pair], 1.0 if i < free.size() else -1.0)
+	if seat == Vector3.INF:
+		return false
+	if _walk(q, {"at": seat, "yaw": PI}, dt):
+		q.state = "sit"
+		task = "row"
+		ship.man(pair)
+	return true
 
 
 var _served := false  # был у пушек, надо вернуться на пост
@@ -969,19 +986,15 @@ func _walk(q: Person, to: Dictionary, dt: float, sp := 1.7) -> bool:
 	if _path.is_empty():
 		post.yaw = lerp_angle(float(post.yaw), float(to.yaw), 1.0 - exp(-dt * 9.0))
 		return true
-	var v: Vector3 = (_path[0] as Vector3) - (post.at as Vector3)
+	var p: Vector3 = post.at
+	var v: Vector3 = (_path[0] as Vector3) - p
 	stride = sp
 	var step := stride * dt
-	# За один раз - сколько положено по времени, хоть и через несколько углов: кого не видно, думает реже, но ходит так же быстро.
-	while v.length() <= step:
-		step -= v.length()
+	if v.length() <= step:
 		post.at = _path[0]
 		_path.pop_front()
-		if _path.is_empty():
-			break
-		v = (_path[0] as Vector3) - (post.at as Vector3)
-	if not _path.is_empty():
-		post.at = (post.at as Vector3) + v.normalized() * step
+	else:
+		post.at = p + v.normalized() * step
 	if G.flat(v).length() > 0.05:
 		post.yaw = lerp_angle(float(post.yaw), atan2(-v.x, -v.z), 1.0 - exp(-dt * 9.0))
 	q.state = "walk"
@@ -1004,6 +1017,13 @@ func _station() -> Dictionary:
 			for p in ship.parts:
 				if p.item == "helm":
 					want = p.xf.origin + Vector3(0, 0, 0.75)
+				elif p.data.get("form", "") == "rudder" and p.data.get("tiller", false):
+					# У румпеля: сидя на кормовой банке, а нет её - стоя сбоку.
+					var tip := p.xf.origin.z - float(p.data.get("arm", 0.95))
+					for o in ship.parts:
+						if o.data.get("form", "") == "thwart" and absf(o.xf.origin.z - tip) < 0.75:
+							return {"at": o.xf * Vector3(0, 0, float(o.data.half) * 0.62) - Vector3(0, 0.10, 0), "yaw": 0.0, "sit": true}
+					want = Vector3(0.45, 0, tip + 0.1)
 		"sail":
 			var masts := ship.parts.filter(func(p: Build.Piece) -> bool: return p.item == "mast" and p.data.get("step", "") != "bow")
 			if not masts.is_empty():
@@ -1109,8 +1129,9 @@ func _tack(dt: float) -> float:
 
 ## Рулевой держит курс. Идти или стоять, решает игрок.
 func _steer(q: Person, dt: float) -> void:
-	q.state = "work"
-	task = "helm"
+	var low: bool = _station_now().get("sit", false)
+	q.state = "sit" if low else "work"
+	task = "" if low else "helm"
 	if G.player.vehicle == ship:
 		return
 	ship.driven = s.go
@@ -1246,8 +1267,6 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 ## Залп бортом, куда смотрит игрок. Бьют только выкаченные; закрытые люки того борта сперва открывают, пушки накатывают, и они стреляют следом.
 func fire_all() -> int:
 	var n := 0
-	var most := Complement.salvo(s, ship)
-	var held := 0
 	var B := ship.battery
 	B.hot = true
 	for p in ship.parts:
@@ -1263,12 +1282,7 @@ func fire_all() -> int:
 			continue
 		if not p.data.get("load", false):
 			continue
-		if n >= most:
-			held += 1
-			continue
 		p.data.load = false
 		n += 1
 		_bang(ship, p, n * 0.09)
-	if held > 0:
-		G.say(Lang.t("Людей мало: бьют %d пушек из %d") % [n, n + held], "bad")
 	return n

@@ -433,6 +433,9 @@ func _embody(p: Piece, r: Dictionary) -> void:
 	elif p.data.get("form", "") == "oars":
 		p.node = Rowing.make(p)
 		add_child(p.node)
+	elif p.data.get("form", "") == "boat":
+		p.node = Boats.make(p)
+		add_child(p.node)
 	if p.fix in ["lamp", "lashed", "sling"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
