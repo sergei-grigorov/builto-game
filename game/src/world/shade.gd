@@ -72,6 +72,10 @@ func follow(eye: Vector3, sun: Vector3) -> void:
 	var c := b.inverse() * eye
 	c = b * Vector3(snappedf(c.x, texel), snappedf(c.y, texel), c.z)
 	_cam.global_transform = Transform3D(b, c + sun * 130.0)
+	# Вдоль луча берём только то, чья тень ещё не растаяла: при низком солнце в снимок попадала половина города.
+	var flat := REACH * sqrt(maxf(0.0, 1.0 - sun.y * sun.y)) + 2.0
+	_cam.near = maxf(1.0, 130.0 - flat - 60.0 * absf(sun.y))  # мачты и деревья выше 60 м не бывают
+	_cam.far = 130.0 + flat + 40.0 * absf(sun.y)
 	var bx := b.x / SPAN
 	var by := -b.y / SPAN
 	RenderingServer.global_shader_parameter_set("shade_x", Vector4(bx.x, bx.y, bx.z, 0.5 - bx.dot(c)))

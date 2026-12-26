@@ -1212,7 +1212,7 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 	var f := -t.basis.z
 	G.snd.at("boom", t.origin, 6.0)
 	Fx.dust(t * MOUTH, 2.2, Color("d8d4cc"))
-	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null)
+	Shot.fire(t * MOUTH, (f + Vector3(0, 0.06, 0)).normalized() * 70.0, "ball", 260.0, null).mine = v.folk == "" and G.folk.fleet.of(v) != null and G.folk.fleet.of(v).host == null
 	RaftGun.recoil(v, t.origin, f)
 	v.battery.recoil(p)
 
