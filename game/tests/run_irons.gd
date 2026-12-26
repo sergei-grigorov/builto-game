@@ -64,13 +64,13 @@ func run(t: Node, seed_v: int) -> void:
 			# Место, где глубина под килем есть, а в полукорпусе от носа уже берег.
 			var spot := Vector3.INF
 			var nose := Vector3.ZERO
-			var half: float = float(Kinds.LIST[k].l) * 0.5
+			var half: float = float(Kinds.LIST[k].get("l", 36.0)) * 0.5
 			for i in 48:
 				var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 48.0)
 				for r in range(10, 200, 2):
 					if Seaway.depth(sea + d * r) < 2.0:
 						var q: Vector3 = sea + d * (r - half - 3.0)
-						if spot == Vector3.INF and Seaway.depth(q) > (3.0 if half < 9.0 else 4.2):
+						if spot == Vector3.INF and Seaway.depth(q) > (3.0 if half < 9.0 else 4.2 if half < 15.0 else 6.0):
 							spot = Vector3(q.x, sea.y, q.z)
 							nose = d
 						break
@@ -83,14 +83,19 @@ func run(t: Node, seed_v: int) -> void:
 			var at := v.global_position
 			print("    ", c.command("go"), " под килем ", Seaway.depth(at) - v.draft())
 			var gone := -1
+			var free := func() -> bool: return G.flat(v.linear_velocity).length() > 0.8 and range(12).all(func(i: int) -> bool: return Seaway.depth(v.global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0) * (v._len * 0.5 + 3.0)) > v.draft() + 0.5)
 			for i in 40:
 				await t.sec(5.0)
 				if i % 4 == 0:
+					for q: Variant in G.folk.people:
+						if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).s == c and ((q as Person).brain as Mate).m.role == "helm":
+							var b := (q as Person).brain as Mate
+							print("        стоит %.0f с, толкают %s, простор %s, обход %s, велено идти %s, осадка %.2f" % [b._still, b._shove.snappedf(0.1), b._roomy(), b._alt != INF, c.go, v.draft()])
 					print("      %d с: прошло %.0f м, ход %.2f, мель у носа %s, глубина %.1f" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), c.lee, Seaway.depth(v.global_position)])
-				if G.flat(v.global_position - at).length() > 40.0:
+				if G.flat(v.global_position - at).length() > 40.0 or free.call():
 					gone = (i + 1) * 5
 					break
-			t.ok(gone > 0 and not v.stuck, "%s: от берега носом к нему ушло на 40 м за %d с" % [k, gone])
+			t.ok(gone > 0 and not v.stuck, "%s: стояло носом к берегу, вышло на глубокое и идёт под парусами через %d с" % [k, gone])
 			await _away(t, v, c)
 
 
