@@ -56,7 +56,9 @@ func touch(q: Build.Piece, at: Vector3) -> void:
 
 
 ## Ядро с судна игрока или таран: это слышали все, кто рядом.
-func struck(v: Vehicle, at: Vector3) -> void:
+func struck(v: Vehicle, at: Vector3, ram := false) -> void:
+	if ram and is_instance_valid(v) and not v.sunk:
+		G.folk.seize.rammed(v)
 	if v == null or v.sunk or judge(v) != "village":
 		return
 	var r := _of(v)

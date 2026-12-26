@@ -618,7 +618,7 @@ func _ship_orders(ship: Vehicle) -> void:
 	_rows(Lang.t("Курс"), [[Lang.t("Держать курс"), _cmd.bind("hold")], [Lang.t("Курс по взгляду"), _cmd.bind("course")], [Lang.t("Лево руля"), _cmd.bind("left")], [Lang.t("Право руля"), _cmd.bind("right")]], 4)
 	_rows("", [[Lang.t("Поднять якорь") if ship.moored else Lang.t("Отдать якорь"), _cmd.bind("moor"), ship.moored], [Lang.t("Поднять трап") if ship.trap else Lang.t("Спустить трап"), _cmd.bind("ladder"), ship.trap], [Lang.t("Обычный ход") if G.folk.seas.long else Lang.t("Дальний ход"), _cmd.bind("long"), G.folk.seas.long]])
 	_port(ship)
-	_rows(Lang.t("Шлюпки"), [[Lang.t("Сколотить шлюпку"), _boat], [Lang.t("Встать на рейд"), _cmd.bind("roads")]], 2)
+	_rows(Lang.t("Шлюпки"), [[Lang.t("Сколотить шлюпку"), _boat], [Lang.t("Встать на рейд"), _cmd.bind("roads")], [Lang.t("Спустить шлюпку"), _cmd.bind("boat_down")], [Lang.t("Поднять шлюпку"), _cmd.bind("boat_up")]], 2)
 	var land := func(k: int, who := "", at := false) -> void:
 		_s.landing = k
 		_s.pick = who
@@ -1393,7 +1393,7 @@ func _order(job: String) -> void:
 
 func _cmd(what: String) -> void:
 	var r := _s.command(what)
-	_say(r, "bad" if ["Нужен", "Тюк ещё", "Судн", "Берег", "Чинить нечего", "Осадка", "Здесь глубоко", "Ниже воды чинят", "Сначала", "Стапел", "Рук", "Шлюпок", "К стапелю", "Не время", "Земля", "Приказывать", "Снимать нечего", "Нести нечего", "Снятые"].any(func(w: String) -> bool: return Lang.like(r, w)) else "ok")
+	_say(r, "bad" if ["Нужен", "Тюк ещё", "Судн", "Берег", "Чинить нечего", "Осадка", "Здесь глубоко", "Ниже воды чинят", "Сначала", "Стапел", "Рук", "Шлюпок", "К стапелю", "Не время", "Земля", "Приказывать", "К трапу", "На ходу", "Трап спускают", "Борт низкий", "Шлюпбалок", "К талям", "Пустой шлюпки", "Все шлюпки", "Снимать нечего", "Нести нечего", "Снятые"].any(func(w: String) -> bool: return Lang.like(r, w)) else "ok")
 
 
 func _lay(bad: String, job: String) -> void:

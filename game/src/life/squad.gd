@@ -2376,6 +2376,8 @@ func command(what: String) -> String:
 			return Weigh.order(vessel, vessel.moored)
 		"ladder":
 			return SideLadder.order(vessel, not vessel.trap)
+		"boat_down", "boat_up":
+			return Falls.order(vessel, what == "boat_up")
 		"full", "half", "furl":
 			canvas = {"full": 1.0, "half": 0.45, "furl": 0.0}[what]
 			return {"full": Lang.t("Ставим все паруса"), "half": Lang.t("Берём рифы, половина парусов"), "furl": Lang.t("Паруса убираем")}[what]
@@ -2509,7 +2511,8 @@ func build_boat() -> String:
 
 ## Настоящие шлюпки, которые судно везёт с собой: на палубе или на шлюпбалках.
 func _stowed() -> Array:
-	var out: Array = G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == vessel and (n as Vehicle)._len < 10.6)
+	var out := []  # без вида: к лодкам добавят и шлюпки-детали
+	out.assign(G.game.vehicles.get_children().filter(func(n: Node) -> bool: return n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == vessel and (n as Vehicle)._len < 10.6))
 	if out.is_empty() and is_instance_valid(vessel):
 		for p: Build.Piece in Boats.on(vessel).slice(0, 1):
 			out.append(Boats.unship(vessel, p))  # первую берут с балок, остальные ждут на своих местах

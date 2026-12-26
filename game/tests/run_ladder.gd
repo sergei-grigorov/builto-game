@@ -16,7 +16,7 @@ func run(t: Node, seed_v: int) -> void:
 	P.set_physics_process(false)
 	P.global_position = sea + Vector3(0, 9, 22)
 	await t.sec(3.0)
-	var v := Whole.spawn(Kinds.order("brig"), Transform3D(Basis.IDENTITY, sea + Vector3(0, -0.2, 0)))
+	var v := Whole.spawn(Kinds.order("warbrig" if only.contains("o") else "brig"), Transform3D(Basis.IDENTITY, sea + Vector3(0, -0.2, 0)))
 	v.moored = true
 	await t.sec(6.0)
 	P.set_physics_process(true)
@@ -41,6 +41,18 @@ func run(t: Node, seed_v: int) -> void:
 		print("    ", crew.command("ladder"))
 		await t.till(off, 60.0)
 		t.ok(off.call(), "матросы подняли")
+		if Falls.davits(v).is_empty():
+			t.ok(false, "шлюпбалок нет")
+		else:
+			var m := Falls.pick(v, false)
+			print("    ", crew.command("boat_down"))
+			await t.till(func() -> bool: return v.falls.is_empty(), 90.0)
+			await t.sec(1.0)
+			var b := m._near_boat()
+			t.ok(b != null and b.stowed == null, "шлюпка на воде: %s" % (b.stowed if b else "нет"))
+			print("    ", crew.command("boat_up"))
+			await t.till(func() -> bool: return v.falls.is_empty(), 90.0)
+			t.ok(m._boat != null and m.k() < 0.02, "шлюпка снова на палубе")
 		crew.mates.clear()
 		await t.sec(1.0)
 	if only.contains("p"):

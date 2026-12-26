@@ -1,6 +1,6 @@
 extends RefCounted
 ## Чужое судно под чужими руками: команда выбирает якорь сама и руками (a), у штурвала игрока не терпит (h), якорь ему не даёт (k),
-## пловец не останавливает судно (s).
+## пловец не останавливает судно (s), за таран окликает, а за второй берётся за оружие (r).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -44,6 +44,43 @@ func run(t: Node, seed_v: int) -> void:
 	P.set_physics_process(true)
 	P.global_position = ship.global_transform * Mate.on_deck(ship, Vector3(0, 0, 1.0)) + Vector3(0, 0.3, 0)
 	await t.sec(1.0)
+	if only.contains("r"):
+		P.set_physics_process(false)
+		ship.moored = true
+		var side := ship.global_basis.x
+		if Seaway.depth(ship.global_position + side * 25.0) < Seaway.depth(ship.global_position - side * 25.0):
+			side = -side
+		var mine := Whole.spawn(Kinds.order("sloop"), Transform3D(Basis.looking_at(-side, Vector3.UP), ship.global_position + side * 34.0))
+		await t.sec(4.0)
+		mine.folk = ""
+		P.set_physics_process(true)
+		P.global_position = mine.global_transform * Mate.on_deck(mine, Vector3(0, 0, 1.0)) + Vector3(0, 0.3, 0)
+		await t.sec(1.0)
+		var room := ship.water
+		for n in 2:
+			mine.global_transform = Transform3D(Basis.looking_at(-side, Vector3.UP), ship.global_position + side * (ship._wide * 0.5 + mine._len * 0.5 + 9.0))
+			if P.vehicle != mine:
+				var wheel: Build.Piece = mine.parts.filter(func(p: Build.Piece) -> bool: return p.item == "helm" or p.data.get("form", "") == "rudder")[0]
+				mine.board(mine.piece_at(mine.shape_owner_get_shape_index(wheel.owner_id, 0)))
+			for i in 60:
+				mine.sleeping = false
+				mine.linear_velocity = -side * 6.0
+				await t.sec(0.1)
+				if F.seize.book.get(ship.get_instance_id(), {}).has("ram") and (n == 0 or tr.get("foe", false)):
+					break
+			mine.linear_velocity = Vector3.ZERO
+			print("    удар ", n, " ход ", mine.linear_velocity.length(), " между ", mine.global_position.distance_to(ship.global_position), " заморожено ", ship.freeze, " судья ", Hole.judge(ship), " стоит ", ship.docked, " на плаву ", ship._afloat, " своя ", mine._len, " ", mine.folk, " команда ", Seize.crew(ship).size(), " палуба ", P.deck == mine, " книга ", F.seize.book.get(ship.get_instance_id(), {}), " вода ", ship.water - room)
+			if n == 0:
+				t.ok(F.seize.book.get(ship.get_instance_id(), {}).has("ram") and not tr.get("foe", false), "протаранил - окликнули")
+			await t.sec(4.5)
+		t.ok(tr.get("foe", false), "второй таран - команда взялась за оружие")
+		t.ok(not Hole._survey(ship).is_empty() or ship.water > room + 0.05, "борт пробит: дыр %d, воды прибыло %.2f" % [Hole._survey(ship).size(), ship.water - room])
+		P.leave_vehicle()
+		tr.foe = false
+		mine.lost = true
+		mine.queue_free()
+		F.seize.book.clear()
+		await t.sec(1.0)
 	if only.contains("k"):
 		t.ok(F.seize.stops(ship) and ship.moored, "якорь трогать не дали")
 		P.global_position += Vector3(0, 0.05, 0)

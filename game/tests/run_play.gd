@@ -546,7 +546,8 @@ func _sloop() -> void:
 	var y := s.yard
 	# Неровно или тесно - игрок отойдёт вдоль берега и попробует снова.
 	for i in 6:
-		await _order("Судно...", ["Шлюп, 7 м", "Построить целиком"])
+		y.choose("boat7")
+		await _order("Судно...", ["Построить целиком"])
 		if not y.line.is_empty():
 			break
 		var side := P.global_basis.z.cross(Vector3.UP).normalized() if sea == Vector3.INF else ((sea - P.global_position) * Vector3(1, 0, 1)).normalized().cross(Vector3.UP)

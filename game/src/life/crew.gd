@@ -314,9 +314,9 @@ func _fetching(q: Person, kind := "", put := Callable()) -> Array:
 				_taken[b] = true
 				var box := {"b": b}  # вещь могли унести: замыкание держит её через словарь
 				steps = [{"go": b.global_position, "r": 1.7, "do": "lift", "t": 1.0, "face": b.global_position, "carry": "", "fn": func() -> void:
-					_logs.erase(box.b)
 					_taken.erase(box.b)
 					if is_instance_valid(box.b):
+						_logs.erase(box.b)
 						(box.b as Node).queue_free()}]
 				break
 		if steps.is_empty():

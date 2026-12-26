@@ -89,6 +89,28 @@ func tick(dt: float) -> void:
 		_drag(near)
 
 
+## Протаранили своим судном. Первый раз окликнут, второй - берутся за ножи и к себе больше не пустят.
+func rammed(v: Vehicle) -> void:
+	var own := crew(v)
+	if own.is_empty():
+		return
+	var r: Dictionary = book.get_or_add(v.get_instance_id(), {"t": -9.0})
+	var now := Time.get_ticks_msec()
+	if now - int(r.get("ram", -100000)) < 4000:
+		return  # тот же удар: борта ещё трутся
+	var again: bool = r.has("ram")
+	r.ram = now
+	var q: Person = own[0]
+	G.snd.say(q, "no")
+	if not again:
+		G.say(Lang.t("%s: куда прёшь?! Борт нам проломишь! Отворачивай!") % q.pname, "bad")
+		return
+	for t: Dictionary in G.folk.harbor.trips:
+		if is_same(t.get("ship"), v):
+			t.foe = true
+	G.say(Lang.t("%s: да он нарочно таранит! К оружию!") % q.pname, "bad")
+
+
 func _drop() -> void:
 	ship = null
 	men = []

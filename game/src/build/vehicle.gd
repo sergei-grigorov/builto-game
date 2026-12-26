@@ -74,6 +74,7 @@ var _hurt_t := 0
 var climbs: Array[Build.Piece] = []  # трапы, верёвки и ванты
 var weigh := {}  # якорь выбирают или отдают: см. Weigh
 var side_ladder: SideLadder = null  # верёвочный трап за бортом
+var falls := {}  # шлюпку спускают или поднимают: см. Falls
 var trap := false  # на своём судне трап велено держать спущенным
 var _rudder: Build.Piece = null
 var _fin: MeshInstance3D
@@ -1839,13 +1840,20 @@ func _check_sunk() -> void:
 func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 	for i in s.get_contact_count():
 		var n := s.get_contact_local_normal(i)
-		var v := -_speed_in.dot(n)
+		var o := s.get_contact_collider_object(i) as Vehicle
+		# Бьёт встречная скорость: стоящему судну достаётся от того, кто в него пришёл.
+		var v := -(_speed_in - (o._speed_in if o and not o.freeze else Vector3.ZERO)).dot(n)
 		if v > 3.4:
 			var sh := s.get_contact_local_shape(i)
-			var o := s.get_contact_collider_object(i) as Vehicle
 			if o and folk != "" and (G.player.vehicle == o or o.folk == "" and G.player.deck == o):
-				G.folk.hole.struck.call_deferred(self, s.get_contact_local_position(i))  # таранят судном игрока
+				G.folk.hole.struck.call_deferred(self, s.get_contact_local_position(i), true)  # таранят судном игрока
 			_crash.call_deferred(sh, v, s.get_contact_local_position(i))
+			if o and o.freeze:
+				# Судно в рейсе ведут по месту, и само удара оно не чует: считаем его за него.
+				var at := s.get_contact_collider_position(i)
+				if o.folk != "" and (G.player.vehicle == self or folk == "" and G.player.deck == self):
+					G.folk.hole.struck.call_deferred(o, at, true)
+				o._crash.call_deferred(s.get_contact_collider_shape(i), v, at)
 			break
 
 
