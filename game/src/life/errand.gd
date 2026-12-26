@@ -95,7 +95,7 @@ func have() -> Dictionary:
 func spare(days := DAYS) -> Dictionary:
 	var out := have()
 	var busy := not s.site.is_empty() or not s.goal.is_empty() or s.yard.at != Vector3.INF or not s.cabins.houses.is_empty() or not s.scaf.is_empty()
-	var keep := ceili((s.heads() + 1) * days / Squad.MEAL)
+	var keep := ceili((s.mates.size() + 1) * days / Squad.MEAL)
 	# Еду оставляют разную: по очереди с каждой кучки, начиная с той, что меньше.
 	var food: Array = out.keys().filter(func(id: String) -> bool: return Items.get_def(id).has("food"))
 	food.sort_custom(func(a: String, b: String) -> bool: return out[a] < out[b])

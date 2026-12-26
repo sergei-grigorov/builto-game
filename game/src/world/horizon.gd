@@ -6,8 +6,7 @@ const TILE := 256.0
 const FAR_VILLAGE := 900.0
 const FLAT := 95.0  # ближе картинка дома стоит, только пока настоящий ещё не нарисован
 
-var _woods: Dictionary = {}  # Vector2i -> числа картинок
-var _field := Scape.Field.new("groves", TILE)
+var _woods: Dictionary = {}  # Vector2i -> узел
 var _wait: Dictionary = {}
 var _homes: Dictionary = {}  # деревня -> {node, spots, mm, lights}
 var _t := 0.0
@@ -22,7 +21,6 @@ func _process(dt: float) -> void:
 	_t = 0.5
 	var p := G.player.global_position
 	_woods_around(p)
-	_field.flush(_woods, self, p, 0.5)
 	_villages(p)
 
 
@@ -31,8 +29,8 @@ func _woods_around(p: Vector3) -> void:
 	var r: int = [2, 3, 3][clampi(G.opt.get("quality", 1), 0, 2)]
 	for k: Vector2i in _woods.keys():
 		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r:
+			_woods[k].queue_free()
 			_woods.erase(k)
-			_field.touch()
 	for dx in range(-r, r + 1):
 		for dz in range(-r, r + 1):
 			var k := c + Vector2i(dx, dz)
@@ -41,8 +39,6 @@ func _woods_around(p: Vector3) -> void:
 				var w := G.world
 				G.job(func() -> void: _done.call_deferred(k, w.groves(k.x, k.y, TILE)))
 	# Там, где уже стоят настоящие деревья, силуэты не нужны.
-	if G.flora.field._late:
-		return
 	var fc := Vector2i(floori(p.x / Flora.FAR), floori(p.z / Flora.FAR))
 	var n := Flora.far_rings()
 	for dx: int in [-n, n]:
@@ -68,8 +64,9 @@ func _done(k: Vector2i, b: PackedFloat32Array) -> void:
 		else:
 			# Сплошной лес - полоса из десятка деревьев, вперемешку с лиственными и хвойными.
 			Scape.push(out, ["grove0" if rnd < 0.7 else "grove3", "grove1", "grove2"][g], p, b[o + 3], rnd, Scape.CONIFER if g > 0 else Scape.LEAF)
-	_woods[k] = out
-	_field.touch()
+	var root := Scape.node(out, "groves") if not out.is_empty() else MultiMeshInstance3D.new()
+	add_child(root)
+	_woods[k] = root
 
 
 ## Одна деревня за раз: чья очередь - ту и сверяем.

@@ -389,7 +389,7 @@ static func grip(v: Vehicle) -> float:
 	if v._len < 7.0 or v.folk != "" or not v._wheels.is_empty() or v.tow_slip >= 0 and not v.tow.is_empty():
 		return 1.0
 	var h := 0.0
-	for p in v.sort("form:mech") + v.sort("item:anchor").filter(func(q: Build.Piece) -> bool: return q.data.get("form", "") != "mech"):
+	for p in v.parts:
 		if p.item == "anchor" or p.data.has("kind") and KINDS.get(str(p.data.kind), {}).has("hold"):
 			h += float(KINDS.get(str(p.data.get("kind", "anchor")), KINDS.anchor).hold)
 	return clampf(h / maxf(v.mass, 1.0), 0.0, 1.0)
@@ -689,8 +689,7 @@ const TIP := Vector3(0, 2.45, 0.55)
 ## Куда должна встать шлюпка: под концами стрел, вдоль судна.
 func _berth_now() -> Transform3D:
 	var tip := piece.xf * (_arms.transform * TIP)
-	# У кормовых балок шлюпка висит поперёк судна, у бортовых - вдоль.
-	return Transform3D(Basis(Vector3.UP, -PI * 0.5) if absf(piece.xf.basis.z.z) > 0.7 else Basis.IDENTITY, tip - Vector3(0, _davit_rope(k()) + 0.55, 0))
+	return Transform3D(Basis.IDENTITY, tip - Vector3(0, _davit_rope(k()) + 0.55, 0))
 
 
 func _davit(dt: float) -> void:
@@ -937,15 +936,6 @@ func _reel() -> void:
 
 func _o_davit(a: Acts) -> void:
 	if _boat == null:
-		var own := Boats.at_davit(ship(), self)
-		if own:
-			a.label += "\n" + Lang.t("Шлюпка висит за бортом, готова к спуску")
-			a.list.append(Acts.act(Lang.t("Спускать на воду"), "@down", "saw", 0.6, func() -> void:
-				if own in ship().parts:
-					hang_boat(Boats.unship(ship(), own))
-					piece.data.k = Boats.OUT
-					lower(0.12)))
-			return
 		var b := _near_boat()
 		if b == null:
 			a.label += Lang.t("\nПодведи шлюпку к борту и подвесь её на тали")
