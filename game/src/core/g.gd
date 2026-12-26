@@ -659,7 +659,12 @@ static func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) ->
 	return game.get_world_3d().direct_space_state.intersect_ray(q)
 
 
+static var told: PackedStringArray = []  # что говорили: только для проверок
+
+
 static func say(text: String, kind := "") -> void:
+	if game and game.auto:
+		told.append(text)
 	if hud:
 		hud.toast(Kin.brief(text), kind)
 

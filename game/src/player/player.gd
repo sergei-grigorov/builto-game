@@ -329,6 +329,7 @@ func _physics_process(dt: float) -> void:
 		_resting(dt)
 		return
 	G.folk.culprit.curb(self)
+	G.folk.jail.curb(self)
 	_move(dt)
 	G.folk.culprit.pin(self)
 	_unbury()
@@ -433,6 +434,7 @@ func _move(dt: float) -> void:
 		sp *= 1.0 - acts.tug.holds(self, dir)
 	if acts.tug.hauling:
 		sp *= 0.35
+	sp *= G.folk.jail.drag()
 	if food < 5.0 or thirst < 5.0:
 		sp *= 0.7
 	# Лестница.

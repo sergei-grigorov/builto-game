@@ -194,6 +194,14 @@ static func build(o: Dictionary) -> void:
 	if o.no != "":
 		G.say(o.no, "bad")
 		return
+	# Длинному и широкому нужно место: сквозь стены и деревья готовое не проходит. Смотрим, пока куча цела.
+	var stand := Transform3D()
+	if not o.has("done"):
+		var size := G.loose.size_of(o.st)
+		stand = _room(o, size)
+		if stand == Transform3D():
+			G.say(Lang.t("Здесь не развернуться: нужно место на %s м. Вынеси брёвна на простор") % G.fmt(size.x), "bad")
+			return
 	var c := Vector3.ZERO
 	var use: Array[LooseItem] = []
 	var left: int = o.get("count", 100000)
@@ -225,13 +233,6 @@ static func build(o: Dictionary) -> void:
 	if use.is_empty():
 		return
 	c /= use.size()
-	# Длинному и широкому нужно место: сквозь стены и деревья готовое не проходит.
-	var size := Vector3.ONE if o.has("done") else G.loose.size_of(o.st)
-	var stand := Transform3D() if o.has("done") else _room(o, size, c, use)
-	if stand == Transform3D():
-		if not o.has("done"):
-			G.say(Lang.t("Здесь не развернуться: нужно место на %s м. Вынеси брёвна на простор") % G.fmt(size.x), "bad")
-			return
 	for id: String in o.get("take", {}):
 		if not G.player.bag.take(id, int(o.take[id])):
 			return
@@ -262,14 +263,24 @@ static func build(o: Dictionary) -> void:
 
 
 ## Куда готовое ляжет, никого и ничего не пронзив; пустое место - негде.
-static func _room(o: Dictionary, size: Vector3, c: Vector3, own: Array[LooseItem]) -> Transform3D:
-	var skip: Array[RID] = []
-	for q in own:
-		skip.append(q.get_rid())
+static func _room(o: Dictionary, size: Vector3) -> Transform3D:
+	var c := Vector3.ZERO
+	var own := {}
+	var n := 0
+	for q: Variant in o.items:
+		if q is Build.Piece:
+			own[(q as Build.Piece).id] = true
+			c += (q as Build.Piece).xf.origin
+			n += 1
+		elif is_instance_valid(q):
+			c += (q as LooseItem).global_position
+			n += 1
+	if n == 0:
+		return Transform3D()
+	c /= n
 	var s := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
 	s.shape = box
-	s.exclude = skip
 	s.collision_mask = G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
 	for i in 12:
 		var yaw := G.player.yaw + PI * 0.5 + ceilf(i * 0.5) * (1.0 if i % 2 else -1.0) * PI / 12.0
@@ -279,7 +290,13 @@ static func _room(o: Dictionary, size: Vector3, c: Vector3, own: Array[LooseItem
 		var xf := Transform3D(flat, c + Vector3(0, 0.35 + minf(size.y, 0.5), 0))
 		box.size = (size * 0.94).max(Vector3.ONE * 0.05)
 		s.transform = xf
-		if G.player.get_world_3d().direct_space_state.intersect_shape(s, 1).is_empty():
+		var free := true
+		for h in G.player.get_world_3d().direct_space_state.intersect_shape(s, 24):
+			var p: Build.Piece = G.build.piece_at(h.collider, int(h.shape)) if (h.collider as CollisionObject3D).collision_layer & G.LAYER_BUILD else null
+			if p == null or not own.has(p.id):
+				free = false
+				break
+		if free:
 			return xf
 	return Transform3D()
 
