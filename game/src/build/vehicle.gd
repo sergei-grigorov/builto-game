@@ -288,9 +288,6 @@ func _shape(p: Build.Piece) -> void:
 		p.node = Rowing.make(p)
 		add_child(p.node)
 		rows.append(p.node)
-	elif p.data.get("form", "") == "boat":
-		p.node = Boats.make(p)
-		add_child(p.node)
 	if p.fix in ["lamp", "lashed", "sling"]:
 		p.node = Fixture.make(p)
 		add_child(p.node)
@@ -474,7 +471,7 @@ func assemble(list: Array, turn: Transform3D) -> Array[Build.Piece]:
 		var p := _join(q.item, (turn * q.xf).orthonormalized(), q.size, q.data)
 		if Rig.soft(p):
 			rig.dirty = true
-		elif Shaped.of(p.data) and not p.data.form in ["mech", "oars", "boat"] and not p.fix in ["lamp", "lashed", "sling"]:
+		elif Shaped.of(p.data) and not p.data.form in ["mech", "oars"] and not p.fix in ["lamp", "lashed", "sling"]:
 			_shape(p)
 		else:
 			later.append(p)
@@ -854,7 +851,7 @@ func _measure() -> void:
 		else:
 			var part := p.xf.origin * vol
 			cells[k] = (cells.get(k, Vector4.ZERO) as Vector4) + Vector4(part.x, part.y, part.z, vol)
-		if not Rig.soft(p) and p.data.get("form", "") != "boat":  # вывешенная за борт шлюпка судна не шире и не длиннее
+		if not Rig.soft(p):
 			lo = lo.min(p.xf.origin)
 			hi = hi.max(p.xf.origin)
 		match p.item:
@@ -1418,7 +1415,7 @@ func _under_canvas() -> void:
 	if led:
 		return  # ход держит капитан в строю
 	var c := G.folk.fleet.of(self)
-	var k := (lerpf(0.45, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
+	var k := (lerpf(0.45 if hands() <= 12.0 else 0.22, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
 	# У больших судов полотна тянут сильнее: иначе тридцать тонн под всеми парусами еле ползут.
 	k *= lerpf(1.0, 2.1, smoothstep(3000.0, 30000.0, mass))
 	apply_central_force(Vector3(f.x, 0, f.z) * k)
@@ -1508,7 +1505,7 @@ func _mast_strain() -> void:
 
 ## Сколько рук нужно, чтобы судно шло в полную силу.
 func hands() -> float:
-	return 1.0 if _len < 10.0 else ceilf((_len - 5.0) / 2.6)
+	return float(Complement.of(self).work)
 
 
 ## Сила упряжки: повозку тянут запряжённые звери, по две верёвки на каждого.
@@ -1727,47 +1724,24 @@ func board(q: Build.Piece) -> void:
 			if p.data.get("form", "") == "thwart" and (aft == null or p.xf.origin.z > aft.xf.origin.z):
 				aft = p
 		if aft:
-			seat.origin = aft.xf.origin + Vector3(float(aft.data.half) * 0.62 if aft.data.has("leg") else 0.0, 0, 0)
-	_mine = -1
-	if q.data.get("form", "") in ["thwart", "oars"] and not rows.is_empty():
-		_mine = _pair_at(local.origin.z)
-		if rows[_mine].piece.data.has("lay"):
-			for p in parts:
-				if p.data.get("form", "") == "thwart" and absf(float(p.data.x) - float(rows[_mine].piece.data.at)) < 0.1:
-					seat.origin = p.xf.origin
-		seat.origin += Vector3(0, 0, 0.95 if rows[_mine].piece.data.has("lay") else 0.23)  # чуть дальше в корму: рукояти перед глазами
-	elif not rows.is_empty() and q.fix != "helm" and not rows[0].piece.data.has("lay"):
-		_mine = 0  # в шлюпке от румпеля до вёсел рукой подать
+			seat.origin = aft.xf.origin
 	G.player.sit(self, seat)
 	G.snd.ui("equip")
-	if _mine >= 0 and rows[_mine].piece.data.has("lay"):
-		G.say(Lang.t("За вёслами. Стик вперёд - грести, в стороны - поворот"))
-		return
 	if not rig.spars.is_empty() and helm_link() == "" and _rudder and _rudder.data.get("tiller", false):
 		G.say(Lang.t("За румпелем. Парус поднимают фалом, ветер сделает остальное"))
 	if _power() > 0.0 or _sail > 0.0 or not rig.spars.is_empty():
 		return
-	if _mine >= 0:
+	if not rows.is_empty():
 		G.say(Lang.t("За вёслами. Стик вперёд - грести, в стороны - поворот"))
 		return
 	if not _wheels.is_empty() and not _afloat:
 		G.say(Lang.t("Повозку некому тянуть: запряги лошадь или корову"))
 		return
-	G.say(Lang.t("Вёсла в уключинах: сядь на банку и греби") if not rows.is_empty() else Lang.t("Паруса нет: можно грести веслом"))
+	G.say(Lang.t("Паруса нет: можно грести веслом"))
 
 
 func release() -> void:
 	driven = false
-	_mine = -1
-
-
-## Ближняя к этому месту пара вёсел.
-func _pair_at(z: float) -> int:
-	var best := 0
-	for i in rows.size():
-		if absf(rows[i].position.z - 0.32 - z) < absf(rows[best].position.z - 0.32 - z):
-			best = i
-	return best
 
 
 func drive(stick: Vector2, dt: float) -> void:
@@ -1775,86 +1749,30 @@ func drive(stick: Vector2, dt: float) -> void:
 	throttle = move_toward(throttle, clampf(-stick.y, -0.5, 1.0), dt * 0.8)
 
 
-var _mine := -1  # пара вёсел, за которой сидит игрок
-var _hands := {}  # пара -> сколько секунд за ней ещё гребёт команда
-var _call := 0.0  # сколько ещё звать людей на вёсла
-var _ask := 0.0
-
-
-## Человек команды гребёт этой парой: напоминает о себе каждый кадр.
-func man(i: int) -> void:
-	_hands[i] = 0.3
-
-
-## Сидит ли игрок за вёслами.
-func at_oars() -> bool:
-	return _mine >= 0
-
-
-## Какими парами грести команде: все, кроме той, что взял игрок. Пусто - на вёсла не зовут.
-func oar_call() -> Array:
-	return range(rows.size()).filter(func(i: int) -> bool: return i != _mine) if _call > 0.0 else []
-
-
-## Зовут на вёсла, когда гребёт сам игрок, когда парусов нет или когда они подняты, а ветер от них толку не даёт.
-func _need_oars() -> bool:
-	if not _afloat or moored or sunk or not driven or led:
-		return false
-	if _mine >= 0:
-		return absf(throttle) > 0.1
-	if throttle < 0.1:
-		return false
-	var up := 0.0
-	var cloth := false
-	for p: Build.Piece in rig.spars + rig.lines:
-		if p.data.has("sail"):
-			cloth = true
-			up = maxf(up, float(p.data.get("up", 0.0)))
-	return not cloth or up > 0.3 and (rig.force()[0] as Vector3).dot(-global_basis.z) < mass * 0.035
-
-
-## Гребут: каждая занятая пара толкает лодку, поворачивают разной силой бортов и румпелем.
+## Гребут: игрок за вёслами толкает лодку своей парой, поворачивает разной силой бортов и румпелем.
 func _rowing(dt: float) -> void:
-	for i in range(rows.size() - 1, -1, -1):
-		if not is_instance_valid(rows[i]) or rows[i].is_queued_for_deletion():
-			rows.remove_at(i)
+	rows = rows.filter(func(o: Rowing) -> bool: return is_instance_valid(o) and not o.is_queued_for_deletion())
 	rowed = maxf(0.0, rowed - dt)
 	if rowed > 0.0 and not driven:
 		for i in rows.size():
 			rows[i].active = i == 0
 		return
-	var mine := driven and _afloat and not moored and G.player.vehicle == self and _mine >= 0
-	_ask -= dt
-	_call = maxf(0.0, _call - dt)
-	if _ask < 0.0:
-		_ask = 0.5
-		if _need_oars():
-			_call = 8.0
-	for i: int in _hands.keys():
-		_hands[i] = float(_hands[i]) - dt
-		if float(_hands[i]) <= 0.0:
-			_hands.erase(i)
-	var crew := _hands.size() if driven and _afloat and not moored else 0
-	if mine and G.player.energy <= 1.0:
-		mine = false
-	var on := mine or crew > 0
+	var on := driven and _afloat and not moored and G.player.vehicle == self and G.player.energy > 1.0
 	row_power = move_toward(row_power, throttle if on else 0.0, dt * 2.0)
 	var turning := absf(_steer) > 0.15 and on
-	var going := absf(row_power) > 0.08 or turning
 	for i in rows.size():
-		rows[i].active = going and (i == _mine and mine or crew > 0 and _hands.has(i))
-	if not on or not going:
+		rows[i].active = (absf(row_power) > 0.08 or turning) and i == 0
+	if not on:
 		return
-	if mine:
+	if absf(row_power) > 0.05 or turning:
 		G.player.energy = maxf(0.0, G.player.energy - dt * 0.35)
-	var beat := 0.55 + 0.9 * maxf(0.0, -cos(Rowing.phase()))
-	var k := 0.65 + 0.35 * (crew + int(mine))
-	apply_central_force(-global_basis.z * row_power * (250.0 + mass * 0.42) * beat * k)
-	apply_torque(Vector3.UP * -_steer * (mass * _len * 0.55 + 160.0) * beat)
-	if sin(Rowing.phase()) > 0.97 and _splash <= 0.0:
-		_splash = 1.0
-		G.snd.any("splash", 3, global_position, -13.0)
-	_splash -= dt
+		var beat := 0.55 + 0.9 * maxf(0.0, -cos(Rowing.phase()))
+		apply_central_force(-global_basis.z * row_power * (250.0 + mass * 0.42) * beat)
+		apply_torque(Vector3.UP * -_steer * (mass * _len * 0.55 + 160.0) * beat)
+		if sin(Rowing.phase()) > 0.97 and _splash <= 0.0:
+			_splash = 1.0
+			G.snd.any("splash", 3, global_position, -13.0)
+		_splash -= dt
 
 
 var _splash := 0.0
@@ -1917,7 +1835,6 @@ func save() -> Dictionary:
 	if kind != "":
 		var keel := Dinghy.keel_of(self)
 		d.boat = kind
-		d.kit = 1
 		d.key = int(keel.data.rid)
 		d.xf = G.xf_arr(global_transform * keel.xf * Dinghy.TURN.affine_inverse())
 		d.foul = foul
@@ -1935,8 +1852,7 @@ static func restore(d: Dictionary) -> void:
 		return
 	if d.has("boat"):
 		# Лодка по чертежу без переделок: записан только её номер.
-		# Своя лодка из прежней записи остаётся какой была, деревенские - уже по новому чертежу.
-		var n := Dinghy.launch(Dinghy.fresh(str(d.boat) + ("" if d.has("kit") or str(d.get("folk", "")) != "" else "_1"), int(d.key)), G.arr_xf(d.xf), d.get("folk", ""))
+		var n := Dinghy.launch(Dinghy.fresh(d.boat, int(d.key)), G.arr_xf(d.xf), d.get("folk", ""))
 		n.freeze = true
 		Dinghy.keel_of(n).data.foul = float(d.get("foul", 0.0))
 		n.foul = float(d.get("foul", 0.0))

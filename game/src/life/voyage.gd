@@ -109,6 +109,13 @@ func take(v: Dictionary, s: Vehicle) -> String:
 		if c.mates.size() == 1:
 			m.cap = true
 	c.vessel = s
+	# На большое судно деревни не хватит: недостающих до наименьшей команды берут в порту из пришлых.
+	var few := mini(int(Complement.of(s).low) - c.mates.size(), Complement.pool(v))
+	if few > 0:
+		v.press = {"n": Complement._gone(v) + few, "t": snappedf(G.sky.time, 0.01)}
+		for k in few:
+			c.rest.append(Complement.sailor(v, c))
+		c.ranks.share()
 	if walk:
 		c.ashore = true
 		c.depot = c.bank() if c.bank() != Vector3.INF else Freight.bank_near(v, s.global_position)
@@ -151,6 +158,7 @@ func give_back() -> String:
 		c._go_ashore()  # своих шлюпок нет - люди дождутся на борту лодок с берега
 	pilot = {}
 	s.moored = true
+	c.ranks.pay_off(c.rest.size())  # пришлые моряки получают расчёт в порту
 	var goods := Freight.goods(s)
 	for id: String in goods.keys():
 		# Запас команды уже в этом счёте, а лежит не в трюме: иначе просили бы у трюма больше, чем там есть, и не взяли бы ничего.
@@ -256,7 +264,7 @@ func _mine() -> Squad:
 
 ## На сколько суток хватит еды.
 static func days(c: Squad) -> float:
-	return c.court.mutiny._meals() * Squad.MEAL / maxf(1.0, c.mates.size())
+	return c.court.mutiny._meals() * Squad.MEAL / maxf(1.0, c.heads())
 
 
 static func _voice(c: Squad) -> String:

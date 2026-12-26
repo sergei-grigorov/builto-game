@@ -36,7 +36,7 @@ func run(t: Node, seed_v: int) -> void:
 		v.lost = true
 		v.queue_free()
 		await t.sec(0.4)
-	for name: String in ["sloop", "ketch"]:  # у баркаса мачта съёмная, её держат простые тросы
+	for name: String in ["sloop", "longboat", "ketch"]:
 		if not only.contains(name[0]):
 			continue
 		var v := Shipwright.spawn(name, Transform3D(Basis(Vector3.UP, 0.5), s - Vector3(0, float(Shipwright.PLANS[name].k) * 0.13, 0)))

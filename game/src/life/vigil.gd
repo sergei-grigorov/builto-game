@@ -102,7 +102,7 @@ func _eat() -> void:
 ## На сколько суток хватит еды.
 func food() -> float:
 	var g := Galley.of(s.vessel)
-	return (Hold.food(s.vessel) + (Galley.count(g) if g else 0)) / maxf(1.0, s.mates.size() / Squad.MEAL)
+	return (Hold.food(s.vessel) + (Galley.count(g) if g else 0)) / maxf(1.0, s.heads() / Squad.MEAL)
 
 
 ## Где стоит: у знакомой деревни или в какой стороне от игрока.
@@ -120,7 +120,7 @@ func note() -> String:
 	if not s.sea or not is_instance_valid(s.vessel) or s.mates.is_empty() or s.go or G.flat(s.vessel.global_position).distance_to(G.flat(G.player.global_position)) < NEAR:
 		return ""
 	var n := floori(food())
-	var t := Lang.t("Судно ждёт %s, людей %d, %s") % [place(), s.mates.size(), Lang.t("еды на %d %s") % [n, G.plural(n, Lang.t("день"), Lang.t("дня"), Lang.t("дней"))] if n > 0 else Lang.t("еды меньше чем на день")]
+	var t := Lang.t("Судно ждёт %s, людей %d, %s") % [place(), s.heads(), Lang.t("еды на %d %s") % [n, G.plural(n, Lang.t("день"), Lang.t("дня"), Lang.t("дней"))] if n > 0 else Lang.t("еды меньше чем на день")]
 	if out.is_empty() or _camps() or _at_home():
 		return t
 	return t + Lang.t(". Уйдут через %s сут., если не вернёшься") % G.fmt(maxf(0.1, term() - (G.sky.time - float(out.t))))
@@ -138,7 +138,7 @@ func _leave() -> void:
 		G.say(Lang.t("Команда «%s» решила, что ты не вернёшься, и увела судно домой") % name, "bad")
 		if not home.is_empty():
 			Exodus.bitter(home, "left")
-		G.folk.exodus.count += s.mates.size()
+		G.folk.exodus.count += s.heads()
 		Mutiny.sail_home(s, lead, false)
 	else:
 		G.say(Lang.t("Команда «%s» решила, что ты не вернёшься, и сошла на берег. Судно стоит на якоре") % name, "bad")
@@ -151,6 +151,7 @@ func _leave() -> void:
 			m.erase("held")
 		s.court.runs_clear()
 		s.mates.clear()
+		s.rest.clear()
 		G.folk.exodus.count += gone.size()
 		G.folk.exodus.depart(gone, G.vec(gone[0].at), "left", s.known.keys())
 		G.folk.exodus.sour(gone, s)

@@ -7,25 +7,21 @@ class_name Shipwright
 ## decks - настилы снизу вверх. floor - нижний из них пол трюма (пайолы): под ним до киля лежит балласт. h - высота борта, если
 ## она не от k: k тогда только ширина.
 const PLANS: Dictionary = {
-	"longboat": {"l": 9.0, "k": 2.6, "h": 1.15, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.18], "masts": [[0.17, 5.6, 1]], "rig": "sprit", "open": true, "kit": true, "oars": [2.5, 0.35, -0.55, -1.45, -2.35], "bench": [-3.4]},
+	"longboat": {"l": 9.0, "k": 2.6, "bow": 0.0, "stern": 0.0, "decks": [0.6], "masts": [[0.10, 7.0, 1]]},
 	"fluyt": {"l": 22.0, "k": 8.0, "h": 4.15, "floor": true, "hull": 3, "bow": 0.4, "stern": 1.9, "zones": [[-0.26, 5.92, true], [9.0, 0.0, false]], "decks": [0.55, 3.30, 5.70], "round": 1, "gallery": [1, 1], "sprit": 6.0, "masts": [[0.26, 15.0, 2], [0.0, 17.0, 2], [-0.30, 11.4, 1]], "cabin": true},
 	"indiaman": {"name": "indiaman", "floor": true, "zones": [[-0.20, 8.02, true], [0.17, 6.70, false], [0.355, 8.02, true], [9.0, 6.55, false]], "beak": 0.355, "l": 34.0, "k": 13.0, "hull": 1, "bow": 2.2, "stern": 4.2, "decks": [0.75, 3.10, 5.45, 7.80], "round": 1, "gallery": [3, 5], "guns": 2, "sprit": 10.0, "figure": "figure_horse", "masts": [[0.26, 22.0, 2], [0.02, 26.0, 2], [-0.30, 19.0, 2]], "cabin": true},
-	"boat": {"l": 4.4, "k": 0.95, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 2, "rig": "none", "kit": true},
-	"sailboat": {"l": 5.4, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [[0.225, 4.0, 1]], "rows": 1, "bench": 3, "rig": "lug", "kit": true},
-	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 3, "rig": "none", "kit": true},
-	"cutter": {"l": 10.0, "k": 3.0, "h": 1.75, "bow": 0.0, "stern": 0.0, "decks": [0.85], "masts": [[0.13, 11.0, 1]], "sprit": 4.8, "rig": "cutter", "tiller": 1.5, "kit": true, "oars": [-0.4, -1.6], "bench": [-4.0]},
+	"boat": {"l": 4.4, "k": 0.95, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 2},
+	"sailboat": {"l": 5.4, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [[0.225, 4.0, 1]], "rows": 1, "bench": 3},
+	"dinghy": {"l": 5.6, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 3},
+	"cutter": {"l": 10.0, "k": 3.0, "bow": 0.28, "stern": 0.28, "decks": [0.8], "masts": [[0.12, 9.0, 1]], "sprit": 3.2},
 	"brig": {"l": 17.0, "k": 6.2, "h": 3.65, "floor": true, "bow": 0.28, "stern": 0.56, "decks": [0.42, 2.80], "round": 1, "gallery": [1, 1], "sprit": 5.0, "masts": [[0.22, 13.8, 2], [-0.16, 13.8, 2]], "cabin": true},
-	"sloop": {"l": 7.0, "k": 2.1, "h": 1.32, "bow": 0.0, "stern": 0.0, "decks": [0.52], "masts": [[0.14, 8.0, 1]], "sprit": 2.6, "rig": "sloop", "open": true, "tiller": 1.1, "kit": true, "oars": [0.0, -0.95], "bench": [-2.7]},
+	"sloop": {"l": 7.0, "k": 2.1, "bow": 0.0, "stern": 0.0, "decks": [0.55], "masts": [[0.10, 6.4, 1]]},
 	"ketch": {"l": 13.0, "k": 5.0, "h": 3.50, "floor": true, "bow": 0.28, "stern": 0.56, "decks": [0.34, 2.68], "masts": [[0.16, 12.6, 2], [-0.24, 10.0, 1]], "cabin": true, "sprit": 4.4},
 	"galleon": {"name": "galleon", "h": 6.40, "floor": true, "zones": [[-0.36, 10.22, true], [-0.15, 7.87, true], [0.12, 0.0, false], [0.33, 7.87, true], [9.0, 6.30, false]], "beak": 0.33, "l": 24.0, "k": 11.5, "bow": 2.45, "stern": 3.4, "decks": [0.60, 2.95, 5.30, 7.65, 10.0], "round": 1, "gallery": [3, 3], "guns": 2, "sprit": 7.0, "figure": "figure_dragon", "masts": [[0.235, 18.0, 2], [0.02, 21.5, 2], [-0.30, 16.5, 2]], "cabin": true},
 }
 
 
-## Чертежи сверх готовых: предельные размеры проверяются прогонами. Лодки прежних записей остаются такими, какими их строили.
-static var drafts: Dictionary = {
-	"boat_1": {"l": 4.4, "k": 0.95, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [], "rows": 2},
-	"sailboat_1": {"l": 5.4, "k": 1.25, "hull": 4, "gap": 0.62, "bow": 0.0, "stern": 0.0, "decks": [0.14], "masts": [[0.225, 4.0, 1]], "rows": 1, "bench": 3},
-}
+static var drafts: Dictionary = {}  # чертежи сверх готовых: предельные размеры проверяются прогонами
 
 
 ## Высота борта по чертежу.
@@ -46,8 +42,6 @@ static func parts(name: String, stage := 3) -> Array:
 	s.keel.data.rise = snappedf(float(Yard.design(s, L * 0.5, w, h).h), 0.01)
 	s.keel.data.prow = snappedf(float(s.keel.data.rise) + (0.35 if c.has("beak") else float(c.bow)), 0.01)
 	s.keel.data.bow = int(c.get("round", 0))
-	if c.has("tiller"):
-		s.keel.data.tiller = c.tiller  # правят румпелем, а не штурвалом
 	out.append(s.keel)
 	var gap := float(c.get("gap", 1.0 if L < 9.0 else 1.5))
 	var a := -L * 0.5 + 0.25
@@ -229,34 +223,27 @@ static func parts(name: String, stage := 3) -> Array:
 	if c.has("figure"):
 		var q := Fittings.plan_figure(s, c.figure)
 		out.append(_piece(c.figure, q.xf, q.size, q.data))
-	if c.has("rows") or Yard.boat(s.keel.data, L) and c.has("oars"):
-		_oared(out, s, c)
+	if c.has("rows"):
+		_oared(out, s, int(c.rows), int(c.get("bench", int(c.rows) + 1)))
 		_small(out, s)
 		return out
-	if c.has("oars"):
-		out.append_array(Wherry.oars(s, c.oars, c.get("bench", [])))
 	if L > 8.0:
 		for side: float in [1.0, -1.0] if L > 13.0 else [1.0]:
 			var at := Machine.edge(out, s, L * 0.30, side)
 			if at.y > -INF:
 				var kind := "anchor" if L > 13.0 else "anchor_wood"
 				out.append(_piece(kind, Transform3D(Basis(Vector3(side, 0, 0), Vector3.UP, Vector3(0, 0, side)), Vector3(L * 0.30, at.y + 0.02, at.z)), Machine.KINDS[kind].size, {"form": "mech", "keel": s.rid, "kind": kind, "h": 1.0, "k": 0.0, "big": snappedf(clampf(L / 15.0, 0.7, 1.9), 0.05)}))
-	var helm: Build.Piece = null
-	if not c.has("tiller"):
-		var hx := -L * 0.5 + (1.4 if L > 9.0 else 1.7)
-		helm = _piece("helm", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(hx, (top_deck.call(hx) as float) + 0.7, 0)), Vector3(0.5, 1.4, 0.3), {"rid": Rig.fresh()})
-		out.append(helm)
-	if c.get("kit", false):
-		_fit(out, s, Wherry.kit(s))
+	var hx := -L * 0.5 + (1.4 if L > 9.0 else 1.7)
+	var helm := _piece("helm", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(hx, (top_deck.call(hx) as float) + 0.7, 0)), Vector3(0.5, 1.4, 0.3), {"rid": Rig.fresh()})
+	out.append(helm)
 	var r := Yard._plan_rudder(s, Vector3.ZERO)
 	if r.has("data"):
 		r.data.rid = Rig.fresh()
 		var fin := _piece("rudder", r.xf, r.size, r.data)
 		out.append(fin)
-		if helm:
-			var pa := helm.xf * Vector3(0, -0.42, 0)
-			var pb := fin.xf * Vector3(-0.05, fin.size.y * 0.55, 0)
-			out.append(_piece("line", Transform3D(Basis.IDENTITY, (pa + pb) * 0.5), Vector3(pa.distance_to(pb), 0.04, 0.04), {"a": [helm.data.rid, 0, -0.42, 0], "b": [fin.data.rid, -0.05, fin.size.y * 0.55, 0], "ropes": 4}))
+		var pa := helm.xf * Vector3(0, -0.42, 0)
+		var pb := fin.xf * Vector3(-0.05, fin.size.y * 0.55, 0)
+		out.append(_piece("line", Transform3D(Basis.IDENTITY, (pa + pb) * 0.5), Vector3(pa.distance_to(pb), 0.04, 0.04), {"a": [helm.data.rid, 0, -0.42, 0], "b": [fin.data.rid, -0.05, fin.size.y * 0.55, 0], "ropes": 4}))
 	if not s.masts.is_empty():
 		for p in s.masts:
 			for e: float in [-1.0, 1.0]:
@@ -284,7 +271,6 @@ static func parts(name: String, stage := 3) -> Array:
 		_colors(out, s, c)
 	else:
 		_small(out, s)
-	Boats.fit(out, s, c)
 	Lamps.fit_out(out, s, c, top_deck)
 	return out
 
@@ -363,25 +349,25 @@ static func _crest(out: Array, s: Yard.Ship, c: Dictionary) -> void:
 
 
 ## Гребная шлюпка: банки, уключины, вёсла, решётка в носу и руль с румпелем. Штурвала нет.
-static func _oared(out: Array, s: Yard.Ship, c: Dictionary) -> void:
-	var L := s.len()
-	if c.has("oars"):
-		# Мачту баркаса держит банка сразу за ней: вынул из гнезда - и гребная лодка.
-		var bare: Array = c.get("bench", [])
-		out.append_array(Wherry.oars(s, c.oars, bare + s.masts.filter(func(p: Build.Piece) -> bool: return p.item == "mast").map(func(p: Build.Piece) -> float: return snappedf(float(p.data.x) - 0.24, 0.05))))
-	else:
-		var x0 := minf(0.95, L * 0.17)
-		var xs := range(int(c.get("bench", int(c.rows) + 1))).map(func(i: int) -> float: return x0 - i * 0.95)
-		out.append_array(Wherry.oars(s, xs.slice(0, int(c.rows)), xs.slice(int(c.rows))))
-	var o := Rowing.spot(s, L * 0.5 - 0.95)
+static func _oared(out: Array, s: Yard.Ship, n: int, bench: int) -> void:
+	var x0 := minf(0.95, s.len() * 0.17)
+	var put := func(item: String, r: Dictionary) -> void:
+		if r.has("data"):
+			var p := _piece(item, r.xf, r.size, r.data)
+			out.append(p)
+			s.other.append(p)
+	for i in bench:
+		put.call("plank", Rowing.plan_thwart(s, Vector3(x0 - i * 0.95, 0, 0)))
+	for i in n:
+		put.call("log", Rowing.plan_lock(s, Vector3(x0 - i * 0.95 - 0.3, 0, 0)))
+		put.call("oars", Rowing.plan_oars(s, Vector3(x0 - i * 0.95 - 0.3, 0, 0)))
+	var o := Rowing.spot(s, s.len() * 0.5 - 0.95)
 	if not o.is_empty():
-		out.append(_piece("hatchnet", Transform3D(Basis.IDENTITY, Vector3(L * 0.5 - 0.98, Shaped.KEEL.x * 0.5 + float(o.seat) - 0.02, 0)), Vector3(0.62, 0.05, float(o["in"]) * 1.5), {"form": "grate", "keel": s.rid, "x": L * 0.5 - 0.95, "y": float(o.seat)}))
+		out.append(_piece("hatchnet", Transform3D(Basis.IDENTITY, Vector3(s.len() * 0.5 - 0.98, Shaped.KEEL.x * 0.5 + float(o.seat) - 0.02, 0)), Vector3(0.62, 0.05, float(o["in"]) * 1.5), {"form": "grate", "keel": s.rid, "x": s.len() * 0.5 - 0.95, "y": float(o.seat)}))
 	var q := Yard._plan_rudder(s, Vector3.ZERO)
 	if q.has("data"):
 		q.data.rid = Rig.fresh()
 		out.append(_piece("rudder", q.xf, q.size, q.data))
-	if c.get("kit", false):
-		_fit(out, s, Wherry.kit(s))
 
 
 static func _piece(item: String, xf: Transform3D, size: Vector3, data: Dictionary) -> Build.Piece:
