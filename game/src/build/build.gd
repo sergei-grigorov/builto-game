@@ -423,6 +423,8 @@ func _sleep_region(k: Vector3i) -> void:
 	if r.get("room") != null:
 		(r.room as Node).queue_free()
 		r.erase("room")
+	_uncover(r)
+	r.erase("cover_key")
 	r.hewn = show_hewn(self, r.get("hewn", {}), {})
 	r.forms = Shaped.show(self, r.get("forms", {}), {})
 	for id: int in r.ids:
@@ -723,7 +725,7 @@ func _begin(k: Vector3i) -> Dictionary:
 		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
 			painted = true
 			break
-	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
+	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "cover": PackedFloat32Array(), "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
 
 
 ## Собрать детали в кучи по моделям, пока не вышло время. Правда - собраны все.
@@ -766,6 +768,8 @@ func _gather(j: Dictionary, until: float) -> bool:
 			continue
 		if Notch.of(p.data):
 			j.hewn[p.id] = p
+			if Cover.fits(p.item, p.size, p.data):
+				j.cover.append_array(Cover.pack(p.xf, p.size))
 			continue
 		if p.data.has("nook"):
 			j.rooms.append([p.data.nook, p.xf * Transform3D(Basis.IDENTITY, Vector3(0, -p.size.y * 0.5, 0))])
@@ -774,6 +778,8 @@ func _gather(j: Dictionary, until: float) -> bool:
 		if look.is_empty():
 			look = _look(p, j.lod, j.clad, painted)
 			p.looks[kind] = look
+		if Cover.fits(p.item, p.size, p.data):
+			j.cover.append_array(Cover.pack(p.xf, p.size))
 		for q: Array in look:
 			if groups.has(q[0]):
 				groups[q[0]].append_array(q[1])  # без приведения типа: оно дописывало бы в копию
@@ -895,6 +901,7 @@ func _finish(j: Dictionary) -> void:
 				cast[own[0]] = PackedFloat32Array()
 			cast[own[0]].append_array(_pack([own[1]], false, Color.WHITE))
 	_mould_shade(j.k, cast)
+	_mould_cover(j.k, j.cover)
 	# Сменилась только подробность, а не постройка: прежний вид тает в новый.
 	var look := int(j.lod) * 2 + int(j.clad)
 	var soft: bool = r.get("seen", false) and r.get("look", look) != look
@@ -1015,6 +1022,32 @@ func _mould_shade(k: Vector3i, cast: Dictionary) -> void:
 			_shade_near(k, r)).call_deferred())
 
 
+## Заслон участка, см. Cover. Детали сменились - прежний убираем сразу: за разобранной стеной не должно зиять пустое место.
+func _mould_cover(k: Vector3i, f: PackedFloat32Array) -> void:
+	var r: Dictionary = _regions[k]
+	var key := hash(f)
+	if r.get("cover_key", 0) == key:
+		return
+	r.cover_key = key
+	_uncover(r)
+	if f.is_empty():
+		return
+	G.job(func() -> void:
+		var a := Cover.leaves(f)
+		(func() -> void:
+			if not is_instance_valid(self) or not is_same(_regions.get(k), r) or r.get("cover_key", 0) != key:
+				return
+			_uncover(r)
+			r.cover = Cover.hang(self, Cover.form(a))
+			(r.cover as Node3D).visible = r.get("seen", false)).call_deferred())
+
+
+static func _uncover(r: Dictionary) -> void:
+	if r.get("cover") != null:
+		(r.cover as Node).free()
+		r.erase("cover")
+
+
 const ROOMY: Array[String] = ["f_bed", "f_chair", "f_shelf", "f_chest", "f_table", "f_rug"]
 const BLUR := 0.05  # точка карты теней - 8 см, упрощение мельче неё не видно. Растяжение детали не в счёт: движок для общих сеток его тоже не считал
 
@@ -1081,8 +1114,9 @@ func _veil(k: Vector3i, on: bool) -> void:
 			Melt.show(r.mm[m])
 			r.whole = Time.get_ticks_msec() + int(Melt.LAST * 1000.0) + 60
 	_shade_near(k, r)
-	if r.get("room") != null:
-		(r.room as Node3D).visible = on
+	for n: String in ["room", "cover"]:
+		if r.get(n) != null:
+			(r[n] as Node3D).visible = on
 	for q: Array in (r.get("hewn", {}) as Dictionary).values():
 		(q[0] as Node3D).visible = on
 	for q: Dictionary in (r.get("forms", {}) as Dictionary).values():
