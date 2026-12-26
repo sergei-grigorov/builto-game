@@ -13,11 +13,11 @@ static func line(p: Build.Piece) -> Dictionary:
 	var all: Array[Build.Piece] = [p]
 	var i := 0
 	while i < all.size():
-		for id in G.build.structure.near(all[i].xf.origin, p.size.x + 0.6):
+		for id in G.build.structure.near(all[i].xf.origin, Fittings.SLIP.x + 0.6):
 			var q: Build.Piece = G.build.parts.get(id)
 			if q and not q in all and q.data.get("form", "") == "slipway" and absf((q.xf.basis.x * Vector3(1, 0, 1)).normalized().dot(x)) > 0.94:
 				var d := (q.xf.origin - all[i].xf.origin) * Vector3(1, 0, 1)
-				if absf(q.size.z - p.size.z) < 0.3 and d.length() < p.size.x + 0.5 and absf(d.dot(x)) > d.length() * 0.9:
+				if d.length() < Fittings.SLIP.x + 0.5 and absf(d.dot(x)) > d.length() * 0.9:
 					all.append(q)
 		i += 1
 	var a := Vector3.INF
@@ -40,7 +40,7 @@ static func line(p: Build.Piece) -> Dictionary:
 		if w > -900.0 and w > G.world.top(q.x, q.z) + 0.1:
 			break
 		dry += 0.5
-	return {"top": top, "low": low, "dir": dir, "len": l, "dry": minf(dry, l), "step": p.size.x, "wide": p.size.z, "ids": all.map(func(q: Build.Piece) -> int: return q.id)}
+	return {"top": top, "low": low, "dir": dir, "len": l, "dry": minf(dry, l), "ids": all.map(func(q: Build.Piece) -> int: return q.id)}
 
 
 # --- годится ли место
@@ -51,9 +51,8 @@ static var _spot := {}  # последний ответ для призрака:
 
 
 ## Как отсюда по направлению d до воды, где поплывёт судно длиной l: {bad, rank, edge - до берега}. lim - дальше берег не ищут.
-static func way(at: Vector3, d: Vector3, l: float, lim: float, draw := 0.0) -> Dictionary:
+static func way(at: Vector3, d: Vector3, l: float, lim: float) -> Dictionary:
 	var need := Fittings.deep_for(l)
-	var g := Fittings.slip_for(l)
 	var edge := -1.0
 	var r := 0.0
 	while r < lim:
@@ -64,17 +63,10 @@ static func way(at: Vector3, d: Vector3, l: float, lim: float, draw := 0.0) -> D
 	if edge < 0.0:
 		return {"bad": Lang.t("Далеко от воды: киль закладывают у берега"), "rank": 0}
 	while _deep(at + d * r) < need:
-		if r > edge + 60.0 + l or r > edge + 3.0 and _deep(at + d * r) <= 0.0:
+		if r > edge + 60.0 or r > edge + 3.0 and _deep(at + d * r) <= 0.0:
 			return {"bad": Lang.t("Здесь мелко для такого судна"), "rank": 1}
 		r += 1.5
-	# Дальше ему надо отойти от берега туда, где хватит глубины и под грузом, и развернуться.
-	var full := Fittings.full_for(l, draw)
-	var off := r
-	while _deep(at + d * r) < full:
-		if r > off + 130.0 or _deep(at + d * r) <= 0.3:
-			return {"bad": Lang.t("Здесь мелко для такого судна"), "rank": 1}
-		r += 3.0
-	need = full
+	# Дальше ему надо отойти от берега и развернуться.
 	var c := at + d * (r + l * 0.6)
 	var tight := 0 if _deep(c) >= need else 2
 	for i in 8:
@@ -82,24 +74,16 @@ static func way(at: Vector3, d: Vector3, l: float, lim: float, draw := 0.0) -> D
 		tight += 1 if _deep(c + e * l * 0.55) < need * 0.8 else 0
 	if tight > 2:
 		return {"bad": Lang.t("Здесь тесно: такому судну не развернуться"), "rank": 2}
-	# Корпус стоит на берегу ровно: на крутом откосе корма повисла бы на высоте дома.
-	var up := at + d * (edge - l)
-	var sea := at + d * (edge + 1.5)
-	var drop := maxf(0.0, G.world.top(up.x, up.z) - G.world.water_level(sea.x, sea.z)) if G.world.water_level(up.x, up.z) < -900.0 else 9.0
-	if drop > 2.4 + l * 0.08:
-		return {"bad": Lang.t("Берег для такого судна крут"), "rank": 2}
 	r = minf(4.0, edge)
 	while r < edge:
 		var p := at + d * r
 		p.y = G.world.top(p.x, p.z)
-		for id in G.build.structure.near(p + Vector3(0, 0.8, 0), (Fittings.SLIPS[g].size as Vector3).z * 0.6):
+		for id in G.build.structure.near(p + Vector3(0, 0.8, 0), 1.4):
 			var q: Build.Piece = G.build.parts.get(id)
-			if q and q.data.get("form", "") == "slipway" and Fittings.slip_of(q.size.z) != g and l > Vehicle.BOAT:
-				return {"bad": Lang.t("Здесь лежит стапель другого размера"), "rank": 3}
 			if q and not q.data.get("form", "") in ["slipway", "keel"] and not q.data.has("keel") and not q.data.has("scaf"):
 				return {"bad": Lang.t("Путь к воде загораживает постройка"), "rank": 3}
 		r += 2.0
-	return {"bad": "", "rank": 4, "edge": edge, "cost": edge + drop * 5.0}
+	return {"bad": "", "rank": 4, "edge": edge}
 
 
 ## Сколько здесь воды. Меньше нуля - суша.
@@ -122,14 +106,14 @@ static func site(c: Vector3, l: float) -> Dictionary:
 
 
 ## Ближайший годный берег вокруг c не дальше lim.
-static func look(c: Vector3, l: float, lim: float, draw := 0.0) -> Dictionary:
-	var best := {"bad": Lang.t("Далеко от воды: киль закладывают у берега"), "rank": -1, "edge": 1e9, "cost": 1e9, "dir": Vector3.ZERO}
+static func look(c: Vector3, l: float, lim: float) -> Dictionary:
+	var best := {"bad": Lang.t("Далеко от воды: киль закладывают у берега"), "rank": -1, "edge": 1e9, "dir": Vector3.ZERO}
 	for i in 32:
 		var d := Vector3(cos(i * TAU / 32.0), 0, sin(i * TAU / 32.0))
 		var ok: bool = best.bad == ""
-		var q := way(c, d, l, minf(lim, float(best.cost)) if ok else lim, draw)
-		if int(q.rank) > int(best.rank) or q.bad == "" and float(q.cost) < float(best.cost):
-			best = {"bad": q.bad, "rank": q.rank, "edge": q.get("edge", 1e9), "cost": q.get("cost", 1e9), "dir": d}
+		var q := way(c, d, l, minf(lim, float(best.edge)) if ok else lim)
+		if int(q.rank) > int(best.rank) or q.bad == "" and float(q.edge) < float(best.edge):
+			best = {"bad": q.bad, "rank": q.rank, "edge": q.get("edge", 1e9), "dir": d}
 	return best
 
 
@@ -148,18 +132,9 @@ static func berth(d: Dictionary, l: float) -> Vector3:
 	return (d.top as Vector3) + (d.dir as Vector3) * (l * 0.5 + 0.4 if float(d.len) > l + 0.8 else float(d.len) * 0.5)
 
 
-## Годится ли стапель под киль длиной l. Больше, чем рассчитан, - нельзя, меньше - можно. Пусто - годится.
-static func fits(d: Dictionary, l: float) -> String:
-	if Fittings.slip_of(float(d.wide)) < Fittings.slip_for(l):
-		return Lang.t("Стапель узок: он под судно до %d м, а киль %s м") % [int(Fittings.SLIPS[Fittings.slip_of(float(d.wide))].l), G.fmt(l)]
-	if short(d, l) > 0:
-		return Lang.t("Стапель короток: нужен %s м на берегу, лежит %s") % [G.fmt(l + 0.5), G.fmt(d.dry)]
-	return ""
-
-
 ## Сколько секций добавить вверх по берегу, чтобы судно встало на сушу целиком.
 static func short(d: Dictionary, l: float) -> int:
-	return maxi(0, ceili((l + 0.4 - float(d.dry)) / float(d.get("step", Fittings.SLIP.x)) - 0.2))
+	return maxi(0, ceili((l + 0.4 - float(d.dry)) / Fittings.SLIP.x - 0.2))
 
 
 ## Полоз: длинное бревно или брус на земле, заметно наклонённое.
@@ -223,7 +198,7 @@ static func _under(hull: Dictionary, sure: Array[int]) -> Array[int]:
 			continue
 		for x: float in [-0.45, 0.0, 0.45]:
 			var q := p.xf * Vector3(p.size.x * x, 0, 0)
-			if q.x > box.position.x - 0.2 and q.x < box.end.x + 0.2 and q.z > box.position.z - 0.2 and q.z < box.end.z + 0.2 and q.y < box.position.y + 0.3 and q.y > box.position.y - 2.5 - box.get_longest_axis_size() * 0.1:
+			if q.x > box.position.x - 0.2 and q.x < box.end.x + 0.2 and q.z > box.position.z - 0.2 and q.z < box.end.z + 0.2 and q.y < box.position.y + 0.3 and q.y > box.position.y - 2.5:
 				out.append(i)
 				break
 	return out

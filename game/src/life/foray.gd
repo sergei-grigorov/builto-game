@@ -850,7 +850,7 @@ class Toiler extends Brain:
 func ask(q: Person, v: Dictionary) -> Array:
 	var s: Squad = _s.get_ref()
 	var home := q.village
-	if s.mates.size() >= Squad.MOST:
+	if Complement.crowded(s):
 		return [false, Lang.t("Вас и так много")]
 	if q.kid or q.woman or Kin.is_old(home, q.index) or G.folk.elder.is_chief(q) or int(home.pop) < 4:
 		return [false, Lang.t("Не по мне такое")]
