@@ -1,6 +1,5 @@
 extends RefCounted
 ## Команда ведёт судно сама: носом прямо на ветер уваливает и уходит галсом (i), мель впереди обходит (m).
-## Стоит носом к самому берегу - отталкивается шестами и уходит (b).
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -59,42 +58,6 @@ func run(t: Node, seed_v: int) -> void:
 				if v.stuck:
 					break
 			t.ok(not v.stuck, "%s: шло к берегу и не село: под килем не меньше %.1f м, идёт %s" % [k, least, c.go])
-			await _away(t, v, c)
-		if only.contains("b"):
-			# Место, где глубина под килем есть, а в полукорпусе от носа уже берег.
-			var spot := Vector3.INF
-			var nose := Vector3.ZERO
-			var half: float = float(Kinds.LIST[k].l) * 0.5
-			for i in 48:
-				var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 48.0)
-				for r in range(10, 200, 2):
-					if Seaway.depth(sea + d * r) < 2.0:
-						var q: Vector3 = sea + d * (r - half - 3.0)
-						if spot == Vector3.INF and Seaway.depth(q) > (3.0 if half < 9.0 else 4.2):
-							spot = Vector3(q.x, sea.y, q.z)
-							nose = d
-						break
-			if spot == Vector3.INF:
-				print("    подходящего берега нет")
-				continue
-			var got: Array = await _ship(t, k, spot, atan2(-nose.x, -nose.z))
-			var v: Vehicle = got[0]
-			var c: Squad = got[1]
-			var at := v.global_position
-			print("    ", c.command("go"), " под килем ", Seaway.depth(at) - v.draft())
-			var gone := -1
-			var hands_ := 0
-			for i in 40 if v._len <= 24.0 else 90:
-				await t.sec(5.0)
-				if v.deck_line:
-					hands_ = maxi(hands_, v.deck_line.count())
-				if i % 4 == 0:
-					print("      %d с: прошло %.0f м, ход %.2f, мель у носа %s, глубина %.1f, верп %s, шлюпок %d" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), c.lee, Seaway.depth(v.global_position), "%s %.0f м" % [v.kedge.step, G.flat(v.kedge.spot - v.global_position).length()] if is_instance_valid(v.kedge) else "-", c.boats.size()])
-				if G.flat(v.global_position - at).length() > 40.0:
-					gone = (i + 1) * 5
-					break
-			t.ok(gone > 0 and not v.stuck, "%s: от берега носом к нему ушло на 40 м за %d с" % [k, gone])
-			t.ok(hands_ > 0, "%s: у шестов или каната видно людей: %d" % [k, hands_])
 			await _away(t, v, c)
 
 
