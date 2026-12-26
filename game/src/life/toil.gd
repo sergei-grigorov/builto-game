@@ -298,7 +298,12 @@ static func dugout(c: Vector3) -> Vector3:
 static func place(q: Person) -> Dictionary:
 	var v := q.village
 	var want: String = {"farmer": "field", "smith": "smith", "weaver": "craft", "fisher": "pier"}.get(q.role, "")
-	if want == "" or q.kid:
+	if q.kid:
+		return {}
+	var own := _public(q)
+	if not own.is_empty():
+		return own
+	if want == "":
 		return {}
 	var has := false
 	for i in mini((v.done as Array).size(), (v.plots as Array).size()):
@@ -329,6 +334,27 @@ static func place(q: Person) -> Dictionary:
 						return {"at": p, "face": w}
 			return {}
 	return {"at": q.job + Vector3(G.rng.randf_range(-1.8, 1.8), 0, G.rng.randf_range(-1.8, 1.8)), "face": q.job}
+
+
+## Кому какая общественная постройка - место работы, и как часто туда идут. Только те, куда входят с улицы, не отворяя дверей.
+const PLACES: Dictionary = {"smith": [["forge"], 1.0], "weaver": [["ropewalk"], 0.6], "trader": [["market_hall"], 0.7], "fisher": [["boatshed"], 0.3], "builder": [["boatshed"], 0.4], "farmer": [["threshing"], 0.35]}
+
+
+static func _public(q: Person) -> Dictionary:
+	var want: Array = PLACES.get(q.role, [])
+	var t: Quarter.Town = G.folk.quarter.towns.get(q.village.id)
+	if want.is_empty() or t == null or G.rng.randf() > float(want[1]):
+		return {}
+	for i: int in t.real:
+		var l: Array = q.village.lots[i]
+		if not t.real[i].done or not Publics.is_key(l[4]) or not Publics.kind(l[4]) in want[0]:
+			continue
+		var f := Quarter.xf(l)
+		for s: Dictionary in Publics.spots(l[4]):
+			var at: Vector3 = f * (s.at as Vector3)
+			if not G.folk.people.any(func(o: Person) -> bool: return is_instance_valid(o) and o != q and G.flat(o.global_position - at).length() < 0.8):
+				return {"at": at, "face": at + f.basis * Basis(Vector3.UP, s.yaw) * Vector3(0, 0, -1.0)}
+	return {}
 
 
 ## След копки: комья земли, глины или камня у места. Со временем пропадает, а где копают часто - куча растёт.

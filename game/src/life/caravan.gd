@@ -249,7 +249,7 @@ func draw(f: Dictionary, dt: float, title := "") -> void:
 	if float(r.look) < 0.0:
 		# Вдали на плотах фигурки, вблизи на их местах живые люди.
 		r.look = 0.4
-		r.dolls = f.stage == "go" and not G.folk.people.any(func(q: Variant) -> bool: return is_instance_valid(q) and nodes.any(func(o: Variant) -> bool: return is_instance_valid(o) and q.global_position.distance_squared_to((o as Node3D).global_position) < 9.0))
+		r.dolls = f.stage == "go" and not G.folk.people.any(func(q: Person) -> bool: return is_instance_valid(q) and nodes.any(func(o: Variant) -> bool: return is_instance_valid(o) and q.global_position.distance_squared_to((o as Node3D).global_position) < 9.0))
 	var n: int = (f.rafts as Array).size()
 	while nodes.size() < n:
 		var o := LogRaft.new(int(f.id) + nodes.size() * 77)

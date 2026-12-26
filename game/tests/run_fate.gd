@@ -264,6 +264,8 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 		for i: int in Q.towns[w.id].real.keys():
 			Q._fold(Q.towns[w.id], i, true)
 	w.erase("lots")
+	w.erase("streets")
+	w.erase("acres")
 	w.asked_lots = 0
 	w.erase("masonry")
 	F._leave(w)

@@ -107,11 +107,8 @@ func _alone() -> void:
 			var p := c + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * r
 			if at == Vector3.INF and Dockside._floats(p, 0.0, 60.0, 8.0) and Dockside._floats(p, PI * 0.5, 60.0, 8.0):
 				at = Vector3(p.x, G.world.water_level(p.x, p.z), p.z)
-	for k: String in ["brig", "galleon", "indiaman3", "liner74", "liner1"]:
-		if not Shipwright.PLANS.has(k):
-			continue
-		var far := maxf(1.0, float(Shipwright.PLANS[k].l) / 24.0)
-		_face(at + Vector3(20, 4, 14) * far, at)
+	for k: String in ["brig", "galleon"]:
+		_face(at + Vector3(20, 4, 14), at)
 		await T.sec(4.0)
 		var s := Shipwright.spawn(k, Transform3D(Basis.IDENTITY, at + Vector3(0, float(Dockside.LINE.get(k, 0.5)), 0)), 3)
 		s.freeze = true
@@ -119,11 +116,10 @@ func _alone() -> void:
 		G.sky.time = floorf(G.sky.time) + 0.45
 		await _still("судно %s" % k, true, s)
 		var decks: Array = Shipwright.PLANS[k].decks
-		print("   пушек %d, деталей %d" % [s.parts.filter(func(p: Build.Piece) -> bool: return p.item == "cannon").size(), s.parts.size()])
-		for i: int in [decks.size() - 1, decks.size() / 2, 0]:
-			_face(s.global_transform * Vector3(0.9, float(decks[i]) + 0.2, 3.0), s.global_transform * Vector3(0, float(decks[i]) + 1.6, -6.0))
+		for i: int in [decks.size() - 1, 0]:
+			_face(s.global_transform * Vector3(0.9, float(decks[i]) + 1.9, 3.0), s.global_transform * Vector3(0, float(decks[i]) + 1.6, -6.0))
 			await T.sec(3.0)
-			await _still("%s палуба %d" % [k, i], true, s)
+			await _still("%s %s" % [k, "трюм" if i == 0 else "палуба"], true, s)
 		s.lost = true
 		s.queue_free()
 
@@ -203,20 +199,10 @@ func _still(what: String, deep := false, only: Node = null) -> void:
 			print("   рейс %s: %s %s, до глаз %.0f м" % [q.get("plan", "?"), q.get("leg", "?"), q.get("slot", "?"), (q.ship as Node3D).global_position.distance_to(G.player.global_position)])
 	await T.shot("sp_%s_%s" % [OS.get_environment("TAG"), what.replace(" ", "_")])
 	print("   из них плоского на экране: %d вызовов" % RenderingServer.viewport_get_render_info(T.get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
-	var why := {}
-	for q: Variant in G.build.parts.values():
-		if q.node is Fitted and q.node.is_visible_in_tree():
-			var k := "%s краска %s открыто %s углов %d поодаль %s подробность %d" % [q.item, q.data.has("paint"), q.data.get("open", false), q.data.poly.size(), not q.node.afar().is_empty(), G.build._regions[q.rk].lod]
-			why[k] = int(why.get(k, 0)) + 1
-	print("   окна и двери своими узлами: ", why)
 	if deep and _letters.contains("h"):
 		await _faces()
 	if deep and _letters.contains("t"):
 		await _twin(what)
-	if deep and _letters.contains("g"):
-		await _ground(what)
-	if deep and _letters.contains("q"):
-		await _houses(what)
 	if deep and _letters.contains("v"):
 		var by := {}
 		var part := {}
@@ -297,19 +283,6 @@ func _twin(what: String) -> void:
 			Shade.cast(n, true, true)
 			B.add_child(n)
 			old.append(n)
-	var frames := []
-	for k: Vector3i in B._regions:
-		for id: int in B._regions[k].ids:
-			var o: Variant = B.parts[id].node
-			if o is Fitted and o._frame and o.is_visible_in_tree() and not o._frame.layers & Shade.LAYER:
-				frames.append(o._frame)
-				Shade.cast(o._frame, true)
-	var homes := []
-	for t: Variant in G.folk.quarter.towns.values():
-		for m: String in t.mm:
-			if m.begins_with("~"):
-				homes.append([t.mm[m].multimesh, t.mm[m].multimesh.mesh])
-				t.mm[m].multimesh.mesh = Quarter.model(m.trim_prefix("~").get_slice("#", 0))[1]
 	for n in hid:
 		n.set_meta("was", n.visible)
 		n.visible = false
@@ -325,10 +298,6 @@ func _twin(what: String) -> void:
 	cam.far = nf.y
 	for n in old:
 		n.queue_free()
-	for n: MeshInstance3D in frames:
-		Shade.cast(n, false)
-	for q: Array in homes:
-		q[0].mesh = q[1]
 	for n in hid:
 		n.visible = n.get_meta("was")
 	await _now()
@@ -418,57 +387,3 @@ func _signs() -> void:
 		print("   значки %s: %d вызовов" % [["прежние", "одной сеткой"][i], RenderingServer.viewport_get_render_info(v.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
 		out.append(v.get_texture().get_image())
 	_diff("значки", out[0], out[1])
-
-
-## Модели домов города со ступенями и без них на одном застывшем кадре.
-func _houses(what: String) -> void:
-	var a: Array = await _pic()
-	var ca: Array = await _now()
-	var all := []
-	for t: Variant in G.folk.quarter.towns.values():
-		for n: MultiMeshInstance3D in t.mm.values() + t.fine.values() + t.far.values().map(func(q: Dictionary) -> Variant: return q.node).filter(func(q: Variant) -> bool: return is_instance_valid(q)):
-			var m := n.multimesh.mesh
-			if n.layers & 1 and m is ArrayMesh and m.get_surface_count() == 1:
-				all.append([n.multimesh, m])
-	var bare := {}
-	for q: Array in all:
-		if not bare.has(q[1]):
-			bare[q[1]] = ArrayMesh.new()
-			(bare[q[1]] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (q[1] as ArrayMesh).surface_get_arrays(0))
-		q[0].mesh = bare[q[1]]
-	var cb: Array = await _now()
-	var b: Array = await _pic()
-	print("   дома города без ступеней: %d вызовов %.1f тыс, со ступенями: %d вызовов %.1f тыс" % [cb[0], cb[1] / 1000.0, ca[0], ca[1] / 1000.0])
-	_diff(what + " дома", a[0], b[0])
-	for q: Array in all:
-		q[0].mesh = q[1]
-	await _now()
-
-
-## Сколько стоит земля: куски под поверхностью (пещеры) и на виду, отдельно мелкие клетки под ногами и дальние плитки.
-func _ground(what: String) -> void:
-	var by := {}
-	var L: Terrain = G.terrain
-	for k: Vector3i in L._chunks:
-		var c: Dictionary = L._chunks[k]
-		for q: Dictionary in [c] + (c.get("parts", {}) as Dictionary).values():
-			var n: Variant = q.get("mi")
-			if not is_instance_valid(n) or not (n as Node3D).is_visible_in_tree():
-				continue
-			var box := (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
-			var low := INF
-			for x in 5:
-				for z in 5:
-					low = minf(low, G.world.height(lerpf(box.position.x, box.end.x, x / 4.0), lerpf(box.position.z, box.end.z, z / 4.0)))
-			(by.get_or_add("кусок под землёй" if box.end.y < low - 0.5 else "кусок на виду, видов земли %d" % (n as MeshInstance3D).mesh.get_surface_count(), []) as Array).append(n)
-			for o: Node in n.get_children():
-				if o is GeometryInstance3D:
-					(by.get_or_add("мелочь куска " + str(o.name).rstrip("0123456789-_@").get_slice("@", 0), []) as Array).append(o)
-	for t: Node in L._tiles.values():
-		(by.get_or_add("дальние плитки", []) as Array).append(t)
-	var a := await _pic()
-	await _table("земля", by, [], 0)
-	if by.has("кусок под землёй"):
-		_see(by["кусок под землёй"], false)
-		_diff(what + " без подземных кусков", a[0], (await _pic())[0])
-		_see(by["кусок под землёй"], true)

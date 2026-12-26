@@ -34,6 +34,14 @@ static func of(v: Dictionary, home: Vector3) -> Dictionary:
 			var x := (6.6 if i % 2 else 7.4) * 0.5 - 0.82
 			way = [Vector3(x - 0.75, step * floor_, 5.1), Vector3(x, step * floor_, 5.1), Vector3(x, 0, 5.1), Vector3(1.2, 0, 3.6)]
 		way.append_array([Vector3(0, 0, 0.9), Vector3(0, -0.1, -1.3)] as Array[Vector3])
+	elif (v.get("yards", {}) as Dictionary).has(str(i)):
+		var id := Houses.id_of(v.yards[str(i)])
+		var fore := Houses.fore(id)
+		if Houses.BOOK[id].has("lift"):
+			var up := float(Houses.BOOK[id].lift)
+			way = [Vector3(0, 0, 0.9), Vector3(0, 0, 0.1 - fore), Vector3(0, -up - 0.1, -fore - 2.0), Vector3(0, -up - 0.3, -fore - 2.7)]
+		else:
+			way = [Vector3(0, 0, 0.9), Vector3(0, 0, -maxf(0.4, fore - 0.2)), Vector3(0, -0.1, -fore - 1.4)]
 	elif str(v.style) == "stilt" and k == "house":
 		way = [Vector3(0, 0, 0.9), Vector3(0, 0, -0.25), Vector3(0, -1.76, -2.1), Vector3(0, -1.9, -2.8)]
 	elif k in ["tall", "tower3", "manor"] or raised:
@@ -59,6 +67,11 @@ static func of(v: Dictionary, home: Vector3) -> Dictionary:
 		out.append(f * p)
 	var last := out[-1]
 	out[-1].y = clampf(G.world.surface(last.x, last.z, last.y + 1.5), last.y - 1.2, last.y + 0.5) + 0.05
+	var yard: Dictionary = v.get("yards", {})
+	if yard.has(str(i)):
+		var s := Houses.size(Houses.id_of(yard[str(i)]))
+		var mid := f.affine_inverse() * (home * Vector3(1, 0, 1) + Vector3(0, f.origin.y, 0))
+		return {"f": f, "door": door.id, "way": out, "deep": s.y - 0.4, "half": s.x * 0.5 - 0.3, "y": 0.0, "mid": mid.x}
 	return {"f": f, "door": door.id, "way": out, "deep": float(DEEP.get(k, 4.2)), "half": float(HALF.get(k, 2.1)), "y": step * floor_ if stone else 0.0}
 
 
@@ -102,7 +115,7 @@ static func _door(at: Vector3) -> Build.Piece:
 ## В своей ли комнате точка.
 static func inside(d: Dictionary, p: Vector3) -> bool:
 	var q := (d.f as Transform3D).affine_inverse() * p
-	return q.z > 0.1 and q.z < float(d.deep) and absf(q.x) < float(d.half) and q.y > float(d.y) - 0.8 and q.y < float(d.y) + 1.9
+	return q.z > 0.1 and q.z < float(d.deep) and absf(q.x - float(d.get("mid", 0.0))) < float(d.half) and q.y > float(d.y) - 0.8 and q.y < float(d.y) + 1.9
 
 
 ## Дорога наружу с того места, где стоит p: из комнаты - вся, с галереи или лестницы - остаток.

@@ -381,7 +381,7 @@ func _take_me() -> void:
 		me = false
 		return
 	me = true
-	p.carried()
+	p.set_physics_process(false)
 
 
 func _free_me(at: Vector3) -> void:

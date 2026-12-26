@@ -15,14 +15,9 @@ const EYE := 13.0  # ночью замечают отсюда
 const EYE_DAY := 34.0
 const NIGHT := 21.3
 const DAWN := 4.4
-const JAIL := 4.0  # суток в остроге за чужие суда и грабёж
-const WORK := 2.0  # и отработки, где острога нет
-const FORGIVE := 25  # с таким именем игрока его людям прощают
 const LEND := 1.5  # столько суток земляк ждёт дела, потом уходит домой
 
 var now: Dictionary = {}  # {kind: boats/raid, v, side, home, stage: out/wait/do/back, k - прошли, at, from, start, got, cut, saw, n, last}
-var caught: Array = []  # пойманные: {v, t - когда выпустят, m - запись человека}. Кто в остроге, тот ещё и в v.convicts
-var _toil: Dictionary = {}  # кто отрабатывает и на виду: ключ -> тело
 var _s: WeakRef
 var _own: Dictionary = {}  # отряд глазами Warrior: чей он и где его огонь
 var _men: Dictionary = {}  # номер -> [человек, тело], пока бьются
@@ -170,13 +165,6 @@ func where() -> Vector3:
 
 
 func note() -> String:
-	if caught.is_empty():
-		return _word()
-	var held := Lang.t("Под стражей: %s, выпустят %s") % [names(caught.map(func(c: Dictionary) -> Dictionary: return c.m)), LogTrip.when(float(caught[0].t))]
-	return held if not on() else _word() + ". " + held
-
-
-func _word() -> String:
 	if not on():
 		return ""
 	var v := town(now)
@@ -197,8 +185,6 @@ func tick() -> void:
 			m.erase("foray")
 		if m.has("deed") and not m.has("foray") and (m.deed.has("done") or G.sky.time > float(m.deed.until)):
 			_part(m)
-	_serve()
-	_known()
 	if not on():
 		return
 	var sec := maxf(0.0, G.sky.time - float(now.last)) * Sky3D.DAY
@@ -291,11 +277,10 @@ func _numbers(list: Array) -> void:
 	var win := list.size() * 1.3 * G.rng.randf_range(0.6, 1.4) > foes * (1.0 + 0.35 * Folk.tier(v))
 	if win:
 		Kin.lose(v, G.rng.randi() % 2 if int(v.pop) >= 6 else 0, War.FEW, "raid")
-	else:
-		if list.size() > NEED and G.rng.randf() < War.FATAL:
-			_dead(list.pop_back())
-		if list.size() > NEED:
-			_seize(list[-1], null)
+	elif list.size() > NEED and G.rng.randf() < War.FATAL:
+		var m: Dictionary = list[-1]
+		(_s.get_ref() as Squad).mates.erase(m)
+		G.say(Lang.t("%s погиб в набеге") % m.name, "bad")
 	_done(win)
 
 
@@ -419,13 +404,9 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 		spot = {"ship": v, "e": signf(o.x) if absf(o.x) > 0.1 else 1.0, "z": clampf(o.z, -v._len * 0.28, v._len * 0.28) + ((i / maxi(1, ships.size())) % 3 - 1) * 1.6, "n": 0}
 		_spots[key] = spot
 	var side := v.global_basis.x * float(spot.e)
-	if not spot.has("x"):
-		spot.x = _skin(v, float(spot.e), float(spot.z))
-	var edge := v.global_transform * Vector3(float(spot.e) * float(spot.x), 0, float(spot.z))
-	var goal := edge + side * 0.52
+	var goal := v.global_transform * Vector3(float(spot.e) * (v._wide * 0.5 + 0.35), 0, float(spot.z))
 	var d := (goal - q.global_position) * Vector3(1, 0, 1)
-	# Упёрся в обшивку или в соседа рядом с местом - рубит отсюда.
-	if d.length() > (0.75 if q.is_on_wall() else 0.3):
+	if d.length() > 1.3:
 		b.bound = Vector3.INF  # к борту по воде, а не в обход
 		q.state = "walk"
 		return [d.normalized(), 1.9]
@@ -437,7 +418,7 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 	_beat[key] = sec
 	q._work = 0.0
 	spot.n = int(spot.n) + 1
-	var at := edge
+	var at := goal - side * 0.35
 	at.y = maxf(q.global_position.y + 0.5, G.water.level(at))
 	G.snd.any("chop", 3, at, 0.0)
 	Fx.burst(at, Color("b98a58"), 5, 1.6, 0.04)
@@ -445,18 +426,7 @@ func _hew(b: Mate, q: Person, i: int) -> Array:
 		spot.n = 0
 		_breach(v, float(spot.e), float(spot.z))
 		spot.z = clampf(float(spot.z) + 1.8, -v._len * 0.3, v._len * 0.3)
-		spot.erase("x")
 	return [Vector3.ZERO, 0.0]
-
-
-## Где у воды кончается обшивка: к корме и носу корпус уже, чем посередине.
-static func _skin(v: Vehicle, e: float, z: float) -> float:
-	var inv := v.global_transform.affine_inverse()
-	var mid := v.global_transform * Vector3(0, 0, z)
-	mid.y = G.water.level(mid) + 0.25
-	var y := (inv * mid).y
-	var h := G.ray(v.global_transform * Vector3(e * (v._wide * 0.5 + 2.0), y, z), v.global_transform * Vector3(0, y, z), G.LAYER_VEHICLE)
-	return absf((inv * (h.position as Vector3)).x) if not h.is_empty() and h.collider == v else v._wide * 0.5
 
 
 ## Дыра у самой ватерлинии с этого борта. Довольно дыр - судно считают конченным.
@@ -540,16 +510,10 @@ func _fought(win: bool) -> void:
 	var s: Squad = _s.get_ref()
 	var back := _men.values()
 	_men = {}
-	# Кто остался лежать, того и схватили; двоих, не больше.
-	var hurt := back.filter(func(e: Array) -> bool: return is_instance_valid(e[1]) and not (e[1] as Person).dead and (e[1] as Person).brain is War.Warrior and ((e[1] as Person).brain as War.Warrior).down)
-	if hurt.is_empty() and back.size() > NEED:
-		hurt = [back[-1]]
 	for e: Array in back:
 		var q: Variant = e[1]
 		if not is_instance_valid(q) or (q as Person).dead:
 			_dead(e[0])
-			continue
-		if not win and on() and e in hurt.slice(0, 2) and _seize(e[0], e[1]):
 			continue
 		var b := Mate.new()
 		b.m = e[0]
@@ -616,7 +580,6 @@ func _close() -> void:
 	_beat.clear()
 	for m: Dictionary in s.mates:
 		if m.has("foray"):
-			m.was = m.foray
 			m.erase("foray")
 			if m.has("deed"):
 				m.deed.done = true
@@ -642,205 +605,6 @@ func _answer(d: Dictionary) -> void:
 		G.folk.gossip.bad(v, "fleet", 34, false, info.merged({"ship": true}))
 	if d.has("fight"):
 		G.folk.gossip.bad(v, "steal", 34, false, info.duplicate())
-	# Лица запомнили: этих людей туда больше не пустят, пока игрок не вернёт себе имя.
-	for m: Dictionary in (_s.get_ref() as Squad).mates + caught.map(func(c: Dictionary) -> Dictionary: return c.m):
-		if m.get("was", 0) == d.id:
-			m.barred = v.id
-			m.shame = v.id
-
-
-# --- пойманные
-
-
-static func _key(m: Dictionary) -> String:
-	return "%s:%d" % [m.get("from", m.get("village", "")), int(m.index)]
-
-
-## Схватили на месте. Своя деревня с этой воюет - за человека не судят, он уходит со всеми. Иначе острог, а нет его - отработка.
-func _seize(m: Dictionary, q: Person) -> bool:
-	if now.side == "foe":
-		return false
-	var s: Squad = _s.get_ref()
-	var v := town(now)
-	var jail: bool = v.has("prison")
-	var c := {"v": v.id, "t": G.sky.time + (JAIL if jail else WORK), "m": m}
-	s.mates.erase(m)
-	m.erase("foray")
-	m.was = now.id
-	caught.append(c)
-	if q:
-		q._drop_steps()
-		q._get_up()
-		q.guest = true
-	if jail:
-		var rec := {"index": int(m.index), "from": m.village, "name": m.name, "why": 0, "t": c.t, "mate": true}
-		(v.get_or_add("convicts", []) as Array).append(rec)
-		if q:
-			G.folk.jail.admit(v, rec, q)
-	elif q:
-		_put_to_work(c, q)
-	G.say((Lang.t("%s: %s схвачен и сядет в острог") if jail else Lang.t("%s: %s схвачен и будет отрабатывать")) % [v.name, m.name], "bad")
-	return true
-
-
-func _put_to_work(c: Dictionary, q: Person) -> void:
-	var b := Toiler.new()
-	b.at = G.folk.villages[c.v].fire
-	q.brain = b
-	_toil[_key(c.m)] = q
-
-
-## Срок идёт и без игрока. Кто отрабатывает, того видно, пока деревня живая.
-func _serve() -> void:
-	for c: Dictionary in caught.duplicate():
-		if c.has("eta"):
-			_meet(c)
-			continue
-		var v: Dictionary = G.folk.villages.get(c.v, {})
-		if G.sky.time > float(c.t) or v.is_empty() or v.has("empty"):
-			pardon(_key(c.m))
-			continue
-		var key := _key(c.m)
-		var q: Variant = _toil.get(key)
-		if v.has("prison") and (v.get("convicts", []) as Array).any(func(r: Dictionary) -> bool: return r.has("mate") and _key(r) == key):
-			continue
-		if not G.folk._live.has(v.id):
-			if is_instance_valid(q):
-				G.folk.people.erase(q)
-				(q as Person).queue_free()
-			_toil.erase(key)
-		elif not is_instance_valid(q) and G.folk.villages.has(c.m.village) and Rim.unseen(v.fire):
-			var o := Brain.spawn(G.folk.villages[c.m.village], int(c.m.index), str(c.m.work), (v.fire as Vector3) + Vector3(5, 0.3, 3), Brain.new())
-			o.pname = c.m.name
-			_put_to_work(c, o)
-
-
-## Отбыл, выкупили или простили: снова в отряде. Если это земляк, что шёл на одно дело, - домой.
-func pardon(key: String) -> bool:
-	var s: Squad = _s.get_ref()
-	for c: Dictionary in caught:
-		if _key(c.m) != key or c.has("eta"):
-			continue
-		var v: Dictionary = G.folk.villages.get(c.v, {})
-		var list: Array = v.get("convicts", [])
-		for r: Dictionary in list.duplicate():
-			if r.has("mate") and _key(r) == key:
-				list.erase(r)
-		var m: Dictionary = c.m
-		var at: Vector3 = v.get("p", G.player.global_position)
-		var q: Variant = _toil.get(key)
-		_toil.erase(key)
-		for o: Variant in G.folk.people:
-			if is_instance_valid(o) and (o as Person).brain is Jail.Convict and _key(((o as Person).brain as Jail.Convict).c) == key:
-				q = o
-		m.fed = G.sky.time
-		if m.has("deed"):
-			m.deed.done = true
-		G.say(Lang.t("%s снова на воле и возвращается в отряд") % m.name, "ok")
-		if is_instance_valid(q):
-			caught.erase(c)
-			at = (q as Person).global_position
-			q._get_up()
-			q.tied = false
-			q.collision_layer = G.LAYER_BODY
-			var b := Mate.new()
-			b.m = m
-			b.s = s
-			(q as Person).brain = b
-			(q as Person).state = "idle"
-			m.at = G.arr(at)
-			m.near = G.sky.time
-			s.mates.append(m)
-		else:
-			# Никто не видит, как он вышел: придёт к своим через столько, сколько сюда идти.
-			var to := G.player.global_position if m.job == "follow" or s.depot == Vector3.INF else s.depot
-			c.eta = G.sky.time + G.flat(to - at).length() / 1.6 / Sky3D.DAY
-		return true
-	return false
-
-
-## Подходит к своим издалека и не на глазах. Негде - ждёт следующего случая.
-func _meet(c: Dictionary) -> void:
-	if G.sky.time < float(c.eta):
-		return
-	var s: Squad = _s.get_ref()
-	var m: Dictionary = c.m
-	var to := G.player.global_position if m.job == "follow" or s.depot == Vector3.INF else s.depot
-	var v: Dictionary = G.folk.villages.get(c.v, {})
-	c.shy = int(c.get("shy", 0)) + 1
-	var d := ((v.get("p", to + Vector3(9, 0, 0)) as Vector3) - to) * Vector3(1, 0, 1)
-	var p := LogTrip.aside(_ground(to + d.limit_length(74.0)), G.player.global_position, to, int(c.shy) / 6)
-	if p == Vector3.INF and int(c.shy) < 60:
-		return
-	caught.erase(c)
-	m.at = G.arr(p if p != Vector3.INF else to)
-	m.near = G.sky.time
-	s.mates.append(m)
-	if p == Vector3.INF or G.flat(p - G.player.global_position).length() > 110.0 or not G.folk.villages.has(m.village):
-		return
-	var b := Mate.new()
-	b.m = m
-	b.s = s
-	var q := Brain.spawn(G.folk.villages[m.village], int(m.index), str(m.work), p, b)
-	b.ghost = false
-	q.pname = m.name
-
-
-## Чей это человек: он мог быть и в отряде, и в любой команде игрока.
-static func let_out(key: String) -> void:
-	for s: Squad in [G.folk.squad] + G.folk.fleet.crews():
-		if s.foray.pardon(key):
-			return
-
-
-var _hoot := 0.0
-
-
-## Кого здесь запомнили, тому кричат вслед. Имя игрока поправилось - прощают и его людей.
-func _known() -> void:
-	var s: Squad = _s.get_ref()
-	for m: Dictionary in s.mates:
-		if not m.has("shame"):
-			continue
-		var v: Dictionary = G.folk.villages.get(m.shame, {})
-		if v.is_empty() or v.has("empty") or int(v.rep) >= FORGIVE:
-			if m.get("barred", "") == m.shame:
-				m.erase("barred")
-			m.erase("shame")
-			continue
-		var q := s.person(m)
-		if q == null or G.sky.time < _hoot or not G.folk._live.has(v.id) or G.flat(q.global_position).distance_to(G.flat(v.fire)) > 56.0:
-			continue
-		for o: Person in _guard(v, q.global_position):
-			if o.brain == null and o.global_position.distance_to(q.global_position) < 26.0:
-				_hoot = G.sky.time + 0.25
-				G.snd.say(o, "no")
-				o._yaw = atan2(o.global_position.x - q.global_position.x, o.global_position.z - q.global_position.z)
-				G.say(Lang.t("%s: %s, я тебя узнал! Это ты нас грабил. Вон отсюда") % [o.pname, m.name], "bad")
-				return
-
-
-## Отрабатывает: днём носит брёвна к огню, ночью сидит у него.
-class Toiler extends Brain:
-	var at := Vector3.ZERO
-	var _out := true
-
-	func label(q: Person) -> String:
-		return "%s, %s" % [q.pname, Lang.t("отрабатывает")]
-
-	func drive(q: Person, _dt: float) -> Array:
-		var h := G.sky.hour()
-		var side := Vector3(cos(float(q.index)), 0, sin(float(q.index)))
-		var day := h > 6.0 and h < 19.5
-		var to: Vector3 = at + side * (17.0 if day and _out else 4.6)
-		var v := Brain.to(q, to)
-		if day and v.length() < 1.6:
-			_out = not _out
-			if not _out:
-				G.snd.at("place_wood", q.global_position, -8.0)
-		q._carry("log" if day and not _out else "")
-		q.state = "walk" if v.length() > 1.4 else "sit" if not day else "idle"
-		return [v.normalized(), 1.25] if v.length() > 1.4 else [Vector3.ZERO, 0.0]
 
 
 # --- земляк
@@ -928,12 +692,10 @@ class Walker extends Brain:
 
 
 func save() -> Dictionary:
-	return {"now": now.duplicate(true), "caught": caught.duplicate(true)}
+	return now.duplicate(true)
 
 
 func restore(d: Dictionary) -> void:
-	now = (d.get("now", {}) as Dictionary).duplicate(true)
-	caught = (d.get("caught", []) as Array).duplicate(true)
+	now = d.duplicate(true)
 	_men = {}
-	_toil.clear()
 	_spots.clear()

@@ -674,9 +674,6 @@ func _warden(dt: float) -> void:
 
 ## Отсидел: снова житель. Чужой, которого сюда сдал отряд, тоже остаётся здесь.
 static func freed(v: Dictionary, c: Dictionary) -> void:
-	if c.has("mate"):
-		Foray.let_out(Foray._key(c))  # человек из отряда игрока: ему есть куда возвращаться
-		return
 	var m := {"village": c.get("from", v.id), "index": int(c.index), "name": c.get("name", "")}
 	if c.has("who"):
 		m.who = c.who
@@ -715,7 +712,7 @@ func _man(v: Dictionary, list: Array) -> void:
 	var t := Transform3D(Basis(Vector3.UP, float(v.prison[1])), G.vec(v.prison[0]))
 	for k in list.size():
 		var c: Dictionary = list[k]
-		if men.any(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Convict and is_same((q.brain as Convict).c, c)):
+		if men.any(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Convict and is_same((q.brain as Convict).c, c)):
 			continue
 		var b := Convict.new()
 		b.c = c
@@ -756,9 +753,6 @@ func admit(v: Dictionary, rec: Dictionary, q: Person) -> void:
 
 ## Забрать сидельца в отряд. at - где он окажется.
 func take(v: Dictionary, c: Dictionary, at: Vector3) -> void:
-	if c.has("mate"):
-		Foray.let_out(Foray._key(c))
-		return
 	(v.convicts as Array).erase(c)
 	var q: Person = null
 	for o: Variant in _held.get(v.id, []):

@@ -37,7 +37,7 @@ func tick(dt: float) -> void:
 		var v: Dictionary = G.folk.villages[id]
 		if v.has("empty"):
 			continue
-		if v.has("pubs"):
+		if not halls(v).is_empty():
 			_serve(v)
 		if v.has("sober"):
 			_ward(v)
@@ -93,9 +93,20 @@ static func seats() -> Array[Transform3D]:
 	return out
 
 
+## Залы места: таверны, что поставили сами жители, и те, что стоят в улицах, см. Publics. [[место, поворот]].
+static func halls(v: Dictionary) -> Array:
+	var out: Array = (v.get("pubs", []) as Array).duplicate()
+	for l: Array in v.get("lots", []):
+		if (l[4] as String)[0] == "p" and int(l[6]) != 0 and Ruins.stage(l[4]) < 0:
+			var at := Publics.pub(l[4])
+			if at != Vector3.INF:
+				out.append([G.arr(Quarter.xf(l) * at), float(l[3])])
+	return out
+
+
 func _serve(v: Dictionary) -> void:
 	var h := G.sky.hour()
-	var pubs: Array = v.pubs
+	var pubs := halls(v)
 	for i in pubs.size():
 		var t := _frame(pubs[i])
 		var ok := _stands(v, pubs[i])
@@ -109,7 +120,7 @@ func _serve(v: Dictionary) -> void:
 		if host == null or h < EVENING or h > CLOSE:
 			continue
 		# Гости подходят по одному. Дома остаётся не меньше трети.
-		var free := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._talk <= 0.0 and q.state != "sleep" and (q.seed_v / 5) % pubs.size() == i)
+		var free := G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q.guest and not q.kid and not q.dead and q.brain == null and q._talk <= 0.0 and q.state != "sleep" and (q.seed_v / 5) % pubs.size() == i)
 		var here := guests(t)
 		if free.size() <= here.size() / 2 or here.size() >= seats().size():
 			continue
@@ -130,7 +141,7 @@ func _serve(v: Dictionary) -> void:
 
 ## Кто сидит или идёт в эту таверну.
 static func guests(t: Transform3D) -> Array:
-	return G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Guest and (q.brain as Guest).t.origin.distance_to(t.origin) < 1.0)
+	return G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Guest and (q.brain as Guest).t.origin.distance_to(t.origin) < 1.0)
 
 
 ## Кружка хозяину: греет, веселит, а на четвёртой подряд засыпают прямо за столом.
@@ -216,7 +227,7 @@ func _ward(v: Dictionary) -> void:
 	var ok := _stands(v, v.sober)
 	var near: bool = G.player.global_position.distance_to(t.origin) < 7.0
 	# Местные тоже перебирают: сколько их сегодня, решает ночь.
-	var n := absi(hash([v.id, int(G.sky.time - 0.4)])) % 3 if v.has("pubs") else 0
+	var n := absi(hash([v.id, int(G.sky.time - 0.4)])) % 3 if not halls(v).is_empty() else 0
 	for i in 2:
 		var bunk := t * Transform3D(Basis.IDENTITY, Blueprint.bunk(3 - i) + Vector3(0, 0.20, 0))
 		_keep(v, "bed%d" % i, ok and night and i < n, 80 + absi(hash([v.id, int(G.sky.time - 0.4), i])) % 300, "builder", bunk.origin, func() -> Brain:
@@ -250,11 +261,10 @@ func gather(v: Dictionary) -> void:
 	v.show = G.sky.time + G.rng.randf_range(2.0, 5.0)
 	var list: Array = v.get_or_add("convicts", [])
 	var c: Dictionary
-	var own := list.filter(func(o: Dictionary) -> bool: return not o.has("mate"))  # за грабёж не казнят
-	if own.is_empty():
+	if list.is_empty():
 		c = {"index": 70 + G.rng.randi() % 400, "why": 0, "t": G.sky.time + 1.0}  # пойманный на дороге, не здешний
 	else:
-		c = own[0]
+		c = list[0]
 		list.erase(c)
 	var t := _frame(v.block)
 	var up := Blueprint.DECK + 0.05
