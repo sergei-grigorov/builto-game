@@ -1583,21 +1583,15 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 	var size := Vector2(float(Shipwright.PLANS[k].l), Yard.rib_half(float(Shipwright.PLANS[k].k)) * 1.3)
 	var at := func(p: Vector3) -> Vector3: return Vector3(p.x, G.world.height(p.x, p.z), p.z)
 	var list := []
-	# Полозья под размер судна: под лодку два бревна, под большое - шире, толще и дальше вверх по берегу. Прежние остаются.
-	var wide := clampf(size.y * 0.20, 0.42, 1.5)
-	var up_ := -1 - ceili(maxf(0.0, size.x - 9.0) / 3.6)
-	if not v.get("rails", false) or float(v.get("rails_w", 0.42)) < wide - 0.25 or int(v.get("rails_up", -1)) > up_:
+	if not v.get("rails", false):
 		v.rails = true
-		v.rails_w = maxf(wide, float(v.get("rails_w", 0.42)))
-		v.rails_up = mini(up_, int(v.get("rails_up", -1)))
-		var fat := clampf(0.26 + (wide - 0.42) * 0.14, 0.26, 0.42)
-		for x: float in [-wide, wide]:
-			for i in range(up_, 5):
+		for x: float in [-0.42, 0.42]:
+			for i in range(-1, 5):
 				var a: Vector3 = at.call(o + side * x + d * (i * 3.6 - 1.9))
 				var b: Vector3 = at.call(o + side * x + d * (i * 3.6 + 1.9))
 				var ax := (b - a).normalized()
 				var z := ax.cross(Vector3.UP).normalized()
-				list.append(["log_clean", Transform3D(Basis(ax, z.cross(ax), z), (a + b) * 0.5 + Vector3(0, fat * 0.3, 0)), Vector3(3.9, fat, fat), {"nail": true}])
+				list.append(["log_clean", Transform3D(Basis(ax, z.cross(ax), z), (a + b) * 0.5 + Vector3(0, 0.08, 0)), Vector3(3.9, 0.26, 0.26), {"nail": true}])
 	var top := -100.0
 	if size.x > 8.0:
 		o -= d * (size.x * 0.5 - 4.0)  # большому корпусу место выше по берегу
@@ -1606,9 +1600,7 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 	var base := Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), Vector3(o.x, top + 0.42, o.z))
 	var lift := 0.28 if size.x < Dinghy.SHORT else 0.0  # у лодки скула круглая, подпорка достаёт выше
 	for x: float in [-0.42 * size.y, 0.42 * size.y]:
-		var many := maxi(2, roundi(size.x / 5.0))  # подпорок вдоль борта столько, сколько нужно длине
-		for k_ in many:
-			var zz := lerpf(-0.31, 0.30, float(k_) / (many - 1)) * size.x
+		for zz: float in [-0.31 * size.x, 0.30 * size.x]:
 			var p := base * Vector3(x, lift, zz)
 			var h := p.y - 0.03 - G.world.height(p.x, p.z) + 0.2
 			list.append(["log", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(p.x, p.y - 0.03 - h * 0.5, p.z)), Vector3(h, 0.24, 0.24), {"prop": 1}])
