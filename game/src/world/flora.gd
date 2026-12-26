@@ -11,8 +11,7 @@ var crops: Dictionary = {}  # "x,z" -> {k, p, g рост, w вода}
 var _rock_hp: Dictionary = {}  # id -> сколько ударов осталось
 var chops: Dictionary = {}  # id -> {cut: PackedFloat32Array, node}
 var _near: Dictionary = {}  # Vector2i -> {items, sets, nodes, body}, sets - что где стоит: имя -> числа для MultiMesh
-var _far: Dictionary = {}  # Vector2i -> числа картинок, рисует их все field
-var field := Scape.Field.new("trees", FAR)
+var _far: Dictionary = {}  # Vector2i -> узел
 var _far_wait: Dictionary = {}
 var _grass: Dictionary = {}
 var _grass_wait: Dictionary = {}
@@ -120,7 +119,6 @@ func _process(dt: float) -> void:
 				_build_cell(k)
 			quota -= 1
 	_show()
-	field.flush(_far, self, _at, dt, G.player == null or not G.player.active)
 	_fall(dt)
 	_veil_t -= dt
 	if _veil_t < 0.0 and G.player != null:
@@ -919,8 +917,8 @@ func cleared(box: AABB) -> void:
 	for k: Vector2i in _far.keys():
 		var c := Vector3((k.x + 0.5) * FAR, box.position.y + 1.0, (k.y + 0.5) * FAR)
 		if box.grow(FAR).has_point(c):
+			_far[k].queue_free()
 			_far.erase(k)
-			field.touch()
 	if G.player:
 		_far_around(G.player.global_position)
 
@@ -997,8 +995,8 @@ func _far_around(p: Vector3) -> void:
 	var r := far_rings()
 	for k: Vector2i in _far.keys():
 		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > r:
+			_far[k].queue_free()
 			_far.erase(k)
-			field.touch()
 	for dx in range(-r, r + 1):
 		for dz in range(-r, r + 1):
 			var k := Vector2i(c.x + dx, c.y + dz)
@@ -1076,8 +1074,11 @@ func _far_done(k: Vector2i, b: PackedFloat32Array) -> void:
 	if _far_late.has(k):
 		_far_late.erase(k)
 		_ask_far(k)
-	_far[k] = b
-	field.touch()
+	if _far.has(k):
+		_far[k].queue_free()
+	var n := Scape.node(b, "trees") if not b.is_empty() else MultiMeshInstance3D.new()
+	add_child(n)
+	_far[k] = n
 
 
 # --- поиск и сбор
