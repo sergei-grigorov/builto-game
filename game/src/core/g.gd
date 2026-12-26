@@ -553,6 +553,12 @@ const PAINTS: Dictionary = {
 	"rock": {"ground": "ground", "noise_map": "noise", "lumps": "lumps"},
 	"terrain_far": {"ground": "ground", "noise_map": "noise"},
 	"water": {"noise_map": "noise"},
+	"water_hull": {"noise_map": "noise"},
+	"water_mid": {"noise_map": "noise"},
+	"water_mid_hull": {"noise_map": "noise"},
+	"water_mid_thick": {"noise_map": "noise"},
+	"water_far": {"noise_map": "noise"},
+	"water_far_thick": {"noise_map": "noise"},
 	"bilge": {"noise_map": "noise"},
 	"lava": {"noise_map": "noise"},
 	"sky": {"clouds": "clouds"},
@@ -592,8 +598,9 @@ static func mat(name: String) -> ShaderMaterial:
 				m.set_shader_parameter("reach", 34.0)
 			"ink:hand":
 				m.set_shader_parameter("width", 1.15)
-		# Плотное рисуем спереди назад, насколько это известно заранее: руки, вещи, земля под ними, даль. Закрытую точку видеочип не считает.
-		m.render_priority = 10 if name.ends_with(":hand") else -20 if base in ["turf", "bare", "edge", "rock", "terrain"] else -30 if base == "terrain_far" else 0
+		# Плотное рисуем спереди назад, насколько это известно заранее: руки, вещи, земля под ними, глубокая вода, даль. Закрытую точку
+		# видеочип не считает. Движок начинает с меньших чисел.
+		m.render_priority = -10 if name.ends_with(":hand") else 20 if base in ["turf", "bare", "edge", "rock", "terrain"] else 30 if base.ends_with("_thick") else 40 if base == "terrain_far" else 0
 		_mats[name] = m
 		if INK.has(name) and opt.get("ink", false):
 			m.next_pass = mat(INK[name])

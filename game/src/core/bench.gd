@@ -10,7 +10,6 @@ var _same := ""  # «как есть»: повторяется в начале, 
 var _empty := ""
 const WALLS: Array[String] = ["house", "built", "multi:built"]
 const GOODS: Array[String] = ["solid", "solid:skin"]
-const WATERS: Array[String] = ["water:near", "water:mid", "water:far", "water:sea"]
 const PLANTS: Array[String] = ["multi", "multi:plain", "multi:grass", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
 
 var _steps: Array = []
@@ -78,6 +77,7 @@ func _ready() -> void:
 			return func() -> void: G.sky.apply_quality()],
 		[Lang.t("без интерфейса"), func() -> Callable: return _hide([G.hud.pad])],
 		[Lang.t("без заслонов"), _bared],
+		[Lang.t("прежний порядок рисования"), _backwards],
 		[Lang.t("сетки вчетверо грубее"), func() -> Callable:
 			get_viewport().mesh_lod_threshold = 4.0
 			return func() -> void: get_viewport().mesh_lod_threshold = 1.0],
@@ -94,7 +94,7 @@ func _ready() -> void:
 		[Lang.t("без воды"), func() -> Callable: return _hide(_water())],
 		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
 		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"]), PAINT],
-		[Lang.t("вода одним цветом"), func() -> Callable: return _recut(WATERS, _plain), PAINT],
+		[Lang.t("вода одним цветом"), func() -> Callable: return _bony(Water.PAINTS), PAINT],
 		[Lang.t("дно под водой одним цветом"), func() -> Callable: return _recut(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"], _bed), PAINT],
 		[_same, func() -> Callable: return Callable(), PAINT],
 		[Lang.t("постройки одним цветом"), func() -> Callable: return _flat(WALLS), PAINT],
@@ -195,11 +195,6 @@ func _recut(names: Array, change: Callable) -> Callable:
 			G.mat(n).shader = was[n]
 
 
-## Вода с теми же вершинами, краем и просветом, но без счёта в точке.
-static func _plain(code: String) -> String:
-	return code.left(code.find("void fragment() {")) + "void fragment() {\n\tALBEDO = vec3(0.05, 0.2, 0.3);\n\tALPHA = 0.9 * step(-0.022, way.x) * step(gone, 0.001);\n}"
-
-
 ## Земля ниже моря - одним цветом, выше - как была.
 static func _bed(code: String) -> String:
 	return code.replace("void fragment() {", "void fragment() {\n\tif (place.y < -0.15) {\n\t\tALBEDO = vec3(0.2, 0.2, 0.1);\n\t} else {") + "\n}"
@@ -229,6 +224,16 @@ func _still() -> Callable:
 		for n: Variant in off:
 			if is_instance_valid(n):
 				n.set_physics_process(true)
+
+
+## Как рисовалось прежде: сперва даль, потом земля, вещи и руки. Закрытое при этом красится зря, если видеочип сам его не отсеет.
+static func _backwards() -> Callable:
+	var turn := func() -> void:
+		for m: ShaderMaterial in G._mats.values():
+			if absi(m.render_priority) in [10, 20, 30, 40]:
+				m.render_priority = -m.render_priority
+	turn.call()
+	return turn
 
 
 ## Что за стенами - тоже рисовать.
