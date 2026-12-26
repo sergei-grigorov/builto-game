@@ -366,7 +366,7 @@ static func bye() -> void:
 	Sight._tri.clear()
 	Shaped._moulds.clear()
 	Shaped._baked.clear()
-	Throng._figure.clear()
+	Figures.clear()
 	Quarter._arrays.clear()
 	Ruins._kept.clear()
 	Ores._lumps.clear()

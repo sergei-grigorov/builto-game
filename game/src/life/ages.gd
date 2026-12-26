@@ -132,8 +132,7 @@ static func size_now(v: Dictionary) -> int:
 	var end := Fate.doom(v)
 	if end < 0.0:
 		return clampi(int(limit(v) * 0.62), 7, 21)
-	var least: int = [6, 9, 14, 18][mini(3, Layout.tier(v))] if v.has("hist") else 6
-	return clampi(least + int(minf(G.sky.time, end) * pace(v)), mini(least, limit(v)), limit(v))
+	return clampi(6 + int(minf(G.sky.time, end) * pace(v)), 6, limit(v))
 
 
 static func souls(v: Dictionary) -> int:
@@ -147,8 +146,6 @@ static func found(v: Dictionary, most := 100000) -> void:
 	if v.has("laying"):
 		_lay(v, most)
 		return
-	if not v.born and Layout.fits(v):
-		F.quarter.lay_out(v)
 	v.born = true
 	v.last = G.sky.time
 	if v.get("want") is int or v.get("want") is float:
@@ -163,9 +160,9 @@ static func found(v: Dictionary, most := 100000) -> void:
 	if n < int(v.full):
 		F._start_next(v)
 	clock = -1.0
-	Kin.found(v, Layout.souls(v) if v.has("hist") else mini(F.homes(v) * 2, 24))
+	Kin.found(v, mini(F.homes(v) * 2, 24))
 	if (v.done as Array).size() >= int(v.full) or (v.done as Array).size() == n:
-		Kin.found(v, 0, mini(int(v.pop) / 4, 12))
+		Kin.found(v, 0, int(v.pop) / 4)
 		v.ready = true
 		v.erase("full")
 	v.laying = "found"

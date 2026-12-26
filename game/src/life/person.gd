@@ -328,7 +328,37 @@ var _mark_t := 0.0
 var _trod := 0.0  # сколько прошёл с прошлой отметки на тропе
 
 
+var snap := false  # только что появился вместо фигурки: сразу в нужной позе, без замаха
+var _veiled := false
+var _idle_t := 0.0
+
+
+## Под палубой, куда игрок не заглядывает: не рисуется и не двигает руками, а дело делает по-прежнему.
+func veil(on: bool) -> void:
+	if on == _veiled:
+		return
+	_veiled = on
+	visible = not on
+	snap = not on
+	if not on:
+		reset_physics_interpolation()
+
+
 func _physics_process(dt: float) -> void:
+	if _veiled:
+		if brain is Mate and (brain as Mate).riding():
+			_idle_t += dt
+			if (Engine.get_physics_frames() + get_instance_id()) % 8 != 0:
+				return
+			dt = _idle_t
+			_idle_t = 0.0
+			brain.drive(self, dt)
+			rotation.y = _yaw
+			if brain.done:
+				veil(false)
+				_free_will()
+			return
+		veil(false)
 	var off := global_position.distance_squared_to(G.player.global_position) > Creature.FAR_OFF * Creature.FAR_OFF
 	if off:
 		_acc += dt
@@ -1642,14 +1672,14 @@ func _at_home() -> Dictionary:
 			me += 1
 	if me == 1:
 		for f in G.fires.list:
-			if (f.kind == "stove" or f.flue > 0.0) and f.global_position.distance_to(home) < 4.5 and absf(f.global_position.y - home.y) < 1.7:
+			if f.kind == "stove" and f.global_position.distance_to(home) < 4.5 and absf(f.global_position.y - home.y) < 1.7:
 				var out := -f.global_basis.z
 				return {"p": Vector3(f.global_position.x, f.global_position.y + 0.02, f.global_position.z) + out * 1.05, "yaw": atan2(out.x, out.z), "do": "work"}
 	for id in G.build.structure.near(home, 4.0):
 		var q: Build.Piece = G.build.parts.get(id)
 		if q == null or absf(q.xf.origin.y - home.y) > 1.7:
 			continue
-		if (me == 0 or me > 1) and q.item in ["chair", "bench"]:
+		if me == 0 and q.item == "chair":
 			var f := q.xf.basis.z
 			var at := q.xf.origin - Vector3(0, q.size.y * 0.5 - 0.10, 0)
 			if _vacant(at):
@@ -2107,7 +2137,8 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	_work += dt
 	var a := clampf(sp / 0.9, 0.0, 1.0)
 	var run := clampf((sp - 2.2) / 2.2, 0.0, 1.0)
-	var k := 1.0 - exp(-dt * 14.0)
+	var k := 1.0 if snap else 1.0 - exp(-dt * 14.0)
+	snap = false
 	var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
 	var leg := 0.65
 	var swing := lerpf(0.55, 0.95, run) * lerpf(0.6, 1.0, a)

@@ -1195,7 +1195,7 @@ func _hold(t: Dictionary, s: Vehicle) -> void:
 func slain(t: Dictionary, s: Vehicle) -> void:
 	t.blood = int(t.get("blood", 0)) + 1
 	var left := (_men.get(t.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead)
-	if not left.is_empty():
+	if not left.is_empty() or G.folk.deckhands.left(s) > 0:
 		return
 	var v: Dictionary = G.folk.villages[t.from]
 	Kin.lose(v, int(t.blood), 1, "player")
@@ -1240,6 +1240,9 @@ class Hand extends Brain:
 	var at := Vector3.ZERO
 	var helm := false
 	var trip: Dictionary
+	var turn := 0.0  # куда повёрнут на палубе
+	var doing := ""  # каким движением занят
+	var rest := ""  # сидит или спит
 	var _beat := 0.0
 
 	func label(q: Person) -> String:
@@ -1283,7 +1286,7 @@ class Hand extends Brain:
 					G.say(Lang.t("%s: вот это по-нашему! Команда доверяет тебе больше") % q.pname if float(q.village.bond) < Harbor.TRUST else Lang.t("%s: ты нам как свой") % q.pname, "ok")))
 		a.list.append(Acts.act(Lang.t("Позвать в отряд"), "coin", "", 0.0, func() -> void:
 			var no := G.folk.squad.can_hire(q)
-			if G.folk.squad.mates.size() >= Squad.MOST:
+			if Complement.crowded(G.folk.squad):
 				G.say(no, "bad")
 			elif float(q.village.get("bond", 0.0)) < Harbor.TRUST or not Squad.willing(q) and G.rng.randf() < 0.5:
 				if float(q.village.get("bond", 0.0)) >= Harbor.TRUST:
@@ -1364,10 +1367,14 @@ class Hand extends Brain:
 			q._yaw = atan2(-d.x, -d.z)
 			return [Vector3.ZERO, 0.0]
 		tool = ""
-		q._yaw = ship.global_rotation.y
+		q._yaw = ship.global_rotation.y + turn
 		var small := ship._len < 6.5
 		q.state = "sit" if small else "work" if helm else "idle"
-		task = "helm" if helm and not small else ""
+		task = "helm" if helm and not small else doing
+		if rest != "" and not small:
+			q.state = rest
+		elif doing != "":
+			q.state = "work"
 		if small:
 			# В лодке один на вёслах, спиной к носу, другой у румпеля.
 			var seat := Dinghy.post(ship, 0 if helm else 1)

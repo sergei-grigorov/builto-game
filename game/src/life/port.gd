@@ -148,7 +148,7 @@ static func quoins(w: float, d: float, y: float, h: float, off := 0.0) -> Array:
 
 
 ## Городской дом: каменный низ, штукатуреный верх, черепица. front смотрит в -z.
-static func house(w: float, d: float, floors: int, paint: String, shop := false, no := 0) -> Array:
+static func house(w: float, d: float, floors: int, paint: String, shop := false) -> Array:
 	const H := 2.8
 	const T := 0.32
 	var out := []
@@ -207,20 +207,8 @@ static func house(w: float, d: float, floors: int, paint: String, shop := false,
 		# Навес над прилавком.
 		out.append(["sailcloth", Transform3D(Basis(Vector3.RIGHT, -0.34), Vector3(w * 0.3, 2.35, -d * 0.5 - 0.62)), Vector3(1.9, 0.05, 1.3), {"paint": "c94f3a", "awn": 0}])
 		out.append(_p("table", Vector3(w * 0.3, 0.38, -d * 0.5 - 0.75), Vector3(1.3, 0.76, 0.7)))
-	var win := w * 0.30
-	for f in floors:
-		# Внизу кухня с очагом или лавка, выше спальни. По лестнице у задней стены входят на каждый этаж.
-		var holes := []
-		for e: float in [-1.0, 1.0]:
-			holes.append_array([[e * win, -d * 0.5, 0.84, 0.95, 2.15], [e * win, d * 0.5, 0.84, 0.95, 2.15], [e * w * 0.5, 0.0, 0.84, 0.95, 2.15]])
-		if f > 0 and w > 5.6:
-			holes.append([0.0, -d * 0.5, 0.84, 0.95, 2.15])
-		var room := {"c": Vector3(0, f * H + 0.07 * float(f > 0), 0), "half": Vector2(w, d) * 0.5 - Vector2(T, T), "holes": holes, "high": H - 0.14, "use": "bed" if f > 0 else "shop" if shop else "live", "upstairs": floors > 1}
-		if floors > 1:
-			room.hatch = Vector2(w * 0.5 - T - 0.52, d * 0.5 - T - 0.55)
-		if f == 0:
-			room.door = Vector3(0, 0, -d * 0.5)
-		out.append_array(Rooms.fit(room, "town", 1, no + f * 7, T))
+	else:
+		out.append_array(_move(Blueprint.interior(w, d, 0, T), Transform3D(Basis.IDENTITY, Vector3(0, 0, 0))))
 	return out
 
 

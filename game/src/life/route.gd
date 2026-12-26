@@ -44,10 +44,6 @@ static func yards(v: Dictionary, at: Vector3) -> Array:
 			var s := Quarter.size_of(l[4]) * 0.5
 			var xf := Transform3D(Basis(Vector3.UP, l[3]), Vector3(l[0], l[1], l[2]))
 			out.append([xf.affine_inverse(), s.x + 0.2, s.y + 0.2, xf])
-	for a: Array in v.get("acres", []):
-		if int(a[5]) == 0 and absf(float(a[0]) - at.x) < LOOK * 0.6 and absf(float(a[1]) - at.z) < LOOK * 0.6:
-			var f := Transform3D(Basis(Vector3.UP, a[2]), Vector3(a[0], at.y, a[1]))
-			out.append([f.affine_inverse(), float(a[3]) * 0.5 + 0.1, float(a[4]) * 0.5 + 0.1, f])
 	return out
 
 
