@@ -339,8 +339,7 @@ func _physics_process(dt: float) -> void:
 	if hover > 0.0:
 		# Стоит на мостовой, а её плит ещё нет: мир только собирается. Ждёт, а не проваливается на дно под набережной.
 		hover -= dt
-		# А кто появился на судне, у того опора уже есть - палуба: ждать ему нечего, у него вахта, вёдра и течи.
-		if G.ray(global_position + Vector3(0, 0.5, 0), global_position - Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty() and G.ray(global_position + Vector3(0, 1.0, 0), global_position - Vector3(0, 7.0, 0), G.LAYER_VEHICLE).is_empty():
+		if G.ray(global_position + Vector3(0, 0.5, 0), global_position - Vector3(0, 1.2, 0), G.LAYER_BUILD).is_empty():
 			return
 		hover = 0.0
 	if not G.terrain.loaded(global_position):
@@ -1456,7 +1455,8 @@ func _follow(dt: float) -> Vector3:
 	if s.has("face"):
 		var f: Vector3 = s.face - global_position
 		_yaw = lerp_angle(_yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 8.0))
-	_left -= dt
+	var k := (brain as Mate).s.ranks.help((brain as Mate).m) if brain is Mate and s.do in ["build", "saw", "cut", "chop", "hew", "nail", "dig"] else 1.0
+	_left -= dt * k
 	var end := _left <= 0.0
 	if s.do in Toil.HARD:
 		_struck += dt
@@ -1469,7 +1469,7 @@ func _follow(dt: float) -> Vector3:
 					_drop_steps()  # бить больше нечего
 					return Vector3.ZERO
 	if s.has("each"):
-		_beat_t += dt
+		_beat_t += dt * k
 		if _beat_t > 1.15:
 			_beat_t = 0.0
 			end = end or (s.each as Callable).call()

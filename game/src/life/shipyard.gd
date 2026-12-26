@@ -179,7 +179,6 @@ func whole() -> void:
 			continue
 		o.on[st] = true
 		line.append(st)
-	print("DBG line ", line, " none ", o.none)
 	hands("ship")
 	replan()
 	ver += 1

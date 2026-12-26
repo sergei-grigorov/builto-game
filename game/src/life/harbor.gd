@@ -1283,7 +1283,7 @@ class Hand extends Brain:
 					G.say(Lang.t("%s: вот это по-нашему! Команда доверяет тебе больше") % q.pname if float(q.village.bond) < Harbor.TRUST else Lang.t("%s: ты нам как свой") % q.pname, "ok")))
 		a.list.append(Acts.act(Lang.t("Позвать в отряд"), "coin", "", 0.0, func() -> void:
 			var no := G.folk.squad.can_hire(q)
-			if G.folk.squad.mates.size() >= Squad.MOST:
+			if Complement.crowded(G.folk.squad):
 				G.say(no, "bad")
 			elif float(q.village.get("bond", 0.0)) < Harbor.TRUST or not Squad.willing(q) and G.rng.randf() < 0.5:
 				if float(q.village.get("bond", 0.0)) >= Harbor.TRUST:

@@ -1184,6 +1184,13 @@ func _physics_process(dt: float) -> void:
 	if moored:
 		linear_velocity *= 1.0 - dt * 3.0 * maxf(0.12, _grip)
 		angular_velocity.y *= 1.0 - dt * 3.0
+		if has_meta("swing"):
+			# На рейде судно само встаёт носом к ветру.
+			var w := -wind_dir()
+			var off := angle_difference(global_rotation.y, atan2(-w.x, -w.z))
+			angular_velocity.y = clampf(off * 0.25, -0.05, 0.05)
+			if absf(off) < 0.05:
+				remove_meta("swing")
 		if _grip < 1.0 and _afloat:
 			apply_central_force(wind_dir() * (0.3 + G.sky.wind) * mass * 0.35 * (1.0 - _grip))
 	if not _wheels.is_empty() and not _afloat:
@@ -1415,7 +1422,7 @@ func _under_canvas() -> void:
 	if led:
 		return  # ход держит капитан в строю
 	var c := G.folk.fleet.of(self)
-	var k := (lerpf(0.45, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
+	var k := (lerpf(0.45 if hands() <= 12.0 else 0.22, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
 	# У больших судов полотна тянут сильнее: иначе тридцать тонн под всеми парусами еле ползут.
 	k *= lerpf(1.0, 2.1, smoothstep(3000.0, 30000.0, mass))
 	apply_central_force(Vector3(f.x, 0, f.z) * k)
@@ -1505,7 +1512,7 @@ func _mast_strain() -> void:
 
 ## Сколько рук нужно, чтобы судно шло в полную силу.
 func hands() -> float:
-	return 1.0 if _len < 10.0 else ceilf((_len - 5.0) / 2.6)
+	return float(Complement.of(self).work)
 
 
 ## Сила упряжки: повозку тянут запряжённые звери, по две верёвки на каждого.

@@ -224,7 +224,7 @@ func _drive(q: Person, dt: float) -> Array:
 				q.state = str(a[3]) if a.size() > 3 else "sit"  # кому не хватило банки, держится за борт
 				task = "row" if a[2] else ""
 				return [Vector3.ZERO, 0.0]
-			if l._step == "board" and m in l.men:
+			if l._step == "board" and m in l.men or l._step == "hands" and m in l.hands:
 				q.collision_layer = G.LAYER_BODY
 				var v := Brain.to(q, l.global_position)
 				q.state = "walk" if v.length() > 2.6 else "idle"
@@ -674,8 +674,6 @@ func _aboard(q: Person, dt: float) -> Array:
 	if G.folk.report.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if duty.is_empty() and s.mend.hand(self, q, dt):
-		return [Vector3.ZERO, 0.0]
-	if duty.is_empty() and s.recoat.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if s.stock.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
@@ -1233,6 +1231,8 @@ static func _bang(v: Vehicle, p: Build.Piece, wait: float) -> void:
 ## Залп бортом, куда смотрит игрок. Бьют только выкаченные; закрытые люки того борта сперва открывают, пушки накатывают, и они стреляют следом.
 func fire_all() -> int:
 	var n := 0
+	var most := Complement.salvo(s, ship)
+	var held := 0
 	var B := ship.battery
 	B.hot = true
 	for p in ship.parts:
@@ -1248,7 +1248,12 @@ func fire_all() -> int:
 			continue
 		if not p.data.get("load", false):
 			continue
+		if n >= most:
+			held += 1
+			continue
 		p.data.load = false
 		n += 1
 		_bang(ship, p, n * 0.09)
+	if held > 0:
+		G.say(Lang.t("Людей мало: бьют %d пушек из %d") % [n, n + held], "bad")
 	return n
