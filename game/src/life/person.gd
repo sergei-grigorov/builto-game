@@ -1187,19 +1187,7 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 				all.append(_block[0])
 			else:
 				_block.clear()
-		_asked += 1
-		if all.is_empty():
-			_path = PackedVector3Array([to])
-		elif _path.is_empty() and Route.tight(global_position, to, all):
-			_path = Route.around(global_position, to, all)
-		else:
-			# Дорогу ищет рабочий поток, а человек пока идёт прежней. Следы домов в списке больше никто не меняет.
-			if _path.is_empty():
-				_path = PackedVector3Array([to])
-			var no := _asked
-			var from := global_position
-			var id := get_instance_id()
-			Mill.add(func() -> void: Person._routed.call_deferred(id, no, Route.around(from, to, all)), Mill.QUICK)
+		_path = Route.around(global_position, to, all)
 	elif _path.size() == 1 and brain != null:
 		_path[0] = to  # путь свободен, а цель идёт: смотрит на неё саму
 	while _path.size() > 1 and G.flat(_path[0] - global_position).length() < 0.55:
@@ -1207,15 +1195,6 @@ func _bypass(dir: Vector3, dt: float) -> Vector3:
 		_aimed = Vector3.INF
 	var go := (_path[0] - global_position) * Vector3(1, 0, 1)
 	return go if go.length() > 0.05 else dir
-
-
-var _asked := 0  # какую по счёту дорогу ищут: ответ на прежнюю уже не нужен
-
-
-static func _routed(id: int, no: int, way: PackedVector3Array) -> void:
-	var q := instance_from_id(id) as Person  # пока искали, он мог уйти совсем
-	if q and q._asked == no and not q._path.is_empty():
-		q._path = way
 
 
 var _bank := PackedVector3Array()  # повороты дороги в обход воды
