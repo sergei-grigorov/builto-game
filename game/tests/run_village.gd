@@ -9,7 +9,7 @@ func run(t: Node, seed_v: int) -> void:
 	var want: String = a[3] if a.size() > 3 else ""
 	var v := {}
 	for q in G.folk.around(P.global_position, 14):
-		if want == "" or q.style == want:
+		if (want == "" or q.style == want) and (q.get("born", false) or Ages.size_now(q) < Ages.limit(q)):  # готовому хутору строить нечего
 			v = q
 			break
 	t.ok(not v.is_empty(), "деревня найдена")
@@ -69,6 +69,7 @@ func run(t: Node, seed_v: int) -> void:
 	G.hud.close()
 	# Рост: ждём следующую постройку.
 	var n0: int = v.done.size()
+	var lots0: Array = (v.get("lots", []) as Array).duplicate(true)
 	var parts0 := G.build.parts.size()
 	v.work = 3.0
 	G.sky.time = floorf(G.sky.time) + 0.4
@@ -77,7 +78,7 @@ func run(t: Node, seed_v: int) -> void:
 		G.sky.rain = 0.0
 		if i > 3 and G.build.parts.size() > parts0:
 			break
-	t.ok(v.done.size() > n0, "начали строить: %s" % str(v.done[-1]))
+	t.ok(v.done.size() > n0 or v.has("lot") or (v.get("lots", []) as Array).any(func(l: Array) -> bool: return int(l[6]) == 1 and not (l as Array) in lots0), "начали строить: %s" % ("двор на улице" if v.has("lot") else str(v.done[-1])))
 	t.ok(G.build.parts.size() > parts0, "кладут по детали: +%d" % (G.build.parts.size() - parts0))
 	if v.has("site"):
 		var s: Vector3 = v.site

@@ -76,6 +76,8 @@ class Order extends RefCounted:
 	var last := 0.0
 	var toil := 0.0
 	var land_toil := 0.0
+	var mark := 0  # где что лежало и сколько с это длится без перемен
+	var stall := 0.0
 	var still := 0.0
 	var short := false  # лодка есть, а грести некому: новых дел на берегу пока не раздают
 	var idle := 0  # сколько раз подряд не нашлось свободных рук
@@ -1159,6 +1161,16 @@ func _turn(o: Order) -> void:
 			_clock(o, work)
 		elif not o.land or o.still > 25.0:
 			_ashore(o, work)
+		# Кто-то держит ношу, а дело стоит: матрос ушёл в другое дело, лодка ждёт палубу, палуба лодку. Все бросают и берутся заново,
+		# а одна ноша проходит по часам, чтобы не встать на том же месте.
+		var mark := hash(o.lots.map(func(l: Dictionary) -> String: return str(l.at)))
+		o.stall = o.stall + 0.5 if mark == o.mark and work > 0.0 and not o.left().is_empty() else 0.0
+		o.mark = mark
+		if o.stall > 180.0:
+			o.stall = 0.0
+			_rest(o)
+			o.toil = 0.0
+			_clock(o, LOT * 1.01)
 		o.fit -= gone * Sky3D.DAY
 		if o.fit <= 0.0:
 			o.fit = 3.0

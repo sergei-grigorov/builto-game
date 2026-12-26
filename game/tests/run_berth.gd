@@ -1,5 +1,6 @@
 extends RefCounted
-## Быт на судне: гамаки, столы, каюты, укладка груза в трюме. Буквы: g - галеон, i - ост-индский, b - бриг, h - гамак на суше.
+## Быт на судне: гамаки, столы, каюты, укладка груза в трюме. Буквы: g - галеон, i - ост-индский, b - бриг, h - гамак на суше, m - вещи своими руками на палубе,
+## в каюте и в трюме.
 
 
 func run(t: Node, seed_v: int) -> void:
@@ -29,6 +30,9 @@ func run(t: Node, seed_v: int) -> void:
 		var hung := G.build.parts.values().filter(func(p: Build.Piece) -> bool: return p.fix == "sling")
 		t.ok(hung.size() == 1, "гамак между столбами висит")
 		await t.shot("be_land")
+	if only.contains("m"):
+		await _by_hand(t, Y, O, vil)
+		return
 	if only.contains("f"):
 		await _ferry(t, Y, O, vil)
 		return
@@ -209,3 +213,162 @@ func _ferry(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
 	Engine.time_scale = 1.0
 	t.ok(Hold.count(v, "stone") >= 60 and Hold.count(v, "bread") >= 40, "в трюме камень %d, хлеб %d, бревно %d, волокно %d" % [Hold.count(v, "stone"), Hold.count(v, "bread"), Hold.count(v, "log"), Hold.count(v, "fiber")])
 	t.ok(not s.ashore and s.boats.is_empty(), "все на борту")
+
+
+const THINGS: Array[String] = ["table", "chair", "chest", "barrel", "shelf", "bed", "hammock"]
+
+
+## Стол, стул, сундук, бочка, полка, кровать и гамак своими руками на плавающем судне: на верхней палубе, в каюте и в трюме.
+func _by_hand(t: Node, Y: RefCounted, O: RefCounted, vil: Dictionary) -> void:
+	var P := G.player
+	var s0: Vector3 = Y._sea()
+	P.set_physics_process(false)
+	P.global_position = s0 + Vector3(0, 8, 24)
+	await t.sec(2.0)
+	var v := Shipwright.spawn("galleon", Transform3D(Basis.IDENTITY, s0 + Vector3(0, 0.4, 0)), 3)
+	await t.sec(4.0)
+	v.moored = true
+	var lv := Berth.levels(v)
+	var cot: Build.Piece = v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "bed")[0]
+	var cabin := Berth.level_at(v, cot.xf.origin.y)
+	var top: Dictionary = lv.filter(func(l: Dictionary) -> bool: return absf(float(l.y) - float(Mate.on_deck(v, Vector3(0, 0, 0.6)).y)) < 0.4)[0]
+	var put := []  # [вещь, часть судна, её место]
+	for place: Array in [["палуба", top, [-8.0, 8.0]], ["каюта", cabin, Berth.room(cabin, cot.xf.origin.z)], ["трюм", lv[0], [-8.0, 8.0]]]:
+		for id in THINGS:
+			var size: Vector3 = Items.get_def(id).part.size
+			var at := _spot(v, place[1], place[2], Vector2(maxf(size.x, size.z), maxf(size.x, size.z)))
+			var why := "%s, %s" % [place[0], Lang.low(Items.title(id))]
+			if at.is_empty():
+				t.ok(place[0] == "каюта", "%s: места нет" % why)
+				continue
+			var was := v.parts.size()
+			P.set_physics_process(true)
+			await t.put(v.global_transform * ((at[1] as Vector3) + Vector3(0, 0.1, 0)))
+			await t.sec(0.6)
+			t.give(id, 1)
+			t.hold(id, 1)
+			await t.aim(v.global_transform * (at[0] as Vector3))
+			var open: bool = id == "hammock" and place[0] == "палуба"
+			if open:
+				print("    ", why, ": ", P.acts._plan_bad if P.acts._plan_bad != "" else "над этим местом есть палуба")
+				P.bag.take(id, 1)
+				continue
+			t.ok(P.acts._plan_bad == "", "%s: место годится %s" % [why, P.acts._plan_bad])
+			var aim_: Vector3 = P.acts._plan.xf.origin if not P.acts._plan.is_empty() else v.global_transform * (at[0] as Vector3)
+			var floor_ := G.ray(aim_ + v.global_basis.y * 0.3, aim_ - v.global_basis.y * 1.6, G.LAYER_VEHICLE)
+			if floor_.is_empty():
+				floor_ = {"position": v.global_transform * (at[0] as Vector3)}
+			floor_ = {"position": v.global_transform.affine_inverse() * (floor_.position as Vector3)}
+			var done: bool = await t.do("Поставить")
+			for i in 20:
+				if v.parts.size() > was:
+					break
+				await t.sec(0.2)
+			var p: Build.Piece = v.parts[-1]
+			if not done or v.parts.size() != was + 1 or p.item != id:
+				t.ok(false, "%s: не поставилось: %s | %s" % [why, P.acts._plan_bad, t.names().replace("\n", " / ")])
+				P.bag.take(id, 1)
+				continue
+			var gap := p.xf.origin.y - p.size.y * 0.5 - (floor_.position as Vector3).y
+			t.ok(id == "hammock" or absf(gap) < 0.02, "%s: часть судна, зазор %.3f" % [why, gap])
+			t.ok(p.xf.basis.y.y > 0.99, "%s: стоит ровно к палубе" % why)
+			put.append([why, p, p.xf])
+	# Качка и поворот: всё едет вместе с судном.
+	P.set_physics_process(false)
+	G.sky.wind = 0.95
+	v.moored = false
+	v.angular_velocity = Vector3(0, 0.4, 0)
+	var yaw := v.global_rotation.y
+	await t.sec(8.0)
+	G.sky.wind = 0.2
+	v.moored = true
+	t.ok(put.all(func(q: Array) -> bool: return q[1] in v.parts and (q[1].xf as Transform3D).is_equal_approx(q[2])), "в качку и повороте (%.2f рад) вещи на местах: %d" % [v.global_rotation.y - yaw, put.size()])
+	# Снять и поставить в другом месте.
+	for q: Array in put.filter(func(e: Array) -> bool: return str(e[0]).begins_with("трюм")):
+		var p: Build.Piece = q[1]
+		P.set_physics_process(true)
+		t.hold("")
+		# Подходят с той стороны, откуда до вещи дотянуться.
+		for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			d *= p.size.length() * 0.5 + 0.45
+			await t.put(v.global_transform * Vector3(p.xf.origin.x + d.x, float(lv[0].y) + 0.1, p.xf.origin.z + d.y))
+			await t.sec(0.5)
+			await t.aim(v.global_transform * (p.xf.origin + Vector3(0, p.size.y * 0.35 if p.fix != "sling" else -0.1, 0)))
+			if t.has_act("Снять") >= 0:
+				break
+		var was := v.parts.size()
+		var off: bool = await t.do("Снять")
+		for i in 20:
+			if v.parts.size() < was:
+				break
+			await t.sec(0.2)
+		t.ok(off and v.parts.size() == was - 1 and P.bag.count(p.item) == 1, "%s: снимается в руки" % q[0])
+		P.bag.take(p.item, 9)
+		if not off:
+			continue
+		put.erase(q)
+	# Бочонок россыпью крепят верёвкой.
+	var free := _spot(v, lv[0], [-8.0, 8.0], Vector2(0.8, 0.8))
+	await t.put(v.global_transform * ((free[1] as Vector3) + Vector3(0, 0.1, 0)))
+	var keg := G.loose.spawn({"id": "keg", "n": 1, "load": [{"id": "bread", "n": 20}]}, v.global_transform * Transform3D(Basis.IDENTITY, (free[0] as Vector3) + Vector3(0, 0.5, 0)), Vector3.ZERO)
+	await t.sec(1.5)
+	t.give("rope", 4)
+	t.hold("rope", 4)
+	await t.aim(keg.global_position)
+	var tied: bool = await t.do("Закрепить верёвкой")
+	await t.sec(0.3)
+	t.ok(tied and v.parts[-1].fix == "lashed" and int(v.parts[-1].data.ropes) > 0, "бочонок в трюме закреплён верёвкой")
+	# Команда: чужого не снимает, своё место за столом и в гамаке находит.
+	var l := Berth.quarters(v)
+	var table := _spot(v, l, [-9.0, 9.0], Vector2(1.5, 2.6))
+	var n0 := Berth.seat(v, 0, 1).size()
+	if not table.is_empty():
+		var o: Vector3 = table[0]
+		var ts: Vector3 = Items.get_def("table").part.size
+		var cs: Vector3 = Items.get_def("chair").part.size
+		var before := Berth._all_seats(v, 14).size()
+		v.attach("table", v.global_transform * Transform3D(Basis.IDENTITY, o + Vector3(0, ts.y * 0.5, 0)), ts, {})
+		v.attach("chair", v.global_transform * Transform3D(Basis.IDENTITY, o + Vector3(0, cs.y * 0.5, 0.75)), cs, {})
+		t.ok(Berth._all_seats(v, 14).size() == before + 1 and n0 > 0, "за стол и стул игрока тоже садятся")
+	var s := G.folk.crew
+	s.vessel = v
+	s._vessel_at = v.global_position
+	s.mates.clear()
+	O._hire(s, vil, 8)
+	Hold.stow(v, "bread", 60)
+	Engine.time_scale = 4.0
+	await t.sec(60.0)
+	Engine.time_scale = 1.0
+	t.ok(put.all(func(q: Array) -> bool: return q[1] in v.parts), "команда вещей игрока не тронула: %d" % put.size())
+	# Запись и загрузка.
+	var d: Dictionary = JSON.parse_string(JSON.stringify(v.save()))
+	var want := put.map(func(q: Array) -> String: return "%s %s" % [q[1].item, str((q[1].xf as Transform3D).origin.snappedf(0.05))])
+	s.vessel = null
+	v.lost = true
+	v.queue_free()
+	await t.sec(0.5)
+	Vehicle.restore(d)
+	await t.sec(1.0)
+	var back: Vehicle = G.game.vehicles.get_child(G.game.vehicles.get_child_count() - 1)
+	var have := back.parts.map(func(p: Build.Piece) -> String: return "%s %s" % [p.item, str(p.xf.origin.snappedf(0.05))])
+	t.ok(want.all(func(q: String) -> bool: return q in have), "после загрузки всё на местах: %d" % want.size())
+
+
+## Свободное место на ярусе между z: [куда ставить, где стоит игрок]. Пусто - нет.
+func _spot(v: Vehicle, l: Dictionary, z: Array, size: Vector2) -> Array:
+	var busy := Abode.blocks(v.parts, l)
+	var ends := Abode.middle(l)  # стены с одной стороны может и не быть
+	z = [maxf(float(z[0]), ends.x), minf(float(z[1]), ends.y)]
+	for k in int((float(z[1]) - float(z[0])) / 0.2):
+		var c := (float(z[0]) + float(z[1])) * 0.5 + 0.2 * ((k + 1) / 2) * (1.0 if k % 2 else -1.0)
+		var w := Berth.breadth(l, c - size.y * 0.5, c + size.y * 0.5)
+		for x: float in [1.3, -1.3, 0.8, -0.8, 1.9, -1.9, 2.6, -2.6, 0.0]:
+			var at := Vector3(x, float(l.y), c)
+			if x - size.x * 0.5 < float(w[0]) + 0.35 or x + size.x * 0.5 > float(w[1]) - 0.35 or not Abode.free_(busy, Rect2(x - size.x * 0.5, c - size.y * 0.5, size.x, size.y)):
+				continue
+			for d: Vector2 in [Vector2(-signf(x + 0.01), 0), Vector2(0, 1), Vector2(0, -1)]:
+				var me := Vector2(x, c) + d * (maxf(size.x, size.y) * 0.5 + 0.75)
+				var b := Berth.breadth(l, me.y - 0.3, me.y + 0.3)
+				if me.x > float(b[0]) + 0.4 and me.x < float(b[1]) - 0.4 and Abode.free_(busy, Rect2(me.x - 0.32, me.y - 0.32, 0.64, 0.64)):
+					return [at, Vector3(me.x, float(l.y), me.y)]
+	return []

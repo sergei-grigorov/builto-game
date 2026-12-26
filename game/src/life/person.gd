@@ -51,6 +51,7 @@ const SKIRTS: Array[String] = ["b5583f", "4f8f8a", "35557f", "6b7f4a"]
 const HAIR: Array[String] = ["5b3a25", "2f2622", "a35a2c", "c9a05a", "8e8b88"]
 
 var wear := ""  # особая одежда: стражник, матрос, капитан
+var dressed := ""  # что на нём сейчас, см. Dress
 
 
 ## Рубаха; у молодой женщины этой краской идёт юбка, а светлая слилась бы с передником.
@@ -94,17 +95,11 @@ func setup(v: Dictionary, i: int) -> void:
 	add_child(cs)
 	_sk = Limbs.new()
 	add_child(_sk)
-	var look: Array = ["woman0", "woman1", "woman0"] if woman else ["man0", "man1", "man2"]
-	var body: String = look[(seed_v / 23) % 3]
-	if not woman:
-		body = wear if wear != "" else {"farmer": "man2", "smith": "smith", "fisher": "sailor"}.get(role, body)
-	_sk.setup(body, G.meta.rig, G.meta.parent, "person")
-	var pal: Array = Folk.STYLE[v.style].cloth
-	var mi := _sk.mi
-	mi.set_instance_shader_parameter("shirt", Color(UNIFORM[body][0]) if UNIFORM.has(body) else top(seed_v, body, pal))
-	mi.set_instance_shader_parameter("pants", Color(UNIFORM[body][1]) if UNIFORM.has(body) else legwear(seed_v, woman))
-	mi.set_instance_shader_parameter("skin", Folk.STYLE[v.style].skin * lerpf(0.92, 1.0, float(seed_v % 100) / 100.0))
-	mi.set_instance_shader_parameter("hair", Color(HAIR[-1]) if Kin.grey(v, i) else mane(seed_v, v))
+	var l := Dress.look(v, i, role, wear)
+	_sk.lazy = true
+	_sk.setup(l.name, G.meta.rig, G.meta.parent, "person")
+	Dress.paint(_sk.mi, l)
+	dressed = l.sign + l.name
 	_full = lerpf(0.94, 1.04, float((seed_v / 19) % 100) / 100.0)
 	scale = Vector3.ONE * _full
 	var at := BoneAttachment3D.new()
@@ -180,10 +175,7 @@ func make_kid(k: float) -> void:
 	kid = true
 	role = "child"
 	grow(k)
-	_sk.become("girl" if woman else "boy")
-	_sk.mi.set_instance_shader_parameter("hair", mane(seed_v, village))
-	if woman:
-		_sk.mi.set_instance_shader_parameter("shirt", top(seed_v, "woman0", []))
+	Dress.don(self, Dress.of(self))
 
 
 ## Ребёнок растёт: k - сколько успел, 0..1.
@@ -328,7 +320,37 @@ var _mark_t := 0.0
 var _trod := 0.0  # сколько прошёл с прошлой отметки на тропе
 
 
+var snap := false  # только что появился вместо фигурки: сразу в нужной позе, без замаха
+var _veiled := false
+var _idle_t := 0.0
+
+
+## Под палубой, куда игрок не заглядывает: не рисуется и не двигает руками, а дело делает по-прежнему.
+func veil(on: bool) -> void:
+	if on == _veiled:
+		return
+	_veiled = on
+	visible = not on
+	snap = not on
+	if not on:
+		reset_physics_interpolation()
+
+
 func _physics_process(dt: float) -> void:
+	if _veiled:
+		if brain is Mate and (brain as Mate).riding():
+			_idle_t += dt
+			if (Engine.get_physics_frames() + get_instance_id()) % 8 != 0:
+				return
+			dt = _idle_t
+			_idle_t = 0.0
+			brain.drive(self, dt)
+			rotation.y = _yaw
+			if brain.done:
+				veil(false)
+				_free_will()
+			return
+		veil(false)
 	var off := global_position.distance_squared_to(G.player.global_position) > Creature.FAR_OFF * Creature.FAR_OFF
 	if off:
 		_acc += dt
@@ -483,6 +505,7 @@ func _physics_process(dt: float) -> void:
 		if not _lying:
 			_lie_down()
 		var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
+		visible = not _indoors or d < 16.0  # спит под крышей: издали его всё равно не видно
 		_sk.near(d, 11.0)
 		if d < 40.0 and not Creature.unseen(self):
 			_pose("chest", Vector3(sin(tm * 1.3) * 0.02, 0, 0), 0.2)
@@ -1696,14 +1719,14 @@ func _at_home() -> Dictionary:
 			me += 1
 	if me == 1:
 		for f in G.fires.list:
-			if f.kind == "stove" and f.global_position.distance_to(home) < 4.5 and absf(f.global_position.y - home.y) < 1.7:
+			if (f.kind == "stove" or f.flue > 0.0) and f.global_position.distance_to(home) < 4.5 and absf(f.global_position.y - home.y) < 1.7:
 				var out := -f.global_basis.z
 				return {"p": Vector3(f.global_position.x, f.global_position.y + 0.02, f.global_position.z) + out * 1.05, "yaw": atan2(out.x, out.z), "do": "work"}
 	for id in G.build.structure.near(home, 4.0):
 		var q: Build.Piece = G.build.parts.get(id)
 		if q == null or absf(q.xf.origin.y - home.y) > 1.7:
 			continue
-		if me == 0 and q.item == "chair":
+		if (me == 0 or me > 1) and q.item in ["chair", "bench"]:
 			var f := q.xf.basis.z
 			var at := q.xf.origin - Vector3(0, q.size.y * 0.5 - 0.10, 0)
 			if _vacant(at):
@@ -1723,6 +1746,7 @@ func _vacant(p: Vector3) -> bool:
 
 
 var _lying := false
+var _indoors := false
 var lodging: Variant = null  # своё место для сна, если оно не дома: шалаш, гамак
 var hearth := Vector3.INF  # из отряда, а ночует у себя дома в деревне: см. Lodger
 var tied := false  # руки связаны: см. Convoy
@@ -1884,9 +1908,10 @@ func _lie_down() -> void:
 	global_position = t.origin
 	rotation.y = t.basis.get_euler().y
 	_yaw = rotation.y
+	_indoors = _roofed(t.origin + Vector3(0, 0.4, 0))
 	_flat_out()
 	if _padded:
-		if _hat and _hat.visible or _sk._name == "man2_bare":
+		if _hat and _hat.visible or _sk._name == "man2_bare" or _sk._name.contains(":straw:") and _sk._name.ends_with("_bare"):
 			_hat.position = Vector3(0.62, 0.02, -0.55)
 			_hat.visible = true
 		if _pad == null:
@@ -1919,9 +1944,9 @@ func _flat_out() -> void:
 	_sk.shift("hips", Vector3.ZERO, 1.0)
 	_shut_eyes(true)
 	var bare := _sk._name + "_bare"
-	if G._people.has(bare):
+	if _sk._name.begins_with("w:") or G._people.has(bare):
 		_sk.become(bare)
-		if _hat == null and bare == "man2_bare":
+		if _hat == null and (bare == "man2_bare" or bare.contains(":straw:")):
 			_hat = G.model("hat", self)
 			_hat.visible = false
 		if _hat and _hat_at != Vector3.INF:
@@ -1941,7 +1966,7 @@ func _shut_eyes(on: bool) -> void:
 		at.bone_name = "head"
 		_lids = MeshInstance3D.new()
 		_lids.mesh = _lid_mesh()
-		_lids.material_override = _sk.mi.material_override
+		_lids.material_override = G.mat("person")
 		_lids.set_instance_shader_parameter("skin", _sk.mi.get_instance_shader_parameter("skin"))
 		if kid:
 			_lids.scale = Vector3.ONE * 1.34
@@ -2000,6 +2025,7 @@ func _get_up() -> void:
 	if not _lying:
 		return
 	_lying = false
+	visible = true
 	lodging = null
 	rolled = false
 	collision_layer = G.LAYER_BODY
@@ -2162,7 +2188,8 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	_work += dt
 	var a := clampf(sp / 0.9, 0.0, 1.0)
 	var run := clampf((sp - 2.2) / 2.2, 0.0, 1.0)
-	var k := 1.0 - exp(-dt * 14.0)
+	var k := 1.0 if snap else 1.0 - exp(-dt * 14.0)
+	snap = false
 	var tm := Time.get_ticks_msec() * 0.001 + float(seed_v % 50)
 	var leg := 0.65
 	var swing := lerpf(0.55, 0.95, run) * lerpf(0.6, 1.0, a)

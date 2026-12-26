@@ -187,6 +187,16 @@ static func racks(v: Vehicle) -> Array:
 					for r in rows:
 						out.append({"at": Vector3(at.x, y, z), "row": r, "side": side, "col": x})
 			z += L
+	if out.is_empty() and all.size() > 1:
+		# Острый корпус: пол трюма узкий. Груз стоит в один ряд и один ярус вдоль борта, под гамаками, проход остаётся у другого.
+		z = float(keys[0]) * 0.25 + 0.75
+		while z < last:
+			var w: Array = wide.get(floori(z / 0.25), [0.0, 0.0])
+			var x := float(w[1]) - 0.12 - W * 0.5
+			var at := Vector2(x, z)
+			if float(w[1]) - float(w[0]) > W + 0.65 and shun.all(func(s: Array) -> bool: return (s[0] as Vector2).distance_to(at) > float(s[1]) * 0.7 + 0.36) and not (deck.walls as Array).any(func(g: float) -> bool: return absf(z - g) < L * 0.5 + 0.1) and not Berth.private(v, Vector3(0, y, z)) and not mouths.any(func(q: Array) -> bool: return x + W * 0.5 > float(q[0]) and x - W * 0.5 < float(q[1]) and z + L * 0.5 > float(q[2]) and z - L * 0.5 < float(q[3])):
+				out.append({"at": Vector3(x, y, z), "row": 0, "side": 1.0, "col": x})
+			z += L
 	if out.is_empty() and all.size() == 1:
 		# Малое судно без трюма: коробки ставят посередине палубы, в один ярус.
 		z = float(keys[0]) * 0.25 + 1.0

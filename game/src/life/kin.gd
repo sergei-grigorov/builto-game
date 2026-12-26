@@ -627,6 +627,7 @@ static func live(v: Dictionary, dt: float) -> void:
 			Fate.desert(v, Ages.now())
 		return
 	_births(v, dt, here)
+	Layout.thrive(v, dt)
 	_alone(v, here)
 	if not Fate.holds(v):
 		_guests(v, dt)

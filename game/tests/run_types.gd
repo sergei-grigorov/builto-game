@@ -214,7 +214,7 @@ func _built(k: String) -> void:
 	v.global_transform = Transform3D(Basis(Vector3.UP, v.global_rotation.y), sea)
 	for p: Build.Piece in v.parts:
 		if p.data.get("form", "") == "keel":
-			v.global_position.y -= p.xf.origin.y + 1.6
+			v.global_position.y -= p.xf.origin.y + minf(1.6, Kinds.draught(k) * 0.9)  # сразу по осадке: лодка, брошенная на полтора метра вглубь, честно зачерпнёт
 	v.freeze = false
 	await T.sec(16.0)
 	_check(k, v, o)

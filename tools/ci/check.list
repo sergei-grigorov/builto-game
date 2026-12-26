@@ -178,6 +178,7 @@ posts - 0.6
 dry - 0.6
 crane - 1.1
 guns - 1
+berth m 2
 berth g 1.8
 berth i 4.3
 berth b 1.5
@@ -388,6 +389,7 @@ rigs awof 2
 rigs p 1
 sweeps ocd 6
 shipboats - 9 =1700
+shipboats a 4
 headway r 2
 headway o 2
 headway k 2

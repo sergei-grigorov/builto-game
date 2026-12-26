@@ -381,7 +381,15 @@ func _nights(t: Node, only := "") -> void:
 		{"kind": "barrack", "wall": "plank", "roof": "shingle", "size": 1},
 		{"kind": "stone", "wall": "ashlar", "roof": "tiles", "size": 2, "floors": 3},
 		{"kind": "flat", "wall": "brick", "roof": "tiles", "size": 2, "floors": 3},
-		{"kind": "flat", "wall": "frame", "roof": "shingle", "size": 0, "floors": 2}]:
+		{"kind": "flat", "wall": "frame", "roof": "shingle", "size": 0, "floors": 2},
+		{"kind": "hut", "wall": "log", "roof": "thatch", "size": 1, "set": 3},
+		{"kind": "hut", "wall": "log", "roof": "thatch", "size": 2, "set": 4},
+		{"kind": "hut", "wall": "block", "roof": "tiles", "size": 2, "set": 5},
+		{"kind": "stone", "wall": "ashlar", "roof": "tiles", "size": 2, "floors": 3, "set": 6, "men": 5},
+		{"kind": "stone", "wall": "plaster", "roof": "tiles", "size": 1, "floors": 2, "set": 9, "men": 3},
+		{"kind": "hut", "wall": "adobe", "roof": "flat", "size": 1, "set": 10, "men": 3},
+		{"kind": "barrack", "wall": "log", "roof": "shingle", "size": 1, "set": 12},
+		{"kind": "flat", "wall": "brick", "roof": "tiles", "size": 2, "floors": 2, "set": 7, "men": 3}]:
 		no += 1
 		if only.length() > 1 and not only.contains(str(no)):
 			continue
@@ -473,7 +481,9 @@ func _own(t: Node) -> void:
 		G.flora.remove(it, 99)
 	for q: Array in CabinPlan.make(o, func(a: float, b: float) -> float: return Cabin.ground(x, a, b), 1).parts:
 		if not str(q[0]).begins_with("@"):
-			G.build.add(q[0], x * (q[1] as Transform3D), q[2], {"nail": true}.merged(q[3] if q[0] in ["door", "window"] else {}), true)
+			if (q[3] as Dictionary).has("fire"):
+				continue
+			G.build.add(q[0], x * (q[1] as Transform3D), q[2], {"nail": true}.merged(q[3] if q[0] in ["door", "window"] or (q[3] as Dictionary).has("room") else {}), true)
 	await t.put(x * Vector3(0, 1.0, -12.0))
 	await t.sec(2.0)
 	var had := s.cabins.houses.size()

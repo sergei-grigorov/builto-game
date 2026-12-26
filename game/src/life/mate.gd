@@ -34,6 +34,7 @@ var ask := 0.0
 var ask_strip := 0.0  # то же для разборки судна: общий счёт весь забирал бы ремонт
 var duty: Dictionary = {}  # занят припасом на палубе, см. Magazine
 var duty_t := randf() * 1.6  # у каждого свой черёд: вся команда разом искала бы дело в одном кадре
+var keep: Dictionary = {}  # был рядовым и доделывает начатое: {at, yaw, pose, duty, til}, см. Deckhands
 var down := 0.0  # сбило с ног: сколько ещё лежит
 var visit: Dictionary = {}  # идёт к игроку через двери и трапы: см. Knock
 var _mart := 10.0
@@ -679,6 +680,16 @@ func riding() -> bool:
 	return m.role != "" and is_instance_valid(ship) and not post.is_empty()
 
 
+## Ничем важным не занят: можно и в рядовые.
+func loose() -> bool:
+	return riding() and not _served and duty.is_empty() and chore.is_empty() and visit.is_empty() and down <= 0.0 and haul == null and stow == null and not shore and not is_same(s.setup.get("who"), m)
+
+
+## То же на суше: ни дела, ни ноши, ни дороги.
+func free_ashore() -> bool:
+	return not riding() and haul == null and trip == null and high.is_empty() and duty.is_empty() and chore.is_empty() and visit.is_empty() and not shore and not is_instance_valid(ferry)
+
+
 ## Сбило с ног: полежит и встанет. false - уже лежит, второй раз не бьёт.
 func floored(q: Person, secs: float, dmg: float) -> bool:
 	if down > 0.0:
@@ -710,6 +721,9 @@ func _aboard(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	if s.court.aboard(self, q, dt):
 		return [Vector3.ZERO, 0.0]
+	if duty.is_empty() and _canvas_due():
+		_sailor(q, dt)
+		return [Vector3.ZERO, 0.0]
 	if G.folk.report.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
 	if duty.is_empty() and s.mend.hand(self, q, dt):
@@ -720,7 +734,7 @@ func _aboard(q: Person, dt: float) -> Array:
 		return [Vector3.ZERO, 0.0]
 	if s.strip.hand(self, q, dt):
 		return [Vector3.ZERO, 0.0]
-	if _row(q, dt) or _serve(q, dt) or _home_life(q, dt):
+	if _row(q, dt) or _serve(q, dt) or not keep.is_empty() and Deckhands.hold(self, q, dt) or _home_life(q, dt):
 		return [Vector3.ZERO, 0.0]
 	if m.get("watch", false) and s.ashore:
 		# Караул: обходит палубу, отбивается и откачивает воду.
@@ -749,6 +763,29 @@ func _aboard(q: Person, dt: float) -> Array:
 		"gun":
 			_gunner(q, dt)
 	return [Vector3.ZERO, 0.0]
+
+
+## Велено идти, а паруса ещё не стоят: матрос сперва ставит их, гамаки, доклады и обед подождут.
+func _canvas_due() -> bool:
+	if m.role != "sail" or not s.go or s.alert != "" or s.canvas < 0.05 or m.get("out", false) or m.has("held") or ship.water > 0.12:
+		return false
+	for p: Build.Piece in ship.rig.trim()[1]:
+		if p.data.has("sail") and float(p.data.get("up", 0.0)) < _cloth(p) - 0.05:
+			return true
+	return false
+
+
+## Сколько этого паруса нужно сейчас. Круто к ветру прямые паруса только толкают назад: их убирают и идут под косыми.
+func _cloth(p: Build.Piece) -> float:
+	if not s.go:
+		return 0.0
+	var want := s.canvas if G.sky.wind < 0.85 else minf(s.canvas, 0.35)
+	if p.fix == "yard":
+		var w: Vector3 = ship.rig.trim()[0]
+		var ahead := -w.normalized().dot(Vector3(0, 0, -1))
+		if ahead > (0.42 if float(p.data.get("up", 0.0)) > 0.5 else 0.30) and ship.rig.trim()[1].any(func(o: Build.Piece) -> bool: return o.fix != "yard" and o.data.has("sail")):
+			return 0.0
+	return want
 
 
 ## На вёслах: своего весла не нужно, их хватает у судна. Садятся по двое на банку, спиной к носу. true - занят этим.
@@ -1037,15 +1074,19 @@ func _walk(q: Person, to: Dictionary, dt: float, sp := 1.7) -> bool:
 	if _path.is_empty():
 		post.yaw = lerp_angle(float(post.yaw), float(to.yaw), 1.0 - exp(-dt * 9.0))
 		return true
-	var p: Vector3 = post.at
-	var v: Vector3 = (_path[0] as Vector3) - p
+	var v: Vector3 = (_path[0] as Vector3) - (post.at as Vector3)
 	stride = sp
 	var step := stride * dt
-	if v.length() <= step:
+	# За один раз - сколько положено по времени, хоть и через несколько углов: кого не видно, думает реже, но ходит так же быстро.
+	while v.length() <= step:
+		step -= v.length()
 		post.at = _path[0]
 		_path.pop_front()
-	else:
-		post.at = p + v.normalized() * step
+		if _path.is_empty():
+			break
+		v = (_path[0] as Vector3) - (post.at as Vector3)
+	if not _path.is_empty():
+		post.at = (post.at as Vector3) + v.normalized() * step
 	if G.flat(v).length() > 0.05:
 		post.yaw = lerp_angle(float(post.yaw), atan2(-v.x, -v.z), 1.0 - exp(-dt * 9.0))
 	q.state = "walk"
@@ -1207,8 +1248,51 @@ func _steer(q: Person, dt: float) -> void:
 		if l < -900.0 or l - G.world.top(p.x, p.z) < 1.0:
 			off += -1.4 if a >= 0.0 else 1.4
 			break
+	_push_off(dt)
+	if ship.linear_velocity.dot(fw) < -0.3:
+		off = -off  # судно пятится под обстененными парусами: руль работает наоборот
 	ship._steer = move_toward(ship._steer, clampf(-off * 1.6, -1.0, 1.0), dt * 2.0 * s.pace(ship))
 	ship.throttle = move_toward(ship.throttle, 0.8, dt * 0.5)
+
+
+var _still := 0.0  # сколько секунд велено идти, а судно стоит
+var _shove := Vector3.ZERO
+
+
+## Малое судно скребёт дно у берега: команда упирается шестами и выводит его туда, где глубже.
+func _push_off(dt: float) -> void:
+	if ship._len > 16.0:
+		return
+	var slow := G.flat(ship.linear_velocity).length() < 0.35
+	_still = _still + dt if slow else maxf(0.0, _still - dt * 2.0)
+	if _still < 7.0:
+		_shove = Vector3.ZERO
+		return
+	if _shove == Vector3.ZERO:
+		var c := ship.global_position
+		var here := G.world.water_level(c.x, c.z) - G.world.top(c.x, c.z)
+		if here > ship.draft() + 1.2:
+			_still = 0.0  # под килем глубоко: дело не в дне
+			return
+		var best := here
+		for i in 16:
+			var d := Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0))
+			var least := INF
+			for r: float in [0.6, 1.0, 1.6]:
+				var p := c + d * ship._len * r
+				var l := G.world.water_level(p.x, p.z)
+				least = minf(least, l - G.world.top(p.x, p.z) if l > -900.0 else -1.0)
+			if least > best:
+				best = least
+				_shove = d
+		if _shove == Vector3.ZERO:
+			_still = 0.0
+			return
+		s.course = atan2(-_shove.x, -_shove.z)
+		if G.player.deck == ship:
+			G.say(Lang.t("%s: скребём дно, отталкиваемся шестами") % m.name)
+	ship.sleeping = false
+	ship.apply_central_force(_shove * ship.mass * 1.4)
 
 
 ## Матрос: паруса по ветру, вода за борт, доски в пробоины.
@@ -1225,7 +1309,7 @@ func _sailor(q: Person, dt: float) -> void:
 		if not p.data.has("sail"):
 			continue
 		var up := float(p.data.get("up", 0.0))
-		var want := (s.canvas if G.sky.wind < 0.85 else minf(s.canvas, 0.35)) if s.go else 0.0
+		var want := _cloth(p)
 		if absf(up - want) > 0.02:
 			p.data.up = move_toward(up, want, dt * 0.12)
 			task = "bail"

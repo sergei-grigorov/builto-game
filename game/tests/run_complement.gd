@@ -1,7 +1,7 @@
 extends RefCounted
 ## Команда по размеру судна. Буквы: t - счёт по видам, n - нехватка рук и предел отряда, r - набор, еда и жалованье,
 ## g - пушки и помпы, 1, 2 - отряд в 12 и 24 человека садится и сходит шлюпками с рейда,
-## f - набор до полной партиями, на виду, с записью посреди дороги, w - судно погибло, s - запись, u - экран отряда на 180 человек и цена счёта.
+## f - набор до полной партиями, на виду, с записью посреди дороги, w - судно погибло, L - три линейных рядом: кадр, живые, запись флота, s - запись, u - экран отряда на 180 человек и цена счёта.
 
 var T: Node
 var P: Player
@@ -45,6 +45,8 @@ func run(t: Node, seed_v: int) -> void:
 		await _fill_up()
 	if only.contains("w"):
 		await _wreck()
+	if only.contains("L"):
+		await _fleet()
 
 
 func _launch(kind: String) -> void:
@@ -159,6 +161,8 @@ func _enlist() -> void:
 			names.clear()
 			break
 	T.ok(names.size() == s.rest.size(), "все разные: %d" % names.size())
+	for o: Dictionary in s.rest:
+		o.erase("ashore")  # уже на борту
 	# Сутки: каждый ест раз в треть суток.
 	s.store = {"bread": 1000, "coin": 0}
 	s.ranks._was = G.sky.time
@@ -443,22 +447,78 @@ func _wreck() -> void:
 	s.passage.wreck(ship.global_position, 12)
 	var boats := 0
 	for g: Dictionary in s.passage.drift:
-		boats += g.men.size() if g.boat else 0
+		boats += g.men.size() if g.by == "boat" else 0
 	T.ok(boats == 12 and s.passage.ashore().is_empty(), "в шлюпках %d, на берегу сразу никого: %s" % [boats, s.passage.note()])
 	var g: Dictionary = s.passage.drift[0]
 	var p0 := G.vec(g.at)
-	s.passage._save_souls(1.0)
+	s.passage._march(1.0)
 	T.ok(G.vec(g.at).distance_to(p0) < 3.0, "идут, а не прыгают")
 	var d: Dictionary = JSON.parse_string(JSON.stringify(s.save()))
 	var o := Squad.new(true)
 	o.restore(d)
 	T.ok(o.passage.drift.size() == s.passage.drift.size() and o.rest.size() == s.rest.size(), "запись посреди спасения цела")
 	for i in 260:
-		s.passage._save_souls(1.0)
+		s.passage._march(1.0)
 	T.ok(s.passage.drift.is_empty() and s.rest.size() == 80 - Complement.LIVE, "у берега выбрались все: %d" % s.rest.size())
-	s.passage.wreck(ship.global_position + Vector3(0, 0, 0), 0)
+	for m: Dictionary in s.rest:
+		m.erase("ashore")
+	s.passage.wreck(ship.global_position, 0)
 	for q: Dictionary in s.passage.drift:
 		q.to = G.arr(G.vec(q.at) + Vector3(900, 0, 0))
 	for i in 1200:
-		s.passage._save_souls(1.0)
+		s.passage._march(1.0)
 	T.ok(s.passage._lost > 0 and s.rest.size() < 80 - Complement.LIVE and s.passage.drift.is_empty(), "без шлюпок и далеко от земли погибли %d" % s.passage._lost)
+
+
+func _fleet() -> void:
+	print("  три линейных рядом")
+	var at: Vector3 = (load("res://tests/run_yard.gd").new() as RefCounted)._sea()
+	P.set_physics_process(false)
+	P.global_position = at + Vector3(0, 9, 34)
+	await T.sec(2.0)
+	var kind: String = "liner1" if Shipwright.PLANS.has("liner1") else "galleon"
+	var crews: Array[Squad] = []
+	for i in 3:
+		var v := Shipwright.spawn(kind, Transform3D(Basis.IDENTITY, at + Vector3(i * 34.0, 0.4, 0)), 3)
+		await T.sec(3.0)
+		v.moored = true
+		v.set_meta("crew", [40, 74, 118])
+		var c := G.folk.crew if i == 0 else Squad.new(true)
+		if i > 0:
+			G.folk.fleet.others.append(c)
+		ship = v
+		s = c
+		_fill(118)
+		c.store = {"bread": 900}
+		crews.append(c)
+	T.ok(crews.all(func(c: Squad) -> bool: return c.heads() == 118 and Complement.crowded(c)), "%s, у каждого своя полная команда: %s" % [kind, crews.map(func(c: Squad) -> int: return c.heads())])
+	T.ok(not Complement.crowded(G.folk.squad), "отряду на берегу команды судов не мешают")
+	for i in 60:
+		await T.sec(1.0)
+		if crews[0].mates.size() + crews[1].mates.size() + crews[2].mates.size() <= Complement.LIVE + Complement.CORE * 2 + 2:
+			break
+	var live := crews.map(func(c: Squad) -> int: return c.mates.size())
+	print("    живых по судам: ", live)
+	T.ok(live[0] + live[1] + live[2] <= Complement.LIVE + Complement.CORE * 2 + 6, "живых на всех %d" % (live[0] + live[1] + live[2]))
+	T.ok(crews.all(func(c: Squad) -> bool: return c.heads() == 118), "никто не потерялся")
+	var ms: Array[float] = []
+	for i in 120:
+		await T.get_tree().process_frame
+		ms.append(1000.0 * (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)))
+	ms.sort()
+	print("    процессор: середина %.1f мс, худшие %.1f мс" % [ms[60], ms[114]])
+	await T.shot("complement_fleet")
+	var dir := Saver.create("Флот", 7)
+	G.saver.path = "%s/%s" % [Saver.DIR, dir]
+	G.saver.save()
+	var rules := G.rules
+	P = null
+	T.P = null
+	await T.game.dispose()
+	await T.sec(0.3)
+	await T.begin(7, dir, rules)
+	P = G.player
+	await T.sec(4.0)
+	var heads := G.folk.fleet.crews().map(func(c: Squad) -> int: return c.heads())
+	T.ok(heads.filter(func(n: int) -> bool: return n == 118).size() == 3, "после загрузки весь флот с людьми: %s" % str(heads))
+	T.ok(G.folk.fleet.crews().filter(func(c: Squad) -> bool: return is_instance_valid(c.vessel)).size() == 3, "и каждая команда при своём судне")

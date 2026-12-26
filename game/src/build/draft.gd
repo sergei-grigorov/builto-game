@@ -1555,7 +1555,7 @@ func _panes() -> void:
 			got.append(i)
 		# Борта зеркальны: окно ставят там, где ему есть место с обеих сторон.
 		for e: float in [-1.0, 1.0]:
-			got = got.filter(func(i: int) -> bool: return not _hit(busy, e, float(s.stations[i].x), float(s.stations[i + 1].x)) and not s.skins.any(func(p: Build.Piece) -> bool: return p.data.form == "port" and not p.data.has("pane") and float(p.data.side) == e and int(p.data.row) < row + 3 and int(p.data.row) + 2 > row and Yard._segment(s, p.xf.origin.x) == i))
+			got = got.filter(func(i: int) -> bool: return not _hit(busy, e, float(s.stations[i].x), float(s.stations[i + 1].x)) and not s.skins.any(func(p: Build.Piece) -> bool: return p.data.form == "port" and not p.data.has("pane") and float(p.data.side) == e and int(p.data.row) < row + 3 and int(p.data.row) + int(p.data.get("rows", 2)) > row and Yard._segment(s, p.xf.origin.x) == i))
 		lim.side = got.size()
 		for e: float in [-1.0, 1.0]:
 			var here := s.skins.filter(func(p: Build.Piece) -> bool: return p.data.has("pane") and float(p.data.side) == e and p.xf.origin.y - Shaped.KEEL.x * 0.5 > low and p.xf.origin.y - Shaped.KEEL.x * 0.5 < float(q.roof))
@@ -1563,7 +1563,7 @@ func _panes() -> void:
 			var n := int(set_.get("side", 0))
 			var stay := here.map(func(p: Build.Piece) -> int: return Yard._segment(s, p.xf.origin.x)).filter(func(i: int) -> bool: return not _hit(hard, e, float(s.stations[i].x), float(s.stations[i + 1].x)))
 			stay.sort()
-			stay = stay.filter(func(i: int) -> bool: return not s.skins.any(func(p: Build.Piece) -> bool: return p.data.form == "port" and not p.data.has("pane") and float(p.data.side) == e and int(p.data.row) < row + 3 and int(p.data.row) + 2 > row and Yard._segment(s, p.xf.origin.x) == i))
+			stay = stay.filter(func(i: int) -> bool: return not s.skins.any(func(p: Build.Piece) -> bool: return p.data.form == "port" and not p.data.has("pane") and float(p.data.side) == e and int(p.data.row) < row + 3 and int(p.data.row) + int(p.data.get("rows", 2)) > row and Yard._segment(s, p.xf.origin.x) == i))
 			var fit_ := got.duplicate()
 			fit_.append_array(stay.filter(func(i: int) -> bool: return not got.has(i)))
 			fit_.sort()
@@ -1800,8 +1800,21 @@ func _exits(g: Dictionary, y: float) -> Array:
 	var bare: Array[Build.Piece] = []
 	bare.append_array(was.filter(func(p: Build.Piece) -> bool: return not p.data.has("pane")))
 	s.skins = bare
+	# Палубу юта стелют позже окон, а без неё двери места нет: прикидываем настил у кормы, иначе окна ставили бы и снимали без конца.
+	var laid := s.decks
+	if not laid.any(func(p: Build.Piece) -> bool: return absf(float(p.data.y) - y) < 0.3 and p.xf.origin.x < float(s.stations[0].x) + 3.0):
+		var soon: Array[Build.Piece] = []
+		soon.append_array(laid)
+		s.decks = soon
+		var m := Yard.strips(s)
+		for i in mini(5, s.stations.size() - 1):
+			for j in m:
+				var b := Yard.deck_at(s, i, y, j, m, (float(s.stations[i].x) + float(s.stations[i + 1].x)) * 0.5)
+				if b.has("data"):
+					soon.append(Shipwright._piece("plank", b.xf, b.size, b.data))
 	var r := Balcony._plain(s, c, y, 0.8, int(g.n), str(g.where), _stern_part(c), {"side": int(g.sides), "style": int(g.style), "glass": g.get("glass", false)})
 	s.skins = was
+	s.decks = laid
 	return (r.data.doors as Array).map(func(d: Dictionary) -> Vector3: return Balcony.at(c, float(d.u))) if r.has("data") else []
 
 

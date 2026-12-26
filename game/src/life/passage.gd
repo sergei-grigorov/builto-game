@@ -81,7 +81,7 @@ func hire(v: Dictionary) -> String:
 		return Lang.t("Сначала останови судно")
 	if room(s.vessel) <= 0:
 		return Lang.t("Команда полная")
-	var at := s.bank()
+	var at := _foot(v)
 	if at == Vector3.INF:
 		return Lang.t("Берег далеко: подойди ближе")
 	if _far(at) and _craft() == 0:
@@ -110,7 +110,7 @@ func _muster(dt: float) -> void:
 	if _pause > 0.0 or busy() or not ashore().is_empty():
 		return
 	var v: Dictionary = G.folk.villages.get(fill, {})
-	var at := s.bank() if is_instance_valid(s.vessel) and not s.go else Vector3.INF
+	var at := _foot(v) if is_instance_valid(s.vessel) and not s.go else Vector3.INF
 	if v.is_empty() or at == Vector3.INF or G.flat(v.p).distance_to(G.flat(at)) > 400.0:
 		_report()
 		fill = ""
@@ -130,7 +130,13 @@ func _muster(dt: float) -> void:
 		return
 	got += list.size()
 	_told = ""
-	_send("walk", v.get("fire", v.p), at, list, "beach")
+	_send("walk", v.get("fire", v.p), at, list, "beach", 0.0, str(v.id))
+
+
+## Куда идти к судну: место на набережной или пирсе у его борта, а нет такого - ближний берег.
+func _foot(v: Dictionary) -> Vector3:
+	var p := Dockside.bank(v, s.vessel.global_position) if v.has("fire") else Vector3.INF
+	return p if p != Vector3.INF and G.flat(p - s.vessel.global_position).length() > 1.0 and not _far(p) else s.bank()
 
 
 func _report(why := "") -> void:
@@ -184,7 +190,7 @@ func _ferry() -> void:
 	if mode == "":
 		if wait.is_empty() or s.ashore or _plan != "" or not s.boats.is_empty():
 			return
-		if not _far(s.bank()):
+		if not _far(s.depot_at(wait[0])):
 			for i in ceili(wait.size() / 2.0):
 				_send("walk", s.depot_at(wait[0]), s.vessel.global_position, wait.slice(i * 2, i * 2 + 2), "ship", -1.6 * i)
 			return
@@ -482,10 +488,10 @@ func _embarking() -> void:
 
 
 ## Отправить людей из a в b. wait меньше нуля - выйдут через столько секунд.
-func _send(by: String, a: Vector3, b: Vector3, men: Array, end: String, wait := 0.0) -> void:
+func _send(by: String, a: Vector3, b: Vector3, men: Array, end: String, wait := 0.0, v := "") -> void:
 	for m: Dictionary in men:
 		m.adrift = by
-	drift.append({"by": by, "at": G.arr(a), "to": G.arr(b), "t": wait, "men": men, "end": end})
+	drift.append({"by": by, "at": G.arr(a), "to": G.arr(b), "t": wait, "men": men, "end": end, "v": v})
 
 
 ## Судно тонет: сколько мест в шлюпках, столько и садится, прочие плывут, держась за обломки. seats - места, не занятые старшими.
@@ -519,6 +525,36 @@ func wreck(p: Vector3, seats: int) -> void:
 	G.say(Lang.t("Судно гибнет! ") + note(), "bad")
 
 
+## Пешком через деревню: в обход домов, на набережную там, где на неё всходят, дальше по мостовой и пирсу. step - сколько пройдут.
+static func _stroll(g: Dictionary, v: Dictionary, step: float) -> void:
+	var p := G.vec(g.at)
+	var to := G.vec(g.to)
+	for i in 60:
+		if step <= 0.0:
+			break
+		var goal := to
+		if not g.has("up"):
+			var up := Dockside.ascent(v, p, to)
+			if up == Vector3.INF or G.flat(up - p).length() < 1.0:
+				g.up = true
+			else:
+				goal = up
+		var way := Route.around(p, goal, Route.yards(v, p))
+		var next: Vector3 = goal
+		for q in way:
+			if G.flat(q - p).length() > 0.3:
+				next = q
+				break
+		var d := (next - p) * Vector3(1, 0, 1)
+		var k := minf(step, minf(d.length(), 6.0))
+		if d.length() < 0.05:
+			break
+		p += d.normalized() * k
+		step -= k
+		g.next = G.arr(next)
+	g.at = G.arr(p)
+
+
 ## Идут по часам: пока игрок спит или далеко, путь тот же.
 func _march(dt: float) -> void:
 	if drift.is_empty():
@@ -549,6 +585,10 @@ func _march(dt: float) -> void:
 				s.depot = to
 			drift.erase(g)
 			continue
+		var home: Dictionary = G.folk.villages.get(g.get("v", ""), {})
+		if g.by == "walk" and not home.is_empty():
+			_stroll(g, home, step)
+			continue
 		g.at = G.arr(at + d.normalized() * step)
 	_draw()
 	if fled and not drift.any(func(g: Dictionary) -> bool: return g.end == "shore"):
@@ -572,51 +612,48 @@ func _draw() -> void:
 class Party extends Node3D:
 	var g: Dictionary
 	var _n := -1
-	var _mm: MultiMesh = null
+	var _host: Figures.Host = null
+	var _figs: Array = []
 	var _p := Vector3.INF
 
 	func _process(dt: float) -> void:
 		var to := G.vec(g.at)
 		var l := G.water.level(to)
-		var land := G.world.top(to.x, to.z)
+		var land := maxf(G.world.top(to.x, to.z), Dockside.pave(to))
 		to.y = land if g.by == "walk" and l < land + 0.3 else (l if l > -900.0 else land) + (0.0 if g.by == "boat" else 1.4 if g.by == "walk" else -0.95)
 		if _p == Vector3.INF:
 			_p = to
 		_p = _p.lerp(to, 1.0 - exp(-dt * 1.5))
-		var d := (G.vec(g.to) - to) * Vector3(1, 0, 1)
+		var d := (G.vec(g.get("next", g.to)) - to) * Vector3(1, 0, 1)
 		global_position = _p
 		if d.length() > 0.5:
 			rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), 1.0 if _n < 0 else 1.0 - exp(-dt * 2.0))
 		if _n != g.men.size():
 			_n = g.men.size()
 			_build()
-		if _mm:
-			for i in _n:
+		if _host:
+			for i in _figs.size():
 				var at := Vector3(-0.45 if i % 2 else 0.45, 0, (i / 2) * 1.15)
 				var w := global_transform * at
-				var low := G.world.top(w.x, w.z)
+				var low := maxf(G.world.top(w.x, w.z), Dockside.pave(w))
 				at.y = clampf(low - _p.y, -1.5, 1.5) if G.water.level(w) < low else 0.0
-				_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
+				_figs[i].at = at
+			_host.fill(_figs, global_transform.affine_inverse() * G.player.camera.global_position)
 
 	func _build() -> void:
 		for c in get_children():
 			c.queue_free()
-		_mm = null
+		_host = null
+		_figs = []
 		if g.by == "walk":
-			var n := MultiMeshInstance3D.new()
-			_mm = MultiMesh.new()
-			_mm.transform_format = MultiMesh.TRANSFORM_3D
-			_mm.use_custom_data = true
-			_mm.mesh = Throng.figure("sailor")
-			_mm.instance_count = _n
-			n.multimesh = _mm
-			n.material_override = G.mat("crowd")
-			n.set_instance_shader_parameter("skin", Folk.STYLE.wood.skin * 0.96)
-			n.custom_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 10, 40))
-			var suit: Array = Person.UNIFORM.sailor
-			for i in _n:
-				_mm.set_instance_custom_data(i, Color(float(i * 37 % 100) / 100.0, Throng._pack(Color(suit[0])), Throng._pack(Color(suit[1])), Throng._pack(Color(Person.HAIR[i % 4]))))
-			add_child(n)
+			_host = Figures.Host.new(self, AABB(Vector3(-4, -4, -4), Vector3(8, 10, 40)))
+			for m: Dictionary in g.men:
+				var v: Dictionary = G.folk.villages.get(m.village, {})
+				var h := Figures.Fig.new()
+				h.look = Figures.look(v if not v.is_empty() else G.folk.villages.values()[0], int(m.index), str(m.work), "sailor", null, m)
+				h.phase = h.look.phase
+				h.pose = "walk"
+				_figs.append(h)
 			return
 		if g.by == "boat":
 			add_child(Squad.boat_node())
@@ -640,7 +677,7 @@ class Party extends Node3D:
 func save() -> Dictionary:
 	if not busy() and fill == "":
 		return {}
-	return {"fill": fill, "got": got, "lost": _lost, "was": _was, "drift": drift.map(func(g: Dictionary) -> Dictionary: return {"by": g.by, "at": g.at, "to": g.to, "t": g.t, "end": g.end, "men": g.men.map(func(m: Dictionary) -> int: return _no(m))})}
+	return {"fill": fill, "got": got, "lost": _lost, "was": _was, "drift": drift.map(func(g: Dictionary) -> Dictionary: return {"by": g.by, "at": g.at, "to": g.to, "t": g.t, "end": g.end, "v": g.get("v", ""), "men": g.men.map(func(m: Dictionary) -> int: return _no(m))})}
 
 
 func _no(m: Dictionary) -> int:
@@ -667,4 +704,4 @@ func restore(d: Dictionary) -> void:
 			if int(i) >= 0 and int(i) < s.rest.size():
 				men.append(s.rest[int(i)])
 				men[-1].adrift = g.by
-		drift.append({"by": str(g.by), "at": g.at, "to": g.to, "t": float(g.t), "end": str(g.end), "men": men})
+		drift.append({"by": str(g.by), "at": g.at, "to": g.to, "t": float(g.t), "end": str(g.end), "v": str(g.get("v", "")), "men": men})

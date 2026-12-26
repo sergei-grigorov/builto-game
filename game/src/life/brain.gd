@@ -84,5 +84,7 @@ static func spawn(v: Dictionary, i: int, role: String, p: Vector3, b: Brain) -> 
 	p.y = y + 0.3
 	q.global_position = p
 	q.reset_physics_interpolation()
+	if b is Mate:
+		Dress.don(q, Dress.of(q))  # вернулся на глаза уже одетым
 	G.folk.people.append(q)
 	return q

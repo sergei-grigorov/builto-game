@@ -390,6 +390,7 @@ static func bye() -> void:
 		_mold_id = RID()
 	_models.clear()
 	_people.clear()
+	Dress.bye()
 	_mats.clear()
 	_icons.clear()
 	Kit._font = null
@@ -401,13 +402,14 @@ static func bye() -> void:
 	Fx._puffs.clear()
 	Fx._cloud = null
 	Quarter._mesh.clear()
+	Vanes._mesh.clear()
 	Fitted._made.clear()
 	Fitted._wait.clear()
 	LooseItem._flat = null
 	Sight._tri.clear()
 	Shaped._moulds.clear()
 	Shaped._baked.clear()
-	Throng._figure.clear()
+	Figures.clear()
 	Quarter._arrays.clear()
 	Ruins._kept.clear()
 	Ores._lumps.clear()
@@ -457,7 +459,7 @@ static func has_mesh(name: String) -> bool:
 
 
 static func people(name: String) -> Mesh:
-	return _people[name]
+	return Dress.mesh(name) if name.begins_with("w:") else _people[name]
 
 
 const PAINTS: Dictionary = {

@@ -725,7 +725,7 @@ func _o_rig(from: Vector3, dir: Vector3, id: String) -> bool:
 						return
 					G.snd.at("place_wood2", from)))
 				list.append(act(Lang.t("Отвязать"), "@free", "", 0.0, func() -> void: _knot = {}))
-			label = Items.title((spot.p as Build.Piece).item)
+			label = _named(spot.p)
 			if not r.is_empty():
 				return true
 			return not _knot.is_empty()
@@ -2051,7 +2051,7 @@ func _o_piece(q: Build.Piece) -> void:
 	var k := hand_kind()
 	var t := hand_tool()
 	var at: Vector3 = hit.position
-	label = Items.title(q.item)
+	label = _named(q)
 	if q.data.has("shop"):
 		label = Shops.NAME[q.data.shop]
 	elif q.nailed:
@@ -2265,7 +2265,7 @@ func _o_piece(q: Build.Piece) -> void:
 			q.data.tar = true
 			b.use_hand()
 			G.snd.at("step_mud1", at, -6.0)))
-	if id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"]) and q.data.get("how", "") != "in" and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
+	if id == "" and (plain or q.fix in ["sit", "sling", "ladder", "lamp", "scarecrow", "sign", "wheel"] or _moves(q)) and q.data.get("how", "") != "in" and not q.nailed and Items.weight(G.build.stack_of(q)) < 30.0:
 		# Голой рукой доску из своего дома снимают нарочно, а не касанием экрана; чужое и палубу под собой - тем более.
 		var off := act(Lang.t("Точно снять?") if q.data.get("form", "") in ["keel", "rib"] and _sure(q) else Lang.t("Снять"), "@hand", "take", 0.5, func() -> void: _dismantle(q))
 		var site: bool = q.v == null and (q.data.has("keel") or q.data.has("form") or q.data.has("scaf"))  # на стапеле и на лесах разбирают то и дело
@@ -2309,6 +2309,18 @@ func _o_ship_part(q: Build.Piece) -> void:
 				q.data.v = 3
 				Yard.touch()
 				G.say(Lang.t("Обводы: %s. %s") % [Yard.HULLS[q.data.hull], [Lang.t("Шлюпке - круглая скула, большому судну - плоское днище"), Lang.t("Больше груза, медленнее ход"), Lang.t("Быстрее ход, меньше места"), Lang.t("Борта заваливаются внутрь: пузатый трюм и узкая палуба"), Lang.t("Низкий борт, круглая скула, срезанная корма: под вёсла")][q.data.hull]], "ok")))
+	if q.v and G.player.deck == q.v and not q.v.rows.is_empty() and form in ["rib", "deck", "grate", "keel", "inner", "skin", "cap", "kit"]:
+		# В лодке не выцеливают банку: стоишь рядом с парой вёсел - садись.
+		var here := q.v.global_transform.affine_inverse() * G.player.global_position
+		if q.v.rows.any(func(r: Rowing) -> bool: return is_instance_valid(r) and absf(r.position.z - 0.32 - here.z) < 1.3):
+			var row := Build.Piece.new()
+			for p: Build.Piece in q.v.parts:
+				if p == q.v.rows[q.v._pair_at(here.z)].piece:
+					row.data = p.data
+					row.item = p.item
+					row.size = p.size
+					row.xf = q.v.global_transform * p.xf
+			list.append(act(Lang.t("За вёсла"), "oars", "", 0.0, func() -> void: q.v.board(row)))
 	if form in ["thwart", "oars", "lock"]:
 		label = {"thwart": Lang.t("Банка"), "oars": Lang.t("Вёсла"), "lock": Lang.t("Уключины")}[form]
 		if q.v and form != "lock":
@@ -2485,6 +2497,23 @@ static func _scrap(st: Dictionary, xf: Transform3D) -> void:
 			var n := (int(q[1]) + i) / piles
 			var o := xf.origin + along * span * ((i + 0.5) / piles - 0.5) + Vector3(G.rng.randf_range(-0.4, 0.4), 0.25 + 0.05 * (i % 3), G.rng.randf_range(-0.4, 0.4))
 			G.loose.spawn({"id": q[0], "n": n}, Transform3D(Basis(Vector3.UP, G.rng.randf() * TAU), o), Vector3(0, 0.6, 0))
+
+
+## На палубе с креном вещь стоит на всём донце, а не отвесно к морю на одном углу.
+func _on_deck(id: String) -> void:
+	if _plan.has("yard") or not Items.get_def(id).get("part", {}).get("fix", "") in ["table", "bed", "chest", "barrel", "sit", "chair", "bench", "workbench"] or not hit.has("normal"):
+		return
+	var o: Transform3D = _plan.deck
+	var t: Transform3D = o.affine_inverse() * (_plan.xf as Transform3D)
+	if (hit.normal as Vector3).dot(o.basis.y) < 0.9 or t.basis.y.y < 0.9:
+		return
+	var q := o.affine_inverse() * (hit.position as Vector3)
+	_plan.xf = o * Transform3D(Basis(Vector3.UP, atan2(-t.basis.x.z, t.basis.x.x)), Vector3(t.origin.x, q.y + float(_plan.size.y) * 0.5, t.origin.z))
+
+
+## Мебель на своём судне переставляют руками: стол, кровать, пустой сундук, бочка и полка.
+static func _moves(q: Build.Piece) -> bool:
+	return q.v != null and q.v.folk == "" and (q.fix in ["table", "bed"] or q.fix in ["chest", "barrel"] and (q.data.get("items", []) as Array).is_empty())
 
 
 func _dismantle(q: Build.Piece) -> void:
@@ -2759,6 +2788,9 @@ func _o_place(h: Dictionary, def: Dictionary) -> void:
 		_o_lay(h, def, raw_use)
 		return
 	_plan = G.build.plan(h, hit, p.yaw, turn, tilt, free, pose, assist)
+	if _plan.get("target") and (_plan.target as Build.Piece).v:
+		_plan.deck = (_plan.target as Build.Piece).v.global_transform  # где судно было, когда сюда смотрели
+		_on_deck(h.id)
 	if not _plan.has("yard") and def.part.get("ship", false):
 		if h.id != "rope":
 			label = Items.title(h.id) + Lang.t(": нужно судно на киле")
@@ -2967,6 +2999,8 @@ func _place() -> void:
 	var d := Items.get_def(h.id)
 	var xf: Transform3D = _plan.xf
 	var tg: Build.Piece = _plan.target
+	if tg and tg.v and _plan.has("deck"):
+		xf = tg.v.global_transform * (_plan.deck as Transform3D).affine_inverse() * xf  # пока махали рукой, палубу качнуло
 	var data: Dictionary = (_plan.get("data", {}) as Dictionary).duplicate(true)
 	var cost := int(_plan.get("cost", 1))
 	var pegs := pegs_for(h.id)
@@ -3306,3 +3340,8 @@ func _loose_arrow(k: float) -> void:
 	_tire(2.0)
 	G.snd.ui("bow", -2.0)
 	Shot.fire(p.eye() + p.look() * 0.6 - Vector3(0, 0.06, 0), p.look() * lerpf(16.0, 46.0, k), "arrow", 34.0 * k, p)
+
+
+## Как называется вещь под рукой: у домашней утвари имя своё, хоть она и сделана из доски.
+static func _named(p: Build.Piece) -> String:
+	return Nooks.title(p.data.nook) if p.data.has("nook") else Items.title(p.item)

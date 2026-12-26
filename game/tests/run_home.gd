@@ -17,6 +17,8 @@ func _house(t: Node, at: Vector3) -> void:
 	await t.sec(1.0)
 	G.build.add("block", Transform3D(Basis.IDENTITY, o + Vector3(0, -0.6, 0)), Vector3(5.9, 1.2, 5.4), {}, true)
 	for q: Array in Blueprint.house("log", "thatch", 4.6, 4.2, 2.4, 0):
+		if (q[3] as Dictionary).has("fire"):
+			continue  # очаг - не деталь постройки
 		q[3].folk = 1
 		G.build.add(q[0], Transform3D(Basis.IDENTITY, o) * q[1], q[2], q[3], true)
 	await t.sec(1.0)

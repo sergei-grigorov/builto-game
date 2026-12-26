@@ -443,12 +443,22 @@ static func _built(v: Vehicle, key: String) -> Build.Piece:
 static var _made: Dictionary = {}
 
 
+## Постель, что игрок повесил или постелил сам, достаётся тому, кому ещё не на чем спать. true - нашлась.
+static func _adopt(v: Vehicle, key: String) -> bool:
+	for p in v.parts:
+		if p.item in ["hammock", "bedroll"] and not p.data.has("berth") and not p.data.has("own") and not private(v, p.xf.origin):
+			p.data.berth = key
+			_made.erase(v.get_instance_id())
+			return true
+	return false
+
+
 ## Чего ещё нет: {key, title, need, put}. Пусто - всё обжито.
 static func missing(v: Vehicle, n: int) -> Dictionary:
 	var p := plan(v, n)
 	for i in p.beds.size():
 		var b: Dictionary = p.beds[i]
-		if _built(v, "b%d" % i) == null:
+		if _built(v, "b%d" % i) == null and not _adopt(v, "b%d" % i):
 			return {"title": Lang.t("вешает гамак") if b.kind == "hammock" else Lang.t("стелет лежанку"), "at": b.xf.origin, "need": {}, "put": func() -> void:
 				if not is_instance_valid(v):
 					return
@@ -495,6 +505,18 @@ static func _all_seats(v: Vehicle, n: int) -> Array:
 			for z: float in [0.0, -0.45, 0.45]:
 				# Сидят на лавке лицом к столу.
 				all.append({"at": t.at + Vector3(e * 0.66, 0.30, z), "yaw": PI * 0.5 * e, "bowl": t.at + Vector3(e * 0.22, 0.77, z)})
+	# Стол и сиденья, что поставил игрок, тоже годятся.
+	var tops := v.parts.filter(func(p: Build.Piece) -> bool: return p.item == "table" and not p.data.has("berth") and not p.data.get("cabin", false) and not private(v, p.xf.origin))
+	for c: Build.Piece in v.parts if not tops.is_empty() else []:
+		if not c.item in ["chair", "bench"] or c.data.has("berth") or c.data.get("cabin", false):
+			continue
+		for t: Build.Piece in tops:
+			var d := t.xf.origin - c.xf.origin
+			if absf(d.y) < 0.6 and Vector2(d.x, d.z).length() < 1.25:
+				var to := Vector3(d.x, 0, d.z).normalized()
+				var floor_ := t.xf.origin.y - t.size.y * 0.5
+				all.append({"at": Vector3(c.xf.origin.x, floor_ + 0.30, c.xf.origin.z), "yaw": atan2(-to.x, -to.z), "bowl": Vector3(t.xf.origin.x, floor_ + 0.77, t.xf.origin.z) - to * 0.22})
+				break
 	return all
 
 
@@ -784,7 +806,9 @@ static func hang_plan(hit: Dictionary, t: Build.Piece) -> Dictionary:
 				bad.why = Lang.t("Гамак между стойками")
 			return bad
 		var l := level_at(t.v, q.y)
-		if l.is_empty() or float(l.above) > 1e8:
+		var c := floori(q.z / 0.25)
+		var roof := levels(t.v).any(func(o: Dictionary) -> bool: return float(o.y) > q.y + 1.2 and o.wide.has(c) and q.x > float(o.wide[c][0]) and q.x < float(o.wide[c][1]))
+		if l.is_empty() or not roof:
 			bad.bad = Lang.t("Под открытым небом гамак не вешают: спустись под палубу")
 			return bad
 		var best := {}
@@ -793,7 +817,15 @@ static func hang_plan(hit: Dictionary, t: Build.Piece) -> Dictionary:
 				if best.is_empty() or b.xf.origin.distance_to(q) < best.xf.origin.distance_to(q):
 					best = b
 		if best.is_empty() or best.xf.origin.distance_to(q) > 2.6:
-			return bad
+			# Брусьев рядом нет - вешают на рымы прямо к палубе над головой, вдоль судна.
+			var tall := float(l.above) - float(l.y)
+			var w := breadth(l, q.z - 1.1, q.z + 1.1)
+			var at_ := Vector3(q.x, float(l.y) + minf(HANG, tall - 0.62), q.z)
+			if tall < 1.7 or tall > 4.0 or q.x < float(w[0]) + 0.35 or q.x > float(w[1]) - 0.35:
+				return bad
+			if t.v.parts.any(func(o: Build.Piece) -> bool: return (o.fix == "sling" or o.item in ["mast", "ladder"] and absf(o.xf.origin.y - at_.y) < o.size.length() * 0.5) and absf(o.xf.origin.x - at_.x) < 0.7 and absf(o.xf.origin.z - at_.z) < (2.2 if o.fix == "sling" else 1.3)):
+				return bad
+			best = {"xf": Transform3D(Basis.IDENTITY, at_), "ends": [0.0, float(l.above) - 0.06 - at_.y, 1.14]}
 		bad.xf = t.v.global_transform * (best.xf as Transform3D)
 		bad.data = {"ends": best.ends}
 		bad.bad = ""

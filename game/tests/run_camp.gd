@@ -225,6 +225,8 @@ func _ovens(t: Node, Y: RefCounted, o: Vector3) -> void:
 		G.fires.drop(f)
 	# Дом с проёмом: печь спиной наружу, труба вдоль стены до крыши.
 	for q: Array in Blueprint.house("log", "thatch", 5.2, 4.2, 2.4, 0):
+		if (q[3] as Dictionary).has("fire"):
+			continue  # очаг - не деталь постройки
 		if q[0] in ["bed", "table", "chair", "bench", "barrel", "chest", "shelf", "rug", "bedroll", "workbench"]:
 			continue
 		G.build.add(q[0], Transform3D(Basis.IDENTITY, o + Vector3(0, 0.1, -6)) * (q[1] as Transform3D), q[2], (q[3] as Dictionary).merged({"nail": true}), true)

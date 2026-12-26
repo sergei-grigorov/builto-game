@@ -264,7 +264,11 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 		for i: int in Q.towns[w.id].real.keys():
 			Q._fold(Q.towns[w.id], i, true)
 	w.erase("lots")
+	w.erase("streets")
+	w.erase("acres")
 	w.asked_lots = 0
+	if only.contains("m"):
+		w.erase("hist")  # в камень перекладывают города прежних записей, новые сразу из домов каталога
 	w.erase("masonry")
 	F._leave(w)
 	for i in 80:
@@ -327,7 +331,10 @@ func _town(t: Node, Y: RefCounted, only: String) -> void:
 		print("    домов по стадиям на 1.6, 7, 13, 22 день: ", share)
 		n = w.lots.filter(func(l: Array) -> bool: return int(l[6]) == 1).size()  # место, где стройку только наметили, ветшать не может
 		t.ok(share[0][1] > 0 and share[1][2] + share[1][1] == n and share[3][3] > n * 0.6, "ветшает по порядку")
-		t.ok(G.world.road(c.x, c.z) < 0.1, "дороги заросли")
+		# Через середину могут идти дороги соседей: они живы. Своих улиц не осталось.
+		var lanes: Array = w.get("streets", []).filter(func(q: Array) -> bool: return not q[3] and float(q[2]) > 20.0)
+		var trod: int = lanes.filter(func(q: Array) -> bool: return G.world.road(q[0][2], q[0][3]) > 0.5).size()
+		t.ok(trod * 4 <= lanes.size() if not lanes.is_empty() else G.world.road(c.x, c.z) < 0.1, "дороги заросли: осталось %d улиц из %d" % [trod, lanes.size()])
 		# Новые люди разбирают развалины.
 		Fate.revive(w)
 		w.pop = 6

@@ -7,6 +7,7 @@ var names: Array = []
 var joints: PackedVector3Array
 var _name := ""
 var _far := false
+var lazy := false  # подробное тело складывать в стороне, а до того показывать простое: см. Dress.soon
 var shut := false  # закрыт от глаз: рисовать незачем, а тень из-за угла видна
 var _idx: Dictionary = {}
 
@@ -15,7 +16,8 @@ var _idx: Dictionary = {}
 func setup(name: String, bones: Array, parents: Dictionary, material: String) -> void:
 	_name = name
 	names = bones
-	var m := G.people(name)
+	_wait()
+	var m := G.people(name + ("_far" if _far else ""))
 	joints = m.get_meta("joints")
 	for b in bones.size():
 		_idx[bones[b]] = b
@@ -63,7 +65,13 @@ func strip(kind: String) -> void:
 ## Другое тело на тех же костях.
 func become(name: String) -> void:
 	_name = name
+	_wait()
 	mi.mesh = G.people(_name + ("_far" if _far else ""))
+
+
+func _wait() -> void:
+	if lazy and not _far and _name.begins_with("w:") and not Dress.soon(_name):
+		_far = true
 
 
 ## Близко ли глаза. Обратно к простому телу - на пару шагов дальше, чем к подробному: на границе никто не мигает.
@@ -74,9 +82,58 @@ func near(dist: float, edge: float) -> void:
 		mi.layers = want
 		mi.visible = want != 0
 	var on := dist < edge * (1.0 if _far else 1.18)
-	if on == _far:
+	if on == _far and (not on or not _name.begins_with("w:") or Dress.soon(_name)):
 		_far = not on
 		mi.mesh = G.people(_name + ("_far" if _far else ""))
+		_dissolve(G.people(_name + ("" if _far else "_far")))
+	_met = true
+
+
+const MELT := 0.45  # за сколько секунд одно тело проступает сквозь другое
+var _met := false  # уже показывался: первую подмену, пока его ещё никто не видел, растягивать незачем
+var _old: MeshInstance3D = null
+static var _melts: Array[ShaderMaterial] = []
+
+
+## Человек сменил подробность: прежнее тело тает, новое проступает по тому же зерну. Точки выбрасывать видеочипу дорого, поэтому особый
+## материал надет только на эти полсекунды, а сам он - тот же шейдер person с двумя добавками.
+func _dissolve(was: Mesh) -> void:
+	if not _met or _old != null or mi.material_override != G.mat("person") or not mi.is_visible_in_tree():
+		return
+	if _melts.is_empty():
+		var code: String = (load("res://shaders/person.gdshader") as Shader).code
+		code = code.replace("varying vec3 paint;", "instance uniform float melt = 0.0;\nuniform bool gone;\nvarying vec3 paint;")
+		code = code.replace("void fragment() {", "void fragment() {\n\tif (!for_shade(CAMERA_VISIBLE_LAYERS) && (melt > fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.0671106, 0.0058372))))) == gone) discard;")
+		var sh := Shader.new()
+		sh.code = code
+		for gone: bool in [false, true]:
+			var m := ShaderMaterial.new()
+			m.shader = sh
+			m.set_shader_parameter("gone", gone)
+			_melts.append(m)
+	_old = MeshInstance3D.new()
+	_old.mesh = was
+	_old.material_override = _melts[1]
+	Shade.cast(_old, false)
+	add_child(_old)
+	_old.skin = mi.skin
+	_old.skeleton = mi.skeleton
+	_old.extra_cull_margin = mi.extra_cull_margin
+	for k: String in ["shirt", "pants", "skin", "hair", "hat"]:
+		var c: Variant = mi.get_instance_shader_parameter(k)
+		if c != null:
+			_old.set_instance_shader_parameter(k, c)
+	mi.material_override = _melts[0]
+	var set_ := func(x: float) -> void:
+		mi.set_instance_shader_parameter("melt", x)
+		_old.set_instance_shader_parameter("melt", x)
+	set_.call(0.0)
+	var t := create_tween()
+	t.tween_method(set_, 0.0, 1.0, MELT)
+	t.tween_callback(func() -> void:
+		mi.material_override = G.mat("person")
+		_old.queue_free()
+		_old = null)
 
 
 ## Тело в этой позе гранями, по три точки. m - подробное или простое тело тех же костей.

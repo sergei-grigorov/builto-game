@@ -80,6 +80,8 @@ func _house(t: Node, v: Dictionary) -> void:
 	var none: Dictionary = G.folk.deeds.find(v)
 	t.ok(none.is_empty(), "пока своего дома нет")
 	for q: Array in Blueprint.house("log", "thatch", 4.6, 4.2, 2.4, 0):
+		if (q[3] as Dictionary).has("fire"):
+			continue  # очаг - не деталь постройки
 		var d: Dictionary = q[3].duplicate()
 		d.erase("folk")
 		G.build.add(q[0], Transform3D(Basis.IDENTITY, at) * (q[1] as Transform3D), q[2], d, true)
@@ -99,6 +101,8 @@ func _house(t: Node, v: Dictionary) -> void:
 	at += Vector3(9, 0, 0)
 	at.y = G.folk._slope(at, 3.4).y
 	for q: Array in Blueprint.house("log", "thatch", 4.6, 4.2, 2.4, 0):
+		if (q[3] as Dictionary).has("fire"):
+			continue  # очаг - не деталь постройки
 		var d: Dictionary = q[3].duplicate()
 		d.erase("folk")
 		G.build.add(q[0], Transform3D(Basis.IDENTITY, at) * (q[1] as Transform3D), q[2], d, true)

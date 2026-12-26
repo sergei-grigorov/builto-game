@@ -12,6 +12,7 @@ const BYE := 520.0  # дальше не рисуем и силуэта
 const WORK := 125.0  # грузчики и шлюпки работают, пока игрок не дальше
 const STAY := 0.9  # суток у причала
 const HOUR := 0.0417
+const LONGEST := 33.0  # длиннее к стенке не встают: индиаманы, фрегаты и линейные грузятся на рейде
 const SPOIL := 12  # столько снимают с развалин за один заход
 ## Сколько воды нужно судну и где начало координат стоящего на воде судна над водой: замерено прогоном. Только для чертежей прежних
 ## версий, у видов каталога это считает Traders.
@@ -211,7 +212,7 @@ func place(b: Dictionary, l: float, wide: float, need: float, only := "") -> Dic
 		var fits := func(at: Vector3, yaw: float) -> bool:
 			var me := _box(at, yaw, l, wide)
 			return not full.any(func(q: Array) -> bool: return _cross(me, q))
-		if only != "r":
+		if only != "r" and l < LONGEST:
 			var got := _at_pier(p, l, wide, need, used, fits)
 			if not got.is_empty():
 				return got
@@ -606,7 +607,7 @@ static func _way_out(gate: Vector3) -> Array:
 ## Какое судно ждать: какие суда ходят к этому берегу, решает Traders, а сюда войдёт то, которому хватит воды и места. На рейд
 ## встают те, кому у причала тесно. small - большое здесь уже стоит.
 func _pick(v: Dictionary, roads: bool, small := false) -> String:
-	var most := Traders.BIG if small or Traders.room(ships_at(v.id) + far_at(v.id)).x <= 0 else 99.0
+	var most := Traders.BIG if small else Traders.longest(ships_at(v.id) + far_at(v.id))
 	var out := float(_exits[v.id][0]) if _exits.has(v.id) else -1.0
 	var tries := 0
 	for plan in Traders.draw(v, 14.0 if roads else 0.0, most):
@@ -2349,7 +2350,7 @@ func ground(v: Dictionary, me: Skiff) -> Vector3:
 		var deep := _deep(o)
 		if deep < 1.7 or deep > 16.0 or _taken(o, 14.0):
 			continue
-		if (craft[v.id] as Craft).boats.any(func(q: Skiff) -> bool: return q != me and q._goal != Vector3.INF and G.flat(q._goal).distance_to(G.flat(o)) < 15.0):
+		if (craft[v.id] as Craft).boats.any(func(q: Variant) -> bool: return is_instance_valid(q) and q != me and q._goal != Vector3.INF and G.flat(q._goal).distance_to(G.flat(o)) < 15.0):
 			continue
 		o.y = G.world.water_level(o.x, o.z)
 		return o

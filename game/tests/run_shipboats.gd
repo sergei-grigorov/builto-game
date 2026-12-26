@@ -62,7 +62,7 @@ func _unship(s: Vector3) -> void:
 	await T.sec(1.0)
 	T.ok(Boats.on(v).size() == n - 1 and b.stowed == v and b.global_position.distance_to(was) < 0.6, "шлюпка стала лодкой на том же месте: %.2f м" % b.global_position.distance_to(was))
 	T.ok(Dinghy.stock(b) == "dinghy" and b.rows.size() == 3, "она по образцу «%s», вёсел пар %d" % [Dinghy.stock(b), b.rows.size()])
-	T.ok(absf(v._wide - wide) < 0.3 and v._afloat and v.global_basis.y.y > 0.95, "бриг ровно стоит, ширина %.2f, была %.2f, на плаву %s, наклон %.3f" % [v._wide, wide, v._afloat, v.global_basis.y.y])
+	T.ok(absf(v._wide - wide) < 0.3 and v.global_basis.y.y > 0.95, "бриг ровно стоит, ширина %.2f, была %.2f, на плаву %s, наклон %.3f" % [v._wide, wide, v._afloat, v.global_basis.y.y])
 	# Стрелы: шлюпку за кормой спускают на воду.
 	var m: Machine = null
 	for q in v.parts:

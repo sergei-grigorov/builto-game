@@ -189,13 +189,16 @@ func _volley(t: Node, v: Vehicle) -> void:
 	var t0 := Time.get_ticks_usec()
 	var n: int = _fire(v)
 	print("   приказ огня занял ", Time.get_ticks_usec() - t0, " мкс, выстрелов ", n)
-	t.ok(n * 2 >= guns.size() - 6, "залп борта: %d из %d" % [n, guns.size()])
+	# Бьёт столько пушек, сколько есть кому обслужить, но не больше борта.
+	var most: int = Complement.salvo(G.folk.crew, v)
+	t.ok(n > 0 and n == mini(most, guns.size() / 2), "залп борта: %d, людей хватает на %d, пушек на борту %d" % [n, most, guns.size() / 2])
 	await t.sec(6.0)
 	t.ok(v.global_basis.y.y > 0.95 and v.water < v._room * 0.03, "после залпа ровно и сухо: %.3f" % v.global_basis.y.y)
 
 
 func _fire(v: Vehicle) -> int:
 	var m := Mate.new()
+	m.s = G.folk.crew
 	m.ship = v
 	return m.fire_all()
 
