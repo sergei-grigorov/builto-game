@@ -339,6 +339,9 @@ var _pace_of: Vehicle = null
 var _pace := 1.0
 
 
+var lee := false  # мель под самым носом: паруса долой, пока судно не отвернёт
+
+
 func pace(v: Vehicle) -> float:
 	var need := v.hands()
 	var n := 1.0 if G.player.deck == v or G.player.vehicle == v else 0.0

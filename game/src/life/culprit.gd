@@ -1380,7 +1380,7 @@ func _loot(a: Acts) -> void:
 
 ## Связаны ли сейчас руки.
 func tied() -> bool:
-	if Breaker.bound() or G.folk.jail.bound() or G.folk.trial.now.get("bind", false) and str(G.folk.trial.now.stage) == "lead":
+	if Breaker.bound():
 		return true
 	if me.is_empty() or me.held.get("loose", false):
 		return false

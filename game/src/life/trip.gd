@@ -13,9 +13,6 @@ var hold := Transform3D()  # как держит крупное; единичн�
 var first := Callable()  # как только пошёл
 var after := Callable()  # когда всё кончено
 var task := "build"
-var pace := 1.5
-var tool := ""  # чем работает на месте
-var haul := ""  # что несёт обратно
 var _i := 0
 var _t := -1.0
 var _done := PackedVector3Array()  # пройденное: по нему и назад
@@ -81,7 +78,7 @@ func go(q: Person, dt: float) -> bool:
 		pts.reverse()
 		_doors = _find(q.global_position)  # пока работал, дверь могли навесить: назад идёт уже через неё
 		_i = 0
-		carry = haul
+		carry = ""
 		return false
 	_shut()
 	q.stroll = 0.0
@@ -114,35 +111,18 @@ func _step(q: Person, dt: float) -> void:
 		return
 	_swing(q.global_position)
 	var steep := absf(to.y) > flat.length() * 1.2 and absf(to.y) > 0.1
-	var sp := (0.95 if steep else 1.0 if carry != "" else pace) * dt
+	var sp := (0.95 if steep else 1.0 if carry != "" else 1.5) * dt
 	if flat.length() > 0.10:
 		q._yaw = lerp_angle(q._yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 9.0))
 	q.stroll = sp / maxf(dt, 0.001)
 	if to.length() > sp:
 		q.global_position += to.normalized() * sp
-		_skirt(q)
-		if _pause < 6.0 or flat.length() > 0.8 or G.flat(pts[_i] - G.player.global_position).length() > 0.65:
-			return
-		# Игрок встал на самой точке: встаёт рядом, а не топчется.
-		_i += 1
-		_pause = 0.0
 		return
 	q.global_position = pts[_i]
 	if not _back:
 		_done.append(pts[_i])
 	_i += 1
 	_pause = 0.0
-
-
-## Протискивается мимо игрока, а не сквозь его голову.
-func _skirt(q: Person) -> void:
-	var d := (q.global_position - G.player.global_position) * Vector3(1, 0, 1)
-	if d.length() >= 0.62 or absf(q.global_position.y - G.player.global_position.y) > 1.5:
-		return
-	var out := d.normalized() if d.length() > 0.05 else q.global_basis.x
-	var to := q.global_position + out * (0.62 - d.length())
-	if G.ray(q.global_position + Vector3(0, 0.8, 0), to + out * 0.25 + Vector3(0, 0.8, 0), G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty():
-		q.global_position = to
 
 
 ## Мебель несут в полный размер: длинную над головой, остальную перед собой.
@@ -178,7 +158,7 @@ func _act(q: Person, dt: float) -> void:
 	q.bearing = false
 	if q.brain:
 		q.brain.task = task
-		q.brain.tool = tool if tool != "" else Folk.arm(q.village, "hammer") if task == "build" else ""
+		q.brain.tool = Folk.arm(q.village, "hammer") if task == "build" else ""
 	q._on = true
 	_t -= dt * (Squad.zeal((q.brain as Mate).m) if q.brain is Mate else 1.0)
 	if _t <= 0.0:

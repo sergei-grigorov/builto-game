@@ -247,7 +247,6 @@ func put(v: Dictionary, id: String, n: int) -> void:
 		return
 	v.stock[id] = int(v.stock.get(id, 0)) + n
 	returned(id, n)
-	n = int(G.folk.outcry.honest(v, id, n))
 	G.folk.thanks(v, minf(6.0, 0.12 * Folk.price(id) * n), "stuff")
 
 
