@@ -264,6 +264,28 @@ def near():
             shutil.copy(q, "/tmp/")
 
 
+def sheets(script, listing):
+    """Лист моделей без мира: godot --script, строка списка - один кадр в /tmp/shots."""
+    import glob
+    import shlex
+    os.makedirs("/tmp/shots", exist_ok=True)
+    icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
+    bad = 0
+    with open(f"/tmp/shots/{script[:-3]}.log", "w", encoding="utf-8") as f:
+        for q in open(f"/tmp/{listing}", encoding="utf-8").read().splitlines():
+            if not q.strip():
+                continue
+            t = time.monotonic()
+            r = subprocess.run(["timeout", "600", "xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "320x240", "--script", f"/tmp/{script}", "--", *shlex.split(q)],
+                               capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL, env=os.environ | ({"VK_ICD_FILENAMES": icd[0]} if icd else {}))
+            f.write(f"== {q}\n{r.stdout}{r.stderr}\n")
+            bad += r.returncode != 0
+            print(f"ЛИСТ|{q[:60]}|{r.returncode}|{int(time.monotonic() - t)} с", flush=True)
+    n = len(glob.glob("/tmp/shots/*.jpg"))
+    print(f"СНЯТО|{script}|кадров {n}|с кодом не ноль {bad}")
+    return 0 if n else 1
+
+
 def window(what, seed=SEED, *more):
     """Прогон с окном: «run drawcount 7 pmtv TAG=x =1200 ~»; ~ - к именам кадров впереди добавить имя прогона и зерно."""
     import glob
@@ -304,6 +326,8 @@ def shoot(name):
     import shutil
     name, *extra = name.split()  # «имя TAG=x» - переменные для сценария
     near()
+    if name == "script":  # «script x.gd список.txt» - без мира: по запуску на строку списка, это слова после «--»
+        return sheets(*extra)
     if name == "run":  # «run play 11 буквы» - обычный прогон, но с окном
         return window(*extra)
     live, log, shots = "/tmp/live_ci", f"/tmp/shots/{name}.log", "/tmp/shots"
