@@ -5,10 +5,10 @@ extends RefCounted
 ## рабочему потоку. Кто и когда это строит, решает Shipyard.
 
 ## Этапы по порядку. Порядок свободный: чего не хватает, скажет why().
-const STAGES: Array[String] = ["slip", "keel", "ribs", "scaf", "beams", "skin", "inner", "ballast", "hold", "deck", "hatch", "fore", "aft", "bulk", "cabin", "gallery", "tower", "rail", "ports", "guns", "masts", "sprit", "yards", "shrouds", "stays", "sails", "ropes", "nest", "helm", "anchor", "figure", "carve", "lamps", "pump", "davit", "galley", "paint", "launch"]
+const STAGES: Array[String] = ["slip", "keel", "ribs", "scaf", "beams", "skin", "inner", "ballast", "hold", "deck", "hatch", "fore", "aft", "bulk", "cabin", "gallery", "tower", "rail", "ports", "guns", "masts", "sprit", "yards", "shrouds", "stays", "sails", "ropes", "nest", "helm", "oars", "anchor", "figure", "carve", "lamps", "pump", "davit", "galley", "paint", "launch"]
 static var NAME: Dictionary = Lang.deep({
 	"slip": "Стапель", "keel": "Киль", "ribs": "Шпангоуты", "scaf": "Строительные леса", "beams": "Балки", "skin": "Обшивка", "inner": "Обшивка изнутри", "ballast": "Балласт", "hold": "Пол в трюме", "deck": "Палубы", "hatch": "Люки и трапы", "fore": "Бак", "aft": "Ют и шканцы", "bulk": "Переборки", "cabin": "Каюты", "gallery": "Галереи и балконы", "tower": "Круглая башня", "rail": "Планширь и перила", "ports": "Пушечные порты", "guns": "Пушки",
-	"masts": "Мачты", "sprit": "Бушприт", "yards": "Реи", "shrouds": "Ванты", "stays": "Штаги", "sails": "Паруса", "ropes": "Фалы и брасы", "nest": "Воронье гнездо", "helm": "Штурвал и руль", "anchor": "Якоря", "figure": "Носовая фигура", "carve": "Резьба и флаги", "lamps": "Фонари", "pump": "Помпа", "davit": "Шлюпка с подъёмником", "galley": "Камбуз", "paint": "Покраска", "launch": "Спуск на воду",
+	"masts": "Мачты", "sprit": "Бушприт", "yards": "Реи", "shrouds": "Ванты", "stays": "Штаги", "sails": "Паруса", "ropes": "Фалы и брасы", "nest": "Воронье гнездо", "helm": "Штурвал и руль", "oars": "Банки и вёсла", "anchor": "Якоря", "figure": "Носовая фигура", "carve": "Резьба и флаги", "lamps": "Фонари", "pump": "Помпа", "davit": "Шлюпки и подъёмники", "galley": "Камбуз", "paint": "Покраска", "launch": "Спуск на воду",
 })
 const BOARDS: Array[String] = ["plank", "plank_dark"]  # чем шьют
 static var CLAD: Dictionary = Lang.deep({"low": "Подводная часть", "side": "Борт", "fore": "Бак", "aft": "Ют и транец", "inner": "Изнутри", "deck": "Палубы"})
@@ -136,6 +136,25 @@ static func model(name: String, l := 0.0) -> Dictionary:
 		o.none.append("stays")  # одна мачта без бушприта: тянуть штаг не к чему
 	if o.sprit <= 0.0:
 		o.sprit = snappedf(l * 0.3, 0.1)
+	o.rig = str(c.get("rig", ""))
+	o.kit = c.get("kit", false)
+	if c.has("tiller"):
+		o.tiller = snappedf(float(c.tiller) * f, 0.05)
+	o.oars = []
+	o.bench = []
+	if c.has("oars"):
+		o.oars = (c.oars as Array).map(func(x: float) -> float: return snappedf(x * f, 0.05))
+		o.bench = (c.get("bench", []) as Array).map(func(x: float) -> float: return snappedf(x * f, 0.05))
+	elif c.has("rows"):
+		for i in int(c.get("bench", int(c.rows) + 1)):
+			(o.oars if i < int(c.rows) else o.bench).append(snappedf(minf(0.95, l * 0.17) - i * 0.95, 0.05))
+	if boat:
+		o.none.append_array(["anchor", "pump", "lamps", "carve", "nest", "figure"])
+	if o.oars.is_empty():
+		o.none.append("oars")
+	o.boats = Boats.order(c)
+	if (o.boats as Array).is_empty() and not "davit" in o.none:
+		o.none.append("davit")
 	o.none.append_array(["inner", "scaf"])  # это только отдельным приказом
 	return o
 
@@ -367,7 +386,7 @@ static func why(st: String, s: Yard.Ship, o: Dictionary) -> String:
 		"fore", "aft", "carve", "rail", "gallery", "anchor", "davit":
 			if not skins:
 				return Lang.t("сначала обшивка борта")
-		"hatch", "bulk", "helm", "galley", "pump", "lamps", "guns", "masts":
+		"hatch", "bulk", "helm", "oars", "galley", "pump", "lamps", "guns", "masts":
 			if s.decks.is_empty():
 				return Lang.t("сначала палуба")
 	match st:
@@ -550,10 +569,14 @@ func stage_of(p: Build.Piece) -> String:
 			return "nest"
 		"rudder":
 			return "helm"
+		"thwart", "lock", "oars", "kit":
+			return "oars"
 		"figure":
 			return "figure"
 		"galley":
 			return "galley"
+		"skid", "boat":
+			return "davit"
 		"mech":
 			return "davit" if p.data.get("kind", "") == "davit" else "anchor"
 	if p.data.has("beam"):
@@ -2537,7 +2560,9 @@ func _gear() -> void:
 	if s.ribs.size() < 3:
 		return
 	var L := s.len()
-	var boat := Yard.boat(s.keel.data, L)
+	if o.has("tiller"):
+		s.keel.data.tiller = float(o.tiller)
+	var boat := Yard.boat(s.keel.data, L) or o.has("tiller")
 	var hx := -L * 0.5 + (1.4 if L > 9.0 else 1.7)
 	var cabins_ := rooms(o, L, true).filter(func(q: Dictionary) -> bool: return q.st == "aft")
 	var atop: bool = not cabins_.is_empty() and o.poop.helm in ["top", "deck"]  # штурвал заказан вместе с надстройкой
@@ -2561,6 +2586,27 @@ func _gear() -> void:
 	if r.has("data"):
 		r.data.rid = Rig.fresh()
 		plan("helm", "rudder", r, cost("rudder"))
+	if not "oars" in o.none and not s.skins.is_empty():
+		if L > 10.5:
+			s.keel.data.oared = true
+		for x: float in o.get("oars", []):
+			if s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "oars" and absf(float(p.data.at) - x) < 0.5):
+				continue
+			if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "thwart" and absf(float(p.data.x) - x) < 0.5):
+				plan("oars", "plank", Rowing.plan_thwart(s, Vector3(x, 0, 0)), {"plank": 2})
+			if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "lock" and absf(float(p.data.at) - x) < 0.5):
+				plan("oars", "log", Rowing.plan_lock(s, Vector3(x - 0.32, 0, 0)), {"log": 1}, 1)
+			plan("oars", "oars", Rowing.plan_oars(s, Vector3(x - 0.32, 0, 0)), {"oars": 1}, 2)
+		var bare: Array = (o.get("bench", []) as Array).duplicate()
+		if Yard.boat(s.keel.data, L) and L > 6.6:
+			for p in s.masts:
+				if p.item == "mast" and p.data.get("step", "") != "bow":
+					bare.append(snappedf(p.xf.origin.x - 0.24, 0.05))
+		for x: float in bare:
+			if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "thwart" and absf(float(p.data.x) - x) < 0.5):
+				plan("oars", "plank", Rowing.plan_thwart(s, Vector3(x, 0, 0)), {"plank": 2})
+		if o.get("kit", false) and not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "kit"):
+			plan("oars", "plank", Wherry.kit(s), {"plank": 2, "stick": 2, "rope": 2}, 3)
 	if not boat and not o.get("steered", false):
 		(out.helm as Array).append({"op": "steer", "st": "helm", "item": "line", "xf": world * Transform3D(Basis.IDENTITY, Vector3(-L * 0.5, 1.2, 0)), "need": {"rope": 4}, "ph": 1, "x": -L * 0.5, "y": 1.2, "z": 0.0})
 	if not s.skins.is_empty():
@@ -2575,12 +2621,20 @@ func _gear() -> void:
 				var by := side_of(x) if (redo.get(side_of(x), {}) as Dictionary).has("mech") else "anchor"
 				put(by, kind, Transform3D(Basis(Vector3(side, 0, 0), Vector3.UP, Vector3(0, 0, side)), Vector3(x, at.y + 0.02, at.z)), Machine.KINDS[kind].size, {"form": "mech", "keel": s.rid, "kind": kind, "h": 1.0, "k": 0.0, "big": snappedf(clampf(L / 15.0, 0.7, 1.9), 0.05)}, cost(kind), 0 if by == "anchor" else 6)
 		if not s.decks.is_empty():
-			var dx := -L * 0.06
-			var at := Machine.edge(s.skins + s.other, s, dx, 1.0)
-			if at.y > -INF and not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "mech" and p.data.kind == "davit"):
-				put("davit", "davit", Transform3D(Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK), Vector3(dx, at.y + 0.02, at.z)), Machine.KINDS.davit.size, {"form": "mech", "keel": s.rid, "kind": "davit", "h": Machine.KINDS.davit.h, "k": 0.0, "foot": snappedf(clampf(at.y - deck(dx), 0.15, 2.4), 0.01)}, cost("davit"))
-			if not o.get("boated", false):
-				(out.davit as Array).append({"op": "boat", "st": "davit", "item": "boat", "xf": world * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0)), "need": {"plank": 24, "log": 2, "rope": 2}, "ph": 1, "x": 0.0, "y": 0.0, "z": 0.0})
+			if o.has("boats"):
+				# Сколько шлюпок положено такому судну: ростры, балки и сами лодки.
+				if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form in ["skid", "boat"]):
+					for q: Array in Boats.plan(s, s.skins + s.other + more, o.boats):
+						var kind_ := str(q[3].form)
+						var need: Dictionary = cost("davit") if kind_ == "mech" else {"beam": 3} if kind_ == "skid" else {"longboat": {"plank": 40, "log": 3, "rope": 3}, "dinghy": {"plank": 24, "log": 2, "rope": 2}, "boat": {"plank": 16, "log": 1, "rope": 2}}[q[3].kind]
+						put("davit", q[0], q[1], q[2], q[3], need, 1 if kind_ == "boat" else 0)
+			else:
+				var dx := -L * 0.06
+				var at := Machine.edge(s.skins + s.other, s, dx, 1.0)
+				if at.y > -INF and not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "mech" and p.data.kind == "davit"):
+					put("davit", "davit", Transform3D(Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK), Vector3(dx, at.y + 0.02, at.z)), Machine.KINDS.davit.size, {"form": "mech", "keel": s.rid, "kind": "davit", "h": Machine.KINDS.davit.h, "k": 0.0, "foot": snappedf(clampf(at.y - deck(dx), 0.15, 2.4), 0.01)}, cost("davit"))
+				if not o.get("boated", false):
+					(out.davit as Array).append({"op": "boat", "st": "davit", "item": "boat", "xf": world * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0)), "need": {"plank": 24, "log": 2, "rope": 2}, "ph": 1, "x": 0.0, "y": 0.0, "z": 0.0})
 	if not s.other.any(func(p: Build.Piece) -> bool: return p.data.form == "figure"):
 		plan("figure", str(o.figure), Fittings.plan_figure(s, o.figure), cost(o.figure))
 	if L > Vehicle.BOAT and not boat:
