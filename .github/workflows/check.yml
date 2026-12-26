@@ -149,6 +149,8 @@ jobs:
       - name: Шрифты, импорт и разбор
         if: steps.ready.outputs.cache-hit != 'true'
         run: |
+          # Разметка дерева для замера: правит только эту копию, в репозиторий не попадает.
+          [ ! -f tools/ci/mark.py ] || python3 -I tools/ci/mark.py .
           tools/assets.sh fonts
           mkdir -p game/.godot
           echo 'res://native/builto.gdextension' > game/.godot/extension_list.cfg

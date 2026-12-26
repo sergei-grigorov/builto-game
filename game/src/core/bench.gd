@@ -93,8 +93,6 @@ func _ready() -> void:
 			return func() -> void:
 				back.call()
 				size.call()],
-		[Lang.t("со старым ожиданием экрана"), func() -> Callable: return _paced(DisplayServer.VSYNC_ENABLED)],
-		[Lang.t("как в игре, не больше 60"), func() -> Callable: return _paced(DisplayServer.VSYNC_MAILBOX)],
 		[Lang.t("без расчётов игры"), func() -> Callable:
 			var list: Array = [G.folk, G.fauna, G.build, G.flora, G.terrain, G.water, G.fires, G.player, G.loose, G.hud, G.snd]
 			for n: Node in list:
@@ -109,15 +107,6 @@ func _ready() -> void:
 func _scale(v: float) -> Callable:
 	get_viewport().scaling_3d_scale = v
 	return func() -> void: get_viewport().scaling_3d_scale = 0.75
-
-
-## Сколько теряет кадр, пока ждёт обновления экрана.
-func _paced(mode: DisplayServer.VSyncMode) -> Callable:
-	Engine.max_fps = 60
-	DisplayServer.window_set_vsync_mode(mode)
-	return func() -> void:
-		Engine.max_fps = 0
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 
 
 func _smooth(kind: int) -> Callable:
@@ -328,26 +317,17 @@ func _finish() -> void:
 	text += "\n".join(_told())
 	print(text)
 	DisplayServer.clipboard_set(text)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	get_viewport().scaling_3d_scale = _was_scale
 	Options._wait = 4.0
 	Options.apply()
-	var win_ := get_viewport().get_visible_rect().size
 	var p := PanelContainer.new()
 	p.theme = Kit.theme()
-	p.position = Vector2(300, 16)
-	p.size = Vector2(win_.x - 600.0, win_.y - 32.0)
+	p.position = Vector2(300, 20)
 	_layer.add_child(p)
 	var v := VBoxContainer.new()
 	p.add_child(v)
 	_label.visible = false
-	# Рядов больше, чем помещается: список листается, а «Закрыть» всегда на виду.
-	var roll := ScrollContainer.new()
-	roll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(roll)
 	var l := Kit.label(text + Lang.t("\nИтог скопирован: вставь его в чат. Или пришли снимок экрана."), 13)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.mouse_filter = Control.MOUSE_FILTER_PASS
-	roll.add_child(l)
+	v.add_child(l)
 	v.add_child(Kit.button(Lang.t("Закрыть"), queue_free, true))
