@@ -107,6 +107,16 @@ func _wait(f: Callable, limit: float, k := 4.0) -> bool:
 	return f.call()
 
 
+## Кто чем занят: печатают, когда команда не делает своего.
+func _men(v: Vehicle) -> void:
+	print("    судно: вода %.2f из %.2f, течей %d, поломок %d, море %s, у берега %s, вёдра %s" % [v.water, v._room, crew.mend.leaks.size(), crew.mend.wrecks.size(), crew.sea, crew.ashore, not crew.mend._means("bucket").is_empty()])
+	print("    гибель: ", {"дело": B.job.get("k", "-"), "шаг": B.job.get("step", "-"), "запас м": Breaker.spare_height(v), "запас м3": Breaker.spare_of(v), "в минуту": B._rate * 60.0, "осталось с": B._left(), "палуба": Repair.rail(v, 0.0, 1.0).y, "борт": Breaker._gunwale(v), "море у палубы": G.water.level(v.global_transform * Vector3(0, Repair.rail(v, 0.0, 1.0).y, 0)), "судно y": v.global_position.y, "ярусы": Berth.levels(v).map(func(l: Dictionary) -> Array: return [snappedf(l.y, 0.01), l.wide.get(0, [])]), "размер": [v._len, v._wide], "вес": v.mass, "дыр": v.bilge.holes.size(), "шлюпок": B.boats.size()})
+	for m: Dictionary in crew.mates:
+		var q := crew.person(m)
+		var b := q.brain as Mate if q else null
+		print("    ", m.name, " ", "нет человека" if b == null else {"роль": m.role, "пост": b.post.get("at"), "судно": b.ship == v, "берег": b.shore, "дело": b.chore.get("k", ""), "ноша": b.duty, "лежит": b.down, "вид": q.state, "шагает": q.is_physics_processing(), "от борта": snappedf(q.global_position.distance_to(v.global_position), 0.1)})
+
+
 ## Каюта с настоящей дверью: у образцов переборки дощатые, без створки, поэтому в кормовой трети ставим свою, как ставит игрок.
 func _cabin(v: Vehicle) -> Dictionary:
 	var c := _room(v)
@@ -155,6 +165,12 @@ func _k() -> void:
 	stay.call()
 	var q := crew.person(crew.mates[0])
 	var mind := q.brain as Mate
+	# Место на палубе матрос берёт на своём первом шаге, а на медленной машине его надо дождаться.
+	var up: bool = await T.till(func() -> bool: return mind.post.has("at"), 5.0)
+	T.ok(up and q.hover <= 0.0, "матрос сразу на посту, а не ждёт набережной")
+	if not up:
+		_men(v)
+		return
 	var g := {}
 	for n: Dictionary in Knock.way(v, mind.post.at, c.at):
 		if n.has("gate"):
@@ -393,14 +409,19 @@ func _y() -> void:
 
 func _h() -> void:
 	var v: Vehicle = await _ship("cutter", Y._sea(), 5, 2, [["bread", 20], ["bucket", 4], ["sandbag", 6]])
+	_men(v)
 	v.flood(0.4)
 	B.flee()
 	await T.sec(1.0)
+	if not B.hope():
+		_men(v)
 	T.ok(B.on() and B.hope(), "надежда есть")
 	var a := B.hold_on()
 	T.ok(not B.on() and crew.count("boat") == 2 and crew.boats.is_empty(), "остались: %s" % a)
 	await T.sec(4.0)
 	T.ok(not crew.mend.chores.is_empty(), "взялись за вёдра: %d" % crew.mend.chores.size())
+	if crew.mend.chores.is_empty():
+		_men(v)
 
 
 func _r() -> void:

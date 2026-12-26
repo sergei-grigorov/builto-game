@@ -37,7 +37,7 @@ func face(yaw: float) -> void:
 
 ## o - где стоят ступни, look - куда смотрит игрок, eye - высота глаз.
 func follow(p: Player, o: Vector3, eye: float, dt: float) -> void:
-	var how := "ride" if p.mount else "row" if p.vehicle and p.vehicle.at_oars() else p.rest if p.rest != "" else "stand"
+	var how := "ride" if p.mount else "row" if p.vehicle and p.vehicle.rows.size() > 0 else p.rest if p.rest != "" else "stand"
 	visible = p._zoom > 60.0 and not p.in_water and (how != "stand" or p.pitch < -0.45)
 	if not visible:
 		_yaw = p.yaw

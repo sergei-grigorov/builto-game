@@ -639,7 +639,6 @@ static func sail_home(s: Squad, lead: Dictionary, stay: bool) -> void:
 			q.queue_free()
 	s.court.runs_clear()
 	s.mates.clear()
-	s.rest.clear()
 	s.vessel = null
 	s._vessel_at = Vector3.INF
 	s.go = false
