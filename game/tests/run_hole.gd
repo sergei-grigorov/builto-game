@@ -113,9 +113,9 @@ func _seen(men: Array, on: bool) -> void:
 			q.remove_meta("nods")
 		else:
 			q.set_meta("nods", true)
-	if on and not men.is_empty():
-		var q: Person = men[0]
-		for i in 8:
+	for n in men.size() * 8 if on else 0:
+		var q: Person = men[n / 8]
+		for i in [n % 8]:
 			var d := Vector3(cos(i * 0.8), 0, sin(i * 0.8)) * 1.4
 			P.global_position = q.global_position + d + Vector3(0, 0.3, 0)
 			P.reset_physics_interpolation()
@@ -136,11 +136,17 @@ func _m() -> void:
 	var v: Vehicle = tr.ship
 	T.ok(Hole.judge(v) == "trip", "матрос отвечает перед капитаном")
 	# Над водой - прежняя мелочь, не тяжкое.
-	await T.sec(3.0)
-	_seen(_hands(tr), true)
+	for i in 12:
+		await T.sec(1.0)
+		_seen(_hands(tr), true)
+		if K.witness(_hands(tr), Culprit.EYES * 1.6) != null:
+			break
 	print("    видит: ", K.witness(_hands(tr), Culprit.EYES * 1.6))
 	_hack(v, false)
-	await T.sec(4.0)
+	print("    сразу: дел ", K.cases, " folk ", v.folk, " видит ", K.witness(_hands(tr), Culprit.EYES * 1.6), " записано ", H.list.size(), " доска ", _plank(v, false))
+	for i in 4:
+		await T.sec(1.0)
+		print("    ", i, " дел ", K.cases.size(), " разговор ", K.talk.get("stage", "-"), " имя ", K.book, " держат ", K.me.get("held", {}).get("what", "-"), " дыры ", H.list.map(func(r: Dictionary) -> Array: return r.open.map(func(l: Dictionary) -> String: return "%d.%d.%d y %.2f вода %.2f" % [l.i, l.side, l.j, (v.global_transform * v.bilge.keel_piece.xf * (l.at as Vector3)).y, G.water.level(v.global_transform * v.bilge.keel_piece.xf * (l.at as Vector3))])))
 	var o: Dictionary = K._open("4242", "break") if K.talk.is_empty() else K.talk.case
 	T.ok(not o.is_empty() and not o.get("hole", false) and K.me.is_empty(), "дыра над водой - обычная порча: %s" % [o])
 	K.clear()
@@ -504,9 +510,15 @@ func _g() -> void:
 	_hand(v)
 	await T.sec(1.0)
 	var at := _plank(v, true)
-	var from := at + (at - v.global_position).normalized() * Vector3(14, 0, 14) + Vector3(0, 0.8, 0)
-	Shot.fire(from, (at - from).normalized() * 60.0, "ball", 260.0, null).mine = true
-	await T.sec(1.5)
+	var side := signf((v.global_transform.affine_inverse() * at).x)
+	for up: float in [0.6, 0.9, 1.2, 0.3]:
+		var to := _plank(v, false) * Vector3(1, 0, 1) + Vector3(0, G.water.level(at) + up, 0)
+		var out := v.global_basis.x * signf((v.global_transform.affine_inverse() * to).x)
+		Shot.fire(to + out * 9.0, -out * 60.0, "ball", 260.0, null).mine = true
+		await T.sec(1.0)
+		if not H.list.is_empty():
+			break
+	print("    борт ", side, " дел ", H.list.size())
 	T.ok(not H.list.is_empty() and H.list[0].gun, "ядро попало в судно деревни")
 	H.struck(v, at)
 	Breaker.hole(v, v.global_transform.affine_inverse() * at, 0.4)

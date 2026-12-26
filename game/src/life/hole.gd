@@ -142,6 +142,9 @@ func tick(dt: float) -> void:
 		var v: Vehicle = r.v
 		var open := _open(r)
 		var wet := open.filter(func(l: Dictionary) -> bool: return low(v, l))
+		r.wets = int(r.get("wets", 0)) + 1 if not wet.is_empty() else 0
+		if int(r.wets) < 3 and v.water < float(r.water) + 0.03:
+			wet = []  # плеснуло волной на качке: дыра ещё не в воде
 		var flood := not wet.is_empty() and v.water > maxf(v._room * 0.1, float(r.water) + v._room * 0.05)
 		if open.is_empty():
 			if float(r.t) > FIX:

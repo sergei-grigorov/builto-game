@@ -16,7 +16,7 @@ const FAR := 120.0  # дальше этого от лагеря или судн�
 
 ## Насколько тяжёл проступок: 1 - выговор и вычет, 2 и больше - губа, с 5 - высадка. petty - за мелочь и впервые, all - обобрал
 ## до нитки: взял всё съестное или всё важное, ruin - разрушил шалаш, избушку, снёс мачту.
-const WEIGHT: Dictionary = {"debt": 2, "past": 3, "mutiny": 3, "incite": 3, "steal": 2, "petty": 1, "all": 4, "fight": 2, "fleet": 3, "break": 1, "bunk": 2, "ruin": 4, "sleep": 1, "idle": 1}
+const WEIGHT: Dictionary = {"debt": 2, "past": 3, "mutiny": 3, "incite": 3, "steal": 2, "petty": 1, "all": 4, "fight": 2, "fleet": 3, "break": 1, "bunk": 2, "ruin": 4, "sleep": 1, "idle": 1, "grave": 5}
 const PETTY := 12  # монет: дороже - уже не мелочь
 const SOON := 3.0  # суток: второй раз так скоро - губа, хоть бы и за мелочь
 const DEAR: Array[String] = ["coin", "gunpowder", "rope", "medicine", "bandage", "sailcloth", "arrow"]

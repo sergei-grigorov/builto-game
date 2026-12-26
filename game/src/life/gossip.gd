@@ -14,13 +14,13 @@ const PASS := 260.0  # чужая деревня на пути: завернут
 const EYES := 45.0  # с такого расстояния видят, что творится
 const SAIL := 2.5  # во столько раз быстрее вести идут от порта к порту
 const HOLD := 0.5  # слабее этого слух о тяжёлом не становится
-const GRAVE: Array[String] = ["steal", "wreck", "fleet", "fire", "kill", "riot", "fled", "debt"]  # об этом помнят, пока не ответил
-static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих", "riot": "довёл своих до бунта", "fled": "сбежал из-под стражи", "wreck": "рушит дома", "fleet": "топит чужие суда", "debt": "не платит долгов", "drain": "увёл людей, и деревня опустела"})
+const GRAVE: Array[String] = ["steal", "wreck", "fleet", "fire", "kill", "riot", "fled", "debt", "grave"]  # об этом помнят, пока не ответил
+static var WHAT: Dictionary = Lang.deep({"hit": "бьёт людей", "kill": "убивает людей", "fire": "жжёт дома", "break": "ломает чужое", "steal": "таскает из чужих сундуков", "cast": "выгоняет своих за борт", "left": "бросает своих", "riot": "довёл своих до бунта", "fled": "сбежал из-под стражи", "wreck": "рушит дома", "fleet": "топит чужие суда", "debt": "не платит долгов", "drain": "увёл людей, и деревня опустела", "grave": "тревожит мёртвых"})
 
-# Свои видели: [насколько портится настроение, с какой вероятностью уходит].
 ## Насколько ссорит две деревни проступок жителя одной в другой. Тяжёлое - сразу вражда.
 const QUARREL: Dictionary = {"steal": 9, "break": 7, "hit": 12, "wreck": 90, "fleet": 90, "fire": 90, "kill": 90, "grave": 40}
-const SHOCK: Dictionary = {"steal": [0.14, 0.03], "break": [0.14, 0.03], "hit": [0.28, 0.12], "fire": [0.38, 0.20], "wreck": [0.36, 0.16], "fleet": [0.30, 0.10], "kill": [0.60, 0.42]}
+# Свои видели: [насколько портится настроение, с какой вероятностью уходит].
+const SHOCK: Dictionary = {"steal": [0.14, 0.03], "break": [0.14, 0.03], "hit": [0.28, 0.12], "fire": [0.38, 0.20], "wreck": [0.36, 0.16], "fleet": [0.30, 0.10], "kill": [0.60, 0.42], "grave": [0.34, 0.14]}
 
 var acts: Array = []  # {id, t, v, at: [x, z], k, what, open - ещё не ответил, tried - уже судили, shut - когда закрыли}
 var good: Array = []  # чем игрок помогал деревням, what у всех aid. Само по себе не дурно, но слушают и враги этих деревень. См. Grudge
@@ -62,7 +62,7 @@ func sins(v: Dictionary) -> Array:
 
 ## Во что обходится проступок: чем лучше о тебе думали, тем больше теряешь, а за повтор спрашивают строже.
 func toll(v: Dictionary, what: String, k: int) -> int:
-	var part: float = {"kill": 0.8, "fire": 0.6, "wreck": 0.5, "grave": 0.5}.get(what, 0.25)
+	var part: float = {"kill": 0.8, "fire": 0.6, "wreck": 0.5, "fleet": 0.5, "grave": 0.5}.get(what, 0.25)
 	return maxi(roundi(k * (1.0 if sins(v).is_empty() else 1.3)), roundi(k * 0.5 + maxf(0.0, float(v.rep)) * part))
 
 
