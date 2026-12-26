@@ -40,7 +40,8 @@ void vertex() {
 }
 
 /// Едва заметные волокна на досках и кольца на спилах. Лежачее бревно, камень и кирпич - чистая краска: объём даёт сама форма.
-mediump vec3 grain(mediump vec3 c, float lod) {
+vec3 grain(vec3 c_in, float lod) {
+	mediump vec3 c = c_in;
 	mediump vec3 n = abs(face);
 	vec3 at;
 	if (kind == 17.0 || kind == 20.0) {
