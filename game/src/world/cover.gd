@@ -55,9 +55,49 @@ static func leaves(f: PackedFloat32Array) -> Array:
 static func of(list: Array) -> Array:
 	var f := PackedFloat32Array()
 	for q: Array in list:
-		if fits(q[0], q[2], q[3]) and not (q[3] as Dictionary).has("room"):
+		if fits(q[0], q[2], q[3]) and not (q[3] as Dictionary).has("room") or q[0] == "door" and solid(q[3]):
 			f.append_array(pack(q[1], q[2]))
 	return leaves(f)
+
+
+## Дверь без стекла: закрытая, она заслоняет улицу, а распахивается вместе со своим заслоном.
+static func solid(door: Dictionary) -> bool:
+	return str(door.get("style", "")) != "glass"
+
+
+static func pane(poly: PackedVector2Array) -> PolygonOccluder3D:
+	var mid := Vector2.ZERO
+	for q in poly:
+		mid += q / poly.size()
+	var o := PolygonOccluder3D.new()
+	o.polygon = PackedVector2Array(Array(poly).map(func(q: Vector2) -> Vector2: return mid + (q - mid) * 0.94))
+	return o
+
+
+const SINK := 0.2  # на столько заслон земли глубже неё самой: прореженная сетка нигде не вылезет наружу
+
+## Земля одного куска: с поверхности не видно пещер, а из пещеры - города. a - ответ ядра, у каждого вида земли берём самую редкую сетку.
+static func land(a: Array) -> Array:
+	var v := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for i in mini(a.size(), Terrain.KINDS.size()):
+		var part: Array = a[i]
+		if part.is_empty():
+			continue
+		var thin: PackedInt32Array = part[4]
+		if part.size() > 7:
+			for q: PackedInt32Array in part[7]:
+				if not q.is_empty() and q.size() < thin.size():
+					thin = q
+		var p: PackedVector3Array = part[0]
+		var n: PackedVector3Array = part[1]
+		var at := {}
+		for k in thin:
+			if not at.has(k):
+				at[k] = v.size()
+				v.append(p[k] - n[k] * SINK)
+			idx.append(at[k])
+	return [v, idx]
 
 
 static func form(a: Array) -> ArrayOccluder3D:

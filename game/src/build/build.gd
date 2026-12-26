@@ -987,6 +987,7 @@ func _fit_rooms(k: Vector3i, list: Array) -> void:
 			if n == null:
 				n = MeshInstance3D.new()
 				n.material_override = G.mat("solid")
+				n.lod_bias = 0.5  # подробна она изнутри, а с улицы сквозь стекло хватает и половины
 				Shade.cast(n, false)
 				Shaped.ranged(n, 0.0, INDOOR)
 				n.visible = r.get("seen", false)

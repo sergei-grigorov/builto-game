@@ -48,6 +48,8 @@ func setup(p: Build.Piece) -> void:
 		mi.material_override = G.mat("glass")
 		Shade.cast(mi, false)
 	_leaf.add_child(mi)
+	if door and Cover.solid(p.data):
+		Cover.hang(_leaf, Cover.pane(poly), Transform3D(Basis.IDENTITY, off))
 	_body = StaticBody3D.new()
 	_body.collision_layer = G.LAYER_BUILD
 	_body.collision_mask = 0
