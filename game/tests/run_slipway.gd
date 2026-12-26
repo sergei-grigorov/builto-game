@@ -21,6 +21,11 @@ func run(t: Node, seed_v: int) -> void:
 	P.set_physics_process(true)
 	await t.put(Vector3(land.x, G.world.top(land.x, land.z) + 0.4, land.z))
 	Slip.anywhere = false
+	var a := OS.get_cmdline_user_args()
+	var only: String = a[3] if a.size() > 3 else ""
+	if only.is_valid_float():
+		await _sizes(t, float(only))
+		return
 	_only_shore(t, land)
 	var s := G.folk.squad
 	O._hire(s, vil, 4)
@@ -103,7 +108,82 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(absf((q.xf as Transform3D).basis.x.dot(d.dir)) > 0.995, "и у игрока киль ложится вдоль: %s" % q.why)
 
 
-## Пологий берег: суша, а в 4-12 м от неё глубина.
+## Стапель под судно длиной l, корпус на нём и настоящий спуск: стапель по размеру, судно цело и ушло на глубину.
+func _sizes(t: Node, l: float) -> void:
+	var P := G.player
+	var s := G.folk.squad
+	var y := s.yard
+	var B: RefCounted = load("res://tests/run_shipyard.gd").new()
+	var Y: RefCounted = load("res://tests/run_yard.gd").new()
+	y.now = true
+	y.o = {}
+	y.order(l)
+	var need := Fittings.slip_for(l)
+	var big := l > Vehicle.BOAT
+	print("    заказ %.0f м: стапель %d-го размера, брёвен на него %d" % [l, need + 1, int(y.state("slip").need.get("log", 0))])
+	var bad: String = y.place_slip() if big else y.place_keel()
+	t.ok(bad == "", "место под %.0f м: %s" % [l, bad])
+	if bad != "":
+		return
+	var at: Vector3 = s.site.slip.at if big else s.site.at
+	print("    место в %.0f м от игрока" % G.flat(at - P.global_position).length())
+	P.set_physics_process(false)
+	P.global_position = at + Vector3(0, 14, 0)
+	await t.sec(8.0)
+	if big:
+		var logs := 0
+		for i in 80:
+			if not s.site.has("slip") or int(s.site.slip.done) >= int(s.site.slip.n):
+				break
+			s.add("log", int(Fittings.SLIPS[need].logs))
+			logs += int(Fittings.SLIPS[need].logs)
+			(s._slip(null)[0].fn as Callable).call()
+		s.site.erase("slip")
+		var sl := Slip.close(y.at, l)
+		t.ok(not sl.is_empty() and Fittings.slip_of(float(sl.wide)) == need and Slip.fits(sl, l) == "", "стапель под судно: %.1f м на берегу, шириной %.1f, брёвен %d, %s" % [float(sl.get("dry", 0.0)), float(sl.get("wide", 0.0)), logs, Slip.fits(sl, l)])
+		if need < 2:
+			t.ok(Slip.fits(sl, [20.0, 45.0][need]) != "", "больший киль на него не ляжет: %s" % Slip.fits(sl, [20.0, 45.0][need]))
+		t.ok(Slip.fits(sl, l - 3.0) == "", "меньший - ляжет")
+	var k: Dictionary = y.keel_plan() if big else s.site.keel
+	t.ok(str(k.get("bad", "")) == "", "киль: %s, под ним %.1f м клеток" % [k.get("bad", ""), float(k.data.get("legs", 0.0)) if k.has("data") else 0.0])
+	if not k.has("data"):
+		return
+	y.exec({"op": "add", "st": "keel", "item": "keel", "xf": k.xf, "size": k.size, "data": k.data, "need": {}, "ph": 0, "x": 0.0, "y": 0.0, "z": 0.0})
+	var on := ["ribs", "beams", "skin", "ballast", "hold", "deck", "hatch", "aft", "fore", "masts"]
+	for st: String in on:
+		y.o.on[st] = true
+	print("    ", B._instant(y, on))
+	var sh := y.ship()
+	t.ok(sh != null and sh.skins.size() > sh.stations.size() * 4, "корпус обшит: досок %d" % (sh.skins.size() if sh else 0))
+	var from := sh.xf.origin
+	var side := sh.xf.basis.z * (float(y.o.w) + 14.0 + l * 0.35)
+	await Y._look(t, from + Vector3(0, l * 0.06, 0), side + sh.xf.basis.x * l * 0.45 + Vector3(0, 3.0 + l * 0.10, 0), "sl_yard%d" % int(l))
+	await Y._look(t, from + Vector3(0, -0.5, 0), sh.xf.basis.z * (float(y.o.w) + 7.0) + sh.xf.basis.x * l * 0.2 + Vector3(0, 1.0, 0), "sl_under%d" % int(l))
+	s.mates.clear()
+	y.now = false
+	var n := sh.skins.size() + sh.ribs.size()
+	var ships: int = G.game.vehicles.get_child_count()
+	Vehicle.launch(y.keel())
+	t.ok(G.game.vehicles.get_child_count() > ships, "пошло на воду")
+	if G.game.vehicles.get_child_count() <= ships:
+		return
+	var v: Vehicle = G.game.vehicles.get_child(ships)
+	Engine.time_scale = 3.0
+	for i in 160:
+		P.set_physics_process(false)
+		P.global_position = v.global_position + Vector3(0, 12, 0)
+		await t.sec(1.0)
+		if not v.hauling:
+			break
+	await t.sec(25.0)
+	Engine.time_scale = 1.0
+	var left := v.parts.filter(func(p: Build.Piece) -> bool: return p.data.get("form", "") in ["skin", "port", "rib"]).size()
+	print("    ушло на %.0f м, осадка %.1f, мель %s, прямо %.3f, вода %.2f из %.0f" % [G.flat(v.global_position - from).length(), v.draft(), v.stuck, v.global_basis.y.y, v.water, v._room])
+	t.ok(v._afloat and not v.stuck and v.global_basis.y.y > 0.94 and v.water < v._room * 0.03, "на глубине, прямо и сухо")
+	t.ok(left >= n, "борт цел: %d из %d" % [left, n])
+	await Y._look(t, v.global_position + Vector3(0, l * 0.08, 0), v.global_basis.x * (l * 0.7 + 8.0) + Vector3(0, 3.0 + l * 0.12, 0) - v.global_basis.z * l * 0.4, "sl_sea%d" % int(l))
+
+
 ## Киль и стапель - только у воды, где судно поплывёт: рукой, приказом, вдали, на мелком.
 func _only_shore(t: Node, land: Vector3) -> void:
 	var ghost := func(id: String, l: float, at: Vector3) -> Dictionary:
@@ -160,6 +240,7 @@ func _only_shore(t: Node, land: Vector3) -> void:
 	G.build.remove(old)
 
 
+## Пологий берег: суша, а в 4-12 м от неё глубина.
 func _shore(_t: Node) -> Vector3:
 	var c := G.player.global_position
 	for r in range(10, 420, 7):

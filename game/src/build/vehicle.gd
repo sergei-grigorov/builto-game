@@ -580,13 +580,13 @@ var hauling := false
 
 ## Осадка: сколько воды нужно под килем, чтобы судно всплыло.
 func draft() -> float:
-	return clampf(mass / 1000.0 / maxf(1.0, _len * _wide * 0.55), 0.25, 3.0) + 0.25
+	var d := clampf(mass / 1000.0 / maxf(1.0, _len * _wide * 0.55), 0.25, 3.0) + 0.25
+	return maxf(d, float(bilge.keel_piece.data.draw) + 0.35) if bilge.keel_piece and bilge.keel_piece.data.has("draw") else d
 
 
 ## Ближайшая вода, где судно всплывёт: {d - направление, r - метров, clear - путь свободен}. Пусто - воды рядом нет.
-func water_near(reach: float) -> Dictionary:
+func water_near(reach: float, need := draft()) -> Dictionary:
 	var c := global_position
-	var need := draft()
 	var best := {}
 	for i in 48:
 		var d := Vector3(cos(i * TAU / 48.0), 0, sin(i * TAU / 48.0))
@@ -623,7 +623,7 @@ func go_water(slip := false) -> void:
 	held = false
 	if hauling or _afloat:
 		return
-	var w := water_near(HAUL + _len * 0.5)
+	var w := water_near(HAUL + _len * 0.5, minf(draft(), Fittings.deep_for(_len)))
 	if w.is_empty():
 		var far := water_near(240.0)
 		G.say(Lang.t("Судно готово, но вода далеко") + ("" if far.is_empty() else Lang.t(": %d м %s") % [int(far.r), side_of(far.d)]) + Lang.t(". Скатить его можно с %d м") % int(HAUL), "bad")
@@ -653,7 +653,7 @@ func go_water(slip := false) -> void:
 	var far := _len >= 10.0 and folk == "" and berth == Vector3.INF
 	var deep := 1e9
 	var since := 0.0  # на каком метре дно последний раз было глубже
-	while gone < float(w.r) + _len + (90.0 if far else 0.0):
+	while gone < float(w.r) + _len + (150.0 if far else 0.0):
 		await get_tree().physics_frame
 		if not is_instance_valid(self) or lost:
 			return
@@ -698,7 +698,7 @@ func go_water(slip := false) -> void:
 			var bow := Vector3(at.x, l + 0.5, at.z)
 			if not G.ray(bow, bow + d * (_len * 0.5 + 5.0), G.LAYER_BUILD | G.LAYER_VEHICLE, [get_rid()]).is_empty():
 				break  # впереди причал или чужое судно
-		elif far and gone > float(w.r) + _len and gone - since > 6.0:
+		elif far and gone > float(w.r) + _len and gone - since > maxf(6.0, _len * 0.8):
 			break
 	hauling = false
 	set_physics_process(true)
@@ -740,7 +740,7 @@ func haul_out() -> void:
 	for id in G.build.structure.near(on, _len * 0.5 + 3.0):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.data.get("form", "") == "slipway" and G.flat(p.xf.origin - on).length() < _len * 0.5 + 1.5:
-			up = maxf(up, p.xf.origin.y + absf(p.xf.basis.x.y) * p.size.x * 0.5 + 0.23)
+			up = maxf(up, p.xf.origin.y + absf(p.xf.basis.x.y) * p.size.x * 0.5 + p.size.y * 0.5 + 0.02)
 	var from := global_transform
 	var to := Transform3D(Basis.looking_at(x, Vector3.UP), Vector3(on.x, up - low, on.z))
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -1184,13 +1184,6 @@ func _physics_process(dt: float) -> void:
 	if moored:
 		linear_velocity *= 1.0 - dt * 3.0 * maxf(0.12, _grip)
 		angular_velocity.y *= 1.0 - dt * 3.0
-		if has_meta("swing"):
-			# На рейде судно само встаёт носом к ветру.
-			var w := -wind_dir()
-			var off := angle_difference(global_rotation.y, atan2(-w.x, -w.z))
-			angular_velocity.y = clampf(off * 0.25, -0.05, 0.05)
-			if absf(off) < 0.05:
-				remove_meta("swing")
 		if _grip < 1.0 and _afloat:
 			apply_central_force(wind_dir() * (0.3 + G.sky.wind) * mass * 0.35 * (1.0 - _grip))
 	if not _wheels.is_empty() and not _afloat:
@@ -1422,7 +1415,7 @@ func _under_canvas() -> void:
 	if led:
 		return  # ход держит капитан в строю
 	var c := G.folk.fleet.of(self)
-	var k := (lerpf(0.45 if hands() <= 12.0 else 0.22, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
+	var k := (lerpf(0.45, 1.0, (c if c else G.folk.crew).pace(self)) if folk == "" else 1.0) * (1.0 - 0.38 * foul)
 	# У больших судов полотна тянут сильнее: иначе тридцать тонн под всеми парусами еле ползут.
 	k *= lerpf(1.0, 2.1, smoothstep(3000.0, 30000.0, mass))
 	apply_central_force(Vector3(f.x, 0, f.z) * k)
@@ -1512,7 +1505,7 @@ func _mast_strain() -> void:
 
 ## Сколько рук нужно, чтобы судно шло в полную силу.
 func hands() -> float:
-	return float(Complement.of(self).work)
+	return 1.0 if _len < 10.0 else ceilf((_len - 5.0) / 2.6)
 
 
 ## Сила упряжки: повозку тянут запряжённые звери, по две верёвки на каждого.
