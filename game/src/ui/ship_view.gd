@@ -99,7 +99,7 @@ static func _prime() -> bool:
 			var name := Build.far_mesh(id, Items.get_def(id).part.mesh)
 			if G.has_mesh(name):
 				got += int(Quarter._prime(G.mesh(name), name))
-	for k: String in ["spar", "tube", "square", "course", "topsail", "gaff", "slant", "lateen", "lug", "mast"]:
+	for k: String in ["spar", "tube", "square", "gaff", "slant", "lateen", "lug", "mast"]:
 		got += int(Quarter._prime(Rig._mesh_of(k), "rig_" + k))
 	return got < 3
 
@@ -107,21 +107,8 @@ static func _prime() -> bool:
 ## Судно целиком по заказу, как если бы его уже построили.
 static func build(q: Dictionary) -> Model:
 	var m := Model.new()
-	var full := q.duplicate(true)
-	full.on = {}
-	for st in Draft.STAGES:
-		if not st in full.get("none", []) and not st in ["scaf", "slip", "inner"] and not (q.get("skip", {}) as Dictionary).has(st):
-			full.on[st] = true
-	for e: String in ["off", "redo", "sew", "holes", "some"]:
-		full.erase(e)
-	var y := Yard.Ship.new()
-	y.rid = 1
-	var data := Yard.default_data({"id": "keel", "l": float(q.l)})
-	data.hull = int(q.hull)
-	data.rid = 1
-	y.keel = Shipwright._piece("keel", Transform3D.IDENTITY, Vector3(float(q.l), Shaped.KEEL.x, Shaped.KEEL.y), data)
-	var d := Draft.new(y, full, [])
-	d.run()
+	var w := Whole.parts(q)
+	var d: Draft = w.d
 	m.d = d
 	m.deep = d.waterline() if not d.s.stations.is_empty() else 0.0
 	for st: String in d.out:
@@ -131,32 +118,10 @@ static func build(q: Dictionary) -> Model:
 	var s := d.s
 	for p: Build.Piece in s.skins:
 		m.guns += int(p.data.form == "port" and not p.data.has("pane"))
-	m.guns = m.guns if full.on.has("guns") else 0
-	var all: Array = [s.keel]
-	for l: Array in [s.ribs, s.skins, s.decks, s.trims, s.other, s.masts, d.more]:
-		all.append_array(l)
-	# Снасти - теми же правилами, что у готовых судов.
-	var gear := []
-	var deck := func(x: float) -> float: return d.deck(x)
-	var masts := s.masts.filter(func(p: Build.Piece) -> bool: return p.item == "mast" and p.data.get("step", "") != "bow")
-	if full.on.has("masts") and not masts.is_empty() and not s.decks.is_empty():
-		for p: Build.Piece in masts:
-			Shipwright._dress(gear, s, p, deck)
-			var top := p.xf.origin.y + p.size.x * 0.5
-			gear.append(Shipwright._piece("plank", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x, top + 0.45, 0)), Vector3(2.2, 0.8, 0.05), {"form": "flag", "keel": s.rid, "long": true, "n": 1, "paint": "b9502f"}))
-			Shipwright._nets(gear, s, p)
-			var dk: float = d.deck(p.xf.origin.x)
-			if full.on.has("nest") and top - dk > 5.6 and float(q.l) > 16.0:
-				gear.append(Shipwright._piece("nest", Transform3D(Basis.IDENTITY, Vector3(p.xf.origin.x, dk + Rigging.nest_at(p, str(p.data.get("rig", "")), top - dk), 0)), Vector3(2.1, 1.0, 2.1), {"form": "nest", "keel": s.rid, "r": p.size.y * 0.5}))
-		if q.boom:
-			Shipwright._booms(gear, s, deck, masts.size() > 1 and float(q.l) > 12.0)
-		_jibs(gear, s, masts, d, q)
-		var st := s.stations[0]
-		var edge := minf(float(st.top[0]), float(st.top[1])) + Shaped.KEEL.x * 0.5 if st.has("top") else float(q.h)
-		if float(q.l) > 12.0:
-			gear.append(Shipwright._piece("plank", Transform3D(Basis.IDENTITY, Vector3(float(st.x) + Shaped.fore(st, edge) - 0.05, edge + 1.2, 0)), Vector3(2.2, 2.4, 0.05), {"form": "flag", "keel": s.rid, "n": 1, "paint": "7a8045"}))
-	if not q.square:
-		gear = gear.filter(func(p: Build.Piece) -> bool: return p.item != "yard")
+	m.guns = m.guns if (w.on as Dictionary).has("guns") else 0
+	var all: Array = w.hull
+	var gear: Array = w.gear
+	var masts: Array = w.masts
 	for p: Build.Piece in gear:
 		if p.item in ["yard", "boom"]:
 			_spar(m, p, p.data.has("sail"))
@@ -170,20 +135,6 @@ static func build(q: Dictionary) -> Model:
 		m.list.append([p, null])
 	m.man = clampf(float(masts[0].xf.origin.x) - 1.6, -float(q.l) * 0.2, float(q.l) * 0.3) if not masts.is_empty() else 0.0
 	return m
-
-
-## Штаги с кливерами и стакселями.
-static func _jibs(gear: Array, s: Yard.Ship, masts: Array, d: Draft, q: Dictionary) -> void:
-	var list := masts.duplicate()
-	list.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return a.xf.origin.x > b.xf.origin.x)
-	var bow: Build.Piece = null
-	for p in s.masts:
-		if p.data.get("step", "") == "bow":
-			bow = p
-	for p: Build.Piece in list + ([bow] if bow else []):
-		if not p.data.has("rid"):
-			p.data.rid = Rig.fresh()
-	Shipwright._stays(gear, list, bow, func(x: float) -> float: return d.deck(x), q.jibs)
 
 
 static func _long(a: Vector3, b: Vector3, w: float) -> Transform3D:
@@ -205,10 +156,9 @@ static func _spar(m: Model, p: Build.Piece, sail: bool) -> void:
 	var h := float(p.data.sail.h) if sail else 0.0
 	var swell := minf(L, 9.0) * 0.15
 	if p.fix == "yard" or p.item == "yard":
-		t.origin.y += float(p.data.get("lift", 0.0))
 		m.rig.append(["spar", Transform3D(t.basis * Basis.from_scale(p.size), t.origin), false])
 		if sail:
-			m.rig.append([Rig.cloth(p), Transform3D(Basis(Vector3.FORWARD * -L * 0.92, Vector3.UP * h, Vector3.RIGHT * swell), t.origin - Vector3(0, p.size.y * 0.5, 0)), true])
+			m.rig.append(["square", Transform3D(Basis(Vector3.FORWARD * -L * 0.92, Vector3.UP * h, Vector3.RIGHT * swell), t.origin - Vector3(0, p.size.y * 0.5, 0)), true])
 		return
 	var o_ := t.origin - d * L * 0.5
 	if sail and p.data.sail.has("cut"):
@@ -319,13 +269,7 @@ static func _soup_of(p: Build.Piece) -> Array:
 	var uv := PackedVector2Array()
 	var def: Dictionary = Items.get_def(p.item)
 	if p.item == "mast":
-		Quarter._add(v, n, c, uv, Rig._mesh_of("mast"), Spars.shown(p), p.xf.basis, Paint.over(Color(str(p.data.paint)), Rig._mesh_of("mast"), "rig_mast") if p.data.has("paint") else Color.WHITE)
-		var up := Shaped.Soup.new()
-		Spars.carve(up, p, Vector3.RIGHT)
-		v.append_array(up.v)
-		n.append_array(up.n)
-		c.append_array(up.c)
-		uv.append_array(up.uv)
+		Quarter._add(v, n, c, uv, Rig._mesh_of("mast"), Transform3D(p.xf.basis * Basis.from_scale(p.size), p.xf.origin), p.xf.basis, Paint.over(Color(str(p.data.paint)), Rig._mesh_of("mast"), "rig_mast") if p.data.has("paint") else Color.WHITE)
 	elif def.has("part"):
 		var mesh := Build.far_mesh(p.item, def.part.mesh)
 		if G.has_mesh(mesh) and Quarter._arrays.has(G.mesh(mesh)):

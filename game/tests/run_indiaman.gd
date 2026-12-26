@@ -164,7 +164,7 @@ func _storm(t: Node, v: Vehicle) -> void:
 func _saved(t: Node, v: Vehicle) -> void:
 	var t0 := Time.get_ticks_msec()
 	var d: Dictionary = JSON.parse_string(JSON.stringify(v.save()))
-	var n := G.game.vehicles.get_child_count()
+	var n: int = G.game.vehicles.get_child_count()
 	Vehicle.restore(d)
 	t.ok(G.game.vehicles.get_child_count() == n + 1, "запись открылась за %d мс" % (Time.get_ticks_msec() - t0))
 	var c: Vehicle = G.game.vehicles.get_child(n)

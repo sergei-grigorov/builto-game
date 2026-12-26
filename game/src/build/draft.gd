@@ -113,7 +113,7 @@ static func model(name: String, l := 0.0) -> Dictionary:
 		o.draw = c.draw
 		o.nose = c.beak
 		o.fore[0].ports = int(c.fc)
-	o.masts = (c.masts as Array).map(func(q: Array) -> Array: return [float(q[0]), snappedf(float(q[1]) * f, 0.5)] if q.size() < 4 else [float(q[0]), snappedf(float(q[1]) * f, 0.5), str(q[3]), int(q[2])])
+	o.masts = (c.masts as Array).map(func(q: Array) -> Array: return [float(q[0]), snappedf(float(q[1]) * f, 0.5)])
 	if name == "galleon":
 		# Грот у самого юта, бак короче: между ними открытый шкафут под грузовой люк с людскими по обе стороны.
 		o.masts[1][0] = -0.10
@@ -2564,23 +2564,12 @@ func _masts() -> void:
 			continue
 		var l := maxf(float(q[1]), deck(x) + 2.5)
 		var th := Yard.mast_thick(l)
-		var data := {"keel": s.rid, "x": x, "step": "keel", "rid": Rig.fresh()}
-		if q.size() > 2 and str(q[2]) != "":
-			data.rig = str(q[2])
-		var base := deck(x) - Shaped.KEEL.x * 0.5
-		var tiers := int(q[3]) if q.size() > 3 else 0
-		if tiers > 0:
-			data.n = tiers
-		var parts := Spars.split(str(data.get("rig", "")), base, l - base, tiers)
-		if not parts.is_empty():
-			data.parts = parts
-		put("masts", "mast", Transform3D(Basis(Vector3.UP, Vector3.LEFT, Vector3.BACK), Vector3(x, Shaped.KEEL.x * 0.5 + l * 0.5, 0)), Vector3(l, th, th), data, {"log": maxi(1, ceili((l - 4.0) / 2.4) + 1)})
+		put("masts", "mast", Transform3D(Basis(Vector3.UP, Vector3.LEFT, Vector3.BACK), Vector3(x, Shaped.KEEL.x * 0.5 + l * 0.5, 0)), Vector3(l, th, th), ({"keel": s.rid, "x": x, "step": "keel", "rid": Rig.fresh()} if q.size() < 3 or str(q[2]) == "" else {"keel": s.rid, "x": x, "step": "keel", "rid": Rig.fresh(), "rig": str(q[2])}), {"log": maxi(1, ceili((l - 4.0) / 2.4) + 1)})
 	s.masts.sort_custom(func(a: Build.Piece, b: Build.Piece) -> bool: return a.xf.origin.x > b.xf.origin.x)
 	var th := Yard.mast_thick(float(o.sprit))
 	var r := Fittings.plan_sprit(s, Vector3(minf(float(o.sprit), L * 0.54), th, th))
 	if r.has("data"):
 		r.data.rid = Rig.fresh()
-		Shipwright.sprit_parts(r.data, (r.size as Vector3).x, s.masts)
 		plan("sprit", "mast", r, {"log": maxi(1, ceili((float(o.sprit) - 4.0) / 2.4) + 1)})
 	if s.ribs.size() > 2:
 		_rig()
@@ -2602,14 +2591,11 @@ func _rig() -> void:
 		if Rigging.has_boom(kind, p == list[-1]) and o.boom:
 			guess.call("yards", 1, {"log": 2, "rope": 1})
 			guess.call("sails", 1, {"sailcloth": maxi(2, ceili(free * free * 0.3 * Rigging.SAIL_K)), "log": 1, "rope": 1})
-		if not Spars.parts(p).is_empty():
-			guess.call("shrouds", 6 if kind in Rigging.SQUARE else 2, {"rope": ceili(free / 4.0)})
-		for t: Dictionary in Rigging.yards(p, kind, free, wide):
-			var l := float(t.l)
+		for t: Array in Rigging.rows(kind, free).slice(Rigging.from_tier(kind)):
+			var l := clampf(wide * 2.9, 2.4, 24.0) * float(t[2])
 			if o.square:
 				guess.call("yards", 1, {"log": maxi(1, ceili(l / 4.2)), "rope": 1})
-				if not t.bare:
-					guess.call("sails", 1, {"sailcloth": maxi(1, ceili(l * float(t.h) * Rigging.SAIL_K)), "rope": 1})
+				guess.call("sails", 1, {"sailcloth": maxi(1, ceili(l * float(t[1]) * Rigging.SAIL_K)), "rope": 1})
 				guess.call("ropes", 3, {"rope": ceili(free / 5.0)})
 		if free > 5.0:
 			guess.call("nest", 1, {"plank": 6, "rope": 2})

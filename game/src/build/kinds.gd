@@ -4,14 +4,16 @@ class_name Kinds
 ## l - длина по палубе, b - ширина, м. d - настилы над килем, первый - пол трюма. r - насколько борт выше верхней палубы.
 ## a, f - ярусы кормы и бака: доли длины; число с минусом - просто приподнятый борт, на столько метров. k - нос с площадкой.
 ## m - мачты от носа: [место, высота от киля, вид: см. Rigging.KINDS]. j - бушприт. p - пушек на борт по палубам снизу вверх.
+## draw - осадка, м: от неё балласт и ватерлиния, у образцов она в чертеже. sort - trade, war, fish. age - века [с какого, по какой].
+## land - чьи берега: english, dutch, french, iberia, north, south, west; нет поля - ходят всюду.
 ## g - галереи [этажей, пролётов с борта]. u - обводы. c - раскраска. n - людей в команде. base - образец Shipwright вместо d.
 
-static var GROUPS: Array = Lang.deep([["boats", "Мелкие"], ["one", "Одна мачта"], ["two", "Две мачты"], ["early", "Старинные"], ["south", "Южные"], ["trade", "Торговые"], ["war", "Военные"], ["line", "Линейные"]])
+static var GROUPS: Array = Lang.deep([["boats", "Мелкие"], ["one", "Одна мачта"], ["two", "Две-три мачты"], ["early", "Старинные"], ["south", "Южные"], ["trade", "Торговые"], ["war", "Военные"], ["line", "Линейные"]])
 
 static var NAME: Dictionary = Lang.deep({
 	"dinghy": "Ялик", "boat7": "Парусная лодка", "longboat": "Баркас",
 	"sloop": "Шлюп", "cutter": "Тендер", "bermuda": "Бермудский шлюп", "hoy": "Хой", "smack": "Смак",
-	"ketch": "Кеч", "bomb": "Бомбардирский кеч", "lugger": "Люггер", "schooner": "Шхуна", "topschooner": "Марсельная шхуна", "brigantine": "Бригантина", "snow": "Снау", "brig": "Торговый бриг", "warbrig": "Военный бриг", "galliot": "Галиот",
+	"ketch": "Кеч", "bomb": "Бомбардирский кеч", "lugger": "Люггер", "schooner": "Шхуна", "topschooner": "Марсельная шхуна", "brigantine": "Бригантина", "snow": "Снау", "brig": "Торговый бриг", "warbrig": "Военный бриг, 14 пушек", "warbrig18": "Военный бриг, 18 пушек", "galliot": "Галиот",
 	"cog": "Ког", "caravel": "Каравелла", "redonda": "Каравелла-редонда", "carrack": "Каракка", "galleon1": "Малый галеон", "galleon": "Большой галеон", "fluyt": "Флейт", "pinnace": "Пинас",
 	"xebec": "Шебека", "felucca": "Фелюга",
 	"bark": "Барк", "cat": "Угольщик", "merchant": "Торговый корабль",
@@ -21,50 +23,51 @@ static var NAME: Dictionary = Lang.deep({
 })
 
 const LIST: Dictionary = {
-	"dinghy": {"s": "boats", "base": "dinghy", "n": 6},
-	"boat7": {"s": "boats", "base": "sloop", "n": 4},
-	"longboat": {"s": "boats", "base": "longboat", "n": 12},
-	"sloop": {"s": "one", "l": 14.0, "b": 4.6, "d": [0.32, 2.67], "r": 0.5, "a": [-0.28, 0.26], "m": [[0.10, 15.0, "gaff"]], "j": 5.0, "u": 0, "n": 8, "c": "warm"},
-	"cutter": {"s": "one", "l": 18.0, "b": 6.6, "d": [0.42, 2.80], "r": 0.6, "a": [-0.28, 0.24], "m": [[0.10, 21.0, "topgaff"]], "j": 8.0, "u": 2, "p": [4], "n": 30, "c": "sea"},
-	"bermuda": {"s": "one", "l": 18.5, "b": 5.6, "d": [0.42, 2.80], "r": 0.5, "a": [-0.56, 0.32], "m": [[0.14, 21.0, "gaff"]], "j": 8.5, "u": 2, "p": [3], "n": 24, "c": "white"},
-	"hoy": {"s": "one", "l": 15.0, "b": 5.2, "d": [0.36, 2.71], "r": 0.45, "f": [-0.28, 0.22], "m": [[0.16, 14.0, "gaff"]], "j": 4.0, "u": 1, "n": 5, "c": "tar"},
-	"smack": {"s": "one", "l": 13.0, "b": 4.4, "d": [0.32, 2.67], "r": 0.42, "m": [[0.08, 13.0, "topgaff"]], "j": 5.0, "u": 1, "n": 5, "c": "olive"},
-	"ketch": {"s": "two", "l": 17.0, "b": 5.4, "d": [0.40, 2.75], "r": 0.7, "a": [-0.56, 0.26], "f": [-0.28, 0.24], "m": [[0.13, 16.5, ""], [-0.27, 12.0, "gaff"]], "j": 5.0, "u": 1, "n": 9, "c": "warm"},
-	"bomb": {"s": "two", "l": 28.0, "b": 8.4, "d": [0.60, 3.30], "r": 1.05, "a": [0.26], "k": true, "f": [0.17], "m": [[0.0, 25.0, ""], [-0.31, 17.0, "gaff"]], "j": 8.0, "u": 1, "p": [4], "n": 60, "c": "yellow", "fig": "figure_eagle"},
-	"lugger": {"s": "two", "l": 21.4, "b": 5.6, "d": [0.42, 2.78], "r": 0.62, "m": [[0.29, 16.0, "lug"], [0.0, 18.0, "lug"], [-0.38, 11.0, "lug"]], "j": 6.0, "u": 2, "p": [5], "n": 50, "c": "tar"},
-	"schooner": {"s": "two", "l": 15.4, "b": 4.9, "d": [0.36, 2.71], "r": 0.6, "a": [-0.28, 0.30], "m": [[0.18, 14.5, "gaff"], [-0.12, 15.5, "gaff"]], "j": 5.5, "u": 2, "n": 25, "c": "white"},
-	"topschooner": {"s": "two", "l": 24.0, "b": 6.6, "d": [0.45, 2.85], "r": 0.7, "a": [-0.42, 0.26], "m": [[0.18, 22.0, "topgaff"], [-0.13, 22.5, "gaff"]], "j": 9.0, "u": 2, "p": [6], "n": 45, "c": "dark"},
-	"brigantine": {"s": "two", "l": 21.0, "b": 6.2, "d": [0.44, 2.82], "r": 0.8, "a": [0.25], "f": [-0.28, 0.22], "m": [[0.21, 19.0, ""], [-0.13, 20.0, "gaff"]], "j": 7.0, "u": 0, "p": [3], "n": 20, "c": "green"},
-	"snow": {"s": "two", "l": 27.0, "b": 7.8, "d": [0.55, 3.20], "r": 0.95, "a": [0.28], "f": [0.18], "k": true, "m": [[0.21, 23.0, ""], [-0.13, 25.0, ""]], "j": 8.5, "u": 1, "p": [5], "g": [1, 1], "n": 35, "c": "blue", "fig": "figure_horse"},
-	"brig": {"s": "two", "l": 22.0, "b": 6.8, "d": [0.48, 2.90], "r": 0.85, "a": [0.27], "f": [-0.28, 0.24], "m": [[0.22, 19.0, ""], [-0.15, 20.0, ""]], "j": 7.0, "u": 1, "g": [1, 1], "n": 14, "c": "warm"},
-	"warbrig": {"s": "two", "l": 24.1, "b": 7.7, "d": [0.55, 3.10], "r": 1.05, "m": [[0.22, 22.0, ""], [-0.15, 23.5, ""]], "j": 9.0, "u": 2, "p": [7], "n": 80, "c": "yellow", "fig": "figure_eagle"},
-	"galliot": {"s": "two", "l": 19.0, "b": 5.6, "d": [0.42, 2.78], "r": 0.6, "a": [-0.42, 0.24], "f": [-0.28, 0.20], "m": [[0.10, 17.0, "topgaff"], [-0.34, 10.5, "lateen"]], "j": 6.0, "u": 3, "n": 6, "c": "olive"},
-	"cog": {"s": "early", "l": 23.3, "b": 7.6, "d": [0.50, 3.10], "r": 0.95, "a": [0.26], "f": [0.15], "m": [[0.02, 21.0, "cog"]], "u": 1, "n": 18, "c": "plain"},
-	"caravel": {"s": "early", "l": 15.2, "b": 4.85, "d": [0.36, 2.71], "r": 0.72, "a": [0.34], "m": [[0.12, 13.5, "lateen"], [-0.20, 12.5, "lateen"]], "u": 0, "n": 24, "c": "plain"},
-	"redonda": {"s": "early", "l": 20.0, "b": 6.0, "d": [0.45, 2.85], "r": 0.8, "a": [0.34], "f": [-0.42, 0.18], "m": [[0.27, 14.0, "cog"], [0.0, 17.0, "lateen"], [-0.30, 13.0, "lateen"]], "j": 4.5, "u": 0, "n": 30, "c": "red"},
-	"carrack": {"s": "early", "l": 25.0, "b": 8.0, "d": [0.55, 3.30], "r": 1.0, "a": [0.42, 0.20], "f": [0.22, 0.15], "m": [[0.27, 18.0, "cog"], [-0.02, 24.0, ""], [-0.32, 16.0, "lateen"]], "j": 6.0, "u": 1, "p": [3], "n": 40, "c": "red"},
-	"galleon1": {"s": "early", "l": 28.0, "b": 8.0, "d": [0.60, 2.95, 5.30], "r": 0.95, "a": [0.40, 0.19], "f": [0.17], "k": true, "m": [[0.26, 22.0, ""], [0.0, 25.5, ""], [-0.30, 18.0, "lateen"]], "j": 8.0, "u": 0, "p": [0, 7], "g": [1, 1], "n": 90, "c": "royal", "fig": "figure_dragon"},
-	"galleon": {"s": "early", "l": 38.0, "b": 10.1, "d": [0.70, 3.05, 5.40, 7.75], "r": 1.0, "a": [0.42, 0.26, 0.13], "f": [0.17], "k": true, "m": [[0.27, 30.0, ""], [0.02, 34.0, ""], [-0.28, 25.0, "lateen"]], "j": 11.0, "u": 0, "p": [0, 11, 9], "g": [3, 2], "n": 180, "c": "royal", "fig": "figure_dragon"},
-	"fluyt": {"s": "early", "l": 30.7, "b": 7.4, "d": [0.60, 3.60], "r": 0.95, "a": [0.26], "m": [[0.27, 21.0, ""], [0.0, 24.5, ""], [-0.31, 16.0, "lateen"]], "j": 8.0, "u": 3, "p": [3], "g": [1, 1], "n": 15, "c": "green"},
-	"pinnace": {"s": "early", "l": 28.3, "b": 7.6, "d": [0.60, 3.40], "r": 1.0, "a": [0.36, 0.17], "f": [0.17], "k": true, "m": [[0.26, 22.0, ""], [0.0, 25.0, ""], [-0.30, 17.0, "lateen"]], "j": 8.0, "u": 2, "p": [6], "g": [2, 1], "n": 60, "c": "blue", "fig": "figure_eagle"},
-	"xebec": {"s": "south", "l": 31.0, "b": 6.9, "d": [0.50, 2.95], "r": 0.95, "a": [0.26], "m": [[0.27, 19.0, "lateen"], [-0.02, 22.0, "lateen"], [-0.31, 15.0, "lateen"]], "j": 6.0, "u": 2, "p": [8], "n": 90, "c": "red"},
-	"felucca": {"s": "south", "l": 14.0, "b": 4.2, "d": [0.32, 2.67], "r": 0.42, "m": [[0.20, 11.0, "lateen"], [-0.14, 11.0, "lateen"]], "u": 2, "n": 10, "c": "white"},
-	"bark": {"s": "trade", "l": 30.0, "b": 8.0, "d": [0.60, 3.50], "r": 0.95, "a": [0.25], "f": [-0.42, 0.22], "m": [[0.27, 23.5, ""], [0.0, 26.0, ""], [-0.31, 19.0, "gaff"]], "j": 8.0, "u": 1, "g": [1, 1], "n": 22, "c": "green"},
-	"cat": {"s": "trade", "l": 32.0, "b": 8.9, "d": [0.70, 3.05, 5.40], "r": 0.95, "a": [-0.56, 0.30], "f": [-0.28, 0.22], "m": [[0.29, 25.0, ""], [0.0, 28.5, ""], [-0.30, 21.0, ""]], "j": 9.0, "u": 1, "n": 40, "c": "tar"},
-	"merchant": {"s": "trade", "l": 35.0, "b": 9.4, "d": [0.70, 3.05, 5.40], "r": 1.05, "a": [0.30], "f": [0.17], "k": true, "m": [[0.27, 27.0, ""], [0.0, 30.5, ""], [-0.30, 23.0, ""]], "j": 10.0, "u": 1, "p": [0, 7], "g": [1, 2], "n": 50, "c": "blue", "fig": "figure_horse"},
-	"corvette": {"s": "war", "l": 29.4, "b": 8.3, "d": [0.60, 3.55], "r": 1.10, "a": [0.24], "f": [0.16], "k": true, "m": [[0.27, 24.0, ""], [0.0, 27.0, ""], [-0.29, 20.0, ""]], "j": 9.0, "u": 2, "p": [8], "g": [1, 1], "n": 125, "c": "yellow", "fig": "figure_eagle"},
-	"indiaman": {"s": "trade", "base": "indiaman", "n": 100, "c": "blue"},
-	"indiaman3": {"s": "trade", "base": "indiaman3", "n": 130, "c": "check"},
-	"indiaman4": {"s": "trade", "base": "indiaman4", "n": 160, "c": "yellow"},
-	"frigate28": {"s": "war", "base": "frigate28", "n": 200, "c": "yellow"},
-	"frigate38": {"s": "war", "base": "frigate38", "n": 280, "c": "check"},
-	"frigate44": {"s": "war", "base": "frigate44", "n": 450, "c": "white2"},
-	"liner50": {"s": "line", "base": "liner50", "n": 350, "c": "yellow"},
-	"liner64": {"s": "line", "base": "liner64", "n": 500, "c": "yellow"},
-	"liner74": {"s": "line", "base": "liner74", "n": 600, "c": "check"},
-	"liner80": {"s": "line", "base": "liner80", "n": 750, "c": "blue"},
-	"liner2": {"s": "line", "base": "liner2", "n": 750, "c": "yellow"},
-	"liner1": {"s": "line", "base": "liner1", "n": 850, "c": "check"},
+	"dinghy": {"s": "boats", "base": "dinghy", "n": 6, "draw": 0.30, "sort": "fish", "age": [15, 18]},
+	"boat7": {"s": "boats", "base": "sloop", "n": 4, "draw": 0.40, "sort": "trade", "age": [15, 18]},
+	"longboat": {"s": "boats", "base": "longboat", "n": 12, "draw": 0.35, "sort": "fish", "age": [16, 18]},
+	"sloop": {"s": "one", "l": 14.0, "b": 4.6, "d": [0.32, 2.67], "r": 0.5, "a": [-0.28, 0.26], "m": [[0.10, 15.0, "gaff"]], "j": 5.0, "u": 0, "n": 8, "c": "warm", "draw": 1.80, "sort": "trade", "age": [17, 18], "land": ["english", "west"]},
+	"cutter": {"s": "one", "l": 18.0, "b": 6.6, "d": [0.42, 2.80], "r": 1.10, "a": [-0.28, 0.24], "m": [[0.10, 21.0, "topgaff"]], "j": 8.0, "u": 2, "p": [4], "n": 30, "c": "sea", "draw": 1.90, "sort": "war", "age": [18, 18], "land": ["english"]},
+	"bermuda": {"s": "one", "l": 18.5, "b": 5.6, "d": [0.42, 2.80], "r": 1.10, "a": [-0.56, 0.32], "m": [[0.14, 21.0, "gaff"]], "j": 8.5, "u": 2, "p": [3], "n": 24, "c": "white", "draw": 1.90, "sort": "trade", "age": [17, 18], "land": ["west"]},
+	"hoy": {"s": "one", "l": 15.0, "b": 5.2, "d": [0.36, 2.71], "r": 0.45, "f": [-0.28, 0.22], "m": [[0.16, 14.0, "gaff"]], "j": 4.0, "u": 1, "n": 5, "c": "tar", "draw": 1.50, "sort": "trade", "age": [15, 18], "land": ["english", "dutch"]},
+	"smack": {"s": "one", "l": 13.0, "b": 4.4, "d": [0.32, 2.67], "r": 0.42, "m": [[0.08, 13.0, "topgaff"]], "j": 5.0, "u": 1, "n": 5, "c": "olive", "draw": 1.70, "sort": "fish", "age": [17, 18], "land": ["english", "north"]},
+	"ketch": {"s": "two", "l": 17.0, "b": 5.4, "d": [0.40, 2.75], "r": 0.7, "a": [-0.56, 0.26], "f": [-0.28, 0.24], "m": [[0.13, 16.5, ""], [-0.27, 12.0, "gaff"]], "j": 5.0, "u": 1, "n": 9, "c": "warm", "draw": 2.00, "sort": "trade", "age": [17, 18], "land": ["english", "dutch"]},
+	"bomb": {"s": "two", "l": 28.0, "b": 8.4, "d": [0.60, 3.30], "r": 1.10, "a": [0.26], "k": true, "f": [0.17], "m": [[0.0, 25.0, ""], [-0.31, 17.0, "gaff"]], "j": 8.0, "u": 1, "p": [4], "n": 60, "c": "yellow", "fig": "figure_eagle", "draw": 2.40, "sort": "war", "age": [17, 18], "land": ["english", "french"]},
+	"lugger": {"s": "two", "l": 21.4, "b": 5.6, "d": [0.42, 2.78], "r": 1.10, "m": [[0.29, 16.0, "lug"], [0.0, 18.0, "lug"], [-0.38, 11.0, "lug"]], "j": 6.0, "u": 2, "p": [5], "n": 50, "c": "tar", "draw": 1.90, "sort": "fish", "age": [18, 18], "land": ["french", "english"]},
+	"schooner": {"s": "two", "l": 15.4, "b": 4.9, "d": [0.36, 2.71], "r": 0.6, "a": [-0.28, 0.30], "m": [[0.18, 14.5, "gaff"], [-0.12, 15.5, "gaff"]], "j": 5.5, "u": 2, "n": 25, "c": "white", "draw": 1.90, "sort": "trade", "age": [18, 18], "land": ["west", "english"]},
+	"topschooner": {"s": "two", "l": 24.0, "b": 6.6, "d": [0.45, 2.85], "r": 1.10, "a": [-0.42, 0.26], "m": [[0.18, 22.0, "topgaff"], [-0.13, 22.5, "gaff"]], "j": 9.0, "u": 2, "p": [6], "n": 45, "c": "dark", "draw": 1.95, "sort": "trade", "age": [18, 18], "land": ["west"]},
+	"brigantine": {"s": "two", "l": 21.0, "b": 6.2, "d": [0.44, 2.82], "r": 1.10, "a": [0.25], "f": [-0.28, 0.22], "m": [[0.21, 19.0, ""], [-0.13, 20.0, "gaff"]], "j": 7.0, "u": 0, "p": [3], "n": 20, "c": "green", "draw": 1.95, "sort": "trade", "age": [16, 18], "land": ["english", "south", "french"]},
+	"snow": {"s": "two", "l": 27.0, "b": 7.8, "d": [0.55, 3.20], "r": 1.10, "a": [0.28], "f": [0.18], "k": true, "m": [[0.21, 23.0, ""], [-0.13, 25.0, ""]], "j": 8.5, "u": 1, "p": [5], "g": [1, 1], "n": 35, "c": "blue", "fig": "figure_horse", "draw": 2.30, "sort": "trade", "age": [17, 18], "land": ["english", "north", "french"]},
+	"brig": {"s": "two", "l": 22.0, "b": 6.8, "d": [0.48, 2.90], "r": 0.85, "a": [0.27], "f": [-0.28, 0.24], "m": [[0.22, 19.0, ""], [-0.15, 20.0, ""]], "j": 7.0, "u": 1, "g": [1, 1], "n": 14, "c": "warm", "draw": 2.20, "sort": "trade", "age": [18, 18], "land": ["english", "north", "french"]},
+	"warbrig": {"s": "two", "l": 24.1, "b": 7.7, "d": [0.55, 3.10], "r": 1.10, "m": [[0.22, 22.0, ""], [-0.15, 23.5, ""]], "j": 9.0, "u": 2, "p": [7], "n": 90, "c": "yellow", "fig": "figure_eagle", "draw": 2.20, "sort": "war", "age": [18, 18], "land": ["english", "french"]},
+	"warbrig18": {"s": "two", "l": 30.5, "b": 9.3, "d": [0.60, 3.45], "r": 1.12, "m": [[0.22, 26.5, ""], [-0.15, 28.5, ""]], "j": 10.5, "u": 2, "p": [9], "n": 121, "c": "check", "fig": "figure_eagle", "draw": 2.55, "sort": "war", "age": [18, 18], "land": ["english", "french"]},
+	"galliot": {"s": "two", "l": 19.0, "b": 5.6, "d": [0.42, 2.78], "r": 0.6, "a": [-0.42, 0.24], "f": [-0.28, 0.20], "m": [[0.10, 17.0, "topgaff"], [-0.34, 10.5, "lateen"]], "j": 6.0, "u": 3, "n": 6, "c": "olive", "draw": 1.60, "sort": "trade", "age": [17, 18], "land": ["dutch", "north"]},
+	"cog": {"s": "early", "l": 23.3, "b": 7.6, "d": [0.50, 3.10], "r": 0.95, "a": [0.26], "m": [[0.02, 21.0, "cog"]], "u": 1, "n": 18, "c": "plain", "draw": 2.20, "sort": "trade", "age": [13, 15], "land": ["north", "dutch"]},
+	"caravel": {"s": "early", "l": 15.2, "b": 4.85, "d": [0.36, 2.71], "r": 0.72, "a": [0.34], "m": [[0.12, 13.5, "lateen"], [-0.20, 12.5, "lateen"]], "u": 0, "n": 24, "c": "plain", "draw": 1.90, "sort": "trade", "age": [15, 16], "land": ["iberia"]},
+	"redonda": {"s": "early", "l": 20.0, "b": 6.0, "d": [0.45, 2.85], "r": 0.8, "a": [0.34], "f": [-0.42, 0.18], "m": [[0.27, 14.0, "cog"], [0.0, 17.0, "lateen"], [-0.30, 13.0, "lateen"]], "j": 4.5, "u": 0, "n": 30, "c": "red", "draw": 2.10, "sort": "trade", "age": [15, 16], "land": ["iberia"]},
+	"carrack": {"s": "early", "l": 25.0, "b": 8.0, "d": [0.55, 3.30], "r": 1.10, "a": [0.42, 0.20], "f": [0.22, 0.15], "m": [[0.27, 18.0, "cog"], [-0.02, 24.0, ""], [-0.32, 16.0, "lateen"]], "j": 6.0, "u": 1, "p": [3], "n": 40, "c": "red", "draw": 2.40, "sort": "trade", "age": [15, 16], "land": ["iberia", "south"]},
+	"galleon1": {"s": "early", "l": 28.0, "b": 8.0, "d": [0.60, 2.95, 5.30], "r": 1.10, "a": [0.40, 0.19], "f": [0.17], "k": true, "m": [[0.26, 22.0, ""], [0.0, 25.5, ""], [-0.30, 18.0, "lateen"]], "j": 8.0, "u": 0, "p": [0, 7], "g": [1, 1], "n": 90, "c": "royal", "fig": "figure_dragon", "draw": 4.40, "sort": "trade", "age": [16, 17], "land": ["iberia", "english"]},
+	"galleon": {"s": "early", "l": 38.0, "b": 10.1, "d": [0.70, 3.05, 5.40, 7.75], "r": 1.10, "a": [0.42, 0.26, 0.13], "f": [0.17], "k": true, "m": [[0.27, 30.0, ""], [0.02, 34.0, ""], [-0.28, 25.0, "lateen"]], "j": 11.0, "u": 0, "p": [0, 11, 9], "g": [3, 2], "n": 180, "c": "royal", "fig": "figure_dragon", "draw": 4.50, "sort": "war", "age": [16, 17], "land": ["iberia"]},
+	"fluyt": {"s": "early", "l": 30.7, "b": 7.4, "d": [0.60, 3.60], "r": 1.10, "a": [0.26], "m": [[0.27, 21.0, ""], [0.0, 24.5, ""], [-0.31, 16.0, "lateen"]], "j": 8.0, "u": 3, "p": [3], "g": [1, 1], "n": 15, "c": "green", "draw": 2.70, "sort": "trade", "age": [17, 18], "land": ["dutch", "north"]},
+	"pinnace": {"s": "early", "l": 28.3, "b": 7.6, "d": [0.60, 3.40], "r": 1.10, "a": [0.36, 0.17], "f": [0.17], "k": true, "m": [[0.26, 22.0, ""], [0.0, 25.0, ""], [-0.30, 17.0, "lateen"]], "j": 8.0, "u": 2, "p": [6], "g": [2, 1], "n": 60, "c": "blue", "fig": "figure_eagle", "draw": 2.50, "sort": "trade", "age": [17, 17], "land": ["dutch", "north"]},
+	"xebec": {"s": "south", "l": 31.0, "b": 6.9, "d": [0.50, 2.95], "r": 1.10, "a": [0.26], "m": [[0.27, 19.0, "lateen"], [-0.02, 22.0, "lateen"], [-0.31, 15.0, "lateen"]], "j": 6.0, "u": 2, "p": [8], "n": 90, "c": "red", "draw": 2.05, "sort": "war", "age": [17, 18], "land": ["south", "iberia"]},
+	"felucca": {"s": "south", "l": 14.0, "b": 4.2, "d": [0.32, 2.67], "r": 0.42, "m": [[0.20, 11.0, "lateen"], [-0.14, 11.0, "lateen"]], "u": 2, "n": 10, "c": "white", "draw": 1.30, "sort": "trade", "age": [15, 18], "land": ["south", "iberia"]},
+	"bark": {"s": "trade", "l": 30.0, "b": 8.0, "d": [0.60, 3.50], "r": 0.95, "a": [0.25], "f": [-0.42, 0.22], "m": [[0.27, 23.5, ""], [0.0, 26.0, ""], [-0.31, 19.0, "gaff"]], "j": 8.0, "u": 1, "g": [1, 1], "n": 22, "c": "green", "draw": 2.70, "sort": "trade", "age": [17, 18], "land": ["english", "french"]},
+	"cat": {"s": "trade", "l": 32.0, "b": 8.9, "d": [0.70, 3.05, 5.40], "r": 0.95, "a": [-0.56, 0.30], "f": [-0.28, 0.22], "m": [[0.29, 25.0, ""], [0.0, 28.5, ""], [-0.30, 21.0, ""]], "j": 9.0, "u": 1, "n": 18, "c": "tar", "draw": 4.30, "sort": "trade", "age": [18, 18], "land": ["english", "north"]},
+	"merchant": {"s": "trade", "l": 35.0, "b": 9.4, "d": [0.70, 3.05, 5.40], "r": 1.10, "a": [0.30], "f": [0.17], "k": true, "m": [[0.27, 27.0, ""], [0.0, 30.5, ""], [-0.30, 23.0, ""]], "j": 10.0, "u": 1, "p": [0, 7], "g": [1, 2], "n": 50, "c": "blue", "fig": "figure_horse", "draw": 4.50, "sort": "trade", "age": [17, 18]},
+	"corvette": {"s": "war", "l": 29.4, "b": 8.3, "d": [0.60, 3.55], "r": 1.10, "a": [0.24], "f": [0.16], "k": true, "m": [[0.27, 24.0, ""], [0.0, 27.0, ""], [-0.29, 20.0, ""]], "j": 9.0, "u": 2, "p": [8], "g": [1, 1], "n": 125, "c": "yellow", "fig": "figure_eagle", "draw": 2.65, "sort": "war", "age": [18, 18], "land": ["french", "english"]},
+	"indiaman": {"s": "trade", "base": "indiaman", "n": 100, "c": "blue", "sort": "trade", "age": [17, 18], "land": ["english", "dutch", "french"]},
+	"indiaman3": {"s": "trade", "base": "indiaman3", "n": 130, "c": "check", "sort": "trade", "age": [18, 18], "land": ["english", "dutch"]},
+	"indiaman4": {"s": "trade", "base": "indiaman4", "n": 160, "c": "yellow", "sort": "trade", "age": [18, 18], "land": ["english"]},
+	"frigate28": {"s": "war", "base": "frigate28", "n": 200, "c": "yellow", "sort": "war", "age": [18, 18], "land": ["english", "french"]},
+	"frigate38": {"s": "war", "base": "frigate38", "n": 284, "c": "check", "sort": "war", "age": [18, 18], "land": ["english", "french"]},
+	"frigate44": {"s": "war", "base": "frigate44", "n": 450, "c": "white2", "sort": "war", "age": [18, 18], "land": ["west"]},
+	"liner50": {"s": "line", "base": "liner50", "n": 350, "c": "yellow", "sort": "war", "age": [17, 18], "land": ["english", "dutch"]},
+	"liner64": {"s": "line", "base": "liner64", "n": 500, "c": "yellow", "sort": "war", "age": [18, 18], "land": ["english", "dutch", "french"]},
+	"liner74": {"s": "line", "base": "liner74", "n": 650, "c": "check", "sort": "war", "age": [18, 18], "land": ["english", "french"]},
+	"liner80": {"s": "line", "base": "liner80", "n": 750, "c": "blue", "sort": "war", "age": [18, 18], "land": ["french", "iberia"]},
+	"liner2": {"s": "line", "base": "liner2", "n": 750, "c": "yellow", "sort": "war", "age": [17, 18], "land": ["english"]},
+	"liner1": {"s": "line", "base": "liner1", "n": 850, "c": "check", "sort": "war", "age": [17, 18], "land": ["english"]},
 }
 
 
@@ -78,6 +81,7 @@ static func order(kind: String) -> Dictionary:
 	if c.has("base"):
 		var q := Draft.model(c.base)
 		q.kind = kind
+		q.souls = int(c.n)
 		if c.has("c"):
 			q.paint = (Draft.DRESS[c.c][1] as Dictionary).duplicate()
 		return q
@@ -87,7 +91,7 @@ static func order(kind: String) -> Dictionary:
 	var top := float(decks[-1])
 	var h := snappedf(top + float(c.r), 0.01)
 	var paint: Dictionary = (Draft.DRESS[c.get("c", "warm")][1] as Dictionary).duplicate()
-	o.merge({"kind": kind, "model": "", "l": L, "w": snappedf(float(c.b) * 0.5, 0.01), "h": h, "hull": int(c.get("u", 0)), "floor": float(c.d[0]), "decks": decks.duplicate(), "sprit": float(c.get("j", 0.0)), "figure": str(c.get("fig", "figure_dragon")), "gap": 1, "gal": {}, "towers": [], "paint": paint, "square": true, "boom": true, "jibs": c.has("j"), "crest": c.has("g"), "wales": L > 13.0}, true)
+	o.merge({"kind": kind, "souls": int(c.n), "draw": float(c.draw), "model": "", "l": L, "w": snappedf(float(c.b) * 0.5, 0.01), "h": h, "hull": int(c.get("u", 0)), "floor": float(c.d[0]), "decks": decks.duplicate(), "sprit": float(c.get("j", 0.0)), "figure": str(c.get("fig", "figure_dragon")), "gap": 1, "gal": {}, "towers": [], "paint": paint, "square": true, "boom": true, "jibs": c.has("j"), "crest": c.has("g"), "wales": L > 13.0}, true)
 	for st: String in ["aft", "fore"]:
 		var list: Array = c.get(st[0], [])
 		var out := []
@@ -138,6 +142,26 @@ static func order(kind: String) -> Dictionary:
 		none.append_array(["carve", "bulk"])
 	o.none = none
 	return o
+
+
+## Осадка, м: от верха киля до воды у судна в балласте.
+static func draught(kind: String) -> float:
+	var c: Dictionary = LIST[kind]
+	return float(c.draw) if c.has("draw") else float(Shipwright.PLANS[c.base].get("draw", 1.0))
+
+
+## Наименьшая глубина, где такое судно ходит: киль и треть метра под ним.
+static func deep(kind: String) -> float:
+	return snappedf(draught(kind) + Shaped.KEEL.x + 0.35, 0.05)
+
+
+## Длина и ширина, м.
+static func size(kind: String) -> Vector2:
+	var c: Dictionary = LIST[kind]
+	if c.has("l"):
+		return Vector2(float(c.l), float(c.b))
+	var p: Dictionary = Shipwright.PLANS[c.base]
+	return Vector2(float(p.l), Yard.rib_half(float(p.k)) * 2.0)
 
 
 ## Сколько пушек закажут.

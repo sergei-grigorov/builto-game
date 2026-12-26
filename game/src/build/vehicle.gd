@@ -1494,7 +1494,7 @@ func _mast_strain() -> void:
 			continue
 		var stays := rig.shrouds(mast)
 		var step := {"keel": 1.7, "deck": 0.42}.get(mast.data.get("step", ""), 1.0) as float
-		var hold := 1450.0 * step * (1.0 + stays * 1.6) * clampf(maxf(mast.size.y, mast.size.z) / 0.2, 0.5, 2.0) * maxf(1.0, pow(maxf(mast.size.y, mast.size.z) / 0.4, 2.0))
+		var hold := 1450.0 * step * (1.0 + stays * 1.6) * clampf(maxf(mast.size.y, mast.size.z) / 0.2, 0.5, 2.0)
 		if pull < hold:
 			continue
 		mast.hp -= (pull / hold - 0.8) * 40.0

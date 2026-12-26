@@ -594,7 +594,7 @@ func _rig_ops(fresh := false) -> void:
 		if p.item != "mast" or p.data.get("step", "") == "bow":
 			continue
 		for e: Dictionary in Rigging.all(p):
-			var st: String = {"net": "shrouds", "back": "shrouds", "stay": "stays", "yard": "yards", "boom": "yards", "sail": "sails", "gaff": "sails", "jib": "sails", "run": "ropes", "nest": "nest", "flag": "carve"}[e.k]
+			var st: String = {"net": "shrouds", "stay": "stays", "yard": "yards", "boom": "yards", "sail": "sails", "gaff": "sails", "jib": "sails", "run": "ropes", "nest": "nest", "flag": "carve"}[e.k]
 			if e.k in ["yard", "sail"] and not o.square or e.k in ["boom", "gaff"] and not o.boom or e.k == "jib" and not o.jibs:
 				continue
 			if e.done:
@@ -1419,6 +1419,8 @@ func keel_plan() -> Dictionary:
 	r.data.hull = int(o.hull)
 	if o.has("draw"):
 		r.data.draw = o.draw
+	if o.has("souls"):
+		r.data.souls = o.souls
 	return r
 
 

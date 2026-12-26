@@ -1177,14 +1177,13 @@ static func _net(s: Soup, data: Dictionary) -> void:
 	var c := G.vec(q[2])
 	var d := G.vec(q[3])
 	var done := float(data.get("done", 1.0))
-	var m := int(data.get("n5", 5))
 	if data.has("shelf"):
-		_shelf(s, a, b, signf(a.z - c.z), m)
-	for i in m:
-		if i >= ceili(m * minf(1.0, done * 2.0)):
+		_shelf(s, a, b, signf(a.z - c.z))
+	for i in 5:
+		if i >= ceili(5.0 * minf(1.0, done * 2.0)):
 			break
-		var lo := a.lerp(b, float(i) / (m - 1))
-		var hi := c.lerp(d, float(i) / (m - 1))
+		var lo := a.lerp(b, i / 4.0)
+		var hi := c.lerp(d, i / 4.0)
 		var x := (hi - lo).normalized()
 		# Юферсы: нижний на борту, верхний на тросе, между ними тонкий талреп в три нитки.
 		_eye(s, lo + x * 0.10, x)
@@ -1202,7 +1201,7 @@ static func _net(s: Soup, data: Dictionary) -> void:
 
 
 ## Руслень: полка за бортом, на ней стоят нижние юферсы. Снизу кницы, а от юферсов вниз по борту - железные вант-путенсы.
-static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float, m := 5) -> void:
+static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float) -> void:
 	var x := (b - a).normalized()
 	var from := a - x * 0.20
 	var to := b + x * 0.20
@@ -1217,8 +1216,8 @@ static func _shelf(s: Soup, a: Vector3, b: Vector3, side: float, m := 5) -> void
 	tube(s, path, wide, thick, RAIL, 12.0, 8, 0.5, 0.8)
 	if s.far:
 		return
-	for i in m:
-		var p := a.lerp(b, float(i) / (m - 1))
+	for i in 5:
+		var p := a.lerp(b, i / 4.0)
 		var foot := p + into * (SHELF_IN - 0.015) - Vector3(0, 0.46, 0)
 		_beam(s, PackedVector3Array([p + Vector3(0, 0.05, 0), p + into * 0.03 - Vector3(0, 0.09, 0), foot]), [x * 0.016, x * 0.016, x * 0.020], [into * 0.010, into * 0.010, into * 0.010], IRON, 0.0)
 		if i % 2 == 0:
