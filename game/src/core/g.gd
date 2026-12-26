@@ -86,9 +86,6 @@ static func art_steps() -> Array[Callable]:
 	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
 		out.append(func() -> void: Rig._mesh_of(k))  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
 	out.append(func() -> void:
-		for n: String in _models:
-			_models[n] = shared(_models[n]))
-	out.append(func() -> void:
 		var pl: MeshLibrary = load("res://assets/models/people.res")
 		for i in pl.get_item_list():
 			_people[pl.get_item_name(i)] = pl.get_item_mesh(i))
@@ -336,6 +333,44 @@ static func job(fn: Callable, long := false) -> void:
 	_jobs.append(WorkerThreadPool.add_task(fn, long))
 
 
+static var _scrap: Array = []
+
+
+## Тысячи мелких вещей (детали ушедшего судна) отпускаем понемногу: разом это рывок.
+static func scrap(list: Array) -> void:
+	_scrap.append_array(list)
+
+
+static func sweep() -> void:
+	if not _scrap.is_empty():
+		_scrap.resize(maxi(0, _scrap.size() - 40))
+
+
+static var _urgent: Array[Callable] = []
+static var _racing := 0
+
+
+## Срочная мелочь для того, что у самых глаз (дом рядом, его окна): идёт впереди земли и травы. Но не вся сразу: физика считает на тех же
+## потоках, и, пока они все заняты, кадр стоит.
+static func rush(fn: Callable) -> void:
+	_urgent.append(fn)
+	_race()
+
+
+static func _race() -> void:
+	while _racing < (1 if OS.get_processor_count() < 6 else 2) and not _urgent.is_empty():
+		_racing += 1
+		var fn: Callable = _urgent.pop_front()
+		job(func() -> void:
+			fn.call()
+			_raced.call_deferred(), true)
+
+
+static func _raced() -> void:
+	_racing -= 1
+	_race()
+
+
 static var _mold: PhysicsDirectSpaceState3D  # пустое пространство, в котором формы лепятся загодя
 static var _mold_id := RID()
 static var _mold_lock := Mutex.new()
@@ -381,11 +416,12 @@ static func finish_jobs() -> bool:
 		if WorkerThreadPool.is_task_completed(_jobs[i]):
 			WorkerThreadPool.wait_for_task_completion(_jobs[i])
 			_jobs.remove_at(i)
-	return not _jobs.is_empty()
+	return not _jobs.is_empty() or not _urgent.is_empty()
 
 
 ## Отпустить всё, что держит мир. Без этого связка с ядром выгружается раньше своих объектов.
 static func clear() -> void:
+	_scrap.clear()
 	game = null
 	world = null
 	terrain = null
@@ -478,24 +514,7 @@ static func mesh(name: String) -> Mesh:
 
 ## Сетка, слепленная по ходу игры, под своим именем.
 static func keep_mesh(name: String, m: Mesh) -> void:
-	_models[name] = shared(m)
-
-
-## Та же сетка, у которой соседние грани делят вершины. Слепленное треугольник за треугольником видеочип считал по три вершины на грань,
-## а домов и отделки на улице - половина всех вершин кадра.
-static func shared(m: Mesh) -> Mesh:
-	if not m is ArrayMesh or m.get_surface_count() != 1 or (m as ArrayMesh).surface_get_format(0) & (Mesh.ARRAY_FORMAT_INDEX | Mesh.ARRAY_FORMAT_CUSTOM0):
-		return m
-	var a := m.surface_get_arrays(0)
-	if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < 9:
-		return m
-	var st := SurfaceTool.new()
-	st.create_from_arrays(a)
-	st.index()
-	var out := st.commit()
-	out.resource_name = m.resource_name
-	out.set_meta("tone", Paint.mean(a[Mesh.ARRAY_COLOR]))  # краску считают от среднего цвета, а у сросшейся сетки он вышел бы другим
-	return out
+	_models[name] = m
 
 
 static func has_mesh(name: String) -> bool:
@@ -568,7 +587,7 @@ static var _simple: Dictionary = {}  # модель и список -> хват�
 
 
 ## Есть ли в модели только эти виды поверхности.
-static func only(model: String, kinds: Array[int]) -> bool:
+static func _only(model: String, kinds: Array[int]) -> bool:
 	var key := [model, kinds.size()]
 	if not _simple.has(key):
 		var ok := true
@@ -587,15 +606,15 @@ static func only(model: String, kinds: Array[int]) -> bool:
 
 ## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - house, ветки и фонари - общим multi.
 static func built_mat(model: String) -> ShaderMaterial:
-	return mat("built" if only(model, PLAIN_KINDS) else "house" if only(model, HOUSE_KINDS) else "multi:built")
+	return mat("built" if _only(model, PLAIN_KINDS) else "house" if _only(model, HOUSE_KINDS) else "multi:built")
 
 
 ## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.
 ## step - ступень подробности: у каждой свой промежуток расстояний, см. Flora._spans.
 static func live_mat(model: String, near: bool, step := -1) -> ShaderMaterial:
 	if step >= 0:
-		return mat("%s:%d" % ["leaf" if only(model, LIVE_KINDS) else "multi", step])
-	return mat("leaf" if only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
+		return mat("%s:%d" % ["leaf" if _only(model, LIVE_KINDS) else "multi", step])
+	return mat("leaf" if _only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
 
 
 ## Включить или убрать контуры разом у всего.

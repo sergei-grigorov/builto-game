@@ -59,9 +59,6 @@ vec3 grain(vec3 c_in, float lod) {
 }
 
 void fragment() {
-#ifdef BONY
-	ALBEDO = ready.rgb; // замер: сколько стоят одни вершины, см. Bench
-#else
 	// Мелкий рисунок вдали не виден, и считать его незачем: к шестидесяти метрам он сходит на нет сам.
 	bool near = beam.w < 5.67;
 	mediump float white = season_b.x;
@@ -77,5 +74,4 @@ void fragment() {
 		}
 		ALBEDO = shine_wet(c, dim.rgb + beam.rgb, gleam.rgb, dim.w);
 	}
-#endif
 }

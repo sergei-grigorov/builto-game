@@ -193,7 +193,7 @@ func _process(dt: float) -> void:
 			G.player.camera.add_child(_warm)
 			G.player.camera.cull_mask = Warm.LAYER
 		var ready_ := _warm.step(4000)
-		if Quarter.warm(6000) and ready_ and k >= 1.0 and G.flora.settled():
+		if Quarter.warm(6000) and ready_ and k >= 1.0 and G.flora.settled() and _at_home(dt):
 			# Несколько кадров мир рисуется ещё под дощечкой: телефон готовит краски, и первый шаг выйдет без запинки.
 			G.player.camera.cull_mask = _mask
 			_shown += 1
@@ -201,6 +201,7 @@ func _process(dt: float) -> void:
 				_begin()
 		return
 	Options.tune(dt)
+	G.sweep()
 	_show_stats(dt)
 	if not G.player.active:
 		return
@@ -210,6 +211,16 @@ func _process(dt: float) -> void:
 			_save_t = 120.0
 			G.saver.soon()
 		G.saver.step()
+
+
+var _home := 0  # когда мир был готов, а дома рядом ещё нет
+
+
+## Дома вокруг игрока настоящие, а не модели. Дольше восьми секунд за дощечкой их не ждём.
+func _at_home(dt: float) -> bool:
+	if _home == 0:
+		_home = Time.get_ticks_msec()
+	return G.folk.quarter.arrived(dt) or Time.get_ticks_msec() - _home > 8000
 
 
 ## Показатели прямо в игре: по ним видно, кто тормозит - видеочип или процессор.
