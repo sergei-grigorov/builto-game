@@ -274,7 +274,8 @@ static func desert(v: Dictionary, t: float) -> void:
 static func hush(v: Dictionary) -> void:
 	for q: Variant in G.folk.people.duplicate():
 		if is_instance_valid(q) and (q as Person).village == v and (q as Person).brain == null:
-			(q as Person).depart()
+			G.folk.people.erase(q)
+			(q as Person).queue_free()
 	for f in G.fires.list:
 		if f.global_position.distance_to(v.fire) < 40.0 and f.kind != "campfire":
 			f.fuel = 0.0

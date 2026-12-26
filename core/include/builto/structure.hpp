@@ -20,7 +20,19 @@ struct Part {
     bool grounded = false;
     bool roof = false; // кровля: держится только на стропилах и стенах, не на соседнем куске кровли
     bool pinned = false; // доска, прибитая к стене: висит на своих клиньях, соседнюю снизу не давит
+    std::uint8_t loose = 0; // чем деталь не держится, см. LAID, SEVERED, STUB
 };
+
+/// Бревно лежит на бревне: на том, что сверху вдоль него, оно не висит, а торец в торец почти не
+/// держит.
+inline constexpr std::uint8_t LAID = 1;
+/// Перерублено: на одном конце держится, только пока плечо короткое.
+inline constexpr std::uint8_t SEVERED = 2;
+/// Перерублено с обеих сторон: с бревна под собой скатывается, держит лишь то, что лежит поперёк.
+inline constexpr std::uint8_t STUB = 4;
+/// Доска настила, балка, кронштейн: стена, что касается их края, стоит на нижней стене, а не на
+/// них.
+inline constexpr std::uint8_t BOARD = 8;
 
 struct Verdict {
     std::vector<std::int32_t> fall;                     // не держатся ни за что
@@ -36,6 +48,7 @@ public:
     void remove(std::int32_t id);
     void set_grounded(std::int32_t id, bool v);
     void set_extra(std::int32_t id, float v);
+    void set_loose(std::int32_t id, std::uint8_t v);
     [[nodiscard]] bool has(std::int32_t id) const { return parts_.contains(id); }
     [[nodiscard]] std::vector<std::int32_t> neighbors(std::int32_t id) const;
     [[nodiscard]] std::vector<std::int32_t> cluster(std::int32_t id, std::size_t limit) const;
@@ -51,6 +64,8 @@ private:
         float lo, hi;
         float gain;
         const Node* node = nullptr;
+        bool along = false; // такой же брус идёт вдоль меня
+        bool over = false;  // сосед лежит выше
     }; // under: сосед снизу держит меня на отрезке lo..hi моей длинной оси
     struct Node {
         Part p;

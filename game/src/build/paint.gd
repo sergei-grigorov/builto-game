@@ -106,25 +106,6 @@ static func _cut(a: Array, face: int, front: bool) -> Array:
 	return out
 
 
-## Рубленая деталь: у неё своя сетка, поэтому обе краски кладутся прямо в цвета вершин.
-static func baked(m: Mesh, face: int, c: String, b: String, key: String) -> Mesh:
-	var out := ArrayMesh.new()
-	for s in m.get_surface_count():
-		var a := m.surface_get_arrays(s)
-		learn(key, a[Mesh.ARRAY_COLOR])
-		for front: bool in [true, false]:
-			var part := _cut(a, face, front)
-			var tone := c if front else b
-			if tone != "":
-				var k := over(Color(tone), m, key)
-				var col: PackedColorArray = (part[Mesh.ARRAY_COLOR] as PackedColorArray).duplicate()
-				for i in col.size():
-					col[i] = Color(col[i].r * k.r, col[i].g * k.g, col[i].b * k.b, col[i].a)
-				part[Mesh.ARRAY_COLOR] = col
-			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part)
-	return out
-
-
 ## Окрасить деталь или смыть краску (c пусто). У стены и пола - только ту сторону, с которой стоят.
 static func put(q: Build.Piece, c: String) -> bool:
 	var p: Build.Piece = q.v._real(q) if q.v else q

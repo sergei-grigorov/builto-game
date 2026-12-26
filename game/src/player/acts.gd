@@ -2050,6 +2050,21 @@ func _chip(q: Build.Piece, at: Vector3, force: float) -> void:
 	G.build.breach(q, at, 0.15, G.player.look() * -1.4)
 
 
+var _meant: Dictionary = {}  # чужая стена, которую рубят нарочно: где, до какого времени и когда на неё смотрели, мс
+
+
+## Игрок уже бил в это место и не отворачивался.
+func _meaning(at: Vector3) -> bool:
+	if _meant.is_empty():
+		return false
+	var t := Time.get_ticks_msec()
+	if t > int(_meant.till) or t > int(_meant.seen) + 1200 or at.distance_to(_meant.at) > 3.0:
+		_meant = {}
+		return false
+	_meant.seen = t
+	return true
+
+
 func _o_piece(q: Build.Piece) -> void:
 	var p := G.player
 	var b := p.bag
@@ -2084,8 +2099,8 @@ func _o_piece(q: Build.Piece) -> void:
 		Squad.box_options(self, q)
 		return
 	if q.data.has("jail") and not G.folk.jail.on.is_empty():
-		G.folk.jail.wall_acts(self, q, at)
-		return
+		if G.folk.jail.wall_acts(self, q, at):
+			return
 	if q.fix == "lashed":
 		if q.data.st.id == "waterbutt":
 			Stock.acts(self, q.data.st, q.xf.origin, func() -> void: Stock.redraw(q.v, q.v._real(q) if q.v else q))
@@ -2150,8 +2165,16 @@ func _o_piece(q: Build.Piece) -> void:
 	var plain := q.fix == "" or q.data.has("poly")
 	var wood := q.stuff in ["wood", "thatch", "cloth"]
 	# Ломать главной кнопкой можно только своё, своим инструментом и не то, на чём стоишь: иначе касание экрана рубит палубу под ногами.
+	# Чужое сперва рубят малой кнопкой. Ударил нарочно - дальше это уже дело, и кнопка главная, пока смотришь на ту же стену.
+	var alien := q.folk > 0 and q.v == null
+	var meant := alien and _meaning(at)
 	var rough := func(a: Dictionary) -> Dictionary:
-		if q.folk > 0 or q.v != null and (q.v == p.deck or q.v.folk != ""):
+		if alien:
+			var fn: Callable = a.fn
+			a.fn = func() -> void:
+				_meant = {"at": at, "till": Time.get_ticks_msec() + 10000, "seen": Time.get_ticks_msec()}
+				fn.call()
+		if alien and not meant or q.v != null and (q.v == p.deck or q.v.folk != ""):
 			return Rank.small(a)
 		return a if k == "hammer" or k in (["axe", "saw"] if wood else ["pick"]) else Rank.low(a)
 	if k in ["axe", "saw", "knife"] and q.data.has("tips"):

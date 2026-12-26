@@ -92,25 +92,8 @@ func depart(men: Array, at: Vector3, kind: String, met := []) -> Dictionary:
 	bands.append(b)
 	for m: Dictionary in men:
 		_take(b, m)
-	_gather(b, at)
 	_by_water(b, at)
 	return b
-
-
-## Жители уходят те самые, что здесь жили: кто на улице, идёт как есть, кто дома - выходит из двери.
-func _gather(b: Dictionary, at: Vector3) -> void:
-	for i in (b.men as Array).size():
-		var q := Comings.parting(str(b.men[i].village), int(b.men[i].index))
-		if q:
-			adopt(b, q, i)
-	var row: Array = _men.get(b.id, [])
-	if row.is_empty():
-		return
-	for i in mini((b.men as Array).size(), 8):
-		if not row.any(func(q: Variant) -> bool: return is_instance_valid(q) and ((q as Person).brain as Nomad).i == i):
-			_one(b, at, i, row)
-	row.sort_custom(func(x: Person, y: Person) -> bool: return (x.brain as Nomad).i < (y.brain as Nomad).i)
-	_men[b.id] = row
 
 
 const AFLOAT := 3  # втроём уже можно вести плоты
@@ -427,10 +410,7 @@ func _arrive(b: Dictionary, p: Vector3) -> void:
 	if b.to != "" and G.folk.villages.has(b.to):
 		if b.get("led", false) and not G.folk.villages[b.to].has("empty"):
 			for m: Dictionary in b.men:
-				var q := shown(m)
-				var i := Kin.back(G.folk.villages[b.to], m)  # привёл игрок
-				if q:
-					Comings.settle(q, G.folk.villages[b.to], i)
+				Kin.back(G.folk.villages[b.to], m)  # привёл игрок
 			_met(G.folk.villages[b.to], (b.men as Array).size())
 		else:
 			join(G.folk.villages[b.to], b.men, b.kind if b.kind != "fled" or b.get("blame", false) else "free")
@@ -467,10 +447,7 @@ static func join(v: Dictionary, men: Array, kind: String) -> void:
 		Fate.revive(v)  # брошенное место снова заселяют
 	(v.get_or_add("folks", []) as Array).append_array(men.map(func(m: Dictionary) -> Dictionary: return {"village": m.village, "index": m.index, "name": m.name}))
 	for m: Dictionary in men:
-		var q := shown(m)
-		var i := Kin.enter(v, m)
-		if q:
-			Comings.settle(q, v, i)  # пришёл - и остался: тот же человек
+		Kin.enter(v, m)
 	bitter(v, kind)
 	_met(v, men.size())
 
@@ -717,32 +694,18 @@ static func _body(m: Dictionary) -> Person:
 func _show(b: Dictionary, p: Vector3) -> void:
 	var men := []
 	for i in mini((b.men as Array).size(), 8):
-		_one(b, p, i, men)
+		var m: Dictionary = b.men[i]
+		var v: Dictionary = G.folk.villages.get(m.village, {})
+		if v.is_empty():
+			continue
+		var w := Nomad.new()
+		w.band = b
+		w.host = self
+		w.i = i
+		var q := Brain.spawn(v, int(m.index), str(m.get("work", "hunter")), p + Vector3(cos(i * 1.9), 0, sin(i * 1.9)) * 1.6, w)
+		q.pname = m.name
+		men.append(q)
 	_men[b.id] = men
-
-
-func _one(b: Dictionary, p: Vector3, i: int, men: Array) -> void:
-	var m: Dictionary = b.men[i]
-	var v: Dictionary = G.folk.villages.get(m.village, {})
-	if v.is_empty():
-		return
-	var w := Nomad.new()
-	w.band = b
-	w.host = self
-	w.i = i
-	var q := Brain.spawn(v, int(m.index), str(m.get("work", "hunter")), p + Vector3(cos(i * 1.9), 0, sin(i * 1.9)) * 1.6, w)
-	q.pname = m.name
-	men.append(q)
-
-
-## Чьё это тело: запись m идёт в ватаге на глазах у игрока.
-static func shown(m: Dictionary) -> Person:
-	for q: Variant in G.folk.people:
-		if is_instance_valid(q) and (q as Person).brain is Nomad:
-			var w := (q as Person).brain as Nomad
-			if w.i < (w.band.men as Array).size() and is_same(w.band.men[w.i], m):
-				return q
-	return null
 
 
 func _hide(b: Dictionary) -> void:
@@ -937,6 +900,7 @@ class Nomad extends Brain:
 
 	func _init() -> void:
 		polite = true
+		walks = true
 
 	func label(q: Person) -> String:
 		var t := Lang.t("ночует")
@@ -1008,11 +972,6 @@ class Nomad extends Brain:
 		if i == 0:
 			band.at = G.arr(q.global_position)
 			_beg(q)
-		if q._steps.is_empty():
-			# В дороге узел на плече, на привале он на земле.
-			var pack: bool = i % 3 != 2 and band.nap == "" and band.step == "walk" and band.kind != "cast"
-			if pack != q._load.visible:
-				q._carry("sandbag" if pack else "")
 		var at := G.vec(band.at)
 		bound = Vector3.INF
 		if not q._steps.is_empty():
