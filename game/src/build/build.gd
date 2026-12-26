@@ -407,6 +407,7 @@ func _region_gap(k: Vector3i) -> float:
 	return p.distance_to(p.clamp(lo, lo + Vector3.ONE * REGION))
 
 
+const CLOSE := 8.0  # до участка ближе - рисуется первым и своего кадра не ждёт
 const STEPS: Array[float] = [3.6, 7.2, 30.0]  # до скольких метров какая подробность
 const CLAD := 19.0
 const LAG := 1.15  # назад, к простому виду, участок уходит дальше, чем подошёл: на границе ничего не мигает
@@ -424,6 +425,10 @@ func _refine(k: Vector3i, r: Dictionary) -> bool:
 			lod = i
 			break
 	var clad := gap < CLAD * (LAG if r.get("clad", true) and not fresh else 1.0)  # дранка и камни цоколя поштучно - дальше брёвен: плоская крыша заметнее плоского бревна
+	if r.get("solo", false):
+		# Дом города встаёт на место своей модели, а она в кирпиче и дранке: голая штукатурка вместо них бросалась бы в глаза.
+		lod = mini(lod, 2)
+		clad = true
 	if r.lod == lod and r.get("clad", true) == clad:
 		return false
 	r.lod = lod
@@ -887,6 +892,8 @@ func _begin(k: Vector3i) -> Dictionary:
 	var r: Dictionary = _regions[k]
 	r.dirty = false
 	r.erase("want")
+	if G.player:
+		_refine(k, r)  # подробность - по тому, где игрок сейчас: обход участков мог отстать, и дом у самых глаз рисовался бы как дальний
 	var painted := false
 	for id: int in r.ids:
 		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
@@ -903,7 +910,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 	var kind := int(j.lod) * 4 + (2 if j.clad else 0) + (1 if painted else 0)
 	var i: int = j.i
 	while i < ids.size():
-		if i % 16 == 15 and Time.get_ticks_usec() > until:
+		if i % 4 == 3 and Time.get_ticks_usec() > until:
 			break
 		var p: Piece = parts.get(ids[i])
 		i += 1
@@ -1050,8 +1057,32 @@ static func _pack(list: Array, tinted: bool, c: Color) -> PackedFloat32Array:
 
 
 ## Участок показывается разом: и стены, и окна с дверями. До этого стоит прежний вид, а у нового участка - ничего.
+var _later: Array[Dictionary] = []  # участки, которым ещё отдать в работу тени, заслоны и утварь
+
+
+func _adorn(j: Dictionary) -> void:
+	if not _regions.has(j.k) or not _regions[j.k].live or int(_regions[j.k].get("no", 0)) != int(j.no):
+		return  # участок уснул или его уже перерисовали снова
+	_fit_rooms(j.k, j.rooms)
+	var cast: Dictionary = j.cast
+	for n: Variant in j.nodes:
+		var own: Array = (n as Fitted).still_shade() if is_instance_valid(n) and n is Fitted else []
+		if not own.is_empty():
+			if not cast.has(own[0]):
+				cast[own[0]] = PackedFloat32Array()
+			cast[own[0]].append_array(_pack([own[1]], false, Color.WHITE))
+	_mould_shade(j.k, cast)
+	_mould_cover(j.k, j.cover)
+
+
+var _times := 0  # сколько участков нарисовано
+
+
 func _finish(j: Dictionary) -> void:
 	var r: Dictionary = _regions[j.k]
+	_times += 1
+	r.no = _times
+	j.no = _times
 	r.upto = (j.ids as Array).max() if not (j.ids as Array).is_empty() else -1
 	var groups: Dictionary = j.groups
 	var logs: Dictionary = r.get("hewn", {})
@@ -1064,20 +1095,16 @@ func _finish(j: Dictionary) -> void:
 		j.logs = {}
 	r.hewn = Build.show_hewn(self, logs, j.hewn)
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
-	_fit_rooms(j.k, j.rooms)
 	var cast := {}
 	for m: String in groups.keys():
 		if m.begins_with("~"):
 			cast[G.mesh(m.trim_prefix("~"))] = groups[m]
 			groups.erase(m)
-	for n: Variant in j.nodes:
-		var own: Array = (n as Fitted).still_shade() if is_instance_valid(n) and n is Fitted else []
-		if not own.is_empty():
-			if not cast.has(own[0]):
-				cast[own[0]] = PackedFloat32Array()
-			cast[own[0]].append_array(_pack([own[1]], false, Color.WHITE))
-	_mould_shade(j.k, cast)
-	_mould_cover(j.k, j.cover)
+	j.cast = cast
+	if j.get("now", true):
+		_adorn(j)
+	else:
+		_later.append(j)  # тени, заслоны и утварь - следующим кадром: их всё равно лепит рабочий поток
 	# Сменилась только подробность, а не постройка: прежний вид тает в новый.
 	var look := int(j.lod) * 2 + int(j.clad)
 	var soft: bool = r.get("seen", false) and r.get("look", look) != look
@@ -1972,7 +1999,7 @@ func stand_on(p: Piece) -> void:
 func _patrol() -> void:
 	if _beat.is_empty():
 		_beat = _regions.keys()
-		_step = _beat.size() / 20 + 1
+		_step = int(_beat.size() / 20.0 * clampf(get_process_delta_time() * 60.0, 1.0, 4.0)) + 1  # трижды в секунду и на медленном телефоне
 	for i in _step if G.player.active else _beat.size():
 		if _beat.is_empty():
 			break
@@ -1996,6 +2023,8 @@ func _patrol() -> void:
 		if _refine(k, r) and not r.dirty:
 			_soil(r)
 			r.calm = true  # изменилась только подробность: можно и подождать кадр-другой
+			if _region_gap(k) < CLOSE:
+				r.want = true
 	if not _beat.is_empty() or _asleep.is_empty():
 		return
 	# Ближние участки просыпаются первыми и без очереди, дальние - по одному за раз.
@@ -2059,7 +2088,7 @@ func _process(dt: float) -> void:
 		if r.get("calm", false):
 			# Из тех, что могут подождать, первым идёт ближний: под ногами подробность нужнее.
 			if _slow.is_empty() and not r.has("waking") and (r.get("want", false) or Engine.get_process_frames() - int(r.get("hot", -9)) > 2):
-				var d := _region_dist(k)
+				var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 				if d < best:
 					best = d
 					next = k
@@ -2097,18 +2126,26 @@ func _process(dt: float) -> void:
 		if not (_regions.has(k) and _regions[k].live):
 			_drop_held(k)
 			continue
-		var d := _region_dist(k)
+		var d := _region_dist(k) if _region_gap(k) > CLOSE else _region_gap(k)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
 		if d < best and carved and not (_held[k].nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			best = d
 			done = k
+	if (done == null or _later.size() > 3) and not _later.is_empty() and G.room(&"тени"):
+		began = Time.get_ticks_usec()
+		_adorn(_later.pop_front())
+		G.cost(&"тени", began)
+		G.spent(began)
 	if done != null:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
-		if _prepare(j, began + G.spare(2000, 1000)):
+		var near := best <= CLOSE
+		if _prepare(j, began + (G.spare(4000, 3000) if near else G.spare(2000, 1000))) and (near or G.room(&"участок", began)):
 			_held.erase(done)
 			j.now = false
+			var u := Time.get_ticks_usec()
 			_finish(j)
+			G.cost(&"участок", u)
 			for n: Node in (j.fresh as Dictionary).values():
 				n.queue_free()  # пока готовили, такую кучу участок уже завёл
 		G.spent(began)
