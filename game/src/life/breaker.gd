@@ -88,9 +88,8 @@ static func _kg(id: String, n := 1) -> float:
 func craft(v: Vehicle) -> Array:
 	var out := []
 	for n: Node in G.game.vehicles.get_children():
-		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 10.6 and not (n as Vehicle).is_raft():
+		if n is Vehicle and not (n as Vehicle).lost and (n as Vehicle).stowed == v and (n as Vehicle)._len < 9.6 and not (n as Vehicle).is_raft():
 			out.append(n)
-	out.append_array(Boats.on(v))
 	for i in s.count("boat"):
 		out.append(null)
 	if out.is_empty() and s.host:
@@ -1035,7 +1034,7 @@ func _bind() -> void:
 	var way := Knock.way(v, _at, boats[0].rim)
 	Knock.clear(v, way)
 	_path = way.map(func(n: Dictionary) -> Vector3: return n.at)
-	G.player.carried()
+	G.player.set_physics_process(false)
 	G.snd.any("creak", 3, G.player.global_position, -6.0)
 	G.say(Lang.t("Тебе связали руки и ведут к шлюпке"), "bad")
 

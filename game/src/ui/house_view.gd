@@ -13,6 +13,7 @@ var _port: SubViewport
 var _cam: Camera3D
 var _house: MeshInstance3D
 var _floor: MeshInstance3D  # лужайка
+var _man: MeshInstance3D  # рядом с домом - для роста
 var _soil: MeshInstance3D  # земля под ней
 var _line := PackedVector2Array()
 var _wait: Label
@@ -22,7 +23,7 @@ var _again := 0  # сколько кадров ещё снимать: в пер�
 
 
 static func key_of(q: Dictionary) -> String:
-	return "%s %s %s %d %d %s %s" % [q.kind, q.wall, q.roof, q.size, q.floors, q.porch, q.cellar]
+	return "%s %s %s %d %d %s %s %s %s %s" % [q.kind, q.wall, q.roof, q.size, q.floors, q.porch, q.cellar, q.get("tone", 0), q.get("paint", ""), q.get("leaf", "")]
 
 
 ## Модель и чертёж этого дома на ровном месте. Лепит рабочий поток; пока не готово - пусто.
@@ -110,6 +111,15 @@ func _ready() -> void:
 	_house.material_override = G.mat("multi:built")
 	_house.position = Vector3(0, 900.0, 0)
 	_port.add_child(_house)
+	# Человек у двери: по нему видно, велик ли дом.
+	_man = MeshInstance3D.new()
+	_man.mesh = Throng.figure("man1")
+	var skin := StandardMaterial3D.new()
+	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	skin.vertex_color_use_as_albedo = true
+	_man.material_override = skin
+	_man.visible = false
+	_port.add_child(_man)
 	_floor = _disc(1.0, 0.985, 0.12, Color("93b35e"))
 	_soil = _disc(0.985, 0.88, 0.42, Color("5c4128"))
 	var t := TextureRect.new()
@@ -144,10 +154,63 @@ func _disc(top: float, low: float, high: float, tone: Color) -> MeshInstance3D:
 
 func show_house(q: Dictionary) -> void:
 	o = q.duplicate()
+	_inside = []
+
+
+var _inside: Array = []  # обстановка комнаты вместо дома: [детали, комната]
+
+
+## Комната изнутри, как в кукольном доме: пол, две дальние стены и вся обстановка. key - чтобы не лепить её заново.
+func show_room(list: Array, room: Dictionary, key: String) -> void:
+	o = {"room": key}
+	_inside = [list, room]
+
+
+static func _doll(list: Array, room: Dictionary) -> ArrayMesh:
+	var s := Shaped.Soup.new()
+	var c: Vector3 = room.c
+	var h: Vector2 = room.half
+	Nooks._b(s, c - Vector3(0, 0.05, 0), Vector3(h.x * 2.0 + 0.2, 0.10, h.y * 2.0 + 0.2), Color("e3bd88"))
+	# Стена у двери и правая сняты: с той стороны и смотрят.
+	Nooks._b(s, c + Vector3(0, 1.15, h.y + 0.06), Vector3(h.x * 2.0 + 0.2, 2.30, 0.10), Color("ece0c8"), 0.0)
+	Nooks._b(s, c + Vector3(h.x + 0.06, 1.15, 0), Vector3(0.10, 2.30, h.y * 2.0 + 0.2), Color("e4d5b8"), 0.0)
+	for q: Array in list:
+		var x: Transform3D = q[1]
+		var size: Vector3 = q[2]
+		var low := x * Transform3D(Basis.IDENTITY, Vector3(0, -size.y * 0.5, 0))
+		if (q[3] as Dictionary).has("nook"):
+			s.v.append_array(low * Nooks.soup(q[3].nook).v)
+			s.n.append_array(Transform3D(x.basis, Vector3.ZERO) * Nooks.soup(q[3].nook).n)
+			s.c.append_array(Nooks.soup(q[3].nook).c)
+			s.uv.append_array(Nooks.soup(q[3].nook).uv)
+		elif (q[3] as Dictionary).has("fire"):
+			if q[0] == "stove":
+				Nooks._b(s, x.origin + Vector3(0, 0.47, 0), Vector3(0.98, 0.94, 0.98), Nooks.LIME, 0.0)
+				Nooks._b(s, x * Vector3(0, 0.30, -0.48), Vector3(0.40, 0.36, 0.08), Color("4b3a34"), 0.0)
+			else:
+				Nooks._egg(s, x.origin + Vector3(0, 0.08, 0), Vector3(0.34, 0.12, 0.30), Color("d9722e"))
+		elif size.y > 0.2:
+			Nooks._b(s, x.origin, size, Color("a9693a"))
+	s.uv2.clear()
+	return Shaped._welded(s)
 
 
 func _process(_dt: float) -> void:
 	if o.is_empty():
+		return
+	if not _inside.is_empty():
+		if _key != o.room:
+			_key = o.room
+			_wait.visible = false
+			_house.material_override = G.mat("solid")
+			_house.mesh = _doll(_inside[0], _inside[1])
+			_line = _outline(_house.mesh)
+			_floor.visible = false
+			_soil.visible = false
+			_again = 3
+		if _again > 0 and size.x > 1.0:
+			_again -= 1
+			_shoot()
 		return
 	if _key == key_of(o):
 		if _again > 0 and size.x > 1.0:
@@ -159,7 +222,15 @@ func _process(_dt: float) -> void:
 	if got.is_empty():
 		return
 	_key = key_of(o)
+	_house.material_override = G.mat("multi:built")
+	_floor.visible = true
+	_soil.visible = true
 	_house.mesh = got[3]
+	var r: Rect2 = got[1].foot
+	var door := (got[1].rooms[0].door as Vector3).x if not (got[1].rooms as Array).is_empty() else 0.0
+	_man.position = _house.position + Vector3(door - 1.5 if door > -1.0 else door + 1.5, LAWN, maxf(r.position.y, -float(got[1].hz) - maxf(float(got[1].front), 0.6) - 0.9))
+	_man.rotation.y = 0.3
+	_man.visible = true
 	_line = got[2]
 	_again = 2
 	_shoot()

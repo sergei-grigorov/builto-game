@@ -285,8 +285,6 @@ static func _lane(a: Vector3, b: Vector3, need: float, S: float) -> Array:
 ## Снарядить рейс. Бывалый капитан обходит мели, а неумелый порой режет путь и садится.
 ## deal - приказ старосты: что везти и что взять взамен, см. Ties.
 func set_out(a: Dictionary, b: Dictionary, s: Vehicle, way := [], deal := {}) -> bool:
-	if [a, b].any(func(v: Dictionary) -> bool: return Dockside._port(v).is_empty() and not G.folk._shore(v)):
-		return false  # рейс начинают и кончают у воды: деревне в глубине суши грузить судно негде
 	a.sailed = G.sky.time
 	var from := s.global_position
 	var need := s.draft() + 0.15
@@ -357,14 +355,13 @@ func _cargo(s: Vehicle, load: Dictionary) -> void:
 	if old:
 		s.remove_child(old)
 		old.queue_free()
-	s.set_meta("load", load.duplicate())
 	if load.is_empty():
 		return
 	var n := Node3D.new()
 	n.name = "cargo"
 	n.position = Mate.on_deck(s, Vector3(0, 0, 0)) if s._len > 6.5 else Vector3(0, 0.1, 0)
 	s.add_child(n)
-	Cargo.tied(n, load.keys().map(func(id: String) -> Array: return [id, load[id]]), 1 if Abode.holds(s) else clampi(load.size() + 1, 1, 4 if s._len > 6.5 else 2))
+	Cargo.tied(n, load.keys().map(func(id: String) -> Array: return [id, load[id]]), clampi(load.size() + 1, 1, 4 if s._len > 6.5 else 2))
 
 
 ## Пришли с товаром: новости общие, соседи дружнее. Сам товар и монеты переходят по мере того, как его выносят на берег.
@@ -626,7 +623,7 @@ static func _near(s: Vehicle) -> bool:
 
 
 static func _draft(name: String) -> Dictionary:
-	return Traders.of(name) if Traders.has(name) else Shipwright.drafts.get(name, {"masts": []})
+	return Shipwright.PLANS[name] if Shipwright.PLANS.has(name) else Shipwright.drafts.get(name, {"masts": []})
 
 
 ## По какому чертежу построено судно, помним по длине.
@@ -884,7 +881,7 @@ func _renew(j: Dictionary, s: Vehicle, stage: int) -> void:
 		return
 	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	var at := s.global_transform * k.xf * turn.affine_inverse()
-	var n := Traders.spawn(j.name, at, stage)
+	var n := Shipwright.spawn(j.name, at, stage)
 	n.folk = s.folk
 	if stage >= 3 and n.folk != "":
 		Magazine.dress(n)
@@ -988,8 +985,6 @@ func _meet(t: Dictionary, s: Vehicle, v: Dictionary, dt: float) -> bool:
 		G.say(Lang.t("Судно из деревни %s заметило тебя и подходит") % v.name, "ok")
 		return true
 	t.hail = wait - dt
-	if t.told and d < s._len * 0.5 + 6.0 and (G.player.climbing or G.player.in_water):
-		t.hail = maxf(float(t.hail), 8.0)  # уже у борта и лезет по трапу: без него не уходят
 	if t.told and G.player.deck == s:
 		# Влез сам по трапу: ждут, что скажет, а промолчит - везут попутчиком.
 		t.board = float(t.get("board", 0.0)) + dt
@@ -1201,7 +1196,6 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 	var v: Dictionary = G.folk.villages[t.from]
 	Kin.lose(v, int(t.blood), 1, "player")
 	t.prize = true
-	s.remove_meta("load")
 	s.folk = ""
 	Breaker.mark(s, "prize")
 	s.moored = false
@@ -1210,7 +1204,7 @@ func slain(t: Dictionary, s: Vehicle) -> void:
 		c.queue_free()
 	var items := []
 	for id: String in t.load:
-		var n := Hold.stow(s, id, int(t.load[id]))
+		var n := Hold.put(s, id, int(t.load[id]))
 		if n > 0:
 			items.append({"id": id, "n": n})
 	if not items.is_empty():
@@ -1285,7 +1279,7 @@ class Hand extends Brain:
 					G.say(Lang.t("%s: вот это по-нашему! Команда доверяет тебе больше") % q.pname if float(q.village.bond) < Harbor.TRUST else Lang.t("%s: ты нам как свой") % q.pname, "ok")))
 		a.list.append(Acts.act(Lang.t("Позвать в отряд"), "coin", "", 0.0, func() -> void:
 			var no := G.folk.squad.can_hire(q)
-			if Complement.crowded(G.folk.squad):
+			if G.folk.squad.mates.size() >= Squad.MOST:
 				G.say(no, "bad")
 			elif float(q.village.get("bond", 0.0)) < Harbor.TRUST or not Squad.willing(q) and G.rng.randf() < 0.5:
 				if float(q.village.get("bond", 0.0)) >= Harbor.TRUST:

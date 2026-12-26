@@ -43,11 +43,11 @@ func follow(p: Vector3, yaw: float, dt: float) -> void:
 static func _of(plan: String) -> ArrayMesh:
 	if _made.has(plan):
 		return _made[plan]
-	var c := Traders.of(plan)
+	var c: Dictionary = Shipwright.PLANS[plan]
 	var s := Shaped.Soup.new()
 	var l := float(c.l)
-	var w := float(c.wide) * 0.5
-	var top := maxf(0.7, float(c.h) - float(c.draw))
+	var w := float(c.k) * 0.5
+	var top := maxf(0.7, float(c.get("h", l * 0.16)) - float(Dockside.DEEP.get(plan, 1.5)) * 0.75)
 	var bow := float(c.get("bow", 0.0))
 	var stern := float(c.get("stern", 0.0))
 	var hull := Color("6b4a33")
@@ -68,31 +68,16 @@ static func _of(plan: String) -> ArrayMesh:
 		_quad(s, a[0] - in_, b[0] - in_, (b[0] as Vector3) * Vector3(-1, 1, 1) - in_, (a[0] as Vector3) * Vector3(-1, 1, 1) - in_, Vector3.UP, trim)
 	var z: Array = ring.call(1.0)
 	_quad(s, z[0], (z[0] as Vector3) * Vector3(-1, 1, 1), (z[1] as Vector3) * Vector3(-1, 1, 1), z[1], Vector3.BACK, hull)
-	if float(c.sprit) > 0.0:
+	if c.has("sprit"):
 		Props.bar(s, Vector3(0, top + bow, -l * 0.47), Vector3(0, top + bow + float(c.sprit) * 0.4, -l * 0.5 - float(c.sprit) * 0.8), 0.2, 0.2, trim)
 	for q: Array in c.get("masts", []):
 		var at := -float(q[0]) * l
-		var h := float(q[1]) - (float(c.draw) if c.has("square") else 0.0)
+		var h := float(q[1])
 		Props.bar(s, Vector3(0, 0, at), Vector3(0, h, at), 0.028 * h * 0.6, 0.028 * h * 0.6, trim)
-		var rig := str(q[2]) if q[2] is String else ""
-		if not rig in ["", "cross", "mizzen", "snow", "cog"]:
-			# Косой парус: гафель, латинский рей или рейка люггера, сбоку он виден целиком.
-			var long := minf(l * 0.34, h * 0.62)
-			var hook := Vector3(0, h * (0.96 if rig == "lateen" else 0.90), at + (long * 0.62 if rig != "lateen" else long * 0.45))
-			var luff := Vector3(0, h * (0.72 if rig != "lateen" else 0.34), at + (0.2 if rig != "lateen" else -long * 0.55))
-			var tack := Vector3(0, top + 1.3, luff.z)
-			var clew := Vector3(0, top + 1.5, at + long)
-			for e: float in [1.0, -1.0]:
-				_quad(s, luff, hook, clew, tack, Vector3(e, 0.1, 0), Color("e6d8b8"))
-			Props.bar(s, luff, hook, 0.13, 0.13, trim)
-			if rig != "topgaff":
-				continue
-		var tiers := int(q[2]) if not q[2] is String else 1 if rig == "cog" else clampi(roundi((h - top) / 7.0), 2, 3)
-		for i in tiers:
-			var from := top + 1.6 if rig != "topgaff" else h * 0.74
-			var lo := lerpf(from, h * 0.94, float(i) / tiers)
-			var hi := lerpf(from, h * 0.94, float(i + 1) / tiers) - 0.3
-			var r := w * lerpf(1.7, 1.1, float(i) / maxf(1.0, tiers))
+		for i in int(q[2]):
+			var lo := lerpf(top + 1.6, h * 0.94, float(i) / int(q[2]))
+			var hi := lerpf(top + 1.6, h * 0.94, float(i + 1) / int(q[2])) - 0.3
+			var r := w * lerpf(1.7, 1.1, float(i) / maxf(1.0, int(q[2])))
 			var a := Vector3(-r, hi, at - 0.25)
 			var b := Vector3(r, hi, at - 0.25)
 			var d := Vector3(r * 1.08, lo, at - 0.25)
@@ -104,7 +89,7 @@ static func _of(plan: String) -> ArrayMesh:
 			var g := Vector3(0, hi, at + 0.3)
 			var o := Vector3(0, lo, at + l * 0.24)
 			var u := Vector3(0, lo, at + 0.3)
-			if i == 0 and rig != "topgaff":
+			if i == 0:
 				for e2: float in [1.0, -1.0]:
 					s.tri(g, o, u, Vector3(e2, 0.1, 0), Color("e2d4b4"), 15.0, Vector3(-e2 * 3.0, lo, at))
 	_made[plan] = Shaped.to_mesh(s)

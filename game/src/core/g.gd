@@ -66,7 +66,7 @@ static func load_art() -> void:
 	_models["p_mast"] = Rig._mesh_of("mast")
 	Snares.keep()
 	Stock.keep()
-	for k: String in ["spar", "tube", "furl", "square", "course", "topsail", "gaff", "slant", "lateen", "lug"]:
+	for k: String in ["spar", "tube", "square", "gaff", "slant"]:
 		Rig._mesh_of(k)  # заранее: иначе парус лепился бы в тот миг, когда к берегу подходит первое судно
 	var pl: MeshLibrary = load("res://assets/models/people.res")
 	for i in pl.get_item_list():
@@ -360,6 +360,7 @@ static func bye() -> void:
 	Fx._puffs.clear()
 	Fx._cloud = null
 	Quarter._mesh.clear()
+	Vanes._mesh.clear()
 	Fitted._made.clear()
 	Fitted._wait.clear()
 	LooseItem._flat = null

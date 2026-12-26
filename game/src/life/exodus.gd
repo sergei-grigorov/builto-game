@@ -52,8 +52,6 @@ func abandon(s: Squad, list: Array) -> void:
 		s.mates.erase(m)
 	if whole:
 		_leave_camp(s, at)
-		count += s.rest.size()
-		s.rest.clear()
 	count += list.size()
 	var b := depart(list, at, "left", met)
 	if b.to != "":
@@ -348,10 +346,6 @@ func _step(b: Dictionary, dt: float) -> void:
 	var from := Rim.entry(p) if not on and Seaway.depth(p) < 0.4 else Vector3.INF
 	var near := Rim.near(p, true) if on else from != Vector3.INF
 	if near and not on:
-		if G.flat(from).distance_to(G.flat(p)) > 4.0 and not (b.way as Array).is_empty():
-			(b.way as Array).push_front(b.at)  # вошли сбоку: сперва на свою дорогу, а не мимо неё
-			p = from
-			b.at = G.arr(p)
 		_show(b, from)
 	elif not near and _men.has(b.id):
 		_hide(b)
@@ -921,7 +915,7 @@ class Nomad extends Brain:
 						if band.to != "":
 							G.folk.thanks(G.folk.villages[band.to], 6.0, "food")
 						G.say(Lang.t("%s: спасибо, добрый человек. Мы этого не забудем") % _q.pname, "ok")))
-			if not Complement.crowded(G.folk.squad):
+			if G.folk.squad.mates.size() < Squad.MOST:
 				a.list.append(Acts.act(Lang.t("Позвать в отряд"), "@talk", "", 0.0, func() -> void:
 					var m: Dictionary = {}
 					for o: Dictionary in band.men:
@@ -960,7 +954,7 @@ class Nomad extends Brain:
 	func _beg(q: Person) -> void:
 		if i != 0 or band.kind != "fled" or band.has("asked") or band.get("blame", false) or band.step != "walk":
 			return
-		if q.global_position.distance_to(G.player.global_position) < 11.0 and not Complement.crowded(G.folk.squad):
+		if q.global_position.distance_to(G.player.global_position) < 11.0 and G.folk.squad.mates.size() < Squad.MOST:
 			band.asked = true
 			# Встают полукругом там, где он стоит, и ждут ответа.
 			var c := G.player.global_position

@@ -9,7 +9,7 @@ func run(t: Node, seed_v: int) -> void:
 	var want: String = a[3] if a.size() > 3 else ""
 	var v := {}
 	for q in G.folk.around(P.global_position, 14):
-		if want == "" or q.style == want:
+		if (want == "" or q.style == want) and (q.get("born", false) or Ages.size_now(q) < Ages.limit(q)):  # готовому хутору строить нечего
 			v = q
 			break
 	t.ok(not v.is_empty(), "деревня найдена")

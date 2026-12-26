@@ -674,9 +674,6 @@ func _warden(dt: float) -> void:
 
 ## Отсидел: снова житель. Чужой, которого сюда сдал отряд, тоже остаётся здесь.
 static func freed(v: Dictionary, c: Dictionary) -> void:
-	if c.has("mate"):
-		Foray.let_out(Foray._key(c))  # человек из отряда игрока: ему есть куда возвращаться
-		return
 	var m := {"village": c.get("from", v.id), "index": int(c.index), "name": c.get("name", "")}
 	if c.has("who"):
 		m.who = c.who
@@ -715,7 +712,7 @@ func _man(v: Dictionary, list: Array) -> void:
 	var t := Transform3D(Basis(Vector3.UP, float(v.prison[1])), G.vec(v.prison[0]))
 	for k in list.size():
 		var c: Dictionary = list[k]
-		if men.any(func(q: Variant) -> bool: return is_instance_valid(q) and q.brain is Convict and is_same((q.brain as Convict).c, c)):
+		if men.any(func(q: Person) -> bool: return is_instance_valid(q) and q.brain is Convict and is_same((q.brain as Convict).c, c)):
 			continue
 		var b := Convict.new()
 		b.c = c
@@ -756,9 +753,6 @@ func admit(v: Dictionary, rec: Dictionary, q: Person) -> void:
 
 ## Забрать сидельца в отряд. at - где он окажется.
 func take(v: Dictionary, c: Dictionary, at: Vector3) -> void:
-	if c.has("mate"):
-		Foray.let_out(Foray._key(c))
-		return
 	(v.convicts as Array).erase(c)
 	var q: Person = null
 	for o: Variant in _held.get(v.id, []):
@@ -1180,7 +1174,7 @@ func _end(_fair: bool) -> void:
 	var home: Dictionary = G.folk.villages[on.v]
 	on = {}
 	for c: Dictionary in pals:
-		if not Complement.crowded(G.folk.squad) and not G.player.dead:
+		if G.folk.squad.mates.size() < Squad.MOST and not G.player.dead:
 			take(home, c, G.player.global_position + Vector3(1.2, 0, 1.2))
 
 
@@ -1706,7 +1700,7 @@ class Keeper extends Brain:
 			a.label += "\n" + Lang.t("Сидельцев: %d. Любого отдам за материал деревне, мерок: %d") % [list.size(), int(Jail.RANSOM)]
 			return true
 		a.list.append(Acts.act(Lang.t("Выкупить сидельца: %s") % ", ".join(pay.map(func(e: Array) -> String: return "%s %d" % [Lang.low(Items.title(e[0])), e[1]])), pay[0][0], "put", 0.6, func() -> void:
-			if Complement.crowded(G.folk.squad) or list.is_empty():
+			if G.folk.squad.mates.size() >= Squad.MOST or list.is_empty():
 				G.say(Lang.t("Больше людей не прокормить"), "bad")
 				return
 			Jail.take_pay(v, pay)

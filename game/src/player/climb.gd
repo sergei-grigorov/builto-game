@@ -8,7 +8,7 @@ const WET := 1.9  # из воды хватаются за вант-путенс�
 const OVER := 0.2  # до этой доли пути поднимаются по наружной стороне вант, выше перелезают внутрь, к мачте
 
 
-static func find(c: Vector3, rigs := true, wet := false, nets := true) -> Dictionary:
+static func find(c: Vector3, rigs := true, wet := false) -> Dictionary:
 	var best := {}
 	var bd := WET if wet else REACH
 	for id in G.build.structure.near(c, 1.2):
@@ -23,8 +23,6 @@ static func find(c: Vector3, rigs := true, wet := false, nets := true) -> Dictio
 		if v == null or v.lost or v.global_position.distance_to(c) > v._len + 14.0:
 			continue
 		for p: Build.Piece in v.climbs:
-			if not nets and p.data.get("form", "") == "net":
-				continue
 			var q := _try(p, v.global_transform * p.xf, c, WET if wet and p.data.get("form", "") == "net" else REACH)
 			if not q.is_empty() and q.d < bd:
 				bd = q.d
@@ -80,7 +78,7 @@ static func next(c: Vector3, was: Dictionary, stick: Vector2, rigs: bool, wet :=
 		var y := yard(c, STEP)
 		if not y.is_empty():
 			return y
-	return find(c, rigs, wet, was.is_empty())  # с лестницы шагают на настил, а не на ванты рядом
+	return find(c, rigs, wet)
 
 
 static func _try(p: Build.Piece, xf: Transform3D, c: Vector3, reach := REACH) -> Dictionary:

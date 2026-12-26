@@ -234,8 +234,6 @@ func work(dt: float) -> void:
 
 ## Спустить с борта или поднять на борт. true - готово.
 func hang(_dt: float, up: bool) -> bool:
-	if not is_instance_valid(ship):
-		return true
 	var k := smoothstep(0.0, HANG, _t)
 	_put(_side(k if up else 1.0 - k), ship.global_rotation.y)
 	return _t > HANG
@@ -310,7 +308,7 @@ func board() -> void:
 	if p.vehicle or p.mount or p.dead:
 		return
 	me = true
-	p.carried()
+	p.set_physics_process(false)
 
 
 func _free_me(at: Vector3) -> void:
