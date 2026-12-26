@@ -293,6 +293,7 @@ func _go(step: String, to: Vector3) -> void:
 
 
 func _move(to: Vector3, dt: float) -> void:
+	to = Tender.skirt(global_position, to, s.vessel)
 	var d := (to - global_position) * Vector3(1, 0, 1)
 	if d.length() < (1.0 if _way.size() < 2 else 2.4):
 		_way.pop_front()

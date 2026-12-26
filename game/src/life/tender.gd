@@ -283,10 +283,30 @@ func _move(to: Vector3, dt: float) -> void:
 
 ## Своё судно на пути к дальнему борту огибают с носа или кормы, а не гребут сквозь него. Отдаёт, куда править сейчас.
 func _skirt(to: Vector3) -> Vector3:
-	if not is_instance_valid(ship):
-		return to
+	return skirt(global_position, to, ship)
+
+
+## То же и с чужими судами по дороге: первым огибают то, что ближе. Лодки не в счёт, с ними расходятся.
+static func skirt(from: Vector3, to: Vector3, own: Variant) -> Vector3:
+	var best := to
+	var bd := INF
+	for n: Node in G.game.vehicles.get_children():
+		var s := n as Vehicle
+		if s == null or s.lost or s.sunk or s._len < Vehicle.BOAT and not is_same(s, own):
+			continue
+		var d := s.global_position.distance_to(from)
+		if d > s._len * 0.5 + 45.0 or d >= bd:
+			continue
+		var o := _past(s, from, to)
+		if o != to:
+			best = o
+			bd = d
+	return best
+
+
+static func _past(ship: Vehicle, from: Vector3, to: Vector3) -> Vector3:
 	var inv := ship.global_transform.affine_inverse()
-	var a := inv * global_position
+	var a := inv * from
 	var b_ := inv * to
 	var hw := ship._wide * 0.5 + 1.0
 	var hl := ship._len * 0.5 + 1.4

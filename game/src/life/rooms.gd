@@ -503,6 +503,18 @@ class Plan:
 	func heat(score: Callable, always := "") -> void:
 		if room.get("cold", false):
 			return
+		if room.has("at_fire"):
+			var at: Vector2 = room.at_fire  # дымоход уже стоит: огонь под ним, как бы ни стояла мебель
+			score = func(m: Vector2, _k: int) -> float: return m.distance_to(at) * 50.0
+		elif room.has("over"):
+			# Дымоход пойдёт вверх: у торца он уместнее, а окно верхнего этажа заслонить нельзя.
+			var was := score
+			score = func(m: Vector2, k: int) -> float:
+				var e := float(was.call(m, k)) + (1.5 if room.gable and k % 2 == 0 else 0.0)
+				for o: Array in room.over:
+					if _hole_wall(o) == k and absf((m.x - float(o[0])) if k % 2 == 0 else (m.y - float(o[1]))) < float(o[2]) * 0.5 + 0.40:
+						return e + 8.0
+				return e
 		var way: Array = HEAT.get(style, HEAT.wood) if always == "" else ["hearth", always]
 		var case_: String = way[1]
 		if case_.begins_with("mantel") or case_ == "corner":

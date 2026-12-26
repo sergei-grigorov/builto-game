@@ -1835,6 +1835,9 @@ class Sailor extends Harbor.Hand:
 	func drive(q: Person, dt: float) -> Array:
 		if not is_instance_valid(ship) or ship.lost or trip.get("foe", false) or trip.get("wreck", false):
 			return super(q, dt)
+		if _stow == null and chore(q, dt):
+			_go = 0
+			return [Vector3.ZERO, 0.0]
 		var close := q.global_position.distance_to(G.player.global_position) < 14.0
 		q.collision_layer = G.LAYER_BODY if close else 0
 		var quiet: bool = trip.leg in ["stay", "wait", "spoil"]
