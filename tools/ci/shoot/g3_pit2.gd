@@ -33,6 +33,23 @@ func dye(back := {}) -> Dictionary:
 		m.shader = s
 	return was
 var shots := {}
+## Дождаться, пока вокруг встанет вся земля и лягут мелкие клетки.
+func ready_(most := 60.0) -> void:
+	var N := G.terrain
+	await T.sec(1.0)
+	for i in int(most * 4.0):
+		if N._want.is_empty() and N._flying.is_empty() and N._running == 0 and N.bumps._flying.is_empty():
+			break
+		await T.sec(0.25)
+	print("ЗЕМЛЯ ждёт %d, строится %d, кусков %d" % [N._want.size(), N._running, N._chunks.size()])
+	await T.sec(1.0)
+## Просто кадры: вниз-вперёд на четыре стороны.
+func see(what: String, eye: Vector3) -> void:
+	var cam := T.get_viewport().get_camera_3d()
+	for i in 4:
+		look(eye, eye + Vector3(cos(i * PI / 2), -0.25, sin(i * PI / 2)))
+		await T.sec(0.7)
+		(await pic()).save_jpg("/tmp/shots/g3_pit2_see_%s%d.jpg" % [what, i], 0.88)
 ## Смотрим кругом с одного места.
 func round_(what: String, eye: Vector3, n := 10) -> void:
 	T.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -84,10 +101,10 @@ func round_(what: String, eye: Vector3, n := 10) -> void:
 			print("ДЫРА %s взгляд %d: лучей в пустоту с заслонами %d, без них %d, место %s, заслоны %s, глаз %s" % [what, i, bad[true], bad[false], at, free, eye])
 			if int(shots.get(what, 0)) < 3:
 				shots[what] = int(shots.get(what, 0)) + 1
-				got[true].save_jpg("/tmp/shots/g3_pit_%s%d_on.jpg" % [what, i], 0.85)
-				got[false].save_jpg("/tmp/shots/g3_pit_%s%d_off.jpg" % [what, i], 0.85)
+				got[true].save_jpg("/tmp/shots/g3_pit2_%s%d_on.jpg" % [what, i], 0.85)
+				got[false].save_jpg("/tmp/shots/g3_pit2_%s%d_off.jpg" % [what, i], 0.85)
 				T.get_tree().root.use_occlusion_culling = free
-				(await pic()).save_jpg("/tmp/shots/g3_pit_%s%d_real.jpg" % [what, i], 0.85)
+				(await pic()).save_jpg("/tmp/shots/g3_pit2_%s%d_real.jpg" % [what, i], 0.85)
 		T.get_tree().root.use_occlusion_culling = free
 	print("ИТОГ %s: лучей в стену %d, из них в пустоту с заслонами %d, без них %d" % [what, rays, sum[true], sum[false]])
 	cam.global_transform = home
@@ -115,7 +132,7 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 			break
 	print("МЕСТО ", c)
 	look(c + Vector3(0, 2, 0), c)
-	await t.sec(14.0)
+	await ready_(90.0)
 	# Канава руками, потом подкопы под дёрн во все стороны.
 	for i in 9:
 		G.terrain.dig(c + Vector3((i - 4) * 0.55, -0.5, 0), 0.75, 0.6)
@@ -123,14 +140,16 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 	for i in 9:
 		G.terrain.dig(c + Vector3((i - 4) * 0.55, -1.2, 0), 0.75, 0.6)
 		await t.sec(0.15)
-	await t.sec(1.5)
+	await ready_()
+	await see("trench", c + Vector3(0, -0.5, 0))
 	await round_("trench", c + Vector3(0, -0.5, 0))
 	for k in 5:
 		for s: float in [-1.0, 1.0]:
 			for i in 5:
 				G.terrain.dig(c + Vector3((k - 2) * 0.9, -1.0 - 0.05 * i, s * (0.7 + i * 0.35)), 0.45, 0.6)
 				await t.sec(0.05)
-	await t.sec(1.0)
+	await see("before", c + Vector3(0.2, -0.75, 0))
+	await ready_()
 	await round_("under", c + Vector3(0.2, -0.75, 0), 14)
 	P.set_physics_process(true)
 	P.health = 100.0
@@ -138,15 +157,34 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 	await t.sec(9.0)
 	P.health = 100.0
 	P.set_physics_process(false)
+	await see("after", c + Vector3(0.2, -0.55, 0))
+	await ready_()
 	await round_("fallen", c + Vector3(0.2, -0.55, 0), 14)
 	await round_("fallen2", c + Vector3(-1.6, -0.6, 0.1), 14)
+	# Глубокая яма под открытым небом: стены в тени не чёрные.
+	var well := c + Vector3(14, 0, 0)
+	well.y = G.world.top(well.x, well.z)
+	look(well + Vector3(0, 2, 0), well)
+	await ready_()
+	for y in 11:
+		for i in 6:
+			G.terrain.dig(well + Vector3(cos(i * TAU / 6) * 1.6, -0.5 * y, sin(i * TAU / 6) * 1.6), 1.1, 0.98)
+		await t.sec(0.1)
+	await see("well", well + Vector3(0, -3.6, 0))
+	await ready_()
+	for h: float in [3.42, 3.50, 3.68]:
+		G.sky.time = h
+		await t.sec(2.0)
+		await see("well%d" % int(h * 100), well + Vector3(0, -3.6, 0))
+	G.sky.time = 3.45
 	# Ход в породе и зал.
 	var deep := c - Vector3(0, 9.0, 0)
 	for i in 14:
 		G.terrain.dig(deep + Vector3(i * 0.7, 0.9, 0), 1.2, 0.98)
 		await t.sec(0.05)
 	look(deep + Vector3(1, 1, 0), deep + Vector3(5, 1, 0))
-	await t.sec(6.0)
+	await ready_()
+	await see("tunnel", deep + Vector3(3.4, 0.9, 0))
 	for i in 4:
 		await round_("tunnel%d" % i, deep + Vector3(1.0 + i * 2.4, 0.9, 0), 8)
 	# Настоящая пещера: идём от места к месту.
@@ -156,9 +194,19 @@ func go(t: Node, _f: Vector3, _y: RefCounted) -> void:
 		q.y = G.world.top(q.x, q.z) - G.rng.randf_range(3.5, 24.0)
 		if G.world.density(q) < -0.8 and G.world.density(q + Vector3(0, 0.8, 0)) < -0.3 and G.world.water_level(q.x, q.z) < q.y - 1.0:
 			look(q, q + Vector3(1, 0, 0))
-			await t.sec(7.0)
+			await ready_()
 			await round_("cave%d" % seen, q, 10)
+			# Один удар в пол: рядом с нетронутой землёй встаёт мелкая сетка.
+			var fl := q
+			for k in 60:
+				if G.world.density(fl) > 0.0:
+					break
+				fl.y -= 0.1
+			G.terrain.dig(fl, 0.7, 0.98)
+			await ready_()
+			await see("dug%d" % seen, q)
+			await round_("dug%d" % seen, q, 14)
 			seen += 1
-			if seen >= 6:
+			if seen >= 4:
 				break
 	print("ГОТОВО")

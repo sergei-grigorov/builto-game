@@ -25,7 +25,7 @@ void vertex() {
 void fragment() {
 	vec2 uv = face.y > 0.62 ? place.xz : abs(face.x) > abs(face.z) ? vec2(place.z, -place.y) : vec2(place.x, -place.y);
 	mediump vec3 c = textureLod(ground, vec3(uv * TILE, 4.0), max(shade.w, 5.2)).rgb * dye;
-	mediump vec3 n = normalize(face);
+	mediump vec3 n = normalize(face + vec3(0.0, 0.002, 0.0)); // на изломе нормали соседей гасят друг друга
 	mediump float ao = 1.0;
 	if (kind.x > 0.01) {
 		// Три проекции сходятся плавно, иначе на поворотах стены видны швы.
@@ -51,13 +51,14 @@ void fragment() {
 			open += k.z * w.z;
 		}
 		n = normalize(n * 0.75 + add * kind.x);
-		ao = mix(1.0, open, kind.x);
+		ao = max(mix(1.0, open, kind.x), 0.0);
 	}
 	c = tucked(c, kind.y);
 	mediump float white = season_b.x;
 	if (white > 0.01) c = mix(c, vec3(0.93, 0.96, 1.0), snow_lies(white, (textureLod(noise_map, place.xz * 0.055, 3.0).g - 0.5) * 0.7 + min(n.y * 2.0 - 1.45, 0.0) * 3.0, 0.06));
 	mediump float sun = sun_on(shade.xy, place.y);
 	mediump vec3 light = fill_at(n, ao) + beam_at(n) * (mix(0.4, 1.0, ao) * sun) + glow * (0.35 + 0.75 * ao);
+	light = max(light, amb_light.rgb * 0.03); // в щелях темно, но не чёрно, и ни минуса, ни испорченного числа кривой не достанется
 	mediump float wet = 0.21 * sun * clamp(kind.x * 1.6 - 0.3, 0.0, 1.0);
 	mediump vec3 key = vec3(0.0);
 	if (wet > 0.0) {
