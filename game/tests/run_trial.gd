@@ -227,6 +227,7 @@ func _court() -> void:
 		await T.sec(1.0)
 	var d: Dictionary = G.folk.debts.list[0] if not G.folk.debts.list.is_empty() else {}
 	T.ok(P.bag.count("log") == 0 and P.bag.count("coin") == 0, "краденое забрали, монеты взяли сразу")
+	T.ok(float(K.last.get("hand", 99.0)) < 2.5, "забрал конвоир, подошёл: %.1f м" % float(K.last.get("hand", 99.0)))
 	T.ok(not d.is_empty() and int(d.coins) == int(s.coins) - 9, "остальное - долг: %s" % ", ".join(Debt.lines()))
 	T.ok(not v.has("case") and G.folk.gossip.acts[0].open and G.folk.gossip.acts[0].tried, "судили, но дело открыто, пока не заплатил")
 	P.bag.gain({"id": "coin", "n": 100})

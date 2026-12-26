@@ -549,12 +549,37 @@ func tick(dt: float) -> void:
 				answer("silent")
 		"say":
 			if float(now.t) > (1.5 if now.has("fast") else 5.0):
+				if _takes():
+					_step("take")
+				else:
+					_carry(v)
+		"take":
+			# Чужое и штраф забирает конвоир: подходит и берёт из рук.
+			var near := Brain.to(warden, G.player.global_position).length()
+			if float(now.t) < 9.0 and not _near():
+				return
+			now.by = float(now.get("by", 0.0)) + (dt if near < 1.9 else 0.0)
+			if float(now.by) > 0.7 or float(now.t) > 9.0:
+				last.hand = near
+				if near < 2.5:
+					warden.wave()
 				_carry(v)
 
 
 func _step(to: String) -> void:
 	now.stage = to
 	now.t = 0.0
+
+
+## Есть ли что забрать у игрока прямо сейчас.
+func _takes() -> bool:
+	var s: Dictionary = now.sent
+	var c: Dictionary = now.c
+	if not s.guilty:
+		return false
+	if int(s.coins) > 0 and not str(s.what) in ["warn", "ban"] and G.player.bag.count("coin") > 0:
+		return true
+	return c.k in ["steal", "grave"] and not c.has("from") and not _on_me(c).is_empty()
 
 
 ## Отошёл от огня во время разбора - зовут обратно.
@@ -1240,6 +1265,14 @@ class Bailiff extends Brain:
 		var by := me + (way.normalized().cross(Vector3.UP) * 1.1 + way.normalized() * minf(2.4, way.length()) if way.length() > 1.8 else (me - (q.village.fire as Vector3)) * Vector3(1, 0, 1) * 0.5)
 		if way.length() > 1.8 and not G.ray(me + Vector3(0, 1, 0), by + Vector3(0, 1, 0), G.LAYER_BUILD | G.LAYER_VEHICLE).is_empty():
 			by = me + way.normalized().cross(Vector3.UP) * 1.7 - way.normalized() * 0.7
+		if trial.now.stage == "take":
+			polite = false
+			if to.length() > 1.5:
+				q.state = "walk"
+				return [to.normalized(), 1.7]
+			q._yaw = atan2(-to.x, -to.z)
+			q.state = "idle"
+			return [Vector3.ZERO, 0.0]
 		var go := Brain.to(q, me if trial._blow else by)
 		if go.length() > 0.8:
 			q.state = "walk"

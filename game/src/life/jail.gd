@@ -722,6 +722,7 @@ func tick(dt: float) -> void:
 		return
 	var v: Dictionary = G.folk.villages[on.v]
 	_inmates(dt, d)
+	ward.pack()
 	if on.get("open", false) and gate.is_empty():
 		_open(true)  # загрузились посреди дороги
 	if (guard == null or not is_instance_valid(guard)) and (d < 80.0 or on.has("go") or on.has("nab")):
@@ -1226,10 +1227,43 @@ func _thieves() -> void:
 		var q := G.folk.squad.person(m)
 		if q == null or q.global_position.distance_to(v.p) > 60.0 or Larder.food(v) < 3.0 or G.rng.randf() < 0.4:
 			continue
+		_filch(v, m, q)
+
+
+## Идёт к котлу деревни, берёт хлеб и несёт игроку. Спросят, если кто-то из местных это видел.
+func _filch(v: Dictionary, m: Dictionary, q: Person) -> bool:
+	var s := G.folk.squad
+	if str(m.job) != "follow" or not q._steps.is_empty() or q._lying or q.state == "sleep" or not q.brain is Mate or s.sea and not (q.brain as Mate).shore:
+		return false
+	var pot: Vector3 = v.fire
+	q._steps.assign([{"gift": true, "go": pot, "r": 2.2, "do": "drop", "t": 1.4, "face": pot, "carry": "", "wait": 40.0, "fn": func() -> void:
+		if q.global_position.distance_to(pot) > 4.0 or Larder.food(v) < 2.0:
+			return  # не дошёл или брать уже нечего
 		Larder.add(v, -2.0)
-		G.player.bag.gain({"id": "bread", "n": 2}, q.global_position)
-		G.say(Lang.t("%s стащил припасы в деревне %s. Спросят с тебя") % [m.name, v.name], "bad")
-		G.folk.gossip.bad(v, "steal", 5)
+		s.gifts.append({"who": m.name, "st": {"id": "bread", "n": 2}})
+		if _spotted(v, q):
+			G.say(Lang.t("%s стащил припасы в деревне %s. Спросят с тебя") % [m.name, v.name], "bad")
+			G.folk.gossip.bad(v, "steal", 5)
+		else:
+			G.say(Lang.t("%s стащил припасы в деревне %s, и никто не видел") % [m.name, v.name])}])
+	q._on = false
+	q._left = 0.0
+	return true
+
+
+## Видит ли кто-то из местных этого человека: не спит, рядом, лицом к нему и не через стену.
+static func _spotted(v: Dictionary, q: Person) -> bool:
+	for o in G.folk.people:
+		if not is_instance_valid(o) or o == q or o.dead or not is_same(o.village, v) or o.brain is Mate or o.state == "sleep" or o._lying:
+			continue
+		var d := (q.global_position - o.global_position) * Vector3(1, 0, 1)
+		if d.length() > (7.0 if G.sky.is_night() else 15.0):
+			continue
+		if d.length() > 2.2 and Vector3(-sin(o._yaw), 0, -cos(o._yaw)).dot(d.normalized()) < 0.05:
+			continue
+		if G.ray(o.global_position + Vector3(0, 1.5, 0), q.global_position + Vector3(0, 1.2, 0), G.LAYER_TERRAIN | G.LAYER_BUILD).is_empty():
+			return true
+	return false
 
 
 ## Чем заплатить за сидельца: брёвна, доски, камень.
@@ -2257,6 +2291,7 @@ class Usher extends Brain:
 	var _wait := 14.0
 	var _said := false
 	var _beat := 0.0
+	var _by := 0.0  # сколько он уже рядом, а вплотную не подойти: между ними брёвна или забор
 	var chase := Chase.new()
 
 	func label(q: Person) -> String:
@@ -2290,10 +2325,12 @@ class Usher extends Brain:
 			return [Vector3.ZERO, 0.0]
 		var to := Brain.to(q, me)
 		var room := G.folk.trespass.where(me) if to.length() < 6.0 else {}
-		if to.length() < 2.4 and chase.reach(q, 2.6):
-			if not _said:
-				_said = true
-				G.say(Lang.t("%s: тебе здесь не рады. С дарами пущу, а нет - ступай прочь") % q.pname, "bad")
+		var near := to.length() < 2.4 and chase.reach(q, 2.6)
+		_by = _by + dt if to.length() < 5.0 else 0.0
+		if not _said and (near or _by > 3.0):
+			_said = true
+			G.say(Lang.t("%s: тебе здесь не рады. С дарами пущу, а нет - ступай прочь") % q.pname, "bad")
+		if near:
 			q._yaw = atan2(-to.x, -to.z)
 			_wait -= dt
 			if _wait < 0.0 and _beat < 0.0:
