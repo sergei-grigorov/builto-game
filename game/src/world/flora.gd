@@ -1422,7 +1422,7 @@ func _live_tree(it: Dictionary, q: Dictionary) -> Node3D:
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q)
-	Shade.cast(tr, true, false, true)
+	Shade.cast(tr, true)
 	n.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):
@@ -1573,7 +1573,7 @@ func fell(it: Dictionary, dir: Vector3, uproot: bool, folk := false, men := fals
 	var tr := MeshInstance3D.new()
 	tr.material_override = G.mat("solid")
 	tr.mesh = _trunk_mesh(it, q, hy - 0.02 if not uproot else -0.30)
-	Shade.cast(tr, true, false, true)
+	Shade.cast(tr, true)
 	inner.add_child(tr)
 	var cn := "%s%d_crown" % [d.m, int(it.t * 0.999 * int(d.get("v", 1)))]
 	if G.has_mesh(cn):

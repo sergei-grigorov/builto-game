@@ -242,7 +242,7 @@ func drawn(ids: Array) -> bool:
 		if parts.has(id):
 			seen[(parts[id] as Piece).rk] = true
 	for k: Vector3i in seen:
-		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k or not _regions[k].get("seen", false) or int(_regions[k].get("whole", 0)) > Time.get_ticks_msec()):
+		if _regions[k].live and (_regions[k].dirty or _slow.get("k") == k or not _regions[k].get("seen", false)):
 			return false
 	return true
 
@@ -261,7 +261,7 @@ func waits(p: Vector3) -> bool:
 
 func _region(k: Vector3i) -> Dictionary:
 	if not _regions.has(k):
-		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "sums": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
+		_regions[k] = {"k": k, "ids": [], "live": false, "body": null, "bodies": [], "mm": {}, "dirty": false, "lod": 0, "free": [], "rev": 0}
 		if G.player and _region_dist(k) < 5.0 * REGION:
 			_wake_region(k)
 	return _regions[k]
@@ -378,7 +378,6 @@ func _sleep_region(k: Vector3i) -> void:
 	for m: String in r.mm:
 		r.mm[m].queue_free()
 	r.mm.clear()
-	r.sums.clear()
 	r.erase("cast_key")
 	if r.get("cast"):
 		(r.cast as Node).queue_free()
@@ -839,23 +838,10 @@ func _finish(j: Dictionary) -> void:
 				cast[own[0]] = PackedFloat32Array()
 			cast[own[0]].append_array(_pack([own[1]], false, Color.WHITE))
 	_mould_shade(j.k, cast)
-	# Сменилась только подробность, а не постройка: прежний вид тает в новый.
-	var look := int(j.lod) * 2 + int(j.clad)
-	var soft: bool = r.get("seen", false) and r.get("look", look) != look
-	r.look = look
-	for n: Variant in r.get("ghosts", []):
-		if is_instance_valid(n):
-			(n as Node).queue_free()
-	r.ghosts = []
 	for m: String in r.mm.keys():
-		if soft and (not groups.has(m) or hash(groups[m]) != r.sums.get(m, 0)) and Melt.able(r.mm[m]):
-			r.ghosts.append(r.mm[m])
-			Melt.away(r.mm[m])
-			r.mm.erase(m)
-		elif not groups.has(m):
+		if not groups.has(m):
 			r.mm[m].queue_free()
 			r.mm.erase(m)
-	var born: Array[MultiMeshInstance3D] = []
 	for m: String in groups:
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
@@ -869,30 +855,18 @@ func _finish(j: Dictionary) -> void:
 			add_child(n)
 			r.mm[m] = n
 			Shade.cast(n, false)
-			born.append(n)
 		var tinted: bool = j.painted
 		if n.multimesh.use_colors != tinted:
 			n.multimesh.instance_count = 0
 			n.multimesh.use_colors = tinted
 		var f: PackedFloat32Array = groups[m]
-		var sum := hash(f)
-		if n.multimesh.instance_count == 0 or r.sums.get(m, 0) != sum:
-			n.multimesh.instance_count = f.size() / (16 if tinted else 12)
-			n.multimesh.buffer = f
-			r.sums[m] = sum
-	if soft:
-		for n in born:
-			Melt.show(n)
+		n.multimesh.instance_count = f.size() / (16 if tinted else 12)
+		n.multimesh.buffer = f
 	r.ready = true
 	if r.get("seen", false):
 		for n: Variant in j.nodes:
 			if is_instance_valid(n):
-				var own: bool = not (n is Fitted and (n as Fitted).lean)
-				if soft and not own and (n as Node3D).visible:
-					# Окно прячется, когда его простая модель проявилась вся.
-					(n as Node).create_tween().tween_callback(func() -> void: (n as Node3D).visible = (n as Node3D).visible and not (n as Fitted).lean).set_delay(Melt.LAST)
-				else:
-					(n as Node3D).visible = own
+				(n as Node3D).visible = not (n is Fitted and (n as Fitted).lean)
 	elif j.get("now", true) or r.get("solo", false) and _towns_only(r):
 		_veil(j.k, true)
 	else:
@@ -1014,16 +988,11 @@ func _shade_near(k: Vector3i, r: Dictionary) -> void:
 ## Показать или скрыть всё, что нарисовано на участке.
 func _veil(k: Vector3i, on: bool) -> void:
 	var r: Dictionary = _regions[k]
-	# Вдали постройка проступает, а не выскакивает; у самых ног ждать нечего.
-	var soft: bool = on and not r.get("seen", false) and G.player.active and _region_gap(k) > STEPS[1]
 	r.seen = on
 	if on:
 		r.erase("since")
 	for m: String in r.mm:
 		(r.mm[m] as Node3D).visible = on
-		if soft and not (r.mm[m] as Node).has_meta("melt"):
-			Melt.show(r.mm[m])
-			r.whole = Time.get_ticks_msec() + int(Melt.LAST * 1000.0) + 60
 	_shade_near(k, r)
 	if r.get("room") != null:
 		(r.room as Node3D).visible = on
