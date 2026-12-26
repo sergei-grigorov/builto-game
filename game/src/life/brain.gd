@@ -57,7 +57,7 @@ static func hired(v: Dictionary, i: int) -> bool:
 	var all: Array = [G.folk.squad] + G.folk.fleet.crews()
 	for b in G.folk.gang.list:
 		all.append(b.squad)
-	return all.any(func(s: Squad) -> bool: return s != null and (s.mates + s.rest).any(func(m: Dictionary) -> bool: return m.get("village", "") == v.id and int(m.get("index", -1)) == i))
+	return all.any(func(s: Squad) -> bool: return s != null and s.mates.any(func(m: Dictionary) -> bool: return m.get("village", "") == v.id and int(m.get("index", -1)) == i))
 
 
 ## Поставить жителя на землю в этом месте.

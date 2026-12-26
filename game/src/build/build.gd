@@ -780,7 +780,7 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 		out.append([sm, _pack(skin[1], painted, Paint.tint(p, sm) if painted else Color.WHITE)])
 	# Тень рисует простая модель без контура: разницы не видно, а граней втрое меньше. На каком расстоянии ей пропасть, решает шейдер.
 	# Обстановка городского дома всегда под крышей: её тень всё равно накрыта тенью дома.
-	if not (p.data.has("lot") and p.mesh in ROOMY):
+	if not (p.data.has("lot") and p.mesh in ROOMY or p.mesh == "f_rug"):
 		out.append(["~" + far_mesh(p.item, p.mesh), _pack([visual_xf(p)], false, Color.WHITE)])
 	return out
 
@@ -805,8 +805,14 @@ func _finish(j: Dictionary) -> void:
 	var cast := {}
 	for m: String in groups.keys():
 		if m.begins_with("~"):
-			cast[m.trim_prefix("~")] = groups[m]
+			cast[G.mesh(m.trim_prefix("~"))] = groups[m]
 			groups.erase(m)
+	for n: Variant in j.nodes:
+		var own: Array = (n as Fitted).still_shade() if is_instance_valid(n) and n is Fitted else []
+		if not own.is_empty():
+			if not cast.has(own[0]):
+				cast[own[0]] = PackedFloat32Array()
+			cast[own[0]].append_array(_pack([own[1]], false, Color.WHITE))
 	_mould_shade(j.k, cast)
 	for m: String in r.mm.keys():
 		if not groups.has(m):
@@ -853,9 +859,8 @@ func _mould_shade(k: Vector3i, cast: Dictionary) -> void:
 		return
 	r.cast_key = key
 	var list := []
-	for m: String in cast:
-		if m != "f_rug":  # лежит плашмя, тени от него нет
-			list.append([_husk(m), cast[m]])
+	for m: Mesh in cast:
+		list.append([_husk(m), cast[m]])
 	G.job(func() -> void:
 		var mesh := _fuse(list)
 		(func() -> void:
@@ -873,22 +878,19 @@ func _mould_shade(k: Vector3i, cast: Dictionary) -> void:
 
 
 const ROOMY: Array[String] = ["f_bed", "f_chair", "f_shelf", "f_chest", "f_table", "f_rug"]
-const BLUR := 0.08  # м: точка карты теней, упрощение силуэта мельче неё не видно. Так же выбирал ступени и сам движок
+const BLUR := 0.05  # точка карты теней - 8 см, упрощение мельче неё не видно. Растяжение детали не в счёт: движок для общих сеток его тоже не считал
 
-static var _husks := {}  # модель -> её ступени от подробной к грубой: [на сколько отступает от настоящей, точки граней подряд]
-
-
-static func _husk(m: String) -> Array:
-	if _husks.has(m):
-		return _husks[m]
-	var mesh := G.mesh(m)
+## Ступени модели от подробной к грубой: [на сколько отступает от настоящей, точки граней подряд].
+static func _husk(mesh: Mesh) -> Array:
+	if mesh.has_meta("husk"):
+		return mesh.get_meta("husk")
 	var out := [[0.0, mesh.get_faces()]]
 	if mesh.get_surface_count() == 1:
 		var d := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
 		var l: Array = d.get("lods", [])
 		for i in l.size():
 			out.append([float(l[i].edge_length), Shaped.lean(mesh, i + 1).get_faces()])
-	_husks[m] = out
+	mesh.set_meta("husk", out)
 	return out
 
 
@@ -898,10 +900,9 @@ static func _fuse(list: Array) -> ArrayMesh:
 		var f: PackedFloat32Array = q[1]
 		for i in range(0, f.size(), 12):
 			var t := Transform3D(Vector3(f[i], f[i + 4], f[i + 8]), Vector3(f[i + 1], f[i + 5], f[i + 9]), Vector3(f[i + 2], f[i + 6], f[i + 10]), Vector3(f[i + 3], f[i + 7], f[i + 11]))
-			var big := maxf(t.basis.x.length(), maxf(t.basis.y.length(), t.basis.z.length()))
 			var step: Array = q[0][0]
 			for o: Array in q[0]:
-				if float(o[0]) * big <= BLUR:
+				if float(o[0]) <= BLUR:
 					step = o
 			v.append_array(t * (step[1] as PackedVector3Array))
 	if v.is_empty():
