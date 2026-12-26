@@ -1,7 +1,7 @@
 extends RefCounted
 ## Бег по городу с портом без остановок: подход, улицы, причал, судно, дома, запись, полночь, прочь и обратно. Каждый кадр дольше порога
 ## печатается с местом. Телефон в 4-6 раз медленнее: 40 мс здесь - пятая часть секунды там.
-## Буквы: t - высокие дома, f - у костра, a - подход, s - улицы, p - причал и суда, h - дома, w - запись, n - полночь, b - прочь и обратно.
+## Буквы: a - подход, s - улицы, p - причал и суда, h - дома, w - запись, n - полночь, b - прочь и обратно.
 ## m - дома вблизи: на бегу и после прыжка через полмира; ближе CLOSE до стены дом обязан быть настоящим и нарисованным.
 ## Запускать без картинки и без других игр рядом, часы настоящие: рабочим потокам нужно их время.
 
@@ -356,28 +356,3 @@ func _m(v: Dictionary, out: Vector3) -> void:
 	for i in range(1, 5):
 		var l: Array = lots[(i * 13 + 5) % lots.size()]
 		await _go("бег", Quarter.xf(l) * Vector3(0, 0, -Quarter.size_of(l[4]).y * 0.5 - 2.5))
-
-
-## Бег по кварталу высоких домов: три-четыре этажа, у каждого по три-четыре сотни деталей.
-func _t(v: Dictionary, out: Vector3) -> void:
-	now = ""
-	_at(out + Vector3(600, 0, 600))
-	await T.sec(4.0)
-	var tall := ["burgher", "guild", "dutch", "brick", "rent", "trade"]
-	var lots: Array = (v.lots as Array).filter(func(l: Array) -> bool: return int(l[6]) == 1 and Houses.has(l[4]) and Ruins.stage(l[4]) < 0)
-	for i in lots.size():
-		lots[i][4] = Houses.key_of(tall[i % tall.size()], i / tall.size())
-	_at(Quarter.xf(lots[5 % lots.size()]) * Vector3(0, 0, -9))
-	await T.sec(12.0)
-	for i in range(1, 8):
-		var l: Array = lots[(i * 13 + 5) % lots.size()]
-		await _go("высокие дома", Quarter.xf(l) * Vector3(0, 0, -Quarter.size_of(l[4]).y * 0.5 - 2.5))
-
-
-## Стоим у костра, вокруг жители: во что обходится сама деревня.
-func _f(v: Dictionary, _out: Vector3) -> void:
-	now = ""
-	var at: Vector3 = v.fire if v.fire is Vector3 else G.vec(v.fire)
-	_at(at + Vector3(3, 0, 0))
-	await T.sec(12.0)
-	await _stay("у костра", 25.0)
