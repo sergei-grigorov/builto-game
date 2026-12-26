@@ -4,11 +4,14 @@ extends RefCounted
 ## лёгкий, а работают они числом - у парусов, пушек и помп. Кто кем станет, меняют только wake, retire и fell.
 
 const EVERY := 20.0  # с на заряд одной пушки одним человеком
+const WAGE := 4.0  # суток
 const PAIL := 0.004  # м3 воды в секунду с человека
 
 var s: Squad
 var lean := 1  # куда больше людей: 0 - к парусам, 1 - поровну, 2 - к пушкам
 var hungry := 0.0  # сколько суток не ели
+var _paid := -1.0  # когда платили жалованье
+var _owe := 0  # сколько сроков не плачено
 var _due := 0.0  # сколько порций задолжали
 var _was := -1.0
 var _load := 0.0
@@ -20,7 +23,7 @@ func _init(squad: Squad) -> void:
 
 ## Рабочие руки рядовых: голодные тянут вполсилы.
 func arms() -> float:
-	return s.passage.aboard().size() * (0.45 if starved() else 0.95)
+	return s.rest.size() * (0.45 if starved() else 0.95)
 
 
 func starved() -> bool:
@@ -30,7 +33,7 @@ func starved() -> bool:
 func count(role: String) -> int:
 	var n := 0
 	for m: Dictionary in s.rest:
-		n += int(m.role == role and not m.get("ashore", false))
+		n += int(m.role == role)
 	return n
 
 
@@ -101,81 +104,32 @@ func pass_to(to: Squad) -> void:
 	to.ranks.share()
 
 
-# --- дело на суше
-
-
-const RATE: Dictionary = {"log": 150.0, "stone": 60.0, "food": 90.0, "fiber": 40.0, "plank": 40.0}  # с на одну штуку одним человеком
-const TRADE: Dictionary = {"wood": "log", "mine": "stone", "hunt": "food", "cook": "food", "build": "plank"}
-var _got: Dictionary = {}
-
-
-## Рядовые добывают числом. Лес при этом убывает взаправду: падает дерево, которого игрок сейчас не видит.
-func _toil(dt: float) -> void:
-	if s.host != null or s.depot == Vector3.INF or G.sky.hour() < 5.5 or G.sky.hour() > 21.0:
+## Жалованье пришлым морякам: монета за WAGE суток. Два срока без денег - у берега уходит каждый пятый.
+func _wages() -> void:
+	if s.host != null:
 		return
-	var men := {}
-	for m: Dictionary in s.passage.ashore() if s.sea else s.rest:
-		if m.has("foray"):
-			continue
-		var what := str(TRADE.get(m.get("trade", ""), "")) if m.job in ["own", "stock"] else str(m.job)
-		if RATE.has(what):
-			men[what] = int(men.get(what, 0)) + 1
-	for what: String in men:
-		_got[what] = float(_got.get(what, 0.0)) + dt * int(men[what]) / float(RATE[what]) * (0.45 if starved() else 1.0)
-		var n := int(_got[what])
-		if what == "log":
-			if n >= 3:
-				_got[what] = float(_got[what]) - 3.0
-				if _tree():
-					s.add("log", 3)
-		elif n >= 1:
-			_got[what] = float(_got[what]) - n
-			if what == "plank":
-				var logs := mini(ceili(n / 6.0), s.count("log"))
-				if logs > 0:
-					s.spend({"log": logs})
-					s.add("plank", mini(n, logs * 6))
-			elif what == "food":
-				s.add("berries", n)
-			else:
-				s.add(what, n)
-
-
-## Во сколько раз быстрее идёт дело, когда рядом те же руки: рядом с одним помещаются ещё двое.
-func help(m: Dictionary) -> float:
-	return float(_help.get(m.job, 1.0)) if not RATE.has(m.job) else 1.0
-
-
-var _help: Dictionary = {}
-
-
-func _count_help() -> void:
-	_help = {}
-	if s.sea and not s.ashore:
+	var men := 0
+	for m: Dictionary in s.mates + s.rest:
+		men += int(m.get("press", false))
+	if men == 0:
+		_paid = -1.0
+		_owe = 0
 		return
-	var own := {}
-	var more := {}
-	for m: Dictionary in s.mates:
-		own[m.job] = int(own.get(m.job, 0)) + 1
-	for m: Dictionary in s.passage.ashore() if s.sea else s.rest:
-		if not m.has("foray"):
-			more[m.job] = int(more.get(m.job, 0)) + 1
-	for job: String in more:
-		if own.has(job):
-			_help[job] = 1.0 + minf(2.0, float(more[job]) / float(own[job])) * (0.45 if starved() else 1.0)
-
-
-func _tree() -> bool:
-	for k: Vector2i in G.flora._near:
-		for o: Dictionary in G.flora._near[k].items:
-			var d: Dictionary = FloraDefs.LIST[o.k]
-			if d.t != "tree" or float(d.len) < 3.0 or G.flora.gone.has(o.id) or G.flat(o.p).distance_to(G.flat(s.depot)) > 160.0:
-				continue
-			if G.flat(o.p).distance_to(G.flat(G.player.global_position)) < 22.0 or Brain.seen(o.p + Vector3(0, 3, 0), 400.0) or Gossip.theirs(o.p, "pen"):
-				continue
-			G.flora.remove(o, 0)
-			return true
-	return false
+	if _paid < 0.0:
+		_paid = G.sky.time
+	if G.sky.time - _paid < WAGE:
+		return
+	_paid = G.sky.time
+	if s.count("coin") >= men:
+		s.spend({"coin": men})
+		_owe = 0
+		G.say(Lang.t("Жалованье морякам: %d монет") % men)
+		return
+	_owe += 1
+	if _owe < 2 or Complement.market(s.vessel.global_position if is_instance_valid(s.vessel) else s.depot).is_empty():
+		G.say(Lang.t("Морякам нечем платить: в казне нужно %d монет") % men, "bad")
+		return
+	G.say(Lang.t("Без жалованья ушли моряки: %d") % pay_off(ceili(s.rest.size() * 0.2)), "bad")
 
 
 # --- ход времени
@@ -183,9 +137,8 @@ func _tree() -> bool:
 
 func tick(dt: float) -> void:
 	_eat()
-	s.passage.tick(dt)
+	_wages()
 	if s.rest.is_empty():
-		_help = {}
 		return
 	# Живых не осталось - старшие из рядовых принимают дело.
 	while s.mates.size() < 6 and not s.rest.is_empty() and s.host == null:
@@ -195,9 +148,6 @@ func tick(dt: float) -> void:
 		wake(m)
 		m.role = ""
 		m.role = s.wanted() if s.sea else ""
-	_count_help()
-	if not s.sea or s.ashore:
-		_toil(dt)
 	if s.sea and is_instance_valid(s.vessel):
 		_serve_guns(dt)
 		_pump(dt)
@@ -264,15 +214,26 @@ func _pump(dt: float) -> void:
 		if worst.is_empty() or float(r.water) > float(worst.water):
 			worst = r
 	if not worst.is_empty():
-		worst.water = maxf(0.0, float(worst.water) - mini(s.passage.aboard().size(), 40) * PAIL * dt * (0.45 if starved() else 1.0))
+		worst.water = maxf(0.0, float(worst.water) - mini(s.rest.size(), 40) * PAIL * dt * (0.45 if starved() else 1.0))
 		v.bilge.total(v)
 
 
+## Судно погибло: рядовые выбираются на ближний берег и ждут там.
+func wreck(p: Vector3) -> void:
+	if s.rest.is_empty():
+		return
+	var b := Squad.bank_of(p, 160.0)
+	if b != Vector3.INF:
+		s.depot = b
+
+
 func save() -> Dictionary:
-	return {"rest": s.rest.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "lean": lean, "hungry": snappedf(hungry, 0.01)} if not s.rest.is_empty() else {}
+	return {"rest": s.rest.map(func(m: Dictionary) -> Dictionary: return m.duplicate()), "lean": lean, "hungry": snappedf(hungry, 0.01), "paid": _paid, "owe": _owe} if not s.rest.is_empty() else {}
 
 
 func restore(d: Dictionary) -> void:
 	s.rest = d.get("rest", [])
 	lean = int(d.get("lean", 1))
 	hungry = float(d.get("hungry", 0.0))
+	_paid = float(d.get("paid", -1.0))
+	_owe = int(d.get("owe", 0))

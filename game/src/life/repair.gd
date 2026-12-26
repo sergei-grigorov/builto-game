@@ -427,7 +427,7 @@ static func word(j: Dictionary) -> String:
 
 ## Главный вход: зовёт Mate, когда человек на борту. true - занят борьбой за судно, прочее подождёт.
 func hand(mind: Mate, q: Person, dt: float) -> bool:
-	if not mind.chore.is_empty() and mind.chore.k in Strip.MINE:
+	if not mind.chore.is_empty() and (mind.chore.k in Strip.MINE or mind.chore.k == "coat"):
 		return false  # разбирает судно, дело недолгое
 	if mind.chore.is_empty():
 		if leaks.is_empty() and wrecks.is_empty() and mind.ship.water < DRY:

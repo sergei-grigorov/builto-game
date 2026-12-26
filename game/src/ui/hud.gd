@@ -93,6 +93,9 @@ func open(what: String, arg: Variant = null) -> void:
 		"ship":
 			screen = ShipScreen.new()
 			(screen as ShipScreen).s = arg
+		"kinds":
+			screen = KindScreen.new()
+			(screen as KindScreen).setup(arg)
 		"order":
 			screen = OrderScreen.new()
 			(screen as OrderScreen).setup(arg.s, arg.who)

@@ -841,7 +841,7 @@ class Row extends RefCounted:
 
 	## Каков шанс уболтать. При людях и при своих за спиной игрока старший сговорчивее.
 	func charm() -> float:
-		var eyes := G.folk.people.filter(func(q: Person) -> bool: return is_instance_valid(q) and q.village == v and not q in men and q.state != "sleep" and q.global_position.distance_to(G.player.global_position) < 18.0).size()
+		var eyes := G.folk.people.filter(func(q: Variant) -> bool: return is_instance_valid(q) and q.village == v and not q in men and q.state != "sleep" and q.global_position.distance_to(G.player.global_position) < 18.0).size()
 		return clampf((0.42 if lvl == ASK else 0.20) + float(v.rep) / 160.0 + 0.06 * float(v.get("kind", 0.0)) + 0.05 * minf(Grudge.power(), 5.0) + 0.03 * mini(eyes, 5) - 0.3 * maxf(0.0, k - HARD[2]), 0.05, 0.85)
 
 	func hope() -> String:

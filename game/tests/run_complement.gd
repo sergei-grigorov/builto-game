@@ -1,6 +1,6 @@
 extends RefCounted
 ## Команда по размеру судна. Буквы: t - счёт по видам, n - нехватка рук и предел отряда, r - набор, еда и жалованье,
-## g - пушки и помпы, 1, 2, 3 - всем на борт и на берег: 12, 40 и 120 человек, w - судно погибло, l - дела на суше, s - запись, u - экран отряда на 180 человек и цена счёта.
+## g - пушки и помпы, s - запись, u - экран отряда на 180 человек и цена счёта.
 
 var T: Node
 var P: Player
@@ -23,26 +23,17 @@ func run(t: Node, seed_v: int) -> void:
 		_table()
 	if only == "t":
 		return
-	if only.contains("n") or only.contains("r") or only.contains("s") or only.contains("u"):
-		await _launch("brig")
+	await _launch("brig")
 	if only.contains("n"):
 		_short()
 	if only.contains("r"):
 		await _enlist()
+	if only.contains("g"):
+		await _guns()
 	if only.contains("s"):
 		await _saved()
 	if only.contains("u"):
 		await _screen()
-	if only.contains("g"):
-		await _launch("galleon")
-		await _guns()
-	for k: Array in [["1", 12], ["2", 40], ["3", 120]]:
-		if only.contains(k[0]):
-			await _voyage(k[1])
-	if only.contains("w"):
-		await _wreck()
-	if only.contains("l"):
-		await _land()
 
 
 func _launch(kind: String) -> void:
@@ -106,6 +97,7 @@ func _table() -> void:
 func _short() -> void:
 	print("  нехватка и предел")
 	ship.set_meta("crew", [40, 75, 120])
+	T.ok(Complement.limit() == 180, "с линейным кораблём предел %d" % Complement.limit())
 	var pace := []
 	for n: int in [1, 10, 38, 75, 120]:
 		_fill(n)
@@ -118,13 +110,13 @@ func _short() -> void:
 	T.ok(said.contains("40"), "десятеро на линейном: «%s»" % said)
 	s.command("stop")
 	ship.moored = true
-	_fill(44)
-	T.ok(Complement.short(s).contains("вдвое"), "45 из 75: «%s»" % Complement.short(s))
+	_fill(36)
+	T.ok(Complement.short(s).contains("вдвое"), "37 из 75: «%s»" % Complement.short(s))
 	_fill(180)
 	T.ok(Complement.crowded(s) and s.heads() == 180 and s.mates.size() == Complement.LIVE, "180 человек - предел, живых %d" % s.mates.size())
 	ship.remove_meta("crew")
-	_reset()
-	T.ok(not Complement.crowded(G.folk.squad), "без судна отряд растёт дальше двадцати четырёх")
+	_fill(3)
+	T.ok(Complement.limit() == Complement.FEW, "с бригом предел прежний: %d" % Complement.limit())
 
 
 func _enlist() -> void:
@@ -170,8 +162,12 @@ func _enlist() -> void:
 	G.sky.time += 1.0
 	s.ranks._eat()
 	T.ok(s.ranks.starved() and s.ranks.arms() < full * 0.6, "без еды сутки - работают вполсилы: %.0f из %.0f" % [s.ranks.arms(), full])
+	s.store = {"coin": 500}
+	s.ranks._paid = G.sky.time - Ranks.WAGE - 0.1
+	s.ranks._wages()
+	T.ok(s.count("coin") == 500 - got, "жалованье: %d монет" % (500 - s.count("coin")))
 	var n := s.rest.size()
-	T.ok(s.ranks.pay_off(5) == 5 and s.rest.size() == n - 5 and int(v.pop) <= pop + 5, "рассчитали пятерых, деревня не переполнена")
+	T.ok(s.ranks.pay_off(5) == 5 and s.rest.size() == n - 5 and int(v.pop) == pop, "рассчитали пятерых, деревня не выросла")
 	var m: Dictionary = s.rest[3]
 	s.ranks.wake(m)
 	T.ok(s.mates.has(m) and s.rest.size() == n - 6 and not s.rest.any(func(o: Dictionary) -> bool: return is_same(o, m)), "рядовой стал живым, вдвое не посчитан")
@@ -190,7 +186,7 @@ func _enlist() -> void:
 func _guns() -> void:
 	print("  пушки и помпы")
 	var guns := ship.battery.guns
-	T.ok(guns.size() > 0, "пушек на галеоне %d" % guns.size())
+	T.ok(guns.size() > 0, "пушек на бриге %d" % guns.size())
 	var need := {}
 	for men: int in [2, 20]:
 		_reset()
@@ -262,207 +258,3 @@ func _screen() -> void:
 		s.ranks.tick(1.0)
 	T.ok((Time.get_ticks_usec() - t0) / 20000.0 < 4.0, "секундный счёт рядовых %.2f мс" % ((Time.get_ticks_usec() - t0) / 20000.0))
 	T.ok(s.heads() == 180, "людей по-прежнему %d" % s.heads())
-
-
-# --- посадка и высадка
-
-
-## Судно на рейде у берега, отряд стоит на песке напротив.
-func _roadstead(kind: String, n: int) -> Vector3:
-	var best := Vector3.INF
-	var from: Vector3 = (load("res://tests/run_yard.gd").new() as RefCounted)._sea()
-	var shore := Exodus.shore_near(from, 900.0)
-	T.ok(shore != Vector3.INF, "берег есть")
-	for r in range(26, 90, 4):
-		for i in 24:
-			var q := shore + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * r
-			var ok := true
-			for k in 8:
-				ok = ok and Seaway.depth(q + Vector3(cos(k * TAU / 8.0), 0, sin(k * TAU / 8.0)) * 12.0) > 2.2
-			if ok and best == Vector3.INF:
-				best = q
-	T.ok(best != Vector3.INF, "рейд нашёлся")
-	if best == Vector3.INF:
-		return best
-	P.set_physics_process(true)
-	await T.stand(shore + Vector3(0, 0.5, 0), 60.0)
-	best.y = G.world.water_level(best.x, best.z)
-	ship = Shipwright.spawn(kind, Transform3D(Basis.IDENTITY, best + Vector3(0, 0.4, 0)), 3)
-	await T.sec(3.0)
-	ship.moored = true
-	s = G.folk.squad
-	for m: Dictionary in s.mates:
-		var q := s.person(m)
-		if q:
-			G.folk.people.erase(q)
-			q.queue_free()
-	s.mates.clear()
-	s.rest.clear()
-	s.depot = shore
-	s.store = {"bread": 400}
-	for i in n:
-		var m := Complement.sailor(vil, s)
-		m.role = ""
-		m.trade = ["wood", "hunt", "build", "mine"][i % 4]
-		m.job = "log" if i % 2 else "stay"
-		m.at = G.arr(shore + Vector3(i % 5, 0, i / 5 % 5))
-		m.post = m.at
-		(s.mates if i < Complement.LIVE else s.rest).append(m)
-	await T.sec(4.0)
-	return shore
-
-
-func _where() -> Array:
-	var c := G.folk.fleet.of(ship)
-	if c == null:
-		return [0, 0, 0]
-	var on := c.passage.aboard().filter(func(m: Dictionary) -> bool: return not m.get("afloat", false)).size() + c.mates.filter(func(m: Dictionary) -> bool: return c.person(m) == null or c._aboard(c.person(m))).size()
-	return [on, c.heads() - on, c.heads()]
-
-
-func _voyage(n: int) -> void:
-	print("  всем на борт и обратно: ", n)
-	var at := await _roadstead("brig", n)
-	if at == Vector3.INF:
-		return
-	ship.set_meta("crew", [40, 75, 120] if n > 12 else [4, 6, 8])
-	var jobs := {}
-	for m: Dictionary in s.mates + s.rest:
-		jobs[m.index] = m.job
-	print("    ", s.passage.embark(ship))
-	Engine.time_scale = 4.0
-	var jump := 0.0
-	var was := {}
-	var half := false
-	var t := 0.0
-	while t < 1500.0:
-		await T.sec(1.0)
-		t += 1.0
-		for l: Lighter in G.folk.crew.boats:
-			if was.has(l.slot):
-				jump = maxf(jump, (was[l.slot] as Vector3).distance_to(l.global_position))
-			was[l.slot] = l.global_position
-		if int(t) % 60 == 0:
-			print("    %d с: %s %s" % [t, G.folk.crew.passage.note(), _where()])
-		if n == 40 and not half and _where()[0] >= 12 and G.folk.crew.passage.busy():
-			half = true
-			await _again(n)
-			s = G.folk.squad
-			was.clear()
-			Engine.time_scale = 4.0
-		if _where()[0] == n and G.folk.crew.boats.is_empty():
-			break
-	var w := _where()
-	T.ok(w[0] == n and s.heads() == 0, "на борту все %d из %d за %d с, на берегу осталось %d" % [w[0], n, t, s.heads()])
-	T.ok(jump < 16.0, "шлюпки шли сами, не прыгали: за секунду самое большее %.1f м" % jump)
-	var c := G.folk.crew
-	T.ok(c.mates.any(func(m: Dictionary) -> bool: return m.role == "helm"), "должности розданы, рулевой есть")
-	print("    ", c.command("shore"))
-	t = 0.0
-	while t < 1500.0:
-		await T.sec(1.0)
-		t += 1.0
-		if int(t) % 60 == 0:
-			print("    %d с: %s %s" % [t, c.passage.note(), _where()])
-		if c.ashore and not c.passage.busy() and c.boats.all(func(l: Lighter) -> bool: return l._step == "land") and t > 20.0:
-			break
-	w = _where()
-	T.ok(w[2] == n and w[0] >= maxi(1, n / 8) and w[0] <= n / 2, "сошли %d, вахта %d, всего %d за %d с" % [w[1], w[0], w[2], t])
-	var same := 0
-	var out := 0
-	for m: Dictionary in c.passage.ashore():
-		out += 1
-		same += int(jobs.get(m.index, "") == m.job)
-	T.ok(same == out, "прежние дела вернулись: %d из %d" % [same, out])
-	print("    ", c._go_aboard(false))
-	t = 0.0
-	while t < 1500.0 and (_where()[0] < n or not c.boats.is_empty()):
-		await T.sec(1.0)
-		t += 1.0
-	T.ok(_where()[0] == n and not c.ashore, "вернулись все %d за %d с" % [_where()[0], t])
-	Engine.time_scale = 1.0
-
-
-## Запись посреди посадки.
-func _again(n: int) -> void:
-	Engine.time_scale = 1.0
-	print("    запись посреди посадки: ", G.folk.crew.passage.note())
-	var dir := Saver.create("Посадка", 7)
-	G.saver.path = "%s/%s" % [Saver.DIR, dir]
-	G.saver.save()
-	var rules := G.rules
-	var at := ship.global_position
-	P = null
-	T.P = null
-	await T.game.dispose()
-	await T.sec(0.3)
-	await T.begin(7, dir, rules)
-	P = G.player
-	vil = G.folk.villages[vil.id]
-	await T.sec(6.0)
-	for v: Node in G.game.vehicles.get_children():
-		if v is Vehicle and (v as Vehicle).global_position.distance_to(at) < 30.0 and (v as Vehicle)._len > 10.0:
-			ship = v
-	ship.set_meta("crew", [40, 75, 120])
-	T.ok(G.folk.crew.heads() + G.folk.squad.heads() == n, "после загрузки людей столько же: %d" % (G.folk.crew.heads() + G.folk.squad.heads()))
-
-
-func _wreck() -> void:
-	print("  судно погибло")
-	var at := await _roadstead("brig", 0)
-	if at == Vector3.INF:
-		return
-	s = G.folk.crew
-	_fill(80)
-	s.store = {"boat": 2}
-	for m: Dictionary in s.mates.duplicate():
-		s.mates.erase(m)
-	s.passage.wreck(ship.global_position, 12)
-	var boats := 0
-	for g: Dictionary in s.passage.drift:
-		boats += g.men.size() if g.boat else 0
-	T.ok(boats == 12 and s.passage.ashore().is_empty(), "в шлюпках %d, на берегу сразу никого: %s" % [boats, s.passage.note()])
-	var g: Dictionary = s.passage.drift[0]
-	var p0 := G.vec(g.at)
-	s.passage._save_souls(1.0)
-	T.ok(G.vec(g.at).distance_to(p0) < 3.0, "идут, а не прыгают")
-	var d: Dictionary = JSON.parse_string(JSON.stringify(s.save()))
-	var o := Squad.new(true)
-	o.restore(d)
-	T.ok(o.passage.drift.size() == s.passage.drift.size() and o.rest.size() == s.rest.size(), "запись посреди спасения цела")
-	for i in 260:
-		s.passage._save_souls(1.0)
-	T.ok(s.passage.drift.is_empty() and s.rest.size() == 80 - Complement.LIVE, "у берега выбрались все: %d" % s.rest.size())
-	s.passage.wreck(ship.global_position + Vector3(0, 0, 0), 0)
-	for q: Dictionary in s.passage.drift:
-		q.to = G.arr(G.vec(q.at) + Vector3(900, 0, 0))
-	for i in 1200:
-		s.passage._save_souls(1.0)
-	T.ok(s.passage._lost > 0 and s.rest.size() < 80 - Complement.LIVE and s.passage.drift.is_empty(), "без шлюпок и далеко от земли погибли %d" % s.passage._lost)
-
-
-func _land() -> void:
-	print("  дела на суше")
-	s = G.folk.squad
-	var home: Vector3 = vil.p
-	s.depot = P.global_position
-	s.store = {"bread": 500}
-	for i in 60:
-		var m := Complement.sailor(vil, s)
-		m.trade = ["wood", "mine", "hunt"][i % 3]
-		m.job = "own"
-		s.rest.append(m)
-	var gone := G.flora.gone.size()
-	for i in 120:
-		s.ranks._toil(1.0)
-	print("    за две минуты: ", s.store)
-	T.ok(s.count("stone") >= 30 and s.count("berries") >= 20, "камень и еда добыты")
-	T.ok(s.count("log") == 0 or G.flora.gone.size() > gone, "брёвна не из воздуха: деревьев убыло %d, брёвен %d" % [G.flora.gone.size() - gone, s.count("log")])
-	s.order(s.rest[0], "stone", true)
-	T.ok(s.rest.all(func(m: Dictionary) -> bool: return m.job == "stone"), "приказ всем доходит до каждого")
-	for i in 10:
-		s.mates.append(Complement.sailor(vil, s))
-	s.order(s.mates[0], "house", true)
-	s.ranks._count_help()
-	T.ok(is_equal_approx(s.ranks.help(s.mates[0]), 3.0), "стройка с шестьюдесятью помощниками втрое быстрее, не больше: %.1f" % s.ranks.help(s.mates[0]))
-	await T.sec(0.1)

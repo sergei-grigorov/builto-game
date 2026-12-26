@@ -532,7 +532,7 @@ func _physics_process(dt: float) -> void:
 			var e := _elbow(dt, 0.8)
 			if e != Vector3.ZERO:
 				var p2 := global_position + e * 0.8 * dt
-				global_position = Vector3(p2.x, G.world.surface(p2.x, p2.z, p2.y + 1.0) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
+				global_position = Vector3(p2.x, maxf(G.world.surface(p2.x, p2.z, p2.y + 1.0), Dockside.pave(p2) if p2.y > Dockside.pave(p2) - 1.3 else -INF) if _gate.is_empty() or not Doorway.inside(_gate, p2) else p2.y, p2.z)
 		var y := global_position.y
 		var up := not _gate.is_empty() and _gate_home == home and Doorway.inside(_gate, global_position)
 		_yaw = Creature.glide(self, dir.normalized(), sp, _yaw, dt, DRAFT * scale.y)
@@ -1077,7 +1077,7 @@ func _baffled() -> void:
 	_path.clear()
 	_path_t = 0.0
 	_path_v += 1
-	if _path_v >= 2 and _climb_out():
+	if _path_v >= 2 and (_climb_out() or _squeeze_out()):
 		return
 	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	if _path_v >= 3 and not _steps.is_empty():
@@ -1091,6 +1091,59 @@ func _baffled() -> void:
 	var at := Transform3D(Basis(f.cross(Vector3.UP), Vector3.UP, -f), global_position + f * 0.95)
 	_block = [[at.affine_inverse(), 0.7, 0.35, at], Route._now() + 9.0]
 	_hand = -_hand
+
+
+static var _body: CapsuleShape3D = null
+
+
+## Поместится ли здесь человек в рост: не в прилавке, не в штабеле и не под низким настилом.
+static func fits(p: Vector3) -> bool:
+	if _body == null:
+		_body = CapsuleShape3D.new()
+		_body.radius = 0.28
+		_body.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _body
+	q.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 0.98, 0))
+	q.collision_mask = G.LAYER_BUILD | G.LAYER_TREE | G.LAYER_VEHICLE
+	return G.player.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Ближайшее к p свободное место на земле. Нет такого - само p.
+static func clear_spot(p: Vector3, far := 4.0) -> Vector3:
+	if not G.terrain.loaded(p) or fits(p):
+		return p
+	var r := 0.7
+	while r <= far:
+		for i in 12:
+			var a := i * TAU / 12.0
+			var o := p + Vector3(cos(a), 0, sin(a)) * r
+			o.y = G.world.top(o.x, o.z) + 0.05
+			if absf(o.y - p.y) < 1.2 and G.world.water_level(o.x, o.z) < -900.0 and fits(o):
+				return o
+		r += 0.55
+	return p
+
+
+## Зажат со всех сторон - в прилавке, между ящиками: перелезает туда, где свободно, а не топчется там вечно. true - полез.
+func _squeeze_out() -> bool:
+	var p := global_position
+	if _afloat or absf(G.world.top(p.x, p.z) - p.y) > 0.9:
+		return false
+	var open := 0
+	for i in 8:
+		var a := i * TAU / 8.0
+		open += int(fits(p + Vector3(cos(a), 0.04, sin(a)) * 0.6))
+	if open > 2:
+		return false
+	var o := clear_spot(p + Vector3(0, 0.04, 0), 3.4)
+	if G.flat(o - p).length() < 0.4:
+		return false
+	_way = PackedVector3Array([o])
+	_gate = {}
+	_exit = true
+	_pause = 0.0
+	return true
 
 
 const PIT := 0.75  # стенку выше этой сам не перепрыгнет
@@ -1402,8 +1455,7 @@ func _follow(dt: float) -> Vector3:
 	if s.has("face"):
 		var f: Vector3 = s.face - global_position
 		_yaw = lerp_angle(_yaw, atan2(-f.x, -f.z), 1.0 - exp(-dt * 8.0))
-	var k := (brain as Mate).s.ranks.help((brain as Mate).m) if brain is Mate and s.do in ["build", "saw", "cut", "chop", "hew", "nail", "dig"] else 1.0
-	_left -= dt * k
+	_left -= dt
 	var end := _left <= 0.0
 	if s.do in Toil.HARD:
 		_struck += dt
@@ -1416,7 +1468,7 @@ func _follow(dt: float) -> Vector3:
 					_drop_steps()  # бить больше нечего
 					return Vector3.ZERO
 	if s.has("each"):
-		_beat_t += dt * k
+		_beat_t += dt
 		if _beat_t > 1.15:
 			_beat_t = 0.0
 			end = end or (s.each as Callable).call()
@@ -2098,7 +2150,8 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 	_sk.near(dist, 11.0)
 	if dist > 60.0 or Creature.unseen(self):
 		return
-	var w := _want_tool() if _swim < 0.3 else ""
+	var hews := _afloat and brain != null and brain.task == "hew" and sp < 0.2  # рубит борт, держась на воде
+	var w := _want_tool() if _swim < 0.3 or hews else ""
 	if w == "":
 		_tool.mesh = null
 	elif G.mesh(Items.get_def(w).get("m", w)) != _tool.mesh:
@@ -2123,6 +2176,9 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 		look = clampf(angle_difference(_yaw, atan2(-to.x, -to.z)), -1.1, 1.1)
 		if brain is Mate and (brain as Mate).s.breaker.guilty():
 			look = 0.75 if look <= 0.0 else -0.75  # виноват: прячет глаза
+	if hews:
+		_hew_afloat(k, tm)
+		return
 	if _swim > 0.0:
 		_crawl(dt, sp, dist)
 		if _swim > 0.35:
@@ -2236,6 +2292,20 @@ func _animate(dt: float, sp: float, dist: float) -> void:
 			continue
 		_pose("arm" + q, Vector3(s * o * swing * 0.95 * a + calm * 0.03, 0, (0.05 + calm * 0.025 + 0.06 * run) * o), k)
 	_pose("head", Vector3(sin(tm * 0.7) * 0.05 + run * 0.06, look - s * 0.06 * a, sin(tm * 0.43) * 0.03), 1.0 - exp(-dt * 5.0))
+
+
+## На плаву стоймя: ногами держится на воде, левой за борт, правой бьёт топором. Удар в такт _work: 0 - топор только что вошёл.
+func _hew_afloat(k: float, tm: float) -> void:
+	_swim = maxf(0.0, _swim - 0.05)
+	var up := smoothstep(0.25, 0.95, _work)
+	_sk.shift("hips", Vector3.ZERO, k)
+	_pose("hips", Vector3(0.05, 0, 0), k)
+	_pose("chest", Vector3(-0.10 + 0.16 * up, 0.22 * up, 0), k)
+	_pose("head", Vector3(-0.08, 0, 0), k)
+	_pose("armL", Vector3(1.45, 0, 0.10), k)
+	_pose("armR", Vector3(1.15 + 1.35 * up, 0, -0.08), 1.0 - pow(1.0 - k, 2.0))
+	for q: String in ["L", "R"]:
+		_pose("leg" + q, Vector3(0.12 + sin(tm * 4.2 + (PI if q == "R" else 0.0)) * 0.34, 0, 0), k)
 
 
 var _deed := ""  # чем занят без поручения: cook - стряпает у своей печи

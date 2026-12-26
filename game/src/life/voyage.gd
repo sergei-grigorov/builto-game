@@ -371,9 +371,6 @@ func _decide() -> void:
 ## Капитан сам ведёт судно к причалу. Любой приказ о курсе отменяет заход.
 func put_in(c: Squad, v: Dictionary) -> void:
 	if is_instance_valid(c.vessel):
-		if c.vessel._len > 32.0:
-			G.say(c.roads(v), "ok")  # такому судну в порту тесно: встаёт на рейде
-			return
 		sail_to(c, Harbor.dock(v, c.vessel._len), Lang.t("на порт %s") % v.name, str(v.id))
 
 

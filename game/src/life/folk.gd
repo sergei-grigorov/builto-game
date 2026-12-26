@@ -1580,7 +1580,10 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 	var o := Vector3(y[0], 0, y[1])
 	var side := d.cross(Vector3.UP)
 	var kind := k
+	var own := Traders.home(v, k)
 	var size := Vector2(float(Shipwright.PLANS[k].l), Yard.rib_half(float(Shipwright.PLANS[k].k)) * 1.3)
+	if own != "":
+		size = Vector2(float(Traders.of(own).l), float(Traders.of(own).wide) * 0.65)
 	var at := func(p: Vector3) -> Vector3: return Vector3(p.x, G.world.height(p.x, p.z), p.z)
 	var list := []
 	if not v.get("rails", false):
@@ -1608,10 +1611,10 @@ func _lay_keel(v: Dictionary, k: String) -> void:
 		list.append_array(Dinghy.laid(kind, base))
 	else:
 		var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, Shaped.KEEL.x * 0.5 - 0.03, 0))
-		var name := harbor.tuned(v, kind)
+		var name := own if own != "" else harbor.tuned(v, kind)
 		v.draft = name
 		# Паруса ставят, если видели их у игрока; остальное доделают потом, уже на воде.
-		for p: Build.Piece in Shipwright.parts(name, 3 if Ages.heard(v, "sail") or (Shipwright.PLANS[kind].masts as Array).is_empty() else 2):
+		for p: Build.Piece in Traders.parts(name, 3 if Ages.heard(v, "sail") or (Shipwright.PLANS[kind].masts as Array).is_empty() else 2):
 			var data: Dictionary = p.data.duplicate(true)
 			data.nail = true
 			data.hull = 1
@@ -1629,6 +1632,8 @@ func launch(v: Dictionary, seen: bool) -> void:
 	var hull: Array[int] = []
 	var props: Array[int] = []
 	var big := float(Shipwright.PLANS[v.done[-1]].l) if Shipwright.PLANS.has(v.done[-1]) else 0.0
+	if Traders.has(str(v.get("draft", ""))):
+		big = float(Traders.of(v.draft).l)
 	for id in G.build.structure.near(c + Vector3(0, 1.0, 0), maxf(7.0, big * 0.6 + 4.0)):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.folk > 0 and p.data.has("prop"):
@@ -1658,7 +1663,7 @@ func launch(v: Dictionary, seen: bool) -> void:
 	ship.folk = str(v.id)
 	if v.has("draft"):
 		(v.get_or_add("plans", {}) as Dictionary)[Harbor._key(ship)] = v.draft
-		if not harbor.fits(v, v.done[-1]):
+		if not str(v.draft).begins_with(Traders.MARK) and not harbor.fits(v, v.done[-1]):
 			# Не рассчитали осадку: сядет у самого причала. Впредь такое не строят.
 			v.shoal = v.done[-1]
 			harbor.jobs.append({"v": v.id, "ship": ship, "why": "doom", "stage": "doom", "t": 0.03, "last": G.sky.time})

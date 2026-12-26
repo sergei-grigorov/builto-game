@@ -922,9 +922,7 @@ static func hired(v: Dictionary, m: Dictionary, q: Person) -> void:
 ## Человек из отряда игрока остаётся здесь: вернулся свой или пришёл новый. Имя растёт, а если с ним деревня спасена - намного.
 static func back(v: Dictionary, m: Dictionary) -> int:
 	if m.get("press", false):
-		m.erase("press")
-		if room(v) < 1:
-			return int(m.index)  # осесть негде: пойдёт искать другое место
+		return int(m.index)  # пришлый моряк: здесь он не живёт, найдёт другое судно
 	var was := lonely(v)
 	var home: bool = m.get("village", "") == v.id
 	var i := int(m.get("index", -1))

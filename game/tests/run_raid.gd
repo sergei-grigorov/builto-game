@@ -2,7 +2,7 @@ extends RefCounted
 ## Дело отряда у чужой деревни. f - набег на врага вдали: дух цел, дома не спросят; n - на соседей: дух падает, часть не идёт, деревни
 ## ссорятся; o - игрок ничей: отвечает сам; k - набег на глазах; b - суда ночью, рубят настоящими ударами; s - запись посреди дела;
 ## r - земляк: робкий откажет, согласный вернётся домой; j - пойманные: острог, отработка, враг, узнают в лицо; p - суда мирной деревни;
-## c - бой у судов; z - отозвали; u - кнопки экрана и разговора; v - кадры ночной диверсии и набега.
+## c - бой у судов; z - отозвали; x - зажат в прилавке; u - кнопки экрана и разговора; v - кадры ночной диверсии и набега.
 
 var T: Node
 var S: Squad
@@ -38,7 +38,7 @@ func run(t: Node, seed_v: int) -> void:
 	await t.put(home.p + Vector3(5, 1.0, 5))
 	await t.sec(5.0)
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "fnosrjzukbpc"
+	var only: String = a[3] if a.size() > 3 else "fnosrjzxukbpc"
 	for k: String in only:
 		print("--- ", k)
 		_clean()
@@ -237,9 +237,9 @@ func _r() -> void:
 
 func _k() -> void:
 	_citizen()
-	W.declare(home, prey, "проверка")
 	await T.put(prey.p + Vector3(16, 1.0, 16))
 	await T.sec(6.0)
+	W.declare(home, prey, "проверка")  # раньше нельзя: увидев игрока, деревни начали бы свой набег
 	G.folk._people(prey)
 	await T.sec(1.0)
 	await _band(6)
@@ -318,9 +318,25 @@ func _z() -> void:
 	W.declare(home, prey, "проверка")
 	T.ok(S.foray.order("raid", prey, S.mates)[0], "ушли")
 	Engine.time_scale = 2.0
-	await T.sec(6.0)
-	var far := S.person(S.mates[0]).global_position.distance_to(G.vec(S.foray.now.from))
+	var from: Vector3 = S.person(S.mates[0]).global_position
+	for i in 5:
+		await T.sec(2.0)
+		var o := S.person(S.mates[0])
+		if o:
+			print("    идёт: %s, %s, скорость %.1f, до цели %.0f м, путь %d, выход %d, обход воды %d, бой %s, шаг %s" % [o.global_position.snappedf(0.1), o.state, o.velocity.length(), G.flat(o.global_position - G.vec(S.foray.now.at)).length(), o._path.size(), o._way.size(), o._bank.size(), (o.brain as Mate).trip != null, S.foray.now.stage])
+	var stuck := S.person(S.mates[0])
+	if stuck.global_position.distance_to(from) < 8.0:
+		for k in stuck.get_slide_collision_count():
+			var h := stuck.get_slide_collision(k)
+			print("    задел: ", h.get_collider(), " норм ", h.get_normal().snappedf(0.1), " в ", (h.get_position() - stuck.global_position).snappedf(0.1))
+		for id in G.build.structure.near(stuck.global_position + Vector3(0, 1.0, 0), 1.6):
+			var p_: Build.Piece = G.build.parts.get(id)
+			if p_:
+				print("    рядом: %s %s %s размер %s место %s" % [p_.item, p_.fix, p_.data.get("form", p_.data.keys()), p_.size.snappedf(0.01), (p_.xf.origin - stuck.global_position).snappedf(0.1)])
+		print("    путь: ", Array(stuck._path), " помехи ", Detour.near(stuck.global_position, G.vec(S.foray.now.at)).map(func(r: Array) -> String: return "%s %.2f %.1fx%.1f" % [r[5], Route.gap(r, stuck.global_position), r[1], r[2]]), " раз ", stuck._path_v, " упор %.1f" % stuck._mark_t)
+	var far := S.person(S.mates[0]).global_position.distance_to(from)
 	S.foray.recall()
+	T.ok(far > 8.0, "до того шли: %.0f м" % far)
 	T.ok(S.foray.now.stage == "back", "отозвали с полдороги: %.0f м" % far)
 	var ok: bool = await T.till(func() -> bool: return not S.foray.on(), 60.0)
 	T.ok(ok and S.mates.size() == 4 and int(prey.rep) == 20 and not S.mates.any(func(m: Dictionary) -> bool: return m.has("foray") or m.has("shame")), "вернулись, ничего не сделав: имя %d" % int(prey.rep))
@@ -328,6 +344,25 @@ func _z() -> void:
 	S.foray.order("raid", prey, S.mates)
 	S.order(S.mates[0], "follow", true)
 	T.ok(S.foray.now.stage == "back", "«За мной» - тоже назад")
+
+
+## Поставили прямо в прилавок лавки: выбирается сам и идёт дальше.
+func _x() -> void:
+	_citizen()
+	await _band(2)
+	var q := S.person(S.mates[0])
+	var o: Vector3 = q.global_position + Vector3(0, 0, 9)
+	o.y = G.world.top(o.x, o.z)
+	for d: Vector3 in [Vector3(0.55, 0.45, 0), Vector3(-0.55, 0.45, 0), Vector3(0, 0.45, 0.55), Vector3(0, 0.45, -0.55)]:
+		G.build.add("plank", Transform3D(Basis(Vector3.UP, 0.0 if absf(d.x) < 0.1 else PI * 0.5), o + d), Vector3(1.2, 0.9, 0.08), {}, true)
+	await T.sec(1.0)
+	T.ok(not Person.fits(o + Vector3(0.45, 0, 0)) and Person.clear_spot(o + Vector3(0.45, 0, 0)).distance_to(o) > 0.6, "свободное место нашлось в стороне")
+	q.global_position = o + Vector3(0, 0.05, 0)
+	W.declare(home, prey, "проверка")
+	S.foray.order("raid", prey, S.mates)
+	Engine.time_scale = 2.0
+	var ok: bool = await T.till(func() -> bool: return S.person(S.mates[0]) == null or S.person(S.mates[0]).global_position.distance_to(o) > 6.0, 40.0)
+	T.ok(ok, "из загородки выбрался и пошёл")
 
 
 func _find(root: Node, part: String) -> Button:
@@ -363,6 +398,8 @@ func _u() -> void:
 		b.pressed.emit()
 	await T.sec(0.3)
 	T.ok(S.foray.on() and S.foray.now.v == prey.id, "кнопка послала людей: %s" % S.foray.note())
+	G.hud.open("squad")  # послали - экран закрылся
+	await T.sec(0.4)
 	b = _find(G.hud.screen, Lang.t("Чужая деревня..."))
 	if b:
 		b.pressed.emit()
@@ -498,9 +535,13 @@ func _v() -> void:
 	for m: Dictionary in S.mates:
 		m.erase("foray")
 	G.sky.time = floorf(G.sky.time) + 1.45
-	prey.erase("raided")
+	W.peace(home, prey, 20)
 	await T.put(prey.p + Vector3(16, 1.0, 16))
 	await T.sec(5.0)
+	W.raid = {}
+	prey.erase("raided")
+	G.folk._people(prey)
+	W.declare(home, prey, "проверка")
 	S.foray.order("raid", prey, S.mates)
 	await T.till(func() -> bool: return not W.raid.is_empty(), 90.0)
 	await T.sec(6.0)
@@ -523,7 +564,6 @@ func _b() -> void:
 	if sea.is_empty():
 		return
 	prey = sea
-	W.declare(home, sea, "проверка")
 	for n: Vehicle in Harbor.ships_of(sea):
 		n.lost = true
 		n.queue_free()
@@ -535,6 +575,7 @@ func _b() -> void:
 	ship.folk = str(sea.id)
 	ship.moored = true
 	await T.sec(3.0)
+	W.declare(home, sea, "проверка")
 	await _band(3)
 	var r := S.foray.order("boats", sea, S.mates)
 	T.ok(r[0], "приказ: %s" % r[1])
@@ -548,6 +589,13 @@ func _b() -> void:
 	Engine.time_scale = 2.0
 	var struck: bool = await T.till(func() -> bool: return S.mates.any(func(m: Dictionary) -> bool: return S.person(m) != null and (S.person(m).brain as Mate).task == "hew" and S.person(m).global_position.distance_to(ship.global_position) < ship._len), 90.0)
 	T.ok(struck, "рубят борт сами, у судна")
+	await T.sec(2.0)
+	for m: Dictionary in S.mates:
+		var q := S.person(m)
+		if q and (q.brain as Mate).task == "hew":
+			var o := ship.global_transform.affine_inverse() * q.global_position
+			var gap := absf(o.x) - Foray._skin(ship, signf(o.x), o.z)
+			T.ok(gap < 0.95 and q._tool.mesh != null, "%s у самого борта с топором: %.2f м" % [m.name, gap])
 	var hole: bool = await T.till(func() -> bool: return ship.has_meta("hacked") or not S.foray.on(), 120.0)
 	T.ok(hole and ship.has_meta("hacked"), "пробили, дыр %d" % int(ship.get_meta("holed", 0)))
 	await T.till(func() -> bool: return ship.water > wet + 0.05, 40.0)

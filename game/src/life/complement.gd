@@ -3,7 +3,8 @@ class_name Complement
 ## у фрегата 300 - здесь 45, у торгового брига 8. Соотношения между судами верные, а числа посильны и миру, и телефону.
 ## low - меньше не справятся, work - полный ход, full - есть кому и паруса тянуть, и бить обоими бортами.
 
-const MOST := 180  # больше людей разом игра не держит: предел устройства, а не отряда
+const FEW := 24  # столько в отряде и без большого судна
+const MOST := 180
 const LIVE := 24  # столько людей живут в полную силу, остальные - рядовые, см. Ranks
 const MANY := 8  # пушек больше - нужны люди сверх тех, что ведут судно
 const ADVANCE := 3  # монет задатка моряку
@@ -17,7 +18,7 @@ static func reckon(l: float, guns: int) -> Dictionary:
 	var tall := 1.6 + clampf((l - 18.0) / 10.0, 0.0, 1.0)  # чем больше судно, тем больше мачт, реев и вахт
 	var g := guns if guns > MANY else 0
 	var work := maxi(h, ceili(g * 0.70))
-	return {"low": maxi(maxi(1, ceili(h * 0.7)), ceili(g * 0.40)), "work": work, "full": maxi(maxi(work, 2), maxi(ceili(h * tall), roundi(g * 1.17)))}
+	return {"low": maxi(maxi(1, ceili(h * 0.6)), ceili(g * 0.40)), "work": work, "full": maxi(maxi(work, 2), maxi(ceili(h * tall), roundi(g * 1.17)))}
 
 
 ## То же по настоящей команде n этого вида судна: каталог кладёт её в киль меткой souls. Малые суда жмём меньше, чем большие:
@@ -56,9 +57,18 @@ static func guns(v: Vehicle) -> int:
 	return n
 
 
-## Больше сюда не взять. Своего предела у отряда нет: растёт, пока есть чем кормить.
+## Предел отряда: полтора полных экипажа самого большого судна. Без большого - прежний.
+static func limit() -> int:
+	var most := FEW
+	for s in G.folk.fleet.crews():
+		if is_instance_valid(s.vessel) and not s.vessel.lost and not s.vessel.sunk and s.host == null:
+			most = maxi(most, ceili(int(of(s.vessel).full) * 1.5))
+	return mini(most, MOST)
+
+
+## Больше сюда не взять.
 static func crowded(s: Squad) -> bool:
-	return s.heads() >= MOST
+	return s.heads() >= (limit() if s.host == null else FEW)
 
 
 ## Чем плохо, что людей мало. Пусто - хватает.
@@ -69,8 +79,8 @@ static func short(s: Squad) -> String:
 	var n := s.heads() + 1
 	if n < int(c.low):
 		return Lang.t("Людей мало: %d, а нужно хотя бы %d. Судно еле ползёт") % [n, c.low]
-	if n * 10 < int(c.work) * 7:
-		return Lang.t("Мало людей: паруса ставим почти вдвое дольше")
+	if n * 2 <= int(c.work):
+		return Lang.t("Мало людей: паруса ставим вдвое дольше")
 	return ""
 
 
@@ -84,7 +94,7 @@ static func salvo(s: Squad, v: Vehicle) -> int:
 
 static func _gone(v: Dictionary) -> int:
 	var q: Dictionary = v.get("press", {})
-	return roundi(float(q.get("n", 0)) * clampf(1.0 - (G.sky.time - float(q.get("t", -99.0))) / FRESH, 0.0, 1.0))
+	return int(float(q.get("n", 0)) * clampf(1.0 - (G.sky.time - float(q.get("t", -99.0))) / FRESH, 0.0, 1.0))
 
 
 ## Сколько моряков без места ждут судна в этом порту. Это пришлые, а не жители: деревня от набора не пустеет.
@@ -120,7 +130,7 @@ static func fee(v: Dictionary) -> int:
 ## Взять n моряков, отдаёт, сколько вышло. Платит казна отряда, чего не хватит - кошель игрока.
 static func enlist(s: Squad, v: Dictionary, n: int) -> int:
 	var purse := s.count("coin") + G.player.bag.count("coin")
-	n = mini(mini(n, pool(v)), mini(MOST - s.heads(), purse / fee(v)))
+	n = mini(mini(n, pool(v)), mini(limit() - s.heads(), purse / fee(v)))
 	if n <= 0:
 		return 0
 	var due := n * fee(v)
@@ -129,7 +139,7 @@ static func enlist(s: Squad, v: Dictionary, n: int) -> int:
 		s.spend({"coin": own})
 	if due > own:
 		G.player.bag.take("coin", due - own)
-	v.press = {"n": _gone(v) + n, "t": snappedf(G.sky.time, 0.0001)}
+	v.press = {"n": _gone(v) + n, "t": snappedf(G.sky.time, 0.01)}
 	for k in n:
 		s.rest.append(sailor(v, s))
 	s.ranks.share()
