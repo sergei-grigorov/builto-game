@@ -68,7 +68,7 @@ func _ready() -> void:
 		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
 		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"])],
 		[Lang.t("кромка дёрна как дорога"), func() -> Callable: return _swap({"edge": "bare", "edge:fine": "bare:fine"})],
-		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "built", "house", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4", "solid", "solid:skin", "person"])],
+		[Lang.t("предметы одним цветом"), func() -> Callable: return _flat(["multi", "multi:plain", "multi:grass", "multi:built", "built", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4", "solid", "solid:skin", "person"])],
 		[Lang.t("совсем пусто"), func() -> Callable: return _hide(_all())],
 		[Lang.t("пусто, чёткость 50%"), func() -> Callable:
 			var back := _hide(_all())

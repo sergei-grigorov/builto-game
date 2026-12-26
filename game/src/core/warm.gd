@@ -4,8 +4,8 @@ extends Node3D
 ## собирает каждую при первом показе и встаёт на десятые доли секунды, поэтому показываем по крошке каждой, пока дощечка не ушла.
 
 ## Материалы G.mat по сеткам: одни рисуются порознь, другие множеством.
-const ALONE: Array[String] = ["caster", "solid", "solid:hand", "solid:flip", "solid:liq", "solid:skin", "multi", "multi:built", "house", "built", "fused", "glass", "bilge", "lid", "lava", "halo", "smudge", "leaf_near", "leaf", "turf", "bare", "edge", "rock", "terrain", "terrain_far:mid", "terrain_far:far", "water:near", "water:mid", "water:far"]
-const CROWDS: Array[String] = ["caster", "solid", "solid:flip", "multi", "multi:built", "house", "multi:plain", "built", "smudge", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
+const ALONE: Array[String] = ["caster", "solid", "solid:hand", "solid:flip", "solid:liq", "solid:skin", "multi", "multi:built", "built", "fused", "glass", "bilge", "lid", "lava", "halo", "smudge", "leaf_near", "leaf", "turf", "bare", "edge", "rock", "terrain", "terrain_far:mid", "terrain_far:far", "water:near", "water:mid", "water:far"]
+const CROWDS: Array[String] = ["caster", "solid", "solid:flip", "multi", "multi:built", "multi:plain", "built", "smudge", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
 
 var _todo: Array[Callable] = []
 

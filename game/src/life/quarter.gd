@@ -1838,7 +1838,7 @@ func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
 	mm.instance_count = 1
 	mm.set_instance_transform(0, at)
 	n.multimesh = mm
-	n.material_override = G.mat("house")
+	n.material_override = G.mat("multi:built")
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	t.node.add_child(n)
 	return n
@@ -1898,7 +1898,7 @@ func _draw(t: Town, me: Vector3) -> void:
 			var bare := name.trim_prefix("~").get_slice("@", 0)
 			mm.mesh = G.mesh(Build.far_mesh("ashlar", "p_ashlar")) if name == "base_s" else G.mesh(Build.far_mesh("block", "p_block")) if name == "base_l" else model(bare.get_slice("#", 0))[int(bare.get_slice("#", 1))]
 			n.multimesh = mm
-			n.material_override = G.mat("caster" if name.begins_with("~") else "multi:plain" if name.ends_with("#2") else "house")
+			n.material_override = G.mat("caster" if name.begins_with("~") else "multi:plain" if name.ends_with("#2") else "multi:built")
 			t.node.add_child(n)
 			Shade.cast(n, name.begins_with("~"), name.begins_with("~"))
 			t.mm[name] = n

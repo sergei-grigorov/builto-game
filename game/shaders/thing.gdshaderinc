@@ -22,8 +22,7 @@ varying mediump vec3 gleam; // блик поверх краски
 uniform sampler2DArray ground : repeat_enable, filter_linear_mipmap; // слои - tools/art/ground.py
 
 /// Рисунок материала с нарисованного листа: кора, береста, рубцы пальмы, волокна, спил, сколы камня.
-vec3 marks(vec3 c_in) {
-	mediump vec3 c = c_in;
+mediump vec3 marks(mediump vec3 c) {
 	// Объём даёт сама форма, поэтому камень, лист, железо, лежачее бревно, глина, кожа и холст - чистая краска: и на видеочипе дешевле.
 	mediump vec3 n = abs(face);
 	if (kind == 13.0 || kind == 15.0 || kind == 16.0 || kind == 17.0 && n.x < 0.8 || kind > 21.5 && kind < 24.5) return c;
@@ -49,8 +48,7 @@ vec3 marks(vec3 c_in) {
 }
 
 /// Вода в ведре и колодце: два кольца расходятся от середины, в стороне белый блик мазком.
-vec3 pool(vec3 c_in) {
-	mediump vec3 c = c_in;
+mediump vec3 pool(mediump vec3 c) {
 	float big = kind == 27.0 ? 1.25 : 9.0;
 	vec2 q = spot.xz * big;
 	float r = length(q);
@@ -62,8 +60,7 @@ vec3 pool(vec3 c_in) {
 	return mix(c, vec3(0.93, 0.98, 0.98), clamp(shine * 9.0, 0.0, 1.0));
 }
 
-vec3 paint_thing(vec3 c_in) {
-	mediump vec3 c = c_in;
+mediump vec3 paint_thing(mediump vec3 c) {
 	if (kind == 26.0 || kind == 27.0) return pool(c);
 	if (kind >= 1.0 && kind <= 3.0) {
 		return c;
@@ -77,8 +74,7 @@ uniform sampler2D lumps : repeat_enable, filter_linear_mipmap; // пухлые �
 
 /// Штукатурка намазана рукой: мягкие вмятины и наплывы. way - солнце вдоль стены и вверх по ней (приходит в gleam).
 /// Возвращает, во сколько раз ярче рассеянный свет (x) и солнце (y), z - пятно краски.
-vec3 daub(vec3 way_in) {
-	mediump vec3 way = way_in;
+mediump vec3 daub(mediump vec3 way) {
 	mediump vec3 n = abs(face);
 	vec2 q = n.y > 0.64 ? spot.xz : n.x > n.z ? vec2(spot.z, -spot.y) : vec2(spot.x, -spot.y);
 	mediump float fade = clamp(1.45 - tone.y * 0.26, 0.0, 1.0);
@@ -94,15 +90,12 @@ vec3 daub(vec3 way_in) {
 }
 
 /// Язык пламени: чем прямее смотрим, тем ближе к жару.
-vec3 flame(float facing_in) {
-	mediump float facing = facing_in;
+mediump vec3 flame(mediump float facing) {
 	mediump vec3 c = mix(vec3(1.0, 0.52, 0.12), vec3(1.0, 0.78, 0.24), st(0.10, 0.72, facing));
 	return mix(c, vec3(1.0, 0.94, 0.64), st(0.62, 1.0, facing) * 0.9);
 }
 
-vec3 snow_on(vec3 c_in, float amount_in) {
-	mediump vec3 c = c_in;
-	mediump float amount = amount_in;
+mediump vec3 snow_on(mediump vec3 c, mediump float amount) {
 	if (amount < 0.01) return c;
 	// Шапка не бледнеет, а съёживается к макушке; по нижнему краю - голубая тень.
 	mediump float up = tone.z - 0.30 - (1.0 - amount) * 0.62;
@@ -116,48 +109,29 @@ bool drawn_on(float k, vec3 n) {
 	return !((k == 17.0) && abs(n.x) < 0.5);
 }
 
-/// Общий конец vertex(): тона, туман и свет огней. Макрос, потому что varying в функции менять нельзя. Вершин в кадре полмиллиона,
-/// и стоят они видеочипу дороже точек, поэтому редкое - под условием, а карте теней хватает одной высоты.
+/// Общий конец vertex(): тона, туман и свет огней. Макрос, потому что varying в функции менять нельзя.
 #define SETTLE \
 	face = NORMAL; \
 	tick = TIME; \
+	/* Полотно тянут под рей неравномерно: нормаль делим на квадрат растяжения. */ \
+	vec3 world_n = normalize((MODEL_MATRIX * vec4(kind == 15.0 ? NORMAL / vec3(dot(MODEL_MATRIX[0], MODEL_MATRIX[0]), dot(MODEL_MATRIX[1], MODEL_MATRIX[1]), max(dot(MODEL_MATRIX[2], MODEL_MATRIX[2]), 1e-5)) : NORMAL, 0.0)).xyz); \
+	if ((kind == 17.0 || kind == 20.0) && abs(NORMAL.x) > 0.8) spot = VERTEX; \
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; \
-	tone = vec4(0.0, 0.0, 0.0, world.y); \
-	lit = vec4(0.0); \
-	dim = vec3(0.0); \
-	beam = vec3(0.0); \
-	gleam = vec3(0.0); \
-	ready = vec4(0.0); \
-	bool shaded = for_shade(CAMERA_VISIBLE_LAYERS); \
-	if (shaded) { \
-		lit.w = shade_share(CAMERA_VISIBLE_LAYERS, world.xz); \
-	} else { \
-		vec3 turned = NORMAL; \
-		/* Полотно тянут под рей неравномерно: нормаль делим на квадрат растяжения. */ \
-		if (kind == 15.0) turned /= vec3(dot(MODEL_MATRIX[0], MODEL_MATRIX[0]), dot(MODEL_MATRIX[1], MODEL_MATRIX[1]), max(dot(MODEL_MATRIX[2], MODEL_MATRIX[2]), 1e-5)); \
-		vec3 world_n = normalize((MODEL_MATRIX * vec4(turned, 0.0)).xyz); \
-		if ((kind == 17.0 || kind == 20.0) && abs(NORMAL.x) > 0.8) spot = VERTEX; \
-		vec3 look = CAMERA_POSITION_WORLD - world; \
-		float away = length(look); \
-		look /= away; \
-		tone.xyz = vec3(dot(world_n, sun_dir.xyz) * 6.0 + 0.4, log2(away * 0.85 + 0.01), world_n.y); \
-		/* Травинки тонкие: свет на них такой же, как на земле под ними. */ \
-		vec3 form = world_n; \
-		if (kind == 4.0 || kind == 15.0) form = normalize(world_n + vec3(0.0, kind == 4.0 ? 1.6 : UV.x < 15.1 ? 0.7 : 0.3, 0.0)); \
-		dim = fill_at(form, COLOR.a); \
-		beam = beam_at(form); \
-		if (kind == 15.0) beam += beam_at(-world_n) * (UV.x > 15.1 ? 0.88 : 0.55); /* парусина светится насквозь */ \
-		if (kind == 30.0) { \
-			/* Штукатурке блик не нужен: на его месте едет солнце вдоль стены, см. daub. */ \
-			gleam = vec3(dot(normalize(MODEL_MATRIX[abs(NORMAL.x) > abs(NORMAL.z) ? 2 : 0].xyz), sun_dir.xyz), dot(normalize(MODEL_MATRIX[1].xyz), sun_dir.xyz), 0.0); \
-		} else if (kind != 4.0) { \
-			gleam = gleam_at(world_n, look, COLOR.a, kind == 16.0 || kind == 26.0 || kind == 27.0 ? 4.0 : 1.0); \
-			/* Плоские дальние стены и кровли (дробь у вида) не белеют всей плоскостью: у пухлых блестит только край. */ \
-			if (fract(UV.x + 0.5) > 0.65) gleam *= 0.22; \
-			/* Листва и хвоя матовее, и блик на них своего цвета: пятно светло-зелёное, а не белое. */ \
-			if (kind > 0.5 && kind < 3.5 || kind == 15.0) gleam *= 0.45 * (0.35 + COLOR.rgb); \
-		} \
-		if (kind == 5.0) tone.x = dot(world_n, look); \
-		lit.w = fog_at(away); \
-		if (amb_light.w > 0.5) dim += fires_on(world, world_n, COLOR.a); \
-	}
+	vec3 look = CAMERA_POSITION_WORLD - world; \
+	float away = length(look); \
+	tone = vec4(dot(world_n, sun_dir.xyz) * 6.0 + 0.4, log2(away * 0.85 + 0.01), world_n.y, world.y); \
+	/* Травинки тонкие: свет на них такой же, как на земле под ними. */ \
+	vec3 form = kind == 4.0 || kind == 15.0 ? normalize(world_n + vec3(0.0, kind == 4.0 ? 1.6 : UV.x < 15.1 ? 0.7 : 0.3, 0.0)) : world_n; \
+	dim = fill_at(form, COLOR.a); \
+	beam = beam_at(form); \
+	if (kind == 15.0) beam += beam_at(-world_n) * (UV.x > 15.1 ? 0.88 : 0.55); /* парусина светится насквозь */ \
+	gleam = kind == 4.0 ? vec3(0.0) : gleam_at(world_n, look / away, COLOR.a, kind == 16.0 || kind == 26.0 || kind == 27.0 ? 4.0 : 1.0); \
+	/* Плоские дальние стены и кровли (дробь у вида) не белеют всей плоскостью: у пухлых блестит только край. */ \
+	if (fract(UV.x + 0.5) > 0.65) gleam *= 0.22; \
+	/* Штукатурке блик не нужен: на его месте едет солнце вдоль стены, см. daub. */ \
+	if (kind == 30.0) gleam = vec3(dot(normalize(MODEL_MATRIX[abs(NORMAL.x) > abs(NORMAL.z) ? 2 : 0].xyz), sun_dir.xyz), dot(normalize(MODEL_MATRIX[1].xyz), sun_dir.xyz), 0.0); \
+	/* Листва и хвоя матовее, и блик на них своего цвета: пятно светло-зелёное, а не белое. */ \
+	if (kind > 0.5 && kind < 3.5 || kind == 15.0) gleam *= 0.45 * (0.35 + COLOR.rgb); \
+	if (kind == 5.0) tone.x = dot(world_n, look) / away; \
+	lit = vec4(0.0, 0.0, 0.0, fog_at(away)); \
+	if (amb_light.w > 0.5) dim += fires_on(world, world_n, COLOR.a);

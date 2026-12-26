@@ -2059,7 +2059,7 @@ func _o_piece(q: Build.Piece) -> void:
 	if id == "brush":
 		Paint.options(self, q)
 		return
-	if id == "rag" and q.data.has("paint"):
+	if id == "rag" and (q.data.has("paint") or q.data.has("back")):
 		list.append(act(Lang.t("Смыть краску"), "rag", "scoop", 0.5, func() -> void:
 			Paint.put(q, "")
 			G.snd.at("splash1", at, -8.0), true))
@@ -2619,8 +2619,10 @@ func _o_fixture(q: Build.Piece) -> void:
 						if wait != "":
 							G.say(wait, "bad")
 							return
-						q.v.moored = not q.v.moored
-						G.snd.at("metal", q.xf.origin)))
+						if not G.folk.seize.stops(q.v):
+							wait = Weigh.order(q.v, q.v.moored)
+							if wait != "":
+								G.say(wait)))
 		"trough":
 			if Items.get_def(id).has("food") or id == "fiber":
 				list.append(act(Lang.t("Насыпать корм"), id, "put", 0.4, func() -> void:

@@ -1,73 +1,42 @@
 class_name Shade
 extends SubViewport
-## Тени: вид со стороны солнца на всё, что их бросает. Один дешёвый кадр силуэтов вместо карты глубины движка; земля берёт из него
-## одну выборку на точку. Неподвижное (слой 10: дома, деревья, суда) снимаем редко, в свою карту _still. Живое (слой 11: люди, звери,
-## падающее дерево, вещь в полёте) - каждый кадр поверх неё, поэтому тени людей идут плавно, а стоят как десяток лёгких фигур.
+## Тени: вид со стороны солнца на всё, что их бросает (слой 10). Один дешёвый кадр силуэтов вместо
+## карты глубины движка; земля берёт из него одну выборку на точку.
 
 const LAYER := 1 << 9
-const LIVE := 1 << 10
 const SPAN := 84.0  # метров по стороне
 const REACH := 33.0  # дальше тени не видно: она растаяла, см. shade_left в toon.gdshaderinc
-const SLACK := 2.5  # на сколько метров можно отойти, прежде чем снимок неподвижного понадобится заново
 
-var _still := SubViewport.new()
-var _cam: Camera3D  # снимает неподвижное
-var _eye: Camera3D  # и живое, с того же места
-var _under: MeshInstance3D  # подложка: снимок неподвижного
-var _tick := 0.0
+var _cam: Camera3D
+var _tick := 0
 var _on := true
-var _was := Vector3.INF  # где были глаза при снимке неподвижного
-var _shot := Transform3D()  # откуда он снят
-var _y0 := 0.0
-var _deck: Vehicle = null  # на чьей палубе стояли: вместе с ней едет и снимок
-var _deck_was := Transform3D()
-var _odd := false
-var _at := {}  # судно -> где оно было при прошлом снимке
+var _was := Vector3.INF  # где были глаза при прошлом снимке
 
 
 func _init() -> void:
-	_cam = _dress(_still, LAYER)
-	_still.msaa_3d = Viewport.MSAA_2X
-	add_child(_still)
-	_eye = _dress(self, LIVE)
-	_under = MeshInstance3D.new()
-	_under.mesh = QuadMesh.new()
-	_under.material_override = G.mat("shade_base")
-	_under.material_override.render_priority = Material.RENDER_PRIORITY_MIN  # сперва подложка, потом живое
-	_under.extra_cull_margin = 16000.0
-	cast(_under, true, true, true)
-	_eye.add_child(_under)
-	_under.position.z = -2.0
-
-
-static func _dress(v: SubViewport, layer: int) -> Camera3D:
-	v.size = Vector2i(1024, 1024)
-	v.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	v.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
-	v.positional_shadow_atlas_size = 0
-	# Общая чёткость картинки (scaling_3d) относилась и к картам: их рисовали мельче и растягивали лишним проходом.
-	RenderingServer.viewport_set_scaling_3d_scale(v.get_viewport_rid(), 1.0)
-	var c := Camera3D.new()
-	c.projection = Camera3D.PROJECTION_ORTHOGONAL
-	c.size = SPAN
-	c.near = 1.0
-	c.far = 260.0
-	c.cull_mask = layer
+	size = Vector2i(1024, 1024)
+	render_target_update_mode = SubViewport.UPDATE_DISABLED
+	render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	msaa_3d = Viewport.MSAA_2X
+	positional_shadow_atlas_size = 0
+	_cam = Camera3D.new()
+	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_cam.size = SPAN
+	_cam.near = 1.0
+	_cam.far = 260.0
+	_cam.cull_mask = LAYER
 	# Снимок делается в том же кадре, где сдвинута камера: со сглаживанием движения она отставала бы, и тени на ходу дрожали.
-	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
-	c.environment = env
-	v.add_child(c)
-	return c
+	_cam.environment = env
+	add_child(_cam)
 
 
 func _ready() -> void:
 	_cam.make_current()
-	_eye.make_current()
-	G.mat("shade_base").set_shader_parameter("base", _still.get_texture())
-	for m: String in Terrain.PAINTED + ["multi:built", "house", "built"]:
+	for m: String in Terrain.PAINTED + ["multi:built", "built"]:
 		G.mat(m).set_shader_parameter("shade_map", get_texture())
 
 
@@ -75,101 +44,59 @@ func setup(on: bool, side: int) -> void:
 	_on = on
 	if size.x != side:
 		size = Vector2i(side, side)
-		_still.size = size
-	_tick = 0.0
-	_under.visible = on
-	_eye.cull_mask = LIVE if on else 0
+	_tick = 0
 	if not on:
 		# Пустая карта: тени нигде нет.
 		RenderingServer.global_shader_parameter_set("shade_x", Vector4(0, 0, 0, -9.0))
 		RenderingServer.global_shader_parameter_set("shade_y", Vector4(0, 0, 0, -9.0))
+		_cam.cull_mask = 0
 		render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Каждый кадр. Карта неподвижного привязана к месту, поэтому тени деревьев и домов не дрожат, сколько бы кадров она ни простояла.
+## Снять силуэты заново. Карта привязана к месту, поэтому тени деревьев и домов не дрожат, сколько бы кадров
+## она ни простояла: через кадр её снимаем, только пока рядом кто-то движется, а в покое - четырежды реже.
 func follow(eye: Vector3, sun: Vector3) -> void:
 	if not _on:
 		return
-	var dt := get_process_delta_time()
-	_tick -= dt
-	var ride := _ride()
-	var seen := ride.affine_inverse() * eye  # на ходу судна снимок едет вместе с палубой, и отошли мы от него, только если идём по ней
-	if _tick <= 0.0 or seen.distance_squared_to(_was) > SLACK * SLACK or G.player != null and G.player.deck != _deck:
-		_shoot(eye, sun)
-		ride = Transform3D()
-	_eye.global_transform = ride * _shot
-	_aim()
-	# При частом кадре живое снимаем через один: тридцати раз в секунду теням хватает.
-	_odd = not _odd
-	if _odd or dt > 0.024 or _still.render_target_update_mode == SubViewport.UPDATE_ONCE:
-		render_target_update_mode = SubViewport.UPDATE_ONCE
-
-
-## Насколько уехала палуба с тех пор, как сделан снимок.
-func _ride() -> Transform3D:
-	return _deck.get_global_transform_interpolated() * _deck_was.affine_inverse() if is_instance_valid(_deck) and _deck.is_inside_tree() else Transform3D()
-
-
-## Снять неподвижное заново.
-func _shoot(eye: Vector3, sun: Vector3) -> void:
-	# Солнце идёт, и длинная тень едет быстрее короткой: снимаем так часто, чтобы её край сдвигался меньше чем на полточки карты.
-	_tick = 0.2 if _busy(eye) else clampf(0.88 * sun.y * sun.y, 0.2, 0.7)
+	_tick -= 1
+	if _tick > 0:
+		return
+	# Чем больше силуэтов, тем реже снимок: в городе тени людей идут шагом в четыре кадра, глаз этого не ловит.
+	var load := RenderingServer.viewport_get_render_info(get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	_tick = (2 if load < 90000 else 4 if load < 220000 else 6) if _busy(eye) else 8 if load < 220000 else 14
 	_was = eye
-	_deck = G.player.deck if G.player else null
-	if _deck:
-		_deck_was = _deck.get_global_transform_interpolated()
+	_cam.cull_mask = LAYER
 	var b := Basis.looking_at(-sun, Vector3.UP if absf(sun.y) < 0.99 else Vector3.RIGHT)
 	# Середина держится за сетку точек карты, иначе края теней дрожат на ходу.
 	var texel := SPAN / size.x
 	var c := b.inverse() * eye
 	c = b * Vector3(snappedf(c.x, texel), snappedf(c.y, texel), c.z)
-	_shot = Transform3D(b, c + sun * 130.0)
-	_cam.global_transform = _shot
+	_cam.global_transform = Transform3D(b, c + sun * 130.0)
 	# Вдоль луча берём только то, чья тень ещё не растаяла: при низком солнце в снимок попадала половина города.
-	var flat := (REACH + SLACK) * sqrt(maxf(0.0, 1.0 - sun.y * sun.y)) + 2.0
-	for k: Camera3D in [_cam, _eye]:
-		k.near = maxf(1.0, 130.0 - flat - 60.0 * absf(sun.y))  # мачты и деревья выше 60 м не бывают
-		k.far = 130.0 + flat + 40.0 * absf(sun.y)
-	_y0 = eye.y
-	_still.render_target_update_mode = SubViewport.UPDATE_ONCE
-
-
-## Рассказать шейдерам, где на карте какое место.
-func _aim() -> void:
-	var t := _eye.global_transform
-	var c := t.origin
-	var bx := t.basis.x / SPAN
-	var by := -t.basis.y / SPAN
+	var flat := REACH * sqrt(maxf(0.0, 1.0 - sun.y * sun.y)) + 2.0
+	_cam.near = maxf(1.0, 130.0 - flat - 60.0 * absf(sun.y))  # мачты и деревья выше 60 м не бывают
+	_cam.far = 130.0 + flat + 40.0 * absf(sun.y)
+	var bx := b.x / SPAN
+	var by := -b.y / SPAN
 	RenderingServer.global_shader_parameter_set("shade_x", Vector4(bx.x, bx.y, bx.z, 0.5 - bx.dot(c)))
 	RenderingServer.global_shader_parameter_set("shade_y", Vector4(by.x, by.y, by.z, 0.5 - by.dot(c)))
-	var lift := (_ride() * _was).y - _was.y if _deck else 0.0
-	RenderingServer.global_shader_parameter_set("shade_y0", _y0 + lift)
-	G.mat("shade_base").set_shader_parameter("feet", _y0 + lift - 1.6)
-
-
-## Рядом что-то неподвижное меняется: строят, рубят, проходит судно.
-func _busy(eye: Vector3) -> bool:
-	if G.player == null or G.player.hands.busy or G.flora.falling():
-		return true
-	var go := false
-	for v: Node in G.game.vehicles.get_children():
-		# По месту, а не по скорости: суда города водят по часам, скорости у них нет.
-		if v is Vehicle and v != G.player.deck and (v as Vehicle).global_position.distance_squared_to(eye) < 3600.0:
-			var id := v.get_instance_id()
-			var p := (v as Vehicle).global_position
-			go = go or p.distance_squared_to(_at.get(id, p)) > 0.0025
-			_at[id] = p
-	return go
-
-
-## Снять всё сейчас же: замерам и проверкам.
-func fresh() -> void:
-	_still.render_target_update_mode = SubViewport.UPDATE_ONCE
+	RenderingServer.global_shader_parameter_set("shade_y0", eye.y)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Бросает ли предмет тень. only - сам не виден, видна только тень. live - движется: его тень снимаем каждый кадр.
-static func cast(n: GeometryInstance3D, on: bool, only := false, live := false) -> void:
+func _busy(eye: Vector3) -> bool:
+	if G.player == null or eye.distance_squared_to(_was) > 0.0009 or G.player.hands.busy or G.flora.falling():
+		return true
+	for list: Array in [G.fauna.list if G.fauna else [], G.folk.people if G.folk else [], G.loose.get_children() if G.loose else []]:
+		for n: Variant in list:
+			if not is_instance_valid(n):
+				continue
+			if n.global_position.distance_squared_to(eye) < 625.0 and not (n is RigidBody3D and ((n as RigidBody3D).sleeping or (n as RigidBody3D).freeze)):
+				return true
+	return false
+
+
+## Бросает ли предмет тень. ONLY - сам не виден, видна только тень.
+static func cast(n: GeometryInstance3D, on: bool, only := false) -> void:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var own := LIVE if live else LAYER
-	n.layers = own if only else 1 | (own if on else 0)
+	n.layers = LAYER if only else 1 | (LAYER if on else 0)

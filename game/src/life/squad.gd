@@ -2333,7 +2333,8 @@ func command(what: String) -> String:
 				course = vessel.global_rotation.y
 			go = true
 			canvas = 1.0 if what == "go" else 0.4
-			vessel.moored = false
+			if vessel.moored:
+				Weigh.order(vessel, true)
 			var few := Complement.short(self)
 			if few != "":
 				return few
@@ -2372,8 +2373,7 @@ func command(what: String) -> String:
 			return roads()
 		"moor":
 			go = false
-			vessel.moored = not vessel.moored
-			return Lang.t("Стоим на якоре") if vessel.moored else Lang.t("Якорь поднят")
+			return Weigh.order(vessel, vessel.moored)
 		"full", "half", "furl":
 			canvas = {"full": 1.0, "half": 0.45, "furl": 0.0}[what]
 			return {"full": Lang.t("Ставим все паруса"), "half": Lang.t("Берём рифы, половина парусов"), "furl": Lang.t("Паруса убираем")}[what]

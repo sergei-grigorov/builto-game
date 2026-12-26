@@ -74,7 +74,32 @@ static func list(q: Dictionary) -> Array:
 	var c := d.belts()
 	for p: Build.Piece in w.hull:
 		p.data.merge(d.coat(p, c[0], c[1]), true)
-	return (w.hull as Array) + (w.gear as Array)
+	var out: Array = (w.hull as Array) + (w.gear as Array)
+	var line := steering(out)
+	return out if line == null else out + [line]
+
+
+## Привод руля готового судна: канаты от штурвала к баллеру. null - румпель, нет штурвала или уже проведён.
+static func steering(list_: Array) -> Build.Piece:
+	var helm: Build.Piece = null
+	var fin: Build.Piece = null
+	for p: Build.Piece in list_:
+		if p.item == "helm":
+			helm = p
+		elif p.data.get("form", "") == "rudder":
+			fin = p
+	if helm == null or fin == null or fin.data.get("tiller", false):
+		return null
+	for p: Build.Piece in [helm, fin]:
+		if not p.data.has("rid"):
+			p.data.rid = Rig.fresh()
+	for p: Build.Piece in list_:
+		if p.item == "line" and int(helm.data.rid) in [int(p.data.a[0]), int(p.data.b[0])] and int(fin.data.rid) in [int(p.data.a[0]), int(p.data.b[0])]:
+			return null
+	var a := helm.xf * Vector3(0, -0.42, 0)
+	var b := fin.xf * Vector3(-0.05, fin.size.y * 0.55, 0)
+	helm.data.wired = 1
+	return Shipwright._piece("line", Transform3D(Basis.IDENTITY, (a + b) * 0.5), Vector3(a.distance_to(b), 0.04, 0.04), {"a": [helm.data.rid, 0, -0.42, 0], "b": [fin.data.rid, -0.05, fin.size.y * 0.55, 0], "ropes": 4})
 
 
 ## Готовое судно на воде: at - место киля, как у Shipwright.spawn. Вид каталога: Whole.spawn(Kinds.order(вид), место).

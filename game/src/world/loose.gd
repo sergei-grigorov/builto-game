@@ -107,10 +107,8 @@ func _process(dt: float) -> void:
 			if b.packed.is_empty() and b._mi:
 				# Дальше тень растаяла: в снимок теней вещь не идёт.
 				var cast := b.global_position.distance_to(pp) < Shade.REACH + 3.0 + b._size.length()
-				var live: bool = not b.sleeping and not b.freeze
-				var want := (Shade.LIVE if live else Shade.LAYER) if cast else 0
-				if want != b._mi.layers & (Shade.LAYER | Shade.LIVE):
-					Shade.cast(b._mi, cast, false, live)
+				if cast != (b._mi.layers & Shade.LAYER != 0):
+					Shade.cast(b._mi, cast)
 	litter.gather(here)
 	var n := 0
 	for i in range(_far.size() - 1, -1, -1):

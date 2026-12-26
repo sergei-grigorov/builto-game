@@ -683,7 +683,7 @@ func _begin(k: Vector3i) -> Dictionary:
 	r.dirty = false
 	var painted := false
 	for id: int in r.ids:
-		if (parts[id] as Piece).data.has("paint"):
+		if (parts[id] as Piece).data.has("paint") or (parts[id] as Piece).data.has("back"):
 			painted = true
 			break
 	return {"k": k, "ids": (r.ids as Array).duplicate(), "i": 0, "groups": {}, "hewn": {}, "forms": {}, "rooms": [], "nodes": [], "painted": painted, "lod": r.lod, "clad": r.get("clad", true)}
@@ -713,12 +713,12 @@ func _gather(j: Dictionary, until: float) -> bool:
 					if not groups.has(far[0]):
 						groups[far[0]] = PackedFloat32Array()
 					groups[far[0]].append_array(_pack([far[1]], painted, Color.WHITE))
-		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != str(p.data.get("paint", "")):
+		if p.looks_xf != p.xf or p.looks_size != p.size or p.looks_mesh != p.mesh or p.item == "trough" or p.looks_paint != Build._tone(p):
 			p.looks.clear()
 			p.looks_xf = p.xf
 			p.looks_size = p.size
 			p.looks_mesh = p.mesh
-			p.looks_paint = str(p.data.get("paint", ""))
+			p.looks_paint = Build._tone(p)
 		if p.data.has("poly") or Rig.soft(p) or p.fix in ["lashed", "sling"] or p.fix == "lamp" and p.data.has("how"):
 			continue
 		if Shaped.of(p.data):
@@ -744,6 +744,21 @@ func _gather(j: Dictionary, until: float) -> bool:
 				groups[q[0]] = (q[1] as PackedFloat32Array).duplicate()
 	j.i = i
 	return i >= ids.size()
+
+
+static func _tone(p: Piece) -> String:
+	return "%s%s%s" % [p.data.get("paint", ""), p.data.get("back", ""), p.data.get("face", "")]
+
+
+## Крашеная с одной стороны деталь - две половины: лицо своим цветом, изнанка своим.
+static func _sided(out: Array, p: Piece, m: String, at: Transform3D, painted: bool) -> void:
+	var f := int(p.data.get("face", 0))
+	if not painted or f == 0 or not p.data.has("paint") and not p.data.has("back"):
+		out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
+		return
+	for front: bool in [true, false]:
+		var c := str(p.data.get("paint" if front else "back", ""))
+		out.append([Paint.half(m, f, front), _pack([at], true, Paint.over(Color(c), G.mesh(m), m) if c != "" else Color.WHITE)])
 
 
 ## Из каких моделей складывается вид детали: [имя, числа для MultiMesh]. С «~» - то, что рисует только тень.
@@ -777,6 +792,11 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 			# Каменный дом изнутри оштукатурен: голая кладка выглядела бы рисунком на ровной стене.
 			var inn := p.xf.basis.z * -float(p.data.out)
 			out.append(["p_plaster_far", _pack([Transform3D(p.xf.basis * Basis.from_scale(snug("plaster", Vector3(p.size.x, p.size.y, 0.05))), p.xf.origin + inn * (p.size.z * 0.5 - 0.005))], painted, Color.WHITE)])
+	if lod < 2 and painted and str(p.data.get("skin", "")) == "board" and p.data.has("back"):
+		# Дощатый дом обшит и изнутри: некрашеными досками.
+		var inn := Trims.clad(p.xf, p.size, {"skin": "board", "out": -int(p.data.get("out", -1))})
+		if G.has_mesh(inn[0]):
+			out.append([inn[0], _pack(inn[1], true, Paint.over(Color(str(p.data.back)), G.mesh(inn[0]), inn[0]))])
 	if p.size.y < 0.6 and p.size.z < 0.6 and not p.data.has("ring") and G.has_mesh(p.mesh + "_grout"):
 		# Кладка: вблизи в швах виден раствор, дальше камни сходятся вплотную.
 		var over := Basis.from_scale(Vector3(1.0 + 0.016 / p.size.x, 1.0 + 0.012 / p.size.y, 1.0))
@@ -787,7 +807,7 @@ func _look(p: Piece, lod: int, clad: bool, painted: bool) -> Array:
 	var skin := Build.coat(p)
 	var sm := "" if skin.is_empty() else Build.wear(skin[0], clad, lod)
 	if not sm.begins_with("p_belt") and sm != "p_ring" and not sm.begins_with("p_sign") and not p.data.has("trim"):
-		out.append([m, _pack([at], painted, Paint.tint(p, m) if painted else Color.WHITE)])
+		_sided(out, p, m, at, painted)
 	if sm == "p_course" and lod > 1:
 		out.append(["p_course0", _pack(skin[1], painted, Paint.tint(p, "p_course0") if painted else Color.WHITE)])
 	elif sm in ["p_curb", "p_course"]:
@@ -1055,7 +1075,8 @@ static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dicti
 	var out := {}
 	for k: Variant in now:
 		var p: Piece = now[k]
-		var sign_ := hash([p.data.get("cuts"), p.data.get("tips"), p.size])
+		var two: bool = p.data.has("face") and (p.data.has("paint") or p.data.has("back"))
+		var sign_ := hash([p.data.get("cuts"), p.data.get("tips"), p.size, Build._tone(p) if two else ""])
 		var q: Array = was.get(k, [])
 		if q.is_empty():
 			var n := MeshInstance3D.new()
@@ -1067,7 +1088,13 @@ static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dicti
 			q[1] = sign_
 			q[0].mesh = Notch.make(p.item, p.size, p.data.get("cuts", []), p.data.get("tips", [0.0, 0.0]))
 			q[0].transform = p.xf
-		if p.data.has("paint") or q.size() > 2:
+			if two:
+				q[0].mesh = Paint.baked(q[0].mesh, int(p.data.face), str(p.data.get("paint", "")), str(p.data.get("back", "")), "hewn" + p.item)
+		if two:
+			q[0].set_instance_shader_parameter("tint", Color.WHITE)
+			if q.size() < 3:
+				q.append(true)
+		elif p.data.has("paint") or q.size() > 2:
 			q[0].set_instance_shader_parameter("tint", Paint.over(Color(str(p.data.paint)), q[0].mesh, "hewn" + p.item) if p.data.has("paint") else Color.WHITE)
 			if q.size() < 3:
 				q.append(true)
