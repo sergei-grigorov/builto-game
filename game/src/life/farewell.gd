@@ -145,6 +145,18 @@ static func pit() -> ArrayMesh:
 	return _mesh["pit"]
 
 
+static var _dark: StandardMaterial3D
+
+
+## Глубина ямы: свет до дна не достаёт, иначе она похожа на доску, что лежит на траве.
+static func dark() -> StandardMaterial3D:
+	if _dark == null:
+		_dark = StandardMaterial3D.new()
+		_dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_dark.albedo_color = Color("241710")
+	return _dark
+
+
 static func _model(m: ArrayMesh, at: Node3D) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.mesh = m
@@ -264,7 +276,20 @@ class Rite extends Node3D:
 			_sk.set_bone_pose_rotation(_sk._idx[b], (_was[b] as Quaternion).slerp(Quaternion.from_euler(to), k))
 		if _drop < 1.0 or _deck or _wet:
 			return
-		# Лежит по склону.
+		_slope()
+		G.snd.at("thud1", global_position, -10.0)
+
+	## После загрузки: там же, так же укрыт.
+	func settle_down(at: Vector3, sewn: bool) -> void:
+		global_position = at
+		if absf(G.world.top(at.x, at.z) - at.y) < 1.2:
+			_slope()
+		if sewn:
+			_drape_over()
+		reset_physics_interpolation()
+
+	## Лежит по склону.
+	func _slope() -> void:
 		var a := global_transform * Vector3(0, 0, -0.8)
 		var b_ := global_transform * Vector3(0, 0, 0.8)
 		var ya := G.world.surface(a.x, a.z, global_position.y + 1.0)
@@ -272,7 +297,6 @@ class Rite extends Node3D:
 		if absf(ya - yb) < 1.4:
 			global_position.y = (ya + yb) * 0.5
 			_body.rotation.x = atan2(ya - yb, 1.6)
-		G.snd.at("thud1", global_position, -10.0)
 
 	## Лежит и ждёт. Двоих и копателя зовут, когда вокруг спокойно.
 	func wait(dt: float, busy: Dictionary, spare: bool) -> void:
@@ -529,6 +553,8 @@ class Rite extends Node3D:
 		if stage in ["lie", "left"]:
 			return
 		if stage in ["stand", "home"]:
+			if stage == "stand" and crew:
+				_say()  # могила уже есть: запись закрывают и тогда, когда постоять не дали
 			_put_down()
 			return
 		if stage in ["fill", "cross"]:
@@ -840,6 +866,9 @@ class Rite extends Node3D:
 		for m: ArrayMesh in [Farewell.pit(), Graves.mound(false), Graves.mound(false), Graves.cross(false)]:
 			var n := Farewell._model(m, G.folk)
 			n.visible = false
+			if _nodes.is_empty():
+				n.material_override = Farewell.dark()
+				Shade.cast(n, false)
 			_nodes.append(n)
 		var c := _nodes[3]
 		c.visible = true

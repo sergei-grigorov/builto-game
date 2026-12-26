@@ -371,6 +371,8 @@ def shoot(name):
         return window(*extra)
     live, shots = "/tmp/live_ci", "/tmp/shots"
     log = f"{shots}/{'_'.join([name, *extra]).replace('=', '')}.log"
+    keys = [w for q in extra if q.startswith("rt-") for w in ("--render-thread", q[3:])]  # «x_bury rt-separate» - с ключом движка
+    extra = [q for q in extra if not q.startswith("rt-")]
     os.makedirs(live, exist_ok=True)
     os.makedirs(shots, exist_ok=True)
     icd = sorted(glob.glob("/usr/share/vulkan/icd.d/lvp_icd*.json"))
@@ -389,7 +391,7 @@ def shoot(name):
         return False
 
     with open(log, "wb") as f:
-        p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", "--auto", "live", SEED],
+        p = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x720x24", GODOT, *keys, "--path", f"{ROOT}/game", "--audio-driver", "Dummy", "--resolution", "1600x720", "--", "--auto", "live", SEED],
                              stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
         ready = wait(600)
         t1 = time.monotonic() - t

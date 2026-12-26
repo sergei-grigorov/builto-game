@@ -10,7 +10,6 @@ var _same := ""  # «как есть»: повторяется в начале, 
 var _empty := ""
 const WALLS: Array[String] = ["house", "built", "multi:built"]
 const GOODS: Array[String] = ["solid", "solid:skin"]
-const WATERS: Array[String] = ["water:near", "water:mid", "water:far", "water:sea"]
 const PLANTS: Array[String] = ["multi", "multi:plain", "multi:grass", "leaf", "leaf:0", "leaf:1", "leaf:2", "leaf:3", "leaf:4", "multi:0", "multi:1", "multi:2", "multi:3", "multi:4"]
 
 var _steps: Array = []
@@ -100,7 +99,7 @@ func _ready() -> void:
 		[Lang.t("без неба"), func() -> Callable: return _hide([G.sky._dome])],
 		[Lang.t("земля одним цветом"), func() -> Callable: return _flat(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"]), PAINT],
 		[Lang.t("вода одним цветом"), func() -> Callable: return _bony(Water.PAINTS), PAINT],
-		[Lang.t("дно под водой одним цветом"), func() -> Callable: return _recut(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"], _bed), PAINT],
+		[Lang.t("дно под водой одним цветом"), func() -> Callable: return _recut(Terrain.PAINTED + ["terrain_far:mid", "terrain_far:far"], _bed), PAINT * 3.0],  # шесть тяжёлых красок разом
 		[_same, func() -> Callable: return Callable(), PAINT],
 		[Lang.t("постройки одним цветом"), func() -> Callable: return _flat(WALLS), PAINT],
 		[Lang.t("постройки: только вершины"), func() -> Callable: return _bony(["house", "built"]), PAINT],

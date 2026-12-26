@@ -261,7 +261,7 @@ func _physics_process(dt: float) -> void:
 
 
 func work(dt: float) -> void:
-	var off := o.over or o.gone or not is_instance_valid(ship) or ship.lost
+	var off := o.over or o.gone or Dockside.dead(o.v) or not is_instance_valid(ship) or ship.lost
 	_wait += dt
 	match _step:
 		"crew":

@@ -2026,7 +2026,7 @@ class Watch extends Brain:
 			return []
 		if not is_instance_valid(_found) or _found.is_queued_for_deletion():
 			_found = null
-			if (Engine.get_physics_frames() + q.get_instance_id()) % 30 == 0:
+			if Engine.get_physics_frames() / 3 % 10 == q.get_instance_id() % 10:  # живёт он не каждый шаг физики
 				_found = Ward.axe(q)
 			if _found == null:
 				return []

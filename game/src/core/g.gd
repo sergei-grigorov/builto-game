@@ -671,7 +671,7 @@ static func dye(n: GeometryInstance3D, k: String, v: Variant) -> void:
 
 
 static func dyed(n: GeometryInstance3D, k: String) -> Variant:
-	return n.get_meta("dye_" + k, null)
+	return n.get_meta("dye_" + k) if n.has_meta("dye_" + k) else null  # пустой ответ по умолчанию движок считает ошибкой
 
 
 ## Множество одинаковых вещей одной сеткой. Сглаживать движение каждой между шагами физики движок взялся бы из главного потока, а при

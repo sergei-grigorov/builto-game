@@ -1624,6 +1624,9 @@ func _ruins(t: Dictionary, s: Vehicle, b: Dictionary, say: bool) -> void:
 		(t.seen as Array).append(b.id)
 	if not news.has(b.id):
 		news[b.id] = {"t": snappedf(G.sky.time, 0.01), "x": roundf(b.p.x), "z": roundf(b.p.z)}
+	var deal := G.folk.freight.of_trip(t)
+	if deal:
+		G.folk.freight.cancel(deal)  # торговать не с кем: лодки не ждут груза, которого не принесут
 	t.leg = "spoil"
 	t.t = G.rng.randf_range(0.45, 0.8)
 	t.got = 0
