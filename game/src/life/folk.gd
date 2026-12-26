@@ -48,6 +48,7 @@ var trespass := Trespass.new()
 var culprit := Culprit.new()
 var enlist := Enlist.new()
 var jail := Jail.new()
+var outcry := Outcry.new()  # всё, что игрок делает не со своим: кто видел и кто что делает
 var trial := Trial.new()  # суд у старосты
 var debts := Debt.new()  # штрафы и отработка, см. Debt
 var dockside := Dockside.new()
@@ -325,6 +326,7 @@ func _exit_tree() -> void:
 func _enter_tree() -> void:
 	Dress.reset()
 	Rim.reset()
+	Chase.reset()
 	if seas.get_parent() == null:
 		add_child(seas)
 
@@ -349,6 +351,7 @@ func _process(dt: float) -> void:
 	exodus.tick(dt)
 	deeds.tick(dt)
 	trespass.tick(dt)
+	outcry.tick(dt)
 	jail.tick(dt)
 	trial.tick(dt)
 	debts.tick(dt)
@@ -467,6 +470,7 @@ func _enter(v: Dictionary) -> void:
 	if v.has("empty"):
 		fate.enter(v)
 		return
+	outcry.heal(v, gone)
 	Ages.scorch(v)
 	deeds.claim(v)
 	_shelter(v)
@@ -2094,6 +2098,9 @@ func feed(v: Dictionary, id: String, n: int, paid := false, fresh := 1.0) -> voi
 	if one <= 0.0:
 		return
 	var k := one * n
+	if not paid and outcry.honest(v, id, n) < 0.5:
+		Larder.add(v, k)
+		return  # краденое вернул: в погреб, а не в заслугу
 	var dear := Larder.dear(v)
 	var over := Larder.food(v) + k - Larder.keep(v) * Larder.eaters(v)
 	Larder.add(v, k)
