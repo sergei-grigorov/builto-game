@@ -41,8 +41,6 @@ func _start(r: Dictionary, q: Person, laid: bool) -> void:
 	o.she = r.e.w
 	G.folk.add_child(o)
 	o.take(q, laid)
-	if laid and not r.sea:
-		o.settle_down(G.vec(r.at), r.get("sewn", false))
 	_rites[r.id] = o
 	G.folk.farewell.list.append(o)
 
@@ -102,19 +100,12 @@ func ashore(from: Deck) -> void:
 
 
 func _return() -> void:
-	if list.any(func(r: Dictionary) -> bool: return r.has("trip") and not r.sea):
-		return
 	if G.folk.farewell.list.any(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Farewell.Rite).crew == s and not o is Deck and not (o as Farewell.Rite).stage in ["left", "lie"]):
 		return
 	_home = false
 	if s.sea and s.ashore and s.camp.is_empty() and is_instance_valid(s.vessel):
 		G.say(s._go_aboard(_came))
 	_came = false
-
-
-## Хоронить некого и возвращаться неоткуда.
-func idle() -> bool:
-	return list.is_empty() and not _home
 
 
 ## Есть кому похоронить.
@@ -225,7 +216,6 @@ static func _fine(o: Vector3, b: Basis) -> bool:
 
 func save() -> Array:
 	var out := []
-	var back := _home or list.any(func(r: Dictionary) -> bool: return r.has("trip") and not r.sea)
 	for r in list:
 		var o := of(r.id)
 		if o:
@@ -233,17 +223,12 @@ func save() -> Array:
 				continue  # он уже в земле или в море
 			o.note(r)
 		out.append(r.duplicate(true))
-		if not r.sea and r.has("trip"):
-			back = false  # вернутся, когда похоронят
-	if back:
-		out.append({"back": true})
 	return out
 
 
 func restore(a: Array) -> void:
-	list.assign(a.filter(func(r: Dictionary) -> bool: return not r.has("back")))
+	list.assign(a)
 	_rites.clear()
-	_home = list.size() < a.size()  # могила готова, а люди ещё на берегу
 
 
 # --- на палубе

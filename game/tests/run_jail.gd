@@ -327,6 +327,7 @@ func run(t: Node, seed_v: int) -> void:
 	t.ok(J.need() == 22.0, "норма на троих: %.0f" % J.need())
 	await Y._look(t, G.vec(J.on.at) + Vector3(0, 1.2, 0), Vector3(-6, 4.0, -8).rotated(Vector3.UP, float(J.on.yaw)), "ja_men")
 	J.on.out = false
+	J.on.erase("nab")  # и здесь: иначе вместо работы ловили бы того, кого вынес снимок
 	J.on.work = 0.0
 	_stand(J._bay())
 	P.set_physics_process(true)
@@ -392,7 +393,7 @@ func run(t: Node, seed_v: int) -> void:
 		await t.sec(1.0)
 	if not (is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said):
 		var u: Person = J._seek if is_instance_valid(J._seek) else null
-		print("    не встретили: час %.1f, жителей %d, пропуск %s, игрок %s, в %.1f м от огня, шёл %s" % [G.sky.hour(), int(v.pop), v.get("pass"), P.global_position, G.flat(P.global_position - v.p).length(), [u.pname, str(u.brain), u.state, u.global_position, u.global_position.distance_to(P.global_position), u.brain.get("_t")] if u else "никто"])
+		print("    не встретили: час %.1f, в розыске %s, старое %s, выгнан %s, слава %d, стройка %d, жителей %d, пропуск %s, игрок %s, в %.1f м от огня, шёл %s" % [G.sky.hour(), v.get("wanted"), v.get("petty"), v.get("banned"), int(v.rep), (v.queue as Array).size(), int(v.pop), v.get("pass"), P.global_position, G.flat(P.global_position - v.p).length(), [u.pname, str(u.brain), u.state, u.global_position, u.global_position.distance_to(P.global_position), u.brain.get("_t")] if u else "никто"])
 	t.ok(is_instance_valid(J._seek) and J._seek.brain is Jail.Usher and J._seek.brain._said, "встретили и не пускают")
 	P.bag.gain({"id": "coin", "n": 40})
 	P.acts.list.clear()

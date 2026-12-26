@@ -116,7 +116,13 @@ def threads(pid):
     try:
         a = busy()
         time.sleep(1)
-        return "".join(f"  поток {n}: {s}, за секунду работал {(c - a[q][2]) / os.sysconf('SC_CLK_TCK'):.2f} с, всего {c / os.sysconf('SC_CLK_TCK'):.1f} с\n" for q, (n, s, c) in busy().items() if q in a)
+        def at(q):  # ядро, вызов и адрес, на котором ждут: одинаковый адрес у двух потоков - одна и та же задвижка
+            try:
+                c = open(f"/proc/{pid}/task/{q}/syscall").read().split()
+                return f"{open(f'/proc/{pid}/task/{q}/wchan').read()} {' '.join(c[:4])}"
+            except OSError:
+                return "?"
+        return "".join(f"  поток {q} {n}: {s}, {at(q)}, за секунду работал {(c - a[q][2]) / os.sysconf('SC_CLK_TCK'):.2f} с, всего {c / os.sysconf('SC_CLK_TCK'):.1f} с\n" for q, (n, s, c) in busy().items() if q in a)
     except OSError:
         return ""
 
@@ -329,8 +335,11 @@ def window(what, seed=SEED, *more):
         if why:  # кто из потоков считает, а кто ждёт: по этому видно взаимную блокировку
             pid = subprocess.run(["pgrep", "-g", str(os.getpgid(p.pid)), "-x", os.path.basename(GODOT)], capture_output=True, text=True).stdout.split()
             with open(log, "ab") as g:
-                g.write(f"\nСНЯТ СЛУЖБОЙ: {why} на {int(time.monotonic() - t)} с, молчал {int(time.monotonic() - still)} с. Это не вылет.\n{threads(int(pid[-1])) if pid else ''}".encode())
-        code = p.poll()
+                g.write(f"\nСНЯТ СЛУЖБОЙ: {why} на {int(time.monotonic() - t)} с, молчал {int(time.monotonic() - still)} с. Это не вылет.\n{threads(int(pid[-1])) if pid else ''}Signal 11 ниже послан нами, это не вылет.\n".encode())
+            if pid:
+                os.kill(int(pid[-1]), signal.SIGSEGV)  # на прощание движок печатает, где стоял скрипт
+                time.sleep(15)
+        code = p.poll() if not why else None
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:
@@ -339,7 +348,7 @@ def window(what, seed=SEED, *more):
     for q in pics if "~" in more else []:
         os.rename(q, f"{shots}/{name}_{os.path.basename(q)}")
     text = open(log, encoding="utf-8", errors="replace").read()
-    end = f"итог {what}" in text and not why
+    end = ("мир открыт снова" if what == "menu" else f"итог {what}") in text and not why
     if code not in (0, None):
         with open(log, "ab") as g:
             g.write(f"\nКОД ВЫХОДА {code}\n".encode())

@@ -277,9 +277,6 @@ func _bank(close: bool) -> void:
 		var to := by + o.normalized() * (v._wide * 0.5 + 4.5)
 		v.global_transform = Transform3D(Basis(Vector3.UP, atan2(o.x, o.z) + PI * 0.5), Vector3(to.x, v.global_position.y, to.z))
 		v.freeze = true
-		G.player.set_physics_process(false)
-		await T.sec(2.0)
-		G.player.set_physics_process(true)
 		G.player.global_position = v.global_transform * (Mate.on_deck(v, Vector3.ZERO) + Vector3(0, 0.4, 0))
 		await T.sec(3.0)
 	var had := G.folk.graves.lone.size()
@@ -290,9 +287,6 @@ func _bank(close: bool) -> void:
 	var r := await _through(s, "rest", 200.0)
 	T.ok(r.ok, "зашит и ждёт: %s" % str(r.saw))
 	T.ok(await T.till(func() -> bool: return str(s.burial.list[0].get("ask", "")) == "wait", 120.0), "старший спросил")
-	if s.burial.list[0].get("ask", "") != "wait":
-		var o := s.burial.of(id) as Burial.Deck
-		print("      ответ «%s», палуба игрока %s, свои %s, доклад %s, пауза %.0f, берег %s, поиск %s" % [s.burial.list[0].get("ask", ""), G.player.deck == v, Report.mine() == s, G.folk.report.now.get("key", "-"), G.folk.report._calm, o._land.near() if o and o._land else "-", o._land.seek if o and o._land else "-"])
 	T.ok(await T.till(func() -> bool: return G.folk.report.now.get("step", "") == "say" and str(G.folk.report.now.key).begins_with("burial"), 60.0), "подошёл и ждёт ответа")
 	G.player.acts.list.clear()
 	G.folk.report.hail(G.player.acts)

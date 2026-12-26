@@ -64,7 +64,6 @@ occlusion_culling/bvh_build_quality=0
 occlusion_culling/occlusion_rays_per_thread=1024
 occlusion_culling/jitter_projection=true
 shader_compiler/shader_cache/enabled=true
-driver/threads/thread_model.android=2
 
 [shader_globals]
 
