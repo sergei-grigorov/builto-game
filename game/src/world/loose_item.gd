@@ -62,8 +62,7 @@ func setup(s: Dictionary, size: Vector3) -> void:
 	var mi := G.item_model(s, self)
 	_mi = mi
 	if s.has("tips"):
-		mi.mesh = Notch.make(s.id, size, [], s.tips)
-		mi.scale = Vector3.ONE
+		Notch.dress(mi, s.id, size, [], s.tips)
 	if d.get("heavy", false):
 		# Валун катится и бьёт: форма по самой модели, задевает и живых.
 		var c := mi.mesh.get_aabb()
@@ -163,6 +162,25 @@ func crack(power: float, at: Vector3) -> bool:
 	return true
 
 
+var _slip: Array = []  # выкатывается из стены: [откуда, на сколько, сколько ещё шагов ждать]
+
+
+## Выкатиться из стены: пока бревно не вышло на свою толщину, соседние венцы его не держат.
+func slip_out(thick: float) -> void:
+	_slip = [global_position, thick * 1.15, 60]
+	collision_mask &= ~G.LAYER_BUILD
+	gravity_scale = 0.1
+
+
+func _slide() -> void:
+	_slip[2] -= 1
+	if G.flat(global_position - (_slip[0] as Vector3)).length() < float(_slip[1]) and int(_slip[2]) > 0:
+		return
+	_slip = []
+	collision_mask |= G.LAYER_BUILD
+	gravity_scale = 1.0
+
+
 ## Показать зарубку на лежащем бревне.
 func hew(at: Vector3, saw: bool, k: float) -> void:
 	# У каждой зарубки своя глубина: в этом месте бревно всё тоньше, а начатое рядом никуда не девается.
@@ -172,8 +190,7 @@ func hew(at: Vector3, saw: bool, k: float) -> void:
 
 func _hewn() -> void:
 	G.loose.litter.out(self)
-	_mi.mesh = Notch.make(st.id, _size, _cut.get("cuts", []), st.get("tips", [0.0, 0.0]))
-	_mi.scale = Vector3.ONE
+	Notch.dress(_mi, st.id, _size, _cut.get("cuts", []), st.get("tips", [0.0, 0.0]))
 
 
 ## Глубина зарубки под рукой: по ней видно, сколько осталось рубить.
@@ -271,6 +288,8 @@ func let_go() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if not _slip.is_empty():
+		_slide()
 	if towed and rolled:
 		if not Haul.step(self, dt) and towed:
 			let_go()

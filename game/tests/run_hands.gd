@@ -117,7 +117,7 @@ func _board(t: Node, s: Vector3) -> void:
 			h.helm = true
 			h.trip = {"leg": "stay", "to": "", "from": "", "stuck": 0.0}
 			h.at = Vector3(0, 0.05, 0.22 * v._len)
-			Brain.spawn(G.folk.around(s, 1, true)[0], 10, "trader", v.global_position, h)
+			Brain.spawn(G.folk.around(s, 1, true)[0], 10, "trader", v.global_position, h, true)
 		await t.sec(3.0)
 		for hand: String in ["", "axe_stone"]:
 			_hand(hand)

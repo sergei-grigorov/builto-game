@@ -423,7 +423,7 @@ func _mates(t: Node) -> void:
 	await _home(t)
 	pal.rep = 60
 	for i in 6:
-		var q := Brain.spawn(pal, i, "builder", G.player.global_position + Vector3(-2.0 + i * 0.8, 0.3, 2.5), Brain.new())
+		var q := Brain.spawn(pal, i, "builder", G.player.global_position + Vector3(-2.0 + i * 0.8, 0.3, 2.5), Brain.new(), true)
 		q.brain = null
 		pal.pop = 12
 		F.squad.hire(q)

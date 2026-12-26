@@ -20,7 +20,6 @@ var _met := false
 
 func _init() -> void:
 	polite = true
-	walks = true
 
 
 ## Раз в несколько секунд: у кого из соседей беда и не пора ли просить.

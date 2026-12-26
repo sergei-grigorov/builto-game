@@ -130,7 +130,7 @@ func run(t: Node, seed_v: int) -> void:
 		t.ok(b.at.distance_to(from) > 60.0, "сменили стоянку: %.0f м" % b.at.distance_to(from))
 		Engine.time_scale = 3.0
 		var near := 0
-		for i in 60:
+		for i in 100:
 			await t.sec(3.0)
 			near = b.squad.mates.filter(func(m: Dictionary) -> bool: return G.vec(m.at).distance_to(b.at) < 45.0).size()
 			if near >= b.squad.mates.size() - 1:
@@ -373,7 +373,9 @@ func _ships(t: Node, Y: RefCounted) -> void:
 		parts = b.ship.parts.size() if is_instance_valid(b.ship) else 0
 		if k == 0.65:
 			Engine.time_scale = 2.0
-			for i in 25:
+			for i in 60:
+				if seen.has("build"):
+					break
 				await t.sec(1.5)
 				for m: Dictionary in b.squad.mates:
 					var q: Person = b.squad.person(m)

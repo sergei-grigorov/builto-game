@@ -722,7 +722,7 @@ func _strangers(c: Crewed, h: Hand, d: float, me: Vector3) -> void:
 	b.turn = h.yaw
 	b.doing = {"haul": "haul", "bail": "bail", "swing": "mend", "sew": "sew"}.get(h.pose, "")
 	b.rest = "sleep" if h.pose == "sleep" else "sit" if h.pose in ["sit", "eat", "sew"] else ""
-	var q := Brain.spawn(G.folk.villages[h.m.village], int(h.m.index), "sailor", c.v.global_transform * h.at, b)
+	var q := Brain.spawn(G.folk.villages[h.m.village], int(h.m.index), "sailor", c.v.global_transform * h.at, b, true)
 	q.pname = h.m.name
 	q.hover = 0.0
 	q.global_position = c.v.global_transform * h.at
@@ -759,7 +759,7 @@ func wake(c: Crewed, h: Hand) -> Person:
 	b.m = h.m
 	b.s = s
 	b.ship = c.v
-	var q := Brain.spawn(G.folk.villages[h.m.village], int(h.m.index), str(h.m.work), c.v.global_transform * h.at, b)
+	var q := Brain.spawn(G.folk.villages[h.m.village], int(h.m.index), str(h.m.work), c.v.global_transform * h.at, b, true)
 	b.ghost = false
 	q.pname = h.m.name
 	b.post = {"at": h.at, "yaw": h.yaw}
