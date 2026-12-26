@@ -14,7 +14,7 @@ func tone() -> void:
 	for n: Node in find_children("*", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
 		if m.material_override == G.mat("solid"):
-			m.set_instance_shader_parameter("tint", Paint.over(Color(str(piece.data.paint)), m.mesh, "door") if piece.data.has("paint") else Color.WHITE)
+			G.dye(m, "tint", Paint.over(Color(str(piece.data.paint)), m.mesh, "door") if piece.data.has("paint") else Color.WHITE)
 
 
 func setup(p: Build.Piece) -> void:

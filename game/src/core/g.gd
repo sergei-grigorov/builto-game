@@ -663,6 +663,33 @@ static func icon(id: String) -> Texture2D:
 	return _icons[id]
 
 
+## Краска или другая настройка узла для шейдера, и память о ней. Спросить её обратно у видеосервера - значит ждать, пока он
+## дорисует кадр, поэтому спрашивают у нас: dyed отдаёт пусто, если не красили.
+static func dye(n: GeometryInstance3D, k: String, v: Variant) -> void:
+	n.set_instance_shader_parameter(k, v)
+	n.set_meta("dye_" + k, v)
+
+
+static func dyed(n: GeometryInstance3D, k: String) -> Variant:
+	return n.get_meta("dye_" + k, null)
+
+
+## Множество одинаковых вещей одной сеткой. Сглаживать движение каждой между шагами физики движок взялся бы из главного потока, а при
+## отдельном потоке отрисовки так нельзя: данные пропали бы. Нам это и не нужно: вещи стоят, а всё множество плывёт вместе с хозяином.
+static func many() -> MultiMeshInstance3D:
+	var n := MultiMeshInstance3D.new()
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return n
+
+
+## Слой надписей и кнопок. Их движок тоже сглаживал бы из главного потока, и на том же списке споткнулись бы оба.
+static func sheet(layer: int) -> CanvasLayer:
+	var n := CanvasLayer.new()
+	n.layer = layer
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return n
+
+
 static func model(name: String, parent: Node, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh(name)
@@ -698,7 +725,7 @@ static func item_model(st: Dictionary, parent: Node, shadow := true) -> MeshInst
 	var k: float = d.get("dark", 1.0)
 	if k < 1.0:
 		k = lerpf(k, 1.0, 0.45)
-		mi.set_instance_shader_parameter("tint", Color(k, k * 0.90, k * 0.80))
+		dye(mi, "tint", Color(k, k * 0.90, k * 0.80))
 	if d.has("part") and not d.part.get("real", false) and str(d.m).begins_with("p_"):
 		var s: Vector3 = d.part.size
 		if st.has("l"):
