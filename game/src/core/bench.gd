@@ -78,7 +78,6 @@ func _ready() -> void:
 			return func() -> void: G.sky.apply_quality()],
 		[Lang.t("без интерфейса"), func() -> Callable: return _hide([G.hud.pad])],
 		[Lang.t("без заслонов"), _bared],
-		[Lang.t("прежний порядок рисования"), _backwards],
 		[Lang.t("сетки вчетверо грубее"), func() -> Callable:
 			get_viewport().mesh_lod_threshold = 4.0
 			return func() -> void: get_viewport().mesh_lod_threshold = 1.0],
@@ -230,16 +229,6 @@ func _still() -> Callable:
 		for n: Variant in off:
 			if is_instance_valid(n):
 				n.set_physics_process(true)
-
-
-## Как рисовалось прежде: сперва даль, потом земля, вещи и руки. Закрытое при этом красится зря, если видеочип сам его не отсеет.
-static func _backwards() -> Callable:
-	var turn := func() -> void:
-		for m: ShaderMaterial in G._mats.values():
-			if absi(m.render_priority) in [10, 20, 30, 40]:
-				m.render_priority = -m.render_priority
-	turn.call()
-	return turn
 
 
 ## Что за стенами - тоже рисовать.
