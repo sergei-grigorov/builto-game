@@ -1628,12 +1628,14 @@ func _dig(at: Vector3, n: Vector3, hard: float, pw: float) -> void:
 	var p := G.player
 	var k := hand_kind()
 	var r: float = {"shovel": 0.52, "pick": 0.46}.get(k, 0.36) * (1.0 + (pw - 1.0) * 0.10)
-	if k == "" and BuiltoWorld.material_hardness(G.world.material(at - n * 0.06)) > 0.12:
-		r = 0.27  # плотное выскребают горстями
 	var c := at - n * r * 0.42
 	# Ровный пол удобнее рваного: вниз копаем чуть плоско.
 	G.folk.graves.mine = true
 	var d := G.terrain.dig(c, r, hard, 1.0 if n.y < 0.6 else 1.15)
+	# Точки земли стоят через полметра: малая горсть между ними не снимала ничего, и яма дальше не углублялась.
+	while Array(d.removed).max() <= 0.02 and int(d.get("blocked", 0)) == 0 and r < 0.6:
+		r += 0.09
+		d = G.terrain.dig(at - n * r * 0.42, r, hard, 1.0 if n.y < 0.6 else 1.15)
 	G.folk.graves.mine = false
 	_tire({"shovel": 1.1, "pick": 1.8}.get(k, 1.5))
 	p.bag.wear_hand()

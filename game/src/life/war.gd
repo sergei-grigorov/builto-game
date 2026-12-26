@@ -420,6 +420,9 @@ class Warrior extends Brain:
 	var _vain := 0  # стрелы подряд, от которых цели ничего не сделалось
 	var _was := 0.0  # здоровье цели при прошлом выстреле
 
+	func _init() -> void:
+		walks = true
+
 	func setup(v: Dictionary, i: int) -> void:
 		var t := Folk.tier(v)
 		bow = i % 3 == 1

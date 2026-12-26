@@ -68,7 +68,21 @@ func run(t: Node, seed_v: int) -> void:
 		for i in 60:
 			var y: float = G.world.top(o.x, o.z)
 			P.acts._dig(Vector3(o.x, y, o.z), Vector3.UP, 0.2, 0.6)
+			P.energy = 100.0
 		t.ok(y0 - G.world.top(o.x, o.z) > 1.2, "руками за 60 горстей: яма %.2f м" % (y0 - G.world.top(o.x, o.z)))
+		for i in 3:
+			var y: float = G.world.top(o.x, o.z)
+			var d: Dictionary = G.terrain.dig(Vector3(o.x, y - 0.2, o.z), 0.5, 0.2, 1.0)
+			print("    дно ", snappedf(y, 0.01), ", снято ", Array(d.removed).max(), ", не далось ", d.blocked, ", под ним ", range(1, 6).map(func(k: int) -> int: return G.world.material(Vector3(o.x, y - k * 0.2, o.z))), ", вода ", G.water.level(Vector3(o.x, y, o.z)))
+		# В любом месте между точками земли яма должна углубляться.
+		var worst := INF
+		for k in 9:
+			var q := o + Vector3(6.0 + 2.0 * (k % 3) + 0.17 * (k % 3), 0, 2.0 * (k / 3) + 0.17 * (k / 3))
+			var h: float = G.world.top(q.x, q.z)
+			for i in 30:
+				P.acts._dig(Vector3(q.x, G.world.top(q.x, q.z), q.z), Vector3.UP, 0.2, 0.6)
+			worst = minf(worst, h - G.world.top(q.x, q.z))
+		t.ok(worst > 0.8, "девять ям по 30 горстей: самая мелкая %.2f м" % worst)
 		P.acts.list.clear()
 		P.acts._dig_option(o, Vector3.UP, 4)
 		P.set_physics_process(true)
@@ -246,9 +260,11 @@ func _doorway(t: Node, v: Dictionary) -> void:
 		G.loose.spawn({"id": "log", "n": 1}, Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), mid + Vector3(0, i * 0.35, 0)), Vector3.ZERO)
 	await t.sec(2.5)
 	var had := _logs().size()
-	var o: Array = Heap.options_at("log", _logs()[-1].global_position)
 	P.bag.gain({"id": "axe_stone", "n": 1})
-	o = Heap.options_at("log", _logs()[-1].global_position)
+	var near := _logs()
+	near.sort_custom(func(a: LooseItem, b: LooseItem) -> bool: return a.global_position.distance_to(mid) < b.global_position.distance_to(mid))
+	var o: Array = Heap.options_at("log", near[0].global_position)
+	print("    куча ", near[0].global_position.distance_to(mid), " м от места, ", o.size(), " дел")
 	var keel: Dictionary = o.filter(func(x: Dictionary) -> bool: return x.st.id == "keel")[0]
 	await Heap.build(keel)
 	await t.sec(1.0)
