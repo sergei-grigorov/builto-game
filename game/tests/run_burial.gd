@@ -1,6 +1,6 @@
 extends RefCounted
 ## Своих не бросают. Арг: l - погиб в глуши, хоронит отряд; o - двое и мало рук; d - погиб на палубе, в море; p - игрок один;
-## b - с рейда на берег: вопрос, шлюпка, могила, возврат; g - берег вплотную, по сходням; n - капитан молчит, утром в море; c - на чужом судне;
+## b - с рейда на берег: вопрос, шлюпка, могила, возврат; g - берег вплотную, по сходням; r - то же, а капитан ждёт на берегу; n - капитан молчит, утром в море; c - на чужом судне;
 ## s - запись посреди похорон, на суше и на палубе; f - игрок ушёл, вдали похоронили по часам.
 
 var T: Node
@@ -20,7 +20,7 @@ func run(t: Node, seed_v: int) -> void:
 	R.Y = Y
 	R.vil = G.folk.around(G.player.global_position, 1)[0]
 	var a := OS.get_cmdline_user_args()
-	var only: String = a[3] if a.size() > 3 else "lodpsfbgnc"
+	var only: String = a[3] if a.size() > 3 else "lodpsfbgrnc"
 	for c in only:
 		match c:
 			"l":
@@ -39,6 +39,8 @@ func run(t: Node, seed_v: int) -> void:
 				await _bank(false)
 			"g":
 				await _bank(true)
+			"r":
+				await _bank(true, true)
 			"n":
 				await _silent()
 			"c":
@@ -259,7 +261,7 @@ func _drop(s: Squad) -> void:
 
 
 ## Велели на берег: тело несут с судна, хоронят на суше, и все возвращаются. close - судно стоит у самого берега.
-func _bank(close: bool) -> void:
+func _bank(close: bool, wait := false) -> void:
 	print("  на берег, ", "по сходням" if close else "шлюпкой")
 	var s: Squad = await _ship()
 	G.sky.time = floorf(G.sky.time) + 1.0 + 9.0 / 24.0
@@ -279,9 +281,17 @@ func _bank(close: bool) -> void:
 		v.freeze = true
 		G.player.set_physics_process(false)
 		await T.sec(2.0)
+		if wait:
+			G.player.deck = null
+			var dry := by - o.normalized() * 2.0
+			G.player.global_position = Vector3(dry.x, G.world.top(dry.x, dry.z) + 0.3, dry.z)
+		else:
+			G.player.global_position = v.global_transform * (Mate.on_deck(v, Vector3.ZERO) + Vector3(0, 0.2, 0))
+			G.player.deck = v
+		G.player._was_deck = v.global_transform  # судно переставили мы, а не волны: игрока за ним не уносит
 		G.player.set_physics_process(true)
-		G.player.global_position = v.global_transform * (Mate.on_deck(v, Vector3.ZERO) + Vector3(0, 0.4, 0))
 		await T.sec(3.0)
+		T.ok((G.player.deck == v) != wait, "игрок %s" % ("на берегу" if wait else "на палубе"))
 	var had := G.folk.graves.lone.size()
 	var n := s.mates.size()
 	var got := _kill(s, s.mates.find(s.mates.filter(func(m: Dictionary) -> bool: return s._aboard(s.person(m)) and m.role != "helm")[0]))
@@ -293,9 +303,13 @@ func _bank(close: bool) -> void:
 	if s.burial.list[0].get("ask", "") != "wait":
 		var o := s.burial.of(id) as Burial.Deck
 		print("      ответ «%s», палуба игрока %s, свои %s, доклад %s, пауза %.0f, берег %s, поиск %s" % [s.burial.list[0].get("ask", ""), G.player.deck == v, Report.mine() == s, G.folk.report.now.get("key", "-"), G.folk.report._calm, o._land.near() if o and o._land else "-", o._land.seek if o and o._land else "-"])
-	T.ok(await T.till(func() -> bool: return G.folk.report.now.get("step", "") == "say" and str(G.folk.report.now.key).begins_with("burial"), 60.0), "подошёл и ждёт ответа")
-	G.player.acts.list.clear()
-	G.folk.report.hail(G.player.acts)
+	if wait:
+		G.player.acts.list.clear()
+		Landfall.hail(G.player.acts)
+	else:
+		T.ok(await T.till(func() -> bool: return G.folk.report.now.get("step", "") == "say" and str(G.folk.report.now.key).begins_with("burial"), 60.0), "подошёл и ждёт ответа")
+		G.player.acts.list.clear()
+		G.folk.report.hail(G.player.acts)
 	var say := G.player.acts.list.filter(func(a: Dictionary) -> bool: return Lang.like(a.n, "На берег"))
 	T.ok(say.size() == 1, "есть ответ «На берег»")
 	if say.is_empty():

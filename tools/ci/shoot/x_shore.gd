@@ -22,14 +22,14 @@ func go(t: Node, _f: Vector3, Y: RefCounted) -> void:
 		G.sky.time = floorf(G.sky.time) + 1.36
 		var o: Person = null
 		for m: Dictionary in c.mates:
-			if m.role != "helm" and c.person(m) and c._aboard(c.person(m)):
+			if not m.role in ["helm", "look"] and c.person(m) and c._aboard(c.person(m)):
 				o = c.person(m)
 		if o == null:
 			break
 		o.hurt(999.0, o.global_position, null)
 		var id: int = c.burial.list[-1].id
 		c.burial.list[-1].ask = what
-		await film.rite(func() -> Farewell.Rite: return c.burial.of(id), what, 420 if what == "sea" else 700)
+		await film.rite(func() -> Farewell.Rite: return c.burial.of(id), what, 900 if what == "sea" else 1500)
 		print("ГОТОВ ", what)
 	var k := Skipper.new()
 	G.folk.add_child(k)

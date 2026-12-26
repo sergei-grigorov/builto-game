@@ -12,6 +12,7 @@ var s: Squad
 var list: Array[Dictionary] = []  # {id, m, e, sea, at - в мире или в осях судна, yaw, sewn, t}
 var _rites := {}  # id -> Rite
 var _home := false  # похоронили на берегу: пора назад на судно
+var _foot := Vector3.INF  # сошли по сходням: где они касаются земли
 var _came := false  # и игрок плыл с ними
 
 
@@ -77,7 +78,9 @@ func of(id: int) -> Farewell.Rite:
 func over(r: Dictionary) -> void:
 	list.erase(r)
 	_rites.erase(r.get("id", -1))
-	_home = _home or r.has("trip") and not r.sea
+	if r.has("trip") and not r.sea:
+		_home = true
+		_foot = G.vec(r.foot) if r.has("foot") else Vector3.INF
 
 
 ## Доску с телом вынесли на берег: дальше обычные проводы на суше.
@@ -101,6 +104,19 @@ func ashore(from: Deck) -> void:
 	from.queue_free()
 
 
+## Назад той же доской, что и сошли.
+func _by_gang() -> void:
+	s.ashore = false
+	s.goal = {}
+	for m: Dictionary in s.mates:
+		m.erase("watch")
+		var q := s.person(m)
+		if q and not s._aboard(q):
+			s._free(q)
+			(q.brain as Mate).gang = {"ship": s.vessel, "on": true, "p": _foot}
+	G.say(Lang.t("Все на борт, по сходням!"))
+
+
 func _return() -> void:
 	if list.any(func(r: Dictionary) -> bool: return r.has("trip") and not r.sea):
 		return
@@ -108,7 +124,11 @@ func _return() -> void:
 		return
 	_home = false
 	if s.sea and s.ashore and s.camp.is_empty() and is_instance_valid(s.vessel):
-		G.say(s._go_aboard(_came))
+		if _foot != Vector3.INF and _foot.distance_to(s.vessel.global_position) < s.vessel._len * 0.5 + 12.0:
+			_by_gang()
+		else:
+			G.say(s._go_aboard(_came))
+	_foot = Vector3.INF
 	_came = false
 
 
@@ -236,13 +256,18 @@ func save() -> Array:
 		if not r.sea and r.has("trip"):
 			back = false  # вернутся, когда похоронят
 	if back:
-		out.append({"back": true})
+		out.append({"back": true, "foot": G.arr(_foot) if _foot != Vector3.INF else []})
 	return out
 
 
 func restore(a: Array) -> void:
 	list.assign(a.filter(func(r: Dictionary) -> bool: return not r.has("back")))
 	_rites.clear()
+	Landfall._call = {}
+	_foot = Vector3.INF
+	for r: Dictionary in a:
+		if r.has("back") and not (r.get("foot", []) as Array).is_empty():
+			_foot = G.vec(r.foot)
 	_home = list.size() < a.size()  # могила готова, а люди ещё на берегу
 
 

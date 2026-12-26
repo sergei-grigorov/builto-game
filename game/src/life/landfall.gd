@@ -89,20 +89,49 @@ func craft() -> bool:
 
 
 var _bank := Vector3.INF
-var _bank_at := Vector3.INF  # откуда его высматривали
+var _touch := Vector3.INF  # земля у самого борта: туда дотянутся сходни
+var _pier := false  # стоит у причала
+var _bank_at := Vector3.INF  # откуда их высматривали
 
 
 func near() -> Vector3:
-	var c := d.crew.vessel.global_position
-	if _bank_at == Vector3.INF or _bank_at.distance_to(c) > 5.0:
+	var v := d.crew.vessel
+	var c := v.global_position
+	if _bank_at == Vector3.INF or _bank_at.distance_to(c) > 3.0:
 		_bank_at = c
 		_bank = d.crew.bank()
+		_touch = _beside(v)
+		if _touch != Vector3.INF:
+			_bank = _touch
+		_pier = _bank != Vector3.INF and not _berth().is_empty()
 	return _bank
 
 
-func _close(p: Vector3) -> bool:
+## Причал или набережная у борта: см. Freight.berth.
+func _berth() -> Dictionary:
 	var v := d.crew.vessel
-	return p.distance_to(v.global_position) < v._wide * 0.5 + 6.0
+	var town := G.folk.at(v.global_position, 420.0, true)
+	return Freight.berth(town, v) if not town.is_empty() else {}
+
+
+## Сухое место в нескольких шагах от борта, ближнее первым.
+static func _beside(v: Vehicle) -> Vector3:
+	for i in range(1, 12):
+		for side: float in [1.0, -1.0]:
+			for z: float in [0.0, -0.15, 0.15, -0.3, 0.3]:
+				var p := v.global_transform * Vector3(side * (v._wide * 0.5 + i * 0.5), 0, z * v._len)
+				if G.world.water_level(p.x, p.z) > -900.0:
+					continue
+				var o := (p - v.global_position) * Vector3(1, 0, 1)
+				p += o.normalized() * 0.8
+				p.y = G.world.top(p.x, p.z)
+				if absf(p.y - v.global_position.y) < 3.0:
+					return p
+	return Vector3.INF
+
+
+func _close(p: Vector3) -> bool:
+	return _touch != Vector3.INF and p == _touch or _pier
 
 
 ## Ближний берег, у которого судну хватит воды: {at - где встать}. Работает в потоке.
@@ -138,13 +167,45 @@ static func haven(c: Vector3, need: float) -> Dictionary:
 func _ask() -> void:
 	var s := d.crew
 	var text := Lang.t("Капитан, на палубе лежит %s. Похороним на берегу или в море?") % d.who
-	if G.folk.report.tell(s, "burial %d" % int(d.rec.id), text, false, [[Lang.t("На берег"), func() -> void: decide("shore")], [Lang.t("В море"), func() -> void: decide("sea")]]):
+	var acts := [[Lang.t("На берег"), func() -> void: decide("shore")], [Lang.t("В море"), func() -> void: decide("sea")]]
+	if G.folk.report.tell(s, "burial %d" % int(d.rec.id), text, false, acts):
 		d.rec.ask = "wait"
+	elif Report.mine() != s and G.player.active and not G.player.dead and G.player.global_position.distance_to(s.vessel.global_position) < HEAR + s.vessel._len * 0.5:
+		# Капитан на причале или на берегу рядом: старший окликает его с палубы.
+		d.rec.ask = "wait"
+		_call = {"acts": acts, "ship": s.vessel, "until": Time.get_ticks_msec() + 40000}
+		for m: Dictionary in s.mates:
+			var q := s.person(m)
+			if q and s._aboard(q) and q.state != "sleep" and (m.get("cap", false) or is_same(m, s.mates[-1])):
+				q.wave()
+				G.snd.say(q, "hi", 4.0)
+				break
+		G.say(Lang.t("%s с палубы: %s") % [Voyage._voice(s), text])
+
+
+const HEAR := 30.0  # м от борта: докричаться можно
+static var _call := {}  # окликнули и ждут ответа: {acts, ship, until}
+
+
+## Ответы на оклик с палубы: см. Harbor.hail.
+static func hail(a: Acts) -> void:
+	if _call.is_empty():
+		return
+	if Time.get_ticks_msec() > int(_call.until) or not is_instance_valid(_call.ship):
+		_call = {}
+		return
+	if G.player.global_position.distance_to((_call.ship as Vehicle).global_position) > 60.0:
+		return
+	for q: Array in _call.acts:
+		a.list.append(Acts.act(q[0], "@talk", "", 0.0, func() -> void:
+			_call = {}
+			(q[1] as Callable).call()))
 
 
 ## Ответ капитана относится ко всем, кто сейчас лежит на палубе.
 func decide(what: String) -> void:
 	var s := d.crew
+	_call = {}
 	for r: Dictionary in s.burial.list:
 		if r.sea and str(r.get("ask", "")) in ["", "wait"]:
 			r.ask = what
@@ -233,6 +294,8 @@ func start() -> bool:
 		m.job = "stay"
 		m.post = G.arr(at)
 	d.rec.trip = true
+	if not way.is_empty():
+		d.rec.foot = G.arr(way[1])
 	_edge(way)
 	var part := ["front", "rear"]
 	for i in men.size() - 2:
@@ -245,15 +308,12 @@ func start() -> bool:
 ## Дорога с палубы ногами: причал рядом или берег вплотную. Пусто - только шлюпкой.
 func _gate() -> Array:
 	var v := d.crew.vessel
-	var town := G.folk.at(v.global_position, 420.0, true)
-	if not town.is_empty():
-		var g := Freight.berth(town, v)
-		if not g.is_empty():
-			var out := [v.global_transform * (g.rail as Vector3), g.foot]
-			var back := (g.root as Array).duplicate()
-			back.reverse()
-			return out + back
-	if not _close(at):
+	var g := _berth()
+	if not g.is_empty():
+		var back := (g.root as Array).duplicate()
+		back.reverse()
+		return [v.global_transform * (g.rail as Vector3), g.foot] + back
+	if _touch == Vector3.INF:
 		return []
 	var o := v.global_transform.affine_inverse() * at
 	var side := 1.0 if o.x >= 0.0 else -1.0
@@ -376,6 +436,7 @@ func cancel() -> void:
 		for m: Dictionary in s.mates:
 			m.erase("watch")
 	d.rec.erase("trip")
+	d.rec.erase("foot")
 	road.clear()
 	_walked = 0.0
 
