@@ -59,7 +59,8 @@ func go(t: Node, f: Vector3, Y: RefCounted) -> void:
 	await t.stand(o + Vector3(6, 0.4, 0))
 	var P := G.player
 	P.set_physics_process(false)
-	P.global_position = t.ground(o.x + 6 + k * 0.5, o.z) + Vector3(0, 0.1, 0)
+	for k in 40:
+		P.global_position = t.ground(o.x + 6 + k * 0.5, o.z) + Vector3(0, 0.1, 0)
 		await t.sec(0.17)
 	P.yaw = PI * 0.5
 	P.global_position += Vector3(4, 3.5, 5)
