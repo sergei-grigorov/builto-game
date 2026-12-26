@@ -1050,6 +1050,40 @@ func _reveal(k: Vector3i) -> void:
 		_veil(q, true)
 
 
+static var _carved: Dictionary = {}  # метка рубленой детали -> сетка
+
+
+static func _carve_key(p: Piece) -> int:
+	return hash([p.item, p.data.get("cuts"), p.data.get("tips"), p.size])
+
+
+## Готовы ли сетки рубленых деталей участка. Вырезать полсотни брёвен в одном кадре - рывок, поэтому режет поток.
+func _carve(j: Dictionary) -> bool:
+	if j.has("carving"):
+		return j.carving.done
+	var had: Dictionary = _regions[j.k].get("hewn", {})
+	var list := []
+	for k: Variant in j.hewn:
+		var p: Piece = j.hewn[k]
+		if not had.has(k) and not _carved.has(_carve_key(p)):
+			list.append([_carve_key(p), p.item, p.size, (p.data.get("cuts", []) as Array).duplicate(true), (p.data.get("tips", [0.0, 0.0]) as Array).duplicate()])
+	if list.size() < 3:
+		return true
+	var box := {"done": false}
+	j.carving = box
+	G.job(func() -> void:
+		var out := {}
+		for q: Array in list:
+			if not out.has(q[0]):
+				out[q[0]] = Notch.make(q[1], q[2], q[3], q[4])
+		(func() -> void:
+			if _carved.size() > 600:
+				_carved.clear()
+			_carved.merge(out)
+			box.done = true).call_deferred())
+	return false
+
+
 ## Рубленые детали рисуются каждая своей сеткой. was - прежние узлы: номер -> [узел, метка состояния].
 static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dictionary:
 	var out := {}
@@ -1065,7 +1099,7 @@ static func show_hewn(parent: Node3D, was: Dictionary, now: Dictionary) -> Dicti
 			q = [n, 0]
 		if q[1] != sign_:
 			q[1] = sign_
-			q[0].mesh = Notch.make(p.item, p.size, p.data.get("cuts", []), p.data.get("tips", [0.0, 0.0]))
+			q[0].mesh = _carved[_carve_key(p)] if _carved.has(_carve_key(p)) else Notch.make(p.item, p.size, p.data.get("cuts", []), p.data.get("tips", [0.0, 0.0]))
 			q[0].transform = p.xf
 		if p.data.has("paint") or q.size() > 2:
 			q[0].set_instance_shader_parameter("tint", Paint.over(Color(str(p.data.paint)), q[0].mesh, "hewn" + p.item) if p.data.has("paint") else Color.WHITE)
@@ -1657,8 +1691,11 @@ func _process(dt: float) -> void:
 		elif _gather(_slow, began + G.spare(int(_slow.ms), int(_slow.least))) and not (_slow.nodes as Array).any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Fitted and (n as Fitted).raw):
 			var j := _slow
 			_slow = {}
-			j.now = false
-			_finish(j)
+			if _carve(j):
+				j.now = false
+				_finish(j)
+			else:
+				_slow = j  # рубленые брёвна ещё режет рабочий поток: участок пока стоит прежним
 		G.spent(began)
 
 

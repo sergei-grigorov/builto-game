@@ -105,7 +105,7 @@ static func parts(name: String, stage := 3) -> Array:
 		had = _draw(name, stage)
 		_lock.lock()
 		if _kept.size() > 24:
-			_kept.clear()
+			_kept.erase(_kept.keys()[0])
 		_kept[key] = had
 		_lock.unlock()
 	return again(had)

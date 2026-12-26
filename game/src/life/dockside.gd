@@ -737,6 +737,10 @@ func _lay(plan: String, at: Transform3D, fn: Callable, veil := false, drop := Ca
 		var later := v.assemble(Traders.parts(plan), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO))
 		Traders.sit(plan, v)
 		var pics := Shaped.prepare(v)
+		for p in later:
+			if p.data.get("form", "") == "boat":
+				Boats.mesh(p.data.kind, true)
+				Boats.mesh(p.data.kind, false)
 		(func() -> void:
 			if not is_same(_laying, q):
 				v.free()  # пока строили, мир уже другой
@@ -745,10 +749,31 @@ func _lay(plan: String, at: Transform3D, fn: Callable, veil := false, drop := Ca
 			q.later = later).call_deferred(), true)
 
 
+var _outfit: Array[Vehicle] = []  # судно уже в мире, припас ему раскладывают следующим кадром
+
+
 func _build() -> void:
+	if not _outfit.is_empty():
+		Magazine.dress(_outfit.pop_front())
+		return
 	if _laying.is_empty():
 		return
 	var q := _laying
+	if q.has("fit"):
+		# Судно встало; палубы, люки и груз считаем по одному за кадр: вместе это рывок.
+		if not is_instance_valid(q.v):
+			_laying = {}
+		elif int(q.fit) < 2:
+			if int(q.fit) == 0:
+				Berth.levels(q.v)
+			else:
+				Lading.boards(q.v)
+			q.fit = int(q.fit) + 1
+		else:
+			_laying = {}
+			(q.fn as Callable).call(q.v)
+			_outfit.append(q.v)
+		return
 	if q.later == null:
 		return
 	var v: Vehicle = q.v
@@ -774,14 +799,12 @@ func _build() -> void:
 			if (q.drop as Callable).is_valid():
 				(q.drop as Callable).call()
 		return
-	_laying = {}
+	q.fit = 0
 	v.lost = false
 	v.position = _on_water(v.position, q.plan)  # чертёж собран, теперь известно, как он сидит в воде
 	G.game.vehicles.add_child(v)
 	v.set_meta("plan", q.plan)
 	still(v)
-	(q.fn as Callable).call(v)
-	Magazine.dress(v)
 
 
 ## Стоит или идёт под управлением команды: положение считаем сами, вода и волны его только качают. Так и дешевле, и ровнее.
@@ -2640,6 +2663,7 @@ func restore(d: Dictionary) -> void:
 	_parties.clear()
 	_seek = {}
 	_laying = {}
+	_outfit.clear()
 
 
 ## Мир загружен: суда-бродяги на местах. Кого застали за разгрузкой шлюпками, те спустят их снова.
