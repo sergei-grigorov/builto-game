@@ -360,14 +360,6 @@ func path(p: Build.Piece) -> Array:
 			var z := v.cross(Vector3.UP)
 			var out := []
 			var bl := []
-			if a.y - b.y > 0.95:
-				# Штурвал на крыше каюты: канаты уходят в палубу у его ног, идут в коробе и выходят у головы руля. В каюте чисто.
-				for e: float in [-1.0, 1.0]:
-					var q0 := a + z * 0.42 * e + Vector3(0, -0.16, 0)
-					out.append([[a, q0, q0 + Vector3(0, -0.20, 0)], 0.028])
-					out.append([[b, b + z * 0.30 * e - v * 0.16], 0.028])
-					bl.append(q0)
-				return [out, bl, []]
 			for e: float in [-1.0, 1.0]:
 				var q0 := a + z * 0.55 * e
 				var q1 := Vector3(b.x, lerpf(a.y, b.y, 0.6), b.z) + z * 0.50 * e - v * 0.45

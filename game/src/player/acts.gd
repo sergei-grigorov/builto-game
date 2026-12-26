@@ -2297,7 +2297,7 @@ func _o_ship_part(q: Build.Piece) -> void:
 	var b := G.player.bag
 	var form: String = q.data.get("form", "")
 	if form != "":
-		label = {"skin": Lang.t("Обшивка"), "deck": Lang.t("Палуба"), "inner": Lang.t("Внутренняя обшивка"), "trim": Lang.t("Накладная доска"), "port": Lang.t("Пушечный люк"), "bulk": Lang.t("Переборка"), "net": Lang.t("Ванты"), "hang": Lang.t("Трап"), "ballast": Lang.t("Балласт"), "bag": Lang.t("Мешок с песком"), "scaf": Lang.t("Строительные леса"), "joinery": Builtin.title(str(q.data.get("kind", ""))), "stern": Lang.t("Резьба кормы")}.get(form, label)
+		label = {"skin": Lang.t("Обшивка"), "deck": Lang.t("Палуба"), "inner": Lang.t("Внутренняя обшивка"), "trim": Lang.t("Накладная доска"), "port": Lang.t("Пушечный люк"), "bulk": Lang.t("Переборка"), "net": Lang.t("Ванты"), "hang": Lang.t("Трап"), "ballast": Lang.t("Балласт"), "bag": Lang.t("Мешок с песком"), "scaf": Lang.t("Строительные леса")}.get(form, label)
 	if form == "keel" and hand_id() == "" :
 		var sh := Yard.ship_of(q)
 		if sh and sh.skins.is_empty():
