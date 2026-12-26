@@ -543,7 +543,7 @@ static var _simple: Dictionary = {}  # модель и список -> хват�
 
 
 ## Есть ли в модели только эти виды поверхности.
-static func only(model: String, kinds: Array[int]) -> bool:
+static func _only(model: String, kinds: Array[int]) -> bool:
 	var key := [model, kinds.size()]
 	if not _simple.has(key):
 		var ok := true
@@ -562,15 +562,15 @@ static func only(model: String, kinds: Array[int]) -> bool:
 
 ## Чем рисовать деталь постройки: дерево, камень и кирпич - лёгким built, черепицу и штукатурку - house, ветки и фонари - общим multi.
 static func built_mat(model: String) -> ShaderMaterial:
-	return mat("built" if only(model, PLAIN_KINDS) else "house" if only(model, HOUSE_KINDS) else "multi:built")
+	return mat("built" if _only(model, PLAIN_KINDS) else "house" if _only(model, HOUSE_KINDS) else "multi:built")
 
 
 ## Чем рисовать растение: дерево, куст и траву - лёгким leaf, камешки и палки на земле - общим multi.
 ## step - ступень подробности: у каждой свой промежуток расстояний, см. Flora._spans.
 static func live_mat(model: String, near: bool, step := -1) -> ShaderMaterial:
 	if step >= 0:
-		return mat("%s:%d" % ["leaf" if only(model, LIVE_KINDS) else "multi", step])
-	return mat("leaf" if only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
+		return mat("%s:%d" % ["leaf" if _only(model, LIVE_KINDS) else "multi", step])
+	return mat("leaf" if _only(model, LIVE_KINDS) else "multi" if near else "multi:plain")
 
 
 ## Включить или убрать контуры разом у всего.
@@ -659,7 +659,12 @@ static func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) ->
 	return game.get_world_3d().direct_space_state.intersect_ray(q)
 
 
+static var told: PackedStringArray = []  # что говорили: только для проверок
+
+
 static func say(text: String, kind := "") -> void:
+	if game and game.auto:
+		told.append(text)
 	if hud:
 		hud.toast(Kin.brief(text), kind)
 

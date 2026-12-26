@@ -60,7 +60,6 @@ static func apply() -> void:
 	if s > 0.0:
 		vp.scaling_3d_scale = s
 	vp.mesh_lod_threshold = 1.0
-	Cover.apply()
 	if G.snd:
 		G.snd.apply_volume()
 	if G.sky:

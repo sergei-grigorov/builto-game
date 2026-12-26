@@ -1214,7 +1214,8 @@ class Stack extends StaticBody3D:
 	func _given(v: Dictionary, id: String, n: int) -> void:
 		var mine: Dictionary = v.beach.mine
 		mine[id] = int(mine.get(id, 0)) + n
-		if Beach._alive(v):
+		n = int(G.folk.outcry.honest(v, id, n))
+		if Beach._alive(v) and n > 0:
 			G.folk.thanks(v, 0.06 * maxi(1, Folk.price(id)) * n, "stuff")
 		G.snd.at("place_wood", global_position, -4.0)
 		strand.host.touch(v)
