@@ -15,7 +15,6 @@ var _last := 6000.0
 
 func _ready() -> void:
 	var over := CanvasLayer.new()
-	over.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # см. G.sheet
 	add_child(over)
 	var pic := TextureRect.new()
 	pic.texture = load("res://assets/splash.png")

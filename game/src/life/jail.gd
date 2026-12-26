@@ -944,7 +944,7 @@ func _yard(v: Dictionary, dt: float) -> void:
 			_free()
 		return
 	var h := G.sky.hour()
-	if on.has("work") and not on.has("hold") and not v.has("case") and h > TOIL.x and h < TOIL.y - 1.0 and G.sky.day() > int(on.get("from", -1)) and not p.asleep and (not on.has("due") or on.has("bare")):
+	if on.has("work") and not on.has("hold") and not v.has("case") and h > TOIL.x and h < TOIL.y - 1.0 and G.sky.day() > int(on.get("from", -1)) and not p.asleep and not on.has("due"):
 		_at_work()
 		return
 	_ask -= dt
@@ -1364,8 +1364,8 @@ static func _meal_no() -> int:
 
 ## Сколько часов до ближайшей миски: спящего к ней разбудят. Не в остроге - без предела.
 func till_meal() -> float:
-	if on.is_empty() or on.out or on.has("go") or Larder.food(G.folk.villages[on.v]) < ward.dish():
-		return 999.0  # нести нечего - и будить незачем
+	if on.is_empty() or on.out or on.has("go"):
+		return 999.0
 	var h := G.sky.hour()
 	return minf(fposmod(MEALS[0] - h, 24.0), fposmod(MEALS[1] - h, 24.0)) + 0.05
 
@@ -1377,7 +1377,7 @@ func _shift(v: Dictionary, d: float, dt: float) -> bool:
 	if day and not on.get("day", false):
 		if d < 60.0 and guard and is_instance_valid(guard):
 			# Сперва завтрак: миску донесут, и дадут поесть.
-			if on.has("due") and not on.has("bare") and h < TOIL.x + 2.0 or on.has("bowl") and not on.bowl.has("ate") and G.sky.time - float(on.bowl.t) < 0.03:
+			if on.has("due") and h < TOIL.x + 2.0 or on.has("bowl") and not on.bowl.has("ate") and G.sky.time - float(on.bowl.t) < 0.03:
 				return false
 			_send("out")
 			return true
@@ -1902,8 +1902,6 @@ class Watch extends Brain:
 			return _lead(q, dt)
 		if not second and jail.ward.meal.get("q") == q:
 			return jail.ward.carry(q, dt)
-		if not second and jail.ward._news and on.has("due"):
-			return jail.ward.tell(q, dt)
 		if on.has("yard"):
 			return _tend(q, dt)
 		if on.get("day", false):
@@ -2026,7 +2024,7 @@ class Watch extends Brain:
 			return []
 		if not is_instance_valid(_found) or _found.is_queued_for_deletion():
 			_found = null
-			if Engine.get_physics_frames() / 3 % 10 == q.get_instance_id() % 10:  # живёт он не каждый шаг физики
+			if (Engine.get_physics_frames() + q.get_instance_id()) % 30 == 0:
 				_found = Ward.axe(q)
 			if _found == null:
 				return []

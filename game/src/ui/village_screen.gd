@@ -602,7 +602,7 @@ func _war() -> void:
 		b.custom_minimum_size = Vector2(64, 44)
 		h.add_child(b)
 	_box.add_child(h)
-	_card(_box, Lang.t("Предложить мир"), Lang.t("С дарами согласятся охотнее"), "", func() -> void: act.call(L.peace.bind(v, w, _gift), Lang.t("Гонец в пути, ответ принесёт сам")))
+	_card(_box, Lang.t("Предложить мир"), Lang.t("С дарами согласятся охотнее"), "", func() -> void: act.call(L.peace.bind(v, w, _gift), Lang.t("Помирились")))
 
 
 # --- закон

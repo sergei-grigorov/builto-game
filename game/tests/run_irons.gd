@@ -87,22 +87,18 @@ func run(t: Node, seed_v: int) -> void:
 			print("    ", c.command("go"), " под килем ", Seaway.depth(at) - v.draft())
 			var gone := -1
 			var free := func() -> bool: return G.flat(v.linear_velocity).length() > 0.8 and range(12).all(func(i: int) -> bool: return Seaway.depth(v.global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0) * (v._len * 0.5 + 3.0)) > v.draft() + 0.5)
-			var hands_ := 0
-			for i in 40 if v._len < 24.0 else 90:
+			for i in 40:
 				await t.sec(5.0)
-				if v.deck_line:
-					hands_ = maxi(hands_, v.deck_line.count())
 				if i % 4 == 0:
 					for q: Variant in G.folk.people:
 						if is_instance_valid(q) and (q as Person).brain is Mate and ((q as Person).brain as Mate).s == c and ((q as Person).brain as Mate).m.role == "helm":
 							var b := (q as Person).brain as Mate
-							print("        стоит %.0f с, толкают %s, простор %s, обход %s, велено идти %s, осадка %.2f, верп %s" % [b._still, b._shove.snappedf(0.1), b._roomy(), b._alt != INF, c.go, v.draft(), "%s %.0f м" % [v.kedge.step, G.flat(v.kedge.spot - v.global_position).length()] if is_instance_valid(v.kedge) else "-"])
+							print("        стоит %.0f с, толкают %s, простор %s, обход %s, велено идти %s, осадка %.2f" % [b._still, b._shove.snappedf(0.1), b._roomy(), b._alt != INF, c.go, v.draft()])
 					print("      %d с: прошло %.0f м, ход %.2f, мель у носа %s, глубина %.1f" % [(i + 1) * 5, G.flat(v.global_position - at).length(), G.flat(v.linear_velocity).length(), c.lee, Seaway.depth(v.global_position)])
 				if G.flat(v.global_position - at).length() > 40.0 or free.call():
 					gone = (i + 1) * 5
 					break
 			t.ok(gone > 0 and not v.stuck, "%s: стояло носом к берегу, вышло на глубокое и идёт под парусами через %d с" % [k, gone])
-			t.ok(hands_ > 0, "%s: у шестов или каната видно людей: %d" % [k, hands_])
 			await _away(t, v, c)
 
 

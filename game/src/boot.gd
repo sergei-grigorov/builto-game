@@ -52,7 +52,7 @@ func _ready() -> void:
 
 
 func _menu() -> void:
-	_ui = G.sheet(1)
+	_ui = CanvasLayer.new()
 	add_child(_ui)
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -217,7 +217,8 @@ func _new() -> void:
 func _play(w: Dictionary) -> void:
 	_world = str(w.name)
 	# Экран загрузки - сразу под палец: мир начинает строиться только со следующего кадра.
-	var cover := G.sheet(25)
+	var cover := CanvasLayer.new()
+	cover.layer = 25
 	var board := Kit.loading(w.name)
 	cover.add_child(board)
 	add_child(cover)
@@ -246,5 +247,3 @@ func _back() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _ui:
 		_home()
-	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_RESUMED:
-		RenderingServer.force_sync()  # телефон вот-вот заберёт или вернёт экран: отдельный поток отрисовки должен к этому мигу дорисовать

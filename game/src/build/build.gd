@@ -817,66 +817,6 @@ static func clad(item: String, xf: Transform3D, s: Vector3, data: Dictionary) ->
 
 
 ## Перерисовать участок. Детали помнят свой готовый вид (Piece.looks), поэтому второй раз участок просто склеивается.
-## Куча одинаковых деталей участка: одна сетка на много мест.
-func _heap(m: String, painted: bool) -> MultiMeshInstance3D:
-	var n := G.many()
-	n.material_override = G.built_mat(m)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = painted
-	mm.mesh = G.mesh(m)
-	n.multimesh = mm
-	add_child(n)
-	Shade.cast(n, false)
-	return n
-
-
-## Завести узлы собранного участка заранее и понемногу, невидимыми: у высокого дома их сотня с лишним, и разом это был рывок.
-## Правда - всё готово, участок можно показать одним махом (_finish).
-func _prepare(j: Dictionary, until: int) -> bool:
-	var r: Dictionary = _regions[j.k]
-	if not j.has("fresh"):
-		var mm: Dictionary = r.mm
-		var had: Dictionary = r.get("hewn", {})
-		j.fresh = {}
-		j.logs = {}
-		j.ask = (j.groups as Dictionary).keys().filter(func(m: String) -> bool: return not m.begins_with("~") and not mm.has(m))
-		j.cut = (j.hewn as Dictionary).keys().filter(func(k: Variant) -> bool: return not had.has(k))
-	while not (j.ask as Array).is_empty():
-		var m: String = j.ask.pop_back()
-		var n := _heap(m, j.painted)
-		n.visible = false
-		var f: PackedFloat32Array = j.groups[m]
-		n.multimesh.instance_count = f.size() / (16 if j.painted else 12)
-		n.multimesh.buffer = f
-		j.fresh[m] = n
-		if Time.get_ticks_usec() > until:
-			return false
-	while not (j.cut as Array).is_empty():
-		var one := {}
-		for i in mini(4, (j.cut as Array).size()):
-			var k: Variant = j.cut.pop_back()
-			if parts.has(k):
-				one[k] = j.hewn[k]
-		one = Build.show_hewn(self, {}, one)
-		for k: Variant in one:
-			(one[k][0] as Node3D).visible = false
-		j.logs.merge(one)
-		if Time.get_ticks_usec() > until:
-			return false
-	return true
-
-
-## Участок раздумали показывать: он изменился или уснул.
-func _drop_held(k: Vector3i) -> void:
-	var j: Dictionary = _held.get(k, {})
-	_held.erase(k)
-	for n: Node in (j.get("fresh", {}) as Dictionary).values():
-		n.queue_free()
-	for q: Array in (j.get("logs", {}) as Dictionary).values():
-		(q[0] as Node).queue_free()
-
-
 func _redraw(k: Vector3i) -> void:
 	var j := _begin(k)
 	_gather(j, INF)
@@ -915,9 +855,7 @@ func _gather(j: Dictionary, until: float) -> bool:
 				# Окна и двери поодаль - простыми моделями, все одинаковые на участке разом: у города это сотни вызовов.
 				var far: Array = (p.node as Fitted).afar() if j.lod > 1 else []
 				(p.node as Fitted).lean = not far.is_empty()
-				if far.is_empty():
-					(p.node as Fitted).look()
-				else:
+				if not far.is_empty():
 					if not groups.has(far[0]):
 						groups[far[0]] = PackedFloat32Array()
 					groups[far[0]].append_array(_pack([far[1]], painted, Color.WHITE))
@@ -1054,15 +992,7 @@ func _finish(j: Dictionary) -> void:
 	var r: Dictionary = _regions[j.k]
 	r.upto = (j.ids as Array).max() if not (j.ids as Array).is_empty() else -1
 	var groups: Dictionary = j.groups
-	var logs: Dictionary = r.get("hewn", {})
-	if j.has("logs"):
-		for k: Variant in j.logs:
-			(j.logs[k][0] as Node3D).visible = true
-			if logs.has(k):
-				(j.logs[k][0] as Node).queue_free()  # пока готовили, она уже встала
-		logs = logs.merged(j.logs)
-		j.logs = {}
-	r.hewn = Build.show_hewn(self, logs, j.hewn)
+	r.hewn = Build.show_hewn(self, r.get("hewn", {}), j.hewn)
 	r.forms = Shaped.show(self, r.get("forms", {}), j.forms)
 	_fit_rooms(j.k, j.rooms)
 	var cast := {}
@@ -1098,14 +1028,16 @@ func _finish(j: Dictionary) -> void:
 	for m: String in groups:
 		var n: MultiMeshInstance3D = r.mm.get(m)
 		if n == null:
-			n = (j.fresh as Dictionary).get(m) if j.has("fresh") else null
-			if n:
-				j.fresh.erase(m)
-				n.visible = true
-				r.sums[m] = hash(groups[m])
-			else:
-				n = _heap(m, j.painted)
+			n = MultiMeshInstance3D.new()
+			n.material_override = G.built_mat(m)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = j.painted
+			mm.mesh = G.mesh(m)
+			n.multimesh = mm
+			add_child(n)
 			r.mm[m] = n
+			Shade.cast(n, false)
 			born.append(n)
 		var tinted: bool = j.painted
 		if n.multimesh.use_colors != tinted:
@@ -2069,12 +2001,12 @@ func _process(dt: float) -> void:
 			continue
 		if not _slow.is_empty() and _slow.k == k:
 			_slow = {}
-		_drop_held(k)
+		_held.erase(k)
 		r.calm = false
 		_redraw(k)
 	if next != null and _slow.is_empty():
 		_regions[next].calm = false
-		_drop_held(next)
+		_held.erase(next)
 		var want: bool = _regions[next].get("want", false)
 		_slow = _begin(next)
 		_slow.ms = 1500 if best > 1.5 * REGION else 3000 if _regions[next].get("seen", false) else 5000
@@ -2095,7 +2027,7 @@ func _process(dt: float) -> void:
 	best = INF
 	for k: Vector3i in _held.keys():
 		if not (_regions.has(k) and _regions[k].live):
-			_drop_held(k)
+			_held.erase(k)
 			continue
 		var d := _region_dist(k)
 		var carved := _carve(_held[k])  # спрашиваем каждого: так все резцы заняты сразу
@@ -2105,12 +2037,9 @@ func _process(dt: float) -> void:
 	if done != null:
 		began = Time.get_ticks_usec()
 		var j: Dictionary = _held[done]
-		if _prepare(j, began + G.spare(2000, 1000)):
-			_held.erase(done)
-			j.now = false
-			_finish(j)
-			for n: Node in (j.fresh as Dictionary).values():
-				n.queue_free()  # пока готовили, такую кучу участок уже завёл
+		_held.erase(done)
+		j.now = false
+		_finish(j)
 		G.spent(began)
 
 
