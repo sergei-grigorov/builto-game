@@ -585,97 +585,57 @@ static func _portico(k: Arch.Pack, h: Dictionary, front: float, deep: float, mat
 	Arch.balcony(k, 0.0, H, front, 3.2, 1.15, {"rail": "turned", "wood": PALE}, 1)
 
 
-## Сперва очаги, по ним трубы: дымоход стоит на кожухе или на печи и идёт прямо вверх сквозь все этажи и кровлю. Наверху камин ставят
-## только у того же дымохода, иначе комната без огня, а его место занято кладкой.
 static func _chimneys(k: Arch.Pack, h: Dictionary) -> void:
 	var q: Dictionary = h.q
 	var kind := str(q.get("chim", "stove"))
-	var flat: bool = h.mat == "flat"
-	if kind == "" and not flat:
+	if kind == "" or h.mat == "flat":
 		return
 	var w: float = h.w
+	var d: float = h.d
 	var top: float = h.top
+	var rise: float = h.rise
 	var skin := _skin(h, 0)
 	if not skin.begins_with("brick"):
 		skin = "brick_red" if skin == "board" or q.has("frame") else "ashlar"
-	if flat:
-		skin = "brick_yellow"
-	var crest := top + (1.25 if flat else float(h.rise) + 0.75)
-	for f: Dictionary in _hearths(h):
-		var at: Vector2 = f.at
-		if kind == "side" and absf(f.n.x) > 0.5 and absf(at.x) > w * 0.5 - 1.2:
-			# Дымоход снаружи на торце: широкий у земли, уже кверху, а очаг прямо за стеной.
-			var x := signf(at.x) * (w * 0.5 + 0.30)
+	var crest := top + rise + 0.75
+	match kind:
+		"side":
+			# Труба снаружи на торце: широкая у земли, уже кверху.
+			var x := w * 0.5 + 0.30
 			k.on("wall", 0)
 			for s: Array in [[-1.4, 1.9, 1.5, 0.72], [1.9, top + 0.3, 1.0, 0.66]]:
 				var hh := float(s[1]) - float(s[0])
-				k.put(Arch.p("ashlar", Vector3(x, float(s[0]) + hh * 0.5, at.y), Vector3(float(s[3]), hh, float(s[2])), 0.0, {"pipe": true}), maxf(0.6, 1.0 + float(s[0])))
-			Arch.chimney(k, x, at.y, top + 0.3, crest, "ashlar", 0.66)
-		else:
-			Arch.chimney(k, at.x, at.y, float(f.from), crest, skin, 0.62, float(f.deep), atan2(f.n.x, f.n.y))
-
-
-const HOOD := 2.24  # верх кожуха над полом
-const STOVE := 0.92  # верх печи
-
-
-## Очаги дома снизу вверх: [{at - середина дымохода, n - к стене, from - откуда кладка}]. Комнатам записывает, где их огонь (at_fire),
-## что огня нет (cold) и где стоит чужой дымоход (busy): обстановка потом считается по этому же.
-static func _hearths(h: Dictionary) -> Array:
-	var out := []
-	var way := ways(h)
-	var rich := mini(int(h.q.rich), 2)
-	var gable: bool = str(h.q.get("chim", "")) in ["side", "two"]
-	for i in (h.rooms as Array).size():
-		var r: Dictionary = h.rooms[i]
-		if r.use == "hall":
-			continue
-		var y: float = (r.c as Vector3).y
-		r.gable = gable
-		r.over = (h.rooms as Array).filter(func(o: Dictionary) -> bool: return (o.c as Vector3).y > y + 1.0).reduce(func(a: Array, o: Dictionary) -> Array: return a + (o.holes as Array), [])
-		var mine := out.filter(func(f: Dictionary) -> bool: return float(f.y) < y - 1.0)
-		var try := func(at: Vector2) -> Dictionary:
-			var one := r.duplicate()
-			if at != Vector2.INF:
-				one.at_fire = at
-			if i > 0 and not one.has("inner"):
-				one.use = "bed"
-				one.erase("door")
-			var f := Rooms.fire(one, way, rich, int(h.tone) + i * 7)
-			if f.is_empty():
-				return {}
-			var t: Transform3D = f.t
-			var n := Vector2(t.basis.z.x, t.basis.z.z).normalized()
-			var p := Vector2(t.origin.x, t.origin.z)
-			if f.kind == "stove":
-				# У печи своя труба из камня, до 3,8 м: кладка надевается прямо на неё.
-				return {"fire": p, "at": p + n * 0.20 + Vector2(t.basis.x.x, t.basis.x.z) * 0.18, "n": n, "y": y, "from": y + STOVE, "deep": 0.62}
-			return {"fire": p, "at": p + n * 0.27, "n": n, "y": y, "from": y + HOOD, "deep": 0.46}
-		var got := {}
-		if mine.is_empty():
-			got = try.call(Vector2.INF)
-			if not got.is_empty():
-				r.at_fire = got.fire
-				out.append(got)
+				k.put(Arch.p("ashlar", Vector3(x, float(s[0]) + hh * 0.5, 0), Vector3(float(s[3]), hh, float(s[2])), 0.0, {"pipe": true}), maxf(0.6, 1.0 + float(s[0])))
+			Arch.chimney(k, x, 0.0, top + 0.3, crest, "ashlar", 0.66)
+		"mid":
+			Arch.chimney(k, 0.0, 0.0, top + rise - 0.7, crest, skin, 0.86)
+		"two":
+			for s: float in [-1.0, 1.0]:
+				Arch.chimney(k, s * (w * 0.5 - 0.50), 0.0, top + rise - 0.7, crest, skin)
+		"back":
+			Arch.chimney(k, w * 0.24, d * 0.5 - 0.32, top + rise * 0.52 - 0.55, crest, skin)
+		_:
+			# Труба выходит у того торца, где стоит очаг, и держится на торцевой стене.
+			var at := _hearth(h)
+			if q.ridge == "x":
+				var u := clampf(at.z, -d * 0.30, d * 0.30)
+				Arch.chimney(k, (1.0 if at.x >= 0.0 else -1.0) * (w * 0.5 - 0.30), u, top + rise * (1.0 - absf(u) / (d * 0.5)) - 0.55, crest, skin)
 			else:
-				r.cold = true
-			continue
-		for f: Dictionary in mine:
-			got = try.call(f.fire)
-			if not got.is_empty() and (got.at as Vector2).distance_to(f.at) < 0.25 and (got.n as Vector2).dot(f.n) > 0.9:
-				r.at_fire = f.fire
-				break
-			got = {}
-		if got.is_empty():
-			r.cold = true
-		for f: Dictionary in mine:
-			if got.is_empty() or (f.fire as Vector2) != r.at_fire:
-				var e := Vector2(0.34, 0.26) if absf((f.n as Vector2).y) > 0.5 else Vector2(0.26, 0.34)
-				(r.busy as Array).append(Rect2((f.at as Vector2) - e, e * 2.0))
-	return out
+				var u := clampf(at.x, -w * 0.30, w * 0.30)
+				Arch.chimney(k, u, d * 0.5 - 0.32, top + rise * (1.0 - absf(u) / (w * 0.5)) - 0.55, crest, skin)
 
 
 ## Чей уклад у обстановки этого дома.
 static func ways(h: Dictionary) -> String:
 	var skin := str(h.skins[0])
 	return "stilt" if float(h.lift) > 0.0 else "wood" if skin in ["log", "board"] else "adobe" if skin == "mud" else "town" if "city" in h.q.at else "stone"
+
+
+## Где в доме очаг: по нему и труба.
+static func _hearth(h: Dictionary) -> Vector3:
+	for r: Dictionary in h.rooms:
+		if r.use == "live" and (r.c as Vector3).y < 1.0:
+			var f := Rooms.fire(r, ways(h), mini(int(h.q.rich), 2), int(h.tone))
+			if not f.is_empty():
+				return (f.t as Transform3D).origin
+	return Vector3(float(h.w) * 0.3, 0, float(h.d) * 0.2)

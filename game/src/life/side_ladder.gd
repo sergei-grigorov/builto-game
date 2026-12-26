@@ -18,7 +18,6 @@ const INWARD := 0.62  # на столько от края борта встаю�
 static var _t := 0.0
 static var _rolls: Dictionary = {}  # сетки по числу ступенек: у всех судов одни и те же
 
-var _rolled: Dictionary = {}  # трап -> его сетка: раскатывается вниз и сматывается обратно
 var v: Vehicle
 var pieces: Array[Build.Piece] = []  # то, по чему лезут: в осях судна, но не среди его деталей
 var _was := Vector3.INF
@@ -64,17 +63,9 @@ func _look(sec: float) -> void:
 	elif not v._cols.is_empty():
 		var h := (v.global_transform * Vector3(0, _top(0.0), 0)).y - G.water.level(at)
 		_high = h if _high < 0.0 else lerpf(_high, h, 0.3)
-	_age += sec
-	if not _sound():
-		furl()  # тонет, на стапеле или на колёсах: трапа уже нет
-	elif _side != 0.0:
+	if _side != 0.0:
 		if _calm == 0.0 or not _fit():
-			_side = 0.0
-			_lines.clear()
-			set_process(false)
-	elif _job != "":
-		if _job == "down" and (_calm == 0.0 or not _fit()):
-			_quit()
+			furl()
 	elif pieces.is_empty():
 		if _calm >= CALM and _fit() and not v._cols.is_empty() and not Climb.let_down(v):
 			_side = 1.0
@@ -82,7 +73,7 @@ func _look(sec: float) -> void:
 			_guns.clear()
 			set_process(true)
 	elif not _fit() or _calm == 0.0 and not _held():
-		_job = "up"  # поднимет матрос; некому - так и висит за бортом
+		furl()
 
 
 ## Кто поднимется, того не стряхивают: трап вытянут, когда он перелезет через борт.
@@ -92,95 +83,7 @@ func _held() -> bool:
 
 
 func _fit() -> bool:
-	return v._afloat and _sound() and not _foe()
-
-
-func _sound() -> bool:
-	return not v.sunk and not v.hauling and v.stowed == null and v._wheels.is_empty() and v.bilge.keel_piece != null
-
-
-# --- матрос у трапа
-
-
-const HAUL := 2.6  # столько секунд скатывают или спускают с одного борта
-
-var _job := ""  # down - спустить найденное, up - поднять
-var _lines: Array = []  # найденные места: [верх, низ, борт]
-var _man: Object = null  # кто этим занят
-var _work := 0.0
-var _stand := Vector3.INF
-var _age := 0.0
-
-
-func _quit() -> void:
-	_job = ""
-	_man = null
-	_work = 0.0
-	_lines.clear()
-
-
-## Издали и у только что показавшегося судна трап уже висит: при ком спускали, того здесь не было.
-func _unseen() -> bool:
-	return _age < 8.0 or v.global_position.distance_to(G.player.global_position) > 48.0 + v._len * 0.5
-
-
-## Чужой матрос спускает или поднимает трап: подошёл к борту и работает руками. true - занят этим.
-func hand(b: Harbor.Hand, q: Person, dt: float) -> bool:
-	if _job == "" or b.helm:
-		return false
-	if _man == null or not is_instance_valid(_man):
-		_man = b
-		_work = 0.0
-		_stand = Vector3.INF
-	if _man != b:
-		return false
-	var top := Vector3.INF
-	var side := 1.0
-	if _job == "down" and not _lines.is_empty():
-		top = _lines[0][0]
-		side = _lines[0][2]
-	elif _job == "up" and not pieces.is_empty():
-		var p := pieces[0]
-		top = p.xf * Vector3(0, p.size.y * 0.5, 0)
-		side = float(p.data.side)
-		if _held():
-			return false  # на нём человек
-	if top == Vector3.INF:
-		_quit()
-		return false
-	if _stand == Vector3.INF:
-		_stand = Mate.on_deck(v, Vector3(top.x - side * 0.6, 0, top.z))  # один раз: на волне замер каждый раз чуть другой, и путь начинался бы заново
-	if not b.go(q, {"at": _stand, "yaw": -side * PI * 0.5}, dt):
-		return true
-	q.state = "work"
-	b.task = "haul"
-	if _work == 0.0:
-		G.snd.any("creak", 3, q.global_position, -12.0)
-		if _job == "down":
-			_hang(top, _lines[0][1], side)
-			v.climbs.append(pieces[-1])
-	_work += dt
-	var roll: Node3D = _rolled.get(pieces[-1] if _job == "down" else pieces[0])
-	if is_instance_valid(roll):
-		var k := clampf(_work / HAUL, 0.02, 1.0)
-		roll.scale.y = k if _job == "down" else maxf(0.02, 1.0 - k)
-	if _work >= HAUL:
-		_work = 0.0
-		_stand = Vector3.INF
-		if _job == "down":
-			_lines.pop_front()
-		else:
-			_take(pieces[0])
-	return true
-
-
-func _take(p: Build.Piece) -> void:
-	pieces.erase(p)
-	v.climbs.erase(p)
-	var roll: Variant = _rolled.get(p)
-	_rolled.erase(p)
-	if is_instance_valid(roll):
-		(roll as Node).queue_free()
+	return v._afloat and not v.sunk and not v.hauling and v.stowed == null and v._wheels.is_empty() and v.bilge.keel_piece != null and not _foe()
 
 
 ## Пираты и те, кто с игроком на ножах, трапа ему не спустят.
@@ -215,23 +118,16 @@ func _step() -> void:
 		var line := _try(_spots.pop_front(), _side)
 		if line.is_empty():
 			return
-		_lines.append([line[0], line[1], _side])
+		_hang(line[0], line[1], _side)
+		v.climbs.append(pieces[-1])
+		G.snd.any("creak", 3, v.global_transform * pieces[-1].xf.origin, -14.0)
 	if _side > 0.0:
 		_side = -1.0
 		_spots = _free(_side)
 		return
 	_side = 0.0
 	set_process(false)
-	if not _lines.is_empty():
-		if _unseen():
-			for l: Array in _lines:
-				_hang(l[0], l[1], l[2])
-				v.climbs.append(pieces[-1])
-				(_rolled[pieces[-1]] as Node3D).scale.y = 1.0
-			_lines.clear()
-		else:
-			_job = "down"
-	elif pieces.is_empty():
+	if pieces.is_empty():
 		_calm = -8.0  # повесить некуда: борт низкий или мешает причал, переспросим попозже
 
 
@@ -239,8 +135,6 @@ func furl() -> void:
 	for p in pieces:
 		v.climbs.erase(p)
 	pieces.clear()
-	_rolled.clear()
-	_quit()
 	_side = 0.0
 	set_process(false)
 	for m: Node in get_children():
@@ -312,13 +206,7 @@ func _line(top: Vector3, low: float, side: float) -> Array:
 	var out := 0.0
 	for i in 7:
 		var y := lerpf(top.y - 0.12, low, i / 6.0)
-		var skip: Array[RID] = []
-		var h := {}
-		for n in 4:  # у борта бывает шлюпка: луч идёт сквозь неё до самой обшивки
-			h = G.ray(v.global_transform * Vector3(side * (v._wide * 0.5 + 3.0), y, top.z), v.global_transform * Vector3(0, y, top.z), G.LAYER_VEHICLE, skip)
-			if h.is_empty() or h.collider == v:
-				break
-			skip.append((h.collider as CollisionObject3D).get_rid())
+		var h := G.ray(v.global_transform * Vector3(side * (v._wide * 0.5 + 3.0), y, top.z), v.global_transform * Vector3(0, y, top.z), G.LAYER_VEHICLE)
 		if h.is_empty() or h.collider != v:
 			continue
 		var at := (v.global_transform.affine_inverse() * (h.position as Vector3)).x * side
@@ -386,4 +274,4 @@ func _hang(top: Vector3, low: Vector3, side: float) -> void:
 	roll.add_child(m)
 	add_child(roll)
 	roll.scale.y = 0.02
-	_rolled[p] = roll
+	create_tween().tween_property(roll, "scale:y", 1.0, 0.9).set_ease(Tween.EASE_OUT)

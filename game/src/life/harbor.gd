@@ -376,11 +376,6 @@ func _trade(_t: Dictionary, v: Dictionary, from: Dictionary) -> void:
 	from.sea = minf(4.0, float(from.get("sea", 0.0)) + 0.5)
 
 
-## Сколько живых людей этого рейса на судне.
-func _hands_on(t: Dictionary) -> int:
-	return (_men.get(t.id, []) as Array).filter(func(q: Variant) -> bool: return is_instance_valid(q) and not (q as Person).dead).size()
-
-
 func _sail(t: Dictionary, dt: float) -> void:
 	var s: Vehicle = t.ship if is_instance_valid(t.ship) else null
 	var a: Dictionary = G.folk.villages.get(t.from, {})
@@ -393,8 +388,6 @@ func _sail(t: Dictionary, dt: float) -> void:
 		if t.has("camp"):
 			_strike(t.camp)
 		return
-	if s != null and s.driven and not s.lost and not s.sunk and _men.has(t.id) and _hands_on(t) > 0:
-		return  # у штурвала чужой, но команда на месте: разбирается с ним сама, см. Seize
 	if s == null or s.lost or s.sunk or a.is_empty() or b.is_empty() or s.driven:
 		trips.erase(t)
 		_crew_off(t)
@@ -441,6 +434,7 @@ func _sail(t: Dictionary, dt: float) -> void:
 					t.way = t.back
 				t.leg = "out" if t.leg == "load" else "home"
 			t.erase("late")
+			s.moored = false
 			s.berth = Vector3.INF
 		"ashore":
 			# Ночь или пустые бочки: пристали к берегу или острову, разбили стоянку, набрали воды и дичи.
@@ -451,6 +445,7 @@ func _sail(t: Dictionary, dt: float) -> void:
 				t.leg = t.then
 				t.fresh = 0.9
 				t.isle = false
+				s.moored = false
 		"out", "home":
 			t.fresh = float(t.get("fresh", 0.9)) - gone
 			if (G.sky.is_night() or float(t.fresh) < 0.0) and float(t.stuck) <= 0.0 and G.sky.time > float(t.get("ask", 0.0)):
@@ -577,8 +572,7 @@ func _go(t: Dictionary, s: Vehicle, dt: float) -> bool:
 		return true
 	var fw := (-s.global_basis.z * Vector3(1, 0, 1)).normalized()
 	var turn := clampf(fw.signed_angle_to(d, Vector3.UP), -1.0, 1.0)
-	if Weigh.holds(s, _men.get(t.id, [])):
-		return true  # сперва выбирают якорь
+	s.moored = false
 	s.angular_velocity.y = lerpf(s.angular_velocity.y, turn * 0.42, minf(1.0, dt * 1.5))
 	s.apply_central_force((fw * sp * (1.0 - 0.6 * absf(turn)) - s.linear_velocity * Vector3(1, 0, 1)) * s.mass * 0.8)
 	return true
@@ -1318,44 +1312,6 @@ class Hand extends Brain:
 		Enlist.part()
 		G.say((Lang.t("%s: по рукам. Иди с нами до места, там заплатим") if int(q.village.rep) >= -5 else Lang.t("%s: слышали мы про тебя. Ладно, иди с нами, но заплатим меньше")) % q.pname, "ok")
 
-	var _to := Vector3.INF
-	var _way: Array = []
-
-	## Дойти по палубе до места: {at, yaw} в осях судна. true - на месте.
-	func go(q: Person, to: Dictionary, dt: float, pace := 1.6) -> bool:
-		if _to.distance_to(to.at) > 0.3:
-			_to = to.at
-			_way = Berth.way(ship, at, to.at)
-		q.velocity = Vector3.ZERO
-		if _way.is_empty():
-			q.global_position = ship.global_transform * at
-			q._yaw = lerp_angle(q._yaw, ship.global_rotation.y + float(to.yaw), 1.0 - exp(-dt * 8.0))
-			return true
-		var d: Vector3 = (_way[0] as Vector3) - at
-		if d.length() <= pace * dt:
-			at = _way.pop_front()
-		else:
-			at += d.normalized() * pace * dt
-		if G.flat(d).length() > 0.05:
-			var w := ship.global_basis * d
-			q._yaw = lerp_angle(q._yaw, atan2(-w.x, -w.z), 1.0 - exp(-dt * 8.0))
-		q.global_position = ship.global_transform * at
-		q.state = "walk"
-		task = ""
-		tool = ""
-		return false
-
-	## Дела, ради которых бросают пост: чужой у штурвала, якорь, трап.
-	func chore(q: Person, dt: float) -> bool:
-		if trip.get("foe", false) or trip.get("wreck", false) or trip.leg == "ashore" or ship._len < 6.5:
-			return false
-		if G.folk.seize.hand(self, q, dt) or Weigh.sailor(self, q, dt) or ship.side_ladder and ship.side_ladder.hand(self, q, dt):
-			tool = ""
-			q.collision_layer = G.LAYER_BODY
-			return true
-		_to = Vector3.INF
-		return false
-
 	func hurt(q: Person, who: Node3D) -> void:
 		if who != G.player:
 			return
@@ -1388,8 +1344,6 @@ class Hand extends Brain:
 					var c := Brain.to(q, G.vec(s.at))
 					q._yaw = atan2(-c.x, -c.z)
 					return [Vector3.ZERO, 0.0]
-		if chore(q, dt):
-			return [Vector3.ZERO, 0.0]
 		var close := q.global_position.distance_to(me.global_position) < 14.0
 		q.collision_layer = G.LAYER_BODY if close else 0
 		if trip.get("foe", false) and close:
