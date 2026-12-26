@@ -54,7 +54,8 @@ func _ready() -> void:
 			_wait.append(p)
 	_kept.resize(_wait.size())
 	# Свои потоки, а не load_threaded_request: у движка чтение мог бы взять поток отрисовки, и шкала замерла бы.
-	for i in clampi(OS.get_processor_count() - 1, 1, 4):
+	# Без экрана читает один: запасной рисовальщик движка не терпит, когда сетки заводят сразу несколько потоков.
+	for i in 1 if DisplayServer.get_name() == "headless" else clampi(OS.get_processor_count() - 1, 1, 4):
 		var t := Thread.new()
 		t.start(_read)
 		_readers.append(t)

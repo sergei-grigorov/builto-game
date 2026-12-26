@@ -169,6 +169,9 @@ static func _piece(k: float) -> ArrayMesh:
 
 
 func _trap(give: Callable) -> void:
+	if DisplayServer.get_name() == "headless":
+		T.ok(false, "ловушке нужен экран: запасной рисовальщик движка падает от сеток из разных потоков")
+		return
 	var done := [0]
 	var lock := Mutex.new()
 	var pic := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)

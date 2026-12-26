@@ -406,27 +406,6 @@ static func spent(since: int) -> void:
 	_took += Time.get_ticks_usec() - since
 
 
-static var _cost: Dictionary = {}  # дело, которое не разделить, -> сколько мкс оно заняло на этой машине
-static var _late: Dictionary = {}  # дело -> сколько кадров подряд ему не хватало места
-
-
-## Поместится ли в этот кадр неделимое дело, судя по тому, сколько оно заняло здесь в прошлый раз: телефон в несколько раз медленнее
-## машины, на которой его меряли. Одно в кадре можно всегда, дольше шести кадров не ждёт никто. since - начало ещё не записанной работы.
-static func room(what: StringName, since := 0) -> bool:
-	spare(0)
-	var had := _took + (Time.get_ticks_usec() - since if since > 0 else 0)
-	var wait := int(_late.get(what, 0))
-	if had < 700 or had + int(_cost.get(what, 0)) <= SHARE or wait >= 6:
-		_late.erase(what)
-		return true
-	_late[what] = wait + 1
-	return false
-
-
-static func cost(what: StringName, since: int) -> void:
-	_cost[what] = maxi(Time.get_ticks_usec() - since, int(int(_cost.get(what, 0)) * 0.9))
-
-
 ## Осталось ли что-нибудь в работе. Стоя ждать нельзя: рабочий поток сам ждёт кадра, когда отдаёт сетку видеосерверу, и оба встали бы
 ## навсегда. Поэтому дают пройти кадру и спрашивают снова.
 static func finish_jobs() -> bool:

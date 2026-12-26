@@ -1286,7 +1286,8 @@ func _recall(v: Dictionary) -> void:
 		v.erase("petty")
 		v.erase("wanted")
 		G.say(Lang.t("%s: старое забыто, тебя больше не ищут") % v.name, "ok")
-	if v.has("wanted") or not v.has("prison") or not (v.queue as Array).is_empty() or int(v.rep) >= (0 if v.get("city", false) else -6):
+	# Выгнан - уже наказан: за то же самое следом не ловят, у околицы встречает человек, см. _bar.
+	if v.has("wanted") or v.has("banned") or not v.has("prison") or not (v.queue as Array).is_empty() or int(v.rep) >= (0 if v.get("city", false) else -6):
 		return
 	if G.folk.gossip.sins(v).is_empty():
 		return

@@ -4,9 +4,9 @@ extends RefCounted
 ## ему нечего рисовать, он берётся за чужое дело, и кадр стоит, пока он лепит дом. А отпуская законченное дело, движок держит замок,
 ## который нужен и отрисовке: уйди с делом последняя ссылка на сетку - игра встала бы навсегда. Поэтому в общие потоки ничего не отдаём.
 
-enum {PLAIN, LONG, RUSH, QUICK}  # земля с травой; судно целиком; то, что у самых глаз; короткое, чего ждут люди, - дорога
-static var _lines: Array[Array] = [[], [], [], []]
-static var _bells: Array[Semaphore] = [Semaphore.new(), Semaphore.new(), Semaphore.new(), Semaphore.new()]
+enum {PLAIN, LONG, RUSH}  # земля с травой; судно целиком; то, что у самых глаз
+static var _lines: Array[Array] = [[], [], []]
+static var _bells: Array[Semaphore] = [Semaphore.new(), Semaphore.new(), Semaphore.new()]
 static var _lock := Mutex.new()
 static var _hands: Array[Thread] = []
 static var _left := 0  # сколько дел в очереди и в работе
@@ -17,8 +17,9 @@ static var _over := false
 static func add(fn: Callable, line: int) -> void:
 	if _hands.is_empty():
 		_over = false
-		for q: int in [PLAIN, LONG, RUSH, QUICK]:
-			for i in 1 if q == QUICK or q == PLAIN and OS.get_processor_count() < 6 else 2:
+		var alone := DisplayServer.get_name() == "headless"  # запасной рисовальщик движка не терпит, когда сетки заводят сразу несколько потоков
+		for q: int in [PLAIN, LONG, RUSH]:
+			for i in 1 if q == PLAIN and OS.get_processor_count() < 6 or alone else 2:
 				var t := Thread.new()
 				t.start(_work.bind(q))
 				_hands.append(t)

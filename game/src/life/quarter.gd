@@ -60,7 +60,6 @@ class Town:
 	var drafts := -1  # при скольких готовых чертежах их смотрели, см. _unfold
 	var spots := {}  # номер -> всё, что для рисовки дома считают один раз, см. _spot
 	var sums := {}  # куча -> кто в ней лежит: та же - видеосерверу слать нечего
-	var scan: Dictionary = {}  # недосмотренный обход домов: {i, near, next}, см. _scan
 	var rising := {}  # дома, чья подробная модель ещё проступает поверх простой: пока рисуем обе
 
 
@@ -1448,8 +1447,6 @@ func glades(c: Vector3, r: float) -> Array:
 # --- каждый кадр
 
 
-var _at := ""  # чьи дома сейчас обходим
-var _began := 0  # когда началась работа этого кадра
 var _lazy := 1.0  # во сколько раз кадр длиннее обычного: на медленном телефоне кадров мало, и за каждый дома раскладывают больше
 
 
@@ -1458,12 +1455,8 @@ func tick(dt: float) -> void:
 	_lazy = clampf(dt * 60.0, 1.0, 2.5)
 	var me := G.player.global_position
 	var began := Time.get_ticks_usec()
-	_began = began
-	if towns.has(_at) and not (towns[_at] as Town).scan.is_empty():
-		_scan(towns[_at], me)
-	elif not _due.is_empty():
-		_at = _due.pop_back()
-		_watch(_at, me)
+	if not _due.is_empty():
+		_watch(_due.pop_back(), me)
 	elif _t <= 0.0:
 		_t = 0.35
 		_look(me)
@@ -1507,7 +1500,7 @@ func _look(me: Vector3) -> void:
 ## Игрок появился посреди города: пока мир за дощечкой, дома рядом становятся настоящими.
 func arrived(dt: float) -> bool:
 	tick(dt)
-	if _eye == Vector3.INF or not _due.is_empty() or towns.has(_at) and not (towns[_at] as Town).scan.is_empty():
+	if _eye == Vector3.INF or not _due.is_empty():
 		return false
 	var me := G.player.global_position
 	for id: String in towns:
@@ -1548,29 +1541,15 @@ func _watch(id: String, me: Vector3) -> void:
 		t.dirty = true
 	if _moved and d < 300.0:
 		t.dirty = true
-	t.scan = {"i": 0, "near": [], "next": []}
-
-
-const SCAN := 900  # мкс на обход домов за кадр: их две с лишним сотни
-
-
-## Кто рядом - становится настоящим, ближние первыми. Обходим понемногу за кадр.
-func _scan(t: Town, me: Vector3) -> void:
-	var lots: Array = t.v.get("lots", [])
-	var near: Array = t.scan.near
-	var next: Array = t.scan.next
-	var here := G.flat(me)
-	var until := Time.get_ticks_usec() + SCAN
-	var from: int = t.scan.i
-	for i in range(from, lots.size()):
-		if i % 8 == 7 and i > from and Time.get_ticks_usec() > until:
-			t.scan.i = i
-			return
+	# Кто рядом - становится настоящим, ближние первыми.
+	var near := []
+	var next := []
+	for i in lots.size():
 		var l: Array = lots[i]
 		if int(l[6]) != 1:
 			continue
-		var q := here.distance_to(Vector2(l[0], l[2]))
-		if q > AHEAD + 24.0 and not t.real.has(i) and not t.ward.has(i):
+		var q := G.flat(me).distance_to(Vector2(l[0], l[2]))
+		if q > SHOW * 0.25 and not t.real.has(i) and not t.ward.has(i):
 			continue
 		var g := _gap(l, me)
 		var e := _turn(l, me)
@@ -1584,13 +1563,12 @@ func _scan(t: Town, me: Vector3) -> void:
 			near.append([e, i])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	next.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	t.scan = {}
 	for q: Array in next:
 		if _drafting >= DRAFTS:
 			break
 		_sketched(lots[q[1]][4], q[1])
 	t.near = near
-	t.drafts = -1  # раскрываем их в _work
+	_unfold(t, me)
 
 
 const AHEAD := 64.0  # чертежи домов готовят отсюда, раньше, чем дом понадобится: см. NEAR
@@ -1610,7 +1588,7 @@ func _unfold(t: Town, me: Vector3) -> void:
 		if t.real.size() >= most:
 			# Мест нет: уступает самый дальний из раскрытых, если этот заметно ближе. Тому, у которого мы вот-вот окажемся, - сразу.
 			var far := -1
-			var fd := float(q[0]) + (2.0 if float(q[0]) < CLOSE + 4.0 else 5.0)
+			var fd := float(q[0]) + (2.0 if float(q[0]) < CLOSE else 9.0)
 			for i: int in t.real:
 				var e := _turn(lots[i], me)
 				if e > fd:
@@ -1626,7 +1604,7 @@ func _unfold(t: Town, me: Vector3) -> void:
 
 ## Пока дом рядом ещё не разложен на детали, вместо стен стоит простой короб: на бегу сквозь дом не проскочить.
 func _ward(t: Town, i: int, l: Array, q: float, me: Vector3) -> void:
-	var need: bool = q < 30.0 and not (t.real.has(i) and t.real[i].done and ((t.real[i].rest as Array).is_empty() or t.real[i].has("up")))
+	var need: bool = q < 30.0 and not (t.real.has(i) and t.real[i].done and (t.real[i].rest as Array).is_empty())
 	if t.ward.has(i) == need:
 		return
 	if not need:
@@ -1696,11 +1674,11 @@ func _open(t: Town, i: int) -> void:
 	if not list.is_empty():
 		_plans.erase(k)
 		_plans[k] = list
-	var r := {"ids": [], "todo": [], "rest": [], "loft": [], "done": false, "r": s.length() * 0.5 + 1.0, "warm": [], "fires": []}
+	var r := {"ids": [], "todo": [], "rest": [], "done": false, "r": s.length() * 0.5 + 1.0, "warm": [], "fires": []}
 	var whole: Array = list if not list.is_empty() else pieces(l[4], i)
 	if not bare(l[4]):
 		foot.append_array(_front(l, whole, i, t.v.lots))
-	r.plan = [foot + whole, f, "%s:%d" % [t.v.id, i], float(l[1]) + 0.35, not Publics.is_key(l[4])]
+	r.plan = [foot + whole, f, "%s:%d" % [t.v.id, i], float(l[1]) + 0.35]
 	t.real[i] = r
 	t.dirty = true
 	var plan: Array = r.plan
@@ -1709,9 +1687,9 @@ func _open(t: Town, i: int) -> void:
 		_cut_done.call_deferred(r, got))
 
 
-## Раскроить дом: детали на своих местах, с весом и прочностью, - [что снаружи, обстановка низа, очаги, обстановка верхних этажей]. Считает рабочий поток, мира не трогает.
+## Раскроить дом: детали на своих местах, с весом и прочностью, - [что снаружи, обстановка, очаги]. Считает рабочий поток, мира не трогает.
 static func _cut(plan: Array) -> Array:
-	var out := [[], [], [], []]
+	var out := [[], [], []]
 	var f: Transform3D = plan[1]
 	for q: Array in plan[0]:
 		var data: Dictionary = (q[3] as Dictionary).duplicate()
@@ -1727,11 +1705,7 @@ static func _cut(plan: Array) -> Array:
 		# Всё, что выше пола, земли не касается: участок ровняли по самой высокой точке.
 		var low := at.origin.y - 0.5 * (absf(at.basis.x.y) * s.x + absf(at.basis.y.y) * s.y + absf(at.basis.z.y) * s.z)
 		# Обстановку вносят потом: снаружи нужны стены, крыша, окна, двери и крыльцо. Полы и перегородки держат дом, они идут со стенами.
-		# Лампа видна и с улицы, поэтому она не ждёт, пока поднимутся. А в трактире и ратуше наверху свои дела у жителей.
-		var into := 0
-		if data.has("room") or data.has("nook"):
-			into = 3 if plan[4] and at.origin.y > float(plan[3]) + UPPER and not Items.get_def(q[0]).has("light") else 1
-		out[into].append([Build.draw(q[0], at, s, data, true), low > float(plan[3])])
+		out[1 if data.has("room") or data.has("nook") else 0].append([Build.draw(q[0], at, s, data, true), low > float(plan[3])])
 	return out
 
 
@@ -1741,7 +1715,6 @@ static func _cut_done(r: Dictionary, got: Array) -> void:
 		r.todo = got[0]
 		r.rest = got[1]
 		r.warm = got[2]
-		r.loft = got[3]
 
 
 ## Дом нужен целиком сейчас же, рабочего потока не ждём.
@@ -1869,8 +1842,7 @@ static func _foot(key: String) -> Vector2:
 
 
 func _work(t: Town, me: Vector3) -> void:
-	if t.dirty and t.node.is_inside_tree() and G.room(&"город", _began):
-		var u := Time.get_ticks_usec()
+	if t.dirty and t.node.is_inside_tree():
 		if _cooked(t):
 			t.dirty = false
 			t.baked = -1
@@ -1879,7 +1851,6 @@ func _work(t: Town, me: Vector3) -> void:
 			# Какие дома уже вылеплены, те и показываем, а не ждём все.
 			t.baked = _mesh.size()
 			_draw(t, me)
-		G.cost(&"город", u)
 	# Модель уходит, только когда детали уже нарисованы: иначе дом мигал бы. Проверяем до раскладки следующих:
 	# пока она идёт, готовые дома рисовались бы дважды.
 	for i: int in t.real:
@@ -1889,10 +1860,8 @@ func _work(t: Town, me: Vector3) -> void:
 		if r.done and not r.get("seen", false) and G.build.drawn(r.ids):
 			r.seen = true
 			t.dirty = true
-	if t.drafts != _drawings and not t.near.is_empty() and G.room(&"дом", _began):
-		var u := Time.get_ticks_usec()
+	if t.drafts != _drawings and not t.near.is_empty():
 		_unfold(t, me)
-		G.cost(&"дом", u)
 	# Ближний дом раскладываем первым. У самого дома торопимся, а впрок хватает и миллисекунды на кадр.
 	var order := t.real.keys().filter(func(i: int) -> bool: return not t.real[i].done)
 	if order.size() > 1:
@@ -1900,8 +1869,6 @@ func _work(t: Town, me: Vector3) -> void:
 	var rush: bool = not order.is_empty() and _turn(t.v.lots[order[0]], me) < CLOSE
 	if not rush:
 		_clear(t, G.spare(500, 150))
-	if not rush and Time.get_ticks_usec() - _began > G.SHARE:
-		return  # на этот кадр хватит: дома у самого игрока ждать не будут, а дальним не к спеху
 	_furnish(t, me, not order.is_empty())
 	var until := Time.get_ticks_usec() + (G.spare(int(3000 * _lazy), int(1500 * _lazy)) if rush else G.spare(1500, 600))
 	for i: int in order:
@@ -1916,25 +1883,12 @@ func _work(t: Town, me: Vector3) -> void:
 		G.build.hurry(r.ids)
 
 
-const UPPER := 2.05  # выше пола на столько с запасом - уже второй этаж
-
-
-## Пора ли обставлять верх: вошли в дом или сами стоим высоко, вровень с его окнами. С улицы в верхних окнах виден один потолок.
-static func _aloft(l: Array, me: Vector3) -> bool:
-	var near := _gap(l, me) - 4.0
-	return near < 1.0 or near < 14.0 and me.y > float(l[1]) + 1.6
-
-
 ## Внести обстановку: стены уже нарисованы. Сперва туда, куда сейчас войдут, а поодаль - когда снаружи всё стоит.
 func _furnish(t: Town, me: Vector3, busy: bool) -> void:
 	var one := -1
 	var best := INF
 	for i: int in t.real:
 		var r: Dictionary = t.real[i]
-		if r.get("seen", false) and not (r.loft as Array).is_empty() and (r.rest as Array).is_empty() and _aloft(t.v.lots[i], me):
-			r.rest = r.loft
-			r.loft = []
-			r.up = true
 		if r.get("seen", false) and not (r.rest as Array).is_empty():
 			var d := _turn(t.v.lots[i], me)
 			if d < best:
@@ -2047,7 +2001,7 @@ func _clear(t: Town, us: float) -> void:
 func _keep(t: Town, i: int) -> void:
 	var r: Dictionary = t.real[i]
 	_now(r)
-	for q: Array in r.todo + r.rest + r.loft:
+	for q: Array in r.todo + r.rest:
 		r.ids.append(_put(q))
 	G.build.hurry(r.ids)
 	for id: int in r.ids:
@@ -2482,6 +2436,6 @@ func finished(v: Dictionary) -> void:
 			if absf(o.x) < s.x + 0.7 and o.z < s.y + 1.8 and o.z > -front:
 				p.data.lot = "%s:%d" % [v.id, i]
 				ids.append(id)
-	t.real[i] = {"ids": ids, "todo": [], "rest": [], "loft": [], "done": true, "r": s.length() + 1.0, "warm": [], "fires": []}
+	t.real[i] = {"ids": ids, "todo": [], "rest": [], "done": true, "r": s.length() + 1.0, "warm": [], "fires": []}
 	t.dirty = true
 	v.moved = float(v.get("moved", 0.0)) + 0.3  # в новый дом переедет семья: своя или от соседей
