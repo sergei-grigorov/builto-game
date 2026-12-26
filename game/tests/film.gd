@@ -10,6 +10,7 @@ func _init(t: Node) -> void:
 	T = t
 	cam = Camera3D.new()
 	cam.fov = 58.0
+	cam.cull_mask = G.player.camera.cull_mask  # без предметов, что живут только в карте теней
 	G.folk.add_child(cam)
 
 

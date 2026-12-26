@@ -40,6 +40,7 @@ static var _people: Dictionary = {}
 static var _mats: Dictionary = {}
 static var _icons: Dictionary = {}
 static var meta: Dictionary = {}
+static var _jobs: Array[int] = []
 
 
 static func load_art() -> void:
@@ -325,9 +326,14 @@ static func _slab(m: Mesh, rows := false, round := Vector3.ZERO) -> ArrayMesh:
 	return st.commit()
 
 
-## Работа в фоновом потоке, см. Mill. long - долгое дело (судно целиком): идёт своей очередью и не держит землю с травой.
+## Работа в фоновом потоке. Законченные задачи надо забирать, иначе движок хранит их вечно.
+## long - долгое дело (судно целиком): идёт своей очередью и не держит землю с травой.
 static func job(fn: Callable, long := false) -> void:
-	Mill.add(fn, Mill.LONG if long else Mill.PLAIN)
+	for i in range(_jobs.size() - 1, -1, -1):
+		if WorkerThreadPool.is_task_completed(_jobs[i]):
+			WorkerThreadPool.wait_for_task_completion(_jobs[i])
+			_jobs.remove_at(i)
+	_jobs.append(WorkerThreadPool.add_task(fn, long))
 
 
 static var _scrap: Array = []
@@ -347,8 +353,8 @@ static var _urgent: Array[Callable] = []
 static var _racing := 0
 
 
-## Срочная мелочь для того, что у самых глаз (дом рядом, его окна): идёт впереди земли и травы. Но не вся сразу: быстрых
-## ядер мало, и они нужны самому кадру.
+## Срочная мелочь для того, что у самых глаз (дом рядом, его окна): идёт впереди земли и травы. Но не вся сразу: физика считает на тех же
+## потоках, и, пока они все заняты, кадр стоит.
 static func rush(fn: Callable) -> void:
 	_urgent.append(fn)
 	_race()
@@ -358,9 +364,9 @@ static func _race() -> void:
 	while _racing < (1 if OS.get_processor_count() < 6 else 2) and not _urgent.is_empty():
 		_racing += 1
 		var fn: Callable = _urgent.pop_front()
-		Mill.add(func() -> void:
+		job(func() -> void:
 			fn.call()
-			_raced.call_deferred(), Mill.RUSH)
+			_raced.call_deferred(), true)
 
 
 static func _raced() -> void:
@@ -406,10 +412,14 @@ static func spent(since: int) -> void:
 	_took += Time.get_ticks_usec() - since
 
 
-## Осталось ли что-нибудь в работе. Стоя ждать нельзя: рабочий поток сам ждёт кадра, когда отдаёт сетку видеосерверу, и оба встали бы
-## навсегда. Поэтому дают пройти кадру и спрашивают снова.
+## Забрать всё, что досчитано. Стоя ждать нельзя: рабочий поток сам ждёт кадра, когда отдаёт сетку видеосерверу, и оба встали бы
+## навсегда. Возвращает, осталось ли что-нибудь в работе: тогда дают пройти кадру и спрашивают снова.
 static func finish_jobs() -> bool:
-	return Mill.busy() or not _urgent.is_empty()
+	for i in range(_jobs.size() - 1, -1, -1):
+		if WorkerThreadPool.is_task_completed(_jobs[i]):
+			WorkerThreadPool.wait_for_task_completion(_jobs[i])
+			_jobs.remove_at(i)
+	return not _jobs.is_empty() or not _urgent.is_empty()
 
 
 ## Отпустить всё, что держит мир. Без этого связка с ядром выгружается раньше своих объектов.
@@ -435,7 +445,6 @@ static func clear() -> void:
 
 ## Перед выходом: шрифты и модели из общих полей должны уйти раньше движка.
 static func bye() -> void:
-	Mill.close()
 	clear()
 	_mold = null
 	if _mold_id.is_valid():
