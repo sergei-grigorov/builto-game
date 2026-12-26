@@ -31,7 +31,6 @@ class Town:
 	var node: Node3D
 	var mm := {}
 	var fine := {}  # номер -> узел подробной модели: каждая отдельно, чтобы дома за спиной не рисовались
-	var vanes := {}  # номер -> крылья, колесо, стрелки, см. Vanes
 	var real := {}  # номер -> {ids, todo, done}
 	var dirty := true
 	var busy := false
@@ -43,9 +42,6 @@ class Town:
 	var ward: Dictionary = {}  # дом рядом, который ещё модель, -> короб, сквозь который не пройти
 	var drop: Array = []  # детали свёрнутых домов, которые ещё не убрали
 	var rim := {}  # участки построек, которые занимает порт
-	var land: Array = []  # пашня и огороды: [узел издали, узлы рядом...], см. Acres
-	var tilled := -1
-	var bars := {}  # изгородь рядом с игроком: участок -> преграда
 	var far := {}  # участок -> {node, n}: порт издалека одной сеткой
 
 
@@ -60,42 +56,30 @@ static func style_of(key: String) -> String:
 static func pieces(key: String) -> Array:
 	if Ruins.stage(key) >= 0:
 		return Ruins.pieces(key)
-	if Houses.has(key):
-		return Houses.pieces(key)
-	if Publics.is_key(key):
-		return Publics.pieces(key)
 	var i := int(key.right(1))
 	var out: Array
 	if key[0] == "s":
 		var q: Array = STONE[i]
-		out = Port.house(q[0], DEPTH, q[1], Port.FACADE[q[2]], q[3], i)
+		out = Port.house(q[0], DEPTH, q[1], Port.FACADE[q[2]], q[3])
 	else:
 		var st: Dictionary = Folk.STYLE[style_of(key)]
 		match style_of(key):
 			"tent":
 				out = Blueprint.tent()
 			"stilt":
-				out = Blueprint.stilt(4.4, 3.8, i)
+				out = Blueprint.stilt(4.4, 3.8)
 			_:
-				out = Blueprint.tall(st.wall, st.roof, 6.0, 4.6, {"adobe": 2.4, "block": 2.52}.get(st.wall, 2.4), 2, 0, i) if i == 3 else Blueprint.house(st.wall, st.roof, [4.6, 5.2, 5.8][i % 3], 4.2, 2.4, 0, i)
-	return Blueprint.shutters(out.filter(func(q: Array) -> bool: return q[0] != "chest" or (q[3] as Dictionary).has("room")), i)
+				out = Blueprint.tall(st.wall, st.roof, 6.0, 4.6, {"adobe": 2.4, "block": 2.52}.get(st.wall, 2.4), 2, 0) if i == 3 else Blueprint.house(st.wall, st.roof, [4.6, 5.2, 5.8][i % 3], 4.2, 2.4, 0)
+	return Blueprint.shutters(out.filter(func(q: Array) -> bool: return q[0] != "chest"), i)
 
 
 static func size_of(key: String) -> Vector2:
-	if Houses.has(key):
-		return Houses.size(Houses.id_of(key))
-	if Publics.is_key(key):
-		return Publics.size_of(key)
 	if key[0] == "s":
 		return Vector2(STONE[int(key.right(1))][0], DEPTH)
 	return Vector2(6.0, 5.6) if key.ends_with("3") else Vector2(5.2, 4.8)
 
 
 static func tall_of(key: String) -> float:
-	if Houses.has(key):
-		return Houses.high(Houses.id_of(key))
-	if Publics.is_key(key):
-		return Publics.tall_of(key)
 	return (2.8 * int(STONE[int(key.right(1))][1]) + 3.0) if key[0] == "s" else 7.4 if key.ends_with("3") else 4.8
 
 
@@ -110,8 +94,6 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 	var uv := PackedVector2Array()
 	var brickwork := _joints(list) if foot != Vector2.ZERO and not windows else {}
 	for q: Array in list:
-		if (q[3] as Dictionary).has("room"):
-			continue  # обстановку снаружи не видно
 		var d: Dictionary = Items.get_def(q[0])
 		var xf: Transform3D = q[1]
 		var size: Vector3 = q[2]
@@ -120,7 +102,7 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 				for s: float in [-1.0, 1.0]:
 					_quad(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI), Vector3(0, 0, s * 0.075)), size.x * 0.86, size.y * 0.88, Color("ffcf73"), 5.0)
 			elif not windows:
-				if q[0] == "window" or Sashes.of(q[3]):
+				if q[0] == "window":
 					_pane(v, n, c, uv, q)
 				else:
 					_box(v, n, c, uv, xf, Vector3(size.x + 0.22, size.y + 0.22, 0.30), Color("c27d45"), 18.0)
@@ -128,14 +110,6 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 						_boards(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, e), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.155)), size.x, size.y)
 			continue
 		if windows or not d.has("part") or d.part.get("fix", "") != "" and q[0] != "barrel":
-			continue
-		if (q[3] as Dictionary).has("shop"):
-			var sign_: Array = Build.clad(q[0], xf, size, q[3])
-			_add(v, n, c, uv, G.mesh(sign_[0]), sign_[1][0], xf.basis, Color.WHITE)
-			continue
-		if (q[3] as Dictionary).has("trim"):
-			var own: Array = Trims.clad(xf, size, q[3])
-			_add(v, n, c, uv, G.mesh(own[0]), own[1][0], xf.basis, _dye(q[3].paint, G.mesh(own[0]), own[0]) if q[3].has("paint") else Color.WHITE)
 			continue
 		var m: Mesh = G.mesh("p_gore" if (q[3] as Dictionary).has("gore") and G.has_mesh("p_gore") else Build.far_mesh(q[0], d.part.mesh))
 		if m == null:
@@ -152,16 +126,6 @@ static func bake(list: Array, windows := false, foot := Vector2.ZERO) -> ArrayMe
 		if not brickwork.is_empty() and MASONRY.has(q[0]) and _stone(v, n, c, uv, brickwork, q, tint):
 			continue
 		_add(v, n, c, uv, m, xf * Transform3D(Basis.from_scale(size if not d.part.get("real", false) else Vector3.ONE), Vector3.ZERO if not d.part.get("real", false) else Vector3(0, -size.y * 0.5, 0)), xf.basis, tint)
-		if q[3].has("skin"):
-			var brick: Array = Trims.clad(xf, size, q[3])
-			var face := xf.basis.z.normalized() * float(q[3].get("out", -1))
-			var board: bool = q[3].skin == "board"
-			if face.z < -0.7 or board:
-				for x: Transform3D in brick[1]:
-					_add(v, n, c, uv, G.mesh(brick[0]), x, x.basis, _dye(q[3].paint, G.mesh(brick[0]), brick[0]) if board else Color.WHITE)
-			else:
-				# Кирпичи поштучно - только по фасаду: бока и зад издали стоят в тени соседей.
-				_quad(v, n, c, uv, Transform3D(Basis(Vector3.UP.cross(face), Vector3.UP, face), xf.origin + face * (size.z * 0.5 + 0.004)), size.x, size.y, HouseBuild._shade("brick_" + str(q[3].skin), ""), 28.0)
 		if q[0] == "sailcloth" and q[3].has("awn") and G.has_mesh("p_awn0"):
 			var skin: Array = Build.clad(q[0], xf, size, q[3])
 			for x: Transform3D in skin[1]:
@@ -271,11 +235,6 @@ static func _pane(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorAr
 	var size: Vector3 = q[2]
 	var win: bool = q[0] == "window"
 	var side := float((q[3] as Dictionary).get("out", 0))
-	if Sashes.of(q[3]):
-		var faces: Array = [side] if side != 0.0 else [-1.0, 1.0]
-		for e: float in faces:
-			Sashes.far(v, n, c, uv, xf * Transform3D(Basis(Vector3.UP, 0.0 if e > 0.0 else PI), Vector3.ZERO), size, win, q[3], flat)
-		return
 	var rim := Color("f1e3c6") if win else Color("c27d45")
 	var fill := Color("7fb6c9") if win else Color("cc864a")
 	var shut: Variant = Fitted.SHUT[int(q[3].shut) % Fitted.SHUT.size()] if win and (q[3] as Dictionary).has("shut") else null
@@ -403,8 +362,6 @@ static func _crown(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 ## Простая модель для дальних домов: стены коробками, крыша двумя скатами, окна тёмными пятнами.
 ## bare_ - самая простая, для домов за десятки метров: ровная кровля, ровные стены, без ставней и реек.
 static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
-	if Publics.is_key(key):
-		return Publics.shell(list, bare_)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -436,9 +393,7 @@ static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
 		elif (q[3] as Dictionary).has("quoin") and not bare_:
 			for e in 2:
 				_quad(v, n, c, uv, (q[1] as Transform3D) * Transform3D(Basis(Vector3.UP, e * PI * 0.5), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(-0.06 if e == 0 else 0.06, 0, 0.20)), 0.52, (q[2] as Vector3).y, PALE, 0.0)
-	if Houses.has(key):
-		_volumes(v, n, c, uv, Houses.blocks(key), bare_)
-	elif key[0] == "s":
+	if key[0] == "s":
 		var p: Array = STONE[int(key.right(1))]
 		var w: float = p[0]
 		_walls(v, n, c, uv, 0.0, 2.8, w - 0.05, DEPTH - 0.05, Color("dcd4c8"), 28.0)
@@ -468,33 +423,6 @@ static func shell(key: String, list: Array, bare_ := false) -> ArrayMesh:
 				_box(v, n, c, uv, q[1], q[2], Color("a97b4c"), 12.0)
 	_nook(v, n, c, _eave(list))
 	return _done(v, n, c, uv)
-
-
-## Стены и фронтоны дома из каталога по его объёмам.
-static func _volumes(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, uv: PackedVector2Array, blocks: Array, bare_: bool) -> void:
-	for b: Array in blocks:
-		var r: Rect2 = b[0]
-		var from := v.size()
-		var w := r.size.x
-		var d := r.size.y
-		if b[7] == "log" and not bare_:
-			_crowns(v, n, c, uv, float(b[2]) - float(b[1]), w, d, 0.0)
-		else:
-			_walls(v, n, c, uv, 0.0, float(b[2]) - float(b[1]), w - 0.04, d - 0.04, b[3], b[4])
-		if float(b[5]) > 0.0:
-			var high := float(b[2]) - float(b[1])
-			if b[6] == "z":
-				_roof_ends(v, n, c, uv, w - 0.04, d - 0.04, high, b[5], b[3], b[4])
-			else:
-				var at := v.size()
-				_roof_ends(v, n, c, uv, d - 0.04, w - 0.04, high, b[5], b[3], b[4])
-				var turn := Basis(Vector3.UP, PI * 0.5)
-				for i in range(at, v.size()):
-					v[i] = turn * v[i]
-					n[i] = turn * n[i]
-		var o := Vector3(r.get_center().x, b[1], r.get_center().y)
-		for i in range(from, v.size()):
-			v[i] += o
 
 
 ## Остатки дома издалека: только крупные куски.
@@ -610,7 +538,7 @@ static func _make(key: String, list: Array) -> Array:
 		return [model(Ruins.plain(key))[0], model(Ruins.plain(key))[1], _nothing(), model(Ruins.plain(key))[3]]
 	# Обстановки и бочек внутри снаружи не видно.
 	list = list.filter(func(q: Array) -> bool: return q[0] != "barrel") if n < 0 else list
-	return [bake(list, false, _foot(key) if (key[0] != "s" or Houses.has(key)) and not bare(key) and not Publics.is_key(key) else Vector2.ZERO), shell(key, list), bake(list, true), shell(key, list, true)] if n < 0 else [bake(list), _heap(list), _nothing(), _heap(list)]
+	return [bake(list, false, _foot(key) if key[0] != "s" and not bare(key) else Vector2.ZERO), shell(key, list), bake(list, true), shell(key, list, true)] if n < 0 else [bake(list), _heap(list), _nothing(), _heap(list)]
 
 
 static var _cooking := ""  # какую модель сейчас лепит рабочий поток
@@ -649,16 +577,6 @@ static func _ready_for(list: Array) -> bool:
 	if got > 0:
 		return false
 	for q: Array in list:
-		if q.size() > 3 and (q[3] as Dictionary).has("room"):
-			continue  # обстановку снаружи не видно
-		if q.size() > 3 and q[3].has("shop"):
-			var board: String = Build.clad(q[0], q[1], q[2], q[3])[0]
-			got += int(_prime(G.mesh(board), board))
-			continue
-		var own := "" if q.size() < 4 else str(q[3].get("trim", Trims.face(q[3].skin) if q[3].has("skin") else ""))
-		if own != "":
-			var name := Trims.ready(own)
-			got += int(_prime(G.mesh(name), name))
 		var d: Dictionary = Items.get_def(q[0])
 		if d.has("part"):
 			got += int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), d.part.mesh)) + int(_prime(G.mesh(Build.far_mesh(q[0], d.part.mesh)), q[0]))
@@ -740,7 +658,7 @@ static func xf(l: Array) -> Transform3D:
 
 ## Чум и дом на сваях стоят прямо на земле: ни цоколя, ни плиты под ними нет.
 static func bare(key: String) -> bool:
-	return key[0] != "s" and style_of(key) in ["tent", "stilt", "pile", "longpile"]
+	return key[0] != "s" and style_of(key) in ["tent", "stilt"]
 
 
 ## Высота такого дома: середина по его следу, чум - чуть глубже, чтобы полог доставал до земли и ниже по склону.
@@ -763,8 +681,6 @@ static func want(v: Dictionary) -> int:
 	var h := absi(hash(str(v.id) + "size")) % 100
 	if v.get("dead", false) or v.has("empty") and v.has("lots"):
 		return 0
-	if v.has("hist"):
-		return Layout.want(v)
 	if v.get("city", false):
 		return 80 + h * 32 / 100
 	if v.get("town", false):
@@ -848,135 +764,43 @@ static func plan(v: Dictionary, n: int, used: Array, f: Transform3D, port: bool,
 	return out
 
 
-## Участок под постройку вместе с крыльцом и свесами.
-static func room_of(key: String) -> Vector2:
-	if key[0] == "p":
-		return Publics.plot(key)
-	key = Ruins.plain(key)
-	if Houses.has(key):
-		return Houses.lot(Houses.id_of(key))
-	return size_of(key) + (Vector2(0.7, 2.2) if key[0] == "s" else Vector2(1.6, 2.4))
-
-
-## На сколько дом стоит глубже середины своего участка: впереди крыльцо или веранда.
-static func fore_of(key: String) -> float:
-	key = Ruins.plain(key)
-	return Houses.fore(Houses.id_of(key)) * 0.5 if Houses.has(key) else 0.0
-
-
-## Каким будет дом номер i. before - ключи уже стоящих соседей.
-static func choose(job: Dictionary, i: int, before: Array) -> String:
-	if job.style != "tent":
-		return Houses.pick({"id": job.id, "style": job.style}, int(job.tier), i, before.slice(-3), job.has("shore"))
-	var r := absi(hash([job.id, i, "kind"]))
-	return "l%s%d" % [job.style, [0, 1, 2, 3, 1, 3][r % 6] if int(job.tier) > 1 else r % 3]
-
-
-## Что нужно знать о месте потоку, который его размечает.
-func _job(v: Dictionary) -> Dictionary:
-	v.hist = 1
-	var t := Layout.tier(v)
-	var had: Array = v.get("lots", [])
-	var job := {"id": v.id, "style": v.style, "fire": v.fire, "a0": v.a0, "tier": t, "links": Layout.links(v) if not v.has("streets") else [], "streets": v.get("streets", []), "ways": v.get("ways", []), "have": had.duplicate(true), "used": _used(v)}
-	job.homes = maxi(0, Layout.want(v) - had.filter(func(l: Array) -> bool: return (l[4] as String)[0] != "p").size())
-	job.asked = Layout.want(v)
-	job.civic = Layout.civic(job)
-	for l: Array in had:
-		for q: Array in job.civic:
-			if (l[4] as String)[0] == "p" and Publics.kind(l[4]) == Publics.kind(Publics.key_of(q[0], v.style)):
-				job.civic.erase(q)
-				break
-	if G.folk._shore(v):
-		job.along = float(v.shore[2]) + PI * 0.5  # деревня тянется вдоль воды
-		if not v.has("port"):
-			job.shore = v.shore
-			job.yard = G.folk._yard(v)
-			job.p = v.p
-	return job
-
-
-## Размечаем то, до чего игрок ещё не дошёл.
-static func _drawn(job: Dictionary) -> Dictionary:
-	if int(job.tier) > 1 and job.has("shore"):
-		var s := Port.scout(job)
-		for g: Dictionary in ([s] + (s.wings as Array)) if s.has("f") else []:
-			# Берег под будущую набережную не застраивают.
-			var x := -float(g.len) * 0.5
-			while x < float(g.len) * 0.5 + 6.0:
-				var o: Vector3 = (g.f as Transform3D) * Vector3(x, 0, Port.DEEP * 0.5)
-				(job.used as Array).append([o.x, o.z, Port.DEEP * 0.5 + 4.6])
-				x += 5.0
-			(job.get_or_add("quay", []) as Array).append([g.f, g.len])
-			if is_same(g, s) and int(job.tier) == 3:
-				job.sea = G.flat((g.f as Transform3D) * Vector3(0, 0, Port.DEEP + 3.0))
-	return Layout.plan(job, job.homes, job.civic, room_of, func(i: int, before: Array) -> String: return choose(job, i, before))
-
-
-## Разметка готова: первая - место стоит таким, каким жило до игрока, дальше участки ждут артель.
-func _settled(v: Dictionary, job: Dictionary, got: Dictionary) -> void:
-	var first := not v.has("streets")
-	if first == (job.streets as Array).is_empty():
-		v.streets = got.streets
-		v.ways = got.ways
-		if first:
-			v.acres = got.acres
-		var all: Array = v.get_or_add("lots", [])
-		for l: Array in got.lots:
-			l[6] = 1 if first else 0
-			all.append(l)
-		if first and int(job.tier) > 1:
-			v.town = true
-			_age_stone(v)
-			if not Fate.holds(v) and got.lots.size() > 8:
-				for i in range(got.lots.size() - 1, got.lots.size() - 9, -1):
-					if (got.lots[i][4] as String)[0] != "p":
-						got.lots[i][4] = Ruins.with(got.lots[i][4], Ruins.SITE)
-						break
-	v.asked_lots = job.asked
-	v.civic_t = job.tier
-	if first and v.get("ready", false) and not v.has("empty"):
-		Kin.found(v, Layout.souls(v))
-	tread(v)
-	var t: Town = towns.get(v.id)
-	if t:
-		_frame(t)
-		G.flora.cleared(t.box)
-		t.dirty = true
-
-
-## Разметить место сразу: игрок оказался рядом раньше, чем успел поток.
-func lay_out(v: Dictionary) -> void:
-	if v.has("streets"):
-		return
-	var job := _job(v)
-	_settled(v, job, _drawn(job))
-
-
-## Нужна ли разметка: место новое, стало тесно или поднялось на ступень.
-static func _due_plan(v: Dictionary) -> bool:
-	return not v.has("streets") or Layout.want(v) > int(v.get("asked_lots", 0)) or Layout.tier(v) > int(v.get("civic_t", 0))
-
-
 func _survey(v: Dictionary) -> void:
 	var t: Town = towns[v.id]
-	if v.has("hist"):
-		if not v.has("streets"):
-			var c := Vector2i(floori(v.p.x / Folk.CELL), floori(v.p.z / Folk.CELL))
-			for i in 18:
-				if not G.folk.ready_at(c + Vector2i(i % 3 - 1, i / 3 % 3 - 1), i > 8):
-					return  # соседей ещё не знаем: куда вести дороги?
-		t.busy = true
-		var job := _job(v)
-		G.job(func() -> void:
-			var got := _drawn(job)
-			(func() -> void:
-				t.busy = false
-				if towns.get(job.id) == t:
-					_settled(v, job, got)).call_deferred())
-		return
 	t.busy = true
-	var used := _used(v)
+	var used := []
+	for i in (v.plots as Array).size():
+		var k: String = v.done[i] if i < (v.done as Array).size() else ""
+		if k in ["pier", "wall", "port"] or Folk.FLEET.has(k):
+			continue
+		used.append([v.plots[i][0], v.plots[i][2], 10.5 if k in ["hall", "barrack", "tall", "tower3", "manor", "belfry", "store", "pub"] else 8.6])
+	for l: Array in v.get("lots", []):
+		used.append([l[0], l[2], 7.0])
+	# Колокольне место держат с самого начала: потом его займут дома.
+	if v.get("city", false) and not (v.done as Array).has("belfry") and not v.has("church"):
+		var at := G.folk._find_place(v, 4.4, true)
+		if at != Vector3.INF:
+			v.church = G.arr(at)
+	if v.has("church"):
+		used.append([v.church[0], v.church[2], 11.0])
+	if v.has("fort"):
+		used.append([v.fort[0], v.fort[2], 14.0])
+	if (v.get("graves", {}) as Dictionary).has("p"):
+		used.append([v.graves.p[0], v.graves.p[1], Graves.ROOM + 5.0])
+	if v.has("prison"):
+		used.append([v.prison[0][0], v.prison[0][2], 7.5])
+	var y: Array = v.get("yard", [])
+	if not y.is_empty():
+		used.append([y[0], y[1], 10.0])
+	if v.get("shore") != null and v.has("shore"):
+		used.append([v.shore[0], v.shore[1], 7.0])
 	var port: bool = v.has("port")
+	for g: Array in v.port.get("wings", []) if port else []:
+		var e := G.arr_xf(g[0])
+		var x := -float(g[1]) * 0.5
+		while x < float(g[1]) * 0.5 + 4.0:
+			var o := e * Vector3(x, 0, Port.DEEP * 0.5)
+			used.append([o.x, o.z, Port.DEEP * 0.5 + 4.6])
+			x += 4.0
 	var f := G.arr_xf(v.port.xf) if port else Transform3D(Basis(Vector3.UP, float(v.a0)), v.fire)
 	var n := want(v)
 	var half := 66.0 if v.get("city", false) else 40.0 if v.get("town", false) else 26.0
@@ -1006,48 +830,9 @@ func _survey(v: Dictionary) -> void:
 			t.dirty = true).call_deferred())
 
 
-## Что уже занято: [x, z, радиус].
-func _used(v: Dictionary) -> Array:
-	var used := []
-	for i in (v.plots as Array).size():
-		var k: String = v.done[i] if i < (v.done as Array).size() else ""
-		if k in ["pier", "wall", "port"] or Folk.FLEET.has(k):
-			continue
-		used.append([v.plots[i][0], v.plots[i][2], 10.5 if k in ["hall", "barrack", "tall", "tower3", "manor", "belfry", "store", "pub"] else 8.6])
-	for l: Array in v.get("lots", []) if not v.has("hist") else []:
-		used.append([l[0], l[2], 7.0])
-	# Колокольне место держат с самого начала: потом его займут дома.
-	if v.get("city", false) and not v.has("hist") and not (v.done as Array).has("belfry") and not v.has("church"):
-		var at := G.folk._find_place(v, 4.4, true)
-		if at != Vector3.INF:
-			v.church = G.arr(at)
-	if v.has("church"):
-		used.append([v.church[0], v.church[2], 11.0])
-	if v.has("fort"):
-		used.append([v.fort[0], v.fort[2], 14.0])
-	if (v.get("graves", {}) as Dictionary).has("p"):
-		used.append([v.graves.p[0], v.graves.p[1], Graves.ROOM + 5.0])
-	if v.has("prison"):
-		used.append([v.prison[0][0], v.prison[0][2], 7.5])
-	var y: Array = v.get("yard", [])
-	if not y.is_empty():
-		used.append([y[0], y[1], 10.0])
-	if v.get("shore") != null and v.has("shore"):
-		used.append([v.shore[0], v.shore[1], 7.0])
-	var port: bool = v.has("port")
-	for g: Array in v.port.get("wings", []) if port else []:
-		var e := G.arr_xf(g[0])
-		var x := -float(g[1]) * 0.5
-		while x < float(g[1]) * 0.5 + 4.0:
-			var o := e * Vector3(x, 0, Port.DEEP * 0.5)
-			used.append([o.x, o.z, Port.DEEP * 0.5 + 4.6])
-			x += 4.0
-	return used
-
-
 ## Каменные дома идут от середины: доля камня зависит от возраста города, окраины остаются бревенчатыми.
 func _age_stone(v: Dictionary) -> void:
-	if not v.get("city", false) or v.has("hist"):  # новые города сразу складываются из домов каталога
+	if not v.get("city", false):
 		return
 	var lots: Array = v.lots
 	var part := 0.30 + 0.5 * float(absi(hash(str(v.id) + "age")) % 100) / 100.0
@@ -1055,7 +840,7 @@ func _age_stone(v: Dictionary) -> void:
 		# Город сперва весь из брёвен и перекладывается в камень понемногу. У стародавних городов середина уже каменная.
 		v.masonry = int(lots.size() * (minf(part, (G.sky.time - float(v.city_at)) * Ruins.RATE) if v.has("city_at") else part))
 	for i in mini(int(v.masonry), lots.size()):
-		if (lots[i][4] as String)[0] != "s" and not Publics.is_key(lots[i][4]) and int(lots[i][6]) != 2:
+		if (lots[i][4] as String)[0] != "s" and int(lots[i][6]) != 2:
 			lots[i][4] = "s%d" % (absi(hash([v.id, i])) % STONE.size())
 
 
@@ -1067,15 +852,11 @@ func tread(v: Dictionary) -> void:
 		v.trod = true
 	elif v.get("trod", true):
 		v.trod = false
-		v.erase("paved")
 		Trails.lay(v.id, PackedFloat32Array(), AABB(v.fire - Vector3(80, 0, 80), Vector3(160, 1, 160)))
 
 
 ## Улицы: разбитая земля перед каждым рядом домов, главная улица, площадь у огня и дорожки к дверям. См. Trails.
 func lay(v: Dictionary) -> void:
-	if v.has("streets"):
-		_pave(v)
-		return
 	var out := PackedFloat32Array()
 	var town: bool = v.get("town", false) or v.get("city", false)
 	var fire: Vector3 = v.fire
@@ -1121,78 +902,11 @@ func lay(v: Dictionary) -> void:
 	Trails.lay(v.id, out, box.grow(6.0))
 
 
-## Улицы места, размеченного по-новому: главные целиком, переулки - докуда застроены, дороги к соседям и дорожки к дверям.
-func _pave(v: Dictionary) -> void:
-	var out := PackedFloat32Array()
-	var t := Layout.tier(v)
-	var fire: Vector3 = v.fire
-	out.append_array([fire.x, fire.z, fire.x, fire.z, [4.0, 5.0, 8.0, 10.0][t]])
-	var boxes: Array[AABB] = [AABB(fire - Vector3(12, 0, 12), Vector3(24, 1, 24))]
-	for i in (v.plots as Array).size():
-		var k: String = v.done[i] if i < (v.done as Array).size() else ""
-		if k in ["wall", "", "pier", "port", "wharf"] or Folk.FLEET.has(k):
-			continue
-		var at := G.vec(v.plots[i])
-		if G.flat(at).distance_to(G.flat(fire)) < 62.0:
-			out.append_array([fire.x, fire.z, at.x, at.z, 1.2])
-			boxes[0] = boxes[0].expand(at)
-	for q: Array in v.streets:
-		var a: Array = q[0]
-		var left := 1e9 if q[3] else float(q[2]) + 3.0
-		if float(q[2]) < 1.0 and not q[3]:
-			continue
-		for i in range(0, a.size() - 3, 2):
-			var b := Vector2(a[i], a[i + 1])
-			var e := Vector2(a[i + 2], a[i + 3])
-			out.append_array([b.x, b.y, e.x, e.y, float(q[1])])
-			boxes[0] = boxes[0].expand(Vector3(e.x, fire.y, e.y))
-			left -= b.distance_to(e)
-			if left < 0.0:
-				break
-	for a: Array in v.get("ways", []):
-		var box := AABB()
-		for i in range(0, a.size() - 3, 2):
-			out.append_array([a[i], a[i + 1], a[i + 2], a[i + 3], 1.4])
-			var one := AABB(Vector3(a[i], fire.y, a[i + 1]), Vector3.ONE).expand(Vector3(a[i + 2], fire.y, a[i + 3]))
-			box = one if i % 16 == 0 else box.merge(one)
-			if i % 16 == 14 or i + 4 > a.size() - 2:
-				boxes.append(box.grow(3.0))
-	for l: Array in v.get("lots", []):
-		var f := xf(l)
-		var z := -room_of(l[4]).y * 0.5 - Layout.BACK[t] - 1.0
-		var a := f * Vector3(0, 0, -1.0)
-		var b := f * Vector3(0, 0, z)
-		out.append_array([a.x, a.z, b.x, b.z, 0.8])
-	var key := hash(out)
-	if int(v.get("paved", 0)) == key and G.world.road(fire.x, fire.z) > 0.1:
-		return
-	v.paved = key
-	G.world.set_roads(2 + absi(hash(v.id)) % 1000000, out)
-	for b in boxes:
-		Trails.redraw(b.grow(6.0))
-
-
-## Пока игрока не было, начатые участки достроили. Делаем это раньше, чем место станет видно.
-func _sprout(v: Dictionary) -> void:
-	if not v.has("hist") or not v.get("ready", false) or Fate.holds(v):
-		return
-	var left := int((G.sky.time - float(v.last)) * 1.6)
-	for l: Array in v.get("lots", []):
-		if left > 0 and int(l[6]) == 0:
-			l[6] = 1
-			left -= 1
-
-
 func _frame(t: Town) -> void:
 	var first := true
 	t.box = AABB()
 	for l: Array in t.v.get("lots", []):
 		var b := AABB(Vector3(l[0] - 6.0, l[1] - 4.0, l[2] - 6.0), Vector3(12, 16, 12))
-		t.box = b if first else t.box.merge(b)
-		first = false
-	for a: Array in t.v.get("acres", []):
-		var r := Vector2(a[3], a[4]).length() * 0.5
-		var b := AABB(Vector3(a[0] - r, t.v.p.y - 4.0, a[1] - r), Vector3(r * 2.0, 16, r * 2.0))
 		t.box = b if first else t.box.merge(b)
 		first = false
 
@@ -1205,13 +919,9 @@ func floors(c: Vector3, r: float) -> Array:
 		if not t.box.grow(r).has_point(Vector3(c.x, t.box.position.y + 1.0, c.z)):
 			continue
 		for l: Array in t.v.get("lots", []):
-			var far := r + (18.0 if (l[4] as String)[0] == "p" else 6.0)
-			if absf(l[0] - c.x) < far and absf(l[2] - c.z) < far:
-				var s := (Publics.plot(l[4]) - Vector2(1.8, 3.0) if Publics.is_key(l[4]) else size_of(l[4])) - (Vector2(2.2, 5.0) if Ruins.stage(l[4]) == 3 else Vector2.ZERO)  # в развалинах растёт у самых стен
+			if absf(l[0] - c.x) < r + 6.0 and absf(l[2] - c.z) < r + 6.0:
+				var s := size_of(l[4]) - (Vector2(2.2, 5.0) if Ruins.stage(l[4]) == 3 else Vector2.ZERO)  # в развалинах растёт у самых стен
 				out.append([(xf(l) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.4))).affine_inverse(), s.x * 0.5 + 0.9, s.y * 0.5 + 2.4, l[1], true])
-		for a: Array in t.v.get("acres", []):
-			if int(a[5]) != 2 and Vector2(a[0], a[1]).distance_to(G.flat(c)) < r + Vector2(a[3], a[4]).length() * 0.5:
-				out.append([Transform3D(Basis(Vector3.UP, a[2]), Vector3(a[0], 0, a[1])).affine_inverse(), float(a[3]) * 0.5, float(a[4]) * 0.5, 0.0, true])
 	return out
 
 
@@ -1220,14 +930,6 @@ func glades(c: Vector3, r: float) -> Array:
 	var out := []
 	for q: Array in floors(c, r):
 		var o := (q[0] as Transform3D).affine_inverse().origin
-		if q[2] > 7.0:
-			# Пашня большая: одного круга вырубки ей мало.
-			var f := (q[0] as Transform3D).affine_inverse()
-			for i in range(-int(q[1] / 6.0), int(q[1] / 6.0) + 1):
-				for k in range(-int(q[2] / 6.0), int(q[2] / 6.0) + 1):
-					var p := f * Vector3(i * 6.0, 0, k * 6.0)
-					out.append(Vector2(p.x, p.z))
-			continue
 		out.append(Vector2(o.x, o.z))
 	return out
 
@@ -1248,21 +950,13 @@ func tick(dt: float) -> void:
 	if dt > 0.05 or Time.get_ticks_usec() - began < 1000:
 		for id: String in towns:
 			_work(towns[id], me)
-	for id: String in towns:
-		if not (towns[id] as Town).vanes.is_empty():
-			Vanes.spin(towns[id], dt)
 	G.spent(began)
 
 
 func _look(me: Vector3) -> void:
 	for v in G.folk.around(me, 2, true):
 		var d := G.flat(v.p).distance_to(G.flat(me))
-		# Нового места ещё нет, но улицы его видны издалека, а не встают перед носом. Брошенное - только вместе с развалинами.
-		var ahead: bool = not v.get("ready", false) and not v.get("born", false) and Layout.fits(v) and Fate.doom(v) > G.sky.time
-		if ahead:
-			v.hist = 1
-		if d < SHOW and not towns.has(v.id) and v.get("fire") != null and (ahead or v.get("ready", false) and not Ages.pending(v)):
-			_sprout(v)
+		if d < SHOW and not towns.has(v.id) and v.get("ready", false) and v.get("fire") != null and not Ages.pending(v):
 			var t := Town.new()
 			t.v = v
 			t.node = Node3D.new()
@@ -1294,14 +988,11 @@ func _watch(id: String, me: Vector3) -> void:
 		towns.erase(id)
 		return
 	var lots: Array = t.v.get("lots", [])
-	if not t.busy and (want(t.v) > int(t.v.get("asked_lots", 0)) if not t.v.has("hist") else not Fate.holds(t.v) and _due_plan(t.v)):
+	if not t.busy and want(t.v) > int(t.v.get("asked_lots", 0)):
 		_survey(t.v)
 	Ruins.tend(self, t)
-	Vanes.tend(t, me)
 	if t.v.has("port"):
 		_skyline(t)
-	if t.v.has("acres"):
-		_till(t, me)
 	var night := G.sky.night > 0.45
 	if night != t.lit:
 		t.lit = night
@@ -1373,34 +1064,24 @@ func _open(t: Town, i: int) -> void:
 	var todo := []
 	var s := size_of(l[4])
 	if not bare(l[4]):
-		todo.append(["ashlar" if (l[4] as String)[0] in ["s", "p"] else "block", f * Transform3D(Basis.IDENTITY, _base(l).origin), _base(l).basis.get_scale(), {}])
-	var warm := []
+		todo.append(["ashlar" if (l[4] as String)[0] == "s" else "block", f * Transform3D(Basis.IDENTITY, _base(l).origin), _base(l).basis.get_scale(), {}])
 	for q: Array in pieces(l[4]):
-		if (q[3] as Dictionary).has("fire"):
-			warm.append([q[0], f * (q[1] as Transform3D), q[3]])
-			continue
 		todo.append([q[0], f * (q[1] as Transform3D), q[2], q[3]])
-	t.real[i] = {"ids": [], "todo": todo, "done": false, "r": s.length() * 0.5 + 1.0, "warm": warm, "fires": []}
+	t.real[i] = {"ids": [], "todo": todo, "done": false, "r": s.length() * 0.5 + 1.0}
 	t.dirty = true
 
 
 ## Цоколь: под домом и на полтора шага перед ним, так что из соседних складывается тротуар ступенями.
 static func _base(l: Array) -> Transform3D:
 	var h := float(l[5]) + 0.05
-	var stone: bool = (l[4] as String)[0] in ["s", "p"]
+	var stone: bool = (l[4] as String)[0] == "s"
 	var walk := 1.5 if stone else 0.0
-	if Houses.has(l[4]):
-		walk = maxf(walk, Houses.fore(Houses.id_of(l[4])))
 	var s := _foot(l[4])
 	return Transform3D(Basis.from_scale(Vector3(s.x, h, s.y + walk)), Vector3(0, -h * 0.5 - 0.0, -walk * 0.5))
 
 
 ## Цоколь: у сруба и мазанки камни стоят прямо под стенами.
 static func _foot(key: String) -> Vector2:
-	if Publics.is_key(key):
-		return size_of(key) + Vector2(0.3, 0.3)
-	if Houses.has(key):
-		return size_of(key) + (Vector2(0.4, 0.4) if key[0] != "s" else Vector2(0.24, 0.2))
 	if key[0] == "s":
 		return size_of(key) + Vector2(0.5, 0.2)
 	return Vector2(6.48, 5.08) if Ruins.plain(key).ends_with("3") else Vector2(float([4.6, 5.2, 5.8][int(key.right(1)) % 3]) + 0.48, 4.68)
@@ -1420,8 +1101,6 @@ func _work(t: Town, me: Vector3) -> void:
 	# пока она идёт, готовые дома рисовались бы дважды.
 	for i: int in t.real:
 		var r: Dictionary = t.real[i]
-		if Engine.get_process_frames() % 20 == i % 20:
-			_stoke(t, i, me)
 		if r.done and not r.get("seen", false) and G.build.drawn(r.ids):
 			r.seen = true
 			t.dirty = true
@@ -1464,29 +1143,6 @@ static func _off(t: Town, i: int, me: Vector3) -> float:
 	return G.flat(me).distance_squared_to(Vector2(l[0], l[2]))
 
 
-## Очаги домов рядом с игроком настоящие: горят, греют, на них готовят. Их не держат по всему кварталу: каждый - свет, дым и звук.
-func _stoke(t: Town, i: int, me: Vector3) -> void:
-	var r: Dictionary = t.real[i]
-	var d := _off(t, i, me)
-	if r.done and (r.fires as Array).is_empty() and not (r.warm as Array).is_empty() and d < 15.0 * 15.0:
-		for q: Array in r.warm:
-			var f := Rooms.kindle(q[0], q[1], {"fire": q[2].fire, "folk": 1})
-			f.lot = true
-			r.fires.append(f)
-			var h := G.sky.hour()
-			if h > 5.5 and h < 8.5 or h > 17.0 and h < 22.5 or G.sky.temperature(t.v.p) < 4.0:
-				f.ignite()
-	elif d > 23.0 * 23.0:
-		_cool(r)
-
-
-static func _cool(r: Dictionary) -> void:
-	for f: Variant in r.get("fires", []):
-		if is_instance_valid(f):
-			G.fires.drop(f)
-	r.fires = []
-
-
 ## Свернуть дом обратно в модель, если его никто не трогал.
 func _fold(t: Town, i: int, quick := false) -> void:
 	var r: Dictionary = t.real[i]
@@ -1501,7 +1157,6 @@ func _fold(t: Town, i: int, quick := false) -> void:
 			if p and not mine.has(id) and p.folk == 0:
 				_keep(t, i)
 				return
-	_cool(r)
 	t.drop.append_array(r.ids)
 	if quick:
 		_clear(t, 1e9)
@@ -1535,8 +1190,6 @@ func _keep(t: Town, i: int) -> void:
 	for id: int in r.ids:
 		if G.build.parts.has(id):
 			(G.build.parts[id] as Build.Piece).data.erase("lot")
-	for q: Array in r.get("warm", []):
-		(Rooms.kindle(q[0], q[1], {"fire": q[2].fire, "folk": 1}) as Fire).lot = false
 	t.v.lots[i][6] = 2
 	t.v.lots[i].resize(8)
 	t.v.lots[i][7] = snappedf(G.sky.time, 0.01)
@@ -1627,50 +1280,6 @@ func _cast(t: Town, k: Vector3i, at: Vector3, list: Array, count: int) -> void:
 			t.far[k] = {"n": count, "node": _still(t, m, Transform3D(Basis.IDENTITY, at)) if m else null}).call_deferred())
 
 
-## Пашня и огороды: сетки лепит поток, заново - только со сменой зимы. Изгородь рядом с игроком держит.
-func _till(t: Town, me: Vector3) -> void:
-	var list: Array = t.v.acres
-	var cold := int(G.sky.season() == 3)
-	if t.tilled != cold and _cooking == "":
-		t.tilled = cold
-		_cooking = "land"
-		var id: String = t.v.id
-		var at: Vector3 = t.v.p
-		var bare: bool = cold == 1 or t.v.has("empty")
-		G.job(func() -> void:
-			var all := [Acres.flat(list, at, bare)]
-			for a: Array in list:
-				all.append(Acres.close(a, at, bare) if int(a[5]) != 2 else null)
-			(func() -> void:
-				_cooking = ""
-				if towns.get(id) != t:
-					return
-				for n: Variant in t.land:
-					if n is Node:
-						(n as Node).queue_free()
-				t.land = []
-				for i in all.size():
-					if all[i] == null or (all[i] as ArrayMesh).get_surface_count() < 1:
-						continue
-					var n := _still(t, all[i], Transform3D(Basis.IDENTITY, at))
-					if i > 0:
-						n.visibility_range_end = Acres.NEAR
-					t.land.append(n)).call_deferred())
-	for i in list.size():
-		var a: Array = list[i]
-		if int(a[5]) == 1:
-			continue
-		var close := G.flat(me).distance_to(Vector2(a[0], a[1])) < 26.0
-		if close == t.bars.has(i):
-			continue
-		if close:
-			t.bars[i] = Acres.bars(a)
-			t.node.add_child(t.bars[i])
-		else:
-			(t.bars[i] as Node).queue_free()
-			t.bars.erase(i)
-
-
 func _still(t: Town, m: ArrayMesh, at: Transform3D) -> MultiMeshInstance3D:
 	var n := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
@@ -1719,7 +1328,7 @@ func _draw(t: Town, me: Vector3) -> void:
 			put.call("%s#%d@%d" % [l[4], 1 if G.flat(me).distance_to(Vector2(l[0], l[2])) < BARE[clampi(G.opt.get("quality", 1), 0, 2)] else 3, side], f)
 		if not bare(l[4]):
 			# Детали уже раскладываются: общий камень уходит под плиты террасы, иначе рябит сквозь них.
-			put.call("base_s" if (l[4] as String)[0] in ["s", "p"] else "base_l", Transform3D(Basis.IDENTITY, Vector3(0, -0.06 if t.real.has(i) else 0.0, 0)) * f * _base(l))
+			put.call("base_s" if (l[4] as String)[0] == "s" else "base_l", Transform3D(Basis.IDENTITY, Vector3(0, -0.06 if t.real.has(i) else 0.0, 0)) * f * _base(l))
 		if t.lit and absi(hash([t.v.id, i])) % 10 < 7:
 			put.call(l[4] + "#2", f)
 	for i: int in t.fine.keys():
@@ -1776,7 +1385,7 @@ func build_next(v: Dictionary) -> bool:
 	var b := _base(l)
 	var list := []
 	if not bare(l[4]):
-		list.append(["ashlar" if (l[4] as String)[0] in ["s", "p"] else "block", f * Transform3D(Basis.IDENTITY, b.origin), b.basis.get_scale(), {}])
+		list.append(["ashlar" if (l[4] as String)[0] == "s" else "block", f * Transform3D(Basis.IDENTITY, b.origin), b.basis.get_scale(), {}])
 	for q: Array in pieces(l[4]):
 		list.append([q[0], f * (q[1] as Transform3D), q[2], q[3]])
 	v.queue = list
@@ -1796,7 +1405,7 @@ func finished(v: Dictionary) -> void:
 	var ids := []
 	var back := xf(l).affine_inverse()
 	var s := size_of(l[4]) * 0.5
-	var front := s.y + Houses.fore(Houses.id_of(l[4])) + 1.0 if Houses.has(l[4]) else s.y + (2.5 if (l[4] as String).ends_with("3") else 1.8)  # у дома в два этажа спереди ещё лестница с перилами
+	var front := s.y + (2.5 if (l[4] as String).ends_with("3") else 1.8)  # у дома в два этажа спереди ещё лестница с перилами
 	for id in G.build.structure.near(Vector3(l[0], float(l[1]) + 2.0, l[2]), 9.0):
 		var p: Build.Piece = G.build.parts.get(id)
 		if p and p.folk > 0 and not p.data.has("lot"):

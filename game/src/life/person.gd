@@ -1695,14 +1695,14 @@ func _at_home() -> Dictionary:
 			me += 1
 	if me == 1:
 		for f in G.fires.list:
-			if (f.kind == "stove" or f.flue > 0.0) and f.global_position.distance_to(home) < 4.5 and absf(f.global_position.y - home.y) < 1.7:
+			if f.kind == "stove" and f.global_position.distance_to(home) < 4.5 and absf(f.global_position.y - home.y) < 1.7:
 				var out := -f.global_basis.z
 				return {"p": Vector3(f.global_position.x, f.global_position.y + 0.02, f.global_position.z) + out * 1.05, "yaw": atan2(out.x, out.z), "do": "work"}
 	for id in G.build.structure.near(home, 4.0):
 		var q: Build.Piece = G.build.parts.get(id)
 		if q == null or absf(q.xf.origin.y - home.y) > 1.7:
 			continue
-		if (me == 0 or me > 1) and q.item in ["chair", "bench"]:
+		if me == 0 and q.item == "chair":
 			var f := q.xf.basis.z
 			var at := q.xf.origin - Vector3(0, q.size.y * 0.5 - 0.10, 0)
 			if _vacant(at):

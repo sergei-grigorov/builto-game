@@ -10,9 +10,6 @@ static func _p(item: String, pos: Vector3, size: Vector3, yaw := 0.0, tilt := 0.
 	return [item, Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), tilt), pos), size, data]
 
 
-const STYLE_OF: Dictionary = {"block": "stone", "brick": "town", "adobe": "adobe", "bamboo": "stilt"}  # по стенам видно, как живут внутри
-
-
 ## Стена вдоль x длиной w: ряды с проёмами [x0, x1, y0, y1]. Возвращает детали в плоскости z = 0.
 static func _wall(mat: String, w: float, h: float, holes: Array, y0: float) -> Array:
 	var out := []
@@ -122,7 +119,7 @@ static func shutters(list: Array, no: int) -> Array:
 
 
 ## Дом: материал стен, кровля, размеры.
-static func house(mat: String, roof: String, w: float, d: float, h: float, rich: int, no := 0) -> Array:
+static func house(mat: String, roof: String, w: float, d: float, h: float, rich: int) -> Array:
 	var out := []
 	var q: Array = S[mat]
 	var rh: float = q[0]
@@ -190,7 +187,7 @@ static func house(mat: String, roof: String, w: float, d: float, h: float, rich:
 					out.append(_p(roof, Vector3(px, py, -(d + 0.9) * 0.5 + (d + 0.9) * (j + 0.5) / n), Vector3(len / 2.0 + 0.06, 0.13, (d + 0.9) / n + 0.02), 0.0, -s * ang))
 		if not ridge.is_empty():
 			out.append(ridge)
-	out.append_array(interior(w, d, rich, float(q[1]), STYLE_OF.get(mat, "wood"), no))
+	out.append_array(interior(w, d, rich, float(q[1])))
 	if rich > 0:
 		# У сруба над крыльцом жестяной фонарь на крюке, у каменного дома - кованый на стене.
 		if float(q[2]) <= 0.0:
@@ -253,7 +250,7 @@ static func stairs(foot: Vector3, top: Vector3, wide: float, stubs: Array = [3, 
 
 ## Дом в несколько этажей: на каждом своя семья, вход с галереи вдоль фасада, туда ведёт лестница перед ней.
 ## Следующая лестница стоит ровно над предыдущей, поэтому головой в неё никто не упирается.
-static func tall(mat: String, roof: String, w: float, d: float, h: float, floors: int, rich: int, no := 0) -> Array:
+static func tall(mat: String, roof: String, w: float, d: float, h: float, floors: int, rich: int) -> Array:
 	var out := []
 	var step := storey(mat, h)
 	var N := {"nail": true}
@@ -268,7 +265,7 @@ static func tall(mat: String, roof: String, w: float, d: float, h: float, floors
 	var left := -w * 0.5 - 0.02
 	for f in floors:
 		var last := f == floors - 1
-		out.append_array(_move(house(mat, roof if last else "none", w, d, h, rich, no + f * 7), Transform3D(Basis.IDENTITY, Vector3(0, f * step, 0))))
+		out.append_array(_move(house(mat, roof if last else "none", w, d, h, rich), Transform3D(Basis.IDENTITY, Vector3(0, f * step, 0))))
 		if last:
 			break
 		var y := (f + 1) * step
@@ -335,17 +332,17 @@ static func storey(mat: String, h: float) -> float:
 
 
 ## Барак: комнаты в ряд, у каждой семьи своя дверь.
-static func barrack(mat: String, roof: String, rooms: int, no := 0) -> Array:
+static func barrack(mat: String, roof: String, rooms: int) -> Array:
 	var out := []
 	var w := 3.9
 	for i in rooms:
-		out.append_array(_move(house(mat, roof, w, 4.2, 2.52 if mat == "block" else 2.4, 0, no + i * 5), Transform3D(Basis.IDENTITY, Vector3((i - (rooms - 1) * 0.5) * (w + 0.78), 0, 0))))
+		out.append_array(_move(house(mat, roof, w, 4.2, 2.52 if mat == "block" else 2.4, 0), Transform3D(Basis.IDENTITY, Vector3((i - (rooms - 1) * 0.5) * (w + 0.78), 0, 0))))
 	return out
 
 
 ## Сарай: сруб без окон, внутри бочки, ящики и дрова.
 static func barn(mat: String, roof: String) -> Array:
-	var out := house(mat, roof, 4.0, 3.6, 2.4, 0).filter(func(q: Array) -> bool: return not (q[3] as Dictionary).has("room") and not q[0] in ["shutter", "window"])
+	var out := house(mat, roof, 4.0, 3.6, 2.4, 0).filter(func(q: Array) -> bool: return not q[0] in ["bed", "table", "chair", "candle", "candlestick", "sconce", "rug", "shelf", "chest", "shutter", "window"])
 	for i in 3:
 		out.append(_p("barrel", Vector3(1.35 - i * 0.75, 0.51, 1.25), Vector3(0.66, 0.9, 0.66), i * 0.8))
 	out.append(_p("chest", Vector3(1.3, 0.39, 0.1), Vector3(0.92, 0.66, 0.54), PI * 0.5))
@@ -357,7 +354,7 @@ const TALLER: Dictionary = {"log": 2.72, "block": 2.88, "adobe": 2.8, "brick": 2
 
 ## Стены и крыша без жилой обстановки.
 static func _shell(mat: String, roof: String, w: float, d: float, h: float, rich: int) -> Array:
-	return house(mat, roof, w, d, h, rich).filter(func(q: Array) -> bool: return not (q[3] as Dictionary).has("room"))
+	return house(mat, roof, w, d, h, rich).filter(func(q: Array) -> bool: return not q[0] in ["bed", "bedroll", "table", "chair", "candle", "candlestick", "sconce", "rug", "shelf", "chest", "barrel"])
 
 
 ## Вывеска над дверью: доска, на ней рисунок из дощечек [x, y, ширина, высота, краска].
@@ -467,10 +464,27 @@ static func cellar() -> Array:
 	return out
 
 
-## Обстановка обычного дома по его размеру, см. Rooms. Огонь - такая же деталь списка: [stove или hearth, место, размер, {fire}].
-## th - толщина стены: вещи стоят у неё вплотную, а полки висят на ней, а не в воздухе. no - номер дома: соседи живут по-разному.
-static func interior(w: float, d: float, rich: int, th := 0.32, style := "wood", no := 0) -> Array:
-	return Rooms.fit(Rooms.plain(w, d, rich, th), style, rich, no, th)
+## Обстановка избы: кровать у дальней стены, стол под окном со свечой, полка с посудой, бочка с припасами, половик.
+## Печь ставится отдельно (Folk): это огонь, а не деталь постройки. Пол - на высоте 0,06.
+## th - толщина стены: полки висят на ней, а не в воздухе.
+static func interior(w: float, d: float, rich: int, th := 0.32) -> Array:
+	var out := []
+	var f := 0.06
+	var x := w * 0.5
+	var z := d * 0.5
+	out.append(_p("bed", Vector3(-x + 0.74, f + 0.26, z - 1.24), Vector3(0.98, 0.52, 2.0)))
+	out.append(_p("chest", Vector3(-x + 0.52, f + 0.33, z - 2.80), Vector3(0.92, 0.66, 0.54), -PI * 0.5))
+	out.append(_p("barrel", Vector3(-x + 0.58, f + 0.45, -z + 0.56), Vector3(0.66, 0.9, 0.66), 0.4))
+	out.append(_p("shelf", Vector3(0.12, 1.45, z - th * 0.5 - 0.15), Vector3(1.2, 0.8, 0.28), PI))
+	out.append(_p("table", Vector3(x - 0.72, f + 0.38, -0.62), Vector3(1.3, 0.76, 0.8), PI * 0.5))
+	out.append(Lamps.seat("candlestick" if rich > 0 else "candle", "stand", Vector3(x - 0.78, f + 0.76, -0.50), Vector3.FORWARD, 0.0, {"on": true}))
+	out.append(_p("chair", Vector3(x - 1.42, f + 0.45, -0.62), Vector3(0.44, 0.9, 0.46), PI * 0.5))
+	out.append(_p("rug", Vector3(-0.15, f + 0.015, 0.15), Vector3(1.62, 0.03, 1.0)))
+	if rich > 0:
+		out.append(_p("barrel", Vector3(-x + 0.58, f + 0.45, -z + 1.30), Vector3(0.66, 0.9, 0.66), 1.1))
+		out.append(_p("bedroll", Vector3(-x + 1.82, f + 0.07, z - 1.15), Vector3(0.8, 0.14, 1.8)))
+		out.append(_p("shelf", Vector3(x - th * 0.5 - 0.15, 1.45, 0.72), Vector3(1.2, 0.8, 0.28), PI * 1.5))
+	return out
 
 
 ## Место печи в избе: дальний правый угол, топкой в комнату.
@@ -518,7 +532,7 @@ static func market() -> Array:
 
 
 ## Хижина на сваях.
-static func stilt(w: float, d: float, no := 0) -> Array:
+static func stilt(w: float, d: float) -> Array:
 	var out := []
 	var base := 1.3
 	for x: float in [-1.0, 0.0, 1.0]:
@@ -528,7 +542,7 @@ static func stilt(w: float, d: float, no := 0) -> Array:
 		out.append(_p("log_birch", Vector3(0, base - 0.03, z * d * 0.5), Vector3(w + 0.4, 0.34, 0.30)))
 	for x: float in [-1.0, 1.0]:
 		out.append(_p("log_birch", Vector3(x * w * 0.5, base + 0.05, 0), Vector3(d + 0.4, 0.18, 0.18), PI * 0.5))
-	var h := house("bamboo", "thatch", w, d, 2.21, 0, no)
+	var h := house("bamboo", "thatch", w, d, 2.21, 0)
 	_move(h, Transform3D(Basis.IDENTITY, Vector3(0, base + 0.14, 0)))
 	out.append_array(h)
 	# Лестница к двери: нижняя ступень уходит в землю - участок бывает и покатый.
@@ -685,7 +699,7 @@ static func port(edge: Array, side: float, mat := "plank") -> Array:
 
 ## Каменный склад у порта.
 static func store() -> Array:
-	var out := house("block", "tiles", 6.0, 4.4, 2.52, 0).filter(func(q: Array) -> bool: return not (q[3] as Dictionary).has("room"))
+	var out := house("block", "tiles", 6.0, 4.4, 2.52, 0).filter(func(q: Array) -> bool: return not q[0] in ["bed", "table", "chair", "candle", "candlestick", "sconce", "rug", "shelf", "chest"])
 	for i in 6:
 		out.append(_p("barrel", Vector3(2.3 - (i % 5) * 0.8, 0.51, 1.55 if i < 5 else 0.7), Vector3(0.66, 0.9, 0.66), i * 0.8))
 	return out

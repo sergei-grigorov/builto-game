@@ -13,7 +13,6 @@ var _port: SubViewport
 var _cam: Camera3D
 var _house: MeshInstance3D
 var _floor: MeshInstance3D  # лужайка
-var _man: MeshInstance3D  # рядом с домом - для роста
 var _soil: MeshInstance3D  # земля под ней
 var _line := PackedVector2Array()
 var _wait: Label
@@ -23,7 +22,7 @@ var _again := 0  # сколько кадров ещё снимать: в пер�
 
 
 static func key_of(q: Dictionary) -> String:
-	return "%s %s %s %d %d %s %s %s %s %s" % [q.kind, q.wall, q.roof, q.size, q.floors, q.porch, q.cellar, q.get("tone", 0), q.get("paint", ""), q.get("leaf", "")]
+	return "%s %s %s %d %d %s %s" % [q.kind, q.wall, q.roof, q.size, q.floors, q.porch, q.cellar]
 
 
 ## Модель и чертёж этого дома на ровном месте. Лепит рабочий поток; пока не готово - пусто.
@@ -111,15 +110,6 @@ func _ready() -> void:
 	_house.material_override = G.mat("multi:built")
 	_house.position = Vector3(0, 900.0, 0)
 	_port.add_child(_house)
-	# Человек у двери: по нему видно, велик ли дом.
-	_man = MeshInstance3D.new()
-	_man.mesh = Throng.figure("man1")
-	var skin := StandardMaterial3D.new()
-	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	skin.vertex_color_use_as_albedo = true
-	_man.material_override = skin
-	_man.visible = false
-	_port.add_child(_man)
 	_floor = _disc(1.0, 0.985, 0.12, Color("93b35e"))
 	_soil = _disc(0.985, 0.88, 0.42, Color("5c4128"))
 	var t := TextureRect.new()
@@ -170,11 +160,6 @@ func _process(_dt: float) -> void:
 		return
 	_key = key_of(o)
 	_house.mesh = got[3]
-	var r: Rect2 = got[1].foot
-	var door := (got[1].rooms[0].door as Vector3).x if not (got[1].rooms as Array).is_empty() else 0.0
-	_man.position = _house.position + Vector3(door - 1.5 if door > -1.0 else door + 1.5, LAWN, maxf(r.position.y, -float(got[1].hz) - maxf(float(got[1].front), 0.6) - 0.9))
-	_man.rotation.y = 0.3
-	_man.visible = true
 	_line = got[2]
 	_again = 2
 	_shoot()
